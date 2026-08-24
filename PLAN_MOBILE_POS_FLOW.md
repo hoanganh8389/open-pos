@@ -351,6 +351,32 @@ biết giỏ đổi thì phải bắt `orderTabs` rồi tự kiểm tra lại.
 
 ---
 
+## 14. Cạm bẫy: CSS cũ nhắm thẳng vào thẻ, không qua class
+
+`assets/css/pos-tailwind.css` có một luật dưới `@media (max-width: 1024px)`:
+
+```css
+button:not(.w-6):not(.w-5), .btn { min-height: 20px; }
+```
+
+Nó nhắm vào **thẻ** `button` nên độ ưu tiên (0,2,1) — cao hơn mọi class đơn.
+`.m-btn { min-height: 52px }` viết sau vẫn bị gạch, và mọi nút của luồng này
+tụt xuống bằng đúng chiều cao chữ. Nhìn ra ngoài là "nút bé tí, sửa CSS không
+ăn"; mở DevTools mới thấy dòng bị gạch ngang.
+
+Đã loại trừ bằng class ở `<body>`:
+
+```css
+body:not(.pos-theme-mobile-v2) button:not(.w-6):not(.w-5), … { min-height: 20px; }
+```
+
+**Bài học cho lần sau:** sửa CSS của luồng này mà "không ăn" thì đừng thêm
+`!important` — mở DevTools xem luật nào đang thắng, rồi loại trừ nó tại gốc
+bằng `body:not(.pos-theme-mobile-v2)`. Cách đó giữ nguyên màn cũ, và không để
+lại một chuỗi `!important` mà đời sau không ai dám gỡ.
+
+---
+
 ## 12. Bật lên xem
 
 **Mặc định đã BẬT.** Mở màn POS bằng điện thoại hoặc máy tính bảng

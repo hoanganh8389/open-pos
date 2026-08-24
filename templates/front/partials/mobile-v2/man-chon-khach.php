@@ -106,7 +106,7 @@ tgs_mv2_head('Chọn khách hàng', [
  */
 ?>
 <div class="m-foot">
-    <button type="button" class="m-btn m-btn--outline" x-on:click="mobileBack()">
+    <button type="button" class="m-btn m-btn--primary" x-on:click="mobileBack()">
         Xong
     </button>
 </div>

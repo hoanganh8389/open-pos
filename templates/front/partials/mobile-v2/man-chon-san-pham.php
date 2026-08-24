@@ -7,10 +7,10 @@
  * màn bằng x-if nên khi rời màn này ô đó biến mất khỏi DOM — không có chuyện
  * hai ô cùng id cùng sống.
  *
- * Nút đáy màn gọi đúng những hàm của màn PC:
- *   Thêm N món vào giỏ  → thêm rồi về giỏ
- *   Thêm & chọn tiếp    → thêm, ở lại đây chọn nữa
- *   Thoát               → bỏ, dọn sạch ô tìm
+ * Ba nút đáy màn gọi đúng những hàm của màn PC:
+ *   Chọn          → thêm vào giỏ, ở lại đây chọn tiếp
+ *   Chọn & thoát  → thêm rồi về giỏ
+ *   Thoát         → bỏ, dọn sạch ô tìm
  *
  * Đi qua addSelectedCompactSearchProducts() nên vẫn qua đủ chọn lô, chọn HSD,
  * kẹp tồn theo đơn vị bán — y như bấm ở máy bàn.
@@ -128,35 +128,34 @@ defined('ABSPATH') || exit;
 
 <?php
 /*
- * ĐÁY MÀN: MỘT NÚT CHÍNH TO, HAI NÚT PHỤ NHỎ.
+ * ĐÁY MÀN: BA NÚT MỘT HÀNG, ĐÚNG BẢN VẼ.
  *
- * Bản đầu xếp ba nút bằng nhau trên một hàng — trên khổ 390px thì nhãn
- * "Chọn & thoát" bị bẻ làm hai dòng và cả ba nút đều bé, chạm hay trượt.
+ *   Chọn         → thêm vào giỏ, ở lại đây chọn tiếp   (xanh, nút chính)
+ *   Chọn & thoát → thêm rồi về giỏ                      (viền xanh lá)
+ *   Thoát        → bỏ, dọn ô tìm                        (viền đỏ)
  *
- * Việc hay làm nhất là "thêm mấy món này vào giỏ rồi đi tiếp", nên nó được cả
- * chiều ngang và nói rõ đang thêm mấy món. Hai việc còn lại — chọn thêm nữa,
- * và bỏ đi — xuống hàng dưới.
+ * Ba màu, ba việc khác hẳn nhau — cùng cách chia màu với màn máy bàn, nên nhân
+ * viên đứng máy nào cũng đọc ra như nhau. Cỡ chữ và bề rộng từng nút chỉnh
+ * trong css.php (.m-btn-row).
  */
 ?>
 <div class="m-foot">
-    <button type="button" class="m-btn m-btn--primary"
-        :disabled="mobilePickedCount() === 0"
-        x-on:click="await mobilePickConfirm(true)">
-        <?php echo tgs_mv2_icon('check', ''); ?>
-        <span x-text="mobilePickedCount() > 0
-            ? 'Thêm ' + mobilePickedCount() + ' món vào giỏ'
-            : 'Chạm vào hàng để chọn'"></span>
-    </button>
-
-    <div class="m-btn-row" style="margin-top:8px">
-        <button type="button" class="m-btn m-btn--outline"
+    <div class="m-btn-row">
+        <button type="button" class="m-btn m-btn--primary"
             :disabled="mobilePickedCount() === 0"
             x-on:click="await mobilePickConfirm(false)">
-            Thêm &amp; chọn tiếp
+            <?php echo tgs_mv2_icon('check', ''); ?>
+            <span x-text="mobilePickedCount() > 0 ? 'Chọn (' + mobilePickedCount() + ')' : 'Chọn'"></span>
         </button>
-        <button type="button" class="m-btn m-btn--outline" style="color:var(--m-danger)"
-            x-on:click="mobileClosePicker()">
-            Thoát
+        <button type="button" class="m-btn m-btn--success"
+            :disabled="mobilePickedCount() === 0"
+            x-on:click="await mobilePickConfirm(true)">
+            <?php echo tgs_mv2_icon('check', ''); ?>
+            <span>Chọn &amp; thoát</span>
+        </button>
+        <button type="button" class="m-btn m-btn--danger" x-on:click="mobileClosePicker()">
+            <?php echo tgs_mv2_icon('close', ''); ?>
+            <span>Thoát</span>
         </button>
     </div>
 </div>

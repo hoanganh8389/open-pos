@@ -566,8 +566,18 @@ div[x-text="product.name"],
     padding: 0.5rem !important;
   }
 
-  button:not(.w-6):not(.w-5),
-  .btn {
+  /*
+   * ─── LUẬT NÀY NHẮM THẲNG VÀO THẺ button, KHÔNG QUA CLASS ─────────────────
+   *
+   * Nên nó thắng mọi class đơn: `.m-btn { min-height: 52px }` viết sau vẫn bị
+   * gạch, vì `button:not(.w-6):not(.w-5)` có độ ưu tiên cao hơn. Luồng màn
+   * chạm bản 2 dựng lại toàn bộ cỡ nút theo bản thiết kế nên phải đứng ngoài.
+   *
+   * Loại trừ bằng class ở <body> (TGS_POS_Mobile_V2::body_class()). Các trang
+   * còn lại không mang class đó nên không đổi một pixel nào.
+   */
+  body:not(.pos-theme-mobile-v2) button:not(.w-6):not(.w-5),
+  body:not(.pos-theme-mobile-v2) .btn {
     min-height: 20px;
   }
 

@@ -168,7 +168,7 @@ defined('ABSPATH') || exit;
 
 .m-foot {
     flex: 0 0 auto;
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
     background: var(--m-card);
     border-top: 1px solid var(--m-line);
     box-shadow: var(--m-shadow-up);
@@ -197,9 +197,14 @@ defined('ABSPATH') || exit;
 .m-muted { color: var(--m-text-weak); font-size: 13px; }
 
 /* ── Nút ───────────────────────────────────────────────────────────────── */
+/*
+ * Cỡ lấy theo bản thiết kế: nút chốt của mỗi màn cao 52px, chữ 16px. Trước đây
+ * để 48/15 — trên máy thì "đúng thông số" nhưng đứng cạnh bản vẽ là thấy ngay
+ * nó lép. Nút là thứ ngón tay tìm tới, thà to hơn một nhịp.
+ */
 .m-btn {
     width: 100%;
-    min-height: var(--m-tap);
+    min-height: 52px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -207,33 +212,62 @@ defined('ABSPATH') || exit;
     padding: 0 16px;
     border: 1px solid transparent;
     border-radius: var(--m-radius-sm);
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
+    line-height: 1.2;
     cursor: pointer;
     background: var(--m-card);
     color: var(--m-text);
     transition: background .12s ease;
 }
 .m-btn:active { transform: translateY(.5px); }
-.m-btn[disabled] { opacity: .45; cursor: not-allowed; }
 
-.m-btn--primary { background: var(--m-primary); color: #fff; }
+/*
+ * NÚT TẮT LÀ NÚT XÁM, KHÔNG PHẢI NÚT XANH MỜ.
+ *
+ * Làm mờ nút màu (opacity) cho ra một thứ xanh nhợt — nhìn như sai màu chứ
+ * không đọc ra là "chưa bấm được". Bản thiết kế cho nó hẳn một dáng riêng:
+ * nền xám, chữ xám, không viền. Nhìn là biết đang chờ mình làm gì đó.
+ */
+.m-btn[disabled],
+.m-btn[disabled]:active {
+    background: var(--m-line-soft) !important;
+    color: var(--m-text-faint) !important;
+    border-color: transparent !important;
+    box-shadow: none;
+    opacity: 1;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.m-btn--primary { background: var(--m-primary); color: #fff; font-weight: 700; }
 .m-btn--primary:active { background: var(--m-primary-dark); }
-.m-btn--ghost   { background: var(--m-line-soft); color: var(--m-text-weak); border-color: transparent; }
+.m-btn--ghost   { background: var(--m-line-soft); color: var(--m-text-faint); border-color: transparent; }
 .m-btn--outline { background: #fff; border-color: var(--m-line); }
 .m-btn--success { background: #fff; border-color: var(--m-success); color: var(--m-success); }
 .m-btn--danger  { background: #fff; border-color: var(--m-danger);  color: var(--m-danger); }
 
+/*
+ * BA NÚT MỘT HÀNG — đúng bản vẽ màn chọn hàng.
+ *
+ * Khổ 390px trừ lề còn ~366px cho ba nút và hai khe. Nhãn dài nhất là
+ * "Chọn & thoát", nên cả hàng dùng chữ 13px, icon 14px và khe hẹp; nút giữa
+ * được chia rộng hơn hai nút kia. Không cho bẻ dòng: nhãn hai dòng làm ba nút
+ * cao thấp so le, nhìn như hỏng.
+ */
 .m-btn-row { display: flex; gap: 8px; }
 .m-btn-row .m-btn {
     flex: 1 1 0;
     min-width: 0;
-    min-height: 44px;
-    padding: 0 10px;
-    font-size: 14px;
-    /* Không cho bẻ dòng: nhãn hai dòng làm nút cao thấp so le, nhìn như lỗi */
+    min-height: 48px;
+    padding: 0 6px;
+    gap: 5px;
+    font-size: 13px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.m-btn-row .m-btn svg { width: 14px; height: 14px; }
+/* Nút giữa mang nhãn dài nhất — chia cho nó phần rộng hơn */
+.m-btn-row .m-btn--success { flex-grow: 1.25; }
 
 /* Icon trong nút: khai một chỗ để ba nút ở đáy màn chọn hàng không mỗi nút
    một cỡ. flex:0 0 auto để icon không bị bóp khi nhãn dài. */
@@ -327,7 +361,13 @@ button.m-search .m-search__input { text-align: left; }
 .m-empty__art svg { width: 34px; height: 34px; }
 .m-empty__title { font-size: 16px; font-weight: 700; }
 .m-empty__desc  { font-size: 13px; color: var(--m-text-weak); max-width: 250px; line-height: 1.5; }
-.m-empty .m-btn { width: auto; margin-top: 14px; padding: 0 22px; }
+.m-empty .m-btn {
+    width: auto;
+    margin-top: 16px;
+    min-height: 46px;
+    padding: 0 26px;
+    font-size: 15px;
+}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    ĐẦU PHIẾU (số phiếu · ngày · ca · TT)
@@ -622,7 +662,7 @@ button.m-search .m-search__input { text-align: left; }
     margin-top: 8px;
     width: 100%;
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    min-height: 44px;
+    min-height: 48px;
     padding: 0 14px;
     border: 1px solid var(--m-line);
     border-radius: var(--m-radius-sm);
@@ -817,7 +857,7 @@ button.m-search .m-search__input { text-align: left; }
     font-size: 12px; font-weight: 700;
 }
 .m-top:nth-child(1) .m-top__rank { background: var(--m-primary); color: #fff; }
-.m-top__body { flex: 1 1 auto; min-width: 0; }
+.m-top__body { flex: 1 1 auto; min-width: 0; overflow: hidden; }
 .m-top__name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-top__meta { font-size: 11px; color: var(--m-text-weak); }
 .m-top__qty  { flex: 0 0 auto; font-size: 14px; font-weight: 700; }
