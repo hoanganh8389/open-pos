@@ -61,6 +61,23 @@
    * Số trên tờ này là số ĐIỀU CHỈNH GIẢM nên hiển thị kèm dấu trừ, để không ai
    * đọc nhầm thành một hoá đơn bán mới.
    */
+  /*
+   * Nhan cot "Thue suat".
+   *
+   * Viettel dung ma AM de dien dat cac truong hop khong co thue suat so:
+   *   -2  KCT    (khong chiu thue)
+   *   -1  KKKNT  (khong ke khai nop thue)
+   * In thang ra se thanh "-2%" — vua sai vua kho hieu.
+   * Xem tgs_shop_management/docs/quan-ly-thue-suat.md
+   */
+  function taxLabel(pct) {
+    var n = Number(pct);
+    if (n === -2) return "KCT";
+    if (n === -1) return "KKKNT";
+    if (!isFinite(n)) return esc(pct);
+    return esc(pct) + "%";
+  }
+
   function invoiceRow(item, index) {
     var qty = Number(item.quantity || 0);
     var unit = String(item.unitName || "");
@@ -72,7 +89,7 @@
       '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center">' + esc(qty) + '</td>' +
       '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + plain(item.unitPrice) + '</td>' +
       '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + plain(item.itemTotalAmountWithoutTax) + '</td>' +
-      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center">' + esc(item.taxPercentage) + '%</td>' +
+      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center">' + taxLabel(item.taxPercentage) + '</td>' +
       '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + plain(item.taxAmount) + '</td>' +
       '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + plain(item.itemTotalAmountWithTax) + '</td>' +
     '</tr>';

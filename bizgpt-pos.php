@@ -208,6 +208,26 @@ if (file_exists($realtime_inventory_ajax_file)) {
 $index_helper_file = TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-index-helper.php';
 if (file_exists($index_helper_file)) {
     require_once $index_helper_file;
+
+    /*
+     * ─── VÁ CỘT BẢNG PHIẾU NGAY KHI SHOP MỞ TRANG ───────────────────────────
+     *
+     * `local_ledger_item` là bảng RIÊNG của từng shop. Migration bên
+     * tgs_shop_management chỉ chạy lúc kích hoạt plugin — không thể bắt 650+
+     * shop huỷ kích hoạt rồi kích hoạt lại. Ở đây chỉ cần vào phần mềm là xong.
+     *
+     * Bám theo cách TGS_POS_Data_Migration đang làm: template_redirect cho
+     * trang POS (chạy ở front-end), admin_init cho quản trị vào wp-admin.
+     *
+     * Sau lần đầu chỉ tốn một lần đọc option (autoload) rồi thoát.
+     */
+    $tgs_pos_ensure_ledger_columns = static function () {
+        if (class_exists('TGS_POS_Index_Helper')) {
+            TGS_POS_Index_Helper::ensure_ledger_item_columns();
+        }
+    };
+    add_action('template_redirect', $tgs_pos_ensure_ledger_columns, 1);
+    add_action('admin_init', $tgs_pos_ensure_ledger_columns, 1);
 }
 
 // Enqueue Realtime Inventory JS + Search Cache JS

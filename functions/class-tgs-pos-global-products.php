@@ -1114,6 +1114,13 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 // 0 là thuế suất hợp lệ; `tax_missing` mới là "chưa khai".
                 'tax' => $tax,
                 'tax_missing' => $tax_missing ? 1 : 0,
+                /*
+                 * KCT (không chịu thuế) là trạng thái RIÊNG, không phải mức 0%.
+                 * Hàng KCT cũng lưu tax = 0 nên thiếu cờ này thì hoá đơn điện tử
+                 * kê khai nhầm thành "thuế suất 0%".
+                 * Xem tgs_shop_management/docs/quan-ly-thue-suat.md
+                 */
+                'is_kct' => (int) ($product['global_product_is_kct'] ?? 0),
                 'image' => $image,
                 'is_tracking' => $is_tracking,
                 'stock_qty' => $stock,
@@ -1383,7 +1390,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
                             p.global_product_is_tracking AS is_tracking,
                             CASE WHEN u.global_product_sku IS NOT NULL THEN 1 ELSE 0 END AS is_under_24m,
                             p.global_product_unit AS unit,
-                            p.global_product_tax AS tax";
+                            p.global_product_tax AS tax,
+                            p.global_product_is_kct AS is_kct";
 
             if ($has_ledger) {
                 $sql = "SELECT {$select_cols}
@@ -1455,6 +1463,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
                     // NULL/rỗng là chưa khai; số 0 là một thuế suất hợp lệ.
                     'tax' => $tax,
                     'tax_missing' => $tax_missing ? 1 : 0,
+                    // KCT khác mức 0% — xem tgs_shop_management/docs/quan-ly-thue-suat.md
+                    'is_kct' => (int) ($row['is_kct'] ?? 0),
                     'has_price' => $price ? (bool) $price['has_price'] : false,
                 ];
 

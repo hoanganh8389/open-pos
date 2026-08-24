@@ -337,6 +337,7 @@ class TGS_POS_Return_Service
                 li.local_ledger_item_discount_amount,
                 li.local_ledger_item_price_after_discount,
                 li.local_ledger_item_tax_percent,
+                li.local_ledger_item_is_kct,
                 li.local_ledger_item_tax_amount,
                 {$unit_quantity_select} AS local_ledger_item_unit_quantity,
                 {$unit_ratio_select} AS local_ledger_item_unit_ratio,
@@ -593,6 +594,11 @@ class TGS_POS_Return_Service
     {
         global $wpdb;
 
+        // Dòng hoàn cũng ghi vào local_ledger_item — đảm bảo đủ cột trước khi ghi.
+        if (class_exists('TGS_POS_Index_Helper')) {
+            TGS_POS_Index_Helper::ensure_ledger_item_columns();
+        }
+
         // ── Validate args ──
         $sale_ledger_id   = intval($args['sale_ledger_id']   ?? 0);
         $export_ledger_id = intval($args['export_ledger_id'] ?? 0);
@@ -689,6 +695,7 @@ class TGS_POS_Return_Service
                local_ledger_item_discount_amount,
                local_ledger_item_price_after_discount,
                local_ledger_item_tax_percent,
+               local_ledger_item_is_kct,
                local_ledger_item_tax_amount,
                local_ledger_item_unit_name,
                local_ledger_item_unit_ratio,
@@ -828,6 +835,9 @@ class TGS_POS_Return_Service
                 'price' => floatval($orig->price ?? 0),
                 'discount_amount' => $return_discount,
                 'tax_percent' => floatval($orig->local_ledger_item_tax_percent ?? 0),
+                // Hoá đơn điều chỉnh giảm phải kê khai GIỐNG hoá đơn gốc —
+                // gốc là KCT thì dòng hoàn cũng phải là KCT, không phải 0%.
+                'is_kct' => (int) ($orig->local_ledger_item_is_kct ?? 0) === 1 ? 1 : 0,
                 'tax_amount' => $refund_tax,
                 'price_after_discount' => max(0.0, floatval($line['don_gia_gui_thue'] ?? 0)),
                 'unit_price_after_tax' => $return_qty > 0 ? $refund_total / $return_qty : 0.0,
@@ -967,6 +977,7 @@ class TGS_POS_Return_Service
                     // Chiết khấu trước thuế của phần số lượng được hoàn (cả dòng).
                     'local_ledger_item_discount_amount' => $return_discount,
                     'local_ledger_item_tax_percent'     => $money['tax_percent'],
+                    'local_ledger_item_is_kct'          => (int) ($money['is_kct'] ?? 0),
                     'local_ledger_item_tax_amount'      => $return_line_tax,
                     'local_ledger_item_unit_name'       => $source_unit_name,
                     'local_ledger_item_unit_ratio'      => $source_unit_ratio,

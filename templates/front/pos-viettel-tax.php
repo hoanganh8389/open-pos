@@ -660,7 +660,7 @@ HTML;
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center;" x-text="line.qty"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;" x-text="window.tgsFmtNum(line.unitPrice)"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;" x-text="window.tgsFmtNum(line.lineWithout)"></td>
-                                                    <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center;" x-text="line.taxPct === null ? 'Chưa khai' : line.taxPct + '%'"></td>
+                                                    <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center;" x-text="line.taxPct === null ? 'Chưa khai' : (line.taxPct === 'KCT' ? 'KCT' : line.taxPct + '%')"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;" x-text="window.tgsFmtNum(line.taxAmt)"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;" x-text="window.tgsFmtNum(line.lineWith)"></td>
                                                 </tr>
@@ -690,7 +690,7 @@ HTML;
                                     <div style="display:flex;flex-direction:column;flex-wrap:wrap;gap:4px;font-size:11px;padding:6px 0;border-top:1px solid #e5e7eb;margin-bottom:10px;">
                                         <template x-for="bd in itemReview._preview.taxBreakdowns" :key="bd.taxPct">
                                             <div>
-                                                Tổng tiền hàng chịu thuế GTGT <span x-text="bd.taxPct === null ? 'chưa khai' : bd.taxPct + '%'"></span>: <strong x-text="window.tgsFmtNum(bd.taxableAmount || 0)"></strong>
+                                                Tổng tiền hàng chịu thuế GTGT <span x-text="bd.taxPct === null ? 'chưa khai' : (bd.taxPct === 'KCT' ? 'KCT (không chịu thuế)' : bd.taxPct + '%')"></span>: <strong x-text="window.tgsFmtNum(bd.taxableAmount || 0)"></strong>
                                                 &nbsp;·&nbsp; Tiền thuế GTGT: <strong x-text="window.tgsFmtNum(bd.taxAmount || 0)"></strong>
                                             </div>
                                         </template>

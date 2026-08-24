@@ -59,6 +59,79 @@ if (!class_exists('TGS_POS_Index_Helper')) {
         }
 
         /**
+         * Vá các cột của bảng phiếu theo shop, chạy ngay khi mở trang POS.
+         *
+         * VÌ SAO KHÔNG ĐỂ MIGRATION CỦA tgs_shop_management LÀM
+         * ------------------------------------------------------------------
+         * `local_ledger_item` là bảng RIÊNG của từng shop (có prefix theo blog).
+         * Migration bên tgs_shop_management chỉ chạy khi huỷ kích hoạt rồi kích hoạt
+         * lại plugin — với 650+ shop thì không làm nổi. Ở đây shop chỉ cần mở POS
+         * là cột tự có.
+         *
+         * Bên tgs_shop_management vẫn giữ migration làm lưới đỡ — hai bên đều
+         * kiểm tra trước khi thêm nên chạy cả hai cũng không sao.
+         *
+         * Giá phải trả: một lần đọc option (autoload) sau lần đầu.
+         *
+         * Xem tgs_shop_management/docs/quan-ly-thue-suat.md
+         */
+        public static function ensure_ledger_item_columns()
+        {
+            static $done = false;
+            if ($done) {
+                return;
+            }
+            $done = true;
+
+            $option_key = 'tgs_pos_ledger_item_columns_v1';
+            if (get_option($option_key)) {
+                return;
+            }
+
+            global $wpdb;
+            $table = $wpdb->prefix . 'local_ledger_item';
+
+            if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
+                // Chưa có bảng thì chưa đánh dấu xong — để lần sau thử lại.
+                return;
+            }
+
+            /*
+             * local_ledger_item_is_kct — cờ KHÔNG CHỊU THUẾ khoá lúc bán.
+             *
+             * Hàng KCT cũng lưu tax_percent = 0, nên thiếu cờ này thì hoá đơn điện
+             * tử kê khai nhầm thành "thuế suất 0%" — hai thứ khác nhau về thuế.
+             */
+            $columns = [
+                'local_ledger_item_is_kct' =>
+                    "ALTER TABLE `{$table}` ADD COLUMN `local_ledger_item_is_kct` TINYINT(1) NOT NULL DEFAULT 0"
+                    . " COMMENT '1 = khong chiu thue (KCT), 0 = co chiu thue theo tax_percent'"
+                    . " AFTER `local_ledger_item_tax_percent`",
+            ];
+
+            $all_ok = true;
+            foreach ($columns as $column => $sql) {
+                $exists = $wpdb->get_var($wpdb->prepare(
+                    "SHOW COLUMNS FROM `{$table}` LIKE %s",
+                    $column
+                ));
+
+                if ($exists === $column) {
+                    continue;
+                }
+
+                if ($wpdb->query($sql) === false) {
+                    $all_ok = false;
+                }
+            }
+
+            // Chỉ ghi cờ “đã xong” khi thật sự xong, không thì lần sau vá tiếp.
+            if ($all_ok) {
+                update_option($option_key, '1', true);
+            }
+        }
+
+        /**
          * Ensure dashboard/report indexes exist on per-site ledger tables.
          */
         public static function ensure_dashboard_indexes()

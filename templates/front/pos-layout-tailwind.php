@@ -7057,15 +7057,22 @@ if (
                 up = unitPrice(it),
                 parsedTax = parseFloat(it.tax_percent),
                 taxMissing = it.tax_percent === null || it.tax_percent === '' || isNaN(parsedTax),
-                tp = taxMissing ? null : parsedTax;
+                /*
+                 * KCT (không chịu thuế) là trạng thái RIÊNG, không phải mức 0%.
+                 * Hàng KCT cũng lưu tax_percent = 0 nên phải đọc cờ riêng, không
+                 * thì hoá đơn hiện "0%" — sai bản chất kê khai.
+                 * Xem tgs_shop_management/docs/quan-ly-thue-suat.md
+                 */
+                isKct = Number(it.is_kct) === 1,
+                tp = isKct ? 'KCT' : (taxMissing ? null : parsedTax);
 
             var lw = lineWithoutTax(it, qty),
-                lwt = lineWithTax(it, qty, taxMissing ? 0 : tp),
+                lwt = lineWithTax(it, qty, (taxMissing || isKct) ? 0 : tp),
                 ta = Math.max(0, lwt - lw);
             sw += lw;
             st += ta;
             swt += lwt;
-            var bk = taxMissing ? 'missing' : String(tp);
+            var bk = isKct ? 'kct' : (taxMissing ? 'missing' : String(tp));
             if (!breakdownMap[bk]) {
                 breakdownMap[bk] = {
                     taxPct: tp,
@@ -7642,7 +7649,7 @@ if (
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;"
                                                         x-text="window.tgsFmtNum(line.lineWithout)"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center;"
-                                                        x-text="line.taxPct === null ? 'Chưa khai' : line.taxPct + '%'"></td>
+                                                        x-text="line.taxPct === null ? 'Chưa khai' : (line.taxPct === 'KCT' ? 'KCT' : line.taxPct + '%')"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;"
                                                         x-text="window.tgsFmtNum(line.taxAmt)"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;"
@@ -7688,7 +7695,7 @@ if (
                                         <template x-for="bd in viettelItemReview._preview.taxBreakdowns"
                                             :key="bd.taxPct">
                                             <div>
-                                                Tổng tiền hàng chịu thuế GTGT <span x-text="bd.taxPct === null ? 'chưa khai' : bd.taxPct + '%'"></span>: <strong
+                                                Tổng tiền hàng chịu thuế GTGT <span x-text="bd.taxPct === null ? 'chưa khai' : (bd.taxPct === 'KCT' ? 'KCT (không chịu thuế)' : bd.taxPct + '%')"></span>: <strong
                                                     x-text="window.tgsFmtNum(bd.taxableAmount || 0)"></strong>
                                                 &nbsp;·&nbsp; Tiền thuế GTGT: <strong
                                                     x-text="window.tgsFmtNum(bd.taxAmount || 0)"></strong>

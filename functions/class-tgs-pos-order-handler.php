@@ -131,6 +131,15 @@ class TGS_POS_Order_Handler
     {
         global $wpdb;
 
+        /*
+         * Chắc chắn bảng phiếu đã có đủ cột trước khi ghi — shop mới hoặc shop
+         * chưa mở trang POS lần nào vẫn phải bán được. Sau lần đầu hàm này gần như
+         * không tốn gì (biến static + option autoload).
+         */
+        if (class_exists('TGS_POS_Index_Helper')) {
+            TGS_POS_Index_Helper::ensure_ledger_item_columns();
+        }
+
         // Extract args
         $sale_code = sanitize_text_field($args['sale_code'] ?? '');
         $receipt_no = sanitize_text_field($args['receipt_no'] ?? '');
@@ -1158,7 +1167,8 @@ class TGS_POS_Order_Handler
                         global_product_sku,
                         global_product_unit,
                         global_product_is_tracking,
-                        global_product_tax
+                        global_product_tax,
+                        global_product_is_kct
                  FROM {$product_table}
                  WHERE global_product_name_id = %d
                  LIMIT 1",
@@ -1237,6 +1247,20 @@ class TGS_POS_Order_Handler
             $tax_percent = max(0.0, min(100.0, floatval($catalog_tax)));
 
             /*
+             * ─── KCT: KHÔNG CHẮU THUẾ, KHÁC HẪN MỨC 0% ────────────────────────
+             *
+             * Hàng KCT cũng lưu tax = 0, nên nếu chỉ chép mỗi `tax_percent` sang
+             * dòng phiếu thì hoá đơn điện tử kê khai nhầm thành "thuế suất 0%".
+             * Phải khoá luôn cờ này vào dòng, giống như khoá thuế suất.
+             *
+             * Xem tgs_shop_management/docs/quan-ly-thue-suat.md
+             */
+            $is_kct = (int) ($product_obj->global_product_is_kct ?? 0) === 1 ? 1 : 0;
+            if ($is_kct) {
+                $tax_percent = 0.0;
+            }
+
+            /*
              * Công thức tiền của dòng lấy từ TGS_POS_Money — một nơi duy nhất,
              * để POS và báo cáo không bao giờ ra hai con số khác nhau.
              */
@@ -1305,6 +1329,7 @@ class TGS_POS_Order_Handler
                 'discount_value' => $discount_value,
                 'discount_amount' => $discount_amount,
                 'tax_percent' => $tax_percent,
+                'is_kct' => $is_kct,
                 'tax_amount' => $tax_amount,
                 'unit_quantity' => $unit_quantity,
                 'unit_ratio' => $unit_ratio,
@@ -1350,6 +1375,8 @@ class TGS_POS_Order_Handler
                  */
                 'local_ledger_item_discount_amount' => $discount_amount,
                 'local_ledger_item_tax_percent' => $tax_percent,
+                // Cặp đi cùng nhau: tax_percent = 0 + is_kct = 1 ⇒ không chịu thuế
+                'local_ledger_item_is_kct' => $is_kct,
                 'local_ledger_item_tax_amount' => $tax_amount,
 
                 /*

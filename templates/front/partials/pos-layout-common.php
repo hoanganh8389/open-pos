@@ -17,6 +17,17 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-ui-components.ph
 if (!function_exists('tgs_pos_layout_header')) {
     function tgs_pos_layout_header($page_title = 'POS', $active_menu = 'pos')
     {
+        /*
+         * Vá cột thiếu của bảng phiếu ngay khi shop mở trang POS.
+         *
+         * `local_ledger_item` là bảng riêng từng shop, không thể bắt 650+ shop huỷ
+         * kích hoạt rồi kích hoạt lại plugin để chạy migration. Sau lần đầu chỉ tốn
+         * một lần đọc option — xem TGS_POS_Index_Helper::ensure_ledger_item_columns().
+         */
+        if (class_exists('TGS_POS_Index_Helper')) {
+            TGS_POS_Index_Helper::ensure_ledger_item_columns();
+        }
+
         wp_enqueue_style('tmdpos-tailwind', TMDPOS_PLUGIN_URL . 'assets/css/tailwind.min.css', [], '3');
         wp_enqueue_script('jquery');
 ?>
