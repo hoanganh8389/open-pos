@@ -66,21 +66,77 @@ $tgs_touch_theme  = false;
     <section class="m-pc__cart">
 
         <div class="m-pc__scroll">
-            <?php // Nhiều khách cùng lúc — cùng cơ chế với bộ màn chạm ?>
-            <div class="m-tabs">
-                <template x-for="(tab, index) in orderTabs" :key="tab.id">
-                    <button type="button" class="m-tab" :class="activeTabId === tab.id ? 'is-on' : ''"
-                        x-on:click="mobileSwitchTab(tab.id)">
-                        <span x-text="mobileTabLabel(tab, index)"></span>
-                        <span x-show="orderTabs.length > 1" class="m-tab__x"
-                            x-on:click.stop="requestCloseTab(tab.id)">&times;</span>
-                    </button>
-                </template>
+            <?php
+            /*
+             * ─── MỘT HÀNG: TAB HOÁ ĐƠN + MÃ PHIẾU ────────────────────────
+             *
+             * Trước đây thẻ phiếu là một khối hai dòng nằm dưới hàng tab, ăn
+             * gần 60px ngay đầu cột giỏ — chỗ đắt nhất của màn, đẩy dòng hàng
+             * đầu tiên tụt xuống.
+             *
+             * Mà số phiếu, ngày giờ, tên nhân viên là thứ để ĐỌC KHI CẦN, không
+             * phải thứ nhìn liên tục; nó cũng thuộc về đúng cái tab đang mở.
+             * Nên gộp vào cuối hàng tab thành một con chip: mã phiếu vẫn thấy
+             * (các chị hay đọc mã cho khách), phần còn lại nằm trong khối bung.
+             *
+             * Hàng tab tự cuộn ngang khi mở nhiều giỏ, chip giữ nguyên bề rộng
+             * ở mép phải — mở bao nhiêu giỏ cũng không xô chip xuống dòng.
+             */
+            ?>
+            <div class="m-pc__ticketbar">
+                <div class="m-tabs">
+                    <template x-for="(tab, index) in orderTabs" :key="tab.id">
+                        <button type="button" class="m-tab" :class="activeTabId === tab.id ? 'is-on' : ''"
+                            x-on:click="mobileSwitchTab(tab.id)">
+                            <span x-text="mobileTabLabel(tab, index)"></span>
+                            <span x-show="orderTabs.length > 1" class="m-tab__x"
+                                x-on:click.stop="requestCloseTab(tab.id)">&times;</span>
+                        </button>
+                    </template>
+                </div>
+
+                <?php
+                /*
+                 * Nút "+" NẰM NGOÀI vùng cuộn của hàng tab.
+                 *
+                 * Để trong thì mở tới giỏ thứ ba là nó trôi khỏi mép phải, phải
+                 * cuộn ngang mới bấm được — mà mở giỏ mới là việc làm luôn tay
+                 * lúc đông khách. Cái duy nhất được phép trôi là bản thân các
+                 * tab.
+                 */
+                ?>
                 <button type="button" class="m-tab m-tab--add" x-on:click="mobileAddTab()"
                     title="Mở giỏ cho khách khác">+</button>
+
             </div>
 
-            <?php tgs_mv2_ticket(true); ?>
+            <?php
+            /*
+             * ─── MÃ PHIẾU: MỘT DÒNG MẢNH RIÊNG ───────────────────────────
+             *
+             * Đã thử nhét vào cuối hàng tab cho gọn, nhưng KHÔNG VỪA: cột giỏ
+             * rộng 420–460px, chip mã phiếu ăn ~135px, còn lại chia cho ba tab
+             * thì mỗi tab chưa nổi 70px — tab đang mở bị cắt cụt, nút "+" trôi
+             * khỏi mép. Bề ngang ở đây quá hẹp để hai thứ cùng tranh một hàng.
+             *
+             * Nên tách xuống dòng riêng, nhưng bày MỘT DÒNG chứ không phải khối
+             * hai dòng như bản đầu: gộp mã phiếu · ca · giờ · nhân viên vào một
+             * chuỗi mờ. Vẫn tiết kiệm được quá nửa chiều cao cũ, mà hàng tab
+             * được trả lại trọn bề ngang.
+             */
+            ?>
+            <button type="button" class="m-pc__ticketline"
+                x-on:click="mobileTicketOpen = !mobileTicketOpen">
+                <span class="m-pc__ticketline-code" x-text="getCurrentInvoiceCodeDisplay()"></span>
+                <span class="m-pc__ticketline-meta"
+                    x-text="'· Ca ' + (getCurrentInvoiceMeta().workShift || '—')
+                        + ' · ' + getCompactInvoiceDateLabel()
+                        + (cashierName ? ' · ' + cashierName : '')"></span>
+                <span class="m-pc__ticketline-chev"
+                    :style="mobileTicketOpen ? 'transform:rotate(180deg)' : ''">
+                    <?php echo tgs_mv2_icon('chevdown'); ?>
+                </span>
+            </button>
 
             <div class="m-ticket-more" x-show="mobileTicketOpen" x-cloak>
                 <div class="m-field">

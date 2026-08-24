@@ -75,7 +75,12 @@ window.posMobileFlowMethods = {
    * component chung, đúng chỗ mà máy bàn ghi vào. Đóng ô này lại không làm mất
    * chữ đã gõ, và đơn nào đã có ghi chú thì ô tự mở.
    */
-  mobileNoteOpen: false,
+  /*
+   * MỞ SẴN. Ghi chú hoá đơn ở shop này là việc thường ngày ("giao chiều",
+   * "khách hẹn quay lại"), mà đóng sẵn thì phải nhớ là có ô đó rồi mới bấm ra —
+   * thứ chỉ người quen máy mới nhớ. Mở sẵn thì nó tự nhắc.
+   */
+  mobileNoteOpen: true,
 
   /** Số liệu màn tổng quan. */
   mobileStats: null,

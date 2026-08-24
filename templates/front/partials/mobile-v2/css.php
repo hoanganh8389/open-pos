@@ -1424,6 +1424,94 @@ button.m-search .m-search__input { text-align: left; }
 .m-pc__pick-head .m-fresh { margin-bottom: 12px; }
 .m-pc__pick .m-pc__scroll { background: var(--m-bg); }
 
+/*
+ * ─── DẢI PHIẾU: TAB HOÁ ĐƠN + CHIP MÃ PHIẾU TRÊN CÙNG MỘT HÀNG ───────────
+ *
+ * Hàng tab co giãn và tự cuộn ngang; chip giữ nguyên bề rộng ở mép phải. Nhờ
+ * vậy mở tới giỏ thứ năm thì phần tab cuộn trong lòng nó, chứ không đẩy chip
+ * xuống dòng rồi lại ăn thêm một hàng của cột giỏ.
+ */
+.m-pc__ticketbar {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 10px;
+}
+.m-pc__ticketbar .m-tabs { flex: 1 1 auto; min-width: 0; margin-bottom: 0; }
+
+/*
+ * ─── TAB CO LẠI KHI MỞ NHIỀU GIỎ, KIỂU TAB TRÌNH DUYỆT ───────────────────
+ *
+ * Mặc định tab là `flex: 0 0 auto` — giữ nguyên bề rộng, tràn thì cuộn ngang.
+ * Ở khổ chạm thế là đúng. Nhưng cột giỏ máy bàn chỉ rộng chừng 500px và còn
+ * phải chia cho chip mã phiếu, nên mới tới giỏ thứ ba đã tràn: tab đang mở bị
+ * cắt cụt ở mép, các giỏ khác thì phải cuộn mới thấy.
+ *
+ * Cho tab CO LẠI thay vì tràn. Mở càng nhiều giỏ thì tab càng hẹp, nhưng lúc
+ * nào cũng thấy đủ mọi giỏ đang mở — giống hệt cách trình duyệt xếp tab, nên
+ * không phải học gì thêm.
+ *
+ * Vẫn giữ `min-width` để tab không teo thành một vạch không bấm nổi; quá số đó
+ * thì mới trở lại cuộn ngang.
+ */
+.m-pc__ticketbar .m-tab {
+    flex: 1 1 auto;
+    min-width: 72px;
+    max-width: 150px;
+}
+.m-pc__ticketbar .m-tab--add {
+    flex: 0 0 auto;
+    min-width: 32px;
+    max-width: 32px;
+}
+/* Nhãn là tên khách — hẹp thì cắt bớt tên, đừng đẩy dấu × ra ngoài mép tab. */
+.m-pc__ticketbar .m-tab > span:first-child { max-width: none; min-width: 0; }
+
+/*
+ * ─── DÒNG MÃ PHIẾU ───────────────────────────────────────────────────────
+ *
+ * Một dòng mảnh, mờ, trải hết bề ngang: mã phiếu đậm ở đầu (thứ hay phải đọc
+ * cho khách), phần ca · giờ · nhân viên nhạt theo sau và cắt bớt khi hẹp.
+ * Cao chừng 28px, bằng non nửa khối hai dòng ban đầu.
+ */
+.m-pc__ticketline {
+    display: flex; align-items: center; gap: 5px;
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 5px 10px;
+    border: 1px solid var(--m-line);
+    border-radius: var(--m-radius);
+    background: var(--m-card);
+    font-size: 12px;
+    color: var(--m-text-weak);
+    cursor: pointer;
+    text-align: left;
+}
+.m-pc__ticketline:hover { border-color: var(--m-primary); }
+.m-pc__ticketline-code {
+    flex: 0 0 auto;
+    font-weight: 700; color: var(--m-text);
+    /* Mã đọc theo từng chữ số, không đọc thành từ — xem .m-line__code */
+    font-variant-numeric: tabular-nums; letter-spacing: .2px;
+}
+/* Phần phụ: hẹp thì cắt bớt phần này chứ đừng đụng vào mã phiếu */
+.m-pc__ticketline-meta {
+    flex: 1 1 auto; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.m-pc__ticketline-chev { flex: 0 0 auto; display: flex; transition: transform .15s ease; }
+.m-pc__ticketline-chev svg { width: 15px; height: 15px; display: block; }
+
+/*
+ * Khối bung giờ đứng RIÊNG, không còn dính đáy thẻ phiếu như ở khổ chạm — nên
+ * trả lại viền trên và bo đủ bốn góc. Không sửa .m-ticket-more gốc: bộ màn chạm
+ * vẫn dùng nó ở dạng dính liền.
+ */
+.m-pc .m-ticket-more {
+    margin-top: 0;
+    border-top: 1px solid var(--m-line);
+    border-radius: var(--m-radius);
+}
+
+
 /* Giỏ ở cột hẹp thì xếp một hàng một dòng, đừng chia hai cột nữa */
 .pos-mobile-v2--pc .m-pc__cart .m-list { grid-template-columns: 1fr; }
 
