@@ -22,7 +22,14 @@ defined('ABSPATH') || exit;
 /* ═══════════════════════════════════════════════════════════════════════════
    BỘ TOKEN — khai một chỗ, mọi màn dùng lại
    ═══════════════════════════════════════════════════════════════════════════ */
-.pos-mobile-v2 {
+/*
+ * Khai ở <body> chứ không ở khung.
+ *
+ * Các hộp thoại dùng chung với màn máy bàn (chia tiền, QR, kiểm giỏ, hoá đơn)
+ * được in ở GỐC TRANG, nằm NGOÀI khung .pos-mobile-v2 — token khai trong khung
+ * thì chúng không với tới. Khai ở body thì cả trang cùng một bộ màu.
+ */
+body.pos-theme-mobile-v2 {
     --m-primary:        #0B63CE;
     --m-primary-dark:   #0951AC;
     --m-primary-weak:   #EAF1FE;
@@ -54,6 +61,22 @@ defined('ABSPATH') || exit;
        con số không bao giờ lệch nhau. */
     --m-head-h:         56px;
 
+    /*
+     * ─── TRỎ --pos-accent VỀ MÀU CỦA LUỒNG NÀY ───────────────────────────
+     *
+     * Hộp thoại dùng chung tô nút bằng class .bg-cyan-500, mà đầu trang có một
+     * luật `background-color: var(--pos-accent) !important` áp lên class đó.
+     * --pos-accent mặc định là #2B5BA8 — xanh navy, lệch hẳn tông của luồng
+     * này, nên nút trong hộp thoại nhìn như của một phần mềm khác.
+     *
+     * Đổi MỘT biến ở đây thì mọi hộp thoại dùng chung tự hợp tông: không phải
+     * đi đè từng nút, không phải rải thêm !important.
+     */
+    --pos-accent: var(--m-primary);
+}
+
+/* Dáng của khung. Token nằm ở <body> ngay trên. */
+.pos-mobile-v2 {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     color: var(--m-text);
     background: var(--m-bg);
@@ -62,7 +85,10 @@ defined('ABSPATH') || exit;
 }
 
 /* Khung chiếm trọn màn, KHÔNG cuộn cả trang: chỉ thân màn cuộn.
-   Cuộn cả trang thì dải nút đáy trôi mất — thứ luôn phải thấy. */
+   Cuộn cả trang thì dải nút đáy trôi mất — thứ luôn phải thấy.
+
+   Chiều cao do JS đặt lại khi bàn phím ảo bật lên (mobileBindKeyboard trong
+   pos-mobile-flow.js). `inset: 0` chỉ là giá trị lúc chưa có bàn phím. */
 .pos-mobile-v2 {
     position: fixed;
     inset: 0;
@@ -71,6 +97,21 @@ defined('ABSPATH') || exit;
     overflow: hidden;
     z-index: 40;
 }
+
+/*
+ * ─── ĐANG GÕ: DẢI TIỀN THU GỌN LẠI ───────────────────────────────────────
+ *
+ * Bàn phím ăn quá nửa màn. Giữ nguyên dải tiền cao gần 180px thì phần còn lại
+ * để nhìn ô đang gõ chỉ còn vài dòng.
+ *
+ * Chỉ giấu phần CHI TIẾT (tiền hàng, chiết khấu, hàng khuyến mãi) — con số
+ * tổng và nút chốt vẫn ở lại. Đó là hai thứ người ta liếc trong lúc gõ, và
+ * giấu nút chốt đi thì gõ xong lại phải tắt bàn phím mới bấm được.
+ */
+.pos-mobile-v2.is-keyboard .m-foot .m-sum__line,
+.pos-mobile-v2.is-keyboard .m-foot .m-promo-row { display: none; }
+.pos-mobile-v2.is-keyboard .m-foot .m-grand { margin-top: 0; padding: 8px 14px; }
+.pos-mobile-v2.is-keyboard .m-foot .m-grand__value { font-size: 17px; }
 
 .pos-mobile-v2 *,
 .pos-mobile-v2 *::before,
@@ -219,6 +260,12 @@ defined('ABSPATH') || exit;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
     padding: 12px;
+    /*
+     * Chừa chỗ cho dải đáy khi trình duyệt tự kéo một ô vào tầm nhìn. Không có
+     * dòng này thì ô vừa gõ bị dải tiền che mất một nửa.
+     */
+    scroll-padding-bottom: 120px;
+    scroll-padding-top: 12px;
 }
 
 .m-foot {
@@ -1153,9 +1200,91 @@ button.m-search .m-search__input { text-align: left; }
    những hộp thoại của màn PC — không dựng bản thứ hai, vì dựng bản thứ hai là
    có ngày hai bản chặn khác nhau. Ở đây chỉ bày lại cho vừa khổ hẹp.
    ═══════════════════════════════════════════════════════════════════════════ */
+/*
+ * ─── KHUNG HỘP THOẠI ─────────────────────────────────────────────────────
+ *
+ * Mọi hộp thoại dùng chung theo cùng một khuôn: thẻ ngoài `.fixed.inset-0`,
+ * lớp phủ đen, rồi `.relative.bg-white` là hộp. Bám vào khuôn đó thì một luật
+ * lo được cả chia tiền, QR, chọn lô, chọn HSD, hoá đơn…
+ *
+ * Không dùng !important: `body.pos-theme-mobile-v2 .fixed.inset-0 > .relative`
+ * đã đủ nặng để thắng `max-w-4xl` của Tailwind.
+ */
 body.pos-theme-mobile-v2 .fixed.inset-0 > .relative,
 body.pos-theme-mobile-v2 [class*="__dialog"] {
-    max-width: 100% !important;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 16px;
+}
+
+/*
+ * ─── NÚT TRONG HỘP THOẠI ─────────────────────────────────────────────────
+ *
+ * Chúng vốn vẽ cho chuột: cao ~38px, bo 12px, chữ 13px. Đứng cạnh nút 52px của
+ * luồng này thì lạc hẳn — mà người dùng không phân biệt "hộp thoại cũ" với
+ * "màn mới", họ chỉ thấy một phần mềm bày hai kiểu.
+ *
+ * Kéo về cùng cỡ chạm và cùng bo góc. Màu thì đã lo bằng --pos-accent ở trên.
+ */
+body.pos-theme-mobile-v2 .fixed.inset-0 > .relative button {
+    min-height: 46px;
+    border-radius: var(--m-radius-sm);
+    font-size: 14px;
+    font-weight: 600;
+}
+/* Nút đóng hình chữ ✕ ở góc: giữ vuông, đừng kéo dài thành một thanh */
+body.pos-theme-mobile-v2 .fixed.inset-0 > .relative button.absolute,
+body.pos-theme-mobile-v2 .fixed.inset-0 > .relative button[class*="text-gray-4"] {
+    min-height: 40px;
+}
+
+/* Hàng nút ba cái trên khổ 390px: cho xuống dòng thay vì bóp chữ */
+body.pos-theme-mobile-v2 .fixed.inset-0 > .relative .flex.gap-2,
+body.pos-theme-mobile-v2 .fixed.inset-0 > .relative .flex.gap-3 {
+    flex-wrap: wrap;
+}
+
+/* iOS phóng to trang khi ô nhập nhỏ hơn 16px — kể cả ô trong hộp thoại cũ */
+body.pos-theme-mobile-v2 .fixed.inset-0 > .relative input,
+body.pos-theme-mobile-v2 .fixed.inset-0 > .relative select,
+body.pos-theme-mobile-v2 .fixed.inset-0 > .relative textarea {
+    font-size: 16px;
+    min-height: 44px;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   DẢI BÁO — ĐẨY XUỐNG DƯỚI ĐẦU MÀN
+   ──────────────────────────────────────────────────────────────────────────
+   Dải báo ("Đã thêm …") vốn ghim ở góc trên bên phải. Trên máy bàn góc đó
+   trống; trên điện thoại nó đè đúng lên nút ← và nút hành động của đầu màn.
+   Thêm một món xong là mất đường quay lại cho tới khi dải báo tự tắt.
+
+   Đẩy xuống ngay dưới đầu màn: nó che nội dung — thứ đọc lại được — thay vì
+   che điều hướng.
+
+   !important ở đây là bắt buộc, không phải lười: Bootstrap sinh các lớp tiện
+   ích (.top-0, .end-0, .p-3) KÈM SẴN !important, không có cách nào thắng bằng
+   độ ưu tiên.
+   ══════════════════════════════════════════════════════════════════════════ */
+body.pos-theme-mobile-v2 .toast-container {
+    top: calc(var(--m-head-h) + 8px) !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: auto !important;
+    padding: 0 !important;
+    pointer-events: none;
+}
+body.pos-theme-mobile-v2 .toast-container .toast {
+    width: 100%;
+    max-width: 100%;
+    border-radius: var(--m-radius);
+    font-size: 14px;
+    box-shadow: 0 6px 20px rgba(16, 24, 40, .18);
+    pointer-events: auto;
+}
+body.pos-theme-mobile-v2 .toast-container .toast-body {
+    font-size: 14px;
+    line-height: 1.4;
 }
 
 /* ── CỔNG THUẾ (viettelItemReview) — MÀN 1g ────────────────────────────────

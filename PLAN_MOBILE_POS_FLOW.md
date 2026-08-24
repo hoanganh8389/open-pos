@@ -327,6 +327,88 @@ Chạy trên **server test**, không kết luận bằng log máy local.
 | 24/08/2026 | Bám bản vẽ | Ô tìm nền trắng; thẻ phiếu bỏ icon xanh; nút "+ Thêm" dạng viên; hàng khuyến mãi thêm mũi tên | |
 | 24/08/2026 | Dễ đọc | Tên hàng xuống dòng đủ, bỏ cắt chữ ở mọi chỗ có dữ liệu; tồn thành thẻ màu | Còn cắt ở đúng 2 chỗ, có ghi lý do trong css.php |
 | 24/08/2026 | Bổ sung | Đổi ĐVT ngay trên dòng hàng trong giỏ | Dùng lại `changeSaleUnit()` của máy bàn |
+| 24/08/2026 | Bám bản vẽ | Gom Khách hàng + Ghi chú + Xóa giỏ thành khối hàng | Bỏ mấy dòng chữ trôi trên nền xám |
+| 24/08/2026 | Sửa | Hộp thoại dùng chung lạc tông: trỏ `--pos-accent` về `--m-primary` | Xem mục 15 |
+| 24/08/2026 | Sửa | Bấm Hủy ở hộp QR / chia tiền bị đá về màn bán hàng | Điều kiện rời màn đổi thành "giỏ đã rỗng" |
+| 24/08/2026 | Sửa | Bàn phím ảo che mất ô đang gõ | Xem mục 16 |
+| 24/08/2026 | Sửa | Dải báo "Đã thêm…" đè lên nút ← của đầu màn | Đẩy xuống dưới đầu màn |
+
+---
+
+## 15. Hộp thoại dùng chung: đổi tông bằng `--pos-accent`
+
+Các hộp thoại dùng chung với màn máy bàn (chia tiền, QR, kiểm giỏ, hoá đơn) tô
+nút bằng class `.bg-cyan-500`, mà đầu `pos-layout-tailwind.php` có luật:
+
+```css
+.bg-cyan-500, .bg-cyan-600 { background-color: var(--pos-accent) !important; }
+```
+
+`--pos-accent` mặc định `#2B5BA8` — xanh navy, lệch hẳn `#0B63CE` của luồng này,
+nên nút trong hộp thoại nhìn như của một phần mềm khác.
+
+Không đi đè từng nút. Trỏ đúng **một** biến:
+
+```css
+body.pos-theme-mobile-v2 { --pos-accent: var(--m-primary); }
+```
+
+Kéo theo: **bộ token phải khai ở `<body>`, không phải ở khung**. Hộp thoại dùng
+chung được in ở gốc trang, nằm ngoài `.pos-mobile-v2` — token khai trong khung
+thì chúng không với tới.
+
+---
+
+## 16. Bàn phím ảo che mất ô đang gõ
+
+Khung của luồng này là `position: fixed; inset: 0`, nên nó bám theo **khung
+trang** — mà khung trang KHÔNG co lại khi bàn phím bật lên. Nửa dưới ứng dụng
+nằm dưới bàn phím, ô đang gõ khuất hẳn.
+
+Xử lý ở `mobileBindKeyboard()` trong `pos-mobile-flow.js`, ba việc:
+
+1. **Co khung theo `visualViewport`** — phần màn thật sự còn nhìn thấy. Bù cả
+   `offsetTop`: trên iOS khung nhìn trượt lên còn khung trang đứng yên.
+2. **Kéo ô đang gõ vào giữa tầm nhìn** (`focusin` → `scrollIntoView`), chờ 300ms
+   cho bàn phím trượt xong. Chỉ co khung là chưa đủ — ô có thể đang nằm ngoài
+   vùng cuộn.
+3. **Thu gọn dải tiền** khi bàn phím mở (class `is-keyboard`): giấu phần chi
+   tiết, GIỮ số tổng và nút chốt. Giấu nút chốt thì gõ xong lại phải tắt bàn
+   phím mới bấm được.
+4. **Cuộn màn là đóng bàn phím.** Gõ xong, muốn xem lại giỏ thì phản xạ là vuốt
+   màn — không đóng thì nửa dưới vẫn bị che và phải mò chạm vào khoảng trống nào
+   đó mới thoát ra. Ba chốt để không đóng nhầm: ngón bắt đầu trong chính ô đang
+   gõ (đang bôi đen chữ), vừa focus chưa quá 600ms (chính `scrollIntoView` ở
+   bước 2 đang chạy), và ngón phải đi hơn 24px. Chỉ đóng `INPUT`/`TEXTAREA` —
+   `SELECT` mở bảng chọn của hệ điều hành, đóng nó là huỷ luôn lựa chọn.
+
+---
+
+## 17. Dải báo không được che điều hướng
+
+Dải báo ("Đã thêm …") là toast của Bootstrap, ghim ở **góc trên bên phải**. Trên
+máy bàn góc đó trống; trên điện thoại nó đè đúng lên nút ← và nút hành động của
+đầu màn — thêm một món xong là mất đường quay lại trong 3 giây.
+
+Đẩy xuống ngay dưới đầu màn: nó che **nội dung** — thứ đọc lại được — thay vì
+che **điều hướng**.
+
+Chỗ này phải dùng `!important`: Bootstrap sinh các lớp tiện ích (`.top-0`,
+`.end-0`, `.p-3`) **kèm sẵn `!important`**, không có cách nào thắng bằng độ ưu
+tiên.
+
+### `!important` trong `css.php` — bốn chỗ, và lý do từng chỗ
+
+| Chỗ | Vì sao không thể tránh |
+|---|---|
+| `.m-btn[disabled]` | Phải thắng các biến thể `--primary/--success/--danger` khai sau nó |
+| Dải báo (toast) | Lớp tiện ích Bootstrap đã mang sẵn `!important` |
+| Khung trái của cổng thuế | Đè `style="width:420px"` viết thẳng trên thẻ — style nội tuyến chỉ `!important` mới thắng |
+| Ẩn hộp thu tiền cũ | Alpine đặt `display` bằng style nội tuyến |
+
+Ba chỗ dưới đều là **đè style nội tuyến hoặc đè `!important` có sẵn** — đúng hai
+trường hợp mà độ ưu tiên không giải quyết được. Ngoài bốn chỗ đó, luật ở mục 14
+vẫn giữ: tìm luật đang thắng rồi loại trừ tại gốc, đừng thêm `!important`.
 
 ---
 

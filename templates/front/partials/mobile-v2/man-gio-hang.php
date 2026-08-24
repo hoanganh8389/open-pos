@@ -76,8 +76,7 @@ tgs_mv2_head('Giỏ hàng', [
          * màn, và người bán không có cách nào biết đơn này đang mang ghi chú gì.
          */
         ?>
-        <button type="button" class="m-row"
-            x-on:click="mobileNoteOpen = !mobileNoteOpen">
+        <button type="button" class="m-row" x-on:click="mobileToggleNote()">
             <span class="m-row__label">Ghi chú hóa đơn</span>
             <span class="m-row__value" :class="orderNote ? '' : 'is-empty'"
                 x-text="orderNote ? 'Đang có' : 'Thêm'"></span>

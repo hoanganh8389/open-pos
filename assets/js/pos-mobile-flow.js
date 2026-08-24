@@ -531,16 +531,29 @@ window.posMobileFlowMethods = {
   },
 
   /**
-   * Màn thu tiền có còn nghĩa lý gì không.
+   * Đơn đã xong hẳn chưa — nếu rồi thì về màn bán hàng cho đơn kế tiếp.
    *
-   * Ra đơn xong thì giỏ bị dọn sạch. Nếu vì lý do nào đó ta vẫn đứng ở màn
-   * "Thanh toán" thì nó hiện Tiền hàng 0, Khách phải trả 0, nút mờ đi — người
-   * bán nhìn vào tưởng đơn CHƯA ra và bấm lại. Đây là lưới an toàn thứ hai,
-   * bên cạnh $watch('lastOrderInfo').
+   * ── ĐIỀU KIỆN LÀ "GIỎ ĐÃ RỖNG", KHÔNG PHẢI "VỪA LƯU XONG" ──────────────
+   *
+   * Bản trước rời màn ngay khi `lastOrderInfo` đổi. Sai với hai luồng:
+   *
+   *   • Chuyển khoản QR: đơn được lưu ở trạng thái CHỜ XÁC NHẬN và giỏ được
+   *     GIỮ NGUYÊN (xem shouldPreservePendingInvoice trong pos-order.js). Rời
+   *     màn lúc này là bỏ người bán lại giữa chừng — mã QR còn đang hiện mà
+   *     phía sau đã nhảy về màn bán hàng.
+   *   • Bấm Hủy ở hộp chia tiền hay hộp QR: chưa có gì xong cả, phải ở lại
+   *     đúng màn thu tiền để bấm lại, chứ không phải làm lại từ giỏ hàng.
+   *
+   * Giỏ rỗng mới là dấu hiệu đơn thật sự đã ra: mọi luồng chốt đơn đều kết
+   * thúc bằng clearCart().
+   *
+   * Chỉ rời khi đang đứng ở màn thu tiền hoặc màn giỏ — đó là hai màn hết
+   * nghĩa khi giỏ rỗng. Đang ở màn tổng quan hay menu thì kệ, đừng giật màn
+   * dưới chân người đang xem việc khác.
    */
-  mobileGuardPaymentScreen() {
-    if (this.mobileScreen !== "thanh_toan") return;
+  mobileLeaveIfOrderDone() {
     if (this.mobileHasCart()) return;
+    if (!["thanh_toan", "gio_hang"].includes(this.mobileScreen)) return;
 
     this.mobileGoSell();
   },
@@ -651,6 +664,170 @@ window.posMobileFlowMethods = {
   },
 
   /* ══════════════════════════════════════════════════════════════════════
+     BÀN PHÍM ẢO
+     ══════════════════════════════════════════════════════════════════════ */
+
+  /**
+   * Mở/đóng ô ghi chú, và đưa con trỏ vào luôn.
+   *
+   * Không tự focus thì người dùng phải chạm HAI lần: một lần mở hàng, một lần
+   * vào ô. Trên điện thoại mỗi lần chạm thừa là một lần bàn phím trượt lên
+   * trượt xuống.
+   */
+  mobileToggleNote() {
+    this.mobileNoteOpen = !this.mobileNoteOpen;
+    if (!this.mobileNoteOpen) return;
+
+    this.$nextTick(() => {
+      const box = document.querySelector(".pos-mobile-v2 .m-row__panel textarea");
+      if (box) box.focus();
+    });
+  },
+
+  /**
+   * ─── BÀN PHÍM ẢO CHE MẤT Ô ĐANG GÕ ───────────────────────────────────────
+   *
+   * Khung của luồng này là `position: fixed; inset: 0` — nó bám theo khung
+   * NHÌN THẤY CỦA TRANG (layout viewport), mà khung đó KHÔNG co lại khi bàn
+   * phím bật lên. Kết quả: nửa dưới ứng dụng nằm dưới bàn phím, và ô ghi chú
+   * đang gõ thì khuất hẳn — đúng cảnh trong ảnh.
+   *
+   * Hai việc, phải làm cả hai:
+   *
+   *   1. Co khung theo visualViewport — phần màn thật sự còn nhìn thấy. Nhờ
+   *      vậy dải tiền ở đáy nằm ngay trên bàn phím thay vì chui xuống dưới.
+   *   2. Kéo ô đang gõ vào giữa tầm nhìn. Chỉ co khung thôi là chưa đủ: ô có
+   *      thể đang nằm ngoài vùng cuộn của thân màn.
+   *
+   * `offsetTop` phải bù vào `top`: trên iOS, khung nhìn trượt lên còn khung
+   * trang thì đứng yên, không bù thì cả ứng dụng lệch xuống đúng bằng khoảng
+   * đó.
+   */
+  mobileBindKeyboard() {
+    if (window.__tgsMobileKeyboardBound) return;
+    window.__tgsMobileKeyboardBound = true;
+
+    const shell = document.querySelector(".pos-mobile-v2");
+    if (!shell) return;
+
+    const vv = window.visualViewport;
+
+    if (vv) {
+      const fit = () => {
+        const h = Math.round(vv.height);
+        shell.style.height = h + "px";
+        shell.style.top = Math.round(vv.offsetTop || 0) + "px";
+
+        /*
+         * Ngưỡng 120px: xoay máy hay hiện/ẩn thanh địa chỉ cũng làm đổi chiều
+         * cao vài chục px. Chỉ chênh hơn 120px mới chắc là bàn phím.
+         */
+        const opened = window.innerHeight - h > 120;
+        if (opened) {
+          shell.classList.add("is-keyboard");
+        } else {
+          shell.classList.remove("is-keyboard");
+        }
+      };
+
+      vv.addEventListener("resize", fit);
+      vv.addEventListener("scroll", fit);
+      fit();
+    }
+
+    /*
+     * Chạm vào ô nào thì kéo ô đó vào giữa tầm nhìn.
+     *
+     * Chờ 300ms vì bàn phím trượt lên mất khoảng đó — cuộn sớm hơn thì cuộn
+     * theo chiều cao cũ, xong bàn phím hiện ra lại che tiếp.
+     */
+    let focusedAt = 0;
+
+    document.addEventListener("focusin", (event) => {
+      const el = event.target;
+      if (!el || !shell.contains(el)) return;
+      if (!["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) return;
+
+      focusedAt = Date.now();
+
+      setTimeout(() => {
+        try {
+          el.scrollIntoView({ block: "center", behavior: "smooth" });
+        } catch (e) {
+          /* trình duyệt cũ không nhận tham số — bỏ qua, không đáng để chặn */
+        }
+      }, 300);
+    });
+
+    /*
+     * ─── CUỘN MÀN LÀ ĐÓNG BÀN PHÍM ───────────────────────────────────────
+     *
+     * Gõ xong, muốn xem lại giỏ thì phản xạ là vuốt màn. Không đóng bàn phím
+     * thì nửa dưới vẫn bị che, và người dùng phải mò chạm vào một khoảng trống
+     * nào đó mới thoát ra được.
+     *
+     * Ba cái chốt để không đóng nhầm:
+     *
+     *   1. Ngón bắt đầu TRONG chính ô đang gõ  → đó là kéo để chọn chữ, không
+     *      phải cuộn. Đóng ở đây là cướp mất thao tác bôi đen.
+     *   2. Vừa focus chưa quá 600ms            → chính cú scrollIntoView ở trên
+     *      đang chạy. Không chặn thì bàn phím vừa bật đã tắt.
+     *   3. Ngón phải đi hơn 24px               → chạm nhẹ và rung tay không tính.
+     *
+     * Chỉ đóng INPUT và TEXTAREA. Thẻ SELECT trên điện thoại mở bảng chọn của
+     * hệ điều hành chứ không mở bàn phím — đóng nó là huỷ luôn lựa chọn.
+     */
+    let dragStartY = 0;
+    let dragStartedInField = false;
+
+    const activeTextField = () => {
+      const el = document.activeElement;
+      if (!el || !shell.contains(el)) return null;
+      return ["INPUT", "TEXTAREA"].includes(el.tagName) ? el : null;
+    };
+
+    shell.addEventListener(
+      "touchstart",
+      (event) => {
+        dragStartY = event.touches[0] ? event.touches[0].clientY : 0;
+        const field = activeTextField();
+        dragStartedInField = !!(field && (field === event.target || field.contains(event.target)));
+      },
+      { passive: true },
+    );
+
+    shell.addEventListener(
+      "touchmove",
+      (event) => {
+        const field = activeTextField();
+        if (!field || dragStartedInField) return;
+        if (Date.now() - focusedAt < 600) return;
+
+        const y = event.touches[0] ? event.touches[0].clientY : dragStartY;
+        if (Math.abs(y - dragStartY) < 24) return;
+
+        field.blur();
+      },
+      { passive: true },
+    );
+
+    /*
+     * Lăn chuột — chỉ gặp khi xem thử bằng chế độ giả lập trên máy tính. Giữ
+     * cho hai nơi hành xử giống nhau, khỏi test một đằng chạy một nẻo.
+     */
+    shell.addEventListener(
+      "wheel",
+      () => {
+        const field = activeTextField();
+        if (!field) return;
+        if (Date.now() - focusedAt < 600) return;
+        field.blur();
+      },
+      { passive: true },
+    );
+  },
+
+  /* ══════════════════════════════════════════════════════════════════════
      KHỞI ĐỘNG
      ══════════════════════════════════════════════════════════════════════ */
 
@@ -662,6 +839,7 @@ window.posMobileFlowMethods = {
    */
   mobileFlowInit() {
     this.mobileRestoreUi();
+    this.mobileBindKeyboard();
 
     // Giỏ còn hàng từ ca trước (pos-persistence khôi phục) mà lại rơi vào màn
     // tổng quan thì nhân viên không thấy nó — đưa thẳng về màn bán hàng.
@@ -684,17 +862,14 @@ window.posMobileFlowMethods = {
      * Không về thì màn "Thanh toán" ở lại với cái giỏ vừa bị dọn: nó hiện 0đ,
      * và người bán tưởng đơn chưa ra.
      */
-    this.$watch("lastOrderInfo", () => {
-      this.mobileGoSell();
-    });
-
     /*
-     * Lưới thứ hai: giỏ vừa bị dọn trong khi đang đứng ở màn thu tiền.
-     * $watch của Alpine 2 bắt theo TÊN KHOÁ ở gốc dữ liệu, mà giỏ nằm sâu
-     * trong orderTabs[].cart — nên bắt qua orderTabs rồi tự kiểm tra lại.
+     * Hai lối bắt, cùng một câu hỏi: "đơn xong hẳn chưa?".
+     *
+     * $watch của Alpine 2 bắt theo TÊN KHOÁ ở gốc dữ liệu, không theo đường
+     * dẫn sâu — mà giỏ nằm trong orderTabs[].cart. Nên bắt cả hai khoá rồi để
+     * mobileLeaveIfOrderDone() tự kiểm tra lại, thay vì tin vào một tín hiệu.
      */
-    this.$watch("orderTabs", () => {
-      this.mobileGuardPaymentScreen();
-    });
+    this.$watch("lastOrderInfo", () => this.mobileLeaveIfOrderDone());
+    this.$watch("orderTabs", () => this.mobileLeaveIfOrderDone());
   },
 };
