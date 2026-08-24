@@ -43,9 +43,12 @@ defined('ABSPATH') || exit;
             style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--m-danger);margin-left:5px;vertical-align:2px"
             title="Có ưu đãi chưa xem"></span>
     </span>
-    <span class="m-promo-row__state"
-        :class="mobilePromotionLabel() === 'Không có' ? 'is-empty' : ''"
-        x-text="mobilePromotionLabel()"></span>
+    <span class="m-promo-row__right">
+        <span class="m-promo-row__state"
+            :class="mobilePromotionLabel() === 'Không có' ? 'is-empty' : ''"
+            x-text="mobilePromotionLabel()"></span>
+        <span class="m-rowlink__chev"><?php echo tgs_mv2_icon('chevron'); ?></span>
+    </span>
 </button>
 
 <?php

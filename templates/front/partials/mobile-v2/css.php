@@ -162,6 +162,21 @@ defined('ABSPATH') || exit;
 /* Nút phải dạng icon: màu chữ thường, không xanh — bản vẽ để nó lặng đi cho
    tiêu đề màn nổi lên. Nút phải dạng CHỮ ("+ Thêm", "+ Tạo mới") vẫn xanh. */
 .m-head__act svg { width: 22px; height: 22px; color: var(--m-text); }
+/*
+ * Nút phải dạng "viên thuốc" — nền xanh nhạt, bo tròn, đúng nút "+ Thêm" ở bản
+ * vẽ màn giỏ. Chữ trơn không đủ ra dáng một nút trên khổ này: nó nằm sát mép,
+ * không có mép bao nên không ai chắc chạm vào đâu mới ăn.
+ */
+.m-head__act--pill {
+    height: 34px;
+    min-width: 0;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: var(--m-primary-weak);
+    font-size: 13px;
+}
+.m-head__act--pill:active { background: var(--m-primary-line); }
+
 .m-head__back:active,
 .m-head__act:active { background: var(--m-line-soft); }
 
@@ -773,6 +788,7 @@ button.m-search .m-search__input { text-align: left; }
     font-size: 14px; font-weight: 600;
     cursor: pointer;
 }
+.m-promo-row__right { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .m-promo-row__state { font-size: 13px; color: var(--m-primary); font-weight: 600; }
 .m-promo-row__state.is-empty { color: var(--m-text-faint); font-weight: 500; }
 

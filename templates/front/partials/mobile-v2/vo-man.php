@@ -71,6 +71,8 @@ if (!function_exists('tgs_mv2_head')) {
         $act_do  = $opts['act_do']  ?? '';   // biểu thức Alpine
         $act_if  = $opts['act_if']  ?? '';   // điều kiện hiện nút phải
         $act_icon = $opts['act_icon'] ?? '';  // dùng icon thay cho nhãn chữ
+        // 'pill' => nút phải có nền xanh nhạt bo tròn, đúng nút "+ Thêm" ở bản vẽ
+        $act_style = $opts['act_style'] ?? '';
         $sub     = $opts['sub']     ?? '';   // dòng phụ dưới tiêu đề (x-text)
 
         echo '<header class="m-head' . ($center ? ' m-head--center' : '') . '">';
@@ -94,7 +96,8 @@ if (!function_exists('tgs_mv2_head')) {
              * đầu ngón tay; nhét chữ vào là hoặc chữ bé đi, hoặc tiêu đề màn bị
              * đẩy lệch khỏi giữa.
              */
-            echo '<button type="button" class="m-head__act"'
+            echo '<button type="button" class="m-head__act'
+                . ($act_style !== '' ? ' m-head__act--' . $act_style : '') . '"'
                 . ($act_if !== '' ? ' x-show="' . esc_attr($act_if) . '"' : '')
                 . ' aria-label="' . esc_attr($act) . '" title="' . esc_attr($act) . '"'
                 . ' x-on:click="' . esc_attr($act_do) . '">'

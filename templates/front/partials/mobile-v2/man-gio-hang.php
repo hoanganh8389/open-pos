@@ -16,11 +16,14 @@ defined('ABSPATH') || exit;
 ?>
 <?php
 tgs_mv2_head('Giỏ hàng', [
-    'back'   => "mobileGo('ban_hang', false)",
-    'center' => false,
-    'act'    => '+ Thêm',
-    'act_do' => 'mobileOpenPicker()',
-    'sub'    => "getCurrentInvoiceCodeDisplay() + ' · ' + getCurrentInvoiceMeta().workShift",
+    'back'      => "mobileGo('ban_hang', false)",
+    'center'    => false,
+    'act'       => '+ Thêm',
+    'act_style' => 'pill',
+    'act_do'    => 'mobileOpenPicker()',
+    // Số phiếu · ca · người bán — đúng dòng phụ của bản vẽ
+    'sub'       => "getCurrentInvoiceCodeDisplay() + ' · Ca ' + getCurrentInvoiceMeta().workShift"
+                   . " + (cashierName ? ' · ' + cashierName : '')",
 ]);
 ?>
 
@@ -53,8 +56,25 @@ tgs_mv2_head('Giỏ hàng', [
 
     <div style="height:10px"></div>
 
-    <?php // Ghi chú cả hoá đơn. Ghi chú TỪNG DÒNG nằm ngay ở dòng đó. ?>
-    <div class="m-card m-card__pad">
+    <?php
+    /*
+     * GHI CHÚ HOÁ ĐƠN — thu về một dòng chữ, chỉ mở ra khi cần.
+     *
+     * Phần lớn đơn không có ghi chú. Để sẵn một ô nhập cao 74px là mỗi đơn đều
+     * phải cuộn qua một khoảng trống — trong khi thứ cần thấy (khách hàng, tổng
+     * tiền) bị đẩy xuống. Đơn nào đã có ghi chú thì ô tự mở, không giấu mất chữ
+     * người ta vừa gõ.
+     *
+     * Ghi chú TỪNG DÒNG hàng thì nằm ngay ở dòng đó, không liên quan khối này.
+     */
+    ?>
+    <button type="button" class="m-textlink"
+        x-show="!mobileNoteOpen && !orderNote"
+        x-on:click="mobileNoteOpen = true">
+        + Thêm ghi chú hóa đơn
+    </button>
+
+    <div class="m-card m-card__pad" x-show="mobileNoteOpen || orderNote" x-cloak>
         <label class="m-field__label">Ghi chú hóa đơn</label>
         <textarea class="m-field__input" x-model="orderNote"
             x-on:input="handleCartNoteInput($event)"

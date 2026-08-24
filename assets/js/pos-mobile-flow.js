@@ -33,6 +33,15 @@ window.posMobileFlowMethods = {
   /** Khối chi tiết phiếu ở màn bán hàng đang mở hay đóng. */
   mobileTicketOpen: false,
 
+  /**
+   * Ô ghi chú hoá đơn ở màn giỏ đang mở hay đóng.
+   *
+   * CHỈ là trạng thái hiển thị — nội dung ghi chú vẫn nằm ở `orderNote` của
+   * component chung, đúng chỗ mà máy bàn ghi vào. Đóng ô này lại không làm mất
+   * chữ đã gõ, và đơn nào đã có ghi chú thì ô tự mở.
+   */
+  mobileNoteOpen: false,
+
   /** Số liệu màn tổng quan. */
   mobileStats: null,
   mobileStatsLoading: false,
