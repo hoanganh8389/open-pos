@@ -65,7 +65,22 @@ $tgs_touch_theme  = false;
     <?php // ═══ CỘT TRÁI: GIỎ HÀNG ═══════════════════════════════════════ ?>
     <section class="m-pc__cart">
 
-        <div class="m-pc__scroll">
+        <?php
+        /*
+         * ─── ĐẦU CỘT GIỎ: GHIM, KHÔNG CUỘN THEO DANH SÁCH HÀNG ───────────
+         *
+         * Hàng tab hoá đơn từng nằm trong vùng cuộn. Giỏ vài chục món là nó
+         * trôi khỏi màn, muốn nhảy sang giỏ khách khác phải cuộn ngược lên đầu
+         * rồi cuộn xuống lại — mà chuyển qua lại giữa hai giỏ là việc làm liên
+         * tục lúc hai khách cùng đứng ở quầy.
+         *
+         * Giờ chỉ DANH SÁCH HÀNG cuộn. Cột giỏ thành ba tầng cố định:
+         *      đầu   — tab hoá đơn, mã phiếu
+         *      giữa  — danh sách hàng (phần duy nhất cuộn)
+         *      đáy   — khách hàng, ghi chú, tiền, nút Thanh toán
+         */
+        ?>
+        <div class="m-pc__head">
             <?php
             /*
              * ─── MỘT HÀNG: TAB HOÁ ĐƠN + MÃ PHIẾU ────────────────────────
@@ -132,7 +147,7 @@ $tgs_touch_theme  = false;
                     x-text="'· Ca ' + (getCurrentInvoiceMeta().workShift || '—')
                         + ' · ' + getCompactInvoiceDateLabel()
                         + (cashierName ? ' · ' + cashierName : '')"></span>
-                <span class="m-pc__ticketline-chev"
+                <span class="m-pc__chev"
                     :style="mobileTicketOpen ? 'transform:rotate(180deg)' : ''">
                     <?php echo tgs_mv2_icon('chevdown'); ?>
                 </span>
@@ -158,9 +173,9 @@ $tgs_touch_theme  = false;
                     </select>
                 </div>
             </div>
+        </div>
 
-            <div style="height:10px"></div>
-
+        <div class="m-pc__scroll">
             <template x-if="!mobileHasCart()">
                 <div class="m-empty">
                     <div class="m-empty__art"><?php echo tgs_mv2_icon('cart'); ?></div>
@@ -175,33 +190,6 @@ $tgs_touch_theme  = false;
 
             <div style="height:10px"></div>
 
-            <div class="m-rows">
-                <button type="button" class="m-row" x-on:click="mobileGo('chon_khach')">
-                    <span class="m-row__label">Khách hàng</span>
-                    <span class="m-row__value" :class="mobileCustomerLabel() ? '' : 'is-empty'"
-                        x-text="mobileCustomerLabel() || 'Chọn'"></span>
-                    <span class="m-row__chev"><?php echo tgs_mv2_icon('chevron'); ?></span>
-                </button>
-
-                <button type="button" class="m-row" x-on:click="mobileToggleNote()">
-                    <span class="m-row__label">Ghi chú hóa đơn</span>
-                    <span class="m-row__value" :class="orderNote ? '' : 'is-empty'"
-                        x-text="orderNote ? 'Đang có' : 'Thêm'"></span>
-                    <span class="m-row__chev"
-                        :style="(mobileNoteOpen || orderNote) ? 'transform:rotate(90deg)' : ''">
-                        <?php echo tgs_mv2_icon('chevron'); ?>
-                    </span>
-                </button>
-
-                <div class="m-row__panel" x-show="mobileNoteOpen || orderNote" x-cloak>
-                    <textarea class="m-field__input" x-model="orderNote"
-                        x-on:input="handleCartNoteInput($event)"
-                        placeholder="Ví dụ: giao chiều, khách hẹn quay lại..."></textarea>
-                </div>
-            </div>
-
-            <div style="height:6px"></div>
-
             <div class="m-rows" x-show="mobileHasCart()">
                 <button type="button" class="m-row m-row--danger" x-on:click="clearCart()">
                     <span class="m-row__label">Xóa toàn bộ giỏ</span>
@@ -213,6 +201,58 @@ $tgs_touch_theme  = false;
 
         <?php // Dải tiền ghim đáy CỘT TRÁI, không phải đáy màn ?>
         <div class="m-pc__pay">
+
+            <?php
+            /*
+             * ─── KHÁCH HÀNG: GHIM CÙNG CHỖ VỚI GHI CHÚ ───────────────────
+             *
+             * Cùng một lý do: nằm trong vùng cuộn thì giỏ dài là trôi mất.
+             *
+             * Ghim ở ĐÁY chứ không đưa lên đầu cột, dù tên khách nghe như phần
+             * đầu hoá đơn. Vì việc gắn khách thường xảy ra ở phút chót — quét
+             * xong hết hàng, tính tiền rồi mới hỏi "chị có tích điểm không?".
+             * Để cạnh nút Thanh toán là để đúng lúc tay đang ở đó.
+             *
+             * Dựng thẳng ở đây thay vì mượn .m-row: .m-row cao hơn 44px, hai
+             * hàng ghim cộng lại là ăn mất một dòng hàng của vùng cuộn. Dáng
+             * mảnh này khớp luôn với ô ghi chú ngay dưới.
+             */
+            ?>
+            <button type="button" class="m-pc__cust" x-on:click="mobileGo('chon_khach')">
+                <span class="m-pc__cust-icon"><?php echo tgs_mv2_icon('user'); ?></span>
+                <span class="m-pc__cust-label">Khách hàng</span>
+                <span class="m-pc__cust-value" :class="mobileCustomerLabel() ? '' : 'is-empty'"
+                    x-text="mobileCustomerLabel() || 'Chọn'"></span>
+                <span class="m-pc__chev"><?php echo tgs_mv2_icon('chevron'); ?></span>
+            </button>
+
+            <?php
+            /*
+             * ─── GHI CHÚ HOÁ ĐƠN: GHIM, KHÔNG CHO CUỘN MẤT ───────────────
+             *
+             * Trước đây nó là một hàng nằm dưới danh sách hàng, trong vùng
+             * cuộn. Giỏ vài món thì còn thấy; giỏ chục món là nó trôi xuống
+             * dưới đáy, phải cuộn xuống mới ghi được — mà lúc đó nhân viên
+             * đang nhìn tổng tiền để đọc cho khách, không ai cuộn ngược lên.
+             * Kết quả là ghi chú bị bỏ quên.
+             *
+             * Đặt ngay trên dải tiền: đây là chỗ mắt dừng lại trước khi bấm
+             * Thanh toán, cũng đúng lúc người bán nhớ ra cần ghi gì ("giao
+             * chiều", "khách hẹn quay lại").
+             *
+             * Bình thường CAO MỘT DÒNG cho đỡ tốn chỗ, nở ra khi đang gõ hoặc
+             * khi đã có chữ — không thì ghi chú dài bị giấu mất phần đuôi.
+             */
+            ?>
+            <div class="m-pc__note">
+                <span class="m-pc__note-icon"><?php echo tgs_mv2_icon('note'); ?></span>
+                <textarea class="m-pc__note-input" rows="1"
+                    :class="orderNote ? 'is-filled' : ''"
+                    x-model="orderNote"
+                    x-on:input="handleCartNoteInput($event)"
+                    placeholder="Ghi chú hóa đơn — ví dụ: giao chiều, khách hẹn quay lại..."></textarea>
+            </div>
+
             <?php TGS_POS_Mobile_V2::screen('thanh-phan/dai-tien'); ?>
         </div>
     </section>

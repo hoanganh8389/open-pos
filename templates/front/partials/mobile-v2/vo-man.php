@@ -50,6 +50,7 @@ if (!function_exists('tgs_mv2_icon')) {
             'cash'     => '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
             'swap'     => '<path d="M7 4L3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8"/>',
             'refresh'  => '<path d="M21 12a9 9 0 11-2.6-6.4M21 3v6h-6"/>',
+            'note'     => '<path d="M4 20h4L19 9a2.1 2.1 0 00-3-3L5 17v3z"/><path d="M14.5 6.5l3 3"/>',
             'warn'     => '<path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>',
         ];
 

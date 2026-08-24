@@ -1397,6 +1397,17 @@ button.m-search .m-search__input { text-align: left; }
     overflow: hidden;
 }
 
+/*
+ * Đầu cột giỏ ghim: tab hoá đơn và mã phiếu luôn thấy, dù giỏ dài bao nhiêu.
+ * Đệm dưới nhỏ hơn ba cạnh kia vì dòng mã phiếu đã tự có margin-bottom 8px.
+ */
+.m-pc__head {
+    flex: 0 0 auto;
+    padding: 12px 12px 4px;
+    background: var(--m-card);
+    border-bottom: 1px solid var(--m-line);
+}
+
 /* Mỗi cột tự cuộn phần thân của nó — không để cả trang cuộn theo */
 .m-pc__scroll {
     flex: 1 1 auto;
@@ -1413,6 +1424,75 @@ button.m-search .m-search__input { text-align: left; }
     background: var(--m-card);
     border-top: 1px solid var(--m-line);
 }
+
+/*
+ * ─── HÀNG KHÁCH HÀNG GHIM ────────────────────────────────────────────────
+ *
+ * Cùng dáng mảnh với ô ghi chú ngay dưới: hai hàng ghim phải trông như một
+ * khối, không phải hai kiểu nút khác nhau chồng lên nhau.
+ */
+.m-pc__cust {
+    display: flex; align-items: center; gap: 8px;
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 7px 10px;
+    border: 1px solid var(--m-line);
+    border-radius: var(--m-radius);
+    background: var(--m-bg);
+    font-size: 13px;
+    color: var(--m-text);
+    cursor: pointer;
+    text-align: left;
+}
+.m-pc__cust:hover { border-color: var(--m-primary); background: var(--m-card); }
+.m-pc__cust-icon { flex: 0 0 auto; display: flex; color: var(--m-text-faint); }
+.m-pc__cust-icon svg { width: 15px; height: 15px; display: block; }
+.m-pc__cust-label { flex: 0 0 auto; color: var(--m-text-weak); }
+/* Tên khách dài thì cắt bớt tên — đừng đẩy mũi tên ra khỏi mép hàng */
+.m-pc__cust-value {
+    flex: 1 1 auto; min-width: 0;
+    text-align: right;
+    font-weight: 600; color: var(--m-primary);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.m-pc__cust-value.is-empty { color: var(--m-text-faint); font-weight: 500; }
+
+/*
+ * ─── Ô GHI CHÚ GHIM TRÊN DẢI TIỀN ────────────────────────────────────────
+ *
+ * Cao một dòng khi rỗi, nở ra khi đang gõ hoặc khi đã có chữ. Ghi chú ở đây
+ * thường chỉ vài từ, nhưng lúc dài thì phải đọc được hết — giấu mất đuôi ghi
+ * chú còn tệ hơn không có ô.
+ */
+.m-pc__note {
+    display: flex; align-items: flex-start; gap: 8px;
+    margin-bottom: 10px;
+    padding: 7px 10px;
+    border: 1px solid var(--m-line);
+    border-radius: var(--m-radius);
+    background: var(--m-bg);
+}
+.m-pc__note:focus-within { border-color: var(--m-primary); background: var(--m-card); }
+.m-pc__note-icon { flex: 0 0 auto; display: flex; color: var(--m-text-faint); padding-top: 2px; }
+.m-pc__note-icon svg { width: 15px; height: 15px; display: block; }
+/*
+ * PHẢI VIẾT `.m-pc .m-pc__note-input`, KHÔNG ĐƯỢC ĐỂ MỘT CLASS.
+ *
+ * Luật chung `.pos-mobile-v2 textarea { font-size: 16px }` là một class + một
+ * thẻ (0,1,1) nên nó thắng mọi class đơn (0,1,0). Thêm `.m-pc` cho thành
+ * (0,2,0) mới đè được. Cỡ 16px kia sinh ra để iOS đừng phóng trang khi chạm
+ * vào ô nhập — màn máy bàn không có chuyện đó, nên ở đây để 13px cho gọn.
+ */
+.m-pc .m-pc__note-input {
+    flex: 1 1 auto; min-width: 0;
+    height: 20px;
+    border: 0; background: transparent; padding: 0;
+    font-size: 13px; line-height: 20px;
+    resize: none; outline: none;
+    transition: height .12s ease;
+}
+.m-pc .m-pc__note-input:focus,
+.m-pc .m-pc__note-input.is-filled { height: 48px; }
 
 /* Ô tìm ghim đỉnh cột phải, cuộn lưới hàng vẫn gõ tìm được */
 .m-pc__pick-head {
@@ -1497,8 +1577,10 @@ button.m-search .m-search__input { text-align: left; }
     flex: 1 1 auto; min-width: 0;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.m-pc__ticketline-chev { flex: 0 0 auto; display: flex; transition: transform .15s ease; }
-.m-pc__ticketline-chev svg { width: 15px; height: 15px; display: block; }
+/* Dùng chung cho dòng mã phiếu và hàng khách hàng */
+.m-pc__chev { flex: 0 0 auto; display: flex; transition: transform .15s ease; }
+.m-pc__chev svg { width: 15px; height: 15px; display: block; }
+.m-pc__cust .m-pc__chev { color: var(--m-text-faint); }
 
 /*
  * Khối bung giờ đứng RIÊNG, không còn dính đáy thẻ phiếu như ở khổ chạm — nên
