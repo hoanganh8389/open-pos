@@ -2014,6 +2014,20 @@ button.m-search .m-search__input { text-align: left; }
     color: var(--m-text-weak);
 }
 .m-toprow__title svg { width: 14px; height: 14px; }
+/*
+ * Nhãn nhóm thứ hai: tô cam và có vạch ngăn ở bên trái.
+ *
+ * Hai nhóm nằm sát nhau trên cùng một dải mà đọc ngược nghĩa nhau — bán chạy là
+ * hàng đang chạy, tồn lâu là hàng nằm im. Không tách bằng màu và vạch thì năm
+ * cái nút trông như một dãy liền, bấm nhầm sang nhóm kia rồi đọc số theo nghĩa
+ * của nhóm này là hiểu ngược hẳn.
+ */
+.m-toprow__title--warn {
+    margin-left: 4px;
+    padding-left: 12px;
+    border-left: 1px solid var(--m-line);
+    color: var(--m-warn);
+}
 
 .m-toprow__pills { flex: 0 0 auto; display: flex; gap: 4px; }
 
@@ -2032,6 +2046,12 @@ button.m-search .m-search__input { text-align: left; }
 .m-toppill.is-on {
     background: var(--m-primary);
     border-color: var(--m-primary);
+    color: #fff;
+}
+.m-toppill--warn:hover { border-color: var(--m-warn); color: var(--m-warn); }
+.m-toppill--warn.is-on {
+    background: var(--m-warn);
+    border-color: var(--m-warn);
     color: #fff;
 }
 
@@ -2092,12 +2112,41 @@ button.m-search .m-search__input { text-align: left; }
     font-variant-numeric: tabular-nums;
 }
 .m-cell__rank.is-top { background: var(--m-primary); }
+/* Ba mã đầu của nhóm tồn lâu: cam, không phải màu chủ đạo. Hạng 1 ở đây nghĩa
+   là "đọng vốn nhiều nhất", tô cùng màu với top bán chạy là khen nhầm chỗ. */
+.m-cell__rank.is-warn { background: var(--m-warn); }
 
-/* Số đã bán — đậm hơn dòng mã hàng, vì đây là lý do cả khối này tồn tại */
+/*
+ * ─── DÒNG SỐ TRÊN Ô HÀNG ─────────────────────────────────────────────────
+ *
+ * Bản đầu để chữ xanh 11px không nền. Nó CHÌM: ô hàng đã có bốn dòng chữ (tên
+ * hai dòng, mã hàng, giá, tồn) và một tấm ảnh màu, một dòng chữ nhỏ nữa chỉ là
+ * dòng thứ năm — mà đây lại là con số duy nhất giải thích vì sao mặt hàng này
+ * đứng ở đây.
+ *
+ * Nay là một con chip có nền, cùng dáng với chip "Tồn" ở chân ô nên không phải
+ * học thêm ký hiệu mới. Nền nhạt chứ không đặc: nó phải nổi hơn chữ thường,
+ * nhưng vẫn thua tên hàng và giá — hai thứ mắt tìm trước khi bấm.
+ *
+ * align-self: flex-start để chip chỉ rộng bằng chữ; ô hàng là flex cột nên bỏ
+ * dòng này là nó kéo dài hết bề ngang thành một thanh màu.
+ */
 .m-cell__sold {
-    font-size: 11px; font-weight: 700;
-    color: var(--m-success);
+    align-self: flex-start;
+    max-width: 100%;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--m-success-weak);
+    color: #0F7A3D;
+    font-size: 12px; font-weight: 800;
+    font-variant-numeric: tabular-nums;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Nhóm tồn lâu: cùng con chip, đổi sang cam. Xanh lá ở đây đọc ra là "ổn", mà
+   hàng nằm im một tuần thì không ổn. */
+.m-cell__sold.is-idle {
+    background: var(--m-warn-weak);
+    color: var(--m-warn);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

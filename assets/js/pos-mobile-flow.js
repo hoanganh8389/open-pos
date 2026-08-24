@@ -486,6 +486,21 @@ window.posMobileFlowMethods = {
     { key: "30days", label: "30 ngày" },
   ],
 
+  /**
+   * Nhóm thứ hai: HÀNG CÒN TỒN MÀ NẰM IM.
+   *
+   * Cùng một dải lọc, cùng một lưới, nhưng đọc ngược lại: bán chạy là "đang
+   * chạy cái gì", tồn lâu là "đang chôn vốn ở đâu". Để chung một chỗ vì cả hai
+   * đều là câu người bán hỏi lúc quầy vắng, và chỗ này là chỗ duy nhất trên màn
+   * bán hàng đang rảnh để trả lời.
+   *
+   * Mã 'idle*' phải khớp get_idle_period_days() bên PHP.
+   */
+  mobileTopIdlePeriods: [
+    { key: "idle3", label: "3 ngày" },
+    { key: "idle7", label: "1 tuần" },
+  ],
+
   mobileTopPeriod: "today",
   mobileTopLoading: false,
   mobileTopError: "",
@@ -510,18 +525,88 @@ window.posMobileFlowMethods = {
    * sau có thể không kích hoạt vẽ lại — lỗi kiểu "tải xong rồi mà màn vẫn
    * trống, F5 thì hiện".
    */
-  mobileTopCache: { today: null, "7days": null, "30days": null },
+  mobileTopCache: {
+    today: null,
+    "7days": null,
+    "30days": null,
+    idle3: null,
+    idle7: null,
+  },
 
   mobileTopList() {
     var list = this.mobileTopCache[this.mobileTopPeriod];
     return Array.isArray(list) ? list : [];
   },
 
+  /** Mốc đang chọn thuộc nhóm "tồn lâu" hay nhóm "bán chạy". */
+  mobileTopIsIdle(period) {
+    return String(period || this.mobileTopPeriod).indexOf("idle") === 0;
+  },
+
   mobileTopPeriodLabel() {
-    var found = this.mobileTopPeriods.find(
-      (p) => p.key === this.mobileTopPeriod,
-    );
+    var all = this.mobileTopPeriods.concat(this.mobileTopIdlePeriods);
+    var found = all.find((p) => p.key === this.mobileTopPeriod);
     return found ? found.label : "";
+  },
+
+  /**
+   * Dòng nhắc mờ ở cuối dải lọc.
+   *
+   * Hai nhóm cần hai câu khác nhau: nhóm bán chạy phải nói ra rằng mấy ô kia
+   * BẤM ĐƯỢC (nhìn nó giống bảng báo cáo, mà bảng báo cáo thì người ta chỉ
+   * đọc); nhóm tồn lâu thì phải nói rõ đang lọc theo điều kiện gì, không thì
+   * một lưới hàng bày ra mà không có ngữ cảnh sẽ bị đọc nhầm thành hàng gợi ý.
+   */
+  mobileTopNote() {
+    if (this.mobileTopLoading || this.mobileTopError) return "";
+
+    var count = this.mobileTopList().length;
+    if (count === 0) return "";
+
+    if (this.mobileTopIsIdle()) {
+      return (
+        count +
+        " mặt hàng còn tồn · chưa bán quá " +
+        this.mobileTopPeriodLabel().toLowerCase()
+      );
+    }
+
+    return count + " mặt hàng · bấm để thêm vào giỏ";
+  },
+
+  /**
+   * Dòng số in trên mỗi ô hàng — thứ biến cái lưới này thành báo cáo.
+   *
+   * Rỗng thì template ẩn luôn dòng đó: kết quả tìm không mang qty_sold, in ra
+   * sẽ thành "Đã bán 0" cho mọi mặt hàng.
+   */
+  mobileTopCellNote(product) {
+    if (!product) return "";
+
+    if (this.mobileTopIsIdle()) {
+      var idle = product.idle_days;
+
+      /*
+       * Hết kỳ tra ngược thì nói bằng THÁNG, không nói "180+ ngày".
+       *
+       * Con số 180 là cái trần kỹ thuật của truy vấn (xem IDLE_LOOKBACK_DAYS),
+       * không phải một phép đo. In nguyên nó ra thì người đọc tưởng máy đã đếm
+       * đủ 180 ngày và chốt được con số đó — trong khi sự thật chỉ là "không
+       * thấy lần bán nào trong khoảng máy tra". Nói "quá 6 tháng" vừa đúng vừa
+       * không doạ người đọc bằng một con số to.
+       *
+       * Đổi trần bên PHP thì câu này tự đổi theo, không phải sửa hai nơi.
+       */
+      if (idle === null || idle === undefined) {
+        var months = Math.round((product.idle_lookback_days || 180) / 30);
+        return "Chưa bán quá " + months + " tháng";
+      }
+
+      return idle + " ngày chưa bán";
+    }
+
+    var sold = Number(product.qty_sold || 0);
+    return sold > 0 ? "Đã bán " + this.formatNumber(sold) : "";
   },
 
   /** Đổi mốc: bỏ ô đang trỏ vì danh sách sắp đổi, rồi nạp mốc mới. */
@@ -544,8 +629,18 @@ window.posMobileFlowMethods = {
    * đổi thứ hạng, mà nạp lại là một truy vấn quét cả tháng.
    */
   mobileTopInvalidate() {
+    /*
+     * Bỏ cả "hôm nay" lẫn hai mốc tồn lâu.
+     *
+     * Món vừa bán phải xuất hiện ở danh sách bán chạy, và phải BIẾN MẤT khỏi
+     * danh sách tồn lâu — nó vừa bán xong thì không còn nằm im nữa. Chỉ đánh
+     * dấu hết hạn chứ không nạp lại ngay: hai mốc kia đang khuất, nạp là một
+     * truy vấn nặng không ai nhìn. Bấm sang là nó tự lấy số mới.
+     */
     this.mobileTopCache = Object.assign({}, this.mobileTopCache, {
       today: null,
+      idle3: null,
+      idle7: null,
     });
 
     /*
@@ -591,7 +686,10 @@ window.posMobileFlowMethods = {
       const formData = new FormData();
       formData.append("action", "tgs_pos_get_products_by_category");
       formData.append("nonce", window.posTailwindConfig?.nonce || "");
-      formData.append("product_filter", "best_selling");
+      formData.append(
+        "product_filter",
+        this.mobileTopIsIdle(period) ? "idle_stock" : "best_selling",
+      );
       formData.append("period", period);
       formData.append("cat_id", 0);
       /*

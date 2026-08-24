@@ -398,6 +398,264 @@ class TGS_POS_Ajax_Product
     }
 
     /**
+     * Bộ mốc cho danh sách HÀNG TỒN LÂU — còn tồn mà bằng ấy ngày không bán.
+     *
+     * Mã phải khác hẳn bộ bán chạy ('idle*' chứ không phải '3days'): hai danh
+     * sách này đi cùng một tham số `period` trên đường truyền, mà chúng trả lời
+     * hai câu hỏi ngược nhau. Trùng mã là có ngày bấm "3 ngày" ở nhóm này lại
+     * ra kết quả của nhóm kia.
+     */
+    private static function get_idle_period_days()
+    {
+        return [
+            'idle3' => 3,
+            'idle7' => 7,
+        ];
+    }
+
+    /**
+     * Tra ngược lịch sử bán tối đa bằng ngần này ngày.
+     *
+     * Phải có trần: không có thì câu MAX(created_at) quét toàn bộ lịch sử bán
+     * của shop, mỗi lần mở màn bán hàng. Mã không bán suốt nửa năm thì hiện
+     * "Chưa bán 180+ ngày" — với người đứng quầy, 180 ngày hay 400 ngày cũng
+     * dẫn tới cùng một việc phải làm.
+     */
+    const IDLE_LOOKBACK_DAYS = 180;
+
+    /**
+     * Số mã đem ra soi, lấy từ đầu danh sách tồn nhiều nhất.
+     *
+     * "Tồn lâu" chỉ có nghĩa khi CÒN HÀNG, và hàng tồn 1 lon nằm im thì không
+     * đáng gọi ai ra xử lý. Soi 400 mã tồn nhiều nhất là đủ chạm tới mọi thứ
+     * đang thật sự đọng vốn, mà không phải nắn giá cho cả nghìn mã.
+     */
+    const IDLE_CANDIDATES = 400;
+
+    /**
+     * Bản đồ mã hàng → lần bán gần nhất (chuỗi ngày giờ), trong IDLE_LOOKBACK_DAYS.
+     *
+     * Dùng ĐÚNG hình dạng truy vấn của danh sách bán chạy — cùng cách lần từ
+     * phiếu bán sang phiếu con, cùng bộ điều kiện xoá/nguồn. Hai danh sách phải
+     * hiểu chữ "đã bán" y như nhau, không thì một mã có thể vừa nằm trong "bán
+     * chạy hôm nay" vừa nằm trong "3 ngày chưa bán".
+     *
+     * CHỈ HỎI ĐÚNG MẤY MÃ ĐANG SOI. Bản đầu gom lần-bán-gần-nhất của TOÀN BỘ mã
+     * hàng trong shop rồi vứt đi hơn chín phần mười — mà danh sách cần tra chỉ
+     * có tối đa IDLE_CANDIDATES mã. Kẹp bằng mệnh đề IN thì MySQL còn dùng được
+     * chỉ mục trên cột mã hàng thay vì gom nhóm cả bảng.
+     *
+     * @param string[] $skus Mã hàng cần tra. Rỗng ⇒ trả về mảng rỗng.
+     */
+    private static function get_last_sold_map(array $skus)
+    {
+        global $wpdb;
+
+        $skus = array_values(array_unique(array_filter(array_map(static function ($sku) {
+            return trim((string) $sku);
+        }, $skus))));
+
+        if (empty($skus)) {
+            return [];
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $item_table = $wpdb->prefix . 'local_ledger_item';
+
+        if (!TGS_POS_Global_Products::table_exists($ledger_table) || !TGS_POS_Global_Products::table_exists($item_table)) {
+            return [];
+        }
+
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+
+        $timezone = wp_timezone();
+        $floor = (new DateTimeImmutable('today', $timezone))
+            ->sub(new DateInterval('P' . self::IDLE_LOOKBACK_DAYS . 'D'));
+
+        $sku_placeholders = implode(',', array_fill(0, count($skus), '%s'));
+
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT li.local_product_sku AS sku, MAX(parent_l.created_at) AS last_sold
+             FROM {$ledger_table} parent_l
+             LEFT JOIN {$item_table} li ON li.local_ledger_id = COALESCE(
+                (
+                    SELECT child_l.local_ledger_id
+                    FROM {$ledger_table} child_l
+                    WHERE child_l.local_ledger_parent_id = parent_l.local_ledger_id
+                      AND child_l.local_ledger_type = %d
+                      AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
+                    ORDER BY child_l.local_ledger_id DESC
+                    LIMIT 1
+                ),
+                parent_l.local_ledger_id
+             )
+             WHERE parent_l.local_ledger_type = %d
+               AND parent_l.local_ledger_source = %d
+               AND (parent_l.is_deleted = 0 OR parent_l.is_deleted IS NULL)
+               AND parent_l.created_at >= %s
+               AND li.local_ledger_id IS NOT NULL
+               AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+               AND li.local_product_sku IN ({$sku_placeholders})
+             GROUP BY li.local_product_sku",
+            array_merge(
+                [$type_sale_order, $type_sale, $source_pos, $floor->format('Y-m-d H:i:s')],
+                $skus
+            )
+        ), ARRAY_A) ?: [];
+
+        $map = [];
+        foreach ($rows as $row) {
+            $sku = trim((string) ($row['sku'] ?? ''));
+            if ($sku !== '') {
+                $map[$sku] = (string) ($row['last_sold'] ?? '');
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Hàng CÒN TỒN mà đã $idle_days ngày không bán được món nào.
+     *
+     * ── XẾP THEO GIÁ TRỊ TỒN, KHÔNG THEO SỐ NGÀY ────────────────────────────
+     *
+     * Xếp theo số ngày nằm im thì đầu bảng toàn mã lạ chưa bán lần nào, mỗi mã
+     * đúng một hai cái — đọc xong không làm gì được. Thứ người ta cần thấy
+     * trước là chỗ ĐỌNG VỐN NHIỀU NHẤT: hai chục hộp sữa 900g nằm ba ngày đáng
+     * gọi ra xử lý hơn một cái bình sữa nằm nửa năm.
+     *
+     * Giá trị tính bằng tồn (đơn vị nhỏ) × giá đơn vị nhỏ — KHÔNG lấy
+     * large_unit_price, vì giá đó tính cho cả lốc/thùng, nhân với số lẻ là thổi
+     * phồng lên vài lần.
+     *
+     * @param string $period idle3 | idle7 (xem get_idle_period_days)
+     */
+    private static function get_idle_stock_products($category_path, $cat_id, $period)
+    {
+        $period_days = self::get_idle_period_days();
+        $idle_days = $period_days[$period] ?? $period_days['idle7'];
+
+        $blog_id = get_current_blog_id();
+        $timezone = wp_timezone();
+        $today = new DateTimeImmutable('today', $timezone);
+        $cutoff = $today->sub(new DateInterval('P' . $idle_days . 'D'));
+
+        $candidates = self::query_products_ordered_by_stock(
+            $category_path,
+            'all',
+            1,
+            self::IDLE_CANDIDATES,
+            $blog_id
+        );
+
+        /*
+         * Gom mã CÒN TỒN trước, rồi mới đi hỏi lần bán gần nhất của đúng mấy mã
+         * đó — xem chú thích get_last_sold_map(). Mã hết tồn thì không phải
+         * "hàng nằm im", hỏi ngày bán của nó là hỏi thừa.
+         */
+        $candidate_skus = [];
+        foreach (($candidates['items'] ?? []) as $row) {
+            if ((float) ($row['actual_stock'] ?? 0) <= 0) {
+                continue;
+            }
+
+            $sku = trim((string) ($row['global_product_sku'] ?? ''));
+            if ($sku !== '') {
+                $candidate_skus[$sku] = true;
+            }
+        }
+
+        if (empty($candidate_skus)) {
+            return [];
+        }
+
+        $last_sold = self::get_last_sold_map(array_keys($candidate_skus));
+
+        /*
+         * Lọc TRƯỚC khi tra giá.
+         *
+         * Bước tra giá + tồn (get_products_by_skus) là bước đắt nhất còn lại.
+         * Loại hết mã vừa bán ngay từ dữ liệu thô thì thường chỉ còn vài chục mã
+         * phải nắn, thay vì cả 400.
+         */
+        $keep = [];
+        foreach (array_keys($candidate_skus) as $sku) {
+            $sold_at = $last_sold[$sku] ?? '';
+            if ($sold_at !== '') {
+                $sold_ts = strtotime($sold_at);
+                if ($sold_ts && $sold_ts >= $cutoff->getTimestamp()) {
+                    continue; // vừa bán trong kỳ — không phải hàng nằm im
+                }
+            }
+
+            $keep[$sku] = $sold_at;
+        }
+
+        if (empty($keep)) {
+            return [];
+        }
+
+        $rows = TGS_POS_Global_Products::get_products_by_skus(array_keys($keep), $blog_id);
+        $products = [];
+
+        foreach ($keep as $sku => $sold_at) {
+            $product = $rows[$sku] ?? null;
+            if (!$product) {
+                continue;
+            }
+
+            if (!self::category_matches((string) ($product['global_product_category_path'] ?? ''), $category_path, $cat_id)) {
+                continue;
+            }
+
+            $pos = TGS_POS_Global_Products::product_to_pos($product);
+            $stock = (float) ($pos['stock_qty'] ?? 0);
+            if ($stock <= 0) {
+                continue;
+            }
+
+            /*
+             * Đếm ngày theo MỐC 00:00, không theo số giờ chia 24.
+             *
+             * Bán lúc 21h hôm qua mà giờ là 8h sáng nay thì chia giờ ra 0 ngày —
+             * người bán đọc "0 ngày chưa bán" là tưởng vừa bán xong sáng nay.
+             */
+            $idle = null;
+            if ($sold_at !== '') {
+                $sold_ts = strtotime($sold_at);
+                if ($sold_ts) {
+                    $sold_midnight = strtotime(date('Y-m-d 00:00:00', $sold_ts));
+                    $idle = max(0, (int) floor(($today->getTimestamp() - $sold_midnight) / 86400));
+                }
+            }
+
+            $products[] = array_merge($pos, [
+                'stock_qty' => TGS_POS_Global_Products::normalize_quantity($stock),
+                'idle_days' => $idle,   // null = không bán lần nào trong kỳ tra ngược
+                'idle_lookback_days' => self::IDLE_LOOKBACK_DAYS,
+                'stock_value' => $stock * (float) ($pos['price'] ?? 0),
+            ]);
+        }
+
+        usort($products, static function ($left, $right) {
+            if ((float) $left['stock_value'] !== (float) $right['stock_value']) {
+                return (float) $right['stock_value'] <=> (float) $left['stock_value'];
+            }
+            // Cùng giá trị thì mã nằm im lâu hơn lên trước; chưa bán lần nào là lâu nhất.
+            $left_idle  = $left['idle_days']  === null ? PHP_INT_MAX : (int) $left['idle_days'];
+            $right_idle = $right['idle_days'] === null ? PHP_INT_MAX : (int) $right['idle_days'];
+            if ($left_idle !== $right_idle) {
+                return $right_idle <=> $left_idle;
+            }
+            return strcmp((string) $left['name'], (string) $right['name']);
+        });
+
+        return $products;
+    }
+
+    /**
      * @param string $period today | 7days | 30days (xem get_best_selling_period_days)
      */
     private static function get_best_selling_products_by_category($category_path, $cat_id, $period = '30days')
@@ -857,20 +1115,32 @@ class TGS_POS_Ajax_Product
         $page = max(1, (int) ($_POST['page'] ?? 1));
         $per_page = min(200, max(1, (int) ($_POST['per_page'] ?? 24)));
 
-        if (!in_array($product_filter, ['strategic', 'under_24m', 'all', 'best_selling'], true)) {
+        if (!in_array($product_filter, ['strategic', 'under_24m', 'all', 'best_selling', 'idle_stock'], true)) {
             $product_filter = 'strategic';
         }
 
-        if ($product_filter === 'best_selling') {
+        if ($product_filter === 'best_selling' || $product_filter === 'idle_stock') {
             /*
-             * ─── KHOẢNG THỜI GIAN ────────────────────────────────────────
+             * ─── HAI DANH SÁCH, MỘT ĐƯỜNG ────────────────────────────────
              *
-             * Mặc định 30days để mọi nơi gọi cũ (bảng danh mục của máy bàn) giữ
-             * nguyên hành vi. Màn bán hàng mới truyền today / 7days.
+             * "Bán chạy" và "tồn lâu" trả lời hai câu ngược nhau nhưng đi chung
+             * đường: cùng nhận `period`, cùng cache, cùng khuôn kết quả. Tách
+             * làm hai nhánh riêng thì phần cache sớm muộn lệch nhau — sửa TTL ở
+             * một chỗ rồi quên chỗ kia.
              */
-            $period = sanitize_key($_POST['period'] ?? '30days');
-            if (!isset(self::get_best_selling_period_days()[$period])) {
-                $period = '30days';
+            $is_idle = $product_filter === 'idle_stock';
+            $periods = $is_idle
+                ? self::get_idle_period_days()
+                : self::get_best_selling_period_days();
+
+            /*
+             * Mặc định 30days để mọi nơi gọi cũ (bảng danh mục của máy bàn) giữ
+             * nguyên hành vi. Màn bán hàng truyền mốc cụ thể.
+             */
+            $default_period = $is_idle ? 'idle7' : '30days';
+            $period = sanitize_key($_POST['period'] ?? $default_period);
+            if (!isset($periods[$period])) {
+                $period = $default_period;
             }
 
             /*
@@ -886,10 +1156,13 @@ class TGS_POS_Ajax_Product
              * thêm một đơn vào con số của cả tháng thì không đổi thứ hạng.
              */
             $cache_ttl = $period === 'today' ? 60 : 300;
-            $cache_key = 'tgs_pos_topsell_' . md5(implode('|', [
+            // 'v2' đổi khoá khi khuôn dữ liệu đổi — bản cũ trong transient bị bỏ
+            // luôn thay vì sống thêm 5 phút và bày ra một khuôn đã hết hạn.
+            $cache_key = 'tgs_pos_topsell_v2_' . md5(implode('|', [
                 get_current_blog_id(),
                 $category_path,
                 (string) $cat_id,
+                $product_filter,
                 $period,
             ]));
 
@@ -905,7 +1178,9 @@ class TGS_POS_Ajax_Product
 
             $all_products = $skip_cache ? false : get_transient($cache_key);
             if (!is_array($all_products)) {
-                $all_products = self::get_best_selling_products_by_category($category_path, $cat_id, $period);
+                $all_products = $is_idle
+                    ? self::get_idle_stock_products($category_path, $cat_id, $period)
+                    : self::get_best_selling_products_by_category($category_path, $cat_id, $period);
 
                 /*
                  * Cắt còn 200 mặt trước khi cất.

@@ -345,16 +345,33 @@ $tgs_touch_theme  = false;
 
                 <?php
                 /*
-                 * Câu nhắc "bấm để thêm vào giỏ" không thừa: khối này trông như
-                 * một bảng báo cáo, mà bảng báo cáo thì người ta chỉ đọc chứ
-                 * không bấm. Nói ra thì mấy ô kia mới được dùng như lối lấy
-                 * hàng tắt cho những mã bán nhiều nhất.
+                 * ─── NHÓM THỨ HAI: HÀNG NẰM IM ───────────────────────────
+                 *
+                 * Cùng một dải, cùng một lưới, nhưng đọc ngược lại. Để chung
+                 * chỗ chứ không dựng thêm một khối riêng: cả hai đều là câu hỏi
+                 * lúc quầy vắng, mà chỗ trống trên màn bán hàng chỉ có một.
+                 *
+                 * Tô cam để mắt tách được ngay hai nhóm — bấm nhầm sang nhóm
+                 * kia rồi đọc số theo nghĩa của nhóm này là hiểu ngược hẳn.
                  */
                 ?>
+                <span class="m-toprow__title m-toprow__title--warn">
+                    <?php echo tgs_mv2_icon('warn'); ?>
+                    Tồn lâu
+                </span>
+
+                <div class="m-toprow__pills">
+                    <template x-for="period in mobileTopIdlePeriods" :key="period.key">
+                        <button type="button" class="m-toppill m-toppill--warn"
+                            :class="mobileTopPeriod === period.key ? 'is-on' : ''"
+                            x-on:click="mobileTopSetPeriod(period.key)"
+                            x-text="period.label"></button>
+                    </template>
+                </div>
+
                 <span class="m-toprow__note" x-show="mobileTopLoading">Đang lấy số…</span>
-                <span class="m-toprow__note"
-                    x-show="!mobileTopLoading && !mobileTopError && mobileTopList().length > 0"
-                    x-text="mobileTopList().length + ' mặt hàng · bấm để thêm vào giỏ'"></span>
+                <span class="m-toprow__note" x-show="!mobileTopLoading"
+                    x-text="mobileTopNote()"></span>
 
                 <button type="button" class="m-toprow__refresh" title="Lấy lại số mới nhất"
                     :class="mobileTopLoading ? 'is-busy' : ''"
@@ -407,7 +424,7 @@ $tgs_touch_theme  = false;
                          */
                         ?>
                         <span class="m-cell__rank" x-show="!mobilePcSearching()" x-cloak
-                            :class="index < 3 ? 'is-top' : ''"
+                            :class="index < 3 ? (mobileTopIsIdle() ? 'is-warn' : 'is-top') : ''"
                             x-text="index + 1"></span>
                         <img class="m-cell__img" alt="" loading="lazy"
                             :src="product.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
@@ -420,15 +437,22 @@ $tgs_touch_theme  = false;
 
                         <?php
                         /*
-                         * Số đã bán — thứ biến cái lưới này thành báo cáo.
+                         * Dòng số — thứ biến cái lưới này thành báo cáo.
                          *
-                         * Chỉ in khi đang bày bán chạy: kết quả tìm không mang
-                         * qty_sold, in ra sẽ thành "Đã bán 0" cho mọi mặt hàng.
+                         * "Đã bán 16" ở nhóm bán chạy, "5 ngày chưa bán" ở nhóm
+                         * tồn lâu. Cùng một chỗ trên ô, cùng một dáng con chip,
+                         * chỉ đổi màu: mắt tìm số ở đúng một vị trí dù đang xem
+                         * nhóm nào.
+                         *
+                         * mobileTopCellNote() trả chuỗi rỗng khi đang tìm kiếm —
+                         * kết quả tìm không mang qty_sold, in ra sẽ thành "Đã
+                         * bán 0" cho mọi mặt hàng.
                          */
                         ?>
                         <span class="m-cell__sold"
-                            x-show="!mobilePcSearching() && Number(product.qty_sold || 0) > 0" x-cloak
-                            x-text="'Đã bán ' + formatNumber(product.qty_sold)"></span>
+                            :class="mobileTopIsIdle() ? 'is-idle' : ''"
+                            x-show="!mobilePcSearching() && mobileTopCellNote(product)" x-cloak
+                            x-text="mobileTopCellNote(product)"></span>
                         <span class="m-cell__foot">
                             <span class="m-cell__price"
                                 x-text="formatNumber(product.large_unit_price || product.price || 0)"></span>
@@ -471,10 +495,15 @@ $tgs_touch_theme  = false;
                 x-cloak>
                 <div class="m-empty__art"><?php echo tgs_mv2_icon('chart'); ?></div>
                 <div class="m-empty__title"
-                    x-text="mobileTopPeriod === 'today'
-                        ? 'Hôm nay chưa bán mặt hàng nào'
-                        : 'Chưa có đơn nào trong ' + mobileTopPeriodLabel().toLowerCase()"></div>
-                <div class="m-empty__desc">Gõ tên hoặc quét mã vạch để bắt đầu bán.</div>
+                    x-text="mobileTopIsIdle()
+                        ? 'Không có hàng nào nằm im quá ' + mobileTopPeriodLabel().toLowerCase()
+                        : (mobileTopPeriod === 'today'
+                            ? 'Hôm nay chưa bán mặt hàng nào'
+                            : 'Chưa có đơn nào trong ' + mobileTopPeriodLabel().toLowerCase())"></div>
+                <div class="m-empty__desc"
+                    x-text="mobileTopIsIdle()
+                        ? 'Mọi mã còn tồn đều đã bán được trong kỳ này.'
+                        : 'Gõ tên hoặc quét mã vạch để bắt đầu bán.'"></div>
             </div>
         </div>
     </section>
