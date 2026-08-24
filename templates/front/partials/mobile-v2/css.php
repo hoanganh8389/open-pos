@@ -793,12 +793,44 @@ button.m-search .m-search__input { text-align: left; }
     cursor: pointer;
 }
 .m-qty__step[disabled] { color: var(--m-text-faint); cursor: not-allowed; }
+/* Con số bấm được: con trỏ chữ I nói ra rằng đây là chỗ gõ, không phải nhãn */
 .m-qty__val {
     min-width: 34px; text-align: center;
     font-size: 14px; font-weight: 700;
     border: 0; outline: 0; background: transparent;
     padding: 0 2px;
+    cursor: text;
 }
+.m-qty__val:hover { background: var(--m-line-soft); }
+
+/*
+ * Ô gõ số lượng.
+ *
+ * Phải khai đè `.pos-compact-qty-input` của bảng giỏ máy bàn — thẻ này mang cả
+ * hai class (xem chú thích ở dong-gio.php), mà bản kia khai `width: 100%` cho ô
+ * nằm trong một ô bảng. Ở đây nó nằm trong viên thuốc −/+ nên 100% là phá khung.
+ *
+ * KHÔNG khai font-size ở đây: luật `.pos-mobile-v2 input { font-size: 16px }`
+ * sinh ra để iOS đừng phóng to trang mỗi lần chạm vào ô nhập, và trên điện
+ * thoại thì đúng là phải giữ 16px. Máy bàn không có chuyện đó nên hạ xuống 14px
+ * ở luật riêng bên dưới, cho khớp con số lúc chưa gõ.
+ */
+.pos-mobile-v2 .m-qty__input {
+    width: 46px;
+    min-width: 0;
+    padding: 0 2px;
+    border: 0;
+    border-radius: 0;
+    outline: 0;
+    box-shadow: none;
+    text-align: center;
+    font-weight: 700;
+    background: var(--m-warn-weak);
+    color: var(--m-text);
+}
+.pos-mobile-v2--pc .m-qty__input { width: 44px; font-size: 14px; }
+/* Xem toàn giỏ: bộ −/+ co lại còn 26px, ô gõ co theo cho khỏi lệch hàng */
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-qty__input { width: 34px; font-size: 13px; }
 
 /* ══════════════════════════════════════════════════════════════════════════
    KHỐI HÀNG — nhiều hàng bấm được nằm chung một thẻ, ngăn nhau bằng đường kẻ

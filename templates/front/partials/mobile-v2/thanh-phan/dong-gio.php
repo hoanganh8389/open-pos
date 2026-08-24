@@ -118,11 +118,54 @@ defined('ABSPATH') || exit;
                 x-text="'Ghi chú: ' + item.note"></div>
 
             <div class="m-line__foot">
+                <?php
+                /*
+                 * ─── SỐ LƯỢNG: BẤM VÀO LÀ GÕ THẲNG ──────────────────────
+                 *
+                 * Bản đầu chỉ có một thẻ <span> in ra con số — muốn 21 lốc thì
+                 * bấm "+" hai mươi lần. Ở quầy sỉ đó không phải chuyện hiếm.
+                 *
+                 * Dùng LẠI nguyên bộ máy gõ số của bảng giỏ máy bàn:
+                 *   startCompactQtyEdit / isCompactQtyEditing / compactQtyDraft
+                 *   commitCompactQtyEdit / cancelCompactQtyEdit
+                 *   handleCompactQtyEditEnter / navigateCompactQtyEdit
+                 *
+                 * Không viết đường đặt số thứ hai: commitCompactQtyEdit() không
+                 * chỉ gán số — nó quy đổi theo ĐVT đang chọn, tách riêng dòng
+                 * quà (trần khuyến mãi), tách riêng dòng HTsoft, và bắt lại
+                 * nhánh chọn lô cho mã theo dõi lot khi TĂNG số. Chép lại bốn
+                 * nhánh đó là chép lỗi.
+                 *
+                 * class `pos-compact-qty-input` phải giữ: startCompactQtyEdit()
+                 * tìm ô bằng đúng document.querySelector(".pos-compact-qty-input")
+                 * để tự đưa con trỏ vào và bôi đen sẵn. Bỏ class là bấm vào số
+                 * xong vẫn phải bấm thêm một nhịp nữa mới gõ được. Luồng này
+                 * không dựng bảng giỏ của máy bàn nên trong trang chỉ có MỘT ô
+                 * mang class đó.
+                 */
+                ?>
                 <div class="m-qty">
                     <button type="button" class="m-qty__step"
                         :disabled="!canDecreaseCompactQty(item)"
                         x-on:click="decreaseCompactQty(item)">&minus;</button>
-                    <span class="m-qty__val" x-text="formatNumber(getDisplayQtyByUnit(item))"></span>
+
+                    <template x-if="!isCompactQtyEditing(item)">
+                        <span class="m-qty__val" title="Bấm để gõ thẳng số lượng"
+                            x-on:click="startCompactQtyEdit(item)"
+                            x-text="formatNumber(getDisplayQtyByUnit(item))"></span>
+                    </template>
+
+                    <template x-if="isCompactQtyEditing(item)">
+                        <input type="text" inputmode="numeric"
+                            class="m-qty__input pos-compact-qty-input"
+                            x-model="compactQtyDraft"
+                            x-on:keydown.arrow-up.prevent="navigateCompactQtyEdit(item, -1, $event)"
+                            x-on:keydown.arrow-down.prevent="navigateCompactQtyEdit(item, 1, $event)"
+                            x-on:keydown.enter.prevent="handleCompactQtyEditEnter(item, $event)"
+                            x-on:keydown.escape.prevent="cancelCompactQtyEdit()"
+                            x-on:blur="commitCompactQtyEdit(item)">
+                    </template>
+
                     <button type="button" class="m-qty__step"
                         :disabled="isPromotionGiftCartItem(item) && getDisplayQtyByUnit(item) >= getGiftRowMaxQty(item)"
                         x-on:click="increaseCompactQty(item)">+</button>

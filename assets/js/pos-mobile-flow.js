@@ -482,6 +482,7 @@ window.posMobileFlowMethods = {
    */
   mobileTopPeriods: [
     { key: "today", label: "Hôm nay" },
+    { key: "3days", label: "3 ngày" },
     { key: "7days", label: "7 ngày" },
     { key: "30days", label: "30 ngày" },
   ],
@@ -527,6 +528,7 @@ window.posMobileFlowMethods = {
    */
   mobileTopCache: {
     today: null,
+    "3days": null,
     "7days": null,
     "30days": null,
     idle3: null,

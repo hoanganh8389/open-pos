@@ -392,6 +392,7 @@ class TGS_POS_Ajax_Product
     {
         return [
             'today'  => 0,
+            '3days'  => 2,
             '7days'  => 6,
             '30days' => 29,
         ];
