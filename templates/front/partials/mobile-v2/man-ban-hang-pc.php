@@ -50,7 +50,18 @@ include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-compact-account.php';
 $tgs_account_html = ob_get_clean();
 $tgs_touch_theme  = false;
 ?>
-<header class="m-head m-head--wide m-head--menu">
+<?php
+/*
+ * Ẩn cả thanh menu khi đang "xem toàn giỏ".
+ *
+ * Chế độ đó để ĐỌC LẠI ĐƠN, không phải để đi đâu — mà thanh menu là hàng cao
+ * nhất màn, giấu nó đi là được thêm nguyên một dòng hàng nữa.
+ *
+ * Dùng x-show chứ không CSS: thanh menu là anh em của .m-pc, class trạng thái
+ * nằm trên .m-pc nên CSS không với ngược lên được.
+ */
+?>
+<header class="m-head m-head--wide m-head--menu" x-show="!mobileCartWide">
     <div class="m-head__brand">
         <div class="m-head__title" style="text-align:left"><?php echo esc_html(get_bloginfo('name')); ?></div>
         <div class="m-head__sub"
@@ -60,7 +71,7 @@ $tgs_touch_theme  = false;
     <?php include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-compact-menu.php'; ?>
 </header>
 
-<div class="m-pc">
+<div class="m-pc" :class="mobileCartWide ? 'is-cart-wide' : ''">
 
     <?php // ═══ CỘT TRÁI: GIỎ HÀNG ═══════════════════════════════════════ ?>
     <section class="m-pc__cart">
@@ -122,6 +133,21 @@ $tgs_touch_theme  = false;
                 ?>
                 <button type="button" class="m-tab m-tab--add" x-on:click="mobileAddTab()"
                     title="Mở giỏ cho khách khác">+</button>
+
+                <?php
+                /*
+                 * XEM TOÀN GIỎ — trải cột giỏ ra hết bề ngang.
+                 *
+                 * Chỉ hiện khi trong giỏ ĐÃ CÓ hàng: giỏ trống mà bày nút này
+                 * thì bấm vào chỉ được một khoảng trắng to.
+                 */
+                ?>
+                <button type="button" class="m-tab m-tab--wide"
+                    x-show="mobileHasCart()" x-cloak
+                    x-on:click="mobileToggleCartWide()"
+                    :title="mobileCartWide ? 'Thu gọn giỏ' : 'Xem toàn giỏ'">
+                    <?php echo tgs_mv2_icon('grid'); ?>
+                </button>
 
             </div>
 

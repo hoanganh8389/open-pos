@@ -1597,6 +1597,71 @@ button.m-search .m-search__input { text-align: left; }
 /* Giỏ ở cột hẹp thì xếp một hàng một dòng, đừng chia hai cột nữa */
 .pos-mobile-v2--pc .m-pc__cart .m-list { grid-template-columns: 1fr; }
 
+/*
+ * ─── XEM TOÀN GIỎ: CỘT GIỎ TRẢI HẾT BỀ NGANG ─────────────────────────────
+ *
+ * Giỏ dài chục món thì vùng cuộn của cột trái chỉ còn vài dòng — nó bị kẹp
+ * giữa phần đầu ghim và dải tiền ghim. Đọc lại cả đơn cho khách nghe mà cuộn
+ * từng nấc thì chậm và dễ sót món.
+ *
+ * KHÔNG dựng hộp thoại riêng cho việc này, dù nghe hợp lý hơn:
+ *
+ *   • Hộp thoại phải có bộ nút sửa dòng của riêng nó, hoặc nhúng lại đúng
+ *     dong-gio.php. Cái đầu là hai nơi sửa giỏ — thứ luồng này tránh từ đầu.
+ *   • Trải tại chỗ thì dải tiền và nút Thanh toán VẪN thấy. Xem xong chốt luôn,
+ *     không phải đóng hộp thoại rồi mới bấm được.
+ *   • Đúng một class bật/tắt, không thêm một dòng markup nào.
+ *
+ * Lưới hàng bị ẩn hẳn (display:none) chứ không chỉ co lại: để nó còn đó thì
+ * trình duyệt vẫn dựng và vẫn tải ảnh cho cả trăm ô đang khuất.
+ */
+.m-pc.is-cart-wide { grid-template-columns: 1fr; }
+.m-pc.is-cart-wide .m-pc__pick { display: none; }
+
+/* Dòng hàng chia thành nhiều cột theo bề ngang có được — màn 1920 ra 4 cột,
+   tức nhìn được gần 20 món cùng lúc mà không cuộn. */
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-pc__cart .m-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 8px;
+}
+
+/*
+ * ─── KHỐI ĐÁY KHI ĐANG XEM TOÀN GIỎ ──────────────────────────────────────
+ *
+ * Trải rộng thì mọi thứ ở đáy giãn theo: dải TỔNG THANH TOÁN và nút Thanh
+ * toán kéo dài gần 1900px, nhìn như một cái băng rôn. Nút to hơn không có
+ * nghĩa là dễ bấm hơn — quá một tầm tay thì chỉ còn là chỗ trống bị tô màu.
+ *
+ * Kẹp lại đúng bề ngang cột giỏ lúc thường (460px) và dồn về BÊN PHẢI: mắt
+ * đọc danh sách từ trái sang, dừng ở mép phải, và tổng tiền nằm sẵn ở đó.
+ */
+.m-pc.is-cart-wide .m-pc__pay > * {
+    max-width: 460px;
+    margin-left: auto;
+}
+
+/* "Xóa toàn bộ giỏ" cũng vậy — một vệt đỏ dài cả màn vừa xấu vừa dễ bấm nhầm */
+.m-pc.is-cart-wide .m-pc__scroll > .m-rows {
+    max-width: 460px;
+    margin-left: auto;
+}
+
+/* Dòng mã phiếu trải hết bề ngang thì chữ và mũi tên xa nhau cả màn */
+.m-pc.is-cart-wide .m-pc__ticketline { max-width: 560px; }
+
+/* Nút bật/tắt: cùng dáng với nút "+", đứng cạnh nó */
+.m-pc__ticketbar .m-tab--wide {
+    flex: 0 0 auto;
+    min-width: 32px; max-width: 32px;
+    padding: 0; justify-content: center;
+}
+.m-pc__ticketbar .m-tab--wide svg { width: 16px; height: 16px; }
+/* Đang bật thì nút tô đậm — để biết vì sao lưới hàng biến mất */
+.pos-mobile-v2 .m-pc.is-cart-wide .m-tab--wide {
+    background: var(--m-primary); border-color: var(--m-primary); color: #fff;
+}
+
 /* ── Ô hàng trong lưới ─────────────────────────────────────────────────── */
 .m-grid {
     display: grid;

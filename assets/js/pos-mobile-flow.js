@@ -53,6 +53,16 @@ window.posMobileFlowMethods = {
    * Tìm khối cuộn ngay lúc bấm chứ không nhớ sẵn: router dựng lại thân màn mỗi
    * lần đổi màn (x-if), nên một tham chiếu giữ từ trước sẽ trỏ vào thẻ đã bị gỡ.
    */
+  /**
+   * Bật/tắt chế độ giỏ trải rộng.
+   *
+   * Tự tắt khi giỏ trống: không còn gì để xem mà vẫn che mất lưới hàng thì
+   * người bán không có đường thêm món tiếp.
+   */
+  mobileToggleCartWide() {
+    this.mobileCartWide = !this.mobileCartWide && this.mobileHasCart();
+  },
+
   mobileScrollTop() {
     const body = document.querySelector(".pos-mobile-v2 .m-body");
     if (!body) return;
@@ -381,6 +391,19 @@ window.posMobileFlowMethods = {
    * dùng mũi tên chọn — không rời tay sang chuột. Lưới là hai chiều nên phải
    * nhận cả bốn phím, không chỉ lên/xuống.
    */
+  /**
+   * Cột giỏ có đang trải hết bề ngang không (màn máy bàn).
+   *
+   * Giỏ dài chục món thì vùng cuộn của cột trái chỉ còn nhìn được vài dòng —
+   * nó bị kẹp giữa phần đầu ghim và dải tiền ghim. Lúc cần đọc lại cả đơn cho
+   * khách nghe thì cuộn từng nấc là chậm và dễ sót.
+   *
+   * Bật cờ này thì lưới hàng nhường chỗ, giỏ chiếm trọn bề ngang và các dòng
+   * xếp thành nhiều cột. Cùng một danh sách, cùng các nút sửa — chỉ là bày
+   * rộng ra.
+   */
+  mobileCartWide: false,
+
   mobilePcCursor: -1,
 
   /**
