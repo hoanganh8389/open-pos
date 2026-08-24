@@ -81,15 +81,40 @@ defined('ABSPATH') || exit;
 .pos-mobile-v2 select,
 .pos-mobile-v2 textarea {
     font-family: inherit;
-    font-size: 15px;
-    color: inherit;
+    /*
+     * ─── TUYỆT ĐỐI KHÔNG KHAI `color` Ở ĐÂY ─────────────────────────────────
+     *
+     * Luật này nhắm vào THẺ (.pos-mobile-v2 button = 0,1,1) nên nó thắng mọi
+     * class đơn (.m-btn--primary = 0,1,0). Bản trước có `color: inherit` và
+     * hậu quả là:
+     *   • chữ trên nút xanh mất màu trắng, thành chữ đen trên nền xanh
+     *   • nút chữ xanh ở đầu màn ("Menu", "+ Tạo mới") thành chữ đen
+     * Sửa CSS ở class bao nhiêu lần cũng không ăn, vì luật thua từ đầu.
+     *
+     * Màu chữ để từng thành phần tự khai. Thẻ button không thừa kế màu của cha
+     * theo mặc định trình duyệt, nên mọi nút trong luồng này đều phải khai
+     * `color` tường minh — xem khối "màu chữ mặc định" ngay dưới.
+     */
 }
+
+/*
+ * Màu chữ mặc định cho các nút KHÔNG mang class .m-btn (thẻ phiếu, hàng menu,
+ * hàng bấm sang màn khác…). Không có dòng này thì chúng rơi về màu mặc định
+ * của trình duyệt cho thẻ button — một màu đen hơi khác màu chữ của cả trang,
+ * đủ để nhìn ra là lệch mà không đủ để đoán vì sao.
+ */
+.pos-mobile-v2 .m-ticket,
+.pos-mobile-v2 .m-rowlink,
+.pos-mobile-v2 .m-menu-item,
+.pos-mobile-v2 .m-action,
+.pos-mobile-v2 .m-promo-row,
+.pos-mobile-v2 .m-quick__btn { color: var(--m-text); }
 
 /* iOS phóng to trang khi ô nhập có cỡ chữ < 16px. Bán hàng mà màn tự nhảy
    một nhịp mỗi lần chạm vào ô tìm là hỏng thao tác. */
 .pos-mobile-v2 input,
 .pos-mobile-v2 select,
-.pos-mobile-v2 textarea { font-size: 16px; }
+.pos-mobile-v2 textarea { font-size: 16px; color: var(--m-text); }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    MÀN — mỗi màn: đầu ghim / thân cuộn / đáy ghim
@@ -134,6 +159,9 @@ defined('ABSPATH') || exit;
     font-size: 14px;
     font-weight: 600;
 }
+/* Nút phải dạng icon: màu chữ thường, không xanh — bản vẽ để nó lặng đi cho
+   tiêu đề màn nổi lên. Nút phải dạng CHỮ ("+ Thêm", "+ Tạo mới") vẫn xanh. */
+.m-head__act svg { width: 22px; height: 22px; color: var(--m-text); }
 .m-head__back:active,
 .m-head__act:active { background: var(--m-line-soft); }
 
@@ -149,6 +177,18 @@ defined('ABSPATH') || exit;
 }
 /* Màn phụ căn giữa tiêu đề như thiết kế; màn gốc căn trái. */
 .m-head--center .m-head__title { text-align: center; }
+
+/*
+ * ─── HAI CHỖ DUY NHẤT CÒN CẮT CHỮ, VÀ VÌ SAO ─────────────────────────────
+ *
+ * Đầu màn có chiều cao cố định (dải nút ← và nút phải phải luôn nằm đúng chỗ
+ * để ngón cái tìm được). Cho tiêu đề xuống dòng là cả màn xô xuống theo.
+ *
+ * Chấp nhận được vì ở đây KHÔNG có dữ liệu nào chỉ xuất hiện một lần: tiêu đề
+ * là chữ cố định do mình đặt, còn dòng phụ chỉ nhắc lại số phiếu — thứ đã hiện
+ * đầy đủ ở thẻ phiếu ngay dưới. Mọi chỗ hiện tên hàng, tên khách, ghi chú đều
+ * xuống dòng cho đủ, không cắt.
+ */
 
 /* Dòng phụ dưới tiêu đề: số phiếu, ca làm việc… */
 .m-head__sub {
@@ -287,20 +327,26 @@ defined('ABSPATH') || exit;
 /* ── Ô tìm ─────────────────────────────────────────────────────────────── */
 .m-searchrow { display: flex; gap: 8px; align-items: stretch; }
 
+/*
+ * Ô tìm: NỀN TRẮNG, viền mảnh — đúng bản vẽ.
+ *
+ * Bản trước để nền xám cùng tông với nền màn, nên ô tìm chìm lẫn vào trang,
+ * không còn ra dáng một chỗ để gõ vào. Nền trắng trên nền xám mới tách bạch
+ * được "vùng nhập" với "vùng đọc".
+ */
 .m-search {
     flex: 1 1 auto;
     min-width: 0;
     position: relative;
     display: flex;
     align-items: center;
-    background: var(--m-line-soft);
-    border: 1px solid transparent;
+    background: var(--m-card);
+    border: 1px solid var(--m-line);
     border-radius: var(--m-radius-sm);
     height: var(--m-tap);
-    padding: 0 10px;
+    padding: 0 12px;
 }
 .m-search:focus-within {
-    background: #fff;
     border-color: var(--m-primary);
     box-shadow: 0 0 0 3px var(--m-primary-weak);
 }
@@ -375,8 +421,8 @@ button.m-search .m-search__input { text-align: left; }
 .m-ticket {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 10px 12px;
+    gap: 10px;
+    padding: 9px 12px;
     background: var(--m-card);
     border: 1px solid var(--m-line);
     border-radius: var(--m-radius);
@@ -385,32 +431,22 @@ button.m-search .m-search__input { text-align: left; }
     text-align: left;
     cursor: pointer;
 }
-.m-ticket__ico {
-    flex: 0 0 auto;
-    width: 38px; height: 38px;
-    border-radius: var(--m-radius-sm);
-    background: var(--m-primary-weak);
-    color: var(--m-primary);
-    display: flex; align-items: center; justify-content: center;
-}
-.m-ticket__ico svg { width: 20px; height: 20px; }
 .m-ticket__body { flex: 1 1 auto; min-width: 0; }
 .m-ticket__eyebrow {
+    display: block;
     font-size: 10px; font-weight: 600; letter-spacing: .07em;
     text-transform: uppercase; color: var(--m-text-faint);
+    margin-bottom: 2px;
 }
-/* display:block vì ba dòng này là <span>, không phải <div> — phải vậy mới nằm
-   trong <button> hợp lệ. Xem chú thích ở tgs_mv2_ticket() trong vo-man.php. */
-.m-ticket__eyebrow { display: block; }
+/* display:block vì hai dòng này là <span>, không phải <div> — phải vậy mới nằm
+   trong <button> hợp lệ. Xem chú thích ở tgs_mv2_ticket() trong vo-man.php.
+   Màu chữ ĐEN, không xanh: xanh trong luồng này là màu của thứ bấm được. */
 .m-ticket__code {
     display: block;
-    font-size: 15px; font-weight: 700; color: var(--m-primary);
+    font-size: 14px; font-weight: 700; color: var(--m-text);
     letter-spacing: -.01em;
-}
-.m-ticket__meta {
-    display: block;
-    font-size: 12px; color: var(--m-text-weak);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    line-height: 1.35;
+    word-break: break-word;
 }
 .m-ticket__chev { flex: 0 0 auto; color: var(--m-text-faint); }
 
@@ -516,16 +552,26 @@ button.m-search .m-search__input { text-align: left; }
 .m-prod__check svg { width: 13px; height: 13px; }
 
 .m-prod__body { flex: 1 1 auto; min-width: 0; }
+/* Tên hàng hiện ĐỦ, xuống dòng bao nhiêu cũng được. Cắt bằng "…" thì hai mã
+   khác nhau trông y hệt nhau — đúng chỗ dễ bán nhầm nhất. */
 .m-prod__name {
     font-size: 14px; font-weight: 600; line-height: 1.35;
-    overflow: hidden; text-overflow: ellipsis;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    word-break: break-word;
 }
 .m-prod__sub { margin-top: 2px; font-size: 12px; color: var(--m-text-weak); }
 
 .m-prod__side { flex: 0 0 auto; text-align: right; }
-.m-prod__stock { font-size: 11px; color: var(--m-text-weak); }
-.m-prod__stock.is-out { color: var(--m-danger); font-weight: 600; }
+/* Tồn phải đọc được từ xa: đây là con số quyết định có bán được hay không,
+   không phải chú thích. Hết tồn thì đỏ hẳn. */
+.m-prod__stock {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--m-line-soft);
+    font-size: 12px; font-weight: 700; color: var(--m-text-weak);
+    white-space: nowrap;
+}
+.m-prod__stock.is-out { background: var(--m-danger-weak); color: var(--m-danger); }
 .m-prod__price {
     margin-top: 2px;
     font-size: 15px; font-weight: 700; color: var(--m-primary);
@@ -567,7 +613,8 @@ button.m-search .m-search__input { text-align: left; }
 .m-line__note {
     margin-top: 3px; font-size: 12px; font-weight: 500;
     color: var(--m-primary);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    line-height: 1.4;
+    word-break: break-word;
 }
 .m-line__foot {
     margin-top: 8px;
@@ -625,7 +672,8 @@ button.m-search .m-search__input { text-align: left; }
 .m-rowlink__value {
     flex: 1 1 auto; min-width: 0; text-align: right;
     font-size: 14px; color: var(--m-primary); font-weight: 600;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    line-height: 1.35;
+    word-break: break-word;
 }
 .m-rowlink__value.is-empty { color: var(--m-text-faint); font-weight: 500; }
 .m-rowlink__chev { flex: 0 0 auto; color: var(--m-text-faint); }
@@ -685,8 +733,8 @@ button.m-search .m-search__input { text-align: left; }
     border-bottom: 1px solid var(--m-line-soft);
     cursor: pointer;
 }
-.m-cust:first-child { border-radius: var(--m-radius) var(--m-radius) 0 0; }
-.m-cust:last-child  { border-radius: 0 0 var(--m-radius) var(--m-radius); border-bottom: 0; }
+.m-cust:first-of-type { border-radius: var(--m-radius) var(--m-radius) 0 0; }
+.m-cust:last-of-type  { border-radius: 0 0 var(--m-radius) var(--m-radius); border-bottom: 0; }
 .m-cust__ava {
     flex: 0 0 auto;
     width: 38px; height: 38px; border-radius: 50%;
@@ -698,7 +746,8 @@ button.m-search .m-search__input { text-align: left; }
 .m-cust__name { font-size: 14px; font-weight: 600; }
 .m-cust__meta {
     margin-top: 1px; font-size: 12px; color: var(--m-text-weak);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    line-height: 1.4;
+    word-break: break-word;
 }
 .m-cust__pick {
     flex: 0 0 auto;
@@ -759,8 +808,8 @@ button.m-search .m-search__input { text-align: left; }
     background: var(--m-line-soft);
     color: var(--m-text-weak);
     font-size: 14px; font-weight: 600;
+    line-height: 1.25;
     cursor: pointer;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .m-seg__btn.is-on {
     background: #fff;
@@ -842,25 +891,49 @@ button.m-search .m-search__input { text-align: left; }
 }
 
 .m-top {
-    display: flex; align-items: center; gap: 10px;
-    padding: 11px 12px;
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 12px;
     background: var(--m-card);
     border-bottom: 1px solid var(--m-line-soft);
 }
-.m-top:first-child { border-radius: var(--m-radius) var(--m-radius) 0 0; }
-.m-top:last-child  { border-radius: 0 0 var(--m-radius) var(--m-radius); border-bottom: 0; }
+/*
+ * :first-of-type chứ KHÔNG :first-child.
+ *
+ * Alpine dựng danh sách bằng <template x-for>, và thẻ <template> đó là con đầu
+ * tiên của khối — nên :first-child không bao giờ trúng dòng nào, bo góc và ô
+ * số thứ tự màu xanh đều mất mà chẳng có lỗi nào báo. :first-of-type tính theo
+ * loại thẻ (div) nên bỏ qua <template>.
+ */
+.m-top:first-of-type { border-radius: var(--m-radius) var(--m-radius) 0 0; }
+.m-top:last-of-type  { border-radius: 0 0 var(--m-radius) var(--m-radius); border-bottom: 0; }
 .m-top__rank {
     flex: 0 0 auto;
-    width: 24px; height: 24px; border-radius: 7px;
+    width: 24px; height: 24px; margin-top: 1px; border-radius: 7px;
     background: var(--m-line-soft); color: var(--m-text-weak);
     display: flex; align-items: center; justify-content: center;
     font-size: 12px; font-weight: 700;
 }
-.m-top:nth-child(1) .m-top__rank { background: var(--m-primary); color: #fff; }
-.m-top__body { flex: 1 1 auto; min-width: 0; overflow: hidden; }
-.m-top__name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.m-top__meta { font-size: 11px; color: var(--m-text-weak); }
-.m-top__qty  { flex: 0 0 auto; font-size: 14px; font-weight: 700; }
+.m-top:first-of-type .m-top__rank { background: var(--m-primary); color: #fff; }
+.m-top__body { flex: 1 1 auto; min-width: 0; }
+/* Tên hàng XUỐNG DÒNG cho đủ — không cắt. Xem chú thích ở man-tong-quan.php. */
+.m-top__name {
+    font-size: 14px; font-weight: 600; line-height: 1.4;
+    word-break: break-word;
+}
+.m-top__meta { margin-top: 2px; font-size: 12px; color: var(--m-text-weak); }
+.m-top__chips { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Thẻ số: đọc lướt là ra, khỏi dò giữa một dòng chữ xám */
+.m-chip {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12px; font-weight: 700; line-height: 1.4;
+    white-space: nowrap;
+}
+.m-chip--sold  { background: var(--m-primary-weak); color: var(--m-primary); }
+.m-chip--stock { background: var(--m-success-weak); color: #0F7A3D; }
+.m-chip--out   { background: var(--m-danger-weak);  color: var(--m-danger); }
 
 .m-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .m-action {

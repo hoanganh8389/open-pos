@@ -126,15 +126,36 @@ $tgs_mv2_store = get_bloginfo('name');
     </div>
 
     <div class="m-card" style="overflow:hidden;padding:0" x-show="mobileSoldToday().length > 0" x-cloak>
+        <?php
+        /*
+         * KHỐI NÀY LÀ ĐỂ ĐI KIỂM HÀNG, KHÔNG PHẢI ĐỂ NGẮM.
+         *
+         * Nên tên hàng XUỐNG DÒNG cho đủ, không cắt bằng "…". Cắt thì tiết kiệm
+         * được một dòng nhưng "Rong biển em bé cười hạt hướng dương vị…" là thứ
+         * không cầm đi đối chiếu trên kệ được — mà đó đúng là việc người ta mở
+         * khối này ra để làm.
+         *
+         * Số ĐÃ BÁN và số TỒN tách thành hai thẻ màu: đọc lướt là ra ngay, khỏi
+         * dò giữa một dòng chữ xám toàn dấu chấm giữa.
+         */
+        ?>
         <template x-for="(p, i) in mobileSoldToday()" :key="p._dashboard_key || i">
             <div class="m-top">
                 <span class="m-top__rank" x-text="i + 1"></span>
-                <span class="m-top__body">
-                    <span class="m-top__name" x-text="p.product_name"></span>
-                    <span class="m-top__meta"
-                        x-text="p.product_sku + ' · ' + formatNumber(p.revenue) + ' đ · còn ' + formatNumber(p.ending_inventory)"></span>
-                </span>
-                <span class="m-top__qty" x-text="formatNumber(p.qty_sold)"></span>
+                <div class="m-top__body">
+                    <div class="m-top__name" x-text="p.product_name"></div>
+                    <div class="m-top__meta"
+                        x-text="p.product_sku + ' · ' + formatNumber(p.revenue) + ' đ'"></div>
+                    <div class="m-top__chips">
+                        <span class="m-chip m-chip--sold"
+                            x-text="'Đã bán ' + formatNumber(p.qty_sold)"></span>
+                        <span class="m-chip"
+                            :class="Number(p.ending_inventory || 0) > 0 ? 'm-chip--stock' : 'm-chip--out'"
+                            x-text="Number(p.ending_inventory || 0) > 0
+                                ? 'Tồn ' + formatNumber(p.ending_inventory)
+                                : 'Hết tồn'"></span>
+                    </div>
+                </div>
             </div>
         </template>
     </div>

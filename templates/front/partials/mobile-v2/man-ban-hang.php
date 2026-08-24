@@ -21,10 +21,11 @@ defined('ABSPATH') || exit;
 ?>
 <?php
 tgs_mv2_head('Bán hàng', [
-    'back'   => "mobileGo('tong_quan')",
-    'center' => false,
-    'act'    => 'Menu',
-    'act_do' => "mobileGo('menu')",
+    'back'     => "mobileGo('tong_quan')",
+    'center'   => false,
+    'act'      => 'Menu chức năng',
+    'act_icon' => 'menu',
+    'act_do'   => "mobileGo('menu')",
 ]);
 ?>
 

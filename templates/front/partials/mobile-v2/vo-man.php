@@ -70,6 +70,7 @@ if (!function_exists('tgs_mv2_head')) {
         $act     = $opts['act']     ?? '';   // nhãn nút phải
         $act_do  = $opts['act_do']  ?? '';   // biểu thức Alpine
         $act_if  = $opts['act_if']  ?? '';   // điều kiện hiện nút phải
+        $act_icon = $opts['act_icon'] ?? '';  // dùng icon thay cho nhãn chữ
         $sub     = $opts['sub']     ?? '';   // dòng phụ dưới tiêu đề (x-text)
 
         echo '<header class="m-head' . ($center ? ' m-head--center' : '') . '">';
@@ -87,10 +88,18 @@ if (!function_exists('tgs_mv2_head')) {
         }
         echo '</div>';
 
-        if ($act !== '') {
+        if ($act !== '' || $act_icon !== '') {
+            /*
+             * Bản vẽ để icon ở mép phải chứ không để chữ. Chỗ đó rộng đúng một
+             * đầu ngón tay; nhét chữ vào là hoặc chữ bé đi, hoặc tiêu đề màn bị
+             * đẩy lệch khỏi giữa.
+             */
             echo '<button type="button" class="m-head__act"'
                 . ($act_if !== '' ? ' x-show="' . esc_attr($act_if) . '"' : '')
-                . ' x-on:click="' . esc_attr($act_do) . '">' . esc_html($act) . '</button>';
+                . ' aria-label="' . esc_attr($act) . '" title="' . esc_attr($act) . '"'
+                . ' x-on:click="' . esc_attr($act_do) . '">'
+                . ($act_icon !== '' ? tgs_mv2_icon($act_icon) : esc_html($act))
+                . '</button>';
         } else {
             echo '<span class="m-head__act" aria-hidden="true"></span>';
         }
@@ -108,22 +117,24 @@ if (!function_exists('tgs_mv2_head')) {
 if (!function_exists('tgs_mv2_ticket')) {
     function tgs_mv2_ticket($expandable = true)
     {
+        /*
+         * Bày theo bản vẽ: một dòng nhãn nhỏ viết hoa, một dòng đậm gộp đủ số
+         * phiếu · ngày giờ · người bán.
+         *
+         * Bản trước có thêm một ô icon xanh và tô số phiếu màu xanh. Nhìn thì
+         * bắt mắt, nhưng màu xanh trong luồng này đã có nghĩa riêng — nó là
+         * màu của thứ BẤM ĐƯỢC. Tô một dòng chỉ để đọc bằng màu đó là dạy
+         * người dùng một luật rồi tự phá nó.
+         */
         $tag = $expandable ? 'button' : 'div';
         echo '<' . $tag . ' type="button" class="m-ticket"'
             . ($expandable ? ' x-on:click="mobileTicketOpen = !mobileTicketOpen"' : '') . '>';
-        echo '<span class="m-ticket__ico">' . tgs_mv2_icon('receipt') . '</span>';
         echo '<span class="m-ticket__body">';
-        echo '<span class="m-ticket__eyebrow">Số phiếu</span>';
-        /*
-         * <span> chứ không <div>: cả khối này nằm trong <button>, mà button chỉ
-         * được chứa nội dung dạng chữ. Lồng <div> vào thì phần lớn trình duyệt
-         * vẫn vẽ ra, nhưng có máy tự cắt thẻ button ngay tại đó — nút mất tác
-         * dụng mà không có lỗi nào báo. CSS cho hai span này display:block.
-         */
-        echo '<span class="m-ticket__code" x-text="getCurrentInvoiceCodeDisplay()"></span>';
-        echo '<span class="m-ticket__meta"'
-            . ' x-text="getCompactInvoiceDateLabel() + \' · \' + getCurrentInvoiceMeta().workShift'
-            . ' + \' · \' + getCurrentPaymentGatewayLabel()"></span>';
+        echo '<span class="m-ticket__eyebrow"'
+            . ' x-text="\'PHIẾU XUẤT · CA \' + String(getCurrentInvoiceMeta().workShift || \'\').toUpperCase()"></span>';
+        echo '<span class="m-ticket__code"'
+            . ' x-text="getCurrentInvoiceCodeDisplay() + \' · \' + getCompactInvoiceDateLabel()'
+            . ' + (cashierName ? \' · \' + cashierName : \'\')"></span>';
         echo '</span>';
         if ($expandable) {
             echo '<span class="m-ticket__chev" :style="mobileTicketOpen ? \'transform:rotate(180deg)\' : \'\'">'
