@@ -103,8 +103,15 @@ defined('ABSPATH') || exit;
                 </div>
 
                 <div class="m-prod__side">
+                    <?php
+                    /*
+                     * Tồn quy về đúng ĐVT đang bày — xem chú thích dài ở
+                     * man-ban-hang-pc.php. Dòng ngay dưới in đơn giá theo ĐVT
+                     * lớn, nên con tồn cũng phải theo ĐVT lớn.
+                     */
+                    ?>
                     <div class="m-prod__stock" :class="Number(product.stock_qty || 0) <= 0 ? 'is-out' : ''"
-                        x-html="'Tồn ' + formatNumber(product.stock_qty || 0)"></div>
+                        x-html="'Tồn ' + formatSearchStock(product)"></div>
                     <div class="m-prod__price"
                         x-text="formatNumber(product.large_unit_price || product.price || 0) + ' đ'"></div>
                 </div>

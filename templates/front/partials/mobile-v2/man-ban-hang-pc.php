@@ -453,11 +453,36 @@ $tgs_touch_theme  = false;
                             :class="mobileTopIsIdle() ? 'is-idle' : ''"
                             x-show="!mobilePcSearching() && mobileTopCellNote(product)" x-cloak
                             x-text="mobileTopCellNote(product)"></span>
+                        <?php
+                        /*
+                         * ─── TỒN PHẢI QUY VỀ ĐÚNG ĐVT ĐANG BÀY ───────────
+                         *
+                         * `stock_qty` là tồn theo ĐƠN VỊ CƠ BẢN (hộp, lon).
+                         * Nhưng ngay cạnh nó, ĐVT và đơn giá lại đang bày theo
+                         * ĐVT LỚN (large_unit / large_unit_price) — Vi_4, Lốc,
+                         * Thùng. In thẳng stock_qty ra là ghép hai đơn vị khác
+                         * nhau trên cùng một dòng:
+                         *
+                         *     40.000 / Vi_4   ·   Tồn 176      ← 176 HỘP
+                         *     bảng giỏ cùng lúc đó ghi Tồn 44  ← 44 VỈ
+                         *
+                         * Người bán đọc ra "còn 176 vỉ" rồi hứa với khách một
+                         * con số gấp bốn lần hàng thật.
+                         *
+                         * formatSearchStock() là hàm màn máy bàn cũ vẫn dùng ở
+                         * cột Tồn của bảng tìm kiếm: chia theo large_unit_ratio,
+                         * và còn in luôn phần lẻ dạng "44 (+2 hộp)". Gọi lại
+                         * đúng hàm đó để hai giao diện không ra hai con số.
+                         *
+                         * Phải x-html chứ không x-text: phần lẻ được bọc trong
+                         * <span class="pos-stock-remainder"> để tô màu.
+                         */
+                        ?>
                         <span class="m-cell__foot">
                             <span class="m-cell__price"
                                 x-text="formatNumber(product.large_unit_price || product.price || 0)"></span>
                             <span class="m-prod__stock" :class="Number(product.stock_qty || 0) <= 0 ? 'is-out' : ''"
-                                x-text="'Tồn ' + formatNumber(product.stock_qty || 0)"></span>
+                                x-html="'Tồn ' + formatSearchStock(product)"></span>
                         </span>
                     </button>
                 </template>

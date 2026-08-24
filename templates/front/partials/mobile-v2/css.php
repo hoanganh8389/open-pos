@@ -2117,6 +2117,20 @@ button.m-search .m-search__input { text-align: left; }
 .m-cell__rank.is-warn { background: var(--m-warn); }
 
 /*
+ * Phần tồn lẻ ("44 (+2 hộp)") do formatSearchStock() sinh ra.
+ *
+ * Bản gốc trong pos-layout-tailwind.php tô cam cứng #ea580c. Ở đây kéo về token
+ * của luồng màn chạm để nó đi theo bộ màu của giao diện đang bật — shop dùng
+ * tông đỏ mà chen một vệt cam lạ thì đọc ra như lỗi hiển thị.
+ */
+.pos-mobile-v2 .pos-stock-remainder {
+    color: var(--m-warn);
+    font-weight: 700;
+    font-size: .9em;
+    white-space: nowrap;
+}
+
+/*
  * ─── DÒNG SỐ TRÊN Ô HÀNG ─────────────────────────────────────────────────
  *
  * Bản đầu để chữ xanh 11px không nền. Nó CHÌM: ô hàng đã có bốn dòng chữ (tên
