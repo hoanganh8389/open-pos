@@ -318,6 +318,36 @@ Chạy trên **server test**, không kết luận bằng log máy local.
 | 24/08/2026 | P1–P3 | Sáu màn `1a`–`1f` | Dùng lại `addSelectedCompactSearchProducts`, `selectCustomer`, `togglePromotionSelectionRow`, `submitOrder` |
 | 24/08/2026 | P4 | Bày lại hộp cổng thuế cho khổ hẹp (hai khung trái/phải → một cột) | Vẫn là hộp thoại cũ, một bộ luật chặn |
 | 24/08/2026 | P5 | Màn `0a` + `0b` dựng tạm bằng số liệu thật | Chờ ảnh thiết kế để chỉnh lại cách bày |
+| 24/08/2026 | Sửa | Bật mặc định; gọi `mobileFlowInit()` từ `x-init` của thẻ gốc | Xem mục 13 |
+| 24/08/2026 | Sửa | Bỏ kéo con trỏ về ô tìm sau mỗi lần chạm dòng; nút đáy màn chọn hàng bày lại | |
+
+---
+
+## 13. Cạm bẫy: trang này chạy Alpine **2.8.2**, không phải Alpine 3
+
+Đây là thứ phải biết trước khi sửa bất cứ gì trong luồng này.
+
+**`x-init` trên thẻ con KHÔNG chạy.** Alpine 2 chỉ đọc `x-init` từ đúng thẻ mang
+`x-data`; `init` không nằm trong danh sách chỉ thị mà nó quét trên các thẻ khác
+(`on|bind|data|text|html|model|if|for|show|cloak|transition|ref|spread`). Viết
+`x-init` trên một thẻ con là **chết lặng**: không chạy, không lỗi, không dấu vết.
+
+Bản đầu của luồng này đặt `x-init="mobileFlowInit()"` trên thẻ vỏ — nên không có
+gì khởi động: không nhớ màn đang đứng, màn tổng quan toàn số 0, và ra đơn xong
+không tự về màn bán hàng. Nay gọi từ `x-init` của thẻ gốc.
+
+*(Trong `pos-layout-tailwind.php` còn vài lời gọi `x-init` trên thẻ con —
+`initCompactSearchColumns()`, `initCompactExcelColumns()`, `initPaymentCardPrefs()`
+— chúng cũng đang chết lặng như vậy. Chưa đụng tới trong đợt này.)*
+
+**Một biểu thức ném lỗi làm ĐỨNG CẢ LƯỢT cập nhật DOM.** Alpine 2 duyệt cây một
+lượt cho mỗi lần dữ liệu đổi; gặp lỗi ở giữa là dừng, mọi thẻ phía sau giữ
+nguyên giá trị cũ. Nhìn ra ngoài đúng như "màn bị treo, bấm gì cũng không đổi".
+Nên biểu thức trong template phải **ngắn và không thể ném lỗi** — dài hơn một
+lời gọi hàm thì đưa vào `pos-mobile-flow.js`.
+
+**`$watch` bắt theo TÊN KHOÁ ở gốc dữ liệu**, không theo đường dẫn sâu. Muốn
+biết giỏ đổi thì phải bắt `orderTabs` rồi tự kiểm tra lại.
 
 ---
 

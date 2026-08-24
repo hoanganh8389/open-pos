@@ -199,6 +199,71 @@ window.posMobileFlowMethods = {
     }
   },
 
+  /**
+   * Chạm vào một dòng ở màn chọn hàng.
+   *
+   * Gói thành một hàm thay vì viết thẳng biểu thức vào x-on: Alpine 2 biên
+   * dịch mỗi biểu thức thành một hàm bằng `new Function` với `with(...)`, nên
+   * biểu thức càng nhiều câu lệnh thì càng nhiều đường hỏng mà không có dấu
+   * vết. Một lời gọi hàm thì hoặc chạy, hoặc báo lỗi rõ ràng.
+   */
+  mobileToggleRow(index, product, event) {
+    /*
+     * Nhịp thứ hai của một cú chạm đúp: bỏ qua.
+     * Không bỏ thì chạm đúp = bật rồi tắt ngay, nhìn như không ăn.
+     */
+    if (event && Number(event.detail) > 1) return;
+
+    if (typeof this.toggleCompactSearchRowSelection === "function") {
+      this.toggleCompactSearchRowSelection(index, product);
+    }
+  },
+
+  /**
+   * ─── CỐ Ý ĐÈ HÀM CỦA pos-barcode.js ──────────────────────────────────────
+   *
+   * Bản gốc, sau mỗi lần chạm vào một dòng, kéo con trỏ về ô tìm kiếm. Ở máy
+   * bàn điều đó đúng: gõ Enter là chốt, gõ tiếp mã khác không phải click lại.
+   *
+   * Trên điện thoại nó phá thao tác: mỗi lần chạm một dòng là BÀN PHÍM ẢO bật
+   * lên, khung nhìn co lại, danh sách trượt — dòng đang nằm dưới ngón tay
+   * không còn là dòng vừa nhìn thấy. Chạm tiếp là tích nhầm dòng khác, còn
+   * dòng vừa tích thì đã trôi khỏi màn. Người bán thấy đúng như "không chọn
+   * được".
+   *
+   * File này chỉ được nạp khi luồng màn chạm bản 2 đang bật, nên đè ở đây
+   * KHÔNG đụng gì tới màn máy bàn.
+   */
+  _refocusSearchAfterRowClick() {
+    /* không làm gì — xem chú thích trên */
+  },
+
+  /**
+   * Nhãn đơn vị tính của một dòng ở màn chọn hàng.
+   *
+   * Gói vào hàm và bọc try/catch vì Alpine 2 xử lý lỗi rất phũ: một biểu thức
+   * ném lỗi là DỪNG CẢ LƯỢT cập nhật DOM, mọi thẻ chưa kịp duyệt đứng nguyên
+   * số cũ. Triệu chứng nhìn thấy là "màn bị đơ, bấm gì cũng không đổi" — không
+   * ai đoán ra thủ phạm là một dòng đơn vị tính.
+   *
+   * Đây là biểu thức duy nhất trong luồng này phải với vào dữ liệu do server
+   * trả về theo lô (saleUnitConfigs), nên nó được canh riêng.
+   */
+  mobileUnitLabel(product) {
+    if (!product) return "";
+    if (product.large_unit) return String(product.large_unit);
+
+    try {
+      const cfg = this.getPreferredSaleUnitConfig(
+        product.saleUnitConfigs || [],
+        product.unit || "Đơn vị",
+      );
+      return String(cfg?.unit || product.unit || "");
+    } catch (e) {
+      return String(product.unit || "");
+    }
+  },
+
   /** Số hàng đang tích ở màn chọn — để hiện lên nút "Chọn". */
   mobilePickedCount() {
     return Array.isArray(this.selectedSearchResultKeys)
@@ -456,6 +521,21 @@ window.posMobileFlowMethods = {
     }
   },
 
+  /**
+   * Màn thu tiền có còn nghĩa lý gì không.
+   *
+   * Ra đơn xong thì giỏ bị dọn sạch. Nếu vì lý do nào đó ta vẫn đứng ở màn
+   * "Thanh toán" thì nó hiện Tiền hàng 0, Khách phải trả 0, nút mờ đi — người
+   * bán nhìn vào tưởng đơn CHƯA ra và bấm lại. Đây là lưới an toàn thứ hai,
+   * bên cạnh $watch('lastOrderInfo').
+   */
+  mobileGuardPaymentScreen() {
+    if (this.mobileScreen !== "thanh_toan") return;
+    if (this.mobileHasCart()) return;
+
+    this.mobileGoSell();
+  },
+
   /* ══════════════════════════════════════════════════════════════════════
      MÀN TỔNG QUAN
      ══════════════════════════════════════════════════════════════════════ */
@@ -597,6 +677,15 @@ window.posMobileFlowMethods = {
      */
     this.$watch("lastOrderInfo", () => {
       this.mobileGoSell();
+    });
+
+    /*
+     * Lưới thứ hai: giỏ vừa bị dọn trong khi đang đứng ở màn thu tiền.
+     * $watch của Alpine 2 bắt theo TÊN KHOÁ ở gốc dữ liệu, mà giỏ nằm sâu
+     * trong orderTabs[].cart — nên bắt qua orderTabs rồi tự kiểm tra lại.
+     */
+    this.$watch("orderTabs", () => {
+      this.mobileGuardPaymentScreen();
     });
   },
 };

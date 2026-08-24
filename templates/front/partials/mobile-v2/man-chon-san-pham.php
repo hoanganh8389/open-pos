@@ -7,10 +7,10 @@
  * màn bằng x-if nên khi rời màn này ô đó biến mất khỏi DOM — không có chuyện
  * hai ô cùng id cùng sống.
  *
- * Ba nút đáy màn là ba nút của màn PC, gọi đúng những hàm đó:
- *   Chọn            → thêm vào giỏ, ở lại chọn tiếp
- *   Chọn & thoát    → thêm rồi về giỏ
- *   Thoát           → bỏ, dọn sạch ô tìm
+ * Nút đáy màn gọi đúng những hàm của màn PC:
+ *   Thêm N món vào giỏ  → thêm rồi về giỏ
+ *   Thêm & chọn tiếp    → thêm, ở lại đây chọn nữa
+ *   Thoát               → bỏ, dọn sạch ô tìm
  *
  * Đi qua addSelectedCompactSearchProducts() nên vẫn qua đủ chọn lô, chọn HSD,
  * kẹp tồn theo đơn vị bán — y như bấm ở máy bàn.
@@ -89,8 +89,8 @@ defined('ABSPATH') || exit;
                     isCompactSearchRowSelected(index, product) ? 'is-picked' : '',
                     Number(product.stock_qty || 0) <= 0 ? 'is-out' : ''
                 ]"
-                x-on:click="toggleCompactSearchRowSelection(index, product)"
-                x-on:dblclick="selectedSearchIndex = index; await selectProductFromSearch(product, { source: 'search' })">
+                role="button" tabindex="0"
+                x-on:click.stop="mobileToggleRow(index, product, $event)">
 
                 <span class="m-prod__check"><?php echo tgs_mv2_icon('check'); ?></span>
 
@@ -98,8 +98,7 @@ defined('ABSPATH') || exit;
                     <div class="m-prod__name" x-text="product.name"></div>
                     <div class="m-prod__sub">
                         <span x-text="product.sku || product.barcodeMain || '—'"></span>
-                        <span x-text="' · ' + (product.large_unit
-                            || getPreferredSaleUnitConfig(product.saleUnitConfigs || [], product.unit || 'Đơn vị').unit)"></span>
+                        <span x-text="' · ' + mobileUnitLabel(product)"></span>
                     </div>
                 </div>
 
@@ -127,23 +126,37 @@ defined('ABSPATH') || exit;
 
 </div>
 
+<?php
+/*
+ * ĐÁY MÀN: MỘT NÚT CHÍNH TO, HAI NÚT PHỤ NHỎ.
+ *
+ * Bản đầu xếp ba nút bằng nhau trên một hàng — trên khổ 390px thì nhãn
+ * "Chọn & thoát" bị bẻ làm hai dòng và cả ba nút đều bé, chạm hay trượt.
+ *
+ * Việc hay làm nhất là "thêm mấy món này vào giỏ rồi đi tiếp", nên nó được cả
+ * chiều ngang và nói rõ đang thêm mấy món. Hai việc còn lại — chọn thêm nữa,
+ * và bỏ đi — xuống hàng dưới.
+ */
+?>
 <div class="m-foot">
-    <div class="m-btn-row">
-        <button type="button" class="m-btn m-btn--primary"
+    <button type="button" class="m-btn m-btn--primary"
+        :disabled="mobilePickedCount() === 0"
+        x-on:click="await mobilePickConfirm(true)">
+        <?php echo tgs_mv2_icon('check', ''); ?>
+        <span x-text="mobilePickedCount() > 0
+            ? 'Thêm ' + mobilePickedCount() + ' món vào giỏ'
+            : 'Chạm vào hàng để chọn'"></span>
+    </button>
+
+    <div class="m-btn-row" style="margin-top:8px">
+        <button type="button" class="m-btn m-btn--outline"
             :disabled="mobilePickedCount() === 0"
             x-on:click="await mobilePickConfirm(false)">
-            <?php echo tgs_mv2_icon('check', ''); ?>
-            <span x-text="mobilePickedCount() > 0 ? 'Chọn (' + mobilePickedCount() + ')' : 'Chọn'"></span>
+            Thêm &amp; chọn tiếp
         </button>
-        <button type="button" class="m-btn m-btn--success"
-            :disabled="mobilePickedCount() === 0"
-            x-on:click="await mobilePickConfirm(true)">
-            <?php echo tgs_mv2_icon('check', ''); ?>
-            <span>Chọn &amp; thoát</span>
-        </button>
-        <button type="button" class="m-btn m-btn--danger" x-on:click="mobileClosePicker()">
-            <?php echo tgs_mv2_icon('close', ''); ?>
-            <span>Thoát</span>
+        <button type="button" class="m-btn m-btn--outline" style="color:var(--m-danger)"
+            x-on:click="mobileClosePicker()">
+            Thoát
         </button>
     </div>
 </div>

@@ -225,7 +225,15 @@ defined('ABSPATH') || exit;
 .m-btn--danger  { background: #fff; border-color: var(--m-danger);  color: var(--m-danger); }
 
 .m-btn-row { display: flex; gap: 8px; }
-.m-btn-row .m-btn { flex: 1 1 0; padding: 0 8px; font-size: 14px; }
+.m-btn-row .m-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 14px;
+    /* Không cho bẻ dòng: nhãn hai dòng làm nút cao thấp so le, nhìn như lỗi */
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 
 /* Icon trong nút: khai một chỗ để ba nút ở đáy màn chọn hàng không mỗi nút
    một cỡ. flex:0 0 auto để icon không bị bóp khi nhãn dài. */
@@ -434,6 +442,9 @@ button.m-search .m-search__input { text-align: left; }
 .m-list { display: flex; flex-direction: column; gap: 8px; }
 
 .m-prod {
+    /* Chạm giữ trên một dòng hay bôi đen chữ rồi bung menu copy của trình
+       duyệt, che mất danh sách. Dòng này để chọn hàng, không để đọc-chép. */
+    -webkit-user-select: none; user-select: none;
     display: flex; align-items: flex-start; gap: 10px;
     padding: 11px 12px;
     background: var(--m-card);
@@ -694,16 +705,22 @@ button.m-search .m-search__input { text-align: left; }
 .m-pay-due span { font-size: 14px; font-weight: 700; }
 .m-pay-due strong { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 
-.m-seg { display: flex; gap: 8px; }
+/* Danh mục hình thức thanh toán do từng shop khai, có shop bốn năm mục và nhãn
+   dài ("Chuyển khoản", "Quét mã QR"…). Bốn nút chia đều trên khổ 390px thì chữ
+   bị bóp tới mức không đọc nổi — cho xuống hàng, mỗi hàng tối đa hai nút. */
+.m-seg { display: flex; flex-wrap: wrap; gap: 8px; }
 .m-seg__btn {
-    flex: 1 1 0;
-    min-height: 44px;
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    min-height: 46px;
+    padding: 0 10px;
     border: 1px solid var(--m-line);
     border-radius: var(--m-radius-sm);
     background: var(--m-line-soft);
     color: var(--m-text-weak);
     font-size: 14px; font-weight: 600;
     cursor: pointer;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .m-seg__btn.is-on {
     background: #fff;

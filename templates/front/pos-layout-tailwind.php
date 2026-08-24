@@ -3919,7 +3919,28 @@ if (
     if (class_exists('TGS_POS_Mobile_V2') && TGS_POS_Mobile_V2::is_active()) {
         echo ' ' . esc_attr(TGS_POS_Mobile_V2::body_class());
     }
-?>" x-data="initPosApp()" x-init="init()"
+?>" x-data="initPosApp()" x-init="init();<?php
+    /*
+     * ─── VÌ SAO mobileFlowInit() PHẢI GỌI Ở ĐÂY ────────────────────────────
+     *
+     * Trang này chạy Alpine 2.8.2, KHÔNG phải Alpine 3. Ở bản 2, `x-init` chỉ
+     * được đọc từ đúng thẻ mang `x-data` — nó không nằm trong danh sách chỉ thị
+     * mà Alpine quét trên các thẻ con (xem regex chỉ thị trong alpine.min.js:
+     * on|bind|data|text|html|model|if|for|show|cloak|transition|ref|spread —
+     * không có init).
+     *
+     * Nên `x-init` viết trên một thẻ con là CHẾT LẶNG: không chạy, không lỗi,
+     * không dấu vết. Mấy lời gọi x-init trên thẻ con ở file này cũng đang chết
+     * y như vậy.
+     *
+     * Nối vào đây là chỗ duy nhất chắc chắn chạy. Có dấu chấm phẩy trước nên
+     * hai lời gọi tách bạch; Alpine 2 gói cả chuỗi trong một hàm nên viết nhiều
+     * câu lệnh là hợp lệ.
+     */
+    if (class_exists('TGS_POS_Mobile_V2') && TGS_POS_Mobile_V2::is_active()) {
+        echo 'mobileFlowInit();';
+    }
+?>"
     x-on:tgs-pos-sell-next.window="applySellNextCustomer($event.detail)"
     x-on:tgs-pos-exchange-start.window="startPendingExchangeReturn($event.detail)">
 
