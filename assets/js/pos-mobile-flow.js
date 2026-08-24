@@ -1286,6 +1286,42 @@ window.posMobileFlowMethods = {
    * hỏi: hỏi ở đây thì nhân viên thấy màn khuyến mãi đã bày cho khổ hẹp, thay
    * vì bảng 10 cột của máy bàn bung ra giữa điện thoại.
    */
+  /**
+   * Chốt hoá đơn ĐỐI TRỪ — nhưng đi qua màn khuyến mãi trước nếu chưa ai xem.
+   *
+   * Cùng một cổng shouldShowPromoReminderOnCheckout() mà mobileOpenPayment()
+   * dùng cho đơn bán thường. Bản đầu mình cho luồng đối trừ đi thẳng vào hộp
+   * xác nhận vì nút đối trừ của màn máy bàn cũng gọi thẳng — nhưng làm vậy là
+   * SAI:
+   *
+   * Hoá đơn đối trừ vẫn là một phiếu bán mới bình thường, vẫn ăn khuyến mãi
+   * như mọi phiếu khác. Bỏ qua cổng nhắc thì hàng đổi cho khách mất ưu đãi mà
+   * không ai biết — và số tiền chênh in ra ở hộp xác nhận cũng sai theo, vì nó
+   * tính trên tổng chưa trừ khuyến mãi.
+   *
+   * Kẹp thêm canStartCompactCheckout(): giỏ trống thì đừng đẩy sang màn khuyến
+   * mãi: để openExchangeConfirmModal() nói đúng câu của nó ("chưa có hàng bán
+   * mới, muốn hoàn suông thì bấm Bỏ phần hoàn").
+   */
+  async mobileOpenExchangeConfirm() {
+    const readyToCheck =
+      typeof this.canStartCompactCheckout !== "function" ||
+      this.canStartCompactCheckout();
+
+    if (
+      readyToCheck &&
+      typeof this.shouldShowPromoReminderOnCheckout === "function" &&
+      this.shouldShowPromoReminderOnCheckout()
+    ) {
+      await this.mobileOpenPromotions();
+      return;
+    }
+
+    if (typeof this.openExchangeConfirmModal === "function") {
+      this.openExchangeConfirmModal();
+    }
+  },
+
   async mobileOpenPayment() {
     if (typeof this.canStartCompactCheckout === "function" && !this.canStartCompactCheckout()) {
       return;
@@ -1370,9 +1406,7 @@ window.posMobileFlowMethods = {
       if (this.mobileScreen !== "ban_hang" && typeof this.mobileGoSell === "function") {
         this.mobileGoSell();
       }
-      if (typeof this.openExchangeConfirmModal === "function") {
-        this.openExchangeConfirmModal();
-      }
+      this.mobileOpenExchangeConfirm();
       return;
     }
 

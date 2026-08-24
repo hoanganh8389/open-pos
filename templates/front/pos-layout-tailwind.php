@@ -6724,7 +6724,32 @@ if (
     <div x-show="showExchangeConfirmModal" class="fixed inset-0 flex items-center justify-center p-4"
         style="z-index:1080;" x-cloak
         x-on:keydown.window.escape="showExchangeConfirmModal = false"
-        x-on:keydown.window.enter="showExchangeConfirmModal && confirmExchangeCheckout()">
+        <?php
+        /*
+         * ─── canAcceptEnterAction() Ở ĐÂY LÀ BẮT BUỘC ────────────────────
+         *
+         * Không có nó thì MỘT cú Enter chạy hai việc liền nhau:
+         *
+         *   1. Enter ở màn bán hàng → startCheckoutFromEnter() → mở hộp này,
+         *      gán showExchangeConfirmModal = true NGAY TRONG cùng lượt xử lý
+         *      sự kiện.
+         *   2. Vẫn cú Enter đó, tiếp tục chạy tới listener window của chính
+         *      hộp vừa mở — thấy cờ đã true → confirmExchangeCheckout().
+         *
+         * Nhìn ra ngoài: hộp xác nhận loé một cái rồi biến mất, đơn nhảy thẳng
+         * sang màn kiểm thuế. Nhân viên không kịp đọc con số chênh lệch — thứ
+         * duy nhất mà hộp này sinh ra để cho đọc.
+         *
+         * _hasBlockingOverlayOpen() không cứu được: nó chặn handler ở tầng
+         * document, còn đây là listener window của riêng hộp này, cùng nhận
+         * đúng sự kiện gốc.
+         *
+         * startCheckoutFromEnter() đã gọi blockEnterFor(800) ngay trước khi mở
+         * hộp, nên chỉ cần hỏi lại cái khoá đó là đủ. Bấm Enter lần nữa sau đó
+         * vẫn chốt bình thường.
+         */
+        ?>
+        x-on:keydown.window.enter="showExchangeConfirmModal && canAcceptEnterAction(600) && confirmExchangeCheckout()">
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showExchangeConfirmModal = false"></div>
 
         <div class="relative bg-white rounded-2xl shadow-2xl" style="width:min(460px,94vw);">

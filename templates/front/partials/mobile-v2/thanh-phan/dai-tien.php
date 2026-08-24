@@ -148,7 +148,7 @@ defined('ABSPATH') || exit;
 <button type="button" class="m-btn m-btn--primary"
     x-show="hasPendingExchangeReturn()" x-cloak
     :disabled="!canStartCompactCheckout()"
-    x-on:click="openExchangeConfirmModal()">
+    x-on:click="mobileOpenExchangeConfirm()">
     Xác nhận hoàn kết hợp đổi trả
 </button>
 
