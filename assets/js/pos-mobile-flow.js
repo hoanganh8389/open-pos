@@ -439,19 +439,222 @@ window.posMobileFlowMethods = {
      MÀN HAI CỘT CHO MÁY BÀN
      ══════════════════════════════════════════════════════════════════════ */
 
+  /** Ô tìm đã đủ chữ để coi là "đang tìm" chưa. */
+  mobilePcSearching() {
+    return String(this.keyword || "").trim().length >= 2;
+  },
+
   /**
    * Danh sách hàng cho lưới bên phải.
    *
-   * Chưa gõ gì thì bày sẵn hàng của danh mục đang mở (`categoryProducts`, do
-   * init() nạp từ đầu phiên) — lưới trống trơn tới khi gõ thì cột phải chỉ là
-   * một khoảng trắng, mà chỗ đó đang chiếm nửa màn.
-   *
    * Gõ rồi thì đúng `searchResults` như màn chọn hàng, cùng một bộ tìm.
+   *
+   * Ô tìm TRỐNG thì bày HÀNG BÁN CHẠY, không bày hàng của danh mục đang mở
+   * nữa. Lý do đổi: `categoryProducts` là một lát cắt tuỳ tiện — nó là danh
+   * mục mà ai đó bấm vào lần gần nhất, xếp theo tồn kho. Người bán không đọc
+   * nó, và ở quầy vắng thì nửa màn bên phải chỉ là một tấm ảnh nền.
+   *
+   * Cùng chỗ đó, danh sách bán chạy trả lời được một câu người ta thật sự hỏi:
+   * "hôm nay đang chạy hàng gì". Vẫn bấm được để thêm vào giỏ y như cũ — nên nó
+   * vừa là báo cáo nhanh vừa là lối lấy hàng tắt cho mấy mã bán nhiều nhất.
+   *
+   * KHÔNG ghi đè `categoryProducts`: mảng đó còn được luồng khuyến mãi và quà
+   * tặng tra ngược để tìm mặt hàng (pos-promotion.js, gift-product-functions.js).
+   * Đổi ruột nó là làm hỏng mấy chỗ chẳng liên quan gì tới cái lưới này.
    */
   mobilePcProducts() {
-    var keyword = String(this.keyword || "").trim();
-    var list = keyword.length >= 2 ? this.searchResults : this.categoryProducts;
+    var list = this.mobilePcSearching()
+      ? this.searchResults
+      : this.mobileTopList();
     return Array.isArray(list) ? list : [];
+  },
+
+  /* ══════════════════════════════════════════════════════════════════════
+     HÀNG BÁN CHẠY — bày ở lưới bên phải khi ô tìm còn trống
+     ══════════════════════════════════════════════════════════════════════ */
+
+  /**
+   * Ba mốc thời gian, cùng bộ mã với PHP.
+   *
+   * Mã phải khớp get_best_selling_period_days() trong
+   * functions/ajax/class-tgs-pos-ajax-product.php — server không báo lỗi khi
+   * gặp mã lạ, nó lặng lẽ rơi về 30 ngày.
+   */
+  mobileTopPeriods: [
+    { key: "today", label: "Hôm nay" },
+    { key: "7days", label: "7 ngày" },
+    { key: "30days", label: "30 ngày" },
+  ],
+
+  mobileTopPeriod: "today",
+  mobileTopLoading: false,
+  mobileTopError: "",
+
+  /*
+   * Có lượt nạp nào bị chặn vì lượt trước chưa xong không.
+   *
+   * Người bán bấm nhanh "Hôm nay" → "7 ngày" → "30 ngày" thì hai lượt sau rơi
+   * vào lúc lượt đầu còn chạy. Chặn suông là mốc đang sáng KHÔNG BAO GIỜ được
+   * nạp — màn đứng im ở "chưa có đơn nào", mà bấm lại cũng vô ích vì lúc đó
+   * cache của mốc đầu đã có nên hàm thoát sớm.
+   */
+  _mobileTopPending: false,
+
+  /*
+   * Nhớ theo từng mốc, không nhớ một danh sách duy nhất.
+   *
+   * Người bán bấm qua lại giữa ba mốc để so ("hôm nay khác cả tuần chỗ nào") —
+   * lần bấm thứ hai mà phải chờ mạng lại thì không ai bấm lần thứ ba.
+   *
+   * Khai sẵn đủ ba khoá: Alpine 2 chỉ theo dõi những khoá CÓ TỪ ĐẦU, khoá thêm
+   * sau có thể không kích hoạt vẽ lại — lỗi kiểu "tải xong rồi mà màn vẫn
+   * trống, F5 thì hiện".
+   */
+  mobileTopCache: { today: null, "7days": null, "30days": null },
+
+  mobileTopList() {
+    var list = this.mobileTopCache[this.mobileTopPeriod];
+    return Array.isArray(list) ? list : [];
+  },
+
+  mobileTopPeriodLabel() {
+    var found = this.mobileTopPeriods.find(
+      (p) => p.key === this.mobileTopPeriod,
+    );
+    return found ? found.label : "";
+  },
+
+  /** Đổi mốc: bỏ ô đang trỏ vì danh sách sắp đổi, rồi nạp mốc mới. */
+  mobileTopSetPeriod(period) {
+    if (this.mobileTopPeriod === period) return;
+
+    this.mobileTopPeriod = period;
+    this.mobilePcCursor = -1;
+    this.mobilePcCursorMoved = false;
+    this.mobileTopEnsure();
+  },
+
+  /**
+   * Bỏ số đã nhớ để lần bày sau lấy lại từ server.
+   *
+   * Gọi sau mỗi lần ra đơn: món vừa bán phải có mặt trong "hôm nay", không thì
+   * người bán nhìn vào và tưởng đơn chưa vào sổ.
+   *
+   * Chỉ bỏ mốc "hôm nay" — thêm một đơn vào con số của 7 hay 30 ngày thì không
+   * đổi thứ hạng, mà nạp lại là một truy vấn quét cả tháng.
+   */
+  mobileTopInvalidate() {
+    this.mobileTopCache = Object.assign({}, this.mobileTopCache, {
+      today: null,
+    });
+
+    /*
+     * Chỉ nạp lại khi ĐANG NHÌN vào nó: mốc "hôm nay", không đang tìm, và đúng
+     * máy bàn. Khổ chạm không có lưới này trên màn bán hàng, nạp ở đó là một
+     * lượt gọi mạng không ai thấy — mà nó rơi đúng vào lúc vừa ra đơn xong,
+     * lúc máy đang bận nhất.
+     */
+    if (
+      this.mobileTopPeriod === "today" &&
+      !this.mobilePcSearching() &&
+      document.querySelector(".pos-mobile-v2--pc")
+    ) {
+      this.mobileTopEnsure({ force: true });
+    }
+  },
+
+  /**
+   * Nạp danh sách của mốc đang chọn, nếu chưa có.
+   *
+   * Dùng LẠI endpoint tgs_pos_get_products_by_category với
+   * product_filter=best_selling — đúng cái mà bảng danh mục của máy bàn đang
+   * dùng. Không dựng endpoint thứ hai: hai endpoint đếm hàng bán là hai con số,
+   * và đến lúc lệch thì không ai biết tin cái nào.
+   *
+   * Lỗi thì KHÔNG cất mảng rỗng vào bộ nhớ — cất rỗng là coi như "đã tải xong,
+   * không có gì", và nút thử lại sẽ không làm gì cả.
+   */
+  async mobileTopEnsure(options) {
+    var force = !!(options && options.force);
+    var period = this.mobileTopPeriod;
+
+    if (!force && Array.isArray(this.mobileTopCache[period])) return;
+    if (this.mobileTopLoading) {
+      this._mobileTopPending = true;
+      return;
+    }
+
+    this.mobileTopLoading = true;
+    this.mobileTopError = "";
+
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_get_products_by_category");
+      formData.append("nonce", window.posTailwindConfig?.nonce || "");
+      formData.append("product_filter", "best_selling");
+      formData.append("period", period);
+      formData.append("cat_id", 0);
+      /*
+       * force = bỏ qua luôn cache 60s/5 phút bên server.
+       *
+       * Chỉ có hai đường đặt cờ này: nút "lấy lại số" và lúc vừa ra đơn xong.
+       * Không có nó thì món vừa bán có thể vắng mặt tới một phút trong danh
+       * sách "hôm nay" — người bán nhìn vào và tưởng đơn chưa vào sổ.
+       */
+      if (force) formData.append("refresh", "1");
+      formData.append("page", 1);
+      /*
+       * 60 mặt: đủ kín màn 1920 (lưới ra 5-6 cột, cuộn vài hàng) mà không kéo
+       * về cả nghìn dòng chỉ để bày mấy chục ô đầu.
+       */
+      formData.append("per_page", 60);
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        { method: "POST", body: formData },
+      );
+      const json = await response.json();
+
+      if (!json?.success) {
+        throw new Error(
+          json?.data?.message || "Không tải được danh sách bán chạy.",
+        );
+      }
+
+      var rows = Array.isArray(json?.data?.products) ? json.data.products : [];
+
+      /*
+       * Nắn về ĐÚNG hình dạng mà loadCategoryProducts() nắn (pos-category.js).
+       *
+       * Mấy ô hàng này bấm vào là chạy thẳng selectProductFromSearch() — cùng
+       * đường với kết quả tìm. Thiếu `id` hay `barcodeMain` là thêm vào giỏ
+       * hỏng, mà hỏng ở tận trong luồng chọn lô nên rất khó lần ngược về đây.
+       */
+      var mapped = rows.map((p) => ({
+        ...p,
+        id: p.tgs_product_id || p.id,
+        stock_qty: p.stock_qty || 0,
+        barcodeMain: p.barcode_main || p.barcodeMain || "",
+        tax: p.tax || 0,
+        priceBeforeTax: p.price_before_tax || p.price || 0,
+        image: p.image || window.posTailwindConfig?.placeholderImage || "",
+      }));
+
+      var next = Object.assign({}, this.mobileTopCache);
+      next[period] = mapped;
+      this.mobileTopCache = next;
+    } catch (error) {
+      this.mobileTopError =
+        error?.message || "Không tải được danh sách bán chạy.";
+    } finally {
+      this.mobileTopLoading = false;
+
+      // Mốc bị bấm trong lúc đang tải: chạy nốt ngay bây giờ.
+      if (this._mobileTopPending) {
+        this._mobileTopPending = false;
+        this.mobileTopEnsure();
+      }
+    }
   },
 
   /**
@@ -664,6 +867,17 @@ window.posMobileFlowMethods = {
      */
     this.mobilePcCursorMoved = false;
     this.mobilePcCursor = -1;
+
+    /*
+     * Xoá hết chữ thì lưới quay về danh sách bán chạy — nạp lại nếu chưa có.
+     *
+     * Đọc từ event.target.value chứ không từ this.keyword: x-model và x-on:input
+     * cùng nghe một sự kiện, thứ tự chạy giữa hai directive của Alpine 2 không
+     * có gì bảo đảm, nên this.keyword ở đây có thể vẫn là chữ của lần gõ trước.
+     */
+    if (String(event?.target?.value || "").trim().length < 2) {
+      this.mobileTopEnsure();
+    }
 
     if (typeof this.handleSearchInput === "function") {
       this.handleSearchInput(event);
@@ -1472,6 +1686,20 @@ window.posMobileFlowMethods = {
     }
     this.mobileBindKeyboard();
 
+    /*
+     * MÁY BÀN: NẠP SẴN DANH SÁCH BÁN CHẠY.
+     *
+     * Lưới bên phải bày nó ngay từ lúc mở màn, lúc ô tìm còn trống — đợi tới
+     * khi người dùng để ý thấy dải lọc rồi mới nạp thì nửa màn nằm trắng suốt
+     * mấy giây đầu, đúng lúc người ta nhìn vào nhiều nhất.
+     *
+     * Khổ chạm không gọi: ở đó lưới hàng nằm trong một màn riêng (màn chọn
+     * hàng), không phải thứ hiện sẵn cạnh giỏ.
+     */
+    if (document.querySelector(".pos-mobile-v2--pc")) {
+      this.mobileTopEnsure();
+    }
+
     // Giỏ còn hàng từ ca trước (pos-persistence khôi phục) mà lại rơi vào màn
     // tổng quan thì nhân viên không thấy nó — đưa thẳng về màn bán hàng.
     if (this.mobileScreen === "tong_quan" && this.mobileHasCart()) {
@@ -1524,6 +1752,10 @@ window.posMobileFlowMethods = {
     this.$watch("searchResults", () => this.mobilePcSyncCursor());
 
     this.$watch("lastOrderInfo", () => this.mobileLeaveIfOrderDone());
+
+    // Món vừa bán phải có mặt trong danh sách bán chạy "hôm nay" — xem
+    // mobileTopInvalidate().
+    this.$watch("lastOrderInfo", () => this.mobileTopInvalidate());
     this.$watch("showReceiptModal", () => this.mobileLeaveIfOrderDone());
   },
 };

@@ -306,12 +306,60 @@ $tgs_touch_theme  = false;
                         x-on:input="mobilePcSearchInput($event)"
                         x-on:focus="$event.target.select()">
                     <button type="button" class="m-search__clear" x-show="keyword.length > 0" x-cloak
-                        x-on:click="keyword = ''; searchResults = []; clearCompactSearchSelection();"
+                        x-on:click="keyword = ''; searchResults = []; clearCompactSearchSelection(); mobileTopEnsure();"
                         title="Xóa từ khóa">&times;</button>
                 </div>
                 <button type="button" class="m-scan" x-on:click="openBarcodeCapture()"
                     title="Quét mã vạch bằng camera">
                     <?php echo tgs_mv2_icon('scan'); ?>
+                </button>
+            </div>
+
+            <?php
+            /*
+             * ─── DẢI LỌC HÀNG BÁN CHẠY ───────────────────────────────────
+             *
+             * Chỉ hiện khi ô tìm TRỐNG. Đang tìm mà vẫn bày dải này thì nó nói
+             * dối: lưới bên dưới lúc đó là kết quả tìm, không phải hàng bán
+             * chạy, mà nút "Hôm nay" vẫn đang sáng.
+             *
+             * Ba mốc lấy thẳng từ mobileTopPeriods trong pos-mobile-flow.js —
+             * không chép nhãn ra đây, để thêm bớt mốc là sửa đúng một chỗ và mã
+             * gửi lên server không bao giờ lệch với nhãn đang sáng.
+             */
+            ?>
+            <div class="m-toprow" x-show="!mobilePcSearching()" x-cloak>
+                <span class="m-toprow__title">
+                    <?php echo tgs_mv2_icon('chart'); ?>
+                    Bán chạy
+                </span>
+
+                <div class="m-toprow__pills">
+                    <template x-for="period in mobileTopPeriods" :key="period.key">
+                        <button type="button" class="m-toppill"
+                            :class="mobileTopPeriod === period.key ? 'is-on' : ''"
+                            x-on:click="mobileTopSetPeriod(period.key)"
+                            x-text="period.label"></button>
+                    </template>
+                </div>
+
+                <?php
+                /*
+                 * Câu nhắc "bấm để thêm vào giỏ" không thừa: khối này trông như
+                 * một bảng báo cáo, mà bảng báo cáo thì người ta chỉ đọc chứ
+                 * không bấm. Nói ra thì mấy ô kia mới được dùng như lối lấy
+                 * hàng tắt cho những mã bán nhiều nhất.
+                 */
+                ?>
+                <span class="m-toprow__note" x-show="mobileTopLoading">Đang lấy số…</span>
+                <span class="m-toprow__note"
+                    x-show="!mobileTopLoading && !mobileTopError && mobileTopList().length > 0"
+                    x-text="mobileTopList().length + ' mặt hàng · bấm để thêm vào giỏ'"></span>
+
+                <button type="button" class="m-toprow__refresh" title="Lấy lại số mới nhất"
+                    :class="mobileTopLoading ? 'is-busy' : ''"
+                    x-on:click="mobileTopEnsure({ force: true })">
+                    <?php echo tgs_mv2_icon('refresh'); ?>
                 </button>
             </div>
 
@@ -351,6 +399,16 @@ $tgs_touch_theme  = false;
                             mobilePcCursor === index ? 'is-cursor' : ''
                         ]"
                         x-on:click="mobilePcCursor = index; mobilePcCursorMoved = true; await mobilePcPick(product)">
+                        <?php
+                        /*
+                         * Hạng in ĐÈ lên góc ảnh, không chiếm một dòng riêng:
+                         * lưới này đã kín chữ, thêm một dòng nữa là mỗi ô cao
+                         * thêm và màn bớt đi cả một hàng.
+                         */
+                        ?>
+                        <span class="m-cell__rank" x-show="!mobilePcSearching()" x-cloak
+                            :class="index < 3 ? 'is-top' : ''"
+                            x-text="index + 1"></span>
                         <img class="m-cell__img" alt="" loading="lazy"
                             :src="product.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
                             onerror="this.onerror=null;this.src='<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'">
@@ -359,6 +417,18 @@ $tgs_touch_theme  = false;
                             <span x-text="product.sku || product.barcodeMain || '—'"></span>
                             <span x-text="' · ' + mobileUnitLabel(product)"></span>
                         </span>
+
+                        <?php
+                        /*
+                         * Số đã bán — thứ biến cái lưới này thành báo cáo.
+                         *
+                         * Chỉ in khi đang bày bán chạy: kết quả tìm không mang
+                         * qty_sold, in ra sẽ thành "Đã bán 0" cho mọi mặt hàng.
+                         */
+                        ?>
+                        <span class="m-cell__sold"
+                            x-show="!mobilePcSearching() && Number(product.qty_sold || 0) > 0" x-cloak
+                            x-text="'Đã bán ' + formatNumber(product.qty_sold)"></span>
                         <span class="m-cell__foot">
                             <span class="m-cell__price"
                                 x-text="formatNumber(product.large_unit_price || product.price || 0)"></span>
@@ -369,10 +439,42 @@ $tgs_touch_theme  = false;
                 </template>
             </div>
 
-            <div class="m-empty" x-show="mobilePcProducts().length === 0 && !isResolvingSearch" x-cloak>
+            <?php
+            /*
+             * ─── BA KHỐI RỖNG, KHÔNG PHẢI MỘT ────────────────────────────
+             *
+             * "Không có mặt hàng nào — gõ tên, mã hàng, hoặc quét mã vạch" là
+             * câu đúng khi TÌM KHÔNG RA. Bày đúng câu đó cho một quầy chưa bán
+             * gì hôm nay là bắt người bán đi tìm lỗi ở chỗ không có lỗi, mà lại
+             * giấu mất câu trả lời thật: chưa có đơn nào.
+             */
+            ?>
+            <div class="m-empty"
+                x-show="mobilePcSearching() && mobilePcProducts().length === 0 && !isResolvingSearch"
+                x-cloak>
                 <div class="m-empty__art"><?php echo tgs_mv2_icon('search'); ?></div>
                 <div class="m-empty__title">Không có mặt hàng nào</div>
                 <div class="m-empty__desc">Gõ tên, mã hàng, hoặc quét mã vạch trên hộp.</div>
+            </div>
+
+            <div class="m-empty" x-show="!mobilePcSearching() && mobileTopError" x-cloak>
+                <div class="m-empty__art"><?php echo tgs_mv2_icon('warn'); ?></div>
+                <div class="m-empty__title">Chưa lấy được số bán</div>
+                <div class="m-empty__desc" x-text="mobileTopError"></div>
+                <button type="button" class="m-btn m-btn--outline"
+                    style="max-width:220px;margin:12px auto 0"
+                    x-on:click="mobileTopEnsure({ force: true })">Thử lại</button>
+            </div>
+
+            <div class="m-empty"
+                x-show="!mobilePcSearching() && !mobileTopError && !mobileTopLoading && mobileTopList().length === 0"
+                x-cloak>
+                <div class="m-empty__art"><?php echo tgs_mv2_icon('chart'); ?></div>
+                <div class="m-empty__title"
+                    x-text="mobileTopPeriod === 'today'
+                        ? 'Hôm nay chưa bán mặt hàng nào'
+                        : 'Chưa có đơn nào trong ' + mobileTopPeriodLabel().toLowerCase()"></div>
+                <div class="m-empty__desc">Gõ tên hoặc quét mã vạch để bắt đầu bán.</div>
             </div>
         </div>
     </section>

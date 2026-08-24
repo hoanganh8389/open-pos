@@ -377,7 +377,30 @@ class TGS_POS_Ajax_Product
         return '1';
     }
 
-    private static function get_best_selling_products_by_category($category_path, $cat_id)
+    /**
+     * Bộ khoảng thời gian cho danh sách hàng bán chạy.
+     *
+     * Khai một chỗ vì cả PHP lẫn dải lọc trên màn bán hàng phải nói CÙNG một
+     * bộ mã: nơi nào tự chế thêm một mã là nơi đó âm thầm rơi về mặc định 30
+     * ngày, mà nhìn màn thì vẫn thấy đang chọn đúng nút.
+     *
+     * Mốc đầu luôn là 00:00 của một ngày, không phải "giờ này của N ngày
+     * trước". "7 ngày gần nhất" mà bắt đầu từ 14h37 thì hôm đầu tiên chỉ tính
+     * nửa ngày — số hôm đó thấp hơn thực tế, và thấp khác nhau tuỳ lúc mở màn.
+     */
+    private static function get_best_selling_period_days()
+    {
+        return [
+            'today'  => 0,
+            '7days'  => 6,
+            '30days' => 29,
+        ];
+    }
+
+    /**
+     * @param string $period today | 7days | 30days (xem get_best_selling_period_days)
+     */
+    private static function get_best_selling_products_by_category($category_path, $cat_id, $period = '30days')
     {
         global $wpdb;
 
@@ -393,9 +416,12 @@ class TGS_POS_Ajax_Product
         $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
 
+        $period_days = self::get_best_selling_period_days();
+        $back_days = $period_days[$period] ?? $period_days['30days'];
+
         $timezone = wp_timezone();
         $end_date = new DateTimeImmutable('now', $timezone);
-        $start_date = $end_date->sub(new DateInterval('P30D'));
+        $start_date = (new DateTimeImmutable('today', $timezone))->sub(new DateInterval('P' . $back_days . 'D'));
 
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT
@@ -475,23 +501,34 @@ class TGS_POS_Ajax_Product
             $pos = TGS_POS_Global_Products::product_to_pos($product);
             $key = !empty($pos['sku']) ? 'sku_' . md5($pos['sku']) : 'product_' . $pos['id'];
             if (!isset($products[$key])) {
-                $products[$key] = [
-                    'id' => (int) $pos['id'],
-                    'tgs_product_id' => (int) $pos['id'],
-                    'name' => (string) $pos['name'],
-                    'price' => (float) $pos['price'],
-                    'price_before_tax' => (float) $pos['price_before_tax'],
-                    'tax' => (float) $pos['tax'],
-                    'barcode_main' => (string) $pos['barcode_main'],
-                    'sku' => (string) $pos['sku'],
-                    'is_tracking' => (bool) $pos['is_tracking'],
-                    'image' => (string) $pos['image'],
-                    'category_path' => (string) $pos['category_path'],
-                    'is_under_24m' => (int) $pos['is_under_24m'],
+                /*
+                 * ─── GIỮ NGUYÊN CẢ GÓI product_to_pos ────────────────────
+                 *
+                 * Bản trước chép tay 13 khoá rồi bỏ phần còn lại. Nó đủ để BÀY
+                 * ra màn, nhưng mấy ô này bấm vào là THÊM THẲNG VÀO GIỎ, và
+                 * đúng những khoá bị bỏ mới là thứ luồng bán cần:
+                 *
+                 *   unit / large_unit / large_unit_price / large_unit_ratio
+                 *       — thiếu thì đơn vị tính hiện ra "Đơn vị", và giá bày
+                 *         là giá đơn vị nhỏ trong khi hàng bán theo Lốc/Thùng.
+                 *   tax_missing — mã chưa khai thuế suất phải bị chặn tại dòng
+                 *         hàng; thiếu cờ thì nó lọt qua như hàng bình thường.
+                 *   is_kct — không chịu thuế là trạng thái riêng, không phải
+                 *         mức 0%; mất nó là hoá đơn điện tử kê khai sai.
+                 *   hsd / parent_sku / has_children_hsd — đường vào chọn lô.
+                 *
+                 * Lấy trọn gói thì mặt hàng ở lưới bán chạy giống hệt mặt hàng
+                 * ra từ ô tìm, không còn "cùng một mã mà hai máy ra hai kiểu".
+                 *
+                 * Chỉ đè lại stock_qty: $pos lấy tồn từ chính bản ghi vừa đọc
+                 * (thường bằng 0 vì truy vấn này không hỏi tồn), còn ở đây phải
+                 * là tồn hiện tại.
+                 */
+                $products[$key] = array_merge($pos, [
                     'stock_qty' => (int) self::get_current_stock((int) $pos['id']),
                     'qty_sold' => 0,
                     'revenue' => 0,
-                ];
+                ]);
             }
 
             $unit_price = (float) ($pos['price'] ?: ($row['item_price_after_discount'] ?? $row['item_price_snapshot'] ?? 0));
@@ -825,7 +862,62 @@ class TGS_POS_Ajax_Product
         }
 
         if ($product_filter === 'best_selling') {
-            $all_products = self::get_best_selling_products_by_category($category_path, $cat_id);
+            /*
+             * ─── KHOẢNG THỜI GIAN ────────────────────────────────────────
+             *
+             * Mặc định 30days để mọi nơi gọi cũ (bảng danh mục của máy bàn) giữ
+             * nguyên hành vi. Màn bán hàng mới truyền today / 7days.
+             */
+            $period = sanitize_key($_POST['period'] ?? '30days');
+            if (!isset(self::get_best_selling_period_days()[$period])) {
+                $period = '30days';
+            }
+
+            /*
+             * ─── CACHE NGẮN ──────────────────────────────────────────────
+             *
+             * Truy vấn này quét cả tháng bảng phiếu rồi tra danh mục cho từng
+             * mã hàng — nặng. Trước đây nó chỉ chạy khi người dùng chủ động mở
+             * bảng danh mục; nay màn bán hàng gọi nó mỗi lần ô tìm trống, tức
+             * là gần như liên tục ở quầy vắng.
+             *
+             * 60 giây cho "hôm nay" — số còn đang chạy, nhìn lệch một phút là
+             * chấp nhận được với một khối xem nhanh. 5 phút cho 7/30 ngày: cộng
+             * thêm một đơn vào con số của cả tháng thì không đổi thứ hạng.
+             */
+            $cache_ttl = $period === 'today' ? 60 : 300;
+            $cache_key = 'tgs_pos_topsell_' . md5(implode('|', [
+                get_current_blog_id(),
+                $category_path,
+                (string) $cat_id,
+                $period,
+            ]));
+
+            /*
+             * refresh=1: bỏ qua bản đã cất, đọc lại từ sổ.
+             *
+             * Màn bán hàng đặt cờ này đúng hai lúc — bấm nút "lấy lại số" và
+             * vừa ra đơn xong. Cả hai đều là lúc người dùng ĐANG CHỜ một con số
+             * mới, nên trả về bản cũ là trả lời sai câu hỏi. Vẫn ghi đè cache
+             * sau khi đọc, nên lượt kế tiếp lại nhanh như thường.
+             */
+            $skip_cache = !empty($_POST['refresh']);
+
+            $all_products = $skip_cache ? false : get_transient($cache_key);
+            if (!is_array($all_products)) {
+                $all_products = self::get_best_selling_products_by_category($category_path, $cat_id, $period);
+
+                /*
+                 * Cắt còn 200 mặt trước khi cất.
+                 *
+                 * Đây là danh sách BÁN CHẠY: mặt hàng thứ 201 không còn nói lên
+                 * điều gì, mà giữ cả nghìn dòng trong transient thì mỗi lần đọc
+                 * là một cục dữ liệu to đi qua bộ nhớ đệm.
+                 */
+                $all_products = array_slice($all_products, 0, 200);
+                set_transient($cache_key, $all_products, $cache_ttl);
+            }
+
             $total_count = count($all_products);
             $total_pages = max(1, (int) ceil($total_count / $per_page));
             wp_send_json_success([
@@ -834,6 +926,7 @@ class TGS_POS_Ajax_Product
                 'total_pages' => $total_pages,
                 'page' => $page,
                 'per_page' => $per_page,
+                'period' => $period,
             ]);
         }
 

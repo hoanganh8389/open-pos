@@ -1941,6 +1941,8 @@ button.m-search .m-search__input { text-align: left; }
 }
 
 .m-cell {
+    /* Hạng của hàng bán chạy in đè lên góc ảnh — xem .m-cell__rank */
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -1988,6 +1990,115 @@ button.m-search .m-search__input { text-align: left; }
     padding-top: 4px;
 }
 .m-cell__price { font-size: 14px; font-weight: 700; color: var(--m-primary); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   DẢI LỌC HÀNG BÁN CHẠY — thay lưới danh mục lúc ô tìm còn trống
+   ═══════════════════════════════════════════════════════════════════════════ */
+/*
+ * Một hàng mảnh ngay dưới ô tìm: nhãn "Bán chạy", ba nút mốc thời gian, một
+ * dòng nhắc mờ, nút lấy lại số.
+ *
+ * Cao 30px và KHÔNG bọc trong thẻ có viền: khối này ngồi trong phần đầu GHIM
+ * của cột phải, mà phần đầu càng cao thì lưới hàng càng ngắn — đúng thứ nó
+ * sinh ra để lấp đầy.
+ */
+.m-toprow {
+    display: flex; align-items: center; gap: 8px;
+    margin: 10px 0;
+    min-width: 0;
+}
+.m-toprow__title {
+    flex: 0 0 auto;
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 700; letter-spacing: .02em;
+    color: var(--m-text-weak);
+}
+.m-toprow__title svg { width: 14px; height: 14px; }
+
+.m-toprow__pills { flex: 0 0 auto; display: flex; gap: 4px; }
+
+/* Nút mốc — dáng viên thuốc, cùng họ với tab hoá đơn bên cột giỏ */
+.m-toppill {
+    padding: 4px 11px;
+    border: 1px solid var(--m-line);
+    border-radius: 999px;
+    background: var(--m-card);
+    font-size: 12px; font-weight: 600;
+    color: var(--m-text-weak);
+    white-space: nowrap;
+    cursor: pointer;
+}
+.m-toppill:hover { border-color: var(--m-primary); color: var(--m-primary); }
+.m-toppill.is-on {
+    background: var(--m-primary);
+    border-color: var(--m-primary);
+    color: #fff;
+}
+
+/* Dòng nhắc bị cắt trước tiên khi hẹp: nó là thứ duy nhất ở đây đọc một lần
+   rồi thôi, ba nút mốc thì phải luôn bấm được */
+.m-toprow__note {
+    flex: 1 1 auto; min-width: 0;
+    font-size: 11px; color: var(--m-text-faint);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.m-toprow__refresh {
+    flex: 0 0 auto;
+    width: 28px; height: 28px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--m-line);
+    border-radius: 8px;
+    background: var(--m-card);
+    color: var(--m-text-weak);
+    cursor: pointer;
+}
+.m-toprow__refresh:hover { border-color: var(--m-primary); color: var(--m-primary); }
+.m-toprow__refresh svg { width: 14px; height: 14px; }
+/* Đang lấy số thì quay — trả lời "bấm rồi, đang chạy" ngay tại nút vừa bấm,
+   chứ không bắt người ta nhìn đi chỗ khác tìm dấu hiệu */
+.m-toprow__refresh.is-busy svg { animation: tgs-mv2-xoay 1s linear infinite; }
+
+@keyframes tgs-mv2-xoay {
+    to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .m-toprow__refresh.is-busy svg { animation: none; }
+}
+
+/*
+ * ─── HẠNG IN ĐÈ GÓC ẢNH ──────────────────────────────────────────────────
+ *
+ * Không viết "#1": dấu # đọc ra là "mã", mà ô này đã có một mã hàng thật ở
+ * ngay dưới. Chỉ con số, đặt góc trái trên — chỗ mắt bắt đầu quét mỗi ô.
+ *
+ * Đè lên ảnh chứ không chiếm một dòng riêng: lưới này đã kín chữ, thêm một
+ * dòng là mỗi ô cao thêm và cả màn bớt đi một hàng.
+ *
+ * Ba hạng đầu tô màu chủ đạo, còn lại xám khói: người bán cần biết "mấy món
+ * đầu là gì", không cần phân biệt hạng 17 với hạng 18.
+ */
+.m-cell__rank {
+    position: absolute;
+    top: 6px; left: 6px;
+    z-index: 1;
+    min-width: 20px; height: 20px;
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(17, 24, 39, .60);
+    color: #fff;
+    font-size: 11px; font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.m-cell__rank.is-top { background: var(--m-primary); }
+
+/* Số đã bán — đậm hơn dòng mã hàng, vì đây là lý do cả khối này tồn tại */
+.m-cell__sold {
+    font-size: 11px; font-weight: 700;
+    color: var(--m-success);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    CÁC HỘP THOẠI DÙNG CHUNG VỚI MÀN PC
