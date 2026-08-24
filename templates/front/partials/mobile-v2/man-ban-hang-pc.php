@@ -140,11 +140,22 @@ $tgs_touch_theme  = false;
                  *
                  * Chỉ hiện khi trong giỏ ĐÃ CÓ hàng: giỏ trống mà bày nút này
                  * thì bấm vào chỉ được một khoảng trắng to.
+                 *
+                 * NHƯNG luôn hiện khi ĐANG trải rộng, dù giỏ đã rỗng.
+                 *
+                 * Điều kiện cũ chỉ nhìn cái giỏ, không nhìn trạng thái màn — và
+                 * hai thứ đó rời nhau đúng lúc nguy hiểm nhất: đang trải rộng
+                 * mà giỏ về rỗng (ra đơn xong, hoặc bấm "Xóa toàn bộ giỏ"). Lúc
+                 * đó chế độ này đang ẩn thanh menu, nút thoát duy nhất lại vừa
+                 * biến mất — người bán ngồi trước một màn trắng không lối ra,
+                 * phải F5 mới thoát được.
+                 *
+                 * Một lối vào KHÔNG BAO GIỜ được ẩn cái lối ra của chính nó.
                  */
                 ?>
                 <button type="button" class="m-tab m-tab--wide"
                     :class="mobileCartWideHint() ? 'is-hint' : ''"
-                    x-show="mobileHasCart()" x-cloak
+                    x-show="mobileHasCart() || mobileCartWide" x-cloak
                     x-on:click="mobileToggleCartWide()">
                     <?php echo tgs_mv2_icon('grid'); ?>
                     <span x-text="mobileCartWide ? 'Thu gọn' : 'Kiểm tra giỏ'"></span>

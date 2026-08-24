@@ -225,6 +225,20 @@ window.posMobileFlowMethods = {
      * thấy ngay tấm phủ của đơn trước đè lên.
      */
     this.mobileTaxSheetOpen = false;
+
+    /*
+     * THU GỌN LẠI CHẾ ĐỘ "KIỂM TRA GIỎ".
+     *
+     * Chế độ đó sinh ra để đọc lại MỘT đơn cụ thể. Đơn xong rồi thì nó hết
+     * việc — mà để nguyên là người bán bị kẹt: chế độ này ẩn thanh menu, còn
+     * nút "Thu gọn" thì chỉ hiện khi giỏ có hàng. Ra đơn xong giỏ rỗng, hai thứ
+     * cộng lại thành một màn trắng không có lối ra nào.
+     *
+     * Nút "Thu gọn" cũng đã được sửa để luôn hiện khi đang trải rộng (xem
+     * man-ban-hang-pc.php) — hai lớp cho một cái bẫy đã sập một lần.
+     */
+    this.mobileCartWide = false;
+
     this.mobileSaveUi();
   },
 
@@ -1509,6 +1523,21 @@ window.posMobileFlowMethods = {
 
   _mobileLeaveNow() {
     if (this.mobileHasCart()) return;
+
+    /*
+     * Giỏ đã rỗng sau khi ra đơn ⇒ thu gọn "Kiểm tra giỏ" NGAY, trước cả cái
+     * chốt màn ở dòng dưới.
+     *
+     * Chốt đó chỉ nhận hai màn (thu tiền, giỏ hàng) nên nó bỏ sót đường ra đơn
+     * ĐỐI TRỪ: luồng đó chốt bằng hộp xác nhận ngay trên màn bán hàng, không đi
+     * qua màn thu tiền, nên mobileGoSell() không bao giờ chạy — và cờ trải rộng
+     * ở lại cùng một màn trắng không có lối ra.
+     *
+     * Đặt trước chốt màn thì mọi đường ra đơn đều thu gọn được, mà vẫn không
+     * kéo người bán ra khỏi màn họ đang đứng.
+     */
+    this.mobileCartWide = false;
+
     if (!["thanh_toan", "gio_hang"].includes(this.mobileScreen)) return;
 
     this.mobileGoSell();
