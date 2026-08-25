@@ -301,8 +301,8 @@
     /* ------------------------------------------------------------------ */
 
     function readFilters() {
-        state.direction = $('pit-f-direction').value;
-        state.status = $('pit-f-status').value;
+        state.direction = 'all';
+        state.status = 'all';
         state.search = '';
         state.dateFrom = readDate($('pit-f-from'));
         state.dateTo = readDate($('pit-f-to'));
@@ -799,9 +799,6 @@
         state.direction = alreadyOn ? 'all' : (el.dataset.dir || 'all');
         state.status = alreadyOn ? 'all' : (el.dataset.status || 'all');
 
-        $('pit-f-direction').value = state.direction;
-        $('pit-f-status').value = state.status;
-
         syncQuickCards();
         load(true);
     }
@@ -810,13 +807,6 @@
         document.querySelectorAll('[data-dir]').forEach(function (el) {
             el.addEventListener('click', function () {
                 applyQuickFilter(el);
-            });
-        });
-
-        ['pit-f-direction', 'pit-f-status'].forEach(function (id) {
-            $(id).addEventListener('change', function () {
-                readFilters();
-                syncQuickCards();
             });
         });
 

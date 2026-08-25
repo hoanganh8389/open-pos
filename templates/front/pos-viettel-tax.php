@@ -73,34 +73,6 @@ $bill_store_config = [
                 <input type="date" x-model="filterDraft.dateTo" x-on:change="onDateRangeChange()">
             </label>
 
-            <label class="pos-viettel-filter-field">
-                <span>Nhóm tuổi sữa</span>
-                <select x-model="filterDraft.ageFilter" x-on:change="setAgeFilter($event.target.value)">
-                    <option value="all">Tất cả đơn</option>
-                    <option value="under24">Có SP dưới 24 tháng</option>
-                    <option value="over24">Chỉ SP trên 24 tháng</option>
-                </select>
-            </label>
-
-            <label class="pos-viettel-filter-field">
-                <span>Loại chứng từ</span>
-                <select x-model="filterDraft.documentFilter" x-on:change="setDocumentFilter($event.target.value)">
-                    <option value="all">Tất cả chứng từ</option>
-                    <option value="sale">Hóa đơn bán</option>
-                    <option value="return_adjustment">Điều chỉnh hoàn hàng</option>
-                </select>
-            </label>
-
-            <label class="pos-viettel-filter-field">
-                <span>Trạng thái gửi thuế</span>
-                <select x-model="filterDraft.filter" x-on:change="setStatusFilter($event.target.value)">
-                    <option value="all">Tất cả</option>
-                    <option value="success">Thành công</option>
-                    <option value="failed">Lỗi</option>
-                    <option value="pending">Chờ xử lý</option>
-                    <option value="unsent">Chưa gửi</option>
-                </select>
-            </label>
             <button type="button" class="pos-btn pos-btn-primary pos-viettel-filter-button"
                 x-on:click="applyFilters()" :disabled="statusPanel.isLoading">
                 Lọc theo ngày
@@ -1119,7 +1091,7 @@ HTML;
 }
 #tgs-pos-viettel-tax-page .pos-viettel-filter-grid {
     display: grid;
-    grid-template-columns: minmax(145px, 0.7fr) minmax(145px, 0.7fr) minmax(170px, 1fr) minmax(180px, 1fr) minmax(180px, 1fr) minmax(180px, 1fr) minmax(145px, 0.7fr);
+    grid-template-columns: minmax(145px, 0.9fr) minmax(145px, 0.9fr) minmax(170px, 1fr) minmax(170px, 1fr);
     align-items: end;
     gap: 8px;
 }

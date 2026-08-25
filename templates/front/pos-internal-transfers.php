@@ -100,33 +100,11 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
                     placeholder="dd/mm/yyyy">
             </label>
 
-            <label class="pos-filter-label" for="pit-f-direction">
-                <span class="pos-filter-label-text">Hướng phiếu</span>
-                <select id="pit-f-direction" class="pos-filter-input">
-                    <option value="all">Tất cả</option>
-                    <option value="in">Hàng về shop</option>
-                    <option value="out">Hàng xuất đi</option>
-                </select>
-            </label>
-
-            <label class="pos-filter-label" for="pit-f-status">
-                <span class="pos-filter-label-text">Trạng thái duyệt</span>
-                <select id="pit-f-status" class="pos-filter-input">
-                    <option value="all">Tất cả</option>
-                    <option value="pending">Chờ duyệt</option>
-                    <option value="approved">Đã duyệt</option>
-                    <option value="rejected">Đã hủy</option>
-                </select>
-            </label>
-
-            <button type="button" id="pit-f-apply" class="pos-btn pos-btn-primary">Lọc</button>
+            <button type="button" id="pit-f-apply" class="pos-btn pos-btn-primary">Lọc theo ngày</button>
             <button type="button" data-range="today" class="pos-btn pos-btn-secondary pos-today-btn" data-pos-ui-keep="1">
                 <span class="pos-today-btn__label">Hôm nay</span>
                 <span class="pos-today-btn__state">• Đã chọn</span>
             </button>
-            <span class="pit-loading" id="pit-loading" aria-live="polite">
-                <span class="pit-spinner"></span>Đang lấy dữ liệu…
-            </span>
         </div>
     </section>
 
