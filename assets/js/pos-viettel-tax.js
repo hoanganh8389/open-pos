@@ -120,7 +120,7 @@ function initViettelTaxPage() {
      */
     taxLookup: (window.posTaxLookupMethods
       ? window.posTaxLookupMethods.emptyTaxLookup()
-      : { loading: false, queried: '', found: false, error: '', warning: '', fromCache: false, info: null, filled: {} }),
+      : { loading: false, queried: '', found: false, error: '', warning: '', fromCache: false, info: null }),
 
     // ── Bootstrap ──────────────────────────────────────────────────────────
     init() {

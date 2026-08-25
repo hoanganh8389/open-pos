@@ -384,7 +384,7 @@ HTML;
                                             placeholder="10 số, hoặc 13 số nếu là chi nhánh"
                                             :class="taxLookup.error ? 'is-invalid' : ''"
                                             class="tax-lookup__input flex-1 min-w-0 rounded-lg px-2.5 py-1.5 text-sm bg-white">
-                                        <button type="button" x-on:click="lookupTaxCode()"
+                                        <button type="button" x-on:click="lookupTaxCode(true)"
                                             :disabled="taxLookup.loading" class="tax-lookup__btn"
                                             x-text="taxLookup.loading ? 'Đang tra...' : 'Tra cứu'"></button>
                                     </div>

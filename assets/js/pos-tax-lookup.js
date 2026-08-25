@@ -59,8 +59,6 @@ window.posTaxLookupMethods = {
       warning: "",
       fromCache: false,
       info: null,
-      // Nhớ ô nào do tra cứu điền, để lần sau còn biết cái nào được phép đè
-      filled: {},
     };
   },
 
@@ -83,26 +81,31 @@ window.posTaxLookupMethods = {
     return "";
   },
 
-  /** Ô đang trống, hoặc chính lần tra trước điền vào → được phép ghi đè. */
-  _canFillTaxField(field) {
-    const form = this._taxForm();
-    if (!form) return false;
-
-    const current = String(form[field] || "").trim();
-    if (current === "") return true;
-    return current === String(this.taxLookup.filled[field] || "");
-  },
-
+  /**
+   * Điền một ô theo kết quả tra cứu.
+   *
+   * ĐỔI MÃ SỐ THUẾ ⇒ GHI ĐÈ. Tên công ty và địa chỉ THUỘC VỀ mã số thuế — gõ
+   * mã khác mà vẫn giữ thông tin của mã cũ thì hoá đơn ra sai đơn vị. Đây từng
+   * là lỗi thật: tra mã thứ hai, dòng xanh báo đúng tên công ty mới nhưng ô
+   * Tên công ty vẫn nằm nguyên tên của mã trước.
+   *
+   * Nhân viên sửa tay xong mà không tra lại thì không ai đụng vào — vì
+   * lookupTaxCode() thoát sớm khi mã không đổi.
+   */
   _fillTaxField(field, value) {
+    const form = this._taxForm();
     const text = String(value || "").trim();
-    if (!text || !this._canFillTaxField(field)) return;
+    if (!form || !text) return;
 
-    this._taxForm()[field] = text;
-    this.taxLookup.filled[field] = text;
+    form[field] = text;
   },
 
-  /** Gọi khi rời ô nhập, bấm Enter, hoặc bấm nút Tra cứu. */
-  async lookupTaxCode() {
+  /**
+   * Gọi khi rời ô nhập, bấm Enter, hoặc bấm nút Tra cứu.
+   *
+   * @param {boolean} [force] Bấm nút ⇒ true: tra lại kể cả mã không đổi.
+   */
+  async lookupTaxCode(force) {
     const form = this._taxForm();
     if (!form) return;
 
@@ -119,8 +122,14 @@ window.posTaxLookupMethods = {
       return;
     }
 
-    // Vừa tra đúng mã này rồi thì thôi
-    if (this.taxLookup.queried === digits && !this.taxLookup.error) return;
+    /*
+     * Rời ô mà mã không đổi thì thôi — nhân viên có thể vừa sửa tay ô địa chỉ,
+     * tra lại là xoá mất công sức của họ.
+     *
+     * Nhưng BẤM NÚT thì luôn tra lại: bấm là hành động chủ động, ý muốn rõ ràng
+     * là "lấy lại thông tin từ Tổng cục Thuế".
+     */
+    if (!force && this.taxLookup.queried === digits && !this.taxLookup.error) return;
 
     this.taxLookup = { ...this.emptyTaxLookup(), loading: true, queried: digits };
 
@@ -227,14 +236,20 @@ window.posTaxLookupMethods = {
         : "",
     };
 
+    // Thuộc về mã số thuế ⇒ tra là thay, không hỏi
     this._fillTaxField("company_name", data.company_name);
     this._fillTaxField("address", data.address);
 
     /*
-     * Chưa có tên khách thì lấy tạm tên công ty. Không đè nếu đã có —
-     * "Nguyễn Văn Thủy" là người đi mua, tên công ty là đơn vị xuất hoá đơn;
-     * hai thứ khác nhau và hoá đơn cần cả hai.
+     * KHÔNG đụng ô TÊN KHÁCH HÀNG.
+     *
+     * Tên công ty đã nằm ở dòng "Tên đơn vị" của hoá đơn rồi; chép thêm sang
+     * dòng "Họ tên người mua" là sai cách kê khai — chỗ đó phải ghi
+     * "Bán cho người tiêu dùng" khi không có người mua cụ thể, và
+     * tgs-retail-buyer.js đã tự lo việc đó.
+     *
+     * Bản trước có tự điền, và đẻ ra lỗi lệch: tra mã A rồi tra mã B thì dòng
+     * người mua kẹt lại tên công ty A trong khi tên đơn vị đã là B.
      */
-    this._fillTaxField("customer_name", data.company_name);
   },
 };
