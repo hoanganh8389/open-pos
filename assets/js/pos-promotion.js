@@ -1030,6 +1030,15 @@ window.posPromotionMethods = {
         return false;
       }
 
+      // Một selling policy có thể sinh nhiều dòng cho nhiều sản phẩm trong
+      // cùng giỏ. `scopeSkus` mô tả toàn bộ phạm vi của policy, nên các dòng
+      // cùng policy thường giao nhau ở đây; đó không phải là lý do để khóa
+      // dòng sản phẩm còn lại. Quy tắc allow_with_other_policies chỉ áp dụng
+      // khi đang so các policy khác nhau.
+      if (String(row.promoId ?? "") === String(targetRow.promoId ?? "")) {
+        return false;
+      }
+
       const rowScopeSkus = Array.isArray(row.scopeSkus)
         ? row.scopeSkus.map((sku) => String(sku || "").trim().toLowerCase()).filter(Boolean)
         : [];
