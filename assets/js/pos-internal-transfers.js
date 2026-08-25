@@ -23,7 +23,6 @@
     };
 
     var current = null;      // phiếu đang mở trong hộp thoại
-    var searchTimer = null;
     var toastTimer = null;
 
     /* ------------------------------------------------------------------ */
@@ -304,7 +303,7 @@
     function readFilters() {
         state.direction = $('pit-f-direction').value;
         state.status = $('pit-f-status').value;
-        state.search = $('pit-f-search').value.trim();
+        state.search = '';
         state.dateFrom = readDate($('pit-f-from'));
         state.dateTo = readDate($('pit-f-to'));
     }
@@ -366,7 +365,7 @@
         }
 
         if (!list.children.length) {
-            list.innerHTML = '<tr><td colspan="11" class="pit-table-empty">Đang tải phiếu…</td></tr>';
+            list.innerHTML = '<tr><td colspan="10" class="pit-table-empty">Đang tải phiếu…</td></tr>';
             return;
         }
 
@@ -374,7 +373,7 @@
     }
 
     function renderError(message) {
-        $('pit-list').innerHTML = '<tr><td colspan="11" class="pit-table-empty pit-table-error">' +
+        $('pit-list').innerHTML = '<tr><td colspan="10" class="pit-table-empty pit-table-error">' +
             '<strong>Không tải được danh sách:</strong> ' + esc(message) + '</td></tr>';
         updateTableFooter([]);
         $('pit-pager').innerHTML = '';
@@ -413,37 +412,29 @@
         var host = $('pit-list');
 
         if (!items.length) {
-            host.innerHTML = '<tr><td colspan="11" class="pit-table-empty">Không có phiếu phù hợp bộ lọc.</td></tr>';
+            host.innerHTML = '<tr><td colspan="10" class="pit-table-empty">Không có phiếu phù hợp bộ lọc.</td></tr>';
             updateTableFooter([]);
+            refreshSmartGrid();
             return;
         }
 
         host.innerHTML = items.map(rowHtml).join('');
         updateTableFooter(items);
+        refreshSmartGrid();
+    }
+
+    function refreshSmartGrid() {
+        if (typeof window.tgsPosSmartGridInit !== 'function') return;
+        window.requestAnimationFrame(function () {
+            window.tgsPosSmartGridInit($('pit-table')?.parentElement || document);
+        });
     }
 
     function rowHtml(item, index) {
         var isIn = item.direction === 'in';
 
-        // data-pos-ui-keep giữ pos-ui-system.js khỏi dán lại class nút cho trang này.
-        var keep = ' data-pos-ui-keep="1"';
-        var actions = '';
-        if (item.can_approve) {
-            actions +=
-                '<button type="button" class="pos-btn pos-btn-sm pos-btn-primary" data-act="approve" data-id="' +
-                item.ledger_id + '"' + keep + '>' + esc(item.action_label) + '</button>';
-        }
-        if (item.can_reject) {
-            actions +=
-                '<button type="button" class="pos-btn pos-btn-sm pit-btn-cancel" data-act="reject" data-id="' +
-                item.ledger_id + '"' + keep + '>Hủy phiếu</button>';
-        }
-        actions +=
-            '<button type="button" class="pos-btn pos-btn-sm pos-btn-secondary" data-act="detail" data-id="' +
-            item.ledger_id + '"' + keep + '>Chi tiết</button>';
-
         return '<tr class="pit-table-row pit-row-' + (isIn ? 'in' : 'out') + '" data-direction="' +
-            (isIn ? 'in' : 'out') + '" data-id="' + item.ledger_id + '">' +
+            (isIn ? 'in' : 'out') + '" data-id="' + item.ledger_id + '" tabindex="0" title="Bấm để xem chi tiết phiếu">' +
             '<td class="pit-num pit-stt">' + (((state.page - 1) * state.perPage) + index + 1) + '</td>' +
             '<td><span class="pit-dir pit-dir-' + (isIn ? 'in' : 'out') + '">' +
                 (isIn ? ICON_IN : ICON_OUT) + (isIn ? 'Nhận về' : 'Xuất đi') + '</span></td>' +
@@ -457,7 +448,6 @@
             '<td title="' + esc(item.code_source || '') + '">' + esc(item.code_source || '—') + '</td>' +
             '<td><span class="pit-badge pit-badge-' + esc(item.state_tone) + '">' + esc(item.state_label) + '</span></td>' +
             '<td class="pit-table-note" title="' + esc(item.note || '') + '">' + esc(item.note || '—') + '</td>' +
-            '<td><div class="pit-table-actions">' + actions + '</div></td>' +
         '</tr>';
     }
 
@@ -689,8 +679,7 @@
             return current.code + ' · ' + current.flow + ': ' + current.partner_name;
         }
 
-        var card = document.querySelector('[data-act][data-id="' + ledgerId + '"]');
-        var host = card ? card.closest('tr[data-id]') : null;
+        var host = document.querySelector('tr[data-id="' + ledgerId + '"]');
         if (!host) return '';
 
         var code = host.querySelector('.pit-code');
@@ -700,8 +689,9 @@
     }
 
     function approve(ledgerId, fromModal) {
-        var isOut = document.querySelector('tr[data-direction="out"] [data-act][data-id="' + ledgerId + '"]') !== null
-            || (current && String(current.ledger_id) === String(ledgerId) && current.direction === 'out');
+        var host = document.querySelector('tr[data-id="' + ledgerId + '"]');
+        var isOut = (current && String(current.ledger_id) === String(ledgerId) && current.direction === 'out') ||
+            (host && host.dataset.direction === 'out');
         var line = ticketLine(ledgerId);
 
         ask({
@@ -827,12 +817,26 @@
             $(id).addEventListener('change', function () {
                 readFilters();
                 syncQuickCards();
-                load(true);
             });
         });
 
         initDatePickers(function () {
             readFilters();
+            syncQuickRange();
+        });
+
+        $('pit-f-apply').addEventListener('click', function () {
+            readFilters();
+            syncQuickCards();
+            syncQuickRange();
+            load(true);
+        });
+
+        document.querySelector('.pit-filters').addEventListener('keydown', function (event) {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            readFilters();
+            syncQuickCards();
             syncQuickRange();
             load(true);
         });
@@ -850,38 +854,24 @@
         });
 
 
-        $('pit-f-search').addEventListener('input', function () {
-            clearTimeout(searchTimer);
-            searchTimer = setTimeout(function () {
-                readFilters();
-                load(true);
-            }, 300);
-        });
-
-        $('pit-f-clear').addEventListener('click', function () {
-            $('pit-f-direction').value = 'all';
-            $('pit-f-status').value = 'all';
-            $('pit-f-search').value = '';
-            clearDate($('pit-f-from'));
-            clearDate($('pit-f-to'));
-            readFilters();
-            syncQuickCards();
-            syncQuickRange();
-            load(true);
-        });
-
         $('pit-refresh').addEventListener('click', function () {
             load(false);
         });
 
         $('pit-list').addEventListener('click', function (event) {
-            var button = event.target.closest('[data-act]');
-            if (!button) return;
+            var row = event.target.closest('tr[data-id]');
+            if (!row) return;
 
-            var id = button.dataset.id;
-            if (button.dataset.act === 'detail') openDetail(id);
-            else if (button.dataset.act === 'approve') approve(id, false);
-            else if (button.dataset.act === 'reject') reject(id, false);
+            openDetail(row.dataset.id);
+        });
+
+        $('pit-list').addEventListener('keydown', function (event) {
+            if (event.key !== 'Enter') return;
+            var row = event.target.closest('tr[data-id]');
+            if (!row) return;
+
+            event.preventDefault();
+            openDetail(row.dataset.id);
         });
 
         $('pit-m-actions').addEventListener('click', function (event) {
