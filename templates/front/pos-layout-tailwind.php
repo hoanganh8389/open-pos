@@ -267,7 +267,8 @@ if (
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-exchange-return.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-column-resizer.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
+    <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-column-resizer.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
@@ -3198,8 +3199,8 @@ if (
     }
 
     .pos-compact-table--promo tbody tr.is-promo-off td {
-        background: #F5F7FA;
-        color: #8A94A2;
+        background: #dbdee2;
+        color: #000;
     }
 
     .pos-compact-page-modal {
@@ -7054,7 +7055,8 @@ if (
                 isKct = Number(it.is_kct) === 1,
                 tp = isKct ? 'KCT' : (taxMissing ? null : parsedTax);
 
-            var amt = apiLineAmounts(qty, unitPrice(it), lineWithTax(it, qty, (taxMissing || isKct) ? 0 : tp),
+            var amt = apiLineAmounts(qty, unitPrice(it), lineWithTax(it, qty, (taxMissing || isKct) ? 0 :
+                        tp),
                     (taxMissing || isKct) ? 0 : tp),
                 up = amt.price,
                 lw = amt.without,
