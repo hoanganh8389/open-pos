@@ -10,6 +10,13 @@
     max-height: 90vh;
 }
 
+/* Chiều cao CỐ ĐỊNH cho modal có 3 cột cuộn riêng (lịch sử mua toàn hệ thống).
+   max-h không dùng được ở đây: các cột con phải cao bằng nhau và tự cuộn bên
+   trong, mà chiều cao đó chỉ có khi cha đã có chiều cao thật. */
+.h-\[85vh\] {
+    height: 85vh;
+}
+
 /* =====================================================================
    Extended color palette — Tailwind v2 purge không include tự động.
    Thêm thủ công ở đây để dùng bất cứ lúc nào cần.

@@ -125,6 +125,12 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-order.php';
             }
 
+            // Tra khách xuyên shop khi tìm trong shop không ra — xem
+            // tgs_shop_management/docs/lich-su-mua-hang-toan-he-thong.md
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-global-customer.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-global-customer.php';
+            }
+
             // Đọc nhật ký + dựng bảng xếp hạng cho màn shop tự xem
             if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-stats.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-stats.php';

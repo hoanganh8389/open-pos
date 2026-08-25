@@ -235,6 +235,13 @@ if (
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-customer.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <!--
+        Tra khách xuyên shop khi tìm trong shop không ra. Nạp SAU pos-customer.js
+        vì searchCustomer() gọi sang; bản thân nó chỉ khai thêm phương thức.
+    -->
+    <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-global-customer.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
+    </script>
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-promotion.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
@@ -4923,7 +4930,64 @@ if (
 
                                             <div x-show="!isSearchingCustomer && customerResults.length === 0"
                                                 class="p-2 text-center text-[10px] text-gray-500">
-                                                Không tìm thấy khách phù hợp.
+                                                <div x-show="isLookingUpGlobalCustomer">
+                                                    Đang tra khách ở các shop khác...
+                                                </div>
+                                                <div
+                                                    x-show="!isLookingUpGlobalCustomer && !(globalCustomerHint && globalCustomerHint.found)">
+                                                    Không tìm thấy khách phù hợp.
+                                                </div>
+                                                <!--
+                                                    Gõ vài số cuối thì tìm TRONG SHOP vẫn ra (LIKE %...%), nhưng tra
+                                                    xuyên shop thì không: tìm theo đuôi số là quét toàn bảng của 650
+                                                    shop, đúng thứ bảng tra cứu sinh ra để tránh.
+
+                                                    Nhân viên không thể tự đoán ra luật đó, nên phải nói.
+                                                -->
+                                                <div x-show="!isLookingUpGlobalCustomer
+                                                        && !(globalCustomerHint && globalCustomerHint.found)
+                                                        && customerSearch.replace(/\D/g, '').length >= 3
+                                                        && customerSearch.replace(/\D/g, '').length < 9"
+                                                    class="mt-1 text-amber-600">
+                                                    Gõ đủ số điện thoại để tra khách ở shop khác.
+                                                </div>
+                                            </div>
+
+                                            <!--
+                                                KHÁCH CÓ Ở SHOP KHÁC.
+
+                                                Đây là thứ trước đây nhân viên không thấy: gõ số ra "không tìm
+                                                thấy" nên tạo hồ sơ mới, trong khi khách đang có sẵn lịch sử mua
+                                                bên shop khác. Dải này nói đúng một câu — vừa mua ở đâu — rồi
+                                                nhường quyền quyết định cho người bán.
+                                            -->
+                                            <div x-show="!isSearchingCustomer && customerResults.length === 0 && globalCustomerHint && globalCustomerHint.found"
+                                                x-cloak class="border-t border-amber-200 bg-amber-50 p-2 text-left">
+                                                <div class="flex items-start gap-2">
+                                                    <span
+                                                        class="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-amber-400 text-[10px] font-bold text-white">!</span>
+                                                    <div class="min-w-0 flex-1">
+                                                        <p class="m-0 text-[11px] font-semibold text-amber-800">
+                                                            Khách vừa mua ở
+                                                            <span x-text="globalCustomerHintLabel()"></span>
+                                                        </p>
+                                                        <p class="m-0 mt-0.5 text-[10px] text-amber-700">
+                                                            <span
+                                                                x-text="globalCustomerHint?.customer?.name || 'Chưa có tên'"></span>
+                                                            ·
+                                                            <span
+                                                                x-text="(globalCustomerHint?.totals?.order_count || 0) + ' đơn'"></span>
+                                                            ·
+                                                            <span
+                                                                x-text="formatPrice(globalCustomerHint?.totals?.total_spent || 0)"></span>
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <button type="button"
+                                                    class="mt-2 w-full rounded-lg bg-amber-500 px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-600"
+                                                    x-on:click.stop="openGlobalCustomerModal()">
+                                                    Xem lịch sử mua toàn hệ thống
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
@@ -5770,6 +5834,233 @@ if (
                     :class="(customerPhoneError || isValidatingPhone || (!!existingCustomerMatch && !isEditingCustomer) || !newCustomer.phone || !newCustomer.name) ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
                     class="px-7 py-3 rounded-lg text-sm font-medium text-white w-36"
                     x-text="isEditingCustomer ? 'Lưu cập nhật' : 'Lưu và chọn'"></button>
+            </div>
+        </div>
+    </div>
+
+    <!--
+        ═══════════════════════════════════════════════════════════════════════
+        LỊCH SỬ MUA TOÀN HỆ THỐNG
+        ═══════════════════════════════════════════════════════════════════════
+
+        Mở khi tìm khách trong shop không ra nhưng SĐT đó có mua ở shop khác.
+
+        Ba cột đi theo đúng thứ tự câu hỏi của người bán:
+          MUA Ở ĐÂU  →  Ở ĐÓ MUA NHỮNG ĐƠN NÀO  →  ĐƠN NÀY GỒM GÌ
+
+        Cột giữa hiện được ngay vì bảng tra cứu có chụp sẵn mã hàng + số lượng.
+        Cột phải mới đọc số gốc từ shop đã bán (switch_to_blog), và chỉ đọc khi
+        bấm mở đúng một đơn.
+
+        Nút "Bán tiếp" tạo hồ sơ khách tại shop này rồi nạp vào hoá đơn đang mở
+        — dùng lại đúng cửa tạo khách sẵn có (tgs_pos_save_customer).
+    -->
+    <div x-show="showGlobalCustomerModal" class="fixed inset-0 z-50 flex items-center justify-center p-3" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeGlobalCustomerModal()"></div>
+        <div class="relative flex h-[85vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+
+            <!-- Đầu modal: khách là ai, tổng quan mua bao nhiêu -->
+            <div
+                class="flex flex-shrink-0 items-start justify-between gap-3 border-b bg-cyan-50 p-3">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="m-0 truncate text-lg font-bold text-gray-800"
+                            x-text="globalCustomerHint?.customer?.name || 'Khách hàng'"></h2>
+                        <span class="rounded-full bg-cyan-100 px-2 py-0.5 text-xs font-semibold text-cyan-700"
+                            x-text="globalCustomerHint?.phone || ''"></span>
+                    </div>
+                    <p class="m-0 mt-1 text-xs text-gray-500">
+                        Đã mua tại
+                        <b x-text="globalCustomerHint?.totals?.shop_count || 0"></b> shop ·
+                        <b x-text="globalCustomerHint?.totals?.order_count || 0"></b> đơn ·
+                        tổng <b x-text="formatPrice(globalCustomerHint?.totals?.total_spent || 0)"></b>
+                        <span x-show="globalCustomerHint?.customer?.last_purchased_at">
+                            · gần nhất
+                            <b x-text="formatGlobalCustomerDate(globalCustomerHint?.customer?.last_purchased_at)"></b>
+                        </span>
+                    </p>
+                    <p class="m-0 mt-1 text-[11px] text-gray-400">
+                        Hồ sơ khách chưa có ở shop này. Bấm "Bán tiếp" để tạo hồ sơ tại shop rồi bán bình thường.
+                    </p>
+                </div>
+
+                <div class="flex flex-shrink-0 items-center gap-2">
+                    <button type="button" x-on:click="syncGlobalCustomerAndSell()" :disabled="isSyncingGlobalCustomer"
+                        :class="isSyncingGlobalCustomer ? 'bg-gray-300 cursor-not-allowed' : 'bg-emerald-500 hover:bg-emerald-600'"
+                        class="rounded-lg px-4 py-2.5 text-sm font-semibold text-white"
+                        x-text="isSyncingGlobalCustomer ? 'Đang tạo...' : 'Bán tiếp cho khách này'"></button>
+                    <button type="button" x-on:click="closeGlobalCustomerModal()"
+                        class="text-gray-400 hover:text-gray-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex min-h-0 flex-1">
+
+                <!-- CỘT 1 — MUA Ở ĐÂU -->
+                <div class="flex w-64 flex-shrink-0 flex-col border-r bg-gray-50">
+                    <div class="border-b px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">
+                        Shop đã mua
+                    </div>
+                    <div class="min-h-0 flex-1 overflow-auto">
+                        <template x-for="shop in (globalCustomerHint?.shops || [])" :key="shop.blog_id">
+                            <button type="button" x-on:click="selectGlobalCustomerShop(shop.blog_id)"
+                                :class="globalCustomerActiveBlogId === shop.blog_id
+                                    ? 'bg-white border-l-4 border-cyan-400'
+                                    : 'border-l-4 border-transparent hover:bg-white'"
+                                class="block w-full border-b px-3 py-2 text-left">
+                                <div class="truncate text-xs font-semibold text-gray-800" x-text="shop.shop_name"></div>
+                                <div class="mt-0.5 text-[10px] text-gray-500">
+                                    <span x-text="shop.order_count + ' đơn'"></span> ·
+                                    <span x-text="formatPrice(shop.total_spent)"></span>
+                                </div>
+                                <div class="text-[10px] text-gray-400">
+                                    gần nhất <span x-text="formatGlobalCustomerDay(shop.last_purchased_at)"></span>
+                                </div>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- CỘT 2 — Ở SHOP ĐÓ MUA NHỮNG ĐƠN NÀO -->
+                <div class="flex min-w-0 flex-1 flex-col border-r">
+                    <div class="flex items-center justify-between border-b px-3 py-2">
+                        <span class="truncate text-[11px] font-bold uppercase tracking-wide text-gray-500"
+                            x-text="activeGlobalCustomerShop()?.shop_name || 'Chọn một shop'"></span>
+                        <span class="text-[10px] text-gray-400"
+                            x-text="globalCustomerShopOrders.length ? globalCustomerShopOrders.length + ' đơn' : ''"></span>
+                    </div>
+
+                    <div class="min-h-0 flex-1 overflow-auto">
+                        <div x-show="isLoadingGlobalCustomerOrders" class="p-4 text-center text-xs text-gray-400">
+                            Đang tải đơn...
+                        </div>
+
+                        <div x-show="!isLoadingGlobalCustomerOrders && globalCustomerShopOrders.length === 0"
+                            class="p-4 text-center text-xs text-gray-400">
+                            Chưa có đơn nào để hiện.
+                        </div>
+
+                        <template x-for="order in globalCustomerShopOrders" :key="order.id">
+                            <div x-on:click="openGlobalCustomerOrder(order)"
+                                :class="globalCustomerOrderDetail?.local_ledger_id === order.local_ledger_id
+                                    ? 'bg-cyan-50' : 'hover:bg-gray-50'"
+                                class="cursor-pointer border-b px-3 py-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="truncate text-xs font-semibold text-gray-800"
+                                        x-text="order.code || ('#' + order.local_ledger_id)"></span>
+                                    <span class="flex-shrink-0 text-xs font-bold text-emerald-600"
+                                        x-text="formatPrice(order.total)"></span>
+                                </div>
+                                <div class="mt-0.5 flex items-center justify-between text-[10px] text-gray-500">
+                                    <span x-text="formatGlobalCustomerDate(order.purchased_at)"></span>
+                                    <span x-text="order.item_count + ' mặt hàng'"></span>
+                                </div>
+
+                                <!--
+                                    Vài mã hàng hiện luôn ở dòng đơn: câu hỏi thường gặp nhất ở quầy là
+                                    "lần trước khách lấy sữa gì" — trả lời được mà không phải mở đơn.
+                                -->
+                                <div class="mt-1 flex flex-wrap gap-1" x-show="(order.items || []).length">
+                                    <template x-for="(item, idx) in (order.items || []).slice(0, 3)"
+                                        :key="order.id + '-' + idx">
+                                        <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-600">
+                                            <span x-text="item.name || item.sku"></span>
+                                            <b x-text="' ×' + (item.qty || 0)"></b>
+                                        </span>
+                                    </template>
+                                    <span x-show="(order.items || []).length > 3"
+                                        class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500"
+                                        x-text="'+' + ((order.items || []).length - 3)"></span>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- CỘT 3 — ĐƠN NÀY GỒM GÌ -->
+                <div class="flex w-2/5 flex-shrink-0 flex-col bg-gray-50">
+                    <div class="flex items-center justify-between border-b px-3 py-2">
+                        <span class="text-[11px] font-bold uppercase tracking-wide text-gray-500">Chi tiết đơn</span>
+                        <button type="button" x-show="globalCustomerOrderDetail"
+                            x-on:click="closeGlobalCustomerOrderDetail()"
+                            class="text-[10px] text-gray-400 hover:text-gray-600">Đóng</button>
+                    </div>
+
+                    <div class="min-h-0 flex-1 overflow-auto p-3">
+                        <div x-show="!globalCustomerOrderDetail" class="pt-6 text-center text-xs text-gray-400">
+                            Bấm vào một đơn để xem khách đã mua gì.
+                        </div>
+
+                        <div x-show="isLoadingGlobalCustomerDetail" class="pt-6 text-center text-xs text-gray-400">
+                            Đang đọc đơn từ shop nguồn...
+                        </div>
+
+                        <div x-show="globalCustomerOrderDetail && !isLoadingGlobalCustomerDetail">
+                            <div class="rounded-lg bg-white p-2 shadow-sm">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-gray-800"
+                                        x-text="globalCustomerOrderDetail?.code || ('#' + (globalCustomerOrderDetail?.local_ledger_id || ''))"></span>
+                                    <span class="text-xs font-bold text-emerald-600"
+                                        x-text="formatPrice(globalCustomerOrderDetail?.total || 0)"></span>
+                                </div>
+                                <div class="mt-0.5 text-[10px] text-gray-500">
+                                    <span x-text="globalCustomerOrderDetail?.shop_name || ''"></span>
+                                    ·
+                                    <span
+                                        x-text="formatGlobalCustomerDate(globalCustomerOrderDetail?.created_at || '')"></span>
+                                </div>
+                                <!--
+                                    Nói thẳng khi đang hiện bản chụp: số liệu vẫn dùng được để nói chuyện
+                                    với khách, nhưng đừng ai lấy nó đi đối soát.
+                                -->
+                                <div x-show="globalCustomerOrderDetail?.is_snapshot"
+                                    class="mt-1 rounded bg-amber-50 px-1.5 py-1 text-[10px] text-amber-700">
+                                    Không đọc được đơn gốc — đang hiện bản chụp lúc bán.
+                                </div>
+                            </div>
+
+                            <table class="mt-2 w-full border-collapse text-[11px]">
+                                <thead>
+                                    <tr class="bg-gray-100 text-gray-600">
+                                        <th class="p-1 text-left font-semibold">Mặt hàng</th>
+                                        <th class="p-1 text-center font-semibold">SL</th>
+                                        <th class="p-1 text-right font-semibold">Thành tiền</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="(item, idx) in (globalCustomerOrderDetail?.items || [])" :key="idx">
+                                        <tr class="border-b border-gray-200 bg-white">
+                                            <td class="p-1 align-top">
+                                                <div class="font-medium text-gray-800"
+                                                    x-text="item.name || item.sku || ''"></div>
+                                                <div class="text-[10px] text-gray-400" x-text="item.sku || ''"></div>
+                                                <div class="text-[10px] text-amber-600" x-show="item.is_gift">Quà tặng
+                                                </div>
+                                            </td>
+                                            <td class="p-1 text-center align-top">
+                                                <span x-text="item.qty || 0"></span>
+                                                <span class="text-[10px] text-gray-400" x-text="item.unit || ''"></span>
+                                            </td>
+                                            <td class="p-1 text-right align-top" x-text="formatPrice(item.amount || 0)">
+                                            </td>
+                                        </tr>
+                                    </template>
+                                    <tr x-show="!(globalCustomerOrderDetail?.items || []).length">
+                                        <td colspan="3" class="p-3 text-center text-gray-400">
+                                            Đơn này không đọc được dòng hàng.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

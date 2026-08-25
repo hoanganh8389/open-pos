@@ -373,6 +373,7 @@ function initPosApp() {
   const cartMethods = window.posCartMethods || {};
   const cartVerifyMethods = window.posCartVerifyMethods || {};
   const customerMethods = window.posCustomerMethods || {};
+  const globalCustomerMethods = window.posGlobalCustomerMethods || {};
   const promotionMethods = window.posPromotionMethods || {};
   const paymentMethods = window.posPaymentMethods || {};
   const orderMethods = window.posOrderMethods || {};
@@ -401,6 +402,7 @@ function initPosApp() {
     ...cartMethods,
     ...cartVerifyMethods,
     ...customerMethods,
+    ...globalCustomerMethods,
     ...promotionMethods,
     ...paymentMethods,
     ...orderMethods,
@@ -526,6 +528,21 @@ function initPosApp() {
     babyBirthdateError: "",
     isValidatingPhone: false,
     existingCustomerMatch: null,
+
+    /*
+     * Tra khách xuyên shop — chỉ chạy khi tìm trong shop KHÔNG ra.
+     * Xem assets/js/pos-global-customer.js
+     */
+    globalCustomerHint: null, // {found, phone, customer, shops[], totals}
+    globalCustomerLookupPhone: "", // SĐT đã tra, để không hỏi lại cùng một câu
+    isLookingUpGlobalCustomer: false,
+    showGlobalCustomerModal: false,
+    globalCustomerActiveBlogId: null,
+    globalCustomerShopOrders: [],
+    isLoadingGlobalCustomerOrders: false,
+    globalCustomerOrderDetail: null,
+    isLoadingGlobalCustomerDetail: false,
+    isSyncingGlobalCustomer: false,
 
     // Promotions / Discounts
     appliedPromotions: [],

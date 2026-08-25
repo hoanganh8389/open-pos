@@ -517,6 +517,9 @@ window.posCustomerMethods = {
     this.customerSearch = "";
     this.customerResults = [];
     this.showCustomerDropdown = false;
+    if (typeof this.resetGlobalCustomerHint === "function") {
+      this.resetGlobalCustomerHint();
+    }
   },
 
   isPossibleCustomerPhone(value = "") {
@@ -607,6 +610,19 @@ window.posCustomerMethods = {
         return;
       }
 
+      /*
+       * Không có trong shop → hỏi tiếp cả hệ thống TRƯỚC khi mở form tạo mới.
+       * Mở thẳng form tạo là chỗ khách quen bị nhân đôi hồ sơ: nhân viên gõ
+       * tên mới, số cũ, và lịch sử mua ở shop khác nằm lại bên đó.
+       */
+      if (typeof this.maybeLookupGlobalCustomer === "function") {
+        const foundElsewhere = await this.maybeLookupGlobalCustomer(query);
+        if (foundElsewhere) {
+          this.openGlobalCustomerModal(query);
+          return;
+        }
+      }
+
       this.openCustomerModal({ phone: query, name: "Khách lẻ" });
     } catch (error) {
       this.isSearchingCustomer = false;
@@ -623,6 +639,8 @@ window.posCustomerMethods = {
 
     this.isSearchingCustomer = true;
     this.showCustomerDropdown = true;
+
+    const searchedQuery = this.customerSearch;
 
     const formData = new FormData();
     formData.append("action", "tgs_pos_search_customer");
@@ -641,11 +659,38 @@ window.posCustomerMethods = {
         } else {
           this.customerResults = [];
         }
+
+        this.afterCustomerSearchMiss(searchedQuery);
       })
       .catch(() => {
         this.isSearchingCustomer = false;
         this.customerResults = [];
       });
+  },
+
+  /*
+   * Tìm trong shop xong mới tới lượt tra toàn hệ thống.
+   *
+   * CHỈ khi không ra kết quả nào: thấy khách ngay tại shop thì việc khách còn
+   * mua ở đâu không đổi được gì trong lúc bán, mà mỗi lần gõ số lại thêm một
+   * request cho cả 650 shop.
+   */
+  afterCustomerSearchMiss(searchedQuery) {
+    if (typeof this.maybeLookupGlobalCustomer !== "function") {
+      return;
+    }
+
+    // Nhân viên đã gõ tiếp trong lúc chờ → câu trả lời này không còn đúng ô nữa
+    if (String(this.customerSearch || "") !== String(searchedQuery || "")) {
+      return;
+    }
+
+    if (this.customerResults.length > 0) {
+      this.resetGlobalCustomerHint();
+      return;
+    }
+
+    this.maybeLookupGlobalCustomer(searchedQuery);
   },
 
   handleCustomerSearchEnter() {
@@ -657,6 +702,20 @@ window.posCustomerMethods = {
     }
 
     if (query.length < 2) {
+      return;
+    }
+
+    /*
+     * Đã tra ra khách ở shop khác thì Enter mở màn lịch sử, không mở form tạo
+     * mới. Nhấn Enter là phản xạ của nhân viên; để nó rơi vào form tạo trong
+     * khi hệ thống vừa biết khách này đang có hồ sơ ở nơi khác là đúng cách
+     * sinh ra hồ sơ trùng.
+     */
+    if (
+      typeof this.hasGlobalCustomerHint === "function" &&
+      this.hasGlobalCustomerHint()
+    ) {
+      this.openGlobalCustomerModal();
       return;
     }
 
@@ -673,6 +732,9 @@ window.posCustomerMethods = {
     this.getCurrentTab().customer = normalizedCustomer;
     this.showCustomerDropdown = false;
     this.existingCustomerMatch = null;
+    if (typeof this.resetGlobalCustomerHint === "function") {
+      this.resetGlobalCustomerHint();
+    }
     this.resetCompactCustomerInlineEdit();
     if (savedField) {
       this.markCompactCustomerFieldSaved(savedField);
