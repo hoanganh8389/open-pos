@@ -596,32 +596,6 @@ body.pos-ui-v2 table.pos-smart-grid th[aria-sort="descending"]::after {
   content: "▼";
 }
 
-body.pos-ui-v2 .pos-excel-resizer {
-  position: absolute;
-  top: 0;
-  right: -3px;
-  bottom: 0;
-  z-index: 9;
-  width: 7px;
-  cursor: col-resize;
-  touch-action: none;
-}
-
-body.pos-ui-v2 .pos-excel-resizer::after {
-  position: absolute;
-  top: 4px;
-  right: 3px;
-  bottom: 4px;
-  width: 2px;
-  content: "";
-  background: #8fa3ba;
-}
-
-body.pos-ui-v2 .pos-excel-resizer:hover::after,
-body.pos-ui-v2 .pos-excel-resizer.is-dragging::after {
-  background: var(--pos-ui-primary);
-}
-
 body.pos-ui-v2 .pos-grid-stt {
   width: 54px;
   text-align: center !important;

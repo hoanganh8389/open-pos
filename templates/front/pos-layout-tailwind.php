@@ -127,6 +127,8 @@ if (
     <link rel="stylesheet"
         href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>?ver=<?php echo filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-tailwind.css'); ?>">
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
+    <link rel="stylesheet"
+        href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-column-resizer.css'); ?>?ver=<?php echo filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-column-resizer.css'); ?>">
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
     <!-- Barcode detector uses native API when available, ZXing fallback is loaded below -->
     <!-- Bootstrap JS Bundle (includes Popper) -->
@@ -264,6 +266,8 @@ if (
     </script>
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-exchange-return.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
+    </script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-column-resizer.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
@@ -1985,41 +1989,6 @@ if (
         text-align: center !important;
         color: #111827;
         padding: 22px 10px !important;
-    }
-
-    /* right: 0 chứ không phải -3px: ô th có overflow:hidden nên phần thò ra
-       ngoài bị cắt, vùng kéo thực tế chỉ còn 3px rất khó trúng.
-       Có vạch chỉ báo thấy được — vùng kéo trong suốt thì không ai biết là
-       kéo được. */
-    .pos-excel-resizer {
-        position: absolute;
-        top: 0;
-        right: 0;
-        width: 10px;
-        height: 100%;
-        cursor: col-resize;
-        z-index: 3;
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        touch-action: none;
-        user-select: none;
-    }
-
-    .pos-excel-resizer::after {
-        content: "";
-        width: 2px;
-        height: 60%;
-        border-radius: 2px;
-        background: #9AACC2;
-        transition: background 0.14s ease, height 0.14s ease;
-    }
-
-    .pos-excel-resizer:hover::after,
-    .pos-excel-resizer.is-dragging::after {
-        background: var(--pos-c-primary);
-        height: 100%;
-        width: 3px;
     }
 
     .pos-compact-row-remove {

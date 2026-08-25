@@ -42,50 +42,48 @@ tgs_pos_layout_header('POS Orders', 'orders');
              * (sticky), không bề rộng cố định khai bằng bộ chọn có ID.
              */
             ?>
-            <table class="min-w-full text-sm" id="orders-table" data-excel-server="true"
+            <table class="min-w-full text-sm pos-smart-grid" id="orders-table" data-pos-smart-grid="1" data-excel-server="true"
                 data-mobile-cards="on">
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
                         <!--
-                            MỌI CỘT ĐỀU KHOÁ PX, TRỪ GHI CHÚ.
+                            MỌI CỘT CÓ CHIỀU RỘNG KHỞI TẠO, TRỪ GHI CHÚ.
 
                             pos-smart-grid chia đều chỗ thừa cho mọi cột. Nghĩa là
                             cột "Số món" chứa đúng một chữ số cũng rộng bằng cột
                             "Ghi chú" chứa cả câu — rồi ghi chú bị cắt cụt trong khi
                             xung quanh toàn khoảng trắng.
 
-                            Khoá px hết những cột có bề rộng đoán trước được, để
+                            Đặt px ban đầu cho những cột có bề rộng đoán trước được, để
                             phần dư dồn cả cho Ghi chú. Số px lấy theo đúng nội dung
-                            dài nhất thực tế, không phải ước lượng cho tròn.
+                            dài nhất thực tế; người dùng vẫn kéo hoặc nhấn đúp để tự căn.
                         -->
-                        <th class="py-2 px-2 text-center" data-grid-fixed="54">STT</th>
+                        <th class="py-2 px-2 text-center" data-grid-width="54">STT</th>
                         <!-- 168px: mã dài nhất thực tế là CNTESTAA00002Z (14 ký tự,
                              site chưa khai tgs_site_code nên dùng tiền tố CNTEST) cộng
                              thêm icon quà của phiếu tách. Mã dạng cũ HD1_LFLV4 ngắn hơn
                              nhiều, nhưng cột phải vừa cái dài nhất. -->
-                        <th class="py-2 px-2 orders-th-id" data-grid-fixed="168">Mã đơn</th>
-                        <th class="py-2 px-2 orders-th-id" data-grid-fixed="132">Khách hàng</th>
-                        <th class="py-2 px-2 orders-th-id" data-grid-fixed="112">SĐT</th>
+                        <th class="py-2 px-2 orders-th-id" data-grid-width="168">Mã đơn</th>
+                        <th class="py-2 px-2 orders-th-id" data-grid-width="132">Khách hàng</th>
+                        <th class="py-2 px-2 orders-th-id" data-grid-width="112">SĐT</th>
                         <!-- data-type="text": đây là HÌNH THỨC thanh toán, không phải
                              số tiền. Khai rõ để lưới không đoán nhầm sang cột tiền
                              rồi lọc theo kiểu số. Rộng nhất là "Tiền mặt + QR đi". -->
-                        <th class="py-2 px-2" data-type="text" data-grid-fixed="128">Thanh toán</th>
+                        <th class="py-2 px-2" data-type="text" data-grid-width="128">Thanh toán</th>
                         <!-- 118px: đủ cho số lớn nhất thực tế (11.375.500đ) cộng dấu
                              sắp xếp. -->
-                        <th class="py-2 px-2 text-right orders-th-money" data-grid-fixed="118">Tổng tiền</th>
+                        <th class="py-2 px-2 text-right orders-th-money" data-grid-width="118">Tổng tiền</th>
                         <!-- Tiền THẬT đã thu (cộng mọi phiếu thu) và phần còn thiếu.
                              Trước đây phiếu thu luôn ghi bằng tổng đơn nên hai cột
                              này vô nghĩa; nay phiếu thu ghi đúng tiền vào két. -->
-                        <th class="py-2 px-2 text-right orders-th-money" data-grid-fixed="118">Đã thu</th>
+                        <th class="py-2 px-2 text-right orders-th-money" data-grid-width="118">Đã thu</th>
                         <!-- Sắp tới không cho nợ nữa: cột này gần như luôn 0đ.
-                             data-grid-fixed → pos-smart-grid giữ đúng 58px và KHÔNG
-                             chia phần dư vào đây; không có nó thì lưới chia đều chỗ
-                             thừa cho mọi cột, cột hẹp lại phình về bằng các cột khác.
-                             Nhãn rút còn "Nợ" cho vừa; tiêu đề đầy đủ nằm ở title. -->
-                        <th class="py-2 px-2 text-right orders-col-debt" data-grid-fixed="58"
+                             Khởi tạo ở 58px; nhãn rút còn "Nợ" cho vừa và tiêu đề
+                             đầy đủ nằm ở title. -->
+                        <th class="py-2 px-2 text-right orders-col-debt" data-grid-width="58"
                             title="Còn nợ">Nợ</th>
-                        <th class="py-2 px-2 text-right" data-grid-fixed="62">Số món</th>
-                        <th class="py-2 px-2" data-grid-fixed="140">Ngày tạo</th>
+                        <th class="py-2 px-2 text-right" data-grid-width="62">Số món</th>
+                        <th class="py-2 px-2" data-grid-width="140">Ngày tạo</th>
                         <!-- Cột dính "Bán tiếp" nằm ĐÈ lên mép phải bảng, mà Ghi chú
                              là cột ngay sát nó. Để mặc thì phần chữ cuối luôn bị che.
                              Không khai cố định: cột này nhận hết phần dư sau khi các
@@ -94,7 +92,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                         <!-- Chỉ có nghĩa khi trang này mở trong POS (modal iframe).
                              Mở thẳng bằng URL thì không có ai để nạp khách sang. -->
                         <th class="py-2 px-2 text-center js-sell-next-col orders-col-sticky" hidden
-                            data-grid-fixed="86">Bán tiếp</th>
+                            data-grid-width="86">Bán tiếp</th>
                     </tr>
                     <tr class="border-b">
                         <th class="py-2 px-2"></th>
@@ -1023,6 +1021,9 @@ function renderOrdersTable() {
     }).join('');
     initSellNextColumn();
     updateOrdersFooter();
+    if (typeof window.tgsPosSmartGridInit === 'function') {
+        window.tgsPosSmartGridInit(document.getElementById('orders-table')?.parentElement || document);
+    }
 }
 
 async function loadOrders(page = 1) {

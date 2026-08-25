@@ -1210,55 +1210,29 @@ window.posUiMethods = {
       this.fitCompactColumnsToViewport(defaultWidths);
 
       const headers = table.querySelectorAll("th[data-column-key]");
-      headers.forEach((header) => {
-        if (header.querySelector(".pos-excel-resizer")) {
-          return;
-        }
-
-        const columnKey = header.dataset.columnKey;
-
-        const resizer = document.createElement("span");
-        resizer.className = "pos-excel-resizer";
-        header.appendChild(resizer);
-
-        let startX = 0;
-        let startWidth = 0;
-
-        const onMove = (event) => {
-          const delta = event.clientX - startX;
-          const nextWidth = Math.max(40, startWidth + delta);
-          this.setCompactColumnWidth(columnKey, nextWidth);
-        };
-
-        const stopResize = () => {
-          if (typeof this.markCompactSearchResizeEnd === "function") {
-            this.markCompactSearchResizeEnd();
-          }
-          resizer.classList.remove("is-dragging");
-          document.body.style.cursor = "";
-          document.removeEventListener("mousemove", onMove);
-          document.removeEventListener("mouseup", stopResize);
-        };
-
-        resizer.addEventListener("mousedown", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
+      window.TgsPosColumnResizer?.bind({
+        table,
+        headers,
+        minWidth: 40,
+        maxWidth: 1200,
+        getKey: (header) => header.dataset.columnKey,
+        getWidth: (header) => header.getBoundingClientRect().width,
+        setWidth: (width, header, index, columnKey) => {
+          this.setCompactColumnWidth(columnKey, width);
+        },
+        getCells: (header, index, columnKey) => {
+          return table.querySelectorAll(`[data-cell-key="${columnKey}"]`);
+        },
+        onStart: () => {
           if (typeof this.markCompactSearchResizeStart === "function") {
             this.markCompactSearchResizeStart();
           }
-          resizer.classList.add("is-dragging");
-          document.body.style.cursor = "col-resize";
-          startX = event.clientX;
-          startWidth = header.getBoundingClientRect().width;
-          document.addEventListener("mousemove", onMove);
-          document.addEventListener("mouseup", stopResize);
-        });
-
-        resizer.addEventListener("dblclick", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          this.autoFitCompactColumn(header.dataset.columnKey);
-        });
+        },
+        onEnd: () => {
+          if (typeof this.markCompactSearchResizeEnd === "function") {
+            this.markCompactSearchResizeEnd();
+          }
+        },
       });
 
       if (!this._compactColumnsResizeBound) {
@@ -1381,24 +1355,6 @@ window.posUiMethods = {
     });
   },
 
-  autoFitCompactColumn(columnKey = "") {
-    const table = document.getElementById("pos-compact-cart-table");
-    if (!table || !columnKey) return;
-
-    const header = table.querySelector(`th[data-column-key="${columnKey}"]`);
-    if (!header) return;
-
-    const cells = table.querySelectorAll(`[data-cell-key="${columnKey}"]`);
-    let maxWidth = header.scrollWidth + 20;
-
-    cells.forEach((cell) => {
-      maxWidth = Math.max(maxWidth, cell.scrollWidth + 20);
-    });
-
-    const safeWidth = Math.min(Math.max(maxWidth, 40), 420);
-    this.setCompactColumnWidth(columnKey, safeWidth);
-  },
-
   /**
    * Kéo giãn cột cho bảng gợi ý tìm kiếm, giống bảng giỏ hàng.
    *
@@ -1435,59 +1391,27 @@ window.posUiMethods = {
         );
       };
 
-      table.querySelectorAll("thead th[data-search-key]").forEach((header) => {
-        if (header.querySelector(".pos-excel-resizer")) return;
-
-        const columnKey = header.dataset.searchKey;
-        const resizer = document.createElement("span");
-        resizer.className = "pos-excel-resizer";
-        resizer.title = "Kéo để đổi bề rộng · nhấp đúp để vừa nội dung";
-        header.appendChild(resizer);
-
-        let startX = 0;
-        let startWidth = 0;
-
-        const onMove = (event) => {
-          applyColumnWidth(columnKey, startWidth + (event.clientX - startX));
-        };
-
-        const stopResize = () => {
-          if (typeof this.markCompactSearchResizeEnd === "function") {
-            this.markCompactSearchResizeEnd();
-          }
-          resizer.classList.remove("is-dragging");
-          document.body.style.cursor = "";
-          document.removeEventListener("mousemove", onMove);
-          document.removeEventListener("mouseup", stopResize);
-        };
-
-        resizer.addEventListener("mousedown", (event) => {
-          event.preventDefault();
-          // Chặn nổi bọt: khối dropdown có handler click riêng.
-          event.stopPropagation();
+      window.TgsPosColumnResizer?.bind({
+        table,
+        headers: table.querySelectorAll("thead th[data-search-key]"),
+        minWidth: 44,
+        maxWidth: 720,
+        getKey: (header) => header.dataset.searchKey,
+        getWidth: (header, index, columnKey) => readColumnWidth(columnKey, header),
+        setWidth: (width, header, index, columnKey) => applyColumnWidth(columnKey, width),
+        getCells: (header, index, columnKey) => {
+          return table.querySelectorAll(`tbody td[data-search-key="${columnKey}"]`);
+        },
+        onStart: () => {
           if (typeof this.markCompactSearchResizeStart === "function") {
             this.markCompactSearchResizeStart();
           }
-          resizer.classList.add("is-dragging");
-          document.body.style.cursor = "col-resize";
-          startX = event.clientX;
-          startWidth = readColumnWidth(columnKey, header);
-          document.addEventListener("mousemove", onMove);
-          document.addEventListener("mouseup", stopResize);
-        });
-
-        resizer.addEventListener("dblclick", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-
-          let maxWidth = header.scrollWidth + 24;
-          table
-            .querySelectorAll(`tbody td[data-search-key="${columnKey}"]`)
-            .forEach((cell) => {
-              maxWidth = Math.max(maxWidth, cell.scrollWidth + 24);
-            });
-          applyColumnWidth(columnKey, maxWidth);
-        });
+        },
+        onEnd: () => {
+          if (typeof this.markCompactSearchResizeEnd === "function") {
+            this.markCompactSearchResizeEnd();
+          }
+        },
       });
     });
   },
