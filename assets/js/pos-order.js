@@ -1766,13 +1766,16 @@ window.posOrderMethods = {
       : customer?.tax_code || customer?.local_ledger_person_tax_code || "";
 
     // Thiếu file luật thì không tự bịa nhãn — giữ hành vi cũ.
-    if (typeof window === "undefined" || !window.tgsIsRetailBuyer) {
+    if (typeof window === "undefined" || !window.tgsBuyerDisplayName) {
       return this.getCustomerName();
     }
 
-    return window.tgsIsRetailBuyer(rawName, taxCode)
-      ? window.TGS_RETAIL_BUYER_LABEL
-      : rawName;
+    /*
+     * Xét theo NHÃN chứ không theo mã số thuế: "Khách lẻ" là tên nội bộ của
+     * phần mềm, khách có đưa MST công ty thì dòng họ tên người mua vẫn không
+     * được ghi như vậy. Xem tgs-retail-buyer.js
+     */
+    return window.tgsBuyerDisplayName(rawName, taxCode);
   },
 
   getMaskedCustomerPhone() {
