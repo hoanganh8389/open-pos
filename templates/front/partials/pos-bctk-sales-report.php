@@ -100,7 +100,10 @@ tgs_pos_layout_header($config['title'], $report_type);
                 </label>
             <?php endif; ?>
             <button id="pos-bctk-apply" type="button" class="pos-btn pos-btn-primary">L&#7885;c</button>
-            <button id="pos-bctk-reset" type="button" class="pos-btn pos-btn-secondary pos-today-btn">H&#244;m nay</button>
+            <button id="pos-bctk-reset" type="button" class="pos-btn pos-btn-secondary pos-today-btn">
+                <span class="pos-today-btn__label">H&#244;m nay</span>
+                <span class="pos-today-btn__state">&#8226; &#272;&#227; ch&#7885;n</span>
+            </button>
             <label class="hidden pos-filter-label pos-report-filter-search">
                 <span class="pos-filter-label-text">Tìm kiếm</span>
                 <input id="pos-bctk-search" type="search" class="pos-filter-input" placeholder="Mã phiếu, mã hàng, khách hàng...">

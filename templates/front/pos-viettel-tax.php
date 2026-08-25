@@ -65,17 +65,17 @@ $bill_store_config = [
         <div class="pos-viettel-filter-grid">
             <label class="pos-viettel-filter-field">
                 <span>Từ ngày</span>
-                <input type="date" x-model="statusPanel.dateFrom" x-on:change="onDateRangeChange()">
+                <input type="date" x-model="filterDraft.dateFrom" x-on:change="onDateRangeChange()">
             </label>
 
             <label class="pos-viettel-filter-field">
                 <span>Đến ngày</span>
-                <input type="date" x-model="statusPanel.dateTo" x-on:change="onDateRangeChange()">
+                <input type="date" x-model="filterDraft.dateTo" x-on:change="onDateRangeChange()">
             </label>
 
             <label class="pos-viettel-filter-field">
                 <span>Nhóm tuổi sữa</span>
-                <select x-model="statusPanel.ageFilter" x-on:change="setAgeFilter($event.target.value)">
+                <select x-model="filterDraft.ageFilter" x-on:change="setAgeFilter($event.target.value)">
                     <option value="all">Tất cả đơn</option>
                     <option value="under24">Có SP dưới 24 tháng</option>
                     <option value="over24">Chỉ SP trên 24 tháng</option>
@@ -84,7 +84,7 @@ $bill_store_config = [
 
             <label class="pos-viettel-filter-field">
                 <span>Loại chứng từ</span>
-                <select x-model="statusPanel.documentFilter" x-on:change="setDocumentFilter($event.target.value)">
+                <select x-model="filterDraft.documentFilter" x-on:change="setDocumentFilter($event.target.value)">
                     <option value="all">Tất cả chứng từ</option>
                     <option value="sale">Hóa đơn bán</option>
                     <option value="return_adjustment">Điều chỉnh hoàn hàng</option>
@@ -93,7 +93,7 @@ $bill_store_config = [
 
             <label class="pos-viettel-filter-field">
                 <span>Trạng thái gửi thuế</span>
-                <select x-model="statusPanel.filter" x-on:change="setStatusFilter($event.target.value)">
+                <select x-model="filterDraft.filter" x-on:change="setStatusFilter($event.target.value)">
                     <option value="all">Tất cả</option>
                     <option value="success">Thành công</option>
                     <option value="failed">Lỗi</option>
@@ -101,6 +101,17 @@ $bill_store_config = [
                     <option value="unsent">Chưa gửi</option>
                 </select>
             </label>
+            <button type="button" class="pos-btn pos-btn-primary pos-viettel-filter-button"
+                x-on:click="applyFilters()" :disabled="statusPanel.isLoading">
+                Lọc theo ngày
+            </button>
+            <button type="button" class="pos-btn pos-btn-secondary pos-today-btn pos-viettel-filter-button"
+                :class="{ 'is-active': isAppliedTodayFilter() }"
+                :aria-pressed="isAppliedTodayFilter() ? 'true' : 'false'"
+                x-on:click="applyTodayFilter()" :disabled="statusPanel.isLoading">
+                <span class="pos-today-btn__label">Hôm nay</span>
+                <span class="pos-today-btn__state">&#8226; Đã chọn</span>
+            </button>
         </div>
     </div>
 
@@ -180,20 +191,20 @@ $bill_store_config = [
         x-on:click="openRowQuickView(item)"
         :title="canQuickViewPdf(item) ? 'Bấm để xem PDF hóa đơn' : 'Bấm để xem chi tiết chứng từ'">
         <td class="px-2 py-1">
-            <span class="inline-flex rounded-full border px-2 py-1 text-xs font-semibold"
-                :class="item.document_type === 'return_adjustment' ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-blue-300 bg-blue-50 text-blue-700'"
+            <span class="pos-viettel-textmark font-semibold"
+                :class="item.document_type === 'return_adjustment' ? 'text-rose-700' : 'text-blue-700'"
                 x-text="item.document_type_label || 'Hóa đơn bán'"></span>
         </td>
         <td class="px-2 py-1 font-semibold text-slate-900" x-text="item.local_ledger_code || '-'"></td>
         <td class="px-2 py-1 text-xs text-slate-600" x-text="item.updated_at || item.created_at || '-'"></td>
         <td class="px-2 py-1">
-            <span class="inline-flex rounded-full border px-2 py-1 text-xs font-medium"
+            <span class="pos-viettel-textmark font-semibold"
                 :class="getStateClass(item.invoice_state)"
                 x-text="getStateLabel(item.invoice_state)"></span>
         </td>
         <td class="px-2 py-1 text-xs">
             <span x-show="item.document_type !== 'return_adjustment' && Number(item.contains_under24_main_item) === 1"
-                class="inline-flex rounded-full border border-amber-300 bg-amber-50 px-2 py-1 font-medium text-amber-700">Có SP dưới 24 tháng</span>
+                class="pos-viettel-textmark font-semibold text-amber-700">Có SP dưới 24 tháng</span>
             <span x-show="item.document_type !== 'return_adjustment' && Number(item.contains_under24_main_item) !== 1" class="text-slate-500">Chỉ SP trên 24 tháng</span>
             <span x-show="item.document_type === 'return_adjustment'" class="text-slate-400">-</span>
         </td>
@@ -209,16 +220,8 @@ $bill_store_config = [
                 <button type="button"
                     x-show="item.document_type !== 'return_adjustment' && item.invoice_state === 'done' && item.invoice_no"
                     x-on:click="previewPdf(item)"
-                    class="pos-btn pos-btn-sm border border-sky-400 bg-sky-50 text-sky-700 hover:bg-sky-100">
+                    class="pos-viettel-action-link text-sky-700">
                     PDF xem nhanh
-                </button>
-
-                <button type="button" x-show="item.document_type !== 'return_adjustment'"
-                    x-on:click="viewSaleBill(item)"
-                    :disabled="billModal.loadingSaleLedgerId === Number(item.sale_ledger_id)"
-                    class="pos-btn pos-btn-sm border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-60">
-                    <span x-show="billModal.loadingSaleLedgerId !== Number(item.sale_ledger_id)">Xem bill</span>
-                    <span x-show="billModal.loadingSaleLedgerId === Number(item.sale_ledger_id)">Đang tải...</span>
                 </button>
 
                 <!-- Đơn có mã Z: KHÔNG dùng disabled. Nút mờ thì bấm không ra gì,
@@ -227,10 +230,10 @@ $bill_store_config = [
                     x-show="item.document_type !== 'return_adjustment' && item.invoice_state !== 'done'"
                     x-on:click="retryInvoice(item)"
                     :title="isPromoOnlyRow(item) ? getPromoBlockMessage(item) : 'Gửi lại hóa đơn lên cơ quan thuế'"
-                    class="pos-btn pos-btn-sm border"
+                    class="pos-viettel-action-link"
                     :class="isPromoOnlyRow(item)
-                        ? 'border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100'
-                        : 'border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100'">
+                        ? 'text-purple-700'
+                        : 'text-rose-700'">
                     <span x-text="isPromoOnlyRow(item) ? 'Không gửi được' : 'Gửi lại'"></span>
                 </button>
 
@@ -238,14 +241,14 @@ $bill_store_config = [
                     x-show="item.document_type !== 'return_adjustment' && item.invoice_state === 'done' && item.invoice_no"
                     x-on:click="sendEmail(item)"
                     :disabled="statusPanel.emailSendingSaleLedgerId === Number(item.sale_ledger_id)"
-                    class="pos-btn pos-btn-sm border border-emerald-400 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-60">
+                    class="pos-viettel-action-link text-emerald-700 disabled:opacity-60">
                     <span x-show="statusPanel.emailSendingSaleLedgerId !== Number(item.sale_ledger_id)">Gửi email</span>
                     <span x-show="statusPanel.emailSendingSaleLedgerId === Number(item.sale_ledger_id)">Đang gửi...</span>
                 </button>
 
                 <!-- Màn kỹ thuật: log gửi, mã giao dịch… — dùng khi cần soi lỗi -->
                 <button type="button" x-show="item.document_type !== 'return_adjustment'" x-on:click="viewDetail(item)"
-                    class="pos-btn pos-btn-sm pos-btn-secondary text-slate-700">
+                    class="pos-viettel-action-link text-blue-700">
                     Kiểm tra tính năng
                 </button>
 
@@ -253,7 +256,7 @@ $bill_store_config = [
                     x-show="item.document_type === 'return_adjustment'"
                     x-on:click="openReturnAdjustment(item)"
                     :disabled="statusPanel.returnLoadingQueueId === Number(item.queue_id)"
-                    class="pos-btn pos-btn-sm border border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-60">
+                    class="pos-viettel-action-link text-rose-700 disabled:opacity-60">
                     <span x-show="statusPanel.returnLoadingQueueId !== Number(item.queue_id)"
                         x-text="item.invoice_state === 'done' ? 'Xem chi tiết' : (item.invoice_state === 'error' ? 'Kiểm tra & gửi lại' : (item.invoice_state === 'blocked' ? 'Kiểm tra hóa đơn gốc' : 'Xem preview'))"></span>
                     <span x-show="statusPanel.returnLoadingQueueId === Number(item.queue_id)">Đang tải...</span>
@@ -1058,7 +1061,7 @@ HTML;
 }
 #tgs-pos-viettel-tax-page .pos-viettel-filter-grid {
     display: grid;
-    grid-template-columns: 145px 145px minmax(175px, 1fr) minmax(185px, 1fr) minmax(185px, 1fr);
+    grid-template-columns: minmax(145px, 0.7fr) minmax(145px, 0.7fr) minmax(170px, 1fr) minmax(180px, 1fr) minmax(180px, 1fr) minmax(180px, 1fr) minmax(145px, 0.7fr);
     align-items: end;
     gap: 8px;
 }
@@ -1087,6 +1090,38 @@ HTML;
 #tgs-pos-viettel-tax-page .pos-viettel-filter-field select:focus {
     border-color: #2563eb;
     box-shadow: 0 0 0 2px rgba(37, 99, 235, .14);
+}
+#tgs-pos-viettel-tax-page .pos-viettel-filter-button {
+    width: 100%;
+    height: 34px;
+    margin-top: 0;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-textmark {
+    display: inline;
+    max-width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    white-space: nowrap;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-action-link {
+    display: inline;
+    height: auto;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    cursor: pointer;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-action-link:hover {
+    text-decoration: underline;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-action-link:disabled {
+    cursor: not-allowed;
+    text-decoration: none;
 }
 #tgs-pos-viettel-tax-page .pos-viettel-table-wrap {
     max-height: calc(100vh - 210px);

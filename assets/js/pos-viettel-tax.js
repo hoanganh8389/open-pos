@@ -20,6 +20,15 @@ function initViettelTaxPage() {
       actionResult: null,
     },
 
+    filterDraft: {
+      ageFilter: 'all',
+      documentFilter: 'all',
+      filter: 'all',
+      datePreset: 'today',
+      dateFrom: '',
+      dateTo: '',
+    },
+
     // Xem lại bill hàng ngay trên màn gửi thuế
     billModal: {
       show: false,
@@ -109,6 +118,8 @@ function initViettelTaxPage() {
       const t = this._fmtDate(new Date());
       this.statusPanel.dateFrom = t;
       this.statusPanel.dateTo = t;
+      this.filterDraft.dateFrom = t;
+      this.filterDraft.dateTo = t;
       this.$nextTick(() => setTimeout(() => this.fetchList(), 300));
     },
 
@@ -119,39 +130,57 @@ function initViettelTaxPage() {
     },
 
     setDatePreset(preset) {
-      this.statusPanel.datePreset = preset;
+      this.filterDraft.datePreset = preset;
       const now = new Date();
       const fmt = d => this._fmtDate(d);
       if (preset === 'today') {
         const t = fmt(now);
-        this.statusPanel.dateFrom = t;
-        this.statusPanel.dateTo = t;
+        this.filterDraft.dateFrom = t;
+        this.filterDraft.dateTo = t;
       } else if (preset === 'yesterday') {
         const y = new Date(now); y.setDate(y.getDate() - 1);
         const t = fmt(y);
-        this.statusPanel.dateFrom = t;
-        this.statusPanel.dateTo = t;
+        this.filterDraft.dateFrom = t;
+        this.filterDraft.dateTo = t;
       } else if (preset === 'this_week') {
         const day = now.getDay();
         const mon = new Date(now); mon.setDate(now.getDate() - (day === 0 ? 6 : day - 1));
-        this.statusPanel.dateFrom = fmt(mon);
-        this.statusPanel.dateTo = fmt(now);
+        this.filterDraft.dateFrom = fmt(mon);
+        this.filterDraft.dateTo = fmt(now);
       } else if (preset === 'this_month') {
         const first = new Date(now.getFullYear(), now.getMonth(), 1);
-        this.statusPanel.dateFrom = fmt(first);
-        this.statusPanel.dateTo = fmt(now);
+        this.filterDraft.dateFrom = fmt(first);
+        this.filterDraft.dateTo = fmt(now);
       } else {
         // 'all'
-        this.statusPanel.dateFrom = '';
-        this.statusPanel.dateTo = '';
+        this.filterDraft.dateFrom = '';
+        this.filterDraft.dateTo = '';
       }
-      this.fetchList();
     },
 
     onDateRangeChange() {
       // Khi người dùng sửa tay date input, reset preset sang 'custom'
-      this.statusPanel.datePreset = 'custom';
-      this.fetchList();
+      this.filterDraft.datePreset = 'custom';
+    },
+
+    applyFilters() {
+      this.statusPanel.ageFilter = this.filterDraft.ageFilter;
+      this.statusPanel.documentFilter = this.filterDraft.documentFilter;
+      this.statusPanel.filter = this.filterDraft.filter;
+      this.statusPanel.datePreset = this.filterDraft.datePreset;
+      this.statusPanel.dateFrom = this.filterDraft.dateFrom;
+      this.statusPanel.dateTo = this.filterDraft.dateTo;
+      return this.fetchList();
+    },
+
+    applyTodayFilter() {
+      this.setDatePreset('today');
+      return this.applyFilters();
+    },
+
+    isAppliedTodayFilter() {
+      const today = this._fmtDate(new Date());
+      return this.statusPanel.dateFrom === today && this.statusPanel.dateTo === today;
     },
 
     // ── Helpers ────────────────────────────────────────────────────────────
@@ -377,11 +406,11 @@ function initViettelTaxPage() {
 
     getStateClass(state) {
       const n = String(state || '').toLowerCase();
-      if (n === 'done') return 'border-emerald-300 text-emerald-700 bg-emerald-50';
-      if (n === 'unsent' || n === 'skipped') return 'border-slate-300 text-slate-700 bg-slate-50';
-      if (n === 'issued' || n === 'pending' || n === 'processing' || n === 'blocked') return 'border-amber-300 text-amber-700 bg-amber-50';
-      if (['issue_error', 'cqt_error', 'validate_error', 'error'].includes(n)) return 'border-red-300 text-red-700 bg-red-50';
-      return 'border-gray-300 text-gray-700 bg-gray-50';
+      if (n === 'done') return 'text-emerald-700';
+      if (n === 'unsent' || n === 'skipped') return 'text-slate-700';
+      if (n === 'issued' || n === 'pending' || n === 'processing' || n === 'blocked') return 'text-amber-700';
+      if (['issue_error', 'cqt_error', 'validate_error', 'error'].includes(n)) return 'text-red-700';
+      return 'text-gray-700';
     },
 
     // ── List ───────────────────────────────────────────────────────────────
@@ -465,18 +494,15 @@ function initViettelTaxPage() {
       }
     },
     async setAgeFilter(ageFilter) {
-      this.statusPanel.ageFilter = ageFilter;
-      await this.fetchList();
+      this.filterDraft.ageFilter = ageFilter;
     },
 
     async setStatusFilter(filter) {
-      this.statusPanel.filter = filter;
-      await this.fetchList();
+      this.filterDraft.filter = filter;
     },
 
     async setDocumentFilter(documentFilter) {
-      this.statusPanel.documentFilter = documentFilter;
-      await this.fetchList();
+      this.filterDraft.documentFilter = documentFilter;
     },
 
     async openReturnAdjustment(item) {

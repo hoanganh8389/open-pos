@@ -77,70 +77,63 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
         </button>
     </div>
 
-    <div class="pos-page-card pit-filters">
-        <div class="pit-filter-grid">
-            <div class="pit-field pit-search">
-                <label for="pit-f-search">Tìm mã phiếu / chứng từ / ghi chú / tên, mã kho shop</label>
-                <input type="search" id="pit-f-search" class="pos-control"
-                    placeholder="Ví dụ: MNB-260814, vinh tuong, 2001">
-            </div>
-
-            <div class="pit-field">
-                <label for="pit-f-direction">Hướng phiếu</label>
-                <select id="pit-f-direction" class="pos-control">
-                    <option value="all">Tất cả</option>
-                    <option value="in">Hàng về shop</option>
-                    <option value="out">Hàng xuất đi</option>
-                </select>
-            </div>
-
-            <div class="pit-field">
-                <label for="pit-f-status">Trạng thái duyệt</label>
-                <select id="pit-f-status" class="pos-control">
-                    <option value="all">Tất cả</option>
-                    <option value="pending">Chờ duyệt</option>
-                    <option value="approved">Đã duyệt</option>
-                    <option value="rejected">Đã hủy</option>
-                </select>
-            </div>
-
+    <section class="pos-page-card pit-filters pos-filter-panel">
+        <div class="pos-filter-grid pit-filter-single-row">
             <!--
               Cố ý KHÔNG dùng type="date": khung POS tự bind flatpickr cho mọi
               input[type=date] với allowInput:false, nhân viên không gõ tay được.
               Ở đây tự bind flatpickr với allowInput:true — vừa bấm lịch chọn
               được, vừa gõ tay được. Định dạng lấy theo cài đặt của WordPress.
 
-              Hai ô ngày đi liền nhau trên một hàng, chỉ một nhãn "Khoảng ngày"
-              cho cả cụm. Từng ô đeo thêm nhãn con nữa thì thành hai tầng chữ
-              chồng nhau — gợi ý dd/mm/yyyy trong ô là đủ hiểu.
+              Vẫn dùng class pos-filter-input để giữ cùng chuẩn chiều cao, viền
+              và font với các bộ lọc POS khác.
             -->
-            <div class="pit-field pit-field--range">
-                <label for="pit-f-from">Khoảng ngày</label>
-                <div class="pit-daterange">
-                    <input type="text" id="pit-f-from" class="pit-date" autocomplete="off"
-                        placeholder="dd/mm/yyyy">
-                    <span class="pit-daterange__arrow">→</span>
-                    <input type="text" id="pit-f-to" class="pit-date" autocomplete="off"
-                        placeholder="dd/mm/yyyy">
-                    <span class="pit-daterange__quick">
-                        <button type="button" data-range="today" data-pos-ui-keep="1">Hôm nay</button>
-                    </span>
-                </div>
-            </div>
-        </div>
+            <label class="pos-filter-label" for="pit-f-from">
+                <span class="pos-filter-label-text">Từ ngày</span>
+                <input type="text" id="pit-f-from" class="pos-filter-input pit-date" autocomplete="off"
+                    placeholder="dd/mm/yyyy">
+            </label>
 
-        <div class="pit-filter-actions">
+            <label class="pos-filter-label" for="pit-f-to">
+                <span class="pos-filter-label-text">Đến ngày</span>
+                <input type="text" id="pit-f-to" class="pos-filter-input pit-date" autocomplete="off"
+                    placeholder="dd/mm/yyyy">
+            </label>
+
+            <label class="pos-filter-label" for="pit-f-direction">
+                <span class="pos-filter-label-text">Hướng phiếu</span>
+                <select id="pit-f-direction" class="pos-filter-input">
+                    <option value="all">Tất cả</option>
+                    <option value="in">Hàng về shop</option>
+                    <option value="out">Hàng xuất đi</option>
+                </select>
+            </label>
+
+            <label class="pos-filter-label" for="pit-f-status">
+                <span class="pos-filter-label-text">Trạng thái duyệt</span>
+                <select id="pit-f-status" class="pos-filter-input">
+                    <option value="all">Tất cả</option>
+                    <option value="pending">Chờ duyệt</option>
+                    <option value="approved">Đã duyệt</option>
+                    <option value="rejected">Đã hủy</option>
+                </select>
+            </label>
+
+            <button type="button" id="pit-f-apply" class="pos-btn pos-btn-primary">Lọc</button>
+            <button type="button" data-range="today" class="pos-btn pos-btn-secondary pos-today-btn" data-pos-ui-keep="1">
+                <span class="pos-today-btn__label">Hôm nay</span>
+                <span class="pos-today-btn__state">• Đã chọn</span>
+            </button>
             <span class="pit-loading" id="pit-loading" aria-live="polite">
                 <span class="pit-spinner"></span>Đang lấy dữ liệu…
             </span>
-            <button type="button" id="pit-f-clear" class="pos-btn pos-btn-secondary pos-btn-sm">Xóa bộ lọc</button>
         </div>
-    </div>
+    </section>
 
     <section class="pos-page-card pit-table-card">
         <div class="overflow-x-auto pos-table-scroll-frame pit-table-wrap">
-            <table id="pit-table" class="pos-table min-w-full text-sm" data-pos-smart-grid="off"
-                data-smart-grid-filters="false" data-smart-grid-sort="false" data-pos-excel-tools="off">
+            <table id="pit-table" class="pos-table min-w-full text-sm pos-smart-grid" data-pos-smart-grid="1"
+                data-smart-grid-stt="false" data-grid-schema="internal-transfers-v2" data-pos-excel-tools="off">
                 <colgroup>
                     <col style="width:48px">
                     <col style="width:105px">
@@ -152,32 +145,30 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
                     <col style="width:145px">
                     <col style="width:115px">
                     <col style="width:160px">
-                    <col style="width:215px">
                 </colgroup>
                 <thead>
                     <tr class="pos-table-head-row">
-                        <th class="pos-table-th text-center">STT</th>
-                        <th class="pos-table-th">Hướng</th>
-                        <th class="pos-table-th">Mã phiếu</th>
-                        <th class="pos-table-th">Nơi đối ứng</th>
-                        <th class="pos-table-th">Ngày</th>
-                        <th class="pos-table-th-right">Mặt hàng</th>
-                        <th class="pos-table-th-right">Tổng SL</th>
-                        <th class="pos-table-th">Chứng từ</th>
-                        <th class="pos-table-th">Trạng thái</th>
-                        <th class="pos-table-th">Ghi chú</th>
-                        <th class="pos-table-th" data-grid-action="1">Thao tác</th>
+                        <th class="pos-table-th text-center" data-type="number" data-grid-width="48">STT</th>
+                        <th class="pos-table-th" data-grid-width="105">Hướng</th>
+                        <th class="pos-table-th" data-grid-width="145">Mã phiếu</th>
+                        <th class="pos-table-th" data-grid-width="190">Nơi đối ứng</th>
+                        <th class="pos-table-th" data-type="date" data-grid-width="105">Ngày</th>
+                        <th class="pos-table-th-right" data-type="number" data-grid-width="90">Mặt hàng</th>
+                        <th class="pos-table-th-right" data-type="number" data-grid-width="90">Tổng SL</th>
+                        <th class="pos-table-th" data-grid-width="145">Chứng từ</th>
+                        <th class="pos-table-th" data-grid-width="115">Trạng thái</th>
+                        <th class="pos-table-th" data-grid-width="160">Ghi chú</th>
                     </tr>
                 </thead>
                 <tbody id="pit-list">
-                    <tr><td colspan="11" class="pit-table-empty">Đang tải phiếu…</td></tr>
+                    <tr><td colspan="10" class="pit-table-empty">Đang tải phiếu…</td></tr>
                 </tbody>
                 <tfoot id="pit-table-foot">
                     <tr>
                         <td colspan="5" id="pit-foot-count">Tổng trang: 0 phiếu</td>
                         <td class="pit-num" id="pit-foot-lines">0</td>
                         <td class="pit-num" id="pit-foot-quantity">0</td>
-                        <td colspan="4"></td>
+                        <td colspan="3"></td>
                     </tr>
                 </tfoot>
             </table>

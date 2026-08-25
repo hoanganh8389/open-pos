@@ -3,6 +3,8 @@
 
   var collator = new Intl.Collator("vi", { numeric: true, sensitivity: "base" });
   var gridSequence = 0;
+  var MIN_COL_WIDTH = 48;
+  var MAX_COL_WIDTH = 1200;
   var statusOrder = {
     "nháp": 10,
     "chờ duyệt": 20,
@@ -245,7 +247,10 @@
         col.style.width = fixed + "px";
       } else if (!col.style.width) {
         var label = normalize(state.headers[index].textContent);
-        var width = /^(stt|#)$/.test(label) ? 54 : (/ten|ghi chu|ly do|loi/.test(label) ? 190 : 120);
+        var configured = parseFloat(state.headers[index].dataset.gridWidth || "");
+        var width = Number.isFinite(configured) && configured > 0
+          ? configured
+          : (/^(stt|#)$/.test(label) ? 54 : (/ten|ghi chu|ly do|loi/.test(label) ? 190 : 120));
         col.style.width = width + "px";
       }
     });
@@ -266,7 +271,7 @@
       var widths = JSON.parse(localStorage.getItem(storageKey(state)) || "null");
       if (!Array.isArray(widths) || widths.length !== state.cols.length) return false;
       state.widths = widths.map(function (width, index) {
-        return Number.isFinite(width) ? Math.max(48, Math.min(520, width)) : state.defaultWidths[index];
+        return Number.isFinite(width) ? Math.max(MIN_COL_WIDTH, Math.min(MAX_COL_WIDTH, width)) : state.defaultWidths[index];
       });
       return true;
     } catch (error) { return false; }
@@ -327,55 +332,29 @@
     fitTableWidth(state);
   }
 
-  function autoFit(state, index) {
-    var cells = [state.headers[index]].concat(getDataRows(state).map(function (row) { return row.cells[index]; }));
-    var width = cells.reduce(function (max, cell) {
-      return cell ? Math.max(max, Math.ceil(cell.scrollWidth) + 18) : max;
-    }, 48);
-    state.widths[index] = Math.max(48, Math.min(520, width));
-    fitTableWidth(state, index);
-    saveWidths(state);
-  }
-
   function bindResizers(state) {
-    state.headers.forEach(function (header, index) {
+    if (!window.TgsPosColumnResizer) return;
+    state.headers.forEach(function (header) {
       header.style.position = "sticky";
-      var existing = header.querySelector(".pos-excel-resizer");
-      if (existing) existing.remove();
-      var resizer = document.createElement("span");
-      resizer.className = "pos-excel-resizer";
-      resizer.setAttribute("aria-hidden", "true");
-      resizer.addEventListener("pointerdown", function (event) {
-        event.preventDefault();
-        event.stopPropagation();
-        var startX = event.clientX;
-        var startWidth = state.widths[index];
-        resizer.classList.add("is-dragging");
-        document.body.style.cursor = "col-resize";
-        document.body.style.userSelect = "none";
-
-        function move(moveEvent) {
-          var width = Math.max(48, Math.min(520, startWidth + moveEvent.clientX - startX));
-          state.widths[index] = width;
-          fitTableWidth(state, index);
-        }
-        function stop() {
-          document.removeEventListener("pointermove", move);
-          document.removeEventListener("pointerup", stop);
-          resizer.classList.remove("is-dragging");
-          document.body.style.cursor = "";
-          document.body.style.userSelect = "";
-          saveWidths(state);
-        }
-        document.addEventListener("pointermove", move);
-        document.addEventListener("pointerup", stop);
-      });
-      resizer.addEventListener("dblclick", function (event) {
-        event.preventDefault();
-        event.stopPropagation();
-        autoFit(state, index);
-      });
-      header.appendChild(resizer);
+    });
+    window.TgsPosColumnResizer.bind({
+      table: state.table,
+      headers: state.headers,
+      minWidth: MIN_COL_WIDTH,
+      maxWidth: MAX_COL_WIDTH,
+      getWidth: function (header, index) {
+        return state.widths[index] || header.getBoundingClientRect().width;
+      },
+      setWidth: function (width, header, index) {
+        state.widths[index] = width;
+        fitTableWidth(state, index);
+      },
+      getCells: function (header, index) {
+        return getDataRows(state).map(function (row) { return row.cells[index]; });
+      },
+      onEnd: function () {
+        saveWidths(state);
+      }
     });
   }
 
@@ -706,7 +685,15 @@
   }
 
   function initTable(table) {
-    if (!table || table.dataset.smartGridBound === "1" || !table.tHead || !table.tBodies.length) return;
+    if (!table || !table.tHead || !table.tBodies.length) return;
+    if (table.dataset.smartGridBound === "1") {
+      if (table._posSmartGrid) {
+        table._posSmartGrid.headers = Array.from(table.tHead.rows[0].cells);
+        bindResizers(table._posSmartGrid);
+        fitTableWidth(table._posSmartGrid);
+      }
+      return;
+    }
     if (table.matches(".r-items, [data-pos-smart-grid='off']") || table.closest(".pos-receipt, [data-pos-smart-grid-scope='off']")) return;
     ensureIdentity(table);
     var initialHeaders = Array.from(table.tHead.rows[0].cells);

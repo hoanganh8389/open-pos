@@ -54,6 +54,7 @@ if (!function_exists('tgs_pos_layout_header')) {
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-ui-system.css?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-ui-system.css')); ?>">
+            <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-column-resizer.css?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-column-resizer.css')); ?>">
             <?php
             /*
              * Lớp điện thoại cho TẤT CẢ trang con.
@@ -74,6 +75,7 @@ if (!function_exists('tgs_pos_layout_header')) {
             <!-- Modal hoàn dùng chung: màn Đơn hàng và Sổ chăm sóc khách hàng cùng gọi -->
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-return-modal.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-return-modal.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-table-excel-tools.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-table-excel-tools.js')); ?>" defer></script>
+            <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-column-resizer.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-column-resizer.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-smart-grid.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-smart-grid.js')); ?>" defer></script>
             <?php
             /*
