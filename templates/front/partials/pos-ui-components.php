@@ -97,50 +97,31 @@ if (!function_exists('tgs_pos_render_shared_ui_styles')) {
 }
 
 .pos-today-btn {
-    position: relative;
-    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-width: 2px;
+    transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.pos-today-btn::before {
-    content: "";
-    position: absolute;
-    inset: -2px;
-    border-radius: inherit;
-    background: linear-gradient(120deg, #60a5fa, var(--pos-accent), #34d399, #f59e0b, #60a5fa);
-    background-size: 220% 220%;
-    opacity: 0;
-    z-index: -1;
-    transition: opacity 0.2s ease;
-    animation: pos-today-ring 2.8s linear infinite;
-}
-
-.pos-today-btn::after {
-    content: "";
-    position: absolute;
-    inset: 1px;
-    border-radius: calc(0.5rem - 1px);
-    background: #fff;
-    z-index: -1;
+.pos-today-btn__state {
+    display: none;
+    font-size: 12px;
+    line-height: 1;
+    font-weight: 700;
+    opacity: 0.9;
 }
 
 .pos-today-btn.is-active {
-    color: var(--pos-accent);
-    border-color: color-mix(in srgb, var(--pos-accent) 45%, #dbeafe);
-    box-shadow: 0 10px 24px rgba(37, 99, 235, 0.14);
+    color: #fff;
+    border-color: var(--pos-accent);
+    background: var(--pos-accent);
+    box-shadow: 0 2px 0 color-mix(in srgb, var(--pos-accent) 70%, #0f172a);
 }
 
-.pos-today-btn.is-active::before {
-    opacity: 1;
-}
-
-@keyframes pos-today-ring {
-    0% {
-        background-position: 0% 50%;
-    }
-
-    100% {
-        background-position: 200% 50%;
-    }
+.pos-today-btn.is-active .pos-today-btn__state {
+    display: inline;
 }
 
 .pos-chip-btn {
@@ -314,7 +295,8 @@ if (!function_exists('tgs_pos_render_date_filter_card')) {
             <?php echo esc_html($apply_text); ?>
         </button>
         <button type="button" id="<?php echo esc_attr($reset_id); ?>" class="pos-btn pos-btn-secondary pos-today-btn">
-            <?php echo esc_html($reset_text); ?>
+            <span class="pos-today-btn__label"><?php echo esc_html($reset_text); ?></span>
+            <span class="pos-today-btn__state">&#8226; Đã chọn</span>
         </button>
     </div>
     <?php if ($extra_html !== ''): ?>
