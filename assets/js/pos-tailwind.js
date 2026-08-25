@@ -533,10 +533,11 @@ function initPosApp() {
      * Tra khách xuyên shop — chỉ chạy khi tìm trong shop KHÔNG ra.
      * Xem assets/js/pos-global-customer.js
      */
-    globalCustomerHint: null, // {found, phone, customer, shops[], totals}
-    globalCustomerLookupPhone: "", // SĐT đã tra, để không hỏi lại cùng một câu
+    globalCustomerHint: null, // {found, query, customers[], totals}
+    globalCustomerLookupQuery: "", // chuỗi số đã tra, để không hỏi lại cùng một câu
     isLookingUpGlobalCustomer: false,
     showGlobalCustomerModal: false,
+    globalCustomerSelectedPhone: "", // vài số cuối có thể trúng nhiều khách
     globalCustomerActiveBlogId: null,
     globalCustomerShopOrders: [],
     isLoadingGlobalCustomerOrders: false,

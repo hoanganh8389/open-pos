@@ -561,7 +561,7 @@ window.posCustomerMethods = {
     }
 
     const formData = new FormData();
-    formData.append("action", "tgs_pos_search_customer");
+    formData.append("action", "tgs_pos_customer_search_all");
     formData.append("query", normalizedQuery);
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
 
@@ -574,11 +574,20 @@ window.posCustomerMethods = {
     );
     const data = await response.json();
 
-    if (data.success && Array.isArray(data.data)) {
-      return data.data;
+    if (!data?.success) {
+      return [];
     }
 
-    return [];
+    /*
+     * Tiện thể giữ luôn phần toàn hệ thống của cùng câu trả lời — nhánh Enter
+     * này hay đi thẳng tới bước "không thấy khách", mà lúc đó cần biết ngay
+     * khách có ở shop khác không, khỏi hỏi lại một vòng nữa.
+     */
+    const globalResult = data.data?.global;
+    this.globalCustomerLookupQuery = String(normalizedQuery || "");
+    this.globalCustomerHint = globalResult || null;
+
+    return Array.isArray(data.data?.local) ? data.data.local : [];
   },
 
   async handleCompactCustomerPhoneEnter() {
@@ -630,10 +639,26 @@ window.posCustomerMethods = {
     }
   },
 
+  /*
+   * MỘT LƯỢT GỌI CHO CẢ HAI NGUỒN.
+   *
+   * Trước đây mỗi lần gõ là hai request: một tìm trong shop, một tra toàn hệ
+   * thống. Hai lần đi về mạng cho một lần gõ phím, mà nhân viên gõ hàng trăm
+   * lần một ca — đó là chỗ cảm giác chậm.
+   *
+   * `tgs_pos_customer_search_all` trả về cả `local` (khách của shop, hiện
+   * TRƯỚC, đúng như cũ) lẫn `global` (danh bạ toàn hệ thống).
+   *
+   * Endpoint mới hỏng thì rơi về `tgs_pos_search_customer` cũ — bán hàng không
+   * được phép đứng vì một tính năng tra cứu.
+   */
   searchCustomer() {
     if (!this.customerSearch || this.customerSearch.length < 2) {
       this.customerResults = [];
       this.showCustomerDropdown = false;
+      if (typeof this.resetGlobalCustomerHint === "function") {
+        this.resetGlobalCustomerHint();
+      }
       return;
     }
 
@@ -643,8 +668,54 @@ window.posCustomerMethods = {
     const searchedQuery = this.customerSearch;
 
     const formData = new FormData();
+    formData.append("action", "tgs_pos_customer_search_all");
+    formData.append("query", searchedQuery);
+    formData.append("nonce", window.posTailwindConfig?.nonce || "");
+
+    fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
+      method: "POST",
+      body: formData,
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        // Nhân viên đã gõ tiếp trong lúc chờ → câu trả lời này đã cũ
+        if (String(this.customerSearch || "") !== String(searchedQuery || "")) {
+          return;
+        }
+
+        this.isSearchingCustomer = false;
+
+        if (!data?.success) {
+          this.searchCustomerLegacy(searchedQuery);
+          return;
+        }
+
+        this.customerResults = Array.isArray(data.data?.local) ? data.data.local : [];
+
+        /*
+         * GIỮ CẢ KHI KHÔNG TÌM THẤY. Payload còn mang `reason` (vd gõ tên quá
+         * ngắn nên chưa tra) — gán null là mất luôn lời giải thích, nhân viên
+         * chỉ thấy im lặng. `hasGlobalCustomerHint()` vẫn xét `found`.
+         */
+        const globalResult = data.data?.global;
+        this.globalCustomerLookupQuery = String(searchedQuery || "");
+        this.globalCustomerHint = globalResult || null;
+      })
+      .catch(() => {
+        this.searchCustomerLegacy(searchedQuery);
+      });
+  },
+
+  /**
+   * Đường lui: endpoint tìm khách cũ, chỉ có khách của shop.
+   *
+   * Dùng khi endpoint gộp lỗi (shop chưa cập nhật plugin, mạng chập). Mất phần
+   * toàn hệ thống nhưng bán hàng vẫn chạy y như trước khi có tính năng này.
+   */
+  searchCustomerLegacy(searchedQuery) {
+    const formData = new FormData();
     formData.append("action", "tgs_pos_search_customer");
-    formData.append("query", this.customerSearch);
+    formData.append("query", searchedQuery);
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
 
     fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
@@ -654,43 +725,19 @@ window.posCustomerMethods = {
       .then((res) => res.json())
       .then((data) => {
         this.isSearchingCustomer = false;
-        if (data.success && Array.isArray(data.data)) {
-          this.customerResults = data.data;
-        } else {
-          this.customerResults = [];
+        if (String(this.customerSearch || "") !== String(searchedQuery || "")) {
+          return;
         }
-
-        this.afterCustomerSearchMiss(searchedQuery);
+        this.customerResults =
+          data.success && Array.isArray(data.data) ? data.data : [];
+        if (typeof this.resetGlobalCustomerHint === "function") {
+          this.resetGlobalCustomerHint();
+        }
       })
       .catch(() => {
         this.isSearchingCustomer = false;
         this.customerResults = [];
       });
-  },
-
-  /*
-   * Tìm trong shop xong mới tới lượt tra toàn hệ thống.
-   *
-   * CHỈ khi không ra kết quả nào: thấy khách ngay tại shop thì việc khách còn
-   * mua ở đâu không đổi được gì trong lúc bán, mà mỗi lần gõ số lại thêm một
-   * request cho cả 650 shop.
-   */
-  afterCustomerSearchMiss(searchedQuery) {
-    if (typeof this.maybeLookupGlobalCustomer !== "function") {
-      return;
-    }
-
-    // Nhân viên đã gõ tiếp trong lúc chờ → câu trả lời này không còn đúng ô nữa
-    if (String(this.customerSearch || "") !== String(searchedQuery || "")) {
-      return;
-    }
-
-    if (this.customerResults.length > 0) {
-      this.resetGlobalCustomerHint();
-      return;
-    }
-
-    this.maybeLookupGlobalCustomer(searchedQuery);
   },
 
   handleCustomerSearchEnter() {
