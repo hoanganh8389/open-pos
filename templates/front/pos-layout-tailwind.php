@@ -250,23 +250,23 @@ if (
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-global-customer.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
     <!--
-        Bảng kiểu Excel: kéo giãn cột, lọc từng cột, sắp xếp. Component dùng
-        chung với các trang tiện ích (Sổ kho theo mặt hàng) — màn bán hàng
-        trước nay không nạp, nay nạp để modal lịch sử mua dùng.
+        BẢNG KIỂU EXCEL — kéo giãn cột, lọc từng cột, sắp xếp.
 
-        Nó tự tìm `table.pos-smart-grid` / `table[data-pos-smart-grid]` và có
-        MutationObserver nên bảng do Alpine dựng sau cũng được gắn.
-    -->
-    <!--
-        NẠP TRƯỚC pos-smart-grid.js. smart-grid gọi window.TgsPosColumnResizer
-        để gắn tay kéo giãn cột, không có thì `bindResizers()` lặng lẽ bỏ qua —
-        mất tính năng mà không báo gì.
+        Dùng chung với các trang tiện ích (Sổ kho theo mặt hàng). Màn bán hàng
+        trước nay không nạp, nay nạp để modal lịch sử mua toàn hệ thống dùng.
 
-        Hiện smart-grid có `defer` nên dù thẻ này đứng sau vẫn kịp; nhưng đó là
-        may, không phải thiết kế. Đứng trước thì đúng trong mọi trường hợp.
+        THỨ TỰ HAI THẺ NÀY QUAN TRỌNG: smart-grid gọi window.TgsPosColumnResizer
+        để gắn tay kéo cột — không có thì `bindResizers()` lặng lẽ bỏ qua, mất
+        tính năng mà không báo gì. `defer` của smart-grid hiện che được chuyện
+        đó, nhưng đó là may chứ không phải thiết kế.
+
+        (Bản trên origin đặt column-resizer ở dưới, gần pos-ui.js. Nếu merge sau
+        này lại đẻ ra thẻ thứ hai ở đó thì bỏ thẻ kia đi, đừng nạp hai lần.)
     -->
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-column-resizer.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <!-- smart-grid tự tìm `table.pos-smart-grid` / `table[data-pos-smart-grid]`,
+         có MutationObserver nên bảng do Alpine dựng sau cũng được gắn. -->
     <script defer
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-smart-grid.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
@@ -3684,8 +3684,8 @@ if (
     }
 
     .pos-compact-table--promo tbody tr.is-promo-off td {
-        background: #F5F7FA;
-        color: #8A94A2;
+        background: #dbdee2;
+        color: #000;
     }
 
     .pos-compact-page-modal {
@@ -7905,7 +7905,8 @@ if (
                 isKct = Number(it.is_kct) === 1,
                 tp = isKct ? 'KCT' : (taxMissing ? null : parsedTax);
 
-            var amt = apiLineAmounts(qty, unitPrice(it), lineWithTax(it, qty, (taxMissing || isKct) ? 0 : tp),
+            var amt = apiLineAmounts(qty, unitPrice(it), lineWithTax(it, qty, (taxMissing || isKct) ? 0 :
+                        tp),
                     (taxMissing || isKct) ? 0 : tp),
                 up = amt.price,
                 lw = amt.without,
