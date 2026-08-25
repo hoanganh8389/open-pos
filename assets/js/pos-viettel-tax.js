@@ -164,9 +164,9 @@ function initViettelTaxPage() {
     },
 
     applyFilters() {
-      this.statusPanel.ageFilter = this.filterDraft.ageFilter;
-      this.statusPanel.documentFilter = this.filterDraft.documentFilter;
-      this.statusPanel.filter = this.filterDraft.filter;
+      this.statusPanel.ageFilter = 'all';
+      this.statusPanel.documentFilter = 'all';
+      this.statusPanel.filter = 'all';
       this.statusPanel.datePreset = this.filterDraft.datePreset;
       this.statusPanel.dateFrom = this.filterDraft.dateFrom;
       this.statusPanel.dateTo = this.filterDraft.dateTo;

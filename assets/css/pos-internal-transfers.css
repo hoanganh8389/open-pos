@@ -118,16 +118,13 @@ body.pos-ui-v2 .pit-filter-single-row {
 }
 
 @media (min-width: 1180px) {
-    body.pos-ui-v2 .pit-filter-single-row {
+      body.pos-ui-v2 .pit-filter-single-row {
         grid-template-columns:
-            minmax(130px, 1fr)
-            minmax(130px, 1fr)
-            minmax(150px, 1fr)
-            minmax(170px, 1fr)
-            minmax(130px, 0.75fr)
-            minmax(130px, 0.75fr)
-            auto;
-    }
+          minmax(130px, 1fr)
+          minmax(130px, 1fr)
+          minmax(130px, 0.75fr)
+          minmax(130px, 0.75fr);
+      }
 }
 
 .pit-filter-actions {
