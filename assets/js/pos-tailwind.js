@@ -530,20 +530,16 @@ function initPosApp() {
     existingCustomerMatch: null,
 
     /*
-     * Tra khách xuyên shop — chỉ chạy khi tìm trong shop KHÔNG ra.
+     * Gợi ý tra khách toàn quốc dưới ô tìm khách.
+     *
+     * Chỉ còn ba biến: màn tra cứu đầy đủ nay là TRANG pos-customer-lookup mở
+     * trong iframe, không phải modal tự dựng ở đây nữa — nên toàn bộ state của
+     * modal (shop đang xem, đơn, chi tiết) đã theo nó sang trang kia.
      * Xem assets/js/pos-global-customer.js
      */
-    globalCustomerHint: null, // {found, query, customers[], totals}
-    globalCustomerLookupQuery: "", // chuỗi số đã tra, để không hỏi lại cùng một câu
+    globalCustomerHint: null, // {found, query, customers[], totals, truncated, reason}
+    globalCustomerLookupQuery: "", // chuỗi đã tra, để không hỏi lại cùng một câu
     isLookingUpGlobalCustomer: false,
-    showGlobalCustomerModal: false,
-    globalCustomerSelectedPhone: "", // vài số cuối có thể trúng nhiều khách
-    globalCustomerActiveBlogId: null,
-    globalCustomerShopOrders: [],
-    isLoadingGlobalCustomerOrders: false,
-    globalCustomerOrderDetail: null,
-    isLoadingGlobalCustomerDetail: false,
-    isSyncingGlobalCustomer: false,
 
     // Promotions / Discounts
     appliedPromotions: [],

@@ -1082,6 +1082,12 @@ window.posCustomerMethods = {
    * Doanh thu là thứ nhân viên liếc mấy lần một ca — mà đường cũ là Menu →
    * Tổng quan → Tổng quan, ba lần bấm cho một câu hỏi hỏi suốt ngày.
    */
+  /*
+   * HIỆN KHÔNG NÚT NÀO GỌI. Nút "Xem doanh thu" ở dưới ô khách đã nhường chỗ
+   * cho "Lịch sử toàn quốc" — doanh thu vẫn vào được bằng Menu → Tổng quan.
+   * Giữ hàm lại vì nó là một dòng, và muốn gắn lại vào nút nào cũng chỉ là
+   * thêm x-on:click.
+   */
   openRevenueScreen() {
     this.openPosPageModal("Tổng quan", "pos-dashboard", {}, "nut_xem_doanh_thu");
   },

@@ -1981,460 +1981,88 @@ if (
     }
 
     /* ═════════════════════════════════════════════════════════════════════
-       MODAL LỊCH SỬ MUA TOÀN HỆ THỐNG
+       DẢI GỢI Ý "TOÀN QUỐC" trong ô tìm khách
        ═════════════════════════════════════════════════════════════════════
 
-       Bảng bên trong chạy bằng pos-smart-grid.js — đúng component của trang
-       tiện ích (Sổ kho theo mặt hàng): kéo giãn cột, lọc từng cột, sắp xếp.
+       Màn tra cứu đầy đủ KHÔNG dựng ở đây nữa — nó là trang tiện ích
+       templates/front/pos-customer-lookup.php, mở trong iframe như trang Đơn
+       hàng. Nhờ vậy chỉ còn một bản để nuôi, và trang đó dùng được nguyên
+       smart-grid của body.pos-ui-v2 thay vì phải chép lại phần nhìn.
 
-       NHƯNG phần NHÌN của smart-grid nằm trong pos-ui-system.css và khoá sau
-       `body.pos-ui-v2`, mà màn bán hàng không nạp file đó — nạp cả file vào
-       đây thì nó restyle luôn cả màn bán. Nên chép lại đúng phần cần, khoá vào
-       .pos-gc-grid. Sửa bên pos-ui-system.css thì nhớ ngó lại chỗ này.
+       Còn lại ở đây đúng một dải: nói cho nhân viên biết khách này có ở nơi
+       khác, và mở màn kia ra.
        ═════════════════════════════════════════════════════════════════════ */
 
-    /*
-     * Khung modal. Không dùng max-w-6xl (1152px) nữa: rail shop đã ăn ~330px,
-     * còn lại không đủ cho bảng đơn 6 cột nên cột nào cũng bị bóp và bảng phải
-     * cuộn ngang. Lấy gần hết bề ngang màn hình, chặn trên để trên màn siêu
-     * rộng không kéo thành một dải dài đọc mỏi mắt.
-     */
-    .pos-gc-shell {
-        width: 96vw;
-        max-width: 1680px;
-        height: 88vh;
+    .pos-gc-hint {
+        border-top: 1px solid #E5E7EB;
+        background: #F8FAFC;
+        padding: 10px 12px;
+        text-align: left;
     }
 
-    .pos-gc-head {
-        display: flex;
-        flex-shrink: 0;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 12px 14px;
-        background: #F7F9FC;
-        border-bottom: 2px solid #D9E0E9;
+    /* Shop mình KHÔNG có khách này → đây là lúc sắp tạo hồ sơ trùng, phải nổi lên */
+    .pos-gc-hint--alone {
+        background: #FFFBEB;
+        border-top-color: #FDE68A;
     }
 
-    .pos-gc-head__name {
-        margin: 0;
-        font-size: 18px;
+    .pos-gc-hint__label {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-bottom: 4px;
+        color: #1D4ED8;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+
+    .pos-gc-hint--alone .pos-gc-hint__label {
+        color: #B45309;
+    }
+
+    /* Tên khách là thứ mắt phải bắt được trước tiên */
+    .pos-gc-hint__name {
+        font-size: 15px;
         font-weight: 700;
         color: #111827;
+        line-height: 1.3;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
-    .pos-gc-head__meta {
-        margin: 4px 0 0;
+    .pos-gc-hint__meta {
+        margin-top: 2px;
         font-size: 12px;
         color: #5B6777;
     }
 
-    .pos-gc-head__hint {
-        margin: 3px 0 0;
-        font-size: 11px;
-        color: #9AA4B2;
+    .pos-gc-hint__meta b {
+        color: #111827;
     }
 
-    .pos-gc-chip {
-        padding: 2px 9px;
-        border-radius: 999px;
-        background: #E8F1FE;
-        color: #1D4ED8;
-        font-size: 12px;
-        font-weight: 700;
-    }
-
-    .pos-gc-btn {
-        border: 1px solid transparent;
+    .pos-gc-hint__btn {
+        display: block;
+        width: 100%;
+        margin-top: 8px;
+        border: 0;
         border-radius: 8px;
-        padding: 9px 16px;
-        font-size: 13px;
-        font-weight: 600;
-        cursor: pointer;
-    }
-
-    .pos-gc-btn--primary {
-        background: #16A34A;
-        color: #fff;
-    }
-
-    .pos-gc-btn--primary:hover {
-        background: #15803D;
-    }
-
-    .pos-gc-btn--primary:disabled {
-        background: #D1D5DB;
-        cursor: not-allowed;
-    }
-
-    .pos-gc-btn--icon {
-        padding: 8px;
-        background: transparent;
-        color: #6B7280;
-    }
-
-    .pos-gc-btn--icon:hover {
-        background: #E5E7EB;
-        color: #111827;
-    }
-
-    /* Dải chọn khách — chỉ có mặt khi gõ trúng nhiều người */
-    .pos-gc-people {
-        display: flex;
-        flex-shrink: 0;
-        align-items: center;
-        gap: 8px;
-        overflow: auto;
-        padding: 7px 14px;
-        background: #fff;
-        border-bottom: 1px solid #E5E7EB;
-    }
-
-    .pos-gc-people__label {
-        flex-shrink: 0;
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.02em;
-        color: #9AA4B2;
-    }
-
-    .pos-gc-people__item {
-        flex-shrink: 0;
-        border: 1px solid #E5E7EB;
-        border-radius: 999px;
-        background: #F3F4F6;
-        padding: 4px 12px;
-        font-size: 12px;
-        font-weight: 600;
-        color: #374151;
-        cursor: pointer;
-    }
-
-    .pos-gc-people__item:hover {
-        background: #E5E7EB;
-    }
-
-    .pos-gc-people__item.is-active {
         background: var(--pos-c-primary, #2563EB);
-        border-color: var(--pos-c-primary, #2563EB);
+        padding: 9px 12px;
         color: #fff;
-    }
-
-    .pos-gc-people__phone {
-        margin-left: 5px;
-        opacity: 0.75;
-    }
-
-    .pos-gc-people__more {
-        flex-shrink: 0;
-        font-size: 11px;
-        font-style: italic;
-        color: #B45309;
-    }
-
-    /* Tiêu đề từng vùng */
-    .pos-gc-section-head {
-        display: flex;
-        flex-shrink: 0;
-        align-items: center;
-        gap: 8px;
-        padding: 7px 12px;
-        background: #EEF2F7;
-        border-bottom: 1px solid #D9E0E9;
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
-        color: #475569;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .pos-gc-section-head__count {
-        margin-left: auto;
-        font-weight: 600;
-        text-transform: none;
-        letter-spacing: 0;
-        color: #6B7280;
-    }
-
-    /*
-     * Nút "Đặt lại cột" do pos-smart-grid.js tự chèn vào .pos-table-tools.
-     * Cần vì bề rộng cột lưu trong localStorage — kéo hỏng một lần là lần sau
-     * mở lại vẫn hỏng, không có nút này thì không có đường thoát.
-     */
-    .pos-gc-section-head .pos-table-tools {
-        display: inline-flex;
-        align-items: center;
-    }
-
-    .pos-gc-section-head .pos-grid-reset-btn {
-        border: 1px solid #CBD5E1;
-        border-radius: 6px;
-        background: #fff;
-        padding: 2px 8px;
-        color: #475569;
-        font-size: 11px;
-        font-weight: 600;
-        text-transform: none;
-        letter-spacing: 0;
-        cursor: pointer;
-    }
-
-    .pos-gc-section-head .pos-grid-reset-btn:hover {
-        border-color: var(--pos-c-primary, #2563EB);
-        color: var(--pos-c-primary, #2563EB);
-        background: #EFF6FF;
-    }
-
-    .pos-gc-section-head__close {
-        border: 0;
-        background: transparent;
-        color: #6B7280;
-        font-size: 11px;
-        font-weight: 600;
-        text-transform: none;
-        cursor: pointer;
-    }
-
-    .pos-gc-section-head__close:hover {
-        color: #111827;
-    }
-
-    .pos-gc-rail {
-        display: flex;
-        flex-direction: column;
-        flex-shrink: 0;
-        width: 330px;
-        border-right: 2px solid #D9E0E9;
-        background: #FCFDFE;
-    }
-
-    /* Gộp mọi shop vào một bảng — dòng đứng riêng trên bảng shop */
-    .pos-gc-allshops {
-        display: flex;
-        flex-shrink: 0;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        width: 100%;
-        padding: 8px 12px;
-        border: 0;
-        border-bottom: 1px solid #D9E0E9;
-        background: #fff;
         font-size: 13px;
         font-weight: 700;
-        color: #1D4ED8;
-        text-align: left;
         cursor: pointer;
     }
 
-    .pos-gc-allshops:hover {
-        background: #EFF6FF;
+    .pos-gc-hint__btn:hover {
+        filter: brightness(0.94);
     }
 
-    .pos-gc-allshops.is-active {
-        background: var(--pos-c-primary, #2563EB);
-        color: #fff;
-    }
-
-    .pos-gc-allshops__count {
-        font-weight: 600;
-        opacity: 0.8;
-    }
-
-    .pos-gc-detail {
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-        flex: 1;
-        border-top: 2px solid #D9E0E9;
-    }
-
-    .pos-gc-warn {
-        flex-shrink: 0;
-        padding: 6px 12px;
-        background: #FFF7ED;
-        border-bottom: 1px solid #FED7AA;
-        font-size: 11px;
-        color: #B45309;
-    }
-
-    /* ── Phần nhìn của smart-grid, gỡ khỏi body.pos-ui-v2 ───────────────── */
-
-    .pos-gc-grid {
-        position: relative;
-        scrollbar-color: #94a3b8 #eef2f7;
-        scrollbar-width: thin;
-    }
-
-    .pos-gc-grid table.pos-smart-grid {
-        width: 100%;
-        min-width: 100%;
-        border-collapse: separate;
-        border-spacing: 0;
-        table-layout: fixed;
-        color: #172033;
-        font-size: 13px;
-        line-height: 1.25;
-    }
-
-    .pos-gc-grid table.pos-smart-grid th,
-    .pos-gc-grid table.pos-smart-grid td {
-        position: relative;
-        height: 30px;
-        max-width: 0;
-        padding: 2px 8px;
-        overflow: hidden;
-        border-right: 1px solid #E2E8F0;
-        border-bottom: 1px solid #E2E8F0;
-        text-align: left;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        vertical-align: middle;
-    }
-
-    .pos-gc-grid table.pos-smart-grid th:last-child,
-    .pos-gc-grid table.pos-smart-grid td:last-child {
-        border-right: 0;
-    }
-
-    .pos-gc-grid table.pos-smart-grid thead th {
-        position: sticky;
-        top: 0;
-        z-index: 5;
-        color: #172033;
-        background: #EAF0F7;
-        font-size: 12px;
-        font-weight: 700;
-        cursor: pointer;
-        user-select: none;
-    }
-
-    /* Hàng ô lọc do smart-grid tự chèn — dính ngay dưới hàng tiêu đề */
-    .pos-gc-grid table.pos-smart-grid thead tr.pos-smart-grid-filter-row th,
-    .pos-gc-grid table.pos-smart-grid thead tr[class*="filter-row"] th {
-        top: 30px;
-        z-index: 4;
-        height: 32px;
-        padding: 3px 5px;
-        background: #F8FAFC;
-        cursor: default;
-    }
-
-    .pos-gc-grid table.pos-smart-grid .pos-smart-grid-filter {
-        width: 100%;
-        min-width: 0;
-        height: 25px;
-        min-height: 25px;
-        padding: 2px 6px;
-        border: 1px solid #BDC9D8;
-        border-radius: 5px;
-        font-size: 12px;
-        font-weight: 400;
-    }
-
-    .pos-gc-grid table.pos-smart-grid tbody tr:nth-child(even) td {
-        background: #F8FAFC;
-    }
-
-    .pos-gc-grid table.pos-smart-grid tbody tr:hover td {
-        background: #EFF6FF;
-    }
-
-    .pos-gc-grid table.pos-smart-grid th[aria-sort="ascending"]::after,
-    .pos-gc-grid table.pos-smart-grid th[aria-sort="descending"]::after {
-        display: inline-block;
-        margin-left: 5px;
-        color: var(--pos-c-primary, #2563EB);
-        font-size: 10px;
-    }
-
-    .pos-gc-grid table.pos-smart-grid th[aria-sort="ascending"]::after {
-        content: "▲";
-    }
-
-    .pos-gc-grid table.pos-smart-grid th[aria-sort="descending"]::after {
-        content: "▼";
-    }
-
-    /* Tay kéo giãn cột */
-    .pos-gc-grid .pos-excel-resizer {
-        position: absolute;
-        top: 0;
-        right: -3px;
-        bottom: 0;
-        z-index: 9;
-        width: 7px;
-        cursor: col-resize;
-        touch-action: none;
-    }
-
-    .pos-gc-grid .pos-excel-resizer::after {
-        position: absolute;
-        top: 4px;
-        right: 3px;
-        bottom: 4px;
-        width: 2px;
-        content: "";
-        background: #8FA3BA;
-    }
-
-    .pos-gc-grid .pos-excel-resizer:hover::after,
-    .pos-gc-grid .pos-excel-resizer.is-dragging::after {
-        background: var(--pos-c-primary, #2563EB);
-    }
-
-    /* ── Phần riêng của modal này ───────────────────────────────────────── */
-
-    .pos-gc-row {
-        cursor: pointer;
-    }
-
-    /* Dòng đang chọn: đậm hơn hover một bậc để phân biệt được với dòng đang rê */
-    .pos-gc-grid table.pos-smart-grid tbody tr.pos-gc-row.is-selected td {
-        background: #DCECFF;
-        box-shadow: inset 0 -1px 0 #BFDBFE;
-    }
-
-    .pos-gc-grid table.pos-smart-grid tbody tr.pos-gc-row.is-selected td:first-child {
-        box-shadow: inset 3px 0 0 var(--pos-c-primary, #2563EB);
-    }
-
-    /* Hàng tặng 0đ — cùng màu xanh với bảng hàng ở màn bán */
-    .pos-gc-grid table.pos-smart-grid tbody tr.is-gift td {
-        background: #ECFDF3;
-    }
-
-    .pos-gc-num {
-        text-align: right !important;
-        font-variant-numeric: tabular-nums;
-    }
-
-    .pos-gc-empty {
-        text-align: center !important;
-        padding: 20px 10px !important;
-        color: #9AA4B2;
-        white-space: normal;
-    }
-
-    .pos-gc-tag {
-        display: inline-block;
-        margin-left: 5px;
-        padding: 0 6px;
-        border-radius: 999px;
-        background: #E8F1FE;
-        color: #1D4ED8;
-        font-size: 10px;
-        font-weight: 700;
-        vertical-align: middle;
-    }
-
-    .pos-gc-tag--gift {
-        background: #ECFDF3;
-        color: #15803D;
+    .pos-gc-hint--alone .pos-gc-hint__btn {
+        background: #F59E0B;
     }
 
     .pos-compact-table-footer-wrap {
@@ -2837,12 +2465,40 @@ if (
     .pos-compact-customer-search__loading {
         position: absolute;
         top: 50%;
-        right: 9px;
+        /* Nhường chỗ cho nút quả địa cầu nằm sát mép phải */
+        right: 34px;
         transform: translateY(-50%);
     }
 
     .pos-compact-customer-search__clear {
         color: #6b7280;
+    }
+
+    /*
+     * Quả địa cầu — mở màn tra khách toàn quốc.
+     *
+     * Nằm sát mép phải và LUÔN hiện: đây là đường vào chủ động, khác với dải
+     * gợi ý bên dưới (chỉ bật khi đã gõ và tra ra khách).
+     */
+    .pos-compact-customer-search__globe {
+        position: absolute;
+        top: 50%;
+        right: 8px;
+        transform: translateY(-50%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--pos-c-primary, #2563EB);
+        cursor: pointer;
+    }
+
+    .pos-compact-customer-search__globe:hover {
+        background: #E8F1FE;
     }
 
     .pos-compact-customer-dropdown {
@@ -5345,6 +5001,23 @@ if (
                                         <div x-show="isSearchingCustomer" class="pos-compact-customer-search__loading">
                                             <div class="spinner"></div>
                                         </div>
+                                        <!--
+                                            QUẢ ĐỊA CẦU — đường vào tra khách toàn quốc, LUÔN có mặt.
+
+                                            Dải gợi ý bên dưới chỉ hiện khi đã gõ và tra ra khách.
+                                            Nhưng nhân viên nhiều khi muốn mở màn tra cứu trước rồi
+                                            mới gõ — không có nút này thì phải đi vòng qua menu.
+                                        -->
+                                        <button type="button" class="pos-compact-customer-search__globe"
+                                            x-on:click.stop="openGlobalCustomerLookup()"
+                                            title="Tra lịch sử mua toàn quốc">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                                viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <circle cx="12" cy="12" r="9" />
+                                                <path stroke-linecap="round"
+                                                    d="M3 12h18M12 3a15 15 0 010 18a15 15 0 010-18" />
+                                            </svg>
+                                        </button>
                                         <button x-show="customerSearch.length > 0 && !isSearchingCustomer"
                                             x-on:click="clearCustomerSearch()" type="button"
                                             class="pos-compact-customer-search__clear" title="Xóa tìm kiếm">
@@ -5404,82 +5077,84 @@ if (
                                                 -->
                                                 <div x-show="globalCustomerHint?.reason === 'query_too_short'"
                                                     class="mt-1 text-amber-600">
-                                                    Gõ đủ số điện thoại, hoặc ít nhất 3 ký tự của tên, để tra toàn hệ thống.
+                                                    Gõ đủ số điện thoại, hoặc ít nhất 3 ký tự của tên, để tra toàn hệ
+                                                    thống.
                                                 </div>
                                             </div>
 
                                             <!--
                                                 ═══════════════════════════════════════════════════
-                                                LỊCH SỬ MUA TOÀN HỆ THỐNG
+                                                TRA CỨU TOÀN QUỐC
                                                 ═══════════════════════════════════════════════════
 
-                                                LUÔN có mặt khi tra ra khách, không chỉ lúc tìm trong
-                                                shop hụt. Hai kiểu hiện cho hai tình huống khác nhau:
+                                                Bản trước là một dòng chữ xám 10px, nhân viên không
+                                                thấy. Đây là thứ quyết định "có tạo hồ sơ trùng hay
+                                                không", nên phải đọc được từ xa: tên khách to, con số
+                                                to, nút bấm to.
 
-                                                • Shop mình KHÔNG có khách → dải VÀNG, nổi bật. Đây là
-                                                  lúc nhân viên sắp tạo hồ sơ trùng, phải chặn lại.
-
-                                                • Shop mình CÓ khách rồi → dòng XÁM mảnh dưới danh sách.
-                                                  Chỉ là mục xem thêm, không được tranh chỗ với kết quả
-                                                  của shop mình — thứ nhân viên cần 9/10 lần.
+                                                Vẫn nằm DƯỚI danh sách khách của shop mình — khách
+                                                shop mình là thứ cần 9/10 lần, không được đẩy xuống.
                                             -->
+                                            <div x-show="hasGlobalCustomerHint()" x-cloak
+                                                :class="customerResults.length === 0 ? 'pos-gc-hint--alone' : ''"
+                                                class="pos-gc-hint">
+                                                <div class="pos-gc-hint__label">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5"
+                                                        fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                                                        stroke-width="2">
+                                                        <circle cx="12" cy="12" r="9" />
+                                                        <path d="M3 12h18M12 3a15 15 0 010 18a15 15 0 010-18" />
+                                                    </svg>
+                                                    Toàn quốc
+                                                </div>
 
-                                            <!-- Kiểu 1 — shop mình không có khách này -->
-                                            <div x-show="!isSearchingCustomer && customerResults.length === 0 && hasGlobalCustomerHint()"
-                                                x-cloak class="border-t border-amber-200 bg-amber-50 p-2 text-left">
-                                                <div class="flex items-start gap-2">
-                                                    <span
-                                                        class="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-amber-400 text-[10px] font-bold text-white">!</span>
-                                                    <div class="min-w-0 flex-1">
-                                                        <p class="m-0 text-[11px] font-semibold text-amber-800">
+                                                <!-- Trúng đúng một khách → gọi thẳng tên, đọc là hiểu ngay -->
+                                                <template x-if="globalCustomerHintCustomers().length === 1">
+                                                    <div>
+                                                        <div class="pos-gc-hint__name"
+                                                            x-text="globalCustomerHintCustomers()[0]?.name || 'Chưa có tên'">
+                                                        </div>
+                                                        <div class="pos-gc-hint__meta">
                                                             <span
-                                                                x-text="globalCustomerHintCustomers().length === 1 ? 'Khách vừa mua ở ' : 'Toàn hệ thống có '"></span>
-                                                            <span x-text="globalCustomerHintLabel()"></span>
-                                                        </p>
-                                                        <p class="m-0 mt-0.5 text-[10px] text-amber-700"
-                                                            x-show="globalCustomerHintCustomers().length === 1">
-                                                            <span
-                                                                x-text="globalCustomerHintCustomers()[0]?.name || 'Chưa có tên'"></span>
+                                                                x-text="globalCustomerHintCustomers()[0]?.phone"></span>
                                                             ·
-                                                            <span
-                                                                x-text="globalCustomerHintCustomers()[0]?.phone || ''"></span>
+                                                            <b
+                                                                x-text="(globalCustomerHint?.totals?.shop_count || 0) + ' shop'"></b>
                                                             ·
-                                                            <span
-                                                                x-text="(globalCustomerHint?.totals?.order_count || 0) + ' đơn'"></span>
+                                                            <b
+                                                                x-text="(globalCustomerHint?.totals?.order_count || 0) + ' đơn'"></b>
                                                             ·
-                                                            <span
-                                                                x-text="formatPrice(globalCustomerHint?.totals?.total_spent || 0)"></span>
-                                                        </p>
+                                                            <b
+                                                                x-text="formatPrice(globalCustomerHint?.totals?.total_spent || 0)"></b>
+                                                        </div>
                                                     </div>
-                                                </div>
-                                                <button type="button"
-                                                    class="mt-2 w-full rounded-lg bg-amber-500 px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-600"
-                                                    x-on:click.stop="openGlobalCustomerModal()">
-                                                    Xem lịch sử mua toàn hệ thống
-                                                </button>
-                                            </div>
+                                                </template>
 
-                                            <!-- Kiểu 2 — shop mình đã có khách, đây chỉ là mục xem thêm -->
-                                            <div x-show="!isSearchingCustomer && customerResults.length > 0 && hasGlobalCustomerHint()"
-                                                x-cloak
-                                                x-on:click.stop="openGlobalCustomerModal()"
-                                                class="cursor-pointer border-t bg-gray-50 px-2 py-1.5 text-left hover:bg-gray-100">
-                                                <div class="flex items-center justify-between gap-2">
-                                                    <span class="truncate text-[10px] text-gray-600">
-                                                        Toàn hệ thống:
-                                                        <b
-                                                            x-text="(globalCustomerHint?.totals?.customer_count || 0) + ' khách'"></b>
-                                                        ·
-                                                        <b
-                                                            x-text="(globalCustomerHint?.totals?.shop_count || 0) + ' shop'"></b>
-                                                        ·
-                                                        <b
-                                                            x-text="(globalCustomerHint?.totals?.order_count || 0) + ' đơn'"></b>
-                                                    </span>
-                                                    <span
-                                                        class="flex-shrink-0 text-[10px] font-semibold text-cyan-700">Xem
-                                                        →</span>
-                                                </div>
+                                                <!-- Trúng nhiều người → chỉ đếm, liệt kê ra là mớ chữ không ai đọc -->
+                                                <template x-if="globalCustomerHintCustomers().length > 1">
+                                                    <div>
+                                                        <div class="pos-gc-hint__name">
+                                                            <span
+                                                                x-text="globalCustomerHintCustomers().length + (globalCustomerHint?.truncated ? '+' : '')"></span>
+                                                            khách khớp
+                                                        </div>
+                                                        <div class="pos-gc-hint__meta">
+                                                            <b
+                                                                x-text="(globalCustomerHint?.totals?.shop_count || 0) + ' shop'"></b>
+                                                            ·
+                                                            <b
+                                                                x-text="(globalCustomerHint?.totals?.order_count || 0) + ' đơn'"></b>
+                                                            ·
+                                                            <b
+                                                                x-text="formatPrice(globalCustomerHint?.totals?.total_spent || 0)"></b>
+                                                        </div>
+                                                    </div>
+                                                </template>
+
+                                                <button type="button" class="pos-gc-hint__btn"
+                                                    x-on:click.stop="openGlobalCustomerLookup()">
+                                                    Xem lịch sử toàn quốc →
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
@@ -5492,10 +5167,12 @@ if (
                                 ?>
 
                                 <!--
-                                    Hai nút này TRƯỚC ĐÂY mở hai modal riêng, tự dựng bảng, tự
-                                    gọi API. Nay dùng lại đúng hai trang đã có: Đơn hàng và Sổ
-                                    chăm sóc khách hàng — chúng đã có lọc theo cột, lọc theo
-                                    ngày, xuất Excel và xem lại bill. Bớt hai màn phải nuôi.
+                                    Ba nút này mở TRANG CÓ SẴN, không dựng màn riêng — các trang
+                                    đó đã có lọc theo cột, lọc theo ngày, xuất Excel, xem lại bill.
+
+                                    Tên nút nói rõ PHẠM VI, vì đó mới là thứ hay nhầm:
+                                      • "tại shop này"  → chỉ khách của shop đang đứng
+                                      • "toàn quốc"     → cả hệ thống, GỒM CẢ shop này
                                 -->
                                 <div class="pos-compact-customer__actions pos-compact-customer__actions--inline">
                                     <button type="button"
@@ -5506,21 +5183,22 @@ if (
                                         LUÔN mở được, không phụ thuộc đã chọn khách hay chưa.
                                         Có SĐT thì lọc sẵn theo khách đó; chưa có thì mở nguyên
                                         sổ chăm sóc khách hàng — vẫn tra được bằng tay ngay
-                                        trong đó. Khoá nút lại chỉ để bắt nhân viên đi chọn
-                                        khách trước là thêm một bước không cần thiết.
+                                        trong đó.
                                     -->
                                     <button type="button" class="pos-compact-menu__btn pos-compact-customer-action"
                                         x-on:click="openCustomerCareScreen()" :title="hasIdentifiedCustomer()
-                                            ? 'Xem lịch sử mua của khách đang chọn'
-                                            : 'Mở sổ chăm sóc khách hàng'">Lịch sử khách mua</button>
+                                            ? 'Lịch sử mua của khách đang chọn — chỉ tại shop này'
+                                            : 'Mở sổ chăm sóc khách hàng của shop này'">Lịch sử khách tại
+                                        shop</button>
                                     <!--
-                                        Doanh thu là thứ nhân viên liếc mấy lần một ca. Đường cũ
-                                        là Menu → Tổng quan → Tổng quan: ba lần bấm cho một câu
-                                        hỏi hỏi suốt ngày. Ô lưới này vốn đã chia sẵn 3 cột.
+                                        Thay chỗ nút "Xem doanh thu" cũ. Doanh thu vẫn vào được
+                                        bằng Menu → Tổng quan; còn tra khách xuyên shop thì trước
+                                        đó không có đường nào ngoài việc gõ đúng số vào ô tìm.
                                     -->
                                     <button type="button" class="pos-compact-menu__btn pos-compact-customer-action"
-                                        x-on:click="openRevenueScreen()"
-                                        title="Xem doanh thu, tiền mặt và phiếu chi trong ngày">Xem doanh thu</button>
+                                        x-on:click="openGlobalCustomerLookup()"
+                                        title="Tra lịch sử mua của khách trên toàn hệ thống, gồm cả shop này">Lịch sử
+                                        toàn quốc</button>
                                 </div>
                             </div>
 
@@ -6327,281 +6005,6 @@ if (
                     :class="(customerPhoneError || isValidatingPhone || (!!existingCustomerMatch && !isEditingCustomer) || !newCustomer.phone || !newCustomer.name) ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
                     class="px-7 py-3 rounded-lg text-sm font-medium text-white w-36"
                     x-text="isEditingCustomer ? 'Lưu cập nhật' : 'Lưu và chọn'"></button>
-            </div>
-        </div>
-    </div>
-
-    <!--
-        ═══════════════════════════════════════════════════════════════════════
-        LỊCH SỬ MUA TOÀN HỆ THỐNG
-        ═══════════════════════════════════════════════════════════════════════
-
-        Mở khi tra ra khách trong danh bạ toàn hệ thống (gõ tên hoặc vài số cuối).
-
-        BẢNG DÙNG LẠI pos-smart-grid — đúng component của trang tiện ích (Sổ kho
-        theo mặt hàng): kéo giãn cột, lọc từng cột, bấm đầu cột để sắp xếp.
-        Không dựng lại một bảng riêng cho modal này.
-
-        CSS của smart-grid vốn khoá trong body.pos-ui-v2 (pos-ui-system.css) mà
-        màn bán hàng không nạp file đó, nên phần nhìn được chép lại và khoá vào
-        .pos-gc-grid — xem khối CSS .pos-gc-* phía trên.
-
-        Bố cục: rail SHOP bên trái, hai bảng xếp dọc bên phải.
-          MUA Ở ĐÂU  →  Ở ĐÓ MUA NHỮNG ĐƠN NÀO  →  ĐƠN NÀY GỒM GÌ
-    -->
-    <div x-show="showGlobalCustomerModal" class="fixed inset-0 z-50 flex items-center justify-center p-3" x-cloak>
-        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeGlobalCustomerModal()"></div>
-        <div class="pos-gc-shell relative flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-
-            <!-- Đầu modal: khách là ai, tổng quan mua bao nhiêu -->
-            <div class="pos-gc-head">
-                <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <h2 class="pos-gc-head__name" x-text="activeGlobalCustomer()?.name || 'Khách hàng'"></h2>
-                        <span class="pos-gc-chip" x-text="activeGlobalCustomer()?.phone || ''"></span>
-                    </div>
-                    <p class="pos-gc-head__meta">
-                        Đã mua tại
-                        <b x-text="activeGlobalCustomer()?.shop_count || 0"></b> shop ·
-                        <b x-text="activeGlobalCustomer()?.order_count || 0"></b> đơn ·
-                        tổng <b x-text="formatPrice(activeGlobalCustomer()?.total_spent || 0)"></b>
-                        <span x-show="activeGlobalCustomer()?.last_purchased_at">
-                            · gần nhất
-                            <b x-text="formatGlobalCustomerDate(activeGlobalCustomer()?.last_purchased_at)"></b>
-                        </span>
-                    </p>
-                    <p class="pos-gc-head__hint">
-                        Kéo mép cột để giãn · gõ vào ô dưới tên cột để lọc · bấm tên cột để sắp xếp.
-                    </p>
-                </div>
-
-                <div class="flex flex-shrink-0 items-center gap-2">
-                    <button type="button" x-on:click="syncGlobalCustomerAndSell()" :disabled="isSyncingGlobalCustomer"
-                        class="pos-gc-btn pos-gc-btn--primary"
-                        x-text="isSyncingGlobalCustomer ? 'Đang tạo...' : 'Bán tiếp cho khách này'"></button>
-                    <button type="button" x-on:click="closeGlobalCustomerModal()" class="pos-gc-btn pos-gc-btn--icon"
-                        title="Đóng">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                            stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </button>
-                </div>
-            </div>
-
-            <!--
-                DẢI CHỌN KHÁCH — chỉ hiện khi gõ trúng nhiều người.
-
-                Gõ "9255" hay "khanh" có thể ra ba khách khác nhau. Làm thành cột
-                thứ tư thì modal có bốn cột cho một việc chỉ thỉnh thoảng xảy ra;
-                làm dải ngang thì lúc trúng một khách nó biến mất hẳn.
-            -->
-            <div x-show="globalCustomerHintCustomers().length > 1" x-cloak class="pos-gc-people">
-                <span class="pos-gc-people__label">
-                    Có <span x-text="globalCustomerHintCustomers().length"></span> khách khớp
-                </span>
-                <template x-for="person in globalCustomerHintCustomers()" :key="person.phone">
-                    <button type="button" x-on:click="selectGlobalCustomerPerson(person.phone)"
-                        :class="activeGlobalCustomer()?.phone === person.phone ? 'is-active' : ''"
-                        class="pos-gc-people__item">
-                        <span x-text="person.name || 'Chưa có tên'"></span>
-                        <span class="pos-gc-people__phone" x-text="person.phone"></span>
-                    </button>
-                </template>
-
-                <!--
-                    Gõ một chữ trong tên có thể trúng hàng nghìn khách. Liệt kê
-                    hết thì vô dụng mà còn chậm, nên chỉ lấy một nhúm và nói
-                    thẳng là còn nữa — việc cần làm là gõ thêm, không phải cuộn.
-                -->
-                <span x-show="globalCustomerHint?.truncated" class="pos-gc-people__more">
-                    còn nữa — gõ thêm cho gọn
-                </span>
-            </div>
-
-            <div class="flex min-h-0 flex-1">
-
-                <!-- ═══ CỘT TRÁI — MUA Ở ĐÂU ═══ -->
-                <div class="pos-gc-rail">
-                    <div class="pos-gc-section-head">
-                        <span>Shop đã mua</span>
-                        <span class="pos-gc-section-head__count"
-                            x-text="activeGlobalCustomerShops().length + ' shop'"></span>
-                        <span class="pos-table-tools" data-table-id="pos-gc-grid-shops"></span>
-                    </div>
-
-                    <!--
-                        KHÁCH MUA Ở NHIỀU SHOP.
-
-                        Bấm từng shop rồi tự ghép dòng thời gian trong đầu là bắt
-                        người làm việc của máy. Dòng này gộp hết đơn của mọi shop
-                        vào một bảng, sắp theo ngày — trả lời thẳng "lần gần nhất
-                        khách mua gì, ở đâu".
-                    -->
-                    <button type="button" x-on:click="selectGlobalCustomerShop(0)"
-                        :class="globalCustomerActiveBlogId === 0 ? 'is-active' : ''" class="pos-gc-allshops">
-                        <span>Tất cả shop</span>
-                        <span class="pos-gc-allshops__count"
-                            x-text="(activeGlobalCustomer()?.order_count || 0) + ' đơn'"></span>
-                    </button>
-
-                    <div class="pos-gc-grid pos-smart-grid-wrap min-h-0 flex-1 overflow-auto">
-                        <table id="pos-gc-grid-shops" class="pos-smart-grid" data-pos-smart-grid
-                            data-smart-grid-stt="false">
-                            <thead>
-                                <tr>
-                                    <th data-label="Shop" style="width: 150px;">Shop</th>
-                                    <th data-label="Đơn" data-type="number" style="width: 56px;">Đơn</th>
-                                    <th data-label="Tiền" data-type="money" style="width: 100px;">Tiền</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <template x-for="shop in activeGlobalCustomerShops()" :key="shop.blog_id">
-                                    <tr x-on:click="selectGlobalCustomerShop(shop.blog_id)"
-                                        :class="globalCustomerActiveBlogId === shop.blog_id ? 'is-selected' : ''"
-                                        class="pos-gc-row">
-                                        <td>
-                                            <span x-text="shop.shop_name"></span>
-                                            <!--
-                                                Gọi tên shop đang đứng. Danh sách gồm cả shop mình,
-                                                không đánh dấu thì tưởng đang xem shop khác.
-                                            -->
-                                            <span x-show="shop.is_current_shop" class="pos-gc-tag">shop này</span>
-                                        </td>
-                                        <td class="pos-gc-num" x-text="shop.order_count"></td>
-                                        <td class="pos-gc-num" x-text="formatPrice(shop.total_spent)"></td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- ═══ CỘT PHẢI — HAI BẢNG XẾP DỌC ═══ -->
-                <div class="flex min-w-0 flex-1 flex-col">
-
-                    <!-- Ở SHOP ĐÓ MUA NHỮNG ĐƠN NÀO -->
-                    <div class="flex min-h-0 flex-1 flex-col">
-                        <div class="pos-gc-section-head">
-                            <span
-                                x-text="globalCustomerActiveBlogId === 0 ? 'Tất cả shop' : (activeGlobalCustomerShop()?.shop_name || 'Chọn một shop bên trái')"></span>
-                            <span class="pos-gc-section-head__count"
-                                x-text="globalCustomerShopOrders.length ? globalCustomerShopOrders.length + ' đơn' : ''"></span>
-                            <span class="pos-table-tools" data-table-id="pos-gc-grid-orders"></span>
-                        </div>
-                        <div class="pos-gc-grid pos-smart-grid-wrap min-h-0 flex-1 overflow-auto">
-                            <table id="pos-gc-grid-orders" class="pos-smart-grid" data-pos-smart-grid
-                            data-smart-grid-stt="false">
-                                <thead>
-                                    <tr>
-                                        <!--
-                                            Cột Shop LUÔN có mặt, kể cả khi đang xem một shop.
-                                            Hiện có điều kiện thì bảng đổi số cột giữa chừng —
-                                            kéo giãn cột và lọc theo cột đều rối theo. Thừa một
-                                            cột hẹp rẻ hơn nhiều.
-                                        -->
-                                        <th data-label="Shop" style="width: 140px;">Shop</th>
-                                        <th data-label="Số phiếu" style="width: 140px;">Số phiếu</th>
-                                        <th data-label="Ngày" data-type="date" style="width: 125px;">Ngày</th>
-                                        <th data-label="SL MH" data-type="number" style="width: 62px;">SL MH</th>
-                                        <th data-label="Mã hàng đã mua">Mã hàng đã mua</th>
-                                        <th data-label="Thành tiền" data-type="money" style="width: 110px;">Thành tiền
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr x-show="isLoadingGlobalCustomerOrders">
-                                        <td colspan="6" class="pos-gc-empty">Đang tải đơn...</td>
-                                    </tr>
-                                    <tr x-show="!isLoadingGlobalCustomerOrders && globalCustomerShopOrders.length === 0">
-                                        <td colspan="6" class="pos-gc-empty">Chưa có đơn nào để hiện.</td>
-                                    </tr>
-                                    <template x-for="order in globalCustomerShopOrders" :key="order.id">
-                                        <tr x-on:click="openGlobalCustomerOrder(order)"
-                                            :class="globalCustomerOrderDetail?.local_ledger_id === order.local_ledger_id ? 'is-selected' : ''"
-                                            class="pos-gc-row">
-                                            <td x-text="order.shop_name"></td>
-                                            <td x-text="order.code || ('#' + order.local_ledger_id)"></td>
-                                            <td x-text="formatGlobalCustomerDate(order.purchased_at)"></td>
-                                            <td class="pos-gc-num" x-text="order.item_count"></td>
-                                            <!--
-                                                Vài mã hàng ngay trên dòng đơn: câu hỏi hay gặp nhất ở
-                                                quầy là "lần trước khách lấy sữa gì" — trả lời được mà
-                                                không phải mở đơn. Cũng là thứ để lọc theo cột.
-                                            -->
-                                            <td
-                                                x-text="(order.items || []).map(i => (i.name || i.sku) + ' ×' + (i.qty || 0)).join(' · ')">
-                                            </td>
-                                            <td class="pos-gc-num" x-text="formatPrice(order.total)"></td>
-                                        </tr>
-                                    </template>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <!-- ĐƠN NÀY GỒM GÌ -->
-                    <div class="pos-gc-detail">
-                        <div class="pos-gc-section-head">
-                            <span>Chi tiết đơn</span>
-                            <span class="pos-gc-section-head__count" x-show="globalCustomerOrderDetail"
-                                x-text="(globalCustomerOrderDetail?.code || '') + ' · ' + formatPrice(globalCustomerOrderDetail?.total || 0)"></span>
-                            <span class="pos-table-tools" data-table-id="pos-gc-grid-items"></span>
-                            <button type="button" x-show="globalCustomerOrderDetail"
-                                x-on:click="closeGlobalCustomerOrderDetail()"
-                                class="pos-gc-section-head__close">Đóng</button>
-                        </div>
-                        <!--
-                            Nói thẳng khi đang hiện bản chụp: số liệu vẫn dùng được để nói chuyện
-                            với khách, nhưng đừng ai lấy nó đi đối soát.
-                        -->
-                        <div x-show="globalCustomerOrderDetail?.is_snapshot" class="pos-gc-warn">
-                            Không đọc được đơn gốc ở shop nguồn — đang hiện bản chụp lúc bán.
-                        </div>
-                        <div class="pos-gc-grid pos-smart-grid-wrap min-h-0 flex-1 overflow-auto">
-                            <table id="pos-gc-grid-items" class="pos-smart-grid" data-pos-smart-grid
-                            data-smart-grid-stt="false">
-                                <thead>
-                                    <tr>
-                                        <th data-label="Mã hàng" style="width: 130px;">Mã hàng</th>
-                                        <th data-label="Tên hàng">Tên hàng</th>
-                                        <th data-label="SL" data-type="number" style="width: 62px;">SL</th>
-                                        <th data-label="ĐVT" style="width: 76px;">ĐVT</th>
-                                        <th data-label="Thành tiền" data-type="money" style="width: 110px;">Thành tiền
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr x-show="!globalCustomerOrderDetail">
-                                        <td colspan="5" class="pos-gc-empty">Bấm vào một đơn ở trên để xem khách đã mua
-                                            gì.</td>
-                                    </tr>
-                                    <tr x-show="isLoadingGlobalCustomerDetail">
-                                        <td colspan="5" class="pos-gc-empty">Đang đọc đơn từ shop nguồn...</td>
-                                    </tr>
-                                    <tr
-                                        x-show="globalCustomerOrderDetail && !isLoadingGlobalCustomerDetail && !(globalCustomerOrderDetail?.items || []).length">
-                                        <td colspan="5" class="pos-gc-empty">Đơn này không đọc được dòng hàng.</td>
-                                    </tr>
-                                    <template x-for="(item, idx) in (globalCustomerOrderDetail?.items || [])" :key="idx">
-                                        <tr :class="item.is_gift ? 'is-gift' : ''">
-                                            <td x-text="item.sku || ''"></td>
-                                            <td>
-                                                <span x-text="item.name || item.sku || ''"></span>
-                                                <span x-show="item.is_gift" class="pos-gc-tag pos-gc-tag--gift">Quà
-                                                    tặng</span>
-                                            </td>
-                                            <td class="pos-gc-num" x-text="item.qty || 0"></td>
-                                            <td x-text="item.unit || ''"></td>
-                                            <td class="pos-gc-num" x-text="formatPrice(item.amount || 0)"></td>
-                                        </tr>
-                                    </template>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
             </div>
         </div>
     </div>
@@ -11589,7 +10992,13 @@ if (
                  * 'return_create' đã có sẵn cho việc tạo — đặt trùng tên thì
                  * báo cáo sẽ đếm người xem danh sách thành người tạo phiếu.
                  */
-                'pos-return-history': 'return_list_view'
+                'pos-return-history': 'return_list_view',
+                /*
+                 * Tra khách xuyên shop. Đặt tên riêng chứ không để rơi vào
+                 * 'page_open': đây là hành vi cần đo riêng — shop có thật sự
+                 * dùng tính năng tra khách toàn quốc không.
+                 */
+                'pos-customer-lookup': 'customer_lookup_view'
             };
 
             function openModal(title, url, source) {
