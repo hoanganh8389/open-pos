@@ -28,11 +28,41 @@
  *     đang ẩn. In ảnh rồi ẩn bằng CSS là mỗi phím gõ trình duyệt vẫn tải ảnh
  *     cho toàn bộ kết quả (ảnh nằm domain khác, phần lớn trả ERR_BLOCKED).
  *
+ * ── HAI ĐIỀU KIỆN, KHÔNG PHẢI MỘT ─────────────────────────────────────────
+ *
+ * Bản đầu chỉ đo BỀ NGANG, với lý lẽ: "máy tính kéo cửa sổ hẹp lại cũng cần
+ * bản điện thoại". Nghe hợp lý, nhưng ở quầy nó sai:
+ *
+ *   Chị bán hàng kéo hẹp cửa sổ để nhìn Zalo bên cạnh → tải lại trang → phần
+ *   mềm ĐỔI MẶT thành bản điện thoại. Chị tưởng máy hỏng, gọi lên hỏi. Kéo
+ *   rộng lại vẫn phải tải lại lần nữa mới về.
+ *
+ * Người dùng máy bàn không bao giờ muốn bản điện thoại — kể cả lúc cửa sổ hẹp.
+ * Họ vẫn có chuột, vẫn rê được, vẫn bấm trúng nút 32px. Cái họ cần là bản máy
+ * bàn CO LẠI CHO VỪA, không phải một phần mềm khác.
+ *
+ * Nên nay xét HAI điều kiện:
+ *
+ *      1. Máy này có phải máy CHẠM thật không   ← điều kiện bắt buộc
+ *      2. Bề ngang bao nhiêu                     ← chỉ để chia mobile / tablet
+ *
+ * Điều kiện 1 hỏi trình duyệt bằng `pointer: coarse` / `hover: none` — tức là
+ * "thiết bị trỏ chính có phải ngón tay không". Chuột và bàn di đều trả về
+ * `fine`, nên máy bàn kéo hẹp cỡ nào cũng ở lại bản máy bàn.
+ *
+ * ── VẪN XEM THỬ ĐƯỢC TRÊN MÁY TÍNH ────────────────────────────────────────
+ *
+ *   • DevTools → bật chế độ thiết bị (Ctrl+Shift+M): Chrome giả lập luôn
+ *     `pointer: coarse`, nên nó vào đúng bản điện thoại như máy thật.
+ *   • Hoặc thêm `?shop_theme=dien_thoai_v2` vào URL — đường xem thử có sẵn,
+ *     không phụ thuộc phép đo này.
+ *
  * ── VÌ SAO KHÔNG ĐOÁN BẰNG USER-AGENT ──────────────────────────────────────
  *
- * Cách bày phụ thuộc BỀ NGANG cửa sổ, không phụ thuộc máy là máy gì. Máy tính
- * kéo cửa sổ hẹp lại cũng cần bản điện thoại — mà User-Agent thì vẫn báo là máy
- * tính, và còn để debug trên máy tính nữa.
+ * User-Agent nói máy là máy gì, không nói người dùng đang dùng bằng cái gì —
+ * mà thứ quyết định cách bày là cái thứ hai. Máy tính bảng có bàn phím rời cắm
+ * vào thì nên bày như máy bàn, dù User-Agent vẫn là tablet. Chuỗi UA cũng bị
+ * sửa, bị giả, và Chrome đang bỏ dần.
  *
  * @package tgs_pos
  *
@@ -53,7 +83,42 @@ $tgs_ux_reload = !empty($tgs_ux_reload);
         var DUNG_THEO = <?php echo wp_json_encode($tgs_ux_band); ?>;
         var TAI_LAI = <?php echo $tgs_ux_reload ? 'true' : 'false'; ?>;
 
+        /**
+         * Máy này có dùng bằng NGÓN TAY không.
+         *
+         * `pointer: coarse`  — thiết bị trỏ CHÍNH là thứ thô (ngón tay, bút).
+         *                      Chuột và bàn di trả về `fine`.
+         * `hover: none`      — không rê chuột lên để xem trước được.
+         *
+         * Cố ý hỏi `pointer`, KHÔNG hỏi `any-pointer`: laptop màn cảm ứng có cả
+         * chuột lẫn màn chạm, `any-pointer: coarse` sẽ trả true và đẩy nó sang
+         * bản điện thoại — trong khi người ta đang ngồi gõ bàn phím.
+         *
+         * Trình duyệt quá cũ không hiểu hai truy vấn này thì trả về FALSE, tức
+         * là coi như máy bàn. Đoán nhầm về phía máy bàn thì cùng lắm là chữ hơi
+         * nhỏ; đoán nhầm về phía điện thoại là đổi hẳn cách bày trước mặt khách.
+         */
+        function layMayCham() {
+            if (!window.matchMedia) { return false; }
+
+            try {
+                return window.matchMedia('(pointer: coarse)').matches
+                    || window.matchMedia('(hover: none)').matches;
+            } catch (e) {
+                return false;
+            }
+        }
+
         function khoMan() {
+            /*
+             * KHÔNG PHẢI MÁY CHẠM ⇒ LUÔN LÀ MÁY BÀN.
+             *
+             * Xét trước cả phép đo bề ngang: máy bàn kéo cửa sổ hẹp tới đâu vẫn
+             * là máy bàn. Bề ngang chỉ còn nhiệm vụ chia mobile / tablet cho
+             * đúng những máy thật sự dùng bằng ngón tay.
+             */
+            if (!layMayCham()) { return 'pc'; }
+
             var w = window.innerWidth || document.documentElement.clientWidth || 0;
 
             /*
