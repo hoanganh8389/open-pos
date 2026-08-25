@@ -1272,6 +1272,11 @@ HTML;
 
 <script>
 /* ── Invoice preview helpers (mirrors pos-layout-tailwind.php) ── */
+/* Số chữ số thập phân của đơn giá do phía Viettel cấu hình, KHÔNG cố định —
+   lấy thẳng từ nơi giữ luật để xem trước không lệch với payload gửi đi. */
+window.tgsInvoiceUnitPriceDecimals = <?php echo (int) (class_exists('TGS_Viettel_Invoice_Flow_Service')
+    ? TGS_Viettel_Invoice_Flow_Service::unit_price_decimals()
+    : 0); ?>;
 
 window.tgsFmtNum = function(n) { return (Math.round(parseFloat(n)) || 0).toLocaleString('vi-VN'); };
 window.tgsFmtInvoiceDate = function(s) {
@@ -1299,8 +1304,52 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
         var qty = parseFloat(it.quantity) || 0;
         return qty > 0 ? lineAfterDiscount(it, qty) / qty : 0;
     }
-    function lineWithoutTax(it, qty) {
-        return Math.round(lineAfterDiscount(it, qty));
+    /*
+     * ─── ĐƠN GIÁ GỬI THUẾ LÀ SỐ NGUYÊN, TIỀN HÀNG PHẢI DỰNG LẠI TỪ NÓ ───
+     *
+     * Viettel đối chiếu unitPrice × quantity == itemTotalAmountWithoutTax,
+     * lệch 1đ là trả 400 IVI_TOTAL_A_WITHOUT_TAX_AND_UP_QUAN_NOT_COMPARED.
+     * Đơn giá lại bị làm tròn về số nguyên (từ 24/08/2026), nên tiền hàng
+     * của dòng phải tính LẠI TỪ đơn giá đã làm tròn, không phải từ tiền
+     * hàng lẻ: 111.111 ÷ 24 = 4.629,625 → khai 4.630 → tiền hàng 111.120.
+     *
+     * Thành tiền (gồm thuế) giữ nguyên bằng số khách trả, phần lệch dồn hết
+     * vào tiền thuế. Dòng 0%/KCT không có chỗ dồn nên bám theo tiền hàng.
+     *
+     * Giống hệt TGS_Viettel_Invoice_Flow_Service::api_line_amounts() — xem
+     * chú thích ở đó. Hai bên lệch nhau là xem trước một đằng, gửi đi một nẻo.
+     */
+    function apiUnitPrice(v, lamTronLen) {
+        var p = Math.pow(10, window.tgsInvoiceUnitPriceDecimals || 0);
+        var x = Math.max(0, parseFloat(v) || 0) * p;
+        // round() ở mức 6 chữ số trước khi ceil: phần lẻ nhị phân không được
+        // đẩy một đơn giá vốn đã chẵn lên thêm một đồng.
+        return (lamTronLen ? Math.ceil(Math.round(x * 1e6) / 1e6) : Math.round(x)) / p;
+    }
+    /* Số lượng lẻ (hoàn 1 hộp của dòng bán theo Vỉ_4 → 0,25 vỉ) làm tích đơn giá
+       × số lượng ra số lẻ, mà tiền hàng phải tròn đồng. Nhích đơn giá tới giá
+       trị gần nhất cho tích tròn — giống nan_don_gia_cho_tron_dong() bên PHP. */
+    function nanGia(price, qty, uuTienLen) {
+        var tich = price * qty;
+        if (!(qty > 0) || Math.abs(tich - Math.round(tich)) < 1e-6) return price;
+        var f = Math.pow(10, window.tgsInvoiceUnitPriceDecimals || 0), n0 = Math.round(price * f);
+        for (var i = 1; i <= 200; i++) {
+            var ung = uuTienLen ? [n0 + i] : [n0 + i, n0 - i];
+            for (var k = 0; k < ung.length; k++) {
+                if (ung[k] < 0) continue;
+                var thu = ung[k] * qty / f;
+                if (Math.abs(thu - Math.round(thu)) < 1e-6) return ung[k] / f;
+            }
+        }
+        return price;
+    }
+    function apiLineAmounts(qty, rawPrice, paidWithTax, taxPct) {
+        var q = Math.max(0, qty), coThue = parseFloat(taxPct) > 0;
+        var price = nanGia(apiUnitPrice(rawPrice, !coThue), q, !coThue);
+        var lw = Math.max(0, Math.round(price * q));
+        if (!coThue) return { price: price, without: lw, withTax: lw, tax: 0 };
+        var lwt = Math.max(Math.max(0, Math.round(paidWithTax)), lw);
+        return { price: price, without: lw, withTax: lwt, tax: lwt - lw };
     }
     function lineWithTax(it, qty, taxPct) {
         /*
@@ -1338,8 +1387,9 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
     var sw = 0, st = 0, swt = 0, breakdownMap = {};
     var lines = sorted.map(function(it, idx) {
         var parsedTax = parseFloat(it.tax_percent), taxMissing = it.tax_percent === null || it.tax_percent === '' || isNaN(parsedTax);
-        var qty = parseFloat(it.quantity) || 0, up = unitPrice(it), tp = taxMissing ? null : parsedTax;
-        var lw = lineWithoutTax(it, qty), lwt = lineWithTax(it, qty, taxMissing ? 0 : tp), ta = Math.max(0, lwt - lw);
+        var qty = parseFloat(it.quantity) || 0, tp = taxMissing ? null : parsedTax;
+        var amt = apiLineAmounts(qty, unitPrice(it), lineWithTax(it, qty, taxMissing ? 0 : tp), taxMissing ? 0 : tp);
+        var up = amt.price, lw = amt.without, lwt = amt.withTax, ta = amt.tax;
         sw += lw; st += ta; swt += lwt;
         var bk = taxMissing ? 'missing' : String(tp);
         if (!breakdownMap[bk]) { breakdownMap[bk] = { taxPct: tp, taxableAmount: 0, taxAmount: 0 }; }
