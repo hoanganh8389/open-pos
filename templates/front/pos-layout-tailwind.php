@@ -1964,6 +1964,18 @@ if (
        .pos-gc-grid. Sửa bên pos-ui-system.css thì nhớ ngó lại chỗ này.
        ═════════════════════════════════════════════════════════════════════ */
 
+    /*
+     * Khung modal. Không dùng max-w-6xl (1152px) nữa: rail shop đã ăn ~330px,
+     * còn lại không đủ cho bảng đơn 6 cột nên cột nào cũng bị bóp và bảng phải
+     * cuộn ngang. Lấy gần hết bề ngang màn hình, chặn trên để trên màn siêu
+     * rộng không kéo thành một dải dài đọc mỏi mắt.
+     */
+    .pos-gc-shell {
+        width: 96vw;
+        max-width: 1680px;
+        height: 88vh;
+    }
+
     .pos-gc-head {
         display: flex;
         flex-shrink: 0;
@@ -2119,6 +2131,35 @@ if (
         color: #6B7280;
     }
 
+    /*
+     * Nút "Đặt lại cột" do pos-smart-grid.js tự chèn vào .pos-table-tools.
+     * Cần vì bề rộng cột lưu trong localStorage — kéo hỏng một lần là lần sau
+     * mở lại vẫn hỏng, không có nút này thì không có đường thoát.
+     */
+    .pos-gc-section-head .pos-table-tools {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .pos-gc-section-head .pos-grid-reset-btn {
+        border: 1px solid #CBD5E1;
+        border-radius: 6px;
+        background: #fff;
+        padding: 2px 8px;
+        color: #475569;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: none;
+        letter-spacing: 0;
+        cursor: pointer;
+    }
+
+    .pos-gc-section-head .pos-grid-reset-btn:hover {
+        border-color: var(--pos-c-primary, #2563EB);
+        color: var(--pos-c-primary, #2563EB);
+        background: #EFF6FF;
+    }
+
     .pos-gc-section-head__close {
         border: 0;
         background: transparent;
@@ -2137,7 +2178,7 @@ if (
         display: flex;
         flex-direction: column;
         flex-shrink: 0;
-        width: 310px;
+        width: 330px;
         border-right: 2px solid #D9E0E9;
         background: #FCFDFE;
     }
@@ -6321,7 +6362,7 @@ if (
     -->
     <div x-show="showGlobalCustomerModal" class="fixed inset-0 z-50 flex items-center justify-center p-3" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeGlobalCustomerModal()"></div>
-        <div class="relative flex h-[85vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div class="pos-gc-shell relative flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
 
             <!-- Đầu modal: khách là ai, tổng quan mua bao nhiêu -->
             <div class="pos-gc-head">
@@ -6398,6 +6439,7 @@ if (
                         <span>Shop đã mua</span>
                         <span class="pos-gc-section-head__count"
                             x-text="activeGlobalCustomerShops().length + ' shop'"></span>
+                        <span class="pos-table-tools" data-table-id="pos-gc-grid-shops"></span>
                     </div>
 
                     <!--
@@ -6416,7 +6458,7 @@ if (
                     </button>
 
                     <div class="pos-gc-grid pos-smart-grid-wrap min-h-0 flex-1 overflow-auto">
-                        <table class="pos-smart-grid" data-pos-smart-grid
+                        <table id="pos-gc-grid-shops" class="pos-smart-grid" data-pos-smart-grid
                             data-smart-grid-stt="false">
                             <thead>
                                 <tr>
@@ -6457,9 +6499,10 @@ if (
                                 x-text="globalCustomerActiveBlogId === 0 ? 'Tất cả shop' : (activeGlobalCustomerShop()?.shop_name || 'Chọn một shop bên trái')"></span>
                             <span class="pos-gc-section-head__count"
                                 x-text="globalCustomerShopOrders.length ? globalCustomerShopOrders.length + ' đơn' : ''"></span>
+                            <span class="pos-table-tools" data-table-id="pos-gc-grid-orders"></span>
                         </div>
                         <div class="pos-gc-grid pos-smart-grid-wrap min-h-0 flex-1 overflow-auto">
-                            <table class="pos-smart-grid" data-pos-smart-grid
+                            <table id="pos-gc-grid-orders" class="pos-smart-grid" data-pos-smart-grid
                             data-smart-grid-stt="false">
                                 <thead>
                                     <tr>
@@ -6515,6 +6558,7 @@ if (
                             <span>Chi tiết đơn</span>
                             <span class="pos-gc-section-head__count" x-show="globalCustomerOrderDetail"
                                 x-text="(globalCustomerOrderDetail?.code || '') + ' · ' + formatPrice(globalCustomerOrderDetail?.total || 0)"></span>
+                            <span class="pos-table-tools" data-table-id="pos-gc-grid-items"></span>
                             <button type="button" x-show="globalCustomerOrderDetail"
                                 x-on:click="closeGlobalCustomerOrderDetail()"
                                 class="pos-gc-section-head__close">Đóng</button>
@@ -6527,7 +6571,7 @@ if (
                             Không đọc được đơn gốc ở shop nguồn — đang hiện bản chụp lúc bán.
                         </div>
                         <div class="pos-gc-grid pos-smart-grid-wrap min-h-0 flex-1 overflow-auto">
-                            <table class="pos-smart-grid" data-pos-smart-grid
+                            <table id="pos-gc-grid-items" class="pos-smart-grid" data-pos-smart-grid
                             data-smart-grid-stt="false">
                                 <thead>
                                     <tr>
