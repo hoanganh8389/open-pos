@@ -1479,6 +1479,20 @@ window.posPaymentMethods = {
       message: '',
     };
 
+    /*
+     * ─── PHÁT HÀNH XONG → TỰ GỬI HOÁ ĐƠN VÀO EMAIL KHÁCH ────────────────
+     *
+     * Gọi TRƯỚC printAllBillsAfterTax() nhưng KHÔNG await: việc in bill là
+     * thứ khách đang đứng chờ, không được để nó xếp hàng sau một lượt gọi
+     * mạng. Gửi thư chạy nền, xong thì bắn thông báo.
+     *
+     * Chỉ gửi khi phát hành THÀNH CÔNG — hoá đơn lỗi thì chưa có file PDF nào
+     * để đính kèm, gửi đi là gửi một cái vỏ rỗng.
+     */
+    if (!sendError) {
+      this._sendInvoiceEmailAfterTax(saleLedgerId);
+    }
+
     // In ngay, kể cả khi gửi thuế lỗi — bill là thứ khách cầm về
     await this.printAllBillsAfterTax();
 
@@ -1494,6 +1508,80 @@ window.posPaymentMethods = {
       };
       this.showToast('error', sendError + ' Bill đã in, gửi lại sau ở nút "Gửi lên thuế".');
     }
+  },
+
+  /**
+   * Gửi PDF hoá đơn vào email khách, ngay sau khi phát hành thuế thành công.
+   *
+   * Dùng LẠI đúng endpoint mà nút "Gửi email" ở trang Danh sách gửi thuế đang
+   * dùng (`tgs_viettel_pos_send_invoice_email`) — nó đã lo tải file từ Viettel,
+   * dựng nội dung thư và đính kèm. Không dựng đường gửi thứ hai: hai đường là
+   * hai mẫu thư, rồi đến lúc lệch thì không ai biết khách nhận được cái nào.
+   *
+   * ── KHÔNG CÓ EMAIL THÌ IM LẶNG BỎ QUA ────────────────────────────────────
+   *
+   * Khách lẻ không xuất hoá đơn theo mã số thuế thì ô Email trống, và đó là
+   * chuyện bình thường nhất ở quầy. Bắn báo lỗi mỗi đơn như vậy là dạy nhân
+   * viên bỏ qua mọi thông báo.
+   *
+   * Bộ kiểm taxBuyerRequirementError() đã bắt buộc điền email cho mã cá nhân
+   * từ trước khi tới được đây, nên trống ở đây nghĩa là đơn không cần gửi.
+   *
+   * ── CHẠY NỀN, KHÔNG CHẶN ────────────────────────────────────────────────
+   *
+   * Không `await` ở nơi gọi. Gửi thư mất vài giây (tải PDF từ Viettel rồi mới
+   * gửi), mà lúc đó khách đang đứng chờ bill. Thư gửi được hay không cũng
+   * không đổi việc phải in bill.
+   */
+  _sendInvoiceEmailAfterTax(saleLedgerId) {
+    const email = String(
+      this.viettelItemReview?.customerForm?.email || '',
+    ).trim();
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return;
+    }
+
+    const cfg = window.posTailwindConfig || {};
+    const body = new FormData();
+    body.append('action', 'tgs_viettel_pos_send_invoice_email');
+    body.append('sale_ledger_id', String(saleLedgerId));
+    body.append('to_email', email);
+    body.append('nonce', cfg.nonce || '');
+    /*
+     * blog_id: máy chủ dùng nó để nhảy đúng site trong multisite trước khi tra
+     * bảng hoá đơn (bootstrap_requested_blog_context). Thiếu thì tra nhầm site
+     * và báo "không tìm thấy hoá đơn".
+     */
+    body.append('blog_id', String(cfg.blogId || cfg.blog_id || ''));
+
+    fetch(cfg.ajaxUrl || '/wp-admin/admin-ajax.php', { method: 'POST', body })
+      .then((res) => res.json())
+      .then((json) => {
+        if (json?.success) {
+          this.showToast('success', 'Đã gửi hoá đơn tới ' + email);
+          return;
+        }
+        /*
+         * Báo rõ ràng khi hỏng, KHÔNG nuốt lỗi.
+         *
+         * Đây là việc chạy ngầm — không báo thì nhân viên đinh ninh khách đã
+         * nhận được, tới lúc khách gọi hỏi thì đơn đã xong từ lâu.
+         */
+        this.showToast(
+          'warning',
+          'Hoá đơn đã phát hành nhưng CHƯA gửi được email: '
+            + (json?.data?.message || 'lỗi không rõ')
+            + '. Gửi lại ở màn Danh sách gửi thuế.',
+        );
+      })
+      .catch(() => {
+        this.showToast(
+          'warning',
+          'Hoá đơn đã phát hành nhưng CHƯA gửi được email tới ' + email
+            + '. Gửi lại ở màn Danh sách gửi thuế.',
+        );
+      });
   },
 
   /**

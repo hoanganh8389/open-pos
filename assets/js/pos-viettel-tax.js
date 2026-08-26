@@ -1362,7 +1362,17 @@ function initViettelTaxPage() {
       const saleLedgerId = Number(item?.sale_ledger_id || 0);
       if (!saleLedgerId) return;
 
-      const defaultEmail = 'thuy.nguyenvan2000hn@gmail.com';
+      /*
+       * Mặc định lấy email của CHÍNH KHÁCH trên phiếu.
+       *
+       * Bản trước gán cứng một địa chỉ Gmail cá nhân. Nhân viên ở 70 shop bấm
+       * OK theo phản xạ là hoá đơn của khách bay vào hộp thư người đó — mà
+       * màn hình vẫn báo gửi thành công.
+       *
+       * Không có email lưu sẵn thì để TRỐNG, buộc nhân viên phải gõ. Trống thì
+       * họ dừng lại nghĩ; điền sẵn một địa chỉ lạ thì họ bấm qua.
+       */
+      const defaultEmail = String(item?.customer_email || item?.email || '').trim();
       const targetEmail = prompt('Bạn muốn gửi hóa đơn vào email nào?', defaultEmail);
       if (targetEmail === null) return;
       const email = String(targetEmail || '').trim();

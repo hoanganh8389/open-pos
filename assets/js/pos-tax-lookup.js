@@ -125,6 +125,21 @@ window.posTaxLookupMethods = {
     const email = String(form.email || "").trim();
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
+    /*
+     * ── ĐỊA CHỈ: BẮT BUỘC VỚI MỌI LOẠI MÃ ──────────────────────────────
+     *
+     * Trước chỉ đòi với mã doanh nghiệp. Nay đòi cả mã cá nhân: đã xuất hoá
+     * đơn theo mã số thuế thì dòng "Địa chỉ" trên hoá đơn không được để trống,
+     * dù người mua là tổ chức hay cá nhân.
+     *
+     * Xét TRƯỚC nhánh email để người bán nhận đúng một việc phải làm mỗi lần —
+     * báo thiếu email trước rồi lần sau lại báo thiếu địa chỉ là bắt họ quay
+     * lại hai lượt.
+     */
+    if (!String(form.address || "").trim()) {
+      return "Đã nhập mã số thuế — phải nhập Địa chỉ để ghi lên hoá đơn.";
+    }
+
     // ── Cá nhân: email là đường giao hoá đơn duy nhất ──────────────────
     if (digits.length === 12) {
       if (!email) {
@@ -134,11 +149,6 @@ window.posTaxLookupMethods = {
         return "Email chưa đúng định dạng — hoá đơn sẽ không gửi tới được khách.";
       }
       return "";
-    }
-
-    // ── Doanh nghiệp / chi nhánh: địa chỉ là bắt buộc trên hoá đơn ─────
-    if (!String(form.address || "").trim()) {
-      return "Mã số thuế doanh nghiệp — phải nhập Địa chỉ để ghi lên hoá đơn.";
     }
 
     /*
