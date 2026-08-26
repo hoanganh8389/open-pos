@@ -558,8 +558,11 @@ window.posBarcodeMethods = {
     if (!barcode) return;
     this.isProcessingScannedBarcode = true;
     try {
-      this.markPendingScan(barcode);
-      this.keyword = String(barcode).trim();
+      // Một số đầu đọc gắn CR/LF hoặc ký tự điều khiển vào cuối mã. Chúng không
+      // nhìn thấy trong input nhưng làm so khớp barcode đầy đủ thất bại.
+      this.keyword = String(barcode).replace(/[\u0000-\u001f\u007f]/g, "").trim();
+      if (!this.keyword) return;
+      this.markPendingScan(this.keyword);
       const barcodeInput = Array.from(
         document.querySelectorAll("#barcode-search-input"),
       ).find((input) => input && input.offsetParent !== null);
@@ -568,9 +571,38 @@ window.posBarcodeMethods = {
         barcodeInput.focus({ preventScroll: true });
       }
 
-      // Thử mã lô/HSD trước; nếu không phải mã lô, processBarcodeInput tự rơi
-      // về searchProducts — đúng luồng nhập tay có local + fallback server.
-      await this.processBarcodeInput(this.keyword);
+      /*
+       * ƯU TIÊN RAM TRƯỚC MẠNG.
+       *
+       * Barcode sản phẩm thường đã nằm trong allProducts, nên không cần chờ
+       * request kiểm tra mã lô. Chỉ khi RAM hoàn toàn không có kết quả mới hỏi
+       * server; nhánh đó vẫn giữ đủ mã lô/HSD và sản phẩm global mới tạo.
+       */
+      let hasLocalMatch = false;
+      const localSearch = window.posProductSimpleSearch;
+      if (localSearch) {
+        if (!localSearch.isReady()) {
+          this.isResolvingSearch = true;
+          await localSearch.loadAllProducts();
+        }
+        if (localSearch.isReady()) {
+          // Probe nhẹ, dừng ngay khi gặp mã; không sort/render cả danh sách hai lần.
+          const compactCode = localSearch.deburrText(this.keyword).replace(/\s+/g, "");
+          hasLocalMatch = localSearch.allProducts.some((product) => {
+            const sku = product._sSku ?? localSearch.deburrText(product.sku);
+            const barcode = product._sBarcode ?? localSearch.deburrText(product.barcode_main);
+            return sku.includes(compactCode) || barcode.includes(compactCode);
+          });
+        }
+      }
+
+      if (hasLocalMatch) {
+        await this.addFirstLocalMatchToCart(this.keyword);
+      } else {
+        // Không có trong RAM: kiểm tra mã lô/HSD; nếu không phải mã lô thì hàm
+        // này tự fallback sang tìm sản phẩm thường trên server.
+        await this.processBarcodeInput(this.keyword);
+      }
     } finally {
       this.isProcessingScannedBarcode = false;
     }
