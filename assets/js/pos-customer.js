@@ -672,7 +672,7 @@ window.posCustomerMethods = {
     formData.append("query", searchedQuery);
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
 
-    fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
+    const searchRequest = fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
       method: "POST",
       body: formData,
     })
@@ -686,8 +686,7 @@ window.posCustomerMethods = {
         this.isSearchingCustomer = false;
 
         if (!data?.success) {
-          this.searchCustomerLegacy(searchedQuery);
-          return;
+          return this.searchCustomerLegacy(searchedQuery);
         }
 
         this.customerResults = Array.isArray(data.data?.local) ? data.data.local : [];
@@ -702,8 +701,12 @@ window.posCustomerMethods = {
         this.globalCustomerHint = globalResult || null;
       })
       .catch(() => {
-        this.searchCustomerLegacy(searchedQuery);
+        return this.searchCustomerLegacy(searchedQuery);
       });
+
+    // Enter có thể được bấm ngay sau khi gõ; giữ request để Enter chờ đúng kết quả.
+    this.customerSearchPromise = searchRequest;
+    this.customerSearchPromiseQuery = String(searchedQuery || "").trim();
   },
 
   /**
@@ -718,7 +721,7 @@ window.posCustomerMethods = {
     formData.append("query", searchedQuery);
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
 
-    fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
+    return fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
       method: "POST",
       body: formData,
     })
@@ -740,8 +743,34 @@ window.posCustomerMethods = {
       });
   },
 
-  handleCustomerSearchEnter() {
+  async handleCustomerSearchEnter() {
     const query = String(this.customerSearch || "").trim();
+
+    if (query.length < 2) {
+      return;
+    }
+
+    // Không dùng kết quả của debounce: paste rồi Enter có thể xảy ra trước 300ms.
+    // Luôn chờ một lượt tra cứu gộp local/global hoàn tất trước khi mở form mới.
+    this.isSearchingCustomer = true;
+    this.showCustomerDropdown = true;
+    this.customerResults = [];
+    if (typeof this.resetGlobalCustomerHint === "function") {
+      this.resetGlobalCustomerHint();
+    }
+    let localResults = [];
+    try {
+      localResults = await this.searchCustomerByQuery(query);
+    } catch (error) {
+      localResults = [];
+    }
+
+    if (String(this.customerSearch || "").trim() !== query) {
+      return;
+    }
+
+    this.customerResults = Array.isArray(localResults) ? localResults : [];
+    this.isSearchingCustomer = false;
 
     if (this.customerResults.length > 0) {
       this.selectCustomer(this.customerResults[0]);
