@@ -97,6 +97,8 @@ function initViettelTaxPage() {
       statDangerFlaggedCount: 0,
       statZMainCount: 0,
       message: '',
+      // Ô đang bị báo thiếu — giao diện tô đỏ đúng ô này.
+      messageField: '',
       confirmStep: false,
       sale_code: '',
       sale_date: '',
@@ -631,6 +633,7 @@ function initViettelTaxPage() {
         statDangerFlaggedCount: 0,
         statZMainCount: 0,
         message: '',
+        messageField: '',
         confirmStep: false,
         sale_code: '',
         sale_date: '',
@@ -917,7 +920,7 @@ function initViettelTaxPage() {
     },
 
     closeItemReview() {
-      this.itemReview = { ...this.itemReview, showModal: false, isLoading: false, isSaving: false, confirmStep: false, message: '' };
+      this.itemReview = { ...this.itemReview, showModal: false, isLoading: false, isSaving: false, confirmStep: false, message: '', messageField: '' };
     },
 
     async proceedItemReview() {
@@ -929,19 +932,25 @@ function initViettelTaxPage() {
        * pos-tax-lookup.js. Hai màn cùng gửi lên một cơ quan thuế thì không
        * được phép đòi hai bộ điều kiện khác nhau.
        */
-      const buyerError =
-        typeof this.taxBuyerRequirementError === 'function'
-          ? this.taxBuyerRequirementError()
-          : '';
+      const buyerCheck =
+        typeof this.taxBuyerRequirement === 'function'
+          ? this.taxBuyerRequirement()
+          : { field: '', message: '' };
 
-      if (buyerError) {
+      if (buyerCheck.message) {
         this.itemReview = {
           ...this.itemReview,
           showCustomerForm: true,
           confirmStep: false,
-          message: buyerError,
+          message: buyerCheck.message,
+          messageField: buyerCheck.field,
         };
+        this._focusTaxBuyerField(buyerCheck.field);
         return;
+      }
+
+      if (this.itemReview.messageField) {
+        this.itemReview = { ...this.itemReview, messageField: '' };
       }
 
       /*

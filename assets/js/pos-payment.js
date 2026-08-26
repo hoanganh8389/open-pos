@@ -905,6 +905,8 @@ window.posPaymentMethods = {
       statDangerFlaggedCount: 0,
       statZMainCount: 0,
       message: '',
+      // Ô đang bị báo thiếu — giao diện tô đỏ đúng ô này.
+      messageField: '',
       confirmStep: false,
       sale_code: '',
       sale_date: '',
@@ -1250,6 +1252,7 @@ window.posPaymentMethods = {
       isSaving: false,
       confirmStep: false,
       message: '',
+      messageField: '',
     };
   },
 
@@ -1315,20 +1318,31 @@ window.posPaymentMethods = {
      *
      * Mở luôn khối "Khách xuất hoá đơn" — khối đó gập được, báo thiếu mà để nó
      * gập thì nhân viên không thấy ô nào đang trống.
+     *
+     * `messageField` cho giao diện biết tô đỏ ô nào và dán câu báo ngay dưới ô
+     * đó. Khối đỏ cuối cột nằm dưới cả danh sách hàng, đơn dài phải cuộn mới
+     * thấy — một mình nó là chưa đủ.
      */
-    const buyerError =
-      typeof this.taxBuyerRequirementError === "function"
-        ? this.taxBuyerRequirementError()
-        : "";
+    const buyerCheck =
+      typeof this.taxBuyerRequirement === "function"
+        ? this.taxBuyerRequirement()
+        : { field: "", message: "" };
 
-    if (buyerError) {
+    if (buyerCheck.message) {
       this.viettelItemReview = {
         ...this.viettelItemReview,
         showCustomerForm: true,
         confirmStep: false,
-        message: buyerError,
+        message: buyerCheck.message,
+        messageField: buyerCheck.field,
       };
+      this._focusTaxBuyerField(buyerCheck.field);
       return;
+    }
+
+    // Qua được thì xoá dấu đỏ của lần bấm trước, đừng để nó dính lại.
+    if (this.viettelItemReview.messageField) {
+      this.viettelItemReview = { ...this.viettelItemReview, messageField: "" };
     }
 
     /*

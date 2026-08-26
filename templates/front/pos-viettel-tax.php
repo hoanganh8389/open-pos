@@ -294,7 +294,8 @@ HTML;
                                 </svg>
                             </button>
 
-                            <div x-show="itemReview.showCustomerForm" class="px-3 pb-3 space-y-2">
+                            <div x-show="itemReview.showCustomerForm" data-tax-buyer-form
+                                class="px-3 pb-3 space-y-2">
                                 <style>
                                 /*
                                  * Ô tra mã số thuế — khai class riêng thay vì ghép class Tailwind.
@@ -327,11 +328,13 @@ HTML;
                                 <div>
                                     <label class="block text-xs font-medium text-sky-700 mb-0.5">Mã số thuế</label>
                                     <div class="flex gap-1.5">
-                                        <input type="text" x-model="itemReview.customerForm.tax_code"
+                                        <input type="text" data-tax-field="tax_code"
+                                            x-model="itemReview.customerForm.tax_code"
                                             x-on:blur="lookupTaxCode()"
                                             x-on:keydown.enter.prevent="lookupTaxCode()"
+                                            x-on:input="clearTaxBuyerFieldError('tax_code')"
                                             placeholder="10 số · 12 số nếu là căn cước · 13 số nếu là chi nhánh"
-                                            :class="taxLookup.error ? 'is-invalid' : ''"
+                                            :class="(taxLookup.error || itemReview.messageField === 'tax_code') ? 'is-invalid' : ''"
                                             class="tax-lookup__input flex-1 min-w-0 rounded-lg px-2.5 py-1.5 text-sm bg-white">
                                         <button type="button" x-on:click="lookupTaxCode(true)"
                                             :disabled="taxLookup.loading" class="tax-lookup__btn"
@@ -341,6 +344,11 @@ HTML;
                                     <!-- Sai định dạng, hoặc mã không tồn tại -->
                                     <p x-show="taxLookup.error" x-cloak
                                         class="mt-1 mb-0 text-xs font-medium text-red-600" x-text="taxLookup.error"></p>
+
+                                    <!-- Bấm gửi mà mã sai định dạng: báo tại chỗ -->
+                                    <p x-show="itemReview.messageField === 'tax_code' && !taxLookup.error" x-cloak
+                                        class="mt-1 mb-0 text-xs font-semibold text-red-600"
+                                        x-text="itemReview.message"></p>
 
                                     <!-- Tra ra rồi: nói rõ đã lấy được đơn vị nào -->
                                     <p x-show="taxLookup.found && !taxLookup.error" x-cloak
@@ -368,10 +376,30 @@ HTML;
                                     <input type="text" x-model="itemReview.customerForm.company_name"
                                         class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
                                 </div>
+                                <!--
+                                    ĐỊA CHỈ — bắt buộc ngay khi có mã số thuế.
+
+                                    Nhãn "BẮT BUỘC" hiện ngay lúc gõ mã, không đợi bấm gửi. Cùng bộ
+                                    quy tắc với màn bán hàng — xem taxBuyerRequirement() trong
+                                    assets/js/pos-tax-lookup.js
+                                -->
                                 <div>
-                                    <label class="block text-xs font-medium text-sky-700 mb-0.5">Địa chỉ</label>
-                                    <input type="text" x-model="itemReview.customerForm.address"
-                                        class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
+                                    <label class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                        <span>Địa chỉ</span>
+                                        <span x-show="taxRequiredFields().address" x-cloak
+                                            class="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded px-1.5 py-0.5">*
+                                            BẮT BUỘC khi có mã số thuế</span>
+                                    </label>
+                                    <input type="text" data-tax-field="address"
+                                        x-model="itemReview.customerForm.address"
+                                        x-on:input="clearTaxBuyerFieldError('address')"
+                                        :class="itemReview.messageField === 'address'
+                                            ? 'border-red-500 ring-1 ring-red-400 bg-red-50'
+                                            : 'border-sky-300 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white'"
+                                        class="w-full rounded-lg border px-2.5 py-1.5 text-sm">
+                                    <p x-show="itemReview.messageField === 'address'" x-cloak
+                                        class="mt-1 mb-0 text-xs font-semibold text-red-600"
+                                        x-text="itemReview.message"></p>
                                 </div>
                                 <div class="flex gap-2">
                                     <div class="flex-1">
@@ -380,9 +408,23 @@ HTML;
                                             class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
                                     </div>
                                     <div class="flex-1">
-                                        <label class="block text-xs font-medium text-sky-700 mb-0.5">Email</label>
-                                        <input type="email" x-model="itemReview.customerForm.email"
-                                            class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
+                                        <label class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                            <span>Email</span>
+                                            <!-- Mã căn cước 12 số: email là đường duy nhất khách nhận hoá đơn -->
+                                            <span x-show="taxRequiredFields().email" x-cloak
+                                                class="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded px-1.5 py-0.5">*
+                                                BẮT BUỘC</span>
+                                        </label>
+                                        <input type="email" data-tax-field="email"
+                                            x-model="itemReview.customerForm.email"
+                                            x-on:input="clearTaxBuyerFieldError('email')"
+                                            :class="itemReview.messageField === 'email'
+                                                ? 'border-red-500 ring-1 ring-red-400 bg-red-50'
+                                                : 'border-sky-300 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white'"
+                                            class="w-full rounded-lg border px-2.5 py-1.5 text-sm">
+                                        <p x-show="itemReview.messageField === 'email'" x-cloak
+                                            class="mt-1 mb-0 text-xs font-semibold text-red-600"
+                                            x-text="itemReview.message"></p>
                                     </div>
                                 </div>
                             </div>
@@ -540,7 +582,8 @@ HTML;
                             </p>
                         </div>
 
-                        <div x-show="itemReview.message" class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2" x-text="itemReview.message"></div>
+                        <!-- Lỗi thiếu ô đã dán ngay dưới đúng ô rồi; đây chỉ lo lỗi chung. -->
+                        <div x-show="itemReview.message && !itemReview.messageField" class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2" x-text="itemReview.message"></div>
 
                     </div>
                 </template>

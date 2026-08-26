@@ -7595,7 +7595,8 @@ if (
                                         </svg>
                                     </button>
 
-                                    <div x-show="viettelItemReview.showCustomerForm" class="px-3 pb-3 space-y-2">
+                                    <div x-show="viettelItemReview.showCustomerForm" data-tax-buyer-form
+                                        class="px-3 pb-3 space-y-2">
                                         <!--
                                             MÃ SỐ THUẾ — gõ xong rời ô là tự tra tên công ty + địa chỉ.
 
@@ -7610,11 +7611,13 @@ if (
                                             <label class="block text-xs font-medium text-sky-700 mb-0.5">Mã số
                                                 thuế</label>
                                             <div class="flex gap-1.5">
-                                                <input type="text" x-model="viettelItemReview.customerForm.tax_code"
+                                                <input type="text" data-tax-field="tax_code"
+                                                    x-model="viettelItemReview.customerForm.tax_code"
                                                     x-on:blur="lookupTaxCode()"
                                                     x-on:keydown.enter.prevent="lookupTaxCode()"
+                                                    x-on:input="clearTaxBuyerFieldError('tax_code')"
                                                     placeholder="10 số · 12 số nếu là căn cước · 13 số nếu là chi nhánh"
-                                                    :class="taxLookup.error ? 'is-invalid' : ''"
+                                                    :class="(taxLookup.error || viettelItemReview.messageField === 'tax_code') ? 'is-invalid' : ''"
                                                     class="tax-lookup__input flex-1 min-w-0 rounded-lg px-2.5 py-1.5 text-sm bg-white">
                                                 <button type="button" x-on:click="lookupTaxCode(true)"
                                                     :disabled="taxLookup.loading" class="tax-lookup__btn"
@@ -7625,6 +7628,12 @@ if (
                                             <p x-show="taxLookup.error" x-cloak
                                                 class="mt-1 mb-0 text-xs font-medium text-red-600"
                                                 x-text="taxLookup.error"></p>
+
+                                            <!-- Bấm gửi mà mã sai định dạng: báo tại chỗ, không đẩy
+                                                 xuống khối đỏ cuối cột. -->
+                                            <p x-show="viettelItemReview.messageField === 'tax_code' && !taxLookup.error"
+                                                x-cloak class="mt-1 mb-0 text-xs font-semibold text-red-600"
+                                                x-text="viettelItemReview.message"></p>
 
                                             <!-- Tra ra rồi: nói rõ đã lấy được đơn vị nào -->
                                             <p x-show="taxLookup.found && !taxLookup.error" x-cloak
@@ -7654,10 +7663,33 @@ if (
                                             <input type="text" x-model="viettelItemReview.customerForm.company_name"
                                                 class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
                                         </div>
+                                        <!--
+                                            ĐỊA CHỈ — bắt buộc ngay khi có mã số thuế.
+
+                                            Nhãn "BẮT BUỘC" hiện NGAY LÚC gõ mã, trước cả khi bấm gửi:
+                                            nhân viên phải biết còn ô nào phải điền lúc đang nhìn vào
+                                            form, chứ không phải bấm Enter rồi mới đi tìm câu báo đỏ
+                                            nằm tít dưới đáy cột. Bấm gửi mà vẫn trống thì ô đỏ lên và
+                                            câu báo dán ngay dưới ô — xem taxBuyerRequirement().
+                                        -->
                                         <div>
-                                            <label class="block text-xs font-medium text-sky-700 mb-0.5">Địa chỉ</label>
-                                            <input type="text" x-model="viettelItemReview.customerForm.address"
-                                                class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
+                                            <label
+                                                class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                                <span>Địa chỉ</span>
+                                                <span x-show="taxRequiredFields().address" x-cloak
+                                                    class="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded px-1.5 py-0.5">*
+                                                    BẮT BUỘC khi có mã số thuế</span>
+                                            </label>
+                                            <input type="text" data-tax-field="address"
+                                                x-model="viettelItemReview.customerForm.address"
+                                                x-on:input="clearTaxBuyerFieldError('address')"
+                                                :class="viettelItemReview.messageField === 'address'
+                                                    ? 'border-red-500 ring-1 ring-red-400 bg-red-50'
+                                                    : 'border-sky-300 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white'"
+                                                class="w-full rounded-lg border px-2.5 py-1.5 text-sm">
+                                            <p x-show="viettelItemReview.messageField === 'address'" x-cloak
+                                                class="mt-1 mb-0 text-xs font-semibold text-red-600"
+                                                x-text="viettelItemReview.message"></p>
                                         </div>
                                         <div class="flex gap-2">
                                             <div class="flex-1">
@@ -7668,9 +7700,23 @@ if (
                                             </div>
                                             <div class="flex-1">
                                                 <label
-                                                    class="block text-xs font-medium text-sky-700 mb-0.5">Email</label>
-                                                <input type="email" x-model="viettelItemReview.customerForm.email"
-                                                    class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
+                                                    class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                                    <span>Email</span>
+                                                    <!-- Mã căn cước 12 số: email là đường duy nhất khách nhận hoá đơn -->
+                                                    <span x-show="taxRequiredFields().email" x-cloak
+                                                        class="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded px-1.5 py-0.5">*
+                                                        BẮT BUỘC</span>
+                                                </label>
+                                                <input type="email" data-tax-field="email"
+                                                    x-model="viettelItemReview.customerForm.email"
+                                                    x-on:input="clearTaxBuyerFieldError('email')"
+                                                    :class="viettelItemReview.messageField === 'email'
+                                                        ? 'border-red-500 ring-1 ring-red-400 bg-red-50'
+                                                        : 'border-sky-300 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white'"
+                                                    class="w-full rounded-lg border px-2.5 py-1.5 text-sm">
+                                                <p x-show="viettelItemReview.messageField === 'email'" x-cloak
+                                                    class="mt-1 mb-0 text-xs font-semibold text-red-600"
+                                                    x-text="viettelItemReview.message"></p>
                                             </div>
                                         </div>
                                     </div>
@@ -7901,8 +7947,14 @@ if (
                                     </p>
                                 </div>
 
-                                <!-- Lỗi message -->
-                                <div x-show="viettelItemReview.message"
+                                <!--
+                                    Lỗi message — CHỈ những lỗi không gắn với ô nhập nào.
+
+                                    Lỗi thiếu ô đã được dán ngay dưới đúng ô ở khối trên. Cho nó hiện
+                                    thêm một lần ở đây là hai câu đỏ giống hệt nhau trên cùng màn,
+                                    nhân viên tưởng đang có hai lỗi khác nhau.
+                                -->
+                                <div x-show="viettelItemReview.message && !viettelItemReview.messageField"
                                     class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"
                                     x-text="viettelItemReview.message"></div>
 

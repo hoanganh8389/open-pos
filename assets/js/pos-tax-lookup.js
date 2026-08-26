@@ -110,17 +110,25 @@ window.posTaxLookupMethods = {
    *   Khách lẻ không lấy hoá đơn theo mã là trường hợp thường gặp nhất; bắt họ
    *   điền địa chỉ hay email là chặn đúng luồng bán nhanh.
    *
-   * @return {string} câu báo lỗi, rỗng nếu hợp lệ
+   * ── VÌ SAO TRẢ VỀ CẢ TÊN Ô, KHÔNG CHỈ CÂU CHỮ ───────────────────────────
+   *
+   * Câu báo lỗi trước đây chỉ hiện ở khối đỏ cuối cột trái — dưới cả danh sách
+   * mặt hàng, nhiều đơn phải cuộn mới thấy. Nhân viên bấm Enter, màn hình
+   * "không phản ứng gì", thế là bấm tiếp. Có tên ô thì giao diện tô đỏ đúng ô
+   * đang thiếu và dán câu báo ngay dưới nó — nhìn là thấy phải điền vào đâu.
+   *
+   * @return {{field: string, message: string}} field rỗng = qua được
    */
-  taxBuyerRequirementError() {
+  taxBuyerRequirement() {
+    const ok = { field: "", message: "" };
     const form = this._taxForm();
-    if (!form) return "";
+    if (!form) return ok;
 
     const digits = this._taxDigits(form.tax_code);
-    if (!digits) return "";
+    if (!digits) return ok;
 
     const formatError = this._taxFormatError(digits);
-    if (formatError) return formatError;
+    if (formatError) return { field: "tax_code", message: formatError };
 
     const email = String(form.email || "").trim();
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -137,18 +145,29 @@ window.posTaxLookupMethods = {
      * lại hai lượt.
      */
     if (!String(form.address || "").trim()) {
-      return "Đã nhập mã số thuế — phải nhập Địa chỉ để ghi lên hoá đơn.";
+      return {
+        field: "address",
+        message: "Đã nhập mã số thuế — phải nhập Địa chỉ để ghi lên hoá đơn.",
+      };
     }
 
     // ── Cá nhân: email là đường giao hoá đơn duy nhất ──────────────────
     if (digits.length === 12) {
       if (!email) {
-        return "Mã căn cước cá nhân — phải nhập Email để hệ thống gửi hoá đơn cho khách.";
+        return {
+          field: "email",
+          message:
+            "Mã căn cước cá nhân — phải nhập Email để hệ thống gửi hoá đơn cho khách.",
+        };
       }
       if (!emailOk) {
-        return "Email chưa đúng định dạng — hoá đơn sẽ không gửi tới được khách.";
+        return {
+          field: "email",
+          message:
+            "Email chưa đúng định dạng — hoá đơn sẽ không gửi tới được khách.",
+        };
       }
-      return "";
+      return ok;
     }
 
     /*
@@ -159,10 +178,90 @@ window.posTaxLookupMethods = {
      * Chặn ở đây rẻ hơn nhiều so với đi tìm sau.
      */
     if (email && !emailOk) {
-      return "Email chưa đúng định dạng — sửa lại hoặc xoá trống.";
+      return {
+        field: "email",
+        message: "Email chưa đúng định dạng — sửa lại hoặc xoá trống.",
+      };
     }
 
-    return "";
+    return ok;
+  },
+
+  /**
+   * Ô báo đỏ đang nằm ở đâu — hai màn cất state ở hai chỗ khác nhau.
+   *
+   * Trả về chính object review đang dùng để chỗ gọi ghi thẳng vào. Alpine 2
+   * theo dõi được vì đây vẫn là object trong data, không phải bản sao.
+   */
+  _taxReviewState() {
+    return this.viettelItemReview || this.itemReview || null;
+  },
+
+  /**
+   * Gõ vào ô đang đỏ ⇒ tắt đỏ ngay.
+   *
+   * Nhân viên vừa gõ chữ đầu tiên vào ô Địa chỉ mà câu "phải nhập Địa chỉ" vẫn
+   * nằm đỏ ngay dưới thì họ không biết mình đã sửa đúng chưa, dễ gõ xong lại
+   * đi đọc lại từ đầu. Chỉ tắt đúng ô đang được gõ — ô khác còn thiếu thì vẫn
+   * phải đỏ, và bấm gửi lần nữa sẽ báo tiếp ô đó.
+   */
+  clearTaxBuyerFieldError(field) {
+    const review = this._taxReviewState();
+    if (!review || review.messageField !== field) return;
+
+    review.messageField = "";
+    review.message = "";
+  },
+
+  /**
+   * Đưa con trỏ vào đúng ô còn thiếu.
+   *
+   * Báo đỏ mà con trỏ vẫn nằm chỗ khác thì nhân viên phải rời tay khỏi bàn
+   * phím đi tìm ô — mà màn này cả quy trình chạy bằng Enter. Ô nằm trong khối
+   * gập nên phải đợi Alpine mở khối xong mới focus được, do đó có setTimeout.
+   *
+   * Chỉ tìm trong modal đang mở (`[data-tax-buyer-form]`) — hai màn cùng đặt
+   * tên ô giống nhau, quét cả trang là bắt nhầm ô của màn đang ẩn.
+   */
+  _focusTaxBuyerField(field) {
+    if (!field) return;
+
+    setTimeout(() => {
+      const forms = document.querySelectorAll("[data-tax-buyer-form]");
+      for (let i = forms.length - 1; i >= 0; i--) {
+        const el = forms[i].querySelector('[data-tax-field="' + field + '"]');
+        if (el && el.offsetParent !== null) {
+          el.scrollIntoView({ block: "center" });
+          el.focus();
+          return;
+        }
+      }
+    }, 60);
+  },
+
+  /** Giữ nguyên cho chỗ chỉ cần câu chữ. */
+  taxBuyerRequirementError() {
+    return this.taxBuyerRequirement().message;
+  },
+
+  /**
+   * Ô nào đang thiếu — dùng để tô đỏ đúng ô trên giao diện.
+   *
+   * KHÔNG gọi hàm này để hiện báo đỏ ngay lúc gõ: nhân viên vừa gõ xong mã số
+   * thuế mà ô Địa chỉ đã đỏ lên trước khi tra cứu kịp điền là báo oan. Giao
+   * diện chỉ tô đỏ sau khi đã bấm gửi (xem `messageField`); hàm này để giao
+   * diện nói TRƯỚC bằng chữ xám "bắt buộc", không phải để đỏ trước.
+   */
+  taxRequiredFields() {
+    const form = this._taxForm();
+    const digits = this._taxDigits(form ? form.tax_code : "");
+    if (!digits) return {};
+
+    return {
+      address: true,
+      // Cá nhân dùng căn cước: email là đường duy nhất nhận hoá đơn.
+      email: digits.length === 12,
+    };
   },
 
   /**
