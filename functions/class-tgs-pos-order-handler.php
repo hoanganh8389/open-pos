@@ -149,6 +149,7 @@ class TGS_POS_Order_Handler
         $customer_phone = sanitize_text_field($args['customer_phone'] ?? '');
         $customer_email = sanitize_email($args['customer_email'] ?? '');
         $customer_address = sanitize_text_field($args['customer_address'] ?? '');
+        $customer_tax_code = sanitize_text_field($args['customer_tax_code'] ?? '');
         $tgs_person_id = intval($args['tgs_person_id'] ?? 0);
         $products_data = $args['products_data'] ?? [];
         $total = floatval($args['total'] ?? 0);
@@ -204,7 +205,7 @@ class TGS_POS_Order_Handler
             $now = current_time('mysql');
 
             // STEP 1: Tạo/tìm khách hàng
-            $customer_result = self::handle_customer($tgs_person_id, $customer_name, $customer_phone, $customer_email, $customer_address, $employee_id, $source_type);
+            $customer_result = self::handle_customer($tgs_person_id, $customer_name, $customer_phone, $customer_email, $customer_address, $customer_tax_code, $employee_id, $source_type);
             if (is_wp_error($customer_result)) {
                 throw new Exception($customer_result->get_error_message());
             }
@@ -396,6 +397,10 @@ class TGS_POS_Order_Handler
             $person_name  = ($args['customer_name'] ?? '') ?: ($customer->local_ledger_person_name ?? '');
             $person_phone = ($args['customer_phone'] ?? '') ?: ($customer->local_ledger_person_phone ?? '');
             $person_email = ($args['customer_email'] ?? '') ?: ($customer->local_ledger_person_email ?? '');
+            $person_address = ($args['customer_address'] ?? '') ?: ($customer->local_ledger_person_address ?? '');
+            $person_tax_code = ($args['customer_tax_code'] ?? '') ?: ($customer->local_ledger_person_tax_code ?? '');
+            $person_baby_birthdate = (string) ($customer->local_ledger_person_baby_birthdate ?? '');
+            $person_note = (string) ($customer->local_ledger_person_note ?? '');
             $customer_code = $customer->local_ledger_person_code ?? '';
             $customer_wp_user_id = intval($customer->user_wp_id ?? 0);
 
@@ -448,6 +453,10 @@ class TGS_POS_Order_Handler
                 'person_name'         => $person_name,
                 'person_phone'        => $person_phone,
                 'person_email'        => $person_email,
+                'person_address'      => $person_address,
+                'person_tax_code'     => $person_tax_code,
+                'person_baby_birthdate' => $person_baby_birthdate,
+                'person_note'         => $person_note,
                 'customer_id'         => $args['customer_id'] ?? 0,
                 'customer_code'       => $customer_code,
                 'customer_wp_user_id' => $customer_wp_user_id,
@@ -744,11 +753,35 @@ class TGS_POS_Order_Handler
     /**
      * Tạo/tìm khách hàng
      */
-    private static function handle_customer($tgs_person_id, $name, $phone, $email, $address, $employee_id, $source_type)
+    private static function handle_customer($tgs_person_id, $name, $phone, $email, $address, $tax_code, $employee_id, $source_type)
     {
         global $wpdb;
         $person_table = $wpdb->prefix . 'local_ledger_person';
         $customer_type = 2; // TGS_PERSON_TYPE_CUSTOMER
+        $has_tax_code_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM `$person_table` LIKE %s",
+            'local_ledger_person_tax_code'
+        )) === 'local_ledger_person_tax_code';
+
+        $update_existing = static function ($customer) use ($email, $address, $tax_code, $has_tax_code_column, $person_table) {
+            global $wpdb;
+            $data = ['updated_at' => current_time('mysql')];
+            if ($email !== '') {
+                $data['local_ledger_person_email'] = $email;
+            }
+            if ($address !== '') {
+                $data['local_ledger_person_address'] = $address;
+            }
+            if ($has_tax_code_column && $tax_code !== '') {
+                $data['local_ledger_person_tax_code'] = $tax_code;
+            }
+            if (count($data) > 1) {
+                $wpdb->update($person_table, $data, [
+                    'local_ledger_person_id' => (int) $customer->local_ledger_person_id,
+                ]);
+            }
+            return ['customer_id' => (int) $customer->local_ledger_person_id];
+        };
 
         // Check table exists
         if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") !== $person_table) {
@@ -769,7 +802,7 @@ class TGS_POS_Order_Handler
             ));
 
             if ($customer) {
-                return ['customer_id' => $customer->local_ledger_person_id];
+                return $update_existing($customer);
             }
         }
 
@@ -785,7 +818,7 @@ class TGS_POS_Order_Handler
             ));
 
             if ($customer) {
-                return ['customer_id' => $customer->local_ledger_person_id];
+                return $update_existing($customer);
             }
         }
 
@@ -826,7 +859,7 @@ class TGS_POS_Order_Handler
         $now = current_time('mysql');
         $customer_code = $phone ?: ('CUS-' . str_pad(mt_rand(0, 99999999), 8, '0', STR_PAD_LEFT));
 
-        $wpdb->insert($person_table, [
+        $customer_data = [
             'local_ledger_person_code' => $customer_code,
             'local_ledger_person_name' => $name,
             'local_ledger_person_phone' => $phone,
@@ -838,7 +871,11 @@ class TGS_POS_Order_Handler
             'is_deleted' => 0,
             'created_at' => $now,
             'updated_at' => $now,
-        ]);
+        ];
+        if ($has_tax_code_column) {
+            $customer_data['local_ledger_person_tax_code'] = $tax_code ?: null;
+        }
+        $wpdb->insert($person_table, $customer_data);
 
         $customer_id = $wpdb->insert_id;
         if (!$customer_id) {

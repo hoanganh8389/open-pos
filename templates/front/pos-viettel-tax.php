@@ -186,55 +186,6 @@ $bill_store_config = [
             :class="isPromoOnlyRow(item) ? 'text-purple-800 font-semibold' : ((statusPanel.actionResult && Number(statusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)) ? (statusPanel.actionResult?.type === 'success' ? 'text-emerald-700' : 'text-rose-600') : (item.error_message ? 'text-rose-600' : 'text-slate-400'))"
             :title="isPromoOnlyRow(item) ? getPromoBlockMessage(item) : getFriendlyError(item, (statusPanel.actionResult && Number(statusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)) ? statusPanel.actionResult?.message : '')"
             x-text="isPromoOnlyRow(item) ? getPromoBlockShortLabel(item) : getFriendlyError(item, (statusPanel.actionResult && Number(statusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)) ? statusPanel.actionResult?.message : '')"></td>
-        <td class="px-2 py-1">
-            <div class="flex items-center justify-end gap-1.5 flex-nowrap" x-on:click.stop x-on:dblclick.stop>
-                <!-- PDF ĐỨNG ĐẦU: thao tác hay dùng nhất khi đơn đã phát hành -->
-                <button type="button"
-                    x-show="item.document_type !== 'return_adjustment' && item.invoice_state === 'done' && item.invoice_no"
-                    x-on:click="previewPdf(item)"
-                    class="pos-viettel-action-link text-sky-700">
-                    PDF xem nhanh
-                </button>
-
-                <!-- Đơn có mã Z: KHÔNG dùng disabled. Nút mờ thì bấm không ra gì,
-                     nhân viên tưởng máy treo; để bấm được và nói thẳng lý do. -->
-                <button type="button"
-                    x-show="item.document_type !== 'return_adjustment' && item.invoice_state !== 'done'"
-                    x-on:click="retryInvoice(item)"
-                    :title="isPromoOnlyRow(item) ? getPromoBlockMessage(item) : 'Gửi lại hóa đơn lên cơ quan thuế'"
-                    class="pos-viettel-action-link"
-                    :class="isPromoOnlyRow(item)
-                        ? 'text-purple-700'
-                        : 'text-rose-700'">
-                    <span x-text="isPromoOnlyRow(item) ? 'Không gửi được' : 'Gửi lại'"></span>
-                </button>
-
-                <button type="button"
-                    x-show="item.document_type !== 'return_adjustment' && item.invoice_state === 'done' && item.invoice_no"
-                    x-on:click="sendEmail(item)"
-                    :disabled="statusPanel.emailSendingSaleLedgerId === Number(item.sale_ledger_id)"
-                    class="pos-viettel-action-link text-emerald-700 disabled:opacity-60">
-                    <span x-show="statusPanel.emailSendingSaleLedgerId !== Number(item.sale_ledger_id)">Gửi email</span>
-                    <span x-show="statusPanel.emailSendingSaleLedgerId === Number(item.sale_ledger_id)">Đang gửi...</span>
-                </button>
-
-                <!-- Màn kỹ thuật: log gửi, mã giao dịch… — dùng khi cần soi lỗi -->
-                <button type="button" x-show="item.document_type !== 'return_adjustment'" x-on:click="viewDetail(item)"
-                    class="pos-viettel-action-link text-blue-700">
-                    Kiểm tra tính năng
-                </button>
-
-                <button type="button"
-                    x-show="item.document_type === 'return_adjustment'"
-                    x-on:click="openReturnAdjustment(item)"
-                    :disabled="statusPanel.returnLoadingQueueId === Number(item.queue_id)"
-                    class="pos-viettel-action-link text-rose-700 disabled:opacity-60">
-                    <span x-show="statusPanel.returnLoadingQueueId !== Number(item.queue_id)"
-                        x-text="item.invoice_state === 'done' ? 'Xem chi tiết' : (item.invoice_state === 'error' ? 'Kiểm tra & gửi lại' : (item.invoice_state === 'blocked' ? 'Kiểm tra hóa đơn gốc' : 'Xem preview'))"></span>
-                    <span x-show="statusPanel.returnLoadingQueueId === Number(item.queue_id)">Đang tải...</span>
-                </button>
-            </div>
-        </td>
     </tr>
 </template>
 HTML;
@@ -247,7 +198,6 @@ HTML;
     <col style="width: 110px;">
     <col style="width: 150px;">
     <col style="width: 220px;">
-    <col style="width: 430px;">
 </colgroup>
 HTML;
 
@@ -263,7 +213,7 @@ HTML;
         'excel_tools' => false,
         'excel_filename' => 'danh-sach-gui-thue',
         // Dưới 700px bày thành thẻ. Bảng này cần thêm mấy luật gỡ ở cuối file
-        // (ô Thao tác ghim phải + bề rộng 1374px) mới bày được — xem @media.
+        // Các thao tác được đặt trong modal chi tiết, không còn cột riêng trong bảng.
         'mobile_cards' => true,
         'header_row_class' => 'pos-viettel-head-row',
         'render_filter_row' => false,
@@ -275,7 +225,6 @@ HTML;
             ['label' => 'Trạng thái', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Nhóm tuổi sữa', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Lỗi', 'th_class' => 'pos-viettel-th'],
-            ['label' => 'Thao tác', 'th_class' => 'pos-viettel-th', 'action' => true, 'sortable' => false],
         ],
         'tbody_html' => $viettel_tax_tbody_html,
         'render_empty_row' => false,
@@ -1010,8 +959,33 @@ HTML;
                 <div x-show="!ledgerDetail.isLoading && !ledgerDetail.error"
                     x-html="ledgerDetail.html"></div>
             </div>
-            <div class="flex justify-end border-t border-slate-300 bg-slate-50 p-4">
-                <button type="button" class="pos-btn pos-btn-secondary" x-on:click="closeLedgerDetail()">Đóng</button>
+            <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-300 bg-slate-50 p-4">
+                <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment' && ledgerDetail.item.invoice_state === 'done' && ledgerDetail.item.invoice_no"
+                    x-on:click="previewPdf(ledgerDetail.item)" class="pos-btn pos-btn-secondary text-sky-700">PDF xem nhanh</button>
+                <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment' && ledgerDetail.item.invoice_state !== 'done'"
+                    x-on:click="retryInvoiceFromLedgerDetail()"
+                    :title="ledgerDetail.item && isPromoOnlyRow(ledgerDetail.item) ? getPromoBlockMessage(ledgerDetail.item) : 'Gửi lại hóa đơn lên cơ quan thuế'"
+                    class="pos-btn pos-btn-secondary"
+                    :class="ledgerDetail.item && isPromoOnlyRow(ledgerDetail.item) ? 'text-purple-700' : 'text-rose-700'">
+                    <span x-text="ledgerDetail.item && isPromoOnlyRow(ledgerDetail.item) ? 'Không gửi được' : 'Gửi lại'"></span>
+                </button>
+                <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment' && ledgerDetail.item.invoice_state === 'done' && ledgerDetail.item.invoice_no"
+                    x-on:click="sendEmail(ledgerDetail.item)"
+                    :disabled="statusPanel.emailSendingSaleLedgerId === Number(ledgerDetail.item ? ledgerDetail.item.sale_ledger_id : 0)"
+                    class="pos-btn pos-btn-secondary text-emerald-700">
+                    <span x-show="statusPanel.emailSendingSaleLedgerId !== Number(ledgerDetail.item ? ledgerDetail.item.sale_ledger_id : 0)">Gửi email</span>
+                    <span x-show="statusPanel.emailSendingSaleLedgerId === Number(ledgerDetail.item ? ledgerDetail.item.sale_ledger_id : 0)">Đang gửi...</span>
+                </button>
+                <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment'"
+                    x-on:click="viewDetail(ledgerDetail.item); closeLedgerDetail()" class="pos-btn pos-btn-secondary text-blue-700">Kiểm tra tính năng</button>
+                <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type === 'return_adjustment'"
+                    x-on:click="openReturnAdjustment(ledgerDetail.item); closeLedgerDetail()"
+                    :disabled="statusPanel.returnLoadingQueueId === Number(ledgerDetail.item ? ledgerDetail.item.queue_id : 0)"
+                    class="pos-btn pos-btn-secondary text-rose-700">
+                    <span x-show="statusPanel.returnLoadingQueueId !== Number(ledgerDetail.item ? ledgerDetail.item.queue_id : 0)"
+                        x-text="ledgerDetail.item ? (ledgerDetail.item.invoice_state === 'done' ? 'Xem chi tiết' : (ledgerDetail.item.invoice_state === 'error' ? 'Kiểm tra & gửi lại' : (ledgerDetail.item.invoice_state === 'blocked' ? 'Kiểm tra hóa đơn gốc' : 'Xem preview'))) : ''"></span>
+                    <span x-show="statusPanel.returnLoadingQueueId === Number(ledgerDetail.item ? ledgerDetail.item.queue_id : 0)">Đang tải...</span>
+                </button>
             </div>
         </div>
     </div>
@@ -1158,45 +1132,10 @@ HTML;
     min-height: 300px;
 }
 #tgs-pos-viettel-tax-page .pos-viettel-table {
-    /* = 54 (STT lưới tự chèn) + 120 + 140 + 150 + 110 + 150 + 220 + 430.
-       Lệch số này là table-layout:fixed co giãn lại toàn bộ cột và cột Thao
-       tác bị bóp, nút bên trong cắt cụt. */
-    width: 1374px;
-    min-width: 1374px;
+    /* 54 (STT lưới tự chèn) + 120 + 140 + 150 + 110 + 150 + 220. */
+    width: 944px;
+    min-width: 944px;
     table-layout: fixed;
-}
-/* Cột Thao tác GHIM bên phải: bảng rộng hơn màn hình, cuộn ngang là mất luôn
-   chỗ bấm — đúng thứ nhân viên cần nhất. Nền trắng + bóng mờ để nội dung
-   cuộn phía dưới không lộ ra sau nút. */
-#tgs-pos-viettel-tax-page .pos-viettel-table th:last-child,
-#tgs-pos-viettel-tax-page .pos-viettel-table td:last-child {
-    position: sticky;
-    right: 0;
-    background: #fff;
-    box-shadow: -8px 0 10px -8px rgba(15, 23, 42, .25);
-}
-
-#tgs-pos-viettel-tax-page .pos-viettel-table thead th:last-child {
-    z-index: 3;
-}
-#tgs-pos-viettel-tax-page .pos-viettel-table tbody td:last-child {
-    z-index: 2;
-}
-#tgs-pos-viettel-tax-page .pos-viettel-table thead th:last-child {
-    background: #eff6ff;
-    text-align: right;
-    /* Quy tắc chung của bảng cắt nội dung tràn; riêng ô tiêu đề cột Thao tác
-       phải luôn đọc được chữ, kể cả khi ai đó kéo hẹp cột. */
-    overflow: visible;
-}
-/* Nút trong cột Thao tác: cùng cỡ, không xuống dòng, không co lại thành
-   hình chữ nhật méo khi cột hẹp */
-#tgs-pos-viettel-tax-page .pos-viettel-table td:last-child .pos-btn {
-    flex: 0 0 auto;
-    padding: 4px 9px;
-    font-size: 12px;
-    line-height: 1.3;
-    white-space: nowrap;
 }
 #tgs-pos-viettel-tax-page .pos-viettel-table th,
 #tgs-pos-viettel-tax-page .pos-viettel-table td {
@@ -1257,13 +1196,6 @@ HTML;
     #tgs-pos-viettel-tax-page .pos-viettel-table {
         width: 100%;
         min-width: 0;
-    }
-
-    /* Ô Thao tác thôi ghim mép phải — hết dạng bảng thì nó đè lên hàng khác */
-    #tgs-pos-viettel-tax-page .pos-viettel-table td:last-child {
-        position: static;
-        box-shadow: none;
-        z-index: auto;
     }
 
     /*
