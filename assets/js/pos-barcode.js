@@ -460,6 +460,7 @@ window.posBarcodeMethods = {
   },
 
   resetBarcodeSearchState() {
+    clearTimeout(this.searchTimeout);
     this.barcodeBuffer = "";
     this.isBarcodeScan = false;
     this.clearPendingScan();
@@ -471,6 +472,16 @@ window.posBarcodeMethods = {
     this.showCompactSearchModal = false;
     this.highlightedSearchIndex = 0;
     this.clearCompactSearchSelection();
+    this.clearBarcodeSearchInputs();
+  },
+
+  /** Đồng bộ state Alpine và giá trị DOM của mọi biến thể ô tìm kiếm. */
+  clearBarcodeSearchInputs() {
+    try {
+      document
+        .querySelectorAll("#barcode-search-input")
+        .forEach((input) => { input.value = ""; });
+    } catch (e) {}
   },
 
   handleSuccessfulProductAdd() {
@@ -556,12 +567,28 @@ window.posBarcodeMethods = {
    */
   async handleScannedBarcode(barcode) {
     if (!barcode) return;
+
+    const cleanBarcode = String(barcode)
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .trim();
+    if (!cleanBarcode) return;
+
+    // Camera có thể phát onSuccess thêm một nhịp trước khi modal đóng hẳn.
+    // Không khởi động tìm kiếm thứ hai trong lúc lần đầu còn chạy.
+    if (this.isProcessingScannedBarcode) return;
+
+    // Nhịp lặp đến ngay sau khi lần đầu đã thêm xong: chỉ dọn ô, tuyệt đối
+    // không dựng lại một trạng thái tìm kiếm rỗng với chính barcode vừa quét.
+    if (this.hasRecentHandledScan(cleanBarcode)) {
+      this.finishAutoAddedSearch();
+      return;
+    }
+
     this.isProcessingScannedBarcode = true;
     try {
       // Một số đầu đọc gắn CR/LF hoặc ký tự điều khiển vào cuối mã. Chúng không
       // nhìn thấy trong input nhưng làm so khớp barcode đầy đủ thất bại.
-      this.keyword = String(barcode).replace(/[\u0000-\u001f\u007f]/g, "").trim();
-      if (!this.keyword) return;
+      this.keyword = cleanBarcode;
       this.markPendingScan(this.keyword);
       const barcodeInput = Array.from(
         document.querySelectorAll("#barcode-search-input"),
@@ -602,6 +629,14 @@ window.posBarcodeMethods = {
         // Không có trong RAM: kiểm tra mã lô/HSD; nếu không phải mã lô thì hàm
         // này tự fallback sang tìm sản phẩm thường trên server.
         await this.processBarcodeInput(this.keyword);
+      }
+
+      // Cả nhánh sản phẩm thường và mã lô đều dọn keyword khi đã thêm thành
+      // công. Ghi nhận mã vừa xử lý để bỏ nhịp onSuccess lặp của camera.
+      if (String(this.keyword || "").trim() === "") {
+        this._lastHandledScanCode = this.normalizeSearchCode(cleanBarcode);
+        this._lastHandledScanAt = Date.now();
+        this.clearBarcodeSearchInputs();
       }
     } finally {
       this.isProcessingScannedBarcode = false;
@@ -1086,13 +1121,14 @@ window.posBarcodeMethods = {
       );
       const data = await response.json();
       const rows = data?.success ? (data.data.products || []) : [];
-      if (rows.length === 0) {
-        return false;
-      }
 
       // Từ khoá đã đổi trong lúc chờ mạng → bỏ kết quả cũ
       if (String(this.keyword || "").trim() !== currentQuery) {
         return true;
+      }
+
+      if (rows.length === 0) {
+        return false;
       }
 
       const mapped = rows.map((p) => ({
@@ -1160,6 +1196,12 @@ window.posBarcodeMethods = {
         this.isSearching = true;
         this.isResolvingSearch = true;
         await window.posProductSimpleSearch.loadAllProducts();
+      }
+
+      // Trong lúc chờ tải lần đầu, một lần quét thành công khác có thể đã dọn
+      // ô. Không cho tác vụ cũ ghi kết quả "Không tìm thấy" trở lại giao diện.
+      if (String(this.keyword || "").trim() !== currentQuery) {
+        return;
       }
 
       // Search INSTANT - chỉ render tối đa 50 dòng để không giật (total vẫn đếm đủ)
@@ -1294,6 +1336,10 @@ window.posBarcodeMethods = {
 
       const data = await response.json();
 
+      if (String(this.keyword || "").trim() !== currentQuery) {
+        return;
+      }
+
       if (data.success) {
         const mappedProducts = (data.data.products || []).map((p) => ({
           ...p,
@@ -1366,6 +1412,7 @@ window.posBarcodeMethods = {
    * quet/dan sau bi noi chuoi.
    */
   finishAutoAddedSearch() {
+    clearTimeout(this.searchTimeout);
     this.keyword = "";
     this.searchResults = [];
     this.totalSearchCount = 0;
@@ -1375,11 +1422,7 @@ window.posBarcodeMethods = {
       this.clearCompactSearchSelection();
     }
 
-    try {
-      document
-        .querySelectorAll("#barcode-search-input")
-        .forEach((el) => { el.value = ""; });
-    } catch (e) {}
+    this.clearBarcodeSearchInputs();
   },
 
   closeCompactSearchModal() {
