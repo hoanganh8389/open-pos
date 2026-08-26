@@ -189,7 +189,9 @@ $tgs_mv2_theme_class = class_exists('TGS_POS_Shop_Theme')
         'tong_quan'     => 'man-tong-quan',
         'menu'          => 'man-menu-tac-vu',
         'ban_hang'      => 'man-ban-hang',
-        'chon_san_pham' => 'man-chon-san-pham',
+        // Giữ route cũ để state đã lưu không thành màn trắng, nhưng hiển thị
+        // thẳng màn bán hàng; màn chọn sản phẩm riêng đã được loại khỏi luồng.
+        'chon_san_pham' => 'man-ban-hang',
         'gio_hang'      => 'man-gio-hang',
         'chon_khach'    => 'man-chon-khach',
         'khuyen_mai'    => 'man-khuyen-mai',

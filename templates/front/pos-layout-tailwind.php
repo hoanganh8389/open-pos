@@ -9301,42 +9301,44 @@ if (
             const modal = bootstrap.Modal.getInstance(document.getElementById('barcodeCaptureModal'));
             if (modal) modal.hide();
 
-            // Send barcode to search input directly
+            // Gửi mã vào đúng ô đang HIỂN THỊ. Layout desktop/mobile có thể cùng
+            // tồn tại trong DOM; querySelector đơn thuần dễ chọn nhầm ô đang ẩn.
             setTimeout(() => {
-                // Find the search input
-                const searchInput = document.querySelector('input[x-model="keyword"]') ||
-                    document.getElementById('barcode-search-input') ||
-                    document.querySelector('.search-input');
+                const searchInput = Array.from(document.querySelectorAll(
+                    '#barcode-search-input, input[x-model="keyword"], .search-input'
+                )).find((input) => input && input.offsetParent !== null);
 
                 if (searchInput) {
-                    // Set value and trigger events
                     searchInput.value = decodedText;
-                    searchInput.dispatchEvent(new Event('input', {
-                        bubbles: true
-                    }));
-
-                    // Trigger Enter key to search
-                    searchInput.dispatchEvent(new KeyboardEvent('keydown', {
-                        key: 'Enter',
-                        keyCode: 13,
-                        bubbles: true
-                    }));
+                    searchInput.focus({ preventScroll: true });
                 }
 
-                // Also try Alpine.js directly
+                // Chỉ chạy MỘT luồng xử lý. Bản cũ vừa phát input+Enter, vừa gọi
+                // Alpine trực tiếp nên cùng một mã có thể bị tìm/thêm hai lần.
+                let handled = false;
                 if (typeof Alpine !== 'undefined') {
-                    const alpineRoot = document.querySelector('[x-data]');
+                    const alpineRoot = (searchInput && searchInput.closest('[x-data]')) ||
+                        document.querySelector('[x-data="initPosApp()"]');
                     if (alpineRoot) {
-                        const data = Alpine.$data(alpineRoot);
-                        if (data) {
-                            data.keyword = decodedText;
-                            if (typeof data.processBarcodeInput === 'function') {
-                                data.processBarcodeInput(decodedText);
-                            } else if (typeof data.searchProducts === 'function') {
-                                data.searchProducts();
-                            }
+                        // Repo đang dùng Alpine 2 (__x.$data); giữ nhánh $data
+                        // để tương thích nếu sau này nâng lên Alpine 3.
+                        const data = typeof Alpine.$data === 'function'
+                            ? Alpine.$data(alpineRoot)
+                            : alpineRoot.__x?.$data;
+                        if (data && typeof data.handleScannedBarcode === 'function') {
+                            handled = true;
+                            data.handleScannedBarcode(decodedText);
                         }
                     }
+                }
+
+                // Fallback cho trang không có Alpine proxy: vẫn đẩy qua chính
+                // các handler của ô nhập, không để mã quét bị mất.
+                if (!handled && searchInput) {
+                    searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    searchInput.dispatchEvent(new KeyboardEvent('keydown', {
+                        key: 'Enter', keyCode: 13, bubbles: true
+                    }));
                 }
             }, 150);
         }

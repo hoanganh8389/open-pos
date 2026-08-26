@@ -18,9 +18,6 @@ defined('ABSPATH') || exit;
 tgs_mv2_head('Giỏ hàng', [
     'back'      => "mobileGo('ban_hang', false)",
     'center'    => false,
-    'act'       => '+ Thêm',
-    'act_style' => 'pill',
-    'act_do'    => 'mobileOpenPicker()',
     // Số phiếu · ca · người bán — đúng dòng phụ của bản vẽ
     'sub'       => "getCurrentInvoiceCodeDisplay() + ' · Ca ' + getCurrentInvoiceMeta().workShift"
                    . " + (cashierName ? ' · ' + cashierName : '')",
@@ -50,10 +47,7 @@ tgs_mv2_head('Giỏ hàng', [
         <div class="m-empty">
             <div class="m-empty__art"><?php echo tgs_mv2_icon('cart'); ?></div>
             <div class="m-empty__title">Giỏ đang trống</div>
-            <div class="m-empty__desc">Thêm sản phẩm để tiếp tục bán.</div>
-            <button type="button" class="m-btn m-btn--primary" x-on:click="mobileOpenPicker()">
-                + Thêm sản phẩm
-            </button>
+            <div class="m-empty__desc">Quay lại màn Bán hàng để tìm hoặc quét sản phẩm.</div>
         </div>
     </template>
 

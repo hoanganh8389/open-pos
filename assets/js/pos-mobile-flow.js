@@ -335,16 +335,10 @@ window.posMobileFlowMethods = {
      MÀN CHỌN SẢN PHẨM
      ══════════════════════════════════════════════════════════════════════ */
 
-  /**
-   * Mở màn chọn hàng.
-   *
-   * Ô tìm của màn này mang id="barcode-search-input" — CÙNG id mà màn PC dùng.
-   * Không sao và có chủ ý: router dựng màn bằng x-if nên mỗi lúc trong trang
-   * chỉ tồn tại ĐÚNG MỘT ô mang id đó. Nếu đổi sang x-show thì hai ô cùng sống,
-   * máy quét bắn vào ô đang ẩn và không ai hiểu vì sao quét không ăn.
-   */
+  /** Về màn bán hàng và focus ô tìm kiếm được nhúng trực tiếp tại đó. */
   mobileOpenPicker() {
-    this.mobileGo("chon_san_pham");
+    // Mobile tìm ngay trên màn bán hàng; không còn màn chọn sản phẩm trung gian.
+    this.mobileGo("ban_hang", false);
     this.$nextTick(() => {
       const input = document.getElementById("barcode-search-input");
       if (input) {
@@ -352,6 +346,16 @@ window.posMobileFlowMethods = {
         input.select();
       }
     });
+  },
+
+  /** Chạm một kết quả tìm kiếm ngoài màn bán hàng: thêm thẳng và trở lại giỏ. */
+  async mobilePickInlineSearchProduct(product) {
+    if (!product || typeof this.selectProductFromSearch !== "function") return;
+
+    const added = await this.selectProductFromSearch(product, { source: "search" });
+    if (added !== false && typeof this.finishAutoAddedSearch === "function") {
+      this.finishAutoAddedSearch();
+    }
   },
 
   /** Thoát màn chọn hàng, dọn sạch kết quả và ô tìm như nút "Thoát" của PC. */

@@ -527,6 +527,19 @@ window.posBarcodeMethods = {
    * Open barcode scanner modal
    */
   openBarcodeCapture() {
+    // Giữ ô tìm kiếm hiện tại làm đích nhận mã trước khi camera mở. Trên mobile
+    // Bootstrap sẽ chuyển focus vào modal, nhưng callback camera vẫn ghi mã vào
+    // đúng ô này; khi modal đóng, trình duyệt cũng trả focus về đúng chỗ.
+    const barcodeInput = Array.from(
+      document.querySelectorAll("#barcode-search-input"),
+    ).find((input) => input && input.offsetParent !== null);
+    if (barcodeInput) {
+      try {
+        barcodeInput.focus({ preventScroll: true });
+        barcodeInput.select();
+      } catch (e) {}
+    }
+
     if (!this.cameraEnabled) {
       this.showToast("warning", "Quét camera đang tắt trong Cấu hình POS");
       return;
@@ -544,15 +557,23 @@ window.posBarcodeMethods = {
   async handleScannedBarcode(barcode) {
     if (!barcode) return;
     this.isProcessingScannedBarcode = true;
-    this.markPendingScan(barcode);
-    this.keyword = barcode;
-    const barcodeInput = document.getElementById("barcode-search-input");
-    if (barcodeInput) {
-      barcodeInput.value = barcode;
+    try {
+      this.markPendingScan(barcode);
+      this.keyword = String(barcode).trim();
+      const barcodeInput = Array.from(
+        document.querySelectorAll("#barcode-search-input"),
+      ).find((input) => input && input.offsetParent !== null);
+      if (barcodeInput) {
+        barcodeInput.value = this.keyword;
+        barcodeInput.focus({ preventScroll: true });
+      }
+
+      // Thử mã lô/HSD trước; nếu không phải mã lô, processBarcodeInput tự rơi
+      // về searchProducts — đúng luồng nhập tay có local + fallback server.
+      await this.processBarcodeInput(this.keyword);
+    } finally {
+      this.isProcessingScannedBarcode = false;
     }
-    // Quét camera: tìm LOCAL + tự thêm vào giỏ (không gọi server)
-    await this.addFirstLocalMatchToCart(barcode);
-    this.isProcessingScannedBarcode = false;
   },
 
   /**
@@ -607,8 +628,9 @@ window.posBarcodeMethods = {
   },
 
   /**
-   * Máy quét: tìm local theo mã, tự thêm vào giỏ nếu khớp đúng 1 sản phẩm.
-   * Không gọi server. Nếu ra nhiều kết quả thì mở danh sách để nhân viên chọn.
+   * Máy quét dùng chung luồng tìm kiếm với nhập tay.
+   * Mã còn tồn và khớp barcode duy nhất vẫn tự vào giỏ; mã hết tồn được giữ lại
+   * trong danh sách để người bán thấy đúng tên hàng và số tồn.
    */
   async addFirstLocalMatchToCart(query) {
     const normalizedQuery = this.normalizeSearchCode(query);
@@ -620,42 +642,10 @@ window.posBarcodeMethods = {
       return;
     }
 
-    if (!window.posProductSimpleSearch) return;
-    this.beginInflightScan(normalizedQuery);
-    const res = window.posProductSimpleSearch.search(query, 50);
-    const results = (res && res.results) || [];
-
-    if (results.length === 0) {
-      this.showToast("warning", "Không tìm thấy sản phẩm: " + query);
-      this.searchResults = [];
-      this.showCompactSearchModal = false;
-      this.clearInflightScan(normalizedQuery);
-      return;
+    this.keyword = String(query || "").trim();
+    if (typeof this.searchProducts === "function") {
+      await this.searchProducts();
     }
-
-    // Ưu tiên khớp CHÍNH XÁC theo barcode/SKU (quét thì phải đúng mã)
-    const q = String(query || "").trim().toLowerCase();
-    const exact = results.find((p) => {
-      const sku = String(p.sku || "").toLowerCase();
-      const bc = String(p.barcode_main || p.barcodeMain || "").toLowerCase();
-      return sku === q || bc === q;
-    });
-
-    const chosen = exact || (results.length === 1 ? results[0] : null);
-    if (chosen && typeof this.selectProductFromSearch === "function") {
-      this.clearPendingScan(normalizedQuery);
-      // Quét trúng 1 mã → vào giỏ luôn
-      try {
-        await this.selectProductFromSearch(chosen, { source: "search" });
-      } finally {
-        this.clearInflightScan(normalizedQuery);
-      }
-      return;
-    }
-
-    // Nhiều kết quả, không có mã trùng chính xác → mở danh sách để chọn
-    this.clearInflightScan(normalizedQuery);
-    this.searchProducts();
   },
 
   /**

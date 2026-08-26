@@ -30,6 +30,12 @@
 
   function $(id) { return document.getElementById(id); }
 
+  function focusLookupInput() {
+    var input = $("lookup-input");
+    if (!input) return;
+    input.focus();
+  }
+
   function setText(id, value) {
     var node = $(id);
     if (node) node.textContent = value == null || value === "" ? "-" : String(value);
@@ -76,6 +82,19 @@
 
   function hideMessage() { $("lookup-message").classList.add("hidden"); }
 
+  function finishOnboarding() {
+    var page = $("pos-customer-lookup");
+    if (page) page.classList.remove("is-onboarding");
+
+    // Ẩn trực tiếp để không còn lớp chặn kể cả khi CSS/iframe giữ lại class cũ.
+    var overlay = $("lookup-onboarding-overlay");
+    if (overlay) {
+      overlay.hidden = true;
+      overlay.style.display = "none";
+      overlay.style.pointerEvents = "none";
+    }
+  }
+
   /** Bảng do JS dựng lại → gọi smart-grid gắn/đo lại cột. */
   function refreshGrids() {
     if (typeof window.tgsPosSmartGridInit === "function") {
@@ -96,6 +115,8 @@
     var q = String(query || "").trim();
     var requestId = ++state.lookupRequestId;
     if (!q) return;
+
+    finishOnboarding();
 
     hideMessage();
     showMessage("Đang tra cứu...", "info");
@@ -476,4 +497,7 @@
     $("lookup-input").value = cfg.initialQuery;
     lookup(cfg.initialQuery);
   }
+
+  // autofocus không luôn hoạt động khi trang được nạp trong iframe/modal.
+  window.setTimeout(focusLookupInput, 0);
 })();

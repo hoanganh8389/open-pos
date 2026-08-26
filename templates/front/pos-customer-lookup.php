@@ -78,6 +78,67 @@ tgs_pos_layout_header('Tra cứu lịch sử toàn quốc', 'customer_lookup');
     width: 360px;
 }
 
+/* Màn mới mở cần hướng mắt vào đúng ô tra cứu, không cho bấm nhầm nút khác. */
+.pos-customer-lookup {
+    position: relative;
+}
+
+.lookup-onboarding-overlay {
+    position: fixed;
+    z-index: 20;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(71, 85, 105, .76);
+    backdrop-filter: blur(2px);
+    cursor: not-allowed;
+}
+
+.lookup-onboarding-overlay span {
+    display: grid;
+    gap: 4px;
+    max-width: 420px;
+    border: 1px solid rgba(255, 255, 255, .55);
+    border-radius: 14px;
+    background: rgba(248, 250, 252, .96);
+    padding: 16px 20px;
+    color: #334155;
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: center;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, .2);
+}
+
+.lookup-onboarding-overlay span small {
+    color: #64748b;
+    font-size: 12px;
+}
+
+.lookup-onboarding-overlay span strong {
+    color: #0f172a;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.pos-customer-lookup.is-onboarding #lookup-input {
+    position: relative;
+    z-index: 30;
+    border-color: #2563eb;
+    outline: 3px solid rgba(37, 99, 235, .2);
+    box-shadow: 0 0 0 5px rgba(37, 99, 235, .08), 0 8px 20px rgba(37, 99, 235, .16);
+}
+
+.pos-customer-lookup.is-onboarding #lookup-btn {
+    position: relative;
+    z-index: 30;
+}
+
+.pos-customer-lookup.is-onboarding .lookup-onboarding-overlay {
+    pointer-events: auto;
+}
+
 .lookup-hint {
     margin: 0 2px 8px;
     font-size: 12px;
@@ -390,7 +451,12 @@ tgs_pos_layout_header('Tra cứu lịch sử toàn quốc', 'customer_lookup');
 }
 </style>
 
-<main class="pos-customer-lookup flex-1 overflow-y-auto p-2 md:p-3">
+<main id="pos-customer-lookup" class="pos-customer-lookup is-onboarding flex-1 overflow-y-auto p-2 md:p-3">
+    <div id="lookup-onboarding-overlay" class="lookup-onboarding-overlay" aria-hidden="true">
+        <span><strong>Bắt đầu tra cứu</strong>
+            <small>Nhập số điện thoại hoặc tên khách, sau đó nhấn Enter để xem lịch sử mua hàng.</small>
+        </span>
+    </div>
 
     <!--
         ĐẦU TRANG GỘP MỘT HÀNG.
@@ -406,7 +472,13 @@ tgs_pos_layout_header('Tra cứu lịch sử toàn quốc', 'customer_lookup');
         <div class="lookup-head__search">
             <input id="lookup-input" type="search" class="pos-filter-input"
                 placeholder="Số điện thoại hoặc tên khách — VD: 9255 · nguyen van thuy" autocomplete="off" autofocus>
-            <button id="lookup-btn" type="button" class="pos-btn pos-btn-primary">Tra cứu</button>
+            <button id="lookup-btn" type="button" class="pos-btn pos-btn-primary inline-flex items-center justify-center gap-2">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <path d="m20 20-4-4"></path>
+                </svg>
+                <span>Tra cứu</span>
+            </button>
             <button id="lookup-reset" type="button" class="pos-btn pos-btn-secondary">Xoá</button>
         </div>
     </div>

@@ -591,6 +591,9 @@ button.m-search .m-search__input { text-align: left; }
     box-shadow: var(--m-shadow);
     cursor: pointer;
 }
+/* Kết quả nhúng ở màn Bán hàng dùng <button> để có ngữ nghĩa chạm đúng; reset
+   kiểu mặc định của trình duyệt để nó vẫn giống dòng sản phẩm cũ. */
+button.m-prod { width: 100%; color: inherit; font: inherit; text-align: left; }
 .m-prod.is-picked {
     border-color: var(--m-primary);
     background: #F7FAFF;
