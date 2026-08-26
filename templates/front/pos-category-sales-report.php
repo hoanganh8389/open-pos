@@ -29,7 +29,7 @@ tgs_pos_layout_header($page_title, 'category_sales_report');
             </label>
             <div class="pos-category-picker">
                 <button type="button" id="pos-category-sales-category-toggle" class="pos-filter-input pos-category-picker__toggle" aria-expanded="false">
-                    <span>Danh mục</span><span id="pos-category-sales-category-count" class="pos-category-picker__count">Chưa chọn</span><span class="pos-category-picker__chevron" aria-hidden="true">⌄</span>
+                    <span>Danh mục</span><span id="pos-category-sales-category-count" class="pos-category-picker__count">Chưa chọn</span>
                 </button>
                 <div id="pos-category-sales-category-menu" class="pos-category-picker__menu" hidden>
                     <div class="pos-category-picker__head"><strong>Chọn danh mục</strong><div class="ml-auto flex gap-2"><button type="button" id="pos-category-sales-category-all" class="pos-btn pos-btn-sm pos-btn-secondary">Chọn tất cả</button><button type="button" id="pos-category-sales-category-clear" class="pos-btn pos-btn-sm pos-btn-secondary">Bỏ chọn</button></div></div>
