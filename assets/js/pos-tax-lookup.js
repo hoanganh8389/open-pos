@@ -87,6 +87,75 @@ window.posTaxLookupMethods = {
   },
 
   /**
+   * NHỮNG Ô BẮT BUỘC THEO TỪNG LOẠI MÃ SỐ THUẾ.
+   *
+   * Gọi ngay trước khi gửi cơ quan thuế. Trả về chuỗi rỗng = qua được.
+   *
+   * ── VÌ SAO MỖI LOẠI MÃ ĐÒI MỘT Ô KHÁC NHAU ──────────────────────────────
+   *
+   * DOANH NGHIỆP (10 hoặc 13 số) ⇒ bắt buộc ĐỊA CHỈ.
+   *   Hoá đơn GTGT bán cho tổ chức phải ghi địa chỉ đơn vị mua — thiếu là hoá
+   *   đơn không hợp lệ, mà phát hành xong thì không thu hồi được, phải làm
+   *   điều chỉnh. Bình thường tra mã là địa chỉ tự điền; ô này trống nghĩa là
+   *   tra không ra hoặc nhân viên xoá đi.
+   *
+   * CÁ NHÂN (12 số căn cước) ⇒ bắt buộc EMAIL.
+   *   Khách cá nhân không có địa chỉ đơn vị để ghi, và cũng không tra được tên
+   *   từ bất kỳ nguồn nào. Thứ họ cần là NHẬN ĐƯỢC hoá đơn — mà đường duy nhất
+   *   là email. Gửi thuế xong hệ thống tự đính kèm PDF gửi tới đúng ô này; bỏ
+   *   trống là hoá đơn phát hành rồi nằm lại trong hệ thống, khách không có gì
+   *   trong tay.
+   *
+   * CHƯA NHẬP MÃ SỐ THUẾ ⇒ không đòi gì.
+   *   Khách lẻ không lấy hoá đơn theo mã là trường hợp thường gặp nhất; bắt họ
+   *   điền địa chỉ hay email là chặn đúng luồng bán nhanh.
+   *
+   * @return {string} câu báo lỗi, rỗng nếu hợp lệ
+   */
+  taxBuyerRequirementError() {
+    const form = this._taxForm();
+    if (!form) return "";
+
+    const digits = this._taxDigits(form.tax_code);
+    if (!digits) return "";
+
+    const formatError = this._taxFormatError(digits);
+    if (formatError) return formatError;
+
+    const email = String(form.email || "").trim();
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+    // ── Cá nhân: email là đường giao hoá đơn duy nhất ──────────────────
+    if (digits.length === 12) {
+      if (!email) {
+        return "Mã căn cước cá nhân — phải nhập Email để hệ thống gửi hoá đơn cho khách.";
+      }
+      if (!emailOk) {
+        return "Email chưa đúng định dạng — hoá đơn sẽ không gửi tới được khách.";
+      }
+      return "";
+    }
+
+    // ── Doanh nghiệp / chi nhánh: địa chỉ là bắt buộc trên hoá đơn ─────
+    if (!String(form.address || "").trim()) {
+      return "Mã số thuế doanh nghiệp — phải nhập Địa chỉ để ghi lên hoá đơn.";
+    }
+
+    /*
+     * Email của doanh nghiệp KHÔNG bắt buộc, nhưng đã gõ thì phải đúng.
+     *
+     * Gõ sai một ký tự thì hoá đơn vẫn phát hành, hệ thống vẫn báo gửi mail, mà
+     * thư rơi vào hư không — không ai biết cho tới lúc kế toán bên mua gọi đòi.
+     * Chặn ở đây rẻ hơn nhiều so với đi tìm sau.
+     */
+    if (email && !emailOk) {
+      return "Email chưa đúng định dạng — sửa lại hoặc xoá trống.";
+    }
+
+    return "";
+  },
+
+  /**
    * Điền một ô theo kết quả tra cứu.
    *
    * ĐỔI MÃ SỐ THUẾ ⇒ GHI ĐÈ. Tên công ty và địa chỉ THUỘC VỀ mã số thuế — gõ

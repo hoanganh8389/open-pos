@@ -915,6 +915,26 @@ function initViettelTaxPage() {
       if (!review?.saleLedgerId) return;
 
       /*
+       * Cùng bộ kiểm với màn bán hàng — xem taxBuyerRequirementError() trong
+       * pos-tax-lookup.js. Hai màn cùng gửi lên một cơ quan thuế thì không
+       * được phép đòi hai bộ điều kiện khác nhau.
+       */
+      const buyerError =
+        typeof this.taxBuyerRequirementError === 'function'
+          ? this.taxBuyerRequirementError()
+          : '';
+
+      if (buyerError) {
+        this.itemReview = {
+          ...this.itemReview,
+          showCustomerForm: true,
+          confirmStep: false,
+          message: buyerError,
+        };
+        return;
+      }
+
+      /*
        * ─── KHÔNG GỬI NẾU CÒN BẤT KỲ MÃ Z NÀO TRONG PHIẾU ──────────────────
        *
        * Hàng mã Z phải nằm ở phiếu tách riêng. Còn sót trong phiếu sắp gửi

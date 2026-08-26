@@ -1304,6 +1304,34 @@ window.posPaymentMethods = {
     if (!review?.saleLedgerId) return;
 
     /*
+     * ─── Ô BẮT BUỘC THEO LOẠI MÃ SỐ THUẾ ────────────────────────────────
+     *
+     * Chặn ở ĐÂY vì đây là cái phễu duy nhất: nút "Gửi thuế & in bill" và phím
+     * Enter đều chảy qua. Chặn ở nút thì Enter lọt.
+     *
+     * Đặt TRƯỚC nhánh hỏi "hàng dưới 24 tháng": cái kia là câu xác nhận, cái
+     * này là ô còn thiếu. Bắt người ta xác nhận xong mới báo thiếu ô là bắt họ
+     * làm lại từ đầu.
+     *
+     * Mở luôn khối "Khách xuất hoá đơn" — khối đó gập được, báo thiếu mà để nó
+     * gập thì nhân viên không thấy ô nào đang trống.
+     */
+    const buyerError =
+      typeof this.taxBuyerRequirementError === "function"
+        ? this.taxBuyerRequirementError()
+        : "";
+
+    if (buyerError) {
+      this.viettelItemReview = {
+        ...this.viettelItemReview,
+        showCustomerForm: true,
+        confirmStep: false,
+        message: buyerError,
+      };
+      return;
+    }
+
+    /*
      * Chỉ DỪNG LẠI HỎI khi đơn có hàng dưới 24 tháng — đó là thứ nhân viên
      * cần để ý thật. Có hàng mã Z thì không hỏi nữa: đơn đã tách sẵn, hỏi lại
      * mỗi đơn chỉ tổ thành thói quen bấm cho qua.
