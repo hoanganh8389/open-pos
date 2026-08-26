@@ -116,6 +116,12 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-bctk-sales.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-bctk-sales.php';
             }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-category-sales-service.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-category-sales-service.php';
+            }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-category-sales.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-category-sales.php';
+            }
 
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-product.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-product.php';
@@ -442,7 +448,7 @@ if (!class_exists('Tmdpos_Init')) {
                               'pos-settings', 'pos-shop-theme', 'pos-viettel-tax', 'pos-transfer-request', 'pos-transfer-request-create',
                               'pos-adjustment-export', 'pos-adjustment-export-create', 'pos-internal-transfers',
                               'pos-money-transfer', 'pos-money-transfer-create',
-                              'pos-return-history', 'pos-stock-report', 'pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-cash-fund', 'pos-stock-max-existing', 'pos-stock-max-new',
+                              'pos-return-history', 'pos-stock-report', 'pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-category-sales-report', 'pos-cash-fund', 'pos-stock-max-existing', 'pos-stock-max-new',
                               'pos-expiring', 'pos-training', 'pos-activity-log', 'pos-customer-lookup');
 
             if (is_page($pos_pages)) {
@@ -493,6 +499,10 @@ if (!class_exists('Tmdpos_Init')) {
                     'ajaxUrl' => admin_url('admin-ajax.php'),
                     'nonce' => wp_create_nonce('tmd_pos_nonce'),
                 ));
+            }
+            if (is_page('pos-category-sales-report')) {
+                wp_enqueue_style('tmdpos-category-sales-report-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-category-sales-report.css', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-category-sales-report.css'));
+                wp_enqueue_script('tmdpos-category-sales-report-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-category-sales-report.js', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-category-sales-report.js'), true);
             }
         }
 
@@ -803,6 +813,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-cskh-log' => 'Pos Sổ chăm sóc khách hàng',
                 'pos-sales-report' => 'Pos Báo cáo bán hàng',
                 'pos-sales-summary' => 'Pos Tổng hợp bán hàng',
+                'pos-category-sales-report' => 'Pos Báo cáo bán hàng theo danh mục',
                 'pos-cash-fund' => 'Pos Quản lý quỹ',
                 'pos-shop-theme' => 'Pos Giao diện bán hàng',
                 // Tra khách xuyên shop — xem docs/lich-su-mua-hang-toan-he-thong.md
@@ -847,6 +858,17 @@ if (!class_exists('Tmdpos_Init')) {
             // Hook này chạy trên admin_init, tức là MỌI request admin. Trước đây
             // nó chạy 15 WP_Query (+ có thể 15 wp_insert_post) mỗi lần. Kiểm tra
             // lại định kỳ là đủ. Transient theo từng site (multisite).
+            $category_sales_page = self::tmdpos_find_page_by_slug('pos-category-sales-report');
+            if (!$category_sales_page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Báo cáo bán hàng theo danh mục',
+                    'post_name' => 'pos-category-sales-report',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
             if (get_transient('tmdpos_pages_checked')) {
                 return;
             }
@@ -1132,7 +1154,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             if (!$is_pos_page) {
-                foreach (array('pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-cash-fund', 'pos-customer-lookup') as $pos_report_slug) {
+                foreach (array('pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-category-sales-report', 'pos-cash-fund', 'pos-customer-lookup') as $pos_report_slug) {
                     $pos_report_page = self::tmdpos_find_page_by_slug($pos_report_slug);
                     if ($pos_report_page && (int) $pos_report_page->ID === (int) $current_page_id) {
                         $is_pos_page = true;
@@ -1270,6 +1292,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-cskh-log' => array('Pos Sổ chăm sóc khách hàng', 'pos-cskh-log.php'),
                 'pos-sales-report' => array('Pos Báo cáo bán hàng', 'pos-sales-report.php'),
                 'pos-sales-summary' => array('Pos Tổng hợp bán hàng', 'pos-sales-summary.php'),
+                'pos-category-sales-report' => array('Pos Báo cáo bán hàng theo danh mục', 'pos-category-sales-report.php'),
                 'pos-cash-fund' => array('Pos Quản lý quỹ', 'pos-cash-fund.php'),
                 'pos-shop-theme' => array('Pos Giao diện bán hàng', 'pos-shop-theme.php'),
                 'pos-customer-lookup' => array('Pos Tra cứu lịch sử toàn quốc', 'pos-customer-lookup.php'),

@@ -80,6 +80,7 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     ['key' => 'customer_lookup', 'label' => 'Tra cứu lịch sử toàn quốc', 'url' => home_url('pos-customer-lookup'), 'icon' => 'users'],
                     ['key' => 'sales_report', 'label' => 'Báo cáo bán hàng', 'url' => home_url('pos-sales-report'), 'icon' => 'receipt'],
                     ['key' => 'sales_summary', 'label' => 'Tổng hợp bán hàng', 'url' => home_url('pos-sales-summary'), 'icon' => 'chart'],
+                    ['key' => 'category_sales_report', 'label' => 'Bán hàng theo danh mục', 'url' => home_url('pos-category-sales-report'), 'icon' => 'chart'],
                 ],
             ],
             [
