@@ -70,14 +70,98 @@ window.posTaxLookupMethods = {
   /**
    * Kiểm định dạng TRƯỚC khi gọi mạng.
    *
-   * 10 số = doanh nghiệp, 13 số = chi nhánh. Sai định dạng thì báo ngay, đừng
-   * tốn một lượt request để API trả về đúng câu đó.
+   *   10 số — doanh nghiệp (hoặc cá nhân có MST theo cách cũ)
+   *   12 số — căn cước công dân, dùng thay MST từ 01/7/2025
+   *   13 số — chi nhánh
+   *
+   * Sai định dạng thì báo ngay, đừng tốn một lượt request để API trả về đúng
+   * câu đó. Bộ số này phải khớp với normalize() bên PHP — lệch một dạng là
+   * người bán bị chặn ở lớp này rồi không bao giờ tới được lớp kia.
    */
   _taxFormatError(digits) {
     if (!digits) return "";
-    if (digits.length !== 10 && digits.length !== 13) {
-      return "Mã số thuế phải có 10 số, hoặc 13 số nếu là chi nhánh.";
+    if (digits.length !== 10 && digits.length !== 12 && digits.length !== 13) {
+      return "Mã số thuế phải có 10 số, 12 số nếu là căn cước công dân, hoặc 13 số nếu là chi nhánh.";
     }
+    return "";
+  },
+
+  /**
+   * NHỮNG Ô BẮT BUỘC THEO TỪNG LOẠI MÃ SỐ THUẾ.
+   *
+   * Gọi ngay trước khi gửi cơ quan thuế. Trả về chuỗi rỗng = qua được.
+   *
+   * ── VÌ SAO MỖI LOẠI MÃ ĐÒI MỘT Ô KHÁC NHAU ──────────────────────────────
+   *
+   * DOANH NGHIỆP (10 hoặc 13 số) ⇒ bắt buộc ĐỊA CHỈ.
+   *   Hoá đơn GTGT bán cho tổ chức phải ghi địa chỉ đơn vị mua — thiếu là hoá
+   *   đơn không hợp lệ, mà phát hành xong thì không thu hồi được, phải làm
+   *   điều chỉnh. Bình thường tra mã là địa chỉ tự điền; ô này trống nghĩa là
+   *   tra không ra hoặc nhân viên xoá đi.
+   *
+   * CÁ NHÂN (12 số căn cước) ⇒ bắt buộc EMAIL.
+   *   Khách cá nhân không có địa chỉ đơn vị để ghi, và cũng không tra được tên
+   *   từ bất kỳ nguồn nào. Thứ họ cần là NHẬN ĐƯỢC hoá đơn — mà đường duy nhất
+   *   là email. Gửi thuế xong hệ thống tự đính kèm PDF gửi tới đúng ô này; bỏ
+   *   trống là hoá đơn phát hành rồi nằm lại trong hệ thống, khách không có gì
+   *   trong tay.
+   *
+   * CHƯA NHẬP MÃ SỐ THUẾ ⇒ không đòi gì.
+   *   Khách lẻ không lấy hoá đơn theo mã là trường hợp thường gặp nhất; bắt họ
+   *   điền địa chỉ hay email là chặn đúng luồng bán nhanh.
+   *
+   * @return {string} câu báo lỗi, rỗng nếu hợp lệ
+   */
+  taxBuyerRequirementError() {
+    const form = this._taxForm();
+    if (!form) return "";
+
+    const digits = this._taxDigits(form.tax_code);
+    if (!digits) return "";
+
+    const formatError = this._taxFormatError(digits);
+    if (formatError) return formatError;
+
+    const email = String(form.email || "").trim();
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+    /*
+     * ── ĐỊA CHỈ: BẮT BUỘC VỚI MỌI LOẠI MÃ ──────────────────────────────
+     *
+     * Trước chỉ đòi với mã doanh nghiệp. Nay đòi cả mã cá nhân: đã xuất hoá
+     * đơn theo mã số thuế thì dòng "Địa chỉ" trên hoá đơn không được để trống,
+     * dù người mua là tổ chức hay cá nhân.
+     *
+     * Xét TRƯỚC nhánh email để người bán nhận đúng một việc phải làm mỗi lần —
+     * báo thiếu email trước rồi lần sau lại báo thiếu địa chỉ là bắt họ quay
+     * lại hai lượt.
+     */
+    if (!String(form.address || "").trim()) {
+      return "Đã nhập mã số thuế — phải nhập Địa chỉ để ghi lên hoá đơn.";
+    }
+
+    // ── Cá nhân: email là đường giao hoá đơn duy nhất ──────────────────
+    if (digits.length === 12) {
+      if (!email) {
+        return "Mã căn cước cá nhân — phải nhập Email để hệ thống gửi hoá đơn cho khách.";
+      }
+      if (!emailOk) {
+        return "Email chưa đúng định dạng — hoá đơn sẽ không gửi tới được khách.";
+      }
+      return "";
+    }
+
+    /*
+     * Email của doanh nghiệp KHÔNG bắt buộc, nhưng đã gõ thì phải đúng.
+     *
+     * Gõ sai một ký tự thì hoá đơn vẫn phát hành, hệ thống vẫn báo gửi mail, mà
+     * thư rơi vào hư không — không ai biết cho tới lúc kế toán bên mua gọi đòi.
+     * Chặn ở đây rẻ hơn nhiều so với đi tìm sau.
+     */
+    if (email && !emailOk) {
+      return "Email chưa đúng định dạng — sửa lại hoặc xoá trống.";
+    }
+
     return "";
   },
 
@@ -144,6 +228,23 @@ window.posTaxLookupMethods = {
       const res = await fetch(ajax.url, { method: "POST", body });
       const json = await res.json();
 
+      /*
+       * Mã cá nhân (căn cước): nhận nhưng không tra được tên đơn vị.
+       *
+       * Phải chặn TRƯỚC _applyTaxResult(): hàm đó ghi đè ô Tên công ty và Địa
+       * chỉ theo kết quả tra — mà kết quả ở đây rỗng, nên nó sẽ XOÁ TRẮNG những
+       * gì nhân viên vừa gõ tay. Nhánh này chỉ hiện một dòng nhắc, không đụng
+       * vào ô nào.
+       */
+      if (json?.success && json.data && json.data.personal) {
+        this.taxLookup = {
+          ...this.emptyTaxLookup(),
+          queried: digits,
+          warning: json.data.message || "Mã căn cước cá nhân — không tra được tên đơn vị.",
+        };
+        return;
+      }
+
       if (json?.success) {
         this._applyTaxResult(json.data);
         return;
@@ -161,6 +262,24 @@ window.posTaxLookupMethods = {
         error: json?.data?.message || "Không tra được mã số thuế.",
       };
     } catch (err) {
+      /*
+       * Mạng hỏng cũng KHÔNG được cắt 10 số đầu của mã căn cước đem tra.
+       *
+       * Đây là cái bẫy: đường lui này nhận `digits.slice(0, 10)`, mà 10 số đầu
+       * của một CCCD vẫn là dãy số hợp lệ — API trả về một doanh nghiệp có
+       * thật nhưng xa lạ, rồi hệ thống tự điền tên và địa chỉ công ty đó vào
+       * hoá đơn của khách. Máy chủ đã chặn ở normalize(); nhánh này chạy khi
+       * chưa gọi tới được máy chủ nên phải tự chặn lấy.
+       */
+      if (digits.length === 12) {
+        this.taxLookup = {
+          ...this.emptyTaxLookup(),
+          queried: digits,
+          warning: "Mã căn cước cá nhân — không tra được tên đơn vị. Nhập tên khách bằng tay.",
+        };
+        return;
+      }
+
       await this._lookupTaxFromBrowser(digits, digits.slice(0, 10));
     }
   },

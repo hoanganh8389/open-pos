@@ -925,6 +925,26 @@ function initViettelTaxPage() {
       if (!review?.saleLedgerId) return;
 
       /*
+       * Cùng bộ kiểm với màn bán hàng — xem taxBuyerRequirementError() trong
+       * pos-tax-lookup.js. Hai màn cùng gửi lên một cơ quan thuế thì không
+       * được phép đòi hai bộ điều kiện khác nhau.
+       */
+      const buyerError =
+        typeof this.taxBuyerRequirementError === 'function'
+          ? this.taxBuyerRequirementError()
+          : '';
+
+      if (buyerError) {
+        this.itemReview = {
+          ...this.itemReview,
+          showCustomerForm: true,
+          confirmStep: false,
+          message: buyerError,
+        };
+        return;
+      }
+
+      /*
        * ─── KHÔNG GỬI NẾU CÒN BẤT KỲ MÃ Z NÀO TRONG PHIẾU ──────────────────
        *
        * Hàng mã Z phải nằm ở phiếu tách riêng. Còn sót trong phiếu sắp gửi
@@ -1347,7 +1367,17 @@ function initViettelTaxPage() {
       const saleLedgerId = Number(item?.sale_ledger_id || 0);
       if (!saleLedgerId) return;
 
-      const defaultEmail = 'thuy.nguyenvan2000hn@gmail.com';
+      /*
+       * Mặc định lấy email của CHÍNH KHÁCH trên phiếu.
+       *
+       * Bản trước gán cứng một địa chỉ Gmail cá nhân. Nhân viên ở 70 shop bấm
+       * OK theo phản xạ là hoá đơn của khách bay vào hộp thư người đó — mà
+       * màn hình vẫn báo gửi thành công.
+       *
+       * Không có email lưu sẵn thì để TRỐNG, buộc nhân viên phải gõ. Trống thì
+       * họ dừng lại nghĩ; điền sẵn một địa chỉ lạ thì họ bấm qua.
+       */
+      const defaultEmail = String(item?.customer_email || item?.email || '').trim();
       const targetEmail = prompt('Bạn muốn gửi hóa đơn vào email nào?', defaultEmail);
       if (targetEmail === null) return;
       const email = String(targetEmail || '').trim();
