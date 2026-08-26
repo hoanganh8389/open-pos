@@ -374,6 +374,7 @@ function initPosApp() {
   const cartVerifyMethods = window.posCartVerifyMethods || {};
   const customerMethods = window.posCustomerMethods || {};
   const globalCustomerMethods = window.posGlobalCustomerMethods || {};
+  const taxLookupMethods = window.posTaxLookupMethods || {};
   const promotionMethods = window.posPromotionMethods || {};
   const paymentMethods = window.posPaymentMethods || {};
   const orderMethods = window.posOrderMethods || {};
@@ -403,6 +404,7 @@ function initPosApp() {
     ...cartVerifyMethods,
     ...customerMethods,
     ...globalCustomerMethods,
+    ...taxLookupMethods,
     ...promotionMethods,
     ...paymentMethods,
     ...orderMethods,
@@ -689,6 +691,15 @@ function initPosApp() {
       },
       showCustomerForm: true,
     },
+
+    /*
+     * Kết quả tra mã số thuế. Để NGOÀI viettelItemReview vì cục đó bị thay
+     * nguyên khi mở đơn khác — trạng thái tra cứu nằm trong đó thì mất theo.
+     * Logic ở assets/js/pos-tax-lookup.js
+     */
+    taxLookup: (window.posTaxLookupMethods
+      ? window.posTaxLookupMethods.emptyTaxLookup()
+      : { loading: false, queried: '', found: false, error: '', warning: '', fromCache: false, info: null }),
     // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] END
 
     // ===== HTSOFT IMPORT STATE =====

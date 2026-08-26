@@ -249,6 +249,10 @@ if (
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-global-customer.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <!-- Tra mã số thuế — dùng chung với trang DS Gửi Thuế -->
+    <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tax-lookup.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
+    </script>
     <!--
         BẢNG KIỂU EXCEL — kéo giãn cột, lọc từng cột, sắp xếp.
 
@@ -1992,6 +1996,50 @@ if (
        Còn lại ở đây đúng một dải: nói cho nhân viên biết khách này có ở nơi
        khác, và mở màn kia ra.
        ═════════════════════════════════════════════════════════════════════ */
+
+    /* ═════════════════════════════════════════════════════════════════════
+       Ô TRA MÃ SỐ THUẾ
+
+       Khai class riêng thay vì ghép class Tailwind: bộ Tailwind của POS là bản
+       build TĨNH, mà `border-sky-300`, `hover:bg-sky-700`, `disabled:bg-slate-300`
+       đều KHÔNG có trong đó — ghép vào thì trên màn hình không có tác dụng gì.
+       ═════════════════════════════════════════════════════════════════════ */
+
+    .tax-lookup__input {
+        border: 1px solid #BAE6FD;
+    }
+
+    .tax-lookup__input:focus {
+        border-color: #0EA5E9;
+        outline: 0;
+        box-shadow: 0 0 0 1px #0EA5E9;
+    }
+
+    .tax-lookup__input.is-invalid {
+        border-color: #F87171;
+    }
+
+    .tax-lookup__btn {
+        flex-shrink: 0;
+        border: 0;
+        border-radius: 8px;
+        background: #0284C7;
+        padding: 6px 12px;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .tax-lookup__btn:hover {
+        background: #0369A1;
+    }
+
+    .tax-lookup__btn:disabled {
+        background: #CBD5E1;
+        cursor: not-allowed;
+    }
 
     .pos-gc-hint {
         border-top: 1px solid #E5E7EB;
@@ -7480,11 +7528,51 @@ if (
                                     </button>
 
                                     <div x-show="viettelItemReview.showCustomerForm" class="px-3 pb-3 space-y-2">
+                                        <!--
+                                            MÃ SỐ THUẾ — gõ xong rời ô là tự tra tên công ty + địa chỉ.
+
+                                            Nguồn: api.vietqr.io, tổng hợp từ Trang thông tin điện tử
+                                            của Tổng cục Thuế. Logic dùng chung với trang DS Gửi Thuế —
+                                            xem assets/js/pos-tax-lookup.js
+
+                                            Tra xong VẪN SỬA ĐƯỢC mọi ô bên dưới: hàm điền chỉ ghi đè ô
+                                            còn trống hoặc ô do chính lần tra trước điền vào.
+                                        -->
                                         <div>
                                             <label class="block text-xs font-medium text-sky-700 mb-0.5">Mã số
                                                 thuế</label>
-                                            <input type="text" x-model="viettelItemReview.customerForm.tax_code"
-                                                class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
+                                            <div class="flex gap-1.5">
+                                                <input type="text" x-model="viettelItemReview.customerForm.tax_code"
+                                                    x-on:blur="lookupTaxCode()"
+                                                    x-on:keydown.enter.prevent="lookupTaxCode()"
+                                                    placeholder="10 số, hoặc 13 số nếu là chi nhánh"
+                                                    :class="taxLookup.error ? 'is-invalid' : ''"
+                                                    class="tax-lookup__input flex-1 min-w-0 rounded-lg px-2.5 py-1.5 text-sm bg-white">
+                                                <button type="button" x-on:click="lookupTaxCode(true)"
+                                                    :disabled="taxLookup.loading" class="tax-lookup__btn"
+                                                    x-text="taxLookup.loading ? 'Đang tra...' : 'Tra cứu'"></button>
+                                            </div>
+
+                                            <!-- Sai định dạng, hoặc mã không tồn tại -->
+                                            <p x-show="taxLookup.error" x-cloak
+                                                class="mt-1 mb-0 text-xs font-medium text-red-600"
+                                                x-text="taxLookup.error"></p>
+
+                                            <!-- Tra ra rồi: nói rõ đã lấy được đơn vị nào -->
+                                            <p x-show="taxLookup.found && !taxLookup.error" x-cloak
+                                                class="mt-1 mb-0 text-xs text-emerald-700">
+                                                <span x-text="taxLookup.info?.company_name || ''"></span>
+                                                <span class="text-emerald-600"
+                                                    x-text="taxLookup.fromCache ? ' · đã lưu sẵn' : ' · theo Tổng cục Thuế'"></span>
+                                            </p>
+
+                                            <!--
+                                                Doanh nghiệp đã đóng mã số thuế vẫn tra ra và vẫn cho
+                                                điền, nhưng phải báo TRƯỚC khi bấm gửi, không phải sau.
+                                            -->
+                                            <p x-show="taxLookup.warning" x-cloak
+                                                class="mt-1 mb-0 text-xs font-medium text-amber-700"
+                                                x-text="taxLookup.warning"></p>
                                         </div>
                                         <div>
                                             <label class="block text-xs font-medium text-sky-700 mb-0.5">Tên khách
@@ -7921,7 +8009,7 @@ if (
                                                  */
                                                 ?>
                                                 <div>Họ tên người mua: <strong
-                                                        x-text="window.tgsIsRetailBuyer((viettelItemReview.customerForm?.customer_name || viettelItemReview.customer?.name || ''), (viettelItemReview.customerForm?.tax_code || viettelItemReview.customer?.tax_code || '')) ? 'Bán cho người tiêu dùng' : (viettelItemReview.customerForm?.customer_name || viettelItemReview.customer?.name || '')"></strong>
+                                                        x-text="window.tgsBuyerDisplayName((viettelItemReview.customerForm?.customer_name || viettelItemReview.customer?.name || ''), (viettelItemReview.customerForm?.tax_code || viettelItemReview.customer?.tax_code || ''))"></strong>
                                                 </div>
                                                 <div>Tên đơn vị: <span
                                                         x-text="window.tgsIsRetailBuyer((viettelItemReview.customerForm?.customer_name || viettelItemReview.customer?.name || ''), (viettelItemReview.customerForm?.tax_code || viettelItemReview.customer?.tax_code || '')) ? 'Bán cho người tiêu dùng' : (viettelItemReview.customerForm?.company_name || viettelItemReview.customer?.company_name || '')"></span>

@@ -23,21 +23,26 @@
   w.TGS_RETAIL_BUYER_LABEL = 'Bán cho người tiêu dùng';
 
   /**
-   * Khách này có phải KHÁCH LẺ không.
+   * Tên này có phải NHÃN NỘI BỘ của phần mềm không (không xét mã số thuế).
    *
-   * Có mã số thuế ⇒ không phải khách lẻ, dù tên là gì.
-   * Còn lại: tên rỗng hoặc trùng một nhãn mặc định thì là khách lẻ.
-   * Khách khai tên thật ⇒ giữ nguyên tên họ.
+   * "Khách lẻ" là cách phần mềm gọi khi chưa lấy thông tin khách — KHÔNG phải
+   * tên một con người, nên tuyệt đối không được đi lên hoá đơn.
    *
-   * @param {string} name    Tên khách
-   * @param {string} taxCode Mã số thuế
+   * TÁCH RIÊNG KHỎI tgsIsRetailBuyer VÌ HAI CÂU HỎI KHÁC NHAU:
+   *
+   *   tgsIsRetailBuyer      — "giao dịch này có phải bán lẻ không"
+   *                           Có MST ⇒ KHÔNG, vì đã là bán cho đơn vị.
+   *   tgsIsPlaceholderName  — "ô tên đang để nhãn nội bộ à"
+   *                           Không liên quan MST.
+   *
+   * Gộp hai câu này làm một chính là lỗi đã gặp: khách đưa mã số thuế công ty
+   * nhưng chưa khai tên người mua, hoá đơn gửi lên cơ quan thuế ghi nguyên
+   * "Khách lẻ" ở dòng Họ tên người mua hàng.
+   *
+   * @param {string} name
    * @returns {boolean}
    */
-  w.tgsIsRetailBuyer = function (name, taxCode) {
-    if (String(taxCode || '').trim() !== '') {
-      return false;
-    }
-
+  w.tgsIsPlaceholderBuyerName = function (name) {
     var s = String(name || '').trim();
     if (s === '') {
       return true;
@@ -56,6 +61,26 @@
   };
 
   /**
+   * Giao dịch này có phải BÁN LẺ không.
+   *
+   * Có mã số thuế ⇒ không phải bán lẻ, dù tên là gì — dùng để quyết định dòng
+   * TÊN ĐƠN VỊ trên hoá đơn (có MST thì phải ghi tên công ty thật).
+   *
+   * Còn dòng HỌ TÊN NGƯỜI MUA thì xét bằng tgsIsPlaceholderBuyerName().
+   *
+   * @param {string} name    Tên khách
+   * @param {string} taxCode Mã số thuế
+   * @returns {boolean}
+   */
+  w.tgsIsRetailBuyer = function (name, taxCode) {
+    if (String(taxCode || '').trim() !== '') {
+      return false;
+    }
+
+    return w.tgsIsPlaceholderBuyerName(name);
+  };
+
+  /**
    * Tên người mua để HIỂN THỊ: khách lẻ ra nhãn chung, còn lại giữ nguyên.
    *
    * @param {string} name    Tên khách
@@ -65,7 +90,12 @@
    * @returns {string}
    */
   w.tgsBuyerDisplayName = function (name, taxCode, fallbackValue) {
-    if (w.tgsIsRetailBuyer(name, taxCode)) {
+    /*
+     * Xét theo NHÃN, không theo mã số thuế: "Khách lẻ" không phải tên người,
+     * nên dù khách có đưa mã số thuế thì dòng họ tên người mua vẫn không được
+     * ghi như vậy.
+     */
+    if (w.tgsIsPlaceholderBuyerName(name)) {
       return w.TGS_RETAIL_BUYER_LABEL;
     }
 

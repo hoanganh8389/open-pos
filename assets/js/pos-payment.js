@@ -877,6 +877,15 @@ window.posPaymentMethods = {
     // Enter vừa dùng ở màn trước không được kích hoạt luôn nút gửi thuế
     this.blockEnterFor(900);
 
+    /*
+     * Đơn khác, khách khác — kết quả tra mã số thuế của đơn trước không còn
+     * đúng. taxLookup nằm NGOÀI viettelItemReview (cục này bị thay nguyên) nên
+     * phải xoá tay. Xem assets/js/pos-tax-lookup.js
+     */
+    if (typeof this.emptyTaxLookup === "function") {
+      this.taxLookup = this.emptyTaxLookup();
+    }
+
     this.viettelItemReview = {
       showModal: true,
       isLoading: true,

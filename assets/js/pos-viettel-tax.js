@@ -113,6 +113,15 @@ function initViettelTaxPage() {
       showCustomerForm: true,
     },
 
+    /*
+     * Kết quả tra mã số thuế. Để NGOÀI itemReview vì itemReview bị thay nguyên
+     * cục mỗi lần mở đơn khác — trạng thái tra cứu mà nằm trong đó thì mất theo.
+     * Xem lookupTaxCode().
+     */
+    taxLookup: (window.posTaxLookupMethods
+      ? window.posTaxLookupMethods.emptyTaxLookup()
+      : { loading: false, queried: '', found: false, error: '', warning: '', fromCache: false, info: null }),
+
     // ── Bootstrap ──────────────────────────────────────────────────────────
     init() {
       const t = this._fmtDate(new Date());
@@ -181,6 +190,20 @@ function initViettelTaxPage() {
     isAppliedTodayFilter() {
       const today = this._fmtDate(new Date());
       return this.statusPanel.dateFrom === today && this.statusPanel.dateTo === today;
+    },
+
+    /*
+     * Tra mã số thuế — logic nằm ở assets/js/pos-tax-lookup.js, dùng chung với
+     * modal gửi thuế bên màn bán hàng. Ở đây chỉ trỏ vào đúng form của trang.
+     */
+    ...(window.posTaxLookupMethods || {}),
+
+    _taxForm() {
+      return this.itemReview?.customerForm || null;
+    },
+
+    _taxAjax() {
+      return { url: this.ajaxUrl, nonce: this.nonce };
     },
 
     // ── Helpers ────────────────────────────────────────────────────────────
@@ -706,6 +729,9 @@ function initViettelTaxPage() {
           },
           showCustomerForm: false,
         };
+
+        // Đơn khác, khách khác — kết quả tra của đơn trước không còn đúng
+        this.taxLookup = this.emptyTaxLookup();
       } catch (err) {
         this.itemReview = { ...this.itemReview, isLoading: false, message: err.message || 'Không thể tải dữ liệu sản phẩm.' };
       }

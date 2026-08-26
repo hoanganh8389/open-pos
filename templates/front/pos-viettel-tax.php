@@ -346,10 +346,68 @@ HTML;
                             </button>
 
                             <div x-show="itemReview.showCustomerForm" class="px-3 pb-3 space-y-2">
+                                <style>
+                                /*
+                                 * Ô tra mã số thuế — khai class riêng thay vì ghép class Tailwind.
+                                 *
+                                 * Bộ Tailwind của POS là bản build TĨNH, mà `border-sky-300`,
+                                 * `hover:bg-sky-700`, `disabled:bg-slate-300` đều KHÔNG có trong đó
+                                 * — ghép vào thì trên màn hình không có tác dụng gì.
+                                 */
+                                .tax-lookup__input { border: 1px solid #bae6fd; }
+                                .tax-lookup__input:focus { border-color: #0ea5e9; outline: 0; box-shadow: 0 0 0 1px #0ea5e9; }
+                                .tax-lookup__input.is-invalid { border-color: #f87171; }
+                                .tax-lookup__btn {
+                                    flex-shrink: 0; border: 0; border-radius: 8px; background: #0284c7;
+                                    padding: 6px 12px; color: #fff; font-size: 12px; font-weight: 600;
+                                    white-space: nowrap; cursor: pointer;
+                                }
+                                .tax-lookup__btn:hover { background: #0369a1; }
+                                .tax-lookup__btn:disabled { background: #cbd5e1; cursor: not-allowed; }
+                                </style>
+
+                                <!--
+                                    MÃ SỐ THUẾ — gõ xong rời ô là tự tra tên công ty + địa chỉ.
+
+                                    Nguồn: api.vietqr.io, tổng hợp từ Trang thông tin điện tử của
+                                    Tổng cục Thuế. Xem functions/ajax/class-tgs-pos-ajax-tax-lookup.php
+
+                                    Tra xong VẪN SỬA ĐƯỢC mọi ô bên dưới: hàm điền chỉ ghi đè ô còn
+                                    trống hoặc ô do chính lần tra trước điền vào.
+                                -->
                                 <div>
                                     <label class="block text-xs font-medium text-sky-700 mb-0.5">Mã số thuế</label>
-                                    <input type="text" x-model="itemReview.customerForm.tax_code"
-                                        class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
+                                    <div class="flex gap-1.5">
+                                        <input type="text" x-model="itemReview.customerForm.tax_code"
+                                            x-on:blur="lookupTaxCode()"
+                                            x-on:keydown.enter.prevent="lookupTaxCode()"
+                                            placeholder="10 số, hoặc 13 số nếu là chi nhánh"
+                                            :class="taxLookup.error ? 'is-invalid' : ''"
+                                            class="tax-lookup__input flex-1 min-w-0 rounded-lg px-2.5 py-1.5 text-sm bg-white">
+                                        <button type="button" x-on:click="lookupTaxCode(true)"
+                                            :disabled="taxLookup.loading" class="tax-lookup__btn"
+                                            x-text="taxLookup.loading ? 'Đang tra...' : 'Tra cứu'"></button>
+                                    </div>
+
+                                    <!-- Sai định dạng, hoặc mã không tồn tại -->
+                                    <p x-show="taxLookup.error" x-cloak
+                                        class="mt-1 mb-0 text-xs font-medium text-red-600" x-text="taxLookup.error"></p>
+
+                                    <!-- Tra ra rồi: nói rõ đã lấy được đơn vị nào -->
+                                    <p x-show="taxLookup.found && !taxLookup.error" x-cloak
+                                        class="mt-1 mb-0 text-xs text-emerald-700">
+                                        <span x-text="taxLookup.info?.company_name || ''"></span>
+                                        <span class="text-emerald-600/70"
+                                            x-text="taxLookup.fromCache ? ' · đã lưu sẵn' : ' · theo Tổng cục Thuế'"></span>
+                                    </p>
+
+                                    <!--
+                                        Doanh nghiệp đã đóng mã số thuế vẫn tra ra và vẫn cho điền,
+                                        nhưng phải báo TRƯỚC khi bấm gửi, không phải sau.
+                                    -->
+                                    <p x-show="taxLookup.warning" x-cloak
+                                        class="mt-1 mb-0 text-xs font-medium text-amber-700"
+                                        x-text="taxLookup.warning"></p>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-sky-700 mb-0.5">Tên khách hàng</label>
@@ -596,7 +654,7 @@ HTML;
                                 <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:5px;">
                                     <tr><td style="border:1px solid #555;padding:5px 7px;">
                                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;">
-                                            <div>Họ tên người mua: <strong x-text="window.tgsIsRetailBuyer((itemReview.customerForm?.customer_name || itemReview.customer?.name || ''), (itemReview.customerForm?.tax_code || itemReview.customer?.tax_code || '')) ? 'Bán cho người tiêu dùng' : (itemReview.customerForm?.customer_name || itemReview.customer?.name || '')"></strong></div>
+                                            <div>Họ tên người mua: <strong x-text="window.tgsBuyerDisplayName((itemReview.customerForm?.customer_name || itemReview.customer?.name || ''), (itemReview.customerForm?.tax_code || itemReview.customer?.tax_code || ''))"></strong></div>
                                             <div>Tên đơn vị: <span x-text="window.tgsIsRetailBuyer((itemReview.customerForm?.customer_name || itemReview.customer?.name || ''), (itemReview.customerForm?.tax_code || itemReview.customer?.tax_code || '')) ? 'Bán cho người tiêu dùng' : (itemReview.customerForm?.company_name || itemReview.customer?.company_name || '')"></span></div>
                                             <div>Mã số thuế: <span x-text="itemReview.customerForm?.tax_code || itemReview.customer?.tax_code || ''"></span></div>
                                             <div>Địa chỉ: <span x-text="itemReview.customerForm?.address || itemReview.customer?.address || ''"></span></div>
@@ -1388,6 +1446,8 @@ window.posViettelTaxOrderConfig = <?php echo wp_json_encode([
 ]); ?>;
 </script>
 <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-receipt-template.js'); ?>?ver=<?php echo esc_attr(file_exists($receipt_template_path) ? filemtime($receipt_template_path) : '1'); ?>"></script>
+<!-- Nạp TRƯỚC pos-viettel-tax.js: component spread window.posTaxLookupMethods lúc dựng -->
+<script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tax-lookup.js'); ?>?ver=<?php echo (int) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tax-lookup.js'); ?>"></script>
 <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-viettel-tax.js'); ?>?ver=<?php echo intval($js_ver); ?>"></script>
 <?php
 tgs_pos_layout_footer();
