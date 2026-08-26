@@ -864,6 +864,10 @@ window.posOrderMethods = {
     formData.append("customer_email", orderCustomer?.email || "");
     formData.append("customer_address", orderCustomer?.address || "");
     formData.append(
+      "customer_tax_code",
+      orderCustomer?.tax_code || orderCustomer?.local_ledger_person_tax_code || "",
+    );
+    formData.append(
       "checkout_token",
       this.getCurrentInvoiceMeta?.()?.checkoutToken || "",
     );

@@ -21,10 +21,19 @@
     phone: "",             // khách đang xem
     blogId: null,          // shop đang xem — 0 nghĩa là tất cả shop
     orders: [],
-    detailLedgerId: null
+    detailLedgerId: null,
+    lookupRequestId: 0,
+    customerRequestId: 0,
+    shopRequestId: 0,
+    detailRequestId: 0
   };
 
   function $(id) { return document.getElementById(id); }
+
+  function setText(id, value) {
+    var node = $(id);
+    if (node) node.textContent = value == null || value === "" ? "-" : String(value);
+  }
 
   function money(value) {
     var n = Math.round(Number(value) || 0);
@@ -85,12 +94,15 @@
 
   function lookup(query) {
     var q = String(query || "").trim();
+    var requestId = ++state.lookupRequestId;
     if (!q) return;
 
     hideMessage();
     showMessage("Đang tra cứu...", "info");
 
     post("tgs_pos_global_customer_lookup", { phone: q }).then(function (res) {
+      if (requestId !== state.lookupRequestId) return;
+
       if (!res || !res.success) {
         showMessage((res && res.data && res.data.message) || "Không tra cứu được.", "error");
         $("lookup-result").classList.add("hidden");
@@ -140,7 +152,7 @@
       list.length + " khách khớp" + (truncated ? " (còn nữa — gõ thêm cho gọn)" : "");
 
     $("lookup-customers").innerHTML = list.map(function (c) {
-      return '<button type="button" class="lookup-person rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"'
+      return '<button type="button" class="lookup-person rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700"'
         + ' data-phone="' + esc(c.phone) + '">'
         + esc(c.name || "Chưa có tên")
         + ' <span class="font-normal opacity-70">' + esc(c.phone) + "</span>"
@@ -157,8 +169,10 @@
   }
 
   function selectCustomer(phone) {
+    ++state.customerRequestId;
     state.phone = String(phone || "");
     state.detailLedgerId = null;
+    state.detailRequestId++;
 
     var c = activeCustomer();
     if (!c) return;
@@ -173,17 +187,16 @@
       btn.classList.toggle("text-slate-700", !on);
     });
 
-    $("lookup-name").textContent = c.name || "Khách hàng";
-    $("lookup-phone").textContent = c.phone || "";
-    $("lookup-summary").textContent =
-      "Đã mua tại " + (c.shop_count || 0) + " shop · " + (c.order_count || 0) + " đơn · tổng "
-      + money(c.total_spent) + (c.last_purchased_at ? " · gần nhất " + dateTime(c.last_purchased_at) : "");
-
-    var contact = [];
-    if (c.address) contact.push(c.address);
-    if (c.email) contact.push(c.email);
-    if (c.tax_code) contact.push("MST " + c.tax_code);
-    $("lookup-contact").textContent = contact.join(" · ");
+    setText("lookup-name", c.name || "Khách hàng");
+    setText("lookup-phone", c.phone);
+    setText("lookup-address", c.address);
+    setText("lookup-email", c.email);
+    setText("lookup-tax-code", c.tax_code);
+    setText("lookup-baby-birthdate", c.baby_birthdate ? dateTime(c.baby_birthdate) : "");
+    setText("lookup-shop-count", Number(c.shop_count || 0).toLocaleString("vi-VN"));
+    setText("lookup-order-count", Number(c.order_count || 0).toLocaleString("vi-VN"));
+    setText("lookup-total-spent", money(c.total_spent));
+    setText("lookup-last-purchased", c.last_purchased_at ? dateTime(c.last_purchased_at) : "");
 
     $("lookup-all-shops-count").textContent = (c.order_count || 0) + " đơn";
 
@@ -206,36 +219,38 @@
     var c = activeCustomer();
     var shops = (c && c.shops) || [];
 
-    $("lookup-shops-body").innerHTML = shops.length
+    $("lookup-shops-list").innerHTML = shops.length
       ? shops.map(function (s) {
-          return '<tr class="lookup-shop cursor-pointer" data-blog="' + Number(s.blog_id) + '">'
-            + "<td>" + esc(s.shop_name)
+          return '<button type="button" class="lookup-shop lookup-shop-card" data-blog="' + Number(s.blog_id) + '">'
+            + '<span class="lookup-shop-card__name">' + esc(s.shop_name || "Shop")
             + (s.is_current_shop
-                ? ' <span class="rounded bg-blue-100 px-1 text-[10px] font-bold text-blue-700">shop này</span>'
+                ? ' <span class="rounded bg-blue-100 px-1 text-xs font-bold text-blue-700">shop này</span>'
                 : "")
-            + "</td>"
-            + '<td class="pos-grid-number">' + Number(s.order_count || 0) + "</td>"
-            + '<td class="pos-grid-money">' + money(s.total_spent) + "</td>"
-            + "</tr>";
+            + '</span>'
+            + '<span class="lookup-shop-card__meta">'
+            + '<span>' + Number(s.order_count || 0).toLocaleString("vi-VN") + " đơn</span>"
+            + '<span class="lookup-shop-card__money">' + money(s.total_spent) + "</span>"
+            + "</span>"
+            + "</button>";
         }).join("")
-      : emptyRow(3, "Chưa có shop nào.");
-
-    refreshGrids();
+      : '<p class="m-0 rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-sm text-slate-500">Chưa có shop nào.</p>';
   }
 
   function selectShop(blogId) {
     var id = Number(blogId);
     if (!isFinite(id) || id < 0) return;
 
+    var customerRequestId = state.customerRequestId;
+    var shopRequestId = ++state.shopRequestId;
     state.blogId = id;
     state.detailLedgerId = null;
+    state.detailRequestId++;
     renderItems([]);
 
     // Đánh dấu dòng shop / nút "Tất cả shop" đang chọn
-    $("lookup-all-shops").classList.toggle("ring-2", id === 0);
-    $("lookup-all-shops").classList.toggle("ring-blue-400", id === 0);
+    $("lookup-all-shops").classList.toggle("is-selected", id === 0);
     Array.prototype.forEach.call(document.querySelectorAll(".lookup-shop"), function (tr) {
-      tr.classList.toggle("bg-blue-50", Number(tr.dataset.blog) === id && id !== 0);
+      tr.classList.toggle("is-selected", Number(tr.dataset.blog) === id && id !== 0);
     });
 
     var c = activeCustomer();
@@ -244,7 +259,7 @@
       ? "Đơn của khách — tất cả shop"
       : "Đơn của khách — " + ((shop && shop.shop_name) || "shop");
 
-    $("lookup-orders-body").innerHTML = emptyRow(6, "Đang tải đơn...");
+    $("lookup-orders-body").innerHTML = emptyRow(5, "Đang tải đơn...");
 
     post("tgs_pos_global_customer_shop_orders", {
       phone: state.phone,
@@ -253,13 +268,30 @@
       limit: id === 0 ? 300 : 50
     }).then(function (res) {
       // Người dùng bấm shop/khách khác trong lúc chờ → bỏ kết quả đã cũ
-      if (state.blogId !== id) return;
+      if (state.blogId !== id
+        || customerRequestId !== state.customerRequestId
+        || shopRequestId !== state.shopRequestId) return;
 
-      state.orders = (res && res.success && res.data && res.data.orders) || [];
+      if (!res || !res.success) {
+        state.orders = [];
+        $("lookup-orders-body").innerHTML = emptyRow(
+          5,
+          (res && res.data && res.data.message) || "Không đọc được đơn của shop này."
+        );
+        showMessage((res && res.data && res.data.message) || "Không đọc được đơn của shop này.", "error");
+        return;
+      }
+
+      hideMessage();
+      state.orders = (res.data && res.data.orders) || [];
       renderOrders();
     }).catch(function () {
-      if (state.blogId !== id) return;
-      $("lookup-orders-body").innerHTML = emptyRow(6, "Không đọc được đơn của shop này.");
+      if (state.blogId !== id
+        || customerRequestId !== state.customerRequestId
+        || shopRequestId !== state.shopRequestId) return;
+      state.orders = [];
+      $("lookup-orders-body").innerHTML = emptyRow(5, "Không đọc được đơn của shop này.");
+      showMessage("Không đọc được đơn của shop này.", "error");
     });
   }
 
@@ -270,21 +302,16 @@
   function renderOrders() {
     $("lookup-orders-body").innerHTML = state.orders.length
       ? state.orders.map(function (o) {
-          var codes = (o.items || []).map(function (i) {
-            return (i.name || i.sku) + " ×" + (i.qty || 0);
-          }).join(" · ");
-
           return '<tr class="lookup-order cursor-pointer" data-ledger="' + Number(o.local_ledger_id)
             + '" data-blog="' + Number(o.blog_id) + '">'
             + "<td>" + esc(o.shop_name) + "</td>"
             + "<td>" + esc(o.code || "#" + o.local_ledger_id) + "</td>"
             + "<td>" + esc(dateTime(o.purchased_at)) + "</td>"
             + '<td class="pos-grid-number">' + Number(o.item_count || 0) + "</td>"
-            + "<td>" + esc(codes) + "</td>"
             + '<td class="pos-grid-money">' + money(o.total) + "</td>"
             + "</tr>";
         }).join("")
-      : emptyRow(6, "Chưa có đơn nào để hiện.");
+      : emptyRow(5, "Chưa có đơn nào để hiện.");
 
     refreshGrids();
   }
@@ -294,6 +321,8 @@
    * ═══════════════════════════════════════════════════════════════════════ */
 
   function openOrder(blogId, ledgerId) {
+    var detailRequestId = ++state.detailRequestId;
+    var selectedBlogId = Number(blogId);
     state.detailLedgerId = Number(ledgerId);
 
     Array.prototype.forEach.call(document.querySelectorAll(".lookup-order"), function (tr) {
@@ -307,12 +336,16 @@
     $("lookup-detail-title").textContent = "Chi tiết đơn " + (order.code || "#" + ledgerId);
     $("lookup-items-body").innerHTML = emptyRow(5, "Đang đọc đơn từ shop nguồn...");
     $("lookup-snapshot-warn").classList.add("hidden");
+    $("lookup-detail-modal").classList.remove("hidden");
+    $("lookup-detail-modal").classList.add("is-open");
 
     post("tgs_pos_global_customer_order_detail", {
-      blog_id: Number(blogId),
+      blog_id: selectedBlogId,
       local_ledger_id: Number(ledgerId)
     }).then(function (res) {
-      if (state.detailLedgerId !== Number(ledgerId)) return;
+      if (detailRequestId !== state.detailRequestId
+        || state.detailLedgerId !== Number(ledgerId)
+        || state.blogId !== selectedBlogId) return;
 
       if (res && res.success) {
         renderItems((res.data && res.data.items) || []);
@@ -326,7 +359,9 @@
       $("lookup-snapshot-warn").classList.remove("hidden");
       renderItems(order.items || []);
     }).catch(function () {
-      if (state.detailLedgerId !== Number(ledgerId)) return;
+      if (detailRequestId !== state.detailRequestId
+        || state.detailLedgerId !== Number(ledgerId)
+        || state.blogId !== selectedBlogId) return;
       $("lookup-snapshot-warn").classList.remove("hidden");
       renderItems(order.items || []);
     });
@@ -338,7 +373,7 @@
           return "<tr>"
             + "<td>" + esc(i.sku || "") + "</td>"
             + "<td>" + esc(i.name || i.sku || "")
-            + (i.is_gift ? ' <span class="rounded bg-emerald-100 px-1 text-[10px] font-bold text-emerald-700">Quà tặng</span>' : "")
+            + (i.is_gift ? ' <span class="rounded bg-emerald-100 px-1 text-xs font-bold text-emerald-700">Quà tặng</span>' : "")
             + "</td>"
             + '<td class="pos-grid-number">' + Number(i.qty || 0) + "</td>"
             + "<td>" + esc(i.unit || "") + "</td>"
@@ -348,6 +383,13 @@
       : emptyRow(5, "Bấm vào một đơn ở trên để xem khách đã mua gì.");
 
     refreshGrids();
+  }
+
+  function closeOrderDetail() {
+    state.detailRequestId++;
+    state.detailLedgerId = null;
+    $("lookup-detail-modal").classList.add("hidden");
+    $("lookup-detail-modal").classList.remove("is-open");
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
@@ -399,6 +441,12 @@
     var orderRow = event.target.closest(".lookup-order");
     if (orderRow) { openOrder(orderRow.dataset.blog, orderRow.dataset.ledger); return; }
 
+    if (event.target.closest("#lookup-detail-close")
+      || event.target.id === "lookup-detail-modal") {
+      closeOrderDetail();
+      return;
+    }
+
     if (event.target.closest("#lookup-btn")) { lookup($("lookup-input").value); return; }
     if (event.target.closest("#lookup-sell-next")) { sellNext(); return; }
 
@@ -414,6 +462,12 @@
     if (event.key === "Enter") {
       event.preventDefault();
       lookup(this.value);
+    }
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && $("lookup-detail-modal").classList.contains("is-open")) {
+      closeOrderDetail();
     }
   });
 

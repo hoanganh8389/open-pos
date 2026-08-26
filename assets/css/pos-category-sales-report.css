@@ -22,7 +22,7 @@ body.pos-ui-v2 .pos-category-picker__search { margin-bottom: 6px; }
 body.pos-ui-v2 .pos-category-picker__tree { max-height: 280px; overflow: auto; border: 1px solid var(--pos-ui-border, #cbd5e1); border-radius: 8px; background: #fff; padding: 4px 0; }
 body.pos-ui-v2 .pos-category-tree-row { display: flex; align-items: center; gap: 7px; min-height: 26px; padding: 3px 8px 3px calc(8px + (var(--pos-category-depth) * 20px)); color: #334155; font-size: 13px; cursor: pointer; }
 body.pos-ui-v2 .pos-category-tree-row:hover { background: #eff6ff; }
-body.pos-ui-v2 .pos-category-tree-row input { width: 15px; height: 15px; accent-color: var(--pos-accent, #2563eb); }
+body.pos-ui-v2 .pos-category-tree-row input { flex: 0 0 15px; width: 15px; min-width: 15px; height: 15px; margin: 0; accent-color: var(--pos-accent, #2563eb); }
 body.pos-ui-v2 .pos-category-tree-toggle,
 body.pos-ui-v2 .pos-category-tree-toggle-spacer { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 18px; width: 18px; height: 18px; }
 body.pos-ui-v2 .pos-category-tree-toggle,

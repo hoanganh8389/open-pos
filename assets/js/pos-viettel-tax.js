@@ -77,6 +77,7 @@ function initViettelTaxPage() {
       title: 'Chi tiết chứng từ',
       html: '',
       error: '',
+      item: null,
     },
 
     // State cho review modal trước khi gửi lại (retry)
@@ -317,6 +318,7 @@ function initViettelTaxPage() {
         title: isReturn ? 'Chi tiết phiếu hoàn' : 'Chi tiết phiếu bán hàng',
         html: '',
         error: '',
+        item,
       };
 
       try {
@@ -363,6 +365,7 @@ function initViettelTaxPage() {
         title: 'Chi tiết chứng từ',
         html: '',
         error: '',
+        item: null,
       };
     },
 
@@ -571,6 +574,13 @@ function initViettelTaxPage() {
     },
 
     // ── Retry (entry point: mở review modal trước) ────────────────────────
+    retryInvoiceFromLedgerDetail() {
+      const item = this.ledgerDetail.item;
+      if (!item) return;
+      if (!this.isPromoOnlyRow(item)) this.closeLedgerDetail();
+      return this.retryInvoice(item);
+    },
+
     async retryInvoice(item) {
       const saleLedgerId = item?.sale_ledger_id;
       if (!saleLedgerId) return;
@@ -1117,11 +1127,6 @@ function initViettelTaxPage() {
      * chức năng riêng của từng nút.
      */
     openRowQuickView(item) {
-      if (this.canQuickViewPdf(item)) {
-        this.previewPdf(item);
-        return;
-      }
-
       this.openLedgerDetail(item);
     },
 

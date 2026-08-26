@@ -162,6 +162,7 @@ class TGS_POS_Ajax_Order
         $customer_name = sanitize_text_field($_POST['customer_name'] ?? '');
         $customer_email = sanitize_email($_POST['customer_email'] ?? '');
         $customer_address = sanitize_text_field($_POST['customer_address'] ?? '');
+        $customer_tax_code = sanitize_text_field($_POST['customer_tax_code'] ?? '');
         $tgs_person_id = intval($_POST['tgs_person_id'] ?? 0);
         $delivery_method = sanitize_text_field($_POST['delivery_method'] ?? 'Tại chỗ');
         /*
@@ -361,6 +362,7 @@ class TGS_POS_Ajax_Order
                 $customer_phone = $person->local_ledger_person_phone ?: $customer_phone;
                 $customer_email = $person->local_ledger_person_email ?: $customer_email;
                 $customer_address = $person->local_ledger_person_address ?: $customer_address;
+                $customer_tax_code = $person->local_ledger_person_tax_code ?: $customer_tax_code;
             }
         }
 
@@ -418,6 +420,7 @@ class TGS_POS_Ajax_Order
             'customer_phone' => $customer_phone,
             'customer_email' => $customer_email,
             'customer_address' => $customer_address,
+            'customer_tax_code' => $customer_tax_code,
             'tgs_person_id' => $tgs_person_id,
             'items' => $items,
             'products_data' => $products_data,

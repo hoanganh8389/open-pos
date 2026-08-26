@@ -31,6 +31,19 @@ class TGS_POS_Ajax_Customer
         if (!$has_tax_code_column) {
             $wpdb->query("ALTER TABLE `$person_table` ADD COLUMN `local_ledger_person_tax_code` varchar(191) NULL DEFAULT NULL");
         }
+
+        foreach ([
+            'local_ledger_person_note' => 'TEXT NULL',
+            'local_ledger_person_baby_birthdate' => 'DATE NULL',
+        ] as $column => $definition) {
+            $exists = $wpdb->get_var($wpdb->prepare(
+                "SHOW COLUMNS FROM `$person_table` LIKE %s",
+                $column
+            ));
+            if ($exists !== $column) {
+                $wpdb->query("ALTER TABLE `$person_table` ADD COLUMN `$column` {$definition}");
+            }
+        }
     }
 
     /**
@@ -194,9 +207,11 @@ class TGS_POS_Ajax_Customer
 
         $phone = sanitize_text_field($_POST['phone'] ?? '');
         $name = sanitize_text_field($_POST['name'] ?? '');
+        $address = sanitize_text_field($_POST['address'] ?? '');
         $email = sanitize_email($_POST['email'] ?? '');
         $tax_code = sanitize_text_field($_POST['tax_code'] ?? '');
         $note = sanitize_textarea_field($_POST['note'] ?? '');
+        $baby_birthdate = sanitize_text_field($_POST['baby_birthdate'] ?? '');
 
         if (empty($phone)) {
             wp_send_json_error(['message' => 'Số điện thoại là bắt buộc']);
@@ -220,7 +235,8 @@ class TGS_POS_Ajax_Customer
 
         $existing = $wpdb->get_row($wpdb->prepare(
             "SELECT local_ledger_person_id, user_wp_id, local_ledger_person_name,
-                    local_ledger_person_phone, local_ledger_person_email, local_ledger_person_tax_code 
+                    local_ledger_person_phone, local_ledger_person_email, local_ledger_person_address,
+                    local_ledger_person_tax_code, local_ledger_person_note, local_ledger_person_baby_birthdate
              FROM $person_table 
              WHERE local_ledger_person_phone = %s 
                AND local_ledger_person_type = 0
@@ -234,8 +250,11 @@ class TGS_POS_Ajax_Customer
                 'id' => 'tgs_' . $existing->local_ledger_person_id,
                 'name' => $existing->local_ledger_person_name ?: $name,
                 'phone' => $existing->local_ledger_person_phone ?: $phone,
+                'address' => $existing->local_ledger_person_address ?? '',
                 'email' => $existing->local_ledger_person_email ?? '',
                 'tax_code' => $existing->local_ledger_person_tax_code ?? '',
+                'note' => $existing->local_ledger_person_note ?? '',
+                'baby_birthdate' => $existing->local_ledger_person_baby_birthdate ?? '',
                 'existing' => true,
                 'message' => 'Khách hàng đã tồn tại'
             ]);
@@ -287,9 +306,11 @@ class TGS_POS_Ajax_Customer
         $inserted = $wpdb->insert($person_table, [
             'local_ledger_person_name' => $name,
             'local_ledger_person_phone' => $phone,
+            'local_ledger_person_address' => $address,
             'local_ledger_person_email' => $email,
             'local_ledger_person_tax_code' => $tax_code ?: null,
             'local_ledger_person_note' => $note,
+            'local_ledger_person_baby_birthdate' => $baby_birthdate ?: null,
             'local_ledger_person_type' => 0, // Customer
             'user_wp_id' => $user_wp_id,
             'created_by' => $created_by,
@@ -321,8 +342,11 @@ class TGS_POS_Ajax_Customer
             'id' => 'tgs_' . $new_id,
             'name' => $name,
             'phone' => $phone,
+            'address' => $address,
             'email' => $email,
             'tax_code' => $tax_code,
+            'note' => $note,
+            'baby_birthdate' => $baby_birthdate,
             'user_wp_id' => $user_wp_id,
             'user_login' => $user_login,
             'message' => 'Tạo khách hàng thành công'

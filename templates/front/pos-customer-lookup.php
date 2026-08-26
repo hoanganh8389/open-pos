@@ -45,47 +45,42 @@ tgs_pos_layout_header('Tra cứu lịch sử toàn quốc', 'customer_lookup');
 
 @media (min-width: 1024px) {
     .lookup-grid {
-        /* Rail shop cố định, vùng đơn ăn hết phần còn lại */
-        grid-template-columns: 320px minmax(0, 1fr);
+        grid-template-columns: 280px minmax(0, 1fr);
     }
 }
 
-/* Bảng trong trang này thấp hơn mặc định — có ba bảng xếp dọc trên một màn */
-.pos-customer-lookup .pos-smart-grid-wrap.is-compact {
-    max-height: 300px;
-}
-
-/* ── Đầu trang: tiêu đề + ô tìm trên một hàng ─────────────────────────── */
 .lookup-head {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px 16px;
+    gap: 12px;
+    margin-bottom: 6px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    background: #fff;
 }
 
 .lookup-head__title {
     margin: 0;
-    flex-shrink: 0;
-    font-size: 18px;
+    font-size: 20px;
     font-weight: 700;
     color: #0f172a;
 }
 
 .lookup-head__search {
     display: flex;
-    flex: 1;
-    min-width: 320px;
+    min-width: 0;
     gap: 8px;
 }
 
 .lookup-head__search .pos-filter-input {
-    flex: 1;
-    min-width: 0;
+    width: 360px;
 }
 
 .lookup-hint {
-    margin: 4px 2px 0;
-    font-size: 11px;
+    margin: 0 2px 8px;
+    font-size: 12px;
     color: #94a3b8;
 }
 
@@ -93,17 +88,21 @@ tgs_pos_layout_header('Tra cứu lịch sử toàn quốc', 'customer_lookup');
     color: #64748b;
 }
 
-/* ── Thẻ khách đang xem ───────────────────────────────────────────────── */
 .lookup-profile {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(190px, .8fr) minmax(300px, 1.35fr) minmax(280px, 1.1fr);
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    gap: 14px;
+    padding: 12px 14px;
 }
 
 .lookup-profile__main {
     min-width: 0;
+}
+
+.lookup-profile__main .lookup-profile__sell {
+    align-self: flex-start;
+    margin-top: 10px;
 }
 
 .lookup-profile__id {
@@ -115,7 +114,7 @@ tgs_pos_layout_header('Tra cứu lịch sử toàn quốc', 'customer_lookup');
 
 .lookup-profile__name {
     margin: 0;
-    font-size: 17px;
+    font-size: 19px;
     font-weight: 700;
     color: #0f172a;
 }
@@ -123,22 +122,243 @@ tgs_pos_layout_header('Tra cứu lịch sử toàn quốc', 'customer_lookup');
 .lookup-profile__phone {
     border-radius: 999px;
     background: #eff6ff;
-    padding: 1px 9px;
+    padding: 3px 9px;
     color: #1d4ed8;
     font-size: 13px;
     font-weight: 700;
 }
 
-.lookup-profile__summary {
-    margin: 2px 0 0;
+.lookup-profile__fields,
+.lookup-profile__stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+}
+
+.lookup-profile__fields {
+    padding: 8px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.lookup-profile__field,
+.lookup-profile__stat {
+    min-width: 0;
+}
+
+.lookup-profile__field-label,
+.lookup-profile__stat-label {
+    display: block;
+    margin-bottom: 1px;
+    font-size: 11px;
+    color: #64748b;
+}
+
+.lookup-profile__field-value {
+    display: block;
+    overflow: hidden;
+    color: #1e293b;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lookup-profile__stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-left: 14px;
+    border-left: 1px solid #e2e8f0;
+}
+
+.lookup-profile__stat-value {
+    display: block;
+    color: #0f172a;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.lookup-profile__stat-value.is-money {
+    color: #047857;
+}
+
+.lookup-profile__sell {
+    white-space: nowrap;
+    min-height: 42px;
+    min-width: 180px;
+    padding: 10px 24px !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    box-shadow: none !important;
+}
+
+.lookup-shops-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.lookup-shop-card,
+#lookup-all-shops {
+    display: flex;
+    width: 100%;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #fff;
+    padding: 9px 10px;
+    text-align: left;
+    transition: border-color .15s ease, background-color .15s ease, transform .15s ease;
+}
+
+.lookup-shop-card {
+    flex-direction: column;
+    cursor: pointer;
+}
+
+#lookup-all-shops {
+    flex-direction: column;
+}
+
+.lookup-shop-card:hover,
+#lookup-all-shops:hover {
+    border-color: #60a5fa;
+    background: #eff6ff;
+    transform: translateY(-1px);
+}
+
+.lookup-shop-card.is-selected,
+#lookup-all-shops.is-selected {
+    border-color: #2563eb;
+    background: #eff6ff;
+    box-shadow: 0 0 0 2px #bfdbfe;
+}
+
+.lookup-shop-card__name {
+    min-width: 0;
+    color: #1e293b;
     font-size: 13px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.lookup-shop-card__meta {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.lookup-shop-card__money {
+    color: #047857;
+    font-weight: 700;
+}
+
+.lookup-detail-modal {
+    position: fixed;
+    z-index: 80;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: rgba(15, 23, 42, .5);
+}
+
+.lookup-detail-modal.is-open {
+    display: flex;
+}
+
+.lookup-detail-modal__panel {
+    display: flex;
+    width: min(980px, 100%);
+    max-height: min(720px, 92vh);
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #cbd5e1;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, .25);
+}
+
+.lookup-detail-modal__header,
+.lookup-detail-modal__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+}
+
+.lookup-detail-modal__header {
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.lookup-detail-modal__body {
+    min-height: 0;
+    overflow: auto;
+    padding: 12px 14px;
+}
+
+@media (min-width: 1024px) {
+    .lookup-grid>.pos-page-card {
+        display: flex;
+        min-height: 0;
+        max-height: min(560px, calc(100vh - 330px));
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .lookup-shops-list,
+    .lookup-grid .pos-smart-grid-wrap {
+        min-height: 0;
+        overflow: auto;
+    }
+
+    .lookup-shops-list,
+    .lookup-grid .pos-smart-grid-wrap {
+        flex: 1;
+    }
+}
+
+.lookup-detail-modal__close {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    padding: 5px 10px;
     color: #475569;
 }
 
-.lookup-profile__contact {
-    margin: 1px 0 0;
-    font-size: 11px;
-    color: #94a3b8;
+.lookup-detail-modal__close:hover {
+    border-color: #2563eb;
+    color: #2563eb;
+}
+
+@media (max-width: 1100px) {
+
+    .lookup-head,
+    .lookup-profile {
+        grid-template-columns: 1fr;
+    }
+
+    .lookup-head__search .pos-filter-input {
+        width: auto;
+        flex: 1;
+    }
+
+    .lookup-profile__stats {
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    .lookup-profile__sell {
+        justify-self: start;
+    }
 }
 
 /* ── Chip chọn khách — chỉ hiện khi trúng nhiều người ─────────────────── */
@@ -216,12 +436,49 @@ tgs_pos_layout_header('Tra cứu lịch sử toàn quốc', 'customer_lookup');
                     <h2 id="lookup-name" class="lookup-profile__name"></h2>
                     <span id="lookup-phone" class="lookup-profile__phone"></span>
                 </div>
-                <p id="lookup-summary" class="lookup-profile__summary"></p>
-                <p id="lookup-contact" class="lookup-profile__contact"></p>
+                <button id="lookup-sell-next" type="button" class="lookup-profile__sell pos-btn pos-btn-primary">
+                    Bán tiếp
+                </button>
             </div>
-            <button id="lookup-sell-next" type="button" class="pos-btn pos-btn-primary">
-                Bán tiếp cho khách này
-            </button>
+
+            <div class="lookup-profile__fields">
+                <div class="lookup-profile__field">
+                    <span class="lookup-profile__field-label">Địa chỉ</span>
+                    <span id="lookup-address" class="lookup-profile__field-value">-</span>
+                </div>
+                <div class="lookup-profile__field">
+                    <span class="lookup-profile__field-label">Email</span>
+                    <span id="lookup-email" class="lookup-profile__field-value">-</span>
+                </div>
+                <div class="lookup-profile__field">
+                    <span class="lookup-profile__field-label">Mã số thuế</span>
+                    <span id="lookup-tax-code" class="lookup-profile__field-value">-</span>
+                </div>
+                <div class="lookup-profile__field">
+                    <span class="lookup-profile__field-label">Ngày sinh của bé</span>
+                    <span id="lookup-baby-birthdate" class="lookup-profile__field-value">-</span>
+                </div>
+            </div>
+
+            <div class="lookup-profile__stats">
+                <div class="lookup-profile__stat">
+                    <span class="lookup-profile__stat-label">Số shop</span>
+                    <span id="lookup-shop-count" class="lookup-profile__stat-value">0</span>
+                </div>
+                <div class="lookup-profile__stat">
+                    <span class="lookup-profile__stat-label">Số đơn</span>
+                    <span id="lookup-order-count" class="lookup-profile__stat-value">0</span>
+                </div>
+                <div class="lookup-profile__stat">
+                    <span class="lookup-profile__stat-label">Tổng tiền</span>
+                    <span id="lookup-total-spent" class="lookup-profile__stat-value is-money">0đ</span>
+                </div>
+                <div class="lookup-profile__stat">
+                    <span class="lookup-profile__stat-label">Mua gần nhất</span>
+                    <span id="lookup-last-purchased" class="lookup-profile__field-value">-</span>
+                </div>
+            </div>
+
         </section>
 
         <div id="lookup-people" class="lookup-people">
@@ -235,62 +492,53 @@ tgs_pos_layout_header('Tra cứu lịch sử toàn quốc', 'customer_lookup');
             <section class="pos-page-card">
                 <div class="mb-2 flex items-center justify-between gap-2">
                     <h2 class="m-0 text-base font-bold text-slate-900">Shop đã mua</h2>
-                    <span class="pos-table-tools" data-table-id="lookup-shops-table"></span>
                 </div>
-                <button id="lookup-all-shops" type="button"
-                    class="mb-2 flex w-full items-center justify-between rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-700 hover:bg-blue-100">
-                    <span>Tất cả shop</span>
-                    <span id="lookup-all-shops-count" class="text-xs font-semibold opacity-80"></span>
+                <button id="lookup-all-shops" type="button" class="is-selected mb-2">
+                    <span class="lookup-shop-card__name">Tất cả shop</span>
+                    <span id="lookup-all-shops-count" class="lookup-shop-card__meta"></span>
                 </button>
-                <div class="pos-smart-grid-wrap is-compact">
-                    <table id="lookup-shops-table" class="pos-smart-grid" data-smart-grid-stt="false">
+                <div id="lookup-shops-list" class="lookup-shops-list"></div>
+            </section>
+
+            <!-- VÙNG 3 — ĐƠN NÀO; chi tiết đơn mở trong modal -->
+            <section class="pos-page-card">
+                <div class="mb-2 flex items-center justify-between gap-2">
+                    <h2 id="lookup-orders-title" class="m-0 text-base font-bold text-slate-900">Đơn của khách</h2>
+                    <span class="text-xs text-slate-500">Bấm vào dòng để xem chi tiết</span>
+                </div>
+                <div class="pos-smart-grid-wrap">
+                    <table id="lookup-orders-table" class="pos-smart-grid" data-smart-grid-stt="false"
+                        data-pos-excel-tools="off">
                         <thead>
                             <tr>
-                                <th data-label="Shop">Shop</th>
-                                <th data-label="Đơn" data-type="number" style="width:64px">Đơn</th>
-                                <th data-label="Tiền" data-type="money" style="width:110px">Tiền</th>
+                                <th data-label="Shop" style="width:150px">Shop</th>
+                                <th data-label="Số phiếu" style="width:150px">Số phiếu</th>
+                                <th data-label="Ngày" data-type="date" style="width:135px">Ngày</th>
+                                <th data-label="Số món" data-type="number" style="width:80px">Số món</th>
+                                <th data-label="Thành tiền" data-type="money" style="width:120px">Thành tiền</th>
                             </tr>
                         </thead>
-                        <tbody id="lookup-shops-body"></tbody>
+                        <tbody id="lookup-orders-body"></tbody>
                     </table>
                 </div>
             </section>
+        </div>
 
-            <!-- VÙNG 3 + 4 — ĐƠN NÀO, ĐƠN GỒM GÌ -->
-            <div class="flex min-w-0 flex-col gap-3">
-                <section class="pos-page-card">
-                    <div class="mb-2 flex items-center justify-between gap-2">
-                        <h2 id="lookup-orders-title" class="m-0 text-base font-bold text-slate-900">Đơn của khách</h2>
-                        <span class="pos-table-tools" data-table-id="lookup-orders-table"></span>
-                    </div>
-                    <div class="pos-smart-grid-wrap">
-                        <table id="lookup-orders-table" class="pos-smart-grid" data-smart-grid-stt="false">
-                            <thead>
-                                <tr>
-                                    <th data-label="Shop" style="width:150px">Shop</th>
-                                    <th data-label="Số phiếu" style="width:150px">Số phiếu</th>
-                                    <th data-label="Ngày" data-type="date" style="width:135px">Ngày</th>
-                                    <th data-label="SL MH" data-type="number" style="width:70px">SL MH</th>
-                                    <th data-label="Mã hàng đã mua">Mã hàng đã mua</th>
-                                    <th data-label="Thành tiền" data-type="money" style="width:120px">Thành tiền</th>
-                                </tr>
-                            </thead>
-                            <tbody id="lookup-orders-body"></tbody>
-                        </table>
-                    </div>
-                </section>
-
-                <section class="pos-page-card">
-                    <div class="mb-2 flex items-center justify-between gap-2">
-                        <h2 id="lookup-detail-title" class="m-0 text-base font-bold text-slate-900">Chi tiết đơn</h2>
-                        <span class="pos-table-tools" data-table-id="lookup-items-table"></span>
-                    </div>
+        <div id="lookup-detail-modal" class="lookup-detail-modal hidden" role="dialog" aria-modal="true"
+            aria-labelledby="lookup-detail-title">
+            <div class="lookup-detail-modal__panel">
+                <div class="lookup-detail-modal__header">
+                    <h2 id="lookup-detail-title" class="m-0 text-base font-bold text-slate-900">Chi tiết đơn</h2>
+                    <button id="lookup-detail-close" type="button" class="lookup-detail-modal__close">Đóng</button>
+                </div>
+                <div class="lookup-detail-modal__body">
                     <div id="lookup-snapshot-warn"
                         class="mb-2 hidden rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
                         Không đọc được đơn gốc ở shop nguồn — đang hiện bản chụp lúc bán.
                     </div>
-                    <div class="pos-smart-grid-wrap is-compact">
-                        <table id="lookup-items-table" class="pos-smart-grid" data-smart-grid-stt="false">
+                    <div class="pos-smart-grid-wrap">
+                        <table id="lookup-items-table" class="pos-smart-grid" data-smart-grid-stt="false"
+                            data-pos-excel-tools="off">
                             <thead>
                                 <tr>
                                     <th data-label="Mã hàng" style="width:140px">Mã hàng</th>
@@ -303,7 +551,7 @@ tgs_pos_layout_header('Tra cứu lịch sử toàn quốc', 'customer_lookup');
                             <tbody id="lookup-items-body"></tbody>
                         </table>
                     </div>
-                </section>
+                </div>
             </div>
         </div>
     </div>
@@ -316,6 +564,8 @@ window.posCustomerLookupConfig = {
     initialQuery: <?php echo wp_json_encode(sanitize_text_field(wp_unslash($_GET['q'] ?? ''))); ?>
 };
 </script>
-<script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-customer-lookup.js'); ?>?ver=<?php echo (int) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-customer-lookup.js'); ?>"></script>
+<script
+    src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-customer-lookup.js'); ?>?ver=<?php echo (int) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-customer-lookup.js'); ?>">
+</script>
 
 <?php tgs_pos_layout_footer(); ?>
