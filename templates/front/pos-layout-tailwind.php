@@ -3629,6 +3629,74 @@ if (
         }
     }
 
+    /* ══════════════════════════════════════════════════════════════════════
+       MÁY BÀN CỬA SỔ HẸP (≤ 1439px) — ĐỪNG CẮT, CHO CUỘN
+       ──────────────────────────────────────────────────────────────────────
+       Cả bộ luật responsive bên dưới viết theo một giả định nay không còn
+       đúng: "dưới 1024px thì đã nhảy sang giao diện điện thoại rồi". Từ khi
+       phép đo khổ màn xét thêm điều kiện MÁY CHẠM (xem do-kho-man.php), máy
+       bàn kéo hẹp tới đâu cũng ở lại bản máy bàn — nên bản máy bàn phải tự lo
+       hết mọi bề ngang.
+
+       ── VỠ Ở ĐÂU ──────────────────────────────────────────────────────────
+
+       Khung POS bị khoá cứng: #pos-tailwind-app cao 98vh, .pos-compact-shell
+       cao 100% của nó và `overflow: hidden`. Ba tầng bên trong — đầu / bảng
+       hàng / khối khách hàng — chia nhau đúng ngần ấy chỗ.
+
+       Cửa sổ hẹp lại thì phần ĐẦU cao lên (6 ô thông tin phiếu dồn từ 1 hàng
+       thành 2–3 hàng). Cộng với cửa sổ thường cũng thấp đi, tổng ba tầng vượt
+       98vh → `overflow: hidden` CẮT PHĂNG tầng dưới cùng, không sinh thanh
+       cuộn, không báo gì. Khối khách hàng biến mất mà nhìn không hiểu vì sao.
+
+       ── SỬA ───────────────────────────────────────────────────────────────
+
+       Ở khổ này, thôi ghim ba tầng: cho khung cao theo nội dung và để TRANG
+       cuộn. Đúng cách mà nhánh ≤1024px đã làm từ trước — ở đây chỉ nới cùng
+       cách xử lý đó lên tới 1439px, chứ không nghĩ ra cách thứ hai.
+
+       Màn ≥1440px giữ nguyên kiểu ghim (đầu và khối khách hàng đứng yên, chỉ
+       bảng hàng cuộn) — ở đó chỗ luôn đủ, mà ghim thì bán nhanh hơn.
+       ══════════════════════════════════════════════════════════════════════ */
+    @media (max-width: 1439px) {
+        #pos-tailwind-app {
+            height: auto;
+            min-height: 98vh;
+        }
+
+        .pos-compact-shell {
+            height: auto;
+            min-height: 98vh;
+            /* Không còn gì để cắt nữa: khung đã cao bằng nội dung. Để `hidden`
+               thì mấy hộp thả xuống (chọn khách, gợi ý hàng) lại bị xén. */
+            overflow: visible;
+        }
+
+        .pos-compact-shell__grid {
+            height: auto;
+            /* Sàn 320px cho vùng bảng hàng: giỏ trống mà vùng bảng co về 0 thì
+               khối khách hàng dính luôn vào phần đầu, nhìn như trang lỗi. Cùng
+               con số mà nhánh ≤1024px đang dùng. */
+            grid-template-rows: auto minmax(320px, 1fr) auto;
+        }
+
+        /*
+         * ─── HẠ SÀN CỨNG CỦA LƯỚI KHÁCH HÀNG ─────────────────────────────
+         *
+         * Bản gốc khai `minmax(260px, …) minmax(420px, …)` — cộng cả khe là
+         * 692px KHÔNG CO ĐƯỢC. Mà nhánh >1279px lại chừa cứng 322px bên phải
+         * cho thẻ thanh toán nổi, nên màn 1366 chỉ còn 69px dự phòng: thêm một
+         * thanh cuộn dọc hay một tiện ích nổi bên phải là tràn, rồi bị xén.
+         *
+         * Hạ xuống 220/320 (=552px) là có thêm 140px thở. Vẫn đủ rộng: ô tìm
+         * khách 220px chứa vừa số điện thoại 10 số, bốn ô thông tin ở 320px
+         * vẫn xếp được hai cột.
+         */
+        .pos-compact-customer__grid {
+            grid-template-columns: minmax(220px, 1.1fr) minmax(320px, 2.2fr);
+        }
+    }
+
     @media (max-width: 1279px) {
         .pos-compact-shell {
             padding: 6px;

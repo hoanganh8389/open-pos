@@ -1183,29 +1183,113 @@ window.posUiMethods = {
     this.startCompactQtyEdit(nextItem);
   },
 
-  initCompactExcelColumns() {
+  /**
+   * Bề rộng chuẩn của từng cột bảng giỏ.
+   *
+   * Tách ra khỏi initCompactExcelColumns() vì giờ có HAI nơi cần tới nó: lượt
+   * dựng ban đầu và listener resize. Để nguyên trong thân hàm thì listener phải
+   * bắt biến qua closure — mà đúng cái closure đó là chỗ hỏng ở bản trước.
+   */
+  compactColumnBaseWidths() {
+    return {
+      stt: 48,
+      sku: 108,
+      name: 248,
+      qty: 86,
+      unit: 84,
+      price: 110,
+      stock: 76,
+      tax: 58,
+      discount_percent: 66,
+      discount_value: 94,
+      total: 118,
+      expiry: 74,
+      note: 88,
+    };
+  },
+
+  /**
+   * Dựng bảng giỏ kiểu Excel: co cột cho vừa màn, cho kéo giãn cột bằng chuột,
+   * và TÍNH LẠI mỗi khi cửa sổ đổi kích thước.
+   *
+   * ── HAI LỖI CỦA BẢN TRƯỚC, VÀ VÌ SAO CHÚNG KHÓ THẤY ─────────────────────
+   *
+   * Bản trước viết:
+   *
+   *     if (this._compactExcelInitialized) return;
+   *     this._compactExcelInitialized = true;      // ①
+   *     this.$nextTick(() => {
+   *       const table = document.getElementById("pos-compact-cart-table");
+   *       if (!table) return;                      // ②
+   *       ...
+   *       window.addEventListener("resize", ...);  // ③
+   *     });
+   *
+   * ① Cờ bật TRƯỚC khi làm. Lần đó hỏng thì lần sau vào hàm thoát ngay ở dòng
+   *   đầu — vĩnh viễn không thử lại trong cả phiên.
+   *
+   * ② Bảng chưa có mặt ở nhịp $nextTick thì bỏ cuộc.
+   *
+   * ③ Chỗ gắn `resize` nằm SAU cái return ở ②. Nên khi ② xảy ra, cả phiên đó
+   *   KHÔNG có ai co lại cột khi người dùng zoom hay kéo cửa sổ.
+   *
+   * Triệu chứng ngoài đời: máy quầy 1366px mở POS lên thì đúng, nhưng cứ zoom
+   * hoặc kéo co giãn cửa sổ một cái là bảng tràn ra ngoài, khối khách hàng ở
+   * đáy bị cắt mất — và không cách nào về lại được trừ khi F5. Zoom ngược lại
+   * cũng vô ích vì không còn ai lắng nghe.
+   *
+   * Nó là một CUỘC ĐUA, nên máy này bị máy kia không, cùng một shop lúc được
+   * lúc không — thứ khiến nó sống sót lâu như vậy mà không ai lần ra.
+   *
+   * ── BẢN NÀY SỬA GÌ ──────────────────────────────────────────────────────
+   *
+   *   • Gắn `resize` TRƯỚC và VÔ ĐIỀU KIỆN — nó không phụ thuộc bảng có sẵn
+   *     hay chưa, vì fitCompactColumnsToViewport() tự tra lại DOM mỗi lần chạy.
+   *   • Chỉ bật cờ SAU KHI đã dựng được thật.
+   *   • Bảng chưa sẵn sàng thì hẹn thử lại, tối đa 10 nhịp (~1,5 giây).
+   */
+  initCompactExcelColumns(soLanThu = 0) {
     if (this._compactExcelInitialized) return;
-    this._compactExcelInitialized = true;
+
+    /*
+     * ─── GẮN resize TRƯỚC MỌI THỨ ─────────────────────────────────────────
+     *
+     * Gộp nhiều lượt resize vào một khung hình: kéo cửa sổ là trình duyệt bắn
+     * sự kiện liên tục, mà hàm co cột đọc/ghi DOM cho 13 cột. Trên đúng mấy máy
+     * quầy yếu đang gặp lỗi này thì tính lại 60 lần/giây là giật hình.
+     */
+    if (!this._compactColumnsResizeBound) {
+      this._compactColumnsResizeBound = true;
+      window.addEventListener("resize", () => {
+        if (this._compactColumnsResizeRaf) return;
+        this._compactColumnsResizeRaf = window.requestAnimationFrame(() => {
+          this._compactColumnsResizeRaf = 0;
+          this.fitCompactColumnsToViewport(this.compactColumnBaseWidths());
+        });
+      });
+    }
 
     this.$nextTick(() => {
       const table = document.getElementById("pos-compact-cart-table");
-      if (!table) return;
+      if (!table) {
+        /*
+         * Bảng chưa dựng xong — hẹn thử lại chứ ĐỪNG bỏ cuộc.
+         *
+         * 10 nhịp × 150ms ≈ 1,5 giây, thừa cho cả máy chậm nhất. Hết chừng ấy
+         * mà vẫn không có bảng thì đúng là trang này không có bảng giỏ (màn
+         * chạm bản 2 chẳng hạn) — dừng là đúng, và listener resize ở trên vẫn
+         * đã gắn nên không mất gì.
+         */
+        if (soLanThu < 10) {
+          window.setTimeout(() => this.initCompactExcelColumns(soLanThu + 1), 150);
+        }
+        return;
+      }
 
-      const defaultWidths = {
-        stt: 48,
-        sku: 108,
-        name: 248,
-        qty: 86,
-        unit: 84,
-        price: 110,
-        stock: 76,
-        tax: 58,
-        discount_percent: 66,
-        discount_value: 94,
-        total: 118,
-        expiry: 74,
-        note: 88,
-      };
+      // Chỉ đánh dấu ĐÃ DỰNG khi thật sự dựng được.
+      this._compactExcelInitialized = true;
+
+      const defaultWidths = this.compactColumnBaseWidths();
 
       this.fitCompactColumnsToViewport(defaultWidths);
 
@@ -1235,12 +1319,8 @@ window.posUiMethods = {
         },
       });
 
-      if (!this._compactColumnsResizeBound) {
-        this._compactColumnsResizeBound = true;
-        window.addEventListener("resize", () => {
-          this.fitCompactColumnsToViewport(defaultWidths);
-        });
-      }
+      // Listener `resize` đã gắn ở ĐẦU hàm, không gắn lại ở đây — xem chú
+      // thích dài phía trên về lý do nó không được phép nằm sau chỗ này.
 
       // Bảng gợi ý tìm kiếm dùng cơ chế bề rộng khác nên có hàm riêng.
       // Gọi kèm ở đây làm lớp dự phòng phòng khi x-init trên khối dropdown
