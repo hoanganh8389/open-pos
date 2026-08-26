@@ -381,7 +381,7 @@ HTML;
                                         <input type="text" x-model="itemReview.customerForm.tax_code"
                                             x-on:blur="lookupTaxCode()"
                                             x-on:keydown.enter.prevent="lookupTaxCode()"
-                                            placeholder="10 số, hoặc 13 số nếu là chi nhánh"
+                                            placeholder="10 số · 12 số nếu là căn cước · 13 số nếu là chi nhánh"
                                             :class="taxLookup.error ? 'is-invalid' : ''"
                                             class="tax-lookup__input flex-1 min-w-0 rounded-lg px-2.5 py-1.5 text-sm bg-white">
                                         <button type="button" x-on:click="lookupTaxCode(true)"

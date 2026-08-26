@@ -70,13 +70,18 @@ window.posTaxLookupMethods = {
   /**
    * Kiểm định dạng TRƯỚC khi gọi mạng.
    *
-   * 10 số = doanh nghiệp, 13 số = chi nhánh. Sai định dạng thì báo ngay, đừng
-   * tốn một lượt request để API trả về đúng câu đó.
+   *   10 số — doanh nghiệp (hoặc cá nhân có MST theo cách cũ)
+   *   12 số — căn cước công dân, dùng thay MST từ 01/7/2025
+   *   13 số — chi nhánh
+   *
+   * Sai định dạng thì báo ngay, đừng tốn một lượt request để API trả về đúng
+   * câu đó. Bộ số này phải khớp với normalize() bên PHP — lệch một dạng là
+   * người bán bị chặn ở lớp này rồi không bao giờ tới được lớp kia.
    */
   _taxFormatError(digits) {
     if (!digits) return "";
-    if (digits.length !== 10 && digits.length !== 13) {
-      return "Mã số thuế phải có 10 số, hoặc 13 số nếu là chi nhánh.";
+    if (digits.length !== 10 && digits.length !== 12 && digits.length !== 13) {
+      return "Mã số thuế phải có 10 số, 12 số nếu là căn cước công dân, hoặc 13 số nếu là chi nhánh.";
     }
     return "";
   },
@@ -144,6 +149,23 @@ window.posTaxLookupMethods = {
       const res = await fetch(ajax.url, { method: "POST", body });
       const json = await res.json();
 
+      /*
+       * Mã cá nhân (căn cước): nhận nhưng không tra được tên đơn vị.
+       *
+       * Phải chặn TRƯỚC _applyTaxResult(): hàm đó ghi đè ô Tên công ty và Địa
+       * chỉ theo kết quả tra — mà kết quả ở đây rỗng, nên nó sẽ XOÁ TRẮNG những
+       * gì nhân viên vừa gõ tay. Nhánh này chỉ hiện một dòng nhắc, không đụng
+       * vào ô nào.
+       */
+      if (json?.success && json.data && json.data.personal) {
+        this.taxLookup = {
+          ...this.emptyTaxLookup(),
+          queried: digits,
+          warning: json.data.message || "Mã căn cước cá nhân — không tra được tên đơn vị.",
+        };
+        return;
+      }
+
       if (json?.success) {
         this._applyTaxResult(json.data);
         return;
@@ -161,6 +183,24 @@ window.posTaxLookupMethods = {
         error: json?.data?.message || "Không tra được mã số thuế.",
       };
     } catch (err) {
+      /*
+       * Mạng hỏng cũng KHÔNG được cắt 10 số đầu của mã căn cước đem tra.
+       *
+       * Đây là cái bẫy: đường lui này nhận `digits.slice(0, 10)`, mà 10 số đầu
+       * của một CCCD vẫn là dãy số hợp lệ — API trả về một doanh nghiệp có
+       * thật nhưng xa lạ, rồi hệ thống tự điền tên và địa chỉ công ty đó vào
+       * hoá đơn của khách. Máy chủ đã chặn ở normalize(); nhánh này chạy khi
+       * chưa gọi tới được máy chủ nên phải tự chặn lấy.
+       */
+      if (digits.length === 12) {
+        this.taxLookup = {
+          ...this.emptyTaxLookup(),
+          queried: digits,
+          warning: "Mã căn cước cá nhân — không tra được tên đơn vị. Nhập tên khách bằng tay.",
+        };
+        return;
+      }
+
       await this._lookupTaxFromBrowser(digits, digits.slice(0, 10));
     }
   },

@@ -32,6 +32,20 @@
  * API từ chối mã chi nhánh dạng `0106933743001` (trả 52). Ta tra bằng 10 số đầu
  * — thông tin ra là của công ty mẹ, đúng thứ cần điền vào hoá đơn.
  *
+ * ── MÃ CÁ NHÂN 12 SỐ (CCCD) ─────────────────────────────────────────────────
+ * Từ 01/7/2025 cá nhân dùng SỐ ĐỊNH DANH CÁ NHÂN (căn cước, 12 số) thay cho mã
+ * số thuế. Khách lẻ xin hoá đơn thì đưa đúng con số đó.
+ *
+ * API này tra DOANH NGHIỆP, không biết gì về cá nhân — nên mã 12 số:
+ *
+ *   • VẪN ĐƯỢC NHẬN (không chặn) — nó là mã hợp lệ để ghi lên hoá đơn.
+ *   • KHÔNG đem đi tra, và tuyệt đối KHÔNG cắt 10 số đầu như mã chi nhánh.
+ *
+ * Chỗ thứ hai là điểm phải cẩn thận: 10 số đầu của một CCCD là một dãy số hợp
+ * lệ, API sẽ trả về MỘT DOANH NGHIỆP CÓ THẬT nhưng hoàn toàn xa lạ — rồi hệ
+ * thống tự điền tên và địa chỉ công ty đó vào hoá đơn của khách. Sai như vậy
+ * còn tệ hơn không tra được, vì không ai nghi ngờ một cái tên hiện ra sẵn.
+ *
  * @package tgs_pos
  * @subpackage Functions\AJAX
  * @since 2026-08-25
@@ -59,24 +73,53 @@ class TGS_POS_Ajax_Tax_Lookup
     /**
      * Chuẩn hoá + kiểm định dạng MST.
      *
-     * Việt Nam: 10 chữ số (doanh nghiệp), hoặc 13 (chi nhánh — 10 + 3). Người
-     * dùng hay gõ kèm dấu gạch `0106933743-001`, bỏ hết cho gọn.
+     * Ba dạng hợp lệ:
+     *   10 số — doanh nghiệp, hoặc cá nhân đã có MST theo cách cũ
+     *   12 số — số định danh cá nhân (căn cước), dùng thay MST từ 01/7/2025
+     *   13 số — chi nhánh (10 + 3)
      *
-     * @return array digits · lookup (10 số để đi tra) · error
+     * Người dùng hay gõ kèm dấu gạch `0106933743-001`, bỏ hết cho gọn.
+     *
+     * @return array digits · lookup (10 số để đi tra, RỖNG với mã cá nhân)
+     *               · personal (true = mã cá nhân, đừng tra) · error
      */
     public static function normalize($tax_code)
     {
         $digits = preg_replace('/\D+/', '', (string) $tax_code);
 
         if ($digits === '') {
-            return ['digits' => '', 'lookup' => '', 'error' => 'Chưa nhập mã số thuế.'];
+            return [
+                'digits' => '',
+                'lookup' => '',
+                'personal' => false,
+                'error' => 'Chưa nhập mã số thuế.',
+            ];
         }
 
-        if (strlen($digits) !== 10 && strlen($digits) !== 13) {
+        $len = strlen($digits);
+
+        /*
+         * 12 số = căn cước công dân.
+         *
+         * `lookup` để RỖNG có chủ đích — xem chú thích "MÃ CÁ NHÂN 12 SỐ" ở đầu
+         * tệp. Cắt 10 số đầu đem tra là điền tên một công ty xa lạ vào hoá đơn
+         * của khách.
+         */
+        if ($len === 12) {
             return [
                 'digits' => $digits,
                 'lookup' => '',
-                'error' => 'Mã số thuế phải có 10 số, hoặc 13 số nếu là chi nhánh.',
+                'personal' => true,
+                'error' => '',
+            ];
+        }
+
+        if ($len !== 10 && $len !== 13) {
+            return [
+                'digits' => $digits,
+                'lookup' => '',
+                'personal' => false,
+                'error' => 'Mã số thuế phải có 10 số, 12 số nếu là căn cước công dân, hoặc 13 số nếu là chi nhánh.',
             ];
         }
 
@@ -84,6 +127,7 @@ class TGS_POS_Ajax_Tax_Lookup
             'digits' => $digits,
             // API không nhận mã 13 số — tra công ty mẹ bằng 10 số đầu
             'lookup' => substr($digits, 0, 10),
+            'personal' => false,
             'error' => '',
         ];
     }
@@ -110,6 +154,22 @@ class TGS_POS_Ajax_Tax_Lookup
             wp_send_json_error([
                 'code' => 'invalid_format',
                 'message' => $normalized['error'],
+            ]);
+        }
+
+        /*
+         * Mã cá nhân: nhận, nhưng dừng ở đây — không có doanh nghiệp nào để tra.
+         *
+         * Trả về `success` chứ không phải `error`: người bán KHÔNG làm gì sai,
+         * mã vẫn ghi lên hoá đơn được. Báo đỏ ở đây là bắt họ đi sửa một thứ
+         * vốn đã đúng.
+         */
+        if (!empty($normalized['personal'])) {
+            wp_send_json_success([
+                'personal' => true,
+                'tax_code' => $normalized['digits'],
+                'message' => 'Mã căn cước cá nhân — không tra được tên đơn vị. '
+                    . 'Nhập tên khách bằng tay, mã vẫn lên hoá đơn bình thường.',
             ]);
         }
 
@@ -181,6 +241,17 @@ class TGS_POS_Ajax_Tax_Lookup
         $normalized = self::normalize($_POST['tax_code'] ?? '');
         if ($normalized['error'] !== '') {
             wp_send_json_error(['message' => $normalized['error']]);
+        }
+
+        /*
+         * Mã cá nhân không có gì để cache.
+         *
+         * `lookup` của nó rỗng, mà cache_key('') ra một khoá dùng chung cho cả
+         * multisite — ai gửi lên cũng ghi đè được. Chặn ngay, đừng để một dòng
+         * rác nằm trong bộ nhớ đệm của 650 shop.
+         */
+        if (!empty($normalized['personal'])) {
+            wp_send_json_error(['message' => 'Mã cá nhân không tra được tên đơn vị.']);
         }
 
         $payload = json_decode(wp_unslash($_POST['payload'] ?? ''), true);
