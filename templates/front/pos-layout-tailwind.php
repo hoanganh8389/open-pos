@@ -5995,10 +5995,11 @@ if (
     </div>
 
     <!-- Customer Modal -->
-    <div x-show="showCustomerModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
-        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeCustomerModal()"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-auto">
-            <div class="sticky top-0 bg-white border-b p-3 flex items-center justify-between">
+    <template x-if="!isMobile">
+    <div x-show="showCustomerModal" class="m-mobile-modal m-mobile-modal--customer fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="m-mobile-modal__backdrop fixed inset-0 bg-black bg-opacity-50" x-on:click="closeCustomerModal()"></div>
+        <div class="m-mobile-modal__panel m-mobile-modal__panel--customer relative bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-auto">
+            <div class="m-mobile-modal__head sticky top-0 bg-white border-b p-3 flex items-center justify-between">
                 <div>
                     <h2 class="text-lg font-bold text-gray-800"
                         x-text="isEditingCustomer ? 'Sửa khách thành viên' : 'Thêm khách thành viên'"></h2>
@@ -6006,7 +6007,7 @@ if (
                         x-text="isEditingCustomer ? 'Cập nhật hồ sơ khách đã chọn.' : 'Khách lẻ không cần mở form này. Chỉ dùng khi cần nhận diện khách thành viên.'">
                     </p>
                 </div>
-                <button x-on:click="closeCustomerModal()" class="text-gray-400 hover:text-gray-600">
+                <button x-on:click="closeCustomerModal()" class="m-mobile-modal__x text-gray-400 hover:text-gray-600">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -6014,7 +6015,7 @@ if (
                     </svg>
                 </button>
             </div>
-            <div class="p-3 space-y-5">
+            <div class="m-mobile-modal__body p-3 space-y-5">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Điện thoại <span
@@ -6113,17 +6114,18 @@ if (
                     </div>
                 </div>
             </div>
-            <div class="sticky bottom-0 bg-gray-50 border-t p-3 flex justify-end gap-3">
+            <div class="m-mobile-modal__foot sticky bottom-0 bg-gray-50 border-t p-3 flex justify-end gap-3">
                 <button x-on:click="closeCustomerModal()" x-text="isEditingCustomer ? 'Đóng' : 'Khách lẻ'"
-                    class="px-7 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 w-36"></button>
+                    class="m-mobile-modal__btn m-mobile-modal__btn--secondary px-7 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 w-36"></button>
                 <button x-on:click="saveCustomer()"
                     :disabled="customerPhoneError || isValidatingPhone || (!!existingCustomerMatch && !isEditingCustomer) || !newCustomer.phone || !newCustomer.name"
                     :class="(customerPhoneError || isValidatingPhone || (!!existingCustomerMatch && !isEditingCustomer) || !newCustomer.phone || !newCustomer.name) ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
-                    class="px-7 py-3 rounded-lg text-sm font-medium text-white w-36"
+                    class="m-mobile-modal__btn m-mobile-modal__btn--primary px-7 py-3 rounded-lg text-sm font-medium text-white w-36"
                     x-text="isEditingCustomer ? 'Lưu cập nhật' : 'Lưu và chọn'"></button>
             </div>
         </div>
     </div>
+    </template>
 
     <!-- Theme Config Modal -->
     <div x-show="showThemeModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
@@ -6782,11 +6784,12 @@ if (
         nếu shop chưa cấu hình QR), nên tổng luôn khớp tổng đơn mà không phải
         bấm máy tính.
     -->
-    <div x-show="showSplitPaymentModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
-        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeSplitPaymentModal()"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-4xl shadow-xl p-6"
+    <template x-if="!isMobile">
+    <div x-show="showSplitPaymentModal" class="m-mobile-modal m-mobile-modal--split fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="m-mobile-modal__backdrop fixed inset-0 bg-black bg-opacity-50" x-on:click="closeSplitPaymentModal()"></div>
+        <div class="m-mobile-modal__panel m-mobile-modal__panel--split relative bg-white rounded-2xl w-full max-w-4xl shadow-xl p-6"
             style="max-height: 92vh; overflow-y: auto;">
-            <div class="flex items-start justify-between gap-4 mb-4">
+            <div class="m-mobile-modal__head flex items-start justify-between gap-4 mb-4">
                 <div>
                     <h3 class="text-lg font-bold text-gray-800 mb-1">Đa hình thức thanh toán</h3>
                     <p class="text-sm text-gray-500">
@@ -6795,7 +6798,7 @@ if (
                     </p>
                 </div>
                 <button type="button"
-                    class="rounded-xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+                    class="m-mobile-modal__close rounded-xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
                     x-on:click="closeSplitPaymentModal()">Đóng</button>
             </div>
 
@@ -6880,11 +6883,11 @@ if (
                 khi shop cấu hình nhiều cổng quét mã — nút chốt đơn không được
                 trôi theo nó ra khỏi màn.
             -->
-            <div class="flex gap-3 sticky bottom-0 bg-white pt-2">
+            <div class="m-mobile-modal__foot flex gap-3 sticky bottom-0 bg-white pt-2">
                 <button type="button"
-                    class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-medium hover:bg-gray-50"
+                    class="m-mobile-modal__btn m-mobile-modal__btn--secondary flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-medium hover:bg-gray-50"
                     x-on:click="closeSplitPaymentModal()">Hủy (Esc)</button>
-                <button type="button" class="flex-1 py-3 rounded-xl bg-cyan-500 text-white font-bold hover:bg-cyan-600"
+                <button type="button" class="m-mobile-modal__btn m-mobile-modal__btn--primary flex-1 py-3 rounded-xl bg-cyan-500 text-white font-bold hover:bg-cyan-600"
                     x-on:click="confirmCompactSplitPayment()">Xác nhận &amp; Thanh toán (Enter)</button>
             </div>
         </div>
@@ -6898,6 +6901,7 @@ if (
     <!-- z-index đặt bằng style, KHÔNG dùng class kiểu z-[60]: trang nạp
          tailwind.min.css bản build sẵn nên class giá trị tuỳ ý không tồn tại,
          lớp phủ tối bị các panel khác đè lên → modal nổi mà nền vẫn sáng. -->
+    </template>
     <div x-show="showCartVerifyModal" class="fixed inset-0 flex items-center justify-center p-4" style="z-index: 60;"
         x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeCartVerifyModal()"></div>

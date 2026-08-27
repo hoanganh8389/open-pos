@@ -317,6 +317,245 @@ body.pos-theme-mobile-v2 {
 
 .m-muted { color: var(--m-text-weak); font-size: 13px; }
 
+/* ── Modal riêng của mobile ────────────────────────────────────────────── */
+.pos-mobile-v2 .m-sheet {
+    position: fixed;
+    z-index: 70;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    background: rgba(17, 24, 39, .42);
+}
+.pos-mobile-v2 .m-sheet__backdrop {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    background: transparent;
+}
+.pos-mobile-v2 .m-sheet__panel {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-height: calc(100svh - 12px);
+    border-radius: 18px 18px 0 0;
+    background: var(--m-card);
+    box-shadow: var(--m-shadow-up);
+    overflow: hidden;
+}
+.pos-mobile-v2 .m-sheet__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px;
+    border-bottom: 1px solid var(--m-line);
+}
+.pos-mobile-v2 .m-sheet__title { color: var(--m-text); font-size: 18px; font-weight: 800; line-height: 1.25; }
+.pos-mobile-v2 .m-sheet__sub { margin-top: 3px; color: var(--m-text-weak); font-size: 13px; }
+.pos-mobile-v2 .m-sheet__sub strong { color: var(--m-primary); font-size: 16px; }
+.pos-mobile-v2 .m-sheet__close {
+    display: inline-flex;
+    flex: 0 0 38px;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: var(--m-line-soft);
+    color: var(--m-text-weak);
+}
+.pos-mobile-v2 .m-sheet__close svg { width: 20px; height: 20px; }
+.pos-mobile-v2 .m-sheet__body { padding: 16px; overflow-y: auto; }
+.pos-mobile-v2 .m-sheet__foot {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--m-line);
+    background: var(--m-card);
+}
+.pos-mobile-v2 .m-sheet__foot .m-btn { flex: 1 1 0; min-width: 0; }
+.pos-mobile-v2 .m-required { color: var(--m-danger); }
+.pos-mobile-v2 .m-field + .m-field { margin-top: 14px; }
+.pos-mobile-v2 .m-field__hint { margin-top: 5px; color: var(--m-text-weak); font-size: 12px; }
+.pos-mobile-v2 .m-field__error { margin-top: 5px; color: var(--m-danger); font-size: 12px; font-weight: 600; }
+.pos-mobile-v2 .m-field__optional { color: var(--m-text-faint); font-weight: 500; text-transform: none; letter-spacing: 0; }
+.pos-mobile-v2 .m-date-field { position: relative; }
+.pos-mobile-v2 .m-date-field .m-field__input { padding-right: 46px; }
+.pos-mobile-v2 .m-date-field__pick {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--m-primary);
+    transform: translateY(-50%) rotate(90deg);
+}
+.pos-mobile-v2 .m-date-field__pick svg { width: 19px; height: 19px; }
+.pos-mobile-v2 .m-date-field__native { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; }
+.pos-mobile-v2 .m-existing-customer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 11px;
+    border: 1px solid var(--m-warn);
+    border-radius: var(--m-radius-sm);
+    background: var(--m-warn-weak);
+}
+.pos-mobile-v2 .m-existing-customer strong,
+.pos-mobile-v2 .m-existing-customer span { display: block; }
+.pos-mobile-v2 .m-existing-customer strong { color: var(--m-warn); font-size: 13px; }
+.pos-mobile-v2 .m-existing-customer span { margin-top: 2px; color: var(--m-text-weak); font-size: 12px; }
+.pos-mobile-v2 .m-existing-customer__actions { display: flex; flex: 0 0 auto; gap: 6px; }
+.pos-mobile-v2 .m-existing-customer .m-btn { flex: 0 0 auto; width: auto; min-height: 36px; padding: 0 10px; font-size: 12px; }
+.pos-mobile-v2 .m-sheet__details { margin-top: 16px; border-top: 1px solid var(--m-line); }
+.pos-mobile-v2 .m-sheet__details summary { padding: 14px 0; color: var(--m-text-weak); font-size: 13px; font-weight: 700; cursor: pointer; }
+.pos-mobile-v2 .m-sheet__details[open] summary { color: var(--m-primary); }
+.pos-mobile-v2 .m-sheet__details textarea { min-height: 72px; resize: vertical; }
+
+.pos-mobile-v2 .m-split-sheet { max-height: min(88svh, 720px); }
+.pos-mobile-v2 .m-split-sheet__body { padding-top: 12px; }
+.pos-mobile-v2 .m-split-hint { padding: 10px 12px; border-radius: var(--m-radius-sm); background: var(--m-primary-weak); color: var(--m-primary-dark); font-size: 13px; line-height: 1.4; }
+.pos-mobile-v2 .m-split-list { margin-top: 12px; }
+.pos-mobile-v2 .m-split-row { display: grid; grid-template-columns: minmax(0, 1fr) 116px; gap: 8px; padding: 9px; border: 1px solid var(--m-line); border-radius: var(--m-radius-sm); background: #fff; }
+.pos-mobile-v2 .m-split-row + .m-split-row { margin-top: 8px; }
+.pos-mobile-v2 .m-split-row.is-active { border-color: var(--m-primary-line); background: var(--m-primary-weak); }
+.pos-mobile-v2 .m-split-row__method { display: flex; align-items: center; min-width: 0; gap: 9px; padding: 0; border: 0; background: transparent; color: var(--m-text); font-size: 14px; font-weight: 700; text-align: left; }
+.pos-mobile-v2 .m-split-row__check { display: inline-flex; flex: 0 0 22px; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1.5px solid var(--m-line); border-radius: 7px; color: transparent; }
+.pos-mobile-v2 .m-split-row.is-active .m-split-row__check { border-color: var(--m-primary); background: var(--m-primary); color: #fff; }
+.pos-mobile-v2 .m-split-row__check svg { width: 15px; height: 15px; }
+.pos-mobile-v2 .m-split-row__amount { width: 100%; min-height: 42px; padding: 0 10px; border: 1px solid var(--m-line); border-radius: 8px; background: #fff; color: var(--m-text); font-size: 15px; font-weight: 800; text-align: right; }
+.pos-mobile-v2 .m-split-row__amount:disabled { background: var(--m-line-soft); color: var(--m-text-faint); }
+.pos-mobile-v2 .m-split-row__note,
+.pos-mobile-v2 .m-split-row__error { grid-column: 1 / -1; padding-left: 31px; font-size: 12px; font-weight: 600; }
+.pos-mobile-v2 .m-split-row__note { color: var(--m-primary); }
+.pos-mobile-v2 .m-split-row__error { color: var(--m-danger); }
+.pos-mobile-v2 .m-split-total { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: 14px; padding: 10px 2px 0; color: var(--m-text-weak); font-size: 13px; }
+.pos-mobile-v2 .m-split-total > strong { text-align: right; }
+.pos-mobile-v2 .m-split-total.is-valid > strong { color: var(--m-success); }
+.pos-mobile-v2 .m-split-total.is-invalid > strong { color: var(--m-danger); }
+
+/* Modal dùng chung với màn PC: khi mở từ luồng mobile thì đổi thành bottom-sheet
+   cùng token, khoảng đệm và nút thao tác của mobile v2. */
+@media (max-width: 767px) {
+    body.pos-theme-mobile-v2 .m-mobile-modal {
+        align-items: flex-end;
+        padding: 0;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__backdrop {
+        background: rgba(17, 24, 39, .42);
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__panel {
+        width: 100%;
+        max-width: none;
+        max-height: calc(100svh - 12px) !important;
+        margin: 0;
+        border-radius: 18px 18px 0 0;
+        box-shadow: var(--m-shadow-up);
+        background: var(--m-card);
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__head {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        min-height: 60px;
+        margin: 0;
+        padding: 14px 16px;
+        border-color: var(--m-line);
+        background: var(--m-card);
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__head h2,
+    body.pos-theme-mobile-v2 .m-mobile-modal__head h3 {
+        color: var(--m-text);
+        font-size: 18px;
+        line-height: 1.25;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__x,
+    body.pos-theme-mobile-v2 .m-mobile-modal__close {
+        min-width: 38px;
+        min-height: 38px;
+        border-radius: 10px;
+        color: var(--m-text-weak);
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__body {
+        padding: 16px;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__body input:not([type="date"]) {
+        min-height: 44px;
+        border-color: var(--m-line);
+        border-radius: var(--m-radius-sm);
+        font-size: 16px;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__foot {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+        margin: 0;
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+        border-color: var(--m-line);
+        background: var(--m-card);
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__btn {
+        min-height: 48px;
+        border-radius: var(--m-radius-sm);
+        font-size: 15px;
+        font-weight: 700;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__btn--secondary {
+        border-color: var(--m-line);
+        background: #fff;
+        color: var(--m-text-weak);
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__btn--primary {
+        background: var(--m-primary) !important;
+        color: #fff;
+    }
+
+    body.pos-theme-mobile-v2 .m-mobile-modal__panel--split {
+        display: flex;
+        flex-direction: column;
+        padding: 0 !important;
+        overflow: hidden !important;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal--split .m-mobile-modal__panel > p,
+    body.pos-theme-mobile-v2 .m-mobile-modal--split .m-mobile-modal__panel > .grid,
+    body.pos-theme-mobile-v2 .m-mobile-modal--split .m-mobile-modal__panel > .flex.items-center.justify-end {
+        margin-left: 14px;
+        margin-right: 14px;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal--split .m-mobile-modal__panel > p {
+        margin-top: 12px;
+        margin-bottom: 0;
+        padding: 10px 12px;
+        border-radius: var(--m-radius-sm);
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal--split .m-mobile-modal__panel > .grid {
+        max-height: 42vh;
+        overflow-y: auto;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal--split input[type="text"] {
+        min-height: 42px;
+        border-radius: var(--m-radius-sm);
+        font-size: 16px;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal--split .m-mobile-modal__foot {
+        margin-top: auto;
+    }
+}
+
 /* ── Nút ───────────────────────────────────────────────────────────────── */
 /*
  * Cỡ lấy theo bản thiết kế: nút chốt của mỗi màn cao 52px, chữ 16px. Trước đây
@@ -3094,6 +3333,22 @@ body.pos-theme-mobile-v2 .pos-compact-menu__btn--child {
 
 @keyframes tgs-mv2-dai-co {
     to { background-position: 156px 0; }
+}
+/* Đặt cuối file để thắng các luật chung của modal PC bên trên. */
+@media (max-width: 767px) {
+    body.pos-theme-mobile-v2 .m-mobile-modal {
+        align-items: flex-end !important;
+        padding: 0 !important;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal > .m-mobile-modal__panel {
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        border-radius: 18px 18px 0 0 !important;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal .m-mobile-modal__foot {
+        flex-wrap: nowrap !important;
+    }
 }
 <?php endif; ?>
 
