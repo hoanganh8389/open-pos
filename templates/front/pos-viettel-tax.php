@@ -103,25 +103,25 @@ $bill_store_config = [
         class="tax-summary">
         <template x-if="true">
             <div class="tax-summary__row">
+                <!--
+                    ĐÚNG BA TRẠNG THÁI, KHÔNG THÊM.
+
+                    Chứng từ không phải gửi (đơn mã Z, hoàn hàng của bill Z) đã
+                    bị loại khỏi danh sách ngay từ máy chủ — thêm một chip
+                    "không cần gửi" nữa chỉ khiến quầy phải đọc rồi bỏ qua.
+                    Xem tgs_pos/docs/bill-z-va-hang-tang.md
+                -->
                 <span class="tax-summary__chip tax-summary__chip--ok">
                     <b x-text="getTaxSummary().thanhCong"></b> đã gửi thành công
                 </span>
                 <span class="tax-summary__chip tax-summary__chip--todo"
-                    title="Phiếu bán chưa gửi lên cơ quan thuế — quầy bấm Gửi lại được">
-                    <b x-text="getTaxSummary().banChuaGui"></b> phiếu bán chưa gửi
+                    title="Chưa gửi lên cơ quan thuế — quầy bấm Gửi lại được. Gồm cả phiếu điều chỉnh đang chờ.">
+                    <b x-text="getTaxSummary().chuaGui"></b> chưa gửi
                 </span>
                 <span class="tax-summary__chip tax-summary__chip--err"
-                    x-show="getTaxSummary().banLoi > 0"
+                    x-show="getTaxSummary().thatBai > 0"
                     title="Gửi hỏng, cần kiểm tra rồi gửi lại">
-                    <b x-text="getTaxSummary().banLoi"></b> phiếu bán lỗi
-                </span>
-                <span class="tax-summary__chip tax-summary__chip--wait"
-                    title="Điều chỉnh giảm chưa gửi được — thường phải chờ hoá đơn gốc">
-                    <b x-text="getTaxSummary().dieuChinhChuaXong"></b> điều chỉnh chưa xong
-                </span>
-                <span class="tax-summary__chip"
-                    title="Đơn mã Z và phần hàng trả vốn không khai thuế — không phải làm gì">
-                    <b x-text="getTaxSummary().khongCanGui"></b> không cần gửi
+                    <b x-text="getTaxSummary().thatBai"></b> gửi thất bại
                 </span>
             </div>
         </template>

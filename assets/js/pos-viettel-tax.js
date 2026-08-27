@@ -1291,37 +1291,33 @@ function initViettelTaxPage() {
      *   • Phiếu bán chưa gửi / lỗi — quầy tự bấm gửi lại được.
      *   • Điều chỉnh chưa xong — thường phải chờ hoá đơn gốc, quầy không tự lo.
      */
+    /*
+     * ĐÚNG BA CON SỐ: thành công · chưa gửi · gửi thất bại.
+     *
+     * Chứng từ "không cần gửi" (đơn mã Z, hoàn hàng của bill Z) đã bị máy chủ
+     * loại khỏi danh sách rồi, nên ở đây không còn nhóm thứ tư. Phiếu điều
+     * chỉnh đang chờ tính là CHƯA GỬI — cột Trạng thái của từng dòng vẫn nói rõ
+     * "Chờ kế toán" nên không mất thông tin, mà dải chip thì gọn hẳn.
+     */
     getTaxSummary() {
       const items = Array.isArray(this.statusPanel.items) ? this.statusPanel.items : [];
-      const sum = { khongCanGui: 0, banChuaGui: 0, banLoi: 0, dieuChinhChuaXong: 0, thanhCong: 0 };
+      const sum = { thanhCong: 0, chuaGui: 0, thatBai: 0 };
 
       items.forEach((item) => {
         const state = String(item?.invoice_state || '').toLowerCase();
-        const isAdjust = item?.document_type === 'return_adjustment';
-
-        // Đếm trước, vì đơn mã Z không thuộc nhóm nào phía dưới
-        if (state === 'skipped' || (!isAdjust && this.isPromoOnlySale(item))) {
-          sum.khongCanGui++;
-          return;
-        }
 
         if (state === 'done' || state === 'issued') {
           sum.thanhCong++;
           return;
         }
 
-        if (isAdjust) {
-          sum.dieuChinhChuaXong++;
-          return;
-        }
-
         // Gộp mọi kiểu lỗi làm một: quầy chỉ cần biết "phải bấm gửi lại"
         if (['error', 'issue_error', 'cqt_error', 'validate_error'].includes(state)) {
-          sum.banLoi++;
+          sum.thatBai++;
           return;
         }
 
-        sum.banChuaGui++;
+        sum.chuaGui++;
       });
 
       return sum;
