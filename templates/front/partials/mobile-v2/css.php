@@ -317,6 +317,114 @@ body.pos-theme-mobile-v2 {
 
 .m-muted { color: var(--m-text-weak); font-size: 13px; }
 
+/* Modal dùng chung với màn PC: khi mở từ luồng mobile thì đổi thành bottom-sheet
+   cùng token, khoảng đệm và nút thao tác của mobile v2. */
+@media (max-width: 767px) {
+    body.pos-theme-mobile-v2 .m-mobile-modal {
+        align-items: flex-end;
+        padding: 0;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__backdrop {
+        background: rgba(17, 24, 39, .42);
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__panel {
+        width: 100%;
+        max-width: none;
+        max-height: calc(100svh - 12px) !important;
+        margin: 0;
+        border-radius: 18px 18px 0 0;
+        box-shadow: var(--m-shadow-up);
+        background: var(--m-card);
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__head {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        min-height: 60px;
+        margin: 0;
+        padding: 14px 16px;
+        border-color: var(--m-line);
+        background: var(--m-card);
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__head h2,
+    body.pos-theme-mobile-v2 .m-mobile-modal__head h3 {
+        color: var(--m-text);
+        font-size: 18px;
+        line-height: 1.25;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__x,
+    body.pos-theme-mobile-v2 .m-mobile-modal__close {
+        min-width: 38px;
+        min-height: 38px;
+        border-radius: 10px;
+        color: var(--m-text-weak);
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__body {
+        padding: 16px;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__body input:not([type="date"]) {
+        min-height: 44px;
+        border-color: var(--m-line);
+        border-radius: var(--m-radius-sm);
+        font-size: 16px;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__foot {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+        margin: 0;
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+        border-color: var(--m-line);
+        background: var(--m-card);
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__btn {
+        min-height: 48px;
+        border-radius: var(--m-radius-sm);
+        font-size: 15px;
+        font-weight: 700;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__btn--secondary {
+        border-color: var(--m-line);
+        background: #fff;
+        color: var(--m-text-weak);
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal__btn--primary {
+        background: var(--m-primary) !important;
+        color: #fff;
+    }
+
+    body.pos-theme-mobile-v2 .m-mobile-modal__panel--split {
+        display: flex;
+        flex-direction: column;
+        padding: 0 !important;
+        overflow: hidden !important;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal--split .m-mobile-modal__panel > p,
+    body.pos-theme-mobile-v2 .m-mobile-modal--split .m-mobile-modal__panel > .grid,
+    body.pos-theme-mobile-v2 .m-mobile-modal--split .m-mobile-modal__panel > .flex.items-center.justify-end {
+        margin-left: 14px;
+        margin-right: 14px;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal--split .m-mobile-modal__panel > p {
+        margin-top: 12px;
+        margin-bottom: 0;
+        padding: 10px 12px;
+        border-radius: var(--m-radius-sm);
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal--split .m-mobile-modal__panel > .grid {
+        max-height: 42vh;
+        overflow-y: auto;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal--split input[type="text"] {
+        min-height: 42px;
+        border-radius: var(--m-radius-sm);
+        font-size: 16px;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal--split .m-mobile-modal__foot {
+        margin-top: auto;
+    }
+}
+
 /* ── Nút ───────────────────────────────────────────────────────────────── */
 /*
  * Cỡ lấy theo bản thiết kế: nút chốt của mỗi màn cao 52px, chữ 16px. Trước đây
@@ -3094,6 +3202,22 @@ body.pos-theme-mobile-v2 .pos-compact-menu__btn--child {
 
 @keyframes tgs-mv2-dai-co {
     to { background-position: 156px 0; }
+}
+/* Đặt cuối file để thắng các luật chung của modal PC bên trên. */
+@media (max-width: 767px) {
+    body.pos-theme-mobile-v2 .m-mobile-modal {
+        align-items: flex-end !important;
+        padding: 0 !important;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal > .m-mobile-modal__panel {
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        border-radius: 18px 18px 0 0 !important;
+    }
+    body.pos-theme-mobile-v2 .m-mobile-modal .m-mobile-modal__foot {
+        flex-wrap: nowrap !important;
+    }
 }
 <?php endif; ?>
 
