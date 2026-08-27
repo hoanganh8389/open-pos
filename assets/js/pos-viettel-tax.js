@@ -1323,6 +1323,30 @@ function initViettelTaxPage() {
       return sum;
     },
 
+    /**
+     * Ghi chú của một dòng — nói QUAN HỆ giữa các chứng từ với nhau.
+     *
+     * Mã phiếu tự nó không cho biết gì: nhìn PHH-85075817 thì không biết nó
+     * điều chỉnh cho đơn nào, mà kế toán đối chiếu thì hỏi câu đó đầu tiên.
+     * Cột Ghi chú trả lời sẵn để khỏi phải mở từng phiếu.
+     */
+    getRowNote(item) {
+      if (!item) return '';
+
+      if (item.document_type === 'return_adjustment') {
+        return item.sale_code
+          ? 'Điều chỉnh cho đơn bán ' + item.sale_code
+          : 'Điều chỉnh giảm do khách trả hàng';
+      }
+
+      // Đơn bán có phần hàng nội bộ tách riêng — nói luôn mã bill Z
+      if (item.promo_split_code) {
+        return 'Có bill Z xử lý nội bộ: ' + item.promo_split_code;
+      }
+
+      return '';
+    },
+
     /** Toàn bộ đơn là mã Z — khác với "lọt vài dòng mã Z" */
     isPromoOnlySale(item) {
       return Number(item?.is_promo_only || 0) === 1

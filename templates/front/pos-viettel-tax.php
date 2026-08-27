@@ -174,6 +174,17 @@ $bill_store_config = [
                 :class="getStateClass(item.invoice_state)"
                 x-text="getStateLabel(item.invoice_state)"></span>
         </td>
+        <!--
+            GHI CHÚ — chỗ nói QUAN HỆ GIỮA CÁC CHỨNG TỪ.
+
+            Mã phiếu tự nó không cho biết gì: nhìn PHH-85075817 hay 26003.B0M12
+            thì không biết nó điều chỉnh cho đơn nào, mà đó lại là câu kế toán
+            hỏi đầu tiên khi đối chiếu. Cột này trả lời sẵn, khỏi mở từng phiếu.
+        -->
+        <td class="px-2 py-1 text-xs" :title="getRowNote(item)">
+            <span x-show="getRowNote(item)" class="text-slate-600" x-text="getRowNote(item)"></span>
+            <span x-show="!getRowNote(item)" class="text-slate-400">-</span>
+        </td>
         <td class="px-2 py-1 text-xs">
             <span x-show="item.document_type !== 'return_adjustment' && Number(item.contains_under24_main_item) === 1"
                 class="pos-viettel-textmark font-semibold text-amber-700">Có SP dưới 24 tháng</span>
@@ -196,6 +207,7 @@ HTML;
     <col style="width: 140px;">
     <col style="width: 150px;">
     <col style="width: 110px;">
+    <col style="width: 200px;">
     <col style="width: 150px;">
     <col style="width: 220px;">
 </colgroup>
@@ -209,7 +221,7 @@ HTML;
         // Đổi schema = bỏ bề ngang cột đã lưu của bố cục cũ (xem storageKey()
         // trong pos-smart-grid.js). Không đổi thì máy nào từng mở trang này
         // vẫn giữ cột Thao tác hẹp và bị cắt nút.
-        'smart_grid_schema' => '2',
+        'smart_grid_schema' => '3',
         'excel_tools' => false,
         'excel_filename' => 'danh-sach-gui-thue',
         // Dưới 700px bày thành thẻ. Bảng này cần thêm mấy luật gỡ ở cuối file
@@ -223,6 +235,7 @@ HTML;
             ['label' => 'Mã chứng từ', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Thời gian', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Trạng thái', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'Ghi chú', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Nhóm tuổi sữa', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Lỗi', 'th_class' => 'pos-viettel-th'],
         ],
