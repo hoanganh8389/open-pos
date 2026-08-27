@@ -1681,6 +1681,33 @@ class TGS_POS_Order_Handler
     private static function generate_ticket_code($prefix)
     {
         global $wpdb;
+
+        /*
+         * PHIẾU THU / PHIẾU CHI đi theo quy ước mã chung của hệ thống:
+         * {mã shop}T{số} và {mã shop}C{số}, gói trong 12 ký tự để còn đồng bộ
+         * ngược về phần mềm cũ. Xem TGS_POS_Sale_Code.
+         *
+         * Các loại còn lại (phiếu xuất PX…) vẫn giữ dạng cũ theo ngày ở dưới —
+         * đổi cả nhóm đó là việc riêng, chưa ai yêu cầu.
+         */
+        if (class_exists('TGS_POS_Sale_Code')) {
+            $prefix_upper = strtoupper(trim((string) $prefix));
+
+            if ($prefix_upper === 'PT') {
+                $code = trim((string) TGS_POS_Sale_Code::generate_receipt_code());
+                if ($code !== '') {
+                    return $code;
+                }
+            }
+
+            if ($prefix_upper === 'PC') {
+                $code = trim((string) TGS_POS_Sale_Code::generate_payment_code());
+                if ($code !== '') {
+                    return $code;
+                }
+            }
+        }
+
         $ledger_table = $wpdb->prefix . 'local_ledger';
         $blog_id = get_current_blog_id();
         $date = date('ymd');

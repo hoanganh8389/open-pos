@@ -40,6 +40,12 @@
  *   • Mã LUÔN kết thúc bằng chữ số, vì Z ở cuối là dấu của phiếu tách hàng
  *     khuyến mãi (TGS_POS_Order_Handler::promo_split_code_suffix).
  *
+ * PHIẾU THU và PHIẾU CHI đi cùng cơ chế, chỉ đổi chữ mốc và dài 12 ký tự (thu
+ * chi không bao giờ bị nối đuôi Z nên tiêu hết được ngân sách):
+ *
+ *     26003 T 01 K 234     phiếu thu
+ *     26003 C 01 K 234     phiếu chi
+ *
  * Dạng cũ {mã shop}AA{5 số} (26003AA01216) và HD{blog_id}_{chuỗi} vẫn phải đọc
  * được ở mọi chỗ kiểm tra — sổ còn hàng nghìn phiếu như thế.
  *
@@ -59,8 +65,17 @@ class TGS_POS_Sale_Code
     /** Dùng khi website chưa khai wp_blogs.tgs_site_code. */
     const FALLBACK_SITE_PREFIX = 'CNTEST';
 
-    /** Độ dài thân mã, CHƯA kể đuôi Z. Xem khối chú thích đầu file. */
+    /** Độ dài mã phiếu bán/hoàn, CHƯA kể đuôi Z. Xem khối chú thích đầu file. */
     const TOTAL_LENGTH = 11;
+
+    /**
+     * Độ dài mã phiếu thu/chi.
+     *
+     * Thu chi không bao giờ bị nối đuôi Z (đuôi đó chỉ dành cho phiếu tách hàng
+     * khuyến mãi và phiếu hoàn của nó), nên tiêu luôn cả 12 ký tự — thêm được
+     * một chữ số, tức sức chứa gấp 10 lần.
+     */
+    const CASH_TOTAL_LENGTH = 12;
 
     /**
      * Ít nhất bấy nhiêu chữ số trong phần đuôi.
@@ -81,14 +96,18 @@ class TGS_POS_Sale_Code
      */
     const MARKER_LETTER = 'B';
 
+    /** Chữ mốc của PHIẾU THU và PHIẾU CHI — 26003T0A123, 26003C0A123. */
+    const MARKER_RECEIPT = 'T';
+    const MARKER_PAYMENT = 'C';
+
     /**
      * Bảng chữ cho CHỮ CHEN GIỮA phần số (26003B01K23 — chữ K).
      *
-     * Không có B (để chữ mốc là duy nhất, cắt mã shop không bao giờ nhầm),
+     * Không có B, T, C (ba chữ mốc — để cắt mã shop không bao giờ nhầm),
      * không có Z (đuôi phiếu tách), không có I và O (nhìn nhầm thành 1 và 0
      * khi khách đọc mã trên bill).
      */
-    const INFIX_LETTERS = 'ACDEFGHJKLMNPQRSTUVWXY';
+    const INFIX_LETTERS = 'ADEFGHJKLMNPQRSUVWXY';
 
     /** Dấu nhận biết phiếu hoàn, đứng ngay sau mã shop. */
     const RETURN_SEPARATOR = '.';
@@ -98,6 +117,10 @@ class TGS_POS_Sale_Code
 
     /** Số chạy riêng của phiếu hoàn — không dùng chung với phiếu bán. */
     const RETURN_SEQ_OPTION = 'tgs_pos_return_code_seq';
+
+    /** Số chạy của phiếu thu và phiếu chi, mỗi loại một bộ. */
+    const RECEIPT_SEQ_OPTION = 'tgs_pos_receipt_code_seq';
+    const PAYMENT_SEQ_OPTION = 'tgs_pos_payment_code_seq';
 
     /**
      * Mã shop đứng đầu mã phiếu.
@@ -164,7 +187,42 @@ class TGS_POS_Sale_Code
      */
     public static function generate($blog_id = null)
     {
-        return self::issue(self::site_prefix($blog_id), '', self::SEQ_OPTION);
+        return self::issue(
+            self::site_prefix($blog_id),
+            '',
+            self::MARKER_LETTER,
+            self::SEQ_OPTION,
+            self::TOTAL_LENGTH
+        );
+    }
+
+    /**
+     * Cấp mã PHIẾU THU: {mã shop}T{số}{chữ chen}{số} — 26003T01K234.
+     *
+     * Cùng cơ chế với mã phiếu bán, chỉ khác chữ mốc và không dính đuôi Z. Nhìn
+     * mã là biết tiền thu của shop nào, khỏi phải mở phiếu ra xem.
+     */
+    public static function generate_receipt_code($blog_id = null)
+    {
+        return self::issue(
+            self::site_prefix($blog_id),
+            '',
+            self::MARKER_RECEIPT,
+            self::RECEIPT_SEQ_OPTION,
+            self::CASH_TOTAL_LENGTH
+        );
+    }
+
+    /** Cấp mã PHIẾU CHI: {mã shop}C{số}{chữ chen}{số} — 26003C01K234. */
+    public static function generate_payment_code($blog_id = null)
+    {
+        return self::issue(
+            self::site_prefix($blog_id),
+            '',
+            self::MARKER_PAYMENT,
+            self::PAYMENT_SEQ_OPTION,
+            self::CASH_TOTAL_LENGTH
+        );
     }
 
     /**
@@ -182,7 +240,9 @@ class TGS_POS_Sale_Code
         $code = self::issue(
             self::site_prefix($blog_id),
             self::RETURN_SEPARATOR,
-            self::RETURN_SEQ_OPTION
+            self::MARKER_LETTER,
+            self::RETURN_SEQ_OPTION,
+            self::TOTAL_LENGTH
         );
 
         if ($code === '') {
@@ -198,22 +258,24 @@ class TGS_POS_Sale_Code
      * Cấp mã và bảo đảm chưa ai dùng.
      *
      * @param string $prefix    Mã shop.
-     * @param string $separator '' cho phiếu bán, '.' cho phiếu hoàn.
+     * @param string $separator '' cho phiếu bán/thu/chi, '.' cho phiếu hoàn.
+     * @param string $marker    Chữ mốc: B bán/hoàn, T thu, C chi.
      * @param string $option    Option chứa số chạy tương ứng.
+     * @param int    $total     Độ dài thân mã.
      */
-    private static function issue($prefix, $separator, $option)
+    private static function issue($prefix, $separator, $marker, $option, $total)
     {
         global $wpdb;
 
         $ledger_table = self::ledger_table();
 
         for ($attempt = 0; $attempt < 50; $attempt++) {
-            $seq = self::next_sequence($prefix, $separator, $option);
+            $seq = self::next_sequence($prefix, $separator, $marker, $option, $total);
             if ($seq <= 0) {
                 break;
             }
 
-            $code = self::build_code($prefix, $separator, $seq);
+            $code = self::build_code($prefix, $separator, $marker, $seq, $total);
 
             $exists = (int) $wpdb->get_var($wpdb->prepare(
                 "SELECT COUNT(*) FROM {$ledger_table} WHERE local_ledger_code = %s",
@@ -230,13 +292,13 @@ class TGS_POS_Sale_Code
          * còn hơn chặn không cho bán. Vẫn đúng dạng (kết thúc bằng chữ số) và
          * vẫn đủ ngắn.
          */
-        $digits = self::digits_for($prefix, $separator);
+        $digits = self::digits_for($prefix, $separator, $total);
         $number = substr(str_pad((string) time(), $digits, '0', STR_PAD_LEFT), -$digits);
         $letter = self::INFIX_LETTERS[random_int(0, strlen(self::INFIX_LETTERS) - 1)];
 
         return $prefix
             . $separator
-            . self::MARKER_LETTER
+            . $marker
             . self::weave_letter($number, $letter);
     }
 
@@ -246,17 +308,18 @@ class TGS_POS_Sale_Code
      * Đuôi = chữ mốc B + (các chữ số) + đúng MỘT chữ chen giữa, nên trừ đi 2
      * ký tự: một cho B, một cho chữ chen.
      */
-    public static function digits_for($prefix, $separator = '')
+    public static function digits_for($prefix, $separator = '', $total = null)
     {
+        $total = $total === null ? self::TOTAL_LENGTH : intval($total);
         $used = strlen((string) $prefix) + strlen((string) $separator) + 2;
 
-        return max(self::MIN_DIGITS, self::TOTAL_LENGTH - $used);
+        return max(self::MIN_DIGITS, $total - $used);
     }
 
     /** Ghép mã phiếu bán từ số chạy: 123 → 26003B01K23. */
     public static function format($prefix, $sequence)
     {
-        return self::build_code($prefix, '', $sequence);
+        return self::build_code($prefix, '', self::MARKER_LETTER, $sequence, self::TOTAL_LENGTH);
     }
 
     /**
@@ -282,10 +345,10 @@ class TGS_POS_Sale_Code
      * thẳng từ số chạy. Bỏ chữ chen ra khỏi mã là đọc lại được đúng cặp đó, nên
      * hai số chạy khác nhau không thể ra cùng một mã dù chữ rơi vào chỗ nào.
      */
-    private static function build_code($prefix, $separator, $sequence)
+    private static function build_code($prefix, $separator, $marker, $sequence, $total)
     {
         $sequence = max(1, intval($sequence));
-        $digits = self::digits_for($prefix, $separator);
+        $digits = self::digits_for($prefix, $separator, $total);
         $letters = self::INFIX_LETTERS;
         $per_series = (int) pow(10, $digits);
         $value = $sequence - 1;
@@ -295,7 +358,7 @@ class TGS_POS_Sale_Code
 
         return $prefix
             . $separator
-            . self::MARKER_LETTER
+            . $marker
             . self::weave_letter($number, $letter);
     }
 
@@ -374,7 +437,7 @@ class TGS_POS_Sale_Code
      * KHÔNG dùng get_option(): nó đọc từ cache, mà cache thì không thấy được
      * số vừa bị máy khác đổi.
      */
-    private static function next_sequence($prefix, $separator, $option)
+    private static function next_sequence($prefix, $separator, $marker, $option, $total)
     {
         global $wpdb;
 
@@ -387,7 +450,7 @@ class TGS_POS_Sale_Code
             // Chưa có dòng đếm: dựng từ mã cao nhất đang có trong sổ, để không
             // giẫm lên dữ liệu nhập từ phần mềm cũ.
             if ($current_raw === null) {
-                $seed = self::highest_existing_sequence($prefix, $separator);
+                $seed = self::highest_existing_sequence($prefix, $separator, $marker, $total);
                 $inserted = $wpdb->query($wpdb->prepare(
                     "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload)
                      VALUES (%s, %s, 'no')",
@@ -432,13 +495,13 @@ class TGS_POS_Sale_Code
      * dở dạng cũ mà bộ đếm khởi tạo lại từ 0 thì mã mới sẽ đâm vào khoảng số
      * đã dùng, và issue() phải quay vòng hàng nghìn lần mới ra được mã sạch.
      */
-    private static function highest_existing_sequence($prefix, $separator)
+    private static function highest_existing_sequence($prefix, $separator, $marker, $total)
     {
         global $wpdb;
 
         $ledger_table = self::ledger_table();
-        $digits = self::digits_for($prefix, $separator);
-        $head = $prefix . $separator . self::MARKER_LETTER;
+        $digits = self::digits_for($prefix, $separator, $total);
+        $head = $prefix . $separator . $marker;
 
         // Đuôi = chữ chen + các chữ số, nên dài hơn số chữ số đúng 1 ký tự.
         $pattern = $wpdb->esc_like($head) . str_repeat('_', $digits + 1);
@@ -470,7 +533,8 @@ class TGS_POS_Sale_Code
             }
         }
 
-        if ($separator === '') {
+        // Chỉ mã phiếu BÁN mới có dạng cũ để mà kế thừa số chạy.
+        if ($separator === '' && $marker === self::MARKER_LETTER) {
             $highest = max($highest, self::highest_legacy_sale_sequence($prefix));
         }
 
@@ -541,6 +605,20 @@ class TGS_POS_Sale_Code
 
         // Dạng cũ hơn nữa: HD{blog_id}_{chuỗi}
         return (bool) preg_match('/^HD\d+_[A-Z0-9]+$/', $sale_code);
+    }
+
+    /** Mã phiếu THU/CHI có đúng dạng không — {mã shop}T{số}[chữ chen]{số}. */
+    public static function is_valid_cash_code($code)
+    {
+        $code = strtoupper(trim((string) $code));
+        if ($code === '') {
+            return false;
+        }
+
+        return (bool) preg_match(
+            '/^[A-Z0-9]+[' . self::MARKER_RECEIPT . self::MARKER_PAYMENT . ']\d+(?:[A-Z]\d+)?$/',
+            $code
+        );
     }
 
     /** Mã phiếu HOÀN có đúng dạng mới không — {mã shop}.{chữ}{số}[Z]. */
