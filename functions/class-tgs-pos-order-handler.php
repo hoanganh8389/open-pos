@@ -176,21 +176,28 @@ class TGS_POS_Order_Handler
         /*
          * TÁCH PHIẾU: chia dòng hàng trước khi ghi bất cứ thứ gì.
          *
-         * KHÔNG tách trong hai trường hợp, và cả hai đều có lý do tiền bạc:
+         * ── LUẬT: MÃ Z KHÔNG BAO GIỜ NẰM Ở BILL CHÍNH ───────────────────────
          *
-         *   • Đơn TOÀN mã Z (bán bù quà hỏng, đổi quà…) — tách ra thì phiếu cha
-         *     rỗng, chẳng để làm gì.
-         *   • Có dòng mã Z THU TIỀN — phiếu thu và payment plan đã dựng theo
-         *     tổng đơn ở bước trước, tách tiền sang phiếu khác là phiếu thu
-         *     không còn khớp phiếu bán. Hàng mã Z ngoài quầy luôn 0đ nên
-         *     trường hợp này là bất thường; giữ nguyên một phiếu vẫn đúng tiền,
-         *     và dòng đó vẫn bị loại khỏi hoá đơn thuế bằng cờ như trước.
+         * Có dòng mã Z 0đ là tách, KHÔNG cần biết bill chính còn dòng nào hay
+         * không. Đơn TOÀN mã Z (bán bù quà hỏng, đổi quà…) vẫn đẻ ra bill chính
+         * RỖNG — cố ý:
+         *
+         *   • Kế toán mở sổ vẫn thấy một lần bán đầy đủ, không có đơn "mất tích".
+         *   • Bill Z luôn có phiếu cha để hoàn hàng, tra cứu, đối chiếu.
+         *   • Bên thuế nhìn bill chính thấy 0 dòng thì bỏ qua, không báo lỗi —
+         *     xem docs/bill-z-va-hang-tang.md, Luật 3.
+         *
+         * CHỈ MỘT trường hợp không tách: có dòng mã Z THU TIỀN. Phiếu thu và
+         * payment plan đã dựng theo tổng đơn ở bước trước, tách tiền sang phiếu
+         * khác là phiếu thu không còn khớp phiếu bán. Hàng mã Z ngoài quầy luôn
+         * 0đ nên đây là chuyện bất thường; giữ nguyên một phiếu vẫn đúng tiền,
+         * và dòng đó vẫn bị loại khỏi hoá đơn thuế bằng cờ như trước.
          */
         $split_products = self::split_products_by_promo_sku($products_data);
         $promo_products = $split_products['promo'];
         $main_products = $split_products['main'];
         $promo_total = self::sum_products_amount($promo_products);
-        $should_split = !empty($promo_products) && !empty($main_products) && $promo_total <= 0;
+        $should_split = !empty($promo_products) && $promo_total <= 0;
 
         if (!$should_split) {
             $main_products = $products_data;

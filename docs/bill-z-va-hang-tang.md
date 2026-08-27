@@ -1,0 +1,164 @@
+# BILL Z — HÀNG TẶNG VÀ HÀNG KHÔNG GỬI THUẾ
+
+> Đọc file này trước khi đụng vào luồng tách bill, màn *Kiểm tra hàng trước khi
+> gửi thuế*, hay bất cứ chỗ nào lọc dòng hàng ra khỏi hoá đơn.
+
+---
+
+## 1. Vì sao có bill Z
+
+Một lần bán ở quầy có thể gồm hai loại hàng khác hẳn nhau về mặt thuế:
+
+| Loại | Ví dụ | Thuế |
+|---|---|---|
+| Hàng chính | sữa, bỉm khách trả tiền | **khai lên cơ quan thuế** |
+| Hàng nội bộ | quà tặng kèm, hàng 0đ, quà của sữa dưới 24 tháng | **không khai**, xử lý nội bộ |
+
+Trước đây tất cả nằm chung một phiếu, tới bước gửi thuế mới lọc ra bằng cờ. Cách
+đó để lại hai vết thương: phiếu bán trong sổ lẫn hai loại hàng, và kế toán muốn
+sửa gì cũng phải mò vào đúng cái phiếu đang đi thuế.
+
+Nay **tách hẳn thành hai phiếu bán độc lập**:
+
+```
+26003B01K23      ← BILL CHÍNH: hàng khai thuế
+26003B01K23Z     ← BILL Z: hàng xử lý nội bộ, KHÔNG khai thuế
+```
+
+Bill Z là một phiếu bán đầy đủ (ledger + meta + items + phiếu xuất riêng, tự
+duyệt), `local_ledger_parent_id` trỏ về bill chính. Nhờ vậy hoàn hàng, tra cứu,
+in bill, sửa sổ đều làm việc trên một phiếu bán bình thường.
+
+---
+
+## 2. Ba luật bất di bất dịch
+
+**Luật 1 — Mã đuôi Z không bao giờ nằm ở bill chính.**
+SKU kết thúc bằng `Z` (`201031015Z`) là hàng luôn-nội-bộ. Hệ thống tự tách xuống
+bill Z ngay lúc thanh toán, và **nhân viên không được kéo ngược lên bill chính**.
+Đây là nhóm quà đi kèm sữa dưới 24 tháng — luật thuế không cho khuyến mãi nhóm
+này, kéo lên là sai luật chứ không phải sai thao tác.
+
+**Luật 2 — Chỉ dòng 0đ mới được chuyển xuống bill Z.**
+Dòng đã thu tiền của khách bắt buộc lên hoá đơn. Cho chuyển là phiếu thu một
+đằng, phiếu bán một nẻo, và tiền hàng khai thuế thiếu so với tiền đã thu.
+
+**Luật 3 — Bill chính LUÔN được lưu, kể cả khi không còn dòng nào.**
+Đơn toàn hàng Z thì bill chính vẫn tồn tại trong sổ (0 dòng) và bill Z giữ toàn
+bộ hàng. Không khai thuế cho bill rỗng — màn review báo "không có dòng nào phải
+gửi thuế" chứ không báo lỗi.
+
+---
+
+## 3. Hàng vào bill Z bằng hai đường
+
+### 3.1 Hệ thống tự tách (lúc thanh toán)
+
+`TGS_POS_Order_Handler::create_order()` chia dòng hàng **trước khi ghi bất cứ
+thứ gì**:
+
+```
+$split      = split_products_by_promo_sku($products_data);   // theo SKU đuôi Z
+$should_split = có dòng Z  &&  tổng tiền nhóm Z == 0;
+```
+
+- Có dòng Z **0đ** → tách, kể cả khi bill chính không còn dòng nào.
+- Dòng Z **có thu tiền** → KHÔNG tách (bất thường; phiếu thu đã dựng theo tổng
+  đơn, tách tiền sang phiếu khác là lệch sổ). Dòng đó vẫn bị loại khỏi hoá đơn
+  thuế bằng cờ như trước.
+
+Tách hụt là **huỷ cả đơn** (rollback), không bao giờ để bill chính đi tiếp mà
+thiếu dòng hàng.
+
+### 3.2 Nhân viên tự chuyển (màn review)
+
+Ở màn *Kiểm tra hàng trước khi gửi thuế*, bấm vào một dòng 0đ của bill chính →
+modal hỏi:
+
+> **Bỏ gửi thuế sản phẩm này?**
+> Dòng sẽ chuyển sang **bill Z** để xử lý nội bộ.
+
+Bấm xác nhận là **backend chuyển thật** (AJAX), không phải đánh dấu ở giao diện.
+Chuyển xong màn review tải lại từ DB, nên thứ nhân viên nhìn thấy luôn là thứ
+đang nằm trong sổ.
+
+Chiều ngược lại: bấm vào một dòng **nhân viên tự chuyển** ở bill Z → modal hỏi
+đưa lại lên bill chính. Dòng **hệ thống tự tách** (SKU đuôi Z) thì bị khoá, chỉ
+hiện lời giải thích — xem Luật 1.
+
+Bill Z chưa tồn tại (đơn không có mã Z nào) mà nhân viên bấm chuyển: hệ thống
+**tạo bill Z ngay lúc đó**, mã = mã bill chính + `Z`.
+
+---
+
+## 4. Phân biệt hai loại dòng ở bill Z
+
+| Nguồn | Dấu hiệu | Kéo lại bill chính |
+|---|---|---|
+| Hệ thống tự tách | SKU đuôi `Z` | **KHÔNG** — khoá cứng, cả ở giao diện lẫn backend |
+| Nhân viên chuyển tay | SKU thường, dòng 0đ | Được |
+
+Giao diện tô màu nhạt khác nhau cho hai nhóm, và bấm vào nhóm khoá thì hiện câu
+giải thích chứ không im lặng.
+
+---
+
+## 5. Dữ liệu thay đổi những gì khi chuyển một dòng
+
+Mỗi phiếu bán có một **phiếu xuất kho** (type 2) đi kèm; dòng hàng
+(`local_ledger_item`) treo vào phiếu xuất, còn danh sách id thì nằm ở cột
+`local_ledger_item_id` (JSON) của cả phiếu bán lẫn phiếu xuất.
+
+Chuyển một dòng = một transaction gồm:
+
+1. Bỏ `item_id` khỏi danh sách của **phiếu bán nguồn** và **phiếu xuất nguồn**.
+2. Thêm `item_id` vào danh sách của **phiếu bán đích** và **phiếu xuất đích**.
+3. Đổi `local_ledger_item.local_ledger_id` sang phiếu xuất đích.
+4. Phiếu thu (type 7) của bill chính cũng gỡ/nhận lại id cho khớp.
+5. Chuyển xuống bill Z thì đánh dấu `is_gift` cho dòng đó.
+
+Tổng tiền hai phiếu **không đổi** — vì chỉ dòng 0đ mới được chuyển (Luật 2).
+Tồn kho cũng không đổi: hàng vẫn xuất, chỉ là xuất theo phiếu nào.
+
+---
+
+## 6. Chặn ở đâu
+
+| Tình huống | Chặn ở |
+|---|---|
+| Dòng có tiền | JS khoá nút + service trả lỗi |
+| SKU đuôi Z đòi lên bill chính | JS khoá nút + service trả lỗi |
+| Đơn đã phát hành hoá đơn rồi | Service trả lỗi (sửa dòng sau khi phát hành là lệch hoá đơn) |
+| Dòng không thuộc phiếu đang thao tác | Service trả lỗi |
+
+**Giao diện chỉ là lớp lịch sự.** Mọi luật đều phải chặn lại ở service, vì màn
+review gọi thẳng AJAX và ai cũng gọi được.
+
+---
+
+## 7. Bên thuế đọc gì
+
+`tgs-viettel-invoice` chỉ nhìn **bill chính**:
+
+- Danh sách dòng để dựng hoá đơn lấy từ `local_ledger_item_id` của bill chính.
+  Dòng đã chuyển xuống bill Z không còn ở đó nữa nên không cần lọc gì thêm.
+- Bill chính 0 dòng → không phát hành hoá đơn, không báo lỗi. Đơn đó xử lý nội
+  bộ hoàn toàn.
+- Bill Z không bao giờ tự đi thuế (xem filter `tgs_pos_send_promo_split_to_tax`).
+
+Kế toán cần khai bù hay sửa gì thì làm trên bill Z — không đụng tới hoá đơn đã
+phát hành của bill chính.
+
+---
+
+## 8. Chỗ code phải nhớ
+
+| Việc | File |
+|---|---|
+| Luật SKU đuôi Z, tách lúc thanh toán | `functions/class-tgs-pos-order-handler.php` |
+| Chuyển dòng qua lại giữa hai bill | `functions/class-tgs-pos-promo-split-service.php` |
+| Hai endpoint AJAX cho màn review | `functions/ajax/class-tgs-pos-ajax-promo-split.php` |
+| Màn review (giao diện) | `templates/front/pos-viettel-tax.php` |
+| Màn review (logic) | `assets/js/pos-viettel-tax.js` |
+| Đọc dữ liệu review, dựng hoá đơn | `tgs-viettel-invoice/tgs-viettel-invoice.php`, `includes/class-tgs-viettel-invoice-flow-service.php` |
+| Quy luật đặt mã phiếu (đuôi Z) | `includes/class-tgs-pos-sale-code.php` |

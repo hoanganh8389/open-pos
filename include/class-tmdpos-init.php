@@ -197,6 +197,15 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-receipt-method.php';
             }
 
+            // Chuyển dòng hàng qua lại giữa bill chính và bill Z (màn gửi thuế).
+            // Xem docs/bill-z-va-hang-tang.md.
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-promo-split-service.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-promo-split-service.php';
+            }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-promo-split.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-promo-split.php';
+            }
+
             // TGS POS Return Order (hoàn hàng)
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php';

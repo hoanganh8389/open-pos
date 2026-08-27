@@ -922,7 +922,12 @@ window.posPaymentMethods = {
       },
       // Khối thông tin khách MẶC ĐỊNH ĐÓNG cho gọn màn; mở ra khi cần điền
       showCustomerForm: false,
+      // Bill chính không còn dòng nào — cả đơn xử lý nội bộ
+      nothingToSend: false,
     };
+
+    // Modal hỏi lại trước khi chuyển một dòng qua bill khác
+    this.viettelMoveConfirm = this.emptyMoveConfirm();
 
     try {
       const formData = new FormData();
@@ -940,7 +945,26 @@ window.posPaymentMethods = {
         throw new Error(result?.data?.message || "Không thể tải danh sách sản phẩm.");
       }
 
-      const data = result.data || {};
+      this.applyItemReviewData(result.data || {});
+    } catch (error) {
+      this.viettelItemReview = {
+        ...this.viettelItemReview,
+        isLoading: false,
+        message: error?.message || "Không thể tải dữ liệu sản phẩm.",
+      };
+    }
+  },
+
+  /**
+   * Đổ dữ liệu review vào state.
+   *
+   * Tách riêng vì màn này còn được nạp lại sau mỗi lần nhân viên chuyển một
+   * dòng qua bill khác — lúc đó phải GIỮ NGUYÊN thông tin khách đang gõ dở
+   * (keepCustomerForm), nếu không nhân viên gõ xong mã số thuế rồi bấm chuyển
+   * một dòng là mất trắng, phải gõ lại.
+   */
+  applyItemReviewData(data, options = {}) {
+      const keepCustomerForm = !!options.keepCustomerForm;
       const cust = data.customer || {};
       /*
        * ─── AI ĐƯỢC BẬT/TẮT GỬI THUẾ ────────────────────────────────────────
@@ -1016,23 +1040,22 @@ window.posPaymentMethods = {
         _preview: window.tgsCalcInvoicePreview
           ? window.tgsCalcInvoicePreview([], bills.taxBillItems.filter((it) => !it.excluded), _u24)
           : null,
-        customerForm: {
-          tax_code: cust.tax_code || '',
-          customer_name: cust.name || '',
-          company_name: cust.company_name || '',
-          address: cust.address || '',
-          phone: cust.phone || '',
-          email: cust.email || '',
-        },
-        showCustomerForm: false,
+        // Bill chính rỗng: không có gì phải gửi thuế, KHÔNG phải đơn hỏng
+        nothingToSend: !!data.nothing_to_send || bills.taxBillItems.length === 0,
+        customerForm: keepCustomerForm
+          ? (this.viettelItemReview?.customerForm || {})
+          : {
+            tax_code: cust.tax_code || '',
+            customer_name: cust.name || '',
+            company_name: cust.company_name || '',
+            address: cust.address || '',
+            phone: cust.phone || '',
+            email: cust.email || '',
+          },
+        showCustomerForm: keepCustomerForm
+          ? !!this.viettelItemReview?.showCustomerForm
+          : false,
       };
-    } catch (error) {
-      this.viettelItemReview = {
-        ...this.viettelItemReview,
-        isLoading: false,
-        message: error?.message || "Không thể tải dữ liệu sản phẩm.",
-      };
-    }
   },
 
   /*
@@ -1078,7 +1101,24 @@ window.posPaymentMethods = {
     // Phiếu tách thật (đơn mới) — nguồn chuẩn cho khối "bill mã Z"
     if (promoSplit && Array.isArray(promoSplit.items)) {
       promoSplit.items.forEach((it) => {
-        promoBillItems.push({ ...it, excluded: true, lockReason: 'z', from_split_ticket: true });
+        /*
+         * BILL Z CHỨA HAI LOẠI DÒNG, ĐỪNG GẮN CHUNG MỘT NHÃN.
+         *
+         *   • SKU đuôi Z  → hệ thống tự tách, KHOÁ, không đưa lại bill chính.
+         *   • SKU thường  → nhân viên tự chuyển xuống, bấm là đưa lại được.
+         *
+         * Bản đầu gắn cứng lockReason 'z' cho mọi dòng nằm trong bill Z, nên
+         * dòng nhân viên vừa chuyển xuống lập tức bị khoá luôn — bấm đưa lại
+         * chỉ nhận được câu "hàng mã Z, báo cấp trên" cho một mã chẳng liên
+         * quan gì tới Z.
+         */
+        const isAutoSplit = !!it.is_sku_ends_z;
+        promoBillItems.push({
+          ...it,
+          excluded: true,
+          lockReason: isAutoSplit ? 'z' : 'moved',
+          from_split_ticket: true,
+        });
       });
     }
 
@@ -1204,6 +1244,135 @@ window.posPaymentMethods = {
         : null,
     };
   },
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * CHUYỂN DÒNG QUA LẠI GIỮA BILL CHÍNH VÀ BILL Z
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Bấm là hỏi lại, xác nhận là BACKEND CHUYỂN THẬT rồi màn này nạp lại từ DB.
+   * Không có chuyện "đánh dấu ở giao diện rồi lát nữa mới lưu": nhân viên đóng
+   * máy giữa chừng thì sổ vẫn đúng với thứ họ vừa nhìn thấy.
+   *
+   * Luật đầy đủ ở tgs_pos/docs/bill-z-va-hang-tang.md.
+   */
+
+  emptyMoveConfirm() {
+    return { show: false, item: null, direction: '', isSaving: false, error: '' };
+  },
+
+  /** Dòng do HỆ THỐNG tự tách (mã đuôi Z) — không bao giờ được kéo lên bill chính */
+  reviewLineIsAutoSplit(item) {
+    return !!item?.is_sku_ends_z || item?.lockReason === 'z';
+  },
+
+  /** Dòng đang ở bill Z do nhân viên tự chuyển xuống */
+  reviewLineMovedByStaff(item) {
+    return !!item && !this.reviewLineIsAutoSplit(item);
+  },
+
+  /** Mở modal hỏi lại. direction: 'to_promo' (xuống bill Z) | 'to_main' (lên bill chính) */
+  askMoveReviewLine(item, direction) {
+    if (!item) return;
+
+    if (direction === 'to_promo' && !this.canToggleReviewTaxLine(item)) {
+      const note = this.getReviewLineLockNote(item);
+      if (note) this.showToast('info', note);
+      return;
+    }
+
+    if (direction === 'to_main' && this.reviewLineIsAutoSplit(item)) {
+      this.showToast(
+        'info',
+        String(item.sku || item.name || 'Dòng này').trim()
+          + ' là hàng mã Z — quà đi kèm sữa dưới 24 tháng, luật thuế không cho khai. '
+          + 'Dòng này phải ở bill Z, muốn đổi thì báo cấp trên.',
+      );
+      return;
+    }
+
+    this.viettelMoveConfirm = { show: true, item, direction, isSaving: false, error: '' };
+  },
+
+  cancelMoveReviewLine() {
+    if (this.viettelMoveConfirm?.isSaving) return;
+    this.viettelMoveConfirm = this.emptyMoveConfirm();
+  },
+
+  async confirmMoveReviewLine() {
+    const confirm = this.viettelMoveConfirm || {};
+    const item = confirm.item;
+    const direction = confirm.direction;
+    const saleLedgerId = this.viettelItemReview?.saleLedgerId;
+
+    if (!item || !direction || !saleLedgerId || confirm.isSaving) return;
+
+    this.viettelMoveConfirm = { ...confirm, isSaving: true, error: '' };
+
+    try {
+      const formData = new FormData();
+      formData.append(
+        'action',
+        direction === 'to_promo' ? 'tgs_pos_move_line_to_promo_bill' : 'tgs_pos_move_line_to_main_bill',
+      );
+      formData.append('sale_ledger_id', String(saleLedgerId));
+      formData.append('item_id', String(item.item_id));
+      formData.append('nonce', window.posTailwindConfig?.nonce || '');
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php',
+        { method: 'POST', body: formData },
+      );
+      const result = await response.json();
+
+      if (!result?.success) {
+        throw new Error(result?.data?.message || 'Không chuyển được dòng hàng.');
+      }
+
+      this.viettelMoveConfirm = this.emptyMoveConfirm();
+      await this.refreshItemReviewLines();
+      this.showToast('success', result?.data?.message || 'Đã chuyển dòng hàng.');
+    } catch (error) {
+      this.viettelMoveConfirm = {
+        ...this.viettelMoveConfirm,
+        isSaving: false,
+        error: error?.message || 'Không chuyển được dòng hàng.',
+      };
+    }
+  },
+
+  /** Nạp lại hai bill từ DB, giữ nguyên thông tin khách đang gõ dở */
+  async refreshItemReviewLines() {
+    const saleLedgerId = this.viettelItemReview?.saleLedgerId;
+    if (!saleLedgerId) return;
+
+    this.viettelItemReview = { ...this.viettelItemReview, isLoading: true };
+
+    try {
+      const formData = new FormData();
+      formData.append('action', 'tgs_viettel_pos_get_items_for_review');
+      formData.append('sale_ledger_id', String(saleLedgerId));
+      formData.append('nonce', window.posTailwindConfig?.nonce || '');
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php',
+        { method: 'POST', body: formData },
+      );
+      const result = await response.json();
+
+      if (!result?.success) {
+        throw new Error(result?.data?.message || 'Không tải lại được danh sách sản phẩm.');
+      }
+
+      this.applyItemReviewData(result.data || {}, { keepCustomerForm: true });
+    } catch (error) {
+      this.viettelItemReview = {
+        ...this.viettelItemReview,
+        isLoading: false,
+        message: error?.message || 'Không tải lại được danh sách sản phẩm.',
+      };
+    }
+  },
+
   /**
    * Enter ở màn review = bấm nút chính. Đơn có hàng dưới 24 tháng thì Enter
    * lần 1 hiện cảnh báo, Enter lần 2 mới gửi.
@@ -1423,8 +1592,8 @@ window.posPaymentMethods = {
       this.showToast(
         'info',
         this.getReviewTaxBillCount() === 0
-          ? 'Đơn toàn hàng mã Z — không phát hành hoá đơn thuế. Đã in bill cho khách.'
-          : 'Mọi dòng đều đã bỏ tích — đơn này không phát hành hoá đơn thuế, xử lý nội bộ. Đã in bill cho khách.',
+          ? 'Đơn không còn dòng nào phải khai — toàn bộ nằm ở bill Z, xử lý nội bộ. Đã in bill cho khách.'
+          : 'Mọi dòng đều đã bỏ khai thuế — đơn này không phát hành hoá đơn, xử lý nội bộ. Đã in bill cho khách.',
       );
       return;
     }
