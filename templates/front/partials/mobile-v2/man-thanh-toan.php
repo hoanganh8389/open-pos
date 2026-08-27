@@ -47,25 +47,75 @@ tgs_mv2_head('Thanh toán', [
 
     <div style="height:10px"></div>
 
-    <?php
-    /*
-     * KHÁCH HÀNG — CÒN ĐỔI ĐƯỢC Ở ĐÂY.
-     *
-     * Trước đây chỗ này chỉ là một dòng chữ để đọc. Nhưng quên chọn khách rồi
-     * tới bước thu tiền mới nhớ là chuyện thường ngày; bắt quay lại giỏ hàng
-     * chỉ để gắn tên là mất cả mạch thao tác, mà số tiền đang gõ dở cũng dễ
-     * bỏ luôn.
-     *
-     * Dùng đúng khối hàng của màn giỏ nên nhìn là biết bấm được.
-     */
-    ?>
-    <div class="m-rows">
-        <button type="button" class="m-row" x-on:click="mobileGo('chon_khach')">
-            <span class="m-row__label">Khách hàng</span>
-            <span class="m-row__value" :class="mobileCustomerLabel() ? '' : 'is-empty'"
-                x-text="mobileCustomerLabel() || 'Chọn'"></span>
-            <span class="m-row__chev"><?php echo tgs_mv2_icon('chevron'); ?></span>
+    <?php // Chọn khách ngay tại bước thanh toán, không mở màn con. ?>
+    <div class="m-card m-checkout-customer" style="overflow:hidden;padding:0">
+        <div class="m-card__pad" style="padding-bottom:8px">
+            <div class="m-label">Khách hàng <span style="color:var(--m-danger)">*</span></div>
+            <div class="m-muted" style="margin-top:3px"
+                x-show="!mobileHasConfirmedCustomer()" x-cloak>
+                Chọn Khách lẻ hoặc tìm khách bằng số điện thoại.
+            </div>
+        </div>
+
+        <button type="button" class="m-cust"
+            :class="mobileHasConfirmedCustomer() && isGuestCustomer(selectedCustomer) ? 'is-picked' : ''"
+            x-on:click="mobileCheckoutPickGuest()">
+            <span class="m-cust__ava">K</span>
+            <span class="m-cust__body">
+                <span class="m-cust__name">Khách lẻ</span>
+                <span class="m-cust__meta">Không lưu thông tin</span>
+            </span>
+            <span class="m-cust__pick"><?php echo tgs_mv2_icon('check'); ?></span>
         </button>
+
+        <div class="m-card__pad" style="padding-top:10px">
+            <div class="m-search">
+                <?php echo tgs_mv2_icon('search', 'm-search__icon'); ?>
+                <input type="tel" inputmode="tel" class="m-search__input"
+                    placeholder="Nhập số điện thoại khách"
+                    x-model="customerSearch" x-ref="customerSearchInput"
+                    autocomplete="off"
+                    x-on:input.debounce.300ms="searchCustomer()"
+                    x-on:keydown.enter.prevent="await mobileCheckoutCustomerSearchEnter()">
+                <div x-show="isSearchingCustomer" x-cloak class="m-fresh__spin"
+                    style="color:var(--m-primary)"></div>
+                <button type="button" class="m-search__clear"
+                    x-show="customerSearch.length > 0 && !isSearchingCustomer" x-cloak
+                    x-on:click="mobileCheckoutClearCustomerSearch()"
+                    title="Xóa số điện thoại">&times;</button>
+            </div>
+        </div>
+
+        <template x-if="mobileHasConfirmedCustomer() && !isGuestCustomer(selectedCustomer)">
+            <div class="m-cust is-picked">
+                <span class="m-cust__ava" x-text="mobileInitials(selectedCustomer?.name)"></span>
+                <span class="m-cust__body">
+                    <span class="m-cust__name" x-text="selectedCustomer?.name || 'Khách hàng'"></span>
+                    <span class="m-cust__meta" x-text="mobileCustomerMeta(selectedCustomer)"></span>
+                </span>
+                <span class="m-cust__pick"><?php echo tgs_mv2_icon('check'); ?></span>
+            </div>
+        </template>
+
+        <div x-show="customerSearch.length >= 2" x-cloak>
+            <template x-for="customer in customerResults" :key="customer.id">
+                <button type="button" class="m-cust"
+                    :class="mobileHasConfirmedCustomer() && !isGuestCustomer(selectedCustomer) && selectedCustomer?.id === customer.id ? 'is-picked' : ''"
+                    x-on:click="mobileCheckoutPickCustomer(customer)">
+                    <span class="m-cust__ava" x-text="mobileInitials(customer.name)"></span>
+                    <span class="m-cust__body">
+                        <span class="m-cust__name" x-text="customer.name || 'Khách hàng'"></span>
+                        <span class="m-cust__meta" x-text="mobileCustomerMeta(customer)"></span>
+                    </span>
+                    <span class="m-cust__pick"><?php echo tgs_mv2_icon('check'); ?></span>
+                </button>
+            </template>
+
+            <div class="m-muted" style="padding:10px 14px 14px;text-align:center"
+                x-show="!isSearchingCustomer && customerResults.length === 0 && !mobileCheckoutSearchMatchesSelectedCustomer()">
+                Không tìm thấy khách theo số điện thoại này.
+            </div>
+        </div>
     </div>
 
     <div style="height:10px"></div>
@@ -152,7 +202,7 @@ tgs_mv2_head('Thanh toán', [
 
     <?php // Ghi chú — sửa được ngay tại bước chốt, không phải quay lại giỏ ?>
     <div class="m-card m-card__pad">
-        <label class="m-field__label">Ghi chú hóa đơn</label>
+        <label class="m-label">Ghi chú hóa đơn</label>
         <textarea class="m-field__input" x-model="orderNote"
             x-on:input="handleCartNoteInput($event)"
             placeholder="Ghi chú hóa đơn..."></textarea>
@@ -162,10 +212,11 @@ tgs_mv2_head('Thanh toán', [
 
 <div class="m-foot">
     <button type="button" class="m-btn m-btn--primary"
-        :disabled="!canStartCompactCheckout()"
+        :disabled="!mobileHasConfirmedCustomer() || !canStartCompactCheckout()"
         x-on:click="await mobileConfirmPayment()">
-        <span x-show="!isCompactCheckoutBusy()">Hoàn tất đơn</span>
-        <span x-show="isCompactCheckoutBusy()" x-cloak
+        <span x-show="!mobileHasConfirmedCustomer()">Vui lòng chọn khách</span>
+        <span x-show="mobileHasConfirmedCustomer() && !isCompactCheckoutBusy()">Hoàn tất đơn</span>
+        <span x-show="mobileHasConfirmedCustomer() && isCompactCheckoutBusy()" x-cloak
             x-text="isVerifyingCart ? 'Đang kiểm tra tồn…' : 'Đang tạo đơn…'"></span>
     </button>
 </div>

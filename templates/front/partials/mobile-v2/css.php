@@ -654,17 +654,6 @@ button.m-prod { width: 100%; color: inherit; font: inherit; text-align: left; }
     border-radius: var(--m-radius);
     box-shadow: var(--m-shadow);
 }
-/* Số thứ tự: hẹp, mờ, canh phải — đọc được khi cần mà không tranh chỗ với tên */
-.m-line__no {
-    flex: 0 0 auto;
-    width: 18px;
-    padding-top: 2px;
-    text-align: right;
-    font-size: 12px; font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--m-text-faint);
-}
-
 /*
  * Dòng vừa thêm nháy lên một cái rồi tắt.
  *
@@ -1036,10 +1025,13 @@ button.m-prod { width: 100%; color: inherit; font: inherit; text-align: left; }
    MÀN CHỌN KHÁCH
    ═══════════════════════════════════════════════════════════════════════════ */
 .m-cust {
+    width: 100%;
     display: flex; align-items: center; gap: 12px;
     padding: 12px;
     background: var(--m-card);
+    border: 0;
     border-bottom: 1px solid var(--m-line-soft);
+    color: inherit; font: inherit; text-align: left;
     cursor: pointer;
 }
 .m-cust:first-of-type { border-radius: var(--m-radius) var(--m-radius) 0 0; }
@@ -2036,10 +2028,10 @@ button.m-prod { width: 100%; color: inherit; font: inherit; text-align: left; }
  */
 .pos-mobile-v2--pc .m-pc.is-cart-wide .m-line {
     display: grid;
-    grid-template-columns: 16px 32px auto minmax(0, 1fr) auto 20px;
+    grid-template-columns: 32px auto minmax(0, 1fr) auto 20px;
     grid-template-areas:
-        "stt anh ten ten  ten  xoa"
-        "stt anh ma  phu  chot xoa";
+        "anh ten ten  ten  xoa"
+        "anh ma  phu  chot xoa";
     align-items: center;
     column-gap: 7px;
     row-gap: 2px;
@@ -2048,11 +2040,6 @@ button.m-prod { width: 100%; color: inherit; font: inherit; text-align: left; }
 .pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__body,
 .pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__top { display: contents; }
 
-.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__no {
-    grid-area: stt;
-    width: 100%;
-    padding-top: 0;
-}
 .pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__thumb {
     grid-area: anh;
     width: 32px; height: 32px;

@@ -1030,6 +1030,42 @@ window.posMobileFlowMethods = {
      MÀN KHÁCH HÀNG
      ══════════════════════════════════════════════════════════════════════ */
 
+  /*
+   * Xác nhận khách theo TỪNG PHIẾU, không dựa vào selectedCustomer.
+   * Mỗi tab nội bộ vẫn khởi tạo một object "Khách lẻ" để các phép tính cũ an
+   * toàn, nhưng trên mobile object mặc định đó chưa được coi là lựa chọn của
+   * nhân viên. checkoutToken đổi sau khi ra đơn nên phiếu mới lại bắt buộc chọn.
+   */
+  mobileConfirmedCustomerCheckoutKeys: [],
+
+  mobileCustomerCheckoutKey() {
+    const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
+    if (!tab) return "";
+    const token = String(tab?.meta?.checkoutToken || tab?.createdAt || "");
+    return String(tab.id || "") + ":" + token;
+  },
+
+  mobileHasConfirmedCustomer() {
+    const key = this.mobileCustomerCheckoutKey();
+    return !!(
+      key &&
+      this.selectedCustomer &&
+      Array.isArray(this.mobileConfirmedCustomerCheckoutKeys) &&
+      this.mobileConfirmedCustomerCheckoutKeys.includes(key)
+    );
+  },
+
+  mobileConfirmCurrentCustomerChoice() {
+    const key = this.mobileCustomerCheckoutKey();
+    if (!key) return;
+    const keys = Array.isArray(this.mobileConfirmedCustomerCheckoutKeys)
+      ? this.mobileConfirmedCustomerCheckoutKeys
+      : [];
+    if (!keys.includes(key)) {
+      this.mobileConfirmedCustomerCheckoutKeys = keys.concat(key).slice(-30);
+    }
+  },
+
   /** Nhãn khách trên hàng "Khách hàng" ở giỏ. Rỗng = chưa chọn ai. */
   mobileCustomerLabel() {
     const c = this.selectedCustomer;
@@ -1185,6 +1221,68 @@ window.posMobileFlowMethods = {
     }
     this.mobileBack();
     this.mobileResyncCashAfterCustomer();
+  },
+
+  /** Chọn ngay trong màn Thanh toán, không điều hướng sang màn con. */
+  mobileCheckoutPickCustomer(customer) {
+    if (typeof this.selectCustomer === "function") {
+      this.selectCustomer(customer);
+    }
+    this.mobileConfirmCurrentCustomerChoice();
+    this.mobileResyncCashAfterCustomer();
+  },
+
+  mobileCheckoutPickGuest() {
+    if (typeof this.selectGuestCustomer === "function") {
+      this.selectGuestCustomer();
+    }
+    this.mobileConfirmCurrentCustomerChoice();
+    this.mobileResyncCashAfterCustomer();
+  },
+
+  async mobileCheckoutCustomerSearchEnter() {
+    const query = String(this.customerSearch || "").trim();
+    if (query.length < 2 || typeof this.searchCustomerByQuery !== "function") return;
+
+    // Không dùng handleCustomerSearchEnter() ở đây: hàm chung sẽ mở modal tạo
+    // khách/tra cứu khác khi không thấy. Màn Thanh toán phải đứng nguyên tại chỗ.
+    this.isSearchingCustomer = true;
+    this.customerResults = [];
+    let results = [];
+    try {
+      results = await this.searchCustomerByQuery(query);
+    } catch (e) {
+      results = [];
+    }
+
+    if (String(this.customerSearch || "").trim() !== query) return;
+    this.isSearchingCustomer = false;
+    this.customerResults = Array.isArray(results) ? results : [];
+    if (this.customerResults.length > 0) {
+      this.mobileCheckoutPickCustomer(this.customerResults[0]);
+    }
+  },
+
+  mobileCheckoutSearchMatchesSelectedCustomer() {
+    const searched = String(this.customerSearch || "").replace(/\D/g, "");
+    const selectedPhone = String(this.selectedCustomer?.phone || "").replace(/\D/g, "");
+    return !!(searched && selectedPhone && searched === selectedPhone);
+  },
+
+  mobileCheckoutClearCustomerSearch() {
+    this.customerSearch = "";
+    this.customerResults = [];
+    this.showCustomerDropdown = false;
+    this.isSearchingCustomer = false;
+    if (typeof this.resetGlobalCustomerHint === "function") {
+      this.resetGlobalCustomerHint();
+    }
+    this.$nextTick(() => {
+      const input = document.querySelector(
+        '.m-checkout-customer input[x-ref="customerSearchInput"]',
+      );
+      input?.focus();
+    });
   },
 
   /**
@@ -1492,6 +1590,11 @@ window.posMobileFlowMethods = {
    * vẽ ra (và CSS cũng ẩn nó), còn đường đi của đơn thì vẫn nguyên vẹn.
    */
   async mobileConfirmPayment() {
+    if (!this.mobileHasConfirmedCustomer()) {
+      this.showToast?.("warning", "Vui lòng chọn khách");
+      return;
+    }
+
     if (typeof this.canStartCompactCheckout === "function" && !this.canStartCompactCheckout()) {
       return;
     }
