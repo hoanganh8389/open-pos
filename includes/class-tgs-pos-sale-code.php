@@ -62,10 +62,23 @@ class TGS_POS_Sale_Code
     const MIN_DIGITS = 3;
 
     /**
-     * Nhóm chữ đứng trước số chạy. Bắt đầu từ B, hết số thì sang C, D…
-     * Không có A (dạng cũ) và không có Z (hậu tố phiếu tách).
+     * Chữ MỐC, đứng ngay sau mã shop và LUÔN LUÔN là B.
+     *
+     * Đây là chỗ để tách mã shop ra khỏi phần số: cắt tại chữ B đầu tiên thì
+     * phần bên trái là mã shop. Plugin tra-cuu-hoa-don-dien-tu dựa vào đúng
+     * quy ước này để biết đơn thuộc site nào mà switch_to_blog. Nên KHÔNG được
+     * đổi B thành chữ khác, kể cả khi số chạy tràn.
      */
-    const SERIES_LETTERS = 'BCDEFGHIJKLMNOPQRSTUVWXY';
+    const MARKER_LETTER = 'B';
+
+    /**
+     * Bảng chữ cho CHỮ CHEN GIỮA phần số (26003B01K23 — chữ K).
+     *
+     * Không có B (để chữ mốc là duy nhất, cắt mã shop không bao giờ nhầm),
+     * không có Z (đuôi phiếu tách), không có I và O (nhìn nhầm thành 1 và 0
+     * khi khách đọc mã trên bill).
+     */
+    const INFIX_LETTERS = 'ACDEFGHJKLMNPQRSTUVWXY';
 
     /** Dấu nhận biết phiếu hoàn, đứng ngay sau mã shop. */
     const RETURN_SEPARATOR = '.';
@@ -214,15 +227,20 @@ class TGS_POS_Sale_Code
             . substr(str_pad((string) time(), $digits, '0', STR_PAD_LEFT), -$digits);
     }
 
-    /** Số chữ số dành cho phần số chạy, sao cho thân mã tròn TOTAL_LENGTH. */
+    /**
+     * Số CHỮ SỐ của phần đuôi, sao cho thân mã tròn TOTAL_LENGTH.
+     *
+     * Đuôi = chữ mốc B + (các chữ số) + đúng MỘT chữ chen giữa, nên trừ đi 2
+     * ký tự: một cho B, một cho chữ chen.
+     */
     public static function digits_for($prefix, $separator = '')
     {
-        $used = strlen((string) $prefix) + strlen((string) $separator) + 1; // +1: chữ cái
+        $used = strlen((string) $prefix) + strlen((string) $separator) + 2;
 
         return max(self::MIN_DIGITS, self::TOTAL_LENGTH - $used);
     }
 
-    /** Ghép mã phiếu bán từ số chạy: 123 → 26003B00123. */
+    /** Ghép mã phiếu bán từ số chạy: 123 → 26003B01K23. */
     public static function format($prefix, $sequence)
     {
         return self::build_code($prefix, '', $sequence);
@@ -231,37 +249,78 @@ class TGS_POS_Sale_Code
     /**
      * Ghép mã từ số chạy.
      *
-     * Mỗi nhóm chữ chứa (10^n − 1) số: 00001…99999. KHÔNG phải 10^n — số 00000
-     * không dùng, và lấy 10^n làm sức chứa thì số cuối cùng đội thêm một chữ
-     * số, dài hơn mọi mã khác.
+     *     26003 B 01 K 23
+     *           │ └┬┘ │ └┬┘
+     *           │  │  │  └── phần số còn lại, LUÔN kết thúc bằng chữ số
+     *           │  │  └───── chữ chen, chỗ đứng bốc ngẫu nhiên mỗi lần cấp
+     *           │  └──────── ít nhất một chữ số, để chữ chen không dính chữ B
+     *           └─────────── chữ mốc, để cắt ra mã shop
+     *
+     * ── VÌ SAO CHÈN THÊM MỘT CHỮ ───────────────────────────────────────────
+     *
+     * Nó vừa nhân sức chứa của mã lên (22 chữ × 10^n số thay vì chỉ 10^n), vừa
+     * làm mã khó đụng nhau khi có nhiều nguồn cùng ghi vào sổ. Chữ chen KHÔNG
+     * bao giờ đứng sát chữ B (còn phải nhìn ra mã shop) và KHÔNG đứng cuối
+     * (mã kết thúc bằng chữ số thì không đời nào đội lốt phiếu tách đuôi Z).
+     *
+     * ── VẪN KHÔNG TRÙNG ────────────────────────────────────────────────────
+     *
+     * Chỗ đứng của chữ chen là ngẫu nhiên nhưng CẶP (chữ chen, dãy số) thì suy
+     * thẳng từ số chạy. Bỏ chữ chen ra khỏi mã là đọc lại được đúng cặp đó, nên
+     * hai số chạy khác nhau không thể ra cùng một mã dù chữ rơi vào chỗ nào.
      */
     private static function build_code($prefix, $separator, $sequence)
     {
         $sequence = max(1, intval($sequence));
         $digits = self::digits_for($prefix, $separator);
-        $per_series = (int) pow(10, $digits) - 1;
-        $series_index = intdiv($sequence - 1, $per_series);
-        $number = ($sequence - 1) % $per_series + 1;
+        $letters = self::INFIX_LETTERS;
+        $per_series = (int) pow(10, $digits);
+        $value = $sequence - 1;
+
+        $letter = $letters[intdiv($value, $per_series) % strlen($letters)];
+        $number = str_pad((string) ($value % $per_series), $digits, '0', STR_PAD_LEFT);
 
         return $prefix
             . $separator
-            . self::series_label($series_index)
-            . str_pad((string) $number, $digits, '0', STR_PAD_LEFT);
+            . self::MARKER_LETTER
+            . self::weave_letter($number, $letter);
     }
 
     /**
-     * 0 → B, 1 → C, 23 → Y, rồi quay vòng lại B.
+     * Chèn chữ vào giữa dãy số: "0123" + K → "01K23".
      *
-     * Quay vòng thì mã có thể đụng số cũ, nhưng issue() còn dò lại trong sổ
-     * trước khi trả về nên không cấp ra mã trùng. Một shop phải bán hết
-     * 24 × 99999 phiếu mới tới đó.
+     * Chừa ít nhất 1 chữ số phía trước (không dính chữ B) và 2 chữ số phía sau
+     * khi dãy đủ dài (không sát cuối). Dãy quá ngắn thì chừa 1 chữ số phía sau
+     * — vẫn đủ để mã kết thúc bằng chữ số.
      */
-    public static function series_label($index)
+    private static function weave_letter($number, $letter)
     {
-        $letters = self::SERIES_LETTERS;
-        $index = max(0, intval($index)) % strlen($letters);
+        $length = strlen($number);
+        if ($length < 2) {
+            return $number . $letter;   // không còn chỗ chen, không xảy ra trên thực tế
+        }
 
-        return $letters[$index];
+        $tail_min = $length >= 4 ? 2 : 1;
+        $max_position = max(1, $length - $tail_min);
+        $position = $max_position > 1 ? random_int(1, $max_position) : 1;
+
+        return substr($number, 0, $position) . $letter . substr($number, $position);
+    }
+
+    /**
+     * Tách mã đã dệt về lại (chữ chen, dãy số): "01K23" → ['K', '0123'].
+     *
+     * Trả về mảng rỗng nếu đuôi không đúng dạng (mã cũ, mã nhập tay lạ).
+     */
+    private static function unweave_letter($tail)
+    {
+        $tail = strtoupper(trim((string) $tail));
+
+        if (!preg_match('/^(\d+)([A-Z])(\d+)$/', $tail, $m)) {
+            return [];
+        }
+
+        return [$m[2], $m[1] . $m[3]];
     }
 
     /** Hậu tố phiếu tách (Z) nếu mã đơn bán gốc đang mang hậu tố đó. */
