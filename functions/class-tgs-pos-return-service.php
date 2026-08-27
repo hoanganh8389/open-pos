@@ -115,6 +115,25 @@ class TGS_POS_Return_Service
         return defined('TGS_APPROVER_STATUS_PENDING') ? (int) TGS_APPROVER_STATUS_PENDING : 0;
     }
 
+    /**
+     * Mã phiếu hoàn dạng mới: {mã shop}.{chữ}{số} — 26003.B0123, tối đa 12 ký
+     * tự để còn đồng bộ ngược về phần mềm cũ. Hoàn của bill tách khuyến mãi
+     * (mã gốc đuôi Z) thì mã hoàn cũng mang đuôi Z.
+     *
+     * Dạng cũ PHH-{8 số} chỉ còn là đường lui khi lớp cấp mã chưa nạp.
+     */
+    private static function generate_return_code($source_sale_code = '')
+    {
+        if (class_exists('TGS_POS_Sale_Code')) {
+            $code = trim((string) TGS_POS_Sale_Code::generate_return_code($source_sale_code));
+            if ($code !== '') {
+                return $code;
+            }
+        }
+
+        return self::generate_ticket_code('PHH');
+    }
+
     private static function generate_ticket_code($prefix)
     {
         if (function_exists('tgs_shop_generate_ticket_code')) {
@@ -860,7 +879,7 @@ class TGS_POS_Return_Service
 
         try {
             $now         = current_time('mysql');
-            $return_code = self::generate_ticket_code('PHH'); // Phiếu Hoàn Hàng
+            $return_code = self::generate_return_code($sale_code); // Phiếu Hoàn Hàng
 
             // ── Tạo meta phiếu hoàn ──
             $meta_payload = [
