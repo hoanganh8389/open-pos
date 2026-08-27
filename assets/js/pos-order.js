@@ -89,7 +89,13 @@ window.posOrderMethods = {
     }
 
     if (!this.canSubmit()) return;
-    if (typeof this.openPromoReminderOnCheckout === "function" && this.openPromoReminderOnCheckout()) {
+    const skipMobilePromotionReminder =
+      typeof this.isMobileV2Checkout === "function" && this.isMobileV2Checkout();
+    if (
+      !skipMobilePromotionReminder &&
+      typeof this.openPromoReminderOnCheckout === "function" &&
+      this.openPromoReminderOnCheckout()
+    ) {
       return;
     }
 

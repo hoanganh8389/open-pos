@@ -1424,6 +1424,10 @@ window.posMobileFlowMethods = {
     }
   },
 
+  isMobileV2Checkout() {
+    return !!(this.isMobile && this.mobileScreen === "thanh_toan");
+  },
+
   async mobileOpenPayment() {
     if (typeof this.canStartCompactCheckout === "function" && !this.canStartCompactCheckout()) {
       return;
@@ -1613,6 +1617,11 @@ window.posMobileFlowMethods = {
       this.mobileIsCash() && typeof this.getCashGivenAmount === "function"
         ? this.getCashGivenAmount()
         : 0;
+
+    // Mobile v2 does not use the desktop compact-promotion reminder modal.
+    if (this.isMobileV2Checkout?.()) {
+      this.showCompactPromotionModal = false;
+    }
 
     await this.submitOrder();
 

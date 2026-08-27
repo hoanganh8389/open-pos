@@ -963,6 +963,10 @@ window.posCustomerMethods = {
     }
 
     this.selectCustomer(this.existingCustomerMatch);
+    if (this.mobileScreen === "thanh_toan") {
+      this.mobileConfirmCurrentCustomerChoice?.();
+      this.mobileResyncCashAfterCustomer?.();
+    }
     this.closeCustomerModal();
     this.showToast("info", "Đã chọn khách hàng hiện có");
   },
@@ -1209,6 +1213,10 @@ window.posCustomerMethods = {
       .then((data) => {
         if (data.success) {
           this.selectCustomer(data.data);
+          if (this.mobileScreen === "thanh_toan") {
+            this.mobileConfirmCurrentCustomerChoice?.();
+            this.mobileResyncCashAfterCustomer?.();
+          }
           this.showCustomerModal = false;
 
           if (wasEditing) {

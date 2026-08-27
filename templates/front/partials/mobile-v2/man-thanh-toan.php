@@ -50,9 +50,12 @@ tgs_mv2_head('Thanh toán', [
     <?php // Chọn khách ngay tại bước thanh toán, không mở màn con. ?>
     <div class="m-card m-checkout-customer" style="overflow:hidden;padding:0">
         <div class="m-card__pad" style="padding-bottom:8px">
-            <div class="m-label">Khách hàng <span style="color:var(--m-danger)">*</span></div>
-            <div class="m-muted" style="margin-top:3px"
-                x-show="!mobileHasConfirmedCustomer()" x-cloak>
+            <div class="m-checkout-customer__head">
+                <div class="m-label">Khách hàng <span style="color:var(--m-danger)">*</span></div>
+                <button type="button" class="m-checkout-customer__new"
+                    x-on:click="openCustomerModalFromSearch()">+ Khách mới</button>
+            </div>
+            <div class="m-muted" style="margin-top:3px" x-show="!mobileHasConfirmedCustomer()" x-cloak>
                 Chọn Khách lẻ hoặc tìm khách bằng số điện thoại.
             </div>
         </div>
@@ -71,18 +74,13 @@ tgs_mv2_head('Thanh toán', [
         <div class="m-card__pad" style="padding-top:10px">
             <div class="m-search">
                 <?php echo tgs_mv2_icon('search', 'm-search__icon'); ?>
-                <input type="tel" inputmode="tel" class="m-search__input"
-                    placeholder="Nhập số điện thoại khách"
-                    x-model="customerSearch" x-ref="customerSearchInput"
-                    autocomplete="off"
+                <input type="tel" inputmode="tel" class="m-search__input" placeholder="Nhập số điện thoại khách"
+                    x-model="customerSearch" x-ref="customerSearchInput" autocomplete="off"
                     x-on:input.debounce.300ms="searchCustomer()"
                     x-on:keydown.enter.prevent="await mobileCheckoutCustomerSearchEnter()">
-                <div x-show="isSearchingCustomer" x-cloak class="m-fresh__spin"
-                    style="color:var(--m-primary)"></div>
-                <button type="button" class="m-search__clear"
-                    x-show="customerSearch.length > 0 && !isSearchingCustomer" x-cloak
-                    x-on:click="mobileCheckoutClearCustomerSearch()"
-                    title="Xóa số điện thoại">&times;</button>
+                <div x-show="isSearchingCustomer" x-cloak class="m-fresh__spin" style="color:var(--m-primary)"></div>
+                <button type="button" class="m-search__clear" x-show="customerSearch.length > 0 && !isSearchingCustomer"
+                    x-cloak x-on:click="mobileCheckoutClearCustomerSearch()" title="Xóa số điện thoại">&times;</button>
             </div>
         </div>
 
@@ -125,10 +123,8 @@ tgs_mv2_head('Thanh toán', [
         <div class="m-label" style="margin-bottom:8px">Hình thức</div>
         <div class="m-seg">
             <template x-for="option in mobilePaymentOptions()" :key="option.value">
-                <button type="button" class="m-seg__btn"
-                    :class="paymentMethod === option.value ? 'is-on' : ''"
-                    x-on:click="mobileSetPaymentMethod(option.value)"
-                    x-text="option.label"></button>
+                <button type="button" class="m-seg__btn" :class="paymentMethod === option.value ? 'is-on' : ''"
+                    x-on:click="mobileSetPaymentMethod(option.value)" x-text="option.label"></button>
             </template>
         </div>
 
@@ -145,24 +141,20 @@ tgs_mv2_head('Thanh toán', [
         <template x-if="mobileIsCash()">
             <div style="margin-top:14px">
                 <div class="m-label" style="margin-bottom:6px">Khách đưa</div>
-                <input type="text" inputmode="numeric" class="m-cash-input"
-                    x-ref="cashInputField" :value="cashInputValue"
-                    x-on:input="handleCashInputChange($event)"
-                    x-on:focus="$event.target.select()"
-                    <?php
+                <input type="text" inputmode="numeric" class="m-cash-input" x-ref="cashInputField"
+                    :value="cashInputValue" x-on:input="handleCashInputChange($event)"
+                    x-on:focus="$event.target.select()" <?php
                     /*
                      * Enter trong ô tiền = chốt đơn, giống máy bàn.
                      *
                      * blur() trước để bàn phím ảo thu lại — không thì hộp hoá
                      * đơn hiện ra sau đó bị bàn phím che mất một nửa.
                      */
-                    ?>
-                    x-on:keydown.enter.prevent="$event.target.blur(); await mobileConfirmPayment()">
+                    ?> x-on:keydown.enter.prevent="$event.target.blur(); await mobileConfirmPayment()">
 
                 <div class="m-quick">
                     <template x-for="amount in mobileCashQuickPicks()" :key="'mv2_cash_' + amount">
-                        <button type="button" class="m-quick__btn"
-                            x-on:click="mobileApplyCashPick(amount)"
+                        <button type="button" class="m-quick__btn" x-on:click="mobileApplyCashPick(amount)"
                             x-text="formatNumber(amount)"></button>
                     </template>
                 </div>
@@ -172,9 +164,8 @@ tgs_mv2_head('Thanh toán', [
                     <strong x-text="formatNumber(getCashChangeAmount())"></strong>
                 </div>
 
-                <div class="m-muted" style="margin-top:8px;color:var(--m-danger)"
-                    x-show="getCashValidationError()" x-cloak
-                    x-text="getCashValidationError()"></div>
+                <div class="m-muted" style="margin-top:8px;color:var(--m-danger)" x-show="getCashValidationError()"
+                    x-cloak x-text="getCashValidationError()"></div>
             </div>
         </template>
 
@@ -202,9 +193,8 @@ tgs_mv2_head('Thanh toán', [
 
     <?php // Ghi chú — sửa được ngay tại bước chốt, không phải quay lại giỏ ?>
     <div class="m-card m-card__pad">
-        <label class="m-label">Ghi chú hóa đơn</label>
-        <textarea class="m-field__input" x-model="orderNote"
-            x-on:input="handleCartNoteInput($event)"
+        <label class="m-label" style="margin-bottom:8px">Ghi chú hóa đơn</label>
+        <textarea class="m-field__input" x-model="orderNote" x-on:input="handleCartNoteInput($event)"
             placeholder="Ghi chú hóa đơn..."></textarea>
     </div>
 

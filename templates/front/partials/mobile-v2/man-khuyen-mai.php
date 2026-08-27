@@ -39,11 +39,7 @@ defined('ABSPATH') || exit;
      * biết đã ăn ưu đãi hay bị chặn. Đây là chỗ luôn nhìn thấy.
      */
     ?>
-    <div x-show="promotionSelectionNotice" x-cloak class="m-card m-card__pad"
-        :style="promotionSelectionNotice && promotionSelectionNotice.action === 'applied'
-            ? 'border-color:var(--m-success);background:var(--m-success-weak)'
-            : 'border-color:var(--m-warn);background:var(--m-warn-weak)'"
-        style="margin-bottom:10px">
+    <div x-cloak class="m-card m-card__pad" style="display:none;margin-bottom:10px">
         <div style="font-size:13px;font-weight:700" x-text="getPromotionSelectionNoticeTitle()"></div>
         <div class="m-muted" style="margin-top:2px" x-text="getPromotionSelectionNoticeDetail()"></div>
         <div style="display:flex;gap:8px;margin-top:8px">
@@ -56,8 +52,7 @@ defined('ABSPATH') || exit;
     </div>
 
     <?php // Bộ lọc chỉ hiện khi danh sách đủ dài để cần lọc ?>
-    <div class="m-search" x-show="promotionSelectionRows.length > 6" x-cloak
-        style="margin-bottom:12px">
+    <div class="m-search" x-show="promotionSelectionRows.length > 6" x-cloak style="margin-bottom:12px">
         <?php echo tgs_mv2_icon('search', 'm-search__icon'); ?>
         <input type="text" class="m-search__input" placeholder="Lọc theo mã hàng hoặc tên hàng..."
             x-model="promotionSearchKeyword">
@@ -65,29 +60,25 @@ defined('ABSPATH') || exit;
             x-on:click="clearPromotionSearch()">&times;</button>
     </div>
 
-    <div class="m-label" style="margin:0 2px 8px">Áp dụng được</div>
+    <div class="m-label" style="margin:8px 2px">Áp dụng được</div>
 
     <div class="m-list">
         <template x-for="row in getVisiblePromotionSelectionRows()" :key="'mv2_promo_' + row.rowKey">
-            <div class="m-promo"
-                :class="[
+            <div class="m-promo" :class="[
                     row.selected ? 'is-picked' : '',
                     (row.outOfStock || row.disabled) ? 'is-off' : ''
-                ]"
-                :title="row.outOfStock
+                ]" :title="row.outOfStock
                     ? 'Hết tồn — không xuất quà được'
                     : (row.disabled ? 'Trùng sản phẩm với khuyến mãi đã chọn' : '')"
                 x-on:click="togglePromotionSelectionRow(row.rowKey)">
 
-                <span class="m-prod__check" :class="row.selected ? '' : ''"
-                    :style="row.selected
+                <span class="m-prod__check" :class="row.selected ? '' : ''" :style="row.selected
                         ? 'background:var(--m-primary);border-color:var(--m-primary);color:#fff'
                         : ''"><?php echo tgs_mv2_icon('check'); ?></span>
 
                 <div class="m-promo__body">
                     <div class="m-promo__name">
-                        <span class="m-tag"
-                            :class="row.rowType === 'gift' ? 'm-tag--gift' : 'm-tag--sale'"
+                        <span class="m-tag" :class="row.rowType === 'gift' ? 'm-tag--gift' : 'm-tag--sale'"
                             x-text="row.outOfStock ? 'HẾT TỒN' : getPromotionSelectionRowTypeLabel(row)"></span>
                         <span x-text="row.productName"></span>
                     </div>
@@ -145,8 +136,7 @@ defined('ABSPATH') || exit;
         <strong style="color:var(--m-primary)"
             x-text="getCombinedDiscountTotal() > 0 ? '−' + formatNumber(getCombinedDiscountTotal()) : '0'"></strong>
     </div>
-    <button type="button" class="m-btn m-btn--primary"
-        :disabled="isCheckingPromotions || isPromotionCheckQueued"
+    <button type="button" class="m-btn m-btn--primary" :disabled="isCheckingPromotions || isPromotionCheckQueued"
         x-on:click="mobileBack()">
         Áp dụng
     </button>

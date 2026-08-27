@@ -296,6 +296,25 @@ body.pos-theme-mobile-v2 {
     color: var(--m-text-faint);
 }
 
+.m-checkout-customer__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.m-checkout-customer__new {
+    min-height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--m-primary-line);
+    border-radius: 10px;
+    background: var(--m-primary-weak);
+    color: var(--m-primary);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.m-checkout-customer__new:active { background: var(--m-primary-line); }
+
 .m-muted { color: var(--m-text-weak); font-size: 13px; }
 
 /* ── Nút ───────────────────────────────────────────────────────────────── */
