@@ -279,6 +279,26 @@ class TGS_POS_Ajax_PO_Request
         $stock_map = self::get_current_stock_map($request_blog_id, $skus);
         $config_map = self::get_stock_config_map($request_blog_id);
 
+        // Re-check on the server because the stock may change after the search response.
+        $requested_by_sku = [];
+        foreach ($items as $item) {
+            $sku = trim((string) ($item['sku'] ?? ''));
+            $requested_by_sku[$sku] = ($requested_by_sku[$sku] ?? 0) + (float) ($item['quantity'] ?? 0);
+        }
+        foreach ($requested_by_sku as $sku => $requested_qty) {
+            $available_qty = (float) ($stock_map[$sku] ?? 0);
+            if ($requested_qty > $available_qty) {
+                wp_send_json_error([
+                    'message' => sprintf(
+                        'Sản phẩm %s chỉ còn %s, không thể điều chuyển %s.',
+                        $sku,
+                        TGS_POS_Global_Products::normalize_quantity($available_qty),
+                        TGS_POS_Global_Products::normalize_quantity($requested_qty)
+                    ),
+                ]);
+            }
+        }
+
         $total_quantity = 0;
         foreach ($items as $item) {
             $total_quantity += (float) ($item['quantity'] ?? 0);
