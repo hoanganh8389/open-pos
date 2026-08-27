@@ -1,9 +1,8 @@
 <?php
 /**
  * Plugin Name: TGS - POS Bán hàng
- * Description: Giao diện bán hàng mới, tích hợp với TGS Sync để đồng bộ dữ liệu sản phẩm và đơn hàng.
- * Plugin URI: http://bizgpt.vn/
- * Version: Beta 1.0.2
+ * Description: Update tính năng + UI Mobile
+ * Version: Beta 1.0.5
  * Author: TGS Team
  * Author URI: http://bizgpt.vn/
  * Text Domain: tgs-pos

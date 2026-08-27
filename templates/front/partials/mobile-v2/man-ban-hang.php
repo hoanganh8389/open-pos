@@ -86,7 +86,7 @@ tgs_mv2_head('Bán hàng', [
             </select>
         </div>
         <div class="m-field">
-            <label class="m-label">Ghi chú hóa đơn</label>
+            <label class="m-label" style="margin-bottom:8px">Ghi chú hóa đơn</label>
             <textarea class="m-field__input" x-model="orderNote"
                 x-on:input="handleCartNoteInput($event)"
                 placeholder="Ghi chú cho cả hóa đơn..."></textarea>
