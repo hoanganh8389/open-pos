@@ -35,9 +35,9 @@ $bill_store_config = [
     x-data="initViettelTaxPage()"
     x-init="init()">
 
-    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h1 class="text-xl font-bold text-slate-900">Danh sách gửi hóa đơn thuế</h1>
-        <div class="flex items-center gap-2">
+    <div class="pos-page-topbar">
+        <div class="pos-page-title-wrap"><h1 class="pos-page-title">Danh sách gửi hóa đơn thuế</h1></div>
+        <div class="pos-page-topbar-actions">
             <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="viettel-tax-table" data-export-filename="danh-sach-gui-thue">
                 <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
             </div>
@@ -61,16 +61,16 @@ $bill_store_config = [
     </div>
 
     <!-- ── Filter bar (compact shared style) ──────────────────────────── -->
-    <div class="pos-viettel-filter rounded-xl border border-slate-300 bg-white p-2 shadow-sm">
-        <div class="pos-viettel-filter-grid">
-            <label class="pos-viettel-filter-field">
-                <span>Từ ngày</span>
-                <input type="date" x-model="filterDraft.dateFrom" x-on:change="onDateRangeChange()">
+    <div class="pos-page-card pos-filter-panel pos-viettel-filter rounded-xl border border-slate-300 bg-white p-2 shadow-sm">
+        <div class="pos-filter-grid pos-viettel-filter-grid">
+            <label class="pos-filter-label pos-viettel-filter-field">
+                <span class="pos-filter-label-text">Từ ngày</span>
+                <input type="date" class="pos-filter-input" x-model="filterDraft.dateFrom" x-on:change="onDateRangeChange()">
             </label>
 
-            <label class="pos-viettel-filter-field">
-                <span>Đến ngày</span>
-                <input type="date" x-model="filterDraft.dateTo" x-on:change="onDateRangeChange()">
+            <label class="pos-filter-label pos-viettel-filter-field">
+                <span class="pos-filter-label-text">Đến ngày</span>
+                <input type="date" class="pos-filter-input" x-model="filterDraft.dateTo" x-on:change="onDateRangeChange()">
             </label>
 
             <button type="button" class="pos-btn pos-btn-primary pos-viettel-filter-button"
@@ -1106,41 +1106,8 @@ HTML;
 #tgs-pos-viettel-tax-page .pos-viettel-filter {
     margin-bottom: 0.5rem;
 }
-#tgs-pos-viettel-tax-page .pos-viettel-filter-grid {
-    display: grid;
-    grid-template-columns: minmax(145px, 0.9fr) minmax(145px, 0.9fr) minmax(170px, 1fr) minmax(170px, 1fr);
-    align-items: end;
-    gap: 8px;
-}
-#tgs-pos-viettel-tax-page .pos-viettel-filter-field {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 4px;
-    color: #334155;
-    font-size: 13px;
-    font-weight: 600;
-}
-#tgs-pos-viettel-tax-page .pos-viettel-filter-field input,
-#tgs-pos-viettel-tax-page .pos-viettel-filter-field select {
-    width: 100%;
-    height: 34px;
-    border: 1px solid #b8c5d6;
-    border-radius: 8px;
-    background: #fff;
-    padding: 4px 9px;
-    color: #1e293b;
-    font-size: 13px;
-    outline: none;
-}
-#tgs-pos-viettel-tax-page .pos-viettel-filter-field input:focus,
-#tgs-pos-viettel-tax-page .pos-viettel-filter-field select:focus {
-    border-color: #2563eb;
-    box-shadow: 0 0 0 2px rgba(37, 99, 235, .14);
-}
 #tgs-pos-viettel-tax-page .pos-viettel-filter-button {
     width: 100%;
-    height: 34px;
     margin-top: 0;
 }
 #tgs-pos-viettel-tax-page .pos-viettel-textmark {

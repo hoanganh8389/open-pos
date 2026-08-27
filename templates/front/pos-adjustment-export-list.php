@@ -13,16 +13,16 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header('POS Adjustment Export', 'adjustment_export');
 ?>
 
-<div class="flex-1 overflow-y-auto p-4">
-    <div class="mb-3 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-            <h1 class="mb-0 text-xl font-bold pos-accent">Danh sách Xuất điều chỉnh</h1>
+<div class="pos-page-shell flex-1 overflow-y-auto p-4">
+    <div class="pos-page-topbar">
+        <div class="pos-page-title-wrap">
+            <h1 class="pos-page-title">Danh sách Xuất điều chỉnh</h1>
         </div>
-        <button id="adj-open-create" type="button" class="pos-btn pos-btn-primary">+ Tạo
-            phiếu mới</button>
+        <div class="pos-page-topbar-actions"><button id="adj-open-create" type="button" class="pos-btn pos-btn-primary">+ Tạo
+            phiếu mới</button></div>
     </div>
 
-    <div class="rounded-2xl border border-slate-300 bg-white p-3 shadow-sm shadow-slate-200/70">
+    <div class="pos-page-card rounded-2xl border border-slate-300 bg-white p-3 shadow-sm shadow-slate-200/70">
         <div class="overflow-x-auto">
             <table id="adj-list-table" class="min-w-full text-sm" data-smart-grid-server="true" data-excel-server="true">
                 <thead>

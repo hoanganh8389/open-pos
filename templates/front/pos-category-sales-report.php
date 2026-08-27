@@ -5,10 +5,10 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 $page_title = 'Báo cáo bán hàng theo danh mục';
 tgs_pos_layout_header($page_title, 'category_sales_report');
 ?>
-<main id="pos-category-sales-report" class="pos-ui-normalized pos-report-page px-2 py-2" data-category-report="1">
-    <div class="pos-standard-topbar">
-        <h1 class="text-xl font-bold text-slate-900"><?php echo esc_html($page_title); ?></h1>
-        <div class="flex items-center gap-2">
+<main id="pos-category-sales-report" class="pos-page-shell pos-ui-normalized pos-report-page px-2 py-2" data-category-report="1">
+    <div class="pos-page-topbar">
+        <div class="pos-page-title-wrap"><h1 class="pos-page-title"><?php echo esc_html($page_title); ?></h1></div>
+        <div class="pos-page-topbar-actions">
             <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-category-sales-table" data-export-filename="bao-cao-ban-hang-theo-danh-muc">
                 <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
             </div>

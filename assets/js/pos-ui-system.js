@@ -21,19 +21,10 @@
   }
 
   function normalizeTopbar(root) {
-    var title = root.querySelector("h1");
-    if (!title) return;
-    title.classList.add("pos-standard-title");
-
-    var topbar = title.closest(".pos-page-topbar");
-    if (!topbar) {
-      var candidate = title;
-      while (candidate && candidate.parentElement && candidate.parentElement !== root) candidate = candidate.parentElement;
-      topbar = candidate || title.parentElement;
-      if (topbar && !topbar.closest("[id*='modal'], [class*='modal']")) topbar.classList.add("pos-standard-topbar");
-    }
-
+    var topbar = root.querySelector(":scope > .pos-page-topbar, :scope > .pos-standard-topbar, :scope > .pos-module-app > .pos-page-topbar");
     if (!topbar) return;
+    var title = topbar.querySelector(":scope h1, :scope .pos-page-title");
+    if (title) title.classList.add("pos-page-title");
     var actions = topbar.querySelector(":scope > .pos-page-topbar-actions");
     if (!actions) {
       var directChildren = Array.from(topbar.children);
@@ -56,7 +47,7 @@
     var primaryTable = Array.from(root.querySelectorAll("table")).find(function (table) {
       return !table.closest("[id*='modal'], [class*='modal'], [role='dialog']") && !table.querySelector("tbody input, tbody select, tbody textarea");
     });
-    var titleText = normalizeTitle(title.textContent);
+    var titleText = normalizeTitle(title ? title.textContent : "");
     var hasRefresh = Array.from(actions.querySelectorAll("button, a")).some(function (button) {
       return /làm mới|tải lại/.test(String(button.textContent || "").toLowerCase());
     });
@@ -75,34 +66,18 @@
   }
 
   function normalizeCards(root) {
-    root.querySelectorAll(".bg-white.rounded-xl, .bg-white.rounded-2xl, .pos-page-card").forEach(function (card) {
+    root.querySelectorAll(".pos-page-card, [data-pos-card='1']").forEach(function (card) {
       if (!card.closest("[id*='modal'], [class*='modal']")) card.classList.add("pos-standard-card");
     });
 
-    root.querySelectorAll("section, .pos-page-card, .pos-standard-card").forEach(function (panel) {
-      if (panel.closest("[id*='modal'], [class*='modal']")) return;
-      if (panel.dataset.posFilterPanel === "off") return;
-      if (panel.querySelector("input, select") && !panel.querySelector("tbody input, tbody select")) {
-        panel.classList.add("pos-filter-panel");
-      }
+    root.querySelectorAll("[data-pos-filter-panel='1']").forEach(function (panel) {
+      if (!panel.closest("[id*='modal'], [class*='modal']")) panel.classList.add("pos-filter-panel");
     });
   }
 
   function normalizeActions(root) {
     root.querySelectorAll(".pos-table-tools button").forEach(function (button) {
       normalizeButton(button, button.classList.contains("pos-excel-export-btn"));
-    });
-    root.querySelectorAll("button[id*='refresh' i], button[id*='reload' i]").forEach(function (button) {
-      normalizeButton(button, false);
-    });
-    root.querySelectorAll("button, a").forEach(function (button) {
-      if (button.closest("thead, tbody, [id*='modal'], [class*='modal']") || button.classList.contains("pos-tab")) return;
-      var label = String(button.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-      if (/^(tạo|lưu|gửi|xác nhận|xuất excel|áp dụng)/.test(label) || /submit|save|create/i.test(button.id || "")) {
-        normalizeButton(button, true);
-      } else if (/làm mới|tải lại|hôm nay|xóa lọc|về danh sách|quay lại|hủy/.test(label)) {
-        normalizeButton(button, false);
-      }
     });
   }
 

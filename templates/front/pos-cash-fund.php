@@ -28,10 +28,10 @@ if (function_exists('tgs_pos_cash_fund_enabled') && !tgs_pos_cash_fund_enabled()
     include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
     tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
     ?>
-    <div class="max-w-xl mx-auto mt-16 px-6 text-center">
+    <div class="pos-page-shell max-w-xl mx-auto mt-16 px-6 text-center">
         <div class="mx-auto mb-4 h-16 w-16 rounded-full bg-gray-100 border-2 border-gray-300 flex items-center justify-center text-3xl">
             🔒</div>
-        <h1 class="text-xl font-bold text-gray-800">Tính năng quản lý quỹ đang tạm tắt</h1>
+        <div class="pos-page-topbar"><div class="pos-page-title-wrap"><h1 class="pos-page-title">Tính năng quản lý quỹ đang tạm tắt</h1></div></div>
         <p class="mt-3 text-sm text-gray-600 leading-relaxed">
             Phiên bản này chưa dùng đến sổ quỹ. Số liệu cũ <strong>vẫn còn nguyên</strong>,
             bật lại lúc nào cũng xem tiếp được.
@@ -321,17 +321,18 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
 }
 </style>
 
-<div class="flex-1 overflow-y-auto p-4" style="background:#f8fafc;">
+<div class="pos-page-shell flex-1 overflow-y-auto p-4" style="background:#f8fafc;">
 
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <h1 class="mb-0 text-xl font-bold text-gray-900">Quản lý quỹ két</h1>
+    <div class="pos-page-topbar">
+        <div class="pos-page-title-wrap">
+            <div><h1 class="pos-page-title">Quản lý quỹ két</h1>
             <p class="mt-1 text-xs text-gray-500">
                 Sổ tiền mặt của <?php echo esc_html(get_bloginfo('name')); ?> — không quản tiền chuyển khoản.
                 Mở sổ từ <strong id="quy-open-date">—</strong>.
             </p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        </div>
+        <div class="pos-page-topbar-actions flex flex-wrap items-center gap-2">
             <!-- Hai ô ngày dùng lịch tiếng Việt (flatpickr) mà khung POS đã nạp sẵn
                  cho mọi input[type=date]. Có nhãn hẳn hoi: trước đó là hai ô trắng
                  trơn, không ai đoán được ô nào là "từ", ô nào là "đến". -->
@@ -357,11 +358,11 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
                 </span>
             </div>
             <button type="button" onclick="quyOpenEntryModal()"
-                class="h-10 rounded-lg bg-cyan-600 px-4 text-sm font-bold text-white hover:bg-cyan-700">+ Ghi sổ quỹ</button>
+                class="pos-btn pos-btn-primary">+ Ghi sổ quỹ</button>
             <button type="button" onclick="quyExport()"
-                class="h-10 rounded-lg border border-emerald-300 bg-emerald-50 px-4 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">Xuất Excel</button>
+                class="pos-btn pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
             <button type="button" onclick="quyOpenSettingsModal()"
-                class="h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-600 hover:bg-gray-50">Cài đặt</button>
+                class="pos-btn pos-btn-secondary">Cài đặt</button>
         </div>
     </div>
 
@@ -392,29 +393,29 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
     </div>
 
     <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div class="quy-card p-3">
+        <div class="pos-page-card quy-card p-3">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Công ty cấp quỹ</p>
             <p class="quy-stat__value mt-1 text-gray-900"><span id="quy-company-float">0</span>đ</p>
             <p class="mt-1 text-[11px] text-gray-400">Trong kỳ đang xem</p>
         </div>
-        <div class="quy-card p-3">
+        <div class="pos-page-card quy-card p-3">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Tiền mặt bán được</p>
             <p class="quy-stat__value mt-1 text-emerald-600"><span id="quy-sale-range">0</span>đ</p>
             <p class="mt-1 text-[11px] text-gray-400">Cộng tự động từ phiếu thu</p>
         </div>
-        <div class="quy-card p-3">
+        <div class="pos-page-card quy-card p-3">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Đã nộp ngân hàng</p>
             <p class="quy-stat__value mt-1 text-cyan-700"><span id="quy-deposit-range">0</span>đ</p>
             <p class="mt-1 text-[11px] text-gray-400">Gồm cả phiếu chuyển quỹ</p>
         </div>
-        <div class="quy-card p-3">
+        <div class="pos-page-card quy-card p-3">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Hoàn tiền khách</p>
             <p class="quy-stat__value mt-1 text-rose-600"><span id="quy-refund-range">0</span>đ</p>
             <p class="mt-1 text-[11px] text-gray-400">Phiếu chi của phiếu hoàn</p>
         </div>
     </div>
 
-    <div class="quy-card mb-4 overflow-hidden">
+    <div class="pos-page-card quy-card mb-4 overflow-hidden">
         <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3">
             <div>
                 <h2 class="mb-0 text-sm font-bold text-gray-900">Sổ quỹ theo ngày</h2>
@@ -458,7 +459,7 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
     </div>
 
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div class="quy-card overflow-hidden">
+        <div class="pos-page-card quy-card overflow-hidden">
             <div class="border-b border-gray-200 px-4 py-3">
                 <h2 class="mb-0 text-sm font-bold text-gray-900">Bút toán ghi tay</h2>
                 <p class="text-[11px] text-gray-500">Khoản shop tự nhập: công ty cấp quỹ, tiền tồn trong két, thu chi khác.</p>
@@ -468,7 +469,7 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
             </div>
         </div>
 
-        <div class="quy-card overflow-hidden">
+        <div class="pos-page-card quy-card overflow-hidden">
             <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3">
                 <div>
                     <h2 class="mb-0 text-sm font-bold text-gray-900">Phiếu chuyển quỹ đi ngân hàng</h2>

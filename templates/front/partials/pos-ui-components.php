@@ -6,6 +6,10 @@ if (!defined('ABSPATH')) {
 if (!function_exists('tgs_pos_render_shared_ui_styles')) {
     function tgs_pos_render_shared_ui_styles()
     {
+        // Component styles live in assets/css/pos-ui-system.css. Keeping this
+        // renderer as a no-op preserves compatibility with older templates
+        // without emitting a second, competing copy of the design system.
+        return;
 ?>
 <style>
 .pos-page-shell {
@@ -278,7 +282,7 @@ if (!function_exists('tgs_pos_render_date_filter_card')) {
         $reset_text = isset($config['reset_text']) ? $config['reset_text'] : 'Hôm nay';
         $extra_html = isset($config['extra_html']) ? $config['extra_html'] : '';
 ?>
-<div class="pos-page-card mb-4" data-pos-date-filter-card="1" data-start-id="<?php echo esc_attr($start_id); ?>"
+<div class="pos-page-card pos-filter-panel mb-4" data-pos-date-filter-card="1" data-start-id="<?php echo esc_attr($start_id); ?>"
     data-end-id="<?php echo esc_attr($end_id); ?>" data-reset-id="<?php echo esc_attr($reset_id); ?>">
     <div class="pos-filter-grid">
         <label class="pos-filter-label">

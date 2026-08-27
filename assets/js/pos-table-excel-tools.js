@@ -478,6 +478,11 @@
 
     const actions = shell.querySelector(".pos-page-topbar-actions");
     if (!actions || wrapper.parentNode === actions) return;
+    // Toolbars generated for a table belong to that table. Moving every
+    // toolbar to the page header duplicates actions on multi-table pages and
+    // pushes primary actions such as "Tạo phiếu mới" out of view. Only move a
+    // toolbar when the template opts in explicitly.
+    if (wrapper.dataset.posExcelPlacement !== "topbar") return;
 
     const leadingElement = actions.querySelector(":scope > [data-pos-excel-tools-leading='1']");
     if (leadingElement) {

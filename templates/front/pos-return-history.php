@@ -12,10 +12,10 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header('POS Return History', 'return_history');
 ?>
 
-<div class="flex-1 overflow-y-auto p-6">
-    <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-3">
-            <h1 class="text-xl font-bold pos-accent mb-0">Lịch sử hoàn hàng</h1>
+<div class="pos-page-shell flex-1 overflow-y-auto p-6">
+    <div class="pos-page-topbar">
+        <div class="pos-page-title-wrap">
+            <h1 class="pos-page-title">Lịch sử hoàn hàng</h1>
         </div>
     </div>
 
@@ -28,7 +28,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
     ]);
     ?>
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+    <div class="pos-page-card bg-white rounded-xl shadow-sm border border-gray-200 p-4">
         <div class="overflow-x-auto pos-table-scroll-frame">
             <table class="min-w-full text-sm" id="return-history-table" data-excel-server="true">
                 <thead>

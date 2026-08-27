@@ -451,7 +451,7 @@ tgs_pos_layout_header('Tra cứu lịch sử toàn quốc', 'customer_lookup');
 }
 </style>
 
-<main id="pos-customer-lookup" class="pos-customer-lookup is-onboarding flex-1 overflow-y-auto p-2 md:p-3">
+<main id="pos-customer-lookup" class="pos-page-shell pos-customer-lookup is-onboarding flex-1 overflow-y-auto p-2 md:p-3">
     <div id="lookup-onboarding-overlay" class="lookup-onboarding-overlay" aria-hidden="true">
         <span><strong>Bắt đầu tra cứu</strong>
             <small>Nhập số điện thoại hoặc tên khách, sau đó nhấn Enter để xem lịch sử mua hàng.</small>
@@ -466,10 +466,10 @@ tgs_pos_layout_header('Tra cứu lịch sử toàn quốc', 'customer_lookup');
         vào đây để xem. Nay tiêu đề và ô tìm nằm cùng hàng, chú thích thu thành
         một dòng nhỏ ngay dưới ô nhập.
     -->
-    <div class="lookup-head">
-        <h1 class="lookup-head__title">Tra cứu lịch sử toàn quốc</h1>
+    <div class="pos-page-topbar lookup-head">
+        <div class="pos-page-title-wrap"><h1 class="pos-page-title lookup-head__title">Tra cứu lịch sử toàn quốc</h1></div>
 
-        <div class="lookup-head__search">
+        <div class="pos-page-topbar-actions lookup-head__search">
             <input id="lookup-input" type="search" class="pos-filter-input"
                 placeholder="Số điện thoại hoặc tên khách — VD: 9255 · nguyen van thuy" autocomplete="off" autofocus>
             <button id="lookup-btn" type="button" class="pos-btn pos-btn-primary inline-flex items-center justify-center gap-2">

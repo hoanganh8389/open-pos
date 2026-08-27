@@ -5,20 +5,20 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
 tgs_pos_layout_header('Tồn kho', 'stock_report');
 ?>
-<main class="pos-stock-report flex-1 overflow-y-auto p-2 md:p-3">
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-            <h1 class="text-xl font-bold text-slate-900">Tồn kho theo mặt hàng</h1>
+<main class="pos-page-shell pos-stock-report flex-1 overflow-y-auto p-2 md:p-3">
+    <div class="pos-page-topbar">
+        <div class="pos-page-title-wrap">
+            <h1 class="pos-page-title">Tồn kho theo mặt hàng</h1>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="pos-page-topbar-actions">
             <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-stock-table" data-export-filename="bao-cao-ton-kho">
                 <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
             </div>
-            <button id="pos-stock-refresh" type="button" class="pos-btn pos-btn-sm border border-blue-600 bg-white text-blue-600 hover:bg-blue-50">Làm mới</button>
+            <button id="pos-stock-refresh" type="button" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
         </div>
     </div>
 
-    <section class="pos-page-card pos-report-filter-card">
+    <section class="pos-page-card pos-filter-panel pos-report-filter-card">
         <div class="hidden">
             <label class="pos-filter-label pos-report-filter-search">
                 <span class="pos-filter-label-text">Tìm mã hàng hoặc tên hàng</span>

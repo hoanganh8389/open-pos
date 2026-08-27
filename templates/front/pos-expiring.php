@@ -467,8 +467,8 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     <?php tgs_pos_render_page_topbar('Theo dõi sản phẩm'); ?>
 
     <div id="tgs-sections" class="space-y-4">
-        <div class="pos-unified-block pos-page-card">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div class="pos-unified-block pos-page-card pos-filter-panel">
+            <div class="pos-filter-grid grid grid-cols-1 md:grid-cols-3 gap-3">
                 <label class="pos-filter-label">
                     <span class="pos-filter-label-text">Bộ lọc HSD</span>
                     <select id="tgs-hsd-filter" class="pos-filter-input">
@@ -488,7 +488,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
         <?php
         tgs_pos_render_filter_table_card([
-            'card_class' => 'pos-unified-block bg-white rounded-xl shadow-sm border border-gray-200 p-4',
+            'card_class' => 'pos-page-card pos-unified-block bg-white rounded-xl shadow-sm border border-gray-200 p-4',
             'table_wrap_class' => 'tgs-table-wrap',
             'table_class' => 'tgs-filter-table tgs-monitor-table',
             'table_id' => 'tgs-expiring-table',

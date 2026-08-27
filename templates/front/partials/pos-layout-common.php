@@ -288,7 +288,7 @@ if (!function_exists('tgs_pos_layout_header')) {
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/tgs-retail-buyer.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/tgs-retail-buyer.js')); ?>"></script>
         </head>
 
-        <body class="pos-ui-v2 bg-blue-gray-50">
+        <body class="pos-ui-v2 bg-blue-gray-50<?php echo (isset($_GET['compact_embed']) && (string) $_GET['compact_embed'] === '1') ? ' pos-compact-embed' : ''; ?>">
             <div class="flex h-screen">
                 <div class="flex-1 overflow-y-auto p-0">
                 <?php

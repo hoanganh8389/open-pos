@@ -44,7 +44,7 @@ $trainings = $wpdb->get_results(
     border-radius: 16px 16px 0 0;
 }
 
-.training-sidebar-header h1 {
+.training-sidebar-header .training-sidebar-title {
     font-size: 24px;
     font-weight: 700;
     margin-bottom: 8px;
@@ -367,7 +367,7 @@ $trainings = $wpdb->get_results(
         <!-- Sidebar -->
         <div class="training-sidebar">
             <div class="training-sidebar-header">
-                <h1>📚 Đào tạo</h1>
+                <h2 class="training-sidebar-title">📚 Đào tạo</h2>
                 <p>Học hỏi và phát triển kỹ năng</p>
             </div>
             <ul class="training-tabs">
