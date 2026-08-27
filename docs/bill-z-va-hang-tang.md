@@ -156,6 +156,20 @@ review gọi thẳng AJAX và ai cũng gọi được.
 Kế toán cần khai bù hay sửa gì thì làm trên bill Z — không đụng tới hoá đơn đã
 phát hành của bill chính.
 
+### Hoàn hàng của bill Z thì KHÔNG lập hoá đơn điều chỉnh
+
+Bill Z không bao giờ đi thuế, nên trả hàng của nó cũng chẳng có hoá đơn gốc nào
+để giảm trừ. Luồng hoàn hàng nhận ra bill Z (`sale_is_promo_split_bill()`) và
+đóng luôn hàng chờ ở trạng thái **`skipped`** — màn *Gửi thuế* xếp vào nhóm
+"Không cần gửi", không phải "Chờ kế toán".
+
+Nhận diện bằng QUAN HỆ CHA–CON chứ không chỉ nhìn chữ Z cuối mã: mã phiếu đời cũ
+sinh ngẫu nhiên nên tự nó có thể kết thúc bằng Z (`HD113_QFXFZ` — có thật) mà
+vẫn là đơn bán bình thường, hoàn hàng vẫn phải điều chỉnh thuế như thường.
+
+Hoàn hàng của **bill chính** thì giữ nguyên luồng cũ: có hoá đơn gốc thì lập
+điều chỉnh giảm, chưa có thì chờ kế toán.
+
 ---
 
 ## 8. Chỗ code phải nhớ
