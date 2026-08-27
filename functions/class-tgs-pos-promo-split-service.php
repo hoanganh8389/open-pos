@@ -293,8 +293,35 @@ class TGS_POS_Promo_Split_Service
         }
 
         $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
         $promo_code = $main['code'] . self::promo_suffix();
         $now = current_time('mysql');
+
+        /*
+         * Meta của phiếu bán — POS đọc cột này để biết đơn đã chốt, bán kiểu gì.
+         * Thiếu meta thì phiếu vẫn nằm trong DB nhưng mấy màn danh sách/chi tiết
+         * hiển thị thiếu thông tin.
+         */
+        $wpdb->insert($meta_table, [
+            'local_ledger_meta_value' => wp_json_encode([
+                'is_closed' => true,
+                'closed_reason' => 'Phiếu tách hàng khuyến mãi (mã Z)',
+                'closed_at' => $now,
+                'created_via' => 'pos',
+                'delivery_method' => 'Tại chỗ',
+                'payment_method' => 'cash',
+                'payment_method_label' => 'Tiền mặt',
+                'payment_receipts' => [],
+                'pending_payment_receipts' => [],
+                'is_split_payment' => 0,
+                'payment_sync_status' => 'completed',
+                'promo_split_of' => $main['code'],
+            ], JSON_UNESCAPED_UNICODE),
+            'user_id' => $user_id,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $meta_id = intval($wpdb->insert_id);
 
         $inserted = $wpdb->insert($ledger_table, [
             'local_ledger_code' => $promo_code,
@@ -306,8 +333,15 @@ class TGS_POS_Promo_Split_Service
             'local_ledger_discount' => 0,
             'local_ledger_person_id' => intval($main['person_id']),
             'local_ledger_parent_id' => intval($main['id']),
+            // Chép nguyên bộ nhận diện của bill chính — xem load_sale_ledger()
+            'local_ledger_source' => $main['source'],
+            'local_ledger_person_meta' => $main['person_meta'],
+            'local_ledger_software_source' => $main['software_source'] !== null
+                ? $main['software_source']
+                : wp_json_encode(['pos']),
+            'local_ledger_meta_id' => $meta_id > 0 ? $meta_id : null,
             'local_ledger_status' => self::sale_status_completed(),
-            'user_id' => $user_id,
+            'user_id' => $user_id > 0 ? $user_id : intval($main['user_id']),
             'is_deleted' => 0,
             'created_at' => $now,
             'updated_at' => $now,
@@ -329,6 +363,7 @@ class TGS_POS_Promo_Split_Service
             'local_ledger_discount' => 0,
             'local_ledger_person_id' => intval($main['person_id']),
             'local_ledger_parent_id' => $promo_id,
+            'local_ledger_source' => $main['source'],
             'local_ledger_status' => self::sale_status_completed(),
             'user_id' => $user_id,
             'is_deleted' => 0,
@@ -357,7 +392,8 @@ class TGS_POS_Promo_Split_Service
 
         $row = $wpdb->get_row($wpdb->prepare(
             "SELECT local_ledger_id, local_ledger_code, local_ledger_item_id, local_ledger_person_id,
-                    local_ledger_parent_id, local_ledger_type
+                    local_ledger_parent_id, local_ledger_type, local_ledger_source,
+                    local_ledger_person_meta, local_ledger_software_source, user_id
                FROM {$ledger_table}
               WHERE local_ledger_id = %d AND (is_deleted = 0 OR is_deleted IS NULL)
               LIMIT 1",
@@ -397,6 +433,15 @@ class TGS_POS_Promo_Split_Service
             'export_id' => $export_id,
             'receipt_ids' => $receipt_ids,
             'item_ids' => self::decode_item_ids($row['local_ledger_item_id']),
+            /*
+             * Mấy cột nhận diện phiếu POS — bill Z tạo tay phải chép y hệt bill
+             * chính, nếu không màn "Lịch sử đơn hàng" lọc theo nguồn bán sẽ
+             * KHÔNG thấy nó, và nhân viên tưởng hàng biến mất.
+             */
+            'source' => $row['local_ledger_source'],
+            'person_meta' => $row['local_ledger_person_meta'],
+            'software_source' => $row['local_ledger_software_source'],
+            'user_id' => intval($row['user_id']),
         ];
     }
 

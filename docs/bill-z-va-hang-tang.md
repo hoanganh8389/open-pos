@@ -87,7 +87,14 @@ Chiều ngược lại: bấm vào một dòng **nhân viên tự chuyển** ở
 hiện lời giải thích — xem Luật 1.
 
 Bill Z chưa tồn tại (đơn không có mã Z nào) mà nhân viên bấm chuyển: hệ thống
-**tạo bill Z ngay lúc đó**, mã = mã bill chính + `Z`.
+**tạo bill Z ngay lúc đó**, mã = mã bill chính + `Z`, chép đủ nguồn bán và meta
+của bill chính — thiếu `local_ledger_source` là màn *Lịch sử đơn hàng* lọc mất,
+phiếu nằm trong DB mà nhân viên không thấy đâu.
+
+Chuyển hết dòng lên lại thì **bill Z rỗng vẫn giữ nguyên trong sổ, KHÔNG xoá**
+(chốt 27/08/2026). Mã bill Z là cố định `<mã gốc>Z` nên xoá đi là lần sau
+chuyển dòng xuống sẽ đụng trùng mã, phải thêm cơ chế hồi sinh phiếu đã xoá —
+rắc rối hơn thứ nó giải quyết. Một phiếu 0 dòng nằm trong sổ thì vô hại.
 
 ---
 
