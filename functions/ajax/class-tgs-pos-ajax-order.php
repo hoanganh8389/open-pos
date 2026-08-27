@@ -841,7 +841,7 @@ class TGS_POS_Ajax_Order
     private static function generate_sale_code()
     {
         /*
-         * Dạng mới, theo phần mềm cũ: {mã shop}{AA}{5 số} — 29001AA06404.
+         * Dạng mới, tối đa 12 ký tự: {mã shop}{chữ}{số} — 26003B00123.
          * Xem TGS_POS_Sale_Code để biết quy luật và cách chống trùng.
          */
         if (class_exists('TGS_POS_Sale_Code')) {
@@ -909,7 +909,12 @@ class TGS_POS_Ajax_Order
             return TGS_POS_Sale_Code::is_valid($sale_code);
         }
 
-        return (bool) preg_match('/^HD\d+_[A-Z0-9]+$/', strtoupper(trim((string) $sale_code)));
+        $sale_code = strtoupper(trim((string) $sale_code));
+
+        // Dạng mới {mã shop}{chữ}{số} lẫn dạng cũ {mã shop}AA{5 số} cùng khớp
+        // mẫu đầu; mẫu sau là dạng cũ hơn nữa HD{blog_id}_{chuỗi}.
+        return (bool) preg_match('/^[A-Z0-9]+[A-Z]\d{3,}Z?$/', $sale_code)
+            || (bool) preg_match('/^HD\d+_[A-Z0-9]+$/', $sale_code);
     }
 
     private static function get_sale_code_reservation_key($sale_code)
