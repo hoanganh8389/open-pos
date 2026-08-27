@@ -153,6 +153,23 @@ review gọi thẳng AJAX và ai cũng gọi được.
   bộ hoàn toàn.
 - Bill Z không bao giờ tự đi thuế (xem filter `tgs_pos_send_promo_split_to_tax`).
 
+### Màn *Danh sách gửi hoá đơn thuế* chỉ giữ ba trạng thái
+
+**chưa gửi · gửi thất bại · đã gửi thành công** — không có nhóm thứ tư. Bốn loại
+chứng từ dưới đây bị cắt ngay từ máy chủ (cắt TRƯỚC bộ đếm, để con số trên chip
+luôn khớp số dòng bên dưới):
+
+| Loại | Vì sao không hiện |
+|---|---|
+| Bill Z (con của một phiếu bán, mã = mã cha + `Z`) | không bao giờ gửi thuế |
+| Đơn toàn mã Z không có phiếu cha (dữ liệu đời trước) | như trên |
+| Bill chính **0 dòng** | chuyển hết xuống bill Z rồi, bấm gửi cũng chỉ nhận "không có dòng nào phải gửi" |
+| Phiếu điều chỉnh trạng thái `skipped` | hoàn hàng của bill Z, hoặc phần hàng trả vốn không nằm trên hoá đơn nào |
+
+Tất cả vẫn nằm nguyên trong sổ, xem ở màn *Lịch sử đơn hàng* — chỉ là không bày
+ra màn gửi thuế. Đơn nào lỡ đã phát hành hoá đơn thật thì vẫn hiện, vì lúc đó nó
+là chứng từ thuế thật.
+
 Kế toán cần khai bù hay sửa gì thì làm trên bill Z — không đụng tới hoá đơn đã
 phát hành của bill chính.
 
