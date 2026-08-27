@@ -5995,6 +5995,7 @@ if (
     </div>
 
     <!-- Customer Modal -->
+    <template x-if="!isMobile">
     <div x-show="showCustomerModal" class="m-mobile-modal m-mobile-modal--customer fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="m-mobile-modal__backdrop fixed inset-0 bg-black bg-opacity-50" x-on:click="closeCustomerModal()"></div>
         <div class="m-mobile-modal__panel m-mobile-modal__panel--customer relative bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-auto">
@@ -6124,6 +6125,7 @@ if (
             </div>
         </div>
     </div>
+    </template>
 
     <!-- Theme Config Modal -->
     <div x-show="showThemeModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
@@ -6782,6 +6784,7 @@ if (
         nếu shop chưa cấu hình QR), nên tổng luôn khớp tổng đơn mà không phải
         bấm máy tính.
     -->
+    <template x-if="!isMobile">
     <div x-show="showSplitPaymentModal" class="m-mobile-modal m-mobile-modal--split fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="m-mobile-modal__backdrop fixed inset-0 bg-black bg-opacity-50" x-on:click="closeSplitPaymentModal()"></div>
         <div class="m-mobile-modal__panel m-mobile-modal__panel--split relative bg-white rounded-2xl w-full max-w-4xl shadow-xl p-6"
@@ -6898,6 +6901,7 @@ if (
     <!-- z-index đặt bằng style, KHÔNG dùng class kiểu z-[60]: trang nạp
          tailwind.min.css bản build sẵn nên class giá trị tuỳ ý không tồn tại,
          lớp phủ tối bị các panel khác đè lên → modal nổi mà nền vẫn sáng. -->
+    </template>
     <div x-show="showCartVerifyModal" class="fixed inset-0 flex items-center justify-center p-4" style="z-index: 60;"
         x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeCartVerifyModal()"></div>

@@ -247,4 +247,10 @@ $tgs_mv2_theme_class = class_exists('TGS_POS_Shop_Theme')
         </template>
     <?php endforeach; ?>
 
+    <?php
+    // Hai modal này có markup riêng cho mobile, nhưng gọi trực tiếp state/hàm dùng chung.
+    TGS_POS_Mobile_V2::screen('modal-khach-hang');
+    TGS_POS_Mobile_V2::screen('modal-chia-thanh-toan');
+    ?>
+
 </div>
