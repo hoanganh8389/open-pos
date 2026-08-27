@@ -16,28 +16,32 @@
  *
  * ── DẠNG MÃ ────────────────────────────────────────────────────────────────
  *
- *     PHIẾU BÁN            PHIẾU HOÀN
- *     26003 B 00123        26003 . B 0123
- *     └─┬─┘ │ └─┬─┘        └─┬─┘ │ │ └─┬┘
- *       │   │   │            │   │ │   └── số chạy, đệm 0 cho đủ chỗ
- *       │   │   │            │   │ └────── nhóm chữ, hết số thì B→C→D…
- *       │   │   │            │   └──────── dấu chấm: dấu hiệu PHIẾU HOÀN
- *       │   │   └── số chạy  └── mã shop (wp_blogs.tgs_site_code)
- *       │   └────── nhóm chữ
- *       └────────── mã shop
+ *     PHIẾU BÁN                    PHIẾU HOÀN
+ *     26003 B 01 K 23              26003 . B 0 M 12
+ *     └─┬─┘ │ └┬┘ │ └┬┘            └─┬─┘ │ │ │ │ └┬┘
+ *       │   │  │  │  └── số          │   │ │ │ │  └── số
+ *       │   │  │  └───── chữ CHEN    │   │ │ │ └───── chữ CHEN
+ *       │   │  └──────── số          │   │ │ └─────── số
+ *       │   └─────────── chữ MỐC B   │   │ └───────── chữ MỐC B
+ *       └─────────────── mã shop     │   └─────────── dấu chấm = PHIẾU HOÀN
+ *                                    └─────────────── mã shop
  *
- * Số chữ số co giãn theo độ dài mã shop để thân mã luôn tròn 11 ký tự: shop
- * mã 5 ký tự thì phiếu bán có 5 chữ số, shop mã 6 ký tự (CNTEST) thì 4 chữ số.
- *
+ * Thân mã luôn tròn 11 ký tự: số chữ số co giãn theo độ dài mã shop.
  * Số chạy là SỐ TUẦN TỰ chứ không phải ngày giờ — xem next_sequence().
  *
- * ── CHỮ CÁI: KHÔNG DÙNG A, KHÔNG DÙNG Z ────────────────────────────────────
+ * ── BA QUY ƯỚC KHÔNG ĐƯỢC PHÁ ──────────────────────────────────────────────
  *
- *   • A dành cho dạng cũ ({mã shop}AA{5 số} — 26003AA01216). Không đụng vào A
- *     thì mã mới không bao giờ đội lốt mã cũ và ngược lại.
- *   • Z là hậu tố phiếu tách hàng khuyến mãi (TGS_POS_Order_Handler::
- *     promo_split_code_suffix). Mã sinh ở đây LUÔN kết thúc bằng chữ số nên
- *     không đời nào tự nó trông giống phiếu tách.
+ *   • Chữ MỐC luôn là B và luôn đứng ngay sau mã shop (sau dấu chấm nếu là
+ *     phiếu hoàn). Cắt tại chữ B đầu tiên là ra mã shop — plugin
+ *     tra-cuu-hoa-don-dien-tu dựa vào đúng chỗ này để biết đơn thuộc site nào
+ *     mà switch_to_blog. Đổi chữ mốc là tra cứu bill từ Zalo chết.
+ *   • Chữ CHEN nằm giữa các chữ số, không dính chữ B và không đứng cuối. Nó
+ *     vừa nhân sức chứa của mã lên 22 lần, vừa làm mã khó đụng nhau.
+ *   • Mã LUÔN kết thúc bằng chữ số, vì Z ở cuối là dấu của phiếu tách hàng
+ *     khuyến mãi (TGS_POS_Order_Handler::promo_split_code_suffix).
+ *
+ * Dạng cũ {mã shop}AA{5 số} (26003AA01216) và HD{blog_id}_{chuỗi} vẫn phải đọc
+ * được ở mọi chỗ kiểm tra — sổ còn hàng nghìn phiếu như thế.
  *
  * ── KHÔNG ĐƯỢC TRÙNG MÃ ────────────────────────────────────────────────────
  *
@@ -58,8 +62,14 @@ class TGS_POS_Sale_Code
     /** Độ dài thân mã, CHƯA kể đuôi Z. Xem khối chú thích đầu file. */
     const TOTAL_LENGTH = 11;
 
-    /** Ít nhất bấy nhiêu chữ số, kể cả khi mã shop dài bất thường. */
-    const MIN_DIGITS = 3;
+    /**
+     * Ít nhất bấy nhiêu chữ số trong phần đuôi.
+     *
+     * 2 là mức tối thiểu để còn chen được chữ vào giữa mà mã vẫn kết thúc bằng
+     * chữ số. Chỉ site fallback CNTEST (mã 6 ký tự) mới chạm mức này, và chỉ ở
+     * phiếu hoàn — shop thật mã 4–5 ký tự thì rộng hơn nhiều.
+     */
+    const MIN_DIGITS = 2;
 
     /**
      * Chữ MỐC, đứng ngay sau mã shop và LUÔN LUÔN là B.
@@ -135,7 +145,8 @@ class TGS_POS_Sale_Code
          * được. Thực tế mã shop đang là 4–6 ký tự nên nhánh này gần như không
          * chạy tới.
          */
-        $max_prefix = self::TOTAL_LENGTH - 2 - self::MIN_DIGITS; // chừa dấu chấm + chữ + số
+        // Chừa chỗ cho: dấu chấm + chữ mốc + chữ chen + MIN_DIGITS chữ số.
+        $max_prefix = self::TOTAL_LENGTH - 3 - self::MIN_DIGITS;
         if (strlen($code) > $max_prefix) {
             $code = substr($code, 0, $max_prefix);
         }
@@ -220,11 +231,13 @@ class TGS_POS_Sale_Code
          * vẫn đủ ngắn.
          */
         $digits = self::digits_for($prefix, $separator);
+        $number = substr(str_pad((string) time(), $digits, '0', STR_PAD_LEFT), -$digits);
+        $letter = self::INFIX_LETTERS[random_int(0, strlen(self::INFIX_LETTERS) - 1)];
 
         return $prefix
             . $separator
-            . self::SERIES_LETTERS[0]
-            . substr(str_pad((string) time(), $digits, '0', STR_PAD_LEFT), -$digits);
+            . self::MARKER_LETTER
+            . self::weave_letter($number, $letter);
     }
 
     /**
@@ -425,47 +438,47 @@ class TGS_POS_Sale_Code
 
         $ledger_table = self::ledger_table();
         $digits = self::digits_for($prefix, $separator);
+        $head = $prefix . $separator . self::MARKER_LETTER;
 
-        $pattern = $wpdb->esc_like($prefix . $separator) . '_' . str_repeat('_', $digits);
+        // Đuôi = chữ chen + các chữ số, nên dài hơn số chữ số đúng 1 ký tự.
+        $pattern = $wpdb->esc_like($head) . str_repeat('_', $digits + 1);
         $codes = $wpdb->get_col($wpdb->prepare(
             "SELECT local_ledger_code FROM {$ledger_table}
               WHERE local_ledger_code LIKE %s",
             $pattern
         ));
 
-        $letters = self::SERIES_LETTERS;
-        $per_series = (int) pow(10, $digits) - 1;
-        $prefix_len = strlen($prefix . $separator);
+        $letters = self::INFIX_LETTERS;
+        $per_series = (int) pow(10, $digits);
+        $head_len = strlen($head);
         $highest = 0;
 
         foreach ((array) $codes as $code) {
-            $code = strtoupper(trim((string) $code));
-            $tail = substr($code, $prefix_len);
-
-            if (!preg_match('/^([A-Z])(\d{' . $digits . '})$/', $tail, $m)) {
+            $parts = self::unweave_letter(substr(strtoupper(trim((string) $code)), $head_len));
+            if (empty($parts)) {
                 continue;
             }
 
-            $series_index = strpos($letters, $m[1]);
-            if ($series_index === false) {
+            $letter_index = strpos($letters, $parts[0]);
+            if ($letter_index === false) {
                 continue;
             }
 
-            $sequence = $series_index * $per_series + (int) $m[2];
+            $sequence = $letter_index * $per_series + (int) $parts[1] + 1;
             if ($sequence > $highest) {
                 $highest = $sequence;
             }
         }
 
         if ($separator === '') {
-            $highest = max($highest, self::highest_legacy_sale_sequence($prefix, $digits, $per_series));
+            $highest = max($highest, self::highest_legacy_sale_sequence($prefix));
         }
 
         return $highest;
     }
 
-    /** Số chạy lớn nhất của dạng cũ {mã shop}{2 chữ}{5 số}, quy về thang mới. */
-    private static function highest_legacy_sale_sequence($prefix, $digits, $per_series)
+    /** Số chạy lớn nhất của dạng cũ {mã shop}{2 chữ}{5 số}. */
+    private static function highest_legacy_sale_sequence($prefix)
     {
         global $wpdb;
 
@@ -496,10 +509,10 @@ class TGS_POS_Sale_Code
         }
 
         /*
-         * Dạng cũ đếm theo thang 5 chữ số. Site mã dài (CNTEST) chỉ còn 4 chữ
-         * số nên phải quy đổi, nếu không bộ đếm mới nhảy vọt qua nhiều nhóm chữ.
+         * Trả thẳng số cũ: build_code() tự cuộn sang chữ chen kế tiếp khi số
+         * vượt sức chứa của phần chữ số, nên không lo tràn.
          */
-        return $digits >= $legacy_digits ? $highest : min($highest, $per_series);
+        return $highest;
     }
 
     /**
@@ -516,11 +529,13 @@ class TGS_POS_Sale_Code
             return false;
         }
 
-        /*
-         * Dạng mới {mã shop}{1 chữ}{số} và dạng cũ {mã shop}{2 chữ}{5 số} cùng
-         * khớp mẫu này: phần [A-Z0-9]+ nuốt luôn chữ cái đầu của cặp AA.
-         */
-        if (preg_match('/^[A-Z0-9]+[A-Z]\d{' . self::MIN_DIGITS . ',}Z?$/', $sale_code)) {
+        // Dạng mới: {mã shop}B{số}[chữ chen]{số}
+        if (preg_match('/^[A-Z0-9]+' . self::MARKER_LETTER . '\d+(?:[A-Z]\d+)?Z?$/', $sale_code)) {
+            return true;
+        }
+
+        // Dạng cũ: {mã shop}{2 chữ}{5 số}
+        if (preg_match('/^[A-Z0-9]+[A-Z]{2}\d{5}Z?$/', $sale_code)) {
             return true;
         }
 
@@ -537,7 +552,7 @@ class TGS_POS_Sale_Code
         }
 
         return (bool) preg_match(
-            '/^[A-Z0-9]+\\' . self::RETURN_SEPARATOR . '[A-Z]\d{' . self::MIN_DIGITS . ',}Z?$/',
+            '/^[A-Z0-9]+\\' . self::RETURN_SEPARATOR . self::MARKER_LETTER . '\d+(?:[A-Z]\d+)?Z?$/',
             $return_code
         );
     }
