@@ -690,7 +690,19 @@ function initPosApp() {
         email: '',
       },
       showCustomerForm: true,
+      // Bill chính không còn dòng nào — đơn xử lý nội bộ hoàn toàn
+      nothingToSend: false,
     },
+
+    /*
+     * Modal hỏi lại trước khi chuyển một dòng qua bill khác.
+     *
+     * Để NGOÀI viettelItemReview vì cục đó bị thay nguyên mỗi lần mở đơn khác;
+     * và giao diện đọc viettelMoveConfirm.show ngay từ lúc dựng trang nên phải
+     * có sẵn ở đây, không đợi tới lúc mở màn review.
+     * Logic ở assets/js/pos-payment.js.
+     */
+    viettelMoveConfirm: { show: false, item: null, direction: '', isSaving: false, error: '' },
 
     /*
      * Kết quả tra mã số thuế. Để NGOÀI viettelItemReview vì cục đó bị thay

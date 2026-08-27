@@ -103,25 +103,25 @@ $bill_store_config = [
         class="tax-summary">
         <template x-if="true">
             <div class="tax-summary__row">
+                <!--
+                    ĐÚNG BA TRẠNG THÁI, KHÔNG THÊM.
+
+                    Chứng từ không phải gửi (đơn mã Z, hoàn hàng của bill Z) đã
+                    bị loại khỏi danh sách ngay từ máy chủ — thêm một chip
+                    "không cần gửi" nữa chỉ khiến quầy phải đọc rồi bỏ qua.
+                    Xem tgs_pos/docs/bill-z-va-hang-tang.md
+                -->
                 <span class="tax-summary__chip tax-summary__chip--ok">
                     <b x-text="getTaxSummary().thanhCong"></b> đã gửi thành công
                 </span>
                 <span class="tax-summary__chip tax-summary__chip--todo"
-                    title="Phiếu bán chưa gửi lên cơ quan thuế — quầy bấm Gửi lại được">
-                    <b x-text="getTaxSummary().banChuaGui"></b> phiếu bán chưa gửi
+                    title="Chưa gửi lên cơ quan thuế — quầy bấm Gửi lại được. Gồm cả phiếu điều chỉnh đang chờ.">
+                    <b x-text="getTaxSummary().chuaGui"></b> chưa gửi
                 </span>
                 <span class="tax-summary__chip tax-summary__chip--err"
-                    x-show="getTaxSummary().banLoi > 0"
+                    x-show="getTaxSummary().thatBai > 0"
                     title="Gửi hỏng, cần kiểm tra rồi gửi lại">
-                    <b x-text="getTaxSummary().banLoi"></b> phiếu bán lỗi
-                </span>
-                <span class="tax-summary__chip tax-summary__chip--wait"
-                    title="Điều chỉnh giảm chưa gửi được — thường phải chờ hoá đơn gốc">
-                    <b x-text="getTaxSummary().dieuChinhChuaXong"></b> điều chỉnh chưa xong
-                </span>
-                <span class="tax-summary__chip"
-                    title="Đơn mã Z và phần hàng trả vốn không khai thuế — không phải làm gì">
-                    <b x-text="getTaxSummary().khongCanGui"></b> không cần gửi
+                    <b x-text="getTaxSummary().thatBai"></b> gửi thất bại
                 </span>
             </div>
         </template>
@@ -174,6 +174,17 @@ $bill_store_config = [
                 :class="getStateClass(item.invoice_state)"
                 x-text="getStateLabel(item.invoice_state)"></span>
         </td>
+        <!--
+            GHI CHÚ — chỗ nói QUAN HỆ GIỮA CÁC CHỨNG TỪ.
+
+            Mã phiếu tự nó không cho biết gì: nhìn PHH-85075817 hay 26003.B0M12
+            thì không biết nó điều chỉnh cho đơn nào, mà đó lại là câu kế toán
+            hỏi đầu tiên khi đối chiếu. Cột này trả lời sẵn, khỏi mở từng phiếu.
+        -->
+        <td class="px-2 py-1 text-xs" :title="getRowNote(item)">
+            <span x-show="getRowNote(item)" class="text-slate-600" x-text="getRowNote(item)"></span>
+            <span x-show="!getRowNote(item)" class="text-slate-400">-</span>
+        </td>
         <td class="px-2 py-1 text-xs">
             <span x-show="item.document_type !== 'return_adjustment' && Number(item.contains_under24_main_item) === 1"
                 class="pos-viettel-textmark font-semibold text-amber-700">Có SP dưới 24 tháng</span>
@@ -196,6 +207,7 @@ HTML;
     <col style="width: 140px;">
     <col style="width: 150px;">
     <col style="width: 110px;">
+    <col style="width: 200px;">
     <col style="width: 150px;">
     <col style="width: 220px;">
 </colgroup>
@@ -209,7 +221,7 @@ HTML;
         // Đổi schema = bỏ bề ngang cột đã lưu của bố cục cũ (xem storageKey()
         // trong pos-smart-grid.js). Không đổi thì máy nào từng mở trang này
         // vẫn giữ cột Thao tác hẹp và bị cắt nút.
-        'smart_grid_schema' => '2',
+        'smart_grid_schema' => '3',
         'excel_tools' => false,
         'excel_filename' => 'danh-sach-gui-thue',
         // Dưới 700px bày thành thẻ. Bảng này cần thêm mấy luật gỡ ở cuối file
@@ -223,6 +235,7 @@ HTML;
             ['label' => 'Mã chứng từ', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Thời gian', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Trạng thái', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'Ghi chú', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Nhóm tuổi sữa', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Lỗi', 'th_class' => 'pos-viettel-th'],
         ],
@@ -236,6 +249,53 @@ HTML;
         x-on:keydown.window.enter="handleItemReviewEnter($event)" tabindex="-1">
         <!-- Overlay -->
         <div class="absolute inset-0 bg-black bg-opacity-70" style="z-index:-1;"></div>
+
+        <!-- HỎI LẠI TRƯỚC KHI CHUYỂN MỘT DÒNG QUA BILL KHÁC -->
+        <div x-show="moveConfirm.show" x-cloak class="absolute inset-0 flex items-center justify-center px-4"
+            style="z-index:20;">
+            <div class="absolute inset-0" style="background:rgba(15,23,42,0.62);"
+                x-on:click="cancelMoveReviewLine()"></div>
+            <div class="relative w-full max-w-md rounded-2xl bg-white overflow-hidden"
+                style="box-shadow:0 25px 60px -12px rgba(0,0,0,0.55);">
+                <div class="px-5 py-3 border-b"
+                    :class="moveConfirm.direction === 'to_promo' ? 'bg-purple-50 border-purple-200' : 'bg-blue-50 border-blue-200'">
+                    <p class="text-base font-bold"
+                        :class="moveConfirm.direction === 'to_promo' ? 'text-purple-900' : 'text-blue-900'"
+                        x-text="moveConfirm.direction === 'to_promo' ? 'Bỏ gửi thuế sản phẩm này?' : 'Đưa sản phẩm này lên bill chính?'"></p>
+                </div>
+                <div class="px-5 py-4 space-y-3">
+                    <div class="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
+                        <p class="text-sm font-semibold text-gray-800"
+                            x-text="moveConfirm.item?.name || ('Item #' + (moveConfirm.item?.item_id || ''))"></p>
+                        <p class="text-xs text-gray-500 font-mono"
+                            x-text="(moveConfirm.item?.sku || '') + ' · SL ' + (window.tgsFmtNum ? window.tgsFmtNum(moveConfirm.item?.quantity || 0) : (moveConfirm.item?.quantity || 0))"></p>
+                    </div>
+                    <p class="text-sm text-gray-700" x-show="moveConfirm.direction === 'to_promo'">
+                        Dòng này sẽ <strong>rời khỏi bill chính</strong> và chuyển sang <strong>bill Z</strong>
+                        để xử lý nội bộ — không khai lên cơ quan thuế.
+                    </p>
+                    <p class="text-sm text-gray-700" x-show="moveConfirm.direction === 'to_main'">
+                        Dòng này sẽ quay lại <strong>bill chính</strong> và <strong>được khai lên hoá đơn thuế</strong>.
+                    </p>
+                    <p class="text-xs text-gray-500">
+                        Bấm xác nhận là hệ thống chuyển ngay trong sổ, không phải chờ tới lúc gửi thuế.
+                    </p>
+                    <p x-show="moveConfirm.error" x-cloak
+                        class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"
+                        x-text="moveConfirm.error"></p>
+                </div>
+                <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 flex items-center justify-end gap-2">
+                    <button type="button" x-on:click="cancelMoveReviewLine()" :disabled="moveConfirm.isSaving"
+                        class="px-4 py-2 rounded-xl border border-gray-300 bg-white text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50">
+                        Huỷ
+                    </button>
+                    <button type="button" x-on:click="confirmMoveReviewLine()" :disabled="moveConfirm.isSaving"
+                        class="px-4 py-2 rounded-xl text-sm font-bold text-white disabled:opacity-60"
+                        :class="moveConfirm.direction === 'to_promo' ? 'bg-purple-600 hover:bg-purple-700' : 'bg-blue-600 hover:bg-blue-700'"
+                        x-text="moveConfirm.isSaving ? 'Đang chuyển…' : (moveConfirm.direction === 'to_promo' ? 'Chuyển sang bill Z' : 'Đưa lên bill chính')"></button>
+                </div>
+            </div>
+        </div>
 
         <!-- Full-height shell -->
         <div class="relative flex flex-col h-full">
@@ -479,8 +539,8 @@ HTML;
                             </div>
                             <div class="divide-y divide-gray-100">
                                 <template x-for="it in (itemReview.taxBillItems || [])" :key="'tax_' + it.item_id">
-                                    <button type="button" x-on:click="toggleReviewTaxLine(it)"
-                                        :title="canToggleReviewTaxLine(it) ? 'Bấm để bỏ dòng này khỏi hoá đơn thuế' : getReviewLineLockNote(it)"
+                                    <button type="button" x-on:click="askMoveReviewLine(it, 'to_promo')"
+                                        :title="canToggleReviewTaxLine(it) ? 'Bấm để chuyển dòng này sang bill Z (xử lý nội bộ)' : getReviewLineLockNote(it)"
                                         class="w-full text-left px-3 py-2 hover:bg-blue-50/60 flex items-start gap-2">
                                         <!-- Dấu theo TRẠNG THÁI: ✓ có khai thuế · ✗ không khai.
                                              Ổ khoá tách riêng cho biết dòng nào bấm đổi được. -->
@@ -499,8 +559,11 @@ HTML;
                                             class="flex-shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-100 border border-emerald-300 rounded px-1.5 py-0.5">TẶNG 0đ</span>
                                     </button>
                                 </template>
-                                <p x-show="getReviewTaxBillCount() === 0" class="px-3 py-3 text-sm text-gray-400 italic">
-                                    Không có dòng nào lên hoá đơn thuế.</p>
+                                <div x-show="getReviewTaxBillCount() === 0" class="px-3 py-4 text-center">
+                                    <p class="text-sm font-semibold text-gray-700">Không có dòng nào phải gửi thuế</p>
+                                    <p class="text-xs text-gray-500 mt-1">Cả đơn nằm ở bill Z, xử lý nội bộ.
+                                        Bill chính vẫn được lưu trong sổ.</p>
+                                </div>
                             </div>
                         </div>
 
@@ -521,12 +584,17 @@ HTML;
                             </div>
                             <div class="divide-y divide-gray-100">
                                 <template x-for="it in (itemReview.promoBillItems || [])" :key="'promo_' + it.item_id">
-                                    <button type="button" x-on:click="toggleReviewTaxLine(it)"
-                                        :title="canToggleReviewTaxLine(it) ? 'Bấm để đưa dòng này trở lại hoá đơn thuế' : getReviewLineLockNote(it)"
-                                        class="w-full text-left px-3 py-2 hover:bg-purple-50/60 flex items-start gap-2">
+                                    <!-- Nền tím nhạt = hệ thống tự tách (khoá cứng).
+                                         Nền trắng = nhân viên tự chuyển, đưa lại được. -->
+                                    <button type="button" x-on:click="askMoveReviewLine(it, 'to_main')"
+                                        :title="reviewLineIsAutoSplit(it) ? getReviewLineLockNote(it) : 'Bấm để đưa dòng này trở lại bill chính'"
+                                        class="w-full text-left px-3 py-2 flex items-start gap-2"
+                                        :class="reviewLineIsAutoSplit(it) ? 'bg-purple-50 hover:bg-purple-100' : 'bg-white hover:bg-gray-50'">
                                         <span class="flex-shrink-0 mt-0.5 text-base font-bold leading-none text-rose-500">✗</span>
-                                        <span x-show="!canToggleReviewTaxLine(it)"
+                                        <span x-show="reviewLineIsAutoSplit(it)"
                                             class="flex-shrink-0 mt-0.5 text-[11px] leading-none text-gray-400">🔒</span>
+                                        <span x-show="!reviewLineIsAutoSplit(it)"
+                                            class="flex-shrink-0 mt-0.5 text-[11px] leading-none text-slate-400">↩</span>
                                         <span class="min-w-0 flex-1">
                                             <span class="block text-sm text-gray-800 truncate"
                                                 x-text="it.name || ('Item #' + it.item_id)"></span>
@@ -537,11 +605,16 @@ HTML;
                                              hay quà sữa <24m nằm ở bill chính, không dính nhãn này. -->
                                         <span x-show="it.lockReason === 'z' && !it.from_split_ticket && getReviewTaxSendCount() > 0"
                                             class="flex-shrink-0 text-[10px] font-bold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5">CHƯA TÁCH</span>
+                                        <span x-show="!reviewLineIsAutoSplit(it)"
+                                            class="flex-shrink-0 text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-300 rounded px-1.5 py-0.5">NV CHUYỂN</span>
                                     </button>
                                 </template>
                             </div>
                             <p class="px-3 py-2 text-xs text-purple-700 bg-purple-50/60 border-t border-purple-200">
                                 Phiếu này vẫn in bill cho khách và vẫn nằm trong sổ, chỉ không kèm lên hoá đơn thuế.
+                                Dòng <strong>nền tím</strong> là hàng mã Z hệ thống tự tách —
+                                <strong>không đưa lại bill chính được</strong>. Dòng <strong>NV CHUYỂN</strong>
+                                thì bấm vào là đưa lại được.
                             </p>
                         </div>
 
