@@ -5466,15 +5466,7 @@ class TGS_POS_Ajax_Order
         if ($cashier_name === '') {
             $cashier_name = sanitize_text_field($row['cashier_user_login'] ?? '');
         }
-        $raw_order_note = trim((string) ($row['local_ledger_note'] ?? ''));
-        $order_note = '';
-        if ($raw_order_note !== '') {
-            if (preg_match('/\|\s*Ghi chú:\s*(.+)$/u', $raw_order_note, $matches)) {
-                $order_note = trim((string) ($matches[1] ?? ''));
-            } elseif (strpos($raw_order_note, 'Đơn POS ') !== 0) {
-                $order_note = $raw_order_note;
-            }
-        }
+        $order_note = self::extract_order_note($row['local_ledger_note'] ?? '');
 
         $gift_item_count = intval($row['gift_item_count'] ?? 0);
         $has_gifts = $gift_item_count > 0 || !empty($selected_rewards) || !empty($issued_vouchers);
@@ -6800,10 +6792,11 @@ class TGS_POS_Ajax_Order
     }
 
     /**
-     * Tách ghi chú của NVBH ra khỏi local_ledger_note.
+     * Lấy ghi chú NVBH từ local_ledger_note.
      *
-     * local_ledger_note được lưu dạng "Đơn POS {mã} | Ghi chú: {ghi chú}"
-     * (xem TGS_POS_Order_Handler::create_sale_ledger).
+     * Phiếu MỚI: local_ledger_note CHÍNH LÀ ghi chú (không bọc gì).
+     * Phiếu CŨ: "Đơn POS {mã} | Ghi chú: {ghi chú}" — bóc lấy phần sau; nếu chỉ
+     * có "Đơn POS {mã}" (chưa từng có ghi chú) thì trả rỗng.
      */
     private static function extract_order_note($raw_ledger_note)
     {
@@ -6812,43 +6805,31 @@ class TGS_POS_Ajax_Order
             return '';
         }
 
+        // Phiếu CŨ có ghi chú
         if (preg_match('/\|\s*Ghi chú:\s*(.+)$/us', $raw, $matches)) {
             return trim((string) ($matches[1] ?? ''));
         }
 
-        // Phiếu cũ không có tiền tố "Đơn POS" thì cả chuỗi chính là ghi chú.
-        if (strpos($raw, 'Đơn POS ') !== 0) {
-            return $raw;
+        // Phiếu CŨ chỉ có tiêu đề "Đơn POS ..." — coi như chưa có ghi chú
+        if (strpos($raw, 'Đơn POS ') === 0) {
+            return '';
         }
 
-        return '';
+        // Phiếu MỚI: cả chuỗi là ghi chú
+        return $raw;
     }
 
     /**
-     * Ghép lại local_ledger_note, giữ nguyên phần tiêu đề "Đơn POS {mã}"
-     * và chỉ thay phần "| Ghi chú: ...".
+     * Dựng local_ledger_note khi sửa ghi chú: LƯU THẲNG chữ NVBH nhập, không
+     * bọc "Đơn POS {mã}" nữa (mã đơn đã có ở local_ledger_code).
+     *
+     * $raw_ledger_note / $sale_code giữ trong chữ ký cho tương thích, không dùng.
+     * Sửa ghi chú của phiếu CŨ là dịp để dọn luôn về khuôn mới.
      */
     private static function build_ledger_note($raw_ledger_note, $sale_code, $order_note)
     {
-        $raw = trim((string) $raw_ledger_note);
-        $order_note = trim((string) $order_note);
-        $prefix = '';
-
-        if ($raw !== '') {
-            if (preg_match('/^(.*?)\s*\|\s*Ghi chú:/us', $raw, $matches)) {
-                $prefix = trim((string) ($matches[1] ?? ''));
-            } elseif (strpos($raw, 'Đơn POS ') === 0) {
-                // Chưa từng có ghi chú: cả chuỗi là phần tiêu đề.
-                $prefix = $raw;
-            }
-        }
-
-        if ($prefix === '') {
-            $sale_code = trim((string) $sale_code);
-            $prefix = $sale_code !== '' ? 'Đơn POS ' . $sale_code : 'Đơn POS';
-        }
-
-        return $order_note !== '' ? $prefix . ' | Ghi chú: ' . $order_note : $prefix;
+        unset($raw_ledger_note, $sale_code);
+        return trim((string) $order_note);
     }
 
     /**
@@ -8114,15 +8095,7 @@ class TGS_POS_Ajax_Order
                 }
             }
 
-            $order_note = '';
-            $raw_order_note = trim((string) ($order['local_ledger_note'] ?? ''));
-            if ($raw_order_note !== '') {
-                if (preg_match('/\|\s*Ghi chú:\s*(.+)$/u', $raw_order_note, $matches)) {
-                    $order_note = trim((string) ($matches[1] ?? ''));
-                } elseif (strpos($raw_order_note, 'Đơn POS ') !== 0) {
-                    $order_note = $raw_order_note;
-                }
-            }
+            $order_note = self::extract_order_note($order['local_ledger_note'] ?? '');
 
             $data[] = [
                 'id' => intval($order['local_ledger_id']),

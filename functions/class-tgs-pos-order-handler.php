@@ -913,12 +913,19 @@ class TGS_POS_Order_Handler
         $note_prefix = trim((string) ($options['note_prefix'] ?? ''));
         $parent_ledger_id = intval($options['parent_ledger_id'] ?? 0);
 
-        // Phiếu tách mở đầu ghi chú bằng "Phiếu gốc: …" nên nhìn sổ là biết ngay
-        $ledger_note = $note_prefix !== ''
-            ? $note_prefix . ' | Đơn POS ' . $sale_code
-            : 'Đơn POS ' . $sale_code;
-        if ($normalized_order_note !== '') {
-            $ledger_note .= ' | Ghi chú: ' . $normalized_order_note;
+        /*
+         * local_ledger_note = ĐÚNG chữ NVBH gõ, không bọc "Đơn POS <mã>" /
+         * "| Ghi chú:" nữa — mã phiếu đã có ở local_ledger_code, bọc thêm chỉ
+         * khiến mọi chỗ hiển thị / sửa phải parse. Rỗng ⇒ để trống.
+         *
+         * Phiếu tách mã Z vẫn giữ dòng mô tả "Phiếu tách... Phiếu gốc: ..." làm
+         * phần đầu (thông tin thật, nhìn sổ là biết), nối ghi chú NVBH sau đó.
+         */
+        $ledger_note = $normalized_order_note;
+        if ($note_prefix !== '') {
+            $ledger_note = $normalized_order_note !== ''
+                ? $note_prefix . ' | ' . $normalized_order_note
+                : $note_prefix;
         }
 
         // Lấy thông tin khách hàng để tạo person_meta
