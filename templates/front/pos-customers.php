@@ -500,7 +500,8 @@ async function openCustomerOrderDetail(orderId) {
     updateCustomerOrderActions();
 
     try {
-        let detail = customerOrderDetailCache[orderId];
+        // Luôn tải mới: bill có thể vừa bị sửa dòng hàng ở màn báo cáo VAT (bc-tk).
+        let detail = null;
         if (!detail) {
             const fd = new FormData();
             fd.append('action', 'tgs_pos_get_order_detail');

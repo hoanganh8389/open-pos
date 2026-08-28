@@ -1127,7 +1127,9 @@ function viewOrderDetail(orderId) {
     document.getElementById('order-detail-loading').classList.remove('hidden');
     document.getElementById('order-detail-body').classList.add('hidden');
 
-    fetchOrderDetailData(orderId).then((detail) => {
+    // Luôn tải mới: bill có thể vừa bị sửa ở màn khác (báo cáo VAT của bc-tk
+    // can thiệp thẳng dòng hàng), cache cũ sẽ hiện số liệu sai.
+    fetchOrderDetailData(orderId, true).then((detail) => {
         const summary = orders.find((order) => Number(order.id || 0) === Number(orderId)) || {};
         currentOrderDetail = {
             ...detail,

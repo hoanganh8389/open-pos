@@ -190,8 +190,8 @@
         }
     }
 
-    function fetchOrderDetail(orderId) {
-        if (detailCache[orderId]) return Promise.resolve(detailCache[orderId]);
+    function fetchOrderDetail(orderId, forceReload) {
+        if (!forceReload && detailCache[orderId]) return Promise.resolve(detailCache[orderId]);
 
         var data = new FormData();
         data.append('action', 'tgs_pos_get_order_detail');
@@ -222,7 +222,8 @@
         detailBody.classList.add('hidden');
         detailBody.innerHTML = '';
 
-        fetchOrderDetail(orderId).then(function (detail) {
+        // Luôn tải mới: bill có thể vừa bị sửa dòng hàng ở màn báo cáo VAT (bc-tk).
+        fetchOrderDetail(orderId, true).then(function (detail) {
             if (!window.TGSReceiptTemplate || typeof window.TGSReceiptTemplate.generate !== 'function') {
                 throw new Error('Không tải được mẫu phiếu bán hàng.');
             }
