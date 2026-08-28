@@ -14,16 +14,16 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
 ?>
 
-<div class="flex-1 overflow-y-auto p-6">
-    <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-3">
-            <h1 class="text-xl font-bold pos-accent mb-0">Tạo phiếu đề nghị điều chuyển</h1>
+<div class="pos-page-shell flex-1 overflow-y-auto p-6">
+    <div class="pos-page-topbar">
+        <div class="pos-page-title-wrap">
+            <h1 class="pos-page-title">Tạo phiếu đề nghị điều chuyển</h1>
         </div>
-        <a href="<?php echo esc_url(home_url('pos-transfer-request')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Danh sách phiếu</a>
+        <div class="pos-page-topbar-actions"><a href="<?php echo esc_url(home_url('pos-transfer-request')); ?>" class="pos-btn pos-btn-secondary">← Danh sách phiếu</a></div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
-        <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <div class="pos-page-card lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-4">
             <h2 class="text-sm font-semibold text-gray-700 mb-3">Thông tin phiếu</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
@@ -47,7 +47,7 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
             </div>
         </div>
 
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <div class="pos-page-card bg-white rounded-xl shadow-sm border border-gray-200 p-4">
             <h2 class="text-sm font-semibold text-gray-700 mb-3">Tìm sản phẩm</h2>
             <div class="relative">
                 <input id="poa-search" type="text" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
@@ -58,7 +58,7 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
         </div>
     </div>
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+    <div class="pos-page-card bg-white rounded-xl shadow-sm border border-gray-200 p-4">
         <div class="overflow-x-auto pos-table-scroll-frame">
             <table class="min-w-full text-sm pos-table-sticky-head" data-smart-grid-filters="false" data-smart-grid-sort="false">
                 <thead>

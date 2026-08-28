@@ -14,10 +14,10 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
 <!-- pb-10: chừa khoảng thở dưới cùng. Hộp thoại chiếm trọn màn hình nên
      phân trang nằm sát mép dưới, nhìn như bị cắt mất. -->
-<div class="flex-1 overflow-y-auto p-6 pb-10">
-    <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-3">
-            <h1 class="text-xl font-bold pos-accent mb-0">Lịch sử đơn hàng</h1>
+<div class="pos-page-shell flex-1 overflow-y-auto p-6 pb-10">
+    <div class="pos-page-topbar">
+        <div class="pos-page-title-wrap">
+            <h1 class="pos-page-title">Lịch sử đơn hàng</h1>
         </div>
     </div>
 
@@ -30,7 +30,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
     ]);
     ?>
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+    <div class="pos-page-card bg-white rounded-xl shadow-sm border border-gray-200 p-4">
         <div class="overflow-x-auto pos-table-scroll-frame">
             <?php
             /*

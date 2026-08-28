@@ -61,9 +61,9 @@ $my_events = (int) $sum['total']['events'];
 $tong_shop = max(1, (int) $board['shop_count']);
 ?>
 
-<div class="flex-1 overflow-y-auto p-6">
-    <div class="flex items-center justify-between mb-4">
-        <h1 class="text-xl font-bold pos-accent mb-0">Nhật ký hoạt động</h1>
+<div class="pos-page-shell flex-1 overflow-y-auto p-6">
+    <div class="pos-page-topbar">
+        <div class="pos-page-title-wrap"><h1 class="pos-page-title">Nhật ký hoạt động</h1></div>
     </div>
 
     <!--
@@ -92,25 +92,25 @@ $tong_shop = max(1, (int) $board['shop_count']);
      * có hai bộ chọn ngày, và người dùng không đoán được cái nào ăn.
      */
     ?>
-    <form method="get" class="flex flex-wrap items-end gap-3 mb-5">
+    <form method="get" class="pos-page-card pos-filter-panel pos-filter-grid mb-5">
         <div>
             <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Từ ngày</label>
             <?php // Chặn ngay ở ô nhập: chọn trước mốc thì kết quả trống, shop tưởng lỗi ?>
             <input type="date" name="from" value="<?php echo esc_attr($f_from); ?>"
                 min="<?php echo esc_attr(TGS_POS_Activity_Stats::LOG_START); ?>"
                 max="<?php echo esc_attr(current_time('Y-m-d')); ?>"
-                class="border border-gray-300 rounded-lg px-3 h-10 text-sm">
+                class="pos-filter-input">
         </div>
         <div>
             <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Đến ngày</label>
             <input type="date" name="to" value="<?php echo esc_attr($f_to); ?>"
                 min="<?php echo esc_attr(TGS_POS_Activity_Stats::LOG_START); ?>"
                 max="<?php echo esc_attr(current_time('Y-m-d')); ?>"
-                class="border border-gray-300 rounded-lg px-3 h-10 text-sm">
+                class="pos-filter-input">
         </div>
         <div>
             <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Loại thao tác</label>
-            <select name="act" class="border border-gray-300 rounded-lg px-3 h-10 text-sm bg-white">
+            <select name="act" class="pos-filter-input">
                 <option value="">Tất cả</option>
                 <?php foreach ($labels as $key => $label) : ?>
                     <option value="<?php echo esc_attr($key); ?>" <?php selected($f_action, $key); ?>>
@@ -119,7 +119,7 @@ $tong_shop = max(1, (int) $board['shop_count']);
                 <?php endforeach; ?>
             </select>
         </div>
-        <button type="submit" class="h-10 px-5 rounded-lg bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700">
+        <button type="submit" class="pos-btn pos-btn-primary">
             Xem
         </button>
     </form>

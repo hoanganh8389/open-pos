@@ -5668,7 +5668,7 @@ if (
         }
         ?>
 
-        <div id="pos-compact-page-modal" class="fixed inset-0 items-center justify-center pos-compact-page-modal"
+        <div id="pos-compact-page-modal" class="fixed inset-0 items-center justify-center pos-compact-page-modal pos-compact-page-modal--responsive"
             style="display:none;">
             <div class="fixed inset-0" style="background: rgba(2, 6, 23, 0.38);" data-compact-page-close="1">
             </div>
@@ -5696,7 +5696,7 @@ if (
                                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M19 12H5M11 18l-6-6 6-6" />
                             </svg>
-                            Quay lại bán hàng
+                            <span class="pos-compact-page-modal__close-label">Quay lại bán hàng</span>
                         </button>
                     </div>
                 </div>
@@ -9322,6 +9322,8 @@ if (
 
     <!-- ZXing Library (Industry Standard for JS Scanning) -->
     <script src="https://unpkg.com/@zxing/library@0.21.3"></script>
+    <!-- ZXing-C++ WebAssembly reader: used only by the iOS scanner path -->
+    <script src="https://cdn.jsdelivr.net/npm/zxing-wasm@3.0.2/dist/iife/reader/index.js"></script>
     <!-- TGS Custom Barcode Scanner -->
     <script src="<?php echo content_url(); ?>/plugins/tgs_pos/assets/js/tgs-barcode-scanner.js"></script>
 

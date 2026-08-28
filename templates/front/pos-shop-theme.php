@@ -40,14 +40,16 @@ $default_key = class_exists('TGS_POS_Shop_Theme') ? TGS_POS_Shop_Theme::DEFAULT_
 tgs_pos_layout_header('Giao diện bán hàng', 'shop_theme');
 ?>
 
-<div class="flex-1 overflow-y-auto p-6 pb-10">
-    <div class="flex items-center justify-between mb-1">
-        <h1 class="text-xl font-bold pos-accent mb-0">Giao diện bán hàng</h1>
+<div class="pos-page-shell flex-1 overflow-y-auto p-6 pb-10">
+    <div class="pos-page-topbar">
+        <div class="pos-page-title-wrap"><h1 class="pos-page-title">Giao diện bán hàng</h1></div>
+        <div class="pos-page-topbar-actions">
         <button type="button" id="shop-theme-reset"
-            class="pos-btn pos-btn-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+            class="pos-btn pos-btn-sm pos-btn-secondary"
             <?php echo $active_key === $default_key ? 'disabled' : ''; ?>>
             Quay lại mặc định
         </button>
+        </div>
     </div>
     <p class="text-sm text-gray-500 mb-2">
         Chỉ đổi nền và màu của màn bán hàng. Cách bán, tính tiền và tồn kho không đổi.

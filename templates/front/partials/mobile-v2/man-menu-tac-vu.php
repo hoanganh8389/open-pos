@@ -25,7 +25,16 @@ $tgs_mv2_name   = $tgs_mv2_user ? ($tgs_mv2_user->display_name ?: $tgs_mv2_user-
  * trang để mở, nó là màn gốc — bấm vào mà nó nạp lại cả trang POS trong một
  * hộp thoại thì thành POS lồng trong POS.
  */
-$tgs_mv2_skip = ['pos'];
+$tgs_mv2_skip = [
+    'pos',
+    // Các mục cấu hình/vận hành này chỉ cần trên máy bàn. Giữ nguyên trong
+    // nguồn menu chung để sidebar desktop và đường dẫn trực tiếp không đổi.
+    'expiring',
+    'qr_config',
+    'shop_theme',
+    'touch_mode',
+    'settings',
+];
 ?>
 <?php tgs_mv2_head('Chức năng', ['back' => "mobileGo('tong_quan')"]); ?>
 

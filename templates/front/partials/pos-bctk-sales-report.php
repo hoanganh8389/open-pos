@@ -73,17 +73,17 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header($config['title'], $report_type);
 ?>
 <style>#pos-bctk-search-btn { display: none !important; }</style>
-<main class="pos-bctk-report flex-1 overflow-y-auto p-2 md:p-3" data-report-type="<?php echo esc_attr($report_type); ?>">
-    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h1 class="text-xl font-bold text-slate-900"><?php echo esc_html($config['title']); ?></h1>
-        <div class="flex items-center gap-2">
+<main class="pos-page-shell pos-bctk-report flex-1 overflow-y-auto p-2 md:p-3" data-report-type="<?php echo esc_attr($report_type); ?>">
+    <div class="pos-page-topbar">
+        <div class="pos-page-title-wrap"><h1 class="pos-page-title"><?php echo esc_html($config['title']); ?></h1></div>
+        <div class="pos-page-topbar-actions">
             <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-bctk-table" data-export-filename="<?php echo esc_attr($report_type); ?>">
                 <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
             </div>
-            <button id="pos-bctk-refresh" type="button" class="pos-btn pos-btn-sm border border-blue-600 bg-white text-blue-600 hover:bg-blue-50">Làm mới</button>
+            <button id="pos-bctk-refresh" type="button" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
         </div>
     </div>
-    <section class="pos-page-card pos-report-filter-card" data-pos-date-filter-card="1" data-start-id="pos-bctk-from" data-end-id="pos-bctk-to" data-reset-id="pos-bctk-reset">
+    <section class="pos-page-card pos-filter-panel pos-report-filter-card" data-pos-date-filter-card="1" data-start-id="pos-bctk-from" data-end-id="pos-bctk-to" data-reset-id="pos-bctk-reset">
         <div class="pos-filter-grid<?php echo !empty($config['kind']) ? ' has-extra' : ''; ?>">
             <label class="pos-filter-label">
                 <span class="pos-filter-label-text">Từ ngày</span>

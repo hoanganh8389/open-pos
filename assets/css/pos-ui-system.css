@@ -38,13 +38,33 @@ body.pos-ui-v2 main[class*="pos-"] {
   padding: 8px 10px;
 }
 
+body.pos-ui-v2 .pos-page-shell {
+  min-height: 100%;
+}
+
 body.pos-ui-v2 .pos-page-topbar,
 body.pos-ui-v2 .pos-standard-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   min-height: 52px;
   margin: -8px -10px 8px;
   padding: 7px 10px;
   border-bottom: 1px solid var(--pos-ui-border);
   background: var(--pos-ui-surface-soft);
+}
+
+body.pos-ui-v2 .pos-page-topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+body.pos-ui-v2 .pos-page-topbar-actions:empty {
+  display: none;
 }
 
 body.pos-ui-v2 .pos-page-title,
@@ -63,6 +83,17 @@ body.pos-ui-v2 main > section {
   border-radius: var(--pos-ui-radius);
   background: var(--pos-ui-surface);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+body.pos-ui-v2 .pos-page-card {
+  padding: 10px;
+}
+
+body.pos-ui-v2 .pos-page-shell > .bg-white.rounded-xl,
+body.pos-ui-v2 .pos-page-shell > form.bg-white.rounded-xl {
+  border: 1px solid var(--pos-ui-border) !important;
+  border-radius: var(--pos-ui-radius) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
 }
 
 body.pos-ui-v2 .pos-btn {
@@ -145,6 +176,90 @@ body.pos-ui-v2 .pos-control {
 
 body.pos-ui-v2 textarea.pos-control {
   min-height: 72px;
+}
+
+body.pos-ui-v2 .pos-page-card :where(input[type="text"], input[type="search"], input[type="date"], input[type="email"], input[type="number"], input[type="tel"], select, textarea):not(.pos-control):not(.pos-filter-input):not(.pos-column-filter):not(.column-filter) {
+  min-height: var(--pos-ui-control-height);
+  border-color: var(--pos-ui-border) !important;
+  border-radius: 8px !important;
+  background: #fff;
+}
+
+body.pos-ui-v2 .pos-page-card > :is(h2, h3),
+body.pos-ui-v2 .pos-section-head :is(h2, h3, h4, h5) {
+  color: var(--pos-ui-text);
+  font-weight: 700;
+}
+
+body.pos-ui-v2 .pos-page-card + .pos-page-card {
+  margin-top: 8px;
+}
+
+/* Compatibility surface for legacy functional dialogs. The business markup
+   stays intact while every page gets the same radius, border and action bar. */
+body.pos-ui-v2 [id$="-modal"] > .relative.bg-white,
+body.pos-ui-v2 [id$="Modal"] > .relative.bg-white,
+body.pos-ui-v2 [role="dialog"].bg-white {
+  border: 1px solid var(--pos-ui-border) !important;
+  border-radius: 12px !important;
+  background: var(--pos-ui-surface) !important;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.2) !important;
+}
+
+body.pos-ui-v2 [id$="-modal"] > .relative.bg-white > :first-child,
+body.pos-ui-v2 [id$="Modal"] > .relative.bg-white > :first-child {
+  border-color: var(--pos-ui-border) !important;
+}
+
+body.pos-ui-v2 [id$="-modal"] .pos-modal-actions,
+body.pos-ui-v2 [id$="Modal"] .pos-modal-actions {
+  border-top: 1px solid var(--pos-ui-border);
+  background: var(--pos-ui-surface-soft);
+}
+
+body.pos-ui-v2 :is(.tgs-detail-modal-card, .lookup-detail-modal__panel, .quy-modal > .bg-white, .shop-theme-confirm__box) {
+  border: 1px solid var(--pos-ui-border) !important;
+  border-radius: 12px !important;
+  background: var(--pos-ui-surface) !important;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.2) !important;
+}
+
+/* Page-specific widgets keep their information architecture, but inherit one
+   surface language instead of introducing another theme per function. */
+body.pos-ui-v2 :is(.dashboard-card, .training-sidebar, .training-content, .lesson-card, .quy-card, .lookup-profile) {
+  border: 1px solid var(--pos-ui-border) !important;
+  border-radius: var(--pos-ui-radius) !important;
+  background: var(--pos-ui-surface) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+}
+
+body.pos-ui-v2 .training-sidebar-header {
+  border-bottom: 1px solid var(--pos-ui-border);
+  border-radius: var(--pos-ui-radius) var(--pos-ui-radius) 0 0;
+  color: var(--pos-ui-text);
+  background: var(--pos-ui-surface-soft) !important;
+}
+
+body.pos-ui-v2 .training-tab-item .tab-trigger.active {
+  border-left-color: var(--pos-ui-primary);
+  color: var(--pos-ui-primary);
+  background: #eff6ff;
+}
+
+body.pos-ui-v2 .training-tab-item .tab-trigger.active .tab-icon,
+body.pos-ui-v2 .lesson-number {
+  color: #fff;
+  background: var(--pos-ui-primary) !important;
+}
+
+body.pos-ui-v2 .quy-hero {
+  border-radius: var(--pos-ui-radius);
+  background: var(--pos-ui-primary) !important;
+}
+
+body.pos-ui-v2 :is(.lookup-detail-modal__header, .lookup-detail-modal__footer) {
+  border-color: var(--pos-ui-border) !important;
+  background: var(--pos-ui-surface-soft) !important;
 }
 
 body.pos-ui-v2 .pos-text-muted {
@@ -366,10 +481,35 @@ body.pos-ui-v2 input:not([type="checkbox"]):not([type="radio"]),
 body.pos-ui-v2 select,
 body.pos-ui-v2 textarea,
 body.pos-ui-v2 .pos-filter-input {
+  border-width: 1px !important;
+  border-style: solid !important;
   border-color: var(--pos-ui-border) !important;
   color: var(--pos-ui-text);
   background: #fff;
   font-size: 14px;
+}
+
+body.pos-ui-v2 .pos-filter-input {
+  width: 100%;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+
+body.pos-ui-v2 .pos-filter-label {
+  display: block;
+  min-width: 0;
+}
+
+body.pos-ui-v2 .pos-filter-label-text {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--pos-ui-muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .04em;
+  text-transform: uppercase;
 }
 
 body.pos-ui-v2 input:not([type="checkbox"]):not([type="radio"]),
@@ -388,7 +528,17 @@ body.pos-ui-v2 textarea:focus {
 
 body.pos-ui-v2 .pos-filter-grid,
 body.pos-ui-v2 [class*="filter-grid"] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
   gap: 8px;
+}
+
+@media (max-width: 767px) {
+  body.pos-ui-v2 .pos-filter-grid,
+  body.pos-ui-v2 [class*="filter-grid"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (min-width: 768px) {

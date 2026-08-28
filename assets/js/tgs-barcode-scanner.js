@@ -19,6 +19,9 @@ window.TGSBarcodeScanner = window.TGSBarcodeScanner || class TGSBarcodeScanner {
         this.stream = null;
         this.isScanning = false;
         this.isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+        this.wasmScanTimer = null;
+        this.wasmScanBusy = false;
+        this.wasmCanvas = null;
     }
 
     updateStatus(status, message) {
@@ -37,7 +40,110 @@ window.TGSBarcodeScanner = window.TGSBarcodeScanner || class TGSBarcodeScanner {
         if (hasNative && !this.isIOS) {
             await this.startNative();
         } else {
-            await this.startZXing();
+            // iOS gets ZXing-C++ through WebAssembly. Android remains on the
+            // existing native/ZXing path above unchanged.
+            if (this.isIOS) {
+                await this.startIOSWasm();
+            } else {
+                await this.startZXing();
+            }
+        }
+    }
+
+    async startIOSWasm() {
+        this.updateStatus('starting', 'Đang khởi động scanner...');
+
+        try {
+            if (!window.ZXingWASM || typeof window.ZXingWASM.readBarcodes !== 'function') {
+                throw new Error('ZXing-WASM library not loaded');
+            }
+            if (typeof window.ZXingWASM.prepareZXingModule === 'function') {
+                await window.ZXingWASM.prepareZXingModule({ fireImmediately: true });
+            }
+
+            const container = document.getElementById(this.options.containerId);
+            if (!container) throw new Error('Scanner container not found');
+            container.innerHTML = '';
+            this.addScanOverlay(container);
+
+            const video = document.createElement('video');
+            video.id = 'tgs-ios-wasm-video';
+            video.style.width = '100%';
+            video.style.height = '100%';
+            video.style.objectFit = 'cover';
+            video.autoplay = true;
+            video.muted = true;
+            video.playsInline = true;
+            video.setAttribute('playsinline', 'true');
+            container.insertBefore(video, container.firstChild);
+            this.videoElement = video;
+
+            this.stream = await navigator.mediaDevices.getUserMedia({
+                audio: false,
+                video: {
+                    facingMode: { ideal: 'environment' },
+                    width: { ideal: 1920, min: 1280 },
+                    height: { ideal: 1080, min: 720 },
+                    frameRate: { ideal: 30, max: 30 },
+                    focusMode: { ideal: 'continuous' }
+                }
+            });
+            video.srcObject = this.stream;
+            await video.play();
+            this.isScanning = true;
+            this.updateStatus('scanning', 'Đang quét...');
+            this.scanIOSWasmFrame();
+        } catch (err) {
+            console.error('iOS ZXing-WASM scanner error:', err);
+            this.updateStatus('error', err.message || 'Không thể mở camera');
+            this.options.onError(err.message);
+            this.isScanning = false;
+        }
+    }
+
+    async scanIOSWasmFrame() {
+        if (!this.isScanning || !this.videoElement || this.wasmScanBusy) return;
+        const video = this.videoElement;
+        const sourceWidth = video.videoWidth;
+        const sourceHeight = video.videoHeight;
+        if (!sourceWidth || !sourceHeight) {
+            this.wasmScanTimer = setTimeout(() => this.scanIOSWasmFrame(), 120);
+            return;
+        }
+
+        this.wasmScanBusy = true;
+        try {
+            // 1280px keeps EAN-13 detail while avoiding excessive ImageData
+            // allocation on older iPhones.
+            const scale = Math.min(1, 1280 / sourceWidth);
+            const width = Math.max(1, Math.round(sourceWidth * scale));
+            const height = Math.max(1, Math.round(sourceHeight * scale));
+            const canvas = this.wasmCanvas || document.createElement('canvas');
+            this.wasmCanvas = canvas;
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(video, 0, 0, width, height);
+
+            const results = await window.ZXingWASM.readBarcodes(
+                ctx.getImageData(0, 0, width, height),
+                {
+                    formats: ['EAN13', 'EAN8', 'UPCA', 'UPCE', 'Code128', 'Code39', 'ITF', 'Codabar'],
+                    tryHarder: true,
+                    maxNumberOfSymbols: 1
+                }
+            );
+            const result = results && results[0];
+            if (result && result.text && String(result.text).length >= 3) {
+                this.handleSuccess(result.text, result.format || result.symbology || 'BARCODE');
+            }
+        } catch (err) {
+            // A failed frame is normal during live scanning; keep the loop.
+        } finally {
+            this.wasmScanBusy = false;
+            if (this.isScanning) {
+                this.wasmScanTimer = setTimeout(() => this.scanIOSWasmFrame(), 80);
+            }
         }
     }
 
@@ -256,6 +362,12 @@ window.TGSBarcodeScanner = window.TGSBarcodeScanner || class TGSBarcodeScanner {
 
     stop() {
         this.isScanning = false;
+
+        if (this.wasmScanTimer) {
+            clearTimeout(this.wasmScanTimer);
+            this.wasmScanTimer = null;
+        }
+        this.wasmScanBusy = false;
         
         if (this.stream) {
             this.stream.getTracks().forEach(track => track.stop());

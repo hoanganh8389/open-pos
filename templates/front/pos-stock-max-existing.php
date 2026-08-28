@@ -13,7 +13,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
 ?>
 
-<main class="pos-stock-max-page flex-1 overflow-y-auto p-2 md:p-3">
+<main class="pos-page-shell pos-stock-max-page flex-1 overflow-y-auto p-2 md:p-3">
     <div class="pos-module-app pos-stock-max-existing-app" id="pos-stock-max-existing-app" data-is-warehouse="<?php echo esc_attr($is_warehouse ? '1' : '0'); ?>">
 
         <!-- Header -->
@@ -60,7 +60,7 @@ tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
                         <?php echo $is_warehouse ? 'Kho xem phiếu shop con gửi lên, ưu tiên phiếu chờ duyệt ở đầu danh sách.' : 'Shop tạo và theo dõi trạng thái cập nhật Max của chính shop hiện tại.'; ?>
                     </p>
                 </div>
-                <div class="pos-filter-row">
+                <div class="pos-filter-panel pos-filter-row">
                     <input type="search" class="pos-filter-input" id="smreRequestSearch" placeholder="Tìm mã phiếu, SKU, tên hàng, ghi chú...">
                     <select class="pos-filter-input" id="smreRequestStatus">
                         <option value="">Tất cả trạng thái</option>

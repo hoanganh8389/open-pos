@@ -20,7 +20,7 @@ tgs_pos_layout_header('POS Selling Policies', 'selling_policies');
 <div class="pos-page-shell pos-policy-sheet">
     <?php tgs_pos_render_page_topbar('Chính sách bán hàng', $topbar_actions); ?>
 
-    <div class="mb-3 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+    <div class="pos-page-card pos-filter-panel mb-3 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div class="min-w-0 flex-1">
             <div class="relative">
                 <input id="pos-policy-search" type="text" class="pos-filter-input mt-0 h-10 bg-white pr-12"
@@ -47,7 +47,7 @@ tgs_pos_layout_header('POS Selling Policies', 'selling_policies');
         Không có chính sách phù hợp.
     </div>
 
-    <div id="pos-policy-table-wrap" class="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
+    <div id="pos-policy-table-wrap" class="pos-page-card overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
         <div class="overflow-x-auto pos-table-scroll-frame">
             <table id="pos-policy-table" class="w-full min-w-[1440px] text-sm">
                 <thead class="bg-slate-100 text-slate-700">

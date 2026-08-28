@@ -13,14 +13,14 @@ $reset_theme_color = function_exists('tgs_pos_get_theme_accent_default') ? tgs_p
 tgs_pos_layout_header('POS Settings', 'settings');
 ?>
 
-<div class="flex-1 overflow-y-auto p-6">
-    <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-3">
-            <h1 class="text-xl font-bold pos-accent mb-0">Cấu hình POS</h1>
+<div class="pos-page-shell flex-1 overflow-y-auto p-6">
+    <div class="pos-page-topbar">
+        <div class="pos-page-title-wrap">
+            <h1 class="pos-page-title">Cấu hình POS</h1>
         </div>
     </div>
 
-    <div class="bg-white rounded-xl shadow p-6 space-y-6 mb-6">
+    <div class="pos-page-card bg-white rounded-xl shadow p-6 space-y-6 mb-6">
         <h2 class="text-lg font-bold text-gray-800 border-b pb-2">Giao diện</h2>
         <div>
             <h3 class="text-sm font-semibold text-gray-700 mb-1.5">Màu chủ đạo</h3>
@@ -50,7 +50,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
     </div>
 
     <!-- Receipt Settings Section -->
-    <div class="bg-white rounded-xl shadow p-6 space-y-6 mb-6">
+    <div class="pos-page-card bg-white rounded-xl shadow p-6 space-y-6 mb-6">
         <h2 class="text-lg font-bold text-gray-800 border-b pb-2">Cấu hình hóa đơn</h2>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -76,7 +76,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
     </div>
 
     <!-- Viettel Invoice Shop Settings -->
-    <div class="bg-white rounded-xl shadow p-6 space-y-6 mb-6">
+    <div class="pos-page-card bg-white rounded-xl shadow p-6 space-y-6 mb-6">
         <h2 class="text-lg font-bold text-gray-800 border-b pb-2">Thông tin xuất hóa đơn điện tử</h2>
         <p class="text-xs text-gray-500 -mt-4">Thông tin bên bán khi xuất hóa đơn lên cục thuế (Viettel VInvoice).</p>
 
@@ -119,7 +119,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
     </div>
 
     <!-- Category Filter Settings Section -->
-    <div class="bg-white rounded-xl shadow p-6 space-y-6 mb-6" x-data="categoryFilterSettings()"
+    <div class="pos-page-card bg-white rounded-xl shadow p-6 space-y-6 mb-6" x-data="categoryFilterSettings()"
         x-init="window.categoryFilterComponent = $data; loadCategories(); loadSelectedCategories();">
         <h2 class="text-lg font-bold text-gray-800 border-b pb-2">Danh mục hiển thị</h2>
         <p class="text-sm text-gray-500">Chọn danh mục cấp 1 và 2 muốn hiển thị trong POS. Mặc định hiển thị tất cả.</p>

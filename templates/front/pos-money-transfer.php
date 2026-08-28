@@ -11,17 +11,17 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header('POS Money Transfer', 'money_transfer');
 ?>
 
-<div class="flex-1 overflow-y-auto p-6 text-base">
-    <div class="mb-4 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
+<div class="pos-page-shell flex-1 overflow-y-auto p-6 text-base">
+    <div class="pos-page-topbar">
+        <div class="pos-page-title-wrap">
             <div>
-                <h1 id="mt-page-title" class="mb-0 text-2xl font-bold pos-accent">Phiếu chuyển tiền nội bộ</h1>
+                <h1 id="mt-page-title" class="pos-page-title">Phiếu chuyển tiền nội bộ</h1>
                 <p id="mt-page-subtitle" class="mt-1 text-sm text-gray-500">Tạo mới phiếu chuyển quỹ.</p>
             </div>
         </div>
-        <a href="<?php echo esc_url(home_url('pos-money-transfer')); ?>" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+        <div class="pos-page-topbar-actions"><a href="<?php echo esc_url(home_url('pos-money-transfer')); ?>" class="pos-btn pos-btn-secondary">
             Về danh sách
-        </a>
+        </a></div>
     </div>
 
     <div id="mt-view-banner" class="hidden mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -34,7 +34,7 @@ tgs_pos_layout_header('POS Money Transfer', 'money_transfer');
     </div>
 
     <div class="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <div class="rounded-xl border border-orange-300 bg-orange-50 p-5 shadow-sm">
+        <div class="pos-page-card rounded-xl border border-orange-300 bg-orange-50 p-5 shadow-sm">
             <div class="mb-4 flex items-center gap-3 text-lg font-semibold text-gray-900">
                 <span class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-orange-200 bg-orange-100 font-bold text-orange-700">1</span>
                 Tiền đi từ
@@ -68,7 +68,7 @@ tgs_pos_layout_header('POS Money Transfer', 'money_transfer');
             </div>
         </div>
 
-        <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-5 shadow-sm">
+        <div class="pos-page-card rounded-xl border border-emerald-300 bg-emerald-50 p-5 shadow-sm">
             <div class="mb-4 flex items-center gap-3 text-lg font-semibold text-gray-900">
                 <span class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-emerald-200 bg-emerald-100 font-bold text-emerald-700">2</span>
                 Tiền đến
@@ -110,7 +110,7 @@ tgs_pos_layout_header('POS Money Transfer', 'money_transfer');
         </div>
     </div>
 
-    <div class="mb-4 rounded-xl border border-gray-300 bg-white p-5 shadow-sm">
+    <div class="pos-page-card mb-4 rounded-xl border border-gray-300 bg-white p-5 shadow-sm">
         <div class="grid grid-cols-1 gap-3 lg:grid-cols-12">
             <div class="lg:col-span-3">
                 <label class="text-sm font-semibold text-gray-800">Số tiền <span class="text-red-500">*</span></label>

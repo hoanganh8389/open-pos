@@ -7,12 +7,8 @@
  * assets/js/pos-internal-transfers.js. Nghiệp vụ nằm ở
  * TGS_POS_Internal_Transfer_Service — xem docs/phieu-noi-bo.md.
  *
- * ⚠ Cấu trúc DOM ở đây không tùy tiện đổi được.
- * assets/js/pos-ui-system.js tự "chuẩn hóa" mọi trang POS: nó tìm thẻ <h1>,
- * leo ngược lên tới con trực tiếp của khung trang rồi coi thẻ đó là THANH TIÊU
- * ĐỀ — mọi anh em còn lại của <h1> bị gom vào một div flex NGANG.
- * Vì vậy <h1> phải nằm trong .pit-head, và .pit-head phải là con trực tiếp của
- * khung trang. Bọc thêm một lớp div quanh tất cả là vỡ layout ngay.
+ * Header, card và filter khai báo class POS rõ ràng; hệ thống không còn đoán
+ * cấu trúc từ thẻ <h1>. Class pit-* chỉ dành cho phần nghiệp vụ đặc thù.
  *
  * Nút và thẻ dùng class pos-btn / pos-page-card / pos-control của hệ thống để
  * trông giống hệt các trang POS khác; chỉ những gì hệ thống chưa có mới đặt
@@ -49,9 +45,9 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
 
 <div class="pos-page-shell pit-page">
 
-    <div class="pit-head">
-        <h1 class="pit-title">Phiếu nội bộ</h1>
-        <button type="button" id="pit-refresh" class="pos-btn pos-btn-secondary">Làm mới</button>
+    <div class="pos-page-topbar pit-head">
+        <div class="pos-page-title-wrap"><h1 class="pos-page-title pit-title">Phiếu nội bộ</h1></div>
+        <div class="pos-page-topbar-actions"><button type="button" id="pit-refresh" class="pos-btn pos-btn-secondary">Làm mới</button></div>
     </div>
 
     <div class="pit-stats" aria-label="Lọc nhanh phiếu nội bộ">

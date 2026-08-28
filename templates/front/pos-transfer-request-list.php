@@ -12,16 +12,17 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 ?>
 
-<div class="flex-1 overflow-y-auto p-6">
-    <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-3">
-            <h1 class="text-xl font-bold pos-accent mb-0">Danh sách phiếu chuyển hàng</h1>
+<div class="pos-page-shell flex-1 overflow-y-auto p-6">
+    <div class="pos-page-topbar">
+        <div class="pos-page-title-wrap">
+            <h1 class="pos-page-title">Danh sách phiếu chuyển hàng</h1>
         </div>
-        <a href="<?php echo esc_url(home_url('pos-transfer-request-create')); ?>"
+        <div class="pos-page-topbar-actions"><a href="<?php echo esc_url(home_url('pos-transfer-request-create')); ?>"
             class="pos-btn pos-btn-primary">+ Tạo phiếu mới</a>
+        </div>
     </div>
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+    <div class="pos-page-card bg-white rounded-xl shadow-sm border border-gray-200 p-4">
         <div class="overflow-x-auto">
             <table id="poa-list-table" class="min-w-full text-sm" data-smart-grid-server="true" data-excel-server="true">
                 <thead>
