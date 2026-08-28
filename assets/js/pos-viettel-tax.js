@@ -139,7 +139,46 @@ function initViettelTaxPage() {
       this.statusPanel.dateTo = t;
       this.filterDraft.dateFrom = t;
       this.filterDraft.dateTo = t;
-      this.$nextTick(() => setTimeout(() => this.fetchList(), 300));
+
+      /*
+       * Deep-link từ màn báo cáo VAT (tgs-bc-tk): ?open_code=<mã chứng từ>
+       * &open_date=YYYY-MM-DD → đặt khoảng ngày về đúng hôm đó, tải danh sách
+       * rồi bung sẵn chi tiết chứng từ đó (kế toán bấm "Gửi hoá đơn thuế" /
+       * "Tách bill" bên báo cáo là tới thẳng đây, khỏi tự lọc lại).
+       */
+      let deepCode = '';
+      try {
+        const p = new URLSearchParams(window.location.search);
+        deepCode = (p.get('open_code') || '').trim();
+        const d = (p.get('open_date') || '').trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+          this.statusPanel.dateFrom = d;
+          this.statusPanel.dateTo = d;
+          this.filterDraft.dateFrom = d;
+          this.filterDraft.dateTo = d;
+          this.statusPanel.datePreset = 'custom';
+          this.filterDraft.datePreset = 'custom';
+        }
+      } catch (e) { deepCode = ''; }
+
+      this.$nextTick(() => setTimeout(async () => {
+        await this.fetchList();
+        if (deepCode) { this._openByDeepLinkCode(deepCode); }
+      }, 300));
+    },
+
+    /** Tìm chứng từ theo mã (deep-link) rồi mở chi tiết như bấm vào dòng. */
+    _openByDeepLinkCode(code) {
+      const target = String(code || '').trim().toUpperCase();
+      if (!target) { return; }
+      const hit = (this.statusPanel.items || []).find(
+        it => String(it.local_ledger_code || '').trim().toUpperCase() === target
+      );
+      if (hit) {
+        this.openRowQuickView(hit);
+      } else {
+        this.showToast('error', 'Không thấy chứng từ ' + code + ' trong khoảng ngày đã chọn.');
+      }
     },
 
     // ── Date preset helpers ──────────────────────────────────────────
