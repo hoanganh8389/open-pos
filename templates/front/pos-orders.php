@@ -1467,10 +1467,48 @@ document.getElementById('orders-table')?.addEventListener('pos:excel-export-all'
     })().catch(event.detail.reject);
 });
 
+/**
+ * Deep-link từ màn báo cáo VAT (tgs-bc-tk): ?open_code=<mã phiếu>&open_date=YYYY-MM-DD
+ * → đặt khoảng ngày + lọc theo mã, tải danh sách rồi bung sẵn chi tiết đơn đó.
+ */
+async function maybeDeepLinkOpenOrder() {
+    let params;
+    try { params = new URLSearchParams(window.location.search); } catch (e) { params = null; }
+    const openCode = params ? (params.get('open_code') || '').trim() : '';
+    if (!openCode) { loadOrders(); return; }
+
+    const openDate = params ? (params.get('open_date') || '').trim() : '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(openDate)) {
+        if (window.posSetDateInputValue) {
+            window.posSetDateInputValue('order-start-date', openDate);
+            window.posSetDateInputValue('order-end-date', openDate);
+        } else {
+            document.getElementById('order-start-date').value = openDate;
+            document.getElementById('order-end-date').value = openDate;
+        }
+        if (window.posRefreshTodayButtons) window.posRefreshTodayButtons();
+    }
+
+    columnFilters.code = openCode;
+    const codeInput = document.querySelector('.column-filter[data-col-filter="code"]');
+    if (codeInput) codeInput.value = openCode;
+
+    await loadOrders(1);
+
+    const hit = (orders || []).find(
+        (o) => String(o.code || '').trim().toUpperCase() === openCode.toUpperCase()
+    );
+    if (hit) {
+        viewOrderDetail(Number(hit.id || 0));
+    } else {
+        alert('Không tìm thấy đơn ' + openCode + ' trong khoảng ngày đã chọn.');
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     initReturnModal();
     initEvents();
-    loadOrders();
+    maybeDeepLinkOpenOrder();
 });
 </script>
 
