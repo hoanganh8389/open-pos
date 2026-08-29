@@ -163,6 +163,12 @@ window.posKeyboardMethods = {
       return;
     }
 
+    if (this.showCustomerModal) {
+      event.preventDefault();
+      this.handleCustomerModalEnter?.();
+      return;
+    }
+
     if (this.showSplitPaymentModal) {
       event.preventDefault();
       if (typeof this.confirmCompactSplitPayment === "function") {

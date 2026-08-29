@@ -498,6 +498,7 @@ function initPosApp() {
     // Customer
     customerSearch: "",
     customerResults: [],
+    customerHighlightedIndex: -1,
     selectedCustomer: null,
     isSearchingCustomer: false,
     showCustomerDropdown: false,
@@ -527,8 +528,11 @@ function initPosApp() {
       baby_birthdate: "",
     },
     customerPhoneError: "",
+    customerModalFlashField: "",
+    customerModalFlashTimer: null,
     babyBirthdateError: "",
     isValidatingPhone: false,
+    isSavingCustomer: false,
     existingCustomerMatch: null,
 
     /*
