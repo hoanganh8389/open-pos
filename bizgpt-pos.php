@@ -184,6 +184,14 @@ if (file_exists($site_permission_file)) {
     require_once $site_permission_file;
 }
 
+// Schema Guard: tự vá cột thiếu cho bảng theo-site khi NVBH mở POS
+// (migration của tgs_shop_management chỉ chạy ở wp-admin của từng shop).
+$schema_guard_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-schema-guard.php';
+if (file_exists($schema_guard_file)) {
+    require_once $schema_guard_file;
+    TGS_POS_Schema_Guard::init();
+}
+
 // Load Recon Gate (chặn bán hàng khi shop chưa giải trình chênh lệch tồn kho)
 $recon_gate_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-recon-gate.php';
 if (file_exists($recon_gate_file)) {
