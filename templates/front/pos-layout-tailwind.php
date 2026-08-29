@@ -2606,8 +2606,18 @@ if (
     }
 
     .pos-compact-customer-dropdown__item:hover,
-    .pos-compact-customer-dropdown__item.is-selected {
+    .pos-compact-customer-dropdown__item.is-selected,
+    .pos-compact-customer-dropdown__item.is-keyboard-active {
         background: #eaf3ff;
+    }
+
+    .pos-customer-required-flash {
+        border-color: #dc2626 !important;
+        animation: pos-customer-required-flash .32s ease-in-out 2;
+    }
+
+    @keyframes pos-customer-required-flash {
+        50% { background-color: #fee2e2; box-shadow: 0 0 0 3px rgba(220, 38, 38, .18); }
     }
 
     .pos-compact-customer-dropdown__name {
@@ -5113,6 +5123,9 @@ if (
                                             placeholder="Gõ tên hoặc SĐT khách hàng..." x-model="customerSearch"
                                             x-on:input.debounce.300ms="searchCustomer()"
                                             x-on:focus="showCustomerDropdown = customerSearch.length >= 2 || customerResults.length > 0"
+                                            x-on:keydown.arrow-down.prevent="moveCustomerDropdownHighlight(1)"
+                                            x-on:keydown.arrow-up.prevent="moveCustomerDropdownHighlight(-1)"
+                                            x-on:keydown.escape.prevent="showCustomerDropdown = false"
                                             x-on:keydown.enter.prevent="handleCustomerSearchEnter()">
                                         <div x-show="isSearchingCustomer" class="pos-compact-customer-search__loading">
                                             <div class="spinner"></div>
@@ -5158,9 +5171,13 @@ if (
 
                                             <template x-if="customerResults.length > 0">
                                                 <div>
-                                                    <template x-for="customer in customerResults" :key="customer.id">
+                                                    <template x-for="(customer, customerIndex) in customerResults" :key="customer.id">
                                                         <div class="pos-compact-customer-dropdown__item"
-                                                            :class="(!isGuestCustomer(selectedCustomer) && selectedCustomer?.id === customer.id) ? 'is-selected' : ''"
+                                                            :class="{
+                                                                'is-selected': !isGuestCustomer(selectedCustomer) && selectedCustomer?.id === customer.id,
+                                                                'is-keyboard-active': customerHighlightedIndex === customerIndex
+                                                            }"
+                                                            x-on:mouseenter="customerHighlightedIndex = customerIndex"
                                                             x-on:click="selectCustomer(customer)">
                                                             <div class="flex items-center justify-between gap-2">
                                                                 <span class="pos-compact-customer-dropdown__name"
@@ -5998,7 +6015,8 @@ if (
     <template x-if="!isMobile">
     <div x-show="showCustomerModal" class="m-mobile-modal m-mobile-modal--customer fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="m-mobile-modal__backdrop fixed inset-0 bg-black bg-opacity-50" x-on:click="closeCustomerModal()"></div>
-        <div class="m-mobile-modal__panel m-mobile-modal__panel--customer relative bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-auto">
+        <div class="m-mobile-modal__panel m-mobile-modal__panel--customer relative bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-auto"
+            x-on:keydown.enter.prevent.stop="handleCustomerModalEnter($event)">
             <div class="m-mobile-modal__head sticky top-0 bg-white border-b p-3 flex items-center justify-between">
                 <div>
                     <h2 class="text-lg font-bold text-gray-800"
@@ -6023,7 +6041,8 @@ if (
                         <input type="text" x-ref="customerPhoneInput" x-model="newCustomer.phone"
                             :disabled="isEditingCustomer" :class="[
                                 isEditingCustomer ? 'bg-gray-100 cursor-not-allowed' : '',
-                                customerPhoneError ? 'border-red-500' : 'border-gray-300'
+                                customerPhoneError ? 'border-red-500' : 'border-gray-300',
+                                customerModalFlashField === 'phone' ? 'pos-customer-required-flash' : ''
                             ]" x-on:input.debounce.500ms="validateCustomerPhone()"
                             class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
                         <div x-show="isValidatingPhone" class="mt-1 text-xs text-gray-500">Đang kiểm tra...</div>
@@ -6034,6 +6053,7 @@ if (
                         <label class="block text-sm font-medium text-gray-700 mb-1">Tên khách hàng <span
                                 class="text-red-500">*</span></label>
                         <input type="text" x-ref="customerNameInput" x-model="newCustomer.name"
+                            :class="customerModalFlashField === 'name' ? 'pos-customer-required-flash' : ''"
                             class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
                     </div>
                 </div>
@@ -6118,8 +6138,8 @@ if (
                 <button x-on:click="closeCustomerModal()" x-text="isEditingCustomer ? 'Đóng' : 'Khách lẻ'"
                     class="m-mobile-modal__btn m-mobile-modal__btn--secondary px-7 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 w-36"></button>
                 <button x-on:click="saveCustomer()"
-                    :disabled="customerPhoneError || isValidatingPhone || (!!existingCustomerMatch && !isEditingCustomer) || !newCustomer.phone || !newCustomer.name"
-                    :class="(customerPhoneError || isValidatingPhone || (!!existingCustomerMatch && !isEditingCustomer) || !newCustomer.phone || !newCustomer.name) ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
+                    :disabled="isSavingCustomer || customerPhoneError || isValidatingPhone || (!!existingCustomerMatch && !isEditingCustomer) || !newCustomer.phone || !newCustomer.name"
+                    :class="(isSavingCustomer || customerPhoneError || isValidatingPhone || (!!existingCustomerMatch && !isEditingCustomer) || !newCustomer.phone || !newCustomer.name) ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
                     class="m-mobile-modal__btn m-mobile-modal__btn--primary px-7 py-3 rounded-lg text-sm font-medium text-white w-36"
                     x-text="isEditingCustomer ? 'Lưu cập nhật' : 'Lưu và chọn'"></button>
             </div>

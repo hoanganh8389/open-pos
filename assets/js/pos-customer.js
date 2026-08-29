@@ -655,6 +655,7 @@ window.posCustomerMethods = {
   searchCustomer() {
     if (!this.customerSearch || this.customerSearch.length < 2) {
       this.customerResults = [];
+      this.customerHighlightedIndex = -1;
       this.showCustomerDropdown = false;
       if (typeof this.resetGlobalCustomerHint === "function") {
         this.resetGlobalCustomerHint();
@@ -696,6 +697,7 @@ window.posCustomerMethods = {
          * ngắn nên chưa tra) — gán null là mất luôn lời giải thích, nhân viên
          * chỉ thấy im lặng. `hasGlobalCustomerHint()` vẫn xét `found`.
          */
+        this.customerHighlightedIndex = this.customerResults.length > 0 ? 0 : -1;
         const globalResult = data.data?.global;
         this.globalCustomerLookupQuery = String(searchedQuery || "");
         this.globalCustomerHint = globalResult || null;
@@ -733,6 +735,7 @@ window.posCustomerMethods = {
         }
         this.customerResults =
           data.success && Array.isArray(data.data) ? data.data : [];
+        this.customerHighlightedIndex = this.customerResults.length > 0 ? 0 : -1;
         if (typeof this.resetGlobalCustomerHint === "function") {
           this.resetGlobalCustomerHint();
         }
@@ -740,11 +743,46 @@ window.posCustomerMethods = {
       .catch(() => {
         this.isSearchingCustomer = false;
         this.customerResults = [];
+        this.customerHighlightedIndex = -1;
       });
+  },
+
+  moveCustomerDropdownHighlight(direction = 1) {
+    const results = Array.isArray(this.customerResults) ? this.customerResults : [];
+    if (results.length === 0) return;
+
+    this.showCustomerDropdown = true;
+    const current = Number.isInteger(this.customerHighlightedIndex)
+      ? this.customerHighlightedIndex
+      : -1;
+    this.customerHighlightedIndex = direction > 0
+      ? (current + 1 + results.length) % results.length
+      : (current <= 0 ? results.length - 1 : current - 1);
+
+    this.$nextTick(() => {
+      document
+        .querySelector('.pos-compact-customer-dropdown__item.is-keyboard-active')
+        ?.scrollIntoView({ block: 'nearest' });
+    });
   },
 
   async handleCustomerSearchEnter() {
     const query = String(this.customerSearch || "").trim();
+
+    if (
+      this.showCustomerDropdown &&
+      !this.isSearchingCustomer &&
+      this.customerHighlightedIndex >= 0 &&
+      this.customerResults?.[this.customerHighlightedIndex]
+    ) {
+      const normalizedQuery = query.replace(/\D/g, "");
+      const exactPhoneMatch = this.customerResults.find((customer) => {
+        const phone = String(customer?.phone || "").replace(/\D/g, "");
+        return phone && normalizedQuery && phone === normalizedQuery;
+      });
+      this.selectCustomer(exactPhoneMatch || this.customerResults[this.customerHighlightedIndex]);
+      return;
+    }
 
     if (query.length < 2) {
       return;
@@ -754,6 +792,7 @@ window.posCustomerMethods = {
     // Luôn chờ một lượt tra cứu gộp local/global hoàn tất trước khi mở form mới.
     this.isSearchingCustomer = true;
     this.showCustomerDropdown = true;
+    this.customerHighlightedIndex = -1;
     this.customerResults = [];
     if (typeof this.resetGlobalCustomerHint === "function") {
       this.resetGlobalCustomerHint();
@@ -770,10 +809,16 @@ window.posCustomerMethods = {
     }
 
     this.customerResults = Array.isArray(localResults) ? localResults : [];
+    this.customerHighlightedIndex = this.customerResults.length > 0 ? 0 : -1;
     this.isSearchingCustomer = false;
 
     if (this.customerResults.length > 0) {
-      this.selectCustomer(this.customerResults[0]);
+      const normalizedQuery = query.replace(/\D/g, "");
+      const exactPhoneMatch = this.customerResults.find((customer) => {
+        const phone = String(customer?.phone || "").replace(/\D/g, "");
+        return phone && normalizedQuery && phone === normalizedQuery;
+      });
+      this.selectCustomer(exactPhoneMatch || this.customerResults[0]);
       return;
     }
 
@@ -805,6 +850,7 @@ window.posCustomerMethods = {
     this.selectedCustomer = normalizedCustomer;
     this.customerSearch = normalizedCustomer.phone || "";
     this.customerResults = [];
+    this.customerHighlightedIndex = -1;
     this.getCurrentTab().customer = normalizedCustomer;
     this.showCustomerDropdown = false;
     this.existingCustomerMatch = null;
@@ -831,6 +877,7 @@ window.posCustomerMethods = {
     this.selectedCustomer = guestCustomer;
     this.customerSearch = "";
     this.customerResults = [];
+    this.customerHighlightedIndex = -1;
     this.showCustomerDropdown = false;
     this.existingCustomerMatch = null;
     this.getCurrentTab().customer = guestCustomer;
@@ -900,6 +947,8 @@ window.posCustomerMethods = {
     this.babyBirthdateError = "";
     this.existingCustomerMatch = null;
     this.isValidatingPhone = false;
+    this.customerModalFlashField = "";
+    clearTimeout(this.customerModalFlashTimer);
     this.resetCompactCustomerInlineEdit();
     this.newCustomer = {
       id: "",
@@ -911,6 +960,53 @@ window.posCustomerMethods = {
       note: "",
       baby_birthdate: "",
     };
+  },
+
+  flashCustomerRequiredField(field, message) {
+    const refName = field === "name" ? "customerNameInput" : "customerPhoneInput";
+    clearTimeout(this.customerModalFlashTimer);
+    this.customerModalFlashField = "";
+
+    this.$nextTick(() => {
+      this.customerModalFlashField = field;
+      const input = this.$refs?.[refName];
+      input?.focus();
+      input?.select?.();
+      this.customerModalFlashTimer = setTimeout(() => {
+        this.customerModalFlashField = "";
+      }, 1100);
+    });
+
+    this.showToast("warning", message);
+  },
+
+  handleCustomerModalEnter() {
+    if (!this.showCustomerModal) return;
+
+    const phone = String(this.newCustomer?.phone || "").trim();
+    const name = String(this.newCustomer?.name || "").trim();
+
+    if (!phone) {
+      this.flashCustomerRequiredField("phone", "Vui lòng nhập số điện thoại");
+      return;
+    }
+
+    if (!name) {
+      this.flashCustomerRequiredField("name", "Vui lòng nhập tên khách hàng");
+      return;
+    }
+
+    if (this.isValidatingPhone) {
+      this.showToast("info", "Đang kiểm tra số điện thoại, vui lòng chờ");
+      return;
+    }
+
+    if (this.customerPhoneError) {
+      this.flashCustomerRequiredField("phone", this.customerPhoneError);
+      return;
+    }
+
+    this.saveCustomer();
   },
 
   async validateCustomerPhone() {
@@ -1163,6 +1259,10 @@ window.posCustomerMethods = {
   },
 
   saveCustomer() {
+    if (this.isSavingCustomer) {
+      return;
+    }
+
     if (!this.newCustomer.phone) {
       this.showToast("warning", "Vui lòng nhập số điện thoại");
       return;
@@ -1205,6 +1305,7 @@ window.posCustomerMethods = {
       formData.append("customer_id", this.newCustomer.id);
     }
 
+    this.isSavingCustomer = true;
     fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
       method: "POST",
       body: formData,
@@ -1232,6 +1333,9 @@ window.posCustomerMethods = {
       })
       .catch(() => {
         this.showToast("error", "Có lỗi xảy ra");
+      })
+      .finally(() => {
+        this.isSavingCustomer = false;
       });
   },
 };
