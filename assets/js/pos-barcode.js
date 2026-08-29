@@ -498,32 +498,23 @@ window.posBarcodeMethods = {
   },
 
   /**
-   * Sau khi thêm hàng: DỌN SẠCH ô tìm kiếm rồi đưa con trỏ về đó.
-   *
-   * Trước đây hàm này giữ nguyên từ khoá và mở lại dropdown. Hậu quả: mã cũ còn
-   * trong ô, lần quét/dán sau bị NỐI vào đuôi ("100861007100861007") → tìm
-   * không ra → "lúc được lúc không". input.select() chỉ cứu được khi con trỏ
-   * chưa rời ô.
-   *
-   * Nhịp đúng của quầy: quét → vào giỏ → ô trống → quét tiếp.
+   * Giữ nguyên dropdown sau thao tác "Chọn" để có thể thêm nhiều mặt hàng.
+   * Luồng quét mã và "Chọn và thoát" không gọi hàm này nên vẫn dọn
+   * ô tìm kiếm như cũ. Bôi đen từ khóa để lần gõ/quét tiếp ghi đè,
+   * không nối mã mới vào từ khóa hiện tại.
    */
   keepCompactSearchOpenAfterAdd() {
-    this.keyword = "";
-    this.searchResults = [];
-    this.totalSearchCount = 0;
-    this.showCompactSearchModal = false;
-    this.highlightedSearchIndex = 0;
-    if (typeof this.clearCompactSearchSelection === "function") {
-      this.clearCompactSearchSelection();
-    }
+    this.showCompactSearchModal = true;
 
     clearTimeout(this._refocusProductSearchTimer);
     this._refocusProductSearchTimer = setTimeout(() => {
-      if (typeof this.focusProductSearch === "function") {
-        this.focusProductSearch();
-      } else if (typeof this._focusProductSearch === "function") {
-        this._focusProductSearch();
-      }
+      const input = Array.from(
+        document.querySelectorAll("#barcode-search-input"),
+      ).find((element) => element && element.offsetParent !== null);
+
+      if (!input) return;
+      input.focus({ preventScroll: true });
+      input.select();
     }, 80);
   },
 
