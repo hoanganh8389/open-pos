@@ -42,6 +42,14 @@
 ## 2. MÔ HÌNH DỮ LIỆU
 
 ```
+wp_global_htsoft_unit_base             ← BẢNG GỐC (Base) — khai CẤU TRÚC duy nhất
+   1 SKU có N dòng (Hộp, Lốc_4, Thùng_48…): tỉ lệ quy đổi + ĐVT bán chính.
+   KHÔNG có giá. Chỉ ở hub, KHÔNG sync xuống shop.
+              │
+              │  propagation (chiếu cấu trúc xuống MỌI bảng giá,
+              │  giữ nguyên unit_price; ghi chú / ĐVT chính chỉ ghi đè
+              │  khi bảng giá CHƯA override)
+              ▼
 wp_global_htsoft_price_list            ← danh sách bảng giá
    (TGS, Phú Thọ, Nguyễn Tất Thành…)
               ▲
@@ -54,14 +62,22 @@ wp_global_htsoft_price_list_blog       ← BẢNG TRUNG GIAN: website ↔ bảng
 wp_global_htsoft_stock_convert         ← cấu hình ĐVT + giá của TỪNG bảng giá
    1 SKU có N dòng (Hộp, Lốc_4, Thùng_48…)
    trong đó ĐÚNG 1 dòng is_default_unit = 1
+   Thêm 2 cột cờ: note_overridden, default_unit_overridden
 ```
 
-Cả 3 bảng đều là **global** (tiền tố `wp_`, không theo blog) và được đồng bộ
-Hub → Shop qua `tgs-hub-api` / `tgs-pos-sync`.
+**POS không biết tới Base.** POS (và mọi consumer khác: `tgs_selling_policy`,
+`tgs-viettel-invoice`, `tgs-bc-tk`) vẫn CHỈ đọc `wp_global_htsoft_stock_convert`
+theo `price_list_id` như cũ — Base chỉ là màn cấu hình ở hub và đã "chiếu" đầy đủ
+cấu trúc xuống bảng này. Không đổi code POS.
 
-Schema gốc khai ở `tgs_shop_management/database/class-tgs-database.php`;
-migration: `2026_08_13_000100_*` (cột `is_default_unit`) và
-`2026_08_13_000200_*` (2 bảng giá + cột `price_list_id`).
+`wp_global_htsoft_price_list` / `_blog` / `_stock_convert` là **global** (`wp_`,
+không theo blog) và được đồng bộ Hub → Shop qua `tgs-hub-api` / `tgs-pos-sync`.
+`wp_global_htsoft_unit_base` KHÔNG sync (shop không cần).
+
+Schema gốc: `tgs_shop_management/database/class-tgs-database.php`. Migration:
+`2026_08_13_000100_*` (`is_default_unit`), `2026_08_13_000200_*` (bảng giá +
+`price_list_id`), `2026_09_01_000100_*` (Base + 2 cột override + backfill +
+propagate). Chi tiết Base: `tgs_htsoft_stock_converter/docs/BANG_GIA_VA_BASE.md`.
 
 ---
 
@@ -122,8 +138,10 @@ chứa "thùng", suy giá ngược… Logic đoán nằm rải ở cả SQL (`RO
 lẫn JS, mỗi nơi một kiểu và hay sai.
 
 Nay việc chọn được **chốt một lần ở khâu cấu hình** rồi ghi vào `is_default_unit`.
-Nút *"Thống nhất ĐVT bán chính"* (màn hình *Quản lý đơn vị tính và giá theo ĐVT*)
-quét toàn bộ bảng giá theo quy tắc:
+Từ 01/09/2026 việc chốt này làm ở **Bảng gốc** (nút *"Thống nhất ĐVT bán chính"*
+trong màn *Khai báo tỉ lệ quy đổi*) rồi chiếu xuống mọi bảng giá; từng bảng giá
+có thể tự đổi ĐVT bán chính riêng (cờ `default_unit_overridden = 1`). Quy tắc quét
+ở Bảng gốc (không xét giá vì Base không có giá):
 
 1. Tỷ lệ **> 1 gần nhất** và **có giá** (VD có 1, 3, 6, 8 → chọn 3; nếu 3 chưa
    có giá → xét 6…)
