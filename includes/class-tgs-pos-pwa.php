@@ -354,7 +354,6 @@ JS;
         if (standalone()) return;
 
         var SESSION_KEY = 'tgs_pwa_install_hidden';
-        var DONE_KEY = 'tgs_pwa_installed';
 
         var ua = navigator.userAgent || '';
         var isIOS = /iphone|ipad|ipod/i.test(ua) ||
@@ -362,23 +361,24 @@ JS;
         var isSafari = /safari/i.test(ua) && !/crios|fxios|edgios|edga|opr\//i.test(ua);
         var isDesktop = !isIOS && !/android|mobile/i.test(ua);
 
-        try { if (localStorage.getItem(DONE_KEY) === '1') return; } catch (e) {}
-        // PC chưa cài: LUÔN hiện lời mời (không cho tắt tạm). Chỉ điện thoại mới
-        // cho bấm × ẩn đến hết phiên.
+        // Điện thoại: cho bấm × ẩn đến hết phiên. PC: không lưu cờ nào cả — cứ
+        // CHƯA cài là hiện (dựa vào beforeinstallprompt, sự kiện này chỉ bắn khi
+        // app chưa được cài; gỡ app xong vào lại là nó bắn tiếp -> nút quay lại).
         if (!isDesktop) {
             try { if (sessionStorage.getItem(SESSION_KEY) === '1') return; } catch (e) {}
         }
 
         var deferredPrompt = null;
         var btn = null;
+        var bipFired = false;
+        var installedThisSession = false;
 
-        function hideForSession() {
-            try { sessionStorage.setItem(SESSION_KEY, '1'); } catch (e) {}
+        function removeButton() {
             if (btn) { btn.remove(); btn = null; }
         }
-        function markInstalled() {
-            try { localStorage.setItem(DONE_KEY, '1'); } catch (e) {}
-            if (btn) { btn.remove(); btn = null; }
+        function hideForSession() {
+            try { sessionStorage.setItem(SESSION_KEY, '1'); } catch (e) {}
+            removeButton();
         }
 
         function makeButton() {
@@ -410,8 +410,12 @@ JS;
                 deferredPrompt.prompt();
                 deferredPrompt.userChoice.then(function (res) {
                     deferredPrompt = null;
-                    if (res && res.outcome === 'accepted') markInstalled();
-                    else hideForSession();
+                    if (res && res.outcome === 'accepted') {
+                        removeButton();
+                    } else if (!isDesktop) {
+                        hideForSession();
+                    }
+                    // PC từ chối: giữ nút, lần sau bấm lại được.
                 });
             } else if (isIOS) {
                 showHelp('ios');
@@ -459,25 +463,50 @@ JS;
             setTimeout(function () { t.remove(); }, 6600);
         }
 
+        function onReady(fn) {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', fn);
+            } else {
+                fn();
+            }
+        }
+
+        // CHƯA cài + cài được -> Chrome/Edge bắn beforeinstallprompt. Bắt được
+        // là hiện nút. (Gỡ app xong vào lại -> nó bắn tiếp -> nút quay lại.)
         window.addEventListener('beforeinstallprompt', function (e) {
             e.preventDefault();
             deferredPrompt = e;
-            makeButton();
+            bipFired = true;
+            if (!installedThisSession) onReady(makeButton);
         });
 
         window.addEventListener('appinstalled', function () {
-            markInstalled();
+            installedThisSession = true;
+            removeButton();
             pinToast();
         });
 
-        // iOS Safari + desktop: không có beforeinstallprompt -> vẫn hiện nút,
-        // bấm ra bảng hướng dẫn.
-        if ((isIOS && isSafari) || isDesktop) {
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', makeButton);
-            } else {
-                makeButton();
-            }
+        // iOS Safari: không có beforeinstallprompt -> luôn hiện nút hướng dẫn
+        // (đã loại trường hợp đang chạy dạng app ở đầu hàm).
+        if (isIOS && isSafari) {
+            onReady(makeButton);
+            return;
+        }
+
+        // PC: nếu vài giây không thấy beforeinstallprompt (một số cấu hình
+        // Chrome/Edge không bắn) thì vẫn hiện nút -> bấm ra hướng dẫn. Bỏ qua
+        // nếu phát hiện app đã được cài trên máy.
+        if (isDesktop) {
+            setTimeout(function () {
+                if (bipFired || installedThisSession || btn) return;
+                if (navigator.getInstalledRelatedApps) {
+                    navigator.getInstalledRelatedApps().then(function (apps) {
+                        if (!apps || !apps.length) onReady(makeButton);
+                    }).catch(function () { onReady(makeButton); });
+                } else {
+                    onReady(makeButton);
+                }
+            }, 3500);
         }
     })();
     </script>
