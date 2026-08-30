@@ -331,7 +331,15 @@ JS;
 
     protected static function asset($file)
     {
-        return TMDPOS_PLUGIN_URL . 'assets/pwa/' . ltrim($file, '/');
+        $file = ltrim($file, '/');
+        $url  = TMDPOS_PLUGIN_URL . 'assets/pwa/' . $file;
+        // Gắn ?v=mtime để thay file logo là icon tự cập nhật, không kẹt cache
+        // trình duyệt hay service worker (SW cache-first cho /assets/).
+        $path = TMDPOS_PLUGIN_PATH . 'assets/pwa/' . $file;
+        if (is_file($path)) {
+            $url .= '?v=' . filemtime($path);
+        }
+        return $url;
     }
 
     /** Đường dẫn gốc của site hiện tại: '/' hoặc '/shopX/' với multisite thư mục. */
