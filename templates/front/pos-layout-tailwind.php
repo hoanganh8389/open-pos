@@ -9345,7 +9345,9 @@ if (
     <!-- ZXing-C++ WebAssembly reader: used only by the iOS scanner path -->
     <script src="https://cdn.jsdelivr.net/npm/zxing-wasm@3.0.2/dist/iife/reader/index.js"></script>
     <!-- TGS Custom Barcode Scanner -->
-    <script src="<?php echo content_url(); ?>/plugins/tgs_pos/assets/js/tgs-barcode-scanner.js"></script>
+    <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/tgs-barcode-scanner.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
+    </script>
 
     <!-- Barcode Scanner Integration Script -->
     <script>
