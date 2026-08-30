@@ -263,6 +263,18 @@ if (file_exists($index_helper_file)) {
     add_action('admin_init', $tgs_pos_ensure_ledger_columns, 1);
 }
 
+/*
+ * PWA màn bán hàng — cho phép "Thêm vào màn hình chính" trên điện thoại, có
+ * icon riêng, mở toàn màn hình. Mỗi shop một link nên không cần cấu hình gì.
+ * Phục vụ manifest + service worker theo từng site qua ?tgs_pos_pwa=...
+ * Xem includes/class-tgs-pos-pwa.php và docs/pwa-app-dien-thoai.md.
+ */
+$pwa_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-pwa.php';
+if (file_exists($pwa_file)) {
+    require_once $pwa_file;
+    TGS_POS_PWA::register();
+}
+
 // Enqueue Realtime Inventory JS + Search Cache JS
 add_action('admin_enqueue_scripts', function($hook) {
     // Chỉ load trên trang POS

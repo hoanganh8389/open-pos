@@ -1,0 +1,355 @@
+<?php
+
+/**
+ * PWA cho màn bán hàng TGS POS.
+ *
+ * Mục tiêu: các chị thêm được "ứng dụng" vào màn hình chính điện thoại — icon
+ * riêng, mở toàn màn hình, không thanh địa chỉ — mà KHÔNG cần cài file .apk /
+ * .ipa. Mỗi shop một link nên chỉ cần "Thêm vào màn hình chính" ngay tại trang
+ * shop mình là icon tự ghim đúng link đó.
+ *
+ * Cách phục vụ:
+ *   <home_url>/?tgs_pos_pwa=manifest  -> application/manifest+json (theo từng site)
+ *   <home_url>/?tgs_pos_pwa=sw        -> service worker (text/javascript)
+ *
+ * KHÔNG dùng add_rewrite_rule (tránh flush rewrite trên 650 site). Chỉ bắt
+ * query ?tgs_pos_pwa ở template_redirect, tự in header rồi exit.
+ *
+ * Service worker cố tình KHÔNG cache HTML/AJAX — app luôn tải bản mới nhất từ
+ * server, SW chỉ tăng tốc file tĩnh và hiện thông báo khi mất mạng. Nhờ vậy
+ * không bao giờ có chuyện "app kẹt bản cũ trong cache" ở 650 site. Muốn ép cập
+ * nhật SW: tăng self::SW_VER.
+ */
+
+defined('ABSPATH') || exit;
+
+class TGS_POS_PWA
+{
+    /** Tăng số này khi cần ép mọi máy nạp lại service worker. */
+    const SW_VER = '1';
+
+    const THEME_COLOR = '#0096be';
+    const BG_COLOR = '#0f172a';
+
+    public static function register()
+    {
+        add_action('template_redirect', array(__CLASS__, 'maybe_serve'), 0);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Phục vụ manifest / service worker                                  */
+    /* ------------------------------------------------------------------ */
+
+    public static function maybe_serve()
+    {
+        if (!isset($_GET['tgs_pos_pwa'])) {
+            return;
+        }
+
+        $what = sanitize_key(wp_unslash($_GET['tgs_pos_pwa']));
+
+        if ($what === 'manifest') {
+            self::serve_manifest();
+        } elseif ($what === 'sw') {
+            self::serve_service_worker();
+        } elseif ($what === 'sites') {
+            self::serve_sites_directory();
+        } else {
+            status_header(404);
+        }
+        exit;
+    }
+
+    /**
+     * Danh bạ cửa hàng cho app Android: mọi site có mã website (wp_blogs.tgs_site_code).
+     * App gọi 1 lần ở màn hình đầu để nhân viên gõ tên/mã shop mà chọn, khỏi phải
+     * biết link. Kết quả cache 1 giờ (transient) vì 650 lần đọc blogname khá nặng.
+     *
+     *   <bất kỳ site nào>/?tgs_pos_pwa=sites[&key=...]
+     *
+     * Bảo vệ tuỳ chọn: đặt hằng TGS_POS_PWA_SITES_KEY trong wp-config.php để bắt
+     * buộc query ?key= trùng khớp. Không đặt thì endpoint mở (chỉ lộ tên + link
+     * shop, vốn nhân viên đã biết).
+     */
+    protected static function serve_sites_directory()
+    {
+        status_header(200);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Access-Control-Allow-Origin: *');
+
+        if (defined('TGS_POS_PWA_SITES_KEY') && TGS_POS_PWA_SITES_KEY !== '') {
+            $given = isset($_GET['key']) ? (string) wp_unslash($_GET['key']) : '';
+            if (!hash_equals((string) TGS_POS_PWA_SITES_KEY, $given)) {
+                status_header(403);
+                echo wp_json_encode(array('error' => 'forbidden'));
+                return;
+            }
+        }
+
+        if (!is_multisite()) {
+            // Cài 1 site: trả về chính nó cho app đỡ phải rẽ nhánh.
+            header('Cache-Control: public, max-age=3600');
+            echo wp_json_encode(array(
+                'generated_at' => gmdate('c'),
+                'count'        => 1,
+                'shops'        => array(array(
+                    'code' => '',
+                    'name' => wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES),
+                    'url'  => home_url('/pos/'),
+                )),
+            ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        $cache_key = 'tgs_pos_pwa_sites_v1';
+        $payload = get_site_transient($cache_key);
+
+        if (!is_array($payload)) {
+            $payload = self::build_sites_directory();
+            set_site_transient($cache_key, $payload, HOUR_IN_SECONDS);
+        }
+
+        header('Cache-Control: public, max-age=1800');
+        echo wp_json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    protected static function build_sites_directory()
+    {
+        global $wpdb;
+
+        $shops = array();
+
+        $has_col = $wpdb->get_var(
+            $wpdb->prepare("SHOW COLUMNS FROM `{$wpdb->blogs}` LIKE %s", 'tgs_site_code')
+        );
+
+        if ($has_col) {
+            $rows = $wpdb->get_results(
+                "SELECT blog_id, tgs_site_code
+                   FROM `{$wpdb->blogs}`
+                  WHERE tgs_site_code IS NOT NULL AND tgs_site_code <> ''
+                    AND archived = '0' AND deleted = '0' AND spam = '0'
+               ORDER BY tgs_site_code + 0, tgs_site_code"
+            );
+
+            foreach ((array) $rows as $row) {
+                $blog_id = (int) $row->blog_id;
+                $name = get_blog_option($blog_id, 'blogname', '');
+                $shops[] = array(
+                    'code' => (string) $row->tgs_site_code,
+                    'name' => wp_specialchars_decode((string) $name, ENT_QUOTES),
+                    'url'  => get_home_url($blog_id, '/pos/'),
+                );
+            }
+        }
+
+        return array(
+            'generated_at' => gmdate('c'),
+            'count'        => count($shops),
+            'shops'        => $shops,
+        );
+    }
+
+    protected static function serve_manifest()
+    {
+        $name = wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES);
+        if ($name === '') {
+            $name = 'TGS POS';
+        }
+
+        $manifest = array(
+            'id'               => home_url('/pos'),
+            'name'             => $name . ' — Bán hàng',
+            'short_name'       => self::clip($name, 18),
+            'description'      => 'Màn hình bán hàng ' . $name,
+            'lang'             => 'vi',
+            'dir'              => 'ltr',
+            'start_url'        => home_url('/pos/?src=pwa'),
+            'scope'            => self::site_path(),
+            'display'          => 'standalone',
+            'display_override' => array('standalone', 'minimal-ui'),
+            'orientation'      => 'portrait',
+            'background_color' => self::BG_COLOR,
+            'theme_color'      => self::THEME_COLOR,
+            'icons'            => array(
+                array(
+                    'src'     => self::asset('icon-192.png'),
+                    'sizes'   => '192x192',
+                    'type'    => 'image/png',
+                    'purpose' => 'any',
+                ),
+                array(
+                    'src'     => self::asset('icon-512.png'),
+                    'sizes'   => '512x512',
+                    'type'    => 'image/png',
+                    'purpose' => 'any',
+                ),
+                array(
+                    'src'     => self::asset('icon-maskable.png'),
+                    'sizes'   => '512x512',
+                    'type'    => 'image/png',
+                    'purpose' => 'maskable',
+                ),
+            ),
+        );
+
+        status_header(200);
+        header('Content-Type: application/manifest+json; charset=utf-8');
+        // Revalidate mỗi lần: shop đổi tên thì icon/label cập nhật theo, mà
+        // request rất nhẹ (một mảng, không truy vấn DB).
+        header('Cache-Control: no-cache');
+        echo wp_json_encode($manifest, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    protected static function serve_service_worker()
+    {
+        $version = 'tgs-pos-' . self::SW_VER . '-' . (defined('TMDPOS_PLUGIN_VERSION') ? TMDPOS_PLUGIN_VERSION : '0');
+        $assets_marker = '/plugins/tgs_pos/assets/';
+        $offline_html = '<!doctype html><html lang="vi"><meta charset="utf-8">'
+            . '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            . '<title>Mất mạng</title>'
+            . '<body style="font-family:system-ui,sans-serif;background:' . self::BG_COLOR . ';color:#fff;'
+            . 'display:flex;min-height:100vh;margin:0;align-items:center;justify-content:center;text-align:center;padding:24px">'
+            . '<div><div style="font-size:48px">📶</div><h2>Mất kết nối mạng</h2>'
+            . '<p style="opacity:.8">Kiểm tra 3G/4G hoặc wifi rồi mở lại ứng dụng bán hàng.</p>'
+            . '<button onclick="location.reload()" style="margin-top:8px;padding:10px 20px;border:0;border-radius:8px;'
+            . 'background:' . self::THEME_COLOR . ';color:#fff;font-size:15px">Thử lại</button></div></body></html>';
+
+        status_header(200);
+        header('Content-Type: text/javascript; charset=utf-8');
+        header('Service-Worker-Allowed: ' . self::site_path());
+        header('Cache-Control: no-cache, no-store, must-revalidate');
+
+        $v = wp_json_encode($version);
+        $marker = wp_json_encode($assets_marker);
+        $offline = wp_json_encode($offline_html);
+
+        echo <<<JS
+/* TGS POS service worker — sinh động theo từng site. Không sửa tay ở đây;
+   nội dung do class-tgs-pos-pwa.php in ra. */
+'use strict';
+var CACHE = {$v};
+var ASSET_MARKER = {$marker};
+var OFFLINE_HTML = {$offline};
+
+self.addEventListener('install', function (event) {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil((async function () {
+    var keys = await caches.keys();
+    await Promise.all(keys.map(function (k) {
+      return k === CACHE ? null : caches.delete(k);
+    }));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', function (event) {
+  if (event.data === 'tgs-pos-sw-skip-waiting') self.skipWaiting();
+});
+
+self.addEventListener('fetch', function (event) {
+  var req = event.request;
+  if (req.method !== 'GET') return;
+
+  var url;
+  try { url = new URL(req.url); } catch (e) { return; }
+  if (url.origin !== self.location.origin) return;
+
+  // Điều hướng trang (mở app) -> LUÔN đi mạng để lấy bản mới nhất.
+  // Mất mạng thì hiện trang thông báo, KHÔNG trả HTML cũ trong cache.
+  if (req.mode === 'navigate') {
+    event.respondWith((async function () {
+      try {
+        return await fetch(req);
+      } catch (err) {
+        return new Response(OFFLINE_HTML, {
+          status: 503,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' }
+        });
+      }
+    })());
+    return;
+  }
+
+  // File tĩnh của plugin POS -> cache-first (URL đã có ?ver= nên an toàn).
+  if (url.pathname.indexOf(ASSET_MARKER) !== -1) {
+    event.respondWith((async function () {
+      var cache = await caches.open(CACHE);
+      var hit = await cache.match(req);
+      if (hit) return hit;
+      try {
+        var res = await fetch(req);
+        if (res && res.status === 200 && res.type === 'basic') {
+          cache.put(req, res.clone());
+        }
+        return res;
+      } catch (err) {
+        return hit || Response.error();
+      }
+    })());
+  }
+
+  // Mọi thứ còn lại (AJAX, ảnh sản phẩm, API...) -> để trình duyệt tự lo.
+});
+JS;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Thẻ <head> — gọi từ template pos-layout-tailwind.php               */
+    /* ------------------------------------------------------------------ */
+
+    public static function print_head_tags()
+    {
+        $manifest_url = esc_url(home_url('/?tgs_pos_pwa=manifest'));
+        $sw_url       = esc_url(home_url('/?tgs_pos_pwa=sw'));
+        $scope        = esc_js(self::site_path());
+        $apple_icon   = esc_url(self::asset('icon-apple.png'));
+        $theme        = esc_attr(self::THEME_COLOR);
+
+        echo "\n    <!-- TGS POS PWA -->\n";
+        echo '    <link rel="manifest" href="' . $manifest_url . '">' . "\n";
+        echo '    <meta name="theme-color" content="' . $theme . '">' . "\n";
+        echo '    <meta name="mobile-web-app-capable" content="yes">' . "\n";
+        echo '    <link rel="apple-touch-icon" href="' . $apple_icon . '">' . "\n";
+        echo '    <script>' . "\n";
+        echo '    if ("serviceWorker" in navigator) {' . "\n";
+        echo '        window.addEventListener("load", function () {' . "\n";
+        echo '            navigator.serviceWorker.register("' . esc_js($sw_url) . '", { scope: "' . $scope . '" })' . "\n";
+        echo '                .then(function (reg) { reg.update(); })' . "\n";
+        echo '                .catch(function () {});' . "\n";
+        echo '        });' . "\n";
+        echo '    }' . "\n";
+        echo '    </script>' . "\n";
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Helpers                                                            */
+    /* ------------------------------------------------------------------ */
+
+    protected static function asset($file)
+    {
+        return TMDPOS_PLUGIN_URL . 'assets/pwa/' . ltrim($file, '/');
+    }
+
+    /** Đường dẫn gốc của site hiện tại: '/' hoặc '/shopX/' với multisite thư mục. */
+    protected static function site_path()
+    {
+        $path = wp_parse_url(home_url('/'), PHP_URL_PATH);
+        if (!is_string($path) || $path === '') {
+            return '/';
+        }
+        return trailingslashit($path);
+    }
+
+    protected static function clip($text, $len)
+    {
+        $text = trim(wp_strip_all_tags((string) $text));
+        if (function_exists('mb_substr')) {
+            return mb_substr($text, 0, $len);
+        }
+        return substr($text, 0, $len);
+    }
+}
