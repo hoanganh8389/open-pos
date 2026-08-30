@@ -351,9 +351,16 @@ JS;
     (function () {
         function standalone() {
             try {
-                return (window.matchMedia &&
-                    window.matchMedia('(display-mode: standalone)').matches) ||
-                    window.navigator.standalone === true;
+                var mm = window.matchMedia;
+                if (mm && (
+                    mm('(display-mode: standalone)').matches ||
+                    mm('(display-mode: minimal-ui)').matches ||
+                    mm('(display-mode: fullscreen)').matches ||
+                    mm('(display-mode: window-controls-overlay)').matches ||
+                    mm('(display-mode: tabbed)').matches
+                )) return true;
+                return window.navigator.standalone === true ||
+                    (document.referrer || '').indexOf('android-app://') === 0;
             } catch (e) { return false; }
         }
         if (standalone()) return;
@@ -502,46 +509,17 @@ JS;
         // (đã loại trường hợp đang chạy dạng app ở đầu hàm).
         if (isIOS && isSafari) {
             onReady(makeButton);
-            return;
         }
 
-        if (!isDesktop) return;
-
-        // Đã cài + đang mở bằng TAB trình duyệt -> nhắc mở bằng app cho gọn.
-        function openInAppHint() {
-            try { if (sessionStorage.getItem('tgs_pwa_openhint') === '1') return; } catch (e) {}
-            var h = document.createElement('div');
-            h.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483000;' +
-                'display:flex;align-items:center;gap:8px;background:#111827;color:#fff;' +
-                'padding:11px 14px;border-radius:26px;font-size:14px;font-weight:600;cursor:pointer;' +
-                'box-shadow:0 6px 18px rgba(0,0,0,.28);max-width:86vw;' +
-                'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
-            h.innerHTML = '<span style="font-size:16px">▶</span><span>Mở bằng ứng dụng đã cài</span>' +
-                '<span data-x style="margin-left:4px;opacity:.85;font-size:18px;line-height:1;padding:0 2px">×</span>';
-            h.addEventListener('click', function (e) {
-                try { sessionStorage.setItem('tgs_pwa_openhint', '1'); } catch (err) {}
-                h.remove();
-                if (e.target && e.target.hasAttribute('data-x')) return;
-                showHelp('openapp');
-            });
-            (document.body || document.documentElement).appendChild(h);
-        }
-
-        // PC: chỉ hiện nút CÀI khi chắc chắn CHƯA cài. Không tra được thì thôi,
-        // KHÔNG hiện (tránh làm phiền máy đã cài — lỗi bạn gặp).
-        function decideDesktop() {
-            if (bipFired || installedThisSession || btn) return;
-            if (!navigator.getInstalledRelatedApps) return;
-            navigator.getInstalledRelatedApps().then(function (apps) {
-                if (bipFired || installedThisSession) return;
-                if (apps && apps.length) {
-                    onReady(openInAppHint);
-                } else {
-                    onReady(makeButton);
-                }
-            }).catch(function () {});
-        }
-        setTimeout(decideDesktop, 3000);
+        /*
+         * PC: KHÔNG có nhánh dự phòng nào cả. Nút chỉ hiện khi beforeinstallprompt
+         * bắn — sự kiện này chỉ bắn khi đang ở TRÌNH DUYỆT và app CHƯA cài. Đang
+         * chạy dạng app (mọi display mode) hay đã cài rồi thì nó không bắn -> không
+         * có nút. Không cần đoán "mình có phải app không".
+         *
+         * Đổi lại: trên trình duyệt/cấu hình hiếm không bắn sự kiện này thì không
+         * có nút custom — nhưng vẫn còn icon Cài đặt sẵn trên thanh địa chỉ.
+         */
     })();
     </script>
 JS;
