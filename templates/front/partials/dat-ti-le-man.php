@@ -1,129 +1,164 @@
 <?php
 
 /**
- * TRẢ TỈ LỆ PHÓNG CỦA TRÌNH DUYỆT VỀ MẶC ĐỊNH MỖI LẦN TẢI TRANG.
+ * TRẢ TỈ LỆ PHÓNG CỦA TRÌNH DUYỆT VỀ MẶC ĐỊNH.
  * =============================================================================
  *
- * Tỉ lệ phóng (Ctrl + lăn chuột) được Chrome NHỚ THEO TÊN MIỀN và giữ mãi. Một
- * lần lỡ tay ở quầy là từ đó máy nào cũng mở màn bán hàng ở 150%: chữ to, lưới
- * hàng còn ba cột, giỏ bị đẩy khuất — mà người bán thường không biết vì sao,
- * cũng không biết đường bấm Ctrl+0.
+ * Tỉ lệ phóng (Ctrl + lăn chuột) được Chrome NHỚ THEO TÊN MIỀN / theo app và
+ * giữ mãi. Một lần lỡ tay ở quầy là màn bán hàng mở ở 150–175%: chữ to, lưới
+ * hàng vỡ cột, panel thanh toán đè lên nội dung. Người bán không biết đường
+ * bấm Ctrl+0.
  *
- * JS KHÔNG đặt được tỉ lệ phóng của trình duyệt (không có API nào, và cố tình
- * như vậy). Nên ở đây làm đường vòng: ĐO xem đang phóng bao nhiêu, rồi đặt
- * `zoom` ngược lại lên thẻ <html> cho bù đúng phần chênh.
+ * JS KHÔNG đặt được tỉ lệ phóng của trình duyệt. Đường vòng: ĐO mức phóng rồi
+ * đặt `zoom` ngược lại lên <html> cho bù đúng phần chênh.
  *
- *      Trình duyệt phóng 150%  →  html { zoom: 0.667 }  →  nhìn ra 100%
+ *      Phóng 175%  →  html { zoom: 0.571 }  →  nhìn ra 100%
  *
- * ── CHỈ BÙ MỘT LẦN, LÚC TẢI TRANG ─────────────────────────────────────────
+ * ── VÌ SAO BẢN TRƯỚC HỎNG ────────────────────────────────────────────────────
  *
- * Không theo dõi resize, không bù lại khi người dùng Ctrl+lăn tiếp. Phóng to
- * giữa ca là việc CÓ CHỦ Ý (soi mã lô, đọc số tiền cho khách xem) — giằng lại
- * là cướp quyền của người đang dùng. Chỉ mỗi lần mở trang mới trả về mốc.
+ *   • Chỉ đo bằng `outerWidth / innerWidth`. Trong CỬA SỔ APP ĐÃ CÀI không có
+ *     khung/tab nên hai số này gần bằng nhau → tỉ số ≈ 1 → tưởng đang 100% →
+ *     không bù → trang vỡ ở mức zoom thật.
+ *   • Chỉ chạy 1 lần lúc tải, không bao giờ gỡ `html{zoom}`. Bấm Ctrl+0 về 100%
+ *     thì phần bù cũ vẫn dính → phải F5 mới hết.
  *
- * ── ĐO BẰNG outerWidth / innerWidth ────────────────────────────────────────
+ * ── HAI CÁCH ĐO, DÙNG CÁI NÀO CHẮC HƠN ───────────────────────────────────────
  *
- * `outerWidth` là bề ngang cửa sổ tính theo pixel màn hình, KHÔNG đổi khi
- * phóng. `innerWidth` là bề ngang vùng nội dung tính theo pixel CSS, CÓ đổi.
- * Chia ra là ra tỉ lệ.
+ *   A. `outerWidth / innerWidth` — đúng cho TAB trình duyệt (có khung). Chỉ tin
+ *      khi outer hơn inner đủ nhiều (có khung thật).
+ *   B. `screen.availWidth / innerWidth` — đúng cho CỬA SỔ APP / cửa sổ phủ kín
+ *      màn hình. availWidth là bề ngang màn hình (KHÔNG đổi theo phóng trang,
+ *      có tính mức giãn Windows); innerWidth đổi theo phóng. Chia ra là tỉ lệ,
+ *      và mức giãn Windows tự triệt tiêu vì có ở cả hai vế.
  *
- * Không dùng `devicePixelRatio`: nó gộp cả tỉ lệ phóng LẪN mức giãn của
- * Windows. Màn 4K đặt giãn 150% ở mức hệ điều hành cũng cho dpr 1.5 y hệt máy
- * thường phóng 150% — bù theo nó là bóp nhỏ màn của một máy vốn đang đúng.
+ * ── TỰ GỠ + CHẠY LẠI ────────────────────────────────────────────────────────
  *
- * ── HAI CHỖ PHẢI TRÁNH ─────────────────────────────────────────────────────
+ * Mỗi lần đánh giá đều XOÁ phần bù cũ trước khi đo. Chạy lại khi cửa sổ đổi
+ * kích thước (Chrome bắn 'resize' khi Ctrl+lăn), khi tab hiện lại, khi khôi
+ * phục bfcache → về 100% là tự gỡ, KHÔNG cần F5.
  *
- *   • TRONG IFRAME: `outerWidth` là của cửa sổ ngoài còn `innerWidth` là của
- *     khung — chia ra một con số chẳng nghĩa gì. Trang con ở khổ điện thoại
- *     chạy trong iframe, nên phải bỏ qua.
- *   • MÁY CẢM ỨNG: ở đó "phóng to" là chụm hai ngón, thuộc visual viewport,
- *     đo kiểu này ra số khác hẳn. Phần đó `meta viewport` đã lo rồi.
+ * ── CHỈ BÙ KHI LỆCH NHIỀU ────────────────────────────────────────────────────
+ *
+ * Chỉ đụng vào khi mức phóng ≤ 80% hoặc ≥ 125% — đó là chỗ layout thật sự vỡ.
+ * Quanh mốc (90–110%) để yên: bù nhầm quanh 1 (do nhiễu đo) còn hại hơn.
+ *
+ * ── BỎ QUA ───────────────────────────────────────────────────────────────────
+ *   • Trong iframe (trang con khổ điện thoại).
+ *   • Máy cảm ứng — "phóng" là chụm hai ngón, meta viewport đã lo.
  *
  * @package tgs_pos
  */
 
 defined('ABSPATH') || exit;
 
-/**
- * Tỉ lệ muốn thấy mỗi lần mở trang, tính theo phần trăm.
- *
- * ĐỔI Ở ĐÂY nếu muốn mốc khác 100%. Có filter để một site riêng đặt khác mà
- * không phải sửa file.
- */
 $tgs_ti_le = (int) apply_filters('tgs_pos_ti_le_man_mac_dinh', 100);
 $tgs_ti_le = max(25, min(300, $tgs_ti_le));
-?>
-<?php
-/*
- * BẢN IN KHÔNG ĐƯỢC DÍNH PHẦN BÙ.
- *
- * Hoá đơn vốn in từ một cửa sổ riêng (pos-receipt-template.js tự dựng document
- * mới) nên không ảnh hưởng. Nhưng ai đó bấm Ctrl+P thẳng trên màn bán hàng thì
- * `zoom` sẽ co cả tờ giấy — khổ giấy 80mm mà co lại là hỏng tờ bill.
- *
- * `!important` trong stylesheet thắng được style gắn thẳng vào thẻ, nên một
- * dòng này đủ gỡ phần bù lúc in.
- */
+
+/* Chặn phóng bằng Ctrl + lăn chuột (nguyên nhân lỡ tay số 1). Ctrl +/- bàn
+   phím vẫn dùng được để cố ý phóng. Tắt bằng filter nếu không muốn. */
+$tgs_chan_wheel = (bool) apply_filters('tgs_pos_chan_zoom_lan_chuot', true);
 ?>
 <style>
-    @media print {
-        html { zoom: 1 !important; }
-    }
+    /* Bản in không được dính phần bù — khổ 80mm co lại là hỏng bill. */
+    @media print { html { zoom: 1 !important; } }
 </style>
 <script>
     (function () {
-        /*
-         * Phần đã bù, để chỗ khác quy đổi ngược ra bề ngang thật. Gán trước mọi
-         * lệnh thoát, nhờ vậy nơi dùng cứ chia thẳng, không phải kiểm tra có hay
-         * không.
-         */
         window.tgsPosBuPhong = 1;
 
         var MONG_MUON = <?php echo (int) $tgs_ti_le; ?> / 100;
-
-        /* Các nấc phóng Chrome cho chọn — đo xong nắn về nấc gần nhất. */
+        var CHAN_WHEEL = <?php echo $tgs_chan_wheel ? 'true' : 'false'; ?>;
         var NAC = [.25, .33, .5, .67, .75, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
 
-        /**
-         * Nắn số đo thô về nấc phóng gần nhất.
-         *
-         * Lệch quá nửa nấc thì phép đo không đáng tin — cửa sổ có viền lạ, hoặc
-         * DevTools cắm bên cạnh làm innerWidth hụt đi. Lúc đó trả về null để
-         * KHÔNG làm gì: thà để nguyên còn hơn phóng bừa một con số bịa.
-         */
-        function nanVeNac(tho) {
-            var tot = null;
-            var lech = Infinity;
-
+        function nanVeNac(tho, dungSai) {
+            var tot = null, lech = Infinity;
             for (var i = 0; i < NAC.length; i++) {
                 var d = Math.abs(NAC[i] - tho);
                 if (d < lech) { lech = d; tot = NAC[i]; }
             }
-
-            return lech <= 0.05 ? tot : null;
+            return lech <= (dungSai || 0.05) ? tot : null;
         }
 
-        if (window.top !== window.self) { return; }   // trong iframe — xem chú thích đầu file
-
-        if (!window.matchMedia ||
-            !window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-            return;                                    // máy cảm ứng
+        function phuKinManHinh() {
+            if (!window.matchMedia) return false;
+            if (window.matchMedia('(display-mode: standalone)').matches ||
+                window.matchMedia('(display-mode: minimal-ui)').matches ||
+                window.matchMedia('(display-mode: fullscreen)').matches ||
+                window.navigator.standalone === true) return true;
+            var man = (window.screen && window.screen.availWidth) || 0;
+            return man > 0 && (window.outerWidth || 0) >= man * 0.92;
         }
 
-        var goc = document.documentElement;
-        if (!goc || typeof goc.style.zoom === 'undefined') { return; }
+        /* Trả mức phóng đã nắn về nấc, hoặc null nếu không đo chắc được. */
+        function doMucPhong() {
+            var ngoai = window.outerWidth || 0;
+            var trong = window.innerWidth || 0;
+            if (trong < 200) return null;
 
-        var ngoai = window.outerWidth || 0;
-        var trong = window.innerWidth || 0;
-        if (ngoai < 200 || trong < 200) { return; }    // cửa sổ chưa dựng xong
+            /* A — có khung (tab trình duyệt). */
+            if (ngoai - trong >= 14) {
+                var a = nanVeNac(ngoai / trong, 0.05);
+                if (a) return a;
+            }
 
-        var dangPhong = nanVeNac(ngoai / trong);
-        if (!dangPhong) { return; }
+            /* B — cửa sổ app / phủ kín màn hình. */
+            var man = (window.screen && window.screen.availWidth) || 0;
+            if (man >= 200 && phuKinManHinh()) {
+                var b = nanVeNac(man / trong, 0.07);
+                if (b) return b;
+            }
+            return null;
+        }
 
-        var bu = MONG_MUON / dangPhong;
-        if (Math.abs(bu - 1) < 0.01) { return; }       // đang đúng mốc, đừng đụng vào
+        function chayDuoc() {
+            if (window.top !== window.self) return false;
+            if (!window.matchMedia ||
+                !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return false;
+            var goc = document.documentElement;
+            return !!(goc && typeof goc.style.zoom !== 'undefined');
+        }
 
-        goc.style.zoom = bu;
-        window.tgsPosBuPhong = bu;
+        /* Các số đo (outerWidth/innerWidth/availWidth) ở tầng CỬA SỔ, KHÔNG bị
+           `html{zoom}` tác động — nên không cần gỡ bù trước khi đo. */
+        var boQuaDenLuc = 0;
+
+        function danhGia() {
+            if (!chayDuoc()) return;
+            if (Date.now() < boQuaDenLuc) return;   // vừa tự đổi zoom -> bỏ resize dội lại
+
+            var phong = doMucPhong();
+
+            var buMoi;
+            if (!phong || (phong >= 0.9 && phong <= 1.1)) {
+                buMoi = 1;                          // ~100% -> không bù
+            } else {
+                buMoi = MONG_MUON / phong;
+                if (Math.abs(buMoi - 1) < 0.02) buMoi = 1;
+            }
+
+            /* Chỉ đụng DOM khi giá trị THỰC SỰ đổi -> gọi lại bao nhiêu lần cũng
+               không thrash, không vòng lặp. */
+            if (Math.abs(buMoi - (window.tgsPosBuPhong || 1)) < 0.005) return;
+
+            document.documentElement.style.zoom = (buMoi === 1) ? '' : buMoi;
+            window.tgsPosBuPhong = buMoi;
+            boQuaDenLuc = Date.now() + 400;
+        }
+
+        var hen = null;
+        function henLai() { clearTimeout(hen); hen = setTimeout(danhGia, 150); }
+
+        danhGia();
+        window.addEventListener('resize', henLai);
+        window.addEventListener('pageshow', function (e) { if (e.persisted) henLai(); });
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') henLai();
+        });
+
+        if (CHAN_WHEEL) {
+            window.addEventListener('wheel', function (e) {
+                if (e.ctrlKey) e.preventDefault();
+            }, { passive: false, capture: true });
+        }
     })();
 </script>
