@@ -171,6 +171,11 @@ class TGS_POS_PWA
             'orientation'      => 'portrait',
             'background_color' => self::BG_COLOR,
             'theme_color'      => self::THEME_COLOR,
+            // Mở lại app đã có sẵn thay vì bật cửa sổ mới.
+            'launch_handler'   => array('client_mode' => 'focus-existing'),
+            // Link tới màn bán hàng (bấm từ Zalo, shortcut, email…) mở thẳng
+            // bằng app đã cài, không mở tab trình duyệt.
+            'handle_links'     => 'preferred',
             'icons'            => array(
                 array(
                     'src'     => self::asset('icon-192.png'),
@@ -425,7 +430,14 @@ JS;
         }
 
         function showHelp(kind) {
-            var inner = kind === 'ios'
+            var inner = kind === 'openapp'
+                ? '<div style="font-weight:700;font-size:16px;margin-bottom:10px">Mở bằng ứng dụng đã cài</div>' +
+                  '<div>Cách 1: bấm nút <b>Mở trong ứng dụng</b> ở <b>thanh địa chỉ</b> của trình duyệt.</div>' +
+                  '<div style="margin-top:8px">Cách 2: mở bằng <b>icon trên Taskbar / Start Menu</b> ' +
+                  '(gõ "Bán hàng" ở ô tìm kiếm Windows).</div>' +
+                  '<div style="margin-top:8px;color:#6b7280">Trang web không tự bật app hộ được — ' +
+                  'nên dùng icon cho nhanh, hoặc đặt app tự khởi động khi bật máy.</div>'
+                : kind === 'ios'
                 ? '<div style="font-weight:700;font-size:16px;margin-bottom:10px">Cài lên màn hình chính (iPhone)</div>' +
                   '<div>1. Mở bằng <b>Safari</b> (không phải Zalo/Chrome).</div>' +
                   '<div>2. Bấm nút <b>Chia sẻ</b> ↑ ở thanh dưới.</div>' +
@@ -493,21 +505,43 @@ JS;
             return;
         }
 
-        // PC: nếu vài giây không thấy beforeinstallprompt (một số cấu hình
-        // Chrome/Edge không bắn) thì vẫn hiện nút -> bấm ra hướng dẫn. Bỏ qua
-        // nếu phát hiện app đã được cài trên máy.
-        if (isDesktop) {
-            setTimeout(function () {
-                if (bipFired || installedThisSession || btn) return;
-                if (navigator.getInstalledRelatedApps) {
-                    navigator.getInstalledRelatedApps().then(function (apps) {
-                        if (!apps || !apps.length) onReady(makeButton);
-                    }).catch(function () { onReady(makeButton); });
+        if (!isDesktop) return;
+
+        // Đã cài + đang mở bằng TAB trình duyệt -> nhắc mở bằng app cho gọn.
+        function openInAppHint() {
+            try { if (sessionStorage.getItem('tgs_pwa_openhint') === '1') return; } catch (e) {}
+            var h = document.createElement('div');
+            h.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483000;' +
+                'display:flex;align-items:center;gap:8px;background:#111827;color:#fff;' +
+                'padding:11px 14px;border-radius:26px;font-size:14px;font-weight:600;cursor:pointer;' +
+                'box-shadow:0 6px 18px rgba(0,0,0,.28);max-width:86vw;' +
+                'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+            h.innerHTML = '<span style="font-size:16px">▶</span><span>Mở bằng ứng dụng đã cài</span>' +
+                '<span data-x style="margin-left:4px;opacity:.85;font-size:18px;line-height:1;padding:0 2px">×</span>';
+            h.addEventListener('click', function (e) {
+                try { sessionStorage.setItem('tgs_pwa_openhint', '1'); } catch (err) {}
+                h.remove();
+                if (e.target && e.target.hasAttribute('data-x')) return;
+                showHelp('openapp');
+            });
+            (document.body || document.documentElement).appendChild(h);
+        }
+
+        // PC: chỉ hiện nút CÀI khi chắc chắn CHƯA cài. Không tra được thì thôi,
+        // KHÔNG hiện (tránh làm phiền máy đã cài — lỗi bạn gặp).
+        function decideDesktop() {
+            if (bipFired || installedThisSession || btn) return;
+            if (!navigator.getInstalledRelatedApps) return;
+            navigator.getInstalledRelatedApps().then(function (apps) {
+                if (bipFired || installedThisSession) return;
+                if (apps && apps.length) {
+                    onReady(openInAppHint);
                 } else {
                     onReady(makeButton);
                 }
-            }, 3500);
+            }).catch(function () {});
         }
+        setTimeout(decideDesktop, 3000);
     })();
     </script>
 JS;
