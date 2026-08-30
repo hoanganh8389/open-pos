@@ -355,14 +355,20 @@ JS;
 
         var SESSION_KEY = 'tgs_pwa_install_hidden';
         var DONE_KEY = 'tgs_pwa_installed';
-        try { if (localStorage.getItem(DONE_KEY) === '1') return; } catch (e) {}
-        try { if (sessionStorage.getItem(SESSION_KEY) === '1') return; } catch (e) {}
 
         var ua = navigator.userAgent || '';
         var isIOS = /iphone|ipad|ipod/i.test(ua) ||
             (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         var isSafari = /safari/i.test(ua) && !/crios|fxios|edgios|edga|opr\//i.test(ua);
         var isDesktop = !isIOS && !/android|mobile/i.test(ua);
+
+        try { if (localStorage.getItem(DONE_KEY) === '1') return; } catch (e) {}
+        // PC chưa cài: LUÔN hiện lời mời (không cho tắt tạm). Chỉ điện thoại mới
+        // cho bấm × ẩn đến hết phiên.
+        if (!isDesktop) {
+            try { if (sessionStorage.getItem(SESSION_KEY) === '1') return; } catch (e) {}
+        }
+
         var deferredPrompt = null;
         var btn = null;
 
@@ -388,8 +394,9 @@ JS;
             btn.innerHTML =
                 '<span style="font-size:18px;line-height:1">' + (isDesktop ? '💻' : '📲') + '</span>' +
                 '<span>' + label + '</span>' +
-                '<span data-x title="Để sau" style="margin-left:4px;opacity:.85;font-size:18px;' +
-                'line-height:1;padding:0 2px">×</span>';
+                (isDesktop ? '' :
+                    '<span data-x title="Để sau" style="margin-left:4px;opacity:.85;font-size:18px;' +
+                    'line-height:1;padding:0 2px">×</span>');
             (document.body || document.documentElement).appendChild(btn);
             btn.addEventListener('click', function (e) {
                 if (e.target && e.target.hasAttribute('data-x')) { hideForSession(); return; }
