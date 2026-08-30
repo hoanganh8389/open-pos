@@ -118,6 +118,9 @@ if (
      * một cái từ 150% về 100%.
      */
     require TMDPOS_PLUGIN_PATH . 'templates/front/partials/dat-ti-le-man.php';
+
+    // Nút tải lại cố định (góc dưới-trái, chỉ PC).
+    require TMDPOS_PLUGIN_PATH . 'templates/front/partials/nut-tai-lai.php';
     ?>
 
     <!-- Tailwind CSS (local) -->
