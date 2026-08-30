@@ -602,7 +602,9 @@ if (!class_exists('Tmdpos_Init')) {
                 return $length;
             }
 
-            $minimum_pos_session = 14 * DAY_IN_SECONDS;
+            // Máy ở shop là máy dùng riêng cả ngày — kéo dài phiên để mở app
+            // (kể cả PWA đã cài) không phải đăng nhập lại liên tục.
+            $minimum_pos_session = 60 * DAY_IN_SECONDS;
             return max((int) $length, $minimum_pos_session);
         }
 

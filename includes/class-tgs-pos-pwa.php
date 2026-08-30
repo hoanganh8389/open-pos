@@ -323,6 +323,111 @@ JS;
         echo '        });' . "\n";
         echo '    }' . "\n";
         echo '    </script>' . "\n";
+
+        self::print_back_guard();
+    }
+
+    /**
+     * "Đệm" cho nút Lùi của điện thoại khi chạy dạng app đã cài (standalone).
+     *
+     * Mặc định: PWA hết lịch sử trang -> nút lùi đóng luôn app, mở lại phải vào
+     * từ đầu. Ở đây:
+     *   - Nút lùi lần 1 khi đang mở modal/offcanvas  -> đóng modal đó.
+     *   - Nút lùi khi không có gì mở                  -> hiện "Bấm lùi lần nữa
+     *     để thoát", chỉ lần bấm thứ 2 trong 2 giây mới thật sự thoát.
+     * Chạy trong trình duyệt thường (tab) thì KHÔNG can thiệp gì.
+     */
+    protected static function print_back_guard()
+    {
+        echo <<<'JS'
+    <script>
+    (function () {
+        var standalone = false;
+        try {
+            standalone = (window.matchMedia &&
+                window.matchMedia('(display-mode: standalone)').matches) ||
+                window.navigator.standalone === true;
+        } catch (e) {}
+        if (!standalone) return;
+
+        var lastHintAt = 0;
+
+        function pushGuard() {
+            try { history.pushState({ tgsBackGuard: 1 }, ''); } catch (e) {}
+        }
+
+        function toast(msg) {
+            var t = document.getElementById('tgs-back-toast');
+            if (!t) {
+                t = document.createElement('div');
+                t.id = 'tgs-back-toast';
+                t.style.cssText = 'position:fixed;left:50%;bottom:30px;transform:translateX(-50%);' +
+                    'background:rgba(17,24,39,.92);color:#fff;padding:10px 18px;border-radius:22px;' +
+                    'font-size:14px;z-index:2147483647;pointer-events:none;transition:opacity .3s;';
+                (document.body || document.documentElement).appendChild(t);
+            }
+            t.textContent = msg;
+            t.style.opacity = '1';
+            clearTimeout(t._hideTimer);
+            t._hideTimer = setTimeout(function () { t.style.opacity = '0'; }, 1600);
+        }
+
+        function closeTopLayer() {
+            var el = document.querySelector('.modal.show, .offcanvas.show');
+            if (!el) return false;
+            try {
+                if (window.bootstrap) {
+                    var inst = null;
+                    if (el.classList.contains('offcanvas') && bootstrap.Offcanvas) {
+                        inst = bootstrap.Offcanvas.getInstance(el);
+                    } else if (bootstrap.Modal) {
+                        inst = bootstrap.Modal.getInstance(el);
+                    }
+                    if (inst) { inst.hide(); return true; }
+                }
+                el.classList.remove('show');
+                el.style.display = 'none';
+            } catch (e) {}
+            return true;
+        }
+
+        var allowExit = false;
+
+        function onPop() {
+            // Nút lùi đóng modal/offcanvas đang mở trước tiên.
+            if (closeTopLayer()) { pushGuard(); return; }
+
+            if (allowExit) {
+                // Đã cho phép thoát -> KHÔNG nạp lại đệm, để nút lùi đi tiếp.
+                return;
+            }
+
+            var now = Date.now();
+            if (now - lastHintAt < 2000) {
+                // Bấm lùi lần 2 trong 2 giây -> cho thoát.
+                allowExit = true;
+                try { history.back(); } catch (e) {}
+                return;
+            }
+            lastHintAt = now;
+            pushGuard();
+            toast('Bấm lùi lần nữa để thoát');
+        }
+
+        function arm() {
+            pushGuard();
+            window.addEventListener('popstate', onPop);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', arm);
+        } else {
+            arm();
+        }
+    })();
+    </script>
+JS;
+        echo "\n";
     }
 
     /* ------------------------------------------------------------------ */
