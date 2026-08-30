@@ -109,6 +109,49 @@ $tgs_ux_reload = !empty($tgs_ux_reload);
             }
         }
 
+        /**
+         * BỀ NGANG KHỔ BÀY — đo sao cho KHÔNG co giãn theo tỉ lệ phóng.
+         *
+         * `window.innerWidth` co theo Ctrl+lăn. Máy cảm ứng ở quầy lỡ tay phóng
+         * lên 150% là innerWidth tụt xuống dưới 1024 → xếp nhầm sang khổ máy
+         * tính bảng → đổi hẳn markup → phải về 100% + tải lại mới hết. Đây chính
+         * là lỗi "vòng lặp 100% + F5".
+         *
+         * Máy cảm ứng gần như luôn chạy TOÀN MÀN HÌNH (app đã cài, hoặc tab phủ
+         * kín). Khi đó đo bằng `window.screen` — kích thước màn hình vật lý theo
+         * pixel CSS (đã gộp mức giãn Windows, KHÔNG đổi theo phóng trang):
+         *
+         *   • Cạnh NGẮN < 650  → điện thoại → luôn 'mobile', kể cả xoay ngang
+         *     để quét mã vạch (không swap markup giữa chừng).
+         *   • Còn lại → dùng bề ngang màn ở hướng hiện tại (screen.width): màn
+         *     quầy 1366/1920 ra 'pc'; tablet dựng đứng ~800 ra 'tablet'.
+         *
+         * Chỉ khi KHÔNG phủ kín màn hình (hiếm — máy chạm chạy cửa sổ nhỏ) mới
+         * quay lại cách cũ: innerWidth chia phần bù zoom.
+         */
+        function beNgangKho() {
+            var trong = window.innerWidth || document.documentElement.clientWidth || 0;
+            var manW = (window.screen && window.screen.width) || 0;
+            var manH = (window.screen && window.screen.height) || 0;
+            var ngoai = window.outerWidth || 0;
+
+            var phuKin = window.matchMedia && (
+                window.matchMedia('(display-mode: standalone)').matches ||
+                window.matchMedia('(display-mode: minimal-ui)').matches ||
+                window.matchMedia('(display-mode: fullscreen)').matches ||
+                window.navigator.standalone === true
+            );
+
+            if (manW >= 200 && manH >= 200 && (phuKin || ngoai >= manW * 0.9)) {
+                if (Math.min(manW, manH) < MAX_MOBILE) {
+                    return MAX_MOBILE - 1;              // ép khổ 'mobile'
+                }
+                return manW;                           // bề ngang màn, không theo zoom
+            }
+
+            return trong / (window.tgsPosBuPhong || 1);
+        }
+
         function khoMan() {
             /*
              * KHÔNG PHẢI MÁY CHẠM ⇒ LUÔN LÀ MÁY BÀN.
@@ -119,22 +162,7 @@ $tgs_ux_reload = !empty($tgs_ux_reload);
              */
             if (!layMayCham()) { return 'pc'; }
 
-            var w = window.innerWidth || document.documentElement.clientWidth || 0;
-
-            /*
-             * Quy về bề ngang THẬT của khung bày.
-             *
-             * dat-ti-le-man.php có thể đã đặt `zoom` lên <html> để bù tỉ lệ
-             * phóng. Khi đó innerWidth vẫn báo con số của trình duyệt, còn chỗ
-             * bày nội dung thì rộng hơn đúng bấy nhiêu lần — không chia ra thì
-             * một máy phóng 250% bị xếp nhầm sang khổ máy tính bảng dù nhìn
-             * trên màn nó đang rộng đúng bằng máy bàn.
-             *
-             * Chia cho phần đã bù luôn đúng kể cả sau khi người dùng tự
-             * Ctrl+lăn tiếp: lúc đó innerWidth đã đổi theo, còn phần bù thì
-             * đứng yên.
-             */
-            w = w / (window.tgsPosBuPhong || 1);
+            var w = beNgangKho();
             if (w < MAX_MOBILE) { return 'mobile'; }
             if (w <= MAX_TABLET) { return 'tablet'; }
             return 'pc';

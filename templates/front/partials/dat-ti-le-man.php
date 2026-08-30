@@ -53,10 +53,6 @@ defined('ABSPATH') || exit;
 
 $tgs_ti_le = (int) apply_filters('tgs_pos_ti_le_man_mac_dinh', 100);
 $tgs_ti_le = max(25, min(300, $tgs_ti_le));
-
-/* Chặn phóng bằng Ctrl + lăn chuột (nguyên nhân lỡ tay số 1). Ctrl +/- bàn
-   phím vẫn dùng được để cố ý phóng. Tắt bằng filter nếu không muốn. */
-$tgs_chan_wheel = (bool) apply_filters('tgs_pos_chan_zoom_lan_chuot', true);
 ?>
 <style>
     /* Bản in không được dính phần bù — khổ 80mm co lại là hỏng bill. */
@@ -67,7 +63,6 @@ $tgs_chan_wheel = (bool) apply_filters('tgs_pos_chan_zoom_lan_chuot', true);
         window.tgsPosBuPhong = 1;
 
         var MONG_MUON = <?php echo (int) $tgs_ti_le; ?> / 100;
-        var CHAN_WHEEL = <?php echo $tgs_chan_wheel ? 'true' : 'false'; ?>;
         var NAC = [.25, .33, .5, .67, .75, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
 
         function nanVeNac(tho, dungSai) {
@@ -154,11 +149,5 @@ $tgs_chan_wheel = (bool) apply_filters('tgs_pos_chan_zoom_lan_chuot', true);
         document.addEventListener('visibilitychange', function () {
             if (document.visibilityState === 'visible') henLai();
         });
-
-        if (CHAN_WHEEL) {
-            window.addEventListener('wheel', function (e) {
-                if (e.ctrlKey) e.preventDefault();
-            }, { passive: false, capture: true });
-        }
     })();
 </script>
