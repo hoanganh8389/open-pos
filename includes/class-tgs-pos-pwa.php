@@ -325,6 +325,157 @@ JS;
         echo '    </script>' . "\n";
 
         self::print_back_guard();
+        self::print_install_ui();
+    }
+
+    /**
+     * Lời mời "Cài ứng dụng" nổi ở góc màn bán hàng.
+     *
+     *  - PC (Chrome/Edge) + Android/Chrome: bắt beforeinstallprompt -> bấm nút
+     *    là gọi thẳng hộp thoại cài đặt của trình duyệt. Cài xong (PC) hiện nhắc
+     *    "chuột phải ở Taskbar -> Ghim".
+     *  - iPhone/Safari: không có API cài -> bấm nút mở hướng dẫn Chia sẻ ->
+     *    Thêm vào MH chính. PC không bắt được sự kiện thì cũng mở hướng dẫn.
+     *  - Bấm × : ẩn đến hết phiên trình duyệt (lần vào sau lại mời tiếp).
+     *  - Đã cài thật (standalone / appinstalled): thôi hẳn, không mời nữa.
+     */
+    protected static function print_install_ui()
+    {
+        echo <<<'JS'
+    <script>
+    (function () {
+        function standalone() {
+            try {
+                return (window.matchMedia &&
+                    window.matchMedia('(display-mode: standalone)').matches) ||
+                    window.navigator.standalone === true;
+            } catch (e) { return false; }
+        }
+        if (standalone()) return;
+
+        var SESSION_KEY = 'tgs_pwa_install_hidden';
+        var DONE_KEY = 'tgs_pwa_installed';
+        try { if (localStorage.getItem(DONE_KEY) === '1') return; } catch (e) {}
+        try { if (sessionStorage.getItem(SESSION_KEY) === '1') return; } catch (e) {}
+
+        var ua = navigator.userAgent || '';
+        var isIOS = /iphone|ipad|ipod/i.test(ua) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        var isSafari = /safari/i.test(ua) && !/crios|fxios|edgios|edga|opr\//i.test(ua);
+        var isDesktop = !isIOS && !/android|mobile/i.test(ua);
+        var deferredPrompt = null;
+        var btn = null;
+
+        function hideForSession() {
+            try { sessionStorage.setItem(SESSION_KEY, '1'); } catch (e) {}
+            if (btn) { btn.remove(); btn = null; }
+        }
+        function markInstalled() {
+            try { localStorage.setItem(DONE_KEY, '1'); } catch (e) {}
+            if (btn) { btn.remove(); btn = null; }
+        }
+
+        function makeButton() {
+            if (btn) return btn;
+            var label = isDesktop ? 'Cài phần mềm bán hàng lên máy' : 'Cài ứng dụng';
+            btn = document.createElement('div');
+            btn.id = 'tgs-pwa-install';
+            btn.style.cssText = 'position:fixed;right:16px;bottom:' + (isDesktop ? '16px' : '84px') +
+                ';z-index:2147483000;display:flex;align-items:center;gap:8px;background:#0096be;' +
+                'color:#fff;padding:11px 14px;border-radius:26px;font-size:14px;font-weight:600;' +
+                'box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;max-width:86vw;' +
+                'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+            btn.innerHTML =
+                '<span style="font-size:18px;line-height:1">' + (isDesktop ? '💻' : '📲') + '</span>' +
+                '<span>' + label + '</span>' +
+                '<span data-x title="Để sau" style="margin-left:4px;opacity:.85;font-size:18px;' +
+                'line-height:1;padding:0 2px">×</span>';
+            (document.body || document.documentElement).appendChild(btn);
+            btn.addEventListener('click', function (e) {
+                if (e.target && e.target.hasAttribute('data-x')) { hideForSession(); return; }
+                onClick();
+            });
+            return btn;
+        }
+
+        function onClick() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then(function (res) {
+                    deferredPrompt = null;
+                    if (res && res.outcome === 'accepted') markInstalled();
+                    else hideForSession();
+                });
+            } else if (isIOS) {
+                showHelp('ios');
+            } else if (isDesktop) {
+                showHelp('desktop');
+            }
+        }
+
+        function showHelp(kind) {
+            var inner = kind === 'ios'
+                ? '<div style="font-weight:700;font-size:16px;margin-bottom:10px">Cài lên màn hình chính (iPhone)</div>' +
+                  '<div>1. Mở bằng <b>Safari</b> (không phải Zalo/Chrome).</div>' +
+                  '<div>2. Bấm nút <b>Chia sẻ</b> ↑ ở thanh dưới.</div>' +
+                  '<div>3. Chọn <b>Thêm vào Màn hình chính</b> → <b>Thêm</b>.</div>'
+                : '<div style="font-weight:700;font-size:16px;margin-bottom:10px">Cài lên máy tính</div>' +
+                  '<div>Nhìn lên <b>thanh địa chỉ</b>, bấm biểu tượng <b>Cài đặt</b> ' +
+                  '(hình màn hình có mũi tên ⤓ / dấu ⊕) ở cuối ô địa chỉ → <b>Cài đặt</b>.</div>' +
+                  '<div style="margin-top:8px">Hoặc menu <b>⋮</b> → <b>Cài ứng dụng này…</b></div>' +
+                  '<div style="margin-top:8px;color:#6b7280">Cài xong: chuột phải biểu tượng dưới ' +
+                  '<b>thanh Taskbar</b> → <b>Ghim vào Taskbar</b>.</div>';
+            var wrap = document.createElement('div');
+            wrap.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:rgba(0,0,0,.5);' +
+                'display:flex;align-items:center;justify-content:center;padding:16px;' +
+                'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+            wrap.innerHTML = '<div style="background:#fff;color:#111827;width:100%;max-width:460px;' +
+                'border-radius:16px;padding:22px;font-size:15px;line-height:1.6">' + inner +
+                '<button type="button" style="margin-top:16px;width:100%;padding:11px;border:0;' +
+                'border-radius:10px;background:#0096be;color:#fff;font-size:15px;font-weight:600">Đã hiểu</button></div>';
+            wrap.addEventListener('click', function (e) {
+                if (e.target === wrap || e.target.tagName === 'BUTTON') wrap.remove();
+            });
+            (document.body || document.documentElement).appendChild(wrap);
+        }
+
+        function pinToast() {
+            if (!isDesktop) return;
+            var t = document.createElement('div');
+            t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);' +
+                'background:#111827;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;' +
+                'max-width:90vw;z-index:2147483600;box-shadow:0 8px 24px rgba(0,0,0,.3);' +
+                'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+            t.textContent = 'Đã cài xong! Chuột phải biểu tượng dưới thanh Taskbar → "Ghim vào Taskbar".';
+            (document.body || document.documentElement).appendChild(t);
+            setTimeout(function () { t.style.transition = 'opacity .4s'; t.style.opacity = '0'; }, 6000);
+            setTimeout(function () { t.remove(); }, 6600);
+        }
+
+        window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            deferredPrompt = e;
+            makeButton();
+        });
+
+        window.addEventListener('appinstalled', function () {
+            markInstalled();
+            pinToast();
+        });
+
+        // iOS Safari + desktop: không có beforeinstallprompt -> vẫn hiện nút,
+        // bấm ra bảng hướng dẫn.
+        if ((isIOS && isSafari) || isDesktop) {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', makeButton);
+            } else {
+                makeButton();
+            }
+        }
+    })();
+    </script>
+JS;
+        echo "\n";
     }
 
     /**
