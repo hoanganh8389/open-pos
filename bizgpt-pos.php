@@ -54,8 +54,20 @@ if (file_exists($manual_promotion_fallback)) {
  * Tự vá dữ liệu cũ của từng site, mỗi site đúng một lần, ngay lần đầu có người
  * mở trang. Không phải chạy tay 650 shop.
  */
+/*
+ * KILL-SWITCH: đặt define('TGS_POS_SKIP_MIGRATIONS', true) trong wp-config.php
+ * để TẮT toàn bộ vá bảng/cột tự động của tgs_pos (Data_Migration, Schema_Guard,
+ * Index_Helper). Dùng khi có "cơn bão ALTER TABLE ... Waiting for metadata lock"
+ * lúc đông shop. Gỡ define đi khi đã xử lý xong.
+ */
+if (!defined('TGS_POS_SKIP_MIGRATIONS')) {
+    define('TGS_POS_SKIP_MIGRATIONS', false);
+}
+
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-data-migration.php';
-TGS_POS_Data_Migration::init();
+if (!TGS_POS_SKIP_MIGRATIONS) {
+    TGS_POS_Data_Migration::init();
+}
 
 /*
  * Phiếu luân chuyển nội bộ (xuất 12 / nhận 13). Đọc và duyệt thẳng trên bảng
@@ -187,7 +199,7 @@ if (file_exists($site_permission_file)) {
 // Schema Guard: tự vá cột thiếu cho bảng theo-site khi NVBH mở POS
 // (migration của tgs_shop_management chỉ chạy ở wp-admin của từng shop).
 $schema_guard_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-schema-guard.php';
-if (file_exists($schema_guard_file)) {
+if (file_exists($schema_guard_file) && !TGS_POS_SKIP_MIGRATIONS) {
     require_once $schema_guard_file;
     TGS_POS_Schema_Guard::init();
 }
@@ -239,7 +251,7 @@ if (file_exists($realtime_inventory_ajax_file)) {
 
 // Load Index Helper (auto-create indexes nếu chưa có)
 $index_helper_file = TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-index-helper.php';
-if (file_exists($index_helper_file)) {
+if (file_exists($index_helper_file) && !TGS_POS_SKIP_MIGRATIONS) {
     require_once $index_helper_file;
 
     /*
