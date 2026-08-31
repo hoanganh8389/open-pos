@@ -33,6 +33,11 @@ class TGS_POS_PWA
 
     public static function register()
     {
+        // Phục vụ SỚM (plugins_loaded) để manifest/sw/sites không phải chạy hết
+        // vòng đời WordPress (query, theme, template_redirect...). Ở quy mô 70+
+        // shop mỗi lần mở trang gọi thêm 1-2 request này — cắt bớt tải cho PHP.
+        // template_redirect giữ lại làm lớp dự phòng.
+        add_action('plugins_loaded', array(__CLASS__, 'maybe_serve'), 1);
         add_action('template_redirect', array(__CLASS__, 'maybe_serve'), 0);
     }
 
@@ -200,9 +205,10 @@ class TGS_POS_PWA
 
         status_header(200);
         header('Content-Type: application/manifest+json; charset=utf-8');
-        // Revalidate mỗi lần: shop đổi tên thì icon/label cập nhật theo, mà
-        // request rất nhẹ (một mảng, không truy vấn DB).
-        header('Cache-Control: no-cache');
+        // Cache 1 ngày ở trình duyệt: manifest gần như không đổi (chỉ khi shop
+        // đổi tên). Trước để no-cache -> mỗi lần mở trang là 1 request PHP nữa,
+        // 70+ shop cộng lại nặng server.
+        header('Cache-Control: public, max-age=86400');
         echo wp_json_encode($manifest, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 
@@ -223,7 +229,10 @@ class TGS_POS_PWA
         status_header(200);
         header('Content-Type: text/javascript; charset=utf-8');
         header('Service-Worker-Allowed: ' . self::site_path());
-        header('Cache-Control: no-cache, no-store, must-revalidate');
+        // Cho trình duyệt cache script SW 1 giờ (Chrome tôn trọng max-age <= 24h
+        // cho file service worker). Nội dung chỉ đổi khi SW_VER / version plugin
+        // đổi. Trước để no-store -> mỗi lần kiểm tra cập nhật là 1 request PHP.
+        header('Cache-Control: max-age=3600');
 
         $v = wp_json_encode($version);
         $marker = wp_json_encode($assets_marker);
@@ -322,8 +331,10 @@ JS;
         echo '    <script>' . "\n";
         echo '    if ("serviceWorker" in navigator) {' . "\n";
         echo '        window.addEventListener("load", function () {' . "\n";
+        // KHÔNG gọi reg.update() ở đây: nó ép fetch service worker MỖI lần mở
+        // trang -> 1 request PHP nữa cho mỗi lượt xem. Trình duyệt tự kiểm tra
+        // cập nhật SW khi điều hướng (đã theo HTTP cache 1h ở serve_service_worker).
         echo '            navigator.serviceWorker.register("' . esc_js($sw_url) . '", { scope: "' . $scope . '" })' . "\n";
-        echo '                .then(function (reg) { reg.update(); })' . "\n";
         echo '                .catch(function () {});' . "\n";
         echo '        });' . "\n";
         echo '    }' . "\n";
