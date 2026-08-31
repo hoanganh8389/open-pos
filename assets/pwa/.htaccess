@@ -1,0 +1,20 @@
+# Chỉ có tác dụng khi web server là APACHE.
+# Cho service worker phục vụ từ thư mục này được kiểm soát scope "/".
+<IfModule mod_headers.c>
+  <FilesMatch "pos-sw\.js$">
+    Header set Service-Worker-Allowed "/"
+    Header set Cache-Control "public, max-age=3600"
+  </FilesMatch>
+</IfModule>
+
+# ── SERVER LÀ NGINX ─────────────────────────────────────────────────────────
+# .htaccess bị bỏ qua. Muốn SW kiểm soát /pos/ (để có nút cài 1-chạm trên
+# Android), thêm vào server block của site (hoặc file include dùng chung):
+#
+#   location = /wp-content/plugins/tgs_pos/assets/pwa/pos-sw.js {
+#       add_header Service-Worker-Allowed "/";
+#   }
+#
+# KHÔNG thêm cũng được: app vẫn cài được qua "Thêm vào MH chính" (iPhone),
+# menu ⋮ -> Cài ứng dụng (Android), icon Cài đặt trên thanh địa chỉ (PC).
+# Chỉ mất lời mời cài tự động + nút cài 1-chạm trên Android.

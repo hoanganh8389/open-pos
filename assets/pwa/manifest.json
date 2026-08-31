@@ -1,0 +1,22 @@
+{
+  "name": "TGS · Bán hàng",
+  "short_name": "TGS Bán hàng",
+  "description": "Màn hình bán hàng POS Thế Giới Sữa",
+  "lang": "vi",
+  "dir": "ltr",
+  "id": "/pos/",
+  "start_url": "/pos/?src=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0096be",
+  "launch_handler": { "client_mode": "focus-existing" },
+  "handle_links": "preferred",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
