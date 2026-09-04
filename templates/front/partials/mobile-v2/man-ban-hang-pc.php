@@ -210,6 +210,15 @@ $tgs_touch_theme  = false;
                         </template>
                     </select>
                 </div>
+                <div class="m-field">
+                    <label class="m-field__label">Lý do xuất</label>
+                    <select class="m-field__input" :value="getCurrentInvoiceMeta().exportReason"
+                        x-on:change="updateCurrentInvoiceMeta('exportReason', $event.target.value)">
+                        <template x-for="option in compactExportReasonOptions" :key="option.code">
+                            <option :value="option.code" x-text="option.code + ' - ' + option.label"></option>
+                        </template>
+                    </select>
+                </div>
             </div>
         </div>
 

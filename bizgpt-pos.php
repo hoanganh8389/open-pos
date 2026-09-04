@@ -167,6 +167,13 @@ if (file_exists($sale_source_file)) {
     require_once $sale_source_file;
 }
 
+// Lý do xuất — cùng lý do tồn tại với nguồn bán ở trên. Xem
+// class-tgs-pos-export-reason.php.
+$export_reason_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-export-reason.php';
+if (file_exists($export_reason_file)) {
+    require_once $export_reason_file;
+}
+
 // Load POS permission helper
 $permission_helper_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-permission.php';
 if (file_exists($permission_helper_file)) {

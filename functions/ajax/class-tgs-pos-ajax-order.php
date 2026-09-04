@@ -179,6 +179,11 @@ class TGS_POS_Ajax_Order
             ? TGS_POS_Sale_Source::sanitize($_POST['sale_source'] ?? '')
             : sanitize_text_field((string) ($_POST['sale_source'] ?? ''));
 
+        // LÝ DO XUẤT — cùng lý do tồn tại và cách chuẩn hoá với Nguồn bán ở trên.
+        $export_reason = class_exists('TGS_POS_Export_Reason')
+            ? TGS_POS_Export_Reason::sanitize($_POST['export_reason'] ?? '')
+            : sanitize_text_field((string) ($_POST['export_reason'] ?? ''));
+
         // Promotion/Discount data
         $discount = self::normalize_money_amount($_POST['discount'] ?? 0);
         $discount_type = sanitize_text_field($_POST['discount_type'] ?? 'amount');
@@ -464,6 +469,7 @@ class TGS_POS_Ajax_Order
             'order_note' => $order_note,
             'delivery_method' => $delivery_method,
             'sale_source' => $sale_source,
+            'export_reason' => $export_reason,
             'customer_id' => $customer_id,
             'customer_name' => $customer_name,
             'customer_phone' => $customer_phone,
@@ -5679,6 +5685,10 @@ class TGS_POS_Ajax_Order
         $sale_source = class_exists('TGS_POS_Sale_Source')
             ? TGS_POS_Sale_Source::read_from_meta($row['local_ledger_advance_meta'] ?? '')
             : '';
+        // Lý do xuất — cùng cột, khoá export_reason.
+        $export_reason = class_exists('TGS_POS_Export_Reason')
+            ? TGS_POS_Export_Reason::read_from_meta($row['local_ledger_advance_meta'] ?? '')
+            : '';
         $payment_method = 'cash';
         $payment_method_label = self::get_payment_method_label($payment_method);
         $payment_receipts = [];
@@ -5841,6 +5851,7 @@ class TGS_POS_Ajax_Order
             'order_note' => $order_note,
             'delivery_method' => $delivery_method,
             'sale_source' => $sale_source,
+            'export_reason' => $export_reason,
             'payment_method' => $payment_method,
             'payment_method_label' => $payment_method_label,
             'payment_display_text' => $payment_display_text,
@@ -7000,6 +7011,10 @@ class TGS_POS_Ajax_Order
             // Nguồn bán nằm ở cột JSON local_ledger_advance_meta, không phải cột riêng
             'sale_source' => class_exists('TGS_POS_Sale_Source')
                 ? TGS_POS_Sale_Source::read_from_meta($order->local_ledger_advance_meta ?? '')
+                : '',
+            // Lý do xuất — cùng cột, khoá export_reason.
+            'export_reason' => class_exists('TGS_POS_Export_Reason')
+                ? TGS_POS_Export_Reason::read_from_meta($order->local_ledger_advance_meta ?? '')
                 : '',
             'has_return' => $return_count > 0 ? 1 : 0,
             'return_count' => $return_count,

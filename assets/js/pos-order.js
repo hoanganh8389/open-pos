@@ -963,6 +963,11 @@ window.posOrderMethods = {
       "sale_source",
       this.getCurrentInvoiceMeta?.()?.saleSource || "",
     );
+    // Lý do xuất — server chuẩn hoá lại theo TGS_POS_Export_Reason rồi mới ghi
+    formData.append(
+      "export_reason",
+      this.getCurrentInvoiceMeta?.()?.exportReason || "",
+    );
 
     if (this.isSplitPayment && this.splitPayments.length > 0) {
       formData.append("is_split_payment", "1");

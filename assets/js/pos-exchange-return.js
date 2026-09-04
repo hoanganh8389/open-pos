@@ -364,6 +364,7 @@ window.posExchangeReturnMethods = {
       this.orderNote || `Đối trừ phiếu hoàn của đơn ${pending.saleCode || pending.saleLedgerId}`,
     );
     formData.append("sale_source", this.getCurrentInvoiceMeta?.()?.saleSource || "");
+    formData.append("export_reason", this.getCurrentInvoiceMeta?.()?.exportReason || "");
     formData.append("applied_promotions", JSON.stringify(effectiveAppliedPromotions));
     formData.append("discount", this.calculatePromotionDiscountTotal(effectiveAppliedPromotions) || 0);
 

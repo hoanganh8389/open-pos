@@ -790,6 +790,14 @@ function initPosApp() {
       window.posTailwindConfig?.saleSourceOptions?.length
         ? window.posTailwindConfig.saleSourceOptions
         : ["Gần shop"],
+    /*
+     * LÝ DO XUẤT — như Nguồn bán ở trên, nhưng mỗi lựa chọn là {code, label}
+     * (xem TGS_POS_Export_Reason). Danh sách vẫn đổ từ server, lý do y hệt.
+     */
+    compactExportReasonOptions:
+      window.posTailwindConfig?.exportReasonOptions?.length
+        ? window.posTailwindConfig.exportReasonOptions
+        : [{ code: "XBA", label: "Xuất bán tại Cửa hàng" }],
     showConfirmModal: false,
     confirmModalTitle: "",
     confirmModalMessage: "",
@@ -1140,6 +1148,7 @@ function initPosApp() {
         isSplitPayment: false,
         splitPayments: [],
         saleSource: window.posTailwindConfig?.saleSourceDefault || "Gần shop",
+        exportReason: window.posTailwindConfig?.exportReasonDefault || "XBA",
         invoiceCodeSource: normalizedInvoiceCode ? "backend" : "loading",
         checkoutToken: this.generateCheckoutToken(),
       };
@@ -1355,6 +1364,9 @@ function initPosApp() {
         if (!String(currentMeta.saleSource || "").trim()) {
           currentMeta.saleSource = fallbackMeta.saleSource;
         }
+        if (!String(currentMeta.exportReason || "").trim()) {
+          currentMeta.exportReason = fallbackMeta.exportReason;
+        }
         if (!String(currentMeta.invoiceCodeSource || "").trim()) {
           currentMeta.invoiceCodeSource = fallbackMeta.invoiceCodeSource;
         }
@@ -1421,6 +1433,8 @@ function initPosApp() {
         // Giữ nguồn bán khi sang hoá đơn mới: bán liền mấy đơn cùng một
         // nguồn là chuyện thường, bắt chọn lại mỗi đơn thì có ngày chọn bừa.
         saleSource: currentMeta.saleSource || nextMeta.saleSource,
+        // Lý do xuất cũng giữ tương tự — cùng một ca thường xuất cùng một lý do.
+        exportReason: currentMeta.exportReason || nextMeta.exportReason,
       };
       this.paymentMethod =
         currentTab.meta.paymentMethod || this.getDefaultCompactPaymentMethod();

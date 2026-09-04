@@ -201,6 +201,8 @@ final class TGS_POS_BCTK_Sales_Service
                        {$person_fields},
                        COALESCE(d.local_ledger_note, '') AS ghi_chu,
                        {$payment_field},
+                       JSON_UNQUOTE(JSON_EXTRACT(d.local_ledger_advance_meta, '$.pos_sale_source')) AS kenh_dyn,
+                       JSON_UNQUOTE(JSON_EXTRACT(d.local_ledger_advance_meta, '$.export_reason.code')) AS ly_do_dyn,
                        (SELECT COALESCE(SUM(ch.local_ledger_total_amount), 0)
                           FROM {$tables['ledger']} ch
                          WHERE ch.local_ledger_parent_id = d.local_ledger_id
@@ -222,18 +224,29 @@ final class TGS_POS_BCTK_Sales_Service
             $total = round((float) $row['tong_tien']);
             $paid = round((float) $row['da_tra']);
             $return = (string) $row['lt'] === '11';
+            /*
+             * Kênh (nguồn bán) và Lý do xuất: LẤY ĐỘNG từ local_ledger_advance_meta
+             * nếu phiếu có ghi (do màn bán hàng lưu — xem TGS_POS_Sale_Source và
+             * TGS_POS_Export_Reason), còn không có thì mới lấy cố định như trước.
+             *
+             * Chỉ áp dụng cho dòng BÁN — phiếu hoàn không có nguồn bán/lý do xuất
+             * riêng, giữ nguyên 'Tại shop'/'NTH1' như cũ.
+             */
+            $kenh_dyn = $return ? '' : trim((string) ($row['kenh_dyn'] ?? ''));
+            $ly_do_dyn = $return ? '' : trim((string) ($row['ly_do_dyn'] ?? ''));
             $out[] = [
                 'sale_ledger_id' => $return && (int) $row['parent_ledger_id'] > 0
                     ? (int) $row['parent_ledger_id']
                     : (int) $row['ledger_id'],
                 'pbh' => (string) $row['pbh'], 'ngay' => (string) $row['ngay'],
-                'ly_do' => $return ? 'NTH1' : 'XBA', 'tra_lai' => $return,
+                'ly_do' => $return ? 'NTH1' : ($ly_do_dyn !== '' ? $ly_do_dyn : 'XBA'), 'tra_lai' => $return,
                 'kh_ma' => (string) $row['kh_ma'], 'kh_ten' => (string) $row['kh_ten'],
                 'kh_dt' => (string) $row['kh_dt'], 'nv_ten' => (string) $row['nv_ten'],
                 'nv_ma' => (string) $row['nv_ma'], 'httt' => (string) ($row['httt'] ?? ''),
                 'tong' => $total, 'doanh_thu' => $return ? -$total : $total,
                 'da_tra' => $paid, 'con_no' => $total - $paid,
-                'ghi_chu' => self::note($row['ghi_chu']), 'kenh' => 'Tại shop',
+                'ghi_chu' => self::note($row['ghi_chu']),
+                'kenh' => $kenh_dyn !== '' ? $kenh_dyn : 'Tại shop',
             ];
         }
         return self::filter($out, $search, ['pbh', 'ly_do', 'kh_ma', 'kh_ten', 'kh_dt', 'nv_ten', 'nv_ma', 'httt']);
@@ -273,7 +286,9 @@ final class TGS_POS_BCTK_Sales_Service
                        COALESCE(u.display_name, '') AS nv_ten, COALESCE(u.user_login, '') AS nv_ma,
                        {$person_fields},
                        {$product_unit} AS dvcb_local,
-                       {$payment_field}
+                       {$payment_field},
+                       JSON_UNQUOTE(JSON_EXTRACT(p.local_ledger_advance_meta, '$.pos_sale_source')) AS kenh_dyn,
+                       JSON_UNQUOTE(JSON_EXTRACT(p.local_ledger_advance_meta, '$.export_reason.code')) AS ly_do_dyn
                   FROM {$tables['item']} li
                   JOIN {$tables['ledger']} l ON l.local_ledger_id = li.local_ledger_id
                   JOIN {$tables['ledger']} p ON p.local_ledger_id = l.local_ledger_parent_id
@@ -310,10 +325,14 @@ final class TGS_POS_BCTK_Sales_Service
             $unit_price = self::rounded_unit_price($gross, $qty, $total);
             $discount = max(0, $unit_price * $qty - $total);
             $return = (string) $row['it'] === '3';
+            // Kênh/Lý do xuất động cho dòng bán — xem chú thích ở sales_summary().
+            $kenh_dyn = $return ? '' : trim((string) ($row['kenh_dyn'] ?? ''));
+            $ly_do_dyn = $return ? '' : trim((string) ($row['ly_do_dyn'] ?? ''));
             $out[] = [
                 'sale_ledger_id' => (int) $row['sale_ledger_id'],
                 'sku' => $sku, 'ten' => (string) ($product['name'] ?? ''), 'nhom' => (string) ($group['nhom'] ?? ''),
-                'ngay' => (string) $row['ngay'], 'pbh' => (string) $row['pbh'], 'ly_do' => $return ? 'NTH1' : 'XBA',
+                'ngay' => (string) $row['ngay'], 'pbh' => (string) $row['pbh'],
+                'ly_do' => $return ? 'NTH1' : ($ly_do_dyn !== '' ? $ly_do_dyn : 'XBA'),
                 'tra_lai' => $return, 'qty' => $qty, 'gia' => $unit_price,
                 'gia_dvt' => round($unit_price * $ratio), 'ck' => $discount,
                 'tien' => $total, 'doanh_thu' => $return ? -$total : $total, 'thue' => $tax,
@@ -322,7 +341,8 @@ final class TGS_POS_BCTK_Sales_Service
                 'kh_ten' => (string) $row['kh_ten'], 'kh_ma' => (string) $row['kh_ma'], 'kh_dt' => (string) $row['kh_dt'],
                 'ghi_chu' => self::note($row['ghi_chu']), 'dvt' => (string) ($row['dvt_ban'] ?: ($units[$sku] ?? ($group['dvcb'] ?? ($product['unit'] ?? $row['dvcb_local'])))),
                 'sl_dvmr' => (float) $row['sl_dvmr'] ?: $qty / $ratio, 'httt' => (string) ($row['httt'] ?? ''),
-                'so_lo' => (string) $row['so_lo'], 'exp' => (string) ($row['exp_date'] ?? ''), 'kenh' => 'Tại shop',
+                'so_lo' => (string) $row['so_lo'], 'exp' => (string) ($row['exp_date'] ?? ''),
+                'kenh' => $kenh_dyn !== '' ? $kenh_dyn : 'Tại shop',
             ];
         }
         return self::filter($out, $search, ['sku', 'ten', 'nhom', 'pbh', 'ly_do', 'nv_ten', 'kh_ten', 'kh_dt', 'httt', 'so_lo']);

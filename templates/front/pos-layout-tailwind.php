@@ -175,6 +175,16 @@ if (
                                 class_exists('TGS_POS_Sale_Source') ? TGS_POS_Sale_Source::DEFAULT_SOURCE : '',
                                 JSON_UNESCAPED_UNICODE
                             ); ?>,
+        /* Lý do xuất — như Nguồn bán ở trên, nhưng mỗi lựa chọn có cả mã lẫn
+           nhãn (xem TGS_POS_Export_Reason). */
+        exportReasonOptions: <?php echo wp_json_encode(
+                                class_exists('TGS_POS_Export_Reason') ? TGS_POS_Export_Reason::options() : [],
+                                JSON_UNESCAPED_UNICODE
+                            ); ?>,
+        exportReasonDefault: <?php echo wp_json_encode(
+                                class_exists('TGS_POS_Export_Reason') ? TGS_POS_Export_Reason::DEFAULT_CODE : '',
+                                JSON_UNESCAPED_UNICODE
+                            ); ?>,
         /*
          * TỰ ĐỘNG IN BILL SAU KHI RA ĐƠN — ĐANG TẮT.
          *
@@ -585,7 +595,12 @@ if (
 
     .pos-compact-panel--header {
         display: grid;
-        grid-template-columns: 150px minmax(0, 1fr);
+        /*
+         * Không còn logo trong khối brand (bỏ theo yêu cầu — chừa chỗ cho
+         * "Lý do xuất" ở thanh công cụ bên cạnh). Cột brand chỉ còn tên shop
+         * nên co lại còn 72px, phần dư nhường cho header-main.
+         */
+        grid-template-columns: 72px minmax(0, 1fr);
         gap: 10px;
         padding: 2px 10px;
         position: relative;
@@ -600,21 +615,10 @@ if (
         min-width: 0;
     }
 
-    .pos-compact-brand__logo-wrap {
-        width: 100%;
-        min-width: 0;
-    }
-
-    .pos-compact-brand__logo {
-        display: block;
-        width: 100%;
-        height: auto;
-        object-fit: contain;
-    }
-
     .pos-compact-brand__title {
         margin: 0;
-        font-size: 17px;
+        /* Thu nhỏ từ 17px: cột brand chỉ còn 72px sau khi bỏ logo. */
+        font-size: 12px;
         line-height: 1.15;
         font-weight: 700;
         color: var(--pos-c-text);
@@ -1805,7 +1809,8 @@ if (
 
     .pos-compact-shell.is-focus-mode .pos-compact-brand,
     .pos-compact-shell.is-focus-mode .pos-compact-menu,
-    .pos-compact-shell.is-focus-mode .pos-compact-meta-grid {
+    .pos-compact-shell.is-focus-mode .pos-compact-meta-grid,
+    .pos-compact-shell.is-focus-mode .pos-compact-field--export-reason {
         display: none;
     }
 
@@ -3810,7 +3815,7 @@ if (
         }
 
         .pos-compact-panel--header {
-            grid-template-columns: 100px minmax(0, 1fr);
+            grid-template-columns: 60px minmax(0, 1fr);
             gap: 8px;
             padding: 8px;
         }
@@ -3820,13 +3825,8 @@ if (
             gap: 6px;
         }
 
-        .pos-compact-brand__logo-wrap {
-            max-width: 100px;
-            margin: 0 auto;
-        }
-
         .pos-compact-brand__title {
-            font-size: 13px;
+            font-size: 11px;
         }
 
         .pos-compact-header-main {
@@ -3933,18 +3933,14 @@ if (
         }
 
         .pos-compact-panel--header {
-            grid-template-columns: 84px minmax(0, 1fr);
+            grid-template-columns: 52px minmax(0, 1fr);
             gap: 6px;
             padding: 6px;
             align-items: start;
         }
 
-        .pos-compact-brand__logo-wrap {
-            max-width: 84px;
-        }
-
         .pos-compact-brand__title {
-            font-size: 12px;
+            font-size: 10px;
             line-height: 1.2;
         }
 
@@ -4085,10 +4081,6 @@ if (
             justify-items: center;
         }
 
-        .pos-compact-brand__logo-wrap {
-            max-width: 180px;
-        }
-
         .pos-compact-brand__title {
             font-size: 14px;
         }
@@ -4176,10 +4168,6 @@ if (
     }
 
     @media (max-width: 480px) {
-        .pos-compact-brand__logo-wrap {
-            max-width: 136px;
-        }
-
         .pos-compact-menu__btn {
             font-size: 9px;
             padding: 4px 6px;
@@ -4635,10 +4623,6 @@ if (
             <div class="pos-compact-shell__grid">
                 <section class="pos-compact-panel pos-compact-panel--header">
                     <div class="pos-compact-brand">
-                        <div class="pos-compact-brand__logo-wrap">
-                            <img src="<?php echo esc_url($store_logo ?: $startup_logo); ?>" alt="Logo"
-                                class="pos-compact-brand__logo">
-                        </div>
                         <h1 class="pos-compact-brand__title"><?php echo esc_html($store_name); ?></h1>
 
                         <?php
@@ -4659,6 +4643,24 @@ if (
                         include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-compact-menu.php';
                         ?>
                         <?php $tgs_fold_close(); ?>
+
+                        <!--
+                            LÝ DO XUẤT — đặt trước ô tìm sản phẩm theo yêu cầu.
+
+                            Cùng cơ chế với NGUỒN BÁN (khoá pos_sale_source) bên
+                            dưới, nhưng lưu khoá export_reason dạng {code, label}
+                            trong local_ledger_advance_meta — xem
+                            TGS_POS_Export_Reason.
+                        -->
+                        <div class="pos-compact-field pos-compact-field--export-reason">
+                            <label class="pos-compact-field__label">Lý do xuất</label>
+                            <select class="pos-compact-input" :value="getCurrentInvoiceMeta().exportReason"
+                                x-on:change="updateCurrentInvoiceMeta('exportReason', $event.target.value)">
+                                <template x-for="option in compactExportReasonOptions" :key="option.code">
+                                    <option :value="option.code" x-text="option.code + ' - ' + option.label"></option>
+                                </template>
+                            </select>
+                        </div>
 
                         <div class="pos-compact-toolbar">
                             <div class="pos-compact-field pos-compact-field--search">

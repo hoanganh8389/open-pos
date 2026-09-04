@@ -86,6 +86,15 @@ tgs_mv2_head('Bán hàng', [
             </select>
         </div>
         <div class="m-field">
+            <label class="m-field__label">Lý do xuất</label>
+            <select class="m-field__input" :value="getCurrentInvoiceMeta().exportReason"
+                x-on:change="updateCurrentInvoiceMeta('exportReason', $event.target.value)">
+                <template x-for="option in compactExportReasonOptions" :key="option.code">
+                    <option :value="option.code" x-text="option.code + ' - ' + option.label"></option>
+                </template>
+            </select>
+        </div>
+        <div class="m-field">
             <label class="m-label" style="margin-bottom:8px">Ghi chú hóa đơn</label>
             <textarea class="m-field__input" x-model="orderNote"
                 x-on:input="handleCartNoteInput($event)"

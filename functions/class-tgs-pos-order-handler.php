@@ -165,6 +165,10 @@ class TGS_POS_Order_Handler
         $sale_source = class_exists('TGS_POS_Sale_Source')
             ? TGS_POS_Sale_Source::sanitize($args['sale_source'] ?? '')
             : sanitize_text_field((string) ($args['sale_source'] ?? ''));
+        // Lý do xuất — ghi vào cột JSON local_ledger_advance_meta ở STEP 8c, cùng lúc với nguồn bán
+        $export_reason = class_exists('TGS_POS_Export_Reason')
+            ? TGS_POS_Export_Reason::sanitize($args['export_reason'] ?? '')
+            : sanitize_text_field((string) ($args['export_reason'] ?? ''));
         $checkout_token = sanitize_text_field($args['checkout_token'] ?? '');
         $source_type = intval($args['source_type'] ?? 1); // 1 = POS
         $employee_id = get_current_user_id();
@@ -274,6 +278,9 @@ class TGS_POS_Order_Handler
             if (class_exists('TGS_POS_Sale_Source')) {
                 TGS_POS_Sale_Source::save_to_ledger($sale_ledger_id, $sale_source);
             }
+            if (class_exists('TGS_POS_Export_Reason')) {
+                TGS_POS_Export_Reason::save_to_ledger($sale_ledger_id, $export_reason);
+            }
 
             // STEP 9: Phiếu tách hàng mã Z — một phiếu bán đầy đủ, con của phiếu trên
             $promo_split = null;
@@ -287,6 +294,7 @@ class TGS_POS_Order_Handler
                     'delivery_method' => $delivery_method,
                     // Phiếu tách mã Z là cùng một lần bán — cùng nguồn với phiếu cha
                     'sale_source' => $sale_source,
+                    'export_reason' => $export_reason,
                     'source_type' => $source_type,
                     'employee_id' => $employee_id,
                     'now' => $now,
@@ -742,6 +750,12 @@ class TGS_POS_Order_Handler
             TGS_POS_Sale_Source::save_to_ledger(
                 $promo_ledger_id,
                 $args['sale_source'] ?? ''
+            );
+        }
+        if (class_exists('TGS_POS_Export_Reason')) {
+            TGS_POS_Export_Reason::save_to_ledger(
+                $promo_ledger_id,
+                $args['export_reason'] ?? ''
             );
         }
 
