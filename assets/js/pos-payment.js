@@ -731,10 +731,13 @@ window.posPaymentMethods = {
     this.startQrCountdown();
   },
 
-  /** Nội dung chuyển khoản: <mã phiếu> + " - TT QR cho CT THE GIOI SUA - TGS<shop>". */
-  buildQrMemo(saleCode) {
-    const code = String(saleCode || this.receiptNo || "POS").replace(/Z+$/, "");
-    return code + (window.posTailwindConfig?.qrTransferSuffix || "");
+  /**
+   * Nội dung chuyển khoản: "TT QR cho CT TGS - <tên shop>" — không kèm mã
+   * phiếu (đối soát khoản thu làm thủ công theo số tiền/thời điểm, không dựa
+   * vào nội dung CK). Tham số giữ lại cho tương thích các chỗ gọi cũ.
+   */
+  buildQrMemo() {
+    return window.posTailwindConfig?.qrTransferContent || "TT QR cho CT TGS";
   },
 
   /** Nút "Tạo mã mới" khi mã QR đã hết hạn. */

@@ -184,9 +184,11 @@ if (
         prefetchedSaleCodes: <?php echo wp_json_encode($prefetched_sale_codes); ?>,
         /* Mã QR động sống 5 phút; có đồng hồ đếm ngược trên modal QR. */
         qrCountdownSeconds: 300,
-        /* Hậu tố nội dung chuyển khoản: " - TT QR cho CT THE GIOI SUA - TGS<tên shop>" */
-        qrTransferSuffix: <?php echo wp_json_encode(
-                                ' - TT QR cho CT THE GIOI SUA - ' . (class_exists('TTCK_API') ? TTCK_API::shop_content_tag() : 'TGS'),
+        /* Nội dung chuyển khoản cho QR xem trước (client): "TT QR cho CT TGS - <tên shop>" */
+        qrTransferContent: <?php echo wp_json_encode(
+                                class_exists('TTCK_API')
+                                    ? TTCK_API::build_transfer_content()
+                                    : 'TT QR cho CT TGS',
                                 JSON_UNESCAPED_UNICODE
                             ); ?>
     };
