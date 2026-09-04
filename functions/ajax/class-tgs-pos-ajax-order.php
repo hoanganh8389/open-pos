@@ -7235,6 +7235,42 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Không lưu được ghi chú']);
         }
 
+        // ─── NHẬT KÝ + ZALO (plugin tgs_audit_log, nếu có) ───
+        if (class_exists('TGS_Audit_Log')) {
+            $shop_blog_id = get_current_blog_id();
+            $shop_code = (string) $wpdb->get_var($wpdb->prepare(
+                "SELECT tgs_site_code FROM {$wpdb->base_prefix}blogs WHERE blog_id = %d",
+                $shop_blog_id
+            ));
+            $before_note = self::extract_order_note($ledger->local_ledger_note);
+            $short = static function ($s) {
+                $s = trim(preg_replace('/\s+/', ' ', (string) $s));
+                return $s === '' ? '(trống)' : (mb_strlen($s) > 60 ? mb_substr($s, 0, 60) . '…' : $s);
+            };
+
+            TGS_Audit_Log::record([
+                'channel'      => 'pos_order',
+                'action'       => 'order_note_changed',
+                'action_label' => 'Sửa ghi chú đơn hàng (Lịch sử đơn hàng)',
+                'severity'     => 'sensitive',
+                'site'         => [
+                    'blog_id' => $shop_blog_id,
+                    'code'    => $shop_code,
+                    'name'    => get_bloginfo('name'),
+                ],
+                'target' => [
+                    'type' => 'phieu_ban',
+                    'id'   => $ledger_id,
+                    'code' => (string) $ledger->local_ledger_code,
+                    'shop' => $shop_code,
+                ],
+                'summary' => 'Ghi chú: "' . $short($before_note) . '" → "' . $short($order_note) . '"',
+                'changes' => [
+                    'note' => ['before' => $before_note, 'after' => $order_note],
+                ],
+            ]);
+        }
+
         wp_send_json_success([
             'ledger_id' => $ledger_id,
             'order_note' => self::extract_order_note($new_ledger_note),
