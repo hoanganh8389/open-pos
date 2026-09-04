@@ -4802,7 +4802,7 @@ if (
                                         x-on:keydown="handleExportReasonKeydown($event)"
                                         x-text="getCurrentInvoiceMeta().exportReason || 'Chọn'"></button>
                                     <div class="pos-export-reason__list" x-show="showExportReasonMenu" x-cloak
-                                        x-on:click.outside="showExportReasonMenu = false">
+                                        x-on:click.away="showExportReasonMenu = false">
                                         <template x-for="(option, index) in compactExportReasonOptions" :key="option.code">
                                             <button type="button" class="pos-export-reason__item"
                                                 :class="{ 'is-highlighted': exportReasonHighlight === index }"
@@ -4835,7 +4835,7 @@ if (
                                 </div>
                                 <div x-show="shouldShowCompactSearchModal()" x-cloak class="pos-compact-search-dropdown"
                                     x-init="initCompactSearchColumns()"
-                                    x-on:click.outside="handleCompactSearchOutsideClick()">
+                                    x-on:click.away="handleCompactSearchOutsideClick()">
                                     <div x-show="isResolvingSearch" x-cloak
                                         class="pos-compact-search-dropdown__overlay">
                                         <div class="spinner" aria-hidden="true"></div>
