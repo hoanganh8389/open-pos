@@ -236,10 +236,9 @@ if (!defined('ABSPATH')) {
 
     <div class="r-div"></div>
 
-    <!-- Chân bill: câu chữ do shop cung cấp, cố định nguyên văn.
-         Số hotline và địa chỉ web ở đây gõ cứng theo đúng cách shop muốn hiển
-         thị, không lấy từ cấu hình. Sửa thì nhớ sửa cả generate() bên
-         assets/js/pos-receipt-template.js cho khớp. -->
+    <!-- Chân bill: SĐT hotline và web đặt hàng lấy từ Cài đặt POS (storePhone /
+         storeWebsite). Shop chưa cấu hình thì lùi về defaultHotline/defaultWebsite.
+         Sửa thì nhớ sửa cả generate() bên assets/js/pos-receipt-template.js cho khớp. -->
     <div class="r-foot">
         <div class="r-foot-group">
             <div>Giá trên đã bao gồm thuế GTGT</div>
@@ -252,8 +251,12 @@ if (!defined('ABSPATH')) {
         </div>
 
         <div class="r-foot-group">
-            <div>Hotline: <span x-text="window.TGSReceiptTemplate?.defaultHotline"></span></div>
-            <div>Đặt hàng trực tuyến: <span x-text="window.TGSReceiptTemplate?.defaultWebsite"></span></div>
+            <div>Hotline: <span
+                    x-text="hasDisplayValue(storePhone) ? storePhone : (window.TGSReceiptTemplate?.defaultHotline || '')"></span>
+            </div>
+            <div>Đặt hàng trực tuyến: <span
+                    x-text="hasDisplayValue(storeWebsite) ? storeWebsite : (window.TGSReceiptTemplate?.defaultWebsite || '')"></span>
+            </div>
         </div>
     </div>
 </div>

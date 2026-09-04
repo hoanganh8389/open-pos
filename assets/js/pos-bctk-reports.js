@@ -377,6 +377,18 @@
         }));
     });
     if (config.orderDetails) {
+        /*
+         * Màn báo cáo chỉ XEM bill & IN LẠI — KHÔNG hoàn hàng ở đây.
+         *
+         * Hoàn là thao tác sửa sổ (trừ tồn, ra phiếu chi…), chỉ nên làm từ
+         * màn Đơn hàng nơi nhân viên đang đối chiếu chứng từ. Ẩn hẳn hai nút
+         * hoàn của modal #order-detail-modal và không nối sự kiện cho chúng.
+         */
+        var reportReturnButton = document.getElementById('detail-return-btn');
+        if (reportReturnButton) reportReturnButton.hidden = true;
+        var reportOffsetReturnButton = document.getElementById('detail-offset-return-btn');
+        if (reportOffsetReturnButton) reportOffsetReturnButton.hidden = true;
+
         body.addEventListener('click', function (event) {
             var row = event.target.closest('tr[data-order-id]');
             if (!row || !body.contains(row)) return;
@@ -402,20 +414,6 @@
             });
         }
         document.getElementById('detail-note-btn').addEventListener('click', openOrderNote);
-        document.getElementById('detail-return-btn').addEventListener('click', function () {
-            openReturnFromDetail();
-        });
-
-        /*
-         * Nút "Hoàn đối trừ" chỉ có nghĩa khi trang này mở TRONG POS: nó gửi
-         * hàng hoàn sang màn bán hàng để bán tiếp. Mở thẳng bằng URL thì không
-         * có giỏ nào bên ngoài để nhận.
-         */
-        var offsetButton = document.getElementById('detail-offset-return-btn');
-        if (offsetButton && window.parent && window.parent !== window) {
-            offsetButton.hidden = false;
-            offsetButton.addEventListener('click', openOffsetReturnFromDetail);
-        }
         document.getElementById('report-order-note-save').addEventListener('click', saveOrderNote);
         document.querySelectorAll('[data-order-note-close]').forEach(function (button) {
             button.addEventListener('click', closeOrderNote);
