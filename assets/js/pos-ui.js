@@ -376,10 +376,12 @@ window.posUiMethods = {
 
   // === CONFIRM MODAL ===
 
-  showConfirm(title, message, callback) {
+  showConfirm(title, message, callback, cancelCallback) {
     this.confirmModalTitle = title;
     this.confirmModalMessage = message;
     this.confirmModalCallback = callback;
+    this.confirmModalCancelCallback = cancelCallback || null;
+    this.confirmModalNoButtons = false;
     this.showConfirmModal = true;
 
     // Đưa focus sẵn vào nút "Xác nhận": NVBH bấm Enter là chốt, không phải
@@ -391,6 +393,31 @@ window.posUiMethods = {
         button.focus();
       }
     });
+  },
+
+  /**
+   * Thông báo sau khi lưu Cài đặt (trang Cài đặt chạy trong iframe báo về).
+   *
+   * Dùng CHUNG modal xác nhận của POS nhưng KHÔNG có nút bấm: chỉ hiện thông
+   * báo ở giữa màn hình, chờ ~2.5 giây cho đủ thời gian đọc rồi TỰ TẢI LẠI để
+   * tên/sđt/giờ mới được áp dụng. Giỏ hàng được pos-persistence.js khôi phục
+   * sau khi reload nên không mất.
+   */
+  handleSettingsSaved() {
+    this.showConfirm(
+      "Đã lưu cấu hình",
+      "Thông tin đã được lưu thành công. Trang sẽ được tải lại ngay để áp dụng thông tin mới.",
+      null,
+      null,
+    );
+
+    // Không cần người dùng bấm gì — chỉ đọc thông báo rồi đợi tự tải lại.
+    this.confirmModalNoButtons = true;
+
+    clearTimeout(this._settingsSavedReloadTimer);
+    this._settingsSavedReloadTimer = setTimeout(() => {
+      window.location.reload();
+    }, 2600);
   },
 
   /**
@@ -407,6 +434,8 @@ window.posUiMethods = {
 
     this.showConfirmModal = false;
     this.confirmModalCallback = null;
+    this.confirmModalCancelCallback = null;
+    this.confirmModalNoButtons = false;
 
     if (typeof callback === "function") {
       callback();
@@ -414,8 +443,16 @@ window.posUiMethods = {
   },
 
   cancelConfirm() {
+    const cancelCallback = this.confirmModalCancelCallback;
+
     this.showConfirmModal = false;
     this.confirmModalCallback = null;
+    this.confirmModalCancelCallback = null;
+    this.confirmModalNoButtons = false;
+
+    if (typeof cancelCallback === "function") {
+      cancelCallback();
+    }
   },
 
   showSessionExpiredDialog(message) {
@@ -1146,6 +1183,33 @@ window.posUiMethods = {
       event.preventDefault();
     }
     this.navigateCompactQtyEdit(item, 1);
+  },
+
+  /**
+   * Enter ở ô SL của bảng giỏ máy bàn = chốt số lượng vừa gõ rồi TRẢ CON TRỎ
+   * VỀ Ô TÌM SẢN PHẨM (id="barcode-search-input") để quét mã mặt hàng kế tiếp.
+   * Không nhảy xuống dòng SL kế như trước — muốn sửa dòng kế thì bấm phím ↑/↓,
+   * hành vi đó vẫn do navigateCompactQtyEdit() đảm nhiệm.
+   *
+   * Sửa số xong là quét mã mới được luôn, cả ca bán không phải rời bàn phím để
+   * đi tìm chuột. Riêng màn chạm bản 2 (dong-gio.php) vẫn dùng
+   * handleCompactQtyEditEnter() nên giữ nguyên hành vi cũ, không đụng vào.
+   */
+  async commitCompactQtyEditToSearch(item, event) {
+    if (event) {
+      event.preventDefault();
+    }
+
+    await this.commitCompactQtyEdit(item);
+
+    // Dọn sạch ô tìm (từ khóa/dropdown cũ) — việc kế tiếp là quét mã mới.
+    if (typeof this.finishAutoAddedSearch === "function") {
+      this.finishAutoAddedSearch();
+    }
+
+    if (typeof this.focusProductSearch === "function") {
+      this.focusProductSearch();
+    }
   },
 
   async navigateCompactQtyEdit(item, direction = 0, event = null) {

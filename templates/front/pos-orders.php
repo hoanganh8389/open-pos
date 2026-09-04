@@ -519,7 +519,7 @@ $tgs_receipt_tpl_ver = file_exists($tgs_receipt_tpl_path) ? filemtime($tgs_recei
 const ajaxUrl = '<?php echo admin_url('admin-ajax.php'); ?>';
 const nonce = '<?php echo esc_js($nonce); ?>';
 const storeConfig = {
-    name: '<?php echo esc_js(get_bloginfo('name')); ?>',
+    name: '<?php echo esc_js((trim((string) get_option('tgs_shop_name', '')) !== '') ? get_option('tgs_shop_name') : get_bloginfo('name')); ?>',
     logo: '<?php echo esc_js(get_option('tgs_shop_logo', '')); ?>',
     defaultLogo: '<?php echo esc_js(TMDPOS_PLUGIN_URL . 'assets/images/logo.webp'); ?>',
     phone: '<?php echo esc_js(get_option('tgs_shop_phone', '1900636605')); ?>',

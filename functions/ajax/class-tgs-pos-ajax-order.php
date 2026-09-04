@@ -7073,63 +7073,79 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Bạn không có quyền thực hiện thao tác này'], 403);
         }
 
+        $store_name = sanitize_text_field($_POST['store_name'] ?? '');
         $store_phone = sanitize_text_field($_POST['store_phone'] ?? '');
         $store_website = sanitize_text_field($_POST['store_website'] ?? '');
         $store_hours = sanitize_text_field($_POST['store_hours'] ?? '');
         $store_logo = esc_url_raw($_POST['store_logo'] ?? '');
-        $theme_color = sanitize_hex_color($_POST['theme_color'] ?? '') ?: '#2B5BA8';
-        $bank_id = sanitize_text_field($_POST['bank_id'] ?? '');
-        $bank_account_no = sanitize_text_field($_POST['bank_account_no'] ?? '');
-        $bank_account_name = sanitize_text_field($_POST['bank_account_name'] ?? '');
 
-        // Handle selected categories
-        $selected_categories_json = $_POST['selected_categories'] ?? '[]';
-        $selected_categories = json_decode(stripslashes($selected_categories_json), true);
-        if (!is_array($selected_categories)) {
-            $selected_categories = [];
-        }
-        // Sanitize each category path
-        $selected_categories = array_map('sanitize_text_field', $selected_categories);
-
+        update_option('tgs_shop_name', $store_name);
         update_option('tgs_shop_phone', $store_phone);
         update_option('tgs_shop_website', $store_website);
         update_option('tgs_shop_hours', $store_hours);
         update_option('tgs_shop_logo', $store_logo);
-        update_option('tgs_pos_theme_color', $theme_color);
-        update_option('tgs_bank_id', $bank_id);
-        update_option('tgs_bank_account_no', $bank_account_no);
-        update_option('tgs_bank_account_name', $bank_account_name);
-        update_option('tgs_pos_selected_categories', $selected_categories);
+
+        /*
+         * Trang Cài đặt giờ chỉ còn "Cấu hình hóa đơn" nên KHÔNG còn gửi các
+         * nhóm cấu hình khác. Chỉ lưu khi được gửi kèm — nếu không, một lần bấm
+         * "Lưu cấu hình" sẽ xóa sạch màu chủ đạo, tài khoản QR, danh mục hiển
+         * thị và thông tin xuất hóa đơn Viettel của shop.
+         */
+        if (isset($_POST['theme_color'])) {
+            update_option(
+                'tgs_pos_theme_color',
+                sanitize_hex_color($_POST['theme_color']) ?: '#2B5BA8'
+            );
+        }
+
+        if (
+            isset($_POST['bank_id']) ||
+            isset($_POST['bank_account_no']) ||
+            isset($_POST['bank_account_name'])
+        ) {
+            update_option('tgs_bank_id', sanitize_text_field($_POST['bank_id'] ?? ''));
+            update_option('tgs_bank_account_no', sanitize_text_field($_POST['bank_account_no'] ?? ''));
+            update_option('tgs_bank_account_name', sanitize_text_field($_POST['bank_account_name'] ?? ''));
+        }
+
+        if (isset($_POST['selected_categories'])) {
+            $selected_categories_json = $_POST['selected_categories'];
+            $selected_categories = json_decode(stripslashes($selected_categories_json), true);
+            if (!is_array($selected_categories)) {
+                $selected_categories = [];
+            }
+            // Sanitize each category path
+            $selected_categories = array_map('sanitize_text_field', $selected_categories);
+            update_option('tgs_pos_selected_categories', $selected_categories);
+        }
 
         // Lưu thông tin xuất hóa đơn Viettel
-        $vi_company_name = sanitize_text_field($_POST['vi_company_name'] ?? '');
-        $vi_supplier_tax_code = sanitize_text_field($_POST['vi_supplier_tax_code'] ?? '');
-        $vi_company_address = sanitize_text_field($_POST['vi_company_address'] ?? '');
-        $vi_company_phone = sanitize_text_field($_POST['vi_company_phone'] ?? '');
-        if (defined('TGS_VIETTEL_INVOICE_VERSION')) {
-            $vi_option_key = 'tgs_viettel_invoice_settings';
-            $vi_settings = get_option($vi_option_key, []);
-            if (!is_array($vi_settings)) {
-                $vi_settings = [];
+        if (isset($_POST['vi_company_name'])) {
+            $vi_company_name = sanitize_text_field($_POST['vi_company_name']);
+            $vi_supplier_tax_code = sanitize_text_field($_POST['vi_supplier_tax_code'] ?? '');
+            $vi_company_address = sanitize_text_field($_POST['vi_company_address'] ?? '');
+            $vi_company_phone = sanitize_text_field($_POST['vi_company_phone'] ?? '');
+            if (defined('TGS_VIETTEL_INVOICE_VERSION')) {
+                $vi_option_key = 'tgs_viettel_invoice_settings';
+                $vi_settings = get_option($vi_option_key, []);
+                if (!is_array($vi_settings)) {
+                    $vi_settings = [];
+                }
+                $vi_settings['company_name'] = $vi_company_name;
+                $vi_settings['supplier_tax_code'] = $vi_supplier_tax_code;
+                $vi_settings['company_address'] = $vi_company_address;
+                $vi_settings['company_phone'] = $vi_company_phone;
+                update_option($vi_option_key, $vi_settings, false);
             }
-            $vi_settings['company_name'] = $vi_company_name;
-            $vi_settings['supplier_tax_code'] = $vi_supplier_tax_code;
-            $vi_settings['company_address'] = $vi_company_address;
-            $vi_settings['company_phone'] = $vi_company_phone;
-            update_option($vi_option_key, $vi_settings, false);
         }
 
         wp_send_json_success([
             'message' => 'Đã lưu cấu hình thành công',
-            'theme_color' => $theme_color,
+            'store_name' => $store_name,
             'store_phone' => $store_phone,
             'store_website' => $store_website,
             'store_hours' => $store_hours,
             'store_logo' => $store_logo,
-            'bank_id' => $bank_id,
-            'bank_account_no' => $bank_account_no,
-            'bank_account_name' => $bank_account_name,
-            'selected_categories' => $selected_categories
         ]);
     }
 
