@@ -596,33 +596,32 @@ if (
     .pos-compact-panel--header {
         display: grid;
         /*
-         * Không còn logo trong khối brand (bỏ theo yêu cầu — chừa chỗ cho
-         * "Lý do xuất" ở thanh công cụ bên cạnh). Cột brand chỉ còn tên shop
-         * nên co lại còn 72px, phần dư nhường cho header-main.
+         * Không còn logo, và tên shop giờ nằm HÀNG RIÊNG phía trên thay vì cột
+         * hẹp bên cạnh menu (dễ bị bóp chữ khi cột hẹp) — nên chỉ còn MỘT cột,
+         * hai hàng: hàng tên shop, hàng menu + công cụ.
          */
-        grid-template-columns: 72px minmax(0, 1fr);
-        gap: 10px;
-        padding: 2px 10px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+        padding: 6px 10px 2px;
         position: relative;
         overflow: visible;
         z-index: 15;
     }
 
     .pos-compact-brand {
-        display: grid;
-        align-content: center;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
         gap: 8px;
         min-width: 0;
     }
 
     .pos-compact-brand__title {
         margin: 0;
-        /* Thu nhỏ từ 17px: cột brand chỉ còn 72px sau khi bỏ logo. */
-        font-size: 12px;
-        line-height: 1.15;
+        font-size: 15px;
+        line-height: 1.2;
         font-weight: 700;
         color: var(--pos-c-text);
-        text-align: center;
         letter-spacing: -0.01em;
     }
 
@@ -649,6 +648,11 @@ if (
         align-items: center;
         overflow: visible;
         padding: 3px 4px 2px;
+        /*
+         * Đẩy sang phải một chút cho thoáng — giờ không còn cột brand hẹp che
+         * sát mép trái nữa nên menu nằm sát mép trông hơi bí.
+         */
+        margin-left: 10px;
         /* border: 1px solid var(--pos-compact-border-soft); */
         border-radius: 10px;
         /* background: linear-gradient(180deg, #fdfefe 0%, #edf4fd 100%); */
@@ -1138,13 +1142,53 @@ if (
         }
     }
 
+    /*
+     * TẤT CẢ 7 Ô THÔNG TIN PHIẾU VÀO CHUNG MỘT HÀNG: Lý do xuất, Tìm sản phẩm
+     * (khối .pos-compact-toolbar, 2 ô) rồi Số phiếu xuất/Ngày xuất/Ca làm
+     * việc/Hình thức TT/Nguồn bán (khối .pos-compact-meta-grid, 5 ô) — bọc cả
+     * hai khối trong MỘT hàng flex thay vì để mỗi khối một hàng riêng.
+     *
+     * Dùng flex-wrap thay vì grid: màn hẹp (điện thoại/khối gập) tự động rớt
+     * xuống dòng khi không đủ min-width, không cần override riêng.
+     */
+    .pos-compact-toolbar-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: start;
+        min-width: 0;
+    }
+
+    .pos-compact-toolbar-row > .pos-compact-toolbar {
+        flex: 1 1 460px;
+        min-width: 0;
+    }
+
+    .pos-compact-toolbar-row > .pos-compact-meta-grid,
+    .pos-compact-toolbar-row > .pos-m-fold {
+        flex: 2 1 660px;
+        min-width: 0;
+    }
+
     .pos-compact-toolbar {
         display: grid;
-        grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+        /*
+         * Lý do xuất: đa số chỉ cần liếc MÃ (XBA, XKK…), phần nhãn dài phía
+         * sau bị cắt bớt (text-overflow) là chấp nhận được — nên để hẹp vừa
+         * đủ, nhường phần rộng còn lại cho ô tìm sản phẩm (gõ/quét thường
+         * xuyên hơn nhiều).
+         */
+        grid-template-columns: minmax(96px, 0.55fr) minmax(260px, 1.6fr);
         gap: 10px;
         align-items: start;
         overflow: visible;
         min-width: 0;
+    }
+
+    .pos-compact-field--export-reason .pos-compact-input {
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        overflow: hidden;
     }
 
     .pos-compact-field {
@@ -1695,7 +1739,13 @@ if (
 
     .pos-compact-meta-grid {
         display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        /*
+         * 5 ô KHÔNG bằng nhau nữa: Số phiếu xuất/Ngày xuất/Ca làm việc là chuỗi
+         * ngắn, cố định độ dài ("Sáng"/"Chiều", ngày giờ, mã phiếu) nên chia ít
+         * hơn — Hình thức TT/Nguồn bán là select nhãn dài hơn nên chia nhiều
+         * hơn, đỡ phí chỗ ở ba ô đầu.
+         */
+        grid-template-columns: minmax(96px, 0.8fr) minmax(112px, 0.9fr) minmax(64px, 0.55fr) minmax(130px, 1.35fr) minmax(130px, 1.35fr);
         gap: 8px;
         min-width: 0;
     }
@@ -3815,18 +3865,13 @@ if (
         }
 
         .pos-compact-panel--header {
-            grid-template-columns: 60px minmax(0, 1fr);
-            gap: 8px;
-            padding: 8px;
-        }
-
-        .pos-compact-brand {
-            align-content: start;
+            grid-template-columns: minmax(0, 1fr);
             gap: 6px;
+            padding: 6px 8px;
         }
 
         .pos-compact-brand__title {
-            font-size: 11px;
+            font-size: 13px;
         }
 
         .pos-compact-header-main {
@@ -3845,7 +3890,7 @@ if (
         }
 
         .pos-compact-toolbar {
-            grid-template-columns: minmax(210px, 0.9fr) minmax(0, 1.1fr);
+            grid-template-columns: minmax(90px, 0.55fr) minmax(0, 1.6fr);
             gap: 8px;
         }
 
@@ -3933,14 +3978,13 @@ if (
         }
 
         .pos-compact-panel--header {
-            grid-template-columns: 52px minmax(0, 1fr);
-            gap: 6px;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 4px;
             padding: 6px;
-            align-items: start;
         }
 
         .pos-compact-brand__title {
-            font-size: 10px;
+            font-size: 12px;
             line-height: 1.2;
         }
 
@@ -3959,7 +4003,7 @@ if (
         }
 
         .pos-compact-toolbar {
-            grid-template-columns: minmax(240px, 1.2fr) minmax(0, 1fr);
+            grid-template-columns: minmax(90px, 0.55fr) minmax(0, 1.6fr);
             align-items: end;
         }
 
@@ -4073,12 +4117,8 @@ if (
             padding: 6px;
         }
 
-        .pos-compact-panel--header {
-            grid-template-columns: 1fr;
-        }
-
         .pos-compact-brand {
-            justify-items: center;
+            justify-content: center;
         }
 
         .pos-compact-brand__title {
@@ -4096,14 +4136,6 @@ if (
 
         .pos-compact-toolbar {
             grid-template-columns: 1fr;
-        }
-
-        .pos-compact-toolbar>.pos-compact-field--search {
-            order: 2;
-        }
-
-        .pos-compact-toolbar>.pos-compact-meta-grid {
-            order: 1;
         }
 
         .pos-compact-meta-grid,
@@ -4645,24 +4677,32 @@ if (
                         <?php $tgs_fold_close(); ?>
 
                         <!--
-                            LÝ DO XUẤT — đặt trước ô tìm sản phẩm theo yêu cầu.
-
-                            Cùng cơ chế với NGUỒN BÁN (khoá pos_sale_source) bên
-                            dưới, nhưng lưu khoá export_reason dạng {code, label}
-                            trong local_ledger_advance_meta — xem
-                            TGS_POS_Export_Reason.
+                            TẤT CẢ VÀO CHUNG MỘT HÀNG theo yêu cầu: Lý do xuất, Tìm
+                            sản phẩm, Số phiếu xuất, Ngày xuất, Ca làm việc, Hình thức
+                            TT, Nguồn bán. Bọc toolbar (2 ô) và meta-grid (5 ô) trong
+                            MỘT hàng flex chung — giữ nguyên hai khối cũ (và khối gập
+                            "Thông tin phiếu" trên điện thoại) bên trong, chỉ đổi cách
+                            xếp ở màn rộng.
                         -->
-                        <div class="pos-compact-field pos-compact-field--export-reason">
-                            <label class="pos-compact-field__label">Lý do xuất</label>
-                            <select class="pos-compact-input" :value="getCurrentInvoiceMeta().exportReason"
-                                x-on:change="updateCurrentInvoiceMeta('exportReason', $event.target.value)">
-                                <template x-for="option in compactExportReasonOptions" :key="option.code">
-                                    <option :value="option.code" x-text="option.code + ' - ' + option.label"></option>
-                                </template>
-                            </select>
-                        </div>
-
+                        <div class="pos-compact-toolbar-row">
                         <div class="pos-compact-toolbar">
+                            <!--
+                                LÝ DO XUẤT — cùng hàng với ô tìm sản phẩm theo yêu cầu.
+
+                                Cùng cơ chế với NGUỒN BÁN (khoá pos_sale_source) bên
+                                dưới, nhưng lưu khoá export_reason dạng {code, label}
+                                trong local_ledger_advance_meta — xem
+                                TGS_POS_Export_Reason.
+                            -->
+                            <div class="pos-compact-field pos-compact-field--export-reason">
+                                <label class="pos-compact-field__label">Lý do xuất</label>
+                                <select class="pos-compact-input" :value="getCurrentInvoiceMeta().exportReason"
+                                    x-on:change="updateCurrentInvoiceMeta('exportReason', $event.target.value)">
+                                    <template x-for="option in compactExportReasonOptions" :key="option.code">
+                                        <option :value="option.code" x-text="option.code + ' - ' + option.label"></option>
+                                    </template>
+                                </select>
+                            </div>
                             <div class="pos-compact-field pos-compact-field--search">
                                 <label class="pos-compact-field__label">Tìm sản phẩm</label>
                                 <div class="pos-compact-searchbox">
@@ -4814,8 +4854,9 @@ if (
                                     </div><!-- /.pos-compact-search-foot -->
                                 </div>
                             </div>
+                        </div><!-- /.pos-compact-toolbar -->
 
-                            <?php
+                        <?php
                             /*
                              * Máy tính bảng: đầu khối hiện luôn số phiếu · ngày · ca.
                              * Điện thoại: giữ dòng mô tả cũ, khổ đó không đủ chỗ.
@@ -4894,7 +4935,7 @@ if (
                                 </div>
                             </div>
                             <?php $tgs_fold_close(); ?>
-                        </div>
+                        </div><!-- /.pos-compact-toolbar-row -->
                     </div>
                 </section>
 
