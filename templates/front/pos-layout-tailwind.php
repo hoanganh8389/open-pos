@@ -596,9 +596,8 @@ if (
     .pos-compact-panel--header {
         display: grid;
         /*
-         * Không còn logo, và tên shop giờ nằm HÀNG RIÊNG phía trên thay vì cột
-         * hẹp bên cạnh menu (dễ bị bóp chữ khi cột hẹp) — nên chỉ còn MỘT cột,
-         * hai hàng: hàng tên shop, hàng menu + công cụ.
+         * MỘT cột, hai hàng: hàng trên gộp chung logo+tên shop VÀ menu (gọn
+         * màn hình), hàng dưới là "Lý do xuất…" + công cụ.
          */
         grid-template-columns: minmax(0, 1fr);
         gap: 4px;
@@ -608,12 +607,28 @@ if (
         z-index: 15;
     }
 
+    /* Hàng trên: logo+tên shop bên trái, menu bên phải (thẻ nhân viên tự
+       đẩy sát mép phải trong .pos-compact-menu, xem margin-left: auto). */
+    .pos-compact-top-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 14px;
+        min-width: 0;
+    }
+
+    .pos-compact-top-row > .pos-compact-menu {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
     .pos-compact-brand {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
         gap: 8px;
         min-width: 0;
+        flex-shrink: 0;
     }
 
     /* Logo trở lại, nhưng nằm NGANG cạnh tên shop (hàng riêng, không còn cột
@@ -659,11 +674,6 @@ if (
         align-items: center;
         overflow: visible;
         padding: 3px 4px 2px;
-        /*
-         * Đẩy sang phải cho thoáng, và để hàng brand phía trên (logo + tên
-         * shop) có khoảng đệm bên trái tương ứng, không lấn sát mép.
-         */
-        margin-left: 24px;
         /* border: 1px solid var(--pos-compact-border-soft); */
         border-radius: 10px;
         /* background: linear-gradient(180deg, #fdfefe 0%, #edf4fd 100%); */
@@ -4729,20 +4739,25 @@ if (
             :class="getPosShellClass()">
             <div class="pos-compact-shell__grid">
                 <section class="pos-compact-panel pos-compact-panel--header">
-                    <div class="pos-compact-brand">
-                        <img src="<?php echo esc_url($store_logo ?: $startup_logo); ?>" alt="Logo"
-                            class="pos-compact-brand__logo">
-                        <h1 class="pos-compact-brand__title"><?php echo esc_html($store_name); ?></h1>
+                    <!--
+                        LOGO + TÊN SHOP VÀ MENU CHUNG MỘT HÀNG — gọn màn hình, để
+                        hàng "Lý do xuất…" nằm ngay dưới. Thẻ nhân viên tự đẩy sát
+                        phải trong .pos-compact-menu (margin-left: auto sẵn có).
+                    -->
+                    <div class="pos-compact-top-row">
+                        <div class="pos-compact-brand">
+                            <img src="<?php echo esc_url($store_logo ?: $startup_logo); ?>" alt="Logo"
+                                class="pos-compact-brand__logo">
+                            <h1 class="pos-compact-brand__title"><?php echo esc_html($store_name); ?></h1>
 
-                        <?php
-                        // Giao diện điện thoại: thẻ nhân viên nằm ngay cạnh tên shop
-                        if ($tgs_touch_theme) {
-                            echo $tgs_account_html;
-                        }
-                        ?>
-                    </div>
+                            <?php
+                            // Giao diện điện thoại: thẻ nhân viên nằm ngay cạnh tên shop
+                            if ($tgs_touch_theme) {
+                                echo $tgs_account_html;
+                            }
+                            ?>
+                        </div>
 
-                    <div class="pos-compact-header-main">
                         <?php $tgs_fold_open('Menu chức năng', 'chạm để mở'); ?>
                         <?php
                         /*
@@ -4752,7 +4767,9 @@ if (
                         include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-compact-menu.php';
                         ?>
                         <?php $tgs_fold_close(); ?>
+                    </div>
 
+                    <div class="pos-compact-header-main">
                         <!--
                             TẤT CẢ VÀO CHUNG MỘT HÀNG theo yêu cầu: Lý do xuất, Tìm
                             sản phẩm, Số phiếu xuất, Ngày xuất, Ca làm việc, Hình thức
