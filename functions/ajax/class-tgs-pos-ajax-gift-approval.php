@@ -159,7 +159,10 @@ class TGS_POS_Ajax_Gift_Approval
             ]);
 
             if ($entry_id) {
-                $entry_url = TGS_Audit_Log::entry_url($entry_id);
+                // Truyền cả channel — entry_url() cần nó để trỏ đúng màn "Nhật ký
+                // chờ kế toán duyệt" (khác trang nhật ký chung). Chỉ đưa chuỗi id
+                // trần sẽ rơi về link mặc định sai màn.
+                $entry_url = TGS_Audit_Log::entry_url(['id' => $entry_id, 'channel' => 'pos_gift']);
             }
         }
 

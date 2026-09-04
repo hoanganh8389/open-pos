@@ -1834,6 +1834,19 @@ if (
         padding-bottom: 6px;
     }
 
+    /*
+     * Trước đây KHÔNG có rule nào ở đây cho bản desktop — 2 nút "Toàn cảnh"/
+     * "Xóa giỏ" trông tạm ổn nhờ khoảng trắng ngẫu nhiên giữa thẻ HTML, thêm
+     * nút "Thêm quà chờ kế toán duyệt" thì lộ khoảng cách không đều. Khai rõ
+     * flex + gap để 3 nút cách đều nhau, tự xuống dòng khi hẹp thay vì tràn.
+     */
+    .pos-compact-tabs__actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
     .pos-compact-tab {
         display: inline-flex;
         align-items: center;
@@ -4142,6 +4155,8 @@ if (
         .pos-compact-tabs__actions {
             display: flex;
             justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 8px;
         }
 
         .pos-compact-customer-search__input {
@@ -6197,6 +6212,13 @@ if (
                 Hoá đơn sẽ khoá lại (không sửa được số lượng, khuyến mãi, ghi chú…) và gửi Zalo cho kế toán.
                 Chỉ Thanh toán được sau khi kế toán bấm Duyệt.
             </p>
+            <!-- Cùng 1 biến orderNote với ô "Ghi chú tổng" ngoài giỏ hàng — sửa ở
+                 đâu cũng ra một chỗ, không cần đồng bộ tay. Ghi chú này đi kèm
+                 cả vào JSONL (đã lưu) lẫn tin Zalo gửi kế toán (mới thêm). -->
+            <label class="block text-sm font-medium text-gray-700 mb-1">Ghi chú tổng</label>
+            <textarea x-model="orderNote" x-on:input="handleCartNoteInput($event)" rows="2"
+                placeholder="Ghi chú hóa đơn..."
+                class="w-full border border-gray-300 rounded-lg p-2.5 text-sm mb-4 focus:outline-none focus:border-cyan-500"></textarea>
             <label class="block text-sm font-medium text-gray-700 mb-1">Tên kế toán cần nhắc (không bắt buộc)</label>
             <input type="text" x-model="giftApprovalAccountantName" placeholder="VD: chị Lan"
                 class="w-full border border-gray-300 rounded-lg p-2.5 text-sm mb-5 focus:outline-none focus:border-cyan-500">

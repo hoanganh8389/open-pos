@@ -150,6 +150,25 @@ window.posGiftApprovalMethods = {
       return;
     }
 
+    /*
+     * ─── ĐVT của quà tặng: y hệt hàng bán, chỉ khác giá = 0 ───────────────
+     * Gắn cờ quà tặng TRƯỚC rồi mới enrich — enrichProductWithSaleUnitsSync()
+     * (pos-cart.js) tự gọi applySaleUnitPricing(), hàm đó đã có sẵn nhánh
+     * "isZeroValueGiftCartItem() → ép mọi giá về 0" nên không cần tự viết lại
+     * logic zero-giá ở đây. Nhờ vậy dòng quà có ĐẦY ĐỦ saleUnitConfigs thật
+     * (Lon/Thùng/Lốc… đúng tỉ lệ quy đổi) để đổi ĐVT ở giỏ như hàng thường —
+     * trước đây tự dựng mảng rỗng nên ô ĐVT chỉ có đúng 1 lựa chọn cụt.
+     */
+    const working = { ...product, is_gift: true, gift_type: 1, tgsPosGiftPending: true };
+    if (typeof this.enrichProductWithSaleUnitsSync === "function") {
+      this.enrichProductWithSaleUnitsSync(working);
+    } else if (typeof this.normalizeSaleUnitConfigs === "function") {
+      working.saleUnitConfigs = this.normalizeSaleUnitConfigs([], product.unit || "đơn vị");
+      working.baseSaleUnit = String(product.unit || "đơn vị");
+      working.selectedSaleUnit = working.baseSaleUnit;
+      working.selectedSaleUnitRatio = 1;
+    }
+
     const cartKey = "gift_" + (product.id || product.tgsProductId || product.sku || "x") + "_" + Date.now();
     tab.cart.push({
       cartKey,
@@ -158,12 +177,14 @@ window.posGiftApprovalMethods = {
       image: product.image || "",
       name: product.name || "",
       price: 0,
-      db_price_after_tax: Number(product.price || 0) || 0,
+      db_price_after_tax: 0,
       baseUnitPriceAfterTax: 0,
       priceBeforeTax: 0,
       baseUnitPriceBeforeTax: 0,
       tax: product.tax ?? 0,
       taxMissing: !!(product.tax_missing || product.taxMissing),
+      // Giá gốc chỉ để tham khảo (vd nếu sau này muốn hiện "trị giá quà") —
+      // KHÔNG dùng để tính tiền, dòng này luôn thu 0đ.
       regularPrice: Number(product.price || 0) || 0,
       salePrice: 0,
       qty: 1,
@@ -173,13 +194,10 @@ window.posGiftApprovalMethods = {
       lotDetails: [],
       stockQty: Number(product.stock_qty ?? product.stockQty ?? 0) || 0,
       isTracking: false,
-      saleUnitConfigs:
-        typeof this.normalizeSaleUnitConfigs === "function"
-          ? this.normalizeSaleUnitConfigs([], product.unit || "đơn vị")
-          : [],
-      baseSaleUnit: String(product.unit || "đơn vị"),
-      selectedSaleUnit: String(product.unit || "đơn vị"),
-      selectedSaleUnitRatio: 1,
+      saleUnitConfigs: Array.isArray(working.saleUnitConfigs) ? working.saleUnitConfigs : [],
+      baseSaleUnit: working.baseSaleUnit || String(product.unit || "đơn vị"),
+      selectedSaleUnit: working.selectedSaleUnit || working.baseSaleUnit || String(product.unit || "đơn vị"),
+      selectedSaleUnitRatio: Number(working.selectedSaleUnitRatio || 1) || 1,
       is_hsd_child: false,
       parentProductId: null,
       isUnder24m: false,
