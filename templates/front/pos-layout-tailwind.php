@@ -3075,8 +3075,19 @@ if (
         color: #B45309;
     }
 
+    /* Đỏ: luồng này không chi tiền lại cho khách được — xem .pos-offset-strip__warning. */
     .pos-offset-strip__result.is-refund {
-        color: #047857;
+        color: #B91C1C;
+    }
+
+    .pos-offset-strip__warning {
+        margin: 5px 0 0;
+        padding-top: 5px;
+        border-top: 1px dashed #FCA5A5;
+        color: #B91C1C;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.35;
     }
 
     .pos-compact-qty-max {
@@ -5613,6 +5624,13 @@ if (
                                     <strong
                                         x-text="formatNumber(Math.abs(getPendingExchangeDifference())) + ' đ'"></strong>
                                 </div>
+                                <!-- Luồng đối trừ không chi tiền mặt lại cho khách — chỉ thu
+                                     thêm hoặc thu đủ. Thiếu thì phải bổ sung hàng, không có
+                                     đường "trả lại khách" ở đây (xem hasExchangeRefundShortfall()). -->
+                                <p x-show="hasExchangeRefundShortfall()" x-cloak class="pos-offset-strip__warning">
+                                    Hàng bán mới chưa đủ bù phiếu hoàn. Chọn thêm hàng cho đủ,
+                                    hoặc bấm "Bỏ phần hoàn" để huỷ.
+                                </p>
                             </div>
 
                             <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--light"
@@ -5634,7 +5652,8 @@ if (
                                 Một nút riêng, một hộp xác nhận, xong.
                             -->
                             <button type="button" class="pos-compact-submit pos-compact-submit--offset"
-                                x-show="hasPendingExchangeReturn()" x-cloak :disabled="!canStartCompactCheckout()"
+                                x-show="hasPendingExchangeReturn()" x-cloak
+                                :disabled="!canStartCompactCheckout() || hasExchangeRefundShortfall()"
                                 x-on:click="openExchangeConfirmModal()">
                                 Xác nhận hoàn kết hợp đổi trả
                             </button>

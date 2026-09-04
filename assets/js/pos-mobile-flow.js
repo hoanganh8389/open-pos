@@ -1403,7 +1403,7 @@ window.posMobileFlowMethods = {
    *
    * Kẹp thêm canStartCompactCheckout(): giỏ trống thì đừng đẩy sang màn khuyến
    * mãi: để openExchangeConfirmModal() nói đúng câu của nó ("chưa có hàng bán
-   * mới, muốn hoàn suông thì bấm Bỏ phần hoàn").
+   * mới, bấm Bỏ phần hoàn để huỷ").
    */
   async mobileOpenExchangeConfirm() {
     const readyToCheck =

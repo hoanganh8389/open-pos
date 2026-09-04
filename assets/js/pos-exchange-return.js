@@ -57,6 +57,18 @@ window.posExchangeReturnMethods = {
     return Math.round(this.getTotalWithTax() || 0) - this.getPendingExchangeRefundTotal();
   },
 
+  /*
+   * Luồng đối trừ CHỈ nhận thu thêm hoặc thu đủ — không có chuyện trả lại tiền
+   * mặt cho khách. Phiếu hoàn chi tiền mặt và phiếu bán mới thu tiền mặt được
+   * ghi RIÊNG (xem confirmExchangeCheckout), nên "trả lại khách" ở đây thực ra
+   * là đưa tiền mặt ra hai lần cho cùng một lượt khách — không phải nghiệp vụ
+   * shop làm. Hàng bán mới không đủ bù phiếu hoàn thì bắt bổ sung thêm hàng,
+   * hoặc bỏ phần hoàn để huỷ.
+   */
+  hasExchangeRefundShortfall() {
+    return this.hasPendingExchangeReturn() && this.getPendingExchangeDifference() < 0;
+  },
+
   /** Màn xem lại bill gửi sang: bắt đầu một hoá đơn đối trừ */
   startPendingExchangeReturn(payload) {
     const saleLedgerId = Number(payload?.saleLedgerId || 0);
@@ -129,7 +141,19 @@ window.posExchangeReturnMethods = {
     if (!Array.isArray(this.getCurrentTab()?.cart) || this.getCurrentTab().cart.length === 0) {
       this.showToast?.(
         "warning",
-        "Chưa có hàng bán mới. Muốn hoàn suông thì bấm 'Bỏ phần hoàn' rồi hoàn lại từ màn Đơn hàng.",
+        "Chưa có hàng bán mới. Chọn hàng để bán, hoặc bấm 'Bỏ phần hoàn' để huỷ.",
+      );
+      return;
+    }
+
+    // Chốt chặn thật: nút đã :disabled ở HTML, nhưng phím Enter và luồng bán
+    // tiếp trên mobile đều gọi thẳng hàm này nên vẫn phải chặn lại ở đây.
+    if (this.hasExchangeRefundShortfall()) {
+      this.showToast?.(
+        "warning",
+        "Hàng bán mới (" + this.formatNumber(this.getTotalWithTax()) + "đ) chưa đủ bù phiếu hoàn ("
+          + this.formatNumber(this.getPendingExchangeRefundTotal())
+          + "đ). Chọn thêm hàng cho đủ, hoặc bấm 'Bỏ phần hoàn' để huỷ.",
       );
       return;
     }

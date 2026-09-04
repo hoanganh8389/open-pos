@@ -97,6 +97,19 @@ defined('ABSPATH') || exit;
 
     <?php
     /*
+     * Luồng đối trừ không chi tiền mặt lại cho khách — chỉ thu thêm hoặc thu
+     * đủ. Thiếu bù thì bắt bổ sung hàng, giống hệt màn máy bàn (xem
+     * hasExchangeRefundShortfall() trong pos-exchange-return.js — dùng CHUNG,
+     * không tính lại ở đây).
+     */
+    ?>
+    <div class="m-offset__note m-offset__note--warn" x-show="hasExchangeRefundShortfall()" x-cloak>
+        Hàng bán mới chưa đủ bù phiếu hoàn. Chọn thêm hàng cho đủ, hoặc bấm
+        "Bỏ phần hoàn" để huỷ.
+    </div>
+
+    <?php
+    /*
      * ─── NÓI RA VÌ SAO NÚT ĐANG XÁM ─────────────────────────────────────
      *
      * canStartCompactCheckout() đòi giỏ có ít nhất một dòng — luật chung của
@@ -147,7 +160,7 @@ defined('ABSPATH') || exit;
 ?>
 <button type="button" class="m-btn m-btn--primary"
     x-show="hasPendingExchangeReturn()" x-cloak
-    :disabled="!canStartCompactCheckout()"
+    :disabled="!canStartCompactCheckout() || hasExchangeRefundShortfall()"
     x-on:click="mobileOpenExchangeConfirm()">
     Xác nhận hoàn kết hợp đổi trả
 </button>
