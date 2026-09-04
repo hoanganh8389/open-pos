@@ -10,7 +10,15 @@ defined('ABSPATH') || exit;
         <header class="m-sheet__head">
             <div>
                 <div class="m-sheet__title">Đa hình thức thanh toán</div>
-                <div class="m-sheet__sub">Tổng cần thanh toán <strong x-text="formatNumber(getTotalWithTax())"></strong></div>
+                <div class="m-sheet__sub">
+                    <span x-text="hasPendingExchangeReturn() ? 'Phần chênh cần thu thêm' : 'Tổng cần thanh toán'"></span>
+                    <strong x-text="formatNumber(getSplitTargetTotal())"></strong>
+                </div>
+                <!-- Đơn đang đối trừ: dòng đối trừ (tiền mặt, bằng phiếu hoàn)
+                     đã tự động chốt riêng ở server, chỉ chia phần chênh ở đây. -->
+                <div class="m-sheet__sub" x-show="hasPendingExchangeReturn()" x-cloak style="color:var(--m-warn)">
+                    Đã tự tính riêng <strong x-text="formatNumber(getPendingExchangeRefundTotal()) + 'đ'"></strong> tiền mặt đối trừ
+                </div>
             </div>
             <button type="button" class="m-sheet__close" aria-label="Đóng" x-on:click="closeSplitPaymentModal()">
                 <?php echo tgs_mv2_icon('close'); ?>

@@ -197,6 +197,30 @@ class TGS_POS_Ajax_Order
         $split_payments = json_decode(stripslashes($_POST['split_payments'] ?? '[]'), true);
         $checkout_token = self::normalize_checkout_token($_POST['checkout_token'] ?? '');
 
+        /*
+         * ─── HOÀN HÀNG KẾT HỢP ĐỔI TRẢ ───────────────────────────────────────
+         *
+         * Đơn này còn kèm một phiếu hoàn CHƯA TỒN TẠI (tạo ở commit_pos_sale(),
+         * xem đó). $products_data ở đây là hàng của PHIẾU BÁN MỚI — vẫn đi hết
+         * đường thẩm định thuế/giá bình thường bên dưới, không có gì khác biệt
+         * cho tới payment plan.
+         */
+        $pending_exchange_raw = json_decode(stripslashes($_POST['pending_exchange'] ?? ''), true);
+        $pending_exchange = (is_array($pending_exchange_raw)
+            && !empty($pending_exchange_raw['sale_ledger_id'])
+            && !empty($pending_exchange_raw['return_items']))
+            ? [
+                'sale_ledger_id' => intval($pending_exchange_raw['sale_ledger_id']),
+                'export_ledger_id' => intval($pending_exchange_raw['export_ledger_id'] ?? 0),
+                'return_items' => is_array($pending_exchange_raw['return_items']) ? $pending_exchange_raw['return_items'] : [],
+                'reason' => sanitize_textarea_field((string) ($pending_exchange_raw['reason'] ?? '')),
+                // Chỉ để ĐỊNH KÍCH THƯỚC mã QR/Đa HTTT cho phần chênh trước khi
+                // phiếu hoàn thật tồn tại — số ghi sổ cuối cùng luôn lấy từ
+                // chính phiếu hoàn (xem apply_exchange_netting_leg()).
+                'quoted_refund' => self::normalize_money_amount($pending_exchange_raw['quoted_refund'] ?? 0),
+            ]
+            : null;
+
         if (empty($products_data)) {
             wp_send_json_error(['message' => 'Không có sản phẩm']);
         }
@@ -275,9 +299,26 @@ class TGS_POS_Ajax_Order
             $cash_received_for_plan = max(0.0, $customer_cash_given - $customer_cash_change);
         }
 
+        /*
+         * Đơn đối trừ: dòng đối trừ (tiền mặt, đúng bằng phiếu hoàn) KHÔNG đi
+         * qua build_payment_plan() — nó được chèn thẳng vào payment_plan ở
+         * commit_pos_sale() SAU KHI phiếu hoàn thật đã tạo, vì số tiền hoàn
+         * chính xác chỉ biết được lúc đó. Ở đây chỉ build payment plan cho
+         * đúng PHẦN CHÊNH (khách trả thêm) — build theo $total (cả đơn) sẽ
+         * bắt QR/Đa HTTT thu nhầm số, thừa hẳn phần đã đối trừ.
+         *
+         * Đối trừ cũng không có khái niệm "khách đưa dư / thối lại": luôn coi
+         * như thu đủ đúng phần chênh.
+         */
+        $payment_plan_total = $total;
+        if ($pending_exchange) {
+            $payment_plan_total = max(0.0, round($total - $pending_exchange['quoted_refund'], 0));
+            $cash_received_for_plan = null;
+        }
+
         $payment_plan = self::build_payment_plan(
             $payment_method,
-            $total,
+            $payment_plan_total,
             $split_payments,
             $cash_received_for_plan
         );
@@ -449,6 +490,7 @@ class TGS_POS_Ajax_Order
             'customer_cash_change' => $customer_cash_change,
             'wc_order_id' => $wc_order_id,
             'checkout_token' => $checkout_token,
+            'pending_exchange' => $pending_exchange,
         ];
 
         // Đối với cổng thanh toán online (QR ngân hàng/ví):
@@ -574,6 +616,29 @@ class TGS_POS_Ajax_Order
         $gift_products = is_array($args['gift_products'] ?? null) ? $args['gift_products'] : [];
         $gift_product_lots = is_array($args['gift_product_lots'] ?? null) ? $args['gift_product_lots'] : [];
         $payment_plan = is_array($args['payment_plan'] ?? null) ? $args['payment_plan'] : [];
+
+        /*
+         * ─── HOÀN HÀNG KẾT HỢP ĐỔI TRẢ: TẠO PHIẾU HOÀN NGAY TRƯỚC PHIẾU BÁN ──
+         *
+         * Đây là ĐIỂM CHỐT DUY NHẤT tạo phiếu bán — đường tiền mặt gọi thẳng từ
+         * save_order(), đường QR gọi lại đúng hàm này từ check_payment_status()
+         * SAU KHI tiền phần chênh đã về. Chèn phiếu hoàn ở đây thì cả hai đường
+         * đều tạo cặp phiếu hoàn + phiếu bán cùng lúc, không viết hai lần — và
+         * trước khi tới đây, cửa hàng CHƯA hoàn gì cả (đúng yêu cầu chờ thanh
+         * toán phần chênh xong mới ghi sổ, không có nửa chừng).
+         */
+        $pending_exchange = is_array($args['pending_exchange'] ?? null) ? $args['pending_exchange'] : null;
+        if ($pending_exchange) {
+            $return_committed = self::commit_pending_exchange_return($pending_exchange, (string) ($args['checkout_token'] ?? ''));
+            if (is_wp_error($return_committed)) {
+                return $return_committed;
+            }
+
+            $payment_plan = self::apply_exchange_netting_leg($payment_plan, $return_committed);
+            $args['payment_plan'] = $payment_plan;
+            $args['exchange_return_code'] = $return_committed['return_code'];
+        }
+
         $initial_receipts = self::format_payment_receipts_for_response($payment_plan['initial_receipts'] ?? []);
         $pending_payment_receipts = self::format_payment_receipts_for_response($payment_plan['pending_payment_receipts'] ?? []);
 
@@ -681,8 +746,146 @@ class TGS_POS_Ajax_Order
             'pending_payment_receipts' => $pending_payment_receipts,
             'is_split_payment' => !empty($payment_plan['is_split_payment']) ? 1 : 0,
             'payment_sync_status' => !empty($pending_payment_receipts) ? 'pending' : 'completed',
-            'message' => 'Đơn hàng đã được tạo thành công',
+            'exchange_return_code' => (string) ($args['exchange_return_code'] ?? ''),
+            'message' => !empty($args['exchange_return_code'])
+                ? 'Đã tạo phiếu hoàn ' . $args['exchange_return_code'] . ' và phiếu bán ' . $result['sale_code']
+                : 'Đơn hàng đã được tạo thành công',
         ];
+    }
+
+    /**
+     * Tạo phiếu hoàn cho luồng "Hoàn hàng kết hợp đổi trả".
+     *
+     * Gọi ĐÚNG hook `tgs_pos_commit_return_order` mà màn Đơn hàng dùng cho
+     * hoàn thường (TGS_POS_Return_Service::commit()) — một luật hoàn duy
+     * nhất, không viết lại việc trừ kho/tính tiền hoàn ở đây.
+     *
+     * @return array|WP_Error ['return_code','return_ledger_id','refund_total']
+     */
+    private static function commit_pending_exchange_return(array $pending_exchange, $idempotency_key = '')
+    {
+        $sale_ledger_id = intval($pending_exchange['sale_ledger_id'] ?? 0);
+        $return_items = is_array($pending_exchange['return_items'] ?? null) ? $pending_exchange['return_items'] : [];
+
+        if ($sale_ledger_id <= 0 || empty($return_items)) {
+            return new WP_Error('invalid_exchange_return', 'Thiếu dữ liệu phiếu hoàn cho đơn đối trừ.');
+        }
+
+        if (!class_exists('TGS_POS_Return_Service')) {
+            $file = TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php';
+            if (file_exists($file)) {
+                require_once $file;
+            }
+        }
+        if (class_exists('TGS_POS_Return_Service')) {
+            TGS_POS_Return_Service::register_hooks();
+        }
+
+        $idempotency_key = $idempotency_key !== '' ? $idempotency_key : sanitize_text_field((string) ($pending_exchange['idempotency_key'] ?? ''));
+
+        $return_args = [
+            'sale_ledger_id' => $sale_ledger_id,
+            'export_ledger_id' => intval($pending_exchange['export_ledger_id'] ?? 0),
+            'return_items' => $return_items,
+            'reason' => sanitize_textarea_field((string) ($pending_exchange['reason'] ?? '')),
+            'operator_id' => get_current_user_id(),
+            'idempotency_key' => $idempotency_key,
+            // Đối trừ luôn chi tiền mặt cho phiếu hoàn — phiếu đối trừ bên
+            // phiếu bán mới thu lại đúng bấy nhiêu, cũng tiền mặt.
+            'payment_method' => 'cash',
+            'auto_complete' => true,
+        ];
+
+        $return_result = null;
+        do_action_ref_array('tgs_pos_commit_return_order', [$return_args, &$return_result]);
+
+        if (is_wp_error($return_result)) {
+            return $return_result;
+        }
+        if (!is_array($return_result) || empty($return_result['return_code'])) {
+            return new WP_Error('exchange_return_failed', 'Không tạo được phiếu hoàn cho đơn đối trừ.');
+        }
+
+        $refund_total = round((float) ($return_result['total_return_amount'] ?? 0), 0);
+
+        $quoted_refund = round((float) ($pending_exchange['quoted_refund'] ?? 0), 0);
+        if ($quoted_refund > 0 && abs($quoted_refund - $refund_total) >= 1) {
+            /*
+             * Không chặn: tiền hoàn đã chi đúng theo số THẬT vừa tính (dùng
+             * ngay dưới cho phiếu đối trừ). quoted_refund chỉ từng dùng để
+             * định kích thước mã QR/Đa HTTT của phần chênh — lệch ở đây nghĩa
+             * là công thức tính hoàn phía client và server đang khác nhau,
+             * đáng để soát, nhưng không phải lý do dừng một giao dịch đã chi
+             * tiền hoàn cho khách.
+             */
+            error_log(sprintf(
+                '[TGS POS] Exchange refund mismatch: quoted %.2f, actual %.2f (return %s, sale %d).',
+                $quoted_refund,
+                $refund_total,
+                $return_result['return_code'],
+                $sale_ledger_id
+            ));
+        }
+
+        return [
+            'return_code' => (string) $return_result['return_code'],
+            'return_ledger_id' => intval($return_result['return_ledger_id'] ?? 0),
+            'refund_total' => $refund_total,
+        ];
+    }
+
+    /**
+     * Chèn dòng phiếu thu "đối trừ" (tiền mặt, đúng số phiếu hoàn) vào ĐẦU
+     * initial_receipts, và gắn ghi chú "Phiếu thu đối trừ cho phiếu hoàn ..."
+     * lên MỌI dòng phiếu thu của phiếu bán mới.
+     *
+     * Gọi sau khi prepare_payment_plan_for_immediate_commit() (nếu có) đã
+     * chạy — tới đây pending_payment_receipts luôn rỗng vì:
+     *   - Đường tiền mặt/không cổng: chưa từng có dòng nào ở đó.
+     *   - Đường QR: check_payment_status() đã gộp nó vào initial_receipts
+     *     trước khi gọi commit_pos_sale() (xem prepare_payment_plan_for_immediate_commit()).
+     * Vẫn gộp phòng hờ nếu còn sót, để không bao giờ ÂM THẦM mất một dòng
+     * tiền thật.
+     */
+    private static function apply_exchange_netting_leg(array $payment_plan, array $return_committed)
+    {
+        $note = 'Phiếu thu đối trừ cho phiếu hoàn ' . $return_committed['return_code'];
+        $refund_total = (float) $return_committed['refund_total'];
+
+        $extra_rows = is_array($payment_plan['initial_receipts'] ?? null) ? $payment_plan['initial_receipts'] : [];
+        $leftover_pending = is_array($payment_plan['pending_payment_receipts'] ?? null) ? $payment_plan['pending_payment_receipts'] : [];
+        if (!empty($leftover_pending)) {
+            $extra_rows = array_merge($extra_rows, $leftover_pending);
+        }
+
+        foreach ($extra_rows as &$row) {
+            $row['note'] = $note;
+        }
+        unset($row);
+
+        if ($refund_total > 0) {
+            $netting_leg = [
+                'method' => 'cash',
+                'amount' => $refund_total,
+                'label' => 'Tiền mặt (đối trừ)',
+                'note' => $note,
+            ];
+            $extra_rows = array_merge([$netting_leg], $extra_rows);
+        }
+
+        $payment_plan['initial_receipts'] = $extra_rows;
+        $payment_plan['pending_payment_receipts'] = [];
+
+        if (count($extra_rows) > 1) {
+            $payment_plan['is_split_payment'] = 1;
+            $payment_plan['payment_method'] = 'split';
+            $payment_plan['payment_method_label'] = 'Hỗn hợp';
+        } elseif (count($extra_rows) === 1) {
+            $payment_plan['payment_method'] = (string) ($extra_rows[0]['method'] ?? 'cash');
+            $payment_plan['payment_method_label'] = (string) ($extra_rows[0]['label'] ?? 'Tiền mặt');
+        }
+
+        return $payment_plan;
     }
 
     /**

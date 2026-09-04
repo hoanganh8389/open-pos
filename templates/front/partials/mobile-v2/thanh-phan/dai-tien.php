@@ -85,15 +85,17 @@ defined('ABSPATH') || exit;
 
     <?php
     /*
-     * Nói thẳng ra là TIỀN MẶT.
-     *
-     * Luồng đối trừ không đi qua bước chọn hình thức trả — số đã chốt sẵn và
-     * luôn tiền mặt. Ô "Hình thức thanh toán" ở khối bung phía trên vẫn đang
-     * hiện giá trị cũ (có khi là Chuyển khoản), nên không nói ra thì nhân viên
-     * tin vào cái ô đó rồi đứng chờ khách chuyển khoản.
+     * Phần chênh thu theo ĐÚNG hình thức đang chọn ở ô "Hình thức thanh toán"
+     * phía trên (tiền mặt / một cổng QR / Đa HTTT) — không còn ép cứng tiền
+     * mặt như trước. Dòng đối trừ (đúng bằng phiếu hoàn) mới là phần luôn
+     * tiền mặt, tự chốt ở server, không hiện lựa chọn ở đây.
      */
     ?>
-    <div class="m-offset__note">Phần chênh lệch chỉ thu/trả bằng <strong>tiền mặt</strong>.</div>
+    <div class="m-offset__line" x-show="getPendingExchangeDifference() > 0" x-cloak>
+        <span>Thu qua</span>
+        <strong x-text="getExchangeExtraMethodLabel()"></strong>
+    </div>
+    <div class="m-offset__note">Phiếu đối trừ luôn <strong>tiền mặt</strong>, đúng bằng phiếu hoàn.</div>
 
     <?php
     /*

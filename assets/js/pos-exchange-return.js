@@ -57,6 +57,24 @@ window.posExchangeReturnMethods = {
     return Math.round(this.getTotalWithTax() || 0) - this.getPendingExchangeRefundTotal();
   },
 
+  /**
+   * Tên hình thức đang áp dụng cho PHẦN CHÊNH — hộp xác nhận đối trừ và dải
+   * đối trừ dùng để nói rõ "thu thêm qua gì", không còn hardcode "tiền mặt"
+   * như trước (giờ có thể là một cổng QR hoặc Đa hình thức thanh toán).
+   */
+  getExchangeExtraMethodLabel() {
+    const method = String(this.paymentMethod || "cash");
+    if (method === "split") return "Đa hình thức thanh toán";
+    if (method === "cash") return "Tiền mặt";
+
+    const gateway = (this.wooGateways || []).find((item) => item?.id === method);
+    if (gateway) return String(gateway.title || gateway.name || "Chuyển khoản");
+
+    return typeof this.getPaymentMethodText === "function"
+      ? this.getPaymentMethodText(method)
+      : method;
+  },
+
   /*
    * Luồng đối trừ CHỈ nhận thu thêm hoặc thu đủ — không có chuyện trả lại tiền
    * mặt cho khách. Phiếu hoàn chi tiền mặt và phiếu bán mới thu tiền mặt được
@@ -162,43 +180,26 @@ window.posExchangeReturnMethods = {
   },
 
   /**
-   * Chốt: phiếu bán mới luôn TIỀN MẶT, thu đủ tiền hàng của chính nó.
+   * Chốt: phiếu bán mới ra ÍT NHẤT 2 phiếu thu.
    *
-   * customerCashGiven phải là tiền của PHIẾU BÁN, không phải phần chênh lệch.
-   * Phiếu thu dựng trên số này; ghi phần chênh vào là phiếu bán mang công nợ
-   * đúng bằng tiền hoàn — sai sổ mà không ai thấy ngay. Phần chênh chỉ là thứ
-   * nhân viên cầm tay, hiện ở hộp xác nhận.
+   *   1. Phiếu đối trừ — tiền mặt, đúng bằng tiền phiếu hoàn. Server tự chèn
+   *      (xem commit_pos_sale()), không phải chọn hay nhập gì ở đây.
+   *   2. Phiếu phần chênh (chỉ có khi đơn dư tiền) — theo ĐÚNG hình thức
+   *      đang chọn ở ô "HÌNH THỨC TT": tiền mặt thu ngay, một cổng QR thì
+   *      quét mã (đợi xác nhận mới ghi sổ CẢ HAI phiếu — không có công nợ ở
+   *      luồng này), Đa HTTT thì mở đúng bảng chia đang dùng cho bán thường,
+   *      chỉ khác tổng cần chia là PHẦN CHÊNH (xem getSplitTargetTotal()).
+   *
+   * Không còn ép tiền mặt/ép tổng đơn như trước — hình thức nhân viên chọn
+   * trước khi bấm nút này là hình thức thật sự được dùng cho phần chênh.
    */
   async confirmExchangeCheckout() {
     if (!this.hasPendingExchangeReturn()) return;
-
-    this.showExchangeConfirmModal = false;
-
-    /*
-     * ─── ÉP TIỀN MẶT CHO CẢ HAI PHIẾU ───────────────────────────────────
-     *
-     * Nhân viên có thể đã chọn QR hoặc chia tiền ở ô "Hình thức TT" trước khi
-     * bấm hoàn đối trừ. Đối trừ thì bỏ qua hết: phiếu hoàn chi tiền mặt, phiếu
-     * bán mới thu tiền mặt.
-     *
-     * Vì hai phiếu phải khớp nhau. Phiếu hoàn chi tiền mặt mà phiếu bán ghi
-     * chuyển khoản thì đối chiếu két cuối ngày lệch đúng phần chênh, và không
-     * ai lần ra vì mỗi phiếu nhìn riêng đều hợp lệ.
-     */
-    const chosen = String(this.paymentMethod || "");
-    this.paymentMethod = "cash";
-    this.isSplitPayment = false;
-    this.splitPayments = [];
-
-    if (chosen !== "" && chosen !== "cash") {
-      this.showToast?.(
-        "info",
-        "Hoàn kết hợp đổi trả chỉ hỗ trợ tiền mặt — đã chuyển hình thức thanh toán về tiền mặt.",
-      );
+    if (typeof this.hasExchangeRefundShortfall === "function" && this.hasExchangeRefundShortfall()) {
+      return;
     }
 
-    this.customerCashGiven = Math.max(0, Math.round(this.getTotalWithTax() || 0));
-    this.customerCashChange = 0;
+    this.showExchangeConfirmModal = false;
 
     /*
      * ĐI QUA submitOrder(), KHÔNG gọi thẳng processSubmitOrder().
@@ -206,7 +207,8 @@ window.posExchangeReturnMethods = {
      * submitOrder() còn làm hai việc mà đơn nào cũng cần: kiểm mã hàng đã khai
      * thuế suất chưa, và đối chiếu lại tồn/giá với server (force). Gọi tắt là
      * hoá đơn đối trừ thành loại đơn duy nhất không được kiểm — mà nó lại là
-     * loại đụng vào kho hai chiều cùng lúc.
+     * loại đụng vào kho hai chiều cùng lúc. submitOrder() tự biết cách xử lý
+     * tiền mặt/QR/Đa HTTT cho phần chênh (xem chú thích trong đó).
      *
      * Cờ dưới đây mở cổng chặn ở đầu submitOrder(), vì chính cổng đó vừa kéo
      * ta về hộp xác nhận này. Xoá ngay sau khi xong để hoá đơn sau không lọt.
@@ -300,10 +302,20 @@ window.posExchangeReturnMethods = {
   },
 
   /**
-   * Chốt một hoá đơn ĐỐI TRỪ: một phiếu hoàn + một phiếu bán mới, một lần gọi.
+   * Chốt một hoá đơn ĐỐI TRỪ.
    *
-   * Trả về cùng hình dạng { success, data, message } như saveOrderToServer(),
-   * để luồng thanh toán ở trên không cần biết mình đang đi nhánh nào.
+   * Đi qua ĐÚNG endpoint `tgs_pos_save_order` mà bán hàng thường dùng (không
+   * còn `tgs_pos_exchange_commit` riêng) — nhờ vậy toàn bộ máy QR động (đếm
+   * ngược, "Tạo mã mới", chờ quét mới ghi sổ) và Đa hình thức thanh toán đã
+   * xây cho bán thường TỰ ĐỘNG áp dụng được cho phần chênh, không phải viết
+   * lại. Server tự biết đơn này có `pending_exchange` thì tạo phiếu hoàn
+   * TRƯỚC rồi mới ghi phiếu bán (xem commit_pos_sale() trong
+   * class-tgs-pos-ajax-order.php) — cả hai phiếu chỉ ra đời SAU KHI phần
+   * chênh (nếu có) đã thanh toán xong, y hệt một đơn QR thường.
+   *
+   * Trả về NGUYÊN VẸN { success, data } từ server — cùng hình dạng
+   * saveOrderToServer() trả cho đơn thường, để processSubmitOrder() không
+   * cần biết mình đang đi nhánh nào (mở modal QR, xoá giỏ… đều dùng chung).
    */
   async submitExchangeReturn() {
     const pending = this.exchangeReturn?.pending;
@@ -313,6 +325,7 @@ window.posExchangeReturnMethods = {
 
     const replacementProducts = this.buildExchangeReplacementProducts();
     const replacementTotal = this.getExchangeReplacementTotal();
+    const orderCartItems = Array.isArray(this.getCurrentTab()?.cart) ? this.getCurrentTab().cart : [];
     const orderCustomer = this.hasIdentifiedCustomer()
       ? this.normalizeCustomer(this.selectedCustomer)
       : null;
@@ -321,41 +334,67 @@ window.posExchangeReturnMethods = {
       this.appliedPromotions,
       effectiveGiftProducts,
     );
+    const checkoutToken = this.getCurrentInvoiceMeta?.()?.checkoutToken || "";
 
     const formData = new FormData();
-    formData.append("action", "tgs_pos_exchange_commit");
+    formData.append("action", "tgs_pos_save_order");
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
-    formData.append("blog_id", window.posCommonConfig?.blogId || "");
-    formData.append("sale_ledger_id", pending.saleLedgerId);
-    formData.append("export_ledger_id", pending.exportLedgerId || 0);
-    formData.append("return_items", JSON.stringify(pending.returnItems));
-    formData.append("reason", pending.reason || "Hoàn đối trừ với phiếu bán mới tại POS");
+    formData.append("items", JSON.stringify(orderCartItems));
+    formData.append("products", JSON.stringify(replacementProducts));
+    formData.append("total", replacementTotal);
     formData.append("payment_method", this.paymentMethod || "cash");
-    formData.append("replacement_products", JSON.stringify(replacementProducts));
-    formData.append("replacement_total", replacementTotal);
-    formData.append("replacement_sale_code", this.getCurrentInvoiceMeta?.()?.invoiceCode || "");
-    formData.append("replacement_note", `Đối trừ phiếu hoàn của đơn ${pending.saleCode || pending.saleLedgerId}`);
+    formData.append("cash", this.cash || 0);
+    formData.append("change", this.change || 0);
+    formData.append("customer_cash_given", this.customerCashGiven || 0);
+    formData.append("customer_cash_change", this.customerCashChange || 0);
+    formData.append("receipt_no", this.receiptNo || "");
     formData.append("customer_id", orderCustomer?.id || "");
     formData.append("tgs_person_id", orderCustomer?.tgs_person_id || orderCustomer?.id || "");
-    formData.append("customer_name", orderCustomer?.name || "");
     formData.append("customer_phone", orderCustomer?.phone || "");
+    formData.append("customer_name", orderCustomer?.name || "");
     formData.append("customer_email", orderCustomer?.email || "");
     formData.append("customer_address", orderCustomer?.address || "");
+    formData.append(
+      "customer_tax_code",
+      orderCustomer?.tax_code || orderCustomer?.local_ledger_person_tax_code || "",
+    );
+    formData.append("checkout_token", checkoutToken);
+    formData.append(
+      "order_note",
+      this.orderNote || `Đối trừ phiếu hoàn của đơn ${pending.saleCode || pending.saleLedgerId}`,
+    );
+    formData.append("sale_source", this.getCurrentInvoiceMeta?.()?.saleSource || "");
     formData.append("applied_promotions", JSON.stringify(effectiveAppliedPromotions));
     formData.append("discount", this.calculatePromotionDiscountTotal(effectiveAppliedPromotions) || 0);
-    formData.append("customer_cash_given", this.customerCashGiven || 0);
-    formData.append("idempotency_key", `exchange_${pending.saleLedgerId}_${Date.now()}`);
 
     if (this.isSplitPayment && Array.isArray(this.splitPayments) && this.splitPayments.length > 0) {
+      formData.append("is_split_payment", "1");
       formData.append(
         "split_payments",
         JSON.stringify(
           this.splitPayments
             .filter((row) => Number(row?.amount || 0) > 0)
-            .map((row) => ({ method: row.method, amount: Number(row.amount || 0) })),
+            .map((row) => ({ method: row.method, amount: Number(row.amount || 0), label: row.label })),
         ),
       );
     }
+
+    /*
+     * Số tiền hoàn "quoted_refund" chỉ để server ĐỊNH KÍCH THƯỚC mã QR cho
+     * phần chênh trước khi phiếu hoàn thật sự tồn tại — số ghi sổ cuối cùng
+     * luôn lấy từ chính phiếu hoàn vừa tạo (total_return_amount), không lấy
+     * số này. Lệch một hai đồng do làm tròn không chặn đơn, chỉ ghi log.
+     */
+    formData.append(
+      "pending_exchange",
+      JSON.stringify({
+        sale_ledger_id: pending.saleLedgerId,
+        export_ledger_id: pending.exportLedgerId || 0,
+        return_items: pending.returnItems,
+        reason: pending.reason || "Hoàn đối trừ với phiếu bán mới tại POS",
+        quoted_refund: this.getPendingExchangeRefundTotal(),
+      }),
+    );
 
     try {
       const response = await fetch(
@@ -364,53 +403,17 @@ window.posExchangeReturnMethods = {
       );
       const result = await response.json();
 
-      if (!result?.success) {
-        return {
-          success: false,
-          message: result?.data?.message || "Tạo phiếu hoàn đối trừ thất bại.",
-        };
+      /*
+       * Chờ quét QR thì phiếu hoàn CHƯA tồn tại — giữ nguyên `pending` để
+       * còn "Bỏ phần hoàn" được, và để lỡ tạo QR thất bại thì thử lại đúng
+       * cùng phiếu hoàn đó thay vì mất dấu. Chỉ xoá khi đã thực sự ghi sổ
+       * (không yêu cầu QR nữa) hoặc server báo lỗi hẳn.
+       */
+      if (result?.success && !result?.data?.requires_qr_payment) {
+        this.exchangeReturn.pending = null;
       }
 
-      const data = result.data || {};
-
-      /*
-       * ─── PHIẾU HOÀN XONG MÀ PHIẾU BÁN HỎNG ──────────────────────────
-       *
-       * Server trả `success: true` kèm `partial_success: 1` cho tình huống này
-       * — phiếu hoàn đã ghi, phiếu bán mới thì không. Bản trước của hàm này bỏ
-       * qua cờ đó, nên POS in bill cho một phiếu chưa từng tồn tại: nhân viên
-       * đưa hàng cho khách, kho không trừ, tìm trong Đơn hàng cũng không thấy.
-       *
-       * XOÁ `pending` dù báo lỗi: phiếu hoàn ĐÃ tạo rồi. Giữ lại thì bấm lần
-       * nữa là ra phiếu hoàn thứ hai cho cùng số hàng.
-       */
-      this.exchangeReturn.pending = null;
-
-      const madeSale = !!(data.replacement_result
-        && (data.replacement_result.order_id || data.replacement_result.sale_code));
-
-      if (data.partial_success || !madeSale) {
-        const why = String(data.replacement_error || "").trim();
-        return {
-          success: false,
-          message: "Đã tạo phiếu hoàn, NHƯNG chưa tạo được phiếu bán mới"
-            + (why !== "" ? `: ${why}` : ".")
-            + " Kiểm tra ở màn Đơn hàng rồi bán lại phần hàng mới.",
-        };
-      }
-
-      /*
-       * Hoá đơn thuế của CẢ HAI phiếu đều gửi sau ở màn Gửi thuế.
-       *
-       * Điều chỉnh cần phiếu bán gốc làm cha, bán mới thì không — hai đường
-       * khác nhau, và cả hai đều đã được xếp hàng. Bắt nhân viên xử lý ngay tại
-       * quầy là chỗ hay kẹt nhất, xem giải thích ở pos-orders.php.
-       */
-      return {
-        success: true,
-        data: data.replacement_result,
-        message: data.message || "Đã tạo phiếu hoàn và phiếu bán mới.",
-      };
+      return result;
     } catch (error) {
       return {
         success: false,

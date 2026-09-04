@@ -532,6 +532,16 @@ window.posPaymentMethods = {
       this.ingestPrefetchedSaleCodes(payload);
     }
 
+    /*
+     * QR của phần chênh vừa được xác nhận — tới lúc này phiếu hoàn CHẮC CHẮN
+     * đã ghi sổ cùng phiếu bán mới (xem commit_pos_sale()). Xoá phiếu hoàn
+     * đang treo để dải đối trừ / nút "Bỏ phần hoàn" biến mất — còn để lại là
+     * nhân viên tưởng vẫn còn một phiếu hoàn chưa xử lý.
+     */
+    if (this.exchangeReturn?.pending) {
+      this.exchangeReturn.pending = null;
+    }
+
     const newSaleId = Number(payload.order_id || 0);
     const newSaleCode = payload.sale_code || "";
 

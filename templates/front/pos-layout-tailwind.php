@@ -5624,6 +5624,12 @@ if (
                                     <strong
                                         x-text="formatNumber(Math.abs(getPendingExchangeDifference())) + ' đ'"></strong>
                                 </div>
+                                <!-- Nói rõ phần chênh sẽ thu qua hình thức nào — đúng hình thức
+                                     đang chọn ở "HÌNH THỨC TT", không còn ép tiền mặt như trước. -->
+                                <div class="pos-offset-strip__line" x-show="getPendingExchangeDifference() > 0" x-cloak>
+                                    <span>Thu qua</span>
+                                    <strong x-text="getExchangeExtraMethodLabel()"></strong>
+                                </div>
                                 <!-- Luồng đối trừ không chi tiền mặt lại cho khách — chỉ thu
                                      thêm hoặc thu đủ. Thiếu thì phải bổ sung hàng, không có
                                      đường "trả lại khách" ở đây (xem hasExchangeRefundShortfall()). -->
@@ -6867,8 +6873,14 @@ if (
                 <div>
                     <h3 class="text-lg font-bold text-gray-800 mb-1">Đa hình thức thanh toán</h3>
                     <p class="text-sm text-gray-500">
-                        Tổng cần thanh toán:
-                        <span class="font-bold text-cyan-600" x-text="formatNumber(getTotalWithTax())"></span>
+                        <span x-text="hasPendingExchangeReturn() ? 'Phần chênh cần thu thêm:' : 'Tổng cần thanh toán:'"></span>
+                        <span class="font-bold text-cyan-600" x-text="formatNumber(getSplitTargetTotal())"></span>
+                    </p>
+                    <!-- Đơn đang đối trừ: nhắc rõ dòng đối trừ (tiền mặt, bằng
+                         phiếu hoàn) đã tự động chốt, khỏi chia vào đây. -->
+                    <p class="text-xs text-amber-700 mt-0.5" x-show="hasPendingExchangeReturn()" x-cloak>
+                        Đã tự tính riêng <strong x-text="formatNumber(getPendingExchangeRefundTotal()) + 'đ'"></strong>
+                        tiền mặt đối trừ cho phiếu hoàn — chỉ chia phần chênh ở đây.
                     </p>
                 </div>
                 <button type="button"
@@ -7176,30 +7188,32 @@ if (
         <div class="relative bg-white rounded-2xl shadow-2xl" style="width:min(460px,94vw);">
             <div class="px-6 pt-6 text-center">
                 <h3 class="text-lg font-bold text-gray-900">Xác nhận hoàn hàng kết hợp đổi trả</h3>
-                <p class="mt-1 text-sm text-gray-500">Hệ thống tạo 2 phiếu: một phiếu hoàn và một phiếu bán mới.</p>
+                <p class="mt-1 text-sm text-gray-500">
+                    Hệ thống tạo 2 phiếu thu: đối trừ (tiền mặt) <span x-show="getPendingExchangeDifference() > 0">+ phần chênh</span>.
+                </p>
 
                 <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
                     <div class="flex items-center justify-between py-0.5">
-                        <span class="text-slate-600">Phiếu hoàn
+                        <span class="text-slate-600">Phiếu đối trừ cho phiếu hoàn
                             <strong x-text="pendingExchangeSaleCode()"></strong></span>
                         <strong class="text-emerald-700"
-                            x-text="'−' + formatNumber(getPendingExchangeRefundTotal())"></strong>
+                            x-text="formatNumber(getPendingExchangeRefundTotal()) + ' (tiền mặt)'"></strong>
                     </div>
-                    <div class="flex items-center justify-between py-0.5">
-                        <span class="text-slate-600">Hàng bán mới (thu tiền mặt)</span>
-                        <strong class="text-slate-800" x-text="formatNumber(getTotalWithTax())"></strong>
+                    <div class="flex items-center justify-between py-0.5" x-show="getPendingExchangeDifference() > 0">
+                        <span class="text-slate-600">Phần chênh — <span x-text="getExchangeExtraMethodLabel()"></span></span>
+                        <strong class="text-slate-800" x-text="formatNumber(getPendingExchangeDifference())"></strong>
                     </div>
                 </div>
 
-                <div class="mt-3 rounded-2xl px-4 py-4" :class="getPendingExchangeDifference() >= 0
+                <div class="mt-3 rounded-2xl px-4 py-4" :class="getPendingExchangeDifference() > 0
                         ? 'bg-amber-50 border-2 border-amber-200'
                         : 'bg-emerald-50 border-2 border-emerald-200'">
                     <p class="text-xs font-semibold uppercase tracking-wide"
-                        :class="getPendingExchangeDifference() >= 0 ? 'text-amber-700' : 'text-emerald-700'" x-text="getPendingExchangeDifference() >= 0
-                            ? 'Thu thêm của khách (tiền mặt)'
-                            : 'Trả lại khách từ két (tiền mặt)'"></p>
+                        :class="getPendingExchangeDifference() > 0 ? 'text-amber-700' : 'text-emerald-700'" x-text="getPendingExchangeDifference() > 0
+                            ? ('Khách trả thêm qua ' + getExchangeExtraMethodLabel())
+                            : 'Không còn phần chênh — chỉ ghi phiếu đối trừ'"></p>
                     <p class="mt-1 text-3xl font-extrabold leading-none"
-                        :class="getPendingExchangeDifference() >= 0 ? 'text-amber-700' : 'text-emerald-700'">
+                        :class="getPendingExchangeDifference() > 0 ? 'text-amber-700' : 'text-emerald-700'">
                         <span x-text="formatNumber(Math.abs(getPendingExchangeDifference()))"></span><span
                             class="text-xl"> đ</span>
                     </p>

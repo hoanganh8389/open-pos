@@ -100,13 +100,28 @@ window.posOrderMethods = {
     }
 
     /*
-     * Đối trừ đã xác nhận rồi thì KHÔNG hỏi tiền mặt lần nữa — hộp xác nhận
-     * đối trừ đã nói rõ cầm của khách bao nhiêu. Đi thẳng như thể vừa bấm
-     * xong modal thu tiền, tiền ghi sổ vẫn là tiền của phiếu bán.
+     * ─── ĐỐI TRỪ ĐÃ XÁC NHẬN RỒI THÌ KHÔNG HỎI TIỀN MẶT LẦN NỮA ──────────
+     *
+     * Hộp xác nhận đối trừ đã nói rõ cầm của khách bao nhiêu. NHƯNG không
+     * còn ép cứng tiền mặt = tổng đơn như trước: dòng đối trừ (đúng bằng
+     * phiếu hoàn, luôn tiền mặt) tự chốt ở server (xem commit_pos_sale()),
+     * ở đây chỉ còn PHẦN CHÊNH — theo đúng hình thức đang chọn ở "HÌNH THỨC
+     * TT". Đa HTTT thì KHÔNG rẽ vào đây (đã return ở nhánh isSplitCheckout
+     * phía trên, và quay lại đúng chỗ này sau khi chốt xong bảng chia).
      */
     if (typeof this.hasPendingExchangeReturn === "function"
       && this.hasPendingExchangeReturn()) {
-      this.finalizeCashInput(this.getCashDueAmount());
+      if (this.paymentMethod === "cash") {
+        const extra = Math.max(
+          0,
+          Math.round(Number(this.getPendingExchangeDifference?.() || 0)),
+        );
+        this.customerCashGiven = extra;
+      } else if (this.paymentMethod !== "split") {
+        this.customerCashGiven = 0;
+      }
+      this.customerCashChange = 0;
+      this.processSubmitOrder();
       return;
     }
 
@@ -519,7 +534,25 @@ window.posOrderMethods = {
         : null;
 
     const total = Math.round(this.getTotalWithTax() || 0);
-    if (this.paymentMethod === "cash") {
+    const isExchangeCheckout =
+      typeof this.hasPendingExchangeReturn === "function" && this.hasPendingExchangeReturn();
+
+    if (isExchangeCheckout && this.paymentMethod === "cash") {
+      /*
+       * Đối trừ: "khách đưa" không còn nghĩa như bán thường (không có ô nhập
+       * tiền mặt, không hỏi thối lại) — chỉ còn đúng PHẦN CHÊNH. 0đ nghĩa là
+       * khách không phải trả thêm gì, KHÔNG được coi là "chưa nhập gì, lấy
+       * cả tổng đơn" như nhánh dưới — dòng đối trừ (tiền mặt, bằng phiếu
+       * hoàn) đã tự chốt riêng ở server.
+       */
+      const extra = Math.max(
+        0,
+        Math.round(Number(this.getPendingExchangeDifference?.() || 0)),
+      );
+      this.cash = extra;
+      this.change = 0;
+      this.customerCashGiven = extra;
+    } else if (this.paymentMethod === "cash") {
       const given = this.customerCashGiven || 0;
       this.cash = given > 0 ? given : total;
       this.change = given > 0 ? given - total : 0;

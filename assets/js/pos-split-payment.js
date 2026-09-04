@@ -43,6 +43,23 @@ window.posSplitPaymentMethods = {
     };
   },
 
+  /**
+   * Tổng cần chia của "Đa hình thức thanh toán".
+   *
+   * Bình thường là tổng đơn (getTotalWithTax()). Nhưng đơn đang đối trừ
+   * (Hoàn hàng kết hợp đổi trả) thì KHÔNG chia theo tổng đơn — dòng đối trừ
+   * (đúng bằng phiếu hoàn, luôn tiền mặt) đã tự động chốt ở server, Đa HTTT ở
+   * đây chỉ chia PHẦN CHÊNH còn lại (getPendingExchangeDifference()). Chia
+   * theo tổng đơn thì tổng các dòng dư hẳn phần phiếu hoàn, không tài nào
+   * bấm "khớp tổng" được.
+   */
+  getSplitTargetTotal() {
+    if (typeof this.hasPendingExchangeReturn === "function" && this.hasPendingExchangeReturn()) {
+      return Math.max(0, Math.round(Number(this.getPendingExchangeDifference?.() || 0)));
+    }
+    return Math.max(0, Math.round(Number(this.getTotalWithTax() || 0)));
+  },
+
   getSplitVoucherDenom(method = "") {
     return this.SPLIT_VOUCHER_DENOMS[String(method || "")] || 0;
   },
@@ -131,7 +148,7 @@ window.posSplitPaymentMethods = {
   },
 
   createDefaultSplitPayments() {
-    const total = Math.max(0, Math.round(Number(this.getTotalWithTax() || 0)));
+    const total = this.getSplitTargetTotal();
     const balanceMethod = this.getSplitBalanceMethod();
 
     // Mở màn: mọi hình thức đều có mặt, tiền dồn hết vào dòng cân bằng
@@ -289,7 +306,7 @@ window.posSplitPaymentMethods = {
 
   /** Số tiền chưa được xếp vào đâu (bỏ qua dòng đang xét) */
   getSplitUnassignedAmount(exceptIndex = -1) {
-    const total = Math.max(0, Math.round(Number(this.getTotalWithTax() || 0)));
+    const total = this.getSplitTargetTotal();
     const daXep = (this.splitPayments || []).reduce((sum, row, idx) => {
       if (idx === exceptIndex || !row?.active) {
         return sum;
@@ -388,7 +405,7 @@ window.posSplitPaymentMethods = {
     const row = this.splitPayments?.[index];
     if (!row) return;
 
-    const total = Math.max(0, Math.round(Number(this.getTotalWithTax() || 0)));
+    const total = this.getSplitTargetTotal();
     const requested = parseInt(String(value || "").replace(/\D/g, ""), 10) || 0;
 
     row.amount = Math.min(Math.max(0, requested), total);
@@ -460,9 +477,13 @@ window.posSplitPaymentMethods = {
 
     const remaining = this.getSplitRemaining();
     if (Math.abs(remaining) >= 1) {
+      const label =
+        typeof this.hasPendingExchangeReturn === "function" && this.hasPendingExchangeReturn()
+          ? "phần chênh cần thu thêm"
+          : "tổng đơn";
       return remaining > 0
-        ? `Còn thiếu ${this.formatNumber(remaining)}đ so với tổng đơn.`
-        : `Đang thừa ${this.formatNumber(Math.abs(remaining))}đ so với tổng đơn.`;
+        ? `Còn thiếu ${this.formatNumber(remaining)}đ so với ${label}.`
+        : `Đang thừa ${this.formatNumber(Math.abs(remaining))}đ so với ${label}.`;
     }
 
     return "";
@@ -552,7 +573,7 @@ window.posSplitPaymentMethods = {
 
     this.splitPayments[0].amount = Math.max(
       0,
-      Math.round(Number(this.getTotalWithTax() || 0) - otherSum),
+      Math.round(this.getSplitTargetTotal() - otherSum),
     );
     this.syncSplitPaymentStateToCurrentTab();
   },
@@ -594,7 +615,7 @@ window.posSplitPaymentMethods = {
   },
 
   getSplitRemaining() {
-    return Math.round(Number(this.getTotalWithTax() || 0) - this.getSplitTotal());
+    return Math.round(this.getSplitTargetTotal() - this.getSplitTotal());
   },
 
   isSplitPaymentValid() {
