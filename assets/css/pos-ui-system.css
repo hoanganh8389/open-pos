@@ -940,6 +940,33 @@ body.pos-ui-v2 [role="dialog"] {
   --pos-bctk-col-exp: 92px;
 }
 
+/*
+ * BẢNG BÁO CÁO KHÔNG ĐƯỢC GIÃN CỘT ĐỀU.
+ *
+ * Bảng kiểu `width:100%` + auto-layout sẽ đẩy phần thừa vào TỪNG cột một, nên
+ * cột nào cũng nở ra dù chỉ chứa một con số nhỏ (STT, ĐVT, SL cần nhập…) — nhìn
+ * bảng rời rạc, và Excel xuất theo bề rộng thật của cột nên cũng rộng lem nhem.
+ *
+ * Cách xử lý giống màn Đơn hàng: cột số/ngắn giữ nguyên bề rộng px đã khai ở
+ * trên, phần dư dồn hết vào cột CHỮ dài (tên hàng / tên khách). Cột nào không
+ * có width auto mà vẫn bị giãn là do auto-layout — nên ép table-layout fixed.
+ */
+.pos-stock-report #pos-stock-table,
+.pos-bctk-report #pos-bctk-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+/* Cột chữ dài (tên hàng/tên khách) nhận TOÀN BỘ phần dư. width:auto phải thắng
+   width var đang khai inline trên <col> nên cần !important. Cột số/ngắn không
+   liệt kê ở đây sẽ giữ nguyên px khai phía trên — không bị giãn đều nữa. */
+.pos-stock-report #pos-stock-table col[data-stock-key="name"],
+.pos-bctk-report #pos-bctk-table col[data-bctk-key="ten"],
+.pos-bctk-report #pos-bctk-table col[data-bctk-key="kh_ten"] {
+  width: auto !important;
+  min-width: 160px;
+}
+
 .pos-report-filter-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
