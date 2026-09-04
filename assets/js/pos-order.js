@@ -891,8 +891,21 @@ window.posOrderMethods = {
           lot_barcodes: item.lotBarcodes || [],
           note: item.note || "Bán lẻ theo đơn POS",
           is_gift: item.gift_type ? 1 : 0,
-          // Quà thủ công không mặc nhiên là mã Z; luồng mã Z hiện có tự nhận diện theo SKU.
-          is_under24_promo_danger: item.gift_type && !item.manualPromotionGift ? 1 : 0,
+          /*
+           * Quà thủ công không mặc nhiên là mã Z; luồng mã Z hiện có tự nhận
+           * diện theo SKU. Cờ "danger" này chỉ để đánh dấu quà thêm NGOÀI hai
+           * luồng ĐÃ CÓ KIỂM SOÁT (khuyến mãi tự động, "Khuyến mại thủ công"
+           * yêu cầu lý do + dòng cha) — màn Kiểm tra hàng trước khi gửi thuế
+           * mặc định BỎ TÍCH các dòng này để kế toán tự soát.
+           *
+           * Quà "chờ kế toán duyệt" (tgsPosGiftPending, pos-gift-approval.js)
+           * CŨNG đã qua kiểm soát — không được Thanh toán nếu kế toán chưa
+           * bấm Duyệt — nên KHÔNG cần đánh dấu "danger" nữa: mặc định GỬI
+           * THUẾ như hàng thường, kế toán tự bỏ tích ở màn review nếu muốn
+           * chuyển bill Z. Luật sữa dưới 24 tháng (is_under24Main) không đi
+           * qua cờ này — vẫn khoá cứng như cũ, không bị ảnh hưởng.
+           */
+          is_under24_promo_danger: item.gift_type && !item.manualPromotionGift && !item.tgsPosGiftPending ? 1 : 0,
           sku: item.sku || "",
           unit: item.unit || item.baseSaleUnit || "",
           unit_quantity: saleQty,

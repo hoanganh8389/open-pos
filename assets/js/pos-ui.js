@@ -728,7 +728,23 @@ window.posUiMethods = {
     this.openCompactPromotionModal();
   },
 
+  /**
+   * CỔNG DUY NHẤT mở modal khuyến mãi — mọi đường (nút "Khuyến mãi", nhắc tự
+   * động lúc bấm Thanh toán ở openPromoReminderOnCheckout(), phím tắt…) đều
+   * phải qua đây, nên chặn ở NGAY ĐẦU hàm là chặn được hết, không phải nhớ vá
+   * từng đường gọi riêng lẻ.
+   *
+   * Quà tặng ngoài đã "Chốt gửi kế toán duyệt" (pending/approved/rejected) là
+   * giỏ hàng ĐÃ KHOÁ CỨNG — không cho tích thêm khuyến mãi/quà nào nữa, dù vô
+   * tình hay cố ý, vì kế toán chỉ duyệt ĐÚNG những gì đã thấy lúc gửi.
+   */
   openCompactPromotionModal(markAcknowledged = true) {
+    if (typeof this.isGiftApprovalLocked === "function" && this.isGiftApprovalLocked()) {
+      if (typeof this.showToast === "function") {
+        this.showToast("warning", "Hoá đơn đã chốt gửi kế toán duyệt — không sửa khuyến mãi được nữa.");
+      }
+      return;
+    }
     if (markAcknowledged) {
       this.compactPromoAcknowledged = true;
       if (typeof this.syncPromotionStateToTab === "function") {
@@ -763,6 +779,14 @@ window.posUiMethods = {
   },
 
   shouldShowPromoReminderOnCheckout() {
+    // Giỏ đã khoá vì quà tặng ngoài (đang chờ/đã duyệt/bị từ chối) — không
+    // nhắc chọn khuyến mãi nữa. openCompactPromotionModal() cũng tự chặn,
+    // nhưng chặn CẢ ở đây để tránh toast "Kiểm tra khuyến mãi..." hiện lên vô
+    // nghĩa và submitOrder() tưởng đã xử lý xong nên dừng ngang, làm nút
+    // Thanh toán như không phản ứng gì.
+    if (typeof this.isGiftApprovalLocked === "function" && this.isGiftApprovalLocked()) {
+      return false;
+    }
     return this.hasCompactPromotionRows() && !this.compactPromoAcknowledged;
   },
 
