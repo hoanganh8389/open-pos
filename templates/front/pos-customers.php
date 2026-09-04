@@ -456,7 +456,8 @@ function getCustomerReturnDeadline(createdAt) {
     let addedDays = 0;
     while (addedDays < 3) {
         deadline.setDate(deadline.getDate() + 1);
-        if ([1, 2, 3, 4, 5, 6].includes(deadline.getDay())) addedDays++;
+        // Shop bán cả tuần, kể cả Chủ nhật (0) — hạn hoàn tính đủ 7 ngày/tuần.
+        if ([0, 1, 2, 3, 4, 5, 6].includes(deadline.getDay())) addedDays++;
     }
     deadline.setHours(23, 59, 59, 999);
     return deadline;

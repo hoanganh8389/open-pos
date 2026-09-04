@@ -91,6 +91,28 @@ window.TGSReturnModal = (function () {
         || (window.posCommonConfig && window.posCommonConfig.nonce)
         || '';
 
+    /*
+     * HẠN HOÀN: 3 NGÀY kể từ ngày bán. Shop bán cả tuần (kể cả Chủ nhật) nên
+     * "ngày làm việc" ở đây là mọi ngày trong tuần — thực chất là 3 ngày lịch.
+     *
+     * Trước đây hai hằng số này chỉ khai ở pos-orders.php (biến toàn cục cấp
+     * trang), còn getReturnDeadline() bên dưới đọc chúng qua chuỗi scope của
+     * trình duyệt — hoạt động đúng trên đúng MỘT trang. Bất kỳ trang nào khác
+     * nạp module này (Báo cáo bán hàng, Tổng hợp bán hàng qua pos-bctk-reports.js)
+     * mà không tự khai lại hai biến này thì gặp ReferenceError ngay khi có bill
+     * thật (có created_at) — lỗi bị nuốt trong .catch() của promise tải chi
+     * tiết, nút hoàn kẹt ở trạng thái "Quá hạn hoàn" mặc định lúc chưa có dữ
+     * liệu, dù đơn còn hạn hoàn thật.
+     *
+     * Khai ở NGAY TRONG module để mọi trang gọi TGSReturnModal đều dùng đúng
+     * một luật, không phải tự nhớ khai biến toàn cục.
+     */
+    const returnAllowedWorkingDays = 3;
+    // Shop bán cả tuần, kể cả Chủ nhật (0) — hạn hoàn tính đủ 7 ngày/tuần,
+    // khớp get_return_deadline_for_sale() ở PHP (class-tgs-pos-ajax-return.php /
+    // class-tgs-pos-exchange-return-service.php) — chỗ THẬT SỰ chặn hoàn quá hạn.
+    const returnWorkingWeekdays = [0, 1, 2, 3, 4, 5, 6];
+
     function getReturnDeadline(dateStr) {
         const saleDate = parseLocalDateTime(dateStr);
         if (!saleDate) return null;

@@ -407,12 +407,15 @@
         });
 
         /*
-         * Nút "Hoàn đối trừ" chỉ có nghĩa khi trang này mở TRONG POS: nó gửi
-         * hàng hoàn sang màn bán hàng để bán tiếp. Mở thẳng bằng URL thì không
-         * có giỏ nào bên ngoài để nhận.
+         * "Hoàn hàng (không đổi trả)" đang ẨN theo yêu cầu — chỉ còn "Hoàn hàng
+         * kết hợp đổi trả" hiện ra ở màn có bill. Trước đây nút này chỉ hiện khi
+         * trang mở TRONG khung POS (window.parent !== window): trang Báo cáo bán
+         * hàng / Tổng hợp bán hàng luôn được mở qua khung đó (xem openModal() ở
+         * pos-layout-tailwind.php), nên hiện thẳng, không cần dò lại điều kiện
+         * này nữa — dò sai một trang là bill nào cũng thiếu mất nút hoàn.
          */
         var offsetButton = document.getElementById('detail-offset-return-btn');
-        if (offsetButton && window.parent && window.parent !== window) {
+        if (offsetButton) {
             offsetButton.hidden = false;
             offsetButton.addEventListener('click', openOffsetReturnFromDetail);
         }

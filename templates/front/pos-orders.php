@@ -534,8 +534,8 @@ let ordersPagination = { page: 1, total: 0, total_pages: 1 };
 let orderFilterTimer = null;
 let currentOrderDetail = null;
 let isOrdersLoading = false;
-const returnAllowedWorkingDays = 3;
-const returnWorkingWeekdays = [1, 2, 3, 4, 5, 6];
+// Hạn hoàn (3 ngày làm việc) nay khai trong chính pos-return-modal.js — dùng
+// chung cho mọi trang gọi TGSReturnModal, không khai riêng ở đây nữa.
 const orderDetailCache = {};
 const columnFilters = {
     code: '',

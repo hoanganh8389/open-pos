@@ -27,13 +27,21 @@ if (!defined('ABSPATH')) {
                 class="flex-1 min-w-[110px] rounded-xl bg-indigo-500 py-3 text-sm font-medium text-white hover:bg-indigo-600">Lịch sử thanh toán</button>
             <button type="button" id="detail-note-btn"
                 class="flex-1 min-w-[110px] rounded-xl bg-slate-500 py-3 text-sm font-medium text-white hover:bg-slate-600">Ghi chú</button>
-            <button type="button" id="detail-return-btn"
+            <!--
+                "Hoàn hàng (không đổi trả)" đang ẨN (không dùng nữa) — GIỮ NGUYÊN
+                markup + id + toàn bộ JS xử lý nút này ở các trang (pos-orders.php,
+                pos-customers.php, pos-bctk-reports.js) để bật lại chỉ bằng cách bỏ
+                `hidden` dưới đây, không phải viết lại gì. Chỉ còn "Hoàn hàng kết
+                hợp đổi trả" hiện ra cho mọi trường hợp.
+            -->
+            <button type="button" id="detail-return-btn" hidden
                 class="flex-1 min-w-[110px] rounded-xl bg-rose-500 py-3 text-sm font-medium text-white hover:bg-rose-600">Hoàn hàng (không đổi trả)</button>
             <!--
                 HAI loại hoàn, cố ý tách thành hai nút chứ không nhét vào một
                 nút rồi hỏi lại:
 
                   • Hoàn hàng (không đổi trả)   — trả hàng, trả tiền, xong.
+                                                  ĐANG ẨN, xem chú thích ở trên.
                   • Hoàn hàng kết hợp đổi trả   — trả hàng rồi bán tiếp ngay,
                                                   chỉ thu/trả phần chênh lệch.
 
@@ -41,10 +49,9 @@ if (!defined('ABSPATH')) {
                 trừ là chữ của kế toán, nửa số người đứng quầy đọc xong vẫn
                 phải hỏi lại. Nhãn nút phải nói ĐIỀU SẼ XẢY RA.
 
-                Nhân viên biết mình cần cái nào TRƯỚC khi bấm, nên hỏi sau khi
-                bấm chỉ là thêm một bước. Nút này chỉ hiện khi màn Đơn hàng
-                đang mở trong POS — mở thẳng bằng URL thì không có giỏ nào để
-                bán tiếp.
+                Mặc định ẨN (`hidden`): mỗi trang tự bỏ thuộc tính này khi có
+                giỏ/màn bán hàng để nhận hàng hoàn (JS của từng trang quyết
+                định, xem pos-orders.php và pos-bctk-reports.js).
             -->
             <button type="button" id="detail-offset-return-btn" hidden
                 class="flex-1 min-w-[110px] rounded-xl bg-amber-500 py-3 text-sm font-medium text-white hover:bg-amber-600">Hoàn hàng kết hợp đổi trả</button>

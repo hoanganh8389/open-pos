@@ -128,8 +128,9 @@ class TGS_POS_Exchange_Return_Service
             $sale_date = new DateTimeImmutable((string) $created_at, $timezone);
             $deadline = $sale_date->setTime(0, 0, 0);
             $allowed_working_days = max(1, (int) apply_filters('tgs_pos_return_allowed_working_days', 3));
-            $working_weekdays = apply_filters('tgs_pos_return_working_weekdays', [1, 2, 3, 4, 5, 6]);
-            $working_weekdays = array_values(array_unique(array_map('intval', is_array($working_weekdays) ? $working_weekdays : [1, 2, 3, 4, 5, 6])));
+            // Shop bán cả tuần, kể cả Chủ nhật (0) — hạn hoàn tính đủ 7 ngày/tuần.
+            $working_weekdays = apply_filters('tgs_pos_return_working_weekdays', [0, 1, 2, 3, 4, 5, 6]);
+            $working_weekdays = array_values(array_unique(array_map('intval', is_array($working_weekdays) ? $working_weekdays : [0, 1, 2, 3, 4, 5, 6])));
 
             $added_days = 0;
             while ($added_days < $allowed_working_days) {
