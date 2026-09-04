@@ -1,0 +1,196 @@
+<?php
+
+/**
+ * AJAX cho luồng "Quà tặng ngoài chờ kế toán duyệt" (giỏ hàng POS).
+ *
+ * KHÔNG ghi gì vào local_ledger — chỉ:
+ *   1. Đánh dấu cổng duyệt của site này (TGS_POS_Accountant_Gate, một
+ *      `option` khoá theo mã phiếu).
+ *   2. Nếu có plugin tgs_audit_log (guard class_exists, KHÔNG bắt buộc) —
+ *      ghi một dòng JSONL + tự bắn Zalo cho sự kiện nhạy cảm, y hệt cách
+ *      tgs-bc-tk đang tận dụng nhật ký chung.
+ *
+ * Gọi trực tiếp TGS_Audit_Log::record() (không qua do_action như tgs-bc-tk)
+ * vì cần lấy ngay entry_id/entry_url để trả về cho client hiện toast + link.
+ *
+ * @package tgs_pos
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+class TGS_POS_Ajax_Gift_Approval
+{
+    const NONCE = 'tmd_pos_nonce';
+
+    public static function init()
+    {
+        add_action('wp_ajax_tgs_pos_gift_submit_for_approval', [__CLASS__, 'submit_for_approval']);
+        add_action('wp_ajax_tgs_pos_gift_check_approval', [__CLASS__, 'check_approval']);
+    }
+
+    private static function guard()
+    {
+        check_ajax_referer(self::NONCE, 'nonce');
+        if (!is_user_logged_in()) {
+            wp_send_json_error(['message' => 'Bạn cần đăng nhập.']);
+        }
+    }
+
+    /** Mã shop (tgs_site_code) + tên site hiện tại — không switch_to_blog, đọc thẳng wp_blogs */
+    private static function current_shop_meta()
+    {
+        global $wpdb;
+        $blog_id = get_current_blog_id();
+        $code = (string) $wpdb->get_var($wpdb->prepare(
+            "SELECT tgs_site_code FROM {$wpdb->base_prefix}blogs WHERE blog_id = %d",
+            $blog_id
+        ));
+        return [
+            'blog_id' => $blog_id,
+            'code'    => $code,
+            'name'    => get_bloginfo('name'),
+        ];
+    }
+
+    /**
+     * Nhân viên bấm "Chốt gửi kế toán duyệt" — ghi cổng pending + log + Zalo.
+     */
+    public static function submit_for_approval()
+    {
+        self::guard();
+
+        $sale_code = sanitize_text_field((string) wp_unslash($_POST['sale_code'] ?? ''));
+        if ($sale_code === '') {
+            wp_send_json_error(['message' => 'Thiếu mã phiếu.']);
+        }
+
+        $cart = json_decode((string) wp_unslash($_POST['cart'] ?? '[]'), true);
+        if (!is_array($cart)) {
+            $cart = [];
+        }
+        $customer = json_decode((string) wp_unslash($_POST['customer'] ?? '{}'), true);
+        if (!is_array($customer)) {
+            $customer = [];
+        }
+        $note = sanitize_textarea_field((string) wp_unslash($_POST['note'] ?? ''));
+        $accountant_name = sanitize_text_field((string) wp_unslash($_POST['accountant_name'] ?? ''));
+
+        $gift_lines = [];
+        $other_lines = 0;
+        $gift_qty_total = 0.0;
+        foreach ($cart as $line) {
+            if (!is_array($line)) {
+                continue;
+            }
+            if (!empty($line['tgsPosGiftPending'])) {
+                $gift_lines[] = [
+                    'sku'   => (string) ($line['sku'] ?? ''),
+                    'name'  => (string) ($line['name'] ?? ''),
+                    'qty'   => (float) ($line['qty'] ?? 0),
+                    'unit'  => (string) ($line['selectedSaleUnit'] ?? $line['baseSaleUnit'] ?? ''),
+                    'note'  => (string) ($line['note'] ?? ''),
+                ];
+                $gift_qty_total += (float) ($line['qty'] ?? 0);
+            } else {
+                $other_lines++;
+            }
+        }
+
+        if (empty($gift_lines)) {
+            wp_send_json_error(['message' => 'Giỏ hàng chưa có dòng quà tặng ngoài nào để gửi duyệt.']);
+        }
+
+        $shop = self::current_shop_meta();
+        $user = wp_get_current_user();
+
+        TGS_POS_Accountant_Gate::mark_pending($sale_code, [
+            'submitted_by'      => (int) $user->ID,
+            'submitted_by_name' => (string) ($user->display_name ?: $user->user_login),
+            'accountant_name'   => $accountant_name,
+            'gift_lines'        => count($gift_lines),
+        ]);
+
+        $entry_id  = null;
+        $entry_url = '';
+        if (class_exists('TGS_Audit_Log')) {
+            $names = wp_list_pluck($gift_lines, 'name');
+            $summary = sprintf(
+                'Gửi duyệt %d dòng quà tặng ngoài (SL %s) — %s',
+                count($gift_lines),
+                rtrim(rtrim(number_format($gift_qty_total, 2), '0'), '.'),
+                implode(', ', array_slice(array_filter($names), 0, 3)) . (count($names) > 3 ? '…' : '')
+            );
+
+            /*
+             * KHÔNG tự dựng $zalo_text ở đây — truyền 'zalo_text' cho record()
+             * là ghi đè TOÀN BỘ nội dung mặc định (mất luôn link nhật ký, vì
+             * link chỉ được TGS_Audit_Zalo::build_message() tự nối khi KHÔNG
+             * có override). Để record() tự gọi build_message(), đã được sửa
+             * để nhận diện channel='pos_gift' và tự liệt kê từng dòng quà +
+             * nhắc tên kế toán từ changes.accountant_name — xem
+             * tgs_audit_log/includes/class-tgs-audit-zalo.php.
+             */
+            $entry_id = TGS_Audit_Log::record([
+                'channel'      => 'pos_gift',
+                'action'       => 'gift_pending_approval',
+                'action_label' => 'Gửi quà tặng ngoài chờ kế toán duyệt',
+                'severity'     => 'sensitive',
+                'site'         => $shop,
+                'target'       => [
+                    'type' => 'gio_hang_cho_duyet',
+                    'id'   => 0,
+                    'code' => $sale_code,
+                    'shop' => $shop['code'],
+                ],
+                'summary'      => $summary,
+                'changes'      => [
+                    'cart_snapshot'   => [
+                        'cart'     => $cart,
+                        'customer' => $customer,
+                        'note'     => $note,
+                    ],
+                    'gift_lines'      => $gift_lines,
+                    'other_lines'     => $other_lines,
+                    'accountant_name' => $accountant_name,
+                    'approval'        => ['status' => 'pending'],
+                ],
+            ]);
+
+            if ($entry_id) {
+                $entry_url = TGS_Audit_Log::entry_url($entry_id);
+            }
+        }
+
+        wp_send_json_success([
+            'status'    => 'pending',
+            'entry_id'  => $entry_id,
+            'entry_url' => $entry_url,
+            'message'   => 'Đã gửi kế toán duyệt. Hoá đơn tạm khoá cho tới khi được duyệt.',
+        ]);
+    }
+
+    /**
+     * Kiểm tra lại trạng thái duyệt — gọi từ đầu submitOrder() lúc bấm
+     * "Thanh toán", KHÔNG tin cache client vì kế toán có thể duyệt bất cứ lúc
+     * nào mà không báo ngược lại tab.
+     */
+    public static function check_approval()
+    {
+        self::guard();
+
+        $sale_code = sanitize_text_field((string) wp_unslash($_POST['sale_code'] ?? ''));
+        if ($sale_code === '') {
+            wp_send_json_error(['message' => 'Thiếu mã phiếu.']);
+        }
+
+        $data = TGS_POS_Accountant_Gate::get_status($sale_code);
+        wp_send_json_success([
+            'status' => $data['status'] ?? 'none',
+            'data'   => $data ?: null,
+        ]);
+    }
+}
+
+TGS_POS_Ajax_Gift_Approval::init();

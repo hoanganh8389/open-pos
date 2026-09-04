@@ -339,6 +339,13 @@ if (
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-fake-stock.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <!-- Quà tặng ngoài chờ kế toán duyệt — nạp TRƯỚC pos-tailwind.js: hàm
+         giftApprovalCheckoutGate() được submitOrder() (pos-order.js) gọi
+         ngay từ đầu, và initPosApp() đọc window.posGiftApprovalMethods lúc
+         gộp mixin. Xem assets/js/pos-gift-approval.js. -->
+    <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-gift-approval.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
+    </script>
     <?php
     /*
      * Bộ điều hướng màn của luồng màn chạm bản 2 — CHỈ nạp khi giao diện đó
@@ -691,6 +698,46 @@ if (
         border-width: 1px;
         border-style: solid;
     }
+
+    /*
+     * Dải trạng thái "Quà tặng ngoài chờ kế toán duyệt" — xem
+     * assets/js/pos-gift-approval.js (giftApprovalBannerText/Class()).
+     * Bốn trạng thái, bốn màu: đang soạn (xám) → đã gửi (vàng, chờ) →
+     * đã duyệt (xanh) hoặc bị từ chối (đỏ).
+     */
+    .pos-gift-approval-banner {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 10px 0;
+        padding: 9px 12px;
+        border-radius: 10px;
+        font-size: 12.5px;
+        font-weight: 600;
+        background: #f1f5f9;
+        color: #334155;
+        border: 1px solid #e2e8f0;
+    }
+    .pos-gift-approval-banner .bx { font-size: 16px; flex: 0 0 auto; }
+    .pos-gift-approval-banner span { flex: 1 1 auto; }
+    .pos-gift-approval-banner.is-composing { background: #f1f5f9; color: #334155; border-color: #e2e8f0; }
+    .pos-gift-approval-banner.is-pending { background: #fef9c3; color: #854d0e; border-color: #fde047; }
+    .pos-gift-approval-banner.is-approved { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .pos-gift-approval-banner.is-rejected { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+    .pos-gift-approval-banner__cta {
+        appearance: none;
+        border: none;
+        border-radius: 7px;
+        padding: 7px 12px;
+        font-size: 12px;
+        font-weight: 700;
+        background: #d97706;
+        color: #fff;
+        cursor: pointer;
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+    .pos-gift-approval-banner__cta:hover { background: #b45309; }
 
     /* Cụm tài khoản đẩy sát mép phải: bên trái là điều hướng, bên phải là
        "mình đang là ai / thoát ra" — hai loại việc thì tách hai đầu. */
@@ -4835,6 +4882,17 @@ if (
                 </section>
 
                 <section class="pos-compact-panel pos-compact-panel--table">
+                    <!--
+                        Wrapper MỚI — trở thành con trực tiếp thứ nhất (hàng "auto") của
+                        grid 3 hàng ở .pos-compact-panel--table (auto/1fr/auto, dòng
+                        ~1701), THAY CHO .pos-compact-tabs. Bọc thêm dải trạng thái quà
+                        tặng ngoài mà KHÔNG đổi số con trực tiếp của section (vẫn đúng 3:
+                        wrapper này / .pos-compact-table-wrap / dòng Tổng hợp) và KHÔNG
+                        đổi số con của .pos-compact-tabs (nó là flex justify-content:
+                        space-between CHO ĐÚNG 2 con — __list và __actions; nhét thêm con
+                        thứ 3 vào đó sẽ vỡ layout theo một kiểu khác).
+                    -->
+                    <div class="pos-compact-tabs-block">
                     <div class="pos-compact-tabs">
                         <div class="pos-compact-tabs__list">
                             <template x-for="(tab, index) in orderTabs" :key="tab.id">
@@ -4871,10 +4929,34 @@ if (
                                 <span x-text="isCartFocusMode ? 'Thoát toàn cảnh' : 'Toàn cảnh'"></span>
                                 <span x-show="!isCartFocusMode" class="pos-compact-focus-btn__tag">Mới</span>
                             </button>
+                            <!-- Quà tặng ngoài chờ kế toán duyệt — xem pos-gift-approval.js.
+                                 Ẩn hẳn khi tab đã khoá (pending/approved/rejected): không
+                                 còn thêm được nữa, đúng "khoá cứng, chỉ Thanh toán hoặc
+                                 đóng tab". -->
+                            <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--light"
+                                x-show="!isGiftApprovalLocked()" x-on:click="openGiftApprovalModal()"
+                                title="Thêm một dòng quà tặng ngoài, ngoài chương trình khuyến mãi — cần kế toán duyệt trước khi thanh toán">
+                                <i class="bx bx-gift"></i> Thêm quà chờ kế toán duyệt
+                            </button>
                             <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--danger"
-                                x-on:click="clearCart()">Xóa
+                                :disabled="isGiftApprovalLocked()" x-on:click="clearCart()">Xóa
                                 giỏ</button>
                         </div>
+                    </div>
+
+                    <!--
+                        Dải trạng thái quà tặng ngoài — NGOÀI .pos-compact-tabs (nó là flex
+                        justify-content:space-between cho ĐÚNG 2 con), nhưng vẫn TRONG
+                        .pos-compact-tabs-block nên không đổi số con trực tiếp của grid 3
+                        hàng ở .pos-compact-panel--table (xem chú thích đầu section).
+                    -->
+                    <div class="pos-gift-approval-banner" x-show="giftApprovalBannerText()" x-cloak
+                        :class="giftApprovalBannerClass()">
+                        <i class="bx bx-gift"></i>
+                        <span x-text="giftApprovalBannerText()"></span>
+                        <button type="button" class="pos-gift-approval-banner__cta" x-show="canFinalizeGiftApproval()"
+                            x-on:click="openGiftApprovalConfirm()">Chốt gửi kế toán duyệt</button>
+                    </div>
                     </div>
 
                     <div class="pos-compact-table-wrap" x-init="initCompactExcelColumns()">
@@ -4944,13 +5026,13 @@ if (
                                             <template x-if="!isCompactQtyEditing(item)">
                                                 <div class="pos-compact-qty-control">
                                                     <button type="button" class="pos-compact-qty-step"
-                                                        :disabled="!canDecreaseCompactQty(item)"
+                                                        :disabled="!canDecreaseCompactQty(item) || isGiftApprovalLocked()"
                                                         x-on:click="decreaseCompactQty(item)">−</button>
                                                     <span class="pos-compact-qty-display"
                                                         x-text="formatNumber(getDisplayQtyByUnit(item))"
-                                                        x-on:click="startCompactQtyEdit(item)"></span>
+                                                        x-on:click="!isGiftApprovalLocked() && startCompactQtyEdit(item)"></span>
                                                     <button type="button" class="pos-compact-qty-step"
-                                                        :disabled="isPromotionGiftCartItem(item) && getDisplayQtyByUnit(item) >= getGiftRowMaxQty(item)"
+                                                        :disabled="(isPromotionGiftCartItem(item) && getDisplayQtyByUnit(item) >= getGiftRowMaxQty(item)) || isGiftApprovalLocked()"
                                                         x-on:click="increaseCompactQty(item)">+</button>
                                                 </div>
                                             </template>
@@ -5058,6 +5140,7 @@ if (
                                             <div class="flex items-center justify-between gap-2">
                                                 <span class="truncate" x-text="item.note || ''"></span>
                                                 <button type="button" class="pos-compact-row-remove"
+                                                    x-show="!isGiftApprovalLocked()"
                                                     x-on:click="removeCompactCartRow(item)" title="Xóa dòng">×</button>
                                             </div>
                                         </td>
@@ -5539,7 +5622,7 @@ if (
                                     <span>Mở rộng</span>
                                 </button>
                             </div>
-                            <textarea class="pos-compact-textarea" x-model="orderNote"
+                            <textarea class="pos-compact-textarea" x-model="orderNote" :readonly="isGiftApprovalLocked()"
                                 x-on:input="handleCartNoteInput($event)" placeholder="Ghi chú hóa đơn..."></textarea>
                         </div>
 
@@ -5641,6 +5724,7 @@ if (
 
                             <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--light"
                                 :class="shouldFlashCompactPromotionButton() ? 'pos-compact-promo-trigger is-alert' : ''"
+                                :disabled="isGiftApprovalLocked()"
                                 x-on:click="openCompactPromotionModalChecked()">
                                 <span class="inline-flex items-center gap-1.5">
                                     Khuyến mãi
@@ -6051,6 +6135,78 @@ if (
                     class="flex-1 py-3 h-12 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
                 <button x-on:click="confirmCloseTab()"
                     class="flex-1 py-3 h-12 bg-red-500 rounded-xl text-sm font-medium text-white hover:bg-red-600">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!--
+        Quà tặng ngoài chờ kế toán duyệt — modal tìm sản phẩm.
+        Xem assets/js/pos-gift-approval.js. Dùng lại window.posProductSimpleSearch
+        (nguồn dữ liệu đã tải sẵn cho ô tìm chính), KHÔNG dùng lại modal lô/HSD
+        vì phạm vi v1 không hỗ trợ mặt hàng quản lý theo lô.
+    -->
+    <div x-show="showGiftApprovalModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeGiftApprovalModal()"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-xl max-h-[85vh] overflow-hidden flex flex-col">
+            <div class="p-4 border-b flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-800 m-0">Thêm quà tặng ngoài</h3>
+                    <p class="text-xs text-gray-500 mt-1 mb-0">Tìm và chọn sản phẩm — dòng thêm vào sẽ là quà 0đ,
+                        chờ kế toán duyệt trước khi thanh toán được.</p>
+                </div>
+                <button x-on:click="closeGiftApprovalModal()" class="text-gray-400 hover:text-gray-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="p-4 border-b">
+                <input type="text" x-model="giftApprovalSearch" x-on:input.debounce.250ms="searchGiftApprovalProducts()"
+                    placeholder="Gõ tên hoặc mã hàng…" autofocus
+                    class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:outline-none focus:border-cyan-500">
+            </div>
+            <div class="flex-1 overflow-y-auto p-2">
+                <template x-if="giftApprovalSearch.trim().length >= 2 && giftApprovalResults.length === 0">
+                    <p class="text-sm text-gray-400 text-center py-6">Không tìm thấy sản phẩm.</p>
+                </template>
+                <template x-for="p in giftApprovalResults" :key="p.id || p.sku">
+                    <button type="button"
+                        class="w-full text-left flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg hover:bg-cyan-50 border-b border-gray-100"
+                        x-on:click="addGiftApprovalItem(p); closeGiftApprovalModal()">
+                        <span>
+                            <span class="block text-sm font-medium text-gray-800" x-text="p.name"></span>
+                            <span class="block text-xs text-gray-400" x-text="p.sku"></span>
+                        </span>
+                        <span class="text-xs text-gray-400" x-text="'Tồn ' + (p.stock_qty ?? 0)"></span>
+                    </button>
+                </template>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quà tặng ngoài chờ kế toán duyệt — hộp xác nhận "Chốt gửi kế toán duyệt" -->
+    <div x-show="showGiftApprovalConfirm" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeGiftApprovalConfirm()"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-lg p-6">
+            <div class="w-16 h-16 mx-auto mb-4 bg-amber-100 rounded-full flex items-center justify-center">
+                <i class="bx bx-gift text-3xl text-amber-500"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-800 mb-2 text-center">Chốt gửi kế toán duyệt?</h3>
+            <p class="text-sm text-gray-500 mb-4 text-center">
+                Hoá đơn sẽ khoá lại (không sửa được số lượng, khuyến mãi, ghi chú…) và gửi Zalo cho kế toán.
+                Chỉ Thanh toán được sau khi kế toán bấm Duyệt.
+            </p>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Tên kế toán cần nhắc (không bắt buộc)</label>
+            <input type="text" x-model="giftApprovalAccountantName" placeholder="VD: chị Lan"
+                class="w-full border border-gray-300 rounded-lg p-2.5 text-sm mb-5 focus:outline-none focus:border-cyan-500">
+            <div class="flex gap-3">
+                <button x-on:click="closeGiftApprovalConfirm()" :disabled="giftApprovalSubmitting"
+                    class="flex-1 py-3 h-12 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Huỷ</button>
+                <button x-on:click="finalizeGiftApproval()" :disabled="giftApprovalSubmitting"
+                    class="flex-1 py-3 h-12 bg-amber-500 rounded-xl text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-60">
+                    <span x-text="giftApprovalSubmitting ? 'Đang gửi…' : 'Gửi kế toán duyệt'"></span>
+                </button>
             </div>
         </div>
     </div>

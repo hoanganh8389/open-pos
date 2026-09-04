@@ -24,6 +24,25 @@ window.posOrderMethods = {
    * số lượng / cập nhật giá rồi mới cho đi tiếp. Xem pos-cart-verify.js.
    */
   async submitOrder() {
+    /*
+     * ─── QUÀ TẶNG NGOÀI CHỜ KẾ TOÁN DUYỆT ────────────────────────────────
+     * Đặt NGAY ĐẦU submitOrder() — cổng DUY NHẤT ra đơn — để không đường nào
+     * (nút Thanh toán, phím tắt, chia tiền) lách qua được. Xem
+     * pos-gift-approval.js: giftApprovalCheckoutGate(). Server cũng tự chặn
+     * lần nữa ở filter tgs_pos_validate_order_products
+     * (class-tgs-pos-gift-order-gate.php) — chỗ này chỉ để báo sớm cho nhân
+     * viên, khỏi thao tác thừa rồi mới biết bị chặn.
+     */
+    if (typeof this.giftApprovalCheckoutGate === "function") {
+      const giftGate = await this.giftApprovalCheckoutGate();
+      if (!giftGate.ok) {
+        if (typeof this.showToast === "function") {
+          this.showToast("warning", giftGate.message || "Hoá đơn có quà tặng ngoài chưa được duyệt.");
+        }
+        return;
+      }
+    }
+
     // Chốt lần tick khuyến mãi cuối cùng nếu phần tính lại còn đang chờ.
     if (typeof this.flushPromotionSelectionSync === "function") {
       this.flushPromotionSelectionSync();

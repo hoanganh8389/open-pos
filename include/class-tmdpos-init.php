@@ -131,6 +131,23 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-order.php';
             }
 
+            /*
+             * Quà tặng ngoài chờ kế toán duyệt — cổng option theo mã phiếu +
+             * chốt server-side + AJAX gửi/duyệt. Nạp gate TRƯỚC ajax handler
+             * vì handler gọi thẳng class đó (không qua include_once riêng).
+             * Xem docs/quà-tặng-ngoài-cho-ke-toan-duyet.md (nếu có) hoặc
+             * class-tgs-pos-accountant-gate.php ở đầu file.
+             */
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-accountant-gate.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-accountant-gate.php';
+            }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-gift-order-gate.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-gift-order-gate.php';
+            }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-gift-approval.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-gift-approval.php';
+            }
+
             // Tra khách xuyên shop khi tìm trong shop không ra — xem
             // tgs_shop_management/docs/lich-su-mua-hang-toan-he-thong.md
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-global-customer.php')) {

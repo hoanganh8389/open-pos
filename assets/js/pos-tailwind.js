@@ -383,6 +383,8 @@ function initPosApp() {
   const exchangeReturnMethods = window.posExchangeReturnMethods || {};
   const manualPromotionMethods = window.posManualPromotionMethods || {};
   const fakeStockMethods = window.posFakeStockMethods || {};
+  // Quà tặng ngoài chờ kế toán duyệt — xem pos-gift-approval.js
+  const giftApprovalMethods = window.posGiftApprovalMethods || {};
   /*
    * Bộ điều hướng màn của luồng màn chạm bản 2. Chỉ có mặt khi trang đã nạp
    * pos-mobile-flow.js (giao diện đó đang bật); tắt thì đây là object rỗng và
@@ -413,6 +415,7 @@ function initPosApp() {
     ...exchangeReturnMethods,
     ...manualPromotionMethods,
     ...fakeStockMethods,
+    ...giftApprovalMethods,
     ...mobileFlowMethods,
 
     // ===== STATE =====
