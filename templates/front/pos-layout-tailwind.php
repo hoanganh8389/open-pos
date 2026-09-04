@@ -7746,21 +7746,30 @@ if (
             return (lamTronLen ? Math.ceil(Math.round(x * 1e6) / 1e6) : Math.round(x)) / p;
         }
 
+        /* Làm tròn về đúng N số thập phân — JS không có round(x, n) sẵn. */
+        function roundTo(x, decimals) {
+            var f = Math.pow(10, decimals || 0);
+            return Math.round(x * f) / f;
+        }
+
         /* Số lượng lẻ (hoàn 1 hộp của dòng bán theo Vỉ_4 → 0,25 vỉ) làm tích
-           đơn giá × số lượng ra số lẻ, mà tiền hàng phải tròn đồng. Nhích đơn
-           giá tới giá trị gần nhất cho tích tròn — giống
-           nan_don_gia_cho_tron_dong() bên PHP. */
+           đơn giá × số lượng ra số lẻ, mà tiền hàng phải tròn đúng N số thập
+           phân Viettel cho phép. Nhích đơn giá tới giá trị gần nhất cho tích
+           tròn — giống nan_don_gia_cho_tron_dong() bên PHP.
+           ⚠️ So khớp "đã tròn" phải xét ở đúng N số lẻ, không phải luôn so
+           với số nguyên — xem chú thích ở bản PHP. */
         function nanGia(price, qty, uuTienLen) {
+            var decimals = window.tgsInvoiceUnitPriceDecimals || 0;
             var tich = price * qty;
-            if (!(qty > 0) || Math.abs(tich - Math.round(tich)) < 1e-6) return price;
-            var f = Math.pow(10, window.tgsInvoiceUnitPriceDecimals || 0),
+            if (!(qty > 0) || Math.abs(tich - roundTo(tich, decimals)) < 1e-6) return price;
+            var f = Math.pow(10, decimals),
                 n0 = Math.round(price * f);
             for (var i = 1; i <= 200; i++) {
                 var ung = uuTienLen ? [n0 + i] : [n0 + i, n0 - i];
                 for (var k = 0; k < ung.length; k++) {
                     if (ung[k] < 0) continue;
                     var thu = ung[k] * qty / f;
-                    if (Math.abs(thu - Math.round(thu)) < 1e-6) return ung[k] / f;
+                    if (Math.abs(thu - roundTo(thu, decimals)) < 1e-6) return ung[k] / f;
                 }
             }
             return price;
@@ -7768,21 +7777,24 @@ if (
 
         function apiLineAmounts(qty, rawPrice, paidWithTax, taxPct) {
             var q = Math.max(0, qty),
-                coThue = parseFloat(taxPct) > 0;
+                coThue = parseFloat(taxPct) > 0,
+                decimals = window.tgsInvoiceUnitPriceDecimals || 0;
             var price = nanGia(apiUnitPrice(rawPrice, !coThue), q, !coThue);
-            var lw = Math.max(0, Math.round(price * q));
+            // KHÔNG ép số nguyên: withoutTax được phép có phần lẻ tới N chữ số.
+            var lw = Math.max(0, roundTo(price * q, decimals));
             if (!coThue) return {
                 price: price,
                 without: lw,
                 withTax: lw,
                 tax: 0
             };
+            // paidWithTax là số khách ĐÃ TRẢ — luôn tròn đồng.
             var lwt = Math.max(Math.max(0, Math.round(paidWithTax)), lw);
             return {
                 price: price,
                 without: lw,
                 withTax: lwt,
-                tax: lwt - lw
+                tax: roundTo(lwt - lw, decimals)
             };
         }
 
@@ -7895,9 +7907,10 @@ if (
     };
 
     window.tgsFmtNum = function(n) {
-        // Làm tròn, KHÔNG cắt cụt: 398.147,67 phải hiện 398.148 cho khớp
-        // với tiền của chính dòng đó, không thì nhìn như máy tính sai.
-        return (Math.round(parseFloat(n)) || 0).toLocaleString('vi-VN');
+        // Không ép làm tròn số nguyên nữa: withoutTax/taxAmount giờ được
+        // phép có phần lẻ tới 2 số (xem UNIT_PRICE_DECIMALS) — hiện tối đa
+        // 2 số lẻ, số nguyên vẫn gọn (không thừa số 0).
+        return (parseFloat(n) || 0).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     };
     window.tgsFmtInvoiceDate = function(s) {
         var d = s ? new Date(s) : new Date();

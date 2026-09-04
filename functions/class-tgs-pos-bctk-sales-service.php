@@ -221,8 +221,10 @@ final class TGS_POS_BCTK_Sales_Service
         $rows = $wpdb->get_results($wpdb->prepare($sql, self::APPROVED, self::APPROVED, $from . ' 00:00:00', $to . ' 23:59:59'), ARRAY_A) ?: [];
         $out = [];
         foreach ($rows as $row) {
-            $total = round((float) $row['tong_tien']);
-            $paid = round((float) $row['da_tra']);
+            // Báo cáo quản trị hiện tối đa 4 số thập phân (không làm tròn về
+            // đồng chẵn) — xem mo-hinh-tien-va-bang-local-ledger-item.md.
+            $total = round((float) $row['tong_tien'], 4);
+            $paid = round((float) $row['da_tra'], 4);
             $return = (string) $row['lt'] === '11';
             /*
              * Kênh (nguồn bán) và Lý do xuất: LẤY ĐỘNG từ local_ledger_advance_meta
@@ -319,9 +321,11 @@ final class TGS_POS_BCTK_Sales_Service
             $line = class_exists('TGS_POS_Money')
                 ? TGS_POS_Money::line($qty, (float) $row['gia'], (float) $row['chiet_khau'], (float) $row['thue_pct'])
                 : ['tien_hang_truoc_ck' => $qty * (float) $row['gia'], 'tien_hang_sau_ck' => ($qty * (float) $row['gia']) - (float) $row['chiet_khau']];
-            $tax = round((float) $row['thue']);
-            $total = round((float) $line['tien_hang_sau_ck'] + $tax);
-            $gross = round((float) $line['tien_hang_truoc_ck'] * (1 + (float) $row['thue_pct'] / 100));
+            // Báo cáo quản trị hiện tối đa 4 số thập phân, không làm tròn về
+            // đồng chẵn — xem mo-hinh-tien-va-bang-local-ledger-item.md.
+            $tax = round((float) $row['thue'], 4);
+            $total = round((float) $line['tien_hang_sau_ck'] + $tax, 4);
+            $gross = round((float) $line['tien_hang_truoc_ck'] * (1 + (float) $row['thue_pct'] / 100), 4);
             $unit_price = self::rounded_unit_price($gross, $qty, $total);
             $discount = max(0, $unit_price * $qty - $total);
             $return = (string) $row['it'] === '3';
@@ -334,7 +338,7 @@ final class TGS_POS_BCTK_Sales_Service
                 'ngay' => (string) $row['ngay'], 'pbh' => (string) $row['pbh'],
                 'ly_do' => $return ? 'NTH1' : ($ly_do_dyn !== '' ? $ly_do_dyn : 'XBA'),
                 'tra_lai' => $return, 'qty' => $qty, 'gia' => $unit_price,
-                'gia_dvt' => round($unit_price * $ratio), 'ck' => $discount,
+                'gia_dvt' => round($unit_price * $ratio, 4), 'ck' => $discount,
                 'tien' => $total, 'doanh_thu' => $return ? -$total : $total, 'thue' => $tax,
                 'truoc_thue' => $total - $tax, 'gia_von' => '',
                 'nv_ten' => (string) $row['nv_ten'], 'nv_ma' => (string) $row['nv_ma'],
@@ -427,8 +431,9 @@ final class TGS_POS_BCTK_Sales_Service
         $qty = (float) $qty;
         $total = (float) $total;
         if ($qty <= 0) return 0;
-        $price = round($gross / $qty);
-        if ($price * $qty < $total) $price = (int) ceil($total / $qty);
+        // Báo cáo quản trị: 4 số thập phân, không ép số nguyên.
+        $price = round($gross / $qty, 4);
+        if ($price * $qty < $total) $price = ceil($total / $qty * 10000) / 10000;
         return $price;
     }
 

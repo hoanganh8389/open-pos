@@ -1323,7 +1323,9 @@ window.tgsInvoiceUnitPriceDecimals = <?php echo (int) (class_exists('TGS_Viettel
     ? TGS_Viettel_Invoice_Flow_Service::unit_price_decimals()
     : 0); ?>;
 
-window.tgsFmtNum = function(n) { return (Math.round(parseFloat(n)) || 0).toLocaleString('vi-VN'); };
+// Không ép làm tròn số nguyên: withoutTax/taxAmount được phép có phần lẻ tới
+// 2 số (UNIT_PRICE_DECIMALS) — hiện tối đa 2 số lẻ, số nguyên vẫn gọn.
+window.tgsFmtNum = function(n) { return (parseFloat(n) || 0).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); };
 window.tgsFmtInvoiceDate = function(s) {
     var d = s ? new Date(s) : new Date();
     if (isNaN(d.getTime())) d = new Date();
@@ -1371,30 +1373,39 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
         // đẩy một đơn giá vốn đã chẵn lên thêm một đồng.
         return (lamTronLen ? Math.ceil(Math.round(x * 1e6) / 1e6) : Math.round(x)) / p;
     }
+    /* Làm tròn về đúng N số thập phân — JS không có round(x, n) sẵn. */
+    function roundTo(x, decimals) {
+        var f = Math.pow(10, decimals || 0);
+        return Math.round(x * f) / f;
+    }
     /* Số lượng lẻ (hoàn 1 hộp của dòng bán theo Vỉ_4 → 0,25 vỉ) làm tích đơn giá
-       × số lượng ra số lẻ, mà tiền hàng phải tròn đồng. Nhích đơn giá tới giá
-       trị gần nhất cho tích tròn — giống nan_don_gia_cho_tron_dong() bên PHP. */
+       × số lượng ra số lẻ, mà tiền hàng phải tròn đúng N số thập phân Viettel
+       cho phép. Nhích đơn giá tới giá trị gần nhất cho tích tròn — giống
+       nan_don_gia_cho_tron_dong() bên PHP. So khớp "đã tròn" phải xét ở đúng
+       N số lẻ, không phải luôn so với số nguyên — xem chú thích bản PHP. */
     function nanGia(price, qty, uuTienLen) {
+        var decimals = window.tgsInvoiceUnitPriceDecimals || 0;
         var tich = price * qty;
-        if (!(qty > 0) || Math.abs(tich - Math.round(tich)) < 1e-6) return price;
-        var f = Math.pow(10, window.tgsInvoiceUnitPriceDecimals || 0), n0 = Math.round(price * f);
+        if (!(qty > 0) || Math.abs(tich - roundTo(tich, decimals)) < 1e-6) return price;
+        var f = Math.pow(10, decimals), n0 = Math.round(price * f);
         for (var i = 1; i <= 200; i++) {
             var ung = uuTienLen ? [n0 + i] : [n0 + i, n0 - i];
             for (var k = 0; k < ung.length; k++) {
                 if (ung[k] < 0) continue;
                 var thu = ung[k] * qty / f;
-                if (Math.abs(thu - Math.round(thu)) < 1e-6) return ung[k] / f;
+                if (Math.abs(thu - roundTo(thu, decimals)) < 1e-6) return ung[k] / f;
             }
         }
         return price;
     }
     function apiLineAmounts(qty, rawPrice, paidWithTax, taxPct) {
-        var q = Math.max(0, qty), coThue = parseFloat(taxPct) > 0;
+        var q = Math.max(0, qty), coThue = parseFloat(taxPct) > 0,
+            decimals = window.tgsInvoiceUnitPriceDecimals || 0;
         var price = nanGia(apiUnitPrice(rawPrice, !coThue), q, !coThue);
-        var lw = Math.max(0, Math.round(price * q));
+        var lw = Math.max(0, roundTo(price * q, decimals));
         if (!coThue) return { price: price, without: lw, withTax: lw, tax: 0 };
         var lwt = Math.max(Math.max(0, Math.round(paidWithTax)), lw);
-        return { price: price, without: lw, withTax: lwt, tax: lwt - lw };
+        return { price: price, without: lw, withTax: lwt, tax: roundTo(lwt - lw, decimals) };
     }
     function lineWithTax(it, qty, taxPct) {
         /*
