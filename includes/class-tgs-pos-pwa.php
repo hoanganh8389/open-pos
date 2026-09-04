@@ -137,20 +137,32 @@ class TGS_POS_PWA
 
         function makeButton() {
             if (btn) return btn;
-            var label = isDesktop ? 'Cài phần mềm bán hàng lên máy' : 'Cài ứng dụng';
             btn = document.createElement('div');
             btn.id = 'tgs-pwa-install';
-            btn.style.cssText = 'position:fixed;right:16px;bottom:' + (isDesktop ? '16px' : '84px') +
-                ';z-index:2147483000;display:flex;align-items:center;gap:8px;background:#0096be;' +
-                'color:#fff;padding:11px 14px;border-radius:26px;font-size:14px;font-weight:600;' +
-                'box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;max-width:86vw;' +
-                'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
-            btn.innerHTML =
-                '<span style="font-size:18px;line-height:1">' + (isDesktop ? '💻' : '📲') + '</span>' +
-                '<span>' + label + '</span>' +
-                (isDesktop ? '' :
+
+            if (isDesktop) {
+                // PC: icon tròn nhỏ 40px, góc dưới-trái, NGAY CẠNH nút ⟳ tải lại
+                // (nút đó ở left:14px). Không chữ, không che diện tích.
+                btn.title = 'Cài phần mềm bán hàng lên máy';
+                btn.style.cssText = 'position:fixed;left:62px;bottom:14px;z-index:2147483000;' +
+                    'width:40px;height:40px;display:flex;align-items:center;justify-content:center;' +
+                    'background:#0096be;color:#fff;border-radius:50%;font-size:20px;line-height:1;' +
+                    'cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.28);';
+                btn.textContent = '💻';
+            } else {
+                // Điện thoại: giữ dạng viên thuốc có chữ + nút ×.
+                btn.style.cssText = 'position:fixed;right:16px;bottom:84px;z-index:2147483000;' +
+                    'display:flex;align-items:center;gap:8px;background:#0096be;color:#fff;' +
+                    'padding:11px 14px;border-radius:26px;font-size:14px;font-weight:600;' +
+                    'box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;max-width:86vw;' +
+                    'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+                btn.innerHTML =
+                    '<span style="font-size:18px;line-height:1">📲</span>' +
+                    '<span>Cài ứng dụng</span>' +
                     '<span data-x title="Để sau" style="margin-left:4px;opacity:.85;font-size:18px;' +
-                    'line-height:1;padding:0 2px">×</span>');
+                    'line-height:1;padding:0 2px">×</span>';
+            }
+
             (document.body || document.documentElement).appendChild(btn);
             btn.addEventListener('click', function (e) {
                 if (e.target && e.target.hasAttribute('data-x')) { hideForSession(); return; }
