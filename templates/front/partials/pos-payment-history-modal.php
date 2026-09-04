@@ -129,11 +129,18 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
 
             <div id="tgs-extra-payment-qr-error"
                 class="hidden mt-3 px-4 py-2 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700"></div>
+
+            <p id="tgs-extra-payment-qr-countdown"
+                class="hidden mt-3 text-xs text-center text-gray-500">Mã QR có hiệu lực trong 5:00</p>
         </div>
 
         <div class="px-5 py-4 border-t border-gray-200 grid grid-cols-2 gap-3">
             <button type="button" onclick="tgsCloseExtraPaymentQr()"
                 class="h-11 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50">Hủy</button>
+            <button type="button" id="tgs-extra-payment-qr-regen" onclick="tgsRegenerateExtraPaymentQr()"
+                class="hidden h-11 rounded-xl bg-amber-500 text-sm font-bold text-white hover:bg-amber-600">
+                Tạo mã mới
+            </button>
             <button type="button" id="tgs-extra-payment-qr-confirm" onclick="tgsConfirmExtraPaymentQr()" disabled
                 class="h-11 rounded-xl bg-indigo-600 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-50">
                 Đã thanh toán
@@ -210,9 +217,54 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
 
     var currentPayload = null;
     var qrState = null;
+    var qrCountdownTimer = null;
+    var qrExpiresAtTs = 0;
+    var qrServerNowTs = 0;
+    var qrClientBaseTs = 0;
 
     function config() {
         return window.posCommonConfig || window.posTailwindConfig || {};
+    }
+
+    /* ─── Đếm ngược hạn dùng mã QR thu thêm (5 phút) ─────────────────────── */
+    function stopExtraQrCountdown() {
+        if (qrCountdownTimer) { clearInterval(qrCountdownTimer); qrCountdownTimer = null; }
+    }
+
+    function markExtraQrExpired() {
+        stopExtraQrCountdown();
+        var cd = el('tgs-extra-payment-qr-countdown');
+        if (cd) { cd.textContent = 'Mã QR đã hết hạn'; cd.className = 'mt-3 text-xs text-center text-red-600 font-semibold'; }
+        el('tgs-extra-payment-qr-image').style.visibility = 'hidden';
+        el('tgs-extra-payment-qr-confirm').disabled = true;
+        el('tgs-extra-payment-qr-regen').classList.remove('hidden');
+    }
+
+    function tickExtraQrCountdown() {
+        var nowEst = qrServerNowTs + (Date.now() / 1000 - qrClientBaseTs);
+        var left = Math.max(0, Math.round(qrExpiresAtTs - nowEst));
+        var cd = el('tgs-extra-payment-qr-countdown');
+        if (left <= 0) { markExtraQrExpired(); return; }
+        if (cd) {
+            cd.textContent = 'Mã QR có hiệu lực trong ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+            cd.className = 'mt-3 text-xs text-center text-gray-500';
+        }
+    }
+
+    function startExtraQrCountdown(state) {
+        stopExtraQrCountdown();
+        var nowClient = Date.now() / 1000;
+        qrServerNowTs = Number(state && state.qr_server_now_ts) > 0 ? Number(state.qr_server_now_ts) : nowClient;
+        qrExpiresAtTs = Number(state && state.qr_expires_at_ts) > 0
+            ? Number(state.qr_expires_at_ts)
+            : qrServerNowTs + Number(config().qrCountdownSeconds || 300);
+        qrClientBaseTs = nowClient;
+
+        el('tgs-extra-payment-qr-image').style.visibility = '';
+        el('tgs-extra-payment-qr-regen').classList.add('hidden');
+        el('tgs-extra-payment-qr-countdown').classList.remove('hidden');
+        tickExtraQrCountdown();
+        qrCountdownTimer = setInterval(tickExtraQrCountdown, 1000);
     }
 
     function ajaxUrl() {
@@ -425,10 +477,14 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
         var confirmButton = el('tgs-extra-payment-qr-confirm');
         var requestKey = newRequestKey();
         qrState = null;
+        stopExtraQrCountdown();
         errorBox.classList.add('hidden');
         el('tgs-extra-payment-qr-content').classList.add('hidden');
         el('tgs-extra-payment-qr-loading').classList.remove('hidden');
         el('tgs-extra-payment-qr-order').textContent = currentPayload.sale_code || '';
+        el('tgs-extra-payment-qr-countdown').classList.add('hidden');
+        el('tgs-extra-payment-qr-regen').classList.add('hidden');
+        el('tgs-extra-payment-qr-image').style.visibility = '';
         confirmButton.disabled = true;
         confirmButton.textContent = 'Đã thanh toán';
         modal.classList.remove('hidden');
@@ -459,6 +515,7 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
             el('tgs-extra-payment-qr-loading').classList.add('hidden');
             el('tgs-extra-payment-qr-content').classList.remove('hidden');
             confirmButton.disabled = false;
+            startExtraQrCountdown(qrState);
         } catch (error) {
             el('tgs-extra-payment-qr-loading').classList.add('hidden');
             errorBox.textContent = error.message;
@@ -469,16 +526,32 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
     window.tgsCloseExtraPaymentQr = function () {
         var modal = el('tgs-extra-payment-qr-modal');
         if (!modal) return;
+        stopExtraQrCountdown();
         modal.classList.add('hidden');
         modal.classList.remove('flex');
         qrState = null;
     };
 
+    window.tgsRegenerateExtraPaymentQr = function () {
+        // Sinh lại: đọc lại số tiền ở ô nhập và tạo yêu cầu QR mới (mã cũ bỏ).
+        window.tgsOpenExtraPaymentQr();
+    };
+
     window.tgsConfirmExtraPaymentQr = async function () {
         if (!qrState) return;
 
-        var confirmButton = el('tgs-extra-payment-qr-confirm');
         var errorBox = el('tgs-extra-payment-qr-error');
+
+        // Mã QR đã hết hạn 5 phút: chặn, buộc bấm "Tạo mã mới".
+        var nowEst = qrServerNowTs + (Date.now() / 1000 - qrClientBaseTs);
+        if (qrExpiresAtTs > 0 && nowEst >= qrExpiresAtTs) {
+            markExtraQrExpired();
+            errorBox.textContent = 'Mã QR đã hết hạn. Bấm "Tạo mã mới" để thu thêm.';
+            errorBox.classList.remove('hidden');
+            return;
+        }
+
+        var confirmButton = el('tgs-extra-payment-qr-confirm');
         confirmButton.disabled = true;
         confirmButton.textContent = 'Đang xác nhận...';
         errorBox.classList.add('hidden');

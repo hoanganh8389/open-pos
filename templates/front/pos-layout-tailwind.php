@@ -181,7 +181,14 @@ if (
          * Bật lại cho tất cả:    add_filter('tgs_pos_auto_print_bill', '__return_true')
          */
         autoPrintBill: <?php echo (int) apply_filters('tgs_pos_auto_print_bill', (int) get_option('tgs_pos_auto_print_bill', 0)); ?>,
-        prefetchedSaleCodes: <?php echo wp_json_encode($prefetched_sale_codes); ?>
+        prefetchedSaleCodes: <?php echo wp_json_encode($prefetched_sale_codes); ?>,
+        /* Mã QR động sống 5 phút; có đồng hồ đếm ngược trên modal QR. */
+        qrCountdownSeconds: 300,
+        /* Hậu tố nội dung chuyển khoản: " - TT QR cho CT THE GIOI SUA - TGS<tên shop>" */
+        qrTransferSuffix: <?php echo wp_json_encode(
+                                ' - TT QR cho CT THE GIOI SUA - ' . (class_exists('TTCK_API') ? TTCK_API::shop_content_tag() : 'TGS'),
+                                JSON_UNESCAPED_UNICODE
+                            ); ?>
     };
     </script>
 
@@ -6588,10 +6595,17 @@ if (
 
                 <!-- QR Code -->
                 <div class="bg-gray-100 rounded-xl p-4 mb-4">
-                    <template x-if="qrImageUrl">
+                    <template x-if="qrImageUrl && !qrIsExpired">
                         <img :src="qrImageUrl" alt="QR Code" class="mx-auto max-w-full w-64 h-64 object-contain" />
                     </template>
-                    <template x-if="!qrImageUrl">
+                    <template x-if="qrIsExpired">
+                        <div class="w-64 h-64 mx-auto flex flex-col items-center justify-center gap-1">
+                            <span class="text-3xl">⏱️</span>
+                            <span class="text-red-600 font-semibold">Mã QR đã hết hạn</span>
+                            <span class="text-gray-500 text-xs">Bấm "Tạo mã mới" để khách quét lại</span>
+                        </div>
+                    </template>
+                    <template x-if="!qrImageUrl && !qrIsExpired">
                         <div class="w-64 h-64 mx-auto flex items-center justify-center">
                             <span class="text-gray-400">Đang tạo QR...</span>
                         </div>
@@ -6659,20 +6673,29 @@ if (
                 <div class="p-4 flex gap-3">
                     <button x-on:click="closeQRModal()"
                         class="flex-1 min-w-0 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
-                    <button x-on:click="printCurrentQrCode()"
+                    <button x-show="!qrIsExpired" x-on:click="printCurrentQrCode()"
                         class="flex-1 min-w-0 py-3 border border-cyan-300 rounded-xl text-sm font-medium text-cyan-700 bg-white hover:bg-cyan-50">In
                         mã QR</button>
+                    <button x-show="qrIsExpired" x-on:click="regenerateQrCode()"
+                        :disabled="isRegeneratingQr"
+                        :class="isRegeneratingQr ? 'bg-amber-300 cursor-not-allowed' : 'bg-amber-500 hover:bg-amber-600'"
+                        class="flex-1 min-w-0 py-3 rounded-xl text-sm font-medium text-white">
+                        <span x-show="!isRegeneratingQr">Tạo mã mới</span>
+                        <span x-show="isRegeneratingQr">Đang tạo...</span>
+                    </button>
                     <button x-show="qrModalMode !== 'split_preview'" x-on:click="confirmBankTransfer()"
-                        :disabled="isVerifyingBankTransfer"
-                        :class="isVerifyingBankTransfer ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
+                        :disabled="isVerifyingBankTransfer || qrIsExpired"
+                        :class="(isVerifyingBankTransfer || qrIsExpired) ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
                         class="flex-1 min-w-0 py-3 rounded-xl text-sm font-medium text-white">
                         <span x-show="!isVerifyingBankTransfer">Đã thanh toán</span>
                         <span x-show="isVerifyingBankTransfer">Đang kiểm tra...</span>
                     </button>
                 </div>
 
-                <!-- Warning -->
-                <p class="text-xs text-center text-red-500 pb-3">QR code có hiệu lực trong 2 phút</p>
+                <!-- Đồng hồ đếm ngược hạn dùng mã QR -->
+                <p class="text-xs text-center pb-3"
+                    :class="qrIsExpired ? 'text-red-500 font-semibold' : 'text-gray-500'"
+                    x-text="qrIsExpired ? 'Mã QR đã hết hạn' : ('Mã QR có hiệu lực trong ' + qrCountdownLabel)"></p>
             </div>
         </div>
     </div>

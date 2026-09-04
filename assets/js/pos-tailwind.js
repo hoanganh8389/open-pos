@@ -592,6 +592,14 @@ function initPosApp() {
     qrSaleLedgerId: null,
     qrCheckAttempts: 0,
     isVerifyingBankTransfer: false,
+    // Đếm ngược hạn dùng mã QR động (5 phút). Xem pos-payment.js.
+    qrExpiresAtTs: 0,
+    qrServerNowTs: 0,
+    qrClientBaseTs: 0,
+    qrCountdownLabel: "5:00",
+    qrIsExpired: false,
+    qrCountdownInterval: null,
+    isRegeneratingQr: false,
     prefetchedSaleCodes: Array.isArray(window.posTailwindConfig?.prefetchedSaleCodes)
       ? [...window.posTailwindConfig.prefetchedSaleCodes]
       : [],

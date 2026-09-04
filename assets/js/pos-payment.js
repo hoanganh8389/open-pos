@@ -164,7 +164,7 @@ window.posPaymentMethods = {
       (typeof this.getCurrentInvoiceCodeDisplay === "function"
         ? this.getCurrentInvoiceCodeDisplay()
         : "") || this.receiptNo || "POS";
-    const memo = String(invoiceCode).trim() || "POS";
+    const memo = this.buildQrMemo(invoiceCode);
 
     this.qrModalMode = "payment";
     this.selectedGateway = gateway;
@@ -179,6 +179,7 @@ window.posPaymentMethods = {
     this.qrCheckAttempts = 0;
     this.generateQRCode({ amount, memo });
     this.showQRModal = true;
+    this.armQrCountdown({});
   },
 
   generateQRCode(options = {}) {
@@ -190,7 +191,7 @@ window.posPaymentMethods = {
     const accountNo = this.bankInfo.accountNo || "";
     const accountName = this.bankInfo.accountName || "";
     const template = "compact2";
-    const memo = String(options.memo || this.receiptNo || "POS");
+    const memo = String(options.memo || this.buildQrMemo(this.receiptNo));
 
     this.qrImageUrl = `https://img.vietqr.io/image/${bankId}-${accountNo}-${template}.png?amount=${amount}&addInfo=${encodeURIComponent(
       memo,
@@ -204,7 +205,7 @@ window.posPaymentMethods = {
       return;
     }
 
-    const memo = String(this.receiptNo || this.lastOrderInfo?.sale_code || "POS-TAM");
+    const memo = this.buildQrMemo(this.receiptNo || this.lastOrderInfo?.sale_code || "POS-TAM");
     this.qrModalMode = "split_preview";
     this.qrPreviewAmount = amount;
     this.qrPreviewMemo = memo;
@@ -216,6 +217,7 @@ window.posPaymentMethods = {
     this.qrCheckAttempts = 0;
     this.generateQRCode({ amount, memo });
     this.showQRModal = true;
+    this.armQrCountdown({});
   },
 
   async printCurrentQrCode() {
@@ -417,7 +419,7 @@ window.posPaymentMethods = {
     }
 
     const gateway = (this.wooGateways || []).find((g) => g.id === row?.method) || null;
-    const memo = String(this.receiptNo || this.lastOrderInfo?.sale_code || "POS");
+    const memo = this.buildQrMemo(this.receiptNo || this.lastOrderInfo?.sale_code || "POS");
 
     this.qrModalMode = "payment";
     this.selectedGateway = gateway;
@@ -432,9 +434,16 @@ window.posPaymentMethods = {
     this.qrCheckAttempts = 0;
     this.generateQRCode({ amount, memo });
     this.showQRModal = true;
+    this.armQrCountdown({});
   },
 
   async confirmBankTransfer({ skipVerify = false } = {}) {
+    // Mã QR đã hết hạn 5 phút: chặn ngay, buộc bấm "Tạo mã mới".
+    if (!skipVerify && this.qrIsExpired) {
+      this.showToast("warning", 'Mã QR đã hết hạn. Bấm "Tạo mã mới" để khách quét lại.');
+      return;
+    }
+
     // Đối với phương thức chuyển khoản qua WooCommerce gateway:
     // KHÔNG cho phép đóng QR / mở phiếu thu nếu chưa thực sự nhận được thông báo thanh toán từ server
     // (server-side sẽ được app mobile cập nhật khi có biến động số dư).
@@ -471,6 +480,9 @@ window.posPaymentMethods = {
         const data = JSON.parse(rawText.slice(jsonStart));
 
         if (!data?.success) {
+          if (data?.data?.expired) {
+            this.onQrExpired();
+          }
           this.showToast(
             "error",
             data?.data?.message || "Không thể xác nhận thanh toán.",
@@ -645,6 +657,147 @@ window.posPaymentMethods = {
     if (this.qrPollingInterval) {
       clearInterval(this.qrPollingInterval);
       this.qrPollingInterval = null;
+    }
+  },
+
+  /* ─── Đếm ngược hạn dùng mã QR động (5 phút) ──────────────────────────────
+   *
+   * Mọi màn QR động (bán hàng, đa hình thức thanh toán, xem trước) dùng chung
+   * đồng hồ này. Hết giờ: ẩn ảnh QR, khoá nút "Đã thanh toán", hiện "Tạo mã
+   * mới". Server cũng từ chối đối soát/commit mã đã hết hạn nên quét lại vô ích.
+   */
+  qrCountdownSeconds() {
+    return Number(window.posTailwindConfig?.qrCountdownSeconds || 300);
+  },
+
+  qrEstimatedServerNow() {
+    // Lệch đồng hồ máy bán không ảnh hưởng: neo theo giờ server lúc nhận mã.
+    return this.qrServerNowTs + (Date.now() / 1000 - this.qrClientBaseTs);
+  },
+
+  refreshQrCountdownLabel() {
+    const left = Math.max(0, Math.round(this.qrExpiresAtTs - this.qrEstimatedServerNow()));
+    const m = Math.floor(left / 60);
+    const s = left % 60;
+    this.qrCountdownLabel = m + ":" + String(s).padStart(2, "0");
+    return left;
+  },
+
+  startQrCountdown() {
+    this.stopQrCountdown();
+    if (!(this.qrExpiresAtTs > 0)) return;
+
+    if (this.refreshQrCountdownLabel() <= 0) {
+      this.onQrExpired();
+      return;
+    }
+
+    this.qrCountdownInterval = setInterval(() => {
+      if (this.refreshQrCountdownLabel() <= 0) {
+        this.onQrExpired();
+      }
+    }, 1000);
+  },
+
+  stopQrCountdown() {
+    if (this.qrCountdownInterval) {
+      clearInterval(this.qrCountdownInterval);
+      this.qrCountdownInterval = null;
+    }
+  },
+
+  onQrExpired() {
+    this.stopQrCountdown();
+    this.stopPaymentAutoCheck();
+    this.qrIsExpired = true;
+    this.qrImageUrl = "";
+    this.qrCountdownLabel = "0:00";
+  },
+
+  /**
+   * Khởi động đồng hồ cho mã QR vừa nhận.
+   * @param {object} opts expiresAtTs, serverNowTs (từ server); fallbackSeconds
+   *   dùng khi không có bản ghi payment (màn xem trước).
+   */
+  armQrCountdown(opts = {}) {
+    const fallback = Number(opts.fallbackSeconds || this.qrCountdownSeconds());
+    const nowClient = Date.now() / 1000;
+
+    this.qrServerNowTs = Number(opts.serverNowTs) > 0 ? Number(opts.serverNowTs) : nowClient;
+    this.qrExpiresAtTs =
+      Number(opts.expiresAtTs) > 0 ? Number(opts.expiresAtTs) : this.qrServerNowTs + fallback;
+    this.qrClientBaseTs = nowClient;
+    this.qrIsExpired = false;
+    this.startQrCountdown();
+  },
+
+  /** Nội dung chuyển khoản: <mã phiếu> + " - TT QR cho CT THE GIOI SUA - TGS<shop>". */
+  buildQrMemo(saleCode) {
+    const code = String(saleCode || this.receiptNo || "POS").replace(/Z+$/, "");
+    return code + (window.posTailwindConfig?.qrTransferSuffix || "");
+  },
+
+  /** Nút "Tạo mã mới" khi mã QR đã hết hạn. */
+  async regenerateQrCode() {
+    if (this.isRegeneratingQr) return;
+    this.isRegeneratingQr = true;
+
+    try {
+      // Màn xem trước (không có bản ghi payment ở server): dựng lại URL client.
+      if (!(Number(this.qrOrderId || 0) > 0)) {
+        const amount = Number(
+          this.qrModalMode === "split_preview"
+            ? this.qrPreviewAmount
+            : this.qrGatewayInfo?.amount || this.getTotalWithTax() || 0,
+        ) || 0;
+        const memo =
+          this.qrModalMode === "split_preview"
+            ? this.qrPreviewMemo
+            : this.buildQrMemo(
+                typeof this.getCurrentInvoiceCodeDisplay === "function"
+                  ? this.getCurrentInvoiceCodeDisplay()
+                  : this.receiptNo,
+              );
+        this.generateQRCode({ amount, memo });
+        this.armQrCountdown({});
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_regenerate_payment_qr");
+      formData.append("wc_order_id", this.qrOrderId);
+      formData.append("nonce", window.posTailwindConfig?.nonce || "");
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        { method: "POST", body: formData },
+      );
+      const rawText = await response.text();
+      const jsonStart = rawText.indexOf("{");
+      if (jsonStart < 0) throw new Error("Invalid regenerate response");
+      const data = JSON.parse(rawText.slice(jsonStart));
+
+      if (!data?.success || !data.data?.qr_url) {
+        this.showToast("error", data?.data?.message || "Không tạo được mã QR mới.");
+        return;
+      }
+
+      this.qrImageUrl = data.data.qr_url;
+      this.qrOrderId = data.data.wc_order_id || this.qrOrderId;
+      this.qrCheckAttempts = 0;
+      if (data.data.gateway_info) {
+        this.qrGatewayInfo = data.data.gateway_info;
+      }
+      this.armQrCountdown({
+        expiresAtTs: data.data.qr_expires_at_ts,
+        serverNowTs: data.data.qr_server_now_ts,
+      });
+      this.showToast("success", "Đã tạo mã QR mới, còn hiệu lực 5 phút.");
+    } catch (error) {
+      console.error("Regenerate QR error:", error);
+      this.showToast("error", "Không tạo được mã QR mới.");
+    } finally {
+      this.isRegeneratingQr = false;
     }
   },
 
@@ -2217,6 +2370,7 @@ window.posPaymentMethods = {
 
   closeQRModal() {
     this.stopPaymentAutoCheck();
+    this.stopQrCountdown();
     this.showQRModal = false;
     this.qrImageUrl = "";
     this.qrModalMode = "payment";
@@ -2228,5 +2382,10 @@ window.posPaymentMethods = {
     this.qrCheckAttempts = 0;
     this.selectedGateway = null;
     this.qrGatewayInfo = null;
+    this.qrIsExpired = false;
+    this.isRegeneratingQr = false;
+    this.qrExpiresAtTs = 0;
+    this.qrServerNowTs = 0;
+    this.qrCountdownLabel = "5:00";
   },
 };

@@ -635,6 +635,10 @@ window.posOrderMethods = {
               content: result.data?.sale_code || this.receiptNo || "POS",
             };
             this.showQRModal = true;
+            this.armQrCountdown({
+              expiresAtTs: result.data?.qr_expires_at_ts,
+              serverNowTs: result.data?.qr_server_now_ts,
+            });
           } else {
             this.openSplitGatewayQr(splitQrRow);
           }
@@ -645,10 +649,15 @@ window.posOrderMethods = {
             this.qrSaleLedgerId = result.data?.order_id || 0;
             this.qrCheckAttempts = 0;
             this.qrGatewayInfo = result.data?.gateway_info || null;
+            this.armQrCountdown({
+              expiresAtTs: result.data?.qr_expires_at_ts,
+              serverNowTs: result.data?.qr_server_now_ts,
+            });
           } else {
             this.generateQRCode();
             this.qrSaleLedgerId = 0;
             this.qrGatewayInfo = null;
+            this.armQrCountdown({});
           }
 
           this.showQRModal = true;
