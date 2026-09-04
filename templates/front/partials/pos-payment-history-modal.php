@@ -222,6 +222,17 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
     var qrServerNowTs = 0;
     var qrClientBaseTs = 0;
 
+    /*
+     * "Hình thức" thu thêm phải đi sát với các cổng QR shop đã cấu hình
+     * (ttck_up_<bank_id>, tên hiển thị đúng như menu HÌNH THỨC TT chính) chứ
+     * không phải một mục "Chuyển khoản" chung chung — thu đúng vào đúng số TK
+     * shop đã khai, không phải TK đầu tiên bốc ngẫu nhiên. Chưa cần "Đa HTTT"
+     * ở thu thêm (chỉ thu một khoản một lần).
+     */
+    var gatewaysCache = null;
+    var gatewaysPromise = null;
+    var selectedGatewayId = '';
+
     function config() {
         return window.posCommonConfig || window.posTailwindConfig || {};
     }
@@ -315,6 +326,68 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
             + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
     }
 
+    /** Danh sách cổng QR shop đã cấu hình — cùng nguồn với menu HÌNH THỨC TT chính. */
+    function fetchGateways() {
+        if (gatewaysCache) return Promise.resolve(gatewaysCache);
+        if (gatewaysPromise) return gatewaysPromise;
+
+        var fd = new FormData();
+        fd.append('action', 'tgs_pos_get_payment_gateways');
+        fd.append('nonce', nonce());
+
+        gatewaysPromise = fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                gatewaysCache = (data && data.success && Array.isArray(data.data)) ? data.data : [];
+                return gatewaysCache;
+            })
+            .catch(function () {
+                gatewaysCache = [];
+                return gatewaysCache;
+            })
+            .finally(function () { gatewaysPromise = null; });
+
+        return gatewaysPromise;
+    }
+
+    /** Mệnh giá voucher — khớp TGS_POS_Payment_Method::catalog() và SPLIT_VOUCHER_DENOMS. */
+    var EXTRA_PAYMENT_VOUCHER_DENOMS = { voucher_20k: 20000, voucher_37k: 37000 };
+
+    /**
+     * Nạp lại select "Hình thức" đúng như Đa hình thức thanh toán: Tiền mặt,
+     * Thẻ, TỪNG cổng QR đang bật, rồi các loại voucher (bỏ riêng "Đa HTTT" —
+     * thu thêm chỉ thu một khoản một lần).
+     */
+    function populateMethodSelect(gateways) {
+        var select = el('tgs-payment-history-method');
+        if (!select) return;
+
+        var current = select.value;
+        var html = '<option value="cash">Tiền mặt</option>';
+        html += '<option value="card">Thẻ</option>';
+
+        if (Array.isArray(gateways) && gateways.length > 0) {
+            gateways.forEach(function (gw) {
+                html += '<option value="' + esc(gw.id) + '">' + esc(gw.title || gw.name || 'Chuyển khoản') + '</option>';
+            });
+        } else {
+            // Shop chưa bật cổng QR nào — vẫn cho thu chuyển khoản thủ công (không QR).
+            html += '<option value="bank_transfer">Chuyển khoản</option>';
+        }
+
+        html += '<option value="voucher">Voucher</option>';
+        html += '<option value="voucher_20k">Voucher 20K - TGS Dokma</option>';
+        html += '<option value="voucher_37k">Voucher 37K - TGS Dokma</option>';
+        select.innerHTML = html;
+
+        var hasCurrent = Array.prototype.some.call(select.options, function (opt) {
+            return opt.value === current;
+        });
+        if (hasCurrent) {
+            select.value = current;
+        }
+    }
+
     function render(payload) {
         currentPayload = payload;
 
@@ -382,6 +455,8 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
         body.innerHTML = '<p class="text-center text-gray-500 py-6">Đang tải...</p>';
         modal.classList.remove('hidden');
         modal.classList.add('flex');
+        selectedGatewayId = '';
+        fetchGateways().then(populateMethodSelect);
 
         try {
             var fd = new FormData();
@@ -497,6 +572,9 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
             fd.append('order_id', String(currentPayload.order_id));
             fd.append('amount', String(amount));
             fd.append('request_key', requestKey);
+            if (selectedGatewayId) {
+                fd.append('gateway_id', selectedGatewayId);
+            }
 
             var res = await fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'same-origin' });
             var data = await res.json();
@@ -557,7 +635,10 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
         errorBox.classList.add('hidden');
 
         try {
-            await saveExtraPayment(Number(qrState.amount || 0), 'bank_transfer', qrState);
+            // Gửi đúng khoá đã chọn (cổng QR cụ thể ttck_up_<bank_id>, hoặc
+            // "bank_transfer" chung nếu shop chưa cấu hình cổng nào) — để phiếu
+            // thu lưu đúng "chuẩn" hình thức, không phải nhãn gộp chung chung.
+            await saveExtraPayment(Number(qrState.amount || 0), selectedGatewayId || 'bank_transfer', qrState);
             window.tgsCloseExtraPaymentQr();
         } catch (error) {
             errorBox.textContent = error.message;
@@ -566,6 +647,11 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
             confirmButton.textContent = 'Đã thanh toán';
         }
     };
+
+    /** "Chuyển khoản" cũ (không cổng) hoặc một cổng QR cụ thể đã cấu hình (ttck_up_<bank_id>). */
+    function isQrMethod(value) {
+        return value === 'bank_transfer' || String(value || '').indexOf('ttck_up_') === 0;
+    }
 
     window.tgsSubmitExtraPayment = async function () {
         if (!currentPayload) return;
@@ -579,7 +665,15 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
             return;
         }
 
-        if (method === 'bank_transfer') {
+        // Voucher mệnh giá cố định: số tiền phải là bội số, giống luật ở Đa hình thức thanh toán.
+        var denom = EXTRA_PAYMENT_VOUCHER_DENOMS[method] || 0;
+        if (denom > 0 && amount % denom !== 0) {
+            showHistoryError('Số tiền phải là bội số của ' + fmt(denom) + 'đ.');
+            return;
+        }
+
+        if (isQrMethod(method)) {
+            selectedGatewayId = method.indexOf('ttck_up_') === 0 ? method : '';
             await window.tgsOpenExtraPaymentQr();
             return;
         }
@@ -592,7 +686,9 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
     };
 
     el('tgs-payment-history-method').addEventListener('change', function (event) {
-        if (event.target.value === 'bank_transfer') {
+        var value = event.target.value;
+        if (isQrMethod(value)) {
+            selectedGatewayId = value.indexOf('ttck_up_') === 0 ? value : '';
             window.tgsOpenExtraPaymentQr();
         }
     });
@@ -618,17 +714,35 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
     /*
      * Chọn sẵn đúng hình thức phiếu đang là.
      *
-     * DB chỉ lưu khoá đã gộp ('bank_transfer', 'voucher'), còn ô chọn in khoá
-     * gốc ('transfer', 'voucher_20k'…). Nên dò hai vòng: khoá gốc trước, không
-     * thấy thì dò tới khoá gộp của từng lựa chọn.
+     * Dò theo thứ tự từ chính xác nhất tới chung nhất:
+     *   1. method_source — khoá CHI TIẾT đã lưu (cổng QR cụ thể ttck_up_<bank_id>,
+     *      voucher_20k…), có ở phiếu tạo/sửa sau khi tính năng này ra đời.
+     *   2. ttck_up_<bank_id> dựng từ bank_id đã lưu — phiếu QR tạo TRƯỚC khi có
+     *      method_source vẫn có bank_id, nên vẫn khớp đúng cổng.
+     *   3. method — khoá đã gộp ('bank_transfer', 'voucher'); khớp đúng value
+     *      hoặc khớp data-receipt của lựa chọn đầu tiên cùng nhóm (phiếu quá cũ,
+     *      không còn cách nào biết chính xác cổng nào — chấp nhận đoán).
      */
     function preselectMethod(item) {
         var select = el('tgs-receipt-method-select');
-        var wanted = String((item && item.method) || '').toLowerCase();
+        var candidates = [
+            String((item && item.method_source) || '').toLowerCase(),
+            item && item.bank_id ? ('ttck_up_' + String(item.bank_id).toLowerCase()) : '',
+        ].filter(Boolean);
 
-        for (var i = 0; i < select.options.length; i++) {
-            if (select.options[i].value.toLowerCase() === wanted) {
-                select.selectedIndex = i;
+        for (var c = 0; c < candidates.length; c++) {
+            for (var i = 0; i < select.options.length; i++) {
+                if (select.options[i].value.toLowerCase() === candidates[c]) {
+                    select.selectedIndex = i;
+                    return;
+                }
+            }
+        }
+
+        var wanted = String((item && item.method) || '').toLowerCase();
+        for (var k = 0; k < select.options.length; k++) {
+            if (select.options[k].value.toLowerCase() === wanted) {
+                select.selectedIndex = k;
                 return;
             }
         }

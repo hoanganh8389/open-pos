@@ -59,39 +59,88 @@ class TGS_POS_Ajax_Receipt_Method
      * Danh mục có mấy khoá trùng bản chất ('transfer' và 'bank_transfer' cùng
      * là "Chuyển khoản", ghi xuống DB cùng một khoá) — hiện cả hai thì người
      * dùng phải đoán chọn cái nào, nên gộp lại, giữ khoá gặp trước.
+     *
+     * Riêng NHÓM CHUYỂN KHOẢN không dừng ở nhãn chung "Chuyển khoản"/"QR CODE"
+     * nữa — nhãn chung không nói được tiền vào tài khoản nào. Thay bằng TỪNG
+     * cổng QR shop đã cấu hình thật (đúng danh sách đang hiện ở Đa hình thức
+     * thanh toán, xem gateway_options()): chọn đích danh cổng nào thì phiếu
+     * thu ghi rõ đúng ngân hàng đó (xem update()).
      */
     public static function options()
     {
         if (!class_exists('TGS_POS_Payment_Method')) {
             return [
-                ['key' => 'cash', 'label' => 'Tiền mặt'],
-                ['key' => 'bank_transfer', 'label' => 'Chuyển khoản'],
-                ['key' => 'card', 'label' => 'Thẻ'],
+                ['key' => 'cash', 'label' => 'Tiền mặt', 'receipt' => 'cash'],
+                ['key' => 'bank_transfer', 'label' => 'Chuyển khoản', 'receipt' => 'bank_transfer'],
+                ['key' => 'card', 'label' => 'Thẻ', 'receipt' => 'card'],
             ];
         }
 
+        // Các khoá của danh mục chung chỉ mang nhãn GỘP cho nhóm chuyển khoản —
+        // thay nguyên cụm này (giữ đúng vị trí gặp đầu tiên) bằng danh sách cổng
+        // QR thật, hoặc một lựa chọn chung nếu shop chưa cấu hình cổng nào.
+        $collapsed_transfer_keys = ['transfer', 'bank_transfer', 'qr'];
+        $gateway_rows = self::gateway_options();
+
         $options = [];
         $seen = [];
+        $transfer_slot_used = false;
 
         foreach (TGS_POS_Payment_Method::catalog() as $key => $info) {
-            $label = (string) ($info['label'] ?? $key);
-            $receipt = (string) ($info['receipt'] ?? $key);
-            $dedupe = $receipt . '|' . $label;
+            $rows = [];
 
-            if (isset($seen[$dedupe])) {
+            if (in_array($key, $collapsed_transfer_keys, true)) {
+                if ($transfer_slot_used) {
+                    continue;
+                }
+                $transfer_slot_used = true;
+
+                $rows = !empty($gateway_rows) ? $gateway_rows : [[
+                    'key' => 'bank_transfer',
+                    'label' => (string) ($info['label'] ?? 'Chuyển khoản'),
+                    'receipt' => (string) ($info['receipt'] ?? 'bank_transfer'),
+                ]];
+            } else {
+                $rows = [[
+                    'key' => (string) $key,
+                    'label' => (string) ($info['label'] ?? $key),
+                    'receipt' => (string) ($info['receipt'] ?? $key),
+                ]];
+            }
+
+            foreach ($rows as $row) {
+                $dedupe = $row['receipt'] . '|' . $row['label'];
+                if (isset($seen[$dedupe])) {
+                    continue;
+                }
+                $seen[$dedupe] = true;
+                $options[] = $row;
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * Từng cổng QR shop đã cấu hình — cùng nguồn dữ liệu với menu HÌNH THỨC TT
+     * chính và Đa hình thức thanh toán (TTCK_API::get_banks()).
+     */
+    private static function gateway_options()
+    {
+        if (!class_exists('TTCK_API')) {
+            return [];
+        }
+
+        $options = [];
+        foreach (TTCK_API::get_banks() as $bank) {
+            if (empty($bank['supports_qr'])) {
                 continue;
             }
-            $seen[$dedupe] = true;
 
-            /*
-             * Kèm cả khoá đã gộp: phiếu thu trong DB chỉ lưu khoá gộp
-             * ('bank_transfer'), mà ô chọn lại in khoá 'transfer' — không có
-             * cái này thì mở lên không biết phiếu đang là hình thức nào.
-             */
             $options[] = [
-                'key' => (string) $key,
-                'label' => $label,
-                'receipt' => $receipt,
+                'key' => (string) $bank['id'],
+                'label' => (string) $bank['title'],
+                'receipt' => 'bank_transfer',
             ];
         }
 
@@ -162,12 +211,18 @@ class TGS_POS_Ajax_Receipt_Method
             ?? '');
         $old_label = (string) ($meta['payment_method_label'] ?? '');
 
+        // Đổi đích danh một cổng QR (ttck_up_<bank_id>) thì lấy nguyên thông tin
+        // ngân hàng của cổng đó — "đầy đủ thông tin" như lúc bán/thu thêm qua QR.
+        $gateway_prefix = class_exists('TGS_POS_Payment_Method') ? TGS_POS_Payment_Method::GATEWAY_PREFIX : 'ttck_up_';
+        $is_gateway = strpos($method, $gateway_prefix) === 0;
+        $gateway = ($is_gateway && class_exists('TTCK_API')) ? TTCK_API::get_bank($method) : null;
+
         $stored = class_exists('TGS_POS_Payment_Method')
             ? TGS_POS_Payment_Method::receipt_code($method)
             : $method;
-        $label = class_exists('TGS_POS_Payment_Method')
-            ? TGS_POS_Payment_Method::label($method)
-            : strtoupper($method);
+        $label = $gateway
+            ? (string) $gateway['title']
+            : (class_exists('TGS_POS_Payment_Method') ? TGS_POS_Payment_Method::label($method) : strtoupper($method));
         $group = class_exists('TGS_POS_Payment_Method')
             ? TGS_POS_Payment_Method::group($method)
             : 'cash';
@@ -185,12 +240,19 @@ class TGS_POS_Ajax_Receipt_Method
             $meta['payment_method'] = $stored;
         }
 
-        /*
-         * Đổi sang hình thức KHÔNG phải chuyển khoản thì xoá thông tin ngân
-         * hàng còn sót: bill in ra sẽ vẫn kèm "Ngân hàng / Số TK / Nội dung CK"
-         * của lần quét mã trước, đọc vào tưởng khách đã chuyển khoản.
-         */
-        if ($group !== 'transfer') {
+        if ($gateway) {
+            // Chọn đích danh cổng nào thì ghi rõ ngân hàng đó — đúng thông tin
+            // hiện trên bill lúc bán/thu thêm qua QR, không phải nhãn chung chung.
+            $meta['bank_id'] = (string) $gateway['bank_id'];
+            $meta['bank_name'] = (string) $gateway['name'];
+            $meta['bank_account_number'] = (string) $gateway['account_number'];
+            $meta['bank_account_name'] = (string) $gateway['account_name'];
+        } elseif ($group !== 'transfer') {
+            /*
+             * Đổi sang hình thức KHÔNG phải chuyển khoản thì xoá thông tin ngân
+             * hàng còn sót: bill in ra sẽ vẫn kèm "Ngân hàng / Số TK / Nội dung CK"
+             * của lần quét mã trước, đọc vào tưởng khách đã chuyển khoản.
+             */
             foreach (['bank_id', 'bank_name', 'bank_account_number', 'bank_account_name', 'transfer_content'] as $bank_key) {
                 unset($meta[$bank_key]);
             }

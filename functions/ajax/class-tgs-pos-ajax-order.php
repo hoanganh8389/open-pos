@@ -5019,6 +5019,11 @@ class TGS_POS_Ajax_Order
                 'code' => (string) ($row['local_ledger_code'] ?? ''),
                 'amount' => $amount,
                 'method' => $method,
+                // Khoá CHI TIẾT lúc thu (cổng QR cụ thể, loại voucher cụ thể...) —
+                // "Sửa hình thức" dùng để chọn sẵn đúng dòng, không chỉ đoán theo
+                // nhóm gộp. Không có thì rơi về khoá gộp, giữ hành vi cũ.
+                'method_source' => sanitize_text_field((string) ($meta['receipt_method_source'] ?? $method)),
+                'bank_id' => sanitize_text_field((string) ($meta['bank_id'] ?? '')),
                 'method_label' => sanitize_text_field(
                     $meta['payment_method_label'] ?? self::get_payment_method_label($method)
                 ),
@@ -5163,9 +5168,23 @@ class TGS_POS_Ajax_Order
         $note = sanitize_textarea_field($_POST['note'] ?? '');
         $payment_request_id = intval($_POST['payment_request_id'] ?? 0);
         $request_key = sanitize_key(wp_unslash($_POST['request_key'] ?? ''));
-        $allowed_methods = ['cash', 'bank_transfer', 'card'];
 
-        if (!in_array($method, $allowed_methods, true)) {
+        /*
+         * "Hình thức" ở Thu thêm giờ hiển thị đủ danh mục như Đa hình thức
+         * thanh toán: cash/card, TỪNG cổng QR shop đã cấu hình (ttck_up_<bank_id>,
+         * khớp TGS_POS_Payment_Method::GATEWAY_PREFIX), và các loại voucher.
+         * 'bank_transfer' giữ lại để tương thích ngược (shop chưa cấu hình cổng
+         * QR nào thì Thu thêm vẫn rơi về lựa chọn chung này).
+         */
+        $is_gateway_method = strpos($method, 'ttck_up_') === 0;
+        $voucher_keys = class_exists('TGS_POS_Payment_Method')
+            ? TGS_POS_Payment_Method::keys_in_group(TGS_POS_Payment_Method::GROUP_VOUCHER)
+            : ['voucher'];
+        $allowed_methods = array_merge(['cash', 'bank_transfer', 'card'], $voucher_keys);
+        $method_is_allowed = in_array($method, $allowed_methods, true)
+            || ($is_gateway_method && class_exists('TTCK_API') && TTCK_API::get_bank($method));
+
+        if (!$method_is_allowed) {
             wp_send_json_error(['message' => 'Hình thức thanh toán không hợp lệ.']);
         }
 
@@ -5207,6 +5226,20 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Số tiền thu thêm phải lớn hơn 0.']);
         }
 
+        // Voucher mệnh giá cố định: số tiền phải là bội số, giống luật ở Đa hình thức thanh toán.
+        if (class_exists('TGS_POS_Payment_Method')) {
+            $voucher_denom = TGS_POS_Payment_Method::voucher_denom($method);
+            if ($voucher_denom > 0 && intval(round($amount)) % $voucher_denom !== 0) {
+                wp_send_json_error([
+                    'message' => sprintf(
+                        '%s phải là bội số của %sđ.',
+                        self::get_payment_method_label($method),
+                        number_format($voucher_denom, 0, ',', '.')
+                    ),
+                ]);
+            }
+        }
+
         $debt = $current['debt_total'];
         if ($debt <= 0) {
             wp_send_json_error([
@@ -5227,7 +5260,7 @@ class TGS_POS_Ajax_Order
 
         $qr_payment = null;
         $qr_gateway_info = [];
-        if ($method === 'bank_transfer') {
+        if ($method === 'bank_transfer' || $is_gateway_method) {
             if ($payment_request_id <= 0 || !class_exists('TTCK_API')) {
                 wp_send_json_error(['message' => 'Chưa có yêu cầu QR hợp lệ để xác nhận chuyển khoản.']);
             }
@@ -5243,6 +5276,11 @@ class TGS_POS_Ajax_Order
                 || ($request_key !== '' && (string) ($qr_payload['request_key'] ?? '') !== $request_key)
             ) {
                 wp_send_json_error(['message' => 'QR không khớp hóa đơn hoặc số tiền cần thu. Vui lòng tạo lại QR.']);
+            }
+
+            // Đã chọn đích danh một cổng thì QR phải đúng cổng đó — không nhận nhầm QR của cổng khác.
+            if ($is_gateway_method && ('ttck_up_' . (string) ($qr_payment['bank_id'] ?? '')) !== $method) {
+                wp_send_json_error(['message' => 'QR không khớp cổng chuyển khoản đã chọn. Vui lòng tạo lại QR.']);
             }
 
             // Mã QR quá hạn 5 phút thì không xác nhận thu thêm được nữa.
@@ -5268,8 +5306,18 @@ class TGS_POS_Ajax_Order
             ? TGS_POS_Order_Handler::generate_public_ticket_code('PT')
             : 'PT' . strtoupper(wp_generate_password(6, false, false));
 
+        /*
+         * "Chuẩn" theo đúng quy ước TGS_POS_Payment_Method (xem includes/class-tgs-pos-payment-method.php):
+         * receipt_method LUÔN là khoá đã gộp nhóm (cash/bank_transfer/card/voucher) để quỹ và
+         * báo cáo tổng hợp đọc đúng; receipt_method_source giữ khoá CHI TIẾT vừa chọn (cổng QR cụ
+         * thể ttck_up_<bank_id>, hoặc voucher_20k/voucher_37k) để sau này lọc/báo cáo theo đúng
+         * hình thức cụ thể vẫn tra được — cùng quy ước với "Sửa hình thức" bên dưới.
+         */
         $receipt_meta = [
-            'receipt_method' => $method,
+            'receipt_method' => class_exists('TGS_POS_Payment_Method')
+                ? TGS_POS_Payment_Method::receipt_code($method)
+                : $method,
+            'receipt_method_source' => $method,
             'payment_method_label' => self::get_payment_method_label($method),
             'sale_code' => $current['sale_code'],
             // Cờ này để lịch sử thanh toán phân biệt được khoản thu bổ sung
