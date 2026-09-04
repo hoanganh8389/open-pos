@@ -1148,6 +1148,33 @@ window.posUiMethods = {
     this.navigateCompactQtyEdit(item, 1);
   },
 
+  /**
+   * Enter ở ô SL của bảng giỏ máy bàn = chốt số lượng vừa gõ rồi TRẢ CON TRỎ
+   * VỀ Ô TÌM SẢN PHẨM (id="barcode-search-input") để quét mã mặt hàng kế tiếp.
+   * Không nhảy xuống dòng SL kế như trước — muốn sửa dòng kế thì bấm phím ↑/↓,
+   * hành vi đó vẫn do navigateCompactQtyEdit() đảm nhiệm.
+   *
+   * Sửa số xong là quét mã mới được luôn, cả ca bán không phải rời bàn phím để
+   * đi tìm chuột. Riêng màn chạm bản 2 (dong-gio.php) vẫn dùng
+   * handleCompactQtyEditEnter() nên giữ nguyên hành vi cũ, không đụng vào.
+   */
+  async commitCompactQtyEditToSearch(item, event) {
+    if (event) {
+      event.preventDefault();
+    }
+
+    await this.commitCompactQtyEdit(item);
+
+    // Dọn sạch ô tìm (từ khóa/dropdown cũ) — việc kế tiếp là quét mã mới.
+    if (typeof this.finishAutoAddedSearch === "function") {
+      this.finishAutoAddedSearch();
+    }
+
+    if (typeof this.focusProductSearch === "function") {
+      this.focusProductSearch();
+    }
+  },
+
   async navigateCompactQtyEdit(item, direction = 0, event = null) {
     if (event) {
       event.preventDefault();

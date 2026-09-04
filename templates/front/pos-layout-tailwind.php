@@ -4939,7 +4939,7 @@ if (
                                                     x-model="compactQtyDraft"
                                                     x-on:keydown.arrow-up.prevent="navigateCompactQtyEdit(item, -1, $event)"
                                                     x-on:keydown.arrow-down.prevent="navigateCompactQtyEdit(item, 1, $event)"
-                                                    x-on:keydown.enter.prevent="handleCompactQtyEditEnter(item, $event)"
+                                                    x-on:keydown.enter.prevent="commitCompactQtyEditToSearch(item, $event)"
                                                     x-on:keydown.escape.prevent="cancelCompactQtyEdit()"
                                                     x-on:blur="commitCompactQtyEdit(item)">
                                             </template>
