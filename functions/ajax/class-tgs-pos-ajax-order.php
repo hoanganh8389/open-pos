@@ -858,8 +858,25 @@ class TGS_POS_Ajax_Order
             $extra_rows = array_merge($extra_rows, $leftover_pending);
         }
 
+        /*
+         * MỌI phiếu thu của đơn đối trừ đều gắn hậu tố "(đối trừ)" vào nhãn —
+         * dòng tiền mặt đối trừ lẫn dòng phần chênh (QR/thẻ/voucher...). Nhân
+         * viên xem lịch sử thanh toán hay bill là thấy ngay đơn này khác đơn
+         * bán thường, không phải mở ghi chú mới biết. Không tự sinh khoá
+         * (`method`) mới nào — chỉ đổi CHỮ hiển thị, báo cáo theo method vẫn
+         * gộp đúng nhóm như cũ.
+         */
         foreach ($extra_rows as &$row) {
             $row['note'] = $note;
+            $base_label = trim((string) ($row['label'] ?? ''));
+            if ($base_label === '') {
+                $base_label = self::get_payment_method_label((string) ($row['method'] ?? 'cash'));
+            }
+            // mb_substr(): "(đối trừ)" có ký tự tiếng Việt nhiều byte, substr()
+            // thường cắt theo byte sẽ lệch, dò sai và cộng dồn hậu tố nhiều lần.
+            if (mb_substr($base_label, -9, null, 'UTF-8') !== '(đối trừ)') {
+                $row['label'] = $base_label . ' (đối trừ)';
+            }
         }
         unset($row);
 
