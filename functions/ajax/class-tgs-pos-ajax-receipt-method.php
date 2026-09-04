@@ -313,6 +313,53 @@ class TGS_POS_Ajax_Receipt_Method
             );
         }
 
+        /*
+         * ─── GHI NHẬT KÝ + BẮN ZALO (plugin tgs_audit_log, nếu có) ─────────
+         *
+         * Đúng như ghi chú đầu file: không còn mật khẩu chặn, method_edit_log
+         * trong meta là thứ duy nhất truy vết — giờ có thêm dòng nhật ký
+         * trung tâm + Zalo cho nhóm triển khai biết NGAY khi số báo cáo (quỹ
+         * tiền mặt/chuyển khoản/voucher) bị đổi ở một phiếu đã có sẵn.
+         */
+        if (class_exists('TGS_Audit_Log')) {
+            $shop_blog_id = get_current_blog_id();
+            $shop_code = (string) $wpdb->get_var($wpdb->prepare(
+                "SELECT tgs_site_code FROM {$wpdb->base_prefix}blogs WHERE blog_id = %d",
+                $shop_blog_id
+            ));
+
+            TGS_Audit_Log::record([
+                'channel'      => 'pos_order',
+                'action'       => 'receipt_method_changed',
+                'action_label' => 'Sửa hình thức thanh toán phiếu thu',
+                'severity'     => 'sensitive',
+                'site'         => [
+                    'blog_id' => $shop_blog_id,
+                    'code'    => $shop_code,
+                    'name'    => get_bloginfo('name'),
+                ],
+                'target' => [
+                    'type' => 'phieu_thu',
+                    'id'   => $receipt_id,
+                    'code' => (string) $receipt['local_ledger_code'],
+                    'shop' => $shop_code,
+                ],
+                'summary' => sprintf(
+                    'Đổi hình thức thanh toán phiếu %s: %s → %s',
+                    (string) $receipt['local_ledger_code'],
+                    $old_label !== '' ? $old_label : ($old_source !== '' ? $old_source : '(chưa rõ)'),
+                    $label
+                ),
+                'changes' => [
+                    'payment_method' => [
+                        'before' => $old_label !== '' ? $old_label : $old_source,
+                        'after'  => $label,
+                    ],
+                    'order_id' => (int) ($receipt['local_ledger_parent_id'] ?? 0),
+                ],
+            ]);
+        }
+
         wp_send_json_success([
             'message' => 'Đã đổi hình thức phiếu thu ' . (string) $receipt['local_ledger_code']
                 . ' sang ' . $label . '.',
