@@ -175,7 +175,7 @@ tgs_pos_layout_header($config['title'], $report_type);
     'orderDetails' => !empty($config['order_details']),
     'blogId' => get_current_blog_id(),
     'store' => [
-        'name' => get_bloginfo('name'),
+        'name' => (trim((string) get_option('tgs_shop_name', '')) !== '') ? get_option('tgs_shop_name') : get_bloginfo('name'),
         'logo' => get_option('tgs_shop_logo', ''),
         'defaultLogo' => TMDPOS_PLUGIN_URL . 'assets/images/logo.webp',
         'phone' => get_option('tgs_shop_phone', '1900636605'),

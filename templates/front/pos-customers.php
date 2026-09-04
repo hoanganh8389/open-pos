@@ -211,7 +211,7 @@ let currentCustomer = null;
     let customerReturnSaleLedgerId = 0;
     const customerOrderDetailCache = {};
     const customerOrderStoreConfig = <?php echo wp_json_encode([
-        'name' => get_bloginfo('name'),
+        'name' => (trim((string) get_option('tgs_shop_name', '')) !== '') ? get_option('tgs_shop_name') : get_bloginfo('name'),
         'logo' => get_option('tgs_shop_logo', ''),
         'defaultLogo' => TMDPOS_PLUGIN_URL . 'assets/images/logo.webp',
         'phone' => get_option('tgs_shop_phone', '1900636605'),

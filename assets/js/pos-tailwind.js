@@ -783,6 +783,8 @@ function initPosApp() {
     confirmModalTitle: "",
     confirmModalMessage: "",
     confirmModalCallback: null,
+    confirmModalCancelCallback: null,
+    confirmModalNoButtons: false,
     showSessionExpiredModal: false,
     /*
      * Bản dự phòng chỉ cần ĐÚNG hình dạng tối thiểu.

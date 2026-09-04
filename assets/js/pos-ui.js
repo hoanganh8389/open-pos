@@ -376,10 +376,12 @@ window.posUiMethods = {
 
   // === CONFIRM MODAL ===
 
-  showConfirm(title, message, callback) {
+  showConfirm(title, message, callback, cancelCallback) {
     this.confirmModalTitle = title;
     this.confirmModalMessage = message;
     this.confirmModalCallback = callback;
+    this.confirmModalCancelCallback = cancelCallback || null;
+    this.confirmModalNoButtons = false;
     this.showConfirmModal = true;
 
     // Đưa focus sẵn vào nút "Xác nhận": NVBH bấm Enter là chốt, không phải
@@ -391,6 +393,31 @@ window.posUiMethods = {
         button.focus();
       }
     });
+  },
+
+  /**
+   * Thông báo sau khi lưu Cài đặt (trang Cài đặt chạy trong iframe báo về).
+   *
+   * Dùng CHUNG modal xác nhận của POS nhưng KHÔNG có nút bấm: chỉ hiện thông
+   * báo ở giữa màn hình, chờ ~2.5 giây cho đủ thời gian đọc rồi TỰ TẢI LẠI để
+   * tên/sđt/giờ mới được áp dụng. Giỏ hàng được pos-persistence.js khôi phục
+   * sau khi reload nên không mất.
+   */
+  handleSettingsSaved() {
+    this.showConfirm(
+      "Đã lưu cấu hình",
+      "Thông tin đã được lưu thành công. Trang sẽ được tải lại ngay để áp dụng thông tin mới.",
+      null,
+      null,
+    );
+
+    // Không cần người dùng bấm gì — chỉ đọc thông báo rồi đợi tự tải lại.
+    this.confirmModalNoButtons = true;
+
+    clearTimeout(this._settingsSavedReloadTimer);
+    this._settingsSavedReloadTimer = setTimeout(() => {
+      window.location.reload();
+    }, 2600);
   },
 
   /**
@@ -407,6 +434,8 @@ window.posUiMethods = {
 
     this.showConfirmModal = false;
     this.confirmModalCallback = null;
+    this.confirmModalCancelCallback = null;
+    this.confirmModalNoButtons = false;
 
     if (typeof callback === "function") {
       callback();
@@ -414,8 +443,16 @@ window.posUiMethods = {
   },
 
   cancelConfirm() {
+    const cancelCallback = this.confirmModalCancelCallback;
+
     this.showConfirmModal = false;
     this.confirmModalCallback = null;
+    this.confirmModalCancelCallback = null;
+    this.confirmModalNoButtons = false;
+
+    if (typeof cancelCallback === "function") {
+      cancelCallback();
+    }
   },
 
   showSessionExpiredDialog(message) {

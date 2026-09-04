@@ -67,6 +67,14 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                  * không bao giờ hiện, và không có lỗi nào báo.
                                  */
                                 'touch_mode' => 'settings',
+                                /*
+                                 * "Cài đặt" (trang pos-settings.php — màu chủ đạo,
+                                 * quét camera, thông tin hóa đơn, danh mục hiển thị…)
+                                 * nằm trong sidebar nhưng trước đây không khai ở đây
+                                 * nên bị bộ lọc bỏ im lặng khỏi menu gọn. Mở trong
+                                 * hộp thoại như mọi trang con khác của "Thiết lập".
+                                 */
+                                'settings' => 'settings',
                             ];
                             /*
                              * Đẩy thẳng ra thanh trên cùng, không nằm trong menu con.

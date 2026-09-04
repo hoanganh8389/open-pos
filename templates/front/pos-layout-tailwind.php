@@ -30,7 +30,12 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 $current_user = wp_get_current_user();
 
 // Store info (lấy từ WordPress hoặc TGS settings)
+// Tên cửa hàng: ưu tiên "Tên cửa hàng" khai ở Cài đặt → còn trống mới dùng blogname.
 $store_name = get_bloginfo('name');
+$store_name_setting = trim((string) get_option('tgs_shop_name', ''));
+if ($store_name_setting !== '') {
+    $store_name = $store_name_setting;
+}
 $store_address = get_option('tgs_shop_address', get_bloginfo('description'));
 $store_phone = get_option('tgs_shop_phone', '1900636605');
 $store_website = get_option('tgs_shop_website', 'www.thegioisua.com');
@@ -4218,7 +4223,8 @@ if (
         echo 'mobileFlowInit();';
     }
 ?>" x-on:tgs-pos-sell-next.window="applySellNextCustomer($event.detail)"
-    x-on:tgs-pos-exchange-start.window="startPendingExchangeReturn($event.detail)">
+    x-on:tgs-pos-exchange-start.window="startPendingExchangeReturn($event.detail)"
+    x-on:tgs-pos-settings-saved.window="handleSettingsSaved()">
 
     <?php
     /*
@@ -7193,18 +7199,13 @@ if (
                     ?>
                 </div>
 
-                <!-- In hóa đơn là thao tác chính; ghi chú giữ kích thước nhỏ gọn. -->
+                <!-- Sau khi đóng màn preview thuế, hệ thống tự in bill. Nút này
+                     là lối in tay dự phòng khi lần tự in chưa chạy được (vd popup
+                     bị chặn) nên ghi "In lại". -->
                 <div class="flex w-full gap-2">
                     <button x-on:click="printReceipt()"
                         class="flex-1 min-w-0 py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl text-sm font-medium">
-                        In hóa đơn
-                    </button>
-                    <!-- Đang tắt tự động in nên phải có đường thoát rõ ràng: đóng bill
-                         mà KHÔNG in. Đơn đã lưu xong rồi, muốn in thì vào Đơn hàng
-                         bấm "In lại" bất cứ lúc nào. -->
-                    <button type="button" x-on:click="closeReceiptModalAndMaybeCloseTab()"
-                        class="w-32 flex-none py-3 border border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400">
-                        Để in sau
+                        In lại hóa đơn
                     </button>
                     <button type="button" x-on:click="openOrderNoteEditor()"
                         class="w-32 flex-none py-3 border border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400 flex items-center justify-center gap-2">
@@ -9669,7 +9670,14 @@ if (
             <p class="text-sm text-gray-500 mb-6" x-text="confirmModalMessage">Bạn có chắc chắn muốn thực hiện hành
                 động
                 này?</p>
-            <div class="flex gap-3">
+            <!-- Chế độ thông báo tự tải lại (vd: sau khi lưu Cài đặt): không có
+                 nút nào, chỉ đợi vài giây để đọc rồi tự reload (xem handleSettingsSaved). -->
+            <div x-show="confirmModalNoButtons" x-cloak
+                class="flex items-center justify-center gap-2 mb-2 text-sm text-gray-500">
+                <div class="spinner"></div>
+                <span>Đang tải lại trang...</span>
+            </div>
+            <div class="flex gap-3" x-show="!confirmModalNoButtons">
                 <button x-on:click="cancelConfirm()"
                     class="flex-1 py-3 h-12 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy
                     (Esc)</button>
@@ -11461,6 +11469,20 @@ if (
                 if (!event.data || event.data.type !== 'tgs_pos_close_page_modal') return;
                 if (modal.style.display !== 'none') closeModal();
             });
+
+            /*
+             * Trang Cài đặt (chạy trong iframe) lưu xong sẽ bắn sự kiện này.
+             * Đóng hộp thoại Cài đặt rồi nhờ Alpine mở modal XÁC NHẬN chung của
+             * POS thông báo "đã lưu" — bấm Xác nhận hay Hủy đều tải lại màn POS
+             * để tên cửa hàng / số điện thoại / giờ mở áp dụng ngay.
+             */
+            window.addEventListener('message', function(event) {
+                if (event.origin !== window.location.origin) return;
+                if (!event.data || event.data.type !== 'tgs_pos_settings_saved') return;
+                closeModal();
+                window.dispatchEvent(new CustomEvent('tgs-pos-settings-saved'));
+            });
+
 
             iframe.addEventListener('load', function() {
                 loading.style.display = 'none';
