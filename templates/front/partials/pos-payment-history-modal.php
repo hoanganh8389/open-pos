@@ -417,6 +417,9 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
                     + '<div class="text-xs text-gray-500 font-mono">' + esc(item.code) + '</div>'
                     + '<div class="text-xs text-gray-400">' + esc(fmtTime(item.created_at))
                     + (item.cashier_name ? ' · ' + esc(item.cashier_name) : '') + '</div>'
+                    // Ghi chú phiếu thu (vd "Phiếu thu đối trừ cho phiếu hoàn ...") —
+                    // chỉ hiện khi có, không để dòng trống chen vào mọi phiếu.
+                    + (item.note ? '<div class="text-xs text-gray-500 italic mt-0.5">' + esc(item.note) + '</div>' : '')
                     + '</div>'
                     + '<div class="flex-shrink-0 text-right">'
                     + '<div class="text-sm font-bold text-emerald-700">' + fmt(item.amount) + 'đ</div>'
