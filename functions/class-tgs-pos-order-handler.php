@@ -1206,6 +1206,16 @@ class TGS_POS_Order_Handler
             $unit = sanitize_text_field($product['unit'] ?? '');
             $lot_barcodes = $product['lot_barcodes'] ?? [];
             $is_gift = !empty($product['is_gift']);
+            /*
+             * Quà "chờ kế toán duyệt" (pos-gift-approval.js) KHÔNG có khái
+             * niệm "dòng cha" — nhân viên chọn một mã bất kỳ làm quà, không
+             * gắn với việc đang mua đúng sản phẩm nào. Nên KHÔNG áp được luật
+             * "quà đi kèm mã dưới 24 tháng" theo kiểu suy theo CHÍNH SKU của
+             * quà (không có gì để suy "đi kèm" ai) — chỉ áp khi đơn THẬT SỰ
+             * có hàng chính (đã thu tiền) thuộc nhóm dưới 24 tháng, xem
+             * $has_under24_main bên dưới, TRƯỜNG HỢP ĐÓ VẪN KHOÁ NHƯ CŨ.
+             */
+            $is_manual_gift_pending = !empty($product['is_manual_gift_pending']);
 
             if ($product_id <= 0 || $quantity <= 0) {
                 continue;
@@ -1444,9 +1454,18 @@ class TGS_POS_Order_Handler
                  * Trình duyệt gửi cờ gì thì tôn trọng, NHƯNG quà của sữa dưới
                  * 24 tháng thì luôn bị đánh dấu — đây là luật thuế, không phải
                  * lựa chọn ngoài quầy.
+                 *
+                 * "Quà của sữa dưới 24 tháng" = quà đi kèm một hàng ĐANG MUA
+                 * thuộc nhóm đó ($has_under24_main — hàng chính có thu tiền
+                 * trong CHÍNH đơn này). KHÔNG suy diễn qua mã của chính món
+                 * quà (isset($under24_lookup[$sku])) khi đây là quà "chờ kế
+                 * toán duyệt": không có dòng cha để biết "đi kèm" hàng nào,
+                 * suy theo mã quà là suy khống. $has_under24_main vẫn khoá
+                 * bình thường — đó mới là trường hợp luật thật sự áp dụng.
                  */
                 'local_ledger_item_is_under24_promo_danger' => ($is_gift
-                    && ($has_under24_main || isset($under24_lookup[$sku])))
+                    && ($has_under24_main
+                        || (!$is_manual_gift_pending && isset($under24_lookup[$sku]))))
                         ? 1
                         : intval($product['is_under24_promo_danger'] ?? 0),
                 'local_ledger_item_note' => sanitize_textarea_field($product['note'] ?? ''),

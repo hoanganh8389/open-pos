@@ -906,6 +906,11 @@ window.posOrderMethods = {
            * qua cờ này — vẫn khoá cứng như cũ, không bị ảnh hưởng.
            */
           is_under24_promo_danger: item.gift_type && !item.manualPromotionGift && !item.tgsPosGiftPending ? 1 : 0,
+          // Server đọc cờ này để KHÔNG suy diễn "quà dưới 24 tháng" qua CHÍNH
+          // mã của quà (không có dòng cha để biết "đi kèm" hàng nào) — vẫn
+          // khoá bình thường nếu đơn có hàng chính thật sự dưới 24 tháng.
+          // Xem class-tgs-pos-order-handler.php.
+          is_manual_gift_pending: item.tgsPosGiftPending ? 1 : 0,
           sku: item.sku || "",
           unit: item.unit || item.baseSaleUnit || "",
           unit_quantity: saleQty,
