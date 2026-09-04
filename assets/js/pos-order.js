@@ -2156,6 +2156,27 @@ window.posOrderMethods = {
     const coTien = (rows) => rows.filter((row) => Number(row?.amount || 0) > 0);
 
     const payment = this.lastOrderPayment;
+    const info = this.lastOrderInfo;
+
+    /*
+     * Đơn ĐỐI TRỪ: splitPayments phía client chỉ là hình thức của PHẦN CHÊNH
+     * nhân viên gõ (không biết gì về dòng đối trừ tiền mặt — dòng đó server
+     * tự chèn ở commit_pos_sale()). Ưu tiên bảng splitPayments ở nhánh dưới
+     * thì bill vừa in xong THIẾU hẳn dòng đối trừ, dù mở lại từ Đơn hàng thì
+     * đủ (đọc thẳng payment_receipts của server). Đơn đối trừ luôn phải đọc
+     * payment_receipts — nguồn DUY NHẤT có đủ mọi dòng đã thực sự ghi sổ.
+     */
+    if (info?.exchange_return_code) {
+      const rows = coTien(Array.isArray(info?.payment_receipts) ? info.payment_receipts : []);
+      if (rows.length > 0) {
+        return rows.map((pr) => ({
+          method: pr.method || "",
+          label: pr.label || this.getPaymentMethodText(pr.method),
+          amount: pr.amount || 0,
+        }));
+      }
+    }
+
     if (payment?.isSplitPayment && Array.isArray(payment.splitPayments) && payment.splitPayments.length > 0) {
       const rows = coTien(payment.splitPayments);
       if (rows.length > 0) {
@@ -2167,7 +2188,6 @@ window.posOrderMethods = {
       }
     }
     // Check lastOrderInfo for payment_receipts from server
-    const info = this.lastOrderInfo;
     if (info?.payment_receipts && Array.isArray(info.payment_receipts) && info.payment_receipts.length > 0) {
       const rows = coTien(info.payment_receipts);
       if (rows.length > 0) {
