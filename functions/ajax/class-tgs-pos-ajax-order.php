@@ -4904,8 +4904,11 @@ class TGS_POS_Ajax_Order
         }
 
         $order_by = self::get_list_order_sql_order_by($filters['sort'] ?? 'newest');
+        $advance_meta_select = self::ledger_has_advance_meta_column()
+            ? 'l.local_ledger_advance_meta, '
+            : '';
         $sql = "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, l.local_ledger_total_amount, l.created_at, l.updated_at,
-                       l.local_ledger_note, l.local_ledger_parent_id, l.user_id,
+                       l.local_ledger_note, l.local_ledger_parent_id, l.user_id, {$advance_meta_select}
                        p.local_ledger_person_name, p.local_ledger_person_phone, p.user_wp_id,
                        customer_user.user_login AS customer_user_login,
                        cashier_user.display_name AS cashier_display_name,
@@ -4948,9 +4951,12 @@ class TGS_POS_Ajax_Order
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
         $id_placeholders = implode(', ', array_fill(0, count($order_ids), '%d'));
         $item_ledger_id_expression = self::get_list_order_item_ledger_id_expression('l', $ledger_table, $item_table_li);
+        $advance_meta_select = self::ledger_has_advance_meta_column()
+            ? 'l.local_ledger_advance_meta, '
+            : '';
 
         $sql = "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, l.local_ledger_total_amount, l.created_at, l.updated_at,
-                       l.local_ledger_note, l.local_ledger_parent_id, l.user_id,
+                       l.local_ledger_note, l.local_ledger_parent_id, l.user_id, {$advance_meta_select}
                        p.local_ledger_person_name, p.local_ledger_person_phone, p.user_wp_id,
                        customer_user.user_login AS customer_user_login,
                        cashier_user.display_name AS cashier_display_name,
@@ -5634,6 +5640,32 @@ class TGS_POS_Ajax_Order
         ]);
     }
 
+    /**
+     * Cột JSON local_ledger_advance_meta có tồn tại không.
+     *
+     * Một số site chưa chạy migration bổ sung cột nên không được SELECT thẳng
+     * cột này trong truy vấn — chọn thiếu thì nguyên màn Đơn hàng gãy "unknown
+     * column". TGS_POS_Sale_Source::save_to_ledger() cũng tự soi cột trước khi
+     * ghi vì cùng lý do. Kết quả nhớ trong static để mỗi request chỉ hỏi một lần.
+     */
+    private static function ledger_has_advance_meta_column()
+    {
+        static $has_advance_meta = null;
+        if ($has_advance_meta !== null) {
+            return $has_advance_meta;
+        }
+
+        global $wpdb;
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM {$ledger_table} LIKE %s",
+            'local_ledger_advance_meta'
+        ));
+
+        $has_advance_meta = ($column === 'local_ledger_advance_meta');
+        return $has_advance_meta;
+    }
+
     private static function format_list_order_row($row, $status_map, $receipt_payment_snapshots = [])
     {
         $order_id = intval($row['local_ledger_id'] ?? 0);
@@ -5643,6 +5675,10 @@ class TGS_POS_Ajax_Order
         $points_used = 0;
         $loyalty_points_earned = 0;
         $delivery_method = 'Tại chỗ';
+        // Nguồn bán nằm trong cột JSON local_ledger_advance_meta (khoá pos_sale_source).
+        $sale_source = class_exists('TGS_POS_Sale_Source')
+            ? TGS_POS_Sale_Source::read_from_meta($row['local_ledger_advance_meta'] ?? '')
+            : '';
         $payment_method = 'cash';
         $payment_method_label = self::get_payment_method_label($payment_method);
         $payment_receipts = [];
@@ -5804,6 +5840,7 @@ class TGS_POS_Ajax_Order
             'cashier_name' => $cashier_name,
             'order_note' => $order_note,
             'delivery_method' => $delivery_method,
+            'sale_source' => $sale_source,
             'payment_method' => $payment_method,
             'payment_method_label' => $payment_method_label,
             'payment_display_text' => $payment_display_text,

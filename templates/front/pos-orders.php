@@ -84,6 +84,10 @@ tgs_pos_layout_header('POS Orders', 'orders');
                             title="Còn nợ">Nợ</th>
                         <th class="py-2 px-2 text-right" data-grid-width="62">Số món</th>
                         <th class="py-2 px-2" data-grid-width="140">Ngày tạo</th>
+                        <!-- Nguồn bán — đối chiếu với phần mềm cũ (khoá pos_sale_source
+                             trong JSON local_ledger_advance_meta). Đặt độ rộng cố định
+                             để phần dư vẫn dồn cho Ghi chú như cũ. -->
+                        <th class="py-2 px-2" data-grid-width="112">Nguồn bán</th>
                         <!-- Cột dính "Bán tiếp" nằm ĐÈ lên mép phải bảng, mà Ghi chú
                              là cột ngay sát nó. Để mặc thì phần chữ cuối luôn bị che.
                              Không khai cố định: cột này nhận hết phần dư sau khi các
@@ -118,6 +122,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
                                 placeholder="Lọc số món"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="created" class="column-filter"
                                 placeholder="Lọc ngày"></th>
+                        <!-- Nguồn bán chưa có bộ lọc — giữ ô trống để khớp hàng tiêu đề. -->
+                        <th class="py-2 px-2"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="note" class="column-filter"
                                 placeholder="Lọc ghi chú"></th>
                         <!-- Ô trống cho cột "Bán tiếp" — phải nằm SAU ô lọc ghi chú để
@@ -127,7 +133,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 </thead>
                 <tbody id="order-table-body">
                     <tr id="order-empty-row">
-                        <td colspan="12" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td>
+                        <td colspan="13" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td>
                     </tr>
                 </tbody>
                 <tfoot id="orders-table-footer" class="sticky bottom-0 z-20 border-t-2 border-gray-200 bg-gray-50">
@@ -138,7 +144,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
                         <td class="py-2 px-2 text-right orders-foot-money" id="orders-footer-paid">0đ</td>
                         <td class="py-2 px-2 text-right orders-col-debt" id="orders-footer-debt">0đ</td>
                         <td class="py-2 px-2 text-right orders-foot-count" id="orders-footer-items">0</td>
-                        <td colspan="2" class="py-2 px-2"></td>
+                        <!-- colspan=3: Ngày tạo + Nguồn bán + Ghi chú -->
+                        <td colspan="3" class="py-2 px-2"></td>
                         <!-- Ô chân trang cho cột dính. Thiếu ô này thì hàng tổng ngắn
                              hơn hàng dữ liệu một cột, và cột dính mất nền ở chân bảng. -->
                         <td class="py-2 px-2 js-sell-next-col orders-col-sticky" hidden></td>
@@ -963,7 +970,7 @@ function renderOrdersTable() {
     if (isOrdersLoading) {
         tbody.innerHTML = `
                 <tr id="order-loading">
-                    <td colspan="12" class="py-8">
+                    <td colspan="13" class="py-8">
                         <div class="flex items-center justify-center gap-2 text-gray-500 text-sm">
                             <div class="spinner"></div>
                             <span>Đang tải...</span>
@@ -977,7 +984,7 @@ function renderOrdersTable() {
 
     if (!filteredOrders.length) {
         tbody.innerHTML =
-            '<tr id="order-empty-row"><td colspan="12" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td></tr>';
+            '<tr id="order-empty-row"><td colspan="13" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td></tr>';
         updateOrdersFooter();
         return;
     }
@@ -998,6 +1005,7 @@ function renderOrdersTable() {
                     <td class="py-1 px-1 text-right orders-col-debt ${renderDebtClass(order)}">${renderDebtText(order)}</td>
                     <td class="py-1 px-1 text-right">${formatNumber(order.item_count || 0)}</td>
                     <td class="py-1 px-1">${escapeHtml(formatDateTime(order.created_at))}</td>
+                    <td class="py-1 px-1">${escapeHtml(order.sale_source || '-')}</td>
                     <td class="py-1 px-1 orders-col-note">
                         <div class="flex items-center gap-2 min-w-0">
                             <button

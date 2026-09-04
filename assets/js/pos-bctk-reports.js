@@ -377,6 +377,18 @@
         }));
     });
     if (config.orderDetails) {
+        /*
+         * "Hoàn hàng (không đổi trả)" ẨN ở màn này (và mọi màn có bill) —
+         * xem pos-order-detail-modal.php: nút này đã `hidden` sẵn trong
+         * markup dùng chung, ở đây chỉ nói rõ lại cho khỏi hiểu nhầm là quên.
+         *
+         * "Hoàn hàng kết hợp đổi trả" thì NGƯỢC LẠI — vẫn hoạt động ở màn
+         * báo cáo này như màn Đơn hàng, không ẩn. Đừng set `hidden = true`
+         * cho nút offset ở đây; khối bên dưới tự unhide + nối sự kiện.
+         */
+        var reportReturnButton = document.getElementById('detail-return-btn');
+        if (reportReturnButton) reportReturnButton.hidden = true;
+
         body.addEventListener('click', function (event) {
             var row = event.target.closest('tr[data-order-id]');
             if (!row || !body.contains(row)) return;
@@ -402,17 +414,18 @@
             });
         }
         document.getElementById('detail-note-btn').addEventListener('click', openOrderNote);
+        // Nút vẫn giữ code (ẩn ở markup) — xem chú thích reportReturnButton ở trên.
         document.getElementById('detail-return-btn').addEventListener('click', function () {
             openReturnFromDetail();
         });
 
         /*
-         * "Hoàn hàng (không đổi trả)" đang ẨN theo yêu cầu — chỉ còn "Hoàn hàng
-         * kết hợp đổi trả" hiện ra ở màn có bill. Trước đây nút này chỉ hiện khi
-         * trang mở TRONG khung POS (window.parent !== window): trang Báo cáo bán
-         * hàng / Tổng hợp bán hàng luôn được mở qua khung đó (xem openModal() ở
-         * pos-layout-tailwind.php), nên hiện thẳng, không cần dò lại điều kiện
-         * này nữa — dò sai một trang là bill nào cũng thiếu mất nút hoàn.
+         * "Hoàn hàng kết hợp đổi trả" hiện & hoạt động ở màn báo cáo này,
+         * giống hệt màn Đơn hàng. Trước đây nút này chỉ hiện khi trang mở
+         * TRONG khung POS (window.parent !== window); trang Báo cáo bán
+         * hàng / Tổng hợp bán hàng luôn được mở qua khung đó (xem openModal()
+         * ở pos-layout-tailwind.php), nên hiện thẳng, không cần dò lại điều
+         * kiện này nữa — dò sai một trang là bill nào cũng thiếu mất nút hoàn.
          */
         var offsetButton = document.getElementById('detail-offset-return-btn');
         if (offsetButton) {

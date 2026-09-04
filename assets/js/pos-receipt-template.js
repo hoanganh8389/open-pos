@@ -656,9 +656,8 @@ window.TGSReceiptTemplate = {
 
         <div class="r-div"></div>
 
-        <!-- Chân bill: câu chữ do shop cung cấp, cố định nguyên văn.
-             Số hotline và địa chỉ web ở đây gõ cứng theo đúng cách shop muốn
-             hiển thị, không lấy từ cấu hình. -->
+        <!-- Chân bill: SĐT hotline và web đặt hàng lấy từ Cài đặt POS (storePhone/
+             storeWebsite); shop chưa cấu hình thì lùi về defaultHotline/defaultWebsite. -->
         <div class="r-foot">
           <div class="r-foot-group">
             <div>Giá trên đã bao gồm thuế GTGT</div>
@@ -671,8 +670,8 @@ window.TGSReceiptTemplate = {
           </div>
 
           <div class="r-foot-group">
-            <div>Hotline: ${this.defaultHotline}</div>
-            <div>Đặt hàng trực tuyến: ${this.defaultWebsite}</div>
+            <div>Hotline: ${this.hasDisplayValue(storePhone) ? storePhone : this.defaultHotline}</div>
+            <div>Đặt hàng trực tuyến: ${this.hasDisplayValue(storeWebsite) ? storeWebsite : this.defaultWebsite}</div>
           </div>
         </div>
       </div>
