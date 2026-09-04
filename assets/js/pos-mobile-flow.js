@@ -1322,6 +1322,15 @@ window.posMobileFlowMethods = {
    * theo số liệu cũ.
    */
   async mobileOpenPromotions() {
+    // Giỏ đã khoá vì quà tặng ngoài (chờ/đã duyệt/bị từ chối) — luồng PC chặn
+    // ở openCompactPromotionModal(), nhưng luồng màn chạm KHÔNG đi qua hàm đó
+    // (viết lại riêng, mở "màn" thay vì hộp thoại) nên phải chặn lại ở đây.
+    if (typeof this.isGiftApprovalLocked === "function" && this.isGiftApprovalLocked()) {
+      if (typeof this.showToast === "function") {
+        this.showToast("warning", "Hoá đơn đã chốt gửi kế toán duyệt — không sửa khuyến mãi được nữa.");
+      }
+      return;
+    }
     if (typeof this.ensureCartReady === "function") {
       const ready = await this.ensureCartReady({
         silent: true,

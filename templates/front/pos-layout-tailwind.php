@@ -4948,8 +4948,12 @@ if (
                                  Ẩn hẳn khi tab đã khoá (pending/approved/rejected): không
                                  còn thêm được nữa, đúng "khoá cứng, chỉ Thanh toán hoặc
                                  đóng tab". -->
+                            <!-- Ẩn hẳn ở phiếu đối trừ hoàn hàng — hai luồng lẫn vào nhau
+                                 (quà tặng chờ duyệt + đối trừ đổi trả) chỉ gây rối, không
+                                 nghiệp vụ nào cần cả hai cùng lúc trên cùng một hoá đơn. -->
                             <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--light"
-                                x-show="!isGiftApprovalLocked()" x-on:click="openGiftApprovalModal()"
+                                x-show="!isGiftApprovalLocked() && !hasPendingExchangeReturn()"
+                                x-on:click="openGiftApprovalModal()"
                                 title="Thêm một dòng quà tặng ngoài, ngoài chương trình khuyến mãi — cần kế toán duyệt trước khi thanh toán">
                                 <i class="bx bx-gift"></i> Thêm quà chờ kế toán duyệt
                             </button>

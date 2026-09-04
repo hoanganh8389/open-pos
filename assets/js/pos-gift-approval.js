@@ -100,6 +100,15 @@ window.posGiftApprovalMethods = {
       }
       return;
     }
+    // Đang ở phiếu đối trừ hoàn hàng — hai luồng lẫn vào nhau chỉ gây rối,
+    // chặn ở đây để bịt luôn đường gọi từ luồng bán màn chạm (mobile flow),
+    // không chỉ mỗi nút desktop đã ẩn ở template.
+    if (typeof this.hasPendingExchangeReturn === "function" && this.hasPendingExchangeReturn()) {
+      if (typeof this.showToast === "function") {
+        this.showToast("warning", "Hoá đơn đang đối trừ hoàn hàng — không thêm quà tặng ngoài ở đây được.");
+      }
+      return;
+    }
     this.giftApprovalSearch = "";
     this.giftApprovalResults = [];
     this.showGiftApprovalModal = true;
@@ -244,12 +253,50 @@ window.posGiftApprovalMethods = {
       return;
     }
 
+    /*
+     * ─── ẢNH CHỤP GIỎ HÀNG CHO MODAL KẾ TOÁN XEM — ĐỦ CK, THÀNH TIỀN, TỔNG ──
+     *
+     * `tab.cart` chỉ có dữ liệu THÔ (đơn giá, SL...). CK/thành tiền từng dòng
+     * là số ĐÃ TÍNH ở bảng giỏ hàng (khuyến mãi, CK HTSoft...), không nằm sẵn
+     * trên object dòng hàng — dùng ĐÚNG các hàm bảng đang gọi để hiện số
+     * (getCompactCartRows/getCompactCartDiscountValue/…) thì số trong modal
+     * duyệt LUÔN khớp tuyệt đối với số nhân viên đang thấy trên máy, không tự
+     * tính lại theo công thức riêng (dễ lệch làm tròn/khuyến mãi).
+     */
+    const rows = (typeof this.getCompactCartRows === "function" ? this.getCompactCartRows() : tab.cart || []).map(
+      (item) => ({
+        sku: item.sku || "",
+        name: item.name || "",
+        unit: item.selectedSaleUnit || item.baseSaleUnit || item.unit || "",
+        qty: Number(
+          (typeof this.getDisplayQtyByUnit === "function" ? this.getDisplayQtyByUnit(item) : item.qty) || 0
+        ),
+        price: Number(item.price || 0),
+        discount: Number(
+          (typeof this.getCompactCartDiscountValue === "function" ? this.getCompactCartDiscountValue(item) : 0) || 0
+        ),
+        lineTotal: Number(
+          (typeof this.getCompactCartLineTotal === "function" ? this.getCompactCartLineTotal(item) : 0) || 0
+        ),
+        note: item.note || "",
+        isGift: !!item.is_gift,
+        tgsPosGiftPending: !!item.tgsPosGiftPending,
+      })
+    );
+    const totals = {
+      subtotal: Number(typeof this.getTotalPrice === "function" ? this.getTotalPrice() || 0 : 0),
+      discount: Number(typeof this.getCombinedDiscountTotal === "function" ? this.getCombinedDiscountTotal() || 0 : 0),
+      grandTotal: Number(typeof this.getTotalWithTax === "function" ? this.getTotalWithTax() || 0 : 0),
+    };
+
     this.giftApprovalSubmitting = true;
     const fd = new FormData();
     fd.append("action", "tgs_pos_gift_submit_for_approval");
     fd.append("nonce", window.posTailwindConfig?.nonce || "");
     fd.append("sale_code", saleCode);
     fd.append("cart", JSON.stringify(tab.cart || []));
+    fd.append("cart_rows", JSON.stringify(rows));
+    fd.append("totals", JSON.stringify(totals));
     fd.append("customer", JSON.stringify(tab.customer || {}));
     fd.append("note", String(this.orderNote || ""));
     fd.append("accountant_name", String(this.giftApprovalAccountantName || ""));

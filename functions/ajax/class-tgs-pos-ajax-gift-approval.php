@@ -77,6 +77,39 @@ class TGS_POS_Ajax_Gift_Approval
         $note = sanitize_textarea_field((string) wp_unslash($_POST['note'] ?? ''));
         $accountant_name = sanitize_text_field((string) wp_unslash($_POST['accountant_name'] ?? ''));
 
+        /*
+         * Dòng ĐÃ TÍNH SẴN (CK, thành tiền...) — client gửi kèm để modal xem
+         * duyệt hiện đủ như bảng giỏ hàng thật, không tự suy lại công thức ở
+         * đây (dễ lệch khuyến mãi/làm tròn với số nhân viên đang thấy).
+         */
+        $cart_rows_raw = json_decode((string) wp_unslash($_POST['cart_rows'] ?? '[]'), true);
+        $cart_rows = [];
+        if (is_array($cart_rows_raw)) {
+            foreach ($cart_rows_raw as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $cart_rows[] = [
+                    'sku'     => sanitize_text_field((string) ($row['sku'] ?? '')),
+                    'name'    => sanitize_text_field((string) ($row['name'] ?? '')),
+                    'unit'    => sanitize_text_field((string) ($row['unit'] ?? '')),
+                    'qty'     => (float) ($row['qty'] ?? 0),
+                    'price'   => (float) ($row['price'] ?? 0),
+                    'discount' => (float) ($row['discount'] ?? 0),
+                    'lineTotal' => (float) ($row['lineTotal'] ?? 0),
+                    'note'    => sanitize_text_field((string) ($row['note'] ?? '')),
+                    'isGift'  => !empty($row['isGift']),
+                    'tgsPosGiftPending' => !empty($row['tgsPosGiftPending']),
+                ];
+            }
+        }
+        $totals_raw = json_decode((string) wp_unslash($_POST['totals'] ?? '{}'), true);
+        $totals = [
+            'subtotal'   => (float) ($totals_raw['subtotal'] ?? 0),
+            'discount'   => (float) ($totals_raw['discount'] ?? 0),
+            'grandTotal' => (float) ($totals_raw['grandTotal'] ?? 0),
+        ];
+
         $gift_lines = [];
         $other_lines = 0;
         $gift_qty_total = 0.0;
@@ -148,6 +181,10 @@ class TGS_POS_Ajax_Gift_Approval
                 'changes'      => [
                     'cart_snapshot'   => [
                         'cart'     => $cart,
+                        // Dòng đã tính sẵn CK/thành tiền + tổng cuối — modal xem duyệt
+                        // ưu tiên đọc từ đây (xem pos-gift-modal.js renderLines()).
+                        'rows'     => $cart_rows,
+                        'totals'   => $totals,
                         'customer' => $customer,
                         'note'     => $note,
                     ],
