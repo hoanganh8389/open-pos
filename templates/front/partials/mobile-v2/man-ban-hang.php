@@ -87,12 +87,26 @@ tgs_mv2_head('Bán hàng', [
         </div>
         <div class="m-field">
             <label class="m-field__label">Lý do xuất</label>
-            <select class="m-field__input" :value="getCurrentInvoiceMeta().exportReason"
-                x-on:change="updateCurrentInvoiceMeta('exportReason', $event.target.value)">
-                <template x-for="option in compactExportReasonOptions" :key="option.code">
-                    <option :value="option.code" x-text="option.code + ' - ' + option.label"></option>
-                </template>
-            </select>
+            <!-- Nút + danh sách riêng, không phải <select> — xem chú thích ở
+                 bản PC (pos-layout-tailwind.php) vì sao. -->
+            <div class="pos-export-reason">
+                <button type="button" class="m-field__input pos-export-reason__trigger"
+                    x-on:click="toggleExportReasonMenu()"
+                    x-on:keydown="handleExportReasonKeydown($event)"
+                    x-text="getCurrentInvoiceMeta().exportReason || 'Chọn'"></button>
+                <div class="pos-export-reason__list" x-show="showExportReasonMenu" x-cloak
+                    x-on:click.outside="showExportReasonMenu = false">
+                    <template x-for="(option, index) in compactExportReasonOptions" :key="option.code">
+                        <button type="button" class="pos-export-reason__item"
+                            :class="{ 'is-highlighted': exportReasonHighlight === index }"
+                            x-on:mouseenter="exportReasonHighlight = index"
+                            x-on:click="selectExportReason(option.code)">
+                            <span class="pos-export-reason__item-code" x-text="option.code"></span>
+                            <span class="pos-export-reason__item-label" x-text="option.label"></span>
+                        </button>
+                    </template>
+                </div>
+            </div>
         </div>
         <div class="m-field">
             <label class="m-label" style="margin-bottom:8px">Ghi chú hóa đơn</label>

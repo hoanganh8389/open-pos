@@ -1238,6 +1238,76 @@ button.m-search .m-search__input {
     resize: vertical;
 }
 
+/*
+ * Ô LÝ DO XUẤT — nút + danh sách riêng, không phải <select>.
+ *
+ * Đóng: chỉ hiện MÃ. Mở: mỗi dòng hiện đủ MÃ + TÊN, không cắt — một
+ * <select> native không tách được hai kiểu hiện thị đó (xem chú thích ở
+ * bản PC, pos-layout-tailwind.php).
+ */
+.pos-export-reason {
+    position: relative;
+    min-width: 0;
+}
+
+.pos-export-reason__trigger {
+    display: block;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.pos-export-reason__list {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 50;
+    min-width: 280px;
+    max-width: min(420px, 92vw);
+    max-height: 300px;
+    overflow-y: auto;
+    background: var(--m-card);
+    border: 1px solid var(--m-line);
+    border-radius: var(--m-radius-sm);
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+    padding: 4px;
+}
+
+.pos-export-reason__item {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    padding: 7px 8px;
+    border-radius: 6px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+.pos-export-reason__item:hover,
+.pos-export-reason__item:active,
+.pos-export-reason__item.is-highlighted {
+    background: var(--m-primary-weak);
+}
+
+.pos-export-reason__item-code {
+    font-weight: 700;
+    flex-shrink: 0;
+    min-width: 58px;
+}
+
+.pos-export-reason__item-label {
+    color: var(--m-text-weak);
+    white-space: normal;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    DẢI "TỒN & GIÁ" — nói rõ số đang xem là tham khảo hay đã chốt
    ═══════════════════════════════════════════════════════════════════════════ */

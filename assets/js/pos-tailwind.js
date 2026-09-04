@@ -798,6 +798,17 @@ function initPosApp() {
       window.posTailwindConfig?.exportReasonOptions?.length
         ? window.posTailwindConfig.exportReasonOptions
         : [{ code: "XBA", label: "Xuất bán tại Cửa hàng" }],
+    /*
+     * Ô chọn Lý do xuất KHÔNG dùng <select> thường: lúc đóng chỉ cần hiện
+     * MÃ cho gọn, nhưng lúc mở danh sách phải hiện đủ cả mã lẫn tên (giống
+     * phần mềm cũ) — một <select> native không tách được hai cách hiện thị
+     * đó (option hiện gì thì cả lúc đóng lẫn lúc mở đều hiện y vậy). Nên
+     * dựng nút + danh sách riêng, cờ này chỉ điều khiển đóng/mở danh sách.
+     */
+    showExportReasonMenu: false,
+    // Chỉ số dòng đang tô sáng trong danh sách Lý do xuất — dùng cho mũi tên
+    // lên/xuống + Enter (xem handleExportReasonKeydown).
+    exportReasonHighlight: 0,
     showConfirmModal: false,
     confirmModalTitle: "",
     confirmModalMessage: "",
@@ -1471,6 +1482,71 @@ function initPosApp() {
       if (typeof this.queueCartStateSave === "function") {
         this.queueCartStateSave();
       }
+    },
+
+    /*
+     * Ô LÝ DO XUẤT — nút + danh sách riêng (không phải <select>) nên bàn
+     * phím (mũi tên lên/xuống, Enter) không tự có như <select> native, phải
+     * tự dựng: exportReasonHighlight là chỉ số dòng đang tô sáng.
+     */
+    openExportReasonMenu() {
+      const list = this.compactExportReasonOptions || [];
+      const current = this.getCurrentInvoiceMeta().exportReason;
+      const idx = list.findIndex((option) => option.code === current);
+      this.exportReasonHighlight = idx >= 0 ? idx : 0;
+      this.showExportReasonMenu = true;
+    },
+
+    toggleExportReasonMenu() {
+      if (this.showExportReasonMenu) {
+        this.showExportReasonMenu = false;
+        return;
+      }
+      this.openExportReasonMenu();
+    },
+
+    moveExportReasonHighlight(delta) {
+      const list = this.compactExportReasonOptions || [];
+      if (!list.length) return;
+      if (!this.showExportReasonMenu) {
+        this.openExportReasonMenu();
+        return;
+      }
+      const current = Number.isInteger(this.exportReasonHighlight) ? this.exportReasonHighlight : 0;
+      this.exportReasonHighlight = (current + delta + list.length) % list.length;
+    },
+
+    confirmExportReasonHighlight() {
+      const list = this.compactExportReasonOptions || [];
+      if (!this.showExportReasonMenu) {
+        this.openExportReasonMenu();
+        return;
+      }
+      const option = list[this.exportReasonHighlight];
+      if (option) {
+        this.updateCurrentInvoiceMeta("exportReason", option.code);
+      }
+      this.showExportReasonMenu = false;
+    },
+
+    handleExportReasonKeydown(event) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        this.moveExportReasonHighlight(1);
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        this.moveExportReasonHighlight(-1);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        this.confirmExportReasonHighlight();
+      } else if (event.key === "Escape") {
+        this.showExportReasonMenu = false;
+      }
+    },
+
+    selectExportReason(code) {
+      this.updateCurrentInvoiceMeta("exportReason", code);
+      this.showExportReasonMenu = false;
     },
 
     getCompactInvoiceDateLabel() {

@@ -616,6 +616,17 @@ if (
         min-width: 0;
     }
 
+    /* Logo trở lại, nhưng nằm NGANG cạnh tên shop (hàng riêng, không còn cột
+       hẹp) nên chỉ cần cao vừa phải, không chiếm hết bề ngang như trước. */
+    .pos-compact-brand__logo {
+        display: block;
+        height: 28px;
+        width: auto;
+        max-width: 120px;
+        object-fit: contain;
+        flex-shrink: 0;
+    }
+
     .pos-compact-brand__title {
         margin: 0;
         font-size: 15px;
@@ -649,10 +660,10 @@ if (
         overflow: visible;
         padding: 3px 4px 2px;
         /*
-         * Đẩy sang phải một chút cho thoáng — giờ không còn cột brand hẹp che
-         * sát mép trái nữa nên menu nằm sát mép trông hơi bí.
+         * Đẩy sang phải cho thoáng, và để hàng brand phía trên (logo + tên
+         * shop) có khoảng đệm bên trái tương ứng, không lấn sát mép.
          */
-        margin-left: 10px;
+        margin-left: 24px;
         /* border: 1px solid var(--pos-compact-border-soft); */
         border-radius: 10px;
         /* background: linear-gradient(180deg, #fdfefe 0%, #edf4fd 100%); */
@@ -1185,10 +1196,75 @@ if (
         min-width: 0;
     }
 
-    .pos-compact-field--export-reason .pos-compact-input {
+    /*
+     * Ô LÝ DO XUẤT — nút + danh sách riêng, không phải <select>.
+     *
+     * Đóng: chỉ hiện MÃ, cắt bằng ellipsis nếu vẫn dư (phòng khi cấu hình
+     * thêm mã dài hơn). Mở: mỗi dòng hiện đủ MÃ + TÊN, không cắt — đúng như
+     * phần mềm cũ, và khác hẳn lúc đóng (lý do không dùng <select> thường).
+     */
+    .pos-export-reason {
+        position: relative;
+        min-width: 0;
+    }
+
+    .pos-export-reason__trigger {
+        display: block;
+        width: 100%;
+        text-align: left;
+        cursor: pointer;
+        background: #fff;
         text-overflow: ellipsis;
         white-space: nowrap;
         overflow: hidden;
+    }
+
+    .pos-export-reason__list {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        z-index: 50;
+        min-width: 320px;
+        max-width: min(480px, 90vw);
+        max-height: 320px;
+        overflow-y: auto;
+        background: #fff;
+        border: 1px solid var(--pos-c-border);
+        border-radius: 10px;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+        padding: 4px;
+    }
+
+    .pos-export-reason__item {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        width: 100%;
+        text-align: left;
+        padding: 6px 8px;
+        border-radius: 6px;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        font-size: 12.5px;
+        line-height: 1.35;
+        color: var(--pos-c-text);
+    }
+
+    .pos-export-reason__item:hover,
+    .pos-export-reason__item.is-highlighted {
+        background: #eef4ff;
+    }
+
+    .pos-export-reason__item-code {
+        font-weight: 700;
+        flex-shrink: 0;
+        min-width: 58px;
+    }
+
+    .pos-export-reason__item-label {
+        color: var(--pos-c-text-muted);
+        white-space: normal;
     }
 
     .pos-compact-field {
@@ -1740,12 +1816,11 @@ if (
     .pos-compact-meta-grid {
         display: grid;
         /*
-         * 5 ô KHÔNG bằng nhau nữa: Số phiếu xuất/Ngày xuất/Ca làm việc là chuỗi
-         * ngắn, cố định độ dài ("Sáng"/"Chiều", ngày giờ, mã phiếu) nên chia ít
-         * hơn — Hình thức TT/Nguồn bán là select nhãn dài hơn nên chia nhiều
-         * hơn, đỡ phí chỗ ở ba ô đầu.
+         * Số phiếu xuất/Ngày xuất rộng hơn (mã phiếu + ngày giờ dài, đỡ bị
+         * bó chữ) — Ca làm việc vẫn hẹp ("Sáng"/"Chiều" ngắn) — Hình thức
+         * TT/Nguồn bán gọn lại (chọn 1 lần, không cần rộng như đọc chữ dài).
          */
-        grid-template-columns: minmax(96px, 0.8fr) minmax(112px, 0.9fr) minmax(64px, 0.55fr) minmax(130px, 1.35fr) minmax(130px, 1.35fr);
+        grid-template-columns: minmax(150px, 1.3fr) minmax(160px, 1.3fr) minmax(64px, 0.5fr) minmax(100px, 0.7fr) minmax(100px, 0.7fr);
         gap: 8px;
         min-width: 0;
     }
@@ -4655,6 +4730,8 @@ if (
             <div class="pos-compact-shell__grid">
                 <section class="pos-compact-panel pos-compact-panel--header">
                     <div class="pos-compact-brand">
+                        <img src="<?php echo esc_url($store_logo ?: $startup_logo); ?>" alt="Logo"
+                            class="pos-compact-brand__logo">
                         <h1 class="pos-compact-brand__title"><?php echo esc_html($store_name); ?></h1>
 
                         <?php
@@ -4696,12 +4773,30 @@ if (
                             -->
                             <div class="pos-compact-field pos-compact-field--export-reason">
                                 <label class="pos-compact-field__label">Lý do xuất</label>
-                                <select class="pos-compact-input" :value="getCurrentInvoiceMeta().exportReason"
-                                    x-on:change="updateCurrentInvoiceMeta('exportReason', $event.target.value)">
-                                    <template x-for="option in compactExportReasonOptions" :key="option.code">
-                                        <option :value="option.code" x-text="option.code + ' - ' + option.label"></option>
-                                    </template>
-                                </select>
+                                <!--
+                                    Không dùng <select> thường: đóng chỉ cần hiện MÃ cho
+                                    gọn, nhưng mở ra phải hiện đủ mã lẫn tên như phần mềm
+                                    cũ — một <select> native không tách được hai kiểu hiện
+                                    thị đó. Xem showExportReasonMenu ở pos-tailwind.js.
+                                -->
+                                <div class="pos-export-reason">
+                                    <button type="button" class="pos-compact-input pos-export-reason__trigger"
+                                        x-on:click="toggleExportReasonMenu()"
+                                        x-on:keydown="handleExportReasonKeydown($event)"
+                                        x-text="getCurrentInvoiceMeta().exportReason || 'Chọn'"></button>
+                                    <div class="pos-export-reason__list" x-show="showExportReasonMenu" x-cloak
+                                        x-on:click.outside="showExportReasonMenu = false">
+                                        <template x-for="(option, index) in compactExportReasonOptions" :key="option.code">
+                                            <button type="button" class="pos-export-reason__item"
+                                                :class="{ 'is-highlighted': exportReasonHighlight === index }"
+                                                x-on:mouseenter="exportReasonHighlight = index"
+                                                x-on:click="selectExportReason(option.code)">
+                                                <span class="pos-export-reason__item-code" x-text="option.code"></span>
+                                                <span class="pos-export-reason__item-label" x-text="option.label"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </div>
                             </div>
                             <div class="pos-compact-field pos-compact-field--search">
                                 <label class="pos-compact-field__label">Tìm sản phẩm</label>
