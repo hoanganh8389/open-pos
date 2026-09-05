@@ -130,6 +130,14 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-order.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-order.php';
             }
+            /*
+             * Polling VietinBank API ngay sau khi QR hiện — tự settle khi có
+             * GD VietinBank khớp bill_code + amount. Nạp SAU ajax-order vì
+             * class này gọi TTCK_Payments::settle() + TTCK_VietinBank_API.
+             */
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-vietinbank-check.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-vietinbank-check.php';
+            }
 
             /*
              * Quà tặng ngoài chờ kế toán duyệt — cổng option theo mã phiếu +

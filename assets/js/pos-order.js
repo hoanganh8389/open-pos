@@ -713,6 +713,14 @@ window.posOrderMethods = {
               expiresAtTs: result.data?.qr_expires_at_ts,
               serverNowTs: result.data?.qr_server_now_ts,
             });
+            // Polling VietinBank API — phát hiện thanh toán thật sớm hơn
+            // chờ webhook/app. Cùng chạy song song với startPaymentAutoCheck.
+            this.startVtbPolling({
+              payment_id:       this.qrOrderId,
+              bill_code:        result.data?.sale_code || this.receiptNo || '',
+              expected_amount:  Number(result.data?.gateway_info?.amount || this.getTotalWithTax() || 0),
+              qr_expires_at_ts: Number(result.data?.qr_expires_at_ts || 0),
+            });
           } else {
             this.generateQRCode();
             this.qrSaleLedgerId = 0;

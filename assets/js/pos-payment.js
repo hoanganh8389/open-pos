@@ -676,6 +676,75 @@ window.posPaymentMethods = {
     }
   },
 
+  /* ─── Polling VietinBank API trong 5 phút QR (class VTBPoller toàn cục) ───
+   *
+   * Trong khi `startPaymentAutoCheck()` hỏi DB local (TTCK_Payments), hàm
+   * này gọi thẳng VietinBank API — phát hiện khách đã quét/chuyển xong
+   * trước khi webhook Telegram / app NH báo về. Cùng chạy song song; cái
+   * nào về trước thắng.
+   *
+   * Được gọi từ pos-order.js sau khi armQrCountdown() với wc_order_id
+   * (thực chất là payment id của TTCK) + bill_code (sale_code) +
+   * qr_expires_at_ts.
+   */
+  startVtbPolling(opts) {
+    this.stopVtbPolling();
+    if (!window.VTBPoller) return;
+    const cfg = window.tgsVtbCheck || {};
+    const self = this;
+
+    this.vtbPoller = new window.VTBPoller({
+      payment_id:       Number(opts.payment_id       || 0),
+      bill_code:        String(opts.bill_code        || ''),
+      expected_amount:  Number(opts.expected_amount  || 0),
+      qr_expires_at_ts: Number(opts.qr_expires_at_ts || 0),
+      onSuccess: (txn) => {
+        self.showVtbToast('success',
+          `Đã nhận ${self.formatPrice(txn.amount)} từ ${txn.reqCardName || 'khách'}`);
+        // Server đã settle rồi — gọi confirmBankTransfer skipVerify để
+        // commit ledger POS + tắt QR modal giống auto-check thành công.
+        self.confirmBankTransfer && self.confirmBankTransfer({ skipVerify: true });
+      },
+      onAmountMismatch: (txn, expected) => {
+        self.showVtbToast('warning',
+          `Lệch tiền: yêu cầu ${self.formatPrice(expected)} — GD thực ${self.formatPrice(txn.amount)} (${txn.reqCardName || ''}). Kiểm tra thủ công.`);
+      },
+      onWarning: (txn) => {
+        self.showVtbToast('warning',
+          `Có GD ${self.formatPrice(txn.amount)} từ ${txn.reqCardName || 'khách'} — không khớp bill_code. Bấm "Đã thanh toán" nếu đúng.`);
+      },
+      onTimeout: () => {
+        self.showVtbToast('info', 'Hết 5 phút chờ. Bấm "Tạo mã mới" hoặc "Đã thanh toán" thủ công.');
+      },
+      onError: (status) => {
+        console.warn('[VTBPoller] HTTP', status);
+      },
+    });
+
+    this.vtbPoller.start();
+  },
+
+  stopVtbPolling(reason) {
+    if (this.vtbPoller && !this.vtbPoller.stopped) {
+      this.vtbPoller.stop(reason || 'manual');
+    }
+    this.vtbPoller = null;
+  },
+
+  showVtbToast(level, msg) {
+    // Ưu tiên dùng helper từ pos-vietinbank-check.js (gọn hơn), fallback
+    // về showToast cũ.
+    if (typeof window.showVtbToast === 'function') {
+      window.showVtbToast(level, msg);
+      return;
+    }
+    if (typeof this.showToast === 'function') {
+      this.showToast(level, msg);
+    } else {
+      console.log('[' + level + ']', msg);
+    }
+  },
+
   /* ─── Đếm ngược hạn dùng mã QR động (5 phút) ──────────────────────────────
    *
    * Mọi màn QR động (bán hàng, đa hình thức thanh toán, xem trước) dùng chung
@@ -820,6 +889,13 @@ window.posPaymentMethods = {
       this.armQrCountdown({
         expiresAtTs: data.data.qr_expires_at_ts,
         serverNowTs: data.data.qr_server_now_ts,
+      });
+      // QR mới = payment_id mới = cần polling lại từ đầu.
+      this.startVtbPolling({
+        payment_id:       this.qrOrderId,
+        bill_code:        data.data?.sale_code || this.receiptNo || '',
+        expected_amount:  Number(data.data?.gateway_info?.amount || this.getTotalWithTax() || 0),
+        qr_expires_at_ts: Number(data.data?.qr_expires_at_ts || 0),
       });
       this.showToast("success", "Đã tạo mã QR mới, còn hiệu lực 5 phút.");
     } catch (error) {
@@ -2430,6 +2506,7 @@ window.posPaymentMethods = {
 
   closeQRModal() {
     this.stopPaymentAutoCheck();
+    this.stopVtbPolling('cancelled');
     this.stopQrCountdown();
     this.showQRModal = false;
     this.qrImageUrl = "";

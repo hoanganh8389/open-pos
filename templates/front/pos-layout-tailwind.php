@@ -330,6 +330,27 @@ if (
     </script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-order.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <?php
+    /*
+     * Polling VietinBank API ngay sau khi QR hiện — class VTBPoller sinh ra tự
+     * động nếu tab "VietinBank API" trong plugin thanh-toan-chuyen-khoan đã cấu
+     * hình. Nạp SAU pos-payment/pos-order vì VTBPoller.start() được gọi từ
+     * pos-payment.startVtbPolling().
+     */
+    $vtb_nonce = wp_create_nonce('tgs_pos_vtb_check_payment');
+    ?>
+    <link rel="stylesheet"
+        href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-vietinbank-check.css'); ?>?ver=<?php echo (int) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-vietinbank-check.css'); ?>">
+    <script>
+        window.tgsVtbCheck = {
+            ajaxUrl: <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>,
+            nonce: <?php echo wp_json_encode($vtb_nonce); ?>
+        };
+    </script>
+    <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-vietinbank-check.js'); ?>?ver=<?php echo (int) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-vietinbank-check.js'); ?>">
+    </script>
+    <div class="tgs-pos-vtb-toast" role="status" aria-live="polite" style="display:none;"></div>
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-return-tax-preview.js'); ?>?ver=<?php echo filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-return-tax-preview.js'); ?>">
     </script>

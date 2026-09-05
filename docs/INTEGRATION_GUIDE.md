@@ -153,4 +153,56 @@ SELECT * FROM wp_options WHERE option_name LIKE 'tgs_pos_%';
 
 ---
 
+---
+
+## 4. Auto-Polling VietinBank khi QR hiện (1.0.0+)
+
+> Chi tiết đầy đủ: xem `docs/vietinbank-polling.md`.
+
+Khi nhân viên POS bán QR VietinBank và thanh toán chuyển khoản, POS tự gọi API VietinBank mỗi **3 giây** trong cửa sổ 5 phút của QR để:
+- Match giao dịch thật với payment đang chờ.
+- Tự settle + commit ledger khi match.
+- Báo warning để staff kiểm tra khi có GD gần amount.
+
+### 4.1 Phụ thuộc
+
+- **Bắt buộc**: plugin `thanh-toan-chuyen-khoan` cài + active.
+- **Bắt buộc**: tab **Thanh toán QR → VietinBank API** đã điền đủ 5 key bắt buộc (`vietinbank_client_id`, `vietinbank_username`, `vietinbank_password_hash`, `vietinbank_signature`, `vietinbank_merchant_id`).
+
+### 4.2 Flow ngắn
+
+```
+QR hiện (5 phút) → startVtbPolling()
+   │
+   ▼ mỗi 3s
+POST tgs_pos_vtb_check_payment
+   │
+   ├─ Server: login VietinBank (token cache 50')
+   ├─ Server: search GD hôm nay
+   ├─ So khớp 4 case:
+   │   1. bill_code + amount match → settle + toast success
+   │   2. bill_code + amount lệch  → toast warning (KHÔNG settle)
+   │   3. chỉ amount khớp          → toast warning (KHÔNG settle)
+   │   4. không match               → tiếp tục polling
+   │
+   ▼ Stop khi match / timeout 5' / staff bấm Huỷ
+```
+
+### 4.3 File liên quan
+
+```
+tgs_pos/
+├── functions/ajax/class-tgs-pos-vietinbank-check.php   ← AJAX endpoint
+├── assets/js/pos-vietinbank-check.js                   ← VTBPoller class
+├── assets/css/pos-vietinbank-check.css                 ← toast UI
+├── assets/js/pos-payment.js                            ← startVtbPolling()
+└── assets/js/pos-order.js                              ← trigger sau QR
+```
+
+### 4.4 Hook do POS bắn ra (cho plugin khác lắng nghe)
+
+POS không bắn hook ra ngoài — toàn bộ logic polling chỉ có trong scope POS. Nếu plugin khác (vd Woo, donation) muốn dùng cùng cơ chế, **tách sang plugin `tgs_bank_api`** là phương án đúng — xem `tgs_bank_api/docs/README.md`.
+
+---
+
 **End of Integration Guide**
