@@ -199,11 +199,17 @@ if (
         prefetchedSaleCodes: <?php echo wp_json_encode($prefetched_sale_codes); ?>,
         /* Mã QR động sống 5 phút; có đồng hồ đếm ngược trên modal QR. */
         qrCountdownSeconds: 300,
-        /* Nội dung chuyển khoản cho QR xem trước (client): "TT QR cho CT TGS - <tên shop>" */
+        /*
+         * Chỉ TÊN SHOP — lúc nạp trang chưa biết mã phiếu đang bán (gọi
+         * build_transfer_content() không kèm bill_code nên rơi về nhánh chỉ
+         * trả tên shop). Client tự ghép "<mã phiếu>  - <tên shop>" ở
+         * buildQrMemo() (pos-payment.js) cho các màn QR xem trước; QR THẬT
+         * lúc chốt đơn dùng qr_url do server dựng, đã đúng mã phiếu.
+         */
         qrTransferContent: <?php echo wp_json_encode(
                                 class_exists('TTCK_API')
                                     ? TTCK_API::build_transfer_content()
-                                    : 'TT QR cho CT TGS',
+                                    : '',
                                 JSON_UNESCAPED_UNICODE
                             ); ?>
     };
