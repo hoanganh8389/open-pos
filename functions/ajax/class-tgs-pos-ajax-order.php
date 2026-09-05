@@ -7376,8 +7376,17 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Nonce không hợp lệ'], 403);
         }
 
-        // Chỉ cho phép người có quyền quản lý (có thể điều chỉnh)
-        if (!current_user_can('manage_options') && !current_user_can('edit_posts')) {
+        /*
+         * Tài khoản nào đăng nhập dùng được POS thì được sửa "Thông tin cửa
+         * hàng" — không riêng quyền quản trị. Dùng đúng cổng kiểm tra quyền
+         * vào POS (TGS_POS_Permission::current_user_can_use_pos()) thay vì tự
+         * đặt điều kiện riêng, để nhất quán với chỗ chặn/cho vào màn POS.
+         */
+        if (
+            class_exists('TGS_POS_Permission')
+                ? !TGS_POS_Permission::current_user_can_use_pos()
+                : !is_user_logged_in()
+        ) {
             wp_send_json_error(['message' => 'Bạn không có quyền thực hiện thao tác này'], 403);
         }
 
