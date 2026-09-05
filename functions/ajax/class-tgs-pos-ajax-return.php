@@ -395,7 +395,91 @@ class TGS_POS_Ajax_Return
             TGS_POS_Ajax_Order::invalidate_dashboard_cache();
         }
 
+        /*
+         * ─── GHI NHẬT KÝ + BẮN ZALO (plugin tgs_audit_log, nếu có) ─────────
+         *
+         * CHỈ luồng "Hoàn hàng (không đổi trả)" — trả hàng, trả tiền khách,
+         * kết thúc. Hay dùng khi đơn xuất bán kèm quà tặng có tiền (đã lên
+         * thuế) rồi hoàn lại cho khách. Luồng "kết hợp đổi trả" KHÔNG đi qua
+         * handler này (nó gọi thẳng do_action từ commit_pos_sale) nên không
+         * dính log ở đây — đúng yêu cầu chưa đụng tới luồng đó.
+         *
+         * Bỏ qua idempotent replay (double-submit) để không log/bắn Zalo 2 lần.
+         */
+        if (class_exists('TGS_Audit_Log') && empty($result['idempotent_replay'])) {
+            self::record_plain_return_audit($result, [
+                'sale_ledger_id' => $sale_ledger_id,
+                'reason'         => $reason,
+                'payment_method' => $payment_method,
+                'line_count'     => count($sanitized_items),
+            ]);
+        }
+
         wp_send_json_success($result);
+    }
+
+    /**
+     * Dựng và ghi bản ghi nhật ký cho một lần "Hoàn hàng (không đổi trả)".
+     *
+     * Người thao tác (nhân viên hoàn) do TGS_Audit_Log::record() tự lấy từ
+     * wp_get_current_user(). Ghi chú phiếu hoàn ($reason) đưa thẳng vào tóm
+     * tắt để hiện luôn trong tin Zalo.
+     */
+    private static function record_plain_return_audit(array $result, array $ctx)
+    {
+        global $wpdb;
+
+        $shop_blog_id = get_current_blog_id();
+        $shop_code = (string) $wpdb->get_var($wpdb->prepare(
+            "SELECT tgs_site_code FROM {$wpdb->base_prefix}blogs WHERE blog_id = %d",
+            $shop_blog_id
+        ));
+
+        $sale_code   = (string) ($result['sale_code'] ?? '');
+        $return_code = (string) ($result['return_code'] ?? '');
+        $return_id   = (int) ($result['return_ledger_id'] ?? 0);
+        $amount      = round((float) ($result['total_return_amount'] ?? 0));
+        $reason      = trim((string) ($ctx['reason'] ?? ''));
+
+        $method_map = ['cash' => 'Tiền mặt', 'bank_transfer' => 'Chuyển khoản', 'card' => 'Thẻ'];
+        $method_label = $method_map[$ctx['payment_method'] ?? 'cash'] ?? (string) ($ctx['payment_method'] ?? 'Tiền mặt');
+
+        $summary = sprintf(
+            'Hoàn hàng (không đổi trả) phiếu %s → phiếu hoàn %s · %d dòng · trả khách %sđ (%s)%s',
+            $sale_code !== '' ? $sale_code : ('#' . (int) $ctx['sale_ledger_id']),
+            $return_code !== '' ? $return_code : ('#' . $return_id),
+            (int) ($ctx['line_count'] ?? 0),
+            number_format($amount, 0, ',', '.'),
+            $method_label,
+            $reason !== '' ? ' · Ghi chú: ' . $reason : ''
+        );
+
+        TGS_Audit_Log::record([
+            'channel'      => 'pos_order',
+            'action'       => 'return_created',
+            'action_label' => 'Hoàn hàng (không đổi trả)',
+            'severity'     => 'sensitive',
+            'site'         => [
+                'blog_id' => $shop_blog_id,
+                'code'    => $shop_code,
+                'name'    => get_bloginfo('name'),
+            ],
+            'target' => [
+                'type' => 'phieu_hoan',
+                'id'   => $return_id,
+                'code' => $return_code,
+                'shop' => $shop_code,
+            ],
+            'summary' => $summary,
+            'changes' => [
+                'sale_code'      => $sale_code,
+                'return_code'    => $return_code,
+                'refund_amount'  => $amount,
+                'payment_method' => $method_label,
+                'line_count'     => (int) ($ctx['line_count'] ?? 0),
+                'note'           => $reason,
+            ],
+        ]);
     }
 
     // =========================================================================
