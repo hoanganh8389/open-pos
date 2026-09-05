@@ -28,20 +28,21 @@ if (!defined('ABSPATH')) {
             <button type="button" id="detail-note-btn"
                 class="flex-1 min-w-[110px] rounded-xl bg-slate-500 py-3 text-sm font-medium text-white hover:bg-slate-600">Ghi chú</button>
             <!--
-                "Hoàn hàng (không đổi trả)" đang ẨN (không dùng nữa) — GIỮ NGUYÊN
-                markup + id + toàn bộ JS xử lý nút này ở các trang (pos-orders.php,
-                pos-customers.php, pos-bctk-reports.js) để bật lại chỉ bằng cách bỏ
-                `hidden` dưới đây, không phải viết lại gì. Chỉ còn "Hoàn hàng kết
-                hợp đổi trả" hiện ra cho mọi trường hợp.
+                "Hoàn hàng (không đổi trả)" hiện lại ở mọi màn xem lại bill.
+                Điều kiện hạn hoàn dùng CHUNG module TGSReturnModal với nút
+                "kết hợp đổi trả" (3 ngày, shop bán cả tuần nên Chủ nhật vẫn
+                tính là ngày hoàn được). Trạng thái bật/tắt + nhãn do JS từng
+                trang cập nhật (updateOrderDetailActions ở pos-orders.php,
+                updateCustomerOrderActions ở pos-customers.php, updateOrderActions
+                ở pos-bctk-reports.js).
             -->
-            <button type="button" id="detail-return-btn" hidden
+            <button type="button" id="detail-return-btn"
                 class="flex-1 min-w-[110px] rounded-xl bg-rose-500 py-3 text-sm font-medium text-white hover:bg-rose-600">Hoàn hàng (không đổi trả)</button>
             <!--
                 HAI loại hoàn, cố ý tách thành hai nút chứ không nhét vào một
                 nút rồi hỏi lại:
 
                   • Hoàn hàng (không đổi trả)   — trả hàng, trả tiền, xong.
-                                                  ĐANG ẨN, xem chú thích ở trên.
                   • Hoàn hàng kết hợp đổi trả   — trả hàng rồi bán tiếp ngay,
                                                   chỉ thu/trả phần chênh lệch.
 
