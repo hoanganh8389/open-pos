@@ -742,12 +742,22 @@ window.posPaymentMethods = {
   },
 
   /**
-   * Nội dung chuyển khoản: "TT QR cho CT TGS - <tên shop>" — không kèm mã
-   * phiếu (đối soát khoản thu làm thủ công theo số tiền/thời điểm, không dựa
-   * vào nội dung CK). Tham số giữ lại cho tương thích các chỗ gọi cũ.
+   * Nội dung chuyển khoản: "<mã phiếu bán chính> - <tên shop>" — đúng công
+   * thức TTCK_API::build_transfer_content() bên server (xem file đó). Dùng ở
+   * đây cho các màn XEM TRƯỚC dựng QR phía client (Đa HTTT ở chế độ preview,
+   * chưa có bản ghi payment thật) — QR THẬT lúc chốt đơn vẫn lấy `qr_url` do
+   * server trả về (đã đúng mã phiếu từ server), hàm này chỉ để hai bên hiện
+   * cùng một định dạng, không để màn preview còn kiểu chữ cũ.
+   *
+   * `posTailwindConfig.qrTransferContent` giờ chỉ còn tên shop (server không
+   * biết mã phiếu tại thời điểm nạp trang) — ghép mã phiếu vào phía client.
    */
-  buildQrMemo() {
-    return window.posTailwindConfig?.qrTransferContent || "TT QR cho CT TGS";
+  buildQrMemo(billCode) {
+    const shopName = String(window.posTailwindConfig?.qrTransferContent || "").trim();
+    const code = String(billCode || "").trim();
+
+    if (!code) return shopName || "TT QR cho CT TGS";
+    return shopName ? `${code} - ${shopName}` : code;
   },
 
   /** Nút "Tạo mã mới" khi mã QR đã hết hạn. */
