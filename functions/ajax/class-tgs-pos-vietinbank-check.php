@@ -77,39 +77,25 @@ final class TGS_POS_VietinBank_Check
         }
 
         /*
-         * 3. Login (cache transient 50'). Refresh nếu lần trước fail hoặc gần hết.
+         * 3. Lấy token — helper tự động login khi cache miss/sắp hết hạn.
+         *    Cache dùng chung key với tab admin (TTCK_VietinBank_API::TOKEN_TRANSIENT),
+         *    nên tick poll ở POS và Test tab admin cùng dùng 1 token.
          */
-        $token = get_transient('tgs_pos_vtb_token');
-        if (!$token) {
-            $api = new TTCK_VietinBank_API();
-            $login = $api->login([
-                'client_id'     => $settings['vietinbank_client_id'],
-                'signature'     => $settings['vietinbank_signature'],
-                'username'      => $settings['vietinbank_username'],
-                'password_hash' => $settings['vietinbank_password_hash'],
-                'language'      => TTCK_VietinBank_API::DEFAULT_LANGUAGE,
-            ]);
-            if (!$login['ok'] || empty($login['data'])) {
-                wp_send_json_error(['message' => 'VietinBank login fail: ' . ($login['error'] ?? 'unknown')]);
-            }
-            $access = '';
-            foreach (['accessToken', 'access_token', 'id_token'] as $k) {
-                if (!empty($login['data'][$k])) { $access = $login['data'][$k]; break; }
-            }
-            if ($access === '') {
-                wp_send_json_error(['message' => 'VietinBank login trả 200 nhưng không có access token.']);
-            }
-            $token = $access;
-            set_transient('tgs_pos_vtb_token', $token, 50 * MINUTE_IN_SECONDS);
+        $token = TTCK_VietinBank_API::get_token($settings);
+        if (is_wp_error($token)) {
+            wp_send_json_error(['message' => $token->get_error_message()]);
         }
 
         /*
          * 4. Search GD hôm nay. Lấy 50 dòng mới nhất (mặc định API sort theo
          *    tranTime desc) — đủ cho lượng GD của 1 shop trong 1 ngày.
+         *
+         *    Retry-on-401: nếu cached token thực sự expired (VietinBank TTL
+         *    ngắn hơn expires_at dự đoán) → xoá cache + login lại + retry.
          */
         $today = date('d/m/Y');
         $api = new TTCK_VietinBank_API();
-        $search = $api->search_transactions([
+        $search_args = [
             'token'       => $token,
             'client_id'   => $settings['vietinbank_client_id'],
             'merchant_id' => $settings['vietinbank_merchant_id'],
@@ -119,16 +105,19 @@ final class TGS_POS_VietinBank_Check
             'size'        => 50,
             'sort'        => 'tranTime,desc',
             'language'    => TTCK_VietinBank_API::DEFAULT_LANGUAGE,
-        ]);
+        ];
+        $search = $api->search_transactions($search_args);
+
+        if (!$search['ok'] && (int) $search['status'] === 401) {
+            TTCK_VietinBank_API::clear_token();
+            $new_token = TTCK_VietinBank_API::get_token($settings);
+            if (!is_wp_error($new_token)) {
+                $search_args['token'] = $new_token;
+                $search = $api->search_transactions($search_args);
+            }
+        }
 
         if (!$search['ok']) {
-            /*
-             * 401 → token có thể đã hết hạn giữa phiên, xoá transient để lần
-             * tick sau login lại.
-             */
-            if ((int) $search['status'] === 401) {
-                delete_transient('tgs_pos_vtb_token');
-            }
             wp_send_json_error(['message' => 'VietinBank search fail: ' . ($search['error'] ?? 'unknown')]);
         }
 
