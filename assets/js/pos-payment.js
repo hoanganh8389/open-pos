@@ -437,16 +437,25 @@ window.posPaymentMethods = {
     this.armQrCountdown({});
   },
 
-  async confirmBankTransfer({ skipVerify = false } = {}) {
-    // Mã QR đã hết hạn 5 phút: chặn ngay, buộc bấm "Tạo mã mới".
-    if (!skipVerify && this.qrIsExpired) {
-      this.showToast("warning", 'Mã QR đã hết hạn. Bấm "Tạo mã mới" để khách quét lại.');
-      return;
-    }
-
-    // Đối với phương thức chuyển khoản qua WooCommerce gateway:
-    // KHÔNG cho phép đóng QR / mở phiếu thu nếu chưa thực sự nhận được thông báo thanh toán từ server
-    // (server-side sẽ được app mobile cập nhật khi có biến động số dư).
+  /**
+   * Gọi AJAX tgs_pos_check_payment_status để:
+   *   1. Server xác nhận trạng thái thanh toán (đã paid hay chưa)
+   *   2. Nếu paid + chưa commit → server chạy commit_pos_sale() ghi POS ledger
+   *   3. applyPaidOrderResponse() cập nhật lastOrderInfo / receiptNo từ response
+   *
+   * Dùng cho cả 3 luồng:
+   *   - VTBPoller.onSuccess  → server đã SETTLE payment (qua VTB API) nhưng CHƯA
+   *     commit POS ledger → gọi helper này để trigger commit (forceCommit=false)
+   *   - confirmBankTransfer (manual "Đã thanh toán") → staff chịu trách nhiệm,
+   *     buộc commit dù chưa có biến động số dư (forceCommit=true)
+   *   - startPaymentAutoCheck đã xử lý riêng path của nó (gọi AJAX inline).
+   *
+   * @param {object} opts
+   * @param {boolean} opts.forceCommit true = manual confirm, mark paid kể cả
+   *   khi chưa có biến động số dư thật.
+   * @returns {Promise<{success: boolean, reason?: string, message?: string}>}
+   */
+  async verifyBankTransferAndApply({ forceCommit = false } = {}) {
     const isWooGateway =
       (typeof this.paymentMethod === "string" &&
         this.paymentMethod.startsWith("ttck_up_")) ||
@@ -455,67 +464,86 @@ window.posPaymentMethods = {
         : false) ||
       Number(this.qrOrderId || 0) > 0;
 
-    if (!skipVerify && isWooGateway && this.qrOrderId) {
-      if (this.isVerifyingBankTransfer) return;
-      this.isVerifyingBankTransfer = true;
-      try {
-        const formData = new FormData();
-        formData.append("action", "tgs_pos_check_payment_status");
-        formData.append("wc_order_id", this.qrOrderId);
-        formData.append("sale_ledger_id", this.qrSaleLedgerId || 0);
-        // Nhân viên chủ động bấm "Đã thanh toán" → buộc commit ledger ngay,
-        // không cần đợi biến động số dư từ ngân hàng (trách nhiệm của nhân viên).
-        formData.append("force_commit", "1");
-        formData.append("nonce", window.posTailwindConfig?.nonce || "");
-
-        const response = await fetch(
-          window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
-          { method: "POST", body: formData },
-        );
-        const rawText = await response.text();
-        const jsonStart = rawText.indexOf("{");
-        if (jsonStart < 0) {
-          throw new Error("Invalid payment verification response");
-        }
-        const data = JSON.parse(rawText.slice(jsonStart));
-
-        if (!data?.success) {
-          if (data?.data?.expired) {
-            this.onQrExpired();
-          }
-          this.showToast(
-            "error",
-            data?.data?.message || "Không thể xác nhận thanh toán.",
-          );
-          return;
-        }
-
-        if (!data.data?.payment_synced) {
-          this.showToast(
-            "error",
-            data?.data?.message ||
-              "Không thể đồng bộ phiếu thu POS. Vui lòng thử lại.",
-          );
-          return;
-        }
-
-        if (data.data?.manual_confirmed) {
-          this.showToast(
-            "success",
-            "Đã xác nhận thanh toán thủ công và lưu đơn.",
-          );
-        }
-
-        // Cập nhật thông tin đơn (sale_code/order_id mới) từ commit deferred
-        this.applyPaidOrderResponse(data.data);
-      } catch (error) {
-        console.error("Verify bank transfer error:", error);
-        this.showToast("error", "Không thể xác nhận thanh toán.");
-        return;
-      } finally {
-        this.isVerifyingBankTransfer = false;
-      }
+    if (!isWooGateway || !this.qrOrderId) {
+      return { success: false, reason: "not_gateway" };
     }
+
+    if (this.isVerifyingBankTransfer) {
+      return { success: false, reason: "already_verifying" };
+    }
+    this.isVerifyingBankTransfer = true;
+
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_check_payment_status");
+      formData.append("wc_order_id", this.qrOrderId);
+      formData.append("sale_ledger_id", this.qrSaleLedgerId || 0);
+      formData.append("force_commit", forceCommit ? "1" : "0");
+      formData.append("nonce", window.posTailwindConfig?.nonce || "");
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        { method: "POST", body: formData },
+      );
+      const rawText = await response.text();
+      const jsonStart = rawText.indexOf("{");
+      if (jsonStart < 0) {
+        throw new Error("Invalid payment verification response");
+      }
+      const data = JSON.parse(rawText.slice(jsonStart));
+
+      if (!data?.success) {
+        if (data?.data?.expired) {
+          this.onQrExpired();
+        }
+        this.showToast(
+          "error",
+          data?.data?.message || "Không thể xác nhận thanh toán.",
+        );
+        return { success: false, reason: "backend_error", message: data?.data?.message };
+      }
+
+      if (!data.data?.payment_synced) {
+        this.showToast(
+          "error",
+          data?.data?.message ||
+            "Không thể đồng bộ phiếu thu POS. Vui lòng thử lại.",
+        );
+        return { success: false, reason: "not_synced" };
+      }
+
+      if (data.data?.manual_confirmed) {
+        this.showToast(
+          "success",
+          "Đã xác nhận thanh toán thủ công và lưu đơn.",
+        );
+      }
+
+      // Cập nhật thông tin đơn (sale_code/order_id mới) từ commit deferred
+      this.applyPaidOrderResponse(data.data);
+      return { success: true };
+    } catch (error) {
+      console.error("Verify bank transfer error:", error);
+      this.showToast("error", "Không thể xác nhận thanh toán.");
+      return { success: false, reason: "exception" };
+    } finally {
+      this.isVerifyingBankTransfer = false;
+    }
+  },
+
+  async confirmBankTransfer({ skipVerify = false } = {}) {
+    // Mã QR đã hết hạn 5 phút: chặn ngay, buộc bấm "Tạo mã mới".
+    if (!skipVerify && this.qrIsExpired) {
+      this.showToast("warning", 'Mã QR đã hết hạn. Bấm "Tạo mã mới" để khách quét lại.');
+      return;
+    }
+
+    // Đối với phương thức chuyển khoản qua WooCommerce gateway:
+    // KHÔNG cho phép đóng QR / mở phiếu thu nếu chưa thực sự nhận được thông báo
+    // thanh toán từ server (server-side sẽ được app mobile / VTB API / Telegram
+    // cập nhật khi có biến động số dư).
+    // Manual confirm → buộc commit kể cả khi chưa có biến động (trách nhiệm nhân viên).
+    await this.verifyBankTransferAndApply({ forceCommit: true });
 
     this.stopPaymentAutoCheck();
     this.showQRModal = false;
@@ -698,12 +726,22 @@ window.posPaymentMethods = {
       bill_code:        String(opts.bill_code        || ''),
       expected_amount:  Number(opts.expected_amount  || 0),
       qr_expires_at_ts: Number(opts.qr_expires_at_ts || 0),
-      onSuccess: (txn) => {
+      onSuccess: async (txn) => {
         self.showVtbToast('success',
           `Đã nhận ${self.formatPrice(txn.amount)} từ ${txn.reqCardName || 'khách'}`);
-        // Server đã settle rồi — gọi confirmBankTransfer skipVerify để
-        // commit ledger POS + tắt QR modal giống auto-check thành công.
-        self.confirmBankTransfer && self.confirmBankTransfer({ skipVerify: true });
+        // Server đã SETTLE payment (qua VTB API) nhưng CHƯA commit POS ledger
+        // — verifyBankTransferAndApply() sẽ gọi check_payment_status, backend
+        // thấy is_paid=true → chạy commit_pos_sale() → trả payment_synced →
+        // applyPaidOrderResponse() cập nhật lastOrderInfo.
+        const result = await self.verifyBankTransferAndApply({ forceCommit: false });
+        if (result.success) {
+          self.showToast('success', 'Đã thanh toán thành công!');
+          self.stopPaymentAutoCheck();
+          self.showQRModal = false;
+          self.openPaidReceiptWithViettelReview();
+        }
+        // Nếu fail: toast error đã show ở helper, modal vẫn mở, staff có thể
+        // bấm "Đã thanh toán" thủ công (sẽ chạy forceCommit=true).
       },
       onAmountMismatch: (txn, expected) => {
         self.showVtbToast('warning',
