@@ -167,16 +167,27 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
     ? TGS_POS_Ajax_Receipt_Method::options()
     : [];
 ?>
+<script>
+    /* Danh sách hình thức cho panel "Đa HTTT" — cùng nguồn với ô chọn ở trên. */
+    window.tgsReceiptMethodOptions = <?php echo wp_json_encode(array_values(array_map(static function ($o) {
+        return [
+            'key' => (string) ($o['key'] ?? ''),
+            'label' => (string) ($o['label'] ?? ''),
+            'receipt' => (string) ($o['receipt'] ?? ($o['key'] ?? '')),
+        ];
+    }, $tgs_receipt_method_options))); ?>;
+</script>
 <div id="tgs-receipt-method-modal" class="fixed inset-0 items-center justify-center p-4 hidden"
     style="z-index: 1400;">
     <div class="fixed inset-0 bg-black bg-opacity-60" aria-hidden="true"></div>
-    <div class="relative bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
+    <div class="relative bg-white rounded-2xl w-full max-w-md flex flex-col shadow-2xl overflow-hidden"
+        style="max-height: 90vh;">
         <div class="px-5 py-4 border-b border-gray-200">
             <h3 class="text-base font-bold text-gray-900 mb-0">Sửa hình thức thanh toán</h3>
             <p class="text-xs text-gray-500 mt-0.5" id="tgs-receipt-method-info">—</p>
         </div>
 
-        <div class="px-5 py-4 space-y-3">
+        <div class="px-5 py-4 space-y-3 overflow-y-auto" style="flex: 1 1 auto; min-height: 0;">
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Hình thức mới</label>
                 <select id="tgs-receipt-method-select"
@@ -187,9 +198,25 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
                             <?php echo esc_html($tgs_option['label']); ?>
                         </option>
                     <?php endforeach; ?>
+                    <option value="__multi__">Đa HTTT (chia nhỏ số tiền)</option>
                 </select>
             </div>
-            <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 m-0">
+
+            <!-- Panel Đa HTTT: chia đúng số tiền phiếu thu ra nhiều hình thức, không QR -->
+            <div id="tgs-receipt-multi-panel" class="hidden space-y-2">
+                <p class="text-[11px] text-gray-500 m-0">
+                    Tick hình thức khách trả · số tiền còn lại tự dồn vào <strong>Tiền mặt</strong> ·
+                    voucher có mệnh giá chỉ nhận bội số.
+                </p>
+                <div id="tgs-receipt-multi-rows" class="space-y-1.5 overflow-y-auto pr-1" style="max-height: 16rem;"></div>
+                <div class="flex items-center justify-between text-xs px-1">
+                    <span class="text-gray-500">Đã nhập: <span id="tgs-receipt-multi-entered" class="font-bold text-gray-800">0đ</span></span>
+                    <span id="tgs-receipt-multi-status" class="font-bold">—</span>
+                </div>
+            </div>
+
+            <p id="tgs-receipt-method-note"
+                class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 m-0">
                 Đổi hình thức là đổi số của báo cáo (quỹ tiền mặt, chuyển khoản, voucher).
                 Số tiền phiếu thu giữ nguyên.
             </p>
@@ -703,6 +730,158 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
      * ══════════════════════════════════════════════════════════════════════ */
 
     var editingReceiptId = 0;
+    var editingAmount = 0;
+
+    /* ─── Panel "Đa HTTT": chia số tiền phiếu thu ra nhiều hình thức ─────── */
+    var MULTI_KEY = '__multi__';
+    var MULTI_VOUCHER_DENOMS = { voucher_20k: 20000, voucher_37k: 37000 };
+    var multiRows = []; // [{ key, label, active, amount }]
+
+    function multiOptions() {
+        return Array.isArray(window.tgsReceiptMethodOptions) ? window.tgsReceiptMethodOptions : [];
+    }
+
+    function isBalanceRow(key) {
+        return key === 'cash';
+    }
+
+    function buildMultiRows() {
+        var opts = multiOptions();
+        multiRows = opts.map(function (o) {
+            return { key: o.key, label: o.label, active: isBalanceRow(o.key), amount: isBalanceRow(o.key) ? editingAmount : 0 };
+        });
+        // Không có dòng cash trong danh sách (hiếm) → thêm một dòng cân bằng
+        if (!multiRows.some(function (r) { return isBalanceRow(r.key); })) {
+            multiRows.unshift({ key: 'cash', label: 'Tiền mặt', active: true, amount: editingAmount });
+        }
+    }
+
+    function multiSum(exceptKey) {
+        return multiRows.reduce(function (s, r) {
+            if (!r.active || r.key === exceptKey) return s;
+            return s + Math.max(0, Math.round(Number(r.amount) || 0));
+        }, 0);
+    }
+
+    /* Dồn phần còn lại về dòng cân bằng (cash) để tổng luôn khớp. */
+    function rebalanceMulti() {
+        var bal = multiRows.find(function (r) { return isBalanceRow(r.key); });
+        if (!bal || !bal.active) return;
+        bal.amount = Math.max(0, editingAmount - multiSum('cash'));
+    }
+
+    function renderMultiRows() {
+        var box = el('tgs-receipt-multi-rows');
+        if (!box) return;
+        box.innerHTML = multiRows.map(function (r, i) {
+            var denom = MULTI_VOUCHER_DENOMS[r.key] || 0;
+            var hint = denom ? ' <span class="text-[10px] text-gray-400">×' + fmt(denom) + '</span>' : '';
+            return '<label class="flex items-center gap-2 border rounded-lg px-2.5 py-1.5 '
+                + (r.active ? 'border-indigo-300 bg-indigo-50' : 'border-gray-200') + '">'
+                + '<input type="checkbox" data-multi-toggle="' + i + '" ' + (r.active ? 'checked' : '')
+                + ' class="w-4 h-4 text-indigo-600 rounded">'
+                + '<span class="flex-1 text-xs text-gray-800 truncate">' + esc(r.label) + hint + '</span>'
+                + '<input type="text" inputmode="numeric" data-multi-amount="' + i + '" '
+                + (r.active ? '' : 'disabled ')
+                + 'value="' + (r.active ? fmt(r.amount) : '') + '" '
+                + 'class="w-28 border border-gray-300 rounded-md text-sm px-2 py-1 h-8 text-right font-semibold '
+                + 'focus:outline-none focus:ring-2 focus:ring-indigo-400 disabled:bg-gray-100">'
+                + '</label>';
+        }).join('');
+
+        box.querySelectorAll('[data-multi-toggle]').forEach(function (cb) {
+            cb.addEventListener('change', function () {
+                var i = Number(cb.dataset.multiToggle);
+                var r = multiRows[i];
+                if (!r) return;
+                if (cb.checked) {
+                    r.active = true;
+                    var denom = MULTI_VOUCHER_DENOMS[r.key] || 0;
+                    var remain = Math.max(0, editingAmount - multiSum(r.key));
+                    r.amount = denom ? Math.floor(remain / denom) * denom : remain;
+                } else {
+                    r.active = false;
+                    r.amount = 0;
+                }
+                if (!isBalanceRow(r.key)) rebalanceMulti();
+                renderMultiRows();
+                recomputeMulti();
+            });
+        });
+
+        box.querySelectorAll('[data-multi-amount]').forEach(function (inp) {
+            inp.addEventListener('input', function () {
+                var i = Number(inp.dataset.multiAmount);
+                var r = multiRows[i];
+                if (!r) return;
+                var v = Math.max(0, Math.min(editingAmount, Number(String(inp.value || '').replace(/\D/g, '')) || 0));
+                r.amount = v;
+                r.active = true;
+                if (!isBalanceRow(r.key)) rebalanceMulti();
+                recomputeMulti();
+                // Cập nhật lại ô cash sau rebalance mà không cướp con trỏ khỏi ô đang gõ
+                var bal = multiRows.find(function (x) { return isBalanceRow(x.key); });
+                if (bal && !isBalanceRow(r.key)) {
+                    var balInput = box.querySelector('[data-multi-amount="' + multiRows.indexOf(bal) + '"]');
+                    if (balInput) balInput.value = fmt(bal.amount);
+                }
+            });
+        });
+    }
+
+    function recomputeMulti() {
+        var entered = multiRows.reduce(function (s, r) {
+            return r.active ? s + Math.max(0, Math.round(Number(r.amount) || 0)) : s;
+        }, 0);
+        el('tgs-receipt-multi-entered').textContent = fmt(entered) + 'đ';
+
+        var st = el('tgs-receipt-multi-status');
+        var diff = entered - editingAmount;
+        if (diff === 0) {
+            st.textContent = 'Đã khớp tổng tiền';
+            st.className = 'font-bold text-emerald-600';
+        } else if (diff > 0) {
+            st.textContent = 'Thừa ' + fmt(diff) + 'đ';
+            st.className = 'font-bold text-red-600';
+        } else {
+            st.textContent = 'Còn thiếu ' + fmt(-diff) + 'đ';
+            st.className = 'font-bold text-amber-600';
+        }
+    }
+
+    function multiValidationError() {
+        var active = multiRows.filter(function (r) { return r.active; });
+        if (active.length < 2) {
+            return 'Đa HTTT cần ít nhất 2 hình thức được tick.';
+        }
+        var sum = 0;
+        for (var i = 0; i < active.length; i++) {
+            var r = active[i];
+            var amt = Math.max(0, Math.round(Number(r.amount) || 0));
+            if (amt <= 0) return r.label + ': chưa nhập số tiền.';
+            var denom = MULTI_VOUCHER_DENOMS[r.key] || 0;
+            if (denom && amt % denom !== 0) {
+                return r.label + ': phải là bội số của ' + fmt(denom) + 'đ.';
+            }
+            sum += amt;
+        }
+        if (sum !== editingAmount) {
+            return 'Tổng các hình thức (' + fmt(sum) + 'đ) phải đúng bằng số tiền phiếu thu (' + fmt(editingAmount) + 'đ).';
+        }
+        return '';
+    }
+
+    function syncMultiPanel() {
+        var isMulti = el('tgs-receipt-method-select').value === MULTI_KEY;
+        el('tgs-receipt-multi-panel').classList.toggle('hidden', !isMulti);
+        el('tgs-receipt-method-note').classList.toggle('hidden', isMulti);
+        if (isMulti) {
+            buildMultiRows();
+            rebalanceMulti();
+            renderMultiRows();
+            recomputeMulti();
+        }
+    }
 
     function findPayment(receiptId) {
         var list = (currentPayload && currentPayload.payments) || [];
@@ -763,10 +942,12 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
         if (!item) return;
 
         editingReceiptId = Number(receiptId);
+        editingAmount = Math.max(0, Math.round(Number(item.amount) || 0));
         el('tgs-receipt-method-info').textContent =
             item.code + ' · ' + fmt(item.amount) + 'đ · đang là ' + (item.method_label || '');
         preselectMethod(item);
         el('tgs-receipt-method-error').classList.add('hidden');
+        syncMultiPanel();
 
         var modal = el('tgs-receipt-method-modal');
         modal.classList.remove('hidden');
@@ -779,6 +960,10 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
         modal.classList.add('hidden');
         modal.classList.remove('flex');
         editingReceiptId = 0;
+        editingAmount = 0;
+        multiRows = [];
+        el('tgs-receipt-multi-panel').classList.add('hidden');
+        el('tgs-receipt-method-note').classList.remove('hidden');
     };
 
     window.tgsSaveReceiptMethod = async function () {
@@ -788,22 +973,42 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
         var method = el('tgs-receipt-method-select').value;
         var errEl = el('tgs-receipt-method-error');
         var btn = el('tgs-receipt-method-save');
+        var isMulti = method === MULTI_KEY;
 
         errEl.classList.add('hidden');
+
+        if (isMulti) {
+            var loi = multiValidationError();
+            if (loi) {
+                errEl.textContent = loi;
+                errEl.classList.remove('hidden');
+                return;
+            }
+        }
+
         btn.disabled = true;
         btn.textContent = 'Đang lưu...';
 
         try {
             var fd = new FormData();
-            fd.append('action', 'tgs_pos_update_receipt_method');
             fd.append('nonce', nonce());
             fd.append('receipt_id', String(editingReceiptId));
-            fd.append('method', method);
+
+            if (isMulti) {
+                fd.append('action', 'tgs_pos_split_receipt_method');
+                fd.append('lines', JSON.stringify(
+                    multiRows.filter(function (r) { return r.active; })
+                        .map(function (r) { return { method: r.key, amount: Math.round(Number(r.amount) || 0) }; })
+                ));
+            } else {
+                fd.append('action', 'tgs_pos_update_receipt_method');
+                fd.append('method', method);
+            }
 
             var res = await fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'same-origin' });
             var data = await res.json();
             if (!data || !data.success) {
-                throw new Error((data && data.data && data.data.message) || 'Không sửa được hình thức.');
+                throw new Error((data && data.data && data.data.message) || 'Không lưu được hình thức.');
             }
 
             window.tgsCloseReceiptMethodEdit();
@@ -822,7 +1027,10 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
         }
     };
 
-    // Enter ở ô chọn = bấm Lưu
+    // Đổi lựa chọn → bật/tắt panel Đa HTTT
+    el('tgs-receipt-method-select').addEventListener('change', syncMultiPanel);
+
+    // Enter ở ô chọn = bấm Lưu (bỏ qua khi đang ở panel Đa HTTT để không lưu hụt)
     el('tgs-receipt-method-select').addEventListener('keydown', function (event) {
         if (event.key === 'Enter') {
             event.preventDefault();
