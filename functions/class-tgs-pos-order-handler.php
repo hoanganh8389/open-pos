@@ -222,6 +222,37 @@ class TGS_POS_Order_Handler
             }
             $customer_id = $customer_result['customer_id'];
 
+            /*
+             * ─── CHỐT MÃ PHIẾU BÁN: KHÔNG ĐƯỢC TRÙNG SỔ ────────────────────
+             *
+             * Nhiều tab POS cùng hiển thị một số phiếu (peek), và mã còn có thể
+             * đã bị phần mềm cũ chiếm. Đây là điểm chốt DUY NHẤT tạo phiếu bán:
+             * nếu $sale_code đã tồn tại trong local_ledger thì BỎ, xin mã sạch
+             * kế tiếp từ bộ đếm dạng mới. $order_reassigned_code_from giữ mã cũ
+             * để trả về JS cảnh báo nhân viên.
+             */
+            $order_reassigned_code_from = null;
+            if ($sale_code !== '' && class_exists('TGS_POS_Sale_Code')) {
+                $guard = 0;
+                while ($guard++ < 20) {
+                    $dup = (int) $wpdb->get_var($wpdb->prepare(
+                        "SELECT COUNT(*) FROM {$wpdb->prefix}local_ledger WHERE local_ledger_code = %s",
+                        $sale_code
+                    ));
+                    if ($dup === 0) {
+                        break;
+                    }
+                    $fresh = strtoupper(trim((string) TGS_POS_Sale_Code::generate()));
+                    if ($fresh === '' || $fresh === strtoupper((string) $sale_code)) {
+                        break;
+                    }
+                    if ($order_reassigned_code_from === null) {
+                        $order_reassigned_code_from = $sale_code;
+                    }
+                    $sale_code = $fresh;
+                }
+            }
+
             // STEP 2: Tạo phiếu bán hàng (SALE_ORDER)
             $sale_ledger_id = self::create_sale_ledger($sale_code, $order_note, $delivery_method, $customer_id, $total, $discount, $applied_promotions, $payment_plan, $source_type, $employee_id, $now, $checkout_token);
             if (!$sale_ledger_id) {
@@ -368,6 +399,7 @@ class TGS_POS_Order_Handler
                 'success' => true,
                 'order_id' => $sale_ledger_id,
                 'sale_code' => $sale_code,
+                'code_reassigned' => $order_reassigned_code_from,
                 'receipt_ids' => $receipt_ids,
                 'export_ledger_id' => $export_ledger_id,
                 'promo_split' => $promo_split,
@@ -653,11 +685,20 @@ class TGS_POS_Order_Handler
         }
 
         $ledger_table = $wpdb->prefix . 'local_ledger';
-        $promo_code = $parent_sale_code . self::promo_split_code_suffix();
 
         /*
-         * Mã phiếu tách = mã phiếu cha + "Z", đúng như phần mềm cũ đặt. Trùng mã
-         * là dữ liệu hỏng, nên chặn ngay thay vì đẻ ra phiếu thứ hai cùng mã.
+         * Mã bill Z suy từ mã phiếu cha:
+         *   dạng mới 2001AA000641 → 2001Z000641Z (đổi mốc "AA"→"Z" + nối "Z")
+         *   dạng cũ  26003B01K23  → 26003B01K23Z (giữ quy ước nối "Z")
+         * Xem TGS_POS_Sale_Code::to_split_code().
+         */
+        $promo_code = class_exists('TGS_POS_Sale_Code')
+            ? TGS_POS_Sale_Code::to_split_code($parent_sale_code)
+            : $parent_sale_code . self::promo_split_code_suffix();
+
+        /*
+         * Trùng mã bill Z là dữ liệu hỏng, nên chặn ngay thay vì đẻ ra phiếu
+         * thứ hai cùng mã.
          */
         $existing = intval($wpdb->get_var($wpdb->prepare(
             "SELECT local_ledger_id FROM {$ledger_table} WHERE local_ledger_code = %s LIMIT 1",
@@ -1021,8 +1062,21 @@ class TGS_POS_Order_Handler
         }
 
         $wpdb->insert($ledger_table, $ledger_row);
+        $sale_ledger_id = $wpdb->insert_id;
 
-        return $wpdb->insert_id;
+        /*
+         * Lưu OK: đẩy bộ đếm số phiếu bán lên số vừa dùng, để tab/lần bán sau
+         * gợi ý đúng số kế tiếp. Chỉ phiếu bán thường mới tiêu số của bộ đếm;
+         * bill Z dùng lại số cha.
+         */
+        if ($parent_ledger_id <= 0 && class_exists('TGS_POS_Sale_Code')) {
+            $parsed = TGS_POS_Sale_Code::parse_sale_code($sale_code);
+            if ($parsed && empty($parsed['is_split'])) {
+                TGS_POS_Sale_Code::mark_used($parsed['seq']);
+            }
+        }
+
+        return $sale_ledger_id;
     }
 
     /**

@@ -643,6 +643,14 @@ window.posOrderMethods = {
         if (result.data?.sale_code) {
           this.receiptNo = result.data.sale_code;
         }
+        // Số phiếu khách thấy đã bị dùng (nhiều tab trùng số / phần mềm cũ) →
+        // hệ thống tự đổi sang mã mới. Báo cho nhân viên.
+        if (result.data?.code_reassigned) {
+          this.showToast(
+            "warning",
+            `Số phiếu ${result.data.code_reassigned} đã được dùng — hệ thống chuyển sang ${result.data.sale_code}`,
+          );
+        }
         this.lastOrderInfo = result.data || {};
         this.lastOrderLoyaltyPoints = Number(
           this.lastOrderInfo?.points_earned ??

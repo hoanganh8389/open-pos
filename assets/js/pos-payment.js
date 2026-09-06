@@ -553,6 +553,12 @@ window.posPaymentMethods = {
     if (newSaleCode) {
       this.receiptNo = newSaleCode;
     }
+    if (payload.code_reassigned && typeof this.showToast === "function") {
+      this.showToast(
+        "warning",
+        `Số phiếu ${payload.code_reassigned} đã được dùng — hệ thống chuyển sang ${newSaleCode}`,
+      );
+    }
     if (newSaleId > 0) {
       this.qrSaleLedgerId = newSaleId;
     }

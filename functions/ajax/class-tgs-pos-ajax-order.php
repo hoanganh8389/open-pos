@@ -508,11 +508,12 @@ class TGS_POS_Ajax_Order
 
         if ($should_defer_sale_commit) {
             TTCK_API::set_payload($wc_order_id, $sale_args, 'pending');
-            $next_sale_code = self::issue_reserved_sale_code();
+            $next_sale_code = self::peek_next_sale_code();
 
             wp_send_json_success([
                 'order_id' => 0,
                 'sale_code' => $sale_code,
+                'code_reassigned' => self::$sale_code_reassigned_from,
                 'next_sale_code' => $next_sale_code,
                 'wc_order_id' => $wc_order_id,
                 'qr_url' => isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '',
@@ -539,7 +540,10 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => $commit_result->get_error_message()]);
         }
 
-        $commit_result['next_sale_code'] = self::issue_reserved_sale_code();
+        $commit_result['next_sale_code'] = self::peek_next_sale_code();
+        if (empty($commit_result['code_reassigned'])) {
+            $commit_result['code_reassigned'] = self::$sale_code_reassigned_from;
+        }
 
         /*
          * ─── TRẢ LUÔN ẢNH CHỤP THANH TOÁN CHO BILL VỪA BÁN ──────────────────
@@ -580,7 +584,15 @@ class TGS_POS_Ajax_Order
     {
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
-        $sale_code = self::issue_reserved_sale_code();
+        /*
+         * PEEK: trả số kế tiếp từ DB mà KHÔNG tăng bộ đếm — nhiều tab bán hàng
+         * cùng thấy một số. Mã chỉ thật sự bị chốt (và chống trùng) lúc bấm
+         * Thanh toán, xem claim_or_issue_sale_code().
+         */
+        $sale_code = class_exists('TGS_POS_Sale_Code')
+            ? TGS_POS_Sale_Code::peek()
+            : self::issue_reserved_sale_code();
+
         if ($sale_code === '') {
             wp_send_json_error(['message' => 'Khong the cap ma hoa don moi']);
         }
@@ -592,6 +604,16 @@ class TGS_POS_Ajax_Order
 
     public static function reserve_prefetched_sale_codes($count = 1)
     {
+        /*
+         * Không còn "đặt trước" nhiều mã khác nhau: chỉ bơm MỘT mã peek() lặp
+         * lại (giữ cấu trúc mảng để JS không phải sửa). Các tab dùng chung số;
+         * chống trùng dồn về lúc thanh toán.
+         */
+        if (class_exists('TGS_POS_Sale_Code')) {
+            $peek = TGS_POS_Sale_Code::peek();
+            return $peek === '' ? [] : [$peek];
+        }
+
         $count = max(1, min(20, intval($count)));
         $codes = [];
 
@@ -739,6 +761,10 @@ class TGS_POS_Ajax_Order
         return [
             'order_id' => $result['order_id'],
             'sale_code' => $result['sale_code'],
+            // Mã khách gửi lên bị trùng nên hệ thống đã đổi — JS báo nhân viên.
+            // Ưu tiên mã bị đổi ở bước tạo phiếu (create_order), rồi tới bước
+            // chốt mã (claim_or_issue_sale_code).
+            'code_reassigned' => $result['code_reassigned'] ?? self::$sale_code_reassigned_from,
             'promo_split' => $promo_split,
             'has_promo_split' => $promo_split ? 1 : 0,
             // Trả về để màn hình hóa đơn biết đơn đã có ghi chú hay chưa —
@@ -1073,13 +1099,16 @@ class TGS_POS_Ajax_Order
         return strpos((string) $method, 'ttck_up_') === 0;
     }
 
+    /** Cờ đánh dấu mã khách gửi lên đã bị đổi (trùng) khi chốt đơn. */
+    private static $sale_code_reassigned_from = null;
+
     /**
-     * Generate sale code (HD{blog_id}_{random})
+     * Generate sale code — dạng tuần tự {mã shop}AA{số} (xem TGS_POS_Sale_Code).
      */
     private static function generate_sale_code()
     {
         /*
-         * Dạng mới, tối đa 12 ký tự: {mã shop}{chữ}{số} — 26003B00123.
+         * Dạng đang dùng, tối đa 12 ký tự: {mã shop}AA{số tuần tự} — 2001AA000641.
          * Xem TGS_POS_Sale_Code để biết quy luật và cách chống trùng.
          */
         if (class_exists('TGS_POS_Sale_Code')) {
@@ -1237,6 +1266,29 @@ class TGS_POS_Ajax_Order
             && intval($reservation['user_id'] ?? 0) === get_current_user_id();
     }
 
+    /**
+     * Số phiếu bán kế tiếp để HIỂN THỊ (không tăng bộ đếm). Rơi về
+     * issue_reserved_sale_code() nếu lớp cấp mã chưa nạp.
+     */
+    private static function peek_next_sale_code()
+    {
+        if (class_exists('TGS_POS_Sale_Code')) {
+            $peek = TGS_POS_Sale_Code::peek();
+            if ($peek !== '') {
+                return $peek;
+            }
+        }
+
+        return self::issue_reserved_sale_code();
+    }
+
+    /**
+     * Cấp một mã phiếu bán MỚI, đã tăng bộ đếm nguyên tử + kiểm tra sổ.
+     *
+     * TGS_POS_Sale_Code::generate() đã lo compare-and-swap và dò trùng trong
+     * local_ledger, nên ở đây chỉ cần đặt trước (transient) làm lớp mềm chống
+     * hai nhân viên bấm cùng lúc trong khoảng vài giây.
+     */
     private static function issue_reserved_sale_code()
     {
         $attempts = 0;
@@ -1244,14 +1296,10 @@ class TGS_POS_Ajax_Order
         while ($attempts < 20) {
             $attempts++;
             $sale_code = strtoupper(trim((string) self::generate_sale_code()));
-            if (!self::is_valid_sale_code($sale_code)) {
+            if ($sale_code === '' || !self::is_valid_sale_code($sale_code)) {
                 continue;
             }
-            /*
-             * Bỏ luôn mã trùng quy ước phiếu tách. Bộ ký tự ở trên đã không còn
-             * chữ Z, nhưng mã còn có thể do tgs_shop_management cấp — chặn ở
-             * đây thì đổi bên nào cũng không lọt.
-             */
+            // Mã phiếu bán dạng mới không bao giờ đuôi Z; guard cho chắc.
             if (self::sale_code_looks_like_promo_split($sale_code)) {
                 continue;
             }
@@ -1269,19 +1317,45 @@ class TGS_POS_Ajax_Order
         return '';
     }
 
+    /**
+     * Chốt mã phiếu bán lúc THANH TOÁN.
+     *
+     * Nhiều tab POS cùng hiển thị một số (peek). Tab nào bấm thanh toán trước
+     * thì "nhận" số đó nếu nó CHƯA có trong sổ; tab sau thấy số đã bị dùng →
+     * tự nhảy sang số kế tiếp và ghi cờ $sale_code_reassigned_from để JS báo
+     * cho nhân viên.
+     */
     private static function claim_or_issue_sale_code($requested_sale_code = '')
     {
+        self::$sale_code_reassigned_from = null;
         $requested_sale_code = strtoupper(trim((string) $requested_sale_code));
 
         if (
-            self::is_valid_sale_code($requested_sale_code)
-            && self::is_sale_code_reserved_for_current_user($requested_sale_code)
+            $requested_sale_code !== ''
+            && self::is_valid_sale_code($requested_sale_code)
+            && !self::sale_code_looks_like_promo_split($requested_sale_code)
             && !self::is_sale_code_already_used($requested_sale_code)
         ) {
             return $requested_sale_code;
         }
 
-        return self::issue_reserved_sale_code();
+        $fresh = self::issue_reserved_sale_code();
+
+        if (
+            $fresh !== ''
+            && $requested_sale_code !== ''
+            && $fresh !== $requested_sale_code
+        ) {
+            self::$sale_code_reassigned_from = $requested_sale_code;
+        }
+
+        return $fresh;
+    }
+
+    /** Mã khách gửi lên có bị đổi ở lần chốt gần nhất không (để trả về JS). */
+    public static function last_reassigned_sale_code_from()
+    {
+        return self::$sale_code_reassigned_from;
     }
 
     /**
@@ -7692,7 +7766,7 @@ class TGS_POS_Ajax_Order
                 TTCK_API::mark_payload_committed($wc_order_id, intval($commit_result['order_id'] ?? 0));
 
                 $response = array_merge($response, $commit_result);
-                $response['next_sale_code'] = self::issue_reserved_sale_code();
+                $response['next_sale_code'] = self::peek_next_sale_code();
 
                 $new_sale_ledger_id = intval($commit_result['order_id'] ?? 0);
                 $commit_snapshot = self::get_payment_snapshot_from_meta(
