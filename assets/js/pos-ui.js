@@ -1210,27 +1210,41 @@ window.posUiMethods = {
   },
 
   /**
-   * Enter ở ô SL của bảng giỏ máy bàn = chốt số lượng vừa gõ rồi TRẢ CON TRỎ
-   * VỀ Ô TÌM SẢN PHẨM (id="barcode-search-input") để quét mã mặt hàng kế tiếp.
-   * Không nhảy xuống dòng SL kế như trước — muốn sửa dòng kế thì bấm phím ↑/↓,
-   * hành vi đó vẫn do navigateCompactQtyEdit() đảm nhiệm.
+   * Enter ở ô SL của bảng giỏ máy bàn:
    *
-   * Sửa số xong là quét mã mới được luôn, cả ca bán không phải rời bàn phím để
-   * đi tìm chuột. Riêng màn chạm bản 2 (dong-gio.php) vẫn dùng
-   * handleCompactQtyEditEnter() nên giữ nguyên hành vi cũ, không đụng vào.
+   *   • Dòng CHƯA phải dòng cuối → commit số vừa gõ rồi XUỐNG ô SL của dòng kế
+   *     (giữ thao tác gõ số liên tiếp như trước).
+   *   • Dòng CUỐI CÙNG → commit rồi TRẢ CON TRỎ về ô tìm sản phẩm
+   *     (id="barcode-search-input") để quét mã mặt hàng tiếp theo.
+   *
+   * Phím ↑/↓ vẫn do navigateCompactQtyEdit() đảm nhiệm, không đổi.
+   * Riêng màn chạm bản 2 (dong-gio.php) vẫn dùng handleCompactQtyEditEnter()
+   * nên giữ hành vi xuống dòng như cũ, không đụng vào.
    */
-  async commitCompactQtyEditToSearch(item, event) {
+  async handleCompactQtyEditEnterAdvance(item, event) {
     if (event) {
       event.preventDefault();
     }
 
-    await this.commitCompactQtyEdit(item);
+    const rows = Array.isArray(this.getCompactCartRows?.())
+      ? this.getCompactCartRows()
+      : [];
+    const currentKey = this.getCompactCartEditKey(item);
+    const currentIndex = rows.findIndex(
+      (row) => this.getCompactCartEditKey(row) === currentKey,
+    );
 
-    // Dọn sạch ô tìm (từ khóa/dropdown cũ) — việc kế tiếp là quét mã mới.
+    // Còn dòng phía dưới → xuống dòng SL kế tiếp, commit xong mới nhảy.
+    if (currentIndex !== -1 && currentIndex < rows.length - 1) {
+      await this.navigateCompactQtyEdit(item, 1);
+      return;
+    }
+
+    // Đã là dòng cuối → chốt số rồi nhảy lên ô tìm để quét mã mới.
+    await this.commitCompactQtyEdit(item);
     if (typeof this.finishAutoAddedSearch === "function") {
       this.finishAutoAddedSearch();
     }
-
     if (typeof this.focusProductSearch === "function") {
       this.focusProductSearch();
     }

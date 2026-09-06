@@ -54,6 +54,7 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                 'sales_report' => 'reports',
                                 'sales_summary' => 'reports',
                                 'category_sales_report' => 'reports',
+                                'daily_sales_report' => 'reports',
                                 'stock_max_existing' => 'settings',
                                 'stock_max_new' => 'settings',
                                 'selling_policies' => 'settings',

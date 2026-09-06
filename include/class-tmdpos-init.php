@@ -474,7 +474,7 @@ if (!class_exists('Tmdpos_Init')) {
                               'pos-settings', 'pos-shop-theme', 'pos-viettel-tax', 'pos-transfer-request', 'pos-transfer-request-create',
                               'pos-adjustment-export', 'pos-adjustment-export-create', 'pos-internal-transfers',
                               'pos-money-transfer', 'pos-money-transfer-create',
-                              'pos-return-history', 'pos-stock-report', 'pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-category-sales-report', 'pos-cash-fund', 'pos-stock-max-existing', 'pos-stock-max-new',
+                              'pos-return-history', 'pos-stock-report', 'pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-stock-max-existing', 'pos-stock-max-new',
                               'pos-expiring', 'pos-training', 'pos-activity-log', 'pos-customer-lookup');
 
             if (is_page($pos_pages)) {
@@ -529,6 +529,10 @@ if (!class_exists('Tmdpos_Init')) {
             if (is_page('pos-category-sales-report')) {
                 wp_enqueue_style('tmdpos-category-sales-report-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-category-sales-report.css', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-category-sales-report.css'));
                 wp_enqueue_script('tmdpos-category-sales-report-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-category-sales-report.js', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-category-sales-report.js'), true);
+            }
+            if (is_page('pos-daily-sales-report')) {
+                wp_enqueue_style('tmdpos-category-sales-report-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-category-sales-report.css', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-category-sales-report.css'));
+                wp_enqueue_script('tmdpos-daily-sales-report-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-daily-sales-report.js', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-daily-sales-report.js'), true);
             }
         }
 
@@ -842,6 +846,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-sales-report' => 'Pos Báo cáo bán hàng',
                 'pos-sales-summary' => 'Pos Tổng hợp bán hàng',
                 'pos-category-sales-report' => 'Pos Báo cáo bán hàng theo danh mục',
+                'pos-daily-sales-report' => 'Pos Báo cáo doanh số theo ngày',
                 'pos-cash-fund' => 'Pos Quản lý quỹ',
                 'pos-shop-theme' => 'Pos Giao diện bán hàng',
                 // Tra khách xuyên shop — xem docs/lich-su-mua-hang-toan-he-thong.md
@@ -1182,7 +1187,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             if (!$is_pos_page) {
-                foreach (array('pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-category-sales-report', 'pos-cash-fund', 'pos-customer-lookup') as $pos_report_slug) {
+                foreach (array('pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-customer-lookup') as $pos_report_slug) {
                     $pos_report_page = self::tmdpos_find_page_by_slug($pos_report_slug);
                     if ($pos_report_page && (int) $pos_report_page->ID === (int) $current_page_id) {
                         $is_pos_page = true;
@@ -1321,6 +1326,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-sales-report' => array('Pos Báo cáo bán hàng', 'pos-sales-report.php'),
                 'pos-sales-summary' => array('Pos Tổng hợp bán hàng', 'pos-sales-summary.php'),
                 'pos-category-sales-report' => array('Pos Báo cáo bán hàng theo danh mục', 'pos-category-sales-report.php'),
+                'pos-daily-sales-report' => array('Pos Báo cáo doanh số theo ngày', 'pos-daily-sales-report.php'),
                 'pos-cash-fund' => array('Pos Quản lý quỹ', 'pos-cash-fund.php'),
                 'pos-shop-theme' => array('Pos Giao diện bán hàng', 'pos-shop-theme.php'),
                 'pos-customer-lookup' => array('Pos Tra cứu lịch sử toàn quốc', 'pos-customer-lookup.php'),
