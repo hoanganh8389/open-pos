@@ -7,25 +7,32 @@
  * description clamp, status badge).
  */
 
-#pos-vtb-transactions .pos-filter-grid {
+body.pos-ui-v2 #pos-vtb-transactions .pos-filter-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: 10px;
     align-items: end;
 }
 
-#pos-vtb-transactions .pos-vtb-filter-grid button.pos-btn-primary,
-#pos-vtb-transactions .pos-vtb-filter-grid button.pos-btn-secondary {
+body.pos-ui-v2 #pos-vtb-transactions .pos-vtb-filter-grid button.pos-btn-primary,
+body.pos-ui-v2 #pos-vtb-transactions .pos-vtb-filter-grid button.pos-btn-secondary {
     height: 36px;
 }
 
-#pos-vtb-transactions .pos-vtb-summary-card {
+body.pos-ui-v2 #pos-vtb-transactions .pos-vtb-summary-card {
     padding: 10px 14px;
     margin-bottom: 10px;
 }
 
-#pos-vtb-transactions .pos-vtb-table-card {
+body.pos-ui-v2 #pos-vtb-transactions .pos-vtb-table-card {
     padding: 0;
+    overflow: hidden;
+}
+
+@media (min-width: 900px) {
+    body.pos-ui-v2 #pos-vtb-transactions .pos-vtb-filter-grid {
+        grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr) minmax(150px, .8fr) minmax(130px, .7fr);
+    }
 }
 
 #pos-vtb-transactions .pos-vtb-desc {
@@ -114,4 +121,29 @@
 
 #pos-vtb-transactions .pos-link:hover {
     text-decoration: underline;
+}
+
+/* === Scrollbar ngang mỏng cho bảng === */
+#pos-vtb-transactions .pos-table-scroll-frame {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+}
+#pos-vtb-transactions .pos-table-scroll-frame::-webkit-scrollbar {
+    height: 6px;
+}
+#pos-vtb-transactions .pos-table-scroll-frame::-webkit-scrollbar-track {
+    background: transparent;
+}
+#pos-vtb-transactions .pos-table-scroll-frame::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 3px;
+}
+#pos-vtb-transactions .pos-table-scroll-frame:hover::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+}
+
+/* === Footer tổng tiền === */
+#pos-vtb-transactions #pos-vtb-foot td {
+    border-top: 2px solid #cbd5e1;
 }

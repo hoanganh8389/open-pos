@@ -4,6 +4,7 @@ defined('ABSPATH') || exit;
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 
 $page_title = 'Quản lý giao dịch thanh toán';
+$today = wp_date('Y-m-d');
 tgs_pos_layout_header($page_title, 'vtb_transactions');
 ?>
 <main id="pos-vtb-transactions" class="pos-page-shell pos-ui-normalized pos-report-page px-2 py-2">
@@ -20,11 +21,11 @@ tgs_pos_layout_header($page_title, 'vtb_transactions');
         <div class="pos-filter-grid pos-vtb-filter-grid">
             <label class="pos-filter-label">
                 <span class="pos-filter-label-text">Từ ngày</span>
-                <input id="pos-vtb-from" type="date" class="pos-filter-input" value="<?php echo esc_attr(date('Y-m-d', strtotime('-7 days'))); ?>" max="<?php echo esc_attr(date('Y-m-d')); ?>">
+                <input id="pos-vtb-from" type="date" class="pos-filter-input" value="<?php echo esc_attr($today); ?>" max="<?php echo esc_attr($today); ?>">
             </label>
             <label class="pos-filter-label">
                 <span class="pos-filter-label-text">Đến ngày</span>
-                <input id="pos-vtb-to" type="date" class="pos-filter-input" value="<?php echo esc_attr(date('Y-m-d')); ?>" max="<?php echo esc_attr(date('Y-m-d')); ?>">
+                <input id="pos-vtb-to" type="date" class="pos-filter-input" value="<?php echo esc_attr($today); ?>" max="<?php echo esc_attr($today); ?>">
             </label>
             <label class="pos-filter-label">
                 <span class="pos-filter-label-text">Số dòng / trang</span>
@@ -42,7 +43,7 @@ tgs_pos_layout_header($page_title, 'vtb_transactions');
 
     <section class="pos-page-card pos-vtb-summary-card">
         <div class="flex items-center justify-between gap-2">
-            <strong id="pos-vtb-summary" class="text-sm text-slate-700">Bấm "Tìm kiếm" để tải danh sách giao dịch.</strong>
+            <strong id="pos-vtb-summary" class="text-sm text-slate-700" role="status" aria-live="polite">Đang tải giao dịch hôm nay...</strong>
         </div>
         <nav id="pos-vtb-pagination" class="pos-vtb-pagination" hidden></nav>
     </section>
@@ -51,9 +52,9 @@ tgs_pos_layout_header($page_title, 'vtb_transactions');
         <div class="pos-table-scroll-frame">
             <table id="pos-vtb-table" class="pos-table pos-smart-grid min-w-full text-sm" data-pos-smart-grid="1" data-grid-schema="vtb-transactions-v1">
                 <colgroup>
-                    <col style="width:170px"><col style="width:120px"><col style="width:150px"><col style="width:170px">
-                    <col style="width:160px"><col style="width:130px"><col style="width:140px"><col style="width:130px">
-                    <col style="width:120px"><col style="width:280px"><col style="width:110px"><col style="width:90px">
+                    <col style="width:180px"><col style="width:130px"><col style="width:160px"><col style="width:200px">
+                    <col style="width:170px"><col style="width:150px"><col style="width:160px"><col style="width:140px">
+                    <col style="width:140px"><col style="width:280px"><col style="width:120px"><col style="width:90px">
                 </colgroup>
                 <thead>
                     <tr class="bg-slate-100 text-left text-slate-700">
@@ -72,8 +73,9 @@ tgs_pos_layout_header($page_title, 'vtb_transactions');
                     </tr>
                 </thead>
                 <tbody id="pos-vtb-body">
-                    <tr><td colspan="12" class="px-3 py-8 text-center text-slate-500">Bấm "Tìm kiếm" để tải danh sách giao dịch.</td></tr>
+                    <tr><td colspan="12" class="px-3 py-8 text-center text-slate-500">Đang tải dữ liệu...</td></tr>
                 </tbody>
+                <tfoot id="pos-vtb-foot" class="bg-slate-50 font-semibold text-slate-800"></tfoot>
             </table>
         </div>
     </section>

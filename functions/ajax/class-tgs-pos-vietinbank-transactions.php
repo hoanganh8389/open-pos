@@ -89,13 +89,25 @@ final class TGS_POS_VietinBank_Transactions
             wp_send_json_error(['message' => 'VietinBank search fail: ' . ($resp['error'] ?? 'unknown')]);
         }
 
-        $list = self::extract_transactions($resp['data'] ?? null);
+        $response_data = $resp['data'] ?? [];
+        $list = self::extract_transactions($response_data);
+
+        // Response thực tế có metadata ngay trong data; một số phiên bản API
+        // lại bọc thêm một lớp data. Giữ cả hai để phân trang không bị hiểu
+        // nhầm rằng chỉ có đúng số dòng của trang hiện tại.
+        $pagination = isset($response_data['data']) && is_array($response_data['data'])
+            ? $response_data['data']
+            : $response_data;
+        $total = isset($pagination['total'])
+            ? intval($pagination['total'])
+            : (isset($pagination['totalElements']) ? intval($pagination['totalElements']) : count($list));
+        $current_page = isset($pagination['pageIndex']) ? max(0, intval($pagination['pageIndex'])) : $page;
 
         wp_send_json_success([
             'message' => 'Lấy danh sách giao dịch thành công.',
             'rows'    => $list,
-            'total'   => isset($resp['data']['data']['total']) ? intval($resp['data']['data']['total']) : count($list),
-            'page'    => $page,
+            'total'   => $total,
+            'page'    => $current_page,
             'size'    => $size,
         ]);
     }

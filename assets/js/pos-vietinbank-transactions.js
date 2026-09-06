@@ -9,7 +9,9 @@
     var $size  = $('#pos-vtb-size');
     var $page  = $('#pos-vtb-page');
     var $btn   = $('#pos-vtb-search');
+    var $refresh = $('#pos-vtb-refresh');
     var $body  = $('#pos-vtb-body');
+    var $foot  = $('#pos-vtb-foot');
     var $sum   = $('#pos-vtb-summary');
     var $nav   = $('#pos-vtb-pagination');
 
@@ -38,10 +40,40 @@
 
     function statusBadge(s) {
         var code = String(s || '').trim();
+        var label = code;
         var klass = 'pos-vtb-badge';
-        if (code === '00') klass += ' pos-vtb-badge-ok';
-        else if (code !== '') klass += ' pos-vtb-badge-err';
-        return '<span class="' + klass + '">' + escapeHtml(code) + '</span>';
+        var title = '';
+        // VietinBank: "00" = thành công, mã khác = thất bại
+        if (code === '00') {
+            klass += ' pos-vtb-badge-ok';
+            label = 'Thành công';
+        } else if (code !== '') {
+            klass += ' pos-vtb-badge-err';
+            title = 'Mã lỗi: ' + code;
+        }
+        var titleAttr = title ? ' title="' + escapeHtml(title) + '"' : '';
+        return '<span class="' + klass + '"' + titleAttr
+             + ' data-code="' + escapeHtml(code) + '">'
+             + escapeHtml(label) + '</span>';
+    }
+
+    function renderTotalsFooter(rows) {
+        if (!rows.length) {
+            $foot.html('');
+            return;
+        }
+        var total = rows.reduce(function(s, r) {
+            var n = parseInt(r.amount, 10);
+            return s + (isNaN(n) ? 0 : n);
+        }, 0);
+        var count = rows.length;
+        $foot.html(
+            '<tr>' +
+            '<td colspan="9" class="px-2 py-2 text-right text-slate-700">Tổng cộng (' + count + ' giao dịch):</td>' +
+            '<td class="px-2 py-2 text-right text-emerald-700">' + total.toLocaleString('vi-VN') + ' ₫</td>' +
+            '<td colspan="2"></td>' +
+            '</tr>'
+        );
     }
 
     function rowHtml(t) {
@@ -57,8 +89,9 @@
             '<td class="px-2 py-1">' + escapeHtml(t.branchInfoName || '') + '</td>' +
             '<td class="px-2 py-1">' + escapeHtml(t.terminalInfoName || '') + '</td>' +
             '<td class="px-2 py-1">' + escapeHtml(t.methodInfoName || '') + '</td>' +
-            '<td class="px-2 py-1 pos-vtb-desc" title="' + escapeHtml(t.transactionDescription || '') + '">' +
-                escapeHtml(t.transactionDescription || '') + '</td>' +
+            '<td class="px-2 py-1" title="' + escapeHtml(t.transactionDescription || '') + '">' +
+                '<div class="pos-vtb-desc">' + escapeHtml(t.transactionDescription || '') + '</div>' +
+            '</td>' +
             '<td class="px-2 py-1 text-center">' + statusBadge(t.status) + '</td>' +
             '<td class="px-2 py-1 text-center">' +
                 '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener" class="pos-link">Chi tiết</a>' +
@@ -126,7 +159,10 @@
             return;
         }
 
+        $wrap.attr('aria-busy', 'true');
+        $sum.text('Đang tải danh sách giao dịch...');
         $btn.prop('disabled', true).data('old', $btn.text()).text('Đang tải…');
+        $refresh.prop('disabled', true);
 
         $.post(cfg.ajaxUrl || (window.ajaxurl || ''), {
             action:     'tgs_pos_vtb_list_transactions',
@@ -141,6 +177,7 @@
                 var msg = (resp && resp.data && resp.data.message) || 'Lỗi không xác định.';
                 $sum.html('<span class="pos-vtb-error">' + escapeHtml(msg) + '</span>');
                 renderRows([]);
+                renderTotalsFooter([]);
                 renderPagination(0, 0, parseInt($size.val(), 10) || 20);
                 return;
             }
@@ -154,14 +191,18 @@
             $sum.html('Tổng: <strong>' + total + '</strong> giao dịch — Trang ' + pageLabel);
             renderPagination(current, total, size);
             renderRows(rows);
+            renderTotalsFooter(rows);
         })
         .fail(function (xhr) {
             $sum.html('<span class="pos-vtb-error">HTTP ' + xhr.status + ' — không gọi được AJAX.</span>');
             renderRows([]);
+            renderTotalsFooter([]);
             renderPagination(0, 0, parseInt($size.val(), 10) || 20);
         })
         .always(function () {
             $btn.prop('disabled', false).text($btn.data('old') || 'Tìm kiếm');
+            $refresh.prop('disabled', false);
+            $wrap.removeAttr('aria-busy');
         });
     }
 
@@ -186,9 +227,13 @@
         $page.val(0);
         load();
     });
-    $('#pos-vtb-refresh').on('click', function() {
+    $refresh.on('click', function() {
         $page.val(0);
         load();
     });
+
+    // Trang báo cáo phải có dữ liệu ngay khi mở. Hai ngày mặc định đã được
+    // server đặt bằng ngày hiện tại theo timezone WordPress.
+    load();
 
 })(jQuery);

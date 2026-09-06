@@ -485,13 +485,39 @@ if (!class_exists('Tmdpos_Init')) {
             wp_enqueue_script('jquery');
 
             // Ẩn bizchat widget trên tất cả trang POS
-            $pos_pages = array('pos', 'pos-dashboard', 'pos-customers', 'pos-orders', 'pos-selling-policies',
-                              'pos-settings', 'pos-shop-theme', 'pos-viettel-tax', 'pos-transfer-request', 'pos-transfer-request-create',
-                              'pos-adjustment-export', 'pos-adjustment-export-create', 'pos-internal-transfers',
-                              'pos-money-transfer', 'pos-money-transfer-create',
-                              'pos-return-history', 'pos-stock-report', 'pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-stock-max-existing', 'pos-stock-max-new',
-                              'pos-expiring', 'pos-training', 'pos-activity-log', 'pos-customer-lookup',
-                              'pos-vietinbank-transactions');
+            $pos_pages = array(
+                'pos',
+                'pos-dashboard',
+                'pos-customers',
+                'pos-orders',
+                'pos-selling-policies',
+                'pos-settings',
+                'pos-shop-theme',
+                'pos-viettel-tax',
+                'pos-transfer-request',
+                'pos-transfer-request-create',
+                'pos-adjustment-export',
+                'pos-adjustment-export-create',
+                'pos-internal-transfers',
+                'pos-money-transfer',
+                'pos-money-transfer-create',
+                'pos-return-history',
+                'pos-stock-report',
+                'pos-stock-ledger',
+                'pos-cskh-log',
+                'pos-sales-report',
+                'pos-sales-summary',
+                'pos-category-sales-report',
+                'pos-daily-sales-report',
+                'pos-cash-fund',
+                'pos-stock-max-existing',
+                'pos-stock-max-new',
+                'pos-expiring',
+                'pos-training',
+                'pos-activity-log',
+                'pos-customer-lookup',
+                'pos-vietinbank-transactions',
+            );
 
             if (is_page($pos_pages)) {
                 wp_add_inline_style('wp-block-library', '
