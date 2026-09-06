@@ -679,7 +679,18 @@ class TGS_POS_Ajax_Order
                     foreach ($products_data as $existing_index => $existing_product) {
                         $existing_product_id = intval($existing_product['tgs_product_id'] ?? $existing_product['product_id'] ?? 0);
                         $existing_is_gift = !empty($existing_product['is_gift']);
-                        if ($existing_is_gift && $existing_product_id === $gift_product_id) {
+                        /*
+                         * "Quà tặng ngoài — chờ kế toán duyệt" (is_manual_gift_pending)
+                         * là DÒNG RIÊNG do nhân viên tự thêm, KHÔNG phải bản sao
+                         * của quà khuyến mãi. Nó có thể trùng mã hàng với quà KM
+                         * (mã đuôi Z) — trước đây vòng lặp này bắt trúng nó rồi
+                         * `continue`, làm MẤT hẳn dòng quà khuyến mãi khi lưu đơn
+                         * (bill Z chỉ còn 1 dòng). Bỏ qua dòng pending khi dò
+                         * trùng để hai dòng cùng tồn tại.
+                         */
+                        if ($existing_is_gift
+                            && empty($existing_product['is_manual_gift_pending'])
+                            && $existing_product_id === $gift_product_id) {
                             $existing_gift_index = $existing_index;
                             break;
                         }
