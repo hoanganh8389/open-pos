@@ -234,7 +234,7 @@ class TGS_POS_Ajax_Gift_Approval
             'entry_id'  => $entry_id,
             'entry_url' => $entry_url,
             'message'   => $auto_approve
-                ? 'Shop đang bật tự động duyệt — đơn đã được duyệt luôn, bấm Thanh toán được ngay. (Đã gửi Zalo cho kế toán biết.)'
+                ? 'Kế toán đang để tự động duyệt — đơn được duyệt luôn, bấm Thanh toán được ngay. (Đã gửi Zalo vào nhóm.)'
                 : 'Đã gửi kế toán duyệt. Hoá đơn tạm khoá cho tới khi được duyệt.',
         ]);
     }

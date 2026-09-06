@@ -76,7 +76,7 @@ window.posGiftApprovalMethods = {
     }
     if (g.status === "approved") {
       return g.auto
-        ? "Shop bật tự động duyệt — quà tặng ngoài đã duyệt, Thanh toán được ngay."
+        ? "Kế toán đang để tự động duyệt — quà tặng ngoài đã duyệt, Thanh toán được ngay."
         : "Đã được kế toán duyệt — có thể Thanh toán.";
     }
     return "";
