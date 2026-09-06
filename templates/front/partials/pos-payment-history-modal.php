@@ -88,7 +88,8 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
             <div id="tgs-extra-multi-panel" class="hidden space-y-2 border-t border-gray-100 pt-3">
                 <p class="text-[11px] text-gray-500 m-0">
                     Tick hình thức khách trả · phần còn lại tự dồn vào <strong>Tiền mặt</strong> ·
-                    voucher có mệnh giá chỉ nhận bội số.
+                    voucher có mệnh giá chỉ nhận bội số · có dòng <strong>Chuyển khoản</strong> thì
+                    bấm "Thu thêm" sẽ ra QR đúng số tiền dòng đó trước.
                 </p>
                 <div id="tgs-extra-multi-rows" class="space-y-1.5 overflow-y-auto pr-1" style="max-height: 14rem;"></div>
                 <div class="flex items-center justify-between text-xs px-1">
