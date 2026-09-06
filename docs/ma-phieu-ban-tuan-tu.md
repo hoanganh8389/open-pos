@@ -80,16 +80,23 @@
 **Trang quản trị → Cài đặt → "Cấu hình mã phiếu kế thừa từ phần mềm cũ"**
 (`tgs_shop_management`, route `sale-code-inheritance`).
 
-- Chọn shop → nhập "số phiếu bán bắt đầu chạy từ **N**".
-- **Không cho** đặt `N < highest_existing_sale_seq(shop)` (đặt thấp hơn là mã
-  mới đâm vào mã đã dùng). Cao hơn thì tuỳ ý.
-- Lưu:
-  - `update_option('tgs_pos_sale_seq_inherit_start', N)` (của blog được chọn)
-  - `update_option('tgs_pos_sale_seq', N)` → mã kế tiếp = `N+1`.
+- Chọn **shop** + **loại phiếu** (Phiếu bán / Phiếu hoàn) → nhập "số bắt đầu
+  chạy từ **N**".
+- **Không cho** đặt `N` thấp hơn số cao nhất đang có của shop đó **theo đúng
+  loại** (`highest_existing_sale_seq` / `highest_existing_return_seq`). Cao hơn
+  thì tuỳ ý.
+- Lưu (theo loại):
+  | Loại | Bảng kế thừa | Bộ đếm reset |
+  |---|---|---|
+  | Phiếu bán | `tgs_pos_sale_seq_inherit_start` | `tgs_pos_sale_seq` = N |
+  | Phiếu hoàn | `tgs_pos_return_seq_inherit_start` | `tgs_pos_return_seq` = N |
+  → mã kế tiếp = `N+1`.
 - AJAX: `TGS_Ajax_Sale_Code_Inheritance`
-  (`functions/ajax/class-tgs-ajax-sale-code-inheritance.php`), nonce
-  `tgs_sale_code_inherit_nonce`, cap `manage_options`, `switch_to_blog` cho từng
-  shop.
+  (`functions/ajax/class-tgs-ajax-sale-code-inheritance.php`), nhận thêm tham số
+  `kind` = `sale` | `return`; nonce `tgs_sale_code_inherit_nonce`, cap
+  `manage_options`, `switch_to_blog` cho từng shop.
+- Bảng "Hiện trạng các shop" hiện song song 2 cụm cột: PHIẾU BÁN | PHIẾU HOÀN
+  (cao nhất / bộ đếm / kế thừa / mã kế tiếp).
 
 ## 6. Nhận diện bill Z ở HẠ NGUỒN
 
