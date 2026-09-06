@@ -2401,7 +2401,7 @@ class TGS_POS_Ajax_Order
         }
 
         $payment = TTCK_API::find_payment_by_source('pos', $checkout_token);
-        if (!$payment) {
+        if (!$payment || ($payment['status'] ?? '') !== 'pending' || !empty($payment['is_expired'])) {
             return [];
         }
 
@@ -2467,7 +2467,7 @@ class TGS_POS_Ajax_Order
         }
 
         $payment = TTCK_API::find_payment_by_source('pos', $checkout_token);
-        if (!$payment) {
+        if (!$payment || ($payment['status'] ?? '') !== 'pending' || !empty($payment['is_expired'])) {
             return [];
         }
 
@@ -2491,6 +2491,8 @@ class TGS_POS_Ajax_Order
             'qr_url' => isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '',
             'qr_type' => isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '',
             'gateway_info' => isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [],
+            'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0),
+            'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0) ?: time(),
             'requires_qr_payment' => true,
             'payment_method' => sanitize_text_field((string) ($payment_plan['payment_method'] ?? 'cash')),
             'payment_method_label' => sanitize_text_field((string) ($payment_plan['payment_method_label'] ?? self::get_payment_method_label('cash'))),

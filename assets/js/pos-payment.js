@@ -176,7 +176,6 @@ window.posPaymentMethods = {
     };
     this.qrOrderId = null;
     this.qrSaleLedgerId = this.lastOrderInfo?.order_id || 0;
-    this.qrCheckAttempts = 0;
     this.generateQRCode({ amount, memo });
     this.showQRModal = true;
     this.armQrCountdown({});
@@ -214,7 +213,6 @@ window.posPaymentMethods = {
     this.qrGatewayInfo = null;
     this.qrOrderId = null;
     this.qrSaleLedgerId = null;
-    this.qrCheckAttempts = 0;
     this.generateQRCode({ amount, memo });
     this.showQRModal = true;
     this.armQrCountdown({});
@@ -431,7 +429,6 @@ window.posPaymentMethods = {
     };
     this.qrOrderId = null;
     this.qrSaleLedgerId = this.lastOrderInfo?.order_id || 0;
-    this.qrCheckAttempts = 0;
     this.generateQRCode({ amount, memo });
     this.showQRModal = true;
     this.armQrCountdown({});
@@ -443,12 +440,11 @@ window.posPaymentMethods = {
    *   2. Nếu paid + chưa commit → server chạy commit_pos_sale() ghi POS ledger
    *   3. applyPaidOrderResponse() cập nhật lastOrderInfo / receiptNo từ response
    *
-   * Dùng cho cả 3 luồng:
+   * Dùng cho 2 luồng:
    *   - VTBPoller.onSuccess  → server đã SETTLE payment (qua VTB API) nhưng CHƯA
    *     commit POS ledger → gọi helper này để trigger commit (forceCommit=false)
    *   - confirmBankTransfer (manual "Đã thanh toán") → staff chịu trách nhiệm,
    *     buộc commit dù chưa có biến động số dư (forceCommit=true)
-   *   - startPaymentAutoCheck đã xử lý riêng path của nó (gọi AJAX inline).
    *
    * @param {object} opts
    * @param {boolean} opts.forceCommit true = manual confirm, mark paid kể cả
@@ -547,9 +543,9 @@ window.posPaymentMethods = {
     }
   },
 
-  async confirmBankTransfer({ skipVerify = false } = {}) {
+  async confirmBankTransfer() {
     // Mã QR đã hết hạn 5 phút: chặn ngay, buộc bấm "Tạo mã mới".
-    if (!skipVerify && this.qrIsExpired) {
+    if (this.qrIsExpired) {
       this.showToast("warning", 'Mã QR đã hết hạn. Bấm "Tạo mã mới" để khách quét lại.');
       return;
     }
@@ -559,9 +555,11 @@ window.posPaymentMethods = {
     // thanh toán từ server (server-side sẽ được app mobile / VTB API / Telegram
     // cập nhật khi có biến động số dư).
     // Manual confirm → buộc commit kể cả khi chưa có biến động (trách nhiệm nhân viên).
-    await this.verifyBankTransferAndApply({ forceCommit: true });
+    const verifyResult = await this.verifyBankTransferAndApply({ forceCommit: true });
+    if (!verifyResult.success) {
+      return;
+    }
 
-    this.stopPaymentAutoCheck();
     this.showQRModal = false;
     this.openPaidReceiptWithViettelReview();
   },
@@ -644,92 +642,13 @@ window.posPaymentMethods = {
     }
   },
 
-  startPaymentAutoCheck() {
-    this.stopPaymentAutoCheck();
-
-    const maxAttempts = 40;
-
-    this.qrPollingInterval = setInterval(async () => {
-      this.qrCheckAttempts++;
-
-      if (this.qrCheckAttempts >= maxAttempts) {
-        this.stopPaymentAutoCheck();
-        this.showToast("info", "Hết thời gian chờ. Vui lòng kiểm tra lại.");
-        return;
-      }
-
-      try {
-        const formData = new FormData();
-        formData.append("action", "tgs_pos_check_payment_status");
-        formData.append("wc_order_id", this.qrOrderId);
-        formData.append("sale_ledger_id", this.qrSaleLedgerId || 0);
-        formData.append("nonce", window.posTailwindConfig?.nonce || "");
-
-        const response = await fetch(
-          window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
-          { method: "POST", body: formData },
-        );
-        const rawText = await response.text();
-        const jsonStart = rawText.indexOf("{");
-        if (jsonStart < 0) {
-          throw new Error("Invalid payment polling response");
-        }
-        const data = JSON.parse(rawText.slice(jsonStart));
-
-        if (!data.success) {
-          this.stopPaymentAutoCheck();
-          this.showToast(
-            "error",
-            data?.data?.message || "Không thể đồng bộ trạng thái thanh toán QR.",
-          );
-          return;
-        }
-
-        if (data.data.is_paid) {
-          if (!data.data.payment_synced) {
-            this.stopPaymentAutoCheck();
-            this.showToast(
-              "error",
-              "Đơn đã thanh toán nhưng chưa đồng bộ được phiếu thu POS.",
-            );
-            return;
-          }
-
-          // Hoà thông tin sale mới (đã commit ledger) vào lastOrderInfo + xóa giỏ
-          this.applyPaidOrderResponse(data.data);
-
-          this.lastOrderPayment = {
-            ...(this.lastOrderPayment || {}),
-            method: data.data.payment_method || this.lastOrderPayment?.method,
-          };
-
-          this.stopPaymentAutoCheck();
-          this.showToast("success", "Đã thanh toán thành công!");
-          this.confirmBankTransfer({ skipVerify: true });
-        }
-      } catch (error) {
-        console.error("Auto-check error:", error);
-      }
-    }, 3000);
-  },
-
-  stopPaymentAutoCheck() {
-    if (this.qrPollingInterval) {
-      clearInterval(this.qrPollingInterval);
-      this.qrPollingInterval = null;
-    }
-  },
-
   /* ─── Polling VietinBank API trong 5 phút QR (class VTBPoller toàn cục) ───
    *
-   * Trong khi `startPaymentAutoCheck()` hỏi DB local (TTCK_Payments), hàm
-   * này gọi thẳng VietinBank API — phát hiện khách đã quét/chuyển xong
-   * trước khi webhook Telegram / app NH báo về. Cùng chạy song song; cái
-   * nào về trước thắng.
+   * Đây là vòng polling duy nhất: gọi thẳng VietinBank API, đối chiếu theo
+   * bill code của payment rồi đồng bộ phiếu POS khi tiền đã về.
    *
-   * Được gọi từ pos-order.js sau khi armQrCountdown() với wc_order_id
-   * (thực chất là payment id của TTCK) + bill_code (sale_code) +
-   * qr_expires_at_ts.
+   * Được gọi từ pos-order.js sau khi armQrCountdown() với payment id của
+   * TTCK và thời điểm hết hạn QR.
    */
   startVtbPolling(opts) {
     this.stopVtbPolling();
@@ -738,20 +657,18 @@ window.posPaymentMethods = {
     const self = this;
 
     console.log('[TGS-VTB] startVtbPolling | payment_id=' + opts.payment_id
-      + ' bill_code=' + opts.bill_code
-      + ' expected_amount=' + opts.expected_amount
       + ' qr_expires_at_ts=' + opts.qr_expires_at_ts
       + ' nonce_set=' + (cfg.nonce ? 'y' : 'n'));
 
     this.vtbPoller = new window.VTBPoller({
       payment_id:       Number(opts.payment_id       || 0),
-      bill_code:        String(opts.bill_code        || ''),
-      expected_amount:  Number(opts.expected_amount  || 0),
       qr_expires_at_ts: Number(opts.qr_expires_at_ts || 0),
       onSuccess: async (txn) => {
         console.log('[TGS-VTB] onSuccess | txn_id=' + (txn.id || '?') + ' amount=' + txn.amount + ' → verifyBankTransferAndApply(forceCommit=false)');
-        self.showVtbToast('success',
-          `Đã nhận ${self.formatPrice(txn.amount)} từ ${txn.reqCardName || 'khách'}`);
+        if (Number(txn.amount || 0) > 0) {
+          self.showVtbToast('success',
+            `Đã nhận ${self.formatPrice(txn.amount)} từ ${txn.reqCardName || 'khách'}`);
+        }
         // Server đã SETTLE payment (qua VTB API) nhưng CHƯA commit POS ledger
         // — verifyBankTransferAndApply() sẽ gọi check_payment_status, backend
         // thấy is_paid=true → chạy commit_pos_sale() → trả payment_synced →
@@ -760,7 +677,6 @@ window.posPaymentMethods = {
         console.log('[TGS-VTB] onSuccess verifyBankTransferAndApply | result=' + JSON.stringify(result));
         if (result.success) {
           self.showToast('success', 'Đã thanh toán thành công!');
-          self.stopPaymentAutoCheck();
           self.showQRModal = false;
           self.openPaidReceiptWithViettelReview();
         }
@@ -772,13 +688,9 @@ window.posPaymentMethods = {
         self.showVtbToast('warning',
           `Lệch tiền: yêu cầu ${self.formatPrice(expected)} — GD thực ${self.formatPrice(txn.amount)} (${txn.reqCardName || ''}). Kiểm tra thủ công.`);
       },
-      onWarning: (txn) => {
-        console.log('[TGS-VTB] onWarning | amount=' + txn.amount + ' (no bill_code match)');
-        self.showVtbToast('warning',
-          `Có GD ${self.formatPrice(txn.amount)} từ ${txn.reqCardName || 'khách'} — không khớp bill_code. Bấm "Đã thanh toán" nếu đúng.`);
-      },
       onTimeout: () => {
         console.log('[TGS-VTB] onTimeout | payment_id=' + opts.payment_id);
+        self.onQrExpired();
         self.showVtbToast('info', 'Hết 5 phút chờ. Bấm "Tạo mã mới" để nhận thanh toán tiếp.');
       },
       onError: (status) => {
@@ -859,7 +771,6 @@ window.posPaymentMethods = {
 
   onQrExpired() {
     this.stopQrCountdown();
-    this.stopPaymentAutoCheck();
     this.qrIsExpired = true;
     this.qrImageUrl = "";
     this.qrCountdownLabel = "0:00";
@@ -948,7 +859,6 @@ window.posPaymentMethods = {
 
       this.qrImageUrl = data.data.qr_url;
       this.qrOrderId = data.data.wc_order_id || this.qrOrderId;
-      this.qrCheckAttempts = 0;
       if (data.data.gateway_info) {
         this.qrGatewayInfo = data.data.gateway_info;
       }
@@ -959,8 +869,6 @@ window.posPaymentMethods = {
       // QR mới = payment_id mới = cần polling lại từ đầu.
       this.startVtbPolling({
         payment_id:       this.qrOrderId,
-        bill_code:        data.data?.sale_code || this.receiptNo || '',
-        expected_amount:  Number(data.data?.gateway_info?.amount || this.getTotalWithTax() || 0),
         qr_expires_at_ts: Number(data.data?.qr_expires_at_ts || 0)
                            || (Math.floor(Date.now() / 1000) + 300),
       });
@@ -2572,7 +2480,6 @@ window.posPaymentMethods = {
   // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] END
 
   closeQRModal() {
-    this.stopPaymentAutoCheck();
     this.stopVtbPolling('cancelled');
     this.stopQrCountdown();
     this.showQRModal = false;
@@ -2583,7 +2490,6 @@ window.posPaymentMethods = {
     this.qrPreviewTitle = "";
     this.qrOrderId = null;
     this.qrSaleLedgerId = null;
-    this.qrCheckAttempts = 0;
     this.selectedGateway = null;
     this.qrGatewayInfo = null;
     this.qrIsExpired = false;

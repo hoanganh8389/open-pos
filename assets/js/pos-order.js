@@ -685,7 +685,6 @@ window.posOrderMethods = {
             this.qrImageUrl = result.data.qr_url || "";
             this.qrOrderId = result.data?.wc_order_id || 0;
             this.qrSaleLedgerId = result.data?.order_id || 0;
-            this.qrCheckAttempts = 0;
             this.selectedGateway =
               (this.wooGateways || []).find((item) => item.id === splitQrRow.method) || null;
             this.qrGatewayInfo = result.data?.gateway_info || {
@@ -699,6 +698,11 @@ window.posOrderMethods = {
               expiresAtTs: result.data?.qr_expires_at_ts,
               serverNowTs: result.data?.qr_server_now_ts,
             });
+            this.startVtbPolling({
+              payment_id:       this.qrOrderId,
+              qr_expires_at_ts: Number(result.data?.qr_expires_at_ts || 0)
+                                 || (Math.floor(Date.now() / 1000) + 300),
+            });
           } else {
             this.openSplitGatewayQr(splitQrRow);
           }
@@ -707,18 +711,14 @@ window.posOrderMethods = {
             this.qrImageUrl = result.data?.qr_url || "";
             this.qrOrderId = result.data?.wc_order_id || 0;
             this.qrSaleLedgerId = result.data?.order_id || 0;
-            this.qrCheckAttempts = 0;
             this.qrGatewayInfo = result.data?.gateway_info || null;
             this.armQrCountdown({
               expiresAtTs: result.data?.qr_expires_at_ts,
               serverNowTs: result.data?.qr_server_now_ts,
             });
-            // Polling VietinBank API — phát hiện thanh toán thật sớm hơn
-            // chờ webhook/app. Cùng chạy song song với startPaymentAutoCheck.
+            // Bắt đầu search VietinBank ngay khi QR xuất hiện.
             this.startVtbPolling({
               payment_id:       this.qrOrderId,
-              bill_code:        result.data?.sale_code || this.receiptNo || '',
-              expected_amount:  Number(result.data?.gateway_info?.amount || this.getTotalWithTax() || 0),
               qr_expires_at_ts: Number(result.data?.qr_expires_at_ts || 0)
                                  || (Math.floor(Date.now() / 1000) + 300),
             });

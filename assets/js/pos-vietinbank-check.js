@@ -5,7 +5,7 @@
      * VTBPoller — polling VietinBank API trong cửa sổ 5 phút QR.
      *
      * Khởi tạo sau khi QR modal hiện, gọi stop() khi staff bấm "Huỷ" hoặc khi
-     * match / hết thời gian / mismatch / warning.
+     * match hoặc hết thời gian.
      *
      * Dùng window.tgsVtbCheck (được localize bởi PHP) để có ajaxUrl + nonce.
      */
@@ -13,16 +13,12 @@
         constructor(opts) {
             this.opts = Object.assign({
                 payment_id:      0,
-                bill_code:       '',
-                expected_amount: 0,
                 qr_expires_at_ts: 0,
                 interval_ms:     3000,
                 max_ticks:       100,  // safety net — tương đương ~5 phút @ 3s/lần
                 onSuccess:       function () {},
                 onAmountMismatch: function () {},
-                onWarning:       function () {},
                 onTimeout:       function () {},
-                onCancelled:     function () {},
                 onError:         function () {},
             }, opts || {});
             this.timer = null;
@@ -30,6 +26,7 @@
             this.stopped = false;
             this.reason = '';
             this.reportedAlerts = {};
+            this.inFlight = false;
         }
 
         start() {
@@ -67,7 +64,7 @@
         }
 
         tick() {
-            if (this.stopped) return;
+            if (this.stopped || this.inFlight) return;
             this.tickCount++;
 
             // Hết hạn QR → dừng
@@ -88,18 +85,16 @@
 
             const cfg = window.tgsVtbCheck || {};
             const t0 = Date.now();
-            console.log('[TGS-VTB] tick #' + this.tickCount + ' START | payment_id=' + this.opts.payment_id
-                + ' bill_code=' + this.opts.bill_code
-                + ' expected_amount=' + this.opts.expected_amount);
+            this.inFlight = true;
+            console.log('[TGS-VTB] tick #' + this.tickCount + ' START | payment_id=' + this.opts.payment_id);
 
             $.post(cfg.ajaxUrl || (window.ajaxurl || ''), {
                 action:           'tgs_pos_vtb_check_payment',
                 nonce:            cfg.nonce || '',
                 payment_id:       this.opts.payment_id,
-                bill_code:        this.opts.bill_code,
-                expected_amount:  this.opts.expected_amount,
             })
             .done((resp) => {
+                if (this.stopped) return;
                 const dt = Date.now() - t0;
                 if (!resp) {
                     console.warn('[TGS-VTB] tick #' + this.tickCount + ' empty response | elapsed=' + dt + 'ms');
@@ -129,18 +124,19 @@
                         this.stop('success');
                         this.opts.onSuccess(d.txn || {}, d);
                         break;
+                    case 'already_paid':
+                        this.stop('already_paid');
+                        this.opts.onSuccess(d.txn || {}, d);
+                        break;
                     case 'amount_mismatch':
                         if (this.reportAlertOnce('amount_mismatch', d)) {
                             this.opts.onAmountMismatch(d.txn || {}, d.expected, d);
                         }
                         break;
-                    case 'warning':
-                        if (this.reportAlertOnce(d.reason || 'warning', d)) {
-                            this.opts.onWarning(d.txn || {}, d);
-                        }
-                        break;
                     case 'stop':
-                        // Server báo dừng (payment đã paid/expired) → im lặng.
+                        if (d.reason === 'expired_or_cancelled') {
+                            this.opts.onTimeout(d);
+                        }
                         this.stop('server_stop_' + (d.reason || 'unknown'));
                         break;
                     case 'continue':
@@ -150,11 +146,15 @@
                 }
             })
             .fail((xhr) => {
+                if (this.stopped) return;
                 const dt = Date.now() - t0;
                 console.warn('[TGS-VTB] tick #' + this.tickCount + ' HTTP FAIL | status=' + (xhr.status || 0) + ' elapsed=' + dt + 'ms');
                 if (this.opts.onError) {
                     this.opts.onError(xhr.status || 0, xhr.statusText || '');
                 }
+            })
+            .always(() => {
+                this.inFlight = false;
             });
         }
     }
