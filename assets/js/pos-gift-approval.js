@@ -263,8 +263,26 @@ window.posGiftApprovalMethods = {
 
   // ===== Chốt gửi kế toán duyệt =====
 
-  openGiftApprovalConfirm() {
+  /**
+   * Kiểm tồn/giá mới nhất y hệt lúc bấm Thanh toán (ensureCartReady force).
+   * Blockers → hiện hộp "Tồn kho / giá vừa thay đổi", KHÔNG cho gửi duyệt.
+   * Trả true khi được phép đi tiếp (kể cả khi không có ensureCartReady).
+   */
+  async ensureGiftApprovalCartReady() {
+    if (typeof this.ensureCartReady !== "function") {
+      return true;
+    }
+    return await this.ensureCartReady({
+      actionLabel: "chốt gửi kế toán duyệt",
+      force: true,
+    });
+  },
+
+  async openGiftApprovalConfirm() {
     if (!this.canFinalizeGiftApproval()) return;
+    // Chặn sớm: tồn âm/thiếu thì hiện hộp kiểm tra giỏ, không mở hộp xác nhận.
+    if (!(await this.ensureGiftApprovalCartReady())) return;
+    if (!this.canFinalizeGiftApproval()) return; // giỏ có thể vừa bị kẹp lại
     this.showGiftApprovalConfirm = true;
   },
 
@@ -272,9 +290,23 @@ window.posGiftApprovalMethods = {
     this.showGiftApprovalConfirm = false;
   },
 
-  finalizeGiftApproval() {
+  async finalizeGiftApproval() {
     const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
     if (!tab || !this.hasPendingGiftLines(tab) || this.giftApprovalSubmitting) return;
+
+    /*
+     * Chốt cuối: kiểm tồn/giá lần nữa ngay trước khi gửi — giống bước
+     * ensureCartReady(force) ở đầu submitOrder(). Tồn có thể vừa tụt trong lúc
+     * hộp xác nhận đang mở.
+     */
+    if (!(await this.ensureGiftApprovalCartReady())) {
+      this.showGiftApprovalConfirm = false;
+      return;
+    }
+    if (!this.hasPendingGiftLines(tab)) {
+      this.showGiftApprovalConfirm = false;
+      return;
+    }
 
     const saleCode = String((tab.meta && tab.meta.invoiceCode) || "").trim();
     if (!saleCode) {
