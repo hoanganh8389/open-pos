@@ -55,11 +55,20 @@ class TGS_POS_Order_Handler
     }
 
     /**
-     * Chia payload dòng hàng thành hai phiếu.
+     * Chia payload dòng hàng thành hai phiếu (bill chính + bill Z).
      *
+     * Dòng vào nhóm PROMO (bill Z) khi một trong hai:
+     *   • SKU đuôi Z — luật cũ.
+     *   • QUÀ 0đ của sữa dưới 24 tháng — luật thuế không cho khuyến mãi nhóm
+     *     này nên quà phải nằm ở phiếu tách riêng, KHÔNG kèm lên hoá đơn thuế.
+     *     Trước đây để ở bill chính rồi "gạch ngang" ở màn gửi thuế; nay tách
+     *     thẳng sang bill Z ngay lúc chốt đơn (giống hệt mã Z).
+     *
+     * @param array $products_data
+     * @param array $under24_ctx  Kết quả under24_gift_context(); rỗng = bỏ qua luật quà sữa <24m.
      * @return array ['main' => array, 'promo' => array]
      */
-    private static function split_products_by_promo_sku(array $products_data)
+    private static function split_products_by_promo_sku(array $products_data, array $under24_ctx = [])
     {
         $main = [];
         $promo = [];
@@ -69,7 +78,8 @@ class TGS_POS_Order_Handler
                 continue;
             }
 
-            if (self::is_promo_split_sku($product['sku'] ?? '')) {
+            if (self::is_promo_split_sku($product['sku'] ?? '')
+                || self::line_is_under24_danger_gift($product, $under24_ctx)) {
                 $promo[] = $product;
                 continue;
             }
@@ -78,6 +88,87 @@ class TGS_POS_Order_Handler
         }
 
         return ['main' => $main, 'promo' => $promo];
+    }
+
+    /**
+     * Ngữ cảnh "sữa dưới 24 tháng" của cả đơn — tính MỘT lần trước khi tách phiếu.
+     *
+     *   lookup           => [sku => true] các mã thuộc danh mục sữa < 24 tháng
+     *   has_under24_main  => đơn có HÀNG CHÍNH (không phải quà) thuộc nhóm đó
+     *
+     * Cùng nguồn dữ liệu với create_export_ledger() (cột
+     * local_ledger_item_is_under24_promo_danger).
+     */
+    private static function under24_gift_context(array $products_data)
+    {
+        $lookup = [];
+        $has_under24_main = false;
+
+        if (class_exists('TGS_POS_Global_Products')
+            && method_exists('TGS_POS_Global_Products', 'find_under24_skus')) {
+            $all_skus = [];
+            foreach ($products_data as $product) {
+                if (!is_array($product)) {
+                    continue;
+                }
+                $sku = trim((string) ($product['sku'] ?? ''));
+                if ($sku !== '') {
+                    $all_skus[] = $sku;
+                }
+            }
+
+            $lookup = TGS_POS_Global_Products::find_under24_skus($all_skus);
+
+            foreach ($products_data as $product) {
+                if (is_array($product)
+                    && empty($product['is_gift'])
+                    && isset($lookup[trim((string) ($product['sku'] ?? ''))])) {
+                    $has_under24_main = true;
+                    break;
+                }
+            }
+        }
+
+        return ['lookup' => $lookup, 'has_under24_main' => $has_under24_main];
+    }
+
+    /**
+     * Dòng này có phải QUÀ 0đ bị luật sữa dưới 24 tháng loại khỏi hoá đơn thuế
+     * không — tức phải chuyển sang bill Z.
+     *
+     * Khớp đúng điều kiện đặt cột local_ledger_item_is_under24_promo_danger ở
+     * create_export_ledger(): là quà, và (đơn có hàng chính < 24m HOẶC chính
+     * món quà là mã < 24m — trừ quà "chờ kế toán duyệt" suy theo mã của chính
+     * nó — HOẶC client đã gắn cờ danger sẵn).
+     */
+    private static function line_is_under24_danger_gift(array $product, array $under24_ctx)
+    {
+        if (empty($product['is_gift'])) {
+            return false;
+        }
+
+        // Chỉ tách dòng 0đ — y như luật mã Z. Quà có thu tiền (bất thường) giữ
+        // nguyên trên bill chính, vẫn bị loại khỏi hoá đơn thuế bằng cờ.
+        if (floatval($product['price'] ?? 0) > 0) {
+            return false;
+        }
+
+        if (!empty($product['is_under24_promo_danger'])) {
+            return true;
+        }
+
+        $has_under24_main = !empty($under24_ctx['has_under24_main']);
+        if ($has_under24_main) {
+            return true;
+        }
+
+        $lookup = isset($under24_ctx['lookup']) && is_array($under24_ctx['lookup'])
+            ? $under24_ctx['lookup']
+            : [];
+        $is_manual_gift_pending = !empty($product['is_manual_gift_pending']);
+        $sku = trim((string) ($product['sku'] ?? ''));
+
+        return !$is_manual_gift_pending && $sku !== '' && isset($lookup[$sku]);
     }
 
     /**
@@ -180,11 +271,16 @@ class TGS_POS_Order_Handler
         /*
          * TÁCH PHIẾU: chia dòng hàng trước khi ghi bất cứ thứ gì.
          *
-         * ── LUẬT: MÃ Z KHÔNG BAO GIỜ NẰM Ở BILL CHÍNH ───────────────────────
+         * ── LUẬT: MÃ Z + QUÀ SỮA <24TH KHÔNG BAO GIỜ NẰM Ở BILL CHÍNH ───────
          *
          * Có dòng mã Z 0đ là tách, KHÔNG cần biết bill chính còn dòng nào hay
-         * không. Đơn TOÀN mã Z (bán bù quà hỏng, đổi quà…) vẫn đẻ ra bill chính
-         * RỖNG — cố ý:
+         * không. QUÀ 0đ của sữa dưới 24 tháng (đơn có hàng chính < 24m, hoặc
+         * chính món quà là mã < 24m) cũng tách sang bill Z NGAY LÚC CHỐT ĐƠN —
+         * trước đây để ở bill chính rồi "gạch ngang" ở màn gửi thuế, nay không
+         * làm thế nữa. Xem line_is_under24_danger_gift().
+         *
+         * Đơn TOÀN mã Z / quà tách (bán bù quà hỏng, đổi quà…) vẫn đẻ ra bill
+         * chính RỖNG — cố ý:
          *
          *   • Kế toán mở sổ vẫn thấy một lần bán đầy đủ, không có đơn "mất tích".
          *   • Bill Z luôn có phiếu cha để hoàn hàng, tra cứu, đối chiếu.
@@ -197,7 +293,8 @@ class TGS_POS_Order_Handler
          * 0đ nên đây là chuyện bất thường; giữ nguyên một phiếu vẫn đúng tiền,
          * và dòng đó vẫn bị loại khỏi hoá đơn thuế bằng cờ như trước.
          */
-        $split_products = self::split_products_by_promo_sku($products_data);
+        $under24_ctx = self::under24_gift_context($products_data);
+        $split_products = self::split_products_by_promo_sku($products_data, $under24_ctx);
         $promo_products = $split_products['promo'];
         $main_products = $split_products['main'];
         $promo_total = self::sum_products_amount($promo_products);

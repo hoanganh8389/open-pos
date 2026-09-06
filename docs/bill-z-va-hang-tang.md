@@ -62,12 +62,23 @@ gửi thuế" chứ không báo lỗi.
 thứ gì**:
 
 ```
-$split      = split_products_by_promo_sku($products_data);   // theo SKU đuôi Z
-$should_split = có dòng Z  &&  tổng tiền nhóm Z == 0;
+$under24_ctx = under24_gift_context($products_data);          // đơn có sữa <24m?
+$split       = split_products_by_promo_sku($products_data, $under24_ctx);
+$should_split = có dòng nhóm Z/quà<24m  &&  tổng tiền nhóm đó == 0;
 ```
 
-- Có dòng Z **0đ** → tách, kể cả khi bill chính không còn dòng nào.
-- Dòng Z **có thu tiền** → KHÔNG tách (bất thường; phiếu thu đã dựng theo tổng
+Vào nhóm Z (bill Z) khi **một trong hai**:
+
+- **SKU đuôi Z** — luật cũ.
+- **Quà 0đ của sữa dưới 24 tháng** — đơn có hàng chính < 24m, hoặc chính món quà
+  là mã < 24m (trừ quà "chờ kế toán duyệt" suy theo mã của chính nó), hoặc client
+  đã gắn cờ `is_under24_promo_danger`. Xem `line_is_under24_danger_gift()`. Luật
+  thuế không cho khuyến mãi nhóm này nên quà phải nằm ở phiếu tách riêng — trước
+  đây để ở bill chính rồi "gạch ngang" ở màn gửi thuế, **nay tách thẳng sang
+  bill Z ngay lúc chốt đơn** (giống hệt mã Z).
+
+- Dòng **0đ** → tách, kể cả khi bill chính không còn dòng nào.
+- Dòng **có thu tiền** → KHÔNG tách (bất thường; phiếu thu đã dựng theo tổng
   đơn, tách tiền sang phiếu khác là lệch sổ). Dòng đó vẫn bị loại khỏi hoá đơn
   thuế bằng cờ như trước.
 
@@ -165,7 +176,7 @@ luôn khớp số dòng bên dưới):
 
 | Loại | Vì sao không hiện |
 |---|---|
-| Bill Z (con của một phiếu bán, mã = mã cha + `Z`) | không bao giờ gửi thuế |
+| Bill Z (con của một phiếu bán, mã kết thúc bằng `Z`) | không bao giờ gửi thuế |
 | Đơn toàn mã Z không có phiếu cha (dữ liệu đời trước) | như trên |
 | Bill chính **0 dòng** | chuyển hết xuống bill Z rồi, bấm gửi cũng chỉ nhận "không có dòng nào phải gửi" |
 | Phiếu điều chỉnh trạng thái `skipped` | hoàn hàng của bill Z, hoặc phần hàng trả vốn không nằm trên hoá đơn nào |
