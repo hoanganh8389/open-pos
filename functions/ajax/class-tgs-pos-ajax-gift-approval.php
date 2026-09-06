@@ -141,7 +141,8 @@ class TGS_POS_Ajax_Gift_Approval
         // Shop có bật "tự động duyệt" không? Cấu hình bên tgs_audit_log giữ ở
         // site_option CẢ MẠNG (map { blog_id => 1 }) nên đọc thẳng được từ site
         // shop, không cần class của plugin kia phải nạp ở đây.
-        $auto_approve = !empty(get_site_option('tgs_audit_pos_gift_auto_blogs', [])[$shop['blog_id']] ?? null);
+        $auto_map = get_site_option('tgs_audit_pos_gift_auto_blogs', []);
+        $auto_approve = is_array($auto_map) && !empty($auto_map[$shop['blog_id']]);
 
         $gate_meta = [
             'submitted_by'      => (int) $user->ID,
