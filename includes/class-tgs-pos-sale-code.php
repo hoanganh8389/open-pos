@@ -109,9 +109,12 @@ class TGS_POS_Sale_Code
      *
      * • Vẫn giữ DẤU CHẤM ngay sau mã shop để phân biệt phiếu hoàn với phiếu bán.
      * • Đổi mốc "B" → "A", bỏ chữ chen. digits = 12 - len(shop) - 2 (".", "A").
-     * • Số chạy tuần tự nguyên tử, seed từ max(mã cao nhất đang có, cấu hình kế
-     *   thừa tgs_pos_return_seq_inherit_start). Riêng bộ đếm, riêng bảng kế thừa
-     *   với phiếu bán.
+     * • HAI BỘ ĐẾM TÁCH BIỆT:
+     *     - Hoàn của bill CHÍNH (đi thuế — chứng từ chuẩn): tgs_pos_return_seq,
+     *       seed max(mã .A cao nhất, cấu hình kế thừa tgs_pos_return_seq_inherit_start).
+     *     - Hoàn của bill Z (xử lý NỘI BỘ — không đi thuế): tgs_pos_return_z_seq,
+     *       chạy theo THỨ TỰ RIÊNG của các phiếu hoàn bill Z trước đó, KHÔNG dính
+     *       bộ đếm chứng từ thuế, KHÔNG có bảng kế thừa.
      * • Hoàn của bill Z: đổi ".A" → ".Z" và nối "Z" — cùng độ dài ≤ 12.
      * • Vẫn ĐỌC được dạng cũ {shop}.B... ở mọi chỗ kiểm tra.
      * ──────────────────────────────────────────────────────────────────────── */
@@ -122,10 +125,13 @@ class TGS_POS_Sale_Code
     const RETURN_TOTAL_LENGTH = 12;
     const RETURN_MIN_DIGITS = 2;
 
-    /** Bộ đếm số chạy phiếu hoàn dạng mới (mỗi blog một bản). */
+    /** Bộ đếm phiếu hoàn của BILL CHÍNH (chứng từ thuế) — mỗi blog một bản. */
     const RETURN_SEQ_OPTION_NEW = 'tgs_pos_return_seq';
 
-    /** Bảng kế thừa số phiếu hoàn từ phần mềm cũ (admin cấu hình). */
+    /** Bộ đếm phiếu hoàn của BILL Z (nội bộ) — thứ tự riêng, không dính thuế. */
+    const RETURN_Z_SEQ_OPTION = 'tgs_pos_return_z_seq';
+
+    /** Bảng kế thừa số phiếu hoàn (bill chính) từ phần mềm cũ (admin cấu hình). */
     const RETURN_INHERIT_OPTION = 'tgs_pos_return_seq_inherit_start';
 
     /** Độ dài mã phiếu bán/hoàn dạng CŨ, CHƯA kể đuôi Z. Xem khối chú thích đầu file. */
@@ -629,7 +635,14 @@ class TGS_POS_Sale_Code
         $is_split = self::promo_split_suffix($source_sale_code) !== '';
 
         for ($attempt = 0; $attempt < 50; $attempt++) {
-            $seq = self::next_return_sequence($prefix, $blog_id);
+            /*
+             * Hoàn của bill CHÍNH (đi thuế) chạy theo bộ đếm chứng từ chuẩn;
+             * hoàn của bill Z (nội bộ) có bộ đếm RIÊNG, không giẫm lên số chứng
+             * từ thuế.
+             */
+            $seq = $is_split
+                ? self::next_return_z_sequence($prefix)
+                : self::next_return_sequence($prefix, $blog_id);
             if ($seq <= 0) {
                 break;
             }
@@ -729,8 +742,8 @@ class TGS_POS_Sale_Code
     }
 
     /**
-     * Số chạy phiếu hoàn lớn nhất đang có trong sổ cho site này — gộp mọi dạng:
-     * mới {shop}.A{số} / {shop}.Z{số}Z, cũ {shop}.B{số}{chữ chen}{số}.
+     * Số chạy phiếu hoàn của BILL CHÍNH (chứng từ thuế) lớn nhất đang có:
+     * {shop}.A{số} mới + {shop}.B{số}… cũ. KHÔNG tính hoàn của bill Z.
      */
     public static function highest_existing_return_seq($prefix)
     {
@@ -748,8 +761,7 @@ class TGS_POS_Sale_Code
         $quoted = preg_quote($prefix, '/');
         foreach ((array) $codes as $code) {
             $code = strtoupper(trim((string) $code));
-            if (preg_match('/^' . $quoted . '\.' . self::RETURN_MARKER . '(\d+)$/', $code, $m)
-                || preg_match('/^' . $quoted . '\.' . self::RETURN_SPLIT_MARKER . '(\d+)' . self::RETURN_SPLIT_SUFFIX . '$/', $code, $m)) {
+            if (preg_match('/^' . $quoted . '\.' . self::RETURN_MARKER . '(\d+)$/', $code, $m)) {
                 $highest = max($highest, (int) $m[1]);
             }
         }
@@ -763,6 +775,34 @@ class TGS_POS_Sale_Code
         return $highest;
     }
 
+    /**
+     * Số chạy phiếu hoàn của BILL Z (nội bộ) lớn nhất đang có: {shop}.Z{số}Z.
+     * Thứ tự riêng, không dính bộ đếm chứng từ thuế.
+     */
+    public static function highest_existing_return_z_seq($prefix)
+    {
+        global $wpdb;
+
+        $prefix = strtoupper((string) $prefix);
+        $ledger_table = self::ledger_table();
+        $highest = 0;
+
+        $codes = $wpdb->get_col($wpdb->prepare(
+            "SELECT local_ledger_code FROM {$ledger_table} WHERE local_ledger_code LIKE %s",
+            $wpdb->esc_like($prefix . '.') . '%'
+        ));
+
+        $quoted = preg_quote($prefix, '/');
+        foreach ((array) $codes as $code) {
+            $code = strtoupper(trim((string) $code));
+            if (preg_match('/^' . $quoted . '\.' . self::RETURN_SPLIT_MARKER . '(\d+)' . self::RETURN_SPLIT_SUFFIX . '$/', $code, $m)) {
+                $highest = max($highest, (int) $m[1]);
+            }
+        }
+
+        return $highest;
+    }
+
     /** Mã phiếu hoàn kế tiếp (không tăng bộ đếm) — dùng cho màn cấu hình admin. */
     public static function peek_return_code($blog_id = null, $is_split = false)
     {
@@ -771,24 +811,50 @@ class TGS_POS_Sale_Code
         $blog_id = $blog_id === null ? get_current_blog_id() : intval($blog_id);
         $prefix = self::site_prefix($blog_id);
 
+        $option = $is_split ? self::RETURN_Z_SEQ_OPTION : self::RETURN_SEQ_OPTION_NEW;
         $current_raw = $wpdb->get_var($wpdb->prepare(
             "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
-            self::RETURN_SEQ_OPTION_NEW
+            $option
         ));
 
-        $current = $current_raw === null
-            ? max(self::highest_existing_return_seq($prefix), self::inherited_return_start($blog_id))
-            : (int) $current_raw;
+        if ($current_raw !== null) {
+            $current = (int) $current_raw;
+        } elseif ($is_split) {
+            $current = self::highest_existing_return_z_seq($prefix);
+        } else {
+            $current = max(self::highest_existing_return_seq($prefix), self::inherited_return_start($blog_id));
+        }
 
         return self::build_return_code($prefix, $current + 1, $is_split);
     }
 
-    /** Số chạy phiếu hoàn kế tiếp — compare-and-swap nguyên tử trên options. */
+    /** Số chạy phiếu hoàn BILL CHÍNH kế tiếp — nguyên tử. */
     private static function next_return_sequence($prefix, $blog_id)
     {
-        global $wpdb;
+        return self::advance_seq_option(self::RETURN_SEQ_OPTION_NEW, static function () use ($prefix, $blog_id) {
+            return max(
+                self::highest_existing_return_seq($prefix),
+                self::inherited_return_start($blog_id)
+            );
+        });
+    }
 
-        $option = self::RETURN_SEQ_OPTION_NEW;
+    /** Số chạy phiếu hoàn BILL Z kế tiếp — nguyên tử, seed theo thứ tự riêng. */
+    private static function next_return_z_sequence($prefix)
+    {
+        return self::advance_seq_option(self::RETURN_Z_SEQ_OPTION, static function () use ($prefix) {
+            return self::highest_existing_return_z_seq($prefix);
+        });
+    }
+
+    /**
+     * Cộng nguyên tử một option số chạy (compare-and-swap trên {$wpdb->options},
+     * KHÔNG qua cache). Dòng đếm chưa có thì seed bằng $seed_fn() (chỉ gọi khi
+     * thật sự cần — tránh quét sổ mỗi lần cấp mã).
+     */
+    private static function advance_seq_option($option, callable $seed_fn)
+    {
+        global $wpdb;
 
         for ($attempt = 0; $attempt < 50; $attempt++) {
             $current_raw = $wpdb->get_var($wpdb->prepare(
@@ -797,10 +863,7 @@ class TGS_POS_Sale_Code
             ));
 
             if ($current_raw === null) {
-                $seed = max(
-                    self::highest_existing_return_seq($prefix),
-                    self::inherited_return_start($blog_id)
-                );
+                $seed = max(0, (int) $seed_fn());
                 $inserted = $wpdb->query($wpdb->prepare(
                     "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload)
                      VALUES (%s, %s, 'no')",
