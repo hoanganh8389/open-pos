@@ -1140,6 +1140,87 @@ window.posPromotionMethods = {
     return normalized;
   },
 
+  /**
+   * Tự áp dụng policy đổi giá khi một SKU trong giỏ chỉ có đúng một policy
+   * đổi giá phù hợp. Không dùng _getPromotionSelectionProductKey() ở đây vì
+   * scopeSkus của fixed_price có thể chứa nhiều SKU; mỗi dòng giảm giá phải
+   * được xét độc lập theo SKU thực tế.
+   */
+  autoSelectSinglePricePromotionRows(rows = null, selectedLookup = null) {
+    const sourceRows = Array.isArray(rows)
+      ? rows
+      : (Array.isArray(this.promotionSelectionRows) ? this.promotionSelectionRows : []);
+    const currentSelections = { ...(selectedLookup || this.selectedPromotionRowKeys || {}) };
+    const priceRows = sourceRows.filter((row) => (
+      row &&
+      row.rowType === "discount" &&
+      ["fixed_price", "percent_discount", "batch_price"].includes(String(row.promoType || ""))
+    ));
+
+    const rowsByProduct = new Map();
+    priceRows.forEach((row) => {
+      const sku = String(row.sku || "").trim().toLowerCase();
+      const productId = String(row.productId || "").trim();
+      const productKey = sku ? `sku:${sku}` : (productId ? `product:${productId}` : "");
+      if (!productKey) {
+        return;
+      }
+
+      if (!rowsByProduct.has(productKey)) {
+        rowsByProduct.set(productKey, []);
+      }
+      rowsByProduct.get(productKey).push(row);
+    });
+
+    rowsByProduct.forEach((productRows) => {
+      if (productRows.some((row) => currentSelections[row.rowKey])) {
+        return;
+      }
+
+      const rowsByPromo = new Map();
+      productRows.forEach((row) => {
+        const promoId = String(row.promoId || "").trim();
+        if (!promoId) {
+          return;
+        }
+        if (!rowsByPromo.has(promoId)) {
+          rowsByPromo.set(promoId, []);
+        }
+        rowsByPromo.get(promoId).push(row);
+      });
+      if (rowsByPromo.size === 0) {
+        return;
+      }
+
+      // Backend trả id tăng dần theo thời điểm tạo policy; id lớn hơn là
+      // policy mới hơn. Nếu dữ liệu cũ có id không phải số thì dùng thứ tự
+      // xuất hiện trong response làm fallback.
+      const newestPromoId = Array.from(rowsByPromo.keys()).reduce((latestId, promoId) => {
+        const latestNumber = Number(latestId);
+        const currentNumber = Number(promoId);
+        if (Number.isFinite(currentNumber) && Number.isFinite(latestNumber)) {
+          return currentNumber > latestNumber ? promoId : latestId;
+        }
+        return promoId;
+      });
+
+      (rowsByPromo.get(newestPromoId) || []).forEach((row) => {
+        if (currentSelections[row.rowKey]) {
+          return;
+        }
+
+        // Không tự giành dòng hàng đang bị khóa bởi một policy đã được chọn.
+        if (this.getPromotionSelectionRowDisabledReason(row.rowKey, currentSelections, sourceRows) !== "") {
+          return;
+        }
+
+        currentSelections[row.rowKey] = 1;
+      });
+    });
+
+    return this.normalizeSelectedPromotionRowKeys(currentSelections, sourceRows);
+  },
+
   getEffectiveGiftProducts() {
     return this.getGiftProducts().filter((gift) => {
       if (!gift || gift.needsChoice) {
@@ -1465,8 +1546,12 @@ window.posPromotionMethods = {
               preservedSelections[rowKey] = 1;
             }
           });
-          const normalizedSelections = this.normalizeSelectedPromotionRowKeys(
+          const autoSelectedSelections = this.autoSelectSinglePricePromotionRows(
+            nextSelectionRows,
             preservedSelections,
+          );
+          const normalizedSelections = this.normalizeSelectedPromotionRowKeys(
+            autoSelectedSelections,
             nextSelectionRows,
           );
 
@@ -1504,7 +1589,14 @@ window.posPromotionMethods = {
             nextSelections[rowKey] = 1;
           }
         });
-        this.selectedPromotionRowKeys = this.normalizeSelectedPromotionRowKeys(nextSelections);
+        this.selectedPromotionRowKeys = this.autoSelectSinglePricePromotionRows(
+          this.promotionSelectionRows,
+          nextSelections,
+        );
+        this.selectedPromotionRowKeys = this.normalizeSelectedPromotionRowKeys(
+          this.selectedPromotionRowKeys,
+          this.promotionSelectionRows,
+        );
         this.refreshPromotionSelectionRowStates(this.promotionSelectionRows, this.selectedPromotionRowKeys);
         this.promotionPickerOpen =
           this.promotionSelectionRows.length > 0 &&
