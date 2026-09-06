@@ -144,7 +144,7 @@ window.posGiftApprovalMethods = {
    * chọn lô đúng, tái dùng modal lô đang gắn chặt với addToCartWithLot() rủi
    * ro hơn giá trị mang lại cho một tính năng "quà tặng ngoài, chờ duyệt".
    */
-  addGiftApprovalItem(product) {
+  async addGiftApprovalItem(product) {
     const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
     if (!tab || this.isGiftApprovalLocked(tab)) return;
 
@@ -161,21 +161,52 @@ window.posGiftApprovalMethods = {
 
     /*
      * ─── ĐVT của quà tặng: y hệt hàng bán, chỉ khác giá = 0 ───────────────
-     * Gắn cờ quà tặng TRƯỚC rồi mới enrich — enrichProductWithSaleUnitsSync()
-     * (pos-cart.js) tự gọi applySaleUnitPricing(), hàm đó đã có sẵn nhánh
-     * "isZeroValueGiftCartItem() → ép mọi giá về 0" nên không cần tự viết lại
-     * logic zero-giá ở đây. Nhờ vậy dòng quà có ĐẦY ĐỦ saleUnitConfigs thật
-     * (Lon/Thùng/Lốc… đúng tỉ lệ quy đổi) để đổi ĐVT ở giỏ như hàng thường —
-     * trước đây tự dựng mảng rỗng nên ô ĐVT chỉ có đúng 1 lựa chọn cụt.
+     * Gắn cờ quà tặng TRƯỚC rồi mới enrich — enrich…() tự gọi
+     * applySaleUnitPricing(), hàm đó đã có sẵn nhánh "isZeroValueGiftCartItem()
+     * → ép mọi giá về 0" nên không cần tự viết lại logic zero-giá ở đây.
+     *
+     * DÙNG BẢN ASYNC (chờ server trả CẤU HÌNH ĐVT theo BẢNG GIÁ): dòng tìm ở
+     * modal "Thêm quà" là object rút gọn, thường chỉ có 1 ĐVT gốc → bản sync
+     * dựng ra đúng 1 lựa chọn, ô ĐVT bị khoá. Luồng này không cần vào giỏ ngay
+     * lập tức như quét mã bán nên chờ mạng một nhịp là chấp nhận được — đổi lại
+     * dòng quà có ĐẦY ĐỦ ĐVT (Vỉ/Lốc/Thùng…) để chọn như hàng thường.
      */
     const working = { ...product, is_gift: true, gift_type: 1, tgsPosGiftPending: true };
-    if (typeof this.enrichProductWithSaleUnitsSync === "function") {
+    if (typeof this.enrichProductWithSaleUnits === "function") {
+      try {
+        await this.enrichProductWithSaleUnits(working);
+      } catch (e) {
+        if (typeof this.enrichProductWithSaleUnitsSync === "function") {
+          this.enrichProductWithSaleUnitsSync(working);
+        }
+      }
+    } else if (typeof this.enrichProductWithSaleUnitsSync === "function") {
       this.enrichProductWithSaleUnitsSync(working);
     } else if (typeof this.normalizeSaleUnitConfigs === "function") {
       working.saleUnitConfigs = this.normalizeSaleUnitConfigs([], product.unit || "đơn vị");
       working.baseSaleUnit = String(product.unit || "đơn vị");
       working.selectedSaleUnit = working.baseSaleUnit;
       working.selectedSaleUnitRatio = 1;
+    }
+
+    // Giỏ có thể đã bị khoá trong lúc chờ enrich (kế toán vừa duyệt/từ chối)
+    if (this.isGiftApprovalLocked(tab)) return;
+
+    /*
+     * Quà mặc định chọn ĐVT GỐC (tỉ lệ 1), không theo "đơn vị bán chính" của
+     * bảng giá: tặng "1 vỉ" rõ ràng hơn tặng "1 lốc = 6 vỉ", và nhân viên tự
+     * đổi lên nếu cần. enrichProductWithSaleUnits() có thể đã đặt selectedSaleUnit
+     * sang đơn vị lớn — kéo về gốc ở đây.
+     */
+    const giftConfigs = Array.isArray(working.saleUnitConfigs) ? working.saleUnitConfigs : [];
+    const giftBaseCfg =
+      giftConfigs.find((cfg) => Number(cfg?.ratio || 0) === 1 && !cfg?._synthetic) ||
+      giftConfigs.find((cfg) => Number(cfg?.ratio || 0) === 1) ||
+      null;
+    if (giftBaseCfg) {
+      working.selectedSaleUnit = giftBaseCfg.unit;
+      working.selectedSaleUnitRatio = Number(giftBaseCfg.ratio || 1) || 1;
+      working.baseSaleUnit = giftBaseCfg.unit;
     }
 
     const cartKey = "gift_" + (product.id || product.tgsProductId || product.sku || "x") + "_" + Date.now();
