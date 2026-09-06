@@ -19,12 +19,19 @@
 
 ## 2. Dạng mã mới
 
-| Loại | Dạng | Ví dụ (`2001`) | Ví dụ (`CNTEST`) |
+| Loại | Dạng | Ví dụ (`2001` / `02011`) | Ví dụ (`CNTEST`) |
 |---|---|---|---|
 | Phiếu bán | `{shop}AA{số}` | `2001AA000641` | `CNTESTAA0005` |
 | Bill Z (tách KM) | `{shop}Z{số}Z` | `2001Z000641Z` | `CNTESTZ0005Z` |
+| Phiếu hoàn | `{shop}.A{số}` | `02011.A00107` | `CNTEST.A0005` |
+| Hoàn của bill Z | `{shop}.Z{số}Z` | `02011.Z0107Z` | `CNTEST.Z005Z` |
 
 - Mã shop lấy từ `wp_blogs.tgs_site_code`; không khai thì dùng `CNTEST`.
+- **Phiếu hoàn giữ dấu `.` ngay sau mã shop** (phân biệt với phiếu bán), đổi mốc
+  `B` → `A`, bỏ chữ chen. `digits = 12 - len(shop) - 2` (`.` + `A`); hoàn của bill
+  Z là `12 - len(shop) - 3` (`.` + `Z` + đuôi `Z`). Bộ đếm riêng
+  `tgs_pos_return_seq`, bảng kế thừa riêng `tgs_pos_return_seq_inherit_start`.
+  Xem `generate_return_code()` / `build_return_code()` / `highest_existing_return_seq()`.
 - Số chữ số co giãn để **thân mã phiếu bán tròn 12 ký tự**:
   `digits = 12 - len(shop) - 2`. Shop 4 ký tự → 6 chữ số; 5 → 5; `CNTEST` → 4.
 - Số chạy vượt sức chứa chữ số → `build_sale_code()` trả `WP_Error`, KHÔNG cho
