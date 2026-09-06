@@ -1725,9 +1725,6 @@ window.posPaymentMethods = {
       'Đã hoãn gửi thuế. Đơn vẫn lưu đầy đủ — vào màn "Gửi thuế" để gửi lại khi cần.',
     );
 
-    // Dù chưa gửi thuế, bill cho khách vẫn in NGAY khi màn preview đóng — cùng
-    // luật với nhánh đã gửi (xem _sendTaxAndPrintBills).
-    this.printAllBillsAfterTax(true);
   },
 
   // Bước 1 → 2 hoặc 2 → xác nhận
@@ -1839,8 +1836,7 @@ window.posPaymentMethods = {
         message: '',
       };
       this.receiptTaxSubmissionCompleted = false;
-      // Màn preview vừa đóng → in bill NGAY cho khách (không đợi công tắc).
-      await this.printAllBillsAfterTax(true);
+      await this.printAllBillsAfterTax();
 
       /*
        * Nói ĐÚNG lý do vì sao đơn này không có hoá đơn thuế. Hai đường dẫn
@@ -1853,8 +1849,8 @@ window.posPaymentMethods = {
       this.showToast(
         'info',
         this.getReviewTaxBillCount() === 0
-          ? 'Đơn không còn dòng nào phải khai — toàn bộ nằm ở bill Z, xử lý nội bộ. Đã in bill cho khách.'
-          : 'Mọi dòng đều đã bỏ khai thuế — đơn này không phát hành hoá đơn, xử lý nội bộ. Đã in bill cho khách.',
+          ? 'Đơn không còn dòng nào phải khai — toàn bộ nằm ở bill Z, xử lý nội bộ. Bấm In hóa đơn nếu cần in cho khách.'
+          : 'Mọi dòng đều đã bỏ khai thuế — đơn này không phát hành hoá đơn, xử lý nội bộ. Bấm In hóa đơn nếu cần in cho khách.',
       );
       return;
     }
@@ -1937,8 +1933,8 @@ window.posPaymentMethods = {
       this._sendInvoiceEmailAfterTax(saleLedgerId);
     }
 
-    // In ngay, kể cả khi gửi thuế lỗi — bill là thứ khách cầm về
-    await this.printAllBillsAfterTax(true);
+    // Tôn trọng cấu hình in ban đầu; mặc định bill chỉ hiện để nhân viên tự in.
+    await this.printAllBillsAfterTax();
 
     if (sendError) {
       /*
@@ -1950,7 +1946,7 @@ window.posPaymentMethods = {
         showModal: true,
         statusMessage: sendError,
       };
-      this.showToast('error', sendError + ' Bill đã in, gửi lại sau ở nút "Gửi lên thuế".');
+      this.showToast('error', sendError + ' Bấm In hóa đơn nếu cần; gửi lại sau ở nút "Gửi lên thuế".');
     }
   },
 
@@ -2043,13 +2039,10 @@ window.posPaymentMethods = {
 
   /**
    * In toàn bộ bill của đơn vừa bán: bill chính, và bill mã Z nếu đơn có tách.
-   *
-   * Luồng Viettel gọi với `force = true` (khi đóng màn preview thuế là PHẢI in
-   * bill cho khách) nên bỏ qua công tắc autoPrintBill. Công tắc vẫn giữ nghĩa
-   * cho các luồng khác truyền `false`.
+   * Chỉ chạy khi bật tự động in; còn lại chỉ nhắc một câu.
    */
-  async printAllBillsAfterTax(force = false) {
-    if (!force && !this.isAutoPrintBillEnabled()) {
+  async printAllBillsAfterTax() {
+    if (!this.isAutoPrintBillEnabled()) {
       // Bill đang hiện sẵn trên màn hình rồi, chỉ nhắc một câu cho khỏi chờ in
       this.showToast('info', 'Đơn đã tạo xong. Bấm In bill nếu cần in cho khách.');
       return;

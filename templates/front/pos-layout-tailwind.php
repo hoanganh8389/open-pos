@@ -7624,13 +7624,16 @@ if (
                     ?>
                 </div>
 
-                <!-- Sau khi đóng màn preview thuế, hệ thống tự in bill. Nút này
-                     là lối in tay dự phòng khi lần tự in chưa chạy được (vd popup
-                     bị chặn) nên ghi "In lại". -->
+                <!-- In hóa đơn là thao tác chính; ghi chú giữ kích thước nhỏ gọn. -->
                 <div class="flex w-full gap-2">
                     <button x-on:click="printReceipt()"
                         class="flex-1 min-w-0 py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl text-sm font-medium">
-                        In lại hóa đơn
+                        In hóa đơn
+                    </button>
+                    <!-- Đơn đã lưu xong; cho phép đóng bill và in lại sau từ màn Đơn hàng. -->
+                    <button type="button" x-on:click="closeReceiptModalAndMaybeCloseTab()"
+                        class="w-32 flex-none py-3 border border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400">
+                        Để in sau
                     </button>
                     <button type="button" x-on:click="openOrderNoteEditor()"
                         class="w-32 flex-none py-3 border border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400 flex items-center justify-center gap-2">
