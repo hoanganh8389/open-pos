@@ -126,19 +126,39 @@ window.TGSReceiptTemplate = {
     const groupMap = new Map();
 
     (Array.isArray(items) ? items : []).forEach((item, index) => {
-      const groupKey = String(
+      // Định danh mặt hàng.
+      const identityKey = String(
         item?.tgsProductId ||
           item?.tgs_product_id ||
           item?.productId ||
           item?.product_id ||
           item?.barcode_main ||
           item?.barcodeMain ||
+          item?.sku ||
+          item?.product_sku ||
           item?.unit_name ||
           item?.selectedSaleUnit ||
           item?.unit ||
           item?.name ||
           index,
       );
+      // Cùng mã hàng nhưng KHÁC đơn vị / KHÁC đơn giá thì là DÒNG RIÊNG, không
+      // gộp. Kế toán ở bc-tk (Quản lý phiếu xuất bán VAT) hay tách một dòng
+      // thành "N sp có giá" + "1 sp 0đ khuyến mãi" trên cùng bill — hai dòng
+      // đó cùng mã hàng, nếu chỉ khoá theo mã thì dòng 0đ bị nuốt, bill in
+      // lại thiếu hàng và lệch tổng tiền.
+      const unitKey = String(
+        item?.unit_name || item?.selectedSaleUnit || item?.unit || "",
+      );
+      const priceKey = String(
+        Number(
+          item?.display_price_after_tax ??
+            item?.unit_price_after_tax ??
+            item?.price ??
+            0,
+        ) || 0,
+      );
+      const groupKey = `${identityKey}__u:${unitKey}__p:${priceKey}`;
       const itemLotBarcodes = Array.isArray(item?.lot_barcodes)
         ? item.lot_barcodes
         : Array.isArray(item?.lotBarcodes)
@@ -173,6 +193,21 @@ window.TGSReceiptTemplate = {
       groupedItem.qty += Number(
         item?.qty || item?.quantity || itemLotBarcodes.length || 0,
       );
+      // Gộp hai dòng THẬT SỰ trùng (cùng mã + cùng ĐVT + cùng đơn giá) thì
+      // phải cộng dồn cả SL theo ĐVT lẫn tiền của dòng — nếu không, phần hiển
+      // thị (getReceiptItemQty ưu tiên unit_quantity, tiền lấy display_*) chỉ
+      // giữ số của dòng đầu, dòng sau coi như biến mất khỏi bill.
+      groupedItem.unit_quantity =
+        Number(groupedItem.unit_quantity || 0) + Number(item?.unit_quantity || 0);
+      groupedItem.display_line_total =
+        Number(groupedItem.display_line_total || 0) +
+        Number(item?.display_line_total || 0);
+      groupedItem.display_gross_line_total =
+        Number(groupedItem.display_gross_line_total || 0) +
+        Number(item?.display_gross_line_total || 0);
+      groupedItem.display_discount_amount =
+        Number(groupedItem.display_discount_amount || 0) +
+        Number(item?.display_discount_amount || 0);
       groupedItem.lot_barcodes =
         groupedItem.lot_barcodes.concat(itemLotBarcodes);
       groupedItem.lot_details =
