@@ -29,6 +29,7 @@
             this.tickCount = 0;
             this.stopped = false;
             this.reason = '';
+            this.reportedAlerts = {};
         }
 
         start() {
@@ -55,6 +56,14 @@
             // expired ngay, dựa vào max_ticks safety net (mặc định 100 ticks × 3s ≈ 5 phút).
             if (exp <= 0) return false;
             return now > exp;
+        }
+
+        reportAlertOnce(status, data) {
+            const txnId = String((data && data.txn && data.txn.id) || 'unknown');
+            const key = String(status || 'warning') + ':' + txnId;
+            if (this.reportedAlerts[key]) return false;
+            this.reportedAlerts[key] = true;
+            return true;
         }
 
         tick() {
@@ -121,10 +130,14 @@
                         this.opts.onSuccess(d.txn || {}, d);
                         break;
                     case 'amount_mismatch':
-                        this.opts.onAmountMismatch(d.txn || {}, d.expected, d);
+                        if (this.reportAlertOnce('amount_mismatch', d)) {
+                            this.opts.onAmountMismatch(d.txn || {}, d.expected, d);
+                        }
                         break;
                     case 'warning':
-                        this.opts.onWarning(d.txn || {}, d);
+                        if (this.reportAlertOnce(d.reason || 'warning', d)) {
+                            this.opts.onWarning(d.txn || {}, d);
+                        }
                         break;
                     case 'stop':
                         // Server báo dừng (payment đã paid/expired) → im lặng.

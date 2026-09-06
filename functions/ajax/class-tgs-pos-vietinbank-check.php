@@ -10,8 +10,9 @@ defined('ABSPATH') || exit;
  *   2. AJAX đọc config VietinBank từ wp_options['ttck'].
  *   3. Login (cache transient 50') + search GD ngày hiện tại.
  *   4. So khớp GD với payment_id đang chờ:
- *      - bill_code có trong description + amount khớp → settle + return success
- *      - bill_code có + amount lệch               → return amount_mismatch
+ *      - TGS<ID> duy nhất + amount khớp → settle + return success
+ *      - bill_code + amount chỉ là fallback khi ngân hàng bỏ token và thời
+ *        điểm GD không trước lúc tạo QR.
  *      - chỉ amount khớp                          → return warning (KHÔNG settle)
  *      - không khớp gì                            → continue
  *   5. Trả JSON để frontend tự quyết định stop / continue / show toast.
@@ -80,7 +81,9 @@ final class TGS_POS_VietinBank_Check
         // là token duy nhất của lần cấp QR; QR cũ không có token sẽ không tự
         // settle chỉ dựa vào bill_code dùng chung.
         $bill_code = (string) ($payment['bill_code'] ?? $bill_code);
-        $payment_token = TTCK_API::payment_match_token($payment);
+        // POS có thể được deploy trước plugin TTCK. Không gọi trực tiếp method
+        // mới của TTCK ở đây, nếu không deployment lệch phiên bản sẽ fatal 500.
+        $payment_token = self::payment_match_token($payment);
         $has_unique_token = $payment_token !== '' && self::description_has_token((string) ($payment['content'] ?? ''), $payment_token);
 
         /*
@@ -292,6 +295,16 @@ final class TGS_POS_VietinBank_Check
         $description = strtoupper(trim((string) $description));
         $token = strtoupper(trim((string) $token));
         return $description !== '' && $token !== '' && strpos($description, $token) !== false;
+    }
+
+    private static function payment_match_token(array $payment)
+    {
+        if (is_callable(['TTCK_API', 'payment_match_token'])) {
+            return (string) TTCK_API::payment_match_token($payment);
+        }
+
+        $id = (int) ($payment['id'] ?? 0);
+        return $id > 0 ? 'TGS' . $id : '';
     }
 
     /** searchType=1 lọc ghi có; nếu API trả status thì chỉ nhận mã thành công. */
