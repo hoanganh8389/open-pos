@@ -50,7 +50,11 @@
 
         isExpired() {
             const now = Math.floor(Date.now() / 1000);
-            return now > (this.opts.qr_expires_at_ts || 0);
+            const exp = Number(this.opts.qr_expires_at_ts || 0);
+            // Nếu server không trả expires_ts hợp lệ (0 / NaN) → KHÔNG coi là
+            // expired ngay, dựa vào max_ticks safety net (mặc định 100 ticks × 3s ≈ 5 phút).
+            if (exp <= 0) return false;
+            return now > exp;
         }
 
         tick() {
@@ -59,6 +63,7 @@
 
             // Hết hạn QR → dừng
             if (this.isExpired()) {
+                console.log('[TGS-VTB] tick #' + this.tickCount + ' STOP | reason=qr_expired | payment_id=' + this.opts.payment_id);
                 this.stop('timeout');
                 this.opts.onTimeout();
                 return;
@@ -66,12 +71,18 @@
 
             // Safety net: tránh tick vô tận nếu expires_ts bị sai
             if (this.tickCount > this.opts.max_ticks) {
+                console.log('[TGS-VTB] tick #' + this.tickCount + ' STOP | reason=safety_max_ticks | payment_id=' + this.opts.payment_id);
                 this.stop('safety');
                 this.opts.onTimeout();
                 return;
             }
 
             const cfg = window.tgsVtbCheck || {};
+            const t0 = Date.now();
+            console.log('[TGS-VTB] tick #' + this.tickCount + ' START | payment_id=' + this.opts.payment_id
+                + ' bill_code=' + this.opts.bill_code
+                + ' expected_amount=' + this.opts.expected_amount);
+
             $.post(cfg.ajaxUrl || (window.ajaxurl || ''), {
                 action:           'tgs_pos_vtb_check_payment',
                 nonce:            cfg.nonce || '',
@@ -80,28 +91,39 @@
                 expected_amount:  this.opts.expected_amount,
             })
             .done((resp) => {
-                if (!resp) return;
+                const dt = Date.now() - t0;
+                if (!resp) {
+                    console.warn('[TGS-VTB] tick #' + this.tickCount + ' empty response | elapsed=' + dt + 'ms');
+                    return;
+                }
 
                 if (!resp.success) {
                     // Lỗi mạng / 401 / config thiếu → vẫn polling (server đã log).
                     if (resp.data && resp.data.message) {
-                        console.warn('[VTBPoller]', resp.data.message);
+                        console.warn('[TGS-VTB] tick #' + this.tickCount + ' FAIL | ' + resp.data.message + ' | elapsed=' + dt + 'ms');
+                    } else {
+                        console.warn('[TGS-VTB] tick #' + this.tickCount + ' FAIL | unknown | elapsed=' + dt + 'ms');
                     }
                     return;
                 }
 
                 const d = resp.data || {};
+                console.log('[TGS-VTB] tick #' + this.tickCount + ' RESP | status=' + (d.status || '?')
+                    + ' reason=' + (d.reason || '-')
+                    + ' count=' + (d.count !== undefined ? d.count : '-')
+                    + ' txn_id=' + ((d.txn && d.txn.id) ? d.txn.id.slice(0, 8) + '…' : '-')
+                    + ' txn_amount=' + ((d.txn && d.txn.amount) || '-')
+                    + ' elapsed=' + dt + 'ms');
+
                 switch (d.status) {
                     case 'success':
                         this.stop('success');
                         this.opts.onSuccess(d.txn || {}, d);
                         break;
                     case 'amount_mismatch':
-                        this.stop('amount_mismatch');
                         this.opts.onAmountMismatch(d.txn || {}, d.expected, d);
                         break;
                     case 'warning':
-                        this.stop('warning');
                         this.opts.onWarning(d.txn || {}, d);
                         break;
                     case 'stop':
@@ -115,6 +137,8 @@
                 }
             })
             .fail((xhr) => {
+                const dt = Date.now() - t0;
+                console.warn('[TGS-VTB] tick #' + this.tickCount + ' HTTP FAIL | status=' + (xhr.status || 0) + ' elapsed=' + dt + 'ms');
                 if (this.opts.onError) {
                     this.opts.onError(xhr.status || 0, xhr.statusText || '');
                 }

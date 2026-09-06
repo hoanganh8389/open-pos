@@ -719,7 +719,8 @@ window.posOrderMethods = {
               payment_id:       this.qrOrderId,
               bill_code:        result.data?.sale_code || this.receiptNo || '',
               expected_amount:  Number(result.data?.gateway_info?.amount || this.getTotalWithTax() || 0),
-              qr_expires_at_ts: Number(result.data?.qr_expires_at_ts || 0),
+              qr_expires_at_ts: Number(result.data?.qr_expires_at_ts || 0)
+                                 || (Math.floor(Date.now() / 1000) + 300),
             });
           } else {
             this.generateQRCode();

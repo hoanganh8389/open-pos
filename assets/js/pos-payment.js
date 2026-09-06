@@ -465,13 +465,20 @@ window.posPaymentMethods = {
       Number(this.qrOrderId || 0) > 0;
 
     if (!isWooGateway || !this.qrOrderId) {
+      console.log('[TGS-VTB] verifyBankTransferAndApply | skip | reason=not_gateway qrOrderId=' + this.qrOrderId);
       return { success: false, reason: "not_gateway" };
     }
 
     if (this.isVerifyingBankTransfer) {
+      console.log('[TGS-VTB] verifyBankTransferAndApply | skip | reason=already_verifying');
       return { success: false, reason: "already_verifying" };
     }
     this.isVerifyingBankTransfer = true;
+
+    console.log('[TGS-VTB] verifyBankTransferAndApply | start | payment_id=' + this.qrOrderId
+      + ' sale_ledger_id=' + (this.qrSaleLedgerId || 0)
+      + ' force_commit=' + (forceCommit ? '1' : '0'));
+    const t0 = Date.now();
 
     try {
       const formData = new FormData();
@@ -492,10 +499,12 @@ window.posPaymentMethods = {
       }
       const data = JSON.parse(rawText.slice(jsonStart));
 
+      const dt = Date.now() - t0;
       if (!data?.success) {
         if (data?.data?.expired) {
           this.onQrExpired();
         }
+        console.warn('[TGS-VTB] verifyBankTransferAndApply | backend_error | elapsed=' + dt + 'ms | ' + (data?.data?.message || ''));
         this.showToast(
           "error",
           data?.data?.message || "Không thể xác nhận thanh toán.",
@@ -504,6 +513,7 @@ window.posPaymentMethods = {
       }
 
       if (!data.data?.payment_synced) {
+        console.warn('[TGS-VTB] verifyBankTransferAndApply | not_synced | elapsed=' + dt + 'ms | ' + (data?.data?.message || ''));
         this.showToast(
           "error",
           data?.data?.message ||
@@ -513,17 +523,23 @@ window.posPaymentMethods = {
       }
 
       if (data.data?.manual_confirmed) {
+        console.log('[TGS-VTB] verifyBankTransferAndApply | manual_confirmed | elapsed=' + dt + 'ms');
         this.showToast(
           "success",
           "Đã xác nhận thanh toán thủ công và lưu đơn.",
         );
       }
 
+      console.log('[TGS-VTB] verifyBankTransferAndApply | SUCCESS | order_id=' + data.data.order_id
+        + ' sale_code=' + data.data.sale_code
+        + ' payment_synced=' + data.data.payment_synced
+        + ' elapsed=' + dt + 'ms');
+
       // Cập nhật thông tin đơn (sale_code/order_id mới) từ commit deferred
       this.applyPaidOrderResponse(data.data);
       return { success: true };
     } catch (error) {
-      console.error("Verify bank transfer error:", error);
+      console.error('[TGS-VTB] verifyBankTransferAndApply | exception | ' + error.message);
       this.showToast("error", "Không thể xác nhận thanh toán.");
       return { success: false, reason: "exception" };
     } finally {
@@ -721,12 +737,19 @@ window.posPaymentMethods = {
     const cfg = window.tgsVtbCheck || {};
     const self = this;
 
+    console.log('[TGS-VTB] startVtbPolling | payment_id=' + opts.payment_id
+      + ' bill_code=' + opts.bill_code
+      + ' expected_amount=' + opts.expected_amount
+      + ' qr_expires_at_ts=' + opts.qr_expires_at_ts
+      + ' nonce_set=' + (cfg.nonce ? 'y' : 'n'));
+
     this.vtbPoller = new window.VTBPoller({
       payment_id:       Number(opts.payment_id       || 0),
       bill_code:        String(opts.bill_code        || ''),
       expected_amount:  Number(opts.expected_amount  || 0),
       qr_expires_at_ts: Number(opts.qr_expires_at_ts || 0),
       onSuccess: async (txn) => {
+        console.log('[TGS-VTB] onSuccess | txn_id=' + (txn.id || '?') + ' amount=' + txn.amount + ' → verifyBankTransferAndApply(forceCommit=false)');
         self.showVtbToast('success',
           `Đã nhận ${self.formatPrice(txn.amount)} từ ${txn.reqCardName || 'khách'}`);
         // Server đã SETTLE payment (qua VTB API) nhưng CHƯA commit POS ledger
@@ -734,6 +757,7 @@ window.posPaymentMethods = {
         // thấy is_paid=true → chạy commit_pos_sale() → trả payment_synced →
         // applyPaidOrderResponse() cập nhật lastOrderInfo.
         const result = await self.verifyBankTransferAndApply({ forceCommit: false });
+        console.log('[TGS-VTB] onSuccess verifyBankTransferAndApply | result=' + JSON.stringify(result));
         if (result.success) {
           self.showToast('success', 'Đã thanh toán thành công!');
           self.stopPaymentAutoCheck();
@@ -744,18 +768,21 @@ window.posPaymentMethods = {
         // bấm "Đã thanh toán" thủ công (sẽ chạy forceCommit=true).
       },
       onAmountMismatch: (txn, expected) => {
+        console.log('[TGS-VTB] onAmountMismatch | expected=' + expected + ' actual=' + txn.amount);
         self.showVtbToast('warning',
           `Lệch tiền: yêu cầu ${self.formatPrice(expected)} — GD thực ${self.formatPrice(txn.amount)} (${txn.reqCardName || ''}). Kiểm tra thủ công.`);
       },
       onWarning: (txn) => {
+        console.log('[TGS-VTB] onWarning | amount=' + txn.amount + ' (no bill_code match)');
         self.showVtbToast('warning',
           `Có GD ${self.formatPrice(txn.amount)} từ ${txn.reqCardName || 'khách'} — không khớp bill_code. Bấm "Đã thanh toán" nếu đúng.`);
       },
       onTimeout: () => {
-        self.showVtbToast('info', 'Hết 5 phút chờ. Bấm "Tạo mã mới" hoặc "Đã thanh toán" thủ công.');
+        console.log('[TGS-VTB] onTimeout | payment_id=' + opts.payment_id);
+        self.showVtbToast('info', 'Hết 5 phút chờ. Bấm "Tạo mã mới" để nhận thanh toán tiếp.');
       },
       onError: (status) => {
-        console.warn('[VTBPoller] HTTP', status);
+        console.warn('[TGS-VTB] onError HTTP', status);
       },
     });
 
@@ -764,6 +791,7 @@ window.posPaymentMethods = {
 
   stopVtbPolling(reason) {
     if (this.vtbPoller && !this.vtbPoller.stopped) {
+      console.log('[TGS-VTB] stopVtbPolling | reason=' + (reason || 'manual'));
       this.vtbPoller.stop(reason || 'manual');
     }
     this.vtbPoller = null;
@@ -933,7 +961,8 @@ window.posPaymentMethods = {
         payment_id:       this.qrOrderId,
         bill_code:        data.data?.sale_code || this.receiptNo || '',
         expected_amount:  Number(data.data?.gateway_info?.amount || this.getTotalWithTax() || 0),
-        qr_expires_at_ts: Number(data.data?.qr_expires_at_ts || 0),
+        qr_expires_at_ts: Number(data.data?.qr_expires_at_ts || 0)
+                           || (Math.floor(Date.now() / 1000) + 300),
       });
       this.showToast("success", "Đã tạo mã QR mới, còn hiệu lực 5 phút.");
     } catch (error) {

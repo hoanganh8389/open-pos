@@ -44,6 +44,13 @@ final class TGS_POS_VietinBank_Check
         $bill_code      = isset($_POST['bill_code']) ? sanitize_text_field(wp_unslash($_POST['bill_code'])) : '';
         $expected_amount = isset($_POST['expected_amount']) ? intval($_POST['expected_amount']) : 0;
 
+        // [TGS-VTB] DEBUG: bắt đầu 1 tick polling
+        $t0 = microtime(true);
+        self::vtb_log(sprintf(
+            'TICK start | payment_id=%d bill_code=%s expected_amount=%d user=%d',
+            $payment_id, $bill_code, $expected_amount, get_current_user_id()
+        ));
+
         if ($payment_id <= 0) {
             wp_send_json_error(['message' => 'Thiếu payment_id.']);
         }
@@ -57,14 +64,24 @@ final class TGS_POS_VietinBank_Check
 
         $payment = TTCK_API::get_payment($payment_id);
         if (!$payment) {
+            self::vtb_log('TICK stop | reason=payment_not_found | elapsed=' . self::vtb_elapsed($t0) . 's');
             wp_send_json_success(['status' => 'stop', 'reason' => 'payment_not_found']);
         }
         if (!empty($payment['is_paid']) || (isset($payment['status']) && $payment['status'] === 'paid')) {
+            self::vtb_log('TICK stop | reason=already_paid | elapsed=' . self::vtb_elapsed($t0) . 's');
             wp_send_json_success(['status' => 'stop', 'reason' => 'already_paid']);
         }
         if (!empty($payment['is_expired']) || (isset($payment['status']) && in_array($payment['status'], ['expired', 'cancelled'], true))) {
+            self::vtb_log('TICK stop | reason=expired_or_cancelled | elapsed=' . self::vtb_elapsed($t0) . 's');
             wp_send_json_success(['status' => 'stop', 'reason' => 'expired_or_cancelled']);
         }
+
+        // Browser không quyết định mã match. QR mới có TGS<ID> trong nội dung,
+        // là token duy nhất của lần cấp QR; QR cũ không có token sẽ không tự
+        // settle chỉ dựa vào bill_code dùng chung.
+        $bill_code = (string) ($payment['bill_code'] ?? $bill_code);
+        $payment_token = TTCK_API::payment_match_token($payment);
+        $has_unique_token = $payment_token !== '' && self::description_has_token((string) ($payment['content'] ?? ''), $payment_token);
 
         /*
          * 2. Đọc config VietinBank từ wp_options['ttck'].
@@ -83,8 +100,10 @@ final class TGS_POS_VietinBank_Check
          */
         $token = TTCK_VietinBank_API::get_token($settings);
         if (is_wp_error($token)) {
+            self::vtb_log('TICK fail | token_error=' . $token->get_error_code() . ' elapsed=' . self::vtb_elapsed($t0) . 's');
             wp_send_json_error(['message' => $token->get_error_message()]);
         }
+        self::vtb_log('token OK | preview=' . substr((string) $token, 0, 12) . '…');
 
         /*
          * 4. Search GD hôm nay. Lấy 50 dòng mới nhất (mặc định API sort theo
@@ -101,37 +120,53 @@ final class TGS_POS_VietinBank_Check
             'merchant_id' => $settings['vietinbank_merchant_id'],
             'start_date'  => $today,
             'end_date'    => $today,
+            'search_type' => '1',
             'page'        => 0,
             'size'        => 50,
             'sort'        => 'tranTime,desc',
             'language'    => TTCK_VietinBank_API::DEFAULT_LANGUAGE,
         ];
+        self::vtb_log('API CALL search_transactions | date=' . $today . ' size=50 sort=tranTime,desc');
+        $api_t0 = microtime(true);
         $search = $api->search_transactions($search_args);
+        $api_dt = self::vtb_elapsed($api_t0);
+        self::vtb_log(sprintf(
+            'API RESP search_transactions | ok=%s status=%d rows=%d elapsed=%ss',
+            $search['ok'] ? 'true' : 'false',
+            (int) $search['status'],
+            self::vtb_count_rows($search),
+            $api_dt
+        ));
 
         if (!$search['ok'] && (int) $search['status'] === 401) {
+            self::vtb_log('API 401 → clear_token + retry');
             TTCK_VietinBank_API::clear_token();
             $new_token = TTCK_VietinBank_API::get_token($settings);
             if (!is_wp_error($new_token)) {
                 $search_args['token'] = $new_token;
+                $api_t1 = microtime(true);
                 $search = $api->search_transactions($search_args);
+                self::vtb_log(sprintf(
+                    'API RESP (retry) | ok=%s status=%d rows=%d elapsed=%ss',
+                    $search['ok'] ? 'true' : 'false',
+                    (int) $search['status'],
+                    self::vtb_count_rows($search),
+                    self::vtb_elapsed($api_t1)
+                ));
+            } else {
+                self::vtb_log('API retry token fail | ' . $new_token->get_error_code());
             }
         }
 
         if (!$search['ok']) {
+            self::vtb_log('TICK fail | search_error=' . ($search['error'] ?? 'unknown') . ' elapsed=' . self::vtb_elapsed($t0) . 's');
             wp_send_json_error(['message' => 'VietinBank search fail: ' . ($search['error'] ?? 'unknown')]);
         }
 
-        $list = [];
-        if (is_array($search['data'])) {
-            foreach (['list', 'content', 'data'] as $key) {
-                if (!empty($search['data'][$key]) && is_array($search['data'][$key])) {
-                    $list = $search['data'][$key];
-                    break;
-                }
-            }
-        }
+        $list = self::extract_transaction_list($search['data'] ?? null);
 
         if (empty($list)) {
+            self::vtb_log('TICK continue | list=[] (0 rows) | elapsed=' . self::vtb_elapsed($t0) . 's');
             wp_send_json_success(['status' => 'continue', 'count' => 0]);
         }
 
@@ -140,24 +175,48 @@ final class TGS_POS_VietinBank_Check
          */
         $best_match = null;        // lưu GD match amount-only (case 3) để trả warning
         $best_mismatch = null;    // lưu GD gần amount nhất (case 4)
+        $best_bill_mismatch = null;
         $best_diff = PHP_INT_MAX;
+        $match_decisions = [];    // [TGS-VTB] DEBUG: log từng row
 
-        foreach ($list as $txn) {
+        foreach ($list as $idx => $txn) {
             if (!is_array($txn)) continue;
             $txn_amount = isset($txn['amount']) ? intval($txn['amount']) : 0;
             if ($txn_amount <= 0) continue;
 
-            $desc = (string) ($txn['transactionDescription'] ?? '');
-            $has_bill = $bill_code !== '' && $desc !== '' && strpos($desc, $bill_code) !== false;
+            if (!self::is_successful_credit($txn)) continue;
+
+            $desc = self::transaction_description($txn);
+            $has_token = $has_unique_token && self::description_has_token($desc, $payment_token);
+            $has_bill = $bill_code !== '' && $desc !== '' && self::description_has_token($desc, $bill_code);
             $amount_ok = ($txn_amount === $expected_amount);
             $diff = abs($txn_amount - $expected_amount);
 
-            if ($has_bill && $amount_ok) {
-                return self::settle_and_reply($payment_id, $txn, 'success', 'bill_code+amount_match');
+            // [TGS-VTB] DEBUG: log từng candidate (giới hạn 5 để tránh spam)
+            if (count($match_decisions) < 5) {
+                $match_decisions[] = sprintf(
+                    'idx=%d amount=%d has_token=%s has_bill=%s amount_ok=%s desc=%s',
+                    $idx,
+                    $txn_amount,
+                    $has_token ? 'y' : 'n',
+                    $has_bill ? 'y' : 'n',
+                    $amount_ok ? 'y' : 'n',
+                    substr($desc, 0, 60)
+                );
             }
 
-            if ($has_bill && !$amount_ok) {
-                return self::reply_amount_mismatch($txn, $expected_amount, $bill_code, $desc);
+            // Token là tiêu chuẩn cho QR mới. Nếu ngân hàng rút gọn nội dung
+            // liên ngân hàng và làm mất token, chỉ chấp nhận bill_code khi
+            // thời điểm giao dịch không trước lúc cấp QR.
+            $has_safe_bill = $has_bill && self::transaction_happened_after_payment($txn, $payment);
+            if (($has_token || $has_safe_bill) && $amount_ok) {
+                self::vtb_log('TICK MATCH | idx=' . $idx . ' | candidates=' . self::vtb_log_arr($match_decisions) . ' | elapsed=' . self::vtb_elapsed($t0) . 's');
+                return self::settle_and_reply($payment_id, $txn, 'success', 'payment_token+amount_match');
+            }
+
+            // Không return ngay: dòng sau có thể mới là giao dịch đúng.
+            if (($has_token || $has_safe_bill) && !$amount_ok && $best_bill_mismatch === null) {
+                $best_bill_mismatch = [$txn, $desc];
             }
 
             if (!$has_bill && $amount_ok && $best_match === null) {
@@ -170,19 +229,119 @@ final class TGS_POS_VietinBank_Check
             }
         }
 
+        if ($best_bill_mismatch !== null) {
+            self::vtb_log('TICK amount_mismatch | total_rows=' . count($list) . ' | elapsed=' . self::vtb_elapsed($t0) . 's');
+            return self::reply_amount_mismatch($best_bill_mismatch[0], $expected_amount, $bill_code, $best_bill_mismatch[1]);
+        }
+
         if ($best_match !== null) {
             /*
              * Chỉ khớp amount — KHÔNG settle (theo yêu cầu: chờ staff bấm
              * thủ công). Trả warning để frontend thông báo.
              */
+            self::vtb_log('TICK warning amount_only | total_rows=' . count($list) . ' | elapsed=' . self::vtb_elapsed($t0) . 's');
             return self::reply_warning_amount_only($best_match, $expected_amount, $bill_code);
         }
 
         if ($best_mismatch !== null) {
+            self::vtb_log('TICK warning near_match | total_rows=' . count($list) . ' | elapsed=' . self::vtb_elapsed($t0) . 's');
             return self::reply_warning_near_match($best_mismatch, $expected_amount);
         }
 
+        self::vtb_log('TICK continue | total_rows=' . count($list) . ' no_match | elapsed=' . self::vtb_elapsed($t0) . 's');
         wp_send_json_success(['status' => 'continue', 'count' => count($list)]);
+    }
+
+    /*
+     * --------------------------------------------------------------
+     * [TGS-VTB] Helper ghi log debug — ghi vào error_log + (nếu bật)
+     * WP_DEBUG_DISPLAY thì cũng echo ra response header để trace AJAX.
+     * Prefix [TGS-VTB] để lọc nhanh bằng `grep '\[TGS-VTB\]' debug.log`.
+     * --------------------------------------------------------------
+     */
+    private static function vtb_log($msg)
+    {
+        error_log('[TGS-VTB] ' . $msg);
+    }
+
+    private static function vtb_elapsed($t0)
+    {
+        return number_format(microtime(true) - $t0, 3, '.', '');
+    }
+
+    private static function vtb_count_rows($search)
+    {
+        return count(self::extract_transaction_list($search['data'] ?? null));
+    }
+
+    private static function vtb_log_arr(array $arr)
+    {
+        return implode(' || ', array_slice($arr, 0, 3));
+    }
+
+    private static function transaction_description(array $txn)
+    {
+        foreach (['transactionDescription', 'description', 'content'] as $key) {
+            if (!empty($txn[$key])) return (string) $txn[$key];
+        }
+        return '';
+    }
+
+    private static function description_has_token($description, $token)
+    {
+        $description = strtoupper(trim((string) $description));
+        $token = strtoupper(trim((string) $token));
+        return $description !== '' && $token !== '' && strpos($description, $token) !== false;
+    }
+
+    /** searchType=1 lọc ghi có; nếu API trả status thì chỉ nhận mã thành công. */
+    private static function is_successful_credit(array $txn)
+    {
+        $status = strtoupper(trim((string) ($txn['status'] ?? $txn['responseCode'] ?? '')));
+        return $status === '' || in_array($status, ['00', 'SUCCESS', 'SUCCESSFUL', 'COMPLETED', 'PAID'], true);
+    }
+
+    /** VietinBank có thể trả list ở data.list hoặc các lớp wrapper khác. */
+    private static function extract_transaction_list($data)
+    {
+        if (!is_array($data)) return [];
+
+        $preferred = ['list', 'content', 'data', 'transactions', 'paymentTransactions', 'items', 'records', 'rows'];
+        $queue = [$data];
+        while (!empty($queue)) {
+            $node = array_shift($queue);
+            if (!is_array($node)) continue;
+
+            foreach ($preferred as $key) {
+                if (!empty($node[$key]) && is_array($node[$key]) && isset($node[$key][0]) && is_array($node[$key][0])) {
+                    return $node[$key];
+                }
+            }
+            foreach ($node as $value) {
+                if (is_array($value) && !empty($value) && array_keys($value) !== range(0, count($value) - 1)) {
+                    $queue[] = $value;
+                }
+            }
+        }
+
+        return [];
+    }
+
+    /** Không để giao dịch cũ cùng bill_code xác nhận QR vừa tạo lại. */
+    private static function transaction_happened_after_payment(array $txn, array $payment)
+    {
+        $txn_time = trim((string) ($txn['tranTime'] ?? $txn['transactionTime'] ?? ''));
+        $created_at = trim((string) ($payment['created_at'] ?? ''));
+        if ($txn_time === '' || $created_at === '') return false;
+
+        $timezone = function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone('UTC');
+        $txn_at = DateTimeImmutable::createFromFormat('d/m/Y H:i:s', $txn_time, $timezone);
+        $created = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $created_at, $timezone);
+        if (!$txn_at || !$created) return false;
+
+        // Chấp nhận sai số đồng hồ/trễ ghi nhận tối đa một phút, nhưng không
+        // cho phép giao dịch cũ trong ngày được dùng cho QR tạo lại.
+        return $txn_at->getTimestamp() >= ($created->getTimestamp() - MINUTE_IN_SECONDS);
     }
 
     /**
@@ -191,7 +350,7 @@ final class TGS_POS_VietinBank_Check
     private static function settle_and_reply($payment_id, $txn, $status, $reason)
     {
         $settle = TTCK_Payments::settle($payment_id, intval($txn['amount']), [
-            'description' => (string) ($txn['transactionDescription'] ?? ''),
+            'description' => self::transaction_description($txn),
             'account'     => (string) ($txn['reqCardNo'] ?? ''),
         ]);
 

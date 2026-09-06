@@ -457,9 +457,19 @@ class TGS_POS_Ajax_Order
                 'qr_url' => $payment['qr_url'],
                 'qr_type' => $payment['qr_type'],
                 'gateway_info' => $payment['gateway_info'],
-                'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0),
-                'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0),
+                'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0) ?: (time() + 300),
+                'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0) ?: time(),
             ];
+
+            // [TGS-VTB-SAVE] DEBUG: xác định nguyên nhân expires_ts=0 nếu có
+            error_log(sprintf(
+                '[TGS-VTB-SAVE] payment_id=%d expires_at="%s" expires_at_ts=%d server_now_ts=%d qr_expires_at_ts=%d',
+                $wc_order_id,
+                (string) ($payment['expires_at'] ?? ''),
+                (int) ($payment['expires_at_ts'] ?? 0),
+                (int) ($payment['server_now_ts'] ?? 0),
+                (int) ($qr_data['qr_expires_at_ts'] ?? 0)
+            ));
         }
 
         // Đóng gói toàn bộ ngữ cảnh để có thể commit ngay (cash/transfer/manual)
@@ -520,8 +530,8 @@ class TGS_POS_Ajax_Order
                 'qr_url' => isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '',
                 'qr_type' => isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '',
                 'gateway_info' => isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [],
-                'qr_expires_at_ts' => isset($qr_data['qr_expires_at_ts']) ? $qr_data['qr_expires_at_ts'] : 0,
-                'qr_server_now_ts' => isset($qr_data['qr_server_now_ts']) ? $qr_data['qr_server_now_ts'] : 0,
+                'qr_expires_at_ts' => isset($qr_data['qr_expires_at_ts']) ? $qr_data['qr_expires_at_ts'] : (time() + 300),
+                'qr_server_now_ts' => isset($qr_data['qr_server_now_ts']) ? $qr_data['qr_server_now_ts'] : time(),
                 'requires_qr_payment' => true,
                 'payment_method' => $payment_plan['payment_method'],
                 'payment_method_label' => $payment_plan['payment_method_label'],
@@ -569,8 +579,8 @@ class TGS_POS_Ajax_Order
             $commit_result['qr_url'] = isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '';
             $commit_result['qr_type'] = isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '';
             $commit_result['gateway_info'] = isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [];
-            $commit_result['qr_expires_at_ts'] = isset($qr_data['qr_expires_at_ts']) ? $qr_data['qr_expires_at_ts'] : 0;
-            $commit_result['qr_server_now_ts'] = isset($qr_data['qr_server_now_ts']) ? $qr_data['qr_server_now_ts'] : 0;
+            $commit_result['qr_expires_at_ts'] = isset($qr_data['qr_expires_at_ts']) ? $qr_data['qr_expires_at_ts'] : (time() + 300);
+            $commit_result['qr_server_now_ts'] = isset($qr_data['qr_server_now_ts']) ? $qr_data['qr_server_now_ts'] : time();
             $commit_result['requires_qr_payment'] = true;
             $commit_result['payment_method'] = $payment_plan['payment_method'];
             $commit_result['payment_method_label'] = $payment_plan['payment_method_label'];
@@ -5463,8 +5473,8 @@ class TGS_POS_Ajax_Order
             'qr_url' => esc_url_raw($payment['qr_url'] ?? ''),
             'qr_type' => sanitize_text_field($payment['qr_type'] ?? ''),
             'gateway_info' => is_array($payment['gateway_info'] ?? null) ? $payment['gateway_info'] : [],
-            'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0),
-            'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0),
+            'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0) ?: (time() + 300),
+            'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0) ?: time(),
         ]);
     }
 
@@ -8161,8 +8171,8 @@ class TGS_POS_Ajax_Order
             'qr_url' => esc_url_raw($payment['qr_url'] ?? ''),
             'qr_type' => sanitize_text_field($payment['qr_type'] ?? ''),
             'gateway_info' => is_array($payment['gateway_info'] ?? null) ? $payment['gateway_info'] : [],
-            'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0),
-            'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0),
+            'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0) ?: (time() + 300),
+            'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0) ?: time(),
         ]);
     }
 
