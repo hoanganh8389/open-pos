@@ -82,6 +82,12 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     ['key' => 'sales_summary', 'label' => 'Tổng hợp bán hàng', 'url' => home_url('pos-sales-summary'), 'icon' => 'chart'],
                     ['key' => 'category_sales_report', 'label' => 'Bán hàng theo danh mục', 'url' => home_url('pos-category-sales-report'), 'icon' => 'chart'],
                     ['key' => 'daily_sales_report', 'label' => 'Doanh số theo ngày', 'url' => home_url('pos-daily-sales-report'), 'icon' => 'chart'],
+                    /*
+                     * Quản lý giao dịch thanh toán VietinBank MAP — liệt kê GD theo
+                     * khoảng ngày + phân trang. Tái sử dụng wrapper API của plugin
+                     * thanh-toan-chuyen-khoan.
+                     */
+                    ['key' => 'vtb_transactions', 'label' => 'Quản lý giao dịch thanh toán', 'url' => home_url('pos-vietinbank-transactions'), 'icon' => 'bank'],
                 ],
             ],
             [

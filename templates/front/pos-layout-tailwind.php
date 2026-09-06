@@ -347,7 +347,7 @@ if (
             nonce: <?php echo wp_json_encode($vtb_nonce); ?>
         };
     </script>
-    <script
+    <script defer
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-vietinbank-check.js'); ?>?ver=<?php echo (int) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-vietinbank-check.js'); ?>">
     </script>
     <div class="tgs-pos-vtb-toast" role="status" aria-live="polite" style="display:none;"></div>

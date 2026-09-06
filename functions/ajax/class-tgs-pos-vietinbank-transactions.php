@@ -1,0 +1,173 @@
+<?php
+
+defined('ABSPATH') || exit;
+
+/**
+ * Tab Quản lý giao dịch thanh toán — liệt kê GD VietinBank MAP theo khoảng ngày
+ * với phân trang. Tái sử dụng wrapper `TTCK_VietinBank_API` của plugin
+ * thanh-toan-chuyen-khoan (đã có sẵn `get_token()` auto refresh + retry-on-401).
+ *
+ * Luồng:
+ *   1. Đọc config VietinBank từ wp_options['ttck'].
+ *   2. Lấy token (cache 50' transient).
+ *   3. Search GD theo start_date/end_date/page/size.
+ *   4. Rút list transactions từ response (BFS + recursive — fix đồng bộ với
+ *      tab admin của thanh-toan-chuyen-khoan để chịu được mọi key API).
+ *   5. Trả JSON: rows + total + page + size.
+ */
+final class TGS_POS_VietinBank_Transactions
+{
+    public static function init()
+    {
+        add_action('wp_ajax_tgs_pos_vtb_list_transactions', [__CLASS__, 'list_transactions']);
+        add_action('wp_ajax_nopriv_tgs_pos_vtb_list_transactions', [__CLASS__, 'list_transactions']);
+    }
+
+    public static function list_transactions()
+    {
+        check_ajax_referer('tgs_pos_vtb_list_transactions', 'nonce');
+
+        if (!is_user_logged_in()) {
+            wp_send_json_error(['message' => 'Chưa đăng nhập.'], 403);
+        }
+
+        $start = isset($_POST['start_date']) ? sanitize_text_field(wp_unslash($_POST['start_date'])) : '';
+        $end   = isset($_POST['end_date'])   ? sanitize_text_field(wp_unslash($_POST['end_date']))   : '';
+        $page  = isset($_POST['page']) ? max(0, intval($_POST['page'])) : 0;
+        $size  = isset($_POST['size']) ? max(1, min(100, intval($_POST['size']))) : 20;
+
+        // Chuẩn hoá ngày: chấp nhận cả dd/MM/yyyy lẫn yyyy-MM-dd (HTML5 date).
+        $start = self::normalize_date($start);
+        $end   = self::normalize_date($end);
+        if ($start === '' || $end === '') {
+            wp_send_json_error(['message' => 'Ngày phải theo định dạng dd/MM/yyyy hoặc yyyy-MM-dd.']);
+        }
+        if (strtotime($start) > strtotime($end)) {
+            wp_send_json_error(['message' => '"Từ ngày" phải nhỏ hơn hoặc bằng "Đến ngày".']);
+        }
+
+        if (!class_exists('TTCK_VietinBank_API')) {
+            wp_send_json_error(['message' => 'Plugin thanh toán QR chưa sẵn sàng.']);
+        }
+
+        $settings = TTCKPayment::get_settings();
+        foreach (['vietinbank_client_id', 'vietinbank_signature', 'vietinbank_password_hash', 'vietinbank_merchant_id'] as $required) {
+            if (empty($settings[$required])) {
+                wp_send_json_error(['message' => 'Chưa cấu hình VietinBank (' . $required . ') vào tab VietinBank API.']);
+            }
+        }
+
+        $token = TTCK_VietinBank_API::get_token($settings);
+        if (is_wp_error($token)) {
+            wp_send_json_error(['message' => $token->get_error_message()]);
+        }
+
+        $api  = new TTCK_VietinBank_API();
+        $args = [
+            'token'       => $token,
+            'client_id'   => $settings['vietinbank_client_id'],
+            'merchant_id' => $settings['vietinbank_merchant_id'],
+            'start_date'  => $start,
+            'end_date'    => $end,
+            'page'        => $page,
+            'size'        => $size,
+            'sort'        => 'tranTime,desc',
+            'language'    => TTCK_VietinBank_API::DEFAULT_LANGUAGE,
+        ];
+        $resp = $api->search_transactions($args);
+
+        if (!$resp['ok'] && (int) $resp['status'] === 401) {
+            TTCK_VietinBank_API::clear_token();
+            $new_token = TTCK_VietinBank_API::get_token($settings);
+            if (!is_wp_error($new_token)) {
+                $args['token'] = $new_token;
+                $resp = $api->search_transactions($args);
+            }
+        }
+
+        if (!$resp['ok']) {
+            wp_send_json_error(['message' => 'VietinBank search fail: ' . ($resp['error'] ?? 'unknown')]);
+        }
+
+        $list = self::extract_transactions($resp['data'] ?? null);
+
+        wp_send_json_success([
+            'message' => 'Lấy danh sách giao dịch thành công.',
+            'rows'    => $list,
+            'total'   => isset($resp['data']['data']['total']) ? intval($resp['data']['data']['total']) : count($list),
+            'page'    => $page,
+            'size'    => $size,
+        ]);
+    }
+
+    /**
+     * Chuẩn hoá input ngày về dd/MM/yyyy (chuẩn VietinBank).
+     */
+    private static function normalize_date($raw)
+    {
+        $raw = trim((string) $raw);
+        if ($raw === '') return '';
+        if (preg_match('/^(\d{2})\/(\d{2})\/(\d{4})$/', $raw, $m)) {
+            return checkdate((int) $m[2], (int) $m[1], (int) $m[3]) ? ($m[1] . '/' . $m[2] . '/' . $m[3]) : '';
+        }
+        if (preg_match('/^(\d{4})[-\/](\d{2})[-\/](\d{2})$/', $raw, $m)) {
+            return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? ($m[3] . '/' . $m[2] . '/' . $m[1]) : '';
+        }
+        return '';
+    }
+
+    /**
+     * Rút list GD từ response — thử key phổ biến ở mọi cấp (BFS), fallback recursive.
+     * Logic đồng bộ với `TTCK_Admin_Page::extract_transaction_list()` để chịu
+     * mọi biến thể key VietinBank (list, content, data, transactions, ...).
+     */
+    private static function extract_transactions($data)
+    {
+        if (!is_array($data)) return [];
+
+        $preferred = ['list', 'content', 'data', 'transactions', 'paymentTransactions', 'items', 'records', 'rows', 'payment_transactions'];
+        $signatures = ['tranTime', 'transactionNumber', 'reqCardName', 'virtualAccount', 'transactionDescription'];
+
+        $queue = [$data];
+        while ($queue) {
+            $node = array_shift($queue);
+            if (!is_array($node)) continue;
+            foreach ($preferred as $k) {
+                if (!empty($node[$k]) && is_array($node[$k]) && isset($node[$k][0]) && is_array($node[$k][0])) {
+                    return $node[$k];
+                }
+            }
+            foreach ($node as $v) {
+                if (is_array($v) && !empty($v) && array_keys($v) !== range(0, count($v) - 1)) {
+                    $queue[] = $v;
+                }
+            }
+        }
+
+        $found = null;
+        self::find_recursive($data, $signatures, $found);
+        return $found ?? [];
+    }
+
+    private static function find_recursive($node, array $signatures, &$out)
+    {
+        if ($out !== null || !is_array($node)) return;
+        if (isset($node[0]) && is_array($node[0])) {
+            foreach ($signatures as $sig) {
+                if (array_key_exists($sig, $node[0])) {
+                    $out = $node;
+                    return;
+                }
+            }
+            return;
+        }
+        foreach ($node as $v) {
+            if ($out !== null) return;
+            if (is_array($v)) {
+                self::find_recursive($v, $signatures, $out);
+            }
+        }
+    }
+}
+
+TGS_POS_VietinBank_Transactions::init();

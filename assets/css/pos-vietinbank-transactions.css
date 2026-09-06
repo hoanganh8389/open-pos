@@ -1,0 +1,117 @@
+/*
+ * Tab Quản lý giao dịch thanh toán — VietinBank MAP.
+ *
+ * Layout: filter panel + summary + pagination bar + 12 cột table.
+ * Tận dụng class POS UI system có sẵn (pos-page-shell, pos-page-card,
+ * pos-filter-*, pos-btn, pos-table) — chỉ thêm phần riêng (pagination,
+ * description clamp, status badge).
+ */
+
+#pos-vtb-transactions .pos-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    align-items: end;
+}
+
+#pos-vtb-transactions .pos-vtb-filter-grid button.pos-btn-primary,
+#pos-vtb-transactions .pos-vtb-filter-grid button.pos-btn-secondary {
+    height: 36px;
+}
+
+#pos-vtb-transactions .pos-vtb-summary-card {
+    padding: 10px 14px;
+    margin-bottom: 10px;
+}
+
+#pos-vtb-transactions .pos-vtb-table-card {
+    padding: 0;
+}
+
+#pos-vtb-transactions .pos-vtb-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.4;
+    max-height: 4.2em;
+    white-space: normal;
+    word-break: break-word;
+}
+
+#pos-vtb-transactions .pos-vtb-error {
+    color: #b32d2e;
+    font-weight: 500;
+}
+
+/* === Pagination bar === */
+
+#pos-vtb-transactions .pos-vtb-pagination {
+    margin-top: 8px;
+}
+
+#pos-vtb-transactions .pos-vtb-pagination-inner {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+}
+
+#pos-vtb-transactions .pos-vtb-page-btn {
+    min-width: 34px;
+    height: 30px;
+    padding: 0 8px;
+    line-height: 28px;
+    font-size: 12px;
+}
+
+#pos-vtb-transactions .pos-vtb-page-btn.pos-btn-primary {
+    cursor: default;
+}
+
+#pos-vtb-transactions .pos-vtb-page-btn.pos-vtb-disabled {
+    cursor: not-allowed;
+    opacity: .5;
+}
+
+#pos-vtb-transactions .pos-vtb-ellipsis {
+    color: #50575e;
+    padding: 0 4px;
+    user-select: none;
+}
+
+/* === Status badge === */
+
+.pos-vtb-badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #f0f0f1;
+    color: #50575e;
+    border: 1px solid #dcdcde;
+}
+
+.pos-vtb-badge-ok {
+    background: #dff5e1;
+    color: #1a7f37;
+    border-color: #b8e6c0;
+}
+
+.pos-vtb-badge-err {
+    background: #fde2e1;
+    color: #b32d2e;
+    border-color: #f5b7b6;
+}
+
+/* === Link style === */
+
+#pos-vtb-transactions .pos-link {
+    color: #2271b1;
+    text-decoration: none;
+}
+
+#pos-vtb-transactions .pos-link:hover {
+    text-decoration: underline;
+}
