@@ -138,12 +138,22 @@ class TGS_POS_Ajax_Gift_Approval
         $shop = self::current_shop_meta();
         $user = wp_get_current_user();
 
-        TGS_POS_Accountant_Gate::mark_pending($sale_code, [
+        // Shop có bật "tự động duyệt" không? Cấu hình bên tgs_audit_log giữ ở
+        // site_option CẢ MẠNG (map { blog_id => 1 }) nên đọc thẳng được từ site
+        // shop, không cần class của plugin kia phải nạp ở đây.
+        $auto_approve = !empty(get_site_option('tgs_audit_pos_gift_auto_blogs', [])[$shop['blog_id']] ?? null);
+
+        $gate_meta = [
             'submitted_by'      => (int) $user->ID,
             'submitted_by_name' => (string) ($user->display_name ?: $user->user_login),
             'accountant_name'   => $accountant_name,
             'gift_lines'        => count($gift_lines),
-        ]);
+        ];
+        if ($auto_approve) {
+            TGS_POS_Accountant_Gate::mark_auto_approved($sale_code, $gate_meta);
+        } else {
+            TGS_POS_Accountant_Gate::mark_pending($sale_code, $gate_meta);
+        }
 
         $entry_id  = null;
         $entry_url = '';
@@ -165,10 +175,24 @@ class TGS_POS_Ajax_Gift_Approval
              * nhắc tên kế toán từ changes.accountant_name — xem
              * tgs_audit_log/includes/class-tgs-audit-zalo.php.
              */
+            // Auto: bản ghi ghi thẳng approval = approved + cờ auto. Vẫn để
+            // action = 'gift_pending_approval' để đi đúng luật bắn Zalo mà shop
+            // đã bật sẵn (build_message tự đổi lời văn khi thấy approval.auto).
+            $approval_change = $auto_approve
+                ? [
+                    'status' => 'approved',
+                    'auto'   => true,
+                    'by'     => 'Tự động duyệt',
+                    'at'     => current_time('mysql'),
+                ]
+                : ['status' => 'pending'];
+
             $entry_id = TGS_Audit_Log::record([
                 'channel'      => 'pos_gift',
                 'action'       => 'gift_pending_approval',
-                'action_label' => 'Gửi quà tặng ngoài chờ kế toán duyệt',
+                'action_label' => $auto_approve
+                    ? 'Quà tặng ngoài — tự động duyệt'
+                    : 'Gửi quà tặng ngoài chờ kế toán duyệt',
                 'severity'     => 'sensitive',
                 'site'         => $shop,
                 'target'       => [
@@ -191,7 +215,7 @@ class TGS_POS_Ajax_Gift_Approval
                     'gift_lines'      => $gift_lines,
                     'other_lines'     => $other_lines,
                     'accountant_name' => $accountant_name,
-                    'approval'        => ['status' => 'pending'],
+                    'approval'        => $approval_change,
                 ],
             ]);
 
@@ -204,10 +228,13 @@ class TGS_POS_Ajax_Gift_Approval
         }
 
         wp_send_json_success([
-            'status'    => 'pending',
+            'status'    => $auto_approve ? 'auto_approved' : 'pending',
+            'auto'      => $auto_approve,
             'entry_id'  => $entry_id,
             'entry_url' => $entry_url,
-            'message'   => 'Đã gửi kế toán duyệt. Hoá đơn tạm khoá cho tới khi được duyệt.',
+            'message'   => $auto_approve
+                ? 'Shop đang bật tự động duyệt — đơn đã được duyệt luôn, bấm Thanh toán được ngay. (Đã gửi Zalo cho kế toán biết.)'
+                : 'Đã gửi kế toán duyệt. Hoá đơn tạm khoá cho tới khi được duyệt.',
         ]);
     }
 

@@ -91,6 +91,34 @@ class TGS_POS_Accountant_Gate
         return update_option(self::option_key($sale_code), $data, false);
     }
 
+    /**
+     * SHOP BẬT "TỰ ĐỘNG DUYỆT" (cấu hình bên tgs_audit_log theo blog_id) —
+     * đánh dấu luôn approved ngay lúc nhân viên "Chốt gửi kế toán duyệt", để
+     * cổng thanh toán (is_approved) cho qua, không phải chờ ai bấm.
+     *
+     * Vẫn ghi status = approved (TGS_POS_Gift_Order_Gate chỉ soi đúng nhãn này)
+     * kèm cờ `auto` = true để hạ nguồn phân biệt "máy tự duyệt" với "kế toán duyệt".
+     */
+    public static function mark_auto_approved($sale_code, array $meta = [])
+    {
+        $sale_code = trim((string) $sale_code);
+        if ($sale_code === '') {
+            return false;
+        }
+        $now = current_time('mysql');
+        $data = array_merge([
+            'status'        => self::STATUS_APPROVED,
+            'auto'          => true,
+            'sale_code'     => $sale_code,
+            'submitted_at'  => $now,
+            'approved_at'   => $now,
+            'approved_by'   => 0,
+            'approved_name' => 'Tự động duyệt',
+        ], $meta);
+
+        return update_option(self::option_key($sale_code), $data, false);
+    }
+
     /** Kế toán bấm Từ chối — nhẹ, chỉ đổi nhãn, KHÔNG bắt buộc dùng ở v1 */
     public static function reject($sale_code, array $rejecter = [], $reason = '')
     {

@@ -75,7 +75,9 @@ window.posGiftApprovalMethods = {
       return "Kế toán đã từ chối quà tặng này — đóng hoá đơn này và lên lại đơn khác.";
     }
     if (g.status === "approved") {
-      return "Đã được kế toán duyệt — có thể Thanh toán.";
+      return g.auto
+        ? "Shop bật tự động duyệt — quà tặng ngoài đã duyệt, Thanh toán được ngay."
+        : "Đã được kế toán duyệt — có thể Thanh toán.";
     }
     return "";
   },
@@ -375,14 +377,21 @@ window.posGiftApprovalMethods = {
           throw new Error((out && out.data && out.data.message) || "Không gửi được.");
         }
         const g = this.ensureGiftApprovalMeta(tab);
-        g.status = "pending";
+        // Shop bật "tự động duyệt": server đã đánh dấu approved luôn → coi như
+        // đã được duyệt, không vào trạng thái chờ, bấm Thanh toán được ngay.
+        const isAuto = out.data.status === "auto_approved" || out.data.auto === true;
+        g.status = isAuto ? "approved" : "pending";
+        g.auto = isAuto;
         g.saleCode = saleCode;
         g.entryId = out.data.entry_id || "";
         g.entryUrl = out.data.entry_url || "";
         this.showGiftApprovalConfirm = false;
         if (typeof this.queueCartStateSave === "function") this.queueCartStateSave();
         if (typeof this.showToast === "function") {
-          this.showToast("info", out.data.message || "Đã gửi kế toán duyệt.");
+          this.showToast(
+            isAuto ? "success" : "info",
+            out.data.message || (isAuto ? "Đã tự động duyệt." : "Đã gửi kế toán duyệt."),
+          );
         }
       })
       .catch((err) => {
