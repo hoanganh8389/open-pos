@@ -607,7 +607,10 @@ function initPosApp() {
       ? [...window.posTailwindConfig.prefetchedSaleCodes]
       : [],
     saleCodePrefetchPromise: null,
-    saleCodePrefetchTarget: 2,
+    // Backend trả SỐ PHIẾU KẾ TIẾP dạng "peek" (không tăng bộ đếm), nên mọi tab
+    // thấy CÙNG một mã cho tới khi có tab thanh toán. Giữ pool = 1: xin nhiều
+    // hơn cũng chỉ nhận lại đúng số đó. Chống trùng dồn về lúc thanh toán.
+    saleCodePrefetchTarget: 1,
 
     // Cash input modal
     showCashInputModal: false,
@@ -1251,7 +1254,10 @@ function initPosApp() {
           ? [...this.prefetchedSaleCodes]
           : [];
 
-        while (codes.length < targetCount) {
+        // Backend có thể trả cùng một mã "peek" nhiều lần → dedup bên dưới sẽ
+        // không đẩy vào pool. Chặn vòng lặp vô hạn: tối đa targetCount*3 lượt.
+        let guard = Math.max(3, targetCount * 3);
+        while (codes.length < targetCount && guard-- > 0) {
           const formData = new FormData();
           formData.append("action", "tgs_pos_get_next_sale_code");
           formData.append(

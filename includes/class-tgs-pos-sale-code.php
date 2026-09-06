@@ -376,7 +376,15 @@ class TGS_POS_Sale_Code
         );
     }
 
-    /** Ghép mã phiếu bán từ số chạy: 641 → 2001AA000641. */
+    /**
+     * Ghép mã phiếu bán từ số chạy: 641 → 2001AA000641.
+     *
+     * Số chạy vượt sức chứa chữ số (thân mã > 12 ký tự): KHÔNG chặn bán — trả
+     * mã ở độ rộng tự nhiên và ghi log. Chỉ xảy ra ở site chưa khai
+     * wp_blogs.tgs_site_code (dùng CNTEST 6 ký tự, chỉ còn 4 chữ số) hoặc số
+     * chạy thật sự khổng lồ. Shop thật mã 4–5 ký tự có 5–6 chữ số, thừa cho cả
+     * vòng đời — nhánh này gần như không chạy tới.
+     */
     public static function build_sale_code($prefix, $sequence)
     {
         $sequence = max(1, intval($sequence));
@@ -384,15 +392,15 @@ class TGS_POS_Sale_Code
         $number = (string) $sequence;
 
         if (strlen($number) > $digits) {
-            return new WP_Error(
-                'sale_seq_overflow',
-                sprintf(
-                    'Số phiếu bán %s vượt sức chứa mã (%d chữ số cho shop %s).',
+            if (function_exists('error_log')) {
+                error_log(sprintf(
+                    '[TGS_POS_Sale_Code] Số phiếu bán %s vượt %d chữ số cho shop %s — mã sẽ dài hơn 12 ký tự.',
                     $number,
                     $digits,
                     $prefix
-                )
-            );
+                ));
+            }
+            return $prefix . self::SALE_MARKER . $number;
         }
 
         return $prefix . self::SALE_MARKER . str_pad($number, $digits, '0', STR_PAD_LEFT);
