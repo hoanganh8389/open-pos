@@ -90,6 +90,37 @@ final class TGS_POS_Category_Sales_Service
         return $out;
     }
 
+    public static function daily_report($from, $to, array $selected = [], array $excluded = [])
+    {
+        if (!class_exists('TGS_POS_BCTK_Sales_Service')) return [];
+
+        $selected = self::clean_paths($selected);
+        $excluded = self::clean_paths($excluded);
+        $today = current_time('Y-m-d');
+        if ($from > $today) return [];
+        if (substr($today, 0, 7) === substr($from, 0, 7) && $to > $today) $to = $today;
+        $sales = TGS_POS_BCTK_Sales_Service::sales($from, $to, 'all', '');
+        $grouped = [];
+        $date = new DateTime($from);
+        $end = new DateTime($to);
+        while ($date <= $end) {
+            $key = $date->format('Y-m-d');
+            $grouped[$key] = ['date' => $key, 'qty' => 0, 'doanh_thu' => 0];
+            $date->modify('+1 day');
+        }
+
+        foreach ($sales as $row) {
+            if (!self::matches((string) ($row['nhom'] ?? ''), $selected, $excluded)) continue;
+            $day = substr((string) ($row['ngay'] ?? ''), 0, 10);
+            if (!isset($grouped[$day])) continue;
+            $row_qty = (float) ($row['qty'] ?? 0);
+            $grouped[$day]['qty'] += !empty($row['tra_lai']) ? -abs($row_qty) : $row_qty;
+            $grouped[$day]['doanh_thu'] += (float) ($row['doanh_thu'] ?? 0);
+        }
+
+        return array_values($grouped);
+    }
+
     private static function clean_paths(array $paths)
     {
         return array_values(array_unique(array_filter(array_map(static function ($path) {
