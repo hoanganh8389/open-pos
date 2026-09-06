@@ -655,9 +655,16 @@ class TGS_POS_Ajax_Receipt_Method
                     : $ln['method']) . ' ' . number_format($ln['amount'], 0, ',', '.') . 'đ';
             }
 
+            /*
+             * Dùng CHUNG channel/action với "Sửa hình thức" một phiếu
+             * (pos_order/receipt_method_changed) để đi đúng luật bắn Zalo mà
+             * shop đã bật sẵn — không phải khai thêm action mới ở panel Cấu
+             * hình nhật ký. action_label chỉ để hiển thị, luật Zalo tra theo
+             * action.
+             */
             TGS_Audit_Log::record([
                 'channel'      => 'pos_order',
-                'action'       => 'receipt_method_split_multi',
+                'action'       => 'receipt_method_changed',
                 'action_label' => 'Tách phiếu thu thành Đa HTTT',
                 'severity'     => 'sensitive',
                 'site'         => [
