@@ -263,13 +263,19 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
     var qrExpiresAtTs = 0;
     var qrServerNowTs = 0;
     var qrClientBaseTs = 0;
+    // true khi modal QR đang phục vụ DÒNG chuyển khoản của một cụm "Đa HTTT"
+    // thu thêm (xác nhận xong thì gọi saveExtraPaymentMulti, không phải saveExtraPayment).
+    var extraMultiQrMode = false;
 
     /*
      * "Hình thức" thu thêm phải đi sát với các cổng QR shop đã cấu hình
      * (ttck_up_<bank_id>, tên hiển thị đúng như menu HÌNH THỨC TT chính) chứ
      * không phải một mục "Chuyển khoản" chung chung — thu đúng vào đúng số TK
-     * shop đã khai, không phải TK đầu tiên bốc ngẫu nhiên. Chưa cần "Đa HTTT"
-     * ở thu thêm (chỉ thu một khoản một lần).
+     * shop đã khai, không phải TK đầu tiên bốc ngẫu nhiên.
+     *
+     * "Đa HTTT" thu thêm: chia đúng số tiền thu thêm ra nhiều hình thức. Dòng
+     * "Chuyển khoản" trong cụm VẪN đi qua QR động (tiền thật của khách đang vào)
+     * — xem extraMulti* + saveExtraPaymentMulti + tgsConfirmExtraPaymentQr.
      */
     var gatewaysCache = null;
     var gatewaysPromise = null;
@@ -567,8 +573,19 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
         }
     }
 
-    async function saveExtraPaymentMulti() {
-        if (!currentPayload) return;
+    /** Dòng "Chuyển khoản" đang tick (nếu có) — dòng này phải đi qua QR động. */
+    function extraMultiTransferLine() {
+        return extraMultiRows.find(function (r) {
+            return r.active && r.key === 'bank_transfer' && Math.round(Number(r.amount) || 0) > 0;
+        }) || null;
+    }
+
+    /**
+     * @param {object|null} paymentRequest  qrState khi dòng CK vừa được khách
+     *        quét xác nhận; null khi cụm không có dòng chuyển khoản.
+     */
+    async function saveExtraPaymentMulti(paymentRequest) {
+        if (!currentPayload) return false;
 
         var btn = el('tgs-payment-history-submit');
         var errEl = el('tgs-payment-history-error');
@@ -576,6 +593,7 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
         btn.disabled = true;
         btn.textContent = 'Đang lưu...';
 
+        var ok = false;
         try {
             var fd = new FormData();
             fd.append('action', 'tgs_pos_add_order_payment_multi');
@@ -585,6 +603,10 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
                 extraMultiRows.filter(function (r) { return r.active; })
                     .map(function (r) { return { method: r.key, amount: Math.round(Number(r.amount) || 0) }; })
             ));
+            if (paymentRequest) {
+                fd.append('payment_request_id', String(paymentRequest.payment_id));
+                fd.append('request_key', String(paymentRequest.request_key));
+            }
 
             var res = await fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'same-origin' });
             var data = await res.json();
@@ -596,6 +618,7 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
             if (typeof window.loadOrders === 'function') {
                 window.loadOrders();
             }
+            ok = true;
         } catch (error) {
             errEl.textContent = error.message;
             errEl.classList.remove('hidden');
@@ -603,6 +626,7 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
             btn.disabled = false;
             btn.textContent = 'Thu thêm của khách';
         }
+        return ok;
     }
 
     /**
@@ -792,10 +816,14 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
         }
     }
 
-    window.tgsOpenExtraPaymentQr = async function () {
+    window.tgsOpenExtraPaymentQr = async function (overrideAmount) {
         if (!currentPayload) return;
 
-        var amount = readAmount();
+        // Đa HTTT truyền vào ĐÚNG số tiền của dòng "Chuyển khoản"; thu thêm một
+        // hình thức thì lấy số ở ô "Số tiền thu thêm".
+        var amount = (overrideAmount != null && Number(overrideAmount) > 0)
+            ? Math.round(Number(overrideAmount))
+            : readAmount();
         var debt = Math.round(Number(currentPayload.debt_total) || 0);
         if (!amount || amount <= 0) {
             showHistoryError('Nhập số tiền chuyển khoản.');
@@ -867,10 +895,17 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
         modal.classList.add('hidden');
         modal.classList.remove('flex');
         qrState = null;
+        extraMultiQrMode = false;
     };
 
     window.tgsRegenerateExtraPaymentQr = function () {
-        // Sinh lại: đọc lại số tiền ở ô nhập và tạo yêu cầu QR mới (mã cũ bỏ).
+        // Sinh lại QR: Đa HTTT giữ đúng số tiền dòng CK; thu thêm một hình thức
+        // đọc lại số ở ô nhập.
+        if (extraMultiQrMode) {
+            var t = extraMultiTransferLine();
+            window.tgsOpenExtraPaymentQr(t ? t.amount : 0);
+            return;
+        }
         window.tgsOpenExtraPaymentQr();
     };
 
@@ -894,6 +929,21 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
         errorBox.classList.add('hidden');
 
         try {
+            if (extraMultiQrMode) {
+                // Cụm Đa HTTT: dòng CK vừa được xác nhận → lưu CẢ cụm phiếu thu,
+                // kèm payment_request_id/request_key để backend chốt QR đúng dòng CK.
+                var okMulti = await saveExtraPaymentMulti(qrState);
+                if (okMulti) {
+                    window.tgsCloseExtraPaymentQr();
+                } else {
+                    errorBox.textContent = el('tgs-payment-history-error').textContent || 'Lưu Đa HTTT thất bại.';
+                    errorBox.classList.remove('hidden');
+                    confirmButton.disabled = false;
+                    confirmButton.textContent = 'Đã thanh toán';
+                }
+                return;
+            }
+
             // Gửi đúng khoá đã chọn (cổng QR cụ thể ttck_up_<bank_id>, hoặc
             // "bank_transfer" chung nếu shop chưa cấu hình cổng nào) — để phiếu
             // thu lưu đúng "chuẩn" hình thức, không phải nhãn gộp chung chung.
@@ -924,7 +974,7 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
             return;
         }
 
-        // Đa HTTT: chia đúng số tiền thu thêm ra nhiều hình thức, không QR.
+        // Đa HTTT: chia đúng số tiền thu thêm ra nhiều hình thức.
         if (method === EXTRA_MULTI_KEY) {
             var loi = extraMultiValidationError();
             if (loi) {
@@ -936,7 +986,19 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
                 showHistoryError('Số tiền thu thêm không được vượt quá công nợ (' + fmt(debtNow) + 'đ).');
                 return;
             }
-            await saveExtraPaymentMulti();
+
+            // Có dòng "Chuyển khoản" → tiền thật đang vào, phải qua QR động cho
+            // ĐÚNG số tiền dòng đó; khách quét xong (tgsConfirmExtraPaymentQr) mới
+            // lưu cả cụm. Không có dòng CK thì lưu thẳng.
+            var transferLine = extraMultiTransferLine();
+            if (transferLine) {
+                extraMultiQrMode = true;
+                selectedGatewayId = '';
+                await window.tgsOpenExtraPaymentQr(transferLine.amount);
+                return;
+            }
+
+            await saveExtraPaymentMulti(null);
             return;
         }
 

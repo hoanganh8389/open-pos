@@ -5736,12 +5736,19 @@ class TGS_POS_Ajax_Order
      * AJAX: thu thêm phần còn thiếu bằng NHIỀU hình thức cùng lúc ("Đa HTTT").
      *
      * Khác add_order_payment() ở chỗ tạo NHIỀU phiếu thu type 7 một lần — mỗi
-     * hình thức một phiếu — tổng đúng bằng số tiền thu thêm. KHÔNG có QR động:
-     * dòng chuyển khoản cũng chỉ ghi khoá + nhãn (giống "Sửa hình thức → Đa HTTT").
+     * hình thức một phiếu — tổng đúng bằng số tiền thu thêm.
      *
      * Nhận `lines` = [{method, amount}, …] (≥ 2 dòng). Guard công nợ y như
      * add_order_payment(): tổng các dòng phải > 0, không vượt phần còn thiếu,
      * voucher mệnh giá cố định phải là bội số.
+     *
+     * DÒNG "Chuyển khoản" (bank_transfer): tiền thật của khách đang vào — nên
+     * VẪN đi qua QR động như thu thêm một hình thức. Client tạo QR trước
+     * (tgs_pos_create_order_payment_qr, số tiền = ĐÚNG dòng CK), khách quét xong
+     * mới gọi hàm này kèm `payment_request_id` + `request_key`; ở đây xác minh QR
+     * khớp đơn + đúng số tiền dòng CK rồi mới chốt (mark_paid_manually +
+     * mark_payload_committed cho phiếu thu của dòng CK). Các dòng khác (tiền mặt,
+     * thẻ, voucher) ghi thẳng.
      */
     public static function add_order_payment_multi()
     {
@@ -5752,15 +5759,17 @@ class TGS_POS_Ajax_Order
         $order_id = intval($_POST['order_id'] ?? 0);
         $note = sanitize_textarea_field($_POST['note'] ?? '');
         $lines_raw = json_decode((string) wp_unslash($_POST['lines'] ?? ''), true);
+        $payment_request_id = intval($_POST['payment_request_id'] ?? 0);
+        $request_key = sanitize_key(wp_unslash($_POST['request_key'] ?? ''));
 
         if (!is_array($lines_raw) || count($lines_raw) < 2) {
             wp_send_json_error(['message' => 'Đa HTTT cần ít nhất 2 hình thức.']);
         }
 
         /*
-         * Cùng danh mục với Thu thêm một hình thức, TRỪ các cổng QR (ttck_up_*):
-         * luồng này cố ý không ra QR động, dòng "Chuyển khoản" chỉ ghi nhận thủ
-         * công.
+         * Cùng danh mục với Thu thêm một hình thức, TRỪ các cổng QR đích danh
+         * (ttck_up_*): panel Đa HTTT chỉ có "Chuyển khoản" chung — QR của nó dùng
+         * cổng mặc định, giống thu thêm một hình thức khi chọn "Chuyển khoản".
          */
         $voucher_keys = class_exists('TGS_POS_Payment_Method')
             ? TGS_POS_Payment_Method::keys_in_group(TGS_POS_Payment_Method::GROUP_VOUCHER)
@@ -5770,6 +5779,7 @@ class TGS_POS_Ajax_Order
         $lines = [];
         $seen = [];
         $sum = 0;
+        $transfer_amount = 0;
         foreach ($lines_raw as $line) {
             $m = strtolower(trim(sanitize_text_field((string) ($line['method'] ?? ''))));
             $amt = (int) round((float) ($line['amount'] ?? 0));
@@ -5796,9 +5806,42 @@ class TGS_POS_Ajax_Order
                 }
             }
 
+            if ($m === 'bank_transfer') {
+                $transfer_amount = $amt;
+            }
+
             $seen[$m] = true;
             $sum += $amt;
             $lines[] = ['method' => $m, 'amount' => $amt];
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        $type_receipt = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+
+        /*
+         * Xác nhận QR lặp lại (khách bấm "Đã thanh toán" hai lần) → trả kết quả
+         * cũ, KHÔNG tạo thêm cả cụm phiếu. Nhận diện bằng extra_multi_group đã
+         * gắn payment_request_id.
+         */
+        if ($payment_request_id > 0) {
+            $done = $wpdb->get_var($wpdb->prepare(
+                "SELECT 1 FROM {$ledger_table} r
+                 LEFT JOIN {$meta_table} m ON m.local_ledger_meta_id = r.local_ledger_meta_id
+                 WHERE r.local_ledger_parent_id = %d AND r.local_ledger_type = %d
+                   AND (r.is_deleted = 0 OR r.is_deleted IS NULL)
+                   AND m.local_ledger_meta_value LIKE %s
+                 LIMIT 1",
+                $order_id,
+                $type_receipt,
+                '%"payment_request_id":' . $payment_request_id . '%'
+            ));
+            if ($done) {
+                wp_send_json_success([
+                    'message' => 'Khoản thu thêm Đa HTTT này đã được ghi nhận trước đó.',
+                    'payments' => self::collect_order_payments($order_id),
+                ]);
+            }
         }
 
         $current = self::collect_order_payments($order_id);
@@ -5823,9 +5866,43 @@ class TGS_POS_Ajax_Order
             ]);
         }
 
-        $ledger_table = $wpdb->prefix . 'local_ledger';
-        $meta_table = $wpdb->prefix . 'local_ledger_meta';
-        $type_receipt = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+        /*
+         * ─── XÁC MINH QR CHO DÒNG CHUYỂN KHOẢN ───────────────────────────────
+         * Có dòng CK thì bắt buộc phải kèm QR đã tạo trước + đã khách quét, số
+         * tiền QR khớp ĐÚNG dòng CK (không phải tổng thu thêm).
+         */
+        $qr_payment = null;
+        $qr_gateway_info = [];
+        if ($transfer_amount > 0) {
+            if ($payment_request_id <= 0 || $request_key === '' || !class_exists('TTCK_API')) {
+                wp_send_json_error(['message' => 'Chưa có yêu cầu QR hợp lệ cho dòng chuyển khoản.']);
+            }
+
+            $qr_payment = TTCK_API::get_payment($payment_request_id);
+            $qr_payload = TTCK_API::get_payload($payment_request_id);
+            if (
+                !$qr_payment
+                || !is_array($qr_payload)
+                || (string) ($qr_payment['source'] ?? '') !== 'pos_extra_payment'
+                || intval($qr_payload['order_id'] ?? 0) !== $order_id
+                || abs(floatval($qr_payment['amount'] ?? 0) - $transfer_amount) >= 1
+                || (string) ($qr_payload['request_key'] ?? '') !== $request_key
+            ) {
+                wp_send_json_error(['message' => 'QR không khớp hóa đơn hoặc số tiền dòng chuyển khoản. Vui lòng tạo lại QR.']);
+            }
+            if (
+                empty($qr_payment['is_paid'])
+                && (!empty($qr_payment['is_expired'])
+                    || in_array((string) ($qr_payment['status'] ?? ''), ['expired', 'cancelled'], true))
+            ) {
+                wp_send_json_error([
+                    'message' => 'Mã QR đã hết hạn. Bấm "Tạo mã mới" để thu thêm.',
+                    'expired' => true,
+                ]);
+            }
+            $qr_gateway_info = is_array($qr_payment['gateway_info'] ?? null) ? $qr_payment['gateway_info'] : [];
+        }
+
         $now = current_time('mysql');
         $employee_id = get_current_user_id();
         $multi_group = 'extra_multi_' . $order_id . '_' . time();
@@ -5833,11 +5910,13 @@ class TGS_POS_Ajax_Order
         $wpdb->query('START TRANSACTION');
 
         $new_receipt_ids = [];
+        $transfer_receipt_id = 0;
         $ok = true;
 
         foreach ($lines as $line) {
             $method = $line['method'];
             $amount = $line['amount'];
+            $is_transfer = ($method === 'bank_transfer');
 
             $receipt_meta = [
                 'receipt_method' => class_exists('TGS_POS_Payment_Method')
@@ -5850,6 +5929,21 @@ class TGS_POS_Ajax_Order
                 'created_via' => 'pos_extra_payment_multi',
                 'extra_multi_group' => $multi_group,
             ];
+
+            if ($is_transfer && $qr_payment) {
+                if (!empty($qr_gateway_info['bank_name'])) {
+                    $receipt_meta['payment_method_label'] = self::format_payment_gateway_label(
+                        'Quét mã ' . $qr_gateway_info['bank_name']
+                    );
+                }
+                $receipt_meta['payment_request_id'] = $payment_request_id;
+                $receipt_meta['payment_request_key'] = $request_key;
+                $receipt_meta['transfer_content'] = sanitize_text_field($qr_gateway_info['content'] ?? '');
+                $receipt_meta['bank_id'] = sanitize_text_field($qr_gateway_info['bank_id'] ?? '');
+                $receipt_meta['bank_name'] = sanitize_text_field($qr_gateway_info['bank_name'] ?? '');
+                $receipt_meta['bank_account_number'] = sanitize_text_field($qr_gateway_info['account_number'] ?? '');
+                $receipt_meta['bank_account_name'] = sanitize_text_field($qr_gateway_info['account_name'] ?? '');
+            }
 
             $meta_inserted = $wpdb->insert($meta_table, [
                 'local_ledger_meta_value' => wp_json_encode($receipt_meta, JSON_UNESCAPED_UNICODE),
@@ -5897,7 +5991,23 @@ class TGS_POS_Ajax_Order
                 $ok = false;
                 break;
             }
-            $new_receipt_ids[] = intval($wpdb->insert_id);
+            $rid = intval($wpdb->insert_id);
+            $new_receipt_ids[] = $rid;
+            if ($is_transfer) {
+                $transfer_receipt_id = $rid;
+            }
+        }
+
+        if ($ok && $qr_payment && $transfer_receipt_id > 0) {
+            $confirmed = TTCK_API::mark_paid_manually(
+                $payment_request_id,
+                'POS: Nhân viên xác nhận đã nhận khoản CK (Đa HTTT) cho ' . $current['sale_code'] . '.'
+            );
+            if (is_wp_error($confirmed)) {
+                $ok = false;
+            } elseif (!TTCK_API::mark_payload_committed($payment_request_id, $transfer_receipt_id)) {
+                $ok = false;
+            }
         }
 
         if (!$ok) {
