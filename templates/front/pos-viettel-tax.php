@@ -584,37 +584,34 @@ HTML;
                             </div>
                             <div class="divide-y divide-gray-100">
                                 <template x-for="it in (itemReview.promoBillItems || [])" :key="'promo_' + it.item_id">
-                                    <!-- Nền tím nhạt = hệ thống tự tách (khoá cứng).
-                                         Nền trắng = nhân viên tự chuyển, đưa lại được. -->
+                                    <!-- MỘT CHIỀU: mọi dòng ở bill Z đều KHOÁ, không kéo lại bill
+                                         chính ở đây. Bấm vào chỉ hiện lời nhắc nhờ kế toán. -->
                                     <button type="button" x-on:click="askMoveReviewLine(it, 'to_main')"
-                                        :title="reviewLineIsAutoSplit(it) ? getReviewLineLockNote(it) : 'Bấm để đưa dòng này trở lại bill chính'"
-                                        class="w-full text-left px-3 py-2 flex items-start gap-2"
-                                        :class="reviewLineIsAutoSplit(it) ? 'bg-purple-50 hover:bg-purple-100' : 'bg-white hover:bg-gray-50'">
+                                        :title="getReviewLineLockNote({ ...it, lockReason: it.lockReason || 'moved' })"
+                                        class="w-full text-left px-3 py-2 flex items-start gap-2 bg-purple-50 hover:bg-purple-100">
                                         <span class="flex-shrink-0 mt-0.5 text-base font-bold leading-none text-rose-500">✗</span>
-                                        <span x-show="reviewLineIsAutoSplit(it)"
-                                            class="flex-shrink-0 mt-0.5 text-[11px] leading-none text-gray-400">🔒</span>
-                                        <span x-show="!reviewLineIsAutoSplit(it)"
-                                            class="flex-shrink-0 mt-0.5 text-[11px] leading-none text-slate-400">↩</span>
+                                        <span class="flex-shrink-0 mt-0.5 text-[11px] leading-none text-gray-400">🔒</span>
                                         <span class="min-w-0 flex-1">
                                             <span class="block text-sm text-gray-800 truncate"
                                                 x-text="it.name || ('Item #' + it.item_id)"></span>
                                             <span class="block text-xs text-gray-500 font-mono"
                                                 x-text="(it.sku || '') + ' · SL ' + (window.tgsFmtNum ? window.tgsFmtNum(it.quantity) : it.quantity)"></span>
                                         </span>
-                                        <!-- Chỉ mã Z mới có chuyện "chưa tách". Dòng bị bỏ tích
-                                             hay quà sữa <24m nằm ở bill chính, không dính nhãn này. -->
-                                        <span x-show="it.lockReason === 'z' && !it.from_split_ticket && getReviewTaxSendCount() > 0"
+                                        <span x-show="it.is_under24_promo_danger"
+                                            class="flex-shrink-0 text-[10px] font-bold text-rose-700 bg-rose-100 border border-rose-300 rounded px-1.5 py-0.5">QUÀ SỮA &lt;24TH</span>
+                                        <!-- Chỉ mã Z mới có chuyện "chưa tách". -->
+                                        <span x-show="it.lockReason === 'z' && !it.is_under24_promo_danger && !it.from_split_ticket && getReviewTaxSendCount() > 0"
                                             class="flex-shrink-0 text-[10px] font-bold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5">CHƯA TÁCH</span>
-                                        <span x-show="!reviewLineIsAutoSplit(it)"
+                                        <span x-show="it.lockReason === 'moved'"
                                             class="flex-shrink-0 text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-300 rounded px-1.5 py-0.5">NV CHUYỂN</span>
                                     </button>
                                 </template>
                             </div>
                             <p class="px-3 py-2 text-xs text-purple-700 bg-purple-50/60 border-t border-purple-200">
                                 Phiếu này vẫn in bill cho khách và vẫn nằm trong sổ, chỉ không kèm lên hoá đơn thuế.
-                                Dòng <strong>nền tím</strong> là hàng mã Z hệ thống tự tách —
-                                <strong>không đưa lại bill chính được</strong>. Dòng <strong>NV CHUYỂN</strong>
-                                thì bấm vào là đưa lại được.
+                                <strong>Không đưa dòng nào từ bill Z về bill chính ở đây được</strong> — dù hệ thống
+                                tự tách hay <strong>NV CHUYỂN</strong>. Cần khai lại lên hoá đơn thuế thì báo
+                                <strong>kế toán chỉnh sổ</strong>.
                             </p>
                         </div>
 

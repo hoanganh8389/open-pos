@@ -826,27 +826,43 @@ function initViettelTaxPage() {
       return { show: false, item: null, direction: '', isSaving: false, error: '' };
     },
 
-    /** Dòng do HỆ THỐNG tự tách (mã đuôi Z) — không bao giờ kéo lên bill chính được */
+    /** Dòng do HỆ THỐNG tự tách (mã đuôi Z hoặc quà sữa <24m) — chỉ để hiện nhãn */
     reviewLineIsAutoSplit(item) {
-      return !!item?.is_sku_ends_z || item?.lockReason === 'z';
+      return !!item?.is_sku_ends_z
+        || !!item?.is_under24_promo_danger
+        || item?.lockReason === 'z'
+        || item?.lockReason === 'under24';
+    },
+
+    /**
+     * MỘT CHIỀU: bill chính → bill Z. Dòng đã ở bill Z KHÔNG kéo lại bill chính
+     * ở màn này được nữa (kể cả dòng nhân viên tự chuyển) — hệ thống/nhân viên
+     * đã cố ý để nó ngoài hoá đơn thuế. Muốn khai lại thì kế toán chỉnh sổ.
+     */
+    reviewLineCanReturnToMain() {
+      return false;
     },
 
     askMoveReviewLine(item, direction) {
       if (!item) return;
 
-      if (direction === 'to_promo' && !this.canToggleReviewTaxLine(item)) {
-        const note = this.getReviewLineLockNote(item);
-        if (note) this.showToast('info', note);
+      if (direction === 'to_main') {
+        if (!this.reviewLineCanReturnToMain(item)) {
+          this.showToast(
+            'info',
+            String(item.name || item.sku || 'Dòng này').trim()
+              + ' đã ở bill Z — không tự đưa lại bill chính được. '
+              + 'Muốn khai lên hoá đơn thuế, nhờ kế toán chỉnh sổ.',
+          );
+          return;
+        }
+        this.moveConfirm = { show: true, item, direction, isSaving: false, error: '' };
         return;
       }
 
-      if (direction === 'to_main' && this.reviewLineIsAutoSplit(item)) {
-        this.showToast(
-          'info',
-          String(item.sku || item.name || 'Dòng này').trim()
-            + ' là hàng mã Z — quà đi kèm sữa dưới 24 tháng, luật thuế không cho khai. '
-            + 'Dòng này phải ở bill Z, muốn đổi thì báo cấp trên.',
-        );
+      if (!this.canToggleReviewTaxLine(item)) {
+        const note = this.getReviewLineLockNote(item);
+        if (note) this.showToast('info', note);
         return;
       }
 
@@ -949,10 +965,13 @@ function initViettelTaxPage() {
            * (bấm là đưa lại được). Gắn chung một nhãn 'z' là khoá nhầm luôn
            * dòng vừa chuyển.
            */
-          const isAutoSplit = !!it.is_sku_ends_z;
+          const isAutoSplit = !!it.is_sku_ends_z || !!it.is_under24_promo_danger;
           promoBillItems.push({
             ...it,
             excluded: true,
+            // 'z'/'under24' = hệ thống tự tách; 'moved' = nhân viên tự chuyển.
+            // Cả ba đều KHÔNG kéo lại bill chính ở màn này (một chiều) — nhãn
+            // chỉ để nhân viên biết dòng này từ đâu ra.
             lockReason: isAutoSplit ? 'z' : 'moved',
             from_split_ticket: true,
           });
@@ -979,11 +998,16 @@ function initViettelTaxPage() {
     getReviewLineLockNote(item) {
       const label = String(item?.sku || item?.name || 'Dòng này').trim();
       if (item?.lockReason === 'z') {
-        return label + ' là hàng mã Z — luôn nằm ngoài hoá đơn thuế.';
+        return label + ' là hàng mã Z / quà sữa <24m — luôn nằm ngoài hoá đơn thuế. '
+          + 'Muốn khai lại thì kế toán chỉnh sổ.';
       }
       if (item?.lockReason === 'under24') {
         return label + ' là quà đi kèm sữa dưới 24 tháng. Luật thuế không cho khuyến mãi nhóm này '
-          + 'nên không khai. Cần khai thì báo cấp trên.';
+          + 'nên không khai. Muốn khai lại thì kế toán chỉnh sổ.';
+      }
+      if (item?.lockReason === 'moved') {
+        return label + ' đã được chuyển xuống bill Z. Không tự đưa lại bill chính ở đây được — '
+          + 'muốn khai lên hoá đơn thuế, nhờ kế toán chỉnh sổ.';
       }
       if (item?.lockReason === 'paid') {
         return label + ' đã thu tiền của khách nên bắt buộc lên hoá đơn thuế.';

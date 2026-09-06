@@ -97,9 +97,21 @@ Bấm xác nhận là **backend chuyển thật** (AJAX), không phải đánh d
 Chuyển xong màn review tải lại từ DB, nên thứ nhân viên nhìn thấy luôn là thứ
 đang nằm trong sổ.
 
-Chiều ngược lại: bấm vào một dòng **nhân viên tự chuyển** ở bill Z → modal hỏi
-đưa lại lên bill chính. Dòng **hệ thống tự tách** (SKU đuôi Z) thì bị khoá, chỉ
-hiện lời giải thích — xem Luật 1.
+**MỘT CHIỀU: bill chính → bill Z.** Từ màn review KHÔNG kéo dòng nào từ bill Z
+về bill chính được nữa — dù hệ thống tự tách (mã Z, quà sữa <24m) hay nhân viên
+tự chuyển. Bấm vào dòng ở bill Z chỉ hiện lời nhắc *"nhờ kế toán chỉnh sổ"*.
+Chặn ở cả hai lớp:
+
+- Giao diện: `askMoveReviewLine(it, 'to_main')` luôn hiện toast rồi return
+  (`reviewLineCanReturnToMain()` trả `false`).
+- Backend: `TGS_POS_Promo_Split_Service::move_item_to_main()` trả `WP_Error`
+  ngay; AJAX `tgs_pos_move_line_to_main_bill` cũng chặn sớm.
+
+Lý do: hàng đã ở bill Z là CỐ Ý để ngoài hoá đơn thuế. Cho kéo ngược ngay tại
+quầy là mở đường lách (bán xong dúi quà xuống bill Z cho nhẹ thuế, tới màn gửi
+thuế lại kéo lên). Muốn khai lại một dòng thì kế toán chỉnh sổ.
+
+`private move()` với nhánh `to_main` GIỮ NGUYÊN để công cụ kế toán sau này dùng.
 
 Bill Z chưa tồn tại (đơn không có mã Z nào) mà nhân viên bấm chuyển: hệ thống
 **tạo bill Z ngay lúc đó**, mã = mã bill chính + `Z`, chép đủ nguồn bán và meta
@@ -117,11 +129,12 @@ rắc rối hơn thứ nó giải quyết. Một phiếu 0 dòng nằm trong s�
 
 | Nguồn | Dấu hiệu | Kéo lại bill chính |
 |---|---|---|
-| Hệ thống tự tách | SKU đuôi `Z` | **KHÔNG** — khoá cứng, cả ở giao diện lẫn backend |
-| Nhân viên chuyển tay | SKU thường, dòng 0đ | Được |
+| Hệ thống tự tách | SKU đuôi `Z`, hoặc quà sữa <24m (`is_under24_promo_danger`) | **KHÔNG** — khoá cứng, cả ở giao diện lẫn backend |
+| Nhân viên chuyển tay | SKU thường, dòng 0đ (nhãn `NV CHUYỂN`) | **KHÔNG** (từ 09/2026) — nhờ kế toán chỉnh sổ |
 
-Giao diện tô màu nhạt khác nhau cho hai nhóm, và bấm vào nhóm khoá thì hiện câu
-giải thích chứ không im lặng.
+Cả hai nhóm đều khoá, bấm vào thì hiện câu giải thích chứ không im lặng. Nhãn
+`NV CHUYỂN` giờ chỉ để nhân viên biết dòng đó từ đâu ra, không còn nghĩa "bấm
+là đưa lại được".
 
 ---
 
@@ -148,8 +161,8 @@ Tồn kho cũng không đổi: hàng vẫn xuất, chỉ là xuất theo phiếu
 
 | Tình huống | Chặn ở |
 |---|---|
-| Dòng có tiền | JS khoá nút + service trả lỗi |
-| SKU đuôi Z đòi lên bill chính | JS khoá nút + service trả lỗi |
+| Dòng có tiền → bill Z | JS khoá nút + service trả lỗi |
+| BẤT KỲ dòng bill Z → bill chính | JS toast + AJAX chặn sớm + `move_item_to_main()` trả `WP_Error` |
 | Đơn đã phát hành hoá đơn rồi | Service trả lỗi (sửa dòng sau khi phát hành là lệch hoá đơn) |
 | Dòng không thuộc phiếu đang thao tác | Service trả lỗi |
 

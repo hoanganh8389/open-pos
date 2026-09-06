@@ -45,6 +45,18 @@ class TGS_POS_Ajax_Promo_Split
             wp_send_json_error(['message' => 'Chưa nạp được lớp xử lý tách bill.'], 500);
         }
 
+        /*
+         * MỘT CHIỀU: bill chính → bill Z. Dòng đã ở bill Z không kéo ngược lại
+         * bill chính ở POS được nữa — hệ thống/nhân viên đã cố ý để nó ngoài
+         * hoá đơn thuế. Muốn khai lại thì kế toán chỉnh sổ.
+         */
+        if ($direction === 'to_main') {
+            wp_send_json_error([
+                'message' => 'Dòng đã ở bill Z không tự đưa lại bill chính được. Muốn khai lên hoá đơn thuế, nhờ kế toán chỉnh sổ.',
+                'code' => 'promo_split_to_main_disabled',
+            ]);
+        }
+
         $sale_ledger_id = intval($_POST['sale_ledger_id'] ?? 0);
         $item_id = intval($_POST['item_id'] ?? 0);
 

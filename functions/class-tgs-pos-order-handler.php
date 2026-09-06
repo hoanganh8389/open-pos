@@ -78,8 +78,16 @@ class TGS_POS_Order_Handler
                 continue;
             }
 
-            if (self::is_promo_split_sku($product['sku'] ?? '')
-                || self::line_is_under24_danger_gift($product, $under24_ctx)) {
+            if (self::is_promo_split_sku($product['sku'] ?? '')) {
+                $promo[] = $product;
+                continue;
+            }
+
+            if (self::line_is_under24_danger_gift($product, $under24_ctx)) {
+                // Ghim cờ để phiếu xuất của bill Z và màn review gắn đúng nhãn
+                // "QUÀ SỮA <24TH" cho dòng này, kể cả khi mã của chính nó không
+                // thuộc danh mục sữa <24m (bị flag qua hàng chính của đơn).
+                $product['is_under24_promo_danger'] = 1;
                 $promo[] = $product;
                 continue;
             }
