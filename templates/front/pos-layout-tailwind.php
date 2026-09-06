@@ -6136,7 +6136,7 @@ if (
                                     <template x-for="row in getVisiblePromotionSelectionRows()"
                                         :key="'compact_promo_row_' + row.rowKey">
                                         <tr :class="[
-                                                row.rowType === 'gift' ? 'is-promo-kind-gift' : 'is-promo-kind-sale',
+                                                (row.rowType === 'gift' || row.rowType === 'lowest_gift_bundle') ? 'is-promo-kind-gift' : 'is-promo-kind-sale',
                                                 row.selected ? 'is-promo-selected' : '',
                                                 row.outOfStock ? 'is-promo-out' : (row.disabled ? 'is-promo-off' : 'is-promo-pickable')
                                             ]"
@@ -6157,10 +6157,11 @@ if (
                                                  mức ưu đãi, khỏi phải dò hai cột giá. -->
                                             <td data-promo-key="loai" class="text-left">
                                                 <span class="pos-promo-tag"
-                                                    :class="row.outOfStock ? 'pos-promo-tag--off' : (row.rowType === 'gift' ? 'pos-promo-tag--gift' : 'pos-promo-tag--sale')"
+                                                    :class="row.outOfStock ? 'pos-promo-tag--off' : ((row.rowType === 'gift' || row.rowType === 'lowest_gift_bundle') ? 'pos-promo-tag--gift' : 'pos-promo-tag--sale')"
                                                     x-text="row.outOfStock ? 'HẾT TỒN' : getPromotionSelectionRowTypeLabel(row)"></span>
                                             </td>
-                                            <td data-promo-key="sku" class="text-left" x-text="row.sku"></td>
+                                            <td data-promo-key="sku" class="text-left"
+                                                x-text="row.rowType === 'lowest_gift_bundle' ? '' : row.sku"></td>
                                             <td data-promo-key="ten" class="text-left">
                                                 <div x-text="row.productName"></div>
                                                 <!-- Nhãn phân biệt hai dòng quà trông y hệt nhau:
@@ -6169,27 +6170,29 @@ if (
                                                 <div x-show="row.rowType === 'gift' && getGiftGroupLabel(row)"
                                                     class="pos-promo-trigger" x-text="getGiftGroupLabel(row)"></div>
                                             </td>
-                                            <td data-promo-key="dvt" class="text-left" x-text="row.unitName"></td>
+                                            <td data-promo-key="dvt" class="text-left"
+                                                x-text="row.rowType === 'lowest_gift_bundle' ? '' : row.unitName"></td>
                                             <td data-promo-key="sl_tang"
-                                                x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
+                                                x-text="row.rowType === 'lowest_gift_bundle' ? '' : (row.giftQty > 0 ? formatNumber(row.giftQty) : '')"></td>
                                             <td data-promo-key="sl_ton"
-                                                :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : ''"
-                                                x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''">
+                                                :class="row.rowType !== 'lowest_gift_bundle' && (row.rowType === 'gift' || row.rowType === 'lowest_gift_bundle') && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : ''"
+                                                x-text="row.rowType === 'lowest_gift_bundle' ? '' : ((row.rowType === 'gift') ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : '')">
                                             </td>
                                             <!-- Hàng tặng: 0đ, KHÔNG hiện giá bán lẻ của mã đó -->
                                             <td data-promo-key="gia_le">
                                                 <template x-if="row.rowType === 'gift'">
                                                     <span class="pos-promo-free">0đ</span>
                                                 </template>
-                                                <template x-if="row.rowType !== 'gift'">
+                                                <template x-if="row.rowType !== 'gift' && row.rowType !== 'lowest_gift_bundle'">
                                                     <span
                                                         :class="row.promoPrice !== '' && row.promoPrice < row.retailPrice ? 'pos-promo-old-price' : ''"
                                                         x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''"></span>
                                                 </template>
                                             </td>
                                             <td data-promo-key="gia_km"
-                                                x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''"></td>
-                                            <td data-promo-key="da_chon" x-text="formatNumber(row.selectedQty || 0)">
+                                                x-text="row.rowType === 'lowest_gift_bundle' ? '' : (row.promoPrice !== '' ? formatPrice(row.promoPrice) : '')"></td>
+                                            <td data-promo-key="da_chon"
+                                                x-text="row.rowType === 'lowest_gift_bundle' ? '' : formatNumber(row.selectedQty || 0)">
                                             </td>
                                         </tr>
                                     </template>

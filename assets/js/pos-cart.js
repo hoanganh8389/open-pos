@@ -120,7 +120,32 @@ window.posCartMethods = {
       (item) =>
         !this.isZeroValueGiftCartItem(item) &&
         !(Number(item?.manualPromotionDiscount?.value || 0) > 0),
-    );
+    ).map((item) => {
+      const restoredQty = Number(item?.lowestGiftAppliedBaseQty || 0);
+      if (!(restoredQty > 0)) return item;
+      const restoredItem = {
+        ...item,
+        qty: Number(item.qty || 0) + restoredQty,
+      };
+
+      // Type 15 tách quà khỏi dòng bán bằng cách cắt lotBarcodes. Khi gửi
+      // cart lên engine lần kế tiếp phải trả lại cả lot, nếu không engine vẫn
+      // đếm 3 thay vì 4 dù qty đã được cộng lại.
+      if (Array.isArray(item?.lotBarcodes)) {
+        restoredItem.lotBarcodes = item.lotBarcodes.concat(
+          Array.from(
+            { length: restoredQty },
+            (_, index) => `LOWEST_GIFT_RESTORE_${item.cartKey || "item"}_${index + 1}`,
+          ),
+        );
+      } else {
+        const ratio = Math.max(1, Number(item?.selectedSaleUnitRatio || 1) || 1);
+        restoredItem.unit_quantity =
+          Number(item.unit_quantity || item.qty || 0) + restoredQty / ratio;
+      }
+
+      return restoredItem;
+    });
   },
 
   hasDisplayValue(value) {
@@ -1168,6 +1193,13 @@ window.posCartMethods = {
     const groupMap = new Map();
 
     sourceItems.forEach((item, itemIndex) => {
+      const isPromotionGift = this.isPromotionGiftCartItem(item);
+      // Dòng nguồn bị tách hết thành quà chỉ còn lại để phục hồi dữ liệu gửi
+      // backend; không để một dòng SL=0 cạnh dòng quà trong giao diện.
+      if (!isPromotionGift && Number(this.getItemBaseQty(item) || 0) <= 0 && Number(item?.lowestGiftAppliedBaseQty || 0) > 0) {
+        return;
+      }
+
       const isTrackingItem =
         item?.isTracking === true ||
         item?.isTracking === 1 ||
@@ -1183,7 +1215,9 @@ window.posCartMethods = {
       // HTSoft mode: mỗi cart item = 1 dòng riêng (không group gì cả)
       // Bình thường: cùng sản phẩm + cùng giá mới gộp
       // HTSoft items (even in normal mode) always separate rows; normal items group by product+price
-      const groupKey = (this.htSoftImportMode || item?.htsoft_discount != null)
+      const groupKey = isPromotionGift
+        ? `promo_gift_${item?.cartKey || itemIndex}`
+        : (this.htSoftImportMode || item?.htsoft_discount != null)
         ? (item?.cartKey || String(itemIndex))
         : `${baseGroupKey}_p${String(item?.price || 0)}_u${String(item?.selectedSaleUnit || "")}_${String(item?.selectedSaleUnitRatio || 1)}`;
       const effectiveLotBarcodes = Array.isArray(item?.lotBarcodes)
@@ -1253,7 +1287,7 @@ window.posCartMethods = {
       }
     });
 
-    return groupedItems.map((groupedItem) => {
+    const displayItems = groupedItems.map((groupedItem) => {
       const notes = [
         ...new Set(
           groupedItem.sourceItems
@@ -1267,6 +1301,15 @@ window.posCartMethods = {
         note: notes.length === 1 ? notes[0] : "",
       };
     });
+
+    // Quà khuyến mãi luôn nằm sau toàn bộ dòng bán, kể cả khi SKU quà trùng
+    // SKU hàng mua.
+    const sortedDisplayItems = displayItems.sort((left, right) => {
+      const leftGift = this.isPromotionGiftCartItem(left) ? 1 : 0;
+      const rightGift = this.isPromotionGiftCartItem(right) ? 1 : 0;
+      return leftGift - rightGift;
+    });
+    return sortedDisplayItems;
   },
 
   getRawCartItemsForDisplayItem(item) {

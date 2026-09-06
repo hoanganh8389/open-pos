@@ -192,15 +192,18 @@ window.posPromotionMethods = {
       const promoOrder = Number(row?.promoOrder ?? index) || 0;
       const promoType = String(row?.promoType || "");
       const rowType = String(row?.rowType || "");
+      const isLowestGift = promoType === "buy_any_lowest_gift" || rowType === "lowest_gift_bundle";
       const isDiscount =
         rowType === "discount" ||
         promoType === "fixed_price" ||
         promoType === "percent_discount" ||
         promoType === "batch_price";
-      const isGift = rowType === "gift";
+      const isGift = rowType === "gift" || rowType === "lowest_gift_bundle";
       let bucket = 3;
 
-      if (isDiscount) {
+      if (isLowestGift) {
+        bucket = -1;
+      } else if (isDiscount) {
         bucket = 0;
       } else if (isGift && displayStock > 0) {
         bucket = 1;
@@ -638,6 +641,9 @@ window.posPromotionMethods = {
          */
         buySku: String(row.buySku || ""),
         buyQtyRequired: Number(row.buyQtyRequired || 0) || 0,
+        lowestGiftAllocations: Array.isArray(row.lowestGiftAllocations)
+          ? row.lowestGiftAllocations
+          : [],
       };
       // Hàng tặng thì đơn giá là 0đ, KHÔNG phải giá bán lẻ được giảm về 0.
       // Để nguyên giá bán lẻ ở dòng quà là NVBH đọc bảng xong tưởng vẫn phải
@@ -671,7 +677,46 @@ window.posPromotionMethods = {
         return promoCode ? `${cleanName} (${promoCode})` : cleanName;
       };
 
-      if (promo.type === "buy_x_get_y") {
+      if (promo.type === "buy_any_lowest_gift") {
+        const allocations = Array.isArray(result.lowest_gift_allocations)
+          ? result.lowest_gift_allocations
+          : [];
+        const first = allocations[0] || {};
+        if (allocations.length && first.product_id) {
+          pushRow({
+            promoId: promo.id,
+            promoOrder: promoIndex,
+            promoType: promo.type,
+            promoCode,
+            promoName: promo.name,
+            allowStack: !!promo.allow_with_other_policies,
+            scopeSkus: allocations.map((item) => String(item?.sku || "")).filter(Boolean),
+            groupId: String(promo.id),
+            rowType: "lowest_gift_bundle",
+            productId: first.product_id,
+            // Type 15 được nhận diện riêng trong modal: tên hàng là tên món
+            // quà thực tế, không lẫn vào mô tả điều kiện mua.
+            sku: "",
+            // Modal type 15 nhận diện theo tên chính sách (spe-title), không
+            // dùng tên món quà như các type chọn quà thông thường.
+            productName: String(promo.name || "").trim() || buildDisplayName("Mua đủ - tặng hàng giá thấp nhất"),
+            giftProductName: Array.from(
+              new Set(
+                allocations
+                  .map((item) => String(item?.product_name || item?.name || "").trim())
+                  .filter(Boolean),
+              ),
+            ).join(", "),
+            unitName: first.unit_name || "",
+            unitRatio: first.unit_ratio || 1,
+            giftQty: result.gift_quantity || allocations.reduce((sum, item) => sum + Number(item.gift_quantity || 0), 0),
+            stockQty: Number.POSITIVE_INFINITY,
+            retailPrice: first.retail_price || 0,
+            selectedQty: 0,
+            lowestGiftAllocations: allocations,
+          });
+        }
+      } else if (promo.type === "buy_x_get_y") {
         /*
          * `source` là cụm dữ liệu engine trả về cho ĐÚNG nhóm sinh ra dòng này
          * (result cho nhóm chính, extraGift cho nhóm phụ). Cần nó để biết mua
@@ -918,11 +963,15 @@ window.posPromotionMethods = {
       return 0;
     }
 
-    return row.rowType === "gift" ? row.giftQty : 0;
+    return row.rowType === "gift" || row.rowType === "lowest_gift_bundle" ? row.giftQty : 0;
   },
 
   isPromotionSelectionRowOutOfStock(row) {
-    if (!row || row.rowType !== "gift") {
+    if (!row || (row.rowType !== "gift" && row.rowType !== "lowest_gift_bundle")) {
+      return false;
+    }
+
+    if (row.rowType === "lowest_gift_bundle") {
       return false;
     }
 
@@ -1522,6 +1571,9 @@ window.posPromotionMethods = {
       }
 
       const clonedPromo = this._clonePromotionForSelection(sourcePromo);
+      if (clonedPromo?.type === "buy_any_lowest_gift" && clonedPromo?.calculated_result) {
+        clonedPromo.calculated_result.selection_confirmed = true;
+      }
       if (clonedPromo?.type === "buy_x_get_y" && clonedPromo?.calculated_result) {
         const selectedPromoRows = selectedRows.filter(
           (row) => String(row.promoId || "") === promoId,
@@ -1828,7 +1880,7 @@ window.posPromotionMethods = {
    * so với dò từng cột giá.
    */
   getPromotionSelectionRowTypeLabel(row) {
-    if (String(row?.rowType || "") === "gift") {
+    if (String(row?.rowType || "") === "gift" || String(row?.rowType || "") === "lowest_gift_bundle") {
       const qty = Number(row?.giftQty || 0);
       return qty > 0 ? `TẶNG ${this.formatNumber(qty)}` : "TẶNG";
     }
@@ -3163,6 +3215,104 @@ window.posPromotionMethods = {
       return;
     }
 
+    // Khôi phục các dòng nguồn trước khi tính lại, rồi tách lại theo kết quả mới.
+    // Nếu không làm bước này, lần check tiếp theo sẽ thấy 3 sản phẩm thay vì 4.
+    tab.cart = tab.cart.filter((item) => !item?.lowestGiftPromotion);
+    tab.cart.forEach((item) => {
+      const appliedBaseQty = Number(item?.lowestGiftAppliedBaseQty || 0);
+      if (appliedBaseQty > 0) {
+        const sourceRatio = Math.max(1, Number(item?.selectedSaleUnitRatio || 1) || 1);
+        item.qty = Number(item.qty || 0) + appliedBaseQty;
+        if (Array.isArray(item.lotBarcodes)) {
+          for (let i = 0; i < appliedBaseQty; i += 1) {
+            item.lotBarcodes.push(`LOWEST_GIFT_RESTORE_${Date.now()}_${i}`);
+          }
+        } else {
+          item.unit_quantity = Number(item.unit_quantity || 0) + appliedBaseQty / sourceRatio;
+        }
+        delete item.lowestGiftAppliedBaseQty;
+      }
+    });
+
+    const lowestGifts = this.getGiftProducts().filter((gift) => gift?.lowestGift);
+    lowestGifts.forEach((gift) => {
+      let source = tab.cart.find((item) =>
+        String(item?.cartKey || "") === String(gift.sourceCartKey || "") ||
+        String(item?.displayKey || "") === String(gift.sourceCartKey || ""),
+      );
+      // Một số response cũ dùng display key/cart key khác nhau. Nếu chỉ có
+      // đúng một dòng cùng sản phẩm thì vẫn phải tách được quà, nếu không
+      // type 15 sẽ có trong modal nhưng không bao giờ xuất hiện ở cart.
+      if (!source) {
+        const candidates = tab.cart.filter((item) =>
+          !this.isPromotionGiftCartItem(item) &&
+          (
+            (
+              String(item?.productId || item?.tgsProductId || "") === String(gift.productId || "") &&
+              String(gift.productId || "") !== ""
+            ) ||
+            (
+              String(item?.sku || "").trim() === String(gift.sku || "").trim() &&
+              String(gift.sku || "").trim() !== ""
+            )
+          ),
+        );
+        if (candidates.length === 1) source = candidates[0];
+      }
+      const ratio = Math.max(1, Number(gift.unitRatio || source?.selectedSaleUnitRatio || 1) || 1);
+      const sourceBaseQty = source && typeof this.getItemBaseQty === "function"
+        ? this.getItemBaseQty(source)
+        : Number(source?.qty || 0);
+      const baseQty = Math.max(0, Math.min(
+        source ? sourceBaseQty : Number(gift.quantity || 0) * ratio,
+        (Number(gift.quantity || 0) || 0) * ratio,
+      ));
+      if (!baseQty) {
+        return;
+      }
+      if (source) {
+        const sourceSaleQtyBeforeSplit = Number(source.unit_quantity || 0) > 0
+          ? Number(source.unit_quantity)
+          : Number(source.qty || 0) / ratio;
+        source.qty = Math.max(0, Number(source.qty || 0) - baseQty);
+        if (!Array.isArray(source.lotBarcodes)) {
+          source.unit_quantity = Math.max(0, sourceSaleQtyBeforeSplit - baseQty / ratio);
+        }
+        source.lowestGiftAppliedBaseQty = Number(source.lowestGiftAppliedBaseQty || 0) + baseQty;
+        if (Array.isArray(source.lotBarcodes)) {
+          source.lotBarcodes.splice(Math.max(0, source.lotBarcodes.length - baseQty), baseQty);
+        }
+      }
+
+      // Dùng đúng factory của Mua X tặng Y để dòng type 15 có cùng cấu trúc
+      // cart: SKU, ĐVT, lotBarcodes, gift_type và các cờ shadow đều đồng nhất.
+      const giftCartItem = this.buildPromotionGiftCartItem(
+        {
+          ...gift,
+          productName: gift.promoName || gift.productName || "Quà tặng",
+        },
+        Number(gift.quantity || 0) || 1,
+      );
+      tab.cart.push({
+        ...giftCartItem,
+        ...(source?.saleUnitConfigs ? { saleUnitConfigs: source.saleUnitConfigs } : {}),
+        ...(source?.baseSaleUnit ? { baseSaleUnit: source.baseSaleUnit } : {}),
+        cartKey: `promo_lowest_${gift.promoId}_${source?.cartKey || gift.productId}`,
+        qty: baseQty,
+        lotBarcodes: Array.from({ length: baseQty }, (_, index) =>
+          `PROMO_LOWEST_${gift.promoId}_${index + 1}`,
+        ),
+        lowestGiftPromotion: true,
+        promotionGiftSourceCartKey: source?.cartKey || "",
+        promoGiftKey: String(gift.promoId || ""),
+        promoId: gift.parentPromoId || gift.promoId,
+        // Cart vẫn hiển thị tên sản phẩm; tên chương trình chỉ dùng ở modal.
+        name: gift.productName || source?.name || "Quà tặng",
+        giftProductName: gift.productName || "",
+        note: `Quà tặng theo chính sách: ${gift.promoName || ""}`.trim(),
+      });
+    });
+
     const manualGifts = this.getGiftProducts().filter((gift) => gift?.isManualGift);
     const manualGiftMap = new Map();
     manualGifts.forEach((gift) => manualGiftMap.set(this._manualGiftKey(gift), gift));
@@ -3183,7 +3333,10 @@ window.posPromotionMethods = {
     this._notifyGiftTrim(manualGifts, allowed);
 
     tab.cart = tab.cart.filter((item) => {
-      if (!item?.promotionGiftShadow) {
+      // Type 15 đã được xử lý ở vòng tách nguồn phía trên. Không để vòng
+      // quản lý quà manual của Mua X tặng Y xóa dòng type 15 vừa push vì
+      // promoGiftKey của nó không nằm trong manualGiftMap.
+      if (!item?.promotionGiftShadow || item?.lowestGiftPromotion) {
         return true;
       }
 
@@ -3570,6 +3723,45 @@ window.posPromotionMethods = {
     for (const promo of this.appliedPromotions) {
       const result = promo.calculated_result;
       if (!result) continue;
+
+      // Tách quà trực tiếp từ các dòng hàng đã mua, không cộng thêm số lượng vào giỏ.
+      // Promotion đã nằm trong appliedPromotions nghĩa là nhân viên đã chọn
+      // trong modal. Một số response/phiên state cũ không có cờ
+      // selection_confirmed dù vẫn có allocation hợp lệ, nên không được chặn
+      // việc tạo dòng quà chỉ vì thiếu source_cart_key hoặc cờ này.
+      if (promo.type === "buy_any_lowest_gift" && Array.isArray(result.lowest_gift_allocations)) {
+        result.lowest_gift_allocations.forEach((allocation, allocationIndex) => {
+          const giftQty = Math.max(0, Number(allocation?.gift_quantity || 0));
+          if (!giftQty || !allocation?.product_id) {
+            return;
+          }
+          gifts.push({
+            giftGroupIndex: allocationIndex + 1,
+            buySku: "",
+            buyQtyRequired: Number(result.required_quantity || 4) || 4,
+            promoId: `${promo.id}_lowest_${allocationIndex}`,
+            parentPromoId: promo.id,
+            promoName: promo.name,
+            promoType: promo.type,
+            productId: allocation.product_id,
+            sku: allocation.sku || "",
+            productName: allocation.product_name || allocation.sku || "Sản phẩm tặng",
+            quantity: giftQty,
+            suggestedQty: giftQty,
+            unitName: allocation.unit_name || "",
+            unitRatio: Number(allocation.unit_ratio || 1) || 1,
+            sourceCartKey: String(allocation.source_cart_key || ""),
+            sourceSaleQty: Number(allocation.source_sale_quantity || giftQty) || giftQty,
+            retailPrice: Number(allocation.retail_price || 0) || 0,
+            isGift: true,
+            isTracking: false,
+            isManualGift: false,
+            price: 0,
+            lotDetails: [],
+            lowestGift: true,
+          });
+        });
+      }
 
       // buy_x_get_y — single gift (old format or new format with 1 option)
       if (promo.type === "buy_x_get_y" && result.free_items > 0 && !result.pending_gift_choice) {
