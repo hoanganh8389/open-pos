@@ -94,6 +94,7 @@ class TGS_POS_Ajax_Order
         add_action('wp_ajax_tgs_pos_get_order_payments', [__CLASS__, 'get_order_payments']);
         add_action('wp_ajax_tgs_pos_create_order_payment_qr', [__CLASS__, 'create_order_payment_qr']);
         add_action('wp_ajax_tgs_pos_add_order_payment', [__CLASS__, 'add_order_payment']);
+        add_action('wp_ajax_tgs_pos_add_order_payment_multi', [__CLASS__, 'add_order_payment_multi']);
 
         // Danh sách đơn POS gần đây
         add_action('wp_ajax_tgs_pos_list_orders', [__CLASS__, 'list_orders']);
@@ -5727,6 +5728,195 @@ class TGS_POS_Ajax_Order
                 $current['sale_code']
             ),
             'receipt_id' => $receipt_id,
+            'payments' => self::collect_order_payments($order_id),
+        ]);
+    }
+
+    /**
+     * AJAX: thu thêm phần còn thiếu bằng NHIỀU hình thức cùng lúc ("Đa HTTT").
+     *
+     * Khác add_order_payment() ở chỗ tạo NHIỀU phiếu thu type 7 một lần — mỗi
+     * hình thức một phiếu — tổng đúng bằng số tiền thu thêm. KHÔNG có QR động:
+     * dòng chuyển khoản cũng chỉ ghi khoá + nhãn (giống "Sửa hình thức → Đa HTTT").
+     *
+     * Nhận `lines` = [{method, amount}, …] (≥ 2 dòng). Guard công nợ y như
+     * add_order_payment(): tổng các dòng phải > 0, không vượt phần còn thiếu,
+     * voucher mệnh giá cố định phải là bội số.
+     */
+    public static function add_order_payment_multi()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        global $wpdb;
+
+        $order_id = intval($_POST['order_id'] ?? 0);
+        $note = sanitize_textarea_field($_POST['note'] ?? '');
+        $lines_raw = json_decode((string) wp_unslash($_POST['lines'] ?? ''), true);
+
+        if (!is_array($lines_raw) || count($lines_raw) < 2) {
+            wp_send_json_error(['message' => 'Đa HTTT cần ít nhất 2 hình thức.']);
+        }
+
+        /*
+         * Cùng danh mục với Thu thêm một hình thức, TRỪ các cổng QR (ttck_up_*):
+         * luồng này cố ý không ra QR động, dòng "Chuyển khoản" chỉ ghi nhận thủ
+         * công.
+         */
+        $voucher_keys = class_exists('TGS_POS_Payment_Method')
+            ? TGS_POS_Payment_Method::keys_in_group(TGS_POS_Payment_Method::GROUP_VOUCHER)
+            : ['voucher'];
+        $allowed_methods = array_merge(['cash', 'bank_transfer', 'card'], $voucher_keys);
+
+        $lines = [];
+        $seen = [];
+        $sum = 0;
+        foreach ($lines_raw as $line) {
+            $m = strtolower(trim(sanitize_text_field((string) ($line['method'] ?? ''))));
+            $amt = (int) round((float) ($line['amount'] ?? 0));
+
+            if ($m === '' || !in_array($m, $allowed_methods, true)) {
+                wp_send_json_error(['message' => 'Hình thức "' . $m . '" không hợp lệ cho Đa HTTT.']);
+            }
+            if (isset($seen[$m])) {
+                wp_send_json_error(['message' => 'Hình thức bị chọn trùng ở hai dòng.']);
+            }
+            if ($amt <= 0) {
+                wp_send_json_error(['message' => 'Mỗi hình thức phải có số tiền lớn hơn 0.']);
+            }
+            if (class_exists('TGS_POS_Payment_Method')) {
+                $denom = TGS_POS_Payment_Method::voucher_denom($m);
+                if ($denom > 0 && $amt % $denom !== 0) {
+                    wp_send_json_error([
+                        'message' => sprintf(
+                            '%s phải là bội số của %sđ.',
+                            self::get_payment_method_label($m),
+                            number_format($denom, 0, ',', '.')
+                        ),
+                    ]);
+                }
+            }
+
+            $seen[$m] = true;
+            $sum += $amt;
+            $lines[] = ['method' => $m, 'amount' => $amt];
+        }
+
+        $current = self::collect_order_payments($order_id);
+        if ($current === null) {
+            wp_send_json_error(['message' => 'Không tìm thấy đơn hàng.']);
+        }
+
+        $debt = (int) round((float) $current['debt_total']);
+        if ($debt <= 0) {
+            wp_send_json_error([
+                'message' => 'Đơn ' . $current['sale_code'] . ' đã thu đủ, không cần thu thêm.',
+                'payments' => $current,
+            ]);
+        }
+        if ($sum - $debt >= 1) {
+            wp_send_json_error([
+                'message' => sprintf(
+                    'Đơn chỉ còn thiếu %sđ, không thu quá số này.',
+                    number_format($debt, 0, ',', '.')
+                ),
+                'payments' => $current,
+            ]);
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        $type_receipt = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+        $now = current_time('mysql');
+        $employee_id = get_current_user_id();
+        $multi_group = 'extra_multi_' . $order_id . '_' . time();
+
+        $wpdb->query('START TRANSACTION');
+
+        $new_receipt_ids = [];
+        $ok = true;
+
+        foreach ($lines as $line) {
+            $method = $line['method'];
+            $amount = $line['amount'];
+
+            $receipt_meta = [
+                'receipt_method' => class_exists('TGS_POS_Payment_Method')
+                    ? TGS_POS_Payment_Method::receipt_code($method)
+                    : $method,
+                'receipt_method_source' => $method,
+                'payment_method_label' => self::get_payment_method_label($method),
+                'sale_code' => $current['sale_code'],
+                'is_extra_payment' => 1,
+                'created_via' => 'pos_extra_payment_multi',
+                'extra_multi_group' => $multi_group,
+            ];
+
+            $meta_inserted = $wpdb->insert($meta_table, [
+                'local_ledger_meta_value' => wp_json_encode($receipt_meta, JSON_UNESCAPED_UNICODE),
+                'user_id' => $employee_id,
+                'is_deleted' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            if (!$meta_inserted) {
+                $ok = false;
+                break;
+            }
+            $meta_id = intval($wpdb->insert_id);
+
+            $receipt_code = class_exists('TGS_POS_Order_Handler')
+                ? TGS_POS_Order_Handler::generate_public_ticket_code('PT')
+                : 'PT' . strtoupper(wp_generate_password(6, false, false));
+
+            /*
+             * Bộ cột tối thiểu — giống hệt add_order_payment() và split() — chạy
+             * được cả trên site local_ledger còn thiếu cột
+             * local_ledger_source / local_ledger_software_source.
+             */
+            $inserted = $wpdb->insert($ledger_table, [
+                'local_ledger_code' => $receipt_code,
+                'local_ledger_title' => 'Phiếu thu ' . $receipt_code . ' (Thu thêm Đa HTTT cho ' . $current['sale_code'] . ')',
+                'local_ledger_type' => $type_receipt,
+                'local_ledger_note' => $note !== '' ? $note : ('Thu thêm (Đa HTTT) cho đơn ' . $current['sale_code']),
+                'local_ledger_total_amount' => $amount,
+                'local_ledger_item_id' => !empty($current['local_ledger_item_id'])
+                    ? (string) $current['local_ledger_item_id']
+                    : null,
+                'local_ledger_person_id' => $current['customer_id'],
+                'local_ledger_parent_id' => $order_id,
+                'local_ledger_meta_id' => $meta_id,
+                'local_ledger_status' => 4,
+                'local_ledger_approver_status' => 1,
+                'local_ledger_approver_id' => $employee_id,
+                'user_id' => $employee_id,
+                'is_deleted' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            if (!$inserted) {
+                $ok = false;
+                break;
+            }
+            $new_receipt_ids[] = intval($wpdb->insert_id);
+        }
+
+        if (!$ok) {
+            $wpdb->query('ROLLBACK');
+            wp_send_json_error(['message' => 'Không tạo được phiếu thu Đa HTTT — đã hoàn tác.']);
+        }
+
+        $wpdb->query('COMMIT');
+
+        self::invalidate_dashboard_cache();
+
+        wp_send_json_success([
+            'message' => sprintf(
+                'Đã thu thêm %sđ cho đơn %s bằng %d hình thức.',
+                number_format($sum, 0, ',', '.'),
+                $current['sale_code'],
+                count($lines)
+            ),
+            'new_receipt_ids' => $new_receipt_ids,
             'payments' => self::collect_order_payments($order_id),
         ]);
     }
