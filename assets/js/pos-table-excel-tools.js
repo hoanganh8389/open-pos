@@ -169,6 +169,63 @@
       || text.includes("can nhap");
   }
 
+  /*
+   * Cột PHẢI GIỮ dạng chữ dù nội dung toàn chữ số: mã hàng / SKU / barcode /
+   * số lô / SĐT / số phiếu / MST… Ép thành number là mất số 0 đầu, hoặc ra
+   * "1.0086E+8". Nhận diện theo TÊN CỘT (chuẩn hoá bỏ dấu).
+   */
+  function isForceTextColumn(header) {
+    const t = normalizeHeader(header);
+    return t === "ma"
+      || t.startsWith("ma ")
+      || t.includes("sku")
+      || t.includes("barcode")
+      || t.includes("ma vach")
+      || t.includes("so lo")
+      || t.includes("lot")
+      || t.includes("sdt")
+      || t.includes("dien thoai")
+      || t.includes("phone")
+      || t.includes("so phieu")
+      || t.includes("so hoa don")
+      || t.includes("so ct")
+      || t.includes("so chung tu")
+      || t.includes("seri")
+      || t.includes("mst")
+      || t.includes("ma so thue");
+  }
+
+  /*
+   * NHẬN DIỆN CỘT SỐ THEO NỘI DUNG — thay cho việc chỉ khớp từ khoá ở tên cột
+   * (bỏ sót "Nhập lại", "Xuất bán", "Xuất điều chỉnh"… nên xuất ra Excel bị
+   * dạng Text, không SUM/sắp xếp được).
+   *
+   * Quy tắc: cột là SỐ nếu KHÔNG nằm trong danh sách ép-chữ, VÀ mọi ô không
+   * rỗng đều parse được thành số, VÀ không có ô nào là số nguyên trần ≥ 7 chữ
+   * số (gần như chắc là mã, không phải số lượng). Vẫn nhận thêm các cột khớp
+   * từ khoá cũ (isNumberColumn/isMoneyColumn) để không thụt lùi.
+   */
+  function detectNumberColumns(headers, rows) {
+    return headers.map((header, index) => {
+      if (isForceTextColumn(header)) return false;
+
+      let nonBlank = 0;
+      let numeric = 0;
+      let hasBareLong = false;
+      for (let r = 0; r < rows.length; r++) {
+        const raw = rows[r] ? rows[r][index] : "";
+        const text = String(raw == null ? "" : raw).trim();
+        if (text === "" || text === "-") continue;
+        nonBlank++;
+        if (parseLocalizedNumber(text) !== null) numeric++;
+        if (/^-?\d{7,}$/.test(text)) hasBareLong = true;
+      }
+
+      const contentNumeric = nonBlank > 0 && numeric === nonBlank && !hasBareLong;
+      return contentNumeric || isNumberColumn(header) || isMoneyColumn(header);
+    });
+  }
+
   function isMoneyColumn(header) {
     const text = normalizeHeader(header);
     return text.includes("gia")
@@ -277,8 +334,23 @@
     });
   }
 
+  /* Đắp định dạng ngăn nghìn cho MỌI ô kiểu number (t === 'n'). */
+  function applyNumberFormats(worksheet, headers, bodyCount, footerCount) {
+    if (!worksheet || !headers.length || !window.XLSX || !window.XLSX.utils) return;
+    const lastRow = bodyCount + footerCount;
+    for (let r = 1; r <= lastRow; r++) {
+      for (let c = 0; c < headers.length; c++) {
+        const address = window.XLSX.utils.encode_cell({ r, c });
+        const cell = worksheet[address];
+        if (cell && cell.t === "n") {
+          cell.z = Number.isInteger(cell.v) ? "#,##0" : "#,##0.####";
+        }
+      }
+    }
+  }
+
   async function buildWorksheetData(headers, rows, footerRows, onProgress) {
-    const numberColumns = headers.map((header) => isNumberColumn(header) || isMoneyColumn(header));
+    const numberColumns = detectNumberColumns(headers, rows);
     const worksheetData = [headers];
     const chunkSize = 200;
 
@@ -329,6 +401,7 @@
     const worksheet = window.XLSX.utils.aoa_to_sheet(worksheetData);
     worksheet["!cols"] = colWidths.map((width) => ({ wpx: width || 120 }));
     applyWorksheetStyles(worksheet, headers, rows, footerRows);
+    applyNumberFormats(worksheet, headers, rows.length, footerRows.length);
     if (headers.length) {
       worksheet["!autofilter"] = {
         ref: window.XLSX.utils.encode_range({
