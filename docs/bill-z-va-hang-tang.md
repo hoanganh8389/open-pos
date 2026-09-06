@@ -21,9 +21,13 @@ sửa gì cũng phải mò vào đúng cái phiếu đang đi thuế.
 Nay **tách hẳn thành hai phiếu bán độc lập**:
 
 ```
-26003B01K23      ← BILL CHÍNH: hàng khai thuế
-26003B01K23Z     ← BILL Z: hàng xử lý nội bộ, KHÔNG khai thuế
+2001AA000641     ← BILL CHÍNH: hàng khai thuế
+2001Z000641Z     ← BILL Z: hàng xử lý nội bộ, KHÔNG khai thuế
 ```
+
+(Dạng mã bán từ 09/2026 — xem `ma-phieu-ban-tuan-tu.md`. Bill Z đổi mốc `AA`→`Z`
+và nối `Z` ở cuối, dùng lại số của phiếu cha nên độ dài không đổi. Sổ còn hàng
+nghìn bill dạng cũ `26003B01K23` / `26003B01K23Z` vẫn đọc được như thường.)
 
 Bill Z là một phiếu bán đầy đủ (ledger + meta + items + phiếu xuất riêng, tự
 duyệt), `local_ledger_parent_id` trỏ về bill chính. Nhờ vậy hoàn hàng, tra cứu,
@@ -180,9 +184,11 @@ Bill Z không bao giờ đi thuế, nên trả hàng của nó cũng chẳng có
 đóng luôn hàng chờ ở trạng thái **`skipped`** — màn *Gửi thuế* xếp vào nhóm
 "Không cần gửi", không phải "Chờ kế toán".
 
-Nhận diện bằng QUAN HỆ CHA–CON chứ không chỉ nhìn chữ Z cuối mã: mã phiếu đời cũ
-sinh ngẫu nhiên nên tự nó có thể kết thúc bằng Z (`HD113_QFXFZ` — có thật) mà
-vẫn là đơn bán bình thường, hoàn hàng vẫn phải điều chỉnh thuế như thường.
+Nhận diện = **có `local_ledger_parent_id` + mã kết thúc bằng `Z`**, chứ không so
+`mã_con === mã_cha . "Z"`: bill Z dạng mới `2001Z000641Z` KHÁC `2001AA000641` +
+`"Z"`. Và mã phiếu đời cũ sinh ngẫu nhiên có thể tự kết thúc bằng Z
+(`HD113_QFXFZ` — có thật) mà vẫn là đơn bán bình thường — chúng không có phiếu
+cha nên vẫn bị loại đúng.
 
 Hoàn hàng của **bill chính** thì giữ nguyên luồng cũ: có hoá đơn gốc thì lập
 điều chỉnh giảm, chưa có thì chờ kế toán.
@@ -199,4 +205,4 @@ Hoàn hàng của **bill chính** thì giữ nguyên luồng cũ: có hoá đơn
 | Màn review (giao diện) | `templates/front/pos-viettel-tax.php` |
 | Màn review (logic) | `assets/js/pos-viettel-tax.js` |
 | Đọc dữ liệu review, dựng hoá đơn | `tgs-viettel-invoice/tgs-viettel-invoice.php`, `includes/class-tgs-viettel-invoice-flow-service.php` |
-| Quy luật đặt mã phiếu (đuôi Z) | `includes/class-tgs-pos-sale-code.php` |
+| Quy luật đặt mã phiếu bán + bill Z (`to_split_code`) | `includes/class-tgs-pos-sale-code.php`, `docs/ma-phieu-ban-tuan-tu.md` |
