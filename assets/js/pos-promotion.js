@@ -4339,27 +4339,55 @@ window.posPromotionMethods = {
         gift?.parentResolution || gift?.parent_resolution || "",
       ).toLowerCase();
 
-      if (sourceCartKey || (parentProductId > 0 && parentSku !== "")) {
+      const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
+      const cartItems = Array.isArray(tab?.cart) ? tab.cart : [];
+      const sourceItem = sourceCartKey
+        ? cartItems.find((item) => {
+            if (!item || this.isPromotionGiftCartItem?.(item)) return false;
+            if (item.gift_type || item.is_gift || item.promotionGiftShadow) return false;
+            const itemKeys = [item.cartKey, item.displayKey]
+              .map((key) => String(key || "").trim())
+              .filter(Boolean);
+            return itemKeys.includes(sourceCartKey);
+          })
+        : null;
+
+      // Type 15 thường chỉ trả sourceCartKey. Bổ sung parent từ đúng dòng
+      // trong cart để server có thể phân biệt quà của hàng <24m và hàng thường.
+      if (sourceItem) {
         return {
           ...gift,
-          parentResolution: sourceCartKey
-            ? "source_cart_key"
-            : (existingResolution || "parent_product_id"),
+          sourceCartKey,
+          parentCartKey: sourceCartKey,
+          parentProductId: sourceItem.productId || sourceItem.tgsProductId || parentProductId || null,
+          parentSku: String(sourceItem.sku || parentSku || "").trim(),
+          parentResolution: "source_cart_key",
         };
       }
 
-      const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
-      const candidates = Array.isArray(tab?.cart)
-        ? tab.cart.filter((item) => {
-            if (!item || this.isPromotionGiftCartItem?.(item)) return false;
-            if (item.gift_type || item.is_gift || item.promotionGiftShadow) return false;
-            const sameProduct = parentProductId > 0 && Number(
-              item.productId || item.tgsProductId || 0,
-            ) === parentProductId;
-            const sameSku = parentSku !== "" && String(item.sku || "").trim() === parentSku;
-            return sameProduct || sameSku;
-          })
-        : [];
+      if (sourceCartKey) {
+        return {
+          ...gift,
+          parentResolution: "source_cart_key",
+        };
+      }
+
+      if (parentProductId > 0 && parentSku !== "") {
+        return {
+          ...gift,
+          parentResolution: existingResolution || "parent_product_id",
+        };
+      }
+
+      const candidates = cartItems.filter((item) => {
+        if (!item || this.isPromotionGiftCartItem?.(item)) return false;
+        if (item.gift_type || item.is_gift || item.promotionGiftShadow) return false;
+        const sameProduct = parentProductId > 0 && Number(
+          item.productId || item.tgsProductId || 0,
+        ) === parentProductId;
+        const sameSku = parentSku !== "" && String(item.sku || "").trim() === parentSku;
+        return sameProduct || sameSku;
+      });
 
       if (candidates.length === 1) {
         const source = candidates[0];

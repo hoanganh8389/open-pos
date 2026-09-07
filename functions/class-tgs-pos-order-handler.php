@@ -99,10 +99,10 @@ class TGS_POS_Order_Handler
     }
 
     /**
-     * Ngữ cảnh "sữa dưới 24 tháng" của cả đơn — tính MỘT lần trước khi tách phiếu.
+     * Ngữ cảnh "sữa dưới 24 tháng" dùng khi tách phiếu.
      *
-     *   lookup           => [sku => true] các mã thuộc danh mục sữa < 24 tháng
-     *   has_under24_main  => đơn có HÀNG CHÍNH (không phải quà) thuộc nhóm đó
+     *   lookup                 => [sku => true] các mã thuộc danh mục sữa < 24 tháng
+     *   under24_product_lookup => [product_id => true] các hàng chính dưới 24 tháng
      *
      * Cùng nguồn dữ liệu với create_export_ledger() (cột
      * local_ledger_item_is_under24_promo_danger).
@@ -110,8 +110,6 @@ class TGS_POS_Order_Handler
     private static function under24_gift_context(array $products_data)
     {
         $lookup = [];
-        $has_under24_main = false;
-
         if (class_exists('TGS_POS_Global_Products')
             && method_exists('TGS_POS_Global_Products', 'find_under24_skus')) {
             $all_skus = [];
@@ -126,18 +124,25 @@ class TGS_POS_Order_Handler
             }
 
             $lookup = TGS_POS_Global_Products::find_under24_skus($all_skus);
+        }
 
-            foreach ($products_data as $product) {
-                if (is_array($product)
-                    && empty($product['is_gift'])
-                    && isset($lookup[trim((string) ($product['sku'] ?? ''))])) {
-                    $has_under24_main = true;
-                    break;
-                }
+        $under24_product_lookup = [];
+        foreach ($products_data as $product) {
+            if (!is_array($product) || !empty($product['is_gift'])) {
+                continue;
+            }
+
+            $sku = trim((string) ($product['sku'] ?? ''));
+            $product_id = intval($product['tgs_product_id'] ?? $product['product_id'] ?? 0);
+            if ($product_id > 0 && $sku !== '' && isset($lookup[$sku])) {
+                $under24_product_lookup[$product_id] = true;
             }
         }
 
-        return ['lookup' => $lookup, 'has_under24_main' => $has_under24_main];
+        return [
+            'lookup' => $lookup,
+            'under24_product_lookup' => $under24_product_lookup,
+        ];
     }
 
     /**
@@ -145,9 +150,9 @@ class TGS_POS_Order_Handler
      * không — tức phải chuyển sang bill Z.
      *
      * Khớp đúng điều kiện đặt cột local_ledger_item_is_under24_promo_danger ở
-     * create_export_ledger(): là quà, và (đơn có hàng chính < 24m HOẶC chính
-     * món quà là mã < 24m — trừ quà "chờ kế toán duyệt" suy theo mã của chính
-     * nó — HOẶC client đã gắn cờ danger sẵn).
+     * create_export_ledger(): chỉ quà line có parent đã xác định là hàng chính
+     * dưới 24 tháng mới được tách. Quà cấp bill không bao giờ bị suy diễn theo
+     * việc trong đơn có một hàng dưới 24 tháng.
      */
     private static function line_is_under24_danger_gift(array $product, array $under24_ctx)
     {
@@ -161,22 +166,58 @@ class TGS_POS_Order_Handler
             return false;
         }
 
-        if (!empty($product['is_under24_promo_danger'])) {
-            return true;
-        }
+        $gift_scope = strtolower(trim((string) ($product['gift_scope'] ?? $product['giftScope'] ?? '')));
+        $parent_resolution = strtolower(trim((string) (
+            $product['gift_parent_resolution'] ?? $product['parentResolution'] ?? ''
+        )));
 
-        $has_under24_main = !empty($under24_ctx['has_under24_main']);
-        if ($has_under24_main) {
-            return true;
+        // Quà chờ kế toán duyệt / quà theo giá trị đơn: không có parent line.
+        if ($gift_scope === 'order') {
+            return false;
         }
 
         $lookup = isset($under24_ctx['lookup']) && is_array($under24_ctx['lookup'])
             ? $under24_ctx['lookup']
             : [];
-        $is_manual_gift_pending = !empty($product['is_manual_gift_pending']);
-        $sku = trim((string) ($product['sku'] ?? ''));
+        $under24_product_lookup = isset($under24_ctx['under24_product_lookup'])
+            && is_array($under24_ctx['under24_product_lookup'])
+            ? $under24_ctx['under24_product_lookup']
+            : [];
 
-        return !$is_manual_gift_pending && $sku !== '' && isset($lookup[$sku]);
+        $parent_sku = trim((string) (
+            $product['gift_parent_sku'] ?? $product['parentSku'] ?? $product['buySku'] ?? $product['buy_sku'] ?? ''
+        ));
+        $parent_product_id = intval(
+            $product['gift_parent_product_id'] ?? $product['parentProductId'] ?? $product['buy_product_id'] ?? 0
+        );
+        $resolved_parent = in_array($parent_resolution, [
+            'source_cart_key',
+            'parent_product_id',
+            'buy_sku',
+        ], true);
+
+        // Với payload cũ, chưa có resolution nhưng đã có cart key/parent ID thì
+        // vẫn có thể xác định parent chắc chắn.
+        if ($parent_resolution === '' && (
+            !empty($product['gift_parent_cart_key']) || $parent_product_id > 0
+        )) {
+            $resolved_parent = true;
+        }
+
+        if ($gift_scope === 'line' && $resolved_parent) {
+            return ($parent_sku !== '' && isset($lookup[$parent_sku]))
+                || ($parent_product_id > 0 && isset($under24_product_lookup[$parent_product_id]));
+        }
+
+        // Dữ liệu cũ không có contract: chỉ giữ fallback theo chính SKU quà,
+        // không dùng cờ hàng dưới 24 tháng của toàn đơn.
+        if ($gift_scope === '' || $gift_scope === 'legacy') {
+            $is_manual_gift_pending = !empty($product['is_manual_gift_pending']);
+            $sku = trim((string) ($product['sku'] ?? ''));
+            return !$is_manual_gift_pending && $sku !== '' && isset($lookup[$sku]);
+        }
+
+        return false;
     }
 
     /**
