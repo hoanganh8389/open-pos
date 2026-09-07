@@ -742,16 +742,30 @@ function initViettelTaxPage() {
         (Array.isArray(data.under24_main_skus) ? data.under24_main_skus : []).forEach((sku) => {
           _u24set[String(sku)] = true;
         });
-        const _hasUnder24Main = !!data.has_under24_main;
-
+        const _u24productSet = {};
+        (Array.isArray(data.under24_main_product_ids) ? data.under24_main_product_ids : []).forEach((id) => {
+          const normalizedId = Number(id) || 0;
+          if (normalizedId > 0) _u24productSet[String(normalizedId)] = true;
+        });
         const mapItem = (it) => {
           const price = Number(it.price_after_discount ?? it.price ?? 0);
           const isFree = !(price > 0);
+          const giftScope = String(it.gift_scope || '').toLowerCase();
+          const parentSku = String(it.gift_parent_sku || '').trim();
+          const parentProductId = Number(it.gift_parent_product_id || 0) || 0;
+          const parentResolution = String(it.gift_parent_resolution || '').toLowerCase();
+          const hasResolvedParent = ['source_cart_key', 'parent_product_id', 'buy_sku'].includes(parentResolution);
+          const isLineGiftUnder24 = !!(
+            it.is_gift && giftScope === 'line' && hasResolvedParent && (
+              (parentSku && _u24set[parentSku]) ||
+              (parentProductId > 0 && _u24productSet[String(parentProductId)])
+            )
+          );
 
           if (it.is_sku_ends_z) {
             return { ...it, excluded: true, lockedOff: true, lockedOn: false, lockReason: 'z' };
           }
-          if (it.is_gift && (_hasUnder24Main || _u24set[String(it.sku || '')])) {
+          if (isLineGiftUnder24) {
             return { ...it, excluded: true, lockedOff: true, lockedOn: false, lockReason: 'under24' };
           }
           if (isFree) {

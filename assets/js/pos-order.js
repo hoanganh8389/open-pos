@@ -767,6 +767,26 @@ window.posOrderMethods = {
     for (const item of displaySaleItems) {
       const tgs_product_id = item.tgsProductId || item.productId;
       const isHtSoft = item.htsoft_discount != null;
+      const giftScope = String(
+        item.giftScope || item.gift_scope ||
+        (item.tgsPosGiftPending ? "order" :
+          (item.giftParentSku || item.sourceCartKey || item.promotionGiftSourceCartKey
+            ? "line" : "order")),
+      ).toLowerCase() === "line" ? "line" : "order";
+      const giftParentCartKey = String(
+        item.giftParentCartKey || item.parentCartKey || item.sourceCartKey ||
+        item.promotionGiftSourceCartKey || "",
+      );
+      const giftParentProductId = item.giftParentProductId || item.parentProductId || null;
+      const giftParentSku = String(item.giftParentSku || item.parentSku || item.buySku || "");
+      const giftParentResolution = String(
+        item.giftParentResolution || item.parentResolution ||
+        (giftScope === "order"
+          ? "order"
+          : (giftParentCartKey
+            ? "source_cart_key"
+            : (giftParentProductId ? "parent_product_id" : (giftParentSku ? "buy_sku" : "ambiguous")))),
+      );
 
       // HTSoft items: không gộp (mỗi dòng có CK% riêng)
       // Normal items: gộp các dòng cùng product_id
@@ -799,6 +819,13 @@ window.posOrderMethods = {
           note: item.note || "HTSoft import",
           is_gift: item.gift_type ? 1 : 0,                     // mã Z → local_ledger_item_gift_type=1
           is_under24_promo_danger: item.gift_type ? 1 : 0,     // mã Z → loại khỏi API cục thuế
+          gift_scope: giftScope,
+          gift_parent_cart_key: giftParentCartKey,
+          gift_parent_product_id: giftParentProductId,
+          gift_parent_sku: giftParentSku,
+          gift_parent_resolution: giftParentResolution,
+          promotion_id: item.promoId || "",
+          promotion_type: item.promotionType || item.promoType || "",
           _is_htsoft: true,
         });
       } else {
@@ -906,6 +933,13 @@ window.posOrderMethods = {
            * qua cờ này — vẫn khoá cứng như cũ, không bị ảnh hưởng.
            */
           is_under24_promo_danger: item.gift_type && !item.manualPromotionGift && !item.tgsPosGiftPending ? 1 : 0,
+          gift_scope: giftScope,
+          gift_parent_cart_key: giftParentCartKey,
+          gift_parent_product_id: giftParentProductId,
+          gift_parent_sku: giftParentSku,
+          gift_parent_resolution: giftParentResolution,
+          promotion_id: item.promoId || "",
+          promotion_type: item.promotionType || item.promoType || "",
           // Server đọc cờ này để KHÔNG suy diễn "quà dưới 24 tháng" qua CHÍNH
           // mã của quà (không có dòng cha để biết "đi kèm" hàng nào) — vẫn
           // khoá bình thường nếu đơn có hàng chính thật sự dưới 24 tháng.

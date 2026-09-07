@@ -215,6 +215,11 @@ window.posGiftApprovalMethods = {
       // validator bên đó tự bỏ qua dòng này — xem class-tgs-pos-gift-order-gate.php) ──
       is_gift: true,
       gift_type: 1,
+      giftScope: "order",
+      gift_scope: "order",
+      giftParentProductId: null,
+      giftParentSku: "",
+      giftParentResolution: "order",
       tgsPosGiftPending: true,
       note: "Quà tặng ngoài — chờ kế toán duyệt",
     });

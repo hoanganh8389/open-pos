@@ -653,11 +653,46 @@ class TGS_POS_Ajax_Order
             foreach ($gift_products as $gift) {
                 if (!empty($gift['productId'])) {
                     $gift_product_id = intval($gift['productId']);
+                    $gift_scope_value = strtolower(trim((string) ($gift['giftScope'] ?? $gift['gift_scope'] ?? '')));
+                    $gift_parent_cart_key = sanitize_text_field((string) (
+                        $gift['sourceCartKey'] ?? $gift['parentCartKey'] ?? ''
+                    ));
+                    $gift_parent_product_id = intval($gift['parentProductId'] ?? $gift['parent_product_id'] ?? 0);
+                    $gift_parent_sku = sanitize_text_field((string) (
+                        $gift['parentSku'] ?? $gift['parent_sku'] ?? $gift['buySku'] ?? ''
+                    ));
+                    $gift_parent_resolution = sanitize_key((string) (
+                        $gift['parentResolution'] ?? $gift['parent_resolution'] ??
+                        ($gift_parent_cart_key
+                            ? 'source_cart_key'
+                            : ($gift_parent_sku ? 'buy_sku' : 'ambiguous'))
+                    ));
+                    $gift_scope = $gift_scope_value === 'line'
+                        ? 'line'
+                        : ($gift_scope_value === 'order'
+                            ? 'order'
+                            : ($gift_parent_cart_key || $gift_parent_product_id > 0 || $gift_parent_sku
+                                ? 'line' : 'order'));
+                    if ($gift_scope === 'order' && $gift_parent_resolution === 'buy_sku') {
+                        $gift_parent_resolution = 'order';
+                    }
+                    $gift_promotion_id = sanitize_text_field((string) ($gift['promoId'] ?? ''));
                     $existing_gift_index = null;
                     foreach ($products_data as $existing_index => $existing_product) {
                         $existing_product_id = intval($existing_product['tgs_product_id'] ?? $existing_product['product_id'] ?? 0);
                         $existing_is_gift = !empty($existing_product['is_gift']);
-                        if ($existing_is_gift && $existing_product_id === $gift_product_id) {
+                        $existing_promotion_id = sanitize_text_field((string) ($existing_product['promotion_id'] ?? ''));
+                        $existing_scope = strtolower((string) ($existing_product['gift_scope'] ?? '')) === 'line'
+                            ? 'line'
+                            : 'order';
+                        $existing_parent_key = sanitize_text_field((string) ($existing_product['gift_parent_cart_key'] ?? ''));
+                        $can_dedupe_gift = $gift_scope === 'order' || $gift_parent_cart_key !== '';
+                        if ($can_dedupe_gift
+                            && $existing_is_gift
+                            && $existing_product_id === $gift_product_id
+                            && $existing_promotion_id === $gift_promotion_id
+                            && $existing_scope === $gift_scope
+                            && $existing_parent_key === $gift_parent_cart_key) {
                             $existing_gift_index = $existing_index;
                             break;
                         }
@@ -708,6 +743,13 @@ class TGS_POS_Ajax_Order
                         'is_gift' => true,
                         'sku' => $gift['sku'] ?? '',
                         'unit' => $gift['unit'] ?? '',
+                        'gift_scope' => $gift_scope,
+                        'gift_parent_cart_key' => $gift_scope === 'line' ? $gift_parent_cart_key : '',
+                        'gift_parent_product_id' => $gift_scope === 'line' ? $gift_parent_product_id : 0,
+                        'gift_parent_sku' => $gift_scope === 'line' ? $gift_parent_sku : '',
+                        'gift_parent_resolution' => $gift_parent_resolution,
+                        'promotion_id' => $gift_promotion_id,
+                        'promotion_type' => sanitize_key((string) ($gift['promoType'] ?? $gift['promotionType'] ?? '')),
                     ];
                 }
             }

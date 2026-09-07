@@ -3080,6 +3080,18 @@ window.posPromotionMethods = {
       promotionGiftShadow: true,
       isPromotionGiftShadow: true,
       gift_type: 1,
+      giftScope: gift.giftScope || gift.gift_scope || (
+        gift.sourceCartKey || gift.parentCartKey || gift.parentProductId || gift.buySku
+          ? "line" : "order"
+      ),
+      sourceCartKey: String(gift.sourceCartKey || gift.parentCartKey || ""),
+      giftParentProductId: gift.parentProductId || gift.parent_product_id || null,
+      giftParentSku: String(gift.parentSku || gift.parent_sku || gift.buySku || ""),
+      giftParentResolution: gift.parentResolution || gift.parent_resolution || (
+        gift.sourceCartKey || gift.parentCartKey ? "source_cart_key" :
+          (gift.parentProductId ? "parent_product_id" : (gift.buySku ? "buy_sku" : "order"))
+      ),
+      promotionType: gift.promoType || gift.promotionType || "",
       promoGiftKey: key,
       promoId: gift.promoId,
       note: `Quà tặng KM: ${gift.promoName || ""}`.trim(),
@@ -3398,6 +3410,11 @@ window.posPromotionMethods = {
         promotionGiftSourceCartKey: source?.cartKey || "",
         promoGiftKey: String(gift.promoId || ""),
         promoId: gift.parentPromoId || gift.promoId,
+        giftScope: "line",
+        sourceCartKey: String(source?.cartKey || gift.sourceCartKey || ""),
+        giftParentProductId: source?.productId || source?.tgsProductId || gift.productId || null,
+        giftParentSku: String(source?.sku || gift.parentSku || ""),
+        giftParentResolution: source?.cartKey ? "source_cart_key" : "ambiguous",
         // Cart vẫn hiển thị tên sản phẩm; tên chương trình chỉ dùng ở modal.
         name: gift.productName || source?.name || "Quà tặng",
         giftProductName: gift.productName || "",
@@ -3875,6 +3892,7 @@ window.posPromotionMethods = {
           // Nhóm nào của chương trình, và mua gì thì được nhóm này — xem getGiftGroupLabel
           giftGroupIndex: 1,
           buySku: result.buy_sku || "",
+          giftScope: result.gift_scope === "order" ? "order" : "line",
           buyQtyRequired: Number(result.buy_qty_required || 0) || 0,
           promoId: promo.id,
           promoName: promo.name,
@@ -3919,6 +3937,7 @@ window.posPromotionMethods = {
             // Nhóm nào của chương trình, và mua gì thì được nhóm này — xem getGiftGroupLabel
             giftGroupIndex: 1,
             buySku: result.buy_sku || "",
+            giftScope: result.gift_scope === "order" ? "order" : "line",
             buyQtyRequired: Number(result.buy_qty_required || 0) || 0,
             promoId: optPromoId,
             promoName: promo.name,
@@ -3954,6 +3973,7 @@ window.posPromotionMethods = {
             // Nhóm nào của chương trình, và mua gì thì được nhóm này — xem getGiftGroupLabel
             giftGroupIndex: 1,
             buySku: result.buy_sku || "",
+            giftScope: result.gift_scope === "order" ? "order" : "line",
             buyQtyRequired: Number(result.buy_qty_required || 0) || 0,
             promoId: promo.id,
             promoName: promo.name,
@@ -3990,6 +4010,7 @@ window.posPromotionMethods = {
               // Nhóm nào của chương trình, và mua gì thì được nhóm này — xem getGiftGroupLabel
               giftGroupIndex: egIdx + 2,
               buySku: eg.buy_sku || "",
+              giftScope: eg.gift_scope === "order" || result.gift_scope === "order" ? "order" : "line",
               buyQtyRequired: Number(eg.buy_qty_required || 0) || 0,
               promoId: egPromoId,
               promoName: promo.name,
@@ -4031,6 +4052,7 @@ window.posPromotionMethods = {
                 // Nhóm nào của chương trình, và mua gì thì được nhóm này — xem getGiftGroupLabel
                 giftGroupIndex: egIdx + 2,
                 buySku: eg.buy_sku || "",
+                giftScope: eg.gift_scope === "order" || result.gift_scope === "order" ? "order" : "line",
                 buyQtyRequired: Number(eg.buy_qty_required || 0) || 0,
                 promoId: subOptPromoId,
                 promoName: promo.name,
@@ -4061,6 +4083,7 @@ window.posPromotionMethods = {
                 // Nhóm nào của chương trình, và mua gì thì được nhóm này — xem getGiftGroupLabel
                 giftGroupIndex: egIdx + 2,
                 buySku: eg.buy_sku || "",
+                giftScope: eg.gift_scope === "order" || result.gift_scope === "order" ? "order" : "line",
                 buyQtyRequired: Number(eg.buy_qty_required || 0) || 0,
                 promoId: egPromoId,
                 promoName: promo.name,
@@ -4087,6 +4110,24 @@ window.posPromotionMethods = {
       // buy_product_get_product
       if (promo.type === "buy_product_get_product" && result.gift_product_id) {
         const productId = result.gift_product_id;
+        // Legacy promotion này vẫn có ngữ nghĩa "mua sản phẩm A thì tặng B",
+        // vì vậy quà phải là line gift. Một số phiên bản response cũ dùng tên
+        // field khác nhau cho SKU/cart key của sản phẩm kích hoạt; chuẩn hóa
+        // tất cả alias ngay tại đây để không bị rơi xuống order gift.
+        const parentCartKey = String(
+          result.source_cart_key || result.parent_cart_key || result.buy_cart_key ||
+          result.sourceCartKey || result.parentCartKey || result.buyCartKey || "",
+        );
+        const parentProductId =
+          result.parent_product_id || result.buy_product_id || result.source_product_id ||
+          result.parentProductId || result.buyProductId || result.sourceProductId || null;
+        const parentSku = String(
+          result.parent_sku || result.buy_sku || result.buy_product_sku || result.source_sku ||
+          result.gift_for_sku || result.apply_sku || result.parentSku || result.buySku || "",
+        ).trim();
+        const parentResolution = parentCartKey
+          ? "source_cart_key"
+          : (parentProductId ? "parent_product_id" : (parentSku ? "buy_sku" : "ambiguous"));
         const isTracking =
           result.is_tracking !== undefined ||
           result.gift_is_tracking !== undefined
@@ -4134,6 +4175,14 @@ window.posPromotionMethods = {
         const isManualGift = !isTracking && !(result.gift_has_children_hsd === true);
 
         gifts.push({
+          giftScope: "line",
+          sourceCartKey: parentCartKey,
+          parentCartKey: parentCartKey,
+          parentProductId: parentProductId,
+          parentSku: parentSku,
+          parentResolution: parentResolution,
+          buySku: parentSku,
+          buyQtyRequired: Number(result.buy_qty_required || result.buy_quantity || 0) || 0,
           promoId: promo.id,
           promoName: promo.name,
           promoType: promo.type,
@@ -4176,6 +4225,7 @@ window.posPromotionMethods = {
           promoId: promo.id,
           promoName: promo.name,
           promoType: promo.type,
+          giftScope: "order",
           productId: productId,
           sku: result.gift_product_sku || result.gift_sku || result.free_product_sku || "",
           productName:
@@ -4217,6 +4267,7 @@ window.posPromotionMethods = {
           promoId: promo.id,
           promoName: promo.name,
           promoType: promo.type,
+          giftScope: "order",
           productId: productId,
           sku: result.gift_product_sku || result.gift_sku || "",
           productName: result.gift_product_name || "Quà đổi điểm",
@@ -4269,7 +4320,101 @@ window.posPromotionMethods = {
         finalGifts.push(gift);
       }
     }
-    return finalGifts;
+    const resolveUniqueLineParent = (gift) => {
+      const explicitScope = String(gift?.giftScope || gift?.gift_scope || "").toLowerCase();
+      if (explicitScope === "order") {
+        return gift;
+      }
+
+      const parentSku = String(gift?.parentSku || gift?.parent_sku || gift?.buySku || "").trim();
+      const parentProductId = Number(
+        gift?.parentProductId || gift?.parent_product_id || 0,
+      ) || 0;
+      const sourceCartKey = String(
+        gift?.sourceCartKey || gift?.parentCartKey || gift?.parent_cart_key || "",
+      ).trim();
+      const existingResolution = String(
+        gift?.parentResolution || gift?.parent_resolution || "",
+      ).toLowerCase();
+
+      if (sourceCartKey || (parentProductId > 0 && parentSku !== "")) {
+        return {
+          ...gift,
+          parentResolution: sourceCartKey
+            ? "source_cart_key"
+            : (existingResolution || "parent_product_id"),
+        };
+      }
+
+      const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
+      const candidates = Array.isArray(tab?.cart)
+        ? tab.cart.filter((item) => {
+            if (!item || this.isPromotionGiftCartItem?.(item)) return false;
+            if (item.gift_type || item.is_gift || item.promotionGiftShadow) return false;
+            const sameProduct = parentProductId > 0 && Number(
+              item.productId || item.tgsProductId || 0,
+            ) === parentProductId;
+            const sameSku = parentSku !== "" && String(item.sku || "").trim() === parentSku;
+            return sameProduct || sameSku;
+          })
+        : [];
+
+      if (candidates.length === 1) {
+        const source = candidates[0];
+        return {
+          ...gift,
+          sourceCartKey: String(source.cartKey || ""),
+          parentCartKey: String(source.cartKey || ""),
+          parentProductId: source.productId || source.tgsProductId || parentProductId || null,
+          parentSku: String(source.sku || parentSku || ""),
+          parentResolution: source.cartKey ? "source_cart_key" : "parent_product_id",
+        };
+      }
+
+      // Không được đoán parent khi có nhiều dòng cùng SKU hoặc không tìm thấy
+      // dòng nguồn. Giữ line scope để không biến nhầm thành quà cấp bill.
+      return {
+        ...gift,
+        parentResolution: candidates.length > 1
+          ? "ambiguous"
+          : (existingResolution && existingResolution !== "buy_sku"
+            ? existingResolution
+            : "ambiguous"),
+      };
+    };
+
+    return finalGifts.map((rawGift) => {
+      const gift = resolveUniqueLineParent(rawGift);
+      const explicitScope = String(gift?.giftScope || gift?.gift_scope || "").toLowerCase();
+      const hasLineHint = !!(
+        gift?.sourceCartKey || gift?.parentCartKey || gift?.promotionGiftSourceCartKey ||
+        gift?.parentProductId || gift?.buySku
+      );
+      const giftScope = explicitScope === "order" || (!hasLineHint && explicitScope !== "line")
+        ? "order"
+        : "line";
+      return {
+        ...gift,
+        giftScope,
+        parentResolution: giftScope === "order"
+          ? "order"
+          : (gift.parentResolution || (gift.sourceCartKey || gift.parentCartKey
+            ? "source_cart_key"
+            : (gift.buySku ? "buy_sku" : "ambiguous"))),
+        sourceCartKey: giftScope === "line"
+          ? String(gift.sourceCartKey || gift.parentCartKey || "")
+          : "",
+        parentCartKey: giftScope === "line"
+          ? String(gift.parentCartKey || gift.sourceCartKey || "")
+          : "",
+        parentProductId: giftScope === "line"
+          ? (gift.parentProductId || gift.parent_product_id || null)
+          : null,
+        parentSku: giftScope === "line"
+          ? String(gift.parentSku || gift.buySku || "")
+          : "",
+      };
+    });
   },
 
   /*

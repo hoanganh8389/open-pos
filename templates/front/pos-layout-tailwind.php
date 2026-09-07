@@ -186,16 +186,17 @@ if (
                                 JSON_UNESCAPED_UNICODE
                             ); ?>,
         /*
-         * TỰ ĐỘNG IN BILL SAU KHI RA ĐƠN — ĐANG TẮT.
+         * TỰ ĐỘNG IN BILL SAU KHI RA ĐƠN — ĐANG BẬT.
          *
-         * 70 shop đang chạy thật mà cấu hình máy in mỗi nơi một kiểu, chưa test
-         * hết được; bật lên là hộp thoại in tự bung giữa lúc bán. Tắt thì bill
-         * VẪN hiện đầy đủ trên màn hình, ai cần in thì bấm nút In (hoặc F8).
+         * Bill sẽ tự gọi lệnh in ngay sau khi thanh toán/hoàn tất bước thuế.
+         * Muốn in không hiện Chrome Print Preview, Chrome phải chạy kiosk mode
+         * với tham số --kiosk-printing (website không thể tự bấm nút Print của
+         * hộp thoại hệ thống).
          *
-         * Bật lại cho một shop:  update_option('tgs_pos_auto_print_bill', 1)
-         * Bật lại cho tất cả:    add_filter('tgs_pos_auto_print_bill', '__return_true')
+         * Có thể tắt riêng một shop bằng: update_option('tgs_pos_auto_print_bill', 0)
+         * Hoặc tắt toàn bộ bằng: add_filter('tgs_pos_auto_print_bill', '__return_false')
          */
-        autoPrintBill: <?php echo (int) apply_filters('tgs_pos_auto_print_bill', (int) get_option('tgs_pos_auto_print_bill', 0)); ?>,
+        autoPrintBill: <?php echo (int) apply_filters('tgs_pos_auto_print_bill', 1); ?>,
         prefetchedSaleCodes: <?php echo wp_json_encode($prefetched_sale_codes); ?>,
         /* Mã QR động sống 5 phút; có đồng hồ đếm ngược trên modal QR. */
         qrCountdownSeconds: 300,

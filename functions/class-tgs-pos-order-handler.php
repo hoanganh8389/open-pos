@@ -1189,7 +1189,6 @@ class TGS_POS_Order_Handler
          * HOẶC chính món quà là mã dưới 24 tháng).
          */
         $under24_lookup = [];
-        $has_under24_main = false;
         if (class_exists('TGS_POS_Global_Products')
             && method_exists('TGS_POS_Global_Products', 'find_under24_skus')) {
             $all_skus = [];
@@ -1201,12 +1200,16 @@ class TGS_POS_Order_Handler
             }
             $under24_lookup = TGS_POS_Global_Products::find_under24_skus($all_skus);
 
-            foreach ($products_data as $u24_product) {
-                if (empty($u24_product['is_gift'])
-                    && isset($under24_lookup[trim((string) ($u24_product['sku'] ?? ''))])) {
-                    $has_under24_main = true;
-                    break;
-                }
+        }
+        $under24_product_lookup = [];
+        foreach ($products_data as $u24_product) {
+            if (!empty($u24_product['is_gift'])) {
+                continue;
+            }
+            $u24_sku = trim((string) ($u24_product['sku'] ?? ''));
+            $u24_product_id = intval($u24_product['tgs_product_id'] ?? $u24_product['product_id'] ?? 0);
+            if ($u24_product_id > 0 && $u24_sku !== '' && isset($under24_lookup[$u24_sku])) {
+                $under24_product_lookup[$u24_product_id] = true;
             }
         }
 
@@ -1220,14 +1223,34 @@ class TGS_POS_Order_Handler
             $unit = sanitize_text_field($product['unit'] ?? '');
             $lot_barcodes = $product['lot_barcodes'] ?? [];
             $is_gift = !empty($product['is_gift']);
+            $gift_scope_raw = strtolower(trim((string) ($product['gift_scope'] ?? '')));
+            $gift_parent_sku = sanitize_text_field((string) ($product['gift_parent_sku'] ?? ''));
+            $gift_parent_product_id = intval($product['gift_parent_product_id'] ?? 0);
+            $gift_parent_cart_key = sanitize_text_field((string) ($product['gift_parent_cart_key'] ?? ''));
+            $gift_parent_resolution = sanitize_key((string) ($product['gift_parent_resolution'] ?? ''));
+            $gift_scope = $gift_scope_raw === 'line'
+                ? 'line'
+                : ($gift_scope_raw === 'order' ? 'order' : 'legacy');
+            $has_resolved_parent = in_array($gift_parent_resolution, [
+                'source_cart_key',
+                'parent_product_id',
+                'buy_sku',
+            ], true) || ($gift_parent_resolution === '' && $gift_parent_cart_key !== '');
+            $gift_parent_is_under24 = $is_gift
+                && $gift_scope === 'line'
+                && $has_resolved_parent
+                && (($gift_parent_sku !== '' && isset($under24_lookup[$gift_parent_sku]))
+                    || ($gift_parent_product_id > 0 && isset($under24_product_lookup[$gift_parent_product_id])));
+            $legacy_gift_is_under24 = $is_gift
+                && $gift_scope === 'legacy'
+                && $sku !== ''
+                && isset($under24_lookup[$sku]);
             /*
              * Quà "chờ kế toán duyệt" (pos-gift-approval.js) KHÔNG có khái
              * niệm "dòng cha" — nhân viên chọn một mã bất kỳ làm quà, không
-             * gắn với việc đang mua đúng sản phẩm nào. Nên KHÔNG áp được luật
-             * "quà đi kèm mã dưới 24 tháng" theo kiểu suy theo CHÍNH SKU của
-             * quà (không có gì để suy "đi kèm" ai) — chỉ áp khi đơn THẬT SỰ
-             * có hàng chính (đã thu tiền) thuộc nhóm dưới 24 tháng, xem
-             * $has_under24_main bên dưới, TRƯỜNG HỢP ĐÓ VẪN KHOÁ NHƯ CŨ.
+             * gắn với việc đang mua đúng sản phẩm nào. Quà cấp đơn hàng
+             * không suy diễn theo hàng chính; chỉ quà có parent line dưới 24m
+             * mới bị đánh dấu tự động.
              */
             $is_manual_gift_pending = !empty($product['is_manual_gift_pending']);
 
@@ -1410,6 +1433,15 @@ class TGS_POS_Order_Handler
                 'unit_ratio' => $unit_ratio,
                 'unit_name' => $unit_name,
                 'total_weight_kg' => $total_weight_kg,
+                'gift_scope' => $gift_scope,
+                'gift_parent_cart_key' => $gift_parent_cart_key,
+                'gift_parent_product_id' => $gift_parent_product_id,
+                'gift_parent_sku' => $gift_parent_sku,
+                'gift_parent_resolution' => $gift_parent_resolution !== ''
+                    ? $gift_parent_resolution
+                    : ($gift_scope === 'order' ? 'order' : ($gift_parent_cart_key ? 'source_cart_key' : 'legacy_fallback')),
+                'promotion_id' => sanitize_text_field((string) ($product['promotion_id'] ?? '')),
+                'promotion_type' => sanitize_key((string) ($product['promotion_type'] ?? '')),
             ];
             if (!empty($product['promotion_discount_meta']) && is_array($product['promotion_discount_meta'])) {
                 $item_meta['promotion_discount_meta'] = $product['promotion_discount_meta'];
@@ -1470,18 +1502,12 @@ class TGS_POS_Order_Handler
                  * lựa chọn ngoài quầy.
                  *
                  * "Quà của sữa dưới 24 tháng" = quà đi kèm một hàng ĐANG MUA
-                 * thuộc nhóm đó ($has_under24_main — hàng chính có thu tiền
-                 * trong CHÍNH đơn này). KHÔNG suy diễn qua mã của chính món
-                 * quà (isset($under24_lookup[$sku])) khi đây là quà "chờ kế
-                 * toán duyệt": không có dòng cha để biết "đi kèm" hàng nào,
-                 * suy theo mã quà là suy khống. $has_under24_main vẫn khoá
-                 * bình thường — đó mới là trường hợp luật thật sự áp dụng.
+                 * thuộc nhóm đó. Chỉ dùng parent SKU của quà line; quà
+                 * cấp đơn hàng không bị đánh dấu chỉ vì trong đơn có sữa <24m.
                  */
-                'local_ledger_item_is_under24_promo_danger' => ($is_gift
-                    && ($has_under24_main
-                        || (!$is_manual_gift_pending && isset($under24_lookup[$sku]))))
-                        ? 1
-                        : intval($product['is_under24_promo_danger'] ?? 0),
+                'local_ledger_item_is_under24_promo_danger' => ($gift_parent_is_under24 || $legacy_gift_is_under24)
+                    ? 1
+                    : intval($product['is_under24_promo_danger'] ?? 0),
                 'local_ledger_item_note' => sanitize_textarea_field($product['note'] ?? ''),
                 'local_ledger_item_meta' => json_encode($item_meta, JSON_UNESCAPED_UNICODE),
                 'local_ledger_item_type' => 2, // Type SALE (xuất)

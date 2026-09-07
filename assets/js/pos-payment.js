@@ -1161,18 +1161,33 @@ window.posPaymentMethods = {
       (Array.isArray(data.under24_main_skus) ? data.under24_main_skus : []).forEach((sku) => {
         _u24set[String(sku)] = true;
       });
-      const _hasUnder24Main = !!data.has_under24_main;
-
+      const _u24productSet = {};
+      (Array.isArray(data.under24_main_product_ids) ? data.under24_main_product_ids : []).forEach((id) => {
+        const normalizedId = Number(id) || 0;
+        if (normalizedId > 0) _u24productSet[String(normalizedId)] = true;
+      });
       const classifyReviewItem = (it) => {
         const price = Number(it.price_after_discount ?? it.price ?? 0);
         const isFree = !(price > 0);
+        const giftScope = String(it.gift_scope || '').toLowerCase();
+        const parentSku = String(it.gift_parent_sku || '').trim();
+        const parentProductId = Number(it.gift_parent_product_id || 0) || 0;
+        const parentResolution = String(it.gift_parent_resolution || '').toLowerCase();
+        const hasResolvedParent = ['source_cart_key', 'parent_product_id', 'buy_sku'].includes(parentResolution);
+        const isLineGiftUnder24 = !!(
+          it.is_gift && giftScope === 'line' && hasResolvedParent && (
+            (parentSku && _u24set[parentSku]) ||
+            (parentProductId > 0 && _u24productSet[String(parentProductId)])
+          )
+        );
 
         if (it.is_sku_ends_z) {
           return { excluded: true, lockedOff: true, lockedOn: false, lockReason: 'z' };
         }
 
-        // Quà của đơn có sữa dưới 24 tháng — kể cả khi chính quà là mã dưới 24m
-        if (it.is_gift && (_hasUnder24Main || _u24set[String(it.sku || '')])) {
+        // Chỉ quà gắn theo parent line dưới 24m mới bị khoá. Quà cấp đơn
+        // hàng (quà duyệt / quà theo giá trị đơn) không có parent.
+        if (isLineGiftUnder24) {
           return { excluded: true, lockedOff: true, lockedOn: false, lockReason: 'under24' };
         }
 
@@ -1949,16 +1964,15 @@ window.posPaymentMethods = {
   },
 
   /**
-   * Có được TỰ ĐỘNG bung hộp thoại in sau khi ra đơn không.
+   * Có được TỰ ĐỘNG gọi lệnh in sau khi ra đơn không.
    *
-   * Mặc định KHÔNG. Máy in mỗi shop cấu hình một kiểu và chưa test hết được,
-   * nên tự in là rủi ro ngay giữa ca bán. Tắt thì bill vẫn hiện đầy đủ trên
-   * màn hình, nhân viên bấm nút In (hoặc F8) khi cần — không mất gì.
+   * Mặc định BẬT. Chrome vẫn có thể hiện Print Preview; để bỏ bước bấm Print,
+   * cần khởi chạy Chrome với --kiosk-printing.
    *
    * Bật lại: xem posTailwindConfig.autoPrintBill ở pos-layout-tailwind.php.
    */
   isAutoPrintBillEnabled() {
-    return Number(window.posTailwindConfig?.autoPrintBill || 0) === 1;
+    return Number(window.posTailwindConfig?.autoPrintBill ?? 1) === 1;
   },
 
   /**
