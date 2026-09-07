@@ -1215,9 +1215,16 @@ window.posCartMethods = {
       // HTSoft mode: mỗi cart item = 1 dòng riêng (không group gì cả)
       // Bình thường: cùng sản phẩm + cùng giá mới gộp
       // HTSoft items (even in normal mode) always separate rows; normal items group by product+price
+      //
+      // Quà khuyến mãi (isPromotionGift): mỗi suất một dòng riêng theo cartKey.
+      //
+      // "Quà tặng ngoài — chờ kế toán duyệt" (tgsPosGiftPending, xem
+      // pos-gift-approval.js) LUÔN là dòng riêng: nó có thể trùng mã hàng với
+      // một dòng quà khuyến mãi (mã đuôi Z), mà gộp lại thì nó biến mất sau
+      // dòng quà KM và dính luôn trần "tối đa N" của chương trình.
       const groupKey = isPromotionGift
         ? `promo_gift_${item?.cartKey || itemIndex}`
-        : (this.htSoftImportMode || item?.htsoft_discount != null)
+        : (this.htSoftImportMode || item?.htsoft_discount != null || item?.tgsPosGiftPending)
         ? (item?.cartKey || String(itemIndex))
         : `${baseGroupKey}_p${String(item?.price || 0)}_u${String(item?.selectedSaleUnit || "")}_${String(item?.selectedSaleUnitRatio || 1)}`;
       const effectiveLotBarcodes = Array.isArray(item?.lotBarcodes)

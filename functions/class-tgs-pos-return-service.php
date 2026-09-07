@@ -116,9 +116,9 @@ class TGS_POS_Return_Service
     }
 
     /**
-     * Mã phiếu hoàn dạng mới: {mã shop}.{chữ}{số} — 26003.B0123, tối đa 12 ký
+     * Mã phiếu hoàn dạng tuần tự: {mã shop}.A{số} — 02011.A00107, tối đa 12 ký
      * tự để còn đồng bộ ngược về phần mềm cũ. Hoàn của bill tách khuyến mãi
-     * (mã gốc đuôi Z) thì mã hoàn cũng mang đuôi Z.
+     * (mã gốc đuôi Z) thì mã hoàn là {mã shop}.Z{số}Z.
      *
      * Dạng cũ PHH-{8 số} chỉ còn là đường lui khi lớp cấp mã chưa nạp.
      */

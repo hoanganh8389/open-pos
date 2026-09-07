@@ -47,9 +47,13 @@ if (!defined('ABSPATH')) {
 
 class TGS_POS_Ajax_Receipt_Method
 {
+    /** Khoá đặc biệt của lựa chọn "Đa HTTT" ở ô chọn hình thức mới. */
+    const MULTI_KEY = '__multi__';
+
     public static function init()
     {
         add_action('wp_ajax_tgs_pos_update_receipt_method', [__CLASS__, 'update']);
+        add_action('wp_ajax_tgs_pos_split_receipt_method', [__CLASS__, 'split']);
     }
 
     /**
@@ -160,6 +164,72 @@ class TGS_POS_Ajax_Receipt_Method
     }
 
     /**
+     * Nhét khoá hình thức $method vào meta phiếu thu: khoá gộp (receipt_method),
+     * khoá chi tiết (receipt_method_source), nhãn, và thông tin ngân hàng nếu là
+     * cổng QR — hoặc xoá thông tin ngân hàng còn sót nếu đổi sang hình thức
+     * khác. Dùng chung cho update() (một phiếu) và split() (từng dòng tách).
+     *
+     * @return array{meta: array, label: string, stored: string, group: string}
+     */
+    private static function apply_method_to_meta(array $meta, $method)
+    {
+        $gateway_prefix = class_exists('TGS_POS_Payment_Method') ? TGS_POS_Payment_Method::GATEWAY_PREFIX : 'ttck_up_';
+        $is_gateway = strpos($method, $gateway_prefix) === 0;
+        $gateway = ($is_gateway && class_exists('TTCK_API')) ? TTCK_API::get_bank($method) : null;
+
+        $stored = class_exists('TGS_POS_Payment_Method')
+            ? TGS_POS_Payment_Method::receipt_code($method)
+            : $method;
+        $label = $gateway
+            ? (string) $gateway['title']
+            : (class_exists('TGS_POS_Payment_Method') ? TGS_POS_Payment_Method::label($method) : strtoupper($method));
+        $group = class_exists('TGS_POS_Payment_Method')
+            ? TGS_POS_Payment_Method::group($method)
+            : 'cash';
+
+        $meta['receipt_method'] = $stored;
+        $meta['receipt_method_source'] = $method;
+        $meta['payment_method_label'] = $label;
+
+        /*
+         * Luồng cũ ghi khoá dưới tên `payment_method`. Còn sót lại thì mấy chỗ
+         * đọc `receipt_method ?? payment_method` vẫn ra đúng, nhưng để hai khoá
+         * lệch nhau trong cùng một phiếu là mời gọi nhầm lẫn về sau.
+         */
+        if (isset($meta['payment_method'])) {
+            $meta['payment_method'] = $stored;
+        }
+
+        if ($gateway) {
+            // Chọn đích danh cổng nào thì ghi rõ ngân hàng đó — đúng thông tin
+            // hiện trên bill lúc bán/thu thêm qua QR, không phải nhãn chung chung.
+            $meta['bank_id'] = (string) $gateway['bank_id'];
+            $meta['bank_name'] = (string) $gateway['name'];
+            $meta['bank_account_number'] = (string) $gateway['account_number'];
+            $meta['bank_account_name'] = (string) $gateway['account_name'];
+        } elseif ($group !== 'transfer') {
+            /*
+             * Đổi sang hình thức KHÔNG phải chuyển khoản thì xoá thông tin ngân
+             * hàng còn sót: bill in ra sẽ vẫn kèm "Ngân hàng / Số TK / Nội dung CK"
+             * của lần quét mã trước, đọc vào tưởng khách đã chuyển khoản.
+             */
+            foreach (['bank_id', 'bank_name', 'bank_account_number', 'bank_account_name', 'transfer_content'] as $bank_key) {
+                unset($meta[$bank_key]);
+            }
+        }
+
+        return ['meta' => $meta, 'label' => $label, 'stored' => $stored, 'group' => $group];
+    }
+
+    /** Mệnh giá voucher — khớp TGS_POS_Split_Payment SPLIT_VOUCHER_DENOMS. */
+    private static function voucher_denom($method)
+    {
+        $denoms = ['voucher_20k' => 20000, 'voucher_37k' => 37000];
+
+        return $denoms[strtolower(trim((string) $method))] ?? 0;
+    }
+
+    /**
      * AJAX: đổi hình thức của một phiếu thu.
      *
      * Trả về cả đơn cha để màn lịch sử tự tải lại — chỗ gọi không phải tự đoán.
@@ -211,52 +281,9 @@ class TGS_POS_Ajax_Receipt_Method
             ?? '');
         $old_label = (string) ($meta['payment_method_label'] ?? '');
 
-        // Đổi đích danh một cổng QR (ttck_up_<bank_id>) thì lấy nguyên thông tin
-        // ngân hàng của cổng đó — "đầy đủ thông tin" như lúc bán/thu thêm qua QR.
-        $gateway_prefix = class_exists('TGS_POS_Payment_Method') ? TGS_POS_Payment_Method::GATEWAY_PREFIX : 'ttck_up_';
-        $is_gateway = strpos($method, $gateway_prefix) === 0;
-        $gateway = ($is_gateway && class_exists('TTCK_API')) ? TTCK_API::get_bank($method) : null;
-
-        $stored = class_exists('TGS_POS_Payment_Method')
-            ? TGS_POS_Payment_Method::receipt_code($method)
-            : $method;
-        $label = $gateway
-            ? (string) $gateway['title']
-            : (class_exists('TGS_POS_Payment_Method') ? TGS_POS_Payment_Method::label($method) : strtoupper($method));
-        $group = class_exists('TGS_POS_Payment_Method')
-            ? TGS_POS_Payment_Method::group($method)
-            : 'cash';
-
-        $meta['receipt_method'] = $stored;
-        $meta['receipt_method_source'] = $method;
-        $meta['payment_method_label'] = $label;
-
-        /*
-         * Luồng cũ ghi khoá dưới tên `payment_method`. Còn sót lại thì mấy chỗ
-         * đọc `receipt_method ?? payment_method` vẫn ra đúng, nhưng để hai khoá
-         * lệch nhau trong cùng một phiếu là mời gọi nhầm lẫn về sau.
-         */
-        if (isset($meta['payment_method'])) {
-            $meta['payment_method'] = $stored;
-        }
-
-        if ($gateway) {
-            // Chọn đích danh cổng nào thì ghi rõ ngân hàng đó — đúng thông tin
-            // hiện trên bill lúc bán/thu thêm qua QR, không phải nhãn chung chung.
-            $meta['bank_id'] = (string) $gateway['bank_id'];
-            $meta['bank_name'] = (string) $gateway['name'];
-            $meta['bank_account_number'] = (string) $gateway['account_number'];
-            $meta['bank_account_name'] = (string) $gateway['account_name'];
-        } elseif ($group !== 'transfer') {
-            /*
-             * Đổi sang hình thức KHÔNG phải chuyển khoản thì xoá thông tin ngân
-             * hàng còn sót: bill in ra sẽ vẫn kèm "Ngân hàng / Số TK / Nội dung CK"
-             * của lần quét mã trước, đọc vào tưởng khách đã chuyển khoản.
-             */
-            foreach (['bank_id', 'bank_name', 'bank_account_number', 'bank_account_name', 'transfer_content'] as $bank_key) {
-                unset($meta[$bank_key]);
-            }
-        }
+        $applied = self::apply_method_to_meta($meta, $method);
+        $meta = $applied['meta'];
+        $label = $applied['label'];
 
         $user = wp_get_current_user();
         $log = isset($meta['method_edit_log']) && is_array($meta['method_edit_log'])
@@ -367,6 +394,312 @@ class TGS_POS_Ajax_Receipt_Method
             'order_id' => intval($receipt['local_ledger_parent_id'] ?? 0),
             'method' => $method,
             'method_label' => $label,
+        ]);
+    }
+
+    /**
+     * AJAX: TÁCH một phiếu thu thành nhiều hình thức ("Đa HTTT").
+     *
+     * Nhận `lines` = [{method, amount}, ...]. Tổng các dòng phải ĐÚNG BẰNG số
+     * tiền phiếu thu gốc — không tạo/mất tiền, chỉ chia lại theo hình thức để
+     * quỹ tiền mặt / doanh thu chuyển khoản / ô voucher tính đúng.
+     *
+     * Không ra QR động: dòng chuyển khoản cũng chỉ lưu khoá + nhãn, giống hệt
+     * "Sửa hình thức" một phiếu.
+     *
+     * Kết quả: phiếu thu gốc GIỮ LẠI mang dòng đầu; các dòng còn lại là phiếu
+     * thu type 7 mới, cùng phiếu bán cha, cùng trạng thái duyệt.
+     */
+    public static function split()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        global $wpdb;
+
+        $receipt_id = intval($_POST['receipt_id'] ?? 0);
+        $lines_raw = json_decode((string) wp_unslash($_POST['lines'] ?? ''), true);
+
+        if ($receipt_id <= 0) {
+            wp_send_json_error(['message' => 'Không xác định được phiếu thu cần tách.']);
+        }
+        if (!is_array($lines_raw) || count($lines_raw) < 2) {
+            wp_send_json_error(['message' => 'Đa HTTT cần ít nhất 2 hình thức. Nếu chỉ đổi 1 hình thức, dùng "Sửa hình thức".']);
+        }
+
+        // Chuẩn hoá + kiểm tra từng dòng
+        $lines = [];
+        $seen = [];
+        $sum = 0;
+        foreach ($lines_raw as $line) {
+            $m = strtolower(trim(sanitize_text_field((string) ($line['method'] ?? ''))));
+            $amount = (int) round((float) ($line['amount'] ?? 0));
+
+            if ($m === '' || $m === self::MULTI_KEY || !self::is_allowed($m)) {
+                wp_send_json_error(['message' => 'Hình thức "' . $m . '" không hợp lệ.']);
+            }
+            if (isset($seen[$m])) {
+                wp_send_json_error(['message' => 'Hình thức bị chọn trùng ở hai dòng.']);
+            }
+            if ($amount <= 0) {
+                wp_send_json_error(['message' => 'Mỗi hình thức phải có số tiền lớn hơn 0.']);
+            }
+            $denom = self::voucher_denom($m);
+            if ($denom > 0 && $amount % $denom !== 0) {
+                wp_send_json_error(['message' => 'Số tiền voucher phải là bội số của ' . number_format($denom, 0, ',', '.') . 'đ.']);
+            }
+
+            $seen[$m] = true;
+            $sum += $amount;
+            $lines[] = ['method' => $m, 'amount' => $amount];
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        $type_receipt = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+
+        $receipt = $wpdb->get_row($wpdb->prepare(
+            "SELECT r.*, m.local_ledger_meta_value
+             FROM {$ledger_table} r
+             LEFT JOIN {$meta_table} m ON m.local_ledger_meta_id = r.local_ledger_meta_id
+             WHERE r.local_ledger_id = %d
+               AND r.local_ledger_type = %d
+               AND (r.is_deleted = 0 OR r.is_deleted IS NULL)
+             LIMIT 1",
+            $receipt_id,
+            $type_receipt
+        ), ARRAY_A);
+
+        if (empty($receipt)) {
+            wp_send_json_error(['message' => 'Không tìm thấy phiếu thu này.']);
+        }
+
+        $original_amount = (int) round((float) ($receipt['local_ledger_total_amount'] ?? 0));
+        if ($original_amount <= 0) {
+            wp_send_json_error(['message' => 'Phiếu thu 0đ không tách được.']);
+        }
+        if ($sum !== $original_amount) {
+            wp_send_json_error(['message' => sprintf(
+                'Tổng các hình thức (%sđ) phải đúng bằng số tiền phiếu thu (%sđ).',
+                number_format($sum, 0, ',', '.'),
+                number_format($original_amount, 0, ',', '.')
+            )]);
+        }
+
+        $base_meta = json_decode((string) ($receipt['local_ledger_meta_value'] ?? ''), true);
+        $base_meta = is_array($base_meta) ? $base_meta : [];
+
+        $old_source = (string) ($base_meta['receipt_method_source']
+            ?? $base_meta['receipt_method']
+            ?? $base_meta['payment_method']
+            ?? '');
+        $old_label = (string) ($base_meta['payment_method_label'] ?? '');
+
+        $user = wp_get_current_user();
+        $user_name = $user ? ($user->display_name ?: $user->user_login) : '';
+        $now = current_time('mysql');
+        $order_id = intval($receipt['local_ledger_parent_id'] ?? 0);
+        $order_code = (string) $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_code FROM {$ledger_table} WHERE local_ledger_id = %d",
+            $order_id
+        ));
+
+        $split_group = 'split_' . $receipt_id . '_' . time();
+        $log_entry = function ($from, $from_label, $to_method, $to_label) use ($user_name, $now, $split_group) {
+            return [
+                'at' => $now,
+                'user_id' => get_current_user_id(),
+                'user' => $user_name,
+                'action' => 'split_multi',
+                'split_group' => $split_group,
+                'from' => $from,
+                'from_label' => $from_label,
+                'to' => $to_method,
+                'to_label' => $to_label,
+            ];
+        };
+
+        $wpdb->query('START TRANSACTION');
+
+        // ── Dòng 1: sửa thẳng phiếu thu gốc ──
+        $first = $lines[0];
+        $applied = self::apply_method_to_meta($base_meta, $first['method']);
+        $first_meta = $applied['meta'];
+        $first_label = $applied['label'];
+
+        $log = isset($first_meta['method_edit_log']) && is_array($first_meta['method_edit_log'])
+            ? $first_meta['method_edit_log']
+            : [];
+        $log[] = $log_entry($old_source, $old_label, $first['method'], $first_label);
+        $first_meta['method_edit_log'] = $log;
+        $first_meta['split_multi_group'] = $split_group;
+
+        $meta_id = intval($receipt['local_ledger_meta_id'] ?? 0);
+        $ok = true;
+
+        if ($meta_id > 0) {
+            $ok = $wpdb->update(
+                $meta_table,
+                ['local_ledger_meta_value' => wp_json_encode($first_meta, JSON_UNESCAPED_UNICODE), 'updated_at' => $now],
+                ['local_ledger_meta_id' => $meta_id]
+            ) !== false;
+        } else {
+            $ok = (bool) $wpdb->insert($meta_table, [
+                'local_ledger_meta_value' => wp_json_encode($first_meta, JSON_UNESCAPED_UNICODE),
+                'user_id' => get_current_user_id(),
+                'is_deleted' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            if ($ok) {
+                $meta_id = intval($wpdb->insert_id);
+                $ok = $wpdb->update(
+                    $ledger_table,
+                    ['local_ledger_meta_id' => $meta_id, 'updated_at' => $now],
+                    ['local_ledger_id' => $receipt_id]
+                ) !== false;
+            }
+        }
+
+        if ($ok) {
+            $ok = $wpdb->update(
+                $ledger_table,
+                ['local_ledger_total_amount' => $first['amount'], 'updated_at' => $now],
+                ['local_ledger_id' => $receipt_id]
+            ) !== false;
+        }
+
+        // ── Dòng 2..N: phiếu thu type 7 mới, cùng phiếu bán cha ──
+        $new_receipt_ids = [];
+        for ($i = 1; $i < count($lines) && $ok; $i++) {
+            $line = $lines[$i];
+
+            $line_meta = [
+                'sale_code' => (string) $order_code,
+                'created_via' => 'pos_split_multi',
+                'split_multi_group' => $split_group,
+                'split_multi_parent_receipt_id' => $receipt_id,
+            ];
+            if (!empty($base_meta['is_extra_payment'])) {
+                $line_meta['is_extra_payment'] = 1;
+            }
+            $line_applied = self::apply_method_to_meta($line_meta, $line['method']);
+            $line_meta = $line_applied['meta'];
+            $line_meta['method_edit_log'] = [
+                $log_entry($old_source, $old_label, $line['method'], $line_applied['label']),
+            ];
+
+            $meta_inserted = $wpdb->insert($meta_table, [
+                'local_ledger_meta_value' => wp_json_encode($line_meta, JSON_UNESCAPED_UNICODE),
+                'user_id' => get_current_user_id(),
+                'is_deleted' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            if (!$meta_inserted) {
+                $ok = false;
+                break;
+            }
+            $line_meta_id = intval($wpdb->insert_id);
+
+            $new_code = class_exists('TGS_POS_Order_Handler')
+                ? (string) TGS_POS_Order_Handler::generate_public_ticket_code('PT')
+                : 'PT' . strtoupper(wp_generate_password(6, false, false));
+
+            /*
+             * Đúng bộ cột với phiếu thu bổ sung ("thu thêm") — bộ tối thiểu này
+             * chạy được trên mọi site, kể cả site schema local_ledger còn thiếu
+             * cột local_ledger_source / local_ledger_software_source.
+             */
+            $line_inserted = $wpdb->insert($ledger_table, [
+                'local_ledger_code' => $new_code,
+                'local_ledger_title' => 'Phiếu thu ' . $new_code . ' (tách Đa HTTT từ ' . (string) $receipt['local_ledger_code'] . ')',
+                'local_ledger_type' => $type_receipt,
+                'local_ledger_note' => 'Tách Đa HTTT từ phiếu thu ' . (string) $receipt['local_ledger_code'],
+                'local_ledger_total_amount' => $line['amount'],
+                'local_ledger_item_id' => $receipt['local_ledger_item_id'] ?? null,
+                'local_ledger_person_id' => $receipt['local_ledger_person_id'] ?? null,
+                'local_ledger_parent_id' => $order_id,
+                'local_ledger_meta_id' => $line_meta_id,
+                'local_ledger_status' => $receipt['local_ledger_status'] ?? 4,
+                'local_ledger_approver_status' => $receipt['local_ledger_approver_status'] ?? 1,
+                'local_ledger_approver_id' => $receipt['local_ledger_approver_id'] ?? get_current_user_id(),
+                'user_id' => get_current_user_id(),
+                'is_deleted' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            if (!$line_inserted) {
+                $ok = false;
+                break;
+            }
+            $new_receipt_ids[] = intval($wpdb->insert_id);
+        }
+
+        if (!$ok) {
+            $wpdb->query('ROLLBACK');
+            wp_send_json_error(['message' => 'Không lưu được tách Đa HTTT — đã hoàn tác.']);
+        }
+
+        $wpdb->query('COMMIT');
+
+        if (class_exists('TGS_Audit_Log')) {
+            $shop_blog_id = get_current_blog_id();
+            $shop_code = (string) $wpdb->get_var($wpdb->prepare(
+                "SELECT tgs_site_code FROM {$wpdb->base_prefix}blogs WHERE blog_id = %d",
+                $shop_blog_id
+            ));
+            $summary_parts = [];
+            foreach ($lines as $ln) {
+                $summary_parts[] = (class_exists('TGS_POS_Payment_Method')
+                    ? TGS_POS_Payment_Method::label($ln['method'])
+                    : $ln['method']) . ' ' . number_format($ln['amount'], 0, ',', '.') . 'đ';
+            }
+
+            /*
+             * Dùng CHUNG channel/action với "Sửa hình thức" một phiếu
+             * (pos_order/receipt_method_changed) để đi đúng luật bắn Zalo mà
+             * shop đã bật sẵn — không phải khai thêm action mới ở panel Cấu
+             * hình nhật ký. action_label chỉ để hiển thị, luật Zalo tra theo
+             * action.
+             */
+            TGS_Audit_Log::record([
+                'channel'      => 'pos_order',
+                'action'       => 'receipt_method_changed',
+                'action_label' => 'Tách phiếu thu thành Đa HTTT',
+                'severity'     => 'sensitive',
+                'site'         => [
+                    'blog_id' => $shop_blog_id,
+                    'code'    => $shop_code,
+                    'name'    => get_bloginfo('name'),
+                ],
+                'target' => [
+                    'type' => 'phieu_thu',
+                    'id'   => $receipt_id,
+                    'code' => (string) $receipt['local_ledger_code'],
+                    'shop' => $shop_code,
+                ],
+                'summary' => sprintf(
+                    'Tách Đa HTTT phiếu %s (%sđ): %s',
+                    (string) $receipt['local_ledger_code'],
+                    number_format($original_amount, 0, ',', '.'),
+                    implode(' + ', $summary_parts)
+                ),
+                'changes' => [
+                    'payment_method' => [
+                        'before' => $old_label !== '' ? $old_label : $old_source,
+                        'after'  => implode(' + ', $summary_parts),
+                    ],
+                    'order_id' => $order_id,
+                    'new_receipt_ids' => $new_receipt_ids,
+                ],
+            ]);
+        }
+
+        wp_send_json_success([
+            'message' => 'Đã tách phiếu thu ' . (string) $receipt['local_ledger_code'] . ' thành ' . count($lines) . ' hình thức.',
+            'receipt_id' => $receipt_id,
+            'order_id' => $order_id,
+            'new_receipt_ids' => $new_receipt_ids,
         ]);
     }
 }

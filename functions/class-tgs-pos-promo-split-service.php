@@ -39,10 +39,23 @@ class TGS_POS_Promo_Split_Service
         return self::move($main_sale_ledger_id, $item_id, 'to_promo', $user_id);
     }
 
-    /** Đưa một dòng từ bill Z LÊN lại bill chính. */
+    /**
+     * ĐƯA DÒNG TỪ BILL Z LÊN LẠI BILL CHÍNH — ĐÃ KHOÁ Ở POS.
+     *
+     * Hàng nằm ở bill Z là hệ thống (mã Z, quà sữa <24m) HOẶC nhân viên CỐ Ý
+     * không đẩy lên hoá đơn thuế. Cho kéo ngược ngay tại quầy là mở đường lách:
+     * bán xong dúi quà xuống bill Z cho nhẹ thuế, tới màn gửi thuế lại kéo lên.
+     * Một chiều: bill chính → bill Z. Muốn khai lại một dòng thì KẾ TOÁN chỉnh
+     * sổ, không làm ở POS.
+     *
+     * Giữ hàm private move() nguyên vẹn để công cụ kế toán sau này dùng lại.
+     */
     public static function move_item_to_main($main_sale_ledger_id, $item_id, $user_id = 0)
     {
-        return self::move($main_sale_ledger_id, $item_id, 'to_main', $user_id);
+        return new WP_Error(
+            'promo_split_to_main_disabled',
+            'Dòng đã ở bill Z không tự đưa lại bill chính được. Muốn khai lên hoá đơn thuế, nhờ kế toán chỉnh sổ.'
+        );
     }
 
     /**
@@ -257,7 +270,7 @@ class TGS_POS_Promo_Split_Service
             return [];
         }
 
-        $promo_code = $main['code'] . self::promo_suffix();
+        $promo_code = self::promo_code_of($main['code']);
         $row_id = intval($wpdb->get_var($wpdb->prepare(
             "SELECT local_ledger_id FROM {$wpdb->prefix}local_ledger
               WHERE local_ledger_code = %s AND local_ledger_type = %d
@@ -294,7 +307,7 @@ class TGS_POS_Promo_Split_Service
 
         $ledger_table = $wpdb->prefix . 'local_ledger';
         $meta_table = $wpdb->prefix . 'local_ledger_meta';
-        $promo_code = $main['code'] . self::promo_suffix();
+        $promo_code = self::promo_code_of($main['code']);
         $now = current_time('mysql');
 
         /*
@@ -608,8 +621,20 @@ class TGS_POS_Promo_Split_Service
             : 'Z';
     }
 
+    /** Mã bill Z suy từ mã phiếu cha (dạng mới đổi mốc "AA"→"Z"; cũ nối "Z"). */
+    private static function promo_code_of($parent_code)
+    {
+        return class_exists('TGS_POS_Sale_Code')
+            ? TGS_POS_Sale_Code::to_split_code($parent_code)
+            : strtoupper(trim((string) $parent_code)) . self::promo_suffix();
+    }
+
     private static function code_is_promo($code)
     {
+        if (class_exists('TGS_POS_Sale_Code')) {
+            return TGS_POS_Sale_Code::code_ends_with_split_suffix($code);
+        }
+
         $code = strtoupper(trim((string) $code));
         $suffix = strtoupper(self::promo_suffix());
 

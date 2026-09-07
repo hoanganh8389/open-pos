@@ -378,16 +378,12 @@
     });
     if (config.orderDetails) {
         /*
-         * "Hoàn hàng (không đổi trả)" ẨN ở màn này (và mọi màn có bill) —
-         * xem pos-order-detail-modal.php: nút này đã `hidden` sẵn trong
-         * markup dùng chung, ở đây chỉ nói rõ lại cho khỏi hiểu nhầm là quên.
-         *
-         * "Hoàn hàng kết hợp đổi trả" thì NGƯỢC LẠI — vẫn hoạt động ở màn
-         * báo cáo này như màn Đơn hàng, không ẩn. Đừng set `hidden = true`
-         * cho nút offset ở đây; khối bên dưới tự unhide + nối sự kiện.
+         * Cả hai nút hoàn ("Hoàn hàng (không đổi trả)" và "Hoàn hàng kết hợp
+         * đổi trả") đều HIỆN & hoạt động ở màn báo cáo này, giống hệt màn Đơn
+         * hàng. Markup dùng chung không còn `hidden` cho nút "không đổi trả";
+         * trạng thái bật/tắt do updateOrderActions() lo (luật hạn hoàn CHUNG
+         * qua TGSReturnModal). Khối bên dưới tự unhide nút offset + nối sự kiện.
          */
-        var reportReturnButton = document.getElementById('detail-return-btn');
-        if (reportReturnButton) reportReturnButton.hidden = true;
 
         body.addEventListener('click', function (event) {
             var row = event.target.closest('tr[data-order-id]');
@@ -414,7 +410,7 @@
             });
         }
         document.getElementById('detail-note-btn').addEventListener('click', openOrderNote);
-        // Nút vẫn giữ code (ẩn ở markup) — xem chú thích reportReturnButton ở trên.
+        // "Hoàn hàng (không đổi trả)" — hiện & hoạt động ở màn này, xem chú thích trên.
         document.getElementById('detail-return-btn').addEventListener('click', function () {
             openReturnFromDetail();
         });

@@ -399,7 +399,9 @@ window.posPromotionMethods = {
 
     const cart = this.getCurrentTab()?.cart || [];
     return cart.reduce((total, item) => {
-      if (!item || typeof item !== "object" || item?.promotionGiftShadow) {
+      // Bỏ qua dòng quà (bóng khuyến mãi lẫn "quà tặng ngoài chờ duyệt") —
+      // chúng luôn 0đ, không phải phần mua hàng để tính bậc giá khuyến mãi.
+      if (!item || typeof item !== "object" || item?.promotionGiftShadow || item?.tgsPosGiftPending) {
         return total;
       }
 

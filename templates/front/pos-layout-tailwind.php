@@ -331,6 +331,27 @@ if (
     </script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-order.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <?php
+    /*
+     * Polling VietinBank API ngay sau khi QR hiện — class VTBPoller sinh ra tự
+     * động nếu tab "VietinBank API" trong plugin thanh-toan-chuyen-khoan đã cấu
+     * hình. Nạp SAU pos-payment/pos-order vì VTBPoller.start() được gọi từ
+     * pos-payment.startVtbPolling().
+     */
+    $vtb_nonce = wp_create_nonce('tgs_pos_vtb_check_payment');
+    ?>
+    <link rel="stylesheet"
+        href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-vietinbank-check.css'); ?>?ver=<?php echo (int) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-vietinbank-check.css'); ?>">
+    <script>
+        window.tgsVtbCheck = {
+            ajaxUrl: <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>,
+            nonce: <?php echo wp_json_encode($vtb_nonce); ?>
+        };
+    </script>
+    <script defer
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-vietinbank-check.js'); ?>?ver=<?php echo (int) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-vietinbank-check.js'); ?>">
+    </script>
+    <div class="tgs-pos-vtb-toast" role="status" aria-live="polite" style="display:none;"></div>
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-return-tax-preview.js'); ?>?ver=<?php echo filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-return-tax-preview.js'); ?>">
     </script>
@@ -7604,13 +7625,16 @@ if (
                     ?>
                 </div>
 
-                <!-- Sau khi đóng màn preview thuế, hệ thống tự in bill. Nút này
-                     là lối in tay dự phòng khi lần tự in chưa chạy được (vd popup
-                     bị chặn) nên ghi "In lại". -->
+                <!-- In hóa đơn là thao tác chính; ghi chú giữ kích thước nhỏ gọn. -->
                 <div class="flex w-full gap-2">
                     <button x-on:click="printReceipt()"
                         class="flex-1 min-w-0 py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl text-sm font-medium">
-                        In lại hóa đơn
+                        In hóa đơn
+                    </button>
+                    <!-- Đơn đã lưu xong; cho phép đóng bill và in lại sau từ màn Đơn hàng. -->
+                    <button type="button" x-on:click="closeReceiptModalAndMaybeCloseTab()"
+                        class="w-32 flex-none py-3 border border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400">
+                        Để in sau
                     </button>
                     <button type="button" x-on:click="openOrderNoteEditor()"
                         class="w-32 flex-none py-3 border border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400 flex items-center justify-center gap-2">
@@ -8388,22 +8412,15 @@ if (
                                     <div class="divide-y divide-gray-100">
                                         <template x-for="it in (viettelItemReview.promoBillItems || [])"
                                             :key="'promo_' + it.item_id">
-                                            <!-- Nền tím nhạt = hệ thống tự tách, khoá cứng.
-                                                 Nền trắng = nhân viên tự chuyển, đưa lại được. -->
+                                            <!-- MỘT CHIỀU: mọi dòng ở bill Z đều KHOÁ, không kéo lại
+                                                 bill chính ở đây. Bấm vào chỉ hiện lời nhắc nhờ kế toán. -->
                                             <button type="button" x-on:click="askMoveReviewLine(it, 'to_main')"
-                                                :title="reviewLineIsAutoSplit(it)
-                                                    ? getReviewLineLockNote(it)
-                                                    : 'Bấm để đưa dòng này trở lại bill chính'"
-                                                class="w-full text-left px-3 py-2 flex items-start gap-2"
-                                                :class="reviewLineIsAutoSplit(it)
-                                                    ? 'bg-purple-50 hover:bg-purple-100'
-                                                    : 'bg-white hover:bg-gray-50'">
+                                                :title="getReviewLineLockNote({ ...it, lockReason: it.lockReason || 'moved' })"
+                                                class="w-full text-left px-3 py-2 flex items-start gap-2 bg-purple-50 hover:bg-purple-100">
                                                 <span
                                                     class="flex-shrink-0 mt-0.5 text-base font-bold leading-none text-rose-500">✗</span>
-                                                <span x-show="reviewLineIsAutoSplit(it)"
+                                                <span
                                                     class="flex-shrink-0 mt-0.5 text-[11px] leading-none text-gray-400">🔒</span>
-                                                <span x-show="!reviewLineIsAutoSplit(it)"
-                                                    class="flex-shrink-0 mt-0.5 text-[11px] leading-none text-slate-400">↩</span>
                                                 <span class="min-w-0 flex-1">
                                                     <span class="block text-sm text-gray-800 truncate"
                                                         x-text="it.name || ('Item #' + it.item_id)"></span>
@@ -8412,7 +8429,7 @@ if (
                                                 </span>
                                                 <!-- Vì sao dòng này không lên thuế: nói bằng nhãn, đừng
                                                      bắt nhân viên đoán hay phải hover mới biết. -->
-                                                <span x-show="it.lockReason === 'under24'"
+                                                <span x-show="it.is_under24_promo_danger"
                                                     class="flex-shrink-0 text-[10px] font-bold text-rose-700 bg-rose-100 border border-rose-300 rounded px-1.5 py-0.5">QUÀ
                                                     SỮA &lt;24TH</span>
                                                 <span x-show="!it.lockReason"
@@ -8421,11 +8438,11 @@ if (
                                                 <!-- Chỉ cảnh báo khi phiếu này CÓ hàng thường mà mã Z
                                                      vẫn nằm lẫn vào. Đơn toàn mã Z là chuyện bình thường. -->
                                                 <span
-                                                    x-show="it.lockReason === 'z' && !it.from_split_ticket && getReviewTaxSendCount() > 0"
+                                                    x-show="it.lockReason === 'z' && !it.is_under24_promo_danger && !it.from_split_ticket && getReviewTaxSendCount() > 0"
                                                     class="flex-shrink-0 text-[10px] font-bold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5">CHƯA
                                                     TÁCH</span>
-                                                <!-- Nhân viên tự chuyển xuống: nói rõ là đưa lại được -->
-                                                <span x-show="!reviewLineIsAutoSplit(it)"
+                                                <!-- Nhân viên tự chuyển xuống — chỉ để biết dòng từ đâu ra -->
+                                                <span x-show="it.lockReason === 'moved'"
                                                     class="flex-shrink-0 text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-300 rounded px-1.5 py-0.5">NV
                                                     CHUYỂN</span>
                                             </button>
@@ -8434,9 +8451,9 @@ if (
                                     <p
                                         class="px-3 py-2 text-xs text-purple-700 bg-purple-50/60 border-t border-purple-200">
                                         Phiếu này vẫn in bill cho khách và vẫn nằm trong sổ, chỉ không kèm lên hoá đơn
-                                        thuế. Dòng <strong>nền tím</strong> là hàng mã Z hệ thống tự tách —
-                                        <strong>không đưa lại bill chính được</strong>. Dòng
-                                        <strong>NV CHUYỂN</strong> thì bấm vào là đưa lại được.
+                                        thuế. <strong>Không đưa dòng nào từ bill Z về bill chính ở đây được</strong> —
+                                        dù hệ thống tự tách hay <strong>NV CHUYỂN</strong>. Cần khai lại lên hoá đơn
+                                        thuế thì báo <strong>kế toán chỉnh sổ</strong>.
                                     </p>
                                 </div>
 

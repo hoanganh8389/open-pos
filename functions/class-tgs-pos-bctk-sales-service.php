@@ -274,9 +274,19 @@ final class TGS_POS_BCTK_Sales_Service
             : "'' AS httt";
         $product_join = $tables['local_product'] ? "LEFT JOIN {$tables['local_product']} pn ON pn.local_product_name_id = li.local_product_name_id" : '';
         $product_unit = $tables['local_product'] ? "COALESCE(pn.local_product_unit, '')" : "''";
+        /*
+         * NGÀY của dòng:
+         *   - Dòng BÁN (item_type 2): p = phiếu bán gốc → p.created_at.
+         *   - Dòng TRẢ (item_type 3): p = phiếu bán gốc (khác ngày!), l = phiếu
+         *     hoàn (type 11) tạo ĐÚNG lúc bấm hoàn → phải lấy l.created_at.
+         * Trước đây cả hai đều lấy p.created_at nên hàng bán ngày này, hoàn ngày
+         * khác thì report lọc/hiển thị theo ngày BÁN — lệch hẳn với sổ kho
+         * (cột "Nhập lại" đã tính theo li.created_at).
+         */
+        $ngay_expr = "CASE WHEN li.local_ledger_item_type = 3 THEN l.created_at ELSE p.created_at END";
         $sql = "SELECT p.local_ledger_id AS sale_ledger_id, li.local_ledger_item_type AS it,
                        li.local_product_sku AS sku, p.local_ledger_code AS pbh,
-                       p.created_at AS ngay, li.quantity AS qty, li.price AS gia,
+                       {$ngay_expr} AS ngay, li.quantity AS qty, li.price AS gia,
                        COALESCE(li.local_ledger_item_tax_percent, 0) AS thue_pct,
                        COALESCE(li.local_ledger_item_unit_ratio, 1) AS ratio,
                        COALESCE(li.local_ledger_item_discount_amount, 0) AS chiet_khau,
@@ -304,8 +314,8 @@ final class TGS_POS_BCTK_Sales_Service
                    AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
                    AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
                    AND (p.is_deleted = 0 OR p.is_deleted IS NULL)
-                   AND p.created_at BETWEEN %s AND %s
-                 ORDER BY p.created_at DESC, p.local_ledger_code";
+                   AND ({$ngay_expr}) BETWEEN %s AND %s
+                 ORDER BY ngay DESC, p.local_ledger_code";
         $rows = $wpdb->get_results($wpdb->prepare($sql, self::APPROVED, $from . ' 00:00:00', $to . ' 23:59:59'), ARRAY_A) ?: [];
         $skus = array_column($rows, 'sku');
         $info = self::product_info($skus);

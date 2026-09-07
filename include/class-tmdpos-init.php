@@ -130,6 +130,21 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-order.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-order.php';
             }
+            /*
+             * Polling VietinBank API ngay sau khi QR hiện — tự settle khi có
+             * GD VietinBank khớp bill_code + amount. Nạp SAU ajax-order vì
+             * class này gọi TTCK_Payments::settle() + TTCK_VietinBank_API.
+             */
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-vietinbank-check.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-vietinbank-check.php';
+            }
+            /*
+             * Tab Quản lý giao dịch thanh toán trong POS — — liệt kê GD VietinBank
+             * theo khoảng ngày + phân trang. Tái sử dụng TTCK_VietinBank_API.
+             */
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-vietinbank-transactions.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-vietinbank-transactions.php';
+            }
 
             /*
              * Quà tặng ngoài chờ kế toán duyệt — cổng option theo mã phiếu +
@@ -470,12 +485,39 @@ if (!class_exists('Tmdpos_Init')) {
             wp_enqueue_script('jquery');
 
             // Ẩn bizchat widget trên tất cả trang POS
-            $pos_pages = array('pos', 'pos-dashboard', 'pos-customers', 'pos-orders', 'pos-selling-policies',
-                              'pos-settings', 'pos-shop-theme', 'pos-viettel-tax', 'pos-transfer-request', 'pos-transfer-request-create',
-                              'pos-adjustment-export', 'pos-adjustment-export-create', 'pos-internal-transfers',
-                              'pos-money-transfer', 'pos-money-transfer-create',
-                              'pos-return-history', 'pos-stock-report', 'pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-stock-max-existing', 'pos-stock-max-new',
-                              'pos-expiring', 'pos-training', 'pos-activity-log', 'pos-customer-lookup');
+            $pos_pages = array(
+                'pos',
+                'pos-dashboard',
+                'pos-customers',
+                'pos-orders',
+                'pos-selling-policies',
+                'pos-settings',
+                'pos-shop-theme',
+                'pos-viettel-tax',
+                'pos-transfer-request',
+                'pos-transfer-request-create',
+                'pos-adjustment-export',
+                'pos-adjustment-export-create',
+                'pos-internal-transfers',
+                'pos-money-transfer',
+                'pos-money-transfer-create',
+                'pos-return-history',
+                'pos-stock-report',
+                'pos-stock-ledger',
+                'pos-cskh-log',
+                'pos-sales-report',
+                'pos-sales-summary',
+                'pos-category-sales-report',
+                'pos-daily-sales-report',
+                'pos-cash-fund',
+                'pos-stock-max-existing',
+                'pos-stock-max-new',
+                'pos-expiring',
+                'pos-training',
+                'pos-activity-log',
+                'pos-customer-lookup',
+                'pos-vietinbank-transactions',
+            );
 
             if (is_page($pos_pages)) {
                 wp_add_inline_style('wp-block-library', '
@@ -533,6 +575,10 @@ if (!class_exists('Tmdpos_Init')) {
             if (is_page('pos-daily-sales-report')) {
                 wp_enqueue_style('tmdpos-category-sales-report-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-category-sales-report.css', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-category-sales-report.css'));
                 wp_enqueue_script('tmdpos-daily-sales-report-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-daily-sales-report.js', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-daily-sales-report.js'), true);
+            }
+            if (is_page('pos-vietinbank-transactions')) {
+                wp_enqueue_style('tmdpos-vtb-transactions-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-vietinbank-transactions.css', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-vietinbank-transactions.css'));
+                wp_enqueue_script('tmdpos-vtb-transactions-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-vietinbank-transactions.js', array('jquery'), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-vietinbank-transactions.js'), true);
             }
         }
 
@@ -851,6 +897,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-shop-theme' => 'Pos Giao diện bán hàng',
                 // Tra khách xuyên shop — xem docs/lich-su-mua-hang-toan-he-thong.md
                 'pos-customer-lookup' => 'Pos Tra cứu lịch sử toàn quốc',
+                'pos-vietinbank-transactions' => 'Pos Quản lý giao dịch thanh toán',
             ) as $slug => $title) {
                 $page = self::tmdpos_find_page_by_slug($slug);
                 if (!$page) $page = self::tmdpos_find_page($title);
@@ -1187,7 +1234,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             if (!$is_pos_page) {
-                foreach (array('pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-customer-lookup') as $pos_report_slug) {
+                foreach (array('pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-customer-lookup', 'pos-vietinbank-transactions') as $pos_report_slug) {
                     $pos_report_page = self::tmdpos_find_page_by_slug($pos_report_slug);
                     if ($pos_report_page && (int) $pos_report_page->ID === (int) $current_page_id) {
                         $is_pos_page = true;
@@ -1330,6 +1377,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-cash-fund' => array('Pos Quản lý quỹ', 'pos-cash-fund.php'),
                 'pos-shop-theme' => array('Pos Giao diện bán hàng', 'pos-shop-theme.php'),
                 'pos-customer-lookup' => array('Pos Tra cứu lịch sử toàn quốc', 'pos-customer-lookup.php'),
+                'pos-vietinbank-transactions' => array('Pos Quản lý giao dịch thanh toán', 'pos-vietinbank-transactions.php'),
             ) as $slug => $report) {
                 $page = self::tmdpos_find_page_by_slug($slug);
                 if (!$page) $page = self::tmdpos_find_page($report[0]);

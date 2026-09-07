@@ -21,9 +21,13 @@ sửa gì cũng phải mò vào đúng cái phiếu đang đi thuế.
 Nay **tách hẳn thành hai phiếu bán độc lập**:
 
 ```
-26003B01K23      ← BILL CHÍNH: hàng khai thuế
-26003B01K23Z     ← BILL Z: hàng xử lý nội bộ, KHÔNG khai thuế
+2001AA000641     ← BILL CHÍNH: hàng khai thuế
+2001Z000641Z     ← BILL Z: hàng xử lý nội bộ, KHÔNG khai thuế
 ```
+
+(Dạng mã bán từ 09/2026 — xem `ma-phieu-ban-tuan-tu.md`. Bill Z đổi mốc `AA`→`Z`
+và nối `Z` ở cuối, dùng lại số của phiếu cha nên độ dài không đổi. Sổ còn hàng
+nghìn bill dạng cũ `26003B01K23` / `26003B01K23Z` vẫn đọc được như thường.)
 
 Bill Z là một phiếu bán đầy đủ (ledger + meta + items + phiếu xuất riêng, tự
 duyệt), `local_ledger_parent_id` trỏ về bill chính. Nhờ vậy hoàn hàng, tra cứu,
@@ -58,12 +62,23 @@ gửi thuế" chứ không báo lỗi.
 thứ gì**:
 
 ```
-$split      = split_products_by_promo_sku($products_data);   // theo SKU đuôi Z
-$should_split = có dòng Z  &&  tổng tiền nhóm Z == 0;
+$under24_ctx = under24_gift_context($products_data);          // đơn có sữa <24m?
+$split       = split_products_by_promo_sku($products_data, $under24_ctx);
+$should_split = có dòng nhóm Z/quà<24m  &&  tổng tiền nhóm đó == 0;
 ```
 
-- Có dòng Z **0đ** → tách, kể cả khi bill chính không còn dòng nào.
-- Dòng Z **có thu tiền** → KHÔNG tách (bất thường; phiếu thu đã dựng theo tổng
+Vào nhóm Z (bill Z) khi **một trong hai**:
+
+- **SKU đuôi Z** — luật cũ.
+- **Quà 0đ của sữa dưới 24 tháng** — đơn có hàng chính < 24m, hoặc chính món quà
+  là mã < 24m (trừ quà "chờ kế toán duyệt" suy theo mã của chính nó), hoặc client
+  đã gắn cờ `is_under24_promo_danger`. Xem `line_is_under24_danger_gift()`. Luật
+  thuế không cho khuyến mãi nhóm này nên quà phải nằm ở phiếu tách riêng — trước
+  đây để ở bill chính rồi "gạch ngang" ở màn gửi thuế, **nay tách thẳng sang
+  bill Z ngay lúc chốt đơn** (giống hệt mã Z).
+
+- Dòng **0đ** → tách, kể cả khi bill chính không còn dòng nào.
+- Dòng **có thu tiền** → KHÔNG tách (bất thường; phiếu thu đã dựng theo tổng
   đơn, tách tiền sang phiếu khác là lệch sổ). Dòng đó vẫn bị loại khỏi hoá đơn
   thuế bằng cờ như trước.
 
@@ -82,9 +97,21 @@ Bấm xác nhận là **backend chuyển thật** (AJAX), không phải đánh d
 Chuyển xong màn review tải lại từ DB, nên thứ nhân viên nhìn thấy luôn là thứ
 đang nằm trong sổ.
 
-Chiều ngược lại: bấm vào một dòng **nhân viên tự chuyển** ở bill Z → modal hỏi
-đưa lại lên bill chính. Dòng **hệ thống tự tách** (SKU đuôi Z) thì bị khoá, chỉ
-hiện lời giải thích — xem Luật 1.
+**MỘT CHIỀU: bill chính → bill Z.** Từ màn review KHÔNG kéo dòng nào từ bill Z
+về bill chính được nữa — dù hệ thống tự tách (mã Z, quà sữa <24m) hay nhân viên
+tự chuyển. Bấm vào dòng ở bill Z chỉ hiện lời nhắc *"nhờ kế toán chỉnh sổ"*.
+Chặn ở cả hai lớp:
+
+- Giao diện: `askMoveReviewLine(it, 'to_main')` luôn hiện toast rồi return
+  (`reviewLineCanReturnToMain()` trả `false`).
+- Backend: `TGS_POS_Promo_Split_Service::move_item_to_main()` trả `WP_Error`
+  ngay; AJAX `tgs_pos_move_line_to_main_bill` cũng chặn sớm.
+
+Lý do: hàng đã ở bill Z là CỐ Ý để ngoài hoá đơn thuế. Cho kéo ngược ngay tại
+quầy là mở đường lách (bán xong dúi quà xuống bill Z cho nhẹ thuế, tới màn gửi
+thuế lại kéo lên). Muốn khai lại một dòng thì kế toán chỉnh sổ.
+
+`private move()` với nhánh `to_main` GIỮ NGUYÊN để công cụ kế toán sau này dùng.
 
 Bill Z chưa tồn tại (đơn không có mã Z nào) mà nhân viên bấm chuyển: hệ thống
 **tạo bill Z ngay lúc đó**, mã = mã bill chính + `Z`, chép đủ nguồn bán và meta
@@ -102,11 +129,12 @@ rắc rối hơn thứ nó giải quyết. Một phiếu 0 dòng nằm trong s�
 
 | Nguồn | Dấu hiệu | Kéo lại bill chính |
 |---|---|---|
-| Hệ thống tự tách | SKU đuôi `Z` | **KHÔNG** — khoá cứng, cả ở giao diện lẫn backend |
-| Nhân viên chuyển tay | SKU thường, dòng 0đ | Được |
+| Hệ thống tự tách | SKU đuôi `Z`, hoặc quà sữa <24m (`is_under24_promo_danger`) | **KHÔNG** — khoá cứng, cả ở giao diện lẫn backend |
+| Nhân viên chuyển tay | SKU thường, dòng 0đ (nhãn `NV CHUYỂN`) | **KHÔNG** (từ 09/2026) — nhờ kế toán chỉnh sổ |
 
-Giao diện tô màu nhạt khác nhau cho hai nhóm, và bấm vào nhóm khoá thì hiện câu
-giải thích chứ không im lặng.
+Cả hai nhóm đều khoá, bấm vào thì hiện câu giải thích chứ không im lặng. Nhãn
+`NV CHUYỂN` giờ chỉ để nhân viên biết dòng đó từ đâu ra, không còn nghĩa "bấm
+là đưa lại được".
 
 ---
 
@@ -133,8 +161,8 @@ Tồn kho cũng không đổi: hàng vẫn xuất, chỉ là xuất theo phiếu
 
 | Tình huống | Chặn ở |
 |---|---|
-| Dòng có tiền | JS khoá nút + service trả lỗi |
-| SKU đuôi Z đòi lên bill chính | JS khoá nút + service trả lỗi |
+| Dòng có tiền → bill Z | JS khoá nút + service trả lỗi |
+| BẤT KỲ dòng bill Z → bill chính | JS toast + AJAX chặn sớm + `move_item_to_main()` trả `WP_Error` |
 | Đơn đã phát hành hoá đơn rồi | Service trả lỗi (sửa dòng sau khi phát hành là lệch hoá đơn) |
 | Dòng không thuộc phiếu đang thao tác | Service trả lỗi |
 
@@ -161,7 +189,7 @@ luôn khớp số dòng bên dưới):
 
 | Loại | Vì sao không hiện |
 |---|---|
-| Bill Z (con của một phiếu bán, mã = mã cha + `Z`) | không bao giờ gửi thuế |
+| Bill Z (con của một phiếu bán, mã kết thúc bằng `Z`) | không bao giờ gửi thuế |
 | Đơn toàn mã Z không có phiếu cha (dữ liệu đời trước) | như trên |
 | Bill chính **0 dòng** | chuyển hết xuống bill Z rồi, bấm gửi cũng chỉ nhận "không có dòng nào phải gửi" |
 | Phiếu điều chỉnh trạng thái `skipped` | hoàn hàng của bill Z, hoặc phần hàng trả vốn không nằm trên hoá đơn nào |
@@ -180,9 +208,11 @@ Bill Z không bao giờ đi thuế, nên trả hàng của nó cũng chẳng có
 đóng luôn hàng chờ ở trạng thái **`skipped`** — màn *Gửi thuế* xếp vào nhóm
 "Không cần gửi", không phải "Chờ kế toán".
 
-Nhận diện bằng QUAN HỆ CHA–CON chứ không chỉ nhìn chữ Z cuối mã: mã phiếu đời cũ
-sinh ngẫu nhiên nên tự nó có thể kết thúc bằng Z (`HD113_QFXFZ` — có thật) mà
-vẫn là đơn bán bình thường, hoàn hàng vẫn phải điều chỉnh thuế như thường.
+Nhận diện = **có `local_ledger_parent_id` + mã kết thúc bằng `Z`**, chứ không so
+`mã_con === mã_cha . "Z"`: bill Z dạng mới `2001Z000641Z` KHÁC `2001AA000641` +
+`"Z"`. Và mã phiếu đời cũ sinh ngẫu nhiên có thể tự kết thúc bằng Z
+(`HD113_QFXFZ` — có thật) mà vẫn là đơn bán bình thường — chúng không có phiếu
+cha nên vẫn bị loại đúng.
 
 Hoàn hàng của **bill chính** thì giữ nguyên luồng cũ: có hoá đơn gốc thì lập
 điều chỉnh giảm, chưa có thì chờ kế toán.
@@ -199,4 +229,4 @@ Hoàn hàng của **bill chính** thì giữ nguyên luồng cũ: có hoá đơn
 | Màn review (giao diện) | `templates/front/pos-viettel-tax.php` |
 | Màn review (logic) | `assets/js/pos-viettel-tax.js` |
 | Đọc dữ liệu review, dựng hoá đơn | `tgs-viettel-invoice/tgs-viettel-invoice.php`, `includes/class-tgs-viettel-invoice-flow-service.php` |
-| Quy luật đặt mã phiếu (đuôi Z) | `includes/class-tgs-pos-sale-code.php` |
+| Quy luật đặt mã phiếu bán + bill Z (`to_split_code`) | `includes/class-tgs-pos-sale-code.php`, `docs/ma-phieu-ban-tuan-tu.md` |

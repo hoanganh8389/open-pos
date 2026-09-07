@@ -94,6 +94,7 @@ class TGS_POS_Ajax_Order
         add_action('wp_ajax_tgs_pos_get_order_payments', [__CLASS__, 'get_order_payments']);
         add_action('wp_ajax_tgs_pos_create_order_payment_qr', [__CLASS__, 'create_order_payment_qr']);
         add_action('wp_ajax_tgs_pos_add_order_payment', [__CLASS__, 'add_order_payment']);
+        add_action('wp_ajax_tgs_pos_add_order_payment_multi', [__CLASS__, 'add_order_payment_multi']);
 
         // Danh sách đơn POS gần đây
         add_action('wp_ajax_tgs_pos_list_orders', [__CLASS__, 'list_orders']);
@@ -456,9 +457,19 @@ class TGS_POS_Ajax_Order
                 'qr_url' => $payment['qr_url'],
                 'qr_type' => $payment['qr_type'],
                 'gateway_info' => $payment['gateway_info'],
-                'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0),
-                'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0),
+                'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0) ?: (time() + 300),
+                'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0) ?: time(),
             ];
+
+            // [TGS-VTB-SAVE] DEBUG: xác định nguyên nhân expires_ts=0 nếu có
+            error_log(sprintf(
+                '[TGS-VTB-SAVE] payment_id=%d expires_at="%s" expires_at_ts=%d server_now_ts=%d qr_expires_at_ts=%d',
+                $wc_order_id,
+                (string) ($payment['expires_at'] ?? ''),
+                (int) ($payment['expires_at_ts'] ?? 0),
+                (int) ($payment['server_now_ts'] ?? 0),
+                (int) ($qr_data['qr_expires_at_ts'] ?? 0)
+            ));
         }
 
         // Đóng gói toàn bộ ngữ cảnh để có thể commit ngay (cash/transfer/manual)
@@ -508,18 +519,19 @@ class TGS_POS_Ajax_Order
 
         if ($should_defer_sale_commit) {
             TTCK_API::set_payload($wc_order_id, $sale_args, 'pending');
-            $next_sale_code = self::issue_reserved_sale_code();
+            $next_sale_code = self::peek_next_sale_code();
 
             wp_send_json_success([
                 'order_id' => 0,
                 'sale_code' => $sale_code,
+                'code_reassigned' => self::$sale_code_reassigned_from,
                 'next_sale_code' => $next_sale_code,
                 'wc_order_id' => $wc_order_id,
                 'qr_url' => isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '',
                 'qr_type' => isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '',
                 'gateway_info' => isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [],
-                'qr_expires_at_ts' => isset($qr_data['qr_expires_at_ts']) ? $qr_data['qr_expires_at_ts'] : 0,
-                'qr_server_now_ts' => isset($qr_data['qr_server_now_ts']) ? $qr_data['qr_server_now_ts'] : 0,
+                'qr_expires_at_ts' => isset($qr_data['qr_expires_at_ts']) ? $qr_data['qr_expires_at_ts'] : (time() + 300),
+                'qr_server_now_ts' => isset($qr_data['qr_server_now_ts']) ? $qr_data['qr_server_now_ts'] : time(),
                 'requires_qr_payment' => true,
                 'payment_method' => $payment_plan['payment_method'],
                 'payment_method_label' => $payment_plan['payment_method_label'],
@@ -539,7 +551,10 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => $commit_result->get_error_message()]);
         }
 
-        $commit_result['next_sale_code'] = self::issue_reserved_sale_code();
+        $commit_result['next_sale_code'] = self::peek_next_sale_code();
+        if (empty($commit_result['code_reassigned'])) {
+            $commit_result['code_reassigned'] = self::$sale_code_reassigned_from;
+        }
 
         /*
          * ─── TRẢ LUÔN ẢNH CHỤP THANH TOÁN CHO BILL VỪA BÁN ──────────────────
@@ -564,8 +579,8 @@ class TGS_POS_Ajax_Order
             $commit_result['qr_url'] = isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '';
             $commit_result['qr_type'] = isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '';
             $commit_result['gateway_info'] = isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [];
-            $commit_result['qr_expires_at_ts'] = isset($qr_data['qr_expires_at_ts']) ? $qr_data['qr_expires_at_ts'] : 0;
-            $commit_result['qr_server_now_ts'] = isset($qr_data['qr_server_now_ts']) ? $qr_data['qr_server_now_ts'] : 0;
+            $commit_result['qr_expires_at_ts'] = isset($qr_data['qr_expires_at_ts']) ? $qr_data['qr_expires_at_ts'] : (time() + 300);
+            $commit_result['qr_server_now_ts'] = isset($qr_data['qr_server_now_ts']) ? $qr_data['qr_server_now_ts'] : time();
             $commit_result['requires_qr_payment'] = true;
             $commit_result['payment_method'] = $payment_plan['payment_method'];
             $commit_result['payment_method_label'] = $payment_plan['payment_method_label'];
@@ -580,7 +595,15 @@ class TGS_POS_Ajax_Order
     {
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
-        $sale_code = self::issue_reserved_sale_code();
+        /*
+         * PEEK: trả số kế tiếp từ DB mà KHÔNG tăng bộ đếm — nhiều tab bán hàng
+         * cùng thấy một số. Mã chỉ thật sự bị chốt (và chống trùng) lúc bấm
+         * Thanh toán, xem claim_or_issue_sale_code().
+         */
+        $sale_code = class_exists('TGS_POS_Sale_Code')
+            ? TGS_POS_Sale_Code::peek()
+            : self::issue_reserved_sale_code();
+
         if ($sale_code === '') {
             wp_send_json_error(['message' => 'Khong the cap ma hoa don moi']);
         }
@@ -592,6 +615,16 @@ class TGS_POS_Ajax_Order
 
     public static function reserve_prefetched_sale_codes($count = 1)
     {
+        /*
+         * Không còn "đặt trước" nhiều mã khác nhau: chỉ bơm MỘT mã peek() lặp
+         * lại (giữ cấu trúc mảng để JS không phải sửa). Các tab dùng chung số;
+         * chống trùng dồn về lúc thanh toán.
+         */
+        if (class_exists('TGS_POS_Sale_Code')) {
+            $peek = TGS_POS_Sale_Code::peek();
+            return $peek === '' ? [] : [$peek];
+        }
+
         $count = max(1, min(20, intval($count)));
         $codes = [];
 
@@ -681,6 +714,15 @@ class TGS_POS_Ajax_Order
                     foreach ($products_data as $existing_index => $existing_product) {
                         $existing_product_id = intval($existing_product['tgs_product_id'] ?? $existing_product['product_id'] ?? 0);
                         $existing_is_gift = !empty($existing_product['is_gift']);
+                        /*
+                         * "Quà tặng ngoài — chờ kế toán duyệt" (is_manual_gift_pending)
+                         * là DÒNG RIÊNG do nhân viên tự thêm, KHÔNG phải bản sao
+                         * của quà khuyến mãi. Nó có thể trùng mã hàng với quà KM
+                         * (mã đuôi Z) — trước đây vòng lặp này bắt trúng nó rồi
+                         * `continue`, làm MẤT hẳn dòng quà khuyến mãi khi lưu đơn
+                         * (bill Z chỉ còn 1 dòng). Bỏ qua dòng pending khi dò
+                         * trùng để hai dòng cùng tồn tại.
+                         */
                         $existing_promotion_id = sanitize_text_field((string) ($existing_product['promotion_id'] ?? ''));
                         $existing_scope = strtolower((string) ($existing_product['gift_scope'] ?? '')) === 'line'
                             ? 'line'
@@ -689,6 +731,8 @@ class TGS_POS_Ajax_Order
                         $can_dedupe_gift = $gift_scope === 'order' || $gift_parent_cart_key !== '';
                         if ($can_dedupe_gift
                             && $existing_is_gift
+                           
+                            && empty($existing_product['is_manual_gift_pending'])
                             && $existing_product_id === $gift_product_id
                             && $existing_promotion_id === $gift_promotion_id
                             && $existing_scope === $gift_scope
@@ -781,6 +825,10 @@ class TGS_POS_Ajax_Order
         return [
             'order_id' => $result['order_id'],
             'sale_code' => $result['sale_code'],
+            // Mã khách gửi lên bị trùng nên hệ thống đã đổi — JS báo nhân viên.
+            // Ưu tiên mã bị đổi ở bước tạo phiếu (create_order), rồi tới bước
+            // chốt mã (claim_or_issue_sale_code).
+            'code_reassigned' => $result['code_reassigned'] ?? self::$sale_code_reassigned_from,
             'promo_split' => $promo_split,
             'has_promo_split' => $promo_split ? 1 : 0,
             // Trả về để màn hình hóa đơn biết đơn đã có ghi chú hay chưa —
@@ -1115,13 +1163,16 @@ class TGS_POS_Ajax_Order
         return strpos((string) $method, 'ttck_up_') === 0;
     }
 
+    /** Cờ đánh dấu mã khách gửi lên đã bị đổi (trùng) khi chốt đơn. */
+    private static $sale_code_reassigned_from = null;
+
     /**
-     * Generate sale code (HD{blog_id}_{random})
+     * Generate sale code — dạng tuần tự {mã shop}AA{số} (xem TGS_POS_Sale_Code).
      */
     private static function generate_sale_code()
     {
         /*
-         * Dạng mới, tối đa 12 ký tự: {mã shop}{chữ}{số} — 26003B00123.
+         * Dạng đang dùng, tối đa 12 ký tự: {mã shop}AA{số tuần tự} — 2001AA000641.
          * Xem TGS_POS_Sale_Code để biết quy luật và cách chống trùng.
          */
         if (class_exists('TGS_POS_Sale_Code')) {
@@ -1279,6 +1330,29 @@ class TGS_POS_Ajax_Order
             && intval($reservation['user_id'] ?? 0) === get_current_user_id();
     }
 
+    /**
+     * Số phiếu bán kế tiếp để HIỂN THỊ (không tăng bộ đếm). Rơi về
+     * issue_reserved_sale_code() nếu lớp cấp mã chưa nạp.
+     */
+    private static function peek_next_sale_code()
+    {
+        if (class_exists('TGS_POS_Sale_Code')) {
+            $peek = TGS_POS_Sale_Code::peek();
+            if ($peek !== '') {
+                return $peek;
+            }
+        }
+
+        return self::issue_reserved_sale_code();
+    }
+
+    /**
+     * Cấp một mã phiếu bán MỚI, đã tăng bộ đếm nguyên tử + kiểm tra sổ.
+     *
+     * TGS_POS_Sale_Code::generate() đã lo compare-and-swap và dò trùng trong
+     * local_ledger, nên ở đây chỉ cần đặt trước (transient) làm lớp mềm chống
+     * hai nhân viên bấm cùng lúc trong khoảng vài giây.
+     */
     private static function issue_reserved_sale_code()
     {
         $attempts = 0;
@@ -1286,14 +1360,10 @@ class TGS_POS_Ajax_Order
         while ($attempts < 20) {
             $attempts++;
             $sale_code = strtoupper(trim((string) self::generate_sale_code()));
-            if (!self::is_valid_sale_code($sale_code)) {
+            if ($sale_code === '' || !self::is_valid_sale_code($sale_code)) {
                 continue;
             }
-            /*
-             * Bỏ luôn mã trùng quy ước phiếu tách. Bộ ký tự ở trên đã không còn
-             * chữ Z, nhưng mã còn có thể do tgs_shop_management cấp — chặn ở
-             * đây thì đổi bên nào cũng không lọt.
-             */
+            // Mã phiếu bán dạng mới không bao giờ đuôi Z; guard cho chắc.
             if (self::sale_code_looks_like_promo_split($sale_code)) {
                 continue;
             }
@@ -1311,19 +1381,45 @@ class TGS_POS_Ajax_Order
         return '';
     }
 
+    /**
+     * Chốt mã phiếu bán lúc THANH TOÁN.
+     *
+     * Nhiều tab POS cùng hiển thị một số (peek). Tab nào bấm thanh toán trước
+     * thì "nhận" số đó nếu nó CHƯA có trong sổ; tab sau thấy số đã bị dùng →
+     * tự nhảy sang số kế tiếp và ghi cờ $sale_code_reassigned_from để JS báo
+     * cho nhân viên.
+     */
     private static function claim_or_issue_sale_code($requested_sale_code = '')
     {
+        self::$sale_code_reassigned_from = null;
         $requested_sale_code = strtoupper(trim((string) $requested_sale_code));
 
         if (
-            self::is_valid_sale_code($requested_sale_code)
-            && self::is_sale_code_reserved_for_current_user($requested_sale_code)
+            $requested_sale_code !== ''
+            && self::is_valid_sale_code($requested_sale_code)
+            && !self::sale_code_looks_like_promo_split($requested_sale_code)
             && !self::is_sale_code_already_used($requested_sale_code)
         ) {
             return $requested_sale_code;
         }
 
-        return self::issue_reserved_sale_code();
+        $fresh = self::issue_reserved_sale_code();
+
+        if (
+            $fresh !== ''
+            && $requested_sale_code !== ''
+            && $fresh !== $requested_sale_code
+        ) {
+            self::$sale_code_reassigned_from = $requested_sale_code;
+        }
+
+        return $fresh;
+    }
+
+    /** Mã khách gửi lên có bị đổi ở lần chốt gần nhất không (để trả về JS). */
+    public static function last_reassigned_sale_code_from()
+    {
+        return self::$sale_code_reassigned_from;
     }
 
     /**
@@ -2347,7 +2443,7 @@ class TGS_POS_Ajax_Order
         }
 
         $payment = TTCK_API::find_payment_by_source('pos', $checkout_token);
-        if (!$payment) {
+        if (!$payment || ($payment['status'] ?? '') !== 'pending' || !empty($payment['is_expired'])) {
             return [];
         }
 
@@ -2413,7 +2509,7 @@ class TGS_POS_Ajax_Order
         }
 
         $payment = TTCK_API::find_payment_by_source('pos', $checkout_token);
-        if (!$payment) {
+        if (!$payment || ($payment['status'] ?? '') !== 'pending' || !empty($payment['is_expired'])) {
             return [];
         }
 
@@ -2437,6 +2533,8 @@ class TGS_POS_Ajax_Order
             'qr_url' => isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '',
             'qr_type' => isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '',
             'gateway_info' => isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [],
+            'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0),
+            'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0) ?: time(),
             'requires_qr_payment' => true,
             'payment_method' => sanitize_text_field((string) ($payment_plan['payment_method'] ?? 'cash')),
             'payment_method_label' => sanitize_text_field((string) ($payment_plan['payment_method_label'] ?? self::get_payment_method_label('cash'))),
@@ -5419,8 +5517,8 @@ class TGS_POS_Ajax_Order
             'qr_url' => esc_url_raw($payment['qr_url'] ?? ''),
             'qr_type' => sanitize_text_field($payment['qr_type'] ?? ''),
             'gateway_info' => is_array($payment['gateway_info'] ?? null) ? $payment['gateway_info'] : [],
-            'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0),
-            'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0),
+            'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0) ?: (time() + 300),
+            'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0) ?: time(),
         ]);
     }
 
@@ -5684,6 +5782,305 @@ class TGS_POS_Ajax_Order
                 $current['sale_code']
             ),
             'receipt_id' => $receipt_id,
+            'payments' => self::collect_order_payments($order_id),
+        ]);
+    }
+
+    /**
+     * AJAX: thu thêm phần còn thiếu bằng NHIỀU hình thức cùng lúc ("Đa HTTT").
+     *
+     * Khác add_order_payment() ở chỗ tạo NHIỀU phiếu thu type 7 một lần — mỗi
+     * hình thức một phiếu — tổng đúng bằng số tiền thu thêm.
+     *
+     * Nhận `lines` = [{method, amount}, …] (≥ 2 dòng). Guard công nợ y như
+     * add_order_payment(): tổng các dòng phải > 0, không vượt phần còn thiếu,
+     * voucher mệnh giá cố định phải là bội số.
+     *
+     * DÒNG "Chuyển khoản" (bank_transfer): tiền thật của khách đang vào — nên
+     * VẪN đi qua QR động như thu thêm một hình thức. Client tạo QR trước
+     * (tgs_pos_create_order_payment_qr, số tiền = ĐÚNG dòng CK), khách quét xong
+     * mới gọi hàm này kèm `payment_request_id` + `request_key`; ở đây xác minh QR
+     * khớp đơn + đúng số tiền dòng CK rồi mới chốt (mark_paid_manually +
+     * mark_payload_committed cho phiếu thu của dòng CK). Các dòng khác (tiền mặt,
+     * thẻ, voucher) ghi thẳng.
+     */
+    public static function add_order_payment_multi()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        global $wpdb;
+
+        $order_id = intval($_POST['order_id'] ?? 0);
+        $note = sanitize_textarea_field($_POST['note'] ?? '');
+        $lines_raw = json_decode((string) wp_unslash($_POST['lines'] ?? ''), true);
+        $payment_request_id = intval($_POST['payment_request_id'] ?? 0);
+        $request_key = sanitize_key(wp_unslash($_POST['request_key'] ?? ''));
+
+        if (!is_array($lines_raw) || count($lines_raw) < 2) {
+            wp_send_json_error(['message' => 'Đa HTTT cần ít nhất 2 hình thức.']);
+        }
+
+        /*
+         * Cùng danh mục với Thu thêm một hình thức, TRỪ các cổng QR đích danh
+         * (ttck_up_*): panel Đa HTTT chỉ có "Chuyển khoản" chung — QR của nó dùng
+         * cổng mặc định, giống thu thêm một hình thức khi chọn "Chuyển khoản".
+         */
+        $voucher_keys = class_exists('TGS_POS_Payment_Method')
+            ? TGS_POS_Payment_Method::keys_in_group(TGS_POS_Payment_Method::GROUP_VOUCHER)
+            : ['voucher'];
+        $allowed_methods = array_merge(['cash', 'bank_transfer', 'card'], $voucher_keys);
+
+        $lines = [];
+        $seen = [];
+        $sum = 0;
+        $transfer_amount = 0;
+        foreach ($lines_raw as $line) {
+            $m = strtolower(trim(sanitize_text_field((string) ($line['method'] ?? ''))));
+            $amt = (int) round((float) ($line['amount'] ?? 0));
+
+            if ($m === '' || !in_array($m, $allowed_methods, true)) {
+                wp_send_json_error(['message' => 'Hình thức "' . $m . '" không hợp lệ cho Đa HTTT.']);
+            }
+            if (isset($seen[$m])) {
+                wp_send_json_error(['message' => 'Hình thức bị chọn trùng ở hai dòng.']);
+            }
+            if ($amt <= 0) {
+                wp_send_json_error(['message' => 'Mỗi hình thức phải có số tiền lớn hơn 0.']);
+            }
+            if (class_exists('TGS_POS_Payment_Method')) {
+                $denom = TGS_POS_Payment_Method::voucher_denom($m);
+                if ($denom > 0 && $amt % $denom !== 0) {
+                    wp_send_json_error([
+                        'message' => sprintf(
+                            '%s phải là bội số của %sđ.',
+                            self::get_payment_method_label($m),
+                            number_format($denom, 0, ',', '.')
+                        ),
+                    ]);
+                }
+            }
+
+            if ($m === 'bank_transfer') {
+                $transfer_amount = $amt;
+            }
+
+            $seen[$m] = true;
+            $sum += $amt;
+            $lines[] = ['method' => $m, 'amount' => $amt];
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        $type_receipt = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+
+        /*
+         * Xác nhận QR lặp lại (khách bấm "Đã thanh toán" hai lần) → trả kết quả
+         * cũ, KHÔNG tạo thêm cả cụm phiếu. Nhận diện bằng extra_multi_group đã
+         * gắn payment_request_id.
+         */
+        if ($payment_request_id > 0) {
+            $done = $wpdb->get_var($wpdb->prepare(
+                "SELECT 1 FROM {$ledger_table} r
+                 LEFT JOIN {$meta_table} m ON m.local_ledger_meta_id = r.local_ledger_meta_id
+                 WHERE r.local_ledger_parent_id = %d AND r.local_ledger_type = %d
+                   AND (r.is_deleted = 0 OR r.is_deleted IS NULL)
+                   AND m.local_ledger_meta_value LIKE %s
+                 LIMIT 1",
+                $order_id,
+                $type_receipt,
+                '%"payment_request_id":' . $payment_request_id . '%'
+            ));
+            if ($done) {
+                wp_send_json_success([
+                    'message' => 'Khoản thu thêm Đa HTTT này đã được ghi nhận trước đó.',
+                    'payments' => self::collect_order_payments($order_id),
+                ]);
+            }
+        }
+
+        $current = self::collect_order_payments($order_id);
+        if ($current === null) {
+            wp_send_json_error(['message' => 'Không tìm thấy đơn hàng.']);
+        }
+
+        $debt = (int) round((float) $current['debt_total']);
+        if ($debt <= 0) {
+            wp_send_json_error([
+                'message' => 'Đơn ' . $current['sale_code'] . ' đã thu đủ, không cần thu thêm.',
+                'payments' => $current,
+            ]);
+        }
+        if ($sum - $debt >= 1) {
+            wp_send_json_error([
+                'message' => sprintf(
+                    'Đơn chỉ còn thiếu %sđ, không thu quá số này.',
+                    number_format($debt, 0, ',', '.')
+                ),
+                'payments' => $current,
+            ]);
+        }
+
+        /*
+         * ─── XÁC MINH QR CHO DÒNG CHUYỂN KHOẢN ───────────────────────────────
+         * Có dòng CK thì bắt buộc phải kèm QR đã tạo trước + đã khách quét, số
+         * tiền QR khớp ĐÚNG dòng CK (không phải tổng thu thêm).
+         */
+        $qr_payment = null;
+        $qr_gateway_info = [];
+        if ($transfer_amount > 0) {
+            if ($payment_request_id <= 0 || $request_key === '' || !class_exists('TTCK_API')) {
+                wp_send_json_error(['message' => 'Chưa có yêu cầu QR hợp lệ cho dòng chuyển khoản.']);
+            }
+
+            $qr_payment = TTCK_API::get_payment($payment_request_id);
+            $qr_payload = TTCK_API::get_payload($payment_request_id);
+            if (
+                !$qr_payment
+                || !is_array($qr_payload)
+                || (string) ($qr_payment['source'] ?? '') !== 'pos_extra_payment'
+                || intval($qr_payload['order_id'] ?? 0) !== $order_id
+                || abs(floatval($qr_payment['amount'] ?? 0) - $transfer_amount) >= 1
+                || (string) ($qr_payload['request_key'] ?? '') !== $request_key
+            ) {
+                wp_send_json_error(['message' => 'QR không khớp hóa đơn hoặc số tiền dòng chuyển khoản. Vui lòng tạo lại QR.']);
+            }
+            if (
+                empty($qr_payment['is_paid'])
+                && (!empty($qr_payment['is_expired'])
+                    || in_array((string) ($qr_payment['status'] ?? ''), ['expired', 'cancelled'], true))
+            ) {
+                wp_send_json_error([
+                    'message' => 'Mã QR đã hết hạn. Bấm "Tạo mã mới" để thu thêm.',
+                    'expired' => true,
+                ]);
+            }
+            $qr_gateway_info = is_array($qr_payment['gateway_info'] ?? null) ? $qr_payment['gateway_info'] : [];
+        }
+
+        $now = current_time('mysql');
+        $employee_id = get_current_user_id();
+        $multi_group = 'extra_multi_' . $order_id . '_' . time();
+
+        $wpdb->query('START TRANSACTION');
+
+        $new_receipt_ids = [];
+        $transfer_receipt_id = 0;
+        $ok = true;
+
+        foreach ($lines as $line) {
+            $method = $line['method'];
+            $amount = $line['amount'];
+            $is_transfer = ($method === 'bank_transfer');
+
+            $receipt_meta = [
+                'receipt_method' => class_exists('TGS_POS_Payment_Method')
+                    ? TGS_POS_Payment_Method::receipt_code($method)
+                    : $method,
+                'receipt_method_source' => $method,
+                'payment_method_label' => self::get_payment_method_label($method),
+                'sale_code' => $current['sale_code'],
+                'is_extra_payment' => 1,
+                'created_via' => 'pos_extra_payment_multi',
+                'extra_multi_group' => $multi_group,
+            ];
+
+            if ($is_transfer && $qr_payment) {
+                if (!empty($qr_gateway_info['bank_name'])) {
+                    $receipt_meta['payment_method_label'] = self::format_payment_gateway_label(
+                        'Quét mã ' . $qr_gateway_info['bank_name']
+                    );
+                }
+                $receipt_meta['payment_request_id'] = $payment_request_id;
+                $receipt_meta['payment_request_key'] = $request_key;
+                $receipt_meta['transfer_content'] = sanitize_text_field($qr_gateway_info['content'] ?? '');
+                $receipt_meta['bank_id'] = sanitize_text_field($qr_gateway_info['bank_id'] ?? '');
+                $receipt_meta['bank_name'] = sanitize_text_field($qr_gateway_info['bank_name'] ?? '');
+                $receipt_meta['bank_account_number'] = sanitize_text_field($qr_gateway_info['account_number'] ?? '');
+                $receipt_meta['bank_account_name'] = sanitize_text_field($qr_gateway_info['account_name'] ?? '');
+            }
+
+            $meta_inserted = $wpdb->insert($meta_table, [
+                'local_ledger_meta_value' => wp_json_encode($receipt_meta, JSON_UNESCAPED_UNICODE),
+                'user_id' => $employee_id,
+                'is_deleted' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            if (!$meta_inserted) {
+                $ok = false;
+                break;
+            }
+            $meta_id = intval($wpdb->insert_id);
+
+            $receipt_code = class_exists('TGS_POS_Order_Handler')
+                ? TGS_POS_Order_Handler::generate_public_ticket_code('PT')
+                : 'PT' . strtoupper(wp_generate_password(6, false, false));
+
+            /*
+             * Bộ cột tối thiểu — giống hệt add_order_payment() và split() — chạy
+             * được cả trên site local_ledger còn thiếu cột
+             * local_ledger_source / local_ledger_software_source.
+             */
+            $inserted = $wpdb->insert($ledger_table, [
+                'local_ledger_code' => $receipt_code,
+                'local_ledger_title' => 'Phiếu thu ' . $receipt_code . ' (Thu thêm Đa HTTT cho ' . $current['sale_code'] . ')',
+                'local_ledger_type' => $type_receipt,
+                'local_ledger_note' => $note !== '' ? $note : ('Thu thêm (Đa HTTT) cho đơn ' . $current['sale_code']),
+                'local_ledger_total_amount' => $amount,
+                'local_ledger_item_id' => !empty($current['local_ledger_item_id'])
+                    ? (string) $current['local_ledger_item_id']
+                    : null,
+                'local_ledger_person_id' => $current['customer_id'],
+                'local_ledger_parent_id' => $order_id,
+                'local_ledger_meta_id' => $meta_id,
+                'local_ledger_status' => 4,
+                'local_ledger_approver_status' => 1,
+                'local_ledger_approver_id' => $employee_id,
+                'user_id' => $employee_id,
+                'is_deleted' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            if (!$inserted) {
+                $ok = false;
+                break;
+            }
+            $rid = intval($wpdb->insert_id);
+            $new_receipt_ids[] = $rid;
+            if ($is_transfer) {
+                $transfer_receipt_id = $rid;
+            }
+        }
+
+        if ($ok && $qr_payment && $transfer_receipt_id > 0) {
+            $confirmed = TTCK_API::mark_paid_manually(
+                $payment_request_id,
+                'POS: Nhân viên xác nhận đã nhận khoản CK (Đa HTTT) cho ' . $current['sale_code'] . '.'
+            );
+            if (is_wp_error($confirmed)) {
+                $ok = false;
+            } elseif (!TTCK_API::mark_payload_committed($payment_request_id, $transfer_receipt_id)) {
+                $ok = false;
+            }
+        }
+
+        if (!$ok) {
+            $wpdb->query('ROLLBACK');
+            wp_send_json_error(['message' => 'Không tạo được phiếu thu Đa HTTT — đã hoàn tác.']);
+        }
+
+        $wpdb->query('COMMIT');
+
+        self::invalidate_dashboard_cache();
+
+        wp_send_json_success([
+            'message' => sprintf(
+                'Đã thu thêm %sđ cho đơn %s bằng %d hình thức.',
+                number_format($sum, 0, ',', '.'),
+                $current['sale_code'],
+                count($lines)
+            ),
+            'new_receipt_ids' => $new_receipt_ids,
             'payments' => self::collect_order_payments($order_id),
         ]);
     }
@@ -7734,7 +8131,7 @@ class TGS_POS_Ajax_Order
                 TTCK_API::mark_payload_committed($wc_order_id, intval($commit_result['order_id'] ?? 0));
 
                 $response = array_merge($response, $commit_result);
-                $response['next_sale_code'] = self::issue_reserved_sale_code();
+                $response['next_sale_code'] = self::peek_next_sale_code();
 
                 $new_sale_ledger_id = intval($commit_result['order_id'] ?? 0);
                 $commit_snapshot = self::get_payment_snapshot_from_meta(
@@ -7818,8 +8215,8 @@ class TGS_POS_Ajax_Order
             'qr_url' => esc_url_raw($payment['qr_url'] ?? ''),
             'qr_type' => sanitize_text_field($payment['qr_type'] ?? ''),
             'gateway_info' => is_array($payment['gateway_info'] ?? null) ? $payment['gateway_info'] : [],
-            'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0),
-            'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0),
+            'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0) ?: (time() + 300),
+            'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0) ?: time(),
         ]);
     }
 

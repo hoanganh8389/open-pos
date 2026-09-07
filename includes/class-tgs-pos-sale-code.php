@@ -16,38 +16,35 @@
  *
  * ── DẠNG MÃ ────────────────────────────────────────────────────────────────
  *
- *     PHIẾU BÁN                    PHIẾU HOÀN
- *     26003 B 01 K 23              26003 . B 0 M 12
- *     └─┬─┘ │ └┬┘ │ └┬┘            └─┬─┘ │ │ │ │ └┬┘
- *       │   │  │  │  └── số          │   │ │ │ │  └── số
- *       │   │  │  └───── chữ CHEN    │   │ │ │ └───── chữ CHEN
- *       │   │  └──────── số          │   │ │ └─────── số
- *       │   └─────────── chữ MỐC B   │   │ └───────── chữ MỐC B
- *       └─────────────── mã shop     │   └─────────── dấu chấm = PHIẾU HOÀN
- *                                    └─────────────── mã shop
+ *   PHIẾU BÁN (đang dùng, tuần tự)      BILL Z (phiếu tách khuyến mãi)
+ *     2001 AA 000641                      2001 Z 000641 Z
+ *     └─┬┘ └┬┘ └──┬─┘                     └─┬┘ │ └──┬─┘ │
+ *       │   │     └── số TUẦN TỰ            │  │    │    └── đuôi Z (dấu bill tách)
+ *       │   └──────── mốc "AA"             │  │    └─────── số của PHIẾU CHA
+ *       │                                  │  └──────────── mốc "Z" (thay "AA")
+ *       └──────────── mã shop              └─────────────── mã shop
  *
- * Thân mã luôn tròn 11 ký tự: số chữ số co giãn theo độ dài mã shop.
- * Số chạy là SỐ TUẦN TỰ chứ không phải ngày giờ — xem next_sequence().
+ *   Thân mã phiếu bán tròn 12 ký tự: digits = 12 - len(shop) - 2. Bill Z dùng
+ *   LẠI số của phiếu cha nên độ dài = độ dài mã cha ≤ 12. KHÔNG còn chữ chen
+ *   ngẫu nhiên. Xem khối chú thích ở phần hằng số SALE_* và các hàm
+ *   issue_sale() / peek() / mark_used() / to_split_code().
  *
- * ── BA QUY ƯỚC KHÔNG ĐƯỢC PHÁ ──────────────────────────────────────────────
+ *   PHIẾU HOÀN / THU / CHI vẫn giữ dạng CŨ (mốc B / T / C + chữ chen), chưa đổi:
+ *     26003 . B 0 M 12   phiếu hoàn
+ *     26003 T 01 K 234   phiếu thu        26003 C 01 K 234   phiếu chi
  *
- *   • Chữ MỐC luôn là B và luôn đứng ngay sau mã shop (sau dấu chấm nếu là
- *     phiếu hoàn). Cắt tại chữ B đầu tiên là ra mã shop — plugin
- *     tra-cuu-hoa-don-dien-tu dựa vào đúng chỗ này để biết đơn thuộc site nào
- *     mà switch_to_blog. Đổi chữ mốc là tra cứu bill từ Zalo chết.
- *   • Chữ CHEN nằm giữa các chữ số, không dính chữ B và không đứng cuối. Nó
- *     vừa nhân sức chứa của mã lên 22 lần, vừa làm mã khó đụng nhau.
- *   • Mã LUÔN kết thúc bằng chữ số, vì Z ở cuối là dấu của phiếu tách hàng
- *     khuyến mãi (TGS_POS_Order_Handler::promo_split_code_suffix).
+ * ── QUY ƯỚC KHÔNG ĐƯỢC PHÁ ────────────────────────────────────────────────
  *
- * PHIẾU THU và PHIẾU CHI đi cùng cơ chế, chỉ đổi chữ mốc và dài 12 ký tự (thu
- * chi không bao giờ bị nối đuôi Z nên tiêu hết được ngân sách):
+ *   • Mốc phiếu bán là "AA", đứng ngay sau mã shop. Cắt tại "AA" (hoặc "Z" với
+ *     bill tách) là ra mã shop — plugin tra-cuu-hoa-don-dien-tu dựa vào đây để
+ *     switch_to_blog.
+ *   • Bill Z LUÔN kết thúc bằng "Z"; phiếu bán thường LUÔN kết thúc bằng chữ
+ *     số. Hạ nguồn nhận diện bill Z = có local_ledger_parent_id + đuôi "Z"
+ *     (code_ends_with_split_suffix()), KHÔNG dựa vào "mã con === mã cha + Z".
+ *   • Mốc B / . / T / C và chữ chen của phiếu hoàn/thu/chi giữ nguyên.
  *
- *     26003 T 01 K 234     phiếu thu
- *     26003 C 01 K 234     phiếu chi
- *
- * Dạng cũ {mã shop}AA{5 số} (26003AA01216) và HD{blog_id}_{chuỗi} vẫn phải đọc
- * được ở mọi chỗ kiểm tra — sổ còn hàng nghìn phiếu như thế.
+ * Dạng cũ phiếu bán {shop}B{số}{chữ}{số}, {shop}AA{5 số} và HD{blog_id}_{chuỗi}
+ * vẫn phải ĐỌC được ở mọi chỗ kiểm tra — sổ còn hàng nghìn phiếu như thế.
  *
  * ── KHÔNG ĐƯỢC TRÙNG MÃ ────────────────────────────────────────────────────
  *
@@ -65,7 +62,79 @@ class TGS_POS_Sale_Code
     /** Dùng khi website chưa khai wp_blogs.tgs_site_code. */
     const FALLBACK_SITE_PREFIX = 'CNTEST';
 
-    /** Độ dài mã phiếu bán/hoàn, CHƯA kể đuôi Z. Xem khối chú thích đầu file. */
+    /* ─────────────────────────────────────────────────────────────────────────
+     * MÃ PHIẾU BÁN — DẠNG TUẦN TỰ (từ 09/2026)
+     *
+     * Dạng cũ {shop}B{số}{chữ chen}{số} đã bỏ. Dạng đang dùng:
+     *
+     *     PHIẾU BÁN      2001 AA 000641      = {shop} + "AA" + số tuần tự
+     *     BILL Z (tách)  2001 Z  000641 Z    = {shop} + "Z"  + số cha + "Z"
+     *
+     * • Số chữ số co giãn để thân mã tròn 12: digits = 12 - len(shop) - 2.
+     * • KHÔNG còn chữ chen ngẫu nhiên. Số chạy là SỐ TUẦN TỰ nguyên tử, seed từ
+     *   max(mã cao nhất đang có, cấu hình kế thừa tgs_pos_sale_seq_inherit_start).
+     * • Bill Z dùng LẠI số của phiếu cha (không tiêu thêm 1 số của bộ đếm), chỉ
+     *   đổi mốc "AA" → "Z" và nối "Z" ở cuối. Độ dài = độ dài mã cha ≤ 12.
+     * • Mọi chỗ hạ nguồn nhận diện bill Z = có local_ledger_parent_id + mã kết
+     *   thúc bằng "Z" (xem code_ends_with_split_suffix()).
+     * • Vẫn ĐỌC được mọi dạng cũ: {shop}B..., {shop}AA{5 số}, HD{blog}_{chuỗi}.
+     * ──────────────────────────────────────────────────────────────────────── */
+
+    /** Mốc phiếu bán dạng mới, đứng ngay sau mã shop. */
+    const SALE_MARKER = 'AA';
+
+    /** Mốc + đuôi của bill Z dạng mới: {shop}Z{số}Z. */
+    const SALE_SPLIT_MARKER = 'Z';
+    const SALE_SPLIT_SUFFIX = 'Z';
+
+    /** Trần độ dài mã phiếu bán (kể cả bill Z) — đồng bộ ngược phần mềm cũ. */
+    const SALE_TOTAL_LENGTH = 12;
+
+    /** Ít nhất bấy nhiêu chữ số ở phần số phiếu bán. */
+    const SALE_MIN_DIGITS = 2;
+
+    /** Option chứa số chạy phiếu bán dạng mới (mỗi blog một bản). */
+    const SALE_SEQ_OPTION = 'tgs_pos_sale_seq';
+
+    /** Option số phiếu bắt đầu kế thừa từ phần mềm cũ (admin cấu hình). */
+    const SALE_INHERIT_OPTION = 'tgs_pos_sale_seq_inherit_start';
+
+    /* ─────────────────────────────────────────────────────────────────────────
+     * MÃ PHIẾU HOÀN — DẠNG TUẦN TỰ (từ 09/2026)
+     *
+     * Dạng cũ {shop}.B{số}{chữ chen}{số} đã bỏ. Dạng đang dùng:
+     *
+     *     PHIẾU HOÀN            02011 . A 00107     = {shop} + ".A" + số tuần tự
+     *     HOÀN CỦA BILL Z       02011 . Z 0107 Z    = {shop} + ".Z" + số + "Z"
+     *
+     * • Vẫn giữ DẤU CHẤM ngay sau mã shop để phân biệt phiếu hoàn với phiếu bán.
+     * • Đổi mốc "B" → "A", bỏ chữ chen. digits = 12 - len(shop) - 2 (".", "A").
+     * • HAI BỘ ĐẾM TÁCH BIỆT:
+     *     - Hoàn của bill CHÍNH (đi thuế — chứng từ chuẩn): tgs_pos_return_seq,
+     *       seed max(mã .A cao nhất, cấu hình kế thừa tgs_pos_return_seq_inherit_start).
+     *     - Hoàn của bill Z (xử lý NỘI BỘ — không đi thuế): tgs_pos_return_z_seq,
+     *       chạy theo THỨ TỰ RIÊNG của các phiếu hoàn bill Z trước đó, KHÔNG dính
+     *       bộ đếm chứng từ thuế, KHÔNG có bảng kế thừa.
+     * • Hoàn của bill Z: đổi ".A" → ".Z" và nối "Z" — cùng độ dài ≤ 12.
+     * • Vẫn ĐỌC được dạng cũ {shop}.B... ở mọi chỗ kiểm tra.
+     * ──────────────────────────────────────────────────────────────────────── */
+
+    const RETURN_MARKER = 'A';
+    const RETURN_SPLIT_MARKER = 'Z';
+    const RETURN_SPLIT_SUFFIX = 'Z';
+    const RETURN_TOTAL_LENGTH = 12;
+    const RETURN_MIN_DIGITS = 2;
+
+    /** Bộ đếm phiếu hoàn của BILL CHÍNH (chứng từ thuế) — mỗi blog một bản. */
+    const RETURN_SEQ_OPTION_NEW = 'tgs_pos_return_seq';
+
+    /** Bộ đếm phiếu hoàn của BILL Z (nội bộ) — thứ tự riêng, không dính thuế. */
+    const RETURN_Z_SEQ_OPTION = 'tgs_pos_return_z_seq';
+
+    /** Bảng kế thừa số phiếu hoàn (bill chính) từ phần mềm cũ (admin cấu hình). */
+    const RETURN_INHERIT_OPTION = 'tgs_pos_return_seq_inherit_start';
+
+    /** Độ dài mã phiếu bán/hoàn dạng CŨ, CHƯA kể đuôi Z. Xem khối chú thích đầu file. */
     const TOTAL_LENGTH = 11;
 
     /**
@@ -180,20 +249,342 @@ class TGS_POS_Sale_Code
     }
 
     /**
-     * Cấp một mã phiếu bán mới: {mã shop}{chữ}{số} — 26003B00123.
+     * Cấp một mã phiếu bán mới dạng tuần tự: {mã shop}AA{số} — 2001AA000641.
      *
-     * Vẫn kiểm tra lại trong sổ trước khi trả về: dữ liệu nhập từ phần mềm cũ
-     * có thể đã chiếm sẵn vài mã mà bộ đếm chưa biết. Trùng thì lấy số kế tiếp.
+     * Số chạy lấy nguyên tử qua bộ đếm option, seed từ max(mã cao nhất đang có,
+     * cấu hình kế thừa). Vẫn kiểm tra lại trong sổ trước khi trả về — dữ liệu
+     * nhập từ phần mềm cũ có thể đã chiếm sẵn vài mã mà bộ đếm chưa biết; trùng
+     * thì lấy số kế tiếp.
+     *
+     * Trả '' khi không cấp được mã sạch (bộ đếm lệch) — KHÔNG rơi về mã đuôi
+     * thời gian như dạng cũ; caller phải xử lý chuỗi rỗng.
      */
     public static function generate($blog_id = null)
     {
-        return self::issue(
-            self::site_prefix($blog_id),
-            '',
-            self::MARKER_LETTER,
-            self::SEQ_OPTION,
-            self::TOTAL_LENGTH
+        $issued = self::issue_sale($blog_id);
+
+        return is_wp_error($issued) ? '' : $issued['code'];
+    }
+
+    /**
+     * Như generate() nhưng trả cả số chạy: ['code' => string, 'seq' => int,
+     * 'prefix' => string] hoặc WP_Error.
+     */
+    public static function issue_sale($blog_id = null)
+    {
+        global $wpdb;
+
+        $blog_id = $blog_id === null ? get_current_blog_id() : intval($blog_id);
+        $prefix = self::site_prefix($blog_id);
+        $ledger_table = self::ledger_table();
+
+        for ($attempt = 0; $attempt < 50; $attempt++) {
+            $seq = self::next_sale_sequence($prefix, $blog_id);
+            if ($seq <= 0) {
+                break;
+            }
+
+            $code = self::build_sale_code($prefix, $seq);
+            if (is_wp_error($code)) {
+                return $code;
+            }
+
+            $exists = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM {$ledger_table} WHERE local_ledger_code = %s",
+                $code
+            ));
+
+            if ($exists === 0) {
+                return ['code' => $code, 'seq' => $seq, 'prefix' => $prefix];
+            }
+            // Trùng: bộ đếm đã +1 ở next_sale_sequence(), thử số kế tiếp.
+        }
+
+        return new WP_Error(
+            'sale_code_exhausted',
+            'Không cấp được mã phiếu bán sạch sau 50 lần thử — bộ đếm có thể lệch, kiểm tra cấu hình mã phiếu kế thừa.'
         );
+    }
+
+    /**
+     * Mã kế tiếp sẽ được cấp, KHÔNG tăng bộ đếm. Dùng để hiển thị ở nhiều tab
+     * POS — các tab thấy cùng một số cho tới khi có tab thanh toán.
+     */
+    public static function peek($blog_id = null)
+    {
+        global $wpdb;
+
+        $blog_id = $blog_id === null ? get_current_blog_id() : intval($blog_id);
+        $prefix = self::site_prefix($blog_id);
+
+        $current_raw = $wpdb->get_var($wpdb->prepare(
+            "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+            self::SALE_SEQ_OPTION
+        ));
+
+        $current = $current_raw === null
+            ? max(self::highest_existing_sale_seq($prefix), self::inherited_start($blog_id))
+            : (int) $current_raw;
+
+        $code = self::build_sale_code($prefix, $current + 1);
+
+        return is_wp_error($code) ? '' : $code;
+    }
+
+    /**
+     * Sau khi LƯU đơn thành công: đẩy bộ đếm lên ít nhất $seq (nguyên tử).
+     * Gợi ý số chạy tiếp theo cho lần bán sau, kể cả khi mã được chốt qua một
+     * đường khác (nhập tay, race).
+     */
+    public static function mark_used($seq, $blog_id = null)
+    {
+        global $wpdb;
+
+        $seq = intval($seq);
+        if ($seq <= 0) {
+            return;
+        }
+
+        $option = self::SALE_SEQ_OPTION;
+
+        for ($attempt = 0; $attempt < 25; $attempt++) {
+            $current_raw = $wpdb->get_var($wpdb->prepare(
+                "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+                $option
+            ));
+
+            if ($current_raw === null) {
+                $wpdb->query($wpdb->prepare(
+                    "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload)
+                     VALUES (%s, %s, 'no')",
+                    $option,
+                    (string) $seq
+                ));
+                wp_cache_delete($option, 'options');
+                return;
+            }
+
+            if ((int) $current_raw >= $seq) {
+                return;
+            }
+
+            $changed = $wpdb->query($wpdb->prepare(
+                "UPDATE {$wpdb->options} SET option_value = %s
+                  WHERE option_name = %s AND option_value = %s",
+                (string) $seq,
+                $option,
+                (string) $current_raw
+            ));
+
+            if ($changed === 1) {
+                wp_cache_delete($option, 'options');
+                return;
+            }
+        }
+    }
+
+    /**
+     * Số phiếu bắt đầu kế thừa từ phần mềm cũ mà admin cấu hình cho blog này.
+     * 0 = chưa cấu hình.
+     */
+    public static function inherited_start($blog_id = null)
+    {
+        $current = get_current_blog_id();
+        $blog_id = $blog_id === null ? $current : intval($blog_id);
+
+        if (is_multisite() && $blog_id > 0 && $blog_id !== $current) {
+            return max(0, (int) get_blog_option($blog_id, self::SALE_INHERIT_OPTION, 0));
+        }
+
+        return max(0, (int) get_option(self::SALE_INHERIT_OPTION, 0));
+    }
+
+    /**
+     * Số chữ số phần đuôi để thân mã phiếu bán tròn 12 ký tự.
+     * digits = 12 - len(shop) - len("AA").
+     */
+    public static function sale_digits_for($prefix)
+    {
+        return max(
+            self::SALE_MIN_DIGITS,
+            self::SALE_TOTAL_LENGTH - strlen((string) $prefix) - strlen(self::SALE_MARKER)
+        );
+    }
+
+    /**
+     * Ghép mã phiếu bán từ số chạy: 641 → 2001AA000641.
+     *
+     * Số chạy vượt sức chứa chữ số (thân mã > 12 ký tự): KHÔNG chặn bán — trả
+     * mã ở độ rộng tự nhiên và ghi log. Chỉ xảy ra ở site chưa khai
+     * wp_blogs.tgs_site_code (dùng CNTEST 6 ký tự, chỉ còn 4 chữ số) hoặc số
+     * chạy thật sự khổng lồ. Shop thật mã 4–5 ký tự có 5–6 chữ số, thừa cho cả
+     * vòng đời — nhánh này gần như không chạy tới.
+     */
+    public static function build_sale_code($prefix, $sequence)
+    {
+        $sequence = max(1, intval($sequence));
+        $digits = self::sale_digits_for($prefix);
+        $number = (string) $sequence;
+
+        if (strlen($number) > $digits) {
+            if (function_exists('error_log')) {
+                error_log(sprintf(
+                    '[TGS_POS_Sale_Code] Số phiếu bán %s vượt %d chữ số cho shop %s — mã sẽ dài hơn 12 ký tự.',
+                    $number,
+                    $digits,
+                    $prefix
+                ));
+            }
+            return $prefix . self::SALE_MARKER . $number;
+        }
+
+        return $prefix . self::SALE_MARKER . str_pad($number, $digits, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Dựng mã bill Z từ mã phiếu cha.
+     *
+     *   2001AA000641   → 2001Z000641Z   (dạng mới: đổi mốc + nối Z, cùng độ dài)
+     *   26003B01K23    → 26003B01K23Z   (mã cha dạng cũ: giữ quy ước nối "Z")
+     */
+    public static function to_split_code($parent_sale_code)
+    {
+        $code = strtoupper(trim((string) $parent_sale_code));
+        if ($code === '') {
+            return '';
+        }
+
+        if (preg_match('/^([A-Z0-9]+?)' . self::SALE_MARKER . '(\d+)$/', $code, $m)) {
+            return $m[1] . self::SALE_SPLIT_MARKER . $m[2] . self::SALE_SPLIT_SUFFIX;
+        }
+
+        return $code . self::SALE_SPLIT_SUFFIX;
+    }
+
+    /**
+     * Bóc mã phiếu bán DẠNG MỚI về ['prefix', 'seq', 'is_split'].
+     * Trả null nếu không phải dạng mới (mã cũ dùng đường parse riêng).
+     */
+    public static function parse_sale_code($code)
+    {
+        $code = strtoupper(trim((string) $code));
+        if ($code === '') {
+            return null;
+        }
+
+        if (preg_match('/^([A-Z0-9]+?)' . self::SALE_MARKER . '(\d+)$/', $code, $m)) {
+            return ['prefix' => $m[1], 'seq' => (int) $m[2], 'is_split' => false];
+        }
+
+        if (preg_match('/^([A-Z0-9]+?)' . self::SALE_SPLIT_MARKER . '(\d+)' . self::SALE_SPLIT_SUFFIX . '$/', $code, $m)) {
+            return ['prefix' => $m[1], 'seq' => (int) $m[2], 'is_split' => true];
+        }
+
+        return null;
+    }
+
+    /**
+     * Mã phiếu bán này có phải bill Z (phiếu tách khuyến mãi) không — chỉ nhìn
+     * ĐUÔI "Z". Đúng cho cả dạng cũ (…Z) lẫn mới (…Z…Z). Nơi gọi phải kết hợp
+     * thêm điều kiện có local_ledger_parent_id để loại mã ngẫu nhiên đời cũ tự
+     * kết thúc bằng Z (HD113_QFXFZ).
+     */
+    public static function code_ends_with_split_suffix($code)
+    {
+        $code = strtoupper(trim((string) $code));
+
+        return $code !== '' && substr($code, -1) === self::SALE_SPLIT_SUFFIX;
+    }
+
+    /**
+     * Số chạy lớn nhất đang có trong sổ cho phiếu BÁN của site này — gộp mọi
+     * dạng: mới {shop}AA{số} / {shop}Z{số}Z, cũ {shop}B…, cũ {shop}{2 chữ}{5 số}.
+     * Chỉ chạy khi dựng bộ đếm hoặc lúc peek() chưa có option.
+     */
+    public static function highest_existing_sale_seq($prefix)
+    {
+        global $wpdb;
+
+        $prefix = strtoupper((string) $prefix);
+        $ledger_table = self::ledger_table();
+        $highest = 0;
+
+        // Dạng mới: quét mọi mã bắt đầu bằng {prefix}AA hoặc {prefix}Z
+        $codes = $wpdb->get_col($wpdb->prepare(
+            "SELECT local_ledger_code FROM {$ledger_table} WHERE local_ledger_code LIKE %s",
+            $wpdb->esc_like($prefix) . '%'
+        ));
+
+        $quoted = preg_quote($prefix, '/');
+        foreach ((array) $codes as $code) {
+            $code = strtoupper(trim((string) $code));
+            if (preg_match('/^' . $quoted . self::SALE_MARKER . '(\d+)$/', $code, $m)
+                || preg_match('/^' . $quoted . self::SALE_SPLIT_MARKER . '(\d+)' . self::SALE_SPLIT_SUFFIX . '$/', $code, $m)) {
+                $highest = max($highest, (int) $m[1]);
+            }
+        }
+
+        // Dạng cũ: {shop}B{số}{chữ chen}{số} và {shop}{2 chữ}{5 số}
+        $highest = max(
+            $highest,
+            self::highest_existing_sequence($prefix, '', self::MARKER_LETTER, self::TOTAL_LENGTH)
+        );
+
+        return $highest;
+    }
+
+    /**
+     * Số chạy phiếu bán kế tiếp bằng phép cộng nguyên tử (compare-and-swap trên
+     * {$wpdb->options}, KHÔNG qua cache). Dòng đếm chưa có thì seed từ
+     * max(mã cao nhất đang có, cấu hình kế thừa).
+     */
+    private static function next_sale_sequence($prefix, $blog_id)
+    {
+        global $wpdb;
+
+        $option = self::SALE_SEQ_OPTION;
+
+        for ($attempt = 0; $attempt < 50; $attempt++) {
+            $current_raw = $wpdb->get_var($wpdb->prepare(
+                "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+                $option
+            ));
+
+            if ($current_raw === null) {
+                $seed = max(
+                    self::highest_existing_sale_seq($prefix),
+                    self::inherited_start($blog_id)
+                );
+                $inserted = $wpdb->query($wpdb->prepare(
+                    "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload)
+                     VALUES (%s, %s, 'no')",
+                    $option,
+                    (string) $seed
+                ));
+                if ($inserted) {
+                    wp_cache_delete($option, 'options');
+                }
+                continue;
+            }
+
+            $current = (int) $current_raw;
+            $next = $current + 1;
+
+            $changed = $wpdb->query($wpdb->prepare(
+                "UPDATE {$wpdb->options} SET option_value = %s
+                  WHERE option_name = %s AND option_value = %s",
+                (string) $next,
+                $option,
+                (string) $current_raw
+            ));
+
+            if ($changed === 1) {
+                wp_cache_delete($option, 'options');
+                return $next;
+            }
+        }
+
+        return 0;
     }
 
     /**
@@ -226,32 +617,283 @@ class TGS_POS_Sale_Code
     }
 
     /**
-     * Cấp một mã phiếu hoàn mới: {mã shop}.{chữ}{số} — 26003.B0123.
+     * Cấp một mã phiếu hoàn mới, DẠNG TUẦN TỰ: {mã shop}.A{số} — 02011.A00107.
      *
-     * Phiếu hoàn của một bill tách khuyến mãi (mã gốc đuôi Z) thì mã hoàn cũng
-     * mang đuôi Z, để nhìn mã là biết ngay nó thuộc nhánh nào — đúng như phiếu
-     * bán. Đuôi Z chỉ cộng thêm 1 ký tự nên vẫn nằm trong 12.
+     * Hoàn của một bill tách khuyến mãi (mã gốc đuôi Z) thì đổi ".A" → ".Z" và
+     * nối "Z" — {mã shop}.Z{số}Z, cùng độ dài ≤ 12.
      *
-     * @param string   $source_sale_code Mã đơn bán gốc, để biết có nối Z không.
+     * @param string   $source_sale_code Mã đơn bán gốc, để biết có phải hoàn của bill Z không.
      * @param int|null $blog_id
      */
     public static function generate_return_code($source_sale_code = '', $blog_id = null)
     {
-        $code = self::issue(
-            self::site_prefix($blog_id),
-            self::RETURN_SEPARATOR,
-            self::MARKER_LETTER,
-            self::RETURN_SEQ_OPTION,
-            self::TOTAL_LENGTH
-        );
+        global $wpdb;
 
-        if ($code === '') {
-            return '';
+        $blog_id = $blog_id === null ? get_current_blog_id() : intval($blog_id);
+        $prefix = self::site_prefix($blog_id);
+        $ledger_table = self::ledger_table();
+        $is_split = self::promo_split_suffix($source_sale_code) !== '';
+
+        for ($attempt = 0; $attempt < 50; $attempt++) {
+            /*
+             * Hoàn của bill CHÍNH (đi thuế) chạy theo bộ đếm chứng từ chuẩn;
+             * hoàn của bill Z (nội bộ) có bộ đếm RIÊNG, không giẫm lên số chứng
+             * từ thuế.
+             */
+            $seq = $is_split
+                ? self::next_return_z_sequence($prefix)
+                : self::next_return_sequence($prefix, $blog_id);
+            if ($seq <= 0) {
+                break;
+            }
+
+            $code = self::build_return_code($prefix, $seq, $is_split);
+
+            $exists = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM {$ledger_table} WHERE local_ledger_code = %s",
+                $code
+            ));
+
+            if ($exists === 0) {
+                return $code;
+            }
         }
 
-        return self::promo_split_suffix($source_sale_code) !== ''
-            ? $code . self::promo_split_suffix($source_sale_code)
-            : $code;
+        return '';
+    }
+
+    /**
+     * Số chữ số phần đuôi để thân mã phiếu hoàn tròn 12 ký tự.
+     *   thường  digits = 12 - len(shop) - 2   (".", "A")
+     *   hoàn Z  digits = 12 - len(shop) - 3   (".", "Z", đuôi "Z")
+     */
+    public static function return_digits_for($prefix, $is_split = false)
+    {
+        $used = strlen((string) $prefix) + ($is_split ? 3 : 2);
+
+        return max(self::RETURN_MIN_DIGITS, self::RETURN_TOTAL_LENGTH - $used);
+    }
+
+    /**
+     * Ghép mã phiếu hoàn từ số chạy.
+     *   107 → 02011.A00107       ($is_split = false)
+     *   107 → 02011.Z0107Z       ($is_split = true)
+     *
+     * Số vượt sức chứa chữ số: KHÔNG chặn — trả mã độ rộng tự nhiên + ghi log
+     * (chỉ site CNTEST chưa khai mã mới chạm).
+     */
+    public static function build_return_code($prefix, $sequence, $is_split = false)
+    {
+        $sequence = max(1, intval($sequence));
+        $digits = self::return_digits_for($prefix, $is_split);
+        $number = (string) $sequence;
+        $marker = $is_split ? self::RETURN_SPLIT_MARKER : self::RETURN_MARKER;
+        $suffix = $is_split ? self::RETURN_SPLIT_SUFFIX : '';
+
+        if (strlen($number) > $digits) {
+            if (function_exists('error_log')) {
+                error_log(sprintf(
+                    '[TGS_POS_Sale_Code] Số phiếu hoàn %s vượt %d chữ số cho shop %s — mã sẽ dài hơn 12 ký tự.',
+                    $number,
+                    $digits,
+                    $prefix
+                ));
+            }
+            return $prefix . self::RETURN_SEPARATOR . $marker . $number . $suffix;
+        }
+
+        return $prefix . self::RETURN_SEPARATOR . $marker
+            . str_pad($number, $digits, '0', STR_PAD_LEFT) . $suffix;
+    }
+
+    /**
+     * Bóc mã phiếu hoàn DẠNG MỚI về ['prefix', 'seq', 'is_split'].
+     * Trả null nếu không phải dạng mới.
+     */
+    public static function parse_return_code($code)
+    {
+        $code = strtoupper(trim((string) $code));
+        if ($code === '') {
+            return null;
+        }
+
+        if (preg_match('/^([A-Z0-9]+?)\.' . self::RETURN_MARKER . '(\d+)$/', $code, $m)) {
+            return ['prefix' => $m[1], 'seq' => (int) $m[2], 'is_split' => false];
+        }
+
+        if (preg_match('/^([A-Z0-9]+?)\.' . self::RETURN_SPLIT_MARKER . '(\d+)' . self::RETURN_SPLIT_SUFFIX . '$/', $code, $m)) {
+            return ['prefix' => $m[1], 'seq' => (int) $m[2], 'is_split' => true];
+        }
+
+        return null;
+    }
+
+    /** Số phiếu hoàn bắt đầu kế thừa từ phần mềm cũ mà admin cấu hình. 0 = chưa. */
+    public static function inherited_return_start($blog_id = null)
+    {
+        $current = get_current_blog_id();
+        $blog_id = $blog_id === null ? $current : intval($blog_id);
+
+        if (is_multisite() && $blog_id > 0 && $blog_id !== $current) {
+            return max(0, (int) get_blog_option($blog_id, self::RETURN_INHERIT_OPTION, 0));
+        }
+
+        return max(0, (int) get_option(self::RETURN_INHERIT_OPTION, 0));
+    }
+
+    /**
+     * Số chạy phiếu hoàn của BILL CHÍNH (chứng từ thuế) lớn nhất đang có:
+     * {shop}.A{số} mới + {shop}.B{số}… cũ. KHÔNG tính hoàn của bill Z.
+     */
+    public static function highest_existing_return_seq($prefix)
+    {
+        global $wpdb;
+
+        $prefix = strtoupper((string) $prefix);
+        $ledger_table = self::ledger_table();
+        $highest = 0;
+
+        $codes = $wpdb->get_col($wpdb->prepare(
+            "SELECT local_ledger_code FROM {$ledger_table} WHERE local_ledger_code LIKE %s",
+            $wpdb->esc_like($prefix . '.') . '%'
+        ));
+
+        $quoted = preg_quote($prefix, '/');
+        foreach ((array) $codes as $code) {
+            $code = strtoupper(trim((string) $code));
+            if (preg_match('/^' . $quoted . '\.' . self::RETURN_MARKER . '(\d+)$/', $code, $m)) {
+                $highest = max($highest, (int) $m[1]);
+            }
+        }
+
+        // Dạng cũ {shop}.B{số}{chữ chen}{số}
+        $highest = max(
+            $highest,
+            self::highest_existing_sequence($prefix, self::RETURN_SEPARATOR, self::MARKER_LETTER, self::TOTAL_LENGTH)
+        );
+
+        return $highest;
+    }
+
+    /**
+     * Số chạy phiếu hoàn của BILL Z (nội bộ) lớn nhất đang có: {shop}.Z{số}Z.
+     * Thứ tự riêng, không dính bộ đếm chứng từ thuế.
+     */
+    public static function highest_existing_return_z_seq($prefix)
+    {
+        global $wpdb;
+
+        $prefix = strtoupper((string) $prefix);
+        $ledger_table = self::ledger_table();
+        $highest = 0;
+
+        $codes = $wpdb->get_col($wpdb->prepare(
+            "SELECT local_ledger_code FROM {$ledger_table} WHERE local_ledger_code LIKE %s",
+            $wpdb->esc_like($prefix . '.') . '%'
+        ));
+
+        $quoted = preg_quote($prefix, '/');
+        foreach ((array) $codes as $code) {
+            $code = strtoupper(trim((string) $code));
+            if (preg_match('/^' . $quoted . '\.' . self::RETURN_SPLIT_MARKER . '(\d+)' . self::RETURN_SPLIT_SUFFIX . '$/', $code, $m)) {
+                $highest = max($highest, (int) $m[1]);
+            }
+        }
+
+        return $highest;
+    }
+
+    /** Mã phiếu hoàn kế tiếp (không tăng bộ đếm) — dùng cho màn cấu hình admin. */
+    public static function peek_return_code($blog_id = null, $is_split = false)
+    {
+        global $wpdb;
+
+        $blog_id = $blog_id === null ? get_current_blog_id() : intval($blog_id);
+        $prefix = self::site_prefix($blog_id);
+
+        $option = $is_split ? self::RETURN_Z_SEQ_OPTION : self::RETURN_SEQ_OPTION_NEW;
+        $current_raw = $wpdb->get_var($wpdb->prepare(
+            "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+            $option
+        ));
+
+        if ($current_raw !== null) {
+            $current = (int) $current_raw;
+        } elseif ($is_split) {
+            $current = self::highest_existing_return_z_seq($prefix);
+        } else {
+            $current = max(self::highest_existing_return_seq($prefix), self::inherited_return_start($blog_id));
+        }
+
+        return self::build_return_code($prefix, $current + 1, $is_split);
+    }
+
+    /** Số chạy phiếu hoàn BILL CHÍNH kế tiếp — nguyên tử. */
+    private static function next_return_sequence($prefix, $blog_id)
+    {
+        return self::advance_seq_option(self::RETURN_SEQ_OPTION_NEW, static function () use ($prefix, $blog_id) {
+            return max(
+                self::highest_existing_return_seq($prefix),
+                self::inherited_return_start($blog_id)
+            );
+        });
+    }
+
+    /** Số chạy phiếu hoàn BILL Z kế tiếp — nguyên tử, seed theo thứ tự riêng. */
+    private static function next_return_z_sequence($prefix)
+    {
+        return self::advance_seq_option(self::RETURN_Z_SEQ_OPTION, static function () use ($prefix) {
+            return self::highest_existing_return_z_seq($prefix);
+        });
+    }
+
+    /**
+     * Cộng nguyên tử một option số chạy (compare-and-swap trên {$wpdb->options},
+     * KHÔNG qua cache). Dòng đếm chưa có thì seed bằng $seed_fn() (chỉ gọi khi
+     * thật sự cần — tránh quét sổ mỗi lần cấp mã).
+     */
+    private static function advance_seq_option($option, callable $seed_fn)
+    {
+        global $wpdb;
+
+        for ($attempt = 0; $attempt < 50; $attempt++) {
+            $current_raw = $wpdb->get_var($wpdb->prepare(
+                "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+                $option
+            ));
+
+            if ($current_raw === null) {
+                $seed = max(0, (int) $seed_fn());
+                $inserted = $wpdb->query($wpdb->prepare(
+                    "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload)
+                     VALUES (%s, %s, 'no')",
+                    $option,
+                    (string) $seed
+                ));
+                if ($inserted) {
+                    wp_cache_delete($option, 'options');
+                }
+                continue;
+            }
+
+            $current = (int) $current_raw;
+            $next = $current + 1;
+
+            $changed = $wpdb->query($wpdb->prepare(
+                "UPDATE {$wpdb->options} SET option_value = %s
+                  WHERE option_name = %s AND option_value = %s",
+                (string) $next,
+                $option,
+                (string) $current_raw
+            ));
+
+            if ($changed === 1) {
+                wp_cache_delete($option, 'options');
+                return $next;
+            }
+        }
+
+        return 0;
     }
 
     /**
@@ -593,7 +1235,17 @@ class TGS_POS_Sale_Code
             return false;
         }
 
-        // Dạng mới: {mã shop}B{số}[chữ chen]{số}
+        // Dạng ĐANG DÙNG: {mã shop}AA{số}
+        if (preg_match('/^[A-Z0-9]+' . self::SALE_MARKER . '\d+$/', $sale_code)) {
+            return true;
+        }
+
+        // Bill Z dạng đang dùng: {mã shop}Z{số}Z
+        if (preg_match('/^[A-Z0-9]+' . self::SALE_SPLIT_MARKER . '\d+' . self::SALE_SPLIT_SUFFIX . '$/', $sale_code)) {
+            return true;
+        }
+
+        // Dạng cũ: {mã shop}B{số}[chữ chen]{số}
         if (preg_match('/^[A-Z0-9]+' . self::MARKER_LETTER . '\d+(?:[A-Z]\d+)?Z?$/', $sale_code)) {
             return true;
         }
@@ -621,7 +1273,7 @@ class TGS_POS_Sale_Code
         );
     }
 
-    /** Mã phiếu HOÀN có đúng dạng mới không — {mã shop}.{chữ}{số}[Z]. */
+    /** Mã phiếu HOÀN có đúng dạng không — nhận cả dạng ĐANG DÙNG lẫn dạng CŨ. */
     public static function is_valid_return_code($return_code)
     {
         $return_code = strtoupper(trim((string) $return_code));
@@ -629,6 +1281,17 @@ class TGS_POS_Sale_Code
             return false;
         }
 
+        // Dạng đang dùng: {mã shop}.A{số}
+        if (preg_match('/^[A-Z0-9]+\.' . self::RETURN_MARKER . '\d+$/', $return_code)) {
+            return true;
+        }
+
+        // Hoàn của bill Z dạng đang dùng: {mã shop}.Z{số}Z
+        if (preg_match('/^[A-Z0-9]+\.' . self::RETURN_SPLIT_MARKER . '\d+' . self::RETURN_SPLIT_SUFFIX . '$/', $return_code)) {
+            return true;
+        }
+
+        // Dạng cũ: {mã shop}.B{số}[chữ chen]{số}[Z]
         return (bool) preg_match(
             '/^[A-Z0-9]+\\' . self::RETURN_SEPARATOR . self::MARKER_LETTER . '\d+(?:[A-Z]\d+)?Z?$/',
             $return_code
