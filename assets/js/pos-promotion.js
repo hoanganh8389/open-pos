@@ -618,6 +618,7 @@ window.posPromotionMethods = {
         promoCode: row.promoCode || "",
         promoName: row.promoName || "",
         allowStack: !!row.allowStack,
+        giftScope: String(row.giftScope || row.gift_scope || "").toLowerCase(),
         scopeSkus: Array.isArray(row.scopeSkus) ? row.scopeSkus : [],
         stockQty: Number(row.stockQty ?? NaN),
         groupId: row.groupId || row.promoId,
@@ -691,7 +692,7 @@ window.posPromotionMethods = {
             promoType: promo.type,
             promoCode,
             promoName: promo.name,
-            allowStack: !!promo.allow_with_other_policies,
+            allowStack: this.promotionAllowsStacking(promo),
             scopeSkus: allocations.map((item) => String(item?.sku || "")).filter(Boolean),
             groupId: String(promo.id),
             rowType: "lowest_gift_bundle",
@@ -738,7 +739,8 @@ window.posPromotionMethods = {
             promoType: promo.type || "",
             promoCode,
             promoName: promo.name,
-            allowStack: !!promo.allow_with_other_policies,
+            allowStack: this.promotionAllowsStacking(promo),
+            giftScope: source?.gift_scope || source?.giftScope || result?.gift_scope || "",
             scopeSkus: this._getPromotionSelectionScopeSkus(
               promo,
               result,
@@ -882,7 +884,7 @@ window.posPromotionMethods = {
             promoType: promo.type || "",
             promoCode,
             promoName: promo.name,
-            allowStack: !!promo.allow_with_other_policies,
+            allowStack: this.promotionAllowsStacking(promo),
             scopeSkus: this._getPromotionSelectionScopeSkus(promo, result, sku),
             groupId: `${promo.id}_discount_${index}`,
             groupIndex: index,
@@ -1072,7 +1074,10 @@ window.posPromotionMethods = {
       ? targetRow.scopeSkus.map((sku) => String(sku || "").trim().toLowerCase()).filter(Boolean)
       : [];
     const targetProductKey = this._getPromotionSelectionProductKey(targetRow);
-    if (!targetProductKey && targetScopeSkus.length === 0) {
+    const targetIsOrderLevelGift =
+      (targetRow.rowType === "gift" || targetRow.rowType === "lowest_gift_bundle") &&
+      String(targetRow.giftScope || "").toLowerCase() === "order";
+    if (!targetProductKey && targetScopeSkus.length === 0 && !targetIsOrderLevelGift) {
       return "";
     }
 
@@ -1088,6 +1093,13 @@ window.posPromotionMethods = {
       // khi đang so các policy khác nhau.
       if (String(row.promoId ?? "") === String(targetRow.promoId ?? "")) {
         return false;
+      }
+
+      const rowIsOrderLevelGift =
+        (row.rowType === "gift" || row.rowType === "lowest_gift_bundle") &&
+        String(row.giftScope || "").toLowerCase() === "order";
+      if (targetIsOrderLevelGift || rowIsOrderLevelGift) {
+        return !(row.allowStack && targetRow.allowStack);
       }
 
       const rowScopeSkus = Array.isArray(row.scopeSkus)
@@ -1319,6 +1331,13 @@ window.posPromotionMethods = {
   },
 
   promotionsConflictBySku(leftPromo, rightPromo) {
+    // Type 14 (order total gift) áp dụng ở cấp toàn đơn, không có SKU mua
+    // riêng để giao nhau. Nếu một trong hai promotion là order-level thì
+    // phải coi là xung đột với promotion còn lại khi không cho stack.
+    if (this.promotionIsOrderLevelGift(leftPromo) || this.promotionIsOrderLevelGift(rightPromo)) {
+      return true;
+    }
+
     const leftSkus = this.extractPromotionSkuScope(leftPromo);
     const rightSkus = this.extractPromotionSkuScope(rightPromo);
 
@@ -1328,6 +1347,14 @@ window.posPromotionMethods = {
 
     const rightLookup = new Set(rightSkus);
     return leftSkus.some((sku) => rightLookup.has(sku));
+  },
+
+  promotionIsOrderLevelGift(promo) {
+    const type = String(promo?.type || "").toLowerCase();
+    const scope = String(
+      promo?.gift_scope || promo?.giftScope || promo?.calculated_result?.gift_scope || "",
+    ).toLowerCase();
+    return type === "order_total_gift" || scope === "order";
   },
 
   promotionAllowsStacking(promo) {

@@ -1858,6 +1858,14 @@ class TGS_POS_Ajax_Order
 
     private static function promotions_conflict_by_sku(array $left_promo, array $right_promo)
     {
+        // Type 14 (quà theo tổng giá trị đơn) là promotion cấp bill, nên
+        // không có SKU mua cụ thể để so giao nhau. Khi không cho stack,
+        // promotion cấp bill xung đột với mọi policy khác.
+        if (self::promotion_is_order_level_gift($left_promo)
+            || self::promotion_is_order_level_gift($right_promo)) {
+            return true;
+        }
+
         $left_skus = self::extract_promotion_sku_scope($left_promo);
         $right_skus = self::extract_promotion_sku_scope($right_promo);
 
@@ -1866,6 +1874,17 @@ class TGS_POS_Ajax_Order
         }
 
         return !empty(array_intersect($left_skus, $right_skus));
+    }
+
+    private static function promotion_is_order_level_gift(array $promo)
+    {
+        $type = sanitize_key((string) ($promo['type'] ?? ''));
+        $result = is_array($promo['calculated_result'] ?? null) ? $promo['calculated_result'] : [];
+        $gift_scope = strtolower(trim((string) (
+            $promo['gift_scope'] ?? $promo['giftScope'] ?? $result['gift_scope'] ?? ''
+        )));
+
+        return $type === 'order_total_gift' || $gift_scope === 'order';
     }
 
     private static function promotion_allows_stacking(array $promo)
