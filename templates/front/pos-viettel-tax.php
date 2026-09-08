@@ -372,7 +372,19 @@ HTML;
                                  * được, nếu không nhân viên bấm vào gõ, không thấy chữ hiện ra,
                                  * tưởng máy treo.
                                  */
-                                .tax-locked__input { background: #f1f5f9; color: #334155; cursor: not-allowed; }
+                                /*
+                                 * Vế `body.pos-theme-mobile-v2` là bắt buộc: luồng màn chạm khai
+                                 * `.pos-mobile-v2 input { color: var(--m-text) }` — ưu tiên (0,1,1),
+                                 * thắng `.tax-locked__input` (0,1,0). Thiếu nó thì trên điện thoại
+                                 * chữ trong ô khoá vẫn đen như ô thường.
+                                 */
+                                .tax-locked__input,
+                                body.pos-theme-mobile-v2 .tax-locked__input { background: #f1f5f9; color: #334155; cursor: not-allowed; }
+                                /*
+                                 * Nhãn đeo chip ("* BẮT BUỘC…", "🔒 theo mã số thuế"): khổ hẹp phải
+                                 * cho xuống dòng, không thì chip tràn ra ngoài khung và bị cắt.
+                                 */
+                                .tax-field__label { flex-wrap: wrap; }
                                 .tax-locked__input:focus { border-color: #94a3b8; outline: 0; box-shadow: none; }
                                 .tax-locked__tag {
                                     border: 1px solid #e2e8f0; border-radius: 4px; background: #f8fafc;
@@ -457,7 +469,7 @@ HTML;
                                     Xem taxBuyerRequirement().
                                 -->
                                 <div>
-                                    <label class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                    <label class="tax-field__label flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
                                         <span>Tên khách hàng</span>
                                         <span x-show="taxRequiredFields().customer_name" x-cloak
                                             class="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded px-1.5 py-0.5">*
@@ -475,7 +487,7 @@ HTML;
                                         x-text="itemReview.message"></p>
                                 </div>
                                 <div>
-                                    <label class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                    <label class="tax-field__label flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
                                         <span>Tên công ty</span>
                                         <span x-show="taxLockedFields().company_name" x-cloak
                                             class="tax-locked__tag">🔒 theo mã số thuế</span>
@@ -493,7 +505,7 @@ HTML;
                                     assets/js/pos-tax-lookup.js
                                 -->
                                 <div>
-                                    <label class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                    <label class="tax-field__label flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
                                         <span>Địa chỉ</span>
                                         <span x-show="taxRequiredFields().address && !taxLockedFields().address"
                                             x-cloak
@@ -523,7 +535,7 @@ HTML;
                                             class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
                                     </div>
                                     <div class="flex-1">
-                                        <label class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                        <label class="tax-field__label flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
                                             <span>Email</span>
                                             <!-- Mã căn cước 12 số: email là đường duy nhất khách nhận hoá đơn -->
                                             <span x-show="taxRequiredFields().email" x-cloak
