@@ -4318,6 +4318,82 @@ if (
     }
 
     /* ═════════════════════════════════════════════════════════════════════
+       MÀN ĐỔI TRẢ NHÌN PHẢI KHÁC HẲN MÀN BÁN LẺ
+
+       Hai màn dùng CHUNG giao diện: cùng ô tìm hàng, cùng giỏ, cùng chỗ bấm.
+       Dấu hiệu duy nhất trước đây là dải đối trừ nằm trong thẻ thanh toán —
+       mà thẻ đó thu gọn được và hay bị che.
+
+       Hậu quả thật: thu ngân tưởng đang bán lẻ, bán xong một đơn khác đè lên
+       phiếu hoàn đang treo. Nên đổi hẳn màu khung: viền cam, dải báo cam trên
+       đầu bảng hàng. Không phải trang trí — là để không ai phải NHỚ mình đang
+       ở màn nào.
+
+       Chọn CAM chứ không đỏ: đỏ trong POS này đang dành cho lỗi và cho nút
+       xoá; đổi trả là việc bình thường, chỉ cần khác biệt chứ không cần báo
+       động.
+       ═════════════════════════════════════════════════════════════════════ */
+
+    .pos-compact-shell.is-exchange-mode .pos-compact-panel {
+        border-color: #f59e0b;
+        box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25);
+    }
+
+    .pos-compact-shell.is-exchange-mode .pos-compact-panel--header {
+        background: #fffbeb;
+    }
+
+    /* Thanh tab (nếu đang bật) cũng ăn màu — nó nằm trong khối đầu. */
+    .pos-compact-shell.is-exchange-mode .pos-page-tabs {
+        background: #fef3c7;
+        border-color: #f6d488;
+    }
+
+    .pos-exchange-banner {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 6px;
+        padding: 7px 12px;
+        border: 1px solid #f59e0b;
+        border-radius: 10px;
+        background: #fef3c7;
+        color: #92400e;
+        font-size: 13px;
+        line-height: 1.35;
+    }
+
+    .pos-exchange-banner__tag {
+        flex-shrink: 0;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: #d97706;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
+    .pos-exchange-banner__drop {
+        flex-shrink: 0;
+        margin-left: auto;
+        padding: 5px 10px;
+        border: 1px solid #d9a441;
+        border-radius: 7px;
+        background: #fff;
+        color: #92400e;
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .pos-exchange-banner__drop:hover {
+        background: #fde68a;
+    }
+
+    /* ═════════════════════════════════════════════════════════════════════
        MÀN QR HAI CỘT
 
        Trái: toàn bộ hình thức thanh toán để thu ngân soát lại lần cuối.
@@ -5790,6 +5866,27 @@ if (
                         thứ 3 vào đó sẽ vỡ layout theo một kiểu khác).
                     -->
                     <div class="pos-compact-tabs-block">
+                    <!--
+                        DẢI BÁO ĐANG Ở MÀN ĐỔI TRẢ.
+
+                        Đặt trong .pos-compact-tabs-block (con thứ nhất, hàng
+                        "auto" của lưới 3 hàng ở section này) nên KHÔNG đổi số
+                        con trực tiếp của section — xem chú thích ngay trên.
+
+                        Nội dung nói đúng ba thứ thu ngân cần: đang ở màn nào,
+                        đổi trả cho phiếu nào, và trả lại bao nhiêu.
+                    -->
+                    <div class="pos-exchange-banner" x-show="hasPendingExchangeReturn()" x-cloak>
+                        <span class="pos-exchange-banner__tag">Đổi trả</span>
+                        <span>
+                            Đang <strong>hoàn hàng kết hợp đổi trả</strong> cho phiếu
+                            <strong x-text="pendingExchangeSaleCode()"></strong>
+                            · phiếu hoàn <strong x-text="formatPrice(getPendingExchangeRefundTotal())"></strong>
+                        </span>
+                        <button type="button" class="pos-exchange-banner__drop"
+                            x-on:click="cancelPendingExchangeReturn()"
+                            title="Bỏ phần hoàn, quay lại bán hàng bình thường">Bỏ phần hoàn</button>
+                    </div>
                     <div class="pos-compact-tabs">
                         <div class="pos-compact-tabs__list">
                             <template x-for="(tab, index) in orderTabs" :key="tab.id">
