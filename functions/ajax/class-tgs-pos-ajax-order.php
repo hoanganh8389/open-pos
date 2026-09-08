@@ -761,20 +761,59 @@ class TGS_POS_Ajax_Order
                         }
                     }
 
-                    $gift_qty = !empty($lot_barcodes) ? count($lot_barcodes) : intval($gift['quantity'] ?? 1);
-                    if ($gift_qty <= 0) {
+                    /*
+                     * ─── QUÀ TẶNG CŨNG CÓ ĐƠN VỊ TÍNH ──────────────────────
+                     *
+                     * Bản trước chỉ lấy `quantity` rồi ghi thẳng vào cột
+                     * `quantity` của sổ kho, không mang theo ĐVT lẫn tỉ lệ.
+                     * Hai hậu quả:
+                     *
+                     *   1. Hoá đơn thuế khai "4 Hộp" trong khi màn bán hàng
+                     *      ghi "4 Lốc_4" — ĐVT rỗng nên rơi về đơn vị gốc.
+                     *   2. Nặng hơn: TRỪ TỒN THIẾU. Phía client, số lượng dòng
+                     *      quà đếm theo ĐVT BÁN (4 Lốc_4), hàng ra kho là
+                     *      4 × 4 = 16 Hộp. Ghi thẳng 4 vào `quantity` là kho
+                     *      chỉ trừ 4.
+                     *
+                     * Luật ở docs/GIA_VA_DON_VI_TINH.md §7.1:
+                     *   quantity (đơn vị nhỏ nhất) = unit_quantity × unit_ratio
+                     *
+                     * Mã lô thì đếm theo ĐƠN VỊ NHỎ NHẤT (client dựng đúng
+                     * item.qty mã lô), nên đường có lô suy ngược ra số ĐVT bán.
+                     */
+                    $gift_unit_ratio = (float) ($gift['unitRatio'] ?? $gift['unit_ratio'] ?? 1);
+                    if ($gift_unit_ratio <= 0) {
+                        $gift_unit_ratio = 1.0;
+                    }
+                    $gift_unit_name = sanitize_text_field((string) (
+                        $gift['unitName'] ?? $gift['unit_name'] ?? $gift['unit'] ?? ''
+                    ));
+
+                    if (!empty($lot_barcodes)) {
+                        $gift_base_qty = count($lot_barcodes);
+                        $gift_sale_qty = $gift_base_qty / $gift_unit_ratio;
+                    } else {
+                        $gift_sale_qty = max(0, intval($gift['quantity'] ?? 1));
+                        $gift_base_qty = (int) round($gift_sale_qty * $gift_unit_ratio);
+                    }
+
+                    if ($gift_base_qty <= 0) {
                         continue;
                     }
 
-                    // Check stock
+                    /*
+                     * Tồn đếm theo ĐƠN VỊ NHỎ NHẤT — phải so với $gift_base_qty,
+                     * không phải số ĐVT bán. So nhầm là tặng vượt tồn.
+                     */
                     $current_stock = self::get_product_stock_for_pos_order($gift_product_id);
                     if ($current_stock !== null && $current_stock <= 0) {
                         continue;
                     }
-                    if ($current_stock !== null && $gift_qty > $current_stock) {
-                        $gift_qty = $current_stock;
+                    if ($current_stock !== null && $gift_base_qty > $current_stock) {
+                        $gift_base_qty = (int) $current_stock;
+                        $gift_sale_qty = $gift_base_qty / $gift_unit_ratio;
                         if (!empty($lot_barcodes)) {
-                            $lot_barcodes = array_slice($lot_barcodes, 0, $gift_qty);
+                            $lot_barcodes = array_slice($lot_barcodes, 0, $gift_base_qty);
                         }
                     }
 
@@ -782,12 +821,18 @@ class TGS_POS_Ajax_Order
                     $products_data[] = [
                         'product_id' => $gift_product_id,
                         'tgs_product_id' => $gift_product_id,
-                        'quantity' => $gift_qty,
+                        // quantity = ĐƠN VỊ NHỎ NHẤT (xem §7.1 của doc ĐVT)
+                        'quantity' => $gift_base_qty,
                         'price' => 0,
                         'lot_barcodes' => $lot_barcodes,
                         'is_gift' => true,
                         'sku' => $gift['sku'] ?? '',
-                        'unit' => $gift['unit'] ?? '',
+                        'unit' => $gift_unit_name,
+                        // Bộ ba ĐVT bán — hoá đơn thuế khai theo đây, không
+                        // phải theo đơn vị nhỏ nhất.
+                        'unit_name' => $gift_unit_name,
+                        'unit_ratio' => $gift_unit_ratio,
+                        'unit_quantity' => $gift_sale_qty,
                         'gift_scope' => $gift_scope,
                         'gift_parent_cart_key' => $gift_scope === 'line' ? $gift_parent_cart_key : '',
                         'gift_parent_product_id' => $gift_scope === 'line' ? $gift_parent_product_id : 0,
