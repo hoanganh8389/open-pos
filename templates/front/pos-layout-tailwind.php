@@ -3942,9 +3942,56 @@ if (
         background: #e3ebf5;
         border-top: 1px solid #cbd7e6;
         border-bottom: 2px solid var(--pos-c-primary);
+    }
+
+    /*
+     * Chỉ DẢI TAB cuộn ngang; nút "Đóng hết" nằm ngoài nên luôn thấy, không
+     * trôi mất khi mở nhiều tab.
+     *
+     * `flex-wrap: nowrap` + `flex: 0 0 auto` ở từng tab là bắt buộc: cho
+     * xuống dòng thì thanh tab cao gấp đôi và đẩy tụt cả vùng làm việc, mỗi
+     * lần mở thêm tab lại nhảy một nhịp.
+     */
+    .pos-page-tabs__strip {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: stretch;
+        flex-wrap: nowrap;
+        gap: 5px;
+        min-width: 0;
         overflow-x: auto;
         overflow-y: hidden;
         scrollbar-width: thin;
+    }
+
+    .pos-page-tabs__strip::-webkit-scrollbar {
+        height: 6px;
+    }
+
+    .pos-page-tabs__strip::-webkit-scrollbar-thumb {
+        border-radius: 3px;
+        background: #b3c4da;
+    }
+
+    .pos-page-tabs__action {
+        flex: 0 0 auto;
+        align-self: center;
+        margin-left: 8px;
+        padding: 6px 12px;
+        border: 1px solid #c5d3e5;
+        border-radius: 7px;
+        background: #fff;
+        color: #64748b;
+        font-size: 12.5px;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .pos-page-tabs__action:hover {
+        background: #fee2e2;
+        border-color: #fca5a5;
+        color: #b91c1c;
     }
 
     /* Màn chạm không bao giờ có class này nên mọi thứ y như trước. */
@@ -4043,6 +4090,8 @@ if (
         display: inline-flex;
         align-items: center;
         gap: 10px;
+        /* Không co, không xuống dòng — dải tab cuộn ngang thay vì bẻ dòng. */
+        flex: 0 0 auto;
         min-height: 34px;
         max-width: 260px;
         padding: 0 10px 0 16px;
@@ -4070,6 +4119,27 @@ if (
         color: var(--pos-c-primary);
         border-color: var(--pos-c-primary);
         font-weight: 700;
+    }
+
+    /* Tab cố định: không kéo được, không đóng được — con trỏ nói luôn điều đó
+       thay vì để người dùng thử rồi thấy không ăn. */
+    .pos-page-tab--pinned {
+        cursor: default;
+    }
+
+    .pos-page-tab--pinned .pos-page-tab__label::before {
+        content: '📌';
+        margin-right: 6px;
+        font-size: 11px;
+    }
+
+    .pos-page-tab[draggable="true"] {
+        cursor: grab;
+    }
+
+    .pos-page-tab.is-dragging {
+        opacity: 0.45;
+        cursor: grabbing;
     }
 
     .pos-page-tab__label {
@@ -5083,7 +5153,15 @@ if (
                         trang đang xem. Nội dung do JS vẽ; màn chạm không bật
                         (body không có class .pos-has-page-tabs).
                     -->
-                    <div id="pos-page-tabs" class="pos-page-tabs"></div>
+                    <div id="pos-page-tabs" class="pos-page-tabs"
+                        data-pinned-label="Quản lý giao dịch thanh toán"
+                        data-pinned-url="<?php echo esc_url(home_url('pos-vietinbank-transactions')); ?>">
+                        <?php /* Chỉ dải này cuộn ngang; nút bên phải đứng yên. */ ?>
+                        <div id="pos-page-tabs-strip" class="pos-page-tabs__strip"></div>
+                        <button type="button" id="pos-page-tabs-close-all" class="pos-page-tabs__action"
+                            title="Đóng mọi trang, giữ lại Bán hàng và Quản lý giao dịch thanh toán"
+                            style="display:none;">Đóng hết</button>
+                    </div>
 
                     <div class="pos-compact-header-main">
                         <!--
@@ -12137,24 +12215,44 @@ if (
                ══════════════════════════════════════════════════════════════ */
 
             var SALES_TAB = '__sales__';
-            var TAB_MAX = 8;   /* mỗi tab là một trang thật đang sống */
+            var TAB_MAX = 10;   /* mỗi tab là một trang thật đang sống */
 
             var tabBar = document.getElementById('pos-page-tabs');
+            var tabStrip = document.getElementById('pos-page-tabs-strip');
+            var tabCloseAll = document.getElementById('pos-page-tabs-close-all');
             var tabHost = document.getElementById('pos-page-tab-host');
+
+            /*
+             * pageTabs LUÔN xếp: các tab GHIM trước, rồi tới tab thường.
+             * Mọi thao tác thêm / kéo thả phải giữ đúng thứ tự đó — xem
+             * pinnedCount() và moveTab().
+             */
             var pageTabs = [];
             var activeTab = SALES_TAB;
+            var dragTabId = null;
 
             /* Màn chạm giữ nguyên nếp cũ: một trang một lúc, đóng là nhả luôn. */
             function tabsEnabled() {
-                return !!tabBar && !!tabHost
+                return !!tabBar && !!tabStrip && !!tabHost
                     && !document.body.classList.contains('pos-theme-mobile-v2');
             }
 
-            function findTab(id) {
+            function tabIndex(id) {
                 for (var i = 0; i < pageTabs.length; i++) {
-                    if (pageTabs[i].id === id) return pageTabs[i];
+                    if (pageTabs[i].id === id) return i;
                 }
-                return null;
+                return -1;
+            }
+
+            function findTab(id) {
+                var i = tabIndex(id);
+                return i < 0 ? null : pageTabs[i];
+            }
+
+            function pinnedCount() {
+                var n = 0;
+                pageTabs.forEach(function (t) { if (t.pinned) n++; });
+                return n;
             }
 
             /*
@@ -12167,9 +12265,34 @@ if (
              */
             function positionPageModal() {
                 if (!tabsEnabled()) return;
+                modal.style.top = Math.max(0, Math.round(tabBar.getBoundingClientRect().bottom)) + 'px';
+            }
 
-                var bottom = tabBar.getBoundingClientRect().bottom;
-                modal.style.top = Math.max(0, Math.round(bottom)) + 'px';
+            /*
+             * Khung của tab chỉ dựng khi LẦN ĐẦU xem tới.
+             *
+             * Tab ghim có mặt trên thanh ngay từ lúc mở POS; nạp luôn cả trang
+             * giao dịch thanh toán vào lúc đó là bắt mọi ca bán hàng phải chờ
+             * một trang mà có thể cả ngày không ai mở.
+             */
+            function ensureFrame(tab) {
+                if (tab.frame) return;
+
+                var frame = document.createElement('iframe');
+                frame.className = 'pos-page-tab-host__frame';
+                frame.setAttribute('title', tab.label);
+                frame.addEventListener('load', function () {
+                    tab.loaded = true;
+                    if (activeTab === tab.id) loading.style.display = 'none';
+                });
+
+                tabHost.appendChild(frame);
+                tab.frame = frame;
+                frame.src = tab.url;      /* gán src SAU khi vào DOM */
+
+                /* Có khung rồi thì khung một-iframe của luồng cũ nhường chỗ. */
+                iframe.style.display = 'none';
+                tabHost.style.display = '';
             }
 
             function showSales() {
@@ -12189,20 +12312,18 @@ if (
                    nó vừa đổi chiều cao phần đầu. */
                 document.body.classList.add('pos-tab-viewing');
 
+                ensureFrame(tab);
                 pageTabs.forEach(function (t) {
-                    t.frame.classList.toggle('is-active', t.id === tab.id);
+                    if (t.frame) t.frame.classList.toggle('is-active', t.id === tab.id);
                 });
 
                 titleNode.textContent = tab.label;
                 loading.style.display = tab.loaded ? 'none' : 'flex';
                 modal.style.display = 'flex';
                 /*
-                 * KHÔNG khoá cuộn của body ở đây.
-                 *
-                 * Hộp thoại giờ chỉ chiếm phần dưới thanh tab, phần đầu vẫn là
-                 * trang POS bình thường — mà ở khổ ≤1439px trang POS được phép
-                 * cuộn (xem khối "VỠ Ở ĐÂU"). Khoá cuộn là chặn luôn đường xem
-                 * hết phần đầu ở mấy khổ đó.
+                 * KHÔNG khoá cuộn của body: hộp thoại chỉ chiếm phần dưới thanh
+                 * tab, phần đầu vẫn là trang POS — mà ở khổ ≤1439px trang POS
+                 * được phép cuộn (xem khối "VỠ Ở ĐÂU").
                  */
                 renderTabs();
                 positionPageModal();
@@ -12210,19 +12331,37 @@ if (
 
             function closeTab(id) {
                 var tab = findTab(id);
-                if (!tab) return;
+                if (!tab || tab.pinned) return;   /* tab ghim không đóng được */
 
-                var index = pageTabs.indexOf(tab);
-                if (tab.frame.parentNode) tab.frame.parentNode.removeChild(tab.frame);
+                var index = tabIndex(id);
+                if (tab.frame && tab.frame.parentNode) {
+                    tab.frame.parentNode.removeChild(tab.frame);
+                }
                 pageTabs.splice(index, 1);
 
                 if (activeTab !== id) {
                     renderTabs();
-                } else {
-                    /* Đóng tab đang xem → sang tab liền kề, hết thì về Bán hàng. */
-                    var next = pageTabs[index - 1] || pageTabs[index] || null;
-                    next ? showTab(next) : showSales();
+                    return;
                 }
+
+                /* Đóng tab đang xem → sang tab liền kề, hết thì về Bán hàng. */
+                var next = pageTabs[index - 1] || pageTabs[index] || null;
+                next ? showTab(next) : showSales();
+            }
+
+            function addTab(label, url, pinned) {
+                var tab = {
+                    id: 'tab' + Date.now() + Math.random().toString(36).slice(2, 6),
+                    label: label,
+                    url: url,
+                    pinned: !!pinned,
+                    loaded: false,
+                    frame: null
+                };
+
+                /* Ghim thì chèn cuối cụm ghim; thường thì nối đuôi. */
+                pinned ? pageTabs.splice(pinnedCount(), 0, tab) : pageTabs.push(tab);
+                return tab;
             }
 
             function openTab(label, url) {
@@ -12230,51 +12369,59 @@ if (
                 pageTabs.forEach(function (t) { if (!found && t.url === url) found = t; });
                 if (found) { showTab(found); return; }
 
-                /* Chạm trần thì bỏ tab cũ nhất không phải tab đang xem. */
+                /* Chạm trần thì bỏ tab CŨ NHẤT không ghim và không đang xem. */
                 if (pageTabs.length >= TAB_MAX) {
                     var victim = null;
-                    pageTabs.forEach(function (t) { if (!victim && t.id !== activeTab) victim = t; });
+                    pageTabs.forEach(function (t) {
+                        if (!victim && !t.pinned && t.id !== activeTab) victim = t;
+                    });
                     if (victim) closeTab(victim.id);
                 }
 
-                var tab = {
-                    id: 'tab' + Date.now() + Math.random().toString(36).slice(2, 6),
-                    label: label,
-                    url: url,
-                    loaded: false,
-                    frame: document.createElement('iframe')
-                };
-
-                tab.frame.className = 'pos-page-tab-host__frame';
-                tab.frame.setAttribute('title', label);
-                tab.frame.addEventListener('load', function () {
-                    tab.loaded = true;
-                    if (activeTab === tab.id) loading.style.display = 'none';
-                });
-
-                tabHost.appendChild(tab.frame);
-                pageTabs.push(tab);
-                tab.frame.src = url;     /* gán src SAU khi vào DOM */
-
-                /* Có tab rồi thì khung một-iframe của luồng cũ nhường chỗ. */
-                iframe.style.display = 'none';
-                tabHost.style.display = '';
-
-                showTab(tab);
+                showTab(addTab(label, url, false));
             }
 
-            function tabNode(id, label, closable) {
+            /*
+             * Kéo thả đổi chỗ tab.
+             *
+             * Tab GHIM (Bán hàng, Quản lý giao dịch thanh toán) đứng yên ở đầu:
+             * đó là hai chỗ bấm nhiều nhất, vị trí phải cố định để bấm theo trí
+             * nhớ chứ không phải nhìn tìm.
+             */
+            function moveTab(dragId, dropId) {
+                if (!dragId || dragId === dropId) return;
+
+                var from = tabIndex(dragId);
+                if (from < 0 || pageTabs[from].pinned) return;
+
+                var moved = pageTabs.splice(from, 1)[0];
+                var min = pinnedCount();
+                var to = dropId === SALES_TAB ? min : tabIndex(dropId);
+                if (to < 0) to = pageTabs.length;
+                if (to < min) to = min;
+
+                pageTabs.splice(to, 0, moved);
+                renderTabs();
+            }
+
+            function tabNode(id, label, pinned) {
                 var el = document.createElement('div');
-                el.className = 'pos-page-tab' + (activeTab === id ? ' is-active' : '');
+                el.className = 'pos-page-tab'
+                    + (activeTab === id ? ' is-active' : '')
+                    + (pinned ? ' pos-page-tab--pinned' : '');
                 el.setAttribute('data-tab-id', id);
-                el.setAttribute('title', label);
+                el.setAttribute('title', pinned
+                    ? label + ' (tab cố định)'
+                    : label + ' — kéo để đổi chỗ');
+
+                if (!pinned) el.setAttribute('draggable', 'true');
 
                 var text = document.createElement('span');
                 text.className = 'pos-page-tab__label';
                 text.textContent = label;
                 el.appendChild(text);
 
-                if (closable) {
+                if (!pinned) {
                     var close = document.createElement('button');
                     close.type = 'button';
                     close.className = 'pos-page-tab__close';
@@ -12290,21 +12437,48 @@ if (
             function renderTabs() {
                 if (!tabsEnabled()) return;
 
-                tabBar.innerHTML = '';
-                tabBar.appendChild(tabNode(SALES_TAB, 'Bán hàng', false));
+                tabStrip.innerHTML = '';
+                tabStrip.appendChild(tabNode(SALES_TAB, 'Bán hàng', true));
                 pageTabs.forEach(function (t) {
-                    tabBar.appendChild(tabNode(t.id, t.label, true));
+                    tabStrip.appendChild(tabNode(t.id, t.label, t.pinned));
                 });
+
+                /* Chỉ còn tab ghim thì không có gì để đóng. */
+                var closable = 0;
+                pageTabs.forEach(function (t) { if (!t.pinned) closable++; });
+                if (tabCloseAll) {
+                    tabCloseAll.style.display = closable > 0 ? '' : 'none';
+                }
             }
 
             if (tabsEnabled()) {
                 document.body.classList.add('pos-has-page-tabs');
+
+                /*
+                 * Tab GHIM mở sẵn theo yêu cầu vận hành: màn đối chiếu giao dịch
+                 * ngân hàng phải luôn ở đó, không phải vào menu tìm. Khung chỉ
+                 * nạp khi bấm vào lần đầu (ensureFrame).
+                 */
+                var pinnedUrl = String(tabBar.getAttribute('data-pinned-url') || '').trim();
+                var pinnedLabel = String(tabBar.getAttribute('data-pinned-label') || '').trim()
+                    || 'Giao dịch thanh toán';
+
+                if (pinnedUrl !== '') {
+                    try {
+                        var pinnedFull = new URL(pinnedUrl, window.location.origin);
+                        pinnedFull.searchParams.set('compact_embed', '1');
+                        addTab(pinnedLabel, pinnedFull.toString(), true);
+                    } catch (error) {
+                        addTab(pinnedLabel, pinnedUrl, true);
+                    }
+                }
+
                 renderTabs();
 
                 /* Đổi khổ cửa sổ / zoom → phần đầu cao lại khác, đo lại. */
                 window.addEventListener('resize', positionPageModal);
 
-                tabBar.addEventListener('click', function (event) {
+                tabStrip.addEventListener('click', function (event) {
                     var closeBtn = event.target.closest('[data-tab-close]');
                     if (closeBtn) {
                         event.stopPropagation();
@@ -12320,13 +12494,61 @@ if (
                 });
 
                 /* Nút giữa chuột đóng tab — nếp quen từ trình duyệt. */
-                tabBar.addEventListener('auxclick', function (event) {
+                tabStrip.addEventListener('auxclick', function (event) {
                     if (event.button !== 1) return;
                     var el = event.target.closest('[data-tab-id]');
-                    if (!el || el.getAttribute('data-tab-id') === SALES_TAB) return;
+                    if (!el) return;
                     event.preventDefault();
                     closeTab(el.getAttribute('data-tab-id'));
                 });
+
+                /* ── Kéo thả đổi chỗ ─────────────────────────────────────── */
+                tabStrip.addEventListener('dragstart', function (event) {
+                    var el = event.target.closest('[data-tab-id]');
+                    if (!el || el.getAttribute('draggable') !== 'true') return;
+
+                    dragTabId = el.getAttribute('data-tab-id');
+                    el.classList.add('is-dragging');
+                    try {
+                        event.dataTransfer.effectAllowed = 'move';
+                        /* Firefox không bắn drop nếu dataTransfer rỗng. */
+                        event.dataTransfer.setData('text/plain', dragTabId);
+                    } catch (error) {}
+                });
+
+                tabStrip.addEventListener('dragover', function (event) {
+                    if (!dragTabId) return;
+                    event.preventDefault();   /* thiếu dòng này là không drop được */
+                    try { event.dataTransfer.dropEffect = 'move'; } catch (error) {}
+                });
+
+                tabStrip.addEventListener('drop', function (event) {
+                    if (!dragTabId) return;
+                    event.preventDefault();
+
+                    var el = event.target.closest('[data-tab-id]');
+                    moveTab(dragTabId, el ? el.getAttribute('data-tab-id') : null);
+                    dragTabId = null;
+                });
+
+                tabStrip.addEventListener('dragend', function () {
+                    dragTabId = null;
+                    Array.prototype.forEach.call(
+                        tabStrip.querySelectorAll('.is-dragging'),
+                        function (el) { el.classList.remove('is-dragging'); }
+                    );
+                });
+
+                if (tabCloseAll) {
+                    tabCloseAll.addEventListener('click', function () {
+                        var doomed = [];
+                        pageTabs.forEach(function (t) { if (!t.pinned) doomed.push(t.id); });
+                        doomed.forEach(closeTab);
+
+                        /* Đóng cả tab đang xem thì phải về đâu đó. */
+                        if (activeTab !== SALES_TAB && !findTab(activeTab)) showSales();
+                    });
+                }
             }
 
             function openModal(title, url, source) {
