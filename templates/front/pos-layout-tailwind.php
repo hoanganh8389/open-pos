@@ -4008,45 +4008,11 @@ if (
      * menu — có thế mới bấm sang tab khác hay mở thêm trang mà không phải
      * thoát ra.
      *
-     * `top` do JS đặt theo vị trí thật của thanh tab (positionPageModal), vì
-     * phần đầu cao thấp khác nhau tuỳ khổ màn: hàng menu xuống dòng là mọi
-     * con số cứng đều sai.
      */
     /*
-     * ─── BỎ THANH TIÊU ĐỀ CỦA HỘP THOẠI KHI CÓ TAB ───────────────────────
-     *
-     * Thanh đó nói "Tiện ích / <tên trang>" và có nút "Quay lại bán hàng" —
-     * cả hai giờ đều thừa: thanh tab đã cho biết đang ở trang nào, còn quay
-     * lại thì bấm tab "Bán hàng" hoặc Esc. Bỏ đi lấy lại ~64px chiều cao cho
-     * báo cáo, đúng mục đích làm tab.
-     *
-     * PHẢI khai lại grid-template-rows cùng lúc: hộp thoại là lưới 2 hàng
-     * `auto minmax(0,1fr)`; ẩn thanh tiêu đề thì chỉ còn MỘT con, nó rơi vào
-     * hàng `auto` và vùng iframe co lại bằng 0 — trang con biến mất. Đây là
-     * đúng cái bẫy đã gặp lúc thêm thanh tab vào hộp thoại.
+     * Hộp thoại (dùng cho MÀN CHẠM) giữ nguyên như cũ — máy bàn không còn
+     * dùng tới nó nữa, nội dung tab nằm thẳng trong lưới.
      */
-    body.pos-has-page-tabs .pos-compact-page-modal__header {
-        display: none;
-    }
-
-    /*
-     * Hộp thoại phải TRẢI KÍN phần dưới thanh tab, không phải một hộp căn giữa.
-     *
-     * Khung ngoài mang class Tailwind `items-center justify-center` — hợp cho
-     * hộp thoại nhỏ, sai cho khung xem trang. Ghi đè ở đây (selector có id nên
-     * thắng class) để nội dung không bị bó vào giữa, chừa hai bên trống.
-     */
-    body.pos-has-page-tabs #pos-compact-page-modal {
-        align-items: stretch;
-        justify-content: stretch;
-    }
-
-    body.pos-has-page-tabs .pos-compact-page-modal__dialog {
-        width: 100%;
-        height: 100%;
-        grid-template-rows: minmax(0, 1fr);
-    }
-
     /*
      * ─── MENU PHẢI NẰM TRÊN HỘP THOẠI ───────────────────────────────────
      *
@@ -4120,22 +4086,78 @@ if (
      * nên vẫn rõ là bấm được, mà không cần tô xanh đặc.
      */
     body.pos-has-page-tabs .pos-compact-top-row {
-        gap: 10px;
-        padding: 6px 8px;
+        gap: 8px;
+        padding: 5px 8px;
         background: #e9eff7;
         border: 1px solid #d3dfec;
         border-bottom: 0;
         border-radius: 9px 9px 0 0;
+
+        /*
+         * ─── LOGO + MENU + THẺ NHÂN VIÊN: MỘT DÒNG, KHÔNG XUỐNG HÀNG ─────
+         *
+         * Mặc định hàng này `flex-wrap: wrap` nên hết chỗ là menu rơi hẳn
+         * xuống dòng thứ hai — tốn thêm ~44px chiều cao vĩnh viễn cho một
+         * thanh mỗi ca chỉ bấm vài lần.
+         *
+         * Ép một dòng. Chỗ không đủ thì nhãn nút tự cắt bớt (…) chứ không
+         * đẩy nhau xuống — xem .pos-compact-menu__btn bên dưới.
+         */
+        flex-wrap: nowrap;
+    }
+
+    body.pos-has-page-tabs .pos-compact-menu {
+        flex-wrap: nowrap;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    body.pos-has-page-tabs .pos-compact-menu__group {
+        min-width: 0;
+    }
+
+    /*
+     * Nút được phép CO khi chật, và cắt nhãn bằng "…".
+     *
+     * `overflow: hidden` đặt trên chính cái NÚT, không đặt trên
+     * `.pos-compact-menu`: đặt ở khối cha thì bảng chọn thả xuống (con của
+     * .pos-compact-menu__group) bị xén mất, bấm menu ra một mẩu trống.
+     */
+    body.pos-has-page-tabs .pos-compact-menu__btn {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Chữ trong nút mới là phần được cắt; icon giữ nguyên để còn nhận ra nút. */
+    body.pos-has-page-tabs .pos-compact-menu__btn > svg,
+    body.pos-has-page-tabs .pos-compact-menu__btn > i {
+        flex: 0 0 auto;
     }
 
     body.pos-has-page-tabs .pos-compact-menu__btn {
-        padding: 7px 10px;
+        padding: 7px 9px;
+        gap: 5px;
         font-size: 12px;
         font-weight: 600;
         border-color: #c3d1e2;
         background: #fff;
         color: #3f5069;
         box-shadow: 0 1px 1px rgba(15, 23, 42, 0.05);
+    }
+
+    /* Logo và tên shop không được đẩy menu xuống dòng — chúng nhường chỗ trước. */
+    body.pos-has-page-tabs .pos-compact-brand {
+        flex: 0 1 auto;
+        min-width: 0;
+        gap: 8px;
+    }
+
+    body.pos-has-page-tabs .pos-compact-brand__title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     body.pos-has-page-tabs .pos-compact-menu__btn:hover,
@@ -4162,13 +4184,6 @@ if (
         background: var(--pos-c-card);
     }
 
-    body.pos-tab-viewing .pos-compact-panel--header {
-        /* Trên hộp thoại (1170), dưới lớp khởi động (1200+). Chỉ có tác dụng
-           khi đang xem tab khác — lúc bán hàng khối đầu trả về z-index 15 để
-           mọi hộp thoại của POS lại nằm trên nó như cũ. */
-        z-index: 1180;
-    }
-
     /*
      * ─── ĐANG XEM TAB KHÁC THÌ GIẤU HÀNG CÔNG CỤ BÁN HÀNG ────────────────
      *
@@ -4185,21 +4200,6 @@ if (
      * là hiện lại, không mất trạng thái vì chỉ ẩn chứ không dỡ.
      */
     body.pos-tab-viewing .pos-compact-header-main {
-        display: none;
-    }
-
-    /*
-     * Lớp nền mờ phải BIẾN MẤT khi có thanh tab.
-     *
-     * Nó là `fixed inset-0` — phủ TRỌN màn hình, kể cả phần menu và thanh tab
-     * nằm ngoài hộp thoại. Để nguyên thì bấm vào menu là trúng nó, và nó mang
-     * data-compact-page-close nên trang đang xem bị đóng ngay: menu nhìn thì
-     * thấy mà không bấm được.
-     *
-     * Bỏ đi cũng không mất gì để nhìn: hộp thoại phủ kín phần dưới bằng nền
-     * trắng đục, lớp mờ này chưa bao giờ lộ ra.
-     */
-    body.pos-has-page-tabs .pos-compact-page-modal__backdrop {
         display: none;
     }
 
@@ -4306,11 +4306,50 @@ if (
         color: #b91c1c;
     }
 
-    /* Khung chứa iframe của các tab: tab nào đang xem thì hiện, còn lại ẩn
-       nhưng vẫn sống. */
+    /* ═════════════════════════════════════════════════════════════════════
+       KHUNG NỘI DUNG TAB — MỘT Ô CỦA LƯỚI, KHÔNG PHẢI LỚP PHỦ
+
+       Đây là chỗ chữa dứt điểm chuỗi lỗi "hộp thoại đặt sai chỗ": không còn
+       toạ độ nào để tính. Khi xem tab thì hai khối bảng hàng / chân ẩn đi,
+       khối này hiện lên chiếm chỗ, lưới tự chia phần còn lại.
+       ═════════════════════════════════════════════════════════════════════ */
+
     .pos-page-tab-host {
-        position: absolute;
-        inset: 0;
+        display: none;
+        position: relative;
+        min-height: 0;
+        padding: 0;
+        overflow: hidden;
+    }
+
+    body.pos-tab-viewing .pos-page-tab-host {
+        display: block;
+    }
+
+    body.pos-tab-viewing .pos-compact-panel--table,
+    body.pos-tab-viewing .pos-compact-panel--footer {
+        display: none;
+    }
+
+    /*
+     * Chỉ còn HAI ô hiện (đầu + nội dung tab) nên khai đúng hai hàng.
+     * Ghim lại chiều cao: lúc này không còn "ba tầng không vừa khung" nữa —
+     * bảng hàng và khối khách hàng đã ẩn — nên ghim là an toàn, và cần thiết
+     * để khung iframe có chiều cao XÁC ĐỊNH (height:100% của một hàng cao
+     * `auto` sẽ ra 0, trang con biến mất).
+     */
+    body.pos-tab-viewing #pos-tailwind-app {
+        height: 98vh;
+    }
+
+    body.pos-tab-viewing .pos-compact-shell {
+        height: 100%;
+        overflow: hidden;
+    }
+
+    body.pos-tab-viewing .pos-compact-shell__grid {
+        height: 100%;
+        grid-template-rows: auto minmax(0, 1fr);
     }
 
     .pos-page-tab-host__frame {
@@ -4323,6 +4362,22 @@ if (
 
     .pos-page-tab-host__frame.is-active {
         display: block;
+    }
+
+    .pos-page-tab-host__loading {
+        position: absolute;
+        inset: 0;
+        /* Trên các iframe: chúng được chèn SAU nên mặc định vẽ đè lên. */
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255, 255, 255, 0.9);
+        color: #000;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
     }
 
     .pos-compact-page-modal__loading {
@@ -5586,6 +5641,26 @@ if (
                     </div>
                 </section>
 
+                <!--
+                    NỘI DUNG TAB — chiếm ĐÚNG chỗ của màn bán hàng, không phải
+                    lớp phủ.
+
+                    Trước đây trang tiện ích nằm trong một hộp thoại
+                    `position: fixed` rồi JS đo toạ độ để đặt nó ngay dưới thanh
+                    tab. Cách đó vỡ liên tục: mỗi khổ màn / mỗi lần cuộn lại ra
+                    một con số khác, lúc thì che mất thanh tab, lúc thì để lộ
+                    giỏ hàng phía trên.
+
+                    Nay bỏ hẳn phép đo: khi xem tab thì ẩn hai khối "bảng hàng"
+                    và "chân", cho khối này hiện lên thay chỗ. Lưới tự chia —
+                    không toạ độ, không z-index, không gì để lệch.
+                    Chỉ máy bàn; màn chạm vẫn dùng hộp thoại như cũ.
+                -->
+                <section id="pos-page-tab-host" class="pos-compact-panel pos-page-tab-host">
+                    <div id="pos-page-tab-loading" class="pos-page-tab-host__loading"
+                        style="display:none;">Đang tải...</div>
+                </section>
+
                 <section class="pos-compact-panel pos-compact-panel--table">
                     <!--
                         Wrapper MỚI — trở thành con trực tiếp thứ nhất (hàng "auto") của
@@ -6559,8 +6634,6 @@ if (
                     <!-- Màn chạm dùng khung một-iframe này như cũ. -->
                     <iframe id="pos-compact-page-modal-iframe" src="about:blank"
                         class="pos-compact-page-modal__iframe"></iframe>
-                    <!-- Máy bàn: mỗi tab một iframe sống trong đây. -->
-                    <div id="pos-page-tab-host" class="pos-page-tab-host" style="display:none;"></div>
                     <div id="pos-compact-page-modal-loading" class="pos-compact-page-modal__loading"
                         style="display:none;">
                         Đang tải...
@@ -12362,6 +12435,7 @@ if (
             var tabStrip = document.getElementById('pos-page-tabs-strip');
             var tabCloseAll = document.getElementById('pos-page-tabs-close-all');
             var tabHost = document.getElementById('pos-page-tab-host');
+            var tabLoading = document.getElementById('pos-page-tab-loading');
 
             /*
              * pageTabs LUÔN xếp: các tab GHIM trước, rồi tới tab thường.
@@ -12397,52 +12471,6 @@ if (
             }
 
             /*
-             * Hộp thoại phải bắt đầu ngay dưới THANH TAB, để menu và thanh tab
-             * luôn bấm được.
-             *
-             * Đo tại chỗ chứ không đặt số cứng: phần đầu cao thấp khác nhau
-             * theo khổ màn (hàng menu xuống dòng, khối "Thông tin phiếu" gập
-             * lại), số cứng nào cũng sai ở một khổ nào đó.
-             */
-            function positionPageModal() {
-                if (!tabsEnabled()) return;
-                if (modal.style.display === 'none') return;   /* đo lúc ẩn là ra số rác */
-
-                /*
-                 * ─── TỰ ĐO GỐC TOẠ ĐỘ, KHÔNG GIẢ ĐỊNH ───────────────────────
-                 *
-                 * Đặt thẳng `top = tabBar.bottom` là ngầm tin rằng
-                 * `position: fixed` neo vào KHUNG NHÌN. Điều đó chỉ đúng khi
-                 * không tổ tiên nào có transform / filter / will-change — mà
-                 * file này dùng mấy thứ đó khá nhiều, và chỉ cần một cái nằm
-                 * đúng nhánh cha là hộp thoại neo vào NÓ chứ không vào khung
-                 * nhìn. Lúc đó số 185px lại được cộng thêm vào gốc của khối cha,
-                 * hộp thoại tụt xuống dưới giỏ hàng — nhìn thành "trang bán hàng
-                 * và trang báo cáo nối đuôi nhau".
-                 *
-                 * Nên đo gốc thật: đặt top = 0 rồi xem hộp thoại rơi vào đâu.
-                 * Chênh bao nhiêu thì bù bấy nhiêu. Đúng cho cả hai trường hợp,
-                 * không cần biết tổ tiên có transform hay không.
-                 */
-                modal.style.top = '0px';
-                var originTop = modal.getBoundingClientRect().top;
-                var wantTop = tabBar.getBoundingClientRect().bottom;
-
-                modal.style.top = Math.max(0, Math.round(wantTop - originTop)) + 'px';
-
-                /*
-                 * Chốt kiểm: đặt xong thì mép trên hộp thoại phải trùng mép
-                 * dưới thanh tab. Lệch nghĩa là còn một tầng bố cục nữa đang
-                 * xen vào — in ra số thật để lần sau khỏi phải đoán.
-                 */
-                var got = modal.getBoundingClientRect().top;
-                if (Math.abs(got - wantTop) > 2) {
-                    console.warn('[TGS POS] Hộp thoại tab lệch chỗ:',
-                        { canhDuoiThanhTab: wantTop, mepTrenHopThoai: got, gocToaDo: originTop });
-                }
-            }
-
-            /*
              * Khung của tab chỉ dựng khi LẦN ĐẦU xem tới.
              *
              * Tab ghim có mặt trên thanh ngay từ lúc mở POS; nạp luôn cả trang
@@ -12457,24 +12485,23 @@ if (
                 frame.setAttribute('title', tab.label);
                 frame.addEventListener('load', function () {
                     tab.loaded = true;
-                    if (activeTab === tab.id) loading.style.display = 'none';
+                    if (activeTab === tab.id && tabLoading) tabLoading.style.display = 'none';
                 });
 
                 tabHost.appendChild(frame);
                 tab.frame = frame;
                 frame.src = tab.url;      /* gán src SAU khi vào DOM */
-
-                /* Có khung rồi thì khung một-iframe của luồng cũ nhường chỗ. */
-                iframe.style.display = 'none';
-                tabHost.style.display = '';
             }
 
+            /*
+             * Về tab Bán hàng = bỏ class .pos-tab-viewing. Lưới tự trả lại hai
+             * khối bảng hàng / chân, khung tab ẩn đi. Không đụng iframe nào nên
+             * trang đang xem dở vẫn sống nguyên.
+             */
             function showSales() {
                 activeTab = SALES_TAB;
                 document.body.classList.remove('pos-tab-viewing');
-                modal.style.display = 'none';
-                loading.style.display = 'none';
-                document.body.style.overflow = '';
+                if (tabLoading) tabLoading.style.display = 'none';
                 renderTabs();
             }
 
@@ -12482,8 +12509,6 @@ if (
                 if (!tab) return;
 
                 activeTab = tab.id;
-                /* Giấu hàng công cụ bán hàng TRƯỚC khi đo vị trí hộp thoại —
-                   nó vừa đổi chiều cao phần đầu. */
                 document.body.classList.add('pos-tab-viewing');
 
                 ensureFrame(tab);
@@ -12491,16 +12516,11 @@ if (
                     if (t.frame) t.frame.classList.toggle('is-active', t.id === tab.id);
                 });
 
-                titleNode.textContent = tab.label;
-                loading.style.display = tab.loaded ? 'none' : 'flex';
-                modal.style.display = 'flex';
-                /*
-                 * KHÔNG khoá cuộn của body: hộp thoại chỉ chiếm phần dưới thanh
-                 * tab, phần đầu vẫn là trang POS — mà ở khổ ≤1439px trang POS
-                 * được phép cuộn (xem khối "VỠ Ở ĐÂU").
-                 */
+                if (tabLoading) {
+                    tabLoading.style.display = tab.loaded ? 'none' : 'flex';
+                }
+
                 renderTabs();
-                positionPageModal();
             }
 
             function closeTab(id) {
@@ -12648,9 +12668,6 @@ if (
                 }
 
                 renderTabs();
-
-                /* Đổi khổ cửa sổ / zoom → phần đầu cao lại khác, đo lại. */
-                window.addEventListener('resize', positionPageModal);
 
                 tabStrip.addEventListener('click', function (event) {
                     var closeBtn = event.target.closest('[data-tab-close]');
@@ -12848,10 +12865,22 @@ if (
                 }
             });
 
+            /*
+             * Đang mở một trang tiện ích hay không.
+             *
+             * Máy bàn dùng TAB (class .pos-tab-viewing), màn chạm dùng hộp
+             * thoại. Chỉ hỏi hộp thoại thì trên máy bàn Esc mất tác dụng —
+             * hộp thoại có bao giờ hiện đâu.
+             */
+            function pageViewOpen() {
+                return document.body.classList.contains('pos-tab-viewing')
+                    || modal.style.display !== 'none';
+            }
+
             document.addEventListener('keydown', function(event) {
                 if (event.key === 'Escape') {
                     closeCompactMenuGroups();
-                    if (modal.style.display !== 'none') {
+                    if (pageViewOpen()) {
                         closeModal();
                     }
                 }
@@ -12865,7 +12894,7 @@ if (
             window.addEventListener('message', function(event) {
                 if (event.origin !== window.location.origin) return;
                 if (!event.data || event.data.type !== 'tgs_pos_close_page_modal') return;
-                if (modal.style.display !== 'none') closeModal();
+                if (pageViewOpen()) closeModal();
             });
 
             /*
