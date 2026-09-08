@@ -4046,7 +4046,21 @@ if (
         z-index: 50;
     }
 
-    body.pos-has-page-tabs .pos-compact-panel--header {
+    /*
+     * CHỈ nâng khi ĐANG XEM TAB KHÁC, không nâng thường trực.
+     *
+     * Nâng thường trực (body.pos-has-page-tabs) thì khối đầu đứng trên MỌI thứ
+     * dùng z-index thấp — và màn "Thu tiền mặt" dùng đúng lớp Tailwind `z-50`.
+     * Kết quả: mở thu tiền ở màn bán hàng thì phần trên của hộp bị khối đầu
+     * cắt mất, nhìn như hộp thoại vẽ hụt.
+     *
+     * Hai tình huống này loại trừ nhau: đang xem báo cáo thì không thu tiền,
+     * mà đang thu tiền thì đang ở tab Bán hàng. Nên buộc vào .pos-tab-viewing
+     * là vừa đủ: lúc xem báo cáo thì bảng chọn của menu vẫn nổi trên iframe,
+     * còn lúc bán hàng thì khối đầu trả về z-index 15 như cũ, mọi hộp thoại
+     * của POS (z-index 50 và 1075–1201) lại nằm trên nó đúng như trước.
+     */
+    body.pos-tab-viewing .pos-compact-panel--header {
         z-index: 80;
     }
 
