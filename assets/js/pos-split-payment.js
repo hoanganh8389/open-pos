@@ -126,6 +126,68 @@ window.posSplitPaymentMethods = {
     return matched?.label || String(method || "");
   },
 
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * BẢNG HÌNH THỨC THANH TOÁN CHO MÀN QR
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Màn QR trước đây chỉ có mỗi mã và số tiền của DÒNG QUÉT MÃ. Với đơn đa
+   * hình thức thì đó là con số nhỏ hơn tổng đơn — thu ngân nhìn 427.778 trên
+   * màn trong khi hoá đơn là 430.000, không có gì để đối chiếu xem phần còn
+   * lại đã thu đủ chưa.
+   *
+   * Nay dựng sẵn danh sách để bày bên trái màn QR: tổng đơn, từng hình thức
+   * khách trả, và dòng nào đang được quét. Thu ngân soát lại một lượt trong
+   * lúc khách quét mã — đúng chỗ và đúng lúc, vì sau bước này là ghi sổ.
+   *
+   * Đơn một hình thức cũng dùng chung hàm này (một dòng duy nhất), để hai
+   * luồng không hiện ra hai kiểu khác nhau.
+   */
+  qrSummaryRows() {
+    const rows = [];
+    const scanning = String(this.qrPreviewTitle || "").trim();
+
+    if (this.isSplitPayment) {
+      (Array.isArray(this.splitPayments) ? this.splitPayments : []).forEach(
+        (row) => {
+          const amount = Math.max(0, Math.round(Number(row?.amount || 0)));
+          if (!row?.active || amount <= 0) return;
+
+          const label = row.label || this.getSplitMethodLabel(row.method);
+          rows.push({
+            label: label,
+            amount: amount,
+            // Dòng khách đang quét: tô lên để không lẫn với mấy dòng đã thu.
+            isScanning: scanning !== "" && label === scanning,
+          });
+        },
+      );
+
+      return rows;
+    }
+
+    // Một hình thức: vẫn hiện một dòng cho hai luồng nhìn giống nhau.
+    const single = Math.max(0, Math.round(Number(this.getTotalWithTax() || 0)));
+    if (single > 0) {
+      rows.push({
+        label: this.getSplitMethodLabel(this.paymentMethod)
+          || String(this.paymentMethod || "Thanh toán"),
+        amount: single,
+        isScanning: true,
+      });
+    }
+
+    return rows;
+  },
+
+  /** Tổng các dòng đang tick — để đối chiếu với tổng đơn ngay trên màn QR. */
+  qrSummaryTotal() {
+    return this.qrSummaryRows().reduce(
+      (sum, row) => sum + Math.max(0, Number(row.amount) || 0),
+      0,
+    );
+  },
+
   /**
    * DÒNG CÂN BẰNG — nơi phần tiền còn lại tự dồn về.
    *

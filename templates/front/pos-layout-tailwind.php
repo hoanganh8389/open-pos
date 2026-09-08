@@ -4307,6 +4307,112 @@ if (
     }
 
     /* ═════════════════════════════════════════════════════════════════════
+       MÀN QR HAI CỘT
+
+       Trái: toàn bộ hình thức thanh toán để thu ngân soát lại lần cuối.
+       Phải: mã QR cho khách quét.
+
+       Khai class riêng thay vì ghép class Tailwind: bộ Tailwind của POS là bản
+       build TĨNH, `max-w-4xl` và `md:grid-cols-2` không có sẵn trong đó — ghép
+       vào thì trên màn hình không có tác dụng gì.
+       ═════════════════════════════════════════════════════════════════════ */
+
+    .pos-qr-modal__dialog {
+        max-width: 940px;
+    }
+
+    .pos-qr-modal__cols {
+        display: grid;
+        grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+        gap: 18px;
+        align-items: start;
+        text-align: left;
+    }
+
+    /* Màn hẹp (máy bàn nhỏ, cửa sổ thu nhỏ): xếp dọc, mã QR xuống dưới. */
+    @media (max-width: 860px) {
+        .pos-qr-modal__cols {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    .pos-qr-modal__recap {
+        border: 1px solid #dbe3ee;
+        border-radius: 12px;
+        background: #f8fafc;
+        padding: 12px 14px;
+    }
+
+    .pos-qr-recap__title {
+        margin-bottom: 8px;
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #64748b;
+    }
+
+    .pos-qr-recap__row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 0;
+        border-bottom: 1px dashed #e2e8f0;
+        font-size: 13px;
+        color: #334155;
+    }
+
+    .pos-qr-recap__row:last-child {
+        border-bottom: 0;
+    }
+
+    .pos-qr-recap__row--total {
+        padding-bottom: 8px;
+        border-bottom: 1px solid #cbd5e1;
+        font-size: 14px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    /* Dòng khách ĐANG quét — tô lên để không lẫn với những dòng đã thu xong. */
+    .pos-qr-recap__row.is-scanning {
+        margin: 2px -8px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        background: #ecfeff;
+        color: #0e7490;
+    }
+
+    .pos-qr-recap__flag {
+        margin-left: 6px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: #06b6d4;
+        color: #fff;
+        font-size: 10px;
+        font-style: normal;
+        font-weight: 700;
+        text-transform: uppercase;
+        vertical-align: middle;
+    }
+
+    .pos-qr-recap__row--sum {
+        margin-top: 6px;
+        padding-top: 8px;
+        border-top: 1px solid #cbd5e1;
+        font-weight: 700;
+    }
+
+    .pos-qr-recap__row--sum.is-ok {
+        color: #047857;
+    }
+
+    .pos-qr-recap__row--sum.is-off {
+        color: #b91c1c;
+    }
+
+    /* ═════════════════════════════════════════════════════════════════════
        KHUNG NỘI DUNG TAB — MỘT Ô CỦA LƯỚI, KHÔNG PHẢI LỚP PHỦ
 
        Đây là chỗ chữa dứt điểm chuỗi lỗi "hộp thoại đặt sai chỗ": không còn
@@ -7567,8 +7673,17 @@ if (
         <div class="fixed inset-0 bg-black bg-opacity-50"></div>
         <!-- max-h + flex col: modal cao hơn màn hình thì phần giữa tự cuộn,
              KHÔNG tràn ra ngoài làm mất tiêu đề như trước. -->
-        <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
-            <div class="p-6 text-center flex-1 min-h-0 overflow-y-auto">
+        <!--
+            HAI CỘT: bên trái soát lại tiền, bên phải để khách quét.
+
+            Thu ngân bấm xong là màn này che hết mọi thứ — nếu ở đây chỉ có mã
+            QR và số tiền của riêng dòng quét mã thì với đơn đa hình thức, con
+            số đó nhỏ hơn tổng đơn mà không có gì để đối chiếu. Đây là lần cuối
+            nhìn được toàn bộ hình thức thanh toán trước khi ghi sổ, nên phải
+            bày ra ngay cạnh mã.
+        -->
+        <div class="relative bg-white rounded-2xl w-full pos-qr-modal__dialog max-h-[90vh] overflow-hidden flex flex-col">
+            <div class="p-6 text-center flex-1 min-h-0 overflow-y-auto pos-qr-modal__body">
                 <!-- Header with gateway name -->
                 <h3 class="text-lg font-bold text-gray-800 mb-2">
                     <span
@@ -7577,6 +7692,42 @@ if (
                 <p class="text-sm text-gray-500 mb-4">Số tiền: <span class="font-bold text-cyan-600"
                         x-text="formatPrice(qrModalMode === 'split_preview' ? qrPreviewAmount : (qrGatewayInfo && qrGatewayInfo.amount ? parseFloat(qrGatewayInfo.amount) : (getTotalWithTax() > 0 ? getTotalWithTax() : 0)))"></span>
                 </p>
+
+                <div class="pos-qr-modal__cols">
+
+                <!-- ── CỘT TRÁI: TOÀN BỘ HÌNH THỨC THANH TOÁN ────────────── -->
+                <div class="pos-qr-modal__recap">
+                    <div class="pos-qr-recap__title">Toàn bộ hình thức thanh toán</div>
+
+                    <div class="pos-qr-recap__row pos-qr-recap__row--total">
+                        <span>Tổng đơn</span>
+                        <strong x-text="formatPrice(getTotalWithTax())"></strong>
+                    </div>
+
+                    <template x-for="(row, idx) in qrSummaryRows()" :key="'qrsum' + idx">
+                        <div class="pos-qr-recap__row" :class="row.isScanning ? 'is-scanning' : ''">
+                            <span>
+                                <span x-text="row.label"></span>
+                                <!-- Nói rõ dòng nào khách đang quét, để thu ngân
+                                     không tưởng mã QR là của cả đơn. -->
+                                <em x-show="row.isScanning" class="pos-qr-recap__flag">đang quét</em>
+                            </span>
+                            <strong x-text="formatPrice(row.amount)"></strong>
+                        </div>
+                    </template>
+
+                    <!-- Lệch tổng là dấu hiệu chia tiền sai — phải thấy TRƯỚC
+                         khi khách quét xong, không phải sau khi ghi sổ. -->
+                    <div class="pos-qr-recap__row pos-qr-recap__row--sum"
+                        :class="Math.round(qrSummaryTotal()) === Math.round(getTotalWithTax()) ? 'is-ok' : 'is-off'">
+                        <span x-text="Math.round(qrSummaryTotal()) === Math.round(getTotalWithTax())
+                            ? 'Đã khớp tổng đơn' : 'LỆCH so với tổng đơn'"></span>
+                        <strong x-text="formatPrice(qrSummaryTotal())"></strong>
+                    </div>
+                </div>
+
+                <!-- ── CỘT PHẢI: MÃ QR ───────────────────────────────────── -->
+                <div class="pos-qr-modal__scan">
 
                 <!-- QR Code -->
                 <div class="bg-gray-100 rounded-xl p-4 mb-4">
@@ -7648,6 +7799,9 @@ if (
                         <span>Đang chờ thanh toán... (<span x-text="qrCheckAttempts"></span>/40)</span>
                     </div>
                 </template>
+
+                </div><!-- /.pos-qr-modal__scan -->
+                </div><!-- /.pos-qr-modal__cols -->
             </div>
 
             <!-- Actions: shrink-0 nên luôn nằm ngoài vùng cuộn. Dù màn hình
