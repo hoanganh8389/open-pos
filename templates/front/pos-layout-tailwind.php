@@ -3884,6 +3884,201 @@ if (
         background: #fff;
     }
 
+    /* ═════════════════════════════════════════════════════════════════════
+       THANH TAB — NGAY DƯỚI MENU (chỉ máy bàn)
+
+       Thứ tự trên màn:  logo + menu  →  THANH TAB  →  nội dung.
+
+       Menu đứng yên, luôn bấm được: mở thêm một trang là thêm một tab, không
+       phải thoát ra khỏi trang đang xem. "Bán hàng" là tab đầu, luôn có,
+       không đóng được.
+
+       ── VÌ SAO ĐẶT TRONG .pos-compact-panel--header ──────────────────────
+       Khối đó là `display:grid` KHÔNG khai `grid-template-rows`, nên hàng
+       sinh ngầm: thêm một con là thêm một hàng, không vỡ gì. Khác hẳn
+       `.pos-compact-shell__grid` (khai cứng 3 hàng, lại có 4 nhánh
+       breakpoint) — chèn vào đó mới là chỗ vỡ bố cục.
+
+       Nhờ nằm trong luồng bình thường nên KHÔNG cần padding-top ở body cũng
+       không cần trừ chiều cao #pos-tailwind-app: chỗ tự chừa ra.
+       ═════════════════════════════════════════════════════════════════════ */
+
+    .pos-page-tabs {
+        display: none;
+        align-items: stretch;
+        gap: 5px;
+        padding: 3px 0 0;
+        border-bottom: 2px solid var(--pos-c-primary);
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: thin;
+    }
+
+    /* Màn chạm không bao giờ có class này nên mọi thứ y như trước. */
+    body.pos-has-page-tabs .pos-page-tabs {
+        display: flex;
+    }
+
+    /*
+     * Hộp thoại trang tiện ích bắt đầu NGAY DƯỚI thanh tab, không phủ lên
+     * menu — có thế mới bấm sang tab khác hay mở thêm trang mà không phải
+     * thoát ra.
+     *
+     * `top` do JS đặt theo vị trí thật của thanh tab (positionPageModal), vì
+     * phần đầu cao thấp khác nhau tuỳ khổ màn: hàng menu xuống dòng là mọi
+     * con số cứng đều sai.
+     */
+    /*
+     * ─── BỎ THANH TIÊU ĐỀ CỦA HỘP THOẠI KHI CÓ TAB ───────────────────────
+     *
+     * Thanh đó nói "Tiện ích / <tên trang>" và có nút "Quay lại bán hàng" —
+     * cả hai giờ đều thừa: thanh tab đã cho biết đang ở trang nào, còn quay
+     * lại thì bấm tab "Bán hàng" hoặc Esc. Bỏ đi lấy lại ~64px chiều cao cho
+     * báo cáo, đúng mục đích làm tab.
+     *
+     * PHẢI khai lại grid-template-rows cùng lúc: hộp thoại là lưới 2 hàng
+     * `auto minmax(0,1fr)`; ẩn thanh tiêu đề thì chỉ còn MỘT con, nó rơi vào
+     * hàng `auto` và vùng iframe co lại bằng 0 — trang con biến mất. Đây là
+     * đúng cái bẫy đã gặp lúc thêm thanh tab vào hộp thoại.
+     */
+    body.pos-has-page-tabs .pos-compact-page-modal__header {
+        display: none;
+    }
+
+    body.pos-has-page-tabs .pos-compact-page-modal__dialog {
+        height: 100%;
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    /*
+     * ─── MENU PHẢI NẰM TRÊN HỘP THOẠI ───────────────────────────────────
+     *
+     * Hộp thoại là `position:fixed` không khai z-index → nó vẽ sau cùng, đè
+     * lên mọi thứ. Còn menu thả xuống bị nhốt trong `.pos-compact-panel--header`
+     * (z-index:15) — khối này tự tạo ngữ cảnh xếp lớp nên `z-index:40` của
+     * `.pos-compact-menu` bên trong không thoát ra được. Kết quả: bấm menu
+     * thấy mở nhưng bảng chọn bị hộp thoại che mất.
+     *
+     * Nâng cả khối đầu lên trên hộp thoại. Không sợ che nội dung: hộp thoại
+     * vốn đã bắt đầu từ dưới thanh tab trở xuống.
+     */
+    body.pos-has-page-tabs #pos-compact-page-modal {
+        z-index: 50;
+    }
+
+    body.pos-has-page-tabs .pos-compact-panel--header {
+        z-index: 80;
+    }
+
+    /*
+     * ─── ĐANG XEM TAB KHÁC THÌ GIẤU HÀNG CÔNG CỤ BÁN HÀNG ────────────────
+     *
+     * Hàng "Lý do xuất / Tìm sản phẩm / Số phiếu xuất / Ngày xuất / Ca làm
+     * việc / Hình thức TT / Nguồn bán" thuộc về MÀN BÁN HÀNG, không phải vỏ.
+     *
+     * Nó nằm trong .pos-compact-panel--header — khối vừa được nâng lên
+     * z-index 80 để bảng chọn của menu không bị hộp thoại che. Nâng cả khối
+     * thì hàng công cụ này nổi lên theo, và người dùng thấy công cụ bán hàng
+     * chồng lên báo cáo đang mở: nhìn như tab hiển thị nhầm nội dung.
+     *
+     * Giấu nó đi khi đang ở tab khác vừa đúng nghĩa (không phải nội dung của
+     * tab đó), vừa lấy thêm một hàng chiều cao cho báo cáo. Về tab Bán hàng
+     * là hiện lại, không mất trạng thái vì chỉ ẩn chứ không dỡ.
+     */
+    body.pos-tab-viewing .pos-compact-header-main {
+        display: none;
+    }
+
+    /*
+     * Lớp nền mờ phải BIẾN MẤT khi có thanh tab.
+     *
+     * Nó là `fixed inset-0` — phủ TRỌN màn hình, kể cả phần menu và thanh tab
+     * nằm ngoài hộp thoại. Để nguyên thì bấm vào menu là trúng nó, và nó mang
+     * data-compact-page-close nên trang đang xem bị đóng ngay: menu nhìn thì
+     * thấy mà không bấm được.
+     *
+     * Bỏ đi cũng không mất gì để nhìn: hộp thoại phủ kín phần dưới bằng nền
+     * trắng đục, lớp mờ này chưa bao giờ lộ ra.
+     */
+    body.pos-has-page-tabs .pos-compact-page-modal__backdrop {
+        display: none;
+    }
+
+    /* Tab đủ to để bấm trúng ngay lần đầu — quầy bấm nhanh, tab bé là bấm
+       trượt sang tab bên cạnh rồi mất trang đang xem. */
+    .pos-page-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 34px;
+        max-width: 260px;
+        padding: 0 10px 0 16px;
+        border: 1px solid #cfdae8;
+        border-bottom: 0;
+        border-radius: 9px 9px 0 0;
+        background: #eef3f9;
+        color: #475569;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .pos-page-tab:hover {
+        background: #fff;
+        color: #1e293b;
+    }
+
+    .pos-page-tab.is-active {
+        background: #fff;
+        color: var(--pos-c-primary);
+        border-color: var(--pos-c-primary);
+        font-weight: 700;
+    }
+
+    .pos-page-tab__label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .pos-page-tab__close {
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: #94a3b8;
+        font-size: 15px;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    .pos-page-tab__close:hover {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    /* Khung chứa iframe của các tab: tab nào đang xem thì hiện, còn lại ẩn
+       nhưng vẫn sống. */
+    .pos-page-tab-host {
+        position: absolute;
+        inset: 0;
+    }
+
+    .pos-page-tab-host__frame {
+        display: none;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #fff;
+    }
+
+    .pos-page-tab-host__frame.is-active {
+        display: block;
+    }
+
     .pos-compact-page-modal__loading {
         position: absolute;
         inset: 0;
@@ -4845,6 +5040,15 @@ if (
                         ?>
                         <?php $tgs_fold_close(); ?>
                     </div>
+
+                    <!--
+                        THANH TAB — ngay dưới menu, trên phần "Lý do xuất…".
+
+                        Menu ở trên đứng yên nên mở thêm trang không phải rời
+                        trang đang xem. Nội dung do JS vẽ; màn chạm không bật
+                        (body không có class .pos-has-page-tabs).
+                    -->
+                    <div id="pos-page-tabs" class="pos-page-tabs"></div>
 
                     <div class="pos-compact-header-main">
                         <!--
@@ -6066,7 +6270,8 @@ if (
 
         <div id="pos-compact-page-modal" class="fixed inset-0 items-center justify-center pos-compact-page-modal pos-compact-page-modal--responsive"
             style="display:none;">
-            <div class="fixed inset-0" style="background: rgba(2, 6, 23, 0.38);" data-compact-page-close="1">
+            <div class="fixed inset-0 pos-compact-page-modal__backdrop"
+                style="background: rgba(2, 6, 23, 0.38);" data-compact-page-close="1">
             </div>
             <div class="pos-compact-page-modal__dialog relative">
                 <!--
@@ -6097,8 +6302,11 @@ if (
                     </div>
                 </div>
                 <div class="pos-compact-page-modal__body">
+                    <!-- Màn chạm dùng khung một-iframe này như cũ. -->
                     <iframe id="pos-compact-page-modal-iframe" src="about:blank"
                         class="pos-compact-page-modal__iframe"></iframe>
+                    <!-- Máy bàn: mỗi tab một iframe sống trong đây. -->
+                    <div id="pos-page-tab-host" class="pos-page-tab-host" style="display:none;"></div>
                     <div id="pos-compact-page-modal-loading" class="pos-compact-page-modal__loading"
                         style="display:none;">
                         Đang tải...
@@ -11882,6 +12090,210 @@ if (
                 'pos-customer-lookup': 'customer_lookup_view'
             };
 
+            /* ══════════════════════════════════════════════════════════════
+               THANH TAB — chỉ máy bàn
+
+               "Bán hàng" là tab đầu, luôn có: nó là TRANG CHỦ chứ không phải
+               iframe, nên "mở" nó chỉ là ẩn hộp thoại đi để lộ màn bán hàng
+               vẫn nằm sẵn phía sau. Giỏ hàng đang gõ dở không hề bị dỡ.
+
+               Trang tiện ích thì mỗi tab một iframe riêng, chuyển tab chỉ
+               ẩn/hiện nên bộ lọc và khoảng ngày đang đặt dở giữ nguyên.
+               ══════════════════════════════════════════════════════════════ */
+
+            var SALES_TAB = '__sales__';
+            var TAB_MAX = 8;   /* mỗi tab là một trang thật đang sống */
+
+            var tabBar = document.getElementById('pos-page-tabs');
+            var tabHost = document.getElementById('pos-page-tab-host');
+            var pageTabs = [];
+            var activeTab = SALES_TAB;
+
+            /* Màn chạm giữ nguyên nếp cũ: một trang một lúc, đóng là nhả luôn. */
+            function tabsEnabled() {
+                return !!tabBar && !!tabHost
+                    && !document.body.classList.contains('pos-theme-mobile-v2');
+            }
+
+            function findTab(id) {
+                for (var i = 0; i < pageTabs.length; i++) {
+                    if (pageTabs[i].id === id) return pageTabs[i];
+                }
+                return null;
+            }
+
+            /*
+             * Hộp thoại phải bắt đầu ngay dưới THANH TAB, để menu và thanh tab
+             * luôn bấm được.
+             *
+             * Đo tại chỗ chứ không đặt số cứng: phần đầu cao thấp khác nhau
+             * theo khổ màn (hàng menu xuống dòng, khối "Thông tin phiếu" gập
+             * lại), số cứng nào cũng sai ở một khổ nào đó.
+             */
+            function positionPageModal() {
+                if (!tabsEnabled()) return;
+
+                var bottom = tabBar.getBoundingClientRect().bottom;
+                modal.style.top = Math.max(0, Math.round(bottom)) + 'px';
+            }
+
+            function showSales() {
+                activeTab = SALES_TAB;
+                document.body.classList.remove('pos-tab-viewing');
+                modal.style.display = 'none';
+                loading.style.display = 'none';
+                document.body.style.overflow = '';
+                renderTabs();
+            }
+
+            function showTab(tab) {
+                if (!tab) return;
+
+                activeTab = tab.id;
+                /* Giấu hàng công cụ bán hàng TRƯỚC khi đo vị trí hộp thoại —
+                   nó vừa đổi chiều cao phần đầu. */
+                document.body.classList.add('pos-tab-viewing');
+
+                pageTabs.forEach(function (t) {
+                    t.frame.classList.toggle('is-active', t.id === tab.id);
+                });
+
+                titleNode.textContent = tab.label;
+                loading.style.display = tab.loaded ? 'none' : 'flex';
+                modal.style.display = 'flex';
+                /*
+                 * KHÔNG khoá cuộn của body ở đây.
+                 *
+                 * Hộp thoại giờ chỉ chiếm phần dưới thanh tab, phần đầu vẫn là
+                 * trang POS bình thường — mà ở khổ ≤1439px trang POS được phép
+                 * cuộn (xem khối "VỠ Ở ĐÂU"). Khoá cuộn là chặn luôn đường xem
+                 * hết phần đầu ở mấy khổ đó.
+                 */
+                renderTabs();
+                positionPageModal();
+            }
+
+            function closeTab(id) {
+                var tab = findTab(id);
+                if (!tab) return;
+
+                var index = pageTabs.indexOf(tab);
+                if (tab.frame.parentNode) tab.frame.parentNode.removeChild(tab.frame);
+                pageTabs.splice(index, 1);
+
+                if (activeTab !== id) {
+                    renderTabs();
+                } else {
+                    /* Đóng tab đang xem → sang tab liền kề, hết thì về Bán hàng. */
+                    var next = pageTabs[index - 1] || pageTabs[index] || null;
+                    next ? showTab(next) : showSales();
+                }
+            }
+
+            function openTab(label, url) {
+                var found = null;
+                pageTabs.forEach(function (t) { if (!found && t.url === url) found = t; });
+                if (found) { showTab(found); return; }
+
+                /* Chạm trần thì bỏ tab cũ nhất không phải tab đang xem. */
+                if (pageTabs.length >= TAB_MAX) {
+                    var victim = null;
+                    pageTabs.forEach(function (t) { if (!victim && t.id !== activeTab) victim = t; });
+                    if (victim) closeTab(victim.id);
+                }
+
+                var tab = {
+                    id: 'tab' + Date.now() + Math.random().toString(36).slice(2, 6),
+                    label: label,
+                    url: url,
+                    loaded: false,
+                    frame: document.createElement('iframe')
+                };
+
+                tab.frame.className = 'pos-page-tab-host__frame';
+                tab.frame.setAttribute('title', label);
+                tab.frame.addEventListener('load', function () {
+                    tab.loaded = true;
+                    if (activeTab === tab.id) loading.style.display = 'none';
+                });
+
+                tabHost.appendChild(tab.frame);
+                pageTabs.push(tab);
+                tab.frame.src = url;     /* gán src SAU khi vào DOM */
+
+                /* Có tab rồi thì khung một-iframe của luồng cũ nhường chỗ. */
+                iframe.style.display = 'none';
+                tabHost.style.display = '';
+
+                showTab(tab);
+            }
+
+            function tabNode(id, label, closable) {
+                var el = document.createElement('div');
+                el.className = 'pos-page-tab' + (activeTab === id ? ' is-active' : '');
+                el.setAttribute('data-tab-id', id);
+                el.setAttribute('title', label);
+
+                var text = document.createElement('span');
+                text.className = 'pos-page-tab__label';
+                text.textContent = label;
+                el.appendChild(text);
+
+                if (closable) {
+                    var close = document.createElement('button');
+                    close.type = 'button';
+                    close.className = 'pos-page-tab__close';
+                    close.setAttribute('data-tab-close', id);
+                    close.setAttribute('title', 'Đóng ' + label);
+                    close.textContent = '×';
+                    el.appendChild(close);
+                }
+
+                return el;
+            }
+
+            function renderTabs() {
+                if (!tabsEnabled()) return;
+
+                tabBar.innerHTML = '';
+                tabBar.appendChild(tabNode(SALES_TAB, 'Bán hàng', false));
+                pageTabs.forEach(function (t) {
+                    tabBar.appendChild(tabNode(t.id, t.label, true));
+                });
+            }
+
+            if (tabsEnabled()) {
+                document.body.classList.add('pos-has-page-tabs');
+                renderTabs();
+
+                /* Đổi khổ cửa sổ / zoom → phần đầu cao lại khác, đo lại. */
+                window.addEventListener('resize', positionPageModal);
+
+                tabBar.addEventListener('click', function (event) {
+                    var closeBtn = event.target.closest('[data-tab-close]');
+                    if (closeBtn) {
+                        event.stopPropagation();
+                        closeTab(closeBtn.getAttribute('data-tab-close'));
+                        return;
+                    }
+
+                    var el = event.target.closest('[data-tab-id]');
+                    if (!el) return;
+
+                    var id = el.getAttribute('data-tab-id');
+                    id === SALES_TAB ? showSales() : showTab(findTab(id));
+                });
+
+                /* Nút giữa chuột đóng tab — nếp quen từ trình duyệt. */
+                tabBar.addEventListener('auxclick', function (event) {
+                    if (event.button !== 1) return;
+                    var el = event.target.closest('[data-tab-id]');
+                    if (!el || el.getAttribute('data-tab-id') === SALES_TAB) return;
+                    event.preventDefault();
+                    closeTab(el.getAttribute('data-tab-id'));
+                });
+            }
+
             function openModal(title, url, source) {
                 var normalizedUrl = String(url || '').trim();
                 if (!normalizedUrl || normalizedUrl === '#') {
@@ -11894,11 +12306,18 @@ if (
                     normalizedUrl = iframeUrl.toString();
                 } catch (error) {}
 
-                titleNode.textContent = String(title || '').trim() || 'Tiện ích';
-                loading.style.display = 'flex';
-                iframe.src = normalizedUrl;
-                modal.style.display = 'flex';
-                document.body.style.overflow = 'hidden';
+                var pageLabel = String(title || '').trim() || 'Tiện ích';
+
+                if (tabsEnabled()) {
+                    /* Trang đã mở sẵn thì nhảy về đúng tab đó, không tải lại. */
+                    openTab(pageLabel, normalizedUrl);
+                } else {
+                    titleNode.textContent = pageLabel;
+                    loading.style.display = 'flex';
+                    iframe.src = normalizedUrl;
+                    modal.style.display = 'flex';
+                    document.body.style.overflow = 'hidden';
+                }
 
                 /*
                  * GHI NHẬN Ở ĐÂY — PHỄU DUY NHẤT.
@@ -11932,7 +12351,18 @@ if (
                 }
             }
 
+            /*
+             * "Quay lại bán hàng" / Esc = chuyển sang TAB BÁN HÀNG.
+             *
+             * Không huỷ tab nào: bán một đơn rồi quay lại báo cáo đang dở là
+             * việc thường ngày ở quầy. Muốn dọn thì bấm ✕ trên từng tab.
+             */
             function closeModal() {
+                if (tabsEnabled()) {
+                    showSales();
+                    return;
+                }
+
                 modal.style.display = 'none';
                 loading.style.display = 'none';
                 iframe.src = 'about:blank';
