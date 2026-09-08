@@ -290,8 +290,15 @@ khi trả hàng — ba chỗ này bắt buộc phải khớp nhau.
 
 Vẫn là công thức (3) của mô hình tiền, chỉ khác mẫu số. ⚠️ **Đừng nhân đơn giá
 của đơn vị nhỏ nhất với tỷ lệ** — đơn giá đó hay là số lẻ vô hạn tuần hoàn
-(9.259,259…), nhân lên rồi làm tròn 4 số là tự chuốc sai lệch. Chia thẳng từ
-tiền hàng thì `SL × đơn giá` luôn khớp lại đúng tiền hàng.
+(9.259,259…), nhân lên rồi cắt số lẻ là tự chuốc sai lệch. Chia thẳng từ tiền
+hàng thì `SL × đơn giá` mới bám sát tiền hàng.
+
+> Việc **làm tròn** ba con số của dòng hoá đơn (đơn giá 2 số lẻ; Thành tiền
+> trước thuế và Tiền thuế tròn đồng) không thuộc file này — luật ở
+> `tgs_shop_management/docs/mo-hinh-tien-va-bang-local-ledger-item.md` và cài
+> đặt ở `TGS_Viettel_Invoice_Flow_Service::api_line_amounts()`. Sau bước đó
+> `SL × đơn giá` khớp Thành tiền trong phạm vi nửa đồng, không phải khớp tuyệt
+> đối.
 
 **Lùi về đơn vị nhỏ nhất khi dữ liệu mâu thuẫn.** `SL × tỷ lệ ≠ quantity` nghĩa
 là ba cột trên đang lệch với sổ kho; khai theo chúng là khai sai lượng hàng với
