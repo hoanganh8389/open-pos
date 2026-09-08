@@ -935,6 +935,16 @@ window.posPaymentMethods = {
   /**
    * Mở phiếu bán hàng sau khi thanh toán, sau đó đặt modal review thuế lên trên.
    * Chỉ tự mở khi plugin Viettel thực sự đã render nút tích hợp trong receipt.
+   *
+   * ── ĐƠN ĐỐI TRỪ ĐI QUA HAI MÀN THUẾ, THEO ĐÚNG THỨ TỰ ───────────────────
+   *
+   *   MÀN 1  hoá đơn ĐIỀU CHỈNH GIẢM của phiếu hoàn
+   *   MÀN 2  review gửi thuế của phiếu BÁN mới   (luồng cũ)
+   *
+   * MÀN 1 gửi lỗi vẫn đi tiếp sang MÀN 2: hai hoá đơn độc lập, và khách đang
+   * đứng đợi bill của phiếu bán. Phiếu điều chỉnh gửi lại lúc nào cũng được ở
+   * Thiết lập → Kiểm tra gửi thuế.
+   * Xem docs/hoan-hang-va-hoa-don-dieu-chinh.md
    */
   openPaidReceiptWithViettelReview() {
     // Màn hoá đơn vừa bật lên: cho tĩnh một nhịp rồi mới nhận Enter, tránh
@@ -946,7 +956,11 @@ window.posPaymentMethods = {
     this.isPrintPending = true;
     this.showReceiptModal = true;
 
-    this.$nextTick(() => {
+    this.$nextTick(async () => {
+      // MÀN 1 — chỉ có ở đơn hoàn kết hợp đổi trả; đơn bán thường bỏ qua.
+      await this.showExchangeReturnAdjustment();
+
+      // MÀN 2 — luồng cũ, không đổi.
       const saleLedgerId = this.getViettelSaleLedgerId();
       const hasViettelIntegration = document.querySelector(
         "[data-viettel-receipt-action]",
@@ -964,6 +978,44 @@ window.posPaymentMethods = {
       this.autoOpenedViettelReviewSaleLedgerId = saleLedgerId;
       this.openItemReviewModal();
     });
+  },
+
+  /**
+   * MÀN 1 của đơn đối trừ: tờ hoá đơn điều chỉnh giảm của phiếu hoàn.
+   *
+   * Chỉ HIỆN RA, không quyết định gì. Nhân viên bấm gửi hay bỏ qua đều xong,
+   * rồi luồng chạy tiếp sang review phiếu bán.
+   *
+   * KHÔNG mở khi không có gì để điều chỉnh (bill Z, dòng chưa từng kê thuế) —
+   * bắt bấm Đóng một hộp rỗng mỗi lần đổi trả là thêm thao tác vô ích.
+   */
+  async showExchangeReturnAdjustment() {
+    const adjustment = this.lastOrderInfo?.exchange_tax_adjustment;
+    const status = String(adjustment?.status || "");
+
+    if (!adjustment || status === "" || status === "not_required" || status === "skipped") {
+      return;
+    }
+    if (typeof window.TGSReturnTaxPreview?.open !== "function") {
+      return;
+    }
+
+    // Đường QR gọi hàm cha nhiều lần (poll + xác nhận tay). Mở lại tờ hoá đơn
+    // điều chỉnh lần hai là nhân viên tưởng mình gửi hụt.
+    const returnCode = String(this.lastOrderInfo?.exchange_return_code || "");
+    if (returnCode !== "" && this.shownExchangeAdjustmentForReturnCode === returnCode) {
+      return;
+    }
+    this.shownExchangeAdjustmentForReturnCode = returnCode;
+
+    try {
+      await window.TGSReturnTaxPreview.open(adjustment, {
+        nextLabel: "gửi thuế phiếu bán",
+      });
+    } catch (error) {
+      // Hộp thuế hỏng cũng KHÔNG được nuốt mất bước review phiếu bán.
+      console.error("[TGS POS] Không mở được hoá đơn điều chỉnh của đơn đối trừ:", error);
+    }
   },
 
   getViettelReceiptAction() {

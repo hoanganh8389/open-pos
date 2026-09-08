@@ -631,19 +631,18 @@ window.TGSReturnModal = (function () {
             closeReturnModal();
 
             /*
-             * ─── HOÀN XONG LÀ XONG, THUẾ GỬI SAU ────────────────────────────────
+             * ─── KHO/TIỀN XONG RỒI MỚI TỚI THUẾ ─────────────────────────────────
              *
-             * Trước đây hoàn xong là mở ngay màn xem trước hoá đơn điều chỉnh, bắt
-             * nhân viên xử lý tại chỗ. Nhưng đó lại đúng là khâu hay hỏng nhất —
-             * INVOICE_NULL, mã số thuế người mua sai, hoá đơn gốc chưa được CQT cấp
-             * mã — và bắt xử lý mấy thứ đó trong lúc khách đang đứng chờ là ngược.
+             * Tới đây phiếu hoàn, hoàn kho và phiếu chi đã ghi sổ xong. Hộp thuế
+             * bên dưới có đóng ngang, mất mạng hay Viettel từ chối thì sổ vẫn
+             * đúng — đó là lý do nó đứng SAU, không phải trước.
              *
-             * Bỏ được vì MỌI lần hoàn đều đã ghi một dòng vào hàng đợi thuế (xem
-             * upsert_queue trong class-tgs-viettel-invoice-return-adjustment.php,
-             * kể cả nhánh blocked lẫn skipped). Không mất phiếu nào; kế toán vào
-             * màn Gửi thuế xử lý sau, ở đó có sẵn xem lại, bỏ tích dòng, gửi lại.
+             * Mọi lần hoàn đều đã ghi một dòng vào hàng đợi thuế (upsert_queue
+             * trong class-tgs-viettel-invoice-return-adjustment.php, kể cả nhánh
+             * blocked lẫn skipped), nên đóng hộp không làm mất phiếu nào: vào
+             * Thiết lập → Kiểm tra gửi thuế gửi lại lúc nào cũng được.
              *
-             * Kho và tiền đã xong tại đây — đó mới là việc của quầy.
+             * Xem docs/hoan-hang-va-hoa-don-dieu-chinh.md
              */
             const taxAdjustment = data?.data?.tax_adjustment || { status: 'not_required' };
             const taxStatus = taxAdjustment.status || 'not_required';
@@ -662,18 +661,37 @@ window.TGSReturnModal = (function () {
         }
     }
     /**
-     * Báo kết quả hoàn, và nói rõ hoá đơn điều chỉnh nằm ở đâu.
+     * Báo kết quả hoàn, rồi mở luôn màn xem trước hoá đơn điều chỉnh.
      *
-     * Không im lặng, cũng không kéo nhân viên vào màn gửi thuế. Chỉ một câu cho
-     * biết phiếu đang ở đâu để lát nữa kế toán tìm.
+     * ── VÌ SAO KHÔNG CÒN CHỈ LÀ MỘT alert() ─────────────────────────────────
+     *
+     * Bản trước chỉ nói "phiếu điều chỉnh đã được xếp hàng, kế toán gửi sau".
+     * Đúng về mặt dữ liệu — không phiếu nào bị mất — nhưng nằm im ở màn Gửi
+     * thuế thì thực tế là KHÔNG AI NHỚ RA. Người vừa hoàn hàng là người biết rõ
+     * đơn đó nhất; để tới lúc kế toán mở màn Gửi thuế thì đã mất ngữ cảnh.
+     *
+     * Nay mở thẳng tờ hoá đơn điều chỉnh ra ngay sau khi hoàn: gửi được thì gửi
+     * luôn, không gửi được thì ít nhất người làm biết là có một việc đang treo
+     * và treo vì lý do gì.
+     *
+     * "Không có gì để điều chỉnh" (bill Z, dòng chưa từng kê thuế) thì KHÔNG mở
+     * hộp — chỉ một dòng thông báo. Ngày nào cũng gặp, bắt bấm Đóng một hộp
+     * rỗng là thêm thao tác vô ích.
      */
     function notifyReturnDone(message, taxStatus, taxAdjustment) {
         const NOTES = {
             not_required: 'Đơn này không có hoá đơn thuế để điều chỉnh.',
             skipped: 'Đơn này không có dòng nào đã kê thuế nên không cần hoá đơn điều chỉnh.',
-            blocked: 'Hoá đơn điều chỉnh CHƯA gửi được — vào màn Gửi thuế để xem lý do và gửi lại.',
-            error: 'Hoá đơn điều chỉnh CHƯA gửi được — vào màn Gửi thuế để xem lý do và gửi lại.',
         };
+
+        const canPreview = taxStatus !== 'not_required'
+            && taxStatus !== 'skipped'
+            && typeof window.TGSReturnTaxPreview?.open === 'function';
+
+        if (canPreview) {
+            window.TGSReturnTaxPreview.open(taxAdjustment);
+            return;
+        }
 
         const note = NOTES[taxStatus]
             || 'Hoá đơn điều chỉnh đã được xếp hàng — gửi ở màn Gửi thuế khi rảnh.';

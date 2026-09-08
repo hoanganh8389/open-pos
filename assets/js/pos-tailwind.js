@@ -662,6 +662,9 @@ function initPosApp() {
     receiptTaxSubmissionCompleted: false,
     receiptPrintStarted: false,
     autoOpenedViettelReviewSaleLedgerId: 0,
+    // Mã phiếu hoàn của đơn đối trừ đã hiện hoá đơn điều chỉnh rồi — chặn mở
+    // lại lần hai khi luồng QR gọi openPaidReceiptWithViettelReview() nhiều lần.
+    shownExchangeAdjustmentForReturnCode: '',
 
     // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] START
     // Nhóm state riêng cho phần tích hợp POS <-> tgs-viettel-invoice.

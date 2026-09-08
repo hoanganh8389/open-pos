@@ -676,6 +676,7 @@ class TGS_POS_Ajax_Order
             $payment_plan = self::apply_exchange_netting_leg($payment_plan, $return_committed);
             $args['payment_plan'] = $payment_plan;
             $args['exchange_return_code'] = $return_committed['return_code'];
+            $args['exchange_tax_adjustment'] = $return_committed['tax_adjustment'] ?? null;
         }
 
         $initial_receipts = self::format_payment_receipts_for_response($payment_plan['initial_receipts'] ?? []);
@@ -843,6 +844,15 @@ class TGS_POS_Ajax_Order
             'is_split_payment' => !empty($payment_plan['is_split_payment']) ? 1 : 0,
             'payment_sync_status' => !empty($pending_payment_receipts) ? 'pending' : 'completed',
             'exchange_return_code' => (string) ($args['exchange_return_code'] ?? ''),
+            /*
+             * Tờ hoá đơn ĐIỀU CHỈNH GIẢM của phiếu hoàn trong đơn đối trừ. Quầy
+             * mở nó TRƯỚC review phiếu bán (xem openPaidReceiptWithViettelReview
+             * trong assets/js/pos-payment.js) — hai hoá đơn độc lập, cái này
+             * hỏng không chặn cái kia.
+             */
+            'exchange_tax_adjustment' => is_array($args['exchange_tax_adjustment'] ?? null)
+                ? $args['exchange_tax_adjustment']
+                : null,
             'message' => !empty($args['exchange_return_code'])
                 ? 'Đã tạo phiếu hoàn ' . $args['exchange_return_code'] . ' và phiếu bán ' . $result['sale_code']
                 : 'Đơn hàng đã được tạo thành công',
@@ -927,6 +937,22 @@ class TGS_POS_Ajax_Order
             'return_code' => (string) $return_result['return_code'],
             'return_ledger_id' => intval($return_result['return_ledger_id'] ?? 0),
             'refund_total' => $refund_total,
+            /*
+             * ─── PHIẾU ĐIỀU CHỈNH GIẢM PHẢI THEO RA TỚI QUẦY ────────────────
+             *
+             * Hook thuế (TGS_Viettel_Invoice_Return_Adjustment::on_return_committed)
+             * đã dựng sẵn payload + hàng đợi và gắn vào $return_result. Bản
+             * trước hàm này chỉ lấy 3 trường đầu, nên tờ hoá đơn điều chỉnh
+             * không bao giờ tới được màn bán — nhân viên đổi trả xong chỉ thấy
+             * review phiếu bán, còn phần điều chỉnh nằm im ở màn Gửi thuế.
+             *
+             * Đây chỉ là ĐƯỜNG DẪN dữ liệu ra: gửi hay không vẫn do người ở
+             * quầy bấm, và gửi lỗi cũng không chặn bước sau.
+             * Xem docs/hoan-hang-va-hoa-don-dieu-chinh.md
+             */
+            'tax_adjustment' => is_array($return_result['tax_adjustment'] ?? null)
+                ? $return_result['tax_adjustment']
+                : ['status' => 'not_required'],
         ];
     }
 
