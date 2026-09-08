@@ -4042,9 +4042,17 @@ if (
      * Nâng cả khối đầu lên trên hộp thoại. Không sợ che nội dung: hộp thoại
      * vốn đã bắt đầu từ dưới thanh tab trở xuống.
      */
-    body.pos-has-page-tabs #pos-compact-page-modal {
-        z-index: 50;
-    }
+    /*
+     * KHÔNG hạ z-index của hộp thoại.
+     *
+     * Nó vốn là 1170 (xem .pos-compact-page-modal). Bản trước tôi đè xuống 50
+     * để khối đầu chui lên trên được — nhưng các panel của màn bán hàng dùng
+     * z-index 95–100, nên chúng vẽ đè lên hộp thoại và trang báo cáo chỉ còn
+     * hiện ra một dải hẹp ở giữa, hai bên là giỏ hàng và thẻ thanh toán.
+     *
+     * Cách đúng là để hộp thoại nguyên 1170 và nâng KHỐI ĐẦU lên trên nó —
+     * xem quy tắc .pos-tab-viewing ngay dưới.
+     */
 
     /*
      * CHỈ nâng khi ĐANG XEM TAB KHÁC, không nâng thường trực.
@@ -4061,7 +4069,10 @@ if (
      * của POS (z-index 50 và 1075–1201) lại nằm trên nó đúng như trước.
      */
     body.pos-tab-viewing .pos-compact-panel--header {
-        z-index: 80;
+        /* Trên hộp thoại (1170), dưới lớp khởi động (1200+). Chỉ có tác dụng
+           khi đang xem tab khác — lúc bán hàng khối đầu trả về z-index 15 để
+           mọi hộp thoại của POS lại nằm trên nó như cũ. */
+        z-index: 1180;
     }
 
     /*
