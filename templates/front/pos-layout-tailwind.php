@@ -201,15 +201,26 @@ if (
         /* Mã QR động sống 5 phút; có đồng hồ đếm ngược trên modal QR. */
         qrCountdownSeconds: 300,
         /*
-         * Chỉ TÊN SHOP — lúc nạp trang chưa biết mã phiếu đang bán (gọi
-         * build_transfer_content() không kèm bill_code nên rơi về nhánh chỉ
-         * trả tên shop). Client tự ghép "<mã phiếu>  - <tên shop>" ở
-         * buildQrMemo() (pos-payment.js) cho các màn QR xem trước; QR THẬT
-         * lúc chốt đơn dùng qr_url do server dựng, đã đúng mã phiếu.
+         * ─── NGUYÊN LIỆU DỰNG NỘI DUNG CHUYỂN KHOẢN Ở CLIENT ────────────
+         *
+         * Nội dung dạng: <mã shop>QR<5 ký tự ngẫu nhiên> - <TÊN SHOP>
+         *                VD: 25624QR42AB3 - LYTHUONGKIET2
+         *
+         * Server chỉ đưa hai phần CỐ ĐỊNH (mã shop, tên shop đã bỏ dấu);
+         * 5 ký tự ngẫu nhiên do client tự sinh cho các màn QR TĨNH / XEM
+         * TRƯỚC — xem buildQrMemo() trong pos-payment.js.
+         *
+         * QR THẬT (có bản ghi thanh toán) vẫn dùng `qr_url` do server dựng:
+         * chuỗi ngẫu nhiên ở đó sinh MỘT lần rồi ghi vào cột `content`, vì
+         * đối soát tiền về phải dò đúng chuỗi đã phát đi.
+         * Xem TTCK_API::build_qr_content().
          */
+        qrShopCode: <?php echo wp_json_encode(
+                        class_exists('TTCK_API') ? TTCK_API::shop_code() : 'CNTEST'
+                    ); ?>,
         qrTransferContent: <?php echo wp_json_encode(
                                 class_exists('TTCK_API')
-                                    ? TTCK_API::build_transfer_content()
+                                    ? TTCK_API::shop_name_slug()
                                     : '',
                                 JSON_UNESCAPED_UNICODE
                             ); ?>
@@ -7754,8 +7765,11 @@ if (
                         <p><strong>Ngân hàng:</strong> <span x-text="bankInfo?.bankId || 'Chưa cấu hình'"></span></p>
                         <p><strong>Số TK:</strong> <span x-text="bankInfo?.accountNo || 'Chưa cấu hình'"></span></p>
                         <p><strong>Chủ TK:</strong> <span x-text="bankInfo?.accountName || 'Chưa cấu hình'"></span></p>
+                        <!-- Hiện ĐÚNG chuỗi đã nhét vào mã QR (qrLastMemo), không
+                             phải mã phiếu: nội dung giờ mang mã QR ngẫu nhiên, đọc
+                             ra mã phiếu là đọc một thứ không có trong sao kê. -->
                         <p><strong>Nội dung:</strong> <span
-                                x-text="qrModalMode === 'split_preview' ? qrPreviewMemo : receiptNo"></span></p>
+                                x-text="qrModalMode === 'split_preview' ? (qrPreviewMemo || qrLastMemo) : (qrLastMemo || receiptNo)"></span></p>
                     </div>
                 </template>
 

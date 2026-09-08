@@ -160,11 +160,7 @@ window.posPaymentMethods = {
       return;
     }
 
-    const invoiceCode =
-      (typeof this.getCurrentInvoiceCodeDisplay === "function"
-        ? this.getCurrentInvoiceCodeDisplay()
-        : "") || this.receiptNo || "POS";
-    const memo = this.buildQrMemo(invoiceCode);
+    const memo = this.buildQrMemo();
 
     this.qrModalMode = "payment";
     this.selectedGateway = gateway;
@@ -190,7 +186,17 @@ window.posPaymentMethods = {
     const accountNo = this.bankInfo.accountNo || "";
     const accountName = this.bankInfo.accountName || "";
     const template = "compact2";
-    const memo = String(options.memo || this.buildQrMemo(this.receiptNo));
+    const memo = String(options.memo || this.buildQrMemo());
+
+    /*
+     * Giữ lại ĐÚNG chuỗi đã nhét vào mã QR để màn hình hiện lại nó.
+     *
+     * Trước đây khối "Nội dung CK" hiện `receiptNo`, còn mã QR mang một chuỗi
+     * khác — nay mã còn sinh ngẫu nhiên nên hai bên lệch hẳn. Thu ngân đọc
+     * nội dung trên màn để đối soát tay mà đọc ra chuỗi không có trong sao kê
+     * thì còn tệ hơn không hiện gì.
+     */
+    this.qrLastMemo = memo;
 
     this.qrImageUrl = `https://img.vietqr.io/image/${bankId}-${accountNo}-${template}.png?amount=${amount}&addInfo=${encodeURIComponent(
       memo,
@@ -204,7 +210,7 @@ window.posPaymentMethods = {
       return;
     }
 
-    const memo = this.buildQrMemo(this.receiptNo || this.lastOrderInfo?.sale_code || "POS-TAM");
+    const memo = this.buildQrMemo();
     this.qrModalMode = "split_preview";
     this.qrPreviewAmount = amount;
     this.qrPreviewMemo = memo;
@@ -417,7 +423,7 @@ window.posPaymentMethods = {
     }
 
     const gateway = (this.wooGateways || []).find((g) => g.id === row?.method) || null;
-    const memo = this.buildQrMemo(this.receiptNo || this.lastOrderInfo?.sale_code || "POS");
+    const memo = this.buildQrMemo();
 
     this.qrModalMode = "payment";
     this.selectedGateway = gateway;
@@ -804,11 +810,26 @@ window.posPaymentMethods = {
    * `posTailwindConfig.qrTransferContent` giờ chỉ còn tên shop (server không
    * biết mã phiếu tại thời điểm nạp trang) — ghép mã phiếu vào phía client.
    */
-  buildQrMemo(billCode) {
-    const shopName = String(window.posTailwindConfig?.qrTransferContent || "").trim();
-    const code = String(billCode || "").trim();
+  /**
+   * 5 ký tự ngẫu nhiên — giống hệt bảng chữ bên server
+   * (TTCK_API::random_qr_token). Bỏ O/I theo yêu cầu, bỏ luôn 0/1 vì nội dung
+   * này bị đọc bằng mắt rồi gõ tay lúc đối soát thủ công.
+   */
+  randomQrToken(length = 5) {
+    const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    let token = "";
+    for (let i = 0; i < length; i++) {
+      token += alphabet[Math.floor(Math.random() * alphabet.length)];
+    }
+    return token;
+  },
 
-    if (!code) return shopName || "TT QR cho CT TGS";
+  buildQrMemo() {
+    const cfg = window.posTailwindConfig || {};
+    const shopCode = String(cfg.qrShopCode || "CNTEST").trim() || "CNTEST";
+    const shopName = String(cfg.qrTransferContent || "").trim();
+    const code = `${shopCode}QR${this.randomQrToken(5)}`;
+
     return shopName ? `${code} - ${shopName}` : code;
   },
 
@@ -828,11 +849,7 @@ window.posPaymentMethods = {
         const memo =
           this.qrModalMode === "split_preview"
             ? this.qrPreviewMemo
-            : this.buildQrMemo(
-                typeof this.getCurrentInvoiceCodeDisplay === "function"
-                  ? this.getCurrentInvoiceCodeDisplay()
-                  : this.receiptNo,
-              );
+            : this.buildQrMemo();
         this.generateQRCode({ amount, memo });
         this.armQrCountdown({});
         return;

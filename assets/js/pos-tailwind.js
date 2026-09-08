@@ -585,6 +585,9 @@ function initPosApp() {
     qrModalMode: "payment",
     qrPreviewAmount: 0,
     qrPreviewMemo: "",
+    /* Nội dung chuyển khoản THẬT SỰ đã nhét vào mã QR đang hiện — dùng để
+       màn hình và mã QR không bao giờ nói hai chuỗi khác nhau. */
+    qrLastMemo: "",
     qrPreviewTitle: "",
     qrGatewayInfo: null,
     wooGateways: [],
