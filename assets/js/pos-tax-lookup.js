@@ -25,9 +25,12 @@
  *      → gọi THẲNG từ trình duyệt. Mỗi shop một IP nên né được trần, và không
  *      phụ thuộc đường ra của máy chủ. Kết quả gửi ngược về máy chủ cache lại.
  *
- * ── ĐIỀN XONG VẪN SỬA ĐƯỢC ──────────────────────────────────────────────────
- * Chỉ ghi đè ô còn TRỐNG, hoặc ô do chính lần tra trước điền vào. Nhân viên đã
- * sửa tay thì không đụng — họ sửa là có lý do.
+ * ── TRA RA RỒI THÌ KHOÁ, KHÔNG CHO SỬA ──────────────────────────────────────
+ * Yêu cầu của kế toán: mã số thuế tra ra doanh nghiệp thì Tên công ty và Địa
+ * chỉ là thông tin CỦA TỔNG CỤC THUẾ, shop không được gõ đè. Gõ sai một chữ là
+ * hoá đơn sai tên/địa chỉ bên mua, mà phát hành xong thì phải làm hoá đơn thay
+ * thế mới sửa được. Gõ nhầm mã thì gõ lại mã — thông tin tự lấy về theo mã mới.
+ * Xem taxLockedFields().
  *
  * Xem functions/ajax/class-tgs-pos-ajax-tax-lookup.php
  */
@@ -262,6 +265,51 @@ window.posTaxLookupMethods = {
       // Cá nhân dùng căn cước: email là đường duy nhất nhận hoá đơn.
       email: digits.length === 12,
     };
+  },
+
+  /**
+   * NHỮNG Ô ĐANG BỊ KHOÁ VÌ LẤY TỪ MÃ SỐ THUẾ.
+   *
+   * ── VÌ SAO PHẢI KHOÁ ────────────────────────────────────────────────────
+   *
+   * Tên công ty và Địa chỉ trên hoá đơn GTGT phải đúng y như đăng ký thuế của
+   * bên mua. Tra mã xong mà vẫn cho gõ đè thì chỉ cần một lần sửa vội —
+   * viết tắt tên công ty, bỏ bớt "Phường", thêm dấu phẩy — là hoá đơn ra sai
+   * thông tin đơn vị. Phát hành rồi thì không sửa được nữa, phải lập hoá đơn
+   * thay thế. Khoá ở đây rẻ hơn nhiều so với đi thay thế sau.
+   *
+   * Gõ nhầm mã số thuế thì SỬA MÃ SỐ THUẾ — tra lại là thông tin tự thay theo
+   * mã mới (xem _applyTaxResult). Đó là đường sửa duy nhất, và cũng là đường
+   * đúng.
+   *
+   * ── KHOÁ TỪNG Ô, KHÔNG KHOÁ CẢ CỤM ──────────────────────────────────────
+   *
+   * Chỉ khoá ô THẬT SỰ có dữ liệu trả về. Có mã tra ra tên công ty nhưng
+   * không có địa chỉ; khoá cả cụm thì nhân viên kẹt cứng — ô Địa chỉ vừa
+   * trống, vừa bắt buộc, vừa không gõ được.
+   *
+   * Mã căn cước cá nhân (12 số) không tra ra gì ⇒ không khoá ô nào, nhân viên
+   * tự gõ như trước.
+   *
+   * @return {{company_name?: boolean, address?: boolean}}
+   */
+  taxLockedFields() {
+    const lookup = this.taxLookup;
+    if (!lookup || !lookup.found || lookup.error) return {};
+
+    const info = lookup.info || {};
+
+    return {
+      company_name: !!String(info.company_name || "").trim(),
+      address: !!String(info.address || "").trim(),
+    };
+  },
+
+  /** Có ô nào đang bị khoá không — để hiện dòng nhắc "sửa bằng cách gõ lại mã". */
+  taxHasLockedField() {
+    const locked = this.taxLockedFields();
+
+    return !!(locked.company_name || locked.address);
   },
 
   /**

@@ -1304,6 +1304,25 @@ window.posPaymentMethods = {
           ? !!this.viettelItemReview?.showCustomerForm
           : false,
       };
+
+      /*
+       * ─── ĐƠN ĐÃ CÓ MÃ SỐ THUẾ: TRA LẠI NGAY KHI MỞ MÀN ──────────────────
+       *
+       * Tên công ty và Địa chỉ chỉ bị khoá khi có kết quả tra cứu trong tay
+       * (xem taxLockedFields). Mở lại một đơn đã lưu mà không tra thì hai ô đó
+       * mở toang — đúng cái kế toán muốn chặn. Tra ngay lúc mở vừa khoá được
+       * ô, vừa lấy lại đúng thông tin mới nhất theo Tổng cục Thuế.
+       *
+       * Không await: form cứ hiện ra trước, khoá theo sau vài trăm mili giây.
+       * Tra hụt (mạng hỏng, mã cá nhân) thì không khoá gì — nhân viên vẫn sửa
+       * tay được như cũ, không ai bị kẹt.
+       */
+      if (!keepCustomerForm) {
+        this.taxLookup = this.emptyTaxLookup();
+        if (String(cust.tax_code || '').trim()) {
+          this.lookupTaxCode();
+        }
+      }
   },
 
   /*

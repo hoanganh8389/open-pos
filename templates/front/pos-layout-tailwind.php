@@ -2265,6 +2265,37 @@ if (
         border-color: #F87171;
     }
 
+    /* ─────────────────────────────────────────────────────────────────────
+       Ô LẤY THEO MÃ SỐ THUẾ — ĐÃ KHOÁ
+
+       Phải NHÌN LÀ BIẾT không gõ được, nếu không nhân viên bấm vào rồi gõ,
+       không thấy chữ hiện ra, tưởng máy treo. Nền xám + con trỏ "không cho
+       phép" nói điều đó ngay trước khi họ chạm bàn phím.
+       ───────────────────────────────────────────────────────────────────── */
+
+    .tax-locked__input {
+        background: #F1F5F9;
+        color: #334155;
+        cursor: not-allowed;
+    }
+
+    .tax-locked__input:focus {
+        border-color: #94A3B8;
+        outline: 0;
+        box-shadow: none;
+    }
+
+    .tax-locked__tag {
+        border: 1px solid #E2E8F0;
+        border-radius: 4px;
+        background: #F8FAFC;
+        padding: 1px 6px;
+        color: #475569;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
     .tax-lookup__btn {
         flex-shrink: 0;
         border: 0;
@@ -8203,6 +8234,18 @@ if (
                                             <p x-show="taxLookup.warning" x-cloak
                                                 class="mt-1 mb-0 text-xs font-medium text-amber-700"
                                                 x-text="taxLookup.warning"></p>
+
+                                            <!--
+                                                Tra ra doanh nghiệp ⇒ Tên công ty + Địa chỉ bị KHOÁ.
+                                                Nói ngay dưới ô mã số thuế rằng đường sửa nằm ở CHÍNH Ô
+                                                NÀY — nếu không, nhân viên sẽ bấm mãi vào ô Tên công ty
+                                                rồi tưởng màn hình treo.
+                                            -->
+                                            <p x-show="taxHasLockedField()" x-cloak
+                                                class="mt-1 mb-0 text-xs text-slate-600">
+                                                🔒 Tên công ty &amp; Địa chỉ lấy theo mã số thuế, không sửa tay
+                                                được. Sai thì <strong>gõ lại mã số thuế</strong> ở ô trên.
+                                            </p>
                                         </div>
                                         <div>
                                             <label class="block text-xs font-medium text-sky-700 mb-0.5">Tên khách
@@ -8211,9 +8254,14 @@ if (
                                                 class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
                                         </div>
                                         <div>
-                                            <label class="block text-xs font-medium text-sky-700 mb-0.5">Tên công
-                                                ty</label>
+                                            <label class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                                <span>Tên công ty</span>
+                                                <span x-show="taxLockedFields().company_name" x-cloak
+                                                    class="tax-locked__tag">🔒 theo mã số thuế</span>
+                                            </label>
                                             <input type="text" x-model="viettelItemReview.customerForm.company_name"
+                                                :readonly="taxLockedFields().company_name"
+                                                :class="taxLockedFields().company_name ? 'tax-locked__input' : ''"
                                                 class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
                                         </div>
                                         <!--
@@ -8229,16 +8277,22 @@ if (
                                             <label
                                                 class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
                                                 <span>Địa chỉ</span>
-                                                <span x-show="taxRequiredFields().address" x-cloak
+                                                <span x-show="taxRequiredFields().address && !taxLockedFields().address"
+                                                    x-cloak
                                                     class="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded px-1.5 py-0.5">*
                                                     BẮT BUỘC khi có mã số thuế</span>
+                                                <span x-show="taxLockedFields().address" x-cloak
+                                                    class="tax-locked__tag">🔒 theo mã số thuế</span>
                                             </label>
                                             <input type="text" data-tax-field="address"
                                                 x-model="viettelItemReview.customerForm.address"
                                                 x-on:input="clearTaxBuyerFieldError('address')"
+                                                :readonly="taxLockedFields().address"
                                                 :class="viettelItemReview.messageField === 'address'
                                                     ? 'border-red-500 ring-1 ring-red-400 bg-red-50'
-                                                    : 'border-sky-300 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white'"
+                                                    : (taxLockedFields().address
+                                                        ? 'border-sky-300 tax-locked__input'
+                                                        : 'border-sky-300 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white')"
                                                 class="w-full rounded-lg border px-2.5 py-1.5 text-sm">
                                             <p x-show="viettelItemReview.messageField === 'address'" x-cloak
                                                 class="mt-1 mb-0 text-xs font-semibold text-red-600"
