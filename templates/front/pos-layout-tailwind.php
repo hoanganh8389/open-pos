@@ -3903,11 +3903,44 @@ if (
        không cần trừ chiều cao #pos-tailwind-app: chỗ tự chừa ra.
        ═════════════════════════════════════════════════════════════════════ */
 
+    /*
+     * ─── DẢI NỀN RIÊNG CHO THANH TAB ────────────────────────────────────
+     *
+     * Màn hình giờ có HAI hàng trông như tab, cách nhau chừng 150px:
+     *
+     *   Bán hàng | Đơn hàng | Phiếu nội bộ …   ← đổi TRANG
+     *   Hóa đơn 1 × | Hóa đơn 2 × | +          ← đổi GIỎ HÀNG
+     *
+     * Cùng hình dạng, cùng có dấu ×, mà bấm nhầm dấu × ở hàng dưới là MẤT
+     * MỘT GIỎ ĐANG BÁN DỞ. Để cả hai trên nền trắng như nhau thì sớm muộn
+     * cũng có người bấm nhầm.
+     *
+     * Nên tách bằng NỀN chứ không chỉ bằng đường kẻ: thanh tab nằm trên một
+     * dải xám xanh tràn hết bề ngang (margin âm bằng đúng padding của khối
+     * đầu), có đường kẻ trên và gạch chân màu chủ đạo. Ba tầng nhìn ra ngay:
+     *
+     *   trắng   — menu
+     *   xám xanh — thanh tab   (vỏ phần mềm)
+     *   trắng   — vùng làm việc
+     *
+     * Tab đang xem để nền TRẮNG nên nó liền mạch với vùng làm việc bên dưới
+     * — đúng ẩn dụ "tờ giấy đang mở", và khác hẳn mấy nút giỏ hàng hình viên
+     * thuốc nằm giữa nền trắng.
+     */
     .pos-page-tabs {
         display: none;
         align-items: stretch;
         gap: 5px;
-        padding: 3px 0 0;
+        /*
+         * KHÔNG dùng margin âm để tràn ra mép thẻ: padding ngang của
+         * .pos-compact-panel--header bị khai lại ở ba khổ màn (10px / 8px /
+         * 6px), nên số âm nào cũng đúng ở một khổ và tràn qua viền bo tròn ở
+         * khổ còn lại. Dải nền nằm gọn trong padding vẫn đủ tách tầng.
+         */
+        margin: 4px 0 0;
+        padding: 5px 8px 0;
+        background: #e3ebf5;
+        border-top: 1px solid #cbd7e6;
         border-bottom: 2px solid var(--pos-c-primary);
         overflow-x: auto;
         overflow-y: hidden;
@@ -4013,11 +4046,13 @@ if (
         min-height: 34px;
         max-width: 260px;
         padding: 0 10px 0 16px;
-        border: 1px solid #cfdae8;
+        /* Tab KHÔNG xem: chìm vào dải nền, tối hơn dải một chút. Tab đang xem
+           mới là thứ phải nổi bật — trắng, nổi hẳn lên khỏi dải. */
+        border: 1px solid #c5d3e5;
         border-bottom: 0;
         border-radius: 9px 9px 0 0;
-        background: #eef3f9;
-        color: #475569;
+        background: #d4e0ef;
+        color: #51617a;
         font-size: 14px;
         font-weight: 600;
         line-height: 1;
@@ -4026,7 +4061,7 @@ if (
     }
 
     .pos-page-tab:hover {
-        background: #fff;
+        background: #edf3fa;
         color: #1e293b;
     }
 
