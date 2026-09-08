@@ -1350,44 +1350,58 @@ class TGS_POS_Ajax_Order
      * Cấp một mã phiếu bán MỚI, đã tăng bộ đếm nguyên tử + kiểm tra sổ.
      *
      * TGS_POS_Sale_Code::generate() đã lo compare-and-swap và dò trùng trong
-     * local_ledger, nên ở đây chỉ cần đặt trước (transient) làm lớp mềm chống
-     * hai nhân viên bấm cùng lúc trong khoảng vài giây.
+     * local_ledger — đó là nguồn sự thật duy nhất.
+     *
+     * ─── MỖI VÒNG LẶP Ở ĐÂY LÀ MỘT SỐ PHIẾU BỊ ĐỐT ──────────────────────────
+     *
+     * Bản cũ còn hỏi thêm transient "mã này có ai đặt trước chưa" và quay lại
+     * generate() khi có — mà generate() thì tăng bộ đếm thật. Nhân viên bấm gần
+     * nhau vài giây là sổ thủng vài số (13, 31–34… mất hẳn) dù chẳng phiếu nào
+     * được lưu. Nay gọi ĐÚNG MỘT LẦN: mã sạch thì nhận, hỏng thì trả '' cho
+     * caller báo lỗi. Transient chỉ còn là ghi chú mềm, không được phép loại mã.
      */
     private static function issue_reserved_sale_code()
     {
-        $attempts = 0;
+        $sale_code = strtoupper(trim((string) self::generate_sale_code()));
 
-        while ($attempts < 20) {
-            $attempts++;
-            $sale_code = strtoupper(trim((string) self::generate_sale_code()));
-            if ($sale_code === '' || !self::is_valid_sale_code($sale_code)) {
-                continue;
-            }
-            // Mã phiếu bán dạng mới không bao giờ đuôi Z; guard cho chắc.
-            if (self::sale_code_looks_like_promo_split($sale_code)) {
-                continue;
-            }
-            if (self::is_sale_code_already_used($sale_code)) {
-                continue;
-            }
-            if (self::get_sale_code_reservation($sale_code)) {
-                continue;
-            }
-            if (self::reserve_sale_code($sale_code)) {
-                return $sale_code;
-            }
+        if ($sale_code === '' || !self::is_valid_sale_code($sale_code)) {
+            return '';
         }
 
-        return '';
+        // Mã phiếu bán dạng mới không bao giờ đuôi Z; guard cho chắc.
+        if (self::sale_code_looks_like_promo_split($sale_code)) {
+            return '';
+        }
+
+        if (self::is_sale_code_already_used($sale_code)) {
+            return '';
+        }
+
+        self::reserve_sale_code($sale_code);
+
+        return $sale_code;
     }
 
     /**
      * Chốt mã phiếu bán lúc THANH TOÁN.
      *
      * Nhiều tab POS cùng hiển thị một số (peek). Tab nào bấm thanh toán trước
-     * thì "nhận" số đó nếu nó CHƯA có trong sổ; tab sau thấy số đã bị dùng →
-     * tự nhảy sang số kế tiếp và ghi cờ $sale_code_reassigned_from để JS báo
-     * cho nhân viên.
+     * thì "nhận" số đó; tab sau tự nhảy sang số kế tiếp và ghi cờ
+     * $sale_code_reassigned_from để JS báo cho nhân viên.
+     *
+     * ─── SỐ PHIẾU KHÔNG ĐƯỢC CHẠY LÙI ───────────────────────────────────────
+     *
+     * Trước đây điều kiện nhận mã khách gửi lên chỉ là "chưa có trong sổ". Một
+     * tab mở lúc 8h00 (peek ra số 14) rồi 8h38 mới bấm thanh toán vẫn được nhận
+     * số 14, dù các tab khác đã bán tới 18 — số phiếu chạy lùi 18 → 14, và số
+     * 13 thì mất hẳn. Đây chính là hiện tượng lệch mã đã thấy ở shop.
+     *
+     * Nay mã khách gửi lên chỉ được nhận khi CHỐT ĐƯỢC số chạy đó bằng
+     * compare-and-swap (TGS_POS_Sale_Code::claim_sale_sequence) — tức số đó
+     * đúng là số kế tiếp NGAY LÚC NÀY. Mã cũ / mã nhảy cóc / thua tranh chấp
+     * đều bị bỏ, cấp mã mới bằng issue_sale(). Chốt xong bộ đếm nhảy ngay tại
+     * chỗ này, không đợi lưu sổ, nên hai máy bấm cùng giây không thể giữ chung
+     * một số.
      */
     private static function claim_or_issue_sale_code($requested_sale_code = '')
     {
@@ -1399,6 +1413,7 @@ class TGS_POS_Ajax_Order
             && self::is_valid_sale_code($requested_sale_code)
             && !self::sale_code_looks_like_promo_split($requested_sale_code)
             && !self::is_sale_code_already_used($requested_sale_code)
+            && self::requested_sale_code_holds_its_turn($requested_sale_code)
         ) {
             return $requested_sale_code;
         }
@@ -1414,6 +1429,37 @@ class TGS_POS_Ajax_Order
         }
 
         return $fresh;
+    }
+
+    /**
+     * Mã khách gửi lên có đúng là "số kế tiếp ngay lúc này" không — và chốt luôn
+     * số đó nếu đúng.
+     *
+     * Trả false (⇒ cấp mã mới) khi:
+     *   - mã không phải dạng tuần tự mới, hoặc là mã bill Z;
+     *   - mã của SHOP KHÁC (tab mở nhầm site, đồng bộ chéo);
+     *   - số chạy đã bị vượt qua (tab để lâu) hoặc nhảy cóc;
+     *   - tab khác vừa chốt đúng số đó trước.
+     *
+     * Lớp cấp mã chưa nạp thì giữ hành vi cũ (nhận mã) — không chặn bán hàng.
+     */
+    private static function requested_sale_code_holds_its_turn($requested_sale_code)
+    {
+        if (!class_exists('TGS_POS_Sale_Code')) {
+            return true;
+        }
+
+        $parsed = TGS_POS_Sale_Code::parse_sale_code($requested_sale_code);
+        if (!$parsed || !empty($parsed['is_split'])) {
+            return false;
+        }
+
+        $prefix = strtoupper((string) TGS_POS_Sale_Code::site_prefix());
+        if ($prefix !== '' && strtoupper((string) $parsed['prefix']) !== $prefix) {
+            return false;
+        }
+
+        return TGS_POS_Sale_Code::claim_sale_sequence($parsed['seq']);
     }
 
     /** Mã khách gửi lên có bị đổi ở lần chốt gần nhất không (để trả về JS). */

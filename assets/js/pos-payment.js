@@ -598,7 +598,7 @@ window.posPaymentMethods = {
     if (payload.code_reassigned && typeof this.showToast === "function") {
       this.showToast(
         "warning",
-        `Số phiếu ${payload.code_reassigned} đã được dùng — hệ thống chuyển sang ${newSaleCode}`,
+        `Số phiếu ${payload.code_reassigned} không còn là số kế tiếp — hệ thống chuyển sang ${newSaleCode}`,
       );
     }
     if (newSaleId > 0) {
