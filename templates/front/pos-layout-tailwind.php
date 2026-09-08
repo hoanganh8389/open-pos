@@ -3937,11 +3937,15 @@ if (
          * 6px), nên số âm nào cũng đúng ở một khổ và tràn qua viền bo tròn ở
          * khổ còn lại. Dải nền nằm gọn trong padding vẫn đủ tách tầng.
          */
-        margin: 4px 0 0;
-        padding: 5px 8px 0;
-        background: #e3ebf5;
-        border-top: 1px solid #cbd7e6;
-        border-bottom: 2px solid var(--pos-c-primary);
+        margin: 0;
+        padding: 4px 6px 0;
+        /* CÙNG màu nền với hàng menu để hai khối dính liền thành MỘT dải vỏ.
+           Viền dưới đậm hơn một nhịp — đó là ranh giới giữa vỏ và vùng làm
+           việc, thứ mắt cần bắt được ngay. */
+        background: #e9eff7;
+        border: 1px solid #d3dfec;
+        border-top: 0;
+        border-bottom: 2px solid #b7c8de;
     }
 
     /*
@@ -4081,6 +4085,83 @@ if (
      * còn lúc bán hàng thì khối đầu trả về z-index 15 như cũ, mọi hộp thoại
      * của POS (z-index 50 và 1075–1201) lại nằm trên nó đúng như trước.
      */
+    /* ═════════════════════════════════════════════════════════════════════
+       VỎ LÙI VỀ SAU, VÙNG LÀM VIỆC TIẾN LÊN TRƯỚC
+
+       Menu và thanh tab là chỗ CHỈ ĐỘNG TỚI KHI CẦN — mỗi ca vài lần. Vùng
+       làm việc thì nhìn suốt ngày. Nhưng menu đang là một hàng nút xanh đặc,
+       to và đậm hơn cả nội dung: mắt cứ bị kéo lên trên, mà chỗ đứng thì lại
+       chiếm của bảng hàng.
+
+       Nên hạ nó xuống nền: nút chuyển sang dạng chìm (nền trắng, chữ xám,
+       viền nhạt), chỉ ăn màu khi rê chuột hoặc đang mở. Vẫn thấy rõ, vẫn bấm
+       trúng, nhưng không giành sự chú ý nữa.
+
+       Kèm bóp chiều cao cả ba tầng vỏ — đổi lại chừng 30px cho vùng làm việc.
+       Chỉ áp cho máy bàn có thanh tab; màn chạm giữ nguyên vì ở đó nút to là
+       cần thiết để chạm trúng.
+       ═════════════════════════════════════════════════════════════════════ */
+
+    body.pos-has-page-tabs .pos-compact-panel--header {
+        gap: 0;
+        padding: 5px 10px 0;
+    }
+
+    /*
+     * ─── HÀNG MENU + THANH TAB = MỘT DẢI VỎ LIỀN, NỀN XÁM XANH ──────────
+     *
+     * Làm nút chìm mà để nền trắng như vùng làm việc thì cả phần đầu thành
+     * một mảng trắng, không còn ranh giới nào — nhìn không ra đâu là vỏ, đâu
+     * là chỗ nhập liệu.
+     *
+     * Cách đúng: phân biệt bằng NỀN CỦA KHỐI, không phải bằng độ đậm của
+     * nút. Hai khối này cùng một màu nền nên dính liền thành một dải; vùng
+     * làm việc bên dưới để trắng. Nút trong dải để trắng — nổi trên nền xám
+     * nên vẫn rõ là bấm được, mà không cần tô xanh đặc.
+     */
+    body.pos-has-page-tabs .pos-compact-top-row {
+        gap: 10px;
+        padding: 6px 8px;
+        background: #e9eff7;
+        border: 1px solid #d3dfec;
+        border-bottom: 0;
+        border-radius: 9px 9px 0 0;
+    }
+
+    body.pos-has-page-tabs .pos-compact-menu__btn {
+        padding: 7px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        border-color: #c3d1e2;
+        background: #fff;
+        color: #3f5069;
+        box-shadow: 0 1px 1px rgba(15, 23, 42, 0.05);
+    }
+
+    body.pos-has-page-tabs .pos-compact-menu__btn:hover,
+    body.pos-has-page-tabs .pos-compact-menu__btn:focus-visible,
+    body.pos-has-page-tabs .pos-compact-menu__group.is-open > .pos-compact-menu__btn {
+        background: var(--pos-c-primary);
+        border-color: var(--pos-c-primary);
+        color: #fff;
+        box-shadow: none;
+    }
+
+    /* Tên shop và logo cũng nhỏ lại một nhịp — đây là nhãn, không phải nút. */
+    body.pos-has-page-tabs .pos-compact-brand__title {
+        font-size: 13.5px;
+    }
+
+    /*
+     * Vùng làm việc bắt đầu từ đây: nền TRẮNG, tách hẳn khỏi dải vỏ xám xanh
+     * bên trên. Đây mới là chỗ mắt phải rơi vào.
+     */
+    body.pos-has-page-tabs .pos-compact-header-main {
+        gap: 3px;
+        padding-top: 8px;
+        background: var(--pos-c-card);
+    }
+
     body.pos-tab-viewing .pos-compact-panel--header {
         /* Trên hộp thoại (1170), dưới lớp khởi động (1200+). Chỉ có tác dụng
            khi đang xem tab khác — lúc bán hàng khối đầu trả về z-index 15 để
@@ -4130,17 +4211,19 @@ if (
         gap: 10px;
         /* Không co, không xuống dòng — dải tab cuộn ngang thay vì bẻ dòng. */
         flex: 0 0 auto;
-        min-height: 34px;
-        max-width: 260px;
-        padding: 0 10px 0 16px;
-        /* Tab KHÔNG xem: chìm vào dải nền, tối hơn dải một chút. Tab đang xem
-           mới là thứ phải nổi bật — trắng, nổi hẳn lên khỏi dải. */
-        border: 1px solid #c5d3e5;
+        /* 28px: vẫn bấm trúng thoải mái, mà tiết kiệm được vài pixel dọc —
+           vùng làm việc được thêm đúng bấy nhiêu. */
+        min-height: 28px;
+        max-width: 230px;
+        padding: 0 8px 0 12px;
+        /* Tab KHÔNG xem: tối hơn dải nền một nhịp nên vẫn thấy rõ đường viền
+           từng tab. Tab đang xem mới trắng, nổi hẳn lên. */
+        border: 1px solid #c3d1e2;
         border-bottom: 0;
-        border-radius: 9px 9px 0 0;
-        background: #d4e0ef;
-        color: #51617a;
-        font-size: 14px;
+        border-radius: 7px 7px 0 0;
+        background: #d7e1ee;
+        color: #4a5b73;
+        font-size: 12.5px;
         font-weight: 600;
         line-height: 1;
         white-space: nowrap;
@@ -4152,10 +4235,19 @@ if (
         color: #1e293b;
     }
 
+    /*
+     * Tab đang xem: TRẮNG như vùng làm việc + vạch màu ở đỉnh. Trắng nổi trên
+     * dải xám xanh là tín hiệu rõ nhất, không cần tô đậm thêm.
+     *
+     * KHÔNG dùng margin âm để nó "thò" xuống đè viền dải: dải tab có
+     * `overflow-y: hidden` (bắt buộc, vì `overflow-x: auto`), phần thò ra sẽ
+     * bị xén mất chứ không hiện.
+     */
     .pos-page-tab.is-active {
         background: #fff;
         color: var(--pos-c-primary);
-        border-color: var(--pos-c-primary);
+        border-color: #b7c8de;
+        box-shadow: inset 0 2px 0 var(--pos-c-primary);
         font-weight: 700;
     }
 
@@ -4165,10 +4257,21 @@ if (
         cursor: default;
     }
 
+    /* Chấm tròn thay cho biểu tượng ghim: nói đúng một điều "tab này cố định"
+       mà không kéo mắt như một hình vẽ màu. */
     .pos-page-tab--pinned .pos-page-tab__label::before {
-        content: '📌';
-        margin-right: 6px;
-        font-size: 11px;
+        content: '';
+        display: inline-block;
+        width: 5px;
+        height: 5px;
+        margin-right: 7px;
+        border-radius: 50%;
+        background: #94a3b8;
+        vertical-align: middle;
+    }
+
+    .pos-page-tab--pinned.is-active .pos-page-tab__label::before {
+        background: var(--pos-c-primary);
     }
 
     .pos-page-tab[draggable="true"] {
