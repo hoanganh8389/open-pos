@@ -7724,6 +7724,12 @@ if (
     window.tgsInvoiceUnitPriceDecimals = <?php echo (int) (class_exists('TGS_Viettel_Invoice_Flow_Service')
         ? TGS_Viettel_Invoice_Flow_Service::unit_price_decimals()
         : 0); ?>;
+    /* Số chữ số của TIỀN DÒNG (Thành tiền trước thuế, Tiền thuế) — mặc định 0,
+       tức luôn tròn đồng, KHÁC với số chữ số của đơn giá ở trên.
+       Xem TGS_Viettel_Invoice_Flow_Service::LINE_AMOUNT_DECIMALS. */
+    window.tgsInvoiceLineAmountDecimals = <?php echo (int) (class_exists('TGS_Viettel_Invoice_Flow_Service')
+        ? TGS_Viettel_Invoice_Flow_Service::line_amount_decimals()
+        : 0); ?>;
     window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24Skus) {
         var u24 = {};
         if (Array.isArray(under24Skus)) {
@@ -7758,13 +7764,14 @@ if (
         }
 
         /*
-         * ─── ĐƠN GIÁ GỬI THUẾ LÀ SỐ NGUYÊN, TIỀN HÀNG PHẢI DỰNG LẠI TỪ NÓ ───
+         * ─── TIỀN HÀNG DỰNG LẠI TỪ ĐƠN GIÁ ĐÃ KHAI, RỒI TRÒN ĐỒNG ───────────
          *
          * Viettel đối chiếu unitPrice × quantity == itemTotalAmountWithoutTax,
-         * lệch 1đ là trả 400 IVI_TOTAL_A_WITHOUT_TAX_AND_UP_QUAN_NOT_COMPARED.
-         * Đơn giá lại bị làm tròn về số nguyên (từ 24/08/2026), nên tiền hàng
-         * của dòng phải tính LẠI TỪ đơn giá đã làm tròn, không phải từ tiền
-         * hàng lẻ: 111.111 ÷ 24 = 4.629,625 → khai 4.630 → tiền hàng 111.120.
+         * lệch cả đồng là trả 400 IVI_TOTAL_A_WITHOUT_TAX_AND_UP_QUAN_NOT_COMPARED
+         * (chênh do làm tròn về đồng thì được). Đơn giá bị cắt còn N số lẻ nên
+         * tiền hàng của dòng phải tính LẠI TỪ đơn giá đã làm tròn, không phải
+         * từ tiền hàng lẻ, rồi LÀM TRÒN ĐỒNG — kế toán không nhận thập phân ở
+         * cột Thành tiền trước thuế và cột Thuế.
          *
          * Thành tiền (gồm thuế) giữ nguyên bằng số khách trả, phần lệch dồn hết
          * vào tiền thuế. Dòng 0%/KCT không có chỗ dồn nên bám theo tiền hàng.
@@ -7786,16 +7793,17 @@ if (
             return Math.round(x * f) / f;
         }
 
-        /* Số lượng lẻ (hoàn 1 hộp của dòng bán theo Vỉ_4 → 0,25 vỉ) làm tích
-           đơn giá × số lượng ra số lẻ, mà tiền hàng phải tròn đúng N số thập
-           phân Viettel cho phép. Nhích đơn giá tới giá trị gần nhất cho tích
-           tròn — giống nan_don_gia_cho_tron_dong() bên PHP.
-           ⚠️ So khớp "đã tròn" phải xét ở đúng N số lẻ, không phải luôn so
-           với số nguyên — xem chú thích ở bản PHP. */
+        /* Nhích đơn giá cho tích tròn đúng số chữ số của TIỀN DÒNG — giống
+           nan_don_gia_cho_tron_dong() bên PHP, và cũng CHỈ chạy khi tiền dòng
+           không được làm tròn về đồng. Xem chú thích đầy đủ ở bản PHP. */
         function nanGia(price, qty, uuTienLen) {
-            var decimals = window.tgsInvoiceUnitPriceDecimals || 0;
+            var decimals = window.tgsInvoiceUnitPriceDecimals || 0,
+                tienLe = window.tgsInvoiceLineAmountDecimals || 0;
+            // Tiền dòng tròn đồng thì tích đã được làm tròn ở apiLineAmounts,
+            // không nắn nữa — nắn ở đó là ép đơn giá về số nguyên. Xem bản PHP.
+            if (tienLe === 0) return price;
             var tich = price * qty;
-            if (!(qty > 0) || Math.abs(tich - roundTo(tich, decimals)) < 1e-6) return price;
+            if (!(qty > 0) || Math.abs(tich - roundTo(tich, tienLe)) < 1e-6) return price;
             var f = Math.pow(10, decimals),
                 n0 = Math.round(price * f);
             for (var i = 1; i <= 200; i++) {
@@ -7803,7 +7811,7 @@ if (
                 for (var k = 0; k < ung.length; k++) {
                     if (ung[k] < 0) continue;
                     var thu = ung[k] * qty / f;
-                    if (Math.abs(thu - roundTo(thu, decimals)) < 1e-6) return ung[k] / f;
+                    if (Math.abs(thu - roundTo(thu, tienLe)) < 1e-6) return ung[k] / f;
                 }
             }
             return price;
@@ -7812,10 +7820,11 @@ if (
         function apiLineAmounts(qty, rawPrice, paidWithTax, taxPct) {
             var q = Math.max(0, qty),
                 coThue = parseFloat(taxPct) > 0,
-                decimals = window.tgsInvoiceUnitPriceDecimals || 0;
+                tienLe = window.tgsInvoiceLineAmountDecimals || 0;
             var price = nanGia(apiUnitPrice(rawPrice, !coThue), q, !coThue);
-            // KHÔNG ép số nguyên: withoutTax được phép có phần lẻ tới N chữ số.
-            var lw = Math.max(0, roundTo(price * q, decimals));
+            /* Thành tiền trước thuế LÀM TRÒN ĐỒNG (kế toán yêu cầu không để
+               thập phân): 87.962,96 × 5 = 439.814,80 → khai 439.815. */
+            var lw = Math.max(0, roundTo(price * q, tienLe));
             if (!coThue) return {
                 price: price,
                 without: lw,
@@ -7828,7 +7837,8 @@ if (
                 price: price,
                 without: lw,
                 withTax: lwt,
-                tax: roundTo(lwt - lw, decimals)
+                // Tiền thuế là phần hiệu ⇒ cũng ra số nguyên theo.
+                tax: roundTo(lwt - lw, tienLe)
             };
         }
 
@@ -7941,9 +7951,8 @@ if (
     };
 
     window.tgsFmtNum = function(n) {
-        // Không ép làm tròn số nguyên nữa: withoutTax/taxAmount giờ được
-        // phép có phần lẻ tới 2 số (xem UNIT_PRICE_DECIMALS) — hiện tối đa
-        // 2 số lẻ, số nguyên vẫn gọn (không thừa số 0).
+        // Tối đa 2 số lẻ cho ĐƠN GIÁ (398.147,67); tiền dòng đã tròn đồng sẵn
+        // từ apiLineAmounts nên hiện ra vẫn là số nguyên, không thừa số 0.
         return (parseFloat(n) || 0).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     };
     window.tgsFmtInvoiceDate = function(s) {
