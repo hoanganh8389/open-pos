@@ -8789,7 +8789,7 @@ if (
                                                  */
                                                 ?>
                                                 <div>Họ tên người mua: <strong
-                                                        x-text="window.tgsBuyerDisplayName((viettelItemReview.customerForm?.customer_name || viettelItemReview.customer?.name || ''), (viettelItemReview.customerForm?.tax_code || viettelItemReview.customer?.tax_code || ''))"></strong>
+                                                        x-text="taxPreviewBuyerName()"></strong>
                                                 </div>
                                                 <div>Tên đơn vị: <span
                                                         x-text="window.tgsIsRetailBuyer((viettelItemReview.customerForm?.customer_name || viettelItemReview.customer?.name || ''), (viettelItemReview.customerForm?.tax_code || viettelItemReview.customer?.tax_code || '')) ? 'Bán cho người tiêu dùng' : (viettelItemReview.customerForm?.company_name || viettelItemReview.customer?.company_name || '')"></span>

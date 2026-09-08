@@ -149,16 +149,39 @@ window.posTaxLookupMethods = {
      * Xét TRƯỚC ô Địa chỉ để nhân viên đi từ trên xuống đúng thứ tự ô trên
      * form, không phải nhảy cóc xuống rồi lại bị đẩy ngược lên.
      *
-     * "Khách lẻ" vẫn qua được: đó là cách kê khai hợp lệ cho đơn bán cho tổ
-     * chức mà không có người mua cụ thể — hệ thống tự đổi thành "Bán cho
-     * người tiêu dùng" ở dòng họ tên (xem tgs-retail-buyer.js). Cái bị chặn
-     * ở đây là Ô TRỐNG, không phải tên chung chung.
      */
-    if (!String(form.customer_name || "").trim()) {
+    const buyerName = String(form.customer_name || "").trim();
+
+    if (!buyerName) {
       return {
         field: "customer_name",
         message:
           "Đã nhập mã số thuế — phải nhập Tên khách hàng để ghi vào dòng Họ tên người mua trên hoá đơn.",
+      };
+    }
+
+    /*
+     * ── CÓ MÃ SỐ THUẾ THÌ KHÔNG ĐƯỢC ĐỂ NHÃN KHÁCH LẺ ─────────────────
+     *
+     * "Khách lẻ" là NHÃN NỘI BỘ, không phải tên người. Để nguyên thì hoá
+     * đơn ra "Họ tên người mua: Bán cho người tiêu dùng" trong khi "Tên đơn
+     * vị" lại là một công ty có mã số thuế — hai dòng nói hai chuyện khác
+     * nhau trên cùng một tờ hoá đơn. Đã bán cho đơn vị thì phải có tên
+     * người mua hàng cụ thể.
+     *
+     * Dùng chung tgsIsPlaceholderBuyerName() với chỗ dựng hoá đơn, để cái
+     * bị chặn ở đây đúng bằng cái sẽ bị đổi thành "Bán cho người tiêu
+     * dùng" lúc gửi — lệch nhau là chặn oan hoặc lọt lưới.
+     */
+    if (
+      typeof window.tgsIsPlaceholderBuyerName === "function"
+      && window.tgsIsPlaceholderBuyerName(buyerName)
+    ) {
+      return {
+        field: "customer_name",
+        message:
+          'Đã nhập mã số thuế — không được để "' + buyerName
+          + '". Nhập TÊN NGƯỜI MUA HÀNG cụ thể, vì hoá đơn bán cho đơn vị không được ghi "Bán cho người tiêu dùng".',
       };
     }
 
@@ -332,6 +355,51 @@ window.posTaxLookupMethods = {
       company_name: !!String(info.company_name || "").trim(),
       address: !!String(info.address || "").trim(),
     };
+  },
+
+  /**
+   * Dòng "Họ tên người mua" cho BẢN XEM TRƯỚC.
+   *
+   * ── VÌ SAO KHÔNG ĐỂ BẢN XEM TRƯỚC TỰ DỰNG NỮA ───────────────────────────
+   *
+   * Nó vốn viết thẳng trong template:
+   *
+   *     tgsBuyerDisplayName(customerForm.customer_name || customer.name, …)
+   *
+   * Cái `||` đó là một cửa hậu: ô Tên khách hàng để trống thì bản xem trước
+   * lặng lẽ lấy tên khách lưu trong đơn, nên nhân viên nhìn thấy một cái tên
+   * dù ô nhập trắng trơn.
+   *
+   * Nay đơn có mã số thuế mà tên còn là nhãn nội bộ ("Khách lẻ") thì hoá đơn
+   * BỊ CHẶN — cả ở màn này lẫn ở máy chủ. Bản xem trước mà vẫn hiện "Bán cho
+   * người tiêu dùng" thì nhân viên bấm gửi, bị chặn, rồi nhìn lên thấy dòng
+   * đó vẫn đẹp đẽ và không hiểu mình sai ở đâu. Nói thẳng "chưa nhập" ngay
+   * trên tờ hoá đơn mẫu là ngắn nhất.
+   *
+   * Đơn KHÔNG có mã số thuế thì giữ nguyên luật cũ: khách lẻ vẫn ra
+   * "Bán cho người tiêu dùng", đó là cách kê khai đúng.
+   */
+  taxPreviewBuyerName() {
+    const form = this._taxForm() || {};
+    const review = this._taxReviewState() || {};
+    const cust = review.customer || {};
+
+    const taxCode = String(form.tax_code || cust.tax_code || "").trim();
+    const name =
+      String(form.customer_name || "").trim() || String(cust.name || "").trim();
+
+    const isPlaceholder =
+      typeof window.tgsIsPlaceholderBuyerName === "function"
+        ? window.tgsIsPlaceholderBuyerName(name)
+        : name === "";
+
+    if (taxCode !== "" && isPlaceholder) {
+      return "⚠ Chưa nhập tên người mua";
+    }
+
+    return typeof window.tgsBuyerDisplayName === "function"
+      ? window.tgsBuyerDisplayName(name, taxCode)
+      : name;
   },
 
   /** Có ô nào đang bị khoá không — để hiện dòng nhắc "sửa bằng cách gõ lại mã". */
@@ -536,15 +604,29 @@ window.posTaxLookupMethods = {
     this._fillTaxField("address", data.address);
 
     /*
-     * KHÔNG đụng ô TÊN KHÁCH HÀNG.
+     * KHÔNG chép tên công ty sang ô TÊN KHÁCH HÀNG.
      *
      * Tên công ty đã nằm ở dòng "Tên đơn vị" của hoá đơn rồi; chép thêm sang
-     * dòng "Họ tên người mua" là sai cách kê khai — chỗ đó phải ghi
-     * "Bán cho người tiêu dùng" khi không có người mua cụ thể, và
-     * tgs-retail-buyer.js đã tự lo việc đó.
+     * dòng "Họ tên người mua" là sai cách kê khai. Bản trước có tự điền, và
+     * đẻ ra lỗi lệch: tra mã A rồi tra mã B thì dòng người mua kẹt lại tên
+     * công ty A trong khi tên đơn vị đã là B.
      *
-     * Bản trước có tự điền, và đẻ ra lỗi lệch: tra mã A rồi tra mã B thì dòng
-     * người mua kẹt lại tên công ty A trong khi tên đơn vị đã là B.
+     * NHƯNG nhãn khách lẻ thì phải DỌN ĐI.
+     *
+     * Tra ra doanh nghiệp nghĩa là đơn này bán cho tổ chức, mà bán cho tổ
+     * chức thì "Khách lẻ" không còn là câu trả lời hợp lệ — taxBuyerRequirement()
+     * sẽ chặn nó ở bước gửi. Để nguyên thì nhân viên phải tự bôi đen xoá đi
+     * rồi mới gõ được (trên điện thoại là cả một thao tác); xoá sẵn thì họ gõ
+     * thẳng vào ô trống, và nhãn đỏ "BẮT BUỘC" nói rõ vì sao ô lại trống.
+     *
+     * Chỉ xoá NHÃN, không đụng tên thật ai đã gõ.
      */
+    if (
+      form
+      && typeof window.tgsIsPlaceholderBuyerName === "function"
+      && window.tgsIsPlaceholderBuyerName(form.customer_name)
+    ) {
+      form.customer_name = "";
+    }
   },
 };
