@@ -448,10 +448,31 @@ HTML;
                                         Sai thì <strong>gõ lại mã số thuế</strong> ở ô trên.
                                     </p>
                                 </div>
+                                <!--
+                                    TÊN KHÁCH HÀNG — bắt buộc ngay khi có mã số thuế.
+
+                                    Ô này đổ dòng "Họ tên người mua" của hoá đơn. Bỏ trống thì bản xem
+                                    trước lặng lẽ rơi về tên khách lưu trong đơn, nhân viên thấy có tên
+                                    nên tưởng đã điền — mà lúc gửi thì hoá đơn ăn theo tên cũ trong sổ.
+                                    Xem taxBuyerRequirement().
+                                -->
                                 <div>
-                                    <label class="block text-xs font-medium text-sky-700 mb-0.5">Tên khách hàng</label>
-                                    <input type="text" x-model="itemReview.customerForm.customer_name"
-                                        class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
+                                    <label class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                        <span>Tên khách hàng</span>
+                                        <span x-show="taxRequiredFields().customer_name" x-cloak
+                                            class="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded px-1.5 py-0.5">*
+                                            BẮT BUỘC khi có mã số thuế</span>
+                                    </label>
+                                    <input type="text" data-tax-field="customer_name"
+                                        x-model="itemReview.customerForm.customer_name"
+                                        x-on:input="clearTaxBuyerFieldError('customer_name')"
+                                        :class="itemReview.messageField === 'customer_name'
+                                            ? 'border-red-500 ring-1 ring-red-400 bg-red-50'
+                                            : 'border-sky-300 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white'"
+                                        class="w-full rounded-lg border px-2.5 py-1.5 text-sm">
+                                    <p x-show="itemReview.messageField === 'customer_name'" x-cloak
+                                        class="mt-1 mb-0 text-xs font-semibold text-red-600"
+                                        x-text="itemReview.message"></p>
                                 </div>
                                 <div>
                                     <label class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">

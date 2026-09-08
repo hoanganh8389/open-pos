@@ -137,6 +137,32 @@ window.posTaxLookupMethods = {
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
     /*
+     * ── TÊN KHÁCH HÀNG: KHÔNG ĐƯỢC BỎ TRỐNG KHI CÓ MÃ SỐ THUẾ ──────────
+     *
+     * Ô này đổ dòng "Họ tên người mua" của hoá đơn. Bỏ trống thì màn xem
+     * trước lặng lẽ rơi về tên khách lưu trong đơn
+     * (`customerForm.customer_name || customer.name`) — nhân viên nhìn thấy
+     * một cái tên trên bản xem trước dù ô nhập trắng trơn, tưởng đã điền
+     * xong. Lúc gửi thì `customer_override` không mang tên nào lên, hoá đơn
+     * ăn theo tên cũ trong sổ, có khi là tên của người khác.
+     *
+     * Xét TRƯỚC ô Địa chỉ để nhân viên đi từ trên xuống đúng thứ tự ô trên
+     * form, không phải nhảy cóc xuống rồi lại bị đẩy ngược lên.
+     *
+     * "Khách lẻ" vẫn qua được: đó là cách kê khai hợp lệ cho đơn bán cho tổ
+     * chức mà không có người mua cụ thể — hệ thống tự đổi thành "Bán cho
+     * người tiêu dùng" ở dòng họ tên (xem tgs-retail-buyer.js). Cái bị chặn
+     * ở đây là Ô TRỐNG, không phải tên chung chung.
+     */
+    if (!String(form.customer_name || "").trim()) {
+      return {
+        field: "customer_name",
+        message:
+          "Đã nhập mã số thuế — phải nhập Tên khách hàng để ghi vào dòng Họ tên người mua trên hoá đơn.",
+      };
+    }
+
+    /*
      * ── ĐỊA CHỈ: BẮT BUỘC VỚI MỌI LOẠI MÃ ──────────────────────────────
      *
      * Trước chỉ đòi với mã doanh nghiệp. Nay đòi cả mã cá nhân: đã xuất hoá
@@ -261,6 +287,9 @@ window.posTaxLookupMethods = {
     if (!digits) return {};
 
     return {
+      // Dòng "Họ tên người mua" trên hoá đơn — bỏ trống là hoá đơn ăn theo tên
+      // cũ trong sổ mà không ai biết.
+      customer_name: true,
       address: true,
       // Cá nhân dùng căn cước: email là đường duy nhất nhận hoá đơn.
       email: digits.length === 12,

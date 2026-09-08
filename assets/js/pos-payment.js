@@ -2440,6 +2440,32 @@ window.posPaymentMethods = {
     const saleLedgerId = Number(this.viettelCQT?.saleLedgerId || 0);
     if (!saleLedgerId || this.viettelCQT?.isSending) return;
 
+    /*
+     * Đường "gửi lại" cũng phải qua ĐÚNG bộ kiểm của lần gửi đầu.
+     *
+     * Nút này hay được bấm ngay sau khi cơ quan thuế từ chối THÔNG TIN NGƯỜI
+     * MUA — tức chỗ đang sai chính là mấy ô này. Bỏ qua kiểm ở đây thì nhân
+     * viên bấm gửi lại với đúng dữ liệu vừa bị từ chối, và ăn thêm một lần từ
+     * chối nữa.
+     */
+    const buyerCheck =
+      typeof this.taxBuyerRequirement === "function"
+        ? this.taxBuyerRequirement()
+        : { field: "", message: "" };
+
+    if (buyerCheck.message) {
+      this.viettelItemReview = {
+        ...(this.viettelItemReview || {}),
+        showModal: true,
+        showCustomerForm: true,
+        confirmStep: false,
+        message: buyerCheck.message,
+        messageField: buyerCheck.field,
+      };
+      this._focusTaxBuyerField(buyerCheck.field);
+      return;
+    }
+
     this.viettelCQT = {
       ...(this.viettelCQT || {}),
       isSending: true,
