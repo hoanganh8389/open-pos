@@ -4025,7 +4025,20 @@ if (
         display: none;
     }
 
+    /*
+     * Hộp thoại phải TRẢI KÍN phần dưới thanh tab, không phải một hộp căn giữa.
+     *
+     * Khung ngoài mang class Tailwind `items-center justify-center` — hợp cho
+     * hộp thoại nhỏ, sai cho khung xem trang. Ghi đè ở đây (selector có id nên
+     * thắng class) để nội dung không bị bó vào giữa, chừa hai bên trống.
+     */
+    body.pos-has-page-tabs #pos-compact-page-modal {
+        align-items: stretch;
+        justify-content: stretch;
+    }
+
     body.pos-has-page-tabs .pos-compact-page-modal__dialog {
+        width: 100%;
         height: 100%;
         grid-template-rows: minmax(0, 1fr);
     }
@@ -12290,7 +12303,40 @@ if (
              */
             function positionPageModal() {
                 if (!tabsEnabled()) return;
-                modal.style.top = Math.max(0, Math.round(tabBar.getBoundingClientRect().bottom)) + 'px';
+                if (modal.style.display === 'none') return;   /* đo lúc ẩn là ra số rác */
+
+                /*
+                 * ─── TỰ ĐO GỐC TOẠ ĐỘ, KHÔNG GIẢ ĐỊNH ───────────────────────
+                 *
+                 * Đặt thẳng `top = tabBar.bottom` là ngầm tin rằng
+                 * `position: fixed` neo vào KHUNG NHÌN. Điều đó chỉ đúng khi
+                 * không tổ tiên nào có transform / filter / will-change — mà
+                 * file này dùng mấy thứ đó khá nhiều, và chỉ cần một cái nằm
+                 * đúng nhánh cha là hộp thoại neo vào NÓ chứ không vào khung
+                 * nhìn. Lúc đó số 185px lại được cộng thêm vào gốc của khối cha,
+                 * hộp thoại tụt xuống dưới giỏ hàng — nhìn thành "trang bán hàng
+                 * và trang báo cáo nối đuôi nhau".
+                 *
+                 * Nên đo gốc thật: đặt top = 0 rồi xem hộp thoại rơi vào đâu.
+                 * Chênh bao nhiêu thì bù bấy nhiêu. Đúng cho cả hai trường hợp,
+                 * không cần biết tổ tiên có transform hay không.
+                 */
+                modal.style.top = '0px';
+                var originTop = modal.getBoundingClientRect().top;
+                var wantTop = tabBar.getBoundingClientRect().bottom;
+
+                modal.style.top = Math.max(0, Math.round(wantTop - originTop)) + 'px';
+
+                /*
+                 * Chốt kiểm: đặt xong thì mép trên hộp thoại phải trùng mép
+                 * dưới thanh tab. Lệch nghĩa là còn một tầng bố cục nữa đang
+                 * xen vào — in ra số thật để lần sau khỏi phải đoán.
+                 */
+                var got = modal.getBoundingClientRect().top;
+                if (Math.abs(got - wantTop) > 2) {
+                    console.warn('[TGS POS] Hộp thoại tab lệch chỗ:',
+                        { canhDuoiThanhTab: wantTop, mepTrenHopThoai: got, gocToaDo: originTop });
+                }
             }
 
             /*
