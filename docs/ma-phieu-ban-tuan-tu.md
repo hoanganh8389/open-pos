@@ -52,8 +52,16 @@
 ## 3. Bộ đếm & chống trùng
 
 - Mỗi blog một option **`tgs_pos_sale_seq`** (autoload = no) giữ số chạy.
-- Tăng bằng **compare-and-swap trực tiếp trên `wp_options`** (không qua cache) —
-  hai máy bán cùng lúc không thể lấy trùng số. Xem `next_sale_sequence()`.
+- Tăng bằng **MỘT câu UPDATE tự tham chiếu** trên `wp_options`, không qua cache:
+  `SET option_value = CAST(option_value AS UNSIGNED) + 1`. Câu này khoá dòng và
+  luôn cộng trên giá trị mới nhất, nên hai máy bán cùng lúc không thể lấy trùng
+  số — kể cả khi lệnh nằm trong transaction (mã phiếu hoàn được cấp bên trong
+  transaction của phiếu hoàn). Xem `advance_seq_option()`; `next_sale_sequence()`
+  và các bộ đếm hoàn/thu/chi đều đi qua đây.
+  > Trước đây dùng vòng "đọc rồi compare-and-swap". Trong transaction
+  > (REPEATABLE READ) mọi lần đọc lại trả về cùng một ảnh chụp, nên hễ thua
+  > tranh chấp một lần là thua mãi tới hết 50 vòng → mã hoàn rơi về dạng ngẫu
+  > nhiên `PHH-########`. Đã bỏ.
 - **Seed lần đầu** (khi chưa có dòng đếm) =
   `max( highest_existing_sale_seq(shop), inherited_start(blog) )`:
   - `highest_existing_sale_seq()` quét `local_ledger` mọi dạng mã bán của shop
@@ -67,19 +75,66 @@
 
 1. Mỗi tab hiển thị **`peek()`** — số kế tiếp từ DB, **KHÔNG tăng bộ đếm**. Vì
    vậy nhiều tab có thể thấy **cùng một số**. Đúng như thiết kế.
-2. Bấm **Thanh toán**: backend chốt mã ở `TGS_POS_Order_Handler::create_order()`
-   — điểm chốt DUY NHẤT tạo phiếu bán:
-   - Nếu `sale_code` khách gửi lên **chưa có** trong `local_ledger` → nhận.
-   - Nếu **đã có** (tab khác vừa dùng, hoặc phần mềm cũ chiếm) → xin mã sạch kế
-     tiếp bằng `TGS_POS_Sale_Code::generate()`, và trả `code_reassigned` =
-     mã cũ. JS hiện toast *"Số phiếu … đã được dùng — hệ thống chuyển sang …"*.
-3. Lưu phiếu bán OK → `TGS_POS_Sale_Code::mark_used($seq)` đẩy bộ đếm lên số vừa
-   dùng → lần bán / tab sau `peek()` ra số kế tiếp đúng.
+2. Bấm **Thanh toán**: backend chốt mã ở `claim_or_issue_sale_code()` (gọi từ
+   `save_order()`, trước mọi transaction). Mã tab gửi lên chỉ được nhận khi thoả
+   **CẢ HAI**:
+   - **chưa có** trong `local_ledger`, **và**
+   - **đúng là số kế tiếp NGAY LÚC NÀY** —
+     `TGS_POS_Sale_Code::claim_sale_sequence($seq)` chỉ thắng khi bộ đếm đang là
+     `$seq - 1`, và chốt luôn bộ đếm lên `$seq` ngay tại đó (không đợi lưu sổ).
+     Kèm kiểm tra mã đúng shop của site, không phải mã bill Z.
+   Trượt bất kỳ vế nào → xin mã sạch kế tiếp bằng `TGS_POS_Sale_Code::generate()`
+   và trả `code_reassigned` = mã cũ. JS hiện toast *"Số phiếu … không còn là số
+   kế tiếp — hệ thống chuyển sang …"*.
+3. Lưu phiếu bán OK → `TGS_POS_Sale_Code::mark_used($seq)` (lưới an toàn; sau
+   bước 2 bộ đếm thường đã đúng rồi).
+
+> ### ⚠ Vế thứ hai sinh ra sau sự cố số phiếu chạy lùi (09/2026)
+> Bản đầu chỉ hỏi *"mã này đã có trong sổ chưa?"*. Một tab mở lúc 8h00 (peek ra
+> số 14) mà 8h38 mới bấm thanh toán vẫn được nhận số 14, trong khi các tab khác
+> đã bán tới 18 → sổ chứng từ nhảy **18 → 14**, và số 13 mất hẳn. Cùng lỗi đó có
+> ở màn "Tạo phiếu bán" của `tgs_shop_management` (xem mục 4b). **Điều kiện
+> "chưa có trong sổ" KHÔNG BAO GIỜ đủ để nhận một số phiếu** — phải chốt được
+> lượt của nó.
+
+> ### Thủng số là chấp nhận được, chạy lùi thì không
+> Một số bị **tiêu mà không thành phiếu** (khách bỏ ngang màn QR ngân hàng, lưu
+> phiếu lỗi) sẽ để lại lỗ hổng trong dãy số — giống chứng từ huỷ, chấp nhận
+> được. Điều tuyệt đối không được phép là số phiếu **nhỏ hơn** số đã phát trước
+> đó về mặt thời gian.
 
 Đường AJAX liên quan (`functions/ajax/class-tgs-pos-ajax-order.php`):
-`tgs_pos_get_next_sale_code` → `peek()`; `claim_or_issue_sale_code()` /
-`issue_reserved_sale_code()` → `issue_sale()` / `generate()`; response mang
-`sale_code`, `next_sale_code` (peek), `code_reassigned`.
+`tgs_pos_get_next_sale_code` → `peek()`; `claim_or_issue_sale_code()` →
+`requested_sale_code_holds_its_turn()` → `claim_sale_sequence()`, hoặc
+`issue_reserved_sale_code()` → `generate()`; response mang `sale_code`,
+`next_sale_code` (peek), `code_reassigned`.
+
+`issue_reserved_sale_code()` gọi `generate()` **đúng một lần**. Bản cũ còn vòng
+lặp hỏi transient "mã này có ai đặt trước chưa" rồi quay lại `generate()` — mà
+`generate()` tăng bộ đếm thật, nên mỗi vòng lặp là một số phiếu bị đốt oan.
+
+## 4b. Màn "Tạo phiếu bán" của `tgs_shop_management`
+
+Cùng luật, cùng bộ đếm (gọi sang chính `TGS_POS_Sale_Code`):
+
+1. Mở form → AJAX `ticket_generate_code` với `prefix=PB` → **`peek()`** qua
+   `tgs_shop_peek_sale_invoice_code()`, **không tiêu số**.
+   (Trước đây đường này gọi `generate()` — mở form rồi bỏ ngang là thủng một số.)
+2. Bấm **Lưu** → `TGS_Shop_Ajax_Ticket_Base::save_ticket_base('sale')` chốt mã:
+   dò trùng `local_ledger` **và** `sale_ticket_code_holds_its_turn()` →
+   `claim_sale_sequence()`. Trượt → cấp mã mới + `code_reassigned` trong
+   response → `ticket-create-base.js` hiện cảnh báo.
+3. Đường API đồng bộ (`TGS_API_Sales::normalize_sale_code`) **giữ nguyên** mã hệ
+   ngoài đẩy vào (không chốt lượt — đổi mã là mất dấu chứng từ), nhưng gọi
+   `mark_used()` để bộ đếm của site đi theo, và chỉ khi mã đúng prefix của site.
+
+## 4c. Phiếu hoàn — không dính lỗi này
+
+Mã phiếu hoàn **không bao giờ do client gửi lên**: `TGS_POS_Return_Service` sinh
+mã ngay bên trong transaction, sát trước lệnh `INSERT` phiếu hoàn
+(`generate_return_code()`). Không có `peek` phía POS, không có ô nhập tay, nên
+không có khoảng trống thời gian để số chạy lùi. `peek_return_code()` chỉ phục vụ
+màn cấu hình kế thừa ở trang quản trị.
 
 ## 5. Cấu hình kế thừa từ phần mềm cũ
 
@@ -132,10 +187,16 @@
 | Việc | File |
 |---|---|
 | Dạng mã, bộ đếm, peek/issue/mark_used/to_split_code/parse | `tgs_pos/includes/class-tgs-pos-sale-code.php` |
-| Cấp & chốt mã lúc bán, cờ `code_reassigned` | `tgs_pos/functions/ajax/class-tgs-pos-ajax-order.php` |
+| **Chốt lượt số phiếu** `claim_sale_sequence()`, `current_sale_seq()` | `tgs_pos/includes/class-tgs-pos-sale-code.php` |
+| Cấp & chốt mã lúc bán, `requested_sale_code_holds_its_turn()`, cờ `code_reassigned` | `tgs_pos/functions/ajax/class-tgs-pos-ajax-order.php` |
 | Điểm chốt tạo phiếu bán + guard trùng + `mark_used` | `tgs_pos/functions/class-tgs-pos-order-handler.php` |
 | Mã bill Z (`to_split_code`), `code_is_promo` | `tgs_pos/functions/class-tgs-pos-promo-split-service.php` |
+| Sinh mã phiếu hoàn (trong transaction) | `tgs_pos/functions/class-tgs-pos-return-service.php` |
 | Toast báo đổi mã | `tgs_pos/assets/js/pos-order.js`, `pos-payment.js` |
+| Peek mã cho form tạo phiếu bán | `tgs_shop_management/functions/tgs-barcode-helpers.php` (`tgs_shop_peek_sale_invoice_code`) |
+| Chốt mã lúc Lưu phiếu bán ở trang quản trị | `tgs_shop_management/functions/ajax/class-tgs-ajax-ticket-base.php` (`generate_code`, `save_ticket_base`, `sale_ticket_code_holds_its_turn`) |
+| Cảnh báo đổi mã ở trang quản trị | `tgs_shop_management/assets/js/ticket/ticket-create-base.js` |
+| Giữ mã hệ ngoài + `mark_used` | `tgs_shop_management/functions/api/class-tgs-api-sales.php` |
 | Trang + AJAX cấu hình kế thừa | `tgs_shop_management/admin-views/pages/sale-code-inheritance.php`, `functions/ajax/class-tgs-ajax-sale-code-inheritance.php` |
 | Guard trùng mã phiếu bán tạo ở màn phiếu | `tgs_shop_management/functions/ajax/class-tgs-ajax-ticket-base.php` |
 | Suy mã shop từ mã | `tra-cuu-hoa-don-dien-tu/includes/class-tgs-invoice-lookup-resolver.php` |

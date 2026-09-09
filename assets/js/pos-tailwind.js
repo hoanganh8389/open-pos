@@ -585,6 +585,9 @@ function initPosApp() {
     qrModalMode: "payment",
     qrPreviewAmount: 0,
     qrPreviewMemo: "",
+    /* Nội dung chuyển khoản THẬT SỰ đã nhét vào mã QR đang hiện — dùng để
+       màn hình và mã QR không bao giờ nói hai chuỗi khác nhau. */
+    qrLastMemo: "",
     qrPreviewTitle: "",
     qrGatewayInfo: null,
     wooGateways: [],
@@ -662,6 +665,9 @@ function initPosApp() {
     receiptTaxSubmissionCompleted: false,
     receiptPrintStarted: false,
     autoOpenedViettelReviewSaleLedgerId: 0,
+    // Mã phiếu hoàn của đơn đối trừ đã hiện hoá đơn điều chỉnh rồi — chặn mở
+    // lại lần hai khi luồng QR gọi openPaidReceiptWithViettelReview() nhiều lần.
+    shownExchangeAdjustmentForReturnCode: '',
 
     // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] START
     // Nhóm state riêng cho phần tích hợp POS <-> tgs-viettel-invoice.

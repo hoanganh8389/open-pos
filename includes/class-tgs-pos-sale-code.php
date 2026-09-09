@@ -312,19 +312,9 @@ class TGS_POS_Sale_Code
      */
     public static function peek($blog_id = null)
     {
-        global $wpdb;
-
         $blog_id = $blog_id === null ? get_current_blog_id() : intval($blog_id);
         $prefix = self::site_prefix($blog_id);
-
-        $current_raw = $wpdb->get_var($wpdb->prepare(
-            "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
-            self::SALE_SEQ_OPTION
-        ));
-
-        $current = $current_raw === null
-            ? max(self::highest_existing_sale_seq($prefix), self::inherited_start($blog_id))
-            : (int) $current_raw;
+        $current = self::current_sale_seq($blog_id);
 
         $code = self::build_sale_code($prefix, $current + 1);
 
@@ -381,6 +371,115 @@ class TGS_POS_Sale_Code
                 return;
             }
         }
+    }
+
+    /**
+     * Giá trị bộ đếm phiếu bán ĐANG là bao nhiêu (số vừa cấp gần nhất). Đọc
+     * thẳng bảng options, không qua cache — mọi nơi so số phải nhìn cùng một
+     * nguồn. Chưa có dòng đếm thì seed từ max(mã cao nhất trong sổ, kế thừa).
+     */
+    public static function current_sale_seq($blog_id = null)
+    {
+        global $wpdb;
+
+        $blog_id = $blog_id === null ? get_current_blog_id() : intval($blog_id);
+
+        $current_raw = $wpdb->get_var($wpdb->prepare(
+            "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+            self::SALE_SEQ_OPTION
+        ));
+
+        if ($current_raw !== null) {
+            return (int) $current_raw;
+        }
+
+        return max(
+            self::highest_existing_sale_seq(self::site_prefix($blog_id)),
+            self::inherited_start($blog_id)
+        );
+    }
+
+    /**
+     * CHỐT đúng số chạy $seq cho phiếu bán — nguyên tử. Trả true nếu giữ được.
+     *
+     * ─── VÌ SAO PHẢI CÓ HÀM NÀY ─────────────────────────────────────────────
+     *
+     * peek() cho mọi tab POS thấy CÙNG một số mà không tăng bộ đếm; số chỉ thật
+     * sự bị tiêu lúc bấm Thanh toán. Trước đây lúc chốt chỉ hỏi "mã này đã có
+     * trong sổ chưa?" — chưa có là nhận. Hậu quả: một tab mở từ 8h00 (peek ra
+     * số 14) mà 8h38 mới bấm thanh toán vẫn được nhận số 14, trong khi các tab
+     * khác đã bán tới 18. Số phiếu chạy lùi 18 → 14, sổ chứng từ thuế không còn
+     * theo thứ tự thời gian.
+     *
+     * Nay chốt bằng compare-and-swap: chỉ thắng khi bộ đếm ĐANG là $seq - 1,
+     * tức $seq đúng là số kế tiếp ngay lúc này. Thắng thì bộ đếm nhảy lên $seq
+     * ngay tại thời điểm chốt (không đợi lưu xong), nên hai tab cùng gửi một số
+     * thì chỉ một tab giữ được.
+     *
+     * Trả false khi:
+     *   - bộ đếm đã vượt $seq  → mã cũ, tab để lâu. Nhận là chạy lùi.
+     *   - bộ đếm còn thấp hơn $seq - 1 → mã nhảy cóc, để thủng số ở giữa.
+     *   - tab khác vừa chốt trước trong tích tắc (CAS thua).
+     * Caller phải xin mã mới bằng issue_sale() và báo cho nhân viên.
+     */
+    public static function claim_sale_sequence($seq, $blog_id = null)
+    {
+        global $wpdb;
+
+        $seq = intval($seq);
+        if ($seq <= 0) {
+            return false;
+        }
+
+        $blog_id = $blog_id === null ? get_current_blog_id() : intval($blog_id);
+        $option = self::SALE_SEQ_OPTION;
+        $expected = $seq - 1;
+
+        for ($attempt = 0; $attempt < 25; $attempt++) {
+            $current_raw = $wpdb->get_var($wpdb->prepare(
+                "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+                $option
+            ));
+
+            if ($current_raw === null) {
+                $seed = max(
+                    self::highest_existing_sale_seq(self::site_prefix($blog_id)),
+                    self::inherited_start($blog_id)
+                );
+                $inserted = $wpdb->query($wpdb->prepare(
+                    "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload)
+                     VALUES (%s, %s, 'no')",
+                    $option,
+                    (string) $seed
+                ));
+                if ($inserted) {
+                    wp_cache_delete($option, 'options');
+                }
+                continue;
+            }
+
+            if ((int) $current_raw !== $expected) {
+                return false;
+            }
+
+            $changed = $wpdb->query($wpdb->prepare(
+                "UPDATE {$wpdb->options} SET option_value = %s
+                  WHERE option_name = %s AND option_value = %s",
+                (string) $seq,
+                $option,
+                (string) $current_raw
+            ));
+
+            if ($changed === 1) {
+                wp_cache_delete($option, 'options');
+                return true;
+            }
+
+            // CAS thua: có tab khác vừa đổi bộ đếm. Đọc lại để biết còn cơ hội
+            // không — vòng sau sẽ thấy $current_raw !== $expected và trả false.
+        }
+
+        return false;
     }
 
     /**
@@ -534,57 +633,18 @@ class TGS_POS_Sale_Code
     }
 
     /**
-     * Số chạy phiếu bán kế tiếp bằng phép cộng nguyên tử (compare-and-swap trên
-     * {$wpdb->options}, KHÔNG qua cache). Dòng đếm chưa có thì seed từ
-     * max(mã cao nhất đang có, cấu hình kế thừa).
+     * Số chạy phiếu bán kế tiếp bằng phép cộng nguyên tử (KHÔNG qua cache).
+     * Dòng đếm chưa có thì seed từ max(mã cao nhất đang có, cấu hình kế thừa).
+     * Cùng cơ chế khoá dòng với mọi bộ đếm khác — xem advance_seq_option().
      */
     private static function next_sale_sequence($prefix, $blog_id)
     {
-        global $wpdb;
-
-        $option = self::SALE_SEQ_OPTION;
-
-        for ($attempt = 0; $attempt < 50; $attempt++) {
-            $current_raw = $wpdb->get_var($wpdb->prepare(
-                "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
-                $option
-            ));
-
-            if ($current_raw === null) {
-                $seed = max(
-                    self::highest_existing_sale_seq($prefix),
-                    self::inherited_start($blog_id)
-                );
-                $inserted = $wpdb->query($wpdb->prepare(
-                    "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload)
-                     VALUES (%s, %s, 'no')",
-                    $option,
-                    (string) $seed
-                ));
-                if ($inserted) {
-                    wp_cache_delete($option, 'options');
-                }
-                continue;
-            }
-
-            $current = (int) $current_raw;
-            $next = $current + 1;
-
-            $changed = $wpdb->query($wpdb->prepare(
-                "UPDATE {$wpdb->options} SET option_value = %s
-                  WHERE option_name = %s AND option_value = %s",
-                (string) $next,
-                $option,
-                (string) $current_raw
-            ));
-
-            if ($changed === 1) {
-                wp_cache_delete($option, 'options');
-                return $next;
-            }
-        }
-
-        return 0;
+        return self::advance_seq_option(self::SALE_SEQ_OPTION, static function () use ($prefix, $blog_id) {
+            return max(
+                self::highest_existing_sale_seq($prefix),
+                self::inherited_start($blog_id)
+            );
+        });
     }
 
     /**
@@ -848,49 +908,60 @@ class TGS_POS_Sale_Code
     }
 
     /**
-     * Cộng nguyên tử một option số chạy (compare-and-swap trên {$wpdb->options},
-     * KHÔNG qua cache). Dòng đếm chưa có thì seed bằng $seed_fn() (chỉ gọi khi
-     * thật sự cần — tránh quét sổ mỗi lần cấp mã).
+     * Cộng nguyên tử một option số chạy (KHÔNG qua cache). Dòng đếm chưa có thì
+     * seed bằng $seed_fn() (chỉ gọi khi thật sự cần — tránh quét sổ mỗi lần cấp
+     * mã).
+     *
+     * ─── VÌ SAO KHÔNG DÙNG COMPARE-AND-SWAP Ở ĐÂY ───────────────────────────
+     *
+     * Mã phiếu hoàn được cấp BÊN TRONG transaction của phiếu hoàn
+     * (TGS_POS_Return_Service::commit — START TRANSACTION rồi mới sinh mã). Ở
+     * mức cách ly REPEATABLE READ, mọi SELECT thường trong transaction đọc lại
+     * đúng một ảnh chụp: vòng "đọc rồi CAS" mà thua tranh chấp một lần thì các
+     * vòng sau vẫn đọc ra số cũ, CAS thua mãi, hết 50 vòng trả 0 → mã hoàn rơi
+     * về dạng ngẫu nhiên PHH-######## (mất tuần tự). Hai nhân viên bấm hoàn
+     * cùng lúc là đủ chạm.
+     *
+     * Nay cộng bằng MỘT câu UPDATE tự tham chiếu: câu này là "current read",
+     * khoá dòng và luôn cộng trên giá trị mới nhất; transaction thứ hai nằm chờ
+     * khoá rồi cộng tiếp, không bao giờ ra số trùng hay số lùi. Đọc lại ngay
+     * sau đó thấy chính thay đổi của mình (kể cả khi chưa commit).
      */
     private static function advance_seq_option($option, callable $seed_fn)
     {
         global $wpdb;
 
-        for ($attempt = 0; $attempt < 50; $attempt++) {
-            $current_raw = $wpdb->get_var($wpdb->prepare(
-                "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $bumped = $wpdb->query($wpdb->prepare(
+                "UPDATE {$wpdb->options}
+                    SET option_value = CAST(CAST(option_value AS UNSIGNED) + 1 AS CHAR)
+                  WHERE option_name = %s",
                 $option
             ));
 
-            if ($current_raw === null) {
-                $seed = max(0, (int) $seed_fn());
-                $inserted = $wpdb->query($wpdb->prepare(
-                    "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload)
-                     VALUES (%s, %s, 'no')",
-                    $option,
-                    (string) $seed
-                ));
-                if ($inserted) {
-                    wp_cache_delete($option, 'options');
-                }
-                continue;
-            }
-
-            $current = (int) $current_raw;
-            $next = $current + 1;
-
-            $changed = $wpdb->query($wpdb->prepare(
-                "UPDATE {$wpdb->options} SET option_value = %s
-                  WHERE option_name = %s AND option_value = %s",
-                (string) $next,
-                $option,
-                (string) $current_raw
-            ));
-
-            if ($changed === 1) {
+            if ($bumped) {
                 wp_cache_delete($option, 'options');
-                return $next;
+
+                $next = (int) $wpdb->get_var($wpdb->prepare(
+                    "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+                    $option
+                ));
+
+                if ($next > 0) {
+                    return $next;
+                }
             }
+
+            // Chưa có dòng đếm → seed rồi cộng lại. INSERT IGNORE để hai tiến
+            // trình cùng seed thì chỉ một dòng được tạo.
+            $seed = max(0, (int) $seed_fn());
+            $wpdb->query($wpdb->prepare(
+                "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload)
+                 VALUES (%s, %s, 'no')",
+                $option,
+                (string) $seed
+            ));
+            wp_cache_delete($option, 'options');
         }
 
         return 0;

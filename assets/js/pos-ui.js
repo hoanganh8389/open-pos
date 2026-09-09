@@ -302,6 +302,25 @@ window.posUiMethods = {
     const classes = [];
     if (this.isCartFocusMode) classes.push("is-focus-mode");
     if (this.isPaymentCardMini) classes.push("is-pay-mini");
+
+    /*
+     * ─── ĐANG ĐỔI TRẢ THÌ CẢ MÀN PHẢI KHÁC HẲN ──────────────────────────
+     *
+     * Màn đổi trả dùng CHUNG giao diện bán lẻ — cùng ô tìm hàng, cùng giỏ,
+     * cùng chỗ bấm. Dấu hiệu duy nhất trước đây là dải đối trừ nằm trong thẻ
+     * thanh toán, mà thẻ đó thu gọn được và hay bị che.
+     *
+     * Hậu quả: thu ngân tưởng đang bán lẻ, bán xong một đơn khác đè lên phiếu
+     * hoàn đang treo. Nên tô cả khung sang màu cam — nhìn một cái là biết
+     * mình đang ở màn nào, không phải đi tìm.
+     */
+    if (
+      typeof this.hasPendingExchangeReturn === "function"
+      && this.hasPendingExchangeReturn()
+    ) {
+      classes.push("is-exchange-mode");
+    }
+
     return classes.join(" ");
   },
 

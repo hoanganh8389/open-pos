@@ -820,9 +820,23 @@ function initViettelTaxPage() {
           showCustomerForm: keepCustomerForm ? !!this.itemReview?.showCustomerForm : false,
         };
 
-        // Đơn khác, khách khác — kết quả tra của đơn trước không còn đúng
+        /*
+         * Đơn khác, khách khác — kết quả tra của đơn trước không còn đúng.
+         *
+         * Đơn ĐÃ CÓ mã số thuế thì tra lại ngay: Tên công ty và Địa chỉ chỉ bị
+         * khoá khi có kết quả tra cứu trong tay (xem taxLockedFields). Mở lại
+         * một đơn đã lưu mà không tra thì hai ô đó mở toang — đúng cái kế toán
+         * muốn chặn. Tra ngay lúc mở vừa khoá được ô, vừa lấy lại đúng thông
+         * tin mới nhất theo Tổng cục Thuế.
+         *
+         * Không await: màn cứ hiện ra trước, khoá theo sau. Tra hụt (mạng
+         * hỏng, mã cá nhân) thì không khoá gì — nhân viên vẫn sửa tay được.
+         */
         if (!keepCustomerForm) {
           this.taxLookup = this.emptyTaxLookup();
+          if (String(cust.tax_code || '').trim()) {
+            this.lookupTaxCode();
+          }
         }
     },
 

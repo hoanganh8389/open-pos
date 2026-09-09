@@ -160,11 +160,7 @@ window.posPaymentMethods = {
       return;
     }
 
-    const invoiceCode =
-      (typeof this.getCurrentInvoiceCodeDisplay === "function"
-        ? this.getCurrentInvoiceCodeDisplay()
-        : "") || this.receiptNo || "POS";
-    const memo = this.buildQrMemo(invoiceCode);
+    const memo = this.buildQrMemo();
 
     this.qrModalMode = "payment";
     this.selectedGateway = gateway;
@@ -190,7 +186,17 @@ window.posPaymentMethods = {
     const accountNo = this.bankInfo.accountNo || "";
     const accountName = this.bankInfo.accountName || "";
     const template = "compact2";
-    const memo = String(options.memo || this.buildQrMemo(this.receiptNo));
+    const memo = String(options.memo || this.buildQrMemo());
+
+    /*
+     * Giữ lại ĐÚNG chuỗi đã nhét vào mã QR để màn hình hiện lại nó.
+     *
+     * Trước đây khối "Nội dung CK" hiện `receiptNo`, còn mã QR mang một chuỗi
+     * khác — nay mã còn sinh ngẫu nhiên nên hai bên lệch hẳn. Thu ngân đọc
+     * nội dung trên màn để đối soát tay mà đọc ra chuỗi không có trong sao kê
+     * thì còn tệ hơn không hiện gì.
+     */
+    this.qrLastMemo = memo;
 
     this.qrImageUrl = `https://img.vietqr.io/image/${bankId}-${accountNo}-${template}.png?amount=${amount}&addInfo=${encodeURIComponent(
       memo,
@@ -204,7 +210,7 @@ window.posPaymentMethods = {
       return;
     }
 
-    const memo = this.buildQrMemo(this.receiptNo || this.lastOrderInfo?.sale_code || "POS-TAM");
+    const memo = this.buildQrMemo();
     this.qrModalMode = "split_preview";
     this.qrPreviewAmount = amount;
     this.qrPreviewMemo = memo;
@@ -417,7 +423,7 @@ window.posPaymentMethods = {
     }
 
     const gateway = (this.wooGateways || []).find((g) => g.id === row?.method) || null;
-    const memo = this.buildQrMemo(this.receiptNo || this.lastOrderInfo?.sale_code || "POS");
+    const memo = this.buildQrMemo();
 
     this.qrModalMode = "payment";
     this.selectedGateway = gateway;
@@ -598,7 +604,7 @@ window.posPaymentMethods = {
     if (payload.code_reassigned && typeof this.showToast === "function") {
       this.showToast(
         "warning",
-        `Số phiếu ${payload.code_reassigned} đã được dùng — hệ thống chuyển sang ${newSaleCode}`,
+        `Số phiếu ${payload.code_reassigned} không còn là số kế tiếp — hệ thống chuyển sang ${newSaleCode}`,
       );
     }
     if (newSaleId > 0) {
@@ -804,11 +810,26 @@ window.posPaymentMethods = {
    * `posTailwindConfig.qrTransferContent` giờ chỉ còn tên shop (server không
    * biết mã phiếu tại thời điểm nạp trang) — ghép mã phiếu vào phía client.
    */
-  buildQrMemo(billCode) {
-    const shopName = String(window.posTailwindConfig?.qrTransferContent || "").trim();
-    const code = String(billCode || "").trim();
+  /**
+   * 5 ký tự ngẫu nhiên — giống hệt bảng chữ bên server
+   * (TTCK_API::random_qr_token). Bỏ O/I theo yêu cầu, bỏ luôn 0/1 vì nội dung
+   * này bị đọc bằng mắt rồi gõ tay lúc đối soát thủ công.
+   */
+  randomQrToken(length = 5) {
+    const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    let token = "";
+    for (let i = 0; i < length; i++) {
+      token += alphabet[Math.floor(Math.random() * alphabet.length)];
+    }
+    return token;
+  },
 
-    if (!code) return shopName || "TT QR cho CT TGS";
+  buildQrMemo() {
+    const cfg = window.posTailwindConfig || {};
+    const shopCode = String(cfg.qrShopCode || "CNTEST").trim() || "CNTEST";
+    const shopName = String(cfg.qrTransferContent || "").trim();
+    const code = `${shopCode}QR${this.randomQrToken(5)}`;
+
     return shopName ? `${code} - ${shopName}` : code;
   },
 
@@ -828,11 +849,7 @@ window.posPaymentMethods = {
         const memo =
           this.qrModalMode === "split_preview"
             ? this.qrPreviewMemo
-            : this.buildQrMemo(
-                typeof this.getCurrentInvoiceCodeDisplay === "function"
-                  ? this.getCurrentInvoiceCodeDisplay()
-                  : this.receiptNo,
-              );
+            : this.buildQrMemo();
         this.generateQRCode({ amount, memo });
         this.armQrCountdown({});
         return;
@@ -935,6 +952,16 @@ window.posPaymentMethods = {
   /**
    * Mở phiếu bán hàng sau khi thanh toán, sau đó đặt modal review thuế lên trên.
    * Chỉ tự mở khi plugin Viettel thực sự đã render nút tích hợp trong receipt.
+   *
+   * ── ĐƠN ĐỐI TRỪ ĐI QUA HAI MÀN THUẾ, THEO ĐÚNG THỨ TỰ ───────────────────
+   *
+   *   MÀN 1  hoá đơn ĐIỀU CHỈNH GIẢM của phiếu hoàn
+   *   MÀN 2  review gửi thuế của phiếu BÁN mới   (luồng cũ)
+   *
+   * MÀN 1 gửi lỗi vẫn đi tiếp sang MÀN 2: hai hoá đơn độc lập, và khách đang
+   * đứng đợi bill của phiếu bán. Phiếu điều chỉnh gửi lại lúc nào cũng được ở
+   * Thiết lập → Kiểm tra gửi thuế.
+   * Xem docs/hoan-hang-va-hoa-don-dieu-chinh.md
    */
   openPaidReceiptWithViettelReview() {
     // Màn hoá đơn vừa bật lên: cho tĩnh một nhịp rồi mới nhận Enter, tránh
@@ -946,7 +973,11 @@ window.posPaymentMethods = {
     this.isPrintPending = true;
     this.showReceiptModal = true;
 
-    this.$nextTick(() => {
+    this.$nextTick(async () => {
+      // MÀN 1 — chỉ có ở đơn hoàn kết hợp đổi trả; đơn bán thường bỏ qua.
+      await this.showExchangeReturnAdjustment();
+
+      // MÀN 2 — luồng cũ, không đổi.
       const saleLedgerId = this.getViettelSaleLedgerId();
       const hasViettelIntegration = document.querySelector(
         "[data-viettel-receipt-action]",
@@ -964,6 +995,44 @@ window.posPaymentMethods = {
       this.autoOpenedViettelReviewSaleLedgerId = saleLedgerId;
       this.openItemReviewModal();
     });
+  },
+
+  /**
+   * MÀN 1 của đơn đối trừ: tờ hoá đơn điều chỉnh giảm của phiếu hoàn.
+   *
+   * Chỉ HIỆN RA, không quyết định gì. Nhân viên bấm gửi hay bỏ qua đều xong,
+   * rồi luồng chạy tiếp sang review phiếu bán.
+   *
+   * KHÔNG mở khi không có gì để điều chỉnh (bill Z, dòng chưa từng kê thuế) —
+   * bắt bấm Đóng một hộp rỗng mỗi lần đổi trả là thêm thao tác vô ích.
+   */
+  async showExchangeReturnAdjustment() {
+    const adjustment = this.lastOrderInfo?.exchange_tax_adjustment;
+    const status = String(adjustment?.status || "");
+
+    if (!adjustment || status === "" || status === "not_required" || status === "skipped") {
+      return;
+    }
+    if (typeof window.TGSReturnTaxPreview?.open !== "function") {
+      return;
+    }
+
+    // Đường QR gọi hàm cha nhiều lần (poll + xác nhận tay). Mở lại tờ hoá đơn
+    // điều chỉnh lần hai là nhân viên tưởng mình gửi hụt.
+    const returnCode = String(this.lastOrderInfo?.exchange_return_code || "");
+    if (returnCode !== "" && this.shownExchangeAdjustmentForReturnCode === returnCode) {
+      return;
+    }
+    this.shownExchangeAdjustmentForReturnCode = returnCode;
+
+    try {
+      await window.TGSReturnTaxPreview.open(adjustment, {
+        nextLabel: "gửi thuế phiếu bán",
+      });
+    } catch (error) {
+      // Hộp thuế hỏng cũng KHÔNG được nuốt mất bước review phiếu bán.
+      console.error("[TGS POS] Không mở được hoá đơn điều chỉnh của đơn đối trừ:", error);
+    }
   },
 
   getViettelReceiptAction() {
@@ -1304,6 +1373,25 @@ window.posPaymentMethods = {
           ? !!this.viettelItemReview?.showCustomerForm
           : false,
       };
+
+      /*
+       * ─── ĐƠN ĐÃ CÓ MÃ SỐ THUẾ: TRA LẠI NGAY KHI MỞ MÀN ──────────────────
+       *
+       * Tên công ty và Địa chỉ chỉ bị khoá khi có kết quả tra cứu trong tay
+       * (xem taxLockedFields). Mở lại một đơn đã lưu mà không tra thì hai ô đó
+       * mở toang — đúng cái kế toán muốn chặn. Tra ngay lúc mở vừa khoá được
+       * ô, vừa lấy lại đúng thông tin mới nhất theo Tổng cục Thuế.
+       *
+       * Không await: form cứ hiện ra trước, khoá theo sau vài trăm mili giây.
+       * Tra hụt (mạng hỏng, mã cá nhân) thì không khoá gì — nhân viên vẫn sửa
+       * tay được như cũ, không ai bị kẹt.
+       */
+      if (!keepCustomerForm) {
+        this.taxLookup = this.emptyTaxLookup();
+        if (String(cust.tax_code || '').trim()) {
+          this.lookupTaxCode();
+        }
+      }
   },
 
   /*
@@ -2420,6 +2508,32 @@ window.posPaymentMethods = {
   async retryViettelCQT() {
     const saleLedgerId = Number(this.viettelCQT?.saleLedgerId || 0);
     if (!saleLedgerId || this.viettelCQT?.isSending) return;
+
+    /*
+     * Đường "gửi lại" cũng phải qua ĐÚNG bộ kiểm của lần gửi đầu.
+     *
+     * Nút này hay được bấm ngay sau khi cơ quan thuế từ chối THÔNG TIN NGƯỜI
+     * MUA — tức chỗ đang sai chính là mấy ô này. Bỏ qua kiểm ở đây thì nhân
+     * viên bấm gửi lại với đúng dữ liệu vừa bị từ chối, và ăn thêm một lần từ
+     * chối nữa.
+     */
+    const buyerCheck =
+      typeof this.taxBuyerRequirement === "function"
+        ? this.taxBuyerRequirement()
+        : { field: "", message: "" };
+
+    if (buyerCheck.message) {
+      this.viettelItemReview = {
+        ...(this.viettelItemReview || {}),
+        showModal: true,
+        showCustomerForm: true,
+        confirmStep: false,
+        message: buyerCheck.message,
+        messageField: buyerCheck.field,
+      };
+      this._focusTaxBuyerField(buyerCheck.field);
+      return;
+    }
 
     this.viettelCQT = {
       ...(this.viettelCQT || {}),

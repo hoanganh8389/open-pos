@@ -367,6 +367,30 @@ HTML;
                                 .tax-lookup__input { border: 1px solid #bae6fd; }
                                 .tax-lookup__input:focus { border-color: #0ea5e9; outline: 0; box-shadow: 0 0 0 1px #0ea5e9; }
                                 .tax-lookup__input.is-invalid { border-color: #f87171; }
+                                /*
+                                 * Ô lấy theo mã số thuế — đã khoá. Phải NHÌN LÀ BIẾT không gõ
+                                 * được, nếu không nhân viên bấm vào gõ, không thấy chữ hiện ra,
+                                 * tưởng máy treo.
+                                 */
+                                /*
+                                 * Vế `body.pos-theme-mobile-v2` là bắt buộc: luồng màn chạm khai
+                                 * `.pos-mobile-v2 input { color: var(--m-text) }` — ưu tiên (0,1,1),
+                                 * thắng `.tax-locked__input` (0,1,0). Thiếu nó thì trên điện thoại
+                                 * chữ trong ô khoá vẫn đen như ô thường.
+                                 */
+                                .tax-locked__input,
+                                body.pos-theme-mobile-v2 .tax-locked__input { background: #f1f5f9; color: #334155; cursor: not-allowed; }
+                                /*
+                                 * Nhãn đeo chip ("* BẮT BUỘC…", "🔒 theo mã số thuế"): khổ hẹp phải
+                                 * cho xuống dòng, không thì chip tràn ra ngoài khung và bị cắt.
+                                 */
+                                .tax-field__label { flex-wrap: wrap; }
+                                .tax-locked__input:focus { border-color: #94a3b8; outline: 0; box-shadow: none; }
+                                .tax-locked__tag {
+                                    border: 1px solid #e2e8f0; border-radius: 4px; background: #f8fafc;
+                                    padding: 1px 6px; color: #475569; font-size: 11px; font-weight: 600;
+                                    white-space: nowrap;
+                                }
                                 .tax-lookup__btn {
                                     flex-shrink: 0; border: 0; border-radius: 8px; background: #0284c7;
                                     padding: 6px 12px; color: #fff; font-size: 12px; font-weight: 600;
@@ -425,15 +449,52 @@ HTML;
                                     <p x-show="taxLookup.warning" x-cloak
                                         class="mt-1 mb-0 text-xs font-medium text-amber-700"
                                         x-text="taxLookup.warning"></p>
+
+                                    <!--
+                                        Tra ra doanh nghiệp ⇒ Tên công ty + Địa chỉ bị KHOÁ. Nói ngay
+                                        dưới ô mã số thuế rằng đường sửa nằm ở CHÍNH Ô NÀY.
+                                    -->
+                                    <p x-show="taxHasLockedField()" x-cloak
+                                        class="mt-1 mb-0 text-xs text-slate-600">
+                                        🔒 Tên công ty &amp; Địa chỉ lấy theo mã số thuế, không sửa tay được.
+                                        Sai thì <strong>gõ lại mã số thuế</strong> ở ô trên.
+                                    </p>
+                                </div>
+                                <!--
+                                    TÊN KHÁCH HÀNG — bắt buộc ngay khi có mã số thuế.
+
+                                    Ô này đổ dòng "Họ tên người mua" của hoá đơn. Bỏ trống thì bản xem
+                                    trước lặng lẽ rơi về tên khách lưu trong đơn, nhân viên thấy có tên
+                                    nên tưởng đã điền — mà lúc gửi thì hoá đơn ăn theo tên cũ trong sổ.
+                                    Xem taxBuyerRequirement().
+                                -->
+                                <div>
+                                    <label class="tax-field__label flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                        <span>Tên khách hàng</span>
+                                        <span x-show="taxRequiredFields().customer_name" x-cloak
+                                            class="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded px-1.5 py-0.5">*
+                                            BẮT BUỘC khi có mã số thuế</span>
+                                    </label>
+                                    <input type="text" data-tax-field="customer_name"
+                                        x-model="itemReview.customerForm.customer_name"
+                                        x-on:input="clearTaxBuyerFieldError('customer_name')"
+                                        :class="itemReview.messageField === 'customer_name'
+                                            ? 'border-red-500 ring-1 ring-red-400 bg-red-50'
+                                            : 'border-sky-300 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white'"
+                                        class="w-full rounded-lg border px-2.5 py-1.5 text-sm">
+                                    <p x-show="itemReview.messageField === 'customer_name'" x-cloak
+                                        class="mt-1 mb-0 text-xs font-semibold text-red-600"
+                                        x-text="itemReview.message"></p>
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-medium text-sky-700 mb-0.5">Tên khách hàng</label>
-                                    <input type="text" x-model="itemReview.customerForm.customer_name"
-                                        class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-medium text-sky-700 mb-0.5">Tên công ty</label>
+                                    <label class="tax-field__label flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                        <span>Tên công ty</span>
+                                        <span x-show="taxLockedFields().company_name" x-cloak
+                                            class="tax-locked__tag">🔒 theo mã số thuế</span>
+                                    </label>
                                     <input type="text" x-model="itemReview.customerForm.company_name"
+                                        :readonly="taxLockedFields().company_name"
+                                        :class="taxLockedFields().company_name ? 'tax-locked__input' : ''"
                                         class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
                                 </div>
                                 <!--
@@ -444,18 +505,24 @@ HTML;
                                     assets/js/pos-tax-lookup.js
                                 -->
                                 <div>
-                                    <label class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                    <label class="tax-field__label flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
                                         <span>Địa chỉ</span>
-                                        <span x-show="taxRequiredFields().address" x-cloak
+                                        <span x-show="taxRequiredFields().address && !taxLockedFields().address"
+                                            x-cloak
                                             class="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded px-1.5 py-0.5">*
                                             BẮT BUỘC khi có mã số thuế</span>
+                                        <span x-show="taxLockedFields().address" x-cloak
+                                            class="tax-locked__tag">🔒 theo mã số thuế</span>
                                     </label>
                                     <input type="text" data-tax-field="address"
                                         x-model="itemReview.customerForm.address"
                                         x-on:input="clearTaxBuyerFieldError('address')"
+                                        :readonly="taxLockedFields().address"
                                         :class="itemReview.messageField === 'address'
                                             ? 'border-red-500 ring-1 ring-red-400 bg-red-50'
-                                            : 'border-sky-300 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white'"
+                                            : (taxLockedFields().address
+                                                ? 'border-sky-300 tax-locked__input'
+                                                : 'border-sky-300 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white')"
                                         class="w-full rounded-lg border px-2.5 py-1.5 text-sm">
                                     <p x-show="itemReview.messageField === 'address'" x-cloak
                                         class="mt-1 mb-0 text-xs font-semibold text-red-600"
@@ -468,7 +535,7 @@ HTML;
                                             class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
                                     </div>
                                     <div class="flex-1">
-                                        <label class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                        <label class="tax-field__label flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
                                             <span>Email</span>
                                             <!-- Mã căn cước 12 số: email là đường duy nhất khách nhận hoá đơn -->
                                             <span x-show="taxRequiredFields().email" x-cloak
@@ -716,7 +783,7 @@ HTML;
                                 <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:5px;">
                                     <tr><td style="border:1px solid #555;padding:5px 7px;">
                                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;">
-                                            <div>Họ tên người mua: <strong x-text="window.tgsBuyerDisplayName((itemReview.customerForm?.customer_name || itemReview.customer?.name || ''), (itemReview.customerForm?.tax_code || itemReview.customer?.tax_code || ''))"></strong></div>
+                                            <div>Họ tên người mua: <strong x-text="taxPreviewBuyerName()"></strong></div>
                                             <div>Tên đơn vị: <span x-text="window.tgsIsRetailBuyer((itemReview.customerForm?.customer_name || itemReview.customer?.name || ''), (itemReview.customerForm?.tax_code || itemReview.customer?.tax_code || '')) ? 'Bán cho người tiêu dùng' : (itemReview.customerForm?.company_name || itemReview.customer?.company_name || '')"></span></div>
                                             <div>Mã số thuế: <span x-text="itemReview.customerForm?.tax_code || itemReview.customer?.tax_code || ''"></span></div>
                                             <div>Địa chỉ: <span x-text="itemReview.customerForm?.address || itemReview.customer?.address || ''"></span></div>
@@ -1319,9 +1386,15 @@ HTML;
 window.tgsInvoiceUnitPriceDecimals = <?php echo (int) (class_exists('TGS_Viettel_Invoice_Flow_Service')
     ? TGS_Viettel_Invoice_Flow_Service::unit_price_decimals()
     : 0); ?>;
+/* Số chữ số của TIỀN DÒNG (Thành tiền trước thuế, Tiền thuế) — mặc định 0, tức
+   luôn tròn đồng, KHÁC với số chữ số của đơn giá ở trên.
+   Xem TGS_Viettel_Invoice_Flow_Service::LINE_AMOUNT_DECIMALS. */
+window.tgsInvoiceLineAmountDecimals = <?php echo (int) (class_exists('TGS_Viettel_Invoice_Flow_Service')
+    ? TGS_Viettel_Invoice_Flow_Service::line_amount_decimals()
+    : 0); ?>;
 
-// Không ép làm tròn số nguyên: withoutTax/taxAmount được phép có phần lẻ tới
-// 2 số (UNIT_PRICE_DECIMALS) — hiện tối đa 2 số lẻ, số nguyên vẫn gọn.
+// Tối đa 2 số lẻ cho ĐƠN GIÁ; tiền dòng đã tròn đồng sẵn từ apiLineAmounts nên
+// hiện ra vẫn là số nguyên, không thừa số 0.
 window.tgsFmtNum = function(n) { return (parseFloat(n) || 0).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); };
 window.tgsFmtInvoiceDate = function(s) {
     var d = s ? new Date(s) : new Date();
@@ -1349,13 +1422,13 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
         return qty > 0 ? lineAfterDiscount(it, qty) / qty : 0;
     }
     /*
-     * ─── ĐƠN GIÁ GỬI THUẾ LÀ SỐ NGUYÊN, TIỀN HÀNG PHẢI DỰNG LẠI TỪ NÓ ───
+     * ─── TIỀN HÀNG DỰNG LẠI TỪ ĐƠN GIÁ ĐÃ KHAI, RỒI TRÒN ĐỒNG ───────────
      *
      * Viettel đối chiếu unitPrice × quantity == itemTotalAmountWithoutTax,
-     * lệch 1đ là trả 400 IVI_TOTAL_A_WITHOUT_TAX_AND_UP_QUAN_NOT_COMPARED.
-     * Đơn giá lại bị làm tròn về số nguyên (từ 24/08/2026), nên tiền hàng
-     * của dòng phải tính LẠI TỪ đơn giá đã làm tròn, không phải từ tiền
-     * hàng lẻ: 111.111 ÷ 24 = 4.629,625 → khai 4.630 → tiền hàng 111.120.
+     * lệch cả đồng là trả 400 IVI_TOTAL_A_WITHOUT_TAX_AND_UP_QUAN_NOT_COMPARED
+     * (chênh do làm tròn về đồng thì được). Đơn giá bị cắt còn N số lẻ nên
+     * tiền hàng của dòng phải tính LẠI TỪ đơn giá đã làm tròn, rồi LÀM TRÒN
+     * ĐỒNG — kế toán không nhận thập phân ở cột Thành tiền và cột Thuế.
      *
      * Thành tiền (gồm thuế) giữ nguyên bằng số khách trả, phần lệch dồn hết
      * vào tiền thuế. Dòng 0%/KCT không có chỗ dồn nên bám theo tiền hàng.
@@ -1375,34 +1448,38 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
         var f = Math.pow(10, decimals || 0);
         return Math.round(x * f) / f;
     }
-    /* Số lượng lẻ (hoàn 1 hộp của dòng bán theo Vỉ_4 → 0,25 vỉ) làm tích đơn giá
-       × số lượng ra số lẻ, mà tiền hàng phải tròn đúng N số thập phân Viettel
-       cho phép. Nhích đơn giá tới giá trị gần nhất cho tích tròn — giống
-       nan_don_gia_cho_tron_dong() bên PHP. So khớp "đã tròn" phải xét ở đúng
-       N số lẻ, không phải luôn so với số nguyên — xem chú thích bản PHP. */
+    /* Nhích đơn giá cho tích tròn đúng số chữ số của TIỀN DÒNG — giống
+       nan_don_gia_cho_tron_dong() bên PHP, và cũng CHỈ chạy khi tiền dòng
+       không được làm tròn về đồng. Xem chú thích đầy đủ ở bản PHP. */
     function nanGia(price, qty, uuTienLen) {
-        var decimals = window.tgsInvoiceUnitPriceDecimals || 0;
+        var decimals = window.tgsInvoiceUnitPriceDecimals || 0,
+            tienLe = window.tgsInvoiceLineAmountDecimals || 0;
+        // Tiền dòng tròn đồng thì tích đã được làm tròn ở apiLineAmounts, không
+        // nắn nữa — nắn ở đó là ép đơn giá về số nguyên. Xem bản PHP.
+        if (tienLe === 0) return price;
         var tich = price * qty;
-        if (!(qty > 0) || Math.abs(tich - roundTo(tich, decimals)) < 1e-6) return price;
+        if (!(qty > 0) || Math.abs(tich - roundTo(tich, tienLe)) < 1e-6) return price;
         var f = Math.pow(10, decimals), n0 = Math.round(price * f);
         for (var i = 1; i <= 200; i++) {
             var ung = uuTienLen ? [n0 + i] : [n0 + i, n0 - i];
             for (var k = 0; k < ung.length; k++) {
                 if (ung[k] < 0) continue;
                 var thu = ung[k] * qty / f;
-                if (Math.abs(thu - roundTo(thu, decimals)) < 1e-6) return ung[k] / f;
+                if (Math.abs(thu - roundTo(thu, tienLe)) < 1e-6) return ung[k] / f;
             }
         }
         return price;
     }
     function apiLineAmounts(qty, rawPrice, paidWithTax, taxPct) {
         var q = Math.max(0, qty), coThue = parseFloat(taxPct) > 0,
-            decimals = window.tgsInvoiceUnitPriceDecimals || 0;
+            tienLe = window.tgsInvoiceLineAmountDecimals || 0;
         var price = nanGia(apiUnitPrice(rawPrice, !coThue), q, !coThue);
-        var lw = Math.max(0, roundTo(price * q, decimals));
+        /* Thành tiền trước thuế LÀM TRÒN ĐỒNG (kế toán yêu cầu không để thập
+           phân): 87.962,96 × 5 = 439.814,80 → khai 439.815; thuế là phần hiệu. */
+        var lw = Math.max(0, roundTo(price * q, tienLe));
         if (!coThue) return { price: price, without: lw, withTax: lw, tax: 0 };
         var lwt = Math.max(Math.max(0, Math.round(paidWithTax)), lw);
-        return { price: price, without: lw, withTax: lwt, tax: roundTo(lwt - lw, decimals) };
+        return { price: price, without: lw, withTax: lwt, tax: roundTo(lwt - lw, tienLe) };
     }
     function lineWithTax(it, qty, taxPct) {
         /*

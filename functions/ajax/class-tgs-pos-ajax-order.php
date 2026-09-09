@@ -684,6 +684,7 @@ class TGS_POS_Ajax_Order
             $payment_plan = self::apply_exchange_netting_leg($payment_plan, $return_committed);
             $args['payment_plan'] = $payment_plan;
             $args['exchange_return_code'] = $return_committed['return_code'];
+            $args['exchange_tax_adjustment'] = $return_committed['tax_adjustment'] ?? null;
         }
 
         $initial_receipts = self::format_payment_receipts_for_response($payment_plan['initial_receipts'] ?? []);
@@ -768,20 +769,59 @@ class TGS_POS_Ajax_Order
                         }
                     }
 
-                    $gift_qty = !empty($lot_barcodes) ? count($lot_barcodes) : intval($gift['quantity'] ?? 1);
-                    if ($gift_qty <= 0) {
+                    /*
+                     * ─── QUÀ TẶNG CŨNG CÓ ĐƠN VỊ TÍNH ──────────────────────
+                     *
+                     * Bản trước chỉ lấy `quantity` rồi ghi thẳng vào cột
+                     * `quantity` của sổ kho, không mang theo ĐVT lẫn tỉ lệ.
+                     * Hai hậu quả:
+                     *
+                     *   1. Hoá đơn thuế khai "4 Hộp" trong khi màn bán hàng
+                     *      ghi "4 Lốc_4" — ĐVT rỗng nên rơi về đơn vị gốc.
+                     *   2. Nặng hơn: TRỪ TỒN THIẾU. Phía client, số lượng dòng
+                     *      quà đếm theo ĐVT BÁN (4 Lốc_4), hàng ra kho là
+                     *      4 × 4 = 16 Hộp. Ghi thẳng 4 vào `quantity` là kho
+                     *      chỉ trừ 4.
+                     *
+                     * Luật ở docs/GIA_VA_DON_VI_TINH.md §7.1:
+                     *   quantity (đơn vị nhỏ nhất) = unit_quantity × unit_ratio
+                     *
+                     * Mã lô thì đếm theo ĐƠN VỊ NHỎ NHẤT (client dựng đúng
+                     * item.qty mã lô), nên đường có lô suy ngược ra số ĐVT bán.
+                     */
+                    $gift_unit_ratio = (float) ($gift['unitRatio'] ?? $gift['unit_ratio'] ?? 1);
+                    if ($gift_unit_ratio <= 0) {
+                        $gift_unit_ratio = 1.0;
+                    }
+                    $gift_unit_name = sanitize_text_field((string) (
+                        $gift['unitName'] ?? $gift['unit_name'] ?? $gift['unit'] ?? ''
+                    ));
+
+                    if (!empty($lot_barcodes)) {
+                        $gift_base_qty = count($lot_barcodes);
+                        $gift_sale_qty = $gift_base_qty / $gift_unit_ratio;
+                    } else {
+                        $gift_sale_qty = max(0, intval($gift['quantity'] ?? 1));
+                        $gift_base_qty = (int) round($gift_sale_qty * $gift_unit_ratio);
+                    }
+
+                    if ($gift_base_qty <= 0) {
                         continue;
                     }
 
-                    // Check stock
+                    /*
+                     * Tồn đếm theo ĐƠN VỊ NHỎ NHẤT — phải so với $gift_base_qty,
+                     * không phải số ĐVT bán. So nhầm là tặng vượt tồn.
+                     */
                     $current_stock = self::get_product_stock_for_pos_order($gift_product_id);
                     if ($current_stock !== null && $current_stock <= 0) {
                         continue;
                     }
-                    if ($current_stock !== null && $gift_qty > $current_stock) {
-                        $gift_qty = $current_stock;
+                    if ($current_stock !== null && $gift_base_qty > $current_stock) {
+                        $gift_base_qty = (int) $current_stock;
+                        $gift_sale_qty = $gift_base_qty / $gift_unit_ratio;
                         if (!empty($lot_barcodes)) {
-                            $lot_barcodes = array_slice($lot_barcodes, 0, $gift_qty);
+                            $lot_barcodes = array_slice($lot_barcodes, 0, $gift_base_qty);
                         }
                     }
 
@@ -789,12 +829,18 @@ class TGS_POS_Ajax_Order
                     $products_data[] = [
                         'product_id' => $gift_product_id,
                         'tgs_product_id' => $gift_product_id,
-                        'quantity' => $gift_qty,
+                        // quantity = ĐƠN VỊ NHỎ NHẤT (xem §7.1 của doc ĐVT)
+                        'quantity' => $gift_base_qty,
                         'price' => 0,
                         'lot_barcodes' => $lot_barcodes,
                         'is_gift' => true,
                         'sku' => $gift['sku'] ?? '',
-                        'unit' => $gift['unit'] ?? '',
+                        'unit' => $gift_unit_name,
+                        // Bộ ba ĐVT bán — hoá đơn thuế khai theo đây, không
+                        // phải theo đơn vị nhỏ nhất.
+                        'unit_name' => $gift_unit_name,
+                        'unit_ratio' => $gift_unit_ratio,
+                        'unit_quantity' => $gift_sale_qty,
                         'gift_scope' => $gift_scope,
                         'gift_parent_cart_key' => $gift_scope === 'line' ? $gift_parent_cart_key : '',
                         'gift_parent_product_id' => $gift_scope === 'line' ? $gift_parent_product_id : 0,
@@ -851,6 +897,15 @@ class TGS_POS_Ajax_Order
             'is_split_payment' => !empty($payment_plan['is_split_payment']) ? 1 : 0,
             'payment_sync_status' => !empty($pending_payment_receipts) ? 'pending' : 'completed',
             'exchange_return_code' => (string) ($args['exchange_return_code'] ?? ''),
+            /*
+             * Tờ hoá đơn ĐIỀU CHỈNH GIẢM của phiếu hoàn trong đơn đối trừ. Quầy
+             * mở nó TRƯỚC review phiếu bán (xem openPaidReceiptWithViettelReview
+             * trong assets/js/pos-payment.js) — hai hoá đơn độc lập, cái này
+             * hỏng không chặn cái kia.
+             */
+            'exchange_tax_adjustment' => is_array($args['exchange_tax_adjustment'] ?? null)
+                ? $args['exchange_tax_adjustment']
+                : null,
             'message' => !empty($args['exchange_return_code'])
                 ? 'Đã tạo phiếu hoàn ' . $args['exchange_return_code'] . ' và phiếu bán ' . $result['sale_code']
                 : 'Đơn hàng đã được tạo thành công',
@@ -935,6 +990,22 @@ class TGS_POS_Ajax_Order
             'return_code' => (string) $return_result['return_code'],
             'return_ledger_id' => intval($return_result['return_ledger_id'] ?? 0),
             'refund_total' => $refund_total,
+            /*
+             * ─── PHIẾU ĐIỀU CHỈNH GIẢM PHẢI THEO RA TỚI QUẦY ────────────────
+             *
+             * Hook thuế (TGS_Viettel_Invoice_Return_Adjustment::on_return_committed)
+             * đã dựng sẵn payload + hàng đợi và gắn vào $return_result. Bản
+             * trước hàm này chỉ lấy 3 trường đầu, nên tờ hoá đơn điều chỉnh
+             * không bao giờ tới được màn bán — nhân viên đổi trả xong chỉ thấy
+             * review phiếu bán, còn phần điều chỉnh nằm im ở màn Gửi thuế.
+             *
+             * Đây chỉ là ĐƯỜNG DẪN dữ liệu ra: gửi hay không vẫn do người ở
+             * quầy bấm, và gửi lỗi cũng không chặn bước sau.
+             * Xem docs/hoan-hang-va-hoa-don-dieu-chinh.md
+             */
+            'tax_adjustment' => is_array($return_result['tax_adjustment'] ?? null)
+                ? $return_result['tax_adjustment']
+                : ['status' => 'not_required'],
         ];
     }
 
@@ -1358,44 +1429,58 @@ class TGS_POS_Ajax_Order
      * Cấp một mã phiếu bán MỚI, đã tăng bộ đếm nguyên tử + kiểm tra sổ.
      *
      * TGS_POS_Sale_Code::generate() đã lo compare-and-swap và dò trùng trong
-     * local_ledger, nên ở đây chỉ cần đặt trước (transient) làm lớp mềm chống
-     * hai nhân viên bấm cùng lúc trong khoảng vài giây.
+     * local_ledger — đó là nguồn sự thật duy nhất.
+     *
+     * ─── MỖI VÒNG LẶP Ở ĐÂY LÀ MỘT SỐ PHIẾU BỊ ĐỐT ──────────────────────────
+     *
+     * Bản cũ còn hỏi thêm transient "mã này có ai đặt trước chưa" và quay lại
+     * generate() khi có — mà generate() thì tăng bộ đếm thật. Nhân viên bấm gần
+     * nhau vài giây là sổ thủng vài số (13, 31–34… mất hẳn) dù chẳng phiếu nào
+     * được lưu. Nay gọi ĐÚNG MỘT LẦN: mã sạch thì nhận, hỏng thì trả '' cho
+     * caller báo lỗi. Transient chỉ còn là ghi chú mềm, không được phép loại mã.
      */
     private static function issue_reserved_sale_code()
     {
-        $attempts = 0;
+        $sale_code = strtoupper(trim((string) self::generate_sale_code()));
 
-        while ($attempts < 20) {
-            $attempts++;
-            $sale_code = strtoupper(trim((string) self::generate_sale_code()));
-            if ($sale_code === '' || !self::is_valid_sale_code($sale_code)) {
-                continue;
-            }
-            // Mã phiếu bán dạng mới không bao giờ đuôi Z; guard cho chắc.
-            if (self::sale_code_looks_like_promo_split($sale_code)) {
-                continue;
-            }
-            if (self::is_sale_code_already_used($sale_code)) {
-                continue;
-            }
-            if (self::get_sale_code_reservation($sale_code)) {
-                continue;
-            }
-            if (self::reserve_sale_code($sale_code)) {
-                return $sale_code;
-            }
+        if ($sale_code === '' || !self::is_valid_sale_code($sale_code)) {
+            return '';
         }
 
-        return '';
+        // Mã phiếu bán dạng mới không bao giờ đuôi Z; guard cho chắc.
+        if (self::sale_code_looks_like_promo_split($sale_code)) {
+            return '';
+        }
+
+        if (self::is_sale_code_already_used($sale_code)) {
+            return '';
+        }
+
+        self::reserve_sale_code($sale_code);
+
+        return $sale_code;
     }
 
     /**
      * Chốt mã phiếu bán lúc THANH TOÁN.
      *
      * Nhiều tab POS cùng hiển thị một số (peek). Tab nào bấm thanh toán trước
-     * thì "nhận" số đó nếu nó CHƯA có trong sổ; tab sau thấy số đã bị dùng →
-     * tự nhảy sang số kế tiếp và ghi cờ $sale_code_reassigned_from để JS báo
-     * cho nhân viên.
+     * thì "nhận" số đó; tab sau tự nhảy sang số kế tiếp và ghi cờ
+     * $sale_code_reassigned_from để JS báo cho nhân viên.
+     *
+     * ─── SỐ PHIẾU KHÔNG ĐƯỢC CHẠY LÙI ───────────────────────────────────────
+     *
+     * Trước đây điều kiện nhận mã khách gửi lên chỉ là "chưa có trong sổ". Một
+     * tab mở lúc 8h00 (peek ra số 14) rồi 8h38 mới bấm thanh toán vẫn được nhận
+     * số 14, dù các tab khác đã bán tới 18 — số phiếu chạy lùi 18 → 14, và số
+     * 13 thì mất hẳn. Đây chính là hiện tượng lệch mã đã thấy ở shop.
+     *
+     * Nay mã khách gửi lên chỉ được nhận khi CHỐT ĐƯỢC số chạy đó bằng
+     * compare-and-swap (TGS_POS_Sale_Code::claim_sale_sequence) — tức số đó
+     * đúng là số kế tiếp NGAY LÚC NÀY. Mã cũ / mã nhảy cóc / thua tranh chấp
+     * đều bị bỏ, cấp mã mới bằng issue_sale(). Chốt xong bộ đếm nhảy ngay tại
+     * chỗ này, không đợi lưu sổ, nên hai máy bấm cùng giây không thể giữ chung
+     * một số.
      */
     private static function claim_or_issue_sale_code($requested_sale_code = '')
     {
@@ -1407,6 +1492,7 @@ class TGS_POS_Ajax_Order
             && self::is_valid_sale_code($requested_sale_code)
             && !self::sale_code_looks_like_promo_split($requested_sale_code)
             && !self::is_sale_code_already_used($requested_sale_code)
+            && self::requested_sale_code_holds_its_turn($requested_sale_code)
         ) {
             return $requested_sale_code;
         }
@@ -1422,6 +1508,37 @@ class TGS_POS_Ajax_Order
         }
 
         return $fresh;
+    }
+
+    /**
+     * Mã khách gửi lên có đúng là "số kế tiếp ngay lúc này" không — và chốt luôn
+     * số đó nếu đúng.
+     *
+     * Trả false (⇒ cấp mã mới) khi:
+     *   - mã không phải dạng tuần tự mới, hoặc là mã bill Z;
+     *   - mã của SHOP KHÁC (tab mở nhầm site, đồng bộ chéo);
+     *   - số chạy đã bị vượt qua (tab để lâu) hoặc nhảy cóc;
+     *   - tab khác vừa chốt đúng số đó trước.
+     *
+     * Lớp cấp mã chưa nạp thì giữ hành vi cũ (nhận mã) — không chặn bán hàng.
+     */
+    private static function requested_sale_code_holds_its_turn($requested_sale_code)
+    {
+        if (!class_exists('TGS_POS_Sale_Code')) {
+            return true;
+        }
+
+        $parsed = TGS_POS_Sale_Code::parse_sale_code($requested_sale_code);
+        if (!$parsed || !empty($parsed['is_split'])) {
+            return false;
+        }
+
+        $prefix = strtoupper((string) TGS_POS_Sale_Code::site_prefix());
+        if ($prefix !== '' && strtoupper((string) $parsed['prefix']) !== $prefix) {
+            return false;
+        }
+
+        return TGS_POS_Sale_Code::claim_sale_sequence($parsed['seq']);
     }
 
     /** Mã khách gửi lên có bị đổi ở lần chốt gần nhất không (để trả về JS). */

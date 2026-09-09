@@ -201,15 +201,26 @@ if (
         /* Mã QR động sống 5 phút; có đồng hồ đếm ngược trên modal QR. */
         qrCountdownSeconds: 300,
         /*
-         * Chỉ TÊN SHOP — lúc nạp trang chưa biết mã phiếu đang bán (gọi
-         * build_transfer_content() không kèm bill_code nên rơi về nhánh chỉ
-         * trả tên shop). Client tự ghép "<mã phiếu>  - <tên shop>" ở
-         * buildQrMemo() (pos-payment.js) cho các màn QR xem trước; QR THẬT
-         * lúc chốt đơn dùng qr_url do server dựng, đã đúng mã phiếu.
+         * ─── NGUYÊN LIỆU DỰNG NỘI DUNG CHUYỂN KHOẢN Ở CLIENT ────────────
+         *
+         * Nội dung dạng: <mã shop>QR<5 ký tự ngẫu nhiên> - <TÊN SHOP>
+         *                VD: 25624QR42AB3 - LYTHUONGKIET2
+         *
+         * Server chỉ đưa hai phần CỐ ĐỊNH (mã shop, tên shop đã bỏ dấu);
+         * 5 ký tự ngẫu nhiên do client tự sinh cho các màn QR TĨNH / XEM
+         * TRƯỚC — xem buildQrMemo() trong pos-payment.js.
+         *
+         * QR THẬT (có bản ghi thanh toán) vẫn dùng `qr_url` do server dựng:
+         * chuỗi ngẫu nhiên ở đó sinh MỘT lần rồi ghi vào cột `content`, vì
+         * đối soát tiền về phải dò đúng chuỗi đã phát đi.
+         * Xem TTCK_API::build_qr_content().
          */
+        qrShopCode: <?php echo wp_json_encode(
+                        class_exists('TTCK_API') ? TTCK_API::shop_code() : 'CNTEST'
+                    ); ?>,
         qrTransferContent: <?php echo wp_json_encode(
                                 class_exists('TTCK_API')
-                                    ? TTCK_API::build_transfer_content()
+                                    ? TTCK_API::shop_name_slug()
                                     : '',
                                 JSON_UNESCAPED_UNICODE
                             ); ?>
@@ -2265,6 +2276,55 @@ if (
         border-color: #F87171;
     }
 
+    /* ─────────────────────────────────────────────────────────────────────
+       Ô LẤY THEO MÃ SỐ THUẾ — ĐÃ KHOÁ
+
+       Phải NHÌN LÀ BIẾT không gõ được, nếu không nhân viên bấm vào rồi gõ,
+       không thấy chữ hiện ra, tưởng máy treo. Nền xám + con trỏ "không cho
+       phép" nói điều đó ngay trước khi họ chạm bàn phím.
+       ───────────────────────────────────────────────────────────────────── */
+
+    /*
+     * `body.pos-theme-mobile-v2` phải có mặt ở vế thứ hai, không phải viết cho
+     * đẹp: luồng màn chạm khai `.pos-mobile-v2 input { color: var(--m-text) }`
+     * — độ ưu tiên (0,1,1), thắng `.tax-locked__input` (0,1,0) — và css.php nạp
+     * SAU khối này. Không có vế đó thì trên điện thoại chữ trong ô khoá vẫn đen
+     * như ô thường, mất một nửa tín hiệu "đang khoá".
+     */
+    .tax-locked__input,
+    body.pos-theme-mobile-v2 .tax-locked__input {
+        background: #F1F5F9;
+        color: #334155;
+        cursor: not-allowed;
+    }
+
+    /*
+     * Nhãn có đeo chip ("* BẮT BUỘC khi có mã số thuế", "🔒 theo mã số thuế").
+     * Khổ 320-390px thì tên ô + chip dài hơn một dòng; không cho xuống dòng là
+     * chip bị đẩy tràn ra ngoài khung, mà khung cha có overflow-hidden nên nó
+     * bị CẮT — nhân viên không bao giờ thấy chữ "BẮT BUỘC".
+     */
+    .tax-field__label {
+        flex-wrap: wrap;
+    }
+
+    .tax-locked__input:focus {
+        border-color: #94A3B8;
+        outline: 0;
+        box-shadow: none;
+    }
+
+    .tax-locked__tag {
+        border: 1px solid #E2E8F0;
+        border-radius: 4px;
+        background: #F8FAFC;
+        padding: 1px 6px;
+        color: #475569;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
     .tax-lookup__btn {
         flex-shrink: 0;
         border: 0;
@@ -3835,6 +3895,684 @@ if (
         background: #fff;
     }
 
+    /* ═════════════════════════════════════════════════════════════════════
+       THANH TAB — NGAY DƯỚI MENU (chỉ máy bàn)
+
+       Thứ tự trên màn:  logo + menu  →  THANH TAB  →  nội dung.
+
+       Menu đứng yên, luôn bấm được: mở thêm một trang là thêm một tab, không
+       phải thoát ra khỏi trang đang xem. "Bán hàng" là tab đầu, luôn có,
+       không đóng được.
+
+       ── VÌ SAO ĐẶT TRONG .pos-compact-panel--header ──────────────────────
+       Khối đó là `display:grid` KHÔNG khai `grid-template-rows`, nên hàng
+       sinh ngầm: thêm một con là thêm một hàng, không vỡ gì. Khác hẳn
+       `.pos-compact-shell__grid` (khai cứng 3 hàng, lại có 4 nhánh
+       breakpoint) — chèn vào đó mới là chỗ vỡ bố cục.
+
+       Nhờ nằm trong luồng bình thường nên KHÔNG cần padding-top ở body cũng
+       không cần trừ chiều cao #pos-tailwind-app: chỗ tự chừa ra.
+       ═════════════════════════════════════════════════════════════════════ */
+
+    /*
+     * ─── DẢI NỀN RIÊNG CHO THANH TAB ────────────────────────────────────
+     *
+     * Màn hình giờ có HAI hàng trông như tab, cách nhau chừng 150px:
+     *
+     *   Bán hàng | Đơn hàng | Phiếu nội bộ …   ← đổi TRANG
+     *   Hóa đơn 1 × | Hóa đơn 2 × | +          ← đổi GIỎ HÀNG
+     *
+     * Cùng hình dạng, cùng có dấu ×, mà bấm nhầm dấu × ở hàng dưới là MẤT
+     * MỘT GIỎ ĐANG BÁN DỞ. Để cả hai trên nền trắng như nhau thì sớm muộn
+     * cũng có người bấm nhầm.
+     *
+     * Nên tách bằng NỀN chứ không chỉ bằng đường kẻ: thanh tab nằm trên một
+     * dải xám xanh tràn hết bề ngang (margin âm bằng đúng padding của khối
+     * đầu), có đường kẻ trên và gạch chân màu chủ đạo. Ba tầng nhìn ra ngay:
+     *
+     *   trắng   — menu
+     *   xám xanh — thanh tab   (vỏ phần mềm)
+     *   trắng   — vùng làm việc
+     *
+     * Tab đang xem để nền TRẮNG nên nó liền mạch với vùng làm việc bên dưới
+     * — đúng ẩn dụ "tờ giấy đang mở", và khác hẳn mấy nút giỏ hàng hình viên
+     * thuốc nằm giữa nền trắng.
+     */
+    .pos-page-tabs {
+        display: none;
+        align-items: stretch;
+        gap: 5px;
+        /*
+         * KHÔNG dùng margin âm để tràn ra mép thẻ: padding ngang của
+         * .pos-compact-panel--header bị khai lại ở ba khổ màn (10px / 8px /
+         * 6px), nên số âm nào cũng đúng ở một khổ và tràn qua viền bo tròn ở
+         * khổ còn lại. Dải nền nằm gọn trong padding vẫn đủ tách tầng.
+         */
+        margin: 0;
+        padding: 4px 6px 0;
+        /* CÙNG màu nền với hàng menu để hai khối dính liền thành MỘT dải vỏ.
+           Viền dưới đậm hơn một nhịp — đó là ranh giới giữa vỏ và vùng làm
+           việc, thứ mắt cần bắt được ngay. */
+        background: #e9eff7;
+        border: 1px solid #d3dfec;
+        border-top: 0;
+        border-bottom: 2px solid #b7c8de;
+    }
+
+    /*
+     * Chỉ DẢI TAB cuộn ngang; nút "Đóng hết" nằm ngoài nên luôn thấy, không
+     * trôi mất khi mở nhiều tab.
+     *
+     * `flex-wrap: nowrap` + `flex: 0 0 auto` ở từng tab là bắt buộc: cho
+     * xuống dòng thì thanh tab cao gấp đôi và đẩy tụt cả vùng làm việc, mỗi
+     * lần mở thêm tab lại nhảy một nhịp.
+     */
+    .pos-page-tabs__strip {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: stretch;
+        flex-wrap: nowrap;
+        gap: 5px;
+        min-width: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: thin;
+    }
+
+    .pos-page-tabs__strip::-webkit-scrollbar {
+        height: 6px;
+    }
+
+    .pos-page-tabs__strip::-webkit-scrollbar-thumb {
+        border-radius: 3px;
+        background: #b3c4da;
+    }
+
+    .pos-page-tabs__action {
+        flex: 0 0 auto;
+        align-self: center;
+        margin-left: 8px;
+        padding: 6px 12px;
+        border: 1px solid #c5d3e5;
+        border-radius: 7px;
+        background: #fff;
+        color: #64748b;
+        font-size: 12.5px;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .pos-page-tabs__action:hover {
+        background: #fee2e2;
+        border-color: #fca5a5;
+        color: #b91c1c;
+    }
+
+    /* Màn chạm không bao giờ có class này nên mọi thứ y như trước. */
+    body.pos-has-page-tabs .pos-page-tabs {
+        display: flex;
+    }
+
+    /*
+     * Hộp thoại trang tiện ích bắt đầu NGAY DƯỚI thanh tab, không phủ lên
+     * menu — có thế mới bấm sang tab khác hay mở thêm trang mà không phải
+     * thoát ra.
+     *
+     */
+    /*
+     * Hộp thoại (dùng cho MÀN CHẠM) giữ nguyên như cũ — máy bàn không còn
+     * dùng tới nó nữa, nội dung tab nằm thẳng trong lưới.
+     */
+    /*
+     * ─── MENU PHẢI NẰM TRÊN HỘP THOẠI ───────────────────────────────────
+     *
+     * Hộp thoại là `position:fixed` không khai z-index → nó vẽ sau cùng, đè
+     * lên mọi thứ. Còn menu thả xuống bị nhốt trong `.pos-compact-panel--header`
+     * (z-index:15) — khối này tự tạo ngữ cảnh xếp lớp nên `z-index:40` của
+     * `.pos-compact-menu` bên trong không thoát ra được. Kết quả: bấm menu
+     * thấy mở nhưng bảng chọn bị hộp thoại che mất.
+     *
+     * Nâng cả khối đầu lên trên hộp thoại. Không sợ che nội dung: hộp thoại
+     * vốn đã bắt đầu từ dưới thanh tab trở xuống.
+     */
+    /*
+     * KHÔNG hạ z-index của hộp thoại.
+     *
+     * Nó vốn là 1170 (xem .pos-compact-page-modal). Bản trước tôi đè xuống 50
+     * để khối đầu chui lên trên được — nhưng các panel của màn bán hàng dùng
+     * z-index 95–100, nên chúng vẽ đè lên hộp thoại và trang báo cáo chỉ còn
+     * hiện ra một dải hẹp ở giữa, hai bên là giỏ hàng và thẻ thanh toán.
+     *
+     * Cách đúng là để hộp thoại nguyên 1170 và nâng KHỐI ĐẦU lên trên nó —
+     * xem quy tắc .pos-tab-viewing ngay dưới.
+     */
+
+    /*
+     * CHỈ nâng khi ĐANG XEM TAB KHÁC, không nâng thường trực.
+     *
+     * Nâng thường trực (body.pos-has-page-tabs) thì khối đầu đứng trên MỌI thứ
+     * dùng z-index thấp — và màn "Thu tiền mặt" dùng đúng lớp Tailwind `z-50`.
+     * Kết quả: mở thu tiền ở màn bán hàng thì phần trên của hộp bị khối đầu
+     * cắt mất, nhìn như hộp thoại vẽ hụt.
+     *
+     * Hai tình huống này loại trừ nhau: đang xem báo cáo thì không thu tiền,
+     * mà đang thu tiền thì đang ở tab Bán hàng. Nên buộc vào .pos-tab-viewing
+     * là vừa đủ: lúc xem báo cáo thì bảng chọn của menu vẫn nổi trên iframe,
+     * còn lúc bán hàng thì khối đầu trả về z-index 15 như cũ, mọi hộp thoại
+     * của POS (z-index 50 và 1075–1201) lại nằm trên nó đúng như trước.
+     */
+    /* ═════════════════════════════════════════════════════════════════════
+       VỎ LÙI VỀ SAU, VÙNG LÀM VIỆC TIẾN LÊN TRƯỚC
+
+       Menu và thanh tab là chỗ CHỈ ĐỘNG TỚI KHI CẦN — mỗi ca vài lần. Vùng
+       làm việc thì nhìn suốt ngày. Nhưng menu đang là một hàng nút xanh đặc,
+       to và đậm hơn cả nội dung: mắt cứ bị kéo lên trên, mà chỗ đứng thì lại
+       chiếm của bảng hàng.
+
+       Nên hạ nó xuống nền: nút chuyển sang dạng chìm (nền trắng, chữ xám,
+       viền nhạt), chỉ ăn màu khi rê chuột hoặc đang mở. Vẫn thấy rõ, vẫn bấm
+       trúng, nhưng không giành sự chú ý nữa.
+
+       Kèm bóp chiều cao cả ba tầng vỏ — đổi lại chừng 30px cho vùng làm việc.
+       Chỉ áp cho máy bàn có thanh tab; màn chạm giữ nguyên vì ở đó nút to là
+       cần thiết để chạm trúng.
+       ═════════════════════════════════════════════════════════════════════ */
+
+    body.pos-has-page-tabs .pos-compact-panel--header {
+        gap: 0;
+        padding: 5px 10px 0;
+    }
+
+    /*
+     * ─── HÀNG MENU + THANH TAB = MỘT DẢI VỎ LIỀN, NỀN XÁM XANH ──────────
+     *
+     * Làm nút chìm mà để nền trắng như vùng làm việc thì cả phần đầu thành
+     * một mảng trắng, không còn ranh giới nào — nhìn không ra đâu là vỏ, đâu
+     * là chỗ nhập liệu.
+     *
+     * Cách đúng: phân biệt bằng NỀN CỦA KHỐI, không phải bằng độ đậm của
+     * nút. Hai khối này cùng một màu nền nên dính liền thành một dải; vùng
+     * làm việc bên dưới để trắng. Nút trong dải để trắng — nổi trên nền xám
+     * nên vẫn rõ là bấm được, mà không cần tô xanh đặc.
+     */
+    body.pos-has-page-tabs .pos-compact-top-row {
+        gap: 8px;
+        padding: 5px 8px;
+        background: #e9eff7;
+        border: 1px solid #d3dfec;
+        border-bottom: 0;
+        border-radius: 9px 9px 0 0;
+
+        /*
+         * ─── LOGO + MENU + THẺ NHÂN VIÊN: MỘT DÒNG, KHÔNG XUỐNG HÀNG ─────
+         *
+         * Mặc định hàng này `flex-wrap: wrap` nên hết chỗ là menu rơi hẳn
+         * xuống dòng thứ hai — tốn thêm ~44px chiều cao vĩnh viễn cho một
+         * thanh mỗi ca chỉ bấm vài lần.
+         *
+         * Ép một dòng. Chỗ không đủ thì nhãn nút tự cắt bớt (…) chứ không
+         * đẩy nhau xuống — xem .pos-compact-menu__btn bên dưới.
+         */
+        flex-wrap: nowrap;
+    }
+
+    body.pos-has-page-tabs .pos-compact-menu {
+        flex-wrap: nowrap;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    body.pos-has-page-tabs .pos-compact-menu__group {
+        min-width: 0;
+    }
+
+    /*
+     * Nút được phép CO khi chật, và cắt nhãn bằng "…".
+     *
+     * `overflow: hidden` đặt trên chính cái NÚT, không đặt trên
+     * `.pos-compact-menu`: đặt ở khối cha thì bảng chọn thả xuống (con của
+     * .pos-compact-menu__group) bị xén mất, bấm menu ra một mẩu trống.
+     */
+    body.pos-has-page-tabs .pos-compact-menu__btn {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Chữ trong nút mới là phần được cắt; icon giữ nguyên để còn nhận ra nút. */
+    body.pos-has-page-tabs .pos-compact-menu__btn > svg,
+    body.pos-has-page-tabs .pos-compact-menu__btn > i {
+        flex: 0 0 auto;
+    }
+
+    body.pos-has-page-tabs .pos-compact-menu__btn {
+        padding: 7px 9px;
+        gap: 5px;
+        font-size: 12px;
+        font-weight: 600;
+        border-color: #c3d1e2;
+        background: #fff;
+        color: #3f5069;
+        box-shadow: 0 1px 1px rgba(15, 23, 42, 0.05);
+    }
+
+    /* Logo và tên shop không được đẩy menu xuống dòng — chúng nhường chỗ trước. */
+    body.pos-has-page-tabs .pos-compact-brand {
+        flex: 0 1 auto;
+        min-width: 0;
+        gap: 8px;
+    }
+
+    body.pos-has-page-tabs .pos-compact-brand__title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    body.pos-has-page-tabs .pos-compact-menu__btn:hover,
+    body.pos-has-page-tabs .pos-compact-menu__btn:focus-visible,
+    body.pos-has-page-tabs .pos-compact-menu__group.is-open > .pos-compact-menu__btn {
+        background: var(--pos-c-primary);
+        border-color: var(--pos-c-primary);
+        color: #fff;
+        box-shadow: none;
+    }
+
+    /* Tên shop và logo cũng nhỏ lại một nhịp — đây là nhãn, không phải nút. */
+    body.pos-has-page-tabs .pos-compact-brand__title {
+        font-size: 13.5px;
+    }
+
+    /*
+     * Vùng làm việc bắt đầu từ đây: nền TRẮNG, tách hẳn khỏi dải vỏ xám xanh
+     * bên trên. Đây mới là chỗ mắt phải rơi vào.
+     */
+    body.pos-has-page-tabs .pos-compact-header-main {
+        gap: 3px;
+        padding-top: 8px;
+        background: var(--pos-c-card);
+    }
+
+    /*
+     * ─── ĐANG XEM TAB KHÁC THÌ GIẤU HÀNG CÔNG CỤ BÁN HÀNG ────────────────
+     *
+     * Hàng "Lý do xuất / Tìm sản phẩm / Số phiếu xuất / Ngày xuất / Ca làm
+     * việc / Hình thức TT / Nguồn bán" thuộc về MÀN BÁN HÀNG, không phải vỏ.
+     *
+     * Nó nằm trong .pos-compact-panel--header — khối vừa được nâng lên
+     * z-index 80 để bảng chọn của menu không bị hộp thoại che. Nâng cả khối
+     * thì hàng công cụ này nổi lên theo, và người dùng thấy công cụ bán hàng
+     * chồng lên báo cáo đang mở: nhìn như tab hiển thị nhầm nội dung.
+     *
+     * Giấu nó đi khi đang ở tab khác vừa đúng nghĩa (không phải nội dung của
+     * tab đó), vừa lấy thêm một hàng chiều cao cho báo cáo. Về tab Bán hàng
+     * là hiện lại, không mất trạng thái vì chỉ ẩn chứ không dỡ.
+     */
+    body.pos-tab-viewing .pos-compact-header-main {
+        display: none;
+    }
+
+    /* Tab đủ to để bấm trúng ngay lần đầu — quầy bấm nhanh, tab bé là bấm
+       trượt sang tab bên cạnh rồi mất trang đang xem. */
+    .pos-page-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        /* Không co, không xuống dòng — dải tab cuộn ngang thay vì bẻ dòng. */
+        flex: 0 0 auto;
+        /* 28px: vẫn bấm trúng thoải mái, mà tiết kiệm được vài pixel dọc —
+           vùng làm việc được thêm đúng bấy nhiêu. */
+        min-height: 28px;
+        max-width: 230px;
+        padding: 0 8px 0 12px;
+        /* Tab KHÔNG xem: tối hơn dải nền một nhịp nên vẫn thấy rõ đường viền
+           từng tab. Tab đang xem mới trắng, nổi hẳn lên. */
+        border: 1px solid #c3d1e2;
+        border-bottom: 0;
+        border-radius: 7px 7px 0 0;
+        background: #d7e1ee;
+        color: #4a5b73;
+        font-size: 12.5px;
+        font-weight: 600;
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .pos-page-tab:hover {
+        background: #edf3fa;
+        color: #1e293b;
+    }
+
+    /*
+     * Tab đang xem: TRẮNG như vùng làm việc + vạch màu ở đỉnh. Trắng nổi trên
+     * dải xám xanh là tín hiệu rõ nhất, không cần tô đậm thêm.
+     *
+     * KHÔNG dùng margin âm để nó "thò" xuống đè viền dải: dải tab có
+     * `overflow-y: hidden` (bắt buộc, vì `overflow-x: auto`), phần thò ra sẽ
+     * bị xén mất chứ không hiện.
+     */
+    .pos-page-tab.is-active {
+        background: #fff;
+        color: var(--pos-c-primary);
+        border-color: #b7c8de;
+        box-shadow: inset 0 2px 0 var(--pos-c-primary);
+        font-weight: 700;
+    }
+
+    /* Tab cố định: không kéo được, không đóng được — con trỏ nói luôn điều đó
+       thay vì để người dùng thử rồi thấy không ăn. */
+    .pos-page-tab--pinned {
+        cursor: default;
+    }
+
+    /* Chấm tròn thay cho biểu tượng ghim: nói đúng một điều "tab này cố định"
+       mà không kéo mắt như một hình vẽ màu. */
+    .pos-page-tab--pinned .pos-page-tab__label::before {
+        content: '';
+        display: inline-block;
+        width: 5px;
+        height: 5px;
+        margin-right: 7px;
+        border-radius: 50%;
+        background: #94a3b8;
+        vertical-align: middle;
+    }
+
+    .pos-page-tab--pinned.is-active .pos-page-tab__label::before {
+        background: var(--pos-c-primary);
+    }
+
+    .pos-page-tab[draggable="true"] {
+        cursor: grab;
+    }
+
+    .pos-page-tab.is-dragging {
+        opacity: 0.45;
+        cursor: grabbing;
+    }
+
+    .pos-page-tab__label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .pos-page-tab__close {
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: #94a3b8;
+        font-size: 15px;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    .pos-page-tab__close:hover {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    /* ═════════════════════════════════════════════════════════════════════
+       MÀN ĐỔI TRẢ NHÌN PHẢI KHÁC HẲN MÀN BÁN LẺ
+
+       Hai màn dùng CHUNG giao diện: cùng ô tìm hàng, cùng giỏ, cùng chỗ bấm.
+       Dấu hiệu duy nhất trước đây là dải đối trừ nằm trong thẻ thanh toán —
+       mà thẻ đó thu gọn được và hay bị che.
+
+       Hậu quả thật: thu ngân tưởng đang bán lẻ, bán xong một đơn khác đè lên
+       phiếu hoàn đang treo. Nên đổi hẳn màu khung: viền cam, dải báo cam trên
+       đầu bảng hàng. Không phải trang trí — là để không ai phải NHỚ mình đang
+       ở màn nào.
+
+       Chọn CAM chứ không đỏ: đỏ trong POS này đang dành cho lỗi và cho nút
+       xoá; đổi trả là việc bình thường, chỉ cần khác biệt chứ không cần báo
+       động.
+       ═════════════════════════════════════════════════════════════════════ */
+
+    .pos-compact-shell.is-exchange-mode .pos-compact-panel {
+        border-color: #f59e0b;
+        box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25);
+    }
+
+    .pos-compact-shell.is-exchange-mode .pos-compact-panel--header {
+        background: #fffbeb;
+    }
+
+    /* Thanh tab (nếu đang bật) cũng ăn màu — nó nằm trong khối đầu. */
+    .pos-compact-shell.is-exchange-mode .pos-page-tabs {
+        background: #fef3c7;
+        border-color: #f6d488;
+    }
+
+    .pos-exchange-banner {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 6px;
+        padding: 7px 12px;
+        border: 1px solid #f59e0b;
+        border-radius: 10px;
+        background: #fef3c7;
+        color: #92400e;
+        font-size: 13px;
+        line-height: 1.35;
+    }
+
+    .pos-exchange-banner__tag {
+        flex-shrink: 0;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: #d97706;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
+    .pos-exchange-banner__drop {
+        flex-shrink: 0;
+        margin-left: auto;
+        padding: 5px 10px;
+        border: 1px solid #d9a441;
+        border-radius: 7px;
+        background: #fff;
+        color: #92400e;
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .pos-exchange-banner__drop:hover {
+        background: #fde68a;
+    }
+
+    /* ═════════════════════════════════════════════════════════════════════
+       MÀN QR HAI CỘT
+
+       Trái: toàn bộ hình thức thanh toán để thu ngân soát lại lần cuối.
+       Phải: mã QR cho khách quét.
+
+       Khai class riêng thay vì ghép class Tailwind: bộ Tailwind của POS là bản
+       build TĨNH, `max-w-4xl` và `md:grid-cols-2` không có sẵn trong đó — ghép
+       vào thì trên màn hình không có tác dụng gì.
+       ═════════════════════════════════════════════════════════════════════ */
+
+    .pos-qr-modal__dialog {
+        max-width: 940px;
+    }
+
+    .pos-qr-modal__cols {
+        display: grid;
+        grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+        gap: 18px;
+        align-items: start;
+        text-align: left;
+    }
+
+    /* Màn hẹp (máy bàn nhỏ, cửa sổ thu nhỏ): xếp dọc, mã QR xuống dưới. */
+    @media (max-width: 860px) {
+        .pos-qr-modal__cols {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    .pos-qr-modal__recap {
+        border: 1px solid #dbe3ee;
+        border-radius: 12px;
+        background: #f8fafc;
+        padding: 12px 14px;
+    }
+
+    .pos-qr-recap__title {
+        margin-bottom: 8px;
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #64748b;
+    }
+
+    .pos-qr-recap__row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 0;
+        border-bottom: 1px dashed #e2e8f0;
+        font-size: 13px;
+        color: #334155;
+    }
+
+    .pos-qr-recap__row:last-child {
+        border-bottom: 0;
+    }
+
+    .pos-qr-recap__row--total {
+        padding-bottom: 8px;
+        border-bottom: 1px solid #cbd5e1;
+        font-size: 14px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    /* Dòng khách ĐANG quét — tô lên để không lẫn với những dòng đã thu xong. */
+    .pos-qr-recap__row.is-scanning {
+        margin: 2px -8px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        background: #ecfeff;
+        color: #0e7490;
+    }
+
+    .pos-qr-recap__flag {
+        margin-left: 6px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: #06b6d4;
+        color: #fff;
+        font-size: 10px;
+        font-style: normal;
+        font-weight: 700;
+        text-transform: uppercase;
+        vertical-align: middle;
+    }
+
+    .pos-qr-recap__row--sum {
+        margin-top: 6px;
+        padding-top: 8px;
+        border-top: 1px solid #cbd5e1;
+        font-weight: 700;
+    }
+
+    .pos-qr-recap__row--sum.is-ok {
+        color: #047857;
+    }
+
+    .pos-qr-recap__row--sum.is-off {
+        color: #b91c1c;
+    }
+
+    /* ═════════════════════════════════════════════════════════════════════
+       KHUNG NỘI DUNG TAB — MỘT Ô CỦA LƯỚI, KHÔNG PHẢI LỚP PHỦ
+
+       Đây là chỗ chữa dứt điểm chuỗi lỗi "hộp thoại đặt sai chỗ": không còn
+       toạ độ nào để tính. Khi xem tab thì hai khối bảng hàng / chân ẩn đi,
+       khối này hiện lên chiếm chỗ, lưới tự chia phần còn lại.
+       ═════════════════════════════════════════════════════════════════════ */
+
+    .pos-page-tab-host {
+        display: none;
+        position: relative;
+        min-height: 0;
+        padding: 0;
+        overflow: hidden;
+    }
+
+    body.pos-tab-viewing .pos-page-tab-host {
+        display: block;
+    }
+
+    body.pos-tab-viewing .pos-compact-panel--table,
+    body.pos-tab-viewing .pos-compact-panel--footer {
+        display: none;
+    }
+
+    /*
+     * Chỉ còn HAI ô hiện (đầu + nội dung tab) nên khai đúng hai hàng.
+     * Ghim lại chiều cao: lúc này không còn "ba tầng không vừa khung" nữa —
+     * bảng hàng và khối khách hàng đã ẩn — nên ghim là an toàn, và cần thiết
+     * để khung iframe có chiều cao XÁC ĐỊNH (height:100% của một hàng cao
+     * `auto` sẽ ra 0, trang con biến mất).
+     */
+    body.pos-tab-viewing #pos-tailwind-app {
+        height: 98vh;
+    }
+
+    body.pos-tab-viewing .pos-compact-shell {
+        height: 100%;
+        overflow: hidden;
+    }
+
+    body.pos-tab-viewing .pos-compact-shell__grid {
+        height: 100%;
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .pos-page-tab-host__frame {
+        display: none;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #fff;
+    }
+
+    .pos-page-tab-host__frame.is-active {
+        display: block;
+    }
+
+    .pos-page-tab-host__loading {
+        position: absolute;
+        inset: 0;
+        /* Trên các iframe: chúng được chèn SAU nên mặc định vẽ đè lên. */
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255, 255, 255, 0.9);
+        color: #000;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
     .pos-compact-page-modal__loading {
         position: absolute;
         inset: 0;
@@ -4797,6 +5535,23 @@ if (
                         <?php $tgs_fold_close(); ?>
                     </div>
 
+                    <!--
+                        THANH TAB — ngay dưới menu, trên phần "Lý do xuất…".
+
+                        Menu ở trên đứng yên nên mở thêm trang không phải rời
+                        trang đang xem. Nội dung do JS vẽ; màn chạm không bật
+                        (body không có class .pos-has-page-tabs).
+                    -->
+                    <div id="pos-page-tabs" class="pos-page-tabs"
+                        data-pinned-label="Quản lý giao dịch thanh toán"
+                        data-pinned-url="<?php echo esc_url(home_url('pos-vietinbank-transactions')); ?>">
+                        <?php /* Chỉ dải này cuộn ngang; nút bên phải đứng yên. */ ?>
+                        <div id="pos-page-tabs-strip" class="pos-page-tabs__strip"></div>
+                        <button type="button" id="pos-page-tabs-close-all" class="pos-page-tabs__action"
+                            title="Đóng mọi trang, giữ lại Bán hàng và Quản lý giao dịch thanh toán"
+                            style="display:none;">Đóng hết</button>
+                    </div>
+
                     <div class="pos-compact-header-main">
                         <!--
                             TẤT CẢ VÀO CHUNG MỘT HÀNG theo yêu cầu: Lý do xuất, Tìm
@@ -5079,6 +5834,26 @@ if (
                     </div>
                 </section>
 
+                <!--
+                    NỘI DUNG TAB — chiếm ĐÚNG chỗ của màn bán hàng, không phải
+                    lớp phủ.
+
+                    Trước đây trang tiện ích nằm trong một hộp thoại
+                    `position: fixed` rồi JS đo toạ độ để đặt nó ngay dưới thanh
+                    tab. Cách đó vỡ liên tục: mỗi khổ màn / mỗi lần cuộn lại ra
+                    một con số khác, lúc thì che mất thanh tab, lúc thì để lộ
+                    giỏ hàng phía trên.
+
+                    Nay bỏ hẳn phép đo: khi xem tab thì ẩn hai khối "bảng hàng"
+                    và "chân", cho khối này hiện lên thay chỗ. Lưới tự chia —
+                    không toạ độ, không z-index, không gì để lệch.
+                    Chỉ máy bàn; màn chạm vẫn dùng hộp thoại như cũ.
+                -->
+                <section id="pos-page-tab-host" class="pos-compact-panel pos-page-tab-host">
+                    <div id="pos-page-tab-loading" class="pos-page-tab-host__loading"
+                        style="display:none;">Đang tải...</div>
+                </section>
+
                 <section class="pos-compact-panel pos-compact-panel--table">
                     <!--
                         Wrapper MỚI — trở thành con trực tiếp thứ nhất (hàng "auto") của
@@ -5091,6 +5866,27 @@ if (
                         thứ 3 vào đó sẽ vỡ layout theo một kiểu khác).
                     -->
                     <div class="pos-compact-tabs-block">
+                    <!--
+                        DẢI BÁO ĐANG Ở MÀN ĐỔI TRẢ.
+
+                        Đặt trong .pos-compact-tabs-block (con thứ nhất, hàng
+                        "auto" của lưới 3 hàng ở section này) nên KHÔNG đổi số
+                        con trực tiếp của section — xem chú thích ngay trên.
+
+                        Nội dung nói đúng ba thứ thu ngân cần: đang ở màn nào,
+                        đổi trả cho phiếu nào, và trả lại bao nhiêu.
+                    -->
+                    <div class="pos-exchange-banner" x-show="hasPendingExchangeReturn()" x-cloak>
+                        <span class="pos-exchange-banner__tag">Đổi trả</span>
+                        <span>
+                            Đang <strong>hoàn hàng kết hợp đổi trả</strong> cho phiếu
+                            <strong x-text="pendingExchangeSaleCode()"></strong>
+                            · phiếu hoàn <strong x-text="formatPrice(getPendingExchangeRefundTotal())"></strong>
+                        </span>
+                        <button type="button" class="pos-exchange-banner__drop"
+                            x-on:click="cancelPendingExchangeReturn()"
+                            title="Bỏ phần hoàn, quay lại bán hàng bình thường">Bỏ phần hoàn</button>
+                    </div>
                     <div class="pos-compact-tabs">
                         <div class="pos-compact-tabs__list">
                             <template x-for="(tab, index) in orderTabs" :key="tab.id">
@@ -6017,7 +6813,8 @@ if (
 
         <div id="pos-compact-page-modal" class="fixed inset-0 items-center justify-center pos-compact-page-modal pos-compact-page-modal--responsive"
             style="display:none;">
-            <div class="fixed inset-0" style="background: rgba(2, 6, 23, 0.38);" data-compact-page-close="1">
+            <div class="fixed inset-0 pos-compact-page-modal__backdrop"
+                style="background: rgba(2, 6, 23, 0.38);" data-compact-page-close="1">
             </div>
             <div class="pos-compact-page-modal__dialog relative">
                 <!--
@@ -6048,6 +6845,7 @@ if (
                     </div>
                 </div>
                 <div class="pos-compact-page-modal__body">
+                    <!-- Màn chạm dùng khung một-iframe này như cũ. -->
                     <iframe id="pos-compact-page-modal-iframe" src="about:blank"
                         class="pos-compact-page-modal__iframe"></iframe>
                     <div id="pos-compact-page-modal-loading" class="pos-compact-page-modal__loading"
@@ -6983,8 +7781,17 @@ if (
         <div class="fixed inset-0 bg-black bg-opacity-50"></div>
         <!-- max-h + flex col: modal cao hơn màn hình thì phần giữa tự cuộn,
              KHÔNG tràn ra ngoài làm mất tiêu đề như trước. -->
-        <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
-            <div class="p-6 text-center flex-1 min-h-0 overflow-y-auto">
+        <!--
+            HAI CỘT: bên trái soát lại tiền, bên phải để khách quét.
+
+            Thu ngân bấm xong là màn này che hết mọi thứ — nếu ở đây chỉ có mã
+            QR và số tiền của riêng dòng quét mã thì với đơn đa hình thức, con
+            số đó nhỏ hơn tổng đơn mà không có gì để đối chiếu. Đây là lần cuối
+            nhìn được toàn bộ hình thức thanh toán trước khi ghi sổ, nên phải
+            bày ra ngay cạnh mã.
+        -->
+        <div class="relative bg-white rounded-2xl w-full pos-qr-modal__dialog max-h-[90vh] overflow-hidden flex flex-col">
+            <div class="p-6 text-center flex-1 min-h-0 overflow-y-auto pos-qr-modal__body">
                 <!-- Header with gateway name -->
                 <h3 class="text-lg font-bold text-gray-800 mb-2">
                     <span
@@ -6993,6 +7800,42 @@ if (
                 <p class="text-sm text-gray-500 mb-4">Số tiền: <span class="font-bold text-cyan-600"
                         x-text="formatPrice(qrModalMode === 'split_preview' ? qrPreviewAmount : (qrGatewayInfo && qrGatewayInfo.amount ? parseFloat(qrGatewayInfo.amount) : (getTotalWithTax() > 0 ? getTotalWithTax() : 0)))"></span>
                 </p>
+
+                <div class="pos-qr-modal__cols">
+
+                <!-- ── CỘT TRÁI: TOÀN BỘ HÌNH THỨC THANH TOÁN ────────────── -->
+                <div class="pos-qr-modal__recap">
+                    <div class="pos-qr-recap__title">Toàn bộ hình thức thanh toán</div>
+
+                    <div class="pos-qr-recap__row pos-qr-recap__row--total">
+                        <span>Tổng đơn</span>
+                        <strong x-text="formatPrice(getTotalWithTax())"></strong>
+                    </div>
+
+                    <template x-for="(row, idx) in qrSummaryRows()" :key="'qrsum' + idx">
+                        <div class="pos-qr-recap__row" :class="row.isScanning ? 'is-scanning' : ''">
+                            <span>
+                                <span x-text="row.label"></span>
+                                <!-- Nói rõ dòng nào khách đang quét, để thu ngân
+                                     không tưởng mã QR là của cả đơn. -->
+                                <em x-show="row.isScanning" class="pos-qr-recap__flag">đang quét</em>
+                            </span>
+                            <strong x-text="formatPrice(row.amount)"></strong>
+                        </div>
+                    </template>
+
+                    <!-- Lệch tổng là dấu hiệu chia tiền sai — phải thấy TRƯỚC
+                         khi khách quét xong, không phải sau khi ghi sổ. -->
+                    <div class="pos-qr-recap__row pos-qr-recap__row--sum"
+                        :class="Math.round(qrSummaryTotal()) === Math.round(getTotalWithTax()) ? 'is-ok' : 'is-off'">
+                        <span x-text="Math.round(qrSummaryTotal()) === Math.round(getTotalWithTax())
+                            ? 'Đã khớp tổng đơn' : 'LỆCH so với tổng đơn'"></span>
+                        <strong x-text="formatPrice(qrSummaryTotal())"></strong>
+                    </div>
+                </div>
+
+                <!-- ── CỘT PHẢI: MÃ QR ───────────────────────────────────── -->
+                <div class="pos-qr-modal__scan">
 
                 <!-- QR Code -->
                 <div class="bg-gray-100 rounded-xl p-4 mb-4">
@@ -7019,8 +7862,11 @@ if (
                         <p><strong>Ngân hàng:</strong> <span x-text="bankInfo?.bankId || 'Chưa cấu hình'"></span></p>
                         <p><strong>Số TK:</strong> <span x-text="bankInfo?.accountNo || 'Chưa cấu hình'"></span></p>
                         <p><strong>Chủ TK:</strong> <span x-text="bankInfo?.accountName || 'Chưa cấu hình'"></span></p>
+                        <!-- Hiện ĐÚNG chuỗi đã nhét vào mã QR (qrLastMemo), không
+                             phải mã phiếu: nội dung giờ mang mã QR ngẫu nhiên, đọc
+                             ra mã phiếu là đọc một thứ không có trong sao kê. -->
                         <p><strong>Nội dung:</strong> <span
-                                x-text="qrModalMode === 'split_preview' ? qrPreviewMemo : receiptNo"></span></p>
+                                x-text="qrModalMode === 'split_preview' ? (qrPreviewMemo || qrLastMemo) : (qrLastMemo || receiptNo)"></span></p>
                     </div>
                 </template>
 
@@ -7064,6 +7910,9 @@ if (
                         <span>Đang chờ thanh toán... (<span x-text="qrCheckAttempts"></span>/40)</span>
                     </div>
                 </template>
+
+                </div><!-- /.pos-qr-modal__scan -->
+                </div><!-- /.pos-qr-modal__cols -->
             </div>
 
             <!-- Actions: shrink-0 nên luôn nằm ngoài vùng cuộn. Dù màn hình
@@ -7724,6 +8573,12 @@ if (
     window.tgsInvoiceUnitPriceDecimals = <?php echo (int) (class_exists('TGS_Viettel_Invoice_Flow_Service')
         ? TGS_Viettel_Invoice_Flow_Service::unit_price_decimals()
         : 0); ?>;
+    /* Số chữ số của TIỀN DÒNG (Thành tiền trước thuế, Tiền thuế) — mặc định 0,
+       tức luôn tròn đồng, KHÁC với số chữ số của đơn giá ở trên.
+       Xem TGS_Viettel_Invoice_Flow_Service::LINE_AMOUNT_DECIMALS. */
+    window.tgsInvoiceLineAmountDecimals = <?php echo (int) (class_exists('TGS_Viettel_Invoice_Flow_Service')
+        ? TGS_Viettel_Invoice_Flow_Service::line_amount_decimals()
+        : 0); ?>;
     window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24Skus) {
         var u24 = {};
         if (Array.isArray(under24Skus)) {
@@ -7758,13 +8613,14 @@ if (
         }
 
         /*
-         * ─── ĐƠN GIÁ GỬI THUẾ LÀ SỐ NGUYÊN, TIỀN HÀNG PHẢI DỰNG LẠI TỪ NÓ ───
+         * ─── TIỀN HÀNG DỰNG LẠI TỪ ĐƠN GIÁ ĐÃ KHAI, RỒI TRÒN ĐỒNG ───────────
          *
          * Viettel đối chiếu unitPrice × quantity == itemTotalAmountWithoutTax,
-         * lệch 1đ là trả 400 IVI_TOTAL_A_WITHOUT_TAX_AND_UP_QUAN_NOT_COMPARED.
-         * Đơn giá lại bị làm tròn về số nguyên (từ 24/08/2026), nên tiền hàng
-         * của dòng phải tính LẠI TỪ đơn giá đã làm tròn, không phải từ tiền
-         * hàng lẻ: 111.111 ÷ 24 = 4.629,625 → khai 4.630 → tiền hàng 111.120.
+         * lệch cả đồng là trả 400 IVI_TOTAL_A_WITHOUT_TAX_AND_UP_QUAN_NOT_COMPARED
+         * (chênh do làm tròn về đồng thì được). Đơn giá bị cắt còn N số lẻ nên
+         * tiền hàng của dòng phải tính LẠI TỪ đơn giá đã làm tròn, không phải
+         * từ tiền hàng lẻ, rồi LÀM TRÒN ĐỒNG — kế toán không nhận thập phân ở
+         * cột Thành tiền trước thuế và cột Thuế.
          *
          * Thành tiền (gồm thuế) giữ nguyên bằng số khách trả, phần lệch dồn hết
          * vào tiền thuế. Dòng 0%/KCT không có chỗ dồn nên bám theo tiền hàng.
@@ -7786,16 +8642,17 @@ if (
             return Math.round(x * f) / f;
         }
 
-        /* Số lượng lẻ (hoàn 1 hộp của dòng bán theo Vỉ_4 → 0,25 vỉ) làm tích
-           đơn giá × số lượng ra số lẻ, mà tiền hàng phải tròn đúng N số thập
-           phân Viettel cho phép. Nhích đơn giá tới giá trị gần nhất cho tích
-           tròn — giống nan_don_gia_cho_tron_dong() bên PHP.
-           ⚠️ So khớp "đã tròn" phải xét ở đúng N số lẻ, không phải luôn so
-           với số nguyên — xem chú thích ở bản PHP. */
+        /* Nhích đơn giá cho tích tròn đúng số chữ số của TIỀN DÒNG — giống
+           nan_don_gia_cho_tron_dong() bên PHP, và cũng CHỈ chạy khi tiền dòng
+           không được làm tròn về đồng. Xem chú thích đầy đủ ở bản PHP. */
         function nanGia(price, qty, uuTienLen) {
-            var decimals = window.tgsInvoiceUnitPriceDecimals || 0;
+            var decimals = window.tgsInvoiceUnitPriceDecimals || 0,
+                tienLe = window.tgsInvoiceLineAmountDecimals || 0;
+            // Tiền dòng tròn đồng thì tích đã được làm tròn ở apiLineAmounts,
+            // không nắn nữa — nắn ở đó là ép đơn giá về số nguyên. Xem bản PHP.
+            if (tienLe === 0) return price;
             var tich = price * qty;
-            if (!(qty > 0) || Math.abs(tich - roundTo(tich, decimals)) < 1e-6) return price;
+            if (!(qty > 0) || Math.abs(tich - roundTo(tich, tienLe)) < 1e-6) return price;
             var f = Math.pow(10, decimals),
                 n0 = Math.round(price * f);
             for (var i = 1; i <= 200; i++) {
@@ -7803,7 +8660,7 @@ if (
                 for (var k = 0; k < ung.length; k++) {
                     if (ung[k] < 0) continue;
                     var thu = ung[k] * qty / f;
-                    if (Math.abs(thu - roundTo(thu, decimals)) < 1e-6) return ung[k] / f;
+                    if (Math.abs(thu - roundTo(thu, tienLe)) < 1e-6) return ung[k] / f;
                 }
             }
             return price;
@@ -7812,10 +8669,11 @@ if (
         function apiLineAmounts(qty, rawPrice, paidWithTax, taxPct) {
             var q = Math.max(0, qty),
                 coThue = parseFloat(taxPct) > 0,
-                decimals = window.tgsInvoiceUnitPriceDecimals || 0;
+                tienLe = window.tgsInvoiceLineAmountDecimals || 0;
             var price = nanGia(apiUnitPrice(rawPrice, !coThue), q, !coThue);
-            // KHÔNG ép số nguyên: withoutTax được phép có phần lẻ tới N chữ số.
-            var lw = Math.max(0, roundTo(price * q, decimals));
+            /* Thành tiền trước thuế LÀM TRÒN ĐỒNG (kế toán yêu cầu không để
+               thập phân): 87.962,96 × 5 = 439.814,80 → khai 439.815. */
+            var lw = Math.max(0, roundTo(price * q, tienLe));
             if (!coThue) return {
                 price: price,
                 without: lw,
@@ -7828,7 +8686,8 @@ if (
                 price: price,
                 without: lw,
                 withTax: lwt,
-                tax: roundTo(lwt - lw, decimals)
+                // Tiền thuế là phần hiệu ⇒ cũng ra số nguyên theo.
+                tax: roundTo(lwt - lw, tienLe)
             };
         }
 
@@ -7941,9 +8800,8 @@ if (
     };
 
     window.tgsFmtNum = function(n) {
-        // Không ép làm tròn số nguyên nữa: withoutTax/taxAmount giờ được
-        // phép có phần lẻ tới 2 số (xem UNIT_PRICE_DECIMALS) — hiện tối đa
-        // 2 số lẻ, số nguyên vẫn gọn (không thừa số 0).
+        // Tối đa 2 số lẻ cho ĐƠN GIÁ (398.147,67); tiền dòng đã tròn đồng sẵn
+        // từ apiLineAmounts nên hiện ra vẫn là số nguyên, không thừa số 0.
         return (parseFloat(n) || 0).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     };
     window.tgsFmtInvoiceDate = function(s) {
@@ -8194,17 +9052,55 @@ if (
                                             <p x-show="taxLookup.warning" x-cloak
                                                 class="mt-1 mb-0 text-xs font-medium text-amber-700"
                                                 x-text="taxLookup.warning"></p>
+
+                                            <!--
+                                                Tra ra doanh nghiệp ⇒ Tên công ty + Địa chỉ bị KHOÁ.
+                                                Nói ngay dưới ô mã số thuế rằng đường sửa nằm ở CHÍNH Ô
+                                                NÀY — nếu không, nhân viên sẽ bấm mãi vào ô Tên công ty
+                                                rồi tưởng màn hình treo.
+                                            -->
+                                            <p x-show="taxHasLockedField()" x-cloak
+                                                class="mt-1 mb-0 text-xs text-slate-600">
+                                                🔒 Tên công ty &amp; Địa chỉ lấy theo mã số thuế, không sửa tay
+                                                được. Sai thì <strong>gõ lại mã số thuế</strong> ở ô trên.
+                                            </p>
+                                        </div>
+                                        <!--
+                                            TÊN KHÁCH HÀNG — bắt buộc ngay khi có mã số thuế.
+
+                                            Ô này đổ dòng "Họ tên người mua" của hoá đơn. Bỏ trống thì
+                                            bản xem trước lặng lẽ rơi về tên khách lưu trong đơn, nhân
+                                            viên thấy có tên nên tưởng đã điền — mà lúc gửi thì hoá đơn
+                                            ăn theo tên cũ trong sổ. Xem taxBuyerRequirement().
+                                        -->
+                                        <div>
+                                            <label
+                                                class="tax-field__label flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                                <span>Tên khách hàng</span>
+                                                <span x-show="taxRequiredFields().customer_name" x-cloak
+                                                    class="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded px-1.5 py-0.5">*
+                                                    BẮT BUỘC khi có mã số thuế</span>
+                                            </label>
+                                            <input type="text" data-tax-field="customer_name"
+                                                x-model="viettelItemReview.customerForm.customer_name"
+                                                x-on:input="clearTaxBuyerFieldError('customer_name')"
+                                                :class="viettelItemReview.messageField === 'customer_name'
+                                                    ? 'border-red-500 ring-1 ring-red-400 bg-red-50'
+                                                    : 'border-sky-300 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white'"
+                                                class="w-full rounded-lg border px-2.5 py-1.5 text-sm">
+                                            <p x-show="viettelItemReview.messageField === 'customer_name'" x-cloak
+                                                class="mt-1 mb-0 text-xs font-semibold text-red-600"
+                                                x-text="viettelItemReview.message"></p>
                                         </div>
                                         <div>
-                                            <label class="block text-xs font-medium text-sky-700 mb-0.5">Tên khách
-                                                hàng</label>
-                                            <input type="text" x-model="viettelItemReview.customerForm.customer_name"
-                                                class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
-                                        </div>
-                                        <div>
-                                            <label class="block text-xs font-medium text-sky-700 mb-0.5">Tên công
-                                                ty</label>
+                                            <label class="tax-field__label flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                                <span>Tên công ty</span>
+                                                <span x-show="taxLockedFields().company_name" x-cloak
+                                                    class="tax-locked__tag">🔒 theo mã số thuế</span>
+                                            </label>
                                             <input type="text" x-model="viettelItemReview.customerForm.company_name"
+                                                :readonly="taxLockedFields().company_name"
+                                                :class="taxLockedFields().company_name ? 'tax-locked__input' : ''"
                                                 class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
                                         </div>
                                         <!--
@@ -8218,18 +9114,24 @@ if (
                                         -->
                                         <div>
                                             <label
-                                                class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                                class="tax-field__label flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
                                                 <span>Địa chỉ</span>
-                                                <span x-show="taxRequiredFields().address" x-cloak
+                                                <span x-show="taxRequiredFields().address && !taxLockedFields().address"
+                                                    x-cloak
                                                     class="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded px-1.5 py-0.5">*
                                                     BẮT BUỘC khi có mã số thuế</span>
+                                                <span x-show="taxLockedFields().address" x-cloak
+                                                    class="tax-locked__tag">🔒 theo mã số thuế</span>
                                             </label>
                                             <input type="text" data-tax-field="address"
                                                 x-model="viettelItemReview.customerForm.address"
                                                 x-on:input="clearTaxBuyerFieldError('address')"
+                                                :readonly="taxLockedFields().address"
                                                 :class="viettelItemReview.messageField === 'address'
                                                     ? 'border-red-500 ring-1 ring-red-400 bg-red-50'
-                                                    : 'border-sky-300 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white'"
+                                                    : (taxLockedFields().address
+                                                        ? 'border-sky-300 tax-locked__input'
+                                                        : 'border-sky-300 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white')"
                                                 class="w-full rounded-lg border px-2.5 py-1.5 text-sm">
                                             <p x-show="viettelItemReview.messageField === 'address'" x-cloak
                                                 class="mt-1 mb-0 text-xs font-semibold text-red-600"
@@ -8244,7 +9146,7 @@ if (
                                             </div>
                                             <div class="flex-1">
                                                 <label
-                                                    class="flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
+                                                    class="tax-field__label flex items-center gap-1.5 text-xs font-medium text-sky-700 mb-0.5">
                                                     <span>Email</span>
                                                     <!-- Mã căn cước 12 số: email là đường duy nhất khách nhận hoá đơn -->
                                                     <span x-show="taxRequiredFields().email" x-cloak
@@ -8687,7 +9589,7 @@ if (
                                                  */
                                                 ?>
                                                 <div>Họ tên người mua: <strong
-                                                        x-text="window.tgsBuyerDisplayName((viettelItemReview.customerForm?.customer_name || viettelItemReview.customer?.name || ''), (viettelItemReview.customerForm?.tax_code || viettelItemReview.customer?.tax_code || ''))"></strong>
+                                                        x-text="taxPreviewBuyerName()"></strong>
                                                 </div>
                                                 <div>Tên đơn vị: <span
                                                         x-text="window.tgsIsRetailBuyer((viettelItemReview.customerForm?.customer_name || viettelItemReview.customer?.name || ''), (viettelItemReview.customerForm?.tax_code || viettelItemReview.customer?.tax_code || '')) ? 'Bán cho người tiêu dùng' : (viettelItemReview.customerForm?.company_name || viettelItemReview.customer?.company_name || '')"></span>
@@ -11780,6 +12682,331 @@ if (
                 'pos-customer-lookup': 'customer_lookup_view'
             };
 
+            /* ══════════════════════════════════════════════════════════════
+               THANH TAB — chỉ máy bàn
+
+               "Bán hàng" là tab đầu, luôn có: nó là TRANG CHỦ chứ không phải
+               iframe, nên "mở" nó chỉ là ẩn hộp thoại đi để lộ màn bán hàng
+               vẫn nằm sẵn phía sau. Giỏ hàng đang gõ dở không hề bị dỡ.
+
+               Trang tiện ích thì mỗi tab một iframe riêng, chuyển tab chỉ
+               ẩn/hiện nên bộ lọc và khoảng ngày đang đặt dở giữ nguyên.
+               ══════════════════════════════════════════════════════════════ */
+
+            var SALES_TAB = '__sales__';
+            var TAB_MAX = 10;   /* mỗi tab là một trang thật đang sống */
+
+            var tabBar = document.getElementById('pos-page-tabs');
+            var tabStrip = document.getElementById('pos-page-tabs-strip');
+            var tabCloseAll = document.getElementById('pos-page-tabs-close-all');
+            var tabHost = document.getElementById('pos-page-tab-host');
+            var tabLoading = document.getElementById('pos-page-tab-loading');
+
+            /*
+             * pageTabs LUÔN xếp: các tab GHIM trước, rồi tới tab thường.
+             * Mọi thao tác thêm / kéo thả phải giữ đúng thứ tự đó — xem
+             * pinnedCount() và moveTab().
+             */
+            var pageTabs = [];
+            var activeTab = SALES_TAB;
+            var dragTabId = null;
+
+            /* Màn chạm giữ nguyên nếp cũ: một trang một lúc, đóng là nhả luôn. */
+            function tabsEnabled() {
+                return !!tabBar && !!tabStrip && !!tabHost
+                    && !document.body.classList.contains('pos-theme-mobile-v2');
+            }
+
+            function tabIndex(id) {
+                for (var i = 0; i < pageTabs.length; i++) {
+                    if (pageTabs[i].id === id) return i;
+                }
+                return -1;
+            }
+
+            function findTab(id) {
+                var i = tabIndex(id);
+                return i < 0 ? null : pageTabs[i];
+            }
+
+            function pinnedCount() {
+                var n = 0;
+                pageTabs.forEach(function (t) { if (t.pinned) n++; });
+                return n;
+            }
+
+            /*
+             * Khung của tab chỉ dựng khi LẦN ĐẦU xem tới.
+             *
+             * Tab ghim có mặt trên thanh ngay từ lúc mở POS; nạp luôn cả trang
+             * giao dịch thanh toán vào lúc đó là bắt mọi ca bán hàng phải chờ
+             * một trang mà có thể cả ngày không ai mở.
+             */
+            function ensureFrame(tab) {
+                if (tab.frame) return;
+
+                var frame = document.createElement('iframe');
+                frame.className = 'pos-page-tab-host__frame';
+                frame.setAttribute('title', tab.label);
+                frame.addEventListener('load', function () {
+                    tab.loaded = true;
+                    if (activeTab === tab.id && tabLoading) tabLoading.style.display = 'none';
+                });
+
+                tabHost.appendChild(frame);
+                tab.frame = frame;
+                frame.src = tab.url;      /* gán src SAU khi vào DOM */
+            }
+
+            /*
+             * Về tab Bán hàng = bỏ class .pos-tab-viewing. Lưới tự trả lại hai
+             * khối bảng hàng / chân, khung tab ẩn đi. Không đụng iframe nào nên
+             * trang đang xem dở vẫn sống nguyên.
+             */
+            function showSales() {
+                activeTab = SALES_TAB;
+                document.body.classList.remove('pos-tab-viewing');
+                if (tabLoading) tabLoading.style.display = 'none';
+                renderTabs();
+            }
+
+            function showTab(tab) {
+                if (!tab) return;
+
+                activeTab = tab.id;
+                document.body.classList.add('pos-tab-viewing');
+
+                ensureFrame(tab);
+                pageTabs.forEach(function (t) {
+                    if (t.frame) t.frame.classList.toggle('is-active', t.id === tab.id);
+                });
+
+                if (tabLoading) {
+                    tabLoading.style.display = tab.loaded ? 'none' : 'flex';
+                }
+
+                renderTabs();
+            }
+
+            function closeTab(id) {
+                var tab = findTab(id);
+                if (!tab || tab.pinned) return;   /* tab ghim không đóng được */
+
+                var index = tabIndex(id);
+                if (tab.frame && tab.frame.parentNode) {
+                    tab.frame.parentNode.removeChild(tab.frame);
+                }
+                pageTabs.splice(index, 1);
+
+                if (activeTab !== id) {
+                    renderTabs();
+                    return;
+                }
+
+                /* Đóng tab đang xem → sang tab liền kề, hết thì về Bán hàng. */
+                var next = pageTabs[index - 1] || pageTabs[index] || null;
+                next ? showTab(next) : showSales();
+            }
+
+            function addTab(label, url, pinned) {
+                var tab = {
+                    id: 'tab' + Date.now() + Math.random().toString(36).slice(2, 6),
+                    label: label,
+                    url: url,
+                    pinned: !!pinned,
+                    loaded: false,
+                    frame: null
+                };
+
+                /* Ghim thì chèn cuối cụm ghim; thường thì nối đuôi. */
+                pinned ? pageTabs.splice(pinnedCount(), 0, tab) : pageTabs.push(tab);
+                return tab;
+            }
+
+            function openTab(label, url) {
+                var found = null;
+                pageTabs.forEach(function (t) { if (!found && t.url === url) found = t; });
+                if (found) { showTab(found); return; }
+
+                /* Chạm trần thì bỏ tab CŨ NHẤT không ghim và không đang xem. */
+                if (pageTabs.length >= TAB_MAX) {
+                    var victim = null;
+                    pageTabs.forEach(function (t) {
+                        if (!victim && !t.pinned && t.id !== activeTab) victim = t;
+                    });
+                    if (victim) closeTab(victim.id);
+                }
+
+                showTab(addTab(label, url, false));
+            }
+
+            /*
+             * Kéo thả đổi chỗ tab.
+             *
+             * Tab GHIM (Bán hàng, Quản lý giao dịch thanh toán) đứng yên ở đầu:
+             * đó là hai chỗ bấm nhiều nhất, vị trí phải cố định để bấm theo trí
+             * nhớ chứ không phải nhìn tìm.
+             */
+            function moveTab(dragId, dropId) {
+                if (!dragId || dragId === dropId) return;
+
+                var from = tabIndex(dragId);
+                if (from < 0 || pageTabs[from].pinned) return;
+
+                var moved = pageTabs.splice(from, 1)[0];
+                var min = pinnedCount();
+                var to = dropId === SALES_TAB ? min : tabIndex(dropId);
+                if (to < 0) to = pageTabs.length;
+                if (to < min) to = min;
+
+                pageTabs.splice(to, 0, moved);
+                renderTabs();
+            }
+
+            function tabNode(id, label, pinned) {
+                var el = document.createElement('div');
+                el.className = 'pos-page-tab'
+                    + (activeTab === id ? ' is-active' : '')
+                    + (pinned ? ' pos-page-tab--pinned' : '');
+                el.setAttribute('data-tab-id', id);
+                el.setAttribute('title', pinned
+                    ? label + ' (tab cố định)'
+                    : label + ' — kéo để đổi chỗ');
+
+                if (!pinned) el.setAttribute('draggable', 'true');
+
+                var text = document.createElement('span');
+                text.className = 'pos-page-tab__label';
+                text.textContent = label;
+                el.appendChild(text);
+
+                if (!pinned) {
+                    var close = document.createElement('button');
+                    close.type = 'button';
+                    close.className = 'pos-page-tab__close';
+                    close.setAttribute('data-tab-close', id);
+                    close.setAttribute('title', 'Đóng ' + label);
+                    close.textContent = '×';
+                    el.appendChild(close);
+                }
+
+                return el;
+            }
+
+            function renderTabs() {
+                if (!tabsEnabled()) return;
+
+                tabStrip.innerHTML = '';
+                tabStrip.appendChild(tabNode(SALES_TAB, 'Bán hàng', true));
+                pageTabs.forEach(function (t) {
+                    tabStrip.appendChild(tabNode(t.id, t.label, t.pinned));
+                });
+
+                /* Chỉ còn tab ghim thì không có gì để đóng. */
+                var closable = 0;
+                pageTabs.forEach(function (t) { if (!t.pinned) closable++; });
+                if (tabCloseAll) {
+                    tabCloseAll.style.display = closable > 0 ? '' : 'none';
+                }
+            }
+
+            if (tabsEnabled()) {
+                document.body.classList.add('pos-has-page-tabs');
+
+                /*
+                 * Tab GHIM mở sẵn theo yêu cầu vận hành: màn đối chiếu giao dịch
+                 * ngân hàng phải luôn ở đó, không phải vào menu tìm. Khung chỉ
+                 * nạp khi bấm vào lần đầu (ensureFrame).
+                 */
+                var pinnedUrl = String(tabBar.getAttribute('data-pinned-url') || '').trim();
+                var pinnedLabel = String(tabBar.getAttribute('data-pinned-label') || '').trim()
+                    || 'Giao dịch thanh toán';
+
+                if (pinnedUrl !== '') {
+                    try {
+                        var pinnedFull = new URL(pinnedUrl, window.location.origin);
+                        pinnedFull.searchParams.set('compact_embed', '1');
+                        addTab(pinnedLabel, pinnedFull.toString(), true);
+                    } catch (error) {
+                        addTab(pinnedLabel, pinnedUrl, true);
+                    }
+                }
+
+                renderTabs();
+
+                tabStrip.addEventListener('click', function (event) {
+                    var closeBtn = event.target.closest('[data-tab-close]');
+                    if (closeBtn) {
+                        event.stopPropagation();
+                        closeTab(closeBtn.getAttribute('data-tab-close'));
+                        return;
+                    }
+
+                    var el = event.target.closest('[data-tab-id]');
+                    if (!el) return;
+
+                    var id = el.getAttribute('data-tab-id');
+                    id === SALES_TAB ? showSales() : showTab(findTab(id));
+                });
+
+                /* Nút giữa chuột đóng tab — nếp quen từ trình duyệt. */
+                tabStrip.addEventListener('auxclick', function (event) {
+                    if (event.button !== 1) return;
+                    var el = event.target.closest('[data-tab-id]');
+                    if (!el) return;
+                    event.preventDefault();
+                    closeTab(el.getAttribute('data-tab-id'));
+                });
+
+                /* ── Kéo thả đổi chỗ ─────────────────────────────────────── */
+                tabStrip.addEventListener('dragstart', function (event) {
+                    var el = event.target.closest('[data-tab-id]');
+                    if (!el || el.getAttribute('draggable') !== 'true') return;
+
+                    dragTabId = el.getAttribute('data-tab-id');
+                    el.classList.add('is-dragging');
+                    try {
+                        event.dataTransfer.effectAllowed = 'move';
+                        /* Firefox không bắn drop nếu dataTransfer rỗng. */
+                        event.dataTransfer.setData('text/plain', dragTabId);
+                    } catch (error) {}
+                });
+
+                tabStrip.addEventListener('dragover', function (event) {
+                    if (!dragTabId) return;
+                    event.preventDefault();   /* thiếu dòng này là không drop được */
+                    try { event.dataTransfer.dropEffect = 'move'; } catch (error) {}
+                });
+
+                tabStrip.addEventListener('drop', function (event) {
+                    if (!dragTabId) return;
+                    event.preventDefault();
+
+                    var el = event.target.closest('[data-tab-id]');
+                    moveTab(dragTabId, el ? el.getAttribute('data-tab-id') : null);
+                    dragTabId = null;
+                });
+
+                tabStrip.addEventListener('dragend', function () {
+                    dragTabId = null;
+                    Array.prototype.forEach.call(
+                        tabStrip.querySelectorAll('.is-dragging'),
+                        function (el) { el.classList.remove('is-dragging'); }
+                    );
+                });
+
+                if (tabCloseAll) {
+                    tabCloseAll.addEventListener('click', function () {
+                        var doomed = [];
+                        pageTabs.forEach(function (t) { if (!t.pinned) doomed.push(t.id); });
+                        doomed.forEach(closeTab);
+
+                        /* Đóng cả tab đang xem thì phải về đâu đó. */
+                        if (activeTab !== SALES_TAB && !findTab(activeTab)) showSales();
+                    });
+                }
+            }
+
             function openModal(title, url, source) {
                 var normalizedUrl = String(url || '').trim();
                 if (!normalizedUrl || normalizedUrl === '#') {
@@ -11792,11 +13019,18 @@ if (
                     normalizedUrl = iframeUrl.toString();
                 } catch (error) {}
 
-                titleNode.textContent = String(title || '').trim() || 'Tiện ích';
-                loading.style.display = 'flex';
-                iframe.src = normalizedUrl;
-                modal.style.display = 'flex';
-                document.body.style.overflow = 'hidden';
+                var pageLabel = String(title || '').trim() || 'Tiện ích';
+
+                if (tabsEnabled()) {
+                    /* Trang đã mở sẵn thì nhảy về đúng tab đó, không tải lại. */
+                    openTab(pageLabel, normalizedUrl);
+                } else {
+                    titleNode.textContent = pageLabel;
+                    loading.style.display = 'flex';
+                    iframe.src = normalizedUrl;
+                    modal.style.display = 'flex';
+                    document.body.style.overflow = 'hidden';
+                }
 
                 /*
                  * GHI NHẬN Ở ĐÂY — PHỄU DUY NHẤT.
@@ -11830,7 +13064,18 @@ if (
                 }
             }
 
+            /*
+             * "Quay lại bán hàng" / Esc = chuyển sang TAB BÁN HÀNG.
+             *
+             * Không huỷ tab nào: bán một đơn rồi quay lại báo cáo đang dở là
+             * việc thường ngày ở quầy. Muốn dọn thì bấm ✕ trên từng tab.
+             */
             function closeModal() {
+                if (tabsEnabled()) {
+                    showSales();
+                    return;
+                }
+
                 modal.style.display = 'none';
                 loading.style.display = 'none';
                 iframe.src = 'about:blank';
@@ -11885,10 +13130,22 @@ if (
                 }
             });
 
+            /*
+             * Đang mở một trang tiện ích hay không.
+             *
+             * Máy bàn dùng TAB (class .pos-tab-viewing), màn chạm dùng hộp
+             * thoại. Chỉ hỏi hộp thoại thì trên máy bàn Esc mất tác dụng —
+             * hộp thoại có bao giờ hiện đâu.
+             */
+            function pageViewOpen() {
+                return document.body.classList.contains('pos-tab-viewing')
+                    || modal.style.display !== 'none';
+            }
+
             document.addEventListener('keydown', function(event) {
                 if (event.key === 'Escape') {
                     closeCompactMenuGroups();
-                    if (modal.style.display !== 'none') {
+                    if (pageViewOpen()) {
                         closeModal();
                     }
                 }
@@ -11902,7 +13159,7 @@ if (
             window.addEventListener('message', function(event) {
                 if (event.origin !== window.location.origin) return;
                 if (!event.data || event.data.type !== 'tgs_pos_close_page_modal') return;
-                if (modal.style.display !== 'none') closeModal();
+                if (pageViewOpen()) closeModal();
             });
 
             /*

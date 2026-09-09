@@ -208,8 +208,32 @@
         '<div id="tgs-return-tax-feedback" style="display:none;margin-top:12px;padding:10px 12px;border-radius:8px;font-size:13px"></div>' +
       '</div>';
   }
-  function open(adjustment) {
+  /**
+   * Mở hộp xem trước hoá đơn điều chỉnh.
+   *
+   * @param {Object} adjustment  result.tax_adjustment từ server.
+   * @param {Object} [options]
+   *        options.nextLabel — có bước NGAY SAU hộp này (vd đổi trả: xong điều
+   *          chỉnh là tới review phiếu bán). Đặt tên bước đó vào đây thì nút
+   *          rời hộp đổi thành "Tiếp tục → {nextLabel}", nhân viên biết mình
+   *          chưa xong chứ không tưởng bấm Đóng là huỷ mất bước sau.
+   *
+   * @return {Promise} resolve khi hộp ĐÃ ĐÓNG — dù gửi được hay không. Chỗ gọi
+   *         cứ .then() sang bước kế tiếp, không cần xét kết quả: hoá đơn điều
+   *         chỉnh và hoá đơn phiếu bán là hai việc độc lập.
+   *         Xem docs/hoan-hang-va-hoa-don-dieu-chinh.md
+   */
+  function open(adjustment, options) {
     adjustment = adjustment || {};
+    options = options || {};
+
+    /*
+     * "Không có gì để điều chỉnh" thì KHÔNG mở hộp nào.
+     *
+     * Bill Z, hay phần hàng trả lại vốn chưa bao giờ nằm trên hoá đơn thuế
+     * (quà, hàng 0đ đã bỏ tích) — ngày nào cũng gặp. Bắt bấm Đóng một hộp chỉ
+     * để nói "không có việc gì" là thêm một thao tác vô ích mỗi lần hoàn.
+     */
     if (!adjustment.status || adjustment.status === "not_required") {
       return Promise.resolve(adjustment);
     }
@@ -220,18 +244,35 @@
     modal.style.cssText = "position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.66)";
     var canConfirm = adjustment.status === "preview_required" && Number(adjustment.id || 0) > 0;
     var hasPreview = adjustment.preview && Array.isArray(adjustment.preview.items);
+    var nextLabel = String(options.nextLabel || "").trim();
+    var closeLabel = nextLabel !== "" ? "Tiếp tục → " + nextLabel : "Đóng";
+
     modal.innerHTML = '<div role="dialog" aria-modal="true" style="width:min(1180px,97vw);max-height:92vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.3)">' +
       (hasPreview ? previewModal(adjustment) : statusModal(adjustment)) +
       '<div style="position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;background:#fff;border-top:1px solid #e2e8f0">' +
-        '<button type="button" data-tax-close style="padding:10px 18px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-weight:700">Đóng</button>' +
+        '<button type="button" data-tax-close style="padding:10px 18px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-weight:700">' + esc(closeLabel) + '</button>' +
         (canConfirm ? '<button type="button" data-tax-confirm style="padding:10px 18px;border:0;border-radius:9px;background:#2563eb;color:#fff;font-weight:700">Gửi hóa đơn điều chỉnh →</button>' : '') +
       '</div></div>';
     document.body.appendChild(modal);
 
     return new Promise(function (resolve) {
-      modal.querySelector("[data-tax-close]").addEventListener("click", function () {
+      var closeButton = modal.querySelector("[data-tax-close]");
+
+      /*
+       * MỌI đường ra đều phải GỠ HỘP rồi mới resolve.
+       *
+       * Bản trước gửi thành công thì chỉ bỏ nút gửi rồi resolve, hộp vẫn nằm
+       * nguyên trên màn. Trước đây không sao vì chẳng ai chờ promise; nay
+       * luồng đổi trả mở tiếp màn review phiếu bán ngay sau, hai hộp sẽ chồng
+       * lên nhau.
+       */
+      function finish(payload) {
         modal.remove();
-        resolve(adjustment);
+        resolve(payload);
+      }
+
+      closeButton.addEventListener("click", function () {
+        finish(adjustment);
       });
 
       var confirmButton = modal.querySelector("[data-tax-confirm]");
@@ -260,13 +301,34 @@
           feedback.style.color = "#047857";
           feedback.textContent = result.data?.message || "Đã gửi hóa đơn điều chỉnh lên CQT thành công.";
           confirmButton.remove();
-          resolve(result.data || {});
+
+          /*
+           * Gửi xong thì nút rời hộp là nút chính — đổi sang màu xanh để mắt
+           * rơi đúng vào nó. KHÔNG tự đóng sau vài giây: nhân viên cần đọc số
+           * hoá đơn điều chỉnh vừa nhận, và ở quầy thì hay bị ngắt giữa chừng.
+           */
+          closeButton.style.background = "#2563eb";
+          closeButton.style.borderColor = "#2563eb";
+          closeButton.style.color = "#fff";
+          closeButton.textContent = nextLabel !== ""
+            ? "Tiếp tục → " + nextLabel
+            : "Xong";
         } catch (error) {
           feedback.style.background = "#fef2f2";
           feedback.style.color = "#b91c1c";
           feedback.textContent = error?.message || "Gửi hóa đơn điều chỉnh thất bại.";
           confirmButton.disabled = false;
           confirmButton.textContent = "Gửi lại Viettel/CQT";
+
+          /*
+           * Gửi lỗi KHÔNG được chặn bước sau. Nói thẳng ra trên nút rời hộp,
+           * để nhân viên không ngồi bấm gửi lại trong khi khách đang đợi lấy
+           * bill của phiếu bán mới — phiếu điều chỉnh gửi lại lúc nào cũng
+           * được ở màn Kiểm tra gửi thuế.
+           */
+          if (nextLabel !== "") {
+            closeButton.textContent = "Bỏ qua, tiếp tục → " + nextLabel;
+          }
         }
       });
     });

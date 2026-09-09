@@ -25,9 +25,12 @@
  *      → gọi THẲNG từ trình duyệt. Mỗi shop một IP nên né được trần, và không
  *      phụ thuộc đường ra của máy chủ. Kết quả gửi ngược về máy chủ cache lại.
  *
- * ── ĐIỀN XONG VẪN SỬA ĐƯỢC ──────────────────────────────────────────────────
- * Chỉ ghi đè ô còn TRỐNG, hoặc ô do chính lần tra trước điền vào. Nhân viên đã
- * sửa tay thì không đụng — họ sửa là có lý do.
+ * ── TRA RA RỒI THÌ KHOÁ, KHÔNG CHO SỬA ──────────────────────────────────────
+ * Yêu cầu của kế toán: mã số thuế tra ra doanh nghiệp thì Tên công ty và Địa
+ * chỉ là thông tin CỦA TỔNG CỤC THUẾ, shop không được gõ đè. Gõ sai một chữ là
+ * hoá đơn sai tên/địa chỉ bên mua, mà phát hành xong thì phải làm hoá đơn thay
+ * thế mới sửa được. Gõ nhầm mã thì gõ lại mã — thông tin tự lấy về theo mã mới.
+ * Xem taxLockedFields().
  *
  * Xem functions/ajax/class-tgs-pos-ajax-tax-lookup.php
  */
@@ -132,6 +135,55 @@ window.posTaxLookupMethods = {
 
     const email = String(form.email || "").trim();
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+    /*
+     * ── TÊN KHÁCH HÀNG: KHÔNG ĐƯỢC BỎ TRỐNG KHI CÓ MÃ SỐ THUẾ ──────────
+     *
+     * Ô này đổ dòng "Họ tên người mua" của hoá đơn. Bỏ trống thì màn xem
+     * trước lặng lẽ rơi về tên khách lưu trong đơn
+     * (`customerForm.customer_name || customer.name`) — nhân viên nhìn thấy
+     * một cái tên trên bản xem trước dù ô nhập trắng trơn, tưởng đã điền
+     * xong. Lúc gửi thì `customer_override` không mang tên nào lên, hoá đơn
+     * ăn theo tên cũ trong sổ, có khi là tên của người khác.
+     *
+     * Xét TRƯỚC ô Địa chỉ để nhân viên đi từ trên xuống đúng thứ tự ô trên
+     * form, không phải nhảy cóc xuống rồi lại bị đẩy ngược lên.
+     *
+     */
+    const buyerName = String(form.customer_name || "").trim();
+
+    if (!buyerName) {
+      return {
+        field: "customer_name",
+        message:
+          "Đã nhập mã số thuế — phải nhập Tên khách hàng để ghi vào dòng Họ tên người mua trên hoá đơn.",
+      };
+    }
+
+    /*
+     * ── CÓ MÃ SỐ THUẾ THÌ KHÔNG ĐƯỢC ĐỂ NHÃN KHÁCH LẺ ─────────────────
+     *
+     * "Khách lẻ" là NHÃN NỘI BỘ, không phải tên người. Để nguyên thì hoá
+     * đơn ra "Họ tên người mua: Bán cho người tiêu dùng" trong khi "Tên đơn
+     * vị" lại là một công ty có mã số thuế — hai dòng nói hai chuyện khác
+     * nhau trên cùng một tờ hoá đơn. Đã bán cho đơn vị thì phải có tên
+     * người mua hàng cụ thể.
+     *
+     * Dùng chung tgsIsPlaceholderBuyerName() với chỗ dựng hoá đơn, để cái
+     * bị chặn ở đây đúng bằng cái sẽ bị đổi thành "Bán cho người tiêu
+     * dùng" lúc gửi — lệch nhau là chặn oan hoặc lọt lưới.
+     */
+    if (
+      typeof window.tgsIsPlaceholderBuyerName === "function"
+      && window.tgsIsPlaceholderBuyerName(buyerName)
+    ) {
+      return {
+        field: "customer_name",
+        message:
+          'Đã nhập mã số thuế — không được để "' + buyerName
+          + '". Nhập TÊN NGƯỜI MUA HÀNG cụ thể, vì hoá đơn bán cho đơn vị không được ghi "Bán cho người tiêu dùng".',
+      };
+    }
 
     /*
      * ── ĐỊA CHỈ: BẮT BUỘC VỚI MỌI LOẠI MÃ ──────────────────────────────
@@ -258,10 +310,103 @@ window.posTaxLookupMethods = {
     if (!digits) return {};
 
     return {
+      // Dòng "Họ tên người mua" trên hoá đơn — bỏ trống là hoá đơn ăn theo tên
+      // cũ trong sổ mà không ai biết.
+      customer_name: true,
       address: true,
       // Cá nhân dùng căn cước: email là đường duy nhất nhận hoá đơn.
       email: digits.length === 12,
     };
+  },
+
+  /**
+   * NHỮNG Ô ĐANG BỊ KHOÁ VÌ LẤY TỪ MÃ SỐ THUẾ.
+   *
+   * ── VÌ SAO PHẢI KHOÁ ────────────────────────────────────────────────────
+   *
+   * Tên công ty và Địa chỉ trên hoá đơn GTGT phải đúng y như đăng ký thuế của
+   * bên mua. Tra mã xong mà vẫn cho gõ đè thì chỉ cần một lần sửa vội —
+   * viết tắt tên công ty, bỏ bớt "Phường", thêm dấu phẩy — là hoá đơn ra sai
+   * thông tin đơn vị. Phát hành rồi thì không sửa được nữa, phải lập hoá đơn
+   * thay thế. Khoá ở đây rẻ hơn nhiều so với đi thay thế sau.
+   *
+   * Gõ nhầm mã số thuế thì SỬA MÃ SỐ THUẾ — tra lại là thông tin tự thay theo
+   * mã mới (xem _applyTaxResult). Đó là đường sửa duy nhất, và cũng là đường
+   * đúng.
+   *
+   * ── KHOÁ TỪNG Ô, KHÔNG KHOÁ CẢ CỤM ──────────────────────────────────────
+   *
+   * Chỉ khoá ô THẬT SỰ có dữ liệu trả về. Có mã tra ra tên công ty nhưng
+   * không có địa chỉ; khoá cả cụm thì nhân viên kẹt cứng — ô Địa chỉ vừa
+   * trống, vừa bắt buộc, vừa không gõ được.
+   *
+   * Mã căn cước cá nhân (12 số) không tra ra gì ⇒ không khoá ô nào, nhân viên
+   * tự gõ như trước.
+   *
+   * @return {{company_name?: boolean, address?: boolean}}
+   */
+  taxLockedFields() {
+    const lookup = this.taxLookup;
+    if (!lookup || !lookup.found || lookup.error) return {};
+
+    const info = lookup.info || {};
+
+    return {
+      company_name: !!String(info.company_name || "").trim(),
+      address: !!String(info.address || "").trim(),
+    };
+  },
+
+  /**
+   * Dòng "Họ tên người mua" cho BẢN XEM TRƯỚC.
+   *
+   * ── VÌ SAO KHÔNG ĐỂ BẢN XEM TRƯỚC TỰ DỰNG NỮA ───────────────────────────
+   *
+   * Nó vốn viết thẳng trong template:
+   *
+   *     tgsBuyerDisplayName(customerForm.customer_name || customer.name, …)
+   *
+   * Cái `||` đó là một cửa hậu: ô Tên khách hàng để trống thì bản xem trước
+   * lặng lẽ lấy tên khách lưu trong đơn, nên nhân viên nhìn thấy một cái tên
+   * dù ô nhập trắng trơn.
+   *
+   * Nay đơn có mã số thuế mà tên còn là nhãn nội bộ ("Khách lẻ") thì hoá đơn
+   * BỊ CHẶN — cả ở màn này lẫn ở máy chủ. Bản xem trước mà vẫn hiện "Bán cho
+   * người tiêu dùng" thì nhân viên bấm gửi, bị chặn, rồi nhìn lên thấy dòng
+   * đó vẫn đẹp đẽ và không hiểu mình sai ở đâu. Nói thẳng "chưa nhập" ngay
+   * trên tờ hoá đơn mẫu là ngắn nhất.
+   *
+   * Đơn KHÔNG có mã số thuế thì giữ nguyên luật cũ: khách lẻ vẫn ra
+   * "Bán cho người tiêu dùng", đó là cách kê khai đúng.
+   */
+  taxPreviewBuyerName() {
+    const form = this._taxForm() || {};
+    const review = this._taxReviewState() || {};
+    const cust = review.customer || {};
+
+    const taxCode = String(form.tax_code || cust.tax_code || "").trim();
+    const name =
+      String(form.customer_name || "").trim() || String(cust.name || "").trim();
+
+    const isPlaceholder =
+      typeof window.tgsIsPlaceholderBuyerName === "function"
+        ? window.tgsIsPlaceholderBuyerName(name)
+        : name === "";
+
+    if (taxCode !== "" && isPlaceholder) {
+      return "⚠ Chưa nhập tên người mua";
+    }
+
+    return typeof window.tgsBuyerDisplayName === "function"
+      ? window.tgsBuyerDisplayName(name, taxCode)
+      : name;
+  },
+
+  /** Có ô nào đang bị khoá không — để hiện dòng nhắc "sửa bằng cách gõ lại mã". */
+  taxHasLockedField() {
+    const locked = this.taxLockedFields();
+
+    return !!(locked.company_name || locked.address);
   },
 
   /**
@@ -459,15 +604,29 @@ window.posTaxLookupMethods = {
     this._fillTaxField("address", data.address);
 
     /*
-     * KHÔNG đụng ô TÊN KHÁCH HÀNG.
+     * KHÔNG chép tên công ty sang ô TÊN KHÁCH HÀNG.
      *
      * Tên công ty đã nằm ở dòng "Tên đơn vị" của hoá đơn rồi; chép thêm sang
-     * dòng "Họ tên người mua" là sai cách kê khai — chỗ đó phải ghi
-     * "Bán cho người tiêu dùng" khi không có người mua cụ thể, và
-     * tgs-retail-buyer.js đã tự lo việc đó.
+     * dòng "Họ tên người mua" là sai cách kê khai. Bản trước có tự điền, và
+     * đẻ ra lỗi lệch: tra mã A rồi tra mã B thì dòng người mua kẹt lại tên
+     * công ty A trong khi tên đơn vị đã là B.
      *
-     * Bản trước có tự điền, và đẻ ra lỗi lệch: tra mã A rồi tra mã B thì dòng
-     * người mua kẹt lại tên công ty A trong khi tên đơn vị đã là B.
+     * NHƯNG nhãn khách lẻ thì phải DỌN ĐI.
+     *
+     * Tra ra doanh nghiệp nghĩa là đơn này bán cho tổ chức, mà bán cho tổ
+     * chức thì "Khách lẻ" không còn là câu trả lời hợp lệ — taxBuyerRequirement()
+     * sẽ chặn nó ở bước gửi. Để nguyên thì nhân viên phải tự bôi đen xoá đi
+     * rồi mới gõ được (trên điện thoại là cả một thao tác); xoá sẵn thì họ gõ
+     * thẳng vào ô trống, và nhãn đỏ "BẮT BUỘC" nói rõ vì sao ô lại trống.
+     *
+     * Chỉ xoá NHÃN, không đụng tên thật ai đã gõ.
      */
+    if (
+      form
+      && typeof window.tgsIsPlaceholderBuyerName === "function"
+      && window.tgsIsPlaceholderBuyerName(form.customer_name)
+    ) {
+      form.customer_name = "";
+    }
   },
 };
