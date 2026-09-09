@@ -33,7 +33,7 @@ class TGS_POS_Ajax_Order
 
     /**
      * Cache stats uses this token in its key, so old entries are bypassed as
-     * soon as a sale, payment, or return changes dashboard data.
+     * soon as a sale, payment, or return changes dashboard data. 
      */
     public static function get_dashboard_cache_version()
     {
@@ -194,6 +194,14 @@ class TGS_POS_Ajax_Order
 
         $applied_promotions = is_array($applied_promotions) ? $applied_promotions : [];
         $gift_products = is_array($gift_products) ? $gift_products : [];
+        $gift_pool_error = self::validate_shared_gift_pool_quantities($applied_promotions, $gift_products);
+        if (is_wp_error($gift_pool_error)) {
+            wp_send_json_error([
+                'message' => $gift_pool_error->get_error_message(),
+                'code' => $gift_pool_error->get_error_code(),
+            ]);
+            return;
+        }
         $applied_promotions = self::resolve_gift_discount_conflicts($applied_promotions, $gift_products);
         $discount = self::calculate_applied_promotion_discount_total($applied_promotions);
 
@@ -1833,6 +1841,64 @@ class TGS_POS_Ajax_Order
         }
 
         return $normalized;
+    }
+
+    /**
+     * Chặn quà vượt shared pool ngay tại backend.
+     *
+     * Type 14 cung cấp gift_pool metadata trong calculated_result. POS gửi
+     * giftPoolKey trên từng dòng quà, kể cả các dòng Type 2 được chia
+     * chung pool. Không im lặng cắt quà: nếu payload vượt giới hạn thì
+     * từ chối lưu đơn để thu ngân biết cách sửa.
+     */
+    private static function validate_shared_gift_pool_quantities(array $applied_promotions, array $gift_products)
+    {
+        $pools = [];
+        foreach ($applied_promotions as $promo) {
+            if (!is_array($promo)) {
+                continue;
+            }
+
+            $result = is_array($promo['calculated_result'] ?? null) ? $promo['calculated_result'] : [];
+            $mode = sanitize_key((string) ($result['gift_pool_mode'] ?? $promo['gift_pool_mode'] ?? ''));
+            $key = sanitize_key((string) ($result['gift_pool_key'] ?? $promo['gift_pool_key'] ?? ''));
+            $max = intval($result['gift_pool_max'] ?? $promo['gift_pool_max'] ?? 0);
+            if ($mode !== 'shared' || $key === '' || $max <= 0) {
+                continue;
+            }
+
+            $pools[$key] = max(intval($pools[$key] ?? 0), $max);
+        }
+
+        if (empty($pools)) {
+            return true;
+        }
+
+        $used = array_fill_keys(array_keys($pools), 0);
+        foreach ($gift_products as $gift) {
+            if (!is_array($gift)) {
+                continue;
+            }
+
+            $key = sanitize_key((string) ($gift['giftPoolKey'] ?? $gift['gift_pool_key'] ?? ''));
+            if ($key === '' || !isset($pools[$key])) {
+                continue;
+            }
+
+            $quantity = max(0, intval($gift['quantity'] ?? $gift['qty'] ?? 0));
+            $used[$key] += $quantity;
+            if ($used[$key] > $pools[$key]) {
+                return new WP_Error(
+                    'gift_pool_exceeded',
+                    sprintf(
+                        'Tổng quà đã chọn vượt giới hạn %d sản phẩm của nhóm quà.',
+                        $pools[$key]
+                    )
+                );
+            }
+        }
+
+        return true;
     }
 
     private static function extract_promotion_sku_scope(array $promo)

@@ -625,6 +625,10 @@ window.posPromotionMethods = {
         groupIndex: row.groupIndex || 0,
         optionIndex: row.optionIndex ?? null,
         rowType: row.rowType || "gift",
+        giftPoolMode: String(row.giftPoolMode || row.gift_pool_mode || "").toLowerCase(),
+        giftPoolKey: String(row.giftPoolKey || row.gift_pool_key || ""),
+        giftPoolMax: Number(row.giftPoolMax ?? row.gift_pool_max ?? 0) || 0,
+        giftEntitlement: Number(row.giftEntitlement ?? row.gift_entitlement ?? 0) || 0,
         productId: row.productId || 0,
         sku: row.sku || "",
         productName: row.productName || "",
@@ -741,6 +745,10 @@ window.posPromotionMethods = {
             promoName: promo.name,
             allowStack: this.promotionAllowsStacking(promo),
             giftScope: source?.gift_scope || source?.giftScope || result?.gift_scope || "",
+            giftPoolMode: source?.gift_pool_mode || source?.giftPoolMode || result?.gift_pool_mode || "",
+            giftPoolKey: source?.gift_pool_key || source?.giftPoolKey || result?.gift_pool_key || "",
+            giftPoolMax: source?.gift_pool_max || source?.giftPoolMax || result?.gift_pool_max || 0,
+            giftEntitlement: source?.gift_entitlement || source?.giftEntitlement || result?.gift_entitlement || 0,
             scopeSkus: this._getPromotionSelectionScopeSkus(
               promo,
               result,
@@ -934,7 +942,9 @@ window.posPromotionMethods = {
       outOfStock: this.isPromotionSelectionRowOutOfStock(row),
       selected: !!selectedLookup[row.rowKey],
       disabled: this.isPromotionSelectionRowDisabled(row.rowKey, selectedLookup),
-      selectedQty: !!selectedLookup[row.rowKey] ? (row.rowType === "gift" ? row.giftQty : 0) : 0,
+      selectedQty: !!selectedLookup[row.rowKey]
+        ? this.getPromotionSelectionRowSelectedQty(row)
+        : 0,
     }));
   },
 
@@ -952,7 +962,9 @@ window.posPromotionMethods = {
       row.outOfStock = this.isPromotionSelectionRowOutOfStock(row);
       row.selected = !!lookup[row.rowKey];
       row.disabled = this.isPromotionSelectionRowDisabled(row.rowKey, lookup, targetRows);
-      row.selectedQty = row.selected && row.rowType === "gift" ? (row.giftQty || 0) : 0;
+      row.selectedQty = row.selected
+        ? this.getPromotionSelectionRowSelectedQty(row)
+        : 0;
     });
 
     return targetRows;
@@ -967,7 +979,22 @@ window.posPromotionMethods = {
       return 0;
     }
 
-    return row.rowType === "gift" || row.rowType === "lowest_gift_bundle" ? row.giftQty : 0;
+    if (row.rowType !== "gift" && row.rowType !== "lowest_gift_bundle") {
+      return 0;
+    }
+
+    if (row.rowType === "lowest_gift_bundle") {
+      return Number(row.giftQty || 0) || 0;
+    }
+
+    const gifts = this.getGiftProducts().filter((gift) =>
+      this._promotionSelectionRowMatchesGift(row, gift),
+    );
+    if (gifts.length === 0) {
+      return Number(row.giftQty || 0) || 0;
+    }
+
+    return gifts.reduce((total, gift) => total + this.getGiftRequiredQty(gift), 0);
   },
 
   isPromotionSelectionRowOutOfStock(row) {
@@ -1037,6 +1064,89 @@ window.posPromotionMethods = {
     return "";
   },
 
+  /**
+   * Tìm shared gift pool mà một dòng quà tham gia.
+   *
+   * Các policy cũ như Type 2 chưa có metadata pool riêng; nếu trong bảng có
+   * Type 14 dùng pool mặc định thì dòng quà cũ vẫn phải được tính vào pool đó,
+   * giống với applySharedGiftPoolLimits() lúc dựng cart.
+   */
+  _getPromotionSelectionSharedGiftPool(row, rows = null) {
+    if (!row || (row.rowType !== "gift" && row.rowType !== "lowest_gift_bundle")) {
+      return null;
+    }
+
+    const sourceRows = Array.isArray(rows)
+      ? rows
+      : (Array.isArray(this.promotionSelectionRows) ? this.promotionSelectionRows : []);
+    const ownKey = String(row.giftPoolKey || "").trim();
+    const ownMode = String(row.giftPoolMode || "").toLowerCase();
+    const ownMax = Math.max(0, Math.floor(Number(row.giftPoolMax || 0)));
+    if (ownMode === "shared" && ownKey !== "" && ownMax > 0) {
+      return { key: ownKey, max: ownMax };
+    }
+
+    const source = sourceRows.find((candidate) => (
+      candidate &&
+      (candidate.rowType === "gift" || candidate.rowType === "lowest_gift_bundle") &&
+      String(candidate.giftPoolMode || "").toLowerCase() === "shared" &&
+      String(candidate.giftPoolKey || "").trim() !== "" &&
+      Number(candidate.giftPoolMax || 0) > 0
+    ));
+    if (!source) {
+      return null;
+    }
+
+    const pool = {
+      key: String(source.giftPoolKey).trim(),
+      max: Math.max(0, Math.floor(Number(source.giftPoolMax || 0))),
+    };
+    if (ownKey !== "" && ownKey !== pool.key) {
+      return null;
+    }
+
+    return pool.max > 0 ? pool : null;
+  },
+
+  /**
+   * Không cho chọn thêm policy quà khi số policy đã chọn đã dùng hết lượt
+   * shared pool. Đây là lớp chặn ngay trong modal; lớp phân bổ cart/backend
+   * vẫn giữ nguyên để bảo vệ trường hợp state cũ hoặc payload bị sửa tay.
+   */
+  _isPromotionSelectionGiftPoolFull(row, selectedLookup = null, rows = null) {
+    const pool = this._getPromotionSelectionSharedGiftPool(row, rows);
+    if (!pool) {
+      return false;
+    }
+
+    const sourceRows = Array.isArray(rows)
+      ? rows
+      : (Array.isArray(this.promotionSelectionRows) ? this.promotionSelectionRows : []);
+    const lookup = selectedLookup || this.selectedPromotionRowKeys || {};
+    const selectedPolicyIds = new Set();
+
+    sourceRows.forEach((candidate) => {
+      if (!candidate || !lookup[candidate.rowKey]) {
+        return;
+      }
+      if (candidate.rowType !== "gift" && candidate.rowType !== "lowest_gift_bundle") {
+        return;
+      }
+
+      const candidateKey = String(candidate.giftPoolKey || "").trim();
+      if (candidateKey !== "" && candidateKey !== pool.key) {
+        return;
+      }
+
+      const policyId = String(candidate.promoId || "").trim();
+      if (policyId) {
+        selectedPolicyIds.add(policyId);
+      }
+    });
+
+    return selectedPolicyIds.size >= pool.max;
+  },
+
   isPromotionSelectionRowDisabled(rowKey, selectedLookup = null, rows = null) {
     return this.getPromotionSelectionRowDisabledReason(rowKey, selectedLookup, rows) !== "";
   },
@@ -1051,6 +1161,7 @@ window.posPromotionMethods = {
    *
    *   "out_of_stock" — quà hết tồn
    *   "conflict"     — trùng sản phẩm với dòng đã tick, không cho áp cùng lúc
+   *   "gift_pool"    — đã đủ lượt quà chung của đơn
    */
   getPromotionSelectionRowDisabledReason(rowKey, selectedLookup = null, rows = null) {
     const sourceRows = Array.isArray(rows)
@@ -1068,6 +1179,10 @@ window.posPromotionMethods = {
 
     if (lookup[rowKey]) {
       return "";
+    }
+
+    if (this._isPromotionSelectionGiftPoolFull(targetRow, lookup, sourceRows)) {
+      return "gift_pool";
     }
 
     const targetScopeSkus = Array.isArray(targetRow.scopeSkus)
@@ -1951,9 +2066,13 @@ window.posPromotionMethods = {
     }
 
     if (notice.action === "blocked") {
-      return notice.blockedReason === "out_of_stock"
-        ? "Hết tồn — không tặng được"
-        : "Trùng khuyến mãi — không chọn được";
+      if (notice.blockedReason === "out_of_stock") {
+        return "Hết tồn — không tặng được";
+      }
+      if (notice.blockedReason === "gift_pool") {
+        return "Đã đủ lượt quà theo giá trị đơn";
+      }
+      return "Trùng khuyến mãi — không chọn được";
     }
 
     if (notice.action === "removed") {
@@ -1974,6 +2093,10 @@ window.posPromotionMethods = {
     if (notice.action === "blocked") {
       if (notice.blockedReason === "out_of_stock") {
         return `${label} — kho đang còn ${notice.stockText || 0}, không đủ để xuất quà. Chọn mã quà khác trong danh sách (dòng nào SL tồn > 0) hoặc nhập thêm hàng rồi mở lại.`;
+      }
+
+      if (notice.blockedReason === "gift_pool") {
+        return `${label} — đơn hiện tại đã đủ số lượt quà được phép. Muốn chọn thêm chương trình quà, cần tăng số lượng hoặc giá trị đơn đạt thêm lượt.`;
       }
 
       return `${label} — trùng sản phẩm với khuyến mãi đã tick và hai chương trình không cho áp dụng cùng lúc. Bỏ tick dòng kia trước.`;
@@ -3121,6 +3244,10 @@ window.posPromotionMethods = {
           (gift.parentProductId ? "parent_product_id" : (gift.buySku ? "buy_sku" : "order"))
       ),
       promotionType: gift.promoType || gift.promotionType || "",
+      giftPoolMode: gift.giftPoolMode || gift.gift_pool_mode || "",
+      giftPoolKey: gift.giftPoolKey || gift.gift_pool_key || "",
+      giftPoolMax: Number(gift.giftPoolMax || gift.gift_pool_max || 0) || 0,
+      giftEntitlement: Number(gift.giftEntitlement || gift.gift_entitlement || 0) || 0,
       promoGiftKey: key,
       promoId: gift.promoId,
       note: `Quà tặng KM: ${gift.promoName || ""}`.trim(),
@@ -3250,9 +3377,80 @@ window.posPromotionMethods = {
    *
    * @returns {Map<string, number>} khoá quà → số lượng (theo ĐVT của quà)
    */
+  /** Phân bổ trước giới hạn shared pool cho các quà manual sẽ được đưa vào cart. */
+  _buildSharedGiftPoolAllocation(manualGifts = []) {
+    const sourceGifts = Array.isArray(manualGifts) ? manualGifts : [];
+    const poolLimits = new Map();
+    sourceGifts.forEach((gift) => {
+      const mode = String(gift?.giftPoolMode || "").toLowerCase();
+      const key = String(gift?.giftPoolKey || "").trim();
+      const max = Math.max(0, Math.floor(Number(gift?.giftPoolMax || 0)));
+      if (mode === "shared" && key !== "" && max > 0) {
+        poolLimits.set(key, Math.max(poolLimits.get(key) || 0, max));
+      }
+    });
+
+    const allocations = new Map();
+    if (poolLimits.size === 0) return allocations;
+
+    const rootId = (gift) => {
+      const parent = String(gift?.parentPromoId || "").trim();
+      return parent || String(gift?.promoId || "").replace(/_(?:opt|lowest|eg)\d.*$/i, "");
+    };
+
+    poolLimits.forEach((poolMax, poolKey) => {
+      const candidates = sourceGifts.filter((gift) => {
+        if (!gift?.isGift || !gift.isManualGift) return false;
+        const ownKey = String(gift.giftPoolKey || "").trim();
+        return ownKey === poolKey || ownKey === "";
+      });
+      const groups = [];
+      const groupMap = new Map();
+      candidates.forEach((gift) => {
+        const key = this._manualGiftKey(gift);
+        const desired = this.isManualGiftEnabled(gift)
+          ? Math.max(0, Math.min(
+            Math.floor(Number(this.getManualGiftQty(gift) || 0)),
+            Math.floor(Number(gift.suggestedQty ?? gift.quantity ?? 0)),
+          ))
+          : 0;
+        if (desired <= 0) return;
+        const groupKey = rootId(gift) || key;
+        if (!groupMap.has(groupKey)) {
+          const group = { gifts: [], remaining: 0 };
+          groupMap.set(groupKey, group);
+          groups.push(group);
+        }
+        const group = groupMap.get(groupKey);
+        group.gifts.push({ gift, key, remaining: desired });
+        group.remaining += desired;
+      });
+
+      let left = Math.floor(poolMax);
+      let cursor = 0;
+      while (left > 0 && groups.some((group) => group.remaining > 0)) {
+        const group = groups[cursor % groups.length];
+        cursor += 1;
+        if (!group || group.remaining <= 0) continue;
+        const unit = group.gifts.find((entry) => entry.remaining > 0);
+        if (!unit) {
+          group.remaining = 0;
+          continue;
+        }
+        allocations.set(unit.key, (allocations.get(unit.key) || 0) + 1);
+        unit.remaining -= 1;
+        group.remaining -= 1;
+        left -= 1;
+      }
+    });
+
+    return allocations;
+  },
+
   _allocateGiftQuantities(manualGifts, tab) {
     const budget = this._buildGiftStockBudget(manualGifts, tab);
     const allowed = new Map();
+    const sharedPoolAllowed = this._buildSharedGiftPoolAllocation(manualGifts);
 
     manualGifts.forEach((gift) => {
       const key = this._manualGiftKey(gift);
@@ -3269,10 +3467,13 @@ window.posPromotionMethods = {
        * manualGiftQty và vẫn ra 8 lọ nếu kho còn đủ — shop mất hàng.
        */
       const policyMax = Math.max(0, parseInt(gift?.suggestedQty ?? gift?.quantity ?? 1, 10) || 0);
-      const want = Math.min(
+      let want = Math.min(
         Math.max(0, parseInt(this.getManualGiftQty(gift), 10) || 0),
         policyMax,
       );
+      if (sharedPoolAllowed.has(key)) {
+        want = Math.min(want, sharedPoolAllowed.get(key) || 0);
+      }
 
       if (!this.isManualGiftEnabled(gift) || !(want > 0)) {
         allowed.set(key, 0);
@@ -3809,6 +4010,102 @@ window.posPromotionMethods = {
   /**
    * Lấy danh sách sản phẩm tặng từ các promotions
    */
+  /**
+   * Giới hạn quà của các promotion khi cùng tham gia order-level gift pool.
+   * Type 14 cung cấp pool metadata; các gift promotion khác trong cùng order
+   * sẽ chia chung pool này thay vì mỗi policy tự cộng toàn bộ quyền lợi.
+   */
+  applySharedGiftPoolLimits(gifts = []) {
+    if (!Array.isArray(gifts) || gifts.length === 0) {
+      return gifts;
+    }
+
+    const sharedSources = gifts.filter((gift) => (
+      gift &&
+      String(gift.giftPoolMode || "").toLowerCase() === "shared" &&
+      String(gift.giftPoolKey || "").trim() !== ""
+    ));
+    if (sharedSources.length === 0) {
+      return gifts;
+    }
+
+    const poolLimits = new Map();
+    sharedSources.forEach((source) => {
+      const key = String(source.giftPoolKey).trim();
+      const configuredMax = Math.max(0, Math.floor(Number(source.giftPoolMax || 0)));
+      const current = poolLimits.get(key) || 0;
+      poolLimits.set(key, Math.max(current, configuredMax));
+    });
+
+    const promotionRootId = (gift) => {
+      const explicit = String(gift?.parentPromoId || "").trim();
+      if (explicit) return explicit;
+      return String(gift?.promoId || "")
+        .replace(/_(?:opt|lowest|eg)\d.*$/i, "");
+    };
+
+    poolLimits.forEach((poolMax, poolKey) => {
+      if (poolMax <= 0) return;
+
+      const candidates = gifts.filter((gift) => {
+        if (!gift || !gift.isGift || gift.needsChoice) return false;
+        const ownPoolKey = String(gift.giftPoolKey || "").trim();
+        if (ownPoolKey === poolKey) return true;
+
+        // Gift của policy khác chưa có metadata như Type 2: nếu cùng
+        // đang nằm trong các promotion đã chọn thì tham gia pool Type 14.
+        return ownPoolKey === "" && String(gift.promoType || "") !== "points_redemption";
+      });
+      if (candidates.length === 0) return;
+
+      const groups = [];
+      const groupMap = new Map();
+      candidates.forEach((gift) => {
+        const rootId = promotionRootId(gift) || String(gift.promoId || "");
+        if (!groupMap.has(rootId)) {
+          const group = { rootId, gifts: [], remaining: 0 };
+          groupMap.set(rootId, group);
+          groups.push(group);
+        }
+        const group = groupMap.get(rootId);
+        group.gifts.push(gift);
+        group.remaining += Math.max(0, Math.floor(Number(gift.quantity || 0)));
+      });
+
+      // Xóa phân bổ cũ rồi chia vòng quanh giữa các policy:
+      // hai policy cùng có quyền 2 sẽ mặc định ra 1 + 1.
+      candidates.forEach((gift) => {
+        gift.quantity = 0;
+        gift.giftPoolKey = poolKey;
+        gift.giftPoolMode = "shared";
+        gift.giftPoolMax = poolMax;
+      });
+
+      let left = Math.floor(poolMax);
+      let cursor = 0;
+      while (left > 0 && groups.some((group) => group.remaining > 0)) {
+        const group = groups[cursor % groups.length];
+        cursor += 1;
+        if (!group || group.remaining <= 0) continue;
+
+        const target = group.gifts.find((gift) => (
+          Math.max(0, Math.floor(Number(gift.quantity || 0))) <
+          Math.max(0, Math.floor(Number(gift.suggestedQty ?? 0)))
+        )) || group.gifts.find((gift) => Math.max(0, Math.floor(Number(gift.suggestedQty ?? 0))) > 0);
+        if (!target) {
+          group.remaining = 0;
+          continue;
+        }
+
+        target.quantity = Math.max(0, Math.floor(Number(target.quantity || 0))) + 1;
+        group.remaining -= 1;
+        left -= 1;
+      }
+    });
+
+    return gifts;
+  },
+
   getGiftProducts() {
     const gifts = [];
 
@@ -3926,6 +4223,10 @@ window.posPromotionMethods = {
           promoId: promo.id,
           promoName: promo.name,
           promoType: promo.type,
+          giftPoolMode: result.gift_pool_mode || "",
+          giftPoolKey: result.gift_pool_key || "",
+          giftPoolMax: Number(result.gift_pool_max || 0) || 0,
+          giftEntitlement: Number(result.gift_entitlement || 0) || 0,
           productId: productId,
           sku: result.free_product_sku || result.gift_product_sku || result.gift_sku || "",
           productName: result.free_product_name || "Sản phẩm tặng",
@@ -3971,6 +4272,10 @@ window.posPromotionMethods = {
             promoId: optPromoId,
             promoName: promo.name,
             promoType: promo.type,
+            giftPoolMode: result.gift_pool_mode || "",
+            giftPoolKey: result.gift_pool_key || "",
+            giftPoolMax: Number(result.gift_pool_max || 0) || 0,
+            giftEntitlement: Number(result.gift_entitlement || 0) || 0,
             productId: productId,
             sku: opt.sku || opt.product_sku || "",
             productName: opt.product_name || opt.sku || "Sản phẩm tặng",
@@ -4439,6 +4744,8 @@ window.posPromotionMethods = {
             : "ambiguous"),
       };
     };
+
+    this.applySharedGiftPoolLimits(finalGifts);
 
     return finalGifts.map((rawGift) => {
       const gift = resolveUniqueLineParent(rawGift);
