@@ -731,8 +731,9 @@ function initViettelTaxPage() {
          *
          *   1. Mã đuôi Z            → tắt, KHOÁ (và nằm ở bill tách riêng)
          *   2. Quà đi kèm sữa <24m  → tắt, KHOÁ — luật thuế, muốn khai báo cấp trên
-         *   3. Dòng 0đ khác         → CHO BẬT/TẮT, giữ đúng cờ đã lưu ở DB
-         *   4. Dòng có tiền         → luôn gửi, KHOÁ
+         *   3. Quà-bill trong bill có hàng đặc biệt <24m → tắt, KHOÁ tự động
+         *   4. Dòng 0đ khác         → CHO BẬT/TẮT, giữ đúng cờ đã lưu ở DB
+         *   5. Dòng có tiền         → luôn gửi, KHOÁ
          *
          * Bản cũ gộp hết vào một cờ `excluded`, nên quà sữa dưới 24 tháng (đã
          * bị đánh dấu từ lúc bán) bị màn này báo nhầm là "mã Z chưa tách" và
@@ -761,12 +762,26 @@ function initViettelTaxPage() {
               (parentProductId > 0 && _u24productSet[String(parentProductId)])
             )
           );
+          const isOrderGiftWithUnder24Main = !!(
+            it.is_gift &&
+            (giftScope === 'order' || parentResolution === 'order') &&
+            data.has_under24_main
+          );
 
           if (it.is_sku_ends_z) {
             return { ...it, excluded: true, lockedOff: true, lockedOn: false, lockReason: 'z' };
           }
           if (isLineGiftUnder24) {
             return { ...it, excluded: true, lockedOff: true, lockedOn: false, lockReason: 'under24' };
+          }
+          if (isOrderGiftWithUnder24Main) {
+            return {
+              ...it,
+              excluded: true,
+              lockedOff: true,
+              lockedOn: false,
+              lockReason: 'under24_order_gift',
+            };
           }
           if (isFree) {
             return {
@@ -1032,6 +1047,10 @@ function initViettelTaxPage() {
       if (item?.lockReason === 'under24') {
         return label + ' là quà đi kèm sữa dưới 24 tháng. Luật thuế không cho khuyến mãi nhóm này '
           + 'nên không khai. Muốn khai lại thì kế toán chỉnh sổ.';
+      }
+      if (item?.lockReason === 'under24_order_gift') {
+        return label + ' là quà-bill của đơn có hàng đặc biệt dưới 24 tháng. '
+          + 'Hệ thống tự động không đưa dòng quà này lên hóa đơn thuế.';
       }
       if (item?.lockReason === 'moved') {
         return label + ' đã được chuyển xuống bill Z. Không tự đưa lại bill chính ở đây được — '

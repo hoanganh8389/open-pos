@@ -216,12 +216,14 @@ if (
          * Xem TTCK_API::build_qr_content().
          */
         qrShopCode: <?php echo wp_json_encode(
-                        class_exists('TTCK_API') ? TTCK_API::shop_code() : 'CNTEST'
+                        class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'site_prefix')
+                            ? TGS_POS_Sale_Code::site_prefix()
+                            : 'CNTEST'
                     ); ?>,
         qrTransferContent: <?php echo wp_json_encode(
-                                class_exists('TTCK_API')
-                                    ? TTCK_API::shop_name_slug()
-                                    : '',
+                                class_exists('TTCK_API') && method_exists('TTCK_API', 'shop_display_name')
+                                    ? TTCK_API::shop_display_name()
+                                    : $store_name,
                                 JSON_UNESCAPED_UNICODE
                             ); ?>
     };

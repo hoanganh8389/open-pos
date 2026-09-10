@@ -1306,15 +1306,30 @@ window.posPaymentMethods = {
             (parentProductId > 0 && _u24productSet[String(parentProductId)])
           )
         );
+        const isOrderGiftWithUnder24Main = !!(
+          it.is_gift &&
+          (giftScope === 'order' || parentResolution === 'order') &&
+          data.has_under24_main
+        );
 
         if (it.is_sku_ends_z) {
           return { excluded: true, lockedOff: true, lockedOn: false, lockReason: 'z' };
         }
 
-        // Chỉ quà gắn theo parent line dưới 24m mới bị khoá. Quà cấp đơn
-        // hàng (quà duyệt / quà theo giá trị đơn) không có parent.
+        // Quà gắn theo parent line dưới 24m bị khoá. Quà cấp đơn hàng
+        // (quà duyệt / quà theo giá trị đơn) cũng bị khoá nếu bill có hàng
+        // chính đặc biệt dưới 24m.
         if (isLineGiftUnder24) {
           return { excluded: true, lockedOff: true, lockedOn: false, lockReason: 'under24' };
+        }
+
+        if (isOrderGiftWithUnder24Main) {
+          return {
+            excluded: true,
+            lockedOff: true,
+            lockedOn: false,
+            lockReason: 'under24_order_gift',
+          };
         }
 
         if (isFree) {
@@ -1536,6 +1551,10 @@ window.posPaymentMethods = {
     if (item?.lockReason === 'under24') {
       return `${label} là quà đi kèm sữa dưới 24 tháng. Luật thuế không cho khuyến mãi nhóm này, `
         + `nên không khai. Muốn khai lại thì kế toán chỉnh sổ.`;
+    }
+    if (item?.lockReason === 'under24_order_gift') {
+      return `${label} là quà-bill của đơn có hàng đặc biệt dưới 24 tháng. `
+        + `Hệ thống tự động không đưa dòng quà này lên hóa đơn thuế.`;
     }
     if (item?.lockReason === 'moved') {
       return `${label} đã được chuyển xuống bill Z. Không tự đưa lại bill chính ở đây được — `
@@ -1827,6 +1846,10 @@ window.posPaymentMethods = {
       'info',
       'Đã hoãn gửi thuế. Đơn vẫn lưu đầy đủ — vào màn "Gửi thuế" để gửi lại khi cần.',
     );
+
+    // Dù hoãn gửi thuế, bill bán hàng vẫn phải được in cho khách ngay.
+    // Gọi tại đây để nhánh "Để sau" có cùng hành vi với nhánh "Gửi thuế".
+    this.printAllBillsAfterTax();
 
   },
 

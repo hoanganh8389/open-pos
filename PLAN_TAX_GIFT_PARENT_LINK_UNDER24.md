@@ -8,12 +8,14 @@
 - Mỗi dòng quà phải biết chính xác dòng hàng bán mà nó đi kèm.
 - Quà đi kèm hàng chính dưới 24 tháng tự động bị loại khỏi payload hóa đơn.
 - Quà đi kèm hàng bình thường vẫn được gửi thuế như hiện tại.
-- Không dùng điều kiện toàn đơn: chỉ vì có một hàng dưới 24 tháng mà loại toàn
-  bộ quà.
+- Không dùng điều kiện toàn đơn để loại quà-hàng: chỉ quà có parent là hàng
+  dưới 24 tháng mới bị loại. Riêng quà-bill không có parent thì dùng quy tắc
+  riêng: nếu bill có hàng đặc biệt dưới 24 tháng, quà-bill bị loại khỏi payload.
 - Không suy diễn quan hệ từ SKU quà khi đã có quan hệ dòng cha.
 - Phân biệt quà gắn theo dòng hàng và quà gắn theo cấp đơn hàng. Quà
   "Thêm quà chờ kế toán duyệt" và quà tặng theo tổng giá trị đơn không có
-  parent line, nên không được suy diễn là quà của bất kỳ hàng dưới 24 tháng nào.
+  parent line, nên chỉ áp dụng điều kiện có hàng đặc biệt ở cấp bill; không
+  suy diễn quà-bill là quà của một dòng hàng cụ thể.
 
 Plan này chỉ tách quà khỏi danh sách dòng gửi thuế. Không tự tạo bill Z cho SKU
 thường; bill Z vẫn dành cho SKU kết thúc bằng `Z` theo luồng hiện tại.
@@ -113,9 +115,9 @@ Với từng dòng `is_gift`:
 - Không xác định được cha:
   - Đơn mới: không tự động loại; hiển thị cảnh báo dữ liệu thiếu.
   - Đơn cũ: dùng fallback legacy hiện có.
-- `gift_scope=order`: không tìm parent, không loại theo `has_under24_main` và vẫn
-  giữ quà trong payload thuế như một dòng quà 0đ bình thường. Nếu SKU quà
-  kết thúc bằng `Z` thì luồng tách bill Z vẫn ưu tiên theo quy ước SKU.
+- `gift_scope=order`: không tìm parent. Quà vẫn gửi thuế nếu bill chỉ có hàng
+  thường; nếu cùng bill có hàng đặc biệt dưới 24 tháng thì tự động loại quà-bill
+  khỏi payload thuế. Nếu SKU quà kết thúc bằng `Z` thì luồng tách bill Z vẫn ưu tiên theo quy ước SKU.
 
 Không dùng `has_under24_main` để loại toàn bộ danh sách quà.
 
@@ -125,7 +127,9 @@ Không dùng `has_under24_main` để loại toàn bộ danh sách quà.
 
 - Quà có cha dưới 24 tháng: `1`.
 - Quà có cha bình thường: `0`.
-- Quà cấp đơn hàng: không suy ra nguy cơ từ hàng chính trong đơn, mặc định `0`.
+- Quà cấp đơn hàng: không gắn nguy cơ vào một dòng cha cụ thể, mặc định `0`;
+  việc loại khỏi payload được quyết định riêng bởi `gift_scope=order` và
+  sự hiện diện của hàng đặc biệt trong cùng bill.
 - Quà thủ công đã có cơ chế duyệt/override: giữ nguyên quyết định đã lưu.
 
 ## 5. Các bước triển khai
@@ -193,9 +197,9 @@ không tự biến thành bill Z.
 | 7 | Quà thủ công | parent rõ | Giữ parent và override thủ công |
 | 8 | Đơn cũ thiếu metadata | quà cũ | Gửi lại được bằng fallback legacy |
 | 9 | SKU quà đuôi Z | bất kỳ cha | Vẫn tách bill Z như hiện tại |
-| 10 | Hàng thường + quà chờ kế toán duyệt | quà `gift_scope=order` | Quà vẫn được review/gửi, không bị loại theo hàng <24m |
-| 11 | Hàng <24m + quà chờ kế toán duyệt | quà `gift_scope=order` | Không suy diễn quà là quà của hàng <24m |
-| 12 | Đơn đủ giá trị type 14 | quà `gift_scope=order` | Vẫn gửi quà bình thường; không cần parent line |
+| 10 | Hàng thường + quà chờ kế toán duyệt | quà `gift_scope=order` | Quà vẫn được review/gửi thuế |
+| 11 | Hàng <24m + quà chờ kế toán duyệt | quà `gift_scope=order` | Quà tự động ẩn khỏi payload thuế |
+| 12 | Đơn đủ giá trị type 14, chỉ hàng thường | quà `gift_scope=order` | Vẫn gửi quà bình thường; không cần parent line |
 
 ## 7. Tiêu chí hoàn thành
 
@@ -203,23 +207,34 @@ không tự biến thành bill Z.
 - Mọi gift line mới có parent metadata trước khi ghi ledger.
 - Quà của hàng <24m tự động không nằm trong payload Viettel.
 - Quà của hàng thường vẫn nằm trong payload với giá 0đ.
-- Quà cấp đơn hàng không bị loại chỉ vì đơn có hàng dưới 24 tháng.
+- Quà cấp đơn hàng chỉ bị loại khi cùng bill có hàng đặc biệt dưới 24 tháng.
 - Hai màn review và luồng gửi lại cho cùng một kết quả.
 - Type 15, `buy_x_get_y`, extra gift và quà thủ công đều có test.
 - Đơn cũ thiếu metadata vẫn gửi lại được.
 - Không ảnh hưởng cơ chế SKU `Z`.
 
-## 9. Trạng thái triển khai
+## 7. Trạng thái triển khai
 
 Đã triển khai contract `gift_scope` cho POS, backend ghi ledger và flow review thuế:
 
 - `line`: dùng parent SKU/cart key để xác định quà của hàng nào.
-- `order`: áp dụng cho quà chờ kế toán duyệt và type 14, không dùng
-  `has_under24_main` để loại quà.
+- `order`: áp dụng cho quà chờ kế toán duyệt và type 14; chỉ loại quà khi cùng
+  bill có hàng đặc biệt dưới 24 tháng.
 - Dòng cũ thiếu metadata vẫn đi theo fallback SKU quà.
 
 ## 8. Ngoài phạm vi
-
 - Không thay đổi cách tính giá, tồn kho, số lượng quà hoặc phân bổ lot.
 - Không tự tạo SKU mới/bỏ hậu tố `Z`.
 - Không thay đổi quy định thuế hay nội dung invoice ngoài việc chọn đúng dòng.
+
+## 9. Cập nhật: quà-bill khi bill có hàng đặc biệt
+
+Quà có quan hệ `gift_scope=order` (ví dụ quà thủ công chờ kế toán duyệt hoặc quà
+theo giá trị đơn) không có dòng hàng cha cụ thể. Vì vậy chỉ tự động loại quà này
+khỏi payload gửi thuế khi đồng thời thỏa cả hai điều kiện:
+
+1. Dòng quà là quà-bill (`gift_scope=order` hoặc `gift_parent_resolution=order`).
+2. Cùng bill có ít nhất một dòng hàng bán thuộc nhóm đặc biệt dưới 24 tháng.
+
+Nếu bill chỉ có hàng thường, quà-bill vẫn được gửi thuế như quà 0 đồng thông thường.
+Quà-hàng vẫn xác định theo parent line và chỉ loại khi parent là hàng đặc biệt.
