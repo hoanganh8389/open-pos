@@ -55,7 +55,7 @@ class TGS_POS_Ajax_Gift_Approval
     }
 
     /**
-     * Nhân viên bấm "Chốt gửi kế toán duyệt" — ghi cổng pending + log + Zalo.
+     * Nhân viên bấm "Chốt gửi log kế toán" — ghi cổng auto-approved + log + Zalo.
      */
     public static function submit_for_approval()
     {
@@ -138,11 +138,10 @@ class TGS_POS_Ajax_Gift_Approval
         $shop = self::current_shop_meta();
         $user = wp_get_current_user();
 
-        // Shop có bật "tự động duyệt" không? Cấu hình bên tgs_audit_log giữ ở
-        // site_option CẢ MẠNG (map { blog_id => 1 }) nên đọc thẳng được từ site
-        // shop, không cần class của plugin kia phải nạp ở đây.
-        $auto_map = get_site_option('tgs_audit_pos_gift_auto_blogs', []);
-        $auto_approve = is_array($auto_map) && !empty($auto_map[$shop['blog_id']]);
+        // Quà thủ công luôn được tự động duyệt sau khi đã chụp bill và ghi log.
+        // Kế toán vẫn kiểm soát qua audit log/Zalo, nhưng không cần thao tác
+        // duyệt để thu ngân có thể tiếp tục thanh toán.
+        $auto_approve = true;
 
         $gate_meta = [
             'submitted_by'      => (int) $user->ID,
@@ -161,7 +160,7 @@ class TGS_POS_Ajax_Gift_Approval
         if (class_exists('TGS_Audit_Log')) {
             $names = wp_list_pluck($gift_lines, 'name');
             $summary = sprintf(
-                'Gửi duyệt %d dòng quà tặng ngoài (SL %s) — %s',
+                'Ghi log %d dòng quà tặng ngoài (SL %s) — %s',
                 count($gift_lines),
                 rtrim(rtrim(number_format($gift_qty_total, 2), '0'), '.'),
                 implode(', ', array_slice(array_filter($names), 0, 3)) . (count($names) > 3 ? '…' : '')
@@ -190,6 +189,7 @@ class TGS_POS_Ajax_Gift_Approval
 
             $entry_id = TGS_Audit_Log::record([
                 'channel'      => 'pos_gift',
+                // Giữ action cũ để tgs_audit_log vẫn dùng đúng kênh gửi Zalo.
                 'action'       => 'gift_pending_approval',
                 'action_label' => $auto_approve
                     ? 'Quà tặng ngoài — tự động duyệt'
@@ -234,7 +234,7 @@ class TGS_POS_Ajax_Gift_Approval
             'entry_id'  => $entry_id,
             'entry_url' => $entry_url,
             'message'   => $auto_approve
-                ? 'Kế toán đang để tự động duyệt — đơn được duyệt luôn, bấm Thanh toán được ngay. (Đã gửi Zalo vào nhóm.)'
+                ? 'Đã ghi log và tự động duyệt quà tặng — bấm Thanh toán được ngay. (Đã gửi Zalo vào nhóm.)'
                 : 'Đã gửi kế toán duyệt. Hoá đơn tạm khoá cho tới khi được duyệt.',
         ]);
     }

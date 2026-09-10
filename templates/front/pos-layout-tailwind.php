@@ -5935,8 +5935,8 @@ if (
                             <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--light"
                                 x-show="!isGiftApprovalLocked() && !hasPendingExchangeReturn()"
                                 x-on:click="openGiftApprovalModal()"
-                                title="Thêm một dòng quà tặng ngoài, ngoài chương trình khuyến mãi — cần kế toán duyệt trước khi thanh toán">
-                                <i class="bx bx-gift"></i> Thêm quà chờ kế toán duyệt
+                                title="Thêm một dòng quà tặng ngoài, ngoài chương trình khuyến mãi — cần chốt gửi log kế toán trước khi thanh toán">
+                                <i class="bx bx-gift"></i> Thêm quà ghi log kế toán
                             </button>
                             <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--danger"
                                 :disabled="isGiftApprovalLocked()" x-on:click="clearCart()">Xóa
@@ -5955,7 +5955,7 @@ if (
                         <i class="bx bx-gift"></i>
                         <span x-text="giftApprovalBannerText()"></span>
                         <button type="button" class="pos-gift-approval-banner__cta" x-show="canFinalizeGiftApproval()"
-                            x-on:click="openGiftApprovalConfirm()">Chốt gửi kế toán duyệt</button>
+                            x-on:click="openGiftApprovalConfirm()">Chốt gửi log kế toán</button>
                     </div>
                     </div>
 
@@ -7157,7 +7157,7 @@ if (
                 <div>
                     <h3 class="text-lg font-bold text-gray-800 m-0">Thêm quà tặng ngoài</h3>
                     <p class="text-xs text-gray-500 mt-1 mb-0">Tìm và chọn sản phẩm — dòng thêm vào sẽ là quà 0đ,
-                        chờ kế toán duyệt trước khi thanh toán được.</p>
+                        cần chốt gửi log lên Zalo trước khi thanh toán được.</p>
                 </div>
                 <button x-on:click="closeGiftApprovalModal()" class="text-gray-400 hover:text-gray-600">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
@@ -7190,17 +7190,17 @@ if (
         </div>
     </div>
 
-    <!-- Quà tặng ngoài chờ kế toán duyệt — hộp xác nhận "Chốt gửi kế toán duyệt" -->
+    <!-- Quà tặng ngoài — hộp xác nhận chốt gửi log kế toán -->
     <div x-show="showGiftApprovalConfirm" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeGiftApprovalConfirm()"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-lg p-6">
             <div class="w-16 h-16 mx-auto mb-4 bg-amber-100 rounded-full flex items-center justify-center">
                 <i class="bx bx-gift text-3xl text-amber-500"></i>
             </div>
-            <h3 class="text-lg font-bold text-gray-800 mb-2 text-center">Chốt gửi kế toán duyệt?</h3>
+            <h3 class="text-lg font-bold text-gray-800 mb-2 text-center">Chốt gửi log kế toán?</h3>
             <p class="text-sm text-gray-500 mb-4 text-center">
-                Hoá đơn sẽ khoá lại (không sửa được số lượng, khuyến mãi, ghi chú…) và gửi Zalo cho kế toán.
-                Chỉ Thanh toán được sau khi kế toán bấm Duyệt.
+                Hoá đơn sẽ khoá lại (không sửa được số lượng, khuyến mãi, ghi chú…) và gửi log lên Zalo cho kế toán.
+                Hệ thống tự động duyệt để có thể Thanh toán ngay.
             </p>
             <!-- Cùng 1 biến orderNote với ô "Ghi chú tổng" ngoài giỏ hàng — sửa ở
                  đâu cũng ra một chỗ, không cần đồng bộ tay. Ghi chú này đi kèm
@@ -7217,7 +7217,7 @@ if (
                     class="flex-1 py-3 h-12 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Huỷ</button>
                 <button x-on:click="finalizeGiftApproval()" :disabled="giftApprovalSubmitting"
                     class="flex-1 py-3 h-12 bg-amber-500 rounded-xl text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-60">
-                    <span x-text="giftApprovalSubmitting ? 'Đang gửi…' : 'Gửi kế toán duyệt'"></span>
+                    <span x-text="giftApprovalSubmitting ? 'Đang gửi…' : 'Gửi log & tự động duyệt'"></span>
                 </button>
             </div>
         </div>

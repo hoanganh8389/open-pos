@@ -2408,6 +2408,9 @@ window.posCartMethods = {
 
       return true;
     });
+    if (typeof this.syncGiftApprovalState === "function") {
+      this.syncGiftApprovalState(tab);
+    }
     this.updateChange();
     if (typeof this.queueCartStateSave === "function") {
       this.queueCartStateSave();
@@ -2447,6 +2450,9 @@ window.posCartMethods = {
   clearCart() {
     const tab = this.getCurrentTab();
     tab.cart = [];
+    if (typeof this.syncGiftApprovalState === "function") {
+      this.syncGiftApprovalState(tab);
+    }
     this.cash = 0;
     this.change = 0;
     this.orderNote = "";

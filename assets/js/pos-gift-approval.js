@@ -56,6 +56,27 @@ window.posGiftApprovalMethods = {
     );
   },
 
+  /**
+   * Đồng bộ trạng thái soạn quà với giỏ hiện tại.
+   *
+   * Khi thu ngân xóa dòng quà trước lúc gửi duyệt, dòng pending biến mất
+   * nhưng meta của tab trước đây vẫn còn "composing". Meta đó được lưu vào
+   * localStorage nên có thể làm cổng thanh toán chặn cả những giỏ đã sạch.
+   */
+  syncGiftApprovalState(tab) {
+    tab = tab || (typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null);
+    const g = tab && tab.meta && tab.meta.giftApproval;
+    if (!g || g.status !== "composing" || this.hasPendingGiftLines(tab)) {
+      return g || null;
+    }
+
+    g.status = "none";
+    if (typeof this.queueCartStateSave === "function") {
+      this.queueCartStateSave();
+    }
+    return g;
+  },
+
   canFinalizeGiftApproval() {
     const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
     return this.hasPendingGiftLines(tab) && !this.isGiftApprovalLocked(tab);
@@ -66,7 +87,7 @@ window.posGiftApprovalMethods = {
     const g = tab && tab.meta && tab.meta.giftApproval;
     if (!g || !g.status || g.status === "none") return "";
     if (g.status === "composing") {
-      return 'Có quà tặng ngoài chưa gửi — bấm "Chốt gửi kế toán duyệt" trước khi Thanh toán.';
+      return 'Có quà tặng ngoài chưa gửi log — bấm "Chốt gửi log kế toán" trước khi Thanh toán.';
     }
     if (g.status === "pending") {
       return "Đang chờ kế toán duyệt quà tặng ngoài — chưa Thanh toán được.";
@@ -76,7 +97,7 @@ window.posGiftApprovalMethods = {
     }
     if (g.status === "approved") {
       return g.auto
-        ? "Kế toán đang để tự động duyệt — quà tặng ngoài đã duyệt, Thanh toán được ngay."
+        ? "Đã ghi log kế toán và tự động duyệt — quà tặng ngoài có thể Thanh toán ngay."
         : "Đã được kế toán duyệt — có thể Thanh toán.";
     }
     return "";
@@ -382,8 +403,8 @@ window.posGiftApprovalMethods = {
           throw new Error((out && out.data && out.data.message) || "Không gửi được.");
         }
         const g = this.ensureGiftApprovalMeta(tab);
-        // Shop bật "tự động duyệt": server đã đánh dấu approved luôn → coi như
-        // đã được duyệt, không vào trạng thái chờ, bấm Thanh toán được ngay.
+        // Quà thủ công luôn được server đánh dấu approved ngay sau khi ghi log
+        // → không vào trạng thái chờ, bấm Thanh toán được ngay.
         const isAuto = out.data.status === "auto_approved" || out.data.auto === true;
         g.status = isAuto ? "approved" : "pending";
         g.auto = isAuto;
@@ -419,6 +440,11 @@ window.posGiftApprovalMethods = {
     tab = tab || (typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null);
     const g = tab && tab.meta && tab.meta.giftApproval;
     if (!g || !g.status || g.status === "none") {
+      return { ok: true };
+    }
+    // Dọn trạng thái cũ nếu quà đã bị xóa khỏi giỏ trước khi gửi duyệt.
+    this.syncGiftApprovalState(tab);
+    if (!g.status || g.status === "none") {
       return { ok: true };
     }
     if (g.status === "composing") {

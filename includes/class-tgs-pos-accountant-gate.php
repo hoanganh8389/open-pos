@@ -92,8 +92,7 @@ class TGS_POS_Accountant_Gate
     }
 
     /**
-     * SHOP BẬT "TỰ ĐỘNG DUYỆT" (cấu hình bên tgs_audit_log theo blog_id) —
-     * đánh dấu luôn approved ngay lúc nhân viên "Chốt gửi kế toán duyệt", để
+     * POS đánh dấu luôn approved ngay lúc nhân viên "Chốt gửi log kế toán", để
      * cổng thanh toán (is_approved) cho qua, không phải chờ ai bấm.
      *
      * Vẫn ghi status = approved (TGS_POS_Gift_Order_Gate chỉ soi đúng nhãn này)

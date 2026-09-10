@@ -54,8 +54,8 @@ class TGS_POS_Gift_Order_Gate
         if ($sale_code === '' || !TGS_POS_Accountant_Gate::is_approved($sale_code)) {
             return new WP_Error(
                 'tgs_pos_gift_pending_approval',
-                'Hoá đơn có quà tặng ngoài chưa được kế toán duyệt — không thể lên đơn. '
-                    . 'Vào "Chốt gửi kế toán duyệt" và chờ duyệt trước khi Thanh toán.'
+                'Hoá đơn có quà tặng ngoài chưa được ghi log/tự động duyệt — không thể lên đơn. '
+                    . 'Vào "Chốt gửi log kế toán" trước khi Thanh toán.'
             );
         }
 
