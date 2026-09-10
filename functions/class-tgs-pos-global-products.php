@@ -4,6 +4,11 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+$pos_material_policy_file = __DIR__ . '/class-tgs-pos-material-policy.php';
+if (file_exists($pos_material_policy_file)) {
+    require_once $pos_material_policy_file;
+}
+
 if (!class_exists('TGS_POS_Global_Products')) {
     /**
      * POS-facing adapter for the global product catalog.
@@ -95,9 +100,21 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 'limit' => (int) $limit,
                 'parent_only' => array_key_exists('parent_only', $args) ? (bool) $args['parent_only'] : true,
                 'exclude_gift_z' => array_key_exists('exclude_gift_z', $args) ? (bool) $args['exclude_gift_z'] : false,
+                'category_path' => is_array($args['category_path'] ?? null)
+                    ? array_values(array_map('strval', $args['category_path']))
+                    : trim((string) ($args['category_path'] ?? '')),
+                'retail_only' => !empty($args['retail_only']),
+                'retail_skus' => !empty($args['retail_only']) && class_exists('TGS_POS_Material_Policy')
+                    ? TGS_POS_Material_Policy::get_allowed_retail_skus()
+                    : [],
+                'retail_category_path' => !empty($args['retail_only']) && class_exists('TGS_POS_Material_Policy')
+                    ? TGS_POS_Material_Policy::get_material_root_paths()
+                    : '',
             ];
 
-            return 'tgs_pos_search_rows_' . md5(wp_json_encode($signature));
+            // Đổi namespace sau khi sửa bind params của truy vấn tên, tránh lấy
+            // lại kết quả rỗng đã cache từ câu SQL cũ.
+            return 'tgs_pos_search_rows_v2_' . md5(wp_json_encode($signature));
         }
 
         private static function get_cached_search_rows($cache_key)
@@ -380,11 +397,16 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 'parent_only' => $parent_only,
                 'exclude_gift_z' => $exclude_gift_z,
                 'blog_id' => $blog_id,
+                'category_path' => $args['category_path'] ?? '',
+                'retail_only' => !empty($args['retail_only']),
             ]);
             $rows = self::get_cached_search_rows($cache_key);
 
             // Nếu có cache, skip query
             if ($rows !== null) {
+                if (!empty($args['retail_only']) && class_exists('TGS_POS_Material_Policy')) {
+                    $rows = TGS_POS_Material_Policy::filter_retail_rows(is_array($rows) ? $rows : []);
+                }
                 return self::normalize_rows_with_stock($rows, $blog_id, [
                     'include_projected' => array_key_exists('include_projected_stock', $args) ? (bool) $args['include_projected_stock'] : true,
                 ]);
@@ -402,6 +424,24 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
             if ($exclude_gift_z) {
                 $where[] = "(p.global_product_name IS NULL OR p.global_product_name NOT LIKE '(Z)%')";
+            }
+
+            if (!empty($args['category_path']) && class_exists('TGS_POS_Material_Policy')) {
+                $category_filter = TGS_POS_Material_Policy::category_match_sql(
+                    'p.global_product_category_path',
+                    $args['category_path']
+                );
+                $where[] = $category_filter['sql'];
+                $params = array_merge($params, $category_filter['params']);
+            }
+
+            if (!empty($args['retail_only']) && class_exists('TGS_POS_Material_Policy')) {
+                $visibility_filter = TGS_POS_Material_Policy::retail_visibility_sql(
+                    'p.global_product_category_path',
+                    'p.global_product_sku'
+                );
+                $where[] = $visibility_filter['sql'];
+                $params = array_merge($params, $visibility_filter['params']);
             }
 
             if ($query !== '') {
@@ -436,9 +476,10 @@ if (!class_exists('TGS_POS_Global_Products')) {
                     $tokens = array_slice($tokens, 0, 6);
 
                     $name_parts = [];
+                    $name_params = [];
                     foreach ($tokens as $token) {
                         $name_parts[] = 'p.global_product_name LIKE %s';
-                        $params[] = '%' . $wpdb->esc_like($token) . '%';
+                        $name_params[] = '%' . $wpdb->esc_like($token) . '%';
                     }
 
                     $search_sql = [
@@ -451,11 +492,15 @@ if (!class_exists('TGS_POS_Global_Products')) {
                         $search_sql[] = '(' . implode(' AND ', $name_parts) . ')';
                     } else {
                         $search_sql[] = 'p.global_product_name LIKE %s';
-                        $params[] = $phrase_like;
+                        $name_params[] = $phrase_like;
                     }
 
                     $where[] = '(' . implode(' OR ', $search_sql) . ')';
-                    $params = array_merge($search_params, $params);
+                    // Các placeholder của bộ lọc danh mục nằm trước phần search
+                    // trong WHERE, nên giữ nguyên params hiện có rồi mới nối
+                    // barcode/SKU và token tên. Nếu đảo thứ tự, từ khóa sẽ bị
+                    // dùng để bind vào điều kiện category và trả về rỗng.
+                    $params = array_merge($params, $search_params, $name_params);
                 }
             }
 
@@ -895,6 +940,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 'parent_only' => true,
                 'category_path' => '',
                 'tracking_filter' => 'all',
+                'retail_only' => false,
             ]);
 
             $blog_id = (int) $args['blog_id'];
@@ -910,8 +956,26 @@ if (!class_exists('TGS_POS_Global_Products')) {
             }
 
             if (!empty($args['category_path'])) {
-                $where[] = "p.global_product_category_path LIKE %s";
-                $params[] = '%' . $wpdb->esc_like($args['category_path']) . '%';
+                if (class_exists('TGS_POS_Material_Policy')) {
+                    $category_filter = TGS_POS_Material_Policy::category_match_sql(
+                        'p.global_product_category_path',
+                        $args['category_path']
+                    );
+                    $where[] = $category_filter['sql'];
+                    $params = array_merge($params, $category_filter['params']);
+                } else {
+                    $where[] = "p.global_product_category_path LIKE %s";
+                    $params[] = '%' . $wpdb->esc_like($args['category_path']) . '%';
+                }
+            }
+
+            if (!empty($args['retail_only']) && class_exists('TGS_POS_Material_Policy')) {
+                $visibility_filter = TGS_POS_Material_Policy::retail_visibility_sql(
+                    'p.global_product_category_path',
+                    'p.global_product_sku'
+                );
+                $where[] = $visibility_filter['sql'];
+                $params = array_merge($params, $visibility_filter['params']);
             }
 
             if ($args['tracking_filter'] === 'tracking') {
@@ -1362,12 +1426,15 @@ if (!class_exists('TGS_POS_Global_Products')) {
             $blog_id = (int) ($blog_id ?: get_current_blog_id());
 
             // Cache key theo blog
-            $cache_key = 'tgs_pos_all_products_' . $blog_id;
+            $cache_key = 'tgs_pos_all_products_v3_' . $blog_id;
 
             // Check PHP memory cache trước
             $cached = wp_cache_get($cache_key, 'tgs_pos');
             if ($cached !== false) {
-                return is_array($cached) ? $cached : [];
+                $cached = is_array($cached) ? $cached : [];
+                return class_exists('TGS_POS_Material_Policy')
+                    ? TGS_POS_Material_Policy::filter_retail_rows($cached)
+                    : $cached;
             }
 
             // ── B1: Lấy danh sách MÃ HÀNG THỰC SỰ CÓ Ở WEBSITE NÀY ────────────
@@ -1419,6 +1486,12 @@ if (!class_exists('TGS_POS_Global_Products')) {
             }
 
             $rows = $wpdb->get_results($sql, ARRAY_A) ?: [];
+
+            // Lọc trước khi chuẩn hóa/cache để search trong RAM không bao giờ
+            // thấy vật tư chưa được cho phép bán lẻ.
+            if (class_exists('TGS_POS_Material_Policy')) {
+                $rows = TGS_POS_Material_Policy::filter_retail_rows($rows);
+            }
 
             // ── B2: Giá LẤY HOÀN TOÀN TỪ BẢNG GIÁ của website này ─────────────
             // Không dùng global_product_price / _after_tax nữa. SKU nào bảng giá

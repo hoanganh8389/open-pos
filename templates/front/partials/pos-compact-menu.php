@@ -53,6 +53,7 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                 'customer_lookup' => 'reports',
                                 'sales_report' => 'reports',
                                 'sales_summary' => 'reports',
+                                'sales_collection_report' => 'reports',
                                 'category_sales_report' => 'reports',
                                 'daily_sales_report' => 'reports',
                                 'vtb_transactions' => 'reports',

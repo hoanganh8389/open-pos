@@ -116,6 +116,12 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-bctk-sales.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-bctk-sales.php';
             }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-sales-collection-service.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-sales-collection-service.php';
+            }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-sales-collection.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-sales-collection.php';
+            }
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-category-sales-service.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-category-sales-service.php';
             }
@@ -507,6 +513,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-cskh-log',
                 'pos-sales-report',
                 'pos-sales-summary',
+                'pos-sales-collection-report',
                 'pos-category-sales-report',
                 'pos-daily-sales-report',
                 'pos-cash-fund',
@@ -567,6 +574,9 @@ if (!class_exists('Tmdpos_Init')) {
                     'ajaxUrl' => admin_url('admin-ajax.php'),
                     'nonce' => wp_create_nonce('tmd_pos_nonce'),
                 ));
+            }
+            if (is_page('pos-sales-collection-report')) {
+                wp_enqueue_script('tmdpos-sales-collection-report-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-sales-collection-report.js', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-sales-collection-report.js'), true);
             }
             if (is_page('pos-category-sales-report')) {
                 wp_enqueue_style('tmdpos-category-sales-report-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-category-sales-report.css', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-category-sales-report.css'));
@@ -843,7 +853,7 @@ if (!class_exists('Tmdpos_Init')) {
          */
         public function tgs_pos_ensure_new_pages()
         {
-            $co = 'tgs_pos_pages_v1';
+            $co = 'tgs_pos_pages_v2';
             if (get_option($co)) {
                 return;
             }
@@ -891,6 +901,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-cskh-log' => 'Pos Sổ chăm sóc khách hàng',
                 'pos-sales-report' => 'Pos Báo cáo bán hàng',
                 'pos-sales-summary' => 'Pos Tổng hợp bán hàng',
+                'pos-sales-collection-report' => 'Pos Báo cáo thu tiền bán hàng',
                 'pos-category-sales-report' => 'Pos Báo cáo bán hàng theo danh mục',
                 'pos-daily-sales-report' => 'Pos Báo cáo doanh số theo ngày',
                 'pos-cash-fund' => 'Pos Quản lý quỹ',
@@ -1234,7 +1245,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             if (!$is_pos_page) {
-                foreach (array('pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-customer-lookup', 'pos-vietinbank-transactions') as $pos_report_slug) {
+                foreach (array('pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-sales-collection-report', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-customer-lookup', 'pos-vietinbank-transactions') as $pos_report_slug) {
                     $pos_report_page = self::tmdpos_find_page_by_slug($pos_report_slug);
                     if ($pos_report_page && (int) $pos_report_page->ID === (int) $current_page_id) {
                         $is_pos_page = true;
@@ -1372,6 +1383,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-cskh-log' => array('Pos Sổ chăm sóc khách hàng', 'pos-cskh-log.php'),
                 'pos-sales-report' => array('Pos Báo cáo bán hàng', 'pos-sales-report.php'),
                 'pos-sales-summary' => array('Pos Tổng hợp bán hàng', 'pos-sales-summary.php'),
+                'pos-sales-collection-report' => array('Pos Báo cáo thu tiền bán hàng', 'pos-sales-collection-report.php'),
                 'pos-category-sales-report' => array('Pos Báo cáo bán hàng theo danh mục', 'pos-category-sales-report.php'),
                 'pos-daily-sales-report' => array('Pos Báo cáo doanh số theo ngày', 'pos-daily-sales-report.php'),
                 'pos-cash-fund' => array('Pos Quản lý quỹ', 'pos-cash-fund.php'),

@@ -56,6 +56,14 @@ class TGS_POS_Ajax_Product
                     }
                 }
 
+                if (class_exists('TGS_POS_Material_Policy')
+                    && !TGS_POS_Material_Policy::is_retail_sellable_product($child_product)) {
+                    wp_send_json_error([
+                        'message' => 'Mặt hàng vật tư này chưa được cho phép bán lẻ.',
+                        'error_code' => 'material_not_retail_sellable',
+                    ]);
+                }
+
                 $payload = TGS_POS_Global_Products::product_to_pos($child_product, [
                     'append_hsd' => true,
                     'parent_product_id' => $parent_product_id,
@@ -79,6 +87,14 @@ class TGS_POS_Ajax_Product
             wp_send_json_error([
                 'message' => 'Không tìm thấy sản phẩm global của lot này.',
                 'error_code' => 'product_not_found',
+            ]);
+        }
+
+        if (class_exists('TGS_POS_Material_Policy')
+            && !TGS_POS_Material_Policy::is_retail_sellable_product($product)) {
+            wp_send_json_error([
+                'message' => 'Mặt hàng vật tư này chưa được cho phép bán lẻ.',
+                'error_code' => 'material_not_retail_sellable',
             ]);
         }
 
@@ -136,6 +152,7 @@ class TGS_POS_Ajax_Product
             'parent_only' => true,
             'blog_id' => get_current_blog_id(),
             'include_projected_stock' => false,
+            'retail_only' => true,
         ]);
 
         wp_send_json_success([
@@ -155,6 +172,14 @@ class TGS_POS_Ajax_Product
         $product = TGS_POS_Global_Products::get_product($product_id, 'id', get_current_blog_id());
         if (!$product) {
             wp_send_json_error(['message' => 'Không tìm thấy sản phẩm']);
+        }
+
+        if (class_exists('TGS_POS_Material_Policy')
+            && !TGS_POS_Material_Policy::is_retail_sellable_product($product)) {
+            wp_send_json_error([
+                'message' => 'Mặt hàng vật tư này chưa được cho phép bán lẻ.',
+                'error_code' => 'material_not_retail_sellable',
+            ]);
         }
 
         wp_send_json_success(TGS_POS_Global_Products::product_to_pos($product));
@@ -177,6 +202,14 @@ class TGS_POS_Ajax_Product
         $product = TGS_POS_Global_Products::get_product($product_id, 'id', get_current_blog_id());
         if (!$product) {
             wp_send_json_error(['message' => 'Không tìm thấy sản phẩm']);
+        }
+
+        if (class_exists('TGS_POS_Material_Policy')
+            && !TGS_POS_Material_Policy::is_retail_sellable_product($product)) {
+            wp_send_json_error([
+                'message' => 'Mặt hàng vật tư này chưa được cho phép bán lẻ.',
+                'error_code' => 'material_not_retail_sellable',
+            ]);
         }
 
         $is_tracking = (int) ($product['global_product_is_tracking'] ?? 0) === 1;
@@ -1194,6 +1227,10 @@ class TGS_POS_Ajax_Product
                 set_transient($cache_key, $all_products, $cache_ttl);
             }
 
+            if (class_exists('TGS_POS_Material_Policy')) {
+                $all_products = TGS_POS_Material_Policy::filter_retail_rows($all_products);
+            }
+
             $total_count = count($all_products);
             $total_pages = max(1, (int) ceil($total_count / $per_page));
             wp_send_json_success([
@@ -1248,6 +1285,9 @@ class TGS_POS_Ajax_Product
             ]);
 
             $fallback_rows = TGS_POS_Global_Products::pos_rows_from_products($all_items, get_current_blog_id());
+            if (class_exists('TGS_POS_Material_Policy')) {
+                $fallback_rows = TGS_POS_Material_Policy::filter_retail_rows($fallback_rows);
+            }
             $fallback_rows = self::sort_pos_rows_by_stock_priority($fallback_rows);
 
             $result = [
@@ -1278,6 +1318,9 @@ class TGS_POS_Ajax_Product
         $total_pages = max(1, (int) ($result['total_pages'] ?? 1));
 
         $rows = TGS_POS_Global_Products::pos_rows_from_products($items, get_current_blog_id());
+        if (class_exists('TGS_POS_Material_Policy')) {
+            $rows = TGS_POS_Material_Policy::filter_retail_rows($rows);
+        }
 
         wp_send_json_success([
             'products' => $rows,

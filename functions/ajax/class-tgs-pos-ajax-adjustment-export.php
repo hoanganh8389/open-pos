@@ -421,18 +421,34 @@ class TGS_POS_Ajax_Adjustment_Export
         $limit = max(1, min(100, $limit));
 
         if (trim($query) === '') {
+            $material_root_paths = class_exists('TGS_POS_Material_Policy')
+                ? TGS_POS_Material_Policy::get_material_root_paths()
+                : [];
+            if (empty($material_root_paths)) {
+                wp_send_json_success(['rows' => []]);
+            }
+
             $result = TGS_POS_Global_Products::query_products([
                 'parent_only' => true,
                 'per_page' => $limit,
                 'blog_id' => $blog_id,
+                'category_path' => $material_root_paths,
                 'order_by' => 'global_product_name_id',
                 'order_dir' => 'DESC',
             ]);
             $products = $result['items'];
         } else {
+            $material_root_paths = class_exists('TGS_POS_Material_Policy')
+                ? TGS_POS_Material_Policy::get_material_root_paths()
+                : [];
+            if (empty($material_root_paths)) {
+                wp_send_json_success(['rows' => []]);
+            }
+
             $products = TGS_POS_Global_Products::search_products($query, $limit, [
                 'parent_only' => true,
                 'blog_id' => $blog_id,
+                'category_path' => $material_root_paths,
             ]);
         }
 
@@ -478,6 +494,18 @@ class TGS_POS_Ajax_Adjustment_Export
 
         if (empty($items)) {
             wp_send_json_error(['message' => 'Phiếu chưa có dòng sản phẩm hợp lệ.']);
+        }
+
+        if (class_exists('TGS_POS_Material_Policy')) {
+            $validation = TGS_POS_Material_Policy::validate_adjustment_skus(array_map(static function ($item) {
+                return (string) ($item['sku'] ?? '');
+            }, $items));
+            if (is_wp_error($validation)) {
+                wp_send_json_error([
+                    'message' => $validation->get_error_message(),
+                    'code' => $validation->get_error_code(),
+                ]);
+            }
         }
 
         $request_blog_name = self::get_blog_name_safe($request_blog_id);

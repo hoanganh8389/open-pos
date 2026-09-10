@@ -527,15 +527,28 @@ async function adjSearchProducts(keyword) {
         credentials: 'same-origin'
     });
     const json = await res.json();
-    if (!json.success) return [];
+    if (!json.success) {
+        throw new Error(json?.data?.message || 'Không thể tìm kiếm sản phẩm.');
+    }
     return Array.isArray(json.data?.rows) ? json.data.rows : [];
+}
+
+function adjSearchState(type, message) {
+    const box = document.getElementById('adj-search-results');
+    if (!box) return;
+
+    const icon = type === 'loading'
+        ? '<svg class="h-4 w-4 shrink-0 animate-spin text-slate-500" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>'
+        : '<svg class="h-4 w-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="7" stroke-width="2"></circle><path d="m20 20-4-4" stroke-width="2" stroke-linecap="round"></path></svg>';
+
+    box.innerHTML = `<div class="flex items-center gap-2 px-3 py-2 text-sm text-slate-500" role="status">${icon}<span>${adjEsc(message)}</span></div>`;
+    box.classList.remove('hidden');
 }
 
 function adjRenderSearchResults(rows) {
     const box = document.getElementById('adj-search-results');
     if (!rows.length) {
-        box.classList.add('hidden');
-        box.innerHTML = '';
+        adjSearchState('empty', 'Không tìm thấy sản phẩm phù hợp');
         return;
     }
 
@@ -818,15 +831,19 @@ document.addEventListener('DOMContentLoaded', async function() {
         clearTimeout(adjState.searchTimer);
         adjState.searchTimer = setTimeout(async () => {
             if (q.length < 1) {
-                adjRenderSearchResults([]);
+                document.getElementById('adj-search-results')?.classList.add('hidden');
+                document.getElementById('adj-search-results').innerHTML = '';
                 return;
             }
 
+            adjSearchState('loading', 'Đang tìm...');
             try {
                 const rows = await adjSearchProducts(q);
+                if ((document.getElementById('adj-search')?.value || '').trim() !== q) return;
                 adjRenderSearchResults(rows);
             } catch (_) {
-                adjRenderSearchResults([]);
+                if ((document.getElementById('adj-search')?.value || '').trim() !== q) return;
+                adjSearchState('error', 'Không thể tìm kiếm, vui lòng thử lại');
             }
         }, 220);
     });

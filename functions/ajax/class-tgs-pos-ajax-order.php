@@ -853,6 +853,16 @@ class TGS_POS_Ajax_Order
             }
         }
 
+        // Quà tặng khuyến mãi được ghép vào $products_data ở phía trên, sau
+        // cổng validate của save_order. Kiểm tra lại toàn bộ payload ngay trước
+        // khi tạo phiếu bán để vật tư không thể lọt vào hóa đơn qua nhánh quà.
+        if (class_exists('TGS_POS_Material_Policy')) {
+            $material_validation = TGS_POS_Material_Policy::validate_retail_order_products($products_data);
+            if (is_wp_error($material_validation)) {
+                return $material_validation;
+            }
+        }
+
         // Gọi TGS_POS_Order_Handler để tạo đơn
         if (!class_exists('TGS_POS_Order_Handler')) {
             return new WP_Error('handler_missing', 'TGS_POS_Order_Handler class không tồn tại');
