@@ -1449,7 +1449,12 @@ class TGS_POS_Ajax_Order
      */
     private static function next_sale_code_for_display()
     {
-        if (class_exists('TGS_POS_HTsoft_Sale_Code')) {
+        // Chỉ lấy MAX+1 của HTsoft khi site ĐANG BẬT đẩy. Site TẮT thì HTsoft không
+        // nhận phiếu nào -> MAX+1 đứng im -> mọi tab thấy CÙNG số (trùng). Khi tắt,
+        // dùng bộ đếm local (theo thứ tự db local) như yêu cầu.
+        $push_on = class_exists('TGS_POS_HTsoft_Invoice_Push')
+            && TGS_POS_HTsoft_Invoice_Push::push_enabled();
+        if ($push_on && class_exists('TGS_POS_HTsoft_Sale_Code')) {
             $htsoft = TGS_POS_HTsoft_Sale_Code::next();
             if ($htsoft !== '') {
                 return $htsoft;

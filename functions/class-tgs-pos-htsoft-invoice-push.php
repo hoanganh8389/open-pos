@@ -25,6 +25,14 @@ class TGS_POS_HTsoft_Invoice_Push
     /** Khoá trong cột JSON local_ledger_advance_meta của phiếu bán. */
     const META_KEY = 'htsoft';
 
+    /**
+     * CÔNG TẮC TỔNG theo SITE — option lưu ở blog hiện tại (multisite).
+     * '1' = cho đẩy; khác (kể cả chưa set) = TẮT. MẶC ĐỊNH TẮT toàn bộ.
+     * Bật/tắt ở trang "Cấu hình đẩy HTsoft" (plugin tgs_htsoft_danhmuc) ->
+     * update_blog_option($blog_id, self::OPT_PUSH_ENABLED, '1'|'0').
+     */
+    const OPT_PUSH_ENABLED = 'tgs_htsoft_push_enabled';
+
     public static function init()
     {
         add_action('wp_ajax_tgs_pos_push_htsoft_invoice', [__CLASS__, 'ajax_push']);
@@ -42,6 +50,25 @@ class TGS_POS_HTsoft_Invoice_Push
             && class_exists('TGS_HTsoft_Config')
             && class_exists('TGS_HTsoft_Invoice')
             && class_exists('TGS_POS_HTsoft_Sale_Code');
+    }
+
+    /**
+     * SITE này có được ĐẨY dữ liệu lên HTsoft không? MẶC ĐỊNH TẮT.
+     * Tắt -> mọi entry point đẩy chỉ NO-OP (trả 'skipped', không lỗi) nên chỉ kéo
+     * dữ liệu HTsoft về, KHÔNG bao giờ ghi ngược (tránh trùng phiếu với phần mềm cũ
+     * đang chạy thật). Không phụ thuộc site đã gán chi nhánh/kho hay chưa.
+     * Cho phép ép qua filter khi cần test cục bộ.
+     */
+    public static function push_enabled(): bool
+    {
+        $on = (string) get_option(self::OPT_PUSH_ENABLED, '') === '1';
+        return (bool) apply_filters('tgs_htsoft_push_enabled', $on, get_current_blog_id());
+    }
+
+    /** Kết quả NO-OP chuẩn khi site đang TẮT đẩy (ok=true để không chặn luồng bán). */
+    private static function push_off_result(): array
+    {
+        return ['ok' => true, 'skipped' => 'push_disabled', 'so_phieu' => '', 'so_phieu_z' => ''];
     }
 
     /* --------------------------------------------------------------- branch */
@@ -370,6 +397,9 @@ class TGS_POS_HTsoft_Invoice_Push
     public static function push_order(int $sale_ledger_id): array
     {
         global $wpdb;
+        if (!self::push_enabled()) {
+            return self::push_off_result(); // site đang TẮT đẩy -> chỉ bán local
+        }
         if (!self::ready()) {
             return ['ok' => false, 'error' => 'Chưa bật cổng HTsoft (tgs_htsoft_connector).'];
         }
@@ -575,6 +605,9 @@ class TGS_POS_HTsoft_Invoice_Push
     public static function edit_order_lines(int $sale_ledger_id): array
     {
         global $wpdb;
+        if (!self::push_enabled()) {
+            return self::push_off_result();
+        }
         if (!self::ready()) {
             return ['ok' => false, 'error' => 'Chưa bật cổng HTsoft.'];
         }
@@ -652,6 +685,9 @@ class TGS_POS_HTsoft_Invoice_Push
      */
     public static function sync_bill_z_after_move(int $main_sale_ledger_id, int $promo_child_id): array
     {
+        if (!self::push_enabled()) {
+            return self::push_off_result();
+        }
         if (!self::ready()) {
             return ['ok' => false, 'error' => 'Chưa bật cổng HTsoft.'];
         }
@@ -698,6 +734,9 @@ class TGS_POS_HTsoft_Invoice_Push
     public static function create_z_invoice(int $main_sale_ledger_id, int $promo_child_id): array
     {
         global $wpdb;
+        if (!self::push_enabled()) {
+            return self::push_off_result();
+        }
         $meta = self::get_meta($main_sale_ledger_id);
         $main_code = (string) ($meta['bhdcode'] ?? '');
         if ($main_code === '') {
@@ -791,6 +830,9 @@ class TGS_POS_HTsoft_Invoice_Push
     public static function push_extra_receipts(int $order_id, array $new_receipts): array
     {
         global $wpdb;
+        if (!self::push_enabled()) {
+            return self::push_off_result();
+        }
         if (!self::ready()) {
             return ['ok' => false, 'error' => 'Chưa bật cổng HTsoft.'];
         }
@@ -902,6 +944,9 @@ class TGS_POS_HTsoft_Invoice_Push
     public static function push_receipt_replace(int $order_id, array $old_bpttcodes, array $new_receipts): array
     {
         global $wpdb;
+        if (!self::push_enabled()) {
+            return self::push_off_result();
+        }
         if (!self::ready()) {
             return ['ok' => false, 'error' => 'Chưa bật cổng HTsoft.'];
         }
@@ -1007,6 +1052,9 @@ class TGS_POS_HTsoft_Invoice_Push
     public static function push_return(int $return_ledger_id): array
     {
         global $wpdb;
+        if (!self::push_enabled()) {
+            return self::push_off_result();
+        }
         if (!self::ready()) {
             return ['ok' => false, 'error' => 'Chưa bật cổng HTsoft.'];
         }
