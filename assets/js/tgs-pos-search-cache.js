@@ -16,8 +16,9 @@
 (function($) {
     'use strict';
 
-    const CACHE_KEY = 'tgs_pos_product_db_v2';
-    const CACHE_META_KEY = 'tgs_pos_product_db_v2_meta';
+    const POLICY_KEY = window.posTailwindConfig?.materialPolicyKey || 'default';
+    const CACHE_KEY = 'tgs_pos_product_db_v3_' + POLICY_KEY;
+    const CACHE_META_KEY = 'tgs_pos_product_db_v3_' + POLICY_KEY + '_meta';
     const CACHE_TTL = 600000; // 10 phút
     const AJAX_TIMEOUT = 30000; // 30 giây timeout cho bulk load
 

@@ -194,17 +194,6 @@ class TGS_POS_Ajax_Order
 
         $applied_promotions = is_array($applied_promotions) ? $applied_promotions : [];
         $gift_products = is_array($gift_products) ? $gift_products : [];
-        $gift_pool_error = self::validate_shared_gift_pool_quantities($applied_promotions, $gift_products);
-        if (is_wp_error($gift_pool_error)) {
-            wp_send_json_error([
-                'message' => $gift_pool_error->get_error_message(),
-                'code' => $gift_pool_error->get_error_code(),
-            ]);
-            return;
-        }
-        $applied_promotions = self::resolve_gift_discount_conflicts($applied_promotions, $gift_products);
-        $discount = self::calculate_applied_promotion_discount_total($applied_promotions);
-
         // Points redemption data
         $points_used = intval($_POST['points_used'] ?? 0);
         $selected_rewards = json_decode(stripslashes($_POST['selected_rewards'] ?? '[]'), true);
@@ -294,6 +283,23 @@ class TGS_POS_Ajax_Order
         if ($total === null) {
             wp_send_json_error(['message' => 'Không tính được tổng tiền từ danh sách sản phẩm']);
         }
+
+        $gift_pool_error = self::validate_shared_gift_pool_quantities(
+            $applied_promotions,
+            $gift_products,
+            $items,
+            $total,
+            $customer_id
+        );
+        if (is_wp_error($gift_pool_error)) {
+            wp_send_json_error([
+                'message' => $gift_pool_error->get_error_message(),
+                'code' => $gift_pool_error->get_error_code(),
+            ]);
+            return;
+        }
+        $applied_promotions = self::resolve_gift_discount_conflicts($applied_promotions, $gift_products);
+        $discount = self::calculate_applied_promotion_discount_total($applied_promotions);
 
         if (abs($client_total - $total) >= 1) {
             error_log(sprintf(
@@ -1978,23 +1984,180 @@ class TGS_POS_Ajax_Order
      * chung pool. Không im lặng cắt quà: nếu payload vượt giới hạn thì
      * từ chối lưu đơn để thu ngân biết cách sửa.
      */
-    private static function validate_shared_gift_pool_quantities(array $applied_promotions, array $gift_products)
+    private static function validate_shared_gift_pool_quantities(
+        array $applied_promotions,
+        array $gift_products,
+        array $cart_items = [],
+        $authoritative_total = 0,
+        $customer_id = 0
+    )
     {
+        global $wpdb;
+
+        /*
+         * Dựng lại entitlement từ policy/cart ở server. Không dùng
+         * gift_pool_max hoặc gift_entitlement do DevTools gửi lên làm nguồn
+         * sự thật, vì cả hai đều nằm trong applied_promotions của client.
+         */
+        $sale_cart_items = [];
+        $sale_item_indexes = [];
+        foreach ($cart_items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $is_gift = !empty($item['gift_type'])
+                || !empty($item['is_gift'])
+                || !empty($item['promotionGiftShadow'])
+                || !empty($item['lowestGiftPromotion']);
+            if ($is_gift) {
+                continue;
+            }
+            $sale_item_indexes[(string) ($item['cartKey'] ?? $item['displayKey'] ?? '')] = count($sale_cart_items);
+            $sale_cart_items[] = $item;
+        }
+
+        // Type 15 tách một phần qty khỏi dòng bán. Khôi phục phần đó trước
+        // khi gọi engine để entitlement server giống cart trước khi tách quà.
+        foreach ($cart_items as $item) {
+            if (!is_array($item) || empty($item['lowestGiftPromotion'])) {
+                continue;
+            }
+            $source_key = (string) ($item['promotionGiftSourceCartKey'] ?? $item['sourceCartKey'] ?? '');
+            if ($source_key === '' || !isset($sale_item_indexes[$source_key])) {
+                continue;
+            }
+            $index = $sale_item_indexes[$source_key];
+            $restore_qty = max(0, intval($item['qty'] ?? 0));
+            if ($restore_qty <= 0) {
+                continue;
+            }
+            $sale_cart_items[$index]['qty'] = intval($sale_cart_items[$index]['qty'] ?? 0) + $restore_qty;
+            if (is_array($sale_cart_items[$index]['lotBarcodes'] ?? null)) {
+                for ($i = 0; $i < $restore_qty; $i++) {
+                    $sale_cart_items[$index]['lotBarcodes'][] = 'SERVER_RESTORE_' . $i;
+                }
+            }
+        }
+
+        $authoritative_promotions = [];
+        if (function_exists('tgs_selling_policy_get_applicable_promotions') && !empty($sale_cart_items)) {
+            $product_ids = [];
+            $total_quantity = 0;
+            foreach ($sale_cart_items as $item) {
+                $product_id = intval($item['tgsProductId'] ?? $item['productId'] ?? 0);
+                if ($product_id > 0) {
+                    $product_ids[] = $product_id;
+                }
+                $total_quantity += max(0, intval($item['qty'] ?? 0));
+            }
+            try {
+                $authoritative_promotions = tgs_selling_policy_get_applicable_promotions([
+                    'store_id' => get_current_blog_id(),
+                    'cart_total' => max(0, floatval($authoritative_total)),
+                    'quantity' => $total_quantity,
+                    'order_type' => 'retail',
+                    'product_ids' => array_values(array_unique($product_ids)),
+                    'category_ids' => [],
+                    'customer_id' => intval($customer_id),
+                    'cart_items' => $sale_cart_items,
+                ]);
+                $authoritative_promotions = is_array($authoritative_promotions) ? $authoritative_promotions : [];
+            } catch (Throwable $e) {
+                $authoritative_promotions = [];
+            }
+        }
+
+        $authoritative_by_id = [];
+        foreach ($authoritative_promotions as $promo) {
+            if (is_array($promo) && intval($promo['id'] ?? 0) > 0) {
+                $authoritative_by_id[intval($promo['id'])] = $promo;
+            }
+        }
+
+        $policy_ids = [];
+        foreach ($applied_promotions as $promo) {
+            $id = intval(is_array($promo) ? ($promo['id'] ?? 0) : 0);
+            if ($id > 0) {
+                $policy_ids[$id] = $id;
+            }
+        }
+        $policy_rows = [];
+        if (!empty($policy_ids)) {
+            $table = $wpdb->base_prefix . 'global_selling_policy';
+            $placeholders = implode(',', array_fill(0, count($policy_ids), '%d'));
+            $sql = "SELECT selling_policy_id, selling_policy_type, selling_rules, selling_policy_meta
+                FROM {$table} WHERE selling_policy_id IN ({$placeholders})";
+            $prepared = call_user_func_array([$wpdb, 'prepare'], array_merge([$sql], array_values($policy_ids)));
+            foreach ((array) $wpdb->get_results($prepared) as $row) {
+                $policy_rows[intval($row->selling_policy_id)] = $row;
+            }
+        }
+
         $pools = [];
+        $pool_by_promo = [];
         foreach ($applied_promotions as $promo) {
             if (!is_array($promo)) {
                 continue;
             }
 
-            $result = is_array($promo['calculated_result'] ?? null) ? $promo['calculated_result'] : [];
-            $mode = sanitize_key((string) ($result['gift_pool_mode'] ?? $promo['gift_pool_mode'] ?? ''));
-            $key = sanitize_key((string) ($result['gift_pool_key'] ?? $promo['gift_pool_key'] ?? ''));
-            $max = intval($result['gift_pool_max'] ?? $promo['gift_pool_max'] ?? 0);
+            $promo_id = intval($promo['id'] ?? 0);
+            $authoritative = $authoritative_by_id[$promo_id] ?? null;
+            $has_authoritative = is_array($authoritative);
+            $result = $has_authoritative && is_array($authoritative['calculated_result'] ?? null)
+                ? $authoritative['calculated_result']
+                : [];
+            $stored = $policy_rows[$promo_id] ?? null;
+            $stored_meta = $stored ? json_decode((string) ($stored->selling_policy_meta ?? '{}'), true) : [];
+            $stored_meta = is_array($stored_meta) ? $stored_meta : [];
+            $combination = is_array($stored_meta['gift_combination'] ?? null) ? $stored_meta['gift_combination'] : [];
+            $stored_type = intval($stored->selling_policy_type ?? 0);
+            $mode = $has_authoritative
+                ? sanitize_key((string) ($result['gift_pool_mode'] ?? ''))
+                : sanitize_key((string) ($combination['mode'] ?? ''));
+            $key = $has_authoritative
+                ? sanitize_key((string) ($result['gift_pool_key'] ?? ''))
+                : sanitize_key((string) ($combination['pool_key'] ?? ''));
+            $max = $has_authoritative
+                ? intval($result['gift_pool_max'] ?? 0)
+                : intval($combination['max_gifts'] ?? 0);
+            if ($mode === '' && $stored_type === 14) {
+                $mode = 'shared';
+            }
+            if ($key === '' && $stored_type === 14) {
+                $key = 'order_total_gift';
+            }
+            $entitlement = max(0, intval($result['gift_entitlement'] ?? 0));
+            if ($entitlement <= 0 && !$has_authoritative) {
+                $client_result = is_array($promo['calculated_result'] ?? null) ? $promo['calculated_result'] : [];
+                $entitlement = max(0, intval($client_result['gift_entitlement'] ?? 0));
+            }
             if ($mode !== 'shared' || $key === '' || $max <= 0) {
                 continue;
             }
 
             $pools[$key] = max(intval($pools[$key] ?? 0), $max);
+            $pool_by_promo[$promo_id] = [
+                'key' => $key,
+                'max' => $max,
+                'entitlement' => $entitlement,
+            ];
+        }
+
+        // Mua 1 A chỉ có 1 suất; mua 2 A mới có 2 suất. max_gifts chỉ là
+        // trần cấu hình, không được biến thành quyền lợi cố định cho mọi cart.
+        $pool_entitlements = [];
+        foreach ($pool_by_promo as $pool) {
+            $key = $pool['key'];
+            $pool_entitlements[$key] = max(
+                intval($pool_entitlements[$key] ?? 0),
+                intval($pool['entitlement'] ?? 0)
+            );
+        }
+
+        foreach ($pools as $key => $max) {
+            if (($pool_entitlements[$key] ?? 0) > 0) {
+                $pools[$key] = min($max, $pool_entitlements[$key]);
+            }
         }
 
         if (empty($pools)) {
@@ -2008,6 +2171,22 @@ class TGS_POS_Ajax_Order
             }
 
             $key = sanitize_key((string) ($gift['giftPoolKey'] ?? $gift['gift_pool_key'] ?? ''));
+            $promo_id = intval($gift['parentPromoId'] ?? 0);
+            if ($promo_id <= 0) {
+                preg_match('/^(\d+)/', (string) ($gift['promoId'] ?? ''), $matches);
+                $promo_id = intval($matches[1] ?? 0);
+            }
+            $expected_pool = $pool_by_promo[$promo_id] ?? null;
+            if ($expected_pool) {
+                if ($key !== '' && $key !== $expected_pool['key']) {
+                    return new WP_Error('gift_pool_tampered', 'Dòng quà có mã nhóm không khớp với chính sách đã lưu.');
+                }
+                $key = $expected_pool['key'];
+            } elseif ($key === '' && count($pools) === 1) {
+                // Tương thích Type 2 cũ: quà không có metadata vẫn tham gia
+                // pool order-level duy nhất do Type 14 mở ra.
+                $key = (string) array_key_first($pools);
+            }
             if ($key === '' || !isset($pools[$key])) {
                 continue;
             }

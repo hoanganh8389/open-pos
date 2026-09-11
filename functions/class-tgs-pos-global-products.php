@@ -1426,7 +1426,11 @@ if (!class_exists('TGS_POS_Global_Products')) {
             $blog_id = (int) ($blog_id ?: get_current_blog_id());
 
             // Cache key theo blog
-            $cache_key = 'tgs_pos_all_products_v3_' . $blog_id;
+            $policy_key = class_exists('TGS_POS_Material_Policy')
+                && method_exists('TGS_POS_Material_Policy', 'get_effective_settings_cache_key')
+                ? TGS_POS_Material_Policy::get_effective_settings_cache_key()
+                : 'default';
+            $cache_key = 'tgs_pos_all_products_v4_' . $blog_id . '_' . $policy_key;
 
             // Check PHP memory cache trước
             $cached = wp_cache_get($cache_key, 'tgs_pos');
