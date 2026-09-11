@@ -583,7 +583,14 @@ window.TGSReturnModal = (function () {
                 payload: {
                     saleLedgerId: returnModalSaleLedgerId,
                     exportLedgerId: 0,
-                    saleCode: (cfg.getOrderDetail() && cfg.getOrderDetail().code) || '',
+                    // Mã phiếu bán GỐC (để ghi chú đơn đối trừ hiện mã, không phải id).
+                    // returnModalDetail.code là mã tin cậy (set từ sale_code, xem trên),
+                    // cũng là mã đang hiện ở dòng "Phiếu bán gốc" của modal.
+                    saleCode: String(
+                        returnModalDetail.code
+                        || (cfg.getOrderDetail() && cfg.getOrderDetail().code)
+                        || ''
+                    ).trim(),
                     returnItems: returnItems,
                     refundTotal: Math.round(refundTotal),
                     reason: reason,
