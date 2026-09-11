@@ -31,6 +31,9 @@ class TGS_POS_HTsoft_Invoice_Push
         // Kế toán sửa dòng ở Quản lý VAT (plugin tgs-bc-tk) -> sửa NGƯỢC vào HTsoft.
         // Hook chạy TRONG switch_to_blog(shop) nên branch_context() đúng site.
         add_action('tgs_bctk_vat_lines_saved', [__CLASS__, 'on_bctk_lines_saved']);
+        // Hàng bán trả lại (hoàn) -> đẩy phiếu hoàn + phiếu chi (MUAPTT) vào HTsoft.
+        // Bắn sau khi phiếu hoàn đã COMMIT (chuẩn cả hoàn thuần lẫn phần hoàn của đổi-trả).
+        add_action('tgs_pos_return_committed', [__CLASS__, 'on_return_committed'], 20, 2);
     }
 
     public static function ready(): bool
@@ -776,6 +779,182 @@ class TGS_POS_HTsoft_Invoice_Push
             // mã local Z lệch chỉ là cosmetic — không làm hỏng việc tạo Z.
         }
         return ['ok' => true, 'bhdcode_z' => (string) $meta['bhdcode_z']];
+    }
+
+    /* ------------------------------------------------------- hàng bán trả lại */
+
+    /**
+     * Bridge: phiếu hoàn đã COMMIT (hook 'tgs_pos_return_committed') -> đẩy phiếu hoàn +
+     * phiếu chi vào HTsoft. Chạy trong ngữ cảnh site shop. Lỗi CHỈ log, KHÔNG chặn
+     * (hoàn kho/tiền local đã xong; HTsoft lệch thì đẩy lại sau).
+     */
+    public static function on_return_committed($result, $args = []): void
+    {
+        if (!is_array($result)) {
+            return;
+        }
+        $rid = (int) ($result['return_ledger_id'] ?? 0);
+        if ($rid <= 0 || !self::ready()) {
+            return;
+        }
+        try {
+            $r = self::push_return($rid);
+            if (empty($r['ok'])) {
+                error_log('[TGS POS] Day phieu hoan HTsoft loi (return ' . $rid . '): ' . (string) ($r['error'] ?? ''));
+            }
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] Day phieu hoan HTsoft exception (return ' . $rid . '): ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Đẩy 1 phiếu hoàn (type 11) + phiếu chi vào HTsoft: createReturn (BANHOANTRA +
+     * BANCTHOANTRA + MUAPTT). Hoàn theo phiếu bán gốc (nếu cha đã đẩy -> bhdcode_goc) hoặc
+     * hoàn tự do. Lưu bhtcode/bhtid/mpttcode vào meta + reconcile mã local. Idempotent.
+     */
+    public static function push_return(int $return_ledger_id): array
+    {
+        global $wpdb;
+        if (!self::ready()) {
+            return ['ok' => false, 'error' => 'Chưa bật cổng HTsoft.'];
+        }
+        $return_ledger_id = (int) $return_ledger_id;
+        if ($return_ledger_id <= 0) {
+            return ['ok' => false, 'error' => 'Thiếu mã phiếu hoàn.'];
+        }
+        $lt = $wpdb->prefix . 'local_ledger';
+        $ret = $wpdb->get_row($wpdb->prepare("SELECT * FROM `{$lt}` WHERE local_ledger_id=%d", $return_ledger_id));
+        if (!$ret) {
+            return ['ok' => false, 'error' => 'Không tìm thấy phiếu hoàn.'];
+        }
+
+        $meta = self::get_meta($return_ledger_id);
+        if (!empty($meta['bhtcode']) && ($meta['status'] ?? '') === 'ok') {
+            return ['ok' => true, 'bhtcode' => (string) $meta['bhtcode'],
+                'mpttcode' => (string) ($meta['mpttcode'] ?? ''), 'already' => true];
+        }
+
+        $branch = self::branch_context();
+        if ($branch['srid'] === '' || $branch['code_prefix'] === '') {
+            return ['ok' => false, 'error' => 'Site chưa gán chi nhánh HTsoft.'];
+        }
+        if ($branch['kho_code'] === '') {
+            return ['ok' => false, 'error' => 'Site chưa gán kho (tgs_site_code).'];
+        }
+
+        // Dòng hoàn nằm ngay trên phiếu hoàn (local_ledger_item.local_ledger_id = return_id).
+        $lines = self::build_lines($return_ledger_id);
+        if (empty($lines)) {
+            return ['ok' => false, 'error' => 'Phiếu hoàn không có dòng hàng hợp lệ.'];
+        }
+
+        // Mã hóa đơn bán GỐC (nếu phiếu bán cha đã đẩy HTsoft) -> hoàn theo phiếu; không -> hoàn tự do.
+        $bhdcode_goc = '';
+        $src = (int) ($ret->local_ledger_parent_id ?? 0);
+        if ($src > 0) {
+            $smeta = self::get_meta($src);
+            $bhdcode_goc = (string) ($smeta['bhdcode'] ?? '');
+        }
+
+        $cust = self::customer_of($ret->local_ledger_person_id);
+        $ngay = (string) ($ret->created_at ?? '') ?: current_time('mysql');
+        $hour = (int) date('G', strtotime($ngay) ?: time());
+        $ca_ten = $hour < 12 ? 'Ca sáng' : 'Ca chiều';
+
+        // LÝ DO NHẬP LẠI (LDNID): mặc định 'NTH1' ("Nhập trả hàng bán") — khớp phiếu hoàn
+        // HTsoft tạo tay. Đè được qua filter nếu chi nhánh dùng mã khác.
+        $ldn_code = (string) apply_filters('tgs_pos_htsoft_return_reason_code', 'NTH1');
+
+        $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+        $payload = [
+            'khach'       => ['ma' => $cust['code'], 'ten' => $cust['name'], 'di_dong' => $cust['phone']],
+            'nvid'        => $branch['nvid'],
+            'branch'      => $branch,
+            'lines'       => $lines,
+            'bhdcode_goc' => $bhdcode_goc, // '' -> hoàn tự do
+            'ldn_code'    => $ldn_code,    // -> LDNID (lý do nhập lại)
+            'ca_ten'      => $ca_ten,
+            'ngay_hd'     => $ngay,
+            'ghi_chu'     => mb_substr((string) $ret->local_ledger_note, 0, 100),
+            'refund'      => ['paid_by_cash' => 1], // trả tiền mặt (mặc định); số tiền = tổng hoàn
+        ];
+        $r = $svc->createReturn($payload, false);
+        if (empty($r['ok'])) {
+            self::save_meta($return_ledger_id, ['status' => 'failed', 'error' => (string) ($r['error'] ?? ''),
+                'at' => current_time('mysql')]);
+            return ['ok' => false, 'error' => (string) ($r['error'] ?? '')];
+        }
+
+        $mptt = is_array($r['phieu_chi'] ?? null) ? $r['phieu_chi'] : [];
+        $result_meta = [
+            'bhtcode'   => (string) $r['so_phieu'],
+            'bhtid'     => (string) ($r['bhtid'] ?? ''),
+            'bhdid_goc' => (string) ($r['bhdid_goc'] ?? ''),
+            'mpttcode'  => (string) ($mptt['mpttcode'] ?? ''),
+            'mpttid'    => (string) ($mptt['mpttid'] ?? ''),
+            'status'    => 'ok',
+            'pushed_at' => current_time('mysql'),
+        ];
+        self::save_meta($return_ledger_id, $result_meta);
+
+        try {
+            self::reconcile_return_codes($return_ledger_id, (string) $r['so_phieu'], (string) ($mptt['mpttcode'] ?? ''));
+        } catch (\Throwable $e) {
+            // mã local lệch chỉ cosmetic — không đáng làm hỏng việc đã đẩy.
+        }
+
+        return ['ok' => true, 'bhtcode' => (string) $r['so_phieu'], 'mpttcode' => (string) ($mptt['mpttcode'] ?? '')];
+    }
+
+    /**
+     * Ghi mã HTsoft vào local cho phiếu hoàn: phiếu hoàn (type 11) = BHTCODE, phiếu chi
+     * con (type 8) = MPTTCODE. Cả mã lẫn tiêu đề (tái dùng swap_codes). Idempotent.
+     */
+    private static function reconcile_return_codes(int $return_ledger_id, string $bhtcode, string $mpttcode): void
+    {
+        global $wpdb;
+        if ($bhtcode === '') {
+            return;
+        }
+        $lt = $wpdb->prefix . 'local_ledger';
+        $map = [];
+
+        $ret = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_code, local_ledger_title FROM `{$lt}` WHERE local_ledger_id=%d",
+            $return_ledger_id
+        ));
+        if ($ret) {
+            $old = trim((string) $ret->local_ledger_code);
+            if ($old !== '' && $old !== $bhtcode) {
+                $map[$old] = $bhtcode;
+            }
+            $wpdb->update($lt, [
+                'local_ledger_code'  => $bhtcode,
+                'local_ledger_title' => self::swap_codes((string) $ret->local_ledger_title, [$old => $bhtcode]),
+            ], ['local_ledger_id' => $return_ledger_id]);
+        }
+
+        if ($mpttcode !== '') {
+            $type_pay = defined('TGS_LEDGER_TYPE_PAYMENT') ? (int) TGS_LEDGER_TYPE_PAYMENT : 8;
+            $pc = $wpdb->get_row($wpdb->prepare(
+                "SELECT local_ledger_id, local_ledger_code, local_ledger_title FROM `{$lt}`
+                   WHERE local_ledger_parent_id=%d AND local_ledger_type=%d
+                     AND (is_deleted=0 OR is_deleted IS NULL) ORDER BY local_ledger_id LIMIT 1",
+                $return_ledger_id,
+                $type_pay
+            ));
+            if ($pc) {
+                $old_pc = trim((string) $pc->local_ledger_code);
+                $pcmap = $map;
+                if ($old_pc !== '' && $old_pc !== $mpttcode) {
+                    $pcmap[$old_pc] = $mpttcode;
+                }
+                $wpdb->update($lt, [
+                    'local_ledger_code'  => $mpttcode,
+                    'local_ledger_title' => self::swap_codes((string) $pc->local_ledger_title, $pcmap),
+                ], ['local_ledger_id' => (int) $pc->local_ledger_id]);
+            }
+        }
     }
 
     /**

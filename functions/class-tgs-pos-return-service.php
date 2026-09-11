@@ -1066,6 +1066,9 @@ class TGS_POS_Return_Service
                     'local_ledger_title'        => 'Phiếu chi ' . $pc_code . ' (Hoàn tiền từ ' . $return_code . ')',
                     'local_ledger_type'         => self::ledger_type_payment(),
                     'local_ledger_note'         => 'Hoàn tiền đơn ' . $sale_code . ' — ' . $reason,
+                    // Mang danh sách dòng hàng của phiếu hoàn (giống phiếu thu mang list dòng
+                    // của phiếu bán — xem TGS_POS_Order_Handler). Trước để trống -> cột NULL.
+                    'local_ledger_item_id'      => json_encode($created_item_ids, JSON_UNESCAPED_UNICODE),
                     'local_ledger_total_amount' => $total_return_amount,
                     'local_ledger_person_id'    => $customer_id,
                     'local_ledger_parent_id'      => $return_ledger_id,
