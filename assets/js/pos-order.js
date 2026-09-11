@@ -643,15 +643,9 @@ window.posOrderMethods = {
         if (result.data?.sale_code) {
           this.receiptNo = result.data.sale_code;
         }
-        // Số phiếu đang hiện trên tab này không còn là số kế tiếp (tab mở lâu,
-        // hoặc tab khác vừa chốt trước) → backend cấp số mới để sổ chứng từ
-        // luôn chạy tăng dần. Báo cho nhân viên biết mã đã đổi.
-        if (result.data?.code_reassigned) {
-          this.showToast(
-            "warning",
-            `Số phiếu ${result.data.code_reassigned} không còn là số kế tiếp — hệ thống chuyển sang ${result.data.sale_code}`,
-          );
-        }
+        // KHÔNG báo "số phiếu chuyển sang …" nữa: mã local chỉ là placeholder
+        // tạm, số phiếu THẬT do HTsoft cấp và đã ghi lại vào local_ledger_code
+        // sau khi đẩy (HTsoft là gốc). Báo mã local ở đây chỉ gây nhầm.
         this.lastOrderInfo = result.data || {};
         this.lastOrderLoyaltyPoints = Number(
           this.lastOrderInfo?.points_earned ??

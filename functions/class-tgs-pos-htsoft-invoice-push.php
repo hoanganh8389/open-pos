@@ -107,6 +107,142 @@ class TGS_POS_HTsoft_Invoice_Push
         return ['code' => $code, 'name' => mb_substr($name, 0, 50), 'phone' => mb_substr($phone, 0, 15)];
     }
 
+    /** Ngân hàng mặc định cho hình thức chuyển khoản/QR (POS đơn giản hóa) -> NHID. */
+    private static function default_bank_nhid()
+    {
+        global $wpdb;
+        $t = $wpdb->prefix . 'htsoft_nganhang';
+        if ($wpdb->get_var("SHOW TABLES LIKE '{$t}'") !== $t) {
+            return null;
+        }
+        $code = (string) apply_filters('tgs_pos_htsoft_default_bank_code', 'NHCT07');
+        $id = $wpdb->get_var($wpdb->prepare("SELECT ID FROM `{$t}` WHERE Code=%s", $code));
+        return $id ?: null;
+    }
+
+    /**
+     * Payments của đơn cho connector: đọc payment_receipts trong meta đơn ([{method,amount,label}]),
+     * map ngầm sang HTsoft: tiền mặt -> nhid null (PaidByCash); còn lại -> ngân hàng mặc định (NHCT07).
+     * Đa HTTT (split) -> nhiều dòng -> nhiều phiếu thu.
+     */
+    private static function payments_of($order): array
+    {
+        global $wpdb;
+        $receipts = [];
+        $mid = (int) ($order->local_ledger_meta_id ?? 0);
+        if ($mid > 0) {
+            $mv = $wpdb->get_var($wpdb->prepare(
+                "SELECT local_ledger_meta_value FROM {$wpdb->prefix}local_ledger_meta WHERE local_ledger_meta_id=%d",
+                $mid
+            ));
+            $m = json_decode((string) $mv, true);
+            if (is_array($m) && !empty($m['payment_receipts']) && is_array($m['payment_receipts'])) {
+                $receipts = $m['payment_receipts'];
+            }
+        }
+        if (empty($receipts)) {
+            $receipts = [['method' => 'cash', 'amount' => (float) $order->local_ledger_total_amount, 'label' => 'Tiền mặt']];
+        }
+
+        $bank    = self::default_bank_nhid();
+        $httt_cash = self::httt_by_name('Tiền mặt');       // [HTTTID, HTTTTEN]
+        $httt_bank = self::httt_by_name('Chuyển khoản');
+        $payments = [];
+        foreach ($receipts as $r) {
+            $amt = round((float) ($r['amount'] ?? 0));
+            if ($amt <= 0) {
+                continue;
+            }
+            $raw    = trim((string) ($r['method'] ?? ''));
+            $method = strtolower($raw);
+            $label  = (string) ($r['label'] ?? '');
+
+            // Hình thức đồng bộ chọn từ Đa HTTT: method = 'httt_<HTTTID>' -> dùng đúng HTTT đó.
+            if (stripos($raw, 'httt_') === 0) {
+                $h = self::httt_by_id(substr($raw, 5));
+                if (!empty($h['id'])) {
+                    $payments[] = [
+                        'htttid'       => $h['id'],
+                        'htttten'      => $h['ten'] !== '' ? $h['ten'] : $label,
+                        'nhid'         => $h['nhid'] !== '' ? $h['nhid'] : $bank,
+                        'paid_by_cash' => 0,
+                        'amount'       => $amt,
+                        'ghi_chu'      => 'Thanh toán ngay',
+                    ];
+                    continue;
+                }
+            }
+
+            $is_cash = $method === 'cash'
+                || mb_stripos($label, 'tiền mặt') !== false
+                || mb_stripos($label, 'tien mat') !== false;
+            $httt = $is_cash ? $httt_cash : $httt_bank;
+            $payments[] = [
+                'htttid'       => $httt['id'] ?? '',
+                'htttten'      => $httt['ten'] ?? ($is_cash ? 'Tiền mặt' : 'Chuyển khoản'),
+                'nhid'         => $is_cash ? null : $bank,
+                'paid_by_cash' => $is_cash ? 1 : 0,
+                'amount'       => $amt,
+                'ghi_chu'      => 'Thanh toán ngay', // ghi chú phiếu thu (như native HTsoft), không dùng label loại
+            ];
+        }
+        return $payments;
+    }
+
+    /**
+     * HTTT ĐẠI DIỆN cho hóa đơn (header BANHOADON): nếu các phiếu thu cùng 1 loại -> loại đó;
+     * nhiều loại khác nhau -> "Đa HTTT". Rỗng -> Tiền mặt. Trả ['id','ten'].
+     */
+    private static function representative_httt(array $payments): array
+    {
+        $ids = [];
+        $last = null;
+        foreach ($payments as $p) {
+            $id = trim((string) ($p['htttid'] ?? ''));
+            if ($id === '') {
+                continue;
+            }
+            $ids[$id] = true;
+            $last = ['id' => $id, 'ten' => (string) ($p['htttten'] ?? '')];
+        }
+        if (count($ids) > 1) {
+            $da = self::httt_by_name('Đa HTTT');
+            return ['id' => $da['id'] ?? '', 'ten' => $da['ten'] ?? 'Đa HTTT'];
+        }
+        if ($last) {
+            return $last;
+        }
+        $cash = self::httt_by_name('Tiền mặt');
+        return ['id' => $cash['id'] ?? '', 'ten' => $cash['ten'] ?? 'Tiền mặt'];
+    }
+
+    /** Resolve 1 hình thức thanh toán theo HTTTID từ danh mục đã sync -> [id, ten, nhid]. */
+    private static function httt_by_id(string $id): array
+    {
+        global $wpdb;
+        $id = trim($id);
+        $t = $wpdb->prefix . 'htsoft_hinhthuctt';
+        if ($id === '' || $wpdb->get_var("SHOW TABLES LIKE '{$t}'") !== $t) {
+            return [];
+        }
+        $row = $wpdb->get_row($wpdb->prepare("SELECT HTTTID, HTTTTEN, NHID FROM `{$t}` WHERE HTTTID=%s LIMIT 1", $id), ARRAY_A);
+        return $row
+            ? ['id' => (string) $row['HTTTID'], 'ten' => (string) $row['HTTTTEN'], 'nhid' => (string) ($row['NHID'] ?? '')]
+            : [];
+    }
+
+    /** Resolve 1 hình thức thanh toán theo TÊN từ danh mục đã sync -> [id, ten]. */
+    private static function httt_by_name(string $ten): array
+    {
+        global $wpdb;
+        $t = $wpdb->prefix . 'htsoft_hinhthuctt';
+        if ($wpdb->get_var("SHOW TABLES LIKE '{$t}'") !== $t) {
+            return [];
+        }
+        $row = $wpdb->get_row($wpdb->prepare("SELECT HTTTID, HTTTTEN FROM `{$t}` WHERE HTTTTEN=%s LIMIT 1", $ten), ARRAY_A);
+        return $row ? ['id' => (string) $row['HTTTID'], 'ten' => (string) $row['HTTTTEN']] : [];
+    }
+
     /**
      * Dòng hàng của một phiếu xuất local -> lines cho connector.
      *
@@ -271,6 +407,11 @@ class TGS_POS_HTsoft_Invoice_Push
         $hour = (int) date('G', strtotime($ngay_hd) ?: time());
         $ca_ten = $hour < 12 ? 'Ca sáng' : 'Ca chiều';
 
+        // Phiếu thu theo hình thức (Đa HTTT -> nhiều) + HTTT ĐẠI DIỆN cho HÓA ĐƠN:
+        // 1 loại -> loại đó; nhiều loại khác nhau -> "Đa HTTT". (Phiếu thu vẫn lưu chuẩn từng loại.)
+        $payments = self::payments_of($order);
+        $inv_httt = self::representative_httt($payments);
+
         $base_payload = [
             'khach'    => ['ma' => $cust['code'], 'ten' => $cust['name'], 'di_dong' => $cust['phone']],
             'nvid'     => $branch['nvid'],
@@ -278,12 +419,16 @@ class TGS_POS_HTsoft_Invoice_Push
             'ldx_code' => $ldx_code,   // XBA/XBB… -> connector resolve LDXID
             'ca_ten'   => $ca_ten,     // Ca sáng/Ca chiều -> connector resolve CAID
             'kenh_ban' => $kenh_ban,   // Nguồn bán (Gần shop/Website…) -> BANHOADON.BDCODE
+            'invoice_httt_id'  => $inv_httt['id'],  // HTTT đại diện -> header BANHOADON.HTTTID/HTTTTEN
+            'invoice_httt_ten' => $inv_httt['ten'],
+            'payments' => $payments,   // phiếu thu theo hình thức (Đa HTTT -> nhiều)
             'ngay_hd'  => $ngay_hd,    // ngày bán thật (không dùng now())
             'ghi_chu'  => mb_substr((string) $order->local_ledger_note, 0, 100), // DIENGIAI nvarchar(100)
         ];
 
         // ── PHIẾU CHÍNH ─────────────────────────────────────────────────────
         $main_code = (string) ($meta['bhdcode'] ?? '');
+        $main_receipts = is_array($meta['receipts'] ?? null) ? $meta['receipts'] : [];
         if ($main_code === '') {
             $main_export = self::export_ledger_of($sale_ledger_id);
             if ($main_export <= 0) {
@@ -309,8 +454,27 @@ class TGS_POS_HTsoft_Invoice_Push
                 return ['ok' => false, 'error' => 'Đẩy phiếu chính lỗi: ' . (string) ($r['error'] ?? '')];
             }
             $main_code = (string) $r['so_phieu'];
+            $main_receipts = is_array($r['receipts'] ?? null) ? $r['receipts'] : [];
+
+            /*
+             * ── CHỐT CHỐNG TRÙNG NGAY LẬP TỨC ──────────────────────────────
+             * Phiếu chính (kèm phiếu thu) đã nằm trên HTsoft — mà HTsoft xóa
+             * không được. Lưu mã vào meta NGAY, trước khi làm bill Z / đối
+             * chiếu mã. Nếu các bước sau lỗi và nhân viên bấm "Đẩy lại", lần
+             * sau đọc thấy meta['bhdcode'] -> KHÔNG tạo lại phiếu chính (chỉ
+             * làm nốt phần còn thiếu). status='partial' để luồng vẫn chạy tiếp.
+             */
+            self::save_meta($sale_ledger_id, [
+                'bhdcode'   => $main_code,
+                'status'    => 'partial',
+                'receipts'  => $main_receipts,
+                'pushed_at' => current_time('mysql'),
+            ]);
         }
         $result_meta = ['bhdcode' => $main_code, 'status' => 'ok', 'pushed_at' => current_time('mysql')];
+        if (!empty($main_receipts)) {
+            $result_meta['receipts'] = $main_receipts; // phiếu thu HTsoft đã tạo (mã + hình thức + số tiền)
+        }
         if (!empty($meta['bhdcode_z'])) {
             $result_meta['bhdcode_z'] = (string) $meta['bhdcode_z'];
         }
@@ -346,8 +510,160 @@ class TGS_POS_HTsoft_Invoice_Push
             }
         }
 
+        // Đồng bộ mã local về CHUẨN HTsoft: phiếu bán = mã hóa đơn, phiếu thu = mã BPTTCODE HTsoft.
+        // Chỉ là cosmetic (khớp mã) — LỖI Ở ĐÂY KHÔNG được làm đơn trả ok=false rồi
+        // bắt đẩy lại (phiếu đã nằm trên HTsoft, đẩy lại = duplicate). Nuốt lỗi.
+        try {
+            self::reconcile_local_codes(
+                $sale_ledger_id,
+                $main_code,
+                (string) ($result_meta['bhdcode_z'] ?? ''), // mã Z do HTsoft trả về
+                $result_meta['receipts'] ?? []
+            );
+        } catch (\Throwable $e) {
+            // bỏ qua: mã local lệch có thể sửa sau, không đáng tạo phiếu trùng.
+        }
+
         self::save_meta($sale_ledger_id, $result_meta);
-        return ['ok' => true, 'so_phieu' => $main_code, 'so_phieu_z' => (string) ($result_meta['bhdcode_z'] ?? '')];
+        return ['ok' => true, 'sale_code' => $main_code, 'so_phieu' => $main_code,
+            'so_phieu_z' => (string) ($result_meta['bhdcode_z'] ?? '')];
+    }
+
+    /**
+     * Ghi mã CHUẨN của HTsoft vào local (HTsoft là gốc), CẢ mã LẪN tiêu đề:
+     *   - Phiếu bán chính  : local_ledger_code = mã hóa đơn (BHDCODE) HTsoft trả về.
+     *   - Phiếu bán phụ (Z): local_ledger_code = mã hóa đơn phụ (BHDCODE_Z) HTsoft trả về.
+     *   - Phiếu thu        : local_ledger_code = mã phiếu thu HTsoft (BPTTCODE) theo thứ tự.
+     *   - Phiếu xuất (PX)  : GIỮ mã xuất nội bộ, chỉ đổi THAM CHIẾU mã bán trong tiêu đề.
+     * Tiêu đề dựng lúc tạo có nhúng mã local cũ -> thay hết sang mã HTsoft cho khớp.
+     * Idempotent: đẩy lại chỉ ghi lại đúng mã đó (mã đã đúng thì thay = no-op).
+     */
+    private static function reconcile_local_codes(int $sale_ledger_id, string $main_code, string $z_code, array $receipts): void
+    {
+        global $wpdb;
+        if ($main_code === '') {
+            return;
+        }
+        $lt = $wpdb->prefix . 'local_ledger';
+        $type_so   = self::type_sale_order();
+        $type_sale = self::type_sale();
+        $type_rcpt = defined('TGS_LEDGER_TYPE_RECEIPT') ? (int) TGS_LEDGER_TYPE_RECEIPT : 7;
+
+        // Bản đồ THAY THẾ mã local cũ -> mã HTsoft, dùng chung để sửa tiêu đề mọi phiếu con.
+        $map = [];
+
+        // 1) Phiếu bán CHÍNH: mã + tiêu đề.
+        $main = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_code, local_ledger_title FROM `{$lt}` WHERE local_ledger_id=%d",
+            $sale_ledger_id
+        ));
+        if ($main) {
+            $old_main = trim((string) $main->local_ledger_code);
+            if ($old_main !== '' && $old_main !== $main_code) {
+                $map[$old_main] = $main_code;
+            }
+            $wpdb->update($lt, [
+                'local_ledger_code'  => $main_code,
+                'local_ledger_title' => self::swap_codes((string) $main->local_ledger_title, [$old_main => $main_code]),
+            ], ['local_ledger_id' => $sale_ledger_id]);
+        }
+
+        // 2) Phiếu bán PHỤ (bill Z): mã = mã chính + 'Z'.
+        $z = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_id, local_ledger_code, local_ledger_title FROM `{$lt}`
+               WHERE local_ledger_parent_id=%d AND local_ledger_type=%d
+                 AND (is_deleted=0 OR is_deleted IS NULL) ORDER BY local_ledger_id LIMIT 1",
+            $sale_ledger_id,
+            $type_so
+        ));
+        $z_id = 0;
+        // Mã Z LẤY TỪ HTsoft trả về (bhdcode_z). Không có (đơn không tách / chưa đẩy Z)
+        // thì KHÔNG tự chế mã — để nguyên, tôn trọng "HTsoft là gốc".
+        if ($z && $z_code !== '') {
+            $z_id  = (int) $z->local_ledger_id;
+            $old_z = trim((string) $z->local_ledger_code);
+            if ($old_z !== '' && $old_z !== $z_code) {
+                $map[$old_z] = $z_code;
+            }
+            $wpdb->update($lt, [
+                'local_ledger_code'  => $z_code,
+                'local_ledger_title' => self::swap_codes((string) $z->local_ledger_title, $map),
+            ], ['local_ledger_id' => $z_id]);
+        } elseif ($z) {
+            $z_id = (int) $z->local_ledger_id; // vẫn cần để sửa tham chiếu tiêu đề phiếu xuất (nếu có map)
+        }
+
+        // 3) Phiếu thu: mã = BPTTCODE HTsoft theo thứ tự (Đa HTTT -> nhiều).
+        $codes = [];
+        foreach ($receipts as $rc) {
+            $c = trim((string) ($rc['bpttcode'] ?? ''));
+            if ($c !== '') {
+                $codes[] = $c;
+            }
+        }
+        if (!empty($codes)) {
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT local_ledger_id, local_ledger_code, local_ledger_title FROM `{$lt}`
+                   WHERE local_ledger_parent_id=%d AND local_ledger_type=%d
+                     AND (is_deleted=0 OR is_deleted IS NULL) ORDER BY local_ledger_id",
+                $sale_ledger_id,
+                $type_rcpt
+            ));
+            foreach ((array) $rows as $i => $row) {
+                if (!isset($codes[$i])) {
+                    break;
+                }
+                $old_r = trim((string) $row->local_ledger_code);
+                $rmap  = $map;
+                if ($old_r !== '' && $old_r !== $codes[$i]) {
+                    $rmap[$old_r] = $codes[$i];
+                }
+                $wpdb->update($lt, [
+                    'local_ledger_code'  => $codes[$i],
+                    'local_ledger_title' => self::swap_codes((string) $row->local_ledger_title, $rmap),
+                ], ['local_ledger_id' => (int) $row->local_ledger_id]);
+            }
+        }
+
+        // 4) Phiếu xuất (PX...): GIỮ mã xuất nội bộ, chỉ đổi tham chiếu mã bán trong tiêu đề.
+        if (!empty($map)) {
+            $parents = [$sale_ledger_id];
+            if ($z_id > 0) {
+                $parents[] = $z_id;
+            }
+            $in = implode(',', array_fill(0, count($parents), '%d'));
+            $args = array_merge($parents, [$type_sale]);
+            $exs = $wpdb->get_results($wpdb->prepare(
+                "SELECT local_ledger_id, local_ledger_title FROM `{$lt}`
+                   WHERE local_ledger_parent_id IN ($in) AND local_ledger_type=%d",
+                ...$args
+            ));
+            foreach ((array) $exs as $ex) {
+                $new_title = self::swap_codes((string) $ex->local_ledger_title, $map);
+                if ($new_title !== (string) $ex->local_ledger_title) {
+                    $wpdb->update($lt, ['local_ledger_title' => $new_title], ['local_ledger_id' => (int) $ex->local_ledger_id]);
+                }
+            }
+        }
+    }
+
+    /** Thay các mã cũ -> mới trong 1 chuỗi (tiêu đề). Mã dài thay trước để tránh khớp chồng. */
+    private static function swap_codes(string $text, array $map): string
+    {
+        $pairs = [];
+        foreach ($map as $old => $new) {
+            $old = (string) $old;
+            if ($old !== '' && $old !== (string) $new) {
+                $pairs[$old] = (string) $new;
+            }
+        }
+        if (empty($pairs)) {
+            return $text;
+        }
+        uksort($pairs, static function ($a, $b) {
+            return strlen((string) $b) - strlen((string) $a);
+        });
+        return str_replace(array_keys($pairs), array_values($pairs), $text);
     }
 
     /* ------------------------------------------------------------------ ajax */

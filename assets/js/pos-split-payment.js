@@ -81,18 +81,35 @@ window.posSplitPaymentMethods = {
     );
   },
 
+  /** Các hình thức TT đã đồng bộ + tick Hiện POS (ngoài Tiền mặt/Chuyển khoản) — cho Đa HTTT. */
+  getHtsoftSplitExtraOptions() {
+    const pms = Array.isArray(window.posTailwindConfig?.htsoftPaymentMethods)
+      ? window.posTailwindConfig.htsoftPaymentMethods
+      : [];
+    return pms.map((pm) => ({
+      value: pm.value,
+      label: pm.label,
+      htttid: pm.htttid || "",
+      nhid: pm.nhid || "",
+    }));
+  },
+
   getSplitBaseMethodOptions() {
+    // "quét mã đi" (cổng QR động) hiện là "Chuyển khoản" — bỏ "Thẻ" + tên cổng thô.
     const qrOptions = (Array.isArray(this.wooGateways) ? this.wooGateways : [])
-      .filter((gateway) => gateway?.id)
-      .map((gateway) => ({
-        value: gateway.id,
-        label: gateway.title || gateway.method_title || gateway.name || gateway.id,
-      }));
+      .filter(
+        (gateway) =>
+          gateway?.id &&
+          (String(gateway.id).startsWith("ttck_up_") ||
+            String(gateway.title || gateway.method_title || "").toLowerCase().includes("quét mã")),
+      )
+      .slice(0, 1)
+      .map((gateway) => ({ value: gateway.id, label: "Chuyển khoản" }));
 
     return [
       { value: "cash", label: "Tiền mặt" },
-      { value: "card", label: "Thẻ" },
       ...qrOptions,
+      ...this.getHtsoftSplitExtraOptions(),
       /*
        * BA LOẠI VOUCHER, KHÁC NHAU Ở CHỖ CÓ MỆNH GIÁ HAY KHÔNG.
        *

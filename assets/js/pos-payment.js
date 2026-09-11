@@ -601,12 +601,9 @@ window.posPaymentMethods = {
     if (newSaleCode) {
       this.receiptNo = newSaleCode;
     }
-    if (payload.code_reassigned && typeof this.showToast === "function") {
-      this.showToast(
-        "warning",
-        `Số phiếu ${payload.code_reassigned} không còn là số kế tiếp — hệ thống chuyển sang ${newSaleCode}`,
-      );
-    }
+    // KHÔNG báo "số phiếu chuyển sang …" nữa: mã local chỉ là placeholder tạm,
+    // số phiếu THẬT do HTsoft cấp và đã được ghi lại vào local_ledger_code sau
+    // khi đẩy (HTsoft là gốc). Báo mã local ở đây chỉ gây nhầm cho nhân viên.
     if (newSaleId > 0) {
       this.qrSaleLedgerId = newSaleId;
     }

@@ -1585,35 +1585,21 @@ function initPosApp() {
     },
 
     getCompactPaymentOptions() {
+      // POS rút gọn: Tiền mặt, Chuyển khoản (= cổng QR động), Đa HTTT.
+      // Bỏ "Thẻ" + tên cổng thô. "quét mã đi" = Chuyển khoản (giữ giá trị cổng để QR động chạy).
       const gateways = Array.isArray(this.wooGateways) ? this.wooGateways : [];
-      const qrOptions = [];
-      const normalOptions = [];
+      const qrGateway = gateways.find(
+        (g) =>
+          g?.id &&
+          (String(g.id).startsWith("ttck_up_") ||
+            String(g.title || g.method_title || "").toLowerCase().includes("quét mã")),
+      );
 
-      gateways.forEach((gateway) => {
-        if (!gateway?.id) return;
-        const option = {
-          value: gateway.id,
-          label: gateway.title || gateway.method_title || gateway.id,
-        };
-
-        if (
-          String(option.value || "").startsWith("ttck_up_") ||
-          String(option.label || "").toLowerCase().includes("quét mã")
-        ) {
-          qrOptions.push(option);
-          return;
-        }
-
-        normalOptions.push(option);
-      });
-
-      const options = [
-        { value: "cash", label: "Tiền mặt" },
-        ...qrOptions,
-        { value: "card", label: "Thẻ" },
-        { value: "split", label: "Đa HTTT" },
-        ...normalOptions,
-      ];
+      const options = [{ value: "cash", label: "Tiền mặt" }];
+      if (qrGateway) {
+        options.push({ value: qrGateway.id, label: "Chuyển khoản" });
+      }
+      options.push({ value: "split", label: "Đa HTTT" });
 
       return options.filter(
         (option, index, list) =>

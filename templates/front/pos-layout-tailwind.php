@@ -122,6 +122,29 @@ if (class_exists('TGS_POS_Ajax_Order') && method_exists('TGS_POS_Ajax_Order', 'r
     $prefetched_sale_codes = TGS_POS_Ajax_Order::reserve_prefetched_sale_codes(10);
 }
 
+// HÌNH THỨC THANH TOÁN đã đồng bộ + tick "Hiện POS" (show_pos=1) — cho modal Đa HTTT.
+// Loại Tiền mặt / Chuyển khoản / Đa HTTT (đã có sẵn ngoài). value = HTTTID để đẩy đúng phiếu thu.
+$tgs_htsoft_pms = [];
+if (isset($wpdb)) {
+    $__pm_t = $wpdb->prefix . 'htsoft_hinhthuctt';
+    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $__pm_t)) === $__pm_t) {
+        foreach ((array) $wpdb->get_results(
+            "SELECT HTTTID, HTTTTEN, HASDETAIL, PaidByQRCode, NHID FROM {$__pm_t}
+              WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'Chuyển khoản', N'Đa HTTT')
+              ORDER BY SortOrder, HTTTTEN",
+            ARRAY_A
+        ) as $__pm) {
+            $tgs_htsoft_pms[] = [
+                'value'    => 'httt_' . $__pm['HTTTID'],
+                'htttid'   => (string) $__pm['HTTTID'],
+                'label'    => (string) $__pm['HTTTTEN'],
+                'nhid'     => (string) ($__pm['NHID'] ?? ''),
+                'via_bank' => (int) ($__pm['HASDETAIL'] ?? 0) ? 1 : 0,
+            ];
+        }
+    }
+}
+
 if (
     $bank_info['bankId'] === '' &&
     $bank_info['accountNo'] === '' &&
@@ -226,6 +249,8 @@ if (
          */
         autoPrintBill: <?php echo (int) apply_filters('tgs_pos_auto_print_bill', 1); ?>,
         prefetchedSaleCodes: <?php echo wp_json_encode($prefetched_sale_codes); ?>,
+        /* Hình thức TT đã đồng bộ + tick Hiện POS (cho modal Đa HTTT). */
+        htsoftPaymentMethods: <?php echo wp_json_encode($tgs_htsoft_pms); ?>,
         /* Mã QR động sống 5 phút; có đồng hồ đếm ngược trên modal QR. */
         qrCountdownSeconds: 300,
         /*
