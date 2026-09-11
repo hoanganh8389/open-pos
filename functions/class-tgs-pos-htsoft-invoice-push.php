@@ -28,6 +28,9 @@ class TGS_POS_HTsoft_Invoice_Push
     public static function init()
     {
         add_action('wp_ajax_tgs_pos_push_htsoft_invoice', [__CLASS__, 'ajax_push']);
+        // Kế toán sửa dòng ở Quản lý VAT (plugin tgs-bc-tk) -> sửa NGƯỢC vào HTsoft.
+        // Hook chạy TRONG switch_to_blog(shop) nên branch_context() đúng site.
+        add_action('tgs_bctk_vat_lines_saved', [__CLASS__, 'on_bctk_lines_saved']);
     }
 
     public static function ready(): bool
@@ -428,6 +431,7 @@ class TGS_POS_HTsoft_Invoice_Push
 
         // ── PHIẾU CHÍNH ─────────────────────────────────────────────────────
         $main_code = (string) ($meta['bhdcode'] ?? '');
+        $main_bhdid = (string) ($meta['bhdid'] ?? '');
         $main_receipts = is_array($meta['receipts'] ?? null) ? $meta['receipts'] : [];
         if ($main_code === '') {
             $main_export = self::export_ledger_of($sale_ledger_id);
@@ -454,6 +458,7 @@ class TGS_POS_HTsoft_Invoice_Push
                 return ['ok' => false, 'error' => 'Đẩy phiếu chính lỗi: ' . (string) ($r['error'] ?? '')];
             }
             $main_code = (string) $r['so_phieu'];
+            $main_bhdid = (string) ($r['bhdid'] ?? '');
             $main_receipts = is_array($r['receipts'] ?? null) ? $r['receipts'] : [];
 
             /*
@@ -466,17 +471,20 @@ class TGS_POS_HTsoft_Invoice_Push
              */
             self::save_meta($sale_ledger_id, [
                 'bhdcode'   => $main_code,
+                'bhdid'     => $main_bhdid,
                 'status'    => 'partial',
                 'receipts'  => $main_receipts,
                 'pushed_at' => current_time('mysql'),
             ]);
         }
-        $result_meta = ['bhdcode' => $main_code, 'status' => 'ok', 'pushed_at' => current_time('mysql')];
+        $result_meta = ['bhdcode' => $main_code, 'bhdid' => $main_bhdid,
+            'status' => 'ok', 'pushed_at' => current_time('mysql')];
         if (!empty($main_receipts)) {
             $result_meta['receipts'] = $main_receipts; // phiếu thu HTsoft đã tạo (mã + hình thức + số tiền)
         }
         if (!empty($meta['bhdcode_z'])) {
             $result_meta['bhdcode_z'] = (string) $meta['bhdcode_z'];
+            $result_meta['bhdid_z'] = (string) ($meta['bhdid_z'] ?? '');
         }
 
         // ── PHIẾU PHỤ Z (nếu đơn có tách) ──────────────────────────────────
@@ -506,6 +514,7 @@ class TGS_POS_HTsoft_Invoice_Push
                             'error' => 'Đẩy bill Z lỗi: ' . (string) ($rz['error'] ?? '')];
                     }
                     $result_meta['bhdcode_z'] = (string) $rz['so_phieu'];
+                    $result_meta['bhdid_z'] = (string) ($rz['bhdid'] ?? '');
                 }
             }
         }
@@ -527,6 +536,107 @@ class TGS_POS_HTsoft_Invoice_Push
         self::save_meta($sale_ledger_id, $result_meta);
         return ['ok' => true, 'sale_code' => $main_code, 'so_phieu' => $main_code,
             'so_phieu_z' => (string) ($result_meta['bhdcode_z'] ?? '')];
+    }
+
+    /* ---------------------------------------------------------------- sửa phiếu */
+
+    /**
+     * Bridge: kế toán bấm Lưu sửa dòng ở Quản lý VAT (tgs-bc-tk do_action
+     * 'tgs_bctk_vat_lines_saved') -> đẩy SỬA vào HTsoft. Lỗi CHỈ log, KHÔNG chặn (đơn
+     * đã lưu local xong; HTsoft lệch thì sửa lại sau — không nuốt/không bắt kế toán dừng).
+     */
+    public static function on_bctk_lines_saved($info): void
+    {
+        if (!is_array($info)) {
+            return;
+        }
+        $sale_id = (int) ($info['sale_id'] ?? 0);
+        if ($sale_id <= 0 || !self::ready()) {
+            return; // cổng HTsoft chưa bật -> bỏ qua
+        }
+        try {
+            $r = self::edit_order_lines($sale_id);
+            if (empty($r['ok'])) {
+                error_log('[TGS POS] Sua phieu HTsoft loi (sale ' . $sale_id . '): ' . (string) ($r['error'] ?? ''));
+            }
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] Sua phieu HTsoft exception (sale ' . $sale_id . '): ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * SỬA dòng hàng của 1 đơn ĐÃ ĐẨY vào HTsoft: dựng lại lines từ local hiện tại ->
+     * updateRetail (thay dòng + tổng, giữ tồn đúng, không đụng phiếu thu). KHÔNG tạo mới.
+     * Bill Z: meta nằm ở phiếu cha (bhdcode_z/bhdid_z). Idempotent-an toàn: chỉ sửa.
+     */
+    public static function edit_order_lines(int $sale_ledger_id): array
+    {
+        global $wpdb;
+        if (!self::ready()) {
+            return ['ok' => false, 'error' => 'Chưa bật cổng HTsoft.'];
+        }
+        $sale_ledger_id = (int) $sale_ledger_id;
+        if ($sale_ledger_id <= 0) {
+            return ['ok' => false, 'error' => 'Thiếu mã đơn.'];
+        }
+        $lt = $wpdb->prefix . 'local_ledger';
+        $order = $wpdb->get_row($wpdb->prepare("SELECT * FROM `{$lt}` WHERE local_ledger_id=%d", $sale_ledger_id));
+        if (!$order) {
+            return ['ok' => false, 'error' => 'Không tìm thấy đơn.'];
+        }
+
+        // Mã + id phiếu HTsoft: phiếu chính lấy ở meta của chính đơn; bill Z lấy ở phiếu cha.
+        $meta = self::get_meta($sale_ledger_id);
+        $bhdcode = (string) ($meta['bhdcode'] ?? '');
+        $bhdid   = (string) ($meta['bhdid'] ?? '');
+        if ($bhdcode === '') {
+            $pid = (int) ($order->local_ledger_parent_id ?? 0);
+            if ($pid > 0) {
+                $pmeta = self::get_meta($pid);
+                $bhdcode = (string) ($pmeta['bhdcode_z'] ?? '');
+                $bhdid   = (string) ($pmeta['bhdid_z'] ?? '');
+            }
+        }
+        if ($bhdcode === '') {
+            return ['ok' => false, 'error' => 'Đơn chưa đẩy HTsoft — không có phiếu để sửa.'];
+        }
+
+        $branch = self::branch_context();
+        if ($branch['srid'] === '' || $branch['code_prefix'] === '') {
+            return ['ok' => false, 'error' => 'Site chưa gán chi nhánh HTsoft.'];
+        }
+        if ($branch['kho_code'] === '') {
+            return ['ok' => false, 'error' => 'Site chưa gán kho (tgs_site_code).'];
+        }
+
+        $export = self::export_ledger_of($sale_ledger_id);
+        if ($export <= 0) {
+            return ['ok' => false, 'error' => 'Không tìm thấy phiếu xuất của đơn.'];
+        }
+        $lines = self::build_lines($export);
+        if (empty($lines)) {
+            return ['ok' => false, 'error' => 'Đơn không có dòng hàng hợp lệ để sửa.'];
+        }
+
+        $cust = self::customer_of($order->local_ledger_person_id);
+        $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+        $payload = [
+            'khach'    => ['ma' => $cust['code'], 'ten' => $cust['name'], 'di_dong' => $cust['phone']],
+            'branch'   => $branch,
+            'lines'    => $lines,
+            'so_phieu' => $bhdcode, // BHDCODE cần sửa
+            'bhdid'    => $bhdid,   // đối chiếu id (rỗng -> updateRetail tự lookup theo BHDCODE)
+        ];
+        $r = $svc->updateRetail($payload, false);
+        if (empty($r['ok'])) {
+            return ['ok' => false, 'error' => (string) ($r['error'] ?? ''), 'so_phieu' => $bhdcode];
+        }
+
+        // Dấu vết đã sửa (không bắt buộc, chỉ để soi).
+        $meta['last_edit_at'] = current_time('mysql');
+        self::save_meta($sale_ledger_id, $meta);
+
+        return ['ok' => true, 'so_phieu' => $bhdcode, 'so_dong' => (int) ($r['so_dong'] ?? 0)];
     }
 
     /**
