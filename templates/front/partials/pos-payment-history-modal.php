@@ -34,8 +34,8 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
     style="z-index: 1200;">
     <button type="button" class="fixed inset-0 bg-black bg-opacity-50" onclick="tgsClosePaymentHistory()"
         aria-label="Đóng lịch sử thanh toán"></button>
-    <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-        <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+    <div class="relative bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+        <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between shrink-0">
             <div>
                 <h3 class="text-lg font-bold text-gray-900 mb-0">Lịch sử thanh toán</h3>
                 <p class="text-xs text-gray-500 mt-0.5" id="tgs-payment-history-code">—</p>
@@ -44,7 +44,7 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
                 class="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500 text-xl leading-none">✕</button>
         </div>
 
-        <div class="px-5 py-3 grid grid-cols-3 gap-2 border-b border-gray-100 bg-gray-50 text-center">
+        <div class="px-5 py-3 grid grid-cols-3 gap-2 border-b border-gray-100 bg-gray-50 text-center shrink-0">
             <div>
                 <div class="text-[11px] text-gray-500">Tiền hàng</div>
                 <div class="text-sm font-bold text-gray-900" id="tgs-payment-history-total">0đ</div>
@@ -59,7 +59,11 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
             </div>
         </div>
 
-        <div id="tgs-payment-history-body" class="flex-1 overflow-y-auto px-5 py-4 space-y-2"></div>
+        <!-- VÙNG CUỘN CHUNG: danh sách phiếu thu + ô thu thêm + bảng Đa HTTT + nút.
+             Trước đây ô thu thêm nằm ngoài vùng cuộn nên khi mở Đa HTTT (dài) thì nút
+             bị cắt, không kéo tới được. Gộp hết vào một vùng cuộn để luôn với tới. -->
+        <div class="flex-1 overflow-y-auto min-h-0">
+        <div id="tgs-payment-history-body" class="px-5 py-4 space-y-2"></div>
 
         <div id="tgs-payment-history-error"
             class="hidden mx-5 mb-2 px-4 py-2 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700"></div>
@@ -102,6 +106,7 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
                 Thu thêm của khách
             </button>
         </div>
+        </div><!-- /VÙNG CUỘN CHUNG -->
     </div>
 </div>
 
