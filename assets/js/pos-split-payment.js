@@ -164,6 +164,24 @@ window.posSplitPaymentMethods = {
     const rows = [];
     const scanning = String(this.qrPreviewTitle || "").trim();
 
+    // Đơn đổi-trả: khoản ĐỐI TRỪ (tiền mặt = tiền vừa hoàn) do server tự chèn vào
+    // phiếu thu. Hiện nó ở đây để tổng KHỚP tổng đơn — nếu không sẽ báo "LỆCH" sai
+    // vì cột này chỉ đang cộng phần khách trả thêm.
+    const hasExchange =
+      typeof this.hasPendingExchangeReturn === "function" &&
+      this.hasPendingExchangeReturn();
+    if (hasExchange) {
+      const refund = Math.max(0, Number(this.getPendingExchangeRefundTotal?.() || 0));
+      if (refund > 0) {
+        const code = this.pendingExchangeSaleCode?.() || "";
+        rows.push({
+          label: "Đối trừ phiếu hoàn" + (code ? " " + code : ""),
+          amount: refund,
+          isScanning: false,
+        });
+      }
+    }
+
     if (this.isSplitPayment) {
       (Array.isArray(this.splitPayments) ? this.splitPayments : []).forEach(
         (row) => {
@@ -183,8 +201,12 @@ window.posSplitPaymentMethods = {
       return rows;
     }
 
-    // Một hình thức: vẫn hiện một dòng cho hai luồng nhìn giống nhau.
-    const single = Math.max(0, Math.round(Number(this.getTotalWithTax() || 0)));
+    // Một hình thức: vẫn hiện một dòng cho hai luồng nhìn giống nhau. Đổi-trả thì
+    // dòng này CHỈ là phần khách trả thêm (tổng đơn − tiền hoàn), vì khoản đối trừ
+    // đã có dòng riêng ở trên — không dùng cả tổng đơn kẻo cộng đôi.
+    const single = hasExchange
+      ? Math.max(0, Number(this.getPendingExchangeDifference?.() || 0))
+      : Math.max(0, Math.round(Number(this.getTotalWithTax() || 0)));
     if (single > 0) {
       rows.push({
         label: this.getSplitMethodLabel(this.paymentMethod)
