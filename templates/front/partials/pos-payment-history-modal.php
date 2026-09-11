@@ -34,7 +34,8 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
     style="z-index: 1200;">
     <button type="button" class="fixed inset-0 bg-black bg-opacity-50" onclick="tgsClosePaymentHistory()"
         aria-label="Đóng lịch sử thanh toán"></button>
-    <div class="relative bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+    <div class="relative bg-white rounded-2xl w-full max-w-4xl flex flex-col overflow-hidden shadow-2xl"
+        style="max-height: 90vh;">
         <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between shrink-0">
             <div>
                 <h3 class="text-lg font-bold text-gray-900 mb-0">Lịch sử thanh toán</h3>
@@ -114,8 +115,9 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
 <div id="tgs-extra-payment-qr-modal" class="fixed inset-0 items-center justify-center p-4 hidden"
     style="z-index: 1300;">
     <div class="fixed inset-0 bg-black bg-opacity-60" aria-hidden="true"></div>
-    <div class="relative bg-white rounded-2xl w-full max-w-md max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
-        <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between gap-3">
+    <div class="relative bg-white rounded-2xl w-full max-w-md flex flex-col overflow-hidden shadow-2xl"
+        style="max-height: 92vh;">
+        <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between gap-3 shrink-0">
             <div>
                 <h3 class="text-lg font-bold text-gray-900 mb-0">Quét mã chuyển khoản</h3>
                 <p class="text-xs text-gray-500 mt-0.5" id="tgs-extra-payment-qr-order">—</p>
@@ -124,7 +126,7 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
                 class="w-9 h-9 rounded-full border border-gray-300 hover:bg-gray-100 text-gray-600 text-xl leading-none">×</button>
         </div>
 
-        <div class="overflow-y-auto px-5 py-4">
+        <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4">
             <div id="tgs-extra-payment-qr-loading"
                 class="h-72 rounded-xl bg-gray-50 border border-gray-200 flex flex-col items-center justify-center gap-3 text-sm text-gray-500">
                 <span class="w-8 h-8 rounded-full border-4 border-gray-200 border-t-indigo-600 animate-spin"></span>
@@ -154,7 +156,7 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
                 class="hidden mt-3 text-xs text-center text-gray-500">Mã QR có hiệu lực trong 5:00</p>
         </div>
 
-        <div class="px-5 py-4 border-t border-gray-200 grid grid-cols-2 gap-3">
+        <div class="px-5 py-4 border-t border-gray-200 grid grid-cols-2 gap-3 shrink-0">
             <button type="button" onclick="tgsCloseExtraPaymentQr()"
                 class="h-11 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50">Hủy</button>
             <button type="button" id="tgs-extra-payment-qr-regen" onclick="tgsRegenerateExtraPaymentQr()"
@@ -186,6 +188,28 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
 $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
     ? TGS_POS_Ajax_Receipt_Method::options()
     : [];
+
+// HÌNH THỨC THANH TOÁN ĐỒNG BỘ (show_pos=1) cho panel Đa HTTT thu-thêm — CÙNG NGUỒN
+// với phiếu bán (xem pos-layout-tailwind.php $tgs_htsoft_pms). Modal này là partial dùng
+// chung (trang Đơn hàng không có posTailwindConfig.htsoftPaymentMethods) nên tự nạp ở đây.
+$tgs_ph_htsoft_pms = [];
+if (isset($wpdb)) {
+    $__ph_pm_t = $wpdb->prefix . 'htsoft_hinhthuctt';
+    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $__ph_pm_t)) === $__ph_pm_t) {
+        foreach ((array) $wpdb->get_results(
+            "SELECT HTTTID, HTTTTEN, NHID FROM {$__ph_pm_t}
+              WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'Chuyển khoản', N'Đa HTTT')
+              ORDER BY SortOrder, HTTTTEN",
+            ARRAY_A
+        ) as $__ph_pm) {
+            $tgs_ph_htsoft_pms[] = [
+                'value' => 'httt_' . $__ph_pm['HTTTID'],
+                'label' => (string) $__ph_pm['HTTTTEN'],
+                'nhid'  => (string) ($__ph_pm['NHID'] ?? ''),
+            ];
+        }
+    }
+}
 ?>
 <script>
     /* Danh sách hình thức cho panel "Đa HTTT" — cùng nguồn với ô chọn ở trên. */
@@ -196,6 +220,8 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
             'receipt' => (string) ($o['receipt'] ?? ($o['key'] ?? '')),
         ];
     }, $tgs_receipt_method_options))); ?>;
+    /* HTTT đồng bộ (show_pos) cho panel Đa HTTT thu-thêm — khớp phiếu bán. */
+    window.tgsExtraHtsoftPaymentMethods = <?php echo wp_json_encode($tgs_ph_htsoft_pms); ?>;
 </script>
 <div id="tgs-receipt-method-modal" class="fixed inset-0 items-center justify-center p-4 hidden"
     style="z-index: 1400;">
@@ -210,14 +236,12 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
         <div class="px-5 py-4 space-y-3 overflow-y-auto" style="flex: 1 1 auto; min-height: 0;">
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Hình thức mới</label>
+                <!-- GỌN như phiếu bán: Tiền mặt / Chuyển khoản / Đa HTTT. Muốn đổi sang HTTT
+                     cụ thể (POS VTB CN…) hay tách nhiều loại thì vào "Đa HTTT". -->
                 <select id="tgs-receipt-method-select"
                     class="w-full border border-gray-300 rounded-lg text-sm px-3 py-2 h-10 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400">
-                    <?php foreach ($tgs_receipt_method_options as $tgs_option) : ?>
-                        <option value="<?php echo esc_attr($tgs_option['key']); ?>"
-                            data-receipt="<?php echo esc_attr($tgs_option['receipt'] ?? $tgs_option['key']); ?>">
-                            <?php echo esc_html($tgs_option['label']); ?>
-                        </option>
-                    <?php endforeach; ?>
+                    <option value="cash" data-receipt="cash">Tiền mặt</option>
+                    <option value="bank_transfer" data-receipt="bank_transfer">Chuyển khoản</option>
                     <option value="__multi__">Đa HTTT (chia nhỏ số tiền)</option>
                 </select>
             </div>
@@ -415,17 +439,39 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
      * tgs_pos_add_order_payment_multi (class-tgs-pos-ajax-order.php).
      * ══════════════════════════════════════════════════════════════════════ */
     var EXTRA_MULTI_KEY = '__multi__';
-    // Danh mục cho panel — khớp $allowed_methods ở add_order_payment_multi()
-    // (cash/card/bank_transfer + voucher). Không đưa cổng QR vào: luồng này
-    // không ra QR động.
-    var EXTRA_MULTI_METHODS = [
-        { key: 'cash', label: 'Tiền mặt' },
-        { key: 'card', label: 'Thẻ' },
-        { key: 'bank_transfer', label: 'Chuyển khoản' },
-        { key: 'voucher', label: 'Voucher' },
-        { key: 'voucher_20k', label: 'Voucher 20K - TGS Dokma' },
-        { key: 'voucher_37k', label: 'Voucher 37K - TGS Dokma' }
-    ];
+    /*
+     * Danh mục cho panel Đa HTTT thu-thêm = ĐÚNG NGUỒN với bảng chia ở phiếu bán:
+     * Tiền mặt + Chuyển khoản + các HÌNH THỨC ĐỒNG BỘ (show_pos) từ danh mục HTsoft
+     * (posTailwindConfig.htsoftPaymentMethods, key 'httt_<HTTTID>') + voucher. KHÔNG có Thẻ.
+     * Nhờ vậy hình thức khớp danh mục để đẩy chuẩn vào HTsoft. Xem getSplitBaseMethodOptions()
+     * ở pos-split-payment.js.
+     */
+    function getExtraMultiMethods() {
+        // Ưu tiên list tự nạp của modal (trang Đơn hàng không có posTailwindConfig);
+        // fallback về config phiếu bán nếu có.
+        var pms = Array.isArray(window.tgsExtraHtsoftPaymentMethods) && window.tgsExtraHtsoftPaymentMethods.length
+            ? window.tgsExtraHtsoftPaymentMethods
+            : ((window.posTailwindConfig && Array.isArray(window.posTailwindConfig.htsoftPaymentMethods))
+                ? window.posTailwindConfig.htsoftPaymentMethods : []);
+        var list = [
+            { key: 'cash', label: 'Tiền mặt' },
+            { key: 'bank_transfer', label: 'Chuyển khoản' }
+        ];
+        pms.forEach(function (pm) {
+            if (pm && pm.value) {
+                list.push({ key: String(pm.value), label: pm.label || String(pm.value) });
+            }
+        });
+        list.push({ key: 'voucher', label: 'Voucher' });
+        list.push({ key: 'voucher_20k', label: 'Voucher 20K - TGS Dokma' });
+        list.push({ key: 'voucher_37k', label: 'Voucher 37K - TGS Dokma' });
+        var seen = {};
+        return list.filter(function (m) {
+            if (seen[m.key]) { return false; }
+            seen[m.key] = true;
+            return true;
+        });
+    }
     var extraMultiRows = []; // [{ key, label, active, amount }]
 
     function extraMultiTotal() {
@@ -437,7 +483,7 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
 
     function buildExtraMultiRows() {
         var total = extraMultiTotal();
-        extraMultiRows = EXTRA_MULTI_METHODS.map(function (m) {
+        extraMultiRows = getExtraMultiMethods().map(function (m) {
             return {
                 key: m.key,
                 label: m.label,
@@ -606,7 +652,7 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
             fd.append('order_id', String(currentPayload.order_id));
             fd.append('lines', JSON.stringify(
                 extraMultiRows.filter(function (r) { return r.active; })
-                    .map(function (r) { return { method: r.key, amount: Math.round(Number(r.amount) || 0) }; })
+                    .map(function (r) { return { method: r.key, amount: Math.round(Number(r.amount) || 0), label: r.label }; })
             ));
             if (paymentRequest) {
                 fd.append('payment_request_id', String(paymentRequest.payment_id));
@@ -1053,7 +1099,8 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
     var multiRows = []; // [{ key, label, active, amount }]
 
     function multiOptions() {
-        return Array.isArray(window.tgsReceiptMethodOptions) ? window.tgsReceiptMethodOptions : [];
+        // Dùng CHUNG danh mục đồng bộ với panel thu-thêm & phiếu bán (bỏ Thẻ).
+        return getExtraMultiMethods();
     }
 
     function isBalanceRow(key) {
@@ -1313,7 +1360,7 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
                 fd.append('action', 'tgs_pos_split_receipt_method');
                 fd.append('lines', JSON.stringify(
                     multiRows.filter(function (r) { return r.active; })
-                        .map(function (r) { return { method: r.key, amount: Math.round(Number(r.amount) || 0) }; })
+                        .map(function (r) { return { method: r.key, amount: Math.round(Number(r.amount) || 0), label: r.label }; })
                 ));
             } else {
                 fd.append('action', 'tgs_pos_update_receipt_method');

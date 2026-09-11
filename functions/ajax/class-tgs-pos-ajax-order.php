@@ -5935,11 +5935,8 @@ class TGS_POS_Ajax_Order
         ];
 
         if ($qr_payment) {
-            if (!empty($qr_gateway_info['bank_name'])) {
-                $receipt_meta['payment_method_label'] = self::format_payment_gateway_label(
-                    'Quét mã ' . $qr_gateway_info['bank_name']
-                );
-            }
+            // Nhãn hiển thị GIỮ "Chuyển khoản" cho thống nhất (không đổi thành "Quét mã <ngân hàng>").
+            // Thông tin ngân hàng vẫn lưu ở bank_id/bank_name bên dưới để in QR/bill.
             $receipt_meta['payment_request_id'] = $payment_request_id;
             $receipt_meta['payment_request_key'] = $request_key;
             $receipt_meta['transfer_content'] = sanitize_text_field($qr_gateway_info['content'] ?? '');
@@ -6091,10 +6088,14 @@ class TGS_POS_Ajax_Order
         $sum = 0;
         $transfer_amount = 0;
         foreach ($lines_raw as $line) {
-            $m = strtolower(trim(sanitize_text_field((string) ($line['method'] ?? ''))));
+            $raw = trim(sanitize_text_field((string) ($line['method'] ?? '')));
+            // Hình thức đồng bộ từ danh mục HTsoft: 'httt_<HTTTID>' (giữ nguyên hoa/thường của GUID).
+            $is_httt = stripos($raw, 'httt_') === 0;
+            $m = $is_httt ? $raw : strtolower($raw);
             $amt = (int) round((float) ($line['amount'] ?? 0));
+            $lbl = sanitize_text_field((string) ($line['label'] ?? ''));
 
-            if ($m === '' || !in_array($m, $allowed_methods, true)) {
+            if ($m === '' || (!in_array($m, $allowed_methods, true) && !$is_httt)) {
                 wp_send_json_error(['message' => 'Hình thức "' . $m . '" không hợp lệ cho Đa HTTT.']);
             }
             if (isset($seen[$m])) {
@@ -6122,7 +6123,7 @@ class TGS_POS_Ajax_Order
 
             $seen[$m] = true;
             $sum += $amt;
-            $lines[] = ['method' => $m, 'amount' => $amt];
+            $lines[] = ['method' => $m, 'amount' => $amt, 'label' => $lbl];
         }
 
         $ledger_table = $wpdb->prefix . 'local_ledger';
@@ -6228,12 +6229,13 @@ class TGS_POS_Ajax_Order
             $amount = $line['amount'];
             $is_transfer = ($method === 'bank_transfer');
 
+            $line_label = (string) ($line['label'] ?? '');
             $receipt_meta = [
                 'receipt_method' => class_exists('TGS_POS_Payment_Method')
                     ? TGS_POS_Payment_Method::receipt_code($method)
                     : $method,
                 'receipt_method_source' => $method,
-                'payment_method_label' => self::get_payment_method_label($method),
+                'payment_method_label' => $line_label !== '' ? $line_label : self::get_payment_method_label($method),
                 'sale_code' => $current['sale_code'],
                 'is_extra_payment' => 1,
                 'created_via' => 'pos_extra_payment_multi',
@@ -6241,11 +6243,7 @@ class TGS_POS_Ajax_Order
             ];
 
             if ($is_transfer && $qr_payment) {
-                if (!empty($qr_gateway_info['bank_name'])) {
-                    $receipt_meta['payment_method_label'] = self::format_payment_gateway_label(
-                        'Quét mã ' . $qr_gateway_info['bank_name']
-                    );
-                }
+                // Nhãn GIỮ "Chuyển khoản" cho thống nhất (không đổi thành "Quét mã <ngân hàng>").
                 $receipt_meta['payment_request_id'] = $payment_request_id;
                 $receipt_meta['payment_request_key'] = $request_key;
                 $receipt_meta['transfer_content'] = sanitize_text_field($qr_gateway_info['content'] ?? '');
@@ -6335,11 +6333,12 @@ class TGS_POS_Ajax_Order
         if (class_exists('TGS_POS_HTsoft_Invoice_Push') && TGS_POS_HTsoft_Invoice_Push::ready()) {
             $extra = [];
             foreach ($lines as $i => $line) {
+                $lbl = (string) ($line['label'] ?? '');
                 $extra[] = [
                     'local_receipt_id' => (int) ($new_receipt_ids[$i] ?? 0),
                     'method'           => (string) $line['method'],
                     'amount'           => $line['amount'],
-                    'label'            => self::get_payment_method_label((string) $line['method']),
+                    'label'            => $lbl !== '' ? $lbl : self::get_payment_method_label((string) $line['method']),
                 ];
             }
             $hs = TGS_POS_HTsoft_Invoice_Push::push_extra_receipts($order_id, $extra);

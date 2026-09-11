@@ -154,6 +154,12 @@ class TGS_POS_Ajax_Receipt_Method
     /** Khoá có được phép chọn không — chỉ nhận đúng những khoá đã in ra ô chọn */
     private static function is_allowed($method)
     {
+        // Base LUÔN hợp lệ: dropdown/panel rút gọn dùng 'bank_transfer' làm Chuyển khoản
+        // chung, nhưng options() thay slot này bằng cổng QR khi shop có cổng -> phải chấp
+        // nhận thẳng, kẻo báo "bank_transfer không hợp lệ".
+        if ($method === 'cash' || $method === 'bank_transfer') {
+            return true;
+        }
         foreach (self::options() as $option) {
             if ($option['key'] === $method) {
                 return true;
@@ -171,8 +177,24 @@ class TGS_POS_Ajax_Receipt_Method
      *
      * @return array{meta: array, label: string, stored: string, group: string}
      */
-    private static function apply_method_to_meta(array $meta, $method)
+    private static function apply_method_to_meta(array $meta, $method, $override_label = '')
     {
+        // Hình thức đồng bộ từ danh mục HTsoft ('httt_<HTTTID>'): local coi như 'Chuyển khoản'
+        // (nhóm transfer cho quỹ/báo cáo), giữ nhãn HTTT thật + khoá chi tiết để đẩy đúng HTsoft.
+        if (stripos((string) $method, 'httt_') === 0) {
+            $label = $override_label !== '' ? $override_label : 'Chuyển khoản';
+            $meta['receipt_method'] = 'bank_transfer';
+            $meta['receipt_method_source'] = $method;
+            $meta['payment_method_label'] = $label;
+            if (isset($meta['payment_method'])) {
+                $meta['payment_method'] = 'bank_transfer';
+            }
+            foreach (['bank_id', 'bank_name', 'bank_account_number', 'bank_account_name', 'transfer_content'] as $bank_key) {
+                unset($meta[$bank_key]);
+            }
+            return ['meta' => $meta, 'label' => $label, 'stored' => 'bank_transfer', 'group' => 'transfer'];
+        }
+
         $gateway_prefix = class_exists('TGS_POS_Payment_Method') ? TGS_POS_Payment_Method::GATEWAY_PREFIX : 'ttck_up_';
         $is_gateway = strpos($method, $gateway_prefix) === 0;
         $gateway = ($is_gateway && class_exists('TTCK_API')) ? TTCK_API::get_bank($method) : null;
@@ -257,7 +279,7 @@ class TGS_POS_Ajax_Receipt_Method
 
         $receipt = $wpdb->get_row($wpdb->prepare(
             "SELECT r.local_ledger_id, r.local_ledger_code, r.local_ledger_parent_id,
-                    r.local_ledger_meta_id, m.local_ledger_meta_value
+                    r.local_ledger_total_amount, r.local_ledger_meta_id, m.local_ledger_meta_value
              FROM {$ledger_table} r
              LEFT JOIN {$meta_table} m ON m.local_ledger_meta_id = r.local_ledger_meta_id
              WHERE r.local_ledger_id = %d
@@ -387,14 +409,38 @@ class TGS_POS_Ajax_Receipt_Method
             ]);
         }
 
-        wp_send_json_success([
+        // Đẩy đổi hình thức vào HTsoft: THAY phiếu thu (xóa BANPTT cũ + tạo mới), giữ số tiền.
+        // Lỗi -> cảnh báo, KHÔNG chặn (đã lưu local). Phiếu/đơn chưa đẩy -> bỏ qua.
+        $htsoft_warning = '';
+        $order_id = intval($receipt['local_ledger_parent_id'] ?? 0);
+        if ($order_id > 0 && class_exists('TGS_POS_HTsoft_Invoice_Push') && TGS_POS_HTsoft_Invoice_Push::ready()) {
+            $hs = TGS_POS_HTsoft_Invoice_Push::push_receipt_replace(
+                $order_id,
+                [(string) $receipt['local_ledger_code']],
+                [[
+                    'local_receipt_id' => $receipt_id,
+                    'method'           => $method,
+                    'amount'           => (float) ($receipt['local_ledger_total_amount'] ?? 0),
+                    'label'            => $label,
+                ]]
+            );
+            if (is_array($hs) && empty($hs['ok'])) {
+                $htsoft_warning = (string) ($hs['error'] ?? 'Đẩy đổi hình thức vào HTsoft chưa xong.');
+            }
+        }
+
+        $resp = [
             'message' => 'Đã đổi hình thức phiếu thu ' . (string) $receipt['local_ledger_code']
                 . ' sang ' . $label . '.',
             'receipt_id' => $receipt_id,
-            'order_id' => intval($receipt['local_ledger_parent_id'] ?? 0),
+            'order_id' => $order_id,
             'method' => $method,
             'method_label' => $label,
-        ]);
+        ];
+        if ($htsoft_warning !== '') {
+            $resp['htsoft_warning'] = $htsoft_warning;
+        }
+        wp_send_json_success($resp);
     }
 
     /**
@@ -431,10 +477,13 @@ class TGS_POS_Ajax_Receipt_Method
         $seen = [];
         $sum = 0;
         foreach ($lines_raw as $line) {
-            $m = strtolower(trim(sanitize_text_field((string) ($line['method'] ?? ''))));
+            $raw = trim(sanitize_text_field((string) ($line['method'] ?? '')));
+            $is_httt = stripos($raw, 'httt_') === 0; // hình thức đồng bộ danh mục HTsoft
+            $m = $is_httt ? $raw : strtolower($raw);
             $amount = (int) round((float) ($line['amount'] ?? 0));
+            $lbl = sanitize_text_field((string) ($line['label'] ?? ''));
 
-            if ($m === '' || $m === self::MULTI_KEY || !self::is_allowed($m)) {
+            if ($m === '' || $m === self::MULTI_KEY || (!self::is_allowed($m) && !$is_httt)) {
                 wp_send_json_error(['message' => 'Hình thức "' . $m . '" không hợp lệ.']);
             }
             if (isset($seen[$m])) {
@@ -450,7 +499,7 @@ class TGS_POS_Ajax_Receipt_Method
 
             $seen[$m] = true;
             $sum += $amount;
-            $lines[] = ['method' => $m, 'amount' => $amount];
+            $lines[] = ['method' => $m, 'amount' => $amount, 'label' => $lbl];
         }
 
         $ledger_table = $wpdb->prefix . 'local_ledger';
@@ -522,7 +571,7 @@ class TGS_POS_Ajax_Receipt_Method
 
         // ── Dòng 1: sửa thẳng phiếu thu gốc ──
         $first = $lines[0];
-        $applied = self::apply_method_to_meta($base_meta, $first['method']);
+        $applied = self::apply_method_to_meta($base_meta, $first['method'], (string) ($first['label'] ?? ''));
         $first_meta = $applied['meta'];
         $first_label = $applied['label'];
 
@@ -582,7 +631,7 @@ class TGS_POS_Ajax_Receipt_Method
             if (!empty($base_meta['is_extra_payment'])) {
                 $line_meta['is_extra_payment'] = 1;
             }
-            $line_applied = self::apply_method_to_meta($line_meta, $line['method']);
+            $line_applied = self::apply_method_to_meta($line_meta, $line['method'], (string) ($line['label'] ?? ''));
             $line_meta = $line_applied['meta'];
             $line_meta['method_edit_log'] = [
                 $log_entry($old_source, $old_label, $line['method'], $line_applied['label']),
@@ -695,12 +744,43 @@ class TGS_POS_Ajax_Receipt_Method
             ]);
         }
 
-        wp_send_json_success([
+        // Đẩy TÁCH vào HTsoft: thay 1 BANPTT gốc bằng N BANPTT (giữ tổng). Lỗi -> cảnh báo, không chặn.
+        $htsoft_warning = '';
+        if ($order_id > 0 && class_exists('TGS_POS_HTsoft_Invoice_Push') && TGS_POS_HTsoft_Invoice_Push::ready()) {
+            $new_receipts = [[
+                'local_receipt_id' => $receipt_id, // phiếu gốc (giữ dòng 1)
+                'method'           => $lines[0]['method'],
+                'amount'           => $lines[0]['amount'],
+                'label'            => (string) ($lines[0]['label'] ?? ''),
+            ]];
+            for ($i = 1; $i < count($lines); $i++) {
+                $new_receipts[] = [
+                    'local_receipt_id' => (int) ($new_receipt_ids[$i - 1] ?? 0),
+                    'method'           => $lines[$i]['method'],
+                    'amount'           => $lines[$i]['amount'],
+                    'label'            => (string) ($lines[$i]['label'] ?? ''),
+                ];
+            }
+            $hs = TGS_POS_HTsoft_Invoice_Push::push_receipt_replace(
+                $order_id,
+                [(string) $receipt['local_ledger_code']],
+                $new_receipts
+            );
+            if (is_array($hs) && empty($hs['ok'])) {
+                $htsoft_warning = (string) ($hs['error'] ?? 'Đẩy tách hình thức vào HTsoft chưa xong.');
+            }
+        }
+
+        $resp = [
             'message' => 'Đã tách phiếu thu ' . (string) $receipt['local_ledger_code'] . ' thành ' . count($lines) . ' hình thức.',
             'receipt_id' => $receipt_id,
             'order_id' => $order_id,
             'new_receipt_ids' => $new_receipt_ids,
-        ]);
+        ];
+        if ($htsoft_warning !== '') {
+            $resp['htsoft_warning'] = $htsoft_warning;
+        }
+        wp_send_json_success($resp);
     }
 }
 
