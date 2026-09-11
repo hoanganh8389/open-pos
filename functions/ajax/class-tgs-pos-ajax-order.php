@@ -6365,6 +6365,24 @@ class TGS_POS_Ajax_Order
         $export_reason = class_exists('TGS_POS_Export_Reason')
             ? TGS_POS_Export_Reason::read_from_meta($row['local_ledger_advance_meta'] ?? '')
             : '';
+        // Bill Z (phiếu con tách KM) không mang nguồn bán / lý do riêng — THỪA HƯỞNG từ
+        // phiếu cha, giống HTsoft copy BDCODE sang bill Z. Fallback đọc meta phiếu cha.
+        $parent_id = intval($row['local_ledger_parent_id'] ?? 0);
+        if ($parent_id > 0 && ($sale_source === '' || $export_reason === '')) {
+            global $wpdb;
+            $padv = $wpdb->get_var($wpdb->prepare(
+                "SELECT local_ledger_advance_meta FROM {$wpdb->prefix}local_ledger WHERE local_ledger_id = %d",
+                $parent_id
+            ));
+            if ($padv) {
+                if ($sale_source === '' && class_exists('TGS_POS_Sale_Source')) {
+                    $sale_source = TGS_POS_Sale_Source::read_from_meta($padv);
+                }
+                if ($export_reason === '' && class_exists('TGS_POS_Export_Reason')) {
+                    $export_reason = TGS_POS_Export_Reason::read_from_meta($padv);
+                }
+            }
+        }
         $payment_method = 'cash';
         $payment_method_label = self::get_payment_method_label($payment_method);
         $payment_receipts = [];

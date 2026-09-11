@@ -639,6 +639,145 @@ class TGS_POS_HTsoft_Invoice_Push
         return ['ok' => true, 'so_phieu' => $bhdcode, 'so_dong' => (int) ($r['so_dong'] ?? 0)];
     }
 
+    /* ------------------------------------------------------- chuyển bill Z (POS) */
+
+    /**
+     * POS chuyển 1 dòng (0đ) sang bill Z ở màn review (sau khi đã đẩy) -> đồng bộ HTsoft:
+     *   - Phiếu CHÍNH: bớt dòng đó -> edit_order_lines (tổng không đổi vì dòng 0đ).
+     *   - Bill Z: đã có trên HTsoft -> edit_order_lines(phiếu Z); CHƯA có -> tạo mới (mã chính+'Z').
+     * Lỗi -> trả ok=false (frontend chỉ cảnh báo, KHÔNG chặn: dòng đã chuyển local rồi).
+     */
+    public static function sync_bill_z_after_move(int $main_sale_ledger_id, int $promo_child_id): array
+    {
+        if (!self::ready()) {
+            return ['ok' => false, 'error' => 'Chưa bật cổng HTsoft.'];
+        }
+        $main_sale_ledger_id = (int) $main_sale_ledger_id;
+        $promo_child_id = (int) $promo_child_id;
+        if ($main_sale_ledger_id <= 0) {
+            return ['ok' => false, 'error' => 'Thiếu mã đơn.'];
+        }
+
+        // Đơn chưa đẩy HTsoft thì thôi (chưa có phiếu để sửa) — không phải lỗi.
+        $meta = self::get_meta($main_sale_ledger_id);
+        if (empty($meta['bhdcode'])) {
+            return ['ok' => true, 'skipped' => 'Đơn chưa đẩy HTsoft.'];
+        }
+
+        // 1) Sửa phiếu chính (bớt dòng vừa chuyển).
+        $rMain = self::edit_order_lines($main_sale_ledger_id);
+        if (empty($rMain['ok'])) {
+            return ['ok' => false, 'error' => 'Sửa phiếu chính lỗi: ' . (string) ($rMain['error'] ?? '')];
+        }
+
+        // 2) Bill Z: có mã Z -> sửa; chưa có -> tạo.
+        if (!empty($meta['bhdcode_z'])) {
+            if ($promo_child_id > 0) {
+                $rz = self::edit_order_lines($promo_child_id);
+                if (empty($rz['ok'])) {
+                    return ['ok' => false, 'error' => 'Sửa bill Z lỗi: ' . (string) ($rz['error'] ?? '')];
+                }
+            }
+            return ['ok' => true, 'bhdcode' => (string) $meta['bhdcode'], 'bhdcode_z' => (string) $meta['bhdcode_z']];
+        }
+
+        $rz = self::create_z_invoice($main_sale_ledger_id, $promo_child_id);
+        if (empty($rz['ok'])) {
+            return ['ok' => false, 'error' => 'Tạo bill Z lỗi: ' . (string) ($rz['error'] ?? '')];
+        }
+        return ['ok' => true, 'bhdcode' => (string) $meta['bhdcode'], 'bhdcode_z' => (string) ($rz['bhdcode_z'] ?? '')];
+    }
+
+    /**
+     * Tạo phiếu Z trên HTsoft (mã chính + 'Z') từ các dòng của bill Z local. Lưu
+     * bhdcode_z/bhdid_z vào meta phiếu CHÍNH + reconcile mã local. Idempotent: đã có -> bỏ qua.
+     */
+    public static function create_z_invoice(int $main_sale_ledger_id, int $promo_child_id): array
+    {
+        global $wpdb;
+        $meta = self::get_meta($main_sale_ledger_id);
+        $main_code = (string) ($meta['bhdcode'] ?? '');
+        if ($main_code === '') {
+            return ['ok' => false, 'error' => 'Phiếu chính chưa đẩy HTsoft.'];
+        }
+        if (!empty($meta['bhdcode_z'])) {
+            return ['ok' => true, 'bhdcode_z' => (string) $meta['bhdcode_z'], 'already' => true];
+        }
+
+        $branch = self::branch_context();
+        if ($branch['srid'] === '' || $branch['code_prefix'] === '' || $branch['kho_code'] === '') {
+            return ['ok' => false, 'error' => 'Site chưa gán đủ chi nhánh/kho HTsoft.'];
+        }
+
+        $lt = $wpdb->prefix . 'local_ledger';
+        $order = $wpdb->get_row($wpdb->prepare("SELECT * FROM `{$lt}` WHERE local_ledger_id=%d", $main_sale_ledger_id));
+        if (!$order) {
+            return ['ok' => false, 'error' => 'Không tìm thấy đơn.'];
+        }
+
+        // Bill Z child: dùng id truyền vào, hoặc tự tìm.
+        $promo_child_id = (int) $promo_child_id;
+        if ($promo_child_id <= 0) {
+            $promo_child_id = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT local_ledger_id FROM `{$lt}`
+                  WHERE local_ledger_parent_id=%d AND local_ledger_type=%d
+                    AND (is_deleted=0 OR is_deleted IS NULL) ORDER BY local_ledger_id LIMIT 1",
+                $main_sale_ledger_id,
+                self::type_sale_order()
+            ));
+        }
+        if ($promo_child_id <= 0) {
+            return ['ok' => true, 'skipped' => 'Đơn chưa có bill Z.'];
+        }
+        $export = self::export_ledger_of($promo_child_id);
+        $lines = $export > 0 ? self::build_lines($export) : [];
+        if (empty($lines)) {
+            return ['ok' => true, 'skipped' => 'Bill Z chưa có dòng hợp lệ.'];
+        }
+
+        $cust = self::customer_of($order->local_ledger_person_id);
+        $adv = (string) ($order->local_ledger_advance_meta ?? '');
+        $ldx_code = class_exists('TGS_POS_Export_Reason') ? (string) TGS_POS_Export_Reason::read_from_meta($adv) : '';
+        $kenh_ban = class_exists('TGS_POS_Sale_Source') ? (string) TGS_POS_Sale_Source::read_from_meta($adv) : '';
+        $ngay_hd = (string) ($order->created_at ?? '') ?: current_time('mysql');
+        $hour = (int) date('G', strtotime($ngay_hd) ?: time());
+        $ca_ten = $hour < 12 ? 'Ca sáng' : 'Ca chiều';
+
+        $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+        $payloadZ = [
+            'khach'    => ['ma' => $cust['code'], 'ten' => $cust['name'], 'di_dong' => $cust['phone']],
+            'nvid'     => $branch['nvid'],
+            'branch'   => $branch,
+            'ldx_code' => $ldx_code,
+            'ca_ten'   => $ca_ten,
+            'kenh_ban' => $kenh_ban,
+            'ngay_hd'  => $ngay_hd,
+            'ghi_chu'  => mb_substr((string) $order->local_ledger_note, 0, 100),
+            'lines'    => $lines,
+            'so_phieu' => $main_code, // phụ = mã chính + 'Z' (connector tự nối)
+        ];
+        $r = $svc->createRetail($payloadZ, false, true); // isSub = true (không phiếu thu)
+        if (empty($r['ok'])) {
+            return ['ok' => false, 'error' => (string) ($r['error'] ?? '')];
+        }
+
+        // Lưu mã Z HTsoft trả về vào meta phiếu CHÍNH + reconcile mã local Z.
+        $meta['bhdcode_z'] = (string) $r['so_phieu'];
+        $meta['bhdid_z']   = (string) ($r['bhdid'] ?? '');
+        self::save_meta($main_sale_ledger_id, $meta);
+        try {
+            self::reconcile_local_codes(
+                $main_sale_ledger_id,
+                $main_code,
+                (string) $meta['bhdcode_z'],
+                is_array($meta['receipts'] ?? null) ? $meta['receipts'] : []
+            );
+        } catch (\Throwable $e) {
+            // mã local Z lệch chỉ là cosmetic — không làm hỏng việc tạo Z.
+        }
+        return ['ok' => true, 'bhdcode_z' => (string) $meta['bhdcode_z']];
+    }
+
     /**
      * Ghi mã CHUẨN của HTsoft vào local (HTsoft là gốc), CẢ mã LẪN tiêu đề:
      *   - Phiếu bán chính  : local_ledger_code = mã hóa đơn (BHDCODE) HTsoft trả về.

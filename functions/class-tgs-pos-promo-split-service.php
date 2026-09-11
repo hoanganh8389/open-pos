@@ -354,6 +354,11 @@ class TGS_POS_Promo_Split_Service
                 : wp_json_encode(['pos']),
             'local_ledger_meta_id' => $meta_id > 0 ? $meta_id : null,
             'local_ledger_status' => self::sale_status_completed(),
+            // ĐÃ DUYỆT: bill Z phải approved=1 + có approver_id như phiếu bán thường,
+            // nếu không sẽ bị loại khỏi báo cáo VAT (bctk lọc approver_status=APPROVED).
+            // Xem TGS_POS_Order_Handler::auto_approve_pos_order (auto-split cũng set vậy).
+            'local_ledger_approver_status' => 1,
+            'local_ledger_approver_id' => $user_id > 0 ? $user_id : intval($main['user_id']),
             'user_id' => $user_id > 0 ? $user_id : intval($main['user_id']),
             'is_deleted' => 0,
             'created_at' => $now,
@@ -378,6 +383,8 @@ class TGS_POS_Promo_Split_Service
             'local_ledger_parent_id' => $promo_id,
             'local_ledger_source' => $main['source'],
             'local_ledger_status' => self::sale_status_completed(),
+            'local_ledger_approver_status' => 1, // ĐÃ DUYỆT (như phiếu xuất auto-split)
+            'local_ledger_approver_id' => $user_id > 0 ? $user_id : intval($main['user_id']),
             'user_id' => $user_id,
             'is_deleted' => 0,
             'created_at' => $now,
