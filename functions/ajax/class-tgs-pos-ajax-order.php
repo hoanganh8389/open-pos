@@ -6012,7 +6012,22 @@ class TGS_POS_Ajax_Order
 
         self::invalidate_dashboard_cache();
 
-        wp_send_json_success([
+        // Đẩy phiếu thu THU THÊM vào hóa đơn HTsoft đã có (nếu đơn đã đẩy). Lỗi -> cảnh báo,
+        // KHÔNG chặn (phiếu thu local đã lưu).
+        $htsoft_warning = '';
+        if (class_exists('TGS_POS_HTsoft_Invoice_Push') && TGS_POS_HTsoft_Invoice_Push::ready()) {
+            $hs = TGS_POS_HTsoft_Invoice_Push::push_extra_receipts($order_id, [[
+                'local_receipt_id' => $receipt_id,
+                'method'           => $method,
+                'amount'           => $amount,
+                'label'            => (string) ($receipt_meta['payment_method_label'] ?? ''),
+            ]]);
+            if (is_array($hs) && empty($hs['ok'])) {
+                $htsoft_warning = (string) ($hs['error'] ?? 'Đẩy phiếu thu vào HTsoft chưa xong.');
+            }
+        }
+
+        $resp = [
             'message' => sprintf(
                 'Đã thu thêm %sđ cho đơn %s.',
                 number_format($amount, 0, ',', '.'),
@@ -6020,7 +6035,11 @@ class TGS_POS_Ajax_Order
             ),
             'receipt_id' => $receipt_id,
             'payments' => self::collect_order_payments($order_id),
-        ]);
+        ];
+        if ($htsoft_warning !== '') {
+            $resp['htsoft_warning'] = $htsoft_warning;
+        }
+        wp_send_json_success($resp);
     }
 
     /**
@@ -6310,7 +6329,26 @@ class TGS_POS_Ajax_Order
 
         self::invalidate_dashboard_cache();
 
-        wp_send_json_success([
+        // Đẩy các phiếu thu THU THÊM (Đa HTTT) vào hóa đơn HTsoft đã có. $new_receipt_ids
+        // cùng thứ tự với $lines. Lỗi -> cảnh báo, KHÔNG chặn.
+        $htsoft_warning = '';
+        if (class_exists('TGS_POS_HTsoft_Invoice_Push') && TGS_POS_HTsoft_Invoice_Push::ready()) {
+            $extra = [];
+            foreach ($lines as $i => $line) {
+                $extra[] = [
+                    'local_receipt_id' => (int) ($new_receipt_ids[$i] ?? 0),
+                    'method'           => (string) $line['method'],
+                    'amount'           => $line['amount'],
+                    'label'            => self::get_payment_method_label((string) $line['method']),
+                ];
+            }
+            $hs = TGS_POS_HTsoft_Invoice_Push::push_extra_receipts($order_id, $extra);
+            if (is_array($hs) && empty($hs['ok'])) {
+                $htsoft_warning = (string) ($hs['error'] ?? 'Đẩy phiếu thu vào HTsoft chưa xong.');
+            }
+        }
+
+        $resp = [
             'message' => sprintf(
                 'Đã thu thêm %sđ cho đơn %s bằng %d hình thức.',
                 number_format($sum, 0, ',', '.'),
@@ -6319,7 +6357,11 @@ class TGS_POS_Ajax_Order
             ),
             'new_receipt_ids' => $new_receipt_ids,
             'payments' => self::collect_order_payments($order_id),
-        ]);
+        ];
+        if ($htsoft_warning !== '') {
+            $resp['htsoft_warning'] = $htsoft_warning;
+        }
+        wp_send_json_success($resp);
     }
 
     /**

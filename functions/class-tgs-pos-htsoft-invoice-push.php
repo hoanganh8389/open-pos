@@ -781,6 +781,114 @@ class TGS_POS_HTsoft_Invoice_Push
         return ['ok' => true, 'bhdcode_z' => (string) $meta['bhdcode_z']];
     }
 
+    /* ---------------------------------------------------- thu thêm tiền khách */
+
+    /**
+     * Đẩy phiếu thu THU THÊM (đơn còn nợ) vào hóa đơn HTsoft đã có: BANPTT + BANCTPTT,
+     * mã BPTTCODE HTsoft cấp. $new_receipts = [{local_receipt_id, method, amount, label}].
+     * Đơn chưa đẩy HTsoft -> bỏ qua (không lỗi). Lỗi -> trả ok=false (frontend cảnh báo, không chặn).
+     */
+    public static function push_extra_receipts(int $order_id, array $new_receipts): array
+    {
+        global $wpdb;
+        if (!self::ready()) {
+            return ['ok' => false, 'error' => 'Chưa bật cổng HTsoft.'];
+        }
+        $order_id = (int) $order_id;
+        if ($order_id <= 0 || empty($new_receipts)) {
+            return ['ok' => true, 'skipped' => true];
+        }
+        $meta = self::get_meta($order_id);
+        $bhdcode = (string) ($meta['bhdcode'] ?? '');
+        if ($bhdcode === '') {
+            return ['ok' => true, 'skipped' => 'Đơn chưa đẩy HTsoft.'];
+        }
+        $branch = self::branch_context();
+        if ($branch['srid'] === '' || $branch['code_prefix'] === '') {
+            return ['ok' => false, 'error' => 'Site chưa gán chi nhánh HTsoft.'];
+        }
+
+        $bank      = self::default_bank_nhid();
+        $httt_cash = self::httt_by_name('Tiền mặt');
+        $httt_bank = self::httt_by_name('Chuyển khoản');
+
+        $mapped = [];
+        $ids = [];
+        foreach ($new_receipts as $nr) {
+            $amt = round((float) ($nr['amount'] ?? 0));
+            if ($amt <= 0) {
+                continue;
+            }
+            $raw    = trim((string) ($nr['method'] ?? ''));
+            $method = strtolower($raw);
+            $label  = (string) ($nr['label'] ?? '');
+            $rid    = (int) ($nr['local_receipt_id'] ?? 0);
+
+            // Hình thức đồng bộ (Đa HTTT): 'httt_<HTTTID>' -> dùng đúng HTTT đó.
+            if (stripos($raw, 'httt_') === 0) {
+                $h = self::httt_by_id(substr($raw, 5));
+                if (!empty($h['id'])) {
+                    $mapped[] = [
+                        'htttid' => $h['id'], 'htttten' => $h['ten'] !== '' ? $h['ten'] : $label,
+                        'nhid' => $h['nhid'] !== '' ? $h['nhid'] : $bank, 'paid_by_cash' => 0,
+                        'amount' => $amt, 'ghi_chu' => 'Thu thêm',
+                    ];
+                    $ids[] = $rid;
+                    continue;
+                }
+            }
+
+            // cash -> Tiền mặt; còn lại (bank_transfer / cổng QR / …) -> Chuyển khoản.
+            $is_cash = $method === 'cash' || mb_stripos($label, 'tiền mặt') !== false;
+            $httt = $is_cash ? $httt_cash : $httt_bank;
+            $mapped[] = [
+                'htttid' => $httt['id'] ?? '', 'htttten' => $httt['ten'] ?? ($is_cash ? 'Tiền mặt' : 'Chuyển khoản'),
+                'nhid' => $is_cash ? null : $bank, 'paid_by_cash' => $is_cash ? 1 : 0,
+                'amount' => $amt, 'ghi_chu' => 'Thu thêm',
+            ];
+            $ids[] = $rid;
+        }
+        if (empty($mapped)) {
+            return ['ok' => true, 'skipped' => true];
+        }
+
+        $hour = (int) date('G');
+        $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+        $payload = [
+            'branch'   => $branch,
+            'nvid'     => $branch['nvid'],
+            'so_phieu' => $bhdcode,
+            'ca_ten'   => $hour < 12 ? 'Ca sáng' : 'Ca chiều',
+            'receipts' => $mapped,
+        ];
+        $r = $svc->addReceipts($payload, false);
+        if (empty($r['ok'])) {
+            return ['ok' => false, 'error' => (string) ($r['error'] ?? '')];
+        }
+
+        // Reconcile mã phiếu thu local -> BPTTCODE HTsoft (theo thứ tự).
+        $out = is_array($r['receipts'] ?? null) ? $r['receipts'] : [];
+        $lt = $wpdb->prefix . 'local_ledger';
+        foreach ($ids as $i => $rid) {
+            if ($rid <= 0 || empty($out[$i]['bpttcode'])) {
+                continue;
+            }
+            $code = (string) $out[$i]['bpttcode'];
+            $row = $wpdb->get_row($wpdb->prepare(
+                "SELECT local_ledger_code, local_ledger_title FROM `{$lt}` WHERE local_ledger_id=%d",
+                $rid
+            ));
+            if ($row) {
+                $old = trim((string) $row->local_ledger_code);
+                $wpdb->update($lt, [
+                    'local_ledger_code'  => $code,
+                    'local_ledger_title' => self::swap_codes((string) $row->local_ledger_title, [$old => $code]),
+                ], ['local_ledger_id' => $rid]);
+            }
+        }
+        return ['ok' => true, 'receipts' => $out];
+    }
+
     /* ------------------------------------------------------- hàng bán trả lại */
 
     /**

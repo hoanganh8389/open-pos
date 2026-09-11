@@ -78,7 +78,6 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
                         class="w-full border border-gray-300 rounded-lg text-sm px-3 py-2 h-10 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400">
                         <option value="cash">Tiền mặt</option>
                         <option value="bank_transfer">Chuyển khoản</option>
-                        <option value="card">Thẻ</option>
                         <option value="__multi__">Đa HTTT (chia nhỏ số tiền)</option>
                     </select>
                 </div>
@@ -631,9 +630,10 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
     }
 
     /**
-     * Nạp lại select "Hình thức" đúng như Đa hình thức thanh toán: Tiền mặt,
-     * Thẻ, TỪNG cổng QR đang bật, các loại voucher, rồi "Đa HTTT" (chia nhỏ số
-     * tiền thu thêm ra nhiều hình thức — xem syncExtraMultiPanel).
+     * Nạp select "Hình thức" thu thêm GỌN như ô Hình thức TT ở phiếu bán:
+     * chỉ Tiền mặt / Chuyển khoản / Đa HTTT. "Chuyển khoản" = cổng QR động (như
+     * phiếu bán); chưa bật cổng nào thì chuyển khoản thủ công (bank_transfer).
+     * Muốn chọn hình thức đa dạng thì vào "Đa HTTT" (chia nhỏ số tiền).
      */
     function populateMethodSelect(gateways) {
         var select = el('tgs-payment-history-method');
@@ -641,20 +641,14 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
 
         var current = select.value;
         var html = '<option value="cash">Tiền mặt</option>';
-        html += '<option value="card">Thẻ</option>';
 
         if (Array.isArray(gateways) && gateways.length > 0) {
-            gateways.forEach(function (gw) {
-                html += '<option value="' + esc(gw.id) + '">' + esc(gw.title || gw.name || 'Chuyển khoản') + '</option>';
-            });
+            // Chuyển khoản = cổng QR mặc định (dòng đầu) -> QR động, giống phiếu bán.
+            html += '<option value="' + esc(gateways[0].id) + '">Chuyển khoản</option>';
         } else {
-            // Shop chưa bật cổng QR nào — vẫn cho thu chuyển khoản thủ công (không QR).
             html += '<option value="bank_transfer">Chuyển khoản</option>';
         }
 
-        html += '<option value="voucher">Voucher</option>';
-        html += '<option value="voucher_20k">Voucher 20K - TGS Dokma</option>';
-        html += '<option value="voucher_37k">Voucher 37K - TGS Dokma</option>';
         html += '<option value="' + EXTRA_MULTI_KEY + '">Đa HTTT (chia nhỏ số tiền)</option>';
         select.innerHTML = html;
 
