@@ -216,6 +216,11 @@ if (
         bankInfo: <?php echo wp_json_encode($bank_info); ?>,
         selectedCategoryPaths: <?php echo json_encode(get_option('tgs_pos_selected_categories', [])); ?>,
         blogId: <?php echo intval(get_current_blog_id()); ?>,
+        materialPolicyKey: '<?php echo esc_js(
+            class_exists('TGS_POS_Material_Policy') && method_exists('TGS_POS_Material_Policy', 'get_effective_settings_cache_key')
+                ? TGS_POS_Material_Policy::get_effective_settings_cache_key()
+                : 'default'
+        ); ?>',
         /* Nguồn bán — danh sách và giá trị mặc định lấy từ TGS_POS_Sale_Source,
            đúng bản mà server dùng để kiểm tra khi lưu. */
         saleSourceOptions: <?php echo wp_json_encode(

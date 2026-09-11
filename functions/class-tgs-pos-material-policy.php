@@ -8,13 +8,14 @@ if (!defined('ABSPATH')) {
  * Policy for products in the "Vật tư bán hàng" category.
  *
  * The category relation is stored as one or more category paths in the global
- * product table. The policy deliberately keeps the category lookup and the
- * allow-list per site, while the catalog itself remains global.
+ * product table. The catalog remains global, while the category/allow-list
+ * policy is resolved from the current site or its nearest configured parent.
  */
 if (!class_exists('TGS_POS_Material_Policy')) {
     final class TGS_POS_Material_Policy
     {
         const MATERIAL_CATEGORY_NAME = 'Vật tư bán hàng';
+        const DEFAULT_RETAIL_SKUS = ['VTTB01004', 'VTTB01005', 'VTTB01006', 'VTTB01007'];
         const RETAIL_SKUS_OPTION = 'tgs_pos_material_retail_skus';
         const BLOCK_CATEGORY_OPTION = 'tgs_pos_material_block_category';
 
@@ -22,6 +23,10 @@ if (!class_exists('TGS_POS_Material_Policy')) {
         private static $root_path = '';
         private static $root_paths = [];
         private static $allowed_skus = null;
+        private static $effective_settings_loaded = false;
+        private static $effective_settings = null;
+        private static $hierarchy_loaded = false;
+        private static $hierarchy = [];
 
         public static function init()
         {
@@ -54,14 +59,6 @@ if (!class_exists('TGS_POS_Material_Policy')) {
                 return self::$root_paths;
             }
 
-            $cached = wp_cache_get('tgs_pos_material_root_paths', 'tgs_pos');
-            if ($cached !== false) {
-                self::$root_paths = array_values(array_filter(array_map('strval', (array) $cached)));
-                self::$root_path = self::$root_paths[0] ?? '';
-                self::$root_path_loaded = true;
-                return self::$root_paths;
-            }
-
             self::$root_path_loaded = true;
             $table = self::category_table();
             $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table));
@@ -69,7 +66,8 @@ if (!class_exists('TGS_POS_Material_Policy')) {
                 return [];
             }
 
-            $configured = get_option(self::BLOCK_CATEGORY_OPTION, []);
+            $effective = self::get_effective_material_settings();
+            $configured = $effective['category_option'] ?? [];
             if (is_array($configured) && array_key_exists('id', $configured)) {
                 $configured = [$configured];
             }
@@ -111,12 +109,9 @@ if (!class_exists('TGS_POS_Material_Policy')) {
                  FROM {$table}
                  WHERE is_deleted = 0
                    AND global_product_cat_status = 1
-                   AND (global_product_cat_name = %s OR global_product_cat_code = %s)
-                 ORDER BY CASE WHEN global_product_cat_name = %s THEN 0 ELSE 1 END,
-                          CHAR_LENGTH(global_product_cat_path) ASC
+                   AND global_product_cat_name = %s
+                 ORDER BY CHAR_LENGTH(global_product_cat_path) ASC
                  LIMIT 1",
-                $name,
-                $name,
                 $name
                 )));
                 if ($default_path !== '') {
@@ -124,7 +119,6 @@ if (!class_exists('TGS_POS_Material_Policy')) {
                 }
             }
             self::$root_path = self::$root_paths[0] ?? '';
-            wp_cache_set('tgs_pos_material_root_paths', self::$root_paths, 'tgs_pos', 60);
 
             return self::$root_paths;
         }
@@ -134,13 +128,16 @@ if (!class_exists('TGS_POS_Material_Policy')) {
             self::$root_path_loaded = false;
             self::$root_path = '';
             self::$root_paths = [];
-            wp_cache_delete('tgs_pos_material_root_path', 'tgs_pos');
-            wp_cache_delete('tgs_pos_material_root_paths', 'tgs_pos');
+            self::$effective_settings_loaded = false;
+            self::$effective_settings = null;
+            self::$hierarchy_loaded = false;
+            self::$hierarchy = [];
         }
 
         public static function get_block_category_option()
         {
-            $configured = get_option(self::BLOCK_CATEGORY_OPTION, []);
+            $effective = self::get_effective_material_settings();
+            $configured = $effective['category_option'] ?? [];
             return is_array($configured) ? $configured : [];
         }
 
@@ -150,7 +147,8 @@ if (!class_exists('TGS_POS_Material_Policy')) {
                 return self::$allowed_skus;
             }
 
-            $raw = get_option(self::RETAIL_SKUS_OPTION, []);
+            $effective = self::get_effective_material_settings();
+            $raw = $effective['retail_skus'] ?? [];
             if (is_string($raw)) {
                 $decoded = json_decode($raw, true);
                 $raw = is_array($decoded) ? $decoded : [];
@@ -166,6 +164,187 @@ if (!class_exists('TGS_POS_Material_Policy')) {
 
             self::$allowed_skus = array_keys($skus);
             return self::$allowed_skus;
+        }
+
+        /**
+         * Resolve the material policy from the nearest configured site in the
+         * multisite branch tree. A child may override its parent by saving its
+         * own setting; otherwise the first configured ancestor is inherited.
+         *
+         * The hierarchy plugin stores [blog_id => parent_blog_id] in the
+         * network option tgs_multisite_hierarchy_data. For installations that
+         * have not populated that option yet, a subdomain fallback is used.
+         */
+        public static function get_effective_material_settings()
+        {
+            if (self::$effective_settings_loaded
+                && is_array(self::$effective_settings)
+                && (int) (self::$effective_settings['current_blog_id'] ?? 0) === (int) get_current_blog_id()) {
+                return self::$effective_settings;
+            }
+
+            $current_blog_id = (int) get_current_blog_id();
+            $chain = self::get_setting_scope_chain($current_blog_id);
+            $source_blog_id = 0;
+            $category_option = [];
+            $retail_skus = [];
+
+            foreach ($chain as $blog_id) {
+                $category = null;
+                $skus = null;
+                $switched = ((int) get_current_blog_id() !== (int) $blog_id);
+                if ($switched) {
+                    switch_to_blog((int) $blog_id);
+                }
+
+                $category = get_option(self::BLOCK_CATEGORY_OPTION, null);
+                $skus = get_option(self::RETAIL_SKUS_OPTION, null);
+
+                if ($switched) {
+                    restore_current_blog();
+                }
+
+                // Both values are saved together, but either one is enough to
+                // mark a site as an explicit override for backwards safety.
+                if ($category !== null || $skus !== null) {
+                    $source_blog_id = (int) $blog_id;
+                    $category_option = is_array($category) ? $category : [];
+                    $retail_skus = $skus;
+                    break;
+                }
+            }
+
+            if ($retail_skus === null) {
+                $retail_skus = [];
+            }
+            if ($source_blog_id === 0) {
+                $retail_skus = self::DEFAULT_RETAIL_SKUS;
+            }
+
+            self::$effective_settings = [
+                'current_blog_id' => $current_blog_id,
+                'source_blog_id' => $source_blog_id,
+                'inherited' => $source_blog_id > 0 && $source_blog_id !== $current_blog_id,
+                'category_option' => $category_option,
+                'retail_skus' => $retail_skus,
+                'scope_chain' => $chain,
+            ];
+            self::$effective_settings_loaded = true;
+
+            return self::$effective_settings;
+        }
+
+        public static function get_effective_settings_cache_key()
+        {
+            $settings = self::get_effective_material_settings();
+            return md5((string) wp_json_encode([
+                'source_blog_id' => (int) ($settings['source_blog_id'] ?? 0),
+                'category_option' => $settings['category_option'] ?? [],
+                'retail_skus' => $settings['retail_skus'] ?? [],
+            ]));
+        }
+
+        private static function get_setting_scope_chain($blog_id)
+        {
+            $blog_id = (int) $blog_id;
+            if ($blog_id <= 0) {
+                return [];
+            }
+
+            $chain = [];
+            $seen = [];
+            $current = $blog_id;
+            while ($current > 0 && !isset($seen[$current])) {
+                $seen[$current] = true;
+                $chain[] = $current;
+                $parent = self::get_parent_blog_id($current);
+                if ($parent <= 0 || isset($seen[$parent])) {
+                    break;
+                }
+                $current = $parent;
+            }
+
+            return $chain;
+        }
+
+        private static function load_hierarchy()
+        {
+            if (self::$hierarchy_loaded) {
+                return self::$hierarchy;
+            }
+
+            $raw = get_site_option('tgs_multisite_hierarchy_data', []);
+            if (is_string($raw)) {
+                $decoded = json_decode($raw, true);
+                $raw = is_array($decoded) ? $decoded : [];
+            }
+
+            $map = is_array($raw) && isset($raw['hierarchy']) && is_array($raw['hierarchy'])
+                ? $raw['hierarchy']
+                : [];
+            self::$hierarchy = [];
+            foreach ($map as $child => $parent) {
+                $child = (int) $child;
+                $parent = ($parent === null || $parent === '' || (int) $parent <= 0) ? 0 : (int) $parent;
+                if ($child > 0) {
+                    self::$hierarchy[$child] = $parent;
+                }
+            }
+            self::$hierarchy_loaded = true;
+
+            return self::$hierarchy;
+        }
+
+        private static function get_parent_blog_id($blog_id)
+        {
+            $blog_id = (int) $blog_id;
+            $hierarchy = self::load_hierarchy();
+            if (array_key_exists($blog_id, $hierarchy)) {
+                return (int) $hierarchy[$blog_id];
+            }
+
+            // Fallback for a plain subdomain network without hierarchy data.
+            if (!is_multisite()) {
+                return 0;
+            }
+            $current = get_blog_details($blog_id);
+            if (!$current) {
+                return 0;
+            }
+
+            $current_domain = strtolower(rtrim((string) $current->domain, '.'));
+            if ($current_domain === '') {
+                return 0;
+            }
+
+            $best_id = 0;
+            $best_length = -1;
+            $sites = get_sites([
+                'number' => 2000,
+                'fields' => 'all',
+                'archived' => 0,
+                'deleted' => 0,
+                'spam' => 0,
+            ]);
+            foreach ((array) $sites as $site) {
+                $candidate_id = (int) ($site->blog_id ?? 0);
+                if ($candidate_id <= 0 || $candidate_id === $blog_id) {
+                    continue;
+                }
+                $candidate_domain = strtolower(rtrim((string) ($site->domain ?? ''), '.'));
+                if ($candidate_domain === '' || $candidate_domain === $current_domain) {
+                    continue;
+                }
+                if (substr($current_domain, -strlen('.' . $candidate_domain)) !== '.' . $candidate_domain) {
+                    continue;
+                }
+                if (strlen($candidate_domain) > $best_length) {
+                    $best_id = $candidate_id;
+                    $best_length = strlen($candidate_domain);
+                }
+            }
+
+            return $best_id;
         }
 
         public static function clear_allowed_skus_cache()
