@@ -3547,7 +3547,7 @@ class TGS_POS_Ajax_Order
             (string) ($date_range['start'] ?? ''),
             (string) ($date_range['end'] ?? ''),
             $cache_version,
-            'v5',
+            'v6',
         ]));
         $cached_payload = get_transient($cache_key);
         if (is_array($cached_payload)) {
@@ -4348,20 +4348,21 @@ class TGS_POS_Ajax_Order
              * nhãn thì mấy đơn cũ vẫn tách ra được, thay vì dồn hết vào một
              * dòng chung chung.
              */
-            $has_source = isset($meta['receipt_method_source']);
-            if ($has_source) {
-                $key = strtolower(trim((string) $source_method));
-            } elseif ($label !== '') {
-                $key = 'label:' . mb_strtolower($label);
-            } else {
-                $key = strtolower(trim((string) $source_method));
-            }
-
             if ($label === '') {
                 $label = class_exists('TGS_POS_Payment_Method')
                     ? TGS_POS_Payment_Method::label($source_method)
                     : strtoupper((string) $source_method);
             }
+
+            /*
+             * Gom theo NHÃN HIỂN THỊ, không theo khoá gốc.
+             *
+             * Cùng "Chuyển khoản" nhưng khác nguồn (bank_transfer vs cổng QR
+             * ttck_up_*) trước đây ra HAI dòng "Chuyển khoản" trùng tên. Gom theo
+             * nhãn thì gộp làm một; còn HTTT đồng bộ (POS AGR CT, POS VTB CN…) và
+             * từng loại voucher vẫn tách vì nhãn khác nhau -> thống kê đủ hình thức.
+             */
+            $key = 'label:' . mb_strtolower($label);
 
             if (!isset($summary['breakdown'][$group][$key])) {
                 $summary['breakdown'][$group][$key] = ['label' => $label, 'amount' => 0];
