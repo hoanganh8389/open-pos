@@ -1142,6 +1142,15 @@ window.posPromotionMethods = {
       return false;
     }
 
+    /*
+     * Không còn chặn theo gift_pool_max cố định. Việc quà nào còn được bao
+     * nhiêu suất phụ thuộc vào phần hàng/giá trị còn lại và được allocator
+     * quyết định sau khi tick; nếu một dòng về 0, sync sẽ tự bỏ tick dòng đó.
+     */
+    return false;
+
+    /* Legacy fixed-pool check retained below only as historical context. */
+
     const sourceRows = Array.isArray(rows)
       ? rows
       : (Array.isArray(this.promotionSelectionRows) ? this.promotionSelectionRows : []);
@@ -3308,6 +3317,10 @@ window.posPromotionMethods = {
       giftPoolKey: gift.giftPoolKey || gift.gift_pool_key || "",
       giftPoolMax: Number(gift.giftPoolMax || gift.gift_pool_max || 0) || 0,
       giftEntitlement: Number(gift.giftEntitlement || gift.gift_entitlement || 0) || 0,
+      giftThreshold: Number(gift.giftThreshold || gift.gift_threshold || 0) || 0,
+      buyQtyRequired: Number(gift.buyQtyRequired || gift.buy_qty_required || 0) || 0,
+      giftQtyPerTime: Number(gift.giftQtyPerTime || gift.gift_qty_per_time || 1) || 1,
+      sourceSaleQty: Number(gift.sourceSaleQty || gift.source_sale_quantity || 0) || 0,
       promoGiftKey: key,
       promoId: gift.promoId,
       note: `Quà tặng KM: ${gift.promoName || ""}`.trim(),
@@ -3428,6 +3441,203 @@ window.posPromotionMethods = {
     );
   },
 
+  /*
+   * Shared gift pool không phải là một con số quà cố định.
+   *
+   * Mỗi quà tiêu thụ một phần quyền lợi bán hàng:
+   * - quà theo dòng: tiêu thụ số lượng + giá trị của hàng kích hoạt;
+   * - quà theo bill: tiêu thụ một bậc doanh thu (giftThreshold).
+   *
+   * Vì vậy mua 3 lon 940.000đ có ngân sách 2.820.000đ. Chọn 1 quà dòng
+   * sẽ còn 1.880.000đ cho type 14, tức thêm được 2 quà ngưỡng 800.000đ.
+   * gift_pool_max cũ không còn được dùng làm trần tổng cố định.
+   */
+  _calculateSharedGiftPoolAllocation(gifts = []) {
+    const sourceGifts = Array.isArray(gifts) ? gifts : [];
+    const sharedSources = sourceGifts.filter((gift) => (
+      gift &&
+      String(gift.giftPoolMode || "").toLowerCase() === "shared" &&
+      String(gift.giftPoolKey || "").trim() !== ""
+    ));
+    const allocations = new Map();
+    if (sharedSources.length === 0) return allocations;
+
+    const poolKeys = Array.from(new Set(
+      sharedSources.map((gift) => String(gift.giftPoolKey || "").trim()).filter(Boolean),
+    ));
+    const saleItems = ((this.getCurrentTab?.()?.cart || [])).filter((item) => (
+      !this.isPromotionGiftCartItem?.(item) && !item?.gift_type && !item?.is_gift
+    ));
+
+    const getBaseQty = (item) => Math.max(0, Number(
+      typeof this.getItemBaseQty === "function"
+        ? this.getItemBaseQty(item)
+        : (item?.qty || 0),
+    ) || 0);
+    const getSalePrice = (item) => {
+      const ratio = Math.max(1, Number(
+        typeof this.getSelectedSaleUnitRatio === "function"
+          ? this.getSelectedSaleUnitRatio(item)
+          : (item?.selectedSaleUnitRatio || 1),
+      ) || 1);
+      const displayPrice = typeof this.getDisplayPriceByUnit === "function"
+        ? Number(this.getDisplayPriceByUnit(item) || 0)
+        : Number(item?.price || item?.db_price_after_tax || 0);
+      return Math.max(0, displayPrice / ratio);
+    };
+    const getSourceItem = (gift) => {
+      const sourceKey = String(
+        gift?.sourceCartKey || gift?.parentCartKey || gift?.promotionGiftSourceCartKey || "",
+      ).trim();
+      if (sourceKey !== "") {
+        const exact = saleItems.find((item) => (
+          String(item?.cartKey || "") === sourceKey || String(item?.displayKey || "") === sourceKey
+        ));
+        if (exact) return exact;
+      }
+
+      const buySku = String(gift?.buySku || gift?.parentSku || "").trim();
+      if (buySku !== "") {
+        const matched = saleItems.filter((item) => String(item?.sku || "").trim() === buySku);
+        if (matched.length === 1) return matched[0];
+      }
+
+      return null;
+    };
+    const getGiftKey = (gift) => this._manualGiftKey(gift);
+    const getPolicyMax = (gift) => Math.max(0, Math.floor(Number(
+      gift?.suggestedQty ?? gift?.quantity ?? 0,
+    ) || 0));
+    const getDesired = (gift) => {
+      const max = getPolicyMax(gift);
+      if (gift?.isManualGift) {
+        return this.isManualGiftEnabled(gift)
+          ? Math.min(max, Math.max(0, Math.floor(Number(this.getManualGiftQty(gift) || 0))))
+          : 0;
+      }
+      return Math.min(max, Math.max(0, Math.floor(Number(gift?.quantity || 0))));
+    };
+
+    let saleTotal = Number(
+      typeof this.getTotalPrice === "function"
+        ? this.getTotalPrice()
+        : saleItems.reduce((sum, item) => sum + getSalePrice(item) * getBaseQty(item), 0),
+    ) || 0;
+    saleTotal = Math.max(0, saleTotal);
+    let remainingMoney = saleTotal;
+
+    const sourceRemaining = new Map();
+    saleItems.forEach((item) => {
+      const sourceKey = String(item?.cartKey || item?.sku || "").trim();
+      if (!sourceKey) return;
+      sourceRemaining.set(sourceKey, (sourceRemaining.get(sourceKey) || 0) + getBaseQty(item));
+    });
+
+    const entriesByPool = new Map();
+    sourceGifts.forEach((gift) => {
+      if (!gift?.isGift || gift.needsChoice) return;
+      const ownPoolKey = String(gift.giftPoolKey || "").trim();
+      const poolKey = ownPoolKey || (poolKeys.length === 1 ? poolKeys[0] : "");
+      if (!poolKey) return;
+
+      const source = getSourceItem(gift);
+      const desired = getDesired(gift);
+      const suggestedQty = Math.max(1, getPolicyMax(gift));
+      const giftScope = String(gift?.giftScope || gift?.gift_scope || "").toLowerCase();
+      const isOrderGift = giftScope === "order";
+      const threshold = Math.max(0, Number(gift?.giftThreshold || gift?.gift_threshold || 0) || 0);
+      const buyQty = Math.max(0, Number(gift?.buyQtyRequired || 0) || 0);
+      const giftQtyPerTime = Math.max(1, Number(gift?.giftQtyPerTime || gift?.gift_qty_per_time || 1) || 1);
+      const sourceSaleQty = Math.max(0, Number(gift?.sourceSaleQty || gift?.source_sale_quantity || 0) || 0);
+      const sourceKey = source
+        ? String(source?.cartKey || source?.sku || "").trim()
+        : "";
+      /*
+       * Với buy 1 tặng 1, policy trả `free_items = times * 1`; vì vậy
+       * suggestedQty là tổng entitlement chứ không phải số quà trong một
+       * lần mua. Chi phí của một quà phải lấy theo 1 lần kích hoạt:
+       * buyQtyRequired / giftQtyPerTime.
+       * Type 15 là ngoại lệ: engine đã phân bổ trực tiếp số hàng bán cho
+       * từng quà thấp nhất qua source_sale_quantity.
+       */
+      const sourceUnitsPerGift = !isOrderGift && source
+        ? (gift?.lowestGift && sourceSaleQty > 0
+          ? sourceSaleQty / Math.max(1, Number(gift.quantity || suggestedQty) || 1)
+          : (buyQty > 0 ? buyQty / giftQtyPerTime : 0))
+        : 0;
+      const unitPrice = source ? getSalePrice(source) : 0;
+      const costPerGift = isOrderGift
+        ? threshold
+        : (sourceUnitsPerGift > 0 ? unitPrice * sourceUnitsPerGift : 0);
+
+      const entry = {
+        gift,
+        key: getGiftKey(gift),
+        desired,
+        allocated: 0,
+        touched: !!(this.manualGiftQtyTouched || {})[getGiftKey(gift)],
+        sourceKey,
+        sourceUnitsPerGift,
+        costPerGift,
+      };
+      allocations.set(entry.key, 0);
+      if (!entriesByPool.has(poolKey)) entriesByPool.set(poolKey, []);
+      entriesByPool.get(poolKey).push(entry);
+    });
+
+    const allocateOne = (entry) => {
+      if (!entry || entry.allocated >= entry.desired) return false;
+
+      if (entry.sourceKey && entry.sourceUnitsPerGift > 0) {
+        const sourceLeft = sourceRemaining.get(entry.sourceKey) || 0;
+        if (sourceLeft + 1e-9 < entry.sourceUnitsPerGift) return false;
+      }
+      if (entry.costPerGift > 0 && remainingMoney + 1e-9 < entry.costPerGift) {
+        return false;
+      }
+
+      entry.allocated += 1;
+      allocations.set(entry.key, entry.allocated);
+      if (entry.sourceKey && entry.sourceUnitsPerGift > 0) {
+        sourceRemaining.set(
+          entry.sourceKey,
+          Math.max(0, (sourceRemaining.get(entry.sourceKey) || 0) - entry.sourceUnitsPerGift),
+        );
+      }
+      if (entry.costPerGift > 0) {
+        remainingMoney = Math.max(0, remainingMoney - entry.costPerGift);
+      }
+      return true;
+    };
+
+    entriesByPool.forEach((entries) => {
+      let cursor = 0;
+      while (entries.some((entry) => entry.allocated < entry.desired)) {
+        const touched = entries.filter((entry) => entry.touched && entry.allocated < entry.desired);
+        if (touched.length > 0) {
+          let progressed = false;
+          touched.forEach((entry) => {
+            if (allocateOne(entry)) progressed = true;
+          });
+          if (progressed) continue;
+        }
+
+        let progressed = false;
+        for (let offset = 0; offset < entries.length; offset += 1) {
+          const entry = entries[(cursor + offset) % entries.length];
+          if (allocateOne(entry)) {
+            cursor = (cursor + offset + 1) % entries.length;
+            progressed = true;
+            break;
+          }
+        }
+        if (!progressed) break;
+      }
+    });
+
+    return allocations;
+  },
+
   /**
    * Chốt mỗi chương trình được tặng bao nhiêu, sau khi chia tồn.
    *
@@ -3435,6 +3645,9 @@ window.posPromotionMethods = {
    */
   /** Phân bổ trước giới hạn shared pool cho các quà manual sẽ được đưa vào cart. */
   _buildSharedGiftPoolAllocation(manualGifts = []) {
+    return this._calculateSharedGiftPoolAllocation(manualGifts);
+
+    /* Legacy fixed-pool allocator retained below only as historical context. */
     const sourceGifts = Array.isArray(manualGifts) ? manualGifts : [];
     const poolLimits = new Map();
     sourceGifts.forEach((gift) => {
@@ -4018,20 +4231,12 @@ window.posPromotionMethods = {
    * rằng nút `+` bị lỗi.
    */
   getGiftRowSharedPoolMax(item) {
-    const units = this._getGiftRowUnits(item);
-    if (units.length === 0) return Infinity;
-
-    const poolMax = units.reduce((max, unit) => {
-      const gift = unit?.gift;
-      const mode = String(gift?.giftPoolMode || "").toLowerCase();
-      const configuredMax = Math.max(0, Math.floor(Number(gift?.giftPoolMax || 0)));
-      if (mode !== "shared" || configuredMax <= 0) {
-        return max;
-      }
-      return Math.max(max, configuredMax);
-    }, 0);
-
-    return poolMax > 0 ? poolMax : Infinity;
+    /*
+     * Shared pool hiện được giới hạn bằng ngân sách hàng/tiền còn lại, không
+     * bằng giftPoolMax cố định. Trần còn lại sẽ được tính lại trong sync cart;
+     * không khóa nút + theo giá trị cũ của setting.
+     */
+    return Infinity;
   },
 
   /** Số lượng cao nhất dòng quà này được phép nhận */
@@ -4214,6 +4419,21 @@ window.posPromotionMethods = {
     if (!Array.isArray(gifts) || gifts.length === 0) {
       return gifts;
     }
+
+    const resourceAllocation = this._calculateSharedGiftPoolAllocation(gifts);
+    if (resourceAllocation.size === 0) {
+      return gifts;
+    }
+
+    gifts.forEach((gift) => {
+      if (!gift?.isGift || gift.needsChoice) return;
+      const key = this._manualGiftKey(gift);
+      if (!resourceAllocation.has(key)) return;
+      gift.quantity = Math.max(0, resourceAllocation.get(key) || 0);
+    });
+    return gifts;
+
+    /* Legacy fixed-pool allocator retained below only as historical context. */
 
     const sharedSources = gifts.filter((gift) => (
       gift &&
@@ -4472,7 +4692,11 @@ window.posPromotionMethods = {
           giftGroupIndex: 1,
           buySku: result.buy_sku || "",
           giftScope: result.gift_scope === "order" ? "order" : "line",
+          giftThreshold: Number(result.gift_threshold || 0) || 0,
           buyQtyRequired: Number(result.buy_qty_required || 0) || 0,
+          buyTimes: Number(result.buy_times || result.times || 0) || 0,
+          giftQtyPerTime: Number(result.gift_qty_per_time || 1) || 1,
+          sourceSaleQty: Number(result.source_sale_quantity || 0) || 0,
           promoId: promo.id,
           promoName: promo.name,
           promoType: promo.type,
@@ -4521,7 +4745,11 @@ window.posPromotionMethods = {
             giftGroupIndex: 1,
             buySku: result.buy_sku || "",
             giftScope: result.gift_scope === "order" ? "order" : "line",
+            giftThreshold: Number(result.gift_threshold || 0) || 0,
             buyQtyRequired: Number(result.buy_qty_required || 0) || 0,
+            buyTimes: Number(result.buy_times || result.times || 0) || 0,
+            giftQtyPerTime: Number(opt.qty || result.gift_qty_per_time || 1) || 1,
+            sourceSaleQty: Number(result.source_sale_quantity || 0) || 0,
             promoId: optPromoId,
             promoName: promo.name,
             promoType: promo.type,
@@ -4598,7 +4826,11 @@ window.posPromotionMethods = {
               giftGroupIndex: egIdx + 2,
               buySku: eg.buy_sku || "",
               giftScope: eg.gift_scope === "order" || result.gift_scope === "order" ? "order" : "line",
+              giftThreshold: Number(eg.gift_threshold || result.gift_threshold || 0) || 0,
               buyQtyRequired: Number(eg.buy_qty_required || 0) || 0,
+              buyTimes: Number(eg.buy_times || eg.times || result.buy_times || result.times || 0) || 0,
+              giftQtyPerTime: Number(eg.gift_qty_per_time || 1) || 1,
+              sourceSaleQty: Number(eg.source_sale_quantity || result.source_sale_quantity || 0) || 0,
               promoId: egPromoId,
               promoName: promo.name,
               promoType: promo.type,
@@ -4640,7 +4872,11 @@ window.posPromotionMethods = {
                 giftGroupIndex: egIdx + 2,
                 buySku: eg.buy_sku || "",
                 giftScope: eg.gift_scope === "order" || result.gift_scope === "order" ? "order" : "line",
+                giftThreshold: Number(eg.gift_threshold || result.gift_threshold || 0) || 0,
                 buyQtyRequired: Number(eg.buy_qty_required || 0) || 0,
+                buyTimes: Number(eg.buy_times || eg.times || result.buy_times || result.times || 0) || 0,
+                giftQtyPerTime: Number(opt.qty || eg.gift_qty_per_time || 1) || 1,
+                sourceSaleQty: Number(eg.source_sale_quantity || result.source_sale_quantity || 0) || 0,
                 promoId: subOptPromoId,
                 promoName: promo.name,
                 promoType: promo.type,
