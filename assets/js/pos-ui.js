@@ -994,6 +994,26 @@ window.posUiMethods = {
     return customer?.[field] || "";
   },
 
+  /**
+   * Tên KH HIỂN THỊ trên khối thông tin khách. Không chọn khách (guest) thì hiện
+   * "Bán cho người tiêu dùng" — mirror HTsoft. Tên NỘI BỘ vẫn là "Khách lẻ"
+   * (dùng cho nhận diện guest, logic thuế, bill), đây CHỈ đổi cái hiển thị.
+   */
+  compactCustomerNameDisplay() {
+    if (this.isGuestCustomer(this.selectedCustomer)) {
+      return "Bán cho người tiêu dùng";
+    }
+    return this.getCompactCustomerField("name");
+  },
+
+  /** Mã KH hiển thị: guest -> "KL" (khách lẻ HTsoft); còn lại lấy mã đã resolve. */
+  compactCustomerCodeDisplay() {
+    if (this.isGuestCustomer(this.selectedCustomer)) {
+      return "KL";
+    }
+    return String(this.selectedCustomer?.code || "");
+  },
+
   getCompactCashierCode() {
     const customer = window.posTailwindConfig || {};
     return String(customer.cashierName || "").trim() ? "WP" : "";

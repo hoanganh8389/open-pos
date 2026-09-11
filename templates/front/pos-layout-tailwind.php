@@ -29,6 +29,30 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 // Get current user
 $current_user = wp_get_current_user();
 
+// Nhân viên HTsoft đã MÓC với WP user này (Cấu hình → Quản lý nhân viên → htsoft_nvid).
+// Dùng làm "Nhân viên phụ trách" hiển thị trên POS + để gửi NVID kèm hoá đơn bán lẻ.
+$tgs_htsoft_nvid   = '';
+$tgs_htsoft_nvcode = '';
+$tgs_htsoft_nvname = '';
+if (class_exists('TGS_Staff_Data')) {
+    $tgs_htsoft_nvid = TGS_Staff_Data::get_htsoft_nvid($current_user->ID);
+    if ($tgs_htsoft_nvid !== '') {
+        global $wpdb;
+        $__nv_t = $wpdb->prefix . 'htsoft_nhanvien';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $__nv_t)) === $__nv_t) {
+            $__nv = $wpdb->get_row($wpdb->prepare("SELECT NVCODE, NVTEN FROM {$__nv_t} WHERE NVID=%s", $tgs_htsoft_nvid), ARRAY_A);
+            if ($__nv) {
+                $tgs_htsoft_nvcode = (string) $__nv['NVCODE'];
+                $tgs_htsoft_nvname = (string) $__nv['NVTEN'];
+            }
+        }
+    }
+}
+// Nhãn: ưu tiên tên nhân viên HTsoft đã móc; chưa móc thì dùng tên WP user.
+$tgs_cashier_label = $tgs_htsoft_nvname !== ''
+    ? $tgs_htsoft_nvname . ($tgs_htsoft_nvcode ? ' (' . $tgs_htsoft_nvcode . ')' : '')
+    : $current_user->display_name;
+
 // Store info (lấy từ WordPress hoặc TGS settings)
 // Tên cửa hàng: ưu tiên "Tên cửa hàng" khai ở Cài đặt → còn trống mới dùng blogname.
 $store_name = get_bloginfo('name');
@@ -161,7 +185,11 @@ if (
         storeWebsite: '<?php echo esc_js($store_website); ?>',
         storeHours: '<?php echo esc_js($store_hours); ?>',
         storeLogo: '<?php echo esc_js($store_logo); ?>',
-        cashierName: '<?php echo esc_js($current_user->display_name); ?>',
+        cashierName: '<?php echo esc_js($tgs_cashier_label); ?>',
+        wpUserName: '<?php echo esc_js($current_user->display_name); ?>',
+        htsoftNvid: '<?php echo esc_js($tgs_htsoft_nvid); ?>',
+        htsoftNvCode: '<?php echo esc_js($tgs_htsoft_nvcode); ?>',
+        htsoftNvName: '<?php echo esc_js($tgs_htsoft_nvname); ?>',
         bankInfo: <?php echo wp_json_encode($bank_info); ?>,
         selectedCategoryPaths: <?php echo json_encode(get_option('tgs_pos_selected_categories', [])); ?>,
         blogId: <?php echo intval(get_current_blog_id()); ?>,
@@ -2662,12 +2690,11 @@ if (
         grid-template-columns: minmax(0, 1fr);
     }
 
-    /* Giữ lưới 2×2 cho 4 ô thông tin khách.
-       Đã thử xếp 1 hàng 4 cột: mỗi ô chỉ còn ~140px, "Nguyễn Văn Thủy" bị
-       cắt thành "Nguyễn Văn Thí" — mà chiều cao chỉ tiết kiệm được 7px, vì
-       cột bên trái (ô tìm + 3 nút) vốn đã cao 103px rồi. Không đáng. */
+    /* Màn rộng: 3 cột × 2 dòng cho 5 ô thông tin khách (Mã KH | Tên | Địa chỉ /
+       MST | Email span 2). Gọn 1 dòng so với lưới 2 cột cũ mà vẫn đủ thông tin.
+       Xuống ≤1279px thì các @media bên dưới hạ về 2 cột cho đỡ chật. */
     .pos-compact-customer__details {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .pos-compact-field__input-wrap {
@@ -6277,6 +6304,7 @@ if (
                                                     <button type="button" class="pos-compact-customer-dropdown__action"
                                                         x-on:click="selectGuestCustomer()">Khách lẻ</button>
                                                     <button type="button"
+                                                        x-show="customerResults.length === 0 && !isSearchingCustomer"
                                                         class="pos-compact-customer-dropdown__action pos-compact-customer-dropdown__action--primary"
                                                         x-on:click="openCustomerModalFromSearch()">+ Tạo khách</button>
                                                 </div>
@@ -6299,8 +6327,12 @@ if (
                                                                     class="text-[9px] rounded-full bg-cyan-100 px-1.5 py-0.5 text-cyan-700"
                                                                     x-text="customer.order_count + ' đơn'"></span>
                                                             </div>
-                                                            <div class="pos-compact-customer-dropdown__meta"
-                                                                x-text="customer.phone || ''"></div>
+                                                            <div class="pos-compact-customer-dropdown__meta">
+                                                                <span x-text="customer.phone || ''"></span>
+                                                                <span x-show="customer.code || customer.local_ledger_person_code"
+                                                                    class="text-[9px] text-cyan-700 font-semibold"
+                                                                    x-text="'· ' + (customer.code || customer.local_ledger_person_code || '')"></span>
+                                                            </div>
                                                         </div>
                                                     </template>
                                                 </div>
@@ -6448,14 +6480,23 @@ if (
                                 </div>
                             </div>
 
-                            <?php $tgs_fold_open('Thông tin khách hàng', 'tên · địa chỉ · MST · email'); ?>
-                            <div class="pos-compact-customer__details">
+                            <?php $tgs_fold_open('Thông tin khách hàng', 'mã KH · tên · địa chỉ · MST · email'); ?>
+                            <div class="pos-compact-customer__details" style="gap:8px 10px">
+                                <div class="pos-compact-field">
+                                    <label class="pos-compact-field__label">Mã KH</label>
+                                    <div class="pos-compact-field__input-wrap">
+                                        <input type="text" class="pos-compact-input pos-compact-input--inline-edit" readonly
+                                            :value="compactCustomerCodeDisplay()"
+                                            placeholder="— tự động điền khi chọn khách —"
+                                            style="font-weight:600;letter-spacing:.3px">
+                                    </div>
+                                </div>
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Tên KH</label>
                                     <div class="pos-compact-field__input-wrap">
                                         <input type="text" class="pos-compact-input pos-compact-input--inline-edit"
                                             data-compact-customer-field="name"
-                                            :value="isCompactCustomerFieldEditing('name') ? compactCustomerDrafts.name : getCompactCustomerField('name')"
+                                            :value="isCompactCustomerFieldEditing('name') ? compactCustomerDrafts.name : compactCustomerNameDisplay()"
                                             x-on:input="compactCustomerDrafts.name = $event.target.value"
                                             x-on:blur="saveCompactCustomerField('name')"
                                             x-on:keydown.enter.prevent="saveCompactCustomerField('name')"
@@ -6564,7 +6605,7 @@ if (
                                         </button>
                                     </div>
                                 </div>
-                                <div class="pos-compact-field">
+                                <div class="pos-compact-field" style="grid-column:span 2">
                                     <label class="pos-compact-field__label">Email</label>
                                     <div class="pos-compact-field__input-wrap">
                                         <input type="text" class="pos-compact-input pos-compact-input--inline-edit"
@@ -7140,6 +7181,38 @@ if (
                     class="flex-1 py-3 h-12 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
                 <button x-on:click="confirmCloseTab()"
                     class="flex-1 py-3 h-12 bg-red-500 rounded-xl text-sm font-medium text-white hover:bg-red-600">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!--
+        Chặn khi CHƯA gửi được hoá đơn vào HTsoft. Hoá đơn phải có ở HTsoft trước
+        khi qua bước review thuế; lỗi thì bắt đẩy lại (đơn đã lưu local, đẩy lại
+        không tạo trùng). z cao hơn bill/review để luôn nằm trên.
+    -->
+    <div x-show="showHtsoftPushErrorModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-60"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-lg p-6 text-center">
+            <div class="w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-red-500" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+            </div>
+            <h3 class="text-lg font-bold text-gray-800 mb-2">Chưa gửi được hoá đơn vào HTsoft</h3>
+            <p class="text-sm text-gray-600 mb-1" x-text="htsoftPushError"></p>
+            <p class="text-xs text-gray-400 mb-6">Đơn đã lưu tại quầy. Bấm "Đẩy lại" để gửi vào HTsoft (không tạo hoá đơn trùng).</p>
+            <div class="flex gap-3">
+                <button x-on:click="showHtsoftPushErrorModal = false"
+                    class="flex-1 py-3 h-12 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100"
+                    :disabled="htsoftPushBusy">Để sau</button>
+                <button x-on:click="retryHtsoftInvoicePush()"
+                    class="flex-1 py-3 h-12 bg-red-500 rounded-xl text-sm font-medium text-white hover:bg-red-600 disabled:opacity-60"
+                    :disabled="htsoftPushBusy">
+                    <span x-show="!htsoftPushBusy">Đẩy lại HTsoft</span>
+                    <span x-show="htsoftPushBusy" x-cloak>Đang đẩy…</span>
+                </button>
             </div>
         </div>
     </div>

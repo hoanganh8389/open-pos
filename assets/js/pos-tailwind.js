@@ -615,6 +615,13 @@ function initPosApp() {
     // hơn cũng chỉ nhận lại đúng số đó. Chống trùng dồn về lúc thanh toán.
     saleCodePrefetchTarget: 1,
 
+    // Đẩy hoá đơn vào HTsoft khi thanh toán (chặn trước màn review thuế nếu lỗi)
+    htsoftPushBusy: false,
+    htsoftPushError: "",
+    htsoftPushOrderId: 0,
+    showHtsoftPushErrorModal: false,
+    htsoftLastSoPhieu: "",
+
     // Cash input modal
     showCashInputModal: false,
     // Hộp xác nhận đổi trả đối trừ — xem pos-exchange-return.js

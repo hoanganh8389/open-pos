@@ -604,33 +604,38 @@ class TGS_POS_Ajax_Order
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
         /*
-         * PEEK: trả số kế tiếp từ DB mà KHÔNG tăng bộ đếm — nhiều tab bán hàng
-         * cùng thấy một số. Mã chỉ thật sự bị chốt (và chống trùng) lúc bấm
-         * Thanh toán, xem claim_or_issue_sale_code().
+         * SỐ PHIẾU LẤY TỪ HTsoft (gốc). sp_GetMaxCode2 là MAX+1, KHÔNG tiêu số —
+         * nhiều tab thấy cùng một số cho tới khi có phiếu thật lưu vào HTsoft
+         * (chống trùng dồn về lúc tạo hóa đơn). Cổng HTsoft chưa sẵn / site chưa
+         * map chi nhánh -> rơi về peek() local để POS vẫn hiển thị được số.
          */
-        $sale_code = class_exists('TGS_POS_Sale_Code')
-            ? TGS_POS_Sale_Code::peek()
-            : self::issue_reserved_sale_code();
+        $sale_code = self::next_sale_code_for_display();
 
         if ($sale_code === '') {
             wp_send_json_error(['message' => 'Khong the cap ma hoa don moi']);
         }
 
-        wp_send_json_success([
-            'sale_code' => $sale_code,
-        ]);
+        // Kèm ngữ cảnh chi nhánh (mở rộng sau: kho mặc định, ca, tỉ giá...).
+        $ctx = ['sale_code' => $sale_code];
+        if (class_exists('TGS_POS_HTsoft_Sale_Code')) {
+            $b = TGS_POS_HTsoft_Sale_Code::branch();
+            $ctx['srid']   = $b['srid'];
+            $ctx['branch'] = $b['ten'];
+        }
+
+        wp_send_json_success($ctx);
     }
 
     public static function reserve_prefetched_sale_codes($count = 1)
     {
         /*
-         * Không còn "đặt trước" nhiều mã khác nhau: chỉ bơm MỘT mã peek() lặp
-         * lại (giữ cấu trúc mảng để JS không phải sửa). Các tab dùng chung số;
-         * chống trùng dồn về lúc thanh toán.
+         * Không còn "đặt trước" nhiều mã khác nhau: chỉ bơm MỘT số kế tiếp (giữ
+         * cấu trúc mảng để JS không phải sửa). Các tab dùng chung số; chống trùng
+         * dồn về lúc lưu. Nguồn: HTsoft (gốc), rơi về peek() local nếu chưa lấy được.
          */
-        if (class_exists('TGS_POS_Sale_Code')) {
-            $peek = TGS_POS_Sale_Code::peek();
-            return $peek === '' ? [] : [$peek];
+        $peek = self::next_sale_code_for_display();
+        if ($peek !== '') {
+            return [$peek];
         }
 
         $count = max(1, min(20, intval($count)));
@@ -1425,6 +1430,26 @@ class TGS_POS_Ajax_Order
      */
     private static function peek_next_sale_code()
     {
+        return self::next_sale_code_for_display();
+    }
+
+    /**
+     * SỐ PHIẾU KẾ TIẾP để HIỂN THỊ (mở tab mới / gợi ý tab sau khi lưu).
+     *
+     * Gốc là HTsoft: sp_GetMaxCode2 theo chi nhánh của site (MAX+1, không tiêu
+     * số). Cổng HTsoft chưa sẵn / site chưa map chi nhánh -> rơi về peek() local
+     * để POS vẫn có số hiển thị. KHÔNG chốt số ở đây — chốt (và tạo ở HTsoft) là
+     * việc của lúc lưu hóa đơn.
+     */
+    private static function next_sale_code_for_display()
+    {
+        if (class_exists('TGS_POS_HTsoft_Sale_Code')) {
+            $htsoft = TGS_POS_HTsoft_Sale_Code::next();
+            if ($htsoft !== '') {
+                return $htsoft;
+            }
+        }
+
         if (class_exists('TGS_POS_Sale_Code')) {
             $peek = TGS_POS_Sale_Code::peek();
             if ($peek !== '') {

@@ -64,6 +64,11 @@ TGS_POS_Data_Migration::init();
  */
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-internal-transfer-service.php';
 
+// Resolve + đồng bộ khách hàng POS <-> HTsoft (gốc). Endpoint tgs_pos_customer_resolve/_create.
+require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-customer-sync.php';
+require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-sale-code.php';
+require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-invoice-push.php';
+
 if (!function_exists('tmdpos_run_installers')) {
     /**
      * Install POS pages on activation.

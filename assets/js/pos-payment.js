@@ -963,7 +963,21 @@ window.posPaymentMethods = {
    * Thiết lập → Kiểm tra gửi thuế.
    * Xem docs/hoan-hang-va-hoa-don-dieu-chinh.md
    */
-  openPaidReceiptWithViettelReview() {
+  async openPaidReceiptWithViettelReview() {
+    /*
+     * ─── ĐẨY HÓA ĐƠN VÀO HTsoft TRƯỚC (đúng chi nhánh site) ─────────────────
+     * Tạo hoá đơn bán lẻ thật ở HTsoft trước khi hiện bill + màn review thuế.
+     * Lỗi -> CHẶN: hiện hộp lỗi + nút "Đẩy lại", không đi tiếp cho tới khi HTsoft
+     * nhận (đơn đã lưu local, đẩy lại idempotent nên không tạo trùng).
+     */
+    const htsoftOrderId = this.getViettelSaleLedgerId();
+    if (htsoftOrderId > 0) {
+      const pushed = await this.ensureHtsoftInvoicePushed(htsoftOrderId);
+      if (!pushed) {
+        return; // đã hiện hộp lỗi + nút đẩy lại
+      }
+    }
+
     // Màn hoá đơn vừa bật lên: cho tĩnh một nhịp rồi mới nhận Enter, tránh
     // Enter của bước thanh toán đóng luôn bill vừa hiện ra.
     if (typeof this.blockEnterFor === 'function') {
@@ -995,6 +1009,57 @@ window.posPaymentMethods = {
       this.autoOpenedViettelReviewSaleLedgerId = saleLedgerId;
       this.openItemReviewModal();
     });
+  },
+
+  /**
+   * Đẩy hoá đơn bán lẻ đã lưu (order_id) vào HTsoft. Trả true nếu HTsoft đã nhận.
+   * Lỗi -> bật hộp chặn (showHtsoftPushErrorModal) kèm nút đẩy lại; trả false.
+   * Idempotent phía server: đẩy lại không tạo hoá đơn trùng.
+   */
+  async ensureHtsoftInvoicePushed(orderId) {
+    orderId = Number(orderId || 0);
+    if (!orderId) {
+      return true; // không có đơn để đẩy (không chặn)
+    }
+    this.htsoftPushBusy = true;
+    this.htsoftPushError = "";
+    this.htsoftPushOrderId = orderId;
+
+    try {
+      const fd = new FormData();
+      fd.append("action", "tgs_pos_push_htsoft_invoice");
+      fd.append("nonce", window.posTailwindConfig?.nonce || "");
+      fd.append("order_id", orderId);
+
+      const res = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        { method: "POST", credentials: "same-origin", body: fd },
+      );
+      const data = await res.json();
+
+      if (data?.success) {
+        this.htsoftPushBusy = false;
+        this.htsoftPushError = "";
+        this.showHtsoftPushErrorModal = false;
+        this.htsoftLastSoPhieu = String(data?.data?.so_phieu || "");
+        return true;
+      }
+      this.htsoftPushError =
+        data?.data?.message || "Đẩy hoá đơn vào HTsoft thất bại.";
+    } catch (e) {
+      this.htsoftPushError =
+        "Không kết nối được HTsoft. Kiểm tra mạng rồi đẩy lại.";
+    }
+
+    this.htsoftPushBusy = false;
+    this.showHtsoftPushErrorModal = true; // CHẶN: bắt đẩy lại
+    return false;
+  },
+
+  /** Nút "Đẩy lại HTsoft" ở hộp lỗi: thử lại toàn bộ luồng (push-first). */
+  async retryHtsoftInvoicePush() {
+    this.showHtsoftPushErrorModal = false;
+    await this.openPaidReceiptWithViettelReview();
   },
 
   /**
