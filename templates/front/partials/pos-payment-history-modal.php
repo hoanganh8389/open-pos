@@ -194,7 +194,7 @@ $tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
 // chung (trang Đơn hàng không có posTailwindConfig.htsoftPaymentMethods) nên tự nạp ở đây.
 $tgs_ph_htsoft_pms = [];
 if (isset($wpdb)) {
-    $__ph_pm_t = $wpdb->prefix . 'htsoft_hinhthuctt';
+    $__ph_pm_t = $wpdb->base_prefix . 'htsoft_hinhthuctt'; // global: chung toàn network
     if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $__ph_pm_t)) === $__ph_pm_t) {
         foreach ((array) $wpdb->get_results(
             "SELECT HTTTID, HTTTTEN, NHID FROM {$__ph_pm_t}

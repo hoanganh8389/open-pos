@@ -38,7 +38,7 @@ if (class_exists('TGS_Staff_Data')) {
     $tgs_htsoft_nvid = TGS_Staff_Data::get_htsoft_nvid($current_user->ID);
     if ($tgs_htsoft_nvid !== '') {
         global $wpdb;
-        $__nv_t = $wpdb->prefix . 'htsoft_nhanvien';
+        $__nv_t = $wpdb->base_prefix . 'htsoft_nhanvien'; // global: chung toàn network
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $__nv_t)) === $__nv_t) {
             $__nv = $wpdb->get_row($wpdb->prepare("SELECT NVCODE, NVTEN FROM {$__nv_t} WHERE NVID=%s", $tgs_htsoft_nvid), ARRAY_A);
             if ($__nv) {
@@ -126,7 +126,7 @@ if (class_exists('TGS_POS_Ajax_Order') && method_exists('TGS_POS_Ajax_Order', 'r
 // Loại Tiền mặt / Chuyển khoản / Đa HTTT (đã có sẵn ngoài). value = HTTTID để đẩy đúng phiếu thu.
 $tgs_htsoft_pms = [];
 if (isset($wpdb)) {
-    $__pm_t = $wpdb->prefix . 'htsoft_hinhthuctt';
+    $__pm_t = $wpdb->base_prefix . 'htsoft_hinhthuctt'; // global: chung toàn network
     if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $__pm_t)) === $__pm_t) {
         foreach ((array) $wpdb->get_results(
             "SELECT HTTTID, HTTTTEN, HASDETAIL, PaidByQRCode, NHID FROM {$__pm_t}

@@ -144,7 +144,7 @@ class TGS_POS_HTsoft_Invoice_Push
     private static function default_bank_nhid()
     {
         global $wpdb;
-        $t = $wpdb->prefix . 'htsoft_nganhang';
+        $t = $wpdb->base_prefix . 'htsoft_nganhang'; // global: chung toàn network
         if ($wpdb->get_var("SHOW TABLES LIKE '{$t}'") !== $t) {
             return null;
         }
@@ -254,7 +254,7 @@ class TGS_POS_HTsoft_Invoice_Push
     {
         global $wpdb;
         $id = trim($id);
-        $t = $wpdb->prefix . 'htsoft_hinhthuctt';
+        $t = $wpdb->base_prefix . 'htsoft_hinhthuctt'; // global: chung toàn network
         if ($id === '' || $wpdb->get_var("SHOW TABLES LIKE '{$t}'") !== $t) {
             return [];
         }
@@ -268,7 +268,7 @@ class TGS_POS_HTsoft_Invoice_Push
     private static function httt_by_name(string $ten): array
     {
         global $wpdb;
-        $t = $wpdb->prefix . 'htsoft_hinhthuctt';
+        $t = $wpdb->base_prefix . 'htsoft_hinhthuctt'; // global: chung toàn network
         if ($wpdb->get_var("SHOW TABLES LIKE '{$t}'") !== $t) {
             return [];
         }

@@ -51,7 +51,7 @@ class TGS_POS_HTsoft_Customer_Sync
         $srid = class_exists('TGS_DM_Site') ? (TGS_DM_Site::htsoft_srid() ?: '') : '';
         $prefix = '';
         if ($srid !== '') {
-            $t = $wpdb->prefix . 'htsoft_chinhanh';
+            $t = $wpdb->base_prefix . 'htsoft_chinhanh'; // global: chung toàn network
             if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $t)) === $t) {
                 $ten = (string) $wpdb->get_var($wpdb->prepare("SELECT TEN FROM {$t} WHERE SRID=%s", $srid));
                 if ($ten !== '') {
