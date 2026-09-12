@@ -1081,9 +1081,10 @@ class TGS_POS_Ajax_Order
 
         if ($refund_total > 0) {
             $netting_leg = [
-                'method' => 'cash',
-                // Đây KHÔNG phải phiếu thu tiền thật mà là phần ĐỐI TRỪ với phiếu hoàn
-                // (trên HTsoft là BANHOANTRADOITRU, không sinh phiếu thu). Nhãn để rõ.
+                // KHÔNG phải tiền thật mà là phần ĐỐI TRỪ với phiếu hoàn (trên HTsoft là
+                // BANHOANTRADOITRU, không sinh phiếu thu). Method 'doi_tru' = nhóm non-cash
+                // -> quỹ tiền mặt KHÔNG đếm (nếu để 'cash' + bỏ phiếu chi thì quỹ dôi tiền).
+                'method' => 'doi_tru',
                 'amount' => $refund_total,
                 'label' => 'Đối trừ công nợ',
                 'note' => $note,

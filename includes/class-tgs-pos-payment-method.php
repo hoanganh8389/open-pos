@@ -82,6 +82,18 @@ class TGS_POS_Payment_Method
             ],
 
             /*
+             * ĐỐI TRỪ CÔNG NỢ — KHÔNG phải tiền (giống voucher: vào doanh thu/settlement
+             * NHƯNG KHÔNG vào két). Dùng cho phần "đối trừ" của đơn đổi trả: khách lấy
+             * tiền phiếu hoàn trừ vào đơn mới. Đưa vào nhóm non-cash để quỹ tiền mặt
+             * KHÔNG đếm (khớp HTsoft: đối trừ là công nợ, không phải thu/chi tiền).
+             */
+            'doi_tru' => [
+                'label' => 'Đối trừ công nợ',
+                'group' => self::GROUP_VOUCHER,
+                'receipt' => 'doi_tru',
+            ],
+
+            /*
              * VOUCHER GIẤY — TGS Dokma.
              *
              * Mệnh giá cố định nên số tiền ghi nhận phải là bội số: khách đưa

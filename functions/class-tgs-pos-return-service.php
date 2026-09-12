@@ -1043,7 +1043,11 @@ class TGS_POS_Return_Service
             );
 
             // ── Tạo phiếu chi (PC) để trừ tiền ra, gắn vào PHH ──
-            if ($total_return_amount > 0) {
+            // MẶC ĐỊNH KHÔNG tạo: kế toán muốn hoàn hàng KHÔNG chi tiền mặt trả khách ->
+            // hệ thống ghi "còn nợ khách" (khớp HTsoft: không phiếu chi/MUAPTT; phần đổi trả
+            // đã đối trừ ở đơn bán mới). CASE MỞ: filter trả true để chi tiền thật cho khách.
+            $create_payment_out = (bool) apply_filters('tgs_pos_return_create_payment_out', false, $return_ledger_id, $return_code);
+            if ($create_payment_out && $total_return_amount > 0) {
                 $pc_code = self::generate_ticket_code('PC');
                 $pc_meta_data = [
                     'receipt_method'         => $payment_method,
