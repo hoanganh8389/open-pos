@@ -34,7 +34,7 @@ $current_user = wp_get_current_user();
 $tgs_htsoft_nvid   = '';
 $tgs_htsoft_nvcode = '';
 $tgs_htsoft_nvname = '';
-if (class_exists('TGS_Staff_Data')) {
+if (method_exists('TGS_Staff_Data', 'get_htsoft_nvid')) {
     $tgs_htsoft_nvid = TGS_Staff_Data::get_htsoft_nvid($current_user->ID);
     if ($tgs_htsoft_nvid !== '') {
         global $wpdb;

@@ -88,7 +88,9 @@ class TGS_POS_HTsoft_Invoice_Push
             ));
         }
 
-        $nvid = class_exists('TGS_Staff_Data')
+        // method_exists (không chỉ class_exists) để an toàn khi thiếu plugin
+        // tgs-multisite-hierarchy hoặc bản cũ chưa có method này -> nvid rỗng.
+        $nvid = method_exists('TGS_Staff_Data', 'get_htsoft_nvid')
             ? (string) TGS_Staff_Data::get_htsoft_nvid(get_current_user_id())
             : '';
 
