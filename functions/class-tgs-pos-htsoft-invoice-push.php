@@ -108,23 +108,32 @@ class TGS_POS_HTsoft_Invoice_Push
     private static function friendly_push_error(string $err): string
     {
         $err = trim($err);
-        // 'N101,<mã hàng>,<kho>' / 'N103,...' -> hết tồn.
+        // Lỗi THÔ (kèm chi tiết SQL Server/ODBC...) chỉ ghi LOG SERVER cho IT — TUYỆT ĐỐI
+        // KHÔNG trả ra màn hình (bảo mật: nhân viên/khách không thấy DB, driver, mã lỗi SQL).
+        if ($err !== '') {
+            error_log('[TGS POS] Day hoa don loi (raw, chi log): ' . $err);
+        }
+
+        // Hết/thiếu tồn kho ('N101,<mã hàng>,<kho>' / 'N103,...') — chỉ nêu mã hàng + kho (dữ
+        // liệu nghiệp vụ, không phải chi tiết DB) để nhân viên biết xử lý.
         if (preg_match('/N10[13]\s*,\s*([^,]+)\s*,\s*([^,\]\s]+)/i', $err, $m)) {
-            return 'HTsoft báo HẾT/THIẾU TỒN KHO: mặt hàng ' . trim($m[1]) . ' tại kho ' . trim($m[2])
-                . '. Vào HTsoft nhập/kiểm tra tồn cho mặt hàng này rồi bấm Đẩy lại.';
+            return 'Mặt hàng ' . trim($m[1]) . ' đang hết/thiếu tồn kho (kho ' . trim($m[2])
+                . '). Vui lòng kiểm tra tồn rồi bấm Đẩy lại.';
         }
+        // Trùng số phiếu.
         if (preg_match('/đã tồn tại|100-\s*Số phiếu/iu', $err)) {
-            return 'Trùng số phiếu trên HTsoft (đã tự thử cấp số mới nhiều lần vẫn vướng). Bấm Đẩy lại.';
+            return 'Số phiếu bị trùng, hệ thống đang cấp lại số. Vui lòng bấm Đẩy lại.';
         }
-        // Lỗi nghiệp vụ 999-... (không được bán, sai giá, số lượng lẻ...) -> bỏ tiền tố mã.
-        if (preg_match('/999-\s*(.+)$/su', $err, $m)) {
-            return trim($m[1]);
+        // Lỗi nghiệp vụ '999-<mô tả tiếng Việt>' (sai giá, không được bán, số lượng lẻ...):
+        // chỉ lấy PHẦN MÔ TẢ, bỏ mọi tiền tố kỹ thuật ([Microsoft][ODBC...][SQL Server], mã 999-).
+        if (preg_match('/999-\s*([^\[\]]+)/su', $err, $m)) {
+            $msg = trim($m[1]);
+            if ($msg !== '') {
+                return $msg;
+            }
         }
-        if (preg_match('/ODBC|SQL Server|Login|timeout|connection|network|Communication/i', $err)) {
-            return 'Không gửi được vào HTsoft (lỗi kết nối/máy chủ). Kiểm tra mạng rồi bấm Đẩy lại. Chi tiết: '
-                . mb_substr($err, 0, 200);
-        }
-        return $err !== '' ? $err : 'Đẩy hoá đơn vào HTsoft thất bại.';
+        // Mọi lỗi khác (kết nối, ODBC, SQL Server, timeout...) -> câu CHUNG CHUNG, không lộ gì.
+        return 'Chưa gửi được hoá đơn. Vui lòng kiểm tra kết nối rồi bấm Đẩy lại.';
     }
 
     /* --------------------------------------------------------------- branch */
