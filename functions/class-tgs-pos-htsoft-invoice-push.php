@@ -1460,7 +1460,13 @@ class TGS_POS_HTsoft_Invoice_Push
             $ci = 0; // con trỏ vào $codes (mã phiếu thu HTsoft THẬT)
             foreach ((array) $rows as $i => $row) {
                 if (!empty($offset_flags[$i])) {
-                    continue; // dòng đối trừ -> không có phiếu thu HTsoft, giữ nguyên
+                    // Dòng ĐỐI TRỪ: không có phiếu thu HTsoft -> xóa mã (đừng giả làm
+                    // phiếu thu, tránh trùng mã) + tiêu đề rõ ràng, không tham chiếu mã cũ.
+                    $wpdb->update($lt, [
+                        'local_ledger_code'  => '',
+                        'local_ledger_title' => 'Đối trừ công nợ (' . $main_code . ')',
+                    ], ['local_ledger_id' => (int) $row->local_ledger_id]);
+                    continue;
                 }
                 if (!isset($codes[$ci])) {
                     break;
