@@ -7031,13 +7031,13 @@ if (
                                         <tr :class="[
                                                 (row.rowType === 'gift' || row.rowType === 'lowest_gift_bundle') ? 'is-promo-kind-gift' : 'is-promo-kind-sale',
                                                 row.selected ? 'is-promo-selected' : '',
-                                                row.outOfStock ? 'is-promo-out' : (row.disabled ? 'is-promo-off' : 'is-promo-pickable')
+                                                row.outOfStock ? 'is-promo-out' : (getPromotionSelectionRowVisualDisabledReason(row) !== '' ? 'is-promo-off' : 'is-promo-pickable')
                                             ]"
-                                            :title="row.outOfStock ? 'Hết tồn — không xuất quà được' : (row.disabled ? 'Trùng sản phẩm với khuyến mãi đã tick' : 'Bấm vào dòng để chọn / bỏ chọn')"
+                                            :title="row.outOfStock ? 'Hết tồn — không xuất quà được' : (getPromotionSelectionRowVisualDisabledReason(row) !== '' ? 'Không thể chọn thêm quà theo giới hạn đơn' : 'Bấm vào dòng để chọn / bỏ chọn')"
                                             x-on:click="togglePromotionSelectionRow(row.rowKey)">
                                             <td data-promo-key="chon" class="text-center">
                                                 <span class="pos-promo-check" aria-hidden="true"
-                                                    :class="[row.selected ? 'is-checked' : '', row.disabled ? 'is-locked' : '']">
+                                                    :class="[row.selected ? 'is-checked' : '', getPromotionSelectionRowVisualDisabledReason(row) !== '' ? 'is-locked' : '']">
                                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"
                                                         fill="currentColor" class="h-3.5 w-3.5">
                                                         <path fill-rule="evenodd"
