@@ -559,6 +559,10 @@ class TGS_POS_HTsoft_Invoice_Push
             'invoice_httt_id'  => $inv_httt['id'],  // HTTT đại diện -> header BANHOADON.HTTTID/HTTTTEN
             'invoice_httt_ten' => $inv_httt['ten'],
             'payments' => $payments,   // phiếu thu theo hình thức (Đa HTTT -> nhiều)
+            // Đơn ĐỔI TRẢ: cho phép hóa đơn KHÔNG phiếu thu khi khách trả thêm 0đ (payments
+            // rỗng vì dòng đối trừ đã bị bỏ). Giữ CÒN NỢ = tổng -> để BANHOANTRADOITRU đối trừ.
+            // Không có cờ này -> connector auto tạo phiếu thu tiền mặt -> hết nợ -> KHÔNG đối trừ được.
+            'allow_no_receipt' => self::has_offset_netting($order),
             'ngay_hd'  => $ngay_hd,    // ngày bán thật (không dùng now())
             'ghi_chu'  => mb_substr((string) $order->local_ledger_note, 0, 100), // DIENGIAI nvarchar(100)
         ];
