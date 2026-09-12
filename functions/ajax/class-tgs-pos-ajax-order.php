@@ -3888,7 +3888,7 @@ class TGS_POS_Ajax_Order
             (string) ($date_range['start'] ?? ''),
             (string) ($date_range['end'] ?? ''),
             $cache_version,
-            'v6',
+            'v7', // bump: chuẩn hoá nhãn "QR Đi" -> "Chuyển khoản"
         ]));
         $cached_payload = get_transient($cache_key);
         if (is_array($cached_payload)) {
@@ -4693,6 +4693,16 @@ class TGS_POS_Ajax_Order
                 $label = class_exists('TGS_POS_Payment_Method')
                     ? TGS_POS_Payment_Method::label($source_method)
                     : strtoupper((string) $source_method);
+            }
+
+            /*
+             * CHUẨN HOÁ nhãn cổng QR ngân hàng -> "Chuyển khoản" cho NHẤT QUÁN.
+             * Đơn cũ lưu nhãn "QR Đi" (ttck_up_vietinbank/mbbank…), đơn mới đã là
+             * "Chuyển khoản" -> gom về một tên. Giữ hậu tố "(đối trừ)" nếu có. POS
+             * AGR CT / POS VTB CN (thẻ) và voucher KHÔNG đụng (nhãn riêng, giữ tách).
+             */
+            if (stripos((string) $source_method, 'ttck_up_') === 0 || mb_stripos($label, 'qr đi') !== false) {
+                $label = 'Chuyển khoản' . ((mb_stripos($label, 'đối trừ') !== false) ? ' (đối trừ)' : '');
             }
 
             /*

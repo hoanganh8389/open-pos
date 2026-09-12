@@ -216,6 +216,29 @@ class TGS_POS_HTsoft_Invoice_Push
                 }
             }
 
+            // VOUCHER: map sang đúng HTTT voucher của HTsoft (KHÔNG để rơi vào "Chuyển
+            // khoản"). Khách chọn voucher thì HTsoft phải ghi voucher. CASE MỞ: filter đổi map.
+            if (stripos($raw, 'voucher') === 0) {
+                $vmap = (array) apply_filters('tgs_pos_htsoft_voucher_httt', [
+                    'voucher_20k' => 'Voucher 20K - TGS Dokma Eco',
+                    'voucher_37k' => 'Voucher 37K - TGS Dokma Premium',
+                    'voucher'     => 'VOUCHER',
+                ]);
+                $vname = $vmap[$method] ?? ($vmap['voucher'] ?? 'VOUCHER');
+                $hv = self::httt_by_name($vname);
+                if (!empty($hv['id'])) {
+                    $payments[] = [
+                        'htttid'       => $hv['id'],
+                        'htttten'      => $hv['ten'],
+                        'nhid'         => null,  // voucher không qua ngân hàng
+                        'paid_by_cash' => 0,
+                        'amount'       => $amt,
+                        'ghi_chu'      => '',
+                    ];
+                    continue;
+                }
+            }
+
             $is_cash = $method === 'cash'
                 || mb_stripos($label, 'tiền mặt') !== false
                 || mb_stripos($label, 'tien mat') !== false;
