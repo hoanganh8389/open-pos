@@ -724,7 +724,8 @@ class TGS_POS_HTsoft_Invoice_Push
                         $result_meta['error_z'] = (string) ($rz['error'] ?? '');
                         self::save_meta($sale_ledger_id, $result_meta);
                         return ['ok' => false, 'so_phieu' => $main_code,
-                            'error' => 'Đẩy bill Z lỗi: ' . (string) ($rz['error'] ?? '')];
+                            'error' => self::friendly_push_error((string) ($rz['error'] ?? '')),
+                            'raw'   => (string) ($rz['error'] ?? '')];
                     }
                     $result_meta['bhdcode_z'] = (string) $rz['so_phieu'];
                     $result_meta['bhdid_z'] = (string) ($rz['bhdid'] ?? '');
@@ -933,7 +934,8 @@ class TGS_POS_HTsoft_Invoice_Push
         ];
         $r = $svc->updateRetail($payload, false);
         if (empty($r['ok'])) {
-            return ['ok' => false, 'error' => (string) ($r['error'] ?? ''), 'so_phieu' => $bhdcode];
+            return ['ok' => false, 'error' => self::friendly_push_error((string) ($r['error'] ?? '')),
+                'raw' => (string) ($r['error'] ?? ''), 'so_phieu' => $bhdcode];
         }
 
         // Dấu vết đã sửa (không bắt buộc, chỉ để soi).
@@ -974,7 +976,8 @@ class TGS_POS_HTsoft_Invoice_Push
         // 1) Sửa phiếu chính (bớt dòng vừa chuyển).
         $rMain = self::edit_order_lines($main_sale_ledger_id);
         if (empty($rMain['ok'])) {
-            return ['ok' => false, 'error' => 'Sửa phiếu chính lỗi: ' . (string) ($rMain['error'] ?? '')];
+            return ['ok' => false, 'error' => self::friendly_push_error((string) ($rMain['error'] ?? '')),
+                'raw' => (string) ($rMain['error'] ?? '')];
         }
 
         // 2) Bill Z: có mã Z -> sửa; chưa có -> tạo.
@@ -982,7 +985,8 @@ class TGS_POS_HTsoft_Invoice_Push
             if ($promo_child_id > 0) {
                 $rz = self::edit_order_lines($promo_child_id);
                 if (empty($rz['ok'])) {
-                    return ['ok' => false, 'error' => 'Sửa bill Z lỗi: ' . (string) ($rz['error'] ?? '')];
+                    return ['ok' => false, 'error' => self::friendly_push_error((string) ($rz['error'] ?? '')),
+                        'raw' => (string) ($rz['error'] ?? '')];
                 }
             }
             return ['ok' => true, 'bhdcode' => (string) $meta['bhdcode'], 'bhdcode_z' => (string) $meta['bhdcode_z']];
@@ -990,7 +994,8 @@ class TGS_POS_HTsoft_Invoice_Push
 
         $rz = self::create_z_invoice($main_sale_ledger_id, $promo_child_id);
         if (empty($rz['ok'])) {
-            return ['ok' => false, 'error' => 'Tạo bill Z lỗi: ' . (string) ($rz['error'] ?? '')];
+            return ['ok' => false, 'error' => self::friendly_push_error((string) ($rz['error'] ?? '')),
+                'raw' => (string) ($rz['error'] ?? '')];
         }
         return ['ok' => true, 'bhdcode' => (string) $meta['bhdcode'], 'bhdcode_z' => (string) ($rz['bhdcode_z'] ?? '')];
     }
@@ -1068,7 +1073,8 @@ class TGS_POS_HTsoft_Invoice_Push
         ];
         $r = $svc->createRetail($payloadZ, false, true); // isSub = true (không phiếu thu)
         if (empty($r['ok'])) {
-            return ['ok' => false, 'error' => (string) ($r['error'] ?? '')];
+            return ['ok' => false, 'error' => self::friendly_push_error((string) ($r['error'] ?? '')),
+                'raw' => (string) ($r['error'] ?? '')];
         }
 
         // Lưu mã Z HTsoft trả về vào meta phiếu CHÍNH + reconcile mã local Z.
@@ -1137,7 +1143,8 @@ class TGS_POS_HTsoft_Invoice_Push
         ];
         $r = $svc->addReceipts($payload, false);
         if (empty($r['ok'])) {
-            return ['ok' => false, 'error' => (string) ($r['error'] ?? '')];
+            return ['ok' => false, 'error' => self::friendly_push_error((string) ($r['error'] ?? '')),
+                'raw' => (string) ($r['error'] ?? '')];
         }
 
         // Reconcile mã phiếu thu local -> BPTTCODE HTsoft (theo thứ tự).
@@ -1300,7 +1307,8 @@ class TGS_POS_HTsoft_Invoice_Push
         ];
         $r = $svc->replaceReceipts($payload, false);
         if (empty($r['ok'])) {
-            return ['ok' => false, 'error' => (string) ($r['error'] ?? '')];
+            return ['ok' => false, 'error' => self::friendly_push_error((string) ($r['error'] ?? '')),
+                'raw' => (string) ($r['error'] ?? '')];
         }
 
         // Reconcile mã phiếu thu local -> BPTTCODE mới (theo thứ tự).
@@ -1467,7 +1475,8 @@ class TGS_POS_HTsoft_Invoice_Push
         if (empty($r['ok'])) {
             self::save_meta($return_ledger_id, ['status' => 'failed', 'error' => (string) ($r['error'] ?? ''),
                 'at' => current_time('mysql')]);
-            return ['ok' => false, 'error' => (string) ($r['error'] ?? '')];
+            return ['ok' => false, 'error' => self::friendly_push_error((string) ($r['error'] ?? '')),
+                'raw' => (string) ($r['error'] ?? '')];
         }
 
         $mptt = is_array($r['phieu_chi'] ?? null) ? $r['phieu_chi'] : [];
