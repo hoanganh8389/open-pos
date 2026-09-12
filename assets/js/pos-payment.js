@@ -634,8 +634,20 @@ window.posPaymentMethods = {
         false,
     };
 
-    // Nếu commit deferred (cart chưa xóa khi submit) thì xóa giỏ ở đây
+    // Nếu commit deferred (cart chưa xóa khi submit) thì xóa giỏ ở đây.
     if (typeof this.clearCart === "function" && this.getCurrentTab && this.getCurrentTab().cart.length > 0) {
+      // SNAPSHOT giỏ TRƯỚC khi xóa: nếu ĐẨY HTsoft LỖI (hết tồn/kết nối...) thì khôi
+      // phục lại giỏ để nhân viên thấy hàng & Đẩy lại, KHÔNG phải nhập lại từ đầu.
+      try {
+        this._pushFailSnapshot = {
+          cart: JSON.parse(JSON.stringify(this.getCurrentTab().cart || [])),
+          customer: this.selectedCustomer
+            ? JSON.parse(JSON.stringify(this.selectedCustomer))
+            : null,
+        };
+      } catch (e) {
+        this._pushFailSnapshot = null;
+      }
       this.clearCart();
       this.clearCustomer();
       this.clearSelectedRewards();
@@ -643,6 +655,26 @@ window.posPaymentMethods = {
         this.resetCurrentTabInvoiceMeta();
       }
     }
+  },
+
+  /**
+   * Khôi phục giỏ hàng đã snapshot khi ĐẨY HTsoft lỗi — để nhân viên thấy lại hàng
+   * và bấm "Đẩy lại" (đơn đã lưu, đẩy lại idempotent). Chỉ khôi phục khi giỏ hiện
+   * đang TRỐNG (tránh đè lên đơn khác đang dựng dở).
+   */
+  restoreCartAfterPushFail() {
+    const snap = this._pushFailSnapshot;
+    if (!snap || !Array.isArray(snap.cart) || snap.cart.length === 0) return;
+    const tab = this.getCurrentTab && this.getCurrentTab();
+    if (!tab || (Array.isArray(tab.cart) && tab.cart.length > 0)) return;
+    try {
+      tab.cart = JSON.parse(JSON.stringify(snap.cart));
+      if (snap.customer) {
+        this.selectedCustomer = snap.customer;
+        tab.customer = snap.customer;
+      }
+      if (typeof this.queueCartStateSave === "function") this.queueCartStateSave();
+    } catch (e) {}
   },
 
   /* ─── Polling VietinBank API trong 5 phút QR (class VTBPoller toàn cục) ───
@@ -1042,6 +1074,16 @@ window.posPaymentMethods = {
         this.htsoftPushError = "";
         this.showHtsoftPushErrorModal = false;
         this.htsoftLastSoPhieu = String(data?.data?.so_phieu || "");
+        // Bill hiển thị NGAY sau bán (trước màn gửi thuế) phải mang SỐ PHIẾU HTsoft VỪA
+        // CẤP — không phải mã local tạm. HTsoft là gốc, nhiều người truy cập nên không
+        // được cache/để mã cũ. (Đơn tách bill Z -> giữ mã chính.)
+        if (this.htsoftLastSoPhieu) {
+          this.receiptNo = this.htsoftLastSoPhieu;
+          if (this.lastOrderInfo && typeof this.lastOrderInfo === "object") {
+            this.lastOrderInfo.sale_code = this.htsoftLastSoPhieu;
+          }
+        }
+        this._pushFailSnapshot = null; // đẩy xong -> bỏ snapshot giỏ
         return true;
       }
       this.htsoftPushError =
@@ -1052,6 +1094,9 @@ window.posPaymentMethods = {
     }
 
     this.htsoftPushBusy = false;
+    // ĐẨY LỖI -> khôi phục lại GIỎ HÀNG đã snapshot (nhân viên thấy lại hàng, bấm "Đẩy
+    // lại" — đơn đã lưu, đẩy lại không tạo trùng). Không để họ mất công nhập lại.
+    this.restoreCartAfterPushFail();
     this.showHtsoftPushErrorModal = true; // CHẶN: bắt đẩy lại
     return false;
   },

@@ -101,6 +101,32 @@ class TGS_POS_HTsoft_Invoice_Push
         $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $key));
     }
 
+    /**
+     * Chuyển lỗi HTsoft thô -> câu tiếng Việt RÕ RÀNG cho nhân viên (để đối soát/biết cách xử lý).
+     * N101/N103 (sp_InsertBANCTHOADON) = HẾT/THIẾU TỒN KHO; 100 = trùng số phiếu; 999 = nghiệp vụ.
+     */
+    private static function friendly_push_error(string $err): string
+    {
+        $err = trim($err);
+        // 'N101,<mã hàng>,<kho>' / 'N103,...' -> hết tồn.
+        if (preg_match('/N10[13]\s*,\s*([^,]+)\s*,\s*([^,\]\s]+)/i', $err, $m)) {
+            return 'HTsoft báo HẾT/THIẾU TỒN KHO: mặt hàng ' . trim($m[1]) . ' tại kho ' . trim($m[2])
+                . '. Vào HTsoft nhập/kiểm tra tồn cho mặt hàng này rồi bấm Đẩy lại.';
+        }
+        if (preg_match('/đã tồn tại|100-\s*Số phiếu/iu', $err)) {
+            return 'Trùng số phiếu trên HTsoft (đã tự thử cấp số mới nhiều lần vẫn vướng). Bấm Đẩy lại.';
+        }
+        // Lỗi nghiệp vụ 999-... (không được bán, sai giá, số lượng lẻ...) -> bỏ tiền tố mã.
+        if (preg_match('/999-\s*(.+)$/su', $err, $m)) {
+            return trim($m[1]);
+        }
+        if (preg_match('/ODBC|SQL Server|Login|timeout|connection|network|Communication/i', $err)) {
+            return 'Không gửi được vào HTsoft (lỗi kết nối/máy chủ). Kiểm tra mạng rồi bấm Đẩy lại. Chi tiết: '
+                . mb_substr($err, 0, 200);
+        }
+        return $err !== '' ? $err : 'Đẩy hoá đơn vào HTsoft thất bại.';
+    }
+
     /* --------------------------------------------------------------- branch */
 
     /** Override chi nhánh cho connector: srid + prefix + kho (tgs_site_code) + nvid. */
@@ -629,9 +655,11 @@ class TGS_POS_HTsoft_Invoice_Push
                 self::release_branch_lock($lock);
             }
             if (empty($r['ok'])) {
-                self::save_meta($sale_ledger_id, ['status' => 'failed', 'error' => (string) ($r['error'] ?? ''),
+                $raw = (string) ($r['error'] ?? '');
+                self::save_meta($sale_ledger_id, ['status' => 'failed', 'error' => $raw,
                     'at' => current_time('mysql')]);
-                return ['ok' => false, 'error' => 'Đẩy phiếu chính lỗi: ' . (string) ($r['error'] ?? '')];
+                // Trả câu lỗi RÕ RÀNG (hết tồn / trùng số / kết nối...) cho nhân viên đối soát.
+                return ['ok' => false, 'error' => self::friendly_push_error($raw), 'raw' => $raw];
             }
             $main_code = (string) $r['so_phieu'];
             $main_bhdid = (string) ($r['bhdid'] ?? '');
