@@ -71,6 +71,36 @@ class TGS_POS_HTsoft_Invoice_Push
         return ['ok' => true, 'skipped' => 'push_disabled', 'so_phieu' => '', 'so_phieu_z' => ''];
     }
 
+    /**
+     * KHÓA serialize theo CHI NHÁNH khi cấp số phiếu HTsoft (MySQL GET_LOCK — cùng MySQL
+     * cho cả network nên chặn được mọi site/user đẩy vào cùng chi nhánh). Vì BHDCODE không
+     * có unique index, HTsoft chỉ IF EXISTS trong sproc (không atomic) -> 2 người đẩy đồng
+     * thời có thể lọt cùng số. Khóa này đảm bảo TUYỆT ĐỐI 1 người cấp số 1 lúc.
+     * Trả tên khóa (để RELEASE) nếu lấy được, '' nếu timeout/lỗi (vẫn cho đẩy — retry
+     * chống-trùng ở createRetail đỡ nốt).
+     */
+    private static function acquire_branch_lock(string $prefix): string
+    {
+        global $wpdb;
+        $prefix = preg_replace('/[^A-Za-z0-9_]/', '', $prefix);
+        if ($prefix === '') {
+            return '';
+        }
+        $key = 'tgs_htsoft_push_' . $prefix;
+        $got = $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 15)', $key)); // chờ tối đa 15s
+        return ((string) $got === '1') ? $key : '';
+    }
+
+    /** Nhả khóa chi nhánh (an toàn khi $key rỗng). */
+    private static function release_branch_lock(string $key): void
+    {
+        if ($key === '') {
+            return;
+        }
+        global $wpdb;
+        $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $key));
+    }
+
     /* --------------------------------------------------------------- branch */
 
     /** Override chi nhánh cho connector: srid + prefix + kho (tgs_site_code) + nvid. */
@@ -589,7 +619,15 @@ class TGS_POS_HTsoft_Invoice_Push
              * (getNextBhdCode: đúng format 12 ký tự + chống trùng sẵn). Lưu mã HTsoft
              * cấp vào meta để đối chiếu.
              */
-            $r = $svc->createRetail($payload, false, false);
+            // KHÓA theo CHI NHÁNH khi cấp số phiếu: BHDCODE không có unique index (HTsoft
+            // chỉ IF EXISTS trong sproc, không atomic) -> 2 người đẩy cùng lúc có thể trùng.
+            // GET_LOCK (network-wide, mọi site/user cùng MySQL) serialize -> tuyệt đối không trùng.
+            $lock = self::acquire_branch_lock((string) $branch['code_prefix']);
+            try {
+                $r = $svc->createRetail($payload, false, false);
+            } finally {
+                self::release_branch_lock($lock);
+            }
             if (empty($r['ok'])) {
                 self::save_meta($sale_ledger_id, ['status' => 'failed', 'error' => (string) ($r['error'] ?? ''),
                     'at' => current_time('mysql')]);

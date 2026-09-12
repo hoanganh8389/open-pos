@@ -998,9 +998,9 @@ function initPosApp() {
       if (typeof this.restoreSplitPaymentStateFromTab === "function") {
         this.restoreSplitPaymentStateFromTab(newTab);
       }
-      if (!initialSaleCode) {
-        this.syncTabInvoiceCodeFromBackend(newTab, { force: true });
-      }
+      // LUÔN đồng bộ realtime từ backend (HTsoft MAX+1 hiện tại), kể cả khi có mã tạm ban
+      // đầu — mã tạm chỉ hiện chớp nhoáng rồi thay bằng số mới nhất từ HTsoft.
+      this.syncTabInvoiceCodeFromBackend(newTab, { force: true });
       this.restoreCustomerSearchFromTab(newTab);
       if (typeof this.restorePromotionStateFromTab === "function") {
         this.restorePromotionStateFromTab(newTab);
@@ -1047,6 +1047,11 @@ function initPosApp() {
       }
       if (typeof this.restoreHtSoftImagesFromTab === "function") {
         this.restoreHtSoftImagesFromTab(tab);
+      }
+      // Chuyển sang tab đang TRỐNG (chưa có hàng) -> cập nhật realtime số phiếu = MAX+1 mới
+      // nhất từ HTsoft (đơn khác vừa đẩy làm số đổi). Tab đã có hàng thì GIỮ số đang dựng.
+      if (!Array.isArray(tab.cart) || tab.cart.length === 0) {
+        this.syncTabInvoiceCodeFromBackend(tab, { force: true });
       }
       if (typeof this.queueCartStateSave === "function") {
         this.queueCartStateSave();
@@ -1182,11 +1187,10 @@ function initPosApp() {
     },
 
     async requestBackendSaleCode() {
-      const prefetchedCode = this.consumePrefetchedSaleCode();
-      if (prefetchedCode) {
-        return prefetchedCode;
-      }
-
+      // LUÔN hỏi backend để lấy mã REALTIME (HTsoft là gốc: số phiếu = MAX+1 hiện tại từ
+      // HTsoft). KHÔNG dùng pool prefetch nữa vì pool giữ mã CŨ -> mỗi tab hiển thị lệch,
+      // vài lần bấm mới ra số mới nhất. Số phiếu THẬT vẫn do HTsoft cấp lúc đẩy — đây chỉ
+      // là số hiển thị, nhưng phải đúng realtime.
       const formData = new FormData();
       formData.append("action", "tgs_pos_get_next_sale_code");
       formData.append(
