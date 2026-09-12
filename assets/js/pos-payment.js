@@ -797,15 +797,18 @@ window.posPaymentMethods = {
   },
 
   /**
-   * Nội dung chuyển khoản: "<mã phiếu bán chính> - <tên shop>" — đúng công
-   * thức TTCK_API::build_transfer_content() bên server (xem file đó). Dùng ở
-   * đây cho các màn XEM TRƯỚC dựng QR phía client (Đa HTTT ở chế độ preview,
-   * chưa có bản ghi payment thật) — QR THẬT lúc chốt đơn vẫn lấy `qr_url` do
-   * server trả về (đã đúng mã phiếu từ server), hàm này chỉ để hai bên hiện
-   * cùng một định dạng, không để màn preview còn kiểu chữ cũ.
+   * Nội dung chuyển khoản QR động: "<mã shop>QR<5 ký tự ngẫu nhiên> - <tên shop>"
+   * — đúng công thức TTCK_API::build_qr_content() bên server (xem file đó).
+   * Dùng ở đây cho các màn XEM TRƯỚC dựng QR phía client (Đa HTTT ở chế độ
+   * preview, chưa có bản ghi payment thật) — QR THẬT lúc chốt đơn vẫn lấy
+   * `qr_url` do server trả về (đã đúng mã ngẫu nhiên từ server), hàm này chỉ để
+   * hai bên hiện cùng một định dạng, không để màn preview còn kiểu chữ cũ.
    *
    * `posTailwindConfig.qrTransferContent` giờ chỉ còn tên shop (server không
-   * biết mã phiếu tại thời điểm nạp trang) — ghép mã phiếu vào phía client.
+   * biết mã phiếu tại thời điểm nạp trang) — ghép mã QR vào phía client.
+   *
+   * Lưu ý: hàm `build_transfer_content()` ở server đã DEPRECATED — dùng
+   * `build_qr_content()` cho luồng QR động mới (random token).
    */
   /**
    * 5 ký tự ngẫu nhiên — giống hệt bảng chữ bên server
