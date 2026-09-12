@@ -184,6 +184,14 @@ class TGS_POS_HTsoft_Invoice_Push
         $httt_bank = self::httt_by_name('Chuyển khoản');
         $payments = [];
         foreach ($receipts as $r) {
+            // DÒNG ĐỐI TRỪ (=đúng tiền hoàn của phiếu hoàn kèm theo) KHÔNG phải tiền thật
+            // -> mặc định KHÔNG đẩy phiếu thu này lên HTsoft (đối trừ ở sổ công nợ; phiếu bán
+            // giữ "khách còn nợ", phiếu hoàn giữ "mình nợ khách"). Tiền khách TRẢ THÊM vẫn đẩy.
+            // CASE MỞ: filter trả true để đẩy cả dòng đối trừ (khôi phục hành vi cũ).
+            if (!empty($r['offset_netting'])
+                && !apply_filters('tgs_pos_htsoft_push_offset_receipt', false, $order)) {
+                continue;
+            }
             $amt = round((float) ($r['amount'] ?? 0));
             if ($amt <= 0) {
                 continue;
@@ -202,7 +210,7 @@ class TGS_POS_HTsoft_Invoice_Push
                         'nhid'         => $h['nhid'] !== '' ? $h['nhid'] : $bank,
                         'paid_by_cash' => 0,
                         'amount'       => $amt,
-                        'ghi_chu'      => 'Thanh toán ngay',
+                        'ghi_chu'      => '', // ghi chú phiếu thu để TRỐNG (khớp native HTsoft)
                     ];
                     continue;
                 }
@@ -218,10 +226,34 @@ class TGS_POS_HTsoft_Invoice_Push
                 'nhid'         => $is_cash ? null : $bank,
                 'paid_by_cash' => $is_cash ? 1 : 0,
                 'amount'       => $amt,
-                'ghi_chu'      => 'Thanh toán ngay', // ghi chú phiếu thu (như native HTsoft), không dùng label loại
+                'ghi_chu'      => '', // ghi chú phiếu thu để TRỐNG (khớp native HTsoft)
             ];
         }
         return $payments;
+    }
+
+    /** Đơn có phần ĐỐI TRỪ (đổi trả)? = payment_receipts có dòng offset_netting. */
+    private static function has_offset_netting($order): bool
+    {
+        global $wpdb;
+        $mid = (int) ($order->local_ledger_meta_id ?? 0);
+        if ($mid <= 0) {
+            return false;
+        }
+        $mv = $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_meta_value FROM {$wpdb->prefix}local_ledger_meta WHERE local_ledger_meta_id=%d",
+            $mid
+        ));
+        $m = json_decode((string) $mv, true);
+        if (!is_array($m) || empty($m['payment_receipts']) || !is_array($m['payment_receipts'])) {
+            return false;
+        }
+        foreach ($m['payment_receipts'] as $r) {
+            if (!empty($r['offset_netting'])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -450,6 +482,16 @@ class TGS_POS_HTsoft_Invoice_Push
         $payments = self::payments_of($order);
         $inv_httt = self::representative_httt($payments);
 
+        // Đơn ĐỔI TRẢ (có đối trừ) -> HTTT đại diện của HÓA ĐƠN = "Đối trừ công nợ"
+        // (không phải Tiền mặt). Các phiếu thu bổ sung (khách trả thêm) vẫn giữ HTTT
+        // thật của chúng ($payments không đổi). CASE MỞ: filter đổi tên HTTT.
+        if (self::has_offset_netting($order)) {
+            $htt_dt = self::httt_by_name((string) apply_filters('tgs_pos_htsoft_offset_httt_name', 'Đối trừ công nợ'));
+            if (!empty($htt_dt['id'])) {
+                $inv_httt = ['id' => $htt_dt['id'], 'ten' => $htt_dt['ten']];
+            }
+        }
+
         $base_payload = [
             'khach'    => ['ma' => $cust['code'], 'ten' => $cust['name'], 'di_dong' => $cust['phone']],
             'nvid'     => $branch['nvid'],
@@ -569,8 +611,94 @@ class TGS_POS_HTsoft_Invoice_Push
         }
 
         self::save_meta($sale_ledger_id, $result_meta);
+
+        // ── ĐỔI TRẢ: đối trừ phiếu hoàn ↔ phiếu bán mới trên HTsoft ────────────
+        // Đơn này là "hoàn kết hợp đổi trả" -> link BANHOANTRADOITRU để phiếu bán mới
+        // hết nợ và phiếu hoàn tất toán (thay cho phiếu chi). Chạy Ở ĐÂY vì lúc này cả
+        // phiếu hoàn (đẩy trước, ở return_committed) lẫn phiếu bán đều đã lên HTsoft.
+        // Best-effort: lỗi CHỈ log, KHÔNG làm đơn trả ok=false (phiếu đã trên HTsoft).
+        try {
+            self::maybe_link_return_offset($sale_ledger_id, $main_code, $svc);
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] Doi tru phieu hoan loi (sale ' . $sale_ledger_id . '): ' . $e->getMessage());
+        }
+
         return ['ok' => true, 'sale_code' => $main_code, 'so_phieu' => $main_code,
             'so_phieu_z' => (string) ($result_meta['bhdcode_z'] ?? '')];
+    }
+
+    /**
+     * Nếu phiếu bán này là ĐỔI TRẢ (có dòng payment_receipts đánh dấu offset_netting +
+     * offset_return_ledger_id) -> đẩy ĐỐI TRỪ (BANHOANTRADOITRU) giữa phiếu hoàn đó và
+     * phiếu bán mới lên HTsoft. Idempotent (đã đối trừ -> connector cap nợ về 0 -> bỏ qua;
+     * meta 'offset_linked' chặn gọi lại). Không phải đổi trả -> return im. Best-effort.
+     * CASE MỞ: filter 'tgs_pos_htsoft_link_return_offset' trả false để tắt.
+     */
+    private static function maybe_link_return_offset(int $sale_ledger_id, string $bhdcode, $svc): void
+    {
+        if (!apply_filters('tgs_pos_htsoft_link_return_offset', true, $sale_ledger_id)) {
+            return;
+        }
+        if ($bhdcode === '') {
+            return;
+        }
+        $meta = self::get_meta($sale_ledger_id);
+        if (!empty($meta['offset_linked'])) {
+            return; // đã đối trừ rồi
+        }
+
+        // Tìm dòng đối trừ trong payment_receipts của đơn (return_ledger_id + số tiền).
+        global $wpdb;
+        $order = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_meta_id FROM `{$wpdb->prefix}local_ledger` WHERE local_ledger_id=%d",
+            $sale_ledger_id
+        ));
+        $mid = (int) ($order->local_ledger_meta_id ?? 0);
+        if ($mid <= 0) {
+            return;
+        }
+        $mv = $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_meta_value FROM {$wpdb->prefix}local_ledger_meta WHERE local_ledger_meta_id=%d",
+            $mid
+        ));
+        $m = json_decode((string) $mv, true);
+        $receipts = (is_array($m) && !empty($m['payment_receipts']) && is_array($m['payment_receipts']))
+            ? $m['payment_receipts'] : [];
+
+        $return_id = 0;
+        $doitru = 0.0;
+        foreach ($receipts as $r) {
+            if (!empty($r['offset_netting'])) {
+                $return_id = (int) ($r['offset_return_ledger_id'] ?? 0);
+                $doitru   += round((float) ($r['amount'] ?? 0)); // gộp phòng nhiều dòng đối trừ
+            }
+        }
+        if ($return_id <= 0 || $doitru <= 0) {
+            return; // không phải đơn đổi trả
+        }
+
+        // Phiếu hoàn phải đã đẩy HTsoft (có bhtcode) — nó đẩy TRƯỚC ở return_committed.
+        $rmeta = self::get_meta($return_id);
+        $bhtcode = (string) ($rmeta['bhtcode'] ?? '');
+        if ($bhtcode === '') {
+            error_log('[TGS POS] Doi tru: phieu hoan (return ' . $return_id . ') chua day HTsoft -> bo qua doi tru sale ' . $sale_ledger_id);
+            return;
+        }
+
+        $r = $svc->linkReturnOffset(['bhdcode' => $bhdcode, 'bhtcode' => $bhtcode, 'doitru' => $doitru], false);
+        if (empty($r['ok'])) {
+            error_log('[TGS POS] Doi tru phieu hoan that bai (sale ' . $sale_ledger_id . ', ' . $bhdcode . ' <-> ' . $bhtcode . '): ' . (string) ($r['error'] ?? ''));
+            return;
+        }
+        // save_meta GHI ĐÈ nguyên block htsoft -> merge vào $meta hiện có, đừng mất bhdcode.
+        $meta['offset_linked'] = [
+            'bhtcode' => $bhtcode,
+            'bhtdtid' => (string) ($r['bhtdtid'] ?? ''),
+            'doitru'  => (float) ($r['doitru'] ?? $doitru),
+            'skipped' => (string) ($r['skipped'] ?? ''),
+            'at'      => current_time('mysql'),
+        ];
+        self::save_meta($sale_ledger_id, $meta);
     }
 
     /* ---------------------------------------------------------------- sửa phiếu */
@@ -1036,8 +1164,10 @@ class TGS_POS_HTsoft_Invoice_Push
         if ($rid <= 0 || !self::ready()) {
             return;
         }
+        // Hoàn KÈM ĐỔI TRẢ (đối trừ) -> đánh dấu để phiếu hoàn dùng HTTT "Đối trừ công nợ".
+        $is_exchange = is_array($args) && !empty($args['is_exchange']);
         try {
-            $r = self::push_return($rid);
+            $r = self::push_return($rid, $is_exchange);
             if (empty($r['ok'])) {
                 error_log('[TGS POS] Day phieu hoan HTsoft loi (return ' . $rid . '): ' . (string) ($r['error'] ?? ''));
             }
@@ -1047,11 +1177,14 @@ class TGS_POS_HTsoft_Invoice_Push
     }
 
     /**
-     * Đẩy 1 phiếu hoàn (type 11) + phiếu chi vào HTsoft: createReturn (BANHOANTRA +
-     * BANCTHOANTRA + MUAPTT). Hoàn theo phiếu bán gốc (nếu cha đã đẩy -> bhdcode_goc) hoặc
-     * hoàn tự do. Lưu bhtcode/bhtid/mpttcode vào meta + reconcile mã local. Idempotent.
+     * Đẩy 1 phiếu hoàn (type 11) vào HTsoft: createReturn (BANHOANTRA + BANCTHOANTRA).
+     * MẶC ĐỊNH KHÔNG sinh phiếu chi (MUAPTT) — kế toán muốn hoàn hàng không hoàn tiền,
+     * để HTsoft giữ "mình còn nợ khách" (đối trừ ở sổ). Bật lại phiếu chi qua filter
+     * 'tgs_pos_htsoft_return_refund' (trả mảng refund). Hoàn theo phiếu bán gốc (nếu cha
+     * đã đẩy -> bhdcode_goc) hoặc hoàn tự do. Lưu bhtcode/bhtid(/mpttcode) vào meta +
+     * reconcile mã local. Idempotent.
      */
-    public static function push_return(int $return_ledger_id): array
+    public static function push_return(int $return_ledger_id, bool $is_exchange = false): array
     {
         global $wpdb;
         if (!self::push_enabled()) {
@@ -1107,6 +1240,17 @@ class TGS_POS_HTsoft_Invoice_Push
         // HTsoft tạo tay. Đè được qua filter nếu chi nhánh dùng mã khác.
         $ldn_code = (string) apply_filters('tgs_pos_htsoft_return_reason_code', 'NTH1');
 
+        // HÌNH THỨC TT của phiếu hoàn (header): hoàn KÈM ĐỔI TRẢ -> "Đối trừ công nợ"
+        // (sẽ đối trừ với phiếu bán mới); hoàn THUẦN -> "Công nợ" (mình còn nợ khách, để
+        // mở). KHÔNG để "Tiền mặt" vì không hề chi tiền mặt. CASE MỞ: filter đổi tên.
+        $ret_httt_name = (string) apply_filters(
+            'tgs_pos_htsoft_return_httt_name',
+            $is_exchange ? 'Đối trừ công nợ' : 'Công nợ',
+            $return_ledger_id,
+            $is_exchange
+        );
+        $ret_httt = self::httt_by_name($ret_httt_name);
+
         $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
         $payload = [
             'khach'       => ['ma' => $cust['code'], 'ten' => $cust['name'], 'di_dong' => $cust['phone']],
@@ -1114,11 +1258,17 @@ class TGS_POS_HTsoft_Invoice_Push
             'branch'      => $branch,
             'lines'       => $lines,
             'bhdcode_goc' => $bhdcode_goc, // '' -> hoàn tự do
+            'invoice_httt_id'  => (string) ($ret_httt['id'] ?? ''),  // -> BANHOANTRA.HTTTID
+            'invoice_httt_ten' => (string) ($ret_httt['ten'] ?? $ret_httt_name),
             'ldn_code'    => $ldn_code,    // -> LDNID (lý do nhập lại)
             'ca_ten'      => $ca_ten,
             'ngay_hd'     => $ngay,
             'ghi_chu'     => mb_substr((string) $ret->local_ledger_note, 0, 100),
-            'refund'      => ['paid_by_cash' => 1], // trả tiền mặt (mặc định); số tiền = tổng hoàn
+            // Kế toán yêu cầu: HOÀN HÀNG KHÔNG SINH PHIẾU CHI (không hoàn tiền mặt cho khách)
+            // -> HTsoft giữ "mình còn nợ khách", đối trừ với phiếu bán mới ở sổ công nợ.
+            // false = không tạo phiếu chi. CASE MỞ: filter trả về mảng refund
+            // (vd ['paid_by_cash'=>1]) để bật lại việc chi tiền = tổng hoàn.
+            'refund'      => apply_filters('tgs_pos_htsoft_return_refund', false, $return_ledger_id, $ret),
         ];
         $r = $svc->createReturn($payload, false);
         if (empty($r['ok'])) {
@@ -1263,7 +1413,12 @@ class TGS_POS_HTsoft_Invoice_Push
             $z_id = (int) $z->local_ledger_id; // vẫn cần để sửa tham chiếu tiêu đề phiếu xuất (nếu có map)
         }
 
-        // 3) Phiếu thu: mã = BPTTCODE HTsoft theo thứ tự (Đa HTTT -> nhiều).
+        // 3) Phiếu thu: gán BPTTCODE HTsoft theo thứ tự.
+        // QUAN TRỌNG: dòng ĐỐI TRỪ (offset_netting) KHÔNG có phiếu thu trên HTsoft
+        // (nó là BANHOANTRADOITRU), nên phải BỎ QUA khi gán mã — nếu gán mù theo vị trí,
+        // dòng đối trừ chiếm mất mã của phiếu thu THẬT rồi lệch toàn bộ. Căn theo thứ tự
+        // payment_receipts trong meta (đồng bộ với receipt rows type 7 vì cả hai dựng từ
+        // initial_receipts; cùng bỏ dòng tiền <=0).
         $codes = [];
         foreach ($receipts as $rc) {
             $c = trim((string) ($rc['bpttcode'] ?? ''));
@@ -1272,6 +1427,29 @@ class TGS_POS_HTsoft_Invoice_Push
             }
         }
         if (!empty($codes)) {
+            // Cờ "là dòng đối trừ" theo đúng thứ tự các receipt rows (bỏ dòng tiền <=0).
+            $offset_flags = [];
+            $ord = $wpdb->get_row($wpdb->prepare(
+                "SELECT local_ledger_meta_id FROM `{$lt}` WHERE local_ledger_id=%d",
+                $sale_ledger_id
+            ));
+            $omid = (int) ($ord->local_ledger_meta_id ?? 0);
+            if ($omid > 0) {
+                $ov = $wpdb->get_var($wpdb->prepare(
+                    "SELECT local_ledger_meta_value FROM {$wpdb->prefix}local_ledger_meta WHERE local_ledger_meta_id=%d",
+                    $omid
+                ));
+                $om = json_decode((string) $ov, true);
+                if (is_array($om) && !empty($om['payment_receipts']) && is_array($om['payment_receipts'])) {
+                    foreach ($om['payment_receipts'] as $pr) {
+                        if (round((float) ($pr['amount'] ?? 0)) <= 0) {
+                            continue; // receipt row cũng bỏ dòng <=0 -> giữ đồng bộ chỉ số
+                        }
+                        $offset_flags[] = !empty($pr['offset_netting']);
+                    }
+                }
+            }
+
             $rows = $wpdb->get_results($wpdb->prepare(
                 "SELECT local_ledger_id, local_ledger_code, local_ledger_title FROM `{$lt}`
                    WHERE local_ledger_parent_id=%d AND local_ledger_type=%d
@@ -1279,19 +1457,24 @@ class TGS_POS_HTsoft_Invoice_Push
                 $sale_ledger_id,
                 $type_rcpt
             ));
+            $ci = 0; // con trỏ vào $codes (mã phiếu thu HTsoft THẬT)
             foreach ((array) $rows as $i => $row) {
-                if (!isset($codes[$i])) {
+                if (!empty($offset_flags[$i])) {
+                    continue; // dòng đối trừ -> không có phiếu thu HTsoft, giữ nguyên
+                }
+                if (!isset($codes[$ci])) {
                     break;
                 }
                 $old_r = trim((string) $row->local_ledger_code);
                 $rmap  = $map;
-                if ($old_r !== '' && $old_r !== $codes[$i]) {
-                    $rmap[$old_r] = $codes[$i];
+                if ($old_r !== '' && $old_r !== $codes[$ci]) {
+                    $rmap[$old_r] = $codes[$ci];
                 }
                 $wpdb->update($lt, [
-                    'local_ledger_code'  => $codes[$i],
+                    'local_ledger_code'  => $codes[$ci],
                     'local_ledger_title' => self::swap_codes((string) $row->local_ledger_title, $rmap),
                 ], ['local_ledger_id' => (int) $row->local_ledger_id]);
+                $ci++;
             }
         }
 

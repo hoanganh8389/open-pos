@@ -974,6 +974,9 @@ class TGS_POS_Ajax_Order
             // phiếu bán mới thu lại đúng bấy nhiêu, cũng tiền mặt.
             'payment_method' => 'cash',
             'auto_complete' => true,
+            // Đánh dấu hoàn KÈM ĐỔI TRẢ -> đẩy HTsoft dùng HTTT "Đối trừ công nợ" cho
+            // phiếu hoàn (xem TGS_POS_HTsoft_Invoice_Push::on_return_committed()).
+            'is_exchange' => true,
         ];
 
         $return_result = null;
@@ -1079,9 +1082,18 @@ class TGS_POS_Ajax_Order
         if ($refund_total > 0) {
             $netting_leg = [
                 'method' => 'cash',
+                // Đây KHÔNG phải phiếu thu tiền thật mà là phần ĐỐI TRỪ với phiếu hoàn
+                // (trên HTsoft là BANHOANTRADOITRU, không sinh phiếu thu). Nhãn để rõ.
                 'amount' => $refund_total,
-                'label' => 'Tiền mặt (đối trừ)',
+                'label' => 'Đối trừ công nợ',
                 'note' => $note,
+                // Đánh dấu: đây là dòng ĐỐI TRỪ (=đúng tiền hoàn), KHÔNG phải tiền thật khách
+                // trả. Local vẫn ghi (để phiếu bán hiện đã thu đủ), nhưng khi ĐẨY HTsoft thì
+                // bỏ qua (đối trừ ở sổ công nợ với phiếu hoàn) — xem payments_of().
+                'offset_netting' => 1,
+                // Phiếu hoàn được đối trừ -> để push_order đẩy BANHOANTRADOITRU (link phiếu
+                // hoàn ↔ phiếu bán mới) sau khi cả hai đã lên HTsoft.
+                'offset_return_ledger_id' => (int) ($return_committed['return_ledger_id'] ?? 0),
             ];
             $extra_rows = array_merge([$netting_leg], $extra_rows);
         }
