@@ -6421,8 +6421,8 @@ class TGS_POS_Ajax_Order
         $payment_request_id = intval($_POST['payment_request_id'] ?? 0);
         $request_key = sanitize_key(wp_unslash($_POST['request_key'] ?? ''));
 
-        if (!is_array($lines_raw) || count($lines_raw) < 2) {
-            wp_send_json_error(['message' => 'Đa HTTT cần ít nhất 2 hình thức.']);
+        if (!is_array($lines_raw) || count($lines_raw) < 1) {
+            wp_send_json_error(['message' => 'Đa HTTT cần ít nhất 1 hình thức.']);
         }
 
         /*

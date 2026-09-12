@@ -468,8 +468,8 @@ class TGS_POS_Ajax_Receipt_Method
         if ($receipt_id <= 0) {
             wp_send_json_error(['message' => 'Không xác định được phiếu thu cần tách.']);
         }
-        if (!is_array($lines_raw) || count($lines_raw) < 2) {
-            wp_send_json_error(['message' => 'Đa HTTT cần ít nhất 2 hình thức. Nếu chỉ đổi 1 hình thức, dùng "Sửa hình thức".']);
+        if (!is_array($lines_raw) || count($lines_raw) < 1) {
+            wp_send_json_error(['message' => 'Đa HTTT cần ít nhất 1 hình thức.']);
         }
 
         // Chuẩn hoá + kiểm tra từng dòng

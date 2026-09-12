@@ -589,8 +589,8 @@ if (isset($wpdb)) {
 
     function extraMultiValidationError() {
         var active = extraMultiRows.filter(function (r) { return r.active; });
-        if (active.length < 2) {
-            return 'Đa HTTT cần ít nhất 2 hình thức được tick.';
+        if (active.length < 1) {
+            return 'Đa HTTT cần ít nhất 1 hình thức được tick.';
         }
         var sum = 0;
         for (var i = 0; i < active.length; i++) {
@@ -1213,8 +1213,8 @@ if (isset($wpdb)) {
 
     function multiValidationError() {
         var active = multiRows.filter(function (r) { return r.active; });
-        if (active.length < 2) {
-            return 'Đa HTTT cần ít nhất 2 hình thức được tick.';
+        if (active.length < 1) {
+            return 'Đa HTTT cần ít nhất 1 hình thức được tick.';
         }
         var sum = 0;
         for (var i = 0; i < active.length; i++) {

@@ -1044,6 +1044,14 @@ class TGS_POS_HTsoft_Invoice_Push
                 ], ['local_ledger_id' => $rid]);
             }
         }
+
+        // Sau khi THU THÊM -> đồng bộ lại HTTT đại diện header hóa đơn (Đa HTTT nếu nhiều
+        // hình thức; giữ "Đối trừ công nợ" nếu đơn đổi trả). Best-effort, không chặn.
+        try {
+            $svc->syncInvoiceHttt($bhdcode);
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] Dong bo HTTT header loi (order ' . $order_id . '): ' . $e->getMessage());
+        }
         return ['ok' => true, 'receipts' => $out];
     }
 
@@ -1167,6 +1175,15 @@ class TGS_POS_HTsoft_Invoice_Push
                     'local_ledger_title' => self::swap_codes((string) $row->local_ledger_title, [$old => $code]),
                 ], ['local_ledger_id' => $rid]);
             }
+        }
+
+        // Sau khi SỬA/TÁCH hình thức phiếu thu -> đồng bộ lại HTTT đại diện header hóa đơn
+        // (Đa HTTT nếu nhiều hình thức; 1 -> hình thức đó; giữ "Đối trừ công nợ"). Best-effort.
+        try {
+            $svc2 = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+            $svc2->syncInvoiceHttt($bhdcode);
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] Dong bo HTTT header loi (order ' . $order_id . '): ' . $e->getMessage());
         }
         return ['ok' => true, 'receipts' => $out];
     }
