@@ -1003,7 +1003,8 @@ class TGS_POS_HTsoft_Invoice_Push
             return ['ok' => false, 'error' => 'Site chưa gán chi nhánh HTsoft.'];
         }
 
-        $mp = self::map_new_receipts($new_receipts, 'Thu thêm');
+        $note = 'Thu thêm khách';
+        $mp = self::map_new_receipts($new_receipts, $note);
         $mapped = $mp['mapped'];
         $ids    = $mp['ids'];
         if (empty($mapped)) {
@@ -1041,6 +1042,8 @@ class TGS_POS_HTsoft_Invoice_Push
                 $wpdb->update($lt, [
                     'local_ledger_code'  => $code,
                     'local_ledger_title' => self::swap_codes((string) $row->local_ledger_title, [$old => $code]),
+                    // Ghi chú local khớp ghi chú đã đẩy HTsoft (HTsoft là gốc, mình nhận lại).
+                    'local_ledger_note'  => $note,
                 ], ['local_ledger_id' => $rid]);
             }
         }
@@ -1134,7 +1137,33 @@ class TGS_POS_HTsoft_Invoice_Push
             }
         }
 
-        $mp = self::map_new_receipts($new_receipts, 'Thanh toán ngay');
+        $client = new TGS_HTsoft_Client(TGS_HTsoft_Config::db());
+        $svc    = new TGS_HTsoft_Invoice($client);
+
+        // GHI CHÚ phiếu thu để kế toán ĐỐI SOÁT: "Thay đổi hình thức thanh toán từ X qua Y".
+        // X = HTTT phiếu thu CŨ (đọc từ HTsoft theo mã), Y = hình thức MỚI (bỏ hậu tố "(đối trừ)").
+        $oldNames = [];
+        if (!empty($oldCodes)) {
+            $ph = implode(',', array_fill(0, count($oldCodes), '?'));
+            foreach ($client->queryAll("SELECT DISTINCT HTTTTEN FROM BANPTT WHERE BPTTCODE IN ($ph)", $oldCodes) as $rw) {
+                $n = trim((string) ($rw['HTTTTEN'] ?? ''));
+                if ($n !== '') {
+                    $oldNames[$n] = true;
+                }
+            }
+        }
+        $newNames = [];
+        foreach ($new_receipts as $nr) {
+            $l = trim(preg_replace('/\s*\(đối trừ\)\s*$/u', '', (string) ($nr['label'] ?? '')));
+            if ($l !== '') {
+                $newNames[$l] = true;
+            }
+        }
+        $note = 'Thay đổi hình thức thanh toán'
+            . (!empty($oldNames) ? ' từ ' . implode(' + ', array_keys($oldNames)) : '')
+            . (!empty($newNames) ? ' qua ' . implode(' + ', array_keys($newNames)) : '');
+
+        $mp = self::map_new_receipts($new_receipts, $note);
         $mapped = $mp['mapped'];
         $ids    = $mp['ids'];
         if (empty($mapped)) {
@@ -1142,7 +1171,6 @@ class TGS_POS_HTsoft_Invoice_Push
         }
 
         $hour = (int) date('G');
-        $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
         $payload = [
             'branch'         => $branch,
             'nvid'           => $branch['nvid'],
@@ -1173,6 +1201,8 @@ class TGS_POS_HTsoft_Invoice_Push
                 $wpdb->update($lt, [
                     'local_ledger_code'  => $code,
                     'local_ledger_title' => self::swap_codes((string) $row->local_ledger_title, [$old => $code]),
+                    // Ghi chú local khớp ghi chú đã đẩy HTsoft (HTsoft là gốc, mình nhận lại).
+                    'local_ledger_note'  => $note,
                 ], ['local_ledger_id' => $rid]);
             }
         }
