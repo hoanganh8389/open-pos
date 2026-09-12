@@ -1544,62 +1544,62 @@ class TGS_POS_HTsoft_Invoice_Push
                 $codes[] = $c;
             }
         }
-        if (!empty($codes)) {
-            // Cờ "là dòng đối trừ" theo đúng thứ tự các receipt rows (bỏ dòng tiền <=0).
-            $offset_flags = [];
-            $ord = $wpdb->get_row($wpdb->prepare(
-                "SELECT local_ledger_meta_id FROM `{$lt}` WHERE local_ledger_id=%d",
-                $sale_ledger_id
-            ));
-            $omid = (int) ($ord->local_ledger_meta_id ?? 0);
-            if ($omid > 0) {
-                $ov = $wpdb->get_var($wpdb->prepare(
-                    "SELECT local_ledger_meta_value FROM {$wpdb->prefix}local_ledger_meta WHERE local_ledger_meta_id=%d",
-                    $omid
-                ));
-                $om = json_decode((string) $ov, true);
-                if (is_array($om) && !empty($om['payment_receipts']) && is_array($om['payment_receipts'])) {
-                    foreach ($om['payment_receipts'] as $pr) {
-                        if (round((float) ($pr['amount'] ?? 0)) <= 0) {
-                            continue; // receipt row cũng bỏ dòng <=0 -> giữ đồng bộ chỉ số
-                        }
-                        $offset_flags[] = !empty($pr['offset_netting']);
-                    }
-                }
-            }
 
-            $rows = $wpdb->get_results($wpdb->prepare(
-                "SELECT local_ledger_id, local_ledger_code, local_ledger_title FROM `{$lt}`
-                   WHERE local_ledger_parent_id=%d AND local_ledger_type=%d
-                     AND (is_deleted=0 OR is_deleted IS NULL) ORDER BY local_ledger_id",
-                $sale_ledger_id,
-                $type_rcpt
+        // Cờ "là dòng đối trừ" theo đúng thứ tự receipt rows (bỏ dòng tiền <=0).
+        $offset_flags = [];
+        $ord = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_meta_id FROM `{$lt}` WHERE local_ledger_id=%d",
+            $sale_ledger_id
+        ));
+        $omid = (int) ($ord->local_ledger_meta_id ?? 0);
+        if ($omid > 0) {
+            $ov = $wpdb->get_var($wpdb->prepare(
+                "SELECT local_ledger_meta_value FROM {$wpdb->prefix}local_ledger_meta WHERE local_ledger_meta_id=%d",
+                $omid
             ));
-            $ci = 0; // con trỏ vào $codes (mã phiếu thu HTsoft THẬT)
-            foreach ((array) $rows as $i => $row) {
-                if (!empty($offset_flags[$i])) {
-                    // Dòng ĐỐI TRỪ: không có phiếu thu HTsoft -> xóa mã (đừng giả làm
-                    // phiếu thu, tránh trùng mã) + tiêu đề rõ ràng, không tham chiếu mã cũ.
-                    $wpdb->update($lt, [
-                        'local_ledger_code'  => '',
-                        'local_ledger_title' => 'Đối trừ công nợ (' . $main_code . ')',
-                    ], ['local_ledger_id' => (int) $row->local_ledger_id]);
-                    continue;
+            $om = json_decode((string) $ov, true);
+            if (is_array($om) && !empty($om['payment_receipts']) && is_array($om['payment_receipts'])) {
+                foreach ($om['payment_receipts'] as $pr) {
+                    if (round((float) ($pr['amount'] ?? 0)) <= 0) {
+                        continue; // receipt row cũng bỏ dòng <=0 -> giữ đồng bộ chỉ số
+                    }
+                    $offset_flags[] = !empty($pr['offset_netting']);
                 }
-                if (!isset($codes[$ci])) {
-                    break;
-                }
-                $old_r = trim((string) $row->local_ledger_code);
-                $rmap  = $map;
-                if ($old_r !== '' && $old_r !== $codes[$ci]) {
-                    $rmap[$old_r] = $codes[$ci];
-                }
-                $wpdb->update($lt, [
-                    'local_ledger_code'  => $codes[$ci],
-                    'local_ledger_title' => self::swap_codes((string) $row->local_ledger_title, $rmap),
-                ], ['local_ledger_id' => (int) $row->local_ledger_id]);
-                $ci++;
             }
+        }
+
+        // LUÔN duyệt receipt rows (kể cả khi KHÔNG có phiếu thu thật — đổi trả 0đ):
+        //   • dòng ĐỐI TRỪ -> relabel "Đối trừ công nợ" + XÓA mã (không giả làm phiếu thu),
+        //   • phiếu thu THẬT -> gán BPTTCODE HTsoft theo thứ tự.
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT local_ledger_id, local_ledger_code, local_ledger_title FROM `{$lt}`
+               WHERE local_ledger_parent_id=%d AND local_ledger_type=%d
+                 AND (is_deleted=0 OR is_deleted IS NULL) ORDER BY local_ledger_id",
+            $sale_ledger_id,
+            $type_rcpt
+        ));
+        $ci = 0; // con trỏ vào $codes (mã phiếu thu HTsoft THẬT)
+        foreach ((array) $rows as $i => $row) {
+            if (!empty($offset_flags[$i])) {
+                $wpdb->update($lt, [
+                    'local_ledger_code'  => '',
+                    'local_ledger_title' => 'Đối trừ công nợ (' . $main_code . ')',
+                ], ['local_ledger_id' => (int) $row->local_ledger_id]);
+                continue;
+            }
+            if (!isset($codes[$ci])) {
+                continue; // không còn mã HTsoft cho dòng này -> giữ nguyên
+            }
+            $old_r = trim((string) $row->local_ledger_code);
+            $rmap  = $map;
+            if ($old_r !== '' && $old_r !== $codes[$ci]) {
+                $rmap[$old_r] = $codes[$ci];
+            }
+            $wpdb->update($lt, [
+                'local_ledger_code'  => $codes[$ci],
+                'local_ledger_title' => self::swap_codes((string) $row->local_ledger_title, $rmap),
+            ], ['local_ledger_id' => (int) $row->local_ledger_id]);
+            $ci++;
         }
 
         // 4) Phiếu xuất (PX...): GIỮ mã xuất nội bộ, chỉ đổi tham chiếu mã bán trong tiêu đề.
