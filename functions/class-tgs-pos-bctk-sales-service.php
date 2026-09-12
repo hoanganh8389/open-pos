@@ -191,7 +191,8 @@ final class TGS_POS_BCTK_Sales_Service
             : "'' AS kh_ma, '' AS kh_ten, '' AS kh_dt";
         $meta_join = $tables['meta'] ? "LEFT JOIN {$tables['meta']} mt ON mt.local_ledger_meta_id = d.local_ledger_meta_id" : '';
         $payment_field = $tables['meta']
-            ? "JSON_UNQUOTE(JSON_EXTRACT(mt.local_ledger_meta_value, '$.payment_method_label')) AS httt"
+            ? "COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(mt.local_ledger_meta_value, '$.payment_method_label_htsoft')), ''),
+                        JSON_UNQUOTE(JSON_EXTRACT(mt.local_ledger_meta_value, '$.payment_method_label'))) AS httt"
             : "'' AS httt";
         $sql = "SELECT d.local_ledger_id AS ledger_id, d.local_ledger_parent_id AS parent_ledger_id,
                        d.local_ledger_code AS pbh,
@@ -271,7 +272,8 @@ final class TGS_POS_BCTK_Sales_Service
             : "'' AS kh_ma, '' AS kh_ten, '' AS kh_dt";
         $meta_join = $tables['meta'] ? "LEFT JOIN {$tables['meta']} mt ON mt.local_ledger_meta_id = p.local_ledger_meta_id" : '';
         $payment_field = $tables['meta']
-            ? "JSON_UNQUOTE(JSON_EXTRACT(mt.local_ledger_meta_value, '$.payment_method_label')) AS httt"
+            ? "COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(mt.local_ledger_meta_value, '$.payment_method_label_htsoft')), ''),
+                        JSON_UNQUOTE(JSON_EXTRACT(mt.local_ledger_meta_value, '$.payment_method_label'))) AS httt"
             : "'' AS httt";
         $product_join = $tables['local_product'] ? "LEFT JOIN {$tables['local_product']} pn ON pn.local_product_name_id = li.local_product_name_id" : '';
         $product_unit = $tables['local_product'] ? "COALESCE(pn.local_product_unit, '')" : "''";

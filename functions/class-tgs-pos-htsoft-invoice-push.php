@@ -445,6 +445,40 @@ class TGS_POS_HTsoft_Invoice_Push
         );
     }
 
+    /**
+     * Lưu NHÃN HTTT header mà HTsoft đang hiển thị cho hóa đơn (Đa HTTT / Đối trừ công nợ /
+     * hình thức cụ thể) vào SALE meta (local_ledger_meta) field 'payment_method_label_htsoft'.
+     * Báo cáo sẽ ƯU TIÊN nhãn này (đã đẩy -> HTsoft là gốc). KHÔNG đụng payment_method_label
+     * gốc (trang Đơn hàng vẫn dùng). Đơn chưa đẩy -> không có field này -> báo cáo dùng nhãn local.
+     */
+    private static function store_invoice_httt_label(int $order_id, string $label): void
+    {
+        global $wpdb;
+        $label = trim($label);
+        if ($order_id <= 0 || $label === '') {
+            return;
+        }
+        $lt  = $wpdb->prefix . 'local_ledger';
+        $mid = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_meta_id FROM `{$lt}` WHERE local_ledger_id=%d",
+            $order_id
+        ));
+        if ($mid <= 0) {
+            return;
+        }
+        $mt = $wpdb->prefix . 'local_ledger_meta';
+        $m  = json_decode((string) $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_meta_value FROM `{$mt}` WHERE local_ledger_meta_id=%d",
+            $mid
+        )), true);
+        $m = is_array($m) ? $m : [];
+        if (($m['payment_method_label_htsoft'] ?? '') === $label) {
+            return; // không đổi -> khỏi ghi
+        }
+        $m['payment_method_label_htsoft'] = $label;
+        $wpdb->update($mt, ['local_ledger_meta_value' => wp_json_encode($m, JSON_UNESCAPED_UNICODE)], ['local_ledger_meta_id' => $mid]);
+    }
+
     /* --------------------------------------------------------------- push */
 
     /**
@@ -634,6 +668,8 @@ class TGS_POS_HTsoft_Invoice_Push
         }
 
         self::save_meta($sale_ledger_id, $result_meta);
+        // Nhãn HTTT header HTsoft (Đa HTTT / Đối trừ công nợ / hình thức cụ thể) -> lưu cho báo cáo.
+        self::store_invoice_httt_label($sale_ledger_id, (string) ($inv_httt['ten'] ?? ''));
 
         // ── ĐỔI TRẢ: đối trừ phiếu hoàn ↔ phiếu bán mới trên HTsoft ────────────
         // Đơn này là "hoàn kết hợp đổi trả" -> link BANHOANTRADOITRU để phiếu bán mới
@@ -1051,7 +1087,11 @@ class TGS_POS_HTsoft_Invoice_Push
         // Sau khi THU THÊM -> đồng bộ lại HTTT đại diện header hóa đơn (Đa HTTT nếu nhiều
         // hình thức; giữ "Đối trừ công nợ" nếu đơn đổi trả). Best-effort, không chặn.
         try {
-            $svc->syncInvoiceHttt($bhdcode);
+            $sr  = $svc->syncInvoiceHttt($bhdcode);
+            $eff = (string) ($sr['httt'] ?? $sr['kept'] ?? $sr['unchanged'] ?? '');
+            if ($eff !== '') {
+                self::store_invoice_httt_label($order_id, $eff);
+            }
         } catch (\Throwable $e) {
             error_log('[TGS POS] Dong bo HTTT header loi (order ' . $order_id . '): ' . $e->getMessage());
         }
@@ -1211,7 +1251,11 @@ class TGS_POS_HTsoft_Invoice_Push
         // (Đa HTTT nếu nhiều hình thức; 1 -> hình thức đó; giữ "Đối trừ công nợ"). Best-effort.
         try {
             $svc2 = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
-            $svc2->syncInvoiceHttt($bhdcode);
+            $sr2  = $svc2->syncInvoiceHttt($bhdcode);
+            $eff2 = (string) ($sr2['httt'] ?? $sr2['kept'] ?? $sr2['unchanged'] ?? '');
+            if ($eff2 !== '') {
+                self::store_invoice_httt_label($order_id, $eff2);
+            }
         } catch (\Throwable $e) {
             error_log('[TGS POS] Dong bo HTTT header loi (order ' . $order_id . '): ' . $e->getMessage());
         }
