@@ -45,13 +45,17 @@
      R08 có TAXABLE=0, 161469001 KCT có TAXABLE=1). Server **ghi ngược**
      bảng `wp_global_product_name` (name/tax/is_kct) khi lệch → commit đọc lại is_kct đúng cho hoá đơn.
      Client: tên đổi → sửa+cảnh báo (hiện ở giỏ); thuế đổi → sửa `item.tax`+cảnh báo (KHÔNG hiện ở giỏ).
+     **Điểm vào verify (đều qua `ensureCartReady({force})` → `verifyCartAgainstServer` → `live=1`):**
+     thanh toán thường (`pos-order.js submitOrder`), **hoàn kết hợp đổi trả** (submitOrder là choke point DUY
+     NHẤT — mở modal xác nhận đổi trả trước rồi rơi xuống ensureCartReady; phần BÁN MỚI kiểm HTsoft, phần HOÀN
+     dùng giá/thuế khoá ở phiếu gốc), và **mobile** (`pos-mobile-flow.js`). Gift approval + mở khuyến mãi cũng gọi.
    - **LỖI HTsoft / tắt đẩy / ĐVT không có giá → giữ local** (fallback).
-4. **GĐ2 — overlay TÌM KIẾM tên + giá HTsoft** (`class-tgs-pos-realtime-inventory-ajax.php`
+4. **GĐ2 — overlay TÌM KIẾM: chỉ TỒN + GIÁ HTsoft** (`class-tgs-pos-realtime-inventory-ajax.php`
    `get_stock_for_skus` param `live=1`; client `pos-barcode.js` `_doMergeRealtimeStock`): sau khi gõ xong
-   (debounce 350ms, abort khi gõ tiếp, CHỈ dòng đang hiện ≤50), overlay tên (`htsoft_meta`) + giá ĐVT bán
-   (`htsoft_prices`) từ HTsoft, fallback local. **KHÔNG writeback** ở search (writeback chỉ ở chốt cuối).
-   List hiện tức thì từ cache local; overlay chạy nền nên **load vẫn nhanh**. **Search-as-you-type KHÔNG
-   bắn HTsoft** (chỉ overlay sau khi ngừng gõ).
+   (debounce 350ms, abort khi gõ tiếp, CHỈ dòng đang hiện ≤50), overlay TỒN realtime + giá ĐVT bán
+   (`htsoft_prices`), fallback local. **KHÔNG lấy tên/thuế ở search** (đã cache lúc load GĐ3 + kiểm lại lúc
+   chốt) → đỡ 1 truy vấn. **KHÔNG writeback** ở search. List hiện tức thì từ cache local; overlay chạy nền.
+   **Search-as-you-type KHÔNG bắn HTsoft** (chỉ overlay sau khi ngừng gõ).
 5. **GĐ3 — nạp catalog HTsoft cho mã CÓ GIAO DỊCH** (AJAX `tgs_pos_htsoft_catalog_warm`,
    `class-tgs-pos-ajax-htsoft.php`; client `pos-product-simple-search.js` `warmFromHtsoft`): sau khi list
    local sẵn (splash đóng), NGẦM (không await, không chặn load) lấy `DISTINCT local_product_sku` từ

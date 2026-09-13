@@ -68,19 +68,15 @@ class TGS_POS_Realtime_Inventory_Ajax {
         //    thanh toán tự mở khoá, không bắt thu ngân xoá dòng thêm lại.
         $tax_map = self::get_tax_map($skus);
 
-        // 4) GĐ2 — overlay TÊN + GIÁ HTsoft cho DÒNG ĐANG HIỆN khi tìm kiếm (live=1).
-        //    Chỉ ĐỌC HTsoft (không writeback — writeback chỉ ở bước chốt cuối). Lỗi/tắt
-        //    đẩy → giữ local (tham khảo). Nhẹ: chỉ các mã đang hiển thị, đã debounce/abort.
-        $ht_meta  = null;
+        // 4) GĐ2 — overlay GIÁ HTsoft cho DÒNG ĐANG HIỆN khi tìm kiếm (live=1).
+        //    KHÔNG lấy TÊN/THUẾ ở đây: đã cache sẵn lúc vào trang (GĐ3 warm) + kiểm lại lúc
+        //    chốt thanh toán → search chỉ cần TỒN realtime + GIÁ (nhẹ, đỡ 1 truy vấn HTsoft).
+        //    Chỉ ĐỌC HTsoft (không writeback). Lỗi/tắt đẩy → giữ giá local (tham khảo).
         $ht_price = null;
         $live = isset($_POST['live']) && (int) $_POST['live'] === 1;
-        if ($live && class_exists('TGS_POS_HTsoft_Invoice_Push')) {
-            if (method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_meta')) {
-                $ht_meta = TGS_POS_HTsoft_Invoice_Push::htsoft_meta($skus);
-            }
-            if (method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_prices')) {
-                $ht_price = TGS_POS_HTsoft_Invoice_Push::htsoft_prices($skus);
-            }
+        if ($live && class_exists('TGS_POS_HTsoft_Invoice_Push')
+            && method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_prices')) {
+            $ht_price = TGS_POS_HTsoft_Invoice_Push::htsoft_prices($skus);
         }
 
         $result = [];
@@ -99,12 +95,7 @@ class TGS_POS_Realtime_Inventory_Ajax {
                 $row['price'] = $price_map[$sku]['price'];
             }
 
-            // Overlay HTsoft (tham khảo): tên + giá ĐVT bán đang hiện.
-            if (is_array($ht_meta) && !empty($ht_meta[$sku]['name'])) {
-                $row['name'] = (string) $ht_meta[$sku]['name'];
-                $row['tax'] = (float) $ht_meta[$sku]['tax'];   // thuế HTsoft (tham khảo)
-                $row['tax_missing'] = 0;
-            }
+            // Overlay HTsoft (tham khảo): CHỈ giá ĐVT bán đang hiện (tên/thuế đã cache lúc load).
             if (is_array($ht_price) && !empty($row['large_unit'])
                 && isset($ht_price[$sku]) && is_array($ht_price[$sku])
                 && array_key_exists($row['large_unit'], $ht_price[$sku])
