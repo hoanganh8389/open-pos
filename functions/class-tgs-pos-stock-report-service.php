@@ -63,6 +63,13 @@ final class TGS_POS_Stock_Report_Service
         $groups = self::strategic_groups($skus);
         $limits = self::min_max($skus, $blog_id);
         $transit = self::in_transit($blog_id);
+
+        // NGUỒN TỒN theo cấu hình module 'inventory_by_item' (Nguồn dữ liệu module): shop BẬT ĐẨY ->
+        // lấy TỒN HTsoft (gốc), lỗi/tắt đẩy/chế độ local -> giữ tồn local. NULL = giữ local.
+        $ht_qty = class_exists('TGS_POS_HTsoft_Invoice_Push')
+            ? TGS_POS_HTsoft_Invoice_Push::stock_via_registry($skus)
+            : null;
+
         $out = [];
 
         foreach ($rows as $row) {
@@ -70,7 +77,9 @@ final class TGS_POS_Stock_Report_Service
             $product = $info[$sku] ?? [];
             $group = $groups[$sku] ?? [];
             $group_label = (string) ($group['label'] ?? '');
-            $qty = (float) $row['qty'];
+            $qty = (is_array($ht_qty) && array_key_exists($sku, $ht_qty))
+                ? (float) $ht_qty[$sku]
+                : (float) $row['qty'];
             $max = array_key_exists('max', $limits[$sku] ?? []) ? (float) $limits[$sku]['max'] : null;
             $min = array_key_exists('min', $limits[$sku] ?? []) ? (float) $limits[$sku]['min'] : null;
             $out[] = [

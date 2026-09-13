@@ -911,6 +911,68 @@ class TGS_POS_HTsoft_Invoice_Push
      * (mã BT, chưa có bhdcode) -> bỏ qua (ghi chú sẽ theo lên khi đẩy đơn sau), KHÔNG lỗi.
      * Site TẮT đẩy -> no-op. Best-effort.
      */
+    /**
+     * TỒN từ HTsoft cho các MÃ HÀNG của SHOP hiện tại (kho = tgs_site_code / branch_context).
+     * Trả [mhcode => (float) tồn], hoặc NULL nếu KHÔNG lấy được (thiếu connector / chưa gán kho /
+     * lỗi kết nối) — caller dùng NULL để FALLBACK sang local. Chỉ đọc (NOLOCK), an toàn cho DB HTsoft.
+     */
+    public static function htsoft_stock(array $codes): ?array
+    {
+        // Chỉ shop ĐANG BẬT ĐẨY mới lấy tồn HTsoft (HTsoft là gốc của shop đó). Site tắt đẩy /
+        // thiếu connector -> NULL để caller fallback tồn local.
+        if (!self::ready() || !self::push_enabled()) {
+            return null;
+        }
+        $codes = array_values(array_filter(array_map(static function ($c) {
+            return trim((string) $c);
+        }, $codes), 'strlen'));
+        if (!$codes) {
+            return [];
+        }
+        $branch = self::branch_context();
+        $kho = trim((string) ($branch['kho_code'] ?? ''));
+        if ($kho === '') {
+            return null; // site chưa gán kho (tgs_site_code) -> fallback local
+        }
+        try {
+            $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+            return $svc->stockByKho($kho, $codes);
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] htsoft_stock loi (kho ' . $kho . '): ' . $e->getMessage());
+            return null; // lỗi -> fallback local
+        }
+    }
+
+    /**
+     * TỒN qua REGISTRY 'inventory_by_item' (local/htsoft/fallback). Điểm gọi DUY NHẤT cho
+     * mọi nơi cần phủ tồn HTsoft (màn tìm hàng, refresh barcode…). Trả [mhcode => (float) tồn]
+     * khi chế độ dùng HTsoft và lấy được; NULL khi chế độ 'local' / không lấy được -> caller giữ local.
+     */
+    public static function stock_via_registry(array $codes): ?array
+    {
+        if (!class_exists('TGS_Data_Source')) {
+            return null; // chưa có registry -> local
+        }
+        try {
+            $r = TGS_Data_Source::run(
+                'inventory_by_item',
+                function () use ($codes) {
+                    $s = self::htsoft_stock($codes);
+                    if ($s === null) {
+                        throw new \RuntimeException('HTsoft stock unavailable');
+                    }
+                    return $s;
+                },
+                function () {
+                    return null; // local -> caller giữ tồn local
+                }
+            );
+        } catch (\Throwable $e) {
+            return null; // lỗi bất kỳ -> local
+        }
+        return is_array($r) ? $r : null;
+    }
+
     public static function push_invoice_note(int $sale_ledger_id): array
     {
         // Tắt đẩy HOẶC thiếu connector -> no-op (ghi chú chỉ lưu local, không cảnh báo).

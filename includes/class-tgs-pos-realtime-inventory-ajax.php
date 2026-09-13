@@ -46,6 +46,20 @@ class TGS_POS_Realtime_Inventory_Ajax {
         // 1) Tồn realtime — CHỈ query cho các SKU này (nhẹ, không tính cả 20k kho)
         $inv = TGS_POS_Realtime_Inventory::get_inventory_for_skus($skus, $blog_id);
 
+        // 1b) NGUỒN TỒN theo cấu hình module 'inventory_by_item' (Nguồn dữ liệu module):
+        //     shop BẬT ĐẨY -> đè qty bằng TỒN HTsoft (gốc); lỗi/tắt đẩy/chế độ local -> giữ tồn local.
+        if (class_exists('TGS_POS_HTsoft_Invoice_Push')) {
+            $ht = TGS_POS_HTsoft_Invoice_Push::stock_via_registry($skus);
+            if (is_array($ht)) {
+                foreach ($ht as $sku => $ton) {
+                    if (!isset($inv[$sku]) || !is_array($inv[$sku])) {
+                        $inv[$sku] = [];
+                    }
+                    $inv[$sku]['qty'] = (float) $ton;
+                }
+            }
+        }
+
         // 2) Giá + ĐVT từ bảng quy đổi (chỉ cho các SKU này)
         $price_map = self::get_price_unit_map($skus);
 
