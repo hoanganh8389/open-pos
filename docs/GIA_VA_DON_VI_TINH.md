@@ -39,12 +39,19 @@
 3. **Bước CHỐT CUỐI ở POS đối chiếu GIÁ + TÊN + THUẾ HTsoft THẬT.** Lúc "kiểm tra tồn" trước
    thanh toán (`pos-cart-verify.js` → `fetchSaleUnitConfigsBySkus(skus, true, true)` → AJAX `live=1`):
    - **Giá**: `priceByKho` (KHO.PRICEGROUPID + fallback BG cty TGS) đè config; tự cập nhật + cảnh báo.
-   - **Tên + Thuế**: `metaByCodes` (MATHANG.MHTEN, THUE, TAXABLE) → `htsoft_meta`. Thuế HTsoft: LOAIVAT
-     rỗng, dùng THUE(%) + TAXABLE (TAXABLE=0 ⇒ KCT is_kct=1 tax=0; =1 ⇒ tax=THUE). Server **ghi ngược**
+   - **Tên + Thuế**: `metaByCodes` (MATHANG.MHTEN, THUE, TAXID) → `htsoft_meta`. **Mã thuế = danh mục
+     `MATHANGTAX`** (MATHANG.TAXID → MATHANGTAX.ID → TEN): ID1=R00 ID2=R05 ID3=R08 ID4=R10 **ID5=KCT**.
+     ⇒ is_kct=(TEN=='KCT'); tax%=THUE (KCT→0). ⚠️ KHÔNG dùng `TAXABLE` (KHÔNG phải cờ KCT — vd 19100089
+     R08 có TAXABLE=0, 161469001 KCT có TAXABLE=1). Server **ghi ngược**
      bảng `wp_global_product_name` (name/tax/is_kct) khi lệch → commit đọc lại is_kct đúng cho hoá đơn.
      Client: tên đổi → sửa+cảnh báo (hiện ở giỏ); thuế đổi → sửa `item.tax`+cảnh báo (KHÔNG hiện ở giỏ).
-   - **LỖI HTsoft / tắt đẩy / ĐVT không có giá → giữ local** (fallback). Giá/tên/thuế lúc **tìm kiếm**
-     vẫn **local** (tham khảo). (GĐ2 overlay tìm kiếm + GĐ3 nền refresh mã có giao dịch: chưa làm.)
+   - **LỖI HTsoft / tắt đẩy / ĐVT không có giá → giữ local** (fallback).
+4. **GĐ2 — overlay TÌM KIẾM tên + giá HTsoft** (`class-tgs-pos-realtime-inventory-ajax.php`
+   `get_stock_for_skus` param `live=1`; client `pos-barcode.js` `_doMergeRealtimeStock`): sau khi gõ xong
+   (debounce 350ms, abort khi gõ tiếp, CHỈ dòng đang hiện ≤50), overlay tên (`htsoft_meta`) + giá ĐVT bán
+   (`htsoft_prices`) từ HTsoft, fallback local. **KHÔNG writeback** ở search (writeback chỉ ở chốt cuối).
+   List hiện tức thì từ cache local; overlay chạy nền nên **load vẫn nhanh**. **Search-as-you-type KHÔNG
+   bắn HTsoft** (chỉ overlay sau khi ngừng gõ). (GĐ3 nền refresh mã có giao dịch: chưa làm.)
 3. **Mỗi website áp đúng 1 bảng giá.** Ràng buộc bằng `UNIQUE(blog_id)`.
 4. **Luôn ưu tiên ĐVT bán chính** (`is_default_unit = 1`) khi tìm kiếm và khi
    thêm vào giỏ.

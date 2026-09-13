@@ -1019,6 +1019,7 @@ window.posBarcodeMethods = {
       const formData = new FormData();
       formData.append("action", "tgs_pos_get_stock_for_skus");
       formData.append("skus", JSON.stringify(skus));
+      formData.append("live", "1"); // GĐ2: overlay tên + giá HTsoft cho dòng đang hiện (fallback local)
       formData.append(
         "nonce",
         window.posTailwindConfig?.tgsNonce || window.posTailwindConfig?.nonce || "",
@@ -1044,6 +1045,7 @@ window.posBarcodeMethods = {
           const d = inv[p.sku];
           if (!d) continue;
           p.stock_qty = Number(d.qty || 0);
+          if (d.name) p.name = d.name; // GĐ2: tên HTsoft (tham khảo)
           if ("large_unit" in d) {
             p.large_unit = d.large_unit || null;
             p.large_unit_price = d.large_unit_price || null;
@@ -1063,6 +1065,8 @@ window.posBarcodeMethods = {
         item.stock_qty = qty;
         item.stockQty = qty;
         item.inStock = qty > 0;
+
+        if (d.name) item.name = d.name; // GĐ2: tên HTsoft (tham khảo)
 
         // Cập nhật giá/ĐVT theo bảng quy đổi (nếu server trả về)
         if ("large_unit" in d) {

@@ -151,28 +151,41 @@ class TGS_POS_Ajax_HTSoft
         }
 
         $now = current_time('mysql');
+        $out = [];
         foreach ($meta as $sku => $m) {
+            // Cờ ĐÃ ĐỔI do SERVER tính (có cả HTsoft lẫn local) → POS cảnh báo chuẩn,
+            // kể cả KCT ↔ 0% (cùng %) mà cảnh báo theo % ở client sẽ bỏ sót.
+            $item = [
+                'name'        => (string) $m['name'],
+                'tax'         => (float) $m['tax'],
+                'is_kct'      => (int) $m['is_kct'],
+                'name_changed' => false,
+                'tax_changed'  => false, // gồm cả đổi is_kct (KCT↔thuế) — 1 cờ "thuế đổi" cho gọn
+            ];
             $loc = $local[$sku] ?? null;
-            if (!$loc) {
-                continue; // mã chưa có trong global → không tạo mới ở đây
+            if ($loc) {
+                $upd = [];
+                $hName = (string) $m['name'];
+                if ($hName !== '' && $hName !== (string) $loc['global_product_name']) {
+                    $upd['global_product_name'] = $hName;
+                    $item['name_changed'] = true;
+                }
+                if (abs((float) $m['tax'] - (float) $loc['global_product_tax']) >= 0.001) {
+                    $upd['global_product_tax'] = (float) $m['tax'];
+                    $item['tax_changed'] = true;
+                }
+                if ($has_kct && (int) $m['is_kct'] !== (int) $loc['global_product_is_kct']) {
+                    $upd['global_product_is_kct'] = (int) $m['is_kct'];
+                    $item['tax_changed'] = true; // KCT đổi = thuế đổi (kể cả khi % giống nhau)
+                }
+                if ($upd) {
+                    $upd['updated_at'] = $now;
+                    $wpdb->update($table, $upd, ['global_product_sku' => $sku]);
+                }
             }
-            $upd = [];
-            $hName = (string) $m['name'];
-            if ($hName !== '' && $hName !== (string) $loc['global_product_name']) {
-                $upd['global_product_name'] = $hName;
-            }
-            if (abs((float) $m['tax'] - (float) $loc['global_product_tax']) >= 0.001) {
-                $upd['global_product_tax'] = (float) $m['tax'];
-            }
-            if ($has_kct && (int) $m['is_kct'] !== (int) $loc['global_product_is_kct']) {
-                $upd['global_product_is_kct'] = (int) $m['is_kct'];
-            }
-            if ($upd) {
-                $upd['updated_at'] = $now;
-                $wpdb->update($table, $upd, ['global_product_sku' => $sku]);
-            }
+            $out[$sku] = $item;
         }
-        return $meta;
+        return $out;
     }
 
     public static function map_skus()

@@ -619,22 +619,29 @@ window.posCartVerifyMethods = {
        * trả không đổi (thuế chỉ là phần kê khai). */
       const meta = (this._htsoftMetaCache || {})[sku];
       if (meta && typeof meta === "object") {
-        const hName = String(meta.name || "").trim();
-        if (hName && hName !== String(item.name || "").trim()) {
-          const msg = `Tên: "${item.name}" → "${hName}"`;
+        // Cờ "đã đổi" do SERVER tính (so HTsoft với global bên mình) — chuẩn cả
+        // trường hợp KCT ↔ 0% (cùng %). Vẫn áp giá trị HTsoft vào giỏ cho hoá đơn.
+        const oldName = String(item.name || "").trim();
+        const oldTaxLabel = item.tax != null ? `${Number(item.tax) || 0}%` : "?";
+        if (meta.name_changed && String(meta.name || "").trim()) {
+          const hName = String(meta.name).trim();
+          const msg = `Tên: "${oldName}" → "${hName}"`;
           notes.push(msg);
           report.changes.push({ sku, name: hName, type: "name_changed", message: msg });
           item.name = hName;
         }
-        const newTax = Number(meta.tax || 0) || 0;
-        const oldTax = Number(item.tax || 0) || 0;
-        if (Math.abs(newTax - oldTax) >= 0.001) {
-          const msg = `Thuế ${oldTax}% → ${newTax}%`;
+        if (meta.name && String(meta.name).trim()) {
+          item.name = String(meta.name).trim(); // đồng bộ tên kể cả khi cờ không bật
+        }
+        if (meta.tax_changed) {
+          const newLabel = Number(meta.is_kct) === 1 ? "KCT" : `${Number(meta.tax) || 0}%`;
+          const msg = `Thuế ${oldTaxLabel} → ${newLabel}`;
           notes.push(msg);
           report.changes.push({ sku, name: item.name, type: "tax_changed", message: msg });
-          item.tax = newTax;
-          item.taxMissing = false; // HTsoft đã khai thuế
         }
+        // Luôn áp thuế HTsoft vào giỏ (is_kct đọc lại từ global lúc chốt đơn).
+        item.tax = Number(meta.tax) || 0;
+        item.taxMissing = false;
       }
 
       // Dấu ↻ trên dòng + tooltip nói rõ vừa đổi gì. Không có gì đổi thì xoá
