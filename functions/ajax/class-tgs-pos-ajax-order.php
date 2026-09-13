@@ -8393,10 +8393,24 @@ class TGS_POS_Ajax_Order
             ]);
         }
 
-        wp_send_json_success([
+        // ─── ĐẨY GHI CHÚ LÊN HTsoft (BANHOADON.DIENGIAI) nếu đơn đã lên HTsoft ───
+        // Đơn mã BT (chưa đẩy) hoặc site tắt đẩy -> no-op. Lỗi -> cảnh báo nhẹ, không chặn.
+        $htsoft_note_warning = '';
+        if (class_exists('TGS_POS_HTsoft_Invoice_Push')) {
+            $hn = TGS_POS_HTsoft_Invoice_Push::push_invoice_note($ledger_id);
+            if (empty($hn['ok'])) {
+                $htsoft_note_warning = (string) ($hn['error'] ?? 'Chưa cập nhật được ghi chú lên HTsoft.');
+            }
+        }
+
+        $resp = [
             'ledger_id' => $ledger_id,
             'order_note' => self::extract_order_note($new_ledger_note),
-        ]);
+        ];
+        if ($htsoft_note_warning !== '') {
+            $resp['htsoft_warning'] = $htsoft_note_warning;
+        }
+        wp_send_json_success($resp);
     }
 
     /**

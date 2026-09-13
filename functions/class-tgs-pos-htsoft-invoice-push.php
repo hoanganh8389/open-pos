@@ -906,6 +906,52 @@ class TGS_POS_HTsoft_Invoice_Push
     }
 
     /**
+     * Đẩy GHI CHÚ đã sửa của phiếu bán lên HTsoft (BANHOADON.DIENGIAI). Gọi khi kế toán/nhân
+     * viên sửa ghi chú đơn. CHỈ diễn giải — không đụng dòng hàng/hạch toán. Đơn CHƯA lên HTsoft
+     * (mã BT, chưa có bhdcode) -> bỏ qua (ghi chú sẽ theo lên khi đẩy đơn sau), KHÔNG lỗi.
+     * Site TẮT đẩy -> no-op. Best-effort.
+     */
+    public static function push_invoice_note(int $sale_ledger_id): array
+    {
+        if (!self::push_enabled()) {
+            return self::push_off_result();
+        }
+        if (!self::ready()) {
+            return ['ok' => false, 'error' => 'Chưa bật cổng HTsoft.'];
+        }
+        global $wpdb;
+        $sale_ledger_id = (int) $sale_ledger_id;
+        if ($sale_ledger_id <= 0) {
+            return ['ok' => false, 'error' => 'Thiếu mã đơn.'];
+        }
+        $lt = $wpdb->prefix . 'local_ledger';
+        $order = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_note FROM `{$lt}` WHERE local_ledger_id=%d",
+            $sale_ledger_id
+        ));
+        if (!$order) {
+            return ['ok' => false, 'error' => 'Không tìm thấy đơn.'];
+        }
+        $meta = self::get_meta($sale_ledger_id);
+        $bhdcode = (string) ($meta['bhdcode'] ?? '');
+        if ($bhdcode === '') {
+            return ['ok' => true, 'skipped' => 'not_pushed']; // đơn mã BT chưa lên HTsoft
+        }
+
+        // Bỏ dấu "[Chưa đẩy HTsoft]" khỏi nội dung đẩy lên (đơn đã lên HTsoft thì marker vô nghĩa).
+        $note = trim(str_replace('[Chưa đẩy HTsoft]', '', (string) $order->local_ledger_note));
+        $note = mb_substr($note, 0, 100); // DIENGIAI nvarchar(100)
+
+        $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+        $r = $svc->updateNote($bhdcode, $note);
+        if (empty($r['ok'])) {
+            return ['ok' => false, 'error' => self::friendly_push_error((string) ($r['error'] ?? '')),
+                'raw' => (string) ($r['error'] ?? '')];
+        }
+        return ['ok' => true, 'so_phieu' => $bhdcode];
+    }
+
+    /**
      * Nếu phiếu bán này là ĐỔI TRẢ (có dòng payment_receipts đánh dấu offset_netting +
      * offset_return_ledger_id) -> đẩy ĐỐI TRỪ (BANHOANTRADOITRU) giữa phiếu hoàn đó và
      * phiếu bán mới lên HTsoft. Idempotent (đã đối trừ -> connector cap nợ về 0 -> bỏ qua;
