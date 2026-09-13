@@ -629,6 +629,7 @@ window.posPromotionMethods = {
         giftPoolKey: String(row.giftPoolKey || row.gift_pool_key || ""),
         giftPoolMax: Number(row.giftPoolMax ?? row.gift_pool_max ?? 0) || 0,
         giftEntitlement: Number(row.giftEntitlement ?? row.gift_entitlement ?? 0) || 0,
+        giftThreshold: Number(row.giftThreshold ?? row.gift_threshold ?? 0) || 0,
         productId: row.productId || 0,
         sku: row.sku || "",
         productName: row.productName || "",
@@ -753,6 +754,7 @@ window.posPromotionMethods = {
             giftPoolKey: source?.gift_pool_key || source?.giftPoolKey || result?.gift_pool_key || "",
             giftPoolMax: source?.gift_pool_max || source?.giftPoolMax || result?.gift_pool_max || 0,
             giftEntitlement: source?.gift_entitlement || source?.giftEntitlement || result?.gift_entitlement || 0,
+            giftThreshold: source?.gift_threshold ?? source?.giftThreshold ?? result?.gift_threshold ?? result?.giftThreshold ?? 0,
             scopeSkus: this._getPromotionSelectionScopeSkus(
               promo,
               result,
@@ -1266,6 +1268,57 @@ window.posPromotionMethods = {
     });
 
     return hasConflict ? "conflict" : "";
+  },
+
+  /**
+   * Trạng thái khóa dùng riêng cho giao diện modal.
+   *
+   * Bộ phân bổ quà vẫn là nơi quyết định cuối cùng sau khi nhân viên tick.
+   * Tuy nhiên khi shared pool đã dùng hết số suất hiện có, dòng còn lại cần
+   * chuyển xám ngay để giao diện phản ánh đúng việc không thể chọn thêm.
+   * Hàm này không can thiệp vào normalize/toggle, chỉ bổ sung tín hiệu hiển thị.
+   */
+  getPromotionSelectionRowVisualDisabledReason(row, selectedLookup = null, rows = null) {
+    if (!row || typeof row !== "object") {
+      return "";
+    }
+
+    const sourceRows = Array.isArray(rows)
+      ? rows
+      : (Array.isArray(this.promotionSelectionRows) ? this.promotionSelectionRows : []);
+    const lookup = selectedLookup || this.selectedPromotionRowKeys || {};
+    const stateReason = this.getPromotionSelectionRowDisabledReason(
+      row.rowKey,
+      lookup,
+      sourceRows,
+    );
+    if (stateReason !== "" || lookup[row.rowKey]) {
+      return stateReason;
+    }
+
+    const pool = this._getPromotionSelectionSharedGiftPool(row, sourceRows);
+    if (!pool) {
+      return "";
+    }
+
+    const selectedPolicyIds = new Set();
+    sourceRows.forEach((candidate) => {
+      if (!candidate || !lookup[candidate.rowKey]) {
+        return;
+      }
+
+      const candidateKey = String(candidate.giftPoolKey || "").trim();
+      if (candidateKey !== "" && candidateKey !== pool.key) {
+        return;
+      }
+
+      const policyId = String(candidate.promoId || "").trim();
+      if (policyId) {
+        selectedPolicyIds.add(policyId);
+      }
+    });
+
+    return selectedPolicyIds.size >= pool.max ? "gift_pool" : "";
   },
 
   normalizeSelectedPromotionRowKeys(selectedLookup = null, rows = null) {
@@ -5290,6 +5343,15 @@ window.posPromotionMethods = {
    * biết hàng kích hoạt.
    */
   getGiftGroupLabel(gift) {
+    const giftScope = String(gift?.giftScope || gift?.gift_scope || "").trim().toLowerCase();
+    const giftThreshold = Number(gift?.giftThreshold ?? gift?.gift_threshold ?? 0) || 0;
+
+    // Type 14 không gắn quà với một dòng hàng bán cụ thể, nên hiển thị
+    // ngưỡng doanh thu để nhân viên biết vì sao dòng quà được áp dụng.
+    if (giftScope === "order" && giftThreshold > 0) {
+      return `Đủ hóa đơn từ ${this.formatPrice(giftThreshold)}`;
+    }
+
     const buySku = String(gift?.buySku || "").trim();
 
     if (buySku === "") {

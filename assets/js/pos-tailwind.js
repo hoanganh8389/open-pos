@@ -1454,21 +1454,12 @@ function initPosApp() {
       if (!currentTab) return this.createInvoiceMeta(1);
 
       const nextCreatedAt = new Date().toISOString();
-      const currentMeta =
-        currentTab.meta && typeof currentTab.meta === "object"
-          ? currentTab.meta
-          : {};
       const nextSaleCode = this.consumePrefetchedSaleCode();
       const nextMeta = this.createInvoiceMeta(currentTab.id, nextCreatedAt, nextSaleCode);
 
       currentTab.createdAt = nextCreatedAt;
       currentTab.meta = {
         ...nextMeta,
-        // Giữ nguồn bán khi sang hoá đơn mới: bán liền mấy đơn cùng một
-        // nguồn là chuyện thường, bắt chọn lại mỗi đơn thì có ngày chọn bừa.
-        saleSource: currentMeta.saleSource || nextMeta.saleSource,
-        // Lý do xuất cũng giữ tương tự — cùng một ca thường xuất cùng một lý do.
-        exportReason: currentMeta.exportReason || nextMeta.exportReason,
       };
       this.paymentMethod =
         currentTab.meta.paymentMethod || this.getDefaultCompactPaymentMethod();
