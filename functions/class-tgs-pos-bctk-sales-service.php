@@ -16,12 +16,37 @@ final class TGS_POS_BCTK_Sales_Service
      */
     public static function ledger($from, $to, $search = '')
     {
+        [$from, $to] = self::dates($from, $to);
+        $local = static function () use ($from, $to, $search) {
+            return self::ledger_local($from, $to, $search);
+        };
+        if (!class_exists('TGS_Data_Source')) {
+            return $local();
+        }
+
+        return TGS_Data_Source::run(
+            'stock_ledger',
+            static function () use ($from, $to, $search) {
+                if (!class_exists('TGS_POS_HTsoft_Invoice_Push')) {
+                    throw new \RuntimeException('HTsoft connector chua san sang.');
+                }
+                $rows = TGS_POS_HTsoft_Invoice_Push::htsoft_stock_ledger($from, $to);
+                if ($rows === null) {
+                    throw new \RuntimeException('Khong doc duoc so kho HTsoft.');
+                }
+                return self::ledger_from_htsoft($rows, $search);
+            },
+            $local
+        );
+    }
+
+    private static function ledger_local($from, $to, $search = '')
+    {
         global $wpdb;
 
         $tables = self::tables();
         if (!$tables) return [];
 
-        [$from, $to] = self::dates($from, $to);
         $date_from = $from . ' 00:00:00';
         $date_to = $to . ' 23:59:59';
         $item_import = 1;
@@ -117,6 +142,50 @@ final class TGS_POS_BCTK_Sales_Service
             ];
         }
 
+        usort($out, static function ($left, $right) {
+            return $right['ton_cuoi'] <=> $left['ton_cuoi'];
+        });
+        return self::filter($out, $search, ['sku', 'ten', 'dvt']);
+    }
+
+    private static function ledger_from_htsoft(array $rows, $search = '')
+    {
+        $skus = array_values(array_unique(array_filter(array_map(static function ($row) {
+            return trim((string) ($row['MHCODE'] ?? ''));
+        }, $rows), 'strlen')));
+        $products = self::product_info($skus);
+        $out = [];
+        foreach ($rows as $row) {
+            $sku = trim((string) ($row['MHCODE'] ?? ''));
+            if ($sku === '') continue;
+            $product = $products[$sku] ?? [];
+            $opening = (float) ($row['SLTONDAU'] ?? 0);
+            $import = (float) ($row['SLMUA'] ?? 0);
+            $returnImport = (float) ($row['SLMUATRALAI'] ?? 0);
+            $internalImport = (float) ($row['SLNHAPNOIBO'] ?? 0);
+            $internalExport = (float) ($row['SLXUATNOIBO'] ?? 0);
+            $sale = (float) ($row['SLBAN'] ?? 0);
+            $returnExport = (float) ($row['SLBANTRALAI'] ?? 0);
+            $closing = (float) ($row['SLTONCUOI'] ?? 0);
+            $knownClosing = $opening + $import + $returnImport + $internalImport
+                - $internalExport - $sale - $returnExport;
+            $out[] = [
+                'sku' => $sku,
+                'ten' => trim((string) ($row['MHTEN'] ?? '')) ?: (string) ($product['name'] ?? ''),
+                'ton_dau' => $opening,
+                'nhap' => $import,
+                'nhap_lai' => $returnImport,
+                'nhap_nb' => $internalImport,
+                'xuat_nb' => $internalExport,
+                'xuat_ban' => $sale,
+                'xuat_tra' => $returnExport,
+                'xuat_dc' => 0.0,
+                'dc_signed' => 0.0,
+                'khac' => $closing - $knownClosing,
+                'ton_cuoi' => $closing,
+                'dvt' => (string) ($product['unit'] ?? ''),
+            ];
+        }
         usort($out, static function ($left, $right) {
             return $right['ton_cuoi'] <=> $left['ton_cuoi'];
         });
