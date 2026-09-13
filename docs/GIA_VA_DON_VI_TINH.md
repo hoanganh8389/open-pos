@@ -25,8 +25,17 @@
 1. **Giá bán CHỈ lấy từ bảng giá của website.** Tuyệt đối không đọc
    `global_product_price` / `global_product_price_after_tax` của bảng sản phẩm
    global nữa. Hai cột đó vẫn còn trong DB nhưng POS coi như không tồn tại.
-2. **Không có cấu hình ⇒ giá = 0 (để trống).** Không suy, không mượn, không
-   fallback sang bất kỳ nguồn nào khác. Giá trống là tín hiệu "chưa khai bảng giá".
+2. **ĐVT lấy từ Bảng gốc; giá tra theo TỪNG (mã, ĐVT) có fallback bảng giá công ty.**
+   **ĐÃ ĐỔI 13/09/2026** để khớp HTsoft (`configs_for_skus`):
+   - **Danh sách ĐVT của mã = Bảng gốc `unit_base`** (cấu trúc), KHÔNG lấy từ bảng giá.
+     Giống HTsoft: ĐVT = MATHANGUNITGRID, giá tra riêng. Nhờ vậy mã chưa khai giá vẫn
+     hiện đủ ĐVT (vd túi có Cái/Kg_140/Kg dù chưa có giá).
+   - **Giá mỗi ĐVT**: bảng giá website → thiếu thì bảng giá công ty
+     (`price_list.is_company_default = 1`) → vẫn thiếu = 0. Fallback THEO TỪNG ĐVT (HTsoft
+     kho thiếu giá 1 ĐVT thì lấy từ BG cty TGS), không phải cả mã.
+   - `stock_convert` giữ **sparse** (chỉ ĐVT có giá thật) — không nhân bản, raw sạch.
+   - Chưa có Bảng gốc (chưa đồng bộ HTsoft) ⇒ chạy **đường cũ** (ĐVT+giá lấy thẳng từ bảng giá).
+   - Vẫn tuyệt đối không rơi về `global_product_price` của bảng sản phẩm global.
 3. **Mỗi website áp đúng 1 bảng giá.** Ràng buộc bằng `UNIQUE(blog_id)`.
 4. **Luôn ưu tiên ĐVT bán chính** (`is_default_unit = 1`) khi tìm kiếm và khi
    thêm vào giỏ.

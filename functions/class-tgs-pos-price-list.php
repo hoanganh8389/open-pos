@@ -222,7 +222,208 @@ if (!class_exists('TGS_POS_Price_List')) {
 
             $has_default_col = self::has_default_unit_column();
             $default_select  = $has_default_col ? 'is_default_unit' : '0 AS is_default_unit';
-            $where_list      = self::where_clause('', $blog_id);
+
+            // ── ĐVT lấy từ BẢNG GỐC (unit_base), giá tra theo TỪNG ĐVT ─────────
+            // HTsoft: danh sách ĐVT của mã = cấu trúc (MATHANGUNITGRID), KHÔNG phụ
+            // thuộc có giá hay không. Giá tra riêng theo (mã, ĐVT): bảng giá shop
+            // → thiếu thì bảng giá công ty → vẫn thiếu = 0. Nhờ vậy mã như túi
+            // (chưa khai giá) vẫn hiện đủ ĐVT giống HTsoft; và fallback đúng THEO
+            // TỪNG ĐVT (không phải cả mã). Chỉ áp khi có Bảng gốc đã đồng bộ.
+            $structure = self::structure_for_skus($skus);
+            if (!empty($structure)) {
+                $shop_prices = self::price_map_for_list($skus, (int) $list_id);
+                $company_id  = self::has_price_list_column() ? self::company_default_id() : 0;
+                $comp_prices = ($company_id && $company_id !== (int) $list_id)
+                    ? self::price_map_for_list($skus, (int) $company_id)
+                    : [];
+
+                $out = [];
+                foreach ($skus as $sku) {
+                    if (empty($structure[$sku])) {
+                        continue; // không có cấu trúc → xử ở đường cũ bên dưới
+                    }
+                    foreach ($structure[$sku] as $cfg) {
+                        $unit  = $cfg['unit'];
+                        $shop  = $shop_prices[$sku][$unit] ?? null;
+                        $comp  = $comp_prices[$sku][$unit] ?? null;
+
+                        $price = ($shop && $shop['unit_price'] !== null) ? $shop['unit_price']
+                               : (($comp && $comp['unit_price'] !== null) ? $comp['unit_price'] : null);
+
+                        $weight = $cfg['unit_weight_kg'];
+                        if ($weight === null && $shop) { $weight = $shop['unit_weight_kg']; }
+                        if ($weight === null && $comp) { $weight = $comp['unit_weight_kg']; }
+
+                        $out[$sku][] = [
+                            'unit'            => $unit,
+                            'ratio'           => $cfg['ratio'],
+                            'unit_price'      => $price,
+                            'unit_weight_kg'  => $weight,
+                            'is_default_unit' => $cfg['is_default_unit'],
+                        ];
+                    }
+                }
+
+                // Mã nào KHÔNG có trong Bảng gốc → dùng đường cũ (tương thích).
+                $no_struct = [];
+                foreach ($skus as $sku) {
+                    if (empty($out[$sku])) { $no_struct[] = $sku; }
+                }
+                if (!empty($no_struct)) {
+                    $legacy = self::legacy_configs_for_skus($no_struct, $list_id, $default_select);
+                    foreach ($legacy as $sku => $cfgs) { $out[$sku] = $cfgs; }
+                }
+
+                return $out;
+            }
+
+            // ── Đường CŨ (chưa có Bảng gốc / chưa đồng bộ HTsoft) ─────────────
+            return self::legacy_configs_for_skus($skus, $list_id, $default_select);
+        }
+
+        /**
+         * Đường CŨ: ĐVT + giá lấy thẳng từ bảng giá (stock_convert), fallback cả-mã
+         * về bảng giá công ty. Dùng khi chưa có Bảng gốc (unit_base) đồng bộ.
+         */
+        private static function legacy_configs_for_skus(array $skus, $list_id, $default_select)
+        {
+            $out = self::fetch_configs_for_list($skus, $list_id, $default_select);
+
+            if (self::has_price_list_column()) {
+                $company_id = self::company_default_id();
+                if ($company_id && $company_id !== (int) $list_id) {
+                    $missing = [];
+                    foreach ($skus as $sku) {
+                        if (empty($out[$sku])) { $missing[] = $sku; }
+                    }
+                    if (!empty($missing)) {
+                        $fb = self::fetch_configs_for_list($missing, $company_id, $default_select);
+                        foreach ($fb as $sku => $cfgs) {
+                            if (!empty($cfgs)) { $out[$sku] = $cfgs; }
+                        }
+                    }
+                }
+            }
+
+            return $out;
+        }
+
+        public static function unit_base_table()
+        {
+            global $wpdb;
+            return $wpdb->base_prefix . 'global_htsoft_unit_base';
+        }
+
+        /**
+         * Cấu trúc ĐVT của các SKU từ BẢNG GỐC (unit_base) — global, không theo bảng giá.
+         *
+         * @return array [sku => [ ['unit','ratio','is_default_unit','unit_weight_kg'], … ]]
+         */
+        public static function structure_for_skus(array $skus)
+        {
+            global $wpdb;
+
+            $skus  = self::clean_skus($skus);
+            $table = self::unit_base_table();
+            if (empty($skus) || !self::table_exists($table)) {
+                return [];
+            }
+
+            $out = [];
+            foreach (array_chunk($skus, 500) as $chunk) {
+                $ph = implode(',', array_fill(0, count($chunk), '%s'));
+                $sql = "SELECT global_product_sku, convert_unit, convert_to_htsoft, is_default_unit, unit_weight_kg
+                        FROM {$table}
+                        WHERE global_product_sku IN ({$ph})
+                          AND (is_deleted = 0 OR is_deleted IS NULL)
+                        ORDER BY convert_to_htsoft ASC, global_htsoft_unit_base_id ASC";
+                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                $rows = $wpdb->get_results($wpdb->prepare($sql, ...$chunk), ARRAY_A) ?: [];
+                foreach ($rows as $row) {
+                    $sku = (string) ($row['global_product_sku'] ?? '');
+                    if ($sku === '') { continue; }
+                    $out[$sku][] = [
+                        'unit'            => (string) ($row['convert_unit'] ?? ''),
+                        'ratio'           => (float) ($row['convert_to_htsoft'] ?? 1),
+                        'is_default_unit' => ((int) ($row['is_default_unit'] ?? 0) === 1) ? 1 : 0,
+                        'unit_weight_kg'  => ($row['unit_weight_kg'] === null || $row['unit_weight_kg'] === '')
+                                                ? null : (float) $row['unit_weight_kg'],
+                    ];
+                }
+            }
+
+            return $out;
+        }
+
+        /**
+         * Bản đồ giá theo (SKU, ĐVT) của MỘT bảng giá: [sku][unit] => ['unit_price','unit_weight_kg'].
+         */
+        private static function price_map_for_list(array $skus, $list_id)
+        {
+            global $wpdb;
+
+            $skus  = self::clean_skus($skus);
+            $table = self::convert_table();
+            if (empty($skus) || !self::table_exists($table)) {
+                return [];
+            }
+
+            $where_list = '';
+            if (self::has_price_list_column()) {
+                $where_list = ' AND price_list_id = ' . (int) $list_id . ' ';
+            }
+
+            $map = [];
+            foreach (array_chunk($skus, 500) as $chunk) {
+                $ph = implode(',', array_fill(0, count($chunk), '%s'));
+                $sql = "SELECT global_product_sku, convert_unit, unit_price, unit_weight_kg
+                        FROM {$table}
+                        WHERE global_product_sku IN ({$ph})
+                          AND (is_deleted = 0 OR is_deleted IS NULL)
+                          {$where_list}";
+                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                $rows = $wpdb->get_results($wpdb->prepare($sql, ...$chunk), ARRAY_A) ?: [];
+                foreach ($rows as $row) {
+                    $sku  = (string) ($row['global_product_sku'] ?? '');
+                    $unit = (string) ($row['convert_unit'] ?? '');
+                    if ($sku === '' || $unit === '') { continue; }
+                    $map[$sku][$unit] = [
+                        'unit_price'     => ($row['unit_price'] === null || $row['unit_price'] === '')
+                                                ? null : (float) $row['unit_price'],
+                        'unit_weight_kg' => ($row['unit_weight_kg'] === null || $row['unit_weight_kg'] === '')
+                                                ? null : (float) $row['unit_weight_kg'],
+                    ];
+                }
+            }
+
+            return $map;
+        }
+
+        /**
+         * Đọc cấu hình ĐVT + giá của MỘT bảng giá cụ thể cho danh sách SKU.
+         * Tách riêng để dùng lại cho fallback bảng giá công ty.
+         *
+         * @return array [sku => [ ['unit','ratio','unit_price','unit_weight_kg','is_default_unit'], … ]]
+         */
+        private static function fetch_configs_for_list(array $skus, $list_id, $default_select)
+        {
+            global $wpdb;
+
+            $skus = self::clean_skus($skus);
+            if (empty($skus)) {
+                return [];
+            }
+
+            $table = self::convert_table();
+            if (!self::table_exists($table)) {
+                return [];
+            }
+
+            // Lọc theo đúng bảng giá (khi hệ thống đa bảng giá).
+            $where_list = '';
+            if (self::has_price_list_column()) {
+                $where_list = ' AND price_list_id = ' . (int) $list_id . ' ';
+            }
 
             $out = [];
             foreach (array_chunk($skus, 500) as $chunk) {
@@ -275,6 +476,51 @@ if (!class_exists('TGS_POS_Price_List')) {
 
             $has = !empty($wpdb->get_results("SHOW COLUMNS FROM `{$table}` LIKE 'is_default_unit'"));
             return $has;
+        }
+
+        /** Bảng price_list đã có cột is_company_default chưa (shop chưa migrate) */
+        private static function has_company_default_column()
+        {
+            static $has = null;
+            if ($has !== null) {
+                return $has;
+            }
+
+            global $wpdb;
+            $table = self::price_list_table();
+            if (!self::table_exists($table)) {
+                $has = false;
+                return $has;
+            }
+
+            $has = !empty($wpdb->get_results("SHOW COLUMNS FROM `{$table}` LIKE 'is_company_default'"));
+            return $has;
+        }
+
+        /**
+         * ID bảng giá công ty mặc định (nguồn FALLBACK — is_company_default = 1).
+         * 0 = không có / shop chưa migrate.
+         */
+        public static function company_default_id()
+        {
+            static $id = null;
+            if ($id !== null) {
+                return $id;
+            }
+
+            if (!self::has_company_default_column()) {
+                $id = 0;
+                return $id;
+            }
+
+            global $wpdb;
+            $table = self::price_list_table();
+            $id = (int) $wpdb->get_var(
+                "SELECT global_htsoft_price_list_id FROM {$table}
+                 WHERE is_company_default = 1 AND (is_deleted = 0 OR is_deleted IS NULL)
+                 ORDER BY global_htsoft_price_list_id ASC LIMIT 1"
+            );
+            return $id;
         }
 
         /**
