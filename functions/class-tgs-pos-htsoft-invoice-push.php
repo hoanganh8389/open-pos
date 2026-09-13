@@ -913,11 +913,9 @@ class TGS_POS_HTsoft_Invoice_Push
      */
     public static function push_invoice_note(int $sale_ledger_id): array
     {
-        if (!self::push_enabled()) {
+        // Tắt đẩy HOẶC thiếu connector -> no-op (ghi chú chỉ lưu local, không cảnh báo).
+        if (!self::push_enabled() || !self::ready()) {
             return self::push_off_result();
-        }
-        if (!self::ready()) {
-            return ['ok' => false, 'error' => 'Chưa bật cổng HTsoft.'];
         }
         global $wpdb;
         $sale_ledger_id = (int) $sale_ledger_id;

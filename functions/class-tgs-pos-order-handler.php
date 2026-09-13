@@ -507,6 +507,7 @@ class TGS_POS_Order_Handler
             if (
                 !empty($args['htsoft_push_inline'])         // tiền mặt/CK thủ công + đổi trả (tiền chưa bắt điện tử)
                 && class_exists('TGS_POS_HTsoft_Invoice_Push')
+                && TGS_POS_HTsoft_Invoice_Push::ready()       // thiếu connector -> coi như TẮT đẩy (BT im lặng)
                 && TGS_POS_HTsoft_Invoice_Push::push_enabled()
             ) {
                 $push = TGS_POS_HTsoft_Invoice_Push::push_order($sale_ledger_id);
