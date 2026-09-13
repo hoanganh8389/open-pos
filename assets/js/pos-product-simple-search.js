@@ -76,7 +76,60 @@ window.posProductSimpleSearch = {
       );
     } catch (e) {}
 
+    // GĐ3: sau khi list local đã sẵn (splash đóng), NGẦM enrich tên/giá/thuế từ HTsoft
+    // cho các mã CÓ GIAO DỊCH ở shop này. Không await → không chặn load. Lỗi/tắt đẩy → giữ local.
+    this.warmFromHtsoft();
+
     return this.allProducts;
+  },
+
+  /**
+   * GĐ3 — Nền: lấy tồn/giá/tên/thuế THẬT từ HTsoft (mã CÓ GIAO DỊCH) rồi MERGE vào RAM
+   * (allProducts) để lúc tìm kiếm SỐ ĐẦU đã chuẩn gốc HTsoft (không hiện local rồi mới sửa).
+   * Chạy MỖI lần load (RAM dựng lại từ local mỗi lần → phải enrich lại; tập chỉ ~485 mã, nền,
+   * dùng chung 1 kết nối). Guard chống double-fire trong 1 phiên. Fallback: giữ local.
+   */
+  async warmFromHtsoft() {
+    if (this._warming || this._warmed) return; // chống double-fire trong 1 lần mở trang
+    this._warming = true;
+    try {
+      const fd = new FormData();
+      fd.append('action', 'tgs_pos_htsoft_catalog_warm');
+      fd.append('nonce', window.posTailwindConfig?.tgsNonce || '');
+      const res = await fetch(
+        window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php',
+        { method: 'POST', body: fd },
+      );
+      const data = await res.json();
+      this._warmed = true;
+
+      if (!data?.success || data.data?.source !== 'htsoft' || !data.data?.items) return;
+
+      const items = data.data.items;
+      const bySku = {};
+      for (const p of this.allProducts) if (p && p.sku) bySku[String(p.sku)] = p;
+
+      let nameChanged = 0;
+      for (const sku in items) {
+        const it = items[sku];
+        const p = bySku[sku];
+        if (!p || !it) continue;
+        if (it.name && it.name !== p.name) { p.name = it.name; nameChanged++; }
+        if (it.price != null) {
+          p.price = Number(it.price);
+          if (it.sale_unit) { p.large_unit = it.sale_unit; p.large_unit_price = Number(it.price); }
+        }
+        if (it.tax != null) { p.tax = Number(it.tax); p.tax_missing = false; }
+        if (it.qty != null) { const q = Number(it.qty); p.stock_qty = q; p.stockQty = q; } // tồn HTsoft (số đầu đã chuẩn)
+        // is_kct: server đã ghi ngược bảng global; giỏ đọc lúc chốt đơn.
+      }
+      // Tên đổi → dựng lại field tìm kiếm (đã bỏ dấu) cho khớp.
+      if (nameChanged > 0) this._prepareSearchFields(this.allProducts);
+    } catch (e) {
+      // Nền — im lặng, giữ nguyên dữ liệu local.
+    } finally {
+      this._warming = false;
+    }
   },
 
   /**

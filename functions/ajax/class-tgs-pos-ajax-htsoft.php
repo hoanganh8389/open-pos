@@ -17,6 +17,104 @@ class TGS_POS_Ajax_HTSoft
     {
         add_action('wp_ajax_tgs_pos_htsoft_map_skus', [self::class, 'map_skus']);
         add_action('wp_ajax_tgs_pos_get_converter_configs', [self::class, 'get_converter_configs']);
+        add_action('wp_ajax_tgs_pos_htsoft_catalog_warm', [self::class, 'htsoft_catalog_warm']);
+    }
+
+    /**
+     * GĐ3 — Nạp catalog từ HTsoft cho các mã CÓ GIAO DỊCH ở shop này (local_ledger_item),
+     * để cache client lúc vào POS: tên + giá (ĐVT bán) + thuế lấy từ HTsoft (chuẩn gốc),
+     * đồng thời GHI NGƯỢC tên/thuế về bảng sản phẩm global. LỖI HTsoft / tắt đẩy → fallback local.
+     * Chạy NGẦM sau khi trang đã hiện (không chặn load) + client tự throttle theo thời gian.
+     */
+    public static function htsoft_catalog_warm()
+    {
+        check_ajax_referer('tgs_pos_nonce', 'nonce');
+        if (!is_user_logged_in()) {
+            wp_send_json_error(['message' => 'Chưa đăng nhập.']);
+        }
+
+        global $wpdb;
+        $tbl = $wpdb->prefix . 'local_ledger_item';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $tbl)) !== $tbl) {
+            wp_send_json_success(['items' => (object) [], 'source' => 'local', 'count' => 0]);
+        }
+
+        // Mã CÓ GIAO DỊCH (distinct) — tập gọn, đúng hàng shop này bán.
+        $limit = (int) apply_filters('tgs_pos_htsoft_catalog_warm_limit', 3000);
+        $skus  = $wpdb->get_col(
+            "SELECT DISTINCT local_product_sku FROM `{$tbl}`
+             WHERE local_product_sku IS NOT NULL AND local_product_sku <> ''
+             LIMIT " . $limit
+        );
+        $skus = array_values(array_filter(array_map('strval', (array) $skus)));
+        if (empty($skus)) {
+            wp_send_json_success(['items' => (object) [], 'source' => 'local', 'count' => 0]);
+        }
+
+        // Giá + ĐVT bán LOCAL (luôn có) — nền tảng fallback + biết ĐVT bán để lấy giá HTsoft.
+        $pricing = class_exists('TGS_POS_Price_List')
+            ? TGS_POS_Price_List::pricing_for_skus($skus)
+            : [];
+
+        // HTsoft: tên/thuế (metaByCodes) + giá (priceByKho) + TỒN (stock_via_registry) theo LÔ
+        // (IN của SQL Server ≤ ~2100 tham số). Cache sẵn tồn để lúc tìm kiếm số đầu đã chuẩn HTsoft.
+        $meta   = [];
+        $htp    = [];
+        $stock  = [];
+        $source = 'local';
+        if (class_exists('TGS_POS_HTsoft_Invoice_Push')) {
+            $ok_meta = true;
+            foreach (array_chunk($skus, 400) as $chunk) {
+                $m = TGS_POS_HTsoft_Invoice_Push::htsoft_meta($chunk);
+                if (!is_array($m)) { $ok_meta = false; break; } // lỗi/tắt đẩy → dừng, fallback local
+                $meta += $m;
+                $p = TGS_POS_HTsoft_Invoice_Push::htsoft_prices($chunk);
+                if (is_array($p)) { $htp += $p; }
+                $s = TGS_POS_HTsoft_Invoice_Push::stock_via_registry($chunk);
+                if (is_array($s)) { $stock += $s; }
+            }
+            if ($ok_meta && $meta) {
+                $source = 'htsoft';
+                // Ghi ngược tên/thuế về global (converge dần). Theo lô để tránh câu quá to.
+                foreach (array_chunk($meta, 500, true) as $mchunk) {
+                    self::apply_meta_writeback($mchunk);
+                }
+            } else {
+                $meta = []; // không đủ tin → fallback local hoàn toàn
+            }
+        }
+
+        $items = [];
+        foreach ($skus as $sku) {
+            $p         = $pricing[$sku] ?? null;
+            $sale_unit = $p['sale_unit'] ?? null;
+            $price     = ($p && $p['sale_unit_price'] !== null) ? (float) $p['sale_unit_price'] : null;
+            // Giá HTsoft cho ĐVT bán (nếu có) — không có thì giữ giá local.
+            if ($sale_unit !== null && isset($htp[$sku][$sale_unit]) && $htp[$sku][$sale_unit] !== null) {
+                $price = (float) $htp[$sku][$sale_unit];
+            }
+            $name = null; $tax = null; $is_kct = null;
+            if (isset($meta[$sku])) {
+                $name   = (string) $meta[$sku]['name'];
+                $tax    = (float) $meta[$sku]['tax'];
+                $is_kct = (int) $meta[$sku]['is_kct'];
+            }
+            $items[$sku] = [
+                'name'      => $name,        // null → client giữ tên local
+                'sale_unit' => $sale_unit,
+                'price'     => $price,       // null → giữ giá local
+                'tax'       => $tax,         // null → giữ thuế local
+                'is_kct'    => $is_kct,
+                'qty'       => array_key_exists($sku, $stock) ? (float) $stock[$sku] : null, // tồn HTsoft (null → giữ local)
+            ];
+        }
+
+        wp_send_json_success([
+            'items'  => $items ?: (object) [],
+            'source' => $source,            // 'htsoft' = đã lấy gốc; 'local' = fallback
+            'count'  => count($items),
+            'ts'     => time(),
+        ]);
     }
 
     public static function get_converter_configs()

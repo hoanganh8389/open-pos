@@ -51,7 +51,18 @@
    (debounce 350ms, abort khi gõ tiếp, CHỈ dòng đang hiện ≤50), overlay tên (`htsoft_meta`) + giá ĐVT bán
    (`htsoft_prices`) từ HTsoft, fallback local. **KHÔNG writeback** ở search (writeback chỉ ở chốt cuối).
    List hiện tức thì từ cache local; overlay chạy nền nên **load vẫn nhanh**. **Search-as-you-type KHÔNG
-   bắn HTsoft** (chỉ overlay sau khi ngừng gõ). (GĐ3 nền refresh mã có giao dịch: chưa làm.)
+   bắn HTsoft** (chỉ overlay sau khi ngừng gõ).
+5. **GĐ3 — nạp catalog HTsoft cho mã CÓ GIAO DỊCH** (AJAX `tgs_pos_htsoft_catalog_warm`,
+   `class-tgs-pos-ajax-htsoft.php`; client `pos-product-simple-search.js` `warmFromHtsoft`): sau khi list
+   local sẵn (splash đóng), NGẦM (không await, không chặn load) lấy `DISTINCT local_product_sku` từ
+   `wp_local_ledger_item` (mã shop này đã bán, vd ~485 mã) → enrich **tồn** (`stock_via_registry`) + tên
+   (`metaByCodes`) + giá ĐVT bán (`priceByKho`) + thuế theo LÔ 400 (IN của SQL Server ≤ ~2100), **ghi ngược**
+   tên/thuế về global, MERGE vào RAM `allProducts` (tồn/giá/tên/thuế; dựng lại field tìm kiếm nếu tên đổi).
+   Nhờ cache TỒN sẵn nên lúc tìm kiếm **số đầu đã chuẩn HTsoft** (không hiện local rồi mới sửa). **Chạy mỗi
+   lần load** (RAM dựng lại từ local mỗi lần → phải enrich lại; guard `_warming/_warmed` chống double-fire 1
+   phiên; KHÔNG throttle vì sẽ để lộ local). LỖI HTsoft / tắt đẩy → giữ local. Kết nối HTsoft dùng chung 1
+   lần/request (`htsoft_service`). ⚠️ TỒN vẫn là realtime — overlay lúc tìm kiếm vẫn refresh (bắt thay đổi
+   từ lúc load), nhưng vì số đầu đã là HTsoft nên gần như không nhảy số.
 3. **Mỗi website áp đúng 1 bảng giá.** Ràng buộc bằng `UNIQUE(blog_id)`.
 4. **Luôn ưu tiên ĐVT bán chính** (`is_default_unit = 1`) khi tìm kiếm và khi
    thêm vào giỏ.
