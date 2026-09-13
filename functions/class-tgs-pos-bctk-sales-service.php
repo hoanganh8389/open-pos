@@ -194,6 +194,26 @@ final class TGS_POS_BCTK_Sales_Service
 
     public static function cskh($from, $to, $search = '')
     {
+        [$from, $to] = self::dates($from, $to);
+        $local = static function () use ($from, $to, $search) {
+            return self::cskh_local($from, $to, $search);
+        };
+        if (!class_exists('TGS_Data_Source')) return $local();
+        return TGS_Data_Source::run(
+            'customer_care_ledger',
+            static function () use ($from, $to, $search) {
+                $rows = class_exists('TGS_POS_HTsoft_Invoice_Push')
+                    ? TGS_POS_HTsoft_Invoice_Push::htsoft_customer_care($from, $to)
+                    : null;
+                if ($rows === null) throw new \RuntimeException('Khong doc duoc so CSKH HTsoft.');
+                return self::cskh_from_htsoft($rows, $search);
+            },
+            $local
+        );
+    }
+
+    private static function cskh_local($from, $to, $search = '')
+    {
         global $wpdb;
         $tables = self::tables();
         if (!$tables) return [];
@@ -207,7 +227,6 @@ final class TGS_POS_BCTK_Sales_Service
                        pe.local_ledger_person_baby_birthdate AS kh_ns"
             : "'' AS kh_ma, '' AS kh_ten, '' AS kh_dt, '' AS kh_dchi, '' AS kh_ns";
 
-        [$from, $to] = self::dates($from, $to);
         $sql = "SELECT p.local_ledger_id AS sale_ledger_id, p.local_ledger_code AS pbh,
                        p.created_at AS ngay, li.local_product_sku AS sku,
                        li.quantity AS qty, COALESCE(p.local_ledger_note, '') AS ghi_chu,
@@ -239,6 +258,38 @@ final class TGS_POS_BCTK_Sales_Service
                 'kh_ma' => (string) $row['kh_ma'], 'kh_ten' => (string) $row['kh_ten'],
                 'kh_dt' => (string) $row['kh_dt'], 'kh_dchi' => (string) $row['kh_dchi'],
                 'kh_ns' => (string) ($row['kh_ns'] ?? ''), 'ghi_chu' => self::note($row['ghi_chu']),
+            ];
+        }
+        return self::filter($out, $search, ['pbh', 'sku', 'ten', 'kh_ma', 'kh_ten', 'kh_dt']);
+    }
+
+    private static function cskh_from_htsoft(array $rows, $search = '')
+    {
+        $skus = array_values(array_unique(array_filter(array_map(static function ($row) {
+            return trim((string) ($row['MHCODE'] ?? ''));
+        }, $rows), 'strlen')));
+        $products = self::product_info($skus);
+        $units = self::base_units($skus);
+        $out = [];
+        foreach ($rows as $row) {
+            $sku = trim((string) ($row['MHCODE'] ?? ''));
+            $product = $products[$sku] ?? [];
+            $mobile = trim((string) ($row['DIDONG'] ?? ''));
+            $phone = trim((string) ($row['DIENTHOAI'] ?? ''));
+            $out[] = [
+                'sale_ledger_id' => 0,
+                'pbh' => trim((string) ($row['BHDCODE'] ?? '')),
+                'ngay' => (string) ($row['NGAYHD'] ?? ''),
+                'sku' => $sku,
+                'ten' => trim((string) ($row['MHTEN'] ?? '')) ?: (string) ($product['name'] ?? ''),
+                'qty' => (float) ($row['SOLUONG'] ?? 0),
+                'dvt' => (string) ($units[$sku] ?? ($product['unit'] ?? '')),
+                'kh_ma' => trim((string) ($row['KHCODE'] ?? '')),
+                'kh_ten' => trim((string) ($row['KHTEN'] ?? '')),
+                'kh_dt' => $mobile !== '' ? $mobile : $phone,
+                'kh_dchi' => trim((string) ($row['DIACHI'] ?? '')),
+                'kh_ns' => (string) ($row['NGAYSINH'] ?? ''),
+                'ghi_chu' => self::note((string) ($row['DIENGIAI'] ?? '')),
             ];
         }
         return self::filter($out, $search, ['pbh', 'sku', 'ten', 'kh_ma', 'kh_ten', 'kh_dt']);
