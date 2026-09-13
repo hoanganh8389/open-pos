@@ -960,7 +960,8 @@ class TGS_POS_HTsoft_Invoice_Push
         }
 
         try {
-            $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+            $svc = self::htsoft_service();
+            if (!$svc) { return null; }
             $fresh = $svc->stockByKho($kho, $miss);
         } catch (\Throwable $e) {
             error_log('[TGS POS] htsoft_stock loi (kho ' . $kho . '): ' . $e->getMessage());
@@ -974,6 +975,31 @@ class TGS_POS_HTsoft_Invoice_Push
             }
         }
         return $out;
+    }
+
+    /**
+     * DÙNG CHUNG 1 kết nối HTsoft cho cả request (tồn + giá + tên/thuế lúc tìm kiếm
+     * bắn 3 truy vấn liên tiếp — nếu mỗi cái mở kết nối SQL Server mới thì rất chậm).
+     * Trả TGS_HTsoft_Invoice | null (không kết nối được).
+     */
+    private static $ht_service = null;
+    private static $ht_service_tried = false;
+    private static function htsoft_service()
+    {
+        if (self::$ht_service_tried) {
+            return self::$ht_service;
+        }
+        self::$ht_service_tried = true;
+        if (!class_exists('TGS_HTsoft_Invoice') || !class_exists('TGS_HTsoft_Client') || !class_exists('TGS_HTsoft_Config')) {
+            return self::$ht_service = null;
+        }
+        try {
+            self::$ht_service = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] htsoft_service loi: ' . $e->getMessage());
+            self::$ht_service = null;
+        }
+        return self::$ht_service;
     }
 
     /**
@@ -998,7 +1024,8 @@ class TGS_POS_HTsoft_Invoice_Push
             return null; // site chưa gán kho -> fallback giá local
         }
         try {
-            $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+            $svc = self::htsoft_service();
+            if (!$svc) { return null; }
             return $svc->priceByKho($kho, $codes);
         } catch (\Throwable $e) {
             error_log('[TGS POS] htsoft_prices loi (kho ' . $kho . '): ' . $e->getMessage());
@@ -1022,7 +1049,8 @@ class TGS_POS_HTsoft_Invoice_Push
             return [];
         }
         try {
-            $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+            $svc = self::htsoft_service();
+            if (!$svc) { return null; }
             return $svc->metaByCodes($codes);
         } catch (\Throwable $e) {
             error_log('[TGS POS] htsoft_meta loi: ' . $e->getMessage());
