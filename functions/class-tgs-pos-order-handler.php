@@ -487,6 +487,40 @@ class TGS_POS_Order_Handler
                 }
             }
 
+            /*
+             * ─── HTsoft LÀ GỐC: ĐẨY NGAY, ĐẨY LỖI THÌ GIỮ LOCAL (mã BT) ────────
+             *
+             * Site BẬT đẩy -> đẩy hoá đơn lên HTsoft NGAY trong transaction này, TRƯỚC COMMIT:
+             *   • HTsoft NHẬN  -> push_order reconcile local_ledger_code = mã HTsoft (đè
+             *     placeholder BT) NGAY trong txn -> COMMIT: local khớp HTsoft, mã CNTES...
+             *   • HTsoft LỖI (hết tồn / kết nối / đổi trả mà hết tồn) -> KHÔNG rollback:
+             *     GIỮ đơn ở LOCAL với MÃ BT (y như tắt đẩy), KHÔNG lên HTsoft, đẩy lại sau.
+             *     reconcile không chạy nên mã giữ nguyên BT. Cờ 'htsoft_push_pending' để FE
+             *     báo nhẹ "đã lưu local, chưa đẩy". Phiếu HOÀN của đổi trả cũng đang là BT và
+             *     ĐƯỢC HOÃN đẩy (xem on_return_committed) nên cũng KHÔNG lên HTsoft. => bán +
+             *     hoàn đều local BT, HTsoft trống, đẩy lại sau là đủ.
+             *
+             * Site TẮT đẩy -> BỎ QUA khối này: lưu local (mã BT) như thường.
+             */
+            $htsoft_push_pending = false; // true = đã lưu local (mã BT) nhưng đẩy HTsoft lỗi
+            $htsoft_push_error   = '';
+            if (
+                !empty($args['htsoft_push_inline'])         // tiền mặt/CK thủ công + đổi trả (tiền chưa bắt điện tử)
+                && class_exists('TGS_POS_HTsoft_Invoice_Push')
+                && TGS_POS_HTsoft_Invoice_Push::push_enabled()
+            ) {
+                $push = TGS_POS_HTsoft_Invoice_Push::push_order($sale_ledger_id);
+                if (!empty($push['so_phieu'])) {
+                    // Hoá đơn CHÍNH đã lên HTsoft -> dùng mã HTsoft (đã reconcile) làm mã chuẩn.
+                    // Kể cả ok=false (chỉ phần phụ/bill Z lỗi) vẫn giữ đơn — phần phụ đẩy lại sau.
+                    $sale_code = (string) $push['so_phieu'];
+                } elseif (empty($push['ok'])) {
+                    // CHƯA gì lên HTsoft (hết tồn/kết nối) -> GIỮ LOCAL mã BT, đẩy lại sau.
+                    $htsoft_push_pending = true;
+                    $htsoft_push_error   = (string) ($push['error'] ?? '');
+                }
+            }
+
             // Commit transaction
             $wpdb->query('COMMIT');
 
@@ -541,6 +575,16 @@ class TGS_POS_Order_Handler
                 'now'              => $now,
             ]);
 
+            /*
+             * ĐẨY LỖI (site đang bật đẩy) mà đã lưu local (mã BT): ghi chú "chưa đẩy HTsoft"
+             * vào các phiếu + bắn Zalo cảnh báo (mã đơn/hoàn ở shop nào, mấy phiếu thu chưa
+             * đẩy). Chỉ chạy khi $htsoft_push_pending (site TẮT đẩy -> BT bình thường, không
+             * cảnh báo). Best-effort, không làm hỏng đơn đã lưu.
+             */
+            if ($htsoft_push_pending && class_exists('TGS_POS_HTsoft_Invoice_Push')) {
+                TGS_POS_HTsoft_Invoice_Push::warn_local_not_pushed($sale_ledger_id, $htsoft_push_error);
+            }
+
             return [
                 'success' => true,
                 'order_id' => $sale_ledger_id,
@@ -549,6 +593,10 @@ class TGS_POS_Order_Handler
                 'receipt_ids' => $receipt_ids,
                 'export_ledger_id' => $export_ledger_id,
                 'promo_split' => $promo_split,
+                // Đã lưu local (mã BT) nhưng đẩy HTsoft chưa được (hết tồn/kết nối) -> FE báo nhẹ,
+                // KHÔNG chặn; đẩy lại sau. Rỗng/false = đẩy OK hoặc site tắt đẩy.
+                'htsoft_push_pending' => $htsoft_push_pending,
+                'htsoft_push_error'   => $htsoft_push_error,
             ];
 
         } catch (Exception $e) {

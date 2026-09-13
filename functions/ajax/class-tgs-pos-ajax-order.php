@@ -558,7 +558,12 @@ class TGS_POS_Ajax_Order
             ]);
         }
 
-        // Các phương thức khác: commit trực tiếp vào ledger
+        // Các phương thức khác: commit trực tiếp vào ledger.
+        // Đây là đường TIỀN MẶT / CHUYỂN KHOẢN THỦ CÔNG (tiền CHƯA bị bắt điện tử) —
+        // bật đẩy HTsoft NGAY trong transaction commit: HTsoft từ chối thì ROLLBACK,
+        // KHÔNG để lại phiếu rác (xem TGS_POS_Order_Handler::create_order). Đường cổng
+        // QR đã bắt tiền (check_payment_status) KHÔNG gắn cờ này -> giữ đơn, đẩy lại sau.
+        $sale_args['htsoft_push_inline'] = true;
         $commit_result = self::commit_pos_sale($sale_args);
 
         if (is_wp_error($commit_result)) {
@@ -906,6 +911,9 @@ class TGS_POS_Ajax_Order
             'code_reassigned' => $result['code_reassigned'] ?? self::$sale_code_reassigned_from,
             'promo_split' => $promo_split,
             'has_promo_split' => $promo_split ? 1 : 0,
+            // Đã lưu local (mã BT) nhưng chưa đẩy được HTsoft (hết tồn/kết nối) -> FE báo nhẹ.
+            'htsoft_push_pending' => !empty($result['htsoft_push_pending']),
+            'htsoft_push_error'   => (string) ($result['htsoft_push_error'] ?? ''),
             // Trả về để màn hình hóa đơn biết đơn đã có ghi chú hay chưa —
             // this.orderNote phía POS đã bị xóa cùng giỏ hàng ở bước này.
             'order_note' => (string) ($args['order_note'] ?? ''),
@@ -7466,7 +7474,8 @@ class TGS_POS_Ajax_Order
                 return self::format_list_order_payment_label($rows[0]['label']);
             }
 
-            return $payment_method_label !== '' ? $payment_method_label : 'Tiền mặt';
+            $label = self::format_list_order_payment_label($payment_method_label);
+            return $label !== '' ? $label : 'Tiền mặt';
         }
 
         $parts = [];
@@ -7487,7 +7496,8 @@ class TGS_POS_Ajax_Order
         }
 
         if (empty($parts)) {
-            return $payment_method_label !== '' ? $payment_method_label : 'Tiền mặt';
+            $label = self::format_list_order_payment_label($payment_method_label);
+            return $label !== '' ? $label : 'Tiền mặt';
         }
 
         return implode(' + ', $parts);
@@ -7497,7 +7507,17 @@ class TGS_POS_Ajax_Order
     {
         $label = sanitize_text_field((string) $label);
         if (preg_match('/^Quét\s+Mã\s+(.+)$/iu', $label, $matches)) {
-            return 'QR ' . trim((string) ($matches[1] ?? ''));
+            $label = 'QR ' . trim((string) ($matches[1] ?? ''));
+        }
+
+        /*
+         * CHUẨN HOÁ nhãn cổng QR chuyển khoản ("QR Đi" / "Quét Mã Đi") -> "Chuyển khoản"
+         * cho NHẤT QUÁN với dashboard & báo cáo (xem chỗ chuẩn hoá ở get_dashboard...).
+         * Giữ hậu tố "(đối trừ)" nếu có. Các QR khác (POS AGR CT / POS VTB CN — thẻ) và
+         * voucher KHÔNG dính vì không mang chữ "Đi".
+         */
+        if (mb_stripos($label, 'qr đi') !== false) {
+            $label = 'Chuyển khoản' . ((mb_stripos($label, 'đối trừ') !== false) ? ' (đối trừ)' : '');
         }
 
         return $label;
@@ -8770,6 +8790,14 @@ class TGS_POS_Ajax_Order
                     $wc_order_id
                 );
 
+                /*
+                 * HTsoft LÀ GỐC (site bật đẩy): cổng QR xác nhận xong cũng phải HTsoft
+                 * NHẬN mới ghi sổ local. HTsoft từ chối (hết tồn) -> create_order ROLLBACK,
+                 * KHÔNG để lại phiếu rác + payload GIỮ 'pending' (mark_payload_committed
+                 * không chạy vì lỗi ở dưới) -> lần check kế tiếp tự đẩy lại; sửa được tồn
+                 * là lên đơn. Tiền QR đã vào ngân hàng thì đối soát/hoàn thủ công.
+                 */
+                $pending_args['htsoft_push_inline'] = true;
                 $commit_result = self::commit_pos_sale($pending_args);
                 if (is_wp_error($commit_result)) {
                     self::release_runtime_lock($commit_lock_key);

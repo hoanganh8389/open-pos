@@ -767,6 +767,145 @@ class TGS_POS_HTsoft_Invoice_Push
     }
 
     /**
+     * Site ĐANG bật đẩy nhưng ĐẨY LỖI mà vẫn lưu local (mã BT): (1) ghi chú
+     * "[Chưa đẩy HTsoft]" vào phiếu BÁN + các phiếu THU con + phiếu HOÀN (đổi trả);
+     * (2) bắn Zalo cảnh báo qua tgs_audit_log (mã đơn/hoàn ở shop nào + mấy phiếu thu
+     * local chưa đẩy). CHỈ gọi khi push_enabled — site TẮT đẩy thì BT là bình thường,
+     * KHÔNG cảnh báo. Best-effort: lỗi ở đây chỉ log, không làm hỏng đơn đã lưu.
+     */
+    public static function warn_local_not_pushed(int $sale_ledger_id, string $error = ''): void
+    {
+        global $wpdb;
+        try {
+            $sale_ledger_id = (int) $sale_ledger_id;
+            if ($sale_ledger_id <= 0) {
+                return;
+            }
+            $lt = $wpdb->prefix . 'local_ledger';
+
+            $sale_code = (string) $wpdb->get_var($wpdb->prepare(
+                "SELECT local_ledger_code FROM `{$lt}` WHERE local_ledger_id=%d",
+                $sale_ledger_id
+            ));
+
+            // (1) Ghi chú "chưa đẩy" cho phiếu bán + phiếu thu con + phiếu hoàn (đổi trả).
+            self::append_not_pushed_note($sale_ledger_id);
+
+            $receipt_type = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+            $receipt_ids = $wpdb->get_col($wpdb->prepare(
+                "SELECT local_ledger_id FROM `{$lt}`
+                  WHERE local_ledger_parent_id=%d AND local_ledger_type=%d
+                    AND (is_deleted=0 OR is_deleted IS NULL)",
+                $sale_ledger_id,
+                $receipt_type
+            ));
+            foreach ($receipt_ids as $rid) {
+                self::append_not_pushed_note((int) $rid);
+            }
+            $receipt_count = count($receipt_ids);
+
+            $return_id = self::offset_return_id_of($sale_ledger_id);
+            $return_code = '';
+            if ($return_id > 0) {
+                self::append_not_pushed_note($return_id);
+                $return_code = (string) $wpdb->get_var($wpdb->prepare(
+                    "SELECT local_ledger_code FROM `{$lt}` WHERE local_ledger_id=%d",
+                    $return_id
+                ));
+            }
+
+            // (2) Bắn Zalo qua tgs_audit_log (severity 'sensitive' -> enqueue nếu action bật).
+            if (!class_exists('TGS_Audit_Log')) {
+                return;
+            }
+            $branch  = self::branch_context();
+            $blog_id = (int) get_current_blog_id();
+            $shop    = trim((string) ($branch['kho_code'] ?? ''));
+            $name    = (string) get_bloginfo('name');
+            $shop_label = ($shop !== '' ? $shop : ('#' . $blog_id)) . ($name !== '' ? " ({$name})" : '');
+            $when = date_i18n('H:i d/m/Y');
+            $err  = trim($error);
+
+            $rows = [
+                '⚠️ KHÔNG ĐẨY ĐƯỢC HTSOFT (đã lưu local, mã BT)',
+                'Shop ' . $shop_label . ' — ' . $when,
+                'Phiếu bán: ' . ($sale_code !== '' ? $sale_code : ('#' . $sale_ledger_id)),
+            ];
+            if ($return_code !== '') {
+                $rows[] = 'Phiếu hoàn (đổi trả): ' . $return_code;
+            }
+            $rows[] = 'Số phiếu thu local chưa đẩy: ' . $receipt_count;
+            if ($err !== '') {
+                $rows[] = 'Lý do: ' . $err;
+            }
+            $rows[] = 'Đẩy lại HTsoft sau khi xử lý.';
+            $text = implode("\n", $rows);
+
+            TGS_Audit_Log::record([
+                'channel'   => 'htsoft_push',
+                'action'    => 'push_failed',
+                'severity'  => 'sensitive',
+                'site'      => ['blog_id' => $blog_id, 'code' => $shop, 'name' => $name],
+                'target'    => ['type' => 'sale', 'id' => $sale_ledger_id, 'code' => $sale_code,
+                    'return_code' => $return_code, 'receipts' => $receipt_count],
+                'summary'   => 'Không đẩy được phiếu bán ' . $sale_code . ' lên HTsoft; đã lưu local (mã BT).',
+                'zalo_text' => $text,
+            ]);
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] warn_local_not_pushed loi (sale ' . $sale_ledger_id . '): ' . $e->getMessage());
+        }
+    }
+
+    /** Thêm dấu "[Chưa đẩy HTsoft]" vào local_ledger_note (không lặp). */
+    private static function append_not_pushed_note(int $ledger_id): void
+    {
+        global $wpdb;
+        $ledger_id = (int) $ledger_id;
+        if ($ledger_id <= 0) {
+            return;
+        }
+        $lt = $wpdb->prefix . 'local_ledger';
+        $marker = '[Chưa đẩy HTsoft]';
+        $note = (string) $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_note FROM `{$lt}` WHERE local_ledger_id=%d",
+            $ledger_id
+        ));
+        if (mb_strpos($note, $marker) !== false) {
+            return; // đã có
+        }
+        $new = $note === '' ? $marker : trim($note . ' ' . $marker);
+        $wpdb->update($lt, ['local_ledger_note' => $new], ['local_ledger_id' => $ledger_id]);
+    }
+
+    /** return_ledger_id của phiếu hoàn ĐỐI TRỪ gắn với đơn bán (từ meta payment_receipts). 0 nếu không. */
+    private static function offset_return_id_of(int $sale_ledger_id): int
+    {
+        global $wpdb;
+        $lt = $wpdb->prefix . 'local_ledger';
+        $mt = $wpdb->prefix . 'local_ledger_meta';
+        $mid = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_meta_id FROM `{$lt}` WHERE local_ledger_id=%d",
+            $sale_ledger_id
+        ));
+        if ($mid <= 0) {
+            return 0;
+        }
+        $mv = $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_meta_value FROM `{$mt}` WHERE local_ledger_meta_id=%d",
+            $mid
+        ));
+        $m = json_decode((string) $mv, true);
+        $receipts = (is_array($m) && !empty($m['payment_receipts']) && is_array($m['payment_receipts']))
+            ? $m['payment_receipts'] : [];
+        foreach ($receipts as $r) {
+            if (!empty($r['offset_netting']) && (int) ($r['offset_return_ledger_id'] ?? 0) > 0) {
+                return (int) $r['offset_return_ledger_id'];
+            }
+        }
+        return 0;
+    }
+
+    /**
      * Nếu phiếu bán này là ĐỔI TRẢ (có dòng payment_receipts đánh dấu offset_netting +
      * offset_return_ledger_id) -> đẩy ĐỐI TRỪ (BANHOANTRADOITRU) giữa phiếu hoàn đó và
      * phiếu bán mới lên HTsoft. Idempotent (đã đối trừ -> connector cap nợ về 0 -> bỏ qua;
@@ -816,12 +955,23 @@ class TGS_POS_HTsoft_Invoice_Push
             return; // không phải đơn đổi trả
         }
 
-        // Phiếu hoàn phải đã đẩy HTsoft (có bhtcode) — nó đẩy TRƯỚC ở return_committed.
+        // Phiếu hoàn của ĐỔI TRẢ được HOÃN đẩy (xem on_return_committed): đẩy Ở ĐÂY —
+        // tức là SAU khi phiếu BÁN mới đã tạo trên HTsoft (createRetail ok ở push_order).
+        // Vậy phiếu bán lỗi (hết tồn) thì hàm này KHÔNG chạy tới -> phiếu hoàn không lên
+        // HTsoft (không mồ côi). Chưa có bhtcode -> đẩy phiếu hoàn (HTTT "Đối trừ công nợ").
         $rmeta = self::get_meta($return_id);
         $bhtcode = (string) ($rmeta['bhtcode'] ?? '');
         if ($bhtcode === '') {
-            error_log('[TGS POS] Doi tru: phieu hoan (return ' . $return_id . ') chua day HTsoft -> bo qua doi tru sale ' . $sale_ledger_id);
-            return;
+            $rp = self::push_return($return_id, true); // is_exchange = true
+            if (empty($rp['ok'])) {
+                error_log('[TGS POS] Doi tru: day phieu hoan (return ' . $return_id . ') that bai -> bo qua doi tru sale ' . $sale_ledger_id . ': ' . (string) ($rp['error'] ?? ''));
+                return;
+            }
+            $rmeta = self::get_meta($return_id);
+            $bhtcode = (string) ($rmeta['bhtcode'] ?? ($rp['bhtcode'] ?? ''));
+            if ($bhtcode === '') {
+                return;
+            }
         }
 
         $r = $svc->linkReturnOffset(['bhdcode' => $bhdcode, 'bhtcode' => $bhtcode, 'doitru' => $doitru], false);
@@ -1367,8 +1517,20 @@ class TGS_POS_HTsoft_Invoice_Push
         }
         // Hoàn KÈM ĐỔI TRẢ (đối trừ) -> đánh dấu để phiếu hoàn dùng HTTT "Đối trừ công nợ".
         $is_exchange = is_array($args) && !empty($args['is_exchange']);
+
+        /*
+         * ĐỔI TRẢ: HOÃN đẩy phiếu hoàn — KHÔNG đẩy ở đây. Đợi phiếu BÁN mới lên HTsoft
+         * TRƯỚC (push_order -> maybe_link_return_offset mới đẩy phiếu hoàn rồi đối trừ).
+         * Lý do: nếu phiếu bán lỗi (hết tồn) thì phiếu hoàn KHÔNG bao giờ lên HTsoft ->
+         * không mồ côi, không cần xóa; mọi thứ đã lưu local, đẩy lại sau là đủ. (Hoàn
+         * THUẦN — không đổi trả — vẫn đẩy ngay như cũ.)
+         */
+        if ($is_exchange) {
+            return;
+        }
+
         try {
-            $r = self::push_return($rid, $is_exchange);
+            $r = self::push_return($rid, false);
             if (empty($r['ok'])) {
                 error_log('[TGS POS] Day phieu hoan HTsoft loi (return ' . $rid . '): ' . (string) ($r['error'] ?? ''));
             }

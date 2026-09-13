@@ -1053,6 +1053,23 @@ window.posPaymentMethods = {
     if (!orderId) {
       return true; // không có đơn để đẩy (không chặn)
     }
+
+    /*
+     * Backend ĐÃ đẩy trong lúc lưu đơn và LỖI (hết tồn / kết nối) -> đơn đã lưu LOCAL
+     * với MÃ BT (y như tắt đẩy), KHÔNG lên HTsoft. KHÔNG đẩy lại ở đây (sẽ lại lỗi +
+     * hiện modal chặn). Chỉ báo NHẸ: nhân viên sửa tồn rồi đẩy lại sau. Bill hiển thị
+     * mã BT như bình thường.
+     */
+    if (this.lastOrderInfo?.htsoft_push_pending) {
+      const detail = String(this.lastOrderInfo?.htsoft_push_error || "").trim();
+      this.showToast(
+        "warning",
+        "Đã lưu đơn (mã BT), chưa đẩy được HTsoft" + (detail ? ": " + detail : ".") + " Đẩy lại sau.",
+      );
+      this._pushFailSnapshot = null;
+      return true;
+    }
+
     this.htsoftPushBusy = true;
     this.htsoftPushError = "";
     this.htsoftPushOrderId = orderId;

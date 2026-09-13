@@ -62,6 +62,14 @@ class TGS_POS_Sale_Code
     /** Dùng khi website chưa khai wp_blogs.tgs_site_code. */
     const FALLBACK_SITE_PREFIX = 'CNTEST';
 
+    /**
+     * Tiền tố mã phiếu khi site KHÔNG đẩy HTsoft (kill-switch TẮT, hoặc thiếu plugin
+     * connector). Thay mã shop bằng "BT" để nhìn mã là biết ĐÂY LÀ PHIẾU LOCAL (BTsoft)
+     * — chưa/không lên HTsoft. Site bật đẩy: HTsoft cấp mã đè lên (reconcile) nên tiền
+     * tố này không dùng. (Sau này đẩy lại HTsoft cấp mã mới -> tính sau.)
+     */
+    const LOCAL_PREFIX = 'BT';
+
     /* ─────────────────────────────────────────────────────────────────────────
      * MÃ PHIẾU BÁN — DẠNG TUẦN TỰ (từ 09/2026)
      *
@@ -242,6 +250,18 @@ class TGS_POS_Sale_Code
         if (strlen($code) > $max_prefix) {
             $code = substr($code, 0, $max_prefix);
         }
+
+        /*
+         * MÃ LOCAL LUÔN mang tiền tố "BT" (BTsoft) — mọi mã bán/hoàn/thu/chi là BT... khi
+         * CHƯA được HTsoft xác nhận. HTsoft là gốc cấp số: khi ĐẨY THÀNH CÔNG, reconcile
+         * GHI ĐÈ local_ledger_code = mã HTsoft (vd CNTES...). Vậy:
+         *   • Đẩy OK   -> mã HTsoft (BT chỉ là placeholder tạm, đã bị đè).
+         *   • Đẩy LỖI  -> giữ BT (đơn nằm local, đẩy lại sau).
+         *   • Tắt đẩy  -> giữ BT (local thuần).
+         * Nhìn tiền tố là biết ngay phiếu đã lên HTsoft (mã CNTES...) hay còn local (BT...).
+         * (Bỏ mã shop khỏi mã local: HTsoft cấp mã mới nên mã shop chỉ gây nhầm.)
+         */
+        $code = self::LOCAL_PREFIX;
 
         $cache[$blog_id] = $code;
 

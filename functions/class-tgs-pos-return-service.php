@@ -641,10 +641,20 @@ class TGS_POS_Return_Service
         if ($idempotency_key !== '') {
             $existing = self::find_return_by_idempotency($sale_ledger_id, $idempotency_key);
             if ($existing) {
+                // Phiếu hoàn ĐÃ tạo trước đó (double-submit / poll QR gọi lại / đẩy lại sau
+                // khi phiếu bán lỗi). Trả LẠI ĐỦ return_code + total_return_amount như lần tạo
+                // thật, nếu không commit_pending_exchange_return tưởng "Không tạo được phiếu hoàn".
+                $ex = $wpdb->get_row($wpdb->prepare(
+                    "SELECT local_ledger_code, local_ledger_total_amount
+                       FROM {$wpdb->prefix}local_ledger WHERE local_ledger_id = %d",
+                    $existing
+                ));
                 $result = [
-                    'return_ledger_id'   => $existing,
-                    'idempotent_replay'  => true,
-                    'message'            => 'Phiếu hoàn đã được tạo trước đó (idempotent replay).',
+                    'return_ledger_id'    => $existing,
+                    'return_code'         => (string) ($ex->local_ledger_code ?? ''),
+                    'total_return_amount' => round((float) ($ex->local_ledger_total_amount ?? 0), 0),
+                    'idempotent_replay'   => true,
+                    'message'             => 'Phiếu hoàn đã được tạo trước đó (idempotent replay).',
                 ];
                 try {
                     do_action_ref_array('tgs_pos_return_committed', [&$result, $args]);

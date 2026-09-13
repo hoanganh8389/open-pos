@@ -585,7 +585,9 @@ window.posOrderMethods = {
           return;
         }
         if (!result?.success) {
-          this.showToast("error", result?.message || "Lưu đơn thất bại");
+          // Đường thường trả result.message; đường đổi trả trả result.data.message.
+          // Lấy cả hai để hiện đúng câu lỗi thân thiện (vd hết tồn) từ HTsoft.
+          this.showToast("error", result?.message || result?.data?.message || "Lưu đơn thất bại");
           return;
         }
         if (typeof this.ingestPrefetchedSaleCodes === "function") {
@@ -632,6 +634,20 @@ window.posOrderMethods = {
           requiresQrPayment && (isWooGateway || !!splitQrRow);
 
         if (!shouldPreservePendingInvoice) {
+          // SNAPSHOT giỏ TRƯỚC khi xóa: luồng tiền mặt/non-QR xóa giỏ NGAY ở đây,
+          // rồi mới đẩy HTsoft trong openPaidReceiptWithViettelReview(). Nếu ĐẨY LỖI
+          // (hết tồn/kết nối...) thì restoreCartAfterPushFail() khôi phục lại giỏ để
+          // nhân viên thấy hàng & bấm "Đẩy lại", KHÔNG phải nhập lại từ đầu.
+          try {
+            this._pushFailSnapshot = {
+              cart: JSON.parse(JSON.stringify(this.getCurrentTab().cart || [])),
+              customer: this.selectedCustomer
+                ? JSON.parse(JSON.stringify(this.selectedCustomer))
+                : null,
+            };
+          } catch (e) {
+            this._pushFailSnapshot = null;
+          }
           this.clearCart();
           this.clearCustomer();
           this.clearSelectedRewards();
