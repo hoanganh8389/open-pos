@@ -36,6 +36,12 @@
    - `stock_convert` giữ **sparse** (chỉ ĐVT có giá thật) — không nhân bản, raw sạch.
    - Chưa có Bảng gốc (chưa đồng bộ HTsoft) ⇒ chạy **đường cũ** (ĐVT+giá lấy thẳng từ bảng giá).
    - Vẫn tuyệt đối không rơi về `global_product_price` của bảng sản phẩm global.
+3. **Bước CHỐT CUỐI ở POS đối chiếu giá HTsoft THẬT.** Lúc "kiểm tra tồn" trước thanh toán
+   (`pos-cart-verify.js` → `fetchSaleUnitConfigsBySkus(skus, true, true)` → AJAX `live=1`),
+   server lấy giá THẬT từ HTsoft theo kho của website (`priceByKho`: KHO.PRICEGROUPID + fallback
+   BG cty TGS) và đè lên config; POS **tự cập nhật giá + cảnh báo** nếu lệch. Kế toán sửa giá ở
+   HTsoft → POS chốt đúng giá mới. **LỖI HTsoft / tắt đẩy / ĐVT HTsoft không có giá → giữ giá local**
+   (fallback từng ĐVT). Giá lúc **tìm kiếm sản phẩm** vẫn là **local** (tham khảo, đỡ query).
 3. **Mỗi website áp đúng 1 bảng giá.** Ràng buộc bằng `UNIQUE(blog_id)`.
 4. **Luôn ưu tiên ĐVT bán chính** (`is_default_unit = 1`) khi tìm kiếm và khi
    thêm vào giỏ.

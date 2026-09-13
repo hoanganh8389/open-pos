@@ -396,7 +396,7 @@ window.posCartMethods = {
    * @param {boolean}  force true = bỏ cache, hỏi lại server (dùng khi kiểm tra
    *                   giỏ trước lúc chốt đơn — giá/ĐVT phải là số mới nhất)
    */
-  async fetchSaleUnitConfigsBySkus(skus = [], force = false) {
+  async fetchSaleUnitConfigsBySkus(skus = [], force = false, live = false) {
     const cache = this._saleUnitConfigCache || {};
     this._saleUnitConfigCache = cache;
 
@@ -429,6 +429,8 @@ window.posCartMethods = {
       formData.append("action", "tgs_pos_get_converter_configs");
       formData.append("nonce", window.posTailwindConfig?.tgsNonce || "");
       formData.append("skus", JSON.stringify(missingSkus));
+      // Bước chốt cuối: xin giá THẬT từ HTsoft (đối chiếu). Tìm kiếm/nền: không set → giá local (tham khảo).
+      if (live) formData.append("live", "1");
 
       const response = await fetch(
         window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",

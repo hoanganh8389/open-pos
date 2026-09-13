@@ -325,7 +325,7 @@ window.posCartVerifyMethods = {
     const [stockMap, configMap] = await Promise.all([
       this.fetchStockMapForSkus(skus),
       typeof this.fetchSaleUnitConfigsBySkus === "function"
-        ? this.fetchSaleUnitConfigsBySkus(skus, true)
+        ? this.fetchSaleUnitConfigsBySkus(skus, true, true) // live=true: giá THẬT từ HTsoft (chốt cuối)
         : Promise.resolve({}),
     ]);
 

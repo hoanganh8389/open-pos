@@ -977,6 +977,36 @@ class TGS_POS_HTsoft_Invoice_Push
     }
 
     /**
+     * GIÁ BÁN LẺ THẬT từ HTsoft cho bước CHỐT CUỐI ở POS (đối chiếu giá).
+     * Chỉ shop ĐANG BẬT ĐẨY (HTsoft là gốc). Trả [sku => [unit => price]] khi lấy được;
+     * NULL khi tắt đẩy / thiếu kho / LỖI → caller giữ giá local (fallback theo đúng yêu cầu).
+     */
+    public static function htsoft_prices(array $codes): ?array
+    {
+        if (!self::ready() || !self::push_enabled()) {
+            return null;
+        }
+        $codes = array_values(array_filter(array_map(static function ($c) {
+            return trim((string) $c);
+        }, $codes), 'strlen'));
+        if (!$codes) {
+            return [];
+        }
+        $branch = self::branch_context();
+        $kho = trim((string) ($branch['kho_code'] ?? ''));
+        if ($kho === '') {
+            return null; // site chưa gán kho -> fallback giá local
+        }
+        try {
+            $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+            return $svc->priceByKho($kho, $codes);
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] htsoft_prices loi (kho ' . $kho . '): ' . $e->getMessage());
+            return null; // lỗi -> giá local
+        }
+    }
+
+    /**
      * TỒN qua REGISTRY 'inventory_by_item' (local/htsoft/fallback). Điểm gọi DUY NHẤT cho
      * mọi nơi cần phủ tồn HTsoft (màn tìm hàng, refresh barcode…). Trả [mhcode => (float) tồn]
      * khi chế độ dùng HTsoft và lấy được; NULL khi chế độ 'local' / không lấy được -> caller giữ local.

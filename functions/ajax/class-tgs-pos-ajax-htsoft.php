@@ -61,10 +61,41 @@ class TGS_POS_Ajax_HTSoft
             }
         }
 
+        // BƯỚC CHỐT CUỐI (live=1): giá ĐỐI CHIẾU lấy từ HTsoft THẬT theo kho của website
+        // (bảng giá kho + fallback bảng giá công ty). Kế toán sửa giá ở HTsoft → POS chốt
+        // đúng giá mới. LỖI HTsoft / tắt đẩy → giữ giá local (đã có ở trên). ĐVT nào HTsoft
+        // không có giá → giữ local cho ĐVT đó (fallback từng ĐVT, tránh xoá nhầm về 0).
+        $price_source = 'local';
+        $live = isset($_POST['live']) && (int) $_POST['live'] === 1;
+        if ($live && $configs
+            && class_exists('TGS_POS_HTsoft_Invoice_Push')
+            && method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_prices')) {
+
+            $htp = TGS_POS_HTsoft_Invoice_Push::htsoft_prices($skus);
+            if (is_array($htp)) {
+                $price_source = 'htsoft';
+                foreach ($configs as $sku => &$rows) {
+                    if (empty($htp[$sku]) || !is_array($htp[$sku])) {
+                        continue;
+                    }
+                    foreach ($rows as &$row) {
+                        $unit = (string) $row['unit'];
+                        if (array_key_exists($unit, $htp[$sku])) {
+                            $p = $htp[$sku][$unit];
+                            $row['unit_price'] = ($p === null) ? null : (float) $p;
+                        }
+                    }
+                    unset($row);
+                }
+                unset($rows);
+            }
+        }
+
         wp_send_json_success([
             'configs'         => $configs ?: (object) [],
             'price_list_id'   => TGS_POS_Price_List::current_id(),
             'price_list_name' => TGS_POS_Price_List::current_name(),
+            'price_source'    => $price_source, // 'htsoft' = đã đối chiếu giá thật; 'local' = giá bản mình
         ]);
     }
 
