@@ -9182,6 +9182,31 @@ class TGS_POS_Ajax_Order
 
             self::$gift_lookup_cache['stock'][$product_id] = max(0, (int) $stock);
         }
+
+        /*
+         * NGUỒN TỒN quà tặng theo cấu hình module 'inventory_by_item' (Nguồn dữ liệu module):
+         * shop BẬT ĐẨY -> đè tồn HTsoft (gốc) cho SL tồn + đánh dấu HẾT TỒN ở modal khuyến mãi;
+         * lỗi/tắt đẩy/chế độ local -> giữ tồn local. HTsoft SOLUONG theo MHCODE(=SKU) là tổng tồn
+         * (đủ cho cả mã theo dõi HSD). 1 batch cho mọi mã quà.
+         */
+        if (class_exists('TGS_POS_HTsoft_Invoice_Push')) {
+            $sku_by_pid = [];
+            foreach ($all_rows as $row) {
+                $sku = trim((string) ($row['global_product_sku'] ?? ''));
+                $pid = (int) ($row['global_product_name_id'] ?? 0);
+                if ($sku !== '' && $pid > 0) {
+                    $sku_by_pid[$pid] = $sku;
+                }
+            }
+            $ht = TGS_POS_HTsoft_Invoice_Push::stock_via_registry(array_values(array_unique($sku_by_pid)));
+            if (is_array($ht)) {
+                foreach ($sku_by_pid as $pid => $sku) {
+                    if (array_key_exists($sku, $ht)) {
+                        self::$gift_lookup_cache['stock'][$pid] = max(0, (int) $ht[$sku]);
+                    }
+                }
+            }
+        }
     }
 
     /** Gom mọi SKU / id quà tặng xuất hiện trong danh sách khuyến mãi */

@@ -934,13 +934,46 @@ class TGS_POS_HTsoft_Invoice_Push
         if ($kho === '') {
             return null; // site chưa gán kho (tgs_site_code) -> fallback local
         }
+
+        /*
+         * CACHE TTL NGẮN per-(kho, mã hàng) qua object cache. Giảm số round-trip sang HTsoft
+         * từ xa khi search-as-you-type / kiểm tra tồn / modal KM đọc cùng mã liên tục. AN TOÀN:
+         * số chốt thật vẫn do HTsoft enforce lúc đẩy phiếu (sp_InsertBANCTHOADON), cache lệch
+         * vài giây không ảnh hưởng. TTL chỉnh qua filter 'tgs_htsoft_stock_cache_ttl' (0 = tắt cache).
+         * Object cache: production có Redis/Memcached -> cache liên request; localhost không có
+         * -> chỉ dedupe trong 1 request (vẫn lợi khi 1 lần đọc nhiều mã).
+         */
+        $ttl   = (int) apply_filters('tgs_htsoft_stock_cache_ttl', 8);
+        $group = 'tgs_htsoft_stock';
+        $out   = [];
+        $miss  = [];
+        foreach ($codes as $c) {
+            $hit = ($ttl > 0) ? wp_cache_get($kho . ':' . $c, $group) : false;
+            if ($hit !== false && is_numeric($hit)) {
+                $out[$c] = (float) $hit;
+            } else {
+                $miss[] = $c;
+            }
+        }
+        if (!$miss) {
+            return $out;
+        }
+
         try {
             $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
-            return $svc->stockByKho($kho, $codes);
+            $fresh = $svc->stockByKho($kho, $miss);
         } catch (\Throwable $e) {
             error_log('[TGS POS] htsoft_stock loi (kho ' . $kho . '): ' . $e->getMessage());
-            return null; // lỗi -> fallback local
+            return null; // lỗi -> fallback local (toàn bộ, cho nhất quán)
         }
+        foreach ($miss as $c) {
+            $ton = (float) ($fresh[$c] ?? 0);
+            $out[$c] = $ton;
+            if ($ttl > 0) {
+                wp_cache_set($kho . ':' . $c, $ton, $group, $ttl);
+            }
+        }
+        return $out;
     }
 
     /**
