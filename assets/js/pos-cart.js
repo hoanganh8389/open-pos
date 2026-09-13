@@ -442,6 +442,13 @@ window.posCartMethods = {
       missingSkus.forEach((sku) => {
         cache[sku] = Array.isArray(configs?.[sku]) ? configs[sku] : [];
       });
+
+      // live: tên + thuế THẬT từ HTsoft (cho bước chốt cuối đối chiếu). Lưu tách để verify dùng.
+      const meta = live && data?.success && data?.data?.meta ? data.data.meta : null;
+      if (meta && typeof meta === "object") {
+        this._htsoftMetaCache = this._htsoftMetaCache || {};
+        Object.assign(this._htsoftMetaCache, meta);
+      }
     } catch (error) {
       console.error("[POS] fetchSaleUnitConfigsBySkus failed:", error);
       missingSkus.forEach((sku) => {

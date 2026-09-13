@@ -1007,6 +1007,30 @@ class TGS_POS_HTsoft_Invoice_Push
     }
 
     /**
+     * TÊN + THUẾ THẬT từ HTsoft cho bước CHỐT CUỐI (đối chiếu tên/thuế → chuẩn hoá đơn).
+     * Trả [sku => ['name','tax','is_kct']] khi lấy được; NULL khi tắt đẩy / LỖI → giữ local.
+     */
+    public static function htsoft_meta(array $codes): ?array
+    {
+        if (!self::ready() || !self::push_enabled()) {
+            return null;
+        }
+        $codes = array_values(array_filter(array_map(static function ($c) {
+            return trim((string) $c);
+        }, $codes), 'strlen'));
+        if (!$codes) {
+            return [];
+        }
+        try {
+            $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+            return $svc->metaByCodes($codes);
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] htsoft_meta loi: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
      * TỒN qua REGISTRY 'inventory_by_item' (local/htsoft/fallback). Điểm gọi DUY NHẤT cho
      * mọi nơi cần phủ tồn HTsoft (màn tìm hàng, refresh barcode…). Trả [mhcode => (float) tồn]
      * khi chế độ dùng HTsoft và lấy được; NULL khi chế độ 'local' / không lấy được -> caller giữ local.

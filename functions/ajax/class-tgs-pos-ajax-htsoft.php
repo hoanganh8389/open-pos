@@ -61,42 +61,118 @@ class TGS_POS_Ajax_HTSoft
             }
         }
 
-        // BƯỚC CHỐT CUỐI (live=1): giá ĐỐI CHIẾU lấy từ HTsoft THẬT theo kho của website
-        // (bảng giá kho + fallback bảng giá công ty). Kế toán sửa giá ở HTsoft → POS chốt
-        // đúng giá mới. LỖI HTsoft / tắt đẩy → giữ giá local (đã có ở trên). ĐVT nào HTsoft
-        // không có giá → giữ local cho ĐVT đó (fallback từng ĐVT, tránh xoá nhầm về 0).
+        // BƯỚC CHỐT CUỐI (live=1): giá + TÊN + THUẾ ĐỐI CHIẾU lấy từ HTsoft THẬT.
+        // Kế toán sửa ở HTsoft → POS chốt đúng. LỖI HTsoft / tắt đẩy → giữ local.
         $price_source = 'local';
+        $meta_source  = 'local';
+        $meta_out     = (object) [];
         $live = isset($_POST['live']) && (int) $_POST['live'] === 1;
-        if ($live && $configs
-            && class_exists('TGS_POS_HTsoft_Invoice_Push')
-            && method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_prices')) {
 
-            $htp = TGS_POS_HTsoft_Invoice_Push::htsoft_prices($skus);
-            if (is_array($htp)) {
-                $price_source = 'htsoft';
-                foreach ($configs as $sku => &$rows) {
-                    if (empty($htp[$sku]) || !is_array($htp[$sku])) {
-                        continue;
-                    }
-                    foreach ($rows as &$row) {
-                        $unit = (string) $row['unit'];
-                        if (array_key_exists($unit, $htp[$sku])) {
-                            $p = $htp[$sku][$unit];
-                            $row['unit_price'] = ($p === null) ? null : (float) $p;
+        if ($live && class_exists('TGS_POS_HTsoft_Invoice_Push')) {
+            // Giá theo kho + fallback công ty. ĐVT nào HTsoft không có giá → giữ local.
+            if ($configs && method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_prices')) {
+                $htp = TGS_POS_HTsoft_Invoice_Push::htsoft_prices($skus);
+                if (is_array($htp)) {
+                    $price_source = 'htsoft';
+                    foreach ($configs as $sku => &$rows) {
+                        if (empty($htp[$sku]) || !is_array($htp[$sku])) {
+                            continue;
                         }
+                        foreach ($rows as &$row) {
+                            $unit = (string) $row['unit'];
+                            if (array_key_exists($unit, $htp[$sku])) {
+                                $p = $htp[$sku][$unit];
+                                $row['unit_price'] = ($p === null) ? null : (float) $p;
+                            }
+                        }
+                        unset($row);
                     }
-                    unset($row);
+                    unset($rows);
                 }
-                unset($rows);
+            }
+
+            // Tên + thuế THẬT: trả về cho POS đối chiếu, đồng thời GHI NGƯỢC bảng sản phẩm
+            // global khi lệch (để màn gửi thuế/hoá đơn lấy chuẩn).
+            if (method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_meta')) {
+                $meta = TGS_POS_HTsoft_Invoice_Push::htsoft_meta($skus);
+                if (is_array($meta)) {
+                    $meta_source = 'htsoft';
+                    $meta_out = self::apply_meta_writeback($meta) ?: (object) [];
+                }
             }
         }
 
         wp_send_json_success([
             'configs'         => $configs ?: (object) [],
+            'meta'            => $meta_out,      // [sku => {name, tax, is_kct}] khi live+htsoft
             'price_list_id'   => TGS_POS_Price_List::current_id(),
             'price_list_name' => TGS_POS_Price_List::current_name(),
-            'price_source'    => $price_source, // 'htsoft' = đã đối chiếu giá thật; 'local' = giá bản mình
+            'price_source'    => $price_source,  // 'htsoft' = đã đối chiếu giá thật; 'local' = bản mình
+            'meta_source'     => $meta_source,
         ]);
+    }
+
+    /**
+     * Ghi NGƯỢC tên/thuế HTsoft về bảng sản phẩm global khi lệch (HTsoft là gốc), và
+     * trả lại meta để POS đối chiếu giỏ. Chỉ UPDATE khi thật sự khác (tránh ghi thừa).
+     *
+     * @param array $meta [sku => ['name','tax','is_kct']]
+     * @return array [sku => ['name','tax','is_kct']]
+     */
+    private static function apply_meta_writeback(array $meta)
+    {
+        global $wpdb;
+        if (empty($meta)) {
+            return [];
+        }
+        $table = $wpdb->base_prefix . 'global_product_name';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
+            return $meta; // không có bảng → chỉ trả meta cho POS
+        }
+        // Cột is_kct có thể chưa migrate ở shop cũ.
+        static $has_kct = null;
+        if ($has_kct === null) {
+            $has_kct = !empty($wpdb->get_results("SHOW COLUMNS FROM `{$table}` LIKE 'global_product_is_kct'"));
+        }
+
+        $skus = array_keys($meta);
+        $ph   = implode(',', array_fill(0, count($skus), '%s'));
+        $kct_sel = $has_kct ? ', global_product_is_kct' : ', 0 AS global_product_is_kct';
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT global_product_sku, global_product_name, global_product_tax {$kct_sel}
+             FROM `{$table}` WHERE global_product_sku IN ({$ph})
+               AND (is_deleted = 0 OR is_deleted IS NULL)",
+            ...$skus
+        ), ARRAY_A) ?: [];
+        $local = [];
+        foreach ($rows as $r) {
+            $local[(string) $r['global_product_sku']] = $r;
+        }
+
+        $now = current_time('mysql');
+        foreach ($meta as $sku => $m) {
+            $loc = $local[$sku] ?? null;
+            if (!$loc) {
+                continue; // mã chưa có trong global → không tạo mới ở đây
+            }
+            $upd = [];
+            $hName = (string) $m['name'];
+            if ($hName !== '' && $hName !== (string) $loc['global_product_name']) {
+                $upd['global_product_name'] = $hName;
+            }
+            if (abs((float) $m['tax'] - (float) $loc['global_product_tax']) >= 0.001) {
+                $upd['global_product_tax'] = (float) $m['tax'];
+            }
+            if ($has_kct && (int) $m['is_kct'] !== (int) $loc['global_product_is_kct']) {
+                $upd['global_product_is_kct'] = (int) $m['is_kct'];
+            }
+            if ($upd) {
+                $upd['updated_at'] = $now;
+                $wpdb->update($table, $upd, ['global_product_sku' => $sku]);
+            }
+        }
+        return $meta;
     }
 
     public static function map_skus()

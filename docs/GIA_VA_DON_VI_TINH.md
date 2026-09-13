@@ -36,12 +36,15 @@
    - `stock_convert` giữ **sparse** (chỉ ĐVT có giá thật) — không nhân bản, raw sạch.
    - Chưa có Bảng gốc (chưa đồng bộ HTsoft) ⇒ chạy **đường cũ** (ĐVT+giá lấy thẳng từ bảng giá).
    - Vẫn tuyệt đối không rơi về `global_product_price` của bảng sản phẩm global.
-3. **Bước CHỐT CUỐI ở POS đối chiếu giá HTsoft THẬT.** Lúc "kiểm tra tồn" trước thanh toán
-   (`pos-cart-verify.js` → `fetchSaleUnitConfigsBySkus(skus, true, true)` → AJAX `live=1`),
-   server lấy giá THẬT từ HTsoft theo kho của website (`priceByKho`: KHO.PRICEGROUPID + fallback
-   BG cty TGS) và đè lên config; POS **tự cập nhật giá + cảnh báo** nếu lệch. Kế toán sửa giá ở
-   HTsoft → POS chốt đúng giá mới. **LỖI HTsoft / tắt đẩy / ĐVT HTsoft không có giá → giữ giá local**
-   (fallback từng ĐVT). Giá lúc **tìm kiếm sản phẩm** vẫn là **local** (tham khảo, đỡ query).
+3. **Bước CHỐT CUỐI ở POS đối chiếu GIÁ + TÊN + THUẾ HTsoft THẬT.** Lúc "kiểm tra tồn" trước
+   thanh toán (`pos-cart-verify.js` → `fetchSaleUnitConfigsBySkus(skus, true, true)` → AJAX `live=1`):
+   - **Giá**: `priceByKho` (KHO.PRICEGROUPID + fallback BG cty TGS) đè config; tự cập nhật + cảnh báo.
+   - **Tên + Thuế**: `metaByCodes` (MATHANG.MHTEN, THUE, TAXABLE) → `htsoft_meta`. Thuế HTsoft: LOAIVAT
+     rỗng, dùng THUE(%) + TAXABLE (TAXABLE=0 ⇒ KCT is_kct=1 tax=0; =1 ⇒ tax=THUE). Server **ghi ngược**
+     bảng `wp_global_product_name` (name/tax/is_kct) khi lệch → commit đọc lại is_kct đúng cho hoá đơn.
+     Client: tên đổi → sửa+cảnh báo (hiện ở giỏ); thuế đổi → sửa `item.tax`+cảnh báo (KHÔNG hiện ở giỏ).
+   - **LỖI HTsoft / tắt đẩy / ĐVT không có giá → giữ local** (fallback). Giá/tên/thuế lúc **tìm kiếm**
+     vẫn **local** (tham khảo). (GĐ2 overlay tìm kiếm + GĐ3 nền refresh mã có giao dịch: chưa làm.)
 3. **Mỗi website áp đúng 1 bảng giá.** Ràng buộc bằng `UNIQUE(blog_id)`.
 4. **Luôn ưu tiên ĐVT bán chính** (`is_default_unit = 1`) khi tìm kiếm và khi
    thêm vào giỏ.

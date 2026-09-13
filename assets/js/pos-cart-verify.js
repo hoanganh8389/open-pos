@@ -612,6 +612,31 @@ window.posCartVerifyMethods = {
         report.changes.push({ sku, name: item.name, type: "price_changed", message: msg });
       }
 
+      /* ── ĐỐI CHIẾU TÊN + THUẾ VỚI HTSOFT (bước chốt cuối) ────────────────
+       * meta lấy từ HTsoft thật (đã ghi ngược global ở server). Tên đổi → sửa +
+       * cảnh báo (có hiện ở giỏ). Thuế đổi → sửa item.tax + cảnh báo (KHÔNG hiện
+       * ở giỏ nhưng vẫn báo), để màn gửi thuế/hoá đơn lấy chuẩn. Giá tiền khách
+       * trả không đổi (thuế chỉ là phần kê khai). */
+      const meta = (this._htsoftMetaCache || {})[sku];
+      if (meta && typeof meta === "object") {
+        const hName = String(meta.name || "").trim();
+        if (hName && hName !== String(item.name || "").trim()) {
+          const msg = `Tên: "${item.name}" → "${hName}"`;
+          notes.push(msg);
+          report.changes.push({ sku, name: hName, type: "name_changed", message: msg });
+          item.name = hName;
+        }
+        const newTax = Number(meta.tax || 0) || 0;
+        const oldTax = Number(item.tax || 0) || 0;
+        if (Math.abs(newTax - oldTax) >= 0.001) {
+          const msg = `Thuế ${oldTax}% → ${newTax}%`;
+          notes.push(msg);
+          report.changes.push({ sku, name: item.name, type: "tax_changed", message: msg });
+          item.tax = newTax;
+          item.taxMissing = false; // HTsoft đã khai thuế
+        }
+      }
+
       // Dấu ↻ trên dòng + tooltip nói rõ vừa đổi gì. Không có gì đổi thì xoá
       // dấu cũ để nhân viên không hiểu nhầm là vẫn đang lệch.
       item._syncNote = notes.length > 0 ? notes.join(" · ") : "";
