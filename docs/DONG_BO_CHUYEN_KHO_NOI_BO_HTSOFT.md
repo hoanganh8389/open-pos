@@ -109,14 +109,33 @@ có **CHA = MNB(13)** mà **CẢ cha + con CHƯA duyệt** (approver_status 0/NU
 
 ---
 
-## 6. Việc cần làm (staged)
+## 6. Việc cần làm (staged) — TIẾN ĐỘ
 
-- **G0 (nhỏ, an toàn)**: BẬT LẠI menu POS "kho & phiếu" đang ẩn (list phiếu nhận + nút Duyệt). Duyệt phiếu CHA kéo theo con.
-- **G1**: Service đồng bộ POS: đọc `htsoft_transfers_poll` → với phiếu SRXUATID=shop: tạo+auto-duyệt BNB/con + cross-blog MNB/con chờ duyệt (tái dùng `save_transfer_export_ticket`/`create_transfer_ledger_records`/`quick_approve`). Idempotent theo `local_ledger_code_source=PCKCODE`.
-- **G2**: Đầu nhập: nút Duyệt MNB → duyệt con + `htsoft_transfer_approve` đẩy HTsoft. Xử lý phiếu đã APPROVED ở HTsoft.
-- **G3**: Đồng bộ SỬA (4.3) — cập nhật 2 đầu khi kế toán sửa phiếu chờ duyệt.
-- **G4**: Modal realtime cảnh báo (4.4).
-- **G5**: Rà báo cáo tồn kho (in_transit) khớp; test 2 shop mẫu (HOTGS blog1 ↔ CNTEST blog3), rồi nhân rộng.
+- **G0** ✅ (teammate đã bật lại menu "Phiếu nội bộ" khi pull main).
+- **G1** ✅ ĐÃ BUILD + dry-run verify. Service `TGS_POS_Transfer_Sync` (functions/class-tgs-pos-transfer-sync.php):
+  `sync_current_shop($dry)` → poll HTsoft cho shop hiện tại → mỗi phiếu NGAY≥cutoff:
+  SRXUATID=shop → materialize BNB(12)+con SALE(2) **auto-duyệt**; SRNHAPID=shop → MNB(13)+con PURCHASE(1)
+  **chờ duyệt** (nếu HTsoft đã APPROVED thì tạo đã-duyệt). Idempotent theo (code_source=PCKCODE, type).
+  Item từ lines HTsoft (SKU=MHCODE, SL=SOLUONG base, giá=DONGIA, thuế/kct từ `htsoft_meta`). Lưu PCKID vào
+  `local_ledger_source_id` (để G2 đẩy). Ghi 1 dòng transfer_ledger cho chính shop (POS get_list hiển thị).
+  AJAX `tgs_pos_internal_transfer_sync` (dry=1 để xem trước). Có dry-run mode an toàn.
+- **G2** ✅ ĐÃ BUILD. Hook trong `TGS_POS_Internal_Transfer_Service::approve()` chiều 'in': sau khi duyệt,
+  nếu phiếu có PCKID (source_id) → `TGS_POS_HTsoft_Invoice_Push::htsoft_transfer_approve($pckid)` đẩy APPROVED
+  về HTsoft (cộng tồn nhập + APPROVED=1). Lỗi đẩy → cảnh báo, KHÔNG lật duyệt local. Tắt đẩy → bỏ qua.
+- **G3** ⏳ Đồng bộ SỬA (4.3) — cập nhật item khi kế toán sửa phiếu HTsoft chờ duyệt (poll thấy UPDATEDDATE đổi).
+- **G4** ✅ (auto-trigger). Nút "Đồng bộ HTsoft" (#pit-sync): preview dry → xác nhận → chạy thật; lần bấm THẬT
+  đầu tiên `arm_auto_sync()` (OPT_AUTO_ARMED per-site). Sau khi armed: mở màn "Phiếu nội bộ" tự chạy
+  `maybe_auto_sync()` (throttle 60s/transient) + toast "Vừa có N phiếu mới". KHÔNG materialize backlog ngầm khi
+  chưa bấm tay lần đầu (an toàn cho 650 shop). Cutoff nới: `cutoff_date()` mặc định RỖNG → dựa cửa sổ poll 7 ngày
+  (loại phiếu Excel cũ hàng tháng), admin đặt option/filter `tgs_pos_transfer_sync_since` nếu muốn chặt hơn.
+  CÒN: modal TOÀN TRANG cảnh báo (hiện đang dùng toast nhẹ) — làm sau nếu cần.
+- **ĐÃ TEST THẬT OK (15/09)**: mã TEST 11001BTS01 — tạo MNB chờ duyệt → transit=1/tồn=0 → Duyệt → tồn=1/transit=0
+  → G2 gọi `approveTransfer(PCKID)` tới HTsoft thật (trả "HTsoft đã duyệt sẵn"). Gate tắt/bật đẩy đúng. Đã dọn sạch.
+- **G5** ⏳ Test 2 shop mẫu (HOTGS blog1 ↔ CNTEST blog3) end-to-end, rà in_transit, rồi nhân rộng 650 shop.
+
+> **Bug từ bản pull main (đã sửa)**: bản pull xoá `TGS_POS_HTsoft_Invoice_Push::report_read_enabled()` nhưng
+> vẫn còn 3 nơi gọi (htsoft_prices/meta/transfers_poll) → POS đọc HTsoft bị FATAL. Đã thay bằng `ready()`
+> (đúng nguyên tắc: đọc chỉ cần connector, không cần bật đẩy). Xem [[project_htsoft_price_unit_schema]].
 
 ## 7. Thay đổi DB (nếu cần)
 Chỉ thêm cột/bảng qua migration ở `tgs_shop_management/database/class-tgs-database.php` (đọc

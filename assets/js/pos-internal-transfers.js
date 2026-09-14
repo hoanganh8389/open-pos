@@ -335,6 +335,10 @@
                 renderStats(data.summary || {});
                 renderList(data.items || []);
                 renderPager(data.pagination || {});
+                // Auto-sync nền vừa kéo phiếu mới từ HTsoft → báo cho nhân viên biết.
+                if (data.auto_synced && data.auto_synced > 0) {
+                    toast('Vừa có ' + data.auto_synced + ' phiếu chuyển kho mới từ HTsoft.', 'ok');
+                }
             })
             .catch(function (error) {
                 if (reqId !== state.reqId) return;
@@ -847,6 +851,50 @@
         $('pit-refresh').addEventListener('click', function () {
             load(false);
         });
+
+        // Đồng bộ phiếu chuyển kho từ HTsoft: xem trước (dry) → xác nhận → chạy thật → tải lại.
+        var syncBtn = $('pit-sync');
+        if (syncBtn) {
+            syncBtn.addEventListener('click', function () {
+                syncBtn.disabled = true;
+                var oldText = syncBtn.textContent;
+                syncBtn.textContent = 'Đang kiểm tra…';
+                post('tgs_pos_internal_transfer_sync', { dry: 1 })
+                    .then(function (data) {
+                        if (!data || data.source !== 'htsoft') {
+                            toast((data && data.error) || 'Chưa đọc được HTsoft (kiểm tra kết nối / chi nhánh).', 'error');
+                            return null;
+                        }
+                        var s = data.summary || {};
+                        var willCreate = s.created || 0;
+                        if (!willCreate) {
+                            toast('Không có phiếu chuyển kho mới cần đồng bộ.', 'ok');
+                            return null;
+                        }
+                        return ask({
+                            title: 'Đồng bộ phiếu chuyển kho từ HTsoft',
+                            message: 'Sẽ tạo ' + willCreate + ' phiếu (đầu xuất tự duyệt, đầu nhận chờ duyệt)'
+                                + (s.skipped_old ? ', bỏ qua ' + s.skipped_old + ' phiếu cũ' : '') + '. Đồng bộ thật?',
+                            confirmLabel: 'Đồng bộ'
+                        }).then(function (answer) {
+                            if (answer === null) return null;
+                            syncBtn.textContent = 'Đang đồng bộ…';
+                            return post('tgs_pos_internal_transfer_sync', { dry: 0 }).then(function (d2) {
+                                var s2 = (d2 && d2.summary) || {};
+                                toast('Đã đồng bộ: tạo ' + (s2.created || 0) + ' phiếu, đã có ' + (s2.exists || 0) + '.', 'ok');
+                                load(true);
+                            });
+                        });
+                    })
+                    .catch(function (error) {
+                        toast(error && error.message ? error.message : 'Lỗi đồng bộ.', 'error');
+                    })
+                    .then(function () {
+                        syncBtn.disabled = false;
+                        syncBtn.textContent = oldText;
+                    });
+            });
+        }
 
         $('pit-list').addEventListener('click', function (event) {
             var row = event.target.closest('tr[data-id]');

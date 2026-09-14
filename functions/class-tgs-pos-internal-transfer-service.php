@@ -1114,6 +1114,29 @@ class TGS_POS_Internal_Transfer_Service
 
         if ($direction === 'in') {
             self::sync_transfer_status_to_partner($ctx, $transfer_status, $user_id, $now);
+
+            /*
+             * Phiếu đồng bộ từ HTsoft (có PCKID lưu ở local_ledger_source_id) → shop nhận
+             * duyệt xong thì ĐẨY DUYỆT NGƯỢC về HTsoft (cộng tồn kho nhập + APPROVED=1).
+             * Chỉ đẩy khi shop BẬT đẩy (htsoft_transfer_approve tự gate); tắt đẩy trả null → bỏ qua.
+             * Lỗi đẩy KHÔNG lật việc duyệt local (hàng đã vào tồn) — chỉ cảnh báo để thử lại.
+             */
+            $pckid = trim((string) ($parent['local_ledger_source_id'] ?? ''));
+            if ($pckid !== '' && class_exists('TGS_POS_HTsoft_Invoice_Push')
+                && method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_transfer_approve')) {
+                $push = TGS_POS_HTsoft_Invoice_Push::htsoft_transfer_approve($pckid);
+                if (is_array($push)) {
+                    if (empty($push['ok'])) {
+                        $warnings[] = 'Đã duyệt ở POS nhưng CHƯA đẩy được lên HTsoft: '
+                            . (string) ($push['error'] ?? 'lỗi không xác định') . ' Thử duyệt lại sau.';
+                    } elseif (!empty($push['already'])) {
+                        $message .= ' (HTsoft đã duyệt sẵn.)';
+                    } else {
+                        $message .= ' Đã đồng bộ duyệt lên HTsoft.';
+                    }
+                }
+                // null = shop tắt đẩy → chỉ duyệt cục bộ, không đẩy (không cảnh báo).
+            }
         } else {
             $created = self::ensure_destination_receipt($ctx);
             if (is_wp_error($created)) {

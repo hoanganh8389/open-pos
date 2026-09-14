@@ -63,6 +63,9 @@ TGS_POS_Data_Migration::init();
  * tgs-transfer-management. Xem docs/phieu-noi-bo.md.
  */
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-internal-transfer-service.php';
+// Đồng bộ phiếu chuyển kho nội bộ từ HTsoft (materialize per-shop). Xem
+// docs/DONG_BO_CHUYEN_KHO_NOI_BO_HTSOFT.md.
+require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-transfer-sync.php';
 
 // Resolve + đồng bộ khách hàng POS <-> HTsoft (gốc). Endpoint tgs_pos_customer_resolve/_create.
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-customer-sync.php';

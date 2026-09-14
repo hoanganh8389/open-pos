@@ -47,7 +47,10 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
 
     <div class="pos-page-topbar pit-head">
         <div class="pos-page-title-wrap"><h1 class="pos-page-title pit-title">Phiếu nội bộ</h1></div>
-        <div class="pos-page-topbar-actions"><button type="button" id="pit-refresh" class="pos-btn pos-btn-secondary">Làm mới</button></div>
+        <div class="pos-page-topbar-actions">
+            <button type="button" id="pit-sync" class="pos-btn pos-btn-primary">Đồng bộ HTsoft</button>
+            <button type="button" id="pit-refresh" class="pos-btn pos-btn-secondary">Làm mới</button>
+        </div>
     </div>
 
     <div class="pit-stats" aria-label="Lọc nhanh phiếu nội bộ">

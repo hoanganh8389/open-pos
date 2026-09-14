@@ -1,0 +1,462 @@
+<?php
+/**
+ * ĐỒNG BỘ PHIẾU CHUYỂN KHO NỘI BỘ TỪ HTsoft → BTsoft (per-shop materialize).
+ *
+ * HTsoft là GỐC. Mỗi shop POS tự poll HTsoft (transfersForShop) và materialize phần
+ * của CHÍNH mình, KHÔNG ghi cross-blog lúc sync (HTsoft là bus đồng bộ):
+ *   - shop = ĐẦU XUẤT (SRXUATID): tạo BNB(12)+con SALE(2) và AUTO DUYỆT (HTsoft đã trừ tồn nguồn).
+ *   - shop = ĐẦU NHẬP (SRNHAPID): tạo MNB(13)+con PURCHASE(1) CHỜ DUYỆT → "hàng đi đường";
+ *     shop bấm Duyệt (TGS_POS_Internal_Transfer_Service::approve) → cộng tồn + đẩy APPROVED về HTsoft.
+ *
+ * Idempotent theo (local_ledger_code_source = PCKCODE, local_ledger_type). Chỉ phiếu HTsoft
+ * có NGAY >= mốc bật tính năng (option per-site, mặc định = ngày bật). Chạy lại KHÔNG nhân đôi.
+ *
+ * Tồn kho POS = Σ local_ledger_item của phiếu ĐÃ DUYỆT (item_type 1 cộng / 2 trừ), JOIN theo
+ * local_product_sku = global_product_sku (xem class-tgs-pos-ajax-product.php). Phiếu CHỜ DUYỆT
+ * không tính vào tồn nhưng tính "hàng đi đường" (in_transit). Vì thế MNB tạo ở trạng thái chờ.
+ *
+ * Xem tài liệu: docs/DONG_BO_CHUYEN_KHO_NOI_BO_HTSOFT.md
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+class TGS_POS_Transfer_Sync
+{
+    /** Option per-site: mốc ngày (Y-m-d) bắt đầu đồng bộ. Bỏ qua phiếu HTsoft cũ hơn mốc. */
+    const OPT_SINCE = 'tgs_pos_transfer_sync_since';
+
+    /** Cửa sổ poll (ngày) — khớp htsoft_transfers_poll. */
+    const POLL_DAYS = 7;
+
+    /* ---- Cầu tới hằng/loại của service nội bộ (giữ 1 nguồn sự thật) ---- */
+    private static function svc()
+    {
+        return 'TGS_POS_Internal_Transfer_Service';
+    }
+    private static function type_export()   { return (int) call_user_func([self::svc(), 'type_export']); }
+    private static function type_import()   { return (int) call_user_func([self::svc(), 'type_import']); }
+    private static function type_sale()     { return (int) call_user_func([self::svc(), 'type_sale']); }
+    private static function type_purchase() { return (int) call_user_func([self::svc(), 'type_purchase']); }
+
+    /**
+     * Mốc ngày đồng bộ (Y-m-d) — CHẶN phiếu HTsoft có NGAY (ngày chứng từ) < mốc.
+     * MẶC ĐỊNH RỖNG: dựa vào cửa sổ poll 7 ngày để loại phiếu cũ (phiếu Excel nhập tay
+     * hàng tháng nằm ngoài cửa sổ → tự loại), KHÔNG chặn thêm phiếu 1-2 ngày gần đây.
+     * Admin muốn chặt hơn: đặt option `tgs_pos_transfer_sync_since` (Y-m-d) hoặc filter cùng tên.
+     */
+    public static function cutoff_date()
+    {
+        $v = (string) apply_filters('tgs_pos_transfer_sync_since', get_option(self::OPT_SINCE, ''));
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : '';
+    }
+
+    /** Giãn cách tối thiểu giữa 2 lần auto-sync (giây). */
+    const AUTO_THROTTLE_SEC = 60;
+
+    /**
+     * Auto-sync khi mở màn "Phiếu nội bộ" — throttle theo transient để không đập HTsoft
+     * mỗi lần lọc/refresh. Trả SỐ phiếu vừa tạo (để client toast báo), null nếu bị throttle.
+     */
+    /** Cờ per-site: shop đã bấm "Đồng bộ" thủ công (xem preview) ít nhất 1 lần → mới cho auto. */
+    const OPT_AUTO_ARMED = 'tgs_pos_transfer_autosync_armed';
+
+    public static function arm_auto_sync()
+    {
+        update_option(self::OPT_AUTO_ARMED, 1, false);
+    }
+
+    public static function maybe_auto_sync()
+    {
+        // Chỉ tự chạy SAU khi shop đã đồng bộ thủ công 1 lần (tránh materialize backlog ngầm).
+        if (!get_option(self::OPT_AUTO_ARMED, false)) {
+            return null;
+        }
+        $key = 'tgs_pos_transfer_autosync_' . get_current_blog_id();
+        if (get_transient($key)) {
+            return null; // vừa chạy < throttle → bỏ qua
+        }
+        set_transient($key, 1, self::AUTO_THROTTLE_SEC);
+        try {
+            $r = self::sync_current_shop(false);
+            return is_array($r) ? (int) ($r['summary']['created'] ?? 0) : 0;
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] auto transfer sync loi: ' . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /** srid chi nhánh của shop hiện tại (theo blog). '' nếu chưa cấu hình. */
+    private static function branch_srid()
+    {
+        if (!class_exists('TGS_POS_HTsoft_Sale_Code')) {
+            return '';
+        }
+        $b = TGS_POS_HTsoft_Sale_Code::branch();
+        return trim((string) ($b['srid'] ?? ''));
+    }
+
+    /**
+     * Tìm blog_id của chi nhánh theo srid HTsoft (để điền "Nơi đối ứng"). Đọc 1 network option
+     * `tgs_multisite_hierarchy_data` (sites[blog].htsoft_srid) — nhẹ, không switch_to_blog. 0 nếu không thấy.
+     */
+    private static function blog_for_srid($srid)
+    {
+        $srid = trim((string) $srid);
+        if ($srid === '') {
+            return 0;
+        }
+        $key = defined('TGS_HIERARCHY_OPTION_KEY') ? TGS_HIERARCHY_OPTION_KEY : 'tgs_multisite_hierarchy_data';
+        $raw = get_site_option($key, '');
+        if (!$raw) {
+            return 0;
+        }
+        $data  = is_array($raw) ? $raw : json_decode((string) $raw, true);
+        $sites = (is_array($data) && !empty($data['sites'])) ? $data['sites'] : [];
+        foreach ($sites as $bid => $info) {
+            if (strcasecmp(trim((string) ($info['htsoft_srid'] ?? '')), $srid) === 0) {
+                return (int) $bid;
+            }
+        }
+        return 0;
+    }
+
+    /** Vá blog "Nơi đối ứng" cho phiếu ĐÃ tạo trước còn để trống (0). */
+    private static function backfill_partner_blog(array $phieu, $direction, $ledger_id)
+    {
+        global $wpdb;
+        $T = $wpdb->prefix . 'transfer_ledger';
+        $blog_id = get_current_blog_id();
+        $now = current_time('mysql');
+        if ($direction === 'in') {
+            $partner = self::blog_for_srid($phieu['SRXUATID'] ?? '');
+            if ($partner <= 0) { return; }
+            $wpdb->query($wpdb->prepare(
+                "UPDATE {$T} SET source_blog_id=%d, updated_at=%s
+                  WHERE destination_blog_id=%d AND destination_ledger_id=%d
+                    AND (source_blog_id IS NULL OR source_blog_id=0)",
+                $partner, $now, $blog_id, (int) $ledger_id));
+        } else {
+            $partner = self::blog_for_srid($phieu['SRNHAPID'] ?? '');
+            if ($partner <= 0) { return; }
+            $wpdb->query($wpdb->prepare(
+                "UPDATE {$T} SET destination_blog_id=%d, updated_at=%s
+                  WHERE source_blog_id=%d AND source_ledger_id=%d
+                    AND (destination_blog_id IS NULL OR destination_blog_id=0)",
+                $partner, $now, $blog_id, (int) $ledger_id));
+        }
+    }
+
+    /**
+     * Đồng bộ cho shop HIỆN TẠI. $dry=true → chỉ TÍNH sẽ làm gì, KHÔNG ghi.
+     * @return array ['ok'=>bool,'source'=>'htsoft|local','cutoff'=>..,'results'=>[..],'summary'=>[..]]
+     */
+    public static function sync_current_shop($dry = false)
+    {
+        $srid = self::branch_srid();
+        if ($srid === '') {
+            return ['ok' => false, 'source' => 'local', 'error' => 'Shop chưa cấu hình chi nhánh HTsoft.', 'results' => []];
+        }
+        if (!class_exists('TGS_POS_HTsoft_Invoice_Push')
+            || !method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_transfers_poll')) {
+            return ['ok' => false, 'source' => 'local', 'error' => 'Chưa sẵn sàng đọc HTsoft.', 'results' => []];
+        }
+
+        $rows = TGS_POS_HTsoft_Invoice_Push::htsoft_transfers_poll(null, self::POLL_DAYS);
+        if (!is_array($rows)) {
+            // tắt đọc / thiếu connector → không có gì để đồng bộ (không lỗi)
+            return ['ok' => true, 'source' => 'local', 'results' => [], 'summary' => ['polled' => 0]];
+        }
+
+        $cutoff  = self::cutoff_date();
+        $results = [];
+        $created = 0; $exists = 0; $skipped = 0;
+
+        foreach ($rows as $row) {
+            $pckcode = trim((string) ($row['PCKCODE'] ?? ''));
+            $ngay    = substr((string) ($row['NGAY'] ?? ''), 0, 10);
+            if ($pckcode === '') { continue; }
+            if ($cutoff !== '' && $ngay !== '' && $ngay < $cutoff) { $skipped++; continue; }
+
+            $is_dest = strcasecmp(trim((string) ($row['SRNHAPID'] ?? '')), $srid) === 0;
+            $is_src  = strcasecmp(trim((string) ($row['SRXUATID'] ?? '')), $srid) === 0;
+
+            if ($is_dest) {
+                $r = self::materialize_side($row, 'in', $dry);
+                $results[] = $r;
+                if (($r['action'] ?? '') === 'created' || ($r['action'] ?? '') === 'would_create') { $created++; }
+                elseif (($r['action'] ?? '') === 'exists') { $exists++; }
+            }
+            if ($is_src) {
+                $r = self::materialize_side($row, 'out', $dry);
+                $results[] = $r;
+                if (($r['action'] ?? '') === 'created' || ($r['action'] ?? '') === 'would_create') { $created++; }
+                elseif (($r['action'] ?? '') === 'exists') { $exists++; }
+            }
+        }
+
+        return [
+            'ok'      => true,
+            'source'  => 'htsoft',
+            'dry'     => (bool) $dry,
+            'cutoff'  => $cutoff,
+            'results' => $results,
+            'summary' => ['polled' => count($rows), 'created' => $created, 'exists' => $exists, 'skipped_old' => $skipped],
+        ];
+    }
+
+    /**
+     * Materialize MỘT phía của 1 phiếu HTsoft cho shop hiện tại.
+     * $direction: 'in' (shop nhận → MNB chờ duyệt) | 'out' (shop xuất → BNB auto-duyệt).
+     */
+    private static function materialize_side(array $phieu, $direction, $dry)
+    {
+        global $wpdb;
+
+        $pckcode = trim((string) ($phieu['PCKCODE'] ?? ''));
+        $type    = ($direction === 'in') ? self::type_import() : self::type_export();
+        $ledger  = $wpdb->prefix . 'local_ledger';
+
+        // Idempotent: đã có phiếu cho PCKCODE + loại này?
+        $existing = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_id, COALESCE(local_ledger_approver_status,0) AS approver
+               FROM {$ledger}
+              WHERE local_ledger_code_source = %s AND local_ledger_type = %d
+                AND (is_deleted = 0 OR is_deleted IS NULL)
+              ORDER BY local_ledger_id DESC LIMIT 1",
+            $pckcode,
+            $type
+        ), ARRAY_A);
+        if ($existing) {
+            $existing_id = (int) $existing['local_ledger_id'];
+            if (!$dry) {
+                // Tự VÁ "Nơi đối ứng" cho phiếu đã tạo trước đây còn bỏ trống blog (0).
+                self::backfill_partner_blog($phieu, $direction, $existing_id);
+            }
+            // G3: kế toán còn SỬA được (HTsoft APPROVED=0) + BTsoft còn CHỜ DUYỆT (approver=0)
+            //      → đồng bộ lại dòng hàng (thêm/bớt/sửa SL). Phiếu đã duyệt = khoá, không đụng tồn đã chốt.
+            $htsoft_pending = ((int) ($phieu['APPROVED'] ?? 0) === 0);
+            $bt_pending     = ((int) $existing['approver'] === 0);
+            if ($htsoft_pending && $bt_pending) {
+                $changed = self::reconcile_items($phieu, $existing_id, $direction, $dry);
+                if ($changed > 0) {
+                    return ['pckcode' => $pckcode, 'direction' => $direction,
+                            'action' => $dry ? 'would_update' : 'updated', 'ledger_id' => $existing_id, 'changed' => $changed];
+                }
+            }
+            return ['pckcode' => $pckcode, 'direction' => $direction, 'action' => 'exists', 'ledger_id' => $existing_id];
+        }
+
+        $lines = is_array($phieu['lines'] ?? null) ? $phieu['lines'] : [];
+        $item_type = ($direction === 'in') ? self::type_purchase() : self::type_sale();
+        $items = self::build_items($lines, $item_type);
+        if (empty($items)) {
+            return ['pckcode' => $pckcode, 'direction' => $direction, 'action' => 'no_items'];
+        }
+        $total = 0.0;
+        foreach ($items as $it) { $total += (float) $it['quantity'] * (float) $it['price']; }
+
+        // Đầu XUẤT luôn auto-duyệt (HTsoft đã trừ tồn nguồn). Đầu NHẬP: nếu HTsoft ĐÃ duyệt
+        // thì tạo ĐÃ DUYỆT (tồn vào luôn, không "đi đường"); chưa duyệt thì CHỜ DUYỆT.
+        $htsoft_approved = ((int) ($phieu['APPROVED'] ?? 0) === 1);
+        $approved = ($direction === 'out') ? true : $htsoft_approved;
+
+        if ($dry) {
+            return [
+                'pckcode' => $pckcode, 'direction' => $direction, 'action' => 'would_create',
+                'type' => $type, 'items' => count($items), 'total' => $total,
+                'approved' => $approved,
+                'skus' => array_map(static function ($i) { return $i['local_product_sku'] . ':' . $i['quantity']; }, $items),
+            ];
+        }
+
+        return self::insert_transfer($phieu, $direction, $items, $total, $type, $approved);
+    }
+
+    /** Dựng dòng hàng từ lines HTsoft. SOLUONG của HTsoft đã là số lượng ĐVT gốc (base). */
+    private static function build_items(array $lines, $item_type)
+    {
+        $now  = current_time('mysql');
+        $skus = [];
+        foreach ($lines as $l) {
+            $sku = trim((string) ($l['MHCODE'] ?? ''));
+            if ($sku !== '') { $skus[$sku] = true; }
+        }
+        $skus = array_keys($skus);
+
+        // Thuế/KCT từ HTsoft (gốc). Lỗi/tắt đọc → mặc định 0 (không chặn tạo phiếu).
+        $meta = [];
+        if (!empty($skus) && class_exists('TGS_POS_HTsoft_Invoice_Push')
+            && method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_meta')) {
+            $m = TGS_POS_HTsoft_Invoice_Push::htsoft_meta($skus);
+            if (is_array($m)) { $meta = $m; }
+        }
+
+        $rows = [];
+        foreach ($lines as $l) {
+            $sku = trim((string) ($l['MHCODE'] ?? ''));
+            $qty = (float) ($l['SOLUONG'] ?? 0);
+            if ($sku === '' || $qty <= 0) { continue; }
+            $price = (float) ($l['DONGIA'] ?? 0);
+            $mrow  = $meta[$sku] ?? [];
+            $rows[] = [
+                'local_ledger_item_type'               => (int) $item_type,
+                'local_product_sku'                    => $sku,
+                'local_ledger_item_product_name_cache' => (string) ($mrow['name'] ?? ($l['MHTEN'] ?? '')),
+                'quantity'                             => $qty,
+                'local_ledger_item_unit_quantity'      => $qty,
+                'local_ledger_item_unit_ratio'         => 1,
+                'local_ledger_item_unit_name'          => (string) ($l['UNITTEN'] ?? ''),
+                'price'                                => $price,
+                'local_ledger_item_tax_percent'        => (float) ($mrow['tax'] ?? 0),
+                'local_ledger_item_is_kct'             => !empty($mrow['is_kct']) ? 1 : 0,
+                'is_tracking'                          => 1,
+                'is_deleted'                           => 0,
+                'created_at'                           => $now,
+                'updated_at'                           => $now,
+            ];
+        }
+        return $rows;
+    }
+
+    /** Ghi phiếu CHA + CON + dòng hàng + 1 dòng transfer_ledger cho CHÍNH shop. 1 transaction. */
+    private static function insert_transfer(array $phieu, $direction, array $items, $total, $type, $approved)
+    {
+        global $wpdb;
+
+        $pckcode   = trim((string) ($phieu['PCKCODE'] ?? ''));
+        $pckid     = trim((string) ($phieu['PCKID'] ?? '')); // guid — cần để đẩy DUYỆT về HTsoft
+        $ngay      = substr((string) ($phieu['NGAY'] ?? ''), 0, 10);
+        $ticket_dt = ($ngay !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $ngay)) ? $ngay : current_time('Y-m-d');
+        $now       = current_time('mysql');
+        $blog_id   = get_current_blog_id();
+
+        $ledger_table   = $wpdb->prefix . 'local_ledger';
+        $item_table     = $wpdb->prefix . 'local_ledger_item';
+        $transfer_table = $wpdb->prefix . 'transfer_ledger';
+
+        $suffix = date('ymd', strtotime($ticket_dt)) . '-' . strtoupper(substr(uniqid(), -4));
+        if ($direction === 'in') {
+            $parent_code = 'MNB-' . $suffix; $child_code = 'AMN-' . $suffix;
+            $parent_title = 'Phiếu nhận nội bộ (HTsoft ' . $pckcode . ')';
+            $child_title  = 'Nhập kho tự động từ ' . $parent_code;
+        } else {
+            $parent_code = 'BNB-' . $suffix; $child_code = 'ABN-' . $suffix;
+            $parent_title = 'Phiếu xuất nội bộ (HTsoft ' . $pckcode . ')';
+            $child_title  = 'Xuất kho tự động từ ' . $parent_code;
+        }
+        // ĐÃ DUYỆT (đầu xuất luôn; đầu nhận khi HTsoft đã duyệt) → tồn vào/ra ngay.
+        // CHỜ DUYỆT (đầu nhận, HTsoft chưa duyệt) → "hàng đi đường", shop bấm Duyệt sau.
+        if ($approved) {
+            $approver = (int) constant(self::svc() . '::APPROVER_APPROVED');
+            $pstatus  = (int) constant(self::svc() . '::LEDGER_STATUS_PARENT_APPROVED');
+            $cstatus  = (int) constant(self::svc() . '::LEDGER_STATUS_CHILD_APPROVED');
+        } else {
+            $approver = (int) constant(self::svc() . '::APPROVER_PENDING');
+            $pstatus  = (int) constant(self::svc() . '::LEDGER_STATUS_PENDING');
+            $cstatus  = (int) constant(self::svc() . '::LEDGER_STATUS_PENDING');
+        }
+
+        $wpdb->query('START TRANSACTION');
+        try {
+            // Phiếu CHA
+            $ok = $wpdb->insert($ledger_table, [
+                'local_ledger_code'            => $parent_code,
+                'local_ledger_code_source'     => $pckcode,
+                'local_ledger_ticket_date'     => $ticket_dt,
+                'local_ledger_title'           => $parent_title,
+                'local_ledger_type'            => (int) $type,
+                'local_ledger_note'            => 'Đồng bộ từ HTsoft (phiếu chuyển kho ' . $pckcode . ').',
+                'local_ledger_total_amount'    => (float) $total,
+                'local_ledger_status'          => $pstatus,
+                'local_ledger_approver_status' => $approver,
+                'local_ledger_source_id'       => $pckid, // PCKID (guid) — để đẩy DUYỆT về HTsoft
+                'user_id'                      => 0,
+                'is_deleted'                   => 0,
+                'created_at'                   => $now,
+                'updated_at'                   => $now,
+            ]);
+            if ($ok === false) { throw new Exception('insert parent'); }
+            $parent_id = (int) $wpdb->insert_id;
+
+            // Phiếu CON (xuất/nhập kho thực sự — chuyển tồn)
+            $ok = $wpdb->insert($ledger_table, [
+                'local_ledger_code'            => $child_code,
+                'local_ledger_code_source'     => $pckcode,
+                'local_ledger_ticket_date'     => $ticket_dt,
+                'local_ledger_title'           => $child_title,
+                'local_ledger_type'            => ($direction === 'in') ? self::type_purchase() : self::type_sale(),
+                'local_ledger_note'            => 'Đồng bộ từ HTsoft: ' . $parent_code,
+                'local_ledger_total_amount'    => (float) $total,
+                'local_ledger_parent_id'       => $parent_id,
+                'local_ledger_status'          => $cstatus,
+                'local_ledger_approver_status' => $approver,
+                'user_id'                      => 0,
+                'is_deleted'                   => 0,
+                'created_at'                   => $now,
+                'updated_at'                   => $now,
+            ]);
+            if ($ok === false) { throw new Exception('insert child'); }
+            $child_id = (int) $wpdb->insert_id;
+
+            // Dòng hàng vào phiếu CON
+            $item_ids = [];
+            foreach ($items as $row) {
+                $row['local_ledger_id'] = $child_id;
+                if ($wpdb->insert($item_table, $row) === false) { throw new Exception('insert item'); }
+                $item_ids[] = (int) $wpdb->insert_id;
+            }
+            $items_json = wp_json_encode($item_ids);
+            $wpdb->update($ledger_table, ['local_ledger_item_id' => $items_json], ['local_ledger_id' => $parent_id]);
+            $wpdb->update($ledger_table, ['local_ledger_item_id' => $items_json], ['local_ledger_id' => $child_id]);
+
+            // transfer_ledger — 1 dòng cho CHÍNH shop (để POS get_list hiển thị).
+            // Trạng thái POS lấy từ approver_status của phiếu; transfer_status chỉ để wp-admin/plugin cũ đọc.
+            $tstatus = $approved
+                ? (int) constant(self::svc() . '::TRANSFER_ACCEPTED')
+                : (int) constant(self::svc() . '::TRANSFER_PENDING');
+            $t = [
+                'transfer_type'    => (int) constant(self::svc() . '::TRANSFER_TYPE_INTERNAL'),
+                'created_at'       => $now,
+                'created_by_user_id' => 0,
+                'transfer_note'    => 'HTsoft ' . $pckcode,
+                'updated_at'       => $now,
+                'is_deleted'       => 0,
+            ];
+            if ($direction === 'in') {
+                // Đầu XUẤT (nơi đối ứng) = chi nhánh SRXUATID → blog tương ứng (0 nếu ngoài hệ, vd kho tổng).
+                $t['source_blog_id']             = self::blog_for_srid($phieu['SRXUATID'] ?? '');
+                $t['source_ledger_id']           = 0;
+                $t['destination_blog_id']        = $blog_id;
+                $t['destination_ledger_id']      = $parent_id;
+                $t['destination_ledger_item_id'] = $items_json;
+                $t['transfer_status']            = $tstatus;
+            } else {
+                // Đầu NHẬP (nơi đối ứng) = chi nhánh SRNHAPID → blog tương ứng.
+                $t['source_blog_id']         = $blog_id;
+                $t['source_ledger_id']       = $parent_id;
+                $t['source_ledger_item_id']  = $items_json;
+                $t['destination_blog_id']    = self::blog_for_srid($phieu['SRNHAPID'] ?? '');
+                $t['transfer_status']        = $tstatus;
+            }
+            if ($wpdb->insert($transfer_table, $t) === false) { throw new Exception('insert transfer_ledger'); }
+
+            $wpdb->query('COMMIT');
+        } catch (Exception $e) {
+            $wpdb->query('ROLLBACK');
+            error_log('[TGS POS] transfer_sync insert loi (' . $pckcode . '/' . $direction . '): ' . $e->getMessage());
+            return ['pckcode' => $pckcode, 'direction' => $direction, 'action' => 'error'];
+        }
+
+        return [
+            'pckcode'   => $pckcode,
+            'direction' => $direction,
+            'action'    => 'created',
+            'code'      => $parent_code,
+            'ledger_id' => $parent_id,
+            'items'     => count($item_ids),
+            'approved'  => ($direction === 'out'),
+        ];
+    }
+}
