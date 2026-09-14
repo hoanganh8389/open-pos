@@ -176,10 +176,11 @@ class TGS_POS_Ajax_Adjustment_Export
     private static function parse_note_payload($stored_note)
     {
         $stored_note = (string) $stored_note;
-        $reason_key = 'usage';
+        $reason_key = 'XSD1';
         $note = $stored_note;
 
-        if (preg_match('/^\[TGS_POS_ADJUSTMENT_EXPORT_REASON:([a-z0-9_-]+)\]\s*(.*)$/s', $stored_note, $matches)) {
+        // Mã lý do HTsoft VIẾT HOA + có dấu chấm (XSD1, XMKT1, XTA1.2) — regex phải nhận cả hoa/thường/./-.
+        if (preg_match('/^\[TGS_POS_ADJUSTMENT_EXPORT_REASON:([A-Za-z0-9_.\-]+)\]\s*(.*)$/s', $stored_note, $matches)) {
             $reason_key = self::normalize_reason_key($matches[1]);
             $note = trim((string) $matches[2]);
         }
@@ -349,7 +350,8 @@ class TGS_POS_Ajax_Adjustment_Export
             'local_ledger_type' => self::ledger_type_sale(),
             'local_ledger_note' => $export_note,
             'local_ledger_total_amount' => 0,
-            'local_ledger_person_id' => 0,
+            // Xuất điều chỉnh KHÔNG có khách/person — để NULL (person_id=0 vi phạm FK tgs_fk_ll_person).
+            'local_ledger_person_id' => null,
             'local_ledger_source' => self::ledger_source_pos(),
             'local_ledger_status' => self::ledger_status_completed(),
             'local_ledger_approver_status' => self::approver_status_approved(),
@@ -647,7 +649,7 @@ class TGS_POS_Ajax_Adjustment_Export
         }
 
         $request_blog_id = (int) get_current_blog_id();
-        $reason_key = isset($_POST['reason_key']) ? self::normalize_reason_key(wp_unslash($_POST['reason_key'])) : 'usage';
+        $reason_key = isset($_POST['reason_key']) ? self::normalize_reason_key(wp_unslash($_POST['reason_key'])) : 'XSD1';
         $note = isset($_POST['note']) ? sanitize_textarea_field(wp_unslash($_POST['note'])) : '';
         $items_raw = isset($_POST['items']) ? wp_unslash($_POST['items']) : '';
 

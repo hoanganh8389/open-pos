@@ -81,8 +81,9 @@ tgs_pos_layout_header('POS Adjustment Export', 'adjustment_export');
                         <div>
                             <label class="text-xs text-gray-600">Lý do xuất</label>
                             <select id="adj-reason-key" class="adj-compact-field adj-field-text mt-0.5 w-full">
-                                <option value="usage">Xuất sử dụng</option>
-                                <option value="marketing">Xuất Marketing</option>
+                                <!-- Populate LIVE từ HTsoft (adjState.context.reason_options). 2 dòng dưới chỉ là fallback khi chưa tải được. -->
+                                <option value="XSD1">XSD1 - Xuất sử dụng</option>
+                                <option value="XMKT1">XMKT1 - Xuất Marketing / dùng thử</option>
                             </select>
                         </div>
                         <div class="md:col-span-2">
@@ -414,7 +415,12 @@ function closeDetailModal() {
 
 function adjResetForm() {
     document.getElementById('adj-note').value = '';
-    document.getElementById('adj-reason-key').value = 'usage';
+    adjPopulateReasons();
+    // Về lý do mặc định: XSD1 (xuất sử dụng) nếu có, không thì dòng đầu.
+    const reasonSelect = document.getElementById('adj-reason-key');
+    if (reasonSelect) {
+        reasonSelect.value = (adjState.context?.reason_options?.XSD1 != null) ? 'XSD1' : (reasonSelect.options[0]?.value || '');
+    }
     document.getElementById('adj-search').value = '';
     document.getElementById('adj-search-results').classList.add('hidden');
     document.getElementById('adj-search-results').innerHTML = '';
@@ -538,10 +544,40 @@ async function adjLoadContext() {
     }
 
     adjState.context = json.data || {};
+    adjPopulateReasons();
     document.getElementById('adj-code-preview').value = adjState.context.code_preview || '';
     document.getElementById('adj-shop-caption').textContent = [adjState.context.current_shop_name || '', adjState
         .context.current_shop_address || ''
     ].filter(Boolean).join(' - ');
+}
+
+/**
+ * Đổ danh sách "Lý do xuất" từ HTsoft (context.reason_options = { CODE: nhãn }). Value option = MÃ HTsoft
+ * (XSD1/XMKT1/XDC…) để đẩy đúng. Không có dữ liệu -> giữ nguyên fallback tĩnh trong HTML.
+ */
+function adjPopulateReasons() {
+    const select = document.getElementById('adj-reason-key');
+    const reasons = adjState.context?.reason_options;
+    if (!select || !reasons || typeof reasons !== 'object') {
+        return;
+    }
+    const entries = Object.keys(reasons);
+    if (!entries.length) {
+        return;
+    }
+    const prev = select.value;
+    select.innerHTML = entries.map((code) => {
+        const label = String(reasons[code] || '').trim();
+        // Hiện MÃ LÝ DO trước (như HTsoft: "Mã lý do | Lý do") — vd "XSD1 - Xuất sử dụng...".
+        const text = label !== '' ? `${code} - ${label}` : code;
+        return `<option value="${adjEsc(code)}">${adjEsc(text)}</option>`;
+    }).join('');
+    // Giữ lựa chọn cũ nếu còn; nếu không, ưu tiên XSD1 (xuất sử dụng), rồi tới dòng đầu.
+    if (prev && reasons[prev] != null) {
+        select.value = prev;
+    } else if (reasons.XSD1 != null) {
+        select.value = 'XSD1';
+    }
 }
 
 async function adjSearchProducts(keyword) {
@@ -728,7 +764,7 @@ async function adjOpenDetail(poId) {
 }
 
 async function adjSubmit() {
-    const reasonKey = document.getElementById('adj-reason-key').value || 'usage';
+    const reasonKey = document.getElementById('adj-reason-key').value || 'XSD1';
     const note = (document.getElementById('adj-note').value || '').trim();
     const items = adjCollectItems();
 
