@@ -335,6 +335,7 @@ class TGS_POS_Transfer_Sync
     /** Dựng dòng hàng từ lines HTsoft. SOLUONG của HTsoft đã là số lượng ĐVT gốc (base). */
     private static function build_items(array $lines, $item_type)
     {
+        global $wpdb;
         $now  = current_time('mysql');
         $skus = [];
         foreach ($lines as $l) {
@@ -351,6 +352,23 @@ class TGS_POS_Transfer_Sync
             if (is_array($m)) { $meta = $m; }
         }
 
+        // LINK tới bảng SP GLOBAL (wp_global_product_name, base_prefix) theo SKU →
+        // điền global_product_name_id + local_product_name_id (để tồn/báo cáo join đúng SP).
+        $pnid = [];
+        if (!empty($skus)) {
+            $gtable = $wpdb->base_prefix . 'global_product_name';
+            if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $gtable)) === $gtable) {
+                $ph  = implode(',', array_fill(0, count($skus), '%s'));
+                $res = $wpdb->get_results($wpdb->prepare(
+                    "SELECT global_product_name_id, global_product_sku FROM {$gtable} WHERE global_product_sku IN ($ph)",
+                    $skus
+                ), ARRAY_A);
+                foreach ((array) $res as $r) {
+                    $pnid[(string) $r['global_product_sku']] = (int) $r['global_product_name_id'];
+                }
+            }
+        }
+
         $rows = [];
         foreach ($lines as $l) {
             $sku = trim((string) ($l['MHCODE'] ?? ''));
@@ -361,6 +379,8 @@ class TGS_POS_Transfer_Sync
             $rows[] = [
                 'local_ledger_item_type'               => (int) $item_type,
                 'local_product_sku'                    => $sku,
+                'local_product_name_id'                => $pnid[$sku] ?? null,
+                'global_product_name_id'               => $pnid[$sku] ?? null,
                 'local_ledger_item_product_name_cache' => (string) ($mrow['name'] ?? ($l['MHTEN'] ?? '')),
                 'quantity'                             => $qty,
                 'local_ledger_item_unit_quantity'      => $qty,

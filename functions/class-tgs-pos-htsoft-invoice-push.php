@@ -65,6 +65,22 @@ class TGS_POS_HTsoft_Invoice_Push
         return (bool) apply_filters('tgs_htsoft_push_enabled', $on, get_current_blog_id());
     }
 
+    /** Option BẬT đẩy DUYỆT CHUYỂN KHO về HTsoft — TÁCH RIÊNG khỏi công tắc đẩy hoá đơn bán. */
+    const OPT_TRANSFER_PUSH_ENABLED = 'tgs_htsoft_transfer_push_enabled';
+
+    /**
+     * Shop có được ĐẨY DUYỆT CHUYỂN KHO về HTsoft không? Tách khỏi đẩy hoá đơn bán:
+     * shop bán bằng phần mềm cũ (tắt đẩy bán) vẫn có thể duyệt chuyển kho đẩy về HTsoft.
+     * BẬT khi: option chuyển kho = '1', HOẶC đang bật đẩy bán (tương thích — bật bán là bật cả).
+     * Duyệt chuyển kho = hoàn tất phiếu do HTsoft tự tạo, KHÔNG sinh hoá đơn bán trùng.
+     */
+    public static function transfer_push_enabled(): bool
+    {
+        $on = (string) get_option(self::OPT_TRANSFER_PUSH_ENABLED, '') === '1';
+        $on = $on || self::push_enabled();
+        return (bool) apply_filters('tgs_htsoft_transfer_push_enabled', $on, get_current_blog_id());
+    }
+
     /** Kết quả NO-OP chuẩn khi site đang TẮT đẩy (ok=true để không chặn luồng bán). */
     private static function push_off_result(): array
     {
@@ -1077,8 +1093,8 @@ class TGS_POS_HTsoft_Invoice_Push
      */
     public static function htsoft_transfer_approve(string $pckid, ?string $ldnid = null): ?array
     {
-        if (!self::ready() || !self::push_enabled()) {
-            return null; // ghi HTsoft chỉ khi shop BẬT đẩy
+        if (!self::ready() || !self::transfer_push_enabled()) {
+            return null; // ghi HTsoft chỉ khi shop BẬT đẩy CHUYỂN KHO (công tắc riêng)
         }
         $branch = self::branch_context();
         $srid = trim((string) ($branch['srid'] ?? ''));
