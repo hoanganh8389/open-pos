@@ -37,10 +37,6 @@ class TGS_POS_Ajax_Internal_Transfer
         }
         $dry    = !empty($_POST['dry']);
         $result = TGS_POS_Transfer_Sync::sync_current_shop($dry);
-        // Bấm đồng bộ THẬT (đã xem preview) → mở khoá auto-sync khi mở màn từ nay.
-        if (!$dry && !empty($result['ok'])) {
-            TGS_POS_Transfer_Sync::arm_auto_sync();
-        }
         wp_send_json_success($result);
     }
 
@@ -64,8 +60,8 @@ class TGS_POS_Ajax_Internal_Transfer
             'per_page'  => (int) ($_POST['per_page'] ?? 0),
         ]);
 
-        if (is_int($auto_synced) && $auto_synced > 0) {
-            $result['auto_synced'] = $auto_synced; // client toast "đã có N phiếu mới"
+        if (is_array($auto_synced) && ((int) ($auto_synced['created'] ?? 0) + (int) ($auto_synced['updated'] ?? 0)) > 0) {
+            $result['auto_sync'] = $auto_synced; // {created, updated} → client hiện modal toàn trang
         }
 
         wp_send_json_success($result);

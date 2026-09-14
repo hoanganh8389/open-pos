@@ -216,6 +216,25 @@
      * Trả về Promise: resolve chuỗi người dùng nhập (rỗng nếu không hỏi lý do),
      * hoặc null khi bấm quay lại / Esc.
      */
+    // Modal TOÀN TRANG báo phiếu chuyển kho vừa đồng bộ (chỉ báo — dữ liệu đã tự cập nhật).
+    function showSyncModal(info) {
+        var created = (info && info.created) || 0;
+        var updated = (info && info.updated) || 0;
+        if (created + updated <= 0) return;
+        var parts = [];
+        if (created) parts.push(created + ' phiếu mới về');
+        if (updated) parts.push(updated + ' phiếu vừa được sửa');
+        var msg = $('pit-sync-modal-message');
+        if (msg) msg.textContent = 'Vừa đồng bộ từ HTsoft: ' + parts.join(' · ') + '.';
+        var box = $('pit-sync-modal');
+        if (box) box.classList.add('is-open');
+    }
+
+    function closeSyncModal() {
+        var box = $('pit-sync-modal');
+        if (box) box.classList.remove('is-open');
+    }
+
     function ask(options) {
         var opts = options || {};
 
@@ -335,9 +354,9 @@
                 renderStats(data.summary || {});
                 renderList(data.items || []);
                 renderPager(data.pagination || {});
-                // Auto-sync nền vừa kéo phiếu mới từ HTsoft → báo cho nhân viên biết.
-                if (data.auto_synced && data.auto_synced > 0) {
-                    toast('Vừa có ' + data.auto_synced + ' phiếu chuyển kho mới từ HTsoft.', 'ok');
+                // Auto-sync nền vừa kéo/sửa phiếu từ HTsoft → modal toàn trang báo cho nhân viên.
+                if (data.auto_sync) {
+                    showSyncModal(data.auto_sync);
                 }
             })
             .catch(function (error) {
@@ -933,6 +952,10 @@
 
         document.querySelectorAll('[data-pit-close]').forEach(function (el) {
             el.addEventListener('click', closeModal);
+        });
+
+        document.querySelectorAll('[data-pit-sync-close]').forEach(function (el) {
+            el.addEventListener('click', closeSyncModal);
         });
 
         document.addEventListener('keydown', function (event) {

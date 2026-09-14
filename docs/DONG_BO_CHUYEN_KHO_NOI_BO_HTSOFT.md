@@ -127,11 +127,12 @@ có **CHA = MNB(13)** mà **CẢ cha + con CHƯA duyệt** (approver_status 0/NU
   SỬA SL/giá nếu lệch; rebuild JSON item + tổng. Phiếu ĐÃ DUYỆT = KHOÁ (không đụng tồn đã chốt). Nút/auto báo
   "cập nhật N phiếu". Test reflection: sửa+thêm=2, xoá=1, không đổi=0 — đúng + idempotent.
   "Nơi đối ứng": `blog_for_srid()` map srid→blog qua network option hierarchy + tự vá phiếu cũ (backfill_partner_blog).
-- **G4** ✅ (auto-trigger). Nút "Đồng bộ HTsoft" (#pit-sync): preview dry → xác nhận → chạy thật; lần bấm THẬT
-  đầu tiên `arm_auto_sync()` (OPT_AUTO_ARMED per-site). Sau khi armed: mở màn "Phiếu nội bộ" tự chạy
-  `maybe_auto_sync()` (throttle 60s/transient) + toast "Vừa có N phiếu mới". KHÔNG materialize backlog ngầm khi
-  chưa bấm tay lần đầu (an toàn cho 650 shop). Cutoff nới: `cutoff_date()` mặc định RỖNG → dựa cửa sổ poll 7 ngày
-  (loại phiếu Excel cũ hàng tháng), admin đặt option/filter `tgs_pos_transfer_sync_since` nếu muốn chặt hơn.
+- **G4** ✅ (auto-trigger + modal). Mở màn "Phiếu nội bộ" TỰ chạy `maybe_auto_sync()` (throttle 60s/transient,
+  KHÔNG cần bấm tay trước) → tạo/cập nhật phiếu → trả `auto_sync={created,updated}` → client hiện **MODAL TOÀN TRANG**
+  (`#pit-sync-modal`, `.pit-modal.is-open` fixed inset:0) "Có phiếu chuyển kho mới … đã tự cập nhật, xem tab Chờ duyệt".
+  Nút "Đồng bộ HTsoft" (#pit-sync) chỉ là DỰ PHÒNG (bấm tay: preview dry → xác nhận → thật). Cutoff nới:
+  `cutoff_date()` mặc định RỖNG → dựa cửa sổ poll 7 ngày (loại phiếu Excel cũ hàng tháng), admin đặt option/filter
+  `tgs_pos_transfer_sync_since` nếu muốn chặt hơn.
   CÒN: modal TOÀN TRANG cảnh báo (hiện đang dùng toast nhẹ) — làm sau nếu cần.
 - **ĐÃ TEST THẬT OK (15/09)**: mã TEST 11001BTS01 — tạo MNB chờ duyệt → transit=1/tồn=0 → Duyệt → tồn=1/transit=0
   → G2 gọi `approveTransfer(PCKID)` tới HTsoft thật (trả "HTsoft đã duyệt sẵn"). Gate tắt/bật đẩy đúng. Đã dọn sạch.

@@ -59,20 +59,8 @@ class TGS_POS_Transfer_Sync
      * Auto-sync khi mở màn "Phiếu nội bộ" — throttle theo transient để không đập HTsoft
      * mỗi lần lọc/refresh. Trả SỐ phiếu vừa tạo (để client toast báo), null nếu bị throttle.
      */
-    /** Cờ per-site: shop đã bấm "Đồng bộ" thủ công (xem preview) ít nhất 1 lần → mới cho auto. */
-    const OPT_AUTO_ARMED = 'tgs_pos_transfer_autosync_armed';
-
-    public static function arm_auto_sync()
-    {
-        update_option(self::OPT_AUTO_ARMED, 1, false);
-    }
-
     public static function maybe_auto_sync()
     {
-        // Chỉ tự chạy SAU khi shop đã đồng bộ thủ công 1 lần (tránh materialize backlog ngầm).
-        if (!get_option(self::OPT_AUTO_ARMED, false)) {
-            return null;
-        }
         $key = 'tgs_pos_transfer_autosync_' . get_current_blog_id();
         if (get_transient($key)) {
             return null; // vừa chạy < throttle → bỏ qua
@@ -81,10 +69,10 @@ class TGS_POS_Transfer_Sync
         try {
             $r = self::sync_current_shop(false);
             $s = is_array($r) ? ($r['summary'] ?? []) : [];
-            return (int) ($s['created'] ?? 0) + (int) ($s['updated'] ?? 0);
+            return ['created' => (int) ($s['created'] ?? 0), 'updated' => (int) ($s['updated'] ?? 0)];
         } catch (\Throwable $e) {
             error_log('[TGS POS] auto transfer sync loi: ' . $e->getMessage());
-            return 0;
+            return ['created' => 0, 'updated' => 0];
         }
     }
 
