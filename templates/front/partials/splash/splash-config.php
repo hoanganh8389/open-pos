@@ -29,7 +29,7 @@ if (!defined('ABSPATH')) {
  * 🎨 CHỌN GIAO DIỆN Ở ĐÂY
  * -------------------------------------------------------------------------- */
 if (!defined('TGS_POS_SPLASH_THEME')) {
-    define('TGS_POS_SPLASH_THEME', 'tu_dong');
+    define('TGS_POS_SPLASH_THEME', 'mac_dinh');
 }
 
 /* -----------------------------------------------------------------------------

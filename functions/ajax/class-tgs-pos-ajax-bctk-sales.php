@@ -24,28 +24,60 @@ final class TGS_POS_Ajax_BCTK_Sales
         ];
     }
 
+    /**
+     * Báo cáo là AJAX JSON: tuyệt đối không để warning/notice hoặc Throwable
+     * biến response thành trang HTML, vì browser sẽ chỉ báo "Unexpected token <".
+     * Nội dung thô chỉ ghi error_log để không lộ SQL/stack trace cho người bán.
+     */
+    private static function respond(callable $work): void
+    {
+        ob_start();
+        try {
+            $data = $work();
+        } catch (\Throwable $e) {
+            $noise = trim((string) ob_get_clean());
+            error_log('[TGS POS BC_TK] report AJAX failed: ' . $e->getMessage()
+                . ($noise !== '' ? ' | output: ' . wp_strip_all_tags($noise) : ''));
+            wp_send_json_error(['message' => 'Không tải được báo cáo. Vui lòng thử lại hoặc kiểm tra nhật ký hệ thống.'], 500);
+        }
+
+        $noise = trim((string) ob_get_clean());
+        if ($noise !== '') {
+            error_log('[TGS POS BC_TK] Unexpected report output suppressed: ' . wp_strip_all_tags($noise));
+        }
+        wp_send_json_success(['rows' => is_array($data) ? $data : []]);
+    }
+
     public static function cskh()
     {
-        [$from, $to, , $search] = self::input();
-        wp_send_json_success(['rows' => TGS_POS_BCTK_Sales_Service::cskh($from, $to, $search)]);
+        self::respond(static function () {
+            [$from, $to, , $search] = self::input();
+            return TGS_POS_BCTK_Sales_Service::cskh($from, $to, $search);
+        });
     }
 
     public static function sales()
     {
-        [$from, $to, $kind, $search] = self::input();
-        wp_send_json_success(['rows' => TGS_POS_BCTK_Sales_Service::sales($from, $to, $kind, $search)]);
+        self::respond(static function () {
+            [$from, $to, $kind, $search] = self::input();
+            return TGS_POS_BCTK_Sales_Service::sales($from, $to, $kind, $search);
+        });
     }
 
     public static function summary()
     {
-        [$from, $to, $kind, $search] = self::input();
-        wp_send_json_success(['rows' => TGS_POS_BCTK_Sales_Service::sales_summary($from, $to, $kind, $search)]);
+        self::respond(static function () {
+            [$from, $to, $kind, $search] = self::input();
+            return TGS_POS_BCTK_Sales_Service::sales_summary($from, $to, $kind, $search);
+        });
     }
 
     public static function ledger()
     {
-        [$from, $to, , $search] = self::input();
-        wp_send_json_success(['rows' => TGS_POS_BCTK_Sales_Service::ledger($from, $to, $search)]);
+        self::respond(static function () {
+            [$from, $to, , $search] = self::input();
+            return TGS_POS_BCTK_Sales_Service::ledger($from, $to, $search);
+        });
     }
 }
 

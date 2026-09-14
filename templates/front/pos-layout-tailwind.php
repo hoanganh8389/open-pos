@@ -12196,9 +12196,24 @@ if (
         overflow: hidden;
     }
 
+    /* MÀN CHỜ ĐÃ TẮT — cho body cuộn lại bình thường */
+    body.pos-splash-active {
+        overflow: auto !important;
+    }
+
+    /* TẮT HẲN MÀN CHỜ — fix lỗi giao diện decor phóng to trên một số browser */
+    #pos-startup-splash {
+        display: none !important;
+    }
     body.pos-splash-active #pos-tailwind-app {
         opacity: 0;
         pointer-events: none;
+    }
+
+    /* MÀN CHỜ ĐÃ TẮT — bỏ ẩn #pos-tailwind-app để giao diện hiện ngay */
+    body.pos-splash-active #pos-tailwind-app {
+        opacity: 1 !important;
+        pointer-events: auto !important;
     }
 
     #pos-startup-splash {
