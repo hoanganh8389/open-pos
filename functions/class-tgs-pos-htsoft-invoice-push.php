@@ -258,6 +258,18 @@ class TGS_POS_HTsoft_Invoice_Push
         $bank    = self::default_bank_nhid();
         $httt_cash = self::httt_by_name('Tiền mặt');       // [HTTTID, HTTTTEN]
         $httt_bank = self::httt_by_name('Chuyển khoản');
+
+        // DIENGIAI (cột "Ghi chú phiếu thu" ở HTsoft): PHIẾU BÁN thường = "Thanh toán ngay"
+        // (khớp POS bán lẻ native HTsoft). ĐƠN ĐỔI TRẢ (khách TRẢ THÊM) = "Thanh toán thêm khi đổi trả"
+        // cho khác biệt, dễ nhận. (Dòng đối trừ không đẩy.)
+        $is_exchange = false;
+        foreach ($receipts as $r) {
+            if (!empty($r['offset_netting'])) { $is_exchange = true; break; }
+        }
+        $diengiai = $is_exchange
+            ? (string) apply_filters('tgs_pos_htsoft_exchange_receipt_diengiai', 'Thanh toán thêm khi đổi trả', $order)
+            : (string) apply_filters('tgs_pos_htsoft_sale_receipt_diengiai', 'Thanh toán ngay', $order);
+
         $payments = [];
         foreach ($receipts as $r) {
             // DÒNG ĐỐI TRỪ (=đúng tiền hoàn của phiếu hoàn kèm theo) KHÔNG phải tiền thật
@@ -286,7 +298,7 @@ class TGS_POS_HTsoft_Invoice_Push
                         'nhid'         => $h['nhid'] !== '' ? $h['nhid'] : $bank,
                         'paid_by_cash' => 0,
                         'amount'       => $amt,
-                        'ghi_chu'      => '', // ghi chú phiếu thu để TRỐNG (khớp native HTsoft)
+                        'ghi_chu'      => $diengiai, // "Thanh toán ngay" (bán) / trống (đổi trả)
                     ];
                     continue;
                 }
@@ -309,7 +321,7 @@ class TGS_POS_HTsoft_Invoice_Push
                         'nhid'         => null,  // voucher không qua ngân hàng
                         'paid_by_cash' => 0,
                         'amount'       => $amt,
-                        'ghi_chu'      => '',
+                        'ghi_chu'      => $diengiai,
                     ];
                     continue;
                 }
@@ -325,7 +337,7 @@ class TGS_POS_HTsoft_Invoice_Push
                 'nhid'         => $is_cash ? null : $bank,
                 'paid_by_cash' => $is_cash ? 1 : 0,
                 'amount'       => $amt,
-                'ghi_chu'      => '', // ghi chú phiếu thu để TRỐNG (khớp native HTsoft)
+                'ghi_chu'      => $diengiai, // "Thanh toán ngay" (bán) / trống (đổi trả)
             ];
         }
         return $payments;
