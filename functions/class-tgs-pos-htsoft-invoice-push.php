@@ -1101,26 +1101,6 @@ class TGS_POS_HTsoft_Invoice_Push
         return is_array($r) ? $r : null;
     }
 
-    /** Đọc sổ kho của đúng kho gắn với site bằng stored procedure chuẩn HTsoft. */
-    public static function htsoft_stock_ledger(string $from, string $to): ?array
-    {
-        if (!self::ready() || !self::push_enabled()) {
-            return null;
-        }
-        $branch = self::branch_context();
-        $kho = trim((string) ($branch['kho_code'] ?? ''));
-        if ($kho === '') {
-            return null;
-        }
-        try {
-            $svc = self::htsoft_service();
-            return $svc ? $svc->stockLedgerByKho($kho, $from, $to) : null;
-        } catch (\Throwable $e) {
-            error_log('[TGS POS] htsoft_stock_ledger loi (kho ' . $kho . '): ' . $e->getMessage());
-            return null;
-        }
-    }
-
     public static function push_invoice_note(int $sale_ledger_id): array
     {
         // Tắt đẩy HOẶC thiếu connector -> no-op (ghi chú chỉ lưu local, không cảnh báo).
