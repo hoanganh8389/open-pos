@@ -52,19 +52,66 @@ class TGS_POS_Ajax_Adjustment_Export
         return ($details && !empty($details->blogname)) ? (string) $details->blogname : 'Blog #' . $blog_id;
     }
 
-    private static function get_reason_options()
+    /**
+     * Lý do xuất — LẤY LIVE từ HTsoft (LYDO LDTID='X') để đẩy đúng mã. Key = CODE HTsoft (XDC/XSD1…),
+     * value = tên. HTsoft không sẵn sàng → fallback tối thiểu. Xem TGS_POS_HTsoft_Invoice_Push::export_reasons().
+     */
+    /**
+     * DANH SÁCH MÃ LÝ DO shop ĐƯỢC PHÉP xuất điều chỉnh (nhóm "dùng nội bộ") — LỌC bớt khỏi 42 lý do
+     * HTsoft để nhân viên không chọn nhầm lý do bán / chuyển kho / trả NCC (đẩy sai hạch toán).
+     * Kế toán chỉnh qua filter 'tgs_pos_adjustment_reason_codes'. So khớp KHÔNG phân biệt hoa/thường.
+     */
+    private static function allowed_reason_codes()
     {
-        return [
-            'usage' => 'Xuất sử dụng',
-            'marketing' => 'Xuất Marketing',
+        $codes = [
+            'XSD1', 'XSD2',                 // Xuất sử dụng Vật tư/HH cho BP BH/QL
+            'XMKT1', 'CPMAR',               // Dùng thử KH / CP marketing
+            'XTA', 'XTA1.2', 'XTA1.4', 'XTA2', 'XTA3', 'XTA_64113', 'XTA_64118', 'XTA_642', // Tặng/thưởng/ngoại giao
+            'XDT_641', 'XDT_642',           // Đào tạo BP BH/QL
+            'XHH01', 'XHH02', 'XHH03',      // Hủy hỏng / thất thoát / cận date
+            'XKK',                          // Kiểm kê
+            'XDC',                          // Điều chỉnh kho / mã
         ];
+        $codes = apply_filters('tgs_pos_adjustment_reason_codes', $codes);
+        $out = [];
+        foreach ((array) $codes as $c) {
+            $c = strtoupper(trim((string) $c));
+            if ($c !== '') {
+                $out[$c] = true;
+            }
+        }
+        return $out;
     }
 
+    private static function get_reason_options()
+    {
+        $allowed = self::allowed_reason_codes();
+        $opts = [];
+        if (class_exists('TGS_POS_HTsoft_Invoice_Push') && method_exists('TGS_POS_HTsoft_Invoice_Push', 'export_reasons')) {
+            foreach ((array) TGS_POS_HTsoft_Invoice_Push::export_reasons() as $r) {
+                $code = trim((string) ($r['code'] ?? ''));
+                // CHỈ giữ lý do trong nhóm dùng nội bộ.
+                if ($code !== '' && isset($allowed[strtoupper($code)])) {
+                    $opts[$code] = trim((string) ($r['label'] ?? '')) ?: $code;
+                }
+            }
+        }
+        if (!$opts) {
+            $opts = ['XSD1' => 'Xuất sử dụng', 'XMKT1' => 'Xuất Marketing / dùng thử'];
+        }
+        return $opts;
+    }
+
+    /** Chuẩn hoá mã lý do — GIỮ NGUYÊN CASE (mã HTsoft viết hoa: XDC/XSD1/XDC-GV). Không thuộc danh sách → mã đầu tiên. */
     private static function normalize_reason_key($reason_key)
     {
-        $reason_key = sanitize_key((string) $reason_key);
+        $reason_key = preg_replace('/[^A-Za-z0-9_\-.]/', '', (string) $reason_key);
         $options = self::get_reason_options();
-        return isset($options[$reason_key]) ? $reason_key : 'usage';
+        if (isset($options[$reason_key])) {
+            return $reason_key;
+        }
+        $keys = array_keys($options);
+        return $keys ? $keys[0] : 'XSD1';
     }
 
     private static function get_reason_label($reason_key)
@@ -75,25 +122,46 @@ class TGS_POS_Ajax_Adjustment_Export
 
     private static function get_current_shop_code()
     {
+        // Ưu tiên MÃ CHI NHÁNH HTsoft (vd CNTES) để mã phiếu khớp HTsoft, không dính host (localhost).
+        if (class_exists('TGS_POS_HTsoft_Sale_Code')) {
+            $b = TGS_POS_HTsoft_Sale_Code::branch();
+            $pfx = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) ($b['prefix'] ?? '')));
+            if ($pfx !== '') {
+                return $pfx;
+            }
+        }
+        // Fallback: mã kho (tgs_site_code) rồi tới host / blog id.
+        $kho = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) get_option('tgs_site_code', '')));
+        if ($kho !== '') {
+            return $kho;
+        }
         $host = (string) wp_parse_url(home_url('/'), PHP_URL_HOST);
-        $first_label = '';
-        if ($host !== '') {
-            $parts = explode('.', $host);
-            $first_label = isset($parts[0]) ? (string) $parts[0] : '';
-        }
-
+        $first_label = ($host !== '') ? (string) (explode('.', $host)[0] ?? '') : '';
         $code = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $first_label));
-        if ($code === '') {
-            $code = 'SHOP' . (int) get_current_blog_id();
-        }
-
-        return $code;
+        return $code !== '' && $code !== 'LOCALHOST' ? $code : ('SHOP' . (int) get_current_blog_id());
     }
 
     private static function generate_export_code()
     {
         $shop_code = self::get_current_shop_code();
-        return 'DCCN' . $shop_code . '-' . gmdate('ymd', current_time('timestamp')) . '-' . substr(strtoupper(wp_generate_password(5, false, false)), 0, 5);
+        return 'DC' . $shop_code . '-' . gmdate('ymd', current_time('timestamp')) . '-' . substr(strtoupper(wp_generate_password(5, false, false)), 0, 5);
+    }
+
+    /**
+     * Mã phiếu hiển thị ở "màn thêm": ưu tiên mã HTsoft KẾ TIẾP (DCCNTES60902 — GỐC, giống hệt HTsoft
+     * cấp lúc đẩy). Tắt đẩy / không có connector → mã placeholder local (có gạch/ngày để phân biệt
+     * chưa đẩy). Đẩy xong reconcile sẽ thay mã local bằng mã HTsoft ở cả sổ kho lẫn phiếu.
+     */
+    private static function preview_code()
+    {
+        if (class_exists('TGS_POS_HTsoft_Invoice_Push')
+            && method_exists('TGS_POS_HTsoft_Invoice_Push', 'preview_adjustment_code')) {
+            $htsoft = trim((string) TGS_POS_HTsoft_Invoice_Push::preview_adjustment_code());
+            if ($htsoft !== '') {
+                return $htsoft;
+            }
+        }
+        return self::generate_export_code();
     }
 
     private static function build_note_payload($reason_key, $note)
@@ -300,8 +368,18 @@ class TGS_POS_Ajax_Adjustment_Export
         $item_ids = [];
         foreach ($items as $item) {
             $sku = sanitize_text_field((string) ($item['sku'] ?? ''));
-            $qty = (float) ($item['quantity'] ?? 0);
-            if ($sku === '' || $qty <= 0) {
+            // ĐVT: quy đổi về ĐVT gốc (ratio đã tra lại ở server trong create_request).
+            $ratio = (float) ($item['unit_ratio'] ?? 0);
+            if ($ratio <= 0) {
+                $ratio = 1.0;
+            }
+            $sale_qty = isset($item['unit_entered_qty'])
+                ? (float) $item['unit_entered_qty']
+                : (float) ($item['quantity'] ?? 0);
+            $base_qty = isset($item['base_quantity'])
+                ? (float) $item['base_quantity']
+                : $sale_qty * $ratio;
+            if ($sku === '' || $base_qty <= 0) {
                 continue;
             }
 
@@ -317,6 +395,8 @@ class TGS_POS_Ajax_Adjustment_Export
             $item_meta = [
                 'sku' => $sku,
                 'unit' => $unit_name,
+                'unit_ratio' => $ratio,
+                'unit_quantity' => $sale_qty,
                 'created_via' => 'pos_adjustment_export',
                 'adjustment_po_id' => $po_id,
                 'adjustment_po_code' => $po_code,
@@ -328,10 +408,11 @@ class TGS_POS_Ajax_Adjustment_Export
                 'local_product_name_id' => $product_id,
                 'global_product_name_id' => $product_id,
                 'local_product_sku' => $sku,
-                'quantity' => $qty,
+                // quantity = ĐVT GỐC (tồn kho tính theo cột này). unit_* = view theo ĐVT bán.
+                'quantity' => $base_qty,
                 'price' => 0,
-                'local_ledger_item_unit_quantity' => $qty,
-                'local_ledger_item_unit_ratio' => 1,
+                'local_ledger_item_unit_quantity' => $sale_qty,
+                'local_ledger_item_unit_ratio' => $ratio,
                 'local_ledger_item_unit_name' => $unit_name,
                 'local_ledger_item_note' => $reason_label,
                 'local_ledger_item_meta' => wp_json_encode($item_meta, JSON_UNESCAPED_UNICODE),
@@ -402,7 +483,7 @@ class TGS_POS_Ajax_Adjustment_Export
             'current_shop_name' => self::get_blog_name_safe($current_blog_id),
             'current_shop_address' => (string) get_option('tgs_shop_address', ''),
             'shop_code' => self::get_current_shop_code(),
-            'code_preview' => self::generate_export_code(),
+            'code_preview' => self::preview_code(),
             'reason_options' => self::get_reason_options(),
         ]);
     }
@@ -453,18 +534,104 @@ class TGS_POS_Ajax_Adjustment_Export
         }
 
         $pos_rows = TGS_POS_Global_Products::pos_rows_from_products($products, $blog_id);
+
+        // Cấu trúc ĐVT (Lon/Lốc/Thùng…) từ bảng gốc unit_base — cho picker quy đổi về ĐVT gốc.
+        $row_skus = array_values(array_unique(array_filter(array_map(static function ($r) {
+            return (string) ($r['sku'] ?? '');
+        }, $pos_rows))));
+        $unit_structure = ($row_skus && class_exists('TGS_POS_Price_List'))
+            ? TGS_POS_Price_List::structure_for_skus($row_skus)
+            : [];
+
         $out = [];
         foreach ($pos_rows as $row) {
+            $sku = (string) $row['sku'];
+            $base_unit = (string) ($row['unit'] ?? '');
+            $units = self::build_unit_options($unit_structure[$sku] ?? [], $base_unit);
             $out[] = [
                 'product_id' => (int) $row['id'],
-                'sku' => (string) $row['sku'],
+                'sku' => $sku,
                 'name' => (string) $row['base_name'],
-                'unit' => (string) ($row['unit'] ?? ''),
+                'unit' => $base_unit,
+                'units' => $units,
                 'qty' => TGS_POS_Global_Products::normalize_quantity($row['stock_qty'] ?? 0),
             ];
         }
 
         wp_send_json_success(['rows' => $out]);
+    }
+
+    /**
+     * Chuẩn hóa danh sách ĐVT cho picker: mỗi phần tử ['unit','ratio','is_default'].
+     * ratio = số ĐVT gốc trong 1 ĐVT bán (convert_to_htsoft). Không có cấu hình -> 1 dòng ĐVT gốc (ratio 1).
+     */
+    private static function build_unit_options(array $structure, $base_unit)
+    {
+        $units = [];
+        $seen = [];
+        foreach ($structure as $u) {
+            $name = trim((string) ($u['unit'] ?? ''));
+            if ($name === '' || isset($seen[$name])) {
+                continue;
+            }
+            $ratio = (float) ($u['ratio'] ?? 1);
+            if ($ratio <= 0) {
+                $ratio = 1;
+            }
+            $units[] = [
+                'unit' => $name,
+                'ratio' => $ratio,
+                'is_default' => ((int) ($u['is_default_unit'] ?? 0) === 1) ? 1 : 0,
+            ];
+            $seen[$name] = true;
+        }
+
+        if (empty($units)) {
+            $units[] = [
+                'unit' => (string) $base_unit,
+                'ratio' => 1.0,
+                'is_default' => 1,
+            ];
+        }
+
+        // Bảo đảm có đúng 1 mặc định (ưu tiên is_default; nếu không có, chọn ratio nhỏ nhất = ĐVT gốc).
+        $has_default = false;
+        foreach ($units as $u) {
+            if (!empty($u['is_default'])) {
+                $has_default = true;
+                break;
+            }
+        }
+        if (!$has_default) {
+            $min_idx = 0;
+            foreach ($units as $idx => $u) {
+                if ($u['ratio'] < $units[$min_idx]['ratio']) {
+                    $min_idx = $idx;
+                }
+            }
+            $units[$min_idx]['is_default'] = 1;
+        }
+
+        return $units;
+    }
+
+    /**
+     * Tra tỉ lệ quy đổi ĐVT bán -> ĐVT gốc theo tên ĐVT (server-side, không tin client).
+     * Khớp tên trong cấu hình unit_base; không khớp thì dùng $client_ratio (nếu hợp lệ) rồi mới về 1.
+     */
+    private static function resolve_unit_ratio(array $structure_for_sku, $unit_name, $client_ratio = 0)
+    {
+        $unit_name = trim((string) $unit_name);
+        if ($unit_name !== '') {
+            foreach ($structure_for_sku as $u) {
+                if (trim((string) ($u['unit'] ?? '')) === $unit_name) {
+                    $ratio = (float) ($u['ratio'] ?? 1);
+                    return $ratio > 0 ? $ratio : 1.0;
+                }
+            }
+        }
+        $client_ratio = (float) $client_ratio;
+        return $client_ratio > 0 ? $client_ratio : 1.0;
     }
 
     public static function create_request()
@@ -516,17 +683,35 @@ class TGS_POS_Ajax_Adjustment_Export
         $stock_map = self::get_current_stock_map($request_blog_id, $skus);
         $reason_label = self::get_reason_label($reason_key);
 
-        foreach ($items as $item) {
+        // Cấu trúc ĐVT từ bảng gốc: KHÔNG tin ratio client gửi lên — tự tra lại theo (SKU, ĐVT) ở server.
+        $unit_structure = class_exists('TGS_POS_Price_List')
+            ? TGS_POS_Price_List::structure_for_skus($skus)
+            : [];
+
+        // Quy đổi về ĐVT gốc: tồn kho lưu theo ĐVT gốc, nên kiểm/trừ tồn PHẢI theo ĐVT gốc.
+        foreach ($items as $idx => $item) {
             $sku = (string) ($item['sku'] ?? '');
-            $qty = (float) ($item['quantity'] ?? 0);
+            $entered_qty = (float) ($item['quantity'] ?? 0);
+            $unit_name = trim((string) ($item['unit'] ?? ''));
+            $ratio = self::resolve_unit_ratio($unit_structure[$sku] ?? [], $unit_name, (float) ($item['unit_ratio'] ?? 0));
+            $base_qty = $entered_qty * $ratio;
+
+            $items[$idx]['unit_ratio'] = $ratio;
+            $items[$idx]['unit_entered_qty'] = $entered_qty;
+            $items[$idx]['base_quantity'] = $base_qty;
+
             $current_stock = (float) ($stock_map[$sku] ?? 0);
-            if ($qty > $current_stock) {
+            if ($base_qty > $current_stock) {
+                $unit_suffix = ($unit_name !== '' && $ratio != 1.0)
+                    ? sprintf(' (%s %s = %s ĐVT gốc)', TGS_POS_Global_Products::normalize_quantity($entered_qty), $unit_name, TGS_POS_Global_Products::normalize_quantity($base_qty))
+                    : '';
                 wp_send_json_error([
                     'message' => sprintf(
-                        'SKU %s chỉ còn %s, không đủ để xuất %s.',
+                        'SKU %s chỉ còn %s, không đủ để xuất %s%s.',
                         $sku,
                         TGS_POS_Global_Products::normalize_quantity($current_stock),
-                        TGS_POS_Global_Products::normalize_quantity($qty)
+                        TGS_POS_Global_Products::normalize_quantity($base_qty),
+                        $unit_suffix
                     ),
                 ]);
             }
@@ -619,11 +804,29 @@ class TGS_POS_Ajax_Adjustment_Export
             wp_send_json_error(['message' => $e->getMessage()]);
         }
 
+        // ĐẨY HTsoft (best-effort, NON-ATOMIC): phiếu local ĐÃ trừ tồn + commit rồi. Vật tư → DIEUCHINH,
+        // hàng hóa → hóa đơn 0đ. Lỗi → giữ phiếu + ghi chú (không chặn phản hồi). Tắt đẩy → null (bỏ qua).
+        $push_msg = '';
+        if ($export_ledger_id > 0 && class_exists('TGS_POS_HTsoft_Invoice_Push')
+            && method_exists('TGS_POS_HTsoft_Invoice_Push', 'push_adjustment')) {
+            $push = TGS_POS_HTsoft_Invoice_Push::push_adjustment($export_ledger_id, (string) $reason_key);
+            if (is_array($push)) {
+                $codes = array_filter(array_values((array) ($push['codes'] ?? [])));
+                if (!empty($push['ok']) && $codes) {
+                    $push_msg = ' Đã đẩy HTsoft (mã: ' . implode(', ', $codes) . ').';
+                } elseif (!empty($codes)) {
+                    $push_msg = ' Đẩy HTsoft một phần (mã: ' . implode(', ', $codes) . '); phần còn lại đã ghi chú để đối chiếu.';
+                } else {
+                    $push_msg = ' Chưa đẩy được lên HTsoft — đã ghi chú để đối chiếu sau.';
+                }
+            }
+        }
+
         wp_send_json_success([
             'po_id' => $po_id,
             'po_code' => $po_code,
             'export_ledger_id' => $export_ledger_id,
-            'message' => 'Đã tạo phiếu xuất điều chỉnh và trừ tồn kho thành công.',
+            'message' => 'Đã tạo phiếu xuất điều chỉnh và trừ tồn kho thành công.' . $push_msg,
             'list_url' => home_url('pos-adjustment-export'),
         ]);
     }

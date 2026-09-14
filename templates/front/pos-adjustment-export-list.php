@@ -448,6 +448,27 @@ function adjRecalcTotals() {
     }
 }
 
+/**
+ * Ô chọn ĐVT: nhiều ĐVT (Lon/Lốc/Thùng…) -> <select>; chỉ 1 ĐVT -> input readonly.
+ * Mỗi option mang data-ratio = số ĐVT gốc trong 1 ĐVT bán (để quy đổi tồn).
+ */
+function adjUnitCellHtml(units, fallbackUnit) {
+    const list = Array.isArray(units) ? units.filter((u) => u && u.unit) : [];
+    if (list.length <= 1) {
+        const u = list[0] || {};
+        const unitName = u.unit || fallbackUnit || '';
+        const ratio = Number(u.ratio) > 0 ? Number(u.ratio) : 1;
+        return `<input class="adj-unit w-full text-gray-700" value="${adjEsc(unitName)}" data-ratio="${ratio}" readonly>`;
+    }
+    const options = list.map((u) => {
+        const unitName = adjEsc(u.unit);
+        const ratio = Number(u.ratio) > 0 ? Number(u.ratio) : 1;
+        const sel = Number(u.is_default) === 1 ? ' selected' : '';
+        return `<option value="${unitName}" data-ratio="${ratio}"${sel}>${unitName}</option>`;
+    }).join('');
+    return `<select class="adj-unit w-full text-gray-700">${options}</select>`;
+}
+
 function adjAddRow(row = {}) {
     const tbody = document.getElementById('adj-items');
     const empty = document.getElementById('adj-empty-row');
@@ -463,7 +484,7 @@ function adjAddRow(row = {}) {
             <td><input class="adj-sku w-full text-gray-700" value="${adjEsc(row.sku || '')}" readonly></td>
             <td><input class="adj-name w-full text-gray-700" value="${adjEsc(row.name || '')}" readonly></td>
             <td><input type="number" min="0" step="1" class="adj-qty w-full text-right" value="${row.quantity != null ? adjEsc(row.quantity) : ''}" placeholder="0"></td>
-            <td><input class="adj-unit w-full text-gray-700" value="${adjEsc(row.unit || '')}" readonly></td>
+            <td>${adjUnitCellHtml(row.units, row.unit)}</td>
             <td class="text-center"><button type="button" class="adj-del text-red-500 hover:text-red-700">Xóa</button></td>
         `;
 
@@ -477,7 +498,15 @@ function adjCollectItems() {
     rows.forEach((tr) => {
         const sku = (tr.querySelector('.adj-sku')?.value || '').trim();
         const name = (tr.querySelector('.adj-name')?.value || '').trim();
-        const unit = (tr.querySelector('.adj-unit')?.value || '').trim();
+        const unitEl = tr.querySelector('.adj-unit');
+        const unit = (unitEl?.value || '').trim();
+        let ratio = 1;
+        if (unitEl && unitEl.tagName === 'SELECT') {
+            const opt = unitEl.options[unitEl.selectedIndex];
+            ratio = Number(opt?.getAttribute('data-ratio')) || 1;
+        } else if (unitEl) {
+            ratio = Number(unitEl.getAttribute('data-ratio')) || 1;
+        }
         const quantity = parseFloat(tr.querySelector('.adj-qty')?.value || '0') || 0;
 
         if (sku && quantity > 0) {
@@ -485,6 +514,7 @@ function adjCollectItems() {
                 sku,
                 name,
                 unit,
+                unit_ratio: ratio > 0 ? ratio : 1,
                 quantity
             });
         }
@@ -557,7 +587,8 @@ function adjRenderSearchResults(rows) {
         const name = adjEsc(row.name || '');
         const unit = adjEsc(row.unit || '');
         const qty = adjEsc(row.qty || 0);
-        return `<button type="button" class="adj-pick-item w-full border-b border-slate-200 px-2 py-1 text-left last:border-b-0 hover:bg-gray-50" data-sku="${sku}" data-name="${name}" data-unit="${unit}">
+        const units = adjEsc(JSON.stringify(Array.isArray(row.units) ? row.units : []));
+        return `<button type="button" class="adj-pick-item w-full border-b border-slate-200 px-2 py-1 text-left last:border-b-0 hover:bg-gray-50" data-sku="${sku}" data-name="${name}" data-unit="${unit}" data-units="${units}">
                 <div class="text-sm font-medium text-gray-800">${name}</div>
                 <div class="text-xs text-gray-500">Mã hàng: ${sku} | ĐVT: ${unit || '-'} | Tồn: ${adjFmtNumber(qty)}</div>
             </button>`;
@@ -763,10 +794,17 @@ document.addEventListener('click', function(e) {
     const pickBtn = e.target.closest('.adj-pick-item');
     if (pickBtn) {
         e.preventDefault();
+        let units = [];
+        try {
+            units = JSON.parse(pickBtn.getAttribute('data-units') || '[]');
+        } catch (_) {
+            units = [];
+        }
         const rowData = {
             sku: pickBtn.getAttribute('data-sku') || '',
             name: pickBtn.getAttribute('data-name') || '',
             unit: pickBtn.getAttribute('data-unit') || '',
+            units: Array.isArray(units) ? units : [],
         };
 
         const existing = Array.from(document.querySelectorAll('.adj-sku')).find((input) => (input.value || '')

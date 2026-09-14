@@ -81,6 +81,21 @@ class TGS_POS_HTsoft_Invoice_Push
         return (bool) apply_filters('tgs_htsoft_transfer_push_enabled', $on, get_current_blog_id());
     }
 
+    /** Option BẬT đẩy XUẤT ĐIỀU CHỈNH về HTsoft — TÁCH RIÊNG khỏi công tắc đẩy hoá đơn bán. */
+    const OPT_ADJUSTMENT_PUSH_ENABLED = 'tgs_htsoft_adjustment_push_enabled';
+
+    /**
+     * Shop có được ĐẨY XUẤT ĐIỀU CHỈNH (vật tư → DIEUCHINH, hàng hóa → hóa đơn 0đ) về HTsoft không?
+     * Công tắc RIÊNG (option chuyển kho khác, đẩy bán khác). BẬT khi: option xuất điều chỉnh='1',
+     * HOẶC đang bật đẩy bán (tương thích). Có thể ép qua filter.
+     */
+    public static function adjustment_push_enabled(): bool
+    {
+        $on = (string) get_option(self::OPT_ADJUSTMENT_PUSH_ENABLED, '') === '1';
+        $on = $on || self::push_enabled();
+        return (bool) apply_filters('tgs_htsoft_adjustment_push_enabled', $on, get_current_blog_id());
+    }
+
     /** Kết quả NO-OP chuẩn khi site đang TẮT đẩy (ok=true để không chặn luồng bán). */
     private static function push_off_result(): array
     {
@@ -1108,6 +1123,210 @@ class TGS_POS_HTsoft_Invoice_Push
             error_log('[TGS POS] htsoft_transfer_approve loi: ' . $e->getMessage());
             return ['ok' => false, 'error' => 'Lỗi kết nối HTsoft khi duyệt.'];
         }
+    }
+
+    /**
+     * ĐẨY 1 phiếu XUẤT ĐIỀU CHỈNH của POS lên HTsoft. ROUTE theo loại mặt hàng:
+     *  - Vật tư/tài sản (MHTID=5|BIT1=1) → DIEUCHINH (createAdjustment, trừ tồn).
+     *  - Hàng hóa (sữa…)               → hóa đơn 0đ + lý do (createRetail, allow_no_receipt).
+     * NON-ATOMIC: phiếu local ĐÃ trừ tồn rồi; đây chỉ best-effort đẩy. Nhánh nào OK → lưu mã HTsoft;
+     * nhánh nào lỗi → giữ nguyên (mã BT) + ghi chú để kế toán đối chiếu sau. Gate công tắc RIÊNG.
+     * Trả ['ok'=>bool,'codes'=>['dc'=>..,'bhd'=>..],'errors'=>[..]] | null (tắt đẩy/thiếu CN).
+     */
+    public static function push_adjustment(int $ledger_id, string $reason_code = ''): ?array
+    {
+        if (!self::ready() || !self::adjustment_push_enabled()) {
+            return null;
+        }
+        $branch = self::branch_context();
+        if (trim((string) ($branch['srid'] ?? '')) === '' || trim((string) ($branch['kho_code'] ?? '')) === '') {
+            return ['ok' => false, 'error' => 'Site chưa gán chi nhánh/kho HTsoft.'];
+        }
+
+        global $wpdb;
+        $L = $wpdb->prefix . 'local_ledger';
+        $I = $wpdb->prefix . 'local_ledger_item';
+        $led = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$L} WHERE local_ledger_id=%d", $ledger_id), ARRAY_A);
+        if (!$led) {
+            return ['ok' => false, 'error' => 'Không thấy phiếu xuất điều chỉnh.'];
+        }
+        $items = $wpdb->get_results($wpdb->prepare(
+            "SELECT local_product_sku sku, quantity, local_ledger_item_unit_name unit,
+                    local_ledger_item_unit_ratio ratio, price
+               FROM {$I} WHERE local_ledger_id=%d AND (is_deleted=0 OR is_deleted IS NULL)",
+            $ledger_id
+        ), ARRAY_A);
+        if (!$items) {
+            return ['ok' => false, 'error' => 'Phiếu không có dòng hàng.'];
+        }
+
+        // Mã lý do (LYDO CODE của HTsoft) — truyền từ create; rỗng thì connector dùng lý do mặc định.
+        $reason = trim($reason_code);
+        $ngay = (string) ($led['created_at'] ?? '') ?: current_time('mysql');
+        $note = mb_substr((string) ($led['local_ledger_note'] ?? ''), 0, 600);
+
+        try {
+            $svc = self::htsoft_service();
+            if (!$svc) {
+                return ['ok' => false, 'error' => 'Không kết nối được HTsoft.'];
+            }
+            $skus = array_values(array_unique(array_map(static function ($i) { return (string) $i['sku']; }, $items)));
+            $cls = $svc->classifyItems($skus); // [sku => true(vật tư/tài sản)]
+
+            $vt = []; $hh = [];
+            foreach ($items as $it) {
+                $sku = (string) $it['sku'];
+                if ($sku === '' || (float) $it['quantity'] <= 0) { continue; }
+                $line = [
+                    'mhcode'    => $sku,
+                    'soluong'   => (float) $it['quantity'],
+                    'giaban'    => (float) $it['price'],
+                    'unit_name' => (string) $it['unit'],
+                    'qty_rate'  => (float) ($it['ratio'] ?: 1),
+                ];
+                if (!empty($cls[$sku])) { $vt[] = $line; } else { $hh[] = $line; }
+            }
+
+            $codes = []; $errs = [];
+            $base = ['branch' => $branch, 'ldx_code' => $reason, 'nvid' => $branch['nvid'], 'ngay_hd' => $ngay, 'ghi_chu' => $note];
+
+            // Vật tư/tài sản → DIEUCHINH
+            if ($vt) {
+                $r = $svc->createAdjustment(array_merge($base, ['lines' => $vt]), false);
+                if (!empty($r['ok'])) { $codes['dc'] = (string) $r['so_phieu']; }
+                else { $errs[] = 'Vật tư: ' . self::friendly_adjustment_error((string) ($r['error'] ?? 'lỗi')); }
+            }
+            // Hàng hóa → hóa đơn 0đ + lý do
+            if ($hh) {
+                $r = $svc->createRetail(array_merge($base, [
+                    'khach' => ['ma' => '', 'ten' => '', 'di_dong' => ''],
+                    'ca_ten' => 'Ca sáng', 'allow_no_receipt' => true, 'lines' => $hh,
+                ]), false, false);
+                if (!empty($r['ok'])) { $codes['bhd'] = (string) $r['so_phieu']; }
+                else { $errs[] = 'Hàng hóa: ' . self::friendly_adjustment_error((string) ($r['error'] ?? 'lỗi')); }
+            }
+
+            self::reconcile_adjustment($ledger_id, $codes, $errs);
+            return ['ok' => empty($errs), 'codes' => $codes, 'errors' => $errs];
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] push_adjustment loi: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Lỗi kết nối HTsoft khi đẩy xuất điều chỉnh.'];
+        }
+    }
+
+    /**
+     * DANH SÁCH LÝ DO XUẤT (LYDO LDTID='X') LIVE từ HTsoft cho dropdown xuất điều chỉnh. ĐỌC read-only
+     * (chỉ cần connector). Cache 1h (transient per-site). Trả [['code','label','id'], ...] hoặc [].
+     */
+    public static function export_reasons(): array
+    {
+        if (!self::ready()) {
+            return [];
+        }
+        $key = 'tgs_pos_export_reasons_' . get_current_blog_id();
+        $c = get_transient($key);
+        // CHỈ tin cache khi CÓ dữ liệu — không cache rỗng (1 lần lỗi tạm sẽ "khoá" dropdown về
+        // fallback suốt 1h). Rỗng/lỗi → thử lại lần sau.
+        if (is_array($c) && !empty($c)) {
+            return $c;
+        }
+        try {
+            $svc = self::htsoft_service();
+            $out = ($svc && method_exists($svc, 'exportReasons')) ? $svc->exportReasons() : [];
+            $out = is_array($out) ? $out : [];
+            if (!empty($out)) {
+                set_transient($key, $out, HOUR_IN_SECONDS);
+            }
+            return $out;
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] export_reasons loi: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * MÃ PHIẾU XUẤT ĐIỀU CHỈNH KẾ TIẾP từ HTsoft (sp_GetMaxCode2 FLAG=31) → 'DCCNTES60902'.
+     * Cho modal "màn thêm" preview đúng như HTsoft cấp. ĐỌC read-only nhưng CHỈ preview khi
+     * ĐANG BẬT ĐẨY (tắt đẩy thì phiếu không lên HTsoft → không mượn mã HTsoft, dùng mã local).
+     * Trả '' khi không sẵn sàng → caller tự fallback mã local.
+     */
+    public static function preview_adjustment_code(): string
+    {
+        if (!self::ready() || !self::adjustment_push_enabled()) {
+            return '';
+        }
+        $branch = self::branch_context();
+        if (trim((string) ($branch['code_prefix'] ?? '')) === '') {
+            return '';
+        }
+        try {
+            $svc = self::htsoft_service();
+            if (!$svc || !method_exists($svc, 'nextAdjustmentCode')) {
+                return '';
+            }
+            return trim((string) $svc->nextAdjustmentCode($branch)); // DC + chi nhánh + STT
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] preview_adjustment_code loi: ' . $e->getMessage());
+            return '';
+        }
+    }
+
+    /** Lưu mã HTsoft (DCCODE/BHDCODE) vào phiếu; lỗi nhánh nào → ghi chú để đối chiếu. Local KHÔNG rollback. */
+    private static function reconcile_adjustment(int $ledger_id, array $codes, array $errs): void
+    {
+        global $wpdb;
+        $L = $wpdb->prefix . 'local_ledger';
+        $codeStr = trim(implode('; ', array_filter(array_values($codes))));
+        $data = ['updated_at' => current_time('mysql')];
+        if ($codeStr !== '') {
+            $data['local_ledger_code_source'] = mb_substr($codeStr, 0, 100); // mã chứng từ HTsoft
+        }
+        if ($errs) {
+            $old = (string) $wpdb->get_var($wpdb->prepare("SELECT local_ledger_note FROM {$L} WHERE local_ledger_id=%d", $ledger_id));
+            $data['local_ledger_note'] = mb_substr($old . "\n[Chưa đẩy hết HTsoft: " . implode(' | ', $errs) . "]", 0, 5000);
+        }
+
+        // HTsoft là gốc: đẩy TRỌN VẸN (không lỗi) → mã hiển thị = mã HTsoft (DCCNTES60902), thay mã
+        // placeholder local ở CẢ sổ kho lẫn phiếu PO. Đẩy lỗi/một phần → giữ placeholder để phân biệt.
+        $primary = '';
+        if (isset($codes['dc']) && trim((string) $codes['dc']) !== '') {
+            $primary = trim((string) $codes['dc']);           // vật tư → DIEUCHINH (DCCODE)
+        } elseif (count($codes) === 1) {
+            $primary = trim((string) reset($codes));          // chỉ 1 nhánh → dùng luôn
+        }
+        $oldCode = '';
+        if ($primary !== '' && empty($errs)) {
+            $oldCode = (string) $wpdb->get_var($wpdb->prepare("SELECT local_ledger_code FROM {$L} WHERE local_ledger_id=%d", $ledger_id));
+            $data['local_ledger_code'] = $primary;
+        }
+
+        $wpdb->update($L, $data, ['local_ledger_id' => $ledger_id]);
+
+        // Đồng bộ mã HTsoft sang bảng phiếu PO (cột "Mã phiếu" ở danh sách xuất điều chỉnh).
+        if ($primary !== '' && $oldCode !== '' && $oldCode !== $primary) {
+            $po = $wpdb->base_prefix . 'global_po_adjustment';
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+            if ($wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $po)) === $po) {
+                $wpdb->update(
+                    $po,
+                    ['po_code' => mb_substr($primary, 0, 190), 'updated_at' => current_time('mysql')],
+                    ['po_code' => $oldCode]
+                );
+            }
+        }
+    }
+
+    /** Thông điệp lỗi đẩy xuất điều chỉnh SẠCH (không lộ SQL). */
+    private static function friendly_adjustment_error(string $err): string
+    {
+        if (mb_stripos($err, 'vật tư') !== false || mb_stripos($err, 'vat tu') !== false) {
+            return 'mặt hàng không phải vật tư/tài sản.';
+        }
+        if (mb_stripos($err, 'chưa có trong kho') !== false || strpos($err, 'N101') !== false || strpos($err, 'N103') !== false) {
+            return 'thiếu/hết tồn kho ở HTsoft.';
+        }
+        error_log('[TGS POS] adjustment push raw err: ' . $err);
+        return 'HTsoft từ chối, xem lại sau.';
     }
 
     /**
