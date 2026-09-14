@@ -1025,13 +1025,13 @@ class TGS_POS_HTsoft_Invoice_Push
     }
 
     /**
-     * GIÁ BÁN LẺ THẬT từ HTsoft cho bước CHỐT CUỐI ở POS (đối chiếu giá).
-     * Chỉ shop ĐANG BẬT ĐẨY (HTsoft là gốc). Trả [sku => [unit => price]] khi lấy được;
-     * NULL khi tắt đẩy / thiếu kho / LỖI → caller giữ giá local (fallback theo đúng yêu cầu).
+     * GIÁ BÁN LẺ THẬT từ HTsoft cho POS (đối chiếu giá). ĐỌC là read-only nên KHÔNG cần
+     * BẬT ĐẨY — chỉ cần có connector (report_read_enabled). Trả [sku => [unit => price]];
+     * NULL khi không có connector / thiếu kho / LỖI → caller giữ giá local (fallback).
      */
     public static function htsoft_prices(array $codes): ?array
     {
-        if (!self::ready() || !self::push_enabled()) {
+        if (!self::report_read_enabled()) {
             return null;
         }
         $codes = array_values(array_filter(array_map(static function ($c) {
@@ -1056,12 +1056,13 @@ class TGS_POS_HTsoft_Invoice_Push
     }
 
     /**
-     * TÊN + THUẾ THẬT từ HTsoft cho bước CHỐT CUỐI (đối chiếu tên/thuế → chuẩn hoá đơn).
-     * Trả [sku => ['name','tax','is_kct']] khi lấy được; NULL khi tắt đẩy / LỖI → giữ local.
+     * TÊN + THUẾ THẬT từ HTsoft cho POS (đối chiếu tên/thuế → chuẩn hoá đơn). ĐỌC read-only
+     * nên KHÔNG cần BẬT ĐẨY — chỉ cần connector (report_read_enabled).
+     * Trả [sku => ['name','tax','is_kct']]; NULL khi không có connector / LỖI → giữ local.
      */
     public static function htsoft_meta(array $codes): ?array
     {
-        if (!self::ready() || !self::push_enabled()) {
+        if (!self::report_read_enabled()) {
             return null;
         }
         $codes = array_values(array_filter(array_map(static function ($c) {
