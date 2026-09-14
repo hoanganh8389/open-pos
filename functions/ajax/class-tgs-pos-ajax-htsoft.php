@@ -18,6 +18,83 @@ class TGS_POS_Ajax_HTSoft
         add_action('wp_ajax_tgs_pos_htsoft_map_skus', [self::class, 'map_skus']);
         add_action('wp_ajax_tgs_pos_get_converter_configs', [self::class, 'get_converter_configs']);
         add_action('wp_ajax_tgs_pos_htsoft_catalog_warm', [self::class, 'htsoft_catalog_warm']);
+        add_action('wp_ajax_tgs_pos_htsoft_transfers_poll', [self::class, 'htsoft_transfers_poll']);
+        add_action('wp_ajax_tgs_pos_htsoft_transfer_approve', [self::class, 'htsoft_transfer_approve']);
+    }
+
+    /**
+     * DUYỆT 1 phiếu chuyển kho NHẬP về shop mình → GHI vào HTsoft (cộng tồn kho nhập).
+     * $_POST: pckid (guid phiếu). GHI chỉ khi shop BẬT đẩy + phiếu đúng SRNHAPID của CN.
+     * Không lộ chi tiết SQL khi lỗi (thông điệp đã được connector làm sạch).
+     */
+    public static function htsoft_transfer_approve()
+    {
+        check_ajax_referer('tgs_pos_nonce', 'nonce');
+        if (!is_user_logged_in() || !current_user_can('read')) {
+            wp_send_json_error(['message' => 'Không có quyền duyệt phiếu.']);
+        }
+        $pckid = isset($_POST['pckid']) ? sanitize_text_field(wp_unslash($_POST['pckid'])) : '';
+        if ($pckid === '') {
+            wp_send_json_error(['message' => 'Thiếu mã phiếu chuyển kho.']);
+        }
+
+        if (!class_exists('TGS_POS_HTsoft_Invoice_Push')
+            || !method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_transfer_approve')) {
+            wp_send_json_error(['message' => 'Chức năng duyệt phiếu chưa sẵn sàng.']);
+        }
+
+        $res = TGS_POS_HTsoft_Invoice_Push::htsoft_transfer_approve($pckid);
+        if ($res === null) {
+            // Tắt đẩy / thiếu connector / thiếu chi nhánh → không ghi HTsoft.
+            wp_send_json_error(['message' => 'Shop chưa bật đẩy HTsoft nên không duyệt được phiếu.']);
+        }
+        if (empty($res['ok'])) {
+            wp_send_json_error(['message' => (string) ($res['error'] ?? 'Duyệt phiếu không thành công.')]);
+        }
+        wp_send_json_success([
+            'pckcode' => (string) ($res['pckcode'] ?? ''),
+            'already' => !empty($res['already']),
+            'lines'   => (int) ($res['lines'] ?? 0),
+            'message' => !empty($res['already']) ? 'Phiếu đã được duyệt trước đó.' : 'Đã duyệt phiếu và cộng tồn kho.',
+        ]);
+    }
+
+    /**
+     * POLL phiếu chuyển kho nội bộ liên quan chi nhánh của shop (chỉ ĐỌC HTsoft).
+     * $_POST: since (mốc UPDATEDDATE lần trước, chuỗi 121), days (mặc định 7).
+     * Trả transfers + last (mốc mới = max UPDATEDDATE) để lần sau poll tiếp.
+     */
+    public static function htsoft_transfers_poll()
+    {
+        check_ajax_referer('tgs_pos_nonce', 'nonce');
+        if (!is_user_logged_in()) {
+            wp_send_json_error(['message' => 'Chưa đăng nhập.']);
+        }
+        $since = isset($_POST['since']) ? sanitize_text_field(wp_unslash($_POST['since'])) : '';
+        $days  = isset($_POST['days']) ? max(1, min(90, (int) $_POST['days'])) : 7;
+
+        if (!class_exists('TGS_POS_HTsoft_Invoice_Push')
+            || !method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_transfers_poll')) {
+            wp_send_json_success(['transfers' => [], 'source' => 'local', 'last' => $since, 'count' => 0]);
+        }
+
+        $rows = TGS_POS_HTsoft_Invoice_Push::htsoft_transfers_poll($since !== '' ? $since : null, $days);
+        if (!is_array($rows)) {
+            // tắt/thiếu connector/lỗi → không có gì mới, giữ mốc cũ
+            wp_send_json_success(['transfers' => [], 'source' => 'local', 'last' => $since, 'count' => 0]);
+        }
+
+        $last = $since;
+        foreach ($rows as $r) {
+            $u = (string) ($r['UPDATEDDATE'] ?? '');
+            if ($u !== '' && $u > $last) { $last = $u; }
+        }
+        wp_send_json_success([
+            'transfers' => $rows,
+            'source'    => 'htsoft',
+            'last'      => $last,      // BTsoft lưu lại, gửi làm `since` lần poll sau
+            'count'     => count($rows),
+        ]);
     }
 
     /**

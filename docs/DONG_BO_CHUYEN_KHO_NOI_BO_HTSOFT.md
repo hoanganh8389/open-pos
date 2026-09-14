@@ -1,0 +1,137 @@
+# Đồng bộ CHUYỂN KHO NỘI BỘ HTsoft ↔ BTsoft (thiết kế + triển khai)
+
+> Tài liệu cho đội dev + prompt sau. Mô tả cách gắn luồng chuyển kho nội bộ giữa các shop
+> (đang chạy trên BTsoft multisite) với HTsoft BizMan.NET, để kho + phiếu ở POS luôn chuẩn.
+> HTsoft là GỐC. Đọc kèm: `tgs_htsoft_stock_converter/docs/DONG_BO_HTSOFT.md`,
+> `tgs_pos/docs/GIA_VA_DON_VI_TINH.md`, memory `project_htsoft_internal_transfer`.
+
+Ngày: 14/09/2026. Trạng thái: THIẾT KẾ + đã có sẵn máy móc transfer + API HTsoft (poll/approve).
+
+---
+
+## 1. Nguyên lý & khác biệt HTsoft vs BTsoft
+
+- **HTsoft**: kế toán tạo phiếu chuyển kho (PHIEUCHUYENKHO) từ HTsoft → **trừ tồn kho XUẤT NGAY**,
+  kể cả phiếu CHƯA duyệt (APPROVED=0). Duyệt (ở đầu NHẬP) mới **cộng tồn kho NHẬP** (xem SP
+  `sp_ApprovePHIEUCTCHUYENKHO`/`sp_ApprovePHIEUCHUYENKHO`, memory `project_htsoft_internal_transfer`).
+- **BTsoft** chặt hơn: **phải DUYỆT mới xuất/nhập**. Nhưng vì chạy theo HTsoft (gốc), khi đồng bộ
+  phát hiện phiếu HTsoft, ta:
+  - **Đầu XUẤT** (shop = SRXUATID): auto TẠO + **auto DUYỆT cả cha + con** (vì HTsoft đã trừ tồn nguồn rồi → BTsoft nguồn phải khớp = đã xuất).
+  - **Đầu NHẬP** (shop = SRNHAPID): auto SINH phiếu **NHẬN nội bộ (cha) + phiếu NHẬP kho (con) ở trạng thái CHỜ DUYỆT** → shop đích **chỉ việc DUYỆT**; duyệt xong: (a) cộng tồn BTsoft đích, (b) **đẩy APPROVED về HTsoft** (`approveTransfer`) → HTsoft cộng tồn đích.
+- **Hàng đi đường**: phiếu nhận đích CHƯA duyệt = hàng đang trên đường → báo cáo tồn kho tự phản ánh (xem §5).
+
+---
+
+## 2. Mô hình dữ liệu BTsoft (đã có sẵn — khảo sát)
+
+Loại phiếu (`local_ledger.local_ledger_type`, hằng ở `includes/class-tgs-constants.php`):
+- **12 = TRANSFER_EXPORT** (BNB "Xuất hàng nội bộ") — phiếu CHA ở shop NGUỒN. `auto_ledger_type = SALE(2)` → sinh phiếu CON xuất kho (trừ tồn nguồn).
+- **13 = TRANSFER_IMPORT** (MNB "Nhận nội bộ") — phiếu CHA ở shop ĐÍCH. `auto_ledger_type = PURCHASE(1)` → sinh phiếu CON nhập kho (cộng tồn đích).
+- 2 = SALE, 1 = PURCHASE (phiếu con thực sự chuyển tồn). 14/15 = trả nội bộ (chung máy móc).
+
+Bảng (schema ở `tgs_shop_management/database/class-tgs-database.php`):
+- **`local_ledger`** (per-site): `local_ledger_item_id` **JSON** (danh sách id item — phải cập nhật khi sửa),
+  `local_ledger_parent_id` (cha↔con), `local_ledger_type`, `local_ledger_status`,
+  `local_ledger_approver_status` (0/NULL=chờ, 1=duyệt, 2=từ chối), `local_ledger_code`,
+  `local_ledger_code_source` (mã HTsoft/PCKCODE), `local_ledger_source`/`local_ledger_source_id`.
+- **`local_ledger_item`** (per-site): dòng hàng — `local_product_sku`, `quantity`, `price`, đơn vị/quy đổi, thuế/kct…
+- **`transfer_ledger`** (per-site, có Ở CẢ 2 BLOG): cầu nối cross-blog. Cột:
+  `source_blog_id`, `source_ledger_id`, `source_ledger_item_id`(JSON),
+  `destination_blog_id`, `destination_ledger_id`, `destination_ledger_item_id`(JSON),
+  `transfer_status`, `transfer_type`. POS **đọc trạng thái từ `local_ledger_approver_status`**, KHÔNG từ `transfer_status` (transfer_status vẫn ghi để wp-admin/plugin cũ dùng).
+
+Máy móc SẴN CÓ (tái sử dụng, KHÔNG viết lại):
+- `class-tgs-ajax-ticket-base.php`: `save_transfer_export_ticket()` (tạo BNB), **`create_transfer_ledger_records()`** (ghi transfer_ledger ở CẢ 2 blog qua `switch_to_blog`), `update_purchase_ticket()` (mẫu SỬA phiếu chờ duyệt: soft-delete item bỏ + update + tạo mới + **cập nhật lại JSON `local_ledger_item_id`** + tổng tiền cha/con).
+- `class-tgs-ajax-ticket.php`: `approve()` (1687), `handle_post_approve()` (2380, có nhánh `is_transfer_import` 2392), `datatable_transfer()`, `get_detail_transfer()`.
+- `class-tgs-ajax-transaction-create.php`: `quick_approve_transaction()` + `is_quick_approve_enabled()` (option `tgs_transaction_quick_approve_enabled`, mặc định true) — cơ chế AUTO DUYỆT.
+- POS: **`class-tgs-pos-internal-transfer-service.php`** (get_list/count theo transfer_ledger + approver_status; hằng LOT_PENDING=2 = đang trên đường), **`class-tgs-pos-stock-report-service.php`** (`in_transit()` §5).
+
+---
+
+## 3. API HTsoft đã có (làm ở phiên trước)
+
+- **Poll (đọc)**: `TGS_HTsoft_Client::transfersForShop($srid,$sinceUpdated,$days=7)` →
+  `TGS_POS_HTsoft_Invoice_Push::htsoft_transfers_poll()` → AJAX `tgs_pos_htsoft_transfers_poll`.
+  Trả phiếu PHIEUCHUYENKHO (header + lines) liên quan CN (SRXUATID/SRNHAPID) đổi trong N ngày, kèm
+  `last`=max UPDATEDDATE. CDC = poll cột UPDATEDDATE (KHÔNG trigger vì DB merge-replication).
+- **Duyệt (ghi)**: `approveTransfer($pckid,$expectSrnhap,'CNTT-001',$ldnid=null)` — cộng tồn kho nhập HTsoft +
+  APPROVED=1, dùng LDNID sẵn có của phiếu. Gate BẬT ĐẨY + khớp SRNHAPID. Đã TEST thật OK.
+
+Mapping chi nhánh: `TGS_POS_HTsoft_Sale_Code::branch()` (srid theo blog). blog1→HOTGS, blog3→CNTEST (test).
+
+---
+
+## 4. Luồng đồng bộ ĐÍCH (target)
+
+> **CHỐT 14/09 (đơn giản hoá):** MỖI SHOP TỰ MATERIALIZE phần của mình từ HTsoft — HTsoft là
+> bus đồng bộ, KHÔNG ghi cross-blog lúc sync. Shop nguồn tự tạo BNB+con (auto-duyệt); shop đích
+> tự tạo MNB+con (chờ duyệt) từ chính dữ liệu poll của nó. Kho tổng (không có blog BTsoft) vẫn OK vì
+> đích không phụ thuộc đầu xuất. `create_transfer_ledger_records()` cross-blog KHÔNG dùng cho sync
+> (chỉ ghi transfer_ledger 1 dòng ở CHÍNH shop để POS get_list hiển thị). Quyết định đã chốt:
+> (1) đầu nhận = **shop tự bấm duyệt** (mặc định); (2) kho tổng = **đích tự sinh từ poll**;
+> (3) mốc = **chỉ phiếu HTsoft NGAY ≥ ngày bật tính năng** (option, mặc định hôm nay).
+
+Chạy trong POS, poll 1 phút/lần cho shop hiện tại (đang có `htsoft_transfers_poll`).
+
+### 4.1 Với mỗi phiếu HTsoft mà shop là ĐẦU XUẤT (SRXUATID = srid shop)
+1. Tìm/khớp phiếu BNB local theo `local_ledger_code_source = PCKCODE`. Chưa có → **TẠO**:
+   - BNB (12) + phiếu con SALE (2), item theo lines HTsoft (map MHCODE→local_product_sku, SL, ĐVT, giá).
+   - **AUTO DUYỆT cả cha + con** (approver_status=1) vì HTsoft đã trừ tồn nguồn → BTsoft nguồn trừ theo.
+   - `create_transfer_ledger_records()` → transfer_ledger ở blog nguồn + blog đích (destination_blog_id = blog của SRNHAPID).
+   - Ở blog ĐÍCH: sinh MNB (13) + con PURCHASE (1) **CHỜ DUYỆT** (approver_status=0) → thành "hàng đi đường".
+2. Đã có nhưng HTsoft đổi (UPDATEDDATE mới, còn APPROVED=0 ở HTsoft): **SỬA** cả 2 đầu theo mẫu `update_purchase_ticket` (thêm/bớt/sửa item + cập nhật JSON `local_ledger_item_id` + transfer_ledger item JSON + tổng tiền).
+3. HTsoft đã APPROVED=1: đảm bảo đích cũng đã duyệt (hoặc để đích tự duyệt — xem 4.2).
+
+### 4.2 Với mỗi phiếu HTsoft mà shop là ĐẦU NHẬP (SRNHAPID = srid shop)
+1. Đảm bảo MNB (13) + con PURCHASE (1) tồn tại ở trạng thái CHỜ DUYỆT (nếu đầu xuất là shop khác trong hệ, nó đã sinh sang; nếu đầu xuất là kho HTsoft ngoài hệ BTsoft, POS tự sinh MNB từ dữ liệu poll).
+2. **Shop DUYỆT phiếu CHA (MNB)** trên POS → con PURCHASE cũng duyệt (approver_status=1):
+   - Cộng tồn BTsoft đích (máy móc `approve()`/`handle_post_approve` sẵn có).
+   - **Đẩy HTsoft**: gọi `htsoft_transfer_approve($pckid)` → HTsoft cộng tồn đích + APPROVED=1.
+   - Rời khỏi "hàng đi đường".
+3. (Tùy chọn user muốn) — có thể AUTO DUYỆT đầu nhập luôn thay vì để shop bấm; hiện user muốn shop bấm duyệt (để kiểm), NHƯNG nói "lẽ ra nên tự động". → làm CỜ cấu hình `auto_approve_incoming` (mặc định: shop tự duyệt).
+
+### 4.3 Kế toán SỬA/XÓA phiếu HTsoft khi đang chờ duyệt
+Poll thấy UPDATEDDATE đổi (APPROVED vẫn 0) → đồng bộ lại **cả 2 đầu BTsoft**: sửa item phiếu xuất (nguồn,
+đã auto-duyệt → cần cập nhật cả tồn nguồn) và phiếu nhận (đích, chờ duyệt). Cập nhật `local_ledger_item_id`
+JSON + phiếu con + transfer_ledger item JSON. Item: thêm mới / xóa (soft) / sửa SL — theo mẫu update_*_ticket.
+
+### 4.4 Realtime cảnh báo ở POS
+Poll 1'/lần. Khi phát hiện: có phiếu mới về / phiếu bị sửa / tồn kho đổi do duyệt → **modal toàn trang CẢNH BÁO**
+("Đã có phiếu chuyển kho mới về" / "Kho vừa thay đổi") — chỉ để BÁO, dữ liệu đã tự cập nhật nền. Không chặn thao tác.
+
+---
+
+## 5. Báo cáo "hàng đi đường" — TỰ ĐÚNG khi phiếu chuẩn
+
+`TGS_POS_Stock_Report_Service::in_transit($blog_id)` = tổng `ABS(quantity)` các phiếu CON **PURCHASE(1)**
+có **CHA = MNB(13)** mà **CẢ cha + con CHƯA duyệt** (approver_status 0/NULL), group theo local_product_sku.
+→ Chỉ cần luồng 4.2 tạo MNB+con chờ duyệt đúng, cột "hàng đi đường" tự có. Duyệt xong → rời transit, vào tồn thực.
+
+---
+
+## 6. Việc cần làm (staged)
+
+- **G0 (nhỏ, an toàn)**: BẬT LẠI menu POS "kho & phiếu" đang ẩn (list phiếu nhận + nút Duyệt). Duyệt phiếu CHA kéo theo con.
+- **G1**: Service đồng bộ POS: đọc `htsoft_transfers_poll` → với phiếu SRXUATID=shop: tạo+auto-duyệt BNB/con + cross-blog MNB/con chờ duyệt (tái dùng `save_transfer_export_ticket`/`create_transfer_ledger_records`/`quick_approve`). Idempotent theo `local_ledger_code_source=PCKCODE`.
+- **G2**: Đầu nhập: nút Duyệt MNB → duyệt con + `htsoft_transfer_approve` đẩy HTsoft. Xử lý phiếu đã APPROVED ở HTsoft.
+- **G3**: Đồng bộ SỬA (4.3) — cập nhật 2 đầu khi kế toán sửa phiếu chờ duyệt.
+- **G4**: Modal realtime cảnh báo (4.4).
+- **G5**: Rà báo cáo tồn kho (in_transit) khớp; test 2 shop mẫu (HOTGS blog1 ↔ CNTEST blog3), rồi nhân rộng.
+
+## 7. Thay đổi DB (nếu cần)
+Chỉ thêm cột/bảng qua migration ở `tgs_shop_management/database/class-tgs-database.php` (đọc
+`docs/huong-dan-thay-doi-database.md` trước). 650 site multisite → phân biệt bảng dùng chung (base_prefix)
+vs riêng (prefix). Dự kiến CHƯA cần bảng mới (transfer_ledger + local_ledger + code_source đủ để idempotent).
+Nếu cần map PCKCODE→ledger nhanh, đã có `local_ledger_code_source` (có index).
+
+## 8. Ràng buộc an toàn (bất biến)
+- HTsoft READ-ONLY trừ ghi được uỷ quyền (approveTransfer). KHÔNG sửa DB HTsoft khác.
+- Lỗi KHÔNG lộ chi tiết SQL. USERID = CNTT-001. Ghi HTsoft chỉ khi shop BẬT đẩy.
+- Idempotent: mọi bước tạo/sửa khớp theo PCKCODE; chạy lại poll không nhân đôi phiếu/tồn.
+- HTsoft trả rỗng ⇒ KHÔNG xoá/huỷ gì (an toàn như prune converter).
+
+## 9. Quyết định đã chốt (14/09/2026)
+1. **Đầu nhận = shop tự bấm duyệt** (mặc định). (Có thể thêm cờ auto-duyệt/shop sau nếu cần.)
+2. **Kho tổng**: đích TỰ SINH MNB chờ duyệt từ dữ liệu poll — không phụ thuộc đầu xuất là shop BTsoft.
+3. **Mốc**: chỉ đồng bộ phiếu HTsoft có `NGAY >= ngày bật tính năng` (option `tgs_pos_transfer_sync_since`,
+   mặc định = ngày cài). Bỏ qua toàn bộ phiếu Excel cũ nhập tay. Idempotent theo `local_ledger_code_source=PCKCODE`.

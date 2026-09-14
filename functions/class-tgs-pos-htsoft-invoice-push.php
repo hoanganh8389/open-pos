@@ -1056,6 +1056,55 @@ class TGS_POS_HTsoft_Invoice_Push
     }
 
     /**
+     * CHUYỂN KHO NỘI BỘ — POLL phiếu liên quan chi nhánh của shop (chỉ ĐỌC).
+     * Kéo phiếu có UPDATEDDATE > $since (mốc lần trước) trong $days ngày. NULL khi
+     * thiếu connector/CN. Caller (BTsoft) lưu mốc = max(UPDATEDDATE) cho lần sau.
+     *
+     * @return array|null [ [header + 'lines'=>[...] ], ... ]
+     */
+    public static function htsoft_transfers_poll(?string $since, int $days = 7): ?array
+    {
+        if (!self::report_read_enabled()) {
+            return null;
+        }
+        $branch = self::branch_context();
+        $srid = trim((string) ($branch['srid'] ?? ''));
+        if ($srid === '') {
+            return null; // site chưa gán chi nhánh
+        }
+        try {
+            $client = new TGS_HTsoft_Client(TGS_HTsoft_Config::db());
+            return $client->transfersForShop($srid, $since, max(1, (int) $days));
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] htsoft_transfers_poll loi: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * DUYỆT 1 phiếu chuyển kho NHẬP về shop mình → GHI vào HTsoft (cộng tồn). Gate BẬT ĐẨY
+     * (ghi HTsoft) + phải là phiếu SRNHAPID = CN của shop. NULL khi tắt đẩy/thiếu connector/CN.
+     */
+    public static function htsoft_transfer_approve(string $pckid, ?string $ldnid = null): ?array
+    {
+        if (!self::ready() || !self::push_enabled()) {
+            return null; // ghi HTsoft chỉ khi shop BẬT đẩy
+        }
+        $branch = self::branch_context();
+        $srid = trim((string) ($branch['srid'] ?? ''));
+        if ($srid === '') {
+            return null;
+        }
+        try {
+            $client = new TGS_HTsoft_Client(TGS_HTsoft_Config::db());
+            return $client->approveTransfer(trim($pckid), $srid, 'CNTT-001', $ldnid);
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] htsoft_transfer_approve loi: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Lỗi kết nối HTsoft khi duyệt.'];
+        }
+    }
+
+    /**
      * TÊN + THUẾ THẬT từ HTsoft cho POS (đối chiếu tên/thuế → chuẩn hoá đơn). ĐỌC read-only
      * nên KHÔNG cần BẬT ĐẨY — chỉ cần connector (report_read_enabled).
      * Trả [sku => ['name','tax','is_kct']]; NULL khi không có connector / LỖI → giữ local.
