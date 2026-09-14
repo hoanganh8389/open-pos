@@ -22,6 +22,22 @@ class TGS_POS_Ajax_Internal_Transfer
         add_action('wp_ajax_tgs_pos_internal_transfer_save_notes', [__CLASS__, 'save_notes']);
         // Đồng bộ phiếu chuyển kho từ HTsoft (materialize per-shop). dry=1 → chỉ xem trước.
         add_action('wp_ajax_tgs_pos_internal_transfer_sync', [__CLASS__, 'sync_from_htsoft']);
+        // Poll NỀN toàn POS (mọi trang, kể cả bán hàng): tự đồng bộ (throttle 60s) → báo phiếu mới.
+        add_action('wp_ajax_tgs_pos_transfer_check', [__CLASS__, 'transfer_check']);
+    }
+
+    /**
+     * Poll nền: chạy auto-sync (đã throttle 60s) rồi trả số phiếu vừa tạo/sửa để
+     * client hiện modal cảnh báo — dùng trên MỌI trang POS, không chỉ màn "Phiếu nội bộ".
+     */
+    public static function transfer_check()
+    {
+        self::guard();
+        $auto = class_exists('TGS_POS_Transfer_Sync') ? TGS_POS_Transfer_Sync::maybe_auto_sync() : null;
+        wp_send_json_success([
+            'created' => is_array($auto) ? (int) ($auto['created'] ?? 0) : 0,
+            'updated' => is_array($auto) ? (int) ($auto['updated'] ?? 0) : 0,
+        ]);
     }
 
     /**

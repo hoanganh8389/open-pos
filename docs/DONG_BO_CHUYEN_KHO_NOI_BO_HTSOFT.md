@@ -130,6 +130,10 @@ có **CHA = MNB(13)** mà **CẢ cha + con CHƯA duyệt** (approver_status 0/NU
 - **G4** ✅ (auto-trigger + modal). Mở màn "Phiếu nội bộ" TỰ chạy `maybe_auto_sync()` (throttle 60s/transient,
   KHÔNG cần bấm tay trước) → tạo/cập nhật phiếu → trả `auto_sync={created,updated}` → client hiện **MODAL TOÀN TRANG**
   (`#pit-sync-modal`, `.pit-modal.is-open` fixed inset:0) "Có phiếu chuyển kho mới … đã tự cập nhật, xem tab Chờ duyệt".
+  **Thông báo NỀN toàn POS** (kể cả màn bán hàng): `assets/js/pos-transfer-notify.js` (enqueue global trong
+  front_style_script `is_page($pos_pages)`) poll `tgs_pos_transfer_check` mỗi 60s (lần đầu +5s) → gọi
+  `maybe_auto_sync()` (throttle 60s → nhiều tab chỉ 1 tab nhận số phiếu, không nhân đôi) → nếu created+updated>0
+  thì tự chèn MODAL TOÀN TRANG (`#tgs-ttn`) cảnh báo. Nhân viên đang bán vẫn biết có hàng chuyển kho về.
   Nút "Đồng bộ HTsoft" (#pit-sync) chỉ là DỰ PHÒNG (bấm tay: preview dry → xác nhận → thật). Cutoff nới:
   `cutoff_date()` mặc định RỖNG → dựa cửa sổ poll 7 ngày (loại phiếu Excel cũ hàng tháng), admin đặt option/filter
   `tgs_pos_transfer_sync_since` nếu muốn chặt hơn.

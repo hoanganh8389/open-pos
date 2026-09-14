@@ -535,6 +535,16 @@ if (!class_exists('Tmdpos_Init')) {
                         display: none !important;
                     }
                 ');
+
+                // Thông báo NỀN phiếu chuyển kho: chạy trên MỌI trang POS (kể cả bán hàng).
+                $ttn = TMDPOS_PLUGIN_PATH . 'assets/js/pos-transfer-notify.js';
+                if (file_exists($ttn)) {
+                    wp_enqueue_script('tmdpos-transfer-notify', TMDPOS_PLUGIN_URL . 'assets/js/pos-transfer-notify.js', array(), (string) filemtime($ttn), true);
+                    wp_localize_script('tmdpos-transfer-notify', 'TgsPosTransferNotify', array(
+                        'ajaxUrl' => admin_url('admin-ajax.php'),
+                        'nonce'   => wp_create_nonce('tmd_pos_nonce'),
+                    ));
+                }
             }
 
             // Enqueue assets cho Stock Max Existing page
