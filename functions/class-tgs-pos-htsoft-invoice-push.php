@@ -1121,22 +1121,6 @@ class TGS_POS_HTsoft_Invoice_Push
         }
     }
 
-    /** Đọc Sổ chăm sóc khách hàng chuẩn HTsoft cho đúng kho của site. */
-    public static function htsoft_customer_care(string $from, string $to): ?array
-    {
-        if (!self::ready() || !self::push_enabled()) return null;
-        $branch = self::branch_context();
-        $kho = trim((string) ($branch['kho_code'] ?? ''));
-        if ($kho === '') return null;
-        try {
-            $svc = self::htsoft_service();
-            return $svc ? $svc->customerCareByKho($kho, $from, $to) : null;
-        } catch (\Throwable $e) {
-            error_log('[TGS POS] htsoft_customer_care loi (kho ' . $kho . '): ' . $e->getMessage());
-            return null;
-        }
-    }
-
     /** Đọc dataset bán hàng chuẩn HTsoft cho đúng kho của site. */
     public static function htsoft_sales_report(string $from, string $to, string $kind = 'sale'): ?array
     {
