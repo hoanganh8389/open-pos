@@ -16,37 +16,12 @@ final class TGS_POS_BCTK_Sales_Service
      */
     public static function ledger($from, $to, $search = '')
     {
-        [$from, $to] = self::dates($from, $to);
-        $local = static function () use ($from, $to, $search) {
-            return self::ledger_local($from, $to, $search);
-        };
-        if (!class_exists('TGS_Data_Source')) {
-            return $local();
-        }
-
-        return TGS_Data_Source::run(
-            'stock_ledger',
-            static function () use ($from, $to, $search) {
-                if (!class_exists('TGS_POS_HTsoft_Invoice_Push')) {
-                    throw new \RuntimeException('HTsoft connector chua san sang.');
-                }
-                $rows = TGS_POS_HTsoft_Invoice_Push::htsoft_stock_ledger($from, $to);
-                if ($rows === null) {
-                    throw new \RuntimeException('Khong doc duoc so kho HTsoft.');
-                }
-                return self::ledger_from_htsoft($rows, $search);
-            },
-            $local
-        );
-    }
-
-    private static function ledger_local($from, $to, $search = '')
-    {
         global $wpdb;
 
         $tables = self::tables();
         if (!$tables) return [];
 
+        [$from, $to] = self::dates($from, $to);
         $date_from = $from . ' 00:00:00';
         $date_to = $to . ' 23:59:59';
         $item_import = 1;
@@ -148,71 +123,7 @@ final class TGS_POS_BCTK_Sales_Service
         return self::filter($out, $search, ['sku', 'ten', 'dvt']);
     }
 
-    private static function ledger_from_htsoft(array $rows, $search = '')
-    {
-        $skus = array_values(array_unique(array_filter(array_map(static function ($row) {
-            return trim((string) ($row['MHCODE'] ?? ''));
-        }, $rows), 'strlen')));
-        $products = self::product_info($skus);
-        $out = [];
-        foreach ($rows as $row) {
-            $sku = trim((string) ($row['MHCODE'] ?? ''));
-            if ($sku === '') continue;
-            $product = $products[$sku] ?? [];
-            $opening = (float) ($row['SLTONDAU'] ?? 0);
-            $import = (float) ($row['SLMUA'] ?? 0);
-            $returnImport = (float) ($row['SLMUATRALAI'] ?? 0);
-            $internalImport = (float) ($row['SLNHAPNOIBO'] ?? 0);
-            $internalExport = (float) ($row['SLXUATNOIBO'] ?? 0);
-            $sale = (float) ($row['SLBAN'] ?? 0);
-            $returnExport = (float) ($row['SLBANTRALAI'] ?? 0);
-            $closing = (float) ($row['SLTONCUOI'] ?? 0);
-            $knownClosing = $opening + $import + $returnImport + $internalImport
-                - $internalExport - $sale - $returnExport;
-            $out[] = [
-                'sku' => $sku,
-                'ten' => trim((string) ($row['MHTEN'] ?? '')) ?: (string) ($product['name'] ?? ''),
-                'ton_dau' => $opening,
-                'nhap' => $import,
-                'nhap_lai' => $returnImport,
-                'nhap_nb' => $internalImport,
-                'xuat_nb' => $internalExport,
-                'xuat_ban' => $sale,
-                'xuat_tra' => $returnExport,
-                'xuat_dc' => 0.0,
-                'dc_signed' => 0.0,
-                'khac' => $closing - $knownClosing,
-                'ton_cuoi' => $closing,
-                'dvt' => (string) ($product['unit'] ?? ''),
-            ];
-        }
-        usort($out, static function ($left, $right) {
-            return $right['ton_cuoi'] <=> $left['ton_cuoi'];
-        });
-        return self::filter($out, $search, ['sku', 'ten', 'dvt']);
-    }
-
     public static function cskh($from, $to, $search = '')
-    {
-        [$from, $to] = self::dates($from, $to);
-        $local = static function () use ($from, $to, $search) {
-            return self::cskh_local($from, $to, $search);
-        };
-        if (!class_exists('TGS_Data_Source')) return $local();
-        return TGS_Data_Source::run(
-            'customer_care_ledger',
-            static function () use ($from, $to, $search) {
-                $rows = class_exists('TGS_POS_HTsoft_Invoice_Push')
-                    ? TGS_POS_HTsoft_Invoice_Push::htsoft_customer_care($from, $to)
-                    : null;
-                if ($rows === null) throw new \RuntimeException('Khong doc duoc so CSKH HTsoft.');
-                return self::cskh_from_htsoft($rows, $search);
-            },
-            $local
-        );
-    }
-
-    private static function cskh_local($from, $to, $search = '')
     {
         global $wpdb;
         $tables = self::tables();
@@ -227,6 +138,7 @@ final class TGS_POS_BCTK_Sales_Service
                        pe.local_ledger_person_baby_birthdate AS kh_ns"
             : "'' AS kh_ma, '' AS kh_ten, '' AS kh_dt, '' AS kh_dchi, '' AS kh_ns";
 
+        [$from, $to] = self::dates($from, $to);
         $sql = "SELECT p.local_ledger_id AS sale_ledger_id, p.local_ledger_code AS pbh,
                        p.created_at AS ngay, li.local_product_sku AS sku,
                        li.quantity AS qty, COALESCE(p.local_ledger_note, '') AS ghi_chu,
@@ -263,64 +175,12 @@ final class TGS_POS_BCTK_Sales_Service
         return self::filter($out, $search, ['pbh', 'sku', 'ten', 'kh_ma', 'kh_ten', 'kh_dt']);
     }
 
-    private static function cskh_from_htsoft(array $rows, $search = '')
-    {
-        $skus = array_values(array_unique(array_filter(array_map(static function ($row) {
-            return trim((string) ($row['MHCODE'] ?? ''));
-        }, $rows), 'strlen')));
-        $products = self::product_info($skus);
-        $units = self::base_units($skus);
-        $out = [];
-        foreach ($rows as $row) {
-            $sku = trim((string) ($row['MHCODE'] ?? ''));
-            $product = $products[$sku] ?? [];
-            $mobile = trim((string) ($row['DIDONG'] ?? ''));
-            $phone = trim((string) ($row['DIENTHOAI'] ?? ''));
-            $out[] = [
-                'sale_ledger_id' => 0,
-                'pbh' => trim((string) ($row['BHDCODE'] ?? '')),
-                'ngay' => (string) ($row['NGAYHD'] ?? ''),
-                'sku' => $sku,
-                'ten' => trim((string) ($row['MHTEN'] ?? '')) ?: (string) ($product['name'] ?? ''),
-                'qty' => (float) ($row['SOLUONG'] ?? 0),
-                'dvt' => (string) ($units[$sku] ?? ($product['unit'] ?? '')),
-                'kh_ma' => trim((string) ($row['KHCODE'] ?? '')),
-                'kh_ten' => trim((string) ($row['KHTEN'] ?? '')),
-                'kh_dt' => $mobile !== '' ? $mobile : $phone,
-                'kh_dchi' => trim((string) ($row['DIACHI'] ?? '')),
-                'kh_ns' => (string) ($row['NGAYSINH'] ?? ''),
-                'ghi_chu' => self::note((string) ($row['DIENGIAI'] ?? '')),
-            ];
-        }
-        return self::filter($out, $search, ['pbh', 'sku', 'ten', 'kh_ma', 'kh_ten', 'kh_dt']);
-    }
-
     public static function sales_summary($from, $to, $kind = 'sale', $search = '')
-    {
-        [$from, $to] = self::dates($from, $to);
-        $kind = in_array($kind, ['sale', 'return', 'all'], true) ? $kind : 'sale';
-        $local = static function () use ($from, $to, $kind, $search) {
-            return self::sales_summary_local($from, $to, $kind, $search);
-        };
-        if (!class_exists('TGS_Data_Source')) return $local();
-        return TGS_Data_Source::run(
-            'sales_summary',
-            static function () use ($from, $to, $kind, $search) {
-                $rows = class_exists('TGS_POS_HTsoft_Invoice_Push')
-                    ? TGS_POS_HTsoft_Invoice_Push::htsoft_sales_report($from, $to, $kind)
-                    : null;
-                if ($rows === null) throw new \RuntimeException('Khong doc duoc tong hop ban hang HTsoft.');
-                return self::sales_summary_from_htsoft($rows, $search);
-            },
-            $local
-        );
-    }
-
-    private static function sales_summary_local($from, $to, $kind = 'sale', $search = '')
     {
         global $wpdb;
         $tables = self::tables();
         if (!$tables) return [];
+        [$from, $to] = self::dates($from, $to);
         $kind = in_array($kind, ['sale', 'return', 'all'], true) ? $kind : 'sale';
         $type = $kind === 'return' ? '11' : ($kind === 'all' ? '10,11' : '10');
         $person_join = $tables['person'] ? "LEFT JOIN {$tables['person']} pe ON pe.local_ledger_person_id = d.local_ledger_person_id" : '';
@@ -398,30 +258,10 @@ final class TGS_POS_BCTK_Sales_Service
 
     public static function sales($from, $to, $kind = 'sale', $search = '')
     {
-        [$from, $to] = self::dates($from, $to);
-        $kind = in_array($kind, ['sale', 'return', 'all'], true) ? $kind : 'sale';
-        $local = static function () use ($from, $to, $kind, $search) {
-            return self::sales_local($from, $to, $kind, $search);
-        };
-        if (!class_exists('TGS_Data_Source')) return $local();
-        return TGS_Data_Source::run(
-            'sales_report',
-            static function () use ($from, $to, $kind, $search) {
-                $rows = class_exists('TGS_POS_HTsoft_Invoice_Push')
-                    ? TGS_POS_HTsoft_Invoice_Push::htsoft_sales_report($from, $to, $kind)
-                    : null;
-                if ($rows === null) throw new \RuntimeException('Khong doc duoc bao cao ban hang HTsoft.');
-                return self::sales_from_htsoft($rows, $search);
-            },
-            $local
-        );
-    }
-
-    private static function sales_local($from, $to, $kind = 'sale', $search = '')
-    {
         global $wpdb;
         $tables = self::tables();
         if (!$tables) return [];
+        [$from, $to] = self::dates($from, $to);
         $kind = in_array($kind, ['sale', 'return', 'all'], true) ? $kind : 'sale';
         $type = $kind === 'return' ? '3' : ($kind === 'all' ? '2,3' : '2');
         $person_join = $tables['person'] ? "LEFT JOIN {$tables['person']} pe ON pe.local_ledger_person_id = p.local_ledger_person_id" : '';
@@ -530,80 +370,6 @@ final class TGS_POS_BCTK_Sales_Service
             ];
         }
         return self::filter($out, $search, ['sku', 'ten', 'nhom', 'pbh', 'ly_do', 'nv_ten', 'kh_ten', 'kh_dt', 'httt', 'so_lo']);
-    }
-
-    private static function sales_from_htsoft(array $rows, $search = '')
-    {
-        $out = [];
-        foreach ($rows as $row) {
-            $return = !empty($row['ISTRALAI']);
-            $qty = (float) ($row['SOLUONG'] ?? 0);
-            $total = round((float) ($row['THANHTIEN'] ?? 0));
-            $tax = round((float) ($row['THUE'] ?? 0));
-            $out[] = [
-                'sale_ledger_id' => 0,
-                'sku' => trim((string) ($row['MHCODE'] ?? '')),
-                'ten' => trim((string) ($row['MHTEN'] ?? '')),
-                'nhom' => trim((string) ($row['PATH'] ?? '')),
-                'ngay' => (string) ($row['NGAYHD'] ?? ''),
-                'pbh' => trim((string) ($row['BHDCODE'] ?? '')),
-                'ly_do' => trim((string) ($row['CODE'] ?? '')),
-                'tra_lai' => $return,
-                'qty' => $qty,
-                'gia' => round((float) ($row['DONGIA'] ?? 0)),
-                'gia_dvt' => round((float) ($row['DONGIA'] ?? 0)),
-                'ck' => round((float) ($row['CHIETKHAU'] ?? 0)),
-                'tien' => $total,
-                'doanh_thu' => $return ? -$total : $total,
-                'thue' => $tax,
-                'truoc_thue' => round((float) ($row['THANHTIENTRUOCTHUE'] ?? ($total - $tax))),
-                'gia_von' => round((float) ($row['GIAVON'] ?? 0)),
-                'nv_ten' => trim((string) ($row['NVTEN'] ?? '')),
-                'nv_ma' => trim((string) ($row['USERID'] ?? '')),
-                'kh_ten' => trim((string) ($row['KHTEN'] ?? '')),
-                'kh_ma' => trim((string) ($row['KHCODE'] ?? '')),
-                'kh_dt' => '',
-                'ghi_chu' => self::note($row['GHICHU'] ?? ''),
-                'dvt' => trim((string) ($row['DVT'] ?? '')),
-                'sl_dvmr' => $qty,
-                'httt' => trim((string) ($row['HTTTTEN'] ?? '')),
-                'so_lo' => '', 'exp' => '',
-                'kenh' => trim((string) ($row['SRTEN'] ?? '')),
-            ];
-        }
-        return self::filter($out, $search, ['sku', 'ten', 'nhom', 'pbh', 'ly_do', 'nv_ten', 'kh_ten', 'httt']);
-    }
-
-    private static function sales_summary_from_htsoft(array $rows, $search = '')
-    {
-        $grouped = [];
-        foreach ($rows as $row) {
-            $return = !empty($row['ISTRALAI']);
-            $code = trim((string) ($row['BHDCODE'] ?? ''));
-            if ($code === '') continue;
-            $key = ($return ? 'return:' : 'sale:') . $code;
-            if (!isset($grouped[$key])) {
-                $total = round((float) ($row['HEADER_TOTAL'] ?? 0));
-                $paid = round((float) ($row['HEADER_PAID'] ?? 0) + (float) ($row['HEADER_OFFSET'] ?? 0));
-                $grouped[$key] = [
-                    'sale_ledger_id' => 0,
-                    'pbh' => $code, 'ngay' => (string) ($row['NGAYHD'] ?? ''),
-                    'ly_do' => trim((string) ($row['CODE'] ?? '')), 'tra_lai' => $return,
-                    'kh_ma' => trim((string) ($row['KHCODE'] ?? '')),
-                    'kh_ten' => trim((string) ($row['KHTEN'] ?? '')), 'kh_dt' => '',
-                    'nv_ten' => trim((string) ($row['NVTEN'] ?? '')),
-                    'nv_ma' => trim((string) ($row['USERID'] ?? '')),
-                    'httt' => trim((string) ($row['HTTTTEN'] ?? '')),
-                    'tong' => $total, 'doanh_thu' => $return ? -$total : $total,
-                    'da_tra' => $paid, 'con_no' => $total - $paid,
-                    'ghi_chu' => self::note($row['GHICHU'] ?? ''),
-                    'kenh' => trim((string) ($row['SRTEN'] ?? '')),
-                ];
-            }
-        }
-        $out = array_values($grouped);
-        usort($out, static function ($left, $right) { return strcmp($right['ngay'], $left['ngay']); });
-        return self::filter($out, $search, ['pbh', 'ly_do', 'kh_ma', 'kh_ten', 'nv_ten', 'nv_ma', 'httt']);
     }
 
     private static function tables()
