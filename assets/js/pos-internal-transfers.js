@@ -867,13 +867,17 @@
                         }
                         var s = data.summary || {};
                         var willCreate = s.created || 0;
-                        if (!willCreate) {
+                        var willUpdate = s.updated || 0;
+                        if (!willCreate && !willUpdate) {
                             toast('Không có phiếu chuyển kho mới cần đồng bộ.', 'ok');
                             return null;
                         }
+                        var parts = [];
+                        if (willCreate) parts.push('tạo ' + willCreate + ' phiếu');
+                        if (willUpdate) parts.push('cập nhật ' + willUpdate + ' phiếu (kế toán vừa sửa)');
                         return ask({
                             title: 'Đồng bộ phiếu chuyển kho từ HTsoft',
-                            message: 'Sẽ tạo ' + willCreate + ' phiếu (đầu xuất tự duyệt, đầu nhận chờ duyệt)'
+                            message: 'Sẽ ' + parts.join(' + ') + ' (đầu xuất tự duyệt, đầu nhận chờ duyệt)'
                                 + (s.skipped_old ? ', bỏ qua ' + s.skipped_old + ' phiếu cũ' : '') + '. Đồng bộ thật?',
                             confirmLabel: 'Đồng bộ'
                         }).then(function (answer) {
@@ -881,7 +885,7 @@
                             syncBtn.textContent = 'Đang đồng bộ…';
                             return post('tgs_pos_internal_transfer_sync', { dry: 0 }).then(function (d2) {
                                 var s2 = (d2 && d2.summary) || {};
-                                toast('Đã đồng bộ: tạo ' + (s2.created || 0) + ' phiếu, đã có ' + (s2.exists || 0) + '.', 'ok');
+                                toast('Đã đồng bộ: tạo ' + (s2.created || 0) + ', cập nhật ' + (s2.updated || 0) + ' phiếu.', 'ok');
                                 load(true);
                             });
                         });

@@ -80,7 +80,8 @@ class TGS_POS_Transfer_Sync
         set_transient($key, 1, self::AUTO_THROTTLE_SEC);
         try {
             $r = self::sync_current_shop(false);
-            return is_array($r) ? (int) ($r['summary']['created'] ?? 0) : 0;
+            $s = is_array($r) ? ($r['summary'] ?? []) : [];
+            return (int) ($s['created'] ?? 0) + (int) ($s['updated'] ?? 0);
         } catch (\Throwable $e) {
             error_log('[TGS POS] auto transfer sync loi: ' . $e->getMessage());
             return 0;
@@ -171,7 +172,14 @@ class TGS_POS_Transfer_Sync
 
         $cutoff  = self::cutoff_date();
         $results = [];
-        $created = 0; $exists = 0; $skipped = 0;
+        $created = 0; $exists = 0; $skipped = 0; $updated = 0;
+
+        $tally = static function ($r) use (&$created, &$exists, &$updated) {
+            $a = $r['action'] ?? '';
+            if ($a === 'created' || $a === 'would_create')      { $created++; }
+            elseif ($a === 'updated' || $a === 'would_update')  { $updated++; }
+            elseif ($a === 'exists')                            { $exists++; }
+        };
 
         foreach ($rows as $row) {
             $pckcode = trim((string) ($row['PCKCODE'] ?? ''));
@@ -182,18 +190,8 @@ class TGS_POS_Transfer_Sync
             $is_dest = strcasecmp(trim((string) ($row['SRNHAPID'] ?? '')), $srid) === 0;
             $is_src  = strcasecmp(trim((string) ($row['SRXUATID'] ?? '')), $srid) === 0;
 
-            if ($is_dest) {
-                $r = self::materialize_side($row, 'in', $dry);
-                $results[] = $r;
-                if (($r['action'] ?? '') === 'created' || ($r['action'] ?? '') === 'would_create') { $created++; }
-                elseif (($r['action'] ?? '') === 'exists') { $exists++; }
-            }
-            if ($is_src) {
-                $r = self::materialize_side($row, 'out', $dry);
-                $results[] = $r;
-                if (($r['action'] ?? '') === 'created' || ($r['action'] ?? '') === 'would_create') { $created++; }
-                elseif (($r['action'] ?? '') === 'exists') { $exists++; }
-            }
+            if ($is_dest) { $r = self::materialize_side($row, 'in', $dry);  $results[] = $r; $tally($r); }
+            if ($is_src)  { $r = self::materialize_side($row, 'out', $dry); $results[] = $r; $tally($r); }
         }
 
         return [
@@ -202,7 +200,7 @@ class TGS_POS_Transfer_Sync
             'dry'     => (bool) $dry,
             'cutoff'  => $cutoff,
             'results' => $results,
-            'summary' => ['polled' => count($rows), 'created' => $created, 'exists' => $exists, 'skipped_old' => $skipped],
+            'summary' => ['polled' => count($rows), 'created' => $created, 'updated' => $updated, 'exists' => $exists, 'skipped_old' => $skipped],
         ];
     }
 
@@ -272,6 +270,78 @@ class TGS_POS_Transfer_Sync
         }
 
         return self::insert_transfer($phieu, $direction, $items, $total, $type, $approved);
+    }
+
+    /**
+     * G3 — đồng bộ lại DÒNG HÀNG của phiếu đã tồn tại theo HTsoft (kế toán sửa khi chờ duyệt).
+     * So theo SKU: thêm dòng mới, XOÁ (soft) dòng bị bỏ, SỬA SL/giá nếu lệch. Cập nhật JSON + tổng.
+     * $dry=true → chỉ ĐẾM số thay đổi, không ghi. Trả về số dòng thay đổi.
+     */
+    private static function reconcile_items(array $phieu, $parent_id, $direction, $dry)
+    {
+        global $wpdb;
+        $L = $wpdb->prefix . 'local_ledger';
+        $I = $wpdb->prefix . 'local_ledger_item';
+        $child_type = ($direction === 'in') ? self::type_purchase() : self::type_sale();
+
+        $child_id = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_id FROM {$L} WHERE local_ledger_parent_id=%d AND local_ledger_type=%d
+               AND (is_deleted=0 OR is_deleted IS NULL) ORDER BY local_ledger_id DESC LIMIT 1",
+            $parent_id, $child_type));
+        if ($child_id <= 0) {
+            return 0;
+        }
+
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT local_ledger_item_id, local_product_sku, quantity, price FROM {$I}
+              WHERE local_ledger_id=%d AND (is_deleted=0 OR is_deleted IS NULL)", $child_id), ARRAY_A);
+        $existing = [];
+        foreach ($rows as $r) { $existing[(string) $r['local_product_sku']] = $r; }
+
+        $lines = is_array($phieu['lines'] ?? null) ? $phieu['lines'] : [];
+        $desired = [];
+        foreach (self::build_items($lines, $child_type) as $it) { $desired[(string) $it['local_product_sku']] = $it; }
+
+        $changed = 0; $now = current_time('mysql');
+        foreach ($desired as $sku => $it) {
+            if (isset($existing[$sku])) {
+                $ex = $existing[$sku];
+                if (abs((float) $ex['quantity'] - (float) $it['quantity']) > 0.0001
+                    || abs((float) $ex['price'] - (float) $it['price']) > 0.0001) {
+                    $changed++;
+                    if (!$dry) {
+                        $wpdb->update($I, [
+                            'quantity' => $it['quantity'], 'price' => $it['price'],
+                            'local_ledger_item_unit_quantity' => $it['quantity'], 'updated_at' => $now,
+                        ], ['local_ledger_item_id' => (int) $ex['local_ledger_item_id']]);
+                    }
+                }
+                unset($existing[$sku]);
+            } else {
+                $changed++;
+                if (!$dry) {
+                    $row = $it; $row['local_ledger_id'] = $child_id;
+                    $wpdb->insert($I, $row);
+                }
+            }
+        }
+        foreach ($existing as $ex) { // còn lại = HTsoft đã bỏ → xoá mềm
+            $changed++;
+            if (!$dry) {
+                $wpdb->update($I, ['is_deleted' => 1, 'updated_at' => $now], ['local_ledger_item_id' => (int) $ex['local_ledger_item_id']]);
+            }
+        }
+
+        if ($changed > 0 && !$dry) {
+            $ids = $wpdb->get_col($wpdb->prepare(
+                "SELECT local_ledger_item_id FROM {$I} WHERE local_ledger_id=%d AND (is_deleted=0 OR is_deleted IS NULL)", $child_id));
+            $ij = wp_json_encode(array_map('intval', $ids));
+            $total = 0.0;
+            foreach ($desired as $it) { $total += (float) $it['quantity'] * (float) $it['price']; }
+            $wpdb->update($L, ['local_ledger_item_id' => $ij, 'local_ledger_total_amount' => $total, 'updated_at' => $now], ['local_ledger_id' => $child_id]);
+            $wpdb->update($L, ['local_ledger_item_id' => $ij, 'local_ledger_total_amount' => $total, 'updated_at' => $now], ['local_ledger_id' => $parent_id]);
+        }
+        return $changed;
     }
 
     /** Dựng dòng hàng từ lines HTsoft. SOLUONG của HTsoft đã là số lượng ĐVT gốc (base). */

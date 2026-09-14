@@ -122,7 +122,11 @@ có **CHA = MNB(13)** mà **CẢ cha + con CHƯA duyệt** (approver_status 0/NU
 - **G2** ✅ ĐÃ BUILD. Hook trong `TGS_POS_Internal_Transfer_Service::approve()` chiều 'in': sau khi duyệt,
   nếu phiếu có PCKID (source_id) → `TGS_POS_HTsoft_Invoice_Push::htsoft_transfer_approve($pckid)` đẩy APPROVED
   về HTsoft (cộng tồn nhập + APPROVED=1). Lỗi đẩy → cảnh báo, KHÔNG lật duyệt local. Tắt đẩy → bỏ qua.
-- **G3** ⏳ Đồng bộ SỬA (4.3) — cập nhật item khi kế toán sửa phiếu HTsoft chờ duyệt (poll thấy UPDATEDDATE đổi).
+- **G3** ✅ Đồng bộ SỬA (kế toán sửa phiếu HTsoft khi chờ duyệt). `reconcile_items()` gọi trong nhánh 'exists'
+  KHI (HTsoft APPROVED=0 VÀ BTsoft approver=0 — cả 2 còn sửa được). So dòng theo SKU: THÊM mới, XOÁ mềm dòng bị bỏ,
+  SỬA SL/giá nếu lệch; rebuild JSON item + tổng. Phiếu ĐÃ DUYỆT = KHOÁ (không đụng tồn đã chốt). Nút/auto báo
+  "cập nhật N phiếu". Test reflection: sửa+thêm=2, xoá=1, không đổi=0 — đúng + idempotent.
+  "Nơi đối ứng": `blog_for_srid()` map srid→blog qua network option hierarchy + tự vá phiếu cũ (backfill_partner_blog).
 - **G4** ✅ (auto-trigger). Nút "Đồng bộ HTsoft" (#pit-sync): preview dry → xác nhận → chạy thật; lần bấm THẬT
   đầu tiên `arm_auto_sync()` (OPT_AUTO_ARMED per-site). Sau khi armed: mở màn "Phiếu nội bộ" tự chạy
   `maybe_auto_sync()` (throttle 60s/transient) + toast "Vừa có N phiếu mới". KHÔNG materialize backlog ngầm khi
