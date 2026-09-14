@@ -65,17 +65,6 @@ class TGS_POS_HTsoft_Invoice_Push
         return (bool) apply_filters('tgs_htsoft_push_enabled', $on, get_current_blog_id());
     }
 
-    /**
-     * Đọc báo cáo/tồn HTsoft không phải là ĐẨY hoá đơn. Trước đây dùng chung
-     * push_enabled() khiến site tắt ghi (thiết lập an toàn bình thường) cũng
-     * không thể xem năm màn báo cáo HTsoft. Cho phép hệ thống tắt riêng đọc qua
-     * filter nếu cần, mặc định chỉ cần connector sẵn sàng.
-     */
-    private static function report_read_enabled(): bool
-    {
-        return self::ready() && (bool) apply_filters('tgs_htsoft_report_read_enabled', true, get_current_blog_id());
-    }
-
     /** Kết quả NO-OP chuẩn khi site đang TẮT đẩy (ok=true để không chặn luồng bán). */
     private static function push_off_result(): array
     {
@@ -941,8 +930,9 @@ class TGS_POS_HTsoft_Invoice_Push
      */
     public static function htsoft_stock(array $codes): ?array
     {
-        // Đọc tồn là read-only; không phụ thuộc cờ cho phép ĐẨY hoá đơn.
-        if (!self::report_read_enabled()) {
+        // Chỉ shop ĐANG BẬT ĐẨY mới lấy tồn HTsoft (HTsoft là gốc của shop đó). Site tắt đẩy /
+        // thiếu connector -> NULL để caller fallback tồn local.
+        if (!self::ready() || !self::push_enabled()) {
             return null;
         }
         $codes = array_values(array_filter(array_map(static function ($c) {
@@ -1114,7 +1104,7 @@ class TGS_POS_HTsoft_Invoice_Push
     /** Đọc sổ kho của đúng kho gắn với site bằng stored procedure chuẩn HTsoft. */
     public static function htsoft_stock_ledger(string $from, string $to): ?array
     {
-        if (!self::report_read_enabled()) {
+        if (!self::ready() || !self::push_enabled()) {
             return null;
         }
         $branch = self::branch_context();
@@ -1134,7 +1124,7 @@ class TGS_POS_HTsoft_Invoice_Push
     /** Đọc Sổ chăm sóc khách hàng chuẩn HTsoft cho đúng kho của site. */
     public static function htsoft_customer_care(string $from, string $to): ?array
     {
-        if (!self::report_read_enabled()) return null;
+        if (!self::ready() || !self::push_enabled()) return null;
         $branch = self::branch_context();
         $kho = trim((string) ($branch['kho_code'] ?? ''));
         if ($kho === '') return null;
@@ -1150,7 +1140,7 @@ class TGS_POS_HTsoft_Invoice_Push
     /** Đọc dataset bán hàng chuẩn HTsoft cho đúng kho của site. */
     public static function htsoft_sales_report(string $from, string $to, string $kind = 'sale'): ?array
     {
-        if (!self::report_read_enabled()) return null;
+        if (!self::ready() || !self::push_enabled()) return null;
         $branch = self::branch_context();
         $kho = trim((string) ($branch['kho_code'] ?? ''));
         if ($kho === '') return null;

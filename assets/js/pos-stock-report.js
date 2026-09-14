@@ -148,15 +148,7 @@
         data.append('nonce', config.nonce || '');
 
         fetch(config.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
-            .then(function (response) {
-                return response.text().then(function (text) {
-                    try { return JSON.parse(text); }
-                    catch (e) {
-                        console.error('[TGS POS Stock Report] Non-JSON response', response.status, text.slice(0, 1000));
-                        throw new Error('Máy chủ trả phản hồi không hợp lệ. Vui lòng báo IT kiểm tra nhật ký hệ thống.');
-                    }
-                });
-            })
+            .then(function (response) { return response.json(); })
             .then(function (result) {
                 if (!result.success) throw new Error(result.data && result.data.message ? result.data.message : 'Kh\u00f4ng th\u1ec3 t\u1ea3i b\u00e1o c\u00e1o.');
                 allRows = Array.isArray(result.data.rows) ? result.data.rows : [];
@@ -165,10 +157,8 @@
                 applyFilters();
             })
             .catch(function (error) {
-                // Không đưa lỗi kết nối/SQL ra màn bán hàng; Console dành cho IT.
-                console.error('[TGS POS Stock Report] Report load failed', error);
-                body.innerHTML = '';
-                count.textContent = '';
+                body.innerHTML = '<tr><td colspan="11" class="px-3 py-10 text-center text-rose-600">' + esc(error.message) + '</td></tr>';
+                count.textContent = 'L\u1ed7i t\u1ea3i d\u1eef li\u1ec7u';
                 foot.classList.add('hidden');
             });
     }

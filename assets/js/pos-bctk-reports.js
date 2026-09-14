@@ -342,25 +342,15 @@
         if (kind) data.append('kind', kind.value);
 
         fetch(settings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
-            .then(function (response) {
-                return response.text().then(function (text) {
-                    try { return JSON.parse(text); }
-                    catch (e) {
-                        console.error('[TGS POS BC_TK] Non-JSON report response', response.status, text.slice(0, 1000));
-                        throw new Error('Máy chủ trả phản hồi không hợp lệ. Vui lòng thử lại hoặc báo IT kiểm tra nhật ký hệ thống.');
-                    }
-                });
-            })
+            .then(function (response) { return response.json(); })
             .then(function (response) {
                 if (!response.success) throw new Error(response.data && response.data.message ? response.data.message : 'Kh\u00f4ng th\u1ec3 t\u1ea3i b\u00e1o c\u00e1o.');
                 render(Array.isArray(response.data.rows) ? response.data.rows : []);
             })
             .catch(function (error) {
-                // Không đưa lỗi kết nối/SQL ra màn bán hàng; Console dành cho IT.
-                console.error('[TGS POS BC_TK] Report load failed', error);
-                body.innerHTML = '';
+                body.innerHTML = '<tr><td colspan="' + colspan() + '" class="px-3 py-8 text-center text-rose-600">' + esc(error.message) + '</td></tr>';
                 foot.classList.add('hidden');
-                if (count) count.textContent = '';
+                if (count) count.textContent = 'L\u1ed7i t\u1ea3i d\u1eef li\u1ec7u';
             });
     }
 
