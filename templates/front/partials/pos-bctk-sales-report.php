@@ -173,6 +173,8 @@ tgs_pos_layout_header($config['title'], $report_type);
     'totals' => $config['totals'],
     'count' => $config['count'],
     'orderDetails' => !empty($config['order_details']),
+    // Drill-down: ở "Sổ kho theo mặt hàng" bấm 1 dòng -> mở Thẻ kho chi tiết đã điền sẵn mã.
+    'stockCardUrl' => ($report_type === 'ledger') ? home_url('pos-stock-card') : '',
     'blogId' => get_current_blog_id(),
     'store' => [
         'name' => (trim((string) get_option('tgs_shop_name', '')) !== '') ? get_option('tgs_shop_name') : get_bloginfo('name'),

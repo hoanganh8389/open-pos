@@ -49,6 +49,7 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                 'adjustment_export' => 'warehouse',
                                 'stock_report' => 'reports',
                                 'stock_ledger' => 'reports',
+                                'stock_card' => 'reports',
                                 'cskh_log' => 'reports',
                                 'customer_lookup' => 'reports',
                                 'sales_report' => 'reports',

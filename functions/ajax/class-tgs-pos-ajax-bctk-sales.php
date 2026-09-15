@@ -10,6 +10,9 @@ final class TGS_POS_Ajax_BCTK_Sales
         add_action('wp_ajax_tgs_pos_sales_report', [__CLASS__, 'sales']);
         add_action('wp_ajax_tgs_pos_sales_summary_report', [__CLASS__, 'summary']);
         add_action('wp_ajax_tgs_pos_stock_ledger_report', [__CLASS__, 'ledger']);
+        add_action('wp_ajax_tgs_pos_stock_card_report', [__CLASS__, 'stock_card']);
+        add_action('wp_ajax_tgs_pos_stock_card_doc', [__CLASS__, 'stock_card_doc']);
+        add_action('wp_ajax_tgs_pos_stock_card_search', [__CLASS__, 'stock_card_search']);
     }
 
     private static function input()
@@ -46,6 +49,55 @@ final class TGS_POS_Ajax_BCTK_Sales
     {
         [$from, $to, , $search] = self::input();
         wp_send_json_success(['rows' => TGS_POS_BCTK_Sales_Service::ledger($from, $to, $search)]);
+    }
+
+    public static function stock_card()
+    {
+        [$from, $to] = self::input();
+        $sku = isset($_POST['sku']) ? sanitize_text_field(wp_unslash($_POST['sku'])) : '';
+        if (trim($sku) === '') {
+            wp_send_json_error(['message' => 'Chưa chọn mã hàng.']);
+        }
+        wp_send_json_success(TGS_POS_BCTK_Sales_Service::stock_card($sku, $from, $to));
+    }
+
+    public static function stock_card_doc()
+    {
+        self::input();
+        $ledger_id = isset($_POST['ledger_id']) ? (int) $_POST['ledger_id'] : 0;
+        $doc = TGS_POS_BCTK_Sales_Service::doc_detail($ledger_id);
+        if (!$doc) {
+            wp_send_json_error(['message' => 'Không tìm thấy phiếu.']);
+        }
+        wp_send_json_success($doc);
+    }
+
+    /**
+     * Tìm mã hàng cho thẻ kho — KHÔNG giới hạn vật tư/bán lẻ (thẻ kho soi được MỌI mã có tồn/lịch sử).
+     */
+    public static function stock_card_search()
+    {
+        self::input();
+        $query = isset($_POST['query']) ? sanitize_text_field(wp_unslash($_POST['query'])) : '';
+        if (trim($query) === '' || !class_exists('TGS_POS_Global_Products')) {
+            wp_send_json_success(['rows' => []]);
+        }
+        $blog_id = get_current_blog_id();
+        $products = TGS_POS_Global_Products::search_products($query, 15, [
+            'parent_only' => true,
+            'blog_id' => $blog_id,
+            'include_projected_stock' => false,
+        ]);
+        $rows = [];
+        foreach (TGS_POS_Global_Products::pos_rows_from_products($products, $blog_id) as $r) {
+            $rows[] = [
+                'sku' => (string) ($r['sku'] ?? ''),
+                'name' => (string) ($r['base_name'] ?? ''),
+                'unit' => (string) ($r['unit'] ?? ''),
+                'qty' => TGS_POS_Global_Products::normalize_quantity($r['stock_qty'] ?? 0),
+            ];
+        }
+        wp_send_json_success(['rows' => $rows]);
     }
 }
 

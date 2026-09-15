@@ -123,6 +123,220 @@ final class TGS_POS_BCTK_Sales_Service
         return self::filter($out, $search, ['sku', 'ten', 'dvt']);
     }
 
+    /**
+     * THẺ KHO CHI TIẾT 1 mã hàng: từng giao dịch nhập/xuất (bán, nội bộ, điều chỉnh, hoàn…) trong kỳ,
+     * kèm phiếu (ưu tiên phiếu cha) + tồn lũy kế. Công thức tồn KHỚP get_inventory_for_skus (BTsoft chuẩn):
+     * item_type 1/3/21 CỘNG, 2 TRỪ; chỉ phiếu APPROVED; loại type 9 (đơn đặt).
+     * Trả ['ton_dau','ton_cuoi','rows'=>[...],'product'=>['sku','ten','dvt']].
+     */
+    public static function stock_card($sku, $from, $to)
+    {
+        global $wpdb;
+        $sku = trim((string) $sku);
+        $tables = self::tables();
+        if (!$tables || $sku === '') {
+            return ['ton_dau' => 0, 'ton_cuoi' => 0, 'rows' => [], 'product' => null];
+        }
+
+        [$from, $to] = self::dates($from, $to);
+        $date_from = $from . ' 00:00:00';
+        $date_to = $to . ' 23:59:59';
+
+        // Lấy MỌI giao dịch của mã <= hết kỳ (để tính tồn đầu từ phần trước kỳ), sắp theo thời gian.
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT li.local_ledger_item_id AS item_id, li.created_at AS ngay,
+                    li.local_ledger_item_type AS item_type, li.quantity AS qty,
+                    COALESCE(li.price, 0) AS price, li.local_ledger_item_unit_name AS dvt_ban,
+                    l.local_ledger_id AS ledger_id, l.local_ledger_code AS ledger_code,
+                    l.local_ledger_type AS ledger_type, l.local_ledger_note AS ledger_note,
+                    l.local_ledger_code_source AS code_source, l.local_ledger_parent_id AS parent_id,
+                    p.local_ledger_id AS p_id, p.local_ledger_code AS p_code, p.local_ledger_type AS p_type
+               FROM {$tables['item']} li
+               LEFT JOIN {$tables['ledger']} l ON l.local_ledger_id = li.local_ledger_id
+               LEFT JOIN {$tables['ledger']} p ON p.local_ledger_id = l.local_ledger_parent_id
+              WHERE li.local_product_sku = %s
+                AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                AND li.local_ledger_item_type IN (1,2,3,21)
+                AND l.local_ledger_approver_status = %d
+                AND li.created_at <= %s
+              ORDER BY li.created_at ASC, li.local_ledger_item_id ASC",
+            $sku, self::APPROVED, $date_to
+        ), ARRAY_A) ?: [];
+
+        // Tồn đầu = cộng dồn phần TRƯỚC kỳ.
+        $ton_dau = 0.0;
+        foreach ($rows as $r) {
+            if ((string) $r['ngay'] < $date_from) {
+                $ton_dau += self::stock_delta((int) $r['item_type'], (float) $r['qty']);
+            }
+        }
+
+        $running = $ton_dau;
+        $out = [];
+        foreach ($rows as $r) {
+            if ((string) $r['ngay'] < $date_from) {
+                continue;
+            }
+            $delta = self::stock_delta((int) $r['item_type'], (float) $r['qty']);
+            $running += $delta;
+
+            $has_parent = (int) ($r['parent_id'] ?? 0) > 0;
+            $dien_giai = self::txn_label($r);
+            // Xuất điều chỉnh: đính kèm lý do (parse từ note) để dễ đối chiếu.
+            if ((int) $r['item_type'] === 2 && !$has_parent) {
+                $reason = self::parse_adjustment_reason((string) $r['ledger_note']);
+                if ($reason !== '') {
+                    $dien_giai .= ' · ' . $reason;
+                }
+            }
+
+            $out[] = [
+                'ngay'        => (string) $r['ngay'],
+                'phieu'       => (string) ($has_parent ? $r['p_code'] : $r['ledger_code']),
+                'phieu_id'    => (int) ($has_parent ? $r['p_id'] : $r['ledger_id']),
+                'code_source' => (string) ($r['code_source'] ?? ''),
+                'dien_giai'   => $dien_giai,
+                'nhap'        => $delta > 0 ? $delta : 0,
+                'xuat'        => $delta < 0 ? -$delta : 0,
+                'don_gia'     => (float) $r['price'],
+                'ton_luy_ke'  => $running,
+            ];
+        }
+
+        $product = self::product_info([$sku]);
+        $p = $product[$sku] ?? [];
+        return [
+            'ton_dau'  => $ton_dau,
+            'ton_cuoi' => $running,
+            'rows'     => $out,
+            'product'  => ['sku' => $sku, 'ten' => (string) ($p['name'] ?? ''), 'dvt' => (string) ($p['unit'] ?? '')],
+        ];
+    }
+
+    /** Chi tiết 1 phiếu (cha) để review nhanh ý nghĩa: loại phiếu, khách, ghi chú, mã HTsoft + dòng hàng. */
+    public static function doc_detail($ledger_id)
+    {
+        global $wpdb;
+        $ledger_id = (int) $ledger_id;
+        $tables = self::tables();
+        if (!$tables || $ledger_id <= 0) {
+            return null;
+        }
+
+        $person_join = $tables['person']
+            ? "LEFT JOIN {$tables['person']} pe ON pe.local_ledger_person_id = l.local_ledger_person_id" : '';
+        $person_cols = $tables['person']
+            ? "COALESCE(pe.local_ledger_person_code,'') AS kh_ma, COALESCE(pe.local_ledger_person_name,'') AS kh_ten, COALESCE(pe.local_ledger_person_phone,'') AS kh_dt,"
+            : "'' AS kh_ma, '' AS kh_ten, '' AS kh_dt,";
+
+        $l = $wpdb->get_row($wpdb->prepare(
+            "SELECT l.local_ledger_id AS id, l.local_ledger_code AS code, l.local_ledger_type AS type,
+                    l.local_ledger_note AS note, l.local_ledger_code_source AS code_source,
+                    l.local_ledger_total_amount AS total, l.created_at AS ngay,
+                    {$person_cols} pcode.local_ledger_code AS parent_code
+               FROM {$tables['ledger']} l
+               {$person_join}
+               LEFT JOIN {$tables['ledger']} pcode ON pcode.local_ledger_id = l.local_ledger_parent_id
+              WHERE l.local_ledger_id = %d",
+            $ledger_id
+        ), ARRAY_A);
+        if (!$l) {
+            return null;
+        }
+
+        // Dòng hàng: phiếu tự có (xuất điều chỉnh) HOẶC nằm ở ledger CON (bán/chuyển kho — item gắn vào con).
+        $items = $wpdb->get_results($wpdb->prepare(
+            "SELECT li.local_product_sku AS sku, li.local_ledger_item_unit_name AS dvt, li.quantity AS qty,
+                    COALESCE(li.price,0) AS price, li.local_ledger_item_type AS item_type
+               FROM {$tables['item']} li
+               JOIN {$tables['ledger']} l ON l.local_ledger_id = li.local_ledger_id
+              WHERE (li.local_ledger_id = %d OR l.local_ledger_parent_id = %d)
+                AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                AND li.local_ledger_item_type IN (1,2,3,21)
+              ORDER BY li.local_ledger_item_id ASC",
+            $ledger_id, $ledger_id
+        ), ARRAY_A) ?: [];
+        $info = self::product_info(array_column($items, 'sku'));
+        foreach ($items as &$it) {
+            $it['ten'] = (string) ($info[(string) $it['sku']]['name'] ?? '');
+            $it['qty'] = (float) $it['qty'];
+            $it['price'] = (float) $it['price'];
+        }
+        unset($it);
+
+        return [
+            'code'        => (string) $l['code'],
+            'type_label'  => self::ledger_type_label((int) $l['type']),
+            'ngay'        => (string) $l['ngay'],
+            'code_source' => (string) ($l['code_source'] ?? ''),
+            'note'        => self::clean_reason_note((string) ($l['note'] ?? '')),
+            'total'       => (float) $l['total'],
+            'khach'       => ['ma' => (string) $l['kh_ma'], 'ten' => (string) $l['kh_ten'], 'dt' => (string) $l['kh_dt']],
+            'items'       => $items,
+        ];
+    }
+
+    /** Delta tồn theo item_type — KHỚP get_inventory_for_skus: 1/3/21 cộng, 2 trừ. */
+    private static function stock_delta($item_type, $qty)
+    {
+        $qty = (float) $qty;
+        return ((int) $item_type === 2) ? -$qty : $qty;
+    }
+
+    /** Nhãn giao dịch cho thẻ kho (dựa item_type + loại phiếu cha). */
+    private static function txn_label(array $r)
+    {
+        $it = (int) $r['item_type'];
+        $pt = ($r['p_type'] === null || $r['p_type'] === '') ? null : (int) $r['p_type'];
+        $has_parent = (int) ($r['parent_id'] ?? 0) > 0;
+
+        if ($it === 1) {
+            return $pt === 13 ? 'Nhập nội bộ' : 'Nhập (mua)';
+        }
+        if ($it === 3) {
+            return 'Nhập lại (hoàn)';
+        }
+        if ($it === 21) {
+            return 'Điều chỉnh SL';
+        }
+        if ($it === 2) {
+            if ($pt === 10) return 'Xuất bán';
+            if ($pt === 12) return 'Xuất nội bộ';
+            if ($pt === 16) return 'Xuất trả NCC';
+            if (!$has_parent) return 'Xuất điều chỉnh';
+            return 'Xuất (khác)';
+        }
+        return 'Khác';
+    }
+
+    /** Nhãn loại phiếu (cho modal review). */
+    private static function ledger_type_label($type)
+    {
+        $map = [
+            1 => 'Nhập mua', 2 => 'Xuất kho', 3 => 'Nhập lại (hoàn)',
+            10 => 'Hóa đơn bán', 12 => 'Xuất chuyển kho nội bộ', 13 => 'Nhập chuyển kho nội bộ',
+            16 => 'Xuất trả nhà cung cấp',
+        ];
+        return $map[(int) $type] ?? ('Phiếu loại #' . (int) $type);
+    }
+
+    /** Lấy mã lý do xuất điều chỉnh từ note (regex marker). '' nếu không có. */
+    private static function parse_adjustment_reason($note)
+    {
+        if (preg_match('/\[TGS_POS_ADJUSTMENT_EXPORT_REASON:([A-Za-z0-9_.\-]+)\]/', (string) $note, $m)) {
+            return trim((string) $m[1]);
+        }
+        return '';
+    }
+
+    /** Bỏ marker lý do khỏi note khi hiển thị cho người dùng. */
+    private static function clean_reason_note($note)
+    {
+        return trim((string) preg_replace('/\[TGS_POS_ADJUSTMENT_EXPORT_REASON:[A-Za-z0-9_.\-]+\]\s*/', '', (string) $note));
+    }
+
     public static function cskh($from, $to, $search = '')
     {
         global $wpdb;

@@ -132,6 +132,10 @@
             var rowAttrs = config.orderDetails && orderId > 0
                 ? ' data-order-id="' + orderId + '" class="cursor-pointer hover:bg-blue-50" tabindex="0" role="button" title="Bấm để xem chi tiết phiếu"'
                 : '';
+            // Drill-down thẻ kho: mỗi dòng mã hàng -> soi lịch sử nhập/xuất chi tiết.
+            if (!rowAttrs && config.stockCardUrl && row.sku) {
+                rowAttrs = ' data-stock-sku="' + esc(row.sku) + '" class="cursor-pointer hover:bg-blue-50" tabindex="0" role="button" title="Bấm để xem thẻ kho chi tiết"';
+            }
             return '<tr' + rowAttrs + '>' + cell('stt', (rowIndex + 1).toLocaleString('vi-VN'), 'pos-bctk-stt text-right') + config.columns.map(function (column) {
                 var align = column.money || column.number ? ' text-right' : '';
                 return cell(column.key, display(row[column.key], column), align);
@@ -376,6 +380,20 @@
             }));
         }));
     });
+
+    // Drill-down thẻ kho chi tiết (chỉ báo cáo Sổ kho theo mặt hàng): bấm 1 dòng mã hàng -> mở thẻ kho.
+    if (config.stockCardUrl) {
+        var openStockCard = function (event) {
+            var row = event.target.closest('tr[data-stock-sku]');
+            if (!row) return;
+            if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            var sku = row.getAttribute('data-stock-sku') || '';
+            if (sku) window.location.href = config.stockCardUrl + '?sku=' + encodeURIComponent(sku);
+        };
+        body.addEventListener('click', openStockCard);
+        body.addEventListener('keydown', openStockCard);
+    }
     if (config.orderDetails) {
         /*
          * Cả hai nút hoàn ("Hoàn hàng (không đổi trả)" và "Hoàn hàng kết hợp
