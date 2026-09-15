@@ -96,6 +96,18 @@ class TGS_POS_HTsoft_Invoice_Push
         return (bool) apply_filters('tgs_htsoft_adjustment_push_enabled', $on, get_current_blog_id());
     }
 
+    const OPT_VAT_PUSH_ENABLED = 'tgs_htsoft_vat_push_enabled';
+
+    /**
+     * Shop có được ĐẨY THÔNG TIN VAT (eVAT đã phát hành) sang hóa đơn HTsoft không?
+     * Công tắc RIÊNG, ĐỘC LẬP (mặc định OFF) — KHÔNG tự bật theo đẩy bán (VAT nhạy cảm, bật riêng).
+     */
+    public static function vat_push_enabled(): bool
+    {
+        $on = (string) get_option(self::OPT_VAT_PUSH_ENABLED, '') === '1';
+        return (bool) apply_filters('tgs_htsoft_vat_push_enabled', $on, get_current_blog_id());
+    }
+
     /** Kết quả NO-OP chuẩn khi site đang TẮT đẩy (ok=true để không chặn luồng bán). */
     private static function push_off_result(): array
     {
@@ -1327,6 +1339,298 @@ class TGS_POS_HTsoft_Invoice_Push
         }
         error_log('[TGS POS] adjustment push raw err: ' . $err);
         return 'HTsoft từ chối, xem lại sau.';
+    }
+
+    /**
+     * ĐẨY THÔNG TIN VAT (eVAT đã phát hành ở BTsoft) sang hóa đơn HTsoft ĐÃ ĐẨY → đơn "gắn" với hóa đơn VAT.
+     * Nguồn: {prefix}local_viettel_invoice (state='done') + local_ledger. Ghi thẳng bảng VAT bên HTsoft
+     * (connector updateInvoiceVat — KHÔNG đụng hóa đơn/tồn, idempotent). Best-effort, KHÔNG chặn luồng bán.
+     * BỎ QUA (trả skipped): tắt đẩy VAT, chưa phát hành eVAT, đơn chưa đẩy HTsoft (mã BT), bill Z.
+     * Trả ['ok'=>bool, 'so_hd'?, 'skipped'?, 'error'?] hoặc null (không đủ điều kiện — im lặng).
+     */
+    public static function push_invoice_vat(int $sale_ledger_id): ?array
+    {
+        if (!self::ready() || !self::vat_push_enabled()) {
+            return null;
+        }
+        global $wpdb;
+        $L = $wpdb->prefix . 'local_ledger';
+        $vi = $wpdb->prefix . 'local_viettel_invoice';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $vi)) !== $vi) {
+            return null;
+        }
+
+        // 1) Hóa đơn Viettel mới nhất của đơn — phải ĐÃ phát hành ('done').
+        $v = $wpdb->get_row($wpdb->prepare(
+            "SELECT invoice_state, invoice_series, template_code, viettel_invoice_no,
+                    total_before_tax, total_tax_amount, issue_sent_at, issue_response_payload, issue_request_payload
+               FROM {$vi} WHERE sale_ledger_id=%d ORDER BY local_viettel_invoice_id DESC LIMIT 1",
+            $sale_ledger_id
+        ), ARRAY_A);
+        if (!$v) {
+            return null;
+        }
+        if (($v['invoice_state'] ?? '') !== 'done') {
+            return ['ok' => false, 'skipped' => 'chưa phát hành eVAT'];
+        }
+
+        // 2) Mã HTsoft của đơn (đã reconcile đè từ BT sang mã HTsoft khi đẩy bán OK).
+        $sale = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_code, local_ledger_parent_id FROM {$L} WHERE local_ledger_id=%d",
+            $sale_ledger_id
+        ), ARRAY_A);
+        if (!$sale) {
+            return ['ok' => false, 'error' => 'Không thấy đơn.'];
+        }
+        $bhdcode = trim((string) $sale['local_ledger_code']);
+        if ($bhdcode === '' || stripos($bhdcode, 'BT') === 0) {
+            return ['ok' => false, 'skipped' => 'đơn chưa đẩy HTsoft'];
+        }
+        if (self::is_bill_z($sale_ledger_id, $bhdcode)) {
+            return ['ok' => false, 'skipped' => 'bill Z (nội bộ, không khai thuế)'];
+        }
+
+        // 3) Số hóa đơn + thuế (SoHD = seri + số; tỷ lệ = thuế/trước-thuế).
+        $series = trim((string) $v['invoice_series']);
+        $no = trim((string) $v['viettel_invoice_no']);
+        if ($no === '') {
+            $no = self::parse_invoice_no((string) ($v['issue_response_payload'] ?? ''));
+        }
+        if ($no === '') {
+            return ['ok' => false, 'skipped' => 'chưa có số hóa đơn'];
+        }
+        $so_hd = ($series !== '' && stripos($no, $series) !== 0) ? ($series . $no) : $no;
+        $pretax = (float) $v['total_before_tax'];
+        $thue = (float) $v['total_tax_amount'];
+        $tile = $pretax > 0 ? round($thue / $pretax * 100, 2) : 0;
+        $ngay = (string) $v['issue_sent_at'] ?: current_time('mysql');
+
+        // 4) Đẩy sang HTsoft (ghi thẳng bảng VAT).
+        try {
+            $svc = self::htsoft_service();
+            if (!$svc || !method_exists($svc, 'updateInvoiceVat')) {
+                return ['ok' => false, 'error' => 'Không kết nối được HTsoft.'];
+            }
+            $r = $svc->updateInvoiceVat([
+                'bhdcode'   => $bhdcode,
+                'so_hd'     => $so_hd,
+                'mau_hd'    => trim((string) $v['template_code']),
+                'seri'      => $series,
+                'ngay_hd'   => substr($ngay, 0, 19),
+                'tile_thue' => $tile,
+                'thue'      => $thue,
+                'buyer'     => self::parse_buyer_info((string) ($v['issue_request_payload'] ?? '')),
+            ], false);
+            if (!empty($r['ok'])) {
+                self::record_vat_push_status($sale_ledger_id, ['state' => 'done', 'so_hd' => $so_hd, 'kind' => 'sale']);
+                return ['ok' => true, 'so_hd' => $so_hd];
+            }
+            $e = self::friendly_vat_error((string) ($r['error'] ?? 'lỗi'));
+            self::record_vat_push_status($sale_ledger_id, ['state' => 'error', 'error' => $e, 'kind' => 'sale']);
+            self::note_vat_error($sale_ledger_id, $e);
+            return ['ok' => false, 'error' => $e];
+        } catch (\Throwable $ex) {
+            error_log('[TGS POS] push_invoice_vat loi: ' . $ex->getMessage());
+            return ['ok' => false, 'error' => 'Lỗi kết nối HTsoft khi đẩy VAT.'];
+        }
+    }
+
+    /** Bill Z (phiếu nội bộ) = có phiếu cha là phiếu bán (type 10) và mã = mã_cha + 'Z'. */
+    private static function is_bill_z(int $sale_ledger_id, string $code): bool
+    {
+        global $wpdb;
+        $L = $wpdb->prefix . 'local_ledger';
+        $pid = (int) $wpdb->get_var($wpdb->prepare("SELECT local_ledger_parent_id FROM {$L} WHERE local_ledger_id=%d", $sale_ledger_id));
+        if ($pid <= 0) {
+            return false;
+        }
+        $parent = $wpdb->get_row($wpdb->prepare("SELECT local_ledger_code, local_ledger_type FROM {$L} WHERE local_ledger_id=%d", $pid), ARRAY_A);
+        if (!$parent) {
+            return false;
+        }
+        return (int) $parent['local_ledger_type'] === 10
+            && strcasecmp($code, trim((string) $parent['local_ledger_code']) . 'Z') === 0;
+    }
+
+    /** Fallback: bóc invoiceNo từ payload phản hồi Viettel khi cột viettel_invoice_no rỗng. */
+    private static function parse_invoice_no(string $payload): string
+    {
+        if ($payload === '') {
+            return '';
+        }
+        $j = json_decode($payload, true);
+        if (is_array($j)) {
+            foreach (['invoiceNo', 'result.invoiceNo', 'data.invoiceNo'] as $path) {
+                $cur = $j;
+                foreach (explode('.', $path) as $k) {
+                    $cur = is_array($cur) && isset($cur[$k]) ? $cur[$k] : null;
+                }
+                if (is_scalar($cur) && trim((string) $cur) !== '') {
+                    return trim((string) $cur);
+                }
+            }
+        }
+        if (preg_match('/"invoiceNo"\s*:\s*"?([^",}]+)"?/', $payload, $m)) {
+            return trim($m[1]);
+        }
+        return '';
+    }
+
+    /**
+     * Bóc THÔNG TIN BÊN MUA từ payload eVAT (buyerInfo) — MST/tên cty/địa chỉ/SĐT/email đúng như đã gửi CQT.
+     * Trả ['name','legal_name','tax_code','address','phone','email']. Rỗng khi không có.
+     */
+    private static function parse_buyer_info(string $payload): array
+    {
+        $empty = ['name' => '', 'legal_name' => '', 'tax_code' => '', 'address' => '', 'phone' => '', 'email' => ''];
+        if ($payload === '') {
+            return $empty;
+        }
+        $j = json_decode($payload, true);
+        $bi = is_array($j) ? ($j['buyerInfo'] ?? null) : null;
+        if (!is_array($bi)) {
+            return $empty;
+        }
+        return [
+            'name'       => trim((string) ($bi['buyerName'] ?? '')),
+            'legal_name' => trim((string) ($bi['buyerLegalName'] ?? '')),
+            'tax_code'   => trim((string) ($bi['buyerTaxCode'] ?? '')),
+            'address'    => trim((string) ($bi['buyerAddressLine'] ?? '')),
+            'phone'      => trim((string) ($bi['buyerPhoneNumber'] ?? '')),
+            'email'      => trim((string) ($bi['buyerEmail'] ?? '')),
+        ];
+    }
+
+    /** Thông điệp lỗi đẩy VAT SẠCH (không lộ SQL). */
+    private static function friendly_vat_error(string $err): string
+    {
+        if (mb_stripos($err, 'không thấy hóa đơn') !== false) {
+            return 'chưa thấy hóa đơn trên HTsoft (đơn chưa đẩy?).';
+        }
+        error_log('[TGS POS] push_invoice_vat raw err: ' . $err);
+        return 'HTsoft từ chối ghi VAT, xem lại sau.';
+    }
+
+    /** Ghi chú lỗi đẩy VAT vào đơn để đối chiếu (best-effort). */
+    private static function note_vat_error(int $sale_ledger_id, string $msg): void
+    {
+        global $wpdb;
+        $L = $wpdb->prefix . 'local_ledger';
+        $old = (string) $wpdb->get_var($wpdb->prepare("SELECT local_ledger_note FROM {$L} WHERE local_ledger_id=%d", $sale_ledger_id));
+        $wpdb->update($L, [
+            'local_ledger_note' => mb_substr($old . "\n[Đẩy VAT HTsoft lỗi: " . $msg . ']', 0, 5000),
+            'updated_at' => current_time('mysql'),
+        ], ['local_ledger_id' => $sale_ledger_id]);
+    }
+
+    /**
+     * GHI TRẠNG THÁI ĐẨY VAT vào phiếu (advance_meta.htsoft_vat) để Báo cáo VAT (tgs-bc-tk) hiện badge.
+     * $status = ['state'=>'done'|'error', 'so_hd'?, 'error'?]. KHÔNG đổi schema (dùng cột JSON sẵn có).
+     */
+    private static function record_vat_push_status(int $ledger_id, array $status): void
+    {
+        global $wpdb;
+        $L = $wpdb->prefix . 'local_ledger';
+        $raw = (string) $wpdb->get_var($wpdb->prepare("SELECT local_ledger_advance_meta FROM {$L} WHERE local_ledger_id=%d", $ledger_id));
+        $meta = json_decode($raw, true);
+        if (!is_array($meta)) {
+            $meta = [];
+        }
+        $meta['htsoft_vat'] = array_merge($status, ['at' => current_time('mysql')]);
+        $wpdb->update($L, [
+            'local_ledger_advance_meta' => wp_json_encode($meta, JSON_UNESCAPED_UNICODE),
+            'updated_at' => current_time('mysql'),
+        ], ['local_ledger_id' => $ledger_id]);
+    }
+
+    /**
+     * ĐẨY VAT ĐIỀU CHỈNH GIẢM (eVAT hoàn hàng đã phát hành ở BTsoft) sang phiếu HÀNG BÁN TRẢ LẠI trên HTsoft.
+     * Áp cho CẢ hoàn không đổi trả LẪN hoàn kết hợp đổi trả (đều sinh phiếu điều chỉnh giảm). Nguồn:
+     * bảng global `wp_tgs_viettel_invoice_return_adjustments`. Ghi thẳng dòng VAT DocType=4 (BANHOANTRA).
+     * Best-effort, gate + bỏ qua giống bán. Trả ['ok','so_hd'?,'skipped'?,'error'?] | null.
+     */
+    public static function push_return_vat(int $return_ledger_id): ?array
+    {
+        if (!self::ready() || !self::vat_push_enabled()) {
+            return null;
+        }
+        global $wpdb;
+        $L = $wpdb->prefix . 'local_ledger';
+        $ra = $wpdb->base_prefix . 'tgs_viettel_invoice_return_adjustments';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $ra)) !== $ra) {
+            return null;
+        }
+
+        // 1) Bản ghi điều chỉnh giảm của phiếu hoàn — phải ĐÃ phát hành (có số HĐ điều chỉnh).
+        $r = $wpdb->get_row($wpdb->prepare(
+            "SELECT adjustment_invoice_no, request_payload, response_payload, status
+               FROM {$ra} WHERE return_ledger_id=%d ORDER BY id DESC LIMIT 1",
+            $return_ledger_id
+        ), ARRAY_A);
+        if (!$r) {
+            return null;
+        }
+        $no = trim((string) $r['adjustment_invoice_no']);
+        if ($no === '') {
+            $no = self::parse_invoice_no((string) ($r['response_payload'] ?? ''));
+        }
+        if ($no === '') {
+            return ['ok' => false, 'skipped' => 'chưa phát hành eVAT điều chỉnh giảm'];
+        }
+
+        // 2) Mã HTsoft của phiếu hoàn (đã reconcile khi đẩy hoàn OK). 'BT.' = chưa đẩy → bỏ qua.
+        $ret = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_code FROM {$L} WHERE local_ledger_id=%d",
+            $return_ledger_id
+        ), ARRAY_A);
+        if (!$ret) {
+            return ['ok' => false, 'error' => 'Không thấy phiếu hoàn.'];
+        }
+        $bhtcode = trim((string) $ret['local_ledger_code']);
+        if ($bhtcode === '' || stripos($bhtcode, 'BT') === 0) {
+            return ['ok' => false, 'skipped' => 'phiếu hoàn chưa đẩy HTsoft'];
+        }
+
+        // 3) Series/mẫu/thuế từ payload điều chỉnh giảm (số đã gửi CQT — bất biến).
+        $pay = json_decode((string) $r['request_payload'], true);
+        $gi = is_array($pay) ? ($pay['generalInvoiceInfo'] ?? []) : [];
+        $sm = is_array($pay) ? ($pay['summarizeInfo'] ?? []) : [];
+        $series = trim((string) ($gi['invoiceSeries'] ?? ''));
+        $mau = trim((string) ($gi['templateCode'] ?? ''));
+        $thue = (float) ($sm['totalTaxAmount'] ?? 0);
+        $pretax = (float) ($sm['totalAmountWithoutTax'] ?? 0);
+        $tile = $pretax > 0 ? round($thue / $pretax * 100, 2) : 0;
+        $so_hd = ($series !== '' && stripos($no, $series) !== 0) ? ($series . $no) : $no;
+        $ngay = (string) $wpdb->get_var($wpdb->prepare("SELECT created_at FROM {$L} WHERE local_ledger_id=%d", $return_ledger_id)) ?: current_time('mysql');
+
+        // 4) Đẩy VAT DocType=4 vào BANHOANTRA.
+        try {
+            $svc = self::htsoft_service();
+            if (!$svc || !method_exists($svc, 'updateReturnVat')) {
+                return ['ok' => false, 'error' => 'Không kết nối được HTsoft.'];
+            }
+            $res = $svc->updateReturnVat([
+                'bhtcode'   => $bhtcode,
+                'so_hd'     => $so_hd,
+                'mau_hd'    => $mau,
+                'seri'      => $series,
+                'ngay_hd'   => substr($ngay, 0, 19),
+                'tile_thue' => $tile,
+                'thue'      => $thue,
+                'buyer'     => self::parse_buyer_info((string) ($r['request_payload'] ?? '')),
+            ], false);
+            if (!empty($res['ok'])) {
+                self::record_vat_push_status($return_ledger_id, ['state' => 'done', 'so_hd' => $so_hd, 'kind' => 'return']);
+                return ['ok' => true, 'so_hd' => $so_hd];
+            }
+            $e = self::friendly_vat_error((string) ($res['error'] ?? 'lỗi'));
+            self::record_vat_push_status($return_ledger_id, ['state' => 'error', 'error' => $e, 'kind' => 'return']);
+            self::note_vat_error($return_ledger_id, $e);
+            return ['ok' => false, 'error' => $e];
+        } catch (\Throwable $ex) {
+            error_log('[TGS POS] push_return_vat loi: ' . $ex->getMessage());
+            return ['ok' => false, 'error' => 'Lỗi kết nối HTsoft khi đẩy VAT hoàn.'];
+        }
     }
 
     /**
