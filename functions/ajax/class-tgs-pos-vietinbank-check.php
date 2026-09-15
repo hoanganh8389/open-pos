@@ -237,12 +237,21 @@ final class TGS_POS_VietinBank_Check
      */
     private static function payment_match_code(array $payment)
     {
+        // Prefer explicit bill_code when present (new readable format).
+        $bill = strtoupper(trim((string) ($payment['bill_code'] ?? '')));
+        if ($bill !== '') {
+            // Return the raw bill code (uppercase) — description matcher
+            // will normalize when comparing to bank description.
+            return $bill;
+        }
+
+        // Legacy: try to extract the random QR token at start of content.
         $content = strtoupper(trim((string) ($payment['content'] ?? '')));
         if (preg_match('/^([A-Z0-9]+QR[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{5})(?=$|[^A-Z0-9])/', $content, $matches)) {
             return $matches[1];
         }
 
-        return strtoupper(trim((string) ($payment['bill_code'] ?? '')));
+        return '';
     }
 
     private static function description_has_token($description, $token)
@@ -253,7 +262,20 @@ final class TGS_POS_VietinBank_Check
             return false;
         }
 
-        // Chặn match chuỗi con bên trong một mã dài hơn.
+        // Normalize both strings by removing non-alphanumeric characters.
+        $desc_norm = preg_replace('/[^A-Z0-9]/', '', $description);
+        $token_norm = preg_replace('/[^A-Z0-9]/', '', $token);
+        if ($token_norm === '') return false;
+
+        // If token is reasonably long (>=5 chars) it's safe to search inside
+        // the normalized description — this tolerates banks stripping spaces,
+        // hyphens or reformatting the memo.
+        if (strlen($token_norm) >= 5) {
+            return strpos($desc_norm, $token_norm) !== false;
+        }
+
+        // Fallback for short tokens: use word-boundary safe regex to avoid
+        // false positives matching substrings of longer words.
         return preg_match('/(?<![A-Z0-9])' . preg_quote($token, '/') . '(?![A-Z0-9])/', $description) === 1;
     }
 
