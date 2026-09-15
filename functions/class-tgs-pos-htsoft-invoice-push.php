@@ -291,9 +291,9 @@ class TGS_POS_HTsoft_Invoice_Push
         $httt_cash = self::httt_by_name('Tiền mặt');       // [HTTTID, HTTTTEN]
         $httt_bank = self::httt_by_name('QR VTB CT');
 
-        // DIENGIAI (cột "Ghi chú phiếu thu" ở HTsoft): PHIẾU BÁN thường = "Thanh toán ngay"
-        // (khớp POS bán lẻ native HTsoft). ĐƠN ĐỔI TRẢ (khách TRẢ THÊM) = "Thanh toán thêm khi đổi trả"
-        // cho khác biệt, dễ nhận. (Dòng đối trừ không đẩy.)
+        // DIENGIAI (cột "Ghi chú phiếu thu" ở HTsoft): connector DỰNG LẠI = "Thu tiền bán hàng cho
+        // phiếu <mã phiếu bán>" (khớp native HTsoft, cả bán lẫn khách trả thêm khi đổi trả — vì đều
+        // gắn với phiếu bán đó). Giá trị dưới đây chỉ là FALLBACK nếu thiếu mã phiếu. (Đối trừ không đẩy.)
         $is_exchange = false;
         foreach ($receipts as $r) {
             if (!empty($r['offset_netting'])) { $is_exchange = true; break; }
