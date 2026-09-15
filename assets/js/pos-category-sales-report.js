@@ -26,14 +26,17 @@
         Object.keys(values || {}).forEach(function (key) { fd.append(key, values[key]); });
         return fetch(config.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) { if (!r.success) throw new Error((r.data || {}).message || 'Không tải được dữ liệu.'); return r.data || {}; });
     }
-    function descendants(path) { return categories.filter(function (item) { return item.path === path || item.path.indexOf(path + '\\') === 0; }).map(function (item) { return item.path; }); }
-    function hasChildren(path) { return categories.some(function (item) { return item.path.indexOf(path + '\\') === 0 && item.path !== path; }); }
+    // Tránh crash khi path/name bị undefined/null từ server — trả -1 thay vì throw
+    function safeIndexOf(str, needle) { return (typeof str === 'string') ? str.indexOf(needle) : -1; }
+    function descendants(path) { return categories.filter(function (item) { return item.path === path || safeIndexOf(item.path, path + '\\') === 0; }).map(function (item) { return item.path; }); }
+    function hasChildren(path) { return categories.some(function (item) { return safeIndexOf(item.path, path + '\\') === 0 && item.path !== path; }); }
     function checkboxForPath(path) {
         return Array.prototype.slice.call(tree.querySelectorAll('input[type=checkbox]')).find(function (input) {
             return input.value === path;
         });
     }
     function parentPaths(path) {
+        if (typeof path !== 'string') return [];
         var parts = path.split('\\');
         var parents = [];
         for (var index = 1; index < parts.length; index++) parents.push(parts.slice(0, index).join('\\'));
@@ -43,13 +46,14 @@
     function excludedPaths() {
         var selected = checkedPaths();
         return categories.filter(function (item) {
+            if (!item || typeof item.path !== 'string') return false;
             var checkbox = checkboxForPath(item.path);
             if (!checkbox || checkbox.checked) return false;
-            return selected.some(function (path) { return path !== item.path && path.indexOf(item.path + '\\') !== 0 && (item.path.indexOf(path + '\\') === 0 || item.path === path); });
+            return selected.some(function (path) { return path !== item.path && safeIndexOf(path, item.path + '\\') !== 0 && (safeIndexOf(item.path, path + '\\') === 0 || item.path === path); });
         }).map(function (item) { return item.path; });
     }
     function renderCategories() {
-        tree.innerHTML = categories.map(function (item) {
+        tree.innerHTML = categories.filter(function (item) { return item && typeof item.path === 'string'; }).map(function (item) {
             var expandable = hasChildren(item.path);
             return '<div class="pos-category-tree-row" data-category-path="' + esc(item.path) + '" style="--pos-category-depth:' + item.depth + '">' +
                 (expandable ? '<button type="button" class="pos-category-tree-toggle" aria-label="Mở danh mục con">+</button>' : '<span class="pos-category-tree-toggle-spacer"></span>') +
@@ -91,7 +95,7 @@
             var visible = matches;
             if (needle) {
                 visible = matches || categories.some(function (category) {
-                    return category.path.indexOf(path + '\\') === 0 && String(category.name || '').toLocaleLowerCase('vi-VN').indexOf(needle) !== -1;
+                    return safeIndexOf(category.path, path + '\\') === 0 && String(category.name || '').toLocaleLowerCase('vi-VN').indexOf(needle) !== -1;
                 }) || parentPaths(path).some(function (parent) {
                     var parentItem = categories.find(function (category) { return category.path === parent; });
                     return parentItem && String(parentItem.name || '').toLocaleLowerCase('vi-VN').indexOf(needle) !== -1;

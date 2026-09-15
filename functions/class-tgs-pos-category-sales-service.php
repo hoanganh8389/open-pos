@@ -27,6 +27,7 @@ final class TGS_POS_Category_Sales_Service
         $path_map = [];
         foreach ($rows as $row) {
             $path = (string) ($row['path'] ?? '');
+            if ($path === '') continue;
             $parts = array_values(array_filter(explode(chr(92), $path), static function ($part) {
                 return trim($part) !== '';
             }));
@@ -44,12 +45,16 @@ final class TGS_POS_Category_Sales_Service
             }
 
             // Dùng tên/id chính thức khi node có bản ghi trong bảng danh mục.
-            $path_map[$path]['id'] = (int) ($row['id'] ?? 0);
-            $path_map[$path]['name'] = (string) ($row['name'] ?? ($parts ? end($parts) : ''));
+            if (isset($path_map[$path])) {
+                $path_map[$path]['id']   = (int) ($row['id'] ?? 0);
+                $path_map[$path]['name'] = (string) ($row['name'] ?? end($parts));
+            }
         }
 
         uasort($path_map, static function ($left, $right) {
-            return strnatcasecmp((string) $left['path'], (string) $right['path']);
+            $lp = isset($left['path']) ? (string) $left['path'] : '';
+            $rp = isset($right['path']) ? (string) $right['path'] : '';
+            return strnatcasecmp($lp, $rp);
         });
         return array_values($path_map);
     }
