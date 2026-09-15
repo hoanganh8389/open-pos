@@ -389,7 +389,17 @@
             if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
             event.preventDefault();
             var sku = row.getAttribute('data-stock-sku') || '';
-            if (sku) window.location.href = config.stockCardUrl + '?sku=' + encodeURIComponent(sku);
+            if (!sku) return;
+            var url = config.stockCardUrl + '?sku=' + encodeURIComponent(sku);
+            // Mở TAB MỚI trong POS (giữ nguyên tab "Sổ kho theo mặt hàng" để quay lại).
+            // openTab dedup theo URL nên mỗi mã 1 tab; click lại cùng mã thì nhảy về tab cũ.
+            try {
+                if (window.parent && window.parent !== window && typeof window.parent.tgsPosOpenPageModal === 'function') {
+                    window.parent.tgsPosOpenPageModal('Thẻ kho chi tiết', url);
+                    return;
+                }
+            } catch (e) { /* khác origin/không phải shell -> rơi xuống mở tab trình duyệt */ }
+            window.open(url, '_blank');
         };
         body.addEventListener('click', openStockCard);
         body.addEventListener('keydown', openStockCard);
