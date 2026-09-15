@@ -1325,14 +1325,16 @@ window.TGSReceiptTemplate = {
       printWindow.focus();
     }
 
-    printWindow.print();
-
-    if (options.waitForPrintCompletion) {
-      await this.waitForPrintCompletion(
+    // Register before print(): synchronous/kiosk printing can fire afterprint
+    // before print() returns.
+    const completion = options.waitForPrintCompletion
+      ? this.waitForPrintCompletion(
         printWindow,
         Number(options.printCompletionTimeoutMs || 15000),
-      );
-    }
+      )
+      : null;
+    printWindow.print();
+    if (completion) await completion;
 
     return true;
   },

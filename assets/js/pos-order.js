@@ -1150,6 +1150,7 @@ window.posOrderMethods = {
   },
 
   async printReceipt() {
+    if (this.isReceiptLoading || this.isMarkingPrinted) return false;
     const receiptTitle =
       this.receiptNo || this.lastOrderInfo?.sale_code || "Hóa đơn";
     const printHelper =
@@ -1243,7 +1244,9 @@ window.posOrderMethods = {
         return;
       }
 
-      const receiptHtml = receiptContent.outerHTML;
+      // Read the saved parent/child relationship before printing or closing the modal.
+      const batch = await this.prepareReceiptPrintBatch(receiptContent.outerHTML);
+      const receiptHtml = batch.html;
 
       if (printHelper) {
         const didPrint = await printHelper.printHtmlContent(receiptHtml, {
@@ -1274,8 +1277,16 @@ window.posOrderMethods = {
       }
 
       this.receiptPrintStarted = true;
+      if (batch.promoLedgerId > 0) {
+        const marked = await this.markPrintedByOrderId(batch.promoLedgerId);
+        if (!marked) this.showToast('warning', 'Đã gọi in bill Z nhưng chưa cập nhật được trạng thái in.');
+      }
       this.markPrinted();
       return;
+    } catch (error) {
+      if (!printWindow.closed) printWindow.close();
+      this.showToast('error', error?.message || 'Không chuẩn bị được đầy đủ hóa đơn để in.');
+      return false;
     } finally {
       this.isReceiptLoading = false;
     }

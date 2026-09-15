@@ -1,5 +1,16 @@
 # BILL Z — HÀNG TẶNG VÀ HÀNG KHÔNG GỬI THUẾ
 
+## Cập nhật hành vi POS ngày 15/09/2026
+
+- Nhân viên không được chuyển thủ công dòng hàng từ bill chính sang bill Z,
+  kể cả hàng khuyến mãi mã thường giá 0đ. CTKM đã cài đặt quyết định hàng khuyến mãi.
+- Hai màn review chỉ cho xem phân bổ bill; API/service chuyển thủ công trả lỗi
+  `promo_split_manual_disabled`. Tự động tách lúc thanh toán vẫn được giữ nguyên.
+- In tại POS (tự in hoặc nút In lại/F8) lấy quan hệ phiếu con từ máy chủ,
+  chuẩn bị bill chính rồi bill Z trong cùng một lượt in, ngắt trang giữa hai bill.
+  Nếu tải một bill thất bại thì báo lỗi trước khi gọi in.
+- Các mô tả chuyển thủ công bên dưới là hành vi cũ, đã bị thay thế bởi cập nhật này.
+
 > Đọc file này trước khi đụng vào luồng tách bill, màn *Kiểm tra hàng trước khi
 > gửi thuế*, hay bất cứ chỗ nào lọc dòng hàng ra khỏi hoá đơn.
 
