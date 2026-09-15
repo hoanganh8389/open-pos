@@ -536,9 +536,21 @@ window.posCartMethods = {
       Number(product.baseUnitPriceAfterTax || product.db_price_after_tax || product.price || 0) || 0;
     product.baseUnitPriceBeforeTax =
       Number(product.baseUnitPriceBeforeTax || product.priceBeforeTax || product.price_before_tax || 0) || 0;
-    product.selectedSaleUnit = product.selectedSaleUnit || preferredCfg?.unit || product.baseSaleUnit;
-    product.selectedSaleUnitRatio = Number(product.selectedSaleUnitRatio || preferredCfg?.ratio || 1) || 1;
-    this.applySaleUnitPricing(product, preferredCfg);
+    /*
+     * ĐVT bán và TỶ LỆ phải lấy từ CÙNG một dòng bảng giá, không thì lệch pha:
+     * dòng vào giỏ mang sẵn selectedSaleUnit="Lốc" nhưng ratio rơi về 1 → cột
+     * Đơn giá khớp giá "Lốc" (21.500) theo TÊN, còn SL/Thành tiền lại tính theo
+     * ratio 1 (thành tiền 4.300 thay vì 21.500, SL tồn 84 thay vì 16). Khớp lại
+     * config theo TÊN ĐVT đang chọn (không có thì ĐVT bán chính) rồi lấy CẢ tên
+     * lẫn tỷ lệ từ chính nó.
+     */
+    const chosenCfg =
+      (product.selectedSaleUnit
+        ? this.getSaleUnitConfig(saleUnitConfigs, product.selectedSaleUnit, product.selectedSaleUnitRatio)
+        : null) || preferredCfg;
+    product.selectedSaleUnit = chosenCfg?.unit || product.baseSaleUnit || fallbackBaseUnit;
+    product.selectedSaleUnitRatio = Number(chosenCfg?.ratio || 1) || 1;
+    this.applySaleUnitPricing(product, chosenCfg || preferredCfg);
 
     // Chưa có cache thật → hỏi server ở NỀN, không chặn thao tác nào
     if (!cached && sku) {
@@ -573,11 +585,17 @@ window.posCartMethods = {
       Number(product.baseUnitPriceAfterTax || product.db_price_after_tax || product.price || 0) || 0;
     product.baseUnitPriceBeforeTax =
       Number(product.baseUnitPriceBeforeTax || product.priceBeforeTax || product.price_before_tax || 0) || 0;
-    product.selectedSaleUnit =
-      product.selectedSaleUnit || preferredCfg?.unit || product.baseSaleUnit;
-    product.selectedSaleUnitRatio =
-      Number(product.selectedSaleUnitRatio || preferredCfg?.ratio || 1) || 1;
-    this.applySaleUnitPricing(product, preferredCfg);
+    /*
+     * ĐVT bán và TỶ LỆ lấy từ CÙNG một dòng bảng giá (xem enrichProductWithSaleUnitsSync).
+     * Khớp config theo TÊN ĐVT đang chọn để Đơn giá / SL / Thành tiền không lệch pha.
+     */
+    const chosenCfg =
+      (product.selectedSaleUnit
+        ? this.getSaleUnitConfig(saleUnitConfigs, product.selectedSaleUnit, product.selectedSaleUnitRatio)
+        : null) || preferredCfg;
+    product.selectedSaleUnit = chosenCfg?.unit || product.baseSaleUnit || fallbackBaseUnit;
+    product.selectedSaleUnitRatio = Number(chosenCfg?.ratio || 1) || 1;
+    this.applySaleUnitPricing(product, chosenCfg || preferredCfg);
 
     return product;
   },
