@@ -198,7 +198,7 @@ if (isset($wpdb)) {
     if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $__ph_pm_t)) === $__ph_pm_t) {
         foreach ((array) $wpdb->get_results(
             "SELECT HTTTID, HTTTTEN, NHID FROM {$__ph_pm_t}
-              WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'QR VTB CT', N'Đa HTTT')
+              WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'Chuyển khoản', N'QR VTB CT', N'Đa HTTT')
               ORDER BY SortOrder, HTTTTEN",
             ARRAY_A
         ) as $__ph_pm) {
