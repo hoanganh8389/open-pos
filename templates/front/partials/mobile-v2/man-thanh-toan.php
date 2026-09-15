@@ -200,13 +200,21 @@ tgs_mv2_head('Thanh toán', [
 
 </div>
 
-<div class="m-foot">
-    <button type="button" class="m-btn m-btn--primary"
+<div class="m-foot" style="display:flex;gap:8px;">
+    <button type="button" class="m-btn m-btn--primary" style="flex:1;"
         :disabled="!mobileHasConfirmedCustomer() || !canStartCompactCheckout()"
         x-on:click="await mobileConfirmPayment()">
         <span x-show="!mobileHasConfirmedCustomer()">Vui lòng chọn khách</span>
         <span x-show="mobileHasConfirmedCustomer() && !isCompactCheckoutBusy()">Hoàn tất đơn</span>
         <span x-show="mobileHasConfirmedCustomer() && isCompactCheckoutBusy()" x-cloak
             x-text="isVerifyingCart ? 'Đang kiểm tra tồn…' : 'Đang tạo đơn…'"></span>
+    </button>
+    <!-- GHI (THU SAU) — bán nợ: tạo đơn + đẩy HTsoft, KHÔNG sinh phiếu thu. Thu sau ở Lịch sử. -->
+    <button type="button" class="m-btn" style="flex:0 0 auto;"
+        x-show="!hasPendingExchangeReturn()"
+        :disabled="!mobileHasConfirmedCustomer() || !canStartCompactCheckout() || isCompactCheckoutBusy()"
+        title="Ghi phiếu bán nợ — thu tiền của khách sau"
+        x-on:click="await ghiThuSau()">
+        Ghi (thu sau)
     </button>
 </div>

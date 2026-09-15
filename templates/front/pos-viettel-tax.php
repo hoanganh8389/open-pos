@@ -50,6 +50,14 @@ $bill_store_config = [
         </div>
     </div>
 
+    <?php if (class_exists('TGS_Book_Close') && TGS_Book_Close::is_active()) : ?>
+        <!-- ── CẢNH BÁO KHÓA SỔ ──────────────────────────────────────────── -->
+        <div style="margin:8px 0;padding:10px 14px;border:1px solid #f0b4b6;background:#fcf0f1;border-radius:8px;color:#8a1f1f;font-weight:600;">
+            🔒 Shop đã KHÓA SỔ đến <?php echo esc_html(TGS_Book_Close::label()); ?>.
+            Phiếu tạo trước-hoặc-bằng thời điểm này KHÔNG gửi/đẩy lại thuế hay HTsoft được nữa (đang chốt dữ liệu đồng bộ).
+        </div>
+    <?php endif; ?>
+
     <!-- ── Toast ──────────────────────────────────────────────────────── -->
     <div x-show="toast.show" x-transition
         class="fixed rounded-xl px-5 py-3 text-sm font-medium"

@@ -115,6 +115,27 @@ class TGS_POS_HTsoft_Invoice_Push
     }
 
     /**
+     * GATE KHÓA SỔ (per-website): phiếu tạo TRƯỚC-hoặc-BẰNG mốc khóa sổ -> ĐÓNG BĂNG,
+     * KHÔNG cho đẩy/sửa HTsoft/VAT nữa (đang chốt dữ liệu cũ để đồng bộ). Đọc created_at
+     * của phiếu theo id rồi hỏi TGS_Book_Close. Trả '' nếu ĐƯỢC PHÉP; trả LỜI NHẮN sạch
+     * (không lộ SQL) nếu bị khóa. Class chưa nạp / không rõ giờ tạo -> cho qua ('').
+     * Phiếu tạo SAU mốc (đơn mới) -> luôn '' -> bán/đẩy bình thường.
+     */
+    private static function book_close_block(int $ledger_id): string
+    {
+        if (!class_exists('TGS_Book_Close') || $ledger_id <= 0) {
+            return '';
+        }
+        global $wpdb;
+        $lt = $wpdb->prefix . 'local_ledger';
+        $created = (string) $wpdb->get_var($wpdb->prepare(
+            "SELECT created_at FROM `{$lt}` WHERE local_ledger_id=%d",
+            $ledger_id
+        ));
+        return TGS_Book_Close::is_locked($created) ? TGS_Book_Close::locked_message() : '';
+    }
+
+    /**
      * KHÓA serialize theo CHI NHÁNH khi cấp số phiếu HTsoft (MySQL GET_LOCK — cùng MySQL
      * cho cả network nên chặn được mọi site/user đẩy vào cùng chi nhánh). Vì BHDCODE không
      * có unique index, HTsoft chỉ IF EXISTS trong sproc (không atomic) -> 2 người đẩy đồng
@@ -279,8 +300,15 @@ class TGS_POS_HTsoft_Invoice_Push
                 $mid
             ));
             $m = json_decode((string) $mv, true);
-            if (is_array($m) && !empty($m['payment_receipts']) && is_array($m['payment_receipts'])) {
-                $receipts = $m['payment_receipts'];
+            if (is_array($m)) {
+                // BÁN NỢ (Ghi thu sau): KHÔNG sinh phiếu thu nào — trả rỗng, KHÔNG rơi
+                // vào fallback tiền mặt bên dưới. Thu tiền sau qua Lịch sử thanh toán.
+                if (!empty($m['credit_sale'])) {
+                    return [];
+                }
+                if (!empty($m['payment_receipts']) && is_array($m['payment_receipts'])) {
+                    $receipts = $m['payment_receipts'];
+                }
             }
         }
         if (empty($receipts)) {
@@ -373,6 +401,22 @@ class TGS_POS_HTsoft_Invoice_Push
             ];
         }
         return $payments;
+    }
+
+    /** Đơn BÁN NỢ (Ghi thu sau)? = meta local_ledger có cờ credit_sale. */
+    private static function is_credit_sale($order): bool
+    {
+        global $wpdb;
+        $mid = (int) ($order->local_ledger_meta_id ?? 0);
+        if ($mid <= 0) {
+            return false;
+        }
+        $mv = $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_meta_value FROM {$wpdb->prefix}local_ledger_meta WHERE local_ledger_meta_id=%d",
+            $mid
+        ));
+        $m = json_decode((string) $mv, true);
+        return is_array($m) && !empty($m['credit_sale']);
     }
 
     /** Đơn có phần ĐỐI TRỪ (đổi trả)? = payment_receipts có dòng offset_netting. */
@@ -618,6 +662,9 @@ class TGS_POS_HTsoft_Invoice_Push
         if ($sale_ledger_id <= 0) {
             return ['ok' => false, 'error' => 'Thiếu mã đơn.'];
         }
+        if ($blk = self::book_close_block($sale_ledger_id)) {
+            return ['ok' => false, 'error' => $blk, 'book_closed' => true];
+        }
 
         $lt = $wpdb->prefix . 'local_ledger';
         $order = $wpdb->get_row($wpdb->prepare("SELECT * FROM `{$lt}` WHERE local_ledger_id=%d", $sale_ledger_id));
@@ -669,6 +716,16 @@ class TGS_POS_HTsoft_Invoice_Push
             }
         }
 
+        // BÁN NỢ (Ghi thu sau): hóa đơn KHÔNG phiếu thu -> header BANHOADON = "Công nợ"
+        // (còn nợ toàn bộ). Thu tiền sau qua Lịch sử thanh toán sẽ sinh phiếu thu + re-đẩy.
+        $is_credit = self::is_credit_sale($order);
+        if ($is_credit) {
+            $cn = self::httt_by_name((string) apply_filters('tgs_pos_htsoft_credit_httt_name', 'Công nợ'));
+            if (!empty($cn['id'])) {
+                $inv_httt = ['id' => $cn['id'], 'ten' => $cn['ten']];
+            }
+        }
+
         $base_payload = [
             'khach'    => ['ma' => $cust['code'], 'ten' => $cust['name'], 'di_dong' => $cust['phone']],
             'nvid'     => $branch['nvid'],
@@ -682,7 +739,7 @@ class TGS_POS_HTsoft_Invoice_Push
             // Đơn ĐỔI TRẢ: cho phép hóa đơn KHÔNG phiếu thu khi khách trả thêm 0đ (payments
             // rỗng vì dòng đối trừ đã bị bỏ). Giữ CÒN NỢ = tổng -> để BANHOANTRADOITRU đối trừ.
             // Không có cờ này -> connector auto tạo phiếu thu tiền mặt -> hết nợ -> KHÔNG đối trừ được.
-            'allow_no_receipt' => self::has_offset_netting($order),
+            'allow_no_receipt' => self::has_offset_netting($order) || $is_credit,
             'ngay_hd'  => $ngay_hd,    // ngày bán thật (không dùng now())
             'ghi_chu'  => mb_substr((string) $order->local_ledger_note, 0, 100), // DIENGIAI nvarchar(100)
         ];
@@ -1162,6 +1219,9 @@ class TGS_POS_HTsoft_Invoice_Push
         if (!$led) {
             return ['ok' => false, 'error' => 'Không thấy phiếu xuất điều chỉnh.'];
         }
+        if ($blk = self::book_close_block((int) $ledger_id)) {
+            return ['ok' => false, 'error' => $blk, 'book_closed' => true];
+        }
         $items = $wpdb->get_results($wpdb->prepare(
             "SELECT local_product_sku sku, quantity, local_ledger_item_unit_name unit,
                     local_ledger_item_unit_ratio ratio, price
@@ -1389,6 +1449,9 @@ class TGS_POS_HTsoft_Invoice_Push
         if (self::is_bill_z($sale_ledger_id, $bhdcode)) {
             return ['ok' => false, 'skipped' => 'bill Z (nội bộ, không khai thuế)'];
         }
+        if ($blk = self::book_close_block($sale_ledger_id)) {
+            return ['ok' => false, 'error' => $blk, 'book_closed' => true];
+        }
 
         // 3) Số hóa đơn + thuế (SoHD = seri + số; tỷ lệ = thuế/trước-thuế).
         $series = trim((string) $v['invoice_series']);
@@ -1590,6 +1653,9 @@ class TGS_POS_HTsoft_Invoice_Push
         if ($bhtcode === '' || stripos($bhtcode, 'BT') === 0) {
             return ['ok' => false, 'skipped' => 'phiếu hoàn chưa đẩy HTsoft'];
         }
+        if ($blk = self::book_close_block($return_ledger_id)) {
+            return ['ok' => false, 'error' => $blk, 'book_closed' => true];
+        }
 
         // 3) Series/mẫu/thuế từ payload điều chỉnh giảm (số đã gửi CQT — bất biến).
         $pay = json_decode((string) $r['request_payload'], true);
@@ -1707,6 +1773,9 @@ class TGS_POS_HTsoft_Invoice_Push
         ));
         if (!$order) {
             return ['ok' => false, 'error' => 'Không tìm thấy đơn.'];
+        }
+        if ($blk = self::book_close_block($sale_ledger_id)) {
+            return ['ok' => false, 'error' => $blk, 'book_closed' => true];
         }
         $meta = self::get_meta($sale_ledger_id);
         $bhdcode = (string) ($meta['bhdcode'] ?? '');
@@ -1861,6 +1930,9 @@ class TGS_POS_HTsoft_Invoice_Push
         if (!$order) {
             return ['ok' => false, 'error' => 'Không tìm thấy đơn.'];
         }
+        if ($blk = self::book_close_block($sale_ledger_id)) {
+            return ['ok' => false, 'error' => $blk, 'book_closed' => true];
+        }
 
         // Mã + id phiếu HTsoft: phiếu chính lấy ở meta của chính đơn; bill Z lấy ở phiếu cha.
         $meta = self::get_meta($sale_ledger_id);
@@ -1939,6 +2011,10 @@ class TGS_POS_HTsoft_Invoice_Push
             return ['ok' => false, 'error' => 'Thiếu mã đơn.'];
         }
 
+        if ($blk = self::book_close_block($main_sale_ledger_id)) {
+            return ['ok' => false, 'error' => $blk, 'book_closed' => true];
+        }
+
         // Đơn chưa đẩy HTsoft thì thôi (chưa có phiếu để sửa) — không phải lỗi.
         $meta = self::get_meta($main_sale_ledger_id);
         if (empty($meta['bhdcode'])) {
@@ -1989,6 +2065,9 @@ class TGS_POS_HTsoft_Invoice_Push
         }
         if (!empty($meta['bhdcode_z'])) {
             return ['ok' => true, 'bhdcode_z' => (string) $meta['bhdcode_z'], 'already' => true];
+        }
+        if ($blk = self::book_close_block($main_sale_ledger_id)) {
+            return ['ok' => false, 'error' => $blk, 'book_closed' => true];
         }
 
         $branch = self::branch_context();
@@ -2090,6 +2169,9 @@ class TGS_POS_HTsoft_Invoice_Push
         $bhdcode = (string) ($meta['bhdcode'] ?? '');
         if ($bhdcode === '') {
             return ['ok' => true, 'skipped' => 'Đơn chưa đẩy HTsoft.'];
+        }
+        if ($blk = self::book_close_block($order_id)) {
+            return ['ok' => false, 'error' => $blk, 'book_closed' => true];
         }
         $branch = self::branch_context();
         if ($branch['srid'] === '' || $branch['code_prefix'] === '') {
@@ -2220,6 +2302,9 @@ class TGS_POS_HTsoft_Invoice_Push
         $bhdcode = (string) ($meta['bhdcode'] ?? '');
         if ($bhdcode === '') {
             return ['ok' => true, 'skipped' => 'Đơn chưa đẩy HTsoft.'];
+        }
+        if ($blk = self::book_close_block($order_id)) {
+            return ['ok' => false, 'error' => $blk, 'book_closed' => true];
         }
         $branch = self::branch_context();
         if ($branch['srid'] === '' || $branch['code_prefix'] === '') {
@@ -2386,6 +2471,9 @@ class TGS_POS_HTsoft_Invoice_Push
         $ret = $wpdb->get_row($wpdb->prepare("SELECT * FROM `{$lt}` WHERE local_ledger_id=%d", $return_ledger_id));
         if (!$ret) {
             return ['ok' => false, 'error' => 'Không tìm thấy phiếu hoàn.'];
+        }
+        if ($blk = self::book_close_block($return_ledger_id)) {
+            return ['ok' => false, 'error' => $blk, 'book_closed' => true];
         }
 
         $meta = self::get_meta($return_ledger_id);

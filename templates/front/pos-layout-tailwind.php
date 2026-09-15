@@ -6841,6 +6841,18 @@ if (
                                     </svg>
                                 </span>
                             </button>
+                            <!--
+                                GHI (THU SAU) — bán nợ: tạo đơn + đẩy HTsoft nhưng KHÔNG sinh
+                                phiếu thu. Dùng khi khách chưa trả / phòng lúc lỗi. Thu tiền sau
+                                ở "Lịch sử thanh toán". Ẩn khi đơn đang đối trừ đổi trả.
+                            -->
+                            <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--light"
+                                x-show="!hasPendingExchangeReturn()"
+                                :disabled="!canStartCompactCheckout() || isCompactCheckoutBusy()"
+                                title="Ghi phiếu bán nợ — thu tiền của khách sau (không sinh phiếu thu)"
+                                x-on:click="ghiThuSau()">
+                                Ghi (thu sau)
+                            </button>
                         </div>
                     </div>
                 </section>

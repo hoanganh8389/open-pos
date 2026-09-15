@@ -1217,6 +1217,11 @@ class TGS_POS_Order_Handler
             'is_split_payment' => !empty($payment_plan['is_split_payment']) ? 1 : 0,
             'payment_sync_status' => $has_pending_receipts ? 'pending' : 'completed',
         ];
+        // BÁN NỢ (Ghi thu sau): đánh dấu để KHÔNG sinh phiếu thu (kể cả khi đẩy HTsoft
+        // — payments_of() đọc cờ này để bỏ fallback tiền mặt). Thu tiền sau qua Lịch sử.
+        if (!empty($payment_plan['credit_sale'])) {
+            $sale_meta_data['credit_sale'] = 1;
+        }
         if ($checkout_token !== '') {
             $sale_meta_data['checkout_token'] = $checkout_token;
         }

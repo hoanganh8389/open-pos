@@ -57,6 +57,24 @@ class TGS_POS_Ajax_Receipt_Method
     }
 
     /**
+     * GATE KHÓA SỔ: phiếu bán CHA tạo trước-hoặc-bằng mốc khóa sổ -> không cho sửa/tách
+     * hình thức phiếu thu. Trả LỜI NHẮN sạch (không lộ SQL); '' nếu OK / class chưa nạp.
+     */
+    private static function book_close_block_receipt($order_id)
+    {
+        $order_id = (int) $order_id;
+        if (!class_exists('TGS_Book_Close') || $order_id <= 0) {
+            return '';
+        }
+        global $wpdb;
+        $created = (string) $wpdb->get_var($wpdb->prepare(
+            "SELECT created_at FROM {$wpdb->prefix}local_ledger WHERE local_ledger_id=%d",
+            $order_id
+        ));
+        return TGS_Book_Close::is_locked($created) ? TGS_Book_Close::locked_message() : '';
+    }
+
+    /**
      * Danh sách hình thức cho ô chọn.
      *
      * Lấy thẳng từ danh mục chung để sau này thêm hình thức mới là tự có ở đây.
@@ -294,6 +312,11 @@ class TGS_POS_Ajax_Receipt_Method
             wp_send_json_error(['message' => 'Không tìm thấy phiếu thu này.']);
         }
 
+        // KHÓA SỔ: phiếu bán cha tạo trước-hoặc-bằng mốc khóa sổ -> KHÔNG cho sửa hình thức TT.
+        if ($blk = self::book_close_block_receipt((int) ($receipt['local_ledger_parent_id'] ?? 0))) {
+            wp_send_json_error(['message' => $blk, 'book_closed' => true]);
+        }
+
         $meta = json_decode((string) ($receipt['local_ledger_meta_value'] ?? ''), true);
         $meta = is_array($meta) ? $meta : [];
 
@@ -520,6 +543,11 @@ class TGS_POS_Ajax_Receipt_Method
 
         if (empty($receipt)) {
             wp_send_json_error(['message' => 'Không tìm thấy phiếu thu này.']);
+        }
+
+        // KHÓA SỔ: phiếu bán cha tạo trước-hoặc-bằng mốc khóa sổ -> KHÔNG cho tách hình thức TT.
+        if ($blk = self::book_close_block_receipt((int) ($receipt['local_ledger_parent_id'] ?? 0))) {
+            wp_send_json_error(['message' => $blk, 'book_closed' => true]);
         }
 
         $original_amount = (int) round((float) ($receipt['local_ledger_total_amount'] ?? 0));

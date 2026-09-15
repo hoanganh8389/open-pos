@@ -55,6 +55,25 @@ class TGS_POS_Ajax_Order
         return (float) round((float) $amount, 0);
     }
 
+    /**
+     * GATE KHÓA SỔ cho thao tác TRÊN 1 PHIẾU đã tạo (thu thêm, sửa HTTT...). Phiếu tạo
+     * trước-hoặc-bằng mốc khóa sổ của website -> trả LỜI NHẮN sạch (không lộ SQL); '' nếu OK.
+     * Class chưa nạp / không rõ giờ tạo -> cho qua.
+     */
+    private static function book_close_block_order($order_id)
+    {
+        $order_id = (int) $order_id;
+        if (!class_exists('TGS_Book_Close') || $order_id <= 0) {
+            return '';
+        }
+        global $wpdb;
+        $created = (string) $wpdb->get_var($wpdb->prepare(
+            "SELECT created_at FROM {$wpdb->prefix}local_ledger WHERE local_ledger_id=%d",
+            $order_id
+        ));
+        return TGS_Book_Close::is_locked($created) ? TGS_Book_Close::locked_message() : '';
+    }
+
     private static function ensure_person_optional_columns($person_table)
     {
         global $wpdb;
@@ -201,6 +220,16 @@ class TGS_POS_Ajax_Order
         $checkout_token = self::normalize_checkout_token($_POST['checkout_token'] ?? '');
 
         /*
+         * ─── GHI PHIẾU — THU TIỀN SAU (bán nợ) ──────────────────────────────
+         *
+         * Nút "Ghi (thu sau)" ở khu thanh toán: đơn vẫn tạo + đẩy HTsoft y như
+         * thường, NHƯNG KHÔNG sinh phiếu thu nào (coi như bán nợ). Thu tiền của
+         * khách sau qua "Lịch sử thanh toán → thu thêm" (đã re-đẩy HTsoft). Dùng
+         * cho lúc lỗi/khách chưa trả. Bắn Zalo cảnh báo sau khi tạo xong.
+         */
+        $credit_sale = !empty($_POST['credit_sale']);
+
+        /*
          * ─── HOÀN HÀNG KẾT HỢP ĐỔI TRẢ ───────────────────────────────────────
          *
          * Đơn này còn kèm một phiếu hoàn CHƯA TỒN TẠI (tạo ở commit_pos_sale(),
@@ -344,6 +373,21 @@ class TGS_POS_Ajax_Order
         );
         if (is_wp_error($payment_plan)) {
             wp_send_json_error(['message' => $payment_plan->get_error_message()]);
+        }
+
+        /*
+         * BÁN NỢ: bỏ MỌI phiếu thu (kể cả cổng QR) — chỉ tạo đơn + đẩy hóa đơn.
+         * Giữ nhãn "Ghi nợ (thu sau)" để bill/lịch sử hiển thị rõ; đơn thành công
+         * nợ 100%, thu tiền sau qua Lịch sử thanh toán.
+         */
+        if ($credit_sale) {
+            $payment_plan['initial_receipts'] = [];
+            $payment_plan['pending_payment_receipts'] = [];
+            $payment_plan['is_split_payment'] = 0;
+            $payment_plan['online_gateway_id'] = '';
+            $payment_plan['payment_method'] = 'debt';
+            $payment_plan['payment_method_label'] = 'Ghi nợ (thu sau)';
+            $payment_plan['credit_sale'] = 1;
         }
 
         if ($checkout_token !== '') {
@@ -522,6 +566,7 @@ class TGS_POS_Ajax_Order
             'wc_order_id' => $wc_order_id,
             'checkout_token' => $checkout_token,
             'pending_exchange' => $pending_exchange,
+            'credit_sale' => $credit_sale ? 1 : 0,
         ];
 
         // Đối với cổng thanh toán online (QR ngân hàng/ví):
@@ -592,6 +637,26 @@ class TGS_POS_Ajax_Order
          */
         if (!empty($commit_result['order_id'])) {
             $commit_result['payment_snapshot'] = self::get_payment_snapshot((int) $commit_result['order_id']);
+        }
+
+        /*
+         * BÁN NỢ (Ghi thu sau) đã tạo xong → bắn Zalo cảnh báo shop cần xử lý thu
+         * tiền sau (qua tgs_audit_log). Best-effort, KHÔNG để lỗi log chặn phản hồi.
+         */
+        if ($credit_sale && !empty($commit_result['order_id'])) {
+            $commit_result['credit_sale'] = 1;
+            try {
+                do_action('tgs_pos_credit_sale_written', [
+                    'blog_id'        => get_current_blog_id(),
+                    'sale_ledger_id' => (int) $commit_result['order_id'],
+                    'sale_code'      => (string) ($commit_result['sale_code'] ?? $sale_code),
+                    'total'          => (float) $total,
+                    'customer_name'  => (string) $customer_name,
+                    'admin_blog'     => get_current_blog_id(),
+                ]);
+            } catch (\Throwable $e) {
+                error_log('[TGS POS] credit_sale do_action loi: ' . $e->getMessage());
+            }
         }
         if ($is_woo_gateway && $wc_order_id > 0) {
             $commit_result['wc_order_id'] = $wc_order_id;
@@ -6138,6 +6203,10 @@ class TGS_POS_Ajax_Order
         $payment_request_id = intval($_POST['payment_request_id'] ?? 0);
         $request_key = sanitize_key(wp_unslash($_POST['request_key'] ?? ''));
 
+        if ($blk = self::book_close_block_order($order_id)) {
+            wp_send_json_error(['message' => $blk, 'book_closed' => true]);
+        }
+
         /*
          * "Hình thức" ở Thu thêm giờ hiển thị đủ danh mục như Đa hình thức
          * thanh toán: cash/card, TỪNG cổng QR shop đã cấu hình (ttck_up_<bank_id>,
@@ -6428,6 +6497,10 @@ class TGS_POS_Ajax_Order
         $lines_raw = json_decode((string) wp_unslash($_POST['lines'] ?? ''), true);
         $payment_request_id = intval($_POST['payment_request_id'] ?? 0);
         $request_key = sanitize_key(wp_unslash($_POST['request_key'] ?? ''));
+
+        if ($blk = self::book_close_block_order($order_id)) {
+            wp_send_json_error(['message' => $blk, 'book_closed' => true]);
+        }
 
         if (!is_array($lines_raw) || count($lines_raw) < 1) {
             wp_send_json_error(['message' => 'Đa HTTT cần ít nhất 1 hình thức.']);
@@ -8308,6 +8381,10 @@ class TGS_POS_Ajax_Order
         $ledger_id = intval($_POST['ledger_id'] ?? 0);
         if ($ledger_id <= 0) {
             wp_send_json_error(['message' => 'Thiếu ledger_id']);
+        }
+
+        if ($blk = self::book_close_block_order($ledger_id)) {
+            wp_send_json_error(['message' => $blk, 'book_closed' => true]);
         }
 
         $order_note = sanitize_textarea_field(wp_unslash($_POST['order_note'] ?? ''));
