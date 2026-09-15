@@ -180,7 +180,7 @@ $customer_receipt_template_path = TMDPOS_PLUGIN_PATH . 'assets/js/pos-receipt-te
                 <label class="text-sm font-medium text-slate-700">Phương thức hoàn tiền
                     <select id="customer-return-payment" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                         <option value="cash">Tiền mặt</option>
-                        <option value="bank_transfer">Chuyển khoản</option>
+                        <option value="bank_transfer">QR VTB CT</option>
                         <option value="card">Thẻ</option>
                     </select>
                 </label>

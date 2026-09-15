@@ -81,7 +81,7 @@ window.posSplitPaymentMethods = {
     );
   },
 
-  /** Các hình thức TT đã đồng bộ + tick Hiện POS (ngoài Tiền mặt/Chuyển khoản) — cho Đa HTTT. */
+  /** Các hình thức TT đã đồng bộ + tick Hiện POS (ngoài Tiền mặt/QR VTB CT) — cho Đa HTTT. */
   getHtsoftSplitExtraOptions() {
     const pms = Array.isArray(window.posTailwindConfig?.htsoftPaymentMethods)
       ? window.posTailwindConfig.htsoftPaymentMethods
@@ -95,7 +95,7 @@ window.posSplitPaymentMethods = {
   },
 
   getSplitBaseMethodOptions() {
-    // "quét mã đi" (cổng QR động) hiện là "Chuyển khoản" — bỏ "Thẻ" + tên cổng thô.
+    // "quét mã đi" (cổng QR động) hiện là "QR VTB CT" — bỏ "Thẻ" + tên cổng thô.
     const qrOptions = (Array.isArray(this.wooGateways) ? this.wooGateways : [])
       .filter(
         (gateway) =>
@@ -104,7 +104,7 @@ window.posSplitPaymentMethods = {
             String(gateway.title || gateway.method_title || "").toLowerCase().includes("quét mã")),
       )
       .slice(0, 1)
-      .map((gateway) => ({ value: gateway.id, label: "Chuyển khoản" }));
+      .map((gateway) => ({ value: gateway.id, label: "QR VTB CT" }));
 
     return [
       { value: "cash", label: "Tiền mặt" },

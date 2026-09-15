@@ -441,7 +441,7 @@ class TGS_POS_Ajax_Return
         $amount      = round((float) ($result['total_return_amount'] ?? 0));
         $reason      = trim((string) ($ctx['reason'] ?? ''));
 
-        $method_map = ['cash' => 'Tiền mặt', 'bank_transfer' => 'Chuyển khoản', 'card' => 'Thẻ'];
+        $method_map = ['cash' => 'Tiền mặt', 'bank_transfer' => 'QR VTB CT', 'card' => 'Thẻ'];
         $method_label = $method_map[$ctx['payment_method'] ?? 'cash'] ?? (string) ($ctx['payment_method'] ?? 'Tiền mặt');
 
         $summary = sprintf(

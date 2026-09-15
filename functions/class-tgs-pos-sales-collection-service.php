@@ -166,7 +166,7 @@ final class TGS_POS_Sales_Collection_Service
         if ($method === 'card') return 'Thẻ';
         if (strpos($method, 'voucher') === 0) return 'Voucher';
         if ($method === 'bank_transfer' || $method === 'transfer' || strpos($method, 'ttck_up_') === 0) {
-            return 'Chuyển khoản';
+            return 'QR VTB CT';
         }
         return $method;
     }

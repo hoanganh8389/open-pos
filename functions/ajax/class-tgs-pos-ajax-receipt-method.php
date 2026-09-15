@@ -75,7 +75,7 @@ class TGS_POS_Ajax_Receipt_Method
         if (!class_exists('TGS_POS_Payment_Method')) {
             return [
                 ['key' => 'cash', 'label' => 'Tiền mặt', 'receipt' => 'cash'],
-                ['key' => 'bank_transfer', 'label' => 'Chuyển khoản', 'receipt' => 'bank_transfer'],
+                ['key' => 'bank_transfer', 'label' => 'QR VTB CT', 'receipt' => 'bank_transfer'],
                 ['key' => 'card', 'label' => 'Thẻ', 'receipt' => 'card'],
             ];
         }
@@ -101,7 +101,7 @@ class TGS_POS_Ajax_Receipt_Method
 
                 $rows = !empty($gateway_rows) ? $gateway_rows : [[
                     'key' => 'bank_transfer',
-                    'label' => (string) ($info['label'] ?? 'Chuyển khoản'),
+                    'label' => (string) ($info['label'] ?? 'QR VTB CT'),
                     'receipt' => (string) ($info['receipt'] ?? 'bank_transfer'),
                 ]];
             } else {
@@ -179,10 +179,10 @@ class TGS_POS_Ajax_Receipt_Method
      */
     private static function apply_method_to_meta(array $meta, $method, $override_label = '')
     {
-        // Hình thức đồng bộ từ danh mục HTsoft ('httt_<HTTTID>'): local coi như 'Chuyển khoản'
+        // Hình thức đồng bộ từ danh mục HTsoft ('httt_<HTTTID>'): local coi như 'QR VTB CT'
         // (nhóm transfer cho quỹ/báo cáo), giữ nhãn HTTT thật + khoá chi tiết để đẩy đúng HTsoft.
         if (stripos((string) $method, 'httt_') === 0) {
-            $label = $override_label !== '' ? $override_label : 'Chuyển khoản';
+            $label = $override_label !== '' ? $override_label : 'QR VTB CT';
             $meta['receipt_method'] = 'bank_transfer';
             $meta['receipt_method_source'] = $method;
             $meta['payment_method_label'] = $label;

@@ -75,8 +75,8 @@ class TGS_POS_Exchange_Return_Service
 
         $label_map = [
             'cash' => 'Tiền mặt',
-            'transfer' => 'Chuyển khoản',
-            'bank_transfer' => 'Chuyển khoản',
+            'transfer' => 'QR VTB CT',
+            'bank_transfer' => 'QR VTB CT',
             'card' => 'Thẻ',
             'split' => 'Hỗn hợp',
         ];

@@ -289,7 +289,7 @@ class TGS_POS_HTsoft_Invoice_Push
 
         $bank    = self::default_bank_nhid();
         $httt_cash = self::httt_by_name('Tiền mặt');       // [HTTTID, HTTTTEN]
-        $httt_bank = self::httt_by_name('Chuyển khoản');
+        $httt_bank = self::httt_by_name('QR VTB CT');
 
         // DIENGIAI (cột "Ghi chú phiếu thu" ở HTsoft): PHIẾU BÁN thường = "Thanh toán ngay"
         // (khớp POS bán lẻ native HTsoft). ĐƠN ĐỔI TRẢ (khách TRẢ THÊM) = "Thanh toán thêm khi đổi trả"
@@ -365,7 +365,7 @@ class TGS_POS_HTsoft_Invoice_Push
             $httt = $is_cash ? $httt_cash : $httt_bank;
             $payments[] = [
                 'htttid'       => $httt['id'] ?? '',
-                'htttten'      => $httt['ten'] ?? ($is_cash ? 'Tiền mặt' : 'Chuyển khoản'),
+                'htttten'      => $httt['ten'] ?? ($is_cash ? 'Tiền mặt' : 'QR VTB CT'),
                 'nhid'         => $is_cash ? null : $bank,
                 'paid_by_cash' => $is_cash ? 1 : 0,
                 'amount'       => $amt,
@@ -2161,7 +2161,7 @@ class TGS_POS_HTsoft_Invoice_Push
     {
         $bank      = self::default_bank_nhid();
         $httt_cash = self::httt_by_name('Tiền mặt');
-        $httt_bank = self::httt_by_name('Chuyển khoản');
+        $httt_bank = self::httt_by_name('QR VTB CT');
         $mapped = [];
         $ids = [];
         foreach ($new_receipts as $nr) {
@@ -2189,7 +2189,7 @@ class TGS_POS_HTsoft_Invoice_Push
             $is_cash = $method === 'cash' || mb_stripos($label, 'tiền mặt') !== false;
             $httt = $is_cash ? $httt_cash : $httt_bank;
             $mapped[] = [
-                'htttid' => $httt['id'] ?? '', 'htttten' => $httt['ten'] ?? ($is_cash ? 'Tiền mặt' : 'Chuyển khoản'),
+                'htttid' => $httt['id'] ?? '', 'htttten' => $httt['ten'] ?? ($is_cash ? 'Tiền mặt' : 'QR VTB CT'),
                 'nhid' => $is_cash ? null : $bank, 'paid_by_cash' => $is_cash ? 1 : 0,
                 'amount' => $amt, 'ghi_chu' => $ghi_chu,
             ];

@@ -123,14 +123,14 @@ if (class_exists('TGS_POS_Ajax_Order') && method_exists('TGS_POS_Ajax_Order', 'r
 }
 
 // HÌNH THỨC THANH TOÁN đã đồng bộ + tick "Hiện POS" (show_pos=1) — cho modal Đa HTTT.
-// Loại Tiền mặt / Chuyển khoản / Đa HTTT (đã có sẵn ngoài). value = HTTTID để đẩy đúng phiếu thu.
+// Loại Tiền mặt / QR VTB CT (= "Chuyển khoản" cũ, đã gộp) / Đa HTTT (đã có sẵn ngoài). value = HTTTID để đẩy đúng phiếu thu.
 $tgs_htsoft_pms = [];
 if (isset($wpdb)) {
     $__pm_t = $wpdb->base_prefix . 'htsoft_hinhthuctt'; // global: chung toàn network
     if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $__pm_t)) === $__pm_t) {
         foreach ((array) $wpdb->get_results(
             "SELECT HTTTID, HTTTTEN, HASDETAIL, PaidByQRCode, NHID FROM {$__pm_t}
-              WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'Chuyển khoản', N'Đa HTTT')
+              WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'Chuyển khoản', N'QR VTB CT', N'Đa HTTT')
               ORDER BY SortOrder, HTTTTEN",
             ARRAY_A
         ) as $__pm) {

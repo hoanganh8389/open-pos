@@ -2600,8 +2600,8 @@ class TGS_POS_Ajax_Order
 
         $labels = [
             'cash' => 'Tiền mặt',
-            'transfer' => 'Chuyển khoản',
-            'bank_transfer' => 'Chuyển khoản',
+            'transfer' => 'QR VTB CT',
+            'bank_transfer' => 'QR VTB CT',
             'card' => 'Thẻ',
             'qr' => 'QR CODE',
         ];
@@ -4710,7 +4710,7 @@ class TGS_POS_Ajax_Order
              * AGR CT / POS VTB CN (thẻ) và voucher KHÔNG đụng (nhãn riêng, giữ tách).
              */
             if (stripos((string) $source_method, 'ttck_up_') === 0 || mb_stripos($label, 'qr đi') !== false) {
-                $label = 'Chuyển khoản' . ((mb_stripos($label, 'đối trừ') !== false) ? ' (đối trừ)' : '');
+                $label = 'QR VTB CT' . ((mb_stripos($label, 'đối trừ') !== false) ? ' (đối trừ)' : '');
             }
 
             /*
@@ -7517,7 +7517,7 @@ class TGS_POS_Ajax_Order
          * voucher KHÔNG dính vì không mang chữ "Đi".
          */
         if (mb_stripos($label, 'qr đi') !== false) {
-            $label = 'Chuyển khoản' . ((mb_stripos($label, 'đối trừ') !== false) ? ' (đối trừ)' : '');
+            $label = 'QR VTB CT' . ((mb_stripos($label, 'đối trừ') !== false) ? ' (đối trừ)' : '');
         }
 
         return $label;

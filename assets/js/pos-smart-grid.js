@@ -113,7 +113,7 @@
     /*
      * Người dùng gõ CHỮ vào ô lọc của cột tiền thì hiểu là tìm theo chữ, đừng
      * bắt bẻ. Trước đây cứ cột tiền là ép so sánh số: ô không có số nào thì
-     * loại thẳng dòng, nên chọn "Tiền mặt + Chuyển khoản" ra bảng rỗng.
+     * loại thẳng dòng, nên chọn "Tiền mặt + QR VTB CT" ra bảng rỗng.
      */
     var looksNumeric = /^(>=|<=|>|<|=)?-?[\d.,]+$/.test(input)
       || /^-?[\d.,]+\.\.-?[\d.,]+$/.test(input);

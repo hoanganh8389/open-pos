@@ -1648,7 +1648,7 @@ window.posMobileFlowMethods = {
    *
    * Bản trước rời màn ngay khi `lastOrderInfo` đổi. Sai với hai luồng:
    *
-   *   • Chuyển khoản QR: đơn được lưu ở trạng thái CHỜ XÁC NHẬN và giỏ được
+   *   • QR VTB CT QR: đơn được lưu ở trạng thái CHỜ XÁC NHẬN và giỏ được
    *     GIỮ NGUYÊN (xem shouldPreservePendingInvoice trong pos-order.js). Rời
    *     màn lúc này là bỏ người bán lại giữa chừng — mã QR còn đang hiện mà
    *     phía sau đã nhảy về màn bán hàng.

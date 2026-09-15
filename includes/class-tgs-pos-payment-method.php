@@ -61,12 +61,12 @@ class TGS_POS_Payment_Method
                 'receipt' => 'cash',
             ],
             'transfer' => [
-                'label' => 'Chuyển khoản',
+                'label' => 'QR VTB CT',
                 'group' => self::GROUP_TRANSFER,
                 'receipt' => 'bank_transfer',
             ],
             'bank_transfer' => [
-                'label' => 'Chuyển khoản',
+                'label' => 'QR VTB CT',
                 'group' => self::GROUP_TRANSFER,
                 'receipt' => 'bank_transfer',
             ],

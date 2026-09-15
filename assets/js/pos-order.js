@@ -158,7 +158,7 @@ window.posOrderMethods = {
     this.customerCashGiven = 0;
 
     /*
-     * Chuyển khoản / thẻ / QR: ra đơn thẳng, không hỏi lại.
+     * QR VTB CT / thẻ / QR: ra đơn thẳng, không hỏi lại.
      *
      * Trước đây luôn chặn một hộp xác nhận ("khách lẻ?" hoặc "chắc chắn
      * chưa?") — thêm một nhịp cho việc mà nhân viên vừa mới bấm xong. Đơn
@@ -2247,7 +2247,7 @@ window.posOrderMethods = {
       case "cash":
         return "Tiền mặt";
       case "transfer":
-        return "Chuyển khoản";
+        return "QR VTB CT";
       case "card":
         return "Thẻ";
       default:
