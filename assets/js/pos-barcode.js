@@ -60,6 +60,20 @@ window.posBarcodeMethods = {
     this.keyword = "";
   },
 
+  /*
+   * BẤM LẠI VÀO Ô TÌM KIẾM = KHÔNG xóa từ khoá đang gõ.
+   *
+   * Ô input nằm NGOÀI dropdown kết quả, nên click.away của dropdown coi cú bấm
+   * vào input là "bấm ra ngoài" → handleCompactSearchOutsideClick() xóa keyword,
+   * mất luôn chữ đang gõ (rất khó chịu khi muốn bấm vào gõ bổ sung). Đặt cờ bỏ
+   * qua ngay ở mousedown (chạy TRƯỚC sự kiện click mà .away lắng nghe) để lần
+   * đóng-ngoài này không xóa. Chỉ áp cho cú bấm vào chính ô input; bấm ra chỗ
+   * khác vẫn xóa như cũ. Focus vẫn select() (bôi đen) như bình thường.
+   */
+  markCompactSearchInputInteract() {
+    this._compactSearchIgnoreOutsideClickUntil = Date.now() + 400;
+  },
+
   getCompactSearchSelectionKey(product, index = -1) {
     const key =
       product?.id ||

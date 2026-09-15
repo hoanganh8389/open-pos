@@ -5665,6 +5665,7 @@ if (
                                         autocorrect="off" autocapitalize="off" spellcheck="false"
                                         name="tgs-pos-search-<?php echo esc_attr(wp_generate_password(6, false)); ?>"
                                         x-on:keydown="handleBarcodeKeydown($event)"
+                                        x-on:mousedown="markCompactSearchInputInteract()"
                                         x-on:input="handleSearchInput($event)" x-on:focus="$event.target.select()">
                                     <button type="button" class="pos-compact-searchbox__icon"
                                         x-on:click="openBarcodeCapture()" title="Quét barcode">
