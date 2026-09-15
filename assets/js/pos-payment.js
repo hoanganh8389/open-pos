@@ -1665,7 +1665,7 @@ window.posPaymentMethods = {
    */
   /** Dòng này có được phép bật/tắt gửi thuế không */
   canToggleReviewTaxLine(item) {
-    return !!item && !item.lockedOff && !item.lockedOn;
+    return false; // Promotion lines are fixed by the configured program.
   },
 
   /** Câu giải thích vì sao dòng bị khoá */
@@ -1704,34 +1704,8 @@ window.posPaymentMethods = {
    * phải — nếu không, nhân viên bỏ tích một dòng mà tờ hoá đơn vẫn còn dòng đó
    * thì không biết đâu mà lần.
    */
-  toggleReviewTaxLine(item) {
-    if (!item) return;
-
-    if (!this.canToggleReviewTaxLine(item)) {
-      const note = this.getReviewLineLockNote(item);
-      if (note) this.showToast('info', note);
-      return;
-    }
-
-    const review = this.viettelItemReview || {};
-    const flip = (list) => (Array.isArray(list) ? list : []).map((it) =>
-      it.item_id === item.item_id ? { ...it, excluded: !it.excluded } : it,
-    );
-
-    const giftItems = flip(review.giftItems);
-    const mainItems = flip(review.mainItems);
-    const bills = this.buildReviewBills(giftItems, mainItems, review.promoSplit || null);
-
-    this.viettelItemReview = {
-      ...review,
-      giftItems,
-      mainItems,
-      taxBillItems: bills.taxBillItems,
-      promoBillItems: bills.promoBillItems,
-      _preview: window.tgsCalcInvoicePreview
-        ? window.tgsCalcInvoicePreview([], bills.taxBillItems.filter((it) => !it.excluded), review.under24MainSkus || [])
-        : null,
-    };
+  toggleReviewTaxLine() {
+    this.showToast('info', 'Không được tự thay đổi hàng khuyến mãi hoặc chuyển sang bill Z.');
   },
   /*
    * ═══════════════════════════════════════════════════════════════════════
@@ -1772,30 +1746,8 @@ window.posPaymentMethods = {
   },
 
   /** Mở modal hỏi lại. direction: 'to_promo' (xuống bill Z) | 'to_main' (lên bill chính) */
-  askMoveReviewLine(item, direction) {
-    if (!item) return;
-
-    if (direction === 'to_main') {
-      if (!this.reviewLineCanReturnToMain(item)) {
-        this.showToast(
-          'info',
-          String(item.name || item.sku || 'Dòng này').trim()
-            + ' đã ở bill Z — không tự đưa lại bill chính được. '
-            + 'Muốn khai lên hoá đơn thuế, nhờ kế toán chỉnh sổ.',
-        );
-        return;
-      }
-      this.viettelMoveConfirm = { show: true, item, direction, isSaving: false, error: '' };
-      return;
-    }
-
-    if (!this.canToggleReviewTaxLine(item)) {
-      const note = this.getReviewLineLockNote(item);
-      if (note) this.showToast('info', note);
-      return;
-    }
-
-    this.viettelMoveConfirm = { show: true, item, direction, isSaving: false, error: '' };
+  askMoveReviewLine() {
+    this.showToast('info', 'Không được tự thay đổi hàng khuyến mãi hoặc chuyển sang bill Z.');
   },
 
   cancelMoveReviewLine() {
@@ -1803,46 +1755,8 @@ window.posPaymentMethods = {
     this.viettelMoveConfirm = this.emptyMoveConfirm();
   },
 
-  async confirmMoveReviewLine() {
-    const confirm = this.viettelMoveConfirm || {};
-    const item = confirm.item;
-    const direction = confirm.direction;
-    const saleLedgerId = this.viettelItemReview?.saleLedgerId;
-
-    if (!item || !direction || !saleLedgerId || confirm.isSaving) return;
-
-    this.viettelMoveConfirm = { ...confirm, isSaving: true, error: '' };
-
-    try {
-      const formData = new FormData();
-      formData.append(
-        'action',
-        direction === 'to_promo' ? 'tgs_pos_move_line_to_promo_bill' : 'tgs_pos_move_line_to_main_bill',
-      );
-      formData.append('sale_ledger_id', String(saleLedgerId));
-      formData.append('item_id', String(item.item_id));
-      formData.append('nonce', window.posTailwindConfig?.nonce || '');
-
-      const response = await fetch(
-        window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php',
-        { method: 'POST', body: formData },
-      );
-      const result = await response.json();
-
-      if (!result?.success) {
-        throw new Error(result?.data?.message || 'Không chuyển được dòng hàng.');
-      }
-
-      this.viettelMoveConfirm = this.emptyMoveConfirm();
-      await this.refreshItemReviewLines();
-      this.showToast('success', result?.data?.message || 'Đã chuyển dòng hàng.');
-    } catch (error) {
-      this.viettelMoveConfirm = {
-        ...this.viettelMoveConfirm,
-        isSaving: false,
-        error: error?.message || 'Không chuyển được dòng hàng.',
-      };
-    }
+  confirmMoveReviewLine() {
+    this.showToast('info', 'Không được tự thay đổi hàng khuyến mãi hoặc chuyển sang bill Z.');
   },
 
   /** Nạp lại hai bill từ DB, giữ nguyên thông tin khách đang gõ dở */
@@ -2305,18 +2219,47 @@ window.posPaymentMethods = {
         await this.printReceipt();
       }
 
-      const promoSplit = this.viettelItemReview?.promoSplit
-        || this.lastOrderInfo?.promo_split
-        || null;
-      const promoLedgerId = Number(promoSplit?.sale_ledger_id || promoSplit?.order_id || 0);
-
-      if (promoLedgerId > 0) {
-        await this.printSplitPromoBill(promoLedgerId);
-      }
     } catch (error) {
       console.error('Auto print bills error:', error);
       this.showToast('warning', 'Chưa in được đầy đủ bill. Vào Đơn hàng để in lại.');
     }
+  },
+
+  /** One print job: saved main bill first, then its saved Z bill on a new page. */
+  async prepareReceiptPrintBatch(fallbackHtml) {
+    const mainId = Number(this.lastOrderInfo?.order_id || this.lastOrderInfo?.sale_ledger_id || 0);
+    if (!mainId) throw new Error('Không tìm thấy phiếu bán đã lưu để in.');
+    const readOrder = async (id) => {
+      const fd = new FormData();
+      fd.append('action', 'tgs_pos_get_order_detail');
+      fd.append('order_id', String(id));
+      fd.append('nonce', window.posTailwindConfig?.nonce || '');
+      const response = await fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
+        method: 'POST', body: fd,
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.success || !result.data) {
+        throw new Error(result?.data?.message || 'Không tải đủ hóa đơn. Vui lòng thử in lại.');
+      }
+      return result.data;
+    };
+    const main = await readOrder(mainId);
+    const promoLedgerId = Number(main.promo_split?.order_id || main.promo_split?.sale_ledger_id || 0);
+    if (!promoLedgerId || promoLedgerId === mainId) return { html: fallbackHtml, promoLedgerId: 0 };
+    const promo = await readOrder(promoLedgerId);
+    const helper = window.TGSReceiptTemplate;
+    if (!helper?.generate || !helper?.getPrintStyles) throw new Error('Thiếu mẫu in hóa đơn. Vui lòng tải lại POS.');
+    const store = this.getReceiptStoreConfig();
+    const bills = [main, promo].map((order) =>
+      '<section class="receipt-batch-page">' + helper.generate(order, store)
+        .replace('id="receipt-content"', 'class="receipt-batch-content"') + '</section>',
+    );
+    return {
+      promoLedgerId,
+      html: '<style>' + helper.getPrintStyles().replaceAll('#receipt-content', '.receipt-batch-content')
+        + '.receipt-batch-page + .receipt-batch-page { break-before: page; page-break-before: always; }</style>'
+        + bills.join(''),
+    };
   },
 
   /**

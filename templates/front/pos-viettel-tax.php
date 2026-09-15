@@ -250,52 +250,7 @@ HTML;
         <!-- Overlay -->
         <div class="absolute inset-0 bg-black bg-opacity-70" style="z-index:-1;"></div>
 
-        <!-- HỎI LẠI TRƯỚC KHI CHUYỂN MỘT DÒNG QUA BILL KHÁC -->
-        <div x-show="moveConfirm.show" x-cloak class="absolute inset-0 flex items-center justify-center px-4"
-            style="z-index:20;">
-            <div class="absolute inset-0" style="background:rgba(15,23,42,0.62);"
-                x-on:click="cancelMoveReviewLine()"></div>
-            <div class="relative w-full max-w-md rounded-2xl bg-white overflow-hidden"
-                style="box-shadow:0 25px 60px -12px rgba(0,0,0,0.55);">
-                <div class="px-5 py-3 border-b"
-                    :class="moveConfirm.direction === 'to_promo' ? 'bg-purple-50 border-purple-200' : 'bg-blue-50 border-blue-200'">
-                    <p class="text-base font-bold"
-                        :class="moveConfirm.direction === 'to_promo' ? 'text-purple-900' : 'text-blue-900'"
-                        x-text="moveConfirm.direction === 'to_promo' ? 'Bỏ gửi thuế sản phẩm này?' : 'Đưa sản phẩm này lên bill chính?'"></p>
-                </div>
-                <div class="px-5 py-4 space-y-3">
-                    <div class="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
-                        <p class="text-sm font-semibold text-gray-800"
-                            x-text="moveConfirm.item?.name || ('Item #' + (moveConfirm.item?.item_id || ''))"></p>
-                        <p class="text-xs text-gray-500 font-mono"
-                            x-text="(moveConfirm.item?.sku || '') + ' · SL ' + (window.tgsFmtNum ? window.tgsFmtNum(moveConfirm.item?.quantity || 0) : (moveConfirm.item?.quantity || 0))"></p>
-                    </div>
-                    <p class="text-sm text-gray-700" x-show="moveConfirm.direction === 'to_promo'">
-                        Dòng này sẽ <strong>rời khỏi bill chính</strong> và chuyển sang <strong>bill Z</strong>
-                        để xử lý nội bộ — không khai lên cơ quan thuế.
-                    </p>
-                    <p class="text-sm text-gray-700" x-show="moveConfirm.direction === 'to_main'">
-                        Dòng này sẽ quay lại <strong>bill chính</strong> và <strong>được khai lên hoá đơn thuế</strong>.
-                    </p>
-                    <p class="text-xs text-gray-500">
-                        Bấm xác nhận là hệ thống chuyển ngay trong sổ, không phải chờ tới lúc gửi thuế.
-                    </p>
-                    <p x-show="moveConfirm.error" x-cloak
-                        class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"
-                        x-text="moveConfirm.error"></p>
-                </div>
-                <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 flex items-center justify-end gap-2">
-                    <button type="button" x-on:click="cancelMoveReviewLine()" :disabled="moveConfirm.isSaving"
-                        class="px-4 py-2 rounded-xl border border-gray-300 bg-white text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50">
-                        Huỷ
-                    </button>
-                    <button type="button" x-on:click="confirmMoveReviewLine()" :disabled="moveConfirm.isSaving"
-                        class="px-4 py-2 rounded-xl text-sm font-bold text-white disabled:opacity-60"
-                        :class="moveConfirm.direction === 'to_promo' ? 'bg-purple-600 hover:bg-purple-700' : 'bg-blue-600 hover:bg-blue-700'"
-                        x-text="moveConfirm.isSaving ? 'Đang chuyển…' : (moveConfirm.direction === 'to_promo' ? 'Chuyển sang bill Z' : 'Đưa lên bill chính')"></button>
-                </div>
-            </div>
-        </div>
+        <!-- Promotion lines are read-only; manual bill transfer is disabled. -->
 
         <!-- Full-height shell -->
         <div class="relative flex flex-col h-full">
@@ -606,8 +561,8 @@ HTML;
                             </div>
                             <div class="divide-y divide-gray-100">
                                 <template x-for="it in (itemReview.taxBillItems || [])" :key="'tax_' + it.item_id">
-                                    <button type="button" x-on:click="askMoveReviewLine(it, 'to_promo')"
-                                        :title="canToggleReviewTaxLine(it) ? 'Bấm để chuyển dòng này sang bill Z (xử lý nội bộ)' : getReviewLineLockNote(it)"
+                                    <div
+                                        title="Hàng khuyến mãi được giữ đúng chương trình đã cài đặt."
                                         class="w-full text-left px-3 py-2 hover:bg-blue-50/60 flex items-start gap-2">
                                         <!-- Dấu theo TRẠNG THÁI: ✓ có khai thuế · ✗ không khai.
                                              Ổ khoá tách riêng cho biết dòng nào bấm đổi được. -->
@@ -624,7 +579,7 @@ HTML;
                                         </span>
                                         <span x-show="it.is_gift"
                                             class="flex-shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-100 border border-emerald-300 rounded px-1.5 py-0.5">TẶNG 0đ</span>
-                                    </button>
+                                    </div>
                                 </template>
                                 <div x-show="getReviewTaxBillCount() === 0" class="px-3 py-4 text-center">
                                     <p class="text-sm font-semibold text-gray-700">Không có dòng nào phải gửi thuế</p>
@@ -653,7 +608,7 @@ HTML;
                                 <template x-for="it in (itemReview.promoBillItems || [])" :key="'promo_' + it.item_id">
                                     <!-- MỘT CHIỀU: mọi dòng ở bill Z đều KHOÁ, không kéo lại bill
                                          chính ở đây. Bấm vào chỉ hiện lời nhắc nhờ kế toán. -->
-                                    <button type="button" x-on:click="askMoveReviewLine(it, 'to_main')"
+                                    <div
                                         :title="getReviewLineLockNote({ ...it, lockReason: it.lockReason || 'moved' })"
                                         class="w-full text-left px-3 py-2 flex items-start gap-2 bg-purple-50 hover:bg-purple-100">
                                         <span class="flex-shrink-0 mt-0.5 text-base font-bold leading-none text-rose-500">✗</span>
@@ -671,7 +626,7 @@ HTML;
                                             class="flex-shrink-0 text-[10px] font-bold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5">CHƯA TÁCH</span>
                                         <span x-show="it.lockReason === 'moved'"
                                             class="flex-shrink-0 text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-300 rounded px-1.5 py-0.5">NV CHUYỂN</span>
-                                    </button>
+                                    </div>
                                 </template>
                             </div>
                             <p class="px-3 py-2 text-xs text-purple-700 bg-purple-50/60 border-t border-purple-200">
