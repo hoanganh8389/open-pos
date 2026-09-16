@@ -1216,37 +1216,40 @@ function initPosApp() {
     consumePrefetchedSaleCode() {
       const prefetchedCode =
         Array.isArray(this.prefetchedSaleCodes) && this.prefetchedSaleCodes.length > 0
-          ? String(this.prefetchedSaleCodes.shift() || "").trim().toUpperCase()
+          ? String(this.prefetchedSaleCodes[0] || "").trim().toUpperCase()
           : "";
-      if (prefetchedCode) {
-        this.ensureSaleCodePool();
-      }
+
+      /*
+       * Đây là cache của MỘT mã preview, không phải hàng đợi mã đã đặt trước:
+       * sp_GetMaxCode2 chỉ đọc MAX+1 nên nhiều tab có thể cùng thấy một mã.
+       * Không shift() và không gọi HTsoft để "bù pool" tại đây; mã preview mới
+       * chỉ được thay khi HTsoft vừa tạo phiếu thành công và trả next_sale_code.
+       */
       return prefetchedCode;
     },
 
     ingestPrefetchedSaleCodes(payload = null) {
-      const nextCodes = [];
+      /*
+       * Server đã gọi HTsoft sau khi chốt phiếu và trả số KẾ TIẾP. Phải thay
+       * cache cũ bằng đúng số này; append sẽ khiến tab bán tiếp theo lấy mã cũ
+       * trước, tạo cảm giác màn hình chậm một nhịp.
+       *
+       * Giữ fallback prefetched_sale_codes cho response/bản server cũ, nhưng
+       * cache luôn chỉ có một giá trị mới nhất.
+       */
+      const nextCode = String(
+        payload?.next_sale_code ||
+          (Array.isArray(payload?.prefetched_sale_codes)
+            ? payload.prefetched_sale_codes[0]
+            : "") ||
+          "",
+      )
+        .trim()
+        .toUpperCase();
 
-      if (payload?.next_sale_code) {
-        nextCodes.push(String(payload.next_sale_code || "").trim().toUpperCase());
+      if (nextCode) {
+        this.prefetchedSaleCodes = [nextCode];
       }
-
-      if (Array.isArray(payload?.prefetched_sale_codes)) {
-        payload.prefetched_sale_codes.forEach((code) => {
-          nextCodes.push(String(code || "").trim().toUpperCase());
-        });
-      }
-
-      if (!Array.isArray(this.prefetchedSaleCodes)) {
-        this.prefetchedSaleCodes = [];
-      }
-
-      nextCodes.forEach((code) => {
-        if (!code) return;
-        if (!this.prefetchedSaleCodes.includes(code)) {
-          this.prefetchedSaleCodes.push(code);
-        }
-      });
     },
 
     async ensureSaleCodePool(minCount = null) {
@@ -1347,8 +1350,6 @@ function initPosApp() {
           if (typeof this.queueCartStateSave === "function") {
             this.queueCartStateSave();
           }
-
-          this.ensureSaleCodePool();
 
           return saleCode;
         } catch (error) {
