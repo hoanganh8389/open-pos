@@ -30,6 +30,13 @@ class TGS_POS_Transfer_Sync
     /** Cửa sổ poll (ngày) — khớp htsoft_transfers_poll. */
     const POLL_DAYS = 7;
 
+    /** Option per-blog: mốc UPDATEDDATE (HTsoft) LỚN NHẤT đã xử lý — chỉ kéo phiếu mới hơn mốc. */
+    const OPT_SEEN = 'tgs_pos_transfer_seen_updated';
+
+    /** Vùng đệm (giây): khi lọc theo mốc thì LÙI lại chừng này để tự-lành (idempotent nên quét lại vô hại,
+     *  phòng lệch giờ web↔SQL hoặc phiếu sát mốc). 900s = 15 phút. */
+    const SEEN_OVERLAP_SEC = 900;
+
     /* ---- Cầu tới hằng/loại của service nội bộ (giữ 1 nguồn sự thật) ---- */
     private static function svc()
     {
@@ -152,7 +159,17 @@ class TGS_POS_Transfer_Sync
             return ['ok' => false, 'source' => 'local', 'error' => 'Chưa sẵn sàng đọc HTsoft.', 'results' => []];
         }
 
-        $rows = TGS_POS_HTsoft_Invoice_Push::htsoft_transfers_poll(null, self::POLL_DAYS);
+        // Watermark: chỉ kéo phiếu có UPDATEDDATE > mốc đã xử lý, LÙI lại 1 vùng đệm để tự-lành
+        // (idempotent nên quét lại vài phiếu gần đây vô hại). Mốc rỗng (lần đầu) → null = quét full
+        // cửa sổ POLL_DAYS để nạp ban đầu. KHÔNG cắt tải khi dry-run (preview cần thấy toàn cảnh).
+        $seen  = (string) get_option(self::OPT_SEEN, '');
+        $since = null;
+        if (!$dry && $seen !== '') {
+            $ts = strtotime(substr($seen, 0, 19)); // cắt mili-giây (.mmm) để strtotime parse chắc
+            if ($ts) { $since = date('Y-m-d H:i:s', $ts - self::SEEN_OVERLAP_SEC); }
+        }
+
+        $rows = TGS_POS_HTsoft_Invoice_Push::htsoft_transfers_poll($since, self::POLL_DAYS);
         if (!is_array($rows)) {
             // tắt đọc / thiếu connector → không có gì để đồng bộ (không lỗi)
             return ['ok' => true, 'source' => 'local', 'results' => [], 'summary' => ['polled' => 0]];
@@ -180,6 +197,20 @@ class TGS_POS_Transfer_Sync
 
             if ($is_dest) { $r = self::materialize_side($row, 'in', $dry);  $results[] = $r; $tally($r); }
             if ($is_src)  { $r = self::materialize_side($row, 'out', $dry); $results[] = $r; $tally($r); }
+        }
+
+        // Đẩy mốc = UPDATEDDATE LỚN NHẤT vừa kéo (poll đã lọc sẵn theo srid + sắp xếp UPDATEDDATE tăng).
+        // Nhờ vùng đệm SEEN_OVERLAP_SEC nên phiếu lỡ lỗi vẫn được quét lại ~15' tới → tự-lành, không cần
+        // checkpoint phức tạp. Không đẩy mốc khi dry-run.
+        if (!$dry) {
+            $max_upd = '';
+            foreach ($rows as $row) {
+                $u = (string) ($row['UPDATEDDATE'] ?? '');
+                if ($u !== '' && $u > $max_upd) { $max_upd = $u; }
+            }
+            if ($max_upd !== '' && $max_upd > $seen) {
+                update_option(self::OPT_SEEN, $max_upd, false);
+            }
         }
 
         return [
