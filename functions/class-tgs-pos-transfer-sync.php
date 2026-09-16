@@ -281,7 +281,7 @@ class TGS_POS_Transfer_Sync
         }
 
         $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT local_ledger_item_id, local_product_sku, quantity, price FROM {$I}
+            "SELECT local_ledger_item_id, local_product_sku, quantity, price, local_ledger_item_note FROM {$I}
               WHERE local_ledger_id=%d AND (is_deleted=0 OR is_deleted IS NULL)", $child_id), ARRAY_A);
         $existing = [];
         foreach ($rows as $r) { $existing[(string) $r['local_product_sku']] = $r; }
@@ -291,16 +291,37 @@ class TGS_POS_Transfer_Sync
         foreach (self::build_items($lines, $child_type) as $it) { $desired[(string) $it['local_product_sku']] = $it; }
 
         $changed = 0; $now = current_time('mysql');
+
+        // Ghi chú phiếu (DIENGIAI) — kế toán sửa ghi chú cũng phải đồng bộ + báo "vừa sửa".
+        // So trim 2 vế (khớp granularity), khác → cập nhật phiếu CHA + đếm là 1 thay đổi.
+        $desired_note = self::compose_note($phieu, trim((string) ($phieu['PCKCODE'] ?? '')));
+        $cur_note = (string) $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_note FROM {$L} WHERE local_ledger_id=%d", $parent_id));
+        if (trim($cur_note) !== trim($desired_note)) {
+            $changed++;
+            if (!$dry) {
+                $wpdb->update($L, ['local_ledger_note' => $desired_note, 'updated_at' => $now], ['local_ledger_id' => $parent_id]);
+            }
+        }
+
         foreach ($desired as $sku => $it) {
             if (isset($existing[$sku])) {
                 $ex = $existing[$sku];
-                if (abs((float) $ex['quantity'] - (float) $it['quantity']) > 0.0001
-                    || abs((float) $ex['price'] - (float) $it['price']) > 0.0001) {
+                // Cột DB là decimal(15,3): so ở ĐỘ CHÍNH XÁC 3 SỐ LẺ để reconcile HỘI TỤ.
+                // DONGIA HTsoft là giá quy đổi (÷ tỉ lệ) nên lẻ vô hạn (vd 390433.3333…); lưu bị cắt
+                // còn .333. Nếu so ngưỡng 0.0001 (mịn hơn độ lưu 0.001) thì poll nào cũng thấy lệch
+                // → báo "1 phiếu vừa sửa" liên tục dù kế toán KHÔNG đụng gì. Làm tròn 3 số lẻ cả 2 vế.
+                $note_diff = trim((string) ($ex['local_ledger_item_note'] ?? '')) !== trim((string) ($it['local_ledger_item_note'] ?? ''));
+                if (abs(round((float) $ex['quantity'], 3) - round((float) $it['quantity'], 3)) > 0.0005
+                    || abs(round((float) $ex['price'], 3) - round((float) $it['price'], 3)) > 0.0005
+                    || $note_diff) {
                     $changed++;
                     if (!$dry) {
                         $wpdb->update($I, [
                             'quantity' => $it['quantity'], 'price' => $it['price'],
-                            'local_ledger_item_unit_quantity' => $it['quantity'], 'updated_at' => $now,
+                            'local_ledger_item_unit_quantity' => $it['quantity'],
+                            'local_ledger_item_note' => (string) ($it['local_ledger_item_note'] ?? ''),
+                            'updated_at' => $now,
                         ], ['local_ledger_item_id' => (int) $ex['local_ledger_item_id']]);
                     }
                 }
@@ -330,6 +351,17 @@ class TGS_POS_Transfer_Sync
             $wpdb->update($L, ['local_ledger_item_id' => $ij, 'local_ledger_total_amount' => $total, 'updated_at' => $now], ['local_ledger_id' => $parent_id]);
         }
         return $changed;
+    }
+
+    /**
+     * Ghi chú phiếu = DIENGIAI thật của HTsoft (kế toán nhập). Rỗng → chuỗi mặc định.
+     * Dùng CHUNG cho lúc tạo (insert_transfer) và lúc so-để-đồng-bộ (reconcile_items) nên
+     * luôn khớp → không báo "vừa sửa" giả.
+     */
+    private static function compose_note(array $phieu, $pckcode)
+    {
+        $dg = trim((string) ($phieu['DIENGIAI'] ?? ''));
+        return $dg !== '' ? $dg : ('Đồng bộ từ HTsoft (phiếu chuyển kho ' . $pckcode . ').');
     }
 
     /** Dựng dòng hàng từ lines HTsoft. SOLUONG của HTsoft đã là số lượng ĐVT gốc (base). */
@@ -387,6 +419,7 @@ class TGS_POS_Transfer_Sync
                 'local_ledger_item_unit_ratio'         => 1,
                 'local_ledger_item_unit_name'          => (string) ($l['UNITTEN'] ?? ''),
                 'price'                                => $price,
+                'local_ledger_item_note'               => trim((string) ($l['GHICHU'] ?? '')),
                 'local_ledger_item_tax_percent'        => (float) ($mrow['tax'] ?? 0),
                 'local_ledger_item_is_kct'             => !empty($mrow['is_kct']) ? 1 : 0,
                 'is_tracking'                          => 1,
@@ -445,7 +478,7 @@ class TGS_POS_Transfer_Sync
                 'local_ledger_ticket_date'     => $ticket_dt,
                 'local_ledger_title'           => $parent_title,
                 'local_ledger_type'            => (int) $type,
-                'local_ledger_note'            => 'Đồng bộ từ HTsoft (phiếu chuyển kho ' . $pckcode . ').',
+                'local_ledger_note'            => self::compose_note($phieu, $pckcode),
                 'local_ledger_total_amount'    => (float) $total,
                 'local_ledger_status'          => $pstatus,
                 'local_ledger_approver_status' => $approver,
