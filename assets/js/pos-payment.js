@@ -867,8 +867,8 @@ window.posPaymentMethods = {
     if (bill !== "") {
       const shopPart = (shopName !== "" ? shopName : shopCode).toUpperCase().replace(/[^A-Z0-9]/g, "");
       const billPart = String(bill).toUpperCase().replace(/[^A-Z0-9]/g, "");
-      // Compact format: "TTQR <BILL> TGS<SHOP>" — short and parseable.
-      return `TTQR ${billPart} TGS${shopPart}`;
+      // Compact format: "TT QR <BILL> TGS<SHOP>" — short and parseable.
+      return `TT QR ${billPart} TGS${shopPart}`;
     }
 
     // If preview memo explicitly set (split preview), use it.

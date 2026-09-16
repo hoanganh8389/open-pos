@@ -10,7 +10,8 @@ defined('ABSPATH') || exit;
  *   2. AJAX đọc config VietinBank từ wp_options['ttck'].
  *   3. Login (cache transient 50') + search GD ngày hiện tại.
  *   4. So khớp GD với payment_id đang chờ:
- *      - mã thanh toán trong payment.content + amount khớp → settle + return success
+ *      - mã phiếu hiển thị trong payment.bill_code + amount khớp → settle + return success
+ *      - QR cũ: token trong payment.content + amount khớp → settle + return success
  *      - mã thanh toán khớp nhưng lệch amount → cảnh báo, không settle
  *      - không khớp gì → continue
  *   5. Trả JSON để frontend tự quyết định stop / continue / show toast.
@@ -69,12 +70,12 @@ final class TGS_POS_VietinBank_Check
             wp_send_json_success(['status' => 'stop', 'reason' => 'expired_or_cancelled']);
         }
 
-        // Frontend chỉ gửi payment_id; mã thanh toán và số tiền luôn
-        // lấy từ bản ghi server. QR mới không còn chứa bill_code: nó chứa
-        // mã ngẫu nhiên dạng <SHOP>QRxxxxx ở đầu payment.content.
-        $payment_code = self::payment_match_code($payment);
+        // Frontend chỉ gửi payment_id; mã đối soát và số tiền luôn lấy từ bản
+        // ghi server. QR mới ưu tiên bill_code = đúng Số phiếu xuất đang hiển
+        // thị. Token trong content được giữ làm fallback cho QR cũ đã phát.
+        $payment_codes = self::payment_match_codes($payment);
         $expected_amount = intval($payment['amount'] ?? 0);
-        if ($payment_code === '' || $expected_amount <= 0) {
+        if (empty($payment_codes) || $expected_amount <= 0) {
             wp_send_json_error(['message' => 'Payment thiếu mã thanh toán hoặc số tiền đối soát.']);
         }
 
@@ -177,20 +178,37 @@ final class TGS_POS_VietinBank_Check
             if (!self::is_successful_credit($txn)) continue;
 
             $desc = self::transaction_description($txn);
-            $has_payment_code = $desc !== '' && self::description_has_token($desc, $payment_code);
-            if (!$has_payment_code) continue;
+            $matched_payment_code = '';
+            if ($desc !== '') {
+                foreach ($payment_codes as $candidate) {
+                    if (self::description_has_token($desc, $candidate)) {
+                        $matched_payment_code = $candidate;
+                        break;
+                    }
+                }
+            }
+            if ($matched_payment_code === '') continue;
 
             if ($txn_amount === $expected_amount) {
-                self::vtb_log('TICK match | payment_code=' . $payment_code . ' amount=' . $txn_amount . ' idx=' . $idx . ' elapsed=' . self::vtb_elapsed($t0) . 's');
+                self::vtb_log('TICK match | payment_code=' . $matched_payment_code . ' amount=' . $txn_amount . ' idx=' . $idx . ' elapsed=' . self::vtb_elapsed($t0) . 's');
                 return self::settle_and_reply($payment_id, $txn, 'payment_code+amount_match');
             }
 
-            $amount_mismatch = $amount_mismatch ?: $txn;
+            if ($amount_mismatch === null) {
+                $amount_mismatch = [
+                    'txn' => $txn,
+                    'payment_code' => $matched_payment_code,
+                ];
+            }
         }
 
         if ($amount_mismatch !== null) {
             self::vtb_log('TICK amount_mismatch | total_rows=' . count($list) . ' | elapsed=' . self::vtb_elapsed($t0) . 's');
-            return self::reply_amount_mismatch($amount_mismatch, $expected_amount, $payment_code);
+            return self::reply_amount_mismatch(
+                $amount_mismatch['txn'],
+                $expected_amount,
+                $amount_mismatch['payment_code']
+            );
         }
 
         self::vtb_log('TICK continue | total_rows=' . count($list) . ' no_match | elapsed=' . self::vtb_elapsed($t0) . 's');
@@ -230,28 +248,35 @@ final class TGS_POS_VietinBank_Check
     /**
      * Mã phải xuất hiện trên sao kê.
      *
-     * QR hiện tại lưu content dạng "<SHOP>QRxxxxx - <TEN SHOP>". Chỉ
-     * lấy cụm mã đầu chuỗi để không phụ thuộc phần tên shop có thể bị
-     * ngân hàng cắt ngắn. Fallback bill_code giữ khả năng đối soát các QR
-     * cũ đã phát trước khi đổi sang mã ngẫu nhiên.
+     * QR hiện tại lưu bill_code đúng bằng Số phiếu xuất đang hiển thị, nên mã
+     * đó là ứng viên ưu tiên. Đồng thời giữ token <SHOP>QRxxxxx lấy từ content
+     * làm ứng viên thứ hai để QR cũ đã phát vẫn tự đối soát được.
      */
-    private static function payment_match_code(array $payment)
+    private static function payment_match_codes(array $payment)
     {
-        // Prefer explicit bill_code when present (new readable format).
+        $codes = [];
+
+        // QR mới: đúng mã phiếu xuất hiển thị đã được lưu vào bill_code.
         $bill = strtoupper(trim((string) ($payment['bill_code'] ?? '')));
         if ($bill !== '') {
-            // Return the raw bill code (uppercase) — description matcher
-            // will normalize when comparing to bank description.
-            return $bill;
+            $codes[] = $bill;
         }
 
-        // Legacy: try to extract the random QR token at start of content.
+        // QR cũ: token ngẫu nhiên nằm đầu content; bill_code khi đó có thể là
+        // mã local khác hẳn nội dung khách thực sự chuyển khoản.
         $content = strtoupper(trim((string) ($payment['content'] ?? '')));
         if (preg_match('/^([A-Z0-9]+QR[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{5})(?=$|[^A-Z0-9])/', $content, $matches)) {
-            return $matches[1];
+            $codes[] = $matches[1];
         }
 
-        return '';
+        return array_values(array_unique($codes));
+    }
+
+    /** Giữ helper cũ cho các test/reflection bên ngoài đang gọi tên này. */
+    private static function payment_match_code(array $payment)
+    {
+        $codes = self::payment_match_codes($payment);
+        return $codes[0] ?? '';
     }
 
     private static function description_has_token($description, $token)
@@ -262,21 +287,18 @@ final class TGS_POS_VietinBank_Check
             return false;
         }
 
-        // Normalize both strings by removing non-alphanumeric characters.
-        $desc_norm = preg_replace('/[^A-Z0-9]/', '', $description);
+        // Mã phiếu/token QR đều chỉ gồm chữ-số. Chuẩn hoá riêng mã cần tìm,
+        // nhưng KHÔNG xoá dấu phân cách của mô tả: xoá hết rồi strpos() có thể
+        // nhận nhầm mã nằm giữa một chuỗi chữ-số dài hơn.
         $token_norm = preg_replace('/[^A-Z0-9]/', '', $token);
         if ($token_norm === '') return false;
 
-        // If token is reasonably long (>=5 chars) it's safe to search inside
-        // the normalized description — this tolerates banks stripping spaces,
-        // hyphens or reformatting the memo.
-        if (strlen($token_norm) >= 5) {
-            return strpos($desc_norm, $token_norm) !== false;
-        }
-
-        // Fallback for short tokens: use word-boundary safe regex to avoid
-        // false positives matching substrings of longer words.
-        return preg_match('/(?<![A-Z0-9])' . preg_quote($token, '/') . '(?![A-Z0-9])/', $description) === 1;
+        // Chấp nhận khoảng trắng/dấu gạch quanh mã do ngân hàng định dạng lại,
+        // nhưng từ chối khi trước/sau mã vẫn là chữ-số.
+        return preg_match(
+            '/(?<![A-Z0-9])' . preg_quote($token_norm, '/') . '(?![A-Z0-9])/',
+            $description
+        ) === 1;
     }
 
     /** searchType=1 lọc ghi có; nếu API trả status thì chỉ nhận mã thành công. */

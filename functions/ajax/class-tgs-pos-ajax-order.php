@@ -494,16 +494,27 @@ class TGS_POS_Ajax_Order
                 0.0
             );
 
+            /*
+             * Nội dung QR phải bám đúng SỐ PHIẾU XUẤT đang hiển thị trên tab POS.
+             *
+             * $sale_code ở đây có thể đã bị claim_or_issue_sale_code() đổi thành mã
+             * local BT... để làm placeholder trong lúc chờ HTsoft. Nếu dùng mã đó làm
+             * bill_code thì khách quét QR sẽ chuyển khoản với nội dung khác mã nhân
+             * viên đang nhìn trên màn hình. Giữ $sale_code cho payload/commit local,
+             * còn QR dùng nguyên receipt_no đã chuẩn hoá từ invoiceCode của tab.
+             */
+            $qr_bill_code = $receipt_no_normalized !== '' ? $receipt_no_normalized : $sale_code;
+
             $payment = TTCK_API::create_payment([
                 'bank_id' => $payment_plan['online_gateway_id'],
                 'amount' => $pending_gateway_total > 0 ? $pending_gateway_total : $total,
                 'source' => 'pos',
                 'source_ref' => $checkout_token !== '' ? $checkout_token : $sale_code,
-                // Nội dung CK = mã phiếu bán chính + hậu tố cửa hàng (do plugin QR dựng).
-                'bill_code' => $sale_code,
+                // Nội dung CK = đúng mã phiếu đang hiển thị + hậu tố cửa hàng.
+                'bill_code' => $qr_bill_code,
                 // Mã QR sống 5 phút; hết hạn thì server từ chối đối soát/commit.
                 'expires_in' => 300,
-                'note' => 'POS ' . $sale_code . ($receipt_no !== '' ? ' / ' . $receipt_no : ''),
+                'note' => 'POS ' . $sale_code . ($qr_bill_code !== $sale_code ? ' / ' . $qr_bill_code : ''),
             ]);
 
             if (is_wp_error($payment)) {
