@@ -57,6 +57,24 @@ class TGS_POS_Ajax_Receipt_Method
     }
 
     /**
+     * GATE KHÓA SỔ: phiếu bán CHA tạo trước-hoặc-bằng mốc khóa sổ -> không cho sửa/tách
+     * hình thức phiếu thu. Trả LỜI NHẮN sạch (không lộ SQL); '' nếu OK / class chưa nạp.
+     */
+    private static function book_close_block_receipt($order_id)
+    {
+        $order_id = (int) $order_id;
+        if (!class_exists('TGS_Book_Close') || $order_id <= 0) {
+            return '';
+        }
+        global $wpdb;
+        $created = (string) $wpdb->get_var($wpdb->prepare(
+            "SELECT created_at FROM {$wpdb->prefix}local_ledger WHERE local_ledger_id=%d",
+            $order_id
+        ));
+        return TGS_Book_Close::is_locked($created) ? TGS_Book_Close::locked_message() : '';
+    }
+
+    /**
      * Danh sách hình thức cho ô chọn.
      *
      * Lấy thẳng từ danh mục chung để sau này thêm hình thức mới là tự có ở đây.
@@ -75,7 +93,7 @@ class TGS_POS_Ajax_Receipt_Method
         if (!class_exists('TGS_POS_Payment_Method')) {
             return [
                 ['key' => 'cash', 'label' => 'Tiền mặt', 'receipt' => 'cash'],
-                ['key' => 'bank_transfer', 'label' => 'Chuyển khoản', 'receipt' => 'bank_transfer'],
+                ['key' => 'bank_transfer', 'label' => 'QR VTB CT', 'receipt' => 'bank_transfer'],
                 ['key' => 'card', 'label' => 'Thẻ', 'receipt' => 'card'],
             ];
         }
@@ -101,7 +119,7 @@ class TGS_POS_Ajax_Receipt_Method
 
                 $rows = !empty($gateway_rows) ? $gateway_rows : [[
                     'key' => 'bank_transfer',
-                    'label' => (string) ($info['label'] ?? 'Chuyển khoản'),
+                    'label' => (string) ($info['label'] ?? 'QR VTB CT'),
                     'receipt' => (string) ($info['receipt'] ?? 'bank_transfer'),
                 ]];
             } else {
@@ -179,10 +197,10 @@ class TGS_POS_Ajax_Receipt_Method
      */
     private static function apply_method_to_meta(array $meta, $method, $override_label = '')
     {
-        // Hình thức đồng bộ từ danh mục HTsoft ('httt_<HTTTID>'): local coi như 'Chuyển khoản'
+        // Hình thức đồng bộ từ danh mục HTsoft ('httt_<HTTTID>'): local coi như 'QR VTB CT'
         // (nhóm transfer cho quỹ/báo cáo), giữ nhãn HTTT thật + khoá chi tiết để đẩy đúng HTsoft.
         if (stripos((string) $method, 'httt_') === 0) {
-            $label = $override_label !== '' ? $override_label : 'Chuyển khoản';
+            $label = $override_label !== '' ? $override_label : 'QR VTB CT';
             $meta['receipt_method'] = 'bank_transfer';
             $meta['receipt_method_source'] = $method;
             $meta['payment_method_label'] = $label;
@@ -292,6 +310,11 @@ class TGS_POS_Ajax_Receipt_Method
 
         if (empty($receipt)) {
             wp_send_json_error(['message' => 'Không tìm thấy phiếu thu này.']);
+        }
+
+        // KHÓA SỔ: phiếu bán cha tạo trước-hoặc-bằng mốc khóa sổ -> KHÔNG cho sửa hình thức TT.
+        if ($blk = self::book_close_block_receipt((int) ($receipt['local_ledger_parent_id'] ?? 0))) {
+            wp_send_json_error(['message' => $blk, 'book_closed' => true]);
         }
 
         $meta = json_decode((string) ($receipt['local_ledger_meta_value'] ?? ''), true);
@@ -520,6 +543,11 @@ class TGS_POS_Ajax_Receipt_Method
 
         if (empty($receipt)) {
             wp_send_json_error(['message' => 'Không tìm thấy phiếu thu này.']);
+        }
+
+        // KHÓA SỔ: phiếu bán cha tạo trước-hoặc-bằng mốc khóa sổ -> KHÔNG cho tách hình thức TT.
+        if ($blk = self::book_close_block_receipt((int) ($receipt['local_ledger_parent_id'] ?? 0))) {
+            wp_send_json_error(['message' => $blk, 'book_closed' => true]);
         }
 
         $original_amount = (int) round((float) ($receipt['local_ledger_total_amount'] ?? 0));

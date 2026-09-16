@@ -214,7 +214,7 @@ window.posPaymentMethods = {
     this.qrModalMode = "split_preview";
     this.qrPreviewAmount = amount;
     this.qrPreviewMemo = memo;
-    this.qrPreviewTitle = row?.label || "Chuyển khoản";
+    this.qrPreviewTitle = row?.label || "QR VTB CT";
     this.selectedGateway = null;
     this.qrGatewayInfo = null;
     this.qrOrderId = null;
@@ -860,8 +860,22 @@ window.posPaymentMethods = {
     const cfg = window.posTailwindConfig || {};
     const shopCode = String(cfg.qrShopCode || "CNTEST").trim() || "CNTEST";
     const shopName = String(cfg.qrTransferContent || "").trim();
-    const code = `${shopCode}QR${this.randomQrToken(5)}`;
 
+    // If server provided a bill_code, prefer the mandated readable format
+    // used for matching: "TT QR <SHOP> <BILL_CODE>"
+    const bill = String(this.qrGatewayInfo?.bill_code || this.qrPreviewMemo?.bill_code || "").trim();
+    if (bill !== "") {
+      const shopPart = (shopName !== "" ? shopName : shopCode).toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const billPart = String(bill).toUpperCase().replace(/[^A-Z0-9]/g, "");
+      // Compact format: "TT QR <BILL> TGS<SHOP>" — short and parseable.
+      return `TT QR ${billPart} TGS${shopPart}`;
+    }
+
+    // If preview memo explicitly set (split preview), use it.
+    if (this.qrPreviewMemo) return String(this.qrPreviewMemo);
+
+    // Fallback: legacy random token format used for client-side preview.
+    const code = `${shopCode}QR${this.randomQrToken(5)}`;
     return shopName ? `${code} - ${shopName}` : code;
   },
 

@@ -484,7 +484,26 @@ window.posCartMethods = {
      * Chi coi don vi goc la THAT khi trung ten voi DVT ban chinh bang gia tra
      * ve. Khac ten => danh dau `_synthetic`, chi giu lam moc ty le 1.
      */
-    const baseIsFromPriceList = !hasLarge || largeUnit.toLowerCase() === baseUnit.toLowerCase();
+    const sameName = hasLarge && largeUnit.toLowerCase() === baseUnit.toLowerCase();
+
+    /*
+     * ĐVT gốc (product.unit = DONVI của HTsoft) TRÙNG TÊN ĐVT bán chính mà tỷ lệ
+     * quy đổi > 1: DONVI thực ra là ĐVT BÁN (vd "Lốc" = 4 đơn vị nhỏ), KHÔNG phải
+     * đơn vị nhỏ nhất. Để nó ratio 1 thì thêm 1 "Lốc" chỉ trừ 1 tồn và thành tiền
+     * ra bằng giá 1 đơn vị nhỏ (lệch đúng theo tỷ lệ). Nên dựng nó theo ĐÚNG tỷ lệ
+     * bán + giá trọn ĐVT bán; đơn vị nhỏ nhất sẽ được Bảng gốc (unit_base) bổ sung
+     * khi cache cấu hình về. Xem structure_for_skus() bên PHP.
+     */
+    if (sameName && largeRatio > 1) {
+      return [{
+        unit: largeUnit,
+        ratio: largeRatio,
+        unit_price: largePrice > 0
+          ? largePrice
+          : (basePrice > 0 ? Math.round(basePrice * largeRatio) : null),
+        is_default_unit: 1,
+      }];
+    }
 
     const configs = [{
       unit: baseUnit,
@@ -492,10 +511,10 @@ window.posCartMethods = {
       unit_price: basePrice,
       // Không có ĐVT lớn thì đơn vị gốc chính là ĐVT bán chính
       is_default_unit: hasLarge ? 0 : 1,
-      _synthetic: !baseIsFromPriceList,
+      _synthetic: sameName,
     }];
 
-    if (hasLarge && largeUnit.toLowerCase() !== baseUnit.toLowerCase()) {
+    if (hasLarge && !sameName) {
       configs.push({
         unit: largeUnit,
         ratio: largeRatio,

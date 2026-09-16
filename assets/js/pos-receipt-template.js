@@ -107,8 +107,8 @@ window.TGSReceiptTemplate = {
 
     const methodMap = {
       cash: "Tiền mặt",
-      transfer: "Chuyển khoản",
-      bank_transfer: "Chuyển khoản",
+      transfer: "QR VTB CT",
+      bank_transfer: "QR VTB CT",
       card: "Thẻ",
       qr: "QR Code",
       split: "Hỗn hợp",

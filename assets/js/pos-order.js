@@ -158,12 +158,61 @@ window.posOrderMethods = {
     this.customerCashGiven = 0;
 
     /*
-     * Chuyển khoản / thẻ / QR: ra đơn thẳng, không hỏi lại.
+     * QR VTB CT / thẻ / QR: ra đơn thẳng, không hỏi lại.
      *
      * Trước đây luôn chặn một hộp xác nhận ("khách lẻ?" hoặc "chắc chắn
      * chưa?") — thêm một nhịp cho việc mà nhân viên vừa mới bấm xong. Đơn
      * tiền mặt cũng đã bỏ bước này, để hai luồng thao tác giống nhau.
      */
+    this.processSubmitOrder();
+  },
+
+  /**
+   * ─── GHI PHIẾU — THU TIỀN SAU (bán nợ) ────────────────────────────────
+   *
+   * Nút "Ghi (thu sau)" ở khu thanh toán. Đơn vẫn tạo + đẩy HTsoft y như
+   * thường nhưng KHÔNG sinh phiếu thu (coi như bán nợ). Không mở modal thu
+   * tiền mặt, không hỏi tiền khách đưa. Vẫn qua cổng thuế + kiểm giá như
+   * submitOrder. Thu tiền của khách sau ở "Lịch sử thanh toán → thu thêm".
+   */
+  async ghiThuSau() {
+    // Đối trừ (đổi trả) không dùng đường bán nợ — số tiền chênh phải thu ngay.
+    if (typeof this.hasPendingExchangeReturn === "function" && this.hasPendingExchangeReturn()) {
+      if (typeof this.showToast === "function") {
+        this.showToast("warning", "Đơn đổi trả không dùng 'Ghi (thu sau)'. Vui lòng thanh toán phần chênh.");
+      }
+      return;
+    }
+    if (typeof this.giftApprovalCheckoutGate === "function") {
+      const g = await this.giftApprovalCheckoutGate();
+      if (!g.ok) {
+        if (typeof this.showToast === "function") {
+          this.showToast("warning", g.message || "Hoá đơn có quà tặng ngoài chưa được duyệt.");
+        }
+        return;
+      }
+    }
+    if (typeof this.flushPromotionSelectionSync === "function") {
+      this.flushPromotionSelectionSync();
+    }
+    if (typeof this.ensureCartTaxDeclared === "function" && !this.ensureCartTaxDeclared()) {
+      return;
+    }
+    if (typeof this.ensureCartReady === "function") {
+      const ready = await this.ensureCartReady({ actionLabel: "ghi nợ (thu sau)", force: true });
+      if (!ready) return;
+    }
+    if (typeof this.canSubmit === "function" && !this.canSubmit()) return;
+    if (!window.confirm(
+      "Ghi phiếu BÁN NỢ (thu tiền sau)?\n\nĐơn sẽ được tạo + đẩy HTsoft NHƯNG KHÔNG sinh phiếu thu. "
+      + "Nhớ vào 'Lịch sử thanh toán' thu tiền của khách sau."
+    )) {
+      return;
+    }
+    // Bán nợ: không có tiền khách đưa / trả lại.
+    this._creditSale = true;
+    this.customerCashGiven = 0;
+    this.customerCashChange = 0;
     this.processSubmitOrder();
   },
 
@@ -759,6 +808,11 @@ window.posOrderMethods = {
   },
 
   saveOrderToServer() {
+    // BÁN NỢ (Ghi thu sau): đọc-và-xoá cờ NGAY để đơn kế tiếp không dính. Gửi
+    // credit_sale=1 -> server tạo đơn + đẩy HTsoft nhưng KHÔNG sinh phiếu thu.
+    const creditSale = !!this._creditSale;
+    this._creditSale = false;
+
     /*
      * ─── HOÁ ĐƠN ĐANG ĐỐI TRỪ THÌ ĐI ĐƯỜNG KHÁC ─────────────────────────
      *
@@ -994,6 +1048,7 @@ window.posOrderMethods = {
     formData.append("products", JSON.stringify(products));
     formData.append("total", orderTotal);
     formData.append("payment_method", this.paymentMethod);
+    formData.append("credit_sale", creditSale ? "1" : "0");
     formData.append("cash", this.cash);
     formData.append("change", this.change);
     formData.append("customer_cash_given", this.customerCashGiven || 0);
@@ -2247,7 +2302,7 @@ window.posOrderMethods = {
       case "cash":
         return "Tiền mặt";
       case "transfer":
-        return "Chuyển khoản";
+        return "QR VTB CT";
       case "card":
         return "Thẻ";
       default:

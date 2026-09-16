@@ -123,14 +123,14 @@ if (class_exists('TGS_POS_Ajax_Order') && method_exists('TGS_POS_Ajax_Order', 'r
 }
 
 // HÌNH THỨC THANH TOÁN đã đồng bộ + tick "Hiện POS" (show_pos=1) — cho modal Đa HTTT.
-// Loại Tiền mặt / Chuyển khoản / Đa HTTT (đã có sẵn ngoài). value = HTTTID để đẩy đúng phiếu thu.
+// Loại Tiền mặt / QR VTB CT (= "Chuyển khoản" cũ, đã gộp) / Đa HTTT (đã có sẵn ngoài). value = HTTTID để đẩy đúng phiếu thu.
 $tgs_htsoft_pms = [];
 if (isset($wpdb)) {
     $__pm_t = $wpdb->base_prefix . 'htsoft_hinhthuctt'; // global: chung toàn network
     if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $__pm_t)) === $__pm_t) {
         foreach ((array) $wpdb->get_results(
             "SELECT HTTTID, HTTTTEN, HASDETAIL, PaidByQRCode, NHID FROM {$__pm_t}
-              WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'Chuyển khoản', N'Đa HTTT')
+              WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'Chuyển khoản', N'QR VTB CT', N'Đa HTTT')
               ORDER BY SortOrder, HTTTTEN",
             ARRAY_A
         ) as $__pm) {
@@ -5665,6 +5665,7 @@ if (
                                         autocorrect="off" autocapitalize="off" spellcheck="false"
                                         name="tgs-pos-search-<?php echo esc_attr(wp_generate_password(6, false)); ?>"
                                         x-on:keydown="handleBarcodeKeydown($event)"
+                                        x-on:mousedown="markCompactSearchInputInteract()"
                                         x-on:input="handleSearchInput($event)" x-on:focus="$event.target.select()">
                                     <button type="button" class="pos-compact-searchbox__icon"
                                         x-on:click="openBarcodeCapture()" title="Quét barcode">
@@ -6840,6 +6841,18 @@ if (
                                             stroke-linecap="round"></path>
                                     </svg>
                                 </span>
+                            </button>
+                            <!--
+                                GHI (THU SAU) — bán nợ: tạo đơn + đẩy HTsoft nhưng KHÔNG sinh
+                                phiếu thu. Dùng khi khách chưa trả / phòng lúc lỗi. Thu tiền sau
+                                ở "Lịch sử thanh toán". Ẩn khi đơn đang đối trừ đổi trả.
+                            -->
+                            <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--light"
+                                x-show="!hasPendingExchangeReturn()"
+                                :disabled="!canStartCompactCheckout() || isCompactCheckoutBusy()"
+                                title="Ghi phiếu bán nợ — thu tiền của khách sau (không sinh phiếu thu)"
+                                x-on:click="ghiThuSau()">
+                                Ghi (thu sau)
                             </button>
                         </div>
                     </div>

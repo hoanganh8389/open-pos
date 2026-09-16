@@ -237,18 +237,27 @@ if (!class_exists('TGS_POS_Price_List')) {
                     ? self::price_map_for_list($skus, (int) $company_id)
                     : [];
 
+                // Cờ "Hàng chính" (global_product_is_main) đổi THỨ TỰ ưu tiên bảng giá:
+                //   Hàng chính = 1 -> LUÔN ưu tiên bảng giá công ty (chi nhánh chỉ khi công ty thiếu ĐVT đó)
+                //   Hàng chính = 0 -> bảng giá chi nhánh trước, thiếu thì fallback công ty (như cũ)
+                $main_set = self::main_skus($skus);
+
                 $out = [];
                 foreach ($skus as $sku) {
                     if (empty($structure[$sku])) {
                         continue; // không có cấu trúc → xử ở đường cũ bên dưới
                     }
+                    $sku_is_main = isset($main_set[$sku]);
                     foreach ($structure[$sku] as $cfg) {
                         $unit  = $cfg['unit'];
                         $shop  = $shop_prices[$sku][$unit] ?? null;
                         $comp  = $comp_prices[$sku][$unit] ?? null;
 
-                        $price = ($shop && $shop['unit_price'] !== null) ? $shop['unit_price']
-                               : (($comp && $comp['unit_price'] !== null) ? $comp['unit_price'] : null);
+                        $shop_price = ($shop && $shop['unit_price'] !== null) ? $shop['unit_price'] : null;
+                        $comp_price = ($comp && $comp['unit_price'] !== null) ? $comp['unit_price'] : null;
+                        $price = $sku_is_main
+                            ? ($comp_price !== null ? $comp_price : $shop_price)
+                            : ($shop_price !== null ? $shop_price : $comp_price);
 
                         $weight = $cfg['unit_weight_kg'];
                         if ($weight === null && $shop) { $weight = $shop['unit_weight_kg']; }
@@ -287,22 +296,52 @@ if (!class_exists('TGS_POS_Price_List')) {
          */
         private static function legacy_configs_for_skus(array $skus, $list_id, $default_select)
         {
-            $out = self::fetch_configs_for_list($skus, $list_id, $default_select);
+            $company_id = self::has_price_list_column() ? self::company_default_id() : 0;
 
-            if (self::has_price_list_column()) {
-                $company_id = self::company_default_id();
+            // Cờ "Hàng chính" đảo thứ tự ưu tiên bảng giá (xem configs_for_skus).
+            // Cột chưa migrate / không có bảng giá công ty -> mọi mã chạy như cũ.
+            $main_set  = ($company_id && $company_id !== (int) $list_id) ? self::main_skus($skus) : [];
+            $main_list = [];
+            $norm_list = [];
+            foreach ($skus as $sku) {
+                if (isset($main_set[$sku])) { $main_list[] = $sku; }
+                else { $norm_list[] = $sku; }
+            }
+
+            $out = [];
+
+            // Thường: chi nhánh trước, fallback công ty (hành vi cũ, giữ nguyên).
+            if (!empty($norm_list)) {
+                $o = self::fetch_configs_for_list($norm_list, $list_id, $default_select);
                 if ($company_id && $company_id !== (int) $list_id) {
                     $missing = [];
-                    foreach ($skus as $sku) {
-                        if (empty($out[$sku])) { $missing[] = $sku; }
+                    foreach ($norm_list as $sku) {
+                        if (empty($o[$sku])) { $missing[] = $sku; }
                     }
                     if (!empty($missing)) {
                         $fb = self::fetch_configs_for_list($missing, $company_id, $default_select);
                         foreach ($fb as $sku => $cfgs) {
-                            if (!empty($cfgs)) { $out[$sku] = $cfgs; }
+                            if (!empty($cfgs)) { $o[$sku] = $cfgs; }
                         }
                     }
                 }
+                foreach ($o as $sku => $cfgs) { $out[$sku] = $cfgs; }
+            }
+
+            // Hàng chính: bảng giá công ty trước, fallback chi nhánh khi công ty thiếu.
+            if (!empty($main_list)) {
+                $o = self::fetch_configs_for_list($main_list, $company_id, $default_select);
+                $missing = [];
+                foreach ($main_list as $sku) {
+                    if (empty($o[$sku])) { $missing[] = $sku; }
+                }
+                if (!empty($missing)) {
+                    $fb = self::fetch_configs_for_list($missing, $list_id, $default_select);
+                    foreach ($fb as $sku => $cfgs) {
+                        if (!empty($cfgs)) { $o[$sku] = $cfgs; }
+                    }
+                }
+                foreach ($o as $sku => $cfgs) { $out[$sku] = $cfgs; }
             }
 
             return $out;
@@ -648,6 +687,51 @@ if (!class_exists('TGS_POS_Price_List')) {
                 'has_price'       => ($base_price > 0 || ($sale_price !== null && $sale_price > 0)),
                 'configs'         => $configs,
             ];
+        }
+
+        /**
+         * Tập SKU "Hàng chính" (global_product_is_main = 1) — kéo từ HTsoft
+         * (MATHANG.MAINITEM). Quyết định lấy bảng giá công ty thay vì chi nhánh.
+         *
+         * Bảng sản phẩm là bảng NETWORK (base_prefix), is_main theo từng mã.
+         * Cột chưa migrate (shop cũ) hoặc bảng chưa có -> trả rỗng, mọi mã chạy
+         * như cũ (chi nhánh trước, fallback công ty).
+         *
+         * @return array [sku => true]
+         */
+        private static function main_skus(array $skus)
+        {
+            global $wpdb;
+
+            $skus = self::clean_skus($skus);
+            if (empty($skus)) {
+                return [];
+            }
+
+            $table = defined('TGS_TABLE_GLOBAL_PRODUCT_NAME')
+                ? TGS_TABLE_GLOBAL_PRODUCT_NAME
+                : $wpdb->base_prefix . 'global_product_name';
+            if (!self::table_exists($table)) {
+                return [];
+            }
+
+            if (empty($wpdb->get_results("SHOW COLUMNS FROM `{$table}` LIKE 'global_product_is_main'"))) {
+                return [];
+            }
+
+            $out = [];
+            foreach (array_chunk($skus, 500) as $chunk) {
+                $ph = implode(',', array_fill(0, count($chunk), '%s'));
+                $sql = "SELECT global_product_sku FROM {$table}
+                        WHERE global_product_is_main = 1 AND global_product_sku IN ({$ph})";
+                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                $rows = $wpdb->get_col($wpdb->prepare($sql, ...$chunk)) ?: [];
+                foreach ($rows as $s) {
+                    $out[(string) $s] = true;
+                }
+            }
+
+            return $out;
         }
 
         private static function clean_skus(array $skus)

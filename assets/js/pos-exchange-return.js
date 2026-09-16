@@ -68,7 +68,7 @@ window.posExchangeReturnMethods = {
     if (method === "cash") return "Tiền mặt";
 
     const gateway = (this.wooGateways || []).find((item) => item?.id === method);
-    if (gateway) return String(gateway.title || gateway.name || "Chuyển khoản");
+    if (gateway) return String(gateway.title || gateway.name || "QR VTB CT");
 
     return typeof this.getPaymentMethodText === "function"
       ? this.getPaymentMethodText(method)

@@ -93,7 +93,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                 <span class="dashboard-card__hint">Cộng từ các đơn thu tiền mặt · chưa trừ hoàn trả</span>
             </div>
             <div class="dashboard-card">
-                <span class="dashboard-card__label">Chuyển khoản/Thẻ</span>
+                <span class="dashboard-card__label">QR VTB CT/Thẻ</span>
                 <strong id="dashboard-transfer-revenue" class="dashboard-card__value">0đ</strong>
                 <!-- Chia nhỏ ngay trong ô: chuyển khoản bao nhiêu, thẻ bao nhiêu -->
                 <div id="dashboard-transfer-breakdown" class="dashboard-card__breakdown"></div>
@@ -121,7 +121,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             <div class="dashboard-card dashboard-card--net">
                 <span class="dashboard-card__label">Doanh thu cuối cùng</span>
                 <strong id="dashboard-net-revenue" class="dashboard-card__value">0đ</strong>
-                <span class="dashboard-card__hint">Tiền mặt + Chuyển khoản/Thẻ + Voucher - Tiền hoàn</span>
+                <span class="dashboard-card__hint">Tiền mặt + QR VTB CT/Thẻ + Voucher - Tiền hoàn</span>
             </div>
         </div>
 

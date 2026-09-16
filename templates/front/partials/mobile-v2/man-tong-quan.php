@@ -59,7 +59,7 @@ $tgs_mv2_store = get_bloginfo('name');
             </div>
             <div class="m-hero__cell">
                 <b x-text="formatNumber(mobileStat('transfer_revenue'))"></b>
-                <i>Chuyển khoản</i>
+                <i>QR VTB CT</i>
             </div>
         </div>
     </div>

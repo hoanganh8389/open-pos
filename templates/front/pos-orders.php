@@ -593,11 +593,11 @@ function parseLocalDateTime(dateStr) {
 function getPaymentMethodText(method) {
     const methods = {
         cash: 'Tiền mặt',
-        transfer: 'Chuyển khoản',
+        transfer: 'QR VTB CT',
         qr: 'QR CODE',
         card: 'Thẻ',
         split: 'Hỗn hợp',
-        bank_transfer: 'Chuyển khoản',
+        bank_transfer: 'QR VTB CT',
         // Voucher giấy — xem includes/class-tgs-pos-payment-method.php
         voucher: 'Voucher',
         voucher_20k: 'Voucher 20K - TGS Dokma',
@@ -766,7 +766,7 @@ async function saveOrderNote() {
  * Đổ danh sách hình thức thanh toán vào ô chọn.
  *
  * Lấy đúng những hình thức CÓ THẬT trong khoảng ngày đang xem, thay vì liệt kê
- * cứng: đơn kết hợp hiện đúng chuỗi ghép ("Tiền mặt + Chuyển khoản"), và shop
+ * cứng: đơn kết hợp hiện đúng chuỗi ghép ("Tiền mặt + QR VTB CT"), và shop
  * nào không dùng thẻ thì không phải nhìn thấy lựa chọn thừa.
  *
  * Đang lọc dở mà tải lại danh sách thì GIỮ nguyên lựa chọn, trừ khi hình thức

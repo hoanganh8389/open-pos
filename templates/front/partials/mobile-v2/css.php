@@ -2232,7 +2232,7 @@ button.m-prod {
 }
 
 /* Danh mục hình thức thanh toán do từng shop khai, có shop bốn năm mục và nhãn
-   dài ("Chuyển khoản", "Quét mã QR"…). Bốn nút chia đều trên khổ 390px thì chữ
+   dài ("QR VTB CT", "Quét mã QR"…). Bốn nút chia đều trên khổ 390px thì chữ
    bị bóp tới mức không đọc nổi — cho xuống hàng, mỗi hàng tối đa hai nút. */
 .m-seg {
     display: flex;

@@ -1580,8 +1580,8 @@ function initPosApp() {
     },
 
     getCompactPaymentOptions() {
-      // POS rút gọn: Tiền mặt, Chuyển khoản (= cổng QR động), Đa HTTT.
-      // Bỏ "Thẻ" + tên cổng thô. "quét mã đi" = Chuyển khoản (giữ giá trị cổng để QR động chạy).
+      // POS rút gọn: Tiền mặt, QR VTB CT (= cổng QR động), Đa HTTT.
+      // Bỏ "Thẻ" + tên cổng thô. "quét mã đi" = QR VTB CT (giữ giá trị cổng để QR động chạy).
       const gateways = Array.isArray(this.wooGateways) ? this.wooGateways : [];
       const qrGateway = gateways.find(
         (g) =>
@@ -1592,7 +1592,7 @@ function initPosApp() {
 
       const options = [{ value: "cash", label: "Tiền mặt" }];
       if (qrGateway) {
-        options.push({ value: qrGateway.id, label: "Chuyển khoản" });
+        options.push({ value: qrGateway.id, label: "QR VTB CT" });
       }
       options.push({ value: "split", label: "Đa HTTT" });
 

@@ -82,7 +82,7 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
                     <select id="tgs-payment-history-method"
                         class="w-full border border-gray-300 rounded-lg text-sm px-3 py-2 h-10 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400">
                         <option value="cash">Tiền mặt</option>
-                        <option value="bank_transfer">Chuyển khoản</option>
+                        <option value="bank_transfer">QR VTB CT</option>
                         <option value="__multi__">Đa HTTT (chia nhỏ số tiền)</option>
                     </select>
                 </div>
@@ -92,7 +92,7 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
             <div id="tgs-extra-multi-panel" class="hidden space-y-2 border-t border-gray-100 pt-3">
                 <p class="text-[11px] text-gray-500 m-0">
                     Tick hình thức khách trả · phần còn lại tự dồn vào <strong>Tiền mặt</strong> ·
-                    voucher có mệnh giá chỉ nhận bội số · có dòng <strong>Chuyển khoản</strong> thì
+                    voucher có mệnh giá chỉ nhận bội số · có dòng <strong>QR VTB CT</strong> thì
                     bấm "Thu thêm" sẽ ra QR đúng số tiền dòng đó trước.
                 </p>
                 <div id="tgs-extra-multi-rows" class="space-y-1.5 overflow-y-auto pr-1" style="max-height: 14rem;"></div>
@@ -198,7 +198,7 @@ if (isset($wpdb)) {
     if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $__ph_pm_t)) === $__ph_pm_t) {
         foreach ((array) $wpdb->get_results(
             "SELECT HTTTID, HTTTTEN, NHID FROM {$__ph_pm_t}
-              WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'Chuyển khoản', N'Đa HTTT')
+              WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'Chuyển khoản', N'QR VTB CT', N'Đa HTTT')
               ORDER BY SortOrder, HTTTTEN",
             ARRAY_A
         ) as $__ph_pm) {
@@ -236,12 +236,12 @@ if (isset($wpdb)) {
         <div class="px-5 py-4 space-y-3 overflow-y-auto" style="flex: 1 1 auto; min-height: 0;">
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Hình thức mới</label>
-                <!-- GỌN như phiếu bán: Tiền mặt / Chuyển khoản / Đa HTTT. Muốn đổi sang HTTT
+                <!-- GỌN như phiếu bán: Tiền mặt / QR VTB CT / Đa HTTT. Muốn đổi sang HTTT
                      cụ thể (POS VTB CN…) hay tách nhiều loại thì vào "Đa HTTT". -->
                 <select id="tgs-receipt-method-select"
                     class="w-full border border-gray-300 rounded-lg text-sm px-3 py-2 h-10 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400">
                     <option value="cash" data-receipt="cash">Tiền mặt</option>
-                    <option value="bank_transfer" data-receipt="bank_transfer">Chuyển khoản</option>
+                    <option value="bank_transfer" data-receipt="bank_transfer">QR VTB CT</option>
                     <option value="__multi__">Đa HTTT (chia nhỏ số tiền)</option>
                 </select>
             </div>
@@ -299,11 +299,11 @@ if (isset($wpdb)) {
     /*
      * "Hình thức" thu thêm phải đi sát với các cổng QR shop đã cấu hình
      * (ttck_up_<bank_id>, tên hiển thị đúng như menu HÌNH THỨC TT chính) chứ
-     * không phải một mục "Chuyển khoản" chung chung — thu đúng vào đúng số TK
+     * không phải một mục "QR VTB CT" chung chung — thu đúng vào đúng số TK
      * shop đã khai, không phải TK đầu tiên bốc ngẫu nhiên.
      *
      * "Đa HTTT" thu thêm: chia đúng số tiền thu thêm ra nhiều hình thức. Dòng
-     * "Chuyển khoản" trong cụm VẪN đi qua QR động (tiền thật của khách đang vào)
+     * "QR VTB CT" trong cụm VẪN đi qua QR động (tiền thật của khách đang vào)
      * — xem extraMulti* + saveExtraPaymentMulti + tgsConfirmExtraPaymentQr.
      */
     var gatewaysCache = null;
@@ -441,7 +441,7 @@ if (isset($wpdb)) {
     var EXTRA_MULTI_KEY = '__multi__';
     /*
      * Danh mục cho panel Đa HTTT thu-thêm = ĐÚNG NGUỒN với bảng chia ở phiếu bán:
-     * Tiền mặt + Chuyển khoản + các HÌNH THỨC ĐỒNG BỘ (show_pos) từ danh mục HTsoft
+     * Tiền mặt + QR VTB CT + các HÌNH THỨC ĐỒNG BỘ (show_pos) từ danh mục HTsoft
      * (posTailwindConfig.htsoftPaymentMethods, key 'httt_<HTTTID>') + voucher. KHÔNG có Thẻ.
      * Nhờ vậy hình thức khớp danh mục để đẩy chuẩn vào HTsoft. Xem getSplitBaseMethodOptions()
      * ở pos-split-payment.js.
@@ -455,7 +455,7 @@ if (isset($wpdb)) {
                 ? window.posTailwindConfig.htsoftPaymentMethods : []);
         var list = [
             { key: 'cash', label: 'Tiền mặt' },
-            { key: 'bank_transfer', label: 'Chuyển khoản' }
+            { key: 'bank_transfer', label: 'QR VTB CT' }
         ];
         pms.forEach(function (pm) {
             if (pm && pm.value) {
@@ -624,7 +624,7 @@ if (isset($wpdb)) {
         }
     }
 
-    /** Dòng "Chuyển khoản" đang tick (nếu có) — dòng này phải đi qua QR động. */
+    /** Dòng "QR VTB CT" đang tick (nếu có) — dòng này phải đi qua QR động. */
     function extraMultiTransferLine() {
         return extraMultiRows.find(function (r) {
             return r.active && r.key === 'bank_transfer' && Math.round(Number(r.amount) || 0) > 0;
@@ -682,7 +682,7 @@ if (isset($wpdb)) {
 
     /**
      * Nạp select "Hình thức" thu thêm GỌN như ô Hình thức TT ở phiếu bán:
-     * chỉ Tiền mặt / Chuyển khoản / Đa HTTT. "Chuyển khoản" = cổng QR động (như
+     * chỉ Tiền mặt / QR VTB CT / Đa HTTT. "QR VTB CT" = cổng QR động (như
      * phiếu bán); chưa bật cổng nào thì chuyển khoản thủ công (bank_transfer).
      * Muốn chọn hình thức đa dạng thì vào "Đa HTTT" (chia nhỏ số tiền).
      */
@@ -694,10 +694,10 @@ if (isset($wpdb)) {
         var html = '<option value="cash">Tiền mặt</option>';
 
         if (Array.isArray(gateways) && gateways.length > 0) {
-            // Chuyển khoản = cổng QR mặc định (dòng đầu) -> QR động, giống phiếu bán.
-            html += '<option value="' + esc(gateways[0].id) + '">Chuyển khoản</option>';
+            // QR VTB CT = cổng QR mặc định (dòng đầu) -> QR động, giống phiếu bán.
+            html += '<option value="' + esc(gateways[0].id) + '">QR VTB CT</option>';
         } else {
-            html += '<option value="bank_transfer">Chuyển khoản</option>';
+            html += '<option value="bank_transfer">QR VTB CT</option>';
         }
 
         html += '<option value="' + EXTRA_MULTI_KEY + '">Đa HTTT (chia nhỏ số tiền)</option>';
@@ -865,7 +865,7 @@ if (isset($wpdb)) {
     window.tgsOpenExtraPaymentQr = async function (overrideAmount) {
         if (!currentPayload) return;
 
-        // Đa HTTT truyền vào ĐÚNG số tiền của dòng "Chuyển khoản"; thu thêm một
+        // Đa HTTT truyền vào ĐÚNG số tiền của dòng "QR VTB CT"; thu thêm một
         // hình thức thì lấy số ở ô "Số tiền thu thêm".
         var amount = (overrideAmount != null && Number(overrideAmount) > 0)
             ? Math.round(Number(overrideAmount))
@@ -1003,7 +1003,7 @@ if (isset($wpdb)) {
         }
     };
 
-    /** "Chuyển khoản" cũ (không cổng) hoặc một cổng QR cụ thể đã cấu hình (ttck_up_<bank_id>). */
+    /** "QR VTB CT" cũ (không cổng) hoặc một cổng QR cụ thể đã cấu hình (ttck_up_<bank_id>). */
     function isQrMethod(value) {
         return value === 'bank_transfer' || String(value || '').indexOf('ttck_up_') === 0;
     }
@@ -1033,7 +1033,7 @@ if (isset($wpdb)) {
                 return;
             }
 
-            // Có dòng "Chuyển khoản" → tiền thật đang vào, phải qua QR động cho
+            // Có dòng "QR VTB CT" → tiền thật đang vào, phải qua QR động cho
             // ĐÚNG số tiền dòng đó; khách quét xong (tgsConfirmExtraPaymentQr) mới
             // lưu cả cụm. Không có dòng CK thì lưu thẳng.
             var transferLine = extraMultiTransferLine();
