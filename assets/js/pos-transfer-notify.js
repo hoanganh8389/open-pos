@@ -13,8 +13,10 @@
         return;
     }
     // Chỉ quét khi shop này được BẬT ở trang cấu hình (Quản trị → Quét chuyển kho HTsoft).
-    // Mặc định TẮT -> KHÔNG poll (không query HTsoft mỗi phút).
-    if (!cfg.enabled) {
+    // Mặc định TẮT -> KHÔNG poll. LƯU Ý: wp_localize_script ÉP giá trị về CHUỖI, nên enabled
+    // là "0"/"1" (chuỗi). Dùng parseInt: "0"/undefined -> 0 (tắt), "1" -> 1 (bật). KHÔNG dùng
+    // !cfg.enabled vì "0" là chuỗi khác rỗng -> truthy -> lọt gate.
+    if (!parseInt(cfg.enabled, 10)) {
         return;
     }
     var POLL_MS = 60000;
