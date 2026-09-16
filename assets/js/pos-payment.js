@@ -1679,7 +1679,7 @@ window.posPaymentMethods = {
    */
   /** Dòng này có được phép bật/tắt gửi thuế không */
   canToggleReviewTaxLine(item) {
-    return false; // Promotion lines are fixed by the configured program.
+    return !!item && !item.lockedOff && !item.lockedOn;
   },
 
   /** Câu giải thích vì sao dòng bị khoá */
@@ -1718,8 +1718,8 @@ window.posPaymentMethods = {
    * phải — nếu không, nhân viên bỏ tích một dòng mà tờ hoá đơn vẫn còn dòng đó
    * thì không biết đâu mà lần.
    */
-  toggleReviewTaxLine() {
-    this.showToast('info', 'Không được tự thay đổi hàng khuyến mãi hoặc chuyển sang bill Z.');
+  toggleReviewTaxLine(item) {
+    this.askMoveReviewLine(item, 'to_promo');
   },
   /*
    * ═══════════════════════════════════════════════════════════════════════
@@ -1760,8 +1760,30 @@ window.posPaymentMethods = {
   },
 
   /** Mở modal hỏi lại. direction: 'to_promo' (xuống bill Z) | 'to_main' (lên bill chính) */
-  askMoveReviewLine() {
-    this.showToast('info', 'Không được tự thay đổi hàng khuyến mãi hoặc chuyển sang bill Z.');
+  askMoveReviewLine(item, direction) {
+    if (!item) return;
+
+    if (direction === 'to_main') {
+      if (!this.reviewLineCanReturnToMain(item)) {
+        this.showToast(
+          'info',
+          String(item.name || item.sku || 'Dòng này').trim()
+            + ' đã ở bill Z — không tự đưa lại bill chính được. '
+            + 'Muốn khai lên hoá đơn thuế, nhờ kế toán chỉnh sổ.',
+        );
+        return;
+      }
+      this.viettelMoveConfirm = { show: true, item, direction, isSaving: false, error: '' };
+      return;
+    }
+
+    if (!this.canToggleReviewTaxLine(item)) {
+      const note = this.getReviewLineLockNote(item);
+      if (note) this.showToast('info', note);
+      return;
+    }
+
+    this.viettelMoveConfirm = { show: true, item, direction, isSaving: false, error: '' };
   },
 
   cancelMoveReviewLine() {
@@ -1769,8 +1791,49 @@ window.posPaymentMethods = {
     this.viettelMoveConfirm = this.emptyMoveConfirm();
   },
 
-  confirmMoveReviewLine() {
-    this.showToast('info', 'Không được tự thay đổi hàng khuyến mãi hoặc chuyển sang bill Z.');
+  async confirmMoveReviewLine() {
+    const confirm = this.viettelMoveConfirm || {};
+    const item = confirm.item;
+    const direction = confirm.direction;
+    const saleLedgerId = this.viettelItemReview?.saleLedgerId;
+
+    if (!item || !direction || !saleLedgerId || confirm.isSaving) return;
+
+    this.viettelMoveConfirm = { ...confirm, isSaving: true, error: '' };
+
+    try {
+      const formData = new FormData();
+      formData.append(
+        'action',
+        direction === 'to_promo' ? 'tgs_pos_move_line_to_promo_bill' : 'tgs_pos_move_line_to_main_bill',
+      );
+      formData.append('sale_ledger_id', String(saleLedgerId));
+      formData.append('item_id', String(item.item_id));
+      formData.append('nonce', window.posTailwindConfig?.nonce || '');
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php',
+        { method: 'POST', body: formData },
+      );
+      const result = await response.json();
+
+      if (!result?.success) {
+        throw new Error(result?.data?.message || 'Không chuyển được dòng hàng.');
+      }
+
+      this.viettelMoveConfirm = this.emptyMoveConfirm();
+      await this.refreshItemReviewLines();
+      this.showToast('success', result?.data?.message || 'Đã chuyển dòng hàng.');
+      if (result?.data?.htsoft_warning) {
+        this.showToast('warning', 'HTsoft: ' + result.data.htsoft_warning);
+      }
+    } catch (error) {
+      this.viettelMoveConfirm = {
+        ...this.viettelMoveConfirm,
+        isSaving: false,
+        error: error?.message || 'Không chuyển được dòng hàng.',
+      };
+    }
   },
 
   /** Nạp lại hai bill từ DB, giữ nguyên thông tin khách đang gõ dở */

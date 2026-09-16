@@ -36,10 +36,7 @@ class TGS_POS_Promo_Split_Service
     /** Chuyển một dòng từ bill chính XUỐNG bill Z. */
     public static function move_item_to_promo($main_sale_ledger_id, $item_id, $user_id = 0)
     {
-        return new WP_Error(
-            'promo_split_manual_disabled',
-            'Không được tự chuyển hàng khuyến mãi sang bill Z. Hàng khuyến mãi phải giữ đúng chương trình đã cài đặt.'
-        );
+        return self::move($main_sale_ledger_id, $item_id, 'to_promo', $user_id);
     }
 
     /**
