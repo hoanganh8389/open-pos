@@ -15,7 +15,8 @@ if (!class_exists('TGS_POS_Material_Policy')) {
     final class TGS_POS_Material_Policy
     {
         const MATERIAL_CATEGORY_NAME = 'Vật tư bán hàng';
-        const DEFAULT_RETAIL_SKUS = ['VTTB01004', 'VTTB01005', 'VTTB01006', 'VTTB01007'];
+        const DEFAULT_RETAIL_SKUS = ['VTTV01008', 'VTTV01009', 'VTTV01010'];
+        const LEGACY_DEFAULT_RETAIL_SKUS = ['VTTB01004', 'VTTB01005', 'VTTB01006', 'VTTB01007'];
         const RETAIL_SKUS_OPTION = 'tgs_pos_material_retail_skus';
         const BLOCK_CATEGORY_OPTION = 'tgs_pos_material_block_category';
 
@@ -209,7 +210,12 @@ if (!class_exists('TGS_POS_Material_Policy')) {
                 if ($category !== null || $skus !== null) {
                     $source_blog_id = (int) $blog_id;
                     $category_option = is_array($category) ? $category : [];
-                    $retail_skus = $skus;
+                    $retail_skus = self::migrate_legacy_default_skus($skus);
+                    if ($skus !== null && $retail_skus === self::DEFAULT_RETAIL_SKUS) {
+                        // Persist the migration so a deployment receives the
+                        // new defaults even after the runtime cache expires.
+                        update_option(self::RETAIL_SKUS_OPTION, $retail_skus);
+                    }
                     break;
                 }
             }
@@ -217,6 +223,7 @@ if (!class_exists('TGS_POS_Material_Policy')) {
             if ($retail_skus === null) {
                 $retail_skus = [];
             }
+            $retail_skus = self::migrate_legacy_default_skus($retail_skus);
             if ($source_blog_id === 0) {
                 $retail_skus = self::DEFAULT_RETAIL_SKUS;
             }
@@ -232,6 +239,31 @@ if (!class_exists('TGS_POS_Material_Policy')) {
             self::$effective_settings_loaded = true;
 
             return self::$effective_settings;
+        }
+
+        private static function migrate_legacy_default_skus($raw)
+        {
+            if (is_string($raw)) {
+                $decoded = json_decode($raw, true);
+                $raw = is_array($decoded) ? $decoded : [];
+            }
+            $skus = [];
+            foreach ((array) $raw as $sku) {
+                $sku = trim((string) $sku);
+                if ($sku !== '') {
+                    $skus[$sku] = true;
+                }
+            }
+            $skus = array_keys($skus);
+
+            // Existing hosting databases may contain the previous defaults.
+            // Convert only a list made entirely from those legacy codes; any
+            // custom SKU keeps the site's explicit configuration untouched.
+            if (!empty($skus) && empty(array_diff($skus, self::LEGACY_DEFAULT_RETAIL_SKUS))) {
+                return self::DEFAULT_RETAIL_SKUS;
+            }
+
+            return $skus;
         }
 
         public static function get_effective_settings_cache_key()
