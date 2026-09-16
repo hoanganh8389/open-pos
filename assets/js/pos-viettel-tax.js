@@ -1738,5 +1738,46 @@ function initViettelTaxPage() {
     closePdfPreview() {
       this.pdfPreview = { show: false, isLoading: false, saleLedgerId: 0, saleCode: '', invoiceNo: '', fileName: '', pdfDataUrl: '', message: '', apiHttpCode: 0 };
     },
+
+    // XEM PDF HÓA ĐƠN ĐIỀU CHỈNH (hàng bán trả lại) thực tế từ Viettel. Dùng chung
+    // modal pdfPreview với phiếu bán; lấy theo return_ledger_id + số HĐ điều chỉnh.
+    async previewAdjustmentPdf(item) {
+      const returnLedgerId = Number(item?.return_ledger_id || item?.sale_ledger_id || 0);
+      if (!returnLedgerId) return;
+
+      this.pdfPreview = { show: true, isLoading: true, saleLedgerId: returnLedgerId, saleCode: item?.local_ledger_code || '', invoiceNo: item?.invoice_no || '', fileName: '', pdfDataUrl: '', message: 'Đang lấy PDF hóa đơn điều chỉnh từ Viettel...', apiHttpCode: 0 };
+
+      try {
+        const fd = new FormData();
+        fd.append('action', 'tgs_viettel_pos_preview_adjustment_pdf');
+        fd.append('return_ledger_id', String(returnLedgerId));
+        fd.append('nonce', this.nonce);
+        fd.append('blog_id', String(this.blogId || ''));
+
+        const resp = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
+        const rawText = await resp.text();
+        let result;
+        try { result = JSON.parse(rawText); } catch (e) {
+          throw new Error('Phản hồi không hợp lệ từ server: ' + rawText.slice(0, 120));
+        }
+        if (!result?.success) throw new Error(result?.data?.message || 'Không lấy được PDF điều chỉnh.');
+
+        const d = result?.data || {};
+        const base64 = String(d?.file_bytes_base64 || '');
+        if (!base64) throw new Error('Server không trả về dữ liệu PDF.');
+
+        this.pdfPreview = {
+          show: true, isLoading: false, saleLedgerId: returnLedgerId, saleCode: item?.local_ledger_code || '',
+          invoiceNo: d.invoice_no || item?.invoice_no || '',
+          fileName: d.file_name || 'hoa-don-dieu-chinh.pdf',
+          pdfDataUrl: 'data:application/pdf;base64,' + base64,
+          message: d.message || 'Đã lấy PDF hóa đơn điều chỉnh.',
+          apiHttpCode: 0,
+        };
+      } catch (err) {
+        this.pdfPreview = { ...this.pdfPreview, show: true, isLoading: false, pdfDataUrl: '', message: err.message || 'Không thể lấy PDF điều chỉnh.' };
+        this.showToast('error', err.message || 'Không thể lấy PDF điều chỉnh.');
+      }
+    },
   };
 }

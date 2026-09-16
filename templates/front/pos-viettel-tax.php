@@ -1174,6 +1174,10 @@ HTML;
                         x-text="ledgerDetail.item ? (ledgerDetail.item.invoice_state === 'done' ? 'Xem chi tiết' : (ledgerDetail.item.invoice_state === 'error' ? 'Kiểm tra & gửi lại' : (ledgerDetail.item.invoice_state === 'blocked' ? 'Kiểm tra hóa đơn gốc' : 'Xem preview'))) : ''"></span>
                     <span x-show="statusPanel.returnLoadingQueueId === Number(ledgerDetail.item ? ledgerDetail.item.queue_id : 0)">Đang tải...</span>
                 </button>
+                <!-- Xem PDF hóa đơn ĐIỀU CHỈNH thực tế từ Viettel (chỉ khi đã phát hành CQT). -->
+                <button type="button"
+                    x-show="ledgerDetail.item && ledgerDetail.item.document_type === 'return_adjustment' && ledgerDetail.item.invoice_state === 'done'"
+                    x-on:click="previewAdjustmentPdf(ledgerDetail.item)" class="pos-btn pos-btn-secondary text-sky-700">Xem PDF điều chỉnh</button>
             </div>
         </div>
     </div>
