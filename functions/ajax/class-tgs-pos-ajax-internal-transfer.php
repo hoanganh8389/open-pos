@@ -33,6 +33,11 @@ class TGS_POS_Ajax_Internal_Transfer
     public static function transfer_check()
     {
         self::guard();
+        // KIỂM SOÁT PER-SHOP: chỉ QUERY HTsoft khi shop này được BẬT ở trang cấu hình
+        // (Quản trị → Quét chuyển kho HTsoft). Mặc định TẮT -> trả 0/0, KHÔNG chạm HTsoft.
+        if (class_exists('TGS_POS_Transfer_Poll') && !TGS_POS_Transfer_Poll::is_enabled()) {
+            wp_send_json_success(['created' => 0, 'updated' => 0, 'skipped' => 'disabled']);
+        }
         $auto = class_exists('TGS_POS_Transfer_Sync') ? TGS_POS_Transfer_Sync::maybe_auto_sync() : null;
         wp_send_json_success([
             'created' => is_array($auto) ? (int) ($auto['created'] ?? 0) : 0,

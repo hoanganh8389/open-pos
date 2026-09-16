@@ -12,6 +12,11 @@
     if (!cfg.ajaxUrl || !cfg.nonce) {
         return;
     }
+    // Chỉ quét khi shop này được BẬT ở trang cấu hình (Quản trị → Quét chuyển kho HTsoft).
+    // Mặc định TẮT -> KHÔNG poll (không query HTsoft mỗi phút).
+    if (!cfg.enabled) {
+        return;
+    }
     var POLL_MS = 60000;
     var modal = null;
 
