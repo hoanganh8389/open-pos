@@ -1444,7 +1444,7 @@ class TGS_POS_HTsoft_Invoice_Push
 
         // 1) Hóa đơn Viettel mới nhất của đơn — phải ĐÃ phát hành ('done').
         $v = $wpdb->get_row($wpdb->prepare(
-            "SELECT invoice_state, invoice_series, template_code, viettel_invoice_no,
+            "SELECT invoice_state, invoice_series, template_code, viettel_invoice_no, issue_transaction_uuid,
                     total_before_tax, total_tax_amount, issue_sent_at, issue_response_payload, issue_request_payload
                FROM {$vi} WHERE sale_ledger_id=%d ORDER BY local_viettel_invoice_id DESC LIMIT 1",
             $sale_ledger_id
@@ -1505,6 +1505,11 @@ class TGS_POS_HTsoft_Invoice_Push
                 'tile_thue' => $tile,
                 'thue'      => $thue,
                 'buyer'     => self::parse_buyer_info((string) ($v['issue_request_payload'] ?? '')),
+                // Trạng thái eVAT "có chữ ký số": đã phát hành (state=done) + có số HĐ -> STATUS=1
+                // bên HTsoft. TransactionID = uuid Viettel; ReservationCode = mã phiếu (giống HTsoft native).
+                'signed'           => true,
+                'transaction_uuid' => trim((string) ($v['issue_transaction_uuid'] ?? '')),
+                'reservation_code' => $bhdcode,
             ], false);
             if (!empty($r['ok'])) {
                 self::record_vat_push_status($sale_ledger_id, ['state' => 'done', 'so_hd' => $so_hd, 'kind' => 'sale']);
@@ -1706,6 +1711,10 @@ class TGS_POS_HTsoft_Invoice_Push
                 'tile_thue' => $tile,
                 'thue'      => $thue,
                 'buyer'     => self::parse_buyer_info((string) ($r['request_payload'] ?? '')),
+                // Trạng thái eVAT điều chỉnh giảm đã phát hành -> STATUS=1 "có chữ ký số".
+                'signed'           => true,
+                'transaction_uuid' => trim((string) ($gi['transactionUuid'] ?? '')),
+                'reservation_code' => $bhtcode,
             ], false);
             if (!empty($res['ok'])) {
                 self::record_vat_push_status($return_ledger_id, ['state' => 'done', 'so_hd' => $so_hd, 'kind' => 'return']);
