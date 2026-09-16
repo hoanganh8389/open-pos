@@ -537,19 +537,41 @@ class TGS_POS_HTsoft_Invoice_Push
             $ck_pretax = (float) ($it['ck_pretax'] ?? 0);     // CK cả dòng, trước thuế
             $tax_amt   = (float) ($it['tax_amt'] ?? 0);       // tiền thuế cả dòng (sau CK)
 
+            $rate = (float) ($it['unit_ratio'] ?? 1);
+            if ($rate <= 0) {
+                $rate = 1.0;
+            }
+
             $consumer_total = round($price * $sl - $ck_pretax + $tax_amt); // tiền khách trả cả dòng
-            $dg = round($price * (1 + $tax / 100));                        // giá bán cuối (gồm thuế)
-            $ck = max(0.0, round($dg * $sl - $consumer_total));            // CK trên giá gồm thuế
+
+            /*
+             * ─── GIÁ BÁN CUỐI LÀM TRÒN Ở ĐƠN VỊ BÁN, KHÔNG Ở ĐƠN VỊ GỐC ─────────
+             *
+             * Trước đây làm tròn giá gồm thuế theo ĐVT GỐC (hộp) rồi để connector
+             * nhân ngược lên ĐVT bán (× tỉ lệ). Khi 1 Lốc = N hộp mà giá/hộp lẻ,
+             * cú làm tròn ở hộp bị khuếch đại ra Lốc:
+             *   round(4012.346 × 1.08) × 6 = 4333 × 6 = 25.998  (lệch −2/Lốc → −24 cả dòng)
+             * trong khi khách mua theo Lốc @ 26.000. HTsoft native cũng lưu giá
+             * theo ĐVT bán (26.000/Lốc), giá/hộp để full precision cho tồn.
+             *
+             * Nay LÀM TRÒN Ở ĐVT BÁN: round(4012.346 × 6 × 1.08) = 26.000, rồi suy
+             * ngược giá/hộp = 26.000/6 (full precision). Khớp giỏ + HTsoft, hết lẻ.
+             */
+            $dg_sale = round($price * $rate * (1 + $tax / 100)); // giá gồm thuế / ĐVT BÁN (vd 26.000)
+            $dg      = $rate != 0 ? ($dg_sale / $rate) : $dg_sale; // giá gồm thuế / ĐVT GỐC (full precision)
+            $sale_qty = $rate != 0 ? ($sl / $rate) : $sl;         // SL theo ĐVT bán (vd 12)
+            $ck = max(0.0, round($dg_sale * $sale_qty - $consumer_total)); // CK (VND) ở mức ĐVT bán
 
             $lines[] = [
-                'mhcode'     => $sku,
-                'soluong'    => $sl,                                  // theo ĐƠN VỊ GỐC (nhỏ nhất)
-                'giaban'     => $dg,                                  // giá gồm thuế / đơn vị gốc
-                'chietkhau'  => $ck,
-                'ghi_chu'    => mb_substr((string) ($it['note'] ?? ''), 0, 100), // GHICHU nvarchar(100)
-                'unit_name'  => trim((string) ($it['unit_name'] ?? '')),         // ĐVT bán -> UNITID
-                'qty_rate'   => (float) ($it['unit_ratio'] ?? 1),                // tỉ lệ quy đổi ĐVT bán -> gốc
-                'soluong_ex' => (float) ($it['unit_qty'] ?? 0),                  // SL theo ĐVT bán
+                'mhcode'      => $sku,
+                'soluong'     => $sl,                                 // theo ĐƠN VỊ GỐC (nhỏ nhất)
+                'giaban'      => $dg,                                 // giá gồm thuế / ĐVT gốc (full precision)
+                'giaban_sale' => $dg_sale,                            // giá gồm thuế / ĐVT bán (ĐÃ tròn) -> DONGIASALE
+                'chietkhau'   => $ck,
+                'ghi_chu'     => mb_substr((string) ($it['note'] ?? ''), 0, 100), // GHICHU nvarchar(100)
+                'unit_name'   => trim((string) ($it['unit_name'] ?? '')),         // ĐVT bán -> UNITID
+                'qty_rate'    => $rate,                                            // tỉ lệ quy đổi ĐVT bán -> gốc
+                'soluong_ex'  => (float) ($it['unit_qty'] ?? 0),                  // SL theo ĐVT bán
             ];
         }
         return $lines;
