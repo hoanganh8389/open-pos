@@ -1490,6 +1490,24 @@ class TGS_POS_HTsoft_Invoice_Push
         $tile = $pretax > 0 ? round($thue / $pretax * 100, 2) : 0;
         $ngay = (string) $v['issue_sent_at'] ?: current_time('mysql');
 
+        // 3b) Dòng hàng (sku + tỉ lệ thuế) để connector dựng VATCT chi tiết bên HTsoft — vì BANCTHOADON
+        //     của mình để THUE=0, phải suy pre-tax theo tỉ lệ per-dòng. KCT/KKKNT (tỉ lệ âm) coi như 0%.
+        $vat_lines = [];
+        $discount_total = 0.0;
+        $item_rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT local_product_sku AS sku, local_ledger_item_tax_percent AS rate,
+                    local_ledger_item_discount_amount AS ck
+               FROM {$wpdb->prefix}local_ledger_item
+              WHERE local_ledger_id=%d AND (is_deleted=0 OR is_deleted IS NULL)",
+            $sale_ledger_id
+        ), ARRAY_A);
+        foreach ((array) $item_rows as $ir) {
+            $sku = trim((string) ($ir['sku'] ?? ''));
+            if ($sku === '') { continue; }
+            $vat_lines[] = ['sku' => $sku, 'rate' => max(0.0, (float) ($ir['rate'] ?? 0))];
+            $discount_total += (float) ($ir['ck'] ?? 0);
+        }
+
         // 4) Đẩy sang HTsoft (ghi thẳng bảng VAT).
         try {
             $svc = self::htsoft_service();
@@ -1510,6 +1528,10 @@ class TGS_POS_HTsoft_Invoice_Push
                 'signed'           => true,
                 'transaction_uuid' => trim((string) ($v['issue_transaction_uuid'] ?? '')),
                 'reservation_code' => $bhdcode,
+                // VATCT (chi tiết) + header đầy đủ.
+                'lines'          => $vat_lines,
+                'total_with_tax' => $pretax + $thue,
+                'discount'       => $discount_total,
             ], false);
             if (!empty($r['ok'])) {
                 self::record_vat_push_status($sale_ledger_id, ['state' => 'done', 'so_hd' => $so_hd, 'kind' => 'sale']);
@@ -1696,6 +1718,23 @@ class TGS_POS_HTsoft_Invoice_Push
         $so_hd = ($series !== '' && stripos($no, $series) !== 0) ? ($series . $no) : $no;
         $ngay = (string) $wpdb->get_var($wpdb->prepare("SELECT created_at FROM {$L} WHERE local_ledger_id=%d", $return_ledger_id)) ?: current_time('mysql');
 
+        // 3b) Dòng hàng (sku + tỉ lệ thuế) để connector dựng VATCT chi tiết từ BANCTHOANTRA (THUE=0 → suy pre-tax).
+        $vat_lines = [];
+        $discount_total = 0.0;
+        $item_rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT local_product_sku AS sku, local_ledger_item_tax_percent AS rate,
+                    local_ledger_item_discount_amount AS ck
+               FROM {$wpdb->prefix}local_ledger_item
+              WHERE local_ledger_id=%d AND (is_deleted=0 OR is_deleted IS NULL)",
+            $return_ledger_id
+        ), ARRAY_A);
+        foreach ((array) $item_rows as $ir) {
+            $sku = trim((string) ($ir['sku'] ?? ''));
+            if ($sku === '') { continue; }
+            $vat_lines[] = ['sku' => $sku, 'rate' => max(0.0, (float) ($ir['rate'] ?? 0))];
+            $discount_total += (float) ($ir['ck'] ?? 0);
+        }
+
         // 4) Đẩy VAT DocType=4 vào BANHOANTRA.
         try {
             $svc = self::htsoft_service();
@@ -1715,6 +1754,10 @@ class TGS_POS_HTsoft_Invoice_Push
                 'signed'           => true,
                 'transaction_uuid' => trim((string) ($gi['transactionUuid'] ?? '')),
                 'reservation_code' => $bhtcode,
+                // VATCT (chi tiết BANCTHOANTRA) + header đầy đủ.
+                'lines'          => $vat_lines,
+                'total_with_tax' => $pretax + $thue,
+                'discount'       => $discount_total,
             ], false);
             if (!empty($res['ok'])) {
                 self::record_vat_push_status($return_ledger_id, ['state' => 'done', 'so_hd' => $so_hd, 'kind' => 'return']);
