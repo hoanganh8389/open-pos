@@ -18,6 +18,16 @@
   function plain(value) {
     return Number(value || 0).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
   }
+  /**
+   * Số tiền ĐIỀU CHỈNH GIẢM hiển thị kèm dấu trừ — GIỐNG y tờ Viettel thật (bản thể hiện
+   * hoá đơn điều chỉnh: Thành tiền/Tiền thuế/TT sau thuế đều âm). Payload gửi đi vẫn giữ số
+   * DƯƠNG (Viettel tự render âm) — đây chỉ là hiển thị xem trước cho sát. 0 thì để "0".
+   */
+  function neg(value) {
+    var n = Number(value || 0);
+    if (n === 0) return "0";
+    return "−" + plain(Math.abs(n));
+  }
   function config() {
     var common = window.posCommonConfig || {};
     var tailwind = window.posTailwindConfig || {};
@@ -81,17 +91,23 @@
   function invoiceRow(item, index) {
     var qty = Number(item.quantity || 0);
     var unit = String(item.unitName || "");
+    // Viettel render tên dòng điều chỉnh = "{itemNote} của hàng hóa dịch vụ: {itemName}".
+    // Hiện GIỐNG y để nhân viên đọc trước đúng như tờ hoá đơn thật sẽ ra.
+    var note = String(item.itemNote || "").trim();
+    var displayName = note !== ""
+      ? note + " của hàng hóa dịch vụ: " + String(item.itemName || "")
+      : String(item.itemName || "");
     return '<tr>' +
       '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center">' + (index + 1) + '</td>' +
-      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px">' + esc(item.itemName || "") +
+      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;white-space:normal;word-break:break-word;min-width:240px">' + esc(displayName) +
         (item.itemCode ? '<div style="font-size:10px;color:#6b7280">' + esc(item.itemCode) + '</div>' : '') + '</td>' +
       '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center">' + esc(unit) + '</td>' +
       '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center">' + esc(qty) + '</td>' +
       '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + plain(item.unitPrice) + '</td>' +
-      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + plain(item.itemTotalAmountWithoutTax) + '</td>' +
+      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + neg(item.itemTotalAmountWithoutTax) + '</td>' +
       '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center">' + taxLabel(item.taxPercentage) + '</td>' +
-      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + plain(item.taxAmount) + '</td>' +
-      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + plain(item.itemTotalAmountWithTax) + '</td>' +
+      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + neg(item.taxAmount) + '</td>' +
+      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + neg(item.itemTotalAmountWithTax) + '</td>' +
     '</tr>';
   }
 
@@ -102,7 +118,10 @@
   function previewModal(adjustment) {
     var preview = adjustment.preview || {};
     var isDone = adjustment.status === "done";
-    var rows = Array.isArray(preview.items) ? preview.items : [];
+    // Chỉ hiển thị DÒNG HÀNG THẬT (có tên). Payload gửi Viettel có thể kèm 1 dòng tổng/summary
+    // rỗng tên — tờ hoá đơn thật KHÔNG in dòng này, nên bỏ khỏi xem trước cho sát (không đụng payload).
+    var rows = (Array.isArray(preview.items) ? preview.items : [])
+      .filter(function (it) { return String((it && it.itemName) || "").trim() !== ""; });
     var totals = preview.totals || {};
     var buyer = preview.buyer || {};
     var seller = preview.seller || {};
@@ -188,7 +207,12 @@
               '<td style="border:1px solid #bbb;padding:1px">9=6+8</td>' +
             '</tr></thead>' +
             '<tbody>' + (rows.length
-              ? rows.map(invoiceRow).join("")
+              ? rows.map(invoiceRow).join("") +
+                // Dòng GHI CHÚ ngay trong bảng — Viettel render câu này dưới dòng hàng (xem tờ thật)
+                (preview.invoice_note
+                  ? '<tr><td style="border-bottom:1px solid #e5e7eb;padding:4px 5px"></td>' +
+                    '<td colspan="8" style="border-bottom:1px solid #e5e7eb;padding:6px 5px;font-style:italic;color:#374151;white-space:normal;word-break:break-word">' + esc(preview.invoice_note) + '</td></tr>'
+                  : '')
               : '<tr><td colspan="9" style="padding:14px;text-align:center;color:#9ca3af">Không có dòng hàng nào để điều chỉnh.</td></tr>') +
             '</tbody>' +
           '</table>' +
@@ -201,7 +225,11 @@
               '<strong>Tổng điều chỉnh giảm:</strong><strong>−' + money(totals.total_after_tax) + '</strong></div>' +
           '</div>' +
 
-          '<div style="margin-top:6px;color:#6b7280">Tham chiếu: ' + esc(preview.reference || "") + '</div>' +
+          // Lý do sai sót (adjustedNote) — trường CQT giống tờ Viettel thật (ảnh "Lý do sai sót").
+          (preview.adjusted_note
+            ? '<div style="margin-top:8px;padding:6px 10px;border:1px dashed #cbd5e1;border-radius:8px;background:#fafafa;color:#374151">' +
+              'Lý do sai sót: <strong>' + esc(preview.adjusted_note) + '</strong></div>'
+            : '') +
           (adjustment.invoice_no ? '<div style="margin-top:2px;color:#065f46">Số hóa đơn điều chỉnh: <strong>' + esc(adjustment.invoice_no) + '</strong></div>' : '') +
         '</div>' +
 
@@ -247,7 +275,7 @@
     var nextLabel = String(options.nextLabel || "").trim();
     var closeLabel = nextLabel !== "" ? "Tiếp tục → " + nextLabel : "Đóng";
 
-    modal.innerHTML = '<div role="dialog" aria-modal="true" style="width:min(1180px,97vw);max-height:92vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.3)">' +
+    modal.innerHTML = '<div role="dialog" aria-modal="true" style="width:min(1440px,98vw);max-height:94vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.3)">' +
       (hasPreview ? previewModal(adjustment) : statusModal(adjustment)) +
       '<div style="position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;background:#fff;border-top:1px solid #e2e8f0">' +
         '<button type="button" data-tax-close style="padding:10px 18px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-weight:700">' + esc(closeLabel) + '</button>' +
