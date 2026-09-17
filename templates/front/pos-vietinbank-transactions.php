@@ -58,18 +58,18 @@ tgs_pos_layout_header($page_title, 'vtb_transactions');
                 </colgroup>
                 <thead>
                     <tr class="bg-slate-100 text-left text-slate-700">
-                        <th class="px-2 py-1">Thời gian giao dịch</th>
-                        <th class="px-2 py-1 text-right">Số tiền</th>
-                        <th class="px-2 py-1">Mã giao dịch</th>
-                        <th class="px-2 py-1">Thông tin khách hàng</th>
-                        <th class="px-2 py-1">Số TK / Số thẻ</th>
-                        <th class="px-2 py-1">Mã định danh tài khoản</th>
-                        <th class="px-2 py-1">Tên Chi nhánh</th>
-                        <th class="px-2 py-1">Tên Điểm bán</th>
-                        <th class="px-2 py-1">Phương thức</th>
-                        <th class="px-2 py-1">Nội dung giao dịch</th>
-                        <th class="px-2 py-1 text-center">Trạng thái</th>
-                        <th class="px-2 py-1 text-center">Chi tiết</th>
+                        <th class="px-2 py-1" data-column-key="transaction-time">Thời gian giao dịch</th>
+                        <th class="px-2 py-1 text-right" data-column-key="amount">Số tiền</th>
+                        <th class="px-2 py-1" data-column-key="transaction-code" data-grid-type="text">Mã giao dịch</th>
+                        <th class="px-2 py-1" data-column-key="customer">Thông tin khách hàng</th>
+                        <th class="px-2 py-1" data-column-key="account">Số TK / Số thẻ</th>
+                        <th class="px-2 py-1" data-column-key="virtual-account">Mã định danh tài khoản</th>
+                        <th class="px-2 py-1" data-column-key="branch">Tên Chi nhánh</th>
+                        <th class="px-2 py-1" data-column-key="terminal">Tên Điểm bán</th>
+                        <th class="px-2 py-1" data-column-key="method" data-grid-type="text">Phương thức</th>
+                        <th class="px-2 py-1" data-column-key="transaction-content" data-grid-type="text">Nội dung giao dịch</th>
+                        <th class="px-2 py-1 text-center" data-column-key="status">Trạng thái</th>
+                        <th class="px-2 py-1 text-center" data-column-key="detail">Chi tiết</th>
                     </tr>
                 </thead>
                 <tbody id="pos-vtb-body">

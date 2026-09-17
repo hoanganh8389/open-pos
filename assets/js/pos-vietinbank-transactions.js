@@ -66,14 +66,31 @@
             var n = parseInt(r.amount, 10);
             return s + (isNaN(n) ? 0 : n);
         }, 0);
-        var count = rows.length;
-        $foot.html(
-            '<tr>' +
-            '<td colspan="9" class="px-2 py-2 text-right text-slate-700">Tổng cộng (' + count + ' giao dịch):</td>' +
-            '<td class="px-2 py-2 text-right text-emerald-700">' + total.toLocaleString('vi-VN') + ' ₫</td>' +
-            '<td colspan="2"></td>' +
-            '</tr>'
-        );
+        var headers = Array.prototype.slice.call(document.querySelectorAll('#pos-vtb-table thead tr:first-child th'));
+        // File grid được nạp defer, còn AJAX có thể trả về trước lúc Smart Grid
+        // kịp thêm STT. Chừa sẵn ô STT để footer luôn đúng vị trí ở cả hai lúc.
+        if (!headers.length || headers[0].getAttribute('data-grid-generated-stt') !== '1') {
+            headers.unshift(null);
+        }
+        var cells = headers.map(function (header) {
+            var key = header ? (header.getAttribute('data-column-key') || '') : '';
+            var isStt = !header || header.getAttribute('data-grid-generated-stt') === '1';
+            var classes = 'px-2 py-2';
+            var value = '';
+
+            // Smart Grid chỉ được phép tính STT. Những cột khác (đặc biệt
+            // mã/nội dung giao dịch) luôn là text và không có tổng ở footer.
+            if (isStt) {
+                classes += ' text-right text-slate-700';
+                value = rows.length.toLocaleString('vi-VN');
+            } else if (key === 'amount') {
+                classes += ' text-right text-emerald-700';
+                value = total.toLocaleString('vi-VN') + ' ₫';
+            }
+
+            return '<td class="' + classes + '" data-grid-total="false">' + value + '</td>';
+        });
+        $foot.html('<tr>' + cells.join('') + '</tr>');
     }
 
     function rowHtml(t) {
