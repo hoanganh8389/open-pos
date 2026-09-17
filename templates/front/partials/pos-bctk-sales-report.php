@@ -66,6 +66,12 @@ $report_config = [
     ],
 ];
 $config = $report_config[$report_type] ?? $report_config['cskh'];
+$is_ledger = ($report_type === 'ledger');
+$is_cskh = ($report_type === 'cskh');
+$is_sales = ($report_type === 'sales');
+$is_sales_summary = ($report_type === 'sales_summary');
+$uses_compact_sidebar = ($is_ledger || $is_cskh || $is_sales || $is_sales_summary);
+$uses_neutral_sidebar = ($is_cskh || $is_sales || $is_sales_summary);
 $config['columns'] = array_values(array_filter($config['columns'], static function ($column) {
     return ($column['key'] ?? '') !== 'kh_ma';
 }));
@@ -73,17 +79,26 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header($config['title'], $report_type);
 ?>
 <style>#pos-bctk-search-btn { display: none !important; }</style>
-<main class="pos-page-shell pos-bctk-report flex-1 overflow-y-auto p-2 md:p-3" data-report-type="<?php echo esc_attr($report_type); ?>">
-    <div class="pos-page-topbar">
-        <div class="pos-page-title-wrap"><h1 class="pos-page-title"><?php echo esc_html($config['title']); ?></h1></div>
-        <div class="pos-page-topbar-actions">
-            <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-bctk-table" data-export-filename="<?php echo esc_attr($report_type); ?>">
-                <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
+<main class="pos-page-shell pos-bctk-report flex-1 overflow-y-auto p-2 md:p-3<?php echo $uses_compact_sidebar ? ' is-density-compact' : ''; ?><?php echo $uses_neutral_sidebar ? ' is-neutral-sidebar' : ''; ?>" data-report-type="<?php echo esc_attr($report_type); ?>">
+    <?php if (!$uses_compact_sidebar) : ?>
+        <div class="pos-page-topbar">
+            <div class="pos-page-title-wrap"><h1 class="pos-page-title"><?php echo esc_html($config['title']); ?></h1></div>
+            <div class="pos-page-topbar-actions">
+                <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-bctk-table" data-export-filename="<?php echo esc_attr($report_type); ?>">
+                    <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
+                </div>
+                <button id="pos-bctk-refresh" type="button" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
             </div>
-            <button id="pos-bctk-refresh" type="button" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
         </div>
-    </div>
+    <?php endif; ?>
+    <?php if ($uses_compact_sidebar) : ?><div class="pos-ledger-workspace"><?php endif; ?>
     <section class="pos-page-card pos-filter-panel pos-report-filter-card" data-pos-date-filter-card="1" data-start-id="pos-bctk-from" data-end-id="pos-bctk-to" data-reset-id="pos-bctk-reset">
+        <?php if ($uses_compact_sidebar) : ?>
+            <div class="pos-ledger-filter-title">
+                <span>Tiêu chí tìm kiếm</span>
+                <button type="button" data-bctk-filter-toggle aria-expanded="true" title="Thu gọn tiêu chí tìm kiếm">&#8249;</button>
+            </div>
+        <?php endif; ?>
         <div class="pos-filter-grid<?php echo !empty($config['kind']) ? ' has-extra' : ''; ?>">
             <label class="pos-filter-label">
                 <span class="pos-filter-label-text">Từ ngày</span>
@@ -94,7 +109,7 @@ tgs_pos_layout_header($config['title'], $report_type);
                 <input id="pos-bctk-to" type="date" class="pos-filter-input" data-date-locale="vi" lang="vi">
             </label>
             <?php if (!empty($config['kind'])) : ?>
-                <label class="pos-filter-label">
+                <label class="pos-filter-label pos-report-kind-filter">
                     <span class="pos-filter-label-text">Loại báo cáo</span>
                     <select id="pos-bctk-kind" class="pos-filter-input"><option value="sale">Bán hàng</option><option value="return">Trả hàng</option><option value="all">Tất cả</option></select>
                 </label>
@@ -104,16 +119,30 @@ tgs_pos_layout_header($config['title'], $report_type);
                 <span class="pos-today-btn__label">H&#244;m nay</span>
                 <span class="pos-today-btn__state">&#8226; &#272;&#227; ch&#7885;n</span>
             </button>
-            <label class="hidden pos-filter-label pos-report-filter-search">
+            <label class="<?php echo $uses_compact_sidebar ? '' : 'hidden '; ?>pos-filter-label pos-report-filter-search">
                 <span class="pos-filter-label-text">Tìm kiếm</span>
-                <input id="pos-bctk-search" type="search" class="pos-filter-input" placeholder="Mã phiếu, mã hàng, khách hàng...">
+                <input id="pos-bctk-search" type="search" class="pos-filter-input" placeholder="<?php echo $is_ledger ? 'Mã hàng, tên hàng...' : 'Mã phiếu, mã hàng, khách hàng...'; ?>">
             </label>
             <button id="pos-bctk-search-btn" type="button" class="pos-btn pos-btn-primary">Tìm kiếm</button>
         </div>
+        <?php if ($is_ledger) : ?>
+            <div class="pos-ledger-current-store">
+                <span>Kho đang xem</span>
+                <strong><?php echo esc_html((trim((string) get_option('tgs_shop_name', '')) !== '') ? get_option('tgs_shop_name') : get_bloginfo('name')); ?></strong>
+            </div>
+        <?php endif; ?>
+        <?php if ($uses_compact_sidebar) : ?>
+            <div class="pos-ledger-actions">
+                <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-bctk-table" data-export-filename="<?php echo esc_attr($report_type); ?>">
+                    <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
+                </div>
+                <button id="pos-bctk-refresh" type="button" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
+            </div>
+        <?php endif; ?>
     </section>
-    <section class="mt-2 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
+    <section class="pos-bctk-table-card mt-2 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
         <div class="pos-bctk-table-wrap overflow-auto">
-            <table id="pos-bctk-table" class="w-full text-sm" data-excel-server="true">
+            <table id="pos-bctk-table" class="w-full text-sm" data-excel-server="true"<?php echo $is_ledger ? ' data-grid-schema="ledger-compact-4"' : ($is_cskh ? ' data-grid-schema="cskh-compact-1"' : ($is_sales ? ' data-grid-schema="sales-compact-1"' : ($is_sales_summary ? ' data-grid-schema="sales-summary-compact-1"' : ''))); ?>>
                 <colgroup>
                     <col data-bctk-key="stt" style="width: var(--pos-bctk-col-stt);">
                     <?php foreach ($config['columns'] as $column) : ?>
@@ -124,7 +153,8 @@ tgs_pos_layout_header($config['title'], $report_type);
                     <tr>
                         <th class="pos-bctk-stt px-2 py-1" data-bctk-key="stt" data-type="number">STT</th>
                         <?php foreach ($config['columns'] as $column) : ?>
-                            <th class="px-2 py-1" data-bctk-key="<?php echo esc_attr($column['key']); ?>"
+                            <th class="px-2 py-1 pos-bctk-head-<?php echo esc_attr($column['key']); ?>" data-bctk-key="<?php echo esc_attr($column['key']); ?>"
+                                <?php echo ($uses_compact_sidebar && $column['key'] === 'ten') ? 'data-grid-grow="1"' : ''; ?>
                                 <?php echo !empty($column['money']) ? 'data-type="money"' : (!empty($column['number']) ? 'data-type="number"' : ''); ?>><?php echo esc_html($column['label']); ?></th>
                         <?php endforeach; ?>
                     </tr>
@@ -135,7 +165,21 @@ tgs_pos_layout_header($config['title'], $report_type);
                 <tfoot id="pos-bctk-foot" class="hidden border-t border-slate-300 bg-slate-50 font-semibold text-slate-800"></tfoot>
             </table>
         </div>
+        <?php if ($is_ledger) : ?>
+            <div class="pos-ledger-legend" aria-label="Chú giải màu cột">
+                <span><i class="is-ton-dau"></i>Tồn đầu</span>
+                <span><i class="is-nhap"></i>Nhập</span>
+                <span><i class="is-nhap-lai"></i>Nhập lại</span>
+                <span><i class="is-nhap-nb"></i>Nhập nội bộ</span>
+                <span><i class="is-xuat-nb"></i>Xuất nội bộ</span>
+                <span><i class="is-xuat-ban"></i>Xuất bán</span>
+                <span><i class="is-xuat-tra"></i>Xuất trả</span>
+                <span><i class="is-xuat-dc"></i>Xuất điều chỉnh</span>
+                <span><i class="is-ton-cuoi"></i>Tồn cuối</span>
+            </div>
+        <?php endif; ?>
     </section>
+    <?php if ($uses_compact_sidebar) : ?></div><?php endif; ?>
 </main>
 <?php if (!empty($config['order_details'])) : ?>
     <?php

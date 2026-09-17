@@ -504,7 +504,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-transfer-request-create',
                 'pos-adjustment-export',
                 'pos-adjustment-export-create',
-                'pos-internal-transfers',
+'pos-internal-transfers',
                 'pos-money-transfer',
                 'pos-money-transfer-create',
                 'pos-return-history',
@@ -870,12 +870,12 @@ if (!class_exists('Tmdpos_Init')) {
          */
         public function tgs_pos_ensure_new_pages()
         {
-            $co = 'tgs_pos_pages_v2';
+            $co = 'tgs_pos_pages_v3';
             if (get_option($co)) {
                 return;
             }
 
-            $can_tao = array(
+$can_tao = array(
                 'pos-activity-log' => 'Pos Activity Log',
             );
 
@@ -1139,7 +1139,7 @@ if (!class_exists('Tmdpos_Init')) {
                 ));
             }
 
-            $page = self::tmdpos_find_page('Pos Internal Transfers');
+$page = self::tmdpos_find_page('Pos Internal Transfers');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -1362,7 +1362,7 @@ if (!class_exists('Tmdpos_Init')) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-adjustment-export.php';
             }
 
-            $page = self::tmdpos_find_page('Pos Internal Transfers');
+$page = self::tmdpos_find_page('Pos Internal Transfers');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-internal-transfers.php';
             }

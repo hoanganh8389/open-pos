@@ -43,16 +43,13 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
 ?>
 
-<div class="pos-page-shell pit-page">
-
-    <div class="pos-page-topbar pit-head">
-        <div class="pos-page-title-wrap"><h1 class="pos-page-title pit-title">Phiếu nội bộ</h1></div>
-        <div class="pos-page-topbar-actions">
-            <button type="button" id="pit-sync" class="pos-btn pos-btn-primary">Đồng bộ HTsoft</button>
-            <button type="button" id="pit-refresh" class="pos-btn pos-btn-secondary">Làm mới</button>
-        </div>
-    </div>
-
+<main id="pos-internal-transfers" class="pos-page-shell pit-page pos-report-compact">
+  <div class="pos-report-workspace">
+    <aside class="pos-page-card pit-filters pos-filter-panel">
+      <div class="pos-report-sidebar-title">
+        <span>Phiếu nội bộ</span>
+        <button type="button" data-report-sidebar-toggle aria-label="Thu gọn tiêu chí" title="Thu gọn tiêu chí">‹</button>
+      </div>
     <div class="pit-stats" aria-label="Lọc nhanh phiếu nội bộ">
         <button type="button" class="pit-stat" data-dir="in" data-status="all" data-pos-ui-keep="1">
             <span class="pit-stat-body">
@@ -76,7 +73,6 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
         </button>
     </div>
 
-    <section class="pos-page-card pit-filters pos-filter-panel">
         <div class="pos-filter-grid pit-filter-single-row">
             <!--
               Cố ý KHÔNG dùng type="date": khung POS tự bind flatpickr cho mọi
@@ -105,12 +101,17 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
                 <span class="pos-today-btn__state">• Đã chọn</span>
             </button>
         </div>
-    </section>
+        <div class="pos-report-sidebar-actions">
+            <button type="button" id="pit-sync" class="pos-btn pos-btn-primary">Đồng bộ HTsoft</button>
+            <button type="button" id="pit-refresh" class="pos-btn pos-btn-secondary">Làm mới</button>
+        </div>
+    </aside>
 
-    <section class="pos-page-card pit-table-card">
+    <div class="pos-operation-main">
+    <section class="pos-page-card pit-table-card pos-report-table-card">
         <div class="overflow-x-auto pos-table-scroll-frame pit-table-wrap">
             <table id="pit-table" class="pos-table min-w-full text-sm pos-smart-grid" data-pos-smart-grid="1"
-                data-smart-grid-stt="false" data-grid-schema="internal-transfers-v2" data-pos-excel-tools="off">
+                data-smart-grid-stt="false" data-grid-schema="internal-transfers-compact-1" data-pos-excel-tools="off">
                 <colgroup>
                     <col style="width:48px">
                     <col style="width:105px">
@@ -128,7 +129,7 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
                         <th class="pos-table-th text-center" data-type="number" data-grid-width="48">STT</th>
                         <th class="pos-table-th" data-grid-width="105">Hướng</th>
                         <th class="pos-table-th" data-grid-width="145">Mã phiếu</th>
-                        <th class="pos-table-th" data-grid-width="190">Nơi đối ứng</th>
+                        <th class="pos-table-th" data-grid-width="190" data-grid-grow="1">Nơi đối ứng</th>
                         <th class="pos-table-th" data-type="date" data-grid-width="105">Ngày</th>
                         <th class="pos-table-th-right" data-type="number" data-grid-width="90">Mặt hàng</th>
                         <th class="pos-table-th-right" data-type="number" data-grid-width="90">Tổng SL</th>
@@ -153,7 +154,9 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
     </section>
 
     <div class="pit-pager" id="pit-pager"></div>
-</div>
+    </div>
+  </div>
+</main>
 
 <!-- Hộp thoại chi tiết phiếu -->
 <div class="pit-modal" id="pit-modal" role="dialog" aria-modal="true" aria-labelledby="pit-m-title">

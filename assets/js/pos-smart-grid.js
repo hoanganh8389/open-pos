@@ -312,7 +312,12 @@
     });
     var total = state.widths.reduce(function (sum, width) { return sum + width; }, 0);
     if (available > total) {
-      var flexible = state.widths.map(function (width, index) { return index; }).filter(function (index) {
+      var preferredGrow = state.widths.map(function (width, index) { return index; }).filter(function (index) {
+        return index !== lockedIndex
+          && fixedWidthOf(state, index) === null
+          && state.headers[index].dataset.gridGrow === "1";
+      });
+      var flexible = preferredGrow.length ? preferredGrow : state.widths.map(function (width, index) { return index; }).filter(function (index) {
         return index !== lockedIndex
           && fixedWidthOf(state, index) === null
           && !/^(stt|#)$/.test(normalize(state.headers[index].textContent));
@@ -628,6 +633,10 @@
       if (isActionHeader(header)) return;
       header.addEventListener("click", function (event) {
         if (event.target.closest("input, select, button, a, .pos-excel-resizer")) return;
+        /* Mép phải là vùng dành cho resize. Không sort ở vùng này kể cả khi
+           trình duyệt báo target là <th> do zoom/scale hoặc hit-test sát biên. */
+        var rect = header.getBoundingClientRect();
+        if (rect.right - event.clientX <= 24) return;
         if (state.sortIndex !== index) {
           state.sortIndex = index;
           state.sortDirection = "ascending";

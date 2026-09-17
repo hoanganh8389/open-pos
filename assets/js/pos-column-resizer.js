@@ -57,6 +57,13 @@
       resizer.setAttribute("aria-hidden", "true");
       resizer.title = "Kéo để đổi độ rộng, nhấn đúp để vừa nội dung";
 
+      /* Click sinh ra sau pointerup là một event riêng. Chặn ngay trên tay nắm
+         để các bảng có sort ở <th> không hiểu nhầm thao tác kéo thành sort. */
+      resizer.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+
       resizer.addEventListener("pointerdown", function (event) {
         if (event.button !== undefined && event.button !== 0) return;
         event.preventDefault();
@@ -66,22 +73,38 @@
         var startWidth = typeof options.getWidth === "function"
           ? Number(options.getWidth(header, index, key)) || measured
           : measured;
+        var pendingWidth = startWidth;
+        var frameId = 0;
+
+        function applyPendingWidth() {
+          frameId = 0;
+          options.setWidth(pendingWidth, header, index, key, false);
+        }
 
         if (typeof options.onStart === "function") options.onStart(header, index, key);
+        if (typeof resizer.setPointerCapture === "function" && event.pointerId !== undefined) {
+          try { resizer.setPointerCapture(event.pointerId); } catch (error) { /* trình duyệt cũ */ }
+        }
         resizer.classList.add("is-dragging");
+        if (table) table.classList.add("is-column-resizing");
         document.body.style.cursor = "col-resize";
         document.body.style.userSelect = "none";
 
         function move(moveEvent) {
-          var width = clamp(startWidth + moveEvent.clientX - startX, minWidth, maxWidth);
-          options.setWidth(width, header, index, key, false);
+          pendingWidth = clamp(startWidth + moveEvent.clientX - startX, minWidth, maxWidth);
+          if (!frameId) frameId = window.requestAnimationFrame(applyPendingWidth);
         }
 
         function stop() {
           document.removeEventListener("pointermove", move);
           document.removeEventListener("pointerup", stop);
           document.removeEventListener("pointercancel", stop);
+          if (frameId) {
+            window.cancelAnimationFrame(frameId);
+            applyPendingWidth();
+          }
           resizer.classList.remove("is-dragging");
+          if (table) table.classList.remove("is-column-resizing");
           document.body.style.cursor = "";
           document.body.style.userSelect = "";
           if (typeof options.onEnd === "function") options.onEnd(header, index, key, false);
