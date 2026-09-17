@@ -53,7 +53,7 @@ final class TGS_POS_VietinBank_Transactions
         $settings = TTCKPayment::get_settings();
         foreach (['vietinbank_client_id', 'vietinbank_signature', 'vietinbank_password_hash', 'vietinbank_merchant_id'] as $required) {
             if (empty($settings[$required])) {
-                wp_send_json_error(['message' => 'Chưa cấu hình VietinBank (' . $required . ') vào tab VietinBank API.']);
+                wp_send_json_error(['message' => 'Chưa cấu hình VietinBank.']);
             }
         }
 
