@@ -12,24 +12,33 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 ?>
 
-<div class="pos-page-shell flex-1 overflow-y-auto p-6">
-    <div class="pos-page-topbar">
-        <div class="pos-page-title-wrap">
-            <h1 class="pos-page-title">Danh sách phiếu chuyển hàng</h1>
-        </div>
-        <div class="pos-page-topbar-actions"><a href="<?php echo esc_url(home_url('pos-transfer-request-create')); ?>"
-            class="pos-btn pos-btn-primary">+ Tạo phiếu mới</a>
-        </div>
-    </div>
+<main id="pos-transfer-request-list" class="pos-page-shell pos-report-compact pos-operation-list">
+    <div class="pos-report-workspace">
+        <aside class="pos-page-card pos-filter-panel">
+            <div class="pos-report-sidebar-title">
+                <span>Phiếu điều chuyển</span>
+                <button type="button" data-report-sidebar-toggle aria-label="Thu gọn tiêu chí" title="Thu gọn tiêu chí">‹</button>
+            </div>
+            <div class="pos-report-sidebar-summary">Theo dõi và tạo đề nghị điều chuyển hàng giữa các shop.</div>
+            <div class="pos-report-sidebar-actions">
+                <a href="<?php echo esc_url(home_url('pos-transfer-request-create')); ?>" class="pos-btn pos-btn-primary">+ Tạo phiếu mới</a>
+                <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="poa-list-table"
+                    data-export-filename="danh-sach-phieu-chuyen-hang">
+                    <button type="button" class="pos-btn pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
+                </div>
+            </div>
+        </aside>
 
-    <div class="pos-page-card bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-        <div class="overflow-x-auto">
-            <table id="poa-list-table" class="min-w-full text-sm" data-smart-grid-server="true" data-excel-server="true">
+        <div class="pos-operation-main">
+        <section class="pos-page-card pos-report-table-card">
+        <div class="overflow-x-auto pos-table-scroll-frame">
+            <table id="poa-list-table" class="min-w-full text-sm pos-smart-grid" data-pos-smart-grid="1"
+                data-grid-schema="transfer-request-list-compact-1" data-smart-grid-server="true" data-excel-server="true">
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
                         <th class="py-2 pr-2" data-filter-key="code">Mã phiếu</th>
                         <th class="py-2 pr-2" data-filter-key="status">Trạng thái</th>
-                        <th class="py-2 pr-2" data-filter-key="from_shop">Shop gửi</th>
+                        <th class="py-2 pr-2" data-filter-key="from_shop" data-grid-grow="1">Shop gửi</th>
                         <th class="py-2 pr-2" data-filter-key="to_shop">Shop nhận</th>
                         <th class="py-2 pr-2" data-filter-key="items">SL dòng</th>
                         <th class="py-2 pr-2" data-filter-key="quantity">Tổng SL</th>
@@ -43,9 +52,11 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                 </tbody>
             </table>
         </div>
+        </section>
         <div id="poa-pagination"></div>
+        </div>
     </div>
-</div>
+</main>
 
 <div id="poa-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
     <div class="fixed inset-0 bg-black bg-opacity-40" data-close-modal="1"></div>

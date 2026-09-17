@@ -95,3 +95,52 @@
 
   window.tgsPosUiSystemInit = init;
 })();
+
+(function () {
+  "use strict";
+
+  function initCompactReports() {
+    document.querySelectorAll(".pos-report-compact").forEach(function (root) {
+      var workspace = root.querySelector(".pos-report-workspace");
+      var toggle = root.querySelector("[data-report-sidebar-toggle]");
+      var table = root.querySelector("table.pos-smart-grid");
+      if (!workspace || !toggle || !table) return;
+
+      var key = "tgs_pos_" + (root.id || "report") + "_filter_collapsed";
+      var collapsed = false;
+      try { collapsed = localStorage.getItem(key) === "1"; } catch (error) {}
+
+      function setCollapsed(value) {
+        collapsed = !!value;
+        workspace.classList.toggle("is-filter-collapsed", collapsed);
+        toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        toggle.title = collapsed ? "Mở tiêu chí tìm kiếm" : "Thu gọn tiêu chí tìm kiếm";
+      }
+
+      setCollapsed(collapsed);
+      toggle.addEventListener("click", function () {
+        setCollapsed(!collapsed);
+        try { localStorage.setItem(key, collapsed ? "1" : "0"); } catch (error) {}
+      });
+
+      window.setTimeout(function () {
+        if (!table.tHead || !table.tHead.rows.length) return;
+        var headers = table.tHead.rows[0].cells;
+        function sync() {
+          if (!headers[0] || !headers[1]) return;
+          root.style.setProperty("--pos-report-freeze-first", headers[0].getBoundingClientRect().width + "px");
+          root.style.setProperty("--pos-report-freeze-second", headers[1].getBoundingClientRect().width + "px");
+        }
+        sync();
+        if (window.ResizeObserver) {
+          var observer = new ResizeObserver(sync);
+          observer.observe(headers[0]);
+          observer.observe(headers[1]);
+        } else window.addEventListener("resize", sync);
+      }, 0);
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { window.setTimeout(initCompactReports, 0); });
+  else initCompactReports();
+})();

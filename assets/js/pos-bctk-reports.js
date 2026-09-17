@@ -9,6 +9,7 @@
     var count = document.getElementById('pos-bctk-count');
     var from = document.getElementById('pos-bctk-from');
     var to = document.getElementById('pos-bctk-to');
+    var searchInput = document.getElementById('pos-bctk-search');
     var searchQuery = '';
     var kind = document.getElementById('pos-bctk-kind');
     var detailModal = document.getElementById('order-detail-modal');
@@ -18,6 +19,76 @@
     var detailCache = {};
     var currentOrderDetail = null;
     var reportRows = [];
+
+    function initLedgerViewControls() {
+        var main = document.querySelector('.pos-bctk-report.is-density-compact');
+        var reportType = main ? String(main.dataset.reportType || '') : '';
+        if (reportType !== 'ledger' && reportType !== 'cskh' && reportType !== 'sales' && reportType !== 'sales_summary') return;
+        var workspace = main ? main.querySelector('.pos-ledger-workspace') : null;
+        var collapseButton = main ? main.querySelector('[data-bctk-filter-toggle]') : null;
+        if (!main || !workspace) return;
+
+        function readPreference(key, fallback) {
+            try {
+                var stored = window.localStorage.getItem(key);
+                return stored === null ? fallback : stored === '1';
+            } catch (error) {
+                return fallback;
+            }
+        }
+
+        function savePreference(key, value) {
+            try { window.localStorage.setItem(key, value ? '1' : '0'); } catch (error) { /* storage có thể bị chặn */ }
+        }
+
+        function setCollapsed(collapsed) {
+            workspace.classList.toggle('is-filter-collapsed', collapsed);
+            if (!collapseButton) return;
+            collapseButton.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            collapseButton.title = collapsed ? 'Mở tiêu chí tìm kiếm' : 'Thu gọn tiêu chí tìm kiếm';
+        }
+
+        var preferenceKey = 'tgs_pos_' + reportType + '_filter_collapsed';
+        var collapsed = readPreference(preferenceKey, false);
+        setCollapsed(collapsed);
+
+        if (collapseButton) {
+            collapseButton.addEventListener('click', function () {
+                collapsed = !workspace.classList.contains('is-filter-collapsed');
+                setCollapsed(collapsed);
+                savePreference(preferenceKey, collapsed);
+            });
+        }
+
+        /* Cột có thể được kéo đổi độ rộng bởi smart-grid. Đo kích thước thật để
+           ba cột ghim không hở hoặc chồng nhau sau mỗi lần resize. */
+        window.setTimeout(function () {
+            var table = document.getElementById('pos-bctk-table');
+            if (!table || !table.tHead || !table.tHead.rows.length) return;
+            var headers = table.tHead.rows[0].cells;
+
+            function syncFrozenOffsets() {
+                if (!headers[0] || !headers[1]) return;
+                main.style.setProperty('--pos-ledger-freeze-stt', headers[0].getBoundingClientRect().width + 'px');
+                main.style.setProperty('--pos-ledger-freeze-sku', headers[1].getBoundingClientRect().width + 'px');
+            }
+
+            syncFrozenOffsets();
+            if (window.ResizeObserver) {
+                var observer = new ResizeObserver(syncFrozenOffsets);
+                observer.observe(headers[0]);
+                observer.observe(headers[1]);
+            } else {
+                window.addEventListener('resize', syncFrozenOffsets);
+            }
+        }, 0);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { window.setTimeout(initLedgerViewControls, 0); });
+    } else {
+        initLedgerViewControls();
+    }
 
     /**
      * Dải nhắc phiếu cha ↔ phiếu tách mã Z, giống hệt màn Đơn hàng.
@@ -72,6 +143,7 @@
 
     if (presetPhone !== '') {
         searchQuery = presetPhone;
+        if (searchInput) searchInput.value = presetPhone;
 
         var yearAgo = new Date();
         yearAgo.setFullYear(yearAgo.getFullYear() - 1);
@@ -335,6 +407,7 @@
 
 
     function load() {
+        if (searchInput) searchQuery = searchInput.value.trim();
         body.innerHTML = '<tr><td colspan="' + colspan() + '" class="px-3 py-8 text-center text-slate-500">\u0110ang t\u1ea3i d\u1eef li\u1ec7u...</td></tr>';
 
         var data = new FormData();
@@ -360,6 +433,13 @@
 
     document.getElementById('pos-bctk-refresh').addEventListener('click', load);
     document.getElementById('pos-bctk-apply').addEventListener('click', load);
+    if (searchInput) {
+        searchInput.addEventListener('keydown', function (event) {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            load();
+        });
+    }
     document.getElementById('pos-bctk-reset').addEventListener('click', function () {
         var today = new Date().toISOString().slice(0, 10);
         if (window.posSetDateInputValue) {

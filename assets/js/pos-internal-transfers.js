@@ -461,9 +461,9 @@
             '<td class="pit-num pit-stt">' + (((state.page - 1) * state.perPage) + index + 1) + '</td>' +
             '<td><span class="pit-dir pit-dir-' + (isIn ? 'in' : 'out') + '">' +
                 (isIn ? ICON_IN : ICON_OUT) + (isIn ? 'Nhận về' : 'Xuất đi') + '</span></td>' +
-            '<td><strong class="pit-code">' + esc(item.code) + '</strong></td>' +
+            '<td><span class="pit-code">' + esc(item.code) + '</span></td>' +
             '<td class="pit-flow" title="' + esc(item.flow + ': ' + item.partner_name) + '">' +
-                '<strong>' + partnerLabel(item) + '</strong>' +
+                '<span class="pit-partner-name">' + partnerLabel(item) + '</span>' +
                 (item.partner_role ? '<span class="pit-partner-role">' + esc(item.partner_role) + '</span>' : '') + '</td>' +
             '<td>' + esc(item.ticket_date || '—') + '</td>' +
             '<td class="pit-num">' + num(item.line_count) + '</td>' +
@@ -967,6 +967,13 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         bind();
+
+        // Mở màn hình là xem dữ liệu trong ngày hiện tại. Đặt giá trị sau khi
+        // khởi tạo flatpickr để cả input ISO và ô ngày hiển thị luôn đồng bộ.
+        var today = isoToday();
+        writeDate($('pit-f-from'), today);
+        writeDate($('pit-f-to'), today);
+
         readFilters();
         syncQuickCards();
         syncQuickRange();

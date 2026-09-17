@@ -25,20 +25,10 @@ $columns = [
     ['key' => 'created_by', 'label' => 'User tạo PTT'],
 ];
 ?>
-<main id="pos-sales-collection-report" class="pos-page-shell pos-ui-normalized pos-report-page px-2 py-2">
-    <div class="pos-page-topbar">
-        <div class="pos-page-title-wrap">
-            <h1 class="pos-page-title"><?php echo esc_html($page_title); ?></h1>
-        </div>
-        <div class="pos-page-topbar-actions">
-            <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-sales-collection-table" data-export-filename="bao-cao-thu-tien-ban-hang">
-                <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
-            </div>
-            <button type="button" id="pos-sales-collection-refresh" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
-        </div>
-    </div>
-
+<main id="pos-sales-collection-report" class="pos-page-shell pos-ui-normalized pos-report-page pos-report-compact px-2 py-2">
+    <div class="pos-report-workspace">
     <section class="pos-page-card pos-filter-panel pos-report-filter-card">
+        <div class="pos-report-sidebar-title"><span>Tiêu chí tìm kiếm</span><button type="button" data-report-sidebar-toggle aria-expanded="true">&#8249;</button></div>
         <div class="pos-filter-grid">
             <label class="pos-filter-label">
                 <span class="pos-filter-label-text">Từ ngày</span>
@@ -54,11 +44,15 @@ $columns = [
                 <span class="pos-today-btn__state">• Đã chọn</span>
             </button>
         </div>
+        <div class="pos-report-sidebar-actions">
+            <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-sales-collection-table" data-export-filename="bao-cao-thu-tien-ban-hang"><button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button></div>
+            <button type="button" id="pos-sales-collection-refresh" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
+        </div>
     </section>
 
     <section class="pos-page-card pos-report-table-card">
         <div class="pos-table-scroll-frame">
-            <table id="pos-sales-collection-table" class="pos-table pos-smart-grid min-w-full text-sm" data-pos-smart-grid="1" data-smart-grid-filters="true" data-smart-grid-stt="true" data-grid-schema="sales-collection-v1" data-excel-server="true">
+            <table id="pos-sales-collection-table" class="pos-table pos-smart-grid min-w-full text-sm" data-pos-smart-grid="1" data-smart-grid-filters="true" data-smart-grid-stt="true" data-grid-schema="sales-collection-compact-1" data-excel-server="true">
                 <colgroup>
                     <col style="width: 70px">
                     <?php foreach ($columns as $column) : ?>
@@ -69,7 +63,7 @@ $columns = [
                     <tr>
                         <th data-grid-key="stt" data-type="number">STT</th>
                         <?php foreach ($columns as $column) : ?>
-                            <th data-grid-key="<?php echo esc_attr($column['key']); ?>" data-label="<?php echo esc_attr($column['label']); ?>" data-type="<?php echo esc_attr($column['type'] ?? 'text'); ?>">
+                            <th data-grid-key="<?php echo esc_attr($column['key']); ?>" data-label="<?php echo esc_attr($column['label']); ?>" data-type="<?php echo esc_attr($column['type'] ?? 'text'); ?>"<?php echo $column['key'] === 'customer_name' ? ' data-grid-grow="1"' : ''; ?>>
                                 <?php echo esc_html($column['label']); ?>
                             </th>
                         <?php endforeach; ?>
@@ -82,6 +76,7 @@ $columns = [
             </table>
         </div>
     </section>
+    </div>
 </main>
 <script type="application/json" id="pos-sales-collection-config"><?php echo wp_json_encode([
     'ajaxUrl' => admin_url('admin-ajax.php'),

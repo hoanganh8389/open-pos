@@ -905,6 +905,8 @@ body.pos-ui-v2 [role="dialog"] {
   --pos-stock-col-max: 78px;
   --pos-stock-col-need: 100px;
   --pos-stock-col-unit: 58px;
+  --pos-stock-freeze-stt: 48px;
+  --pos-stock-freeze-sku: 108px;
 }
 
 .pos-stock-table-wrap {
@@ -913,6 +915,223 @@ body.pos-ui-v2 [role="dialog"] {
 
 .pos-stock-report .stock-negative {
   color: var(--pos-ui-danger);
+}
+
+body.pos-ui-v2 .pos-stock-report {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #eef4fb;
+}
+
+.pos-stock-workspace {
+  display: grid;
+  grid-template-columns: 246px minmax(0, 1fr);
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.pos-stock-workspace.is-filter-collapsed {
+  grid-template-columns: 38px minmax(0, 1fr);
+}
+
+.pos-stock-report .pos-report-filter-card {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  min-height: 0;
+  margin: 8px 0 0;
+  padding: 10px;
+  border-radius: 4px;
+  border-color: #aebfd3;
+  background: #f7f9fc;
+  box-shadow: none;
+}
+
+.pos-stock-filter-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -21px 0 8px 2px;
+  padding: 0 6px;
+  width: max-content;
+  color: #24364d;
+  background: #f7f9fc;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pos-stock-filter-title button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #aebfd3;
+  border-radius: 5px;
+  color: #2459b8;
+  background: #fff;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.pos-stock-workspace.is-filter-collapsed .pos-report-filter-card {
+  padding: 6px;
+}
+
+.pos-stock-workspace.is-filter-collapsed .pos-stock-filter-title {
+  margin: -17px auto 0;
+  padding: 0;
+  background: transparent;
+}
+
+.pos-stock-workspace.is-filter-collapsed .pos-stock-filter-title span,
+.pos-stock-workspace.is-filter-collapsed .pos-group-filter,
+.pos-stock-workspace.is-filter-collapsed .pos-stock-result-count,
+.pos-stock-workspace.is-filter-collapsed .pos-stock-actions {
+  display: none !important;
+}
+
+.pos-stock-workspace.is-filter-collapsed .pos-stock-filter-title button {
+  transform: rotate(180deg);
+}
+
+.pos-stock-report .pos-group-filter {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 0;
+}
+
+.pos-stock-report .pos-group-filter-options {
+  align-content: flex-start;
+  max-height: calc(100vh - 190px);
+  overflow-y: auto;
+}
+
+.pos-stock-report .pos-group-filter-chip {
+  min-height: 26px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.pos-stock-result-count {
+  flex: 0 0 auto;
+  margin-top: 8px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.pos-stock-actions {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid #c7d2df;
+}
+
+.pos-stock-actions .pos-table-tools {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+}
+
+body.pos-ui-v2 .pos-stock-actions .pos-btn,
+body.pos-ui-v2 .pos-stock-actions .pos-grid-reset-btn,
+body.pos-ui-v2 .pos-stock-actions .pos-excel-export-btn {
+  width: 100%;
+  min-height: 28px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.pos-stock-report .pos-stock-table-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 8px;
+  border-radius: 4px;
+  border-color: #9fb3c9;
+  box-shadow: none;
+}
+
+body.pos-ui-v2 .pos-stock-report .pos-stock-table-wrap {
+  flex: 1 1 auto;
+  height: auto;
+  max-height: none;
+  min-height: 0;
+}
+
+.pos-stock-report #pos-stock-table {
+  min-width: 1128px;
+}
+
+body.pos-ui-v2 .pos-stock-report.is-density-compact #pos-stock-table th,
+body.pos-ui-v2 .pos-stock-report.is-density-compact #pos-stock-table td {
+  height: 24px;
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+  font-size: 11px;
+}
+
+body.pos-ui-v2 .pos-stock-report.is-density-compact #pos-stock-table thead tr:first-child th {
+  height: 29px;
+}
+
+body.pos-ui-v2 .pos-stock-report.is-density-compact #pos-stock-table thead tr.pos-smart-grid-filter-row th {
+  top: 29px;
+  height: 27px;
+}
+
+body.pos-ui-v2 .pos-stock-report.is-density-compact #pos-stock-table .pos-smart-grid-filter {
+  height: 22px !important;
+  min-height: 22px !important;
+}
+
+.pos-stock-report #pos-stock-table :is(th, td):nth-child(1) {
+  position: sticky;
+  left: 0;
+}
+
+.pos-stock-report #pos-stock-table :is(th, td):nth-child(2) {
+  position: sticky;
+  left: var(--pos-stock-freeze-stt);
+}
+
+.pos-stock-report #pos-stock-table :is(th, td):nth-child(3) {
+  position: sticky;
+  left: calc(var(--pos-stock-freeze-stt) + var(--pos-stock-freeze-sku));
+  box-shadow: 2px 0 0 #9fb3c9;
+}
+
+.pos-stock-report #pos-stock-table tbody td:nth-child(-n+3) {
+  z-index: 2;
+  background: #fff;
+}
+
+.pos-stock-report #pos-stock-table tbody tr:nth-child(even) td:nth-child(-n+3) {
+  background: #f8fafc;
+}
+
+.pos-stock-report #pos-stock-table thead th:nth-child(-n+3) {
+  z-index: 7;
+}
+
+.pos-stock-report #pos-stock-table thead tr.pos-smart-grid-filter-row th:nth-child(-n+3) {
+  z-index: 6;
+}
+
+.pos-stock-report #pos-stock-table tfoot td:nth-child(-n+3) {
+  z-index: 6;
+}
+
+.pos-stock-report #pos-stock-table tfoot td {
+  left: auto !important;
+  box-shadow: none;
 }
 
 .pos-bctk-report {
@@ -998,7 +1217,591 @@ body.pos-ui-v2 [role="dialog"] {
   color: #475569;
 }
 
+/* Sổ kho theo mặt hàng: bố cục làm việc dạng HTsoft, chỉ áp dụng cho ledger. */
+body.pos-ui-v2 .pos-bctk-report[data-report-type="ledger"] {
+  --pos-bctk-col-stt: 50px;
+  --pos-bctk-col-sku: 108px;
+  --pos-bctk-col-ten: 250px;
+  --pos-bctk-col-default: 88px;
+  --pos-bctk-col-ton_dau: 88px;
+  --pos-bctk-col-nhap: 68px;
+  --pos-bctk-col-nhap_lai: 76px;
+  --pos-bctk-col-nhap_nb: 88px;
+  --pos-bctk-col-xuat_nb: 88px;
+  --pos-bctk-col-xuat_ban: 78px;
+  --pos-bctk-col-xuat_tra: 76px;
+  --pos-bctk-col-xuat_dc: 102px;
+  --pos-bctk-col-dc_signed: 108px;
+  --pos-bctk-col-khac: 66px;
+  --pos-bctk-col-ton_cuoi: 86px;
+  --pos-bctk-col-dvt: 56px;
+  --pos-ledger-freeze-stt: 50px;
+  --pos-ledger-freeze-sku: 108px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #eef4fb;
+}
+
+.pos-ledger-workspace {
+  display: grid;
+  grid-template-columns: 246px minmax(0, 1fr);
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.pos-ledger-workspace.is-filter-collapsed {
+  grid-template-columns: 38px minmax(0, 1fr);
+}
+
+.pos-bctk-report[data-report-type="ledger"] .pos-report-filter-card {
+  align-self: stretch;
+  margin: 8px 0 0;
+  padding: 10px;
+  border-radius: 4px;
+  border-color: #aebfd3;
+  background: #f7f9fc;
+  box-shadow: none;
+}
+
+.pos-ledger-filter-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -21px 0 8px 2px;
+  padding: 0 6px;
+  width: max-content;
+  color: #24364d;
+  background: #f7f9fc;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pos-ledger-filter-title button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #aebfd3;
+  border-radius: 5px;
+  color: #2459b8;
+  background: #fff;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.pos-ledger-workspace.is-filter-collapsed .pos-report-filter-card {
+  padding: 6px;
+}
+
+.pos-ledger-workspace.is-filter-collapsed .pos-ledger-filter-title {
+  margin: -17px auto 0;
+  padding: 0;
+  background: transparent;
+}
+
+.pos-ledger-workspace.is-filter-collapsed .pos-ledger-filter-title span,
+.pos-ledger-workspace.is-filter-collapsed .pos-filter-grid,
+.pos-ledger-workspace.is-filter-collapsed .pos-ledger-current-store,
+.pos-ledger-workspace.is-filter-collapsed .pos-ledger-actions {
+  display: none !important;
+}
+
+.pos-ledger-workspace.is-filter-collapsed .pos-ledger-filter-title button {
+  transform: rotate(180deg);
+}
+
+.pos-bctk-report[data-report-type="ledger"] .pos-filter-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px 6px;
+}
+
+.pos-bctk-report[data-report-type="ledger"] .pos-report-filter-search,
+.pos-bctk-report[data-report-type="ledger"] .pos-filter-grid > .pos-btn {
+  grid-column: 1 / -1;
+}
+
+.pos-bctk-report[data-report-type="ledger"] .pos-filter-label-text {
+  font-size: 11px;
+}
+
+.pos-bctk-report[data-report-type="ledger"] .pos-filter-input {
+  min-width: 0;
+  height: 28px;
+  min-height: 28px !important;
+  padding: 3px 6px;
+  border-radius: 3px;
+  font-size: 11px !important;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-apply {
+  margin-top: 1px;
+}
+
+.pos-bctk-report[data-report-type="ledger"] .pos-filter-grid > .pos-btn {
+  min-height: 28px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-reset {
+  background: #fff;
+}
+
+.pos-ledger-current-store {
+  margin-top: 10px;
+  padding: 8px;
+  border: 1px solid #b9c8d9;
+  background: #fffde2;
+  color: #334155;
+  font-size: 11px;
+}
+
+.pos-ledger-current-store span,
+.pos-ledger-current-store strong {
+  display: block;
+}
+
+.pos-ledger-current-store strong {
+  margin-top: 3px;
+  overflow: hidden;
+  color: #1755c8;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pos-ledger-actions {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid #c7d2df;
+}
+
+.pos-ledger-actions .pos-table-tools {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  padding: 0;
+}
+
+body.pos-ui-v2 .pos-ledger-actions .pos-btn,
+body.pos-ui-v2 .pos-ledger-actions .pos-grid-reset-btn,
+body.pos-ui-v2 .pos-ledger-actions .pos-excel-export-btn {
+  width: 100%;
+  min-height: 28px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.pos-bctk-report[data-report-type="ledger"] .pos-bctk-table-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 8px;
+  border-radius: 4px;
+  border-color: #9fb3c9;
+  box-shadow: none;
+}
+
+.pos-bctk-report[data-report-type="ledger"] .pos-bctk-table-wrap {
+  flex: 1 1 auto;
+  height: auto;
+  max-height: none;
+  min-height: 0;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table {
+  min-width: 1380px;
+  font-size: 12px;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table th,
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table td {
+  height: 29px;
+  padding: 4px 7px;
+  border-right: 1px solid #b5c1ce;
+  border-bottom: 1px solid #c5ced8;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 34px;
+  color: #172033;
+  background: #e8eef5;
+  font-weight: 700;
+}
+
+/* Smart-grid sinh thêm hàng lọc trong thead. Giữ nó ngay dưới hàng tiêu đề
+   thay vì để rule ledger top:0 làm hai hàng chồng lên nhau khi cuộn. */
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table thead tr.pos-smart-grid-filter-row th {
+  top: 34px;
+  z-index: 4;
+}
+
+/* Giữ nhận diện mặt hàng khi cuộn ngang. Offset được JS cập nhật theo đúng
+   độ rộng hiện tại, kể cả sau khi người dùng kéo chỉnh cột. */
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table :is(th, td):nth-child(1) {
+  position: sticky;
+  left: 0;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table :is(th, td):nth-child(2) {
+  position: sticky;
+  left: var(--pos-ledger-freeze-stt);
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table :is(th, td):nth-child(3) {
+  position: sticky;
+  left: calc(var(--pos-ledger-freeze-stt) + var(--pos-ledger-freeze-sku));
+  box-shadow: 2px 0 0 #9fb3c9;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table tbody td:nth-child(-n+3) {
+  z-index: 2;
+  background: #fff;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table tbody tr:nth-child(even) td:nth-child(-n+3) {
+  background: #f7f9fc;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table thead th:nth-child(-n+3) {
+  z-index: 7;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table thead tr.pos-smart-grid-filter-row th:nth-child(-n+3) {
+  z-index: 6;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table tfoot td:nth-child(-n+3) {
+  z-index: 6;
+}
+
+body.pos-ui-v2 .pos-bctk-report[data-report-type="ledger"].is-density-compact #pos-bctk-table th,
+body.pos-ui-v2 .pos-bctk-report[data-report-type="ledger"].is-density-compact #pos-bctk-table td {
+  height: 24px;
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+  font-size: 11px;
+}
+
+body.pos-ui-v2 .pos-bctk-report[data-report-type="ledger"].is-density-compact #pos-bctk-table thead tr:first-child th {
+  height: 29px;
+}
+
+body.pos-ui-v2 .pos-bctk-report[data-report-type="ledger"].is-density-compact #pos-bctk-table thead tr.pos-smart-grid-filter-row th {
+  top: 29px;
+  height: 27px;
+}
+
+body.pos-ui-v2 .pos-bctk-report[data-report-type="ledger"].is-density-compact #pos-bctk-table .pos-smart-grid-filter {
+  height: 22px !important;
+  min-height: 22px !important;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table tbody tr:nth-child(even) {
+  background: #f7f9fc;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table tbody tr:hover {
+  background: #dbeafe;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table td[data-bctk-key="sku"],
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table td[data-bctk-key="ten"] {
+  color: #1258d5;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table td[data-bctk-key="ton_cuoi"] {
+  color: #ef1010;
+  font-weight: 700;
+}
+
+.pos-bctk-report[data-report-type="ledger"] #pos-bctk-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: #fffde2;
+  font-weight: 700;
+}
+
+.pos-bctk-report[data-report-type="ledger"] .pos-bctk-head-ton_dau { background: #d8d8d8 !important; }
+.pos-bctk-report[data-report-type="ledger"] .pos-bctk-head-nhap { background: #159515 !important; color: #fff !important; }
+.pos-bctk-report[data-report-type="ledger"] .pos-bctk-head-nhap_lai { background: #dcc19a !important; }
+.pos-bctk-report[data-report-type="ledger"] .pos-bctk-head-nhap_nb { background: #df6cdb !important; }
+.pos-bctk-report[data-report-type="ledger"] .pos-bctk-head-xuat_nb { background: #efe68d !important; }
+.pos-bctk-report[data-report-type="ledger"] .pos-bctk-head-xuat_ban { background: #1515df !important; color: #fff !important; }
+.pos-bctk-report[data-report-type="ledger"] .pos-bctk-head-xuat_tra { background: #fff600 !important; }
+.pos-bctk-report[data-report-type="ledger"] .pos-bctk-head-xuat_dc { background: #f59e0b !important; }
+.pos-bctk-report[data-report-type="ledger"] .pos-bctk-head-dc_signed { background: #fed7aa !important; }
+.pos-bctk-report[data-report-type="ledger"] .pos-bctk-head-khac { background: #cbd5e1 !important; }
+.pos-bctk-report[data-report-type="ledger"] .pos-bctk-head-ton_cuoi { background: #f20d13 !important; color: #fff !important; }
+
+.pos-ledger-legend {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-top: 1px solid #aebfd3;
+  background: #f7f9fc;
+  color: #334155;
+  font-size: 12px;
+}
+
+.pos-ledger-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.pos-ledger-legend i { width: 17px; height: 17px; border: 1px solid rgba(0, 0, 0, .08); }
+.pos-ledger-legend .is-ton-dau { background: #d8d8d8; }
+.pos-ledger-legend .is-nhap { background: #159515; }
+.pos-ledger-legend .is-nhap-lai { background: #dcc19a; }
+.pos-ledger-legend .is-nhap-nb { background: #df6cdb; }
+.pos-ledger-legend .is-xuat-nb { background: #efe68d; }
+.pos-ledger-legend .is-xuat-ban { background: #1515df; }
+.pos-ledger-legend .is-xuat-tra { background: #fff600; }
+.pos-ledger-legend .is-xuat-dc { background: #f59e0b; }
+.pos-ledger-legend .is-ton-cuoi { background: #f20d13; }
+
+/* Sổ chăm sóc khách hàng dùng cùng bố cục compact, nhưng giữ bảng trung tính. */
+body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar {
+  --pos-ledger-freeze-stt: 48px;
+  --pos-ledger-freeze-sku: 118px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #eef4fb;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-report-filter-card {
+  align-self: stretch;
+  margin: 8px 0 0;
+  padding: 10px;
+  border-radius: 4px;
+  border-color: #aebfd3;
+  background: #f7f9fc;
+  box-shadow: none;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-filter-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px 6px;
+}
+
+body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar .pos-filter-grid.has-extra {
+  grid-template-columns: 1fr 1fr;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-report-filter-search,
+.pos-bctk-report.is-neutral-sidebar .pos-report-kind-filter,
+.pos-bctk-report.is-neutral-sidebar .pos-filter-grid > .pos-btn {
+  grid-column: 1 / -1;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-filter-label-text {
+  font-size: 11px;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-filter-input {
+  min-width: 0;
+  height: 28px;
+  min-height: 28px !important;
+  padding: 3px 6px;
+  border-radius: 3px;
+  font-size: 11px !important;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-filter-grid > .pos-btn {
+  min-height: 28px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-bctk-table-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 8px;
+  border-radius: 4px;
+  border-color: #9fb3c9;
+  box-shadow: none;
+}
+
+body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar .pos-bctk-table-wrap {
+  flex: 1 1 auto;
+  height: auto;
+  max-height: none;
+  min-height: 0;
+}
+
+.pos-bctk-report.is-neutral-sidebar #pos-bctk-table {
+  min-width: 1400px;
+}
+
+body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar.is-density-compact #pos-bctk-table th,
+body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar.is-density-compact #pos-bctk-table td {
+  height: 24px;
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+  font-size: 11px;
+}
+
+body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar.is-density-compact #pos-bctk-table thead tr:first-child th {
+  height: 29px;
+}
+
+body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar.is-density-compact #pos-bctk-table thead tr.pos-smart-grid-filter-row th {
+  top: 29px;
+  height: 27px;
+}
+
+body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar.is-density-compact #pos-bctk-table .pos-smart-grid-filter {
+  height: 22px !important;
+  min-height: 22px !important;
+}
+
+.pos-bctk-report.is-neutral-sidebar #pos-bctk-table :is(th, td):nth-child(1) {
+  position: sticky;
+  left: 0;
+}
+
+.pos-bctk-report.is-neutral-sidebar #pos-bctk-table :is(th, td):nth-child(2) {
+  position: sticky;
+  left: var(--pos-ledger-freeze-stt);
+}
+
+.pos-bctk-report.is-neutral-sidebar #pos-bctk-table :is(th, td):nth-child(3) {
+  position: sticky;
+  left: calc(var(--pos-ledger-freeze-stt) + var(--pos-ledger-freeze-sku));
+  box-shadow: 2px 0 0 #9fb3c9;
+}
+
+.pos-bctk-report.is-neutral-sidebar #pos-bctk-table tbody td:nth-child(-n+3) {
+  z-index: 2;
+  background: #fff;
+}
+
+.pos-bctk-report.is-neutral-sidebar #pos-bctk-table tbody tr:nth-child(even) td:nth-child(-n+3) {
+  background: #f8fafc;
+}
+
+.pos-bctk-report.is-neutral-sidebar #pos-bctk-table thead th:nth-child(-n+3) {
+  z-index: 7;
+}
+
+.pos-bctk-report.is-neutral-sidebar #pos-bctk-table thead tr.pos-smart-grid-filter-row th:nth-child(-n+3),
+.pos-bctk-report.is-neutral-sidebar #pos-bctk-table tfoot td:nth-child(-n+3) {
+  z-index: 6;
+}
+
+/* Điểm nhấn nhẹ theo báo cáo HTsoft: mã/tên/phiếu dễ lần theo, các giá trị
+   bán hàng chính màu đỏ; không tô nền nguyên cột như màn Sổ kho. */
+.pos-bctk-report[data-report-type="sales"] #pos-bctk-table td[data-bctk-key="sku"],
+.pos-bctk-report[data-report-type="sales"] #pos-bctk-table td[data-bctk-key="ten"],
+.pos-bctk-report[data-report-type="sales"] #pos-bctk-table td[data-bctk-key="pbh"] {
+  color: #175bd5;
+}
+
+.pos-bctk-report[data-report-type="sales"] #pos-bctk-table td[data-bctk-key="gia"],
+.pos-bctk-report[data-report-type="sales"] #pos-bctk-table td[data-bctk-key="gia_dvt"],
+.pos-bctk-report[data-report-type="sales"] #pos-bctk-table td[data-bctk-key="tien"],
+.pos-bctk-report[data-report-type="sales"] #pos-bctk-table td[data-bctk-key="doanh_thu"] {
+  color: #ef2828;
+}
+
 @media (max-width: 760px) {
+  body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar {
+    display: block;
+    height: auto;
+    min-height: 100%;
+    overflow-y: auto;
+  }
+
+  .pos-bctk-report.is-neutral-sidebar .pos-report-filter-card {
+    margin-bottom: 8px;
+  }
+
+  body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar .pos-bctk-table-wrap {
+    height: auto;
+    min-height: 380px;
+    max-height: calc(100vh - 290px);
+  }
+
+  .pos-bctk-report.is-neutral-sidebar #pos-bctk-table :is(th, td):nth-child(-n+3) {
+    position: static;
+    left: auto;
+    box-shadow: none;
+  }
+
+  body.pos-ui-v2 .pos-stock-report {
+    display: block;
+    height: auto;
+    min-height: 100%;
+    overflow-y: auto;
+  }
+
+  .pos-stock-workspace {
+    display: block;
+  }
+
+  .pos-stock-report .pos-report-filter-card {
+    margin-bottom: 8px;
+  }
+
+  body.pos-ui-v2 .pos-stock-report .pos-stock-table-wrap {
+    height: auto;
+    min-height: 380px;
+    max-height: calc(100vh - 290px);
+  }
+
+  .pos-stock-report #pos-stock-table :is(th, td):nth-child(-n+3) {
+    position: static;
+    left: auto;
+    box-shadow: none;
+  }
+
+  body.pos-ui-v2 .pos-bctk-report[data-report-type="ledger"] {
+    display: block;
+    height: auto;
+    min-height: 100%;
+    overflow-y: auto;
+  }
+
+  .pos-ledger-workspace {
+    display: block;
+  }
+
+  .pos-bctk-report[data-report-type="ledger"] .pos-report-filter-card {
+    margin-bottom: 8px;
+  }
+
+  .pos-bctk-report[data-report-type="ledger"] .pos-bctk-table-wrap {
+    height: auto;
+    min-height: 380px;
+    max-height: calc(100vh - 290px);
+  }
+
+  .pos-bctk-report[data-report-type="ledger"] #pos-bctk-table :is(th, td):nth-child(-n+3) {
+    position: static;
+    left: auto;
+    box-shadow: none;
+  }
+
   .pos-report-filter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1021,6 +1824,85 @@ body.pos-ui-v2 [role="dialog"] {
     width: 100%;
     grid-template-columns: 1fr;
   }
+}
+
+/* Các báo cáo còn lại dùng chung khung HTsoft compact. */
+body.pos-ui-v2 .pos-report-compact {
+  --pos-report-freeze-first: 56px;
+  --pos-report-freeze-second: 145px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #eef4fb;
+}
+
+.pos-report-workspace {
+  display: grid;
+  grid-template-columns: 246px minmax(0, 1fr);
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.pos-report-workspace.is-filter-collapsed { grid-template-columns: 38px minmax(0, 1fr); }
+.pos-report-compact .pos-filter-panel { align-self: stretch; min-height: 0; margin: 8px 0 0; padding: 10px !important; }
+.pos-report-sidebar-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: max-content; margin: -21px 0 8px 2px; padding: 0 6px; background: #f7f9fc; color: #24364d; font-size: 11px; font-weight: 700; }
+.pos-report-sidebar-title button { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid #aebfd3; border-radius: 5px; background: #fff; color: #2459b8; font-size: 18px; }
+.pos-report-workspace.is-filter-collapsed .pos-filter-panel { padding: 6px !important; }
+.pos-report-workspace.is-filter-collapsed .pos-report-sidebar-title { margin: -17px auto 0; padding: 0; background: transparent; }
+.pos-report-workspace.is-filter-collapsed .pos-report-sidebar-title span,
+.pos-report-workspace.is-filter-collapsed .pos-filter-grid,
+.pos-report-workspace.is-filter-collapsed .pos-report-sidebar-actions { display: none !important; }
+.pos-report-workspace.is-filter-collapsed .pos-report-sidebar-title button { transform: rotate(180deg); }
+
+body.pos-ui-v2 .pos-report-compact .pos-filter-grid,
+body.pos-ui-v2 .pos-report-compact .pos-category-sales-filter-grid { grid-template-columns: 1fr 1fr; gap: 7px 6px; }
+.pos-report-compact .pos-category-picker { grid-column: 1 / -1; }
+.pos-report-compact .pos-report-full-field { grid-column: 1 / -1; }
+.pos-report-compact .pos-filter-grid > .pos-btn { grid-column: 1 / -1; min-height: 28px; padding: 3px 7px; font-size: 11px; }
+.pos-report-compact .pos-filter-input { height: 28px; min-height: 28px !important; padding: 3px 6px; font-size: 11px !important; }
+.pos-report-sidebar-actions { display: grid; gap: 6px; margin-top: 10px; padding-top: 9px; border-top: 1px solid #c7d2df; }
+.pos-report-sidebar-actions .pos-table-tools { display: grid; gap: 6px; padding: 0; }
+body.pos-ui-v2 .pos-report-sidebar-actions :is(.pos-btn, .pos-grid-reset-btn, .pos-excel-export-btn) { width: 100%; min-height: 28px; padding: 3px 7px; font-size: 11px; }
+.pos-report-sidebar-summary { color: #64748b; font-size: 11px; line-height: 1.45; }
+
+.pos-operation-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.pos-operation-main > .pos-report-table-card { flex: 1 1 auto; }
+.pos-operation-main > :is(.pos-pagination, [id$="-pagination"], .pit-pager) { flex: 0 0 auto; }
+.pos-operation-list .pos-report-sidebar-actions { margin-top: 12px; }
+.pos-operation-list .pos-report-sidebar-actions > a { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.pos-report-workspace.is-filter-collapsed :is(.pos-report-sidebar-summary, .pit-stats) { display: none !important; }
+.pos-report-compact .pit-stats { display: grid; gap: 5px; margin: 0 0 9px; }
+.pos-report-compact .pit-stat { width: 100%; min-height: 28px; padding: 3px 7px; }
+.pos-report-compact .pit-stat-body { width: 100%; justify-content: space-between; }
+.pos-report-compact .itr-code { color: #175bd5; font-weight: 400; }
+.pos-report-compact .itr-confirmed { color: #087f5b; font-weight: 700; text-align: center; }
+.pos-report-compact #itr-table tbody td { font-weight: 400; }
+
+.pos-report-compact :is(.pos-report-table-card, .pos-category-sales-table-card) { display: flex; flex-direction: column; min-height: 0; margin-top: 8px; padding: 0 !important; overflow: hidden; }
+body.pos-ui-v2 .pos-report-compact :is(.pos-table-scroll-frame, .pos-smart-grid-wrap) { flex: 1 1 auto; height: auto; max-height: none; min-height: 0; }
+body.pos-ui-v2 .pos-report-compact table.pos-smart-grid :is(th, td) { height: 24px; padding-top: 2px !important; padding-bottom: 2px !important; font-size: 11px; }
+body.pos-ui-v2 .pos-report-compact table.pos-smart-grid thead tr:first-child th { height: 29px; }
+body.pos-ui-v2 .pos-report-compact table.pos-smart-grid thead tr.pos-smart-grid-filter-row th { top: 29px; height: 27px; }
+body.pos-ui-v2 .pos-report-compact table.pos-smart-grid .pos-smart-grid-filter { height: 22px !important; min-height: 22px !important; }
+
+.pos-report-compact table.pos-smart-grid :is(th, td):nth-child(1) { position: sticky; left: 0; }
+.pos-report-compact table.pos-smart-grid :is(th, td):nth-child(2) { position: sticky; left: var(--pos-report-freeze-first); }
+.pos-report-compact table.pos-smart-grid :is(th, td):nth-child(3) { position: sticky; left: calc(var(--pos-report-freeze-first) + var(--pos-report-freeze-second)); box-shadow: 2px 0 0 #9fb3c9; }
+.pos-report-compact table.pos-smart-grid tbody td:nth-child(-n+3) { z-index: 2; background: #fff; }
+.pos-report-compact table.pos-smart-grid tbody tr:nth-child(even) td:nth-child(-n+3) { background: #f8fafc; }
+.pos-report-compact table.pos-smart-grid thead th:nth-child(-n+3) { z-index: 7; }
+.pos-report-compact table.pos-smart-grid thead tr.pos-smart-grid-filter-row th:nth-child(-n+3),
+.pos-report-compact table.pos-smart-grid tfoot td:nth-child(-n+3) { z-index: 6; }
+
+@media (max-width: 760px) {
+  body.pos-ui-v2 .pos-report-compact { display: block; height: auto; min-height: 100%; overflow-y: auto; }
+  .pos-report-workspace { display: block; }
+  .pos-report-compact .pos-filter-panel { margin-bottom: 8px; }
+  .pos-report-compact table.pos-smart-grid :is(th, td):nth-child(-n+3) { position: static; left: auto; box-shadow: none; }
+  .pos-operation-main { min-height: 520px; }
 }
 
 @media (max-width: 640px) {
