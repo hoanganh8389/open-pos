@@ -1774,6 +1774,46 @@ class TGS_POS_HTsoft_Invoice_Push
     }
 
     /**
+     * CLONE trọn phiếu (bán DocType=3 / hoàn DocType=4) TỪ DB vận hành (ops) SANG DB VAT kê khai
+     * (btvietnamvat...). Dùng cho các phiếu ETL bên VAT-DB BỎ SÓT (vd 16/09 lúc còn thiếu VATCT).
+     * Copy BANHOADON/BANCTHOADON(+VAT+VATCT) nguyên văn — KHÔNG phiếu thu, KHÔNG tồn. Idempotent.
+     * Gate: cấu hình db_vat + đơn đã đẩy ops (mã HTsoft, không 'BT') + KHÓA SỔ. $kind='sale'|'return'.
+     * Trả ['ok'=>bool,'lines','vatct','has_vat','dry_run'?] | ['ok'=>false,'error'|'skipped'|'book_closed'].
+     * NULL khi thiếu connector.
+     */
+    public static function clone_invoice_to_vat(int $ledger_id, string $kind = 'sale', bool $dry_run = false): ?array
+    {
+        if (!class_exists('TGS_HTsoft_Config') || !class_exists('TGS_HTsoft_Client')) {
+            return null;
+        }
+        if (!TGS_HTsoft_Config::has_vat_db()) {
+            return ['ok' => false, 'skipped' => 'chưa cấu hình DB VAT (db_vat)'];
+        }
+        global $wpdb;
+        $L = $wpdb->prefix . 'local_ledger';
+        $row = $wpdb->get_row($wpdb->prepare("SELECT local_ledger_code FROM {$L} WHERE local_ledger_id=%d", $ledger_id), ARRAY_A);
+        if (!$row) {
+            return ['ok' => false, 'error' => 'Không thấy phiếu.'];
+        }
+        $code = trim((string) $row['local_ledger_code']);
+        if ($code === '' || stripos($code, 'BT') === 0) {
+            return ['ok' => false, 'skipped' => 'phiếu chưa đẩy HTsoft (ops)'];
+        }
+        if ($blk = self::book_close_block($ledger_id)) {
+            return ['ok' => false, 'error' => $blk, 'book_closed' => true];
+        }
+        $docType = ($kind === 'return') ? 4 : 3;
+        try {
+            $ops = new TGS_HTsoft_Client(TGS_HTsoft_Config::db());
+            $vat = new TGS_HTsoft_Client(TGS_HTsoft_Config::db_vat());
+            return $vat->cloneInvoiceFrom($ops, $code, $dry_run, $docType);
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] clone_invoice_to_vat loi: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Lỗi kết nối/ghi DB VAT.'];
+        }
+    }
+
+    /**
      * TÊN + THUẾ THẬT từ HTsoft cho POS (đối chiếu tên/thuế → chuẩn hoá đơn). ĐỌC read-only
      * nên KHÔNG cần BẬT ĐẨY — chỉ cần connector (ready()).
      * Trả [sku => ['name','tax','is_kct']]; NULL khi không có connector / LỖI → giữ local.
