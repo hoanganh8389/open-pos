@@ -36,7 +36,10 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                             ];
                             $compact_menu_group_keys = [
                                 'dashboard' => 'overview',
-                                'activity_log' => 'overview',
+                                // "Nhật ký hoạt động" + "Giao diện bán hàng" chuyển vào Thiết lập
+                                // (trước là nút riêng ngoài thanh menu).
+                                'activity_log' => 'settings',
+                                'shop_theme' => 'settings',
                                 'training' => 'overview',
                                 // Gộp 3 mục của "Bán hàng" (Đơn hàng/Khách hàng/Hoàn hàng)
                                 // vào "Tổng quan" — nhóm "Bán hàng" đã bỏ khỏi thanh menu.
@@ -73,7 +76,8 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                  * vào pos-sidebar.php mà quên khai ở đây là mục đó
                                  * không bao giờ hiện, và không có lỗi nào báo.
                                  */
-                                'touch_mode' => 'settings',
+                                // 'touch_mode' (Chế độ bán hàng có hình ảnh) tạm ẩn khỏi menu —
+                                // để dành phát triển sau. Bỏ khỏi whitelist là nó không hiện.
                                 /*
                                  * "Cài đặt" (trang pos-settings.php — màu chủ đạo,
                                  * quét camera, thông tin hóa đơn, danh mục hiển thị…)
@@ -133,7 +137,9 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                              * Giao diện bán hàng là tính năng mới: chôn trong menu con
                              * thì không ai biết là có thứ đó để chọn.
                              */
-                            $compact_promoted_keys = ['shop_theme', 'activity_log'];
+                            // Không còn nút nào đẩy riêng ra thanh: "Giao diện bán hàng" và
+                            // "Nhật ký hoạt động" đã chuyển vào dropdown Thiết lập.
+                            $compact_promoted_keys = [];
 
                             // Nút tô nổi bật cho tới khi site này mở xem một lần
                             $compact_theme_is_new = class_exists('TGS_POS_Shop_Theme')
