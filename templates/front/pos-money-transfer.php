@@ -30,7 +30,7 @@ tgs_pos_layout_header('Tạo phiếu chuyển quỹ', 'money_transfer');
     <div class="pos-page-topbar">
         <div class="pos-page-title-wrap"><h1 class="pos-page-title">Tạo phiếu chuyển quỹ</h1></div>
         <div class="pos-page-topbar-actions">
-            <a href="<?php echo esc_url(home_url('pos-money-transfer')); ?>" class="pos-btn" style="border:1px solid #cbd5e1;background:#fff;">← Danh sách</a>
+            <a href="<?php echo esc_url(home_url('pos-money-transfer')); ?>" class="pos-btn" style="border:1px solid #cbd5e1;background:#fff;color:#1e293b;">← Danh sách</a>
         </div>
     </div>
 

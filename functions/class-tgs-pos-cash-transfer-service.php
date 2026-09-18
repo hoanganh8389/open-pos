@@ -25,8 +25,8 @@ class TGS_POS_Cash_Transfer_Service
     /** Mặc định form (user tự đổi sau) */
     const DEFAULT_BRANCH_CODE = '26000';
     const DEFAULT_BANK_CODE = 'NHLCI02';
-    const DEFAULT_REASON = 'CPQL';      // lý do chi (LDID)
-    const DEFAULT_RECV_REASON = 'TPCT'; // lý do thu (LDTID)
+    const DEFAULT_REASON = 'CPCT';      // lý do chi (LDID) — 1111-Phiếu Chi chuyển tiền (chuẩn HTsoft cho chuyển quỹ)
+    const DEFAULT_RECV_REASON = 'TPCT'; // lý do thu (LDTID) — 1111-Phiếu Thu chuyển tiền
 
     public static function table(): string
     {
@@ -138,21 +138,32 @@ class TGS_POS_Cash_Transfer_Service
             : 'bg-amber-100 text-amber-800';
     }
 
-    /** Mã phiếu local mới: BT + ymd + seq (giữ khi đẩy hụt; đẩy OK thì chính mã này lưu bên HTsoft). */
+    /**
+     * Mã phiếu mới: <MÃ SHOP> + BT + ymd + 4 ký tự ngẫu nhiên (vd CNTESBT2609194A3F).
+     * Mã shop = code_prefix chi nhánh (HTsoft), không có -> "CNTES". "BT" đánh dấu phiếu do
+     * BTsoft tạo. Caller tự cấp mã này cho HTsoft -> lưu Y NGUYÊN (khỏi reconcile).
+     */
     public static function next_code(): string
     {
         global $wpdb;
-        $day = date('ymd', strtotime(current_time('mysql')));
-        $like = 'BT-' . $day . '-%';
-        $last = $wpdb->get_var($wpdb->prepare(
-            "SELECT ct_code FROM " . self::table() . " WHERE ct_code LIKE %s ORDER BY ct_id DESC LIMIT 1",
-            $like
-        ));
-        $n = 1;
-        if ($last && preg_match('/-(\d+)$/', $last, $m)) {
-            $n = (int) $m[1] + 1;
+        $prefix = 'CNTES';
+        if (class_exists('TGS_HTsoft_Branch')) {
+            $b = TGS_HTsoft_Branch::current();
+            if (!empty($b['code_prefix'])) {
+                $prefix = strtoupper((string) $b['code_prefix']);
+            }
         }
-        return 'BT-' . $day . '-' . str_pad((string) $n, 4, '0', STR_PAD_LEFT);
+        $day = date('ymd', strtotime(current_time('mysql')));
+        $table = self::table();
+        for ($i = 0; $i < 8; $i++) {
+            $rand = strtoupper(substr(md5(uniqid('', true) . $i), 0, 4));
+            $code = $prefix . 'BT' . $day . $rand;
+            $exists = $wpdb->get_var($wpdb->prepare("SELECT ct_id FROM {$table} WHERE ct_code=%s LIMIT 1", $code));
+            if (!$exists) {
+                return $code;
+            }
+        }
+        return $prefix . 'BT' . $day . strtoupper(substr(md5(uniqid('', true)), 0, 6));
     }
 
     private static function client()
@@ -379,7 +390,7 @@ class TGS_POS_Cash_Transfer_Service
         // Danh mục lý do (fallback tối thiểu nếu connector tắt để select vẫn có mặc định)
         $reasons_chi = self::reasons('C');
         if (!$reasons_chi) {
-            $reasons_chi = [['code' => 'CPQL', 'name' => 'TT CP Quản lý']];
+            $reasons_chi = [['code' => 'CPCT', 'name' => 'Phiếu Chi chuyển tiền']];
         }
         $reasons_thu = self::reasons('T');
         if (!$reasons_thu) {
