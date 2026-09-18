@@ -29,7 +29,7 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                             $compact_sidebar_groups = function_exists('tgs_pos_get_sidebar_items') ? tgs_pos_get_sidebar_items() : [];
                             $compact_menu_groups = [
                                 'overview' => ['label' => 'Tổng quan', 'icon' => 'chart', 'items' => []],
-                                'warehouse' => ['label' => 'Kho & Phiếu', 'icon' => 'swap', 'items' => []],
+                                'warehouse' => ['label' => 'Đề nghị · Chuyển kho · Xuất điều chỉnh', 'header' => 'Chuyển kho', 'icon' => 'swap', 'items' => []],
                                 'fund' => ['label' => 'Quỹ - Ngân hàng', 'icon' => 'safe', 'items' => []],
                                 'reports' => ['label' => 'Báo cáo', 'icon' => 'chart', 'items' => []],
                                 'settings' => ['label' => 'Thiết lập', 'icon' => 'settings', 'items' => []],
@@ -141,6 +141,14 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                             // "Nhật ký hoạt động" đã chuyển vào dropdown Thiết lập.
                             $compact_promoted_keys = [];
 
+                            // Đổi tên HIỂN THỊ một số mục CHỈ trong menu gọn POS (tên gốc ở
+                            // sidebar giữ nguyên). Rút gọn cho khớp nhóm "Chuyển kho".
+                            $compact_label_overrides = [
+                                'internal_transfers' => 'Chuyển kho',
+                                'transfer_request'   => 'Đề nghị',
+                                // 'adjustment_export' giữ 'Xuất điều chỉnh'
+                            ];
+
                             // Nút tô nổi bật cho tới khi site này mở xem một lần
                             $compact_theme_is_new = class_exists('TGS_POS_Shop_Theme')
                                 && !TGS_POS_Shop_Theme::has_been_seen();
@@ -154,6 +162,9 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                     }
                                     if (in_array($item_key, ['pos', 'expiring'], true) || !isset($compact_menu_group_keys[$item_key])) {
                                         continue;
+                                    }
+                                    if (isset($compact_label_overrides[$item_key])) {
+                                        $item['label'] = $compact_label_overrides[$item_key];
                                     }
                                     $compact_menu_groups[$compact_menu_group_keys[$item_key]]['items'][] = $item;
                                 }
@@ -216,7 +227,8 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                 // Dropdown 1 cột (không mega): chèn header màu mang tên nhóm ở đầu
                                 // cho đồng bộ với mega (mỗi menu có một "khối" tiêu đề rõ ràng).
                                 if (!$compact_is_mega) {
-                                    array_unshift($compact_render_items, ['__subhead__' => $compact_group['label']]);
+                                    $compact_head_label = $compact_group['header'] ?? $compact_group['label'];
+                                    array_unshift($compact_render_items, ['__subhead__' => $compact_head_label]);
                                 }
                                 // Đếm số CỘT (mỗi __subhead__ = 1 cột) để CSS tính bề rộng
                                 // panel theo công thức, không phụ thuộc intrinsic-sizing (hay tràn).
