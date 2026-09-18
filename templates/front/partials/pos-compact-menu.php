@@ -166,6 +166,10 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                     if (isset($compact_label_overrides[$item_key])) {
                                         $item['label'] = $compact_label_overrides[$item_key];
                                     }
+                                    // Bỏ chấm nháy vàng "mới" ở nhóm Quỹ - Ngân hàng (không cần nữa)
+                                    if ($compact_menu_group_keys[$item_key] === 'fund') {
+                                        unset($item['highlight']);
+                                    }
                                     $compact_menu_groups[$compact_menu_group_keys[$item_key]]['items'][] = $item;
                                 }
                             }
