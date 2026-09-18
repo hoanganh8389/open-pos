@@ -86,7 +86,7 @@ tgs_pos_layout_header('Tạo phiếu chuyển quỹ', 'money_transfer');
                     <?php endforeach; ?>
                 </select>
             </label>
-            <label class="block text-sm">Số phiếu
+            <label class="block text-sm">Số phiếu <span class="text-slate-400 text-xs">(HTsoft tự cấp khi đẩy)</span>
                 <input type="text" id="ct-code" class="pos-input mt-1 w-full bg-slate-50" value="<?php echo esc_attr($defaults['code_preview']); ?>" readonly>
             </label>
         </div>

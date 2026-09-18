@@ -561,15 +561,18 @@ class TGS_POS_Cash_Transfer_Service
             return ['ok' => false, 'message' => 'Lưu OK nhưng ĐẨY HTsoft lỗi: ' . ($res['error'] ?? '') . ' (giữ mã ' . $r['ct_code'] . ', bấm "Đẩy lại" sau).'];
         }
 
+        // HTsoft cấp mã native (vd CNTES6091901) -> ĐÈ mã local = mã HTsoft (gốc thống nhất bên nó).
+        $htCode = (string) ($res['code'] ?? $r['ct_code']);
         $wpdb->update($table, [
+            'ct_code'          => $htCode,
             'htsoft_ctsrid'    => (string) ($res['ctsrid'] ?? ''),
-            'htsoft_code'      => (string) ($res['code'] ?? $r['ct_code']),
+            'htsoft_code'      => $htCode,
             'htsoft_synced_at' => $now,
             'push_status'      => 'ok',
             'push_error'       => null,
             'updated_at'       => $now,
         ], ['ct_id' => $ct_id]);
 
-        return ['ok' => true, 'message' => 'Đã lưu + đẩy HTsoft phiếu ' . $r['ct_code'] . ' (Chờ duyệt).'];
+        return ['ok' => true, 'message' => 'Đã lưu + đẩy HTsoft phiếu ' . $htCode . ' (Chờ duyệt).'];
     }
 }
