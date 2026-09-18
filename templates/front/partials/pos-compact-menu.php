@@ -213,6 +213,11 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                         $compact_is_mega = false;
                                     }
                                 }
+                                // Dropdown 1 cột (không mega): chèn header màu mang tên nhóm ở đầu
+                                // cho đồng bộ với mega (mỗi menu có một "khối" tiêu đề rõ ràng).
+                                if (!$compact_is_mega) {
+                                    array_unshift($compact_render_items, ['__subhead__' => $compact_group['label']]);
+                                }
                                 // Đếm số CỘT (mỗi __subhead__ = 1 cột) để CSS tính bề rộng
                                 // panel theo công thức, không phụ thuộc intrinsic-sizing (hay tràn).
                                 $compact_mega_cols = 0;

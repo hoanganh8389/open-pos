@@ -1102,11 +1102,14 @@ if (
         overflow: visible;
         visibility: hidden;
         pointer-events: none;
-        padding: 8px;
-        border: 1px solid transparent;
-        border-radius: 10px;
-        background: transparent;
-        box-shadow: none;
+        /* Panel TRẮNG có đổ bóng cho MỌI dropdown (đồng bộ với mega Báo cáo) */
+        box-sizing: border-box;
+        padding: 12px;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        background: #ffffff;
+        box-shadow: 0 24px 48px -16px rgba(15, 23, 42, 0.28),
+            0 6px 16px -8px rgba(15, 23, 42, 0.14);
         /* Đóng TỨC THÌ: không giữ panel hiện thêm 0.75s như trước (chờ khó chịu) */
         transition: none;
     }
@@ -1147,13 +1150,13 @@ if (
     }
 
     .pos-compact-menu__btn--child {
-        background: #eff6ff;
-        border-color: #93c5fd;
-        color: #1e3a8a;
+        background: transparent;
+        border-color: transparent;
+        color: #334155;
         font-size: 13.5px;
-        line-height: 1.2;
-        padding: 10px 12px;
-        box-shadow: 0 5px 14px rgba(37, 99, 235, 0.12);
+        line-height: 1.25;
+        padding: 8px 10px;
+        box-shadow: none;
         width: 100%;
         justify-content: flex-start;
         opacity: 0;
@@ -1291,9 +1294,28 @@ if (
 
     .pos-compact-menu__btn--child:hover,
     .pos-compact-menu__btn--child:focus-visible {
-        background: #dbeafe;
-        border-color: #60a5fa;
-        color: #1e3a8a;
+        background: #f1f5f9;
+        border-color: transparent;
+        color: #0f172a;
+    }
+    /* Icon mục con: xám nhạt cho gọn (đồng bộ mọi dropdown) */
+    .pos-compact-menu__btn--child .pos-compact-menu__icon {
+        color: #94a3b8;
+    }
+
+    /* Header màu theo TỪNG MENU cho dropdown 1 cột (Tổng quan/Kho & Phiếu/Thiết lập).
+       Nhóm mega (Báo cáo/Quỹ) tự tô theo cột nên không nằm ở đây. */
+    [data-compact-menu-group="overview"] > .pos-compact-menu__group-items > .pos-compact-menu__subhead {
+        background: #eff6ff;
+        color: #1d4ed8;
+    }
+    [data-compact-menu-group="warehouse"] > .pos-compact-menu__group-items > .pos-compact-menu__subhead {
+        background: #ecfdf5;
+        color: #047857;
+    }
+    [data-compact-menu-group="settings"] > .pos-compact-menu__group-items > .pos-compact-menu__subhead {
+        background: #fef2f2;
+        color: #b91c1c;
     }
 
     /* ── MỤC MENU MỚI ────────────────────────────────────────────────────
