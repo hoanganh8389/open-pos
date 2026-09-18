@@ -139,9 +139,10 @@ class TGS_POS_Cash_Transfer_Service
     }
 
     /**
-     * Mã phiếu mới: <MÃ SHOP> + BT + ymd + 4 ký tự ngẫu nhiên (vd CNTESBT2609194A3F).
-     * Mã shop = code_prefix chi nhánh (HTsoft), không có -> "CNTES". "BT" đánh dấu phiếu do
-     * BTsoft tạo. Caller tự cấp mã này cho HTsoft -> lưu Y NGUYÊN (khỏi reconcile).
+     * Mã phiếu mới: <MÃ SHOP> + BT + NGẪU NHIÊN, TỔNG ≤ 12 KÝ TỰ.
+     * QUAN TRỌNG: HTsoft CẮT CTSRCode còn 12 ký tự — nếu để phần ngẫu nhiên ở vị trí >12
+     * (vd thêm ngày) thì bị cắt mất -> mọi phiếu ra cùng mã -> TRÙNG. Vì vậy phần ngẫu
+     * nhiên phải nằm trong 12 ký tự đầu. Mã shop = code_prefix chi nhánh, không có -> "CNTES".
      */
     public static function next_code(): string
     {
@@ -153,17 +154,18 @@ class TGS_POS_Cash_Transfer_Service
                 $prefix = strtoupper((string) $b['code_prefix']);
             }
         }
-        $day = date('ymd', strtotime(current_time('mysql')));
+        $prefix = substr($prefix, 0, 6);                 // chừa chỗ cho "BT" + ngẫu nhiên
+        $randLen = max(4, 12 - strlen($prefix) - 2);     // "BT" = 2 ký tự
         $table = self::table();
-        for ($i = 0; $i < 8; $i++) {
-            $rand = strtoupper(substr(md5(uniqid('', true) . $i), 0, 4));
-            $code = $prefix . 'BT' . $day . $rand;
+        for ($i = 0; $i < 12; $i++) {
+            $rand = strtoupper(substr(md5(uniqid('', true) . $i), 0, $randLen));
+            $code = substr($prefix . 'BT' . $rand, 0, 12);
             $exists = $wpdb->get_var($wpdb->prepare("SELECT ct_id FROM {$table} WHERE ct_code=%s LIMIT 1", $code));
             if (!$exists) {
                 return $code;
             }
         }
-        return $prefix . 'BT' . $day . strtoupper(substr(md5(uniqid('', true)), 0, 6));
+        return substr($prefix . 'BT' . strtoupper(substr(md5(uniqid('', true)), 0, 8)), 0, 12);
     }
 
     private static function client()
