@@ -216,6 +216,14 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-money-transfer.php';
             }
 
+            // CHUYỂN QUỸ đồng bộ HTsoft (CHUYENTIENSHOWROOM) — bảng global riêng, độc lập quỹ két cũ
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-cash-transfer-service.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-cash-transfer-service.php';
+            }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-cash-transfer.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-cash-transfer.php';
+            }
+
             // TGS POS Quản lý quỹ két — sổ tiền mặt riêng của từng shop
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-cash-fund-service.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-cash-fund-service.php';

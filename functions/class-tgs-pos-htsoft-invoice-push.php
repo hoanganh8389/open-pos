@@ -108,6 +108,19 @@ class TGS_POS_HTsoft_Invoice_Push
         return (bool) apply_filters('tgs_htsoft_vat_push_enabled', $on, get_current_blog_id());
     }
 
+    /** Option công tắc RIÊNG cho đẩy PHIẾU CHUYỂN QUỸ (CHUYENTIENSHOWROOM). Đồng bộ TGS_DM_Admin. */
+    const OPT_CASHTRANSFER_PUSH_ENABLED = 'tgs_htsoft_cashtransfer_push_enabled';
+
+    /**
+     * Shop có được ĐẨY phiếu CHUYỂN QUỸ sang HTsoft không? Công tắc RIÊNG (mặc định OFF).
+     * Bật khi shop này thật sự muốn ghi phiếu chuyển tiền vào HTsoft (tránh trùng với phần mềm cũ).
+     */
+    public static function cashtransfer_push_enabled(): bool
+    {
+        $on = (string) get_option(self::OPT_CASHTRANSFER_PUSH_ENABLED, '') === '1';
+        return (bool) apply_filters('tgs_htsoft_cashtransfer_push_enabled', $on, get_current_blog_id());
+    }
+
     /** Kết quả NO-OP chuẩn khi site đang TẮT đẩy (ok=true để không chặn luồng bán). */
     private static function push_off_result(): array
     {
