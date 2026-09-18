@@ -71,6 +71,7 @@ require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-transfer-sync.php';
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-customer-sync.php';
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-sale-code.php';
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-invoice-push.php';
+require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-transfer-so-config.php';
 
 if (!function_exists('tmdpos_run_installers')) {
     /**

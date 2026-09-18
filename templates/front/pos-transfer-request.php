@@ -27,18 +27,45 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
             <h2 class="text-sm font-semibold text-gray-700 mb-3">Thông tin phiếu</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                    <label class="text-xs text-gray-600">Shop gửi</label>
+                    <label class="text-xs text-gray-600">Chi nhánh gửi (nguồn)</label>
                     <input id="poa-current-shop" type="text" class="w-full mt-1 border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50" readonly>
+                    <p class="text-[11px] text-gray-400 mt-1">Chi nhánh + kho HTsoft mà website này đang kết nối.</p>
                 </div>
                 <div>
-                    <label class="text-xs text-gray-600">Shop nhận</label>
-                    <div class="poa-select2 select2 mt-1" data-select2-for="poa-receive-shop">
-                        <input id="poa-receive-shop-search" type="search" class="poa-select2__search w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Tìm shop nhận..." autocomplete="off">
-                        <div id="poa-receive-shop-results" class="poa-select2__results hidden"></div>
+                    <label class="text-xs text-gray-600">Nhân viên (HTsoft)</label>
+                    <input id="poa-nv" type="text" class="w-full mt-1 border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50" readonly placeholder="—">
+                    <p class="text-[11px] text-gray-400 mt-1">Nhân viên HTsoft gắn với tài khoản đang đăng nhập (SO sẽ ghi tên này).</p>
+                </div>
+                <div>
+                    <label class="text-xs text-gray-600">Gửi tới chi nhánh (HTsoft) <span class="text-rose-500">*</span></label>
+                    <input id="poa-receive-branch" type="text" list="poa-branch-list" autocomplete="off"
+                           class="w-full mt-1 border border-gray-200 rounded-lg px-3 py-2 text-sm"
+                           placeholder="Gõ mã/tên chi nhánh (vd HOTGS, CNTEST, 26001Plus)...">
+                    <datalist id="poa-branch-list"></datalist>
+                    <input type="hidden" id="poa-receive-branch-srid">
+                    <input type="hidden" id="poa-receive-branch-code">
+                    <input type="hidden" id="poa-receive-branch-name">
+                    <p class="text-[11px] mt-1">Đã chọn: <span id="poa-branch-picked" class="font-medium text-gray-700">— chưa chọn —</span></p>
+                    <p class="text-[11px] text-gray-400">Chi nhánh nhận (gồm cả kho tổng). Bên HTsoft cột "Gửi đến" hiện MÃ chi nhánh này.</p>
+                </div>
+                <div>
+                    <label class="text-xs text-gray-600">Khách hàng <span class="text-rose-500">*</span></label>
+                    <div class="relative mt-1">
+                        <input id="poa-kh-search" type="text" autocomplete="off"
+                               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
+                               placeholder="Tìm khách theo tên / SĐT / mã...">
+                        <div id="poa-kh-results" class="hidden absolute left-0 right-0 top-full z-40 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-auto mt-1"></div>
                     </div>
-                    <select id="poa-receive-shop" class="poa-select2__native hidden" aria-hidden="true" tabindex="-1">
-                        <option value="">-- Chọn shop nhận --</option>
+                    <input type="hidden" id="poa-kh-code">
+                    <input type="hidden" id="poa-kh-name">
+                    <p class="text-[11px] text-gray-500 mt-1">Đang chọn: <span id="poa-kh-picked" class="font-medium text-gray-700">— chưa chọn —</span></p>
+                </div>
+                <div>
+                    <label class="text-xs text-gray-600">Lý do xuất</label>
+                    <select id="poa-reason" class="w-full mt-1 border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
+                        <option value="XCKho">XCKho — Xuất chuyển kho</option>
                     </select>
+                    <p class="text-[11px] text-gray-400 mt-1">Mặc định XCKho (Xuất chuyển kho).</p>
                 </div>
                 <div class="md:col-span-2">
                     <label class="text-xs text-gray-600">Ghi chú phiếu</label>
@@ -122,13 +149,11 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
     const poaAjaxUrl = '<?php echo esc_js(admin_url('admin-ajax.php')); ?>';
     const poaState = {
         currentBlogId: 0,
-        shops: [],
         rowSeed: 0,
         searchTimer: null,
         searchRequestId: 0,
         searchRows: [],
         searchIndex: -1,
-        shopIndex: -1,
     };
 
     function poaToast(message, type = 'success') {
@@ -283,24 +308,6 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
         return items;
     }
 
-    function poaRenderShopResults(query = '') {
-        const box = document.getElementById('poa-receive-shop-results');
-        const needle = query.trim().toLowerCase();
-        const shops = poaState.shops.filter(shop => String(shop.name || '').toLowerCase().includes(needle));
-        box.innerHTML = shops.map((shop, index) => `<button type="button" class="poa-select2__option ${index === poaState.shopIndex ? 'is-active' : ''}" data-shop-id="${poaEsc(shop.id)}">${poaEsc(shop.name || ('Shop #' + shop.id))}</button>`).join('');
-        box.classList.toggle('hidden', shops.length === 0);
-    }
-
-    function poaSelectShop(shopId) {
-        const sel = document.getElementById('poa-receive-shop');
-        const shop = poaState.shops.find(item => String(item.id) === String(shopId));
-        if (!shop) return;
-        sel.value = String(shop.id);
-        document.getElementById('poa-receive-shop-search').value = shop.name || '';
-        document.getElementById('poa-receive-shop-results').classList.add('hidden');
-        poaState.shopIndex = -1;
-    }
-
     async function poaLoadShops() {
         const fd = new FormData();
         fd.append('action', 'tgs_pos_poa_get_destinations');
@@ -310,24 +317,159 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
         const json = await res.json();
 
         if (!json.success) {
-            throw new Error(json?.data?.message || 'Không thể tải danh sách shop nhận.');
+            throw new Error(json?.data?.message || 'Không thể tải dữ liệu chi nhánh.');
         }
 
         const d = json.data || {};
         poaState.currentBlogId = parseInt(d.current_blog_id || 0, 10);
-        poaState.shops = Array.isArray(d.shops) ? d.shops : [];
 
-        document.getElementById('poa-current-shop').value = `${d.current_shop_name || ''}${d.current_shop_address ? ' - ' + d.current_shop_address : ''}`;
+        // Chi nhánh + kho HTsoft đang kết nối (nguồn đi).
+        const srcBranch = String(d.source_branch || d.current_shop_name || '');
+        const srcKho = String(d.source_kho || '');
+        document.getElementById('poa-current-shop').value = srcBranch + (srcKho ? ' — kho ' + srcKho : '');
 
-        const sel = document.getElementById('poa-receive-shop');
-        sel.innerHTML = '<option value="">-- Chọn shop nhận --</option>';
-        poaState.shops.forEach(shop => {
-            const opt = document.createElement('option');
-            opt.value = String(shop.id || '');
-            opt.textContent = shop.name || ('Shop #' + String(shop.id || ''));
-            sel.appendChild(opt);
-        });
+        // Nhân viên HTsoft gắn user WP đang đăng nhập.
+        const nvEl = document.getElementById('poa-nv');
+        if (nvEl) {
+            if (!d.nv_mapped) {
+                nvEl.value = '⚠ Chưa gán nhân viên HTsoft cho tài khoản này';
+            } else {
+                nvEl.value = String(d.nv_name || '') || '(đã gán — không đọc được tên)';
+            }
+        }
+
+        // Lý do xuất (LYDO HTsoft) -> select, giữ mặc định XCKho nếu có.
+        const reasons = Array.isArray(d.reasons) ? d.reasons : [];
+        const rsel = document.getElementById('poa-reason');
+        if (rsel && reasons.length) {
+            rsel.innerHTML = reasons.map(r => {
+                const code = String(r.code || '');
+                const label = String(r.label || '');
+                return `<option value="${poaEsc(code)}">${poaEsc(code)}${label ? ' — ' + poaEsc(label) : ''}</option>`;
+            }).join('');
+            rsel.value = 'XCKho';
+            if (rsel.value !== 'XCKho' && rsel.options.length) { /* XCKho không có -> giữ option đầu */ }
+        }
+
+        // Danh mục chi nhánh HTsoft -> datalist + map "code - name" => {srid, code, name}.
+        poaState.branches = Array.isArray(d.branches) ? d.branches : [];
+        poaState.branchByLabel = {};
+        const dl = document.getElementById('poa-branch-list');
+        if (dl) {
+            dl.innerHTML = '';
+            poaState.branches.forEach(b => {
+                const label = (b.code || '') + (b.name ? ' - ' + b.name : '');
+                poaState.branchByLabel[label] = b;
+                const opt = document.createElement('option');
+                opt.value = label;
+                dl.appendChild(opt);
+            });
+        }
     }
+
+    // Khi chọn/gõ chi nhánh -> điền hidden srid/code/name (khớp nhãn "code - name") + readout.
+    function poaResolveBranch() {
+        const inp = document.getElementById('poa-receive-branch');
+        const raw = (inp.value || '').trim();
+        const b = (poaState.branchByLabel || {})[raw] || null;
+        document.getElementById('poa-receive-branch-srid').value = b ? (b.srid || '') : '';
+        document.getElementById('poa-receive-branch-code').value = b ? (b.code || '') : '';
+        document.getElementById('poa-receive-branch-name').value = b ? (b.name || '') : '';
+        const pk = document.getElementById('poa-branch-picked');
+        if (pk) {
+            if (b) {
+                pk.textContent = (b.name || '') + ' — mã "' + (b.code || '') + '" (sẽ hiện ở "Gửi đến")';
+                pk.className = 'font-medium text-green-700';
+            } else {
+                pk.textContent = raw ? '⚠ chưa khớp chi nhánh — chọn từ gợi ý' : '— chưa chọn —';
+                pk.className = 'font-medium ' + (raw ? 'text-rose-600' : 'text-gray-700');
+            }
+        }
+    }
+    document.getElementById('poa-receive-branch')?.addEventListener('input', poaResolveBranch);
+    document.getElementById('poa-receive-branch')?.addEventListener('change', poaResolveBranch);
+
+    // Picker "Khách hàng (HTsoft)" trên form — tìm khách trong HTsoft rồi bấm chọn.
+    (function poaInitCustomerPicker() {
+        const searchEl = document.getElementById('poa-kh-search');
+        const resultsEl = document.getElementById('poa-kh-results');
+        const codeEl = document.getElementById('poa-kh-code');
+        const nameEl = document.getElementById('poa-kh-name');
+        const pickedEl = document.getElementById('poa-kh-picked');
+        if (!searchEl || !resultsEl || !codeEl) { return; }
+        let timer = null;
+
+        function closeResults() { resultsEl.classList.add('hidden'); resultsEl.innerHTML = ''; }
+
+        function render(rows) {
+            if (!rows || !rows.length) {
+                resultsEl.innerHTML = '<div class="px-3 py-2 text-sm text-gray-400">Không tìm thấy khách.</div>';
+                resultsEl.classList.remove('hidden');
+                return;
+            }
+            resultsEl.innerHTML = rows.map(r => {
+                const code = poaEsc(r.code || '');
+                const name = poaEsc(r.name || '');
+                const phone = poaEsc(r.phone || '');
+                return `<button type="button" class="poa-kh-opt w-full text-left px-3 py-2 hover:bg-gray-50 border-b last:border-b-0 text-sm"
+                    data-code="${code}" data-name="${name}">
+                    <span class="font-semibold">${code}</span> — ${name}${phone ? ` <span class="text-gray-400">(${phone})</span>` : ''}
+                </button>`;
+            }).join('');
+            resultsEl.classList.remove('hidden');
+        }
+
+        function showLoading() {
+            resultsEl.innerHTML = '<div class="px-3 py-2 text-sm text-gray-400">Đang tìm khách...</div>';
+            resultsEl.classList.remove('hidden');
+        }
+
+        let reqId = 0;
+        async function doSearch(q) {
+            const my = ++reqId;
+            showLoading();
+            const fd = new FormData();
+            fd.append('action', 'tgs_pos_poa_search_customer');
+            fd.append('nonce', poaNonce);
+            fd.append('q', q);
+            try {
+                const res = await fetch(poaAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
+                const json = await res.json();
+                if (my !== reqId) { return; } // bỏ kết quả cũ (gõ tiếp)
+                render(json && json.success ? (json.data && json.data.rows) : []);
+            } catch (e) {
+                if (my !== reqId) { return; }
+                resultsEl.innerHTML = '<div class="px-3 py-2 text-sm text-rose-500">Lỗi tìm khách, thử lại.</div>';
+                resultsEl.classList.remove('hidden');
+            }
+        }
+
+        searchEl.addEventListener('input', function () {
+            // Gõ lại -> bỏ lựa chọn cũ tới khi chọn mới.
+            codeEl.value = ''; nameEl.value = '';
+            if (pickedEl) { pickedEl.textContent = '— chưa chọn —'; }
+            const q = (searchEl.value || '').trim();
+            if (timer) { clearTimeout(timer); }
+            if (q.length < 2) { closeResults(); return; }
+            timer = setTimeout(() => doSearch(q), 300);
+        });
+
+        resultsEl.addEventListener('click', function (e) {
+            const opt = e.target.closest('.poa-kh-opt');
+            if (!opt) { return; }
+            const code = opt.getAttribute('data-code') || '';
+            const name = opt.getAttribute('data-name') || '';
+            codeEl.value = code;
+            nameEl.value = name;
+            if (pickedEl) { pickedEl.textContent = code + (name ? ' — ' + name : ''); }
+            searchEl.value = code + (name ? ' — ' + name : '');
+            closeResults();
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!resultsEl.contains(e.target) && e.target !== searchEl) { closeResults(); }
+        });
+    })();
 
     async function poaSearchProducts(keyword) {
         const fd = new FormData();
@@ -388,7 +530,12 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
     }
 
     async function poaSubmit() {
-        const receiveShop = parseInt(document.getElementById('poa-receive-shop').value || '0', 10);
+        poaResolveBranch();
+        const branchSrid = (document.getElementById('poa-receive-branch-srid').value || '').trim();
+        const branchInputRaw = (document.getElementById('poa-receive-branch').value || '').trim();
+        const khCode = (document.getElementById('poa-kh-code').value || '').trim();
+        const khName = (document.getElementById('poa-kh-name').value || '').trim();
+        const reason = (document.getElementById('poa-reason').value || '').trim() || 'XCKho';
         const note = (document.getElementById('poa-note').value || '').trim();
         const items = poaCollectItems();
 
@@ -398,8 +545,16 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
             return;
         }
 
-        if (!receiveShop) {
-            poaToast('Vui lòng chọn shop nhận.', 'error');
+        if (branchInputRaw && !branchSrid) {
+            poaToast('Chi nhánh HTsoft không hợp lệ — chọn lại từ gợi ý.', 'error');
+            return;
+        }
+        if (!branchSrid) {
+            poaToast('Vui lòng chọn chi nhánh HTsoft nhận.', 'error');
+            return;
+        }
+        if (!khCode) {
+            poaToast('Vui lòng chọn Khách hàng cho phiếu.', 'error');
             return;
         }
         if (!items.length) {
@@ -415,7 +570,12 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
             const fd = new FormData();
             fd.append('action', 'tgs_pos_poa_create_request');
             fd.append('nonce', poaNonce);
-            fd.append('receive_blog_id', String(receiveShop));
+            fd.append('htsoft_srid_to', branchSrid);
+            fd.append('htsoft_branch_to_code', (document.getElementById('poa-receive-branch-code').value || ''));
+            fd.append('htsoft_branch_to_name', (document.getElementById('poa-receive-branch-name').value || ''));
+            fd.append('htsoft_kh_code', khCode);
+            fd.append('htsoft_kh_name', khName);
+            fd.append('htsoft_reason_code', reason);
             fd.append('note', note);
             fd.append('items', JSON.stringify(items));
 
@@ -500,17 +660,6 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
         if (box && input && !box.contains(e.target) && e.target !== input) {
             box.classList.add('hidden');
         }
-
-        const shopBox = document.getElementById('poa-receive-shop-results');
-        const shopInput = document.getElementById('poa-receive-shop-search');
-        if (shopBox && shopInput && !shopBox.contains(e.target) && e.target !== shopInput) {
-            shopBox.classList.add('hidden');
-        }
-
-        const shopOption = e.target.closest('.poa-select2__option');
-        if (shopOption) {
-            poaSelectShop(shopOption.getAttribute('data-shop-id'));
-        }
     });
 
     document.addEventListener('DOMContentLoaded', async function () {
@@ -572,23 +721,6 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
             }
         });
 
-        const shopSearch = document.getElementById('poa-receive-shop-search');
-        shopSearch?.addEventListener('focus', () => poaRenderShopResults(shopSearch.value));
-        shopSearch?.addEventListener('input', () => { poaState.shopIndex = -1; poaRenderShopResults(shopSearch.value); });
-        shopSearch?.addEventListener('keydown', function (e) {
-            const options = Array.from(document.querySelectorAll('#poa-receive-shop-results .poa-select2__option'));
-            if (!options.length) return;
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                e.preventDefault();
-                poaState.shopIndex = (poaState.shopIndex + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
-                options.forEach((option, index) => option.classList.toggle('is-active', index === poaState.shopIndex));
-            } else if (e.key === 'Enter' && poaState.shopIndex >= 0) {
-                e.preventDefault();
-                poaSelectShop(options[poaState.shopIndex].dataset.shopId);
-            } else if (e.key === 'Escape') {
-                document.getElementById('poa-receive-shop-results')?.classList.add('hidden');
-            }
-        });
     });
 </script>
 
