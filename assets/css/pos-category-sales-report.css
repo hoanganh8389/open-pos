@@ -36,3 +36,13 @@ body.pos-ui-v2 .pos-category-sales-table-card { padding: 0 !important; overflow:
 body.pos-ui-v2 #pos-category-sales-table tfoot { background: #eff6ff; font-weight: 700; }
 body.pos-ui-v2 #pos-category-sales-table .category-col-qty[style*="display: none"],
 body.pos-ui-v2 #pos-category-sales-table .category-col-revenue[style*="display: none"] { display: none !important; }
+
+body.pos-ui-v2 .pos-report-compact .pos-category-sales-filter-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 7px 6px;
+}
+body.pos-ui-v2 .pos-report-compact .pos-category-picker { grid-column: 1 / -1; }
+body.pos-ui-v2 .pos-report-compact .pos-category-picker__toggle {
+    min-height: 28px;
+    font-size: 11px;
+}

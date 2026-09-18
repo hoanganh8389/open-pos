@@ -10,6 +10,59 @@
     var groupOptions = [];
     var selectedGroups = [];
 
+    function initStockViewControls() {
+        var main = document.querySelector('.pos-stock-report');
+        var workspace = main ? main.querySelector('.pos-stock-workspace') : null;
+        var toggle = document.getElementById('pos-stock-filter-toggle');
+        if (!main || !workspace) return;
+
+        var collapsed = false;
+        try { collapsed = window.localStorage.getItem('tgs_pos_stock_filter_collapsed') === '1'; } catch (error) { /* storage có thể bị chặn */ }
+
+        function setCollapsed(value) {
+            collapsed = !!value;
+            workspace.classList.toggle('is-filter-collapsed', collapsed);
+            if (!toggle) return;
+            toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            toggle.title = collapsed ? 'Mở tiêu chí tìm kiếm' : 'Thu gọn tiêu chí tìm kiếm';
+        }
+
+        setCollapsed(collapsed);
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                setCollapsed(!collapsed);
+                try { window.localStorage.setItem('tgs_pos_stock_filter_collapsed', collapsed ? '1' : '0'); } catch (error) { /* storage có thể bị chặn */ }
+            });
+        }
+
+        window.setTimeout(function () {
+            var table = document.getElementById('pos-stock-table');
+            if (!table || !table.tHead || !table.tHead.rows.length) return;
+            var headers = table.tHead.rows[0].cells;
+
+            function syncFrozenOffsets() {
+                if (!headers[0] || !headers[1]) return;
+                main.style.setProperty('--pos-stock-freeze-stt', headers[0].getBoundingClientRect().width + 'px');
+                main.style.setProperty('--pos-stock-freeze-sku', headers[1].getBoundingClientRect().width + 'px');
+            }
+
+            syncFrozenOffsets();
+            if (window.ResizeObserver) {
+                var observer = new ResizeObserver(syncFrozenOffsets);
+                observer.observe(headers[0]);
+                observer.observe(headers[1]);
+            } else {
+                window.addEventListener('resize', syncFrozenOffsets);
+            }
+        }, 0);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { window.setTimeout(initStockViewControls, 0); });
+    } else {
+        initStockViewControls();
+    }
+
     function number(value) {
         return Number(value || 0).toLocaleString('vi-VN');
     }
