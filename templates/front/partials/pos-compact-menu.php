@@ -307,7 +307,12 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                 thì không có lý do gì phải nhìn thấy một nút "điều
                                 chỉnh tồn kho" giữa thanh menu. Bấm vào vẫn phải
                                 nhập mật khẩu mới tạo được phiếu.
+
+                                ẨN HẲN khi site ĐANG BẬT "Cho đẩy HTsoft": lúc đó là
+                                chạy thật (ghi vào HTsoft), nghịch tồn kho test rất
+                                nguy hiểm. Site chưa bật đẩy thì vẫn còn nút để test.
                             -->
+                            <?php if (!(class_exists('TGS_POS_HTsoft_Invoice_Push') && TGS_POS_HTsoft_Invoice_Push::push_enabled())) : ?>
                             <button type="button" x-on:click="openFakeStockModal()"
                                 class="pos-compact-menu__btn pos-compact-menu__btn--tester"
                                 aria-label="Điều chỉnh tồn kho (test)"
@@ -318,6 +323,7 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                         d="M12 4.75v14.5M4.75 12h14.5" />
                                 </svg>
                             </button>
+                            <?php endif; ?>
                             <!--
                                 MỘT LỐI VÀO CHO MỌI VIỆC THUỘC VỀ TÀI KHOẢN.
 
