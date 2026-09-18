@@ -29,9 +29,8 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                             $compact_sidebar_groups = function_exists('tgs_pos_get_sidebar_items') ? tgs_pos_get_sidebar_items() : [];
                             $compact_menu_groups = [
                                 'overview' => ['label' => 'Tổng quan', 'icon' => 'chart', 'items' => []],
-                                'sales' => ['label' => 'Bán hàng', 'icon' => 'shopping-bag', 'items' => []],
                                 'warehouse' => ['label' => 'Kho & Phiếu', 'icon' => 'swap', 'items' => []],
-                                'fund' => ['label' => 'Quỹ tiền', 'icon' => 'safe', 'items' => []],
+                                'fund' => ['label' => 'Quỹ - Ngân hàng', 'icon' => 'safe', 'items' => []],
                                 'reports' => ['label' => 'Báo cáo', 'icon' => 'chart', 'items' => []],
                                 'settings' => ['label' => 'Thiết lập', 'icon' => 'settings', 'items' => []],
                             ];
@@ -39,9 +38,11 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                 'dashboard' => 'overview',
                                 'activity_log' => 'overview',
                                 'training' => 'overview',
-                                'orders' => 'sales',
-                                'customers' => 'sales',
-                                'return_history' => 'sales',
+                                // Gộp 3 mục của "Bán hàng" (Đơn hàng/Khách hàng/Hoàn hàng)
+                                // vào "Tổng quan" — nhóm "Bán hàng" đã bỏ khỏi thanh menu.
+                                'orders' => 'overview',
+                                'customers' => 'overview',
+                                'return_history' => 'overview',
                                 'internal_transfers' => 'warehouse',
                                 'transfer_request' => 'warehouse',
                                 'cash_fund' => 'fund',
@@ -60,9 +61,11 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                 'vtb_transactions' => 'reports',
                                 'stock_max_existing' => 'settings',
                                 'stock_max_new' => 'settings',
-                                'selling_policies' => 'settings',
+                                // "Chính sách bán hàng" + "Kiểm tra gửi thuế" chuyển sang menu Báo cáo
+                                // (xếp khối bên dưới: chính sách -> Bán hàng, gửi thuế -> Quỹ - Ngân hàng)
+                                'selling_policies' => 'reports',
                                 'qr_config' => 'settings',
-                                'viettel_tax' => 'settings',
+                                'viettel_tax' => 'reports',
                                 /*
                                  * Bảng này là DANH SÁCH TRẮNG: khoá nào không có
                                  * ở đây thì mục đó bị bỏ khỏi menu gọn, im lặng
@@ -79,6 +82,48 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                  * hộp thoại như mọi trang con khác của "Thiết lập".
                                  */
                                 'settings' => 'settings',
+                            ];
+                            /*
+                             * CHIA CỘT (mega-menu) cho vài nhóm nhiều mục — mỗi tiểu mục là 1 CỘT
+                             * có tiêu đề, giàn ngang cho rành mạch (giống menu HTsoft):
+                             *   'reports' -> Kho / Bán hàng / Khách hàng / Quỹ - Ngân hàng
+                             *   'fund'    -> Ngân hàng / Quỹ tiền mặt
+                             * 'labels' = thứ tự + tên cột; 'of' = khoá mục -> cột. Mục chưa khai rơi "Khác".
+                             */
+                            $menu_subgroups = [
+                                'reports' => [
+                                    'labels' => [
+                                        'kho'        => 'Kho',
+                                        'ban_hang'   => 'Bán hàng',
+                                        'khach_hang' => 'Khách hàng',
+                                        'thue'       => 'Thuế',
+                                    ],
+                                    'of' => [
+                                        'stock_report'            => 'kho',
+                                        'stock_ledger'            => 'kho',
+                                        'stock_card'              => 'kho',
+                                        'sales_report'            => 'ban_hang',
+                                        'sales_summary'           => 'ban_hang',
+                                        'sales_collection_report' => 'ban_hang',
+                                        'category_sales_report'   => 'ban_hang',
+                                        'daily_sales_report'      => 'ban_hang',
+                                        'selling_policies'        => 'ban_hang',
+                                        'vtb_transactions'        => 'ban_hang',
+                                        'cskh_log'                => 'khach_hang',
+                                        'customer_lookup'         => 'khach_hang',
+                                        'viettel_tax'             => 'thue',
+                                    ],
+                                ],
+                                'fund' => [
+                                    'labels' => [
+                                        'ngan_hang' => 'Ngân hàng',
+                                        'tien_mat'  => 'Quỹ tiền mặt',
+                                    ],
+                                    'of' => [
+                                        'money_transfer' => 'ngan_hang', // Chuyển quỹ (nộp ngân hàng)
+                                        'cash_fund'      => 'tien_mat',  // Quản lý quỹ (sổ quỹ két)
+                                    ],
+                                ],
                             ];
                             /*
                              * Đẩy thẳng ra thanh trên cùng, không nằm trong menu con.
@@ -120,6 +165,58 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                         break;
                                     }
                                 }
+
+                                // Nhóm có cấu hình chia cột (reports/fund): mỗi tiểu mục -> 1 CỘT có
+                                // tiêu đề (mega-menu giàn ngang); nhóm khác giữ danh sách phẳng.
+                                $compact_render_items = $compact_group['items'];
+                                $compact_is_mega = isset($menu_subgroups[$compact_group_key]);
+                                if ($compact_is_mega) {
+                                    $sub_cfg = $menu_subgroups[$compact_group_key];
+                                    $compact_render_items = [];
+                                    $seen_keys = [];
+                                    foreach ($sub_cfg['labels'] as $sub_key => $sub_label) {
+                                        $sub_items = [];
+                                        foreach ($compact_group['items'] as $ri) {
+                                            if (($sub_cfg['of'][$ri['key'] ?? ''] ?? '') === $sub_key) {
+                                                $sub_items[] = $ri;
+                                                $seen_keys[$ri['key'] ?? ''] = true;
+                                            }
+                                        }
+                                        if (!$sub_items) {
+                                            continue;
+                                        }
+                                        $compact_render_items[] = ['__subhead__' => $sub_label];
+                                        foreach ($sub_items as $si) {
+                                            $compact_render_items[] = $si;
+                                        }
+                                    }
+                                    $leftover = [];
+                                    foreach ($compact_group['items'] as $ri) {
+                                        if (empty($seen_keys[$ri['key'] ?? ''])) {
+                                            $leftover[] = $ri;
+                                        }
+                                    }
+                                    if ($leftover) {
+                                        $compact_render_items[] = ['__subhead__' => 'Khác'];
+                                        foreach ($leftover as $li) {
+                                            $compact_render_items[] = $li;
+                                        }
+                                    }
+                                    if (!$compact_render_items) { // không khớp tiểu mục -> phẳng
+                                        $compact_render_items = $compact_group['items'];
+                                        $compact_is_mega = false;
+                                    }
+                                }
+                                // Đếm số CỘT (mỗi __subhead__ = 1 cột) để CSS tính bề rộng
+                                // panel theo công thức, không phụ thuộc intrinsic-sizing (hay tràn).
+                                $compact_mega_cols = 0;
+                                if ($compact_is_mega) {
+                                    foreach ($compact_render_items as $__ri) {
+                                        if (isset($__ri['__subhead__'])) {
+                                            $compact_mega_cols++;
+                                        }
+                                    }
+                                }
                             ?>
                             <div class="pos-compact-menu__group" data-compact-menu-group="<?php echo esc_attr($compact_group_key); ?>">
                                 <button type="button" class="pos-compact-menu__btn pos-compact-menu__group-toggle<?php echo $compact_group_highlight ? ' has-highlight' : ''; ?>"
@@ -130,8 +227,15 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                     </svg>
                                     <span><?php echo esc_html($compact_group['label']); ?></span>
                                 </button>
-                                <div class="pos-compact-menu__group-items">
-                                    <?php foreach ($compact_group['items'] as $compact_item_index => $item) : ?>
+                                <div class="pos-compact-menu__group-items<?php echo $compact_is_mega ? ' pos-compact-menu__group-items--mega' : ''; ?>"<?php echo $compact_is_mega ? ' style="--mega-cols:' . intval($compact_mega_cols) . ';"' : ''; ?>>
+                                    <?php $compact_col_open = false; ?>
+                                    <?php foreach ($compact_render_items as $compact_item_index => $item) : ?>
+                                        <?php if (isset($item['__subhead__'])) : ?>
+                                            <?php if ($compact_is_mega && $compact_col_open) : ?></div><?php endif; ?>
+                                            <?php if ($compact_is_mega) : ?><div class="pos-compact-menu__col"><?php $compact_col_open = true; ?><?php endif; ?>
+                                            <div class="pos-compact-menu__subhead"><?php echo esc_html($item['__subhead__']); ?></div>
+                                            <?php continue; ?>
+                                        <?php endif; ?>
                                         <?php
                                         /*
                                          * Mặc định mọi mục menu mở trang con trong hộp thoại.
@@ -165,6 +269,7 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                     </button>
                                     <?php endif; ?>
                                     <?php endforeach; ?>
+                                    <?php if ($compact_is_mega && $compact_col_open) : ?></div><?php endif; ?>
                                 </div>
                             </div>
                             <?php

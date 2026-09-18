@@ -1107,7 +1107,8 @@ if (
         border-radius: 10px;
         background: transparent;
         box-shadow: none;
-        transition: visibility 0s linear 0.75s;
+        /* Đóng TỨC THÌ: không giữ panel hiện thêm 0.75s như trước (chờ khó chịu) */
+        transition: none;
     }
 
     .pos-compact-menu__group:last-child .pos-compact-menu__group-items {
@@ -1175,17 +1176,117 @@ if (
         will-change: opacity, filter, transform;
     }
 
+    /* ── MEGA DROPDOWN (Báo cáo / Quỹ - Ngân hàng) ─────────────────────────
+       Học theo mega-menu HTsoft: PANEL TRẮNG có đổ bóng, mỗi tiểu mục là 1 CỘT
+       đều nhau, header cột là một KHỐI MÀU riêng cho dễ phân biệt, item phẳng.
+       Neo mép PHẢI (right:0) để bảng rộng mọc sang trái, không tràn màn hình. */
+    .pos-compact-menu__group-items--mega {
+        right: 0;
+        left: auto;
+        /* box-sizing chắc chắn để công thức width bên dưới khớp tuyệt đối (padding+border
+           nằm TRONG width) — nếu để content-box thì panel rộng dôi ra ~42px và tràn trái */
+        box-sizing: border-box;
+        /* Nới khe hở với thanh menu cho đỡ "sát đầu" */
+        top: calc(100% + 12px);
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: stretch;
+        /* Bề rộng = SỐ CỘT × 200px cột + khe 18px + padding — tính thẳng, không để
+           trình duyệt tự đo (width:max-content phình theo nhãn dài => tràn mép trái).
+           --mega-cols do PHP gắn theo số tiểu mục thật của từng nhóm. */
+        width: calc(var(--mega-cols, 4) * 190px + (var(--mega-cols, 4) - 1) * 18px + 44px);
+        max-width: 94vw;
+        gap: 0 18px;
+        padding: 18px 20px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        box-shadow: 0 24px 48px -16px rgba(15, 23, 42, 0.28),
+            0 6px 16px -8px rgba(15, 23, 42, 0.14);
+    }
+    .pos-compact-menu__col {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 3px;
+        /* Cột CỨNG 200px (border-box: viền/đệm nằm trong 200) để tổng bề rộng panel
+           đúng bằng công thức số-cột, không phình theo nhãn dài → không tràn mép trái */
+        box-sizing: border-box;
+        flex: 0 0 190px;
+        width: 190px;
+        min-width: 190px;
+        max-width: 190px;
+    }
+    /* Cột không phải cột cuối có vạch ngăn mờ để "khối" tách bạch hơn.
+       border-right nằm TRONG bề rộng 200px (border-box) nên không cộng thêm width. */
+    .pos-compact-menu__group-items--mega > .pos-compact-menu__col:not(:last-child) {
+        border-right: 1px solid #f1f5f9;
+        padding-right: 16px;
+    }
+
+    /* Header của mỗi cột = một khối màu (nền nhạt + chữ đậm cùng tông) */
+    .pos-compact-menu__subhead {
+        display: flex;
+        align-items: center;
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: 0.045em;
+        text-transform: uppercase;
+        padding: 7px 11px;
+        margin-bottom: 8px;
+        border-radius: 8px;
+        color: #334155;
+        background: #f1f5f9;
+    }
+    .pos-compact-menu__subhead + .pos-compact-menu__btn--child {
+        margin-top: 0;
+    }
+    /* Bảng màu luân phiên theo THỨ TỰ CỘT — khối nào ra khối nấy */
+    .pos-compact-menu__group-items--mega > .pos-compact-menu__col:nth-child(4n+1) .pos-compact-menu__subhead {
+        background: #eff6ff; color: #1d4ed8;
+    }
+    .pos-compact-menu__group-items--mega > .pos-compact-menu__col:nth-child(4n+2) .pos-compact-menu__subhead {
+        background: #ecfdf5; color: #047857;
+    }
+    .pos-compact-menu__group-items--mega > .pos-compact-menu__col:nth-child(4n+3) .pos-compact-menu__subhead {
+        background: #fff7ed; color: #c2410c;
+    }
+    .pos-compact-menu__group-items--mega > .pos-compact-menu__col:nth-child(4n+4) .pos-compact-menu__subhead {
+        background: #f5f3ff; color: #7c3aed;
+    }
+
+    /* Item trong mega: phẳng, không viền/bóng như menu thường — cho gọn, dễ đọc */
+    .pos-compact-menu__group-items--mega .pos-compact-menu__btn--child {
+        background: transparent;
+        border-color: transparent;
+        box-shadow: none;
+        color: #334155;
+        font-size: 13px;
+        font-weight: 500;
+        padding: 7px 10px;
+        border-radius: 8px;
+        white-space: normal;
+        text-align: left;
+        line-height: 1.3;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .pos-compact-menu__group-items--mega .pos-compact-menu__btn--child:hover {
+        background: #f1f5f9;
+        border-color: transparent;
+        box-shadow: none;
+        color: #0f172a;
+    }
+    .pos-compact-menu__group-items--mega .pos-compact-menu__btn--child .pos-compact-menu__icon {
+        color: #94a3b8;
+    }
+
     .pos-compact-menu__group.is-open .pos-compact-menu__btn--child {
         opacity: 1;
         filter: blur(0);
         transform: translate3d(0, 0, 0) scale(1);
-        transition-delay:
-            calc(30ms + var(--pos-menu-item-index, 0) * 55ms),
-            calc(30ms + var(--pos-menu-item-index, 0) * 55ms),
-            calc(30ms + var(--pos-menu-item-index, 0) * 55ms),
-            0s,
-            0s,
-            0s;
+        /* Mở là hiện NGAY — bỏ so le từng mục (trước đây mục cuối phải chờ ~0.6s) */
+        transition-delay: 0s;
     }
 
     .pos-compact-menu__btn--child:hover,
@@ -13222,7 +13323,41 @@ if (
                     if (openToggle) {
                         openToggle.setAttribute('aria-expanded', 'false');
                     }
+                    var openPanel = openGroup.querySelector('.pos-compact-menu__group-items--mega');
+                    if (openPanel) {
+                        openPanel.style.left = '';
+                        openPanel.style.right = '';
+                    }
                 });
+            }
+
+            /*
+             * Canh panel MEGA (Báo cáo…) cho luôn NẰM GỌN trong màn hình.
+             *
+             * CSS neo panel theo nút, mà nút thì trôi trái/phải tuỳ độ rộng thanh menu
+             * → cứ bị tràn một mép. Ở đây đo thẳng: đặt panel canh phải nút như mong muốn,
+             * rồi KẸP lại trong [lề trái, mép phải − lề] của viewport. Không còn tràn dù
+             * panel bao rộng hay nút nằm đâu.
+             */
+            function positionMegaPanel(group) {
+                var panel = group.querySelector('.pos-compact-menu__group-items--mega');
+                if (!panel) {
+                    return;
+                }
+                panel.style.left = '';
+                panel.style.right = '';
+                var margin = 12;
+                var groupRect = group.getBoundingClientRect();
+                var panelWidth = panel.offsetWidth;
+                var vw = document.documentElement.clientWidth;
+                var desiredLeft = groupRect.right - panelWidth; // ý muốn: canh phải nút (right:0)
+                var maxLeft = vw - panelWidth - margin;
+                if (maxLeft < margin) {
+                    maxLeft = margin; // panel rộng hơn cả màn hình: ghim sát lề trái
+                }
+                var left = Math.min(Math.max(desiredLeft, margin), maxLeft);
+                panel.style.left = (left - groupRect.left) + 'px';
+                panel.style.right = 'auto';
             }
 
             document.addEventListener('click', function(event) {
@@ -13240,6 +13375,7 @@ if (
                     if (!wasOpen) {
                         group.classList.add('is-open');
                         groupToggle.setAttribute('aria-expanded', 'true');
+                        positionMegaPanel(group);
                     }
                     return;
                 }
