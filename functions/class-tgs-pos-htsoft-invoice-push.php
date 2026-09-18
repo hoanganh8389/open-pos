@@ -1492,12 +1492,13 @@ class TGS_POS_HTsoft_Invoice_Push
 
         // 3b) Dòng hàng (sku + tỉ lệ thuế) để connector dựng VATCT chi tiết bên HTsoft — vì BANCTHOADON
         //     của mình để THUE=0, phải suy pre-tax theo tỉ lệ per-dòng. KCT/KKKNT (tỉ lệ âm) coi như 0%.
+        //     Số TIỀN THUẾ per-dòng KHÔNG cần truyền: connector tự tính khớp eVAT (bottom-up: round(đơn giá
+        //     pre-tax ĐVCB 2 số lẻ × SL)) từ chính SOLUONG/THANHTIEN ở ops — xem insertVatCtFromBanCt.
         $vat_lines = [];
         $discount_total = 0.0;
         $item_rows = $wpdb->get_results($wpdb->prepare(
             "SELECT local_product_sku AS sku, local_ledger_item_tax_percent AS rate,
-                    local_ledger_item_discount_amount AS ck, quantity AS qty, price AS gia,
-                    local_ledger_item_tax_amount AS thue_amt, local_ledger_item_is_kct AS is_kct
+                    local_ledger_item_discount_amount AS ck
                FROM {$wpdb->prefix}local_ledger_item
               WHERE local_ledger_id=%d AND (is_deleted=0 OR is_deleted IS NULL)",
             $sale_ledger_id
@@ -1505,29 +1506,7 @@ class TGS_POS_HTsoft_Invoice_Push
         foreach ((array) $item_rows as $ir) {
             $sku = trim((string) ($ir['sku'] ?? ''));
             if ($sku === '') { continue; }
-            $rate   = max(0.0, (float) ($ir['rate'] ?? 0));
-            $is_kct = (int) ($ir['is_kct'] ?? 0) === 1;
-
-            // TIỀN THUẾ CHÍNH XÁC như hóa đơn eVAT đã phát hành: gọi lại đúng api_line_amounts của luồng
-            // phát hành (pre-tax = round(đơn giá ĐVCB × SL) bottom-up; thuế = số khách trả − pre-tax).
-            // Cùng input (đơn giá ĐVCB=price, SL=quantity, thuế đã lưu) nên khớp eVAT → connector dùng số này
-            // cho VATCT thay vì suy top-down (round(THANHTIEN÷(1+thuế%))) vốn lệch ≤1đ vài phiếu. Thiếu → null.
-            $tax_evat = null;
-            if (!$is_kct && $rate > 0
-                && class_exists('TGS_Money')
-                && class_exists('TGS_Viettel_Invoice_Flow_Service')
-                && method_exists('TGS_Viettel_Invoice_Flow_Service', 'api_line_amounts')) {
-                $mo = TGS_Money::line((float) ($ir['qty'] ?? 0), (float) ($ir['gia'] ?? 0), (float) ($ir['ck'] ?? 0), $rate);
-                $with_tax = round((float) $mo['tien_hang_sau_ck'] + (float) ($ir['thue_amt'] ?? 0));
-                try {
-                    $ev = TGS_Viettel_Invoice_Flow_Service::api_line_amounts(
-                        (float) ($ir['qty'] ?? 0), (float) $mo['don_gia_gui_thue'], $with_tax, $rate
-                    );
-                    if (isset($ev['tax_amount'])) { $tax_evat = (float) $ev['tax_amount']; }
-                } catch (\Throwable $e) { /* null → connector suy top-down */ }
-            }
-
-            $vat_lines[] = ['sku' => $sku, 'rate' => $rate, 'tax' => $tax_evat];
+            $vat_lines[] = ['sku' => $sku, 'rate' => max(0.0, (float) ($ir['rate'] ?? 0))];
             $discount_total += (float) ($ir['ck'] ?? 0);
         }
 
