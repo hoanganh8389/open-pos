@@ -223,6 +223,12 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-cash-fund.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-cash-fund.php';
             }
+            // MỞ LẠI menu "Quỹ tiền" — bật cả hệ thống. Cần CẢ 2 flag:
+            //   money_section: hiện SECTION "Quỹ tiền" (gồm Chuyển quỹ + Quản lý quỹ)
+            //   cash_fund:     hiện MỤC "Quản lý quỹ" (sổ quỹ két)
+            // Xoá 2 dòng này (hoặc đổi sang update_option per-shop) để ẩn lại.
+            add_filter('tgs_pos_money_section_enabled', '__return_true');
+            add_filter('tgs_pos_cash_fund_enabled', '__return_true');
 
             // Fake tồn kho cho người test — có mật khẩu chặn, xem đầu file
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-fake-stock.php')) {
