@@ -21,13 +21,13 @@ $total = 0;
 $rows = TGS_POS_Cash_Transfer_Service::list_transfers([], 500, 0, $total);
 $my_srid = TGS_POS_Cash_Transfer_Service::current_srid();
 
-tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
+tgs_pos_layout_header('Phiếu chuyển tiền', 'money_transfer');
 ?>
 
 <div class="pos-page-shell flex-1 overflow-y-auto p-4">
     <div class="pos-page-topbar">
         <div class="pos-page-title-wrap">
-            <h1 class="pos-page-title">Chuyển quỹ (phiếu chuyển tiền)</h1>
+            <h1 class="pos-page-title">Phiếu chuyển tiền</h1>
             <p class="text-sm text-slate-500 mt-0.5">Đồng bộ 2 chiều với HTsoft — chỉ hiện phiếu của chi nhánh hiện tại (gửi hoặc nhận).</p>
         </div>
         <div class="pos-page-topbar-actions" style="display:flex;gap:8px;align-items:center;">
@@ -40,7 +40,7 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
 
     <?php if (!$my_srid) : ?>
     <div class="rounded-xl border border-amber-300 bg-amber-50 text-amber-800 p-3 mb-3 text-sm">
-        Site này chưa nối chi nhánh HTsoft (SRID) nên chưa đồng bộ được phiếu chuyển quỹ. Vào <b>Quản trị → nối chi nhánh</b> để cấu hình.
+        Site này chưa nối chi nhánh HTsoft (SRID) nên chưa đồng bộ được phiếu chuyển tiền. Vào <b>Quản trị → nối chi nhánh</b> để cấu hình.
     </div>
     <?php endif; ?>
 
@@ -63,7 +63,7 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
                 </thead>
                 <tbody id="ct-list-body">
                     <?php if (empty($rows)) : ?>
-                    <tr id="ct-list-empty"><td colspan="10" class="py-6 text-center text-gray-400">Chưa có phiếu chuyển quỹ.</td></tr>
+                    <tr id="ct-list-empty"><td colspan="10" class="py-6 text-center text-gray-400">Chưa có phiếu chuyển tiền.</td></tr>
                     <?php else : ?>
                         <?php foreach ($rows as $r) : ?>
                         <tr class="border-b border-slate-100 ct-row hover:bg-slate-50" data-ct="<?php echo esc_attr(wp_json_encode($r)); ?>" style="cursor:pointer;">
@@ -106,7 +106,7 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
 <div id="ct-modal" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.45);align-items:flex-start;justify-content:center;padding:36px 16px;overflow:auto;">
     <div style="background:#fff;border-radius:14px;max-width:880px;width:100%;padding:20px 22px;box-shadow:0 24px 48px -12px rgba(15,23,42,.3);">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-            <h2 style="font-size:18px;font-weight:700;color:#0f172a;margin:0;">Chi tiết phiếu chuyển quỹ</h2>
+            <h2 style="font-size:18px;font-weight:700;color:#0f172a;margin:0;">Chi tiết phiếu chuyển tiền</h2>
             <button type="button" id="ct-modal-close" style="border:none;background:transparent;font-size:24px;line-height:1;color:#64748b;cursor:pointer;">&times;</button>
         </div>
         <div id="ct-modal-body"></div>
@@ -147,7 +147,7 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
 
     function render(rows) {
         if (!rows || !rows.length) {
-            body.innerHTML = '<tr><td colspan="10" class="py-6 text-center text-gray-400">Chưa có phiếu chuyển quỹ.</td></tr>';
+            body.innerHTML = '<tr><td colspan="10" class="py-6 text-center text-gray-400">Chưa có phiếu chuyển tiền.</td></tr>';
             countEl.textContent = 'Hiện 0 phiếu.';
             return;
         }
