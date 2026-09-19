@@ -1550,7 +1550,8 @@ class TGS_POS_HTsoft_Invoice_Push
             ], false);
             if (!empty($r['ok'])) {
                 self::record_vat_push_status($sale_ledger_id, ['state' => 'done', 'so_hd' => $so_hd, 'kind' => 'sale']);
-                return ['ok' => true, 'so_hd' => $so_hd];
+                self::log_vat_bracket_debug($bhdcode, $so_hd, $r['vat_debug'] ?? []);
+                return ['ok' => true, 'so_hd' => $so_hd, 'vat_debug' => $r['vat_debug'] ?? []];
             }
             $e = self::friendly_vat_error((string) ($r['error'] ?? 'lỗi'));
             self::record_vat_push_status($sale_ledger_id, ['state' => 'error', 'error' => $e, 'kind' => 'sale']);
@@ -1560,6 +1561,32 @@ class TGS_POS_HTsoft_Invoice_Push
             error_log('[TGS POS] push_invoice_vat loi: ' . $ex->getMessage());
             return ['ok' => false, 'error' => 'Lỗi kết nối HTsoft khi đẩy VAT.'];
         }
+    }
+
+    /**
+     * Log gọn 1 dòng/phiếu: breakdown VATCT theo TỪNG MỨC THUẾ khi đẩy VAT sang HTsoft — để soi lúc
+     * đẩy hàng loạt. Bật bằng WP_DEBUG hoặc define('TGS_VAT_DEBUG', true). Tắt → 0 chi phí.
+     * Dòng: [TGS_VAT_DBG] <bhdcode> HD=<so_hd> | r5: pretax/thue | r8: ... | r10: ... | rate_src={...}
+     */
+    private static function log_vat_bracket_debug(string $bhdcode, string $so_hd, array $dbg): void
+    {
+        if (!((defined('WP_DEBUG') && WP_DEBUG) || (defined('TGS_VAT_DEBUG') && TGS_VAT_DEBUG)) || empty($dbg)) {
+            return;
+        }
+        $agg = []; $srcSet = [];
+        foreach ($dbg as $d) {
+            $r = (string) ($d['rate'] ?? 0);
+            $agg[$r]['pretax'] = ($agg[$r]['pretax'] ?? 0) + (float) ($d['pretax'] ?? 0);
+            $agg[$r]['thue']   = ($agg[$r]['thue'] ?? 0) + (float) ($d['thue'] ?? 0);
+            $srcSet[(string) ($d['rate_src'] ?? '')] = true;
+        }
+        ksort($agg, SORT_NUMERIC);
+        $parts = [];
+        foreach ($agg as $r => $a) {
+            $parts[] = sprintf('r%s: %s/%s', $r, number_format($a['pretax'], 0, '.', ''), number_format($a['thue'], 0, '.', ''));
+        }
+        error_log(sprintf('[TGS_VAT_DBG] %s HD=%s | %s | rate_src={%s}',
+            $bhdcode, $so_hd, implode(' | ', $parts), implode(',', array_keys($srcSet))));
     }
 
     /** Bill Z (phiếu nội bộ) = có phiếu cha là phiếu bán (type 10) và mã = mã_cha + 'Z'. */
