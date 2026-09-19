@@ -55,12 +55,12 @@ tgs_pos_layout_header('Tồn kho', 'stock_report');
                         <th class="px-2 py-1" data-grid-grow="1">Tên hàng</th>
                         <th class="px-2 py-1">Alias</th>
                         <th class="px-2 py-1 text-right" data-type="number">Số lượng</th>
-                        <th class="px-2 py-1 text-right" data-type="money">Đơn giá</th>
+                        <th class="px-2 py-1 text-right" data-type="money">ĐG CB</th>
                         <th class="px-2 py-1 text-right" data-type="money">Thành tiền</th>
                         <th class="px-2 py-1 text-right" data-type="number">SL đi đường</th>
                         <th class="px-2 py-1 text-right" data-type="number">Tồn max</th>
                         <th class="px-2 py-1 text-right" data-type="number">SL cần nhập</th>
-                        <th class="px-2 py-1">ĐVT</th>
+                        <th class="px-2 py-1">ĐVT CB</th>
                     </tr>
                 </thead>
                 <tbody id="pos-stock-body">

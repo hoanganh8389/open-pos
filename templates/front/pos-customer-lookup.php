@@ -616,7 +616,7 @@ tgs_pos_layout_header('Tra cứu lịch sử toàn quốc', 'customer_lookup');
                                     <th data-label="Mã hàng" style="width:140px">Mã hàng</th>
                                     <th data-label="Tên hàng">Tên hàng</th>
                                     <th data-label="SL" data-type="number" style="width:70px">SL</th>
-                                    <th data-label="ĐVT" style="width:80px">ĐVT</th>
+                                    <th data-label="ĐVT CB" style="width:80px">ĐVT CB</th>
                                     <th data-label="Thành tiền" data-type="money" style="width:120px">Thành tiền</th>
                                 </tr>
                             </thead>

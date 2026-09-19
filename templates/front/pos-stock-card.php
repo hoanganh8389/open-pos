@@ -67,7 +67,7 @@ tgs_pos_layout_header('POS Thẻ kho chi tiết', 'stock_card');
                         <th class="py-2 pr-2">Diễn giải</th>
                         <th class="py-2 pr-2 text-right">Nhập</th>
                         <th class="py-2 pr-2 text-right">Xuất</th>
-                        <th class="py-2 pr-2 text-right">Đơn giá</th>
+                        <th class="py-2 pr-2 text-right">ĐG CB</th>
                         <th class="py-2 pr-2 text-right">Tồn lũy kế</th>
                     </tr>
                 </thead>
@@ -226,7 +226,7 @@ tgs_pos_layout_header('POS Thẻ kho chi tiết', 'stock_card');
             <div class="mt-3 overflow-x-auto">
                 <table class="w-full text-sm"><thead><tr class="border-b border-slate-200 text-left text-gray-600">
                     <th class="py-1.5 pr-2">STT</th><th class="py-1.5 pr-2">Mã hàng</th><th class="py-1.5 pr-2">Tên hàng</th>
-                    <th class="py-1.5 pr-2 text-right">SL</th><th class="py-1.5 pr-2">ĐVT</th><th class="py-1.5 pr-2 text-right">Đơn giá</th>
+                    <th class="py-1.5 pr-2 text-right">SL</th><th class="py-1.5 pr-2">ĐVT CB</th><th class="py-1.5 pr-2 text-right">ĐG CB</th>
                 </tr></thead><tbody>${itemsHtml || '<tr><td colspan="6" class="py-3 text-center text-gray-400">Không có dòng hàng.</td></tr>'}</tbody></table>
             </div>`;
     }
