@@ -440,6 +440,31 @@ window.posCartVerifyMethods = {
       const oldUnit = String(item.selectedSaleUnit || item.unit || "");
       const oldUnitPrice = this._verifyUnitPrice(item);
 
+      // Tồn phải được kiểm tra trước mọi nhánh giá/ĐVT có thể return sớm.
+      const usedElsewhere = this._verifyUsedElsewhere(item);
+      const usedOtherTabs = usedElsewhere.total;
+      const available = Math.max(0, freshStock - usedOtherTabs);
+
+      if (available <= 0) {
+        let msg;
+        if (freshStock <= 0) {
+          msg = oldStock > 0
+            ? `Vừa hết hàng (trước đó hiển thị còn ${oldStock})`
+            : "Hết hàng";
+        } else if (usedElsewhere.sameTabOtherLines > 0) {
+          msg = `Tồn còn ${freshStock}, nhưng hoá đơn này đang đặt tổng cộng `
+              + `${usedElsewhere.sameTabOtherLines + this._verifyBaseQty(item)} — bỏ bớt dòng trùng`;
+        } else {
+          msg = `Tồn còn ${freshStock}, đang bị hoá đơn khác giữ hết `
+              + `${usedElsewhere.otherTabs}`;
+        }
+        item._syncNote = msg;
+        item._syncBlocked = true;
+        report.blockers.push(this._verifyBlocker(item, sku, msg));
+        return;
+      }
+      item._syncBlocked = false;
+
       /* ── 1. ĐỐI CHIẾU ĐVT VỚI BẢNG GIÁ ──────────────────────────────────
        *
        * GIÁ ĐI THEO ĐVT, nên ĐVT sai là giá sai. Phải soi vào DANH SÁCH GỐC
@@ -464,6 +489,16 @@ window.posCartVerifyMethods = {
        * Chỉ ghi chú nhẹ lên dòng để người quản trị biết mà bổ sung bảng giá.
        */
       if (rawConfigs.length === 0) {
+        const baseQty = typeof this.getItemBaseQty === "function"
+          ? this.getItemBaseQty(item)
+          : Number(item.qty || 0);
+        if (baseQty > available) {
+          const msg = `Số lượng ${baseQty} vượt tồn còn lại ${available}`;
+          item._syncBlocked = true;
+          item._syncNote = msg;
+          report.blockers.push(this._verifyBlocker(item, sku, msg));
+          return;
+        }
         item._syncBlocked = false;
         item._syncNote = "Bảng giá chưa khai ĐVT cho mã này — đang bán giá 0";
         return;
@@ -520,36 +555,6 @@ window.posCartVerifyMethods = {
       if (!hasCfgPrice) {
         notes.push(`ĐVT "${cfg?.unit || oldUnit}" chưa khai giá — đang bán giá 0`);
       }
-
-      // ── 2. Tồn = 0 → không bán được, phải chặn ──────────────────────────
-      const usedElsewhere = this._verifyUsedElsewhere(item);
-      const usedOtherTabs = usedElsewhere.total;
-      const available = Math.max(0, freshStock - usedOtherTabs);
-
-      if (available <= 0) {
-        /*
-         * Kho còn hàng mà vẫn chặn thì phải nói rõ ai đang chiếm, nếu không
-         * thu ngân nhìn cột SL tồn thấy còn 2 mà máy báo "Hết hàng" thì không
-         * hiểu gì và cũng không biết phải sửa ở đâu.
-         */
-        let msg;
-        if (freshStock <= 0) {
-          msg = oldStock > 0
-            ? `Vừa hết hàng (trước đó hiển thị còn ${oldStock})`
-            : "Hết hàng";
-        } else if (usedElsewhere.sameTabOtherLines > 0) {
-          msg = `Tồn còn ${freshStock}, nhưng hoá đơn này đang đặt tổng cộng `
-              + `${usedElsewhere.sameTabOtherLines + this._verifyBaseQty(item)} — bỏ bớt dòng trùng`;
-        } else {
-          msg = `Tồn còn ${freshStock}, đang bị hoá đơn khác giữ hết `
-              + `${usedElsewhere.otherTabs}`;
-        }
-        item._syncNote = msg;
-        item._syncBlocked = true;
-        report.blockers.push(this._verifyBlocker(item, sku, msg));
-        return;
-      }
-      item._syncBlocked = false;
 
       // ── 3. ĐVT đang chọn quá lớn so với tồn → hạ về ĐVT bán được ────────
       let ratio = Number(item.selectedSaleUnitRatio || 1) || 1;

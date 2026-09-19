@@ -101,11 +101,15 @@ window.posMobileFlowMethods = {
    */
   addToCartWithLot(product, lotBarcode, lotDetail = null) {
     var goc = window.posCartMethods && window.posCartMethods.addToCartWithLot;
+    var added = false;
     if (typeof goc === "function") {
-      goc.call(this, product, lotBarcode, lotDetail);
+      added = goc.call(this, product, lotBarcode, lotDetail);
     }
 
-    this.mobileScrollCartToEnd();
+    if (added !== false) {
+      this.mobileScrollCartToEnd();
+    }
+    return added;
   },
 
   /** Kéo vùng cuộn của giỏ tới dòng cuối và nháy nhẹ dòng đó một cái. */
