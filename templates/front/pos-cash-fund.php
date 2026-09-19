@@ -428,7 +428,7 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
         </div>
         <div id="quy-before-open"
             class="hidden border-b border-amber-200 bg-amber-50 px-4 py-2 text-[11px] text-amber-900">
-            Kỳ đang xem có những ngày <strong>trước ngày mở sổ</strong> — các ngày đó chỉ hiện bút toán ghi tay.
+            Kỳ đang xem có những ngày <strong>trước ngày mở sổ</strong> — các ngày đó chỉ hiện các khoản ghi tay.
             Doanh thu tiền mặt của chúng không được cộng vào quỹ (tiền đó đã nộp ngân hàng từ trước khi mở sổ).
         </div>
         <div class="overflow-x-auto" style="max-height: 420px;">
@@ -461,7 +461,7 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div class="pos-page-card quy-card overflow-hidden">
             <div class="border-b border-gray-200 px-4 py-3">
-                <h2 class="mb-0 text-sm font-bold text-gray-900">Bút toán ghi tay</h2>
+                <h2 class="mb-0 text-sm font-bold text-gray-900">Lịch sử quỹ</h2>
                 <p class="text-[11px] text-gray-500">Khoản shop tự nhập: công ty cấp quỹ, tiền tồn trong két, thu chi khác.</p>
             </div>
             <div class="p-3" id="quy-entries" style="max-height: 340px; overflow-y: auto;">
@@ -497,7 +497,7 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
         </div>
 
         <div class="flex-1 overflow-y-auto px-5 py-4" style="min-height:0;">
-            <p class="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Loại bút toán</p>
+            <p class="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Loại khoản ghi</p>
             <div class="grid grid-cols-1 gap-2" id="quy-type-list"></div>
 
             <div class="mt-4 grid grid-cols-2 gap-3">
@@ -818,13 +818,13 @@ function quyRenderEntries(state) {
 
     if (!entries.length && !before.length) {
         box.innerHTML = '<p class="py-6 text-center text-sm text-gray-400">'
-            + 'Chưa ghi bút toán nào. Bấm "Ghi sổ quỹ" để nhập quỹ công ty cấp hoặc tiền đang tồn trong két.</p>';
+            + 'Chưa có khoản nào. Bấm "Ghi sổ quỹ" để nhập quỹ công ty cấp hoặc tiền đang tồn trong két.</p>';
         return;
     }
 
     let html = entries.length
         ? quyEntryRows(entries)
-        : '<p class="py-4 text-center text-sm text-gray-400">Kỳ này chưa ghi bút toán nào.</p>';
+        : '<p class="py-4 text-center text-sm text-gray-400">Kỳ này chưa có khoản nào.</p>';
 
     /*
      * Bút toán ghi cho ngày trước kỳ không nằm trong sổ theo ngày, nhưng lại
@@ -862,7 +862,7 @@ function quyEntryRows(entries) {
                     <div class="text-sm font-bold ${isOut ? 'text-rose-600' : 'text-emerald-600'}">
                         ${isOut ? '-' : '+'}${quyFmt(entry.amount)}đ
                     </div>
-                    <button type="button" title="Xoá bút toán"
+                    <button type="button" title="Xoá khoản này"
                         class="h-7 w-7 rounded-full text-gray-400 hover:bg-red-50 hover:text-red-600"
                         onclick="quyDeleteEntry(${Number(entry.entry_id)}, '${quyEsc(entry.entry_code)}')">✕</button>
                 </div>
@@ -1002,7 +1002,7 @@ async function quySubmitEntry() {
 }
 
 async function quyDeleteEntry(entryId, code) {
-    if (!window.confirm(`Xoá bút toán ${code}? Số dư quỹ sẽ được tính lại.`)) {
+    if (!window.confirm(`Xoá khoản ${code}? Số dư quỹ sẽ được tính lại.`)) {
         return;
     }
 

@@ -200,7 +200,7 @@ class TGS_POS_Ajax_Cash_Fund
         }
         echo '</table>';
 
-        echo '<h4>2. Bút toán ghi tay</h4>';
+        echo '<h4>2. Lịch sử quỹ</h4>';
         echo '<table border="1"><tr>'
             . '<th>Mã</th><th>Ngày</th><th>Loại</th><th>Vào quỹ</th><th>Ra quỹ</th>'
             . '<th>Diễn giải</th><th>Người ghi</th></tr>';
