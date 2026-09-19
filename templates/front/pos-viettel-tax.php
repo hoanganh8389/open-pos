@@ -1157,6 +1157,13 @@ HTML;
                     :class="ledgerDetail.item && isPromoOnlyRow(ledgerDetail.item) ? 'text-purple-700' : 'text-rose-700'">
                     <span x-text="ledgerDetail.item && isPromoOnlyRow(ledgerDetail.item) ? 'Không gửi được' : 'Gửi lại'"></span>
                 </button>
+                <!-- TRA SỐ VIETTEL: đơn phát hành hụt (Viettel chưa trả số hóa đơn) → tra theo mã giao dịch cũ,
+                     KHÔNG tạo hóa đơn mới (tránh trùng), lấy số rồi gửi CQT. Chỉ hiện khi lỗi + chưa có số. -->
+                <button type="button"
+                    x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment' && ledgerDetail.item.invoice_state !== 'done' && !ledgerDetail.item.invoice_no && !isPromoOnlyRow(ledgerDetail.item)"
+                    x-on:click="recoverInvoiceNoFromLedgerDetail()"
+                    title="Đơn chưa được cấp số: tra số hóa đơn theo mã giao dịch cũ rồi gửi cơ quan thuế (KHÔNG tạo hóa đơn mới)."
+                    class="pos-btn pos-btn-secondary text-amber-700">Tra số Viettel</button>
                 <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment' && ledgerDetail.item.invoice_state === 'done' && ledgerDetail.item.invoice_no"
                     x-on:click="sendEmail(ledgerDetail.item)"
                     :disabled="statusPanel.emailSendingSaleLedgerId === Number(ledgerDetail.item ? ledgerDetail.item.sale_ledger_id : 0)"

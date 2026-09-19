@@ -627,6 +627,56 @@ function initViettelTaxPage() {
       return this.retryInvoice(item);
     },
 
+    // ── TRA SỐ VIETTEL: đơn phát hành hụt (chưa có số) — tra theo mã giao dịch cũ ──
+    recoverInvoiceNoFromLedgerDetail() {
+      const item = this.ledgerDetail.item;
+      if (!item) return;
+      const saleLedgerId = item.sale_ledger_id;
+      const saleCode = item.local_ledger_code || '';
+      this.closeLedgerDetail();
+      return this._doRecoverInvoiceNo(saleLedgerId, saleCode);
+    },
+
+    async _doRecoverInvoiceNo(saleLedgerId, saleCode, manualNo) {
+      if (!saleLedgerId) return;
+      if (window.tgsPosActivity) {
+        window.tgsPosActivity.push('tax_recover_no', { order_id: Number(saleLedgerId) || 0, source: manualNo ? 'nhap_tay' : 'nut_tra_so' });
+      }
+      this.statusPanel.isLoading = true;
+      try {
+        const fd = new FormData();
+        fd.append('action', 'tgs_viettel_pos_recover_invoice_no');
+        fd.append('sale_ledger_id', saleLedgerId);
+        fd.append('nonce', this.nonce);
+        fd.append('blog_id', String(this.blogId || ''));
+        if (manualNo) fd.append('manual_invoice_no', manualNo);
+        const resp = await fetch(this.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
+        const rawText = await resp.text();
+        let result;
+        try { result = JSON.parse(rawText); } catch (e) { throw new Error('Phản hồi không hợp lệ: ' + rawText.slice(0, 120)); }
+        if (result && result.success) {
+          this.showToast('success', (result.data && result.data.message) || 'Đã tra số hóa đơn.');
+          await this.fetchList();
+          return;
+        }
+        // Tự tra không ra: nếu hóa đơn ĐÃ có trên Viettel, cho nhập tay số hóa đơn.
+        if (result && result.data && result.data.allow_manual && !manualNo) {
+          this.statusPanel.isLoading = false;
+          const entered = window.prompt(
+            'Không tự tra được số.\n\nNếu bạn THẤY hóa đơn đã có trên Viettel, nhập SỐ HÓA ĐƠN vào đây (vd C26MLY53566) để lưu vào hệ thống:\n' + (saleCode ? ('Đơn: ' + saleCode) : '')
+          );
+          if (entered === null) return;
+          const clean = String(entered || '').trim();
+          if (!clean) { this.showToast('error', 'Chưa nhập số hóa đơn.'); return; }
+          return this._doRecoverInvoiceNo(saleLedgerId, saleCode, clean);
+        }
+        throw new Error((result && result.data && result.data.message) || 'Tra số thất bại.');
+      } catch (err) {
+        this.statusPanel.isLoading = false;
+        this.showToast('error', err.message || 'Không tra được số hóa đơn.');
+      }
+    },
+
     async retryInvoice(item) {
       const saleLedgerId = item?.sale_ledger_id;
       if (!saleLedgerId) return;
