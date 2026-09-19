@@ -184,8 +184,8 @@ class TGS_POS_Ajax_Cash_Fund
 
         echo '<h4>1. Sổ quỹ theo ngày</h4>';
         echo '<table border="1"><tr>'
-            . '<th>Ngày</th><th>Tồn đầu ngày</th><th>Doanh thu tiền mặt</th><th>Thu tay</th>'
-            . '<th>Hoàn khách</th><th>Nộp ngân hàng</th><th>Chi tay</th><th>Tồn cuối ngày</th></tr>';
+            . '<th>Ngày</th><th>Tồn đầu ngày</th><th>Doanh thu tiền mặt</th><th>Thu tiền thủ công</th>'
+            . '<th>Hoàn tiền khách</th><th>Nộp tiền ngân hàng</th><th>Chi tiền thủ công</th><th>Tồn cuối ngày</th></tr>';
         foreach (array_reverse($state['book']) as $row) {
             echo '<tr>'
                 . '<td>' . esc_html(self::vn_date($row['date'])) . '</td>'
