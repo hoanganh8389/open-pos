@@ -120,8 +120,8 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                 ],
                                 'fund' => [
                                     'labels' => [
-                                        'ngan_hang' => 'Ngân hàng',
                                         'tien_mat'  => 'Quỹ tiền mặt',
+                                        'ngan_hang' => 'Ngân hàng',
                                     ],
                                     'of' => [
                                         'money_transfer' => 'ngan_hang', // Chuyển quỹ (nộp ngân hàng)

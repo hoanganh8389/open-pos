@@ -385,9 +385,9 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
                 <p class="mb-1 text-xs" style="color:rgba(255,255,255,.75)">Tiền mặt bán được hôm nay</p>
                 <div class="text-2xl font-extrabold"><span id="quy-today-cash">0</span>đ</div>
                 <p class="mt-1 text-[11px]" style="color:rgba(255,255,255,.7)">Tự cập nhật theo từng đơn bán</p>
-                <a href="<?php echo esc_url(home_url('pos-money-transfer-create')); ?>"
+                <button type="button" onclick="quyOpenTransferTab()"
                     class="mt-3 inline-block rounded-lg bg-white px-4 py-2 text-sm font-bold text-cyan-700 hover:bg-cyan-50"
-                    style="text-decoration:none;">Tạo phiếu nộp ngân hàng</a>
+                    style="text-decoration:none;border:none;cursor:pointer;">Tạo phiếu nộp ngân hàng ↗</button>
             </div>
         </div>
     </div>
@@ -580,6 +580,19 @@ const quyAjaxUrl = '<?php echo esc_js(admin_url('admin-ajax.php')); ?>';
 
 let quyState = null;
 let quySelectedType = 'company_float';
+
+// Mở form tạo phiếu chuyển quỹ thành TAB POS MỚI (không đè tab hiện tại).
+// Trang này chạy trong iframe của tab -> nhờ POS cha mở tab qua postMessage.
+function quyOpenTransferTab() {
+    const url = '<?php echo esc_js(home_url('pos-money-transfer-create')); ?>';
+    try {
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'tgs_pos_open_page', title: 'Chuyển quỹ', url: url }, window.location.origin);
+            return;
+        }
+    } catch (e) {}
+    window.open(url, '_blank');
+}
 
 function quyFmt(value) {
     return Math.round(Number(value) || 0).toLocaleString('vi-VN');

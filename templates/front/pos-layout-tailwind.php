@@ -13500,6 +13500,16 @@ if (
 
                 var data = event.data || {};
 
+                // Trang con (iframe) yêu cầu MỞ MỘT TRANG THÀNH TAB POS mới
+                // (vd nút "Tạo phiếu nộp ngân hàng" ở Quản lý quỹ). Dùng lại hàm
+                // mở tab/modal chung để không lệch hành vi với menu.
+                if (data.type === 'tgs_pos_open_page' && data.url) {
+                    if (typeof window.tgsPosOpenPageModal === 'function') {
+                        window.tgsPosOpenPageModal(data.title || 'Trang', data.url, 'menu');
+                    }
+                    return;
+                }
+
                 // Màn Đơn hàng chuyển một phiếu hoàn sang để đối trừ
                 if (data.type === 'tgs_pos_exchange_start') {
                     closeModal();
