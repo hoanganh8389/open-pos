@@ -21,6 +21,7 @@ class TGS_POS_Ajax_PO_Request
         add_action('wp_ajax_tgs_pos_poa_get_destinations', [__CLASS__, 'get_destinations']);
         add_action('wp_ajax_tgs_pos_poa_search_products', [__CLASS__, 'search_products']);
         add_action('wp_ajax_tgs_pos_poa_create_request', [__CLASS__, 'create_request']);
+        add_action('wp_ajax_tgs_pos_poa_update_request', [__CLASS__, 'update_request']);
         add_action('wp_ajax_tgs_pos_poa_list_requests', [__CLASS__, 'list_requests']);
         add_action('wp_ajax_tgs_pos_poa_get_request_detail', [__CLASS__, 'get_request_detail']);
         // Đồng bộ "Yêu-cầu-chuyển-kho (SO)" HTsoft (Đợt 1: làm sạch + đọc trạng thái)
@@ -308,6 +309,7 @@ class TGS_POS_Ajax_PO_Request
             $out[] = [
                 'product_id' => (int) $row['id'],
                 'sku' => (string) $row['sku'],
+                'barcode_main' => (string) ($row['barcode_main'] ?? ''),
                 'name' => (string) $row['base_name'],
                 'unit' => (string) ($row['unit'] ?? ''),
                 'unit_price' => (float) $row['price'],
@@ -432,6 +434,17 @@ class TGS_POS_Ajax_PO_Request
             wp_send_json_error(['message' => 'Phiếu chưa có dòng sản phẩm hợp lệ.']);
         }
 
+        foreach ($items as $index => $item) {
+            $lot_no = sanitize_text_field((string) ($item['lot_no'] ?? ''));
+            $exp_raw = trim((string) ($item['exp_date'] ?? ''));
+            $exp_date = self::normalize_exp_date($exp_raw);
+            if ($exp_raw !== '' && $exp_date === null) {
+                wp_send_json_error(['message' => 'Dòng ' . ($index + 1) . ': Hạn dùng phải theo định dạng dd/mm/yyyy hoặc yyyy-mm-dd.']);
+            }
+            $items[$index]['lot_no'] = $lot_no;
+            $items[$index]['exp_date'] = $exp_date;
+        }
+
         $request_blog_name = self::get_blog_name_safe($request_blog_id);
         $receive_blog_name = $receive_blog_id > 0
             ? self::get_blog_name_safe($receive_blog_id)
@@ -537,6 +550,8 @@ class TGS_POS_Ajax_PO_Request
                 'min_qty' => (int) ($cfg['min'] ?? 0),
                 'max_qty' => (int) ($cfg['max'] ?? 0),
                 'note' => $line_note,
+                'lot_no' => sanitize_text_field((string) ($item['lot_no'] ?? '')),
+                'exp_date' => self::normalize_exp_date((string) ($item['exp_date'] ?? '')),
                 'created_at' => $now,
             ]);
         }
@@ -640,6 +655,26 @@ class TGS_POS_Ajax_PO_Request
             $where[] = 'CAST(created_at AS CHAR) LIKE %s';
             $args[] = '%' . $wpdb->esc_like($created_filter) . '%';
         }
+        $created_from = sanitize_text_field($_POST['created_from'] ?? '');
+        $created_to = sanitize_text_field($_POST['created_to'] ?? '');
+        foreach (['created_from' => $created_from, 'created_to' => $created_to] as $key => $value) {
+            $date_parts = $value !== '' ? explode('-', $value) : [];
+            if ($value !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)
+                || !checkdate((int) ($date_parts[1] ?? 0), (int) ($date_parts[2] ?? 0), (int) ($date_parts[0] ?? 0)))) {
+                wp_send_json_error(['message' => 'Ngày tạo không hợp lệ.'], 400);
+            }
+        }
+        if ($created_from !== '' && $created_to !== '' && $created_from > $created_to) {
+            wp_send_json_error(['message' => 'Khoảng ngày tạo không hợp lệ.'], 400);
+        }
+        if ($created_from !== '') {
+            $where[] = 'created_at >= %s';
+            $args[] = $created_from . ' 00:00:00';
+        }
+        if ($created_to !== '') {
+            $where[] = 'created_at < %s';
+            $args[] = date('Y-m-d', strtotime($created_to . ' +1 day')) . ' 00:00:00';
+        }
         $where_sql = implode(' AND ', $where);
         $total = (int) $wpdb->get_var($wpdb->prepare(
             "SELECT COUNT(*) FROM {$table_header} WHERE {$where_sql}",
@@ -654,16 +689,20 @@ class TGS_POS_Ajax_PO_Request
                         receive_blog_id, receive_blog_name,
                         total_items, total_quantity,
                         note, created_at, updated_at,
-                        htsoft_mdcode, htsoft_status, htsoft_approved,
+                        htsoft_mdcode, htsoft_mdid, htsoft_status, htsoft_approved,
                         htsoft_submited_date, htsoft_synced_at
                  FROM {$table_header}
                  WHERE {$where_sql}
-                 ORDER BY po_id DESC
+                 ORDER BY created_at DESC, po_id DESC
                  LIMIT %d OFFSET %d",
                 $query_args
             ),
             ARRAY_A
         ) ?: [];
+        foreach ($rows as &$row) {
+            $row['editable'] = self::is_editable_request($row, $blog_id);
+        }
+        unset($row);
 
         wp_send_json_success([
             'rows' => $rows,
@@ -706,10 +745,11 @@ class TGS_POS_Ajax_PO_Request
         if (!$allow) {
             wp_send_json_error(['message' => 'Bạn không có quyền xem phiếu này.'], 403);
         }
+        $header['editable'] = self::is_editable_request($header, $blog_id);
 
         $items = $wpdb->get_results(
             $wpdb->prepare(
-                "SELECT item_id, product_sku, product_name, quantity, current_stock, min_qty, max_qty, note
+                "SELECT item_id, product_sku, product_name, quantity, current_stock, min_qty, max_qty, note, lot_no, exp_date
                  FROM {$table_item}
                  WHERE po_id = %d
                  ORDER BY item_id ASC",
@@ -738,6 +778,101 @@ class TGS_POS_Ajax_PO_Request
             'header' => $header,
             'items' => $items,
         ]);
+    }
+
+    /** Quyền sửa chỉ thuộc shop lập/xuất, phiếu local lập hôm nay và còn chờ duyệt. */
+    private static function is_editable_request(array $header, int $blog_id): bool
+    {
+        $created = substr((string) ($header['created_at'] ?? ''), 0, 10);
+        return (int) ($header['request_blog_id'] ?? 0) === $blog_id
+            && (string) ($header['intent'] ?? '') === 'shop_transfer_to_shop'
+            && (string) ($header['status'] ?? '') === 'pending'
+            && empty($header['htsoft_approved'])
+            && $created === current_time('Y-m-d')
+            && trim((string) ($header['htsoft_mdcode'] ?? '')) !== ''
+            && trim((string) ($header['htsoft_mdid'] ?? '')) !== '';
+    }
+
+    /** Sửa phiếu trong ngày: cập nhật SO HTsoft trước, rồi ghi local sau khi HTsoft thành công. */
+    public static function update_request()
+    {
+        self::check();
+        global $wpdb;
+        $po_id = (int) ($_POST['po_id'] ?? 0);
+        $table_header = $wpdb->base_prefix . 'global_po_adjustment';
+        $table_item = $wpdb->base_prefix . 'global_po_adjustment_item';
+        $header = $po_id > 0 ? $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table_header} WHERE po_id=%d", $po_id), ARRAY_A) : null;
+        if (!$header || !self::is_editable_request($header, (int) get_current_blog_id())) {
+            wp_send_json_error(['message' => 'Chỉ sửa được phiếu của shop lập hôm nay, đang chờ duyệt và đã có SO HTsoft tương ứng.'], 403);
+        }
+        $items = json_decode(wp_unslash($_POST['items'] ?? '[]'), true);
+        $items = is_array($items) ? array_values(array_filter($items, static function ($item) {
+            return trim((string) ($item['sku'] ?? '')) !== '' && (float) ($item['quantity'] ?? 0) > 0;
+        })) : [];
+        if (!$items) wp_send_json_error(['message' => 'Phiếu chưa có dòng sản phẩm hợp lệ.']);
+        foreach ($items as $index => $item) {
+            $raw_exp = trim((string) ($item['exp_date'] ?? ''));
+            if ($raw_exp !== '' && self::normalize_exp_date($raw_exp) === null) {
+                wp_send_json_error(['message' => 'Dòng ' . ($index + 1) . ': Hạn dùng không hợp lệ.']);
+            }
+            $items[$index]['lot_no'] = sanitize_text_field((string) ($item['lot_no'] ?? ''));
+            $items[$index]['exp_date'] = self::normalize_exp_date($raw_exp);
+            $items[$index]['note'] = sanitize_text_field((string) ($item['note'] ?? ''));
+            $items[$index]['sku'] = sanitize_text_field((string) ($item['sku'] ?? ''));
+            $items[$index]['name'] = sanitize_text_field((string) ($item['name'] ?? ''));
+        }
+        $blog_id = (int) get_current_blog_id();
+        $stock_map = self::get_current_stock_map($blog_id, array_unique(array_column($items, 'sku')));
+        $requested = [];
+        foreach ($items as $item) $requested[$item['sku']] = ($requested[$item['sku']] ?? 0) + (float) $item['quantity'];
+        foreach ($requested as $sku => $qty) {
+            if ($qty > (float) ($stock_map[$sku] ?? 0)) {
+                wp_send_json_error(['message' => sprintf('%s chỉ còn %s, không thể điều chuyển %s.', $sku, $stock_map[$sku] ?? 0, $qty)]);
+            }
+        }
+        $updated = $header;
+        $updated['htsoft_srid_to'] = sanitize_text_field((string) ($_POST['htsoft_srid_to'] ?? ''));
+        $updated['htsoft_branch_to_code'] = sanitize_text_field((string) ($_POST['htsoft_branch_to_code'] ?? ''));
+        $updated['htsoft_branch_to_name'] = sanitize_text_field((string) ($_POST['htsoft_branch_to_name'] ?? ''));
+        $updated['htsoft_kh_code'] = sanitize_text_field((string) ($_POST['htsoft_kh_code'] ?? ''));
+        $updated['htsoft_kh_name'] = sanitize_text_field((string) ($_POST['htsoft_kh_name'] ?? ''));
+        $updated['htsoft_reason_code'] = sanitize_text_field((string) ($_POST['htsoft_reason_code'] ?? '')) ?: 'XCKho';
+        $updated['note'] = sanitize_textarea_field((string) ($_POST['note'] ?? ''));
+        if ($updated['htsoft_srid_to'] === '' || $updated['htsoft_kh_code'] === '') wp_send_json_error(['message' => 'Vui lòng chọn chi nhánh nhận và khách hàng HTsoft.']);
+        if (!class_exists('TGS_HTsoft_Client') || !class_exists('TGS_HTsoft_Config') || !class_exists('TGS_HTsoft_Invoice')) {
+            wp_send_json_error(['message' => 'Chưa bật kết nối HTsoft, không thể đồng bộ sửa phiếu.']);
+        }
+        $prepared = self::build_transfer_so_payload($updated, $items);
+        if (empty($prepared['ok'])) wp_send_json_error(['message' => (string) $prepared['error']]);
+        try {
+            $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+            $remote = $svc->updateTransferOrder(array_merge($prepared['payload'], [
+                'mdid' => (string) $header['htsoft_mdid'], 'so_phieu' => (string) $header['htsoft_mdcode'],
+            ]), false);
+        } catch (\Throwable $e) { $remote = ['ok' => false, 'error' => $e->getMessage()]; }
+        if (empty($remote['ok'])) wp_send_json_error(['message' => 'Không cập nhật được SO HTsoft: ' . (string) ($remote['error'] ?? '')]);
+        $now = current_time('mysql');
+        $total_qty = array_sum(array_map(static function ($item) { return (float) $item['quantity']; }, $items));
+        $config_map = self::get_stock_config_map($blog_id);
+        $wpdb->query('START TRANSACTION');
+        try {
+            $ok = $wpdb->update($table_header, [
+                'htsoft_srid_to' => $updated['htsoft_srid_to'], 'htsoft_branch_to_code' => $updated['htsoft_branch_to_code'],
+                'htsoft_branch_to_name' => $updated['htsoft_branch_to_name'], 'htsoft_kh_code' => $updated['htsoft_kh_code'],
+                'htsoft_kh_name' => $updated['htsoft_kh_name'], 'htsoft_reason_code' => $updated['htsoft_reason_code'],
+                'note' => $updated['note'], 'total_items' => count($items), 'total_quantity' => $total_qty,
+                'htsoft_synced_at' => $now, 'updated_at' => $now,
+            ], ['po_id' => $po_id]);
+            if ($ok === false || $wpdb->delete($table_item, ['po_id' => $po_id]) === false) throw new \RuntimeException('Không lưu được dữ liệu local.');
+            foreach ($items as $item) {
+                if ($wpdb->insert($table_item, ['po_id' => $po_id, 'product_sku' => $item['sku'], 'product_name' => $item['name'],
+                    'quantity' => (float) $item['quantity'], 'current_stock' => (float) ($stock_map[$item['sku']] ?? 0),
+                    'min_qty' => (int) (($config_map[$item['sku']]['min'] ?? 0)), 'max_qty' => (int) (($config_map[$item['sku']]['max'] ?? 0)),
+                    'note' => $item['note'], 'lot_no' => $item['lot_no'], 'exp_date' => $item['exp_date'], 'created_at' => $now]) === false) throw new \RuntimeException('Không lưu được dòng hàng local.');
+            }
+            $wpdb->query('COMMIT');
+        } catch (\Throwable $e) { $wpdb->query('ROLLBACK'); wp_send_json_error(['message' => $e->getMessage()]); }
+        wp_send_json_success(['message' => 'Đã cập nhật phiếu và đồng bộ SO ' . $header['htsoft_mdcode'] . ' trên HTsoft.']);
     }
 
     /* =========================================================================
@@ -785,6 +920,21 @@ class TGS_POS_Ajax_PO_Request
         return $ts ? date('Y-m-d H:i:s', $ts) : null;
     }
 
+    /** Chuẩn hóa HSD của dòng hàng sang DATE local/HTsoft; không đoán định dạng mơ hồ. */
+    private static function normalize_exp_date($value): ?string
+    {
+        $value = trim((string) $value);
+        if ($value === '') return null;
+        foreach (['Y-m-d', 'd/m/Y'] as $format) {
+            $date = \DateTimeImmutable::createFromFormat('!' . $format, $value);
+            $errors = \DateTimeImmutable::getLastErrors();
+            if ($date && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
+                return $date->format('Y-m-d');
+            }
+        }
+        return null;
+    }
+
     /**
      * Kéo dòng hàng của 1 phiếu SO (MUACTDON) về bảng item local + cập nhật
      * total_items/total_quantity ở header. Xóa dòng cũ rồi ghi mới (idempotent).
@@ -822,6 +972,8 @@ class TGS_POS_Ajax_PO_Request
             $name = sanitize_text_field((string) ($ln['name'] ?? ''));
             $qty = (float) ($ln['qty'] ?? 0);
             $note = sanitize_text_field((string) ($ln['note'] ?? ''));
+            $lot_no = sanitize_text_field((string) ($ln['lot_no'] ?? ''));
+            $exp_date = self::normalize_exp_date((string) ($ln['exp_date'] ?? ''));
             if ($sku === '' && $name === '' && $qty == 0) {
                 continue;
             }
@@ -834,6 +986,8 @@ class TGS_POS_Ajax_PO_Request
                 'min_qty'      => 0,
                 'max_qty'      => 0,
                 'note'         => $note,
+                'lot_no'       => $lot_no,
+                'exp_date'     => $exp_date,
                 'created_at'   => $now,
                 'updated_at'   => $now,
             ]);
@@ -878,6 +1032,53 @@ class TGS_POS_Ajax_PO_Request
             $out[$sku] = $base !== null ? $base : ($fallback !== null ? $fallback : 0.0);
         }
         return $out;
+    }
+
+    /** Tạo payload HTsoft từ header/dòng local, dùng chung cho tạo mới và cập nhật SO. */
+    private static function build_transfer_so_payload(array $po, array $items): array
+    {
+        global $wpdb;
+        $custCode = trim((string) ($po['htsoft_kh_code'] ?? ''));
+        if ($custCode === '') return ['ok' => false, 'error' => 'Phiếu chưa chọn Khách hàng (HTsoft) để đẩy SO.'];
+        $blog_id = (int) get_current_blog_id();
+        list($blog_to_srid, , ) = self::srid_blog_maps();
+        $sridFrom = (string) ($blog_to_srid[$blog_id] ?? '');
+        if ($sridFrom === '') return ['ok' => false, 'error' => 'Shop chưa map chi nhánh HTsoft (SRID).'];
+        $sridTo = strtoupper(trim((string) ($po['htsoft_srid_to'] ?? '')));
+        if ($sridTo === '') {
+            $sridTo = (string) ($blog_to_srid[(int) ($po['receive_blog_id'] ?? 0)] ?? '');
+        }
+        if ($sridTo === '') return ['ok' => false, 'error' => 'Chưa xác định chi nhánh nhận (SRID).'];
+        $branch = class_exists('TGS_POS_HTsoft_Sale_Code') ? TGS_POS_HTsoft_Sale_Code::branch() : [];
+        $prefix = (string) ($branch['prefix'] ?? '');
+        $prefixLen = (int) ($branch['prefix_len'] ?? 5);
+        $blogs = $wpdb->base_prefix . 'blogs';
+        $kho = $wpdb->get_var("SHOW COLUMNS FROM {$blogs} LIKE 'tgs_site_code'")
+            ? (string) $wpdb->get_var($wpdb->prepare("SELECT tgs_site_code FROM {$blogs} WHERE blog_id=%d", $blog_id)) : '';
+        if ($prefix === '' || trim($kho) === '') return ['ok' => false, 'error' => 'Shop chưa gán chi nhánh/kho HTsoft.'];
+        $skus = array_values(array_unique(array_filter(array_map(static function ($item) {
+            return (string) ($item['product_sku'] ?? $item['sku'] ?? '');
+        }, $items))));
+        $prices = self::sale_price_map($skus, $blog_id);
+        $lines = [];
+        foreach ($items as $item) {
+            $sku = trim((string) ($item['product_sku'] ?? $item['sku'] ?? ''));
+            $qty = (float) ($item['quantity'] ?? 0);
+            if ($sku === '' || $qty <= 0) continue;
+            $lines[] = ['mhcode' => $sku, 'soluong' => $qty, 'giaban' => (float) ($prices[$sku] ?? 0),
+                'ghi_chu' => (string) ($item['note'] ?? ''), 'lot_no' => sanitize_text_field((string) ($item['lot_no'] ?? '')),
+                'exp_date' => self::normalize_exp_date((string) ($item['exp_date'] ?? ''))];
+        }
+        if (!$lines) return ['ok' => false, 'error' => 'Không có dòng hàng hợp lệ.'];
+        return ['ok' => true, 'payload' => [
+            'branch' => ['srid' => $sridFrom, 'code_prefix' => $prefix, 'code_prefix_len' => $prefixLen,
+                'kho_code' => trim($kho), 'nvid' => method_exists('TGS_Staff_Data', 'get_htsoft_nvid') ? (string) TGS_Staff_Data::get_htsoft_nvid(get_current_user_id()) : ''],
+            'srid_to' => $sridTo, 'khach' => ['ma' => $custCode],
+            'ldx_code' => trim((string) ($po['htsoft_reason_code'] ?? '')) ?: 'XCKho',
+            'ca_ten' => ((int) date('G') < 12) ? 'Ca sáng' : 'Ca chiều',
+            'ghi_chu' => (string) ($po['note'] ?? '') ?: ('Đề nghị điều chuyển ' . (string) ($po['po_code'] ?? '')),
+            'lines' => $lines,
+        ]];
     }
 
     /**
@@ -947,7 +1148,7 @@ class TGS_POS_Ajax_PO_Request
             ? (string) TGS_Staff_Data::get_htsoft_nvid(get_current_user_id()) : '';
 
         $items = $wpdb->get_results($wpdb->prepare(
-            "SELECT product_sku, quantity, note FROM {$table_item} WHERE po_id=%d ORDER BY item_id",
+            "SELECT product_sku, quantity, note, lot_no, exp_date FROM {$table_item} WHERE po_id=%d ORDER BY item_id",
             $po_id
         ), ARRAY_A);
         if (!$items) {
@@ -970,6 +1171,8 @@ class TGS_POS_Ajax_PO_Request
                 'soluong' => $qty,
                 'giaban'  => (float) ($price[$sku] ?? 0),
                 'ghi_chu' => (string) ($it['note'] ?? ''),
+                'lot_no'  => sanitize_text_field((string) ($it['lot_no'] ?? '')),
+                'exp_date' => self::normalize_exp_date((string) ($it['exp_date'] ?? '')),
             ];
         }
         if (!$lines) {

@@ -7,6 +7,7 @@ if (!defined('ABSPATH')) {
 }
 
 $nonce = wp_create_nonce('tmd_pos_nonce');
+$today = current_time('Y-m-d');
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 
 tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
@@ -20,6 +21,18 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                 <button type="button" data-report-sidebar-toggle aria-label="Thu gọn tiêu chí" title="Thu gọn tiêu chí">‹</button>
             </div>
             <div class="pos-report-sidebar-summary">Theo dõi và tạo đề nghị điều chuyển hàng giữa các shop.</div>
+            <div class="pos-filter-grid mt-3" aria-label="Lọc theo ngày tạo phiếu">
+                <label>
+                    <span>Từ ngày tạo</span>
+                    <input type="date" id="poa-created-from" class="pos-filter-input w-full" autocomplete="off" value="<?php echo esc_attr($today); ?>">
+                </label>
+                <label>
+                    <span>Đến ngày tạo</span>
+                    <input type="date" id="poa-created-to" class="pos-filter-input w-full" autocomplete="off" value="<?php echo esc_attr($today); ?>">
+                </label>
+                <button type="button" id="poa-apply-created-filter" class="pos-btn pos-btn-primary">Lọc</button>
+                <button type="button" id="poa-reset-created-filter" class="pos-btn pos-btn-secondary">Xóa lọc ngày</button>
+            </div>
             <div class="pos-report-sidebar-actions">
                 <a href="<?php echo esc_url(home_url('pos-transfer-request-create')); ?>" class="pos-btn pos-btn-primary">+ Tạo phiếu mới</a>
                 <button type="button" id="poa-btn-resync" class="pos-btn pos-btn-secondary" title="Đọc lại trạng thái phiếu SO của shop từ HTsoft">↻ Đồng bộ lại SO</button>
@@ -46,11 +59,12 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                         <th class="py-2 pr-2" data-filter-key="items">SL dòng</th>
                         <th class="py-2 pr-2" data-filter-key="quantity">Tổng SL</th>
                         <th class="py-2 pr-2" data-filter-key="created">Ngày tạo</th>
+                        <th class="py-2 pr-2 w-20 text-center">Sửa</th>
                     </tr>
                 </thead>
                 <tbody id="poa-list-body">
                     <tr id="poa-list-empty">
-                        <td colspan="7" class="text-center text-gray-400 py-8">Chưa có phiếu chuyển hàng.</td>
+                        <td colspan="8" class="text-center text-gray-400 py-8">Chưa có phiếu chuyển hàng.</td>
                     </tr>
                 </tbody>
             </table>
@@ -63,7 +77,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 
 <div id="poa-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
     <div class="fixed inset-0 bg-black bg-opacity-40" data-close-modal="1"></div>
-    <div class="relative bg-white rounded-2xl w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
+    <div class="relative bg-white rounded-2xl w-full max-h-[90vh] overflow-hidden flex flex-col" style="width: min(96vw, 1440px); max-width: none; max-height: 92vh;">
         <div class="px-6 py-4 border-b flex items-center justify-between">
             <div>
                 <h3 class="text-lg font-bold" id="poa-detail-title">Chi tiết phiếu</h3>
@@ -91,6 +105,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                 </div>
 
                 <div class="mb-2 flex justify-end items-center gap-2">
+                    <button type="button" id="poa-edit-request" class="pos-btn pos-btn-sm pos-btn-secondary hidden">✎ Sửa phiếu</button>
                     <button type="button" id="poa-repush-so" class="pos-btn pos-btn-sm pos-btn-primary hidden">⤴ Đẩy SO sang HTsoft</button>
                     <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="poa-detail-table" data-export-filename="chi-tiet-phieu-chuyen-hang">
                         <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
@@ -107,6 +122,8 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                                 <th class="py-2 px-3 text-right">Số lượng</th>
                                 <th class="py-2 px-3 text-right">Tồn lúc tạo</th>
                                 <th class="py-2 px-3">Ghi chú</th>
+                                <th class="py-2 px-3">Số lô</th>
+                                <th class="py-2 px-3">Hạn dùng</th>
                             </tr>
                         </thead>
                         <tbody id="poa-detail-items"></tbody>
@@ -180,12 +197,18 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
     let poaPagination = { page: 1, total: 0, total_pages: 1 };
     let poaColumnFilters = {};
 
+    function poaAppendCreatedDateFilters(fd) {
+        fd.append('created_from', document.getElementById('poa-created-from')?.value || '');
+        fd.append('created_to', document.getElementById('poa-created-to')?.value || '');
+    }
+
     async function loadRequestList(page = 1) {
         const fd = new FormData();
         fd.append('action', 'tgs_pos_poa_list_requests');
         fd.append('nonce', poaListNonce);
         fd.append('page', String(page));
         fd.append('column_filters', JSON.stringify(poaColumnFilters));
+        poaAppendCreatedDateFilters(fd);
 
         const res = await fetch(poaListAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
         const json = await res.json();
@@ -196,7 +219,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 
         const tbody = document.getElementById('poa-list-body');
         if (!json.success || !Array.isArray(json.data?.rows) || !json.data.rows.length) {
-            tbody.innerHTML = '<tr id="poa-list-empty"><td colspan="7" class="text-center text-gray-400 py-8">Chưa có phiếu chuyển hàng.</td></tr>';
+            tbody.innerHTML = '<tr id="poa-list-empty"><td colspan="8" class="text-center text-gray-400 py-8">Chưa có phiếu chuyển hàng.</td></tr>';
             return;
         }
 
@@ -212,6 +235,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                     <td class="py-1 px-1 text-right">${poaFmtNumber(row.total_items || 0)}</td>
                     <td class="py-1 px-1 text-right">${poaFmtNumber(row.total_quantity || 0)}</td>
                     <td class="py-1 px-1">${poaEsc(poaFormatDateTime(row.created_at || ''))}</td>
+                    <td class="py-1 px-1 text-center">${row.editable ? `<a class="poa-list-edit pos-btn pos-btn-sm pos-btn-secondary" href="<?php echo esc_js(home_url('pos-transfer-request-create')); ?>?edit_po_id=${encodeURIComponent(String(row.po_id || ''))}">Sửa</a>` : ''}</td>
                 </tr>
             `;
         }).join('');
@@ -219,6 +243,20 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 
     document.getElementById('poa-list-table')?.addEventListener('pos:smart-grid-filter', function(event) {
         poaColumnFilters = event.detail?.filters || {};
+        loadRequestList(1);
+    });
+    document.getElementById('poa-apply-created-filter')?.addEventListener('click', function() {
+        const from = document.getElementById('poa-created-from')?.value || '';
+        const to = document.getElementById('poa-created-to')?.value || '';
+        if (from && to && from > to) {
+            alert('Từ ngày tạo không được lớn hơn đến ngày tạo.');
+            return;
+        }
+        loadRequestList(1);
+    });
+    document.getElementById('poa-reset-created-filter')?.addEventListener('click', function() {
+        document.getElementById('poa-created-from').value = '';
+        document.getElementById('poa-created-to').value = '';
         loadRequestList(1);
     });
     document.getElementById('poa-list-table')?.addEventListener('pos:excel-export-all', function(event) {
@@ -230,6 +268,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                 fd.append('nonce', poaListNonce);
                 fd.append('page', String(page));
                 fd.append('column_filters', JSON.stringify(poaColumnFilters));
+                poaAppendCreatedDateFilters(fd);
                 const response = await fetch(poaListAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
                 const json = await response.json();
                 if (!json?.success) throw new Error(json?.data?.message || 'Không lấy được danh sách phiếu chuyển hàng.');
@@ -298,6 +337,12 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
             appBy ? (appBy + (appAt ? ' — ' + appAt : '')) : (Number(h.htsoft_approved) ? 'Đã duyệt' : 'Chưa duyệt');
         document.getElementById('poa-d-htnote').textContent = String(h.htsoft_note || '').trim() || '—';
         const repushBtn = document.getElementById('poa-repush-so');
+        const editBtn = document.getElementById('poa-edit-request');
+        if (editBtn) {
+            const canEdit = Boolean(h.editable);
+            editBtn.classList.toggle('hidden', !canEdit);
+            editBtn.dataset.poId = canEdit ? String(h.po_id || '') : '';
+        }
         if (repushBtn) {
             // Chỉ cho đẩy phiếu shop này khởi tạo, CHƯA có SO (không phải bản ghi mirror từ HTsoft).
             const isMirror = String(h.source_kind || '') === 'htsoft_so';
@@ -320,8 +365,10 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                 <td class="py-2 px-3 text-right">${poaFmtNumber(it.quantity || 0)}</td>
                 <td class="py-2 px-3 text-right">${poaFmtNumber(it.current_stock || 0)}</td>
                 <td class="py-2 px-3">${poaEsc(it.note || '')}</td>
+                <td class="py-2 px-3">${poaEsc(it.lot_no || '')}</td>
+                <td class="py-2 px-3">${poaEsc(poaFormatDateTime(it.exp_date || '').split(' ')[0] || '')}</td>
             </tr>
-        `).join('') || '<tr><td colspan="6" class="py-4 text-center text-gray-400">Không có dòng sản phẩm.</td></tr>';
+        `).join('') || '<tr><td colspan="8" class="py-4 text-center text-gray-400">Không có dòng sản phẩm.</td></tr>';
 
         document.getElementById('poa-detail-total-lines').textContent = `Tổng: ${items.length} dòng`;
         document.getElementById('poa-detail-total-qty').textContent = poaFmtNumber(totalQty);
@@ -335,6 +382,9 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
     }
 
     document.addEventListener('click', function (e) {
+        if (e.target.closest('.poa-list-edit')) {
+            return;
+        }
         const row = e.target.closest('tr[data-po-id]');
         if (row) {
             e.preventDefault();
@@ -450,6 +500,11 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 
     document.getElementById('poa-repush-so')?.addEventListener('click', function () {
         poaRepushSO(parseInt(this.dataset.poId || '0', 10), this);
+    });
+    document.getElementById('poa-edit-request')?.addEventListener('click', function () {
+        const poId = parseInt(this.dataset.poId || '0', 10);
+        if (!poId) return;
+        window.location.href = '<?php echo esc_js(home_url('pos-transfer-request-create')); ?>?edit_po_id=' + encodeURIComponent(String(poId));
     });
 
     document.addEventListener('DOMContentLoaded', async function () {
