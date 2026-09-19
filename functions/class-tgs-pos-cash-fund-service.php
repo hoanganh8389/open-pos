@@ -639,45 +639,48 @@ class TGS_POS_Cash_Fund_Service
             return self::$daily_cache[$cache_key];
         }
 
-        if (!class_exists('TGS_POS_Money_Transfer_Service')) {
+        // Nguồn MỚI: bảng chuyển quỹ đồng bộ HTsoft (wp_global_cash_transfer).
+        if (!class_exists('TGS_POS_Cash_Transfer_Service')) {
+            self::$daily_cache[$cache_key] = [];
             return [];
         }
 
-        $table = TGS_POS_Money_Transfer_Service::t_voucher();
+        $table = TGS_POS_Cash_Transfer_Service::table();
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
+            self::$daily_cache[$cache_key] = [];
             return [];
         }
 
-        $blog_id = (int) get_current_blog_id();
+        $my_srid = TGS_POS_Cash_Transfer_Service::current_srid();
+        if (!$my_srid) {
+            self::$daily_cache[$cache_key] = [];
+            return [];
+        }
 
+        // Chỉ tính phiếu shop này LÀ BÊN GỬI (srid_from) và NGUỒN LÀ TIỀN MẶT KÉT —
+        // tức KHÔNG chọn ngân hàng gửi (nhid_from rỗng) -> tiền ra thẳng từ két.
+        // Có chọn NH gửi = rút từ tài khoản, không đụng két.
         $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT voucher_id, voucher_code, amount_vnd, voucher_date, status, note, description, created_at
+            "SELECT ct_id, ct_code, amount, transfer_date, status, description
              FROM {$table}
              WHERE is_deleted = 0
-               AND direction = %d
-               AND fund_type = %d
-               AND (issuer_blog_id = %d OR source_blog_id = %d)
-               AND status NOT IN (%d, %d)
-               AND voucher_date BETWEEN %s AND %s
-             ORDER BY voucher_date ASC, voucher_id ASC",
-            TGS_POS_Money_Transfer_Service::DIR_OUT,
-            TGS_POS_Money_Transfer_Service::FUND_CASH,
-            $blog_id,
-            $blog_id,
-            TGS_POS_Money_Transfer_Service::ST_REJECTED,
-            TGS_POS_Money_Transfer_Service::ST_CANCELED,
+               AND srid_from = %s
+               AND (nhid_from IS NULL OR nhid_from = '')
+               AND transfer_date BETWEEN %s AND %s
+             ORDER BY transfer_date ASC, ct_id ASC",
+            $my_srid,
             $from,
             $to
         ), ARRAY_A) ?: [];
 
         $vouchers = array_map(static function ($row) {
             return [
-                'voucher_id' => (int) $row['voucher_id'],
-                'code'       => (string) $row['voucher_code'],
-                'amount'     => (float) $row['amount_vnd'],
-                'date'       => (string) $row['voucher_date'],
+                'voucher_id' => (int) $row['ct_id'],
+                'code'       => (string) $row['ct_code'],
+                'amount'     => (float) $row['amount'],
+                'date'       => (string) $row['transfer_date'],
                 'status'     => (int) $row['status'],
-                'note'       => (string) ($row['note'] ?: $row['description']),
+                'note'       => (string) $row['description'],
             ];
         }, $rows);
 
