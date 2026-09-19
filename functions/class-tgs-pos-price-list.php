@@ -248,16 +248,49 @@ if (!class_exists('TGS_POS_Price_List')) {
                         continue; // không có cấu trúc → xử ở đường cũ bên dưới
                     }
                     $sku_is_main = isset($main_set[$sku]);
+
+                    // HÀNG CHÍNH: giá gốc 1 ĐVT nhỏ nhất theo bảng CÔNG TY, suy từ ĐVT công ty ĐÃ khai giá
+                    // (giá ÷ tỉ lệ). Dùng để quy đổi giá cho ĐVT mà công ty CHƯA khai — tuyệt đối KHÔNG rơi
+                    // về giá chi nhánh. VD công ty chỉ khai Lốc_4=32.000 (tỉ lệ 4) → base 8.000 → Hộp=8.000
+                    // (không phải 7.500 của chi nhánh). Ưu tiên ĐVT tỉ lệ lớn nhất công ty khai (đơn vị bán chính).
+                    $comp_base = null;
+                    if ($sku_is_main) {
+                        $best_ratio = 0.0;
+                        foreach ($structure[$sku] as $cfg2) {
+                            $u2  = $cfg2['unit'];
+                            $rt2 = (float) $cfg2['ratio'];
+                            $cp2 = $comp_prices[$sku][$u2]['unit_price'] ?? null;
+                            if ($cp2 !== null && $cp2 > 0 && $rt2 > 0 && $rt2 >= $best_ratio) {
+                                $comp_base  = $cp2 / $rt2;
+                                $best_ratio = $rt2;
+                            }
+                        }
+                    }
+
                     foreach ($structure[$sku] as $cfg) {
                         $unit  = $cfg['unit'];
+                        $ratio = (float) $cfg['ratio'];
                         $shop  = $shop_prices[$sku][$unit] ?? null;
                         $comp  = $comp_prices[$sku][$unit] ?? null;
 
                         $shop_price = ($shop && $shop['unit_price'] !== null) ? $shop['unit_price'] : null;
                         $comp_price = ($comp && $comp['unit_price'] !== null) ? $comp['unit_price'] : null;
-                        $price = $sku_is_main
-                            ? ($comp_price !== null ? $comp_price : $shop_price)
-                            : ($shop_price !== null ? $shop_price : $comp_price);
+                        if ($sku_is_main) {
+                            // Hàng chính: giá công ty ĐVT này → thiếu thì SUY từ giá công ty (base × tỉ lệ) →
+                            // công ty khai 0 thì giữ 0 → công ty KHÔNG có giá nào mới về chi nhánh (last resort).
+                            if ($comp_price !== null && $comp_price > 0) {
+                                $price = $comp_price;
+                            } elseif ($comp_base !== null && $ratio > 0) {
+                                $price = round($comp_base * $ratio, 4);
+                            } elseif ($comp_price !== null) {
+                                $price = $comp_price;
+                            } else {
+                                $price = $shop_price;
+                            }
+                        } else {
+                            // Thường: giá chi nhánh trước, thiếu ĐVT thì về công ty.
+                            $price = ($shop_price !== null ? $shop_price : $comp_price);
+                        }
 
                         $weight = $cfg['unit_weight_kg'];
                         if ($weight === null && $shop) { $weight = $shop['unit_weight_kg']; }
