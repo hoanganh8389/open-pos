@@ -308,7 +308,8 @@ class TGS_POS_Cash_Transfer_Service
         $sql = "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY transfer_date DESC, ct_id DESC";
         $rows = $wpdb->get_results($args ? $wpdb->prepare($sql, $args) : $sql, ARRAY_A) ?: [];
 
-        $rows = array_map(static function ($r) {
+        $today = current_time('Y-m-d');
+        $rows = array_map(static function ($r) use ($today) {
             $st = (int) ($r['status'] ?? 0);
             $r['status_label'] = self::status_label($st);
             $r['status_class'] = self::status_class($st);
@@ -317,6 +318,9 @@ class TGS_POS_Cash_Transfer_Service
             $r['from_bank_label'] = trim((string) ($r['nh_code_from'] ? ($r['nh_code_from'] . ' - ' . $r['nh_name_from']) : ''));
             $r['to_bank_label'] = trim((string) ($r['nh_code_to'] ? ($r['nh_code_to'] . ' - ' . $r['nh_name_to']) : ''));
             $r['amount_fmt'] = number_format((float) ($r['amount'] ?? 0), 0, ',', '.') . 'đ';
+            $r['can_edit'] = $st === self::ST_PENDING
+                && (int) ($r['approved'] ?? 0) === 0
+                && (string) ($r['transfer_date'] ?? '') === $today;
             return $r;
         }, $rows);
 
@@ -351,6 +355,26 @@ class TGS_POS_Cash_Transfer_Service
         return array_slice($rows, max(0, $offset), max(1, $limit));
     }
 
+    /** Chỉ phiếu hôm nay và chờ duyệt mới được sửa. */
+    public static function get_editable_transfer(int $ct_id): ?array
+    {
+        global $wpdb;
+        $table = self::table();
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT * FROM {$table} WHERE ct_id = %d AND is_deleted = 0 LIMIT 1",
+            $ct_id
+        ), ARRAY_A);
+        if (!$row) {
+            return null;
+        }
+
+        $is_editable = (int) ($row['status'] ?? 0) === self::ST_PENDING
+            && (int) ($row['approved'] ?? 0) === 0
+            && (string) ($row['transfer_date'] ?? '') === current_time('Y-m-d');
+
+        return $is_editable ? $row : null;
+    }
+
     /** Bootstrap cho form tạo phiếu: mặc định + danh mục. */
     public static function bootstrap(): array
     {
@@ -361,11 +385,13 @@ class TGS_POS_Cash_Transfer_Service
         $my_srid = self::current_srid();
         $from_srid = '';
         $from_code = '';
+        $from_name = '';
         if ($my_srid) {
             foreach ($branches as $b) {
                 if (strcasecmp($b['srid'], $my_srid) === 0) {
                     $from_srid = $b['srid'];
                     $from_code = $b['code'];
+                    $from_name = $b['name'];
                     break;
                 }
             }
@@ -375,10 +401,17 @@ class TGS_POS_Cash_Transfer_Service
                 if (strcasecmp($b['code'], self::DEFAULT_BRANCH_CODE) === 0) {
                     $from_srid = $b['srid'];
                     $from_code = $b['code'];
+                    $from_name = $b['name'];
                     break;
                 }
             }
         }
+
+        $default_date = current_time('Y-m-d');
+        $default_description = $from_code !== ''
+            ? $from_code . '-' . $from_name . '-Nộp tiền doanh số ngày '
+                . wp_date('d/m/Y', strtotime($default_date . ' 12:00:00'))
+            : '';
 
         // NH GỬI để TRỐNG; NH NHẬN mặc định NHLCI02.
         $recv_bank_id = '';
@@ -414,7 +447,8 @@ class TGS_POS_Cash_Transfer_Service
                 'reason_code' => self::DEFAULT_REASON,
                 'recv_reason_code' => self::DEFAULT_RECV_REASON,
                 'shift' => self::shift_now(),
-                'date' => current_time('Y-m-d'),
+                'date' => $default_date,
+                'description' => $default_description,
                 'code_preview' => self::next_code(),
             ],
             'shifts' => ['Sáng', 'Chiều'],
@@ -485,7 +519,8 @@ class TGS_POS_Cash_Transfer_Service
             'amount' => $amount,
             'currency' => 'VND',
             'exchange_rate' => 1,
-            'transfer_date' => sanitize_text_field((string) ($payload['transfer_date'] ?? current_time('Y-m-d'))),
+            // Phiếu chuyển tiền luôn lập theo ngày hiện tại; không nhận ngày do trình duyệt gửi lên.
+            'transfer_date' => current_time('Y-m-d'),
             'shift_code' => sanitize_text_field((string) ($payload['shift'] ?? self::shift_now())),
             'nv_name' => $user ? ($user->display_name ?: $user->user_login) : '',
             'description' => sanitize_text_field((string) ($payload['description'] ?? '')),
@@ -513,6 +548,102 @@ class TGS_POS_Cash_Transfer_Service
         }
 
         return ['ok' => true, 'ct_id' => $ct_id, 'code' => $code, 'message' => $msg];
+    }
+
+    /** Cập nhật phiếu còn được phép sửa; điều kiện luôn được kiểm lại ở server. */
+    public static function update_transfer(int $ct_id, array $payload): array
+    {
+        global $wpdb;
+        $current = self::get_editable_transfer($ct_id);
+        if (!$current) {
+            return ['ok' => false, 'message' => 'Chỉ sửa được phiếu lập hôm nay, đang chờ duyệt và chưa đẩy HTSoft.'];
+        }
+
+        $amount = (float) ($payload['amount'] ?? 0);
+        $from_srid = trim((string) ($payload['from_srid'] ?? ''));
+        $to_srid = trim((string) ($payload['to_srid'] ?? ''));
+        if ($amount <= 0) {
+            return ['ok' => false, 'message' => 'Số tiền phải lớn hơn 0.'];
+        }
+        if ($from_srid === '' || $to_srid === '' || strcasecmp($from_srid, $to_srid) === 0) {
+            return ['ok' => false, 'message' => 'Chi nhánh gửi/nhận không hợp lệ.'];
+        }
+
+        $banks = [];
+        foreach (self::banks() as $bk) {
+            $banks[$bk['id']] = $bk;
+        }
+        $from_bank = $banks[(string) ($payload['from_bank_id'] ?? '')] ?? null;
+        $to_bank = $banks[(string) ($payload['to_bank_id'] ?? '')] ?? null;
+
+        $branches = [];
+        foreach (self::branches() as $branch) {
+            $branches[strtoupper($branch['srid'])] = $branch;
+        }
+        $from_branch = $branches[strtoupper($from_srid)] ?? null;
+        $to_branch = $branches[strtoupper($to_srid)] ?? null;
+
+        $data = [
+            'srid_from' => $from_srid,
+            'srid_to' => $to_srid,
+            'branch_from_code' => $from_branch['code'] ?? (string) ($payload['from_code'] ?? ''),
+            'branch_from_name' => $from_branch['name'] ?? '',
+            'branch_to_code' => $to_branch['code'] ?? (string) ($payload['to_code'] ?? ''),
+            'branch_to_name' => $to_branch['name'] ?? '',
+            'nhid_from' => $from_bank['id'] ?? '',
+            'nh_code_from' => $from_bank['code'] ?? '',
+            'nh_name_from' => $from_bank['name'] ?? '',
+            'nhid_to' => $to_bank['id'] ?? '',
+            'nh_code_to' => $to_bank['code'] ?? '',
+            'nh_name_to' => $to_bank['name'] ?? '',
+            'reason_code' => sanitize_text_field((string) ($payload['reason_code'] ?? self::DEFAULT_REASON)),
+            'recv_reason_code' => sanitize_text_field((string) ($payload['recv_reason_code'] ?? self::DEFAULT_RECV_REASON)),
+            'amount' => $amount,
+            'transfer_date' => current_time('Y-m-d'),
+            'shift_code' => sanitize_text_field((string) ($payload['shift'] ?? self::shift_now())),
+            'description' => sanitize_text_field((string) ($payload['description'] ?? '')),
+            'updated_at' => current_time('mysql'),
+        ];
+
+        /*
+         * Phiếu đã có trên HTSoft phải cập nhật NGAY phiếu đó theo CTSRID,
+         * rồi mới ghi local. Nếu HTSoft báo đã duyệt/lỗi thì local giữ nguyên.
+         */
+        if ((string) ($current['push_status'] ?? '') === 'ok') {
+            $ctsrid = trim((string) ($current['htsoft_ctsrid'] ?? ''));
+            if ($ctsrid === '' || !class_exists('TGS_HTsoft_Client')
+                || !class_exists('TGS_HTsoft_Config') || !class_exists('TGS_HTsoft_Invoice')) {
+                return ['ok' => false, 'message' => 'Không thể đồng bộ sửa phiếu sang HTSoft.'];
+            }
+            try {
+                $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+                $remote = $svc->updateCashTransfer([
+                    'ctsrid' => $ctsrid,
+                    'srid_from' => $from_srid,
+                    'srid_to' => $to_srid,
+                    'amount' => $amount,
+                    'reason_code' => $data['reason_code'],
+                    'recv_reason_code' => $data['recv_reason_code'],
+                    'shift' => $data['shift_code'],
+                    'transfer_date' => $data['transfer_date'],
+                    'nhid_from' => $data['nhid_from'],
+                    'nhid_to' => $data['nhid_to'],
+                    'description' => $data['description'],
+                    'nv_name' => $current['nv_name'] ?? '',
+                ]);
+            } catch (\Throwable $e) {
+                $remote = ['ok' => false, 'error' => $e->getMessage()];
+            }
+            if (empty($remote['ok'])) {
+                return ['ok' => false, 'message' => 'Không cập nhật được phiếu HTSoft: ' . ($remote['error'] ?? '')];
+            }
+            $data['htsoft_synced_at'] = current_time('mysql');
+        }
+
+        if ($wpdb->update(self::table(), $data, ['ct_id' => $ct_id]) === false) {
+            return ['ok' => false, 'message' => 'Cập nhật phiếu thất bại: ' . $wpdb->last_error];
+        }
+        return ['ok' => true, 'ct_id' => $ct_id, 'message' => 'Đã cập nhật phiếu ' . $current['ct_code'] . '.'];
     }
 
     /**

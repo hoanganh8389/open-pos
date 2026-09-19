@@ -64,7 +64,7 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                         : []),
                     // Chuyển quỹ giữ lại: nghiệp vụ nộp tiền cuối ngày, không
                     // phụ thuộc việc có theo dõi két hay không.
-                    ['key' => 'money_transfer', 'label' => 'Chuyển quỹ', 'url' => home_url('pos-money-transfer'), 'icon' => 'bank'],
+                    ['key' => 'money_transfer', 'label' => 'Phiếu chuyển tiền', 'url' => home_url('pos-money-transfer'), 'icon' => 'bank'],
                 ],
             ],
             [

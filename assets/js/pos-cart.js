@@ -1917,7 +1917,13 @@ window.posCartMethods = {
       if (Array.isArray(tab.cart)) {
         tab.cart.forEach((item) => {
           if (item.productId === productId && Array.isArray(item.lotBarcodes)) {
-            totalQty += item.lotBarcodes.length;
+            // Hàng thường dùng barcode giả/thật để biểu diễn từng đơn vị.
+            // Riêng HTsoft import cho phép qty độc lập với số barcode, nên phải
+            // lấy số lớn hơn; nếu chỉ đếm barcode thì nút + có thể vượt tồn.
+            totalQty += Math.max(
+              item.lotBarcodes.length,
+              Number(item.qty || 0),
+            );
           }
         });
       }
@@ -2034,12 +2040,50 @@ window.posCartMethods = {
       product = this.applyPromoSplitFreePrice({ ...product });
     }
 
+    // Chốt cửa cuối tại đúng hàm ghi giỏ: mọi đường tìm kiếm, quét mã,
+    // chọn lô/HSD và HTsoft import đều phải tôn trọng cùng một số tồn.
+    const canAddOneBaseUnit = (stockOwner = product) => {
+      const productId = stockOwner?.tgsProductId || stockOwner?.productId
+        || product?.tgsProductId || product?.id;
+      const stock = Number(
+        product?.stockQty ?? product?.stock_qty
+        ?? stockOwner?.stockQty ?? stockOwner?.stock_qty ?? 0,
+      );
+      const used = productId && typeof this.getUsedQuantityForProduct === "function"
+        ? this.getUsedQuantityForProduct(productId)
+        : 0;
+
+      if (!(stock > 0)) {
+        this.showToast("warning", "Sản phẩm đã hết hàng, không thể thêm vào giỏ.");
+        return false;
+      }
+      if (used + 1 > stock) {
+        const held = typeof this.describeOtherTabsHolding === "function"
+          ? this.describeOtherTabsHolding(productId)
+          : "";
+        this.showToast(
+          "warning",
+          held
+            ? `Giỏ đã giữ ${used}/${stock} — ${held}`
+            : `Giỏ đã giữ hết tồn (${used}/${stock})`,
+        );
+        return false;
+      }
+      return true;
+    };
+
     // Nâng cao mode + có targetCartKey: thêm barcode vào item hiện tại (openLotModalFromCart)
     if (this.htSoftImportMode && this._htSoftTargetCartKey && lotBarcode) {
       const targetItem = tab.cart.find(i => i.cartKey === this._htSoftTargetCartKey);
       // Do NOT clear _htSoftTargetCartKey here: confirmLotSelection may add multiple lots
       // to the same target in a forEach — all must land on the same row.
-      if (targetItem && !targetItem.lotBarcodes.includes(lotBarcode)) {
+      if (!targetItem || targetItem.lotBarcodes.includes(lotBarcode)) {
+        return false;
+      }
+      if (!canAddOneBaseUnit(targetItem)) {
+        return false;
+      }
+      if (targetItem) {
         targetItem.lotBarcodes.push(lotBarcode);
         if (lotDetail) {
           if (!targetItem.lotDetails) targetItem.lotDetails = [];
@@ -2049,7 +2093,7 @@ window.posCartMethods = {
       this.updateChange();
       if (typeof this.queueCartStateSave === "function") this.queueCartStateSave();
       this.checkPromotions();
-      return;
+      return true;
     }
     // Nâng cao mode: luôn tạo dòng mới, không gộp vào item cũ
     const existingIndex = this.htSoftImportMode
@@ -2062,7 +2106,15 @@ window.posCartMethods = {
 
     if (lotBarcode && this.isLotUsedInOtherTabs(lotBarcode, tab.id)) {
       this.showToast("warning", "Mã này đang ở hóa đơn khác, không thể thêm.");
-      return;
+      return false;
+    }
+
+    const currentItem = existingIndex !== -1 ? tab.cart[existingIndex] : null;
+    if (lotBarcode && currentItem?.lotBarcodes?.includes(lotBarcode)) {
+      return false;
+    }
+    if (lotBarcode && !canAddOneBaseUnit(currentItem || product)) {
+      return false;
     }
 
     if (existingIndex !== -1) {
@@ -2172,6 +2224,7 @@ window.posCartMethods = {
     if (typeof this.scheduleCartFreshnessCheck === "function") {
       this.scheduleCartFreshnessCheck();
     }
+    return true;
   },
 
   getTotalLotCount() {
@@ -2271,10 +2324,36 @@ window.posCartMethods = {
 
   // Nâng cao mode: đặt SL mục tiêu cho tracking item (độc lập với lotBarcodes)
   setHtSoftQty(item, newQty) {
-    const qty = Math.max(0, parseInt(newQty) || 0);
     const rawItems = this.getRawCartItemsForDisplayItem(item);
-    if (!rawItems.length) return;
+    if (!rawItems.length) return false;
     const rawItem = rawItems[0];
+    const currentQty = Math.max(
+      Number(rawItem.qty || 0),
+      Array.isArray(rawItem.lotBarcodes) ? rawItem.lotBarcodes.length : 0,
+    );
+    const productId = rawItem.tgsProductId || rawItem.productId;
+    const usedInOtherTabs = Math.max(
+      0,
+      this.getUsedQuantityForProduct(productId) - currentQty,
+    );
+    const stock = Number(rawItem.stockQty ?? item?.stockQty ?? 0);
+    const maxAvailable = Math.max(0, Math.floor(stock - usedInOtherTabs));
+    const requestedQty = Math.max(0, parseInt(newQty) || 0);
+
+    if (requestedQty > maxAvailable) {
+      const held = typeof this.describeOtherTabsHolding === "function"
+        ? this.describeOtherTabsHolding(productId)
+        : "";
+      this.showToast(
+        "warning",
+        held
+          ? `Tối đa ${maxAvailable} sản phẩm — ${held}`
+          : `Tồn chỉ còn ${maxAvailable} sản phẩm`,
+      );
+      return false;
+    }
+
+    const qty = requestedQty;
     // Nếu giảm xuống dưới số barcodes đã chọn, xóa bớt barcode
     while (rawItem.lotBarcodes && rawItem.lotBarcodes.length > qty) {
       const removed = rawItem.lotBarcodes.pop();
@@ -2286,6 +2365,10 @@ window.posCartMethods = {
     rawItem.qty = qty;
     this.updateChange();
     if (typeof this.queueCartStateSave === "function") this.queueCartStateSave();
+    if (typeof this.scheduleCartFreshnessCheck === "function") {
+      this.scheduleCartFreshnessCheck();
+    }
+    return true;
   },
 
   increaseHtSoftQty(item) {
@@ -2473,16 +2556,31 @@ window.posCartMethods = {
     const index = tab.cart.findIndex((i) => i.cartKey === item.cartKey);
     if (index === -1) return;
 
-    const afterAdd = item.qty + qty;
+    const currentQty = Number(item.qty || 0);
+    const afterAdd = currentQty + Number(qty || 0);
     if (afterAdd <= 0) {
       tab.cart.splice(index, 1);
     } else {
-      if (afterAdd > item.stockQty) {
+      const productId = item.tgsProductId || item.productId;
+      const usedInOtherTabs = Math.max(
+        0,
+        this.getUsedQuantityForProduct(productId) - currentQty,
+      );
+      const maxAvailable = Math.max(
+        0,
+        Math.floor(Number(item.stockQty || 0) - usedInOtherTabs),
+      );
+      if (afterAdd > maxAvailable) {
+        const held = typeof this.describeOtherTabsHolding === "function"
+          ? this.describeOtherTabsHolding(productId)
+          : "";
         this.showToast(
           "warning",
-          "Số lượng vượt quá hiện có. Hiện có: " + item.stockQty,
+          held
+            ? `Tối đa ${maxAvailable} sản phẩm — ${held}`
+            : `Tồn chỉ còn ${maxAvailable} sản phẩm`,
         );
-        return;
+        return false;
       }
       tab.cart[index].qty = afterAdd;
     }
@@ -2491,6 +2589,7 @@ window.posCartMethods = {
       this.queueCartStateSave();
     }
     this.checkPromotions();
+    return true;
   },
 
   clearCart() {

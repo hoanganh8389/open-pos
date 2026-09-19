@@ -442,10 +442,10 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
                         <th class="text-left">Ngày</th>
                         <th class="text-right">Tồn đầu ngày</th>
                         <th class="text-right">Bán tiền mặt</th>
-                        <th class="text-right">Thu tay</th>
-                        <th class="text-right">Hoàn khách</th>
-                        <th class="text-right">Nộp ngân hàng</th>
-                        <th class="text-right">Chi tay</th>
+                        <th class="text-right">Thu tiền mặt</th>
+                        <th class="text-right">Hoàn tiền mặt</th>
+                        <th class="text-right">Nộp tiền ngân hàng</th>
+                        <th class="text-right">Chi tiền mặt</th>
                         <th class="text-right">Tồn cuối ngày</th>
                     </tr>
                 </thead>
