@@ -58,7 +58,7 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
                         <th class="py-2 pr-3">Trạng thái</th>
                         <th class="py-2 pr-3">Ngày chuyển</th>
                         <th class="py-2 pr-3">Đẩy HTsoft</th>
-                        <th class="py-2 pr-3 text-right">Thao tác</th>
+                        <th class="py-2 text-right" style="width:64px;white-space:nowrap;">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody id="ct-list-body">
@@ -87,7 +87,7 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
                                     <span class="text-slate-300 text-xs">—</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="py-2 pr-3 text-right">
+                            <td class="py-2 text-right" style="width:64px;white-space:nowrap;">
                                 <?php if (!empty($r['can_edit'])) : ?>
                                 <a href="<?php echo esc_url(add_query_arg('edit_ct_id', (int) $r['ct_id'], home_url('pos-money-transfer-create'))); ?>" class="ct-edit" style="border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font-size:12px;padding:2px 8px;border-radius:6px;">Sửa</a>
                                 <?php endif; ?>
@@ -162,7 +162,7 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
                 <td class="py-2 pr-3"><span class="inline-block rounded-full px-2 py-0.5 text-xs ${esc(r.status_class)}">${esc(r.status_label)}</span></td>
                 <td class="py-2 pr-3 text-slate-500">${esc(r.transfer_date)}</td>
                 <td class="py-2 pr-3">${pushCell(r)}</td>
-                <td class="py-2 pr-3 text-right">${editCell(r)}</td>
+                <td class="py-2 text-right" style="width:64px;white-space:nowrap;">${editCell(r)}</td>
             </tr>`).join('');
         countEl.textContent = 'Hiện ' + rows.length + ' phiếu.';
     }

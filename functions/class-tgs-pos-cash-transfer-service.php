@@ -318,12 +318,9 @@ class TGS_POS_Cash_Transfer_Service
             $r['from_bank_label'] = trim((string) ($r['nh_code_from'] ? ($r['nh_code_from'] . ' - ' . $r['nh_name_from']) : ''));
             $r['to_bank_label'] = trim((string) ($r['nh_code_to'] ? ($r['nh_code_to'] . ' - ' . $r['nh_name_to']) : ''));
             $r['amount_fmt'] = number_format((float) ($r['amount'] ?? 0), 0, ',', '.') . 'đ';
-            // Không sửa phiếu đã đẩy thành công: HTSoft hiện chỉ có API tạo phiếu,
-            // sửa local sẽ làm hai bên lệch dữ liệu.
             $r['can_edit'] = $st === self::ST_PENDING
                 && (int) ($r['approved'] ?? 0) === 0
-                && (string) ($r['transfer_date'] ?? '') === $today
-                && (string) ($r['push_status'] ?? '') !== 'ok';
+                && (string) ($r['transfer_date'] ?? '') === $today;
             return $r;
         }, $rows);
 
@@ -358,7 +355,7 @@ class TGS_POS_Cash_Transfer_Service
         return array_slice($rows, max(0, $offset), max(1, $limit));
     }
 
-    /** Chỉ phiếu hôm nay, chờ duyệt và chưa đẩy HTSoft mới được sửa. */
+    /** Chỉ phiếu hôm nay và chờ duyệt mới được sửa. */
     public static function get_editable_transfer(int $ct_id): ?array
     {
         global $wpdb;
@@ -373,8 +370,7 @@ class TGS_POS_Cash_Transfer_Service
 
         $is_editable = (int) ($row['status'] ?? 0) === self::ST_PENDING
             && (int) ($row['approved'] ?? 0) === 0
-            && (string) ($row['transfer_date'] ?? '') === current_time('Y-m-d')
-            && (string) ($row['push_status'] ?? '') !== 'ok';
+            && (string) ($row['transfer_date'] ?? '') === current_time('Y-m-d');
 
         return $is_editable ? $row : null;
     }
@@ -608,6 +604,41 @@ class TGS_POS_Cash_Transfer_Service
             'description' => sanitize_text_field((string) ($payload['description'] ?? '')),
             'updated_at' => current_time('mysql'),
         ];
+
+        /*
+         * Phiếu đã có trên HTSoft phải cập nhật NGAY phiếu đó theo CTSRID,
+         * rồi mới ghi local. Nếu HTSoft báo đã duyệt/lỗi thì local giữ nguyên.
+         */
+        if ((string) ($current['push_status'] ?? '') === 'ok') {
+            $ctsrid = trim((string) ($current['htsoft_ctsrid'] ?? ''));
+            if ($ctsrid === '' || !class_exists('TGS_HTsoft_Client')
+                || !class_exists('TGS_HTsoft_Config') || !class_exists('TGS_HTsoft_Invoice')) {
+                return ['ok' => false, 'message' => 'Không thể đồng bộ sửa phiếu sang HTSoft.'];
+            }
+            try {
+                $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+                $remote = $svc->updateCashTransfer([
+                    'ctsrid' => $ctsrid,
+                    'srid_from' => $from_srid,
+                    'srid_to' => $to_srid,
+                    'amount' => $amount,
+                    'reason_code' => $data['reason_code'],
+                    'recv_reason_code' => $data['recv_reason_code'],
+                    'shift' => $data['shift_code'],
+                    'transfer_date' => $data['transfer_date'],
+                    'nhid_from' => $data['nhid_from'],
+                    'nhid_to' => $data['nhid_to'],
+                    'description' => $data['description'],
+                    'nv_name' => $current['nv_name'] ?? '',
+                ]);
+            } catch (\Throwable $e) {
+                $remote = ['ok' => false, 'error' => $e->getMessage()];
+            }
+            if (empty($remote['ok'])) {
+                return ['ok' => false, 'message' => 'Không cập nhật được phiếu HTSoft: ' . ($remote['error'] ?? '')];
+            }
+            $data['htsoft_synced_at'] = current_time('mysql');
+        }
 
         if ($wpdb->update(self::table(), $data, ['ct_id' => $ct_id]) === false) {
             return ['ok' => false, 'message' => 'Cập nhật phiếu thất bại: ' . $wpdb->last_error];

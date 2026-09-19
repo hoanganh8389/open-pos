@@ -40,6 +40,23 @@ if ($editing) {
         'code_preview' => $editing['ct_code'] ?? '',
     ]);
 }
+// Phiếu cũ có thể dùng lý do đã ngừng kích hoạt trong danh mục. Vẫn phải hiện
+// đúng mã đang lưu của phiếu để màn sửa không tự đổi sang lý do đầu tiên.
+$ensure_reason_option = static function (array $reasons, string $code): array {
+    $code = trim($code);
+    if ($code === '') {
+        return $reasons;
+    }
+    foreach ($reasons as $reason) {
+        if (strcasecmp((string) ($reason['code'] ?? ''), $code) === 0) {
+            return $reasons;
+        }
+    }
+    array_unshift($reasons, ['code' => $code, 'name' => 'Lý do đang dùng trên phiếu']);
+    return $reasons;
+};
+$reasons_chi = $ensure_reason_option($reasons_chi, (string) ($form['reason_code'] ?? ''));
+$reasons_thu = $ensure_reason_option($reasons_thu, (string) ($form['recv_reason_code'] ?? ''));
 $page_title = $editing ? 'Sửa phiếu chuyển tiền' : 'Tạo phiếu chuyển tiền';
 
 tgs_pos_layout_header($page_title, 'money_transfer');
