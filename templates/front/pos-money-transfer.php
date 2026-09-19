@@ -129,7 +129,7 @@ tgs_pos_layout_header($page_title, 'money_transfer');
         </div>
 
         <label class="block text-sm mt-4">Diễn giải
-            <input type="text" id="ct-desc" class="pos-input mt-1 w-full" value="<?php echo esc_attr($form['description'] ?? ''); ?>" placeholder="Mã shop-Tên shop-Nộp tiền doanh số ngày dd/mm/yyyy">
+            <input type="text" id="ct-desc" class="pos-input mt-1 w-full" value="<?php echo esc_attr($form['description'] ?? ''); ?>" placeholder="Mã shop Tên shop nộp tiền doanh số ngày dd/mm/yyyy">
         </label>
 
         <div class="mt-5 flex items-center gap-3">
@@ -181,7 +181,7 @@ tgs_pos_layout_header($page_title, 'money_transfer');
         const branch = bcode[($('ct-from').value || '').trim().toUpperCase()];
         const date = formatTransferDate($('ct-date').value);
         if (!branch || !date) return '';
-        return `${branch.code}-${branch.name}-Nộp tiền doanh số ngày ${date}`;
+        return `${branch.code} ${branch.name} nộp tiền doanh số ngày ${date}`;
     }
 
     function refreshDefaultDescription() {

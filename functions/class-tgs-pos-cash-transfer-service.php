@@ -409,7 +409,7 @@ class TGS_POS_Cash_Transfer_Service
 
         $default_date = current_time('Y-m-d');
         $default_description = $from_code !== ''
-            ? $from_code . '-' . $from_name . '-Nộp tiền doanh số ngày '
+            ? $from_code . ' ' . $from_name . ' nộp tiền doanh số ngày '
                 . wp_date('d/m/Y', strtotime($default_date . ' 12:00:00'))
             : '';
 
