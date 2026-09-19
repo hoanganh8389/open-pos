@@ -30,6 +30,17 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                     <span>Đến ngày tạo</span>
                     <input type="date" id="poa-created-to" class="pos-filter-input w-full" autocomplete="off" value="<?php echo esc_attr($today); ?>">
                 </label>
+                <label class="pos-report-full-field">
+                    <span>Trạng thái</span>
+                    <select id="poa-status-filter" class="pos-filter-input w-full">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="pending">Chờ duyệt</option>
+                        <option value="approved">Đã duyệt</option>
+                        <option value="rejected">Từ chối</option>
+                        <option value="cancelled">Đã hủy</option>
+                        <option value="draft">Nháp</option>
+                    </select>
+                </label>
                 <button type="button" id="poa-apply-created-filter" class="pos-btn pos-btn-primary">Lọc</button>
                 <button type="button" id="poa-reset-created-filter" class="pos-btn pos-btn-secondary">Xóa lọc ngày</button>
             </div>
@@ -243,6 +254,8 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 
     document.getElementById('poa-list-table')?.addEventListener('pos:smart-grid-filter', function(event) {
         poaColumnFilters = event.detail?.filters || {};
+        const selectedStatus = document.getElementById('poa-status-filter')?.value || '';
+        if (selectedStatus) poaColumnFilters.status = selectedStatus;
         loadRequestList(1);
     });
     document.getElementById('poa-apply-created-filter')?.addEventListener('click', function() {
@@ -252,11 +265,14 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
             alert('Từ ngày tạo không được lớn hơn đến ngày tạo.');
             return;
         }
+        poaColumnFilters = { ...poaColumnFilters, status: document.getElementById('poa-status-filter')?.value || '' };
         loadRequestList(1);
     });
     document.getElementById('poa-reset-created-filter')?.addEventListener('click', function() {
         document.getElementById('poa-created-from').value = '';
         document.getElementById('poa-created-to').value = '';
+        document.getElementById('poa-status-filter').value = '';
+        poaColumnFilters = { ...poaColumnFilters, status: '' };
         loadRequestList(1);
     });
     document.getElementById('poa-list-table')?.addEventListener('pos:excel-export-all', function(event) {
