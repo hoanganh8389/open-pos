@@ -60,11 +60,12 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
         <section class="pos-page-card pos-report-table-card">
         <div class="overflow-x-auto pos-table-scroll-frame">
             <table id="poa-list-table" class="min-w-full text-sm pos-smart-grid" data-pos-smart-grid="1"
-                data-grid-schema="transfer-request-list-compact-1" data-smart-grid-server="true" data-excel-server="true">
+                data-grid-schema="transfer-request-list-compact-2" data-smart-grid-server="true" data-excel-server="true">
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
                         <th class="py-2 pr-2" data-filter-key="code">Mã phiếu</th>
                         <th class="py-2 pr-2" data-filter-key="status">Trạng thái</th>
+                        <th class="py-2 pr-2">Đẩy HTsoft</th>
                         <th class="py-2 pr-2" data-filter-key="from_shop" data-grid-grow="1">Shop gửi</th>
                         <th class="py-2 pr-2" data-filter-key="to_shop">Shop nhận</th>
                         <th class="py-2 pr-2" data-filter-key="items">SL dòng</th>
@@ -75,7 +76,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                 </thead>
                 <tbody id="poa-list-body">
                     <tr id="poa-list-empty">
-                        <td colspan="8" class="text-center text-gray-400 py-8">Chưa có phiếu chuyển hàng.</td>
+                        <td colspan="9" class="text-center text-gray-400 py-8">Chưa có phiếu chuyển hàng.</td>
                     </tr>
                 </tbody>
             </table>
@@ -205,6 +206,13 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
         return map[s] || { label: s || 'Không rõ', cls: 'bg-gray-100 text-gray-700' };
     }
 
+    function poaPushBadge(row) {
+        const pushed = String(row.htsoft_mdcode || '').trim() !== '' && String(row.htsoft_mdid || '').trim() !== '';
+        return pushed
+            ? '<span class="px-2 py-0.5 rounded-full text-xs bg-blue-100 text-blue-700">Đã đẩy</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-600">Chưa đẩy</span>';
+    }
+
     let poaPagination = { page: 1, total: 0, total_pages: 1 };
     let poaColumnFilters = {};
 
@@ -230,7 +238,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 
         const tbody = document.getElementById('poa-list-body');
         if (!json.success || !Array.isArray(json.data?.rows) || !json.data.rows.length) {
-            tbody.innerHTML = '<tr id="poa-list-empty"><td colspan="8" class="text-center text-gray-400 py-8">Chưa có phiếu chuyển hàng.</td></tr>';
+            tbody.innerHTML = '<tr id="poa-list-empty"><td colspan="9" class="text-center text-gray-400 py-8">Chưa có phiếu chuyển hàng.</td></tr>';
             return;
         }
 
@@ -241,6 +249,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                 <tr class="border-b hover:bg-gray-50 cursor-pointer" data-po-id="${poaEsc(row.po_id)}">
                     <td class="py-1 px-1 font-medium">${poaEsc(row.po_code || '')}</td>
                     <td class="py-1 px-1"><span class="px-2 py-0.5 rounded-full text-xs ${st.cls}">${st.label}</span></td>
+                    <td class="py-1 px-1">${poaPushBadge(row)}</td>
                     <td class="py-1 px-1">${poaEsc(row.transfer_blog_name || row.request_blog_name || '')}</td>
                     <td class="py-1 px-1">${poaEsc(row.receive_blog_name || '')}</td>
                     <td class="py-1 px-1 text-right">${poaFmtNumber(row.total_items || 0)}</td>

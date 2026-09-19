@@ -780,7 +780,9 @@ class TGS_POS_Ajax_PO_Request
         ]);
     }
 
-    /** Quyền sửa chỉ thuộc shop lập/xuất, phiếu local lập hôm nay và còn chờ duyệt. */
+    /** Quyền sửa chỉ thuộc shop lập/xuất, phiếu local lập hôm nay và còn chờ duyệt.
+     * Phiếu chưa đẩy SO vẫn được sửa local để hoàn thiện trước khi đẩy HTsoft.
+     */
     private static function is_editable_request(array $header, int $blog_id): bool
     {
         $created = substr((string) ($header['created_at'] ?? ''), 0, 10);
@@ -788,12 +790,10 @@ class TGS_POS_Ajax_PO_Request
             && (string) ($header['intent'] ?? '') === 'shop_transfer_to_shop'
             && (string) ($header['status'] ?? '') === 'pending'
             && empty($header['htsoft_approved'])
-            && $created === current_time('Y-m-d')
-            && trim((string) ($header['htsoft_mdcode'] ?? '')) !== ''
-            && trim((string) ($header['htsoft_mdid'] ?? '')) !== '';
+            && $created === current_time('Y-m-d');
     }
 
-    /** Sửa phiếu trong ngày: cập nhật SO HTsoft trước, rồi ghi local sau khi HTsoft thành công. */
+    /** Sửa phiếu trong ngày: phiếu đã đẩy cập nhật SO trước; phiếu chưa đẩy chỉ cập nhật local. */
     public static function update_request()
     {
         self::check();
@@ -803,7 +803,7 @@ class TGS_POS_Ajax_PO_Request
         $table_item = $wpdb->base_prefix . 'global_po_adjustment_item';
         $header = $po_id > 0 ? $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table_header} WHERE po_id=%d", $po_id), ARRAY_A) : null;
         if (!$header || !self::is_editable_request($header, (int) get_current_blog_id())) {
-            wp_send_json_error(['message' => 'Chỉ sửa được phiếu của shop lập hôm nay, đang chờ duyệt và đã có SO HTsoft tương ứng.'], 403);
+            wp_send_json_error(['message' => 'Chỉ sửa được phiếu của shop lập hôm nay và đang chờ duyệt.'], 403);
         }
         $items = json_decode(wp_unslash($_POST['items'] ?? '[]'), true);
         $items = is_array($items) ? array_values(array_filter($items, static function ($item) {
@@ -839,30 +839,47 @@ class TGS_POS_Ajax_PO_Request
         $updated['htsoft_reason_code'] = sanitize_text_field((string) ($_POST['htsoft_reason_code'] ?? '')) ?: 'XCKho';
         $updated['note'] = sanitize_textarea_field((string) ($_POST['note'] ?? ''));
         if ($updated['htsoft_srid_to'] === '' || $updated['htsoft_kh_code'] === '') wp_send_json_error(['message' => 'Vui lòng chọn chi nhánh nhận và khách hàng HTsoft.']);
-        if (!class_exists('TGS_HTsoft_Client') || !class_exists('TGS_HTsoft_Config') || !class_exists('TGS_HTsoft_Invoice')) {
-            wp_send_json_error(['message' => 'Chưa bật kết nối HTsoft, không thể đồng bộ sửa phiếu.']);
+        $has_remote_so = trim((string) ($header['htsoft_mdcode'] ?? '')) !== ''
+            && trim((string) ($header['htsoft_mdid'] ?? '')) !== '';
+        if ($has_remote_so) {
+            if (!class_exists('TGS_HTsoft_Client') || !class_exists('TGS_HTsoft_Config') || !class_exists('TGS_HTsoft_Invoice')) {
+                wp_send_json_error(['message' => 'Chưa bật kết nối HTsoft, không thể đồng bộ sửa phiếu.']);
+            }
+            $prepared = self::build_transfer_so_payload($updated, $items);
+            if (empty($prepared['ok'])) wp_send_json_error(['message' => (string) $prepared['error']]);
+            try {
+                $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+                $remote = $svc->updateTransferOrder(array_merge($prepared['payload'], [
+                    'mdid' => (string) $header['htsoft_mdid'], 'so_phieu' => (string) $header['htsoft_mdcode'],
+                ]), false);
+            } catch (\Throwable $e) { $remote = ['ok' => false, 'error' => $e->getMessage()]; }
+            if (empty($remote['ok'])) {
+                // Chi tiết ODBC/SQL chỉ ghi server log; không trả thẳng cấu trúc DB ra giao diện POS.
+                error_log(sprintf(
+                    '[TGS_POS_POA] Cập nhật SO HTsoft thất bại. po_id=%d, so_phieu=%s, error=%s',
+                    $po_id,
+                    (string) $header['htsoft_mdcode'],
+                    (string) ($remote['error'] ?? 'unknown')
+                ));
+                wp_send_json_error(['message' => 'Cập nhật SO HTsoft thất bại.']);
+            }
         }
-        $prepared = self::build_transfer_so_payload($updated, $items);
-        if (empty($prepared['ok'])) wp_send_json_error(['message' => (string) $prepared['error']]);
-        try {
-            $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
-            $remote = $svc->updateTransferOrder(array_merge($prepared['payload'], [
-                'mdid' => (string) $header['htsoft_mdid'], 'so_phieu' => (string) $header['htsoft_mdcode'],
-            ]), false);
-        } catch (\Throwable $e) { $remote = ['ok' => false, 'error' => $e->getMessage()]; }
-        if (empty($remote['ok'])) wp_send_json_error(['message' => 'Không cập nhật được SO HTsoft: ' . (string) ($remote['error'] ?? '')]);
         $now = current_time('mysql');
         $total_qty = array_sum(array_map(static function ($item) { return (float) $item['quantity']; }, $items));
         $config_map = self::get_stock_config_map($blog_id);
         $wpdb->query('START TRANSACTION');
         try {
-            $ok = $wpdb->update($table_header, [
+            $header_data = [
                 'htsoft_srid_to' => $updated['htsoft_srid_to'], 'htsoft_branch_to_code' => $updated['htsoft_branch_to_code'],
                 'htsoft_branch_to_name' => $updated['htsoft_branch_to_name'], 'htsoft_kh_code' => $updated['htsoft_kh_code'],
                 'htsoft_kh_name' => $updated['htsoft_kh_name'], 'htsoft_reason_code' => $updated['htsoft_reason_code'],
                 'note' => $updated['note'], 'total_items' => count($items), 'total_quantity' => $total_qty,
-                'htsoft_synced_at' => $now, 'updated_at' => $now,
-            ], ['po_id' => $po_id]);
+                'updated_at' => $now,
+            ];
+            if ($has_remote_so) {
+                $header_data['htsoft_synced_at'] = $now;
+            }
+            $ok = $wpdb->update($table_header, $header_data, ['po_id' => $po_id]);
             if ($ok === false || $wpdb->delete($table_item, ['po_id' => $po_id]) === false) throw new \RuntimeException('Không lưu được dữ liệu local.');
             foreach ($items as $item) {
                 if ($wpdb->insert($table_item, ['po_id' => $po_id, 'product_sku' => $item['sku'], 'product_name' => $item['name'],
@@ -871,8 +888,14 @@ class TGS_POS_Ajax_PO_Request
                     'note' => $item['note'], 'lot_no' => $item['lot_no'], 'exp_date' => $item['exp_date'], 'created_at' => $now]) === false) throw new \RuntimeException('Không lưu được dòng hàng local.');
             }
             $wpdb->query('COMMIT');
-        } catch (\Throwable $e) { $wpdb->query('ROLLBACK'); wp_send_json_error(['message' => $e->getMessage()]); }
-        wp_send_json_success(['message' => 'Đã cập nhật phiếu và đồng bộ SO ' . $header['htsoft_mdcode'] . ' trên HTsoft.']);
+        } catch (\Throwable $e) {
+            $wpdb->query('ROLLBACK');
+            error_log(sprintf('[TGS_POS_POA] Lưu phiếu điều chuyển thất bại. po_id=%d, error=%s', $po_id, $e->getMessage()));
+            wp_send_json_error(['message' => 'Cập nhật phiếu thất bại.']);
+        }
+        wp_send_json_success(['message' => $has_remote_so
+            ? ('Đã cập nhật phiếu và đồng bộ SO ' . $header['htsoft_mdcode'] . ' trên HTsoft.')
+            : 'Đã cập nhật phiếu. Phiếu chưa được đẩy lên HTsoft.']);
     }
 
     /* =========================================================================
