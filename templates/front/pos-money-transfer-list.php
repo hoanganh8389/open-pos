@@ -32,6 +32,7 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
         </div>
         <div class="pos-page-topbar-actions" style="display:flex;gap:8px;align-items:center;">
             <span id="ct-sync-note" class="text-sm text-slate-400"></span>
+            <button type="button" id="ct-page-reload" class="pos-btn" style="border:1px solid #cbd5e1;background:#fff;color:#1e293b;">↻ Tải lại trang</button>
             <button type="button" id="ct-resync-btn" class="pos-btn" style="border:1px solid #cbd5e1;background:#fff;color:#1e293b;">↻ Đồng bộ lại từ đầu</button>
             <a href="<?php echo esc_url(home_url('pos-money-transfer-create')); ?>" class="pos-btn pos-btn-primary">+ Tạo phiếu mới</a>
         </div>
@@ -57,11 +58,12 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
                         <th class="py-2 pr-3">Trạng thái</th>
                         <th class="py-2 pr-3">Ngày chuyển</th>
                         <th class="py-2 pr-3">Đẩy HTsoft</th>
+                        <th class="py-2 pr-3 text-right">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody id="ct-list-body">
                     <?php if (empty($rows)) : ?>
-                    <tr id="ct-list-empty"><td colspan="9" class="py-6 text-center text-gray-400">Chưa có phiếu chuyển quỹ.</td></tr>
+                    <tr id="ct-list-empty"><td colspan="10" class="py-6 text-center text-gray-400">Chưa có phiếu chuyển quỹ.</td></tr>
                     <?php else : ?>
                         <?php foreach ($rows as $r) : ?>
                         <tr class="border-b border-slate-100 ct-row hover:bg-slate-50" data-ct="<?php echo esc_attr(wp_json_encode($r)); ?>" style="cursor:pointer;">
@@ -83,6 +85,11 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
                                     <span class="text-emerald-600 text-xs">✓ đã đẩy</span>
                                 <?php else : ?>
                                     <span class="text-slate-300 text-xs">—</span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="py-2 pr-3 text-right">
+                                <?php if (!empty($r['can_edit'])) : ?>
+                                <a href="<?php echo esc_url(add_query_arg('edit_ct_id', (int) $r['ct_id'], home_url('pos-money-transfer-create'))); ?>" class="ct-edit" style="border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font-size:12px;padding:2px 8px;border-radius:6px;">Sửa</a>
                                 <?php endif; ?>
                             </td>
                         </tr>
@@ -111,6 +118,7 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
     const nonce = '<?php echo esc_js($nonce); ?>';
     const ajaxUrl = '<?php echo esc_js(admin_url('admin-ajax.php')); ?>';
     const note = document.getElementById('ct-sync-note');
+    const editUrl = '<?php echo esc_js(home_url('pos-money-transfer-create')); ?>';
     const body = document.getElementById('ct-list-body');
     const countEl = document.getElementById('ct-count');
 
@@ -122,6 +130,10 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
         if (ps === 'pending') return `<button type="button" class="ct-repush" data-id="${r.ct_id}" title="Đẩy phiếu này lên HTsoft (Chờ duyệt)" style="border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font-size:12px;padding:2px 8px;border-radius:6px;">↑ Đẩy HTsoft</button>`;
         if (ps === 'ok') return '<span class="text-emerald-600 text-xs">✓ đã đẩy</span>';
         return '<span class="text-slate-300 text-xs">—</span>';
+    }
+    function editCell(r) {
+        if (!r.can_edit) return '';
+        return `<a href="${editUrl}?edit_ct_id=${encodeURIComponent(r.ct_id)}" class="ct-edit" style="border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font-size:12px;padding:2px 8px;border-radius:6px;">Sửa</a>`;
     }
 
     async function post(action, extra) {
@@ -135,7 +147,7 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
 
     function render(rows) {
         if (!rows || !rows.length) {
-            body.innerHTML = '<tr><td colspan="8" class="py-6 text-center text-gray-400">Chưa có phiếu chuyển quỹ.</td></tr>';
+            body.innerHTML = '<tr><td colspan="10" class="py-6 text-center text-gray-400">Chưa có phiếu chuyển quỹ.</td></tr>';
             countEl.textContent = 'Hiện 0 phiếu.';
             return;
         }
@@ -150,6 +162,7 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
                 <td class="py-2 pr-3"><span class="inline-block rounded-full px-2 py-0.5 text-xs ${esc(r.status_class)}">${esc(r.status_label)}</span></td>
                 <td class="py-2 pr-3 text-slate-500">${esc(r.transfer_date)}</td>
                 <td class="py-2 pr-3">${pushCell(r)}</td>
+                <td class="py-2 pr-3 text-right">${editCell(r)}</td>
             </tr>`).join('');
         countEl.textContent = 'Hiện ' + rows.length + ' phiếu.';
     }
@@ -190,6 +203,10 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
                 btn.disabled = false;
             }
             setTimeout(() => { note.textContent = ''; }, 8000);
+            return;
+        }
+        if (e.target.closest('.ct-edit')) {
+            e.stopPropagation();
             return;
         }
         const row = e.target.closest('.ct-row');
@@ -246,6 +263,9 @@ tgs_pos_layout_header('Chuyển quỹ', 'money_transfer');
         modal.style.display = 'flex';
     }
 
+    document.getElementById('ct-page-reload').addEventListener('click', function () {
+        window.location.reload();
+    });
     document.getElementById('ct-resync-btn').addEventListener('click', resync);
     // Tự đồng bộ khi vào trang (chỉ quét chi nhánh hiện tại)
     <?php if ($my_srid) : ?>resync();<?php endif; ?>
