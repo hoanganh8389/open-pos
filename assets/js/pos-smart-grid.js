@@ -480,7 +480,9 @@
           control.setAttribute("spellcheck", "false");
           control.setAttribute("data-lpignore", "true");
           control.setAttribute("data-1p-ignore", "true");
-          control.name = "sg-filter-" + index;
+          // TÊN NGẪU NHIÊN mỗi lần render: Chrome tự điền theo tên field đã lưu (bỏ qua
+          // autocomplete=off), tên đổi mỗi lần thì không có dữ liệu nào khớp để điền.
+          control.name = "sgf_" + Math.random().toString(36).slice(2) + index;
           control.addEventListener("input", function () { handleFilterChange(state); });
         }
 
@@ -508,7 +510,8 @@
             input.setAttribute("autocomplete", "off");
             input.setAttribute("data-lpignore", "true");
             input.setAttribute("data-1p-ignore", "true");
-            if (!input.name) { input.name = "sg-filter-" + index; }
+            // Tên ngẫu nhiên (đè cả tên cũ) để Chrome không tự điền theo tên đã lưu.
+            input.name = "sgf_" + Math.random().toString(36).slice(2) + index;
           }
           input.addEventListener("input", function () { handleFilterChange(state); });
           input.addEventListener("change", function () { handleFilterChange(state); });

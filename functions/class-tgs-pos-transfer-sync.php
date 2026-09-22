@@ -93,7 +93,11 @@ class TGS_POS_Transfer_Sync
         return trim((string) ($b['srid'] ?? ''));
     }
 
-    /** Cột transfer_ledger.partner_srid đã có chưa (migration có thể chưa áp). Cache/request. */
+    /**
+     * Cột transfer_ledger.partner_srid đã có chưa. TỰ THÊM nếu thiếu (self-heal) — bảng
+     * transfer_ledger là PER-BLOG (không đụng bảng global) nên ALTER an toàn, không chờ
+     * admin_init chạy migration. Guard SHOW COLUMNS → idempotent. Cache/request.
+     */
     private static function has_partner_srid_col()
     {
         global $wpdb;
@@ -101,6 +105,10 @@ class TGS_POS_Transfer_Sync
         if ($has === null) {
             $t = $wpdb->prefix . 'transfer_ledger';
             $has = (bool) $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM `{$t}` LIKE %s", 'partner_srid'));
+            if (!$has) {
+                $wpdb->query("ALTER TABLE `{$t}` ADD COLUMN `partner_srid` VARCHAR(64) DEFAULT NULL AFTER `destination_ledger_meta_id`");
+                $has = (bool) $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM `{$t}` LIKE %s", 'partner_srid'));
+            }
         }
         return $has;
     }
