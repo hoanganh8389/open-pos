@@ -1512,11 +1512,24 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
          * GIỐNG HỆT bản ở pos-layout-tailwind.php (xem trước lúc bán) — hai màn
          * cùng dựng một hoá đơn thì không được ra hai con số.
          */
-        var storedTax = parseFloat(it.tax_amount) || 0;
-        if (storedTax > 0) {
-            return Math.round(lineAfterDiscount(it, qty) + storedTax);
+        // NEO vào THÀNH TIỀN BÁN (làm tròn ở ĐVT bán) — Y HỆT PHP sale_line_total /
+        // build_lines, để xem trước = số sẽ phát hành. Trước đây neo (sau CK + thuế đã
+        // lưu) lệch 1đ khi giá gồm thuế không chia chẵn cho (1+thuế%).
+        var storedTax = Math.max(0, parseFloat(it.tax_amount) || 0);
+        var tax = Math.max(0, parseFloat(taxPct) || 0);
+        if (storedTax <= 0 && tax > 0) {
+            // Đơn cũ chưa lưu tiền thuế → giữ cách cũ (không regression).
+            return Math.round(lineAfterDiscount(it, qty) * (1 + tax / 100));
         }
-        return Math.round(lineAfterDiscount(it, qty) * (1 + (parseFloat(taxPct) || 0) / 100));
+        var price = Math.max(0, parseFloat(it.price) || 0);
+        var ck    = Math.max(0, parseFloat(it.discount_amount) || 0);
+        var rate  = parseFloat(it.unit_ratio) || 1;
+        if (rate <= 0) rate = 1;
+        var consumer = Math.round(price * qty - ck + storedTax);
+        var dgSale   = Math.round(price * rate * (1 + tax / 100));
+        var saleQty  = rate !== 0 ? qty / rate : qty;
+        var ckSale   = Math.max(0, Math.round(dgSale * saleQty - consumer));
+        return Math.max(0, dgSale * saleQty - ckSale);
     }
     function lineDiscountText(it) {
         var dv = parseFloat(it.discount_value) || 0;

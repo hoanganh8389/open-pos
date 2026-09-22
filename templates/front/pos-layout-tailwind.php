@@ -8940,11 +8940,22 @@ if (
              * phần lẻ (450.000 giảm còn 430.000 → xem trước ra 429.999).
              * Dòng cũ chưa lưu tiền thuế thì mới tính lại như trước.
              */
-            var storedTax = parseFloat(it.tax_amount) || 0;
-            if (storedTax > 0) {
-                return Math.round(lineAfterDiscount(it, qty) + storedTax);
+            // NEO vào THÀNH TIỀN BÁN (làm tròn ở ĐVT bán) — Y HỆT PHP sale_line_total /
+            // build_lines, để xem trước = số sẽ phát hành.
+            var storedTax = Math.max(0, parseFloat(it.tax_amount) || 0);
+            var tax = Math.max(0, parseFloat(taxPct) || 0);
+            if (storedTax <= 0 && tax > 0) {
+                return Math.round(lineAfterDiscount(it, qty) * (1 + tax / 100));
             }
-            return Math.round(lineAfterDiscount(it, qty) * (1 + (parseFloat(taxPct) || 0) / 100));
+            var price = Math.max(0, parseFloat(it.price) || 0);
+            var ck    = Math.max(0, parseFloat(it.discount_amount) || 0);
+            var rate  = parseFloat(it.unit_ratio) || 1;
+            if (rate <= 0) rate = 1;
+            var consumer = Math.round(price * qty - ck + storedTax);
+            var dgSale   = Math.round(price * rate * (1 + tax / 100));
+            var saleQty  = rate !== 0 ? qty / rate : qty;
+            var ckSale   = Math.max(0, Math.round(dgSale * saleQty - consumer));
+            return Math.max(0, dgSale * saleQty - ckSale);
         }
 
         function lineDiscountText(it) {
