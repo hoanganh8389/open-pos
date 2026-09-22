@@ -557,8 +557,21 @@ final class TGS_POS_BCTK_Sales_Service
              *   3. Chiết khấu  — SUY RA sau cùng = đơn giá × SL − thành tiền
              * Xem mo-hinh-tien-va-bang-local-ledger-item.md.
              */
-            $tax = round((float) $row['thue']);
-            $total = round((float) $line['tien_hang_sau_ck'] + $tax);
+            // Thành tiền = ĐÚNG số bán hàng chốt (làm tròn ở ĐVT bán) — KHỚP eVAT/HTsoft/
+            // bc-tk. Thuế = Thành tiền − chưa thuế (không lấy tiền thuế lưu độc lập) để không
+            // lệch 1đ khi giá gồm thuế không chia chẵn cho (1+thuế%).
+            $bctk_consumer = round((float) $row['gia'] * $qty - (float) $row['chiet_khau'] + (float) $row['thue']);
+            $bctk_dg_sale  = round((float) $row['gia'] * $ratio * (1 + (float) $row['thue_pct'] / 100));
+            $bctk_sale_qty = $ratio != 0 ? $qty / $ratio : $qty;
+            $bctk_ck_sale  = max(0.0, round($bctk_dg_sale * $bctk_sale_qty - $bctk_consumer));
+            $total = (int) max(0, round($bctk_dg_sale * $bctk_sale_qty - $bctk_ck_sale));
+            if ((float) $row['thue_pct'] > 0) {
+                $truoc_thue = (int) max(0, round((float) $line['tien_hang_sau_ck']));
+                $tax        = max(0, $total - $truoc_thue);
+            } else {
+                $truoc_thue = $total;
+                $tax        = 0;
+            }
             $gross = round((float) $line['tien_hang_truoc_ck'] * (1 + (float) $row['thue_pct'] / 100));
             $unit_price = self::rounded_unit_price($gross, $qty, $total);
             $discount = max(0, $unit_price * $qty - $total);
@@ -574,7 +587,7 @@ final class TGS_POS_BCTK_Sales_Service
                 'tra_lai' => $return, 'qty' => $qty, 'gia' => $unit_price,
                 'gia_dvt' => round($unit_price * $ratio), 'ck' => $discount,
                 'tien' => $total, 'doanh_thu' => $return ? -$total : $total, 'thue' => $tax,
-                'truoc_thue' => $total - $tax, 'gia_von' => '',
+                'truoc_thue' => $truoc_thue, 'gia_von' => '',
                 'nv_ten' => (string) $row['nv_ten'], 'nv_ma' => (string) $row['nv_ma'],
                 'kh_ten' => (string) $row['kh_ten'], 'kh_ma' => (string) $row['kh_ma'], 'kh_dt' => (string) $row['kh_dt'],
                 'ghi_chu' => self::note($row['ghi_chu']), 'dvt' => (string) ($row['dvt_ban'] ?: ($units[$sku] ?? ($group['dvcb'] ?? ($product['unit'] ?? $row['dvcb_local'])))),
