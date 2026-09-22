@@ -472,6 +472,15 @@
           control = document.createElement("input");
           control.type = "search";
           control.placeholder = "Lọc...";
+          // Chặn trình duyệt / trình quản lý mật khẩu tự điền (vd điền username "superadmin"
+          // vào ô lọc cuối → lọc mất hết dòng). Ô lọc không bao giờ là ô đăng nhập.
+          control.setAttribute("autocomplete", "off");
+          control.setAttribute("autocorrect", "off");
+          control.setAttribute("autocapitalize", "off");
+          control.setAttribute("spellcheck", "false");
+          control.setAttribute("data-lpignore", "true");
+          control.setAttribute("data-1p-ignore", "true");
+          control.name = "sg-filter-" + index;
           control.addEventListener("input", function () { handleFilterChange(state); });
         }
 
@@ -494,6 +503,13 @@
         if (!input) return;
         input.classList.add("pos-smart-grid-filter");
         if (input.dataset.smartGridBound !== "1") {
+          // Chống trình duyệt tự điền (username…) vào ô lọc.
+          if (input.tagName === "INPUT") {
+            input.setAttribute("autocomplete", "off");
+            input.setAttribute("data-lpignore", "true");
+            input.setAttribute("data-1p-ignore", "true");
+            if (!input.name) { input.name = "sg-filter-" + index; }
+          }
           input.addEventListener("input", function () { handleFilterChange(state); });
           input.addEventListener("change", function () { handleFilterChange(state); });
           input.dataset.smartGridBound = "1";

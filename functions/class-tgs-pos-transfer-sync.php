@@ -105,6 +105,24 @@ class TGS_POS_Transfer_Sync
         return $has;
     }
 
+    /**
+     * Sau khi cột partner_srid vừa được thêm: XÓA mốc watermark 1 LẦN để lần sync kế tiếp quét
+     * lại toàn cửa sổ POLL_DAYS → materialize re-touch phiếu cũ → backfill_partner_blog điền
+     * partner_srid (hiện tên "Nơi đối ứng" cho phiếu cũ). Guard bằng option để chỉ chạy 1 lần.
+     */
+    private static function maybe_reset_seen_for_srid_backfill()
+    {
+        if (!self::has_partner_srid_col()) {
+            return; // cột chưa có → chờ migration, chưa cần reset
+        }
+        $flag = 'tgs_pos_transfer_srid_reset_v1';
+        if (get_option($flag)) {
+            return;
+        }
+        delete_option(self::OPT_SEEN); // ép quét full cửa sổ ở lần sync này
+        update_option($flag, current_time('mysql'), false);
+    }
+
     /** Chuẩn hóa srid/mã chi nhánh để so khớp: chữ hoa + bỏ số 0 ở đầu ("02001" == "2001"). */
     private static function norm_srid($srid)
     {
@@ -228,6 +246,10 @@ class TGS_POS_Transfer_Sync
             || !method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_transfers_poll')) {
             return ['ok' => false, 'source' => 'local', 'error' => 'Chưa sẵn sàng đọc HTsoft.', 'results' => []];
         }
+
+        // Cột partner_srid vừa được thêm → 1 LẦN xóa mốc watermark để quét lại toàn cửa sổ,
+        // materialize re-touch phiếu cũ → backfill_partner_blog điền partner_srid (hiện tên đối ứng).
+        self::maybe_reset_seen_for_srid_backfill();
 
         // Watermark: chỉ kéo phiếu có UPDATEDDATE > mốc đã xử lý, LÙI lại 1 vùng đệm để tự-lành
         // (idempotent nên quét lại vài phiếu gần đây vô hại). Mốc rỗng (lần đầu) → null = quét full
