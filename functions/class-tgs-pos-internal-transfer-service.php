@@ -198,6 +198,9 @@ class TGS_POS_Internal_Transfer_Service
         $page   = min($page, max(1, $pages));
         $offset = ($page - 1) * $per_page;
 
+        // Cột partner_srid có thể chưa tồn tại (migration chưa áp trên site này) → tránh lỗi SQL.
+        $psrid_sel = self::has_partner_srid_col() ? 't.partner_srid' : "NULL AS partner_srid";
+
         $select = "SELECT
                 l.local_ledger_id,
                 l.local_ledger_code,
@@ -214,7 +217,8 @@ class TGS_POS_Internal_Transfer_Service
                 l.updated_at,
                 t.transfer_ledger_id,
                 t.source_blog_id,
-                t.destination_blog_id
+                t.destination_blog_id,
+                {$psrid_sel}
             {$from_sql}
             ORDER BY COALESCE(l.local_ledger_ticket_date, DATE(l.created_at)) DESC, l.local_ledger_id DESC
             LIMIT %d OFFSET %d";
@@ -360,12 +364,18 @@ class TGS_POS_Internal_Transfer_Service
         }
 
         // --- Tên + vai trò của nơi đối ứng ---
-        $partner_ids = [];
+        $partner_ids  = [];
+        $partner_srids = [];
         foreach ($rows as $row) {
             $is_out = (int) $row['local_ledger_type'] === self::type_export();
             $partner_ids[] = $is_out ? (int) $row['destination_blog_id'] : (int) $row['source_blog_id'];
+            $srid = trim((string) ($row['partner_srid'] ?? ''));
+            if ($srid !== '') { $partner_srids[$srid] = true; }
         }
         $sites = self::get_sites_info(array_unique(array_filter($partner_ids)));
+        // Đối ứng KHÔNG phải shop WordPress (kho tổng/CN khác) → lấy tên từ bảng htsoft_chinhanh
+        // đã đồng bộ, theo SRID. Batch 1 truy vấn cho cả trang.
+        $branch_names = self::branch_names_by_srid(array_keys($partner_srids));
 
         $items = [];
         foreach ($rows as $row) {
@@ -397,7 +407,7 @@ class TGS_POS_Internal_Transfer_Service
                 'direction_label'  => $is_out ? 'Xuất đi' : 'Nhận về',
                 'flow'             => self::flow_label($is_out ? 'out' : 'in', $sites[$partner] ?? null),
                 'partner_blog_id'  => $partner,
-                'partner_name'     => $sites[$partner]['name'] ?? ($partner > 0 ? ('Đơn vị #' . $partner) : 'Chưa xác định'),
+                'partner_name'     => self::partner_display_name($sites, $partner, (string) ($row['partner_srid'] ?? ''), $branch_names),
                 'partner_code'     => $sites[$partner]['code'] ?? '',
                 'partner_role'     => $sites[$partner]['role_label'] ?? '',
                 'ticket_date'      => self::format_date($row['local_ledger_ticket_date'] ?? '', $row['created_at'] ?? ''),
@@ -616,6 +626,82 @@ class TGS_POS_Internal_Transfer_Service
         }
 
         return $codes;
+    }
+
+    /** Cột transfer_ledger.partner_srid đã có chưa (migration có thể chưa áp). Cache/request. */
+    private static function has_partner_srid_col()
+    {
+        global $wpdb;
+        static $has = null;
+        if ($has === null) {
+            $t = $wpdb->prefix . 'transfer_ledger';
+            $has = (bool) $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM `{$t}` LIKE %s", 'partner_srid'));
+        }
+        return $has;
+    }
+
+    /**
+     * Tên chi nhánh theo SRID, lấy từ bảng mirror `htsoft_chinhanh` đã đồng bộ (global,
+     * base_prefix). Dùng cho "Nơi đối ứng" khi đối ứng KHÔNG phải shop WordPress. Batch 1 truy vấn.
+     *
+     * @param string[] $srids
+     * @return array [srid => "TEN — CompanyName"]
+     */
+    private static function branch_names_by_srid(array $srids)
+    {
+        global $wpdb;
+
+        $srids = array_values(array_unique(array_filter(array_map('strval', $srids))));
+        if (empty($srids)) {
+            return [];
+        }
+
+        $table = $wpdb->base_prefix . 'htsoft_chinhanh';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
+            return [];
+        }
+
+        $ph   = implode(',', array_fill(0, count($srids), '%s'));
+        $rows = $wpdb->get_results(
+            $wpdb->prepare("SELECT SRID, TEN, CompanyName FROM {$table} WHERE SRID IN ({$ph})", ...$srids),
+            ARRAY_A
+        ) ?: [];
+
+        $out = [];
+        foreach ($rows as $r) {
+            $ten = trim((string) ($r['TEN'] ?? ''));
+            $com = trim((string) ($r['CompanyName'] ?? ''));
+            $label = $com !== '' && $ten !== '' ? ($ten . ' — ' . $com) : ($com !== '' ? $com : $ten);
+            if ($label !== '') {
+                $out[(string) $r['SRID']] = $label;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Tên "Nơi đối ứng" ưu tiên: (1) shop WordPress (blog) → tên site; (2) SRID → tên chi nhánh
+     * HTsoft đã đồng bộ; (3) 'Chưa xác định'.
+     */
+    private static function partner_display_name(array $sites, $partner, $srid, array $branch_names)
+    {
+        $partner = (int) $partner;
+        $srid    = trim((string) $srid);
+
+        if ($partner > 0 && isset($sites[$partner]['name'])) {
+            $name = (string) $sites[$partner]['name'];
+            if ($name !== '' && strpos($name, 'Đơn vị #') !== 0) {
+                return $name; // tên shop WordPress thật
+            }
+        }
+        if ($srid !== '' && isset($branch_names[$srid])) {
+            return $branch_names[$srid]; // tên chi nhánh HTsoft (kho tổng/CN khác)
+        }
+        if ($partner > 0) {
+            return 'Đơn vị #' . $partner;
+        }
+        return 'Chưa xác định';
     }
 
     /**
@@ -916,6 +1002,8 @@ class TGS_POS_Internal_Transfer_Service
         $child   = $ctx['child'];
         $partner = $ctx['partner_blog_id'];
         $sites   = self::get_sites_info([$partner]);
+        $psrid   = trim((string) ($ctx['transfer']['partner_srid'] ?? ''));
+        $branch_names = self::branch_names_by_srid($psrid !== '' ? [$psrid] : []);
 
         $approver       = (int) ($parent['local_ledger_approver_status'] ?? 0);
         $child_approver = $child !== null ? (int) ($child['local_ledger_approver_status'] ?? 0) : null;
@@ -935,7 +1023,7 @@ class TGS_POS_Internal_Transfer_Service
             'direction_label' => $ctx['direction'] === 'in' ? 'Nhận về' : 'Xuất đi',
             'flow'            => self::flow_label($ctx['direction'], $sites[$partner] ?? null),
             'partner_blog_id' => $partner,
-            'partner_name'    => $sites[$partner]['name'] ?? ($partner > 0 ? ('Đơn vị #' . $partner) : 'Chưa xác định'),
+            'partner_name'    => self::partner_display_name($sites, $partner, $psrid, $branch_names),
             'partner_code'    => $sites[$partner]['code'] ?? '',
             'partner_role'    => $sites[$partner]['role_label'] ?? '',
             'ticket_date'     => self::format_date($parent['local_ledger_ticket_date'] ?? '', $parent['created_at'] ?? ''),

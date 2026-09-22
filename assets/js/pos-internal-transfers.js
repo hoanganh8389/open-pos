@@ -167,6 +167,14 @@
         return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
     }
 
+    /** Ngày ISO cách hôm nay `days` ngày (âm = lùi, dương = tiến). */
+    function isoOffset(days) {
+        var d = new Date();
+        d.setDate(d.getDate() + days);
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+
     function toast(message, tone) {
         var el = $('pit-toast');
         if (!el) return;
@@ -1106,11 +1114,10 @@
     document.addEventListener('DOMContentLoaded', function () {
         bind();
 
-        // Mở màn hình là xem dữ liệu trong ngày hiện tại. Đặt giá trị sau khi
-        // khởi tạo flatpickr để cả input ISO và ô ngày hiển thị luôn đồng bộ.
-        var today = isoToday();
-        writeDate($('pit-f-from'), today);
-        writeDate($('pit-f-to'), today);
+        // Mặc định lọc CỬA SỔ ±3 ngày quanh hôm nay (lùi 3, tiến 3) — để thấy cả phiếu
+        // vừa về lẫn phiếu ngày mai. Đặt sau khi khởi tạo flatpickr để input ISO + ô ngày đồng bộ.
+        writeDate($('pit-f-from'), isoOffset(-3));
+        writeDate($('pit-f-to'), isoOffset(3));
 
         readFilters();
         syncQuickCards();

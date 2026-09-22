@@ -93,6 +93,18 @@ class TGS_POS_Transfer_Sync
         return trim((string) ($b['srid'] ?? ''));
     }
 
+    /** Cột transfer_ledger.partner_srid đã có chưa (migration có thể chưa áp). Cache/request. */
+    private static function has_partner_srid_col()
+    {
+        global $wpdb;
+        static $has = null;
+        if ($has === null) {
+            $t = $wpdb->prefix . 'transfer_ledger';
+            $has = (bool) $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM `{$t}` LIKE %s", 'partner_srid'));
+        }
+        return $has;
+    }
+
     /** Chuẩn hóa srid/mã chi nhánh để so khớp: chữ hoa + bỏ số 0 ở đầu ("02001" == "2001"). */
     private static function norm_srid($srid)
     {
@@ -166,8 +178,18 @@ class TGS_POS_Transfer_Sync
         $T = $wpdb->prefix . 'transfer_ledger';
         $blog_id = get_current_blog_id();
         $now = current_time('mysql');
+        $partner_srid = trim((string) ($direction === 'in' ? ($phieu['SRXUATID'] ?? '') : ($phieu['SRNHAPID'] ?? '')));
+        $has_srid_col = self::has_partner_srid_col(); // cột có thể chưa có (migration chưa áp)
         if ($direction === 'in') {
             $partner = self::blog_for_srid($phieu['SRXUATID'] ?? '');
+            // Vá SRID đối ứng cho phiếu cũ còn trống (để hiện tên qua htsoft_chinhanh).
+            if ($has_srid_col && $partner_srid !== '') {
+                $wpdb->query($wpdb->prepare(
+                    "UPDATE {$T} SET partner_srid=%s, updated_at=%s
+                      WHERE destination_blog_id=%d AND destination_ledger_id=%d
+                        AND (partner_srid IS NULL OR partner_srid='')",
+                    $partner_srid, $now, $blog_id, (int) $ledger_id));
+            }
             if ($partner <= 0) { return; }
             $wpdb->query($wpdb->prepare(
                 "UPDATE {$T} SET source_blog_id=%d, updated_at=%s
@@ -176,6 +198,13 @@ class TGS_POS_Transfer_Sync
                 $partner, $now, $blog_id, (int) $ledger_id));
         } else {
             $partner = self::blog_for_srid($phieu['SRNHAPID'] ?? '');
+            if ($has_srid_col && $partner_srid !== '') {
+                $wpdb->query($wpdb->prepare(
+                    "UPDATE {$T} SET partner_srid=%s, updated_at=%s
+                      WHERE source_blog_id=%d AND source_ledger_id=%d
+                        AND (partner_srid IS NULL OR partner_srid='')",
+                    $partner_srid, $now, $blog_id, (int) $ledger_id));
+            }
             if ($partner <= 0) { return; }
             $wpdb->query($wpdb->prepare(
                 "UPDATE {$T} SET destination_blog_id=%d, updated_at=%s
@@ -515,6 +544,13 @@ class TGS_POS_Transfer_Sync
                 return (string) $info[$blog]['name'];
             }
         }
+        // Đối ứng không phải shop WP → tên chi nhánh HTsoft đã đồng bộ (htsoft_chinhanh).
+        if ($srid !== '' && class_exists('TGS_DM_Site')) {
+            $label = TGS_DM_Site::branch_label($srid);
+            if ($label !== '' && $label !== $srid) {
+                return $label;
+            }
+        }
         return $srid !== '' ? ('Chi nhánh ' . $srid) : 'Chưa xác định';
     }
 
@@ -840,6 +876,14 @@ class TGS_POS_Transfer_Sync
                 'updated_at'       => $now,
                 'is_deleted'       => 0,
             ];
+            // Lưu SRID chi nhánh ĐỐI ỨNG (để hiển thị tên qua bảng htsoft_chinhanh khi đối ứng
+            // KHÔNG phải shop WordPress — kho tổng/CN khác, blog=0). Chỉ ghi khi cột đã tồn tại
+            // (migration có thể chưa áp trên site này) — tránh lỗi SQL làm hỏng cả việc tạo phiếu.
+            if (self::has_partner_srid_col()) {
+                $t['partner_srid'] = trim((string) ($direction === 'in'
+                    ? ($phieu['SRXUATID'] ?? '')
+                    : ($phieu['SRNHAPID'] ?? '')));
+            }
             if ($direction === 'in') {
                 // Đầu XUẤT (nơi đối ứng) = chi nhánh SRXUATID → blog tương ứng (0 nếu ngoài hệ, vd kho tổng).
                 $t['source_blog_id']             = self::blog_for_srid($phieu['SRXUATID'] ?? '');
