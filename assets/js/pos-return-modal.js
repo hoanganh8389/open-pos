@@ -392,7 +392,9 @@ window.TGSReturnModal = (function () {
         return Number(item.unit_price || item.price || 0) * Math.max(1, Number(item.unit_ratio || 1));
     }
     function getReturnLineAmount(item, unitQty) {
-        return getReturnLineUnitPrice(item) * (Number(unitQty) || 0);
+        // Tròn đồng ở mức dòng — tiền hoàn = tiền/ĐVT bán (đã tròn) × SL hoàn, khớp
+        // THÀNH TIỀN lúc bán (không lẻ đồng).
+        return Math.round(getReturnLineUnitPrice(item) * (Number(unitQty) || 0));
     }
     function clampReturnQtyInput(input, item) {
         const max = Math.max(0, Number(item.remaining_unit_qty ?? item.remaining_qty ?? 0));

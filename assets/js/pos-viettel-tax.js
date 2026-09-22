@@ -677,6 +677,46 @@ function initViettelTaxPage() {
       }
     },
 
+    // NHẬP TAY hóa đơn thay thế: kế toán đã lập HĐ thay thế trên portal Viettel → nhập
+    // số mới (có mật khẩu) để gắn vào phiếu; đẩy VAT/data VAT sau đó dùng đúng số mới.
+    async importReplacement(item) {
+      const it = item || (this.ledgerDetail && this.ledgerDetail.item);
+      if (!it) return;
+      const saleLedgerId = Number(it.sale_ledger_id || 0);
+      if (!saleLedgerId) { this.showToast('error', 'Thiếu phiếu.'); return; }
+      const cur = it.invoice_no || '';
+      const entered = window.prompt('Nhập SỐ HÓA ĐƠN THAY THẾ (lấy trên Viettel):' + (cur ? ('\nHĐ hiện tại: ' + cur) : ''));
+      if (entered === null) return;
+      const clean = String(entered || '').trim();
+      if (!clean) { this.showToast('error', 'Chưa nhập số hóa đơn thay thế.'); return; }
+      const pass = window.prompt('Nhập mật khẩu để xác nhận thay thế:');
+      if (pass === null) return;
+      if (!pass) { this.showToast('error', 'Chưa nhập mật khẩu.'); return; }
+      this.statusPanel.isLoading = true;
+      try {
+        const fd = new FormData();
+        fd.append('action', 'tgs_viettel_pos_import_replacement');
+        fd.append('sale_ledger_id', String(saleLedgerId));
+        fd.append('replacement_invoice_no', clean);
+        fd.append('password', pass);
+        fd.append('nonce', this.nonce);
+        fd.append('blog_id', String(this.blogId || ''));
+        const resp = await fetch(this.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
+        const out = await resp.json();
+        if (out && out.success) {
+          this.showToast('success', (out.data && out.data.message) || 'Đã gắn hóa đơn thay thế.');
+          this.closeLedgerDetail();
+          await this.fetchList();
+          return;
+        }
+        throw new Error((out && out.data && out.data.message) || 'Không gắn được hóa đơn thay thế.');
+      } catch (err) {
+        this.showToast('error', err.message || 'Lỗi gắn hóa đơn thay thế.');
+      } finally {
+        this.statusPanel.isLoading = false;
+      }
+    },
+
     async retryInvoice(item) {
       const saleLedgerId = item?.sale_ledger_id;
       if (!saleLedgerId) return;

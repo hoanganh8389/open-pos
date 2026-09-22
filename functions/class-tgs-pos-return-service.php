@@ -481,7 +481,10 @@ class TGS_POS_Return_Service
                 'product_sku'           => (string) ($row->local_product_sku ?? ''),
                 'price'                 => $unit_price,
                 'unit_price'            => $unit_price,
-                'unit_price_by_sale_unit' => $unit_price * $unit_ratio,
+                // Tiền hoàn cho 1 ĐVT bán = LÀM TRÒN ĐỒNG ở mức ĐVT bán (khớp THÀNH TIỀN
+                // lúc bán = dg_sale). Trước đây để lẻ ($unit_price × ratio) nên hoàn ra
+                // 250.001 thay vì 250.000 (giá gồm thuế không chia chẵn cho 1+thuế%).
+                'unit_price_by_sale_unit' => round($unit_price * $unit_ratio),
                 'list_unit_price_by_sale_unit' => $list_price_by_sale_unit,
                 'discount_amount'       => $line_discount,
                 'discount_percent'      => $discount_percent,

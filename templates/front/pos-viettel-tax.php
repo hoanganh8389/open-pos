@@ -1147,6 +1147,12 @@ HTML;
                 <div x-show="!ledgerDetail.isLoading && !ledgerDetail.error"
                     x-html="ledgerDetail.html"></div>
             </div>
+            <!-- Ghi chú: hóa đơn này đã được thay thế bằng số mới (nhập tay từ Viettel). -->
+            <div x-show="ledgerDetail.item && ledgerDetail.item.replaced_from_no" x-cloak
+                class="mx-4 mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                ⚠ Hóa đơn này đã <strong>thay thế</strong> cho hóa đơn
+                <strong x-text="ledgerDetail.item ? ledgerDetail.item.replaced_from_no : ''"></strong>.
+            </div>
             <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-300 bg-slate-50 p-4">
                 <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment' && ledgerDetail.item.invoice_state === 'done' && ledgerDetail.item.invoice_no"
                     x-on:click="previewPdf(ledgerDetail.item)" class="pos-btn pos-btn-secondary text-sky-700">PDF xem nhanh</button>
@@ -1171,6 +1177,12 @@ HTML;
                     <span x-show="statusPanel.emailSendingSaleLedgerId !== Number(ledgerDetail.item ? ledgerDetail.item.sale_ledger_id : 0)">Gửi email</span>
                     <span x-show="statusPanel.emailSendingSaleLedgerId === Number(ledgerDetail.item ? ledgerDetail.item.sale_ledger_id : 0)">Đang gửi...</span>
                 </button>
+                <!-- NHẬP HĐ THAY THẾ: kế toán đã lập hóa đơn thay thế trên portal Viettel → nhập số mới
+                     (có mật khẩu) để gắn vào phiếu, đẩy VAT/data VAT sẽ dùng đúng số mới. -->
+                <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment' && ledgerDetail.item.invoice_state === 'done' && ledgerDetail.item.invoice_no"
+                    x-on:click="importReplacement(ledgerDetail.item)"
+                    title="Kế toán đã lập hóa đơn thay thế trên Viettel — nhập số hóa đơn mới để gắn vào phiếu (đẩy VAT/data VAT dùng số mới)."
+                    class="pos-btn pos-btn-secondary text-indigo-700">Nhập HĐ thay thế</button>
                 <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment'"
                     x-on:click="viewDetail(ledgerDetail.item); closeLedgerDetail()" class="pos-btn pos-btn-secondary text-blue-700">Kiểm tra tính năng</button>
                 <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type === 'return_adjustment'"
