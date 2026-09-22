@@ -47,6 +47,7 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                 'customers' => 'overview',
                                 'return_history' => 'overview',
                                 'internal_transfers' => 'warehouse',
+                                'transfer_log' => 'warehouse',
                                 'transfer_request' => 'warehouse',
                                 'cash_fund' => 'fund',
                                 'money_transfer' => 'fund',
@@ -145,6 +146,7 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                             // sidebar giữ nguyên). Rút gọn cho khớp nhóm "Chuyển kho".
                             $compact_label_overrides = [
                                 'internal_transfers' => 'Chuyển kho',
+                                'transfer_log'       => 'Nhật ký thay đổi',
                                 'transfer_request'   => 'Đề nghị',
                                 // 'adjustment_export' giữ 'Xuất điều chỉnh'
                             ];

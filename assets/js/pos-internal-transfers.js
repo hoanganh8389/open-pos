@@ -259,15 +259,29 @@
             error.textContent = '';
             error.classList.remove('is-shown');
 
+            // Ô mật khẩu (dùng cho hủy phiếu). Khi bật -> resolve trả OBJECT {password[, reason]}.
+            var needsPass = !!opts.passwordLabel;
+            var passField = $('pit-ask-pass-field');
+            var passInput = $('pit-ask-pass');
+            var passError = $('pit-ask-pass-error');
+            if (passField) { passField.style.display = needsPass ? '' : 'none'; }
+            if (needsPass && passInput) {
+                $('pit-ask-pass-label').textContent = opts.passwordLabel || 'Mật khẩu';
+                passInput.value = '';
+                passInput.placeholder = opts.passwordPlaceholder || '';
+            }
+            if (passError) { passError.textContent = ''; passError.classList.remove('is-shown'); }
+
             box.classList.add('is-open');
             setTimeout(function () {
-                (needsReason ? input : okBtn).focus();
+                (needsPass && passInput ? passInput : (needsReason ? input : okBtn)).focus();
             }, 30);
 
             function cleanup() {
                 box.classList.remove('is-open');
                 okBtn.removeEventListener('click', onOk);
                 input.removeEventListener('keydown', onKey);
+                if (passInput) { passInput.removeEventListener('keydown', onPassKey); }
                 document.removeEventListener('keydown', onEsc);
                 closers.forEach(function (el) {
                     el.removeEventListener('click', onCancel);
@@ -282,8 +296,24 @@
                     input.focus();
                     return;
                 }
+                if (needsPass) {
+                    var pass = passInput ? passInput.value : '';
+                    if (!pass) {
+                        passError.textContent = 'Nhập mật khẩu để hủy phiếu.';
+                        passError.classList.add('is-shown');
+                        passInput.focus();
+                        return;
+                    }
+                    cleanup();
+                    resolve({ password: pass, reason: value });
+                    return;
+                }
                 cleanup();
                 resolve(value);
+            }
+
+            function onPassKey(event) {
+                if (event.key === 'Enter') { onOk(); }
             }
 
             function onCancel() {
@@ -308,6 +338,7 @@
             var closers = Array.prototype.slice.call(box.querySelectorAll('[data-pit-ask-close]'));
             okBtn.addEventListener('click', onOk);
             input.addEventListener('keydown', onKey);
+            if (passInput) { passInput.addEventListener('keydown', onPassKey); }
             document.addEventListener('keydown', onEsc);
             closers.forEach(function (el) {
                 el.addEventListener('click', onCancel);
@@ -760,17 +791,23 @@
 
         ask({
             title: 'Hủy phiếu này?',
-            message: (line ? line + '\n\n' : '') + 'Phiếu bị hủy thì hàng không vào/ra tồn kho. Quản lý sẽ đọc lý do bên dưới.',
+            message: (line ? line + '\n\n' : '')
+                + 'Hủy sẽ chuyển CẢ phiếu cha + con sang trạng thái ĐÃ HỦY và đảo tồn kho về đúng '
+                + '(kể cả phiếu đã duyệt). Nhập mật khẩu để xác nhận.',
             confirmLabel: 'Hủy phiếu',
             danger: true,
-            reasonLabel: 'Lý do hủy',
-            reasonPlaceholder: 'Ví dụ: hàng bị móp, giao thiếu 1 thùng…'
-        }).then(function (reason) {
-            if (reason === null) return;
+            passwordLabel: 'Mật khẩu hủy phiếu',
+            passwordPlaceholder: 'Nhập mật khẩu…'
+        }).then(function (answer) {
+            if (answer === null) return;
 
             busy(true);
 
-            return post('tgs_pos_internal_transfer_reject', { ledger_id: ledgerId, reason: reason })
+            return post('tgs_pos_internal_transfer_reject', {
+                ledger_id: ledgerId,
+                password: answer.password,
+                reason: answer.reason || ''
+            })
                 .then(function (data) {
                     toast(data.message || 'Đã hủy phiếu.', 'ok');
                     if (fromModal) closeModal();
@@ -919,6 +956,102 @@
             });
         }
 
+        // ---- Nhật ký thay đổi (JSONL, 10 ngày) ----
+        var logState = { rows: [], filter: 'all' };
+
+        function logMatches(row) {
+            if (logState.filter === 'all') return true;
+            if (logState.filter === 'htsoft') return row.actor === 'htsoft';
+            if (logState.filter === 'shop') return row.actor === 'shop';
+            if (logState.filter === 'alert') return row.tone === 'red' || row.tone === 'amber';
+            return true;
+        }
+
+        function renderLog() {
+            var body = $('pit-log-body');
+            if (!body) return;
+            var rows = logState.rows.filter(logMatches);
+            if (!rows.length) {
+                body.innerHTML = '<div class="pit-log-empty">Chưa có nhật ký nào'
+                    + (logState.filter !== 'all' ? ' ở bộ lọc này' : ' trong 10 ngày gần đây') + '.</div>';
+                return;
+            }
+            body.innerHTML = rows.map(function (r) {
+                var badge = r.actor
+                    ? '<span class="pit-log-badge ' + esc(r.actor) + '">' + esc(r.actor_label) + '</span>'
+                    : '';
+                var dir = r.direction_label
+                    ? '<span class="pit-log-dir">' + esc(r.direction_label) + '</span>' : '';
+                var meta = [];
+                if (r.pckcode) meta.push('Phiếu HTsoft <b>' + esc(r.pckcode) + '</b>');
+                if (r.code) meta.push('Mã BT <b>' + esc(r.code) + '</b>');
+                if (r.partner) meta.push('Nơi đối ứng <b>' + esc(r.partner) + '</b>');
+                return '<div class="pit-log-item tone-' + esc(r.tone || 'gray') + '">'
+                    + '<div class="pit-log-ico">' + esc(r.icon) + '</div>'
+                    + '<div class="pit-log-main">'
+                    + '<p class="pit-log-ttl">' + esc(r.title) + ' ' + badge + '</p>'
+                    + '<div class="pit-log-meta">' + dir + ' ' + meta.join(' · ') + '</div>'
+                    + (r.detail ? '<div class="pit-log-detail">' + esc(r.detail) + '</div>' : '')
+                    + '</div>'
+                    + '<div class="pit-log-when" title="' + esc(r.when_full) + '">' + esc(r.when) + '</div>'
+                    + '</div>';
+            }).join('');
+        }
+
+        function loadLog() {
+            var body = $('pit-log-body');
+            if (body) body.innerHTML = '<div class="pit-log-empty">Đang tải nhật ký…</div>';
+            post('tgs_pos_transfer_log', { limit: 300 })
+                .then(function (data) {
+                    logState.rows = (data && data.rows) || [];
+                    renderLog();
+                })
+                .catch(function (error) {
+                    if (body) body.innerHTML = '<div class="pit-log-empty">Không tải được nhật ký: '
+                        + esc(error && error.message ? error.message : 'lỗi') + '</div>';
+                });
+        }
+
+        function openLogModal() {
+            var box = $('pit-log-modal');
+            if (!box) return;
+            box.classList.add('is-open');
+            loadLog();
+        }
+
+        function closeLogModal() {
+            var box = $('pit-log-modal');
+            if (box) box.classList.remove('is-open');
+        }
+
+        var logBtn = $('pit-log-open');
+        if (logBtn) logBtn.addEventListener('click', openLogModal);
+
+        var logReload = $('pit-log-reload');
+        if (logReload) logReload.addEventListener('click', loadLog);
+
+        document.querySelectorAll('[data-pit-log-close]').forEach(function (el) {
+            el.addEventListener('click', closeLogModal);
+        });
+
+        var logFilters = $('pit-log-filters');
+        if (logFilters) {
+            logFilters.addEventListener('click', function (event) {
+                var chip = event.target.closest('[data-log-filter]');
+                if (!chip) return;
+                logState.filter = chip.dataset.logFilter;
+                logFilters.querySelectorAll('.pit-log-chip').forEach(function (c) {
+                    c.classList.toggle('is-active', c === chip);
+                });
+                renderLog();
+            });
+        }
+
+        // Vào bằng menu "Nhật ký chuyển kho" (link có #nhat-ky) → tự mở modal nhật ký.
+        if ((location.hash || '').replace('#', '') === 'nhat-ky') {
+            openLogModal();
+        }
+
         $('pit-list').addEventListener('click', function (event) {
             var row = event.target.closest('tr[data-id]');
             if (!row) return;
@@ -959,8 +1092,13 @@
         });
 
         document.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape' && $('pit-modal').classList.contains('is-open')) {
+            if (event.key !== 'Escape') return;
+            if ($('pit-modal').classList.contains('is-open')) {
                 closeModal();
+            }
+            var lm = $('pit-log-modal');
+            if (lm && lm.classList.contains('is-open')) {
+                closeLogModal();
             }
         });
     }

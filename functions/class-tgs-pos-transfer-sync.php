@@ -93,9 +93,25 @@ class TGS_POS_Transfer_Sync
         return trim((string) ($b['srid'] ?? ''));
     }
 
+    /** Chuẩn hóa srid/mã chi nhánh để so khớp: chữ hoa + bỏ số 0 ở đầu ("02001" == "2001"). */
+    private static function norm_srid($srid)
+    {
+        $s = strtoupper(trim((string) $srid));
+        // Bỏ 0 đầu nếu là mã toàn số (02001 -> 2001); giữ nguyên nếu có chữ.
+        if ($s !== '' && ctype_digit($s)) {
+            $s = ltrim($s, '0');
+            if ($s === '') { $s = '0'; }
+        }
+        return $s;
+    }
+
     /**
-     * Tìm blog_id của chi nhánh theo srid HTsoft (để điền "Nơi đối ứng"). Đọc 1 network option
-     * `tgs_multisite_hierarchy_data` (sites[blog].htsoft_srid) — nhẹ, không switch_to_blog. 0 nếu không thấy.
+     * Tìm blog_id của chi nhánh theo srid HTsoft (để điền "Nơi đối ứng").
+     *
+     * 1) Ưu tiên network option `tgs_multisite_hierarchy_data` (sites[blog].htsoft_srid).
+     * 2) Fallback bảng `wp_blogs.tgs_site_code` — đúng như user chỉ: mã chi nhánh <-> blog_id.
+     * Cả hai đều khớp theo dạng chuẩn hóa (bỏ 0 đầu) để tránh lệch "02001" vs "2001".
+     * Kết quả cache theo srid chuẩn hóa cho cả request. 0 nếu không thấy.
      */
     private static function blog_for_srid($srid)
     {
@@ -103,19 +119,44 @@ class TGS_POS_Transfer_Sync
         if ($srid === '') {
             return 0;
         }
-        $key = defined('TGS_HIERARCHY_OPTION_KEY') ? TGS_HIERARCHY_OPTION_KEY : 'tgs_multisite_hierarchy_data';
-        $raw = get_site_option($key, '');
-        if (!$raw) {
-            return 0;
-        }
-        $data  = is_array($raw) ? $raw : json_decode((string) $raw, true);
-        $sites = (is_array($data) && !empty($data['sites'])) ? $data['sites'] : [];
-        foreach ($sites as $bid => $info) {
-            if (strcasecmp(trim((string) ($info['htsoft_srid'] ?? '')), $srid) === 0) {
-                return (int) $bid;
+
+        static $map = null; // norm_srid => blog_id
+        if ($map === null) {
+            $map = [];
+
+            // (1) hierarchy option
+            $key = defined('TGS_HIERARCHY_OPTION_KEY') ? TGS_HIERARCHY_OPTION_KEY : 'tgs_multisite_hierarchy_data';
+            $raw = get_site_option($key, '');
+            if ($raw) {
+                $data  = is_array($raw) ? $raw : json_decode((string) $raw, true);
+                $sites = (is_array($data) && !empty($data['sites'])) ? $data['sites'] : [];
+                foreach ($sites as $bid => $info) {
+                    $ns = self::norm_srid($info['htsoft_srid'] ?? '');
+                    if ($ns !== '' && !isset($map[$ns])) {
+                        $map[$ns] = (int) $bid;
+                    }
+                }
+            }
+
+            // (2) wp_blogs.tgs_site_code (không đè cái đã có ở bước 1)
+            global $wpdb;
+            $table = $wpdb->base_prefix . 'blogs';
+            $has_col = $wpdb->get_var("SHOW COLUMNS FROM {$table} LIKE 'tgs_site_code'");
+            if ($has_col) {
+                $rows = $wpdb->get_results(
+                    "SELECT blog_id, tgs_site_code FROM {$table} WHERE tgs_site_code IS NOT NULL AND tgs_site_code <> ''",
+                    ARRAY_A
+                ) ?: [];
+                foreach ($rows as $r) {
+                    $ns = self::norm_srid($r['tgs_site_code'] ?? '');
+                    if ($ns !== '' && !isset($map[$ns])) {
+                        $map[$ns] = (int) $r['blog_id'];
+                    }
+                }
             }
         }
-        return 0;
+
+        return $map[self::norm_srid($srid)] ?? 0;
     }
 
     /** Vá blog "Nơi đối ứng" cho phiếu ĐÃ tạo trước còn để trống (0). */
@@ -195,8 +236,15 @@ class TGS_POS_Transfer_Sync
             $is_dest = strcasecmp(trim((string) ($row['SRNHAPID'] ?? '')), $srid) === 0;
             $is_src  = strcasecmp(trim((string) ($row['SRXUATID'] ?? '')), $srid) === 0;
 
-            if ($is_dest) { $r = self::materialize_side($row, 'in', $dry);  $results[] = $r; $tally($r); }
-            if ($is_src)  { $r = self::materialize_side($row, 'out', $dry); $results[] = $r; $tally($r); }
+            if ($is_dest) { $r = self::materialize_side($row, 'in', $dry);  $results[] = $r; $tally($r); if (!$dry) { self::log_sync_result($row, 'in', $r); } }
+            if ($is_src)  { $r = self::materialize_side($row, 'out', $dry); $results[] = $r; $tally($r); if (!$dry) { self::log_sync_result($row, 'out', $r); } }
+        }
+
+        // ─── GỠ PHIẾU BỊ XÓA/HỦY trên HTsoft (poll không thấy row đã mất) → đảo tồn về đúng.
+        $voided = 0;
+        foreach (self::reconcile_deleted($dry) as $vr) {
+            $results[] = $vr;
+            if (in_array($vr['action'] ?? '', ['voided', 'would_void'], true)) { $voided++; }
         }
 
         // Đẩy mốc = UPDATEDDATE LỚN NHẤT vừa kéo (poll đã lọc sẵn theo srid + sắp xếp UPDATEDDATE tăng).
@@ -219,7 +267,7 @@ class TGS_POS_Transfer_Sync
             'dry'     => (bool) $dry,
             'cutoff'  => $cutoff,
             'results' => $results,
-            'summary' => ['polled' => count($rows), 'created' => $created, 'updated' => $updated, 'exists' => $exists, 'skipped_old' => $skipped],
+            'summary' => ['polled' => count($rows), 'created' => $created, 'updated' => $updated, 'exists' => $exists, 'skipped_old' => $skipped, 'voided' => $voided],
         ];
     }
 
@@ -251,16 +299,30 @@ class TGS_POS_Transfer_Sync
                 // Tự VÁ "Nơi đối ứng" cho phiếu đã tạo trước đây còn bỏ trống blog (0).
                 self::backfill_partner_blog($phieu, $direction, $existing_id);
             }
-            // G3: kế toán còn SỬA được (HTsoft APPROVED=0) + BTsoft còn CHỜ DUYỆT (approver=0)
-            //      → đồng bộ lại dòng hàng (thêm/bớt/sửa SL). Phiếu đã duyệt = khoá, không đụng tồn đã chốt.
-            $htsoft_pending = ((int) ($phieu['APPROVED'] ?? 0) === 0);
-            $bt_pending     = ((int) $existing['approver'] === 0);
-            if ($htsoft_pending && $bt_pending) {
-                $changed = self::reconcile_items($phieu, $existing_id, $direction, $dry);
-                if ($changed > 0) {
-                    return ['pckcode' => $pckcode, 'direction' => $direction,
-                            'action' => $dry ? 'would_update' : 'updated', 'ledger_id' => $existing_id, 'changed' => $changed];
+            // CÂN MỌI TRƯỜNG HỢP: LUÔN đồng bộ lại dòng hàng theo HTsoft (reconcile idempotent,
+            // không lệch thì trả 0). Kể cả BTsoft ĐÃ DUYỆT mà kế toán HTsoft sửa/xóa sau đó →
+            // vẫn điều chỉnh tồn về đúng HTsoft + GHI CHÚ "đã sửa sau duyệt" vào phiếu.
+            $bt_pending    = ((int) $existing['approver'] === 0);
+            $post_approval = !$bt_pending; // BTsoft đã duyệt rồi mới có thay đổi
+            $changed = self::reconcile_items($phieu, $existing_id, $direction, $dry, $post_approval);
+
+            // KHOẢNG HỞ đã đóng: phiếu về BTsoft ở trạng thái CHỜ, rồi kế toán DUYỆT bên
+            // HTsoft SAU đó → poll tự LẬT BTsoft sang ĐÃ DUYỆT (cả cha+con) cho tồn 2 bên
+            // khớp. Chỉ chiều NHẬN (đầu xuất vốn luôn auto-duyệt lúc tạo).
+            $htsoft_approved = ((int) ($phieu['APPROVED'] ?? 0) === 1);
+            if ($direction === 'in' && $bt_pending && $htsoft_approved) {
+                if (!$dry) {
+                    self::approve_from_htsoft($existing_id);
                 }
+                return ['pckcode' => $pckcode, 'direction' => $direction,
+                        'action' => $dry ? 'would_approve' : 'approved_synced',
+                        'ledger_id' => $existing_id, 'changed' => $changed];
+            }
+
+            if ($changed > 0) {
+                return ['pckcode' => $pckcode, 'direction' => $direction,
+                        'action' => $dry ? 'would_update' : 'updated', 'ledger_id' => $existing_id,
+                        'changed' => $changed, 'post_approval' => $post_approval];
             }
             return ['pckcode' => $pckcode, 'direction' => $direction, 'action' => 'exists', 'ledger_id' => $existing_id];
         }
@@ -296,7 +358,7 @@ class TGS_POS_Transfer_Sync
      * So theo SKU: thêm dòng mới, XOÁ (soft) dòng bị bỏ, SỬA SL/giá nếu lệch. Cập nhật JSON + tổng.
      * $dry=true → chỉ ĐẾM số thay đổi, không ghi. Trả về số dòng thay đổi.
      */
-    private static function reconcile_items(array $phieu, $parent_id, $direction, $dry)
+    private static function reconcile_items(array $phieu, $parent_id, $direction, $dry, $post_approval = false)
     {
         global $wpdb;
         $L = $wpdb->prefix . 'local_ledger';
@@ -326,6 +388,11 @@ class TGS_POS_Transfer_Sync
         // Ghi chú phiếu (DIENGIAI) — kế toán sửa ghi chú cũng phải đồng bộ + báo "vừa sửa".
         // So trim 2 vế (khớp granularity), khác → cập nhật phiếu CHA + đếm là 1 thay đổi.
         $desired_note = self::compose_note($phieu, trim((string) ($phieu['PCKCODE'] ?? '')));
+        // Kế toán HTsoft sửa/xóa phiếu SAU KHI shop đã duyệt → gắn cờ cảnh báo (idempotent,
+        // không đổi theo giờ để poll sau không báo "vừa sửa" liên tục).
+        if ($post_approval) {
+            $desired_note = trim($desired_note . ' ⚠ [Kế toán HTsoft đã SỬA phiếu SAU khi shop duyệt — đã đồng bộ lại & điều chỉnh tồn]');
+        }
         $cur_note = (string) $wpdb->get_var($wpdb->prepare(
             "SELECT local_ledger_note FROM {$L} WHERE local_ledger_id=%d", $parent_id));
         if (trim($cur_note) !== trim($desired_note)) {
@@ -382,6 +449,213 @@ class TGS_POS_Transfer_Sync
             $wpdb->update($L, ['local_ledger_item_id' => $ij, 'local_ledger_total_amount' => $total, 'updated_at' => $now], ['local_ledger_id' => $parent_id]);
         }
         return $changed;
+    }
+
+    /**
+     * Tự DUYỆT phiếu NHẬN (cha MNB + con nhập) theo HTsoft — dùng khi kế toán duyệt bên
+     * HTsoft SAU khi phiếu đã về BTsoft ở trạng thái chờ. Chỉ LẬT CỜ trạng thái (giống hệt
+     * lúc materialize mới với $approved=true); tồn POS tính theo Σ dòng đã duyệt nên vào ngay.
+     * Ghi 1 ghi chú "tự duyệt theo HTsoft" (chạy 1 lần vì sau đó không còn ở trạng thái chờ).
+     */
+    private static function approve_from_htsoft($parent_id)
+    {
+        global $wpdb;
+        $L   = $wpdb->prefix . 'local_ledger';
+        $now = current_time('mysql');
+
+        $approver = (int) constant(self::svc() . '::APPROVER_APPROVED');
+        $pstatus  = (int) constant(self::svc() . '::LEDGER_STATUS_PARENT_APPROVED');
+        $cstatus  = (int) constant(self::svc() . '::LEDGER_STATUS_CHILD_APPROVED');
+
+        // Con nhập kho tự động của phiếu này.
+        $child_id = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_id FROM {$L} WHERE local_ledger_parent_id=%d AND local_ledger_type=%d
+               AND (is_deleted=0 OR is_deleted IS NULL) ORDER BY local_ledger_id DESC LIMIT 1",
+            $parent_id, self::type_purchase()));
+
+        // Cha: lật duyệt + gắn ghi chú (nối vào ghi chú sẵn có, không đè).
+        $cur_note = (string) $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_note FROM {$L} WHERE local_ledger_id=%d", $parent_id));
+        $stamp = ' ✓ [Kế toán DUYỆT bên HTsoft — BTsoft tự duyệt theo lúc ' . date('d/m/Y H:i') . ']';
+        $new_note = strpos($cur_note, 'BTsoft tự duyệt theo') === false ? trim($cur_note . $stamp) : $cur_note;
+
+        $wpdb->update($L, [
+            'local_ledger_approver_status' => $approver,
+            'local_ledger_status'          => $pstatus,
+            'local_ledger_note'            => $new_note,
+            'updated_at'                   => $now,
+        ], ['local_ledger_id' => $parent_id]);
+
+        if ($child_id > 0) {
+            $wpdb->update($L, [
+                'local_ledger_approver_status' => $approver,
+                'local_ledger_status'          => $cstatus,
+                'updated_at'                   => $now,
+            ], ['local_ledger_id' => $child_id]);
+        }
+
+        // transfer_ledger (chỉ để wp-admin/plugin cũ đọc) → ACCEPTED.
+        $accepted = (int) constant(self::svc() . '::TRANSFER_ACCEPTED');
+        $wpdb->update($wpdb->prefix . 'transfer_ledger',
+            ['transfer_status' => $accepted, 'accepted_at' => $now, 'updated_at' => $now],
+            ['destination_ledger_id' => $parent_id]);
+    }
+
+    /** Kênh nhật ký JSONL của phần chuyển kho. */
+    const LOG_CHANNEL = 'transfer';
+
+    /** Tên "Nơi đối ứng" thân thiện cho log (theo srid đối ứng của phiếu). */
+    private static function partner_name_for_log(array $phieu, $direction)
+    {
+        $srid = trim((string) ($direction === 'in' ? ($phieu['SRXUATID'] ?? '') : ($phieu['SRNHAPID'] ?? '')));
+        $blog = self::blog_for_srid($srid);
+        if ($blog > 0 && method_exists(self::svc(), 'get_sites_info')) {
+            $info = call_user_func([self::svc(), 'get_sites_info'], [$blog]);
+            if (!empty($info[$blog]['name'])) {
+                return (string) $info[$blog]['name'];
+            }
+        }
+        return $srid !== '' ? ('Chi nhánh ' . $srid) : 'Chưa xác định';
+    }
+
+    /**
+     * Ghi 1 dòng nhật ký JSONL cho kết quả materialize (chỉ khi CÓ thay đổi thật:
+     * kéo mới / kế toán sửa / tự duyệt theo HTsoft). Bỏ qua 'exists', 'no_items', lỗi.
+     */
+    private static function log_sync_result(array $phieu, $direction, $r)
+    {
+        if (!class_exists('TGS_POS_Jsonl_Log') || !is_array($r)) {
+            return;
+        }
+        $action = (string) ($r['action'] ?? '');
+
+        if ($action === 'created') {
+            $event = 'created';
+        } elseif ($action === 'updated') {
+            $event = !empty($r['post_approval']) ? 'edited_after_approve' : 'edited';
+        } elseif ($action === 'approved_synced') {
+            $event = 'approved_synced';
+        } else {
+            return; // exists / no_items / error → không ghi
+        }
+
+        TGS_POS_Jsonl_Log::write(self::LOG_CHANNEL, [
+            'event'     => $event,
+            'actor'     => 'htsoft', // do phía HTsoft tác động, BTsoft đồng bộ theo
+            'pckcode'   => (string) ($phieu['PCKCODE'] ?? ($r['pckcode'] ?? '')),
+            'direction' => $direction, // in|out
+            'partner'   => self::partner_name_for_log($phieu, $direction),
+            'changed'   => (int) ($r['changed'] ?? 0),
+            'ledger_id' => (int) ($r['ledger_id'] ?? 0),
+        ]);
+    }
+
+    /**
+     * PHÁT HIỆN PHIẾU BỊ XÓA/HỦY trên HTsoft. Poll thường chỉ kéo phiếu UPDATEDDATE > mốc, KHÔNG
+     * thấy phiếu ĐÃ BỊ GỠ khỏi HTsoft (row biến mất) → phiếu local (đã tạo/đã duyệt) treo lại gây
+     * lệch tồn. Ở đây liệt kê mã phiếu CÒN tồn tại (2 chiều, cửa sổ POLL_DAYS), đối chiếu với phiếu
+     * chuyển-kho LOCAL (kéo từ HTsoft) còn active: mã local KHÔNG còn trên HTsoft → GỠ MỀM (đảo tồn)
+     * + ghi chú. TUYỆT ĐỐI không gỡ khi query lỗi/tắt đọc (null) — tránh gỡ oan hàng loạt.
+     */
+    private static function reconcile_deleted($dry)
+    {
+        global $wpdb;
+        if (!class_exists('TGS_POS_HTsoft_Invoice_Push')
+            || !method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_transfer_codes')) {
+            return [];
+        }
+        $alive = TGS_POS_HTsoft_Invoice_Push::htsoft_transfer_codes(self::POLL_DAYS);
+        if (!is_array($alive)) {
+            return []; // null = lỗi/tắt đọc → KHÔNG gỡ (an toàn)
+        }
+
+        $L = $wpdb->prefix . 'local_ledger';
+        $cutoff = self::cutoff_date();
+        $since  = ($cutoff !== '') ? $cutoff . ' 00:00:00' : '1900-01-01 00:00:00';
+
+        // Bỏ qua phiếu ĐÃ HỦY (approver=REJECTED) — vì giờ hủy bằng cách ĐỔI TRẠNG THÁI
+        // (không is_deleted) nên phải loại để không hủy lại mỗi vòng poll.
+        $rejected = (int) constant(self::svc() . '::APPROVER_REJECTED');
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT local_ledger_id, local_ledger_code_source
+               FROM {$L}
+              WHERE local_ledger_type IN (%d,%d)
+                AND local_ledger_code_source IS NOT NULL AND local_ledger_code_source <> ''
+                AND (is_deleted = 0 OR is_deleted IS NULL)
+                AND COALESCE(local_ledger_approver_status,0) <> %d
+                AND created_at >= %s",
+            self::type_import(), self::type_export(), $rejected, $since
+        ), ARRAY_A);
+
+        $results = [];
+        foreach ((array) $rows as $r) {
+            $code = trim((string) $r['local_ledger_code_source']);
+            if ($code === '' || isset($alive[$code])) {
+                continue; // còn trên HTsoft → giữ nguyên
+            }
+            // Không còn trên HTsoft trong cửa sổ → phiếu bị xóa/hủy → gỡ theo.
+            $results[] = self::void_deleted_transfer((int) $r['local_ledger_id'], $code, $dry);
+        }
+        return $results;
+    }
+
+    /**
+     * HỦY phiếu chuyển kho (cha + con) đã bị XÓA/HỦY trên HTsoft → ĐỔI TRẠNG THÁI sang HỦY
+     * (approver=REJECTED), KHÔNG xóa mềm, GIỮ item. Tồn = Σ item của phiếu ĐÃ DUYỆT nên khi
+     * cha+con thành HỦY (không còn 'đã duyệt') thì tồn tự đảo về đúng, phiếu vẫn hiển thị "Đã hủy".
+     */
+    private static function void_deleted_transfer($parent_id, $code, $dry)
+    {
+        global $wpdb;
+        $L = $wpdb->prefix . 'local_ledger';
+        if ($dry) {
+            return ['pckcode' => $code, 'action' => 'would_void', 'ledger_id' => (int) $parent_id];
+        }
+        $now  = current_time('mysql');
+        $note = '⚠ Phiếu bị XÓA/HỦY trên HTsoft — BTsoft tự chuyển HỦY (đảo tồn) lúc ' . $now;
+
+        $rejected = (int) constant(self::svc() . '::APPROVER_REJECTED');
+        $rstatus  = (int) constant(self::svc() . '::LEDGER_STATUS_REJECTED');
+
+        // Cha + tất cả con → trạng thái HỦY (giữ item để còn tra cứu; item không tính vào tồn
+        // vì phiếu không còn 'đã duyệt').
+        $children = (array) $wpdb->get_col($wpdb->prepare(
+            "SELECT local_ledger_id FROM {$L} WHERE local_ledger_parent_id=%d AND (is_deleted=0 OR is_deleted IS NULL)",
+            $parent_id));
+        foreach ($children as $cid) {
+            $wpdb->update($L, [
+                'local_ledger_approver_status' => $rejected,
+                'local_ledger_status'          => $rstatus,
+                'local_ledger_note'            => $note,
+                'updated_at'                   => $now,
+            ], ['local_ledger_id' => (int) $cid]);
+        }
+        $wpdb->update($L, [
+            'local_ledger_approver_status' => $rejected,
+            'local_ledger_status'          => $rstatus,
+            'local_ledger_note'            => $note,
+            'updated_at'                   => $now,
+        ], ['local_ledger_id' => (int) $parent_id]);
+
+        // transfer_ledger (wp-admin/plugin cũ đọc) → REJECTED.
+        $trej = (int) constant(self::svc() . '::TRANSFER_REJECTED');
+        $wpdb->update($wpdb->prefix . 'transfer_ledger',
+            ['transfer_status' => $trej, 'updated_at' => $now],
+            ['destination_ledger_id' => (int) $parent_id]);
+        $wpdb->update($wpdb->prefix . 'transfer_ledger',
+            ['transfer_status' => $trej, 'updated_at' => $now],
+            ['source_ledger_id' => (int) $parent_id]);
+
+        if (class_exists('TGS_POS_Jsonl_Log')) {
+            TGS_POS_Jsonl_Log::write(self::LOG_CHANNEL, [
+                'event'     => 'voided',
+                'actor'     => 'htsoft',
+                'pckcode'   => (string) $code,
+                'ledger_id' => (int) $parent_id,
+            ]);
+        }
+
+        return ['pckcode' => $code, 'action' => 'voided', 'ledger_id' => (int) $parent_id];
     }
 
     /**

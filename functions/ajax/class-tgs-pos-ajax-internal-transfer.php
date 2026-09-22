@@ -24,6 +24,98 @@ class TGS_POS_Ajax_Internal_Transfer
         add_action('wp_ajax_tgs_pos_internal_transfer_sync', [__CLASS__, 'sync_from_htsoft']);
         // Poll NỀN toàn POS (mọi trang, kể cả bán hàng): tự đồng bộ (throttle 60s) → báo phiếu mới.
         add_action('wp_ajax_tgs_pos_transfer_check', [__CLASS__, 'transfer_check']);
+        // Nhật ký thay đổi chuyển kho (JSONL) — hiển thị thân thiện, giữ tối đa 10 ngày.
+        add_action('wp_ajax_tgs_pos_transfer_log', [__CLASS__, 'transfer_log']);
+    }
+
+    /**
+     * Trả NHẬT KÝ THAY ĐỔI chuyển kho đã ĐỊNH DẠNG thân thiện (mới nhất trước).
+     * Đọc từ JSONL per-website (không bảng DB), tối đa 10 ngày.
+     */
+    public static function transfer_log()
+    {
+        self::guard();
+
+        if (!class_exists('TGS_POS_Jsonl_Log')) {
+            wp_send_json_success(['rows' => [], 'retention_days' => 10]);
+        }
+
+        $limit   = min(500, max(20, (int) ($_POST['limit'] ?? 300)));
+        $entries = TGS_POS_Jsonl_Log::read('transfer', $limit);
+
+        $rows = [];
+        foreach ($entries as $e) {
+            $rows[] = self::describe_log($e);
+        }
+
+        wp_send_json_success([
+            'rows'           => $rows,
+            'count'          => count($rows),
+            'retention_days' => defined('TGS_POS_Jsonl_Log::RETENTION_DAYS') ? TGS_POS_Jsonl_Log::RETENTION_DAYS : 10,
+        ]);
+    }
+
+    /** Biến 1 bản ghi JSONL thô thành dòng hiển thị thân thiện cho người xem. */
+    private static function describe_log(array $e)
+    {
+        $event = (string) ($e['event'] ?? '');
+        $dir   = (string) ($e['direction'] ?? '');
+        $dir_label = $dir === 'in' ? 'Nhận về' : ($dir === 'out' ? 'Xuất đi' : '');
+
+        // icon + màu (tone) + tiêu đề theo loại sự kiện.
+        $map = [
+            'created'              => ['📥', 'blue',  'Kéo về phiếu chuyển kho mới từ HTsoft'],
+            'edited'              => ['✏️', 'amber', 'Kế toán HTsoft sửa phiếu (lúc chờ duyệt) — đã đồng bộ'],
+            'edited_after_approve' => ['⚠️', 'red',   'Kế toán HTsoft SỬA phiếu SAU khi shop đã duyệt — đã đồng bộ & điều chỉnh tồn'],
+            'approved_synced'      => ['✅', 'green', 'Kế toán DUYỆT bên HTsoft — BTsoft tự duyệt theo (cả phiếu cha + con)'],
+            'voided'               => ['🗑️', 'red',   'Phiếu bị XÓA/HỦY trên HTsoft — BTsoft tự chuyển HỦY (cả cha + con, đảo tồn)'],
+            'shop_approved'        => ['✅', 'green', 'Shop duyệt phiếu trên BTsoft (đẩy duyệt lên HTsoft)'],
+            'shop_rejected'        => ['⛔', 'red',   'Shop hủy phiếu trên BTsoft (cả cha + con)'],
+        ];
+        $m = $map[$event] ?? ['•', 'gray', $event !== '' ? $event : 'Thay đổi'];
+
+        // Thời gian: tương đối (vd "5 phút trước") + tuyệt đối.
+        $u = (int) ($e['u'] ?? 0);
+        $now = (int) current_time('timestamp');
+        if ($u > 0 && $u <= $now) {
+            $rel = human_time_diff($u, $now) . ' trước';
+        } else {
+            $rel = (string) ($e['at'] ?? '');
+        }
+
+        // Chi tiết phụ (ghi chú/lý do/số dòng thay đổi + người thao tác).
+        $detail = [];
+        if (!empty($e['changed'])) {
+            $detail[] = (int) $e['changed'] . ' thay đổi dòng/ghi chú';
+        }
+        if (!empty($e['was_approved'])) {
+            $detail[] = 'Hủy phiếu ĐÃ DUYỆT — đã đảo tồn kho';
+        }
+        if (!empty($e['reason'])) {
+            $detail[] = 'Lý do: ' . (string) $e['reason'];
+        }
+        if (!empty($e['note'])) {
+            $detail[] = 'Ghi chú: ' . (string) $e['note'];
+        }
+        if (!empty($e['by'])) {
+            $detail[] = 'Người thao tác: ' . (string) $e['by'];
+        }
+
+        return [
+            'icon'        => $m[0],
+            'tone'        => $m[1],
+            'title'       => $m[2],
+            'actor'       => (string) ($e['actor'] ?? ''),
+            'actor_label' => (($e['actor'] ?? '') === 'shop') ? 'Shop (BTsoft)' : 'HTsoft',
+            'pckcode'     => (string) ($e['pckcode'] ?? ''),
+            'code'        => (string) ($e['code'] ?? ''),
+            'partner'     => (string) ($e['partner'] ?? ''),
+            'direction'   => $dir,
+            'direction_label' => $dir_label,
+            'when'        => $rel,
+            'when_full'   => (string) ($e['at'] ?? ''),
+            'detail'      => implode(' · ', $detail),
+        ];
     }
 
     /**
@@ -111,9 +203,21 @@ class TGS_POS_Ajax_Internal_Transfer
     {
         self::guard();
 
+        // Cổng MẬT KHẨU: hủy phiếu (kể cả đang chờ duyệt HAY đã duyệt) phải nhập đúng
+        // mật khẩu Thuy!@# — tránh lỡ tay đảo tồn kho.
+        $password = (string) wp_unslash($_POST['password'] ?? '');
+        if ($password !== 'Thuy!@#') {
+            wp_send_json_error(['message' => 'Sai mật khẩu hủy phiếu. Nhập đúng mật khẩu để hủy.'], 403);
+        }
+
+        $reason = sanitize_textarea_field(wp_unslash($_POST['reason'] ?? ''));
+        if ($reason === '') {
+            $reason = 'Hủy phiếu (xác nhận bằng mật khẩu)';
+        }
+
         $result = TGS_POS_Internal_Transfer_Service::reject(
             (int) ($_POST['ledger_id'] ?? 0),
-            sanitize_textarea_field(wp_unslash($_POST['reason'] ?? ''))
+            $reason
         );
         self::reply($result);
     }

@@ -1207,6 +1207,30 @@ class TGS_POS_HTsoft_Invoice_Push
     }
 
     /**
+     * MÃ (PCKCODE) các phiếu chuyển kho CÒN tồn tại của shop (2 chiều) trong $days ngày —
+     * để phát hiện phiếu ĐÃ BỊ XÓA/HỦY trên HTsoft. NULL khi thiếu connector/CN/lỗi (caller
+     * KHÔNG được gỡ phiếu local khi null → tránh gỡ oan do rớt kết nối).
+     */
+    public static function htsoft_transfer_codes(int $days = 7): ?array
+    {
+        if (!self::ready()) {
+            return null;
+        }
+        $branch = self::branch_context();
+        $srid = trim((string) ($branch['srid'] ?? ''));
+        if ($srid === '') {
+            return null;
+        }
+        try {
+            $client = new TGS_HTsoft_Client(TGS_HTsoft_Config::db());
+            return $client->transferCodesForShop($srid, max(1, (int) $days));
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] htsoft_transfer_codes loi: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
      * DUYỆT 1 phiếu chuyển kho NHẬP về shop mình → GHI vào HTsoft (cộng tồn). Gate BẬT ĐẨY
      * (ghi HTsoft) + phải là phiếu SRNHAPID = CN của shop. NULL khi tắt đẩy/thiếu connector/CN.
      */

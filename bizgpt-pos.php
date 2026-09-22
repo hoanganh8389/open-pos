@@ -57,6 +57,10 @@ if (file_exists($manual_promotion_fallback)) {
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-data-migration.php';
 TGS_POS_Data_Migration::init();
 
+// Nhật ký JSONL dùng chung (per-website, tự dọn 10 ngày) — nạp sớm để mọi module
+// gọi được. Không cần bảng DB. Xem functions/class-tgs-pos-jsonl-log.php.
+require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-jsonl-log.php';
+
 /*
  * Phiếu luân chuyển nội bộ (xuất 12 / nhận 13). Đọc và duyệt thẳng trên bảng
  * dữ liệu nên nạp ở đây, không đợi tgs_shop_management hay

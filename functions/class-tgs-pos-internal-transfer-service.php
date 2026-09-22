@@ -414,7 +414,8 @@ class TGS_POS_Internal_Transfer_Service
                 'state_tone'       => $state['tone'],
                 'state_hint'       => $state['hint'],
                 'can_approve'      => in_array($state['key'], ['pending', 'half'], true),
-                'can_reject'       => $state['key'] === 'pending',
+                // Hủy phiếu (cổng mật khẩu) LUÔN dùng được, trừ khi đã hủy sẵn — kể cả đã duyệt.
+                'can_reject'       => $state['key'] !== 'rejected',
                 'can_edit_note'    => $state['key'] !== 'rejected',
                 'action_label'     => self::action_label($is_out ? 'out' : 'in', $state['key']),
             ];
@@ -951,7 +952,8 @@ class TGS_POS_Internal_Transfer_Service
             'state_tone'      => $state['tone'],
             'state_hint'      => $state['hint'],
             'can_approve'     => in_array($state['key'], ['pending', 'half'], true),
-            'can_reject'      => $state['key'] === 'pending',
+            // Hủy phiếu (cổng mật khẩu) LUÔN dùng được, trừ khi đã hủy sẵn — kể cả đã duyệt.
+            'can_reject'      => $state['key'] !== 'rejected',
             'can_edit_note'   => $state['key'] !== 'rejected',
             'action_label'    => self::action_label($ctx['direction'], $state['key']),
         ];
@@ -1150,6 +1152,7 @@ class TGS_POS_Internal_Transfer_Service
         self::log($ctx, 'approve', $note, [
             'child_ledger_id' => $child ? (int) $child['local_ledger_id'] : 0,
         ]);
+        self::jsonl_log($ctx, 'shop_approved', $note !== '' ? ['note' => $note] : []);
 
         return [
             'message'  => $message,
@@ -1183,12 +1186,9 @@ class TGS_POS_Internal_Transfer_Service
         if ($approver === self::APPROVER_REJECTED) {
             return new WP_Error('tgs_pos_it_rejected', 'Phiếu này đã bị hủy trước đó.');
         }
-        if ($approver === self::APPROVER_APPROVED) {
-            return new WP_Error(
-                'tgs_pos_it_approved',
-                'Phiếu đã duyệt rồi thì không hủy ở POS được — hàng đã vào/ra tồn kho. Báo quản lý xử lý bằng phiếu điều chỉnh.'
-            );
-        }
+        // CHO PHÉP hủy cả phiếu ĐÃ DUYỆT (yêu cầu nghiệp vụ + đã có cổng mật khẩu ở AJAX).
+        // Tồn = Σ item của phiếu ĐÃ DUYỆT; khi cha+con thành HỦY thì item không còn tính → tồn tự đảo.
+        $was_approved = ($approver === self::APPROVER_APPROVED);
 
         $items   = self::load_items_for_write($ctx);
         $user_id = get_current_user_id();
@@ -1250,11 +1250,20 @@ class TGS_POS_Internal_Transfer_Service
 
         self::sync_transfer_status_to_partner($ctx, self::TRANSFER_REJECTED, 0, $now);
         self::log($ctx, 'reject', $reason, []);
+        self::jsonl_log($ctx, 'shop_rejected', array_filter([
+            'reason'        => $reason,
+            'was_approved'  => $was_approved ? 1 : 0,
+        ]));
+
+        $msg = $ctx['direction'] === 'in'
+            ? 'Đã hủy phiếu nhận (cả phiếu cha + con).'
+            : 'Đã hủy phiếu xuất (cả phiếu cha + con).';
+        if ($was_approved) {
+            $msg .= ' Phiếu đã duyệt trước đó — tồn kho đã được đảo về đúng.';
+        }
 
         return [
-            'message' => $ctx['direction'] === 'in'
-                ? 'Đã hủy phiếu nhận. Hàng sẽ chờ trả về nơi xuất.'
-                : 'Đã hủy phiếu xuất. Hàng nằm lại tồn kho của shop.',
+            'message'  => $msg,
             'warnings' => [],
         ];
     }
@@ -1844,5 +1853,31 @@ class TGS_POS_Internal_Transfer_Service
         } catch (Exception $e) {
             // bỏ qua
         }
+    }
+
+    /**
+     * Ghi nhật ký JSONL (kênh 'transfer') cho HÀNH ĐỘNG CỦA SHOP — để màn "Nhật ký thay đổi"
+     * hiển thị đủ cả 2 phía (HTsoft đồng bộ + shop duyệt/hủy). Không tạo bảng DB.
+     */
+    private static function jsonl_log(array $ctx, $event, array $extra = [])
+    {
+        if (!class_exists('TGS_POS_Jsonl_Log')) {
+            return;
+        }
+        $partner = '';
+        $pblog = (int) ($ctx['partner_blog_id'] ?? 0);
+        if ($pblog > 0) {
+            $info = self::get_sites_info([$pblog]);
+            $partner = (string) ($info[$pblog]['name'] ?? '');
+        }
+        TGS_POS_Jsonl_Log::write('transfer', array_merge([
+            'event'     => $event,
+            'actor'     => 'shop', // do nhân viên shop thao tác trên BTsoft
+            'pckcode'   => (string) ($ctx['parent']['local_ledger_code_source'] ?? ''),
+            'code'      => (string) ($ctx['parent']['local_ledger_code'] ?? ''),
+            'direction' => (string) ($ctx['direction'] ?? ''),
+            'partner'   => $partner !== '' ? $partner : 'Chưa xác định',
+            'by'        => (string) (wp_get_current_user()->display_name ?? ''),
+        ], $extra));
     }
 }

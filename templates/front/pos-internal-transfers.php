@@ -104,6 +104,7 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
         <div class="pos-report-sidebar-actions">
             <button type="button" id="pit-sync" class="pos-btn pos-btn-primary">Đồng bộ HTsoft</button>
             <button type="button" id="pit-refresh" class="pos-btn pos-btn-secondary">Làm mới</button>
+            <button type="button" id="pit-log-open" class="pos-btn pos-btn-secondary" title="Xem nhật ký đồng bộ &amp; thay đổi (10 ngày gần nhất)">📓 Nhật ký thay đổi</button>
         </div>
     </aside>
 
@@ -196,6 +197,12 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
                 <textarea id="pit-ask-input" class="pos-control" rows="3"></textarea>
                 <span class="pit-ask-error" id="pit-ask-error"></span>
             </div>
+
+            <div class="pit-ask-field" id="pit-ask-pass-field" style="display:none">
+                <label for="pit-ask-pass" id="pit-ask-pass-label">Mật khẩu</label>
+                <input type="password" id="pit-ask-pass" class="pos-control" autocomplete="off" inputmode="text">
+                <span class="pit-ask-error" id="pit-ask-pass-error"></span>
+            </div>
         </div>
         <div class="pit-modal-foot">
             <button type="button" class="pos-btn pos-btn-secondary" data-pit-ask-close="1" data-pos-ui-keep="1">Quay lại</button>
@@ -221,6 +228,35 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
     </div>
 </div>
 
+<!--
+  NHẬT KÝ THAY ĐỔI (JSONL, 10 ngày). Hiển thị thân thiện: ai (HTsoft/Shop) đã kéo/sửa/
+  duyệt/gỡ phiếu nào, lúc nào. Giúp nhiều người tra cứu nguyên nhân lệch tồn.
+-->
+<div class="pit-modal pit-log-modal" id="pit-log-modal" role="dialog" aria-modal="true" aria-labelledby="pit-log-title">
+    <div class="pit-modal-backdrop" data-pit-log-close="1"></div>
+    <div class="pit-modal-panel pit-log-panel">
+        <div class="pit-modal-head">
+            <div>
+                <h2 class="pit-modal-title" id="pit-log-title">📓 Nhật ký thay đổi chuyển kho</h2>
+                <p class="pit-subtitle">Ghi lại việc đồng bộ &amp; can thiệp từ HTsoft và thao tác của shop. Tự lưu tối đa <b>10 ngày</b> gần nhất.</p>
+            </div>
+            <button type="button" class="pit-close" data-pit-log-close="1" aria-label="Đóng" data-pos-ui-keep="1">&times;</button>
+        </div>
+        <div class="pit-log-toolbar">
+            <div class="pit-log-filters" id="pit-log-filters">
+                <button type="button" class="pit-log-chip is-active" data-log-filter="all">Tất cả</button>
+                <button type="button" class="pit-log-chip" data-log-filter="htsoft">Từ HTsoft</button>
+                <button type="button" class="pit-log-chip" data-log-filter="shop">Từ Shop</button>
+                <button type="button" class="pit-log-chip" data-log-filter="alert">Cần chú ý</button>
+            </div>
+            <button type="button" class="pos-btn pos-btn-secondary" id="pit-log-reload" data-pos-ui-keep="1">↻ Tải lại</button>
+        </div>
+        <div class="pit-modal-body pit-log-body" id="pit-log-body">
+            <div class="pit-log-empty">Đang tải nhật ký…</div>
+        </div>
+    </div>
+</div>
+
 <style>
     .pit-sync-panel { max-width: 460px; text-align: center; padding: 28px 26px 22px; }
     .pit-sync-icon { font-size: 46px; line-height: 1; margin-bottom: 8px; }
@@ -228,6 +264,37 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
     .pit-sync-note { font-size: 13px; color: #555; margin: 0 0 18px; }
     .pit-sync-foot { justify-content: center; }
     .pit-sync-foot .pos-btn { min-width: 140px; }
+
+    /* --- Nhật ký thay đổi --- */
+    .pit-log-panel { max-width: 1080px; width: 96vw; display: flex; flex-direction: column; max-height: 90vh; }
+    .pit-log-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 10px 18px; border-bottom: 1px solid #eee; flex-wrap: wrap; }
+    .pit-log-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pit-log-chip { border: 1px solid #d6dae0; background: #fff; color: #444; border-radius: 999px;
+        padding: 5px 13px; font-size: 13px; cursor: pointer; transition: all .12s; }
+    .pit-log-chip:hover { border-color: #9aa4b0; }
+    .pit-log-chip.is-active { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .pit-log-body { overflow-y: auto; padding: 8px 14px 16px; }
+    .pit-log-empty { text-align: center; color: #888; padding: 34px 12px; font-size: 14px; }
+    .pit-log-item { display: flex; gap: 12px; padding: 12px 8px; border-bottom: 1px solid #f0f1f3; }
+    .pit-log-item:last-child { border-bottom: 0; }
+    .pit-log-ico { font-size: 22px; line-height: 1.2; flex: 0 0 26px; text-align: center; }
+    .pit-log-main { flex: 1 1 auto; min-width: 0; }
+    .pit-log-ttl { font-size: 14px; font-weight: 600; color: #1f2937; margin: 0 0 3px; }
+    .pit-log-meta { font-size: 12.5px; color: #555; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+    .pit-log-meta b { color: #111; font-weight: 600; }
+    .pit-log-detail { font-size: 12.5px; color: #6b7280; margin-top: 3px; }
+    .pit-log-when { flex: 0 0 auto; font-size: 12px; color: #94a3b8; white-space: nowrap; text-align: right; }
+    .pit-log-badge { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 6px;
+        padding: 1px 7px; margin-left: 6px; }
+    .pit-log-badge.htsoft { background: #fef3c7; color: #92400e; }
+    .pit-log-badge.shop { background: #dbeafe; color: #1e40af; }
+    .pit-log-item.tone-red   { background: #fef2f2; border-radius: 8px; }
+    .pit-log-item.tone-green .pit-log-ttl { color: #166534; }
+    .pit-log-item.tone-red   .pit-log-ttl { color: #b91c1c; }
+    .pit-log-item.tone-amber .pit-log-ttl { color: #92400e; }
+    .pit-log-dir { display: inline-block; font-size: 11px; border: 1px solid #cbd5e1; border-radius: 6px;
+        padding: 0 6px; color: #475569; }
 </style>
 
 <div class="pit-toast" id="pit-toast" role="status" aria-live="polite"></div>
