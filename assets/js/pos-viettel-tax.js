@@ -1817,6 +1817,63 @@ function initViettelTaxPage() {
       }
     },
 
+    /*
+     * GỬI EMAIL TỚI NHIỀU ĐỊA CHỈ qua PORTAL Viettel.
+     *
+     * Khác sendEmail() (API đối tác — chỉ gửi tới email trên hóa đơn): dùng portal
+     * web Viettel nên gửi tới BẤT KỲ email nào, đúng định dạng hóa đơn chính thức.
+     * Nhập nhiều email phân cách bằng ; , hoặc xuống dòng.
+     */
+    async sendEmailMulti(item) {
+      const saleLedgerId = Number(item?.sale_ledger_id || 0);
+      if (!saleLedgerId) return;
+
+      const defaultEmail = String(item?.customer_email || item?.email || '').trim();
+      const raw = prompt('Gửi hóa đơn tới (các) email nào? Nhiều email cách nhau bằng dấu ; hoặc phẩy.', defaultEmail);
+      if (raw === null) return;
+      const emails = String(raw || '').split(/[;,\s]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+      if (!emails.length) { this.showToast('error', 'Chưa nhập email nào.'); return; }
+      if (!confirm('Gửi email hóa đơn "' + (item.local_ledger_code || 'đơn hàng này') + '" (qua portal Viettel) tới:\n' + emails.join('\n') + '\n?')) return;
+
+      this.statusPanel.emailSendingSaleLedgerId = saleLedgerId;
+      this.statusPanel.actionResult = {
+        saleLedgerId, type: 'success', title: 'Đang gửi email hóa đơn', message: 'Đang gửi (portal Viettel) tới ' + emails.length + ' địa chỉ...',
+      };
+
+      try {
+        const fd = new FormData();
+        fd.append('action', 'tgs_viettel_pos_send_invoice_email_portal');
+        fd.append('sale_ledger_id', String(saleLedgerId));
+        fd.append('to_emails', emails.join(';'));
+        fd.append('nonce', this.nonce);
+        fd.append('blog_id', String(this.blogId || ''));
+
+        const resp = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
+        const rawText = await resp.text();
+        let result;
+        try { result = JSON.parse(rawText); } catch (e) {
+          throw new Error('Phản hồi không hợp lệ từ server: ' + rawText.slice(0, 120));
+        }
+        if (!result?.success) throw new Error(result?.data?.message || 'Gửi email hóa đơn thất bại.');
+
+        const d = result?.data || {};
+        const lines = [
+          d.message || 'Đã gửi email hóa đơn thành công.',
+          d.to_email ? 'Email nhận: ' + d.to_email : '',
+          d.invoice_no ? 'InvoiceNo: ' + d.invoice_no : '',
+        ].filter(Boolean);
+
+        this.statusPanel.emailSendingSaleLedgerId = 0;
+        this.statusPanel.actionResult = { saleLedgerId, type: 'success', title: 'Gửi email hóa đơn thành công', message: lines.join('\n') };
+        this.showToast('success', d.message || 'Đã gửi email hóa đơn thành công.');
+        await this.fetchList();
+      } catch (err) {
+        this.statusPanel.emailSendingSaleLedgerId = 0;
+        this.statusPanel.actionResult = { saleLedgerId, type: 'error', title: 'Gửi email hóa đơn thất bại', message: err.message || 'Không thể gửi email.' };
+        this.showToast('error', err.message || 'Không thể gửi email hóa đơn.');
+      }
+    },
+
     // ── PDF Preview ────────────────────────────────────────────────────────
     async previewPdf(item) {
       const saleLedgerId = Number(item?.sale_ledger_id || 0);

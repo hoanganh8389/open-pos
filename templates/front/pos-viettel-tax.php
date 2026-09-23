@@ -1177,6 +1177,14 @@ HTML;
                     <span x-show="statusPanel.emailSendingSaleLedgerId !== Number(ledgerDetail.item ? ledgerDetail.item.sale_ledger_id : 0)">Gửi email</span>
                     <span x-show="statusPanel.emailSendingSaleLedgerId === Number(ledgerDetail.item ? ledgerDetail.item.sale_ledger_id : 0)">Đang gửi...</span>
                 </button>
+                <!-- GỬI EMAIL NHIỀU ĐỊA CHỈ (portal Viettel): gửi hóa đơn tới BẤT KỲ email nào, dùng chính hệ thống
+                     Viettel nên đúng định dạng hóa đơn chính thức. Nhập nhiều email phân cách ; hoặc xuống dòng.
+                     Cần bật + cấu hình tài khoản portal ở "Cài đặt gửi mail" → mục 3. -->
+                <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment' && ledgerDetail.item.invoice_state === 'done' && ledgerDetail.item.invoice_no"
+                    x-on:click="sendEmailMulti(ledgerDetail.item)"
+                    :disabled="statusPanel.emailSendingSaleLedgerId === Number(ledgerDetail.item ? ledgerDetail.item.sale_ledger_id : 0)"
+                    title="Gửi hóa đơn tới NHIỀU email bất kỳ qua portal Viettel (đúng định dạng hóa đơn chính thức)."
+                    class="pos-btn pos-btn-secondary text-emerald-700">Gửi email (nhiều địa chỉ)</button>
                 <!-- NHẬP HĐ THAY THẾ: kế toán đã lập hóa đơn thay thế trên portal Viettel → nhập số mới
                      (có mật khẩu) để gắn vào phiếu, đẩy VAT/data VAT sẽ dùng đúng số mới. -->
                 <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment' && ledgerDetail.item.invoice_state === 'done' && ledgerDetail.item.invoice_no"
