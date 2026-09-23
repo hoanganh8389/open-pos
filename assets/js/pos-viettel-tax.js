@@ -20,6 +20,16 @@ function initViettelTaxPage() {
       actionResult: null,
     },
 
+    // Modal "Gửi email (nhiều địa chỉ)" — gửi hóa đơn qua portal Viettel tới nhiều địa chỉ.
+    emailModal: {
+      open: false,
+      saleLedgerId: 0,
+      code: '',
+      emails: [''],
+      sending: false,
+      error: '',
+    },
+
     filterDraft: {
       ageFilter: 'all',
       documentFilter: 'all',
@@ -1818,27 +1828,53 @@ function initViettelTaxPage() {
     },
 
     /*
-     * GỬI EMAIL TỚI NHIỀU ĐỊA CHỈ qua PORTAL Viettel.
-     *
-     * Khác sendEmail() (API đối tác — chỉ gửi tới email trên hóa đơn): dùng portal
-     * web Viettel nên gửi tới BẤT KỲ email nào, đúng định dạng hóa đơn chính thức.
-     * Nhập nhiều email phân cách bằng ; , hoặc xuống dòng.
+     * MODAL "Gửi email (nhiều địa chỉ)" — gửi hóa đơn qua PORTAL Viettel tới nhiều
+     * địa chỉ (đúng định dạng hóa đơn chính thức). Modal có thêm/xóa dòng email.
      */
-    async sendEmailMulti(item) {
+    openEmailModal(item) {
       const saleLedgerId = Number(item?.sale_ledger_id || 0);
+      if (!saleLedgerId) { this.showToast('error', 'Thiếu phiếu.'); return; }
+      const defaultEmail = String(item?.customer_email || item?.email || '').trim();
+      this.emailModal = {
+        open: true,
+        saleLedgerId: saleLedgerId,
+        code: String(item?.local_ledger_code || item?.invoice_no || ''),
+        emails: [defaultEmail || ''],
+        sending: false,
+        error: '',
+      };
+    },
+
+    closeEmailModal() {
+      if (this.emailModal.sending) return;
+      this.emailModal.open = false;
+    },
+
+    addEmailRow() {
+      this.emailModal.emails.push('');
+    },
+
+    removeEmailRow(index) {
+      this.emailModal.emails.splice(index, 1);
+      if (!this.emailModal.emails.length) this.emailModal.emails.push('');
+    },
+
+    async submitEmailModal() {
+      const m = this.emailModal;
+      const saleLedgerId = Number(m.saleLedgerId || 0);
       if (!saleLedgerId) return;
 
-      const defaultEmail = String(item?.customer_email || item?.email || '').trim();
-      const raw = prompt('Gửi hóa đơn tới (các) email nào? Nhiều email cách nhau bằng dấu ; hoặc phẩy.', defaultEmail);
-      if (raw === null) return;
-      const emails = String(raw || '').split(/[;,\s]+/).map(function (s) { return s.trim(); }).filter(Boolean);
-      if (!emails.length) { this.showToast('error', 'Chưa nhập email nào.'); return; }
-      if (!confirm('Gửi email hóa đơn "' + (item.local_ledger_code || 'đơn hàng này') + '" (qua portal Viettel) tới:\n' + emails.join('\n') + '\n?')) return;
+      const emails = m.emails
+        .map(function (s) { return String(s || '').trim(); })
+        .filter(Boolean)
+        .filter(function (e, i, a) { return a.indexOf(e) === i; });
+      if (!emails.length) { m.error = 'Nhập ít nhất 1 email.'; return; }
+      const bad = emails.filter(function (e) { return !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); });
+      if (bad.length) { m.error = 'Email không hợp lệ: ' + bad.join(', '); return; }
 
+      m.error = '';
+      m.sending = true;
       this.statusPanel.emailSendingSaleLedgerId = saleLedgerId;
-      this.statusPanel.actionResult = {
-        saleLedgerId, type: 'success', title: 'Đang gửi email hóa đơn', message: 'Đang gửi (portal Viettel) tới ' + emails.length + ' địa chỉ...',
-      };
 
       try {
         const fd = new FormData();
@@ -1857,19 +1893,19 @@ function initViettelTaxPage() {
         if (!result?.success) throw new Error(result?.data?.message || 'Gửi email hóa đơn thất bại.');
 
         const d = result?.data || {};
-        const lines = [
-          d.message || 'Đã gửi email hóa đơn thành công.',
-          d.to_email ? 'Email nhận: ' + d.to_email : '',
-          d.invoice_no ? 'InvoiceNo: ' + d.invoice_no : '',
-        ].filter(Boolean);
-
+        m.sending = false;
+        m.open = false;
         this.statusPanel.emailSendingSaleLedgerId = 0;
-        this.statusPanel.actionResult = { saleLedgerId, type: 'success', title: 'Gửi email hóa đơn thành công', message: lines.join('\n') };
+        this.statusPanel.actionResult = {
+          saleLedgerId, type: 'success', title: 'Gửi email hóa đơn thành công',
+          message: [d.message || 'Đã gửi email hóa đơn.', d.invoice_no ? 'InvoiceNo: ' + d.invoice_no : ''].filter(Boolean).join('\n'),
+        };
         this.showToast('success', d.message || 'Đã gửi email hóa đơn thành công.');
         await this.fetchList();
       } catch (err) {
+        m.sending = false;
+        m.error = err.message || 'Không thể gửi email.';
         this.statusPanel.emailSendingSaleLedgerId = 0;
-        this.statusPanel.actionResult = { saleLedgerId, type: 'error', title: 'Gửi email hóa đơn thất bại', message: err.message || 'Không thể gửi email.' };
         this.showToast('error', err.message || 'Không thể gửi email hóa đơn.');
       }
     },

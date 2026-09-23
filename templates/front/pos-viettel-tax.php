@@ -1170,21 +1170,17 @@ HTML;
                     x-on:click="recoverInvoiceNoFromLedgerDetail()"
                     title="Đơn chưa được cấp số: tra số hóa đơn theo mã giao dịch cũ rồi gửi cơ quan thuế (KHÔNG tạo hóa đơn mới)."
                     class="pos-btn pos-btn-secondary text-amber-700">Tra số Viettel</button>
+                <!-- GỬI EMAIL (portal Viettel): gửi hóa đơn tới 1+ email BẤT KỲ, dùng chính hệ thống Viettel nên
+                     đúng định dạng hóa đơn chính thức. Mở modal thêm/xóa địa chỉ. Cần bật + cấu hình tài khoản
+                     portal ở "Cài đặt gửi mail" → mục 3. -->
                 <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment' && ledgerDetail.item.invoice_state === 'done' && ledgerDetail.item.invoice_no"
-                    x-on:click="sendEmail(ledgerDetail.item)"
+                    x-on:click="openEmailModal(ledgerDetail.item)"
                     :disabled="statusPanel.emailSendingSaleLedgerId === Number(ledgerDetail.item ? ledgerDetail.item.sale_ledger_id : 0)"
+                    title="Gửi hóa đơn qua email tới 1 hoặc nhiều địa chỉ (portal Viettel — đúng định dạng hóa đơn chính thức)."
                     class="pos-btn pos-btn-secondary text-emerald-700">
                     <span x-show="statusPanel.emailSendingSaleLedgerId !== Number(ledgerDetail.item ? ledgerDetail.item.sale_ledger_id : 0)">Gửi email</span>
                     <span x-show="statusPanel.emailSendingSaleLedgerId === Number(ledgerDetail.item ? ledgerDetail.item.sale_ledger_id : 0)">Đang gửi...</span>
                 </button>
-                <!-- GỬI EMAIL NHIỀU ĐỊA CHỈ (portal Viettel): gửi hóa đơn tới BẤT KỲ email nào, dùng chính hệ thống
-                     Viettel nên đúng định dạng hóa đơn chính thức. Nhập nhiều email phân cách ; hoặc xuống dòng.
-                     Cần bật + cấu hình tài khoản portal ở "Cài đặt gửi mail" → mục 3. -->
-                <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment' && ledgerDetail.item.invoice_state === 'done' && ledgerDetail.item.invoice_no"
-                    x-on:click="sendEmailMulti(ledgerDetail.item)"
-                    :disabled="statusPanel.emailSendingSaleLedgerId === Number(ledgerDetail.item ? ledgerDetail.item.sale_ledger_id : 0)"
-                    title="Gửi hóa đơn tới NHIỀU email bất kỳ qua portal Viettel (đúng định dạng hóa đơn chính thức)."
-                    class="pos-btn pos-btn-secondary text-emerald-700">Gửi email (nhiều địa chỉ)</button>
                 <!-- NHẬP HĐ THAY THẾ: kế toán đã lập hóa đơn thay thế trên portal Viettel → nhập số mới
                      (có mật khẩu) để gắn vào phiếu, đẩy VAT/data VAT sẽ dùng đúng số mới. -->
                 <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment' && ledgerDetail.item.invoice_state === 'done' && ledgerDetail.item.invoice_no"
@@ -1211,6 +1207,70 @@ HTML;
                 <button type="button"
                     x-show="ledgerDetail.item && ledgerDetail.item.document_type === 'return_adjustment' && ledgerDetail.item.invoice_state === 'done'"
                     x-on:click="previewAdjustmentPdf(ledgerDetail.item)" class="pos-btn pos-btn-secondary text-sky-700">Xem PDF điều chỉnh</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── MODAL: Gửi email hóa đơn (nhiều địa chỉ) qua portal Viettel ──────── -->
+    <div x-show="emailModal.open" x-cloak
+        class="fixed inset-0 flex items-center justify-center p-4"
+        style="z-index:1100;background:rgba(15,23,42,.55);"
+        x-on:click.self="closeEmailModal()"
+        x-on:keydown.escape.window="closeEmailModal()">
+        <div class="w-full max-w-md rounded-xl bg-white shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+                <div class="flex items-center gap-2 font-semibold text-slate-800">
+                    <i class="bx bx-envelope text-emerald-600 text-xl"></i>
+                    <span>Gửi hóa đơn qua email</span>
+                </div>
+                <button type="button" class="text-slate-400 hover:text-slate-700 text-2xl leading-none"
+                    x-on:click="closeEmailModal()" :disabled="emailModal.sending">&times;</button>
+            </div>
+
+            <div class="px-5 py-4">
+                <p class="mb-1 text-sm text-slate-500">
+                    Hóa đơn <span class="font-semibold text-slate-700" x-text="emailModal.code"></span> —
+                    gửi tới một hoặc nhiều địa chỉ (qua hệ thống Viettel, đúng định dạng hóa đơn chính thức).
+                </p>
+
+                <div class="mt-3 space-y-2">
+                    <template x-for="(email, i) in emailModal.emails" :key="i">
+                        <div class="flex items-center gap-2">
+                            <i class="bx bx-at text-slate-400 text-lg"></i>
+                            <input type="email" x-model="emailModal.emails[i]"
+                                :disabled="emailModal.sending"
+                                placeholder="ten@email.com"
+                                x-on:keydown.enter.prevent="addEmailRow()"
+                                class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none">
+                            <button type="button"
+                                x-show="emailModal.emails.length > 1"
+                                x-on:click="removeEmailRow(i)" :disabled="emailModal.sending"
+                                title="Xóa dòng này"
+                                class="flex h-8 w-8 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50">
+                                <i class="bx bx-trash text-lg"></i>
+                            </button>
+                        </div>
+                    </template>
+                </div>
+
+                <button type="button" x-on:click="addEmailRow()" :disabled="emailModal.sending"
+                    class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-emerald-700 hover:text-emerald-800">
+                    <i class="bx bx-plus-circle text-base"></i> Thêm email
+                </button>
+
+                <div x-show="emailModal.error" x-cloak
+                    class="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
+                    x-text="emailModal.error"></div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3.5">
+                <button type="button" class="pos-btn pos-btn-secondary" x-on:click="closeEmailModal()"
+                    :disabled="emailModal.sending">Hủy</button>
+                <button type="button" class="pos-btn pos-btn-primary" x-on:click="submitEmailModal()"
+                    :disabled="emailModal.sending">
+                    <span x-show="!emailModal.sending"><i class="bx bx-send"></i> Gửi email</span>
+                    <span x-show="emailModal.sending" x-cloak>Đang gửi...</span>
+                </button>
             </div>
         </div>
     </div>
