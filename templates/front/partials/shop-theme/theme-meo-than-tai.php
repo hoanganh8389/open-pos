@@ -376,40 +376,41 @@ $tgs_mtt_cat .= (strpos($tgs_mtt_cat, '?') !== false ? '&' : '?') . 'v=4';
      */
     .mtt-decor .mtt-say {
         position: absolute;
-        top: 26px;
-        right: 500px;
-        max-width: 210px;
-        padding: 7px 13px;
-        border-radius: 14px 14px 4px 14px;
+        top: 88px;
+        right: 344px;
+        width: max-content;
+        max-width: 150px;
+        padding: 6px 11px;
+        border-radius: 12px;
         background: rgba(255, 252, 246, 0.98);
         border: 1.5px solid #E4B15A;
         color: #C8102E;
         font-weight: 800;
-        font-size: 13px;
+        font-size: 12px;
         line-height: 1.2;
-        white-space: nowrap;
+        text-align: center;
         box-shadow: 0 5px 16px rgba(158, 12, 36, 0.22);
         opacity: 0;
-        transform: translateY(6px) scale(0.9);
-        transform-origin: right bottom;
+        transform: translateY(-6px) scale(0.9);
+        transform-origin: top center;
         will-change: opacity, transform;
         animation: mtt-say-pop 36s ease-in-out infinite;
     }
-    /* đuôi bong bóng trỏ sang phải (về phía mèo) */
+    /* đuôi bong bóng trỏ LÊN (về phía mèo ở trên) */
     .mtt-decor .mtt-say::after {
         content: '';
         position: absolute;
-        right: 16px;
-        bottom: -6px;
+        top: -6px;
+        left: calc(50% - 6px);
         width: 12px;
         height: 12px;
         background: rgba(255, 252, 246, 0.98);
-        border-right: 1.5px solid #E4B15A;
-        border-bottom: 1.5px solid #E4B15A;
+        border-top: 1.5px solid #E4B15A;
+        border-left: 1.5px solid #E4B15A;
         transform: rotate(45deg);
     }
     @keyframes mtt-say-pop {
-        0%, 4%    { opacity: 0; transform: translateY(6px) scale(0.9); }
+        0%, 4%    { opacity: 0; transform: translateY(-6px) scale(0.9); }
         7%        { opacity: 1; transform: translateY(0) scale(1); }
         16%       { opacity: 1; transform: translateY(0) scale(1); }
         20%, 100% { opacity: 0; transform: translateY(-4px) scale(0.95); }
