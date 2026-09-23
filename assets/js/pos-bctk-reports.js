@@ -22,10 +22,15 @@
     var reportRows = [];
 
     if (branch) {
+        var branchSelected = document.getElementById('pos-bctk-branch-selected');
         document.querySelectorAll('input[name="pos-bctk-branch-choice"]').forEach(function (choice) {
             choice.addEventListener('change', function () {
                 if (!choice.checked) return;
                 branch.value = choice.value;
+                if (branchSelected) {
+                    branchSelected.textContent = choice.dataset.branchLabel || choice.dataset.branchName || choice.dataset.branchCode || '';
+                    branchSelected.title = branchSelected.textContent;
+                }
             });
         });
         var branchSearch = document.getElementById('pos-bctk-branch-search');

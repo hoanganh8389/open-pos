@@ -250,6 +250,26 @@ if (!function_exists('tgs_pos_layout_header')) {
                                 altFormat: 'd/m/Y',
                                 allowInput: false,
                                 disableMobile: true,
+                                onReady: function(selectedDates, dateStr, instance) {
+                                    if (!instance.calendarContainer || instance.calendarContainer.querySelector('.pos-flatpickr-today')) {
+                                        return;
+                                    }
+
+                                    var footer = document.createElement('div');
+                                    footer.className = 'pos-flatpickr-footer';
+                                    var todayButton = document.createElement('button');
+                                    todayButton.type = 'button';
+                                    todayButton.className = 'pos-flatpickr-today';
+                                    todayButton.textContent = 'Hôm nay';
+                                    todayButton.addEventListener('click', function(event) {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        instance.setDate(window.posGetTodayIso(), true, 'Y-m-d');
+                                        instance.close();
+                                    });
+                                    footer.appendChild(todayButton);
+                                    instance.calendarContainer.appendChild(footer);
+                                },
                                 onChange: function() {
                                     window.posRefreshTodayButtons();
                                 },

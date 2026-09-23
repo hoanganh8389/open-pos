@@ -73,6 +73,7 @@ $is_sales_summary = ($report_type === 'sales_summary');
 $uses_compact_sidebar = ($is_ledger || $is_cskh || $is_sales || $is_sales_summary);
 $uses_neutral_sidebar = ($is_cskh || $is_sales || $is_sales_summary);
 $report_branches = [];
+$current_branch_label = '';
 if ($is_sales || $is_sales_summary) {
     $branch_ids = array_map('intval', array_keys((array) get_blogs_of_user(get_current_user_id())));
     if (class_exists('TGS_POS_Site_Permission')) {
@@ -98,6 +99,13 @@ if ($is_sales || $is_sales_summary) {
     uasort($report_branches, static function ($left, $right) {
         return strnatcasecmp((string) ($left['code'] ?? ''), (string) ($right['code'] ?? ''));
     });
+    foreach ($report_branches as $current_branch) {
+        if ((int) ($current_branch['blog_id'] ?? 0) !== (int) get_current_blog_id()) continue;
+        $current_branch_code = trim((string) ($current_branch['code'] ?? ''));
+        $current_branch_name = trim((string) ($current_branch['name'] ?? ''));
+        $current_branch_label = trim(($current_branch_code !== '' ? $current_branch_code . ' - ' : '') . $current_branch_name);
+        break;
+    }
 }
 $config['columns'] = array_values(array_filter($config['columns'], static function ($column) {
     return ($column['key'] ?? '') !== 'kh_ma';
@@ -157,7 +165,7 @@ tgs_pos_layout_header($config['title'], $report_type);
                         <?php endforeach; ?>
                     </select>
                     <div class="pos-htsoft-picker-block">
-                        <div class="pos-htsoft-picker-head"><strong>Chi nhánh</strong><span>Chọn</span></div>
+                        <div class="pos-htsoft-picker-head"><strong>Chi nhánh</strong><span id="pos-bctk-branch-selected" title="<?php echo esc_attr($current_branch_label); ?>"><?php echo esc_html($current_branch_label); ?></span></div>
                         <div class="pos-htsoft-picker-search">
                             <input type="search" id="pos-bctk-branch-search" placeholder="Tìm mã, tên chi nhánh..." autocomplete="off">
                         </div>
@@ -173,6 +181,7 @@ tgs_pos_layout_header($config['title'], $report_type);
                                     <input type="radio" name="pos-bctk-branch-choice" value="<?php echo esc_attr($branch_id); ?>"
                                         data-branch-code="<?php echo esc_attr($branch_code !== '' ? $branch_code : $branch_id); ?>"
                                         data-branch-name="<?php echo esc_attr($branch_name); ?>"
+                                        data-branch-label="<?php echo esc_attr($branch_label); ?>"
                                         <?php checked($branch_id, get_current_blog_id()); ?>>
                                 </label>
                             <?php endforeach; ?>

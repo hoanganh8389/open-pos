@@ -2092,9 +2092,9 @@ body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar .pos-filter-grid.has-extra {
 
 .pos-htsoft-picker-block {
   overflow: hidden;
-  max-height: 180px;
+  max-height: none;
   border: 1px solid #aebfd3;
-  border-radius: 3px;
+  border-radius: 7px;
   background: #fff;
 }
 
@@ -2124,7 +2124,8 @@ body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar .pos-filter-grid.has-extra {
 }
 
 .pos-htsoft-picker-list {
-  max-height: 120px !important;
+  height: clamp(160px, 24vh, 260px);
+  max-height: none !important;
   overflow-y: auto !important;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -2143,7 +2144,7 @@ body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar .pos-filter-grid.has-extra {
   min-height: 25px !important;
   padding: 2px 7px;
   border: 1px solid #b7c6d8;
-  border-radius: 3px;
+  border-radius: 5px;
   background: #fff;
   color: #334155;
   font-size: 11px !important;
@@ -2185,6 +2186,48 @@ body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar .pos-filter-grid.has-extra {
   height: 15px;
   margin: 0;
   accent-color: #175bd5;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-htsoft-picker-head {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  min-height: 28px;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-htsoft-picker-head > :last-child {
+  overflow: hidden;
+  justify-self: stretch;
+  color: #64748b;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-ledger-actions {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-ledger-actions .pos-table-tools {
+  display: contents;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-ledger-actions .pos-excel-export-btn {
+  grid-column: 1 / -1;
+  order: 1;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-ledger-actions #pos-bctk-reconcile {
+  grid-column: 1 / -1;
+  order: 2;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-ledger-actions .pos-grid-reset-btn {
+  min-width: 0;
+  order: 3;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-ledger-actions #pos-bctk-refresh {
+  min-width: 0;
+  order: 4;
 }
 
 
@@ -2545,4 +2588,30 @@ body.pos-ui-v2 .pos-report-compact table.pos-smart-grid .pos-smart-grid-filter {
         align-items: flex-start;
         flex-direction: column;
     }
+}
+body.pos-ui-v2 .flatpickr-calendar .pos-flatpickr-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding: 6px 8px;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+body.pos-ui-v2 .flatpickr-calendar .pos-flatpickr-today {
+    min-height: 28px;
+    padding: 3px 12px;
+    border: 1px solid #2563eb;
+    border-radius: 6px;
+    background: #fff;
+    color: #2563eb;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+body.pos-ui-v2 .flatpickr-calendar .pos-flatpickr-today:hover,
+body.pos-ui-v2 .flatpickr-calendar .pos-flatpickr-today:focus-visible {
+    background: #2563eb;
+    color: #fff;
+    outline: none;
 }
