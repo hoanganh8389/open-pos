@@ -2752,6 +2752,61 @@ class TGS_POS_HTsoft_Invoice_Push
     }
 
     /**
+     * ĐỐI TRỪ LẠI phiếu hoàn ↔ phiếu bán mới trên HTsoft (dùng khi ĐẨY LẠI phiếu hoàn bỏ rơi mà
+     * phiếu bán đối trừ đã lên HTsoft từ trước). Tìm phiếu BÁN có dòng offset_netting trỏ về phiếu
+     * hoàn này rồi gọi maybe_link_return_offset (idempotent — đã đối trừ / hoàn 0đ / bán chưa đẩy →
+     * no-op an toàn). Best-effort: chỉ đối trừ, không tạo/sửa hoá đơn. Trả ['ok','skipped'?,'error'?].
+     */
+    public static function relink_return_offset(int $return_ledger_id): array
+    {
+        if (!self::ready() || !self::push_enabled()) {
+            return ['ok' => true, 'skipped' => 'push_off'];
+        }
+        global $wpdb;
+        $lt = $wpdb->prefix . 'local_ledger';
+        $mt = $wpdb->prefix . 'local_ledger_meta';
+        // Phiếu BÁN nào đối trừ với phiếu hoàn này? Lọc thô bằng LIKE rồi VERIFY chính xác qua JSON
+        // (LIKE theo id có thể khớp nhầm 12↔123 nên phải decode kiểm lại).
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT l.local_ledger_id AS sid, m.local_ledger_meta_value AS mv
+               FROM `{$lt}` l JOIN `{$mt}` m ON m.local_ledger_meta_id=l.local_ledger_meta_id
+              WHERE m.local_ledger_meta_value LIKE %s
+              ORDER BY l.local_ledger_id DESC LIMIT 50",
+            '%offset_return_ledger_id%'
+        ));
+        $sale_id = 0;
+        foreach ((array) $rows as $row) {
+            $m = json_decode((string) $row->mv, true);
+            $rcs = (is_array($m) && !empty($m['payment_receipts']) && is_array($m['payment_receipts']))
+                ? $m['payment_receipts'] : [];
+            foreach ($rcs as $rc) {
+                if (!empty($rc['offset_netting']) && (int) ($rc['offset_return_ledger_id'] ?? 0) === $return_ledger_id) {
+                    $sale_id = (int) $row->sid;
+                    break 2;
+                }
+            }
+        }
+        if ($sale_id <= 0) {
+            return ['ok' => true, 'skipped' => 'no_offset_sale']; // hoàn thuần / hoàn 0đ không có đối trừ
+        }
+        $smeta = self::get_meta($sale_id);
+        $bhdcode = (string) ($smeta['bhdcode'] ?? '');
+        if ($bhdcode === '') {
+            return ['ok' => true, 'skipped' => 'sale_not_pushed'];
+        }
+        $svc = self::htsoft_service();
+        if (!$svc) {
+            return ['ok' => false, 'error' => 'no_connector'];
+        }
+        try {
+            self::maybe_link_return_offset($sale_id, $bhdcode, $svc); // idempotent
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'error' => $e->getMessage()];
+        }
+        return ['ok' => true, 'sale_id' => $sale_id];
+    }
+
+    /**
      * Đẩy 1 phiếu hoàn (type 11) vào HTsoft: createReturn (BANHOANTRA + BANCTHOANTRA).
      * MẶC ĐỊNH KHÔNG sinh phiếu chi (MUAPTT) — kế toán muốn hoàn hàng không hoàn tiền,
      * để HTsoft giữ "mình còn nợ khách" (đối trừ ở sổ). Bật lại phiếu chi qua filter
