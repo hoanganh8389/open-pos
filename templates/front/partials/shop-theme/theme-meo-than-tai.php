@@ -16,6 +16,8 @@
 defined('ABSPATH') || exit;
 
 $tgs_mtt_bg = TGS_POS_Shop_Theme::bg_url();
+// Mèo góc phải header: cắt sẵn (nền trong suốt) từ chính ảnh nền, cùng thư mục.
+$tgs_mtt_cat = str_replace('giaodienmeo1.webp', 'meo-header-corner.png', $tgs_mtt_bg);
 ?>
 
 <style>
@@ -68,6 +70,45 @@ $tgs_mtt_bg = TGS_POS_Shop_Theme::bg_url();
         border-color: rgba(241, 198, 192, 0.7);
     }
 
+    /*
+     * PANEL ĐẦU TRANG (logo + menu + thẻ NV + hàng thông tin phiếu) — để RẤT
+     * TRONG, chỉ một lớp veil kem mỏng. Ảnh mẫu: đầu trang KHOE trang trí Tết —
+     * MÈO THẦN TÀI + thỏi vàng + lồng đèn 福語 góc phải, hoa đào góc trái. Bản
+     * trước phủ kem .56 kín đầu trang → RỬA TRẮNG hết mèo, nhìn "trống" đúng như
+     * user phản ánh ("phần trên chưa giống"). Nhãn ô để chữ đậm sẫm, ô nhập nền
+     * trắng riêng nên vẫn đọc tốt trên lớp veil này.
+     */
+    .pos-shop-theme--meo-than-tai .pos-compact-panel--header {
+        background: linear-gradient(180deg,
+            rgba(255, 249, 240, 0.10) 0%,
+            rgba(255, 247, 235, 0.04) 100%);
+        border-color: rgba(236, 201, 136, 0.5);
+    }
+
+    /*
+     * MÈO THẦN TÀI GÓC PHẢI — dán như ảnh mẫu. Ảnh nền thật CÓ mèo góc phải
+     * nhưng trên màn rộng nó rơi sau dải nút menu nên bị che; đây là bản CẮT SẴN
+     * (nền trong suốt) ghim cố định vào KHOẢNG TRỐNG giữa menu và thẻ NV. z-index
+     * thấp (2): nổi trên nền nhưng NẰM DƯỚI thẻ NV + ô thông tin phiếu → mèo nép
+     * sau thẻ (như mẫu), tên NV và các ô vẫn đọc rõ, không bị mèo đè.
+     */
+    .pos-shop-theme--meo-than-tai .pos-compact-panel--header::after {
+        content: '';
+        position: absolute;
+        top: -4px;
+        right: 338px;
+        width: 156px;
+        height: 80px;
+        background: url('<?php echo esc_url($tgs_mtt_cat); ?>') no-repeat right top;
+        background-size: contain;
+        pointer-events: none;
+        z-index: 2;
+    }
+    /* Màn hẹp: khoảng trống co lại, mèo dễ đè lên nút → ẩn cho gọn */
+    @media (max-width: 1180px) {
+        .pos-shop-theme--meo-than-tai .pos-compact-panel--header::after { display: none; }
+    }
+
     /* Vùng bảng hàng: để TRONG để lộ ảnh (mèo + mây + xèng) ở khoảng trống */
     .pos-shop-theme--meo-than-tai .pos-compact-panel--table {
         background: rgba(255, 251, 245, 0.24);
@@ -94,7 +135,7 @@ $tgs_mtt_bg = TGS_POS_Shop_Theme::bg_url();
      * vẫn giữ chất đỏ ở chữ, và để lộ nền phía sau như mẫu.
      */
     .pos-shop-theme--meo-than-tai .pos-compact-menu__group-toggle {
-        background: rgba(255, 250, 244, 0.94);
+        background: rgba(255, 250, 244, 0.9);
         border-color: #ECC988;
         color: #B01226;
     }
@@ -132,9 +173,15 @@ $tgs_mtt_bg = TGS_POS_Shop_Theme::bg_url();
         color: #9E0C24;
     }
 
+    /*
+     * Thẻ nhân viên (góc phải trên) để BÁN TRONG: ảnh mẫu khoe MÈO THẦN TÀI +
+     * lồng đèn ngay góc phải — mà ảnh nền thật CŨNG có mèo đúng chỗ đó, chỉ bị
+     * thẻ NV nền đặc che kín. Hạ độ đục để mèo lộ ra bên/qua thẻ. Chữ tên vẫn
+     * đậm sẫm, phía sau là mây sáng nên đọc được.
+     */
     .pos-shop-theme--meo-than-tai .pos-compact-account {
-        background: rgba(255, 251, 245, 0.92);
-        border-color: #F1C6C0;
+        background: rgba(255, 250, 244, 0.82);
+        border-color: rgba(236, 201, 136, 0.6);
     }
     .pos-shop-theme--meo-than-tai .pos-compact-account__avatar {
         background: #C8102E;
