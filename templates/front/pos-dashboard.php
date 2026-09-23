@@ -52,13 +52,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         'end_id' => 'dashboard-end-date',
         'apply_id' => 'dashboard-apply-filter',
         'reset_id' => 'dashboard-reset-date',
-        'extra_html' => '<div class="mt-3 flex items-center justify-between gap-3">'
-            . '<p id="dashboard-range-label" class="text-sm text-gray-500">Đang hiển thị dữ liệu hôm nay.</p>'
-            . '<div id="dashboard-loading" class="hidden items-center gap-2 text-sm text-gray-500 shrink-0">'
-            . '<div class="spinner"></div>'
-            . '<span>Đang tải dữ liệu...</span>'
-            . '</div>'
-            . '</div>',
     ]);
     ?>
 
@@ -71,66 +64,68 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             </div>
         </div>
 
-        <div class="dashboard-finance-grid">
-            <div class="dashboard-card">
-                <span class="dashboard-card__label">Tiền hàng các đơn</span>
-                <strong id="dashboard-orders-amount" class="dashboard-card__value">0đ</strong>
-                <span class="dashboard-card__hint">Số phải thu theo hoá đơn
-                    · <span id="dashboard-collected-diff" class="font-semibold">0đ</span></span>
-            </div>
-            <div class="dashboard-card">
-                <span class="dashboard-card__label">Tiền mặt thu được (ước tính)</span>
-                <strong id="dashboard-cash-revenue" class="dashboard-card__value">0đ</strong>
-                <!--
-                KHÔNG gọi đây là "tiền thật trong két" nữa.
+        <div class="dashboard-finance-summary">
+            <section class="dashboard-finance-section dashboard-finance-section--sales">
+                <div class="dashboard-finance-section__heading">
+                    <h2>Kết quả bán hàng</h2>
+                    <span id="dashboard-collected-diff" class="dashboard-payment-status">Đang kiểm tra</span>
+                </div>
+                <div class="dashboard-finance-table">
+                    <div class="dashboard-finance-row">
+                        <span class="dashboard-finance-row__label">Tổng tiền bán hàng</span>
+                        <strong id="dashboard-orders-amount" class="dashboard-finance-row__value">0đ</strong>
+                    </div>
+                    <div class="dashboard-finance-row dashboard-finance-row--refund">
+                        <span class="dashboard-finance-row__label">Trừ hàng trả lại</span>
+                        <strong id="dashboard-return-amount" class="dashboard-finance-row__value">0đ</strong>
+                    </div>
+                    <div class="dashboard-finance-row dashboard-finance-row--total">
+                        <span class="dashboard-finance-row__label">Tổng doanh thu</span>
+                        <strong id="dashboard-net-sales" class="dashboard-finance-row__value">0đ</strong>
+                    </div>
+                </div>
+            </section>
 
-                Phần mềm không còn theo dõi két (quỹ công ty cấp, tiền nộp ngân
-                hàng, tiền rút ra…) nên không có cơ sở nào để nói trong két đang
-                có bao nhiêu. Con số này chỉ là TỔNG THU TIỀN MẶT của các đơn bán
-                trong kỳ — đúng cho việc đối chiếu doanh thu, nhưng không phải
-                tồn két. Ghi rõ để không ai cầm nó đi đếm tiền.
-            -->
-                <span class="dashboard-card__hint">Cộng từ các đơn thu tiền mặt · chưa trừ hoàn trả</span>
-            </div>
-            <div class="dashboard-card">
-                <span class="dashboard-card__label">QR VTB CT/Thẻ</span>
-                <strong id="dashboard-transfer-revenue" class="dashboard-card__value">0đ</strong>
-                <!-- Chia nhỏ ngay trong ô: chuyển khoản bao nhiêu, thẻ bao nhiêu -->
-                <div id="dashboard-transfer-breakdown" class="dashboard-card__breakdown"></div>
-                <span class="dashboard-card__hint">Tổng phiếu thu chuyển khoản và thẻ</span>
-            </div>
-            <!--
-                VOUCHER ĐỨNG RIÊNG MỘT Ô.
-                Nó vào doanh thu nhưng KHÔNG vào két và cũng không vào tài
-                khoản — gộp vào ô nào cũng làm sai ô đó. Ô này chỉ hiện khi
-                trong kỳ thật sự có nhận voucher.
-            -->
-            <div class="dashboard-card" id="dashboard-voucher-card" style="display:none;">
-                <span class="dashboard-card__label">Voucher</span>
-                <strong id="dashboard-voucher-revenue" class="dashboard-card__value">0đ</strong>
-                <!-- Ba loại voucher gộp lại một con số thì muốn biết loại nào
-                     phải đi mở từng đơn — tách ngay ở đây -->
-                <div id="dashboard-voucher-breakdown" class="dashboard-card__breakdown"></div>
-                <span class="dashboard-card__hint">Voucher khách trả · không phải tiền vào két</span>
-            </div>
-            <div class="dashboard-card dashboard-card--refund">
-                <span class="dashboard-card__label">Tổng phiếu chi</span>
-                <strong id="dashboard-refund-amount" class="dashboard-card__value">0đ</strong>
-                <span class="dashboard-card__hint">Tiền hoàn trả khách</span>
-            </div>
-            <div class="dashboard-card dashboard-card--net">
-                <span class="dashboard-card__label">Doanh thu cuối cùng</span>
-                <strong id="dashboard-net-revenue" class="dashboard-card__value">0đ</strong>
-                <span class="dashboard-card__hint">Tiền mặt + QR VTB CT/Thẻ + Voucher - Tiền hoàn</span>
-            </div>
+            <section class="dashboard-finance-section">
+                <div class="dashboard-finance-section__heading">
+                    <h2>Tiền thanh toán</h2>
+                </div>
+                <div class="dashboard-finance-table">
+                    <div class="dashboard-finance-row">
+                        <span class="dashboard-finance-row__label">Tiền mặt đã thu</span>
+                        <strong id="dashboard-cash-revenue" class="dashboard-finance-row__value">0đ</strong>
+                    </div>
+                    <div class="dashboard-finance-row dashboard-finance-row--with-detail">
+                        <span class="dashboard-finance-row__label">QR VTB CT/Thẻ</span>
+                        <strong id="dashboard-transfer-revenue" class="dashboard-finance-row__value">0đ</strong>
+                        <div id="dashboard-transfer-breakdown" class="dashboard-card__breakdown dashboard-finance-row__detail"></div>
+                    </div>
+                    <div class="dashboard-finance-row dashboard-finance-row--noncash dashboard-finance-row--with-detail" id="dashboard-voucher-card" style="display:none;">
+                        <span class="dashboard-finance-row__label">Voucher đã nhận</span>
+                        <strong id="dashboard-voucher-revenue" class="dashboard-finance-row__value">0đ</strong>
+                        <div id="dashboard-voucher-breakdown" class="dashboard-card__breakdown dashboard-finance-row__detail"></div>
+                    </div>
+                    <div class="dashboard-finance-row dashboard-finance-row--noncash" id="dashboard-offset-card" style="display:none;">
+                        <span class="dashboard-finance-row__label">Đối trừ công nợ</span>
+                        <strong id="dashboard-offset-revenue" class="dashboard-finance-row__value">0đ</strong>
+                    </div>
+                    <div class="dashboard-finance-row dashboard-finance-row--refund">
+                        <span class="dashboard-finance-row__label">Trừ tiền đã trả khách</span>
+                        <strong id="dashboard-refund-amount" class="dashboard-finance-row__value">0đ</strong>
+                    </div>
+                    <div class="dashboard-finance-row dashboard-finance-row--total">
+                        <span class="dashboard-finance-row__label">Tiền thực nhận</span>
+                        <strong id="dashboard-net-revenue" class="dashboard-finance-row__value">0đ</strong>
+                    </div>
+                </div>
+            </section>
         </div>
 
-        <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 mb-6">
-            <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
+        <section class="dashboard-products-section bg-white rounded-2xl shadow-sm border border-gray-200 p-4 mb-6">
+            <div class="dashboard-products-heading flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
                 <div>
-                    <h2 class="pos-section-title mb-1">Thống kê sản phẩm</h2>
-                    <p class="pos-section-subtitle mb-0">Theo dõi toàn bộ hàng bán và hàng tặng trong khoảng thời gian
-                        đã chọn.</p>
+                    <h2 class="pos-section-title">Thống kê sản phẩm</h2>
+                    <p class="pos-section-subtitle mb-0">Hàng bán và hàng tặng trong thời gian đã chọn</p>
                 </div>
             </div>
             <?php
@@ -153,16 +148,18 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             'tbody_id' => 'dashboard-all-products',
             'render_empty_row' => false,
             'before_table_html' => '<div id="dashboard-strategic-summary" class="dashboard-strategic-summary"></div>'
+                . '<div class="dashboard-products-toolbar">'
                 . '<div id="dashboard-strategic-groups" class="dashboard-strategic-groups"></div>'
+                . '<div class="dashboard-products-tabs" id="dashboard-products-tabs">'
+                . '<button type="button" id="dashboard-products-tab-all" data-tab="all" class="dashboard-products-tab is-active">Tất cả</button>'
+                . '<button type="button" id="dashboard-products-tab-sold" data-tab="sold" class="dashboard-products-tab">Hàng bán</button>'
+                . '<button type="button" id="dashboard-products-tab-gift" data-tab="gift" class="dashboard-products-tab">Hàng tặng</button>'
+                . '</div>'
+                . '</div>'
                 // Ô tìm nhanh: chỉ hiện trên điện thoại, thay cả hàng lọc theo cột
                 . '<div class="dashboard-mobile-search">'
                 . '<input type="search" id="dashboard-mobile-search" inputmode="search" autocomplete="off"'
                 . ' placeholder="Tìm mã hàng hoặc tên sản phẩm">'
-                . '</div>'
-                . '<div class="mb-3 inline-flex gap-2 rounded-xl bg-gray-50 p-1 border border-gray-200" id="dashboard-products-tabs">'
-                . '<button type="button" id="dashboard-products-tab-all" data-tab="all" class="dashboard-products-tab is-active">Tất cả</button>'
-                . '<button type="button" id="dashboard-products-tab-sold" data-tab="sold" class="dashboard-products-tab">Hàng bán</button>'
-                . '<button type="button" id="dashboard-products-tab-gift" data-tab="gift" class="dashboard-products-tab">Hàng tặng</button>'
                 . '</div>',
         ]);
         ?>
@@ -209,9 +206,9 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     border: 1px solid transparent;
     background: transparent;
     color: #475569;
-    border-radius: 0.75rem;
-    padding: 0.45rem 0.9rem;
-    font-size: 0.875rem;
+    border-radius: 0.5rem;
+    padding: 0.3rem 0.72rem;
+    font-size: 0.75rem;
     font-weight: 600;
     transition: all 0.18s ease;
 }
@@ -226,6 +223,31 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
 
 #dashboard-loading {
     display: none !important;
+}
+
+/* Bộ lọc riêng của Tổng quan: chỉ giữ một hàng điều khiển, không chiếm diện
+   tích bằng phần mô tả ngày vì ngày đang chọn đã nhìn thấy ngay trong hai ô. */
+#tgs-pos-dashboard-page [data-start-id="dashboard-start-date"] {
+    margin-bottom: 0.65rem !important;
+    padding: 6px 8px !important;
+}
+
+#tgs-pos-dashboard-page [data-start-id="dashboard-start-date"] .pos-filter-grid {
+    gap: 6px;
+}
+
+#tgs-pos-dashboard-page [data-start-id="dashboard-start-date"] .pos-filter-label-text {
+    margin-bottom: 2px;
+    font-size: 10px;
+}
+
+#tgs-pos-dashboard-page [data-start-id="dashboard-start-date"] .pos-filter-input,
+#tgs-pos-dashboard-page [data-start-id="dashboard-start-date"] .pos-btn {
+    min-height: 32px !important;
+    height: 32px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    font-size: 12px !important;
 }
 
 .dashboard-content-region {
@@ -275,58 +297,117 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     box-shadow: 0 8px 18px rgba(15, 23, 42, 0.04);
 }
 
-.dashboard-finance-grid {
+.dashboard-finance-summary {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
     gap: 0.65rem;
     margin-bottom: 1rem;
 }
 
-.dashboard-finance-grid .dashboard-card {
+.dashboard-finance-section {
+    overflow: hidden;
+    border: 1px solid #cbd8e8;
+    border-radius: 0.75rem;
+    background: #fff;
+}
+
+.dashboard-finance-section--sales {
+    background: #fff;
+}
+
+.dashboard-finance-section__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    min-height: 2.25rem;
+    padding: 0.42rem 0.65rem;
+    border-bottom: 1px solid #cbd8e8;
+    background: #eaf1f8;
+}
+
+.dashboard-finance-section__heading h2 {
+    margin: 0;
+    color: #1e293b;
+    font-size: 0.82rem;
+    font-weight: 750;
+}
+
+.dashboard-payment-status {
+    flex: 0 0 auto;
+    padding: 0.16rem 0.48rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: #fff;
+    font-size: 0.66rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.dashboard-finance-table {
+    display: flex;
+    flex-direction: column;
+}
+
+.dashboard-finance-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.75rem;
+    min-height: 2.15rem;
+    padding: 0.38rem 0.65rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.dashboard-finance-row:last-child {
+    border-bottom: 0;
+}
+
+.dashboard-finance-row__label {
     min-width: 0;
-    min-height: 4.75rem;
-    gap: 0.12rem;
-    padding: 0.58rem 0.72rem;
-    border-radius: 0.8rem;
-}
-
-.dashboard-finance-grid .dashboard-card__label {
-    overflow: hidden;
-    font-size: 0.68rem;
-    letter-spacing: 0.045em;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.dashboard-finance-grid .dashboard-card__value {
-    overflow: hidden;
-    font-size: clamp(1rem, 1.35vw, 1.45rem);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.dashboard-finance-grid .dashboard-card__hint {
-    overflow: hidden;
-    font-size: 0.68rem;
+    color: #475569;
+    font-size: 0.75rem;
+    font-weight: 600;
     line-height: 1.25;
-    text-overflow: ellipsis;
+}
+
+.dashboard-finance-row__value {
+    color: #172033;
+    font-size: 0.9rem;
+    font-weight: 750;
     white-space: nowrap;
 }
 
-@media (max-width: 1023px) {
-    .dashboard-finance-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
+.dashboard-finance-row--refund .dashboard-finance-row__value {
+    color: #dc2626;
+}
+
+.dashboard-finance-row--noncash {
+    background: #faf7ff;
+}
+
+.dashboard-finance-row--noncash .dashboard-finance-row__value {
+    color: #6d28d9;
+}
+
+.dashboard-finance-row--total {
+    background: #ecfdf5;
+}
+
+.dashboard-finance-row--total .dashboard-finance-row__label,
+.dashboard-finance-row--total .dashboard-finance-row__value {
+    color: #047857;
+    font-weight: 800;
+}
+
+.dashboard-finance-row__detail {
+    grid-column: 1 / -1;
+    margin-top: 0.18rem !important;
+    padding-left: 0.65rem;
 }
 
 @media (max-width: 767px) {
-    .dashboard-finance-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 479px) {
-    .dashboard-finance-grid {
+    .dashboard-finance-summary {
         grid-template-columns: 1fr;
     }
 }
@@ -345,6 +426,15 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     color: #dc2626;
 }
 
+.dashboard-card--noncash {
+    border-color: rgba(124, 58, 237, 0.2);
+    background: #faf7ff;
+}
+
+.dashboard-card--noncash .dashboard-card__value {
+    color: #6d28d9;
+}
+
 .dashboard-card--net {
     border-color: rgba(5, 150, 105, 0.3);
     background: #ecfdf5;
@@ -352,6 +442,11 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
 
 .dashboard-card--net .dashboard-card__value {
     color: #047857;
+}
+
+.dashboard-card--primary {
+    border-width: 1.5px;
+    box-shadow: 0 10px 22px rgba(5, 150, 105, 0.09);
 }
 
 .dashboard-card__label {
@@ -374,37 +469,67 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     color: #64748b;
 }
 
+.dashboard-products-section {
+    padding: 0.75rem !important;
+}
+
+.dashboard-products-heading {
+    margin-bottom: 0.55rem;
+}
+
+.dashboard-products-heading .pos-section-title {
+    font-size: 1rem;
+    line-height: 1.25;
+}
+
+.dashboard-products-heading .pos-section-subtitle {
+    font-size: 0.72rem;
+    line-height: 1.2;
+}
+
 .dashboard-strategic-summary {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
+    gap: 0;
+    overflow: hidden;
+    margin-bottom: 0.5rem;
+    border: 1px solid #d8e1ec;
+    border-radius: 0.65rem;
+    background: #f8fafc;
 }
 
 .dashboard-strategic-card {
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    border-radius: 1rem;
-    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-    padding: 0.85rem 1rem;
-    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.04);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.42rem 0.65rem;
+    border-right: 1px solid #d8e1ec;
+    background: transparent;
+}
+
+.dashboard-strategic-card:last-child {
+    border-right: 0;
 }
 
 .dashboard-strategic-card__label {
-    display: block;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    min-width: 0;
+    margin: 0;
     color: #64748b;
-    margin-bottom: 0.35rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    text-transform: none;
 }
 
 .dashboard-strategic-card__value {
-    display: block;
-    font-size: 1.1rem;
+    flex: 0 0 auto;
+    font-size: 0.9rem;
     font-weight: 800;
     color: #0f172a;
-    line-height: 1.2;
+    line-height: 1;
 }
 
 .dashboard-strategic-card__hint {
@@ -418,7 +543,24 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     position: relative;
     z-index: 20;
     width: min(100%, 34rem);
-    margin-bottom: 0.75rem;
+    margin: 0;
+}
+
+.dashboard-products-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.dashboard-products-tabs {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 0.2rem;
+    padding: 0.18rem;
+    border: 1px solid #d8e1ec;
+    border-radius: 0.65rem;
+    background: #f8fafc;
 }
 
 .dashboard-strategic-select {
@@ -428,13 +570,13 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
 .dashboard-strategic-select__toggle {
     display: flex;
     width: 100%;
-    min-height: 2.55rem;
+    min-height: 2rem;
     align-items: center;
     gap: 0.6rem;
     border: 1px solid #cbd5e1;
     border-radius: 0.7rem;
     background: #fff;
-    padding: 0.5rem 0.7rem;
+    padding: 0.3rem 0.6rem;
     color: #0f172a;
     text-align: left;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -581,6 +723,15 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
 
     .dashboard-strategic-groups {
         width: 100%;
+    }
+
+    .dashboard-products-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .dashboard-products-tabs {
+        align-self: flex-start;
     }
 }
 

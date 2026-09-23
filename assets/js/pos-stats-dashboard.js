@@ -47,9 +47,13 @@
     cashRevenue: document.getElementById("dashboard-cash-revenue"),
     voucherRevenue: document.getElementById("dashboard-voucher-revenue"),
     voucherCard: document.getElementById("dashboard-voucher-card"),
+    offsetRevenue: document.getElementById("dashboard-offset-revenue"),
+    offsetCard: document.getElementById("dashboard-offset-card"),
     transferBreakdown: document.getElementById("dashboard-transfer-breakdown"),
     voucherBreakdown: document.getElementById("dashboard-voucher-breakdown"),
     ordersAmount: document.getElementById("dashboard-orders-amount"),
+    returnAmount: document.getElementById("dashboard-return-amount"),
+    netSales: document.getElementById("dashboard-net-sales"),
     collectedDiff: document.getElementById("dashboard-collected-diff"),
     transferRevenue: document.getElementById("dashboard-transfer-revenue"),
     refundAmount: document.getElementById("dashboard-refund-amount"),
@@ -374,16 +378,21 @@
     if (elements.ordersAmount) {
       elements.ordersAmount.textContent = formatCurrency(summary.orders_amount || 0);
     }
+    if (elements.returnAmount) {
+      elements.returnAmount.textContent = formatCurrency(summary.return_amount || 0);
+    }
+    if (elements.netSales) {
+      elements.netSales.textContent = formatCurrency(summary.total_revenue || 0);
+    }
     if (elements.collectedDiff) {
       /*
-       * Chênh giữa tiền THẬT đã thu và tiền hàng các đơn:
-       *   dương → thu dôi (làm tròn lên nghìn, khách bo) — công ty hưởng
-       *   âm    → đang có đơn khách còn nợ, cần vào Đơn hàng thu thêm
+       * Chênh giữa tổng giá trị đã tất toán (tiền, voucher, đối trừ) và tiền
+       * hàng của đơn. Voucher/đối trừ không phải dòng tiền nhưng vẫn khép nợ.
        */
       const diff = Math.round(Number(summary.collected_diff || 0));
       elements.collectedDiff.textContent = diff > 0
-        ? `thu dôi +${formatCurrency(diff)}`
-        : (diff < 0 ? `còn nợ ${formatCurrency(Math.abs(diff))}` : "khớp");
+        ? `Thu thừa ${formatCurrency(diff)}`
+        : (diff < 0 ? `Còn thiếu ${formatCurrency(Math.abs(diff))}` : "Đã thanh toán đủ");
       elements.collectedDiff.style.color = diff > 0
         ? "#047857"
         : (diff < 0 ? "#dc2626" : "#64748b");
@@ -404,6 +413,13 @@
         elements.voucherCard.style.display = voucher > 0 ? "" : "none";
       }
     }
+    if (elements.offsetRevenue) {
+      const offset = summary.offset_revenue || 0;
+      elements.offsetRevenue.textContent = formatCurrency(offset);
+      if (elements.offsetCard) {
+        elements.offsetCard.style.display = offset > 0 ? "" : "none";
+      }
+    }
     if (elements.refundAmount) {
       elements.refundAmount.textContent = formatCurrency(summary.refund_amount || 0);
     }
@@ -415,7 +431,6 @@
               0,
               (summary.cash_revenue || 0) +
                 (summary.transfer_revenue || 0) +
-                (summary.voucher_revenue || 0) -
                 (summary.refund_amount || 0),
             );
       elements.netRevenue.textContent = formatCurrency(netRevenue);
@@ -565,19 +580,19 @@
 
     const cards = [
       {
-        label: "Tổng nhóm HCL",
+        label: "Nhóm hàng có phát sinh",
         value: formatNumber(summaryItems.length),
-        hint: "Số nhóm có phát sinh trong bộ lọc hiện tại",
+        hint: "Số nhóm hàng có bán hoặc tặng trong kỳ",
       },
       {
-        label: "Tổng số lượng",
+        label: "Số lượng bán và tặng",
         value: formatNumber(totalQty),
-        hint: "Tổng SL đã bán/tặng trong danh sách đang xem",
+        hint: "Tổng số lượng sản phẩm trong danh sách đang xem",
       },
       {
-        label: "Tổng doanh thu",
+        label: "Doanh thu sản phẩm",
         value: formatCurrency(totalRevenue),
-        hint: "Doanh thu quy đổi từ các nhóm HCL đang hiển thị",
+        hint: "Doanh thu của các nhóm hàng đang hiển thị",
       },
     ];
 
@@ -587,7 +602,6 @@
           <div class="dashboard-strategic-card">
             <span class="dashboard-strategic-card__label">${escapeHtml(card.label)}</span>
             <span class="dashboard-strategic-card__value">${escapeHtml(card.value)}</span>
-            <span class="dashboard-strategic-card__hint">${escapeHtml(card.hint)}</span>
           </div>
         `,
       )
