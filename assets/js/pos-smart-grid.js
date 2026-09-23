@@ -455,6 +455,68 @@
     });
   }
 
+  /*
+   * Chrome đôi khi coi ô lọc cuối bảng là username/search đã lưu và tự nhét
+   * giá trị vào, dù đã tắt gợi ý và dùng name ngẫu nhiên. Khi đó sự
+   * kiện input làm Smart Grid lọc ngay, khiến người dùng tưởng nội dung vừa
+   * thao tác bị paste sang cột cuối.
+   *
+   * Chỉ giữ thay đổi có dấu hiệu nhập chủ động (bàn phím, IME, paste/drop).
+   * Giá trị xuất hiện mà chưa có thao tác nhập sẽ bị xóa cả lúc khởi tạo lẫn
+   * khi ô nhận focus. Không áp dụng cho input đã có giá trị từ markup.
+   */
+  function guardFilterAutofill(input) {
+    if (!input || input.tagName !== "INPUT" || input.dataset.smartGridAutofillGuard === "1") return;
+    if (String(input.value || "").trim()) return;
+
+    input.dataset.smartGridAutofillGuard = "1";
+    var intentionalInput = false;
+
+    // Readonly lúc mới dựng ngăn Chrome autofill trước cả khi nó phát event.
+    // Gỡ ngay khi người dùng thực sự chạm/click hoặc bắt đầu gõ.
+    input.readOnly = true;
+    input.addEventListener("pointerdown", function () {
+      input.readOnly = false;
+    }, true);
+
+    input.addEventListener("keydown", function (event) {
+      if (event.key.length === 1 || event.key === "Backspace" || event.key === "Delete") {
+        input.readOnly = false;
+        intentionalInput = true;
+      }
+    }, true);
+    /*
+     * Không dùng beforeinput/inputType để nhận diện người gõ: Chrome cũng phát
+     * insertText hoặc insertReplacementText khi autofill, nên sẽ làm giá trị
+     * tự điền bị hiểu nhầm là thao tác thật. IME đã có compositionstart riêng.
+    */
+    ["paste", "drop", "cut", "compositionstart"].forEach(function (eventName) {
+      input.addEventListener(eventName, function () {
+        input.readOnly = false;
+        intentionalInput = true;
+      }, true);
+    });
+
+    function discardUnexpectedValue() {
+      if (intentionalInput || !input.value) return false;
+      input.value = "";
+      return true;
+    }
+
+    input.addEventListener("input", function (event) {
+      if (discardUnexpectedValue()) {
+        event.stopImmediatePropagation();
+      }
+    }, true);
+    input.addEventListener("focus", function () {
+      window.setTimeout(discardUnexpectedValue, 0);
+      window.setTimeout(discardUnexpectedValue, 200);
+    });
+    [0, 100, 500, 1500].forEach(function (delay) {
+      window.setTimeout(discardUnexpectedValue, delay);
+    });
+  }
+
   function createFilters(state) {
     if (!shouldRenderFilters(state) || hasFilterRow(state.table)) return;
     var row = state.table.tHead.insertRow(-1);
@@ -481,8 +543,9 @@
           control.setAttribute("data-lpignore", "true");
           control.setAttribute("data-1p-ignore", "true");
           // TÊN NGẪU NHIÊN mỗi lần render: Chrome tự điền theo tên field đã lưu (bỏ qua
-          // autocomplete=off), tên đổi mỗi lần thì không có dữ liệu nào khớp để điền.
+          // thuộc tính chặn gợi ý), tên đổi mỗi lần thì không có dữ liệu nào khớp để điền.
           control.name = "sgf_" + Math.random().toString(36).slice(2) + index;
+          guardFilterAutofill(control);
           control.addEventListener("input", function () { handleFilterChange(state); });
         }
 
@@ -512,6 +575,7 @@
             input.setAttribute("data-1p-ignore", "true");
             // Tên ngẫu nhiên (đè cả tên cũ) để Chrome không tự điền theo tên đã lưu.
             input.name = "sgf_" + Math.random().toString(36).slice(2) + index;
+            guardFilterAutofill(input);
           }
           input.addEventListener("input", function () { handleFilterChange(state); });
           input.addEventListener("change", function () { handleFilterChange(state); });
