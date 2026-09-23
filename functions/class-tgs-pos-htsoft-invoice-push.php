@@ -2707,24 +2707,48 @@ class TGS_POS_HTsoft_Invoice_Push
         $is_exchange = is_array($args) && !empty($args['is_exchange']);
 
         /*
-         * ĐỔI TRẢ: HOÃN đẩy phiếu hoàn — KHÔNG đẩy ở đây. Đợi phiếu BÁN mới lên HTsoft
-         * TRƯỚC (push_order -> maybe_link_return_offset mới đẩy phiếu hoàn rồi đối trừ).
-         * Lý do: nếu phiếu bán lỗi (hết tồn) thì phiếu hoàn KHÔNG bao giờ lên HTsoft ->
-         * không mồ côi, không cần xóa; mọi thứ đã lưu local, đẩy lại sau là đủ. (Hoàn
-         * THUẦN — không đổi trả — vẫn đẩy ngay như cũ.)
+         * ĐỔI TRẢ: BÌNH THƯỜNG hoãn đẩy phiếu hoàn — KHÔNG đẩy ở đây. Đợi phiếu BÁN mới
+         * lên HTsoft TRƯỚC (push_order -> maybe_link_return_offset mới đẩy phiếu hoàn rồi
+         * đối trừ). Lý do: nếu phiếu bán lỗi (hết tồn) thì phiếu hoàn KHÔNG bao giờ lên
+         * HTsoft -> không mồ côi. (Hoàn THUẦN — không đổi trả — vẫn đẩy ngay như cũ.)
+         *
+         * NGOẠI LỆ — HOÀN 0đ (vd chỉ trả túi PP 0đ): dòng đối trừ (receipt offset_netting,
+         * mang offset_return_ledger_id) CHỈ được tạo khi refund_total>0 (class-tgs-pos-ajax
+         * -order.php). Hoàn 0đ -> KHÔNG có receipt đó -> maybe_link_return_offset KHÔNG tìm
+         * thấy phiếu hoàn -> phiếu hoàn BỊ BỎ RƠI, không bao giờ lên HTsoft. Mà hoàn 0đ thì
+         * KHÔNG có gì để đối trừ, cũng không phụ thuộc phiếu bán -> ĐẨY NGAY tại đây.
          */
-        if ($is_exchange) {
+        if ($is_exchange && self::return_total($rid) > 0) {
             return;
         }
 
         try {
-            $r = self::push_return($rid, false);
+            // 0đ đổi trả rơi xuống đây: giữ $is_exchange để phiếu hoàn dùng HTTT "Đối trừ công nợ".
+            $r = self::push_return($rid, $is_exchange);
             if (empty($r['ok'])) {
                 error_log('[TGS POS] Day phieu hoan HTsoft loi (return ' . $rid . '): ' . (string) ($r['error'] ?? ''));
             }
         } catch (\Throwable $e) {
             error_log('[TGS POS] Day phieu hoan HTsoft exception (return ' . $rid . '): ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Tổng tiền (gồm thuế) của 1 phiếu hoàn = Σ(price*sl − CK_trước_thuế + tiền_thuế).
+     * Dùng để phân biệt hoàn 0đ (đẩy ngay) với hoàn có tiền (hoãn, đợi đối trừ phiếu bán).
+     */
+    private static function return_total(int $return_ledger_id): float
+    {
+        global $wpdb;
+        $t = $wpdb->prefix . 'local_ledger_item';
+        $sum = $wpdb->get_var($wpdb->prepare(
+            "SELECT COALESCE(SUM(price*quantity
+                    - COALESCE(local_ledger_item_discount_amount,0)
+                    + COALESCE(local_ledger_item_tax_amount,0)),0)
+               FROM `{$t}` WHERE local_ledger_id=%d",
+            $return_ledger_id
+        ));
+        return (float) $sum;
     }
 
     /**
