@@ -12,7 +12,7 @@
  */
 'use strict';
 
-var CACHE = 'tgs-pos-static-1';
+var CACHE = 'tgs-pos-static-2';
 var ASSET_MARKER = '/wp-content/plugins/tgs_pos/assets/';
 var OFFLINE_HTML =
   '<!doctype html><html lang="vi"><meta charset="utf-8">' +

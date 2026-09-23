@@ -1,0 +1,275 @@
+<?php
+
+/**
+ * GIAO DIỆN BÁN HÀNG — MÈO THẦN TÀI (bản bày CỔ ĐIỂN / pos-compact)
+ *
+ * Bản này dùng cho khung pos-compact cũ. Luồng màn chạm (mobile-v2) KHÔNG nạp
+ * file này — nó tự lo qua mv2 tokens + partial hiệu ứng riêng (theme-meo-than-tai
+ * trong mobile-v2/). Xem chú thích ở vo-man.php và class-tgs-pos-shop-theme.php.
+ *
+ * Hai nguyên tắc giữ như theme-trung-thu.php: (1) mọi selector dưới
+ * .pos-shop-theme--meo-than-tai; (2) nền phải CHÌM để đọc được mã hàng + tiền.
+ *
+ * @package tgs_pos
+ */
+
+defined('ABSPATH') || exit;
+
+$tgs_mtt_bg = TGS_POS_Shop_Theme::bg_url();
+?>
+
+<style>
+    .pos-shop-theme--meo-than-tai {
+        position: relative;
+        isolation: isolate;
+        background: transparent;
+        /*
+         * ĐỔI BIẾN MÀU CHỦ ĐẠO của layout pos-compact sang ĐỎ LỘC — recolor MỘT
+         * PHÁT mọi thứ dùng var(--pos-c-primary): khối TỔNG THANH TOÁN
+         * (.pos-compact-summary__line--grand), viền focus, accent… Biến gốc khai
+         * ở :root #2563EB; đặt lại trên shell theme thì chỉ đè trong khung POS.
+         */
+        --pos-c-primary: #C8102E;
+        --pos-c-primary-dark: #9E0C24;
+    }
+
+    /*
+     * Nền: overlay KEM ẤM dạng radial — giữa (bảng số) phủ đủ sáng để đọc, mép
+     * nhạt để KHUNG ĐỎ + mèo + xèng vàng của ảnh hiện rõ.
+     */
+    .pos-shop-theme--meo-than-tai::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        /*
+         * Phủ RẤT NHẸ để ảnh mèo (khung đỏ + mèo + xèng vàng) HIỆN MẠNH như ảnh
+         * mẫu. Ảnh vốn có vùng giữa be sáng; panel bên trên còn phủ thêm nền mờ
+         * riêng cho chỗ đọc số, nên ở đây gần như để ảnh nguyên bản.
+         */
+        background-image:
+            linear-gradient(180deg,
+                rgba(255, 252, 246, .22) 0%,
+                rgba(255, 250, 240, .08) 40%,
+                rgba(255, 248, 235, .04) 100%),
+            url('<?php echo esc_url($tgs_mtt_bg); ?>');
+        background-size: cover;
+        background-position: center;
+    }
+
+    .pos-shop-theme--meo-than-tai > * {
+        position: relative;
+        z-index: 1;
+    }
+
+    .pos-shop-theme--meo-than-tai .pos-compact-panel {
+        background: rgba(255, 251, 245, 0.56);
+        border-color: rgba(241, 198, 192, 0.7);
+    }
+
+    /* Vùng bảng hàng: để TRONG để lộ ảnh (mèo + mây + xèng) ở khoảng trống */
+    .pos-shop-theme--meo-than-tai .pos-compact-panel--table {
+        background: rgba(255, 251, 245, 0.24);
+    }
+
+    .pos-shop-theme--meo-than-tai .pos-compact-table thead th {
+        background: rgba(253, 244, 240, 0.96);
+    }
+
+    .pos-shop-theme--meo-than-tai .pos-compact-table tbody tr td {
+        background: rgba(255, 252, 247, 0.87);
+    }
+
+    .pos-shop-theme--meo-than-tai .pos-compact-table tbody tr.pos-compact-table__empty-row td,
+    .pos-shop-theme--meo-than-tai .pos-compact-table__empty {
+        background: transparent;
+    }
+
+    /*
+     * Nút nhóm điều hướng (Đề nghị / Quỹ / Báo cáo / Thiết lập…): theo ĐÚNG ảnh
+     * mẫu — VIÊN THUỐC SÁNG viền kim, CHỮ + ICON đỏ lộc (icon dùng currentColor
+     * nên tự đỏ). Bản trước tô ĐẶC đỏ nguyên khối, nặng và che mất khung đỏ đặc
+     * trưng của nền ("menu che đi màu đặc trưng"); đổi sang nền sáng để menu nhẹ,
+     * vẫn giữ chất đỏ ở chữ, và để lộ nền phía sau như mẫu.
+     */
+    .pos-shop-theme--meo-than-tai .pos-compact-menu__group-toggle {
+        background: rgba(255, 250, 244, 0.94);
+        border-color: #ECC988;
+        color: #B01226;
+    }
+    .pos-shop-theme--meo-than-tai .pos-compact-menu__group-toggle:hover {
+        background: #FFF2E2;
+        border-color: #E0A83A;
+        color: #9E0C24;
+    }
+
+    .pos-shop-theme--meo-than-tai .pos-compact-menu__btn--promoted {
+        background: #FDF1EF;
+        border-color: #F1C6C0;
+        color: #9E0C24;
+    }
+    .pos-shop-theme--meo-than-tai .pos-compact-menu__btn--promoted:hover {
+        background: #FBE3DF;
+        border-color: #E9A79E;
+    }
+
+    /* Xóa giỏ (phá hoại): giữ trung tính */
+    .pos-shop-theme--meo-than-tai .pos-compact-menu__btn--danger {
+        background: #FFFFFF;
+        border-color: #E5E7EB;
+        color: #6B7280;
+    }
+    .pos-shop-theme--meo-than-tai .pos-compact-menu__btn--danger:hover {
+        background: #FEF2F2;
+        border-color: #FCA5A5;
+        color: #B91C1C;
+    }
+
+    .pos-shop-theme--meo-than-tai .pos-compact-menu__btn--child {
+        background: #FDF1EF;
+        border-color: #F1C6C0;
+        color: #9E0C24;
+    }
+
+    .pos-shop-theme--meo-than-tai .pos-compact-account {
+        background: rgba(255, 251, 245, 0.92);
+        border-color: #F1C6C0;
+    }
+    .pos-shop-theme--meo-than-tai .pos-compact-account__avatar {
+        background: #C8102E;
+    }
+
+    /*
+     * KHỐI TỔNG THANH TOÁN — đỏ → vàng kim (layout pos-compact dùng class
+     * .pos-compact-summary__line--grand; nền mặc định = var(--pos-c-primary)).
+     * Đè gradient + viền kim + đổ bóng đỏ (thay bóng xanh mặc định).
+     */
+    .pos-shop-theme--meo-than-tai .pos-compact-summary__line--grand {
+        background: linear-gradient(135deg, #9E0C24 0%, #C8102E 48%, #E0A83A 100%) !important;
+        box-shadow: 0 0 0 1.5px rgba(255, 214, 90, 0.6) inset,
+            0 3px 10px rgba(158, 12, 36, 0.28) !important;
+    }
+
+    .pos-shop-theme--meo-than-tai .pos-compact-customer-action {
+        background: #FEF3F0;
+        border-color: #F1C6C0;
+        color: #9E0C24;
+    }
+
+    /* Hàng tổng bảng: vàng kim nhạt */
+    .pos-shop-theme--meo-than-tai .pos-compact-table tfoot,
+    .pos-shop-theme--meo-than-tai .pos-compact-table tfoot td {
+        background: rgba(255, 240, 204, 0.78);
+    }
+
+    /* ── HIỆU ỨNG "VÍA MAY MẮN, NỔ DOANH SỐ" ──────────────────────────────── */
+
+    /* Lớp trang trí phủ màn, KHÔNG bắt chuột, dưới hộp thoại */
+    .mtt-decor {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        pointer-events: none;
+        overflow: hidden;
+    }
+
+    /*
+     * XU VÀNG rơi — đồng xu tròn viền kim, lỗ vuông cổ. Ở ẢNH MẪU xèng là trang
+     * trí TĨNH dồn ở mép; nên hiệu ứng động chỉ để "lộc rơi" THI THOẢNG: mỗi đồng
+     * chỉ RƠI trong ~20% chu kỳ rồi NGHỈ 80% còn lại (nằm khuất dưới đáy). 5 đồng
+     * lệch pha đều nhau ⇒ gần như CHỈ MỘT đồng đang rơi tại một thời điểm — không
+     * thành mưa, không chói mắt, không che nội dung.
+     */
+    .mtt-decor .mtt-coin {
+        position: absolute;
+        top: -6%;
+        width: 15px;
+        height: 15px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 34% 30%, #FFF4C2 0%, #F6C64B 42%, #D99A1C 78%, #B97810 100%);
+        box-shadow: 0 0 0 1px #B97810 inset, 0 1px 3px rgba(120, 70, 0, .3);
+        opacity: 0;
+        will-change: transform, opacity;
+        animation: mtt-fall linear infinite;
+    }
+    .mtt-decor .mtt-coin::before {
+        content: '';
+        position: absolute;
+        inset: 40%;
+        border-radius: 2px;
+        background: rgba(150, 92, 12, .5);
+    }
+    @keyframes mtt-fall {
+        0%   { transform: translateY(-8vh) rotate(0deg);      opacity: 0; }
+        2%   { opacity: .5; }
+        16%  { opacity: .5; }
+        20%  { transform: translateY(112vh) rotate(300deg);   opacity: 0; }
+        100% { transform: translateY(112vh) rotate(300deg);   opacity: 0; }
+    }
+
+    /* TIA KIM lấp lánh */
+    .mtt-decor .mtt-spark {
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        opacity: 0;
+        will-change: transform, opacity;
+        animation: mtt-twinkle ease-in-out infinite;
+    }
+    .mtt-decor .mtt-spark::before,
+    .mtt-decor .mtt-spark::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(#FFE08A, #FFB300);
+        clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+    }
+    .mtt-decor .mtt-spark::after { transform: scale(.55) rotate(45deg); opacity: .85; }
+    @keyframes mtt-twinkle {
+        0%, 100% { opacity: 0;   transform: scale(.4) rotate(0deg); }
+        50%      { opacity: .55; transform: scale(.9) rotate(90deg); }
+    }
+
+    /* Nút "Thanh toán" (.pos-compact-submit): vầng sáng kim đập nhẹ */
+    .pos-shop-theme--meo-than-tai .pos-compact-submit {
+        animation: mtt-pay-glow 2.4s ease-in-out infinite;
+    }
+    @keyframes mtt-pay-glow {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(224, 168, 58, 0); }
+        50%      { box-shadow: 0 0 18px 3px rgba(224, 168, 58, .55); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .pos-shop-theme--meo-than-tai::before { display: none; }
+        .mtt-decor { display: none; }
+        .mtt-decor .mtt-coin,
+        .mtt-decor .mtt-spark,
+        .pos-shop-theme--meo-than-tai .pos-compact-submit { animation: none; }
+    }
+
+    @media (max-width: 767px) {
+        .pos-shop-theme--meo-than-tai::before { display: none; }
+        .mtt-decor { display: none; }
+    }
+</style>
+
+<div class="mtt-decor" aria-hidden="true">
+    <?php
+    /*
+     * [left%, delay, duration]. Chu kỳ 20s, cửa sổ rơi ~20% (=4s). 5 đồng lệch pha
+     * đều 4s (0,4,8,12,16) ⇒ mỗi lúc gần như chỉ MỘT đồng đang rơi — "thi thoảng".
+     * Vị trí rải ngang, TRÁNH vùng giữa (bảng hàng) và mép phải (khối tổng).
+     */
+    $tgs_mtt_coins = [
+        [10, 0.0, 20.0], [30, 4.0, 20.0], [52, 8.0, 20.0], [74, 12.0, 20.0], [90, 16.0, 20.0],
+    ];
+    foreach ($tgs_mtt_coins as $c) {
+        printf('<span class="mtt-coin" style="left:%.0f%%;animation-duration:%.1fs;animation-delay:%.1fs"></span>', $c[0], $c[2], $c[1]);
+    }
+    $tgs_mtt_sparks = [[6, 12, 0.6, 3.6], [94, 9, 2.4, 3.9], [50, 7, 3.6, 4.2]];
+    foreach ($tgs_mtt_sparks as $s) {
+        printf('<span class="mtt-spark" style="left:%.0f%%;top:%.0f%%;animation-duration:%.1fs;animation-delay:%.1fs"></span>', $s[0], $s[1], $s[3], $s[2]);
+    }
+    ?>
+</div>

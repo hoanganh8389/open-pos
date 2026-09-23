@@ -167,6 +167,36 @@ class TGS_POS_Shop_Theme
                 ],
             ],
 
+            'meo_than_tai' => [
+                'label'       => 'Mèo Thần Tài',
+                'note'        => 'Nền đỏ – vàng kim, mèo thần tài & tiền vàng bốn góc; có mưa xu và ánh kim cho vía may mắn, nổ doanh số.',
+                'shell_class' => 'pos-shop-theme--meo-than-tai',
+                'file'        => 'theme-meo-than-tai.php',
+                'preview'     => 'giaodienmeo1.webp',
+                'bg'          => 'giaodienmeo1.webp',
+                'mv2'         => [
+                    'primary'      => '#C8102E',
+                    'primary_dark' => '#9E0C24',
+                    'primary_weak' => '#FDF1EF',
+                    'primary_line' => '#F1C6C0',
+                    /*
+                     * Mặt thẻ ngả KEM ẤM khớp với vùng giữa be của ảnh mèo (không
+                     * trắng tinh) — để cả bộ nhìn ra một khối, không phải bản xanh
+                     * dán ảnh phía sau.
+                     */
+                    'card'         => '#FFF9F1',
+                    'canvas'       => '#F7ECDD',
+                    /* Dải cờ mép trên: đỏ lộc – vàng kim, hai màu Tết đứng cạnh nhau */
+                    'strip'        => ['#C8102E', '#E0A83A'],
+                    /*
+                     * Khối TỔNG THANH TOÁN pha đỏ → vàng kim: hai màu kề nhau trên
+                     * vòng màu nên đoạn giữa vẫn tươi, số tiền nổi rõ trên nền ấm.
+                     */
+                    'grand'        => 'linear-gradient(135deg,'
+                        . ' #9E0C24 0%, #C8102E 48%, #E0A83A 100%)',
+                ],
+            ],
+
             /*
              * HAI BẢN CHO MÀN CHẠM — KHÔNG AI CHỌN, TỰ BẬT THEO KHỔ MÀN.
              *

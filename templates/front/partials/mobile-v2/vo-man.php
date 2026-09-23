@@ -180,6 +180,20 @@ $tgs_mv2_theme_class = class_exists('TGS_POS_Shop_Theme')
 
     <?php
     /*
+     * HIỆU ỨNG RIÊNG của giao diện "Mèo Thần Tài" (mưa xu, tia kim, vầng sáng nút
+     * Thanh toán). Chỉ nạp khi đang thật sự dùng theme này VÀ có mv2_tokens (tức
+     * đang ở khổ máy bàn có trang trí — điện thoại/máy tính bảng không nạp). File
+     * tự chứa <style> + lớp trang trí; tắt theme là sạch hoàn toàn.
+     */
+    if (class_exists('TGS_POS_Shop_Theme')
+        && TGS_POS_Shop_Theme::active_key() === 'meo_than_tai'
+        && TGS_POS_Shop_Theme::mv2_tokens()) {
+        TGS_POS_Mobile_V2::screen('theme-meo-than-tai');
+    }
+    ?>
+
+    <?php
+    /*
      * TỪNG MÀN MỘT.
      *
      * Thứ tự khai không quan trọng (chỉ một nhánh x-if đúng tại một thời điểm),
