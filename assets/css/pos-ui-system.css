@@ -711,6 +711,285 @@ body.pos-ui-v2 table.pos-smart-grid .pos-smart-grid-filter {
   font-weight: 400;
 }
 
+.pos-smart-grid-filter-wrap {
+  position: relative;
+  display: grid;
+  grid-template-columns: 31px minmax(32px, 1fr);
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+}
+
+body.pos-ui-v2 table.pos-smart-grid .pos-smart-grid-filter-wrap .pos-smart-grid-filter {
+  min-width: 0;
+  width: 100%;
+  padding-right: 24px !important;
+}
+
+body.pos-ui-v2 table.pos-smart-grid .pos-smart-grid-filter-wrap input[type="search"]::-webkit-search-cancel-button,
+body.pos-ui-v2 table.pos-smart-grid .pos-smart-grid-filter-wrap input[type="search"]::-webkit-search-decoration {
+  display: none;
+  appearance: none;
+}
+
+.pos-smart-grid-filter-operator,
+.pos-smart-grid-filter-menu-button,
+.pos-smart-grid-filter-clear {
+  width: 100%;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 2px;
+  border: 1px solid #b7c6d8;
+  border-radius: 3px;
+  background: #fff;
+  color: #475569;
+  font-size: 10px;
+  line-height: 20px;
+}
+
+.pos-smart-grid-filter-operator {
+  display: none;
+}
+
+.pos-smart-grid-filter-menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 3px;
+  border-color: #9fb1c6;
+  background: #f8fafc;
+  color: #334155;
+  cursor: pointer;
+}
+
+.pos-smart-grid-filter-menu-button svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+
+.pos-smart-grid-filter-menu-button span {
+  font-size: 8px;
+}
+
+.pos-smart-grid-filter-menu-button:hover,
+.pos-smart-grid-filter-menu-button:focus-visible {
+  border-color: #2563eb;
+  background: #eaf2ff;
+  color: #175bd5;
+  outline: none;
+}
+
+.pos-smart-grid-filter-clear {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  z-index: 1;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  border: 0;
+  background: transparent;
+  transform: translateY(-50%);
+  padding: 0;
+  color: #64748b;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.pos-smart-grid-filter-clear:hover {
+  border-color: #ef4444;
+  color: #dc2626;
+}
+
+.pos-smart-grid-filter-menu {
+  position: fixed;
+  z-index: 10050;
+  overflow: hidden;
+  padding: 8px;
+  border: 1px solid #94a8bf;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.24);
+  color: #334155;
+  font-size: 12px;
+}
+
+.pos-smart-grid-filter-menu-title {
+  margin: -8px -8px 8px;
+  padding: 7px 9px;
+  border-bottom: 1px solid #cbd5e1;
+  background: #e8eef5;
+  font-weight: 700;
+}
+
+table[data-smart-grid-header-filter="true"] thead tr:first-child th.has-smart-grid-header-filter {
+  padding-right: 35px !important;
+}
+
+/* Tay kéo mặc định rộng 24px và phủ lên nút lọc. Ở bảng lọc trên header chỉ
+   giữ vùng bắt 8px sát mép; đường kéo vẫn rõ nhưng nút phễu bấm trọn vẹn. */
+table[data-smart-grid-header-filter="true"] thead tr:first-child .pos-excel-resizer {
+  width: 8px;
+}
+
+.pos-smart-grid-header-filter-btn {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #91a7bd;
+  border-radius: 4px;
+  background: linear-gradient(#fff, #edf3f8);
+  color: #0f9f73;
+  font-size: 10px;
+  line-height: 20px;
+  transform: translateY(-50%);
+  cursor: pointer;
+  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.08);
+  touch-action: manipulation;
+  z-index: 20;
+}
+
+.pos-smart-grid-header-filter-btn:hover,
+.pos-smart-grid-header-filter-btn:focus-visible {
+  border-color: #078b67;
+  background: #e7f8f2;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(15, 159, 115, 0.16);
+}
+
+.pos-smart-grid-header-filter-btn:active {
+  background: #d8f3ea;
+  transform: translateY(-50%) scale(0.96);
+}
+
+.pos-smart-grid-filter-menu-sort {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.pos-smart-grid-filter-menu-sort button {
+  padding: 6px 8px;
+  border: 1px solid #c2cedc;
+  border-radius: 4px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pos-smart-grid-filter-menu-sort button:hover {
+  border-color: #0f9f73;
+  color: #078b67;
+}
+
+.pos-smart-grid-filter-menu-custom {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.pos-smart-grid-filter-menu-custom select,
+.pos-smart-grid-filter-menu-custom input,
+.pos-smart-grid-filter-menu-search {
+  width: 100%;
+  height: 30px;
+  padding: 3px 7px;
+  border: 1px solid #b7c6d8;
+  border-radius: 4px;
+  background: #fff;
+  color: #334155;
+  font-size: 12px;
+}
+
+.pos-smart-grid-filter-menu-custom input {
+  grid-column: 2;
+}
+
+.pos-smart-grid-filter-menu-search {
+  margin-bottom: 6px;
+}
+
+.pos-smart-grid-filter-menu-values {
+  max-height: 230px;
+  overflow-y: auto;
+  border: 1px solid #d6e0ea;
+  border-radius: 4px;
+}
+
+.pos-smart-grid-filter-menu-value {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 1px solid #edf1f5;
+  background: #fff;
+  color: #334155;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pos-smart-grid-filter-menu-value input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #0f9f73;
+}
+
+.pos-smart-grid-filter-menu-value small {
+  color: #94a3b8;
+}
+
+.pos-smart-grid-filter-menu-value:hover {
+  background: #edf5ff;
+  color: #175bd5;
+}
+
+.pos-smart-grid-filter-menu-value.is-clear {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f8fafc;
+  font-weight: 700;
+}
+
+.pos-smart-grid-filter-menu-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.pos-smart-grid-filter-menu-actions button {
+  min-width: 76px;
+  padding: 6px 12px;
+  border: 1px solid #b7c6d8;
+  border-radius: 5px;
+  background: #fff;
+  color: #334155;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pos-smart-grid-filter-menu-actions button.is-primary {
+  border-color: #0f9f73;
+  background: #0f9f73;
+  color: #fff;
+}
+
 body.pos-ui-v2 table.pos-smart-grid tbody tr:nth-child(even) td {
   background: #f8fafc;
 }
@@ -1217,6 +1496,199 @@ body.pos-ui-v2 .pos-stock-report.is-density-compact #pos-stock-table .pos-smart-
   color: #475569;
 }
 
+.pos-bctk-split-label,
+.pos-bctk-return-wrap,
+.pos-bctk-grand-total-wrap {
+  display: none;
+}
+
+.pos-bctk-table-card.is-split-sales {
+  overflow: hidden !important;
+}
+
+.pos-bctk-table-card.is-split-sales .pos-bctk-split-label {
+  display: block;
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border-top: 1px solid #91a7bd;
+  border-bottom: 1px solid #91a7bd;
+  background: #dce5ee;
+  color: #26384a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pos-bctk-table-card.is-split-sales .pos-bctk-split-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pos-bctk-table-card.is-split-sales .pos-bctk-split-label button {
+  min-width: 46px;
+  padding: 2px 9px;
+  border: 1px solid #8da4bc;
+  border-radius: 3px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.pos-bctk-table-card.is-split-sales .pos-bctk-split-label button:hover {
+  background: #fff;
+  border-color: #2563eb;
+  color: #1d4ed8;
+}
+
+.pos-bctk-table-card.is-split-sales .pos-bctk-table-wrap {
+  /* Ghi đè flex-basis:auto của layout báo cáo phía dưới file: nếu để auto,
+     phần bán nhiều dòng sẽ chiếm hết chiều cao và ép phần trả lại còn 1 hàng. */
+  flex: 1 1 0 !important;
+  height: 0 !important;
+  min-height: 140px !important;
+  max-height: none !important;
+  overflow: auto;
+}
+
+.pos-bctk-table-card.is-split-sales .pos-bctk-table-wrap.is-section-collapsed {
+  display: none !important;
+}
+
+@media (max-width: 760px) {
+  .pos-bctk-table-card.is-split-sales .pos-bctk-table-wrap {
+    flex: 0 0 auto !important;
+    width: 100%;
+    height: 320px !important;
+    min-height: 220px !important;
+  }
+}
+
+.pos-bctk-table-card.is-split-sales .pos-bctk-return-wrap {
+  display: block;
+}
+
+.pos-bctk-table-card.is-split-sales .pos-bctk-grand-total-wrap {
+  display: block;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-top: 2px solid #7890aa;
+  background: #dce5ee;
+}
+
+.pos-bctk-table-card.is-split-sales #pos-bctk-grand-total-table {
+  width: 100%;
+  min-width: 1400px;
+  table-layout: fixed;
+}
+
+.pos-bctk-table-card.is-split-sales :is(#pos-bctk-table, #pos-bctk-return-table) tfoot td,
+.pos-bctk-table-card.is-split-sales #pos-bctk-grand-total-table tfoot td {
+  height: 25px;
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+  background: #eef3f8 !important;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pos-bctk-table-card.is-split-sales #pos-bctk-grand-total-table tfoot td {
+  background: #dce5ee !important;
+}
+
+/* Ba cột đầu dùng chung đúng offset/độ rộng lấy từ bảng tiêu đề phía trên.
+   Nhờ vậy cả hàng bán, trả lại và tổng cộng cùng ghim mà không chồng cột. */
+.pos-bctk-table-card.is-split-sales :is(#pos-bctk-table, #pos-bctk-return-table, #pos-bctk-grand-total-table) :is(th, td):nth-child(1) {
+  position: sticky !important;
+  left: 0 !important;
+}
+
+.pos-bctk-table-card.is-split-sales :is(#pos-bctk-table, #pos-bctk-return-table, #pos-bctk-grand-total-table) :is(th, td):nth-child(2) {
+  position: sticky !important;
+  left: var(--pos-ledger-freeze-stt) !important;
+}
+
+.pos-bctk-table-card.is-split-sales :is(#pos-bctk-table, #pos-bctk-return-table, #pos-bctk-grand-total-table) :is(th, td):nth-child(3) {
+  position: sticky !important;
+  left: calc(var(--pos-ledger-freeze-stt) + var(--pos-ledger-freeze-sku)) !important;
+  box-shadow: 2px 0 0 #9fb3c9;
+}
+
+.pos-bctk-table-card.is-split-sales :is(#pos-bctk-table, #pos-bctk-return-table) tbody td:nth-child(-n+3) {
+  z-index: 3;
+  background: #fff !important;
+}
+
+.pos-bctk-table-card.is-split-sales :is(#pos-bctk-table, #pos-bctk-return-table, #pos-bctk-grand-total-table) tfoot td:nth-child(-n+3) {
+  z-index: 6;
+}
+
+.pos-bctk-table-card.is-split-sales :is(#pos-bctk-table, #pos-bctk-return-table, #pos-bctk-grand-total-table) tfoot td {
+  border-left: 1px solid #aebfd3 !important;
+  border-right: 1px solid #aebfd3 !important;
+  border-bottom: 1px solid #aebfd3 !important;
+}
+
+.pos-bctk-table-card.is-split-sales .pos-bctk-return-table {
+  width: 100%;
+  min-width: 1400px;
+  table-layout: fixed;
+}
+
+/* HTsoft chỉ dùng một hàng tiêu đề/bộ lọc chung. Giữ thead thứ hai trong DOM
+   để Smart Grid vẫn nhận lọc/sắp xếp đồng bộ, nhưng không vẽ lại trên màn hình. */
+.pos-bctk-table-card.is-split-sales .pos-bctk-return-table thead {
+  display: none;
+}
+
+body.pos-ui-v2 .pos-bctk-table-card.is-split-sales .pos-bctk-return-table th,
+body.pos-ui-v2 .pos-bctk-table-card.is-split-sales .pos-bctk-return-table td {
+  height: 24px;
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+  font-size: 11px;
+}
+
+.pos-bctk-table-card.is-split-sales .pos-bctk-return-table :is(th, td):nth-child(1) {
+  position: sticky;
+  left: 0;
+}
+
+.pos-bctk-table-card.is-split-sales .pos-bctk-return-table :is(th, td):nth-child(2) {
+  position: sticky;
+  left: var(--pos-ledger-freeze-stt);
+}
+
+.pos-bctk-table-card.is-split-sales .pos-bctk-return-table :is(th, td):nth-child(3) {
+  position: sticky;
+  left: calc(var(--pos-ledger-freeze-stt) + var(--pos-ledger-freeze-sku));
+  box-shadow: 2px 0 0 #9fb3c9;
+}
+
+.pos-bctk-table-card.is-split-sales .pos-bctk-return-table tbody td:nth-child(-n+3) {
+  z-index: 2;
+  background: #fff;
+}
+
+.pos-bctk-table-card.is-split-sales .pos-bctk-return-table thead th:nth-child(-n+3) {
+  z-index: 7;
+}
+
+.pos-bctk-report[data-report-type="sales"] .pos-bctk-return-table td[data-bctk-key="sku"],
+.pos-bctk-report[data-report-type="sales"] .pos-bctk-return-table td[data-bctk-key="ten"],
+.pos-bctk-report[data-report-type="sales"] .pos-bctk-return-table td[data-bctk-key="pbh"] {
+  color: #175bd5;
+}
+
+.pos-bctk-report[data-report-type="sales"] .pos-bctk-return-table td[data-bctk-key="gia"],
+.pos-bctk-report[data-report-type="sales"] .pos-bctk-return-table td[data-bctk-key="gia_dvt"],
+.pos-bctk-report[data-report-type="sales"] .pos-bctk-return-table td[data-bctk-key="tien"],
+.pos-bctk-report[data-report-type="sales"] .pos-bctk-return-table td[data-bctk-key="doanh_thu"] {
+  color: #ef2828;
+}
+
 /* Sổ kho theo mặt hàng: bố cục làm việc dạng HTsoft, chỉ áp dụng cho ledger. */
 body.pos-ui-v2 .pos-bctk-report[data-report-type="ledger"] {
   --pos-bctk-col-stt: 50px;
@@ -1609,9 +2081,112 @@ body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar .pos-filter-grid.has-extra {
 
 .pos-bctk-report.is-neutral-sidebar .pos-report-filter-search,
 .pos-bctk-report.is-neutral-sidebar .pos-report-kind-filter,
+.pos-bctk-report.is-neutral-sidebar .pos-report-branch-filter,
 .pos-bctk-report.is-neutral-sidebar .pos-filter-grid > .pos-btn {
   grid-column: 1 / -1;
 }
+
+.pos-htsoft-site-picker {
+  display: grid;
+}
+
+.pos-htsoft-picker-block {
+  overflow: hidden;
+  max-height: 180px;
+  border: 1px solid #aebfd3;
+  border-radius: 3px;
+  background: #fff;
+}
+
+.pos-htsoft-picker-head,
+.pos-htsoft-picker-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px;
+  align-items: center;
+}
+
+.pos-htsoft-picker-head {
+  min-height: 23px;
+  border-bottom: 1px solid #aebfd3;
+  background: #e8eef5;
+  color: #334155;
+  font-size: 11px;
+}
+
+.pos-htsoft-picker-head > *,
+.pos-htsoft-picker-row > * {
+  padding: 2px 6px;
+}
+
+.pos-htsoft-picker-head > :last-child,
+.pos-htsoft-picker-row > :last-child {
+  justify-self: center;
+}
+
+.pos-htsoft-picker-list {
+  max-height: 120px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.pos-htsoft-picker-search {
+  padding: 4px;
+  border-bottom: 1px solid #d6e0ea;
+  background: #f8fafc;
+}
+
+.pos-htsoft-picker-search input {
+  width: 100%;
+  height: 25px;
+  min-height: 25px !important;
+  padding: 2px 7px;
+  border: 1px solid #b7c6d8;
+  border-radius: 3px;
+  background: #fff;
+  color: #334155;
+  font-size: 11px !important;
+  outline: none;
+}
+
+.pos-htsoft-picker-search input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.15);
+}
+
+.pos-htsoft-picker-row {
+  min-height: 24px;
+  margin: 0;
+  border-bottom: 1px solid #d6e0ea;
+  color: #334155;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.pos-htsoft-picker-row:last-child {
+  border-bottom: 0;
+}
+
+.pos-htsoft-picker-row:hover,
+.pos-htsoft-picker-row:has(input:checked) {
+  background: #edf5ff;
+  color: #175bd5;
+}
+
+.pos-htsoft-picker-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pos-htsoft-picker-row input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #175bd5;
+}
+
 
 .pos-bctk-report.is-neutral-sidebar .pos-filter-label-text {
   font-size: 11px;

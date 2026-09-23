@@ -72,6 +72,33 @@ $is_sales = ($report_type === 'sales');
 $is_sales_summary = ($report_type === 'sales_summary');
 $uses_compact_sidebar = ($is_ledger || $is_cskh || $is_sales || $is_sales_summary);
 $uses_neutral_sidebar = ($is_cskh || $is_sales || $is_sales_summary);
+$report_branches = [];
+if ($is_sales) {
+    $branch_ids = array_map('intval', array_keys((array) get_blogs_of_user(get_current_user_id())));
+    if (class_exists('TGS_POS_Site_Permission')) {
+        $permission_manager = TGS_POS_Site_Permission::get_instance();
+        if ($permission_manager && method_exists($permission_manager, 'get_user_allowed_sites')) {
+            $branch_ids = array_merge($branch_ids, $permission_manager->get_user_allowed_sites(get_current_user_id()));
+        }
+    }
+    $branch_ids[] = (int) get_current_blog_id();
+    $branch_ids = array_values(array_unique(array_filter($branch_ids)));
+    if (class_exists('TGS_POS_Internal_Transfer_Service')) {
+        $report_branches = TGS_POS_Internal_Transfer_Service::get_sites_info($branch_ids);
+    }
+    foreach ($branch_ids as $branch_id) {
+        if (isset($report_branches[$branch_id])) continue;
+        $details = get_blog_details($branch_id);
+        $report_branches[$branch_id] = [
+            'blog_id' => $branch_id,
+            'code' => '',
+            'name' => $details && !empty($details->blogname) ? $details->blogname : ('Chi nhánh #' . $branch_id),
+        ];
+    }
+    uasort($report_branches, static function ($left, $right) {
+        return strnatcasecmp((string) ($left['code'] ?? ''), (string) ($right['code'] ?? ''));
+    });
+}
 $config['columns'] = array_values(array_filter($config['columns'], static function ($column) {
     return ($column['key'] ?? '') !== 'kh_ma';
 }));
@@ -117,15 +144,53 @@ tgs_pos_layout_header($config['title'], $report_type);
                     <select id="pos-bctk-kind" class="pos-filter-input"><option value="sale">Bán hàng</option><option value="return">Trả hàng</option><option value="all">Tất cả</option></select>
                 </label>
             <?php endif; ?>
-            <button id="pos-bctk-apply" type="button" class="pos-btn pos-btn-primary">L&#7885;c</button>
-            <button id="pos-bctk-reset" type="button" class="pos-btn pos-btn-secondary pos-today-btn">
-                <span class="pos-today-btn__label">H&#244;m nay</span>
-                <span class="pos-today-btn__state">&#8226; &#272;&#227; ch&#7885;n</span>
-            </button>
-            <label class="<?php echo $uses_compact_sidebar ? '' : 'hidden '; ?>pos-filter-label pos-report-filter-search">
-                <span class="pos-filter-label-text">Tìm kiếm</span>
-                <input id="pos-bctk-search" type="search" class="pos-filter-input" placeholder="<?php echo $is_ledger ? 'Mã hàng, tên hàng...' : 'Mã phiếu, mã hàng, khách hàng...'; ?>">
-            </label>
+            <?php if ($is_sales) : ?>
+                <div class="pos-report-branch-filter pos-htsoft-site-picker">
+                    <select id="pos-bctk-branch" class="hidden" aria-hidden="true" tabindex="-1">
+                        <?php foreach ($report_branches as $branch) :
+                            $branch_id = (int) ($branch['blog_id'] ?? 0);
+                            $branch_code = trim((string) ($branch['code'] ?? ''));
+                            $branch_name = trim((string) ($branch['name'] ?? ''));
+                            $branch_label = trim(($branch_code !== '' ? $branch_code . ' - ' : '') . $branch_name);
+                        ?>
+                            <option value="<?php echo esc_attr($branch_id); ?>" <?php selected($branch_id, get_current_blog_id()); ?>><?php echo esc_html($branch_label); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <div class="pos-htsoft-picker-block">
+                        <div class="pos-htsoft-picker-head"><strong>Chi nhánh</strong><span>Chọn</span></div>
+                        <div class="pos-htsoft-picker-search">
+                            <input type="search" id="pos-bctk-branch-search" placeholder="Tìm mã, tên chi nhánh..." autocomplete="off">
+                        </div>
+                        <div class="pos-htsoft-picker-list">
+                            <?php foreach ($report_branches as $branch) :
+                                $branch_id = (int) ($branch['blog_id'] ?? 0);
+                                $branch_code = trim((string) ($branch['code'] ?? ''));
+                                $branch_name = trim((string) ($branch['name'] ?? ''));
+                                $branch_label = trim(($branch_code !== '' ? $branch_code . ' - ' : '') . $branch_name);
+                            ?>
+                                <label class="pos-htsoft-picker-row" data-branch-search="<?php echo esc_attr($branch_label); ?>">
+                                    <span title="<?php echo esc_attr($branch_label); ?>"><?php echo esc_html($branch_label); ?></span>
+                                    <input type="radio" name="pos-bctk-branch-choice" value="<?php echo esc_attr($branch_id); ?>"
+                                        data-branch-code="<?php echo esc_attr($branch_code !== '' ? $branch_code : $branch_id); ?>"
+                                        data-branch-name="<?php echo esc_attr($branch_name); ?>"
+                                        <?php checked($branch_id, get_current_blog_id()); ?>>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+            <?php endif; ?>
+            <button id="pos-bctk-apply" type="button" class="pos-btn pos-btn-primary"><?php echo $is_sales ? 'Tìm kiếm' : 'L&#7885;c'; ?></button>
+            <?php if (!$is_sales) : ?>
+                <button id="pos-bctk-reset" type="button" class="pos-btn pos-btn-secondary pos-today-btn">
+                    <span class="pos-today-btn__label">H&#244;m nay</span>
+                    <span class="pos-today-btn__state">&#8226; &#272;&#227; ch&#7885;n</span>
+                </button>
+                <label class="<?php echo $uses_compact_sidebar ? '' : 'hidden '; ?>pos-filter-label pos-report-filter-search">
+                    <span class="pos-filter-label-text">Tìm kiếm</span>
+                    <input id="pos-bctk-search" type="search" class="pos-filter-input" placeholder="<?php echo $is_ledger ? 'Mã hàng, tên hàng...' : 'Mã phiếu, mã hàng, khách hàng...'; ?>">
+                </label>
+            <?php endif; ?>
             <button id="pos-bctk-search-btn" type="button" class="pos-btn pos-btn-primary">Tìm kiếm</button>
         </div>
         <?php if ($is_ledger) : ?>
@@ -258,6 +323,7 @@ tgs_pos_layout_header($config['title'], $report_type);
 </div>
 <?php endif; ?>
 <script type="application/json" id="pos-bctk-config"><?php echo wp_json_encode([
+    'reportType' => $report_type,
     'action' => $config['action'],
     'columns' => $config['columns'],
     'totals' => $config['totals'],
@@ -266,6 +332,7 @@ tgs_pos_layout_header($config['title'], $report_type);
     // Drill-down: ở "Sổ kho theo mặt hàng" bấm 1 dòng -> mở Thẻ kho chi tiết đã điền sẵn mã.
     'stockCardUrl' => ($report_type === 'ledger') ? home_url('pos-stock-card') : '',
     'blogId' => get_current_blog_id(),
+    'currentBlogId' => get_current_blog_id(),
     'store' => [
         'name' => (trim((string) get_option('tgs_shop_name', '')) !== '') ? get_option('tgs_shop_name') : get_bloginfo('name'),
         'logo' => get_option('tgs_shop_logo', ''),
