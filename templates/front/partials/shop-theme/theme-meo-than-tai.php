@@ -226,6 +226,35 @@ $tgs_mtt_cat .= (strpos($tgs_mtt_cat, '?') !== false ? '&' : '?') . 'v=4';
         background: linear-gradient(135deg, #9E0C24 0%, #C8102E 48%, #E0A83A 100%) !important;
         box-shadow: 0 0 0 1.5px rgba(255, 214, 90, 0.6) inset,
             0 3px 10px rgba(158, 12, 36, 0.28) !important;
+        position: relative;
+        overflow: hidden;
+    }
+    /*
+     * ÁNH VÀNG QUÉT ngang khối tổng — vệt sáng kim lướt qua rồi nghỉ (chu kỳ 5.5s,
+     * quét ~1.2s). Cho cảm giác "vàng lấp lánh" đúng như user mong. Vệt nghiêng,
+     * clip trong bo góc (overflow:hidden ở trên), KHÔNG bắt chuột.
+     */
+    .pos-shop-theme--meo-than-tai .pos-compact-summary__line--grand::after {
+        content: '';
+        position: absolute;
+        top: -20%;
+        left: -70%;
+        width: 45%;
+        height: 140%;
+        background: linear-gradient(105deg,
+            transparent 0%,
+            rgba(255, 240, 190, 0.12) 38%,
+            rgba(255, 250, 224, 0.72) 50%,
+            rgba(255, 240, 190, 0.12) 62%,
+            transparent 100%);
+        transform: skewX(-16deg);
+        pointer-events: none;
+        animation: mtt-grand-shine 5.5s ease-in-out infinite;
+    }
+    @keyframes mtt-grand-shine {
+        0%   { left: -70%; }
+        22%  { left: 130%; }
+        100% { left: 130%; }
     }
 
     .pos-shop-theme--meo-than-tai .pos-compact-customer-action {
@@ -339,14 +368,69 @@ $tgs_mtt_cat .= (strpos($tgs_mtt_cat, '?') !== false ? '&' : '?') . 'v=4';
         94%           { opacity: 0;   transform: scale(2.1); }
     }
 
+    /*
+     * MÈO NÓI CHUYỆN — bong bóng thoại THI THOẢNG hiện câu chúc rồi tắt. Mỗi bong
+     * bóng idle phần lớn chu kỳ, chỉ hiện ~3s; nhiều câu lệch pha ⇒ chốc chốc mèo
+     * "nói" một câu khác nhau. Đặt nép trái con mèo (góc phải trên), đuôi trỏ sang
+     * mèo. Trang trí thuần, pointer-events:none.
+     */
+    .mtt-decor .mtt-say {
+        position: absolute;
+        top: 26px;
+        right: 500px;
+        max-width: 210px;
+        padding: 7px 13px;
+        border-radius: 14px 14px 4px 14px;
+        background: rgba(255, 252, 246, 0.98);
+        border: 1.5px solid #E4B15A;
+        color: #C8102E;
+        font-weight: 800;
+        font-size: 13px;
+        line-height: 1.2;
+        white-space: nowrap;
+        box-shadow: 0 5px 16px rgba(158, 12, 36, 0.22);
+        opacity: 0;
+        transform: translateY(6px) scale(0.9);
+        transform-origin: right bottom;
+        will-change: opacity, transform;
+        animation: mtt-say-pop 36s ease-in-out infinite;
+    }
+    /* đuôi bong bóng trỏ sang phải (về phía mèo) */
+    .mtt-decor .mtt-say::after {
+        content: '';
+        position: absolute;
+        right: 16px;
+        bottom: -6px;
+        width: 12px;
+        height: 12px;
+        background: rgba(255, 252, 246, 0.98);
+        border-right: 1.5px solid #E4B15A;
+        border-bottom: 1.5px solid #E4B15A;
+        transform: rotate(45deg);
+    }
+    @keyframes mtt-say-pop {
+        0%, 4%    { opacity: 0; transform: translateY(6px) scale(0.9); }
+        7%        { opacity: 1; transform: translateY(0) scale(1); }
+        16%       { opacity: 1; transform: translateY(0) scale(1); }
+        20%, 100% { opacity: 0; transform: translateY(-4px) scale(0.95); }
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .pos-shop-theme--meo-than-tai::before { display: none; }
         .mtt-decor { display: none; }
         .mtt-decor .mtt-coin,
         .mtt-decor .mtt-spark,
         .mtt-decor .mtt-burst,
+        .mtt-decor .mtt-say,
+        .pos-shop-theme--meo-than-tai .pos-compact-summary__line--grand::after,
         .pos-shop-theme--meo-than-tai .pos-compact-panel--header::after,
         .pos-shop-theme--meo-than-tai .pos-compact-submit { animation: none; }
+        .pos-shop-theme--meo-than-tai .pos-compact-summary__line--grand::after { display: none; }
+    }
+
+    /* Màn chưa đủ rộng: khoảng trống co lại, ẩn bong bóng thoại kẻo đè menu */
+    @media (max-width: 1180px) {
+        .mtt-decor .mtt-say { display: none; }
     }
 
     @media (max-width: 767px) {
@@ -376,6 +460,17 @@ $tgs_mtt_cat .= (strpos($tgs_mtt_cat, '?') !== false ? '&' : '?') . 'v=4';
     $tgs_mtt_bursts = [[83, 7, 0.0, 13.0], [90, 84, 6.5, 13.0], [46, 12, 3.2, 15.0]];
     foreach ($tgs_mtt_bursts as $b) {
         printf('<span class="mtt-burst" style="left:%.0f%%;top:%.0f%%;animation-duration:%.1fs;animation-delay:%.1fs"></span>', $b[0], $b[1], $b[3], $b[2]);
+    }
+    // Mèo nói chuyện — luân phiên câu chúc; chu kỳ 36s, delay đều 7.2s ⇒ ~mỗi 7s một câu.
+    $tgs_mtt_says = [
+        'Chúc bán đắt hàng! 🧧',
+        'Lộc phát, tiền vô! 🪙',
+        'Vạn sự như ý nha!',
+        'May mắn cả ngày! ✨',
+        'Đông khách nhé! 🎉',
+    ];
+    foreach ($tgs_mtt_says as $i => $msg) {
+        printf('<span class="mtt-say" style="animation-delay:%.1fs">%s</span>', $i * 7.2, esc_html($msg));
     }
     ?>
 </div>
