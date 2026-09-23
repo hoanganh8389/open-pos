@@ -1567,22 +1567,48 @@ class TGS_POS_HTsoft_Invoice_Push
         if ($item_ledger <= 0) { $item_ledger = $sale_ledger_id; }
         $item_rows = $wpdb->get_results($wpdb->prepare(
             "SELECT local_product_sku AS sku, local_ledger_item_tax_percent AS rate,
-                    local_ledger_item_discount_amount AS ck
+                    local_ledger_item_discount_amount AS ck, quantity AS qty,
+                    COALESCE(price,0) AS gia, COALESCE(local_ledger_item_tax_amount,0) AS tax_amt,
+                    COALESCE(local_ledger_item_unit_ratio,1) AS ratio
                FROM {$wpdb->prefix}local_ledger_item
               WHERE local_ledger_id=%d AND (is_deleted=0 OR is_deleted IS NULL)",
             $item_ledger
         ), ARRAY_A);
+        $tax_src = 'none';
         foreach ((array) $item_rows as $ir) {
             $sku = trim((string) ($ir['sku'] ?? ''));
             if ($sku === '') { continue; }
-            $line = ['sku' => $sku, 'rate' => max(0.0, (float) ($ir['rate'] ?? 0))];
-            // Gán tiền thuế eVAT thật của dòng (nếu payload có) → connector dùng thẳng, khớp eVAT.
-            if (!empty($evat_tax_q[$sku])) {
-                $line['tax'] = (float) array_shift($evat_tax_q[$sku]);
+            $rate = max(0.0, (float) ($ir['rate'] ?? 0));
+            $line = ['sku' => $sku, 'rate' => $rate];
+            $tax_val = null;
+            // TỰ TÍNH TIỀN THUẾ eVAT per-dòng bằng api_line_amounts từ DỮ LIỆU LOCAL hiện tại — khớp
+            // eVAT thật kể cả HÓA ĐƠN THAY THẾ (payload lưu là của HĐ gốc, thuế cũ) hay đơn cũ. KHÔNG
+            // phụ thuộc issue_request_payload. Fallback: payload → (connector tự tính) khi tắt viettel.
+            if ($rate > 0 && class_exists('TGS_Viettel_Invoice_Flow_Service')
+                && method_exists('TGS_Viettel_Invoice_Flow_Service', 'api_line_amounts')) {
+                $qty = (float) ($ir['qty'] ?? 0);
+                $gia = (float) ($ir['gia'] ?? 0);
+                $ck  = (float) ($ir['ck'] ?? 0);
+                $ratio = max(1.0, (float) ($ir['ratio'] ?? 1));
+                $stored_tax = (float) ($ir['tax_amt'] ?? 0);
+                // Gross = số khách trả (sale_line_total, làm tròn ĐVT bán) — GIỐNG lúc phát hành eVAT.
+                $with_tax = method_exists('TGS_Viettel_Invoice_Flow_Service', 'sale_line_total')
+                    ? (int) round((float) TGS_Viettel_Invoice_Flow_Service::sale_line_total($qty, $gia, $ck, $stored_tax, $rate, $ratio))
+                    : (int) round(($qty * $gia - $ck) * (1 + $rate / 100));
+                $m  = class_exists('TGS_POS_Money') ? TGS_POS_Money::line($qty, $gia, $ck, $rate) : null;
+                $dg = ($m && isset($m['don_gia_gui_thue'])) ? (float) $m['don_gia_gui_thue'] : ($qty != 0 ? ($qty * $gia - $ck) / $qty : $gia);
+                $al = TGS_Viettel_Invoice_Flow_Service::api_line_amounts($qty, $dg, $with_tax, $rate);
+                $tax_val = (float) ($al['tax_amount'] ?? 0);
+                $tax_src = 'api_line_amounts';
+            } elseif (!empty($evat_tax_q[$sku])) {
+                $tax_val = (float) array_shift($evat_tax_q[$sku]);
+                $tax_src = 'payload';
             }
+            if ($tax_val !== null) { $line['tax'] = $tax_val; }
             $vat_lines[] = $line;
             $discount_total += (float) ($ir['ck'] ?? 0);
         }
+        $push_evat_dbg['tax_src'] = $tax_src;
 
         // 4) Đẩy sang HTsoft (ghi thẳng bảng VAT).
         try {
