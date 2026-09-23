@@ -600,7 +600,9 @@ if (!class_exists('Tmdpos_Init')) {
                 ));
             }
             if (is_page(array('pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary'))) {
-                wp_enqueue_script('tmdpos-bctk-reports-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-bctk-reports.js', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-bctk-reports.js'), true);
+                // SheetJS để "Trợ giúp đối soát" (màn Báo cáo bán hàng) đọc file Excel HTsoft.
+                wp_enqueue_script('sheetjs-style', 'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js', array(), '1.2.0', true);
+                wp_enqueue_script('tmdpos-bctk-reports-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-bctk-reports.js', array('sheetjs-style'), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-bctk-reports.js'), true);
                 wp_localize_script('tmdpos-bctk-reports-js', 'posBctkReports', array(
                     'ajaxUrl' => admin_url('admin-ajax.php'),
                     'nonce' => wp_create_nonce('tmd_pos_nonce'),

@@ -87,6 +87,9 @@ tgs_pos_layout_header($config['title'], $report_type);
                 <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-bctk-table" data-export-filename="<?php echo esc_attr($report_type); ?>">
                     <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
                 </div>
+                <?php if ($is_sales) : ?>
+                <button id="pos-bctk-reconcile" type="button" class="pos-btn pos-btn-sm pos-btn-secondary" title="Đối soát Trước thuế theo số phiếu với file Excel HTsoft">🔎 Trợ giúp đối soát</button>
+                <?php endif; ?>
                 <button id="pos-bctk-refresh" type="button" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
             </div>
         </div>
@@ -136,6 +139,9 @@ tgs_pos_layout_header($config['title'], $report_type);
                 <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-bctk-table" data-export-filename="<?php echo esc_attr($report_type); ?>">
                     <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
                 </div>
+                <?php if ($is_sales) : ?>
+                <button id="pos-bctk-reconcile" type="button" class="pos-btn pos-btn-sm pos-btn-secondary" title="Đối soát Trước thuế theo số phiếu với file Excel HTsoft">🔎 Trợ giúp đối soát</button>
+                <?php endif; ?>
                 <button id="pos-bctk-refresh" type="button" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
             </div>
         <?php endif; ?>
@@ -210,6 +216,46 @@ tgs_pos_layout_header($config['title'], $report_type);
 
     <?php $receipt_template_path = TMDPOS_PLUGIN_PATH . 'assets/js/pos-receipt-template.js'; ?>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-receipt-template.js'); ?>?ver=<?php echo esc_attr(file_exists($receipt_template_path) ? filemtime($receipt_template_path) : '1'); ?>"></script>
+<?php endif; ?>
+
+<?php if ($is_sales) : ?>
+<!-- TRỢ GIÚP ĐỐI SOÁT: nhập file Excel HTsoft (số phiếu + trước thuế) → so với BTsoft theo từng số phiếu.
+     Phát hiện: lệch tiền, phiếu chỉ có ở BTsoft (HTsoft thiếu), phiếu chỉ có ở HTsoft (BTsoft thiếu). -->
+<div id="pos-recon-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true">
+    <button type="button" class="fixed inset-0 bg-black bg-opacity-50" data-recon-close aria-label="Đóng"></button>
+    <div class="relative flex w-full max-w-4xl max-h-[90vh] flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-300 bg-slate-50 px-5 py-3">
+            <div>
+                <h3 class="text-base font-bold text-slate-900">🔎 Trợ giúp đối soát Trước thuế (BTsoft ↔ HTsoft)</h3>
+                <p class="text-xs text-slate-500">So <b>tổng "Trước thuế" theo từng số phiếu</b> giữa báo cáo BTsoft (đang xem) và file Excel HTsoft.</p>
+            </div>
+            <button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-recon-close>Đóng</button>
+        </div>
+        <div class="border-b border-slate-200 px-5 py-3 space-y-2">
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+                <label class="font-medium text-slate-700">1. Chọn file Excel HTsoft:</label>
+                <input id="pos-recon-file" type="file" accept=".xlsx,.xls" class="text-sm">
+            </div>
+            <div id="pos-recon-map" class="flex flex-wrap items-center gap-3 text-sm hidden">
+                <div class="flex items-center gap-1">
+                    <label class="text-slate-700">Tab (sheet):</label>
+                    <select id="pos-recon-sheet" class="pos-filter-input"></select>
+                </div>
+                <div class="flex items-center gap-1">
+                    <label class="text-slate-700">Cột Số phiếu:</label>
+                    <select id="pos-recon-col-code" class="pos-filter-input"></select>
+                </div>
+                <div class="flex items-center gap-1">
+                    <label class="text-slate-700">Cột Trước thuế:</label>
+                    <select id="pos-recon-col-amt" class="pos-filter-input"></select>
+                </div>
+                <button type="button" id="pos-recon-run" class="pos-btn pos-btn-primary pos-btn-sm">Đối soát</button>
+            </div>
+            <div id="pos-recon-summary" class="text-sm text-slate-600 hidden"></div>
+        </div>
+        <div id="pos-recon-result" class="flex-1 overflow-auto px-5 py-3 text-sm"></div>
+    </div>
+</div>
 <?php endif; ?>
 <script type="application/json" id="pos-bctk-config"><?php echo wp_json_encode([
     'action' => $config['action'],

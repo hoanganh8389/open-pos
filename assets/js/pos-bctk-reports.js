@@ -461,6 +461,167 @@
         }));
     });
 
+    /* ================================================================
+     * TRỢ GIÚP ĐỐI SOÁT: BTsoft (báo cáo đang xem) ↔ Excel HTsoft, theo SỐ PHIẾU.
+     * So tổng "Trước thuế" từng phiếu; báo lệch tiền + phiếu chỉ-có-1-bên.
+     * ============================================================== */
+    (function initReconcile() {
+        var openBtn = document.getElementById('pos-bctk-reconcile');
+        var modal = document.getElementById('pos-recon-modal');
+        if (!openBtn || !modal) return; // chỉ có ở màn Báo cáo bán hàng
+
+        var fileInput = document.getElementById('pos-recon-file');
+        var mapBox = document.getElementById('pos-recon-map');
+        var sheetSel = document.getElementById('pos-recon-sheet');
+        var codeSel = document.getElementById('pos-recon-col-code');
+        var amtSel = document.getElementById('pos-recon-col-amt');
+        var runBtn = document.getElementById('pos-recon-run');
+        var summaryEl = document.getElementById('pos-recon-summary');
+        var resultEl = document.getElementById('pos-recon-result');
+        var workbook = null;
+
+        function normCode(v) { return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, ''); }
+        function toNum(v) {
+            if (typeof v === 'number') return v;
+            var s = String(v == null ? '' : v).replace(/[^\d,.\-]/g, '').trim();
+            if (!s) return 0;
+            if (s.indexOf('.') !== -1 && s.indexOf(',') !== -1) { s = s.replace(/\./g, '').replace(',', '.'); }
+            else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) { s = s.replace(/\./g, ''); }
+            else if (s.indexOf(',') !== -1) { s = s.replace(',', '.'); }
+            var n = Number(s); return isFinite(n) ? n : 0;
+        }
+        function fmt(n) { return Math.round(n).toLocaleString('vi-VN') + ' đ'; }
+
+        function openModal() { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+        function closeModal() { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+
+        // BTsoft: gộp "trước thuế" theo số phiếu (pbh) từ dữ liệu báo cáo đang xem.
+        function btsoftMap() {
+            var m = {};
+            (reportRows || []).forEach(function (r) {
+                var code = normCode(r.pbh);
+                if (!code) return;
+                m[code] = (m[code] || 0) + toNum(r.truoc_thue);
+            });
+            return m;
+        }
+
+        // Đổ dropdown cột từ dòng tiêu đề của sheet; auto-đoán cột số phiếu + trước thuế.
+        function fillColumns() {
+            var name = sheetSel.value;
+            var sheet = workbook && workbook.Sheets[name];
+            if (!sheet) return;
+            var aoa = window.XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' }) || [];
+            var header = aoa[0] || [];
+            var optsHtml = header.map(function (h, i) {
+                var label = String(h || '').trim() || ('Cột ' + String.fromCharCode(65 + (i % 26)));
+                return '<option value="' + i + '">' + label.replace(/[<>&]/g, '') + '</option>';
+            }).join('');
+            codeSel.innerHTML = optsHtml;
+            amtSel.innerHTML = optsHtml;
+            // Auto-đoán theo tên tiêu đề (bỏ dấu).
+            var norm = function (s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
+            header.forEach(function (h, i) {
+                var t = norm(h);
+                if (/(so ?phieu|so ?hd|so ?hoa ?don|bhdcode|ma ?phieu|^so$)/.test(t)) { codeSel.value = String(i); }
+                if (/(truoc ?thue|chua ?thue|pretax|thanh ?tien ?truoc)/.test(t)) { amtSel.value = String(i); }
+            });
+        }
+
+        fileInput.addEventListener('change', function () {
+            var f = fileInput.files && fileInput.files[0];
+            resultEl.innerHTML = ''; summaryEl.classList.add('hidden');
+            if (!f) { mapBox.classList.add('hidden'); return; }
+            if (!window.XLSX) { resultEl.innerHTML = '<p class="text-rose-600">Thư viện đọc Excel chưa sẵn sàng — tải lại trang.</p>'; return; }
+            var reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    workbook = window.XLSX.read(e.target.result, { type: 'array' });
+                    sheetSel.innerHTML = (workbook.SheetNames || []).map(function (n) {
+                        return '<option value="' + n.replace(/[<>&"]/g, '') + '">' + n.replace(/[<>&]/g, '') + '</option>';
+                    }).join('');
+                    fillColumns();
+                    mapBox.classList.remove('hidden');
+                } catch (err) {
+                    resultEl.innerHTML = '<p class="text-rose-600">Không đọc được file Excel: ' + (err.message || '') + '</p>';
+                }
+            };
+            reader.readAsArrayBuffer(f);
+        });
+        sheetSel.addEventListener('change', fillColumns);
+
+        runBtn.addEventListener('click', function () {
+            var name = sheetSel.value;
+            var sheet = workbook && workbook.Sheets[name];
+            if (!sheet) { return; }
+            var ci = parseInt(codeSel.value, 10);
+            var ai = parseInt(amtSel.value, 10);
+            var aoa = window.XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' }) || [];
+            // HTsoft: gộp theo số phiếu (bỏ dòng tiêu đề).
+            var ht = {};
+            for (var i = 1; i < aoa.length; i++) {
+                var row = aoa[i] || [];
+                var code = normCode(row[ci]);
+                if (!code) continue;
+                ht[code] = (ht[code] || 0) + toNum(row[ai]);
+            }
+            var bt = btsoftMap();
+
+            var diff = [], onlyBt = [], onlyHt = [];
+            Object.keys(bt).forEach(function (code) {
+                if (Object.prototype.hasOwnProperty.call(ht, code)) {
+                    var d = Math.round(bt[code]) - Math.round(ht[code]);
+                    if (d !== 0) { diff.push({ code: code, bt: bt[code], ht: ht[code], d: d }); }
+                } else { onlyBt.push({ code: code, bt: bt[code] }); }
+            });
+            Object.keys(ht).forEach(function (code) {
+                if (!Object.prototype.hasOwnProperty.call(bt, code)) { onlyHt.push({ code: code, ht: ht[code] }); }
+            });
+            diff.sort(function (a, b) { return Math.abs(b.d) - Math.abs(a.d); });
+
+            summaryEl.classList.remove('hidden');
+            summaryEl.innerHTML = 'BTsoft: <b>' + Object.keys(bt).length + '</b> phiếu · HTsoft: <b>' + Object.keys(ht).length
+                + '</b> phiếu · <span class="text-rose-600">Lệch tiền: <b>' + diff.length + '</b></span> · '
+                + '<span class="text-amber-600">Chỉ BTsoft: <b>' + onlyBt.length + '</b></span> · '
+                + '<span class="text-sky-600">Chỉ HTsoft: <b>' + onlyHt.length + '</b></span>';
+
+            function tbl(title, cls, rows, cols) {
+                if (!rows.length) return '<div class="mb-3"><div class="' + cls + ' font-semibold">' + title + ': 0</div></div>';
+                var head = '<tr>' + cols.map(function (c) { return '<th class="border-b px-2 py-1 text-left">' + c.h + '</th>'; }).join('') + '</tr>';
+                var bodyHtml = rows.map(function (r) {
+                    return '<tr>' + cols.map(function (c) { return '<td class="border-b px-2 py-1 ' + (c.num ? 'text-right' : '') + '">' + c.v(r) + '</td>'; }).join('') + '</tr>';
+                }).join('');
+                return '<div class="mb-4"><div class="' + cls + ' font-semibold mb-1">' + title + ': ' + rows.length + '</div>'
+                    + '<table class="w-full text-xs border border-slate-200">' + head + bodyHtml + '</table></div>';
+            }
+            resultEl.innerHTML =
+                tbl('⚠ LỆCH TIỀN (số phiếu có ở cả 2, khác tiền)', 'text-rose-600', diff, [
+                    { h: 'Số phiếu', v: function (r) { return r.code; } },
+                    { h: 'BTsoft', num: 1, v: function (r) { return fmt(r.bt); } },
+                    { h: 'HTsoft', num: 1, v: function (r) { return fmt(r.ht); } },
+                    { h: 'Chênh (BT−HT)', num: 1, v: function (r) { return '<b>' + fmt(r.d) + '</b>'; } }
+                ])
+                + tbl('🟡 CHỈ CÓ Ở BTsoft (HTsoft thiếu)', 'text-amber-600', onlyBt, [
+                    { h: 'Số phiếu', v: function (r) { return r.code; } },
+                    { h: 'BTsoft', num: 1, v: function (r) { return fmt(r.bt); } }
+                ])
+                + tbl('🔵 CHỈ CÓ Ở HTsoft (BTsoft thiếu)', 'text-sky-600', onlyHt, [
+                    { h: 'Số phiếu', v: function (r) { return r.code; } },
+                    { h: 'HTsoft', num: 1, v: function (r) { return fmt(r.ht); } }
+                ]);
+        });
+
+        openBtn.addEventListener('click', function () {
+            if (!reportRows || !reportRows.length) { alert('Chưa có dữ liệu báo cáo — bấm Lọc để tải dữ liệu BTsoft trước.'); return; }
+            resultEl.innerHTML = '<p class="text-slate-500">Chọn file Excel HTsoft (số phiếu + trước thuế) rồi bấm "Đối soát".</p>';
+            openModal();
+        });
+        Array.prototype.forEach.call(modal.querySelectorAll('[data-recon-close]'), function (el) {
+            el.addEventListener('click', closeModal);
+        });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal(); });
+    }());
+
     // Drill-down thẻ kho chi tiết (chỉ báo cáo Sổ kho theo mặt hàng): bấm 1 dòng mã hàng -> mở thẻ kho.
     if (config.stockCardUrl) {
         var openStockCard = function (event) {

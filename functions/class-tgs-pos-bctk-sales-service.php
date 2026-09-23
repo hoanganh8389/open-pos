@@ -566,8 +566,20 @@ final class TGS_POS_BCTK_Sales_Service
             $bctk_ck_sale  = max(0.0, round($bctk_dg_sale * $bctk_sale_qty - $bctk_consumer));
             $total = (int) max(0, round($bctk_dg_sale * $bctk_sale_qty - $bctk_ck_sale));
             if ((float) $row['thue_pct'] > 0) {
-                $truoc_thue = (int) max(0, round((float) $line['tien_hang_sau_ck']));
-                $tax        = max(0, $total - $truoc_thue);
+                // KHỚP eVAT: tách chưa-thuế/thuế BẰNG CHÍNH hàm api_line_amounts (làm tròn ĐƠN GIÁ 2 số
+                // lẻ × SL) — GIỐNG lúc phát hành hóa đơn. Trước đây report làm round(tổng chưa-thuế) → lệch
+                // 1đ với eVAT (vd 255.556 vs 255.555). Input đúng như issuance: SL gốc + đơn giá pre-tax gốc
+                // + thành tiền (số khách trả). Thiếu class (tắt viettel) → fallback cách cũ.
+                if (class_exists('TGS_Viettel_Invoice_Flow_Service')
+                    && method_exists('TGS_Viettel_Invoice_Flow_Service', 'api_line_amounts')) {
+                    // Đơn giá pre-tax SAU CK (don_gia_gui_thue) — đúng input eVAT, xử lý cả dòng chiết khấu.
+                    $al = TGS_Viettel_Invoice_Flow_Service::api_line_amounts($qty, (float) ($line['don_gia_gui_thue'] ?? $row['gia']), $total, (float) $row['thue_pct']);
+                    $truoc_thue = (int) max(0, round((float) ($al['without_tax'] ?? 0)));
+                    $tax        = (int) max(0, $total - $truoc_thue);
+                } else {
+                    $truoc_thue = (int) max(0, round((float) $line['tien_hang_sau_ck']));
+                    $tax        = max(0, $total - $truoc_thue);
+                }
             } else {
                 $truoc_thue = $total;
                 $tax        = 0;
