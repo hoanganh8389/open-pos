@@ -6,9 +6,14 @@
     var foot = document.getElementById('pos-stock-foot');
     var count = document.getElementById('pos-stock-count');
     var groupContainer = document.getElementById('pos-stock-groups');
+    var groupSearch = document.getElementById('pos-stock-groups-search');
+    var groupSelectedCount = document.getElementById('pos-stock-groups-selected-count');
+    var groupSelectAll = document.getElementById('pos-stock-groups-select-all');
     var allRows = [];
     var groupOptions = [];
     var selectedGroups = [];
+    var groupTree = {};
+    var openedGroups = { root: true };
 
     function initStockViewControls() {
         var main = document.querySelector('.pos-stock-report');
@@ -152,7 +157,7 @@
             (Array.isArray(row.strategic_groups) ? row.strategic_groups : []).forEach(function (name) {
                 if (!name) return;
                 if (!groups[name]) {
-                    groups[name] = { name: name, count: 0, order: Number(row.strategic_sort_order) };
+                    groups[name] = { name: name, path: String(row.strategic_group_path || ''), count: 0, order: Number(row.strategic_sort_order) };
                 }
                 groups[name].count += 1;
                 groups[name].order = Math.min(groups[name].order, Number(row.strategic_sort_order));
@@ -166,21 +171,84 @@
         selectedGroups = selectedGroups.filter(function (name) {
             return groupOptions.some(function (option) { return option.name === name; });
         });
+        buildGroupTree();
+    }
+
+    function groupPathSegments(path, leafName) {
+        var segments = String(path || '').split(/[\\/]+/).map(function (item) { return item.trim(); }).filter(Boolean);
+        if (segments.length && normalize(segments[segments.length - 1]) === normalize(leafName)) segments.pop();
+        return segments;
+    }
+
+    function buildGroupTree() {
+        groupTree = { root: { key: 'root', label: 'Nhóm hàng', depth: 0, children: [], optionIndexes: [] } };
+        groupOptions.forEach(function (option, index) {
+            var parentKey = 'root', parts = groupPathSegments(option.path, option.name);
+            parts.forEach(function (part, depth) {
+                var key = parentKey + '\\' + normalize(part);
+                if (!groupTree[key]) {
+                    groupTree[key] = { key: key, label: part, depth: depth + 1, children: [], optionIndexes: [] };
+                    groupTree[parentKey].children.push(key);
+                }
+                parentKey = key;
+            });
+            var leafKey = parentKey + '\\@' + index;
+            groupTree[leafKey] = { key: leafKey, label: option.name, depth: parts.length + 1, children: [], optionIndexes: [index] };
+            groupTree[parentKey].children.push(leafKey);
+        });
+        Object.keys(groupTree).forEach(function (key) {
+            var node = groupTree[key];
+            if (node.children.length && openedGroups[key] === undefined && node.depth <= 1) openedGroups[key] = true;
+        });
+    }
+
+    function nodeOptionIndexes(key) {
+        var node = groupTree[key];
+        if (!node) return [];
+        return node.optionIndexes.concat.apply(node.optionIndexes.slice(), node.children.map(nodeOptionIndexes));
+    }
+
+    function nodeMatches(key, needle) {
+        var node = groupTree[key];
+        return !needle || normalize(node.label).indexOf(needle) !== -1 || node.children.some(function (child) { return nodeMatches(child, needle); });
+    }
+
+    function nodeCheckedState(key) {
+        var indexes = nodeOptionIndexes(key);
+        var checked = indexes.filter(function (index) { return selectedGroups.indexOf(groupOptions[index].name) !== -1; }).length;
+        return { checked: indexes.length > 0 && checked === indexes.length, partial: checked > 0 && checked < indexes.length };
     }
 
     function renderGroupFilters() {
         if (!groupContainer) return;
         if (!groupOptions.length) {
             groupContainer.innerHTML = '<span class="text-xs text-slate-500">Chưa có dữ liệu nhóm hàng.</span>';
+            syncGroupSelectionSummary();
             return;
         }
-        groupContainer.innerHTML = groupOptions.map(function (option, index) {
-            var active = selectedGroups.indexOf(option.name) !== -1 ? ' active' : '';
-            return '<button type="button" class="pos-group-filter-chip' + active + '" data-group-index="' + index + '">' +
-                '<span>' + esc(option.name) + '</span>' +
-                '<span class="pos-group-filter-count">' + number(option.count) + '</span>' +
-                '</button>';
-        }).join('');
+        var needle = normalize(groupSearch ? groupSearch.value : '');
+        function renderNode(key, ancestorVisible) {
+            var node = groupTree[key], expandable = node.children.length > 0, state = nodeCheckedState(key);
+            var visible = ancestorVisible && nodeMatches(key, needle);
+            var childrenVisible = !needle ? !!openedGroups[key] : true;
+            var html = '<div class="pos-group-filter-row' + (state.checked ? ' active' : '') + '" data-group-node="' + esc(key) + '" style="--pos-group-depth:' + node.depth + ';display:' + (visible ? '' : 'none') + '">' +
+                (expandable ? '<button type="button" class="pos-group-filter-toggle" aria-label="Mở hoặc thu gọn nhóm">' + (openedGroups[key] || needle ? '−' : '+') + '</button>' : '<span class="pos-group-filter-toggle-spacer"></span>') +
+                '<span class="pos-group-filter-name">' + esc(node.label) + '</span>' +
+                '<input type="checkbox"' + (state.checked ? ' checked' : '') + (state.partial ? ' data-indeterminate="1"' : '') + ' aria-label="Chọn nhóm ' + esc(node.label) + '"></div>';
+            return html + node.children.map(function (child) { return renderNode(child, visible && childrenVisible); }).join('');
+        }
+        groupContainer.innerHTML = renderNode('root', true);
+        groupContainer.querySelectorAll('input[data-indeterminate="1"]').forEach(function (input) { input.indeterminate = true; });
+        syncGroupSelectionSummary();
+    }
+
+    function syncGroupSelectionSummary() {
+        var selectedCount = selectedGroups.length;
+        if (groupSelectedCount) groupSelectedCount.textContent = selectedCount ? number(selectedCount) + ' mục đã chọn' : 'Chưa chọn';
+        if (groupSelectAll) {
+            groupSelectAll.checked = groupOptions.length > 0 && selectedCount === groupOptions.length;
+            groupSelectAll.indeterminate = selectedCount > 0 && selectedCount < groupOptions.length;
+        }
     }
 
     function applyFilters() {
@@ -217,14 +285,27 @@
     }
 
     document.getElementById('pos-stock-refresh').addEventListener('click', load);
+    groupContainer.addEventListener('change', function (event) {
+        var row = event.target.closest('[data-group-node]');
+        if (!row || !groupContainer.contains(row)) return;
+        var indexes = nodeOptionIndexes(row.dataset.groupNode);
+        var names = indexes.map(function (index) { return groupOptions[index].name; });
+        selectedGroups = event.target.checked ? Array.from(new Set(selectedGroups.concat(names))) : selectedGroups.filter(function (name) { return names.indexOf(name) === -1; });
+        renderGroupFilters();
+        applyFilters();
+    });
     groupContainer.addEventListener('click', function (event) {
-        var button = event.target.closest('[data-group-index]');
-        if (!button || !groupContainer.contains(button)) return;
-        var option = groupOptions[Number(button.dataset.groupIndex)];
-        if (!option) return;
-        var selectedIndex = selectedGroups.indexOf(option.name);
-        if (selectedIndex === -1) selectedGroups.push(option.name);
-        else selectedGroups.splice(selectedIndex, 1);
+        var toggle = event.target.closest('.pos-group-filter-toggle');
+        if (!toggle || !groupContainer.contains(toggle)) return;
+        var row = toggle.closest('[data-group-node]');
+        if (!row) return;
+        var key = row.dataset.groupNode;
+        openedGroups[key] = !openedGroups[key];
+        renderGroupFilters();
+    });
+    if (groupSearch) groupSearch.addEventListener('input', renderGroupFilters);
+    if (groupSelectAll) groupSelectAll.addEventListener('change', function () {
+        selectedGroups = groupSelectAll.checked ? groupOptions.map(function (option) { return option.name; }) : [];
         renderGroupFilters();
         applyFilters();
     });

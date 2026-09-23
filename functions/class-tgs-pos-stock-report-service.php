@@ -95,6 +95,7 @@ final class TGS_POS_Stock_Report_Service
                 'need' => $max === null ? null : $max - $qty,
                 'unit' => (string) ($product['unit'] ?? ''),
                 'strategic_groups' => $group_label !== '' ? [$group_label] : [],
+                'strategic_group_path' => (string) ($group['path'] ?? ''),
                 'strategic_sort_order' => (int) ($group['sort_order'] ?? PHP_INT_MAX),
             ];
         }
@@ -158,6 +159,7 @@ final class TGS_POS_Stock_Report_Service
             $label = $name !== '' && $code !== '' ? $code . ' - ' . $name : ($name ?: ($code ?: trim((string) ($row['path'] ?? ''))));
             $map[$sku] = [
                 'label' => $label,
+                'path' => trim((string) ($row['path'] ?? '')),
                 'sort_order' => (int) ($group_order[$group_id] ?? PHP_INT_MAX),
             ];
         }
