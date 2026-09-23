@@ -78,7 +78,8 @@ final class TGS_POS_BCTK_Sales_Service
                    AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
                    AND (li.local_ledger_item_type IS NULL OR li.local_ledger_item_type <> {$item_purchase_order})
                    AND l.local_ledger_approver_status = %d
-                 GROUP BY li.local_product_sku";
+                 GROUP BY li.local_product_sku
+                 ORDER BY li.local_product_sku ASC";
 
         $params = [];
         for ($index = 0; $index < 9; $index++) {
@@ -118,7 +119,10 @@ final class TGS_POS_BCTK_Sales_Service
         }
 
         usort($out, static function ($left, $right) {
-            return $right['ton_cuoi'] <=> $left['ton_cuoi'];
+            $by_sku = strcasecmp((string) ($left['sku'] ?? ''), (string) ($right['sku'] ?? ''));
+            return $by_sku !== 0
+                ? $by_sku
+                : strcasecmp((string) ($left['ten'] ?? ''), (string) ($right['ten'] ?? ''));
         });
         return self::filter($out, $search, ['sku', 'ten', 'dvt']);
     }

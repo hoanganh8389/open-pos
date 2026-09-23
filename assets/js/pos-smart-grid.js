@@ -104,6 +104,7 @@
     var a = parseByType(left, type);
     var b = parseByType(right, type);
     if (typeof a === "number" && typeof b === "number") return a - b;
+    if (type === "code") return String(a).localeCompare(String(b), "vi", { numeric: false, sensitivity: "base" });
     return collator.compare(String(a), String(b));
   }
 

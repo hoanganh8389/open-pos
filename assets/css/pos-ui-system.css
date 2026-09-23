@@ -1983,6 +1983,22 @@ body.pos-ui-v2 .pos-bctk-report[data-report-type="ledger"] {
   padding: 0;
 }
 
+.pos-bctk-report[data-report-type="ledger"] .pos-ledger-actions {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.pos-bctk-report[data-report-type="ledger"] .pos-ledger-actions .pos-table-tools {
+  display: contents;
+}
+
+.pos-bctk-report[data-report-type="ledger"] .pos-ledger-actions .pos-excel-export-btn {
+  grid-column: 1 / -1;
+}
+
+.pos-bctk-report[data-report-type="ledger"] .pos-ledger-actions :is(.pos-grid-reset-btn, #pos-bctk-refresh) {
+  min-width: 0;
+}
+
 body.pos-ui-v2 .pos-ledger-actions .pos-btn,
 body.pos-ui-v2 .pos-ledger-actions .pos-grid-reset-btn,
 body.pos-ui-v2 .pos-ledger-actions .pos-excel-export-btn {

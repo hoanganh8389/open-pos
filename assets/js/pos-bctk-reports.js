@@ -44,6 +44,7 @@
         }
     }
     var reportCard = document.querySelector('.pos-bctk-table-card');
+    var primaryTable = document.getElementById('pos-bctk-table');
     var primaryWrap = body ? body.closest('.pos-bctk-table-wrap') : null;
     var returnBody = null;
     var returnFoot = null;
@@ -52,7 +53,6 @@
     var grandWrap = null;
 
     if (config.reportType === 'sales' && reportCard && primaryWrap) {
-        var primaryTable = document.getElementById('pos-bctk-table');
         var returnTable = primaryTable.cloneNode(true);
         var saleLabel = document.createElement('div');
         var returnLabel = document.createElement('div');
@@ -409,6 +409,25 @@
 
     function render(rows) {
         rows = Array.isArray(rows) ? rows : [];
+        if (config.reportType === 'ledger') {
+            var skuCollator = new Intl.Collator('vi', { numeric: false, sensitivity: 'base' });
+            rows = rows.slice().sort(function (left, right) {
+                return skuCollator.compare(String(left.sku || ''), String(right.sku || ''));
+            });
+            if (primaryTable && primaryTable.tHead) {
+                var ledgerHeaders = Array.from(primaryTable.tHead.rows[0].cells);
+                var skuIndex = ledgerHeaders.findIndex(function (header) { return header.dataset.bctkKey === 'sku'; });
+                ledgerHeaders.forEach(function (header) { header.removeAttribute('aria-sort'); });
+                if (skuIndex >= 0) {
+                    ledgerHeaders[skuIndex].setAttribute('aria-sort', 'ascending');
+                    if (primaryTable._posSmartGrid) {
+                        primaryTable._posSmartGrid.sortIndex = skuIndex;
+                        primaryTable._posSmartGrid.sortDirection = 'ascending';
+                        primaryTable._posSmartGrid.sortType = 'code';
+                    }
+                }
+            }
+        }
         reportRows = rows;
         if (count) count.textContent = rows.length.toLocaleString('vi-VN') + ' ' + (config.count || 'd\u00f2ng');
 

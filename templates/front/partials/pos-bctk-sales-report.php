@@ -234,6 +234,7 @@ tgs_pos_layout_header($config['title'], $report_type);
                         <th class="pos-bctk-stt px-2 py-1" data-bctk-key="stt" data-type="number">STT</th>
                         <?php foreach ($config['columns'] as $column) : ?>
                             <th class="px-2 py-1 pos-bctk-head-<?php echo esc_attr($column['key']); ?>" data-bctk-key="<?php echo esc_attr($column['key']); ?>"
+                                <?php echo ($is_ledger && $column['key'] === 'sku') ? 'data-grid-type="code"' : ''; ?>
                                 <?php echo ($uses_compact_sidebar && $column['key'] === 'ten') ? 'data-grid-grow="1"' : ''; ?>
                                 <?php echo !empty($column['money']) ? 'data-type="money"' : (!empty($column['number']) ? 'data-type="number"' : ''); ?>><?php echo esc_html($column['label']); ?></th>
                         <?php endforeach; ?>
