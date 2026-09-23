@@ -714,7 +714,7 @@ body.pos-ui-v2 table.pos-smart-grid .pos-smart-grid-filter {
 .pos-smart-grid-filter-wrap {
   position: relative;
   display: grid;
-  grid-template-columns: 31px minmax(32px, 1fr);
+  grid-template-columns: 21px minmax(32px, 1fr);
   align-items: center;
   gap: 2px;
   width: 100%;
@@ -761,6 +761,8 @@ body.pos-ui-v2 table.pos-smart-grid .pos-smart-grid-filter-wrap input[type="sear
   background: #f8fafc;
   color: #334155;
   cursor: pointer;
+  height: 20px;
+  min-height: 20px;
 }
 
 .pos-smart-grid-filter-menu-button svg {
@@ -770,7 +772,8 @@ body.pos-ui-v2 table.pos-smart-grid .pos-smart-grid-filter-wrap input[type="sear
 }
 
 .pos-smart-grid-filter-menu-button span {
-  font-size: 8px;
+  font-size: 7px;
+  line-height: 1;
 }
 
 .pos-smart-grid-filter-menu-button:hover,

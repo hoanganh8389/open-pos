@@ -610,7 +610,7 @@
         var menuButton = document.createElement("button");
         menuButton.type = "button";
         menuButton.className = "pos-smart-grid-filter-menu-button";
-        menuButton.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16l-6.3 7.2v5.3l-3.4 1.8v-7.1L4 5z"></path></svg><span aria-hidden="true">▾</span>';
+        menuButton.innerHTML = '<span aria-hidden="true">▼</span>';
         menuButton.setAttribute("aria-label", "Mở tùy chọn lọc cột " + String(header.textContent || ""));
         menuButton.addEventListener("click", function (event) {
           event.stopPropagation();
