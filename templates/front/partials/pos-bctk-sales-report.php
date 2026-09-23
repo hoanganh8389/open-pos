@@ -165,7 +165,7 @@ tgs_pos_layout_header($config['title'], $report_type);
                         <?php endforeach; ?>
                     </select>
                     <div class="pos-htsoft-picker-block">
-                        <div class="pos-htsoft-picker-head"><strong>Chi nhánh</strong><span id="pos-bctk-branch-selected" title="<?php echo esc_attr($current_branch_label); ?>"><?php echo esc_html($current_branch_label); ?></span></div>
+                        <div class="pos-htsoft-picker-head"><strong>Chi nhánh</strong><span id="pos-bctk-branch-selected"><?php echo esc_html($current_branch_label); ?></span></div>
                         <div class="pos-htsoft-picker-search">
                             <input type="search" id="pos-bctk-branch-search" placeholder="Tìm mã, tên chi nhánh..." autocomplete="off">
                         </div>
@@ -177,7 +177,7 @@ tgs_pos_layout_header($config['title'], $report_type);
                                 $branch_label = trim(($branch_code !== '' ? $branch_code . ' - ' : '') . $branch_name);
                             ?>
                                 <label class="pos-htsoft-picker-row" data-branch-search="<?php echo esc_attr($branch_label); ?>">
-                                    <span title="<?php echo esc_attr($branch_label); ?>"><?php echo esc_html($branch_label); ?></span>
+                                    <span><?php echo esc_html($branch_label); ?></span>
                                     <input type="radio" name="pos-bctk-branch-choice" value="<?php echo esc_attr($branch_id); ?>"
                                         data-branch-code="<?php echo esc_attr($branch_code !== '' ? $branch_code : $branch_id); ?>"
                                         data-branch-name="<?php echo esc_attr($branch_name); ?>"

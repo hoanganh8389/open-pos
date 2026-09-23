@@ -125,6 +125,18 @@ body.pos-ui-v2 #pos-category-sales-report .pos-report-sidebar-actions .pos-excel
 body.pos-ui-v2 #pos-category-sales-report .pos-report-sidebar-actions :is(.pos-grid-reset-btn, #pos-category-sales-refresh) {
     min-width: 0;
 }
+body.pos-ui-v2 #pos-daily-sales-report .pos-report-sidebar-actions {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+body.pos-ui-v2 #pos-daily-sales-report .pos-report-sidebar-actions .pos-table-tools {
+    display: contents;
+}
+body.pos-ui-v2 #pos-daily-sales-report .pos-report-sidebar-actions .pos-excel-export-btn {
+    grid-column: 1 / -1;
+}
+body.pos-ui-v2 #pos-daily-sales-report .pos-report-sidebar-actions :is(.pos-grid-reset-btn, #pos-daily-sales-refresh) {
+    min-width: 0;
+}
 
 body.pos-ui-v2 .pos-report-compact .pos-category-sales-filter-grid {
     grid-template-columns: 1fr 1fr;

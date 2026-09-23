@@ -29,7 +29,6 @@
                 branch.value = choice.value;
                 if (branchSelected) {
                     branchSelected.textContent = choice.dataset.branchLabel || choice.dataset.branchName || choice.dataset.branchCode || '';
-                    branchSelected.title = branchSelected.textContent;
                 }
             });
         });

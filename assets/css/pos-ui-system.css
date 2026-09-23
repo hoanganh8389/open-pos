@@ -2124,8 +2124,11 @@ body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar .pos-filter-grid.has-extra {
 }
 
 .pos-htsoft-picker-list {
-  height: clamp(160px, 24vh, 260px);
+  height: clamp(220px, 32vh, 360px);
   max-height: none !important;
+  margin: 0 4px 4px;
+  border: 1px solid #b7c6d8;
+  border-radius: 5px;
   overflow-y: auto !important;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -2157,7 +2160,7 @@ body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar .pos-filter-grid.has-extra {
 }
 
 .pos-htsoft-picker-row {
-  min-height: 24px;
+  min-height: 22px;
   margin: 0;
   border-bottom: 1px solid #d6e0ea;
   color: #334155;
@@ -2182,8 +2185,8 @@ body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar .pos-filter-grid.has-extra {
 }
 
 .pos-htsoft-picker-row input {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   margin: 0;
   accent-color: #175bd5;
 }
@@ -2191,6 +2194,10 @@ body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar .pos-filter-grid.has-extra {
 .pos-bctk-report.is-neutral-sidebar .pos-htsoft-picker-head {
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   min-height: 28px;
+  font-family: var(--pos-ui-font-family, "Manrope", sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: normal;
 }
 
 .pos-bctk-report.is-neutral-sidebar .pos-htsoft-picker-head > :last-child {
@@ -2200,6 +2207,22 @@ body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar .pos-filter-grid.has-extra {
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-htsoft-picker-search input {
+  font-family: var(--pos-ui-font-family, "Manrope", sans-serif);
+  font-size: 10px !important;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.pos-bctk-report.is-neutral-sidebar .pos-htsoft-picker-row {
+  font-family: var(--pos-ui-font-family, "Manrope", sans-serif);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: normal;
 }
 
 .pos-bctk-report.is-neutral-sidebar .pos-ledger-actions {
@@ -2614,4 +2637,20 @@ body.pos-ui-v2 .flatpickr-calendar .pos-flatpickr-today:focus-visible {
     background: #2563eb;
     color: #fff;
     outline: none;
+}
+
+body.pos-ui-v2 #pos-sales-collection-report .pos-report-sidebar-actions {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+body.pos-ui-v2 #pos-sales-collection-report .pos-report-sidebar-actions .pos-table-tools {
+    display: contents;
+}
+
+body.pos-ui-v2 #pos-sales-collection-report .pos-report-sidebar-actions .pos-excel-export-btn {
+    grid-column: 1 / -1;
+}
+
+body.pos-ui-v2 #pos-sales-collection-report .pos-report-sidebar-actions :is(.pos-grid-reset-btn, #pos-sales-collection-refresh) {
+    min-width: 0;
 }
