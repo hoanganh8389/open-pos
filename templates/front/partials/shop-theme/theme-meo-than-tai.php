@@ -18,6 +18,8 @@ defined('ABSPATH') || exit;
 $tgs_mtt_bg = TGS_POS_Shop_Theme::bg_url();
 // Mèo góc phải header: cắt sẵn (nền trong suốt) từ chính ảnh nền, cùng thư mục.
 $tgs_mtt_cat = str_replace('giaodienmeo1.webp', 'meo-header-corner.webp', $tgs_mtt_bg);
+// ?v= để phá PWA cache-first mỗi lần đổi ảnh mèo (đổi ảnh -> tăng số này).
+$tgs_mtt_cat .= (strpos($tgs_mtt_cat, '?') !== false ? '&' : '?') . 'v=4';
 ?>
 
 <style>
@@ -50,11 +52,26 @@ $tgs_mtt_cat = str_replace('giaodienmeo1.webp', 'meo-header-corner.webp', $tgs_m
          * mẫu. Ảnh vốn có vùng giữa be sáng; panel bên trên còn phủ thêm nền mờ
          * riêng cho chỗ đọc số, nên ở đây gần như để ảnh nguyên bản.
          */
+        /*
+         * VIỀN ĐỎ khó chịu ở ĐỈNH + 2 MÉP: ảnh nền có khung đỏ đậm bao ngoài; khi
+         * để header trong (khoe mèo) thì dải đỏ đỉnh + mép chọc lên nhìn rối. Phủ
+         * 2 lớp fade KEM ở đỉnh (~11%) và trái/phải (~3%) để "nuốt" viền đỏ đó,
+         * GIỮ nguyên vùng giữa (mây/mèo) + dải sóng đỏ ĐÁY (làm nền chân trang).
+         */
         background-image:
             linear-gradient(180deg,
-                rgba(255, 252, 246, .22) 0%,
-                rgba(255, 250, 240, .08) 40%,
-                rgba(255, 248, 235, .04) 100%),
+                rgba(255, 249, 240, .95) 0%,
+                rgba(255, 249, 240, .42) 4.5%,
+                rgba(255, 250, 242, 0) 11.5%),
+            linear-gradient(90deg,
+                rgba(255, 249, 240, .92) 0%,
+                rgba(255, 250, 242, 0) 3.2%,
+                rgba(255, 250, 242, 0) 96.8%,
+                rgba(255, 249, 240, .92) 100%),
+            linear-gradient(180deg,
+                rgba(255, 252, 246, .16) 0%,
+                rgba(255, 250, 240, .06) 40%,
+                rgba(255, 248, 235, .03) 100%),
             url('<?php echo esc_url($tgs_mtt_bg); ?>');
         background-size: cover;
         background-position: center;
@@ -103,6 +120,13 @@ $tgs_mtt_cat = str_replace('giaodienmeo1.webp', 'meo-header-corner.webp', $tgs_m
         background-size: contain;
         pointer-events: none;
         z-index: 2;
+        transform-origin: bottom center;
+        animation: mtt-cat-sway 3s ease-in-out infinite;
+    }
+    /* Mèo đung đưa nhẹ như đang vẫy gọi lộc */
+    @keyframes mtt-cat-sway {
+        0%, 100% { transform: rotate(-2.6deg); }
+        50%      { transform: rotate(2.6deg); }
     }
     /* Màn hẹp: khoảng trống co lại, mèo dễ đè lên nút → ẩn cho gọn */
     @media (max-width: 1180px) {
@@ -293,11 +317,35 @@ $tgs_mtt_cat = str_replace('giaodienmeo1.webp', 'meo-header-corner.webp', $tgs_m
         50%      { box-shadow: 0 0 18px 3px rgba(224, 168, 58, .55); }
     }
 
+    /*
+     * "TIA LỘC" bùng sáng — hiệu ứng THI THOẢNG: mỗi mảnh idle ~90% chu kỳ, chỉ
+     * loé ~1s rồi tắt. Vài mảnh lệch pha ⇒ chốc chốc một tia loé lên gần mèo /
+     * nút thanh toán, tạo cảm giác "lộc tới" mà không rối.
+     */
+    .mtt-decor .mtt-burst {
+        position: absolute;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        opacity: 0;
+        background: radial-gradient(circle, rgba(255, 245, 205, .95) 0%, rgba(255, 206, 90, .6) 38%, transparent 66%);
+        box-shadow: 0 0 12px 3px rgba(255, 210, 110, .55);
+        will-change: transform, opacity;
+        animation: mtt-burst ease-out infinite;
+    }
+    @keyframes mtt-burst {
+        0%, 84%, 100% { opacity: 0;   transform: scale(.2); }
+        88%           { opacity: .95; transform: scale(1.5); }
+        94%           { opacity: 0;   transform: scale(2.1); }
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .pos-shop-theme--meo-than-tai::before { display: none; }
         .mtt-decor { display: none; }
         .mtt-decor .mtt-coin,
         .mtt-decor .mtt-spark,
+        .mtt-decor .mtt-burst,
+        .pos-shop-theme--meo-than-tai .pos-compact-panel--header::after,
         .pos-shop-theme--meo-than-tai .pos-compact-submit { animation: none; }
     }
 
@@ -323,6 +371,11 @@ $tgs_mtt_cat = str_replace('giaodienmeo1.webp', 'meo-header-corner.webp', $tgs_m
     $tgs_mtt_sparks = [[6, 12, 0.6, 3.6], [94, 9, 2.4, 3.9], [50, 7, 3.6, 4.2]];
     foreach ($tgs_mtt_sparks as $s) {
         printf('<span class="mtt-spark" style="left:%.0f%%;top:%.0f%%;animation-duration:%.1fs;animation-delay:%.1fs"></span>', $s[0], $s[1], $s[3], $s[2]);
+    }
+    // Tia lộc bùng sáng — [left%, top%, delay, duration]. Lệch pha ⇒ ~mỗi 6s một tia loé.
+    $tgs_mtt_bursts = [[83, 7, 0.0, 13.0], [90, 84, 6.5, 13.0], [46, 12, 3.2, 15.0]];
+    foreach ($tgs_mtt_bursts as $b) {
+        printf('<span class="mtt-burst" style="left:%.0f%%;top:%.0f%%;animation-duration:%.1fs;animation-delay:%.1fs"></span>', $b[0], $b[1], $b[3], $b[2]);
     }
     ?>
 </div>
