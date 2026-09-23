@@ -717,6 +717,46 @@ function initViettelTaxPage() {
       }
     },
 
+    async updateInvoiceDate(item) {
+      const it = item || (this.ledgerDetail && this.ledgerDetail.item);
+      if (!it) return;
+      const saleLedgerId = Number(it.sale_ledger_id || 0);
+      if (!saleLedgerId) { this.showToast('error', 'Thiếu phiếu.'); return; }
+      const entered = window.prompt(
+        'Nhập NGÀY HÓA ĐƠN mới (dd/mm/yyyy) — chỉ đổi ngày hiển thị của HĐ, KHÔNG đổi ngày tạo phiếu bán.\n'
+        + 'Dùng khi HĐ thay thế lập sang ngày khác. Sau đó bấm "Đẩy VAT sang HTsoft" rồi "Đẩy DB VAT" để đồng bộ.'
+      );
+      if (entered === null) return;
+      const clean = String(entered || '').trim();
+      if (!clean) { this.showToast('error', 'Chưa nhập ngày hóa đơn.'); return; }
+      const pass = window.prompt('Nhập mật khẩu để xác nhận đổi ngày hóa đơn:');
+      if (pass === null) return;
+      if (!pass) { this.showToast('error', 'Chưa nhập mật khẩu.'); return; }
+      this.statusPanel.isLoading = true;
+      try {
+        const fd = new FormData();
+        fd.append('action', 'tgs_viettel_pos_update_invoice_date');
+        fd.append('sale_ledger_id', String(saleLedgerId));
+        fd.append('invoice_date', clean);
+        fd.append('password', pass);
+        fd.append('nonce', this.nonce);
+        fd.append('blog_id', String(this.blogId || ''));
+        const resp = await fetch(this.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
+        const out = await resp.json();
+        if (out && out.success) {
+          this.showToast('success', (out.data && out.data.message) || 'Đã cập nhật ngày hóa đơn.');
+          this.closeLedgerDetail();
+          await this.fetchList();
+          return;
+        }
+        throw new Error((out && out.data && out.data.message) || 'Không cập nhật được ngày hóa đơn.');
+      } catch (err) {
+        this.showToast('error', err.message || 'Lỗi cập nhật ngày hóa đơn.');
+      } finally {
+        this.statusPanel.isLoading = false;
+      }
+    },
+
     async retryInvoice(item) {
       const saleLedgerId = item?.sale_ledger_id;
       if (!saleLedgerId) return;

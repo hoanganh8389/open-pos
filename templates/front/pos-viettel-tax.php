@@ -1183,6 +1183,12 @@ HTML;
                     x-on:click="importReplacement(ledgerDetail.item)"
                     title="Kế toán đã lập hóa đơn thay thế trên Viettel — nhập số hóa đơn mới để gắn vào phiếu (đẩy VAT/data VAT dùng số mới)."
                     class="pos-btn pos-btn-secondary text-indigo-700">Nhập HĐ thay thế</button>
+                <!-- CẬP NHẬT NGÀY HĐ: khi HĐ thay thế lập sang ngày hôm sau, đổi ngày hóa đơn (chỉ ngày hiển thị,
+                     KHÔNG đổi ngày tạo phiếu bán) để đẩy HTsoft VAT + DATA VAT khớp ngày HĐ thật. Có mật khẩu. -->
+                <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment' && ledgerDetail.item.invoice_state === 'done' && ledgerDetail.item.invoice_no"
+                    x-on:click="updateInvoiceDate(ledgerDetail.item)"
+                    title="Đổi NGÀY hóa đơn (chỉ ngày hiển thị) — dùng khi HĐ thay thế lập sang ngày khác. Đẩy lại VAT/DATA VAT để đồng bộ ngày."
+                    class="pos-btn pos-btn-secondary text-amber-700">Cập nhật ngày HĐ</button>
                 <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment'"
                     x-on:click="viewDetail(ledgerDetail.item); closeLedgerDetail()" class="pos-btn pos-btn-secondary text-blue-700">Kiểm tra tính năng</button>
                 <button type="button" x-show="ledgerDetail.item && ledgerDetail.item.document_type === 'return_adjustment'"
