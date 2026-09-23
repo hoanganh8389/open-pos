@@ -1529,21 +1529,58 @@ class TGS_POS_HTsoft_Invoice_Push
 
         // 3b) Dòng hàng (sku + tỉ lệ thuế) để connector dựng VATCT chi tiết bên HTsoft — vì BANCTHOADON
         //     của mình để THUE=0, phải suy pre-tax theo tỉ lệ per-dòng. KCT/KKKNT (tỉ lệ âm) coi như 0%.
-        //     Số TIỀN THUẾ per-dòng KHÔNG cần truyền: connector tự tính khớp eVAT (bottom-up: round(đơn giá
-        //     pre-tax ĐVCB 2 số lẻ × SL)) từ chính SOLUONG/THANHTIEN ở ops — xem insertVatCtFromBanCt.
+        //     TRUYỀN LUÔN TIỀN THUẾ eVAT THẬT per-dòng (từ payload đã phát hành, itemInfo[].taxAmount) →
+        //     connector dùng thẳng để VATCT KHỚP TUYỆT ĐỐI eVAT (vd 7.407, không tự tính bottom-up ra 7.408).
+        //     Hàng đợi theo sku (đúng thứ tự dòng) để khớp cả phiếu trùng sku.
+        $evat_tax_q = []; // sku => [taxAmount, ...] theo itemInfo eVAT
+        $reqp = json_decode((string) ($v['issue_request_payload'] ?? ''), true);
+        // Payload eVAT có thể lồng itemInfo dưới nhiều tầng tuỳ nơi lưu → dò rộng.
+        $item_info = null;
+        if (is_array($reqp)) {
+            foreach ([['itemInfo'], ['invoiceData', 'itemInfo'], ['data', 'itemInfo'], ['payload', 'itemInfo']] as $path) {
+                $ref = $reqp;
+                foreach ($path as $k) { $ref = is_array($ref) && isset($ref[$k]) ? $ref[$k] : null; }
+                if (is_array($ref) && !empty($ref)) { $item_info = $ref; break; }
+            }
+        }
+        if (is_array($item_info)) {
+            foreach ($item_info as $eln) {
+                if (!is_array($eln)) { continue; }
+                $code = trim((string) ($eln['itemCode'] ?? ($eln['code'] ?? '')));
+                if ($code === '') { continue; }
+                // taxAmount có thể là số hoặc chuỗi; ép float.
+                $evat_tax_q[$code][] = (float) ($eln['taxAmount'] ?? ($eln['taxamount'] ?? 0));
+            }
+        }
+        // Chẩn đoán: giữ snapshot số eVAT parse được + top-level keys của payload (soi khi vẫn lệch).
+        $push_evat_dbg = [
+            'parsed'       => $evat_tax_q,
+            'payload_keys' => is_array($reqp) ? array_keys($reqp) : [],
+            'has_iteminfo' => is_array($item_info),
+        ];
         $vat_lines = [];
         $discount_total = 0.0;
+        // Item KHÔNG nằm ở ledger bán ($sale_ledger_id) mà ở LEDGER XUẤT (con, type SALE) — giống
+        // build_lines. Query nhầm ledger bán → 0 dòng → lines_in=0 → thuế không truyền được. Lấy đúng
+        // ledger xuất; nếu không có (đơn không tách cha/con) thì fallback về ledger bán.
+        $item_ledger = self::export_ledger_of($sale_ledger_id);
+        if ($item_ledger <= 0) { $item_ledger = $sale_ledger_id; }
         $item_rows = $wpdb->get_results($wpdb->prepare(
             "SELECT local_product_sku AS sku, local_ledger_item_tax_percent AS rate,
                     local_ledger_item_discount_amount AS ck
                FROM {$wpdb->prefix}local_ledger_item
               WHERE local_ledger_id=%d AND (is_deleted=0 OR is_deleted IS NULL)",
-            $sale_ledger_id
+            $item_ledger
         ), ARRAY_A);
         foreach ((array) $item_rows as $ir) {
             $sku = trim((string) ($ir['sku'] ?? ''));
             if ($sku === '') { continue; }
-            $vat_lines[] = ['sku' => $sku, 'rate' => max(0.0, (float) ($ir['rate'] ?? 0))];
+            $line = ['sku' => $sku, 'rate' => max(0.0, (float) ($ir['rate'] ?? 0))];
+            // Gán tiền thuế eVAT thật của dòng (nếu payload có) → connector dùng thẳng, khớp eVAT.
+            if (!empty($evat_tax_q[$sku])) {
+                $line['tax'] = (float) array_shift($evat_tax_q[$sku]);
+            }
+            $vat_lines[] = $line;
             $discount_total += (float) ($ir['ck'] ?? 0);
         }
 
@@ -1575,7 +1612,7 @@ class TGS_POS_HTsoft_Invoice_Push
             if (!empty($r['ok'])) {
                 self::record_vat_push_status($sale_ledger_id, ['state' => 'done', 'so_hd' => $so_hd, 'kind' => 'sale']);
                 self::log_vat_bracket_debug($bhdcode, $so_hd, $r['vat_debug'] ?? []);
-                return ['ok' => true, 'so_hd' => $so_hd, 'vat_debug' => $r['vat_debug'] ?? []];
+                return ['ok' => true, 'so_hd' => $so_hd, 'vat_debug' => $r['vat_debug'] ?? [], 'push_evat_dbg' => $push_evat_dbg];
             }
             $e = self::friendly_vat_error((string) ($r['error'] ?? 'lỗi'));
             self::record_vat_push_status($sale_ledger_id, ['state' => 'error', 'error' => $e, 'kind' => 'sale']);
@@ -1784,9 +1821,12 @@ class TGS_POS_HTsoft_Invoice_Push
         $so_hd = ($series !== '' && stripos($no, $series) !== 0) ? ($series . $no) : $no;
         $ngay = (string) $wpdb->get_var($wpdb->prepare("SELECT created_at FROM {$L} WHERE local_ledger_id=%d", $return_ledger_id)) ?: current_time('mysql');
 
-        // 3b) Dòng hàng (sku + tỉ lệ thuế) để connector dựng VATCT chi tiết từ BANCTHOANTRA (THUE=0 → suy pre-tax).
-        $vat_lines = [];
-        $discount_total = 0.0;
+        // 3b) Dòng hàng cho connector dựng VATCT (BANCTHOANTRA) — TRUYỀN TIỀN THUẾ eVAT THẬT per-dòng
+        //     để VATCT + kê khai KHỚP TUYỆT ĐỐI hóa đơn điều chỉnh giảm đã phát hành (không tự tính lệch 1đ).
+        //     NGUỒN CHUẨN = itemInfo của payload eVAT (itemCode=sku, taxAmount=tiền thuế) — không phụ thuộc
+        //     ledger local (tránh bẫy query nhầm ledger như bên bán). Rate lấy từ item local nếu có, không thì 0
+        //     (connector tự lấy rate theo MATHANG.THUE).
+        $rate_by_sku = [];
         $item_rows = $wpdb->get_results($wpdb->prepare(
             "SELECT local_product_sku AS sku, local_ledger_item_tax_percent AS rate,
                     local_ledger_item_discount_amount AS ck
@@ -1794,12 +1834,47 @@ class TGS_POS_HTsoft_Invoice_Push
               WHERE local_ledger_id=%d AND (is_deleted=0 OR is_deleted IS NULL)",
             $return_ledger_id
         ), ARRAY_A);
+        $discount_total = 0.0;
         foreach ((array) $item_rows as $ir) {
             $sku = trim((string) ($ir['sku'] ?? ''));
-            if ($sku === '') { continue; }
-            $vat_lines[] = ['sku' => $sku, 'rate' => max(0.0, (float) ($ir['rate'] ?? 0))];
+            if ($sku !== '') { $rate_by_sku[$sku] = max(0.0, (float) ($ir['rate'] ?? 0)); }
             $discount_total += (float) ($ir['ck'] ?? 0);
         }
+        // Dò itemInfo trong payload eVAT (chấp nhiều tầng lồng như bên bán).
+        $ret_item_info = null;
+        if (is_array($pay)) {
+            foreach ([['itemInfo'], ['invoiceData', 'itemInfo'], ['data', 'itemInfo']] as $path) {
+                $ref = $pay;
+                foreach ($path as $k) { $ref = is_array($ref) && isset($ref[$k]) ? $ref[$k] : null; }
+                if (is_array($ref) && !empty($ref)) { $ret_item_info = $ref; break; }
+            }
+        }
+        $vat_lines = [];
+        if (is_array($ret_item_info)) {
+            foreach ($ret_item_info as $eln) {
+                if (!is_array($eln)) { continue; }
+                $sku = trim((string) ($eln['itemCode'] ?? ($eln['code'] ?? '')));
+                if ($sku === '') { continue; }
+                $vat_lines[] = [
+                    'sku'  => $sku,
+                    'rate' => $rate_by_sku[$sku] ?? 0.0,
+                    'tax'  => (float) ($eln['taxAmount'] ?? ($eln['taxamount'] ?? 0)),
+                ];
+            }
+        }
+        // Payload không có itemInfo → fallback về item local (đường cũ, thuế tự tính).
+        if (empty($vat_lines)) {
+            foreach ((array) $item_rows as $ir) {
+                $sku = trim((string) ($ir['sku'] ?? ''));
+                if ($sku === '') { continue; }
+                $vat_lines[] = ['sku' => $sku, 'rate' => max(0.0, (float) ($ir['rate'] ?? 0))];
+            }
+        }
+        // Chẩn đoán (giống bên bán) để soi khi cần.
+        $push_evat_dbg = [
+            'parsed_from' => is_array($ret_item_info) ? 'payload.itemInfo' : 'local_items(fallback)',
+            'lines_built' => count($vat_lines),
+        ];
 
         // 4) Đẩy VAT DocType=4 vào BANHOANTRA.
         try {
@@ -1827,7 +1902,7 @@ class TGS_POS_HTsoft_Invoice_Push
             ], false);
             if (!empty($res['ok'])) {
                 self::record_vat_push_status($return_ledger_id, ['state' => 'done', 'so_hd' => $so_hd, 'kind' => 'return']);
-                return ['ok' => true, 'so_hd' => $so_hd];
+                return ['ok' => true, 'so_hd' => $so_hd, 'vat_debug' => $res['vat_debug'] ?? [], 'push_evat_dbg' => $push_evat_dbg];
             }
             $e = self::friendly_vat_error((string) ($res['error'] ?? 'lỗi'));
             self::record_vat_push_status($return_ledger_id, ['state' => 'error', 'error' => $e, 'kind' => 'return']);
