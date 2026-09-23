@@ -17,7 +17,7 @@ defined('ABSPATH') || exit;
 
 $tgs_mtt_bg = TGS_POS_Shop_Theme::bg_url();
 // Mèo góc phải header: cắt sẵn (nền trong suốt) từ chính ảnh nền, cùng thư mục.
-$tgs_mtt_cat = str_replace('giaodienmeo1.webp', 'meo-header-corner.png', $tgs_mtt_bg);
+$tgs_mtt_cat = str_replace('giaodienmeo1.webp', 'meo-header-corner.webp', $tgs_mtt_bg);
 ?>
 
 <style>
@@ -135,14 +135,20 @@ $tgs_mtt_cat = str_replace('giaodienmeo1.webp', 'meo-header-corner.png', $tgs_mt
      * vẫn giữ chất đỏ ở chữ, và để lộ nền phía sau như mẫu.
      */
     .pos-shop-theme--meo-than-tai .pos-compact-menu__group-toggle {
-        background: rgba(255, 250, 244, 0.9);
-        border-color: #ECC988;
-        color: #B01226;
+        background: rgba(255, 248, 236, 0.92) !important;
+        border-color: #E4B15A !important;
+        color: #D01324 !important;
+        font-weight: 700 !important;
     }
     .pos-shop-theme--meo-than-tai .pos-compact-menu__group-toggle:hover {
-        background: #FFF2E2;
-        border-color: #E0A83A;
-        color: #9E0C24;
+        background: #FFF0DC !important;
+        border-color: #E0A83A !important;
+        color: #B01021 !important;
+    }
+    /* Chữ trong nút (span) + mũi tên ▾ ăn theo màu đỏ của nút */
+    .pos-shop-theme--meo-than-tai .pos-compact-menu__group-toggle span,
+    .pos-shop-theme--meo-than-tai .pos-compact-menu__group-toggle::after {
+        color: #D01324 !important;
     }
 
     .pos-shop-theme--meo-than-tai .pos-compact-menu__btn--promoted {
