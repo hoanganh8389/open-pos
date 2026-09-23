@@ -442,6 +442,7 @@ final class TGS_POS_BCTK_Sales_Service
             $total = round((float) $row['tong_tien']);
             $paid = round((float) $row['da_tra']);
             $return = (string) $row['lt'] === '11';
+            $report_total = $return ? -abs($total) : $total;
             /*
              * Kênh (nguồn bán) và Lý do xuất: LẤY ĐỘNG từ local_ledger_advance_meta
              * nếu phiếu có ghi (do màn bán hàng lưu — xem TGS_POS_Sale_Source và
@@ -461,7 +462,7 @@ final class TGS_POS_BCTK_Sales_Service
                 'kh_ma' => (string) $row['kh_ma'], 'kh_ten' => (string) $row['kh_ten'],
                 'kh_dt' => (string) $row['kh_dt'], 'nv_ten' => (string) $row['nv_ten'],
                 'nv_ma' => (string) $row['nv_ma'], 'httt' => (string) ($row['httt'] ?? ''),
-                'tong' => $total, 'doanh_thu' => $return ? -$total : $total,
+                'tong' => $report_total, 'doanh_thu' => $return ? -abs($total) : $total,
                 'da_tra' => $paid, 'con_no' => $total - $paid,
                 'ghi_chu' => self::note($row['ghi_chu']),
                 'kenh' => $kenh_dyn !== '' ? $kenh_dyn : 'Tại shop',

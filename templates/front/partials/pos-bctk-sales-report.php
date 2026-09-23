@@ -73,7 +73,7 @@ $is_sales_summary = ($report_type === 'sales_summary');
 $uses_compact_sidebar = ($is_ledger || $is_cskh || $is_sales || $is_sales_summary);
 $uses_neutral_sidebar = ($is_cskh || $is_sales || $is_sales_summary);
 $report_branches = [];
-if ($is_sales) {
+if ($is_sales || $is_sales_summary) {
     $branch_ids = array_map('intval', array_keys((array) get_blogs_of_user(get_current_user_id())));
     if (class_exists('TGS_POS_Site_Permission')) {
         $permission_manager = TGS_POS_Site_Permission::get_instance();
@@ -144,7 +144,7 @@ tgs_pos_layout_header($config['title'], $report_type);
                     <select id="pos-bctk-kind" class="pos-filter-input"><option value="sale">Bán hàng</option><option value="return">Trả hàng</option><option value="all">Tất cả</option></select>
                 </label>
             <?php endif; ?>
-            <?php if ($is_sales) : ?>
+            <?php if ($is_sales || $is_sales_summary) : ?>
                 <div class="pos-report-branch-filter pos-htsoft-site-picker">
                     <select id="pos-bctk-branch" class="hidden" aria-hidden="true" tabindex="-1">
                         <?php foreach ($report_branches as $branch) :
@@ -180,8 +180,8 @@ tgs_pos_layout_header($config['title'], $report_type);
                     </div>
                 </div>
             <?php endif; ?>
-            <button id="pos-bctk-apply" type="button" class="pos-btn pos-btn-primary"><?php echo $is_sales ? 'Tìm kiếm' : 'L&#7885;c'; ?></button>
-            <?php if (!$is_sales) : ?>
+            <button id="pos-bctk-apply" type="button" class="pos-btn pos-btn-primary"><?php echo ($is_sales || $is_sales_summary) ? 'Tìm kiếm' : 'L&#7885;c'; ?></button>
+            <?php if (!$is_sales && !$is_sales_summary) : ?>
                 <button id="pos-bctk-reset" type="button" class="pos-btn pos-btn-secondary pos-today-btn">
                     <span class="pos-today-btn__label">H&#244;m nay</span>
                     <span class="pos-today-btn__state">&#8226; &#272;&#227; ch&#7885;n</span>

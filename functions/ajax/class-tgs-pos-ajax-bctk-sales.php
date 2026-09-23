@@ -71,7 +71,21 @@ final class TGS_POS_Ajax_BCTK_Sales
     public static function summary()
     {
         [$from, $to, $kind, $search] = self::input();
-        wp_send_json_success(['rows' => TGS_POS_BCTK_Sales_Service::sales_summary($from, $to, $kind, $search)]);
+        $blog_id = isset($_POST['blog_id']) ? (int) $_POST['blog_id'] : get_current_blog_id();
+        if (!self::can_view_blog($blog_id)) {
+            wp_send_json_error(['message' => 'Bạn không có quyền xem chi nhánh này.'], 403);
+        }
+
+        $switched = $blog_id !== (int) get_current_blog_id();
+        if ($switched) switch_to_blog($blog_id);
+        try {
+            $rows = TGS_POS_BCTK_Sales_Service::sales_summary($from, $to, $kind, $search);
+            foreach ($rows as &$row) $row['report_blog_id'] = $blog_id;
+            unset($row);
+        } finally {
+            if ($switched) restore_current_blog();
+        }
+        wp_send_json_success(['rows' => $rows, 'blog_id' => $blog_id]);
     }
 
     public static function ledger()
