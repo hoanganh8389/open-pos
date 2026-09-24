@@ -2317,6 +2317,25 @@ body.pos-ui-v2 .pos-bctk-report.is-neutral-sidebar .pos-filter-grid.has-extra {
   color: #175bd5;
 }
 
+.pos-htsoft-picker-row.is-disabled {
+  cursor: not-allowed;
+  color: #94a3b8;
+  background: #f8fafc;
+  opacity: .68;
+}
+
+.pos-htsoft-picker-row.is-disabled:hover {
+  background: #f8fafc;
+}
+
+.pos-htsoft-picker-row.is-disabled input {
+  cursor: not-allowed;
+}
+
+.pos-htsoft-picker-row.is-current {
+  font-weight: 700;
+}
+
 .pos-htsoft-picker-row span {
   overflow: hidden;
   text-overflow: ellipsis;

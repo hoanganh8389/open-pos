@@ -74,6 +74,7 @@ $uses_compact_sidebar = ($is_ledger || $is_cskh || $is_sales || $is_sales_summar
 $uses_neutral_sidebar = ($is_cskh || $is_sales || $is_sales_summary);
 $report_branches = [];
 $current_branch_label = '';
+$current_blog_id = (int) get_current_blog_id();
 if ($is_sales || $is_sales_summary) {
     $branch_ids = array_map('intval', array_keys((array) get_blogs_of_user(get_current_user_id())));
     if (class_exists('TGS_POS_Site_Permission')) {
@@ -82,7 +83,7 @@ if ($is_sales || $is_sales_summary) {
             $branch_ids = array_merge($branch_ids, $permission_manager->get_user_allowed_sites(get_current_user_id()));
         }
     }
-    $branch_ids[] = (int) get_current_blog_id();
+    $branch_ids[] = $current_blog_id;
     $branch_ids = array_values(array_unique(array_filter($branch_ids)));
     if (class_exists('TGS_POS_Internal_Transfer_Service')) {
         $report_branches = TGS_POS_Internal_Transfer_Service::get_sites_info($branch_ids);
@@ -96,11 +97,16 @@ if ($is_sales || $is_sales_summary) {
             'name' => $details && !empty($details->blogname) ? $details->blogname : ('Chi nhánh #' . $branch_id),
         ];
     }
-    uasort($report_branches, static function ($left, $right) {
+    uasort($report_branches, static function ($left, $right) use ($current_blog_id) {
+        $left_is_current = (int) ($left['blog_id'] ?? 0) === $current_blog_id;
+        $right_is_current = (int) ($right['blog_id'] ?? 0) === $current_blog_id;
+        if ($left_is_current !== $right_is_current) {
+            return $left_is_current ? -1 : 1;
+        }
         return strnatcasecmp((string) ($left['code'] ?? ''), (string) ($right['code'] ?? ''));
     });
     foreach ($report_branches as $current_branch) {
-        if ((int) ($current_branch['blog_id'] ?? 0) !== (int) get_current_blog_id()) continue;
+        if ((int) ($current_branch['blog_id'] ?? 0) !== $current_blog_id) continue;
         $current_branch_code = trim((string) ($current_branch['code'] ?? ''));
         $current_branch_name = trim((string) ($current_branch['name'] ?? ''));
         $current_branch_label = trim(($current_branch_code !== '' ? $current_branch_code . ' - ' : '') . $current_branch_name);
@@ -161,7 +167,9 @@ tgs_pos_layout_header($config['title'], $report_type);
                             $branch_name = trim((string) ($branch['name'] ?? ''));
                             $branch_label = trim(($branch_code !== '' ? $branch_code . ' - ' : '') . $branch_name);
                         ?>
-                            <option value="<?php echo esc_attr($branch_id); ?>" <?php selected($branch_id, get_current_blog_id()); ?>><?php echo esc_html($branch_label); ?></option>
+                            <option value="<?php echo esc_attr($branch_id); ?>"
+                                <?php selected($branch_id, $current_blog_id); ?>
+                                <?php disabled($branch_id !== $current_blog_id); ?>><?php echo esc_html($branch_label); ?></option>
                         <?php endforeach; ?>
                     </select>
                     <div class="pos-htsoft-picker-block">
@@ -176,13 +184,18 @@ tgs_pos_layout_header($config['title'], $report_type);
                                 $branch_name = trim((string) ($branch['name'] ?? ''));
                                 $branch_label = trim(($branch_code !== '' ? $branch_code . ' - ' : '') . $branch_name);
                             ?>
-                                <label class="pos-htsoft-picker-row" data-branch-search="<?php echo esc_attr($branch_label); ?>">
+                                <?php $is_current_branch = $branch_id === $current_blog_id; ?>
+                                <label class="pos-htsoft-picker-row<?php echo $is_current_branch ? ' is-current' : ' is-disabled'; ?>"
+                                    data-branch-search="<?php echo esc_attr($branch_label); ?>"
+                                    <?php if (!$is_current_branch) : ?>title="Chỉ được xem dữ liệu của chi nhánh hiện tại"<?php endif; ?>>
                                     <span><?php echo esc_html($branch_label); ?></span>
                                     <input type="radio" name="pos-bctk-branch-choice" value="<?php echo esc_attr($branch_id); ?>"
                                         data-branch-code="<?php echo esc_attr($branch_code !== '' ? $branch_code : $branch_id); ?>"
                                         data-branch-name="<?php echo esc_attr($branch_name); ?>"
                                         data-branch-label="<?php echo esc_attr($branch_label); ?>"
-                                        <?php checked($branch_id, get_current_blog_id()); ?>>
+                                        <?php checked($is_current_branch); ?>
+                                        <?php disabled(!$is_current_branch); ?>
+                                        aria-label="<?php echo esc_attr($branch_label); ?>">
                                 </label>
                             <?php endforeach; ?>
                         </div>

@@ -57,6 +57,9 @@ final class TGS_POS_Ajax_BCTK_Sales
     {
         $blog_id = (int) $blog_id;
         if ($blog_id <= 0 || !get_site($blog_id)) return false;
+        // Báo cáo tại shop chỉ được đọc dữ liệu của chính site đang mở. Danh
+        // sách site khác vẫn hiện ở UI để nhận biết nhưng không được lựa chọn.
+        if ($blog_id !== (int) get_current_blog_id()) return false;
         if (class_exists('TGS_POS_Site_Permission')) {
             $manager = TGS_POS_Site_Permission::get_instance();
             if ($manager && $manager->is_permission_enabled($blog_id)) {
