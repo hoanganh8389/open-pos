@@ -80,6 +80,15 @@ class TGS_POS_Shop_Theme
     const SEEN_OPTION = 'tgs_pos_shop_theme_seen';
 
     /**
+     * Cờ per-shop: đã TỰ ÁP giao diện "Mèo Thần Tài" lần đầu chưa.
+     *
+     * Dịp Tết: lần đầu shop mở màn POS bán hàng, nếu cờ này CHƯA bật → tự đặt giao diện
+     * = Mèo Thần Tài (1 lần) rồi bật cờ. Từ lần sau cờ đã bật → KHÔNG đụng nữa, tôn trọng
+     * đúng giao diện shop đang để (kể cả họ đã đổi sang cái khác). Xem maybe_seed_meo_default().
+     */
+    const SEED_MEO_OPTION = 'tgs_pos_shop_theme_meo_seeded';
+
+    /**
      * Danh mục giao diện.
      *
      *   label       — tên hiển thị trong menu chọn
@@ -478,6 +487,27 @@ class TGS_POS_Shop_Theme
         update_option(self::OPTION, $key, false);
 
         return $key;
+    }
+
+    /**
+     * LẦN ĐẦU shop mở màn POS bán hàng → tự áp giao diện "Mèo Thần Tài" (1 lần).
+     *
+     * Cờ per-shop SEED_MEO_OPTION quyết định:
+     *   - Cờ CHƯA bật  → đặt option giao diện = 'meo_than_tai' rồi bật cờ (áp Mèo lần đầu).
+     *   - Cờ ĐÃ bật    → KHÔNG làm gì, tôn trọng giao diện shop đang để (kể cả họ đã đổi).
+     *
+     * Chạy đúng 1 lần/đời shop (idempotent nhờ cờ). Bật cờ dù thiếu giao diện Mèo để không
+     * lặp vô ích. Gọi ở đầu màn POS bán hàng (pos-layout-tailwind.php) — không đụng màn khác.
+     */
+    public static function maybe_seed_meo_default()
+    {
+        if (get_option(self::SEED_MEO_OPTION, 0)) {
+            return; // đã gieo -> tôn trọng lựa chọn hiện tại của shop
+        }
+        if (isset(self::themes()['meo_than_tai'])) {
+            update_option(self::OPTION, 'meo_than_tai', false);
+        }
+        update_option(self::SEED_MEO_OPTION, 1, false);
     }
 
     /** Site này đã mở menu chọn giao diện lần nào chưa. */

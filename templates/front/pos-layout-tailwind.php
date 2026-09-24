@@ -5294,6 +5294,9 @@ if (
      * số đông), và partial đo khổ ngay đầu trang sẽ ghi cookie rồi tải lại.
      */
     if (class_exists('TGS_POS_Shop_Theme')) {
+        // Dịp Tết: lần đầu shop mở màn POS → tự áp giao diện Mèo Thần Tài (1 lần), sau đó
+        // tôn trọng lựa chọn shop đã đổi. Gọi TRƯỚC khi resolve theme để lần đầu hiện Mèo ngay.
+        TGS_POS_Shop_Theme::maybe_seed_meo_default();
         echo ' pos-ux-' . esc_attr(TGS_POS_Shop_Theme::device_band());
     }
 
