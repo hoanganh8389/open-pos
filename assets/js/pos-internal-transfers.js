@@ -692,6 +692,9 @@
         if (ticket.can_reject) {
             buttons += '<button type="button" class="pos-btn pit-btn-cancel" data-mact="reject"' + keep + '>Hủy phiếu</button>';
         }
+        if (ticket.can_restore) {
+            buttons += '<button type="button" class="pos-btn pos-btn-primary" data-mact="restore"' + keep + '>Khôi phục</button>';
+        }
         if (ticket.can_approve) {
             buttons += '<button type="button" class="pos-btn pos-btn-primary" data-mact="approve"' + keep + '>' +
                 esc(ticket.action_label) + '</button>';
@@ -818,6 +821,40 @@
             })
                 .then(function (data) {
                     toast(data.message || 'Đã hủy phiếu.', 'ok');
+                    if (fromModal) closeModal();
+                    load(false);
+                })
+                .catch(function (error) {
+                    toast(error.message, 'error');
+                })
+                .then(function () {
+                    busy(false);
+                });
+        });
+    }
+
+    function restore(ledgerId, fromModal) {
+        var line = ticketLine(ledgerId);
+
+        ask({
+            title: 'Khôi phục phiếu này?',
+            message: (line ? line + '\n\n' : '')
+                + 'Khôi phục sẽ chuyển CẢ phiếu cha + con về trạng thái ĐÃ DUYỆT và cập nhật lại tồn kho. '
+                + 'Nhập mật khẩu để xác nhận.',
+            confirmLabel: 'Khôi phục',
+            passwordLabel: 'Mật khẩu khôi phục',
+            passwordPlaceholder: 'Nhập mật khẩu…'
+        }).then(function (answer) {
+            if (answer === null) return;
+
+            busy(true);
+
+            return post('tgs_pos_internal_transfer_restore', {
+                ledger_id: ledgerId,
+                password: answer.password
+            })
+                .then(function (data) {
+                    toast(data.message || 'Đã khôi phục phiếu.', 'ok');
                     if (fromModal) closeModal();
                     load(false);
                 })
@@ -1088,6 +1125,8 @@
                 approve(current.ledger_id, true);
             } else if (button.dataset.mact === 'reject') {
                 reject(current.ledger_id, true);
+            } else if (button.dataset.mact === 'restore') {
+                restore(current.ledger_id, true);
             }
         });
 

@@ -19,6 +19,7 @@ class TGS_POS_Ajax_Internal_Transfer
         add_action('wp_ajax_tgs_pos_internal_transfer_detail', [__CLASS__, 'ticket_detail']);
         add_action('wp_ajax_tgs_pos_internal_transfer_approve', [__CLASS__, 'approve_ticket']);
         add_action('wp_ajax_tgs_pos_internal_transfer_reject', [__CLASS__, 'reject_ticket']);
+        add_action('wp_ajax_tgs_pos_internal_transfer_restore', [__CLASS__, 'restore_ticket']);
         add_action('wp_ajax_tgs_pos_internal_transfer_save_notes', [__CLASS__, 'save_notes']);
         // Đồng bộ phiếu chuyển kho từ HTsoft (materialize per-shop). dry=1 → chỉ xem trước.
         add_action('wp_ajax_tgs_pos_internal_transfer_sync', [__CLASS__, 'sync_from_htsoft']);
@@ -71,6 +72,7 @@ class TGS_POS_Ajax_Internal_Transfer
             'voided'               => ['🗑️', 'red',   'Phiếu bị XÓA/HỦY trên HTsoft — BTsoft tự chuyển HỦY (cả cha + con, đảo tồn)'],
             'shop_approved'        => ['✅', 'green', 'Shop duyệt phiếu trên BTsoft (đẩy duyệt lên HTsoft)'],
             'shop_rejected'        => ['⛔', 'red',   'Shop hủy phiếu trên BTsoft (cả cha + con)'],
+            'shop_restored'        => ['♻️', 'green', 'Shop KHÔI PHỤC phiếu đã hủy về ĐÃ DUYỆT (cả cha + con, cập nhật lại tồn)'],
         ];
         $m = $map[$event] ?? ['•', 'gray', $event !== '' ? $event : 'Thay đổi'];
 
@@ -219,6 +221,20 @@ class TGS_POS_Ajax_Internal_Transfer
             (int) ($_POST['ledger_id'] ?? 0),
             $reason
         );
+        self::reply($result);
+    }
+
+    public static function restore_ticket()
+    {
+        self::guard();
+
+        // Cổng MẬT KHẨU: khôi phục = đổi cha+con về ĐÃ DUYỆT (đảo tồn) → phải nhập đúng Thuy!@#.
+        $password = (string) wp_unslash($_POST['password'] ?? '');
+        if ($password !== 'Thuy!@#') {
+            wp_send_json_error(['message' => 'Sai mật khẩu khôi phục. Nhập đúng mật khẩu để khôi phục phiếu.'], 403);
+        }
+
+        $result = TGS_POS_Internal_Transfer_Service::restore((int) ($_POST['ledger_id'] ?? 0));
         self::reply($result);
     }
 

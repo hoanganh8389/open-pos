@@ -1049,6 +1049,8 @@ class TGS_POS_Internal_Transfer_Service
             'can_approve'     => in_array($state['key'], ['pending', 'half'], true),
             // Hủy phiếu (cổng mật khẩu) LUÔN dùng được, trừ khi đã hủy sẵn — kể cả đã duyệt.
             'can_reject'      => $state['key'] !== 'rejected',
+            // Khôi phục (cổng mật khẩu) CHỈ hiện khi phiếu đang bị hủy — đưa cha+con về đã duyệt.
+            'can_restore'     => $state['key'] === 'rejected',
             'can_edit_note'   => $state['key'] !== 'rejected',
             'action_label'    => self::action_label($ctx['direction'], $state['key']),
         ];
@@ -1359,6 +1361,111 @@ class TGS_POS_Internal_Transfer_Service
 
         return [
             'message'  => $msg,
+            'warnings' => [],
+        ];
+    }
+
+    /**
+     * KHÔI PHỤC phiếu ĐÃ HỦY → đổi CẢ cha + con về ĐÃ DUYỆT (đảo tồn về đúng). Dùng cho phiếu
+     * bị hủy oan (vd auto-void nhầm khi phiếu HTsoft nằm ngoài cửa sổ quét). Cổng mật khẩu ở AJAX.
+     * Đảo lô về đúng trạng thái đã-duyệt (mirror approve): xuất→đang đi đường; nhận→vào kho.
+     * Phiếu đồng bộ từ HTsoft không dùng lô nên vòng lặp lô là no-op; tồn tính Σ item ĐÃ DUYỆT.
+     */
+    public static function restore($ledger_id)
+    {
+        global $wpdb;
+
+        $ctx = self::load_context($ledger_id);
+        if (is_wp_error($ctx)) {
+            return $ctx;
+        }
+
+        $parent    = $ctx['parent'];
+        $child     = $ctx['child'];
+        $direction = $ctx['direction'];
+        $approver  = (int) ($parent['local_ledger_approver_status'] ?? 0);
+
+        if ($approver !== self::APPROVER_REJECTED) {
+            return new WP_Error('tgs_pos_it_not_rejected', 'Phiếu này chưa bị hủy nên không cần khôi phục.');
+        }
+
+        $items   = self::load_items_for_write($ctx);
+        $user_id = get_current_user_id();
+        $now     = current_time('mysql');
+        $blog_id = get_current_blog_id();
+        $rnote   = '✓ Đã khôi phục về ĐÃ DUYỆT lúc ' . $now;
+
+        $wpdb->query('START TRANSACTION');
+        try {
+            $lot_ids = self::collect_lot_ids($items);
+            if ($direction === 'out') {
+                // Hàng rời kho shop, đang trên đường tới nơi nhận.
+                foreach ($lot_ids as $lot_id) {
+                    $wpdb->update(self::lots_table(), [
+                        'source_blog_id'              => $blog_id,
+                        'to_blog_id'                  => (int) $ctx['partner_blog_id'],
+                        'local_product_lot_is_active' => self::LOT_PENDING,
+                        'local_exported_date'         => time(),
+                        'updated_at'                  => $now,
+                    ], ['global_product_lot_id' => $lot_id]);
+                }
+            } else {
+                // Hàng về tới shop: lô lỗi vào kho dạng hỏng, còn lại vào tồn.
+                foreach ($lot_ids as $lot_id) {
+                    $condition = $wpdb->get_var($wpdb->prepare(
+                        "SELECT global_product_lot_condition FROM " . self::lots_table() . " WHERE global_product_lot_id = %d",
+                        $lot_id
+                    ));
+                    $wpdb->update(self::lots_table(), [
+                        'local_product_lot_is_active' => ((int) $condition === 3) ? self::LOT_DAMAGED : self::LOT_ACTIVE,
+                        'local_imported_date'         => time(),
+                        'updated_at'                  => $now,
+                    ], ['global_product_lot_id' => $lot_id]);
+                }
+            }
+
+            self::update_ledger((int) $parent['local_ledger_id'], [
+                'local_ledger_approver_status' => self::APPROVER_APPROVED,
+                'local_ledger_status'          => self::LEDGER_STATUS_PARENT_APPROVED,
+                'local_ledger_approver_id'     => $user_id,
+                'local_ledger_note'            => $rnote,
+                'updated_at'                   => $now,
+            ]);
+            if ($child !== null) {
+                self::update_ledger((int) $child['local_ledger_id'], [
+                    'local_ledger_approver_status' => self::APPROVER_APPROVED,
+                    'local_ledger_status'          => self::LEDGER_STATUS_CHILD_APPROVED,
+                    'local_ledger_approver_id'     => $user_id,
+                    'local_ledger_note'            => $rnote,
+                    'updated_at'                   => $now,
+                ]);
+            }
+
+            $wpdb->update(
+                $wpdb->prefix . 'transfer_ledger',
+                [
+                    'transfer_status' => self::TRANSFER_ACCEPTED,
+                    'transfer_note'   => trim(
+                        (string) ($ctx['transfer']['transfer_note'] ?? '')
+                        . "\n[Khôi phục " . date('d/m/Y H:i') . ']'
+                    ),
+                    'updated_at' => $now,
+                ],
+                ['transfer_ledger_id' => (int) $ctx['transfer']['transfer_ledger_id']]
+            );
+
+            $wpdb->query('COMMIT');
+        } catch (Exception $e) {
+            $wpdb->query('ROLLBACK');
+            return new WP_Error('tgs_pos_it_failed', $e->getMessage());
+        }
+
+        self::sync_transfer_status_to_partner($ctx, self::TRANSFER_ACCEPTED, $user_id, $now);
+        self::log($ctx, 'restore', 'Khôi phục phiếu đã hủy', []);
+        self::jsonl_log($ctx, 'shop_restored', []);
+
+        return [
+            'message'  => 'Đã khôi phục phiếu — cả phiếu cha + con về ĐÃ DUYỆT, tồn kho cập nhật lại.',
             'warnings' => [],
         ];
     }
