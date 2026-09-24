@@ -606,10 +606,7 @@
             (ticket.partner_role ? ' (' + ticket.partner_role + ')' : '');
 
         var canEdit = !!ticket.can_edit_note;
-        var hasItemNotes = items.some(function (item) {
-            return String(item.note || '').trim() !== '';
-        });
-        var showItemNotes = canEdit || hasItemNotes;
+        var showItemNotes = true;
         var showGeneralNote = canEdit || String(ticket.note || '').trim() !== '';
         var statusTone = ticket.state_tone === 'danger'
             ? 'danger'
@@ -646,16 +643,16 @@
                     '<div class="pit-items-heading">Danh sách hàng hóa <span>' + num(items.length) + ' dòng</span></div>' +
                 '</div>' +
                 '<div class="pit-items-wrap pos-table-scroll-frame">' +
-                    '<table class="pit-items pos-table min-w-full text-sm pos-smart-grid" data-pos-smart-grid="1" ' +
+                    '<table id="pit-detail-items-table" class="pit-items pos-table min-w-full text-sm pos-smart-grid" data-pos-smart-grid="1" ' +
                         'data-smart-grid-stt="false" data-grid-schema="internal-transfer-items-1" data-pos-excel-tools="off">' +
                         '<thead><tr>' +
-                            '<th class="pos-table-th text-center" style="width:44px">#</th>' +
-                            '<th class="pos-table-th">Mã hàng</th>' +
-                            '<th class="pos-table-th">Tên hàng</th>' +
-                            '<th class="pos-table-th" style="width:70px">ĐVT</th>' +
-                            '<th class="pos-table-th-right" data-type="number" style="width:90px">Số lượng</th>' +
-                            '<th class="pos-table-th" style="width:110px">Lô / HSD</th>' +
-                            (showItemNotes ? '<th class="pos-table-th" style="width:230px">Ghi chú dòng</th>' : '') +
+                            '<th class="pos-table-th text-center" data-column-key="stt" data-grid-locked="true" style="width:44px">#</th>' +
+                            '<th class="pos-table-th" data-column-key="sku">Mã hàng</th>' +
+                            '<th class="pos-table-th" data-column-key="name">Tên hàng</th>' +
+                            '<th class="pos-table-th" data-column-key="unit" style="width:70px">ĐVT</th>' +
+                            '<th class="pos-table-th-right" data-column-key="quantity" data-type="number" style="width:90px">Số lượng</th>' +
+                            '<th class="pos-table-th" data-column-key="lot-exp" style="width:110px">Lô / HSD</th>' +
+                            (showItemNotes ? '<th class="pos-table-th" data-column-key="note" style="width:230px">Ghi chú dòng</th>' : '') +
                         '</tr></thead>' +
                         '<tbody id="pit-item-rows">' + itemRowsHtml(items, canEdit, showItemNotes) + '</tbody>' +
                         '<tfoot><tr class="pit-items-total">' +
@@ -693,8 +690,9 @@
                 '<td>' + esc(item.unit) + '</td>' +
                 '<td class="pit-num">' + num(item.quantity) + '</td>' +
                 '<td>' + esc(lot || '—') + '</td>' +
-                (showItemNotes ? '<td><input type="text" class="pit-item-note" data-item="' + item.item_id + '" ' +
-                    (canEdit ? '' : 'disabled') + ' value="' + esc(item.note) + '"></td>' : '') +
+                (showItemNotes ? '<td>' + (canEdit
+                    ? '<input type="text" class="pit-item-note" data-item="' + item.item_id + '" value="' + esc(item.note) + '">'
+                    : '<span class="pit-item-note-readonly">' + esc(item.note || '') + '</span>') + '</td>' : '') +
             '</tr>';
         }).join('');
     }

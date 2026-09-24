@@ -689,6 +689,22 @@ body.pos-ui-v2 table.pos-smart-grid thead th {
   user-select: none;
 }
 
+body.pos-ui-v2 table.pos-smart-grid thead tr:first-child th.is-grid-column-draggable {
+  cursor: grab;
+}
+
+body.pos-ui-v2 table.pos-smart-grid thead tr:first-child th.is-grid-column-draggable:active {
+  cursor: grabbing;
+}
+
+body.pos-ui-v2 table.pos-smart-grid thead tr:first-child th.is-grid-column-dragging {
+  opacity: 0.55;
+}
+
+body.pos-ui-v2 table.pos-smart-grid thead tr:first-child th.is-grid-column-drop-target {
+  box-shadow: inset 3px 0 0 var(--pos-ui-primary);
+}
+
 body.pos-ui-v2 table.pos-smart-grid thead tr.pos-smart-grid-filter-row th,
 body.pos-ui-v2 table.pos-smart-grid thead tr[class*="filter-row"] th {
   top: 30px;

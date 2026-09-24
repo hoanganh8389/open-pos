@@ -292,6 +292,130 @@
     return "tgsPosGrid:" + location.pathname + ":" + state.table.id + ":" + (state.table.dataset.gridSchema || "1");
   }
 
+  function orderStorageKey(state) {
+    return storageKey(state) + ":order";
+  }
+
+  function columnKey(header, index) {
+    if (header.dataset.columnKey) return header.dataset.columnKey;
+    var key = normalize(header.dataset.label || header.textContent || "column")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    header.dataset.columnKey = (key || "column") + "-" + index;
+    return header.dataset.columnKey;
+  }
+
+  function isLockedColumn(header) {
+    if (!header) return true;
+    var label = normalize(header.dataset.label || header.textContent || "");
+    return header.dataset.gridLocked === "true"
+      || header.dataset.gridFixedPosition === "true"
+      || header.dataset.sticky === "true"
+      || header.dataset.gridGeneratedStt === "1"
+      || /(^|-)sticky($|-)/.test(String(header.className || ""))
+      || /^(stt|#)$/.test(label)
+      || isActionHeader(header);
+  }
+
+  function moveCell(row, fromIndex, toIndex) {
+    if (!row || fromIndex === toIndex || !row.cells[fromIndex]) return;
+    var cell = row.cells[fromIndex];
+    var reference = fromIndex < toIndex ? row.cells[toIndex].nextSibling : row.cells[toIndex];
+    row.insertBefore(cell, reference);
+  }
+
+  function moveColumnDom(table, fromIndex, toIndex) {
+    Array.from(table.tHead ? table.tHead.rows : []).forEach(function (row) {
+      moveCell(row, fromIndex, toIndex);
+    });
+    Array.from(table.tBodies || []).forEach(function (body) {
+      Array.from(body.rows).forEach(function (row) {
+        if (!isFeedbackRow(row, Math.max(fromIndex, toIndex) + 1)) moveCell(row, fromIndex, toIndex);
+      });
+    });
+    Array.from(table.tFoot ? table.tFoot.rows : []).forEach(function (row) {
+      moveCell(row, fromIndex, toIndex);
+    });
+    var group = table.querySelector("colgroup");
+    if (group && group.children[fromIndex]) {
+      var col = group.children[fromIndex];
+      var reference = fromIndex < toIndex ? group.children[toIndex].nextSibling : group.children[toIndex];
+      group.insertBefore(col, reference);
+    }
+  }
+
+  function refreshColumnIndexes(state) {
+    state.headers = Array.from(state.table.tHead.rows[0].cells);
+    state.cols = Array.from(state.table.querySelectorAll("colgroup > col"));
+    Array.from(state.table.tHead.rows).slice(1).forEach(function (row) {
+      Array.from(row.cells).forEach(function (cell, index) {
+        cell.querySelectorAll("[data-smart-grid-column]").forEach(function (control) {
+          control.dataset.smartGridColumn = String(index);
+        });
+      });
+    });
+  }
+
+  function sameMovableSegment(state, fromIndex, toIndex) {
+    var min = Math.min(fromIndex, toIndex);
+    var max = Math.max(fromIndex, toIndex);
+    for (var index = min; index <= max; index += 1) {
+      if (index !== fromIndex && index !== toIndex && isLockedColumn(state.headers[index])) return false;
+    }
+    return !isLockedColumn(state.headers[fromIndex]) && !isLockedColumn(state.headers[toIndex]);
+  }
+
+  function saveColumnOrder(state) {
+    try {
+      localStorage.setItem(orderStorageKey(state), JSON.stringify(state.headers.map(columnKey)));
+    } catch (error) {}
+  }
+
+  function assignRowColumnKeys(row, fallbackKeys) {
+    if (!row || row.cells.length !== fallbackKeys.length) return;
+    Array.from(row.cells).forEach(function (cell, index) {
+      if (!cell.dataset.columnKey) cell.dataset.columnKey = fallbackKeys[index];
+    });
+  }
+
+  function alignRowToHeaders(state, row) {
+    if (!row || isFeedbackRow(row, state.headers.length) || row.cells.length !== state.headers.length) return;
+    assignRowColumnKeys(row, state.initialColumnOrder);
+    state.headers.forEach(function (header, targetIndex) {
+      var key = header.dataset.columnKey;
+      var fromIndex = Array.from(row.cells).findIndex(function (cell) { return cell.dataset.columnKey === key; });
+      if (fromIndex >= 0 && fromIndex !== targetIndex) moveCell(row, fromIndex, targetIndex);
+    });
+    row.dataset.gridColumnsAligned = "1";
+  }
+
+  function alignNewRows(state, rows) {
+    refreshColumnIndexes(state);
+    Array.from(rows || []).forEach(function (row) { alignRowToHeaders(state, row); });
+  }
+
+  function restoreColumnOrder(state) {
+    state.headers.forEach(columnKey);
+    state.initialColumnOrder = state.headers.map(function (header) { return header.dataset.columnKey; });
+    Array.from(state.table.tBodies || []).forEach(function (body) {
+      Array.from(body.rows).forEach(function (row) { assignRowColumnKeys(row, state.initialColumnOrder); });
+    });
+    Array.from(state.table.tFoot ? state.table.tFoot.rows : []).forEach(function (row) {
+      assignRowColumnKeys(row, state.initialColumnOrder);
+    });
+    try {
+      var saved = JSON.parse(localStorage.getItem(orderStorageKey(state)) || "null");
+      if (!Array.isArray(saved) || saved.length !== state.headers.length) return;
+      saved.forEach(function (key, targetIndex) {
+        refreshColumnIndexes(state);
+        var fromIndex = state.headers.findIndex(function (header) { return header.dataset.columnKey === key; });
+        if (fromIndex < 0 || fromIndex === targetIndex || !sameMovableSegment(state, fromIndex, targetIndex)) return;
+        moveColumnDom(state.table, fromIndex, targetIndex);
+      });
+      refreshColumnIndexes(state);
+    } catch (error) {}
+  }
+
   function saveWidths(state) {
     try {
       localStorage.setItem(storageKey(state), JSON.stringify(state.widths.map(function (width) { return Math.round(width); })));
@@ -364,9 +488,100 @@
   }
 
   function resetWidths(state) {
-    try { localStorage.removeItem(storageKey(state)); } catch (error) {}
+    try {
+      localStorage.removeItem(storageKey(state));
+      localStorage.removeItem(orderStorageKey(state));
+    } catch (error) {}
+    (state.initialColumnOrder || []).forEach(function (key, targetIndex) {
+      refreshColumnIndexes(state);
+      var fromIndex = state.headers.findIndex(function (header) { return header.dataset.columnKey === key; });
+      if (fromIndex >= 0 && fromIndex !== targetIndex && sameMovableSegment(state, fromIndex, targetIndex)) {
+        var movedWidth = state.widths.splice(fromIndex, 1)[0];
+        state.widths.splice(targetIndex, 0, movedWidth);
+        var movedDefault = state.defaultWidths.splice(fromIndex, 1)[0];
+        state.defaultWidths.splice(targetIndex, 0, movedDefault);
+        moveColumnDom(state.table, fromIndex, targetIndex);
+      }
+    });
+    refreshColumnIndexes(state);
     state.widths = state.defaultWidths.slice();
+    bindResizers(state);
     fitTableWidth(state);
+    applyState(state);
+  }
+
+  function bindColumnReorder(state) {
+    if (state.table.dataset.smartGridReorder === "false") return;
+    var draggedHeader = null;
+
+    state.headers.forEach(function (header) {
+      var locked = isLockedColumn(header);
+      header.draggable = !locked;
+      header.classList.toggle("is-grid-column-locked", locked);
+      header.classList.toggle("is-grid-column-draggable", !locked);
+      if (header.dataset.gridReorderBound === "1") return;
+      header.dataset.gridReorderBound = "1";
+
+      header.addEventListener("dragstart", function (event) {
+        if (isLockedColumn(header) || event.target.closest("button, input, select, .pos-excel-resizer")) {
+          event.preventDefault();
+          return;
+        }
+        draggedHeader = header;
+        state.draggingColumn = true;
+        header.classList.add("is-grid-column-dragging");
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", header.dataset.columnKey || "column");
+        }
+      });
+
+      header.addEventListener("dragover", function (event) {
+        if (!draggedHeader) return;
+        refreshColumnIndexes(state);
+        var fromIndex = state.headers.indexOf(draggedHeader);
+        var toIndex = state.headers.indexOf(header);
+        if (!sameMovableSegment(state, fromIndex, toIndex)) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+        header.classList.add("is-grid-column-drop-target");
+      });
+
+      header.addEventListener("dragleave", function () {
+        header.classList.remove("is-grid-column-drop-target");
+      });
+
+      header.addEventListener("drop", function (event) {
+        event.preventDefault();
+        header.classList.remove("is-grid-column-drop-target");
+        if (!draggedHeader || draggedHeader === header) return;
+        refreshColumnIndexes(state);
+        var sortedHeader = state.sortIndex === null ? null : state.headers[state.sortIndex];
+        var fromIndex = state.headers.indexOf(draggedHeader);
+        var toIndex = state.headers.indexOf(header);
+        if (!sameMovableSegment(state, fromIndex, toIndex)) return;
+        var movedWidth = state.widths.splice(fromIndex, 1)[0];
+        state.widths.splice(toIndex, 0, movedWidth);
+        var movedDefault = state.defaultWidths.splice(fromIndex, 1)[0];
+        state.defaultWidths.splice(toIndex, 0, movedDefault);
+        moveColumnDom(state.table, fromIndex, toIndex);
+        refreshColumnIndexes(state);
+        state.sortIndex = sortedHeader ? state.headers.indexOf(sortedHeader) : null;
+        bindResizers(state);
+        saveWidths(state);
+        saveColumnOrder(state);
+        fitTableWidth(state);
+        applyState(state);
+      });
+
+      header.addEventListener("dragend", function () {
+        state.headers.forEach(function (item) {
+          item.classList.remove("is-grid-column-dragging", "is-grid-column-drop-target");
+        });
+        window.setTimeout(function () { state.draggingColumn = false; }, 0);
+        draggedHeader = null;
+      });
+    });
   }
 
   function bindResizers(state) {
@@ -614,7 +829,7 @@
         menuButton.setAttribute("aria-label", "Mở tùy chọn lọc cột " + String(header.textContent || ""));
         menuButton.addEventListener("click", function (event) {
           event.stopPropagation();
-          openFilterMenu(state, index, control, operator, menuButton);
+          openFilterMenu(state, cell.cellIndex, control, operator, menuButton);
         });
 
         var clear = document.createElement("button");
@@ -656,9 +871,10 @@
       button.addEventListener("click", function (event) {
         event.preventDefault();
         event.stopPropagation();
-        var control = state.table.querySelector('.pos-smart-grid-filter[data-smart-grid-column="' + index + '"]');
-        var operator = state.table.querySelector('.pos-smart-grid-filter-operator[data-smart-grid-column="' + index + '"]');
-        if (control && operator) openFilterMenu(state, index, control, operator, button);
+        var currentIndex = state.headers.indexOf(header);
+        var control = state.table.querySelector('.pos-smart-grid-filter[data-smart-grid-column="' + currentIndex + '"]');
+        var operator = state.table.querySelector('.pos-smart-grid-filter-operator[data-smart-grid-column="' + currentIndex + '"]');
+        if (control && operator) openFilterMenu(state, currentIndex, control, operator, button);
       });
       header.classList.add("has-smart-grid-header-filter");
       header.appendChild(button);
@@ -1011,14 +1227,17 @@
   }
 
   function bindSorting(state) {
-    state.headers.forEach(function (header, index) {
+    state.headers.forEach(function (header) {
       if (isActionHeader(header)) return;
       header.addEventListener("click", function (event) {
+        if (state.draggingColumn) return;
         if (event.target.closest("input, select, button, a, .pos-excel-resizer")) return;
         /* Mép phải là vùng dành cho resize. Không sort ở vùng này kể cả khi
            trình duyệt báo target là <th> do zoom/scale hoặc hit-test sát biên. */
         var rect = header.getBoundingClientRect();
         if (rect.right - event.clientX <= 24) return;
+        var index = state.headers.indexOf(header);
+        if (index < 0) return;
         if (state.sortIndex !== index) {
           state.sortIndex = index;
           state.sortDirection = "ascending";
@@ -1110,6 +1329,7 @@
     table.classList.add("pos-smart-grid");
     table.dataset.smartGridBound = "1";
     ensureWrapper(table);
+    restoreColumnOrder(state);
     ensureColgroup(state);
     state.defaultWidths = captureWidths(state);
     state.widths = state.defaultWidths.slice();
@@ -1119,6 +1339,7 @@
     state.headers = Array.from(table.tHead.rows[0].cells);
     bindResizers(state);
     if (table.dataset.smartGridSort !== "false" && (!state.editable || table.dataset.smartGridSort === "true")) bindSorting(state);
+    bindColumnReorder(state);
     ensureFooter(state);
     addResetButton(state);
     applyState(state);
@@ -1134,10 +1355,21 @@
       state.refreshQueued = true;
       window.requestAnimationFrame(function () {
         state.refreshQueued = false;
+        alignNewRows(state, Array.from(state.table.tBodies[0].rows).filter(function (row) {
+          return row.dataset.gridColumnsAligned !== "1";
+        }));
         applyState(state);
       });
     });
     observer.observe(table.tBodies[0], { childList: true, subtree: false });
+    if (table.tFoot) {
+      new MutationObserver(function () {
+        alignNewRows(state, table.tFoot ? table.tFoot.rows : []);
+        applyState(state);
+      }).observe(table.tFoot, { childList: true, subtree: false });
+    }
+    alignNewRows(state, table.tBodies[0].rows);
+    alignNewRows(state, table.tFoot ? table.tFoot.rows : []);
     table._posSmartGrid = state;
   }
 

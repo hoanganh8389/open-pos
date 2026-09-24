@@ -75,6 +75,7 @@
         var cells = headers.map(function (header) {
             var key = header ? (header.getAttribute('data-column-key') || '') : '';
             var isStt = !header || header.getAttribute('data-grid-generated-stt') === '1';
+            var columnKey = key || (isStt ? 'stt-0' : '');
             var classes = 'px-2 py-2';
             var value = '';
 
@@ -88,7 +89,8 @@
                 value = total.toLocaleString('vi-VN') + ' ₫';
             }
 
-            return '<td class="' + classes + '" data-grid-total="false">' + value + '</td>';
+            return '<td class="' + classes + '" data-column-key="' + escapeHtml(columnKey)
+                 + '" data-grid-total="false">' + value + '</td>';
         });
         $foot.html('<tr>' + cells.join('') + '</tr>');
     }
