@@ -7,16 +7,7 @@ $page_title = 'Quản lý giao dịch thanh toán';
 $today = wp_date('Y-m-d');
 tgs_pos_layout_header($page_title, 'vtb_transactions');
 ?>
-<main id="pos-vtb-transactions" class="pos-page-shell pos-ui-normalized pos-report-page px-2 py-2">
-    <div class="pos-page-topbar">
-        <div class="pos-page-title-wrap">
-            <h1 class="pos-page-title"><?php echo esc_html($page_title); ?></h1>
-        </div>
-        <div class="pos-page-topbar-actions">
-            <button type="button" id="pos-vtb-refresh" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
-        </div>
-    </div>
-
+<main id="pos-vtb-transactions" class="pos-page-shell pos-ui-normalized pos-report-page pos-vtb-report-compact px-2 py-2">
     <section class="pos-page-card pos-filter-panel pos-vtb-filter-card">
         <div class="pos-filter-grid pos-vtb-filter-grid">
             <label class="pos-filter-label">
@@ -31,13 +22,19 @@ tgs_pos_layout_header($page_title, 'vtb_transactions');
                 <span class="pos-filter-label-text">Số dòng / trang</span>
                 <select id="pos-vtb-size" class="pos-filter-input">
                     <option value="10">10</option>
-                    <option value="20" selected>20</option>
-                    <option value="50">50</option>
+                    <option value="20">20</option>
+                    <option value="50" selected>50</option>
                     <option value="100">100</option>
                 </select>
             </label>
             <input type="hidden" id="pos-vtb-page" value="0">
-            <button type="button" id="pos-vtb-search" class="pos-btn pos-btn-primary">Tìm kiếm</button>
+            <div class="pos-vtb-filter-actions">
+                <button type="button" id="pos-vtb-search" class="pos-btn pos-btn-primary">Tìm kiếm</button>
+                <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-vtb-table" data-export-filename="giao-dich-vietinbank">
+                    <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
+                </div>
+                <button type="button" id="pos-vtb-refresh" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
+            </div>
         </div>
     </section>
 
@@ -48,7 +45,7 @@ tgs_pos_layout_header($page_title, 'vtb_transactions');
         <nav id="pos-vtb-pagination" class="pos-vtb-pagination" hidden></nav>
     </section>
 
-    <section class="pos-page-card pos-vtb-table-card">
+    <section class="pos-page-card pos-report-table-card pos-vtb-table-card">
         <div class="pos-table-scroll-frame">
             <table id="pos-vtb-table" class="pos-table pos-smart-grid min-w-full text-sm" data-pos-smart-grid="1" data-grid-schema="vtb-transactions-v1">
                 <colgroup>

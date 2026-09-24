@@ -34,7 +34,7 @@ final class TGS_POS_VietinBank_Transactions
         $start = isset($_POST['start_date']) ? sanitize_text_field(wp_unslash($_POST['start_date'])) : '';
         $end   = isset($_POST['end_date'])   ? sanitize_text_field(wp_unslash($_POST['end_date']))   : '';
         $page  = isset($_POST['page']) ? max(0, intval($_POST['page'])) : 0;
-        $size  = isset($_POST['size']) ? max(1, min(100, intval($_POST['size']))) : 20;
+        $size  = isset($_POST['size']) ? max(1, min(100, intval($_POST['size']))) : 50;
 
         // Chuẩn hoá ngày: chấp nhận cả dd/MM/yyyy lẫn yyyy-MM-dd (HTML5 date).
         $start = self::normalize_date($start);

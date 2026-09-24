@@ -15,6 +15,10 @@
     var $sum   = $('#pos-vtb-summary');
     var $nav   = $('#pos-vtb-pagination');
 
+    // Trình duyệt có thể tự khôi phục giá trị select của lần tải trước.
+    // Màn báo cáo này luôn mở mới với mặc định 50 dòng.
+    $size.val('50');
+
     var cfg;
     try { cfg = JSON.parse(document.getElementById('pos-vtb-config').textContent || '{}'); }
     catch (e) { cfg = {}; }
@@ -189,7 +193,7 @@
             start_date: isoToApi(startVal),
             end_date:   isoToApi(endVal),
             page:       parseInt($page.val(), 10) || 0,
-            size:       parseInt($size.val(), 10) || 20,
+            size:       parseInt($size.val(), 10) || 50,
         })
         .done(function (resp) {
             if (!resp || !resp.success) {
@@ -197,13 +201,13 @@
                 $sum.html('<span class="pos-vtb-error">' + escapeHtml(msg) + '</span>');
                 renderRows([]);
                 renderTotalsFooter([]);
-                renderPagination(0, 0, parseInt($size.val(), 10) || 20);
+                renderPagination(0, 0, parseInt($size.val(), 10) || 50);
                 return;
             }
             var d = resp.data || {};
             var rows = Array.isArray(d.rows) ? d.rows : [];
             var total = d.total || rows.length;
-            var size = d.size || (parseInt($size.val(), 10) || 20);
+            var size = d.size || (parseInt($size.val(), 10) || 50);
             var current = d.page || 0;
             var pages = Math.max(1, Math.ceil(total / size));
             var pageLabel = (current + 1) + ' / ' + pages;
@@ -216,7 +220,7 @@
             $sum.html('<span class="pos-vtb-error">HTTP ' + xhr.status + ' — không gọi được AJAX.</span>');
             renderRows([]);
             renderTotalsFooter([]);
-            renderPagination(0, 0, parseInt($size.val(), 10) || 20);
+            renderPagination(0, 0, parseInt($size.val(), 10) || 50);
         })
         .always(function () {
             $btn.prop('disabled', false).text($btn.data('old') || 'Tìm kiếm');
