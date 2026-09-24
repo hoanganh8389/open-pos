@@ -169,6 +169,12 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-gift-approval.php';
             }
 
+            // Gửi bill bán hàng vào nhóm Zalo sau màn review gửi thuế — cấu hình
+            // theo shop nằm ở tgs_audit_log (menu Quản trị → Gửi Zalo theo sự kiện).
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-sale-bill-zalo.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-sale-bill-zalo.php';
+            }
+
             // Tra khách xuyên shop khi tìm trong shop không ra — xem
             // tgs_shop_management/docs/lich-su-mua-hang-toan-he-thong.md
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-global-customer.php')) {

@@ -1043,6 +1043,12 @@ window.posPaymentMethods = {
         "[data-viettel-receipt-action]",
       );
 
+      // Shop không tích hợp hoá đơn Viettel: không có màn review nên gửi
+      // bill vào nhóm Zalo ngay khi bill hiện ra.
+      if (this.showReceiptModal && saleLedgerId && !hasViettelIntegration) {
+        this._notifySaleBillZalo(saleLedgerId, 'no_review');
+      }
+
       if (
         !this.showReceiptModal
         || !saleLedgerId
@@ -1969,6 +1975,8 @@ window.posPaymentMethods = {
     // Gọi tại đây để nhánh "Để sau" có cùng hành vi với nhánh "Gửi thuế".
     this.printAllBillsAfterTax();
 
+    this._notifySaleBillZalo(review.saleLedgerId, 'deferred');
+
   },
 
   // Bước 1 → 2 hoặc 2 → xác nhận
@@ -2081,6 +2089,7 @@ window.posPaymentMethods = {
       };
       this.receiptTaxSubmissionCompleted = false;
       await this.printAllBillsAfterTax();
+      this._notifySaleBillZalo(saleLedgerId, 'no_tax');
 
       /*
        * Nói ĐÚNG lý do vì sao đơn này không có hoá đơn thuế. Hai đường dẫn
@@ -2180,6 +2189,10 @@ window.posPaymentMethods = {
     // Tôn trọng cấu hình in ban đầu; mặc định bill chỉ hiện để nhân viên tự in.
     await this.printAllBillsAfterTax();
 
+    // Máy chủ tự đọc lại kết quả phát hành từ sổ Viettel; sendError chỉ là
+    // câu dự phòng khi sổ chưa kịp có bản ghi.
+    this._notifySaleBillZalo(saleLedgerId, 'sent', sendError);
+
     if (sendError) {
       /*
        * Lỗi thì mở đúng màn theo dõi/gửi lại đang có sẵn — chỗ đó có nút gửi
@@ -2192,6 +2205,39 @@ window.posPaymentMethods = {
       };
       this.showToast('error', sendError + ' Bấm In hóa đơn nếu cần; gửi lại sau ở nút "Gửi lên thuế".');
     }
+  },
+
+  /**
+   * Báo máy chủ gửi bill của đơn vừa chốt vào nhóm Zalo đã cấu hình cho shop
+   * (tgs_audit_log → Quản trị → Gửi Zalo theo sự kiện).
+   *
+   * Chỉ gửi local_ledger_id + trạng thái thuế. Mã phiếu, dòng hàng, tiền và
+   * kết quả phát hành đều do máy chủ đọc lại từ sổ ngay lúc gửi — shop đẩy
+   * HTsoft thì mã đã đổi sang số phiếu HTsoft, trình duyệt có thể còn giữ mã cũ.
+   *
+   * Chạy nền, không await, nuốt lỗi: tin Zalo cho kế toán không bao giờ được
+   * làm chậm hay chặn việc in bill cho khách. Shop chưa bật thì máy chủ trả
+   * về ngay, không đọc gì.
+   */
+  _notifySaleBillZalo(saleLedgerId, taxState, clientError = '') {
+    const id = Number(saleLedgerId || 0);
+    if (!id) return;
+
+    const cfg = window.posTailwindConfig || {};
+    const body = new FormData();
+    body.append('action', 'tgs_pos_sale_bill_zalo_notify');
+    body.append('nonce', cfg.nonce || '');
+    body.append('sale_ledger_id', String(id));
+    body.append('tax_state', String(taxState || ''));
+    if (clientError) {
+      body.append('client_error', String(clientError).slice(0, 300));
+    }
+
+    fetch(cfg.ajaxUrl || '/wp-admin/admin-ajax.php', {
+      method: 'POST',
+      credentials: 'same-origin',
+      body,
+    }).catch(() => {});
   },
 
   /**
