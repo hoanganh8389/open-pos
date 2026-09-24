@@ -16,6 +16,8 @@
     var detailModal = document.getElementById('order-detail-modal');
     var detailLoading = document.getElementById('order-detail-loading');
     var detailBody = document.getElementById('order-detail-body');
+    var detailRecord = document.getElementById('order-detail-record');
+    var detailDualContent = document.getElementById('order-detail-dual-content');
     var detailTitle = document.getElementById('order-detail-title');
     var detailCache = {};
     var currentOrderDetail = null;
@@ -488,6 +490,94 @@
         currentOrderDetail = null;
     }
 
+    function setOrderPaneCollapsed(name, collapsed) {
+        if (!detailDualContent) return;
+        var pane = detailDualContent.querySelector('.order-detail-' + name + '-pane');
+        var button = detailDualContent.querySelector('[data-order-pane-toggle="' + name + '"]');
+        var otherName = name === 'receipt' ? 'record' : 'receipt';
+        var otherPane = detailDualContent.querySelector('.order-detail-' + otherName + '-pane');
+
+        // Luôn giữ ít nhất một phần đang mở để modal không rơi vào trạng thái trống.
+        if (collapsed && otherPane && otherPane.classList.contains('is-collapsed')) {
+            setOrderPaneCollapsed(otherName, false);
+        }
+
+        if (pane) pane.classList.toggle('is-collapsed', collapsed);
+        detailDualContent.classList.toggle('is-' + name + '-collapsed', collapsed);
+        if (button) {
+            button.textContent = collapsed ? 'Hiện' : 'Ẩn';
+            button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        }
+    }
+
+    function resetOrderPanes() {
+        setOrderPaneCollapsed('receipt', false);
+        setOrderPaneCollapsed('record', false);
+    }
+
+    function renderOrderRecord(detail) {
+        var items = Array.isArray(detail.items) ? detail.items : [];
+        var totalQty = 0;
+        var totalDiscount = 0;
+        var totalLineAmount = 0;
+        var info = [
+            ['Mã phiếu', detail.code || ''],
+            ['Ngày giờ', dateTime(detail.created_at || '')],
+            ['Nhân viên', detail.cashier_name || ''],
+            ['Khách hàng', detail.customer_name || 'Khách lẻ'],
+            ['Điện thoại', detail.customer_phone || ''],
+            ['Thanh toán', detail.payment_method_label || detail.payment_method || ''],
+            ['Giao hàng', detail.delivery_method || ''],
+            ['Nguồn bán', detail.sale_source || ''],
+            ['Lý do xuất', detail.export_reason || ''],
+            ['Tổng tiền', money(detail.total || 0)]
+        ];
+
+        var rows = items.map(function (item, index) {
+            var qty = Number(item.unit_quantity || item.qty || 0);
+            var unitPrice = Number(item.display_price_after_tax || item.unit_price_after_tax || item.price || 0);
+            var discountAmount = Number(item.display_discount_amount || 0);
+            var lineTotal = Number(item.display_line_total || (qty * unitPrice) || 0);
+            totalQty += qty;
+            totalDiscount += discountAmount;
+            totalLineAmount += lineTotal;
+            var lotText = '';
+            if (Array.isArray(item.lot_details) && item.lot_details.length) {
+                lotText = item.lot_details.map(function (lot) {
+                    var code = lot.lot_number || lot.lot_no || lot.barcode || '';
+                    var expiry = lot.expiry_date || lot.exp || lot.exp_date || '';
+                    return code + (expiry ? ' / ' + expiry : '');
+                }).filter(Boolean).join(', ');
+            } else if (Array.isArray(item.lot_barcodes)) {
+                lotText = item.lot_barcodes.filter(Boolean).join(', ');
+            }
+            return '<tr>' +
+                '<td class="text-right">' + (index + 1) + '</td>' +
+                '<td>' + esc(item.sku || item.barcode_main || '') + '</td>' +
+                '<td title="' + esc(item.name || '') + '">' + esc(item.name || '') + '</td>' +
+                '<td>' + esc(item.unit_name || item.selectedSaleUnit || item.unit || '') + '</td>' +
+                '<td class="text-right">' + esc(num(qty)) + '</td>' +
+                '<td class="text-right">' + esc(money(unitPrice)) + '</td>' +
+                '<td class="text-right">' + esc(money(discountAmount)) + '</td>' +
+                '<td class="text-right">' + esc(money(lineTotal)) + '</td>' +
+                '<td title="' + esc(lotText) + '">' + esc(lotText) + '</td>' +
+            '</tr>';
+        }).join('');
+
+        return '<div class="order-record-meta">' + info.map(function (entry) {
+            return '<div><span>' + esc(entry[0]) + '</span><strong>' + esc(entry[1] || '—') + '</strong></div>';
+        }).join('') + '</div>' +
+        '<div class="order-record-note"><span>Ghi chú</span><p>' + esc(detail.order_note || '') + '</p></div>' +
+        '<div class="order-record-table-wrap"><table class="order-record-table" data-pos-smart-grid="off" data-pos-excel-tools="off">' +
+            '<thead><tr><th>#</th><th>Mã hàng</th><th>Tên hàng</th><th>ĐVT MR</th><th>SL ĐVT MR</th><th>Đơn giá</th><th>Chiết khấu</th><th>Thành tiền</th><th>Lô / HSD</th></tr></thead>' +
+            '<tbody>' + (rows || '<tr><td colspan="9" class="text-center">Không có dòng hàng.</td></tr>') + '</tbody>' +
+            '<tfoot><tr><td class="text-right">' + esc(num(items.length)) + '</td><td></td><td></td><td></td>' +
+                '<td class="text-right">' + esc(num(totalQty)) + '</td><td></td>' +
+                '<td class="text-right">' + esc(money(totalDiscount)) + '</td>' +
+                '<td class="text-right">' + esc(money(totalLineAmount)) + '</td><td></td></tr></tfoot>' +
+        '</table></div>';
+    }
+
 
     /*
      * Trạng thái hai nút hoàn ở bill — dùng CHUNG luật với màn Đơn hàng.
@@ -543,14 +633,20 @@
         if (!detailModal || !detailBody || !detailLoading || orderId <= 0) return;
         detailModal.classList.remove('hidden');
         detailModal.classList.add('flex');
+        resetOrderPanes();
         currentOrderDetail = null;
         renderRelatedTickets(null);
         updateOrderActions();
-        if (detailTitle) detailTitle.textContent = 'Chi tiết phiếu bán hàng';
+        if (detailTitle) detailTitle.textContent = detailRecord ? 'Hóa đơn và chi tiết phiếu' : 'Chi tiết phiếu bán hàng';
         detailLoading.textContent = 'Đang tải chi tiết...';
         detailLoading.classList.remove('hidden', 'text-rose-600');
         detailBody.classList.add('hidden');
         detailBody.innerHTML = '';
+        if (detailRecord) {
+            detailRecord.classList.add('hidden');
+            detailRecord.innerHTML = '';
+        }
+        if (detailDualContent) detailDualContent.classList.add('hidden');
 
         // Luôn tải mới: bill có thể vừa bị sửa dòng hàng ở màn báo cáo VAT (bc-tk).
         fetchOrderDetail(orderId, true).then(function (detail) {
@@ -558,10 +654,15 @@
                 throw new Error('Không tải được mẫu phiếu bán hàng.');
             }
             if (detailTitle) {
-                detailTitle.textContent = 'Chi tiết phiếu bán hàng' + (detail.code ? ' · ' + detail.code : '');
+                detailTitle.textContent = (detailRecord ? 'Hóa đơn và chi tiết phiếu' : 'Chi tiết phiếu bán hàng') + (detail.code ? ' · ' + detail.code : '');
             }
             currentOrderDetail = detail;
             detailBody.innerHTML = window.TGSReceiptTemplate.generate(detail, config.store || {});
+            if (detailRecord) {
+                detailRecord.innerHTML = renderOrderRecord(detail);
+                detailRecord.classList.remove('hidden');
+            }
+            if (detailDualContent) detailDualContent.classList.remove('hidden');
             renderRelatedTickets(detail);
             detailLoading.classList.add('hidden');
             detailBody.classList.remove('hidden');
@@ -616,6 +717,7 @@
                 if (detailBody && window.TGSReceiptTemplate) {
                     detailBody.innerHTML = window.TGSReceiptTemplate.generate(currentOrderDetail, config.store || {});
                 }
+                if (detailRecord) detailRecord.innerHTML = renderOrderRecord(currentOrderDetail);
                 closeOrderNote();
             })
             .catch(function (error) { alert(error.message); })
@@ -930,6 +1032,16 @@
         document.querySelectorAll('[data-order-detail-close]').forEach(function (button) {
             button.addEventListener('click', closeOrderDetail);
         });
+        if (detailDualContent) {
+            detailDualContent.querySelectorAll('[data-order-pane-toggle]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    var name = button.getAttribute('data-order-pane-toggle');
+                    var pane = detailDualContent.querySelector('.order-detail-' + name + '-pane');
+                    if (!pane) return;
+                    setOrderPaneCollapsed(name, !pane.classList.contains('is-collapsed'));
+                });
+            });
+        }
         document.getElementById('reprint-btn').addEventListener('click', reprintOrder);
         var paymentsButton = document.getElementById('detail-payments-btn');
         if (paymentsButton) {

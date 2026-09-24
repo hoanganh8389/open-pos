@@ -135,7 +135,9 @@ tgs_pos_layout_header('POS Customers', 'customers');
 </div>
 
 <?php
+$tgs_order_detail_dual = true;
 include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-order-detail-modal.php';
+unset($tgs_order_detail_dual);
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-payment-history-modal.php';
 $customer_receipt_template_path = TMDPOS_PLUGIN_PATH . 'assets/js/pos-receipt-template.js';
 ?>
@@ -486,16 +488,24 @@ async function openCustomerOrderDetail(orderId) {
     const modal = document.getElementById('order-detail-modal');
     const loading = document.getElementById('order-detail-loading');
     const body = document.getElementById('order-detail-body');
+    const record = document.getElementById('order-detail-record');
+    const dualContent = document.getElementById('order-detail-dual-content');
     const title = document.getElementById('order-detail-title');
     if (!modal || !loading || !body || orderId <= 0) return;
 
     modal.classList.remove('hidden');
     modal.classList.add('flex');
-    title.textContent = 'Chi tiết phiếu bán hàng';
+    if (window.TGSOrderDetailModal?.resetPanes) window.TGSOrderDetailModal.resetPanes();
+    title.textContent = record ? 'Hóa đơn và chi tiết phiếu' : 'Chi tiết phiếu bán hàng';
     loading.textContent = 'Đang tải chi tiết...';
     loading.classList.remove('hidden', 'text-rose-600');
     body.classList.add('hidden');
     body.innerHTML = '';
+    if (record) {
+        record.classList.add('hidden');
+        record.innerHTML = '';
+    }
+    if (dualContent) dualContent.classList.add('hidden');
     renderCustomerOrderRelatedTickets(null);
     currentCustomerOrderDetail = null;
     updateCustomerOrderActions();
@@ -520,9 +530,14 @@ async function openCustomerOrderDetail(orderId) {
         if (!window.TGSReceiptTemplate || typeof window.TGSReceiptTemplate.generate !== 'function') {
             throw new Error('Không tải được mẫu phiếu bán hàng.');
         }
-        title.textContent = `Chi tiết phiếu bán hàng${detail.code ? ` · ${detail.code}` : ''}`;
+        title.textContent = `${record ? 'Hóa đơn và chi tiết phiếu' : 'Chi tiết phiếu bán hàng'}${detail.code ? ` · ${detail.code}` : ''}`;
         currentCustomerOrderDetail = detail;
         body.innerHTML = window.TGSReceiptTemplate.generate(detail, customerOrderStoreConfig);
+        if (record && window.TGSOrderDetailModal?.renderRecord) {
+            record.innerHTML = window.TGSOrderDetailModal.renderRecord(detail);
+            record.classList.remove('hidden');
+        }
+        if (dualContent) dualContent.classList.remove('hidden');
         renderCustomerOrderRelatedTickets(detail);
         updateCustomerOrderActions();
         loading.classList.add('hidden');
@@ -589,6 +604,10 @@ async function saveCustomerOrderNote() {
             currentCustomerOrderDetail,
             customerOrderStoreConfig
         );
+        const record = document.getElementById('order-detail-record');
+        if (record && window.TGSOrderDetailModal?.renderRecord) {
+            record.innerHTML = window.TGSOrderDetailModal.renderRecord(currentCustomerOrderDetail);
+        }
         closeCustomerOrderNote();
     } catch (error) {
         alert(error.message || 'Không lưu được ghi chú.');
@@ -764,6 +783,13 @@ document.getElementById('customer-orders-table-body').addEventListener('keydown'
 
 document.querySelectorAll('[data-order-detail-close]').forEach((button) => {
     button.addEventListener('click', closeOrderDetail);
+});
+document.querySelectorAll('[data-order-pane-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+        if (window.TGSOrderDetailModal?.togglePane) {
+            window.TGSOrderDetailModal.togglePane(button.getAttribute('data-order-pane-toggle'));
+        }
+    });
 });
 
 document.getElementById('reprint-btn')?.addEventListener('click', reprintCustomerOrder);

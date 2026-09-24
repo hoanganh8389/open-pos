@@ -3,24 +3,38 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+$is_dual_detail = !empty($tgs_order_detail_dual);
 ?>
 <div id="order-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4"
     role="dialog" aria-modal="true" aria-labelledby="order-detail-title">
     <button type="button" class="fixed inset-0 bg-black bg-opacity-50" data-order-detail-close
         aria-label="Đóng chi tiết phiếu"></button>
-    <div class="relative flex w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl"
-        style="max-height: 90vh;">
-        <div class="flex items-center justify-between gap-3 border-b border-slate-300 bg-slate-50 px-4 py-3">
+    <div class="order-detail-dialog relative flex w-full <?php echo $is_dual_detail ? 'is-dual' : 'max-w-lg'; ?> flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl"
+        style="max-height: 90vh;<?php echo $is_dual_detail ? ' max-width: 96vw;' : ''; ?>">
+        <div class="order-detail-header flex items-center justify-between gap-3 border-b border-slate-300 bg-slate-50 px-4 py-3">
             <h2 id="order-detail-title" class="text-base font-bold text-slate-900">Chi tiết phiếu bán hàng</h2>
             <button type="button" class="pos-btn pos-btn-secondary flex-shrink-0" data-order-detail-close>Đóng</button>
         </div>
-        <div class="flex-1 overflow-y-auto">
+        <div class="order-detail-scroll flex-1 overflow-y-auto">
             <div id="order-detail-loading" class="px-4 py-10 text-center text-slate-500">Đang tải chi tiết...</div>
             <div id="order-detail-related"
                 class="hidden mx-4 mt-3 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs text-purple-900"></div>
-            <div id="order-detail-body" class="hidden"></div>
+            <?php if ($is_dual_detail) : ?>
+                <div id="order-detail-dual-content" class="order-detail-dual-content hidden">
+                    <section class="order-detail-pane order-detail-receipt-pane">
+                        <h3><span>Chi tiết hóa đơn</span><button type="button" data-order-pane-toggle="receipt" aria-expanded="true">Ẩn</button></h3>
+                        <div id="order-detail-body" class="hidden"></div>
+                    </section>
+                    <section class="order-detail-pane order-detail-record-pane">
+                        <h3><span>Chi tiết phiếu</span><button type="button" data-order-pane-toggle="record" aria-expanded="true">Ẩn</button></h3>
+                        <div id="order-detail-record" class="hidden"></div>
+                    </section>
+                </div>
+            <?php else : ?>
+                <div id="order-detail-body" class="hidden"></div>
+            <?php endif; ?>
         </div>
-        <div class="flex flex-wrap gap-2 border-t border-slate-300 bg-slate-50 p-4">
+        <div class="order-detail-actions flex flex-wrap gap-2 border-t border-slate-300 bg-slate-50 p-4">
             <button type="button" id="reprint-btn"
                 class="flex-1 min-w-[110px] rounded-xl bg-cyan-500 py-3 text-sm font-medium text-white hover:bg-cyan-600">In lại</button>
             <button type="button" id="detail-payments-btn"

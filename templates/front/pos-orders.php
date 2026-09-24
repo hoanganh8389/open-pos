@@ -157,7 +157,9 @@ tgs_pos_layout_header('POS Orders', 'orders');
 </div>
 
 <?php
+$tgs_order_detail_dual = true;
 include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-order-detail-modal.php';
+unset($tgs_order_detail_dual);
 // Modal hoàn dùng chung với Sổ chăm sóc khách hàng — xem đầu file partial
 include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-return-modal.php';
 ?>
@@ -748,6 +750,10 @@ async function saveOrderNote() {
         if (orderDetailCache[orderId]) orderDetailCache[orderId].order_note = savedNote;
         if (currentOrderDetail && Number(currentOrderDetail.id || 0) === orderId) {
             currentOrderDetail.order_note = savedNote;
+            const record = document.getElementById('order-detail-record');
+            if (record && window.TGSOrderDetailModal?.renderRecord) {
+                record.innerHTML = window.TGSOrderDetailModal.renderRecord(currentOrderDetail);
+            }
         }
 
         applyColumnFilters();
@@ -1129,11 +1135,21 @@ function renderOrderDetailRelatedTickets(detail) {
 function viewOrderDetail(orderId) {
     const modal = document.getElementById('order-detail-modal');
     const title = document.getElementById('order-detail-title');
+    const body = document.getElementById('order-detail-body');
+    const record = document.getElementById('order-detail-record');
+    const dualContent = document.getElementById('order-detail-dual-content');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
-    if (title) title.textContent = 'Chi tiết phiếu bán hàng';
+    if (window.TGSOrderDetailModal?.resetPanes) window.TGSOrderDetailModal.resetPanes();
+    if (title) title.textContent = record ? 'Hóa đơn và chi tiết phiếu' : 'Chi tiết phiếu bán hàng';
     document.getElementById('order-detail-loading').classList.remove('hidden');
-    document.getElementById('order-detail-body').classList.add('hidden');
+    body.classList.add('hidden');
+    body.innerHTML = '';
+    if (record) {
+        record.classList.add('hidden');
+        record.innerHTML = '';
+    }
+    if (dualContent) dualContent.classList.add('hidden');
 
     // Luôn tải mới: bill có thể vừa bị sửa ở màn khác (báo cáo VAT của bc-tk
     // can thiệp thẳng dòng hàng), cache cũ sẽ hiện số liệu sai.
@@ -1145,11 +1161,16 @@ function viewOrderDetail(orderId) {
         };
 
         if (title) {
-            title.textContent = `Chi tiết phiếu bán hàng${detail.code ? ` · ${detail.code}` : ''}`;
+            title.textContent = `${record ? 'Hóa đơn và chi tiết phiếu' : 'Chi tiết phiếu bán hàng'}${detail.code ? ` · ${detail.code}` : ''}`;
         }
-        document.getElementById('order-detail-body').innerHTML = renderReceiptContent(detail);
+        body.innerHTML = renderReceiptContent(detail);
+        if (record && window.TGSOrderDetailModal?.renderRecord) {
+            record.innerHTML = window.TGSOrderDetailModal.renderRecord(detail);
+            record.classList.remove('hidden');
+        }
+        if (dualContent) dualContent.classList.remove('hidden');
         document.getElementById('order-detail-loading').classList.add('hidden');
-        document.getElementById('order-detail-body').classList.remove('hidden');
+        body.classList.remove('hidden');
         renderOrderDetailRelatedTickets(detail);
         updateOrderDetailActions();
     }).catch((err) => {
@@ -1248,6 +1269,13 @@ function initReturnModal() {
 function initEvents() {
     document.querySelectorAll('[data-order-detail-close]').forEach((button) => {
         button.addEventListener('click', closeOrderDetail);
+    });
+    document.querySelectorAll('[data-order-pane-toggle]').forEach((button) => {
+        button.addEventListener('click', () => {
+            if (window.TGSOrderDetailModal?.togglePane) {
+                window.TGSOrderDetailModal.togglePane(button.getAttribute('data-order-pane-toggle'));
+            }
+        });
     });
     document.getElementById('reprint-btn')?.addEventListener('click', reprintOrder);
     document.getElementById('detail-payments-btn')?.addEventListener('click', () => {
