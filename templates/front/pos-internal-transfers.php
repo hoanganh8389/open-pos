@@ -44,7 +44,7 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
 ?>
 
 <main id="pos-internal-transfers" class="pos-page-shell pit-page pos-report-compact">
-  <div class="pos-report-workspace">
+  <div class="pos-report-workspace" id="pit-list-view">
     <aside class="pos-page-card pit-filters pos-filter-panel">
       <div class="pos-report-sidebar-title">
         <span>Phiếu nội bộ</span>
@@ -157,28 +157,25 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
     <div class="pit-pager" id="pit-pager"></div>
     </div>
   </div>
+
+  <!-- Màn chi tiết thay cho modal: dùng trọn vùng làm việc như các trang detail khác. -->
+  <section class="pos-page-card pit-detail-view" id="pit-detail-view" aria-labelledby="pit-m-title" hidden>
+      <div class="pit-detail-head">
+          <button type="button" class="pos-btn pos-btn-secondary pit-detail-back" data-pit-close="1" data-pos-ui-keep="1">← Danh sách phiếu</button>
+          <div class="pit-detail-heading">
+              <h2 class="pit-modal-title" id="pit-m-title">Chi tiết phiếu</h2>
+              <p class="pit-subtitle" id="pit-m-subtitle"></p>
+          </div>
+          <div class="pit-detail-actions" id="pit-m-actions"></div>
+      </div>
+
+      <div class="pit-detail-body" id="pit-m-body"></div>
+
+      <div class="pit-detail-foot">
+          <span class="pit-modal-msg" id="pit-m-msg"></span>
+      </div>
+  </section>
 </main>
-
-<!-- Hộp thoại chi tiết phiếu -->
-<div class="pit-modal" id="pit-modal" role="dialog" aria-modal="true" aria-labelledby="pit-m-title">
-    <div class="pit-modal-backdrop" data-pit-close="1"></div>
-    <div class="pit-modal-panel">
-        <div class="pit-modal-head">
-            <div>
-                <h2 class="pit-modal-title" id="pit-m-title">Chi tiết phiếu</h2>
-                <p class="pit-subtitle" id="pit-m-subtitle"></p>
-            </div>
-            <button type="button" class="pit-close" data-pit-close="1" aria-label="Đóng" data-pos-ui-keep="1">&times;</button>
-        </div>
-
-        <div class="pit-modal-body" id="pit-m-body"></div>
-
-        <div class="pit-modal-foot">
-            <span class="pit-modal-msg" id="pit-m-msg"></span>
-            <div class="pit-modal-actions" id="pit-m-actions"></div>
-        </div>
-    </div>
-</div>
 
 <!--
   Hộp thoại xác nhận riêng. Không dùng confirm()/prompt() của trình duyệt:
