@@ -19,18 +19,18 @@ tgs_pos_layout_header($page_title, 'category_sales_report');
                     <option value="revenue">Hiển thị doanh thu</option>
                 </select>
             </label>
-            <div class="pos-category-picker">
-                <button type="button" id="pos-category-sales-category-toggle" class="pos-filter-input pos-category-picker__toggle" aria-expanded="false">
-                    <span>Danh mục</span><span id="pos-category-sales-category-count" class="pos-category-picker__count">Chưa chọn</span>
-                </button>
-                <div id="pos-category-sales-category-menu" class="pos-category-picker__menu" hidden>
-                    <div class="pos-category-picker__head"><strong>Chọn danh mục</strong><div class="ml-auto flex gap-2"><button type="button" id="pos-category-sales-category-all" class="pos-btn pos-btn-sm pos-btn-secondary">Chọn tất cả</button><button type="button" id="pos-category-sales-category-clear" class="pos-btn pos-btn-sm pos-btn-secondary">Bỏ chọn</button></div></div>
+            <div class="pos-category-picker pos-category-picker--inline">
+                <div id="pos-category-sales-category-toggle" class="pos-filter-input pos-category-picker__toggle" aria-expanded="true">
+                    <span>Danh mục</span>
+                    <span id="pos-category-sales-category-count" class="pos-category-picker__count">Chưa chọn</span>
+                    <input type="checkbox" id="pos-category-sales-category-all" class="pos-category-picker__select-all" aria-label="Chọn hoặc bỏ chọn tất cả danh mục">
+                </div>
+                <div id="pos-category-sales-category-menu" class="pos-category-picker__menu">
                     <input type="search" id="pos-category-sales-category-search" class="pos-filter-input pos-category-picker__search" placeholder="Tìm tên danh mục..." autocomplete="off">
                     <div id="pos-category-sales-category-tree" class="pos-category-picker__tree"><span class="text-sm text-slate-500">Đang tải danh mục...</span></div>
                 </div>
             </div>
             <button type="button" id="pos-category-sales-apply" class="pos-btn pos-btn-primary">Lọc theo ngày</button>
-            <button type="button" id="pos-category-sales-today" class="pos-btn pos-btn-secondary pos-today-btn"><span class="pos-today-btn__label">Hôm nay</span><span class="pos-today-btn__state">• Đã chọn</span></button>
         </div>
         <div class="pos-report-sidebar-actions"><div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-category-sales-table" data-export-filename="bao-cao-ban-hang-theo-danh-muc"><button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button></div><button type="button" id="pos-category-sales-refresh" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button></div>
     </section>

@@ -78,7 +78,8 @@ final class TGS_POS_BCTK_Sales_Service
                    AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
                    AND (li.local_ledger_item_type IS NULL OR li.local_ledger_item_type <> {$item_purchase_order})
                    AND l.local_ledger_approver_status = %d
-                 GROUP BY li.local_product_sku";
+                 GROUP BY li.local_product_sku
+                 ORDER BY li.local_product_sku ASC";
 
         $params = [];
         for ($index = 0; $index < 9; $index++) {
@@ -118,7 +119,10 @@ final class TGS_POS_BCTK_Sales_Service
         }
 
         usort($out, static function ($left, $right) {
-            return $right['ton_cuoi'] <=> $left['ton_cuoi'];
+            $by_sku = strcasecmp((string) ($left['sku'] ?? ''), (string) ($right['sku'] ?? ''));
+            return $by_sku !== 0
+                ? $by_sku
+                : strcasecmp((string) ($left['ten'] ?? ''), (string) ($right['ten'] ?? ''));
         });
         return self::filter($out, $search, ['sku', 'ten', 'dvt']);
     }
@@ -442,6 +446,7 @@ final class TGS_POS_BCTK_Sales_Service
             $total = round((float) $row['tong_tien']);
             $paid = round((float) $row['da_tra']);
             $return = (string) $row['lt'] === '11';
+            $report_total = $return ? -abs($total) : $total;
             /*
              * Kênh (nguồn bán) và Lý do xuất: LẤY ĐỘNG từ local_ledger_advance_meta
              * nếu phiếu có ghi (do màn bán hàng lưu — xem TGS_POS_Sale_Source và
@@ -461,7 +466,7 @@ final class TGS_POS_BCTK_Sales_Service
                 'kh_ma' => (string) $row['kh_ma'], 'kh_ten' => (string) $row['kh_ten'],
                 'kh_dt' => (string) $row['kh_dt'], 'nv_ten' => (string) $row['nv_ten'],
                 'nv_ma' => (string) $row['nv_ma'], 'httt' => (string) ($row['httt'] ?? ''),
-                'tong' => $total, 'doanh_thu' => $return ? -$total : $total,
+                'tong' => $report_total, 'doanh_thu' => $return ? -abs($total) : $total,
                 'da_tra' => $paid, 'con_no' => $total - $paid,
                 'ghi_chu' => self::note($row['ghi_chu']),
                 'kenh' => $kenh_dyn !== '' ? $kenh_dyn : 'Tại shop',
@@ -596,7 +601,9 @@ final class TGS_POS_BCTK_Sales_Service
                 'sku' => $sku, 'ten' => (string) ($product['name'] ?? ''), 'nhom' => (string) ($group['nhom'] ?? ''),
                 'ngay' => (string) $row['ngay'], 'pbh' => (string) $row['pbh'],
                 'ly_do' => $return ? 'NTH1' : ($ly_do_dyn !== '' ? $ly_do_dyn : 'XBA'),
-                'tra_lai' => $return, 'qty' => $qty, 'gia' => $unit_price,
+                'tra_lai' => $return, 'qty' => $qty,
+                'dvt_cb' => (string) ($units[$sku] ?? ($group['dvcb'] ?? ($product['unit'] ?? $row['dvcb_local']))),
+                'gia' => $unit_price,
                 'gia_dvt' => round($unit_price * $ratio), 'ck' => $discount,
                 'tien' => $total, 'doanh_thu' => $return ? -$total : $total, 'thue' => $tax,
                 'truoc_thue' => $truoc_thue, 'gia_von' => '',

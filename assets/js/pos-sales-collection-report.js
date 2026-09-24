@@ -104,10 +104,5 @@
 
     document.getElementById('pos-sales-collection-apply').addEventListener('click', load);
     document.getElementById('pos-sales-collection-refresh').addEventListener('click', load);
-    document.getElementById('pos-sales-collection-today').addEventListener('click', function () {
-        from.value = today;
-        to.value = today;
-        load();
-    });
     load();
 }());

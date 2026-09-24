@@ -36,13 +36,59 @@ final class TGS_POS_Ajax_BCTK_Sales
     public static function sales()
     {
         [$from, $to, $kind, $search] = self::input();
-        wp_send_json_success(['rows' => TGS_POS_BCTK_Sales_Service::sales($from, $to, $kind, $search)]);
+        $blog_id = isset($_POST['blog_id']) ? (int) $_POST['blog_id'] : get_current_blog_id();
+        if (!self::can_view_blog($blog_id)) {
+            wp_send_json_error(['message' => 'Bạn không có quyền xem chi nhánh này.'], 403);
+        }
+
+        $switched = $blog_id !== (int) get_current_blog_id();
+        if ($switched) switch_to_blog($blog_id);
+        try {
+            $rows = TGS_POS_BCTK_Sales_Service::sales($from, $to, $kind, $search);
+            foreach ($rows as &$row) $row['report_blog_id'] = $blog_id;
+            unset($row);
+        } finally {
+            if ($switched) restore_current_blog();
+        }
+        wp_send_json_success(['rows' => $rows, 'blog_id' => $blog_id]);
+    }
+
+    private static function can_view_blog($blog_id)
+    {
+        $blog_id = (int) $blog_id;
+        if ($blog_id <= 0 || !get_site($blog_id)) return false;
+        // Báo cáo tại shop chỉ được đọc dữ liệu của chính site đang mở. Danh
+        // sách site khác vẫn hiện ở UI để nhận biết nhưng không được lựa chọn.
+        if ($blog_id !== (int) get_current_blog_id()) return false;
+        if (class_exists('TGS_POS_Site_Permission')) {
+            $manager = TGS_POS_Site_Permission::get_instance();
+            if ($manager && $manager->is_permission_enabled($blog_id)) {
+                return (bool) $manager->user_can_access_pos_site(get_current_user_id(), $blog_id);
+            }
+        }
+        if ($blog_id === (int) get_current_blog_id()) return true;
+        $blogs = (array) get_blogs_of_user(get_current_user_id());
+        return isset($blogs[$blog_id]);
     }
 
     public static function summary()
     {
         [$from, $to, $kind, $search] = self::input();
-        wp_send_json_success(['rows' => TGS_POS_BCTK_Sales_Service::sales_summary($from, $to, $kind, $search)]);
+        $blog_id = isset($_POST['blog_id']) ? (int) $_POST['blog_id'] : get_current_blog_id();
+        if (!self::can_view_blog($blog_id)) {
+            wp_send_json_error(['message' => 'Bạn không có quyền xem chi nhánh này.'], 403);
+        }
+
+        $switched = $blog_id !== (int) get_current_blog_id();
+        if ($switched) switch_to_blog($blog_id);
+        try {
+            $rows = TGS_POS_BCTK_Sales_Service::sales_summary($from, $to, $kind, $search);
+            foreach ($rows as &$row) $row['report_blog_id'] = $blog_id;
+            unset($row);
+        } finally {
+            if ($switched) restore_current_blog();
+        }
+        wp_send_json_success(['rows' => $rows, 'blog_id' => $blog_id]);
     }
 
     public static function ledger()

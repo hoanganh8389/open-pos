@@ -11,6 +11,7 @@
     var categorySearch = document.getElementById('pos-category-sales-category-search');
     var tree = document.getElementById('pos-category-sales-category-tree');
     var count = document.getElementById('pos-category-sales-category-count');
+    var inlineCategoryPicker = !!root.querySelector('.pos-category-picker--inline');
     var body = document.getElementById('pos-category-sales-body');
     var foot = document.getElementById('pos-category-sales-foot');
     var categories = [];
@@ -53,6 +54,11 @@
         }).map(function (item) { return item.path; });
     }
     function renderCategories() {
+        categories.forEach(function (item) {
+            if (item && item.depth === 0 && typeof item.path === 'string' && openPaths[item.path] === undefined) {
+                openPaths[item.path] = true;
+            }
+        });
         tree.innerHTML = categories.filter(function (item) { return item && typeof item.path === 'string'; }).map(function (item) {
             var expandable = hasChildren(item.path);
             return '<div class="pos-category-tree-row" data-category-path="' + esc(item.path) + '" style="--pos-category-depth:' + item.depth + '">' +
@@ -114,6 +120,12 @@
     function syncCategoryCount() {
         var selected = checkedPaths();
         count.textContent = selected.length ? selected.length.toLocaleString('vi-VN') + ' mục đã chọn' : 'Chưa chọn';
+        var selectAll = document.getElementById('pos-category-sales-category-all');
+        var checkboxes = tree.querySelectorAll('input[type=checkbox]');
+        if (selectAll) {
+            selectAll.checked = checkboxes.length > 0 && selected.length === checkboxes.length;
+            selectAll.indeterminate = selected.length > 0 && selected.length < checkboxes.length;
+        }
     }
     function loadCategories() { return post('tgs_pos_category_sales_categories').then(function (data) { categories = data.categories || []; renderCategories(); }); }
     function loadReport() {
@@ -143,14 +155,25 @@
         if (typeof window.tgsPosSmartGridInit === 'function') window.tgsPosSmartGridInit(root);
     }
     document.getElementById('pos-category-sales-apply').addEventListener('click', loadReport);
-    document.getElementById('pos-category-sales-today').addEventListener('click', function () { from.value = today; to.value = today; loadReport(); });
     document.getElementById('pos-category-sales-refresh').addEventListener('click', loadReport);
-    categoryToggle.addEventListener('click', function (event) { event.stopPropagation(); var open = categoryMenu.hidden; categoryMenu.hidden = !open; categoryToggle.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+    categoryToggle.addEventListener('click', function (event) {
+        event.stopPropagation();
+        if (inlineCategoryPicker) return;
+        var open = categoryMenu.hidden;
+        categoryMenu.hidden = !open;
+        categoryToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
     categoryMenu.addEventListener('click', function (event) { event.stopPropagation(); });
-    document.addEventListener('click', function () { categoryMenu.hidden = true; categoryToggle.setAttribute('aria-expanded', 'false'); });
-    document.getElementById('pos-category-sales-category-all').addEventListener('click', function () { tree.querySelectorAll('input[type=checkbox]').forEach(function (input) { input.checked = true; }); });
-    document.getElementById('pos-category-sales-category-clear').addEventListener('click', function () { tree.querySelectorAll('input[type=checkbox]').forEach(function (input) { input.checked = false; }); syncCategoryCount(); });
-    document.getElementById('pos-category-sales-category-all').addEventListener('click', syncCategoryCount);
+    document.addEventListener('click', function () {
+        if (inlineCategoryPicker) return;
+        categoryMenu.hidden = true;
+        categoryToggle.setAttribute('aria-expanded', 'false');
+    });
+    document.getElementById('pos-category-sales-category-all').addEventListener('change', function (event) {
+        var checked = event.target.checked;
+        tree.querySelectorAll('input[type=checkbox]').forEach(function (input) { input.checked = checked; });
+        syncCategoryCount();
+    });
     display.addEventListener('change', updateMetricColumns);
     categorySearch.addEventListener('input', filterCategories);
     loadCategories().then(loadReport).catch(function (error) { body.innerHTML = '<tr><td colspan="5" class="px-3 py-8 text-center text-rose-600">' + esc(error.message) + '</td></tr>'; });

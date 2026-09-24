@@ -90,7 +90,9 @@ final class TGS_POS_Sales_Collection_Service
                 'receipt_date' => (string) $row['receipt_date'],
                 'sale_code' => (string) $row['sale_code'],
                 'sale_date' => (string) $row['sale_date'],
-                'sale_total' => (float) $row['sale_total'],
+                // Báo cáo HTsoft hiển thị theo từng phiếu thu. Nếu một đơn có
+                // nhiều phiếu thu, không lặp lại toàn bộ tổng đơn trên mỗi dòng.
+                'sale_total' => (float) $row['paid_amount'],
                 'paid_amount' => (float) $row['paid_amount'],
                 'customer_code' => (string) $row['customer_code'],
                 'customer_name' => (string) $row['customer_name'],

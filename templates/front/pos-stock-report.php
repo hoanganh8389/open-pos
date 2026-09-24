@@ -20,8 +20,15 @@ tgs_pos_layout_header('Tồn kho', 'stock_report');
             <button id="pos-stock-search-btn" type="button" class="pos-btn pos-btn-primary">Tìm kiếm</button>
         </div>
         <div class="pos-group-filter">
-            <span class="pos-filter-label-text">Nhóm hàng (chọn được nhiều)</span>
-            <div id="pos-stock-groups" class="pos-group-filter-options"></div>
+            <div class="pos-group-filter__title">
+                <span>Nhóm hàng</span>
+                <span id="pos-stock-groups-selected-count" class="pos-group-filter__selected-count">Chưa chọn</span>
+                <input type="checkbox" id="pos-stock-groups-select-all" class="pos-group-filter__select-all" aria-label="Chọn hoặc bỏ chọn tất cả nhóm hàng">
+            </div>
+            <div class="pos-group-filter__menu">
+                <input type="search" id="pos-stock-groups-search" class="pos-filter-input pos-group-filter__search" placeholder="Tìm tên nhóm hàng..." autocomplete="off">
+                <div id="pos-stock-groups" class="pos-group-filter-options"></div>
+            </div>
         </div>
         <div id="pos-stock-count" class="pos-stock-result-count">Chưa tải</div>
         <div class="pos-stock-actions">

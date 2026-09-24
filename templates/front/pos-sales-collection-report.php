@@ -39,10 +39,6 @@ $columns = [
                 <input id="pos-sales-collection-to" type="date" class="pos-filter-input" data-date-locale="vi" lang="vi">
             </label>
             <button id="pos-sales-collection-apply" type="button" class="pos-btn pos-btn-primary">Lọc theo ngày</button>
-            <button id="pos-sales-collection-today" type="button" class="pos-btn pos-btn-secondary pos-today-btn">
-                <span class="pos-today-btn__label">Hôm nay</span>
-                <span class="pos-today-btn__state">• Đã chọn</span>
-            </button>
         </div>
         <div class="pos-report-sidebar-actions">
             <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-sales-collection-table" data-export-filename="bao-cao-thu-tien-ban-hang"><button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button></div>

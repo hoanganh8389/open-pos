@@ -49,6 +49,19 @@
         return Number(value || 0).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + ' đ';
     }
 
+    function detailDate(value) {
+        var raw = String(value || '').trim();
+        if (!raw) return '—';
+
+        var iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (iso) return iso[3] + '/' + iso[2] + '/' + iso[1];
+
+        var parsed = new Date(raw);
+        return Number.isNaN(parsed.getTime())
+            ? raw
+            : parsed.toLocaleDateString('vi-VN');
+    }
+
     /* ------------------------------------------------------------------ */
     /* Ô ngày                                                              */
     /* ------------------------------------------------------------------ */
@@ -536,14 +549,16 @@
     /* Chi tiết phiếu                                                      */
     /* ------------------------------------------------------------------ */
 
-    function openModal() {
-        $('pit-modal').classList.add('is-open');
-        document.body.style.overflow = 'hidden';
+    function openDetailView() {
+        $('pit-list-view').hidden = true;
+        $('pit-detail-view').hidden = false;
+        $('pit-detail-view').scrollTop = 0;
+        window.scrollTo({ top: 0, behavior: 'auto' });
     }
 
-    function closeModal() {
-        $('pit-modal').classList.remove('is-open');
-        document.body.style.overflow = '';
+    function closeDetailView() {
+        $('pit-detail-view').hidden = true;
+        $('pit-list-view').hidden = false;
         current = null;
     }
 
@@ -562,7 +577,7 @@
         }
 
         current = null;
-        openModal();
+        openDetailView();
 
         $('pit-m-title').textContent = 'Đang mở phiếu…';
         $('pit-m-subtitle').textContent = '';
@@ -590,74 +605,75 @@
         $('pit-m-subtitle').textContent = ticket.flow + ': ' + partner +
             (ticket.partner_role ? ' (' + ticket.partner_role + ')' : '');
 
-        var toneClass = ticket.state_tone === 'danger'
-            ? 'pit-hint pit-hint-danger'
-            : (ticket.state_tone === 'warning' ? 'pit-hint pit-hint-warning' : 'pit-hint');
-
-        var summary = [
-            ['Hướng phiếu', (isIn ? 'Hàng về shop' : 'Hàng xuất khỏi shop')],
-            ['Nơi đối ứng', partner + (ticket.partner_role ? ' · ' + ticket.partner_role : '')],
-            ['Ngày phiếu', ticket.ticket_date || '—'],
-            ['Trạng thái duyệt', ticket.state_label],
-            ['Số mặt hàng', num(ticket.line_count) + ' dòng · tổng SL ' + num(ticket.total_quantity)],
-            ['Giá trị phiếu', money(ticket.total_amount)],
-            ['Chứng từ', ticket.code_source || '—']
-        ];
-
         var canEdit = !!ticket.can_edit_note;
+        var showItemNotes = true;
+        var showGeneralNote = canEdit || String(ticket.note || '').trim() !== '';
+        var statusTone = ticket.state_tone === 'danger'
+            ? 'danger'
+            : (ticket.state_tone === 'warning' ? 'warning' : 'normal');
+
+        var noteHtml = '';
+        if (showGeneralNote) {
+            noteHtml = '<div class="pit-note-box">' +
+                '<label class="pit-summary-label" for="pit-note">Ghi chú chung</label>' +
+                (canEdit
+                    ? '<textarea id="pit-note" class="pos-control" rows="2" placeholder="Ví dụ: thiếu 1 thùng sữa, đã báo kho">' + esc(ticket.note) + '</textarea>'
+                    : '<div class="pit-note-readonly" id="pit-note">' + esc(ticket.note) + '</div>') +
+            '</div>';
+        }
 
         var html =
-            '<div class="' + toneClass + '">' + esc(ticket.state_hint) + '</div>' +
-            '<div class="pit-summary">' +
-                summary.map(function (row) {
-                    return '<div class="pit-summary-item">' +
-                        '<div class="pit-summary-label">' + esc(row[0]) + '</div>' +
-                        '<div class="pit-summary-value">' + esc(row[1]) + '</div>' +
-                    '</div>';
-                }).join('') +
-            '</div>' +
-            '<div class="pit-items-toolbar">' +
-                '<span>Danh sách hàng hóa</span>' +
-                '<input type="search" id="pit-item-search" class="pos-control pit-items-search" ' +
-                    'placeholder="Lọc theo mã / tên hàng…">' +
-            '</div>' +
-            '<div class="pit-items-wrap">' +
-                '<table class="pit-items">' +
-                    '<thead><tr>' +
-                        '<th style="width:44px">#</th>' +
-                        '<th>Mã hàng</th>' +
-                        '<th>Tên hàng</th>' +
-                        '<th style="width:70px">ĐVT</th>' +
-                        '<th style="width:90px;text-align:right">Số lượng</th>' +
-                        '<th style="width:110px">Lô / HSD</th>' +
-                        '<th style="width:230px">Ghi chú dòng</th>' +
-                    '</tr></thead>' +
-                    '<tbody id="pit-item-rows">' + itemRowsHtml(items, canEdit) + '</tbody>' +
-                '</table>' +
-            '</div>' +
-            '<div class="pit-note-box">' +
-                '<label class="pit-summary-label" for="pit-note">Ghi chú chung của phiếu</label>' +
-                '<textarea id="pit-note" class="pos-control" rows="2" ' + (canEdit ? '' : 'disabled') +
-                    ' placeholder="Ví dụ: thiếu 1 thùng sữa, đã báo kho">' + esc(ticket.note) + '</textarea>' +
-            '</div>';
+            '<section class="pit-detail-info-block" aria-label="Thông tin phiếu">' +
+                '<div class="pit-detail-summary">' +
+                '<div class="pit-detail-partner">' +
+                    '<div class="pit-summary-label">Nơi đối ứng</div>' +
+                    '<div class="pit-summary-value">' + esc(partner + (ticket.partner_role ? ' · ' + ticket.partner_role : '')) + '</div>' +
+                '</div>' +
+                '<div class="pit-detail-stat"><span>Ngày phiếu</span><strong>' + esc(detailDate(ticket.ticket_date)) + '</strong></div>' +
+                '<div class="pit-detail-stat"><span>Trạng thái</span><strong class="pit-detail-status is-' + statusTone + '">' + esc(ticket.state_label) + '</strong></div>' +
+                '<div class="pit-detail-stat"><span>Số dòng hàng</span><strong>' + num(ticket.line_count) + '</strong></div>' +
+                '<div class="pit-detail-stat"><span>Tổng số lượng</span><strong>' + num(ticket.total_quantity) + '</strong></div>' +
+                '<div class="pit-detail-stat"><span>Giá trị</span><strong>' + esc(money(ticket.total_amount)) + '</strong></div>' +
+                    '<div class="pit-detail-stat"><span>Chứng từ</span><strong>' + esc(ticket.code_source || '—') + '</strong></div>' +
+                '</div>' +
+                (noteHtml ? '<div class="pit-detail-message-row">' + noteHtml + '</div>' : '') +
+            '</section>' +
+            '<section class="pit-products-block" aria-label="Danh sách sản phẩm">' +
+                '<div class="pit-items-toolbar">' +
+                    '<div class="pit-items-heading">Danh sách hàng hóa <span>' + num(items.length) + ' dòng</span></div>' +
+                '</div>' +
+                '<div class="pit-items-wrap pos-table-scroll-frame">' +
+                    '<table id="pit-detail-items-table" class="pit-items pos-table min-w-full text-sm pos-smart-grid" data-pos-smart-grid="1" ' +
+                        'data-smart-grid-stt="false" data-grid-schema="internal-transfer-items-1" data-pos-excel-tools="off">' +
+                        '<thead><tr>' +
+                            '<th class="pos-table-th text-center" data-column-key="stt" data-grid-locked="true" style="width:44px">#</th>' +
+                            '<th class="pos-table-th" data-column-key="sku">Mã hàng</th>' +
+                            '<th class="pos-table-th" data-column-key="name">Tên hàng</th>' +
+                            '<th class="pos-table-th" data-column-key="unit" style="width:70px">ĐVT</th>' +
+                            '<th class="pos-table-th-right" data-column-key="quantity" data-type="number" style="width:90px">Số lượng</th>' +
+                            '<th class="pos-table-th" data-column-key="lot-exp" style="width:110px">Lô / HSD</th>' +
+                            (showItemNotes ? '<th class="pos-table-th" data-column-key="note" style="width:230px">Ghi chú dòng</th>' : '') +
+                        '</tr></thead>' +
+                        '<tbody id="pit-item-rows">' + itemRowsHtml(items, canEdit, showItemNotes) + '</tbody>' +
+                        '<tfoot><tr class="pit-items-total">' +
+                            '<td>' + num(items.length) + '</td>' +
+                            '<td></td><td></td><td></td>' +
+                            '<td class="pit-num">' + num(ticket.total_quantity) + '</td>' +
+                            '<td></td>' +
+                            (showItemNotes ? '<td></td>' : '') +
+                        '</tr></tfoot>' +
+                    '</table>' +
+                '</div>' +
+            '</section>';
 
         $('pit-m-body').innerHTML = html;
         renderDetailActions(ticket);
 
-        var search = $('pit-item-search');
-        if (search) {
-            search.addEventListener('input', function () {
-                var keyword = search.value.trim().toLowerCase();
-                Array.prototype.forEach.call($('pit-item-rows').rows, function (row) {
-                    row.style.display = !keyword || (row.dataset.search || '').indexOf(keyword) >= 0 ? '' : 'none';
-                });
-            });
-        }
     }
 
-    function itemRowsHtml(items, canEdit) {
+    function itemRowsHtml(items, canEdit, showItemNotes) {
         if (!items.length) {
-            return '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:1.5rem">Phiếu chưa có dòng hàng nào.</td></tr>';
+            return '<tr><td colspan="' + (showItemNotes ? 7 : 6) + '" style="text-align:center;color:#94a3b8;padding:1.5rem">Phiếu chưa có dòng hàng nào.</td></tr>';
         }
 
         return items.map(function (item, index) {
@@ -667,17 +683,16 @@
                 lot = item.lot_count + ' lô';
             }
 
-            var searchKey = (item.sku + ' ' + item.name).toLowerCase();
-
-            return '<tr data-search="' + esc(searchKey) + '">' +
+            return '<tr>' +
                 '<td>' + (index + 1) + '</td>' +
                 '<td>' + esc(item.sku) + '</td>' +
-                '<td>' + esc(item.name) + (item.is_gift ? '<span class="pit-gift">Tặng</span>' : '') + '</td>' +
+                '<td class="pit-item-name" title="' + esc(item.name) + '">' + esc(item.name) + (item.is_gift ? '<span class="pit-gift">Tặng</span>' : '') + '</td>' +
                 '<td>' + esc(item.unit) + '</td>' +
                 '<td class="pit-num">' + num(item.quantity) + '</td>' +
                 '<td>' + esc(lot || '—') + '</td>' +
-                '<td><input type="text" class="pit-item-note" data-item="' + item.item_id + '" ' +
-                    (canEdit ? '' : 'disabled') + ' value="' + esc(item.note) + '"></td>' +
+                (showItemNotes ? '<td>' + (canEdit
+                    ? '<input type="text" class="pit-item-note" data-item="' + item.item_id + '" value="' + esc(item.note) + '">'
+                    : '<span class="pit-item-note-readonly">' + esc(item.note || '') + '</span>') + '</td>' : '') +
             '</tr>';
         }).join('');
     }
@@ -702,6 +717,7 @@
 
         $('pit-m-actions').innerHTML = buttons;
         $('pit-m-msg').textContent = buttons ? '' : 'Phiếu này không cần thao tác thêm.';
+        $('pit-detail-view').classList.toggle('is-passive', !buttons);
     }
 
     function collectNotes() {
@@ -753,7 +769,7 @@
             .filter(Boolean).join(' · ');
     }
 
-    function approve(ledgerId, fromModal) {
+    function approve(ledgerId, fromDetail) {
         var host = document.querySelector('tr[data-id="' + ledgerId + '"]');
         var isOut = (current && String(current.ledger_id) === String(ledgerId) && current.direction === 'out') ||
             (host && host.dataset.direction === 'out');
@@ -771,7 +787,7 @@
             busy(true);
 
             // Ghi chú đang gõ dở phải xuống DB trước khi duyệt, không thì mất.
-            var before = fromModal && current && current.can_edit_note
+            var before = fromDetail && current && current.can_edit_note
                 ? saveNotes(true).catch(function () { /* mất ghi chú không được chặn duyệt */ })
                 : Promise.resolve();
 
@@ -785,7 +801,7 @@
                         message += '\n\n' + data.warnings.join('\n');
                     }
                     toast(message, data.warnings && data.warnings.length ? 'error' : 'ok');
-                    if (fromModal) closeModal();
+                    if (fromDetail) closeDetailView();
                     load(false);
                 })
                 .catch(function (error) {
@@ -797,7 +813,7 @@
         });
     }
 
-    function reject(ledgerId, fromModal) {
+    function reject(ledgerId, fromDetail) {
         var line = ticketLine(ledgerId);
 
         ask({
@@ -821,7 +837,7 @@
             })
                 .then(function (data) {
                     toast(data.message || 'Đã hủy phiếu.', 'ok');
-                    if (fromModal) closeModal();
+                    if (fromDetail) closeDetailView();
                     load(false);
                 })
                 .catch(function (error) {
@@ -1131,7 +1147,7 @@
         });
 
         document.querySelectorAll('[data-pit-close]').forEach(function (el) {
-            el.addEventListener('click', closeModal);
+            el.addEventListener('click', closeDetailView);
         });
 
         document.querySelectorAll('[data-pit-sync-close]').forEach(function (el) {
@@ -1140,8 +1156,8 @@
 
         document.addEventListener('keydown', function (event) {
             if (event.key !== 'Escape') return;
-            if ($('pit-modal').classList.contains('is-open')) {
-                closeModal();
+            if (!$('pit-detail-view').hidden) {
+                closeDetailView();
             }
             var lm = $('pit-log-modal');
             if (lm && lm.classList.contains('is-open')) {

@@ -90,7 +90,10 @@ final class TGS_POS_Category_Sales_Service
 
         $out = array_values($grouped);
         usort($out, static function ($left, $right) {
-            return strcasecmp((string) $left['ten'], (string) $right['ten']);
+            $sku_compare = strnatcasecmp((string) $left['sku'], (string) $right['sku']);
+            return $sku_compare !== 0
+                ? $sku_compare
+                : strnatcasecmp((string) $left['ten'], (string) $right['ten']);
         });
         return $out;
     }

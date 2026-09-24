@@ -12,6 +12,7 @@
     var searchInput = document.getElementById('pos-bctk-search');
     var searchQuery = '';
     var kind = document.getElementById('pos-bctk-kind');
+    var branch = document.getElementById('pos-bctk-branch');
     var detailModal = document.getElementById('order-detail-modal');
     var detailLoading = document.getElementById('order-detail-loading');
     var detailBody = document.getElementById('order-detail-body');
@@ -19,6 +20,189 @@
     var detailCache = {};
     var currentOrderDetail = null;
     var reportRows = [];
+
+    if (branch) {
+        var branchSelected = document.getElementById('pos-bctk-branch-selected');
+        document.querySelectorAll('input[name="pos-bctk-branch-choice"]').forEach(function (choice) {
+            choice.addEventListener('change', function () {
+                if (!choice.checked) return;
+                branch.value = choice.value;
+                if (branchSelected) {
+                    branchSelected.textContent = choice.dataset.branchLabel || choice.dataset.branchName || choice.dataset.branchCode || '';
+                }
+            });
+        });
+        var branchSearch = document.getElementById('pos-bctk-branch-search');
+        if (branchSearch) {
+            branchSearch.addEventListener('input', function () {
+                var keyword = branchSearch.value.trim().toLocaleLowerCase('vi');
+                document.querySelectorAll('.pos-htsoft-picker-row[data-branch-search]').forEach(function (row) {
+                    var value = String(row.dataset.branchSearch || '').toLocaleLowerCase('vi');
+                    row.hidden = keyword !== '' && value.indexOf(keyword) === -1;
+                });
+            });
+        }
+    }
+    var reportCard = document.querySelector('.pos-bctk-table-card');
+    var primaryTable = document.getElementById('pos-bctk-table');
+    var primaryWrap = body ? body.closest('.pos-bctk-table-wrap') : null;
+    var returnBody = null;
+    var returnFoot = null;
+    var returnWrap = null;
+    var grandFoot = null;
+    var grandWrap = null;
+
+    if (config.reportType === 'sales' && reportCard && primaryWrap) {
+        var returnTable = primaryTable.cloneNode(true);
+        var saleLabel = document.createElement('div');
+        var returnLabel = document.createElement('div');
+        returnWrap = document.createElement('div');
+        saleLabel.className = 'pos-bctk-split-label';
+        saleLabel.id = 'pos-bctk-sale-label';
+        returnLabel.className = 'pos-bctk-split-label';
+        returnLabel.id = 'pos-bctk-return-label';
+        returnTable.id = 'pos-bctk-return-table';
+        returnTable.classList.add('pos-bctk-return-table');
+        returnTable.removeAttribute('data-excel-server');
+        returnTable.setAttribute('data-pos-excel-tools', 'off');
+        returnTable.removeAttribute('data-smart-grid-bound');
+        returnTable.setAttribute('data-smart-grid-footer', 'manual');
+        returnTable.classList.remove('pos-smart-grid');
+        Array.from(returnTable.tHead.rows).slice(1).forEach(function (row) { row.remove(); });
+        returnTable.querySelectorAll('.pos-excel-resizer').forEach(function (node) { node.remove(); });
+        returnBody = returnTable.tBodies[0];
+        returnBody.id = 'pos-bctk-return-body';
+        returnBody.innerHTML = '';
+        returnFoot = returnTable.tFoot;
+        returnFoot.id = 'pos-bctk-return-foot';
+        returnFoot.innerHTML = '';
+        returnFoot.classList.add('hidden');
+        returnWrap.className = 'pos-bctk-table-wrap pos-bctk-return-wrap overflow-auto';
+        returnWrap.appendChild(returnTable);
+
+        var grandTable = returnTable.cloneNode(true);
+        grandTable.id = 'pos-bctk-grand-total-table';
+        grandTable.setAttribute('data-pos-smart-grid', 'off');
+        grandTable.setAttribute('data-pos-excel-tools', 'off');
+        grandTable.removeAttribute('data-smart-grid-bound');
+        grandTable.classList.remove('pos-smart-grid', 'pos-bctk-return-table');
+        grandTable.tHead.remove();
+        grandTable.tBodies[0].remove();
+        grandFoot = grandTable.tFoot;
+        grandFoot.id = 'pos-bctk-grand-total-foot';
+        grandFoot.innerHTML = '';
+        grandFoot.classList.remove('hidden');
+        grandWrap = document.createElement('div');
+        grandWrap.className = 'pos-bctk-grand-total-wrap';
+        grandWrap.appendChild(grandTable);
+
+        reportCard.insertBefore(saleLabel, primaryWrap);
+        reportCard.insertBefore(returnLabel, primaryWrap.nextSibling);
+        reportCard.insertBefore(returnWrap, returnLabel.nextSibling);
+        reportCard.insertBefore(grandWrap, returnWrap.nextSibling);
+
+        [primaryWrap, returnWrap].forEach(function (sourceWrap) {
+            sourceWrap.addEventListener('scroll', function () {
+                [primaryWrap, returnWrap, grandWrap].forEach(function (targetWrap) {
+                    if (targetWrap !== sourceWrap) targetWrap.scrollLeft = sourceWrap.scrollLeft;
+                });
+            });
+        });
+
+        function syncSplitColumnWidths() {
+            var sourceHeaders = primaryTable.tHead ? primaryTable.tHead.rows[0].cells : [];
+            var returnCols = returnTable.querySelectorAll('colgroup col');
+            var grandCols = grandTable.querySelectorAll('colgroup col');
+            Array.from(sourceHeaders).forEach(function (header, index) {
+                var width = header.getBoundingClientRect().width;
+                if (width <= 0) return;
+                if (returnCols[index]) returnCols[index].style.width = width + 'px';
+                if (grandCols[index]) grandCols[index].style.width = width + 'px';
+            });
+            var tableWidth = primaryTable.getBoundingClientRect().width;
+            if (tableWidth > 0) {
+                returnTable.style.width = tableWidth + 'px';
+                grandTable.style.width = tableWidth + 'px';
+            }
+        }
+
+        window.setTimeout(syncSplitColumnWidths, 0);
+        window.setTimeout(syncSplitColumnWidths, 250);
+        if (window.ResizeObserver && primaryTable.tHead) {
+            var splitColumnObserver = new ResizeObserver(syncSplitColumnWidths);
+            Array.from(primaryTable.tHead.rows[0].cells).forEach(function (header) {
+                splitColumnObserver.observe(header);
+            });
+        }
+
+        function syncAllColumnFilters(eventType) {
+            var sources = primaryTable.querySelectorAll('.pos-smart-grid-filter[data-smart-grid-column]');
+            var matched = 0;
+            sources.forEach(function (source) {
+                var columnIndex = source.getAttribute('data-smart-grid-column');
+                var target = returnTable.querySelector('.pos-smart-grid-filter[data-smart-grid-column="' + columnIndex + '"]');
+                if (!target) return;
+                matched += 1;
+                var sourceOperator = primaryTable.querySelector('.pos-smart-grid-filter-operator[data-smart-grid-column="' + columnIndex + '"]');
+                var targetOperator = returnTable.querySelector('.pos-smart-grid-filter-operator[data-smart-grid-column="' + columnIndex + '"]');
+                if (sourceOperator && targetOperator && targetOperator.value !== sourceOperator.value) {
+                    targetOperator.value = sourceOperator.value;
+                    targetOperator.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                var valuesChanged = String(target.dataset.filterValues || '') !== String(source.dataset.filterValues || '');
+                if (source.dataset.filterValues) target.dataset.filterValues = source.dataset.filterValues;
+                else delete target.dataset.filterValues;
+                if (target.value === source.value && !valuesChanged) return;
+                target.value = source.value;
+                target.dispatchEvent(new Event(eventType || 'input', { bubbles: true }));
+            });
+            return sources.length > 0 && matched === sources.length;
+        }
+
+        function mirrorColumnFilter(event) {
+            var source = event.target.closest('.pos-smart-grid-filter, .pos-smart-grid-filter-operator');
+            if (!source || !primaryTable.tHead.contains(source)) return;
+            var eventType = event.type === 'change' ? 'change' : 'input';
+            if (syncAllColumnFilters(eventType)) return;
+            // Bảng trả lại được thêm động; nếu Smart Grid chưa dựng xong hàng
+            // filter thì thử lại sau, không để lần gõ đầu tiên chỉ lọc bảng bán.
+            [0, 100, 300].forEach(function (delay) {
+                window.setTimeout(function () { syncAllColumnFilters(eventType); }, delay);
+            });
+        }
+        primaryTable.tHead.addEventListener('input', mirrorColumnFilter);
+        primaryTable.tHead.addEventListener('change', mirrorColumnFilter);
+
+        // Đồng bộ cả giá trị có sẵn/autofill ngay sau khi hai Smart Grid khởi tạo.
+        [0, 100, 300].forEach(function (delay) {
+            window.setTimeout(function () { syncAllColumnFilters('input'); }, delay);
+        });
+
+        primaryTable.tHead.rows[0].addEventListener('click', function (event) {
+            if (event.target.closest('input, select, button, a, .pos-excel-resizer')) return;
+            var sourceHeader = event.target.closest('th');
+            if (!sourceHeader) return;
+            var columnIndex = Array.from(primaryTable.tHead.rows[0].cells).indexOf(sourceHeader);
+            var targetHeader = returnTable.tHead && returnTable.tHead.rows[0]
+                ? returnTable.tHead.rows[0].cells[columnIndex]
+                : null;
+            if (!targetHeader) return;
+            window.setTimeout(function () {
+                targetHeader.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: -100 }));
+            }, 0);
+        });
+
+        reportCard.addEventListener('click', function (event) {
+            var toggle = event.target.closest('[data-bctk-section-toggle]');
+            if (!toggle) return;
+            var section = toggle.getAttribute('data-bctk-section-toggle');
+            var targetWrap = section === 'return' ? returnWrap : primaryWrap;
+            var collapsed = !targetWrap.classList.contains('is-section-collapsed');
+            targetWrap.classList.toggle('is-section-collapsed', collapsed);
+            toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            toggle.textContent = collapsed ? 'Hiện' : 'Ẩn';
+        });
+    }
 
     function initLedgerViewControls() {
         var main = document.querySelector('.pos-bctk-report.is-density-compact');
@@ -188,43 +372,113 @@
         return '<td data-bctk-key="' + esc(key) + '" class="px-2 py-1 ' + (classes || '') + '" title="' + esc(value) + '">' + esc(value) + '</td>';
     }
 
+    function reportValue(row, key) {
+        var value = row[key];
+        if (row.tra_lai && (key === 'qty' || key === 'tien' || key === 'thue' || key === 'truoc_thue')) {
+            return -Math.abs(Number(value || 0));
+        }
+        return value;
+    }
+
+    function totalsFor(rows) {
+        var totals = {};
+        (config.totals || []).forEach(function (key) {
+            totals[key] = rows.reduce(function (sum, row) {
+                return sum + Number(reportValue(row, key) || 0);
+            }, 0);
+        });
+        return totals;
+    }
+
+    function dataRow(row, rowIndex) {
+        var orderId = Number(row.sale_ledger_id || 0);
+        var rowAttrs = '';
+        var rowBlogId = Number(row.report_blog_id || config.currentBlogId || 0);
+        if (config.orderDetails && orderId > 0 && rowBlogId === Number(config.currentBlogId || 0)) {
+            rowAttrs += ' data-order-id="' + orderId + '" class="cursor-pointer hover:bg-blue-50" tabindex="0" role="button" title="Bấm để xem chi tiết phiếu"';
+        }
+        // Drill-down thẻ kho: mỗi dòng mã hàng -> soi lịch sử nhập/xuất chi tiết.
+        if (!rowAttrs && config.stockCardUrl && row.sku) {
+            rowAttrs += ' data-stock-sku="' + esc(row.sku) + '" class="cursor-pointer hover:bg-blue-50" tabindex="0" role="button" title="Bấm để xem thẻ kho chi tiết"';
+        }
+        return '<tr' + rowAttrs + '>' + cell('stt', (rowIndex + 1).toLocaleString('vi-VN'), 'pos-bctk-stt text-right') + config.columns.map(function (column) {
+            var align = column.money || column.number ? ' text-right' : '';
+            return cell(column.key, display(reportValue(row, column.key), column), align);
+        }).join('') + '</tr>';
+    }
+
     function render(rows) {
         rows = Array.isArray(rows) ? rows : [];
+        if (config.reportType === 'ledger') {
+            var skuCollator = new Intl.Collator('vi', { numeric: false, sensitivity: 'base' });
+            rows = rows.slice().sort(function (left, right) {
+                return skuCollator.compare(String(left.sku || ''), String(right.sku || ''));
+            });
+            if (primaryTable && primaryTable.tHead) {
+                var ledgerHeaders = Array.from(primaryTable.tHead.rows[0].cells);
+                var skuIndex = ledgerHeaders.findIndex(function (header) { return header.dataset.bctkKey === 'sku'; });
+                ledgerHeaders.forEach(function (header) { header.removeAttribute('aria-sort'); });
+                if (skuIndex >= 0) {
+                    ledgerHeaders[skuIndex].setAttribute('aria-sort', 'ascending');
+                    if (primaryTable._posSmartGrid) {
+                        primaryTable._posSmartGrid.sortIndex = skuIndex;
+                        primaryTable._posSmartGrid.sortDirection = 'ascending';
+                        primaryTable._posSmartGrid.sortType = 'code';
+                    }
+                }
+            }
+        }
         reportRows = rows;
         if (count) count.textContent = rows.length.toLocaleString('vi-VN') + ' ' + (config.count || 'd\u00f2ng');
 
         if (!rows.length) {
             body.innerHTML = '<tr><td colspan="' + colspan() + '" class="px-3 py-8 text-center text-slate-500">Kh\u00f4ng c\u00f3 d\u1eef li\u1ec7u.</td></tr>';
+            if (returnBody) returnBody.innerHTML = '';
+            if (reportCard) reportCard.classList.remove('is-split-sales');
+            if (grandFoot) grandFoot.innerHTML = '';
             foot.classList.add('hidden');
             return;
         }
 
-        body.innerHTML = reportRows.map(function (row, rowIndex) {
-            var orderId = Number(row.sale_ledger_id || 0);
-            var rowAttrs = config.orderDetails && orderId > 0
-                ? ' data-order-id="' + orderId + '" class="cursor-pointer hover:bg-blue-50" tabindex="0" role="button" title="Bấm để xem chi tiết phiếu"'
-                : '';
-            // Drill-down thẻ kho: mỗi dòng mã hàng -> soi lịch sử nhập/xuất chi tiết.
-            if (!rowAttrs && config.stockCardUrl && row.sku) {
-                rowAttrs = ' data-stock-sku="' + esc(row.sku) + '" class="cursor-pointer hover:bg-blue-50" tabindex="0" role="button" title="Bấm để xem thẻ kho chi tiết"';
-            }
-            return '<tr' + rowAttrs + '>' + cell('stt', (rowIndex + 1).toLocaleString('vi-VN'), 'pos-bctk-stt text-right') + config.columns.map(function (column) {
-                var align = column.money || column.number ? ' text-right' : '';
-                return cell(column.key, display(row[column.key], column), align);
+        var splitSalesAndReturns = config.reportType === 'sales' && kind && kind.value === 'all';
+        if (splitSalesAndReturns) {
+            var saleRows = rows.filter(function (row) { return !row.tra_lai; });
+            var returnRows = rows.filter(function (row) { return !!row.tra_lai; });
+            primaryTable.setAttribute('data-smart-grid-footer', 'manual');
+            reportCard.classList.add('is-split-sales');
+            document.getElementById('pos-bctk-sale-label').innerHTML = '<span>Hàng bán (' + saleRows.length.toLocaleString('vi-VN') + ' dòng)</span><button type="button" data-bctk-section-toggle="sale" aria-expanded="true">Ẩn</button>';
+            document.getElementById('pos-bctk-return-label').innerHTML = '<span>Hàng trả lại (' + returnRows.length.toLocaleString('vi-VN') + ' dòng)</span><button type="button" data-bctk-section-toggle="return" aria-expanded="true">Ẩn</button>';
+            primaryWrap.classList.remove('is-section-collapsed');
+            returnWrap.classList.remove('is-section-collapsed');
+            body.innerHTML = saleRows.length ? saleRows.map(dataRow).join('') : '<tr><td colspan="' + colspan() + '" class="px-3 py-4 text-center text-slate-500">Không có hàng bán.</td></tr>';
+            returnBody.innerHTML = returnRows.length ? returnRows.map(dataRow).join('') : '<tr><td colspan="' + colspan() + '" class="px-3 py-4 text-center text-slate-500">Không có hàng trả lại.</td></tr>';
+            var saleTotals = totalsFor(saleRows);
+            var returnTotals = totalsFor(returnRows);
+            var combinedTotals = totalsFor(rows);
+            foot.innerHTML = totalRow('Tổng hàng bán', saleTotals);
+            foot.classList.remove('hidden');
+            returnFoot.innerHTML = totalRow('Tổng hàng trả lại', returnTotals);
+            returnFoot.classList.remove('hidden');
+            grandFoot.innerHTML = totalRow('Tổng cộng', combinedTotals);
+        } else {
+            if (primaryTable) primaryTable.removeAttribute('data-smart-grid-footer');
+            if (reportCard) reportCard.classList.remove('is-split-sales');
+            body.innerHTML = reportRows.map(dataRow).join('');
+            var totals = totalsFor(rows);
+            foot.innerHTML = '<tr>' + cell('stt', 'T\u1ed5ng', 'pos-bctk-stt') + config.columns.map(function (column) {
+                return cell(column.key, totals[column.key] !== undefined ? (column.money ? money(totals[column.key]) : num(totals[column.key])) : '', 'text-right');
             }).join('') + '</tr>';
-        }).join('');
+            foot.classList.remove('hidden');
+        }
+    }
 
-        var totals = {};
-        (config.totals || []).forEach(function (key) {
-            totals[key] = rows.reduce(function (sum, row) {
-                return sum + Number(row[key] || 0);
-            }, 0);
-        });
-
-        foot.innerHTML = '<tr>' + cell('stt', 'T\u1ed5ng', 'pos-bctk-stt') + config.columns.map(function (column) {
-            return cell(column.key, totals[column.key] !== undefined ? (column.money ? money(totals[column.key]) : num(totals[column.key])) : '', 'text-right');
+    function totalRow(label, totals) {
+        return '<tr>' + cell('stt', '', 'pos-bctk-stt') + config.columns.map(function (column, index) {
+            var value = totals[column.key] !== undefined
+                ? (column.money ? money(totals[column.key]) : num(totals[column.key]))
+                : (index === 0 ? label : '');
+            return cell(column.key, value, column.money || column.number ? 'text-right' : '');
         }).join('') + '</tr>';
-        foot.classList.remove('hidden');
     }
 
     function closeOrderDetail() {
@@ -408,6 +662,7 @@
 
     function load() {
         if (searchInput) searchQuery = searchInput.value.trim();
+        if (reportCard) reportCard.classList.remove('is-split-sales');
         body.innerHTML = '<tr><td colspan="' + colspan() + '" class="px-3 py-8 text-center text-slate-500">\u0110ang t\u1ea3i d\u1eef li\u1ec7u...</td></tr>';
 
         var data = new FormData();
@@ -417,6 +672,7 @@
         data.append('to', to.value);
         data.append('search', searchQuery);
         if (kind) data.append('kind', kind.value);
+        if (branch) data.append('blog_id', branch.value);
 
         fetch(settings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
             .then(function (response) { return response.json(); })
@@ -440,23 +696,26 @@
             load();
         });
     }
-    document.getElementById('pos-bctk-reset').addEventListener('click', function () {
-        var today = new Date().toISOString().slice(0, 10);
-        if (window.posSetDateInputValue) {
-            window.posSetDateInputValue(from, today);
-            window.posSetDateInputValue(to, today);
-        } else {
-            from.value = today;
-            to.value = today;
-        }
-        load();
-    });
+    var resetButton = document.getElementById('pos-bctk-reset');
+    if (resetButton) {
+        resetButton.addEventListener('click', function () {
+            var today = new Date().toISOString().slice(0, 10);
+            if (window.posSetDateInputValue) {
+                window.posSetDateInputValue(from, today);
+                window.posSetDateInputValue(to, today);
+            } else {
+                from.value = today;
+                to.value = today;
+            }
+            load();
+        });
+    }
 
     document.getElementById('pos-bctk-table').addEventListener('pos:excel-export-all', function (event) {
         event.detail.handled = true;
         event.detail.resolve(reportRows.map(function (row, index) {
             return [index + 1].concat(config.columns.map(function (column) {
-                return display(row[column.key], column);
+                return display(reportValue(row, column.key), column);
             }));
         }));
     });
@@ -654,17 +913,19 @@
          * qua TGSReturnModal). Khối bên dưới tự unhide nút offset + nối sự kiện.
          */
 
-        body.addEventListener('click', function (event) {
-            var row = event.target.closest('tr[data-order-id]');
-            if (!row || !body.contains(row)) return;
-            openOrderDetail(Number(row.getAttribute('data-order-id') || 0));
-        });
-        body.addEventListener('keydown', function (event) {
-            if (event.key !== 'Enter' && event.key !== ' ') return;
-            var row = event.target.closest('tr[data-order-id]');
-            if (!row || !body.contains(row)) return;
-            event.preventDefault();
-            openOrderDetail(Number(row.getAttribute('data-order-id') || 0));
+        [body, returnBody].filter(Boolean).forEach(function (reportBody) {
+            reportBody.addEventListener('click', function (event) {
+                var row = event.target.closest('tr[data-order-id]');
+                if (!row || !reportBody.contains(row)) return;
+                openOrderDetail(Number(row.getAttribute('data-order-id') || 0));
+            });
+            reportBody.addEventListener('keydown', function (event) {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                var row = event.target.closest('tr[data-order-id]');
+                if (!row || !reportBody.contains(row)) return;
+                event.preventDefault();
+                openOrderDetail(Number(row.getAttribute('data-order-id') || 0));
+            });
         });
         document.querySelectorAll('[data-order-detail-close]').forEach(function (button) {
             button.addEventListener('click', closeOrderDetail);

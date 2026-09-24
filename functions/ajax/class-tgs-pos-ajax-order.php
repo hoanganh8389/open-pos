@@ -3998,6 +3998,9 @@ class TGS_POS_Ajax_Order
             'cash_revenue' => floatval($receipt_summary['cash'] ?? 0),
             'transfer_revenue' => floatval($receipt_summary['transfer'] ?? 0),
             'voucher_revenue' => floatval($receipt_summary['voucher'] ?? 0),
+            // Đối trừ của đơn đổi trả là thanh toán công nợ, không phải voucher
+            // và cũng không phải tiền thực thu vào két/tài khoản.
+            'offset_revenue' => floatval($receipt_summary['offset'] ?? 0),
             /*
              * Chia nhỏ để màn thống kê hiện ngay trong ô: trong 64.555đ voucher
              * có bao nhiêu là 20K, bao nhiêu là 37K. Gộp lại một con số thì
@@ -4059,18 +4062,18 @@ class TGS_POS_Ajax_Order
 
         $summary['total_revenue'] = max(0, $summary['total_revenue'] - $summary['return_amount']);
 
-        // Tiền mặt / chuyển khoản để NGUYÊN tổng phiếu thu (gross). Phần hoàn
-        // tiền được tách hẳn ra thẻ "Tổng phiếu chi" và chỉ trừ một lần duy
-        // nhất ở "Doanh thu cuối cùng" — trước đây trừ ngay tại đây nên nếu
-        // giữ lại sẽ thành trừ hai lần.
-        $summary['net_revenue'] = max(
-            0,
-            $summary['cash_revenue'] + $summary['transfer_revenue']
-                + ($summary['voucher_revenue'] ?? 0) - $summary['refund_amount']
-        );
+        // Dòng tiền chỉ gồm tiền thật vào/ra: tiền mặt + ngân hàng - phiếu chi.
+        // Voucher và đối trừ công nợ là phương tiện tất toán, không phải tiền
+        // đi vào két hoặc tài khoản nên tuyệt đối không cộng vào đây.
+        $summary['net_revenue'] = $summary['cash_revenue']
+            + $summary['transfer_revenue'] - $summary['refund_amount'];
 
-        // Thực thu vs tiền hàng — chỗ nhân viên đối chiếu quỹ cuối ngày
-        $summary['collected_amount'] = $summary['cash_revenue'] + $summary['transfer_revenue'];
+        // Đối chiếu số phải thu của đơn bằng toàn bộ hình thức thanh toán. Voucher
+        // và đối trừ không phải dòng tiền, nhưng vẫn làm giảm công nợ của đơn.
+        $summary['collected_amount'] = $summary['cash_revenue']
+            + $summary['transfer_revenue']
+            + ($summary['voucher_revenue'] ?? 0)
+            + ($summary['offset_revenue'] ?? 0);
         $summary['collected_diff'] = $summary['collected_amount'] - $summary['orders_amount'];
 
         $peak_hour = ['hour' => null, 'hour_label' => '', 'orders' => 0, 'revenue' => 0];
@@ -4686,6 +4689,7 @@ class TGS_POS_Ajax_Order
             'cash' => 0,
             'transfer' => 0,
             'voucher' => 0,
+            'offset' => 0,
             // Chia nhỏ trong từng nhóm: nhóm => [khoá hình thức => [label, amount]]
             'breakdown' => [],
         ];
@@ -4745,6 +4749,13 @@ class TGS_POS_Ajax_Order
             $method = self::normalize_list_order_payment_method(
                 $meta['receipt_method'] ?? $meta['payment_method'] ?? 'cash'
             );
+
+            // Phiếu thu kỹ thuật của đơn đổi trả chỉ dùng để khép công nợ giữa
+            // phiếu hoàn và đơn bán mới. Không xếp nó vào Voucher hay tiền thu.
+            if ($method === 'doi_tru' || !empty($meta['offset_netting'])) {
+                $summary['offset'] += $amount;
+                continue;
+            }
 
             /*
              * Xếp theo NHÓM của danh mục chung, không liệt kê tay từng khoá.
