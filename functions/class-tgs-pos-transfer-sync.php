@@ -630,7 +630,10 @@ class TGS_POS_Transfer_Sync
             || !method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_transfer_codes')) {
             return [];
         }
-        $alive = TGS_POS_HTsoft_Invoice_Push::htsoft_transfer_codes(self::POLL_DAYS);
+        // $alive lọc theo NGAY (ngày chứng từ HTsoft) trong cửa sổ. Nới RỘNG HƠN cửa sổ xét
+        // phiếu local (+2 ngày) để KHÔNG có phiếu local nào rơi vào "vùng biên" mà query alive
+        // chưa quét tới (phòng lệch giờ web↔SQL) → tránh hủy oan phiếu sát mép cửa sổ.
+        $alive = TGS_POS_HTsoft_Invoice_Push::htsoft_transfer_codes(self::POLL_DAYS + 2);
         if (!is_array($alive)) {
             return []; // null = lỗi/tắt đọc → KHÔNG gỡ (an toàn)
         }
@@ -638,6 +641,13 @@ class TGS_POS_Transfer_Sync
         $L = $wpdb->prefix . 'local_ledger';
         $cutoff = self::cutoff_date();
         $since  = ($cutoff !== '') ? $cutoff . ' 00:00:00' : '1900-01-01 00:00:00';
+
+        // MỐC CỬA SỔ theo NGÀY CHỨNG TỪ HTsoft (bất biến), khớp cửa sổ query $alive (POLL_DAYS).
+        // CHỈ được kết luận "bị xóa/hủy" cho phiếu có ngày chứng từ NẰM TRONG cửa sổ này — vì chỉ
+        // trong cửa sổ thì $alive mới quét tới, so mới có nghĩa. Phiếu ngày chứng từ CŨ hơn (poll
+        // không kéo tới) mà vắng khỏi $alive KHÔNG có nghĩa là bị xóa → PHẢI bỏ qua (đây là gốc
+        // của bug hủy oan phiếu cũ). ticket_date NULL/rỗng cũng bỏ qua (an toàn).
+        $window_start = date('Y-m-d', current_time('timestamp') - self::POLL_DAYS * DAY_IN_SECONDS);
 
         // Bỏ qua phiếu ĐÃ HỦY (approver=REJECTED) — vì giờ hủy bằng cách ĐỔI TRẠNG THÁI
         // (không is_deleted) nên phải loại để không hủy lại mỗi vòng poll.
@@ -649,8 +659,10 @@ class TGS_POS_Transfer_Sync
                 AND local_ledger_code_source IS NOT NULL AND local_ledger_code_source <> ''
                 AND (is_deleted = 0 OR is_deleted IS NULL)
                 AND COALESCE(local_ledger_approver_status,0) <> %d
-                AND created_at >= %s",
-            self::type_import(), self::type_export(), $rejected, $since
+                AND created_at >= %s
+                AND local_ledger_ticket_date IS NOT NULL
+                AND local_ledger_ticket_date >= %s",
+            self::type_import(), self::type_export(), $rejected, $since, $window_start
         ), ARRAY_A);
 
         $results = [];
@@ -659,7 +671,7 @@ class TGS_POS_Transfer_Sync
             if ($code === '' || isset($alive[$code])) {
                 continue; // còn trên HTsoft → giữ nguyên
             }
-            // Không còn trên HTsoft trong cửa sổ → phiếu bị xóa/hủy → gỡ theo.
+            // Ngày chứng từ TRONG cửa sổ nhưng KHÔNG còn trên HTsoft → phiếu thật sự bị xóa/hủy → gỡ theo.
             $results[] = self::void_deleted_transfer((int) $r['local_ledger_id'], $code, $dry);
         }
         return $results;
