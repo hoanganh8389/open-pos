@@ -151,6 +151,18 @@
     if (operator === "empty") return text === "";
     if (operator === "not_empty") return text !== "";
     if (!input) return true;
+    if (operator === "like") {
+      var wildcard = normalize(input)
+        .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+        .replace(/[*%]/g, ".*")
+        .replace(/[?_]/g, ".");
+      try { return new RegExp("^" + wildcard + "$").test(normalize(text)); }
+      catch (error) { return false; }
+    }
+    if (operator === "expression") {
+      try { return new RegExp(input, "iu").test(text); }
+      catch (error) { return false; }
+    }
 
     if (type === "number" || type === "money") {
       if (operator === "equals") return numericFilter(value, expression);
@@ -178,6 +190,13 @@
         return actualDate >= Math.min(from, to) && actualDate <= Math.max(from, to);
       }
       if (operator === "equals") return actualDate === expectedDate;
+    }
+    if (operator === "greater" || operator === "greater_equal" || operator === "less" || operator === "less_equal") {
+      var textComparison = collator.compare(text, input);
+      if (operator === "greater") return textComparison > 0;
+      if (operator === "greater_equal") return textComparison >= 0;
+      if (operator === "less") return textComparison < 0;
+      return textComparison <= 0;
     }
     var normalizedValue = normalize(value);
     var normalizedInput = normalize(expression);
@@ -812,14 +831,32 @@
         operator.setAttribute("aria-label", "Điều kiện lọc cột " + String(header.textContent || ""));
         operator.title = "Chọn điều kiện lọc";
         var numeric = type === "number" || type === "money" || type === "date" || type === "datetime";
+        var defaultOperator = type === "number" || type === "money" ? "equals" : "contains";
         operator.innerHTML = numeric
-          ? '<option value="equals">= Bằng</option><option value="not_equal">≠ Khác</option><option value="greater">&gt; Lớn hơn</option><option value="greater_equal">≥ Lớn hơn hoặc bằng</option><option value="less">&lt; Nhỏ hơn</option><option value="less_equal">≤ Nhỏ hơn hoặc bằng</option><option value="empty">∅ Rỗng</option><option value="not_empty">!∅ Có dữ liệu</option><option value="one_of" hidden>Nhiều giá trị</option>'
-          : '<option value="contains">∋ Chứa</option><option value="equals">= Bằng</option><option value="not_equal">≠ Khác</option><option value="not_contains">∌ Không chứa</option><option value="begins">^ Bắt đầu</option><option value="ends">$ Kết thúc</option><option value="empty">∅ Rỗng</option><option value="not_empty">!∅ Có dữ liệu</option><option value="one_of" hidden>Nhiều giá trị</option>';
-        operator.addEventListener("change", function () { handleFilterChange(state); });
+          ? '<option value="equals">= Bằng</option><option value="not_equal">≠ Khác</option><option value="greater">&gt; Lớn hơn</option><option value="greater_equal">≥ Lớn hơn hoặc bằng</option><option value="less">&lt; Nhỏ hơn</option><option value="less_equal">≤ Nhỏ hơn hoặc bằng</option><option value="like">* Giống mẫu</option><option value="expression">⌁ Thỏa mãn biểu thức</option><option value="empty">∅ Rỗng</option><option value="not_empty">!∅ Có dữ liệu</option><option value="one_of" hidden>Nhiều giá trị</option>'
+          : '<option value="contains">∋ Chứa</option><option value="equals">= Bằng</option><option value="not_equal">≠ Khác</option><option value="less">&lt; Nhỏ hơn</option><option value="less_equal">≤ Nhỏ hơn hoặc bằng</option><option value="greater">&gt; Lớn hơn</option><option value="greater_equal">≥ Lớn hơn hoặc bằng</option><option value="not_contains">∌ Không chứa</option><option value="begins">^ Bắt đầu</option><option value="ends">$ Kết thúc</option><option value="like">* Giống mẫu</option><option value="expression">⌁ Thỏa mãn biểu thức</option><option value="empty">∅ Rỗng</option><option value="not_empty">!∅ Có dữ liệu</option><option value="one_of" hidden>Nhiều giá trị</option>';
+        if (defaultOperator === "contains" && !operator.querySelector('option[value="contains"]')) {
+          var containsOption = document.createElement("option");
+          containsOption.value = "contains";
+          containsOption.textContent = "∋ Chứa";
+          operator.insertBefore(containsOption, operator.firstChild);
+        }
+        operator.value = defaultOperator;
+        operator.addEventListener("change", function (event) {
+          if (event.isTrusted) {
+            delete control.dataset.filterConditions;
+            delete control.dataset.filterLogic;
+          }
+          handleFilterChange(state);
+        });
         control.addEventListener("input", function (event) {
+          if (event.isTrusted) {
+            delete control.dataset.filterConditions;
+            delete control.dataset.filterLogic;
+          }
           if (!event.isTrusted || operator.value !== "one_of") return;
           delete control.dataset.filterValues;
-          operator.value = numeric ? "equals" : "contains";
+          operator.value = defaultOperator;
         }, true);
 
         var menuButton = document.createElement("button");
@@ -839,8 +876,11 @@
         clear.title = "Xóa lọc cột";
         clear.setAttribute("aria-label", "Xóa lọc cột " + String(header.textContent || ""));
         clear.addEventListener("click", function () {
+          delete control.dataset.filterConditions;
+          delete control.dataset.filterLogic;
+          delete control.dataset.filterValues;
           control.value = "";
-          operator.value = numeric ? "equals" : "contains";
+          operator.value = defaultOperator;
           operator.dispatchEvent(new Event("change", { bubbles: true }));
           control.dispatchEvent(new Event(control.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
         });
@@ -891,6 +931,8 @@
 
   function openFilterMenu(state, columnIndex, control, operator, button) {
     closeFilterMenu();
+    var columnType = inferType(state.headers[columnIndex]);
+    var defaultOperator = columnType === "number" || columnType === "money" ? "equals" : "contains";
     var menu = document.createElement("div");
     menu.className = "pos-smart-grid-filter-menu";
     menu.setAttribute("role", "dialog");
@@ -898,8 +940,9 @@
 
     var title = document.createElement("div");
     title.className = "pos-smart-grid-filter-menu-title";
-    title.textContent = "Lọc cột " + String(state.headers[columnIndex].textContent || "").trim();
-    menu.appendChild(title);
+    var titleText = document.createElement("span");
+    titleText.textContent = "Lọc cột " + String(state.headers[columnIndex].textContent || "").trim();
+    title.appendChild(titleText);
 
     var sortBar = document.createElement("div");
     sortBar.className = "pos-smart-grid-filter-menu-sort";
@@ -910,6 +953,12 @@
       var sortButton = document.createElement("button");
       sortButton.type = "button";
       sortButton.textContent = item[0];
+      if (state.sortIndex === columnIndex && state.sortDirection === item[1]) {
+        sortButton.classList.add("is-active");
+        sortButton.setAttribute("aria-pressed", "true");
+      } else {
+        sortButton.setAttribute("aria-pressed", "false");
+      }
       sortButton.addEventListener("click", function () {
         state.sortIndex = columnIndex;
         state.sortDirection = item[1];
@@ -921,30 +970,75 @@
       });
       sortBar.appendChild(sortButton);
     });
-    menu.appendChild(sortBar);
+    title.appendChild(sortBar);
+    menu.appendChild(title);
 
-    var customLabel = document.createElement("label");
-    customLabel.className = "pos-smart-grid-filter-menu-custom";
-    var customText = document.createElement("span");
-    customText.textContent = "Tùy chọn";
-    var customSelect = operator.cloneNode(true);
-    customSelect.removeAttribute("class");
-    customSelect.value = operator.value;
-    var customValue = document.createElement("input");
-    customValue.type = "text";
-    customValue.value = operator.value === "one_of" ? "" : control.value;
-    customValue.placeholder = "Nhập giá trị lọc...";
-    customLabel.appendChild(customText);
-    customLabel.appendChild(customSelect);
-    customLabel.appendChild(customValue);
-    menu.appendChild(customLabel);
+    var conditionBox = document.createElement("div");
+    conditionBox.className = "pos-smart-grid-filter-conditions";
+    var conditionHead = document.createElement("div");
+    conditionHead.className = "pos-smart-grid-filter-conditions-head";
+    var conditionTitle = document.createElement("span");
+    conditionTitle.textContent = "Kết hợp điều kiện";
+    var logicSelect = document.createElement("select");
+    logicSelect.innerHTML = '<option value="all">Tất cả điều kiện đều đúng</option><option value="any">Ít nhất một điều kiện đúng</option>';
+    logicSelect.value = control.dataset.filterLogic === "any" ? "any" : "all";
+    var addCondition = document.createElement("button");
+    addCondition.type = "button";
+    addCondition.className = "pos-smart-grid-filter-condition-add";
+    addCondition.textContent = "+ Thêm điều kiện";
+    conditionHead.appendChild(conditionTitle);
+    conditionHead.appendChild(logicSelect);
+    conditionHead.appendChild(addCondition);
+    conditionBox.appendChild(conditionHead);
 
-    var search = document.createElement("input");
-    search.type = "search";
-    search.className = "pos-smart-grid-filter-menu-search";
-    search.placeholder = "Tìm trong nội dung cột...";
-    search.autocomplete = "off";
-    menu.appendChild(search);
+    var conditionList = document.createElement("div");
+    conditionList.className = "pos-smart-grid-filter-condition-list";
+    conditionBox.appendChild(conditionList);
+
+    function appendCondition(condition) {
+      var row = document.createElement("div");
+      row.className = "pos-smart-grid-filter-condition";
+      var select = operator.cloneNode(true);
+      select.removeAttribute("class");
+      select.querySelectorAll('option[value="one_of"]').forEach(function (option) { option.remove(); });
+      select.value = condition.operator || (operator.value === "one_of" ? defaultOperator : operator.value);
+      var value = document.createElement("input");
+      value.type = "text";
+      value.value = condition.value || "";
+      value.placeholder = "Nhập giá trị lọc...";
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "pos-smart-grid-filter-condition-remove";
+      remove.textContent = "−";
+      remove.title = "Xóa điều kiện";
+      remove.addEventListener("click", function () {
+        row.remove();
+        if (!conditionList.children.length) appendCondition({});
+        if (typeof renderValueResults === "function") renderValueResults();
+      });
+      row.appendChild(select);
+      row.appendChild(value);
+      row.appendChild(remove);
+      conditionList.appendChild(row);
+    }
+
+    var storedConditions = [];
+    try { storedConditions = JSON.parse(control.dataset.filterConditions || "[]"); } catch (error) { storedConditions = []; }
+    if (!Array.isArray(storedConditions) || !storedConditions.length) {
+      storedConditions = [{
+        operator: operator.value === "one_of" ? defaultOperator : operator.value,
+        value: operator.value === "one_of" ? "" : control.value
+      }];
+    }
+    storedConditions.forEach(appendCondition);
+    addCondition.addEventListener("click", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      appendCondition({ operator: defaultOperator, value: "" });
+      var addedInput = conditionList.lastElementChild.querySelector("input");
+      if (addedInput) addedInput.focus();
+    });
+    menu.appendChild(conditionBox);
 
     var values = [];
     var seen = {};
@@ -968,49 +1062,75 @@
     all.className = "pos-smart-grid-filter-menu-value is-clear";
     var allCheckbox = document.createElement("input");
     allCheckbox.type = "checkbox";
-    allCheckbox.checked = selected.size === values.length;
     var allText = document.createElement("span");
-    allText.textContent = "Chọn tất cả (" + values.length.toLocaleString("vi-VN") + ")";
     all.appendChild(allCheckbox);
     all.appendChild(allText);
     list.appendChild(all);
+    var visibleValues = values.slice();
+    var selectionChanged = false;
 
-    values.slice(0, 200).forEach(function (value) {
-      var item = document.createElement("label");
-      item.className = "pos-smart-grid-filter-menu-value";
-      item.dataset.filterValue = normalize(value);
-      var checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.value = value;
-      checkbox.checked = selected.has(value);
-      var label = document.createElement("span");
-      label.textContent = value;
-      var count = document.createElement("small");
-      count.textContent = "(" + Number(counts[value] || 0).toLocaleString("vi-VN") + ")";
-      item.appendChild(checkbox);
-      item.appendChild(label);
-      item.appendChild(count);
-      checkbox.addEventListener("change", function () {
-        if (checkbox.checked) selected.add(value); else selected.delete(value);
-        allCheckbox.checked = selected.size === values.length;
+    function readConditions() {
+      return Array.from(conditionList.children).map(function (row) {
+        return {
+          operator: row.querySelector("select").value,
+          value: row.querySelector("input").value.trim()
+        };
+      }).filter(function (condition) {
+        return condition.value !== "" || condition.operator === "empty" || condition.operator === "not_empty";
       });
-      list.appendChild(item);
-    });
+    }
+
+    function renderValueResults() {
+      var conditions = readConditions();
+      visibleValues = values.filter(function (value) {
+        if (!conditions.length) return true;
+        var test = function (condition) {
+          return matchesFilter(value, condition.value, inferType(state.headers[columnIndex]), condition.operator, []);
+        };
+        return logicSelect.value === "any" ? conditions.some(test) : conditions.every(test);
+      });
+      list.querySelectorAll(".pos-smart-grid-filter-menu-value:not(.is-clear)").forEach(function (item) { item.remove(); });
+      allText.textContent = "Chọn tất cả kết quả (" + visibleValues.length.toLocaleString("vi-VN") + ")";
+      allCheckbox.checked = visibleValues.length > 0 && visibleValues.every(function (value) { return selected.has(value); });
+
+      visibleValues.slice(0, 200).forEach(function (value) {
+        var item = document.createElement("label");
+        item.className = "pos-smart-grid-filter-menu-value";
+        var checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.value = value;
+        checkbox.checked = selected.has(value);
+        var label = document.createElement("span");
+        label.textContent = value;
+        var count = document.createElement("small");
+        count.textContent = "(" + Number(counts[value] || 0).toLocaleString("vi-VN") + ")";
+        item.appendChild(checkbox);
+        item.appendChild(label);
+        item.appendChild(count);
+        checkbox.addEventListener("change", function () {
+          if (!selectionChanged && operator.value !== "one_of") selected = new Set(visibleValues);
+          selectionChanged = true;
+          if (checkbox.checked) selected.add(value); else selected.delete(value);
+          allCheckbox.checked = visibleValues.length > 0 && visibleValues.every(function (candidate) { return selected.has(candidate); });
+        });
+        list.appendChild(item);
+      });
+    }
     allCheckbox.addEventListener("change", function () {
-      selected.clear();
-      if (allCheckbox.checked) values.forEach(function (value) { selected.add(value); });
+      if (!selectionChanged && operator.value !== "one_of") selected = new Set(visibleValues);
+      selectionChanged = true;
+      visibleValues.forEach(function (value) {
+        if (allCheckbox.checked) selected.add(value); else selected.delete(value);
+      });
       list.querySelectorAll('.pos-smart-grid-filter-menu-value:not(.is-clear) input[type="checkbox"]').forEach(function (checkbox) {
         checkbox.checked = allCheckbox.checked;
       });
     });
+    conditionList.addEventListener("input", renderValueResults);
+    conditionList.addEventListener("change", renderValueResults);
+    logicSelect.addEventListener("change", renderValueResults);
+    renderValueResults();
     menu.appendChild(list);
-
-    search.addEventListener("input", function () {
-      var needle = normalize(search.value);
-      list.querySelectorAll(".pos-smart-grid-filter-menu-value:not(.is-clear)").forEach(function (item) {
-        item.hidden = needle !== "" && String(item.dataset.filterValue || "").indexOf(needle) === -1;
-      });
-    });
 
     var actions = document.createElement("div");
     actions.className = "pos-smart-grid-filter-menu-actions";
@@ -1023,15 +1143,31 @@
     ok.className = "is-primary";
     ok.textContent = "OK";
     ok.addEventListener("click", function () {
-      if (customValue.value.trim() !== "") {
+      var conditions = readConditions();
+      if (selectionChanged) {
+        delete control.dataset.filterConditions;
+        delete control.dataset.filterLogic;
+        var pickedResults = visibleValues.filter(function (value) { return selected.has(value); });
+        control.dataset.filterValues = JSON.stringify(pickedResults);
+        operator.value = "one_of";
+        control.value = pickedResults.length.toLocaleString("vi-VN") + " giá trị đã chọn";
+      } else if (conditions.length) {
         delete control.dataset.filterValues;
-        operator.value = customSelect.value;
-        control.value = customValue.value.trim();
+        control.dataset.filterConditions = JSON.stringify(conditions);
+        control.dataset.filterLogic = logicSelect.value;
+        operator.value = conditions[0].operator;
+        control.value = conditions.length === 1
+          ? (conditions[0].value || (conditions[0].operator === "empty" ? "Rỗng" : "Có dữ liệu"))
+          : conditions.length.toLocaleString("vi-VN") + " điều kiện";
       } else if (selected.size === values.length) {
+        delete control.dataset.filterConditions;
+        delete control.dataset.filterLogic;
         delete control.dataset.filterValues;
-        operator.value = inferType(state.headers[columnIndex]).match(/number|money|date|datetime/) ? "equals" : "contains";
+        operator.value = defaultOperator;
         control.value = "";
       } else {
+        delete control.dataset.filterConditions;
+        delete control.dataset.filterLogic;
         var picked = Array.from(selected);
         control.dataset.filterValues = JSON.stringify(picked);
         operator.value = "one_of";
@@ -1048,12 +1184,14 @@
     document.body.appendChild(menu);
     activeFilterMenu = menu;
     var rect = button.getBoundingClientRect();
-    var menuWidth = Math.min(390, Math.max(280, window.innerWidth - 16));
+    var menuWidth = Math.min(460, Math.max(320, window.innerWidth - 16));
     var left = Math.min(rect.left, window.innerWidth - menuWidth - 8);
     menu.style.width = menuWidth + "px";
     menu.style.left = Math.max(8, left) + "px";
-    menu.style.top = Math.min(rect.bottom + 4, window.innerHeight - Math.min(360, menu.offsetHeight) - 8) + "px";
-    search.focus();
+    var renderedHeight = Math.min(menu.offsetHeight, window.innerHeight - 16);
+    menu.style.top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - renderedHeight - 8)) + "px";
+    var firstConditionInput = conditionList.querySelector("input");
+    if (firstConditionInput) firstConditionInput.focus();
   }
 
   document.addEventListener("pointerdown", function (event) {
@@ -1181,17 +1319,36 @@
     var filters = existingFilters(state);
     var operators = [];
     var selectedFilters = [];
+    var conditionFilters = [];
+    var conditionLogics = [];
     state.table.tHead.querySelectorAll(".pos-smart-grid-filter-operator[data-smart-grid-column]").forEach(function (control) {
       operators[Number(control.dataset.smartGridColumn)] = control.value;
     });
     state.table.tHead.querySelectorAll(".pos-smart-grid-filter[data-smart-grid-column]").forEach(function (control) {
-      try { selectedFilters[Number(control.dataset.smartGridColumn)] = JSON.parse(control.dataset.filterValues || "[]"); }
-      catch (error) { selectedFilters[Number(control.dataset.smartGridColumn)] = []; }
+      var index = Number(control.dataset.smartGridColumn);
+      try { selectedFilters[index] = JSON.parse(control.dataset.filterValues || "[]"); }
+      catch (error) { selectedFilters[index] = []; }
+      try { conditionFilters[index] = JSON.parse(control.dataset.filterConditions || "[]"); }
+      catch (error) { conditionFilters[index] = []; }
+      conditionLogics[index] = control.dataset.filterLogic === "any" ? "any" : "all";
     });
     var visible = [];
     rows.forEach(function (row) {
       var matches = filters.every(function (expression, index) {
         if (state.table.dataset.smartGridServer === "true") return true;
+        var conditions = Array.isArray(conditionFilters[index]) ? conditionFilters[index] : [];
+        if (conditions.length) {
+          var evaluate = function (condition) {
+            return matchesFilter(
+              cellText(row.cells[index]),
+              condition.value,
+              inferType(state.headers[index]),
+              condition.operator,
+              []
+            );
+          };
+          return conditionLogics[index] === "any" ? conditions.some(evaluate) : conditions.every(evaluate);
+        }
         if (!String(expression || "").trim() && operators[index] !== "empty" && operators[index] !== "not_empty") return true;
         return matchesFilter(cellText(row.cells[index]), expression, inferType(state.headers[index]), operators[index], selectedFilters[index]);
       });
