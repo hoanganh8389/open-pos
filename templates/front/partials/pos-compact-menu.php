@@ -143,12 +143,12 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                             $compact_promoted_keys = [];
 
                             // Đổi tên HIỂN THỊ một số mục CHỈ trong menu gọn POS (tên gốc ở
-                            // sidebar giữ nguyên). Rút gọn cho khớp nhóm "Chuyển kho".
+                            // sidebar giữ nguyên).
                             $compact_label_overrides = [
-                                'internal_transfers' => 'Chuyển kho',
+                                'internal_transfers' => 'Phiếu chuyển kho',
                                 'transfer_log'       => 'Nhật ký thay đổi',
-                                'transfer_request'   => 'Đề nghị',
-                                // 'adjustment_export' giữ 'Xuất điều chỉnh'
+                                'transfer_request'   => 'Đề nghị chuyển kho',
+                                'adjustment_export'  => 'Phiếu xuất điều chỉnh',
                             ];
 
                             // Nút tô nổi bật cho tới khi site này mở xem một lần
