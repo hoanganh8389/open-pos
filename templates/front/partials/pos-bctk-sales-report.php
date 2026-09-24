@@ -40,7 +40,7 @@ $report_config = [
             ['key' => 'sku', 'label' => 'Mã hàng'], ['key' => 'ten', 'label' => 'Tên hàng'],
             ['key' => 'nhom', 'label' => 'Nhóm'], ['key' => 'ngay', 'label' => 'Ngày'], ['key' => 'pbh', 'label' => 'Phiếu'],
             ['key' => 'ly_do', 'label' => 'Lý do'], ['key' => 'tra_lai', 'label' => 'Trả lại'],
-            ['key' => 'qty', 'label' => 'SL CB', 'number' => true], ['key' => 'dvt_cb', 'label' => 'ĐVT CB'],
+            ['key' => 'qty', 'label' => 'SL ĐVT CB', 'number' => true], ['key' => 'dvt_cb', 'label' => 'ĐVT CB'],
             ['key' => 'gia', 'label' => 'ĐG CB', 'money' => true],
             ['key' => 'gia_dvt', 'label' => 'ĐG MR', 'money' => true], ['key' => 'ck', 'label' => 'Chiết khấu', 'money' => true],
             ['key' => 'tien', 'label' => 'Thành tiền', 'money' => true], ['key' => 'doanh_thu', 'label' => 'Doanh thu', 'money' => true],
@@ -236,7 +236,7 @@ tgs_pos_layout_header($config['title'], $report_type);
     </section>
     <section class="pos-bctk-table-card mt-2 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
         <div class="pos-bctk-table-wrap overflow-auto">
-            <table id="pos-bctk-table" class="w-full text-sm" data-excel-server="true"<?php echo $is_ledger ? ' data-grid-schema="ledger-compact-4"' : ($is_cskh ? ' data-grid-schema="cskh-compact-1"' : ($is_sales ? ' data-grid-schema="sales-compact-2"' : ($is_sales_summary ? ' data-grid-schema="sales-summary-compact-1"' : ''))); ?>>
+            <table id="pos-bctk-table" class="w-full text-sm" data-excel-server="true"<?php echo $is_ledger ? ' data-grid-schema="ledger-compact-4"' : ($is_cskh ? ' data-grid-schema="cskh-compact-1"' : ($is_sales ? ' data-grid-schema="sales-compact-3"' : ($is_sales_summary ? ' data-grid-schema="sales-summary-compact-1"' : ''))); ?>>
                 <colgroup>
                     <col data-bctk-key="stt" style="width: var(--pos-bctk-col-stt);">
                     <?php foreach ($config['columns'] as $column) : ?>

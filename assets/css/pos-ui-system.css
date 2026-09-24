@@ -1694,6 +1694,10 @@ body.pos-ui-v2 .pos-stock-report.is-density-compact #pos-stock-table .pos-smart-
   --pos-bctk-col-exp: 92px;
 }
 
+.pos-bctk-report[data-report-type="sales"] {
+  --pos-bctk-col-qty: 90px;
+}
+
 /*
  * BẢNG BÁO CÁO KHÔNG ĐƯỢC GIÃN CỘT ĐỀU.
  *
