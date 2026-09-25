@@ -741,11 +741,17 @@ class TGS_POS_HTsoft_Invoice_Push
         $payments = self::payments_of($order);
         $inv_httt = self::representative_httt($payments);
 
-        // Đơn ĐỔI TRẢ (có đối trừ) -> HTTT đại diện của HÓA ĐƠN = "Đối trừ công nợ"
-        // (không phải Tiền mặt). Các phiếu thu bổ sung (khách trả thêm) vẫn giữ HTTT
-        // thật của chúng ($payments không đổi). CASE MỞ: filter đổi tên HTTT.
+        // Đơn ĐỔI TRẢ (có đối trừ) -> HTTT đại diện của HÓA ĐƠN phụ thuộc khách CÓ trả thêm hay không:
+        //  - CÓ trả thêm ($payments != rỗng, vd QR VTB CT): hóa đơn được thanh toán bằng NHIỀU hình thức
+        //    (ĐỐI TRỪ phần hoàn + hình thức khách trả thêm) -> "Đa HTTT". Kế toán yêu cầu: phiếu bán bị
+        //    đối trừ mà khách trả thêm bằng QR PHẢI là "Đa HTTT" mới đối chiếu QR được.
+        //  - KHÔNG trả thêm (đối trừ phủ HẾT, $payments rỗng): -> "Đối trừ công nợ".
+        // (Các phiếu thu bổ sung vẫn giữ HTTT thật của chúng — $payments không đổi.) CASE MỞ: filter đổi tên.
         if (self::has_offset_netting($order)) {
-            $htt_dt = self::httt_by_name((string) apply_filters('tgs_pos_htsoft_offset_httt_name', 'Đối trừ công nợ'));
+            $offset_httt_name = !empty($payments)
+                ? (string) apply_filters('tgs_pos_htsoft_offset_multi_httt_name', 'Đa HTTT')
+                : (string) apply_filters('tgs_pos_htsoft_offset_httt_name', 'Đối trừ công nợ');
+            $htt_dt = self::httt_by_name($offset_httt_name);
             if (!empty($htt_dt['id'])) {
                 $inv_httt = ['id' => $htt_dt['id'], 'ten' => $htt_dt['ten']];
             }
