@@ -2083,6 +2083,46 @@ class TGS_POS_HTsoft_Invoice_Push
         return ['ok' => true, 'so_phieu' => $bhdcode];
     }
 
+    /** Nhãn HTTT cho phép chỉnh tay (kế toán chỉnh header hóa đơn cho chuẩn). */
+    const HTTT_LABELS_ALLOWED = ['Đối trừ công nợ', 'Đa HTTT', 'Tiền mặt', 'QR VTB CT'];
+
+    /**
+     * ĐỔI NHÃN HTTT header hóa đơn bán (BANHOADON.HTTTID/HTTTTEN) trên HTsoft theo hình thức CHỈ ĐỊNH,
+     * và lưu lại nhãn báo cáo local. Dùng cho nút "Đổi label" bên bc-tk (chỉnh phiếu cũ cho chuẩn).
+     * Chỉ đụng cột header HTTT (không đổi phiếu thu/tổng/dòng). Gate tắt-đẩy + khóa sổ + đơn phải ĐÃ đẩy.
+     */
+    public static function push_invoice_httt(int $sale_ledger_id, string $httt_name): array
+    {
+        if (!self::push_enabled() || !self::ready()) {
+            return self::push_off_result();
+        }
+        $sale_ledger_id = (int) $sale_ledger_id;
+        $httt_name = trim($httt_name);
+        if ($sale_ledger_id <= 0 || $httt_name === '') {
+            return ['ok' => false, 'error' => 'Thiếu mã đơn / hình thức.'];
+        }
+        if (!in_array($httt_name, self::HTTT_LABELS_ALLOWED, true)) {
+            return ['ok' => false, 'error' => 'Hình thức không hợp lệ.'];
+        }
+        if ($blk = self::book_close_block($sale_ledger_id)) {
+            return ['ok' => false, 'error' => $blk, 'book_closed' => true];
+        }
+        $meta = self::get_meta($sale_ledger_id);
+        $bhdcode = (string) ($meta['bhdcode'] ?? '');
+        if ($bhdcode === '') {
+            return ['ok' => false, 'error' => 'Đơn chưa đẩy HTsoft (mã BT) — không đổi label được.'];
+        }
+        $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+        $r = $svc->setInvoiceHttt($bhdcode, $httt_name);
+        if (empty($r['ok'])) {
+            return ['ok' => false, 'error' => self::friendly_push_error((string) ($r['error'] ?? '')),
+                'raw' => (string) ($r['error'] ?? '')];
+        }
+        // Cập nhật nhãn báo cáo local (ưu tiên nhãn HTsoft) để màn báo cáo hiện đúng ngay.
+        self::store_invoice_httt_label($sale_ledger_id, $httt_name);
+        return ['ok' => true, 'so_phieu' => $bhdcode, 'httt' => $httt_name];
+    }
+
     /**
      * Nếu phiếu bán này là ĐỔI TRẢ (có dòng payment_receipts đánh dấu offset_netting +
      * offset_return_ledger_id) -> đẩy ĐỐI TRỪ (BANHOANTRADOITRU) giữa phiếu hoàn đó và
