@@ -1490,7 +1490,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 && method_exists('TGS_POS_Material_Policy', 'get_effective_settings_cache_key')
                 ? TGS_POS_Material_Policy::get_effective_settings_cache_key()
                 : 'default';
-            $cache_key = 'tgs_pos_all_products_v5_' . $blog_id . '_' . $policy_key;
+            // v7: gộp cờ HTsoft (htsoft_type/bit1) + lọc mã theo mọi giao dịch của website.
+            $cache_key = 'tgs_pos_all_products_v7_' . $blog_id . '_' . $policy_key;
 
             // Check PHP memory cache trước
             $cached = wp_cache_get($cache_key, 'tgs_pos');
@@ -1505,9 +1506,10 @@ if (!class_exists('TGS_POS_Global_Products')) {
             //
             // Trước đây nạp TOÀN BỘ ~20k sản phẩm của bảng global — phần lớn là
             // hàng shop này chưa từng nhập/xuất/điều chỉnh ⇒ dữ liệu thừa, tải chậm.
-            // Nay gom mã hàng từ wp_<blog>_local_ledger_item (đã có index
-            // idx_local_product_sku) rồi mới JOIN sang bảng sản phẩm global để
-            // lấy tên/barcode/ảnh… ⇒ nhẹ hơn nhiều và luôn đúng phạm vi shop.
+            // Nay gom mã hàng từ mọi giao dịch của website rồi mới
+            // JOIN sang bảng sản phẩm global để lấy tên/barcode/ảnh… Trạng thái
+            // duyệt và xóa mềm của phiếu/item không dùng để loại SKU khỏi tìm kiếm;
+            // các trạng thái này chỉ ảnh hưởng phép tính tồn kho.
             $ledger_item_table = $wpdb->get_blog_prefix($blog_id) . 'local_ledger_item';
             $under24_table     = self::milk_under24_table();
             $has_ledger        = self::table_exists($ledger_item_table);
@@ -1652,4 +1654,3 @@ if (!class_exists('TGS_POS_Global_Products')) {
         }
     }
 }
-

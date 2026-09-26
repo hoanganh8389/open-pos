@@ -245,6 +245,194 @@ class TGS_POS_Internal_Transfer_Service
     }
 
     /**
+     * Báo cáo dòng hàng chuyển kho nội bộ.
+     *
+     * Nguồn dữ liệu chỉ là các bảng BTSoft: transfer_ledger, local_ledger,
+     * local_ledger_item và wp_global_product_name. Không gọi API hay đọc bảng
+     * nghiệp vụ của HTSoft.
+     */
+    public static function get_report(array $args = [])
+    {
+        global $wpdb;
+
+        $blog_id = (int) get_current_blog_id();
+        $ledger = $wpdb->prefix . 'local_ledger';
+        $transfer = $wpdb->prefix . 'transfer_ledger';
+        $direction = in_array(($args['direction'] ?? 'all'), ['in', 'out'], true) ? $args['direction'] : 'all';
+        $status = (string) ($args['status'] ?? 'all');
+        $search = trim((string) ($args['search'] ?? ''));
+        $date_from = self::sanitize_date($args['date_from'] ?? '');
+        $date_to = self::sanitize_date($args['date_to'] ?? '');
+        $page = max(1, (int) ($args['page'] ?? 1));
+        $per_page = min(self::MAX_PER_PAGE, max(5, (int) ($args['per_page'] ?? 50)));
+        $type_export = self::type_export();
+        $type_import = self::type_import();
+
+        // Báo cáo truy vấn trực tiếp dữ liệu đã lưu local. Riêng tên nơi đối
+        // ứng dùng cùng mapping partner_srid như màn "Phiếu chuyển kho".
+        $join_on = "((t.source_blog_id = %d AND l.local_ledger_id = t.source_ledger_id AND l.local_ledger_type = %d)
+            OR (t.destination_blog_id = %d AND l.local_ledger_id = t.destination_ledger_id AND l.local_ledger_type = %d))";
+        $join_args = [$blog_id, $type_export, $blog_id, $type_import];
+        $where = [
+            't.transfer_type = %d',
+            '(t.is_deleted = 0 OR t.is_deleted IS NULL)',
+            '(t.source_blog_id = %d OR t.destination_blog_id = %d)',
+            '(l.is_deleted = 0 OR l.is_deleted IS NULL)',
+        ];
+        $where_args = [self::TRANSFER_TYPE_INTERNAL, $blog_id, $blog_id];
+        if ($direction === 'in') {
+            $where[] = 'l.local_ledger_type = %d';
+            $where_args[] = $type_import;
+        } elseif ($direction === 'out') {
+            $where[] = 'l.local_ledger_type = %d';
+            $where_args[] = $type_export;
+        }
+        if (in_array($status, ['pending', 'approved', 'rejected'], true)) {
+            $map = ['pending' => self::APPROVER_PENDING, 'approved' => self::APPROVER_APPROVED, 'rejected' => self::APPROVER_REJECTED];
+            $where[] = 'COALESCE(l.local_ledger_approver_status, 0) = %d';
+            $where_args[] = $map[$status];
+        }
+        if ($date_from !== '') {
+            $where[] = 'COALESCE(l.local_ledger_ticket_date, DATE(l.created_at)) >= %s';
+            $where_args[] = $date_from;
+        }
+        if ($date_to !== '') {
+            $where[] = 'COALESCE(l.local_ledger_ticket_date, DATE(l.created_at)) <= %s';
+            $where_args[] = $date_to;
+        }
+        if ($search !== '') {
+            $like = '%' . $wpdb->esc_like($search) . '%';
+            $where[] = '(l.local_ledger_code LIKE %s OR l.local_ledger_code_source LIKE %s OR l.local_ledger_note LIKE %s OR l.local_ledger_title LIKE %s)';
+            array_push($where_args, $like, $like, $like, $like);
+        }
+
+        $from_sql = "FROM {$transfer} t INNER JOIN {$ledger} l ON {$join_on} WHERE " . implode(' AND ', $where);
+        $query_args = array_merge($join_args, $where_args);
+        $total = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) {$from_sql}", ...$query_args));
+        $pages = max(1, (int) ceil($total / $per_page));
+        $page = min($page, $pages);
+        $offset = ($page - 1) * $per_page;
+        $partner_srid_select = self::has_partner_srid_col() ? 't.partner_srid' : 'NULL AS partner_srid';
+        $ticket_rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_code_source, l.local_ledger_note,
+                    l.local_ledger_ticket_date, l.local_ledger_item_id,
+                    COALESCE(l.local_ledger_approver_status, 0) AS approver_status,
+                    l.local_ledger_type, l.created_at,
+                    t.source_blog_id, t.destination_blog_id, {$partner_srid_select}
+             {$from_sql}
+             ORDER BY COALESCE(l.local_ledger_ticket_date, DATE(l.created_at)) DESC, l.local_ledger_id DESC
+             LIMIT %d OFFSET %d",
+            ...array_merge($query_args, [$per_page, $offset])
+        ), ARRAY_A) ?: [];
+        if (empty($ticket_rows)) {
+            return ['rows' => [], 'totals' => ['lines' => 0, 'quantity' => 0.0, 'amount' => 0.0], 'pagination' => ['page' => $page, 'per_page' => $per_page, 'total' => $total, 'pages' => $pages, 'from' => 0, 'to' => 0]];
+        }
+
+        $item_ids_by_ledger = [];
+        $all_item_ids = [];
+        $partner_ids = [];
+        $partner_srids = [];
+        foreach ($ticket_rows as $ledger_row) {
+            $ledger_id = (int) ($ledger_row['local_ledger_id'] ?? 0);
+            $item_ids_by_ledger[$ledger_id] = self::decode_item_ids($ledger_row['local_ledger_item_id'] ?? '');
+            foreach ($item_ids_by_ledger[$ledger_id] as $item_id) {
+                $all_item_ids[(int) $item_id] = true;
+            }
+            $is_out = (int) ($ledger_row['local_ledger_type'] ?? 0) === $type_export;
+            $partner_ids[] = $is_out ? (int) ($ledger_row['destination_blog_id'] ?? 0) : (int) ($ledger_row['source_blog_id'] ?? 0);
+            $partner_srid = trim((string) ($ledger_row['partner_srid'] ?? ''));
+            if ($partner_srid !== '') {
+                $partner_srids[$partner_srid] = true;
+            }
+        }
+        if (empty($all_item_ids)) {
+            return ['rows' => [], 'totals' => ['lines' => 0, 'quantity' => 0.0, 'amount' => 0.0], 'pagination' => ['page' => $page, 'per_page' => $per_page, 'total' => $total, 'pages' => $pages, 'from' => $offset + 1, 'to' => min($offset + $per_page, $total)]];
+        }
+
+        $item_in = implode(',', array_map('intval', array_keys($all_item_ids)));
+        $item_rows = $wpdb->get_results(
+            "SELECT local_ledger_item_id, local_product_sku, local_product_name_id,
+                    global_product_name_id, local_ledger_item_product_name_cache,
+                    local_ledger_item_unit_name, quantity, price,
+                    local_ledger_item_note, lot_code, exp_date
+             FROM {$wpdb->prefix}local_ledger_item
+             WHERE local_ledger_item_id IN ({$item_in})
+               AND (is_deleted = 0 OR is_deleted IS NULL)",
+            ARRAY_A
+        ) ?: [];
+        $item_map = [];
+        foreach ($item_rows as $item_row) {
+            $item_map[(int) $item_row['local_ledger_item_id']] = $item_row;
+        }
+        $product_names = self::get_product_names($item_rows);
+        $sites = self::get_sites_info(array_values(array_unique(array_filter($partner_ids))));
+        $branch_names = self::branch_names_by_srid(array_keys($partner_srids));
+
+        $rows = [];
+        $total_quantity = 0.0;
+        $total_amount = 0.0;
+        foreach ($ticket_rows as $ticket) {
+            $is_out = (int) ($ticket['local_ledger_type'] ?? 0) === $type_export;
+            $partner_id = $is_out ? (int) ($ticket['destination_blog_id'] ?? 0) : (int) ($ticket['source_blog_id'] ?? 0);
+            $partner = self::partner_display_name(
+                $sites,
+                $partner_id,
+                (string) ($ticket['partner_srid'] ?? ''),
+                $branch_names
+            );
+            $state = self::resolve_state((int) ($ticket['approver_status'] ?? 0), null);
+            foreach ((array) ($item_ids_by_ledger[(int) ($ticket['local_ledger_id'] ?? 0)] ?? []) as $item_id) {
+                $item = $item_map[(int) $item_id] ?? null;
+                if (!$item) {
+                    continue;
+                }
+                $product_id = (int) (($item['global_product_name_id'] ?? 0) ?: ($item['local_product_name_id'] ?? 0));
+                $sku = trim((string) ($item['local_product_sku'] ?? ''));
+                $product = $product_names[$product_id] ?? ($sku !== '' ? ($product_names['sku:' . $sku] ?? []) : []);
+                $name = trim((string) ($item['local_ledger_item_product_name_cache'] ?? ''));
+                if ($name === '') {
+                    $name = (string) ($product['name'] ?? $sku);
+                }
+                $unit = trim((string) ($item['local_ledger_item_unit_name'] ?? ''));
+                if ($unit === '') {
+                    $unit = (string) ($product['unit'] ?? '');
+                }
+                $quantity = (float) ($item['quantity'] ?? 0);
+                $price = (float) ($item['price'] ?? 0);
+                $amount = $quantity * $price;
+                $total_quantity += $quantity;
+                $total_amount += $amount;
+                $rows[] = [
+                    'ticket_date' => self::format_report_date($ticket['local_ledger_ticket_date'] ?? '', $ticket['created_at'] ?? ''),
+                    'code' => (string) ($ticket['local_ledger_code'] ?? ''),
+                    'direction' => $is_out ? 'out' : 'in',
+                    'direction_label' => $is_out ? 'Xuất kho' : 'Nhập kho',
+                    'partner' => $partner,
+                    'state' => (string) ($state['key'] ?? ''),
+                    'state_label' => (string) ($state['label'] ?? ''),
+                    'sku' => $sku !== '' ? $sku : (string) ($product['sku'] ?? ''),
+                    'name' => $name,
+                    'unit' => $unit,
+                    'quantity' => $quantity,
+                    'price' => $price,
+                    'amount' => $amount,
+                    'document_code' => (string) ($ticket['local_ledger_code_source'] ?? ''),
+                    'lot_code' => (string) ($item['lot_code'] ?? ''),
+                    'exp_date' => self::format_report_date($item['exp_date'] ?? ''),
+                    'ticket_note' => (string) ($ticket['local_ledger_note'] ?? ''),
+                    'item_note' => (string) ($item['local_ledger_item_note'] ?? ''),
+                ];
+            }
+        }
+
+        return [
+            'rows' => $rows,
+            'totals' => ['lines' => count($rows), 'quantity' => $total_quantity, 'amount' => $total_amount],
+            'pagination' => ['page' => $page, 'per_page' => $per_page, 'total' => $total, 'pages' => $pages, 'from' => $offset + 1, 'to' => min($offset + $per_page, $total)],
+        ];
+    }
+
+    /**
      * Đếm nhanh cho mấy ô tổng hợp trên đầu trang.
      * Chỉ đếm, không kéo dữ liệu — chạy trên index của transfer_ledger.
      */
@@ -523,6 +711,17 @@ class TGS_POS_Internal_Transfer_Service
         }
 
         return date_i18n(get_option('date_format', 'd/m/Y'), $timestamp);
+    }
+
+    /** Định dạng cố định cho bảng báo cáo POS, không phụ thuộc cấu hình date_format của WP. */
+    private static function format_report_date($date, $fallback = '')
+    {
+        $raw = trim((string) $date);
+        if ($raw === '' || $raw === '0000-00-00') {
+            $raw = trim((string) $fallback);
+        }
+        $timestamp = $raw !== '' ? strtotime($raw) : false;
+        return $timestamp ? wp_date('d/m/Y', $timestamp) : '';
     }
 
     private static function action_label($direction, $state)

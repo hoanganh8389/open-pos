@@ -89,8 +89,8 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 
 <div id="poa-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
     <div class="fixed inset-0 bg-black bg-opacity-40" data-close-modal="1"></div>
-    <div class="relative bg-white rounded-2xl w-full max-h-[90vh] overflow-hidden flex flex-col" style="width: min(96vw, 1440px); max-width: none; max-height: 92vh;">
-        <div class="px-6 py-4 border-b flex items-center justify-between">
+    <div class="poa-detail-dialog relative bg-white rounded-2xl w-full max-h-[90vh] overflow-hidden flex flex-col" style="width: min(96vw, 1440px); max-width: none; max-height: 92vh;">
+        <div class="poa-detail-modal-header px-4 py-2 border-b flex items-center justify-between">
             <div>
                 <h3 class="text-lg font-bold" id="poa-detail-title">Chi tiết phiếu</h3>
                 <p class="text-xs text-gray-500 mt-1" id="poa-detail-subtitle"></p>
@@ -102,22 +102,32 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
             </button>
         </div>
 
-        <div class="p-6 overflow-y-auto" id="poa-detail-content">
+        <div class="p-4 overflow-y-auto" id="poa-detail-content">
             <div id="poa-detail-loading" class="text-center text-gray-500 py-8">Đang tải...</div>
             <div id="poa-detail-main" class="hidden">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 text-sm">
-                    <div><span class="font-semibold">Chi nhánh gửi:</span> <span id="poa-d-transfer"></span></div>
-                    <div><span class="font-semibold">Nơi nhận:</span> <span id="poa-d-receive"></span></div>
-                    <div><span class="font-semibold">Trạng thái:</span> <span id="poa-d-status"></span></div>
-                    <div><span class="font-semibold">Ngày tạo:</span> <span id="poa-d-created"></span></div>
-                    <div class="md:col-span-2"><span class="font-semibold">Ghi chú:</span> <span id="poa-d-note"></span></div>
-                    <div class="md:col-span-2"><span class="font-semibold">SO HTsoft:</span> <span id="poa-d-so" class="text-gray-700">—</span></div>
-                    <div><span class="font-semibold">Duyệt bởi:</span> <span id="poa-d-approved" class="text-gray-700">—</span></div>
-                    <div class="md:col-span-2"><span class="font-semibold">Ghi chú từ HTsoft:</span> <span id="poa-d-htnote" class="text-gray-700">—</span></div>
-                </div>
+                <section class="poa-detail-info-panel mb-3">
+                    <div class="poa-detail-info-heading">
+                        <h4>Thông tin phiếu</h4>
+                    </div>
+                    <div id="poa-detail-info-body" class="poa-detail-info text-sm">
+                        <div class="poa-detail-info-cell"><span>Mã phiếu</span><strong id="poa-d-code"></strong></div>
+                        <div class="poa-detail-info-cell"><span>Ngày tạo</span><strong id="poa-d-created"></strong></div>
+                        <div class="poa-detail-info-cell"><span>Chi nhánh gửi</span><strong id="poa-d-transfer"></strong></div>
+                        <div class="poa-detail-info-cell"><span>Nơi nhận</span><strong id="poa-d-receive"></strong></div>
+                        <div class="poa-detail-info-cell"><span>Nhân viên (HTsoft)</span><strong id="poa-d-employee">—</strong></div>
+                        <div class="poa-detail-info-cell"><span>Khách hàng</span><strong id="poa-d-customer">—</strong></div>
+                        <div class="poa-detail-info-cell"><span>Trạng thái</span><strong id="poa-d-status"></strong></div>
+                        <div class="poa-detail-info-cell"><span>Lý do xuất</span><strong id="poa-d-reason">—</strong></div>
+                        <div class="poa-detail-info-cell"><span>SO HTsoft</span><strong id="poa-d-so">—</strong></div>
+                        <div class="poa-detail-info-cell poa-detail-info-empty" aria-hidden="true"></div>
+                        <div class="poa-detail-info-cell poa-detail-info-full"><span>Duyệt bởi</span><strong id="poa-d-approved">—</strong></div>
+                        <div class="poa-detail-info-cell poa-detail-info-full"><span>Ghi chú phiếu</span><strong id="poa-d-note">—</strong></div>
+                        <div class="poa-detail-info-cell poa-detail-info-full"><span>Ghi chú từ HTsoft</span><strong id="poa-d-htnote">—</strong></div>
+                    </div>
+                </section>
 
-                <div class="mb-2 flex justify-end items-center gap-2">
-                    <button type="button" id="poa-edit-request" class="pos-btn pos-btn-sm pos-btn-secondary hidden">✎ Sửa phiếu</button>
+                <div class="poa-detail-actions mb-2 flex justify-end items-center gap-2">
+                    <button type="button" id="poa-edit-request" class="pos-btn pos-btn-sm pos-btn-secondary" disabled aria-disabled="true">✎ Sửa phiếu</button>
                     <button type="button" id="poa-repush-so" class="pos-btn pos-btn-sm pos-btn-primary hidden">⤴ Đẩy SO sang HTsoft</button>
                     <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="poa-detail-table" data-export-filename="chi-tiet-phieu-chuyen-hang">
                         <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
@@ -131,7 +141,8 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                                 <th class="py-2 px-3">#</th>
                                 <th class="py-2 px-3">SKU</th>
                                 <th class="py-2 px-3">Tên sản phẩm</th>
-                                <th class="py-2 px-3 text-right">Số lượng</th>
+                                <th class="py-2 px-3">ĐVT CB</th>
+                                <th class="py-2 px-3 text-right">SL ĐVT CB</th>
                                 <th class="py-2 px-3 text-right">Tồn lúc tạo</th>
                                 <th class="py-2 px-3">Ghi chú</th>
                                 <th class="py-2 px-3">Số lô</th>
@@ -141,10 +152,13 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                         <tbody id="poa-detail-items"></tbody>
                         <tfoot>
                             <tr class="font-semibold text-gray-700">
-                                <td class="py-2 px-3" id="poa-detail-total-lines">Tổng: 0 dòng</td>
+                                <td class="py-2 px-3 text-right" id="poa-detail-total-lines">0</td>
+                                <td class="py-2 px-3"></td>
                                 <td class="py-2 px-3"></td>
                                 <td class="py-2 px-3"></td>
                                 <td class="py-2 px-3 text-right" id="poa-detail-total-qty">0</td>
+                                <td class="py-2 px-3 text-right" id="poa-detail-total-stock">0</td>
+                                <td class="py-2 px-3"></td>
                                 <td class="py-2 px-3"></td>
                                 <td class="py-2 px-3"></td>
                             </tr>
@@ -157,6 +171,164 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 </div>
 
 <style>
+    .poa-detail-info-panel {
+        overflow: hidden;
+        border: 1px solid #c8d5e5;
+        border-radius: 10px;
+        background: #fff;
+    }
+
+    .poa-detail-info-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 30px;
+        padding: 6px 9px;
+        background: #eaf0f7;
+        border-bottom: 1px solid #c8d5e5;
+    }
+
+    .poa-detail-info-heading h4 {
+        margin: 0;
+        color: #25364d;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .poa-detail-info {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .poa-detail-info-cell {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 27px;
+        padding: 6px 8px;
+        border-bottom: 1px solid #d7e0ec;
+    }
+
+    .poa-detail-info-cell:nth-child(odd):not(.poa-detail-info-full) {
+        border-right: 1px solid #d7e0ec;
+    }
+
+    .poa-detail-info-empty {
+        display: block;
+    }
+
+    .poa-detail-info-cell > span {
+        flex: 0 0 130px;
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .poa-detail-info-cell > strong {
+        flex: 1 1 auto;
+        min-width: 0;
+        color: #1e293b;
+        font-size: 12px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .poa-detail-info-full {
+        grid-column: 1 / -1;
+    }
+
+    .poa-detail-info-cell:last-child {
+        border-bottom: 0;
+    }
+
+    .poa-detail-modal-header h3 {
+        font-size: 16px;
+        line-height: 1.25;
+    }
+
+    .poa-detail-modal-header button[data-close-modal] {
+        width: 34px;
+        height: 34px;
+    }
+
+    .poa-detail-actions .pos-btn {
+        min-height: 40px;
+        padding: 7px 10px;
+        font-size: 13px;
+        line-height: 1.25;
+    }
+
+    #poa-detail-table {
+        font-size: 11px;
+    }
+
+    #poa-detail-table th,
+    #poa-detail-table td {
+        height: 27px;
+        padding: 4px 6px;
+    }
+
+    #poa-edit-request:disabled {
+        cursor: not-allowed;
+        opacity: .45;
+        color: #64748b;
+        background: #f1f5f9;
+        border-color: #cbd5e1;
+        box-shadow: none;
+    }
+
+    .poa-state-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 8px;
+        border: 1px solid var(--pos-ui-border, #b8c5d6);
+        border-radius: 6px;
+        color: #475569;
+        background: var(--pos-ui-surface-soft, #f8fafc);
+        font-size: 12px;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    .poa-state-badge::before {
+        content: '';
+        flex: 0 0 auto;
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: #9ca3af;
+    }
+
+    .poa-state--pending::before { background: var(--pos-ui-warning, #b45309); }
+    .poa-state--approved::before { background: var(--pos-ui-success, #047857); }
+    .poa-state--rejected::before,
+    .poa-state--cancelled::before { background: var(--pos-ui-danger, #be123c); }
+    .poa-state--converted::before { background: #0891b2; }
+    .poa-state--pushed::before { background: #2563eb; }
+    .poa-state--not-pushed::before,
+    .poa-state--draft::before { background: #9ca3af; }
+
+    @media (max-width: 767px) {
+        .poa-detail-info {
+            grid-template-columns: 1fr;
+        }
+
+        .poa-detail-info-empty {
+            display: none;
+        }
+
+        .poa-detail-info-cell,
+        .poa-detail-info-full {
+            grid-column: auto;
+            border-right: 0 !important;
+        }
+
+        .poa-detail-info-cell > span {
+            flex-basis: 115px;
+        }
+    }
 </style>
 
 
@@ -196,21 +368,29 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
     function poaStatusBadge(status) {
         const s = String(status || '').toLowerCase();
         const map = {
-            pending: { label: 'Chờ duyệt', cls: 'bg-amber-100 text-amber-700' },
-            approved: { label: 'Đã duyệt', cls: 'bg-green-100 text-green-800' },
-            rejected: { label: 'Từ chối', cls: 'bg-rose-100 text-rose-700' },
-            cancelled: { label: 'Đã hủy', cls: 'bg-gray-100 text-gray-700' },
-            converted: { label: 'Đã chuyển đổi', cls: 'bg-cyan-100 text-cyan-700' },
-            draft: { label: 'Nháp', cls: 'bg-slate-100 text-slate-700' }
+            pending: { label: 'Chờ duyệt', cls: 'poa-state--pending' },
+            approved: { label: 'Đã duyệt', cls: 'poa-state--approved' },
+            rejected: { label: 'Từ chối', cls: 'poa-state--rejected' },
+            cancelled: { label: 'Đã hủy', cls: 'poa-state--cancelled' },
+            converted: { label: 'Đã chuyển đổi', cls: 'poa-state--converted' },
+            draft: { label: 'Nháp', cls: 'poa-state--draft' }
         };
-        return map[s] || { label: s || 'Không rõ', cls: 'bg-gray-100 text-gray-700' };
+        return map[s] || { label: s || 'Không rõ', cls: 'poa-state--draft' };
     }
 
     function poaPushBadge(row) {
         const pushed = String(row.htsoft_mdcode || '').trim() !== '' && String(row.htsoft_mdid || '').trim() !== '';
         return pushed
-            ? '<span class="px-2 py-0.5 rounded-full text-xs bg-blue-100 text-blue-700">Đã đẩy</span>'
-            : '<span class="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-600">Chưa đẩy</span>';
+            ? '<span class="poa-state-badge poa-state--pushed">Đã đẩy</span>'
+            : '<span class="poa-state-badge poa-state--not-pushed">Chưa đẩy</span>';
+    }
+
+    function poaReceiveBranchLabel(row) {
+        const branch = [row?.htsoft_branch_to_code, row?.htsoft_branch_to_name]
+            .map(value => String(value || '').trim())
+            .filter(Boolean)
+            .join(' - ');
+        return branch || String(row?.receive_blog_name || '');
     }
 
     let poaPagination = { page: 1, total: 0, total_pages: 1 };
@@ -248,10 +428,10 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
             return `
                 <tr class="border-b hover:bg-gray-50 cursor-pointer" data-po-id="${poaEsc(row.po_id)}">
                     <td class="py-1 px-1 font-medium">${poaEsc(row.po_code || '')}</td>
-                    <td class="py-1 px-1"><span class="px-2 py-0.5 rounded-full text-xs ${st.cls}">${st.label}</span></td>
+                    <td class="py-1 px-1"><span class="poa-state-badge ${st.cls}">${poaEsc(st.label)}</span></td>
                     <td class="py-1 px-1">${poaPushBadge(row)}</td>
                     <td class="py-1 px-1">${poaEsc(row.transfer_blog_name || row.request_blog_name || '')}</td>
-                    <td class="py-1 px-1">${poaEsc(row.receive_blog_name || '')}</td>
+                    <td class="py-1 px-1">${poaEsc(poaReceiveBranchLabel(row))}</td>
                     <td class="py-1 px-1 text-right">${poaFmtNumber(row.total_items || 0)}</td>
                     <td class="py-1 px-1 text-right">${poaFmtNumber(row.total_quantity || 0)}</td>
                     <td class="py-1 px-1">${poaEsc(poaFormatDateTime(row.created_at || ''))}</td>
@@ -304,7 +484,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                 row.po_code || '',
                 poaStatusBadge(row.status).label,
                 row.transfer_blog_name || row.request_blog_name || '',
-                row.receive_blog_name || '',
+                poaReceiveBranchLabel(row),
                 poaFmtNumber(row.total_items || 0),
                 poaFmtNumber(row.total_quantity || 0),
                 poaFormatDateTime(row.created_at || ''),
@@ -348,11 +528,24 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 
         document.getElementById('poa-detail-title').textContent = `Chi tiết phiếu ${h.po_code || ''}`;
         document.getElementById('poa-detail-subtitle').textContent = `PO ID: ${h.po_id || ''}`;
+        document.getElementById('poa-d-code').textContent = h.po_code || '—';
         document.getElementById('poa-d-transfer').textContent = h.transfer_blog_name || h.request_blog_name || '';
-        document.getElementById('poa-d-receive').textContent = h.receive_blog_name || '';
-        document.getElementById('poa-d-status').innerHTML = `<span class="px-2 py-0.5 rounded-full text-xs ${st.cls}">${st.label}</span>`;
+        document.getElementById('poa-d-receive').textContent = poaReceiveBranchLabel(h) || '—';
+        document.getElementById('poa-d-status').innerHTML = `<span class="poa-state-badge ${st.cls}">${poaEsc(st.label)}</span>`;
         document.getElementById('poa-d-created').textContent = poaFormatDateTime(h.created_at || '');
         document.getElementById('poa-d-note').textContent = h.note || '-';
+        const staffName = String(h.htsoft_staff_name || h.created_by_name || '').trim();
+        const staffId = String(h.htsoft_staff_id || '').trim();
+        document.getElementById('poa-d-employee').textContent =
+            [staffName, staffId ? `(${staffId})` : ''].filter(Boolean).join(' ') || '—';
+        const customerCode = String(h.htsoft_kh_code || '').trim();
+        const customerName = String(h.htsoft_kh_name || '').trim();
+        document.getElementById('poa-d-customer').textContent =
+            [customerCode, customerName].filter(Boolean).join(' — ') || '—';
+        const reasonCode = String(h.htsoft_reason_code || '').trim();
+        const reasonLabel = String(h.htsoft_reason_label || '').trim();
+        document.getElementById('poa-d-reason').textContent =
+            [reasonCode, reasonLabel].filter(Boolean).join(' — ') || '—';
         const soCode = String(h.htsoft_mdcode || '').trim();
         document.getElementById('poa-d-so').textContent = soCode || 'Chưa đẩy';
         // Cập nhật ngược từ HTsoft (mỗi lần vào trang tự quét).
@@ -364,9 +557,13 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
         const repushBtn = document.getElementById('poa-repush-so');
         const editBtn = document.getElementById('poa-edit-request');
         if (editBtn) {
-            const canEdit = Boolean(h.editable);
-            editBtn.classList.toggle('hidden', !canEdit);
+            const canEdit = h.editable === true || h.editable === 1 || h.editable === '1';
+            editBtn.disabled = !canEdit;
+            editBtn.setAttribute('aria-disabled', canEdit ? 'false' : 'true');
             editBtn.dataset.poId = canEdit ? String(h.po_id || '') : '';
+            editBtn.title = canEdit
+                ? 'Sửa phiếu'
+                : 'Phiếu đã hết thời hạn hoặc không còn ở trạng thái cho phép sửa.';
         }
         if (repushBtn) {
             // Chỉ cho đẩy phiếu shop này khởi tạo, CHƯA có SO (không phải bản ghi mirror từ HTsoft).
@@ -382,21 +579,24 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 
         const tbody = document.getElementById('poa-detail-items');
         const totalQty = items.reduce((sum, it) => sum + (Number(it.quantity || 0) || 0), 0);
+        const totalStock = items.reduce((sum, it) => sum + (Number(it.current_stock || 0) || 0), 0);
         tbody.innerHTML = items.map((it, idx) => `
             <tr class="border-b last:border-b-0">
                 <td class="py-2 px-3 text-gray-500">${idx + 1}</td>
                 <td class="py-2 px-3">${poaEsc(it.product_sku || '')}</td>
                 <td class="py-2 px-3">${poaEsc(it.product_name || '')}</td>
+                <td class="py-2 px-3">${poaEsc(it.unit || '')}</td>
                 <td class="py-2 px-3 text-right">${poaFmtNumber(it.quantity || 0)}</td>
                 <td class="py-2 px-3 text-right">${poaFmtNumber(it.current_stock || 0)}</td>
                 <td class="py-2 px-3">${poaEsc(it.note || '')}</td>
                 <td class="py-2 px-3">${poaEsc(it.lot_no || '')}</td>
                 <td class="py-2 px-3">${poaEsc(poaFormatDateTime(it.exp_date || '').split(' ')[0] || '')}</td>
             </tr>
-        `).join('') || '<tr><td colspan="8" class="py-4 text-center text-gray-400">Không có dòng sản phẩm.</td></tr>';
+        `).join('') || '<tr><td colspan="9" class="py-4 text-center text-gray-400">Không có dòng sản phẩm.</td></tr>';
 
-        document.getElementById('poa-detail-total-lines').textContent = `Tổng: ${items.length} dòng`;
+        document.getElementById('poa-detail-total-lines').textContent = String(items.length);
         document.getElementById('poa-detail-total-qty').textContent = poaFmtNumber(totalQty);
+        document.getElementById('poa-detail-total-stock').textContent = poaFmtNumber(totalStock);
         document.getElementById('poa-detail-loading').classList.add('hidden');
         document.getElementById('poa-detail-main').classList.remove('hidden');
         document.querySelector('#poa-detail-modal [data-pos-excel-tools]')?.setAttribute(

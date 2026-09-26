@@ -535,6 +535,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-stock-report',
                 'pos-stock-ledger',
                 'pos-stock-card',
+                'pos-internal-transfer-report',
                 'pos-cskh-log',
                 'pos-sales-report',
                 'pos-sales-summary',
@@ -896,13 +897,14 @@ if (!class_exists('Tmdpos_Init')) {
          */
         public function tgs_pos_ensure_new_pages()
         {
-            $co = 'tgs_pos_pages_v3';
+            $co = 'tgs_pos_pages_v4';
             if (get_option($co)) {
                 return;
             }
 
 $can_tao = array(
                 'pos-activity-log' => 'Pos Activity Log',
+                'pos-internal-transfer-report' => 'Pos Báo cáo chuyển kho nội bộ',
             );
 
             foreach ($can_tao as $slug => $tieu_de) {
@@ -942,6 +944,7 @@ $can_tao = array(
             foreach (array(
                 'pos-stock-ledger' => 'Pos Sổ kho theo mặt hàng',
                 'pos-stock-card' => 'Pos Thẻ kho chi tiết',
+                'pos-internal-transfer-report' => 'Pos Báo cáo chuyển kho nội bộ',
                 'pos-cskh-log' => 'Pos Sổ chăm sóc khách hàng',
                 'pos-sales-report' => 'Pos Báo cáo bán hàng',
                 'pos-sales-summary' => 'Pos Tổng hợp bán hàng',
@@ -1289,7 +1292,7 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
             }
 
             if (!$is_pos_page) {
-                foreach (array('pos-stock-ledger', 'pos-stock-card', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-sales-collection-report', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-customer-lookup', 'pos-vietinbank-transactions') as $pos_report_slug) {
+                foreach (array('pos-stock-ledger', 'pos-stock-card', 'pos-internal-transfer-report', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-sales-collection-report', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-customer-lookup', 'pos-vietinbank-transactions') as $pos_report_slug) {
                     $pos_report_page = self::tmdpos_find_page_by_slug($pos_report_slug);
                     if ($pos_report_page && (int) $pos_report_page->ID === (int) $current_page_id) {
                         $is_pos_page = true;
@@ -1425,6 +1428,7 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
             foreach (array(
                 'pos-stock-ledger' => array('Pos Sổ kho theo mặt hàng', 'pos-stock-ledger.php'),
                 'pos-stock-card' => array('Pos Thẻ kho chi tiết', 'pos-stock-card.php'),
+                'pos-internal-transfer-report' => array('Pos Báo cáo chuyển kho nội bộ', 'pos-internal-transfer-report.php'),
                 'pos-cskh-log' => array('Pos Sổ chăm sóc khách hàng', 'pos-cskh-log.php'),
                 'pos-sales-report' => array('Pos Báo cáo bán hàng', 'pos-sales-report.php'),
                 'pos-sales-summary' => array('Pos Tổng hợp bán hàng', 'pos-sales-summary.php'),

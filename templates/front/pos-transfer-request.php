@@ -99,7 +99,7 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
                         <th class="py-2 pr-2 min-w-[300px]">Tên sản phẩm</th>
                         <th class="py-2 pr-2 w-20">ĐVT CB</th>
                         <th class="py-2 pr-2 w-20">Tồn</th>
-                        <th class="py-2 pr-2 w-24">Số lượng</th>
+                        <th class="py-2 pr-2 w-24">SL ĐVT CB</th>
                         <th class="py-2 pr-2 w-28">ĐG CB</th>
                         <th class="py-2 pr-2 w-32">Thành tiền</th>
                         <th class="py-2 pr-2 min-w-[140px]">Ghi chú</th>
