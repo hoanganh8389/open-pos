@@ -670,6 +670,8 @@ function initPosApp() {
     isPrintPending: false,
     isReceiptLoading: false,
     receiptTaxSubmissionCompleted: false,
+    // Đơn đang GỬI THUẾ NGẦM (sale_ledger_id => true) — nút thuế ở màn bill hiện "Đang xử lý".
+    taxBgPending: {},
     receiptPrintStarted: false,
     autoOpenedViettelReviewSaleLedgerId: 0,
     // Mã phiếu hoàn của đơn đối trừ đã hiện hoá đơn điều chỉnh rồi — chặn mở
