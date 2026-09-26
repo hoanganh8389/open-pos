@@ -347,6 +347,7 @@ window.posCartVerifyMethods = {
     }
 
     this._verifyGiftQuotas(report);
+    this._verifySkuTotals(tab, stockMap, report);
 
     // Giỏ vừa đổi số lượng/giá → tính lại tiền và khuyến mãi
     if (report.changes.length > 0) {
@@ -699,6 +700,42 @@ window.posCartVerifyMethods = {
         type: "not_for_sale",
         message: "Hệ thống quy định không được bán (chỉ dùng xuất điều chỉnh) — đã tự bỏ khỏi giỏ",
       });
+    });
+  },
+
+  /**
+   * KIỂM TỔNG THEO MÃ HÀNG — cộng MỌI dòng cùng mã trong hoá đơn (dòng bán +
+   * dòng QUÀ) theo đơn vị nhỏ nhất rồi so với tồn vừa hỏi server.
+   *
+   * _verifyLine xét từng dòng; phần "dòng khác cùng hoá đơn" dựa vào
+   * getUsedQuantityForProduct() — hàm đó đếm theo productId + lotBarcodes nên
+   * BỎ SÓT dòng quà tặng. Vụ 211132001 Phố Lu: bán 8 vỉ (32 hộp) + tặng 2 hộp
+   * cùng mã, tồn 33 → mỗi dòng tự "đủ", cộng lại xuất âm 1 hộp.
+   * Không tốn thêm request (dùng stockMap có sẵn). Server còn chốt lần cuối.
+   */
+  _verifySkuTotals(tab, stockMap, report) {
+    if (!tab || !Array.isArray(tab.cart)) return;
+    const totals = {};
+    const names = {};
+    tab.cart.forEach((it) => {
+      const sku = String(it?.sku || "").trim();
+      if (!sku) return;
+      totals[sku] = (totals[sku] || 0) + Number(this._verifyBaseQty(it) || 0);
+      if (!names[sku]) names[sku] = it.name;
+    });
+    Object.keys(totals).forEach((sku) => {
+      const info = stockMap?.[sku];
+      if (!info) return;
+      const stock = Number(info.qty || 0);
+      const need = totals[sku];
+      if (need <= stock + 0.0005) return;
+      // Đã có blocker cho mã này ở _verifyLine thì thôi, khỏi báo trùng.
+      if (report.blockers.some((b) => String(b.sku) === sku)) return;
+      const msg = `Tổng cả hoá đơn (gồm hàng tặng cùng mã) cần ${need}, tồn chỉ còn ${Math.max(0, stock)} — giảm số lượng hoặc bỏ bớt quà`;
+      const line = tab.cart.find((it) => String(it?.sku || "").trim() === sku) || { name: names[sku] };
+      line._syncNote = msg;
+      line._syncBlocked = true;
+      report.blockers.push({ ...this._verifyBlocker(line, sku, msg), type: "sku_total_over_stock" });
     });
   },
 

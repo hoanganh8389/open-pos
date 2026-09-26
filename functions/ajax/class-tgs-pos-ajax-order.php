@@ -906,6 +906,22 @@ class TGS_POS_Ajax_Order
                      * không phải số ĐVT bán. So nhầm là tặng vượt tồn.
                      */
                     $current_stock = self::get_product_stock_for_pos_order($gift_product_id);
+                    /*
+                     * TRỪ phần CÙNG MÃ đã nằm ở các dòng trước của đơn (dòng bán
+                     * hoặc quà khác). Trước đây so quà với TOÀN BỘ tồn: bán 8 vỉ
+                     * (32 hộp) + tặng 2 hộp cùng mã, tồn 33 → mỗi dòng tự "đủ",
+                     * cộng lại xuất âm 1 hộp (vụ 211132001 Phố Lu).
+                     */
+                    if ($current_stock !== null) {
+                        $gift_sku_now = trim((string) ($gift['sku'] ?? ''));
+                        foreach ($products_data as $prev_line) {
+                            $same = ((int) ($prev_line['tgs_product_id'] ?? $prev_line['product_id'] ?? 0) === (int) $gift_product_id)
+                                || ($gift_sku_now !== '' && trim((string) ($prev_line['sku'] ?? '')) === $gift_sku_now);
+                            if ($same) {
+                                $current_stock -= (float) ($prev_line['quantity'] ?? 0);
+                            }
+                        }
+                    }
                     if ($current_stock !== null && $current_stock <= 0) {
                         continue;
                     }

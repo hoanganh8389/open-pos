@@ -112,6 +112,55 @@ final class TGS_POS_Stock_Report_Service
         return $out;
     }
 
+    /**
+     * TỒN BTsoft (local ledger) của các mã — ĐÚNG công thức get_rows() của Báo cáo tồn kho
+     * (loại 1 +ABS, loại 2 −ABS, loại khác cộng THEO DẤU — vd 21 điều chỉnh ±; bỏ 9 đơn đặt mua;
+     * chỉ phiếu ĐÃ DUYỆT; bỏ dòng/phiếu ĐÃ XOÁ). Đơn vị NHỎ NHẤT. KHÔNG phủ tồn HTsoft.
+     * Dùng cho chốt tồn khi tạo đơn (TGS_POS_Order_Handler::stock_shortages).
+     * @return array<string,float> sku => qty (mã không có dòng nào → không có key = 0)
+     */
+    public static function local_qty_for_skus(array $skus, $blog_id = null)
+    {
+        global $wpdb;
+        $skus = array_values(array_unique(array_filter(array_map(static function ($s) {
+            return trim((string) $s);
+        }, $skus))));
+        $blog_id = $blog_id ? (int) $blog_id : (int) get_current_blog_id();
+        if (!$skus || $blog_id <= 0) {
+            return [];
+        }
+        $prefix = $wpdb->get_blog_prefix($blog_id);
+        $items = $prefix . 'local_ledger_item';
+        $ledgers = $prefix . 'local_ledger';
+        if (self::table_exists($items) !== $items || self::table_exists($ledgers) !== $ledgers) {
+            return [];
+        }
+        $ph = implode(',', array_fill(0, count($skus), '%s'));
+        $sql = "SELECT li.local_product_sku AS sku,
+                       COALESCE(SUM(CASE
+                           WHEN li.local_ledger_item_type = %d THEN ABS(li.quantity)
+                           WHEN li.local_ledger_item_type = %d THEN -ABS(li.quantity)
+                           ELSE COALESCE(li.quantity, 0)
+                       END), 0) AS qty
+                  FROM {$items} li
+                  LEFT JOIN {$ledgers} l ON l.local_ledger_id = li.local_ledger_id
+                 WHERE li.local_product_sku IN ({$ph})
+                   AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                   AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                   AND (li.local_ledger_item_type IS NULL OR li.local_ledger_item_type <> %d)
+                   AND l.local_ledger_approver_status = %d
+                 GROUP BY li.local_product_sku";
+        $rows = $wpdb->get_results($wpdb->prepare(
+            $sql,
+            array_merge([self::ITEM_IMPORT, self::ITEM_EXPORT], $skus, [self::ITEM_PURCHASE_ORDER, self::APPROVED])
+        ), ARRAY_A) ?: [];
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(string) $r['sku']] = (float) $r['qty'];
+        }
+        return $out;
+    }
+
     private static function strategic_groups(array $skus)
     {
         global $wpdb;
