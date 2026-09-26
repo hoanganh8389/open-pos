@@ -331,7 +331,9 @@ window.posCartVerifyMethods = {
 
     // 2 request song song: tồn kho realtime + cấu hình ĐVT/giá theo bảng giá
     const [stockMap, configMap] = await Promise.all([
-      this.fetchStockMapForSkus(skus),
+      // skipStock: KHÔNG hỏi tồn ở bước bấm Thanh toán — create_order chốt tồn lần cuối (dưới khoá,
+      // cộng dồn bán + quà theo mã, đúng công thức Báo cáo tồn kho). Đỡ 1 lượt tính tồn + tồn HTsoft.
+      this.fetchStockMapForSkus(skus, { skipStock: true }),
       typeof this.fetchSaleUnitConfigsBySkus === "function"
         ? this.fetchSaleUnitConfigsBySkus(skus, true, true) // live=true: giá THẬT từ HTsoft (chốt cuối)
         : Promise.resolve({}),
@@ -406,9 +408,11 @@ window.posCartVerifyMethods = {
       if (!stockInfo) return;
 
       const notes = [];
-      const freshStock = Number(stockInfo.qty || 0);
+      // Bước bấm THANH TOÁN không hỏi tồn (server chốt tồn lần cuối lúc tạo đơn) → bỏ mọi nhánh tồn.
+      const stockSkipped = !!stockInfo.stock_skipped;
+      const freshStock = stockSkipped ? Number(item.stockQty || 0) : Number(stockInfo.qty || 0);
       const oldStock = Number(item.stockQty || 0);
-      item.stockQty = freshStock;
+      if (!stockSkipped) item.stockQty = freshStock;
       item.stock_qty = freshStock;
 
       /*
@@ -455,7 +459,7 @@ window.posCartVerifyMethods = {
       // Tồn phải được kiểm tra trước mọi nhánh giá/ĐVT có thể return sớm.
       const usedElsewhere = this._verifyUsedElsewhere(item);
       const usedOtherTabs = usedElsewhere.total;
-      const available = Math.max(0, freshStock - usedOtherTabs);
+      const available = stockSkipped ? Infinity : Math.max(0, freshStock - usedOtherTabs);
 
       if (available <= 0) {
         let msg;
@@ -725,7 +729,7 @@ window.posCartVerifyMethods = {
     });
     Object.keys(totals).forEach((sku) => {
       const info = stockMap?.[sku];
-      if (!info) return;
+      if (!info || info.stock_skipped) return;
       const stock = Number(info.qty || 0);
       const need = totals[sku];
       if (need <= stock + 0.0005) return;
@@ -740,10 +744,11 @@ window.posCartVerifyMethods = {
   },
 
   /** Hỏi server tồn kho realtime cho danh sách SKU */
-  async fetchStockMapForSkus(skus) {
+  async fetchStockMapForSkus(skus, opts = {}) {
     const formData = new FormData();
     formData.append("action", "tgs_pos_get_stock_for_skus");
     formData.append("skus", JSON.stringify(skus));
+    if (opts && opts.skipStock) formData.append("skip_stock", "1");
     formData.append(
       "nonce",
       window.posTailwindConfig?.tgsNonce || window.posTailwindConfig?.nonce || "",
