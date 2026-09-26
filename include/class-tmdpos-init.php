@@ -174,6 +174,10 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-sale-bill-zalo.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-sale-bill-zalo.php';
             }
+            // Nhân viên bấm "Đã thanh toán" trên modal QR → báo nhóm Zalo của shop
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-qr-manual-confirm.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-qr-manual-confirm.php';
+            }
 
             // Tra khách xuyên shop khi tìm trong shop không ra — xem
             // tgs_shop_management/docs/lich-su-mua-hang-toan-he-thong.md
