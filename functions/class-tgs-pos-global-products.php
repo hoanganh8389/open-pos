@@ -1475,7 +1475,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 && method_exists('TGS_POS_Material_Policy', 'get_effective_settings_cache_key')
                 ? TGS_POS_Material_Policy::get_effective_settings_cache_key()
                 : 'default';
-            $cache_key = 'tgs_pos_all_products_v4_' . $blog_id . '_' . $policy_key;
+            $cache_key = 'tgs_pos_all_products_v5_' . $blog_id . '_' . $policy_key;
 
             // Check PHP memory cache trước
             $cached = wp_cache_get($cache_key, 'tgs_pos');
@@ -1490,12 +1490,14 @@ if (!class_exists('TGS_POS_Global_Products')) {
             //
             // Trước đây nạp TOÀN BỘ ~20k sản phẩm của bảng global — phần lớn là
             // hàng shop này chưa từng nhập/xuất/điều chỉnh ⇒ dữ liệu thừa, tải chậm.
-            // Nay gom mã hàng từ wp_<blog>_local_ledger_item (đã có index
-            // idx_local_product_sku) rồi mới JOIN sang bảng sản phẩm global để
-            // lấy tên/barcode/ảnh… ⇒ nhẹ hơn nhiều và luôn đúng phạm vi shop.
+            // Nay gom mã hàng từ các giao dịch chưa bị xóa của website rồi mới
+            // JOIN sang bảng sản phẩm global để lấy tên/barcode/ảnh… Trạng thái
+            // duyệt vẫn giữ nguyên logic cũ: không dùng để loại SKU khỏi tìm kiếm.
             $ledger_item_table = $wpdb->get_blog_prefix($blog_id) . 'local_ledger_item';
+            $ledger_table      = $wpdb->get_blog_prefix($blog_id) . 'local_ledger';
             $under24_table     = self::milk_under24_table();
             $has_ledger        = self::table_exists($ledger_item_table);
+            $has_ledger_header = self::table_exists($ledger_table);
 
             $select_cols = "p.global_product_name_id AS id,
                             p.global_product_sku AS sku,
@@ -1511,14 +1513,24 @@ if (!class_exists('TGS_POS_Global_Products')) {
                             p.global_product_is_main AS is_main";
 
             if ($has_ledger) {
+                $sku_source_sql = $has_ledger_header
+                    ? "SELECT li.local_product_sku AS sku
+                         FROM {$ledger_item_table} li
+                         LEFT JOIN {$ledger_table} l ON l.local_ledger_id = li.local_ledger_id
+                        WHERE li.local_product_sku IS NOT NULL
+                          AND TRIM(li.local_product_sku) <> ''
+                          AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                          AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                        GROUP BY li.local_product_sku"
+                    : "SELECT li.local_product_sku AS sku
+                         FROM {$ledger_item_table} li
+                        WHERE li.local_product_sku IS NOT NULL
+                          AND TRIM(li.local_product_sku) <> ''
+                          AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                        GROUP BY li.local_product_sku";
+
                 $sql = "SELECT {$select_cols}
-                        FROM (
-                            SELECT local_product_sku AS sku
-                            FROM {$ledger_item_table}
-                            WHERE local_product_sku IS NOT NULL
-                              AND TRIM(local_product_sku) <> ''
-                            GROUP BY local_product_sku
-                        ) s
+                        FROM ({$sku_source_sql}) s
                         INNER JOIN {$table} p ON p.global_product_sku = s.sku
                         LEFT JOIN {$under24_table} u ON u.global_product_sku = p.global_product_sku
                         WHERE (p.deleted_at IS NULL)
@@ -1631,4 +1643,3 @@ if (!class_exists('TGS_POS_Global_Products')) {
         }
     }
 }
-
