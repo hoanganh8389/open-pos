@@ -201,10 +201,11 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
     }
 
     .poa-detail-info-cell {
-        display: grid;
-        grid-template-columns: minmax(130px, 28%) minmax(0, 1fr);
+        display: flex;
         align-items: center;
+        gap: 6px;
         min-height: 27px;
+        padding: 6px 8px;
         border-bottom: 1px solid #d7e0ec;
     }
 
@@ -216,22 +217,16 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
         display: block;
     }
 
-    .poa-detail-info-cell > span,
-    .poa-detail-info-cell > strong {
-        padding: 6px 8px;
-    }
-
     .poa-detail-info-cell > span {
-        align-self: stretch;
-        display: flex;
-        align-items: center;
+        flex: 0 0 130px;
         color: #64748b;
         font-size: 12px;
         font-weight: 600;
-        border-right: 1px solid #d7e0ec;
+        white-space: nowrap;
     }
 
     .poa-detail-info-cell > strong {
+        flex: 1 1 auto;
         min-width: 0;
         color: #1e293b;
         font-size: 12px;
@@ -241,7 +236,6 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 
     .poa-detail-info-full {
         grid-column: 1 / -1;
-        grid-template-columns: minmax(130px, 14%) minmax(0, 1fr);
     }
 
     .poa-detail-info-cell:last-child {
@@ -328,8 +322,11 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
         .poa-detail-info-cell,
         .poa-detail-info-full {
             grid-column: auto;
-            grid-template-columns: minmax(115px, 38%) minmax(0, 1fr);
             border-right: 0 !important;
+        }
+
+        .poa-detail-info-cell > span {
+            flex-basis: 115px;
         }
     }
 </style>
