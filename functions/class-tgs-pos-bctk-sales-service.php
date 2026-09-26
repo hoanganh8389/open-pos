@@ -438,6 +438,16 @@ final class TGS_POS_BCTK_Sales_Service
                    AND d.created_at BETWEEN %s AND %s
                  ORDER BY d.created_at DESC, d.local_ledger_code";
         $rows = $wpdb->get_results($wpdb->prepare($sql, self::APPROVED, self::APPROVED, $from . ' 00:00:00', $to . ' 23:59:59'), ARRAY_A) ?: [];
+        // Phiếu hoàn ĐÃ ĐỐI TRỪ (đổi trả) không còn nợ khách: trừ phần đối trừ khỏi Còn nợ.
+        $return_ids = [];
+        foreach ($rows as $row) {
+            if ((string) $row['lt'] === '11') {
+                $return_ids[] = (int) $row['ledger_id'];
+            }
+        }
+        $offsets = ($return_ids && class_exists('TGS_POS_Return_Payment'))
+            ? TGS_POS_Return_Payment::offset_map($return_ids, date('Y-m-d H:i:s', strtotime($from . ' 00:00:00') - DAY_IN_SECONDS))
+            : [];
         $out = [];
         foreach ($rows as $row) {
             // Báo cáo doanh số LÀM TRÒN VỀ ĐỒNG — kế toán không nhận số thập
@@ -467,7 +477,13 @@ final class TGS_POS_BCTK_Sales_Service
                 'kh_dt' => (string) $row['kh_dt'], 'nv_ten' => (string) $row['nv_ten'],
                 'nv_ma' => (string) $row['nv_ma'], 'httt' => (string) ($row['httt'] ?? ''),
                 'tong' => $report_total, 'doanh_thu' => $return ? -abs($total) : $total,
-                'da_tra' => $paid, 'con_no' => $total - $paid,
+                'da_tra' => $paid,
+                'doi_tru' => $return ? (float) ($offsets[(int) $row['ledger_id']] ?? 0) : 0,
+                'con_no' => $return
+                    ? max(0, $total - $paid - (float) ($offsets[(int) $row['ledger_id']] ?? 0))
+                    : $total - $paid,
+                // Id phiếu hoàn — nút "Trả lại tiền" ở cột Còn nợ dùng.
+                'return_ledger_id' => $return ? (int) $row['ledger_id'] : 0,
                 'ghi_chu' => self::note($row['ghi_chu']),
                 'kenh' => $kenh_dyn !== '' ? $kenh_dyn : 'Tại shop',
             ];

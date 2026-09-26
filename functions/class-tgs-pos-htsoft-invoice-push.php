@@ -245,6 +245,72 @@ class TGS_POS_HTsoft_Invoice_Push
         ];
     }
 
+    /* ------------------------------------------- trả tiền phiếu hàng bán trả lại */
+
+    /** Mã HTsoft (BHTCODE) của 1 phiếu hoàn local: meta htsoft.bhtcode, hoặc mã local đã đổi sang mã HTsoft. */
+    public static function return_bhtcode(int $return_ledger_id): string
+    {
+        $meta = self::get_meta($return_ledger_id);
+        $code = trim((string) ($meta['bhtcode'] ?? ''));
+        if ($code !== '') {
+            return $code;
+        }
+        global $wpdb;
+        $local = trim((string) $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_code FROM `{$wpdb->prefix}local_ledger` WHERE local_ledger_id=%d",
+            $return_ledger_id
+        )));
+        return ($local !== '' && stripos($local, 'BT') !== 0) ? $local : '';
+    }
+
+    /** Thông tin modal trả tiền từ HTsoft (CHỈ ĐỌC). null khi thiếu connector/lỗi. */
+    public static function htsoft_return_payment_info(string $bhtcode): ?array
+    {
+        if (!self::ready() || $bhtcode === '') {
+            return null;
+        }
+        $svc = self::htsoft_service();
+        if (!$svc || !method_exists($svc, 'returnPaymentInfo')) {
+            return null;
+        }
+        try {
+            return $svc->returnPaymentInfo($bhtcode, self::branch_context());
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] htsoft_return_payment_info loi: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * GHI phiếu trả tiền (MUAPTT+MUACTPTT) lên HTsoft. Gate: BẬT ĐẨY + chưa khóa sổ.
+     * null = không ghi HTsoft (tắt đẩy/thiếu connector) → caller làm phiếu local mã BT.
+     */
+    public static function htsoft_pay_return(int $return_ledger_id, array $payload): ?array
+    {
+        if (!self::ready() || !self::push_enabled()) {
+            return null;
+        }
+        if ($blk = self::book_close_block($return_ledger_id)) {
+            return ['ok' => false, 'error' => $blk];
+        }
+        $svc = self::htsoft_service();
+        if (!$svc || !method_exists($svc, 'payReturn')) {
+            return null;
+        }
+        $branch = self::branch_context();
+        $payload['branch'] = $branch;
+        if (empty($payload['nvid']) && !empty($branch['nvid'])) {
+            $payload['nvid'] = $branch['nvid'];
+        }
+        try {
+            $r = $svc->payReturn($payload, false);
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] htsoft_pay_return loi: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Lỗi kết nối HTsoft khi ghi phiếu chi.'];
+        }
+        return is_array($r) ? $r : ['ok' => false, 'error' => 'HTsoft không phản hồi.'];
+    }
+
     /* ----------------------------------------------------------------- local */
 
     private static function type_sale(): int
