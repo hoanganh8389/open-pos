@@ -79,11 +79,19 @@ class TGS_POS_Realtime_Inventory_Ajax {
             $ht_price = TGS_POS_HTsoft_Invoice_Push::htsoft_prices($skus);
         }
 
+        // 5) Loại mặt hàng HTsoft (MHTID=5 = cấm bán) — bước kiểm giỏ trước thanh toán tự loại dòng.
+        $htsoft_flags = class_exists('TGS_POS_Material_Policy')
+            ? TGS_POS_Material_Policy::htsoft_flags_for_skus($skus)
+            : [];
+
         $result = [];
         foreach ($skus as $sku) {
             $row = [
                 'qty' => isset($inv[$sku]) ? round($inv[$sku]['qty'], 2) : 0,
             ];
+            if (isset($htsoft_flags[$sku])) {
+                $row['htsoft_type'] = $htsoft_flags[$sku]['type'];
+            }
             if (array_key_exists($sku, $tax_map)) {
                 $row['tax'] = $tax_map[$sku] === null ? 0 : $tax_map[$sku];
                 $row['tax_missing'] = $tax_map[$sku] === null ? 1 : 0;

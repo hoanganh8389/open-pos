@@ -129,6 +129,7 @@ window.posCartVerifyMethods = {
     // Xử lý TỪNG TAB theo thứ tự: tab xử lý trước bị kẹp sẽ nhả tồn cho tab sau
     tabs.forEach((tab) => {
       if (!tab || !Array.isArray(tab.cart)) return;
+      this._dropNotForSaleLines(tab, stockMap, report);
       tab.cart.forEach((item) => {
         if (!item || String(item.sku || "").trim() === "") return;
         this._verifyLine(item, stockMap, configMap, report, tab);
@@ -154,6 +155,13 @@ window.posCartVerifyMethods = {
    */
   _announceSilentSync(report) {
     if (typeof this.showToast !== "function") return;
+
+    const noSale = report.changes.filter((c) => c.type === "not_for_sale");
+    if (noSale.length > 0) {
+      const names = noSale.map((c) => c.sku).join(", ");
+      this.showToast("error", `Đã bỏ khỏi giỏ ${names}: hệ thống quy định không được bán (chỉ dùng xuất điều chỉnh)`);
+      return;
+    }
 
     if (report.blockers.length > 0) {
       /*
@@ -331,7 +339,10 @@ window.posCartVerifyMethods = {
 
     report.refreshed = true;
 
+    this._dropNotForSaleLines(tab, stockMap, report);
+
     for (const item of lines) {
+      if (!tab.cart.includes(item)) continue;
       this._verifyLine(item, stockMap, configMap, report, tab);
     }
 
@@ -653,6 +664,42 @@ window.posCartVerifyMethods = {
       // dấu cũ để nhân viên không hiểu nhầm là vẫn đang lệch.
       item._syncNote = notes.length > 0 ? notes.join(" · ") : "";
     }
+  },
+
+  /**
+   * Tự bỏ khỏi giỏ các mã HTsoft quy định KHÔNG ĐƯỢC BÁN (MATHANG.MHTID = 5 —
+   * vật tư chỉ nhập, chỉ dùng xuất điều chỉnh). HTsoft sẽ từ chối cả hóa đơn
+   * (sp_InsertBANCTHOADON) nên không có lý do giữ lại; ghi vào report.changes
+   * để modal/toast báo rõ cho thu ngân.
+   */
+  _dropNotForSaleLines(tab, stockMap, report) {
+    if (!tab || !Array.isArray(tab.cart)) return;
+    const isNoSale = (it) => Number(stockMap?.[String(it?.sku || "").trim()]?.htsoft_type) === 5;
+    const dropped = tab.cart.filter((it) => it && isNoSale(it));
+    if (dropped.length === 0) return;
+
+    const giftKeys = dropped
+      .filter((it) => it.promotionGiftShadow && it.promoGiftKey)
+      .map((it) => String(it.promoGiftKey));
+    if (giftKeys.length > 0) {
+      const nextEnabled = { ...(this.manualGiftEnabled || {}) };
+      giftKeys.forEach((key) => { nextEnabled[key] = false; });
+      this.manualGiftEnabled = nextEnabled;
+    }
+
+    tab.cart = tab.cart.filter((it) => !(it && isNoSale(it)));
+    const seen = new Set();
+    dropped.forEach((it) => {
+      const sku = String(it.sku || "").trim();
+      if (seen.has(sku)) return;
+      seen.add(sku);
+      report.changes.push({
+        sku,
+        name: it.name,
+        type: "not_for_sale",
+        message: "Hệ thống quy định không được bán (chỉ dùng xuất điều chỉnh) — đã tự bỏ khỏi giỏ",
+      });
+    });
   },
 
   /** Hỏi server tồn kho realtime cho danh sách SKU */

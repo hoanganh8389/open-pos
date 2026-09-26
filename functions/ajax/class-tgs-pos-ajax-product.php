@@ -59,7 +59,7 @@ class TGS_POS_Ajax_Product
                 if (class_exists('TGS_POS_Material_Policy')
                     && !TGS_POS_Material_Policy::is_retail_sellable_product($child_product)) {
                     wp_send_json_error([
-                        'message' => 'Mặt hàng vật tư này chưa được cho phép bán lẻ.',
+                        'message' => 'Mặt hàng này hệ thống quy định không được bán (chỉ dùng xuất điều chỉnh).',
                         'error_code' => 'material_not_retail_sellable',
                     ]);
                 }
@@ -93,7 +93,7 @@ class TGS_POS_Ajax_Product
         if (class_exists('TGS_POS_Material_Policy')
             && !TGS_POS_Material_Policy::is_retail_sellable_product($product)) {
             wp_send_json_error([
-                'message' => 'Mặt hàng vật tư này chưa được cho phép bán lẻ.',
+                'message' => 'Mặt hàng này hệ thống quy định không được bán (chỉ dùng xuất điều chỉnh).',
                 'error_code' => 'material_not_retail_sellable',
             ]);
         }
@@ -177,7 +177,7 @@ class TGS_POS_Ajax_Product
         if (class_exists('TGS_POS_Material_Policy')
             && !TGS_POS_Material_Policy::is_retail_sellable_product($product)) {
             wp_send_json_error([
-                'message' => 'Mặt hàng vật tư này chưa được cho phép bán lẻ.',
+                'message' => 'Mặt hàng này hệ thống quy định không được bán (chỉ dùng xuất điều chỉnh).',
                 'error_code' => 'material_not_retail_sellable',
             ]);
         }
@@ -207,7 +207,7 @@ class TGS_POS_Ajax_Product
         if (class_exists('TGS_POS_Material_Policy')
             && !TGS_POS_Material_Policy::is_retail_sellable_product($product)) {
             wp_send_json_error([
-                'message' => 'Mặt hàng vật tư này chưa được cho phép bán lẻ.',
+                'message' => 'Mặt hàng này hệ thống quy định không được bán (chỉ dùng xuất điều chỉnh).',
                 'error_code' => 'material_not_retail_sellable',
             ]);
         }
