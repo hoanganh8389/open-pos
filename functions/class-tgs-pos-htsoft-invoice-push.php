@@ -1217,6 +1217,27 @@ class TGS_POS_HTsoft_Invoice_Push
      * để phát hiện phiếu ĐÃ BỊ XÓA/HỦY trên HTsoft. NULL khi thiếu connector/CN/lỗi (caller
      * KHÔNG được gỡ phiếu local khi null → tránh gỡ oan do rớt kết nối).
      */
+    /**
+     * Mã nào trong $codes CÒN tồn tại trên HTsoft (hỏi theo MÃ, không theo ngày).
+     * NULL khi thiếu connector/lỗi → caller KHÔNG được gỡ phiếu local.
+     */
+    public static function htsoft_existing_transfer_codes(array $codes): ?array
+    {
+        if (!self::ready()) {
+            return null;
+        }
+        try {
+            $client = new TGS_HTsoft_Client(TGS_HTsoft_Config::db());
+            if (!method_exists($client, 'existingTransferCodes')) {
+                return null; // connector cũ chưa deploy → không gỡ (an toàn)
+            }
+            return $client->existingTransferCodes($codes);
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] htsoft_existing_transfer_codes loi: ' . $e->getMessage());
+            return null;
+        }
+    }
+
     public static function htsoft_transfer_codes(int $days = 7): ?array
     {
         if (!self::ready()) {

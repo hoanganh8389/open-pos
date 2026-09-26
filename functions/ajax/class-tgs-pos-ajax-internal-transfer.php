@@ -88,8 +88,22 @@ class TGS_POS_Ajax_Internal_Transfer
 
         // Chi tiết phụ (ghi chú/lý do/số dòng thay đổi + người thao tác).
         $detail = [];
-        if (!empty($e['changed'])) {
+        $diff = (isset($e['diff']) && is_array($e['diff'])) ? $e['diff'] : [];
+        if ($diff) {
+            // Tóm tắt theo LOẠI thay đổi (chi tiết trước → sau xem ở nút "Chi tiết").
+            $cnt = [];
+            foreach ($diff as $d) { $k = (string) ($d['k'] ?? ''); $cnt[$k] = ($cnt[$k] ?? 0) + 1; }
+            $labels = ['qty' => 'Đổi SL %d dòng', 'add' => 'Thêm %d dòng', 'remove' => 'Bỏ %d dòng',
+                       'price' => 'Đổi giá %d dòng', 'line_note' => 'Đổi ghi chú %d dòng',
+                       'note' => 'Đổi ghi chú phiếu', 'date' => 'Đổi ngày chứng từ'];
+            foreach ($labels as $k => $fmt) {
+                if (!empty($cnt[$k])) { $detail[] = sprintf($fmt, $cnt[$k]); }
+            }
+        } elseif (!empty($e['changed'])) {
             $detail[] = (int) $e['changed'] . ' thay đổi dòng/ghi chú';
+        }
+        if (!empty($e['items_total'])) {
+            $detail[] = (int) $e['items_total'] . ' dòng hàng';
         }
         if (!empty($e['was_approved'])) {
             $detail[] = 'Hủy phiếu ĐÃ DUYỆT — đã đảo tồn kho';
@@ -118,6 +132,13 @@ class TGS_POS_Ajax_Internal_Transfer
             'when'        => $rel,
             'when_full'   => (string) ($e['at'] ?? ''),
             'detail'      => implode(' · ', $detail),
+            // Dữ liệu cho nút "Chi tiết": thay đổi trước → sau, dòng hàng, dấu vết HTsoft, bản ghi gốc.
+            'diff'        => $diff,
+            'items'       => (isset($e['items']) && is_array($e['items'])) ? $e['items'] : [],
+            'items_total' => (int) ($e['items_total'] ?? 0),
+            'ht'          => (isset($e['ht']) && is_array($e['ht'])) ? $e['ht'] : [],
+            'ledger_id'   => (int) ($e['ledger_id'] ?? 0),
+            'raw'         => $e,
         ];
     }
 
@@ -152,7 +173,8 @@ class TGS_POS_Ajax_Internal_Transfer
             wp_send_json_error(['message' => 'Thiếu module đồng bộ chuyển kho.'], 500);
         }
         $dry    = !empty($_POST['dry']);
-        $result = TGS_POS_Transfer_Sync::sync_current_shop($dry);
+        // Bấm tay "Đồng bộ HTsoft" → quét lại TOÀN cửa sổ 7 ngày (không chỉ phần sau mốc).
+        $result = TGS_POS_Transfer_Sync::sync_current_shop($dry, true);
         wp_send_json_success($result);
     }
 

@@ -1037,7 +1037,8 @@
                     + (logState.filter !== 'all' ? ' ở bộ lọc này' : ' trong 10 ngày gần đây') + '.</div>';
                 return;
             }
-            body.innerHTML = rows.map(function (r) {
+            logState.shown = rows;
+            body.innerHTML = rows.map(function (r, idx) {
                 var badge = r.actor
                     ? '<span class="pit-log-badge ' + esc(r.actor) + '">' + esc(r.actor_label) + '</span>'
                     : '';
@@ -1053,10 +1054,109 @@
                     + '<p class="pit-log-ttl">' + esc(r.title) + ' ' + badge + '</p>'
                     + '<div class="pit-log-meta">' + dir + ' ' + meta.join(' · ') + '</div>'
                     + (r.detail ? '<div class="pit-log-detail">' + esc(r.detail) + '</div>' : '')
+                    + '<button type="button" class="pit-log-more" data-log-idx="' + idx + '">🔍 Chi tiết</button>'
+                    + '<div class="pit-log-x" data-log-x="' + idx + '" hidden></div>'
                     + '</div>'
                     + '<div class="pit-log-when" title="' + esc(r.when_full) + '">' + esc(r.when) + '</div>'
                     + '</div>';
             }).join('');
+        }
+
+        // Chi tiết 1 dòng nhật ký: thay đổi trước → sau, dòng hàng, dấu vết HTsoft, bản ghi gốc (debug).
+        function logNum(v) {
+            var n = Number(v);
+            if (!isFinite(n)) return esc(v == null ? '' : String(v));
+            return n.toLocaleString('vi-VN', { maximumFractionDigits: 3 });
+        }
+
+        function logDetailHtml(r) {
+            var html = '';
+            var diff = Array.isArray(r.diff) ? r.diff : [];
+            if (diff.length) {
+                var kLabel = {
+                    qty: ['Đổi số lượng', 'k-change'], add: ['Thêm dòng', 'k-add'], remove: ['Bỏ dòng', 'k-remove'],
+                    price: ['Đổi đơn giá', 'k-change'], line_note: ['Đổi ghi chú dòng', 'k-change'],
+                    note: ['Đổi ghi chú phiếu', 'k-change'], date: ['Đổi ngày chứng từ', 'k-change']
+                };
+                html += '<h5>Thay đổi (' + diff.length + ')</h5><table><thead><tr>'
+                    + '<th>Loại</th><th>Mã hàng</th><th>Tên hàng</th><th>Trước</th><th>Sau</th></tr></thead><tbody>'
+                    + diff.map(function (d) {
+                        var lb = kLabel[d.k] || [d.k || '?', 'k-change'];
+                        var isNum = d.k === 'qty' || d.k === 'price' || d.k === 'add' || d.k === 'remove';
+                        var from = d.from == null ? '—' : (isNum ? logNum(d.from) : esc(d.from || '(trống)'));
+                        var to = d.to == null ? '—' : (isNum ? logNum(d.to) : esc(d.to || '(trống)'));
+                        if (d.k === 'add') from = '—';
+                        if (d.k === 'remove') to = '0 (bỏ)';
+                        return '<tr><td class="' + lb[1] + '">' + esc(lb[0]) + '</td>'
+                            + '<td>' + esc(d.sku || '') + '</td><td>' + esc(d.name || '') + '</td>'
+                            + '<td class="' + (isNum ? 'num ' : '') + 'old">' + from + '</td>'
+                            + '<td class="' + (isNum ? 'num ' : '') + 'new">' + to + '</td></tr>';
+                    }).join('')
+                    + '</tbody></table>';
+            }
+
+            var items = Array.isArray(r.items) ? r.items : [];
+            if (items.length) {
+                var total = items.reduce(function (s, it) { return s + (Number(it.qty) || 0); }, 0);
+                html += '<h5>Dòng hàng (' + (r.items_total || items.length) + ' dòng · tổng SL ' + logNum(total) + ')</h5>'
+                    + '<table><thead><tr><th>#</th><th>Mã hàng</th><th>Tên hàng</th><th>SL</th></tr></thead><tbody>'
+                    + items.map(function (it, i) {
+                        return '<tr><td>' + (i + 1) + '</td><td>' + esc(it.sku) + '</td><td>' + esc(it.name || '')
+                            + '</td><td class="num">' + logNum(it.qty) + '</td></tr>';
+                    }).join('')
+                    + '</tbody></table>';
+            }
+
+            var ht = r.ht || {};
+            var trace = [
+                ['Ngày chứng từ', ht.ngay], ['Lần lưu/sửa gần nhất (HTsoft)', ht.submited],
+                ['Người lưu/sửa (HTsoft)', ht.submited_by],
+                ['Trạng thái HTsoft', ht.approved ? 'Đã duyệt' : (ht.ngay ? 'Chưa duyệt' : '')],
+                ['Duyệt lúc', ht.approved_at], ['Người duyệt', ht.approved_by],
+                ['Mốc thay đổi dùng để đồng bộ', ht.lastchange], ['UPDATEDDATE (HTsoft)', ht.updated]
+            ].filter(function (p) { return p[1]; });
+            if (trace.length) {
+                html += '<h5>Dấu vết HTsoft (nguyên nhân)</h5><div class="trace">'
+                    + trace.map(function (p) { return '<span>' + esc(p[0]) + '</span><span>' + esc(p[1]) + '</span>'; }).join('')
+                    + '</div>';
+            }
+            if (r.raw && r.raw.reason) {
+                html += '<h5>Lý do</h5><div>' + esc(r.raw.reason) + '</div>';
+            }
+            if (!diff.length && !items.length && !trace.length) {
+                html += '<div class="pit-log-empty" style="padding:8px">Bản ghi này chưa có chi tiết (ghi trước khi nâng cấp nhật ký).</div>';
+            }
+            var raw = JSON.stringify(r.raw || {}, null, 2);
+            html += '<h5>Bản ghi gốc (JSONL) <button type="button" class="copy" data-log-copy>Sao chép</button></h5>'
+                + '<pre>' + esc(raw) + '</pre>';
+            return html;
+        }
+
+        var logBodyEl = $('pit-log-body');
+        if (logBodyEl) {
+            logBodyEl.addEventListener('click', function (event) {
+                var copyBtn = event.target.closest('[data-log-copy]');
+                if (copyBtn) {
+                    var pre = copyBtn.closest('.pit-log-x').querySelector('pre');
+                    if (pre && navigator.clipboard) {
+                        navigator.clipboard.writeText(pre.textContent).then(function () { toast('Đã sao chép bản ghi.', 'ok'); });
+                    }
+                    return;
+                }
+                var btn = event.target.closest('[data-log-idx]');
+                if (!btn) return;
+                var idx = Number(btn.dataset.logIdx);
+                var box = logBodyEl.querySelector('[data-log-x="' + idx + '"]');
+                if (!box) return;
+                if (box.hidden) {
+                    box.innerHTML = logDetailHtml((logState.shown || [])[idx] || {});
+                    box.hidden = false;
+                    btn.textContent = '▲ Thu gọn';
+                } else {
+                    box.hidden = true;
+                    btn.textContent = '🔍 Chi tiết';
+                }
+            });
         }
 
         function loadLog() {

@@ -29,6 +29,9 @@ class TGS_POS_Jsonl_Log
     /** Trần an toàn: mỗi tệp không quá số dòng này (chống phình khi ghi dày). */
     const MAX_LINES = 20000;
 
+    /** Trần dung lượng mỗi tệp (byte). Vượt → dọn NGAY (không chờ lượt dọn hằng ngày), giữ phần mới nhất. */
+    const MAX_BYTES = 20971520; // 20MB
+
     /**
      * Thư mục nhật ký của WEBSITE HIỆN TẠI (theo upload dir per-blog).
      * Tự tạo nếu chưa có + rào không cho truy cập web. '' nếu không tạo được.
@@ -99,7 +102,13 @@ class TGS_POS_Jsonl_Log
 
         $ok = @file_put_contents($file, $line . "\n", FILE_APPEND | LOCK_EX);
 
-        self::maybe_cleanup($channel);
+        // Tệp phình quá trần → dọn ngay; bình thường dọn tối đa 1 lần/ngày.
+        clearstatcache(true, $file);
+        if (@filesize($file) > self::MAX_BYTES) {
+            self::cleanup($channel);
+        } else {
+            self::maybe_cleanup($channel);
+        }
 
         return $ok !== false;
     }
@@ -110,13 +119,25 @@ class TGS_POS_Jsonl_Log
      */
     public static function read($channel, $limit = 300)
     {
+        // Shop ít ghi vẫn được dọn (đọc cũng kích hoạt lượt dọn hằng ngày).
+        self::maybe_cleanup($channel);
+
         $file = self::file($channel);
         if ($file === '' || !is_file($file)) {
             return [];
         }
 
-        $lines = @file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        if (!is_array($lines) || empty($lines)) {
+        // Khóa CHIA SẺ: không đọc trúng lúc cleanup() đang ghi lại tệp (khóa độc quyền).
+        $fh = @fopen($file, 'r');
+        if (!$fh) {
+            return [];
+        }
+        flock($fh, LOCK_SH);
+        $raw = stream_get_contents($fh);
+        flock($fh, LOCK_UN);
+        fclose($fh);
+        $lines = ($raw === false || $raw === '') ? [] : preg_split('/\r?\n/', $raw, -1, PREG_SPLIT_NO_EMPTY);
+        if (empty($lines)) {
             return [];
         }
 
@@ -152,45 +173,75 @@ class TGS_POS_Jsonl_Log
         self::cleanup($channel);
     }
 
-    /** Rewrite tệp: bỏ dòng quá hạn + chỉ giữ MAX_LINES dòng gần nhất. */
+    /**
+     * XÓA VĨNH VIỄN dòng quá hạn (RETENTION_DAYS) + cắt trần MAX_LINES / MAX_BYTES (giữ phần MỚI NHẤT).
+     *
+     * Làm TẠI CHỖ dưới khóa độc quyền (flock) của CHÍNH tệp log — cùng khóa mà write() dùng
+     * (file_put_contents LOCK_EX) → trong lúc dọn, lượt ghi khác phải chờ, KHÔNG mất dòng mới
+     * (bản cũ ghi ra .tmp rồi rename: dòng ghi xen giữa lúc đọc–rename bị mất).
+     * Hết dòng hợp lệ → xóa luôn tệp.
+     */
     public static function cleanup($channel)
     {
         $file = self::file($channel);
         if ($file === '' || !is_file($file)) {
             return;
         }
+        @unlink($file . '.tmp'); // rác của bản dọn cũ (nếu có)
 
-        $lines = @file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        if (!is_array($lines) || empty($lines)) {
+        $fh = @fopen($file, 'c+');
+        if (!$fh) {
             return;
         }
+        if (!flock($fh, LOCK_EX)) {
+            fclose($fh);
+            return;
+        }
+
+        $raw = stream_get_contents($fh);
+        $lines = ($raw === false || $raw === '') ? [] : preg_split('/\r?\n/', $raw, -1, PREG_SPLIT_NO_EMPTY);
 
         $min_u = (int) current_time('timestamp') - self::RETENTION_DAYS * DAY_IN_SECONDS;
         $keep = [];
         foreach ($lines as $l) {
             $row = json_decode($l, true);
             if (!is_array($row)) {
-                continue;
+                continue; // dòng hỏng → bỏ
             }
             if (isset($row['u']) && (int) $row['u'] < $min_u) {
-                continue;
+                continue; // quá hạn giữ → xóa
             }
             $keep[] = $l;
         }
 
-        // Cắt trần: chỉ giữ MAX_LINES dòng CUỐI (mới nhất).
+        // Cắt trần số dòng: giữ MAX_LINES dòng CUỐI (mới nhất).
         if (count($keep) > self::MAX_LINES) {
             $keep = array_slice($keep, -self::MAX_LINES);
         }
-
-        // Nếu không đổi gì thì thôi (tránh ghi đĩa vô ích).
-        if (count($keep) === count($lines)) {
-            return;
+        // Cắt trần dung lượng: bỏ dần dòng CŨ NHẤT tới khi ≤ 80% MAX_BYTES (chừa chỗ ghi tiếp).
+        $size = 0;
+        foreach ($keep as $l) { $size += strlen($l) + 1; }
+        $target = (int) (self::MAX_BYTES * 0.8);
+        $drop = 0;
+        while ($size > $target && $drop < count($keep) - 1) {
+            $size -= strlen($keep[$drop]) + 1;
+            $drop++;
+        }
+        if ($drop > 0) {
+            $keep = array_slice($keep, $drop);
         }
 
-        $tmp = $file . '.tmp';
-        if (@file_put_contents($tmp, $keep ? implode("\n", $keep) . "\n" : '', LOCK_EX) !== false) {
-            @rename($tmp, $file);
+        $changed = count($keep) !== count($lines);
+        if ($changed) {
+            ftruncate($fh, 0);
+            rewind($fh);
+            if ($keep) {
+                fwrite($fh, implode("\n", $keep) . "\n");
+            }
+            fflush($fh);
         }
+        flock($fh, LOCK_UN);
+        fclose($fh);
+        // Hết dòng trong hạn → tệp rỗng 0 byte (KHÔNG unlink: xóa ngoài khóa có thể trùng lượt ghi mới).
     }
 }
