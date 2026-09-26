@@ -112,29 +112,18 @@ class TGS_POS_Ajax_HTSoft
 
         global $wpdb;
         $tbl = $wpdb->prefix . 'local_ledger_item';
-        $ledger_tbl = $wpdb->prefix . 'local_ledger';
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $tbl)) !== $tbl) {
             wp_send_json_success(['items' => (object) [], 'source' => 'local', 'count' => 0]);
         }
-        $has_ledger_tbl = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $ledger_tbl)) === $ledger_tbl;
 
-        // Làm ấm mọi mã có giao dịch chưa bị xóa; giữ nguyên logic cũ đối với
-        // phiếu duyệt/chưa duyệt, chỉ bổ sung điều kiện xóa.
+        // Làm ấm mọi mã đã từng có giao dịch. Trạng thái duyệt và xóa mềm chỉ
+        // ảnh hưởng phép tính tồn, không được làm sản phẩm biến mất khỏi tìm kiếm.
         $limit = (int) apply_filters('tgs_pos_htsoft_catalog_warm_limit', 3000);
-        $sku_sql = $has_ledger_tbl
-            ? "SELECT DISTINCT li.local_product_sku
-                 FROM `{$tbl}` li
-                 LEFT JOIN `{$ledger_tbl}` l ON l.local_ledger_id = li.local_ledger_id
-                WHERE li.local_product_sku IS NOT NULL
-                  AND li.local_product_sku <> ''
-                  AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
-                  AND (l.is_deleted = 0 OR l.is_deleted IS NULL)"
-            : "SELECT DISTINCT li.local_product_sku
-                 FROM `{$tbl}` li
-                WHERE li.local_product_sku IS NOT NULL
-                  AND li.local_product_sku <> ''
-                  AND (li.is_deleted = 0 OR li.is_deleted IS NULL)";
-        $skus = $wpdb->get_col($sku_sql . ' LIMIT ' . $limit);
+        $skus = $wpdb->get_col(
+            "SELECT DISTINCT local_product_sku FROM `{$tbl}`
+             WHERE local_product_sku IS NOT NULL AND local_product_sku <> ''
+             LIMIT " . $limit
+        );
         $skus = array_values(array_filter(array_map('strval', (array) $skus)));
         if (empty($skus)) {
             wp_send_json_success(['items' => (object) [], 'source' => 'local', 'count' => 0]);
