@@ -278,7 +278,11 @@ tgs_pos_layout_header($config['title'], $report_type);
 </main>
 <?php if (!empty($config['order_details'])) : ?>
     <?php
+    // Các báo cáo có thể mở phiếu bán đều dùng chung giao diện hai khung:
+    // hóa đơn bên trái và dữ liệu chi tiết phiếu bên phải.
+    $tgs_order_detail_dual = ($is_sales || $is_sales_summary || $is_cskh);
     include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-order-detail-modal.php';
+    unset($tgs_order_detail_dual);
     // Modal hoàn dùng chung với màn Đơn hàng — xem đầu file partial
     include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-return-modal.php';
     ?>
