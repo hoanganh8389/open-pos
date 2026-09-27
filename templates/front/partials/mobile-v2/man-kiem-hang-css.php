@@ -228,3 +228,38 @@ defined('ABSPATH') || exit;
 .pos-mobile-v2 .msc-day button.is-on { background: #fff; color: #B45309; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 .pos-mobile-v2 .msg-choice--yesterday { background: #FFFBEB; border-left: 4px solid #D97706; }
 </style>
+<style>
+/* ── Hộp hỏi "Kiểm lại hàng hôm qua?" ─────────────────────────────────── */
+.pos-mobile-v2 .msc-ask { position: fixed; inset: 0; z-index: 1060; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.pos-mobile-v2 .msc-ask__bg { position: absolute; inset: 0; background: rgba(15, 23, 42, .5); }
+.pos-mobile-v2 .msc-ask__box {
+    position: relative; width: 100%; max-width: 360px; padding: 22px 18px 16px;
+    border-radius: 20px; background: #fff; text-align: center;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, .25);
+    animation: msc-ask-in .18s ease-out;
+}
+@keyframes msc-ask-in { from { transform: translateY(12px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+.pos-mobile-v2 .msc-ask__ico {
+    width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    background: #FFF7E6; color: #D97706;
+}
+.pos-mobile-v2 .msc-ask__ico svg { width: 30px; height: 30px; }
+.pos-mobile-v2 .msc-ask__title { font-size: 18px; font-weight: 800; color: #0F172A; }
+.pos-mobile-v2 .msc-ask__date {
+    display: inline-block; margin-top: 6px; padding: 4px 12px; border-radius: 99px;
+    background: #FEF3C7; color: #92400E; font-weight: 800; font-size: 14px;
+}
+.pos-mobile-v2 .msc-ask__list { margin: 14px 0 0; padding: 0; list-style: none; text-align: left; }
+.pos-mobile-v2 .msc-ask__list li {
+    position: relative; margin: 8px 0; padding-left: 22px; font-size: 14px; line-height: 1.45; color: #334155;
+}
+.pos-mobile-v2 .msc-ask__list li::before {
+    content: ""; position: absolute; left: 6px; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: #F59E0B;
+}
+.pos-mobile-v2 .msc-ask__acts { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-top: 18px; }
+.pos-mobile-v2 .msc-ask__acts button { height: 46px; border-radius: 12px; font-weight: 800; font-size: 15px; }
+.pos-mobile-v2 .msc-ask__no { border: 1px solid #CBD5E1; background: #fff; color: #475569; }
+.pos-mobile-v2 .msc-ask__ok { border: 0; background: #F59E0B; color: #fff; }
+.pos-mobile-v2 .msc-ask__ok:active { background: #D97706; }
+</style>

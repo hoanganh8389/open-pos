@@ -270,6 +270,8 @@ $tgs_mv2_theme_class = class_exists('TGS_POS_Shop_Theme')
     TGS_POS_Mobile_V2::screen('modal-chia-thanh-toan');
     // CSS màn Kiểm hàng + khối Kiểm hàng ở Tổng quan — in một lần, ngoài các x-if
     TGS_POS_Mobile_V2::screen('man-kiem-hang-css');
+    // Hộp hỏi "Kiểm lại hàng hôm qua?" — dùng chung cho Tổng quan + màn Kiểm hàng
+    TGS_POS_Mobile_V2::screen('hop-hoi-kiem-hom-qua');
     ?>
 
 </div>

@@ -41,13 +41,7 @@
     return m ? m[3] + "/" + m[2] : String(iso || "");
   }
 
-  /** Hỏi lại trước khi kiểm hàng của HÔM QUA — tránh bấm nhầm */
-  function confirmYesterday() {
-    return window.confirm(
-      "Bạn muốn kiểm lại hàng của HÔM QUA (" + viShort(yesterdayIso()) + ")?\n\n" +
-      "Danh sách là các mã có nhập / xuất / bán hôm qua. Số tồn hiện là số MỚI NHẤT bây giờ."
-    );
-  }
+  const WEEKDAYS = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
 
   function fold(s) {
     return String(s || "")
@@ -88,6 +82,8 @@
     mscScanMode: false,
     mscScan: { open: false, loading: false, code: "", row: null, error: "" },
     mscNote: { open: false, sku: "", name: "", text: "", saving: false },
+    // Hộp hỏi "Kiểm lại hàng hôm qua?" (hop-hoi-kiem-hom-qua.php) — thay window.confirm
+    mscAsk: { open: false, action: "", mode: "special" },
 
     /* ── Vào màn ─────────────────────────────────────────────────────────── */
     /**
@@ -96,7 +92,11 @@
      *                      HÔM QUA (hôm qua bận chưa kiểm). Tồn vẫn là số hiện tại.
      */
     mscOpen(mode, day) {
-      if (day === "yesterday" && !confirmYesterday()) return;
+      if (day === "yesterday" && !this.mscAsk.ok) {
+        this.mscAsk = { open: true, action: "open", mode: mode };
+        return;
+      }
+      this.mscAsk = { open: false, action: "", mode: "special" };
       this.mscMode = mode === "full" ? "full" : "special";
       try { localStorage.setItem(MODE_KEY, this.mscMode); } catch (e) {}
       this.mscDate = day === "yesterday" ? yesterdayIso() : todayIso();
@@ -121,6 +121,20 @@
     mscTitle() {
       return this.mscMode === "full" ? "Kiểm tổng cửa hàng" : "Kiểm đặc biệt";
     },
+    /** Người dùng bấm "Kiểm hàng hôm qua" trong hộp hỏi → làm tiếp việc đang chờ */
+    mscAskOk() {
+      const a = this.mscAsk;
+      this.mscAsk = { open: false, action: a.action, mode: a.mode, ok: true };
+      if (a.action === "setday") this.mscSetDay("yesterday");
+      else this.mscOpen(a.mode, "yesterday");
+    },
+    /** "Thứ bảy, 27/09/2026" */
+    mscYesterdayLabel() {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      return WEEKDAYS[d.getDay()] + ", " + String(d.getDate()).padStart(2, "0") + "/" +
+        String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
+    },
     mscIsYesterday() {
       return this.mscDate === yesterdayIso();
     },
@@ -140,7 +154,11 @@
     mscSetDay(day) {
       const want = day === "yesterday" ? yesterdayIso() : todayIso();
       if (want === this.mscDate) return;
-      if (day === "yesterday" && !confirmYesterday()) return;
+      if (day === "yesterday" && !this.mscAsk.ok) {
+        this.mscAsk = { open: true, action: "setday", mode: this.mscMode };
+        return;
+      }
+      this.mscAsk = { open: false, action: "", mode: "special" };
       this.mscDate = want;
       this.mscRows = [];
       this.mscSearch = "";
