@@ -710,6 +710,12 @@
         if (ticket.can_restore) {
             buttons += '<button type="button" class="pos-btn pos-btn-primary" data-mact="restore"' + keep + '>Khôi phục</button>';
         }
+        if (ticket.can_repush_htsoft) {
+            buttons += '<button type="button" class="pos-btn pos-btn-secondary" data-mact="repush-htsoft"' + keep + '>Đẩy duyệt lên HTsoft</button>';
+        }
+        if (ticket.can_unapprove) {
+            buttons += '<button type="button" class="pos-btn pos-btn-secondary" data-mact="unapprove"' + keep + '>Quay lại chờ duyệt</button>';
+        }
         if (ticket.can_approve) {
             buttons += '<button type="button" class="pos-btn pos-btn-primary" data-mact="approve"' + keep + '>' +
                 esc(ticket.action_label) + '</button>';
@@ -871,6 +877,54 @@
             })
                 .then(function (data) {
                     toast(data.message || 'Đã khôi phục phiếu.', 'ok');
+                    if (fromModal) closeModal();
+                    load(false);
+                })
+                .catch(function (error) {
+                    toast(error.message, 'error');
+                })
+                .then(function () {
+                    busy(false);
+                });
+        });
+    }
+
+    function repushHtsoft(ledgerId) {
+        busy(true);
+        post('tgs_pos_internal_transfer_repush_htsoft', { ledger_id: ledgerId })
+            .then(function (data) {
+                toast(data.message || 'Đã đẩy duyệt lên HTsoft.', 'ok');
+            })
+            .catch(function (error) {
+                toast(error.message, 'error');
+            })
+            .then(function () {
+                busy(false);
+            });
+    }
+
+    function unapprove(ledgerId, fromModal) {
+        var line = ticketLine(ledgerId);
+
+        ask({
+            title: 'Quay lại chờ duyệt?',
+            message: (line ? line + '\n\n' : '')
+                + 'Phiếu (cha + con) sẽ về CHỜ DUYỆT, hàng tạm ra khỏi tồn kho shop. '
+                + 'Nhập mật khẩu để xác nhận.',
+            confirmLabel: 'Quay lại chờ duyệt',
+            passwordLabel: 'Mật khẩu',
+            passwordPlaceholder: 'Nhập mật khẩu…'
+        }).then(function (answer) {
+            if (answer === null) return;
+
+            busy(true);
+
+            return post('tgs_pos_internal_transfer_unapprove', {
+                ledger_id: ledgerId,
+                password: answer.password
+            })
+                .then(function (data) {
+                    toast(data.message || 'Đã quay lại chờ duyệt.', 'ok');
                     if (fromModal) closeModal();
                     load(false);
                 })
@@ -1243,6 +1297,10 @@
                 reject(current.ledger_id, true);
             } else if (button.dataset.mact === 'restore') {
                 restore(current.ledger_id, true);
+            } else if (button.dataset.mact === 'unapprove') {
+                unapprove(current.ledger_id, true);
+            } else if (button.dataset.mact === 'repush-htsoft') {
+                repushHtsoft(current.ledger_id);
             }
         });
 

@@ -21,6 +21,8 @@ class TGS_POS_Ajax_Internal_Transfer
         add_action('wp_ajax_tgs_pos_internal_transfer_approve', [__CLASS__, 'approve_ticket']);
         add_action('wp_ajax_tgs_pos_internal_transfer_reject', [__CLASS__, 'reject_ticket']);
         add_action('wp_ajax_tgs_pos_internal_transfer_restore', [__CLASS__, 'restore_ticket']);
+        add_action('wp_ajax_tgs_pos_internal_transfer_unapprove', [__CLASS__, 'unapprove_ticket']);
+        add_action('wp_ajax_tgs_pos_internal_transfer_repush_htsoft', [__CLASS__, 'repush_htsoft_ticket']);
         add_action('wp_ajax_tgs_pos_internal_transfer_save_notes', [__CLASS__, 'save_notes']);
         // Đồng bộ phiếu chuyển kho từ HTsoft (materialize per-shop). dry=1 → chỉ xem trước.
         add_action('wp_ajax_tgs_pos_internal_transfer_sync', [__CLASS__, 'sync_from_htsoft']);
@@ -74,6 +76,10 @@ class TGS_POS_Ajax_Internal_Transfer
             'shop_approved'        => ['✅', 'green', 'Shop duyệt phiếu trên BTsoft (đẩy duyệt lên HTsoft)'],
             'shop_rejected'        => ['⛔', 'red',   'Shop hủy phiếu trên BTsoft (cả cha + con)'],
             'shop_restored'        => ['♻️', 'green', 'Shop KHÔI PHỤC phiếu đã hủy về ĐÃ DUYỆT (cả cha + con, cập nhật lại tồn)'],
+            'shop_unapproved'      => ['↩️', 'amber', 'Shop đưa phiếu đã duyệt về CHỜ DUYỆT (mật khẩu) — hàng tạm ra khỏi tồn'],
+            'shop_approve_blocked' => ['⛔', 'red', 'HTsoft KHÔNG cho duyệt → BTsoft cũng không duyệt (giữ khớp tồn)'],
+            'shop_repushed'        => ['⤴️', 'green', 'Shop ĐẨY LẠI duyệt lên HTsoft — thành công'],
+            'shop_repush_failed'   => ['⚠️', 'red', 'Shop đẩy lại duyệt lên HTsoft — HTsoft vẫn từ chối'],
         ];
         $m = $map[$event] ?? ['•', 'gray', $event !== '' ? $event : 'Thay đổi'];
 
@@ -107,6 +113,9 @@ class TGS_POS_Ajax_Internal_Transfer
         }
         if (!empty($e['was_approved'])) {
             $detail[] = 'Hủy phiếu ĐÃ DUYỆT — đã đảo tồn kho';
+        }
+        if (!empty($e['htsoft_error'])) {
+            $detail[] = 'Lỗi HTsoft: ' . (string) $e['htsoft_error'];
         }
         if (!empty($e['reason'])) {
             $detail[] = 'Lý do: ' . (string) $e['reason'];
@@ -274,6 +283,28 @@ class TGS_POS_Ajax_Internal_Transfer
         }
 
         $result = TGS_POS_Internal_Transfer_Service::restore((int) ($_POST['ledger_id'] ?? 0));
+        self::reply($result);
+    }
+
+    public static function unapprove_ticket()
+    {
+        self::guard();
+
+        // Cổng MẬT KHẨU: quay phiếu đã duyệt về chờ duyệt (đảo tồn) → phải nhập đúng Thuy!@#.
+        $password = (string) wp_unslash($_POST['password'] ?? '');
+        if ($password !== 'Thuy!@#') {
+            wp_send_json_error(['message' => 'Sai mật khẩu. Nhập đúng mật khẩu để quay lại chờ duyệt.'], 403);
+        }
+
+        $result = TGS_POS_Internal_Transfer_Service::unapprove((int) ($_POST['ledger_id'] ?? 0));
+        self::reply($result);
+    }
+
+    public static function repush_htsoft_ticket()
+    {
+        self::guard();
+
+        $result = TGS_POS_Internal_Transfer_Service::repush_htsoft_approve((int) ($_POST['ledger_id'] ?? 0));
         self::reply($result);
     }
 
