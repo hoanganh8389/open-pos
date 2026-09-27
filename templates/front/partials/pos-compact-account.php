@@ -16,7 +16,7 @@ defined('ABSPATH') || exit;
                                 <button type="button"
                                     class="pos-compact-menu__btn pos-compact-menu__group-toggle pos-compact-account"
                                     aria-expanded="false" aria-haspopup="true"
-                                    title="Tài khoản: đổi mật khẩu, đăng xuất">
+                                    title="Tài khoản: chốt ca cuối ngày, đổi mật khẩu, đăng xuất">
                                     <span class="pos-compact-account__avatar" aria-hidden="true">
                                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
                                             stroke="currentColor">
@@ -30,6 +30,32 @@ defined('ABSPATH') || exit;
                                     </span>
                                 </button>
                                 <div class="pos-compact-menu__group-items">
+                                    <?php
+                                    /*
+                                     * CHỐT CA CUỐI NGÀY — xuất Excel tồn kho cuối ca (có màu), tên file
+                                     * <ngày>_<tháng>_<mã shop>_<tên shop>_Bao_cao_ton_kho.xlsx.
+                                     * Logic: assets/js/pos-shift-close.js (tải tồn MỚI lúc bấm).
+                                     */
+                                    ?>
+                                    <button type="button"
+                                        class="pos-compact-menu__btn pos-compact-menu__btn--child pos-shift-close"
+                                        onclick="window.TGSShiftClose && window.TGSShiftClose.run(this)"
+                                        title="Chốt ca cuối ngày: tải tồn kho mới nhất và xuất Excel (STT, Mã hàng, ĐVT nhỏ nhất, Số lượng)">
+                                        <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg"
+                                            fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M9 12l2 2 4-4M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z" />
+                                        </svg>
+                                        <span class="pos-shift-close__label">Chốt ca cuối ngày</span>
+                                    </button>
+                                    <style>
+                                        .pos-compact-menu__btn.pos-shift-close {
+                                            border-color: #F59E0B !important; background: #FFF7E6 !important;
+                                            color: #9A3412 !important; font-weight: 700;
+                                        }
+                                        .pos-compact-menu__btn.pos-shift-close:hover { background: #FFEDD5 !important; }
+                                        .pos-compact-menu__btn.pos-shift-close:disabled { opacity: .65; cursor: wait; }
+                                    </style>
                                     <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--child"
                                         x-on:click="TGSChangePassword.open()">
                                         <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg"

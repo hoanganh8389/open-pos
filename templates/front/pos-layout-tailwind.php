@@ -210,6 +210,17 @@ if (
         storeLogo: '<?php echo esc_js($store_logo); ?>',
         cashierName: '<?php echo esc_js($tgs_cashier_label); ?>',
         wpUserName: '<?php echo esc_js($current_user->display_name); ?>',
+        // Nút "Chốt ca cuối ngày" (pos-shift-close.js): mã shop + tên shop để đặt tên file Excel
+        shiftClose: <?php
+            global $wpdb;
+            echo wp_json_encode([
+                'shopCode' => (string) $wpdb->get_var($wpdb->prepare(
+                    "SELECT tgs_site_code FROM {$wpdb->base_prefix}blogs WHERE blog_id = %d",
+                    get_current_blog_id()
+                )),
+                'shopName' => (string) get_bloginfo('name'),
+            ], JSON_UNESCAPED_UNICODE);
+        ?>,
         htsoftNvid: '<?php echo esc_js($tgs_htsoft_nvid); ?>',
         htsoftNvCode: '<?php echo esc_js($tgs_htsoft_nvcode); ?>',
         htsoftNvName: '<?php echo esc_js($tgs_htsoft_nvname); ?>',
@@ -484,6 +495,8 @@ if (
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <?php // Nút "Chốt ca cuối ngày" — xuất Excel tồn kho có màu (không phụ thuộc Alpine) ?>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-shift-close.js'); ?>?ver=<?php echo esc_attr($pos_js_ver . '.' . @filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-shift-close.js')); ?>"></script>
     <?php tgs_pos_render_theme_accent_bootstrap(); ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
