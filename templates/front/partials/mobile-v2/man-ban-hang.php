@@ -48,12 +48,23 @@ tgs_mv2_head('Bán hàng', [
             <button type="button" class="m-tab" :class="activeTabId === tab.id ? 'is-on' : ''"
                 x-on:click="mobileSwitchTab(tab.id)">
                 <span x-text="mobileTabLabel(tab, index)"></span>
+                <span class="pos-qr-tab-badge" x-show="qrTabBadge(tab)" x-cloak
+                    :class="qrTabPending(tab) && qrTabPending(tab).status === 'paid' ? 'is-paid' : ''"
+                    x-text="qrTabBadge(tab)"></span>
                 <span x-show="orderTabs.length > 1" class="m-tab__x"
                     x-on:click.stop="requestCloseTab(tab.id)">&times;</span>
             </button>
         </template>
         <button type="button" class="m-tab m-tab--add" x-on:click="mobileAddTab()"
             title="Mở giỏ cho khách khác" aria-label="Mở giỏ cho khách khác">+</button>
+    </div>
+    <div class="pos-qr-tab-bar" x-show="qrTabPending() && !showQRModal" x-cloak
+        :class="qrTabPending() && qrTabPending().status === 'paid' ? 'is-paid' : ''">
+        <span x-text="qrTabPending() && qrTabPending().status === 'paid'
+            ? '✓ Khách đã chuyển khoản — bấm Hoàn tất.'
+            : (qrTabIsExpired(qrTabPending()) ? '⌛ QR đã hết hạn.' : '⏳ Đang chờ khách chuyển khoản.')"></span>
+        <button type="button" x-on:click="qrTabPending() && qrTabPending().status === 'paid' ? qrTabComplete() : qrTabOpen()"
+            x-text="qrTabPending() && qrTabPending().status === 'paid' ? 'Hoàn tất' : 'Mở QR'"></button>
     </div>
 
     <?php tgs_mv2_ticket(true); ?>

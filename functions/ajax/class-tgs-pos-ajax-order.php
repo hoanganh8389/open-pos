@@ -142,7 +142,7 @@ class TGS_POS_Ajax_Order
         add_action('wp_ajax_tgs_pos_get_payment_gateways', [__CLASS__, 'get_payment_gateways']);
         add_action('wp_ajax_tgs_pos_get_next_sale_code', [__CLASS__, 'get_next_sale_code']);
         add_action('wp_ajax_tgs_pos_check_payment_status', [__CLASS__, 'check_payment_status']);
-        // "Tạo mã mới" khi mã QR động đã hết hạn 5 phút
+        // "Tạo mã mới" khi mã QR động đã hết hạn (qr_ttl_seconds)
         add_action('wp_ajax_tgs_pos_regenerate_payment_qr', [__CLASS__, 'regenerate_payment_qr']);
 
         // Promotion/Discount handlers
@@ -532,8 +532,8 @@ class TGS_POS_Ajax_Order
                 'source_ref' => $checkout_token !== '' ? $checkout_token : $sale_code,
                 // Nội dung CK = đúng mã phiếu đang hiển thị + hậu tố cửa hàng.
                 'bill_code' => $qr_bill_code,
-                // Mã QR sống 5 phút; hết hạn thì server từ chối đối soát/commit.
-                'expires_in' => 300,
+                // Mã QR sống qr_ttl_seconds() (60 phút); hết hạn thì server từ chối đối soát/commit.
+                'expires_in' => self::qr_ttl_seconds(),
                 'note' => 'POS ' . $sale_code . ($qr_bill_code !== $sale_code ? ' / ' . $qr_bill_code : ''),
             ]);
 
@@ -546,7 +546,7 @@ class TGS_POS_Ajax_Order
                 'qr_url' => $payment['qr_url'],
                 'qr_type' => $payment['qr_type'],
                 'gateway_info' => $payment['gateway_info'],
-                'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0) ?: (time() + 300),
+                'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0) ?: (time() + self::qr_ttl_seconds()),
                 'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0) ?: time(),
             ];
 
@@ -620,7 +620,7 @@ class TGS_POS_Ajax_Order
                 'qr_url' => isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '',
                 'qr_type' => isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '',
                 'gateway_info' => isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [],
-                'qr_expires_at_ts' => isset($qr_data['qr_expires_at_ts']) ? $qr_data['qr_expires_at_ts'] : (time() + 300),
+                'qr_expires_at_ts' => isset($qr_data['qr_expires_at_ts']) ? $qr_data['qr_expires_at_ts'] : (time() + self::qr_ttl_seconds()),
                 'qr_server_now_ts' => isset($qr_data['qr_server_now_ts']) ? $qr_data['qr_server_now_ts'] : time(),
                 'requires_qr_payment' => true,
                 'payment_method' => $payment_plan['payment_method'],
@@ -694,7 +694,7 @@ class TGS_POS_Ajax_Order
             $commit_result['qr_url'] = isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '';
             $commit_result['qr_type'] = isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '';
             $commit_result['gateway_info'] = isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [];
-            $commit_result['qr_expires_at_ts'] = isset($qr_data['qr_expires_at_ts']) ? $qr_data['qr_expires_at_ts'] : (time() + 300);
+            $commit_result['qr_expires_at_ts'] = isset($qr_data['qr_expires_at_ts']) ? $qr_data['qr_expires_at_ts'] : (time() + self::qr_ttl_seconds());
             $commit_result['qr_server_now_ts'] = isset($qr_data['qr_server_now_ts']) ? $qr_data['qr_server_now_ts'] : time();
             $commit_result['requires_qr_payment'] = true;
             $commit_result['payment_method'] = $payment_plan['payment_method'];
@@ -6214,7 +6214,7 @@ class TGS_POS_Ajax_Order
                 'source' => 'pos_extra_payment',
                 'source_ref' => $request_key,
                 'bill_code' => (string) $current['sale_code'],
-                'expires_in' => 300,
+                'expires_in' => self::qr_ttl_seconds(),
                 'payload' => [
                     'order_id' => $order_id,
                     'sale_code' => (string) $current['sale_code'],
@@ -6237,7 +6237,7 @@ class TGS_POS_Ajax_Order
             'qr_url' => esc_url_raw($payment['qr_url'] ?? ''),
             'qr_type' => sanitize_text_field($payment['qr_type'] ?? ''),
             'gateway_info' => is_array($payment['gateway_info'] ?? null) ? $payment['gateway_info'] : [],
-            'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0) ?: (time() + 300),
+            'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0) ?: (time() + self::qr_ttl_seconds()),
             'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0) ?: time(),
         ]);
     }
@@ -6379,7 +6379,7 @@ class TGS_POS_Ajax_Order
                 wp_send_json_error(['message' => 'QR không khớp cổng chuyển khoản đã chọn. Vui lòng tạo lại QR.']);
             }
 
-            // Mã QR quá hạn 5 phút thì không xác nhận thu thêm được nữa.
+            // Mã QR quá hạn thì không xác nhận thu thêm được nữa.
             if (
                 empty($qr_payment['is_paid'])
                 && (!empty($qr_payment['is_expired'])
@@ -8852,6 +8852,18 @@ class TGS_POS_Ajax_Order
      * Tham số `wc_order_id` giữ nguyên tên cho tương thích FE nhưng mang ID
      * yêu cầu thanh toán của plugin thanh-toan-chuyen-khoan.
      */
+    /**
+     * THỜI HẠN MÃ QR ĐỘNG (giây) — MỘT nguồn cho mọi chỗ tạo / tạo lại / dò QR.
+     * 60 phút (28/09/2026, trước là 5 phút): QR nay gắn theo tab và thu nhỏ được
+     * (pos-qr-tab.js), nhân viên đi làm việc khác rồi quay lại vẫn tự nhận tiền.
+     * Đổi: add_filter('tgs_pos_qr_ttl_seconds', fn() => 1800);
+     * JS đọc cùng số này qua posTailwindConfig.qrCountdownSeconds.
+     */
+    public static function qr_ttl_seconds()
+    {
+        return max(60, (int) apply_filters('tgs_pos_qr_ttl_seconds', 3600));
+    }
+
     public static function check_payment_status()
     {
         $nonce = sanitize_text_field(wp_unslash($_POST['nonce'] ?? ''));
@@ -9069,7 +9081,7 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Thiếu mã yêu cầu thanh toán cần tạo lại.']);
         }
 
-        $payment = TTCK_API::replace_payment($old_id, ['expires_in' => 300]);
+        $payment = TTCK_API::replace_payment($old_id, ['expires_in' => self::qr_ttl_seconds()]);
         if (is_wp_error($payment)) {
             wp_send_json_error(['message' => 'Không tạo được mã QR mới: ' . $payment->get_error_message()]);
         }
@@ -9079,7 +9091,7 @@ class TGS_POS_Ajax_Order
             'qr_url' => esc_url_raw($payment['qr_url'] ?? ''),
             'qr_type' => sanitize_text_field($payment['qr_type'] ?? ''),
             'gateway_info' => is_array($payment['gateway_info'] ?? null) ? $payment['gateway_info'] : [],
-            'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0) ?: (time() + 300),
+            'qr_expires_at_ts' => intval($payment['expires_at_ts'] ?? 0) ?: (time() + self::qr_ttl_seconds()),
             'qr_server_now_ts' => intval($payment['server_now_ts'] ?? 0) ?: time(),
         ]);
     }

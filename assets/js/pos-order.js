@@ -761,8 +761,10 @@ window.posOrderMethods = {
             this.startVtbPolling({
               payment_id:       this.qrOrderId,
               qr_expires_at_ts: Number(result.data?.qr_expires_at_ts || 0)
-                                 || (Math.floor(Date.now() / 1000) + 300),
+                                 || (Math.floor(Date.now() / 1000) + this.qrCountdownSeconds()),
             });
+            // QR thuộc về tab này (pos-qr-tab.js) — thu nhỏ được, dò tiền ở nền
+            if (typeof this.qrTabAttach === "function") this.qrTabAttach();
           } else {
             this.openSplitGatewayQr(splitQrRow);
           }
@@ -780,7 +782,7 @@ window.posOrderMethods = {
             this.startVtbPolling({
               payment_id:       this.qrOrderId,
               qr_expires_at_ts: Number(result.data?.qr_expires_at_ts || 0)
-                                 || (Math.floor(Date.now() / 1000) + 300),
+                                 || (Math.floor(Date.now() / 1000) + this.qrCountdownSeconds()),
             });
           } else {
             this.generateQRCode();
@@ -790,6 +792,8 @@ window.posOrderMethods = {
           }
 
           this.showQRModal = true;
+          // QR thuộc về tab này (pos-qr-tab.js) — thu nhỏ được, dò tiền ở nền
+          if (isWooGateway && typeof this.qrTabAttach === "function") this.qrTabAttach();
         } else {
           this.openPaidReceiptWithViettelReview();
         }

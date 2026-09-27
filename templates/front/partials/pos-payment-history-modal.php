@@ -153,7 +153,7 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
                 class="hidden mt-3 px-4 py-2 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700"></div>
 
             <p id="tgs-extra-payment-qr-countdown"
-                class="hidden mt-3 text-xs text-center text-gray-500">Mã QR có hiệu lực trong 5:00</p>
+                class="hidden mt-3 text-xs text-center text-gray-500">Mã QR đang có hiệu lực</p>
         </div>
 
         <div class="px-5 py-4 border-t border-gray-200 grid grid-cols-2 gap-3 shrink-0">
@@ -345,7 +345,7 @@ if (isset($wpdb)) {
         qrServerNowTs = Number(state && state.qr_server_now_ts) > 0 ? Number(state.qr_server_now_ts) : nowClient;
         qrExpiresAtTs = Number(state && state.qr_expires_at_ts) > 0
             ? Number(state.qr_expires_at_ts)
-            : qrServerNowTs + Number(config().qrCountdownSeconds || 300);
+            : qrServerNowTs + Number(config().qrCountdownSeconds || 3600);
         qrClientBaseTs = nowClient;
 
         el('tgs-extra-payment-qr-image').style.visibility = '';

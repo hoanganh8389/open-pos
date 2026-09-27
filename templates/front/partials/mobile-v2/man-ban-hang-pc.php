@@ -115,6 +115,9 @@ $tgs_touch_theme  = false;
                         <button type="button" class="m-tab" :class="activeTabId === tab.id ? 'is-on' : ''"
                             x-on:click="mobileSwitchTab(tab.id)">
                             <span x-text="mobileTabLabel(tab, index)"></span>
+                <span class="pos-qr-tab-badge" x-show="qrTabBadge(tab)" x-cloak
+                    :class="qrTabPending(tab) && qrTabPending(tab).status === 'paid' ? 'is-paid' : ''"
+                    x-text="qrTabBadge(tab)"></span>
                             <span x-show="orderTabs.length > 1" class="m-tab__x"
                                 x-on:click.stop="requestCloseTab(tab.id)">&times;</span>
                         </button>

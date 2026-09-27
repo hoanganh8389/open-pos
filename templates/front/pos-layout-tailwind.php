@@ -257,7 +257,8 @@ if (
         /* Hình thức TT đã đồng bộ + tick Hiện POS (cho modal Đa HTTT). */
         htsoftPaymentMethods: <?php echo wp_json_encode($tgs_htsoft_pms); ?>,
         /* Mã QR động sống 5 phút; có đồng hồ đếm ngược trên modal QR. */
-        qrCountdownSeconds: 300,
+        // Thời hạn mã QR động — cùng số với TGS_POS_Ajax_Order::qr_ttl_seconds() (60 phút)
+        qrCountdownSeconds: <?php echo (int) (class_exists('TGS_POS_Ajax_Order') && method_exists('TGS_POS_Ajax_Order', 'qr_ttl_seconds') ? TGS_POS_Ajax_Order::qr_ttl_seconds() : 3600); ?>,
         /*
          * ─── NGUYÊN LIỆU DỰNG NỘI DUNG CHUYỂN KHOẢN Ở CLIENT ────────────
          *
@@ -408,6 +409,9 @@ if (
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-payment.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-order.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
+    </script>
+    <?php // QR chuyển khoản gắn theo tab hoá đơn — bọc hàm của pos-payment.js / pos-order.js, nạp NGAY SAU chúng ?>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-qr-tab.js'); ?>?ver=<?php echo esc_attr($pos_js_ver . '.' . @filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-qr-tab.js')); ?>">
     </script>
     <?php
     /*
@@ -6117,6 +6121,9 @@ if (
                                 <button type="button" class="pos-compact-tab"
                                     :class="activeTabId === tab.id ? 'is-active' : ''" x-on:click="switchTab(tab.id)">
                                     <span x-text="getTabDisplayLabel(tab, index)"></span>
+                                    <span class="pos-qr-tab-badge" x-show="qrTabBadge(tab)" x-cloak
+                                        :class="qrTabPending(tab) && qrTabPending(tab).status === 'paid' ? 'is-paid' : ''"
+                                        x-text="qrTabBadge(tab)"></span>
                                     <!-- <span class="pos-compact-tab__count" x-text="tab.cart.length"></span> -->
                                     <span x-show="orderTabs.length > 1" class="pos-compact-tab__close"
                                         x-on:click.stop="requestCloseTab(tab.id)">×</span>
@@ -6124,6 +6131,15 @@ if (
                             </template>
                             <button type="button" class="pos-compact-tab pos-compact-tab--add"
                                 x-on:click="addNewTab()">+</button>
+                        </div>
+                        <?php // Hoá đơn đang giữ QR chuyển khoản (pos-qr-tab.js) ?>
+                        <div class="pos-qr-tab-bar" x-show="qrTabPending() && !showQRModal" x-cloak
+                            :class="qrTabPending() && qrTabPending().status === 'paid' ? 'is-paid' : ''">
+                            <span x-text="qrTabPending() && qrTabPending().status === 'paid'
+                                ? '✓ Khách đã chuyển khoản ' + formatPrice(qrTabPending().amount) + ' — bấm Hoàn tất để in bill.'
+                                : (qrTabIsExpired(qrTabPending()) ? '⌛ Mã QR của hoá đơn này đã hết hạn — mở lại để tạo mã mới.' : '⏳ Hoá đơn này đang chờ khách chuyển khoản ' + formatPrice(qrTabPending() ? qrTabPending().amount : 0) + ' — máy vẫn tự dò tiền về.')"></span>
+                            <button type="button" x-on:click="qrTabPending() && qrTabPending().status === 'paid' ? qrTabComplete() : qrTabOpen()"
+                                x-text="qrTabPending() && qrTabPending().status === 'paid' ? 'Hoàn tất' : 'Mở mã QR'"></button>
                         </div>
                         <div class="pos-compact-tabs__actions">
                             <button type="button" class="pos-compact-focus-btn" :class="isCartFocusMode ? 'is-on' : ''"
@@ -8059,6 +8075,29 @@ if (
 
     <!-- QR Code Modal (Bank Transfer) -->
     <!-- QR Payment Modal (Enhanced) -->
+    <style>
+    /* QR chuyển khoản gắn theo tab (pos-qr-tab.js) */
+    .pos-qr-tab-badge {
+        display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 7px;
+        border-radius: 99px; background: #FEF3C7; color: #92400E; font-size: 11px; font-weight: 800;
+        white-space: nowrap; animation: pos-qr-pulse 1.6s ease-in-out infinite;
+    }
+    .pos-qr-tab-badge.is-paid { background: #DCFCE7; color: #166534; animation: none; }
+    @keyframes pos-qr-pulse { 50% { opacity: .55; } }
+    .pos-qr-tab-bar {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0;
+        padding: 8px 12px; border-radius: 10px; border: 1px solid #FCD34D; background: #FFFBEB;
+        color: #92400E; font-size: 13px; font-weight: 600;
+    }
+    /* Máy tính: nằm GIỮA hàng tab (danh sách tab ↔ nút bên phải), co giãn theo chỗ trống */
+    .pos-compact-tabs > .pos-qr-tab-bar { flex: 1 1 auto; min-width: 0; margin: 0 0 6px; padding: 5px 10px; }
+    .pos-qr-tab-bar span { flex: 1 1 200px; min-width: 0; }
+    .pos-qr-tab-bar button {
+        padding: 6px 14px; border: 0; border-radius: 8px; background: #F59E0B; color: #fff; font-weight: 800;
+    }
+    .pos-qr-tab-bar.is-paid { border-color: #86EFAC; background: #F0FDF4; color: #166534; }
+    .pos-qr-tab-bar.is-paid button { background: #16A34A; }
+    </style>
     <div x-show="showQRModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50"></div>
         <!-- max-h + flex col: modal cao hơn màn hình thì phần giữa tự cuộn,
@@ -8203,8 +8242,12 @@ if (
                  min-w-0 để nút co lại được trên máy màn nhỏ thay vì tràn hàng. -->
             <div class="shrink-0 bg-gray-50 border-t">
                 <div class="p-4 flex gap-3">
-                    <button x-on:click="closeQRModal()"
+                    <button x-on:click="qrTabCancel()"
                         class="flex-1 min-w-0 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
+                    <?php // Giữ QR ở hoá đơn này, đi bán tab khác / sang trang khác (pos-qr-tab.js) ?>
+                    <button x-show="qrTabCanMinimize()" x-on:click="qrTabMinimize()"
+                        class="flex-1 min-w-0 py-3 border border-amber-300 rounded-xl text-sm font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100"
+                        title="Giữ mã QR ở hoá đơn này — máy vẫn tự dò tiền về, bạn bán tiếp hoặc làm việc khác (Esc)">Làm việc khác</button>
                     <button x-show="!qrIsExpired" x-on:click="printCurrentQrCode()"
                         class="flex-1 min-w-0 py-3 border border-cyan-300 rounded-xl text-sm font-medium text-cyan-700 bg-white hover:bg-cyan-50">In
                         mã QR</button>

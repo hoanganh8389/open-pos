@@ -14,8 +14,10 @@
             this.opts = Object.assign({
                 payment_id:      0,
                 qr_expires_at_ts: 0,
-                interval_ms:     3000,
-                max_ticks:       100,  // safety net — tương đương ~5 phút @ 3s/lần
+                interval_ms:     3000,   // 5 phút đầu: khách thường chuyển ngay
+                slow_after_ms:   300000, // sau 5 phút: giãn ra
+                slow_interval_ms: 15000, // 15s/lần cho tới hết hạn QR (60 phút) — đỡ gọi API ngân hàng
+                max_ticks:       400,    // safety net: 100 lượt nhanh + ~220 lượt chậm (60 phút)
                 onSuccess:       function () {},
                 onAmountMismatch: function () {},
                 onTimeout:       function () {},
@@ -34,14 +36,25 @@
                 console.warn('[VTBPoller] missing payment_id');
                 return;
             }
+            this.startedAt = Date.now();
             this.tick();
-            this.timer = setInterval(() => this.tick(), this.opts.interval_ms);
+            this.schedule();
+        }
+
+        /** Hẹn lượt kế: 3s trong 5 phút đầu, sau đó 15s (QR sống 60 phút). */
+        schedule() {
+            if (this.stopped) return;
+            const fast = (Date.now() - this.startedAt) < this.opts.slow_after_ms;
+            this.timer = setTimeout(() => {
+                this.tick();
+                this.schedule();
+            }, fast ? this.opts.interval_ms : this.opts.slow_interval_ms);
         }
 
         stop(reason) {
             if (this.stopped) return;
             this.stopped = true;
-            if (this.timer) clearInterval(this.timer);
+            if (this.timer) clearTimeout(this.timer);
             this.timer = null;
             this.reason = reason || 'manual';
         }

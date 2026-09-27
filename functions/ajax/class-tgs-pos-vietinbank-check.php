@@ -179,7 +179,19 @@ final class TGS_POS_VietinBank_Check
 
             $desc = self::transaction_description($txn);
             $matched_payment_code = '';
-            if ($desc !== '') {
+
+            /*
+             * QR định dạng POS mới "<3 ký tự> TT QR <mã phiếu> TGS<SHOP>": khớp
+             * CẢ mã riêng LẪN mã phiếu. Chỉ trùng mã phiếu (tab khác cùng số)
+             * KHÔNG được tính — đó là đơn của khách khác.
+             */
+            $is_pos_memo = is_callable(['TTCK_API', 'parse_pos_memo'])
+                && TTCK_API::parse_pos_memo((string) ($payment['content'] ?? '')) !== null;
+            if ($is_pos_memo) {
+                if ($desc !== '' && TTCK_API::pos_memo_matches((string) $payment['content'], $desc)) {
+                    $matched_payment_code = (string) $payment['content'];
+                }
+            } elseif ($desc !== '') {
                 foreach ($payment_codes as $candidate) {
                     if (self::description_has_token($desc, $candidate)) {
                         $matched_payment_code = $candidate;

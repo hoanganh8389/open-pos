@@ -550,7 +550,7 @@ window.posPaymentMethods = {
   },
 
   async confirmBankTransfer() {
-    // Mã QR đã hết hạn 5 phút: chặn ngay, buộc bấm "Tạo mã mới".
+    // Mã QR đã hết hạn: chặn ngay, buộc bấm "Tạo mã mới".
     if (this.qrIsExpired) {
       this.showToast("warning", 'Mã QR đã hết hạn. Bấm "Tạo mã mới" để khách quét lại.');
       return;
@@ -677,7 +677,7 @@ window.posPaymentMethods = {
     } catch (e) {}
   },
 
-  /* ─── Polling VietinBank API trong 5 phút QR (class VTBPoller toàn cục) ───
+  /* ─── Polling VietinBank API trong thời hạn QR (class VTBPoller toàn cục) ───
    *
    * Đây là vòng polling duy nhất: gọi thẳng VietinBank API, đối chiếu theo
    * bill code của payment rồi đồng bộ phiếu POS khi tiền đã về.
@@ -726,7 +726,7 @@ window.posPaymentMethods = {
       onTimeout: () => {
         console.log('[TGS-VTB] onTimeout | payment_id=' + opts.payment_id);
         self.onQrExpired();
-        self.showVtbToast('info', 'Hết 5 phút chờ. Bấm "Tạo mã mới" để nhận thanh toán tiếp.');
+        self.showVtbToast('info', 'Mã QR đã hết hạn. Bấm "Tạo mã mới" để nhận thanh toán tiếp.');
       },
       onError: (status) => {
         console.warn('[TGS-VTB] onError HTTP', status);
@@ -758,14 +758,14 @@ window.posPaymentMethods = {
     }
   },
 
-  /* ─── Đếm ngược hạn dùng mã QR động (5 phút) ──────────────────────────────
+  /* ─── Đếm ngược hạn dùng mã QR động (qrCountdownSeconds, 60 phút) ──────────────────────────────
    *
    * Mọi màn QR động (bán hàng, đa hình thức thanh toán, xem trước) dùng chung
    * đồng hồ này. Hết giờ: ẩn ảnh QR, khoá nút "Đã thanh toán", hiện "Tạo mã
    * mới". Server cũng từ chối đối soát/commit mã đã hết hạn nên quét lại vô ích.
    */
   qrCountdownSeconds() {
-    return Number(window.posTailwindConfig?.qrCountdownSeconds || 300);
+    return Number(window.posTailwindConfig?.qrCountdownSeconds || 3600);
   },
 
   qrEstimatedServerNow() {
@@ -933,9 +933,9 @@ window.posPaymentMethods = {
       this.startVtbPolling({
         payment_id:       this.qrOrderId,
         qr_expires_at_ts: Number(data.data?.qr_expires_at_ts || 0)
-                           || (Math.floor(Date.now() / 1000) + 300),
+                           || (Math.floor(Date.now() / 1000) + this.qrCountdownSeconds()),
       });
-      this.showToast("success", "Đã tạo mã QR mới, còn hiệu lực 5 phút.");
+      this.showToast("success", "Đã tạo mã QR mới, còn hiệu lực " + Math.round(this.qrCountdownSeconds() / 60) + " phút.");
     } catch (error) {
       console.error("Regenerate QR error:", error);
       this.showToast("error", "Không tạo được mã QR mới.");
@@ -2886,6 +2886,6 @@ window.posPaymentMethods = {
     this.isRegeneratingQr = false;
     this.qrExpiresAtTs = 0;
     this.qrServerNowTs = 0;
-    this.qrCountdownLabel = "5:00";
+    this.qrCountdownLabel = Math.floor(this.qrCountdownSeconds() / 60) + ":00";
   },
 };

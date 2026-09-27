@@ -907,6 +907,10 @@ function initPosApp() {
       if (typeof this.startStockPolling === "function") {
         this.startStockPolling();
       }
+      // QR chuyển khoản gắn theo tab: dò tiếp các tab đang chờ sau khi tải lại trang
+      if (typeof this.qrTabInit === "function") {
+        this.qrTabInit();
+      }
       if (typeof this.initCompactExcelColumns === "function") {
         this.initCompactExcelColumns();
       }
@@ -1058,6 +1062,10 @@ function initPosApp() {
       if (typeof this.queueCartStateSave === "function") {
         this.queueCartStateSave();
       }
+      // Tab này đã nhận chuyển khoản ở nền → hoàn tất in bill ngay (pos-qr-tab.js)
+      if (typeof this.qrTabOnSwitch === "function") {
+        this.qrTabOnSwitch(tab);
+      }
     },
 
     requestCloseTab(tabId) {
@@ -1066,6 +1074,12 @@ function initPosApp() {
     },
 
     confirmCloseTab() {
+      // Tab đang chờ khách chuyển khoản QR thì không đóng (pos-qr-tab.js)
+      if (typeof this.qrTabBlockClose === "function" && this.qrTabBlockClose(this.tabToClose)) {
+        this.showCloseTabModal = false;
+        this.tabToClose = null;
+        return;
+      }
       const currentTab = this.orderTabs.find(
         (tab) => tab.id === this.activeTabId,
       );
