@@ -1610,7 +1610,8 @@ body.pos-ui-v2 [role="dialog"] {
   --pos-stock-col-sku: 108px;
   --pos-stock-col-name: 180px;
   --pos-stock-col-alias: 150px;
-  --pos-stock-col-qty: 88px;
+  --pos-stock-col-qty: 110px;
+  --pos-stock-col-sale_qty: 190px;
   --pos-stock-col-price: 104px;
   --pos-stock-col-amount: 118px;
   --pos-stock-col-in_transit: 96px;

@@ -64,11 +64,23 @@ final class TGS_POS_Stock_Report_Service
         $limits = self::min_max($skus, $blog_id);
         $transit = self::in_transit($blog_id);
 
-        // NGUỒN TỒN theo cấu hình module 'inventory_by_item' (Nguồn dữ liệu module): shop BẬT ĐẨY ->
-        // lấy TỒN HTsoft (gốc), lỗi/tắt đẩy/chế độ local -> giữ tồn local. NULL = giữ local.
+        /*
+         * NGUỒN TỒN theo công tắc 'inventory_by_item' (Quản trị → Nguồn dữ liệu module →
+         * "Tồn kho hiện tại") — CÙNG công tắc với ô tìm hàng / kiểm tồn của POS, để mọi
+         * màn ra một con số. Đang để BTsoft (mặc định) → NULL → giữ tồn local_ledger.
+         * Cột "Số lượng (ĐVT nhỏ nhất)", "SL theo ĐVT bán", "Thành tiền", "SL cần nhập"
+         * đều tính từ cùng con số này.
+         */
         $ht_qty = class_exists('TGS_POS_HTsoft_Invoice_Push')
             ? TGS_POS_HTsoft_Invoice_Push::stock_via_registry($skus)
             : null;
+
+        // ĐVT BÁN của từng mã — CÙNG nguồn với cột Tồn ở ô tìm sản phẩm màn bán
+        // hàng (TGS_POS_Realtime_Inventory_Ajax::get_price_unit_map): ĐVT bán
+        // chính + tỉ lệ quy đổi theo bảng giá của shop.
+        $pricing = class_exists('TGS_POS_Price_List')
+            ? TGS_POS_Price_List::pricing_for_skus($skus, $blog_id)
+            : [];
 
         $out = [];
 
@@ -94,6 +106,14 @@ final class TGS_POS_Stock_Report_Service
                 'min' => $min,
                 'need' => $max === null ? null : $max - $qty,
                 'unit' => (string) ($product['unit'] ?? ''),
+                'sale_unit' => (string) ($pricing[$sku]['sale_unit'] ?? ''),
+                'sale_unit_ratio' => (float) ($pricing[$sku]['sale_unit_ratio'] ?? 0),
+                'sale_qty_text' => self::sale_unit_qty_text(
+                    $qty,
+                    (float) ($pricing[$sku]['sale_unit_ratio'] ?? 0),
+                    (string) ($pricing[$sku]['sale_unit'] ?? ''),
+                    (string) ($product['unit'] ?? '')
+                ),
                 'strategic_groups' => $group_label !== '' ? [$group_label] : [],
                 'strategic_group_path' => (string) ($group['path'] ?? ''),
                 'strategic_sort_order' => (int) ($group['sort_order'] ?? PHP_INT_MAX),
@@ -159,6 +179,52 @@ final class TGS_POS_Stock_Report_Service
             $out[(string) $r['sku']] = (float) $r['qty'];
         }
         return $out;
+    }
+
+    /**
+     * TỒN THEO ĐVT BÁN — cùng cách tính với cột Tồn ở ô tìm sản phẩm màn bán
+     * hàng (formatSearchStock() trong assets/js/pos-ui.js), chỉ ghi đủ chữ hơn
+     * cho các chị đi kiểm kho đọc thẳng:
+     *
+     *   tồn 100 hộp, ĐVT bán Lốc_6 (tỉ lệ 6)  →  "16 Lốc_6 (+4 Hộp lẻ)"
+     *   tồn 96 hộp                             →  "16 Lốc_6"
+     *   mã không có ĐVT lớn (tỉ lệ ≤ 1)        →  "75 Lon"
+     *   tồn ≤ 0                                →  "0" / "-3 Hộp" (không chia lốc — "-1 (+1 hộp)" vô nghĩa)
+     *
+     * $qty luôn theo ĐVT NHỎ NHẤT (cột "Số lượng").
+     */
+    public static function sale_unit_qty_text($qty, $ratio, $sale_unit, $base_unit)
+    {
+        $qty = (float) $qty;
+        $ratio = (float) $ratio;
+        $sale_unit = trim((string) $sale_unit);
+        $base_unit = trim((string) $base_unit);
+        $fmt = static function ($n) {
+            $n = round((float) $n, 2);
+            return floor($n) == $n
+                ? number_format($n, 0, ',', '.')
+                : rtrim(rtrim(number_format($n, 2, ',', '.'), '0'), ',');
+        };
+
+        if ($qty <= 0) {
+            if ($qty < 0 && $ratio > 1 && $base_unit !== '') {
+                return $fmt($qty) . ' ' . $base_unit;
+            }
+            return $fmt($qty);
+        }
+
+        if ($ratio <= 1) {
+            $unit = $sale_unit !== '' ? $sale_unit : $base_unit;
+            return $fmt($qty) . ($unit !== '' ? ' ' . $unit : '');
+        }
+
+        $big = floor($qty / $ratio + 1e-9);
+        $rem = round($qty - $big * $ratio, 2);
+        $text = $fmt($big) . ($sale_unit !== '' ? ' ' . $sale_unit : '');
+        if ($rem > 0) {
+            $text .= ' (+' . $fmt($rem) . ($base_unit !== '' ? ' ' . $base_unit : '') . ' lẻ)';
+        }
+        return $text;
     }
 
     private static function strategic_groups(array $skus)

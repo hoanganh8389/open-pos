@@ -41,13 +41,14 @@ tgs_pos_layout_header('Tồn kho', 'stock_report');
 
     <section class="pos-stock-table-card mt-2 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
         <div class="pos-stock-table-wrap overflow-auto">
-            <table id="pos-stock-table" class="w-full text-sm" data-grid-schema="stock-compact-1">
+            <table id="pos-stock-table" class="w-full text-sm" data-grid-schema="stock-compact-2">
                 <colgroup>
                     <col data-stock-key="stt" style="width: var(--pos-stock-col-stt);">
                     <col data-stock-key="sku" style="width: var(--pos-stock-col-sku);">
                     <col data-stock-key="name" style="width: var(--pos-stock-col-name);">
                     <col data-stock-key="alias" style="width: var(--pos-stock-col-alias);">
                     <col data-stock-key="qty" style="width: var(--pos-stock-col-qty);">
+                    <col data-stock-key="sale_qty" style="width: var(--pos-stock-col-sale_qty);">
                     <col data-stock-key="price" style="width: var(--pos-stock-col-price);">
                     <col data-stock-key="amount" style="width: var(--pos-stock-col-amount);">
                     <col data-stock-key="in_transit" style="width: var(--pos-stock-col-in_transit);">
@@ -61,7 +62,8 @@ tgs_pos_layout_header('Tồn kho', 'stock_report');
                         <th class="px-2 py-1">Mã hàng</th>
                         <th class="px-2 py-1" data-grid-grow="1">Tên hàng</th>
                         <th class="px-2 py-1">Alias</th>
-                        <th class="px-2 py-1 text-right" data-type="number">Số lượng</th>
+                        <th class="px-2 py-1 text-right" data-type="number" title="Tồn tính theo đơn vị NHỎ NHẤT (hộp, lon, gói…) — cùng đơn vị với cột ĐVT CB">Số lượng (ĐVT nhỏ nhất)</th>
+                        <th class="px-2 py-1" title="Tồn quy ra đơn vị BÁN chính (như cột Tồn khi tìm sản phẩm ở màn bán hàng) — phần không đủ 1 đơn vị bán ghi là lẻ theo đơn vị nhỏ nhất">SL theo ĐVT bán</th>
                         <th class="px-2 py-1 text-right" data-type="money">ĐG CB</th>
                         <th class="px-2 py-1 text-right" data-type="money">Thành tiền</th>
                         <th class="px-2 py-1 text-right" data-type="number">SL đi đường</th>
@@ -71,7 +73,7 @@ tgs_pos_layout_header('Tồn kho', 'stock_report');
                     </tr>
                 </thead>
                 <tbody id="pos-stock-body">
-                    <tr><td colspan="11" class="px-3 py-10 text-center text-slate-500">Đang tải dữ liệu...</td></tr>
+                    <tr><td colspan="12" class="px-3 py-10 text-center text-slate-500">Đang tải dữ liệu...</td></tr>
                 </tbody>
                 <tfoot id="pos-stock-foot" class="hidden border-t border-slate-300 bg-slate-50 font-semibold text-slate-800"></tfoot>
             </table>

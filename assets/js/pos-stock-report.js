@@ -112,7 +112,7 @@
     function render(rows) {
         count.textContent = rows.length.toLocaleString('vi-VN') + ' m\u1eb7t h\u00e0ng';
         if (!rows.length) {
-            body.innerHTML = '<tr><td colspan="11" class="px-3 py-10 text-center text-slate-500">Kh\u00f4ng c\u00f3 d\u1eef li\u1ec7u t\u1ed3n kho.</td></tr>';
+            body.innerHTML = '<tr><td colspan="12" class="px-3 py-10 text-center text-slate-500">Kh\u00f4ng c\u00f3 d\u1eef li\u1ec7u t\u1ed3n kho.</td></tr>';
             foot.classList.add('hidden');
             return;
         }
@@ -132,6 +132,7 @@
                 cell('name', row.name) +
                 cell('alias', row.alias, 'text-slate-500') +
                 numberCell('qty', row.qty, 'font-semibold') +
+                cell('sale_qty', row.sale_qty_text || '', 'font-semibold text-indigo-700') +
                 moneyCell('price', row.price) +
                 moneyCell('amount', row.amount) +
                 numberCell('in_transit', row.in_transit) +
@@ -143,7 +144,7 @@
 
         foot.innerHTML = '<tr>' +
             '<td colspan="4" class="px-2 py-1" title="T\u1ed5ng c\u1ed9ng">T\u1ed5ng c\u1ed9ng</td>' +
-            '<td class="px-2 py-1 text-right" title="' + number(totals.qty) + '">' + number(totals.qty) + '</td><td></td>' +
+            '<td class="px-2 py-1 text-right" title="' + number(totals.qty) + '">' + number(totals.qty) + '</td><td></td><td></td>' +
             '<td class="px-2 py-1 text-right" title="' + money(totals.amount) + '">' + money(totals.amount) + '</td>' +
             '<td class="px-2 py-1 text-right" title="' + number(totals.transit) + '">' + number(totals.transit) + '</td>' +
             '<td class="px-2 py-1 text-right" title="' + number(totals.max) + '">' + number(totals.max) + '</td>' +
@@ -263,7 +264,7 @@
     }
 
     function load() {
-        body.innerHTML = '<tr><td colspan="11" class="px-3 py-10 text-center text-slate-500">\u0110ang t\u1ea3i d\u1eef li\u1ec7u...</td></tr>';
+        body.innerHTML = '<tr><td colspan="12" class="px-3 py-10 text-center text-slate-500">\u0110ang t\u1ea3i d\u1eef li\u1ec7u...</td></tr>';
         var data = new FormData();
         data.append('action', 'tgs_pos_stock_report');
         data.append('nonce', config.nonce || '');
@@ -278,7 +279,7 @@
                 applyFilters();
             })
             .catch(function (error) {
-                body.innerHTML = '<tr><td colspan="11" class="px-3 py-10 text-center text-rose-600">' + esc(error.message) + '</td></tr>';
+                body.innerHTML = '<tr><td colspan="12" class="px-3 py-10 text-center text-rose-600">' + esc(error.message) + '</td></tr>';
                 count.textContent = 'L\u1ed7i t\u1ea3i d\u1eef li\u1ec7u';
                 foot.classList.add('hidden');
             });
