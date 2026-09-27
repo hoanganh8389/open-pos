@@ -113,6 +113,17 @@ class TGS_POS_PC_UX_Choice
     /** Lần dựng trang này có phải hỏi không. */
     public static function should_ask()
     {
+        /*
+         * TẮT HỘP HỎI (28/09/2026): tạm thời 100% shop dùng giao diện NHIỀU
+         * THÔNG TIN (mặc định khi chưa chọn — tgs_pos_touch_on_pc = 0), giao
+         * diện đơn giản kiểu KiotViet chưa dùng tới. Hỏi thì nhân viên dễ bấm
+         * nhầm sang "Đơn giản" cho cả shop.
+         * Bật lại: add_filter('tgs_pos_pc_ux_choice_ask', '__return_true');
+         */
+        if (!apply_filters('tgs_pos_pc_ux_choice_ask', false)) {
+            return false;
+        }
+
         if (self::answered()) {
             return false;
         }
