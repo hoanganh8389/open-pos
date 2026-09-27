@@ -380,6 +380,13 @@ if (
     <script defer
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-smart-grid.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <script>
+        window.tgsHtsoftPolicyCompositeEnabled = <?php
+            echo ((bool) get_site_option('tgs_htsoft_policy_feature_enabled', false)
+                && (bool) get_site_option('tgs_htsoft_policy_composite_enabled', false)
+                && !(defined('TGS_HTSOFT_POLICY_FORCE_OFF') && TGS_HTSOFT_POLICY_FORCE_OFF)) ? 'true' : 'false';
+        ?>;
+    </script>
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-promotion.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>

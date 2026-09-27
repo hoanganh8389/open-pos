@@ -605,9 +605,10 @@ window.posPromotionMethods = {
   },
 
   buildPromotionSelectionRows(promotions = null) {
-    const sourcePromotions = Array.isArray(promotions)
+    const rawPromotions = Array.isArray(promotions)
       ? promotions
       : this.availablePromotions;
+    const sourcePromotions = this._expandCompositePromotions(rawPromotions);
     const rows = [];
 
     const pushRow = (row) => {
@@ -680,6 +681,7 @@ window.posPromotionMethods = {
       }
 
       const promoCode = String(promo.code || promo.selling_policy_code || "");
+      const componentGroup = promo.componentKey ? `_${promo.componentKey}` : "";
       const buildDisplayName = (name) => {
         const cleanName = String(name || "").trim();
         return promoCode ? `${cleanName} (${promoCode})` : cleanName;
@@ -703,7 +705,7 @@ window.posPromotionMethods = {
             giftPoolMax: Number(result.gift_pool_max || 0) || 0,
             giftEntitlement: Number(result.gift_entitlement || 0) || 0,
             scopeSkus: allocations.map((item) => String(item?.sku || "")).filter(Boolean),
-            groupId: String(promo.id),
+            groupId: `${promo.id}${componentGroup}`,
             rowType: "lowest_gift_bundle",
             productId: first.product_id,
             // Type 15 được nhận diện riêng trong modal: tên hàng là tên món
@@ -780,7 +782,7 @@ window.posPromotionMethods = {
 
         if (result.free_items > 0 && result.free_product_id) {
           pushGiftRow(
-            String(promo.id),
+            `${promo.id}${componentGroup}`,
             0,
             result.free_product_id,
             result.free_product_sku || result.gift_product_sku || result.gift_sku || "",
@@ -797,7 +799,7 @@ window.posPromotionMethods = {
           const times = parseInt(result.times, 10) || 1;
           result.gift_options.forEach((opt, optionIndex) => {
             pushGiftRow(
-              String(promo.id),
+              `${promo.id}${componentGroup}`,
               0,
               opt.product_id || 0,
               opt.sku || opt.product_sku || "",
@@ -815,7 +817,7 @@ window.posPromotionMethods = {
 
         if (Array.isArray(result.extra_gifts)) {
           result.extra_gifts.forEach((extraGift, extraIndex) => {
-            const groupId = `${promo.id}_eg${extraIndex}`;
+            const groupId = `${promo.id}${componentGroup}_eg${extraIndex}`;
             if (extraGift.free_items > 0 && extraGift.free_product_id) {
               pushGiftRow(
                 groupId,
@@ -898,7 +900,7 @@ window.posPromotionMethods = {
             promoName: promo.name,
             allowStack: this.promotionAllowsStacking(promo),
             scopeSkus: this._getPromotionSelectionScopeSkus(promo, result, sku),
-            groupId: `${promo.id}_discount_${index}`,
+            groupId: `${promo.id}${componentGroup}_discount_${index}`,
             groupIndex: index,
             rowType: "discount",
             productId: resolvedProductId,
@@ -1874,6 +1876,31 @@ window.posPromotionMethods = {
     return JSON.parse(JSON.stringify(promo || {}));
   },
 
+  /**
+   * A composite is still one selectable policy. This projection only lets the
+   * existing row/gift renderers consume every internal engine result; all rows
+   * retain the same policy id/code/name, so stacking and selection stay at the
+   * policy boundary.
+   */
+  _expandCompositePromotions(promotions = []) {
+    if (window.tgsHtsoftPolicyCompositeEnabled !== true) {
+      return Array.isArray(promotions) ? promotions : [];
+    }
+    return (Array.isArray(promotions) ? promotions : []).flatMap((promo) => {
+      const components = promo?.type === "composite" && Array.isArray(promo?.calculated_result?.components)
+        ? promo.calculated_result.components
+        : [];
+      if (!components.length) return [promo];
+      return components.map((component, componentIndex) => ({
+        ...promo,
+        type: component?.type || "discount",
+        calculated_result: component?.calculated_result || {},
+        componentKey: String(component?.key || `component_${componentIndex}`),
+        parentType: "composite",
+      }));
+    });
+  },
+
   _buildAppliedPromotionsFromSelections() {
     this.giftOptionQtys = {};
     const couponPromotions = (this.appliedPromotions || []).filter(
@@ -2279,7 +2306,7 @@ window.posPromotionMethods = {
       }
     };
 
-    for (const promo of this.appliedPromotions) {
+    for (const promo of this._expandCompositePromotions(this.appliedPromotions)) {
       const result = promo.calculated_result;
       if (!result) continue;
 
@@ -2518,7 +2545,7 @@ window.posPromotionMethods = {
 
   getTotalLoyaltyPoints() {
     let totalPoints = 0;
-    for (const promo of this.appliedPromotions) {
+    for (const promo of this._expandCompositePromotions(this.appliedPromotions)) {
       if (promo.type === "loyalty_points") {
         const result = promo.calculated_result;
         if (result?.points_earned) {
@@ -2531,7 +2558,7 @@ window.posPromotionMethods = {
 
   getLoyaltyPointsDetails() {
     const details = [];
-    for (const promo of this.appliedPromotions) {
+    for (const promo of this._expandCompositePromotions(this.appliedPromotions)) {
       if (promo.type === "loyalty_points") {
         const result = promo.calculated_result;
         if (result?.points_earned) {
@@ -2697,7 +2724,7 @@ window.posPromotionMethods = {
       });
     };
 
-    for (const promo of this.appliedPromotions) {
+    for (const promo of this._expandCompositePromotions(this.appliedPromotions)) {
       if (!promo || typeof promo !== "object") {
         continue;
       }
@@ -2715,9 +2742,9 @@ window.posPromotionMethods = {
         result.pending_gift_choice &&
         Array.isArray(result.gift_options)
       ) {
-        pushChoiceGroup(promo, result, promo.id, 0, false);
+        pushChoiceGroup(promo, result, `${promo.id}${promo.componentKey ? `_${promo.componentKey}` : ""}`, 0, false);
       } else if (promo.type === "buy_x_get_y" && result.free_items > 0) {
-        pushFixedGroup(promo, result, promo.id, 0, false);
+        pushFixedGroup(promo, result, `${promo.id}${promo.componentKey ? `_${promo.componentKey}` : ""}`, 0, false);
       } else if (
         (promo.type === "buy_product_get_product" && result.gift_product_id) ||
         (promo.type === "gift_by_amount" && result.gift_id) ||
@@ -2732,7 +2759,7 @@ window.posPromotionMethods = {
 
       if (promo.type === "buy_x_get_y" && Array.isArray(result.extra_gifts)) {
         result.extra_gifts.forEach((extraGift, extraIndex) => {
-          const extraGroupId = `${promo.id}_eg${extraIndex}`;
+          const extraGroupId = `${promo.id}${promo.componentKey ? `_${promo.componentKey}` : ""}_eg${extraIndex}`;
           if (
             extraGift?.pending_gift_choice &&
             Array.isArray(extraGift.gift_options)
@@ -4677,7 +4704,7 @@ window.posPromotionMethods = {
       });
     };
 
-    for (const promo of this.appliedPromotions) {
+    for (const promo of this._expandCompositePromotions(this.appliedPromotions)) {
       const result = promo.calculated_result;
       if (!result) continue;
 
