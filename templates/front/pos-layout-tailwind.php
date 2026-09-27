@@ -475,6 +475,10 @@ if (
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-mobile-flow.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <?php // Màn "Kiểm hàng" — gắn thêm hàm vào posMobileFlowMethods, phải nạp SAU pos-mobile-flow.js, TRƯỚC pos-tailwind.js ?>
+    <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-mobile-stock-check.js'); ?>?ver=<?php echo esc_attr($pos_js_ver . '.' . @filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-mobile-stock-check.js')); ?>">
+    </script>
     <?php endif; ?>
     <!-- POS App Script (main - must load after modules) -->
     <script
@@ -11053,6 +11057,22 @@ if (
             // Close modal
             const modal = bootstrap.Modal.getInstance(document.getElementById('barcodeCaptureModal'));
             if (modal) modal.hide();
+
+            /*
+             * MÀN "KIỂM HÀNG" (điện thoại) mượn máy quét này để XEM TỒN một mã —
+             * KHÔNG được rơi vào luồng bán (không gõ vào ô tìm hàng, không thêm
+             * giỏ). Cờ mscScanMode do pos-mobile-stock-check.js bật lúc mở máy quét.
+             */
+            try {
+                const appRoot = document.querySelector('[x-data="initPosApp()"]');
+                const appData = appRoot && typeof Alpine !== 'undefined'
+                    ? (typeof Alpine.$data === 'function' ? Alpine.$data(appRoot) : appRoot.__x?.$data)
+                    : null;
+                if (appData && appData.mscScanMode && typeof appData.mscOnScan === 'function') {
+                    setTimeout(() => appData.mscOnScan(decodedText), 150);
+                    return;
+                }
+            } catch (e) {}
 
             // Gửi mã vào đúng ô đang HIỂN THỊ. Layout desktop/mobile có thể cùng
             // tồn tại trong DOM; querySelector đơn thuần dễ chọn nhầm ô đang ẩn.

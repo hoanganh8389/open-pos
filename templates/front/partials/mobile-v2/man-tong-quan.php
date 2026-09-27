@@ -97,6 +97,29 @@ $tgs_mv2_store = get_bloginfo('name');
     <div class="m-muted" style="margin-top:10px;text-align:center;color:var(--m-danger)"
         x-show="mobileStatsError" x-cloak x-text="mobileStatsError"></div>
 
+    <?php
+    /*
+     * KIỂM HÀNG — đặt TRÊN Tác vụ cho nổi: đầu ca / cuối ca nhân viên mở máy là
+     * thấy ngay. Kiểm đặc biệt = chỉ mã có phát sinh ở sổ kho hôm nay (bận không
+     * kiểm hết được); Kiểm tổng = toàn bộ mã của shop. Cùng dữ liệu với Báo cáo
+     * tồn kho máy tính. Màn: man-kiem-hang.php.
+     */
+    ?>
+    <div class="msc-home">
+        <div class="msc-home__title"><?php echo tgs_mv2_icon('box'); ?> Kiểm hàng</div>
+        <div class="msc-home__desc">Đếm tồn thực tế ở kệ — tích đã kiểm, ghi chú, quét mã xem tồn.</div>
+        <div class="msc-home__btns">
+            <button type="button" class="msc-home__btn msc-home__btn--special" x-on:click="mscOpen('special')">
+                Kiểm đặc biệt
+                <small>Mã có nhập / xuất / bán hôm nay</small>
+            </button>
+            <button type="button" class="msc-home__btn msc-home__btn--full" x-on:click="mscOpen('full')">
+                Kiểm tổng cửa hàng
+                <small>Toàn bộ mã hàng của shop</small>
+            </button>
+        </div>
+    </div>
+
     <?php // ─── Tác vụ ────────────────────────────────────────────────── ?>
     <div class="m-section-head"><h3>Tác vụ</h3></div>
 

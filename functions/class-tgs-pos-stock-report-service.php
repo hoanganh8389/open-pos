@@ -323,6 +323,82 @@ final class TGS_POS_Stock_Report_Service
         return (string) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table));
     }
 
+    /**
+     * TRA MỘT MÃ khi nhân viên quét barcode ở màn Kiểm hàng (điện thoại).
+     *
+     * Nhận: mã hàng, mã vạch chính, mã vạch đặc biệt, hoặc mã vạch LÔ. Trả về
+     * một dòng CÙNG DẠNG get_rows() — tồn theo đúng công thức + công tắc nguồn
+     * tồn 'inventory_by_item' như Báo cáo tồn, tính NGAY LÚC QUÉT (không cache).
+     *
+     * @return array|null  null = không nhận ra mã
+     */
+    public static function lookup_code($code, $blog_id = null)
+    {
+        global $wpdb;
+        $code = trim((string) $code);
+        $blog_id = $blog_id ? (int) $blog_id : (int) get_current_blog_id();
+        if ($code === '' || $blog_id <= 0) {
+            return null;
+        }
+
+        $names = $wpdb->base_prefix . 'global_product_name';
+        $sku = '';
+        if (self::table_exists($names) === $names) {
+            $sku = (string) $wpdb->get_var($wpdb->prepare(
+                "SELECT global_product_sku FROM {$names}
+                  WHERE global_product_sku = %s OR global_product_barcode_main = %s OR global_product_special_barcode = %s
+                  ORDER BY (global_product_sku = %s) DESC LIMIT 1",
+                $code, $code, $code, $code
+            ));
+            if ($sku === '') {
+                // Mã vạch LÔ. Bảng lô lưu id sản phẩm ở local_product_name_id (= id global,
+                // xem docs global-product-flow) — global_product_name_id thường để trống.
+                $lots = $wpdb->base_prefix . 'global_product_lots';
+                if (self::table_exists($lots) === $lots) {
+                    $sku = (string) $wpdb->get_var($wpdb->prepare(
+                        "SELECT n.global_product_sku FROM {$lots} l
+                           INNER JOIN {$names} n
+                                   ON n.global_product_name_id = COALESCE(NULLIF(l.global_product_name_id, 0), l.local_product_name_id)
+                          WHERE l.global_product_lot_barcode = %s LIMIT 1",
+                        $code
+                    ));
+                }
+            }
+        }
+        if ($sku === '') {
+            return null;
+        }
+
+        $local = self::local_qty_for_skus([$sku], $blog_id);
+        $qty = (float) ($local[$sku] ?? 0);
+        // Cùng công tắc nguồn tồn với Báo cáo tồn / ô tìm hàng (đang để BTsoft → NULL → giữ local)
+        $ht = class_exists('TGS_POS_HTsoft_Invoice_Push')
+            ? TGS_POS_HTsoft_Invoice_Push::stock_via_registry([$sku])
+            : null;
+        if (is_array($ht) && array_key_exists($sku, $ht)) {
+            $qty = (float) $ht[$sku];
+        }
+
+        $info = self::product_info([$sku]);
+        $product = $info[$sku] ?? [];
+        $pricing = class_exists('TGS_POS_Price_List') ? TGS_POS_Price_List::pricing_for_skus([$sku], $blog_id) : [];
+        $ratio = (float) ($pricing[$sku]['sale_unit_ratio'] ?? 0);
+        $sale_unit = (string) ($pricing[$sku]['sale_unit'] ?? '');
+        $unit = (string) ($product['unit'] ?? '');
+
+        return [
+            'sku'            => $sku,
+            'code'           => $code,
+            'name'           => (string) ($product['name'] ?? ''),
+            'alias'          => (string) ($product['alias'] ?? ''),
+            'qty'            => $qty,
+            'unit'           => $unit,
+            'sale_unit'      => $sale_unit,
+            'sale_qty_parts' => self::sale_unit_parts($qty, $ratio, $sale_unit, $unit),
+            'sale_qty_text'  => self::sale_unit_qty_text($qty, $ratio, $sale_unit, $unit),
+        ];
+    }
+
     private static function product_info(array $skus)
     {
         global $wpdb;

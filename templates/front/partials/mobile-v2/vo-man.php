@@ -210,6 +210,8 @@ $tgs_mv2_theme_class = class_exists('TGS_POS_Shop_Theme')
         'chon_khach'    => 'man-chon-khach',
         'khuyen_mai'    => 'man-khuyen-mai',
         'thanh_toan'    => 'man-thanh-toan',
+        // Kiểm hàng: Kiểm đặc biệt / Kiểm tổng cửa hàng (pos-mobile-stock-check.js)
+        'kiem_hang'     => 'man-kiem-hang',
     ];
 
     /*
@@ -265,6 +267,8 @@ $tgs_mv2_theme_class = class_exists('TGS_POS_Shop_Theme')
     // Hai modal này có markup riêng cho mobile, nhưng gọi trực tiếp state/hàm dùng chung.
     TGS_POS_Mobile_V2::screen('modal-khach-hang');
     TGS_POS_Mobile_V2::screen('modal-chia-thanh-toan');
+    // CSS màn Kiểm hàng + khối Kiểm hàng ở Tổng quan — in một lần, ngoài các x-if
+    TGS_POS_Mobile_V2::screen('man-kiem-hang-css');
     ?>
 
 </div>
