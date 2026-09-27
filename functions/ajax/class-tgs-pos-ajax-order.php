@@ -257,6 +257,26 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Không có sản phẩm']);
         }
 
+        /*
+         * ─── KHUNG GIỜ BÁN + BÁN TRÊN DI ĐỘNG ────────────────────────────────
+         * Chặn TRƯỚC mọi thẩm định / kiểm tồn / ghi sổ. Mặc định 06:30–22:15,
+         * di động được bán; cấu hình theo shop ở tgs_audit_log. Xem
+         * includes/class-tgs-pos-sale-guard.php.
+         */
+        if (class_exists('TGS_POS_Sale_Guard')) {
+            $guard = TGS_POS_Sale_Guard::check([
+                'total'  => $total,
+                'lines'  => is_array($products_data) ? count($products_data) : 0,
+                'credit' => !empty($_POST['credit_sale']),
+            ]);
+            if (is_wp_error($guard)) {
+                wp_send_json_error([
+                    'message' => $guard->get_error_message(),
+                    'code'    => $guard->get_error_code(),
+                ]);
+            }
+        }
+
         $products_data = apply_filters('tgs_pos_validate_order_products', $products_data, $items);
         if (is_wp_error($products_data)) {
             wp_send_json_error([
