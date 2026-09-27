@@ -23,7 +23,7 @@ defined('ABSPATH') || exit;
     </button>
     <div class="m-head__title">
         <span x-text="mscTitle()"></span>
-        <span class="m-head__sub" x-text="mscLoadedAt ? 'Số liệu lúc ' + mscLoadedAt : 'Đang tải…'"></span>
+        <span class="m-head__sub" x-text="mscSub()"></span>
     </div>
     <button type="button" class="m-head__act" x-on:click="mscLoad()" :disabled="mscLoading"
         aria-label="Làm mới" title="Làm mới — lấy tồn mới nhất">
@@ -35,12 +35,18 @@ defined('ABSPATH') || exit;
 
     <?php // ─── Tiến độ + ô tìm + lọc — dính trên đầu khi cuộn ─────────── ?>
     <div class="msc-top">
+        <?php // Kiểm đặc biệt: chọn danh sách phát sinh HÔM NAY hay HÔM QUA (hôm qua bận chưa kiểm) ?>
+        <div class="msc-day" x-show="mscMode === 'special'">
+            <button type="button" :class="!mscIsYesterday() ? 'is-on' : ''" x-on:click="mscSetDay('today')">Hôm nay</button>
+            <button type="button" :class="mscIsYesterday() ? 'is-on' : ''" x-on:click="mscSetDay('yesterday')">Hôm qua</button>
+        </div>
         <div class="msc-progress">
             <div class="msc-progress__text">
                 <b x-text="mscProgress().done + '/' + mscProgress().total"></b>
-                <span x-text="mscMode === 'special' ? 'mã có phát sinh hôm nay đã kiểm' : 'mã đã kiểm'"></span>
+                <span x-text="mscMode === 'special' ? 'mã có phát sinh ' + mscDayText() + ' đã kiểm' : 'mã đã kiểm'"></span>
             </div>
             <div class="msc-progress__bar"><i :style="'width:' + mscProgress().pct + '%'"></i></div>
+            <button type="button" class="msc-guide-link" x-on:click="mobileGo('huong_dan_kiem')">Xem hướng dẫn kiểm hàng ›</button>
         </div>
 
         <div class="msc-search">
@@ -66,8 +72,8 @@ defined('ABSPATH') || exit;
 
     <div class="m-empty" x-show="!mscLoading && !mscError && mscRows.length === 0" x-cloak>
         <div class="m-empty__art"><?php echo tgs_mv2_icon('check'); ?></div>
-        <div class="m-empty__title" x-text="mscMode === 'special' ? 'Hôm nay chưa có mã nào phát sinh' : 'Chưa có dữ liệu tồn'"></div>
-        <div class="m-empty__desc" x-text="mscMode === 'special' ? 'Chưa nhập / xuất / bán mã nào — không cần kiểm đặc biệt.' : ''"></div>
+        <div class="m-empty__title" x-text="mscMode === 'special' ? 'Không có mã nào phát sinh ' + mscDayText() : 'Chưa có dữ liệu tồn'"></div>
+        <div class="m-empty__desc" x-text="mscMode === 'special' ? 'Không nhập / xuất / bán mã nào — không cần kiểm đặc biệt.' : ''"></div>
     </div>
 
     <div class="msc-loading" x-show="mscLoading && mscRows.length === 0" x-cloak>Đang lấy tồn mới nhất…</div>
@@ -154,7 +160,7 @@ defined('ABSPATH') || exit;
                 <div class="msc-row__small" x-text="'SL nhỏ nhất: ' + mscFmt(mscScan.row.qty) + ' ' + (mscScan.row.unit || '')"></div>
                 <div class="msc-inlist" :class="mscScanInList() ? 'is-in' : ''"
                     x-text="mscMode === 'special'
-                        ? (mscScanInList() ? '✓ Có trong danh sách kiểm đặc biệt hôm nay' : 'Không có trong danh sách kiểm đặc biệt hôm nay')
+                        ? (mscScanInList() ? '✓ Có trong danh sách kiểm đặc biệt ' + mscDayText() : 'Không có trong danh sách kiểm đặc biệt ' + mscDayText())
                         : (mscScanInList() ? '✓ Có trong danh sách kiểm' : 'Mã này chưa có dòng tồn nào ở shop')"></div>
                 <div class="msc-row__note" x-show="mscNoteOf(mscScan.row.sku)" x-text="'📝 ' + mscNoteOf(mscScan.row.sku)"></div>
                 <div class="msc-sheet__acts">

@@ -30,6 +30,25 @@
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
 
+  function yesterdayIso() {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  function viShort(iso) {
+    const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? m[3] + "/" + m[2] : String(iso || "");
+  }
+
+  /** Hỏi lại trước khi kiểm hàng của HÔM QUA — tránh bấm nhầm */
+  function confirmYesterday() {
+    return window.confirm(
+      "Bạn muốn kiểm lại hàng của HÔM QUA (" + viShort(yesterdayIso()) + ")?\n\n" +
+      "Danh sách là các mã có nhập / xuất / bán hôm qua. Số tồn hiện là số MỚI NHẤT bây giờ."
+    );
+  }
+
   function fold(s) {
     return String(s || "")
       .normalize("NFD")
@@ -71,10 +90,16 @@
     mscNote: { open: false, sku: "", name: "", text: "", saving: false },
 
     /* ── Vào màn ─────────────────────────────────────────────────────────── */
-    mscOpen(mode) {
+    /**
+     * @param {string} mode 'special' | 'full'
+     * @param {string} day  'today' | 'yesterday' — hôm qua: kiểm các mã phát sinh
+     *                      HÔM QUA (hôm qua bận chưa kiểm). Tồn vẫn là số hiện tại.
+     */
+    mscOpen(mode, day) {
+      if (day === "yesterday" && !confirmYesterday()) return;
       this.mscMode = mode === "full" ? "full" : "special";
       try { localStorage.setItem(MODE_KEY, this.mscMode); } catch (e) {}
-      this.mscDate = todayIso();
+      this.mscDate = day === "yesterday" ? yesterdayIso() : todayIso();
       this.mscSearch = "";
       this.mscFilter = "all";
       this.mscRows = [];
@@ -95,6 +120,33 @@
 
     mscTitle() {
       return this.mscMode === "full" ? "Kiểm tổng cửa hàng" : "Kiểm đặc biệt";
+    },
+    mscIsYesterday() {
+      return this.mscDate === yesterdayIso();
+    },
+    /** "hôm nay" / "hôm qua (27/09)" — dùng trong các câu trên màn */
+    mscDayText() {
+      if (this.mscDate === todayIso()) return "hôm nay";
+      if (this.mscIsYesterday()) return "hôm qua (" + viShort(this.mscDate) + ")";
+      return "ngày " + viShort(this.mscDate);
+    },
+    mscSub() {
+      const day = this.mscMode === "special"
+        ? (this.mscIsYesterday() ? "Hôm qua " + viShort(this.mscDate) : "Hôm nay") + " · "
+        : "";
+      return day + (this.mscLoadedAt ? "Số liệu lúc " + this.mscLoadedAt : "Đang tải…");
+    },
+    /** Nút Hôm nay / Hôm qua trong màn Kiểm đặc biệt */
+    mscSetDay(day) {
+      const want = day === "yesterday" ? yesterdayIso() : todayIso();
+      if (want === this.mscDate) return;
+      if (day === "yesterday" && !confirmYesterday()) return;
+      this.mscDate = want;
+      this.mscRows = [];
+      this.mscSearch = "";
+      this.mscFilter = "all";
+      this.mscResetLimit();
+      this.mscLoad();
     },
 
     /**

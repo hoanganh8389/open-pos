@@ -149,3 +149,82 @@ defined('ABSPATH') || exit;
     font-size: 15px; resize: vertical;
 }
 </style>
+<style>
+/* ── Nút hướng dẫn ở khối Kiểm hàng + đường tắt trong màn Kiểm hàng ─────── */
+.pos-mobile-v2 .msc-home__guide {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    margin-top: 8px; padding: 10px 12px; border-radius: 12px;
+    border: 1px dashed #E0A64A; background: #fff; color: #8A4B00;
+    font-weight: 700; font-size: 13.5px; text-align: left;
+}
+.pos-mobile-v2 .msc-home__guide span { flex: 1; }
+.pos-mobile-v2 .msc-home__guide svg { width: 18px; height: 18px; flex: none; }
+.pos-mobile-v2 .msc-guide-link {
+    display: block; margin: -4px 0 8px auto; padding: 0; border: 0; background: none;
+    color: var(--m-primary, #0B63CE); font-size: 12.5px; font-weight: 700;
+}
+
+/* ── Màn Hướng dẫn kiểm hàng ──────────────────────────────────────────── */
+.pos-mobile-v2 .msg-body { font-size: 14px; line-height: 1.55; color: #1E293B; }
+.pos-mobile-v2 .msg-body p { margin: 6px 0; }
+.pos-mobile-v2 .msg-hero {
+    margin: 8px 0 14px; padding: 14px; border-radius: 16px;
+    background: linear-gradient(135deg, #0B63CE, #3B82F6); color: #fff;
+}
+.pos-mobile-v2 .msg-hero__title { font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+.pos-mobile-v2 .msg-hero p { margin: 0; opacity: .95; }
+.pos-mobile-v2 .msg-sec {
+    display: flex; gap: 12px; margin-bottom: 12px; padding: 14px;
+    border-radius: 16px; background: #fff; border: 1px solid #E2E8F0;
+}
+.pos-mobile-v2 .msg-sec--warn { background: #FFFBEB; border-color: #FCD34D; }
+.pos-mobile-v2 .msg-sec__num {
+    flex: none; width: 30px; height: 30px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #0B63CE; color: #fff; font-weight: 800;
+}
+.pos-mobile-v2 .msg-sec--warn .msg-sec__num { background: #F59E0B; }
+.pos-mobile-v2 .msg-sec__body { flex: 1; min-width: 0; }
+.pos-mobile-v2 .msg-sec__body h4 { margin: 3px 0 6px; font-size: 16px; font-weight: 800; color: #0F172A; }
+.pos-mobile-v2 .msg-choice { margin: 8px 0; padding: 10px 12px; border-radius: 12px; font-size: 14px; }
+.pos-mobile-v2 .msg-choice span { display: block; margin-top: 3px; font-size: 13px; color: #475569; }
+.pos-mobile-v2 .msg-choice--special { background: #FFF7E6; border-left: 4px solid #F59E0B; }
+.pos-mobile-v2 .msg-choice--full { background: #EAF1FE; border-left: 4px solid #0B63CE; }
+.pos-mobile-v2 .msg-tip { padding: 8px 10px; border-radius: 10px; background: #F1F5F9; font-size: 13px; color: #475569; }
+.pos-mobile-v2 .msg-demo { margin: 8px 0; padding: 12px; border-radius: 12px; border: 1px solid #E2E8F0; background: #F8FAFC; }
+.pos-mobile-v2 .msg-demo__name { font-weight: 700; }
+.pos-mobile-v2 .msg-demo__small { font-size: 12px; color: #64748B; margin-top: 4px; }
+.pos-mobile-v2 .msg-list, .pos-mobile-v2 .msg-steps { margin: 6px 0; padding-left: 20px; }
+.pos-mobile-v2 .msg-list li, .pos-mobile-v2 .msg-steps li { margin: 5px 0; }
+.pos-mobile-v2 .msg-steps li::marker { font-weight: 800; color: #0B63CE; }
+.pos-mobile-v2 .msg-chip { padding: 1px 7px; border-radius: 7px; font-weight: 800; font-size: 12.5px; }
+.pos-mobile-v2 .msg-chip--u { background: #EEF2FF; color: #4338CA; }
+.pos-mobile-v2 .msg-chip--r { background: #FFF7ED; color: #C2410C; }
+.pos-mobile-v2 .msg-ico {
+    display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+    width: 26px; height: 26px; margin: 0 2px; border-radius: 8px; background: #F1F5F9; color: #475569;
+}
+.pos-mobile-v2 .msg-ico svg { width: 16px; height: 16px; }
+.pos-mobile-v2 .msg-ico--check { background: #16A34A; color: #fff; }
+</style>
+<style>
+/* ── Kiểm lại hôm qua ─────────────────────────────────────────────────── */
+.pos-mobile-v2 .msc-home__yesterday {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    margin-top: 8px; padding: 10px 12px; border-radius: 12px;
+    border: 1px solid #F59E0B; background: #FFF7E6; color: #92400E;
+    font-weight: 700; font-size: 13.5px; text-align: left;
+}
+.pos-mobile-v2 .msc-home__yesterday svg { width: 18px; height: 18px; flex: none; }
+.pos-mobile-v2 .msc-home__yesterday small { font-weight: 500; color: #A16207; }
+.pos-mobile-v2 .msc-day {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px;
+    padding: 3px; border-radius: 12px; background: #E2E8F0;
+}
+.pos-mobile-v2 .msc-day button {
+    height: 34px; border: 0; border-radius: 9px; background: transparent;
+    font-weight: 700; font-size: 13.5px; color: #475569;
+}
+.pos-mobile-v2 .msc-day button.is-on { background: #fff; color: #B45309; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.pos-mobile-v2 .msg-choice--yesterday { background: #FFFBEB; border-left: 4px solid #D97706; }
+</style>

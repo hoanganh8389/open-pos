@@ -21,7 +21,8 @@ final class TGS_POS_Ajax_Stock_Report
      * CHÍNH shop, theo ngày — để 2 chị kiểm bằng 2 máy vẫn thấy chung. Không đụng
      * sổ kho, không thêm bảng DB. Giữ 14 ngày gần nhất.
      *
-     *   tgs_pos_stock_check_marks = { 'Y-m-d': { sku: {c:0|1, note, by, at} } }
+     *   tgs_pos_stock_check_marks = { 'Y-m-d': { sku: {c:0|1, note, at} } }
+     *   (KHÔNG lưu tên người bấm — chốt 28/09/2026 theo yêu cầu.)
      */
     const MARKS_OPTION = 'tgs_pos_stock_check_marks';
     const MARKS_KEEP_DAYS = 14;
@@ -100,8 +101,7 @@ final class TGS_POS_Ajax_Stock_Report
             if (isset($_POST['note'])) {
                 $m['note'] = mb_substr(sanitize_textarea_field(wp_unslash($_POST['note'])), 0, 500);
             }
-            $u = wp_get_current_user();
-            $m['by'] = (string) ($u->display_name ?: $u->user_login);
+            unset($m['by']); // dữ liệu cũ (nếu có) cũng bỏ tên người bấm
             $m['at'] = current_time('H:i');
             if (empty($m['c']) && trim((string) $m['note']) === '') {
                 unset($all[$date][$sku]);

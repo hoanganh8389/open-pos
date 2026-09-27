@@ -212,6 +212,7 @@ $tgs_mv2_theme_class = class_exists('TGS_POS_Shop_Theme')
         'thanh_toan'    => 'man-thanh-toan',
         // Kiểm hàng: Kiểm đặc biệt / Kiểm tổng cửa hàng (pos-mobile-stock-check.js)
         'kiem_hang'     => 'man-kiem-hang',
+        'huong_dan_kiem' => 'man-huong-dan-kiem-hang',
     ];
 
     /*

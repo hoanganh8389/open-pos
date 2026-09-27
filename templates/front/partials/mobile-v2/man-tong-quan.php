@@ -118,6 +118,15 @@ $tgs_mv2_store = get_bloginfo('name');
                 <small>Toàn bộ mã hàng của shop</small>
             </button>
         </div>
+        <button type="button" class="msc-home__yesterday" x-on:click="mscOpen('special', 'yesterday')">
+            <?php echo tgs_mv2_icon('refresh'); ?>
+            <span>Kiểm lại hàng <b>hôm qua</b> <small>(hôm qua bận chưa kiểm)</small></span>
+        </button>
+        <button type="button" class="msc-home__guide" x-on:click="mobileGo('huong_dan_kiem')">
+            <?php echo tgs_mv2_icon('receipt'); ?>
+            <span>Hướng dẫn kiểm hàng</span>
+            <?php echo tgs_mv2_icon('chevron'); ?>
+        </button>
     </div>
 
     <?php // ─── Tác vụ ────────────────────────────────────────────────── ?>
