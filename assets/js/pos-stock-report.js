@@ -323,7 +323,7 @@
         bar.hidden = false;
         bar.innerHTML = '<span><b>Kiểm đặc biệt</b> — ' + number(shownRows.length) + ' mã có phát sinh ở sổ kho ' + esc(rangeLabel())
             + (selectedGroups.length ? ' (trong nhóm hàng đang chọn)' : '') + '. Mã không có trong danh sách: kỳ này không cần kiểm.</span>'
-            + '<button type="button" class="pos-btn pos-btn-sm pos-btn-secondary" data-pos-ui-keep="1" data-special="export">Tải lại Excel</button>'
+            + '<button type="button" class="pos-btn pos-btn-sm pos-btn-secondary" data-pos-ui-keep="1" data-special="export">Lấy mới &amp; tải lại Excel</button>'
             + '<button type="button" class="pos-btn pos-btn-sm pos-btn-secondary" data-pos-ui-keep="1" data-special="clear">Xem tất cả mã</button>';
     }
 
@@ -333,21 +333,28 @@
         var toEl = document.getElementById('pos-stock-special-to');
         var from = (fromEl && fromEl.value) || todayIso();
         var to = (toEl && toEl.value) || from;
-        if (!allRows.length) {
-            window.alert('Báo cáo tồn chưa tải xong, đợi một chút rồi bấm lại.');
-            return;
-        }
-        if (btn) { btn.disabled = true; btn.textContent = 'Đang lấy mã phát sinh…'; }
+        if (btn) { btn.disabled = true; btn.textContent = 'Đang lấy tồn mới nhất…'; }
 
+        /*
+         * LUÔN LẤY DỮ LIỆU MỚI NHẤT: mỗi lần bấm tải lại CẢ tồn kho LẪN danh sách mã
+         * phát sinh từ máy chủ — không dùng bảng đang hiện trên màn (có thể đã mở
+         * từ sáng, sau đó bán thêm nhiều đơn). Hai lượt gọi chạy song song.
+         */
+        specialItems = null;
         var data = new FormData();
         data.append('action', 'tgs_pos_stock_moved_skus');
         data.append('nonce', config.nonce || '');
         data.append('from', from);
         data.append('to', to);
-        fetch(config.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
-            .then(function (response) { return response.json(); })
-            .then(function (result) {
-                if (!result.success) throw new Error(result.data && result.data.message ? result.data.message : 'Không lấy được mã phát sinh.');
+        var movedReq = fetch(config.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin', cache: 'no-store' })
+            .then(function (response) { return response.json(); });
+
+        Promise.all([load(), movedReq])
+            .then(function (res) {
+                var loaded = res[0];
+                var result = res[1];
+                if (!loaded) throw new Error('Không tải được tồn kho mới nhất — chưa xuất danh sách kiểm.');
+                if (!result || !result.success) throw new Error(result && result.data && result.data.message ? result.data.message : 'Không lấy được mã phát sinh.');
                 var items = result.data.items || {};
                 specialRange = { from: result.data.from || from, to: result.data.to || to };
                 if (!Object.keys(items).length) {
@@ -404,7 +411,8 @@
         data.append('action', 'tgs_pos_stock_report');
         data.append('nonce', config.nonce || '');
 
-        fetch(config.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
+        // Trả về Promise: true = đã có dữ liệu MỚI, false = lỗi (đã hiện lỗi trên bảng)
+        return fetch(config.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin', cache: 'no-store' })
             .then(function (response) { return response.json(); })
             .then(function (result) {
                 if (!result.success) throw new Error(result.data && result.data.message ? result.data.message : 'Kh\u00f4ng th\u1ec3 t\u1ea3i b\u00e1o c\u00e1o.');
@@ -412,11 +420,13 @@
                 buildGroupOptions(allRows);
                 renderGroupFilters();
                 applyFilters();
+                return true;
             })
             .catch(function (error) {
                 body.innerHTML = '<tr><td colspan="12" class="px-3 py-10 text-center text-rose-600">' + esc(error.message) + '</td></tr>';
                 count.textContent = 'L\u1ed7i t\u1ea3i d\u1eef li\u1ec7u';
                 foot.classList.add('hidden');
+                return false;
             });
     }
 
@@ -455,10 +465,55 @@
     document.getElementById('pos-stock-refresh').addEventListener('click', load);
     var exportShortBtn = document.getElementById('pos-stock-export-short');
     if (exportShortBtn) exportShortBtn.addEventListener('click', function () {
-        // Kiểm TỔNG = toàn bộ mã: đang ở chế độ Kiểm đặc biệt thì thoát ra trước
-        if (specialItems) { specialItems = null; applyFilters(); }
-        exportShort();
+        // Kiểm TỔNG = toàn bộ mã: đang ở chế độ Kiểm đặc biệt thì thoát ra trước.
+        // Cũng tải lại TỒN MỚI NHẤT trước khi xuất — không xuất bảng đang hiện.
+        specialItems = null;
+        var label = exportShortBtn.textContent;
+        exportShortBtn.disabled = true;
+        exportShortBtn.textContent = 'Đang lấy tồn mới nhất…';
+        load().then(function (ok) {
+            exportShortBtn.disabled = false;
+            exportShortBtn.textContent = label;
+            if (ok) exportShort();
+            else window.alert('Không tải được tồn kho mới nhất — chưa xuất danh sách kiểm.');
+        });
     });
+    /*
+     * "XUẤT ĐẦY ĐỦ" cũng phải là dữ liệu MỚI NHẤT. Nút này do bộ công cụ Excel
+     * dùng chung (pos-table-excel-tools.js) xử lý — nó xuất thẳng bảng đang hiện.
+     * Không sửa file dùng chung: chặn cú bấm ở tầng document (capture, chạy
+     * TRƯỚC listener của nút), tải lại tồn, rồi bấm lại nút cho nó xuất như cũ.
+     * Chỉ áp cho nút nằm trong màn Báo cáo tồn kho này.
+     */
+    var fullExportFresh = false;
+    document.addEventListener('click', function (event) {
+        var btn = event.target && event.target.closest ? event.target.closest('.pos-excel-export-btn') : null;
+        if (!btn || !btn.closest('.pos-stock-actions')) return;
+        if (fullExportFresh) {             // lượt bấm lại sau khi đã lấy dữ liệu mới → cho qua
+            fullExportFresh = false;
+            return;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (btn.dataset.stockLoading === '1') return;
+        btn.dataset.stockLoading = '1';
+        specialItems = null;                // Xuất đầy đủ = mọi mã, thoát chế độ Kiểm đặc biệt
+        // Chữ nằm trong <span.pos-excel-export-label> của bộ công cụ — chỉ đổi chữ trong đó
+        var labelEl = btn.querySelector('.pos-excel-export-label') || btn;
+        var label = labelEl.textContent;
+        labelEl.textContent = 'Đang lấy tồn mới nhất…';
+        load().then(function (ok) {
+            btn.dataset.stockLoading = '';
+            labelEl.textContent = label;
+            if (!ok) {
+                window.alert('Không tải được tồn kho mới nhất — chưa xuất.');
+                return;
+            }
+            fullExportFresh = true;
+            btn.click();
+        });
+    }, true);
+
     (function initSpecial() {
         var today = todayIso();
         var fromEl = document.getElementById('pos-stock-special-from');
@@ -470,7 +525,8 @@
         var bar = document.getElementById('pos-stock-special-bar');
         if (bar) bar.addEventListener('click', function (event) {
             var action = event.target && event.target.getAttribute('data-special');
-            if (action === 'export') exportSpecial();
+            // Tải lại = lấy lại dữ liệu MỚI NHẤT rồi mới xuất, không xuất bảng đang hiện
+            if (action === 'export') runSpecialCheck();
             if (action === 'clear') { specialItems = null; applyFilters(); }
         });
     }());
