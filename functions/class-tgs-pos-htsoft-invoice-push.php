@@ -2971,6 +2971,8 @@ class TGS_POS_HTsoft_Invoice_Push
 
         $meta = self::get_meta($return_ledger_id);
         if (!empty($meta['bhtcode']) && ($meta['status'] ?? '') === 'ok') {
+            // Đẩy lại phiếu hoàn đã có trên HTsoft → vẫn cho đẩy nốt phiếu chi trả khách còn treo (mã BT).
+            do_action('tgs_pos_htsoft_return_pushed', $return_ledger_id, (string) $meta['bhtcode']);
             return ['ok' => true, 'bhtcode' => (string) $meta['bhtcode'],
                 'mpttcode' => (string) ($meta['mpttcode'] ?? ''), 'already' => true];
         }
@@ -3061,6 +3063,9 @@ class TGS_POS_HTsoft_Invoice_Push
         } catch (\Throwable $e) {
             // mã local lệch chỉ cosmetic — không đáng làm hỏng việc đã đẩy.
         }
+
+        // Phiếu hoàn vừa lên HTsoft → đẩy nốt phiếu chi trả khách còn treo (mã BT) nếu có.
+        do_action('tgs_pos_htsoft_return_pushed', $return_ledger_id, (string) $r['so_phieu']);
 
         return ['ok' => true, 'bhtcode' => (string) $r['so_phieu'], 'mpttcode' => (string) ($mptt['mpttcode'] ?? '')];
     }

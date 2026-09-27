@@ -13,6 +13,12 @@
  *    HTsoft. Tắt đẩy / phiếu hoàn chưa lên HTsoft → chỉ tạo local với mã tạm "BT…" (độc lập được).
  *
  * Chống trả trùng: GET_LOCK theo phiếu hoàn + tính lại còn nợ ngay trước khi ghi.
+ *
+ * TỰ ĐỘNG (hoàn hàng KHÔNG đổi trả): ngay sau khi phiếu hoàn commit + đẩy HTsoft (hook
+ * tgs_pos_return_committed priority 20), on_return_committed (priority 30) tự trả HẾT còn nợ:
+ * HTsoft OK → phiếu chi local mang mã HTsoft (theo chi nhánh site đang kết nối); HTsoft lỗi →
+ * VẪN tạo phiếu chi local mã BT, đánh dấu pending_htsoft. Khi phiếu hoàn được đẩy (lại) lên
+ * HTsoft (hook tgs_pos_htsoft_return_pushed) → sync_pending đẩy nốt phiếu chi treo + ghi mã HTsoft.
  */
 
 if (!defined('ABSPATH')) {
@@ -31,6 +37,9 @@ final class TGS_POS_Return_Payment
     {
         add_action('wp_ajax_tgs_pos_return_payment_info', [__CLASS__, 'ajax_info']);
         add_action('wp_ajax_tgs_pos_return_payment_save', [__CLASS__, 'ajax_save']);
+        // Sau HTsoft push phiếu hoàn (priority 20) → tự trả tiền khách.
+        add_action('tgs_pos_return_committed', [__CLASS__, 'on_return_committed'], 30, 2);
+        add_action('tgs_pos_htsoft_return_pushed', [__CLASS__, 'sync_pending'], 10, 2);
     }
 
     /* ----------------------------------------------------------------- dữ liệu */
@@ -251,14 +260,20 @@ final class TGS_POS_Return_Payment
 
             $code = '';
             $ht = null;
+            $htErr = '';
             if ($info['mode'] === 'htsoft') {
                 $ht = TGS_POS_HTsoft_Invoice_Push::htsoft_pay_return($return_id, [
                     'bhtcode' => $info['bhtcode'], 'amount' => $amount, 'nhid' => $nhid,
                     'ldc_code' => $ldc, 'dien_giai' => $dienGiai, 'ca_ten' => $ca,
                 ]);
                 if (is_array($ht) && empty($ht['ok'])) {
-                    // HTsoft là gốc: HTsoft từ chối thì KHÔNG tạo phiếu local (tránh lệch 2 bên).
-                    return new WP_Error('htsoft', 'HTsoft từ chối: ' . (string) ($ht['error'] ?? 'lỗi không rõ'));
+                    $htErr = (string) ($ht['error'] ?? 'lỗi không rõ');
+                    if (empty($in['auto'])) {
+                        // Bấm tay: HTsoft là gốc — HTsoft từ chối thì KHÔNG tạo phiếu local.
+                        return new WP_Error('htsoft', 'HTsoft từ chối: ' . $htErr);
+                    }
+                    // TỰ ĐỘNG: vẫn chi tiền cho khách ở BTsoft (mã BT), treo chờ đẩy lại HTsoft.
+                    $ht = null;
                 }
                 $code = is_array($ht) ? (string) ($ht['mpttcode'] ?? '') : '';
             }
@@ -282,6 +297,12 @@ final class TGS_POS_Return_Payment
                 'bank'            => $bank,
                 'ly_do_chi'       => $ldc,
                 'ca'              => $ca,
+                'auto'            => !empty($in['auto']),
+                // Chưa có phiếu chi trên HTsoft → chờ đẩy lại (sync_pending) khi phiếu hoàn lên HTsoft.
+                'pending_htsoft'  => !is_array($ht),
+                'htsoft_error'    => $htErr !== '' ? $htErr : ($info['mode'] === 'htsoft' ? '' : (string) $info['mode_note']),
+                'nhid'            => $nhid,
+                'dien_giai'       => $dienGiai,
                 'htsoft'          => is_array($ht) ? ['mpttcode' => (string) ($ht['mpttcode'] ?? ''), 'mpttid' => (string) ($ht['mpttid'] ?? ''),
                     'paid_by_cash' => (int) ($ht['paid_by_cash'] ?? 1), 'con_no_sau' => (float) ($ht['con_no_sau'] ?? 0), 'at' => $now] : null,
             ];
@@ -319,10 +340,140 @@ final class TGS_POS_Return_Payment
             return [
                 'code' => $code, 'amount' => $amount, 'htsoft' => is_array($ht),
                 'con_no_sau' => max(0, $conNo - $amount),
+                'htsoft_error' => $htErr,
                 'message' => is_array($ht)
                     ? 'Đã trả ' . number_format($amount, 0, ',', '.') . 'đ — phiếu chi HTsoft ' . $code . '.'
                     : 'Đã trả ' . number_format($amount, 0, ',', '.') . 'đ — phiếu chi tạm ' . $code . ' (chưa lên HTsoft).',
             ];
+        } finally {
+            $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        }
+    }
+
+    /* ------------------------------------------------------------- tự động */
+
+    /**
+     * Hoàn hàng KHÔNG đổi trả vừa commit → tự trả HẾT còn nợ cho khách (lý do CNBL, tiền mặt).
+     * Chạy SAU khi phiếu hoàn đã đẩy HTsoft (priority 30 > 20). Không bao giờ ném lỗi ra ngoài.
+     * Tắt bằng filter 'tgs_pos_return_auto_refund' = false.
+     */
+    public static function on_return_committed($result, $args = [])
+    {
+        if (!is_array($result) || !empty($result['idempotent_replay'])) {
+            return;
+        }
+        if (is_array($args) && !empty($args['is_exchange'])) {
+            return; // đổi trả: đã đối trừ ở phiếu bán mới
+        }
+        $rid = (int) ($result['return_ledger_id'] ?? 0);
+        if ($rid <= 0 || round((float) ($result['total_return_amount'] ?? 0)) <= 0) {
+            return;
+        }
+        if (!apply_filters('tgs_pos_return_auto_refund', true, $rid, $result)) {
+            return;
+        }
+        try {
+            $info = self::info($rid);
+            if (is_wp_error($info) || round((float) $info['line']['con_no']) <= 0) {
+                return;
+            }
+            $r = self::pay($rid, [
+                'amount'   => $info['line']['con_no'],
+                'nhid'     => '',          // tiền mặt
+                'ldc_code' => 'CNBL',
+                'ca_ten'   => self::default_shift(),
+                'auto'     => true,
+            ]);
+            if (is_wp_error($r)) {
+                error_log('[TGS POS] Tu tra tien phieu hoan ' . $rid . ' loi: ' . $r->get_error_message());
+            } elseif (empty($r['htsoft'])) {
+                error_log('[TGS POS] Tu tra tien phieu hoan ' . $rid . ': phieu chi tam ' . $r['code'] . ' chua len HTsoft. ' . ($r['htsoft_error'] ?? ''));
+            }
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] Tu tra tien phieu hoan ' . $rid . ' exception: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Phiếu hoàn đã có trên HTsoft → đẩy nốt các phiếu chi trả khách còn TREO (mã BT,
+     * pending_htsoft) lên HTsoft rồi ghi mã HTsoft về local. Idempotent, best-effort.
+     */
+    public static function sync_pending($return_id, $bhtcode = '')
+    {
+        global $wpdb;
+        $return_id = (int) $return_id;
+        if ($return_id <= 0 || !class_exists('TGS_POS_HTsoft_Invoice_Push') || !TGS_POS_HTsoft_Invoice_Push::push_enabled()) {
+            return;
+        }
+        $t = self::T();
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_title, l.local_ledger_total_amount,
+                    m.local_ledger_meta_id, m.local_ledger_meta_value
+               FROM {$t['ledger']} l JOIN {$t['meta']} m ON m.local_ledger_meta_id = l.local_ledger_meta_id
+              WHERE l.local_ledger_parent_id=%d AND l.local_ledger_type=%d AND l.local_ledger_approver_status=%d
+                AND (l.is_deleted=0 OR l.is_deleted IS NULL) AND m.local_ledger_meta_value LIKE %s
+              ORDER BY l.local_ledger_id",
+            $return_id, self::TYPE_PAYMENT, self::APPROVED, '%"pending_htsoft":true%'
+        ), ARRAY_A) ?: [];
+        if (!$rows) {
+            return;
+        }
+        $bhtcode = (string) $bhtcode !== '' ? (string) $bhtcode : TGS_POS_HTsoft_Invoice_Push::return_bhtcode($return_id);
+        if ($bhtcode === '') {
+            return;
+        }
+        $lock = 'tgs_ret_pay_' . get_current_blog_id() . '_' . $return_id;
+        if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 5)', $lock)) !== 1) {
+            return;
+        }
+        try {
+            foreach ($rows as $row) {
+                $meta = json_decode((string) $row['local_ledger_meta_value'], true) ?: [];
+                $now = current_time('mysql');
+                $save_meta = static function (array $m) use ($wpdb, $t, $row, $now) {
+                    $wpdb->update($t['meta'], ['local_ledger_meta_value' => wp_json_encode($m, JSON_UNESCAPED_UNICODE), 'updated_at' => $now],
+                        ['local_ledger_meta_id' => (int) $row['local_ledger_meta_id']]);
+                };
+                $ht_info = TGS_POS_HTsoft_Invoice_Push::htsoft_return_payment_info($bhtcode);
+                if (!is_array($ht_info) || empty($ht_info['ok'])) {
+                    break; // không đọc được HTsoft → để lần sau
+                }
+                $conNo = round((float) $ht_info['bht']['con_no']);
+                $amount = min(round((float) $row['local_ledger_total_amount']), $conNo);
+                if ($amount <= 0) {
+                    // HTsoft đã hết nợ (vd kế toán tự trả bên HTsoft) → thôi treo, ghi chú lại.
+                    $meta['pending_htsoft'] = false;
+                    $meta['htsoft_error'] = 'HTsoft đã hết nợ phiếu hoàn — không đẩy phiếu chi.';
+                    $save_meta($meta);
+                    continue;
+                }
+                $ht = TGS_POS_HTsoft_Invoice_Push::htsoft_pay_return($return_id, [
+                    'bhtcode' => $bhtcode, 'amount' => $amount, 'nhid' => (string) ($meta['nhid'] ?? ''),
+                    'ldc_code' => (string) ($meta['ly_do_chi'] ?? 'CNBL'), 'ca_ten' => (string) ($meta['ca'] ?? self::default_shift()),
+                    'dien_giai' => 'Trả tiền nhà cung cấp PN: ' . $bhtcode,
+                ]);
+                if (!is_array($ht) || empty($ht['ok']) || (string) ($ht['mpttcode'] ?? '') === '') {
+                    $meta['htsoft_error'] = is_array($ht) ? (string) ($ht['error'] ?? 'lỗi không rõ') : 'Không ghi được HTsoft.';
+                    $save_meta($meta);
+                    error_log('[TGS POS] Day lai phieu chi tra khach ' . $row['local_ledger_code'] . ' loi: ' . $meta['htsoft_error']);
+                    continue;
+                }
+                $code = (string) $ht['mpttcode'];
+                $old = (string) $row['local_ledger_code'];
+                $meta['pending_htsoft'] = false;
+                $meta['htsoft_error'] = '';
+                $meta['bhtcode'] = $bhtcode;
+                $meta['htsoft'] = ['mpttcode' => $code, 'mpttid' => (string) ($ht['mpttid'] ?? ''),
+                    'paid_by_cash' => (int) ($ht['paid_by_cash'] ?? 1), 'con_no_sau' => (float) ($ht['con_no_sau'] ?? 0),
+                    'at' => $now, 'old_code' => $old];
+                $save_meta($meta);
+                $wpdb->update($t['ledger'], [
+                    'local_ledger_code'        => $code,
+                    'local_ledger_code_source' => $code,
+                    'local_ledger_title'       => str_replace($old, $code, (string) $row['local_ledger_title']),
+                    'updated_at'               => $now,
+                ], ['local_ledger_id' => (int) $row['local_ledger_id']]);
+            }
         } finally {
             $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
         }
