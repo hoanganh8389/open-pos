@@ -204,6 +204,12 @@ class TGS_POS_Ajax_Return
             wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
         }
 
+        // Mở modal "Hoàn hàng (không đổi trả)": chức vụ Nhân viên bị chặn ngay
+        // lúc bấm nút (luồng kết hợp đổi trả gửi mode=offset, không chặn).
+        if (($_POST['mode'] ?? '') === 'plain' && class_exists('TGS_POS_Return_Permission')) {
+            TGS_POS_Return_Permission::guard_ajax();
+        }
+
         $sale_ledger_id = intval($_POST['sale_ledger_id'] ?? 0);
 
         if ($sale_ledger_id <= 0) {
@@ -292,6 +298,12 @@ class TGS_POS_Ajax_Return
 
         if (!self::current_user_can_access_pos()) {
             wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
+        }
+
+        // Endpoint này CHỈ phục vụ "Hoàn hàng (không đổi trả)" → chức vụ
+        // Nhân viên không được ghi phiếu hoàn (includes/class-tgs-pos-return-permission.php).
+        if (class_exists('TGS_POS_Return_Permission')) {
+            TGS_POS_Return_Permission::guard_ajax();
         }
 
         $sale_ledger_id    = intval($_POST['sale_ledger_id']    ?? 0);

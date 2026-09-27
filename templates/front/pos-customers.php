@@ -667,6 +667,7 @@ async function openCustomerReturnModal() {
         fd.append('nonce', nonce);
         fd.append('blog_id', '<?php echo esc_js((string) get_current_blog_id()); ?>');
         fd.append('sale_ledger_id', String(customerReturnSaleLedgerId));
+        fd.append('mode', 'plain'); // hoàn thường — máy chủ chặn chức vụ Nhân viên
         const response = await fetch(ajaxUrl, { method: 'POST', body: fd });
         const result = await response.json();
         if (!result.success) throw new Error(result.data?.message || 'Không tải được dữ liệu đơn.');

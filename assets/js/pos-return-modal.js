@@ -287,11 +287,17 @@ window.TGSReturnModal = (function () {
             fd.append('nonce', nonce);
             fd.append('blog_id', String(window.posTailwindConfig?.blogId || ''));
             fd.append('sale_ledger_id', String(saleLedgerId));
+            // plain = "Hoàn hàng (không đổi trả)" — máy chủ chặn chức vụ Nhân viên
+            fd.append('mode', returnModalOffsetMode ? 'offset' : 'plain');
             const res = await fetch(ajaxUrl, {
                 method: 'POST',
                 body: fd
             });
             const data = await res.json();
+            if (!data.success && data?.data?.code === 'return_forbidden') {
+                body.innerHTML = renderReturnForbidden(data.data.message);
+                return;
+            }
             if (!data.success) throw new Error(data?.data?.message || 'Không tải được dữ liệu đơn');
             returnModalItems = data.data.items || [];
             /*
@@ -321,6 +327,15 @@ window.TGSReturnModal = (function () {
             errEl.classList.remove('hidden');
         }
     }
+    /** Thẻ báo "không có quyền hoàn" — chức vụ Nhân viên (xem class-tgs-pos-return-permission.php). */
+    function renderReturnForbidden(message) {
+        const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        return '<div style="display:flex;gap:14px;align-items:flex-start;margin:8px 0;padding:18px 20px;border:1px solid #FCD34D;border-radius:14px;background:#FFFBEB;color:#92400E">'
+            + '<div style="flex:0 0 auto;width:40px;height:40px;border-radius:50%;background:#FEF3C7;display:flex;align-items:center;justify-content:center;font-size:20px">🔒</div>'
+            + '<div><div style="font-weight:800;font-size:15px;margin-bottom:4px">Bạn không có quyền hoàn hàng</div>'
+            + '<div style="font-size:14px;line-height:1.5">' + esc(message || 'Chức năng này dành cho kế toán, vui lòng liên hệ admin nếu cần gấp.') + '</div></div></div>';
+    }
+
     /**
      * Dải nhắc phiếu cha ↔ phiếu tách mã Z ở đầu modal hoàn.
      * Đơn tách bill mà chỉ hoàn một phiếu là sót hàng, nên nhắc ngay chỗ thao tác.

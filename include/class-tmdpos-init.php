@@ -182,6 +182,10 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-sale-guard.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-sale-guard.php';
             }
+            // Quyền "Hoàn hàng (không đổi trả)" theo chức vụ (tgs-multisite-hierarchy)
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-return-permission.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-return-permission.php';
+            }
             // Nhân viên bấm "Đã thanh toán" trên modal QR → báo nhóm Zalo của shop
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-qr-manual-confirm.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-qr-manual-confirm.php';
