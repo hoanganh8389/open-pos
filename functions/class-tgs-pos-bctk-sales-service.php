@@ -128,6 +128,75 @@ final class TGS_POS_BCTK_Sales_Service
     }
 
     /**
+     * MÃ HÀNG CÓ PHÁT SINH trong kỳ — dùng cho nút "Kiểm đặc biệt" ở Báo cáo tồn kho.
+     *
+     * "Có phát sinh" = có ÍT NHẤT MỘT dòng phiếu (đã duyệt, chưa xoá, không phải
+     * đơn đặt mua) trong kỳ — tức mọi cột nằm giữa Tồn đầu và Tồn cuối của màn
+     * "Sổ kho theo mặt hàng" (ledger()). KHÔNG xét "tồn cuối khác tồn đầu": bán 1
+     * rồi khách trả lại 1 thì tồn không đổi nhưng hàng đã qua tay → vẫn phải kiểm.
+     *
+     * @return array<string,array> sku => ['lines' => số dòng phiếu, 'summary' => "Bán 3 · Nhập 10 · ĐC +2", 'ton_dau','ton_cuoi']
+     */
+    public static function moved_skus($from, $to)
+    {
+        global $wpdb;
+        $tables = self::tables();
+        if (!$tables) return [];
+        [$from, $to] = self::dates($from, $to);
+
+        $counts = $wpdb->get_results($wpdb->prepare(
+            "SELECT li.local_product_sku AS sku, COUNT(*) AS n
+               FROM {$tables['item']} li
+               LEFT JOIN {$tables['ledger']} l ON l.local_ledger_id = li.local_ledger_id
+              WHERE li.local_product_sku IS NOT NULL AND li.local_product_sku <> ''
+                AND li.created_at BETWEEN %s AND %s
+                AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                AND (li.local_ledger_item_type IS NULL OR li.local_ledger_item_type <> 9)
+                AND l.local_ledger_approver_status = %d
+              GROUP BY li.local_product_sku",
+            $from . ' 00:00:00',
+            $to . ' 23:59:59',
+            self::APPROVED
+        ), ARRAY_A) ?: [];
+        if (!$counts) return [];
+
+        $ledger = [];
+        foreach (self::ledger($from, $to) as $row) {
+            $ledger[(string) $row['sku']] = $row;
+        }
+        $labels = [
+            'nhap' => 'Nhập', 'nhap_lai' => 'Nhập lại', 'nhap_nb' => 'Nhập NB',
+            'xuat_nb' => 'Xuất NB', 'xuat_ban' => 'Bán', 'xuat_tra' => 'Xuất trả',
+            'xuat_dc' => 'Xuất ĐC', 'dc_signed' => 'ĐC', 'khac' => 'Khác',
+        ];
+        $fmt = static function ($n) {
+            $n = round((float) $n, 2);
+            return floor($n) == $n ? number_format($n, 0, ',', '.') : rtrim(rtrim(number_format($n, 2, ',', '.'), '0'), ',');
+        };
+
+        $out = [];
+        foreach ($counts as $c) {
+            $sku = (string) $c['sku'];
+            $r = $ledger[$sku] ?? [];
+            $parts = [];
+            foreach ($labels as $k => $label) {
+                $v = (float) ($r[$k] ?? 0);
+                if (abs($v) < 0.0001) continue;
+                $parts[] = $label . ' ' . (in_array($k, ['dc_signed', 'khac'], true) && $v > 0 ? '+' : '') . $fmt($v);
+            }
+            $out[$sku] = [
+                'lines'    => (int) $c['n'],
+                // Mọi cột bù trừ về 0 (vd điều chỉnh +1 rồi −1) vẫn là có phát sinh
+                'summary'  => $parts ? implode(' · ', $parts) : ((int) $c['n'] . ' dòng phiếu, bù trừ về 0'),
+                'ton_dau'  => (float) ($r['ton_dau'] ?? 0),
+                'ton_cuoi' => (float) ($r['ton_cuoi'] ?? 0),
+            ];
+        }
+        return $out;
+    }
+
+    /**
      * THẺ KHO CHI TIẾT 1 mã hàng: từng giao dịch nhập/xuất (bán, nội bộ, điều chỉnh, hoàn…) trong kỳ,
      * kèm phiếu (ưu tiên phiếu cha) + tồn lũy kế. Công thức tồn KHỚP get_inventory_for_skus (BTsoft chuẩn):
      * item_type 1/3/21 CỘNG, 2 TRỪ; chỉ phiếu APPROVED; loại type 9 (đơn đặt).

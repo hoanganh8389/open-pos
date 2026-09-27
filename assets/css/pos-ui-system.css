@@ -1869,7 +1869,8 @@ body.pos-ui-v2 .pos-stock-report .pos-group-filter-options > .pos-group-filter-r
   padding: 0;
 }
 
-.pos-stock-actions .pos-excel-export-btn {
+.pos-stock-actions .pos-excel-export-btn,
+.pos-stock-actions .pos-stock-export-short {
   grid-column: 1 / -1;
 }
 
@@ -3247,3 +3248,93 @@ body.pos-ui-v2 #pos-sales-collection-report .pos-report-sidebar-actions .pos-exc
 body.pos-ui-v2 #pos-sales-collection-report .pos-report-sidebar-actions :is(.pos-grid-reset-btn, #pos-sales-collection-refresh) {
     min-width: 0;
 }
+
+/* Báo cáo tồn kho — ô "SL theo ĐVT bán": số / đơn vị / phần lẻ tách màu cho
+   các chị đi kiểm kho không đọc nhầm (xem saleQtyCell() ở pos-stock-report.js). */
+.pos-stock-report .pos-sq-cell { white-space: nowrap; }
+.pos-stock-report .pos-sq-n { font-weight: 800; color: #0f172a; font-size: 1.05em; }
+.pos-stock-report .pos-sq-n.is-neg { color: #dc2626; }
+.pos-stock-report .pos-sq-sep { color: #94a3b8; font-weight: 700; }
+.pos-stock-report .pos-sq-u {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.pos-stock-report .pos-sq-r {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #fff7ed;
+  color: #c2410c;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Báo cáo tồn kho — khối "Kiểm đặc biệt" (mã có phát sinh ở sổ kho) */
+.pos-stock-special {
+  flex: 0 0 auto;
+  margin-top: 10px;
+  padding: 8px;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  background: #fffbeb;
+}
+.pos-stock-special__title { font-size: 12px; font-weight: 700; color: #92400e; margin-bottom: 6px; }
+.pos-stock-special__title small { display: block; font-weight: 400; color: #a16207; font-size: 10.5px; }
+.pos-stock-special__dates { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.pos-stock-special__dates input { min-width: 0; flex: 1 1 0; font-size: 11px; padding: 2px 4px; }
+.pos-stock-special__dates span { color: #a16207; }
+.pos-stock-special .pos-stock-special-btn {
+  width: 100%;
+  min-height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: #f59e0b;
+  color: #fff;
+  font-weight: 800;
+  font-size: 12px;
+}
+.pos-stock-special .pos-stock-special-btn:hover { background: #d97706; }
+.pos-stock-special .pos-stock-special-btn:disabled { opacity: .6; cursor: wait; }
+.pos-stock-workspace.is-filter-collapsed .pos-stock-special { display: none; }
+.pos-stock-special-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  background: #fffbeb;
+  border-bottom: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 12px;
+}
+.pos-stock-special-bar[hidden] { display: none; }
+.pos-stock-special-bar span { flex: 1 1 320px; }
+
+/* ── Sửa khung trái Báo cáo tồn kho sau khi thêm khối "Kiểm đặc biệt" ──────
+   Khung có chiều cao cố định: danh sách nhóm hàng đang chiếm cứng 32vh đẩy các
+   nút dưới cùng (Đặt lại cột / Làm mới) ra khỏi khung. Thu danh sách lại.
+   KHÔNG đặt overflow cho .pos-report-filter-card: tiêu đề "Tiêu chí tìm kiếm"
+   nằm đè lên viền khung (margin âm) — overflow sẽ cắt mất nó. */
+body.pos-ui-v2 .pos-stock-report .pos-group-filter-options {
+  height: clamp(120px, 22vh, 300px);
+}
+.pos-stock-report .pos-stock-actions { flex: 0 0 auto; }
+
+/* Ô ngày của Kiểm đặc biệt: CSS chung .pos-filter-input (14px, đệm 10px) làm
+   cắt mất năm "28/09/202…" — ép gọn lại cho vừa khung 246px. */
+body.pos-ui-v2 .pos-stock-report .pos-stock-special__dates input.pos-filter-input {
+  min-height: 28px !important;
+  height: 28px;
+  padding: 0 3px !important;
+  border-radius: 6px;
+  font-size: 11.5px !important;
+  letter-spacing: -0.2px;
+}
+.pos-stock-report .pos-stock-special__dates { gap: 3px; }
+.pos-stock-report .pos-stock-special__dates span { font-size: 11px; flex: 0 0 auto; }

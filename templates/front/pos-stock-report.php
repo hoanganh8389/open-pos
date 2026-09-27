@@ -31,15 +31,34 @@ tgs_pos_layout_header('Tồn kho', 'stock_report');
             </div>
         </div>
         <div id="pos-stock-count" class="pos-stock-result-count">Chưa tải</div>
+        <!--
+            KIỂM ĐẶC BIỆT: chỉ các mã CÓ PHÁT SINH ở sổ kho trong kỳ (mặc định hôm
+            nay) — cùng cách tính với màn "Sổ kho theo mặt hàng": có bất kỳ dòng
+            nhập / xuất / điều chỉnh… nào giữa tồn đầu và tồn cuối. Mã không phát
+            sinh thì hôm đó không cần kiểm. Dùng khi bận, không kiểm hết được.
+        -->
+        <div class="pos-stock-special">
+            <div class="pos-stock-special__title">Kiểm đặc biệt <small>mã có phát sinh ở sổ kho</small></div>
+            <div class="pos-stock-special__dates">
+                <input type="date" id="pos-stock-special-from" class="pos-filter-input" aria-label="Từ ngày">
+                <span>→</span>
+                <input type="date" id="pos-stock-special-to" class="pos-filter-input" aria-label="Đến ngày">
+            </div>
+            <button id="pos-stock-special-btn" type="button" class="pos-btn pos-btn-sm pos-stock-special-btn" data-pos-ui-keep="1"
+                title="Lọc bảng + xuất Excel danh sách kiểm: chỉ các mã có nhập / xuất / điều chỉnh trong kỳ">Kiểm đặc biệt</button>
+        </div>
         <div class="pos-stock-actions">
+            <button id="pos-stock-export-short" type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-stock-export-short" title="Danh sách kiểm TOÀN BỘ mã của cửa hàng: STT, Mã hàng, Tên hàng, SL (ĐVT nhỏ nhất), SL theo ĐVT bán">Kiểm tổng cửa hàng</button>
             <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-stock-table" data-export-filename="bao-cao-ton-kho">
-                <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
+                <button type="button" class="pos-btn pos-btn-sm pos-btn-secondary pos-excel-export-btn" data-pos-ui-keep="1" title="Xuất MỌI cột của báo cáo — không khuyến khích, dùng Kiểm tổng / Kiểm đặc biệt để đi kiểm">Xuất đầy đủ</button>
             </div>
             <button id="pos-stock-refresh" type="button" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
         </div>
     </section>
 
     <section class="pos-stock-table-card mt-2 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
+        <!-- Đang ở chế độ Kiểm đặc biệt: bảng chỉ còn các mã có phát sinh -->
+        <div id="pos-stock-special-bar" class="pos-stock-special-bar" hidden></div>
         <div class="pos-stock-table-wrap overflow-auto">
             <table id="pos-stock-table" class="w-full text-sm" data-grid-schema="stock-compact-2">
                 <colgroup>
@@ -63,7 +82,7 @@ tgs_pos_layout_header('Tồn kho', 'stock_report');
                         <th class="px-2 py-1" data-grid-grow="1">Tên hàng</th>
                         <th class="px-2 py-1">Alias</th>
                         <th class="px-2 py-1 text-right" data-type="number" title="Tồn tính theo đơn vị NHỎ NHẤT (hộp, lon, gói…) — cùng đơn vị với cột ĐVT CB">Số lượng (ĐVT nhỏ nhất)</th>
-                        <th class="px-2 py-1" title="Tồn quy ra đơn vị BÁN chính (như cột Tồn khi tìm sản phẩm ở màn bán hàng) — phần không đủ 1 đơn vị bán ghi là lẻ theo đơn vị nhỏ nhất">SL theo ĐVT bán</th>
+                        <th class="px-2 py-1" data-type="text" title="Tồn quy ra đơn vị BÁN chính (như cột Tồn khi tìm sản phẩm ở màn bán hàng) — phần không đủ 1 đơn vị bán ghi là lẻ theo đơn vị nhỏ nhất">SL theo ĐVT bán</th>
                         <th class="px-2 py-1 text-right" data-type="money">ĐG CB</th>
                         <th class="px-2 py-1 text-right" data-type="money">Thành tiền</th>
                         <th class="px-2 py-1 text-right" data-type="number">SL đi đường</th>

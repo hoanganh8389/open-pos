@@ -108,6 +108,12 @@ final class TGS_POS_Stock_Report_Service
                 'unit' => (string) ($product['unit'] ?? ''),
                 'sale_unit' => (string) ($pricing[$sku]['sale_unit'] ?? ''),
                 'sale_unit_ratio' => (float) ($pricing[$sku]['sale_unit_ratio'] ?? 0),
+                'sale_qty_parts' => self::sale_unit_parts(
+                    $qty,
+                    (float) ($pricing[$sku]['sale_unit_ratio'] ?? 0),
+                    (string) ($pricing[$sku]['sale_unit'] ?? ''),
+                    (string) ($product['unit'] ?? '')
+                ),
                 'sale_qty_text' => self::sale_unit_qty_text(
                     $qty,
                     (float) ($pricing[$sku]['sale_unit_ratio'] ?? 0),
@@ -183,17 +189,20 @@ final class TGS_POS_Stock_Report_Service
 
     /**
      * TỒN THEO ĐVT BÁN — cùng cách tính với cột Tồn ở ô tìm sản phẩm màn bán
-     * hàng (formatSearchStock() trong assets/js/pos-ui.js), chỉ ghi đủ chữ hơn
-     * cho các chị đi kiểm kho đọc thẳng:
+     * hàng (formatSearchStock() trong assets/js/pos-ui.js), tách thành các PHẦN
+     * để màn hình tô màu riêng số / đơn vị / phần lẻ (các chị đi kiểm kho đọc
+     * nhầm khi số dính liền chữ "98Lon"):
      *
-     *   tồn 100 hộp, ĐVT bán Lốc_6 (tỉ lệ 6)  →  "16 Lốc_6 (+4 Hộp lẻ)"
-     *   tồn 96 hộp                             →  "16 Lốc_6"
-     *   mã không có ĐVT lớn (tỉ lệ ≤ 1)        →  "75 Lon"
-     *   tồn ≤ 0                                →  "0" / "-3 Hộp" (không chia lốc — "-1 (+1 hộp)" vô nghĩa)
+     *   tồn 100 hộp, ĐVT bán Lốc_6 (tỉ lệ 6) → n=16, u=Lốc_6, r=4, ru=Hộp
+     *   tồn 96 hộp                            → n=16, u=Lốc_6
+     *   mã không có ĐVT lớn (tỉ lệ ≤ 1)       → n=75, u=Lon
+     *   tồn ≤ 0                               → n=0 / n=-3 u=Hộp (không chia lốc)
      *
      * $qty luôn theo ĐVT NHỎ NHẤT (cột "Số lượng").
+     *
+     * @return array{n:string,u:string,r:string,ru:string,neg:bool}
      */
-    public static function sale_unit_qty_text($qty, $ratio, $sale_unit, $base_unit)
+    public static function sale_unit_parts($qty, $ratio, $sale_unit, $base_unit)
     {
         $qty = (float) $qty;
         $ratio = (float) $ratio;
@@ -205,24 +214,41 @@ final class TGS_POS_Stock_Report_Service
                 ? number_format($n, 0, ',', '.')
                 : rtrim(rtrim(number_format($n, 2, ',', '.'), '0'), ',');
         };
+        $out = ['n' => '', 'u' => '', 'r' => '', 'ru' => '', 'neg' => $qty < 0];
 
         if ($qty <= 0) {
-            if ($qty < 0 && $ratio > 1 && $base_unit !== '') {
-                return $fmt($qty) . ' ' . $base_unit;
+            $out['n'] = $fmt($qty);
+            if ($qty < 0) {
+                $out['u'] = $ratio > 1 ? $base_unit : ($sale_unit !== '' ? $sale_unit : $base_unit);
             }
-            return $fmt($qty);
+            return $out;
         }
 
         if ($ratio <= 1) {
-            $unit = $sale_unit !== '' ? $sale_unit : $base_unit;
-            return $fmt($qty) . ($unit !== '' ? ' ' . $unit : '');
+            $out['n'] = $fmt($qty);
+            $out['u'] = $sale_unit !== '' ? $sale_unit : $base_unit;
+            return $out;
         }
 
         $big = floor($qty / $ratio + 1e-9);
         $rem = round($qty - $big * $ratio, 2);
-        $text = $fmt($big) . ($sale_unit !== '' ? ' ' . $sale_unit : '');
+        $out['n'] = $fmt($big);
+        $out['u'] = $sale_unit;
         if ($rem > 0) {
-            $text .= ' (+' . $fmt($rem) . ($base_unit !== '' ? ' ' . $base_unit : '') . ' lẻ)';
+            $out['r'] = $fmt($rem);
+            $out['ru'] = $base_unit;
+        }
+        return $out;
+    }
+
+    /** Bản CHỮ của sale_unit_parts() — dùng cho Xuất Excel / tooltip: "16 - Lốc_6 (+4 Hộp lẻ)" */
+    public static function sale_unit_qty_text($qty, $ratio, $sale_unit, $base_unit)
+    {
+        $p = self::sale_unit_parts($qty, $ratio, $sale_unit, $base_unit);
+        // Số âm không dùng dấu "-" ngăn cách ("-3 - Hộp" dễ đọc nhầm)
+        $text = $p['n'] . ($p['u'] !== '' ? ($p['neg'] ? ' ' : ' - ') . $p['u'] : '');
+        if ($p['r'] !== '') {
+            $text .= ' (+' . $p['r'] . ($p['ru'] !== '' ? ' ' . $p['ru'] : '') . ' lẻ)';
         }
         return $text;
     }

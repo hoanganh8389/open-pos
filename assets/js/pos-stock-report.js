@@ -14,6 +14,13 @@
     var selectedGroups = [];
     var groupTree = {};
     var openedGroups = { root: true };
+    var shownRows = [];
+    /*
+     * KIỂM ĐẶC BIỆT: null = xem bình thường; {sku: {lines, summary}} = chỉ hiện
+     * các mã có phát sinh ở sổ kho trong kỳ (xem moved_skus() ở máy chủ).
+     */
+    var specialItems = null;
+    var specialRange = { from: '', to: '' };
 
     function initStockViewControls() {
         var main = document.querySelector('.pos-stock-report');
@@ -94,6 +101,28 @@
         return '<td data-stock-key="' + key + '" class="px-2 py-1 ' + (classes || '') + '" title="' + esc(value) + '">' + esc(value) + '</td>';
     }
 
+    /**
+     * Ô "SL theo ĐVT bán": tách SỐ / ĐƠN VỊ / PHẦN LẺ bằng màu + dấu "-" để
+     * đi kiểm kho không đọc nhầm (vd "98Lon" dính liền). textContent vẫn là
+     * chữ liền mạch "16 - Lốc_6 (+4 Hộp lẻ)" cho bộ lọc và Xuất Excel.
+     */
+    function saleQtyCell(row) {
+        var p = row.sale_qty_parts || null;
+        var text = row.sale_qty_text || '';
+        if (!p || p.n === undefined) {
+            return cell('sale_qty', text);
+        }
+        var html = '<span class="pos-sq-n' + (p.neg ? ' is-neg' : '') + '">' + esc(p.n) + '</span>';
+        if (p.u) {
+            // Số âm không dùng dấu "-" ngăn cách ("-3 - Hộp" dễ đọc nhầm)
+            html += '<span class="pos-sq-sep">' + (p.neg ? ' ' : ' - ') + '</span><span class="pos-sq-u">' + esc(p.u) + '</span>';
+        }
+        if (p.r) {
+            html += '<span class="pos-sq-r"> (+' + esc(p.r) + (p.ru ? ' ' + esc(p.ru) : '') + ' lẻ)</span>';
+        }
+        return '<td data-stock-key="sale_qty" class="px-2 py-1 pos-sq-cell" title="' + esc(text) + '">' + html + '</td>';
+    }
+
     function numberCell(key, value, classes) {
         var text = number(value);
         return cell(key, text, 'text-right ' + (classes || ''));
@@ -110,6 +139,7 @@
     }
 
     function render(rows) {
+        shownRows = rows;
         count.textContent = rows.length.toLocaleString('vi-VN') + ' m\u1eb7t h\u00e0ng';
         if (!rows.length) {
             body.innerHTML = '<tr><td colspan="12" class="px-3 py-10 text-center text-slate-500">Kh\u00f4ng c\u00f3 d\u1eef li\u1ec7u t\u1ed3n kho.</td></tr>';
@@ -132,7 +162,7 @@
                 cell('name', row.name) +
                 cell('alias', row.alias, 'text-slate-500') +
                 numberCell('qty', row.qty, 'font-semibold') +
-                cell('sale_qty', row.sale_qty_text || '', 'font-semibold text-indigo-700') +
+                saleQtyCell(row) +
                 moneyCell('price', row.price) +
                 moneyCell('amount', row.amount) +
                 numberCell('in_transit', row.in_transit) +
@@ -258,9 +288,114 @@
             if (selectedGroups.length && !rowGroups.some(function (name) { return selectedGroups.indexOf(name) !== -1; })) {
                 return false;
             }
+            if (specialItems && !Object.prototype.hasOwnProperty.call(specialItems, String(row.sku))) {
+                return false;
+            }
             return true;
         });
         render(rows);
+        renderSpecialBar();
+    }
+
+    /* ── Kiểm đặc biệt ─────────────────────────────────────────────────── */
+    function todayIso() {
+        var d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function viDate(iso) {
+        var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        return m ? m[3] + '/' + m[2] + '/' + m[1] : String(iso || '');
+    }
+    function rangeLabel() {
+        return specialRange.from === specialRange.to
+            ? 'ngày ' + viDate(specialRange.from)
+            : 'từ ' + viDate(specialRange.from) + ' đến ' + viDate(specialRange.to);
+    }
+
+    function renderSpecialBar() {
+        var bar = document.getElementById('pos-stock-special-bar');
+        if (!bar) return;
+        if (!specialItems) {
+            bar.hidden = true;
+            bar.innerHTML = '';
+            return;
+        }
+        bar.hidden = false;
+        bar.innerHTML = '<span><b>Kiểm đặc biệt</b> — ' + number(shownRows.length) + ' mã có phát sinh ở sổ kho ' + esc(rangeLabel())
+            + (selectedGroups.length ? ' (trong nhóm hàng đang chọn)' : '') + '. Mã không có trong danh sách: kỳ này không cần kiểm.</span>'
+            + '<button type="button" class="pos-btn pos-btn-sm pos-btn-secondary" data-pos-ui-keep="1" data-special="export">Tải lại Excel</button>'
+            + '<button type="button" class="pos-btn pos-btn-sm pos-btn-secondary" data-pos-ui-keep="1" data-special="clear">Xem tất cả mã</button>';
+    }
+
+    function runSpecialCheck() {
+        var btn = document.getElementById('pos-stock-special-btn');
+        var fromEl = document.getElementById('pos-stock-special-from');
+        var toEl = document.getElementById('pos-stock-special-to');
+        var from = (fromEl && fromEl.value) || todayIso();
+        var to = (toEl && toEl.value) || from;
+        if (!allRows.length) {
+            window.alert('Báo cáo tồn chưa tải xong, đợi một chút rồi bấm lại.');
+            return;
+        }
+        if (btn) { btn.disabled = true; btn.textContent = 'Đang lấy mã phát sinh…'; }
+
+        var data = new FormData();
+        data.append('action', 'tgs_pos_stock_moved_skus');
+        data.append('nonce', config.nonce || '');
+        data.append('from', from);
+        data.append('to', to);
+        fetch(config.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
+            .then(function (response) { return response.json(); })
+            .then(function (result) {
+                if (!result.success) throw new Error(result.data && result.data.message ? result.data.message : 'Không lấy được mã phát sinh.');
+                var items = result.data.items || {};
+                specialRange = { from: result.data.from || from, to: result.data.to || to };
+                if (!Object.keys(items).length) {
+                    specialItems = null;
+                    applyFilters();
+                    window.alert('Không có mã hàng nào phát sinh ở sổ kho ' + rangeLabel() + ' — không cần kiểm đặc biệt.');
+                    return;
+                }
+                specialItems = items;
+                applyFilters();
+                exportSpecial();
+            })
+            .catch(function (error) { window.alert(error.message); })
+            .then(function () {
+                if (btn) { btn.disabled = false; btn.textContent = 'Kiểm đặc biệt'; }
+            });
+    }
+
+    /** Excel danh sách kiểm đặc biệt: chỉ mã có phát sinh + phát sinh gì + cột ghi SL kiểm thực tế. */
+    function exportSpecial() {
+        if (!specialItems) return;
+        if (!window.XLSX || !window.XLSX.utils) {
+            window.alert('Không tải được thư viện tạo Excel. Vui lòng tải lại trang.');
+            return;
+        }
+        if (!shownRows.length) {
+            window.alert('Không có mã nào để xuất (kiểm tra lại bộ lọc nhóm hàng).');
+            return;
+        }
+        var data = [
+            ['KIỂM ĐẶC BIỆT — mã có phát sinh ở sổ kho ' + rangeLabel()],
+            ['STT', 'Mã hàng', 'Tên hàng', 'SL (ĐVT nhỏ nhất)', 'SL theo ĐVT bán', 'Phát sinh trong kỳ', 'SL kiểm thực tế'],
+        ];
+        shownRows.forEach(function (row, index) {
+            var it = specialItems[String(row.sku)] || {};
+            data.push([index + 1, String(row.sku || ''), row.name || '', Number(row.qty || 0), row.sale_qty_text || '', it.summary || '', '']);
+        });
+        var sheet = window.XLSX.utils.aoa_to_sheet(data);
+        for (var r = 2; r < data.length; r++) {
+            var addr = window.XLSX.utils.encode_cell({ r: r, c: 1 });
+            if (sheet[addr]) { sheet[addr].t = 's'; }
+        }
+        sheet['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 44 }, { wch: 16 }, { wch: 26 }, { wch: 36 }, { wch: 16 }];
+        sheet['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }];
+        var book = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(book, sheet, 'Kiểm đặc biệt');
+        window.XLSX.writeFile(book, 'kiem-dac-biet-' + specialRange.from.replace(/-/g, '')
+            + (specialRange.to !== specialRange.from ? '-' + specialRange.to.replace(/-/g, '') : '') + '.xlsx');
     }
 
     function load() {
@@ -285,7 +420,60 @@
             });
     }
 
+    /** Xuất Excel RÚT GỌN: chỉ 5 cột, theo đúng các dòng đang hiển thị (đã lọc nhóm hàng). */
+    function exportShort() {
+        if (!window.XLSX || !window.XLSX.utils) {
+            window.alert('Không tải được thư viện tạo Excel. Vui lòng tải lại trang.');
+            return;
+        }
+        if (!shownRows.length) {
+            window.alert('Chưa có dữ liệu để xuất.');
+            return;
+        }
+        var data = [['STT', 'Mã hàng', 'Tên hàng', 'SL (ĐVT nhỏ nhất)', 'SL theo ĐVT bán']];
+        var total = 0;
+        shownRows.forEach(function (row, index) {
+            total += Number(row.qty || 0);
+            data.push([index + 1, String(row.sku || ''), row.name || '', Number(row.qty || 0), row.sale_qty_text || '']);
+        });
+        data.push(['', '', 'Tổng cộng', total, '']);
+
+        var sheet = window.XLSX.utils.aoa_to_sheet(data);
+        // Mã hàng giữ dạng CHỮ (không mất số 0 đầu / không thành số mũ).
+        for (var r = 1; r <= shownRows.length; r++) {
+            var addr = window.XLSX.utils.encode_cell({ r: r, c: 1 });
+            if (sheet[addr]) { sheet[addr].t = 's'; }
+        }
+        sheet['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 48 }, { wch: 18 }, { wch: 28 }];
+        var book = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(book, sheet, 'Tồn kho');
+        var d = new Date();
+        var stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+        window.XLSX.writeFile(book, 'kiem-tong-cua-hang-' + stamp + '.xlsx');
+    }
+
     document.getElementById('pos-stock-refresh').addEventListener('click', load);
+    var exportShortBtn = document.getElementById('pos-stock-export-short');
+    if (exportShortBtn) exportShortBtn.addEventListener('click', function () {
+        // Kiểm TỔNG = toàn bộ mã: đang ở chế độ Kiểm đặc biệt thì thoát ra trước
+        if (specialItems) { specialItems = null; applyFilters(); }
+        exportShort();
+    });
+    (function initSpecial() {
+        var today = todayIso();
+        var fromEl = document.getElementById('pos-stock-special-from');
+        var toEl = document.getElementById('pos-stock-special-to');
+        if (fromEl && !fromEl.value) fromEl.value = today;
+        if (toEl && !toEl.value) toEl.value = today;
+        var btn = document.getElementById('pos-stock-special-btn');
+        if (btn) btn.addEventListener('click', runSpecialCheck);
+        var bar = document.getElementById('pos-stock-special-bar');
+        if (bar) bar.addEventListener('click', function (event) {
+            var action = event.target && event.target.getAttribute('data-special');
+            if (action === 'export') exportSpecial();
+            if (action === 'clear') { specialItems = null; applyFilters(); }
+        });
+    }());
     groupContainer.addEventListener('change', function (event) {
         var row = event.target.closest('[data-group-node]');
         if (!row || !groupContainer.contains(row)) return;
