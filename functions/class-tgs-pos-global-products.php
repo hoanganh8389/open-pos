@@ -104,6 +104,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
                     ? array_values(array_map('strval', $args['category_path']))
                     : trim((string) ($args['category_path'] ?? '')),
                 'retail_only' => !empty($args['retail_only']),
+                'adjustable_only' => !empty($args['adjustable_only']),
                 'retail_skus' => !empty($args['retail_only']) && class_exists('TGS_POS_Material_Policy')
                     ? TGS_POS_Material_Policy::get_allowed_retail_skus()
                     : [],
@@ -442,6 +443,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 'blog_id' => $blog_id,
                 'category_path' => $args['category_path'] ?? '',
                 'retail_only' => !empty($args['retail_only']),
+                'adjustable_only' => !empty($args['adjustable_only']),
             ]);
             $rows = self::get_cached_search_rows($cache_key);
 
@@ -485,6 +487,11 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 );
                 $where[] = $visibility_filter['sql'];
                 $params = array_merge($params, $visibility_filter['params']);
+            }
+
+            if (!empty($args['adjustable_only']) && class_exists('TGS_POS_Material_Policy')) {
+                // Xuất điều chỉnh: đúng luật HTsoft sp_InsertDIEUCHINHCT (MHTID=5 hoặc BIT1=1).
+                $where[] = TGS_POS_Material_Policy::adjustable_sql('p');
             }
 
             if ($query !== '') {
@@ -1021,6 +1028,11 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 $params = array_merge($params, $visibility_filter['params']);
             }
 
+            if (!empty($args['adjustable_only']) && class_exists('TGS_POS_Material_Policy')) {
+                // Xuất điều chỉnh: đúng luật HTsoft sp_InsertDIEUCHINHCT (MHTID=5 hoặc BIT1=1).
+                $where[] = TGS_POS_Material_Policy::adjustable_sql('p');
+            }
+
             if ($args['tracking_filter'] === 'tracking') {
                 $where[] = 'p.global_product_is_tracking = 1';
             } elseif ($args['tracking_filter'] === 'no-tracking') {
@@ -1214,6 +1226,9 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 'unit' => (string) ($product['global_product_unit'] ?? ''),
                 // Co "Hang chinh" (MATHANG.MAINITEM) keo tu HTsoft (read-only ben minh).
                 'is_main' => (int) ($product['global_product_is_main'] ?? 0),
+                // Loại mặt hàng HTsoft: 5 = chỉ nhập, không bán; BIT1=1 = được xuất điều chỉnh.
+                'htsoft_type' => (int) ($product['global_product_htsoft_type'] ?? 0),
+                'htsoft_bit1' => (int) ($product['global_product_htsoft_bit1'] ?? 0),
                 'barcode_main' => (string) ($product['global_product_barcode_main'] ?? ''),
                 'price' => $price_after_tax,
                 'price_before_tax' => $tax > 0
@@ -1475,7 +1490,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 && method_exists('TGS_POS_Material_Policy', 'get_effective_settings_cache_key')
                 ? TGS_POS_Material_Policy::get_effective_settings_cache_key()
                 : 'default';
-            $cache_key = 'tgs_pos_all_products_v4_' . $blog_id . '_' . $policy_key;
+            // v7: gộp cờ HTsoft (htsoft_type/bit1) + lọc mã theo mọi giao dịch của website.
+            $cache_key = 'tgs_pos_all_products_v7_' . $blog_id . '_' . $policy_key;
 
             // Check PHP memory cache trước
             $cached = wp_cache_get($cache_key, 'tgs_pos');
@@ -1490,9 +1506,10 @@ if (!class_exists('TGS_POS_Global_Products')) {
             //
             // Trước đây nạp TOÀN BỘ ~20k sản phẩm của bảng global — phần lớn là
             // hàng shop này chưa từng nhập/xuất/điều chỉnh ⇒ dữ liệu thừa, tải chậm.
-            // Nay gom mã hàng từ wp_<blog>_local_ledger_item (đã có index
-            // idx_local_product_sku) rồi mới JOIN sang bảng sản phẩm global để
-            // lấy tên/barcode/ảnh… ⇒ nhẹ hơn nhiều và luôn đúng phạm vi shop.
+            // Nay gom mã hàng từ mọi giao dịch của website rồi mới
+            // JOIN sang bảng sản phẩm global để lấy tên/barcode/ảnh… Trạng thái
+            // duyệt và xóa mềm của phiếu/item không dùng để loại SKU khỏi tìm kiếm;
+            // các trạng thái này chỉ ảnh hưởng phép tính tồn kho.
             $ledger_item_table = $wpdb->get_blog_prefix($blog_id) . 'local_ledger_item';
             $under24_table     = self::milk_under24_table();
             $has_ledger        = self::table_exists($ledger_item_table);
@@ -1509,6 +1526,10 @@ if (!class_exists('TGS_POS_Global_Products')) {
                             p.global_product_tax AS tax,
                             p.global_product_is_kct AS is_kct,
                             p.global_product_is_main AS is_main";
+            if (class_exists('TGS_POS_Material_Policy')) {
+                // Loại mặt hàng HTsoft (MHTID/BIT1) → cột "Ghi chú" + chặn thêm giỏ mã cấm bán.
+                $select_cols .= ', ' . TGS_POS_Material_Policy::htsoft_select_sql('p');
+            }
 
             if ($has_ledger) {
                 $sql = "SELECT {$select_cols}
@@ -1590,6 +1611,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
                     'is_kct' => (int) ($row['is_kct'] ?? 0),
                     // Co "Hang chinh" (MATHANG.MAINITEM) keo tu HTsoft: 1 -> uu tien bang gia cong ty.
                     'is_main' => (int) ($row['is_main'] ?? 0),
+                    'htsoft_type' => (int) ($row['htsoft_type'] ?? 0),
+                    'htsoft_bit1' => (int) ($row['htsoft_bit1'] ?? 0),
                     'has_price' => $price ? (bool) $price['has_price'] : false,
                 ];
 
@@ -1631,4 +1654,3 @@ if (!class_exists('TGS_POS_Global_Products')) {
         }
     }
 }
-

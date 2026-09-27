@@ -292,6 +292,27 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
     .pit-log-item.tone-amber .pit-log-ttl { color: #92400e; }
     .pit-log-dir { display: inline-block; font-size: 11px; border: 1px solid #cbd5e1; border-radius: 6px;
         padding: 0 6px; color: #475569; }
+    /* Chi tiết 1 dòng nhật ký: thay đổi trước → sau, dòng hàng, dấu vết HTsoft */
+    .pit-log-more { margin-top: 6px; font-size: 12px; font-weight: 600; color: #1d4ed8; background: #eff6ff;
+        border: 1px solid #bfdbfe; border-radius: 6px; padding: 2px 9px; cursor: pointer; }
+    .pit-log-more:hover { background: #dbeafe; }
+    .pit-log-x { margin-top: 8px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; }
+    .pit-log-x h5 { font-size: 12.5px; font-weight: 700; color: #374151; margin: 8px 0 4px; }
+    .pit-log-x h5:first-child { margin-top: 0; }
+    .pit-log-x table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .pit-log-x th, .pit-log-x td { border-bottom: 1px solid #f1f5f9; padding: 4px 6px; text-align: left; vertical-align: top; }
+    .pit-log-x th { color: #64748b; font-weight: 600; background: #f8fafc; }
+    .pit-log-x td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .pit-log-x .k-add { color: #15803d; font-weight: 600; }
+    .pit-log-x .k-remove { color: #b91c1c; font-weight: 600; }
+    .pit-log-x .k-change { color: #b45309; font-weight: 600; }
+    .pit-log-x .old { color: #94a3b8; text-decoration: line-through; }
+    .pit-log-x .new { color: #111827; font-weight: 600; }
+    .pit-log-x .trace { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 12.5px; }
+    .pit-log-x .trace span:nth-child(odd) { color: #64748b; }
+    .pit-log-x pre { font-size: 11px; background: #f8fafc; border-radius: 6px; padding: 8px; max-height: 220px;
+        overflow: auto; white-space: pre-wrap; word-break: break-all; margin: 4px 0 0; }
+    .pit-log-x .copy { font-size: 11px; margin-left: 6px; color: #2563eb; cursor: pointer; background: none; border: 0; }
 </style>
 
 <div class="pit-toast" id="pit-toast" role="status" aria-live="polite"></div>

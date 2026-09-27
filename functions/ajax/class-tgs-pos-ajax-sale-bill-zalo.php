@@ -293,9 +293,14 @@ class TGS_POS_Ajax_Sale_Bill_Zalo
             "SELECT user_id FROM {$wpdb->prefix}local_ledger WHERE local_ledger_id = %d",
             $ledger_id
         ));
-        if ($uid <= 0) {
-            $uid = get_current_user_id();
-        }
+        return self::cashier_label_for_user($uid > 0 ? $uid : get_current_user_id());
+    }
+
+    /** Nhãn NV của một user — dùng chung cho các sự kiện khác (vd bấm "Đã thanh toán" QR) */
+    public static function cashier_label_for_user($uid)
+    {
+        global $wpdb;
+        $uid = (int) $uid;
         $user = get_userdata($uid);
         $label = $user ? (string) ($user->display_name ?: $user->user_login) : '';
 

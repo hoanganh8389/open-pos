@@ -1595,7 +1595,8 @@ if (
         --pos-search-col-unit: 92px;
         --pos-search-col-stock: 130px;
         --pos-search-col-price: 130px;
-        --pos-search-table-width: calc(var(--pos-search-col-stt) + var(--pos-search-col-sku) + var(--pos-search-col-name) + var(--pos-search-col-unit) + var(--pos-search-col-stock) + var(--pos-search-col-price));
+        --pos-search-col-note: 170px;
+        --pos-search-table-width: calc(var(--pos-search-col-stt) + var(--pos-search-col-sku) + var(--pos-search-col-name) + var(--pos-search-col-unit) + var(--pos-search-col-stock) + var(--pos-search-col-price) + var(--pos-search-col-note));
         position: absolute;
         top: calc(100% + 6px);
         left: 0;
@@ -1671,6 +1672,10 @@ if (
         width: var(--pos-search-col-price) !important;
     }
 
+    .pos-compact-table--search col.col-note {
+        width: var(--pos-search-col-note) !important;
+    }
+
     .pos-compact-table--search th,
     .pos-compact-table--search td {
         padding: 7px 8px;
@@ -1725,6 +1730,21 @@ if (
         width: var(--pos-search-col-price) !important;
         min-width: var(--pos-search-col-price) !important;
         max-width: var(--pos-search-col-price) !important;
+    }
+
+    .pos-compact-table--search th:nth-child(7),
+    .pos-compact-table--search td:nth-child(7) {
+        width: var(--pos-search-col-note) !important;
+        min-width: var(--pos-search-col-note) !important;
+        max-width: var(--pos-search-col-note) !important;
+        text-align: left;
+    }
+
+    /* Ghi chú: mã HTsoft cấm bán (MHTID=5) — chỉ dùng xuất điều chỉnh */
+    .pos-compact-table--search td[data-search-key="note"] .pos-search-note--nosale {
+        color: #b91c1c;
+        font-weight: 600;
+        font-size: 0.92em;
     }
 
     .pos-compact-table--search td:nth-child(3),
@@ -5826,6 +5846,7 @@ if (
                                             <col class="col-unit">
                                             <col class="col-stock">
                                             <col class="col-price">
+                                            <col class="col-note">
                                         </colgroup>
                                         <thead x-on:mousedown.stop x-on:click.stop>
                                             <tr>
@@ -5835,6 +5856,7 @@ if (
                                                 <th data-search-key="unit">Đơn vị</th>
                                                 <th data-search-key="stock">Tồn</th>
                                                 <th data-search-key="price">Đơn giá</th>
+                                                <th data-search-key="note">Ghi chú</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -5872,10 +5894,15 @@ if (
                                                         :title="product._priceFresh ? '' : 'Đơn giá nạp sẵn từ đầu phiên, đang cập nhật lại…'"
                                                         x-text="formatNumber(product.large_unit_price || product.price || 0)">
                                                     </td>
+                                                    <td data-search-key="note">
+                                                        <span x-show="Number(product.htsoft_type) === 5"
+                                                            class="pos-search-note--nosale"
+                                                            title="HTsoft quy định mã này không được bán (MHTID=5)">Không được bán — chỉ xuất điều chỉnh</span>
+                                                    </td>
                                                 </tr>
                                             </template>
                                             <tr x-show="!isResolvingSearch && searchResults.length === 0">
-                                                <td colspan="6" class="pos-compact-table__empty">Không tìm thấy sản phẩm
+                                                <td colspan="7" class="pos-compact-table__empty">Không tìm thấy sản phẩm
                                                     phù hợp.</td>
                                             </tr>
                                         </tbody>

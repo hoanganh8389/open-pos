@@ -906,6 +906,22 @@ class TGS_POS_Ajax_Order
                      * không phải số ĐVT bán. So nhầm là tặng vượt tồn.
                      */
                     $current_stock = self::get_product_stock_for_pos_order($gift_product_id);
+                    /*
+                     * TRỪ phần CÙNG MÃ đã nằm ở các dòng trước của đơn (dòng bán
+                     * hoặc quà khác). Trước đây so quà với TOÀN BỘ tồn: bán 8 vỉ
+                     * (32 hộp) + tặng 2 hộp cùng mã, tồn 33 → mỗi dòng tự "đủ",
+                     * cộng lại xuất âm 1 hộp (vụ 211132001 Phố Lu).
+                     */
+                    if ($current_stock !== null) {
+                        $gift_sku_now = trim((string) ($gift['sku'] ?? ''));
+                        foreach ($products_data as $prev_line) {
+                            $same = ((int) ($prev_line['tgs_product_id'] ?? $prev_line['product_id'] ?? 0) === (int) $gift_product_id)
+                                || ($gift_sku_now !== '' && trim((string) ($prev_line['sku'] ?? '')) === $gift_sku_now);
+                            if ($same) {
+                                $current_stock -= (float) ($prev_line['quantity'] ?? 0);
+                            }
+                        }
+                    }
                     if ($current_stock !== null && $current_stock <= 0) {
                         continue;
                     }
@@ -6460,6 +6476,16 @@ class TGS_POS_Ajax_Order
 
         self::invalidate_dashboard_cache();
 
+        if ($qr_payment && class_exists('TGS_POS_QR_Manual_Confirm')) {
+            TGS_POS_QR_Manual_Confirm::fire([
+                'source'      => 'extra',
+                'payment_id'  => $payment_request_id,
+                'paid_before' => !empty($qr_payment['is_paid']),
+                'order_id'    => $order_id,
+                'amount'      => $amount,
+            ]);
+        }
+
         // Đẩy phiếu thu THU THÊM vào hóa đơn HTsoft đã có (nếu đơn đã đẩy). Lỗi -> cảnh báo,
         // KHÔNG chặn (phiếu thu local đã lưu).
         $htsoft_warning = '';
@@ -6781,6 +6807,16 @@ class TGS_POS_Ajax_Order
         $wpdb->query('COMMIT');
 
         self::invalidate_dashboard_cache();
+
+        if ($qr_payment && $transfer_receipt_id > 0 && class_exists('TGS_POS_QR_Manual_Confirm')) {
+            TGS_POS_QR_Manual_Confirm::fire([
+                'source'      => 'extra_multi',
+                'payment_id'  => $payment_request_id,
+                'paid_before' => !empty($qr_payment['is_paid']),
+                'order_id'    => $order_id,
+                'amount'      => $transfer_amount,
+            ]);
+        }
 
         // Đẩy các phiếu thu THU THÊM (Đa HTTT) vào hóa đơn HTsoft đã có. $new_receipt_ids
         // cùng thứ tự với $lines. Lỗi -> cảnh báo, KHÔNG chặn.
@@ -8846,6 +8882,23 @@ class TGS_POS_Ajax_Order
         // Nhân viên chủ động xác nhận → coi như đã thanh toán (chịu trách nhiệm thủ công)
         $effective_paid = $is_paid || $force_commit;
 
+        /*
+         * Nhân viên bấm "Đã thanh toán" → báo nhóm Zalo của shop (nếu bật).
+         * $is_paid đọc TRƯỚC mark_paid_manually(): lúc bấm tiền đã về hay chưa.
+         * Chỉ gọi khi xác nhận xong (payment_synced), không gọi ở vòng poll tự động.
+         */
+        $notify_manual = static function (array $resp) use ($force_commit, $is_paid, $wc_order_id, $sale_ledger_id) {
+            if (!$force_commit || empty($resp['payment_synced']) || !class_exists('TGS_POS_QR_Manual_Confirm')) {
+                return;
+            }
+            TGS_POS_QR_Manual_Confirm::fire([
+                'source'      => 'sale',
+                'payment_id'  => $wc_order_id,
+                'paid_before' => $is_paid,
+                'order_id'    => (int) ($resp['order_id'] ?? 0) ?: $sale_ledger_id,
+            ]);
+        };
+
         $response = [
             'status' => $order_status,
             'is_paid' => $effective_paid,
@@ -8884,6 +8937,7 @@ class TGS_POS_Ajax_Order
                     $committed_sale_id = self::get_committed_sale_id($wc_order_id);
                     $response['order_id'] = $committed_sale_id;
                     $response['payment_synced'] = $committed_sale_id > 0;
+                    $notify_manual($response);
                     wp_send_json_success($response);
                 }
 
@@ -8968,6 +9022,7 @@ class TGS_POS_Ajax_Order
             }
         }
 
+        $notify_manual($response);
         wp_send_json_success($response);
     }
 

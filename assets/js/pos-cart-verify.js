@@ -129,6 +129,7 @@ window.posCartVerifyMethods = {
     // Xử lý TỪNG TAB theo thứ tự: tab xử lý trước bị kẹp sẽ nhả tồn cho tab sau
     tabs.forEach((tab) => {
       if (!tab || !Array.isArray(tab.cart)) return;
+      this._dropNotForSaleLines(tab, stockMap, report);
       tab.cart.forEach((item) => {
         if (!item || String(item.sku || "").trim() === "") return;
         this._verifyLine(item, stockMap, configMap, report, tab);
@@ -154,6 +155,13 @@ window.posCartVerifyMethods = {
    */
   _announceSilentSync(report) {
     if (typeof this.showToast !== "function") return;
+
+    const noSale = report.changes.filter((c) => c.type === "not_for_sale");
+    if (noSale.length > 0) {
+      const names = noSale.map((c) => c.sku).join(", ");
+      this.showToast("error", `Đã bỏ khỏi giỏ ${names}: hệ thống quy định không được bán (chỉ dùng xuất điều chỉnh)`);
+      return;
+    }
 
     if (report.blockers.length > 0) {
       /*
@@ -323,7 +331,9 @@ window.posCartVerifyMethods = {
 
     // 2 request song song: tồn kho realtime + cấu hình ĐVT/giá theo bảng giá
     const [stockMap, configMap] = await Promise.all([
-      this.fetchStockMapForSkus(skus),
+      // skipStock: KHÔNG hỏi tồn ở bước bấm Thanh toán — create_order chốt tồn lần cuối (dưới khoá,
+      // cộng dồn bán + quà theo mã, đúng công thức Báo cáo tồn kho). Đỡ 1 lượt tính tồn + tồn HTsoft.
+      this.fetchStockMapForSkus(skus, { skipStock: true }),
       typeof this.fetchSaleUnitConfigsBySkus === "function"
         ? this.fetchSaleUnitConfigsBySkus(skus, true, true) // live=true: giá THẬT từ HTsoft (chốt cuối)
         : Promise.resolve({}),
@@ -331,11 +341,15 @@ window.posCartVerifyMethods = {
 
     report.refreshed = true;
 
+    this._dropNotForSaleLines(tab, stockMap, report);
+
     for (const item of lines) {
+      if (!tab.cart.includes(item)) continue;
       this._verifyLine(item, stockMap, configMap, report, tab);
     }
 
     this._verifyGiftQuotas(report);
+    this._verifySkuTotals(tab, stockMap, report);
 
     // Giỏ vừa đổi số lượng/giá → tính lại tiền và khuyến mãi
     if (report.changes.length > 0) {
@@ -394,9 +408,11 @@ window.posCartVerifyMethods = {
       if (!stockInfo) return;
 
       const notes = [];
-      const freshStock = Number(stockInfo.qty || 0);
+      // Bước bấm THANH TOÁN không hỏi tồn (server chốt tồn lần cuối lúc tạo đơn) → bỏ mọi nhánh tồn.
+      const stockSkipped = !!stockInfo.stock_skipped;
+      const freshStock = stockSkipped ? Number(item.stockQty || 0) : Number(stockInfo.qty || 0);
       const oldStock = Number(item.stockQty || 0);
-      item.stockQty = freshStock;
+      if (!stockSkipped) item.stockQty = freshStock;
       item.stock_qty = freshStock;
 
       /*
@@ -443,7 +459,7 @@ window.posCartVerifyMethods = {
       // Tồn phải được kiểm tra trước mọi nhánh giá/ĐVT có thể return sớm.
       const usedElsewhere = this._verifyUsedElsewhere(item);
       const usedOtherTabs = usedElsewhere.total;
-      const available = Math.max(0, freshStock - usedOtherTabs);
+      const available = stockSkipped ? Infinity : Math.max(0, freshStock - usedOtherTabs);
 
       if (available <= 0) {
         let msg;
@@ -655,11 +671,84 @@ window.posCartVerifyMethods = {
     }
   },
 
+  /**
+   * Tự bỏ khỏi giỏ các mã HTsoft quy định KHÔNG ĐƯỢC BÁN (MATHANG.MHTID = 5 —
+   * vật tư chỉ nhập, chỉ dùng xuất điều chỉnh). HTsoft sẽ từ chối cả hóa đơn
+   * (sp_InsertBANCTHOADON) nên không có lý do giữ lại; ghi vào report.changes
+   * để modal/toast báo rõ cho thu ngân.
+   */
+  _dropNotForSaleLines(tab, stockMap, report) {
+    if (!tab || !Array.isArray(tab.cart)) return;
+    const isNoSale = (it) => Number(stockMap?.[String(it?.sku || "").trim()]?.htsoft_type) === 5;
+    const dropped = tab.cart.filter((it) => it && isNoSale(it));
+    if (dropped.length === 0) return;
+
+    const giftKeys = dropped
+      .filter((it) => it.promotionGiftShadow && it.promoGiftKey)
+      .map((it) => String(it.promoGiftKey));
+    if (giftKeys.length > 0) {
+      const nextEnabled = { ...(this.manualGiftEnabled || {}) };
+      giftKeys.forEach((key) => { nextEnabled[key] = false; });
+      this.manualGiftEnabled = nextEnabled;
+    }
+
+    tab.cart = tab.cart.filter((it) => !(it && isNoSale(it)));
+    const seen = new Set();
+    dropped.forEach((it) => {
+      const sku = String(it.sku || "").trim();
+      if (seen.has(sku)) return;
+      seen.add(sku);
+      report.changes.push({
+        sku,
+        name: it.name,
+        type: "not_for_sale",
+        message: "Hệ thống quy định không được bán (chỉ dùng xuất điều chỉnh) — đã tự bỏ khỏi giỏ",
+      });
+    });
+  },
+
+  /**
+   * KIỂM TỔNG THEO MÃ HÀNG — cộng MỌI dòng cùng mã trong hoá đơn (dòng bán +
+   * dòng QUÀ) theo đơn vị nhỏ nhất rồi so với tồn vừa hỏi server.
+   *
+   * _verifyLine xét từng dòng; phần "dòng khác cùng hoá đơn" dựa vào
+   * getUsedQuantityForProduct() — hàm đó đếm theo productId + lotBarcodes nên
+   * BỎ SÓT dòng quà tặng. Vụ 211132001 Phố Lu: bán 8 vỉ (32 hộp) + tặng 2 hộp
+   * cùng mã, tồn 33 → mỗi dòng tự "đủ", cộng lại xuất âm 1 hộp.
+   * Không tốn thêm request (dùng stockMap có sẵn). Server còn chốt lần cuối.
+   */
+  _verifySkuTotals(tab, stockMap, report) {
+    if (!tab || !Array.isArray(tab.cart)) return;
+    const totals = {};
+    const names = {};
+    tab.cart.forEach((it) => {
+      const sku = String(it?.sku || "").trim();
+      if (!sku) return;
+      totals[sku] = (totals[sku] || 0) + Number(this._verifyBaseQty(it) || 0);
+      if (!names[sku]) names[sku] = it.name;
+    });
+    Object.keys(totals).forEach((sku) => {
+      const info = stockMap?.[sku];
+      if (!info || info.stock_skipped) return;
+      const stock = Number(info.qty || 0);
+      const need = totals[sku];
+      if (need <= stock + 0.0005) return;
+      // Đã có blocker cho mã này ở _verifyLine thì thôi, khỏi báo trùng.
+      if (report.blockers.some((b) => String(b.sku) === sku)) return;
+      const msg = `Tổng cả hoá đơn (gồm hàng tặng cùng mã) cần ${need}, tồn chỉ còn ${Math.max(0, stock)} — giảm số lượng hoặc bỏ bớt quà`;
+      const line = tab.cart.find((it) => String(it?.sku || "").trim() === sku) || { name: names[sku] };
+      line._syncNote = msg;
+      line._syncBlocked = true;
+      report.blockers.push({ ...this._verifyBlocker(line, sku, msg), type: "sku_total_over_stock" });
+    });
+  },
+
   /** Hỏi server tồn kho realtime cho danh sách SKU */
-  async fetchStockMapForSkus(skus) {
+  async fetchStockMapForSkus(skus, opts = {}) {
     const formData = new FormData();
     formData.append("action", "tgs_pos_get_stock_for_skus");
     formData.append("skus", JSON.stringify(skus));
+    if (opts && opts.skipStock) formData.append("skip_stock", "1");
     formData.append(
       "nonce",
       window.posTailwindConfig?.tgsNonce || window.posTailwindConfig?.nonce || "",

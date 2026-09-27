@@ -43,12 +43,17 @@ class TGS_POS_Realtime_Inventory_Ajax {
 
         $blog_id = get_current_blog_id();
 
+        // skip_stock=1: bước kiểm giỏ lúc bấm THANH TOÁN — KHÔNG tính tồn (kể cả truy vấn tồn HTsoft),
+        // vì create_order đã CHỐT TỒN LẦN CUỐI dưới khoá (TGS_POS_Order_Handler::stock_shortages).
+        // Vẫn trả thuế / giá / ĐVT / cờ cấm bán như thường.
+        $skip_stock = isset($_POST['skip_stock']) && (int) $_POST['skip_stock'] === 1;
+
         // 1) Tồn realtime — CHỈ query cho các SKU này (nhẹ, không tính cả 20k kho)
-        $inv = TGS_POS_Realtime_Inventory::get_inventory_for_skus($skus, $blog_id);
+        $inv = $skip_stock ? [] : TGS_POS_Realtime_Inventory::get_inventory_for_skus($skus, $blog_id);
 
         // 1b) NGUỒN TỒN theo cấu hình module 'inventory_by_item' (Nguồn dữ liệu module):
         //     shop BẬT ĐẨY -> đè qty bằng TỒN HTsoft (gốc); lỗi/tắt đẩy/chế độ local -> giữ tồn local.
-        if (class_exists('TGS_POS_HTsoft_Invoice_Push')) {
+        if (!$skip_stock && class_exists('TGS_POS_HTsoft_Invoice_Push')) {
             $ht = TGS_POS_HTsoft_Invoice_Push::stock_via_registry($skus);
             if (is_array($ht)) {
                 foreach ($ht as $sku => $ton) {
@@ -79,11 +84,19 @@ class TGS_POS_Realtime_Inventory_Ajax {
             $ht_price = TGS_POS_HTsoft_Invoice_Push::htsoft_prices($skus);
         }
 
+        // 5) Loại mặt hàng HTsoft (MHTID=5 = cấm bán) — bước kiểm giỏ trước thanh toán tự loại dòng.
+        $htsoft_flags = class_exists('TGS_POS_Material_Policy')
+            ? TGS_POS_Material_Policy::htsoft_flags_for_skus($skus)
+            : [];
+
         $result = [];
         foreach ($skus as $sku) {
-            $row = [
-                'qty' => isset($inv[$sku]) ? round($inv[$sku]['qty'], 2) : 0,
-            ];
+            $row = $skip_stock
+                ? ['stock_skipped' => 1]
+                : ['qty' => isset($inv[$sku]) ? round($inv[$sku]['qty'], 2) : 0];
+            if (isset($htsoft_flags[$sku])) {
+                $row['htsoft_type'] = $htsoft_flags[$sku]['type'];
+            }
             if (array_key_exists($sku, $tax_map)) {
                 $row['tax'] = $tax_map[$sku] === null ? 0 : $tax_map[$sku];
                 $row['tax_missing'] = $tax_map[$sku] === null ? 1 : 0;

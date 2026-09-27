@@ -73,6 +73,8 @@ class TGS_POS_Realtime_Inventory {
             FROM {$item_table} li
             INNER JOIN {$ledger_table} l ON li.local_ledger_id = l.local_ledger_id
             WHERE l.local_ledger_approver_status = 1
+                AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
                 AND li.local_ledger_item_type IN (1, 2, 3, 21)
             GROUP BY li.local_product_sku
         ";
@@ -172,6 +174,8 @@ class TGS_POS_Realtime_Inventory {
             FROM {$item_table} li
             INNER JOIN {$ledger_table} l ON li.local_ledger_id = l.local_ledger_id
             WHERE l.local_ledger_approver_status = 1
+                AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
                 AND li.local_ledger_item_type IN (1, 2, 3, 21)
                 AND li.local_product_sku IN ({$placeholders})
             GROUP BY li.local_product_sku

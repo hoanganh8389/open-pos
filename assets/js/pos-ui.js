@@ -104,9 +104,20 @@ window.posUiMethods = {
     return !!(event && event.repeat);
   },
 
+  /**
+   * TRẦN khoảng khoá Enter (ms) — áp cho MỌI nơi gọi blockEnterFor/canAcceptEnterAction.
+   *
+   * Ưu tiên tốc độ ra đơn: 150ms là đủ chặn MỘT lần bấm lan sang màn vừa mở
+   * (nhiều màn cùng nghe keydown.window.enter) và tay run bấm đúp; người bấm
+   * cố ý không nhanh hơn mức này nên không còn cảm giác trễ. KHÔNG hạ về 0:
+   * một cú Enter ở màn bill sẽ gửi thuế luôn, bỏ qua bước kiểm tra/xác nhận.
+   */
+  ENTER_GUARD_MAX_MS: 150,
+
   /** Khoá Enter thêm một khoảng, gọi khi vừa mở một màn chốt đơn */
   blockEnterFor(ms = 700) {
-    this._enterGuardUntil = Date.now() + Math.max(0, Number(ms) || 0);
+    const cap = Number(this.ENTER_GUARD_MAX_MS) || 150;
+    this._enterGuardUntil = Date.now() + Math.min(cap, Math.max(0, Number(ms) || 0));
   },
 
   /**
@@ -121,7 +132,8 @@ window.posUiMethods = {
       return false;
     }
 
-    if (now - Number(this._lastEnterActionAt || 0) < Math.max(0, Number(cooldownMs) || 0)) {
+    const cap = Number(this.ENTER_GUARD_MAX_MS) || 150;
+    if (now - Number(this._lastEnterActionAt || 0) < Math.min(cap, Math.max(0, Number(cooldownMs) || 0))) {
       return false;
     }
 

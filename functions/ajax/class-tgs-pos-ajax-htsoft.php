@@ -116,9 +116,10 @@ class TGS_POS_Ajax_HTSoft
             wp_send_json_success(['items' => (object) [], 'source' => 'local', 'count' => 0]);
         }
 
-        // Mã CÓ GIAO DỊCH (distinct) — tập gọn, đúng hàng shop này bán.
+        // Làm ấm mọi mã đã từng có giao dịch. Trạng thái duyệt và xóa mềm chỉ
+        // ảnh hưởng phép tính tồn, không được làm sản phẩm biến mất khỏi tìm kiếm.
         $limit = (int) apply_filters('tgs_pos_htsoft_catalog_warm_limit', 3000);
-        $skus  = $wpdb->get_col(
+        $skus = $wpdb->get_col(
             "SELECT DISTINCT local_product_sku FROM `{$tbl}`
              WHERE local_product_sku IS NOT NULL AND local_product_sku <> ''
              LIMIT " . $limit

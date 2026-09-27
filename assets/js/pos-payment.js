@@ -1027,7 +1027,7 @@ window.posPaymentMethods = {
     // Màn hoá đơn vừa bật lên: cho tĩnh một nhịp rồi mới nhận Enter, tránh
     // Enter của bước thanh toán đóng luôn bill vừa hiện ra.
     if (typeof this.blockEnterFor === 'function') {
-      this.blockEnterFor(900);
+      this.blockEnterFor(500);
     }
 
     this.isPrintPending = true;
@@ -1188,6 +1188,9 @@ window.posPaymentMethods = {
 
     if (!saleLedgerId) return "unavailable";
 
+    // Đơn này đang gửi thuế NGẦM → khoá nút, không cho gửi chồng.
+    if (this.taxBgPending && this.taxBgPending[saleLedgerId]) return "processing";
+
     // Kiểm tra trạng thái chỉ là tác vụ nền. Khi chưa có kết quả, vẫn để nút ở
     // trạng thái gửi ban đầu; backend mới là lớp quyết định và chặn gửi trùng.
     // Không khóa giao diện chỉ vì request kiểm tra trạng thái bị chậm/kẹt.
@@ -1324,7 +1327,7 @@ window.posPaymentMethods = {
     }
 
     // Enter vừa dùng ở màn trước không được kích hoạt luôn nút gửi thuế
-    this.blockEnterFor(900);
+    this.blockEnterFor(500);
 
     /*
      * Đơn khác, khách khác — kết quả tra mã số thuế của đơn trước không còn
@@ -1907,11 +1910,12 @@ window.posPaymentMethods = {
      * Bước này gọi cơ quan thuế rồi in bill nên để nhịp dài hơn: bấm dồn ở đây
      * là gửi trùng hoặc in trùng.
      */
-    if (!this.canAcceptEnterAction(900)) {
+    if (!this.canAcceptEnterAction(500)) {
       return;
     }
 
-    this.blockEnterFor(1000);
+    // Đủ chặn bấm đúp (≈0,1–0,25s); chống phát hành trùng đã có khoá ở máy chủ.
+    this.blockEnterFor(600);
     this.proceedItemReview();
   },
 
@@ -2124,87 +2128,131 @@ window.posPaymentMethods = {
       return;
     }
 
-    this.viettelItemReview = {
-      ...this.viettelItemReview,
-      isSaving: true,
-      message: '',
-      sendState: 'sending',
-    };
-
     /*
-     * ─── CHỐT CỜ "KHÔNG GỬI THUẾ" XUỐNG DB TRƯỚC KHI GỬI ────────────────────
+     * ═══════════════════════════════════════════════════════════════════════
+     * SIÊU TỐC: IN BILL NGAY — GỬI THUẾ CHẠY NGẦM
+     * ═══════════════════════════════════════════════════════════════════════
      *
-     * Trước đây bước này có code nhưng KHÔNG AI GỌI: nhân viên bỏ tích xong,
-     * cờ chỉ nằm trong trình duyệt rồi mất, DB vẫn nguyên và hoá đơn vẫn khai
-     * đủ dòng. Lưu xuống `local_ledger_item_is_under24_promo_danger` để:
-     *   • lần gửi này loại đúng dòng đã bỏ tích
-     *   • gửi lại sau này (cron / trang quản trị) vẫn loại đúng như vậy
-     *   • lúc TRẢ HÀNG biết dòng nào vốn không lên thuế, khỏi làm phiếu điều
-     *     chỉnh cho dòng chưa từng được khai
+     * Mọi bước KIỂM TRA (người mua, xác nhận hàng dưới 24 tháng, mã Z) đã chạy
+     * xong ở trên — tới đây là nhân viên đã CHỐT gửi. Khách không cần chờ cơ
+     * quan thuế: bill bán hàng không in số/mã tra cứu hoá đơn Viettel.
+     *
+     * Nên: đóng màn review + in bill NGAY, còn phát hành Viettel → gửi CQT →
+     * đẩy VAT sang HTsoft → email → Zalo chạy ngầm, xong thì báo. Mọi dữ liệu
+     * gửi đi được CHỤP LẠI tại đây (đơn sau mở ra cũng không lẫn). Chống gửi
+     * trùng: máy chủ có khoá + kiểm hoá đơn đã có; nút thuế của đơn này hiện
+     * "Đang xử lý" cho tới khi gửi ngầm xong (taxBgPending).
+     *
+     * Nhánh "Hủy gửi thuế" (cancelItemReviewForLater) KHÔNG đi qua đây —
+     * huỷ là không gửi.
      */
-    await this.saveReviewTaxExclusions();
-    // Chuẩn bị sẵn cho sendViettelCQT(): nó đọc saleLedgerId từ viettelCQT
-    this.receiptTaxSubmissionCompleted = false;
-    this.viettelCQT = {
-      ...(this.viettelCQT || {}),
-      showModal: false,
+    // Chốt cờ loại trừ (gán excludedItemIds đồng bộ ở đầu hàm) + lưu DB chạy nền.
+    const exclusionsSaved = this.saveReviewTaxExclusions();
+    const snap = {
       saleLedgerId,
-      isSending: false,
-      statusMessage: '',
+      saleCode: String(this.lastOrderInfo?.sale_code || this.lastOrderInfo?.code || ''),
+      excludedItemIds: [...(this.viettelItemReview?.excludedItemIds || [])],
+      customerForm: { ...(this.viettelItemReview?.customerForm || {}) },
     };
 
-    let sendError = '';
-    try {
-      await this.sendViettelCQT();
-      if (!this.receiptTaxSubmissionCompleted) {
-        sendError = this.viettelCQT?.statusMessage || 'Gửi hóa đơn lên cơ quan thuế chưa thành công.';
-      }
-    } catch (error) {
-      sendError = error?.message || 'Gửi hóa đơn lên cơ quan thuế chưa thành công.';
-    }
-
+    this.taxBgPending = { ...(this.taxBgPending || {}), [saleLedgerId]: true };
+    this.receiptTaxSubmissionCompleted = false;
     this.viettelItemReview = {
       ...this.viettelItemReview,
       isSaving: false,
       showModal: false,
       confirmStep: false,
-      sendState: sendError ? 'error' : 'done',
+      sendState: 'sending_bg',
       message: '',
     };
 
-    /*
-     * ─── PHÁT HÀNH XONG → TỰ GỬI HOÁ ĐƠN VÀO EMAIL KHÁCH ────────────────
-     *
-     * Gọi TRƯỚC printAllBillsAfterTax() nhưng KHÔNG await: việc in bill là
-     * thứ khách đang đứng chờ, không được để nó xếp hàng sau một lượt gọi
-     * mạng. Gửi thư chạy nền, xong thì bắn thông báo.
-     *
-     * Chỉ gửi khi phát hành THÀNH CÔNG — hoá đơn lỗi thì chưa có file PDF nào
-     * để đính kèm, gửi đi là gửi một cái vỏ rỗng.
-     */
-    if (!sendError) {
-      this._sendInvoiceEmailAfterTax(saleLedgerId);
-    }
+    // Gửi thuế ngầm — KHÔNG await: bill in ngay bên dưới.
+    this._sendTaxInBackground(snap, exclusionsSaved);
 
     // Tôn trọng cấu hình in ban đầu; mặc định bill chỉ hiện để nhân viên tự in.
     await this.printAllBillsAfterTax();
+  },
 
-    // Máy chủ tự đọc lại kết quả phát hành từ sổ Viettel; sendError chỉ là
-    // câu dự phòng khi sổ chưa kịp có bản ghi.
-    this._notifySaleBillZalo(saleLedgerId, 'sent', sendError);
-
-    if (sendError) {
-      /*
-       * Lỗi thì mở đúng màn theo dõi/gửi lại đang có sẵn — chỗ đó có nút gửi
-       * lại, xem log, và bill thì đã in xong rồi.
-       */
-      this.viettelCQT = {
-        ...(this.viettelCQT || {}),
-        showModal: true,
-        statusMessage: sendError,
-      };
-      this.showToast('error', sendError + ' Bấm In hóa đơn nếu cần; gửi lại sau ở nút "Gửi lên thuế".');
+  /** FormData cho ajax phát hành + gửi CQT (tgs_viettel_send_from_sale) từ dữ liệu đã chụp. */
+  _buildSendFromSaleForm(saleLedgerId, excludedItemIds, customerForm) {
+    const formData = new FormData();
+    formData.append("action", "tgs_viettel_send_from_sale");
+    formData.append("sale_ledger_id", String(saleLedgerId));
+    // Quyết định under24 đã được xử lý ở bước review item trước đó.
+    formData.append("force_under24", "1");
+    // Danh sách item bị loại từ review modal (máy chủ dùng làm nguồn chuẩn).
+    formData.append("excluded_item_ids", JSON.stringify(excludedItemIds || []));
+    const cf = customerForm || {};
+    const customerOverride = {};
+    if (cf.tax_code) customerOverride.customer_tax_code = cf.tax_code;
+    if (cf.customer_name) customerOverride.customer_name = cf.customer_name;
+    if (cf.company_name) customerOverride.customer_company_name = cf.company_name;
+    if (cf.address) customerOverride.customer_address = cf.address;
+    if (cf.phone) customerOverride.customer_phone = cf.phone;
+    if (cf.email) customerOverride.customer_email = cf.email;
+    if (Object.keys(customerOverride).length > 0) {
+      formData.append("customer_override", JSON.stringify(customerOverride));
     }
+    formData.append("nonce", window.posTailwindConfig?.nonce || "");
+    formData.append("blog_id", String(window.posTailwindConfig?.blogId || ""));
+    return formData;
+  },
+
+  /**
+   * Gửi thuế NGẦM cho 1 đơn đã chụp dữ liệu. Không đụng trạng thái màn hình
+   * của đơn đang mở (có thể đã là đơn khác) — chỉ báo kết quả bằng thông báo,
+   * và chỉ cập nhật nút thuế nếu màn bill vẫn đang là đơn này.
+   */
+  async _sendTaxInBackground(snap, exclusionsSaved) {
+    const id = Number(snap.saleLedgerId || 0);
+    const label = snap.saleCode ? ('Đơn ' + snap.saleCode) : ('Đơn #' + id);
+    let sendError = '';
+    try {
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        {
+          method: "POST",
+          body: this._buildSendFromSaleForm(id, snap.excludedItemIds, snap.customerForm),
+          // Giữ request sống kể cả khi trang đổi/tải lại ngay sau khi bấm.
+          keepalive: true,
+        },
+      );
+      const result = await response.json();
+      if (!result?.success) {
+        sendError = result?.data?.message || "Không thể gửi hóa đơn lên cục thuế.";
+      } else if (result?.data?.timing_ms) {
+        console.info('[POS] Gửi thuế ngầm — ' + label + ' — thời gian máy chủ (ms):', result.data.timing_ms);
+      }
+    } catch (error) {
+      sendError = error?.message || "Không thể gửi dữ liệu lên cục thuế.";
+    }
+    try { await exclusionsSaved; } catch (e) { /* đã log trong saveReviewTaxExclusions */ }
+
+    const pending = { ...(this.taxBgPending || {}) };
+    delete pending[id];
+    this.taxBgPending = pending;
+
+    // Màn bill vẫn là đơn này → làm mới nút thuế theo kết quả thật.
+    if (this.getViettelSaleLedgerId() === id) {
+      this.receiptTaxSubmissionCompleted = !sendError;
+      if (typeof this.refreshViettelReceiptStatus === 'function') {
+        this.refreshViettelReceiptStatus(id, true);
+      }
+    }
+
+    if (!sendError) {
+      this.showToast("success", label + ": đã phát hành hoá đơn & gửi CQT thành công.");
+      this._sendInvoiceEmailAfterTax(id, snap.customerForm?.email);
+    } else {
+      this.showToast(
+        "error",
+        label + ": gửi thuế CHƯA thành công — " + sendError
+          + ' Cứ bán tiếp, gửi lại sau ở Báo cáo → Kiểm tra gửi thuế.',
+      );
+    }
+
+    // Máy chủ tự đọc lại kết quả phát hành từ sổ Viettel; sendError chỉ là câu dự phòng.
+    this._notifySaleBillZalo(id, 'sent', sendError);
   },
 
   /**
@@ -2263,9 +2311,9 @@ window.posPaymentMethods = {
    * gửi), mà lúc đó khách đang đứng chờ bill. Thư gửi được hay không cũng
    * không đổi việc phải in bill.
    */
-  _sendInvoiceEmailAfterTax(saleLedgerId) {
+  _sendInvoiceEmailAfterTax(saleLedgerId, emailOverride) {
     const email = String(
-      this.viettelItemReview?.customerForm?.email || '',
+      emailOverride ?? (this.viettelItemReview?.customerForm?.email || ''),
     ).trim();
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -2654,12 +2702,17 @@ window.posPaymentMethods = {
       }
 
       const data = result?.data || {};
+      if (data?.timing_ms) {
+        // Đo từng bước phía máy chủ (ms, cộng dồn từ lúc nhận request) — soi chậm ở đâu.
+        console.info('[POS] Gửi thuế — thời gian máy chủ (ms):', data.timing_ms);
+      }
       this.receiptTaxSubmissionCompleted = true;
       this.showToast(
         "success",
         data?.message || "Đã phát hành hóa đơn và gửi CQT thành công.",
       );
-      await this.fetchViettelCQTLogs();
+      // Tải log chạy NỀN: log chỉ để xem ở màn theo dõi, thu ngân không phải chờ nó.
+      this.fetchViettelCQTLogs();
       this.viettelCQT = {
         ...(this.viettelCQT || {}),
         isViewOnly: true,

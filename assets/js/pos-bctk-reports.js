@@ -403,8 +403,20 @@
         if (!rowAttrs && config.stockCardUrl && row.sku) {
             rowAttrs += ' data-stock-sku="' + esc(row.sku) + '" class="cursor-pointer hover:bg-blue-50" tabindex="0" role="button" title="Bấm để xem thẻ kho chi tiết"';
         }
+        // Phiếu hoàn còn nợ khách (Tổng hợp bán hàng) → nút "Trả lại tiền" ngay ô Còn nợ.
+        var canPay = config.reportType === 'sales_summary' && Number(row.return_ledger_id || 0) > 0
+            && Number(row.con_no || 0) > 0 && rowBlogId === Number(config.currentBlogId || 0)
+            && !!window.TGSReturnPayment;
         return '<tr' + rowAttrs + '>' + cell('stt', (rowIndex + 1).toLocaleString('vi-VN'), 'pos-bctk-stt text-right') + config.columns.map(function (column) {
             var align = column.money || column.number ? ' text-right' : '';
+            if (canPay && column.key === 'con_no') {
+                var shown = display(reportValue(row, column.key), column);
+                return '<td data-bctk-key="con_no" class="px-2 py-1 text-right" title="' + esc(shown) + '">'
+                    + '<span style="display:inline-flex;align-items:center;gap:6px;justify-content:flex-end">' + esc(shown)
+                    + '<button type="button" data-return-pay="' + Number(row.return_ledger_id) + '" title="Trả lại tiền cho khách"'
+                    + ' style="border:1px solid #fecdd3;background:#fff1f2;color:#be123c;border-radius:6px;padding:0 6px;font-size:12px;font-weight:600;cursor:pointer;line-height:20px">💸 Trả</button>'
+                    + '</span></td>';
+            }
             return cell(column.key, display(reportValue(row, column.key), column), align);
         }).join('') + '</tr>';
     }
@@ -787,6 +799,22 @@
                 foot.classList.add('hidden');
                 if (count) count.textContent = 'L\u1ed7i t\u1ea3i d\u1eef li\u1ec7u';
             });
+    }
+
+    // Nút "💸 Trả" ở ô Còn nợ: bắt ở pha CAPTURE để không mở nhầm màn chi tiết phiếu của dòng.
+    // Cấp document: phủ cả bảng phiếu hoàn riêng (returnBody) khi xem "Tất cả".
+    if (config.reportType === 'sales_summary') {
+        document.addEventListener('click', function (event) {
+            var btn = event.target.closest('[data-return-pay]');
+            if (!btn || !window.TGSReturnPayment) return;
+            event.preventDefault();
+            event.stopPropagation();
+            window.TGSReturnPayment.open(Number(btn.getAttribute('data-return-pay') || 0), {
+                ajaxUrl: settings.ajaxUrl,
+                nonce: settings.nonce,
+                onDone: function () { load(); }
+            });
+        }, true);
     }
 
     document.getElementById('pos-bctk-refresh').addEventListener('click', load);

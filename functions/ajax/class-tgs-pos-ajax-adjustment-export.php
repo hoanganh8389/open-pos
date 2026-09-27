@@ -503,35 +503,26 @@ class TGS_POS_Ajax_Adjustment_Export
         $limit = isset($_POST['limit']) ? (int) $_POST['limit'] : 30;
         $limit = max(1, min(100, $limit));
 
-        if (trim($query) === '') {
-            $material_root_paths = class_exists('TGS_POS_Material_Policy')
-                ? TGS_POS_Material_Policy::get_material_root_paths()
-                : [];
-            if (empty($material_root_paths)) {
-                wp_send_json_success(['rows' => []]);
-            }
+        // Chỉ mã HTsoft cho xuất điều chỉnh: MHTID=5 (vật tư chỉ nhập) hoặc BIT1=1 (sp_InsertDIEUCHINHCT).
+        if (!class_exists('TGS_POS_Material_Policy') || !TGS_POS_Material_Policy::has_htsoft_columns()) {
+            wp_send_json_success(['rows' => []]);
+        }
 
+        if (trim($query) === '') {
             $result = TGS_POS_Global_Products::query_products([
                 'parent_only' => true,
                 'per_page' => $limit,
                 'blog_id' => $blog_id,
-                'category_path' => $material_root_paths,
+                'adjustable_only' => true,
                 'order_by' => 'global_product_name_id',
                 'order_dir' => 'DESC',
             ]);
             $products = $result['items'];
         } else {
-            $material_root_paths = class_exists('TGS_POS_Material_Policy')
-                ? TGS_POS_Material_Policy::get_material_root_paths()
-                : [];
-            if (empty($material_root_paths)) {
-                wp_send_json_success(['rows' => []]);
-            }
-
             $products = TGS_POS_Global_Products::search_products($query, $limit, [
                 'parent_only' => true,
                 'blog_id' => $blog_id,
-                'category_path' => $material_root_paths,
+                'adjustable_only' => true,
             ]);
         }
 

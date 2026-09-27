@@ -74,6 +74,7 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     ['key' => 'stock_report', 'label' => 'Báo cáo tồn kho', 'url' => home_url('pos-stock-report'), 'icon' => 'layers'],
                     ['key' => 'stock_ledger', 'label' => 'Sổ kho theo mặt hàng', 'url' => home_url('pos-stock-ledger'), 'icon' => 'book-open'],
                     ['key' => 'stock_card', 'label' => 'Thẻ kho chi tiết', 'url' => home_url('pos-stock-card'), 'icon' => 'file-text'],
+                    ['key' => 'internal_transfer_report', 'label' => 'Báo cáo chuyển kho nội bộ', 'url' => home_url('pos-internal-transfer-report'), 'icon' => 'swap'],
                     ['key' => 'cskh_log', 'label' => 'Sổ chăm sóc khách hàng', 'url' => home_url('pos-cskh-log'), 'icon' => 'users'],
                     /*
                      * Tra khách XUYÊN SHOP — khác Sổ chăm sóc khách hàng ở trên,

@@ -441,24 +441,121 @@ if (!class_exists('TGS_POS_Material_Policy')) {
             );
         }
 
-        public static function is_retail_sellable_product($product)
+        /* ─────────────────────────────────────────────────────────────────
+         * LUẬT HTsoft (chuẩn, thay cho lọc theo nhóm "Vật tư bán hàng"):
+         *  - Cấm bán: MATHANG.MHTID = 5 (sp_InsertBANCTHOADON "hệ thống quy định không được bán").
+         *  - Được xuất điều chỉnh: MHTID = 5 HOẶC BIT1 = 1 (sp_InsertDIEUCHINHCT).
+         * Mirror ở cột global_product_htsoft_type / global_product_htsoft_bit1 (tgs_htsoft_pull kéo về).
+         * ───────────────────────────────────────────────────────────────── */
+        const HTSOFT_TYPE_NO_SALE = 5;
+
+        private static $has_htsoft_columns = null;
+        private static $htsoft_flags_cache = [];
+
+        /** Bảng global đã có cột mirror HTsoft chưa (migration shop_management 1.1.53). */
+        public static function has_htsoft_columns()
         {
-            if (!self::is_material_product($product)) {
-                return true;
+            if (self::$has_htsoft_columns === null) {
+                global $wpdb;
+                $table = self::product_table();
+                self::$has_htsoft_columns = !empty($wpdb->get_results($wpdb->prepare(
+                    "SHOW COLUMNS FROM `{$table}` LIKE %s",
+                    'global_product_htsoft_type'
+                )));
             }
-
-            $sku = is_object($product)
-                ? (string) ($product->global_product_sku ?? '')
-                : (string) ($product['global_product_sku'] ?? $product['sku'] ?? '');
-
-            return in_array(trim($sku), self::get_allowed_retail_skus(), true);
+            return self::$has_htsoft_columns;
         }
 
+        /** Biểu thức SELECT an toàn khi chưa migrate (trả 0). */
+        public static function htsoft_select_sql($alias = 'p')
+        {
+            return self::has_htsoft_columns()
+                ? "{$alias}.global_product_htsoft_type AS htsoft_type, {$alias}.global_product_htsoft_bit1 AS htsoft_bit1"
+                : '0 AS htsoft_type, 0 AS htsoft_bit1';
+        }
+
+        /** WHERE: chỉ mã được xuất điều chỉnh theo HTsoft. */
+        public static function adjustable_sql($alias = 'p')
+        {
+            if (!self::has_htsoft_columns()) {
+                return '0 = 1';
+            }
+            return "({$alias}.global_product_htsoft_type = " . self::HTSOFT_TYPE_NO_SALE
+                . " OR {$alias}.global_product_htsoft_bit1 = 1)";
+        }
+
+        /** @return array sku => ['type'=>int,'bit1'=>int] */
+        public static function htsoft_flags_for_skus(array $skus)
+        {
+            global $wpdb;
+            $skus = array_values(array_unique(array_filter(array_map(static function ($s) {
+                return trim((string) $s);
+            }, $skus))));
+            $missing = array_values(array_filter($skus, static function ($s) {
+                return !isset(self::$htsoft_flags_cache[$s]);
+            }));
+            if (!empty($missing) && self::has_htsoft_columns()) {
+                $table = self::product_table();
+                $rows = $wpdb->get_results($wpdb->prepare(
+                    "SELECT global_product_sku AS sku, global_product_htsoft_type AS t, global_product_htsoft_bit1 AS b
+                     FROM {$table}
+                     WHERE global_product_sku IN (" . implode(',', array_fill(0, count($missing), '%s')) . ')',
+                    ...$missing
+                ), ARRAY_A) ?: [];
+                foreach ($rows as $r) {
+                    self::$htsoft_flags_cache[(string) $r['sku']] = ['type' => (int) $r['t'], 'bit1' => (int) $r['b']];
+                }
+            }
+            $out = [];
+            foreach ($skus as $s) {
+                $out[$s] = self::$htsoft_flags_cache[$s] ?? ['type' => 0, 'bit1' => 0];
+            }
+            return $out;
+        }
+
+        private static function product_flags($product)
+        {
+            if (is_object($product)) {
+                $product = get_object_vars($product);
+            }
+            if (!is_array($product)) {
+                return ['type' => 0, 'bit1' => 0];
+            }
+            foreach ([['htsoft_type', 'htsoft_bit1'], ['global_product_htsoft_type', 'global_product_htsoft_bit1']] as $k) {
+                if (array_key_exists($k[0], $product)) {
+                    return ['type' => (int) $product[$k[0]], 'bit1' => (int) ($product[$k[1]] ?? 0)];
+                }
+            }
+            $sku = trim((string) ($product['global_product_sku'] ?? $product['sku'] ?? ''));
+            if ($sku === '') {
+                return ['type' => 0, 'bit1' => 0];
+            }
+            return self::htsoft_flags_for_skus([$sku])[$sku];
+        }
+
+        public static function is_no_sale_product($product)
+        {
+            return self::product_flags($product)['type'] === self::HTSOFT_TYPE_NO_SALE;
+        }
+
+        public static function is_adjustable_product($product)
+        {
+            $f = self::product_flags($product);
+            return $f['type'] === self::HTSOFT_TYPE_NO_SALE || $f['bit1'] === 1;
+        }
+
+        public static function is_retail_sellable_product($product)
+        {
+            return !self::is_no_sale_product($product);
+        }
+
+        /**
+         * Trước đây ẩn vật tư khỏi tìm kiếm bán lẻ. Nay KHÔNG ẩn nữa: tìm kiếm hiện
+         * đủ, mã cấm bán có cột "Ghi chú" và bị chặn khi thêm giỏ / thanh toán.
+         */
         public static function filter_retail_rows(array $rows)
         {
-            return array_values(array_filter($rows, static function ($row) {
-                return self::is_retail_sellable_product($row);
-            }));
+            return $rows;
         }
 
         /**
@@ -502,49 +599,27 @@ if (!class_exists('TGS_POS_Material_Policy')) {
          */
         public static function retail_visibility_sql($category_column, $sku_column)
         {
-            global $wpdb;
-
-            $roots = self::get_material_root_paths();
-            if (empty($roots)) {
-                return ['sql' => '1 = 1', 'params' => []];
-            }
-
-            $material = self::category_match_sql($category_column, $roots);
-            $allowed = self::get_allowed_retail_skus();
-            $allowed_sql = '0 = 1';
-            $params = $material['params'];
-
-            if (!empty($allowed)) {
-                $allowed_sql = $sku_column . ' IN (' . implode(',', array_fill(0, count($allowed), '%s')) . ')';
-                $params = array_merge($params, $allowed);
-            }
-
-            return [
-                'sql' => '(' . $category_column . ' IS NULL
-                    OR ' . $category_column . " = ''
-                    OR NOT " . $material['sql'] . ' OR ' . $allowed_sql . ')',
-                'params' => $params,
-            ];
+            // Không lọc tìm kiếm bán lẻ theo nhóm nữa (xem filter_retail_rows).
+            return ['sql' => '1 = 1', 'params' => []];
         }
 
+        /** Xuất điều chỉnh (xuất giảm): chỉ mã HTsoft cho phép — MHTID=5 hoặc BIT1=1 (sp_InsertDIEUCHINHCT). */
         public static function validate_adjustment_skus(array $skus)
         {
             global $wpdb;
-
-            $roots = self::get_material_root_paths();
-            if (empty($roots)) {
-                return new WP_Error('material_category_missing', 'Không tìm thấy nhóm hàng "Vật tư bán hàng".');
-            }
 
             $skus = array_values(array_unique(array_filter(array_map('trim', $skus))));
             if (empty($skus)) {
                 return new WP_Error('adjustment_products_empty', 'Không có mã hàng để xuất điều chỉnh.');
             }
+            if (!self::has_htsoft_columns()) {
+                return new WP_Error('htsoft_type_missing', 'Chưa đồng bộ loại mặt hàng từ HTsoft (cần chạy migration + kéo lại danh mục).');
+            }
 
             $table = self::product_table();
             $placeholders = implode(',', array_fill(0, count($skus), '%s'));
             $rows = $wpdb->get_results($wpdb->prepare(
-                "SELECT global_product_sku, global_product_category_path
+                "SELECT global_product_sku, global_product_htsoft_type, global_product_htsoft_bit1
                  FROM {$table}
                  WHERE global_product_sku IN ({$placeholders})
                    AND deleted_at IS NULL",
@@ -560,10 +635,10 @@ if (!class_exists('TGS_POS_Material_Policy')) {
                 if (!isset($map[$sku])) {
                     return new WP_Error('product_not_found', 'Không tìm thấy sản phẩm SKU ' . $sku . '.');
                 }
-                if (!self::is_material_category_path($map[$sku]['global_product_category_path'] ?? '', $roots)) {
+                if (!self::is_adjustable_product($map[$sku])) {
                     return new WP_Error(
                         'adjustment_material_only',
-                        'Chỉ được xuất điều chỉnh sản phẩm thuộc nhóm hàng "Vật tư bán hàng". Mã ' . $sku . ' không hợp lệ.'
+                        'Mặt hàng ' . $sku . ' không thuộc loại vật tư/tài sản nên không được phép xuất điều chỉnh.'
                     );
                 }
             }
@@ -615,9 +690,9 @@ if (!class_exists('TGS_POS_Material_Policy')) {
 
             $table = self::product_table();
             $rows = $wpdb->get_results($wpdb->prepare(
-                "SELECT global_product_name_id, global_product_sku, global_product_category_path
-                 FROM {$table}
-                 WHERE deleted_at IS NULL AND (" . implode(' OR ', $where) . ')',
+                "SELECT p.global_product_name_id, p.global_product_sku, " . self::htsoft_select_sql('p') . "
+                 FROM {$table} p
+                 WHERE p.deleted_at IS NULL AND (" . implode(' OR ', $where) . ')',
                 ...$params
             ), ARRAY_A) ?: [];
 
@@ -637,9 +712,10 @@ if (!class_exists('TGS_POS_Material_Policy')) {
                 $catalog_product = $by_id[$id] ?? ($by_sku[$sku] ?? null);
                 if ($catalog_product && !self::is_retail_sellable_product($catalog_product)) {
                     return new WP_Error(
-                        'material_not_retail_sellable',
-                        'Mã hàng ' . ($catalog_product['global_product_sku'] ?: $sku) .
-                            ' thuộc nhóm "Vật tư bán hàng" và chưa được cho phép bán lẻ.'
+                        'item_not_for_sale',
+                        'Mặt hàng ' . ($catalog_product['global_product_sku'] ?: $sku) .
+                            ' hệ thống quy định không được bán (chỉ dùng xuất điều chỉnh). Xoá khỏi giỏ rồi thanh toán lại.',
+                        ['sku' => (string) ($catalog_product['global_product_sku'] ?: $sku)]
                     );
                 }
             }

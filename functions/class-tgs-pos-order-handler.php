@@ -267,7 +267,130 @@ class TGS_POS_Order_Handler
      * @param array $args Các tham số đơn hàng
      * @return array|WP_Error
      */
+    /**
+     * ═══════════════════════════════════════════════════════════════════════
+     * CHỐT TỒN LẦN CUỐI + KHOÁ THEO SHOP (chặn xuất âm)
+     * ═══════════════════════════════════════════════════════════════════════
+     *
+     * Bước kiểm tồn ở trình duyệt chỉ là báo sớm: nó chạy TRƯỚC khi chọn quà
+     * khuyến mãi, và không biết tab/máy khác vừa bán cùng mã. Vụ Phố Lu: bán 8
+     * vỉ (32 hộp) + tặng 2 hộp CÙNG MÃ 211132001 — mỗi dòng tự so với tồn thì
+     * đều "đủ", cộng lại mới vượt → xuất âm, HTsoft chặn.
+     *
+     * Ở đây: GET_LOCK theo shop (đơn thứ 2 cùng lúc phải chờ đơn 1 ghi xong) →
+     * CỘNG DỒN số lượng (đơn vị nhỏ nhất, đúng số sẽ trừ vào local_ledger_item)
+     * theo MÃ HÀNG của MỌI dòng (bán + quà) → so với tồn BTsoft
+     * (TGS_POS_Realtime_Inventory, công thức ledger chuẩn) → thiếu thì CHẶN, báo
+     * rõ từng mã. Nhả khoá sau khi COMMIT/ROLLBACK xong.
+     *
+     * Lối thoát khẩn cấp: filter 'tgs_pos_enforce_stock_on_create' trả false.
+     */
     public static function create_order($args)
+    {
+        global $wpdb;
+        if (!apply_filters('tgs_pos_enforce_stock_on_create', true, $args)) {
+            return self::create_order_unlocked($args);
+        }
+        $lock = 'tgs_pos_stock_' . get_current_blog_id();
+        if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 15)', $lock)) !== 1) {
+            return new WP_Error('stock_lock_busy', 'Máy khác đang chốt đơn cùng lúc — bấm thanh toán lại sau vài giây.');
+        }
+        try {
+            $short = self::stock_shortages((array) ($args['products_data'] ?? []));
+            if (!empty($short)) {
+                $parts = array_map(static function ($s) {
+                    return $s['sku'] . ' (' . $s['name'] . '): cần ' . self::fmt_qty($s['need']) . ', tồn còn ' . self::fmt_qty($s['stock']);
+                }, $short);
+                return new WP_Error(
+                    'insufficient_stock',
+                    'Không đủ tồn — ' . implode('; ', $parts) . '. Tồn tính theo đơn vị nhỏ nhất, gồm cả hàng tặng cùng mã. Giảm số lượng / bỏ quà rồi thanh toán lại.',
+                    ['shortages' => $short]
+                );
+            }
+            return self::create_order_unlocked($args);
+        } finally {
+            $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        }
+    }
+
+    private static function fmt_qty($n)
+    {
+        $n = (float) $n;
+        return (abs($n - round($n)) < 0.0005) ? number_format($n, 0, ',', '.') : rtrim(rtrim(number_format($n, 3, ',', '.'), '0'), ',');
+    }
+
+    /**
+     * Mã hàng thiếu tồn khi cộng dồn mọi dòng của đơn. [] = đủ.
+     * @return array<int, array{sku:string,name:string,need:float,stock:float}>
+     */
+    public static function stock_shortages(array $products_data)
+    {
+        global $wpdb;
+        if (!class_exists('TGS_POS_Realtime_Inventory') || !method_exists('TGS_POS_Realtime_Inventory', 'get_inventory_for_skus')) {
+            return [];
+        }
+        $need = [];
+        $ids_without_sku = [];
+        foreach ($products_data as $i => $p) {
+            if (!is_array($p)) {
+                continue;
+            }
+            $qty = (float) ($p['quantity'] ?? 0);
+            if ($qty <= 0) {
+                continue;
+            }
+            $sku = trim((string) ($p['sku'] ?? ''));
+            if ($sku === '') {
+                $pid = (int) ($p['tgs_product_id'] ?? $p['product_id'] ?? 0);
+                if ($pid > 0) {
+                    $ids_without_sku[$pid] = ($ids_without_sku[$pid] ?? 0) + $qty;
+                }
+                continue;
+            }
+            $need[$sku] = ($need[$sku] ?? 0) + $qty;
+        }
+        if ($ids_without_sku) {
+            $g = $wpdb->base_prefix . 'global_product_name';
+            $ph = implode(',', array_fill(0, count($ids_without_sku), '%d'));
+            foreach ((array) $wpdb->get_results($wpdb->prepare(
+                "SELECT global_product_name_id AS id, global_product_sku AS sku FROM {$g} WHERE global_product_name_id IN ($ph)",
+                array_keys($ids_without_sku)
+            ), ARRAY_A) as $r) {
+                $s = trim((string) $r['sku']);
+                if ($s !== '') {
+                    $need[$s] = ($need[$s] ?? 0) + $ids_without_sku[(int) $r['id']];
+                }
+            }
+        }
+        if (!$need) {
+            return [];
+        }
+        // Tồn BTsoft ĐÚNG công thức màn Báo cáo tồn kho (một nguồn sự thật).
+        $sku_list = array_map('strval', array_keys($need));
+        if (class_exists('TGS_POS_Stock_Report_Service') && method_exists('TGS_POS_Stock_Report_Service', 'local_qty_for_skus')) {
+            $stock_map = TGS_POS_Stock_Report_Service::local_qty_for_skus($sku_list);
+        } else {
+            $stock_map = [];
+            foreach (TGS_POS_Realtime_Inventory::get_inventory_for_skus($sku_list) as $s => $v) {
+                $stock_map[(string) $s] = (float) ($v['qty'] ?? 0);
+            }
+        }
+        $out = [];
+        foreach ($need as $sku => $qty) {
+            $sku = (string) $sku;
+            $stock = (float) ($stock_map[$sku] ?? 0);
+            if ($qty > $stock + 0.0005) {
+                $name = (string) $wpdb->get_var($wpdb->prepare(
+                    "SELECT global_product_name FROM {$wpdb->base_prefix}global_product_name WHERE global_product_sku=%s LIMIT 1",
+                    $sku
+                ));
+                $out[] = ['sku' => $sku, 'name' => $name !== '' ? $name : $sku, 'need' => $qty, 'stock' => $stock];
+            }
+        }
+        return $out;
+    }
+
+    private static function create_order_unlocked($args)
     {
         global $wpdb;
 

@@ -608,7 +608,7 @@ class TGS_POS_Ajax_PO_Request
         $text_columns = [
             'code' => 'po_code',
             'from_shop' => "CONCAT_WS(' ', transfer_blog_name, request_blog_name)",
-            'to_shop' => 'receive_blog_name',
+            'to_shop' => "CONCAT_WS(' ', receive_blog_name, htsoft_branch_to_code, htsoft_branch_to_name)",
         ];
         foreach ($text_columns as $key => $column) {
             $value = sanitize_text_field($filters[$key] ?? '');
@@ -687,6 +687,7 @@ class TGS_POS_Ajax_PO_Request
                         request_blog_id, request_blog_name,
                         transfer_blog_id, transfer_blog_name,
                         receive_blog_id, receive_blog_name,
+                        htsoft_branch_to_code, htsoft_branch_to_name,
                         total_items, total_quantity,
                         note, created_at, updated_at,
                         htsoft_mdcode, htsoft_mdid, htsoft_status, htsoft_approved,
@@ -747,6 +748,32 @@ class TGS_POS_Ajax_PO_Request
         }
         $header['editable'] = self::is_editable_request($header, $blog_id);
 
+        // Bổ sung nhãn hiển thị cho phần thông tin phiếu. Các giá trị gốc vẫn
+        // được giữ nguyên để không làm thay đổi luồng tạo/sửa/đẩy SO.
+        $created_by = (int) ($header['created_by'] ?? 0);
+        $created_user = $created_by > 0 ? get_userdata($created_by) : false;
+        $header['created_by_name'] = $created_user ? (string) $created_user->display_name : '';
+
+        $staff_id = ($created_by > 0 && method_exists('TGS_Staff_Data', 'get_htsoft_nvid'))
+            ? trim((string) TGS_Staff_Data::get_htsoft_nvid($created_by))
+            : '';
+        $header['htsoft_staff_id'] = $staff_id;
+        $header['htsoft_staff_name'] = $staff_id !== '' ? self::htsoft_staff_name($staff_id) : '';
+
+        $reason_code = trim((string) ($header['htsoft_reason_code'] ?? ''));
+        $header['htsoft_reason_label'] = '';
+        if ($reason_code !== '') {
+            foreach (self::htsoft_reasons() as $reason) {
+                if ((string) ($reason['code'] ?? '') === $reason_code) {
+                    $header['htsoft_reason_label'] = (string) ($reason['label'] ?? '');
+                    break;
+                }
+            }
+            if ($header['htsoft_reason_label'] === '' && $reason_code === 'XCKho') {
+                $header['htsoft_reason_label'] = 'Xuất chuyển kho';
+            }
+        }
+
         $items = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT item_id, product_sku, product_name, quantity, current_stock, min_qty, max_qty, note, lot_no, exp_date
@@ -765,11 +792,16 @@ class TGS_POS_Ajax_PO_Request
         if (!empty($skus)) {
             $stock_blog_id = (int) ($header['transfer_blog_id'] ?? $blog_id);
             $stock_map = self::get_current_stock_map($stock_blog_id > 0 ? $stock_blog_id : $blog_id, $skus);
+            $product_map = TGS_POS_Global_Products::get_products_by_skus(
+                $skus,
+                $stock_blog_id > 0 ? $stock_blog_id : $blog_id
+            );
             foreach ($items as &$item) {
                 $sku = (string) ($item['product_sku'] ?? '');
                 if ($sku !== '' && array_key_exists($sku, $stock_map)) {
                     $item['current_stock'] = $stock_map[$sku];
                 }
+                $item['unit'] = (string) ($product_map[$sku]['global_product_unit'] ?? '');
             }
             unset($item);
         }

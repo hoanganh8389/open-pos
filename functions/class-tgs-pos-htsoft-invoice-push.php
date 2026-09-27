@@ -245,6 +245,72 @@ class TGS_POS_HTsoft_Invoice_Push
         ];
     }
 
+    /* ------------------------------------------- trả tiền phiếu hàng bán trả lại */
+
+    /** Mã HTsoft (BHTCODE) của 1 phiếu hoàn local: meta htsoft.bhtcode, hoặc mã local đã đổi sang mã HTsoft. */
+    public static function return_bhtcode(int $return_ledger_id): string
+    {
+        $meta = self::get_meta($return_ledger_id);
+        $code = trim((string) ($meta['bhtcode'] ?? ''));
+        if ($code !== '') {
+            return $code;
+        }
+        global $wpdb;
+        $local = trim((string) $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_code FROM `{$wpdb->prefix}local_ledger` WHERE local_ledger_id=%d",
+            $return_ledger_id
+        )));
+        return ($local !== '' && stripos($local, 'BT') !== 0) ? $local : '';
+    }
+
+    /** Thông tin modal trả tiền từ HTsoft (CHỈ ĐỌC). null khi thiếu connector/lỗi. */
+    public static function htsoft_return_payment_info(string $bhtcode): ?array
+    {
+        if (!self::ready() || $bhtcode === '') {
+            return null;
+        }
+        $svc = self::htsoft_service();
+        if (!$svc || !method_exists($svc, 'returnPaymentInfo')) {
+            return null;
+        }
+        try {
+            return $svc->returnPaymentInfo($bhtcode, self::branch_context());
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] htsoft_return_payment_info loi: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * GHI phiếu trả tiền (MUAPTT+MUACTPTT) lên HTsoft. Gate: BẬT ĐẨY + chưa khóa sổ.
+     * null = không ghi HTsoft (tắt đẩy/thiếu connector) → caller làm phiếu local mã BT.
+     */
+    public static function htsoft_pay_return(int $return_ledger_id, array $payload): ?array
+    {
+        if (!self::ready() || !self::push_enabled()) {
+            return null;
+        }
+        if ($blk = self::book_close_block($return_ledger_id)) {
+            return ['ok' => false, 'error' => $blk];
+        }
+        $svc = self::htsoft_service();
+        if (!$svc || !method_exists($svc, 'payReturn')) {
+            return null;
+        }
+        $branch = self::branch_context();
+        $payload['branch'] = $branch;
+        if (empty($payload['nvid']) && !empty($branch['nvid'])) {
+            $payload['nvid'] = $branch['nvid'];
+        }
+        try {
+            $r = $svc->payReturn($payload, false);
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] htsoft_pay_return loi: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Lỗi kết nối HTsoft khi ghi phiếu chi.'];
+        }
+        return is_array($r) ? $r : ['ok' => false, 'error' => 'HTsoft không phản hồi.'];
+    }
+
     /* ----------------------------------------------------------------- local */
 
     private static function type_sale(): int
@@ -741,11 +807,17 @@ class TGS_POS_HTsoft_Invoice_Push
         $payments = self::payments_of($order);
         $inv_httt = self::representative_httt($payments);
 
-        // Đơn ĐỔI TRẢ (có đối trừ) -> HTTT đại diện của HÓA ĐƠN = "Đối trừ công nợ"
-        // (không phải Tiền mặt). Các phiếu thu bổ sung (khách trả thêm) vẫn giữ HTTT
-        // thật của chúng ($payments không đổi). CASE MỞ: filter đổi tên HTTT.
+        // Đơn ĐỔI TRẢ (có đối trừ) -> HTTT đại diện của HÓA ĐƠN phụ thuộc khách CÓ trả thêm hay không:
+        //  - CÓ trả thêm ($payments != rỗng, vd QR VTB CT): hóa đơn được thanh toán bằng NHIỀU hình thức
+        //    (ĐỐI TRỪ phần hoàn + hình thức khách trả thêm) -> "Đa HTTT". Kế toán yêu cầu: phiếu bán bị
+        //    đối trừ mà khách trả thêm bằng QR PHẢI là "Đa HTTT" mới đối chiếu QR được.
+        //  - KHÔNG trả thêm (đối trừ phủ HẾT, $payments rỗng): -> "Đối trừ công nợ".
+        // (Các phiếu thu bổ sung vẫn giữ HTTT thật của chúng — $payments không đổi.) CASE MỞ: filter đổi tên.
         if (self::has_offset_netting($order)) {
-            $htt_dt = self::httt_by_name((string) apply_filters('tgs_pos_htsoft_offset_httt_name', 'Đối trừ công nợ'));
+            $offset_httt_name = !empty($payments)
+                ? (string) apply_filters('tgs_pos_htsoft_offset_multi_httt_name', 'Đa HTTT')
+                : (string) apply_filters('tgs_pos_htsoft_offset_httt_name', 'Đối trừ công nợ');
+            $htt_dt = self::httt_by_name($offset_httt_name);
             if (!empty($htt_dt['id'])) {
                 $inv_httt = ['id' => $htt_dt['id'], 'ten' => $htt_dt['ten']];
             }
@@ -1211,6 +1283,27 @@ class TGS_POS_HTsoft_Invoice_Push
      * để phát hiện phiếu ĐÃ BỊ XÓA/HỦY trên HTsoft. NULL khi thiếu connector/CN/lỗi (caller
      * KHÔNG được gỡ phiếu local khi null → tránh gỡ oan do rớt kết nối).
      */
+    /**
+     * Mã nào trong $codes CÒN tồn tại trên HTsoft (hỏi theo MÃ, không theo ngày).
+     * NULL khi thiếu connector/lỗi → caller KHÔNG được gỡ phiếu local.
+     */
+    public static function htsoft_existing_transfer_codes(array $codes): ?array
+    {
+        if (!self::ready()) {
+            return null;
+        }
+        try {
+            $client = new TGS_HTsoft_Client(TGS_HTsoft_Config::db());
+            if (!method_exists($client, 'existingTransferCodes')) {
+                return null; // connector cũ chưa deploy → không gỡ (an toàn)
+            }
+            return $client->existingTransferCodes($codes);
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] htsoft_existing_transfer_codes loi: ' . $e->getMessage());
+            return null;
+        }
+    }
+
     public static function htsoft_transfer_codes(int $days = 7): ?array
     {
         if (!self::ready()) {
@@ -2075,6 +2168,46 @@ class TGS_POS_HTsoft_Invoice_Push
                 'raw' => (string) ($r['error'] ?? '')];
         }
         return ['ok' => true, 'so_phieu' => $bhdcode];
+    }
+
+    /** Nhãn HTTT cho phép chỉnh tay (kế toán chỉnh header hóa đơn cho chuẩn). */
+    const HTTT_LABELS_ALLOWED = ['Đối trừ công nợ', 'Đa HTTT', 'Tiền mặt', 'QR VTB CT'];
+
+    /**
+     * ĐỔI NHÃN HTTT header hóa đơn bán (BANHOADON.HTTTID/HTTTTEN) trên HTsoft theo hình thức CHỈ ĐỊNH,
+     * và lưu lại nhãn báo cáo local. Dùng cho nút "Đổi label" bên bc-tk (chỉnh phiếu cũ cho chuẩn).
+     * Chỉ đụng cột header HTTT (không đổi phiếu thu/tổng/dòng). Gate tắt-đẩy + khóa sổ + đơn phải ĐÃ đẩy.
+     */
+    public static function push_invoice_httt(int $sale_ledger_id, string $httt_name): array
+    {
+        if (!self::push_enabled() || !self::ready()) {
+            return self::push_off_result();
+        }
+        $sale_ledger_id = (int) $sale_ledger_id;
+        $httt_name = trim($httt_name);
+        if ($sale_ledger_id <= 0 || $httt_name === '') {
+            return ['ok' => false, 'error' => 'Thiếu mã đơn / hình thức.'];
+        }
+        if (!in_array($httt_name, self::HTTT_LABELS_ALLOWED, true)) {
+            return ['ok' => false, 'error' => 'Hình thức không hợp lệ.'];
+        }
+        if ($blk = self::book_close_block($sale_ledger_id)) {
+            return ['ok' => false, 'error' => $blk, 'book_closed' => true];
+        }
+        $meta = self::get_meta($sale_ledger_id);
+        $bhdcode = (string) ($meta['bhdcode'] ?? '');
+        if ($bhdcode === '') {
+            return ['ok' => false, 'error' => 'Đơn chưa đẩy HTsoft (mã BT) — không đổi label được.'];
+        }
+        $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
+        $r = $svc->setInvoiceHttt($bhdcode, $httt_name);
+        if (empty($r['ok'])) {
+            return ['ok' => false, 'error' => self::friendly_push_error((string) ($r['error'] ?? '')),
+                'raw' => (string) ($r['error'] ?? '')];
+        }
+        // Cập nhật nhãn báo cáo local (ưu tiên nhãn HTsoft) để màn báo cáo hiện đúng ngay.
+        self::store_invoice_httt_label($sale_ledger_id, $httt_name);
+        return ['ok' => true, 'so_phieu' => $bhdcode, 'httt' => $httt_name];
     }
 
     /**

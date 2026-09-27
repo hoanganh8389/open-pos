@@ -2031,6 +2031,12 @@ window.posCartMethods = {
   addToCartWithLot(product, lotBarcode, lotDetail = null) {
     const tab = this.getCurrentTab();
 
+    // HTsoft MATHANG.MHTID = 5: vật tư chỉ nhập, hệ thống quy định không được bán.
+    if (Number(product?.htsoft_type) === 5) {
+      this.showToast?.("error", `Mặt hàng ${product.sku || ""} hệ thống quy định không được bán (chỉ dùng xuất điều chỉnh).`);
+      return false;
+    }
+
     /*
      * Hàng mã Z vào giỏ là 0đ, không cần biết bảng giá trả về bao nhiêu.
      * Làm trên BẢN SAO để không sửa luôn giá trong danh sách sản phẩm đang

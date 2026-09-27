@@ -30,8 +30,15 @@ class TGS_POS_Transfer_Sync
     /** Cửa sổ poll (ngày) — khớp htsoft_transfers_poll. */
     const POLL_DAYS = 7;
 
-    /** Option per-blog: mốc UPDATEDDATE (HTsoft) LỚN NHẤT đã xử lý — chỉ kéo phiếu mới hơn mốc. */
-    const OPT_SEEN = 'tgs_pos_transfer_seen_updated';
+    /** Option per-blog: mốc THAY ĐỔI (HTsoft LASTCHANGE = MAX(UPDATEDDATE, SUBMITEDDATE, APPROVEDDATE,
+     *  NgayChayHachToan)) LỚN NHẤT đã xử lý — chỉ kéo phiếu thay đổi sau mốc. Đổi tên key (trước là
+     *  mốc UPDATEDDATE — HTsoft KHÔNG cập nhật cột này khi kế toán sửa/duyệt) → lần đầu quét lại
+     *  toàn cửa sổ, tự vá các phiếu đã lệch. */
+    const OPT_SEEN = 'tgs_pos_transfer_seen_lastchange';
+
+    /** Lưới an toàn: cứ chừng này giây quét lại TOÀN cửa sổ POLL_DAYS (bỏ qua mốc) — bắt cả thay đổi
+     *  không chạm cột ngày nào (sửa dòng trực tiếp, lệch giờ…). reconcile idempotent nên vô hại. */
+    const FULL_RESCAN_SEC = 1800;
 
     /** Vùng đệm (giây): khi lọc theo mốc thì LÙI lại chừng này để tự-lành (idempotent nên quét lại vô hại,
      *  phòng lệch giờ web↔SQL hoặc phiếu sát mốc). 900s = 15 phút. */
@@ -244,7 +251,26 @@ class TGS_POS_Transfer_Sync
      * Đồng bộ cho shop HIỆN TẠI. $dry=true → chỉ TÍNH sẽ làm gì, KHÔNG ghi.
      * @return array ['ok'=>bool,'source'=>'htsoft|local','cutoff'=>..,'results'=>[..],'summary'=>[..]]
      */
-    public static function sync_current_shop($dry = false)
+    public static function sync_current_shop($dry = false, $full = false)
+    {
+        if ($dry) {
+            return self::sync_current_shop_inner(true, $full);
+        }
+        // Khóa theo shop: quét nền 60s + mở màn "Phiếu nội bộ" có thể chạy CÙNG LÚC → cùng 1 thay đổi
+        // bị xử lý + ghi nhật ký 2 lần. Lượt đến sau bỏ qua (lượt đang chạy đã làm hết việc).
+        global $wpdb;
+        $lock = 'tgs_transfer_sync_' . get_current_blog_id();
+        if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', $lock)) !== 1) {
+            return ['ok' => true, 'source' => 'htsoft', 'results' => [], 'summary' => ['polled' => 0, 'busy' => 1]];
+        }
+        try {
+            return self::sync_current_shop_inner(false, $full);
+        } finally {
+            $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        }
+    }
+
+    private static function sync_current_shop_inner($dry, $full)
     {
         $srid = self::branch_srid();
         if ($srid === '') {
@@ -264,7 +290,15 @@ class TGS_POS_Transfer_Sync
         // cửa sổ POLL_DAYS để nạp ban đầu. KHÔNG cắt tải khi dry-run (preview cần thấy toàn cảnh).
         $seen  = (string) get_option(self::OPT_SEEN, '');
         $since = null;
-        if (!$dry && $seen !== '') {
+        // Quét TOÀN cửa sổ khi: bấm tay ($full) hoặc đã quá FULL_RESCAN_SEC kể từ lần quét toàn bộ trước.
+        $rescan_key = 'tgs_pos_transfer_full_rescan_' . get_current_blog_id();
+        if (!$dry && !$full && !get_transient($rescan_key)) {
+            $full = true;
+        }
+        if (!$dry && $full) {
+            set_transient($rescan_key, 1, self::FULL_RESCAN_SEC);
+        }
+        if (!$dry && !$full && $seen !== '') {
             $ts = strtotime(substr($seen, 0, 19)); // cắt mili-giây (.mmm) để strtotime parse chắc
             if ($ts) { $since = date('Y-m-d H:i:s', $ts - self::SEEN_OVERLAP_SEC); }
         }
@@ -312,7 +346,7 @@ class TGS_POS_Transfer_Sync
         if (!$dry) {
             $max_upd = '';
             foreach ($rows as $row) {
-                $u = (string) ($row['UPDATEDDATE'] ?? '');
+                $u = (string) ($row['LASTCHANGE'] ?? ($row['UPDATEDDATE'] ?? ''));
                 if ($u !== '' && $u > $max_upd) { $max_upd = $u; }
             }
             if ($max_upd !== '' && $max_upd > $seen) {
@@ -363,7 +397,13 @@ class TGS_POS_Transfer_Sync
             // vẫn điều chỉnh tồn về đúng HTsoft + GHI CHÚ "đã sửa sau duyệt" vào phiếu.
             $bt_pending    = ((int) $existing['approver'] === 0);
             $post_approval = !$bt_pending; // BTsoft đã duyệt rồi mới có thay đổi
-            $changed = self::reconcile_items($phieu, $existing_id, $direction, $dry, $post_approval);
+            $diff = [];
+            $changed = self::reconcile_items($phieu, $existing_id, $direction, $dry, $post_approval, $diff);
+            $date_diff = self::reconcile_ticket_date($phieu, $existing_id, $dry);
+            if ($date_diff) {
+                $changed++;
+                $diff[] = $date_diff;
+            }
 
             // KHOẢNG HỞ đã đóng: phiếu về BTsoft ở trạng thái CHỜ, rồi kế toán DUYỆT bên
             // HTsoft SAU đó → poll tự LẬT BTsoft sang ĐÃ DUYỆT (cả cha+con) cho tồn 2 bên
@@ -375,13 +415,13 @@ class TGS_POS_Transfer_Sync
                 }
                 return ['pckcode' => $pckcode, 'direction' => $direction,
                         'action' => $dry ? 'would_approve' : 'approved_synced',
-                        'ledger_id' => $existing_id, 'changed' => $changed];
+                        'ledger_id' => $existing_id, 'changed' => $changed, 'diff' => $diff];
             }
 
             if ($changed > 0) {
                 return ['pckcode' => $pckcode, 'direction' => $direction,
                         'action' => $dry ? 'would_update' : 'updated', 'ledger_id' => $existing_id,
-                        'changed' => $changed, 'post_approval' => $post_approval];
+                        'changed' => $changed, 'post_approval' => $post_approval, 'diff' => $diff];
             }
             return ['pckcode' => $pckcode, 'direction' => $direction, 'action' => 'exists', 'ledger_id' => $existing_id];
         }
@@ -417,9 +457,27 @@ class TGS_POS_Transfer_Sync
      * So theo SKU: thêm dòng mới, XOÁ (soft) dòng bị bỏ, SỬA SL/giá nếu lệch. Cập nhật JSON + tổng.
      * $dry=true → chỉ ĐẾM số thay đổi, không ghi. Trả về số dòng thay đổi.
      */
-    private static function reconcile_items(array $phieu, $parent_id, $direction, $dry, $post_approval = false)
+    /** Dấu cảnh báo code TỰ gắn vào ghi chú khi kế toán sửa sau duyệt (không phải nội dung kế toán). */
+    const NOTE_POST_APPROVAL = '⚠ [Kế toán HTsoft đã SỬA phiếu SAU khi shop duyệt — đã đồng bộ lại & điều chỉnh tồn]';
+
+    /** Ghi chú gốc (bỏ các dấu do code tự gắn: cảnh báo sửa-sau-duyệt + dấu "tự duyệt theo HTsoft"). */
+    private static function strip_note_markers($note)
+    {
+        $note = str_replace(self::NOTE_POST_APPROVAL, '', (string) $note);
+        $note = preg_replace('/\s*✓ \[Kế toán DUYỆT bên HTsoft[^\]]*\]/u', '', $note);
+        return trim((string) $note);
+    }
+
+    /**
+     * G3 — đồng bộ lại DÒNG HÀNG + GHI CHÚ của phiếu đã tồn tại theo HTsoft.
+     * So theo SKU: thêm dòng mới, XOÁ (soft) dòng bị bỏ, SỬA SL/giá/ghi chú dòng nếu lệch.
+     * $diff (by-ref) nhận CHI TIẾT từng thay đổi (trước → sau) để ghi nhật ký.
+     * $dry=true → chỉ ĐẾM, không ghi. Trả về số thay đổi.
+     */
+    private static function reconcile_items(array $phieu, $parent_id, $direction, $dry, $post_approval = false, &$diff = null)
     {
         global $wpdb;
+        $diff = [];
         $L = $wpdb->prefix . 'local_ledger';
         $I = $wpdb->prefix . 'local_ledger_item';
         $child_type = ($direction === 'in') ? self::type_purchase() : self::type_sale();
@@ -433,7 +491,9 @@ class TGS_POS_Transfer_Sync
         }
 
         $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT local_ledger_item_id, local_product_sku, quantity, price, local_ledger_item_note FROM {$I}
+            "SELECT local_ledger_item_id, local_product_sku, quantity, price, local_ledger_item_note,
+                    local_ledger_item_product_name_cache AS name
+               FROM {$I}
               WHERE local_ledger_id=%d AND (is_deleted=0 OR is_deleted IS NULL)", $child_id), ARRAY_A);
         $existing = [];
         foreach ($rows as $r) { $existing[(string) $r['local_product_sku']] = $r; }
@@ -442,37 +502,28 @@ class TGS_POS_Transfer_Sync
         $desired = [];
         foreach (self::build_items($lines, $child_type) as $it) { $desired[(string) $it['local_product_sku']] = $it; }
 
-        $changed = 0; $now = current_time('mysql');
+        $now = current_time('mysql');
+        $q3 = static function ($v) { return round((float) $v, 3); };
 
-        // Ghi chú phiếu (DIENGIAI) — kế toán sửa ghi chú cũng phải đồng bộ + báo "vừa sửa".
-        // So trim 2 vế (khớp granularity), khác → cập nhật phiếu CHA + đếm là 1 thay đổi.
-        $desired_note = self::compose_note($phieu, trim((string) ($phieu['PCKCODE'] ?? '')));
-        // Kế toán HTsoft sửa/xóa phiếu SAU KHI shop đã duyệt → gắn cờ cảnh báo (idempotent,
-        // không đổi theo giờ để poll sau không báo "vừa sửa" liên tục).
-        if ($post_approval) {
-            $desired_note = trim($desired_note . ' ⚠ [Kế toán HTsoft đã SỬA phiếu SAU khi shop duyệt — đã đồng bộ lại & điều chỉnh tồn]');
-        }
-        $cur_note = (string) $wpdb->get_var($wpdb->prepare(
-            "SELECT local_ledger_note FROM {$L} WHERE local_ledger_id=%d", $parent_id));
-        if (trim($cur_note) !== trim($desired_note)) {
-            $changed++;
-            if (!$dry) {
-                $wpdb->update($L, ['local_ledger_note' => $desired_note, 'updated_at' => $now], ['local_ledger_id' => $parent_id]);
-            }
-        }
-
+        // ---- Dòng hàng ----
+        $item_changes = 0;
         foreach ($desired as $sku => $it) {
+            $sku  = (string) $sku; // mã toàn số: key mảng PHP bị ép int
+            $name = (string) ($it['local_ledger_item_product_name_cache'] ?? '');
             if (isset($existing[$sku])) {
                 $ex = $existing[$sku];
-                // Cột DB là decimal(15,3): so ở ĐỘ CHÍNH XÁC 3 SỐ LẺ để reconcile HỘI TỤ.
-                // DONGIA HTsoft là giá quy đổi (÷ tỉ lệ) nên lẻ vô hạn (vd 390433.3333…); lưu bị cắt
-                // còn .333. Nếu so ngưỡng 0.0001 (mịn hơn độ lưu 0.001) thì poll nào cũng thấy lệch
-                // → báo "1 phiếu vừa sửa" liên tục dù kế toán KHÔNG đụng gì. Làm tròn 3 số lẻ cả 2 vế.
-                $note_diff = trim((string) ($ex['local_ledger_item_note'] ?? '')) !== trim((string) ($it['local_ledger_item_note'] ?? ''));
-                if (abs(round((float) $ex['quantity'], 3) - round((float) $it['quantity'], 3)) > 0.0005
-                    || abs(round((float) $ex['price'], 3) - round((float) $it['price'], 3)) > 0.0005
-                    || $note_diff) {
-                    $changed++;
+                // Cột DB là decimal(15,3): so ở ĐỘ CHÍNH XÁC 3 SỐ LẺ để reconcile HỘI TỤ (DONGIA HTsoft
+                // là giá quy đổi lẻ vô hạn; so mịn hơn độ lưu thì poll nào cũng thấy "lệch").
+                $qty_diff   = abs($q3($ex['quantity']) - $q3($it['quantity'])) > 0.0005;
+                $price_diff = abs($q3($ex['price']) - $q3($it['price'])) > 0.0005;
+                $old_ln = trim((string) ($ex['local_ledger_item_note'] ?? ''));
+                $new_ln = trim((string) ($it['local_ledger_item_note'] ?? ''));
+                $note_diff  = $old_ln !== $new_ln;
+                if ($qty_diff || $price_diff || $note_diff) {
+                    $item_changes++;
+                    if ($qty_diff)   { $diff[] = ['k' => 'qty', 'sku' => $sku, 'name' => $name, 'from' => $q3($ex['quantity']), 'to' => $q3($it['quantity'])]; }
+                    if ($price_diff) { $diff[] = ['k' => 'price', 'sku' => $sku, 'name' => $name, 'from' => $q3($ex['price']), 'to' => $q3($it['price'])]; }
+                    if ($note_diff)  { $diff[] = ['k' => 'line_note', 'sku' => $sku, 'name' => $name, 'from' => $old_ln, 'to' => $new_ln]; }
                     if (!$dry) {
                         $wpdb->update($I, [
                             'quantity' => $it['quantity'], 'price' => $it['price'],
@@ -484,21 +535,46 @@ class TGS_POS_Transfer_Sync
                 }
                 unset($existing[$sku]);
             } else {
-                $changed++;
+                $item_changes++;
+                $diff[] = ['k' => 'add', 'sku' => $sku, 'name' => $name, 'to' => $q3($it['quantity']), 'price' => $q3($it['price'])];
                 if (!$dry) {
                     $row = $it; $row['local_ledger_id'] = $child_id;
                     $wpdb->insert($I, $row);
                 }
             }
         }
-        foreach ($existing as $ex) { // còn lại = HTsoft đã bỏ → xoá mềm
-            $changed++;
+        foreach ($existing as $sku => $ex) { // còn lại = HTsoft đã bỏ → xoá mềm
+            $item_changes++;
+            $diff[] = ['k' => 'remove', 'sku' => (string) $sku, 'name' => (string) ($ex['name'] ?? ''), 'from' => $q3($ex['quantity'])];
             if (!$dry) {
                 $wpdb->update($I, ['is_deleted' => 1, 'updated_at' => $now], ['local_ledger_item_id' => (int) $ex['local_ledger_item_id']]);
             }
         }
 
+        // ---- Ghi chú phiếu (DIENGIAI) ----
+        // So NỘI DUNG kế toán (bỏ các dấu code tự gắn) → không báo "vừa sửa" giả do chính dấu cảnh báo.
+        $cur_note = (string) $wpdb->get_var($wpdb->prepare("SELECT local_ledger_note FROM {$L} WHERE local_ledger_id=%d", $parent_id));
+        $base_cur = self::strip_note_markers($cur_note);
+        $base_new = trim(self::compose_note($phieu, trim((string) ($phieu['PCKCODE'] ?? ''))));
+        $note_changed = ($base_cur !== $base_new);
+        if ($note_changed) {
+            $diff[] = ['k' => 'note', 'from' => $base_cur, 'to' => $base_new];
+        }
+
+        $changed = $item_changes + ($note_changed ? 1 : 0);
         if ($changed > 0 && !$dry) {
+            // Giữ dấu "tự duyệt" nếu có; gắn cảnh báo khi kế toán sửa SAU khi shop đã duyệt.
+            $final = $base_new;
+            if (preg_match('/✓ \[Kế toán DUYỆT bên HTsoft[^\]]*\]/u', $cur_note, $mm)) {
+                $final .= ' ' . $mm[0];
+            }
+            if ($post_approval) {
+                $final .= ' ' . self::NOTE_POST_APPROVAL;
+            }
+            $wpdb->update($L, ['local_ledger_note' => trim($final), 'updated_at' => $now], ['local_ledger_id' => $parent_id]);
+        }
+
+        if ($item_changes > 0 && !$dry) {
             $ids = $wpdb->get_col($wpdb->prepare(
                 "SELECT local_ledger_item_id FROM {$I} WHERE local_ledger_id=%d AND (is_deleted=0 OR is_deleted IS NULL)", $child_id));
             $ij = wp_json_encode(array_map('intval', $ids));
@@ -508,6 +584,33 @@ class TGS_POS_Transfer_Sync
             $wpdb->update($L, ['local_ledger_item_id' => $ij, 'local_ledger_total_amount' => $total, 'updated_at' => $now], ['local_ledger_id' => $parent_id]);
         }
         return $changed;
+    }
+
+    /**
+     * Kế toán đổi NGÀY CHỨNG TỪ (NGAY) trên HTsoft → cập nhật local_ledger_ticket_date của cha + con
+     * (báo cáo/thẻ kho theo đúng ngày). Trả mục diff nếu đổi, null nếu khớp.
+     */
+    private static function reconcile_ticket_date(array $phieu, $parent_id, $dry)
+    {
+        global $wpdb;
+        $L = $wpdb->prefix . 'local_ledger';
+        $ngay = substr((string) ($phieu['NGAY'] ?? ''), 0, 10);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $ngay)) {
+            return null;
+        }
+        $cur = substr((string) $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_ticket_date FROM {$L} WHERE local_ledger_id=%d", $parent_id)), 0, 10);
+        if ($cur === $ngay) {
+            return null;
+        }
+        if (!$dry) {
+            $now = current_time('mysql');
+            $wpdb->query($wpdb->prepare(
+                "UPDATE {$L} SET local_ledger_ticket_date=%s, updated_at=%s
+                  WHERE (local_ledger_id=%d OR local_ledger_parent_id=%d) AND (is_deleted=0 OR is_deleted IS NULL)",
+                $ngay, $now, $parent_id, $parent_id));
+        }
+        return ['k' => 'date', 'from' => $cur, 'to' => $ngay];
     }
 
     /**
@@ -605,7 +708,7 @@ class TGS_POS_Transfer_Sync
             return; // exists / no_items / error → không ghi
         }
 
-        TGS_POS_Jsonl_Log::write(self::LOG_CHANNEL, [
+        $entry = [
             'event'     => $event,
             'actor'     => 'htsoft', // do phía HTsoft tác động, BTsoft đồng bộ theo
             'pckcode'   => (string) ($phieu['PCKCODE'] ?? ($r['pckcode'] ?? '')),
@@ -613,7 +716,42 @@ class TGS_POS_Transfer_Sync
             'partner'   => self::partner_name_for_log($phieu, $direction),
             'changed'   => (int) ($r['changed'] ?? 0),
             'ledger_id' => (int) ($r['ledger_id'] ?? 0),
-        ]);
+            // DẤU VẾT HTsoft — trả lời "ai sửa/duyệt, lúc nào" khi kế toán hỏi vì sao thay đổi.
+            'ht'        => self::htsoft_trace($phieu),
+        ];
+        // CHI TIẾT thay đổi (trước → sau) từng dòng/ghi chú/ngày.
+        if (!empty($r['diff']) && is_array($r['diff'])) {
+            $entry['diff'] = array_slice($r['diff'], 0, 300);
+        }
+        // Phiếu mới kéo về: lưu danh sách dòng hàng lúc nhận (để so về sau).
+        if ($event === 'created') {
+            $items = [];
+            foreach ((array) ($phieu['lines'] ?? []) as $l) {
+                $sku = trim((string) ($l['MHCODE'] ?? ''));
+                if ($sku === '') { continue; }
+                $items[] = ['sku' => $sku, 'name' => (string) ($l['MHTEN'] ?? ''), 'qty' => round((float) ($l['SOLUONG'] ?? 0), 3)];
+            }
+            $entry['items'] = array_slice($items, 0, 300);
+            $entry['items_total'] = count($items);
+        }
+        TGS_POS_Jsonl_Log::write(self::LOG_CHANNEL, $entry);
+    }
+
+    /** Mốc thời gian + người thao tác phía HTsoft của 1 phiếu (chỉ các trường có giá trị). */
+    private static function htsoft_trace(array $phieu)
+    {
+        $pick = static function ($v) { $v = trim((string) $v); return $v === '' ? null : substr($v, 0, 19); };
+        $t = [
+            'ngay'         => $pick($phieu['NGAY'] ?? ''),
+            'lastchange'   => $pick($phieu['LASTCHANGE'] ?? ''),
+            'submited'     => $pick($phieu['SUBMITEDDATE'] ?? ''),
+            'submited_by'  => trim((string) ($phieu['SUBMITEDBY'] ?? '')),
+            'approved'     => (int) ($phieu['APPROVED'] ?? 0),
+            'approved_at'  => $pick($phieu['APPROVEDDATE'] ?? ''),
+            'approved_by'  => trim((string) ($phieu['APPROVEDBY'] ?? '')),
+            'updated'      => $pick($phieu['UPDATEDDATE'] ?? ''),
+        ];
+        return array_filter($t, static function ($v) { return $v !== null && $v !== ''; });
     }
 
     /**
@@ -627,26 +765,17 @@ class TGS_POS_Transfer_Sync
     {
         global $wpdb;
         if (!class_exists('TGS_POS_HTsoft_Invoice_Push')
-            || !method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_transfer_codes')) {
+            || !method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_existing_transfer_codes')) {
             return [];
-        }
-        // $alive lọc theo NGAY (ngày chứng từ HTsoft) trong cửa sổ. Nới RỘNG HƠN cửa sổ xét
-        // phiếu local (+2 ngày) để KHÔNG có phiếu local nào rơi vào "vùng biên" mà query alive
-        // chưa quét tới (phòng lệch giờ web↔SQL) → tránh hủy oan phiếu sát mép cửa sổ.
-        $alive = TGS_POS_HTsoft_Invoice_Push::htsoft_transfer_codes(self::POLL_DAYS + 2);
-        if (!is_array($alive)) {
-            return []; // null = lỗi/tắt đọc → KHÔNG gỡ (an toàn)
         }
 
         $L = $wpdb->prefix . 'local_ledger';
         $cutoff = self::cutoff_date();
         $since  = ($cutoff !== '') ? $cutoff . ' 00:00:00' : '1900-01-01 00:00:00';
 
-        // MỐC CỬA SỔ theo NGÀY CHỨNG TỪ HTsoft (bất biến), khớp cửa sổ query $alive (POLL_DAYS).
-        // CHỈ được kết luận "bị xóa/hủy" cho phiếu có ngày chứng từ NẰM TRONG cửa sổ này — vì chỉ
-        // trong cửa sổ thì $alive mới quét tới, so mới có nghĩa. Phiếu ngày chứng từ CŨ hơn (poll
-        // không kéo tới) mà vắng khỏi $alive KHÔNG có nghĩa là bị xóa → PHẢI bỏ qua (đây là gốc
-        // của bug hủy oan phiếu cũ). ticket_date NULL/rỗng cũng bỏ qua (an toàn).
+        // Ứng viên = phiếu chuyển kho kéo từ HTsoft còn hiệu lực, có ngày chứng từ HOẶC ngày tạo
+        // bên mình trong cửa sổ POLL_DAYS. Không kết luận theo cửa sổ NGAY nữa mà HỎI THẲNG HTsoft
+        // theo MÃ phiếu → kế toán đổi ngày chứng từ cũng không bị hủy oan.
         $window_start = date('Y-m-d', current_time('timestamp') - self::POLL_DAYS * DAY_IN_SECONDS);
 
         // Bỏ qua phiếu ĐÃ HỦY (approver=REJECTED) — vì giờ hủy bằng cách ĐỔI TRẠNG THÁI
@@ -660,10 +789,18 @@ class TGS_POS_Transfer_Sync
                 AND (is_deleted = 0 OR is_deleted IS NULL)
                 AND COALESCE(local_ledger_approver_status,0) <> %d
                 AND created_at >= %s
-                AND local_ledger_ticket_date IS NOT NULL
-                AND local_ledger_ticket_date >= %s",
-            self::type_import(), self::type_export(), $rejected, $since, $window_start
+                AND (local_ledger_ticket_date >= %s OR created_at >= %s)",
+            self::type_import(), self::type_export(), $rejected, $since, $window_start, $window_start . ' 00:00:00'
         ), ARRAY_A);
+        if (empty($rows)) {
+            return [];
+        }
+
+        $codes = array_map(static function ($r) { return trim((string) $r['local_ledger_code_source']); }, $rows);
+        $alive = TGS_POS_HTsoft_Invoice_Push::htsoft_existing_transfer_codes($codes);
+        if (!is_array($alive)) {
+            return []; // null = lỗi/tắt đọc → KHÔNG gỡ (an toàn)
+        }
 
         $results = [];
         foreach ((array) $rows as $r) {
@@ -671,7 +808,7 @@ class TGS_POS_Transfer_Sync
             if ($code === '' || isset($alive[$code])) {
                 continue; // còn trên HTsoft → giữ nguyên
             }
-            // Ngày chứng từ TRONG cửa sổ nhưng KHÔNG còn trên HTsoft → phiếu thật sự bị xóa/hủy → gỡ theo.
+            // Mã phiếu KHÔNG còn trên HTsoft → phiếu thật sự bị xóa/hủy → gỡ theo.
             $results[] = self::void_deleted_transfer((int) $r['local_ledger_id'], $code, $dry);
         }
         return $results;
@@ -725,11 +862,27 @@ class TGS_POS_Transfer_Sync
             ['source_ledger_id' => (int) $parent_id]);
 
         if (class_exists('TGS_POS_Jsonl_Log')) {
+            // Hàng bị ĐẢO tồn do hủy (để tra khi hỏi "sao tồn thay đổi").
+            $items = [];
+            if (!empty($children)) {
+                $ph = implode(',', array_fill(0, count($children), '%d'));
+                $rows = $wpdb->get_results($wpdb->prepare(
+                    "SELECT local_product_sku AS sku, local_ledger_item_product_name_cache AS name, quantity AS qty
+                       FROM {$wpdb->prefix}local_ledger_item
+                      WHERE local_ledger_id IN ($ph) AND (is_deleted=0 OR is_deleted IS NULL)",
+                    array_map('intval', $children)), ARRAY_A) ?: [];
+                foreach ($rows as $it) {
+                    $items[] = ['sku' => (string) $it['sku'], 'name' => (string) $it['name'], 'qty' => round((float) $it['qty'], 3)];
+                }
+            }
             TGS_POS_Jsonl_Log::write(self::LOG_CHANNEL, [
                 'event'     => 'voided',
                 'actor'     => 'htsoft',
                 'pckcode'   => (string) $code,
                 'ledger_id' => (int) $parent_id,
+                'reason'    => 'Mã phiếu không còn tồn tại trên HTsoft (kế toán đã xóa/hủy) — đã kiểm tra trực tiếp theo mã',
+                'items'     => array_slice($items, 0, 300),
+                'items_total' => count($items),
             ]);
         }
 
