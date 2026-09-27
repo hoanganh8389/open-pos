@@ -15,8 +15,11 @@ if (!class_exists('TGS_POS_Material_Policy')) {
     final class TGS_POS_Material_Policy
     {
         const MATERIAL_CATEGORY_NAME = 'Vật tư bán hàng';
-        const DEFAULT_RETAIL_SKUS = ['VTTV01008', 'VTTV01009', 'VTTV01010'];
-        const LEGACY_DEFAULT_RETAIL_SKUS = ['VTTB01004', 'VTTB01005', 'VTTB01006', 'VTTB01007'];
+        const DEFAULT_RETAIL_SKUS = ['VTTV01008', 'VTTV01009', 'VTTV01010', '19100307', '19100306'];
+        const LEGACY_DEFAULT_RETAIL_SKUS = [
+            'VTTB01004', 'VTTB01005', 'VTTB01006', 'VTTB01007',
+            'VTTV01008', 'VTTV01009', 'VTTV01010',
+        ];
         const RETAIL_SKUS_OPTION = 'tgs_pos_material_retail_skus';
         const BLOCK_CATEGORY_OPTION = 'tgs_pos_material_block_category';
 
@@ -188,7 +191,9 @@ if (!class_exists('TGS_POS_Material_Policy')) {
             $chain = self::get_setting_scope_chain($current_blog_id);
             $source_blog_id = 0;
             $category_option = [];
-            $retail_skus = [];
+            $retail_skus = null;
+            $category_source_blog_id = 0;
+            $sku_source_blog_id = 0;
 
             foreach ($chain as $blog_id) {
                 $category = null;
@@ -205,27 +210,41 @@ if (!class_exists('TGS_POS_Material_Policy')) {
                     restore_current_blog();
                 }
 
-                // Both values are saved together, but either one is enough to
-                // mark a site as an explicit override for backwards safety.
-                if ($category !== null || $skus !== null) {
-                    $source_blog_id = (int) $blog_id;
-                    $category_option = is_array($category) ? $category : [];
+                // Resolve the two parts independently. Older child sites can
+                // have only a SKU option; that must not hide a valid category
+                // selected at the parent site.
+                if ($category_source_blog_id === 0 && is_array($category) && !empty($category)) {
+                    $category_source_blog_id = (int) $blog_id;
+                    $category_option = $category;
+                }
+                if ($sku_source_blog_id === 0 && $skus !== null) {
+                    $sku_source_blog_id = (int) $blog_id;
                     $retail_skus = self::migrate_legacy_default_skus($skus);
-                    if ($skus !== null && $retail_skus === self::DEFAULT_RETAIL_SKUS) {
+                    if ($retail_skus === self::DEFAULT_RETAIL_SKUS) {
                         // Persist the migration so a deployment receives the
                         // new defaults even after the runtime cache expires.
+                        $switched = ((int) get_current_blog_id() !== (int) $blog_id);
+                        if ($switched) {
+                            switch_to_blog((int) $blog_id);
+                        }
                         update_option(self::RETAIL_SKUS_OPTION, $retail_skus);
+                        if ($switched) {
+                            restore_current_blog();
+                        }
                     }
+                }
+                if ($category_source_blog_id > 0 && $sku_source_blog_id > 0) {
                     break;
                 }
             }
 
             if ($retail_skus === null) {
-                $retail_skus = [];
+                $retail_skus = self::DEFAULT_RETAIL_SKUS;
             }
             $retail_skus = self::migrate_legacy_default_skus($retail_skus);
-            if ($source_blog_id === 0) {
-                $retail_skus = self::DEFAULT_RETAIL_SKUS;
+            $source_blog_id = $category_source_blog_id ?: $sku_source_blog_id;
+            if ($category_source_blog_id === 0 && $sku_source_blog_id === 0) {
+                $source_blog_id = 0;
             }
 
             self::$effective_settings = [
