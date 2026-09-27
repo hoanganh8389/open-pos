@@ -247,6 +247,17 @@ final class TGS_POS_Return_Payment
             }
             $amount = round((float) ($in['amount'] ?? 0));
             $conNo = round((float) $info['line']['con_no']);
+            $pushOn = class_exists('TGS_POS_HTsoft_Invoice_Push') && TGS_POS_HTsoft_Invoice_Push::push_enabled();
+            if ($info['bhtcode'] !== '' && $pushOn) {
+                // HTsoft là gốc: phiếu hoàn đã có trên HTsoft thì PHẢI đọc được công nợ HTsoft mới cho trả tay
+                // (trả mù dễ làm dư công nợ khách). Tự động vẫn được tạo BT treo — sync_pending sẽ tự chặn theo HTsoft.
+                if ($info['mode'] !== 'htsoft' && empty($in['auto'])) {
+                    return new WP_Error('htsoft_read', 'Không đọc được công nợ HTsoft của phiếu ' . $info['bhtcode'] . ' — thử lại sau, chưa trả.');
+                }
+                if ($info['mode'] === 'htsoft' && $conNo <= 0) {
+                    return new WP_Error('htsoft_paid', 'HTsoft: phiếu hoàn ' . $info['bhtcode'] . ' đã HẾT công nợ — không trả nữa (tránh dư công nợ khách).');
+                }
+            }
             if ($amount <= 0) {
                 return new WP_Error('amount', 'Số tiền trả phải lớn hơn 0.');
             }
