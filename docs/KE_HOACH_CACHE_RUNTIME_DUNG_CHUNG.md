@@ -8,6 +8,41 @@
 >
 > Bổ sung yêu cầu: backend dưới 10 query, frontend 0 query, cache bắt buộc thuộc **framework contract**. Đây là tiêu chí thiết kế/nghiệm thu; **chưa có triển khai hoặc phép đo chứng minh đã đạt**. Phạm vi frontend tạm hiểu là tầng trình bày không phát sinh truy vấn database; cần xác nhận nếu yêu cầu là không gọi API hoặc toàn request WordPress không có query.
 
+> Đối chiếu tham khảo ngày 28/09/2026: đã đọc toàn bộ `rules/` gồm 84 file Markdown và 3 ảnh minh họa. Đây là tài liệu của hệ thống khác, chỉ dùng để rút kinh nghiệm thiết kế; **không phải tiêu chuẩn, dependency, namespace hoặc framework contract của TGS POS**.
+
+## 0. Kết quả tham khảo từ folder `rules/`
+
+### 0.1. Nguồn đã rà soát
+
+- [x] `rules/`: đọc toàn bộ 84 file Markdown và 3 ảnh trong `rules/assets/` để tìm các lỗi kiến trúc có thể phòng tránh.
+- [x] `tgs_pos/`: đã quét source, bootstrap, CRUD, cache hiện có, template, JavaScript/service worker và tài liệu nội bộ như mô tả tại mục 2.
+- [x] `query-monitor/`: đã đọc để xác định năng lực đo query/object-cache như mục 3.4.
+
+Các tên class, hook, prefix, registry, loader, schema hoặc quy trình trong `rules/` không được đưa nguyên vào POS. Plan chỉ chọn lại những **nguyên tắc kỹ thuật độc lập với sản phẩm** khi chúng phù hợp với source TGS POS và yêu cầu của sếp.
+
+### 0.2. Bài học có thể áp dụng, không kế thừa implementation
+
+| Chủ đề tham khảo | Bài học giữ lại cho TGS POS | Phần không lấy theo |
+| --- | --- | --- |
+| Cache contract | Mỗi read phải có group, key, scope, policy và invalidation; writer phải khai báo dữ liệu bị ảnh hưởng | Không dùng class, hook, cache group hoặc prefix của hệ thống trong `rules/` |
+| Metadata cache | Tránh lặp truy vấn table/column; cache cả kết quả không tồn tại; invalidate sau migration | Không dùng helper metadata hoặc schema registry được tài liệu tham khảo đặt tên |
+| Scope/multisite | Filter scope phải khớp storage scope; key tenant phải chống va chạm blog/database | Không giả định POS dùng router, shard hoặc mô hình Hub của hệ thống khác |
+| Loader/performance | Bootstrap nhẹ; không query DB/Redis hoặc repair schema tại file scope; runtime nặng nạp theo đúng request context | Không phụ thuộc Safe Loader, surface enum hoặc validator bên ngoài POS |
+| Audit/CI | Có inventory, descriptor máy đọc được, negative fixture và bằng chứng runtime | Không coi các checklist, tier hoặc trạng thái CANONICAL trong `rules/` là cổng merge của POS |
+| Error/log/CLI | Không lộ SQL/PII; diagnostics không gây side effect production; job dài phải reset cache theo chunk | Không tạo logger, event stream, CLI contract hoặc error catalog mới nếu POS không cần |
+| Các rule AI/CRM/Channel/Provider/KG | Đã đọc để loại trừ ảnh hưởng | Không áp dụng vào kế hoạch cache POS |
+
+### 0.3. Điều chỉnh plan sau khi tham khảo
+
+1. TGS POS sở hữu framework contract và cache helper riêng, đặt trong plugin POS theo cấu trúc mục 5; không phụ thuộc implementation bên ngoài.
+2. Giữ namespace hiện hữu `TGS_POS_*` để đồng bộ source POS; không đổi sang prefix của hệ thống trong `rules/`.
+3. Mỗi Manager/Reader có một khai báo cache theo mẫu của POS, nêu group, key/query ID, policy, TTL, scope và invalidation. Có thể dùng docblock cộng registry, nhưng format do TGS POS định nghĩa.
+4. Mọi read, kể cả `fresh`, đi qua `TGS_POS_Read_Contract`; `fresh` là bypass có lý do và metric, không phải đường gọi DB ngoài gateway.
+5. Invalidation shared chỉ công bố sau `COMMIT`; runtime entry liên quan được đánh dirty ngay trong transaction; rollback không công bố dữ liệu chưa tồn tại.
+6. Metadata schema là hạ tầng nội bộ của POS, không phải nhóm nghiệp vụ cấp cao thứ ba; helper metadata của POS không được tự repair schema khi cache miss.
+7. Contract/registry nạp nhẹ ở bootstrap; adapter persistent chỉ nạp khi request thực sự cần.
+8. Bổ sung kiểm thử cross-blog/database collision, negative metadata, post-migration invalidation, missing-artifact behavior và request matrix loader theo điều kiện runtime thật của POS.
+
 ## 1. Mục tiêu và quyết định kiến trúc đề xuất
 
 Xây dựng một bộ helper cache chung để toàn bộ POS sử dụng cùng quy tắc đọc, ghi nhận thay đổi, xác định phạm vi dữ liệu và vô hiệu hóa cache. Bốn yêu cầu bắt buộc:
@@ -42,6 +77,7 @@ Không được dùng số vị trí SQL trong mã để khẳng định số qu
 - Các `static`/mảng nhớ kết quả, `wp_cache_*`, transient, cache JavaScript, localStorage/sessionStorage, service worker.
 - Tài liệu POS hiện có để đối chiếu thuật ngữ và nguồn dữ liệu; ưu tiên thân hàm đang có trong mã nguồn khi khác phần mô tả cũ.
 - Plugin Query Monitor 3.15.0 để xác định dữ liệu đo SQL, caller/component, duplicate query và object-cache mà công cụ có thể cung cấp.
+- Toàn bộ folder `rules/` như nguồn tham khảo về contract, loader, scope, multisite, metadata và audit; không lấy class, prefix, hook hoặc tiêu chuẩn của hệ thống đó làm dependency POS.
 
 Thống kê tĩnh tại thời điểm khảo sát, không tính `.git`:
 
@@ -58,7 +94,8 @@ Các số trên là thống kê bằng biểu thức tìm kiếm, không phải 
 
 ### 2.2. Giới hạn cần giữ khi triển khai
 
-- Ngoài việc đọc `query-monitor/` theo yêu cầu bổ sung, không quét plugin khác, không truy vấn/chỉnh database, không gọi HTsoft, không chạy nghiệp vụ bán hàng.
+- Ngoài việc đọc `query-monitor/` và folder tài liệu `rules/` theo yêu cầu bổ sung, không quét source plugin khác, không truy vấn/chỉnh database, không gọi HTsoft, không chạy nghiệp vụ bán hàng.
+- Các implementation, class và validator được `rules/` dẫn chiếu thuộc hệ thống khác, không nằm trong kiến trúc POS và không phải đầu việc cần xác minh để triển khai helper TGS POS.
 - Chưa xác minh object-cache backend, Redis/Memcached, cấu hình multisite và tải thực tế ở môi trường triển khai.
 - Các class/hook bên ngoài chỉ được ghi nhận từ điểm gọi trong POS; chưa xác minh cách bên ngoài ghi dữ liệu hoặc phát sự kiện.
 - Không kết luận POS đã có CRUD danh mục nhà cung cấp đầy đủ chỉ vì tài liệu database nhắc bảng nhà cung cấp.
@@ -148,6 +185,8 @@ Kiểm tra filesystem ngày 28/09/2026 không thấy `wp-content/db.php` của Q
 
 ## 4. Phân loại đúng hai nhóm cache
 
+Các tên `global.*` và `documents.*` bên dưới là **logical group ID** do TGS POS sở hữu. Registry của POS ánh xạ chúng sang physical group có namespace riêng, ví dụ `tgs_pos_global_product`, `tgs_pos_documents_sale`. Module không tự ghép physical group, không dùng group của plugin khác và không lấy tên table làm group. Tên physical cuối cùng được chốt trong registry TGS POS ở giai đoạn triển khai.
+
 ### 4.1. Nhóm Global — danh mục dùng chung
 
 Tên nhóm dùng dạng `global.<miền>`. “Dùng chung” là mọi module POS dùng chung hợp đồng và nguồn dữ liệu; không bỏ qua scope hoặc quyền xem.
@@ -211,25 +250,30 @@ Một cache entry có hai thông tin riêng: **thuộc miền nào** và **dữ 
 
 Ví dụ cùng `person_id = 15` tại hai blog là hai khóa khác nhau. Cùng bảng `global_cash_transfer` nhưng nhân viên chỉ được xem shop A thì không dùng chung response với quản lý xem A+B.
 
+Từ bài học về scope trong `rules/`, mỗi storage/reader class của POS phải ghi storage scope, reader scope mặc định và điều kiện override filter per-blog. Filter tự chèn `blog_id` vào dữ liệu network-wide là lỗi; bỏ `blog_id` khỏi cache tenant cũng là lỗi. Khi đổi storage tier, phải rà cùng lúc writer, reader, AJAX filter, docblock và probe cross-blog.
+
+Nếu môi trường POS thực tế có database router hoặc shard, cache tenant nhận database identity từ adapter môi trường đã được xác minh; không suy shard từ table name và không tái sử dụng singleton/static state của blog trước sau `switch_to_blog()`. Nếu site chỉ là WordPress multisite/single database thì không dựng thêm mô hình shard giả; vẫn phải giữ blog scope và kiểm thử chống va chạm.
+
 ## 5. Hợp đồng của helper chung
 
 ### 5.1. Thành phần dự kiến
 
-Đề xuất phần lõi tại `includes/framework/`, trong đó `contracts/` định nghĩa hợp đồng và `cache/` chứa implementation. Đây chỉ là thiết kế file, chưa tạo các file này; không hàm ý đã có một framework tương ứng trong repository.
+Đề xuất phần lõi tại `includes/framework/`, trong đó `contracts/` định nghĩa hợp đồng và `cache/` chứa implementation do TGS POS sở hữu. Đây là thiết kế file trong POS, chưa tạo các file này. Helper có thể dùng WordPress Object Cache, transient hoặc Redis adapter ở phía sau, nhưng module nghiệp vụ chỉ gọi contract TGS POS.
 
 | Thành phần dự kiến | Trách nhiệm |
 | --- | --- |
-| `contracts/` | Cache, read gateway, mutation lifecycle, query budget và view-data contracts; được nạp trước implementation |
-| `cache/class-tgs-pos-cache.php` | Implementation cache dùng chung của contract; cửa vào cho đọc, nhớ kết quả, đọc mới, xóa entry và invalidation |
-| `class-tgs-pos-cache-context.php` | Resolve network/blog/user/source, chuẩn hóa tham số |
-| `class-tgs-pos-cache-registry.php` | Group hợp lệ, read policy, dependency, TTL, schema version |
-| `class-tgs-pos-cache-runtime.php` | Bộ nhớ trong một request; hỗ trợ hit/miss, batch, giới hạn dung lượng |
-| `class-tgs-pos-cache-invalidator.php` | Chuyển mutation context thành các group/tag cần invalidation |
+| `contracts/` | Các `TGS_POS_*_Contract`: cache, read gateway, mutation lifecycle, query budget và view-data; được nạp nhẹ trước runtime |
+| `cache/class-tgs-pos-cache.php` | Implementation duy nhất của POS cho get/set/remember/fresh/group invalidation; điều phối các adapter phía sau |
+| `class-tgs-pos-cache-context.php` | Resolve network/blog/database/user/source tại thời điểm gọi, chuẩn hóa tham số |
+| `class-tgs-pos-cache-registry.php` | Group hợp lệ, read policy, dependency, TTL, schema version và descriptor |
+| `class-tgs-pos-cache-runtime.php` | Memoization trong request, hit/miss, batch và giới hạn dung lượng |
+| `class-tgs-pos-cache-invalidator.php` | Chuyển mutation context thành group/tag cần invalidation |
 | `class-tgs-pos-cache-mutation.php` | Tập hợp thay đổi theo transaction/đơn vị commit và xử lý rollback |
+| `class-tgs-pos-table-metadata.php` | Cache table/type/column metadata của POS; không repair schema trong read path |
 | Adapter lưu liên request | Bao object cache/transient hiện có, chỉ bật khi đáp ứng hợp đồng nhất quán |
 | Adapter trình duyệt | Nhận version/invalidation từ server và làm mới RAM/storage theo nhóm |
 
-Bootstrap phải nạp phần lõi cache trước data migration, customer sync, order handler và các module có thể đọc/ghi. Không phụ thuộc vòng vào `TGS_POS_Ajax_Order` để mọi service đều gọi được. Schema memoization là hạ tầng của cùng helper, không mở nhóm nghiệp vụ cấp cao thứ ba.
+Bootstrap phải nạp contract/registry/cache core của POS trước data migration, customer sync, order handler và các module có thể đọc/ghi. File tùy chọn phải được kiểm tra `is_file()` và `is_readable()` trước khi nạp; thiếu adapter tùy chọn phải degrade về runtime/database thay vì fatal. Không phụ thuộc vòng vào `TGS_POS_Ajax_Order` để mọi service đều gọi được. Metadata schema là hạ tầng của helper POS, không mở nhóm nghiệp vụ cấp cao thứ ba.
 
 ### 5.2. API ở mức thiết kế
 
@@ -271,7 +315,7 @@ Các tên dưới đây là đề xuất thiết kế, không phải interface �
 | Contract | Trách nhiệm bắt buộc |
 | --- | --- |
 | `TGS_POS_Cache_Contract` | Thống nhất remember/batch/fresh/forget/invalidate, scope, found flag, policy và diagnostics |
-| `TGS_POS_Read_Contract` | Read operation đã đăng ký với query ID, nguồn, group/dependency, scope, policy, payload và ngân sách; loader chỉ chạy qua gateway của framework |
+| `TGS_POS_Read_Contract` | Read operation đã đăng ký với query ID, nguồn, group/dependency, scope, policy, payload và ngân sách; loader chỉ chạy qua gateway của POS |
 | `TGS_POS_Mutation_Contract` | Khai báo before/after, owner transaction, phần ghi thành công, after-commit/rollback và dependency invalidation |
 | `TGS_POS_Query_Budget_Contract` | Một bộ đếm xuyên suốt request/operation, phân loại nguồn query, chia sẻ ngân sách cho toàn bộ lời gọi lồng nhau |
 | `TGS_POS_View_Data_Contract` | Cung cấp DTO/view model đã materialize hoàn toàn; render không được lazy-load, gọi loader hoặc truy vấn |
@@ -281,6 +325,36 @@ Registry của mỗi operation tối thiểu có: ID/version, owner, entry point
 Framework bootstrap chịu trách nhiệm bind implementation, tạo request context, query budget và mutation lifecycle trước module nghiệp vụ. Module không tự `new` cache riêng hoặc tự giữ một service locator khác. Không phụ thuộc vào class AJAX hay giao diện để có cache.
 
 **Phạm vi “100% class/function”:** mọi class/function của POS phải tuân quy tắc tầng; mọi hàm có I/O/cache phải dùng gateway/contract. Hàm thuần tính tiền/format không cần tạo cache hoặc kế thừa một base class giả tạo, nhưng không được lén truy cập DB/cache. Procedural function được giữ tương thích bằng facade được framework cấp; facade vẫn đi qua cùng contract, context và budget.
+
+#### Khai báo cache bắt buộc trên class
+
+Mỗi Manager/Reader có DB read phải khai báo ngay trong class docblock theo format do TGS POS sở hữu:
+
+```text
+## TGS POS Cache Contract
+Group: <group đã đăng ký>
+Backend: TGS_POS_Cache_Contract [runtime/object-cache/transient adapter]
+
+key/query-id | covers method | policy | TTL | scope | invalidated by
+...
+
+Related groups invalidated through TGS POS invalidation registry:
+- <group>: <dependency reason>
+```
+
+Các yêu cầu bổ sung của POS gồm query ID, database/shard dimension, negative-result semantics, payload bound và transaction owner. Thiếu block hoặc block lệch operation registry làm required check thất bại. `fresh` vẫn phải có một dòng contract với `policy=fresh`, `TTL=none`, reason bucket và mutation/decision context; không xóa method đó khỏi inventory để giả vờ 100% cached.
+
+#### Metadata cache chuẩn duy nhất
+
+Mọi check table/type/column trong POS phải qua `TGS_POS_Table_Metadata` hoặc interface tương đương được chốt trong phase implementation. Helper cache trong request và có thể dùng object cache group `tgs_pos_table_metadata`, TTL hữu hạn, cache cả kết quả `false`, với key gồm `blog_id`, database identity, table và column khi có.
+
+Sau `CREATE/ALTER/DROP/RENAME` hoặc migration/repair thành công, DDL owner gọi API invalidate metadata của POS trước lần đọc tiếp theo. Cache miss không được tạo transient, repair schema hay ghi DDL. Diagnostics có thể chạy một catalog query đọc có giới hạn; không biến thành vòng query từng table ở mỗi request.
+
+#### Loader và surface contract
+
+Contract/descriptor được đăng ký nhẹ; runtime handler chỉ nạp cho đúng surface: `public_html`, `admin_shell`, `admin_page`, `rest_route`, `webhook`, `cron_hook`, `cli` hoặc `diagnostics`. Không dùng một mình `is_admin()`, `/wp-json/` hay `DOING_CRON` làm dependency map. Cấm gọi DB, Redis, `current_user_can()`, `wp_upload_dir()` hoặc schema repair ở file scope/early loader.
+
+Nếu POS có nhiều entrypoint/compat loader, các đường nạp phải có cùng context gate. Mọi thay đổi loader cần đo phase bắt đầu nạp, số file/class/memory và regression của màn/AJAX/cron liên quan; Query Monitor chỉ là instrumentation, không tự tạo bằng chứng A/B hoặc loader parity.
 
 ### 5.5. Chiều phụ thuộc và frontend 0 query
 
@@ -312,6 +386,10 @@ Frontend 0 SQL không có nghĩa thao tác bán hàng không gọi server. API v
 6. **Cổng hợp nhất mã:** pipeline kiến trúc/contract/budget phải là required check trong quy trình hợp nhất. Đây là cấu hình cần thực hiện khi triển khai, chưa được bật trong đợt tài liệu.
 7. **Quản lý legacy:** allowlist chuyển tiếp phải ghi owner, lý do, phạm vi và thời điểm loại bỏ; code mới không được thêm ngoại lệ để né chuẩn. Còn đường legacy hoạt động ngoài contract thì chưa đạt 100%.
 8. **Quản lý thay đổi contract:** thay API/policy/group/scope phải có version và kiểm thử tương thích; template scaffold và hướng dẫn phát triển mới sử dụng contract mặc định.
+9. **TGS POS cache guard:** chặn cache nghiệp vụ bằng static property, `wp_cache_*`, transient API hoặc group literal ngoài helper/adapter và registry allowlist của POS; chặn Manager/Reader thiếu khai báo cache.
+10. **Metadata guard:** chặn `SHOW TABLES`, `SHOW COLUMNS`, `SHOW INDEX` và module-local `information_schema`/table-exists polyfill trong code runtime mới; DDL phải có owner và post-DDL invalidation.
+11. **Scope/loader guard:** descriptor bắt buộc khai storage scope + reader scope; tenant key thiếu blog/database/shard bị từ chối. Bootstrap mới có raw `require/include`, DB/Redis/schema call ở file scope hoặc runtime nặng không có surface gate làm CI thất bại.
+12. **Harness phải có khả năng thất bại:** thêm fixture vi phạm cho từng guard và xác nhận validator trả non-zero. Kết quả grep/class existence chỉ là Disk evidence; PASS cần Loader + Runtime và attribution đúng thay đổi.
 
 PHP interface hoặc một base class tự nó không ngăn được developer gọi `$wpdb` trực tiếp. Mục tiêu “100% tương lai” chỉ có cơ chế bảo vệ khi kiến trúc, tests và required checks cùng được thực thi; tài liệu không thể bảo đảm mã tùy ý bên ngoài quy trình cũng tuân thủ.
 
@@ -319,7 +397,7 @@ PHP interface hoặc một base class tự nó không ngăn được developer g
 
 ### 6.1. Read
 
-Mỗi đường đọc khai báo một trong ba policy: `runtime`, `shared` hoặc `fresh`. `shared` luôn đi qua runtime và adapter chung; chỉ được bật cho group có đủ invalidation. Export Excel, AJAX, callback, cron/sync hoặc service gọi trực tiếp đều nằm trong phạm vi. Nhu cầu dữ liệu của template phải được presenter chuẩn bị trước render theo `TGS_POS_View_Data_Contract`; template không tự gọi loader, kể cả qua cache helper.
+Mỗi đường đọc khai báo một trong ba policy: `runtime`, `shared` hoặc `fresh`. Cả ba policy đều đi qua `TGS_POS_Read_Contract`; `fresh` là cache bypass được khai báo, có reason bucket và metric, không phải quyền gọi DB trực tiếp. `shared` luôn đi qua runtime và adapter chung; chỉ được bật cho group có đủ invalidation. Export Excel, AJAX, callback, cron/sync hoặc service gọi trực tiếp đều nằm trong phạm vi. Nhu cầu dữ liệu của template phải được presenter chuẩn bị trước render theo `TGS_POS_View_Data_Contract`; template không tự gọi loader, kể cả qua cache helper.
 
 Không bọc `remember()` quanh cả `resolve_customer()`, bootstrap có tự cài bảng, auto-sync hoặc phương thức vừa đọc vừa ghi. Trước hết tách phần đọc thuần khỏi side effect; nếu chưa tách thì dùng `fresh` và ghi nhận mutation phát sinh.
 
@@ -427,7 +505,7 @@ flowchart TD
 
 ### 8.1. Runtime là lớp bắt buộc
 
-Runtime dùng trong mọi môi trường, không yêu cầu Redis. Sau khi helper nhận mutation, đọc lại trong cùng request phải thấy dữ liệu đúng với transaction hiện tại; không giữ static cũ ở class nghiệp vụ. Các phương thức `flush_cache()`/`clear_cache()` cũ có thể được giữ làm adapter gọi helper trong giai đoạn chuyển đổi.
+Runtime dùng trong mọi môi trường, không yêu cầu Redis, và phải đi qua `TGS_POS_Cache_Contract` thay vì static map phân tán ở từng class nghiệp vụ. Sau khi helper nhận mutation, đọc lại trong cùng request phải thấy dữ liệu đúng với transaction hiện tại. Static memoization chỉ được đặt bên trong implementation chung của POS với key/scope/invalidation đầy đủ. Các phương thức `flush_cache()`/`clear_cache()` cũ có thể được giữ làm adapter gọi helper trong giai đoạn chuyển đổi.
 
 Runtime không tự phát hiện writer ở một request khác. Với đọc quyết định nghiệp vụ, dùng `fresh` và cơ chế đồng thời của database/dịch vụ nguồn. Với request thường, cache chỉ có vòng đời request; với job dài phải giới hạn vòng đời rõ ràng.
 
@@ -480,7 +558,7 @@ Trong POS đã thấy điểm gọi sang HTsoft, `TGS_Global_Customer_History`, 
 | Phiếu/list/detail | Có | Tắt lúc đầu; bật sau coverage mutation và kiểm thử đồng thời | Không cache trạng thái quyết định ghi một cách mù quáng |
 | Dashboard/top/báo cáo | Có | Có thể giữ 60–300 giây ở các đường đã có, bổ sung dependency invalidation | Không tự bật cho mọi báo cáo |
 | Thống kê hoạt động | Có | Có thể giữ 600 giây, refresh gộp theo chính sách | Nguồn là log, chấp nhận trễ phải được nêu rõ |
-| Metadata schema | Có | Thường không cần shared | Invalidate sau migration trong cùng tiến trình |
+| Metadata schema | Qua helper metadata của TGS POS | Runtime + object cache group riêng của POS, TTL hữu hạn được đo/chốt | Key có blog + database; cache cả `false`; DDL owner invalidate sau migration/repair |
 | Kiểm tra tiền/quyền/idempotency/mã phiếu | Qua policy fresh | Không cache kết quả quyết định như dữ liệu đọc thường | Giữ cơ chế bảo vệ nghiệp vụ hiện có |
 
 Các mức thời gian trên tham chiếu code hiện tại; cần đo lại. Cache runtime tự hết khi kết thúc request dù cấu hình TTL dài hơn.
@@ -548,13 +626,15 @@ Không lấy tên AJAX làm nguồn duy nhất xác định mutation. Trong 180 
 - [Phiếu tồn max mới](../includes/stock-max/class-tgs-pos-stock-max-new-repository.php), [phiếu tồn max SKU có sẵn](../includes/stock-max/class-tgs-pos-stock-max-repository.php).
 - Tài liệu đối chiếu: [luồng sản phẩm global](global-product-flow.md), [giá và ĐVT](GIA_VA_DON_VI_TINH.md), [phiếu nội bộ](phieu-noi-bo.md), [đồng bộ nội bộ HTsoft](DONG_BO_CHUYEN_KHO_NOI_BO_HTSOFT.md), [schema mô tả cũ](DATABASE_ANALYSIS.md).
 - Công cụ đo đã đọc: [Query Monitor bootstrap](../../query-monitor/query-monitor.php), [mô tả chức năng](../../query-monitor/readme.txt), [DB query collector](../../query-monitor/collectors/db_queries.php), [object-cache collector](../../query-monitor/collectors/cache.php).
+- Tài liệu tham khảo đã đọc: [cache](../../rules/PHASE-0-RULE-CACHE.md), [metadata cache](../../rules/PHASE-0-RULE-METADATA-CACHE.md), [performance loader](../../rules/PHASE-0-RULE-PERFORMANCE-LOADER.md), [safe loader](../../rules/PHASE-0-RULE-SAFE-LOADER.md), [scope symmetry](../../rules/PHASE-0-RULE-SCOPE-SYMMETRY.md), [multisite/multishard](../../rules/PHASE-0-RULE-MULTISITE-MULTISHARD-DB.md), [central registry](../../rules/PHASE-0-RULE-CENTRAL-REGISTRY.md), [data storage](../../rules/PHASE-0-RULE-DATA-STORAGE-DECISION-GATE.md), [design audit](../../rules/PHASE-0-RULE-DESIGN-AUDIT.md) và [error UX](../../rules/PHASE-0-RULE-ERROR-UX.md). Các implementation và quy tắc đặt tên trong những file này không được kế thừa vào POS.
+- Chỉ mục đã đọc để hiểu bối cảnh nguồn tham khảo: [PHASE-0-CANON](../../rules/PHASE-0-CANON.md) và [PHASE-0-RULES](../../rules/PHASE-0-RULES.md). Chúng không xác lập precedence đối với kiến trúc TGS POS.
 
 ## 10. Lộ trình triển khai sau khi tài liệu được duyệt
 
 | Giai đoạn | Công việc | Kết quả và điều kiện hoàn thành |
 | --- | --- | --- |
-| 0. Chốt inventory và baseline query | Từ mục 9 lập bảng từng operation/callback/writer; đối chiếu quét tĩnh, registry coverage và Query Monitor; bổ sung raw SQL, options, usermeta, file, batch, legacy; trace cache lạnh/nóng và tổng request | Có Redis method inventory theo mục 11.2.4; mỗi dòng có owner, nguồn, CRUD, scope, policy, transaction, dependency, contract, query budget và kết quả đo; chỉ rõ operation nào chưa khả thi dưới 10 query |
-| 1. Framework contract và lõi runtime | Contracts, bootstrap binding, context, registry, runtime, fresh, mutation, query meter, render guard và architecture tests | Có nền tảng required checks và contract tests; chưa tuyên bố đạt ngân sách cho các module chưa migrate |
+| 0. Chốt inventory và baseline | Từ mục 9 lập bảng từng operation/callback/writer; đối chiếu quét tĩnh, registry coverage và Query Monitor; xác nhận single-site/multisite, database identity và object-cache backend thực tế | Có Redis method inventory mục 11.2.4 với owner, CRUD, scope, policy, transaction, dependency, budget và số đo; chỉ rõ operation chưa khả thi dưới 10 query |
+| 1. Framework contract và lõi POS | Các `TGS_POS_*_Contract`, helper/cache core của POS, context, registry, fresh bypass, mutation, query meter, render guard, class cache declaration và architecture tests | Loader/context gate đạt; required checks bắt được fixture vi phạm; chưa tuyên bố đạt ngân sách cho module chưa migrate |
 | 2. Danh mục | Sản phẩm/giá/category/policy, khách local/global, nhân viên, các danh mục tham chiếu; adapter NCC theo nguồn được xác nhận | Toàn bộ đường đọc cùng helper; chưa có CRUD NCC thì registry ghi rõ chưa có writer, không dựng endpoint giả |
 | 3. Phiếu bán và tiền | Order/receipt/return/exchange/promo split/return payment/HTsoft reconcile | Invalidation ở service và chỗ ghi trực tiếp; partial success đúng; dashboard legacy bridge |
 | 4. Kho và liên chi nhánh | Internal transfer/sync, PO, adjustment export, fake stock/recon, stock-max | Bao đủ nguồn/đích, cha/con, apply nhiều shop, dry-run, batch và xóa mềm |
@@ -721,7 +801,9 @@ Chỉ sau khi chạy đủ ma trận scenario mới được gọi manifest là 
 ### 11.3. Checklist hoàn thành toàn bộ dự án
 
 - [ ] Hai nhóm Global/Documents và mọi scope được tài liệu hóa trong registry.
-- [ ] Cache implementation nằm trong framework, được bind qua contract chung; class/function mới không có đường I/O riêng ngoài chuẩn.
+- [ ] TGS POS có đúng một cache implementation và một metadata helper dùng chung; module nghiệp vụ không tạo cache engine riêng.
+- [ ] Cache implementation nằm trong framework nội bộ POS, được bind qua `TGS_POS_*` contract chung; class/function mới không có đường I/O riêng ngoài chuẩn.
+- [ ] Mọi Manager/Reader có khai báo cache khớp operation registry; mọi `fresh` read có reason/metric; mọi writer invalidate sau commit đúng group và related group.
 - [ ] Architecture tests, contract tests, render guard và budget gate là required checks; đã thử vi phạm mẫu để xác nhận các gate bắt được lỗi.
 - [ ] Frontend/template render phát sinh 0 query trực tiếp lẫn gián tiếp, kể cả cache lạnh; frontend API semantics đã được xác nhận.
 - [ ] Mọi scenario backend thuộc phạm vi nghiệm thu đạt tối đa 9 query, có trace cold/warm/fresh/write/failure; công bố rõ tổng request và phần POS.
@@ -731,6 +813,9 @@ Chỉ sau khi chạy đủ ma trận scenario mới được gọi manifest là 
 - [ ] Danh mục khách/NCC/sản phẩm/nhân viên có adapter hoặc ghi rõ nguồn/operation chưa tồn tại; không dùng thiếu nguồn làm lý do cho cache không hợp lệ.
 - [ ] Mỗi loại phiếu có mapping invalidation gốc và dependency, bao gồm nguồn/đích, cha/con và bucket cũ/mới.
 - [ ] Có kiểm thử rollback, partial success, concurrency, multi-blog và cache failure.
+- [ ] Có probe cross-blog/routed-database chống collision và filter/storage scope mismatch; client standalone xử lý `not_applicable` đúng, không fatal.
+- [ ] Metadata cache chứng minh true/false hit, TTL hữu hạn, key blog/database và invalidate sau DDL; hot path không còn metadata query trực tiếp/schema repair.
+- [ ] Loader chứng minh đúng surface, không DB/Redis/schema call ở file scope, optional artifact thiếu trả degraded thay vì fatal và source/deployed entrypoint có parity.
 - [ ] Không còn cache dữ liệu nghiệp vụ độc lập ngoài helper/adapter được phép.
 - [ ] Không xóa giỏ, trạng thái duyệt, khóa, token, bộ đếm hoặc dedupe khi invalidation dữ liệu đọc.
 - [ ] Nguồn ngoài POS có hợp đồng freshness rõ; group chưa đủ điều kiện shared giữ runtime/fresh.
@@ -746,6 +831,9 @@ Chỉ sau khi chạy đủ ma trận scenario mới được gọi manifest là 
 5. **Độ trễ được phép theo màn:** tồn hiển thị, dashboard, top bán và activity có thể khác nhau; quyết định tiền/tồn/quyền lúc ghi luôn có kiểm tra cuối.
 6. **Writer legacy và đường nạp:** xác minh AJAX customer trùng đăng ký, sync integration đã deprecated và các nhánh UI/service worker trước khi loại bỏ.
 7. **Ngân sách query và frontend:** xác nhận frontend 0 SQL tại tầng render hay 0 API/toàn request; giữ riêng số tổng request WordPress và số POS. Chưa có số đo, không xác nhận đã đạt backend dưới 10.
-8. **Framework contract:** chốt tên/version contract, binding/gateway, descriptor operation, vị trí instrumentation và required checks. Có class cache chung nhưng thiếu các cổng này chưa đáp ứng yêu cầu 100% code hiện tại/tương lai.
+8. **Framework contract:** chốt API/version của `TGS_POS_Cache_Contract`, metadata helper, binding/gateway, descriptor operation, instrumentation và required checks. Có class cache chung nhưng thiếu các cổng này chưa đáp ứng yêu cầu 100% code hiện tại/tương lai.
+9. **Owner framework:** helper/cache core nằm trong TGS POS và có một owner rõ ràng. Nếu thiếu API generation/tag/transaction thì mở rộng contract POS, không tạo helper thứ hai trong module nghiệp vụ.
+10. **Môi trường dữ liệu:** xác nhận site POS là single-site, multisite một database hay có router/shard thật; kết quả quyết định dimension cache/probe. Không dựng dependency theo mô hình của folder `rules/`.
+11. **Mức tham khảo:** chỉ lấy nguyên tắc kỹ thuật đã được đánh giá phù hợp; không áp namespace, class, hook, tier, checklist hoặc rule domain của hệ thống khác vào POS.
 
 Phạm vi bàn giao của đợt hiện tại là tài liệu này: kết quả quét POS, kiến trúc đề xuất, taxonomy hai nhóm, ma trận invalidation, bản đồ CRUD và kế hoạch triển khai/kiểm chứng. Chưa tạo helper, thay đổi source code, sửa database hoặc bật cache mới.
