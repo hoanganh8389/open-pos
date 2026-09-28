@@ -482,6 +482,31 @@ class TGS_POS_HTsoft_Invoice_Push
         return $payments;
     }
 
+    /** Tên HTTT "QR VTB CT" (theo danh mục HTsoft đồng bộ). */
+    private static function qr_httt_name(): string
+    {
+        $h = self::httt_by_name('QR VTB CT');
+        return trim((string) ($h['ten'] ?? '')) !== '' ? (string) $h['ten'] : 'QR VTB CT';
+    }
+
+    /**
+     * NHÃN HTTT header cho PHIẾU BÁN ĐỔI TRẢ (có đối trừ): có ÍT NHẤT 1 khoản "QR VTB CT"
+     * (chọn QR riêng hoặc Đa HTTT có tích QR) -> "Đa HTTT"; còn lại (tiền mặt/voucher/POS…, hoặc
+     * đối trừ về 0 không trả thêm) -> "Đối trừ công nợ". $payment_lists = các mảng payments đã map.
+     */
+    private static function exchange_httt_name(array ...$payment_lists): string
+    {
+        $qr = mb_strtolower(self::qr_httt_name());
+        foreach ($payment_lists as $list) {
+            foreach ($list as $p) {
+                if (mb_strtolower(trim((string) ($p['htttten'] ?? ''))) === $qr) {
+                    return (string) apply_filters('tgs_pos_htsoft_offset_multi_httt_name', 'Đa HTTT');
+                }
+            }
+        }
+        return (string) apply_filters('tgs_pos_htsoft_offset_httt_name', 'Đối trừ công nợ');
+    }
+
     /** Đơn BÁN NỢ (Ghi thu sau)? = meta local_ledger có cờ credit_sale. */
     private static function is_credit_sale($order): bool
     {
@@ -813,10 +838,9 @@ class TGS_POS_HTsoft_Invoice_Push
         //    đối trừ mà khách trả thêm bằng QR PHẢI là "Đa HTTT" mới đối chiếu QR được.
         //  - KHÔNG trả thêm (đối trừ phủ HẾT, $payments rỗng): -> "Đối trừ công nợ".
         // (Các phiếu thu bổ sung vẫn giữ HTTT thật của chúng — $payments không đổi.) CASE MỞ: filter đổi tên.
+        // 28/09/2026: CHỈ "Đa HTTT" khi khách trả thêm có ÍT NHẤT 1 khoản QR VTB CT; còn lại "Đối trừ công nợ".
         if (self::has_offset_netting($order)) {
-            $offset_httt_name = !empty($payments)
-                ? (string) apply_filters('tgs_pos_htsoft_offset_multi_httt_name', 'Đa HTTT')
-                : (string) apply_filters('tgs_pos_htsoft_offset_httt_name', 'Đối trừ công nợ');
+            $offset_httt_name = self::exchange_httt_name($payments);
             $htt_dt = self::httt_by_name($offset_httt_name);
             if (!empty($htt_dt['id'])) {
                 $inv_httt = ['id' => $htt_dt['id'], 'ten' => $htt_dt['ten']];
@@ -2639,9 +2663,9 @@ class TGS_POS_HTsoft_Invoice_Push
         }
 
         // Sau khi THU THÊM -> đồng bộ lại HTTT đại diện header hóa đơn (Đa HTTT nếu nhiều
-        // hình thức; giữ "Đối trừ công nợ" nếu đơn đổi trả). Best-effort, không chặn.
+        // hình thức). Đơn ĐỔI TRẢ -> theo luật QR (exchange_httt_name). Best-effort, không chặn.
         try {
-            $sr  = $svc->syncInvoiceHttt($bhdcode);
+            $sr = self::sync_header_httt($svc, $order_id, $bhdcode, $mapped);
             $eff = (string) ($sr['httt'] ?? $sr['kept'] ?? $sr['unchanged'] ?? '');
             if ($eff !== '') {
                 self::store_invoice_httt_label($order_id, $eff);
@@ -2650,6 +2674,27 @@ class TGS_POS_HTsoft_Invoice_Push
             error_log('[TGS POS] Dong bo HTTT header loi (order ' . $order_id . '): ' . $e->getMessage());
         }
         return ['ok' => true, 'receipts' => $out];
+    }
+
+    /**
+     * Đồng bộ HTTT header sau khi thêm/sửa phiếu thu. Đơn ĐỔI TRẢ: đặt đúng nhãn theo luật QR
+     * (payments của đơn + phiếu thu mới); đơn thường: syncInvoiceHttt như cũ.
+     */
+    private static function sync_header_httt($svc, int $order_id, string $bhdcode, array $new_mapped): array
+    {
+        global $wpdb;
+        $order = $wpdb->get_row($wpdb->prepare(
+            "SELECT * FROM `{$wpdb->prefix}local_ledger` WHERE local_ledger_id=%d", $order_id));
+        if ($order && self::has_offset_netting($order)) {
+            // Chuẩn nhất: đọc phiếu thu THẬT trên HTsoft (đã gồm phiếu thu thêm / đã thay HTTT).
+            if (method_exists($svc, 'exchangeInvoiceHttt')) {
+                return $svc->exchangeInvoiceHttt($bhdcode, self::qr_httt_name());
+            }
+            if (method_exists($svc, 'setInvoiceHttt')) { // connector cũ: suy từ dữ liệu local
+                return $svc->setInvoiceHttt($bhdcode, self::exchange_httt_name(self::payments_of($order), $new_mapped));
+            }
+        }
+        return $svc->syncInvoiceHttt($bhdcode);
     }
 
     /** Map [{method,amount,label,local_receipt_id}] -> phiếu thu HTsoft (htttid/nhid/paid_by_cash) + ids local. */
@@ -2809,7 +2854,7 @@ class TGS_POS_HTsoft_Invoice_Push
         // (Đa HTTT nếu nhiều hình thức; 1 -> hình thức đó; giữ "Đối trừ công nợ"). Best-effort.
         try {
             $svc2 = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
-            $sr2  = $svc2->syncInvoiceHttt($bhdcode);
+            $sr2  = self::sync_header_httt($svc2, $order_id, $bhdcode, $mapped ?? []);
             $eff2 = (string) ($sr2['httt'] ?? $sr2['kept'] ?? $sr2['unchanged'] ?? '');
             if ($eff2 !== '') {
                 self::store_invoice_httt_label($order_id, $eff2);
