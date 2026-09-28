@@ -1177,7 +1177,9 @@ class TGS_POS_Internal_Transfer_Service
                 $out[(int) $product['global_product_name_id']] = [
                     'name' => (string) $product['global_product_name'],
                     'sku'  => (string) $product['global_product_sku'],
-                    'unit' => (string) $product['global_product_unit'],
+                    'unit' => class_exists('TGS_POS_Price_List') && method_exists('TGS_POS_Price_List', 'base_unit_for_sku')
+                        ? TGS_POS_Price_List::base_unit_for_sku($product['global_product_sku'], (string) $product['global_product_unit'])
+                        : (string) $product['global_product_unit'],
                 ];
             }
         }
@@ -1194,7 +1196,9 @@ class TGS_POS_Internal_Transfer_Service
                 $out['sku:' . $product['global_product_sku']] = [
                     'name' => (string) $product['global_product_name'],
                     'sku'  => (string) $product['global_product_sku'],
-                    'unit' => (string) $product['global_product_unit'],
+                    'unit' => class_exists('TGS_POS_Price_List') && method_exists('TGS_POS_Price_List', 'base_unit_for_sku')
+                        ? TGS_POS_Price_List::base_unit_for_sku($product['global_product_sku'], (string) $product['global_product_unit'])
+                        : (string) $product['global_product_unit'],
                 ];
             }
         }

@@ -161,7 +161,9 @@ class TGS_POS_Ajax_Fake_Stock
             $out[] = [
                 'sku'   => $sku,
                 'name'  => (string) ($product['global_product_name'] ?? ''),
-                'unit'  => (string) ($product['global_product_unit'] ?? ''),
+                'unit'  => class_exists('TGS_POS_Price_List') && method_exists('TGS_POS_Price_List', 'base_unit_for_sku')
+                    ? TGS_POS_Price_List::base_unit_for_sku($sku, (string) ($product['global_product_unit'] ?? ''))
+                    : (string) ($product['global_product_unit'] ?? ''),
                 'stock' => (float) ($product['actual_stock'] ?? 0),
             ];
         }

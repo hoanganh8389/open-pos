@@ -427,6 +427,120 @@ if (!class_exists('TGS_POS_Price_List')) {
             return $out;
         }
 
+        /** Cache ĐVT nhỏ nhất theo SKU trong 1 request */
+        private static $base_unit_cache = [];
+
+        /**
+         * ĐƠN VỊ NHỎ NHẤT (ĐVT tỉ lệ 1) của từng SKU — lấy từ BẢNG GỐC
+         * (wp_global_htsoft_unit_base, mã BASE: "Khai báo tỉ lệ quy đổi", lưu ở
+         * BTsoft, đồng bộ từ HTsoft). ĐÂY LÀ NGUỒN CHUẨN cho mọi báo cáo có cột
+         * "ĐVT (nhỏ nhất)" / "ĐVCB" — số lượng trong sổ kho (quantity) luôn theo
+         * đơn vị này.
+         *
+         * KHÔNG dùng global_product_unit (bảng sản phẩm global khai không chuẩn,
+         * vd ghi "Vỉ_4" trong khi nhỏ nhất là "Hộp"). Giỏ hàng POS cũng đã lấy
+         * dòng tỉ lệ 1 của Bảng gốc (structure_for_skus) làm đơn vị gốc.
+         *
+         * Nhiều dòng tỉ lệ 1 cho cùng mã (khai ẩu, vd "Gói" + "Lốc_3"): ưu tiên
+         * dòng TRÙNG tên với global_product_unit, không có thì dòng khai SỚM NHẤT
+         * — cùng luật với TGS_BCTK_Report::base_unit() để hai nơi ra một kết quả.
+         *
+         * Mã chưa có trong Bảng gốc → KHÔNG có key; chỗ gọi tự lùi về nguồn cũ.
+         *
+         * @return array [sku => 'Lon']
+         */
+        public static function base_units_for_skus(array $skus)
+        {
+            global $wpdb;
+
+            $skus = self::clean_skus($skus);
+            $table = self::unit_base_table();
+            if (empty($skus) || !self::table_exists($table)) {
+                return [];
+            }
+
+            $missing = array_values(array_filter($skus, static function ($sku) {
+                return !array_key_exists($sku, self::$base_unit_cache);
+            }));
+
+            if (!empty($missing)) {
+                $product_table = defined('TGS_TABLE_GLOBAL_PRODUCT_NAME')
+                    ? TGS_TABLE_GLOBAL_PRODUCT_NAME
+                    : $wpdb->base_prefix . 'global_product_name';
+                $has_products = self::table_exists($product_table);
+
+                foreach (array_chunk($missing, 500) as $chunk) {
+                    $ph = implode(',', array_fill(0, count($chunk), '%s'));
+                    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                    $rows = $wpdb->get_results($wpdb->prepare(
+                        "SELECT global_product_sku AS sku, convert_unit AS unit
+                           FROM {$table}
+                          WHERE global_product_sku IN ({$ph})
+                            AND ABS(convert_to_htsoft - 1) < 0.0005
+                            AND convert_unit <> ''
+                            AND (is_deleted = 0 OR is_deleted IS NULL)
+                          ORDER BY global_htsoft_unit_base_id ASC",
+                        ...$chunk
+                    ), ARRAY_A) ?: [];
+
+                    $candidates = [];
+                    foreach ($rows as $row) {
+                        $candidates[(string) $row['sku']][] = trim((string) $row['unit']);
+                    }
+
+                    // Chỉ hỏi ĐVT global cho mã có >1 dòng tỉ lệ 1 (để phân xử)
+                    $global_units = [];
+                    $ambiguous = array_keys(array_filter($candidates, static function ($list) {
+                        return count($list) > 1;
+                    }));
+                    if ($ambiguous && $has_products) {
+                        $ph2 = implode(',', array_fill(0, count($ambiguous), '%s'));
+                        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                        foreach ((array) $wpdb->get_results($wpdb->prepare(
+                            "SELECT global_product_sku AS sku, global_product_unit AS unit
+                               FROM {$product_table} WHERE global_product_sku IN ({$ph2})",
+                            ...$ambiguous
+                        ), ARRAY_A) as $g) {
+                            $global_units[(string) $g['sku']] = trim((string) $g['unit']);
+                        }
+                    }
+
+                    foreach ($chunk as $sku) {
+                        $list = $candidates[$sku] ?? [];
+                        $pick = null;
+                        if ($list) {
+                            $pick = $list[0];
+                            $g = $global_units[$sku] ?? '';
+                            if ($g !== '') {
+                                foreach ($list as $u) {
+                                    if (mb_strtolower($u) === mb_strtolower($g)) {
+                                        $pick = $u;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        self::$base_unit_cache[$sku] = $pick; // null = chưa có trong Bảng gốc
+                    }
+                }
+            }
+
+            $out = [];
+            foreach ($skus as $sku) {
+                if (isset(self::$base_unit_cache[$sku]) && self::$base_unit_cache[$sku] !== '') {
+                    $out[$sku] = self::$base_unit_cache[$sku];
+                }
+            }
+            return $out;
+        }
+
+        /** ĐVT nhỏ nhất của 1 SKU theo Bảng gốc; $fallback nếu mã chưa khai. */
+        public static function base_unit_for_sku($sku, $fallback = '')
+        {
+            $map = self::base_units_for_skus([(string) $sku]);
+            return $map[trim((string) $sku)] ?? (string) $fallback;
+        }
+
         /**
          * Bản đồ giá theo (SKU, ĐVT) của MỘT bảng giá: [sku][unit] => ['unit_price','unit_weight_kg'].
          */
@@ -781,6 +895,7 @@ if (!class_exists('TGS_POS_Price_List')) {
         {
             self::$pricing_cache = [];
             self::$list_id_cache = [];
+            self::$base_unit_cache = [];
         }
     }
 }

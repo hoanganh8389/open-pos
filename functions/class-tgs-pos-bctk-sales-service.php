@@ -743,7 +743,9 @@ final class TGS_POS_BCTK_Sales_Service
         if (!$skus || self::exists($table) !== $table) return [];
         $ph = implode(',', array_fill(0, count($skus), '%s'));
         $rows = $wpdb->get_results($wpdb->prepare("SELECT global_product_sku AS sku, global_product_name AS name, global_product_unit AS unit FROM {$table} WHERE global_product_sku IN ({$ph})", ...$skus), ARRAY_A) ?: [];
-        $map = []; foreach ($rows as $row) $map[(string) $row['sku']] = $row; return $map;
+        // ĐVT = đơn vị nhỏ nhất theo BẢNG GỐC (tỉ lệ 1), không tin global_product_unit
+        $base = self::base_units($skus);
+        $map = []; foreach ($rows as $row) { if (isset($base[(string) $row['sku']])) $row['unit'] = $base[(string) $row['sku']]; $map[(string) $row['sku']] = $row; } return $map;
     }
 
     private static function product_groups(array $skus)
@@ -753,21 +755,31 @@ final class TGS_POS_BCTK_Sales_Service
         if (!$skus || self::exists($table) !== $table) return [];
         $ph = implode(',', array_fill(0, count($skus), '%s'));
         $rows = $wpdb->get_results($wpdb->prepare("SELECT global_product_sku AS sku, global_product_category_path AS nhom, global_product_unit AS dvcb FROM {$table} WHERE global_product_sku IN ({$ph})", ...$skus), ARRAY_A) ?: [];
-        $map = []; foreach ($rows as $row) $map[(string) $row['sku']] = $row; return $map;
+        $base = self::base_units($skus);
+        $map = []; foreach ($rows as $row) { if (isset($base[(string) $row['sku']])) $row['dvcb'] = $base[(string) $row['sku']]; $map[(string) $row['sku']] = $row; } return $map;
     }
 
+    /**
+     * ĐVT NHỎ NHẤT theo BẢNG GỐC (unit_base, tỉ lệ 1) — nguồn chuẩn. Mã chưa có
+     * trong Bảng gốc mới lùi về dòng tỉ lệ 1 của bảng giá website (cách cũ).
+     */
     private static function base_units(array $skus)
     {
         global $wpdb;
-        $skus = array_values(array_unique(array_filter($skus))); $table = $wpdb->base_prefix . 'global_htsoft_stock_convert';
-        if (!$skus || self::exists($table) !== $table) return [];
+        $skus = array_values(array_unique(array_filter($skus)));
+        $base = (class_exists('TGS_POS_Price_List') && method_exists('TGS_POS_Price_List', 'base_units_for_skus'))
+            ? TGS_POS_Price_List::base_units_for_skus($skus) : [];
+        $skus = array_values(array_diff($skus, array_keys($base)));
+        if (!$skus) return $base;
+        $table = $wpdb->base_prefix . 'global_htsoft_stock_convert';
+        if (self::exists($table) !== $table) return $base;
         $ph = implode(',', array_fill(0, count($skus), '%s'));
         // Cột tỷ lệ tên là convert_to_htsoft (trước đây viết nhầm convert_ratio →
         // query lỗi, hàm này luôn trả rỗng). Đồng thời giới hạn theo BẢNG GIÁ
         // của website để không lẫn ĐVT của bảng giá khác.
         $list_where = class_exists('TGS_POS_Price_List') ? TGS_POS_Price_List::where_clause('') : '';
         $rows = $wpdb->get_results($wpdb->prepare("SELECT global_product_sku AS sku, convert_unit AS unit FROM {$table} WHERE global_product_sku IN ({$ph}) AND convert_to_htsoft = 1 AND (is_deleted = 0 OR is_deleted IS NULL) {$list_where} ORDER BY global_htsoft_stock_convert_id ASC", ...$skus), ARRAY_A) ?: [];
-        $map = []; foreach ($rows as $row) if (!isset($map[(string) $row['sku']])) $map[(string) $row['sku']] = $row['unit']; return $map;
+        $map = $base; foreach ($rows as $row) if (!isset($map[(string) $row['sku']])) $map[(string) $row['sku']] = $row['unit']; return $map;
     }
 
     private static function note($note)

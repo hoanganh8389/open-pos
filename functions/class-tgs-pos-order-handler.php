@@ -1788,7 +1788,14 @@ class TGS_POS_Order_Handler
              * bỏ trống cột đó. Lấy đơn vị của chính sản phẩm để bù vào.
              */
             if ($unit_name === '') {
+                // Số lượng dòng tặng theo đơn vị nhỏ nhất → ĐVT tỉ lệ 1 của Bảng gốc
                 $unit_name = sanitize_text_field((string) ($product_obj->global_product_unit ?? ''));
+                if (class_exists('TGS_POS_Price_List') && method_exists('TGS_POS_Price_List', 'base_unit_for_sku')) {
+                    $unit_name = sanitize_text_field(TGS_POS_Price_List::base_unit_for_sku(
+                        (string) ($product_obj->global_product_sku ?? ''),
+                        $unit_name
+                    ));
+                }
             }
 
             $total_weight_kg = floatval($product['total_weight_kg'] ?? 0);

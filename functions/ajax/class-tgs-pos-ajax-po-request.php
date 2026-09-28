@@ -801,7 +801,10 @@ class TGS_POS_Ajax_PO_Request
                 if ($sku !== '' && array_key_exists($sku, $stock_map)) {
                     $item['current_stock'] = $stock_map[$sku];
                 }
-                $item['unit'] = (string) ($product_map[$sku]['global_product_unit'] ?? '');
+                // ĐVT nhỏ nhất theo Bảng gốc (tồn tính theo đơn vị này)
+                $item['unit'] = class_exists('TGS_POS_Price_List') && method_exists('TGS_POS_Price_List', 'base_unit_for_sku')
+                    ? TGS_POS_Price_List::base_unit_for_sku($sku, (string) ($product_map[$sku]['global_product_unit'] ?? ''))
+                    : (string) ($product_map[$sku]['global_product_unit'] ?? '');
             }
             unset($item);
         }

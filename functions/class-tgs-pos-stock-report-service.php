@@ -421,10 +421,19 @@ final class TGS_POS_Stock_Report_Service
             ? TGS_POS_Price_List::pricing_for_skus($skus)
             : [];
 
+        // ĐVT NHỎ NHẤT = dòng tỉ lệ 1 của BẢNG GỐC (unit_base), không phải
+        // global_product_unit — xem TGS_POS_Price_List::base_units_for_skus().
+        $base_units = class_exists('TGS_POS_Price_List') && method_exists('TGS_POS_Price_List', 'base_units_for_skus')
+            ? TGS_POS_Price_List::base_units_for_skus($skus)
+            : [];
+
         $map = [];
         foreach ($rows as $row) {
             $sku = (string) $row['sku'];
             $row['price'] = isset($pricing[$sku]) ? (float) $pricing[$sku]['price'] : 0.0;
+            if (isset($base_units[$sku])) {
+                $row['unit'] = $base_units[$sku];
+            }
             $map[$sku] = $row;
         }
         return $map;
