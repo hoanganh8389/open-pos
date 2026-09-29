@@ -1321,7 +1321,9 @@ class TGS_POS_HTsoft_Invoice_Push
             if (!method_exists($client, 'existingTransferCodes')) {
                 return null; // connector cũ chưa deploy → không gỡ (an toàn)
             }
-            return $client->existingTransferCodes($codes);
+            // Theo MÃ + CHI NHÁNH shop: phiếu bị kế toán sửa sang chi nhánh khác cũng coi là không còn.
+            $srid = trim((string) (self::branch_context()['srid'] ?? ''));
+            return $client->existingTransferCodes($codes, $srid);
         } catch (\Throwable $e) {
             error_log('[TGS POS] htsoft_existing_transfer_codes loi: ' . $e->getMessage());
             return null;

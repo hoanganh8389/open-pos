@@ -808,7 +808,8 @@ class TGS_POS_Transfer_Sync
             if ($code === '' || isset($alive[$code])) {
                 continue; // còn trên HTsoft → giữ nguyên
             }
-            // Mã phiếu KHÔNG còn trên HTsoft → phiếu thật sự bị xóa/hủy → gỡ theo.
+            // Mã phiếu KHÔNG còn trên HTsoft, HOẶC kế toán sửa phiếu sang chi nhánh khác
+            // (mã còn nhưng không còn của shop này) → gỡ theo.
             $results[] = self::void_deleted_transfer((int) $r['local_ledger_id'], $code, $dry);
         }
         return $results;
@@ -827,7 +828,7 @@ class TGS_POS_Transfer_Sync
             return ['pckcode' => $code, 'action' => 'would_void', 'ledger_id' => (int) $parent_id];
         }
         $now  = current_time('mysql');
-        $note = '⚠ Phiếu bị XÓA/HỦY trên HTsoft — BTsoft tự chuyển HỦY (đảo tồn) lúc ' . $now;
+        $note = '⚠ Phiếu bị XÓA/HỦY hoặc bị SỬA SANG CHI NHÁNH KHÁC trên HTsoft — BTsoft tự chuyển HỦY (đảo tồn) lúc ' . $now;
 
         $rejected = (int) constant(self::svc() . '::APPROVER_REJECTED');
         $rstatus  = (int) constant(self::svc() . '::LEDGER_STATUS_REJECTED');
