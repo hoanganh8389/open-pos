@@ -155,13 +155,154 @@
     return wb;
   }
 
+  /* ── KIỂM TRA GỬI THUẾ TRƯỚC KHI CHỐT CA ─────────────────────────────────
+   * Cùng nguồn + cùng cách đếm với màn Báo cáo → Kiểm tra gửi thuế
+   * (tgs_viettel_pos_list_statuses, getTaxSummary): done/issued = thành công,
+   * error/issue_error/cqt_error/validate_error = thất bại, còn lại = chưa gửi.
+   * Gồm cả phiếu bán lẫn phiếu điều chỉnh (hoàn hàng), trong NGÀY HÔM NAY.
+   */
+  const ERR_STATES = ["error", "issue_error", "cqt_error", "validate_error"];
+
+  function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+
+  function checkTax() {
+    const cfg = window.posTailwindConfig || {};
+    const today = ymd(new Date());
+    const fd = new FormData();
+    fd.append("action", "tgs_viettel_pos_list_statuses");
+    fd.append("nonce", cfg.nonce || "");
+    fd.append("blog_id", String(cfg.blogId || ""));
+    fd.append("age_filter", "all");
+    fd.append("document_type", "all");
+    fd.append("status", "all");
+    fd.append("date_from", today);
+    fd.append("date_to", today);
+    fd.append("limit", "500");
+    return fetch(cfg.ajaxUrl || "/wp-admin/admin-ajax.php", {
+      method: "POST", body: fd, credentials: "same-origin", cache: "no-store",
+    })
+      .then((r) => r.json())
+      .then((res) => {
+        if (!res || !res.success) throw new Error((res && res.data && res.data.message) || "Không kiểm tra được danh sách gửi thuế.");
+        const items = Array.isArray(res.data.items) ? res.data.items : [];
+        const out = { unsent: [], failed: [] };
+        items.forEach((it) => {
+          const st = String((it && it.invoice_state) || "").toLowerCase();
+          if (st === "done" || st === "issued") return;
+          const row = {
+            code: String(it.local_ledger_code || ""),
+            type: it.document_type === "return_adjustment" ? "Điều chỉnh (hoàn hàng)" : "Phiếu bán",
+          };
+          (ERR_STATES.includes(st) ? out.failed : out.unsent).push(row);
+        });
+        return out;
+      });
+  }
+
+  function openTaxScreen() {
+    const btn = Array.from(document.querySelectorAll("[data-compact-page-trigger]"))
+      .find((b) => /gửi thuế/i.test(String(b.getAttribute("data-modal-title") || "")));
+    if (btn) { btn.click(); return true; }
+    return false;
+  }
+
+  /** Ghi "cố chốt" → server phát sự kiện Zalo (chỉ gửi nếu shop đã bật sự kiện + chọn nhóm). */
+  function logForced(info) {
+    const cfg = window.posTailwindConfig || {};
+    const fd = new FormData();
+    fd.append("action", "tgs_pos_shift_close_forced");
+    fd.append("nonce", cfg.nonce || "");
+    fd.append("confirm", "ok");
+    fd.append("unsent", String(info.unsent.length));
+    fd.append("failed", String(info.failed.length));
+    fd.append("check_error", info.error || "");
+    fd.append("codes", JSON.stringify(info.failed.concat(info.unsent).slice(0, 50)));
+    return fetch(cfg.ajaxUrl || "/wp-admin/admin-ajax.php", { method: "POST", body: fd, credentials: "same-origin" })
+      .then((r) => r.json()).catch(() => null);
+  }
+
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /** Hộp cảnh báo. Promise<boolean>: true = CỐ CHỐT (đã tích + gõ ok), false = không chốt. */
+  function askForce(info) {
+    return new Promise((resolve) => {
+      const total = info.unsent.length + info.failed.length;
+      const list = info.failed.map((r) => Object.assign({}, r, { st: "❌ Gửi lỗi", c: "#b91c1c" }))
+        .concat(info.unsent.map((r) => Object.assign({}, r, { st: "⏳ Chưa gửi", c: "#92400e" })));
+      const ov = document.createElement("div");
+      ov.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;overflow:auto;";
+      ov.innerHTML =
+        '<div style="background:#fff;border-radius:14px;width:min(620px,100%);box-shadow:0 24px 60px rgba(0,0,0,.35);overflow:hidden;">'
+        + '<div style="padding:16px 20px;background:#fef2f2;border-bottom:1px solid #fecaca;">'
+        + '<div style="font-size:17px;font-weight:800;color:#b91c1c;">⚠ Chưa chốt được ca — còn chứng từ chưa gửi thuế</div>'
+        + '<div style="margin-top:6px;color:#7f1d1d;font-size:14px;">'
+        + (info.error
+          ? "Không kiểm tra được danh sách gửi thuế: " + esc(info.error)
+          : "Hôm nay còn <b>" + total + '</b> chứng từ: <b style="color:#b91c1c;">' + info.failed.length + ' gửi lỗi</b> · <b style="color:#92400e;">' + info.unsent.length + " chưa gửi</b> (gồm phiếu bán và phiếu điều chỉnh hoàn hàng).")
+        + "</div></div>"
+        + '<div style="padding:14px 20px;">'
+        + '<div style="font-size:14px;color:#0f172a;margin-bottom:10px;">Vào <b>Báo cáo → Kiểm tra gửi thuế</b> gửi lại cho hết rồi bấm Chốt ca lại. Không tự xử lý được thì <b>nhờ quản lý</b>.</div>'
+        + (list.length
+          ? '<div style="max-height:220px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;"><table style="width:100%;border-collapse:collapse;font-size:13px;">'
+            + list.map((r) => '<tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:6px 10px;font-weight:600;">' + esc(r.code) + '</td><td style="padding:6px 10px;color:#475569;">' + esc(r.type) + '</td><td style="padding:6px 10px;color:' + r.c + ';font-weight:700;white-space:nowrap;">' + r.st + "</td></tr>").join("")
+            + "</table></div>"
+          : "")
+        + '<button type="button" data-sc="open" style="margin-top:12px;width:100%;padding:10px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;font-size:14px;cursor:pointer;">Mở Kiểm tra gửi thuế để gửi lại</button>'
+        + '<div style="margin-top:14px;padding:12px;border:1px dashed #f59e0b;border-radius:10px;background:#fffbeb;">'
+        + '<label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;font-size:13.5px;color:#78350f;">'
+        + '<input type="checkbox" data-sc="force" style="margin-top:2px;width:18px;height:18px;">'
+        + "<span><b>Cố chốt vì không gửi thuế được</b> — chỉ dùng khi đã thử gửi lại mà vẫn lỗi. Quản lý sẽ nhận thông báo.</span></label>"
+        + '<input type="text" data-sc="ok" placeholder="Gõ ok để xác nhận" disabled autocomplete="off" style="margin-top:8px;width:100%;padding:8px 10px;border:1px solid #fcd34d;border-radius:8px;font-size:14px;box-sizing:border-box;">'
+        + "</div></div>"
+        + '<div style="padding:12px 20px;border-top:1px solid #e2e8f0;display:flex;gap:10px;justify-content:flex-end;">'
+        + '<button type="button" data-sc="cancel" style="padding:9px 16px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155;font-weight:600;cursor:pointer;">Để gửi lại đã</button>'
+        + '<button type="button" data-sc="go" disabled style="padding:9px 16px;border:none;border-radius:8px;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;opacity:.45;">Vẫn chốt ca</button>'
+        + "</div></div>";
+      document.body.appendChild(ov);
+      const q = (k) => ov.querySelector('[data-sc="' + k + '"]');
+      const done = (v) => { ov.remove(); resolve(v); };
+      const sync = () => {
+        const on = q("force").checked;
+        q("ok").disabled = !on;
+        const ready = on && q("ok").value.trim().toLowerCase() === "ok";
+        q("go").disabled = !ready;
+        q("go").style.opacity = ready ? "1" : ".45";
+      };
+      q("force").addEventListener("change", () => { sync(); if (q("force").checked) q("ok").focus(); });
+      q("ok").addEventListener("input", sync);
+      q("cancel").addEventListener("click", () => done(false));
+      q("go").addEventListener("click", () => { if (!q("go").disabled) done(true); });
+      q("open").addEventListener("click", () => {
+        done(false);
+        if (!openTaxScreen()) window.alert("Mở menu Báo cáo → Kiểm tra gửi thuế để gửi lại.");
+      });
+    });
+  }
+
   async function run(btn) {
     if (btn && btn.dataset.busy === "1") return;
     const label = btn ? btn.querySelector(".pos-shift-close__label") : null;
     const oldText = label ? label.textContent : "";
     if (btn) { btn.dataset.busy = "1"; btn.disabled = true; }
-    if (label) label.textContent = "Đang lấy tồn…";
+    if (label) label.textContent = "Đang kiểm tra gửi thuế…";
     try {
+      // 1) Hôm nay còn chứng từ chưa gửi / gửi lỗi → CHẶN; chỉ chốt khi "cố chốt" (tích + gõ ok).
+      let info;
+      try {
+        info = await checkTax();
+      } catch (e) {
+        info = { unsent: [], failed: [], error: (e && e.message) || "lỗi mạng" };
+      }
+      if (info.error || info.unsent.length || info.failed.length) {
+        if (btn) { btn.dataset.busy = ""; btn.disabled = false; }
+        if (label) label.textContent = oldText;
+        const force = await askForce(info);
+        if (!force) return;
+        if (btn) { btn.dataset.busy = "1"; btn.disabled = true; }
+        await logForced(info);
+      }
+      // 2) Xuất Excel tồn kho như cũ.
+      if (label) label.textContent = "Đang lấy tồn…";
       const [X, rows] = await Promise.all([loadStyledXlsx(), fetchRows()]);
       const cfg = window.posTailwindConfig || {};
       const sc = cfg.shiftClose || {};

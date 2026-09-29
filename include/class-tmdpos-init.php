@@ -271,6 +271,11 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-receipt-method.php';
             }
 
+            // Chốt ca cuối ngày: "Cố chốt vì không gửi thuế được" → phát sự kiện cho Zalo nhóm của shop.
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shift-close.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shift-close.php';
+            }
+
             // Chuyển dòng hàng qua lại giữa bill chính và bill Z (màn gửi thuế).
             // Xem docs/bill-z-va-hang-tang.md.
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-promo-split-service.php')) {
