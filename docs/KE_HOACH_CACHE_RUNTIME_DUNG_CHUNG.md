@@ -1,6 +1,7 @@
 # Kế hoạch xây dựng cache runtime dùng chung cho toàn bộ TGS POS
 
-> Trạng thái: tài liệu khảo sát và đề xuất thiết kế, chưa triển khai mã nguồn.
+> Trạng thái: tài liệu khảo sát và đề xuất thiết kế (28/09/2026).
+> **Cập nhật 29/09/2026: đã triển khai giai đoạn 1 và một phần giai đoạn 2 — xem [mục 13](#13-trạng-thái-triển-khai-cập-nhật-29092026)** (phần đã làm, chỗ lệch so với plan, việc còn lại).
 >
 > Ngày khảo sát: 28/09/2026. Phạm vi nghiệp vụ: `tgs_pos/`; đọc thêm `query-monitor/` như công cụ hỗ trợ đo, không sửa plugin đó.
 >
@@ -837,3 +838,103 @@ Chỉ sau khi chạy đủ ma trận scenario mới được gọi manifest là 
 11. **Mức tham khảo:** chỉ lấy nguyên tắc kỹ thuật đã được đánh giá phù hợp; không áp namespace, class, hook, tier, checklist hoặc rule domain của hệ thống khác vào POS.
 
 Phạm vi bàn giao của đợt hiện tại là tài liệu này: kết quả quét POS, kiến trúc đề xuất, taxonomy hai nhóm, ma trận invalidation, bản đồ CRUD và kế hoạch triển khai/kiểm chứng. Chưa tạo helper, thay đổi source code, sửa database hoặc bật cache mới.
+
+## 13. Trạng thái triển khai (cập nhật 29/09/2026)
+
+> Đọc mục này trước khi viết code cache mới. Các mục 1–12 phía trên là thiết kế đích; mục này nói **cái gì đã chạy thật**, **chỗ nào code khác plan và vì sao**, **việc còn lại**.
+
+### 13.1. Tóm tắt
+
+| Giai đoạn (mục 10) | Trạng thái |
+| --- | --- |
+| 0. Inventory + baseline | Một phần — đo baseline M01 (trang `/pos/`) và M02 (giá/ĐVT); chưa có `redis-method-inventory.csv` |
+| 1. Framework lõi | **Xong phần lõi cache** (remember/batch/version/scope/metadata/profiler). Chưa có contract/registry theo operation + kiểm tra tự động |
+| 2. Danh mục | **Một phần**: sản phẩm, giá/ĐVT, site/chi nhánh, nhân viên, HTTT/ngân hàng, bản đối chiếu. Khách hàng, NCC: đã có group + bên ghi, chưa có reader dùng; chính sách (`global.policy`): mới khai group |
+| 3–5. Phiếu, kho, sổ/báo cáo | **Chưa làm** — mọi group `documents.*` chưa cache shared |
+| 6. Browser adapter | Chưa làm |
+| 7. Đo tải + rollout | Đang đẩy lên server thật (Redis Object Cache 3.0.0, xem [MOI_TRUONG_REDIS_CACHE.md](MOI_TRUONG_REDIS_CACHE.md)) |
+
+Số đo: trang `/pos/` cache nóng **12 → 1 query** (còn lại `current_sale_seq`, cố ý đọc mới); gói giá 117 → 0 query khi nóng. Cache lạnh ~8–10 query. Chi tiết: `tgs_cache/docs/bao-cao/01-pos-ban-hang/`, `tgs_cache/docs/bao-cao/02-gia-va-dvt/`.
+
+### 13.2. Quyết định lệch so với plan — đọc kỹ
+
+**(a) Lõi cache là plugin riêng `tgs_cache`, không nằm trong `tgs_pos/includes/framework/`** (khác mục 0.3.1, 5.1, 12.9).
+
+- Lý do: bên GHI dữ liệu danh mục nằm ở plugin khác (`tgs_htsoft_pull`, `tgs_htsoft_danhmuc`, `tgs_htsoft_stock_converter`, `tgs_shop_management`, `tgs_htsoft_reconciliation`, `tgs-multisite-hierarchy`…). Để lõi trong POS thì các plugin đó phải phụ thuộc POS.
+- Trong POS chỉ gọi qua adapter **`TGS_POS_Cache`** (`includes/cache/class-tgs-pos-cache.php`) — giữ tinh thần "module POS chỉ gọi contract của POS". `tgs_cache` tắt → adapter tự lùi về đọc DB (runtime trong request), không fatal.
+- Plugin khác **không** gọi class `TGS_Cache` trực tiếp để báo ghi — chỉ `do_action('tgs_cache_table_changed', '<tên bảng không prefix>')`, nên `tgs_cache` tắt thì không lỗi.
+
+**(b) Tên group** dùng đúng taxonomy mục 4 (`global.*`, `documents.*`). Thêm 3 group không có trong plan:
+
+- `global.pricing` — gói giá đã tính theo ĐVT từng mã (dẫn xuất từ `global.product` + `global.price`, cascade tự làm mới).
+- `global.recon` — bản đối chiếu HTsoft mới nhất (cổng chặn POS). Chỉ cache "bản nào mới nhất"; **đánh giá shop đã giải trình/được bán chưa vẫn đọc mới**.
+- `meta.schema` — metadata bảng/cột; là hạ tầng, không phải nhóm nghiệp vụ thứ ba (đúng mục 5.4).
+
+**(c) Invalidation công bố ngay sau khi ghi / cuối request AJAX (shutdown)**, chưa có outbox và chưa kiểm tra lại generation trước khi lưu (mục 8.2 điều 4, 6). Chấp nhận được vì hiện chỉ cache danh mục; **trước khi bật shared cho bất kỳ `documents.*` nào phải làm xong 2 điều kiện này.** Generation là token ngẫu nhiên (không `get + 1 + set`); Redis đẩy key ra thì sinh token mới, không bao giờ quay về dữ liệu cũ.
+
+**(d) Render chưa đạt 0 query tuyệt đối** (mục 5.5): `templates/front/pos-layout-tailwind.php` đã hết `$wpdb`, nhưng vẫn còn 1 lần đọc `current_sale_seq` (fresh có chủ đích — cấp mã). `templates/front/partials/pos-payment-history-modal.php` chưa xử lý.
+
+### 13.3. Cách dùng cho code mới (bắt buộc)
+
+```php
+// ĐỌC danh mục — trong tgs_pos luôn qua adapter:
+$rows = TGS_POS_Cache::remember('global.site', 'active_codes', function () {
+    global $wpdb;
+    $r = $wpdb->get_results("SELECT ...", ARRAY_A);
+    return $wpdb->last_error !== '' ? new WP_Error('x', $wpdb->last_error) : $r; // lỗi KHÔNG bị nhớ
+});
+$map = TGS_POS_Cache::remember_many('global.pricing', $keys, $loader_many);     // theo lô, chống N+1
+TGS_POS_Cache::table_exists($table); TGS_POS_Cache::column_exists($table, $col); // KHÔNG SHOW TABLES/COLUMNS
+
+// GHI — ở BẤT KỲ plugin nào, sau khi ghi thành công:
+do_action('tgs_cache_table_changed', 'global_product_name');   // tên bảng KHÔNG có prefix
+// Endpoint AJAX ghi nhiều bảng: khai qua filter 'tgs_cache_ajax_writes' (action => [bảng...]),
+// tgs_cache tự báo ở shutdown khi request thành công.
+// Mẫu: tgs_shop_management/functions/class-tgs-shop-cache-bridge.php
+// Sau DDL (CREATE/ALTER): do_action('tgs_cache_schema_changed');
+```
+
+Quy tắc:
+
+1. **Không cache** (luôn đọc mới): cấp/giữ số phiếu, tồn lúc chốt bán (tồn lấy BTsoft), tiền/đối soát, quyền, trạng thái hoá đơn Viettel/thuế, bất kỳ giá trị dùng để QUYẾT ĐỊNH ghi.
+2. Bảng mới được đọc qua cache → thêm vào `table_defaults()` trong `tgs_cache/includes/class-tgs-cache-registry.php` **và** nối bên ghi. Bản đồ bên ghi hiện tại: `tgs_cache/docs/BEN_GHI.md`.
+3. Đổi công thức của dữ liệu đã cache (vd luật giá) → tăng hằng version trong key (vd `TGS_POS_Price_List::PRICING_RULES_VERSION`), không chờ TTL.
+4. Không thêm `wp_cache_*`, transient hay static map cho dữ liệu nghiệp vụ mới ngoài adapter — code cũ còn nhiều (mục 3.2), chuyển dần.
+
+### 13.4. Đã nối bên ghi (29/09/2026)
+
+| Plugin | Ghi gì | Group bị làm mới |
+| --- | --- | --- |
+| tgs_htsoft_pull | Kéo SP / danh mục / thuế từ HTsoft, xoá mẫu, wipe | `global.product`, `global.category` (→ pricing) |
+| tgs_htsoft_stock_converter | Sửa tay + "Đồng bộ từ HTsoft" bảng giá, ĐVT gốc, quy đổi, gán kho → bảng giá | `global.price` (→ pricing) |
+| tgs_htsoft_danhmuc | Đồng bộ nhân viên, chi nhánh, HTTT, ngân hàng, khách, phân kho; tick "Hiện POS" | `global.employee`, `global.site`, `global.reference`, `global.customer` |
+| tgs_shop_management | 48 action AJAX ghi SP/danh mục/thuế/NCC/khách | theo bảng |
+| tgs_htsoft_reconciliation | Chốt / xoá bản đối chiếu | `global.recon` |
+| tgs-multisite-hierarchy, tgs_site_code_manager | Qua hook WordPress sẵn có (`update_site_option_*`, `clean_site_cache`, `wp_*_site`) — không sửa plugin | `global.site`, `global.employee` |
+| tgs_pos | Ghi ngược tên/thuế/hàng chính từ HTsoft (`apply_meta_writeback`) | `global.product` (→ pricing) |
+
+### 13.5. Kèm trong đợt (không thuộc cache nhưng cùng deploy)
+
+- **Luật giá ĐVT** (`TGS_POS_Price_List::resolve_unit_prices`, dùng chung với connector `TGS_HTsoft_Invoice::priceByKho`): hàng chính CHỈ giá công ty (kể cả quy đổi), không lấy chi nhánh — công ty không có giá ĐVT nào thì **giá 0**; hàng thường ưu tiên chi nhánh (kể cả quy đổi) rồi mới công ty. Xem `tgs_cache/docs/bao-cao/02-gia-va-dvt/luat-gia.md`.
+- **Cổng HTsoft trước khi ra đơn** (`functions/class-tgs-pos-htsoft-price-guard.php`): đúng mục 6.1 "giá trong giỏ phải kiểm theo quy tắc hiện hành" — máy chủ hỏi thẳng HTsoft, lệch giá/thuế/ĐVT thì chặn và giỏ tự cập nhật; HTsoft lỗi vẫn bán. Xem [CONG_HTSOFT_RA_DON.md](CONG_HTSOFT_RA_DON.md).
+- **Nhật ký request chậm** (`tgs_cache`, luôn bật): request > 3 s hoặc > 300 query ghi kèm ping DB/Redis, thời gian chờ HTsoft và chẩn đoán CODE/SERVER/HTSOFT. Xem tại Network Admin → Cài đặt → TGS Cache.
+
+### 13.6. Việc còn lại (theo thứ tự đề xuất)
+
+1. Contract/registry theo operation + khai báo cache trên class + kiểm tra tự động (mục 5.4, 5.6) — hiện mới là quy ước ở 13.3.
+2. `documents.*`: order/receipt/return/exchange/promo split (giai đoạn 3) — cần after-commit/outbox + re-check generation (13.2c) trước khi bật shared.
+3. Đo `save_order` theo ngân sách mục 11.2.1 (dự kiến vượt 9 do nhiều lệnh ghi — cần tối ưu write model, không phải cache).
+4. Presenter/DTO cho template còn I/O (payment-history modal, template nhân viên `get_users`).
+5. Chuyển các cache cũ (mục 3.2: search transient global products, material policy, dashboard version, activity stats…) về adapter.
+6. `docs/cache-audit/redis-method-inventory.csv` từ profiler `tgs_cache` (đã có dữ liệu JSONL theo request).
+7. Tái dùng kết nối SQL Server HTsoft trong một request (hiện mỗi query mở 1 kết nối) — điểm nghẽn lúc thanh toán.
+
+### 13.7. Kiểm thử hiện có
+
+```bash
+php wp-content/plugins/tgs_cache/tests/run.php            # lõi: hit/miss/null/false/batch/scope/version/3 tiến trình
+php wp-content/plugins/tgs_cache/tests/integration.php    # giá qua cache == đọc DB thẳng; bên ghi làm mới đúng group
+php wp-content/plugins/tgs_pos/tests/test-price-rules.php
+php wp-content/plugins/tgs_pos/tests/test-htsoft-price-rule.php
+php wp-content/plugins/tgs_pos/tests/test-htsoft-price-guard.php
+```
