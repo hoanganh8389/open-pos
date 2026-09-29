@@ -44,6 +44,13 @@ if (!defined('TMDPOS_POS_TABLE')) {
  */
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-money.php';
 
+/*
+ * Tầng cache: adapter sang plugin tgs_cache + các reader dữ liệu dùng chung.
+ * Nạp sớm để mọi module gọi được. Không có tgs_cache vẫn chạy (lùi về nhớ trong request).
+ * Xem includes/cache/bootstrap.php và tgs_cache/docs/README.md.
+ */
+require_once TMDPOS_PLUGIN_PATH . 'includes/cache/bootstrap.php';
+
 // Module dự phòng tạm thời, mặc định tắt và tự cô lập toàn bộ logic trong features/.
 $manual_promotion_fallback = TMDPOS_PLUGIN_PATH . 'features/manual-promotion-fallback/bootstrap.php';
 if (file_exists($manual_promotion_fallback)) {
@@ -75,6 +82,8 @@ require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-transfer-sync.php';
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-customer-sync.php';
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-sale-code.php';
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-invoice-push.php';
+// Cổng HTsoft trước khi ra đơn: đối chiếu giá / thuế / ĐVT với HTsoft thật (HTsoft là gốc)
+require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-price-guard.php';
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-transfer-so-config.php';
 
 if (!function_exists('tmdpos_run_installers')) {

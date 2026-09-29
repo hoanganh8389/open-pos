@@ -29,6 +29,15 @@ if (!class_exists('TGS_POS_Price_List')) {
         /** Cache price_list_id theo blog trong 1 request */
         private static $list_id_cache = [];
 
+        /**
+         * Phiên bản LUẬT GIÁ — nằm trong key cache gói giá. Sửa resolve_unit_prices() /
+         * build_pricing() / configs_for_skus() thì TĂNG số này: deploy xong là gói giá
+         * tính theo luật cũ trong Redis bị bỏ qua ngay, không phải chờ hết TTL.
+         *   2 — 29/09/2026: hàng chính không bao giờ lấy giá chi nhánh; hàng thường
+         *       quy đổi theo tỉ lệ từ giá chi nhánh trước khi về công ty.
+         */
+        const PRICING_RULES_VERSION = 2;
+
         /** Cache pricing theo "listId:sku" trong 1 request */
         private static $pricing_cache = [];
 
@@ -50,30 +59,16 @@ if (!class_exists('TGS_POS_Price_List')) {
             return $wpdb->base_prefix . 'global_htsoft_price_list_blog';
         }
 
-        /** Cache "bảng này có tồn tại không" theo tên bảng trong 1 request */
-        private static $table_exists_cache = [];
-
         /**
          * Bảng có tồn tại không.
          *
-         * NHỚ LẠI TRONG 1 REQUEST là bắt buộc, không phải tối ưu cho vui: hàm
-         * này nằm trên đường đi của mọi lần tra giá, mà tra giá thì gọi theo
-         * từng sản phẩm. Một lần POS hỏi khuyến mãi từng bắn hơn 250 câu
-         * SHOW TABLES giống hệt nhau — chiếm gần hết thời gian chờ của bảng
-         * khuyến mãi. Bảng thì không tự sinh ra giữa chừng một request.
+         * Hàm này nằm trên đường đi của mọi lần tra giá (một lần POS hỏi khuyến
+         * mãi từng bắn hơn 250 câu SHOW TABLES giống hệt nhau). Nay đọc qua tầng
+         * cache metadata (nhớ trong request + liên request) — 0 câu SHOW khi nóng.
          */
         private static function table_exists($table)
         {
-            global $wpdb;
-
-            $table = (string) $table;
-            if (!array_key_exists($table, self::$table_exists_cache)) {
-                self::$table_exists_cache[$table] = ($wpdb->get_var(
-                    $wpdb->prepare('SHOW TABLES LIKE %s', $table)
-                ) === $table);
-            }
-
-            return self::$table_exists_cache[$table];
+            return TGS_POS_Cache::table_exists((string) $table);
         }
 
         /**
@@ -86,14 +81,7 @@ if (!class_exists('TGS_POS_Price_List')) {
                 return $has;
             }
 
-            global $wpdb;
-            $table = self::convert_table();
-            if (!self::table_exists($table)) {
-                $has = false;
-                return $has;
-            }
-
-            $has = !empty($wpdb->get_results("SHOW COLUMNS FROM `{$table}` LIKE 'price_list_id'"));
+            $has = TGS_POS_Cache::column_exists(self::convert_table(), 'price_list_id');
             return $has;
         }
 
@@ -111,11 +99,26 @@ if (!class_exists('TGS_POS_Price_List')) {
                 return self::$list_id_cache[$blog_id];
             }
 
+            // Cache nhóm global.price — làm mới khi bảng giá / gán bảng giá cho shop đổi
+            // (tgs_htsoft_stock_converter khai qua filter tgs_cache_ajax_writes).
+            self::$list_id_cache[$blog_id] = (int) TGS_POS_Cache::remember(
+                'global.price',
+                'list_id:b' . $blog_id,
+                function () use ($blog_id) {
+                    return self::resolve_list_id($blog_id);
+                }
+            );
+
+            return self::$list_id_cache[$blog_id];
+        }
+
+        /** Tra bảng giá của shop từ DB (không cache) — dùng trong current_id(). */
+        private static function resolve_list_id($blog_id)
+        {
             // Site có plugin cấu hình bảng giá (hub) → dùng luôn API gốc
             if (class_exists('TGS_HTSoft_Stock_Converter')
                 && method_exists('TGS_HTSoft_Stock_Converter', 'get_price_list_id_for_blog')) {
-                self::$list_id_cache[$blog_id] = (int) TGS_HTSoft_Stock_Converter::get_price_list_id_for_blog($blog_id);
-                return self::$list_id_cache[$blog_id];
+                return (int) TGS_HTSoft_Stock_Converter::get_price_list_id_for_blog($blog_id);
             }
 
             global $wpdb;
@@ -124,7 +127,6 @@ if (!class_exists('TGS_POS_Price_List')) {
             $blog_table = self::price_list_blog_table();
 
             if (!self::table_exists($list_table)) {
-                self::$list_id_cache[$blog_id] = 0;
                 return 0;
             }
 
@@ -152,7 +154,6 @@ if (!class_exists('TGS_POS_Price_List')) {
                 );
             }
 
-            self::$list_id_cache[$blog_id] = $id;
             return $id;
         }
 
@@ -161,22 +162,24 @@ if (!class_exists('TGS_POS_Price_List')) {
          */
         public static function current_name($blog_id = null)
         {
-            global $wpdb;
-
             $id = self::current_id($blog_id);
             if (!$id) {
                 return '';
             }
 
-            $table = self::price_list_table();
-            if (!self::table_exists($table)) {
-                return '';
-            }
+            return (string) TGS_POS_Cache::remember('global.price', 'list_name:' . $id, function () use ($id) {
+                global $wpdb;
 
-            return (string) $wpdb->get_var($wpdb->prepare(
-                "SELECT price_list_name FROM {$table} WHERE global_htsoft_price_list_id = %d",
-                $id
-            ));
+                $table = self::price_list_table();
+                if (!self::table_exists($table)) {
+                    return '';
+                }
+
+                return (string) $wpdb->get_var($wpdb->prepare(
+                    "SELECT price_list_name FROM {$table} WHERE global_htsoft_price_list_id = %d",
+                    $id
+                ));
+            });
         }
 
         /**
@@ -225,72 +228,47 @@ if (!class_exists('TGS_POS_Price_List')) {
 
             // ── ĐVT lấy từ BẢNG GỐC (unit_base), giá tra theo TỪNG ĐVT ─────────
             // HTsoft: danh sách ĐVT của mã = cấu trúc (MATHANGUNITGRID), KHÔNG phụ
-            // thuộc có giá hay không. Giá tra riêng theo (mã, ĐVT): bảng giá shop
-            // → thiếu thì bảng giá công ty → vẫn thiếu = 0. Nhờ vậy mã như túi
-            // (chưa khai giá) vẫn hiện đủ ĐVT giống HTsoft; và fallback đúng THEO
-            // TỪNG ĐVT (không phải cả mã). Chỉ áp khi có Bảng gốc đã đồng bộ.
+            // thuộc có giá hay không. Giá tra riêng theo (mã, ĐVT) theo luật hàng
+            // chính / hàng thường ở resolve_unit_prices(). Nhờ vậy mã như túi (chưa
+            // khai giá) vẫn hiện đủ ĐVT giống HTsoft; và fallback đúng THEO TỪNG ĐVT
+            // (không phải cả mã). Chỉ áp khi có Bảng gốc đã đồng bộ.
             $structure = self::structure_for_skus($skus);
             if (!empty($structure)) {
                 $shop_prices = self::price_map_for_list($skus, (int) $list_id);
                 $company_id  = self::has_price_list_column() ? self::company_default_id() : 0;
-                $comp_prices = ($company_id && $company_id !== (int) $list_id)
-                    ? self::price_map_for_list($skus, (int) $company_id)
-                    : [];
+                // Shop đang áp CHÍNH bảng giá công ty → giá công ty = giá của shop (không
+                // nạp lại). Phải có, vì hàng chính chỉ được lấy giá công ty.
+                if (!$company_id) {
+                    $comp_prices = [];
+                } elseif ($company_id === (int) $list_id) {
+                    $comp_prices = $shop_prices;
+                } else {
+                    $comp_prices = self::price_map_for_list($skus, (int) $company_id);
+                }
 
-                // Cờ "Hàng chính" (global_product_is_main) đổi THỨ TỰ ưu tiên bảng giá:
-                //   Hàng chính = 1 -> LUÔN ưu tiên bảng giá công ty (chi nhánh chỉ khi công ty thiếu ĐVT đó)
-                //   Hàng chính = 0 -> bảng giá chi nhánh trước, thiếu thì fallback công ty (như cũ)
-                $main_set = self::main_skus($skus);
+                // Cờ "Hàng chính" (global_product_is_main) quyết định bảng giá — luật ở
+                // resolve_unit_prices(). Chưa có bảng giá công ty thì không có gì để ưu
+                // tiên → mọi mã chạy như hàng thường.
+                $main_set = $company_id ? self::main_skus($skus) : [];
 
                 $out = [];
                 foreach ($skus as $sku) {
                     if (empty($structure[$sku])) {
                         continue; // không có cấu trúc → xử ở đường cũ bên dưới
                     }
-                    $sku_is_main = isset($main_set[$sku]);
 
-                    // HÀNG CHÍNH: giá gốc 1 ĐVT nhỏ nhất theo bảng CÔNG TY, suy từ ĐVT công ty ĐÃ khai giá
-                    // (giá ÷ tỉ lệ). Dùng để quy đổi giá cho ĐVT mà công ty CHƯA khai — tuyệt đối KHÔNG rơi
-                    // về giá chi nhánh. VD công ty chỉ khai Lốc_4=32.000 (tỉ lệ 4) → base 8.000 → Hộp=8.000
-                    // (không phải 7.500 của chi nhánh). Ưu tiên ĐVT tỉ lệ lớn nhất công ty khai (đơn vị bán chính).
-                    $comp_base = null;
-                    if ($sku_is_main) {
-                        $best_ratio = 0.0;
-                        foreach ($structure[$sku] as $cfg2) {
-                            $u2  = $cfg2['unit'];
-                            $rt2 = (float) $cfg2['ratio'];
-                            $cp2 = $comp_prices[$sku][$u2]['unit_price'] ?? null;
-                            if ($cp2 !== null && $cp2 > 0 && $rt2 > 0 && $rt2 >= $best_ratio) {
-                                $comp_base  = $cp2 / $rt2;
-                                $best_ratio = $rt2;
-                            }
-                        }
-                    }
+                    $prices = self::resolve_unit_prices(
+                        isset($main_set[$sku]),
+                        $structure[$sku],
+                        $shop_prices[$sku] ?? [],
+                        $comp_prices[$sku] ?? []
+                    );
 
                     foreach ($structure[$sku] as $cfg) {
                         $unit  = $cfg['unit'];
-                        $ratio = (float) $cfg['ratio'];
                         $shop  = $shop_prices[$sku][$unit] ?? null;
                         $comp  = $comp_prices[$sku][$unit] ?? null;
-
-                        $shop_price = ($shop && $shop['unit_price'] !== null) ? $shop['unit_price'] : null;
-                        $comp_price = ($comp && $comp['unit_price'] !== null) ? $comp['unit_price'] : null;
-                        if ($sku_is_main) {
-                            // Hàng chính: giá công ty ĐVT này → thiếu thì SUY từ giá công ty (base × tỉ lệ) →
-                            // công ty khai 0 thì giữ 0 → công ty KHÔNG có giá nào mới về chi nhánh (last resort).
-                            if ($comp_price !== null && $comp_price > 0) {
-                                $price = $comp_price;
-                            } elseif ($comp_base !== null && $ratio > 0) {
-                                $price = round($comp_base * $ratio, 4);
-                            } elseif ($comp_price !== null) {
-                                $price = $comp_price;
-                            } else {
-                                $price = $shop_price;
-                            }
-                        } else {
-                            // Thường: giá chi nhánh trước, thiếu ĐVT thì về công ty.
-                            $price = ($shop_price !== null ? $shop_price : $comp_price);
-                        }
+                        $price = $prices[$unit] ?? null;
 
                         $weight = $cfg['unit_weight_kg'];
                         if ($weight === null && $shop) { $weight = $shop['unit_weight_kg']; }
@@ -321,6 +299,85 @@ if (!class_exists('TGS_POS_Price_List')) {
 
             // ── Đường CŨ (chưa có Bảng gốc / chưa đồng bộ HTsoft) ─────────────
             return self::legacy_configs_for_skus($skus, $list_id, $default_select);
+        }
+
+        /**
+         * LUẬT GIÁ THEO ĐVT — hàm thuần (không đọc DB), một chỗ duy nhất quyết định giá.
+         *
+         * HÀNG CHÍNH (global_product_is_main = 1) — CHỈ bảng giá CÔNG TY, tuyệt đối
+         * KHÔNG lấy giá chi nhánh:
+         *   1. giá công ty đúng ĐVT
+         *   2. quy đổi từ giá công ty: lấy ĐVT công ty đã khai giá có tỉ lệ LỚN nhất
+         *      (ĐVT đang bán), chia tỉ lệ ra giá 1 ĐVT nhỏ nhất, nhân tỉ lệ ĐVT cần.
+         *      VD công ty chỉ khai Lốc_4 = 32.000 → Hộp (tỉ lệ 1) = 8.000.
+         *   3. công ty không có giá nào cho mã → không có giá (0), KHÔNG về chi nhánh.
+         *
+         * HÀNG THƯỜNG — ưu tiên CHI NHÁNH, cả giá quy đổi:
+         *   1. giá chi nhánh đúng ĐVT
+         *   2. quy đổi từ giá chi nhánh (như trên, theo bảng chi nhánh)
+         *   3. giá công ty đúng ĐVT
+         *   4. quy đổi từ giá công ty
+         *
+         * "Có giá" = khai > 0. ĐVT khai 0 và không suy được từ đâu → giữ 0 (theo thứ tự
+         * ưu tiên nguồn); không khai gì → null.
+         *
+         * @param bool  $is_main   mã là hàng chính
+         * @param array $structure [ ['unit' => 'Hộp', 'ratio' => 1], … ] — ĐVT của mã (Bảng gốc)
+         * @param array $shop      [unit => ['unit_price' => ?float], …] — bảng giá chi nhánh
+         * @param array $comp      [unit => ['unit_price' => ?float], …] — bảng giá công ty
+         * @return array<string,?float> unit => giá
+         */
+        public static function resolve_unit_prices($is_main, array $structure, array $shop, array $comp)
+        {
+            $sources = $is_main ? [$comp] : [$shop, $comp];
+
+            // Giá 1 ĐVT nhỏ nhất của từng nguồn, suy từ ĐVT có tỉ lệ lớn nhất đã khai > 0.
+            $bases = [];
+            foreach ($sources as $i => $src) {
+                $bases[$i] = null;
+                $best      = 0.0;
+                foreach ($structure as $cfg) {
+                    $r = (float) $cfg['ratio'];
+                    $p = $src[$cfg['unit']]['unit_price'] ?? null;
+                    if ($p !== null && $p > 0 && $r > 0 && $r >= $best) {
+                        $bases[$i] = $p / $r;
+                        $best      = $r;
+                    }
+                }
+            }
+
+            $out = [];
+            foreach ($structure as $cfg) {
+                $unit  = $cfg['unit'];
+                $ratio = (float) $cfg['ratio'];
+                $price = null;
+
+                foreach ($sources as $i => $src) {
+                    $exact = $src[$unit]['unit_price'] ?? null;
+                    if ($exact !== null && $exact > 0) {
+                        $price = (float) $exact;
+                        break;
+                    }
+                    if ($bases[$i] !== null && $ratio > 0) {
+                        $price = round($bases[$i] * $ratio, 4);
+                        break;
+                    }
+                }
+
+                // Không suy được: ĐVT có khai 0 ở nguồn ưu tiên → giữ 0.
+                if ($price === null) {
+                    foreach ($sources as $src) {
+                        if (isset($src[$unit]) && ($src[$unit]['unit_price'] ?? null) !== null) {
+                            $price = (float) $src[$unit]['unit_price'];
+                            break;
+                        }
+                    }
+                }
+
+                $out[$unit] = $price;
+            }
+
+            return $out;
         }
 
         /**
@@ -361,19 +418,11 @@ if (!class_exists('TGS_POS_Price_List')) {
                 foreach ($o as $sku => $cfgs) { $out[$sku] = $cfgs; }
             }
 
-            // Hàng chính: bảng giá công ty trước, fallback chi nhánh khi công ty thiếu.
+            // Hàng chính: CHỈ bảng giá công ty — công ty không khai thì không có giá,
+            // tuyệt đối không lấy giá chi nhánh (luật ở resolve_unit_prices()).
+            // ĐVT công ty chưa khai giá được suy từ ĐVT khác trong build_pricing().
             if (!empty($main_list)) {
                 $o = self::fetch_configs_for_list($main_list, $company_id, $default_select);
-                $missing = [];
-                foreach ($main_list as $sku) {
-                    if (empty($o[$sku])) { $missing[] = $sku; }
-                }
-                if (!empty($missing)) {
-                    $fb = self::fetch_configs_for_list($missing, $list_id, $default_select);
-                    foreach ($fb as $sku => $cfgs) {
-                        if (!empty($cfgs)) { $o[$sku] = $cfgs; }
-                    }
-                }
                 foreach ($o as $sku => $cfgs) { $out[$sku] = $cfgs; }
             }
 
@@ -451,11 +500,8 @@ if (!class_exists('TGS_POS_Price_List')) {
          */
         public static function base_units_for_skus(array $skus)
         {
-            global $wpdb;
-
             $skus = self::clean_skus($skus);
-            $table = self::unit_base_table();
-            if (empty($skus) || !self::table_exists($table)) {
+            if (empty($skus) || !self::table_exists(self::unit_base_table())) {
                 return [];
             }
 
@@ -464,64 +510,40 @@ if (!class_exists('TGS_POS_Price_List')) {
             }));
 
             if (!empty($missing)) {
-                $product_table = defined('TGS_TABLE_GLOBAL_PRODUCT_NAME')
-                    ? TGS_TABLE_GLOBAL_PRODUCT_NAME
-                    : $wpdb->base_prefix . 'global_product_name';
-                $has_products = self::table_exists($product_table);
-
-                foreach (array_chunk($missing, 500) as $chunk) {
-                    $ph = implode(',', array_fill(0, count($chunk), '%s'));
-                    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-                    $rows = $wpdb->get_results($wpdb->prepare(
-                        "SELECT global_product_sku AS sku, convert_unit AS unit
-                           FROM {$table}
-                          WHERE global_product_sku IN ({$ph})
-                            AND ABS(convert_to_htsoft - 1) < 0.0005
-                            AND convert_unit <> ''
-                            AND (is_deleted = 0 OR is_deleted IS NULL)
-                          ORDER BY global_htsoft_unit_base_id ASC",
-                        ...$chunk
-                    ), ARRAY_A) ?: [];
-
-                    $candidates = [];
-                    foreach ($rows as $row) {
-                        $candidates[(string) $row['sku']][] = trim((string) $row['unit']);
-                    }
-
-                    // Chỉ hỏi ĐVT global cho mã có >1 dòng tỉ lệ 1 (để phân xử)
-                    $global_units = [];
-                    $ambiguous = array_keys(array_filter($candidates, static function ($list) {
-                        return count($list) > 1;
-                    }));
-                    if ($ambiguous && $has_products) {
-                        $ph2 = implode(',', array_fill(0, count($ambiguous), '%s'));
-                        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-                        foreach ((array) $wpdb->get_results($wpdb->prepare(
-                            "SELECT global_product_sku AS sku, global_product_unit AS unit
-                               FROM {$product_table} WHERE global_product_sku IN ({$ph2})",
-                            ...$ambiguous
-                        ), ARRAY_A) as $g) {
-                            $global_units[(string) $g['sku']] = trim((string) $g['unit']);
+                /*
+                 * Cache liên request nhóm `global.pricing` (Bảng gốc + ĐVT global của
+                 * sản phẩm — làm mới khi một trong hai đổi). Mã chưa có trong Bảng gốc
+                 * (null) chỉ nhớ 5 phút (ttl_empty); khai Bảng gốc → hook làm mới ngay.
+                 */
+                $key_of = [];
+                foreach ($missing as $sku) {
+                    $key_of['bu:' . $sku] = $sku;
+                }
+                $loaded = TGS_POS_Cache::remember_many(
+                    'global.pricing',
+                    array_keys($key_of),
+                    function (array $keys) use ($key_of) {
+                        $skus = [];
+                        foreach ($keys as $k) {
+                            $skus[] = $key_of[$k];
                         }
-                    }
-
-                    foreach ($chunk as $sku) {
-                        $list = $candidates[$sku] ?? [];
-                        $pick = null;
-                        if ($list) {
-                            $pick = $list[0];
-                            $g = $global_units[$sku] ?? '';
-                            if ($g !== '') {
-                                foreach ($list as $u) {
-                                    if (mb_strtolower($u) === mb_strtolower($g)) {
-                                        $pick = $u;
-                                        break;
-                                    }
-                                }
-                            }
+                        $picks = self::compute_base_units($skus);
+                        $out   = [];
+                        foreach ($keys as $k) {
+                            $out[$k] = $picks[$key_of[$k]] ?? null;
                         }
-                        self::$base_unit_cache[$sku] = $pick; // null = chưa có trong Bảng gốc
+                        return $out;
                     }
+                );
+                if (!is_array($loaded)) {
+                    $picks  = self::compute_base_units($missing);
+                    $loaded = [];
+                    foreach ($key_of as $k => $sku) {
+                        $loaded[$k] = $picks[$sku] ?? null;
+                    }
+                }
+                foreach ($key_of as $k => $sku) {
+                    self::$base_unit_cache[$sku] = $loaded[$k] ?? null; // null = chưa có trong Bảng gốc
                 }
             }
 
@@ -532,6 +554,80 @@ if (!class_exists('TGS_POS_Price_List')) {
                 }
             }
             return $out;
+        }
+
+        /**
+         * Tính ĐVT nhỏ nhất từ DB (không cache) — luật chọn xem base_units_for_skus().
+         *
+         * @return array<string,string|null> sku => ĐVT, null = chưa có trong Bảng gốc
+         */
+        private static function compute_base_units(array $skus)
+        {
+            global $wpdb;
+
+            $table = self::unit_base_table();
+            $picks = [];
+            $product_table = defined('TGS_TABLE_GLOBAL_PRODUCT_NAME')
+                ? TGS_TABLE_GLOBAL_PRODUCT_NAME
+                : $wpdb->base_prefix . 'global_product_name';
+            $has_products = self::table_exists($product_table);
+
+            foreach (array_chunk($skus, 500) as $chunk) {
+                $ph = implode(',', array_fill(0, count($chunk), '%s'));
+                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                $rows = $wpdb->get_results($wpdb->prepare(
+                    "SELECT global_product_sku AS sku, convert_unit AS unit
+                       FROM {$table}
+                      WHERE global_product_sku IN ({$ph})
+                        AND ABS(convert_to_htsoft - 1) < 0.0005
+                        AND convert_unit <> ''
+                        AND (is_deleted = 0 OR is_deleted IS NULL)
+                      ORDER BY global_htsoft_unit_base_id ASC",
+                    ...$chunk
+                ), ARRAY_A) ?: [];
+
+                $candidates = [];
+                foreach ($rows as $row) {
+                    $candidates[(string) $row['sku']][] = trim((string) $row['unit']);
+                }
+
+                // Chỉ hỏi ĐVT global cho mã có >1 dòng tỉ lệ 1 (để phân xử)
+                $global_units = [];
+                $ambiguous = array_keys(array_filter($candidates, static function ($list) {
+                    return count($list) > 1;
+                }));
+                if ($ambiguous && $has_products) {
+                    $ph2 = implode(',', array_fill(0, count($ambiguous), '%s'));
+                    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                    foreach ((array) $wpdb->get_results($wpdb->prepare(
+                        "SELECT global_product_sku AS sku, global_product_unit AS unit
+                           FROM {$product_table} WHERE global_product_sku IN ({$ph2})",
+                        ...$ambiguous
+                    ), ARRAY_A) as $g) {
+                        $global_units[(string) $g['sku']] = trim((string) $g['unit']);
+                    }
+                }
+
+                foreach ($chunk as $sku) {
+                    $list = $candidates[$sku] ?? [];
+                    $pick = null;
+                    if ($list) {
+                        $pick = $list[0];
+                        $g = $global_units[$sku] ?? '';
+                        if ($g !== '') {
+                            foreach ($list as $u) {
+                                if (mb_strtolower($u) === mb_strtolower($g)) {
+                                    $pick = $u;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    $picks[$sku] = $pick; // null = chưa có trong Bảng gốc
+                }
+            }
+
+            return $picks;
         }
 
         /** ĐVT nhỏ nhất của 1 SKU theo Bảng gốc; $fallback nếu mã chưa khai. */
@@ -653,14 +749,7 @@ if (!class_exists('TGS_POS_Price_List')) {
                 return $has;
             }
 
-            global $wpdb;
-            $table = self::convert_table();
-            if (!self::table_exists($table)) {
-                $has = false;
-                return $has;
-            }
-
-            $has = !empty($wpdb->get_results("SHOW COLUMNS FROM `{$table}` LIKE 'is_default_unit'"));
+            $has = TGS_POS_Cache::column_exists(self::convert_table(), 'is_default_unit');
             return $has;
         }
 
@@ -672,14 +761,7 @@ if (!class_exists('TGS_POS_Price_List')) {
                 return $has;
             }
 
-            global $wpdb;
-            $table = self::price_list_table();
-            if (!self::table_exists($table)) {
-                $has = false;
-                return $has;
-            }
-
-            $has = !empty($wpdb->get_results("SHOW COLUMNS FROM `{$table}` LIKE 'is_company_default'"));
+            $has = TGS_POS_Cache::column_exists(self::price_list_table(), 'is_company_default');
             return $has;
         }
 
@@ -699,13 +781,16 @@ if (!class_exists('TGS_POS_Price_List')) {
                 return $id;
             }
 
-            global $wpdb;
-            $table = self::price_list_table();
-            $id = (int) $wpdb->get_var(
-                "SELECT global_htsoft_price_list_id FROM {$table}
-                 WHERE is_company_default = 1 AND (is_deleted = 0 OR is_deleted IS NULL)
-                 ORDER BY global_htsoft_price_list_id ASC LIMIT 1"
-            );
+            $id = (int) TGS_POS_Cache::remember('global.price', 'company_default', function () {
+                global $wpdb;
+                $table = self::price_list_table();
+
+                return (int) $wpdb->get_var(
+                    "SELECT global_htsoft_price_list_id FROM {$table}
+                     WHERE is_company_default = 1 AND (is_deleted = 0 OR is_deleted IS NULL)
+                     ORDER BY global_htsoft_price_list_id ASC LIMIT 1"
+                );
+            });
             return $id;
         }
 
@@ -743,10 +828,54 @@ if (!class_exists('TGS_POS_Price_List')) {
             }
 
             if (!empty($missing)) {
-                $configs = self::configs_for_skus($missing, $blog_id);
+                /*
+                 * Cache liên request nhóm `global.pricing`, key theo (bảng giá, SKU) —
+                 * shop nào dùng chung bảng giá thì dùng chung cache. Làm mới khi giá/ĐVT
+                 * đổi (global.price) hoặc sản phẩm đổi cờ hàng chính (global.product).
+                 * Mã KHÔNG có cấu hình giá chỉ nhớ ttl_empty (5 phút) của nhóm: mã
+                 * chưa khai giá không bị tra lại liên tục, còn nếu "rỗng" là do lỗi đọc
+                 * tạm thời thì cũng tự đúng lại sau tối đa 5 phút. Khai giá mới →
+                 * hook làm mới ngay, không phải chờ.
+                 */
+                $key_of = [];
                 foreach ($missing as $sku) {
-                    $pricing              = self::build_pricing($configs[$sku] ?? []);
-                    $result[$sku]         = $pricing;
+                    $key_of['p' . self::PRICING_RULES_VERSION . ':' . $list_id . ':' . $sku] = $sku;
+                }
+
+                $loaded = TGS_POS_Cache::remember_many(
+                    'global.pricing',
+                    array_keys($key_of),
+                    function (array $keys) use ($key_of, $blog_id) {
+                        $skus = [];
+                        foreach ($keys as $k) {
+                            $skus[] = $key_of[$k];
+                        }
+                        $configs = self::configs_for_skus($skus, $blog_id);
+
+                        $out = [];
+                        foreach ($keys as $k) {
+                            if (!empty($configs[$key_of[$k]])) {
+                                $out[$k] = self::build_pricing($configs[$key_of[$k]]);
+                            }
+                        }
+                        return $out;
+                    }
+                );
+
+                if (!is_array($loaded)) {
+                    // Tầng cache lỗi → tính thẳng, không bao giờ trả giá 0 vì cache.
+                    $configs = self::configs_for_skus($missing, $blog_id);
+                    $loaded  = [];
+                    foreach ($key_of as $k => $sku) {
+                        $loaded[$k] = self::build_pricing($configs[$sku] ?? []);
+                    }
+                }
+
+                foreach ($key_of as $k => $sku) {
+                    $pricing = is_array($loaded) && is_array($loaded[$k] ?? null)
+                        ? $loaded[$k]
+                        : self::build_pricing([]);
+                    $result[$sku] = $pricing;
                     self::$pricing_cache[$list_id . ':' . $sku] = $pricing;
                 }
             }
@@ -858,11 +987,7 @@ if (!class_exists('TGS_POS_Price_List')) {
             $table = defined('TGS_TABLE_GLOBAL_PRODUCT_NAME')
                 ? TGS_TABLE_GLOBAL_PRODUCT_NAME
                 : $wpdb->base_prefix . 'global_product_name';
-            if (!self::table_exists($table)) {
-                return [];
-            }
-
-            if (empty($wpdb->get_results("SHOW COLUMNS FROM `{$table}` LIKE 'global_product_is_main'"))) {
+            if (!TGS_POS_Cache::column_exists($table, 'global_product_is_main')) {
                 return [];
             }
 

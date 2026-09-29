@@ -20,7 +20,6 @@ if (!class_exists('TGS_POS_Global_Products')) {
     {
         private const SEARCH_ROWS_CACHE_TTL = 60; // Tăng từ 5s lên 60s
         private static $under24_cache = [];
-        private static $table_exists_cache = [];
         private static $stock_context_cache = [];
 
         public static function product_table()
@@ -63,24 +62,15 @@ if (!class_exists('TGS_POS_Global_Products')) {
             return defined('TMDPOS_PLUGIN_URL') ? TMDPOS_PLUGIN_URL . 'assets/images/default.png' : '';
         }
 
+        /** Metadata bảng qua tầng cache — không SHOW TABLES trong request thường. */
         public static function table_exists($table)
         {
-            global $wpdb;
-
             $table = (string) $table;
             if ($table === '') {
                 return false;
             }
 
-            if (array_key_exists($table, self::$table_exists_cache)) {
-                return self::$table_exists_cache[$table];
-            }
-
-            self::$table_exists_cache[$table] = ((string) $wpdb->get_var(
-                $wpdb->prepare('SHOW TABLES LIKE %s', $table)
-            ) === $table);
-
-            return self::$table_exists_cache[$table];
+            return TGS_POS_Cache::table_exists($table);
         }
 
         public static function ensure_source()
@@ -162,7 +152,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 return null;
             }
 
-            $has_qty_col = $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM {$item_table} LIKE %s", 'local_ledger_item_qty')) === 'local_ledger_item_qty';
+            $has_qty_col = TGS_POS_Cache::column_exists($item_table, 'local_ledger_item_qty');
             self::$stock_context_cache[$blog_id] = [
                 'item_table' => $item_table,
                 'ledger_table' => $ledger_table,

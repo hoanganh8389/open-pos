@@ -58,7 +58,6 @@ class TGS_POS_Recon_Gate
     const EPSILON = 0.01;
 
     private static $evaluation = null;
-    private static $table_exists = array();
 
     public static function init()
     {
@@ -81,19 +80,12 @@ class TGS_POS_Recon_Gate
     }
 
     /**
-     * Gate chạy trên mọi lần mở trang POS nên nhớ kết quả trong request, tránh
-     * lặp lại truy vấn metadata SHOW TABLES nhiều lần.
+     * Gate chạy trên mọi lần mở trang POS: metadata bảng đọc qua tầng cache
+     * (không SHOW TABLES mỗi request).
      */
     private static function table_exists($table)
     {
-        global $wpdb;
-
-        if (!isset(self::$table_exists[$table])) {
-            self::$table_exists[$table] =
-                $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table;
-        }
-
-        return self::$table_exists[$table];
+        return TGS_POS_Cache::table_exists($table);
     }
 
     public static function maybe_install()
@@ -134,6 +126,7 @@ class TGS_POS_Recon_Gate
             KEY idx_cleared_at (cleared_at)
         ) {$charset_collate};");
 
+        do_action('tgs_cache_schema_changed');
         update_site_option(self::OPTION_DB_VER, self::DB_VERSION);
     }
 
@@ -242,23 +235,35 @@ class TGS_POS_Recon_Gate
      */
     public static function get_latest_snapshot()
     {
-        global $wpdb;
+        /*
+         * Cache nhóm `global.recon` (toàn mạng). Làm mới khi tgs_htsoft_reconciliation
+         * chốt xong / xoá một bản: do_action('tgs_cache_table_changed',
+         * 'global_htsoft_recon_snapshot'). Lỗi SQL không được nhớ thành "chưa có bản".
+         */
+        $row = TGS_POS_Cache::remember('global.recon', 'latest_done', function () {
+            global $wpdb;
 
-        $table = $wpdb->base_prefix . 'global_htsoft_recon_snapshot';
-        if (!self::table_exists($table)) {
-            return null;
-        }
+            $table = $wpdb->base_prefix . 'global_htsoft_recon_snapshot';
+            if (!self::table_exists($table)) {
+                return null;
+            }
 
-        $row = $wpdb->get_row(
-            "SELECT snapshot_id, snapshot_code, label, scan_date, htsoft_export_at, scanned_at
-             FROM {$table}
-             WHERE is_deleted = 0 AND status = 'done'
-             ORDER BY scanned_at DESC
-             LIMIT 1",
-            ARRAY_A
-        );
+            $row = $wpdb->get_row(
+                "SELECT snapshot_id, snapshot_code, label, scan_date, htsoft_export_at, scanned_at
+                 FROM {$table}
+                 WHERE is_deleted = 0 AND status = 'done'
+                 ORDER BY scanned_at DESC
+                 LIMIT 1",
+                ARRAY_A
+            );
+            if ($wpdb->last_error !== '') {
+                return new WP_Error('tgs_pos_recon_gate', $wpdb->last_error);
+            }
 
-        return $row ?: null;
+            return $row ?: null;
+        });
+
+        return is_array($row) ? $row : null;
     }
 
     /**

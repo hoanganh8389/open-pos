@@ -37,20 +37,14 @@ class TGS_POS_HTsoft_Sale_Code
      */
     public static function branch(): array
     {
-        global $wpdb;
-
         $srid = class_exists('TGS_DM_Site') ? (string) (TGS_DM_Site::htsoft_srid() ?: '') : '';
         $prefix = '';
-        $ten = '';
 
-        if ($srid !== '') {
-            $t = $wpdb->base_prefix . 'htsoft_chinhanh'; // global: chung toàn network
-            if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $t)) === $t) {
-                $ten = (string) $wpdb->get_var($wpdb->prepare("SELECT TEN FROM {$t} WHERE SRID=%s", $srid));
-                if ($ten !== '') {
-                    $prefix = strtoupper(mb_substr($ten, 0, 5));
-                }
-            }
+        // Tên chi nhánh qua cache global.site (đồng bộ chi nhánh HTsoft tự làm mới).
+        // Số phiếu kế tiếp (next()) vẫn hỏi thẳng HTsoft — không cache.
+        $ten = TGS_POS_HTsoft_Reader::branch_name($srid);
+        if ($ten !== '') {
+            $prefix = strtoupper(mb_substr($ten, 0, 5));
         }
 
         return ['srid' => $srid, 'prefix' => $prefix, 'prefix_len' => 5, 'ten' => $ten];
