@@ -112,7 +112,7 @@ class TGS_POS_Ajax_HTSoft
 
         global $wpdb;
         $tbl = $wpdb->prefix . 'local_ledger_item';
-        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $tbl)) !== $tbl) {
+        if (!TGS_POS_Cache::table_exists($tbl)) {
             wp_send_json_success(['items' => (object) [], 'source' => 'local', 'count' => 0]);
         }
 
@@ -295,25 +295,31 @@ class TGS_POS_Ajax_HTSoft
      * @param array $meta [sku => ['name','tax','is_kct']]
      * @return array [sku => ['name','tax','is_kct']]
      */
-    private static function apply_meta_writeback(array $meta)
+    public static function apply_meta_writeback(array $meta)
     {
         global $wpdb;
         if (empty($meta)) {
             return [];
         }
         $table = $wpdb->base_prefix . 'global_product_name';
-        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
+        if (!TGS_POS_Cache::table_exists($table)) {
             return $meta; // không có bảng → chỉ trả meta cho POS
         }
         // Cột is_kct có thể chưa migrate ở shop cũ.
         static $has_kct = null;
         if ($has_kct === null) {
-            $has_kct = !empty($wpdb->get_results("SHOW COLUMNS FROM `{$table}` LIKE 'global_product_is_kct'"));
+            $has_kct = TGS_POS_Cache::column_exists($table, 'global_product_is_kct');
+        }
+        // Cờ HÀNG CHÍNH quyết định giá công ty / chi nhánh — HTsoft là gốc, ghi ngược khi lệch.
+        static $has_main = null;
+        if ($has_main === null) {
+            $has_main = TGS_POS_Cache::column_exists($table, 'global_product_is_main');
         }
 
         $skus = array_keys($meta);
         $ph   = implode(',', array_fill(0, count($skus), '%s'));
         $kct_sel = $has_kct ? ', global_product_is_kct' : ', 0 AS global_product_is_kct';
+        $kct_sel .= $has_main ? ', global_product_is_main' : ', 0 AS global_product_is_main';
         // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT global_product_sku, global_product_name, global_product_tax {$kct_sel}
@@ -337,6 +343,7 @@ class TGS_POS_Ajax_HTSoft
                 'is_kct'      => (int) $m['is_kct'],
                 'name_changed' => false,
                 'tax_changed'  => false, // gồm cả đổi is_kct (KCT↔thuế) — 1 cờ "thuế đổi" cho gọn
+                'main_changed' => false, // cờ hàng chính đổi → bảng giá áp đổi (công ty ↔ chi nhánh)
             ];
             $loc = $local[$sku] ?? null;
             if ($loc) {
@@ -354,12 +361,27 @@ class TGS_POS_Ajax_HTSoft
                     $upd['global_product_is_kct'] = (int) $m['is_kct'];
                     $item['tax_changed'] = true; // KCT đổi = thuế đổi (kể cả khi % giống nhau)
                 }
+                if ($has_main && array_key_exists('is_main', $m)
+                    && (int) $m['is_main'] !== (int) $loc['global_product_is_main']) {
+                    $upd['global_product_is_main'] = (int) $m['is_main'];
+                    $item['main_changed'] = true;
+                }
                 if ($upd) {
                     $upd['updated_at'] = $now;
-                    $wpdb->update($table, $upd, ['global_product_sku' => $sku]);
+                    if ($wpdb->update($table, $upd, ['global_product_sku' => $sku])) {
+                        $written = true;
+                    }
                 }
             }
             $out[$sku] = $item;
+        }
+        if (!empty($written)) {
+            // Tên/thuế/hàng chính HTsoft vừa ghi ngược về bảng SP global → báo tầng cache
+            // (tgs_cache: global.product, kéo theo gói giá global.pricing) + bỏ nhớ giá trong request.
+            TGS_POS_Cache::table_changed('global_product_name');
+            if (class_exists('TGS_POS_Price_List')) {
+                TGS_POS_Price_List::flush_cache();
+            }
         }
         return $out;
     }

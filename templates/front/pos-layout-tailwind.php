@@ -36,16 +36,10 @@ $tgs_htsoft_nvcode = '';
 $tgs_htsoft_nvname = '';
 if (method_exists('TGS_Staff_Data', 'get_htsoft_nvid')) {
     $tgs_htsoft_nvid = TGS_Staff_Data::get_htsoft_nvid($current_user->ID);
-    if ($tgs_htsoft_nvid !== '') {
-        global $wpdb;
-        $__nv_t = $wpdb->base_prefix . 'htsoft_nhanvien'; // global: chung toàn network
-        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $__nv_t)) === $__nv_t) {
-            $__nv = $wpdb->get_row($wpdb->prepare("SELECT NVCODE, NVTEN FROM {$__nv_t} WHERE NVID=%s", $tgs_htsoft_nvid), ARRAY_A);
-            if ($__nv) {
-                $tgs_htsoft_nvcode = (string) $__nv['NVCODE'];
-                $tgs_htsoft_nvname = (string) $__nv['NVTEN'];
-            }
-        }
+    $__nv = TGS_POS_HTsoft_Reader::employee($tgs_htsoft_nvid); // cache global.employee
+    if ($__nv) {
+        $tgs_htsoft_nvcode = $__nv['code'];
+        $tgs_htsoft_nvname = $__nv['name'];
     }
 }
 // Nhãn: ưu tiên tên nhân viên HTsoft đã móc; chưa móc thì dùng tên WP user.
@@ -124,26 +118,7 @@ if (class_exists('TGS_POS_Ajax_Order') && method_exists('TGS_POS_Ajax_Order', 'r
 
 // HÌNH THỨC THANH TOÁN đã đồng bộ + tick "Hiện POS" (show_pos=1) — cho modal Đa HTTT.
 // Loại Tiền mặt / QR VTB CT (= "Chuyển khoản" cũ, đã gộp) / Đa HTTT (đã có sẵn ngoài). value = HTTTID để đẩy đúng phiếu thu.
-$tgs_htsoft_pms = [];
-if (isset($wpdb)) {
-    $__pm_t = $wpdb->base_prefix . 'htsoft_hinhthuctt'; // global: chung toàn network
-    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $__pm_t)) === $__pm_t) {
-        foreach ((array) $wpdb->get_results(
-            "SELECT HTTTID, HTTTTEN, HASDETAIL, PaidByQRCode, NHID FROM {$__pm_t}
-              WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'Chuyển khoản', N'QR VTB CT', N'Đa HTTT')
-              ORDER BY SortOrder, HTTTTEN",
-            ARRAY_A
-        ) as $__pm) {
-            $tgs_htsoft_pms[] = [
-                'value'    => 'httt_' . $__pm['HTTTID'],
-                'htttid'   => (string) $__pm['HTTTID'],
-                'label'    => (string) $__pm['HTTTTEN'],
-                'nhid'     => (string) ($__pm['NHID'] ?? ''),
-                'via_bank' => (int) ($__pm['HASDETAIL'] ?? 0) ? 1 : 0,
-            ];
-        }
-    }
-}
+$tgs_htsoft_pms = TGS_POS_HTsoft_Reader::pos_payment_methods(); // cache global.reference
 
 if (
     $bank_info['bankId'] === '' &&
@@ -212,12 +187,8 @@ if (
         wpUserName: '<?php echo esc_js($current_user->display_name); ?>',
         // Nút "Chốt ca cuối ngày" (pos-shift-close.js): mã shop + tên shop để đặt tên file Excel
         shiftClose: <?php
-            global $wpdb;
             echo wp_json_encode([
-                'shopCode' => (string) $wpdb->get_var($wpdb->prepare(
-                    "SELECT tgs_site_code FROM {$wpdb->base_prefix}blogs WHERE blog_id = %d",
-                    get_current_blog_id()
-                )),
+                'shopCode' => TGS_POS_Site_Reader::code(), // cache global.site
                 'shopName' => (string) get_bloginfo('name'),
             ], JSON_UNESCAPED_UNICODE);
         ?>,

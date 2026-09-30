@@ -293,6 +293,26 @@ class TGS_POS_Ajax_Order
         $products_data = self::force_promo_split_lines_free($products_data);
 
         /*
+         * ─── CỔNG HTsoft: HTsoft LÀ GỐC GIÁ / THUẾ / ĐVT ─────────────────────
+         *
+         * Site bật đẩy HTsoft → hỏi thẳng HTsoft trước khi tạo bất kỳ phiếu
+         * nào; lệch thì CHẶN, báo từng dòng, POS nạp lại giá HTsoft. HTsoft
+         * không trả lời → vẫn bán (lưu local). Đặt TRƯỚC cổng thuế: cổng này
+         * ghi ngược thuế HTsoft về catalog, cổng thuế + tổng tiền đọc sau đó.
+         * Xem functions/class-tgs-pos-htsoft-price-guard.php.
+         */
+        if (class_exists('TGS_POS_HTsoft_Price_Guard')) {
+            $htsoft_gate = TGS_POS_HTsoft_Price_Guard::check(is_array($products_data) ? $products_data : []);
+            if (is_wp_error($htsoft_gate)) {
+                wp_send_json_error([
+                    'message'    => $htsoft_gate->get_error_message(),
+                    'code'       => $htsoft_gate->get_error_code(),
+                    'mismatches' => $htsoft_gate->get_error_data()['mismatches'] ?? [],
+                ]);
+            }
+        }
+
+        /*
          * ─── CỔNG THUẾ: KHÔNG CÓ THUẾ SUẤT THÌ KHÔNG RA ĐƠN ─────────────────
          *
          * Thuế suất chỉ có một nguồn: `global_product_tax` của catalog. Chặn

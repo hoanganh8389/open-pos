@@ -636,7 +636,23 @@ window.posOrderMethods = {
         if (!result?.success) {
           // Đường thường trả result.message; đường đổi trả trả result.data.message.
           // Lấy cả hai để hiện đúng câu lỗi thân thiện (vd hết tồn) từ HTsoft.
-          this.showToast("error", result?.message || result?.data?.message || "Lưu đơn thất bại");
+          const errMsg = result?.message || result?.data?.message || "Lưu đơn thất bại";
+          const errCode = result?.data?.code || result?.code || "";
+
+          /*
+           * CỔNG HTsoft (server) chặn vì giá/thuế/ĐVT trên HTsoft khác giỏ — HTsoft
+           * là gốc. Nạp lại giá THẬT vào giỏ bằng đúng cổng kiểm tra lúc bấm
+           * Thanh toán (ensureCartReady force → live=1): giỏ tự sửa + hiện bảng
+           * thay đổi để thu ngân xác nhận với khách rồi bấm lại.
+           */
+          if (errCode === "htsoft_price_mismatch" && typeof this.ensureCartReady === "function") {
+            // force tự hỏi lại server cho MỌI mã trong giỏ (live=1) — không xoá cache
+            // cấu hình ĐVT (xem chú thích fetchSaleUnitConfigsBySkus ở pos-cart.js).
+            this._lastCartVerifyAt = 0;
+            this.ensureCartReady({ force: true, actionLabel: "thanh toán" }).catch(() => {});
+          }
+
+          this.showToast("error", errMsg);
           return;
         }
         if (typeof this.ingestPrefetchedSaleCodes === "function") {

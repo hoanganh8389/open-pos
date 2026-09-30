@@ -178,11 +178,9 @@ class TGS_POS_Activity_Stats
         return $days;
     }
 
-    /** Danh sách shop trong mạng — một câu SQL, không switch_to_blog */
+    /** Danh sách shop trong mạng — đọc qua cache `global.site`, không switch_to_blog */
     public static function shops()
     {
-        global $wpdb;
-
         if (!is_multisite()) {
             return [
                 get_current_blog_id() => [
@@ -193,21 +191,8 @@ class TGS_POS_Activity_Stats
             ];
         }
 
-        $has_code = (bool) $wpdb->get_var("SHOW COLUMNS FROM {$wpdb->blogs} LIKE 'tgs_site_code'");
-        $code_col = $has_code ? 'tgs_site_code' : "'' AS tgs_site_code";
-
-        $rows = $wpdb->get_results(
-            "SELECT blog_id, {$code_col}
-             FROM {$wpdb->blogs}
-             WHERE deleted = 0 AND spam = 0 AND archived = 0
-             ORDER BY blog_id ASC",
-            ARRAY_A
-        ) ?: [];
-
         $out = [];
-        foreach ($rows as $row) {
-            $blog_id = (int) $row['blog_id'];
-            $ma = trim((string) ($row['tgs_site_code'] ?? ''));
+        foreach (TGS_POS_Site_Reader::active_codes() as $blog_id => $ma) {
 
             /*
              * CHỈ LẤY SITE CÓ MÃ SHOP.
