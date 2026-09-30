@@ -15,69 +15,75 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header('POS Thẻ kho chi tiết', 'stock_card');
 ?>
 
-<div class="pos-page-shell flex-1 overflow-y-auto p-4">
-    <div class="pos-page-topbar">
-        <div class="pos-page-title-wrap">
-            <h1 class="pos-page-title">Thẻ kho chi tiết</h1>
-            <p class="text-sm text-gray-500">Lịch sử nhập/xuất chi tiết theo từng phiếu của một mã hàng (nguồn: BTsoft).</p>
-        </div>
-    </div>
-
-    <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <!-- Bộ lọc -->
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
-            <div class="relative md:col-span-2">
-                <label class="text-xs text-gray-600">Mã hàng</label>
-                <input id="sc-search" type="text" autocomplete="off" placeholder="Nhập mã hàng hoặc tên sản phẩm..."
-                       class="mt-0.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value="<?php echo esc_attr($prefill_sku); ?>">
-                <div id="sc-search-results" class="absolute z-20 mt-1 hidden max-h-72 w-full overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg"></div>
+<main id="pos-stock-card-report" class="pos-page-shell pos-ui-normalized pos-report-layout pos-report-page pos-report-compact px-2 py-2">
+    <div class="pos-report-workspace">
+        <aside class="pos-page-card pos-filter-panel" data-report-region="filters">
+            <div class="pos-report-sidebar-title pos-report-filter-heading">
+                <span>Tiêu chí tìm kiếm</span>
+                <button type="button" data-report-sidebar-toggle aria-expanded="true" title="Thu gọn tiêu chí tìm kiếm">&#8249;</button>
             </div>
-            <div>
-                <label class="text-xs text-gray-600">Từ ngày</label>
-                <input id="sc-from" type="date" class="mt-0.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <div class="pos-filter-grid">
+                <div class="pos-filter-label pos-report-full-field relative">
+                    <span class="pos-filter-label-text">Mã hàng</span>
+                    <input id="sc-search" type="text" autocomplete="off" placeholder="Nhập mã hàng hoặc tên sản phẩm..."
+                           class="pos-filter-input" value="<?php echo esc_attr($prefill_sku); ?>">
+                    <div id="sc-search-results" class="absolute z-20 mt-1 hidden max-h-72 w-full overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg"></div>
+                </div>
+                <label class="pos-filter-label">
+                    <span class="pos-filter-label-text">Từ ngày</span>
+                    <input id="sc-from" type="date" class="pos-filter-input">
+                </label>
+                <label class="pos-filter-label">
+                    <span class="pos-filter-label-text">Đến ngày</span>
+                    <input id="sc-to" type="date" class="pos-filter-input">
+                </label>
+                <button id="sc-filter" type="button" class="pos-btn pos-btn-primary" data-report-action="apply" data-action-role="primary">Lọc</button>
+                <button id="sc-today" type="button" class="pos-btn pos-btn-secondary pos-today-btn" data-report-action="preset" data-action-role="preset">Hôm nay</button>
+                <span id="sc-selected" class="pos-report-full-field pos-stock-card-selected"></span>
             </div>
-            <div>
-                <label class="text-xs text-gray-600">Đến ngày</label>
-                <input id="sc-to" type="date" class="mt-0.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <div class="pos-report-sidebar-actions pos-report-actions" data-report-region="actions">
+                <div class="pos-table-tools" data-action-role="export" data-pos-excel-tools="1" data-table-id="sc-table" data-export-filename="the-kho-chi-tiet">
+                    <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn" data-report-action="export" data-action-role="export">Xuất Excel</button>
+                </div>
+                <button id="sc-refresh" type="button" class="pos-btn pos-btn-sm pos-btn-secondary" data-report-action="refresh" data-action-role="utility">Làm mới</button>
             </div>
-        </div>
-        <div class="mt-3 flex flex-wrap items-center gap-2">
-            <button id="sc-filter" type="button" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Lọc</button>
-            <button id="sc-today" type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-gray-50">Hôm nay</button>
-            <span id="sc-selected" class="text-sm text-gray-500"></span>
-        </div>
+        </aside>
 
-        <!-- Header thống kê (open/closed như HTsoft) -->
-        <div id="sc-stats" class="mt-4 hidden flex-wrap items-center gap-4 rounded-lg bg-slate-50 px-4 py-3 text-sm">
-            <div><span class="text-gray-500">Mã hàng:</span> <b id="sc-st-sku"></b></div>
-            <div><span class="text-gray-500">Tên:</span> <b id="sc-st-name"></b></div>
-            <div><span class="text-gray-500">ĐVT:</span> <b id="sc-st-unit"></b></div>
-            <div class="ml-auto"><span class="text-gray-500">Tồn đầu kỳ:</span> <b id="sc-st-open" class="text-slate-700"></b></div>
-            <div><span class="text-gray-500">Tồn cuối kỳ:</span> <b id="sc-st-close" class="text-blue-700"></b></div>
-        </div>
+        <div class="pos-operation-main">
+            <!-- Header thống kê (open/closed như HTsoft) -->
+            <section id="sc-stats" class="pos-page-card pos-stock-card-stats hidden flex-wrap items-center gap-4 text-sm" data-report-region="summary">
+                <div><span class="text-gray-500">Mã hàng:</span> <b id="sc-st-sku"></b></div>
+                <div><span class="text-gray-500">Tên:</span> <b id="sc-st-name"></b></div>
+                <div><span class="text-gray-500">ĐVT:</span> <b id="sc-st-unit"></b></div>
+                <div class="ml-auto"><span class="text-gray-500">Tồn đầu kỳ:</span> <b id="sc-st-open" class="text-slate-700"></b></div>
+                <div><span class="text-gray-500">Tồn cuối kỳ:</span> <b id="sc-st-close" class="text-blue-700"></b></div>
+            </section>
 
-        <!-- Bảng giao dịch -->
-        <div class="mt-3 overflow-x-auto">
-            <table class="w-full text-sm" id="sc-table">
+            <!-- Bảng giao dịch -->
+            <section class="pos-page-card pos-report-table-card pos-stock-card-table-card">
+                <div class="pos-table-scroll-frame">
+            <table class="pos-table pos-smart-grid w-full text-sm" id="sc-table" data-pos-smart-grid="1" data-smart-grid-stt="false" data-grid-schema="stock-card-compact-1">
                 <thead>
                     <tr class="border-b border-slate-200 text-left text-gray-600">
-                        <th class="py-2 pr-2">STT</th>
-                        <th class="py-2 pr-2">Ngày</th>
-                        <th class="py-2 pr-2">Phiếu</th>
-                        <th class="py-2 pr-2">Diễn giải</th>
-                        <th class="py-2 pr-2 text-right">Nhập</th>
-                        <th class="py-2 pr-2 text-right">Xuất</th>
-                        <th class="py-2 pr-2 text-right">ĐG CB</th>
-                        <th class="py-2 pr-2 text-right">Tồn lũy kế</th>
+                        <th class="py-2 pr-2" data-grid-key="stt" data-type="number">STT</th>
+                        <th class="py-2 pr-2" data-grid-key="date" data-type="date">Ngày</th>
+                        <th class="py-2 pr-2" data-grid-key="document">Phiếu</th>
+                        <th class="py-2 pr-2" data-grid-key="description" data-grid-grow="1">Diễn giải</th>
+                        <th class="py-2 pr-2 text-right" data-grid-key="in" data-type="number">Nhập</th>
+                        <th class="py-2 pr-2 text-right" data-grid-key="out" data-type="number">Xuất</th>
+                        <th class="py-2 pr-2 text-right" data-grid-key="price" data-type="money">ĐG CB</th>
+                        <th class="py-2 pr-2 text-right" data-grid-key="balance" data-type="number">Tồn lũy kế</th>
                     </tr>
                 </thead>
                 <tbody id="sc-body">
                     <tr><td colspan="8" class="py-6 text-center text-gray-400">Chọn mã hàng và bấm Lọc để xem lịch sử.</td></tr>
                 </tbody>
             </table>
+                </div>
+            </section>
         </div>
     </div>
-</div>
+</main>
 
 <!-- Modal review phiếu cha -->
 <div id="sc-doc-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4">
@@ -255,6 +261,7 @@ tgs_pos_layout_header('POS Thẻ kho chi tiết', 'stock_card');
         if (box && input && !box.contains(e.target) && e.target !== input) { box.classList.add('hidden'); }
     });
     document.getElementById('sc-filter').addEventListener('click', scLoad);
+    document.getElementById('sc-refresh').addEventListener('click', scLoad);
     document.getElementById('sc-today').addEventListener('click', function () {
         const t = scToday();
         document.getElementById('sc-from').value = t;

@@ -7,8 +7,9 @@ $page_title = 'Quản lý giao dịch thanh toán';
 $today = wp_date('Y-m-d');
 tgs_pos_layout_header($page_title, 'vtb_transactions');
 ?>
-<main id="pos-vtb-transactions" class="pos-page-shell pos-ui-normalized pos-report-page pos-vtb-report-compact px-2 py-2">
-    <section class="pos-page-card pos-filter-panel pos-vtb-filter-card">
+<main id="pos-vtb-transactions" class="pos-page-shell pos-ui-normalized pos-report-layout pos-report-page pos-vtb-report-compact px-2 py-2">
+    <section class="pos-page-card pos-filter-panel pos-vtb-filter-card" data-report-region="filters">
+        <div class="pos-report-filter-heading pos-report-filter-heading--standalone"><span>Tiêu chí tìm kiếm</span></div>
         <div class="pos-filter-grid pos-vtb-filter-grid">
             <label class="pos-filter-label">
                 <span class="pos-filter-label-text">Từ ngày</span>
@@ -28,12 +29,12 @@ tgs_pos_layout_header($page_title, 'vtb_transactions');
                 </select>
             </label>
             <input type="hidden" id="pos-vtb-page" value="0">
-            <div class="pos-vtb-filter-actions">
-                <button type="button" id="pos-vtb-search" class="pos-btn pos-btn-primary">Tìm kiếm</button>
-                <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-vtb-table" data-export-filename="giao-dich-vietinbank">
-                    <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
+            <div class="pos-vtb-filter-actions pos-report-actions" data-report-region="actions">
+                <button type="button" id="pos-vtb-search" class="pos-btn pos-btn-primary" data-report-action="apply" data-action-role="primary">Tìm kiếm</button>
+                <div class="pos-table-tools" data-action-role="export" data-pos-excel-tools="1" data-table-id="pos-vtb-table" data-export-filename="giao-dich-vietinbank">
+                    <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn" data-report-action="export" data-action-role="export">Xuất Excel</button>
                 </div>
-                <button type="button" id="pos-vtb-refresh" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
+                <button type="button" id="pos-vtb-refresh" class="pos-btn pos-btn-sm pos-btn-secondary" data-report-action="refresh" data-action-role="utility">Làm mới</button>
             </div>
         </div>
     </section>

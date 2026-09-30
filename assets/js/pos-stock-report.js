@@ -434,89 +434,20 @@
         window.TGSPosTabSync.register(load);
     }
 
-    /** Xuất Excel RÚT GỌN: chỉ 5 cột, theo đúng các dòng đang hiển thị (đã lọc nhóm hàng). */
-    function exportShort() {
-        if (!window.XLSX || !window.XLSX.utils) {
-            window.alert('Không tải được thư viện tạo Excel. Vui lòng tải lại trang.');
-            return;
-        }
-        if (!shownRows.length) {
-            window.alert('Chưa có dữ liệu để xuất.');
-            return;
-        }
-        var data = [['STT', 'Mã hàng', 'Tên hàng', 'SL (ĐVT nhỏ nhất)', 'SL theo ĐVT bán']];
-        var total = 0;
-        shownRows.forEach(function (row, index) {
-            total += Number(row.qty || 0);
-            data.push([index + 1, String(row.sku || ''), row.name || '', Number(row.qty || 0), row.sale_qty_text || '']);
-        });
-        data.push(['', '', 'Tổng cộng', total, '']);
-
-        var sheet = window.XLSX.utils.aoa_to_sheet(data);
-        // Mã hàng giữ dạng CHỮ (không mất số 0 đầu / không thành số mũ).
-        for (var r = 1; r <= shownRows.length; r++) {
-            var addr = window.XLSX.utils.encode_cell({ r: r, c: 1 });
-            if (sheet[addr]) { sheet[addr].t = 's'; }
-        }
-        sheet['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 48 }, { wch: 18 }, { wch: 28 }];
-        var book = window.XLSX.utils.book_new();
-        window.XLSX.utils.book_append_sheet(book, sheet, 'Tồn kho');
-        var d = new Date();
-        var stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
-        window.XLSX.writeFile(book, 'kiem-tong-cua-hang-' + stamp + '.xlsx');
-    }
-
     document.getElementById('pos-stock-refresh').addEventListener('click', load);
-    var exportShortBtn = document.getElementById('pos-stock-export-short');
-    if (exportShortBtn) exportShortBtn.addEventListener('click', function () {
-        // Kiểm TỔNG = toàn bộ mã: đang ở chế độ Kiểm đặc biệt thì thoát ra trước.
-        // Cũng tải lại TỒN MỚI NHẤT trước khi xuất — không xuất bảng đang hiện.
+    var stocktakeBtn = document.getElementById('pos-stock-export-short');
+    if (stocktakeBtn) stocktakeBtn.addEventListener('click', function () {
+        // Kiểm tổng chỉ tải lại đầy đủ dữ liệu trên bảng, không tạo file Excel.
         specialItems = null;
-        var label = exportShortBtn.textContent;
-        exportShortBtn.disabled = true;
-        exportShortBtn.textContent = 'Đang lấy tồn mới nhất…';
+        var label = stocktakeBtn.textContent;
+        stocktakeBtn.disabled = true;
+        stocktakeBtn.textContent = 'Đang lấy tồn mới nhất…';
         load().then(function (ok) {
-            exportShortBtn.disabled = false;
-            exportShortBtn.textContent = label;
-            if (ok) exportShort();
-            else window.alert('Không tải được tồn kho mới nhất — chưa xuất danh sách kiểm.');
+            stocktakeBtn.disabled = false;
+            stocktakeBtn.textContent = label;
+            if (!ok) window.alert('Không tải được tồn kho mới nhất.');
         });
     });
-    /*
-     * "XUẤT ĐẦY ĐỦ" cũng phải là dữ liệu MỚI NHẤT. Nút này do bộ công cụ Excel
-     * dùng chung (pos-table-excel-tools.js) xử lý — nó xuất thẳng bảng đang hiện.
-     * Không sửa file dùng chung: chặn cú bấm ở tầng document (capture, chạy
-     * TRƯỚC listener của nút), tải lại tồn, rồi bấm lại nút cho nó xuất như cũ.
-     * Chỉ áp cho nút nằm trong màn Báo cáo tồn kho này.
-     */
-    var fullExportFresh = false;
-    document.addEventListener('click', function (event) {
-        var btn = event.target && event.target.closest ? event.target.closest('.pos-excel-export-btn') : null;
-        if (!btn || !btn.closest('.pos-stock-actions')) return;
-        if (fullExportFresh) {             // lượt bấm lại sau khi đã lấy dữ liệu mới → cho qua
-            fullExportFresh = false;
-            return;
-        }
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        if (btn.dataset.stockLoading === '1') return;
-        btn.dataset.stockLoading = '1';
-        specialItems = null;                // Xuất đầy đủ = mọi mã, thoát chế độ Kiểm đặc biệt
-        // Chữ nằm trong <span.pos-excel-export-label> của bộ công cụ — chỉ đổi chữ trong đó
-        var labelEl = btn.querySelector('.pos-excel-export-label') || btn;
-        var label = labelEl.textContent;
-        labelEl.textContent = 'Đang lấy tồn mới nhất…';
-        load().then(function (ok) {
-            btn.dataset.stockLoading = '';
-            labelEl.textContent = label;
-            if (!ok) {
-                window.alert('Không tải được tồn kho mới nhất — chưa xuất.');
-                return;
-            }
-            fullExportFresh = true;
-            btn.click();
-        });
-    }, true);
 
     (function initSpecial() {
         var today = todayIso();

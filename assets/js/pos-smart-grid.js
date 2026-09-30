@@ -1446,6 +1446,8 @@
     var button = document.createElement("button");
     button.type = "button";
     button.className = "pos-grid-reset-btn";
+    button.dataset.reportAction = "reset-columns";
+    button.dataset.actionRole = "utility";
     button.textContent = "Đặt lại cột";
     button.addEventListener("click", function () { resetWidths(state); });
     tools.appendChild(button);
