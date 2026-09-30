@@ -779,6 +779,8 @@ Không diễn giải “toàn bộ method cần tối ưu Redis” thành “đ�
 | Payload quá lớn hoặc search tổ hợp tự do | Giới hạn/pagination/index/search service; tránh cache bùng nổ cardinality |
 | Dữ liệu chứa khách hàng/quyền | Key theo scope, payload tối thiểu, không ghi PII vào key/log; cân nhắc không shared |
 
+**Lưu ý về `SELECT 1`:** trong POS có thể dùng `SELECT 1 FROM <table đã biết> ... LIMIT 1` để kiểm tra một dòng tồn tại, nhưng câu này không thay thế tổng quát cho việc kiểm tra table/column tồn tại; table thiếu sẽ làm query lỗi. Vì vậy không đổi hàng loạt `SHOW TABLES/COLUMNS` sang `SELECT 1` chỉ bằng search/replace. Trước hết phải xác định mục tiêu check, identifier allowlist, error path và cache metadata; sau đó benchmark cùng scenario bằng Query Monitor. Con số “giảm khoảng 10 lần” chỉ được ghi khi có số đo trước/sau trên môi trường POS, không xem là mặc định của framework.
+
 Danh sách ứng viên ban đầu từ quét tĩnh POS, **chưa phải danh sách đầy đủ hoặc quyết định bật Redis**:
 
 | Họ method/read model | Phân loại ban đầu | Điều Query Monitor cần xác nhận |
@@ -837,3 +839,21 @@ Chỉ sau khi chạy đủ ma trận scenario mới được gọi manifest là 
 11. **Mức tham khảo:** chỉ lấy nguyên tắc kỹ thuật đã được đánh giá phù hợp; không áp namespace, class, hook, tier, checklist hoặc rule domain của hệ thống khác vào POS.
 
 Phạm vi bàn giao của đợt hiện tại là tài liệu này: kết quả quét POS, kiến trúc đề xuất, taxonomy hai nhóm, ma trận invalidation, bản đồ CRUD và kế hoạch triển khai/kiểm chứng. Chưa tạo helper, thay đổi source code, sửa database hoặc bật cache mới.
+
+## 13. Tóm tắt các đầu mục
+
+- **Phạm vi:** đã quét toàn bộ `tgs_pos/`, đọc `query-monitor/` để xác định cách đo và đọc `rules/` như nguồn tham khảo; chưa sửa code hoặc database.
+- **Framework riêng của POS:** xây một bộ helper/cache contract dùng chung trong `tgs_pos/includes/framework/`, do TGS POS sở hữu, không phụ thuộc framework hoặc namespace bên ngoài.
+- **Contract bắt buộc:** dùng chung `TGS_POS_Cache_Contract`, `TGS_POS_Read_Contract`, `TGS_POS_Mutation_Contract`, `TGS_POS_Query_Budget_Contract` và `TGS_POS_View_Data_Contract`.
+- **Hai nhóm cache chính:** `Global` cho khách hàng, nhà cung cấp, sản phẩm, nhân viên và danh mục dùng chung; `Documents` cho chứng từ, phiếu, tồn kho, sổ cái, công nợ và báo cáo.
+- **Scope cache:** key phải phản ánh đúng network/blog/database/user/source/quyền xem; không dùng chung dữ liệu giữa hai shop hoặc hai phạm vi quyền khác nhau.
+- **Toàn bộ CRUD:** mọi read có policy `runtime`, `shared` hoặc `fresh`; mọi create/update/delete/chuyển trạng thái ghi mutation context và invalidation sau commit.
+- **Invalidation theo nghiệp vụ:** mỗi loại phiếu có group riêng và dependency tới các nhánh liên quan như nguồn/đích, cha/con, tồn, tiền, khách hàng, báo cáo và workflow.
+- **Redis/object cache:** chỉ dùng cho read model phù hợp, có key và invalidation rõ; không đưa mọi `SELECT` vào Redis và không dùng Redis để xử lý vòng ghi nhiều dòng.
+- **Metadata:** dùng một metadata helper chung của POS để tránh lặp table/column query; cache cả kết quả không tồn tại và invalidate sau migration/DDL.
+- **Frontend:** template/render chỉ nhận DTO đã chuẩn bị sẵn và phải đạt 0 query trực tiếp lẫn gián tiếp; không gọi loader hoặc cache miss có thể truy vấn DB trong lúc render.
+- **Backend:** mỗi scenario nghiệm thu phải đạt dưới 10 query, tức tối đa 9 query; đo cả cold, warm, fresh, write, sau invalidation và khi cache backend lỗi.
+- **Query Monitor:** dùng để tìm query trùng, caller, component và method cần tối ưu; kết quả phải được lưu vào `redis-method-inventory` và đối chiếu với quét tĩnh/coverage registry.
+- **Cưỡng chế tương lai:** architecture test và registry kiểm soát raw DB, cache API riêng, static cache, thiếu khai báo group/scope/invalidation và code mới đi ngoài contract.
+- **Lộ trình:** chốt inventory/baseline → xây framework contract → migrate danh mục → phiếu bán/tiền → kho/điều chuyển → báo cáo/render → Redis/browser cache → đo tải và rollout.
+- **Trạng thái hiện tại:** đây là kế hoạch thiết kế; chưa có bằng chứng runtime để xác nhận đã đạt backend tối đa 9 query, frontend 0 query hoặc phủ 100% CRUD.
