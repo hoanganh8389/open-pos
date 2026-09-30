@@ -1543,6 +1543,10 @@ async function maybeDeepLinkOpenOrder() {
     }
 }
 
+if (window.TGSPosTabSync) {
+    window.TGSPosTabSync.register(() => loadOrders(1));
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     initReturnModal();
     initEvents();

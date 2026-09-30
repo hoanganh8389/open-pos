@@ -430,6 +430,10 @@
             });
     }
 
+    if (window.TGSPosTabSync) {
+        window.TGSPosTabSync.register(load);
+    }
+
     /** Xuất Excel RÚT GỌN: chỉ 5 cột, theo đúng các dòng đang hiển thị (đã lọc nhóm hàng). */
     function exportShort() {
         if (!window.XLSX || !window.XLSX.utils) {

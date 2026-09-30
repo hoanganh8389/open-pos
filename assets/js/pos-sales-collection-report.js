@@ -102,6 +102,10 @@
         });
     }
 
+    if (window.TGSPosTabSync) {
+        window.TGSPosTabSync.register(load);
+    }
+
     document.getElementById('pos-sales-collection-apply').addEventListener('click', load);
     document.getElementById('pos-sales-collection-refresh').addEventListener('click', load);
     load();

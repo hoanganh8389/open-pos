@@ -77,6 +77,7 @@ if (!function_exists('tgs_pos_layout_header')) {
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-table-excel-tools.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-table-excel-tools.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-column-resizer.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-column-resizer.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-smart-grid.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-smart-grid.js')); ?>" defer></script>
+            <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tab-sync.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tab-sync.js')); ?>"></script>
             <?php
             /*
              * Gắn nhãn cho từng ô bảng để bảng thành thẻ trên điện thoại.

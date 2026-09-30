@@ -593,6 +593,13 @@ window.posPaymentMethods = {
     const newSaleId = Number(payload.order_id || 0);
     const newSaleCode = payload.sale_code || "";
 
+    if (typeof window.tgsPosNotifyDataChanged === "function" && newSaleId > 0) {
+      window.tgsPosNotifyDataChanged({
+        entity: "sale",
+        order_id: newSaleId,
+      });
+    }
+
     this.lastOrderInfo = {
       ...(this.lastOrderInfo || {}),
       ...payload,

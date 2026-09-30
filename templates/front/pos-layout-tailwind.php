@@ -13071,6 +13071,35 @@ if (
              * khối bảng hàng / chân, khung tab ẩn đi. Không đụng iframe nào nên
              * trang đang xem dở vẫn sống nguyên.
              */
+            function postTabMessage(tab, message) {
+                if (!tab || !tab.frame || !tab.frame.contentWindow || !message) return;
+                try {
+                    tab.frame.contentWindow.postMessage(message, window.location.origin);
+                } catch (error) {}
+            }
+
+            function requestTabRefresh(tab, reason, detail) {
+                if (!tab || !tab.frame || activeTab !== tab.id) return;
+                postTabMessage(tab, Object.assign({
+                    type: 'tgs_pos_tab_refresh',
+                    reason: reason || 'tab_activate',
+                }, detail || {}));
+            }
+
+            /* Chỉ tab đang hiện mới nhận tín hiệu; tab ẩn sẽ refresh khi mở lại. */
+            window.tgsPosNotifyDataChanged = function (detail) {
+                /*
+                 * Không query ngay tại đây: có thể đang ở một màn báo cáo có
+                 * truy vấn tổng hợp nặng. Việc chuyển/kích hoạt tab luôn gửi
+                 * tgs_pos_tab_refresh nên dữ liệu vẫn mới khi người dùng xem.
+                 */
+                window.tgsPosLastDataChange = Object.assign({
+                    type: 'tgs_pos_data_changed',
+                    reason: 'data_changed',
+                    timestamp: Date.now(),
+                }, detail || {});
+            };
+
             function showSales() {
                 activeTab = SALES_TAB;
                 document.body.classList.remove('pos-tab-viewing');
@@ -13081,6 +13110,7 @@ if (
             function showTab(tab) {
                 if (!tab) return;
 
+                var wasLoaded = !!tab.loaded;
                 activeTab = tab.id;
                 document.body.classList.add('pos-tab-viewing');
 
@@ -13094,6 +13124,9 @@ if (
                 }
 
                 renderTabs();
+                if (wasLoaded) {
+                    requestTabRefresh(tab, 'tab_activate');
+                }
             }
 
             function closeTab(id) {
@@ -13555,6 +13588,16 @@ if (
                 // Trang con (iframe) yêu cầu MỞ MỘT TRANG THÀNH TAB POS mới
                 // (vd nút "Tạo phiếu nộp ngân hàng" ở Quản lý quỹ). Dùng lại hàm
                 // mở tab/modal chung để không lệch hành vi với menu.
+                if (data.type === 'tgs_pos_tab_ready') {
+                    var readyTab = pageTabs.find(function (tab) {
+                        return tab.frame && tab.frame.contentWindow === event.source;
+                    });
+                    if (readyTab && activeTab === readyTab.id) {
+                        readyTab.loaded = true;
+                    }
+                    return;
+                }
+
                 if (data.type === 'tgs_pos_open_page' && data.url) {
                     if (typeof window.tgsPosOpenPageModal === 'function') {
                         window.tgsPosOpenPageModal(data.title || 'Trang', data.url, 'menu');

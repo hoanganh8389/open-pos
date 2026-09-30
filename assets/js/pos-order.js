@@ -659,6 +659,13 @@ window.posOrderMethods = {
           this.ingestPrefetchedSaleCodes(result.data || {});
         }
 
+        if (typeof window.tgsPosNotifyDataChanged === "function") {
+          window.tgsPosNotifyDataChanged({
+            entity: "sale",
+            order_id: Number(result.data?.order_id || 0),
+          });
+        }
+
         const isWooGateway = this.paymentMethod.startsWith("ttck_up_");
         const requiresQrPayment =
           result.data?.requires_qr_payment === true ||

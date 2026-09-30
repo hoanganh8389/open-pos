@@ -94,6 +94,9 @@ $today = current_time('Y-m-d');
         catch (error) { el('itr-body').innerHTML = `<tr><td colspan="15" class="text-center text-rose-600 py-8">${esc(error.message)}</td></tr>`; el('itr-result').textContent = ''; }
         finally { state.loading = false; }
     }
+    if (window.TGSPosTabSync) {
+        window.TGSPosTabSync.register(() => load(state.page));
+    }
     el('itr-apply').addEventListener('click', () => load(1)); el('itr-refresh').addEventListener('click', () => load(state.page)); el('itr-pager').addEventListener('click', event => { const button = event.target.closest('button[data-page]'); if (button) load(Number(button.dataset.page)); });
     load(1);
 })();
