@@ -613,7 +613,9 @@
         returnButton.classList.toggle('opacity-50', returnButton.disabled);
         returnButton.classList.toggle('cursor-not-allowed', returnButton.disabled);
 
-        if (offsetButton && !offsetButton.hidden) {
+        if (offsetButton) {
+            /* Quá hạn hoàn thì ẩn hẳn lựa chọn kết hợp đổi trả. */
+            offsetButton.hidden = !labels.eligible;
             offsetButton.disabled = returnButton.disabled;
             offsetButton.textContent = labels.offset.label;
             offsetButton.title = labels.offset.title;

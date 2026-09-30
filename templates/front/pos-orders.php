@@ -1380,7 +1380,10 @@ function updateOrderDetailActions() {
         returnBtn.title = labels.plain.title;
 
         const offsetBtn = document.getElementById('detail-offset-return-btn');
-        if (offsetBtn && !offsetBtn.hidden) {
+        if (offsetBtn) {
+            /* Quá hạn thì chỉ giữ nút "Quá hạn hoàn", không để nút đổi trả
+             * xuất hiện như một lựa chọn còn dùng được. */
+            offsetBtn.hidden = !IS_EMBEDDED_IN_POS || !canReturn;
             offsetBtn.disabled = !canReturn;
             offsetBtn.textContent = labels.offset.label;
             offsetBtn.title = labels.offset.title;
