@@ -1481,6 +1481,10 @@ class TGS_POS_Order_Handler
                     'receipt_method_source' => $receipt_method,
                     'sale_code' => $sale_code,
                 ];
+                // Cổng QR động (ttck_up_*) lưu THỐNG NHẤT "QR VTB CT" — không lưu tên cổng ("QR Đi Bidb").
+                if (strpos($receipt_method, 'ttck_up_') === 0) {
+                    $receipt_label = 'QR VTB CT' . (mb_stripos($receipt_label, 'đối trừ') !== false ? ' (đối trừ)' : '');
+                }
                 if ($receipt_label !== '') {
                     $receipt_meta_data['payment_method_label'] = $receipt_label;
                 }

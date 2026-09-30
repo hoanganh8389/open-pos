@@ -96,7 +96,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                         <strong id="dashboard-cash-revenue" class="dashboard-finance-row__value">0đ</strong>
                     </div>
                     <div class="dashboard-finance-row dashboard-finance-row--with-detail">
-                        <span class="dashboard-finance-row__label">QR VTB CT/Thẻ</span>
+                        <span class="dashboard-finance-row__label">QR VTB CT / Thẻ / Chuyển khoản</span>
                         <strong id="dashboard-transfer-revenue" class="dashboard-finance-row__value">0đ</strong>
                         <div id="dashboard-transfer-breakdown" class="dashboard-card__breakdown dashboard-finance-row__detail"></div>
                     </div>

@@ -364,6 +364,37 @@ class TGS_POS_HTsoft_Invoice_Push
     }
 
     /**
+     * NGÂN HÀNG (NHID) cho phiếu thu của 1 hình thức đồng bộ (httt_*): danh mục có NHID thì dùng;
+     * không có thì tra theo TÊN hình thức (filter 'tgs_pos_htsoft_httt_bank_codes') — "Chuyển khoản"
+     * = khách chuyển thẳng về TK CÔNG TY (sàn TMĐT) → NHCT09; còn lại → NH mặc định (NHCT07).
+     */
+    private static function httt_nhid(array $h, $default)
+    {
+        if (trim((string) ($h['nhid'] ?? '')) !== '') {
+            return (string) $h['nhid'];
+        }
+        $map = (array) apply_filters('tgs_pos_htsoft_httt_bank_codes', ['Chuyển khoản' => 'NHCT09']);
+        $code = '';
+        foreach ($map as $ten => $c) {
+            if (mb_strtolower(trim((string) $ten)) === mb_strtolower(trim((string) ($h['ten'] ?? '')))) {
+                $code = (string) $c;
+                break;
+            }
+        }
+        if ($code !== '') {
+            global $wpdb;
+            $t = $wpdb->base_prefix . 'htsoft_nganhang';
+            if ($wpdb->get_var("SHOW TABLES LIKE '{$t}'") === $t) {
+                $id = $wpdb->get_var($wpdb->prepare("SELECT ID FROM `{$t}` WHERE Code=%s", $code));
+                if ($id) {
+                    return (string) $id;
+                }
+            }
+        }
+        return $default;
+    }
+
+    /**
      * Payments của đơn cho connector: đọc payment_receipts trong meta đơn ([{method,amount,label}]),
      * map ngầm sang HTsoft: tiền mặt -> nhid null (PaidByCash); còn lại -> ngân hàng mặc định (NHCT07).
      * Đa HTTT (split) -> nhiều dòng -> nhiều phiếu thu.
@@ -434,7 +465,7 @@ class TGS_POS_HTsoft_Invoice_Push
                     $payments[] = [
                         'htttid'       => $h['id'],
                         'htttten'      => $h['ten'] !== '' ? $h['ten'] : $label,
-                        'nhid'         => $h['nhid'] !== '' ? $h['nhid'] : $bank,
+                        'nhid'         => self::httt_nhid($h, $bank),
                         'paid_by_cash' => 0,
                         'amount'       => $amt,
                         'ghi_chu'      => $diengiai, // "Thanh toán ngay" (bán) / trống (đổi trả)
@@ -489,17 +520,26 @@ class TGS_POS_HTsoft_Invoice_Push
         return trim((string) ($h['ten'] ?? '')) !== '' ? (string) $h['ten'] : 'QR VTB CT';
     }
 
+    /** Tên HTTT tiền vào TÀI KHOẢN NGÂN HÀNG cần đối chiếu: QR VTB CT + Chuyển khoản (TK công ty). */
+    private static function bank_httt_names(): array
+    {
+        return array_values(array_unique(array_merge(
+            [self::qr_httt_name()],
+            (array) apply_filters('tgs_pos_htsoft_exchange_bank_httt_names', ['Chuyển khoản'])
+        )));
+    }
+
     /**
-     * NHÃN HTTT header cho PHIẾU BÁN ĐỔI TRẢ (có đối trừ): có ÍT NHẤT 1 khoản "QR VTB CT"
-     * (chọn QR riêng hoặc Đa HTTT có tích QR) -> "Đa HTTT"; còn lại (tiền mặt/voucher/POS…, hoặc
-     * đối trừ về 0 không trả thêm) -> "Đối trừ công nợ". $payment_lists = các mảng payments đã map.
+     * NHÃN HTTT header cho PHIẾU BÁN ĐỔI TRẢ (có đối trừ): có ÍT NHẤT 1 khoản tiền vào tài khoản
+     * ngân hàng ("QR VTB CT" hoặc "Chuyển khoản") -> "Đa HTTT"; còn lại (tiền mặt/voucher/POS…,
+     * hoặc đối trừ về 0 không trả thêm) -> "Đối trừ công nợ". $payment_lists = các mảng payments đã map.
      */
     private static function exchange_httt_name(array ...$payment_lists): string
     {
-        $qr = mb_strtolower(self::qr_httt_name());
+        $bank_names = array_map('mb_strtolower', self::bank_httt_names());
         foreach ($payment_lists as $list) {
             foreach ($list as $p) {
-                if (mb_strtolower(trim((string) ($p['htttten'] ?? ''))) === $qr) {
+                if (in_array(mb_strtolower(trim((string) ($p['htttten'] ?? ''))), $bank_names, true)) {
                     return (string) apply_filters('tgs_pos_htsoft_offset_multi_httt_name', 'Đa HTTT');
                 }
             }
@@ -2197,7 +2237,7 @@ class TGS_POS_HTsoft_Invoice_Push
     }
 
     /** Nhãn HTTT cho phép chỉnh tay (kế toán chỉnh header hóa đơn cho chuẩn). */
-    const HTTT_LABELS_ALLOWED = ['Đối trừ công nợ', 'Đa HTTT', 'Tiền mặt', 'QR VTB CT'];
+    const HTTT_LABELS_ALLOWED = ['Đối trừ công nợ', 'Đa HTTT', 'Tiền mặt', 'QR VTB CT', 'Chuyển khoản'];
 
     /**
      * ĐỔI NHÃN HTTT header hóa đơn bán (BANHOADON.HTTTID/HTTTTEN) trên HTsoft theo hình thức CHỈ ĐỊNH,
@@ -2690,7 +2730,7 @@ class TGS_POS_HTsoft_Invoice_Push
         if ($order && self::has_offset_netting($order)) {
             // Chuẩn nhất: đọc phiếu thu THẬT trên HTsoft (đã gồm phiếu thu thêm / đã thay HTTT).
             if (method_exists($svc, 'exchangeInvoiceHttt')) {
-                return $svc->exchangeInvoiceHttt($bhdcode, self::qr_httt_name());
+                return $svc->exchangeInvoiceHttt($bhdcode, self::bank_httt_names());
             }
             if (method_exists($svc, 'setInvoiceHttt')) { // connector cũ: suy từ dữ liệu local
                 return $svc->setInvoiceHttt($bhdcode, self::exchange_httt_name(self::payments_of($order), $new_mapped));
@@ -2722,7 +2762,7 @@ class TGS_POS_HTsoft_Invoice_Push
                 if (!empty($h['id'])) {
                     $mapped[] = [
                         'htttid' => $h['id'], 'htttten' => $h['ten'] !== '' ? $h['ten'] : $label,
-                        'nhid' => $h['nhid'] !== '' ? $h['nhid'] : $bank, 'paid_by_cash' => 0,
+                        'nhid' => self::httt_nhid($h, $bank), 'paid_by_cash' => 0,
                         'amount' => $amt, 'ghi_chu' => $ghi_chu,
                     ];
                     $ids[] = $rid;

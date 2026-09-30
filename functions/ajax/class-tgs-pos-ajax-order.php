@@ -2747,6 +2747,11 @@ class TGS_POS_Ajax_Order
         if ($label === '') {
             return '';
         }
+        // THỐNG NHẤT: mọi cổng QR động (ttck_up_* — "QR Đi Bidb", "Quét Mã Đi"…) đều hiện "QR VTB CT",
+        // khớp nút chính ở POS và hình thức phiếu thu đẩy HTsoft. Tắt bằng filter nếu cần tên cổng thật.
+        if (apply_filters('tgs_pos_unify_qr_gateway_label', true, $label)) {
+            return 'QR VTB CT';
+        }
 
         $normalized = preg_replace('/\s+/u', ' ', mb_strtolower($label, 'UTF-8'));
         if ($normalized === null || $normalized === '') {
@@ -6136,9 +6141,12 @@ class TGS_POS_Ajax_Order
                 // nhóm gộp. Không có thì rơi về khoá gộp, giữ hành vi cũ.
                 'method_source' => sanitize_text_field((string) ($meta['receipt_method_source'] ?? $method)),
                 'bank_id' => sanitize_text_field((string) ($meta['bank_id'] ?? '')),
-                'method_label' => sanitize_text_field(
-                    $meta['payment_method_label'] ?? self::get_payment_method_label($method)
-                ),
+                // Phiếu cũ lưu tên cổng QR ("QR Đi Bidb") → hiện thống nhất "QR VTB CT".
+                'method_label' => (stripos((string) ($meta['receipt_method_source'] ?? ''), 'ttck_up_') === 0)
+                    ? 'QR VTB CT'
+                    : self::format_list_order_payment_label(
+                        $meta['payment_method_label'] ?? self::get_payment_method_label($method)
+                    ),
                 'note' => sanitize_textarea_field($row['local_ledger_note'] ?? ''),
                 'created_at' => (string) ($row['created_at'] ?? ''),
                 'cashier_name' => $cashier,

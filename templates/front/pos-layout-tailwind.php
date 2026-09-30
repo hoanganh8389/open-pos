@@ -117,7 +117,7 @@ if (class_exists('TGS_POS_Ajax_Order') && method_exists('TGS_POS_Ajax_Order', 'r
 }
 
 // HÌNH THỨC THANH TOÁN đã đồng bộ + tick "Hiện POS" (show_pos=1) — cho modal Đa HTTT.
-// Loại Tiền mặt / QR VTB CT (= "Chuyển khoản" cũ, đã gộp) / Đa HTTT (đã có sẵn ngoài). value = HTTTID để đẩy đúng phiếu thu.
+// Loại Tiền mặt / QR VTB CT / Đa HTTT (đã có sẵn ngoài). "Chuyển khoản" (TK công ty NHCT09) hiện trong Đa HTTT nếu tick Hiện POS. value = HTTTID.
 $tgs_htsoft_pms = TGS_POS_HTsoft_Reader::pos_payment_methods(); // cache global.reference
 
 if (
@@ -8399,7 +8399,7 @@ if (
                                  bấm vào ô số cũng bật/tắt hình thức -->
                             <label class="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1">
                                 <input type="checkbox" class="h-4 w-4 shrink-0 rounded border-gray-300 text-cyan-600"
-                                    :checked="row.active" x-on:change="toggleSplitRowActive(idx)">
+                                    :checked="row.active" x-on:change="toggleSplitRowActive(idx, $event)">
                                 <span class="text-sm font-medium text-gray-800 truncate" x-text="row.label"></span>
                             </label>
 

@@ -200,17 +200,21 @@ class TGS_POS_Ajax_Receipt_Method
         // Hình thức đồng bộ từ danh mục HTsoft ('httt_<HTTTID>'): local coi như 'QR VTB CT'
         // (nhóm transfer cho quỹ/báo cáo), giữ nhãn HTTT thật + khoá chi tiết để đẩy đúng HTsoft.
         if (stripos((string) $method, 'httt_') === 0) {
-            $label = $override_label !== '' ? $override_label : 'QR VTB CT';
-            $meta['receipt_method'] = 'bank_transfer';
+            // Nhãn + nhóm lấy từ danh mục (vd "Chuyển khoản" → nhóm chuyển khoản; tên có "voucher" → voucher).
+            $h = class_exists('TGS_POS_Payment_Method') && method_exists('TGS_POS_Payment_Method', 'httt')
+                ? TGS_POS_Payment_Method::httt($method) : null;
+            $stored = $h['receipt'] ?? 'bank_transfer';
+            $label = $override_label !== '' ? $override_label : (($h['label'] ?? '') !== '' ? $h['label'] : 'QR VTB CT');
+            $meta['receipt_method'] = $stored;
             $meta['receipt_method_source'] = $method;
             $meta['payment_method_label'] = $label;
             if (isset($meta['payment_method'])) {
-                $meta['payment_method'] = 'bank_transfer';
+                $meta['payment_method'] = $stored;
             }
             foreach (['bank_id', 'bank_name', 'bank_account_number', 'bank_account_name', 'transfer_content'] as $bank_key) {
                 unset($meta[$bank_key]);
             }
-            return ['meta' => $meta, 'label' => $label, 'stored' => 'bank_transfer', 'group' => 'transfer'];
+            return ['meta' => $meta, 'label' => $label, 'stored' => $stored, 'group' => $h['group'] ?? 'transfer'];
         }
 
         $gateway_prefix = class_exists('TGS_POS_Payment_Method') ? TGS_POS_Payment_Method::GATEWAY_PREFIX : 'ttck_up_';

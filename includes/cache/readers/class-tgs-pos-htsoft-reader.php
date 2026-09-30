@@ -75,14 +75,15 @@ class TGS_POS_HTsoft_Reader
 
     /**
      * Hình thức thanh toán HTsoft được tick "Hiện POS" (show_pos=1), trừ các
-     * loại POS đã có nút riêng (Tiền mặt / Chuyển khoản / QR VTB CT / Đa HTTT).
+     * loại POS đã có nút riêng (Tiền mặt / QR VTB CT / Đa HTTT). "Chuyển khoản" (về TK công ty
+     * NHCT09 — khách sàn TMĐT) HIỆN trong Đa HTTT nếu danh mục tick Hiện POS.
      * Dùng cho modal Đa HTTT; value = 'httt_<HTTTID>' để đẩy đúng phiếu thu.
      *
      * @return array<int,array{value:string,htttid:string,label:string,nhid:string,via_bank:int}>
      */
     public static function pos_payment_methods()
     {
-        $rows = TGS_POS_Cache::remember('global.reference', 'htsoft_httt:pos', function () {
+        $rows = TGS_POS_Cache::remember('global.reference', 'htsoft_httt:pos:v2', function () {
             global $wpdb;
 
             $t = $wpdb->base_prefix . 'htsoft_hinhthuctt';
@@ -91,7 +92,7 @@ class TGS_POS_HTsoft_Reader
             }
             $rows = $wpdb->get_results(
                 "SELECT HTTTID, HTTTTEN, HASDETAIL, PaidByQRCode, NHID FROM {$t}
-                  WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'Chuyển khoản', N'QR VTB CT', N'Đa HTTT')
+                  WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'QR VTB CT', N'Đa HTTT')
                   ORDER BY SortOrder, HTTTTEN",
                 ARRAY_A
             );
