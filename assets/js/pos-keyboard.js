@@ -150,6 +150,14 @@ window.posKeyboardMethods = {
       return;
     }
 
+    // Xác nhận QR thủ công là thao tác nhạy cảm: Enter không được phép chọn
+    // nút xác nhận, cũng không được lọt xuống shortcut thanh toán phía dưới.
+    if (this.showQrManualConfirmModal) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+
     if (this.showConfirmModal) {
       // preventDefault để nút đang được focus không bị click thêm lần nữa.
       event.preventDefault();
@@ -259,6 +267,10 @@ window.posKeyboardMethods = {
 
   _closeTopModal() {
     // Đóng modal theo thứ tự ưu tiên (modal trên cùng đóng trước)
+    if (this.showQrManualConfirmModal) {
+      this.showQrManualConfirmModal = false;
+      return;
+    }
     if (this.showConfirmModal) {
       this.cancelConfirm();
       return;

@@ -556,6 +556,20 @@ window.posPaymentMethods = {
       return;
     }
 
+    // Modal Alpine không chặn event loop: polling ngân hàng vẫn tiếp tục chạy
+    // và có thể tự chuyển sang màn tiếp theo trong lúc hộp xác nhận đang mở.
+    this.showQrManualConfirmModal = true;
+  },
+
+  async confirmQrPaymentManually() {
+    this.showQrManualConfirmModal = false;
+
+    // QR có thể hết hạn trong lúc hộp xác nhận đang mở.
+    if (this.qrIsExpired) {
+      this.showToast("warning", 'Mã QR đã hết hạn. Bấm "Tạo mã mới" để khách quét lại.');
+      return;
+    }
+
     // Đối với phương thức chuyển khoản qua WooCommerce gateway:
     // KHÔNG cho phép đóng QR / mở phiếu thu nếu chưa thực sự nhận được thông báo
     // thanh toán từ server (server-side sẽ được app mobile / VTB API / Telegram
@@ -712,6 +726,7 @@ window.posPaymentMethods = {
         console.log('[TGS-VTB] onSuccess verifyBankTransferAndApply | result=' + JSON.stringify(result));
         if (result.success) {
           self.showToast('success', 'Đã thanh toán thành công!');
+          self.showQrManualConfirmModal = false;
           self.showQRModal = false;
           self.openPaidReceiptWithViettelReview();
         }
@@ -2872,6 +2887,7 @@ window.posPaymentMethods = {
   closeQRModal() {
     this.stopVtbPolling('cancelled');
     this.stopQrCountdown();
+    this.showQrManualConfirmModal = false;
     this.showQRModal = false;
     this.qrImageUrl = "";
     this.qrModalMode = "payment";

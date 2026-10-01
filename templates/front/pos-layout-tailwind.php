@@ -8216,6 +8216,44 @@ if (
         </div>
     </div>
 
+    <!-- Xác nhận thủ công QR. Dùng modal không chặn để polling ngân hàng vẫn
+         chạy; nếu tiền về trong lúc hộp đang mở, onSuccess sẽ tự đóng hộp này. -->
+    <div x-show="showQrManualConfirmModal" class="fixed inset-0 flex items-center justify-center p-4" style="z-index: 60"
+        x-on:keydown.window.enter.prevent.stop="" x-cloak>
+        <div class="fixed inset-0"
+            style="background: rgba(255, 255, 255, 0.42); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);"
+            x-on:click="showQrManualConfirmModal = false"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-cyan-100">
+            <div class="h-1.5 bg-cyan-500"></div>
+            <div class="p-6 pb-5">
+                <div class="flex items-start gap-3">
+                    <div class="shrink-0 w-10 h-10 rounded-full bg-cyan-50 text-cyan-600 flex items-center justify-center text-xl font-bold">?</div>
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900 mb-1">Xác nhận thanh toán QR thủ công</h3>
+                        <p class="text-sm text-gray-600 leading-relaxed">
+                    Bạn chắc chắn khách đã thanh toán thành công? Chỉ xác nhận sau khi đã kiểm tra tiền vào tài khoản.
+                        </p>
+                    </div>
+                </div>
+                <p class="text-sm text-amber-700 bg-amber-50 border border-amber-100 rounded-xl p-3 mt-4 leading-relaxed">
+                    Nếu chưa chắc chắn, chọn Hủy. Hệ thống vẫn tiếp tục chờ và tự động xác nhận khi nhận được giao dịch.
+                </p>
+            </div>
+            <div class="p-4 bg-gray-50 border-t flex gap-3">
+                <button type="button" x-on:click="showQrManualConfirmModal = false"
+                    class="flex-1 px-5 py-2.5 border border-gray-300 bg-white rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">
+                    Hủy
+                </button>
+                <button type="button" x-on:click="confirmQrPaymentManually()"
+                    :disabled="isVerifyingBankTransfer"
+                    :class="isVerifyingBankTransfer ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
+                    class="flex-1 px-5 py-2.5 rounded-xl text-sm font-semibold text-white">
+                    Xác nhận đã thanh toán
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Points Redemption Modal (Đổi điểm lấy quà) -->
     <div x-show="showRewardsModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" @click="closeRewardsModal()"></div>

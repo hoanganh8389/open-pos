@@ -581,6 +581,7 @@ function initPosApp() {
     cash: 0,
     change: 0,
     showQRModal: false,
+    showQrManualConfirmModal: false,
     qrImageUrl: "",
     qrModalMode: "payment",
     qrPreviewAmount: 0,
