@@ -302,6 +302,15 @@ class TGS_POS_Ajax_Order
          * Xem functions/class-tgs-pos-htsoft-price-guard.php.
          */
         if (class_exists('TGS_POS_HTsoft_Price_Guard')) {
+            /*
+             * ĐVT theo BẢNG GỐC quy đổi (tgs_htsoft_stock_converter, cache global.pricing),
+             * không theo global_product_unit: giỏ có lúc lùi về ĐVT sản phẩm global
+             * ("túi") trong khi Bảng gốc/HTsoft là "Túi" → bị chặn oan. Đưa tên về đúng
+             * Bảng gốc trước cổng — và cho phiếu + đẩy HTsoft dùng chung tên đó.
+             */
+            if (is_array($products_data)) {
+                $products_data = TGS_POS_HTsoft_Price_Guard::normalize_units($products_data);
+            }
             $htsoft_gate = TGS_POS_HTsoft_Price_Guard::check(is_array($products_data) ? $products_data : []);
             if (is_wp_error($htsoft_gate)) {
                 wp_send_json_error([
