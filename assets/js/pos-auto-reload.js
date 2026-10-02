@@ -71,8 +71,8 @@
     // ---- Bộ đếm luôn hiện ----
     var badge = document.createElement('div');
     badge.title = 'Tải lại trang định kỳ giúp phần mềm nhẹ và nhanh hơn. Bấm để tải lại ngay.';
-    badge.style.cssText = 'position:fixed;left:72px;bottom:10px;z-index:99990;background:rgba(15,23,42,.78);color:#fff;' +
-        'font:600 12px/1 system-ui,sans-serif;padding:7px 11px;border-radius:999px;cursor:pointer;user-select:none;' +
+    badge.style.cssText = 'position:fixed;right:10px;bottom:4px;z-index:2147483000;background:rgba(15,23,42,.78);color:#fff;opacity:.9;' +
+        'font:600 11px/1 system-ui,sans-serif;padding:5px 9px;border-radius:999px;cursor:pointer;user-select:none;' +
         'box-shadow:0 2px 8px rgba(0,0,0,.2)';
     badge.addEventListener('click', function () {
         var why = busyReason();
@@ -85,7 +85,7 @@
     function openModal() {
         modalLeft = WARN_SEC;
         modal = document.createElement('div');
-        modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:2147483001;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px';
         modal.innerHTML =
             '<div style="background:#fff;border-radius:16px;max-width:420px;width:100%;padding:22px 22px 18px;box-shadow:0 20px 50px rgba(0,0,0,.3);font-family:system-ui,sans-serif;text-align:center">' +
             '<div style="font-size:34px;line-height:1">🔄</div>' +

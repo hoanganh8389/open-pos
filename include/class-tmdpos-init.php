@@ -584,6 +584,12 @@ if (!class_exists('Tmdpos_Init')) {
                     }
                 ');
 
+                // Cỡ chữ & phông chữ theo máy (Thiết lập → Cài đặt). Nạp ở <head> để zoom áp trước khi vẽ.
+                $tfs = TMDPOS_PLUGIN_PATH . 'assets/js/pos-font-scale.js';
+                if (file_exists($tfs)) {
+                    wp_enqueue_script('tmdpos-font-scale', TMDPOS_PLUGIN_URL . 'assets/js/pos-font-scale.js', array(), (string) filemtime($tfs), false);
+                }
+
                 // Tự tải lại trang POS định kỳ (bộ đếm + modal đếm ngược, chỉ hỏi khi đang rảnh).
                 $tar = TMDPOS_PLUGIN_PATH . 'assets/js/pos-auto-reload.js';
                 if (file_exists($tar)) {

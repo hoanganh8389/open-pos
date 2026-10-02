@@ -17,6 +17,60 @@ tgs_pos_layout_header('Cấu hình hóa đơn', 'settings');
         </div>
     </div>
 
+    <!-- Cỡ chữ & phông chữ: lưu THEO MÁY (assets/js/pos-font-scale.js), bấm là áp ngay, không cần Lưu. -->
+    <div class="pos-page-card bg-white rounded-xl shadow p-6 space-y-5 mb-6" id="tgs-font-card">
+        <h2 class="text-lg font-bold text-gray-800 border-b pb-2">Cỡ chữ &amp; phông chữ</h2>
+        <p class="text-sm text-gray-500 -mt-2">Chỉ áp dụng cho <b>máy này</b>. Bấm chọn là đổi ngay để xem thử, không cần bấm Lưu.</p>
+        <div>
+            <h3 class="text-sm font-semibold text-gray-700 mb-2">Cỡ chữ</h3>
+            <div class="flex flex-wrap gap-2" data-font-group="scale"></div>
+        </div>
+        <div>
+            <h3 class="text-sm font-semibold text-gray-700 mb-2">Kiểu chữ</h3>
+            <div class="flex flex-wrap gap-2" data-font-group="family"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-4">
+            <label class="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                <input type="checkbox" id="tgs-font-bold" class="w-4 h-4"> Chữ đậm hơn (dễ đọc)
+            </label>
+            <button type="button" id="tgs-font-reset" class="px-3 py-1.5 text-sm rounded-lg border border-gray-300 bg-white">Về mặc định</button>
+        </div>
+        <p class="text-sm text-gray-700 bg-gray-50 rounded-lg p-3 mb-0">Xem thử: <b>Sữa chua VNM ít đường 100g</b> — 1.250.000đ · 0367386350</p>
+    </div>
+    <style>
+        .tgs-font-opt { padding: 8px 14px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; font-size: 14px; cursor: pointer; }
+        .tgs-font-opt.is-on { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; font-weight: 700; box-shadow: 0 0 0 2px #bfdbfe; }
+    </style>
+    <script>
+        (function () {
+            var F = window.tgsPosFont;
+            var card = document.getElementById('tgs-font-card');
+            if (!F) { card.style.display = 'none'; return; }
+            var NAMES = { '0.9': 'Nhỏ 90%', '1': 'Chuẩn 100%', '1.1': 'To 110%', '1.25': 'Rất to 125%', '1.4': 'Cực to 140%' };
+            var gScale = card.querySelector('[data-font-group="scale"]');
+            var gFam = card.querySelector('[data-font-group="family"]');
+            var bold = document.getElementById('tgs-font-bold');
+            function btn(group, text, onClick, style) {
+                var b = document.createElement('button');
+                b.type = 'button'; b.className = 'tgs-font-opt'; b.textContent = text;
+                if (style) { b.style.fontFamily = style; }
+                b.addEventListener('click', function () { onClick(); render(); });
+                group.appendChild(b); return b;
+            }
+            var scaleBtns = F.SCALES.map(function (z) { var b = btn(gScale, NAMES[String(z)] || (z * 100 + '%'), function () { F.set({ scale: z }); }); b.dataset.v = z; return b; });
+            var famBtns = Object.keys(F.FONTS).map(function (k) { var b = btn(gFam, F.FONTS[k].label, function () { F.set({ family: k }); }, F.FONTS[k].css); b.dataset.v = k; return b; });
+            bold.addEventListener('change', function () { F.set({ bold: bold.checked }); });
+            document.getElementById('tgs-font-reset').addEventListener('click', function () { F.set({ scale: 1, family: 'default', bold: false }); render(); });
+            function render() {
+                var s = F.get();
+                scaleBtns.forEach(function (b) { b.classList.toggle('is-on', +b.dataset.v === s.scale); });
+                famBtns.forEach(function (b) { b.classList.toggle('is-on', b.dataset.v === s.family); });
+                bold.checked = s.bold;
+            }
+            render();
+        })();
+    </script>
+
     <!-- Cấu hình hóa đơn: thông tin cửa hàng in lên phiếu bán hàng.
          Tên cửa hàng để trống thì tự lấy tên WordPress (blogname). -->
     <div class="pos-page-card bg-white rounded-xl shadow p-6 space-y-6 mb-6">
