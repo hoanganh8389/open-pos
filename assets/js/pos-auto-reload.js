@@ -12,6 +12,11 @@
     var cfg = window.TgsPosAutoReload || {};
     var minutes = parseFloat(cfg.minutes);
     if (!(minutes > 0)) { return; }
+    // Báo cáo mở dạng TAB trong trang POS = iframe -> chỉ trang NGOÀI CÙNG đếm (tải lại trang
+    // ngoài là iframe tải lại theo). Không thì mỗi tab báo cáo hiện thêm 1 bộ đếm.
+    try { if (window.self !== window.top) { return; } } catch (e) { return; }
+    if (window.__tgsPosAutoReload) { return; }
+    window.__tgsPosAutoReload = true;
 
     // Chu kỳ ngắn (thử nghiệm) thì modal/rảnh co theo: tối đa 60 giây, không quá nửa chu kỳ.
     var WARN_SEC = Math.max(5, Math.min(60, Math.floor(minutes * 30)));  // hiện modal khi còn ≤60 giây
