@@ -584,6 +584,15 @@ if (!class_exists('Tmdpos_Init')) {
                     }
                 ');
 
+                // Tự tải lại trang POS định kỳ (bộ đếm + modal đếm ngược, chỉ hỏi khi đang rảnh).
+                $tar = TMDPOS_PLUGIN_PATH . 'assets/js/pos-auto-reload.js';
+                if (file_exists($tar)) {
+                    wp_enqueue_script('tmdpos-auto-reload', TMDPOS_PLUGIN_URL . 'assets/js/pos-auto-reload.js', array(), (string) filemtime($tar), true);
+                    wp_localize_script('tmdpos-auto-reload', 'TgsPosAutoReload', array(
+                        'minutes' => (float) apply_filters('tgs_pos_auto_reload_minutes', 120),
+                    ));
+                }
+
                 // Thông báo NỀN phiếu chuyển kho: chạy trên MỌI trang POS (kể cả bán hàng).
                 $ttn = TMDPOS_PLUGIN_PATH . 'assets/js/pos-transfer-notify.js';
                 if (file_exists($ttn)) {
