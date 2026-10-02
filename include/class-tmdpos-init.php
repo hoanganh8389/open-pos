@@ -271,6 +271,11 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-receipt-method.php';
             }
 
+            // Chống ra trùng đơn: lúc bấm Thanh toán so tổng tiền với đơn bán gần nhất.
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-dup-sale-guard.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-dup-sale-guard.php';
+            }
+
             // Chốt ca cuối ngày: "Cố chốt vì không gửi thuế được" → phát sự kiện cho Zalo nhóm của shop.
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shift-close.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shift-close.php';
