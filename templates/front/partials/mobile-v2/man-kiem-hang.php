@@ -62,6 +62,8 @@ defined('ABSPATH') || exit;
             <button type="button" :class="mscFilter === 'all' ? 'is-on' : ''" x-on:click="mscFilter = 'all'; mscResetLimit()">Tất cả</button>
             <button type="button" :class="mscFilter === 'todo' ? 'is-on' : ''" x-on:click="mscFilter = 'todo'; mscResetLimit()">Chưa kiểm</button>
             <button type="button" :class="mscFilter === 'done' ? 'is-on' : ''" x-on:click="mscFilter = 'done'; mscResetLimit()">Đã kiểm</button>
+            <button type="button" class="msc-chip-zero" :class="mscHideZero ? 'is-on' : ''" x-on:click="mscHideZero = !mscHideZero; mscResetLimit()"
+                x-text="(mscHideZero ? '✓ ' : '') + 'Ẩn tồn 0' + (mscZeroCount() ? ' (' + mscZeroCount() + ')' : '')"></button>
         </div>
     </div>
 

@@ -45,7 +45,7 @@ tgs_pos_layout_header('Cấu hình hóa đơn', 'settings');
         (function () {
             var F = window.tgsPosFont;
             var card = document.getElementById('tgs-font-card');
-            if (!F) { card.style.display = 'none'; return; }
+            if (!F || F.isMobile) { card.style.display = 'none'; return; } // điện thoại/máy tính bảng: không dùng
             var NAMES = { '0.9': 'Nhỏ 90%', '1': 'Chuẩn 100%', '1.1': 'To 110%', '1.25': 'Rất to 125%', '1.4': 'Cực to 140%' };
             var gScale = card.querySelector('[data-font-group="scale"]');
             var gFam = card.querySelector('[data-font-group="family"]');

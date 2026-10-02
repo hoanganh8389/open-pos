@@ -59,12 +59,15 @@ defined('ABSPATH') || exit;
 }
 .pos-mobile-v2 .msc-scan-btn svg { width: 20px; height: 20px; }
 
-.pos-mobile-v2 .msc-chips { display: flex; gap: 6px; margin-top: 8px; }
+.pos-mobile-v2 .msc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .pos-mobile-v2 .msc-chips button {
     padding: 6px 12px; border-radius: 99px; border: 1px solid #CBD5E1; background: #fff;
     font-size: 13px; font-weight: 600; color: #334155;
 }
 .pos-mobile-v2 .msc-chips button.is-on { background: #0F172A; border-color: #0F172A; color: #fff; }
+/* "Ẩn tồn 0" là công tắc riêng (chồng lên Tất cả/Chưa/Đã kiểm) -> màu khác cho khỏi nhầm */
+.pos-mobile-v2 .msc-chips button.msc-chip-zero { border-style: dashed; }
+.pos-mobile-v2 .msc-chips button.msc-chip-zero.is-on { background: #B45309; border-color: #B45309; border-style: solid; color: #fff; }
 
 .pos-mobile-v2 .msc-group {
     margin: 12px 2px 6px; font-size: 12px; font-weight: 800; color: #475569;

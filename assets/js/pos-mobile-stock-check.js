@@ -78,6 +78,7 @@
     mscLoadedAt: "",
     mscSearch: "",
     mscFilter: "all",       // all | todo | done
+    mscHideZero: false,     // bật = ẩn mã tồn đúng 0 (kiểm vô ích); mặc định KHÔNG lọc. Tồn âm vẫn hiện.
     mscLimit: 60,
     mscScanMode: false,
     mscScan: { open: false, loading: false, code: "", row: null, error: "" },
@@ -224,6 +225,7 @@
       return this.mscRows.filter((r) => {
         if (this.mscFilter === "todo" && this.mscIsDone(r.sku)) return false;
         if (this.mscFilter === "done" && !this.mscIsDone(r.sku)) return false;
+        if (this.mscHideZero && Number(r.qty) === 0) return false;
         if (!q) return true;
         return fold(r.sku + " " + r.name + " " + r.alias).indexOf(q) !== -1;
       });
@@ -244,6 +246,11 @@
       let done = 0;
       this.mscRows.forEach((r) => { if (this.mscIsDone(r.sku)) done++; });
       return { done, total, pct: total ? Math.round((done * 100) / total) : 0 };
+    },
+    mscZeroCount() {
+      let n = 0;
+      this.mscRows.forEach((r) => { if (Number(r.qty) === 0) n++; });
+      return n;
     },
     mscMore() { this.mscLimit += 100; },
     mscResetLimit() { this.mscLimit = 60; },

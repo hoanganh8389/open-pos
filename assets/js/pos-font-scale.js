@@ -22,6 +22,10 @@
         'tahoma': { label: 'Tahoma', css: 'Tahoma, Verdana, sans-serif' }
     };
     var SCALES = [0.9, 1, 1.1, 1.25, 1.4];
+    // Điện thoại / máy tính bảng (giao diện chạm riêng) KHÔNG áp cỡ chữ, phông, chữ đậm — chỉ máy tính.
+    var UA = navigator.userAgent || '';
+    var isMobile = /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle/i.test(UA) ||
+        (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1); // iPad đời mới báo là Mac
     var isTop = true;
     try { isTop = window.self === window.top; } catch (e) { isTop = false; }
 
@@ -101,6 +105,7 @@
 
     // ---- Áp dụng ----
     function apply(s) {
+        if (isMobile) { return; }
         s = s || get();
         var html = document.documentElement;
         if (isTop) {
@@ -139,6 +144,6 @@
     try { localStorage.removeItem('tgs_pos_disable_cache_mode'); } catch (e) { }
 
     window.addEventListener('storage', function (e) { if (e.key === KEY) { apply(); } });
-    window.tgsPosFont = { get: get, set: set, apply: apply, FONTS: FONTS, SCALES: SCALES };
+    window.tgsPosFont = { get: get, set: set, apply: apply, FONTS: FONTS, SCALES: SCALES, isMobile: isMobile };
     apply();
 })();
