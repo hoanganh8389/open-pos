@@ -174,6 +174,13 @@ window.posCustomerMethods = {
     );
   },
 
+  /** Chỉ giữ chữ số; 84xxxxxxxxx (11 số, dạng +84) → 0xxxxxxxxx. Rỗng giữ rỗng. */
+  cleanPhone(phone) {
+    let d = String(phone == null ? "" : phone).replace(/\D+/g, "");
+    if (d.length === 11 && d.indexOf("84") === 0) d = "0" + d.slice(2);
+    return d;
+  },
+
   normalizeCustomer(customer = null) {
     if (!customer) {
       return this.createGuestCustomer();
@@ -194,7 +201,8 @@ window.posCustomerMethods = {
       id: normalizedId,
       name:
         customer.name || customer.local_ledger_person_name || "Khách hàng",
-      phone: customer.phone || customer.local_ledger_person_phone || "",
+      // SĐT sạch: chỉ chữ số, +84 → 0 (hồ sơ lỡ lưu "'0367…" thì chọn vào vẫn ra số chuẩn).
+      phone: this.cleanPhone(customer.phone || customer.local_ledger_person_phone || ""),
       address:
         customer.address || customer.local_ledger_person_address || "",
       email: customer.email || customer.local_ledger_person_email || "",
@@ -656,6 +664,13 @@ window.posCustomerMethods = {
    * được phép đứng vì một tính năng tra cứu.
    */
   searchCustomer() {
+    // Gõ/dán SĐT kèm ký tự lạ ("'0367…", "0367 386 350", "+84…") → làm sạch ngay trong ô.
+    // Chỉ khi ô KHÔNG có chữ cái (đang gõ SĐT), gõ tên khách thì để nguyên.
+    const rawSearch = String(this.customerSearch || "");
+    if (/\d/.test(rawSearch) && !/[A-Za-zÀ-ỹ]/.test(rawSearch)) {
+      const cleaned = this.cleanPhone(rawSearch);
+      if (cleaned !== rawSearch) this.customerSearch = cleaned;
+    }
     if (!this.customerSearch || this.customerSearch.length < 2) {
       this.customerResults = [];
       this.customerHighlightedIndex = -1;

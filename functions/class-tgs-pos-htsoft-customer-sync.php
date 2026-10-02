@@ -70,6 +70,16 @@ class TGS_POS_HTsoft_Customer_Sync
         return $wpdb->prefix . 'local_ledger_person';
     }
 
+    /** SĐT sạch: chỉ chữ số, +84/84xxxxxxxxx → 0xxxxxxxxx (dùng chung với TGS_POS_Order_Handler::clean_phone). */
+    public static function clean_phone($phone): string
+    {
+        if (class_exists('TGS_POS_Order_Handler') && method_exists('TGS_POS_Order_Handler', 'clean_phone')) {
+            return (string) TGS_POS_Order_Handler::clean_phone($phone);
+        }
+        $d = preg_replace('/\D+/', '', (string) $phone);
+        return (strlen($d) === 11 && strpos($d, '84') === 0) ? '0' . substr($d, 2) : $d;
+    }
+
     private static function find_local_by_phone(string $phone): ?object
     {
         global $wpdb;
@@ -77,12 +87,29 @@ class TGS_POS_HTsoft_Customer_Sync
             return null;
         }
         $t = self::person_table();
-        return $wpdb->get_row($wpdb->prepare(
-            "SELECT * FROM `{$t}` WHERE local_ledger_person_phone=%s AND local_ledger_person_type=%d
-               AND (is_deleted=0 OR is_deleted IS NULL) ORDER BY local_ledger_person_id DESC LIMIT 1",
+        // Khớp cả hồ sơ lỡ lưu SĐT có ký tự lạ ('0367…, 0367 386…), rồi sửa luôn hồ sơ về số sạch.
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT * FROM `{$t}` WHERE (local_ledger_person_phone=%s
+                    OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(local_ledger_person_phone, CHAR(39), ''), ' ', ''), '.', ''), '-', ''), CHAR(96), '')=%s)
+               AND local_ledger_person_type=%d
+               AND (is_deleted=0 OR is_deleted IS NULL)
+             ORDER BY (local_ledger_person_phone=%s) DESC, local_ledger_person_id DESC LIMIT 1",
             $phone,
-            self::PERSON_TYPE
+            $phone,
+            self::PERSON_TYPE,
+            $phone
         )) ?: null;
+        if ($row && (string) $row->local_ledger_person_phone !== $phone) {
+            $set = ['local_ledger_person_phone' => $phone];
+            if ((string) ($row->local_ledger_person_code ?? '') === (string) $row->local_ledger_person_phone) {
+                $set['local_ledger_person_code'] = $phone;
+            }
+            $wpdb->update($t, $set, ['local_ledger_person_id' => (int) $row->local_ledger_person_id]);
+            foreach ($set as $k => $v) {
+                $row->$k = $v;
+            }
+        }
+        return $row;
     }
 
     /** Đảm bảo bảng có cột htsoft_khid. */
@@ -224,7 +251,7 @@ class TGS_POS_HTsoft_Customer_Sync
      */
     public static function resolve(string $phone): array
     {
-        $phone = trim($phone);
+        $phone = self::clean_phone($phone);
         if ($phone === '') {
             return ['found' => false, 'phone' => ''];
         }
@@ -287,7 +314,7 @@ class TGS_POS_HTsoft_Customer_Sync
      */
     public static function create(string $phone, array $info): array
     {
-        $phone = trim($phone);
+        $phone = self::clean_phone($phone);
         if ($phone === '') {
             return ['ok' => false, 'error' => 'Thiếu SĐT'];
         }

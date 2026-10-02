@@ -409,7 +409,7 @@ class TGS_POS_Order_Handler
         $order_note = sanitize_textarea_field($args['order_note'] ?? '');
         $customer_id = intval($args['customer_id'] ?? 0);
         $customer_name = sanitize_text_field($args['customer_name'] ?? 'Khách lẻ');
-        $customer_phone = sanitize_text_field($args['customer_phone'] ?? '');
+        $customer_phone = self::clean_phone(sanitize_text_field($args['customer_phone'] ?? ''));
         $customer_email = sanitize_email($args['customer_email'] ?? '');
         $customer_address = sanitize_text_field($args['customer_address'] ?? '');
         $customer_tax_code = sanitize_text_field($args['customer_tax_code'] ?? '');
@@ -1133,6 +1133,19 @@ class TGS_POS_Order_Handler
     /**
      * Tạo/tìm khách hàng
      */
+    /**
+     * LÀM SẠCH SĐT: chỉ giữ chữ số ("'0367386350", "0367 386 350", "0367.386.350" → "0367386350");
+     * dạng +84 / 84xxxxxxxxx (11 số) → 0xxxxxxxxx. Ký tự lạ lọt vào SĐT làm gửi thuế / tra khách HTsoft lỗi.
+     */
+    public static function clean_phone($phone)
+    {
+        $d = preg_replace('/\D+/', '', (string) $phone);
+        if (strlen($d) === 11 && strpos($d, '84') === 0) {
+            $d = '0' . substr($d, 2);
+        }
+        return $d;
+    }
+
     private static function handle_customer($tgs_person_id, $name, $phone, $email, $address, $tax_code, $employee_id, $source_type)
     {
         global $wpdb;
@@ -1146,6 +1159,15 @@ class TGS_POS_Order_Handler
         $update_existing = static function ($customer) use ($email, $address, $tax_code, $has_tax_code_column, $person_table) {
             global $wpdb;
             $data = ['updated_at' => current_time('mysql')];
+            // Hồ sơ khách lỡ lưu SĐT có ký tự lạ → sửa về số sạch (mã KH trùng SĐT bẩn cũng sửa theo).
+            $raw_phone = (string) ($customer->local_ledger_person_phone ?? '');
+            $clean     = self::clean_phone($raw_phone);
+            if ($clean !== '' && $clean !== $raw_phone) {
+                $data['local_ledger_person_phone'] = $clean;
+                if ((string) ($customer->local_ledger_person_code ?? '') === $raw_phone) {
+                    $data['local_ledger_person_code'] = $clean;
+                }
+            }
             if ($email !== '') {
                 $data['local_ledger_person_email'] = $email;
             }
@@ -1190,11 +1212,16 @@ class TGS_POS_Order_Handler
         if (!empty($phone)) {
             $customer = $wpdb->get_row($wpdb->prepare(
                 "SELECT * FROM $person_table
-                 WHERE local_ledger_person_phone = %s
+                 WHERE (local_ledger_person_phone = %s
+                        OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(local_ledger_person_phone, CHAR(39), ''), ' ', ''), '.', ''), '-', ''), CHAR(96), '') = %s)
                    AND local_ledger_person_type = %d
-                   AND (is_deleted = 0 OR is_deleted IS NULL)",
+                   AND (is_deleted = 0 OR is_deleted IS NULL)
+                 ORDER BY (local_ledger_person_phone = %s) DESC, local_ledger_person_id ASC
+                 LIMIT 1",
                 $phone,
-                $customer_type
+                $phone,
+                $customer_type,
+                $phone
             ));
 
             if ($customer) {
