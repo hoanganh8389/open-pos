@@ -98,6 +98,7 @@ Mã: `tgs_pos/functions/class-tgs-pos-cron-api.php` (kiểm khoá + các việc)
 | `ping` | `/wp-json/tgs-pos/v1/cron/ping` | Thử kết nối + khoá |
 | `tax-unsent` | `/wp-json/tgs-pos/v1/cron/tax-unsent` | Quét shop đang áp dụng thuế, báo Zalo shop còn chứng từ chưa có số hoá đơn. **Chỉ đọc**, không gửi gì cho Viettel |
 | `vat-htsoft` | `/wp-json/tgs-pos/v1/cron/vat-htsoft` | Phiếu bán / phiếu hoàn **đã có số hoá đơn điện tử mà chưa đẩy VAT lên HTsoft** thì tự đẩy (gọi `push_invoice_vat` / `push_return_vat` như nút "Đẩy VAT hàng loạt lên HTsoft" của tgs-bc-tk). **Có ghi lên HTsoft.** Không đẩy lại phiếu đã xong |
+| `vat-db` | `/wp-json/tgs-pos/v1/cron/vat-db` | Phiếu **đã đẩy VAT HTsoft mà chưa vào DB VAT** thì clone sang DB VAT kê khai. **Có ghi sang DB VAT.** Chạy ban đêm theo lô |
 | `alert` | `/wp-json/tgs-pos/v1/cron/alert?key=<khoá>` | Nhận báo lỗi từ app cron → Zalo người phụ trách (dán vào app cron → Cài đặt → Địa chỉ báo lỗi) |
 
 ### Luật của `tax-unsent`
@@ -121,7 +122,23 @@ Mã: `tgs_pos/functions/class-tgs-pos-cron-api.php` (kiểm khoá + các việc)
 - Có phiếu đẩy lỗi → lần chạy tính là LỖI (hiện đỏ, tính vào báo lỗi liên tiếp).
 - Thử không đẩy: `dry=1` ở "Dữ liệu gửi kèm" (chỉ đếm).
 
-Còn để sau: tự tra số Viettel cho đơn treo, đẩy sang DB VAT (kê khai); subdomain `cron.dientuchinhhang.com` không dùng (có thể xoá).
+### Luật của `vat-db` (bước cuối, chạy ban đêm)
+
+- Chọn phiếu: phiếu bán + phiếu hoàn (bỏ bill Z) **đã đẩy VAT HTsoft** (`htsoft_vat.state = done`), mã không còn BT, mà
+  nhật ký DB VAT (`TGS_BCTK_VatDb_Log`) chưa ghi thành công. Đẩy bằng `clone_invoice_to_vat` + ghi nhật ký y như nút tay,
+  nên kết quả hiện luôn ở cột "Trạng thái DB VAT".
+- Ngày xử lý: gọi lúc **00:00–06:59 → phiếu NGÀY HÔM TRƯỚC**; còn lại → hôm nay. Ép ngày: `date=2026-10-03`.
+- Mỗi lần gọi làm một lô ~45 giây (`budget`, `limit`), trả `left` = số còn lại. Muốn chạy "tối đa 30 phút" thì đặt lịch
+  **mỗi 1 phút trong khung 30 phút**; hết việc thì các lần gọi sau chỉ trả "không còn phiếu".
+- **Không cố đẩy khi bị từ chối**: 3 phiếu lỗi liên tiếp → DỪNG, nghỉ 45 phút (hết khung hiện tại). Phiếu đã thử mà chưa
+  được cũng chờ 45 phút mới thử lại (tức khung giờ kế). Trong lúc nghỉ, lần gọi trả LỖI "Đang tạm nghỉ…" → Zalo báo 1 lần.
+- **Zalo người phụ trách mỗi ĐỢT** (đợt = các lần gọi liền nhau, cách nhau ≤ 20 phút): lúc bắt đầu (cần đẩy bao nhiêu),
+  lúc xong (đẩy được / lỗi / bỏ qua / chờ đợt sau) hoặc lúc phải dừng; đợt trước hết khung mà chưa xong thì báo bù ở đầu
+  đợt sau. Không có phiếu nào cũng báo 1 tin "đã đủ". `dry=1` không gửi Zalo.
+- 4 việc trong app cron, cùng địa chỉ, chờ tối đa 120 giây: 23:30–23:59 · 04:00–04:30 · 05:00–05:30 · 06:00–06:30.
+- Thử không đẩy: `dry=1`. Bỏ qua trạng thái nghỉ: `force=1`.
+
+Còn để sau: tự tra số Viettel cho đơn treo; subdomain `cron.dientuchinhhang.com` không dùng (có thể xoá).
 
 ## 8. Cập nhật / cài lại app
 

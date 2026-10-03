@@ -14,6 +14,10 @@ defined('ABSPATH') || exit;
  *   vat-htsoft  Cùng danh sách shop: phiếu bán / phiếu hoàn ĐÃ có số hoá đơn điện tử mà CHƯA đẩy VAT lên HTsoft
  *               (advance_meta.htsoft_vat.state ≠ done) thì tự đẩy — gọi đúng push_invoice_vat / push_return_vat
  *               như nút "Đẩy VAT hàng loạt lên HTsoft" của tgs-bc-tk. KHÔNG đẩy lại phiếu đã xong. DB VAT: chưa làm.
+ *   vat-db      Bước cuối, chạy ban đêm: phiếu bán / phiếu hoàn (bỏ bill Z) ĐÃ đẩy VAT HTsoft mà nhật ký DB VAT chưa
+ *               thành công thì clone sang DB VAT kê khai (clone_invoice_to_vat + TGS_BCTK_VatDb_Log như nút tay).
+ *               Gọi 00:00–06:59 thì xử lý phiếu NGÀY HÔM TRƯỚC, còn lại là hôm nay. Mỗi lần gọi làm một lô ~45 giây;
+ *               DB VAT từ chối liên tiếp thì DỪNG, nghỉ 45 phút (đợi khung giờ sau), không cố đẩy.
  *   alert       App cron báo "việc X lỗi N lần" → chuyển thành tin Zalo cho người phụ trách.
  *   ping        Thử kết nối + khoá.
  *
@@ -106,6 +110,7 @@ final class TGS_POS_Cron_Api
             'ping' => [__CLASS__, 'job_ping'],
             'tax-unsent' => [__CLASS__, 'job_tax_unsent'],
             'vat-htsoft' => [__CLASS__, 'job_vat_htsoft'],
+            'vat-db' => [__CLASS__, 'job_vat_db'],
             'alert' => [__CLASS__, 'job_alert'],
         ]);
     }
@@ -119,6 +124,7 @@ final class TGS_POS_Cron_Api
         return (array) apply_filters('tgs_pos_cron_job_info', [
             'tax-unsent' => ['label' => 'Kiểm tra gửi thuế → báo Zalo nhóm của shop', 'schedule' => 'Mỗi 30 phút, 08:00–22:30'],
             'vat-htsoft' => ['label' => 'Tự đẩy VAT lên HTsoft cho phiếu đã có số hoá đơn mà chưa đẩy', 'schedule' => 'Mỗi 30 phút, 08:10–22:40'],
+            'vat-db' => ['label' => 'Đẩy sang DB VAT (kê khai) phiếu đã đẩy VAT HTsoft mà chưa vào DB VAT', 'schedule' => 'Mỗi 1 phút trong 4 khung: 23:30–23:59, 04:00–04:30, 05:00–05:30, 06:00–06:30 (tạo 4 việc cùng địa chỉ)'],
             'ping' => ['label' => 'Thử kết nối (canh server chính)', 'schedule' => 'Mỗi 10 phút'],
         ]);
     }
@@ -547,6 +553,269 @@ final class TGS_POS_Cron_Api
             'success' => $tot['error'] === 0,
             'message' => $msg . ($errs ? ' — ' . implode('; ', $errs) : ''),
             'from' => $from,
+            'totals' => $tot,
+            'shops' => $shops,
+        ];
+    }
+
+    /* ── vat-db ──────────────────────────────────────────────────────────── */
+
+    const OPT_VATDB_STATE = 'tgs_pos_cron_vatdb_state'; // {pause_until:int, tried:{key:ts}, run:{…đợt đang chạy}}
+    const VATDB_RUN_GAP = 1200;     // cách lần gọi trước > 20 phút = bắt đầu một ĐỢT mới (một khung giờ)
+    const VATDB_PAUSE_SEC = 2700;   // nghỉ 45 phút khi DB VAT từ chối -> hết khung 30 phút hiện tại, khung sau chạy lại
+    const VATDB_FAIL_STOP = 3;      // lỗi liên tiếp bằng này thì dừng
+
+    /**
+     * Phiếu của MỘT shop (đang switch_to_blog) trong ngày $date ĐÃ đẩy VAT HTsoft (htsoft_vat.state = done),
+     * mã không còn BT, bỏ bill Z.  @return array<int,array{kind:string,id:int}>
+     */
+    private static function vat_db_candidates($date)
+    {
+        global $wpdb;
+        $L = $wpdb->prefix . 'local_ledger';
+        $out = [];
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $L)) !== $L) {
+            return $out;
+        }
+        $from = $date . ' 00:00:00';
+        $to = $date . ' 23:59:59';
+        $suffix = self::z_suffix();
+        $done = static function ($alias) {
+            return "JSON_UNQUOTE(JSON_EXTRACT({$alias}.local_ledger_advance_meta, '$.htsoft_vat.state')) = 'done'";
+        };
+
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT l.local_ledger_id AS id, l.local_ledger_code AS code, par.local_ledger_code AS parent_code
+               FROM {$L} l
+               LEFT JOIN {$L} par ON par.local_ledger_id = l.local_ledger_parent_id AND par.local_ledger_type = l.local_ledger_type
+              WHERE l.local_ledger_type = 10 AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                AND l.local_ledger_approver_status = 1
+                AND l.created_at BETWEEN %s AND %s
+                AND l.local_ledger_code NOT LIKE 'BT%%'
+                AND " . $done('l') . "
+              ORDER BY l.local_ledger_id ASC",
+            $from,
+            $to
+        ), ARRAY_A) ?: [];
+        foreach ($rows as $r) {
+            $code = strtoupper(trim((string) $r['code']));
+            if (trim((string) $r['parent_code']) !== '' && substr($code, -strlen($suffix)) === $suffix) {
+                continue; // bill Z
+            }
+            $out[] = ['kind' => 'sale', 'id' => (int) $r['id']];
+        }
+
+        $Q = $wpdb->base_prefix . 'tgs_viettel_invoice_return_adjustments';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $Q)) === $Q) {
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT DISTINCT r.local_ledger_id AS id, s.local_ledger_code AS sale_code, sp.local_ledger_code AS sale_parent_code
+                   FROM {$Q} q
+                   INNER JOIN {$L} r ON r.local_ledger_id = q.return_ledger_id
+                   LEFT JOIN {$L} s  ON s.local_ledger_id = q.sale_ledger_id
+                   LEFT JOIN {$L} sp ON sp.local_ledger_id = s.local_ledger_parent_id AND sp.local_ledger_type = s.local_ledger_type
+                  WHERE q.blog_id = %d AND q.created_at BETWEEN %s AND %s
+                    AND r.local_ledger_code NOT LIKE 'BT%%'
+                    AND " . $done('r') . "
+                  ORDER BY r.local_ledger_id ASC",
+                get_current_blog_id(),
+                $from,
+                $to
+            ), ARRAY_A) ?: [];
+            foreach ($rows as $r) {
+                $scode = strtoupper(trim((string) $r['sale_code']));
+                if (trim((string) $r['sale_parent_code']) !== '' && substr($scode, -strlen($suffix)) === $suffix) {
+                    continue; // điều chỉnh của bill Z
+                }
+                $out[] = ['kind' => 'return', 'id' => (int) $r['id']];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Tham số: date=Y-m-d (mặc định: 00:00–06:59 → HÔM QUA, còn lại → hôm nay), limit (mặc định 200 phiếu / lần gọi),
+     * budget (giây làm việc mỗi lần gọi, mặc định 45), dry=1 (chỉ đếm), force=1 (bỏ qua trạng thái đang nghỉ).
+     */
+    public static function job_vat_db(WP_REST_Request $req)
+    {
+        if (!class_exists('TGS_POS_HTsoft_Invoice_Push') || !method_exists('TGS_POS_HTsoft_Invoice_Push', 'clone_invoice_to_vat')) {
+            return ['success' => false, 'message' => 'Thiếu hàm clone_invoice_to_vat (tgs_pos).'];
+        }
+        if (!class_exists('TGS_BCTK_VatDb_Log')) {
+            return ['success' => false, 'message' => 'Thiếu nhật ký DB VAT (plugin tgs-bc-tk chưa bật ở site này) — không biết phiếu nào đã đẩy.'];
+        }
+        if (class_exists('TGS_HTsoft_Config') && method_exists('TGS_HTsoft_Config', 'has_vat_db') && !TGS_HTsoft_Config::has_vat_db()) {
+            return ['success' => false, 'message' => 'Chưa cấu hình DB VAT (db_vat).'];
+        }
+
+        $now = current_time('timestamp');
+        $date = (string) $req->get_param('date');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            $date = (int) date('G', $now) < 7 ? date('Y-m-d', $now - 86400) : date('Y-m-d', $now);
+        }
+        $limit = max(1, min(1000, (int) ($req->get_param('limit') ?: 200)));
+        $budget = max(5, min(100, (int) ($req->get_param('budget') ?: 45)));
+        $dry = (string) $req->get_param('dry') === '1';
+        $force = (string) $req->get_param('force') === '1';
+
+        $state = get_site_option(self::OPT_VATDB_STATE, []);
+        $state = is_array($state) ? $state : [];
+        $tried = isset($state['tried']) && is_array($state['tried']) ? $state['tried'] : [];
+        foreach ($tried as $k => $ts) { // phiếu đã thử mà chưa được: 45 phút sau (khung giờ kế) mới thử lại
+            if ($now - (int) $ts > self::VATDB_PAUSE_SEC) {
+                unset($tried[$k]);
+            }
+        }
+        $pause_until = (int) ($state['pause_until'] ?? 0);
+        // ĐỢT = chuỗi lần gọi liền nhau trong một khung giờ. Mỗi đợt báo Zalo người phụ trách: lúc BẮT ĐẦU
+        // (cần đẩy bao nhiêu), lúc XONG / lúc phải DỪNG. Đợt trước hết khung mà chưa xong thì báo bù ở đầu đợt sau.
+        $run = isset($state['run']) && is_array($state['run']) ? $state['run'] : [];
+        $new_run = empty($run) || $now - (int) ($run['last'] ?? 0) > self::VATDB_RUN_GAP;
+        if (!$dry && !$force && $pause_until > $now) {
+            if (!$new_run) {
+                $run['last'] = $now;
+                $state['run'] = $run;
+                update_site_option(self::OPT_VATDB_STATE, $state);
+            }
+            // success=false: để app cron đếm lỗi liên tiếp -> Zalo báo người phụ trách MỘT lần (đúng ngưỡng), không spam.
+            return ['success' => false, 'paused' => true, 'date' => $date,
+                'message' => 'Đang tạm nghỉ tới ' . date('H:i', $pause_until) . ' vì DB VAT vừa từ chối — đợi khung giờ sau.'];
+        }
+
+        $log = TGS_BCTK_VatDb_Log::all();
+        $deadline = microtime(true) + $budget;
+        $tot = ['need' => 0, 'pushed' => 0, 'error' => 0, 'skipped' => 0, 'left' => 0, 'waiting' => 0];
+        $shops = [];
+        $errs = [];
+        $streak = 0;
+        $tripped = false;
+
+        foreach (self::vat_shops() as $s) {
+            $bid = (int) $s['blog_id'];
+            $row = ['code' => $s['code'], 'name' => $s['name'], 'need' => 0, 'pushed' => 0, 'error' => 0, 'skipped' => 0, 'left' => 0];
+            $switched = false;
+            if (get_current_blog_id() !== $bid) {
+                switch_to_blog($bid);
+                $switched = true;
+            }
+            try {
+                foreach (self::vat_db_candidates($date) as $c) {
+                    $key = TGS_BCTK_VatDb_Log::key($bid, $c['kind'], $c['id']);
+                    if (!empty($log[$key]['ok'])) {
+                        continue; // đã vào DB VAT
+                    }
+                    $row['need']++;
+                    if (isset($tried[$key]) && !$force) {
+                        $tot['waiting']++; // vừa thử chưa được -> để khung giờ sau
+                        continue;
+                    }
+                    $handled = $tot['pushed'] + $tot['error'] + $tot['skipped'];
+                    if ($dry || $tripped || $handled >= $limit || microtime(true) > $deadline) {
+                        $row['left']++;
+                        continue;
+                    }
+                    $res = TGS_POS_HTsoft_Invoice_Push::clone_invoice_to_vat($c['id'], $c['kind'], false);
+                    TGS_BCTK_VatDb_Log::record($bid, $c['kind'], $c['id'], $res);
+                    if (is_array($res) && !empty($res['ok'])) {
+                        $row['pushed']++;
+                        $tot['pushed']++;
+                        $streak = 0;
+                        continue;
+                    }
+                    $tried[$key] = $now;
+                    if ($res === null || !empty($res['skipped']) || !empty($res['book_closed'])) {
+                        $row['skipped']++; // khoá sổ / chưa đủ điều kiện -> không phải DB VAT từ chối
+                        $tot['skipped']++;
+                        continue;
+                    }
+                    $row['error']++;
+                    $tot['error']++;
+                    $streak++;
+                    if (count($errs) < 5) {
+                        $errs[] = $s['code'] . ': ' . (string) ($res['error'] ?? 'lỗi');
+                    }
+                    if ($streak >= self::VATDB_FAIL_STOP) {
+                        $tripped = true; // bên kia đang từ chối -> DỪNG, không cố đẩy
+                    }
+                }
+            } catch (\Throwable $e) {
+                $tot['error']++;
+                $errs[] = $s['code'] . ': ' . $e->getMessage();
+                $tripped = true;
+            }
+            if ($switched) {
+                restore_current_blog();
+            }
+            $tot['need'] += $row['need'];
+            $tot['left'] += $row['left'];
+            if ($row['need']) {
+                $shops[] = $row;
+            }
+        }
+
+        $d = date('d/m', strtotime($date));
+        if (!$dry) {
+            $zalo = [];
+            if ($new_run) {
+                if ($run && empty($run['reported'])) {
+                    $zalo[] = '⚠ DB VAT ngày ' . date('d/m', strtotime((string) $run['date'])) . ' — đợt lúc ' . date('H:i', (int) $run['start'])
+                        . ' HẾT KHUNG GIỜ mà chưa xong: đã đẩy ' . (int) $run['pushed'] . ', còn ' . (int) $run['left'] . ' phiếu.';
+                }
+                $run = ['start' => $now, 'date' => $date, 'need0' => $tot['need'], 'pushed' => 0, 'error' => 0, 'skipped' => 0, 'left' => 0, 'reported' => false];
+                if ($tot['need'] > 0) {
+                    $zalo[] = '▶ DB VAT ngày ' . $d . ' — bắt đầu đợt ' . date('H:i', $now) . ': ' . $tot['need'] . ' phiếu đã đẩy VAT HTsoft cần đưa sang DB VAT'
+                        . ($tot['waiting'] ? ' (' . $tot['waiting'] . ' phiếu vừa thử chưa được, chờ đợt sau)' : '') . '.';
+                }
+            }
+            $run['last'] = $now;
+            $run['pushed'] = (int) $run['pushed'] + $tot['pushed'];
+            $run['error'] = (int) $run['error'] + $tot['error'];
+            $run['skipped'] = (int) $run['skipped'] + $tot['skipped'];
+            $run['left'] = $tot['left'];
+            if (empty($run['reported']) && ($tripped || $tot['left'] === 0)) {
+                $sum = 'đẩy được ' . (int) $run['pushed'] . '/' . (int) $run['need0'] . ' phiếu'
+                    . ($run['error'] ? ' · lỗi ' . (int) $run['error'] : '')
+                    . ($run['skipped'] ? ' · bỏ qua ' . (int) $run['skipped'] . ' (khoá sổ / chưa đủ điều kiện)' : '')
+                    . ($tot['waiting'] ? ' · ' . $tot['waiting'] . ' phiếu chờ đợt sau thử lại' : '');
+                if ($tripped) {
+                    $zalo[] = '🛑 DB VAT ngày ' . $d . ' — DỪNG lúc ' . date('H:i', $now) . ' vì bên DB VAT từ chối liên tiếp: ' . $sum
+                        . ' · còn ' . $tot['left'] . ' phiếu. Nghỉ tới ' . date('H:i', $now + self::VATDB_PAUSE_SEC) . ', đợt sau chạy lại.'
+                        . ($errs ? "\nLỗi: " . implode('; ', array_slice($errs, 0, 3)) : '');
+                } elseif ((int) $run['need0'] === 0) {
+                    $zalo[] = '✅ DB VAT ngày ' . $d . ' — đợt ' . date('H:i', $now) . ': không còn phiếu nào cần đẩy (đã đủ).';
+                } else {
+                    $zalo[] = (($run['error'] || $tot['waiting']) ? '⚠' : '✅') . ' DB VAT ngày ' . $d . ' — XONG đợt lúc ' . date('H:i', $now) . ': ' . $sum . '.'
+                        . ($errs ? "\nLỗi: " . implode('; ', array_slice($errs, 0, 3)) : '');
+                }
+                $run['reported'] = true;
+            }
+            update_site_option(self::OPT_VATDB_STATE, [
+                'pause_until' => $tripped ? $now + self::VATDB_PAUSE_SEC : 0,
+                'tried' => $tried,
+                'run' => $run,
+            ]);
+            foreach ($zalo as $z) {
+                apply_filters('tgs_pos_cron_alert_send', null, $z); // tgs_audit_log gửi cho người phụ trách
+            }
+        }
+
+        if ($dry) {
+            $msg = 'THỬ (không đẩy) ngày ' . $d . ': ' . $tot['need'] . ' phiếu đã đẩy VAT HTsoft mà chưa vào DB VAT';
+        } elseif ($tot['need'] === 0) {
+            $msg = 'Ngày ' . $d . ': không còn phiếu nào cần đẩy DB VAT';
+        } else {
+            $msg = 'DB VAT ngày ' . $d . ': đẩy ' . $tot['pushed'] . ' phiếu'
+                . ($tot['left'] ? ' · còn ' . $tot['left'] . ' (lần gọi sau làm tiếp)' : '')
+                . ($tot['waiting'] ? ' · ' . $tot['waiting'] . ' phiếu chờ khung giờ sau thử lại' : '')
+                . ($tot['skipped'] ? ' · bỏ qua ' . $tot['skipped'] : '')
+                . ($tot['error'] ? ' · lỗi ' . $tot['error'] : '')
+                . ($tripped ? ' · DỪNG, nghỉ tới ' . date('H:i', $now + self::VATDB_PAUSE_SEC) : '');
+        }
+        return [
+            'success' => !$tripped,                 // chỉ khi phải DỪNG mới tính lần chạy là LỖI
+            'done' => !$dry && $tot['left'] === 0 && !$tripped,
+            'message' => $msg . ($errs ? ' — ' . implode('; ', array_slice($errs, 0, 5)) : ''),
+            'date' => $date,
             'totals' => $tot,
             'shops' => $shops,
         ];
