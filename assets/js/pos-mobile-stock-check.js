@@ -95,6 +95,7 @@
     mscDate: "",
     mscRows: [],
     mscAllRows: [],         // tồn TOÀN cửa hàng (Kiểm đặc biệt: để gõ tìm gợi ý cả mã ngoài danh sách)
+    mscHasLayout: false,    // shop đã cấu hình "Sắp xếp kệ kiểm kho" -> tiêu đề nhóm = tên kệ
     mscMoved: {},
     mscMarks: {},
     mscLoading: false,
@@ -208,9 +209,11 @@
           ? post("tgs_pos_stock_moved_skus", { from: date, to: date })
           : Promise.resolve(null),
         post("tgs_pos_stock_check_marks", { date }),
+        // Thứ tự kệ riêng của shop (Thiết lập → Sắp xếp kệ kiểm kho trên máy tính). Lỗi/chưa có = xếp như cũ.
+        post("tgs_pos_shelf_layout_get", {}).catch(() => null),
       ];
       Promise.all(reqs)
-        .then(([rep, moved, marks]) => {
+        .then(([rep, moved, marks, layout]) => {
           if (!rep || !rep.success) throw new Error((rep && rep.data && rep.data.message) || "Không tải được tồn kho.");
           let rows = Array.isArray(rep.data.rows) ? rep.data.rows : [];
           const allRows = rows.slice();
@@ -222,7 +225,18 @@
             this.mscMoved = {};
           }
           // Đi kiểm theo KỆ: gom theo nhóm hàng (thứ tự nhóm như bảng máy tính), trong nhóm theo mã
+          // Có cấu hình kệ: mã đã xếp đi trước theo (kệ, vị trí), mã chưa xếp để cuối theo nhóm hàng như cũ.
+          const shelvesCfg = (layout && layout.success && Array.isArray(layout.data.shelves)) ? layout.data.shelves : [];
+          const at = {};
+          shelvesCfg.forEach((sh, si) => (sh.skus || []).forEach((k, pi) => { at[String(k)] = { s: si, p: pi, name: sh.name }; }));
+          this.mscHasLayout = shelvesCfg.length > 0;
+          allRows.forEach((r) => { const a = at[String(r.sku)]; r.__shelf = a ? a.name : ""; });
           const byShelf = (a, b) => {
+            const A = at[String(a.sku)], B = at[String(b.sku)];
+            if (A || B) {
+              if (A && B) return (A.s - B.s) || (A.p - B.p);
+              return A ? -1 : 1;
+            }
             const ga = Number(a.strategic_sort_order), gb = Number(b.strategic_sort_order);
             const oa = Number.isFinite(ga) ? ga : 9e15, ob = Number.isFinite(gb) ? gb : 9e15;
             return oa !== ob ? oa - ob : String(a.sku).localeCompare(String(b.sku));
@@ -296,7 +310,11 @@
         let g;
         if (extraSkus.has(String(r.sku))) g = searching ? "Mã khác trong cửa hàng (ngoài danh sách kiểm)" : "Mã kiểm thêm (ngoài danh sách)";
         else if (searching) g = this.mscMode === "special" ? "Đang trong danh sách kiểm" : "";
-        else g = (Array.isArray(r.strategic_groups) && r.strategic_groups[0]) || "Chưa phân nhóm";
+        else if (r.__shelf) g = "📍 " + r.__shelf;
+        else {
+          const grp = (Array.isArray(r.strategic_groups) && r.strategic_groups[0]) || "Chưa phân nhóm";
+          g = this.mscHasLayout ? "Chưa xếp kệ · " + grp : grp;
+        }
         const head = g !== last ? g : "";
         last = g;
         return { r, head, extra: extraSkus.has(String(r.sku)) };

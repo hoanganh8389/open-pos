@@ -66,6 +66,7 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                 'vtb_transactions' => 'reports',
                                 'stock_max_existing' => 'settings',
                                 'stock_max_new' => 'settings',
+                                'shelf_layout' => 'settings',
                                 // "Chính sách bán hàng" + "Kiểm tra gửi thuế" chuyển sang menu Báo cáo
                                 // (xếp khối bên dưới: chính sách -> Bán hàng, gửi thuế -> Quỹ - Ngân hàng)
                                 'selling_policies' => 'reports',
