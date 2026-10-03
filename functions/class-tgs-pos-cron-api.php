@@ -767,6 +767,14 @@ final class TGS_POS_Cron_Api
                         . ($tot['waiting'] ? ' (' . $tot['waiting'] . ' phiếu vừa thử chưa được, chờ đợt sau)' : '') . '.';
                 }
             }
+            // Vừa hết thời gian nghỉ (lần trước phải DỪNG) mà còn việc: mở lại để khi xong / dừng lần nữa vẫn báo Zalo.
+            if (!$new_run && !empty($run['tripped'])) {
+                $run['tripped'] = false;
+                if ($tot['need'] > 0) {
+                    $run['reported'] = false;
+                    $zalo[] = '▶ DB VAT ngày ' . $d . ' — chạy TIẾP lúc ' . date('H:i', $now) . ' sau khi nghỉ: còn ' . $tot['need'] . ' phiếu.';
+                }
+            }
             $run['last'] = $now;
             $run['pushed'] = (int) $run['pushed'] + $tot['pushed'];
             $run['error'] = (int) $run['error'] + $tot['error'];
@@ -788,6 +796,7 @@ final class TGS_POS_Cron_Api
                         . ($errs ? "\nLỗi: " . implode('; ', array_slice($errs, 0, 3)) : '');
                 }
                 $run['reported'] = true;
+                $run['tripped'] = $tripped;
             }
             update_site_option(self::OPT_VATDB_STATE, [
                 'pause_until' => $tripped ? $now + self::VATDB_PAUSE_SEC : 0,
