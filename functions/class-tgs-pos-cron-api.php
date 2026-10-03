@@ -106,6 +106,18 @@ final class TGS_POS_Cron_Api
         ]);
     }
 
+    /**
+     * Tên + lịch gợi ý của từng việc — chỉ để trang "khoá & địa chỉ" TỰ liệt kê. Việc mới thêm qua
+     * 'tgs_pos_cron_jobs' thì khai thêm ở filter 'tgs_pos_cron_job_info' (không khai vẫn hiện, lấy tên việc làm nhãn).
+     */
+    public static function job_info()
+    {
+        return (array) apply_filters('tgs_pos_cron_job_info', [
+            'tax-unsent' => ['label' => 'Kiểm tra gửi thuế → báo Zalo nhóm của shop', 'schedule' => 'Mỗi 30 phút, 08:00–22:30'],
+            'ping' => ['label' => 'Thử kết nối (canh server chính)', 'schedule' => 'Mỗi 10 phút'],
+        ]);
+    }
+
     public static function handle(WP_REST_Request $req)
     {
         $job = (string) $req['job'];
@@ -379,6 +391,17 @@ final class TGS_POS_Cron_Api
         }
         $key = self::key();
         $base = rest_url(self::NS . '/cron/');
+        // Bảng TỰ liệt kê mọi việc đang đăng ký (trừ 'alert' — nó là địa chỉ báo lỗi, hiện riêng bên dưới)
+        $info = self::job_info();
+        $names = array_diff(array_keys(self::jobs()), ['alert']);
+        usort($names, static function ($a, $b) use ($info) {
+            return (isset($info[$a]) ? 0 : 1) - (isset($info[$b]) ? 0 : 1) ?: strcmp($a, $b);
+        });
+        $rows = '';
+        foreach ($names as $n) {
+            $rows .= '<tr><td>' . esc_html($info[$n]['label'] ?? $n) . '</td><td><code>' . esc_html($base . $n) . '</code></td><td>'
+                . esc_html($info[$n]['schedule'] ?? '—') . '</td></tr>';
+        }
         $reset = wp_nonce_url(admin_url('admin-ajax.php?action=tgs_pos_cron_info&reset=1'), 'tgs_pos_cron_reset');
         header('Content-Type: text/html; charset=utf-8');
         echo '<!doctype html><meta charset="utf-8"><title>TGS Cron — khoá & địa chỉ</title>
@@ -389,9 +412,7 @@ h2{margin-top:26px;font-size:16px}table{border-collapse:collapse;width:100%}td,t
 <p class="muted">Dán vào app cron (dientuchinhhang.com/public/cron → + Thêm việc). Trang này chỉ super admin xem được.</p>
 <h2>Khoá bí mật (ô "Khoá bí mật" của từng việc)</h2><code>' . esc_html($key) . '</code>
 <p><a href="' . esc_url($reset) . '" onclick="return confirm(\'Đổi khoá? Mọi việc trong app cron phải dán lại khoá mới.\')">Đổi khoá mới</a></p>
-<h2>Địa chỉ các việc</h2><table><tr><th>Việc</th><th>Địa chỉ (POST)</th><th>Lịch gợi ý</th></tr>
-<tr><td>Kiểm tra gửi thuế → báo Zalo nhóm của shop</td><td><code>' . esc_html($base . 'tax-unsent') . '</code></td><td>Mỗi 30 phút, 08:00–22:30</td></tr>
-<tr><td>Thử kết nối</td><td><code>' . esc_html($base . 'ping') . '</code></td><td>Bấm "Chạy ngay" để thử</td></tr></table>
+<h2>Địa chỉ các việc</h2><table><tr><th>Việc</th><th>Địa chỉ (POST)</th><th>Lịch gợi ý</th></tr>' . $rows . '</table>
 <h2>Địa chỉ báo lỗi (app cron → Cài đặt → "Địa chỉ báo lỗi")</h2><code>' . esc_html($base . 'alert?key=' . $key) . '</code>
 <p class="muted">Việc nào trong app cron lỗi liên tiếp đủ số lần thì Zalo báo về người phụ trách.</p>';
         exit;
