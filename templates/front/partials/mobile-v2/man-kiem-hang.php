@@ -72,7 +72,7 @@ defined('ABSPATH') || exit;
         <button type="button" x-on:click="mscLoad()">Thử lại</button>
     </div>
 
-    <div class="m-empty" x-show="!mscLoading && !mscError && mscRows.length === 0" x-cloak>
+    <div class="m-empty" x-show="!mscLoading && !mscError && mscRows.length === 0 && !mscSearch.trim()" x-cloak>
         <div class="m-empty__art"><?php echo tgs_mv2_icon('check'); ?></div>
         <div class="m-empty__title" x-text="mscMode === 'special' ? 'Không có mã nào phát sinh ' + mscDayText() : 'Chưa có dữ liệu tồn'"></div>
         <div class="m-empty__desc" x-text="mscMode === 'special' ? 'Không nhập / xuất / bán mã nào — không cần kiểm đặc biệt.' : ''"></div>
@@ -122,7 +122,7 @@ defined('ABSPATH') || exit;
         <button type="button" class="m-btn" x-on:click="mscMore()"
             x-text="'Xem thêm (' + (mscFiltered().length - mscLimit) + ' mã nữa)'"></button>
     </div>
-    <div class="msc-count" x-show="mscRows.length" x-cloak
+    <div class="msc-count" x-show="mscRows.length || mscSearch.trim()" x-cloak
         x-text="'Đang hiện ' + Math.min(mscLimit, mscFiltered().length) + ' / ' + mscFiltered().length + ' mã'"></div>
     <div style="height:12px"></div>
 </div>
