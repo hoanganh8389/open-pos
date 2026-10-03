@@ -29,6 +29,40 @@ final class TGS_POS_Cron_Api
     {
         add_action('rest_api_init', [__CLASS__, 'routes']);
         add_action('wp_ajax_tgs_pos_cron_info', [__CLASS__, 'ajax_info']);
+        // Lớp chặn toàn mạng (mu-plugins/bizgpt-multisite.php) từ chối mọi REST POST của khách bằng lỗi
+        // 'REST POST blocked'. Đường cron có KHOÁ RIÊNG (check_key) nên gỡ ĐÚNG lỗi đó cho ĐÚNG đường này —
+        // cùng cách với tgs_ecom_stock_sync. Mọi REST POST khác vẫn bị chặn như cũ.
+        add_filter('rest_authentication_errors', [__CLASS__, 'pass_rest_guard_auth'], PHP_INT_MAX);
+        add_filter('rest_pre_dispatch', [__CLASS__, 'pass_rest_guard_dispatch'], PHP_INT_MAX, 3);
+    }
+
+    private static function is_post_guard_error($result)
+    {
+        return is_wp_error($result)
+            && 'rest_forbidden' === $result->get_error_code()
+            && false !== stripos($result->get_error_message(), 'REST POST blocked');
+    }
+
+    private static function is_cron_route($route)
+    {
+        return strpos('/' . ltrim((string) $route, '/'), '/' . self::NS . '/cron/') === 0;
+    }
+
+    public static function pass_rest_guard_auth($result)
+    {
+        if (!self::is_post_guard_error($result)) {
+            return $result;
+        }
+        $route = isset($GLOBALS['wp']->query_vars['rest_route']) ? (string) $GLOBALS['wp']->query_vars['rest_route'] : '';
+        return self::is_cron_route($route) ? null : $result;
+    }
+
+    public static function pass_rest_guard_dispatch($result, $server, $request)
+    {
+        if (self::is_post_guard_error($result) && $request instanceof WP_REST_Request && self::is_cron_route($request->get_route())) {
+            return null; // để WordPress đi tiếp tới permission_callback = check_key
+        }
+        return $result;
     }
 
     public static function routes()
