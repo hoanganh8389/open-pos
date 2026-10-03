@@ -1303,9 +1303,100 @@ window.TGSReceiptTemplate = {
     });
   },
 
+  /**
+   * IN NGAY TRONG CỬA SỔ POS bằng một khung ẩn — KHÔNG mở cửa sổ riêng.
+   *
+   * Cửa sổ in riêng (cách cũ) hay nằm khuất sau màn bán hàng / dưới thanh
+   * taskbar khi POS chạy dạng ứng dụng cài đặt: nhân viên không thấy hộp thoại
+   * in, màn hình cứ quay "Đang xử lý". Khung ẩn thì hộp thoại in luôn hiện đè
+   * lên chính màn POS, trình duyệt nào cũng vậy, và không bị chặn popup.
+   *
+   * Không chờ phông chữ từ mạng quá READY_MS: mạng shop yếu vẫn in được ngay
+   * (chữ dùng phông dự phòng của máy).
+   */
+  printHtmlInFrame: function (content, options = {}) {
+    const READY_MS = 1500;
+    const doneMs = Number(options.printCompletionTimeoutMs || 60000);
+
+    // Dọn khung của lần in trước (lần trước có thể kết thúc vì hết giờ chờ).
+    document.querySelectorAll("iframe.tgs-print-frame").forEach((old) => {
+      old.remove();
+    });
+
+    return new Promise((resolve) => {
+      const frame = document.createElement("iframe");
+      frame.className = "tgs-print-frame";
+      frame.setAttribute("aria-hidden", "true");
+      frame.setAttribute("tabindex", "-1");
+      // Không dùng display:none — Firefox không in được khung bị ẩn kiểu đó.
+      frame.style.cssText =
+        "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+      // Máy đang phóng cỡ chữ POS (zoom trên <html>): khử lại để bill in đúng cỡ.
+      try {
+        const pageZoom = parseFloat(
+          window.getComputedStyle(document.documentElement).zoom,
+        );
+        if (pageZoom && pageZoom !== 1) {
+          frame.style.zoom = String(1 / pageZoom);
+        }
+      } catch (e) {
+        /* không có zoom thì thôi */
+      }
+      document.body.appendChild(frame);
+
+      const win = frame.contentWindow;
+      if (!win) {
+        frame.remove();
+        resolve(false);
+        return;
+      }
+
+      this.renderPrintWindow(win, content, options);
+
+      const ready = Promise.race([
+        this.waitForPrintWindowReady(win),
+        new Promise((r) => setTimeout(r, READY_MS)),
+      ]);
+
+      ready.then(() => {
+        let finished = false;
+        let timeoutId = null;
+        const finish = (removeFrame) => {
+          if (finished) return;
+          finished = true;
+          if (timeoutId) clearTimeout(timeoutId);
+          // Hết giờ chờ mà hộp thoại in còn mở thì GIỮ khung (gỡ là huỷ lệnh in);
+          // lần in sau sẽ dọn.
+          if (removeFrame) setTimeout(() => frame.remove(), 800);
+          resolve(true);
+        };
+
+        timeoutId = setTimeout(() => finish(false), doneMs);
+        // Đăng ký trước print(): in thẳng (kiosk) có thể bắn afterprint ngay.
+        win.addEventListener("afterprint", () => finish(true), { once: true });
+
+        try {
+          win.focus();
+          win.print();
+        } catch (error) {
+          console.error("[POS] Không gọi được lệnh in:", error);
+          if (timeoutId) clearTimeout(timeoutId);
+          finished = true;
+          frame.remove();
+          resolve(false);
+        }
+      });
+    });
+  },
+
   printHtmlContent: async function (content, options = {}) {
-    const printWindow =
-      options.printWindow || this.openPrintWindow(options.title);
+    // Mặc định in trong khung ẩn. Chỉ còn dùng cửa sổ riêng khi nơi gọi tự
+    // đưa sẵn cửa sổ (mã cũ).
+    if (!options.printWindow) {
+      return this.printHtmlInFrame(content, options);
+    }
+
+    const printWindow = options.printWindow;
     if (!printWindow) {
       return false;
     }

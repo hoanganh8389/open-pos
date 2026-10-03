@@ -8778,11 +8778,6 @@ if (
                         class="flex-1 min-w-0 py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl text-sm font-medium">
                         In hóa đơn
                     </button>
-                    <!-- Đơn đã lưu xong; cho phép đóng bill và in lại sau từ màn Đơn hàng. -->
-                    <button type="button" x-on:click="closeReceiptModalAndMaybeCloseTab()"
-                        class="w-32 flex-none py-3 border border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400">
-                        Để in sau
-                    </button>
                     <button type="button" x-on:click="openOrderNoteEditor()"
                         class="w-32 flex-none py-3 border border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400 flex items-center justify-center gap-2">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"

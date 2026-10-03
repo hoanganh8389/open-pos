@@ -1062,6 +1062,12 @@ window.posPaymentMethods = {
       // bill vào nhóm Zalo ngay khi bill hiện ra.
       if (this.showReceiptModal && saleLedgerId && !hasViettelIntegration) {
         this._notifySaleBillZalo(saleLedgerId, 'no_review');
+        // Ra đơn là in: shop không có bước gửi thuế thì in bill ngay tại đây
+        // (shop có gửi thuế in sau bước gửi thuế). Điện thoại không tự in.
+        const onPhone = typeof this.isMobileV2Checkout === 'function' && this.isMobileV2Checkout();
+        if (!onPhone) {
+          this.printAllBillsAfterTax();
+        }
       }
 
       if (
@@ -2429,6 +2435,16 @@ window.posPaymentMethods = {
       }
       return result.data;
     };
+    // Lúc lưu đơn, máy chủ đã báo đơn này có tách bill Z hay không. Không tách
+    // (đa số đơn) thì in luôn bill đang hiện — khỏi gọi máy chủ thêm lần nào.
+    const info = this.lastOrderInfo || {};
+    if (
+      Object.prototype.hasOwnProperty.call(info, 'has_promo_split')
+      && Number(info.has_promo_split || 0) === 0
+      && !info.promo_split
+    ) {
+      return { html: fallbackHtml, promoLedgerId: 0 };
+    }
     const main = await readOrder(mainId);
     const promoLedgerId = Number(main.promo_split?.order_id || main.promo_split?.sale_ledger_id || 0);
     if (!promoLedgerId || promoLedgerId === mainId) return { html: fallbackHtml, promoLedgerId: 0 };
@@ -2478,10 +2494,6 @@ window.posPaymentMethods = {
       title: order.code || 'Phiếu khuyến mãi',
       waitForPrintCompletion: true,
     });
-
-    if (typeof this.markPrintedByOrderId === 'function') {
-      this.markPrintedByOrderId(promoLedgerId);
-    }
   },
 
   /** Cấu hình cửa hàng dùng chung cho mẫu bill */
