@@ -285,9 +285,26 @@ class TGS_POS_Order_Handler
      *
      * Lối thoát khẩn cấp: filter 'tgs_pos_enforce_stock_on_create' trả false.
      */
+    /**
+     * TỔNG TIỀN TỐI THIỂU của PHIẾU BÁN (không tính bill Z — bill Z là phiếu con 0đ tạo riêng).
+     * Đơn 0đ / vài trăm đồng lên thuế rất rắc rối → không cho ra đơn dưới mức này. 0 = tắt.
+     */
+    public static function min_sale_total()
+    {
+        return max(0, (int) apply_filters('tgs_pos_min_sale_total', 1000));
+    }
+
     public static function create_order($args)
     {
         global $wpdb;
+        $min_total = self::min_sale_total();
+        if ($min_total > 0 && round((float) ($args['total'] ?? 0)) < $min_total) {
+            return new WP_Error(
+                'sale_total_too_low',
+                'Không ra được đơn: tổng thanh toán phải từ ' . number_format($min_total, 0, ',', '.') . 'đ trở lên. '
+                . 'Đơn chỉ có hàng tặng / hàng 0đ thì thêm ít nhất một món có tiền (vd kẹo cao su) rồi thanh toán lại.'
+            );
+        }
         if (!apply_filters('tgs_pos_enforce_stock_on_create', true, $args)) {
             return self::create_order_unlocked($args);
         }

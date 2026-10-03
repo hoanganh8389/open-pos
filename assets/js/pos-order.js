@@ -99,6 +99,9 @@ window.posOrderMethods = {
       if (!ready) return;
     }
 
+    // Không ra đơn 0đ / dưới mức tối thiểu (đơn chỉ có hàng tặng) — gửi thuế đơn 0đ rất rắc rối.
+    if (!this.ensureMinSaleTotal()) return;
+
     // Chống ra TRÙNG đơn (phần mềm thoát giữa chừng rồi lên lại): tổng tiền = đơn vừa ra → hỏi lại.
     if (!(await this.confirmNotDuplicateSale())) return;
 
@@ -179,6 +182,40 @@ window.posOrderMethods = {
    * một phép cộng ngẫu nhiên mới ra đơn tiếp. Lỗi mạng / server không trả lời → cho đi tiếp
    * (không được chặn bán vì một bước kiểm tra phụ). Trả Promise<boolean>.
    */
+  /**
+   * TỔNG THANH TOÁN TỐI THIỂU của phiếu bán (bill Z không tính — nó là phiếu con 0đ).
+   * Dưới mức → hiện cảnh báo và KHÔNG cho đi tiếp. Máy chủ chặn lại lần nữa ở create_order
+   * (TGS_POS_Order_Handler::min_sale_total, filter tgs_pos_min_sale_total).
+   */
+  ensureMinSaleTotal() {
+    const cfg = window.posTailwindConfig || {};
+    const min = Number(cfg.minSaleTotal != null ? cfg.minSaleTotal : 1000);
+    if (!(min > 0)) return true;
+    const total = Math.round(Number(typeof this.getTotalWithTax === "function" ? this.getTotalWithTax() : 0));
+    if (total >= min) return true;
+
+    const money = (v) => Number(v || 0).toLocaleString("vi-VN") + "đ";
+    const ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;";
+    ov.innerHTML =
+      '<div style="background:#fff;border-radius:14px;width:min(460px,100%);box-shadow:0 24px 60px rgba(0,0,0,.35);overflow:hidden;">'
+      + '<div style="padding:16px 20px;background:#fef2f2;border-bottom:1px solid #fecaca;">'
+      + '<div style="font-size:17px;font-weight:800;color:#b91c1c;">⛔ Không ra được đơn ' + money(total) + '</div></div>'
+      + '<div style="padding:16px 20px;font-size:14px;line-height:1.6;color:#334155;">'
+      + 'Tổng thanh toán của đơn phải từ <b>' + money(min) + '</b> trở lên.<br>'
+      + 'Đơn chỉ có hàng tặng / hàng 0đ thì không bán được. Vui lòng thêm <b>ít nhất một món có tiền</b> (ví dụ kẹo cao su) rồi bấm thanh toán lại.</div>'
+      + '<div style="padding:12px 20px 18px;text-align:right;">'
+      + '<button type="button" style="padding:10px 22px;border-radius:10px;border:0;background:#2563eb;color:#fff;font-weight:700;font-size:14px;cursor:pointer;">Đã hiểu</button></div></div>';
+    const close = () => { ov.remove(); document.removeEventListener("keydown", onKey, true); };
+    const onKey = (e) => { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); close(); } };
+    ov.querySelector("button").addEventListener("click", close);
+    ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
+    document.addEventListener("keydown", onKey, true);
+    document.body.appendChild(ov);
+    setTimeout(() => { const b = ov.querySelector("button"); if (b) b.focus(); }, 30);
+    return false;
+  },
+
   async confirmNotDuplicateSale() {
     const amount = Math.round(Number(typeof this.getTotalWithTax === "function" ? this.getTotalWithTax() : 0));
     if (!(amount > 0)) return true;
@@ -289,6 +326,7 @@ window.posOrderMethods = {
       const ready = await this.ensureCartReady({ actionLabel: "ghi nợ (thu sau)", force: true });
       if (!ready) return;
     }
+    if (!this.ensureMinSaleTotal()) return;
     if (!(await this.confirmNotDuplicateSale())) return;
     if (typeof this.canSubmit === "function" && !this.canSubmit()) return;
     if (!window.confirm(
