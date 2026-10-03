@@ -212,6 +212,7 @@ Mã: `tgs_pos/functions/class-tgs-pos-cron-api.php` (kiểm khoá + các việc)
 | `tax-unsent` | `/wp-json/tgs-pos/v1/cron/tax-unsent` | Quét shop đang áp dụng thuế, báo Zalo shop còn chứng từ chưa có số hoá đơn. **Chỉ đọc**, không gửi gì cho Viettel |
 | `vat-htsoft` | `/wp-json/tgs-pos/v1/cron/vat-htsoft` | Phiếu bán / phiếu hoàn **đã có số hoá đơn điện tử mà chưa đẩy VAT lên HTsoft** thì tự đẩy (gọi `push_invoice_vat` / `push_return_vat` như nút "Đẩy VAT hàng loạt lên HTsoft" của tgs-bc-tk). **Có ghi lên HTsoft.** Không đẩy lại phiếu đã xong |
 | `vat-db` | `/wp-json/tgs-pos/v1/cron/vat-db` | Phiếu **đã đẩy VAT HTsoft mà chưa vào DB VAT** thì clone sang DB VAT kê khai. **Có ghi sang DB VAT.** Chạy ban đêm theo lô |
+| `price-sync` | `/wp-json/tgs-pos/v1/cron/price-sync` | Đồng bộ **giá + đơn vị tính + tỉ lệ quy đổi + ĐVT bán chính + gán website ↔ bảng giá** từ HTsoft (đúng các bước của trang "Quản lý đơn vị tính và giá theo ĐVT"), làm mới cache giá, ghi **nhật ký thay đổi**. Chỉ ĐỌC HTsoft. Đăng ký ở plugin `tgs_htsoft_stock_converter` |
 | `alert` | `/wp-json/tgs-pos/v1/cron/alert?key=<khoá>` | Nhận báo lỗi từ app cron → Zalo người phụ trách (dán vào app cron → Cài đặt → Địa chỉ báo lỗi) |
 
 **Lịch đang đặt trong app cron (03/10/2026):**
@@ -266,6 +267,19 @@ Quy trình cả ngày: shop gửi thuế xong trước 21:30 → `tax-unsent` nh
 - Thử không đẩy: `dry=1`. Bỏ qua trạng thái nghỉ: `force=1`.
 
 Còn để sau: tự tra số Viettel cho đơn treo; subdomain `cron.dientuchinhhang.com` không dùng (có thể xoá).
+
+### Luật của `price-sync`
+
+- Mã: `tgs_htsoft_stock_converter` — `TGS_HTsoft_Price_Sync::run_all()` (bộ chạy trên máy chủ) + `TGS_HTsoft_Price_Sync_Log` (nhật ký).
+- Các bước: bảng giá → ĐVT (Bảng gốc, kèm ĐVT bán chính) + dọn → giá từng bảng giá liên quan + dọn → gán website ↔ bảng giá →
+  dọn bảng giá HTsoft đã bỏ. Xong thì ghi mốc "đồng bộ lần cuối" và báo `tgs_cache_table_changed` cho 4 bảng giá/ĐVT.
+- Đo 03/10: 35.153 dòng mất ~33–40 giây, xong trong MỘT lần gọi. Chưa xong trong `budget` giây (mặc định 150, tối đa 240) thì trả
+  `again: true` → app cron gọi lại ngay phút sau (tối đa 30 lần liền). Trang cấu hình đang tự đồng bộ thì cron nhường.
+- **Nhật ký thay đổi** (JSONL theo tháng `uploads/tgs-htsoft-logs/price-sync-YYYY-MM.jsonl`, giữ 6 tháng): so dòng đang có với dữ liệu
+  HTsoft TRƯỚC khi ghi đè → ghi đổi giá / đổi tỉ lệ / đổi ĐVT bán chính / dòng mới / HTsoft đã bỏ / bảng giá / website đổi bảng giá +
+  một dòng tổng kết mỗi lần chạy. Bấm đồng bộ tay ở trang cấu hình cũng ghi (nguồn = tên người bấm).
+- Xem: **Quản trị → Công cụ đối chiếu → Nhật ký đồng bộ giá HTsoft** (chỉ super admin).
+- Lịch: mỗi 90 phút, chờ tối đa 280 giây (POS tự tải lại 2 tiếng/lần nên luôn nhận giá mới).
 
 ### Khi tăng số shop (10 → 70)
 
