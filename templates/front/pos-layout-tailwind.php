@@ -463,10 +463,8 @@ if (
     <?php // Nút "Chốt ca cuối ngày" — xuất Excel tồn kho có màu (không phụ thuộc Alpine) ?>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-shift-close.js'); ?>?ver=<?php echo esc_attr($pos_js_ver . '.' . @filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-shift-close.js')); ?>"></script>
     <?php tgs_pos_render_theme_accent_bootstrap(); ?>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
-        rel="stylesheet">
+    <?php // Phông Manrope đặt tại máy chủ mình — không tải từ Google (xem assets/css/pos-font-manrope.css) ?>
+    <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-font-manrope.css'); ?>?v=20">
     <style>
     .bg-cyan-500,
     .bg-cyan-600 {

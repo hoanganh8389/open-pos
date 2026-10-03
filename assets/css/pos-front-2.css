@@ -9,7 +9,7 @@
 ---------------------------------------------------------------*/
 
 /*---------------------- # POS FRONT GENERAL CSS ------------------------*/
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('pos-font-manrope.css?v=20');
 #tmdwppos,
 #tmdwppos h4 {
     font-size: 12px;

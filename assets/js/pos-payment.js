@@ -276,7 +276,7 @@ window.posPaymentMethods = {
       <head>
         <meta charset="utf-8">
         <title>${title}</title>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+        ${window.TGSReceiptTemplate?.getFontLinkTag?.() || ''}
         <style>
           /* Phiếu QR in trên máy in nhiệt 80mm. Cùng nguyên tắc với bill:
              đầu in chỉ đốt đen hoặc để trắng, nên chữ phải #000 và nét dày,
@@ -1047,6 +1047,8 @@ window.posPaymentMethods = {
 
     this.isPrintPending = true;
     this.showReceiptModal = true;
+    // Đơn có bill Z: đọc sẵn 2 phiếu ngay bây giờ để lúc in không phải chờ.
+    this.prefetchReceiptPrintBatch();
 
     this.$nextTick(async () => {
       // MÀN 1 — chỉ có ở đơn hoàn kết hợp đổi trả; đơn bán thường bỏ qua.
@@ -2421,20 +2423,7 @@ window.posPaymentMethods = {
   async prepareReceiptPrintBatch(fallbackHtml) {
     const mainId = Number(this.lastOrderInfo?.order_id || this.lastOrderInfo?.sale_ledger_id || 0);
     if (!mainId) throw new Error('Không tìm thấy phiếu bán đã lưu để in.');
-    const readOrder = async (id) => {
-      const fd = new FormData();
-      fd.append('action', 'tgs_pos_get_order_detail');
-      fd.append('order_id', String(id));
-      fd.append('nonce', window.posTailwindConfig?.nonce || '');
-      const response = await fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
-        method: 'POST', body: fd,
-      });
-      const result = await response.json();
-      if (!response.ok || !result?.success || !result.data) {
-        throw new Error(result?.data?.message || 'Không tải đủ hóa đơn. Vui lòng thử in lại.');
-      }
-      return result.data;
-    };
+    const readOrder = (id) => this._readOrderForPrint(id);
     // Lúc lưu đơn, máy chủ đã báo đơn này có tách bill Z hay không. Không tách
     // (đa số đơn) thì in luôn bill đang hiện — khỏi gọi máy chủ thêm lần nào.
     const info = this.lastOrderInfo || {};
@@ -2445,10 +2434,45 @@ window.posPaymentMethods = {
     ) {
       return { html: fallbackHtml, promoLedgerId: 0 };
     }
-    const main = await readOrder(mainId);
+    // Đơn trả QR không mang cờ trên. Nhưng màn kiểm tra gửi thuế vừa đọc đơn
+    // này từ máy chủ và đã biết nó có bill Z hay không — dùng luôn, khỏi đọc lại.
+    const rv = this.viettelItemReview || {};
+    if (
+      Number(rv.saleLedgerId || 0) === mainId
+      && Array.isArray(rv.allItems) && rv.allItems.length > 0
+      && !rv.promoSplit && !rv.isPromoSplitSale
+    ) {
+      return { html: fallbackHtml, promoLedgerId: 0 };
+    }
+    // ĐƠN CÓ BILL Z: phải đọc cả phiếu chính lẫn phiếu Z từ máy chủ (bill đang
+    // hiện trên màn hình còn lẫn hàng mã Z, không dùng để in được).
+    // Hai phiếu đã được ĐỌC SẴN từ lúc bill hiện ra (prefetchReceiptPrintBatch)
+    // nên tới đây thường có ngay; chưa có thì đọc 2 phiếu SONG SONG.
+    let main = null;
+    let promo = null;
+    let promoReadId = 0; // mã phiếu đã dùng để đọc "promo"
+    const pre = this._printBatchPrefetch;
+    if (pre && pre.mainId === mainId) {
+      try {
+        [main, promo] = await pre.promise;
+        promoReadId = pre.promoId;
+      } catch (e) { main = null; promo = null; }
+    }
+    if (!main) {
+      const knownPromoId = this._knownPromoLedgerId(mainId);
+      if (knownPromoId) {
+        [main, promo] = await Promise.all([readOrder(mainId), readOrder(knownPromoId)]);
+        promoReadId = knownPromoId;
+      } else {
+        main = await readOrder(mainId);
+      }
+    }
     const promoLedgerId = Number(main.promo_split?.order_id || main.promo_split?.sale_ledger_id || 0);
     if (!promoLedgerId || promoLedgerId === mainId) return { html: fallbackHtml, promoLedgerId: 0 };
-    const promo = await readOrder(promoLedgerId);
+    // Phiếu Z đọc sẵn phải ĐÚNG là phiếu Z mà phiếu chính trỏ tới; lệch thì đọc lại.
+    if (!promo || promoReadId !== promoLedgerId) {
+      promo = await readOrder(promoLedgerId);
+    }
     const helper = window.TGSReceiptTemplate;
     if (!helper?.generate || !helper?.getPrintStyles) throw new Error('Thiếu mẫu in hóa đơn. Vui lòng tải lại POS.');
     const store = this.getReceiptStoreConfig();
@@ -2462,6 +2486,52 @@ window.posPaymentMethods = {
         + '.receipt-batch-page + .receipt-batch-page { break-before: page; page-break-before: always; }</style>'
         + bills.join(''),
     };
+  },
+
+  /** Đọc chi tiết một phiếu bán đã lưu để dựng bill in. */
+  async _readOrderForPrint(id) {
+    const fd = new FormData();
+    fd.append('action', 'tgs_pos_get_order_detail');
+    fd.append('order_id', String(id));
+    fd.append('nonce', window.posTailwindConfig?.nonce || '');
+    const response = await fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
+      method: 'POST', body: fd,
+    });
+    const result = await response.json();
+    if (!response.ok || !result?.success || !result.data) {
+      throw new Error(result?.data?.message || 'Không tải đủ hóa đơn. Vui lòng thử in lại.');
+    }
+    return result.data;
+  },
+
+  /** Mã phiếu Z của đơn vừa bán nếu ĐÃ BIẾT (từ lúc lưu đơn / màn gửi thuế); 0 nếu chưa biết. */
+  _knownPromoLedgerId(mainId) {
+    const pick = (p) => Number(p?.order_id || p?.sale_ledger_id || 0);
+    const fromSave = pick(this.lastOrderInfo?.promo_split);
+    if (fromSave && fromSave !== mainId) return fromSave;
+    const rv = this.viettelItemReview || {};
+    if (Number(rv.saleLedgerId || 0) === mainId) {
+      const fromReview = pick(rv.promoSplit);
+      if (fromReview && fromReview !== mainId) return fromReview;
+    }
+    return 0;
+  },
+
+  /**
+   * ĐỌC SẴN 2 phiếu của đơn có bill Z ngay khi bill hiện ra, để lúc bấm in
+   * không phải chờ máy chủ. Đơn không có bill Z thì không làm gì.
+   * Gọi lại sau khi sửa ghi chú đơn để bill in ra đúng ghi chú mới.
+   */
+  prefetchReceiptPrintBatch() {
+    const mainId = Number(this.lastOrderInfo?.order_id || this.lastOrderInfo?.sale_ledger_id || 0);
+    const promoId = mainId ? this._knownPromoLedgerId(mainId) : 0;
+    if (!mainId || !promoId) {
+      this._printBatchPrefetch = null;
+      return;
+    }
+    const promise = Promise.all([this._readOrderForPrint(mainId), this._readOrderForPrint(promoId)]);
+    promise.catch(() => { /* lúc in sẽ đọc lại */ });
+    this._printBatchPrefetch = { mainId, promoId, promise };
   },
 
   /**

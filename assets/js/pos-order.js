@@ -1430,10 +1430,18 @@ window.posOrderMethods = {
       }
 
       // Đơn có bill Z thì in kèm bill Z ngay sau bill chính (cùng một lệnh in).
+      const tPrint0 = performance.now();
       const batch = await this.prepareReceiptPrintBatch(receiptContent.outerHTML);
+      const tPrint1 = performance.now();
 
       const didPrint = await printHelper.printHtmlInFrame(batch.html, {
         title: this.receiptNo || receiptTitle,
+        // Đo thời gian để biết chậm ở đâu (xem F12 → Console).
+        onBeforePrint: (readyMs) => console.info(
+          '[POS] In bill — chuẩn bị ' + Math.round(tPrint1 - tPrint0) + 'ms'
+          + (batch.promoLedgerId ? ' (có bill Z)' : '')
+          + ', dựng khung in ' + readyMs + 'ms. Từ đây là thời gian trình duyệt mở hộp thoại in.',
+        ),
       });
       if (!didPrint) {
         this.showToast("error", "Không gọi được lệnh in. Bấm In hóa đơn để thử lại.");
@@ -1620,6 +1628,10 @@ window.posOrderMethods = {
         // Chỉ cập nhật đơn vừa lên. Không ghi vào this.orderNote, nếu không
         // ghi chú sẽ dính sang hóa đơn kế tiếp.
         this.lastOrderInfo.order_note = savedNote;
+      }
+      // Đơn có bill Z đã được đọc sẵn để in — đọc lại cho đúng ghi chú mới.
+      if (typeof this.prefetchReceiptPrintBatch === "function") {
+        this.prefetchReceiptPrintBatch();
       }
       this.showOrderNoteEditor = false;
       this.showToast(
