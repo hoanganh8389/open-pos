@@ -30,6 +30,8 @@ defined('ABSPATH') || exit;
 final class TGS_POS_Cron_Api
 {
     const OPT_KEY = 'tgs_pos_cron_key';
+    /** Mật khẩu mở trang xem khoá (admin-ajax tgs_pos_cron_info) — hỏi lại mỗi lần vào. */
+    const INFO_PASSWORD = 'Tgs@1234';
     const NS = 'tgs-pos/v1';
 
     public static function init()
@@ -868,8 +870,24 @@ final class TGS_POS_Cron_Api
         if (!is_super_admin()) {
             wp_die('Chỉ super admin.', '', ['response' => 403]);
         }
-        if (self::key() === '' || !empty($_GET['reset'])) {
-            if (!empty($_GET['reset'])) {
+        // Trang lộ khoá bí mật → LẦN NÀO vào cũng hỏi mật khẩu (không nhớ phiên; tải lại trang là hỏi lại).
+        nocache_headers();
+        $pw = isset($_POST['pw']) ? (string) wp_unslash($_POST['pw']) : '';
+        if (!hash_equals(self::INFO_PASSWORD, $pw)) {
+            header('Content-Type: text/html; charset=utf-8');
+            echo '<!doctype html><meta charset="utf-8"><title>TGS Cron</title>
+<style>body{font:14px/1.6 system-ui,sans-serif;max-width:360px;margin:80px auto;padding:0 16px;color:#0f172a}
+input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;margin:8px 0}
+button{padding:9px 16px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer}.err{color:#b91c1c}</style>
+<h2>TGS Cron — khoá &amp; địa chỉ</h2>
+<form method="post" autocomplete="off"><label>Nhập mật khẩu để xem</label>
+<input type="password" name="pw" autofocus autocomplete="new-password">'
+                . ($pw !== '' ? '<div class="err">Mật khẩu chưa đúng.</div>' : '')
+                . '<button type="submit">Vào xem</button></form>';
+            exit;
+        }
+        if (self::key() === '' || !empty($_POST['reset'])) {
+            if (!empty($_POST['reset'])) {
                 check_admin_referer('tgs_pos_cron_reset');
             }
             update_site_option(self::OPT_KEY, wp_generate_password(40, false, false));
@@ -887,16 +905,19 @@ final class TGS_POS_Cron_Api
             $rows .= '<tr><td>' . esc_html($info[$n]['label'] ?? $n) . '</td><td><code>' . esc_html($base . $n) . '</code></td><td>'
                 . esc_html($info[$n]['schedule'] ?? '—') . '</td></tr>';
         }
-        $reset = wp_nonce_url(admin_url('admin-ajax.php?action=tgs_pos_cron_info&reset=1'), 'tgs_pos_cron_reset');
+        $reset = '<form method="post" style="margin:10px 0" onsubmit="return confirm(\'Đổi khoá? Mọi việc trong app cron phải dán lại khoá mới.\')">'
+            . '<input type="hidden" name="pw" value="' . esc_attr($pw) . '"><input type="hidden" name="reset" value="1">'
+            . wp_nonce_field('tgs_pos_cron_reset', '_wpnonce', false, false)
+            . '<button type="submit" style="background:none;border:0;padding:0;color:#2563eb;text-decoration:underline;cursor:pointer;font:inherit">Đổi khoá mới</button></form>';
         header('Content-Type: text/html; charset=utf-8');
         echo '<!doctype html><meta charset="utf-8"><title>TGS Cron — khoá & địa chỉ</title>
 <style>body{font:14px/1.6 system-ui,sans-serif;max-width:860px;margin:30px auto;padding:0 16px;color:#0f172a}
 code,pre{background:#0f172a;color:#e2e8f0;padding:8px 12px;border-radius:8px;display:block;word-break:break-all;user-select:all;white-space:pre-wrap}
 h2{margin-top:26px;font-size:16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #e2e8f0;padding:8px;text-align:left;vertical-align:top}.muted{color:#64748b}</style>
 <h1>TGS Cron — khoá &amp; địa chỉ</h1>
-<p class="muted">Dán vào app cron (dientuchinhhang.com/public/cron → + Thêm việc). Trang này chỉ super admin xem được.</p>
+<p class="muted">Dán vào app cron (dientuchinhhang.com/public/cron → + Thêm việc). Trang này chỉ super admin xem được, mỗi lần vào đều hỏi mật khẩu.</p>
 <h2>Khoá bí mật (ô "Khoá bí mật" của từng việc)</h2><code>' . esc_html($key) . '</code>
-<p><a href="' . esc_url($reset) . '" onclick="return confirm(\'Đổi khoá? Mọi việc trong app cron phải dán lại khoá mới.\')">Đổi khoá mới</a></p>
+' . $reset . '
 <h2>Địa chỉ các việc</h2><table><tr><th>Việc</th><th>Địa chỉ (POST)</th><th>Lịch gợi ý</th></tr>' . $rows . '</table>
 <h2>Địa chỉ báo lỗi (app cron → Cài đặt → "Địa chỉ báo lỗi")</h2><code>' . esc_html($base . 'alert?key=' . $key) . '</code>
 <p class="muted">Việc nào trong app cron lỗi liên tiếp đủ số lần thì Zalo báo về người phụ trách.</p>';
