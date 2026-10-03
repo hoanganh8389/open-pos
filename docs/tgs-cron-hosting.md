@@ -140,6 +140,14 @@ Mã: `tgs_pos/functions/class-tgs-pos-cron-api.php` (kiểm khoá + các việc)
 
 Còn để sau: tự tra số Viettel cho đơn treo; subdomain `cron.dientuchinhhang.com` không dùng (có thể xoá).
 
+### Khi tăng số shop (10 → 70)
+
+Số đo 03/10/2026 với 10 shop (~350 phiếu/ngày): kiểm tra thuế ~1 giây/lần; đẩy DB VAT ~2,5 giây/phiếu.
+Ước cho 70 shop (~2.450 phiếu/ngày): kiểm tra thuế ~7 giây; DB VAT ~2 giờ 15 phút — vẫn trong khung 23:30–05:30.
+Việc cần làm khi lên 70 shop: gõ `budget=55` vào "Dữ liệu gửi kèm" của việc DB VAT (mỗi lần gọi làm 55 giây).
+Nhật ký DB VAT (tgs-bc-tk `class-bctk-vatdb-log.php`) đã chia file theo tháng + chỉ đọc khoá cần hỏi + tự xoá sau 6 tháng,
+nên không phình theo số shop.
+
 ## 8. Cập nhật / cài lại app
 
 1. Sửa mã ở `C:\xampp\htdocs\tgs-cron\`, thử tại `http://localhost/tgs-cron/public_html/cron/`.

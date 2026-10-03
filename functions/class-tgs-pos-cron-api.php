@@ -682,7 +682,36 @@ final class TGS_POS_Cron_Api
                 'message' => 'Đang tạm nghỉ tới ' . date('H:i', $pause_until) . ' vì DB VAT vừa từ chối — đợi khung giờ sau.'];
         }
 
-        $log = TGS_BCTK_VatDb_Log::all();
+        // Lượt 1 (nhẹ, chỉ đọc BTsoft): gom phiếu ứng viên của mọi shop -> hỏi nhật ký DB VAT ĐÚNG các khoá đó
+        // (70 shop ~2.500 phiếu/ngày: không nạp cả nhật ký vào bộ nhớ mỗi phút).
+        $vat_shops = self::vat_shops();
+        $plan = [];
+        $keys = [];
+        foreach ($vat_shops as $s) {
+            $bid = (int) $s['blog_id'];
+            $switched = false;
+            if (get_current_blog_id() !== $bid) {
+                switch_to_blog($bid);
+                $switched = true;
+            }
+            try {
+                $plan[$bid] = self::vat_db_candidates($date);
+            } catch (\Throwable $e) {
+                $plan[$bid] = [];
+            }
+            if ($switched) {
+                restore_current_blog();
+            }
+            foreach ($plan[$bid] as $c) {
+                $keys[] = TGS_BCTK_VatDb_Log::key($bid, $c['kind'], $c['id']);
+            }
+        }
+        if (method_exists('TGS_BCTK_VatDb_Log', 'lookup')) {
+            $t = strtotime($date);
+            $log = TGS_BCTK_VatDb_Log::lookup($keys, [date('Y-m', strtotime('-1 month', $t)), date('Y-m', $t), date('Y-m', strtotime('+1 month', $t))]);
+        } else {
+            $log = TGS_BCTK_VatDb_Log::all(); // tgs-bc-tk bản cũ
+        }
         $deadline = microtime(true) + $budget;
         $tot = ['need' => 0, 'pushed' => 0, 'error' => 0, 'skipped' => 0, 'left' => 0, 'waiting' => 0];
         $shops = [];
@@ -690,16 +719,19 @@ final class TGS_POS_Cron_Api
         $streak = 0;
         $tripped = false;
 
-        foreach (self::vat_shops() as $s) {
+        foreach ($vat_shops as $s) {
             $bid = (int) $s['blog_id'];
             $row = ['code' => $s['code'], 'name' => $s['name'], 'need' => 0, 'pushed' => 0, 'error' => 0, 'skipped' => 0, 'left' => 0];
+            if (empty($plan[$bid])) {
+                continue;
+            }
             $switched = false;
             if (get_current_blog_id() !== $bid) {
                 switch_to_blog($bid);
                 $switched = true;
             }
             try {
-                foreach (self::vat_db_candidates($date) as $c) {
+                foreach ($plan[$bid] as $c) {
                     $key = TGS_BCTK_VatDb_Log::key($bid, $c['kind'], $c['id']);
                     if (!empty($log[$key]['ok'])) {
                         continue; // đã vào DB VAT
