@@ -97,6 +97,7 @@ Mã: `tgs_pos/functions/class-tgs-pos-cron-api.php` (kiểm khoá + các việc)
 |---|---|---|
 | `ping` | `/wp-json/tgs-pos/v1/cron/ping` | Thử kết nối + khoá |
 | `tax-unsent` | `/wp-json/tgs-pos/v1/cron/tax-unsent` | Quét shop đang áp dụng thuế, báo Zalo shop còn chứng từ chưa có số hoá đơn. **Chỉ đọc**, không gửi gì cho Viettel |
+| `vat-htsoft` | `/wp-json/tgs-pos/v1/cron/vat-htsoft` | Phiếu bán / phiếu hoàn **đã có số hoá đơn điện tử mà chưa đẩy VAT lên HTsoft** thì tự đẩy (gọi `push_invoice_vat` / `push_return_vat` như nút "Đẩy VAT hàng loạt lên HTsoft" của tgs-bc-tk). **Có ghi lên HTsoft.** Không đẩy lại phiếu đã xong |
 | `alert` | `/wp-json/tgs-pos/v1/cron/alert?key=<khoá>` | Nhận báo lỗi từ app cron → Zalo người phụ trách (dán vào app cron → Cài đặt → Địa chỉ báo lỗi) |
 
 ### Luật của `tax-unsent`
@@ -111,7 +112,16 @@ Mã: `tgs_pos/functions/class-tgs-pos-cron-api.php` (kiểm khoá + các việc)
   dài quá giới hạn thì tách 2–3 tin. Shop đã gửi hết thì không báo.
 - Thử mà không gửi Zalo: thêm `notify=0` vào "Dữ liệu gửi kèm" của việc.
 
-Còn để sau: tự tra số Viettel cho đơn treo, đẩy VAT lên HTsoft / DB VAT; subdomain `cron.dientuchinhhang.com` không dùng (có thể xoá).
+### Luật của `vat-htsoft`
+
+- Cùng danh sách shop áp dụng thuế; shop **tắt công tắc đẩy VAT** thì bỏ qua (ghi chú "shop tắt đẩy VAT").
+- Chọn phiếu: trong ngày (tham số `days=1..7`), hoá đơn `done` + có số, mã phiếu **không còn là BT** (đã lên HTsoft),
+  bỏ bill Z, và `advance_meta.htsoft_vat.state` ≠ `done`. Phiếu đang `error` được thử lại.
+- Mỗi lần gọi tối đa 60 phiếu / 40 giây (`limit`), còn lại để lần sau. Khoá sổ → bỏ qua.
+- Có phiếu đẩy lỗi → lần chạy tính là LỖI (hiện đỏ, tính vào báo lỗi liên tiếp).
+- Thử không đẩy: `dry=1` ở "Dữ liệu gửi kèm" (chỉ đếm).
+
+Còn để sau: tự tra số Viettel cho đơn treo, đẩy sang DB VAT (kê khai); subdomain `cron.dientuchinhhang.com` không dùng (có thể xoá).
 
 ## 8. Cập nhật / cài lại app
 

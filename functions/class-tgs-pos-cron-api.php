@@ -11,6 +11,9 @@ defined('ABSPATH') || exit;
  *   tax-unsent  Quét các shop ĐANG ÁP DỤNG THUẾ (bảng global_vat_shops của tgs-bc-tk): hôm nay còn phiếu bán
  *               (bỏ bill Z) / phiếu điều chỉnh nào CHƯA có số hoá đơn → trả danh sách shop + nhờ tgs_audit_log
  *               gửi Zalo vào nhóm của từng shop (sự kiện 'cron_tax_unsent').  CHỈ ĐỌC, không gửi gì cho Viettel.
+ *   vat-htsoft  Cùng danh sách shop: phiếu bán / phiếu hoàn ĐÃ có số hoá đơn điện tử mà CHƯA đẩy VAT lên HTsoft
+ *               (advance_meta.htsoft_vat.state ≠ done) thì tự đẩy — gọi đúng push_invoice_vat / push_return_vat
+ *               như nút "Đẩy VAT hàng loạt lên HTsoft" của tgs-bc-tk. KHÔNG đẩy lại phiếu đã xong. DB VAT: chưa làm.
  *   alert       App cron báo "việc X lỗi N lần" → chuyển thành tin Zalo cho người phụ trách.
  *   ping        Thử kết nối + khoá.
  *
@@ -102,6 +105,7 @@ final class TGS_POS_Cron_Api
         return (array) apply_filters('tgs_pos_cron_jobs', [
             'ping' => [__CLASS__, 'job_ping'],
             'tax-unsent' => [__CLASS__, 'job_tax_unsent'],
+            'vat-htsoft' => [__CLASS__, 'job_vat_htsoft'],
             'alert' => [__CLASS__, 'job_alert'],
         ]);
     }
@@ -114,6 +118,7 @@ final class TGS_POS_Cron_Api
     {
         return (array) apply_filters('tgs_pos_cron_job_info', [
             'tax-unsent' => ['label' => 'Kiểm tra gửi thuế → báo Zalo nhóm của shop', 'schedule' => 'Mỗi 30 phút, 08:00–22:30'],
+            'vat-htsoft' => ['label' => 'Tự đẩy VAT lên HTsoft cho phiếu đã có số hoá đơn mà chưa đẩy', 'schedule' => 'Mỗi 30 phút, 08:10–22:40'],
             'ping' => ['label' => 'Thử kết nối (canh server chính)', 'schedule' => 'Mỗi 10 phút'],
         ]);
     }
@@ -374,6 +379,176 @@ final class TGS_POS_Cron_Api
             }))),
             'zalo' => $zalo,
             'partial' => $partial,
+        ];
+    }
+
+    /* ── vat-htsoft ──────────────────────────────────────────────────────── */
+
+    /**
+     * Phiếu của MỘT shop (đang switch_to_blog shop đó) cần đẩy VAT lên HTsoft:
+     * đã có số hoá đơn điện tử + đã có mã HTsoft (không còn mã BT) + chưa ghi htsoft_vat.state = done.
+     * Bỏ bill Z. Phiếu đang lỗi (state = error) vẫn nằm trong danh sách để thử lại.
+     *
+     * @return array<int,array{kind:string,id:int}>
+     */
+    private static function vat_htsoft_candidates($from, $to)
+    {
+        global $wpdb;
+        $p = $wpdb->prefix;
+        $L = $p . 'local_ledger';
+        $V = $p . 'local_viettel_invoice';
+        $out = [];
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $L)) !== $L) {
+            return $out;
+        }
+        $suffix = self::z_suffix();
+        $not_done = static function ($alias) {
+            return "COALESCE(JSON_UNQUOTE(JSON_EXTRACT({$alias}.local_ledger_advance_meta, '$.htsoft_vat.state')), '') <> 'done'";
+        };
+
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $V)) === $V) {
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT l.local_ledger_id AS id, l.local_ledger_code AS code, par.local_ledger_code AS parent_code,
+                        vi.viettel_invoice_no AS no,
+                        IF(vi.viettel_invoice_no IS NULL OR vi.viettel_invoice_no = '', vi.issue_response_payload, NULL) AS payload
+                   FROM {$L} l
+                   LEFT JOIN {$L} par ON par.local_ledger_id = l.local_ledger_parent_id AND par.local_ledger_type = l.local_ledger_type
+                   INNER JOIN {$V} vi ON vi.local_viettel_invoice_id = (
+                         SELECT MAX(v2.local_viettel_invoice_id) FROM {$V} v2
+                          WHERE v2.sale_ledger_id = l.local_ledger_id AND (v2.is_deleted = 0 OR v2.is_deleted IS NULL))
+                  WHERE l.local_ledger_type = 10 AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                    AND l.local_ledger_approver_status = 1
+                    AND l.created_at BETWEEN %s AND %s
+                    AND vi.invoice_state = 'done'
+                    AND l.local_ledger_code NOT LIKE 'BT%%'
+                    AND " . $not_done('l') . "
+                  ORDER BY l.local_ledger_id ASC",
+                $from,
+                $to
+            ), ARRAY_A) ?: [];
+            foreach ($rows as $r) {
+                $code = strtoupper(trim((string) $r['code']));
+                if (trim((string) $r['parent_code']) !== '' && substr($code, -strlen($suffix)) === $suffix) {
+                    continue; // bill Z
+                }
+                $no = trim((string) $r['no']) !== '' ? $r['no'] : self::payload_invoice_no($r['payload']);
+                if (trim((string) $no) === '') {
+                    continue; // báo xong nhưng chưa có số -> chưa đẩy được
+                }
+                $out[] = ['kind' => 'sale', 'id' => (int) $r['id']];
+            }
+        }
+
+        $Q = $wpdb->base_prefix . 'tgs_viettel_invoice_return_adjustments';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $Q)) === $Q) {
+            $ids = $wpdb->get_col($wpdb->prepare(
+                "SELECT DISTINCT r.local_ledger_id
+                   FROM {$Q} q
+                   INNER JOIN {$L} r ON r.local_ledger_id = q.return_ledger_id
+                  WHERE q.blog_id = %d AND q.created_at BETWEEN %s AND %s
+                    AND q.adjustment_invoice_no IS NOT NULL AND q.adjustment_invoice_no <> ''
+                    AND r.local_ledger_code NOT LIKE 'BT%%'
+                    AND " . $not_done('r') . "
+                  ORDER BY r.local_ledger_id ASC",
+                get_current_blog_id(),
+                $from,
+                $to
+            )) ?: [];
+            foreach ($ids as $id) {
+                $out[] = ['kind' => 'return', 'id' => (int) $id];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Tham số: days (1–7, mặc định 1 = chỉ hôm nay), limit (số phiếu tối đa mỗi lần gọi, mặc định 60),
+     * dry=1 (chỉ đếm, KHÔNG đẩy).
+     */
+    public static function job_vat_htsoft(WP_REST_Request $req)
+    {
+        if (!class_exists('TGS_POS_HTsoft_Invoice_Push')) {
+            return ['success' => false, 'message' => 'Thiếu TGS_POS_HTsoft_Invoice_Push.'];
+        }
+        $days = max(1, min(7, (int) ($req->get_param('days') ?: 1)));
+        $limit = max(1, min(300, (int) ($req->get_param('limit') ?: 60)));
+        $dry = (string) $req->get_param('dry') === '1';
+        $now = current_time('timestamp');
+        $from = date('Y-m-d 00:00:00', $now - ($days - 1) * 86400);
+        $to = date('Y-m-d H:i:s', $now);
+        $deadline = microtime(true) + 40;
+
+        $shops = [];
+        $tot = ['found' => 0, 'pushed' => 0, 'error' => 0, 'skipped' => 0, 'left' => 0];
+        $errs = [];
+        foreach (self::vat_shops() as $s) {
+            $row = ['code' => $s['code'], 'name' => $s['name'], 'found' => 0, 'pushed' => 0, 'error' => 0, 'skipped' => 0, 'left' => 0, 'note' => ''];
+            $switched = false;
+            if (get_current_blog_id() !== (int) $s['blog_id']) {
+                switch_to_blog((int) $s['blog_id']);
+                $switched = true;
+            }
+            try {
+                if (!TGS_POS_HTsoft_Invoice_Push::vat_push_enabled()) {
+                    $row['note'] = 'shop tắt đẩy VAT';
+                } else {
+                    $cands = self::vat_htsoft_candidates($from, $to);
+                    $row['found'] = count($cands);
+                    foreach ($cands as $c) {
+                        $handled = $tot['pushed'] + $tot['error'] + $tot['skipped'];
+                        if ($dry || $handled >= $limit || microtime(true) > $deadline) {
+                            $row['left']++; // để lần gọi sau
+                            continue;
+                        }
+                        $res = $c['kind'] === 'return'
+                            ? TGS_POS_HTsoft_Invoice_Push::push_return_vat($c['id'])
+                            : TGS_POS_HTsoft_Invoice_Push::push_invoice_vat($c['id']);
+                        if (is_array($res) && !empty($res['ok'])) {
+                            $row['pushed']++;
+                            $tot['pushed']++;
+                        } elseif ($res === null || !empty($res['skipped']) || !empty($res['book_closed'])) {
+                            $row['skipped']++; // khoá sổ / chưa đủ điều kiện
+                            $tot['skipped']++;
+                        } else {
+                            $row['error']++;
+                            $tot['error']++;
+                            if (count($errs) < 5) {
+                                $errs[] = $s['code'] . ': ' . (string) ($res['error'] ?? 'lỗi');
+                            }
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                $row['note'] = 'lỗi: ' . $e->getMessage();
+                $tot['error']++;
+            }
+            if ($switched) {
+                restore_current_blog();
+            }
+            $tot['found'] += $row['found'];
+            $tot['left'] += $row['left'];
+            if ($row['found'] || $row['note'] !== '') {
+                $shops[] = $row;
+            }
+        }
+
+        if ($dry) {
+            $msg = 'THỬ (không đẩy): ' . $tot['found'] . ' phiếu đã có số hoá đơn mà chưa đẩy VAT HTsoft';
+        } elseif ($tot['found'] === 0) {
+            $msg = 'Không có phiếu nào cần đẩy VAT HTsoft';
+        } else {
+            $msg = 'Đẩy VAT HTsoft: ' . $tot['pushed'] . '/' . $tot['found'] . ' phiếu xong'
+                . ($tot['error'] ? ' · lỗi ' . $tot['error'] : '')
+                . ($tot['skipped'] ? ' · bỏ qua ' . $tot['skipped'] : '')
+                . ($tot['left'] ? ' · còn ' . $tot['left'] . ' để lần sau' : '');
+        }
+        return [
+            // Có phiếu lỗi thì coi lần chạy là LỖI -> hiện đỏ trong app cron + tính vào báo lỗi liên tiếp.
+            'success' => $tot['error'] === 0,
+            'message' => $msg . ($errs ? ' — ' . implode('; ', $errs) : ''),
+            'from' => $from,
+            'totals' => $tot,
+            'shops' => $shops,
         ];
     }
 
