@@ -272,6 +272,10 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Chống ra trùng đơn: lúc bấm Thanh toán so tổng tiền với đơn bán gần nhất.
+            // Đầu nhận cho bộ hẹn giờ TGS Cron (hosting ngoài gọi sang) — docs/tgs-cron-hosting.md
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-cron-api.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-cron-api.php';
+            }
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shelf-layout.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shelf-layout.php';
             }

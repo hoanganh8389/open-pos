@@ -1,0 +1,367 @@
+<?php
+
+defined('ABSPATH') || exit;
+
+/**
+ * ĐẦU NHẬN CHO BỘ HẸN GIỜ "TGS CRON" (hosting ngoài gọi sang) — xem docs/tgs-cron-hosting.md.
+ *
+ *   POST /wp-json/tgs-pos/v1/cron/<việc>      header X-Cron-Key: <khoá>   (hoặc ?key=<khoá>)
+ *
+ * Việc đang có:
+ *   tax-unsent  Quét các shop ĐANG ÁP DỤNG THUẾ (bảng global_vat_shops của tgs-bc-tk): hôm nay còn phiếu bán
+ *               (bỏ bill Z) / phiếu điều chỉnh nào CHƯA có số hoá đơn → trả danh sách shop + nhờ tgs_audit_log
+ *               gửi Zalo vào nhóm của từng shop (sự kiện 'cron_tax_unsent').  CHỈ ĐỌC, không gửi gì cho Viettel.
+ *   alert       App cron báo "việc X lỗi N lần" → chuyển thành tin Zalo cho người phụ trách.
+ *   ping        Thử kết nối + khoá.
+ *
+ * Thêm việc mới: add_filter('tgs_pos_cron_jobs', fn($jobs) => $jobs + ['ten-viec' => callable]);
+ * callable nhận WP_REST_Request, trả mảng ['success' => bool, 'message' => string, ...].
+ *
+ * Khoá: site option tgs_pos_cron_key (toàn mạng). Xem / tạo lại khoá + lấy sẵn địa chỉ:
+ *   wp-admin/admin-ajax.php?action=tgs_pos_cron_info   (chỉ super admin; thêm &reset=1 để đổi khoá)
+ */
+final class TGS_POS_Cron_Api
+{
+    const OPT_KEY = 'tgs_pos_cron_key';
+    const NS = 'tgs-pos/v1';
+
+    public static function init()
+    {
+        add_action('rest_api_init', [__CLASS__, 'routes']);
+        add_action('wp_ajax_tgs_pos_cron_info', [__CLASS__, 'ajax_info']);
+    }
+
+    public static function routes()
+    {
+        register_rest_route(self::NS, '/cron/(?P<job>[a-z0-9\-]+)', [
+            'methods' => ['POST', 'GET'],
+            'callback' => [__CLASS__, 'handle'],
+            'permission_callback' => [__CLASS__, 'check_key'],
+        ]);
+    }
+
+    public static function key()
+    {
+        return (string) get_site_option(self::OPT_KEY, '');
+    }
+
+    public static function check_key(WP_REST_Request $req)
+    {
+        $key = self::key();
+        $given = (string) $req->get_header('x_cron_key');
+        if ($given === '') {
+            $given = (string) $req->get_param('key');
+        }
+        if ($key === '' || $given === '' || !hash_equals($key, $given)) {
+            return new WP_Error('tgs_cron_forbidden', 'Sai khoá.', ['status' => 403]);
+        }
+        // Tuỳ chọn: chỉ nhận từ IP hosting cron — add_filter('tgs_pos_cron_allowed_ips', fn() => ['103.74.123.7']);
+        $ips = (array) apply_filters('tgs_pos_cron_allowed_ips', []);
+        if ($ips && !in_array((string) ($_SERVER['REMOTE_ADDR'] ?? ''), $ips, true)) {
+            return new WP_Error('tgs_cron_forbidden_ip', 'IP không được phép.', ['status' => 403]);
+        }
+        return true;
+    }
+
+    public static function jobs()
+    {
+        return (array) apply_filters('tgs_pos_cron_jobs', [
+            'ping' => [__CLASS__, 'job_ping'],
+            'tax-unsent' => [__CLASS__, 'job_tax_unsent'],
+            'alert' => [__CLASS__, 'job_alert'],
+        ]);
+    }
+
+    public static function handle(WP_REST_Request $req)
+    {
+        $job = (string) $req['job'];
+        $jobs = self::jobs();
+        if (!isset($jobs[$job]) || !is_callable($jobs[$job])) {
+            return new WP_REST_Response(['success' => false, 'message' => 'Không có việc "' . $job . '".'], 404);
+        }
+        @set_time_limit(120);
+        try {
+            $res = call_user_func($jobs[$job], $req);
+        } catch (\Throwable $e) {
+            error_log('[TGS Cron] ' . $job . ' lỗi: ' . $e->getMessage());
+            $res = ['success' => false, 'message' => 'Lỗi: ' . $e->getMessage()];
+        }
+        return new WP_REST_Response(is_array($res) ? $res : ['success' => (bool) $res], 200);
+    }
+
+    public static function job_ping()
+    {
+        return ['success' => true, 'message' => 'OK ' . current_time('H:i:s d/m/Y')];
+    }
+
+    /* ── alert: app cron báo việc lỗi → Zalo người phụ trách ─────────────── */
+    public static function job_alert(WP_REST_Request $req)
+    {
+        $text = trim((string) ($req->get_param('text') ?: $req->get_param('message')));
+        if ($text === '') {
+            return ['success' => false, 'message' => 'Thiếu nội dung.'];
+        }
+        $text = function_exists('mb_substr') ? mb_substr($text, 0, 1500) : substr($text, 0, 1500);
+        $sent = apply_filters('tgs_pos_cron_alert_send', null, '🚨 ' . $text . "\n🕒 " . current_time('H:i d/m/Y'));
+        if ($sent === null) {
+            return ['success' => false, 'message' => 'Chưa có plugin nhận gửi Zalo (tgs_audit_log).'];
+        }
+        return is_wp_error($sent)
+            ? ['success' => false, 'message' => 'Gửi Zalo lỗi: ' . $sent->get_error_message()]
+            : ['success' => true, 'message' => 'Đã báo Zalo.'];
+    }
+
+    /* ── tax-unsent ──────────────────────────────────────────────────────── */
+
+    /** Shop đang áp dụng thuế: [ [blog_id, code, name], … ] */
+    public static function vat_shops()
+    {
+        global $wpdb;
+        $t = $wpdb->base_prefix . 'global_vat_shops';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $t)) !== $t) {
+            return [];
+        }
+        $rows = $wpdb->get_results("SELECT blog_id, tgs_site_code FROM {$t} WHERE is_deleted = 0 AND is_active = 1 ORDER BY tgs_site_code ASC", ARRAY_A) ?: [];
+        $out = [];
+        foreach ($rows as $r) {
+            $bid = (int) $r['blog_id'];
+            if ($bid > 0 && !isset($out[$bid])) {
+                $out[$bid] = ['blog_id' => $bid, 'code' => (string) $r['tgs_site_code'], 'name' => (string) get_blog_option($bid, 'blogname', '')];
+            }
+        }
+        return array_values($out);
+    }
+
+    private static function z_suffix()
+    {
+        if (class_exists('TGS_POS_Order_Handler') && method_exists('TGS_POS_Order_Handler', 'promo_split_code_suffix')) {
+            $s = strtoupper((string) TGS_POS_Order_Handler::promo_split_code_suffix());
+            return $s !== '' ? $s : 'Z';
+        }
+        return 'Z';
+    }
+
+    private static function payload_invoice_no($payload)
+    {
+        $d = json_decode((string) $payload, true);
+        if (!is_array($d)) {
+            return '';
+        }
+        foreach ([['result', 'invoiceNo'], ['data', 'invoiceNo'], ['result', 'invoiceNumber'], ['data', 'invoiceNumber'], ['invoiceNo'], ['invoiceNumber']] as $path) {
+            $v = $d;
+            foreach ($path as $k) {
+                $v = is_array($v) && isset($v[$k]) ? $v[$k] : null;
+            }
+            if (is_scalar($v) && trim((string) $v) !== '') {
+                return trim((string) $v);
+            }
+        }
+        return '';
+    }
+
+    /**
+     * Một shop, một ngày: đếm chứng từ CHƯA XONG thuế (cùng luật với màn "Quản lý phiếu xuất bán (VAT)" của tgs-bc-tk,
+     * phạm vi "Phiếu thường (bỏ nội bộ)"):
+     *   - XONG  = hoá đơn trạng thái done/issued VÀ có số hoá đơn.   - BỎ QUA = 'skipped' (không phải gửi thuế).
+     *   - failed = trạng thái lỗi (issue_error / cqt_error / validate_error / error).
+     *   - unsent = còn lại: chưa lập, đang xử lý, hoặc báo xong mà chưa có số.
+     * Phiếu vừa tạo trong $grace_min phút gần đây chưa tính (nhân viên còn đang bấm gửi).
+     *
+     * @return array{sale_total:int,sale_failed:int,sale_unsent:int,adj_total:int,adj_failed:int,adj_unsent:int}
+     */
+    public static function shop_tax_counts($blog_id, $date, $grace_min = 15)
+    {
+        global $wpdb;
+        $c = ['sale_total' => 0, 'sale_failed' => 0, 'sale_unsent' => 0, 'adj_total' => 0, 'adj_failed' => 0, 'adj_unsent' => 0];
+        $p = $wpdb->get_blog_prefix((int) $blog_id);
+        $L = $p . 'local_ledger';
+        $V = $p . 'local_viettel_invoice';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $L)) !== $L) {
+            return $c;
+        }
+        $has_vi = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $V)) === $V;
+        $from = $date . ' 00:00:00';
+        $to = min($date . ' 23:59:59', date('Y-m-d H:i:s', current_time('timestamp') - max(0, (int) $grace_min) * 60));
+        if ($to < $from) {
+            return $c;
+        }
+        $suffix = self::z_suffix();
+        $err = ['issue_error', 'cqt_error', 'validate_error', 'error'];
+        $classify = static function ($state, $no) use ($err) {
+            $state = strtolower(trim((string) $state));
+            if ($state === 'skipped') {
+                return 'skip';
+            }
+            if (in_array($state, $err, true)) {
+                return 'failed';
+            }
+            return (in_array($state, ['done', 'issued'], true) && trim((string) $no) !== '') ? 'ok' : 'unsent';
+        };
+
+        // ── Phiếu bán (type 10, đã duyệt), bỏ bill Z = có phiếu cha cùng loại + mã kết thúc bằng hậu tố Z
+        $vi_join = $has_vi
+            ? "LEFT JOIN (SELECT v1.sale_ledger_id, v1.invoice_state, v1.viettel_invoice_no,
+                                 IF(v1.viettel_invoice_no IS NULL OR v1.viettel_invoice_no = '', v1.issue_response_payload, NULL) AS payload
+                            FROM {$V} v1
+                            INNER JOIN (SELECT sale_ledger_id, MAX(local_viettel_invoice_id) AS mx FROM {$V}
+                                         WHERE sale_ledger_id IS NOT NULL AND (is_deleted = 0 OR is_deleted IS NULL)
+                                         GROUP BY sale_ledger_id) vm ON vm.mx = v1.local_viettel_invoice_id
+                         ) vi ON vi.sale_ledger_id = l.local_ledger_id"
+            : '';
+        $vi_cols = $has_vi ? 'vi.invoice_state AS st, vi.viettel_invoice_no AS no, vi.payload AS payload' : "NULL AS st, NULL AS no, NULL AS payload";
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT l.local_ledger_code AS code, par.local_ledger_code AS parent_code, {$vi_cols}
+               FROM {$L} l
+               LEFT JOIN {$L} par ON par.local_ledger_id = l.local_ledger_parent_id AND par.local_ledger_type = l.local_ledger_type
+               {$vi_join}
+              WHERE l.local_ledger_type = 10 AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                AND l.local_ledger_approver_status = 1
+                AND l.created_at BETWEEN %s AND %s",
+            $from,
+            $to
+        ), ARRAY_A) ?: [];
+        foreach ($rows as $r) {
+            $code = strtoupper(trim((string) $r['code']));
+            if (trim((string) $r['parent_code']) !== '' && substr($code, -strlen($suffix)) === $suffix) {
+                continue; // bill Z: không gửi thuế
+            }
+            $no = trim((string) $r['no']) !== '' ? $r['no'] : self::payload_invoice_no($r['payload']);
+            $k = $classify($r['st'], $no);
+            if ($k === 'skip') {
+                continue;
+            }
+            $c['sale_total']++;
+            if ($k !== 'ok') {
+                $c['sale_' . $k]++;
+            }
+        }
+
+        // ── Phiếu điều chỉnh giảm (hoàn hàng) — hàng đợi toàn mạng của tgs-viettel-invoice
+        $Q = $wpdb->base_prefix . 'tgs_viettel_invoice_return_adjustments';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $Q)) === $Q) {
+            $vi2 = $has_vi ? "LEFT JOIN {$V} vi ON vi.local_viettel_invoice_id = q.adjustment_invoice_record_id" : '';
+            $st2 = $has_vi ? 'vi.invoice_state' : 'NULL';
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT q.status AS qs, q.adjustment_invoice_no AS no, {$st2} AS st,
+                        s.local_ledger_code AS sale_code, sp.local_ledger_code AS sale_parent_code
+                   FROM {$Q} q
+                   LEFT JOIN {$L} s  ON s.local_ledger_id = q.sale_ledger_id
+                   LEFT JOIN {$L} sp ON sp.local_ledger_id = s.local_ledger_parent_id AND sp.local_ledger_type = s.local_ledger_type
+                   {$vi2}
+                  WHERE q.blog_id = %d AND q.created_at BETWEEN %s AND %s",
+                (int) $blog_id,
+                $from,
+                $to
+            ), ARRAY_A) ?: [];
+            foreach ($rows as $r) {
+                $scode = strtoupper(trim((string) $r['sale_code']));
+                if (trim((string) $r['sale_parent_code']) !== '' && substr($scode, -strlen($suffix)) === $suffix) {
+                    continue; // điều chỉnh của bill Z
+                }
+                $st = strtolower(trim((string) $r['st']));
+                $qs = strtolower(trim((string) $r['qs']));
+                if ($st === '') { // chưa phát hành: suy từ trạng thái hàng đợi
+                    $st = $qs === 'error' ? 'error' : ($qs === 'skipped' ? 'skipped' : ($qs === 'done' ? 'done' : 'pending'));
+                }
+                $k = $classify($st, $r['no']);
+                if ($k === 'skip') {
+                    continue;
+                }
+                $c['adj_total']++;
+                if ($k !== 'ok') {
+                    $c['adj_' . $k]++;
+                }
+            }
+        }
+        return $c;
+    }
+
+    public static function job_tax_unsent(WP_REST_Request $req)
+    {
+        $date = current_time('Y-m-d'); // CHỈ trong ngày
+        $grace = (int) apply_filters('tgs_pos_cron_tax_grace_min', 15);
+        $notify = (string) $req->get_param('notify') !== '0';
+        $deadline = microtime(true) + 45;
+        $shops = [];
+        $bad = [];
+        $partial = false;
+        foreach (self::vat_shops() as $s) {
+            if (microtime(true) > $deadline) {
+                $partial = true;
+                break;
+            }
+            $c = self::shop_tax_counts($s['blog_id'], $date, $grace);
+            $row = $s + $c + [
+                'failed' => $c['sale_failed'] + $c['adj_failed'],
+                'unsent' => $c['sale_unsent'] + $c['adj_unsent'],
+            ];
+            $row['ok'] = ($row['failed'] + $row['unsent']) === 0;
+            $shops[] = $row;
+            if (!$row['ok']) {
+                $bad[] = $row;
+            }
+        }
+
+        // Gửi Zalo: tgs_audit_log gom theo NHÓM của từng shop (sự kiện 'cron_tax_unsent'), 1 nhóm 1 tin (dài thì tách).
+        $zalo = ['sent' => 0, 'groups' => [], 'no_group' => []];
+        if ($notify && $bad) {
+            $zalo = (array) apply_filters('tgs_pos_cron_tax_unsent_notify', $zalo, $bad, [
+                'date' => $date, 'scanned' => count($shops), 'grace_min' => $grace,
+            ]);
+        }
+
+        $msg = 'Quét ' . count($shops) . ' shop áp dụng thuế: ' . (count($bad) ? count($bad) . ' shop còn chứng từ chưa xong' : 'tất cả đã gửi thuế xong')
+            . ($bad ? ' · gửi Zalo ' . (int) ($zalo['sent'] ?? 0) . ' tin' : '')
+            . (!empty($zalo['no_group']) ? ' · ' . count($zalo['no_group']) . ' shop chưa chọn nhóm nhận' : '')
+            . ($partial ? ' · CHƯA quét hết (hết thời gian)' : '');
+        return [
+            'success' => true,
+            'message' => $msg,
+            'date' => $date,
+            'bad_shops' => array_map(static function ($r) {
+                return ['code' => $r['code'], 'name' => $r['name'], 'failed' => $r['failed'], 'unsent' => $r['unsent'], 'adj_failed' => $r['adj_failed'], 'adj_unsent' => $r['adj_unsent']];
+            }, $bad),
+            'ok_shops' => array_values(array_map(static function ($r) {
+                return $r['code'];
+            }, array_filter($shops, static function ($r) {
+                return $r['ok'];
+            }))),
+            'zalo' => $zalo,
+            'partial' => $partial,
+        ];
+    }
+
+    /* ── Trang thông tin cho super admin: khoá + địa chỉ dán vào app cron ── */
+    public static function ajax_info()
+    {
+        if (!is_super_admin()) {
+            wp_die('Chỉ super admin.', '', ['response' => 403]);
+        }
+        if (self::key() === '' || !empty($_GET['reset'])) {
+            if (!empty($_GET['reset'])) {
+                check_admin_referer('tgs_pos_cron_reset');
+            }
+            update_site_option(self::OPT_KEY, wp_generate_password(40, false, false));
+        }
+        $key = self::key();
+        $base = rest_url(self::NS . '/cron/');
+        $reset = wp_nonce_url(admin_url('admin-ajax.php?action=tgs_pos_cron_info&reset=1'), 'tgs_pos_cron_reset');
+        header('Content-Type: text/html; charset=utf-8');
+        echo '<!doctype html><meta charset="utf-8"><title>TGS Cron — khoá & địa chỉ</title>
+<style>body{font:14px/1.6 system-ui,sans-serif;max-width:860px;margin:30px auto;padding:0 16px;color:#0f172a}
+code,pre{background:#0f172a;color:#e2e8f0;padding:8px 12px;border-radius:8px;display:block;word-break:break-all;user-select:all;white-space:pre-wrap}
+h2{margin-top:26px;font-size:16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #e2e8f0;padding:8px;text-align:left;vertical-align:top}.muted{color:#64748b}</style>
+<h1>TGS Cron — khoá &amp; địa chỉ</h1>
+<p class="muted">Dán vào app cron (dientuchinhhang.com/public/cron → + Thêm việc). Trang này chỉ super admin xem được.</p>
+<h2>Khoá bí mật (ô "Khoá bí mật" của từng việc)</h2><code>' . esc_html($key) . '</code>
+<p><a href="' . esc_url($reset) . '" onclick="return confirm(\'Đổi khoá? Mọi việc trong app cron phải dán lại khoá mới.\')">Đổi khoá mới</a></p>
+<h2>Địa chỉ các việc</h2><table><tr><th>Việc</th><th>Địa chỉ (POST)</th><th>Lịch gợi ý</th></tr>
+<tr><td>Kiểm tra gửi thuế → báo Zalo nhóm của shop</td><td><code>' . esc_html($base . 'tax-unsent') . '</code></td><td>Mỗi 30 phút, 08:00–22:30</td></tr>
+<tr><td>Thử kết nối</td><td><code>' . esc_html($base . 'ping') . '</code></td><td>Bấm "Chạy ngay" để thử</td></tr></table>
+<h2>Địa chỉ báo lỗi (app cron → Cài đặt → "Địa chỉ báo lỗi")</h2><code>' . esc_html($base . 'alert?key=' . $key) . '</code>
+<p class="muted">Việc nào trong app cron lỗi liên tiếp đủ số lần thì Zalo báo về người phụ trách.</p>';
+        exit;
+    }
+}
+
+TGS_POS_Cron_Api::init();
