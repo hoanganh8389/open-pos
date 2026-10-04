@@ -79,6 +79,10 @@ class TGS_POS_HTsoft_Customer_Sync
 
     private static function htsoft_down(): bool
     {
+        // Trang "Nguồn dữ liệu module" chọn BTsoft cho mục khách hàng → coi như không hỏi HTsoft.
+        if (class_exists('TGS_Data_Source') && TGS_Data_Source::mode('customer_lookup') === 'local') {
+            return true;
+        }
         return (bool) get_site_transient(self::DOWN_KEY);
     }
 

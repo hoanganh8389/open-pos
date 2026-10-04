@@ -17,6 +17,8 @@ class TGS_POS_Ajax_HTSoft
     {
         add_action('wp_ajax_tgs_pos_htsoft_map_skus', [self::class, 'map_skus']);
         add_action('wp_ajax_tgs_pos_get_converter_configs', [self::class, 'get_converter_configs']);
+        // Trang "Nguồn dữ liệu module": 2 công tắc cho các lượt HỎI HTsoft ngay tại quầy.
+        add_action('tgs_register_data_sources', [self::class, 'register_data_sources']);
         add_action('wp_ajax_tgs_pos_htsoft_catalog_warm', [self::class, 'htsoft_catalog_warm']);
         add_action('wp_ajax_tgs_pos_htsoft_transfers_poll', [self::class, 'htsoft_transfers_poll']);
         add_action('wp_ajax_tgs_pos_htsoft_transfer_approve', [self::class, 'htsoft_transfer_approve']);
@@ -244,6 +246,12 @@ class TGS_POS_Ajax_HTSoft
         $meta_out     = (object) [];
         $live = isset($_POST['live']) && (int) $_POST['live'] === 1;
 
+        // Chọn "BTsoft" ở trang Nguồn dữ liệu module → KHÔNG hỏi HTsoft lúc bấm Thanh toán
+        // (HTsoft không tới được thì mỗi lượt hỏi treo ~20 giây, quầy đứng hình).
+        if ($live && !self::source_uses_htsoft('checkout_live_check')) {
+            $live = false;
+        }
+
         if ($live && class_exists('TGS_POS_HTsoft_Invoice_Push')) {
             // Giá theo kho + fallback công ty. ĐVT nào HTsoft không có giá → giữ local.
             if ($configs && method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_prices')) {
@@ -286,6 +294,33 @@ class TGS_POS_Ajax_HTSoft
             'price_source'    => $price_source,  // 'htsoft' = đã đối chiếu giá thật; 'local' = bản mình
             'meta_source'     => $meta_source,
         ]);
+    }
+
+    public static function register_data_sources()
+    {
+        if (!class_exists('TGS_Data_Source')) {
+            return;
+        }
+        TGS_Data_Source::register('checkout_live_check', [
+            'group'   => 'POS · Bán hàng',
+            'label'   => 'Chốt giá · tên · thuế lúc bấm Thanh toán (POS)',
+            'task'    => 'BTsoft = dùng giá/tên/thuế đã đồng bộ sẵn, KHÔNG hỏi HTsoft lúc thanh toán (nhanh). HTsoft → lỗi thì BTsoft = hỏi HTsoft từng đơn, không được thì dùng bản BTsoft.',
+            'default' => 'fallback',
+            'modes'   => ['local', 'fallback'],
+        ]);
+        TGS_Data_Source::register('customer_lookup', [
+            'group'   => 'POS · Bán hàng',
+            'label'   => 'Tìm / thêm khách hàng theo SĐT (POS)',
+            'task'    => 'BTsoft = chỉ tìm và lưu khách bên BTsoft. HTsoft → lỗi thì BTsoft = hỏi HTsoft để lấy / cấp Mã KH, không được thì lưu bên BTsoft.',
+            'default' => 'fallback',
+            'modes'   => ['local', 'fallback'],
+        ]);
+    }
+
+    /** Module này có đang được cấu hình hỏi HTsoft không (chưa có trang cấu hình → có, như cũ). */
+    public static function source_uses_htsoft(string $id): bool
+    {
+        return !class_exists('TGS_Data_Source') || TGS_Data_Source::mode($id) !== 'local';
     }
 
     /**
