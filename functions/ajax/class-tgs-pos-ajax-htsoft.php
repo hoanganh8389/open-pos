@@ -303,8 +303,8 @@ class TGS_POS_Ajax_HTSoft
         }
         TGS_Data_Source::register('checkout_live_check', [
             'group'   => 'POS · Bán hàng',
-            'label'   => 'Chốt giá · tên · thuế lúc bấm Thanh toán (POS)',
-            'task'    => 'BTsoft = dùng giá/tên/thuế đã đồng bộ sẵn, KHÔNG hỏi HTsoft lúc thanh toán (nhanh). HTsoft → lỗi thì BTsoft = hỏi HTsoft từng đơn, không được thì dùng bản BTsoft.',
+            'label'   => 'Giá · tên · thuế lấy trực tiếp từ HTsoft (POS: tìm hàng · thanh toán)',
+            'task'    => 'BTsoft = dùng giá/tên/thuế đã đồng bộ sẵn, KHÔNG hỏi HTsoft lúc tìm hàng và lúc thanh toán (nhanh). HTsoft → lỗi thì BTsoft = hỏi HTsoft từng lượt, không được thì dùng bản BTsoft.',
             'default' => 'fallback',
             'modes'   => ['local', 'fallback'],
         ]);

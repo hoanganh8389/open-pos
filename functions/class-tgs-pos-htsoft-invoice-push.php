@@ -1292,7 +1292,7 @@ class TGS_POS_HTsoft_Invoice_Push
      */
     public static function htsoft_prices(array $codes): ?array
     {
-        if (!self::ready()) {
+        if (!self::ready() || !self::live_read_on()) {
             return null;
         }
         $codes = array_values(array_filter(array_map(static function ($c) {
@@ -2144,9 +2144,20 @@ class TGS_POS_HTsoft_Invoice_Push
      * nên KHÔNG cần BẬT ĐẨY — chỉ cần connector (ready()).
      * Trả [sku => ['name','tax','is_kct']]; NULL khi không có connector / LỖI → giữ local.
      */
+    /**
+     * Có được HỎI THẲNG HTsoft giá/tên/thuế ngay tại quầy không (tìm hàng, làm ấm danh mục,
+     * chốt lúc thanh toán)? Trang "Nguồn dữ liệu module" → mục 'checkout_live_check' chọn
+     * BTsoft thì KHÔNG hỏi: mọi nơi gọi nhận null và dùng bản BTsoft đã đồng bộ.
+     * Dùng khi HTsoft không tới được — mỗi lượt hỏi sẽ treo ~20 giây.
+     */
+    public static function live_read_on(): bool
+    {
+        return !class_exists('TGS_Data_Source') || TGS_Data_Source::mode('checkout_live_check') !== 'local';
+    }
+
     public static function htsoft_meta(array $codes): ?array
     {
-        if (!self::ready()) {
+        if (!self::ready() || !self::live_read_on()) {
             return null;
         }
         $codes = array_values(array_filter(array_map(static function ($c) {
@@ -3012,7 +3023,7 @@ class TGS_POS_HTsoft_Invoice_Push
         $smeta = self::get_meta($sale_id);
         $bhdcode = (string) ($smeta['bhdcode'] ?? '');
         if ($bhdcode === '') {
-            return ['ok' => true, 'skipped' => 'sale_not_pushed'];
+            return ['ok' => true, 'skipped' => 'sale_not_pushed', 'sale_id' => $sale_id];
         }
         $svc = self::htsoft_service();
         if (!$svc) {
