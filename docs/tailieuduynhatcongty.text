@@ -1,0 +1,118 @@
+HƯỚNG DẪN CÀI TAILSCALE
+VÀ TẠO TCP GATEWAY
+Dành cho nhân viên kỹ thuật / triển khai cửa hàng
+Mô hình: VPS → Tailscale → Windows Gateway → Server đích
+1. Mục đích
+Thiết lập một đường kết nối riêng để ứng dụng trên VPS có thể truy cập một dịch vụ TCP thông qua máy tính Windows tại cửa hàng/địa điểm được phép truy cập dịch vụ đó.
+VPS
+  │ Tailscale
+  ▼
+Máy tính Windows (100.x.x.x:20160)
+  │ TCP Forward
+  ▼
+SERVER ĐÍCH (ví dụ 125.212.214.146:2016)
+Máy Windows đóng vai trò TCP Gateway. Không cần mở port trên modem, không cần public IP riêng cho Windows, không cần domain, SSL hoặc Nginx reverse proxy cho luồng TCP này.
+2. Thông số mẫu
+Thông số	Ví dụ
+Server đích	125.212.214.146
+Port đích	2016
+Port Gateway	20160
+Windows Tailscale IP	100.90.174.12 (ví dụ)
+VPS Tailscale IP	100.91.210.54 (ví dụ)
+Lưu ý: IP 100.x.x.x thực tế của từng máy sẽ khác. Nhân viên phải dùng IP được Tailscale cấp trên máy của mình.
+3. Cài Tailscale trên máy Windows
+Bước 1 — Cài và đăng nhập
+Tải Tailscale for Windows từ trang chính thức của Tailscale, cài đặt bình thường và đăng nhập vào Tailnet do quản trị viên chỉ định.
+Trang tải: https://tailscale.com/download/windows
+Bước 2 — Lấy IP Tailscale
+Mở PowerShell bằng Run as Administrator và chạy:
+tailscale ip -4
+Kết quả sẽ có dạng:
+100.90.174.12
+Ghi lại IP này và gửi cho quản trị viên.
+4. Kiểm tra Windows có truy cập được server đích
+Ví dụ server đích là 125.212.214.146, port 2016. Chạy:
+Test-NetConnection 125.212.214.146 -Port 2016
+Chỉ tiếp tục nếu thấy:
+TcpTestSucceeded : True
+Nếu là False: dừng và báo quản trị viên. Không chạy kiểm tra liên tục nhiều lần nếu server đích có firewall/rate-limit.
+5. Biến Windows thành TCP Gateway
+Bước 1 — Tạo TCP Forward
+Mở PowerShell bằng Run as Administrator. Thay 100.90.174.12 bằng IP Tailscale thật của máy Windows:
+netsh interface portproxy add v4tov4 listenaddress=100.90.174.12 listenport=20160 connectaddress=125.212.214.146 connectport=2016
+Luồng sau khi cấu hình:
+100.90.174.12:20160  →  125.212.214.146:2016
+Bước 2 — Kiểm tra Port Proxy
+netsh interface portproxy show all
+Cần thấy một dòng tương tự:
+100.90.174.12    20160    125.212.214.146    2016
+Bước 3 — Mở Windows Firewall cho mạng Tailscale
+New-NetFirewallRule -DisplayName "TCP Gateway via Tailscale" -Direction Inbound -Protocol TCP -LocalPort 20160 -RemoteAddress 100.64.0.0/10 -Action Allow
+Không tắt Windows Firewall. Không mở port Gateway ra toàn Internet.
+6. Cài Tailscale trên VPS
+SSH vào VPS hoặc mở Terminal trong aaPanel.
+Bước 1 — Cài Tailscale
+curl -fsSL https://tailscale.com/install.sh | sh
+Bước 2 — Đưa VPS vào Tailnet
+tailscale up
+Terminal sẽ hiển thị đường dẫn xác thực. Mở đường dẫn đó và xác nhận VPS vào đúng Tailnet.
+Bước 3 — Kiểm tra trạng thái
+tailscale status
+Danh sách cần nhìn thấy cả VPS và máy Windows Gateway.
+7. Test VPS → Windows Gateway
+Trên VPS chạy, thay IP bằng IP Tailscale thật của Windows:
+nc -vz -w 8 100.90.174.12 20160
+Nếu thành công sẽ thấy dạng:
+Connection to 100.90.174.12 20160 port [tcp/*] succeeded!
+Khi đó đường VPS → Tailscale → Windows Gateway đã hoạt động.
+8. Cấu hình ứng dụng trên VPS
+Ứng dụng không kết nối trực tiếp server đích nữa. Chỉ đổi host/port sang Windows Gateway.
+Trước: 125.212.214.146:2016
+Sau:   100.90.174.12:20160
+Ví dụ PHP dùng Microsoft SQL Server Driver:
+$server = '100.90.174.12,20160';
+$conn = sqlsrv_connect($server, $opts);
+Database, username và password giữ nguyên nếu hệ thống đích yêu cầu. Không gửi hoặc chụp credential thật vào nhóm chat.
+9. Kiểm tra khi có lỗi
+A. Windows → server đích
+Test-NetConnection 125.212.214.146 -Port 2016
+Nếu TcpTestSucceeded = False thì vấn đề nằm ở đường Windows Gateway → server đích; không phải VPS/Tailscale.
+B. Trạng thái Tailscale trên Windows
+tailscale status
+tailscale ip -4
+C. Kiểm tra Port Proxy
+netsh interface portproxy show all
+D. VPS → Windows
+nc -vz -w 8 100.90.174.12 20160
+Nếu timeout: kiểm tra Tailscale Windows/VPS, Windows Firewall, Port Proxy và IP Tailscale đang dùng.
+10. Xóa TCP Gateway
+Xóa Port Proxy (thay IP theo máy thực tế):
+netsh interface portproxy delete v4tov4 listenaddress=100.90.174.12 listenport=20160
+Kiểm tra lại:
+netsh interface portproxy show all
+Xóa rule Firewall:
+Remove-NetFirewallRule -DisplayName "TCP Gateway via Tailscale"
+11. Quy tắc bảo mật và vận hành
+•	Không chia sẻ username/password database hoặc token qua nhóm chat.
+•	Ưu tiên bind Gateway vào IP Tailscale 100.x.x.x, không bind 0.0.0.0 nếu không có yêu cầu kỹ thuật.
+•	Firewall chỉ cho phép mạng Tailscale hoặc, tốt hơn, chỉ IP Tailscale của VPS.
+•	Không tắt Windows Firewall để xử lý lỗi.
+•	Không mở port trên modem/router nếu chưa được quản trị viên yêu cầu.
+•	Máy Gateway phải có Internet, đang bật và Tailscale hoạt động; tắt Sleep/Hibernate trong thời gian cần Gateway.
+•	Không chạy nc/Test-NetConnection liên tục nếu server đích có cơ chế giới hạn kết nối.
+•	Nếu server đích từ chối kết nối, không tự ý đổi IP hoặc tạo nhiều proxy để né cơ chế kiểm soát; báo quản trị viên.
+12. Checklist bàn giao cho quản trị viên
+Sau khi hoàn thành, nhân viên gửi 4 thông tin sau:
+Nội dung	Lệnh / bằng chứng
+IP Tailscale Windows	tailscale ip -4
+Port Proxy	netsh interface portproxy show all
+Windows → server đích	Test-NetConnection SERVER_IP -Port SERVER_PORT
+Tên máy	hostname
+13. Mẫu thông tin triển khai
+Tên Gateway: WINDOWS-GATEWAY-01
+Server đích: 125.212.214.146
+Port đích: 2016
+Port Gateway: 20160
+Windows Tailscale IP: 100.x.x.x
+VPS Tailscale IP: 100.x.x.x
+Không tự ý thay thông số nếu chưa được quản trị viên xác nhận.

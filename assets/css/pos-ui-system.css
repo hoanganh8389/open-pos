@@ -3074,14 +3074,45 @@ body.pos-ui-v2 .pos-report-compact {
 }
 
 .pos-report-workspace {
+  position: relative;
   display: grid;
-  grid-template-columns: 246px minmax(0, 1fr);
+  /* Bề rộng khung "Tiêu chí tìm kiếm": mặc định 246px, người dùng KÉO GIÃN được
+     (tay nắm .pos-report-sidebar-resizer, pos-ui-system.js lưu theo từng báo cáo). */
+  grid-template-columns: var(--pos-report-sidebar-w, 246px) minmax(0, 1fr);
   gap: 8px;
   flex: 1 1 auto;
   min-height: 0;
 }
 
 .pos-report-workspace.is-filter-collapsed { grid-template-columns: 38px minmax(0, 1fr); }
+
+/* Tay nắm kéo giãn — nằm đúng trong khe 8px giữa khung lọc và bảng */
+.pos-report-sidebar-resizer {
+  position: absolute;
+  top: 8px;
+  bottom: 0;
+  left: var(--pos-report-sidebar-w, 246px);
+  z-index: 20;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.pos-report-sidebar-resizer::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 4px;
+  height: 44px;
+  border-radius: 3px;
+  background: #aebfd3;
+  transform: translateY(-50%);
+  transition: background-color .15s ease, height .15s ease;
+}
+.pos-report-sidebar-resizer:hover::after,
+.pos-report-workspace.is-sidebar-resizing .pos-report-sidebar-resizer::after { height: 88px; background: #2563eb; }
+.pos-report-workspace.is-sidebar-resizing { cursor: col-resize; user-select: none; }
+.pos-report-workspace.is-filter-collapsed .pos-report-sidebar-resizer { display: none; }
 .pos-report-compact .pos-filter-panel { align-self: stretch; min-height: 0; margin: 8px 0 0; padding: 10px !important; }
 .pos-report-sidebar-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: max-content; margin: -21px 0 8px 2px; padding: 0 6px; background: #f7f9fc; color: #24364d; font-size: 11px; font-weight: 700; }
 .pos-report-sidebar-title button { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid #aebfd3; border-radius: 5px; background: #fff; color: #2459b8; font-size: 18px; }
@@ -3135,6 +3166,7 @@ body.pos-ui-v2 .pos-report-compact table.pos-smart-grid .pos-smart-grid-filter {
 @media (max-width: 760px) {
   body.pos-ui-v2 .pos-report-compact { display: block; height: auto; min-height: 100%; overflow-y: auto; }
   .pos-report-workspace { display: block; }
+  .pos-report-sidebar-resizer { display: none; }
   .pos-report-compact .pos-filter-panel { margin-bottom: 8px; }
   .pos-report-compact table.pos-smart-grid :is(th, td):nth-child(-n+3) { position: static; left: auto; box-shadow: none; }
   .pos-operation-main { min-height: 520px; }
