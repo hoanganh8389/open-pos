@@ -513,6 +513,90 @@ class TGS_POS_HTsoft_Invoice_Push
         return $payments;
     }
 
+    /**
+     * Tên HTTT HTsoft của MỘT phiếu thu local — đúng phép quy đổi payments_of() dùng khi đẩy đơn:
+     * 'httt_<ID>' → HTTT đó; voucher → HTTT voucher; tiền mặt → "Tiền mặt"; còn lại → "QR VTB CT".
+     */
+    private static function httt_name_of_receipt(string $raw, string $label): string
+    {
+        $method = strtolower($raw);
+        if (stripos($raw, 'httt_') === 0) {
+            $h = self::httt_by_id(substr($raw, 5));
+            if (!empty($h['id'])) {
+                return $h['ten'] !== '' ? (string) $h['ten'] : $label;
+            }
+        }
+        if (stripos($raw, 'voucher') === 0) {
+            $vmap = (array) apply_filters('tgs_pos_htsoft_voucher_httt', [
+                'voucher_20k' => 'Voucher 20K - TGS Dokma Eco',
+                'voucher_37k' => 'Voucher 37K - TGS Dokma Premium',
+                'voucher'     => 'VOUCHER',
+            ]);
+            $hv = self::httt_by_name((string) ($vmap[$method] ?? ($vmap['voucher'] ?? 'VOUCHER')));
+            if (!empty($hv['id'])) {
+                return (string) $hv['ten'];
+            }
+        }
+        $is_cash = $method === 'cash'
+            || mb_stripos($label, 'tiền mặt') !== false
+            || mb_stripos($label, 'tien mat') !== false;
+        $h = self::httt_by_name($is_cash ? 'Tiền mặt' : 'QR VTB CT');
+        return (string) ($h['ten'] ?? ($is_cash ? 'Tiền mặt' : 'QR VTB CT'));
+    }
+
+    /**
+     * NHÃN HTTT ĐẠI DIỆN của đơn, tính từ các phiếu thu LOCAL đang có, theo ĐÚNG tên mà mình
+     * truyền sang HTsoft (cùng danh mục htsoft_hinhthuctt, cùng luật representative_httt():
+     * một loại → loại đó, nhiều loại → "Đa HTTT"). Chỉ đọc bảng local — chạy được cả khi HTsoft
+     * mất kết nối. Dùng để báo cáo hiện đúng nhãn sau "Sửa hình thức" khi chưa đẩy được HTsoft.
+     *
+     * Trả '' khi: đơn chưa có phiếu thu, hoặc đơn ĐỔI TRẢ có đối trừ (nhãn "Đối trừ công nợ"/
+     * "Đa HTTT" của loại này phải đọc phiếu thu thật bên HTsoft — không đoán ở đây).
+     */
+    public static function httt_label_from_local_receipts(int $order_id): string
+    {
+        global $wpdb;
+        $lt = $wpdb->prefix . 'local_ledger';
+        $mt = $wpdb->prefix . 'local_ledger_meta';
+        $order = $wpdb->get_row($wpdb->prepare("SELECT * FROM `{$lt}` WHERE local_ledger_id=%d", $order_id));
+        if (!$order || self::has_offset_netting($order)) {
+            return '';
+        }
+        $type_receipt = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT m.local_ledger_meta_value
+               FROM `{$lt}` r LEFT JOIN `{$mt}` m ON m.local_ledger_meta_id = r.local_ledger_meta_id
+              WHERE r.local_ledger_type=%d AND r.local_ledger_parent_id=%d
+                AND (r.is_deleted = 0 OR r.is_deleted IS NULL) AND r.local_ledger_total_amount > 0
+              ORDER BY r.local_ledger_id ASC",
+            $type_receipt,
+            $order_id
+        ), ARRAY_A);
+
+        $names = [];
+        foreach ((array) $rows as $row) {
+            $rm = json_decode((string) ($row['local_ledger_meta_value'] ?? ''), true);
+            $rm = is_array($rm) ? $rm : [];
+            // receipt_method_source = khoá chi tiết (httt_<ID>, voucher_20k, cổng QR…); receipt_method = khoá gộp.
+            $raw = trim((string) ($rm['receipt_method_source'] ?? $rm['receipt_method'] ?? $rm['payment_method'] ?? ''));
+            if ($raw === '') {
+                continue;
+            }
+            $name = trim(self::httt_name_of_receipt($raw, (string) ($rm['payment_method_label'] ?? '')));
+            if ($name !== '') {
+                $names[$name] = true;
+            }
+        }
+        if (empty($names)) {
+            return '';
+        }
+        if (count($names) > 1) {
+            $da = self::httt_by_name('Đa HTTT');
+            return (string) ($da['ten'] ?? 'Đa HTTT');
+        }
+        return (string) array_key_first($names);
+    }
+
     /** Tên HTTT "QR VTB CT" (theo danh mục HTsoft đồng bộ). */
     private static function qr_httt_name(): string
     {
