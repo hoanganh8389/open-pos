@@ -507,6 +507,20 @@ final class TGS_POS_BCTK_Sales_Service
                    AND d.created_at BETWEEN %s AND %s
                  ORDER BY d.created_at DESC, d.local_ledger_code";
         $rows = $wpdb->get_results($wpdb->prepare($sql, self::APPROVED, self::APPROVED, $from . ' 00:00:00', $to . ' 23:59:59'), ARRAY_A) ?: [];
+        /*
+         * Hình thức thanh toán có thể được sửa sau khi bán. Khi đó dữ liệu đúng
+         * nằm ở các phiếu thu con, còn payment_method_label_htsoft trên phiếu
+         * bán chỉ là snapshot và có thể vẫn giữ nhãn cũ. Lấy nhãn hiện tại theo
+         * phiếu thu để danh sách khớp modal Lịch sử thanh toán.
+         */
+        $sale_ids = [];
+        foreach ($rows as $row) {
+            if ((string) ($row['lt'] ?? '') === '10') {
+                $sale_ids[] = (int) ($row['ledger_id'] ?? 0);
+            }
+        }
+        $receipt_payment_labels = self::receipt_payment_labels($sale_ids);
+
         // Phiếu hoàn ĐÃ ĐỐI TRỪ (đổi trả) không còn nợ khách: trừ phần đối trừ khỏi Còn nợ.
         $return_ids = [];
         foreach ($rows as $row) {
@@ -536,15 +550,19 @@ final class TGS_POS_BCTK_Sales_Service
              */
             $kenh_dyn = $return ? '' : trim((string) ($row['kenh_dyn'] ?? ''));
             $ly_do_dyn = $return ? '' : trim((string) ($row['ly_do_dyn'] ?? ''));
+            $ledger_id = (int) $row['ledger_id'];
+            $payment_label = !$return && isset($receipt_payment_labels[$ledger_id])
+                ? $receipt_payment_labels[$ledger_id]
+                : (string) ($row['httt'] ?? '');
             $out[] = [
                 'sale_ledger_id' => $return && (int) $row['parent_ledger_id'] > 0
                     ? (int) $row['parent_ledger_id']
-                    : (int) $row['ledger_id'],
+                    : $ledger_id,
                 'pbh' => (string) $row['pbh'], 'ngay' => (string) $row['ngay'],
                 'ly_do' => $return ? 'NTH1' : ($ly_do_dyn !== '' ? $ly_do_dyn : 'XBA'), 'tra_lai' => $return,
                 'kh_ma' => (string) $row['kh_ma'], 'kh_ten' => (string) $row['kh_ten'],
                 'kh_dt' => (string) $row['kh_dt'], 'nv_ten' => (string) $row['nv_ten'],
-                'nv_ma' => (string) $row['nv_ma'], 'httt' => (string) ($row['httt'] ?? ''),
+                'nv_ma' => (string) $row['nv_ma'], 'httt' => $payment_label,
                 'tong' => $report_total, 'doanh_thu' => $return ? -abs($total) : $total,
                 'da_tra' => $paid,
                 'doi_tru' => $return ? (float) ($offsets[(int) $row['ledger_id']] ?? 0) : 0,
@@ -558,6 +576,71 @@ final class TGS_POS_BCTK_Sales_Service
             ];
         }
         return self::filter($out, $search, ['pbh', 'ly_do', 'kh_ma', 'kh_ten', 'kh_dt', 'nv_ten', 'nv_ma', 'httt']);
+    }
+
+    /**
+     * Nhãn thanh toán hiện tại của phiếu bán, dựng từ các phiếu thu con.
+     * Một hình thức duy nhất giữ nguyên nhãn; nhiều hình thức khác nhau hiện
+     * "Đa HTTT". Phiếu bán không có phiếu thu sẽ dùng snapshot cũ ở caller.
+     */
+    private static function receipt_payment_labels(array $order_ids)
+    {
+        global $wpdb;
+
+        $order_ids = array_values(array_unique(array_filter(array_map('intval', $order_ids))));
+        if (!$order_ids) {
+            return [];
+        }
+
+        $tables = self::tables();
+        if (!$tables || empty($tables['meta'])) {
+            return [];
+        }
+
+        $receipt_type = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+        $placeholders = implode(',', array_fill(0, count($order_ids), '%d'));
+        $sql = "SELECT r.local_ledger_parent_id AS order_id, mt.local_ledger_meta_value
+                  FROM {$tables['ledger']} r
+                  LEFT JOIN {$tables['meta']} mt ON mt.local_ledger_meta_id = r.local_ledger_meta_id
+                 WHERE r.local_ledger_parent_id IN ({$placeholders})
+                   AND r.local_ledger_type = %d
+                   AND r.local_ledger_approver_status = %d
+                   AND (r.is_deleted = 0 OR r.is_deleted IS NULL)
+                 ORDER BY r.local_ledger_id ASC";
+        $params = array_merge($order_ids, [$receipt_type, self::APPROVED]);
+        $rows = $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A) ?: [];
+        $labels = [];
+
+        foreach ($rows as $row) {
+            $order_id = (int) ($row['order_id'] ?? 0);
+            $meta = json_decode((string) ($row['local_ledger_meta_value'] ?? ''), true);
+            $meta = is_array($meta) ? $meta : [];
+            $source = trim((string) ($meta['receipt_method_source']
+                ?? $meta['receipt_method']
+                ?? $meta['payment_method']
+                ?? 'cash'));
+            $method = trim((string) ($meta['receipt_method'] ?? $meta['payment_method'] ?? $source));
+            $label = trim((string) ($meta['payment_method_label'] ?? ''));
+
+            if (stripos($source, 'ttck_up_') === 0 || mb_stripos($label, 'qr đi') !== false) {
+                $label = 'QR VTB CT' . (mb_stripos($label, 'đối trừ') !== false ? ' (đối trừ)' : '');
+            } elseif ($label === '' && class_exists('TGS_POS_Payment_Method')) {
+                $label = TGS_POS_Payment_Method::label($source !== '' ? $source : $method);
+            }
+            if ($label === '') {
+                $label = $method === 'cash' ? 'Tiền mặt' : strtoupper($method);
+            }
+
+            $key = mb_strtolower($label);
+            $labels[$order_id][$key] = $label;
+        }
+
+        $out = [];
+        foreach ($labels as $order_id => $order_labels) {
+            $values = array_values($order_labels);
+            $out[$order_id] = count($values) > 1 ? 'Đa HTTT' : (string) ($values[0] ?? '');
+        }
+        return $out;
     }
 
     public static function sales($from, $to, $kind = 'sale', $search = '')
@@ -624,6 +707,7 @@ final class TGS_POS_BCTK_Sales_Service
                    AND ({$ngay_expr}) BETWEEN %s AND %s
                  ORDER BY ngay DESC, p.local_ledger_code";
         $rows = $wpdb->get_results($wpdb->prepare($sql, self::APPROVED, $from . ' 00:00:00', $to . ' 23:59:59'), ARRAY_A) ?: [];
+        $receipt_payment_labels = self::receipt_payment_labels(array_column($rows, 'sale_ledger_id'));
         $skus = array_column($rows, 'sku');
         $info = self::product_info($skus);
         $groups = self::product_groups($skus);
@@ -678,11 +762,14 @@ final class TGS_POS_BCTK_Sales_Service
             $unit_price = self::rounded_unit_price($gross, $qty, $total);
             $discount = max(0, $unit_price * $qty - $total);
             $return = (string) $row['it'] === '3';
+            $sale_ledger_id = (int) $row['sale_ledger_id'];
+            $payment_label = $receipt_payment_labels[$sale_ledger_id]
+                ?? (string) ($row['httt'] ?? '');
             // Kênh/Lý do xuất động cho dòng bán — xem chú thích ở sales_summary().
             $kenh_dyn = $return ? '' : trim((string) ($row['kenh_dyn'] ?? ''));
             $ly_do_dyn = $return ? '' : trim((string) ($row['ly_do_dyn'] ?? ''));
             $out[] = [
-                'sale_ledger_id' => (int) $row['sale_ledger_id'],
+                'sale_ledger_id' => $sale_ledger_id,
                 'sku' => $sku, 'ten' => (string) ($product['name'] ?? ''), 'nhom' => (string) ($group['nhom'] ?? ''),
                 'ngay' => (string) $row['ngay'], 'pbh' => (string) $row['pbh'],
                 'ly_do' => $return ? 'NTH1' : ($ly_do_dyn !== '' ? $ly_do_dyn : 'XBA'),
@@ -695,7 +782,7 @@ final class TGS_POS_BCTK_Sales_Service
                 'nv_ten' => (string) $row['nv_ten'], 'nv_ma' => (string) $row['nv_ma'],
                 'kh_ten' => (string) $row['kh_ten'], 'kh_ma' => (string) $row['kh_ma'], 'kh_dt' => (string) $row['kh_dt'],
                 'ghi_chu' => self::note($row['ghi_chu']), 'dvt' => (string) ($row['dvt_ban'] ?: ($units[$sku] ?? ($group['dvcb'] ?? ($product['unit'] ?? $row['dvcb_local'])))),
-                'sl_dvmr' => (float) $row['sl_dvmr'] ?: $qty / $ratio, 'httt' => (string) ($row['httt'] ?? ''),
+                'sl_dvmr' => (float) $row['sl_dvmr'] ?: $qty / $ratio, 'httt' => $payment_label,
                 'so_lo' => (string) $row['so_lo'], 'exp' => (string) ($row['exp_date'] ?? ''),
                 'kenh' => $kenh_dyn !== '' ? $kenh_dyn : 'Tại shop',
             ];
