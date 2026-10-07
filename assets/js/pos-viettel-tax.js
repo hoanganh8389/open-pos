@@ -647,10 +647,30 @@ function initViettelTaxPage() {
       return this._doRecoverInvoiceNo(saleLedgerId, saleCode);
     },
 
-    async _doRecoverInvoiceNo(saleLedgerId, saleCode, manualNo) {
+    // ── TRA VIETTEL ĐỀN BÙ: đơn huỷ gửi thuế / chưa gửi, hoá đơn đã lập bù trên Viettel ──
+    // Nhập SỐ HOÁ ĐƠN → máy chủ tra số đó trên Viettel, có thật mới gắn vào đơn và chốt
+    // "Thành công". KHÔNG gửi gì lên Viettel / cơ quan thuế.
+    compensateInvoiceNoFromLedgerDetail() {
+      const item = this.ledgerDetail.item;
+      if (!item) return;
+      const saleLedgerId = item.sale_ledger_id;
+      const saleCode = item.local_ledger_code || '';
+      const entered = window.prompt(
+        'TRA VIETTEL ĐỀN BÙ' + (saleCode ? (' — đơn ' + saleCode) : '') + '\n\n'
+        + 'Nhập SỐ HÓA ĐƠN đã lập trên Viettel (vd C26MPT12345).\n'
+        + 'Máy sẽ tra số này trên Viettel; có thật thì gắn vào đơn và chuyển đơn thành "đã gửi thuế". KHÔNG gửi lại hóa đơn.'
+      );
+      if (entered === null) return;
+      const clean = String(entered || '').trim();
+      if (!clean) { this.showToast('error', 'Chưa nhập số hóa đơn.'); return; }
+      this.closeLedgerDetail();
+      return this._doRecoverInvoiceNo(saleLedgerId, saleCode, clean, true);
+    },
+
+    async _doRecoverInvoiceNo(saleLedgerId, saleCode, manualNo, compensate) {
       if (!saleLedgerId) return;
       if (window.tgsPosActivity) {
-        window.tgsPosActivity.push('tax_recover_no', { order_id: Number(saleLedgerId) || 0, source: manualNo ? 'nhap_tay' : 'nut_tra_so' });
+        window.tgsPosActivity.push('tax_recover_no', { order_id: Number(saleLedgerId) || 0, source: compensate ? 'den_bu' : (manualNo ? 'nhap_tay' : 'nut_tra_so') });
       }
       this.statusPanel.isLoading = true;
       try {
@@ -660,6 +680,7 @@ function initViettelTaxPage() {
         fd.append('nonce', this.nonce);
         fd.append('blog_id', String(this.blogId || ''));
         if (manualNo) fd.append('manual_invoice_no', manualNo);
+        if (compensate) fd.append('compensate', '1');
         const resp = await fetch(this.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
         const rawText = await resp.text();
         let result;

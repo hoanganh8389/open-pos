@@ -1170,6 +1170,13 @@ HTML;
                     x-on:click="recoverInvoiceNoFromLedgerDetail()"
                     title="Đơn chưa được cấp số: tra số hóa đơn theo mã giao dịch cũ rồi gửi cơ quan thuế (KHÔNG tạo hóa đơn mới)."
                     class="pos-btn pos-btn-secondary text-amber-700">Tra số Viettel</button>
+                <!-- TRA VIETTEL ĐỀN BÙ: đơn huỷ gửi thuế / chưa gửi mà hoá đơn đã lập bù trên Viettel → nhập SỐ HOÁ ĐƠN,
+                     máy tra số đó trên Viettel, có thật thì gắn vào đơn + chốt "Thành công". KHÔNG gửi lại. -->
+                <button type="button"
+                    x-show="ledgerDetail.item && ledgerDetail.item.document_type !== 'return_adjustment' && ledgerDetail.item.invoice_state !== 'done' && !ledgerDetail.item.invoice_no && !isPromoOnlyRow(ledgerDetail.item)"
+                    x-on:click="compensateInvoiceNoFromLedgerDetail()"
+                    title="Hóa đơn đã lập bù trên Viettel: nhập số hóa đơn, máy tra trên Viettel rồi gắn vào đơn (đơn thành đã gửi thuế). KHÔNG gửi lại hóa đơn."
+                    class="pos-btn pos-btn-secondary text-emerald-700">Tra Viettel đền bù</button>
                 <!-- GỬI EMAIL (portal Viettel): gửi hóa đơn tới 1+ email BẤT KỲ, dùng chính hệ thống Viettel nên
                      đúng định dạng hóa đơn chính thức. Mở modal thêm/xóa địa chỉ. Cần bật + cấu hình tài khoản
                      portal ở "Cài đặt gửi mail" → mục 3. -->
