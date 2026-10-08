@@ -494,10 +494,8 @@ final class TGS_POS_BCTK_Sales_Service
                        {$payment_field},
                        JSON_UNQUOTE(JSON_EXTRACT(d.local_ledger_advance_meta, '$.pos_sale_source')) AS kenh_dyn,
                        JSON_UNQUOTE(JSON_EXTRACT(d.local_ledger_advance_meta, '$.export_reason.code')) AS ly_do_dyn,
-<<<<<<< Updated upstream
                        COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(d.local_ledger_advance_meta, '$.htsoft.bhdcode')), ''),
                                 JSON_UNQUOTE(JSON_EXTRACT(d.local_ledger_advance_meta, '$.htsoft.bhtcode'))) AS ma_htsoft,
-=======
                        EXISTS (
                            SELECT 1
                              FROM {$tables['ledger']} promo_ledger
@@ -516,7 +514,6 @@ final class TGS_POS_BCTK_Sales_Service
                                   OR promo_item.local_ledger_item_note LIKE 'Quà tặng ngoài%'
                               )
                        ) AS km_thu_cong,
->>>>>>> Stashed changes
                        (SELECT COALESCE(SUM(ch.local_ledger_total_amount), 0)
                           FROM {$tables['ledger']} ch
                          WHERE ch.local_ledger_parent_id = d.local_ledger_id

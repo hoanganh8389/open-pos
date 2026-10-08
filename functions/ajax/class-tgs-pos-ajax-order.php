@@ -6937,6 +6937,19 @@ class TGS_POS_Ajax_Order
         return $has_advance_meta;
     }
 
+    /**
+     * Mã phiếu HTsoft đã mapping, đọc từ cột JSON local_ledger_advance_meta.
+     * bhdcode = hoá đơn bán; bhtcode = phiếu hoàn. '' nếu chưa đẩy/đồng bộ.
+     */
+    private static function read_htsoft_code_from_meta($advance_meta_json)
+    {
+        $adv = json_decode((string) $advance_meta_json, true);
+        if (is_array($adv) && isset($adv['htsoft']) && is_array($adv['htsoft'])) {
+            return (string) ($adv['htsoft']['bhdcode'] ?? ($adv['htsoft']['bhtcode'] ?? ''));
+        }
+        return '';
+    }
+
     private static function format_list_order_row($row, $status_map, $receipt_payment_snapshots = [])
     {
         $order_id = intval($row['local_ledger_id'] ?? 0);
@@ -7106,13 +7119,7 @@ class TGS_POS_Ajax_Order
         ]);
 
         // Mã phiếu HTsoft đã mapping (AddIn/connector trả về, lưu ở advance_meta.htsoft).
-        // bhdcode = hoá đơn bán; bhtcode = phiếu hoàn. '' nếu chưa đẩy/đồng bộ.
-        $ma_htsoft = '';
-        $htsoft_adv = json_decode((string) ($row['local_ledger_advance_meta'] ?? ''), true);
-        if (is_array($htsoft_adv) && isset($htsoft_adv['htsoft']) && is_array($htsoft_adv['htsoft'])) {
-            $ma_htsoft = (string) ($htsoft_adv['htsoft']['bhdcode']
-                ?? ($htsoft_adv['htsoft']['bhtcode'] ?? ''));
-        }
+        $ma_htsoft = self::read_htsoft_code_from_meta($row['local_ledger_advance_meta'] ?? '');
 
         return [
             'id' => $order_id,

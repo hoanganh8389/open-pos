@@ -58,15 +58,10 @@ $report_config = [
     'sales_summary' => [
         'title' => 'Tổng hợp bán hàng', 'action' => 'tgs_pos_sales_summary_report', 'count' => 'phiếu', 'kind' => true, 'order_details' => true,
         'columns' => [
-<<<<<<< Updated upstream
             ['key' => 'pbh', 'label' => 'Phiếu bán hàng'], ['key' => 'ma_htsoft', 'label' => 'Mã HTsoft'],
             ['key' => 'ngay', 'label' => 'Ngày'], ['key' => 'ly_do', 'label' => 'Lý do'],
-            ['key' => 'tra_lai', 'label' => 'Trả lại'], ['key' => 'kh_ma', 'label' => 'Mã KH'], ['key' => 'kh_ten', 'label' => 'Khách hàng'],
-=======
-            ['key' => 'pbh', 'label' => 'Phiếu bán hàng'], ['key' => 'ngay', 'label' => 'Ngày'], ['key' => 'ly_do', 'label' => 'Lý do'],
             ['key' => 'tra_lai', 'label' => 'Trả lại'], ['key' => 'km_thu_cong', 'label' => 'Thêm quà thủ công'],
             ['key' => 'kh_ma', 'label' => 'Mã KH'], ['key' => 'kh_ten', 'label' => 'Khách hàng'],
->>>>>>> Stashed changes
             ['key' => 'kh_dt', 'label' => 'Điện thoại'], ['key' => 'nv_ten', 'label' => 'Nhân viên'], ['key' => 'nv_ma', 'label' => 'Mã NV'],
             ['key' => 'httt', 'label' => 'Thanh toán'], ['key' => 'tong', 'label' => 'Tổng tiền', 'money' => true],
             ['key' => 'doanh_thu', 'label' => 'Doanh thu', 'money' => true], ['key' => 'da_tra', 'label' => 'Đã trả', 'money' => true],
