@@ -1002,7 +1002,10 @@ function renderOrdersTable() {
         return `
                 <tr class="border-b hover:bg-gray-50 cursor-pointer" data-order-id="${Number(order.id || 0)}">
                     <td class="py-1 px-1 text-center">${idx + 1}</td>
-                    <td class="py-1 px-1"><span class="inline-flex items-center">${escapeHtml(order.code || '')}${promoGiftIcon}</span></td>
+                    <td class="py-1 px-1">
+                        <span class="inline-flex items-center">${escapeHtml(order.code || '')}${promoGiftIcon}</span>
+                        ${order.ma_htsoft ? `<div class="text-[11px] text-sky-600 leading-tight" title="Mã phiếu trên HTsoft">HT: ${escapeHtml(order.ma_htsoft)}</div>` : ''}
+                    </td>
                     <td class="py-1 px-1">${escapeHtml(order.customer_name || 'Khách lẻ')}</td>
                     <td class="py-1 px-1">${escapeHtml(order.customer_phone || order.user_login || '-')}</td>
                     <td class="py-1 px-1">${escapeHtml(order.payment_display_text || order.payment_method_label || getPaymentMethodText(order.payment_method))}</td>
