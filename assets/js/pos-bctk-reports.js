@@ -539,6 +539,7 @@
         var totalLineAmount = 0;
         var info = [
             ['Mã phiếu', detail.code || ''],
+            ['Mã HTsoft', detail.ma_htsoft || '(chưa đẩy)'],
             ['Ngày giờ', dateTime(detail.created_at || '')],
             ['Nhân viên', detail.cashier_name || ''],
             ['Khách hàng', detail.customer_name || 'Khách lẻ'],

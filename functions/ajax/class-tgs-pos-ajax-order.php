@@ -7105,9 +7105,19 @@ class TGS_POS_Ajax_Order
             'issued_vouchers' => $issued_vouchers,
         ]);
 
+        // Mã phiếu HTsoft đã mapping (AddIn/connector trả về, lưu ở advance_meta.htsoft).
+        // bhdcode = hoá đơn bán; bhtcode = phiếu hoàn. '' nếu chưa đẩy/đồng bộ.
+        $ma_htsoft = '';
+        $htsoft_adv = json_decode((string) ($row['local_ledger_advance_meta'] ?? ''), true);
+        if (is_array($htsoft_adv) && isset($htsoft_adv['htsoft']) && is_array($htsoft_adv['htsoft'])) {
+            $ma_htsoft = (string) ($htsoft_adv['htsoft']['bhdcode']
+                ?? ($htsoft_adv['htsoft']['bhtcode'] ?? ''));
+        }
+
         return [
             'id' => $order_id,
             'code' => $row['local_ledger_code'],
+            'ma_htsoft' => $ma_htsoft,
             'is_promo_split' => !empty($row['local_ledger_parent_id'])
                 && self::sale_code_looks_like_promo_split($row['local_ledger_code'] ?? ''),
             'status' => $status_map[$status] ?? ('Trạng thái #' . $status),
@@ -8311,6 +8321,8 @@ class TGS_POS_Ajax_Order
             'export_reason' => class_exists('TGS_POS_Export_Reason')
                 ? TGS_POS_Export_Reason::read_from_meta($order->local_ledger_advance_meta ?? '')
                 : '',
+            // Mã phiếu HTsoft đã mapping (bhdcode bán / bhtcode hoàn). '' nếu chưa đẩy.
+            'ma_htsoft' => self::read_htsoft_code_from_meta($order->local_ledger_advance_meta ?? ''),
             'has_return' => $return_count > 0 ? 1 : 0,
             'return_count' => $return_count,
             'printed' => $printed,
