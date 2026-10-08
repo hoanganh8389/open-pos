@@ -553,6 +553,15 @@ class TGS_POS_Ajax_Order
              * còn QR dùng nguyên receipt_no đã chuẩn hoá từ invoiceCode của tab.
              */
             $qr_bill_code = $receipt_no_normalized !== '' ? $receipt_no_normalized : $sale_code;
+            /*
+             * Mã vừa chốt thuộc dãy của chính shop (không phải placeholder chờ
+             * HTsoft cấp số) thì nó LÀ mã phiếu cuối cùng → QR dùng đúng mã này,
+             * kể cả khi máy khác vừa lấy mất số đang hiện trên tab.
+             */
+            if (class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'own_series_seq')
+                && TGS_POS_Sale_Code::own_series_seq($sale_code) > 0) {
+                $qr_bill_code = $sale_code;
+            }
 
             $payment = TTCK_API::create_payment([
                 'bank_id' => $payment_plan['online_gateway_id'],
@@ -672,6 +681,14 @@ class TGS_POS_Ajax_Order
         $commit_result = self::commit_pos_sale($sale_args);
 
         if (is_wp_error($commit_result)) {
+            // Đơn KHÔNG lưu được → trả lại số vừa chốt (nếu chưa máy nào lấy số
+            // sau đó) để dãy mã phiếu không thủng. Xem release_sale_sequence().
+            if (class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'release_sale_sequence')) {
+                $failed_seq = TGS_POS_Sale_Code::own_series_seq($sale_code);
+                if ($failed_seq > 0) {
+                    TGS_POS_Sale_Code::release_sale_sequence($failed_seq);
+                }
+            }
             wp_send_json_error(['message' => $commit_result->get_error_message()]);
         }
 
@@ -1616,7 +1633,15 @@ class TGS_POS_Ajax_Order
         // dùng bộ đếm local (theo thứ tự db local) như yêu cầu.
         $push_on = class_exists('TGS_POS_HTsoft_Invoice_Push')
             && TGS_POS_HTsoft_Invoice_Push::push_enabled();
-        if ($push_on && class_exists('TGS_POS_HTsoft_Sale_Code')) {
+        /*
+         * Chế độ mã 'htsoft' (tuân theo lệ mã HTsoft, 09/10/2026): BỘ ĐẾM CỦA
+         * MÌNH là gốc — số kế tiếp = số cuối đã lưu + 1, đọc thẳng DB mỗi lần
+         * mở tab. Không hỏi HTsoft (khi đẩy, mình gửi kèm đúng số này lên).
+         */
+        // Chốt 09/10/2026: BTsoft cấp mã ở MỌI chế độ, HTsoft không cấp số nữa →
+        // không bao giờ hỏi số kế tiếp của HTsoft (trừ khi lớp cấp mã chưa nạp).
+        $own_series = class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'mode');
+        if ($push_on && !$own_series && class_exists('TGS_POS_HTsoft_Sale_Code')) {
             $htsoft = TGS_POS_HTsoft_Sale_Code::next();
             if ($htsoft !== '') {
                 return $htsoft;
@@ -1736,17 +1761,14 @@ class TGS_POS_Ajax_Order
             return true;
         }
 
-        $parsed = TGS_POS_Sale_Code::parse_sale_code($requested_sale_code);
-        if (!$parsed || !empty($parsed['is_split'])) {
+        // Chỉ mã thuộc ĐÚNG dãy đang dùng của shop (mã shop + mốc của chế độ
+        // đang bật, không phải bill Z) mới được chốt — xem own_series_seq().
+        $seq = TGS_POS_Sale_Code::own_series_seq($requested_sale_code);
+        if ($seq <= 0) {
             return false;
         }
 
-        $prefix = strtoupper((string) TGS_POS_Sale_Code::site_prefix());
-        if ($prefix !== '' && strtoupper((string) $parsed['prefix']) !== $prefix) {
-            return false;
-        }
-
-        return TGS_POS_Sale_Code::claim_sale_sequence($parsed['seq']);
+        return TGS_POS_Sale_Code::claim_sale_sequence($seq);
     }
 
     /** Mã khách gửi lên có bị đổi ở lần chốt gần nhất không (để trả về JS). */

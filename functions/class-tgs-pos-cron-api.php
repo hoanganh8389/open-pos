@@ -428,7 +428,7 @@ final class TGS_POS_Cron_Api
                     AND l.local_ledger_approver_status = 1
                     AND l.created_at BETWEEN %s AND %s
                     AND vi.invoice_state = 'done'
-                    AND l.local_ledger_code NOT LIKE 'BT%%'
+                    AND (COALESCE(JSON_UNQUOTE(JSON_EXTRACT(l.local_ledger_advance_meta, '$.htsoft.bhdcode')), '') <> '' OR l.local_ledger_code NOT REGEXP '^(BT|[A-Za-z0-9]+(B[T-Zt-z]|[C-Zc-z][A-Za-z])[0-9]+Z?$|[A-Za-z0-9]+[.]B[0-9]+$)')
                     AND " . $not_done('l') . "
                   ORDER BY l.local_ledger_id ASC",
                 $from,
@@ -455,7 +455,7 @@ final class TGS_POS_Cron_Api
                    INNER JOIN {$L} r ON r.local_ledger_id = q.return_ledger_id
                   WHERE q.blog_id = %d AND q.created_at BETWEEN %s AND %s
                     AND q.adjustment_invoice_no IS NOT NULL AND q.adjustment_invoice_no <> ''
-                    AND r.local_ledger_code NOT LIKE 'BT%%'
+                    AND (COALESCE(JSON_UNQUOTE(JSON_EXTRACT(r.local_ledger_advance_meta, '$.htsoft.bhtcode')), '') <> '' OR r.local_ledger_code NOT REGEXP '^(BT|[A-Za-z0-9]+(B[T-Zt-z]|[C-Zc-z][A-Za-z])[0-9]+Z?$|[A-Za-z0-9]+[.]B[0-9]+$)')
                     AND " . $not_done('r') . "
                   ORDER BY r.local_ledger_id ASC",
                 get_current_blog_id(),
@@ -593,7 +593,7 @@ final class TGS_POS_Cron_Api
               WHERE l.local_ledger_type = 10 AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
                 AND l.local_ledger_approver_status = 1
                 AND l.created_at BETWEEN %s AND %s
-                AND l.local_ledger_code NOT LIKE 'BT%%'
+                AND (COALESCE(JSON_UNQUOTE(JSON_EXTRACT(l.local_ledger_advance_meta, '$.htsoft.bhdcode')), '') <> '' OR l.local_ledger_code NOT REGEXP '^(BT|[A-Za-z0-9]+(B[T-Zt-z]|[C-Zc-z][A-Za-z])[0-9]+Z?$|[A-Za-z0-9]+[.]B[0-9]+$)')
                 AND " . $done('l') . "
               ORDER BY l.local_ledger_id ASC",
             $from,
@@ -616,7 +616,7 @@ final class TGS_POS_Cron_Api
                    LEFT JOIN {$L} s  ON s.local_ledger_id = q.sale_ledger_id
                    LEFT JOIN {$L} sp ON sp.local_ledger_id = s.local_ledger_parent_id AND sp.local_ledger_type = s.local_ledger_type
                   WHERE q.blog_id = %d AND q.created_at BETWEEN %s AND %s
-                    AND r.local_ledger_code NOT LIKE 'BT%%'
+                    AND (COALESCE(JSON_UNQUOTE(JSON_EXTRACT(r.local_ledger_advance_meta, '$.htsoft.bhtcode')), '') <> '' OR r.local_ledger_code NOT REGEXP '^(BT|[A-Za-z0-9]+(B[T-Zt-z]|[C-Zc-z][A-Za-z])[0-9]+Z?$|[A-Za-z0-9]+[.]B[0-9]+$)')
                     AND " . $done('r') . "
                   ORDER BY r.local_ledger_id ASC",
                 get_current_blog_id(),

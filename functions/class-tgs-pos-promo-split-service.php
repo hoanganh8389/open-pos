@@ -270,14 +270,25 @@ class TGS_POS_Promo_Split_Service
             return [];
         }
 
-        $promo_code = self::promo_code_of($main['code']);
+        /*
+         * Tìm theo MỌI dạng mã bill Z có thể có của phiếu cha: dạng đang dùng
+         * (cha + "Z") và dạng cũ {shop}Z{số}Z của đơn trước 09/10/2026 — không
+         * thì tách lại ở màn Kiểm tra gửi thuế sẽ đẻ thêm bill Z thứ hai.
+         */
+        $candidates = (class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'split_code_candidates'))
+            ? TGS_POS_Sale_Code::split_code_candidates($main['code'])
+            : [self::promo_code_of($main['code'])];
+        $candidates = array_values(array_filter($candidates));
+        if (empty($candidates)) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($candidates), '%s'));
         $row_id = intval($wpdb->get_var($wpdb->prepare(
             "SELECT local_ledger_id FROM {$wpdb->prefix}local_ledger
-              WHERE local_ledger_code = %s AND local_ledger_type = %d
+              WHERE local_ledger_code IN ({$in}) AND local_ledger_type = %d
                 AND (is_deleted = 0 OR is_deleted IS NULL)
-              LIMIT 1",
-            $promo_code,
-            self::TYPE_SALE_ORDER
+              ORDER BY local_ledger_id ASC LIMIT 1",
+            ...array_merge($candidates, [self::TYPE_SALE_ORDER])
         )));
 
         if ($row_id <= 0) {
@@ -628,7 +639,7 @@ class TGS_POS_Promo_Split_Service
             : 'Z';
     }
 
-    /** Mã bill Z suy từ mã phiếu cha (dạng mới đổi mốc "AA"→"Z"; cũ nối "Z"). */
+    /** Mã bill Z = mã phiếu cha + "Z". */
     private static function promo_code_of($parent_code)
     {
         return class_exists('TGS_POS_Sale_Code')

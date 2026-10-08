@@ -247,6 +247,99 @@ class TGS_POS_HTsoft_Invoice_Push
 
     /* ------------------------------------------- trả tiền phiếu hàng bán trả lại */
 
+    /**
+     * Mã mang DẠNG do BTsoft cấp: BT… (trước 09/10/2026), {shop}BT{số}[Z] (và các dải sau BU…ZZ),
+     * {shop}.B{số}. Từ 09/10/2026 HTsoft GHI ĐÚNG mã của BTsoft nên phiếu mang mã
+     * này VẪN CÓ THỂ đã lên HTsoft — muốn biết chắc phải hỏi ledger_on_htsoft().
+     */
+    public static function code_looks_local(string $code): bool
+    {
+        $code = strtoupper(trim($code));
+        if ($code === '') {
+            return false;
+        }
+
+        return strpos($code, 'BT') === 0
+            // {shop} + cặp chữ thuộc dải của chế độ 'bt' (BT…ZZ, xem SALE_SERIES_SIZE) + số [+Z]
+            || (bool) preg_match('/^[A-Z0-9]+(?:B[T-Z]|[C-Z][A-Z])\d+Z?$/', $code)
+            || (bool) preg_match('/^[A-Z0-9]+\.B\d+$/', $code);
+    }
+
+    /**
+     * PHIẾU ĐÃ LÊN HTsoft CHƯA — quyết định từ dữ kiện có sẵn, KHÔNG truy vấn.
+     *
+     * Trước 09/10/2026: "mã không bắt đầu bằng BT = đã lên" (HTsoft cấp mã đè
+     * lên). Nay BTsoft cấp mã và HTsoft ghi đúng mã đó, nên nhìn mã không còn
+     * biết được. Nguồn sự thật là META ĐẨY (advance_meta.htsoft.bhdcode/bhtcode,
+     * ghi khi đẩy thành công):
+     *
+     *   1. Có meta đẩy                                        → RỒI.
+     *   2. Mã dạng BTsoft (code_looks_local)                  → CHƯA.
+     *   3. Mã {shop}AA… / {shop}.A… thuộc dãy của shop đang ở chế độ 'htsoft'
+     *      và số LỚN HƠN số kế thừa (tức do BTsoft cấp)        → CHƯA.
+     *   4. Còn lại (mã của phần mềm cũ / HTsoft cấp ngày trước) → RỒI.
+     *
+     * @param bool $has_push_meta đã có mã đẩy trong meta chưa
+     */
+    public static function on_htsoft_by_facts(string $code, bool $has_push_meta, $blog_id = null): bool
+    {
+        $code = strtoupper(trim($code));
+        if ($code === '') {
+            return false;
+        }
+        if ($has_push_meta) {
+            return true;
+        }
+        if (self::code_looks_local($code)) {
+            return false;
+        }
+        if (class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'mode')
+            && TGS_POS_Sale_Code::mode($blog_id) === TGS_POS_Sale_Code::MODE_HTSOFT) {
+            $parent_code = substr($code, -1) === 'Z' ? substr($code, 0, -1) : $code; // bill Z xét theo mã cha
+            $sale_seq = TGS_POS_Sale_Code::own_series_seq($parent_code, $blog_id);
+            if ($sale_seq > 0 && $sale_seq > TGS_POS_Sale_Code::inherited_start($blog_id)) {
+                return false;
+            }
+            $return_seq = TGS_POS_Sale_Code::own_return_seq($code, $blog_id);
+            if ($return_seq > 0 && $return_seq > TGS_POS_Sale_Code::inherited_return_start($blog_id)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Phiếu (bán / hoàn / bill Z) ĐÃ CÓ TRÊN HTsoft CHƯA — đọc sổ của blog đang đứng.
+     * Bill Z xét theo phiếu cha (meta đẩy nằm ở phiếu cha).
+     */
+    public static function ledger_on_htsoft(int $ledger_id, ?string $code = null): bool
+    {
+        global $wpdb;
+        $L = $wpdb->prefix . 'local_ledger';
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_code, local_ledger_parent_id, local_ledger_type FROM `{$L}` WHERE local_ledger_id=%d",
+            $ledger_id
+        ), ARRAY_A);
+        if ($code === null) {
+            $code = $row ? (string) $row['local_ledger_code'] : '';
+        }
+        $code = strtoupper(trim((string) $code));
+        if ($code === '') {
+            return false;
+        }
+
+        $meta = self::get_meta($ledger_id);
+        $has_meta = trim((string) ($meta['bhdcode'] ?? '')) !== '' || trim((string) ($meta['bhtcode'] ?? '')) !== '';
+
+        if (!$has_meta && $row && (int) $row['local_ledger_type'] === 10
+            && (int) $row['local_ledger_parent_id'] > 0 && substr($code, -1) === 'Z') {
+            return self::ledger_on_htsoft((int) $row['local_ledger_parent_id']);
+        }
+
+        return self::on_htsoft_by_facts($code, $has_meta);
+    }
+
     /** Mã HTsoft (BHTCODE) của 1 phiếu hoàn local: meta htsoft.bhtcode, hoặc mã local đã đổi sang mã HTsoft. */
     public static function return_bhtcode(int $return_ledger_id): string
     {
@@ -260,7 +353,7 @@ class TGS_POS_HTsoft_Invoice_Push
             "SELECT local_ledger_code FROM `{$wpdb->prefix}local_ledger` WHERE local_ledger_id=%d",
             $return_ledger_id
         )));
-        return ($local !== '' && stripos($local, 'BT') !== 0) ? $local : '';
+        return ($local !== '' && self::ledger_on_htsoft($return_ledger_id, $local)) ? $local : '';
     }
 
     /** Thông tin modal trả tiền từ HTsoft (CHỈ ĐỌC). null khi thiếu connector/lỗi. */
@@ -1024,6 +1117,22 @@ class TGS_POS_HTsoft_Invoice_Push
             // KHÓA theo CHI NHÁNH khi cấp số phiếu: BHDCODE không có unique index (HTsoft
             // chỉ IF EXISTS trong sproc, không atomic) -> 2 người đẩy cùng lúc có thể trùng.
             // GET_LOCK (network-wide, mọi site/user cùng MySQL) serialize -> tuyệt đối không trùng.
+            /*
+             * BTsoft LÀ NƠI CẤP MÃ PHIẾU (09/10/2026, xem docs/ma-phieu-hai-che-do.md):
+             * HTsoft không tự cấp số nữa — gửi mã phiếu bán của mình ({shop}AA… hoặc
+             * {shop}BT…) làm số phiếu để HTsoft ghi ĐÚNG mã đó. Connector chỉ tự lấy
+             * số khác khi mã đã tồn tại bên HTsoft (khi đó mã local được ghi đè theo
+             * ở reconcile_local_codes để hai bên vẫn khớp).
+             *
+             * Chỉ gửi mã thuộc dãy của shop và dài tối đa 12 ký tự (cột số phiếu /
+             * phiếu thu HTsoft); mã cũ kiểu BTAA… hay mã quá dài thì để HTsoft cấp.
+             */
+            if (class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'own_series_seq')) {
+                $own_code = strtoupper(trim((string) $order->local_ledger_code));
+                if (TGS_POS_Sale_Code::own_series_seq($own_code) > 0 && strlen($own_code) <= 12) {
+                    $payload['so_phieu'] = $own_code;
+                }
+            }
             $lock = self::acquire_branch_lock((string) $branch['code_prefix']);
             try {
                 $r = $svc->createRetail($payload, false, false);
@@ -1745,7 +1854,7 @@ class TGS_POS_HTsoft_Invoice_Push
             return ['ok' => false, 'error' => 'Không thấy đơn.'];
         }
         $bhdcode = trim((string) $sale['local_ledger_code']);
-        if ($bhdcode === '' || stripos($bhdcode, 'BT') === 0) {
+        if ($bhdcode === '' || !self::ledger_on_htsoft($sale_ledger_id, $bhdcode)) {
             return ['ok' => false, 'skipped' => 'đơn chưa đẩy HTsoft'];
         }
         if (self::is_bill_z($sale_ledger_id, $bhdcode)) {
@@ -2071,7 +2180,7 @@ class TGS_POS_HTsoft_Invoice_Push
             return ['ok' => false, 'error' => 'Không thấy phiếu hoàn.'];
         }
         $bhtcode = trim((string) $ret['local_ledger_code']);
-        if ($bhtcode === '' || stripos($bhtcode, 'BT') === 0) {
+        if ($bhtcode === '' || !self::ledger_on_htsoft($return_ledger_id, $bhtcode)) {
             return ['ok' => false, 'skipped' => 'phiếu hoàn chưa đẩy HTsoft'];
         }
         if ($blk = self::book_close_block($return_ledger_id)) {
@@ -2206,7 +2315,7 @@ class TGS_POS_HTsoft_Invoice_Push
             return ['ok' => false, 'error' => 'Không thấy phiếu.'];
         }
         $code = trim((string) $row['local_ledger_code']);
-        if ($code === '' || stripos($code, 'BT') === 0) {
+        if ($code === '' || !self::ledger_on_htsoft($ledger_id, $code)) {
             return ['ok' => false, 'skipped' => 'phiếu chưa đẩy HTsoft (ops)'];
         }
         if ($blk = self::book_close_block($ledger_id)) {
@@ -3220,6 +3329,13 @@ class TGS_POS_HTsoft_Invoice_Push
             // (vd ['paid_by_cash'=>1]) để bật lại việc chi tiền = tổng hoàn.
             'refund'      => apply_filters('tgs_pos_htsoft_return_refund', false, $return_ledger_id, $ret),
         ];
+        // BTsoft cấp mã phiếu hoàn ({shop}.A… / {shop}.B…) → gửi làm số phiếu để HTsoft ghi đúng mã đó.
+        if (class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'own_return_seq')) {
+            $own_return_code = strtoupper(trim((string) $ret->local_ledger_code));
+            if (TGS_POS_Sale_Code::own_return_seq($own_return_code) > 0 && strlen($own_return_code) <= 12) {
+                $payload['so_phieu'] = $own_return_code;
+            }
+        }
         $r = $svc->createReturn($payload, false);
         if (empty($r['ok'])) {
             self::save_meta($return_ledger_id, ['status' => 'failed', 'error' => (string) ($r['error'] ?? ''),
@@ -3261,6 +3377,9 @@ class TGS_POS_HTsoft_Invoice_Push
         global $wpdb;
         if ($bhtcode === '') {
             return;
+        }
+        if (class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'sync_from_external_code')) {
+            TGS_POS_Sale_Code::sync_from_external_code($bhtcode);
         }
         $lt = $wpdb->prefix . 'local_ledger';
         $map = [];
@@ -3317,6 +3436,10 @@ class TGS_POS_HTsoft_Invoice_Push
         global $wpdb;
         if ($main_code === '') {
             return;
+        }
+        // Mã HTsoft cấp về cùng dãy với bộ đếm của shop → đẩy bộ đếm lên theo (không cấp trùng sau đó).
+        if (class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'sync_from_external_code')) {
+            TGS_POS_Sale_Code::sync_from_external_code($main_code);
         }
         $lt = $wpdb->prefix . 'local_ledger';
         $type_so   = self::type_sale_order();

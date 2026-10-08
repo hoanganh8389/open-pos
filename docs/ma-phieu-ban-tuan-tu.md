@@ -1,5 +1,8 @@
 # MÃ PHIẾU BÁN — DẠNG TUẦN TỰ & KẾ THỪA TỪ PHẦN MỀM CŨ
 
+> **09/10/2026:** dạng mã và tên option trong tài liệu này đã cũ. Dạng mã hiện hành (hai chế độ theo shop, bill Z = mã cha + Z) xem **`ma-phieu-hai-che-do.md`**. Phần nguyên tắc chốt số bên dưới vẫn đúng.
+
+
 > Đọc trước khi đụng vào `includes/class-tgs-pos-sale-code.php`, luồng cấp "SỐ
 > PHIẾU XUẤT" ở màn bán hàng, hay bất cứ chỗ nào parse mã phiếu bán.
 >

@@ -1022,9 +1022,7 @@ class TGS_POS_Order_Handler
         $ledger_table = $wpdb->prefix . 'local_ledger';
 
         /*
-         * Mã bill Z suy từ mã phiếu cha:
-         *   dạng mới 2001AA000641 → 2001Z000641Z (đổi mốc "AA"→"Z" + nối "Z")
-         *   dạng cũ  26003B01K23  → 26003B01K23Z (giữ quy ước nối "Z")
+         * Mã bill Z = mã phiếu cha + "Z" (26001AA20505 → 26001AA20505Z).
          * Xem TGS_POS_Sale_Code::to_split_code().
          */
         $promo_code = class_exists('TGS_POS_Sale_Code')
@@ -1437,9 +1435,9 @@ class TGS_POS_Order_Handler
          * bill Z dùng lại số cha.
          */
         if ($parent_ledger_id <= 0 && class_exists('TGS_POS_Sale_Code')) {
-            $parsed = TGS_POS_Sale_Code::parse_sale_code($sale_code);
-            if ($parsed && empty($parsed['is_split'])) {
-                TGS_POS_Sale_Code::mark_used($parsed['seq']);
+            $own_seq = TGS_POS_Sale_Code::own_series_seq($sale_code);
+            if ($own_seq > 0) {
+                TGS_POS_Sale_Code::mark_used($own_seq);
             }
         }
 
