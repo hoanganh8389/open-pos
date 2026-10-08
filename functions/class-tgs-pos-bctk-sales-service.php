@@ -494,8 +494,29 @@ final class TGS_POS_BCTK_Sales_Service
                        {$payment_field},
                        JSON_UNQUOTE(JSON_EXTRACT(d.local_ledger_advance_meta, '$.pos_sale_source')) AS kenh_dyn,
                        JSON_UNQUOTE(JSON_EXTRACT(d.local_ledger_advance_meta, '$.export_reason.code')) AS ly_do_dyn,
+<<<<<<< Updated upstream
                        COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(d.local_ledger_advance_meta, '$.htsoft.bhdcode')), ''),
                                 JSON_UNQUOTE(JSON_EXTRACT(d.local_ledger_advance_meta, '$.htsoft.bhtcode'))) AS ma_htsoft,
+=======
+                       EXISTS (
+                           SELECT 1
+                             FROM {$tables['ledger']} promo_ledger
+                             JOIN {$tables['item']} promo_item
+                               ON promo_item.local_ledger_id = promo_ledger.local_ledger_id
+                            WHERE promo_ledger.local_ledger_parent_id = CASE
+                                      WHEN d.local_ledger_type = 11 AND d.local_ledger_parent_id > 0
+                                      THEN d.local_ledger_parent_id
+                                      ELSE d.local_ledger_id
+                                  END
+                              AND (promo_ledger.is_deleted = 0 OR promo_ledger.is_deleted IS NULL)
+                              AND (promo_item.is_deleted = 0 OR promo_item.is_deleted IS NULL)
+                              AND (
+                                  promo_item.local_ledger_item_meta LIKE '%\"manual_promotion\"%'
+                                  OR promo_item.local_ledger_item_meta LIKE '%\"is_manual_gift_pending\":1%'
+                                  OR promo_item.local_ledger_item_note LIKE 'Quà tặng ngoài%'
+                              )
+                       ) AS km_thu_cong,
+>>>>>>> Stashed changes
                        (SELECT COALESCE(SUM(ch.local_ledger_total_amount), 0)
                           FROM {$tables['ledger']} ch
                          WHERE ch.local_ledger_parent_id = d.local_ledger_id
@@ -548,6 +569,7 @@ final class TGS_POS_BCTK_Sales_Service
                 'pbh' => (string) $row['pbh'], 'ngay' => (string) $row['ngay'],
                 'ma_htsoft' => (string) ($row['ma_htsoft'] ?? ''), // mã HTsoft đã mapping (bhdcode/bhtcode) — '' nếu chưa đẩy
                 'ly_do' => $return ? 'NTH1' : ($ly_do_dyn !== '' ? $ly_do_dyn : 'XBA'), 'tra_lai' => $return,
+                'km_thu_cong' => !empty($row['km_thu_cong']) ? 'Có' : '',
                 'kh_ma' => (string) $row['kh_ma'], 'kh_ten' => (string) $row['kh_ten'],
                 'kh_dt' => (string) $row['kh_dt'], 'nv_ten' => (string) $row['nv_ten'],
                 'nv_ma' => (string) $row['nv_ma'], 'httt' => (string) ($row['httt'] ?? ''),
@@ -563,7 +585,7 @@ final class TGS_POS_BCTK_Sales_Service
                 'kenh' => $kenh_dyn !== '' ? $kenh_dyn : 'Tại shop',
             ];
         }
-        return self::filter($out, $search, ['pbh', 'ly_do', 'kh_ma', 'kh_ten', 'kh_dt', 'nv_ten', 'nv_ma', 'httt']);
+        return self::filter($out, $search, ['pbh', 'ly_do', 'km_thu_cong', 'kh_ma', 'kh_ten', 'kh_dt', 'nv_ten', 'nv_ma', 'httt']);
     }
 
     public static function sales($from, $to, $kind = 'sale', $search = '')

@@ -3022,6 +3022,16 @@ class TGS_POS_HTsoft_Invoice_Push
         $is_exchange = is_array($args) && !empty($args['is_exchange']);
 
         /*
+         * QUEUE THAY THẾ cho HOÀN THUẦN: khi bật 'tgs_agent_return_auto', phiếu hoàn
+         * thuần được tgs_htsoft_agent enqueue job create_return (AddIn tạo trên HTsoft).
+         * Bỏ qua đường trực tiếp ở đây để KHÔNG đẩy trùng. Hoàn KÈM ĐỔI TRẢ vẫn đi
+         * đường này (phải đẩy sau phiếu bán mới + link đối trừ — không tách ra queue).
+         */
+        if (!$is_exchange && (int) get_option('tgs_agent_return_auto') === 1) {
+            return;
+        }
+
+        /*
          * ĐỔI TRẢ: BÌNH THƯỜNG hoãn đẩy phiếu hoàn — KHÔNG đẩy ở đây. Đợi phiếu BÁN mới
          * lên HTsoft TRƯỚC (push_order -> maybe_link_return_offset mới đẩy phiếu hoàn rồi
          * đối trừ). Lý do: nếu phiếu bán lỗi (hết tồn) thì phiếu hoàn KHÔNG bao giờ lên

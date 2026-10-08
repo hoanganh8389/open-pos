@@ -417,6 +417,11 @@
                     + ' style="border:1px solid #fecdd3;background:#fff1f2;color:#be123c;border-radius:6px;padding:0 6px;font-size:12px;font-weight:600;cursor:pointer;line-height:20px">💸 Trả</button>'
                     + '</span></td>';
             }
+            if (column.key === 'km_thu_cong') {
+                return '<td data-bctk-key="km_thu_cong" class="px-2 py-1 text-center" title="' + (row.km_thu_cong ? 'Đơn có quà tặng được thêm thủ công' : '') + '">'
+                    + (row.km_thu_cong ? 'Có' : '')
+                    + '</td>';
+            }
             return cell(column.key, display(reportValue(row, column.key), column), align);
         }).join('') + '</tr>';
     }
@@ -469,9 +474,9 @@
             var saleTotals = totalsFor(saleRows);
             var returnTotals = totalsFor(returnRows);
             var combinedTotals = totalsFor(rows);
-            foot.innerHTML = totalRow('Tổng hàng bán', saleTotals);
+            foot.innerHTML = totalRow(saleRows.length.toLocaleString('vi-VN'), saleTotals);
             foot.classList.remove('hidden');
-            returnFoot.innerHTML = totalRow('Tổng hàng trả lại', returnTotals);
+            returnFoot.innerHTML = totalRow(returnRows.length.toLocaleString('vi-VN'), returnTotals);
             returnFoot.classList.remove('hidden');
             grandFoot.innerHTML = totalRow('Tổng cộng', combinedTotals);
         } else {
