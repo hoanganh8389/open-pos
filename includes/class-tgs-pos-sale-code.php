@@ -445,17 +445,334 @@ class TGS_POS_Sale_Code
         return is_wp_error($issued) ? '' : $issued['code'];
     }
 
+    /*
+     * ─── SỐ ĐÃ GIỮ MÀ ĐƠN KHÔNG LƯU → CẤP LẠI, KHÔNG ĐỂ THỦNG (09/10/2026) ────
+     *
+     * Số phiếu bị "tiêu" ngay lúc bấm Thanh toán (claim), TRƯỚC khi đơn nằm
+     * trong sổ. Đơn không thành là số đó mất: khách quét QR rồi bỏ, QR hết hạn,
+     * nhân viên bấm Huỷ ở màn QR để chia lại tiền, lỗi giữa chừng, máy chủ đứt.
+     * Vụ Bảo Hà 09/10: 20514 → 20516, mất 20515, cả ba đơn quanh đó đều là QR.
+     * release_sale_sequence() chỉ trả được khi chưa máy nào lấy số sau — nhiều
+     * máy bán cùng lúc thì gần như không bao giờ trả được.
+     *
+     * Nay mỗi số đã giữ được ghi vào một sổ nhỏ (option …_resv):
+     *     số chạy => [t => lúc giữ, o => ai giữ (checkout_token của giỏ hàng)]
+     *
+     *   • Đơn lưu xong  → mã có trong sổ phiếu bán → dòng giữ tự bị dọn.
+     *   • Đơn hỏng, release_sale_sequence() gọi được → t = 0: cấp lại NGAY.
+     *   • Không ai báo gì (bỏ ngang, máy chủ chết)   → quá RESV_TTL giây là coi
+     *     như bỏ, cấp lại. TTL phải dài hơn đời mã QR (5 phút).
+     *   • CHÍNH giỏ hàng đó bấm lại (huỷ QR rồi chia lại tiền / đổi sang tiền
+     *     mặt) → lấy lại đúng số của mình ngay, không tốn số mới.
+     *
+     * peek() / issue_sale() / claim_sale_sequence() đều ưu tiên số bỏ dở NHỎ
+     * NHẤT trước khi đụng tới bộ đếm, nên dãy mã tự lấp kín. Cái giá: số được
+     * lấp có thể ra SAU vài số lớn hơn nó (20515 lập sau 20517) — chấp nhận, vì
+     * yêu cầu là không được sót mã.
+     *
+     * Mọi thay đổi sổ giữ số đi trong GET_LOCK theo shop; không lấy được khoá
+     * thì chạy như cũ (chỉ bộ đếm), không đụng sổ giữ số.
+     */
+    const RESV_TTL = 900;
+
+    /** Ai đang xin số ở request này — checkout_token của giỏ hàng. */
+    private static $claim_owner = '';
+
+    public static function set_claim_owner($owner)
+    {
+        self::$claim_owner = substr((string) preg_replace('/[^A-Za-z0-9_\-]/', '', (string) $owner), 0, 64);
+    }
+
+    private static function resv_option($blog_id = null)
+    {
+        return self::sale_seq_option($blog_id) . '_resv';
+    }
+
+    private static function resv_ttl()
+    {
+        return max(60, (int) apply_filters('tgs_pos_sale_code_reservation_ttl', self::RESV_TTL));
+    }
+
+    private static function seq_lock($blog_id)
+    {
+        global $wpdb;
+
+        $name = substr('tgs_sale_seq_' . md5(DB_NAME . '|' . $wpdb->options . '|' . self::sale_seq_option($blog_id)), 0, 60);
+
+        return (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 5)', $name)) === 1 ? $name : '';
+    }
+
+    private static function seq_unlock($name)
+    {
+        global $wpdb;
+
+        if ($name !== '') {
+            $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $name));
+        }
+    }
+
+    /** @return array<int, array{t:int, o:string}> */
+    private static function resv_read($blog_id)
+    {
+        global $wpdb;
+
+        $raw = $wpdb->get_var($wpdb->prepare(
+            "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+            self::resv_option($blog_id)
+        ));
+        $map = [];
+        foreach ((array) json_decode((string) $raw, true) as $seq => $row) {
+            $seq = (int) $seq;
+            if ($seq > 0 && is_array($row)) {
+                $map[$seq] = ['t' => (int) ($row['t'] ?? 0), 'o' => (string) ($row['o'] ?? '')];
+            }
+        }
+        ksort($map);
+
+        return $map;
+    }
+
+    private static function resv_write($blog_id, array $map)
+    {
+        global $wpdb;
+
+        ksort($map);
+        if (count($map) > 500) {
+            $map = array_slice($map, -500, null, true);
+        }
+        $wpdb->query($wpdb->prepare(
+            "INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')
+             ON DUPLICATE KEY UPDATE option_value = VALUES(option_value)",
+            self::resv_option($blog_id),
+            wp_json_encode((object) $map)
+        ));
+    }
+
+    /** Ghi "số này đang có người giữ" — chỉ gọi khi ĐÃ cầm khoá. */
+    private static function resv_hold($blog_id, $seq)
+    {
+        $map = self::resv_read($blog_id);
+        $map[(int) $seq] = ['t' => time(), 'o' => self::$claim_owner];
+        self::resv_write($blog_id, $map);
+    }
+
+    /**
+     * Số bỏ dở NHỎ NHẤT đang cấp lại được (0 = không có).
+     *
+     * @param int  $only_seq Chỉ hỏi riêng số này (lúc chốt mã khách gửi lên).
+     * @param bool $write    Dọn luôn các dòng đã hết ý nghĩa — chỉ khi đã cầm khoá.
+     */
+    private static function reusable_hole($blog_id, $only_seq = 0, $write = false)
+    {
+        global $wpdb;
+
+        $map = self::resv_read($blog_id);
+        if (!$map) {
+            return 0;
+        }
+
+        $counter_raw = $wpdb->get_var($wpdb->prepare(
+            "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+            self::sale_seq_option($blog_id)
+        ));
+        if ($counter_raw === null) {
+            return 0;
+        }
+        $counter = (int) $counter_raw;
+        $floor = (int) self::inherited_start($blog_id);
+        $prefix = self::site_prefix($blog_id);
+        $marker = self::sale_marker($blog_id);
+        $expired_before = time() - self::resv_ttl();
+        $found = 0;
+        $changed = false;
+
+        foreach ($map as $seq => $row) {
+            // Bộ đếm đã bị đặt lại thấp hơn, hoặc số nằm dưới mốc kế thừa: bỏ dòng
+            if ($seq > $counter || $seq <= $floor) {
+                unset($map[$seq]);
+                $changed = true;
+                continue;
+            }
+            $code = self::build_sale_code($prefix, $seq, $marker);
+            if (is_wp_error($code)) {
+                unset($map[$seq]);
+                $changed = true;
+                continue;
+            }
+            // Đơn đã lưu (hoặc có bill Z của nó): số đã dùng thật, hết việc
+            $used = (int) $wpdb->get_var($wpdb->prepare(
+                'SELECT COUNT(*) FROM ' . self::ledger_table() . ' WHERE local_ledger_code IN (%s, %s) AND local_ledger_type = %d',
+                $code,
+                $code . self::SALE_SPLIT_SUFFIX,
+                self::type_sale()
+            ));
+            if ($used > 0) {
+                unset($map[$seq]);
+                $changed = true;
+                continue;
+            }
+            if ($found > 0 || ($only_seq > 0 && $seq !== (int) $only_seq)) {
+                continue;
+            }
+            $mine = self::$claim_owner !== '' && $row['o'] === self::$claim_owner;
+            if ($row['t'] === 0 || $row['t'] <= $expired_before || $mine) {
+                $found = $seq;
+            }
+        }
+
+        if ($write && $changed) {
+            self::resv_write($blog_id, $map);
+        }
+
+        return $found;
+    }
+
+    /**
+     * Khai một số ĐÃ KHUYẾT từ trước (chưa có phiếu bán nào mang) để đơn kế tiếp
+     * lấp vào. Dùng cho tools/lap-so-khuyet.php. Trả '' nếu được, hoặc lý do từ chối.
+     */
+    public static function offer_hole($seq, $blog_id = null)
+    {
+        $seq = (int) $seq;
+        $blog_id = $blog_id === null ? get_current_blog_id() : intval($blog_id);
+        if ($seq <= 0 || $seq > self::current_sale_seq($blog_id)) {
+            return 'Số này chưa tới lượt (lớn hơn bộ đếm) — không phải số khuyết.';
+        }
+        if ($seq <= (int) self::inherited_start($blog_id)) {
+            return 'Số này nằm dưới mốc kế thừa (thuộc phần mềm cũ).';
+        }
+        $code = self::build_sale_code(self::site_prefix($blog_id), $seq, self::sale_marker($blog_id));
+        if (is_wp_error($code)) {
+            return $code->get_error_message();
+        }
+        if (self::sale_code_exists($code) || self::sale_code_exists($code . self::SALE_SPLIT_SUFFIX)) {
+            return 'Mã ' . $code . ' đã có phiếu bán — không khuyết.';
+        }
+        $lock = self::seq_lock($blog_id);
+        if ($lock === '') {
+            return 'Đang có máy chốt đơn, thử lại sau vài giây.';
+        }
+        try {
+            $map = self::resv_read($blog_id);
+            $map[$seq] = ['t' => 0, 'o' => ''];
+            self::resv_write($blog_id, $map);
+        } finally {
+            self::seq_unlock($lock);
+        }
+
+        return '';
+    }
+
+    /** Các số đang giữ / bỏ dở của shop — cho công cụ kiểm tra. */
+    public static function reservations($blog_id = null)
+    {
+        $blog_id = $blog_id === null ? get_current_blog_id() : intval($blog_id);
+
+        return self::resv_read($blog_id);
+    }
+
+    /**
+     * ─── CHỐT SỐ Ở BƯỚC CUỐI: LÚC ĐƠN GHI VÀO SỔ (09/10/2026) ────────────────
+     *
+     * Gọi ở đúng một chỗ: TGS_POS_Order_Handler::create_order(), SAU khi đã cầm
+     * khoá theo shop và ĐÃ mở transaction, ngay trước khi ghi phiếu bán — với
+     * mọi hình thức thanh toán. Trả về mã mà đơn này PHẢI mang:
+     *
+     *     số bỏ dở nhỏ nhất (nếu có)  →  không thì  bộ đếm + 1
+     *
+     * Mã đang hiện trên tab / in trong nội dung QR chỉ là mã DỰ KIẾN. Trùng với
+     * số tới lượt thì giữ; máy khác đã ra đơn trước thì đơn này nhận số kế tiếp.
+     *
+     * Vì sao hết thủng số:
+     *   • Không ai giữ số trước nữa — khách bỏ QR, QR hết hạn, bấm Huỷ, lỗi kiểm
+     *     tra giữa chừng đều KHÔNG tốn số nào.
+     *   • Số chỉ tăng bên trong transaction ghi đơn: đơn hỏng → ROLLBACK → bộ
+     *     đếm lùi về theo (wp_options InnoDB). Bảng MyISAM thì caller gọi
+     *     release_sale_sequence() như cũ, số vào sổ bỏ dở và đơn kế tiếp lấy lại.
+     *   • create_order() chạy trong GET_LOCK theo shop → các máy xếp hàng, số ra
+     *     đúng thứ tự ghi sổ.
+     *
+     * Mã không thuộc dãy của shop (mã nhập tay, mã phần mềm cũ) thì trả nguyên.
+     */
+    public static function final_sale_code($provisional_code, $blog_id = null)
+    {
+        global $wpdb;
+
+        $provisional_code = strtoupper(trim((string) $provisional_code));
+        $blog_id = $blog_id === null ? get_current_blog_id() : intval($blog_id);
+        if (self::own_series_seq($provisional_code) <= 0) {
+            return $provisional_code;
+        }
+
+        $prefix = self::site_prefix($blog_id);
+        $marker = self::sale_marker($blog_id);
+        $lock = self::seq_lock($blog_id);
+        try {
+            if ($lock !== '') {
+                $hole = self::reusable_hole($blog_id, 0, true);
+                if ($hole > 0) {
+                    $code = self::build_sale_code($prefix, $hole, $marker);
+                    if (!is_wp_error($code)) {
+                        return $code;
+                    }
+                }
+            }
+
+            for ($attempt = 0; $attempt < 50; $attempt++) {
+                $seq = self::next_sale_sequence($prefix, $blog_id);
+                if ($seq <= 0) {
+                    break;
+                }
+                $code = self::build_sale_code($prefix, $seq, $marker);
+                if (is_wp_error($code)) {
+                    break;
+                }
+                if (!self::sale_code_exists($code)) {
+                    return $code;
+                }
+                // Số này đã có phiếu (nhập tay / phần mềm cũ): bộ đếm đã +1, thử số sau
+            }
+        } finally {
+            self::seq_unlock($lock);
+        }
+
+        return $provisional_code;
+    }
+
     /**
      * Như generate() nhưng trả cả số chạy: ['code' => string, 'seq' => int,
      * 'prefix' => string] hoặc WP_Error.
      */
     public static function issue_sale($blog_id = null)
     {
+        $blog_id = $blog_id === null ? get_current_blog_id() : intval($blog_id);
+        $lock = self::seq_lock($blog_id);
+        try {
+            return self::issue_sale_locked($blog_id, $lock !== '');
+        } finally {
+            self::seq_unlock($lock);
+        }
+    }
+
+    private static function issue_sale_locked($blog_id, $locked)
+    {
         global $wpdb;
 
-        $blog_id = $blog_id === null ? get_current_blog_id() : intval($blog_id);
         $prefix = self::site_prefix($blog_id);
         $ledger_table = self::ledger_table();
+
+        // Có số bỏ dở thì lấp trước, chưa đụng tới bộ đếm
+        if ($locked) {
+            $hole = self::reusable_hole($blog_id, 0, true);
+            if ($hole > 0) {
+                $code = self::build_sale_code($prefix, $hole, self::sale_marker($blog_id));
+                if (!is_wp_error($code)) {
+                    self::resv_hold($blog_id, $hole);
+
+                    return ['code' => $code, 'seq' => $hole, 'prefix' => $prefix];
+                }
+            }
+        }
 
         for ($attempt = 0; $attempt < 50; $attempt++) {
             $seq = self::next_sale_sequence($prefix, $blog_id);
@@ -472,6 +789,10 @@ class TGS_POS_Sale_Code
             $exists = self::sale_code_exists($code) ? 1 : 0;
 
             if ($exists === 0) {
+                if ($locked) {
+                    self::resv_hold($blog_id, $seq);
+                }
+
                 return ['code' => $code, 'seq' => $seq, 'prefix' => $prefix];
             }
             // Trùng: bộ đếm đã +1 ở next_sale_sequence(), thử số kế tiếp.
@@ -493,7 +814,11 @@ class TGS_POS_Sale_Code
         $prefix = self::site_prefix($blog_id);
         $current = self::current_sale_seq($blog_id);
 
-        $code = self::build_sale_code($prefix, $current + 1, self::sale_marker($blog_id));
+        // Có số bỏ dở cấp lại được thì đó mới là số kế tiếp (chỉ đọc, không dọn sổ)
+        $hole = self::reusable_hole($blog_id);
+        $next = $hole > 0 ? $hole : $current + 1;
+
+        $code = self::build_sale_code($prefix, $next, self::sale_marker($blog_id));
 
         return is_wp_error($code) ? '' : $code;
     }
@@ -658,18 +983,36 @@ class TGS_POS_Sale_Code
         }
 
         $option = self::sale_seq_option($blog_id);
-        $changed = $wpdb->query($wpdb->prepare(
-            "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s",
-            (string) ($seq - 1),
-            $option,
-            (string) $seq
-        ));
-        if ($changed === 1) {
-            wp_cache_delete($option, 'options');
-            return true;
-        }
+        $lock = self::seq_lock($blog_id);
+        try {
+            $changed = $wpdb->query($wpdb->prepare(
+                "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s",
+                (string) ($seq - 1),
+                $option,
+                (string) $seq
+            ));
+            if ($changed === 1) {
+                wp_cache_delete($option, 'options');
+            }
+            if ($lock !== '') {
+                $map = self::resv_read($blog_id);
+                if ($changed === 1) {
+                    // Bộ đếm đã lùi về: số này lại là "số kế tiếp" bình thường
+                    unset($map[$seq]);
+                } elseif ($seq <= self::current_sale_seq($blog_id)) {
+                    // Máy khác đã lấy số sau → không lùi bộ đếm được. Đánh dấu bỏ dở
+                    // (t = 0) để đơn kế tiếp lấy lại đúng số này.
+                    $map[$seq] = ['t' => 0, 'o' => ''];
+                }
+                self::resv_write($blog_id, $map);
 
-        return false;
+                return true;
+            }
+
+            return $changed === 1;
+        } finally {
+            self::seq_unlock($lock);
+        }
     }
 
     /**
@@ -705,6 +1048,31 @@ class TGS_POS_Sale_Code
         }
 
         $blog_id = $blog_id === null ? get_current_blog_id() : intval($blog_id);
+        $lock = self::seq_lock($blog_id);
+        try {
+            // Số khách gửi lên là một số bỏ dở cấp lại được (hoặc chính giỏ hàng
+            // này đã giữ nó ở lần bấm trước) → nhận luôn, không cần là số kế tiếp.
+            if ($lock !== '' && self::reusable_hole($blog_id, $seq, true) === $seq) {
+                self::resv_hold($blog_id, $seq);
+
+                return true;
+            }
+
+            $won = self::claim_sale_sequence_cas($seq, $blog_id);
+            if ($won && $lock !== '') {
+                self::resv_hold($blog_id, $seq);
+            }
+
+            return $won;
+        } finally {
+            self::seq_unlock($lock);
+        }
+    }
+
+    private static function claim_sale_sequence_cas($seq, $blog_id)
+    {
+        global $wpdb;
+
         $option = self::sale_seq_option($blog_id);
         $expected = $seq - 1;
 

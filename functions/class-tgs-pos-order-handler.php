@@ -518,6 +518,23 @@ class TGS_POS_Order_Handler
              * để trả về JS cảnh báo nhân viên.
              */
             $order_reassigned_code_from = null;
+
+            /*
+             * BƯỚC CUỐI — chốt số phiếu NGAY TẠI ĐÂY, với mọi hình thức thanh toán
+             * (09/10/2026). Mã mang tới chỉ là mã dự kiến đã hiện trên tab / in
+             * trong nội dung QR; số thật = số tới lượt lúc đơn ghi vào sổ, nên dãy
+             * mã liền mạch và đơn hỏng / QR bỏ ngang không tốn số nào.
+             * Xem TGS_POS_Sale_Code::final_sale_code().
+             */
+            if ($sale_code !== '' && class_exists('TGS_POS_Sale_Code')
+                && method_exists('TGS_POS_Sale_Code', 'final_sale_code')) {
+                $final_code = strtoupper(trim((string) TGS_POS_Sale_Code::final_sale_code($sale_code)));
+                if ($final_code !== '' && $final_code !== strtoupper((string) $sale_code)) {
+                    $order_reassigned_code_from = $sale_code;
+                    $sale_code = $final_code;
+                }
+            }
+
             if ($sale_code !== '' && class_exists('TGS_POS_Sale_Code')) {
                 $guard = 0;
                 while ($guard++ < 20) {

@@ -64,6 +64,26 @@ echo '  Số kế thừa admin đặt        ' . $C::sale_inherit_option() . ' =
 echo '  Số cao nhất đang có trong sổ (đúng dãy) = ' . $C::highest_existing_sale_seq($shop, $marker) . "\n";
 echo '  MÃ KẾ TIẾP sẽ hiện trên tab = ' . $C::peek() . "\n\n";
 
+// Số đã giữ mà đơn chưa lưu (QR đang chờ, đơn bỏ ngang) — quá hạn / t=0 là sẽ cấp lại
+if (method_exists($C, 'reservations')) {
+    $resv = $C::reservations();
+    echo '── SỐ ĐANG GIỮ / BỎ DỞ: ' . count($resv) . " ──\n";
+    foreach ($resv as $seq => $row) {
+        printf("  %-8d %s\n", $seq, (int) $row['t'] === 0 ? 'đơn hỏng đã trả số → cấp lại ngay'
+            : 'giữ lúc ' . wp_date('d/m H:i:s', (int) $row['t']) . ' (' . (time() - (int) $row['t']) . ' giây trước)');
+    }
+    echo "\n";
+}
+
+// --meta=<mã>: in nguyên phần htsoft trong advance_meta của một phiếu (ai ghi mã HTsoft, lúc nào)
+if (!empty($opt['meta']) && $opt['meta'] !== true) {
+    foreach ((array) $wpdb->get_results($wpdb->prepare(
+        "SELECT local_ledger_id id, local_ledger_code code, created_at, JSON_EXTRACT(local_ledger_advance_meta, '$.htsoft') ht
+           FROM {$L} WHERE local_ledger_code = %s", strtoupper((string) $opt['meta'])), ARRAY_A) as $r) {
+        echo "── META HTSOFT của #{$r['id']} {$r['code']} (tạo {$r['created_at']}) ──\n  " . ($r['ht'] ?: '(không có)') . "\n\n";
+    }
+}
+
 echo "── PHIẾU HOÀN ──\n";
 echo '  Bộ đếm ' . $C::return_seq_option() . ' = ' . $opt_val($C::return_seq_option()) . "\n";
 echo '  Số kế thừa ' . $C::return_inherit_option() . ' = ' . $opt_val($C::return_inherit_option()) . "\n";

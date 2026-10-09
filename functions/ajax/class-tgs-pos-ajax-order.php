@@ -484,7 +484,25 @@ class TGS_POS_Ajax_Order
 
         // Chuẩn bị payload cho TGS hook
         $receipt_no_normalized = strtoupper(trim((string) $receipt_no));
-        $sale_code = self::claim_or_issue_sale_code($receipt_no_normalized);
+        /*
+         * KHÔNG CHỐT SỐ Ở ĐÂY NỮA (09/10/2026).
+         *
+         * Trước đây số phiếu bị tiêu ngay tại dòng này — trước khi kiểm tra giá,
+         * tạo QR, kiểm tồn, ghi sổ. Đơn không thành là mất số (Bảo Hà: 20514 →
+         * 20516, mất 20515 vì một mã QR bị bỏ). Nay ở đây chỉ lấy mã DỰ KIẾN (số
+         * kế tiếp đang hiện, không tăng bộ đếm) để in vào nội dung QR; số thật
+         * được chốt ở bước cuối trong create_order(), lúc đơn ghi vào sổ.
+         */
+        $sale_code = '';
+        if (class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'final_sale_code')) {
+            TGS_POS_Sale_Code::set_claim_owner($checkout_token);
+            $sale_code = strtoupper(trim((string) TGS_POS_Sale_Code::peek()));
+            self::$sale_code_reassigned_from = ($sale_code !== '' && $receipt_no_normalized !== ''
+                && $receipt_no_normalized !== $sale_code) ? $receipt_no_normalized : null;
+        }
+        if ($sale_code === '') {
+            $sale_code = self::claim_or_issue_sale_code($receipt_no_normalized);
+        }
         if ($sale_code === '') {
             wp_send_json_error(['message' => 'Khong the cap ma hoa don']);
         }

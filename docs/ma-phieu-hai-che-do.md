@@ -213,3 +213,49 @@ Phải đưa lên CÙNG LÚC: `tgs_pos`, `tgs_shop_management`, `tgs-bc-tk`,
 `includes/class-tgs-htsoft-invoice.php` — KHÔNG đè `config.php` của máy chủ). Sau khi lên, mọi shop ở chế độ `bt`: đơn kế tiếp là
 `{mã shop}BT10000`, hoàn `{mã shop}.B00001`. Shop nào cần nối số phần mềm cũ thì
 bật công tắc và đặt số kế thừa TRƯỚC khi bán đơn đầu tiên.
+
+## Số đã giữ mà đơn không lưu: cấp lại, không để thủng (09/10/2026)
+
+Số phiếu bị tiêu ngay lúc bấm Thanh toán, trước khi đơn nằm trong sổ. Đơn không
+thành (khách quét QR rồi bỏ, QR hết hạn, bấm Huỷ ở màn QR để chia lại tiền, lỗi
+giữa chừng) thì số đó từng mất hẳn — Bảo Hà 09/10: 20514 → 20516, mất 20515.
+
+Nay mỗi số đã giữ được ghi vào option `<bộ đếm>_resv` (ví dụ
+`tgs_pos_sale_seq_ht_resv`): `số => {t: lúc giữ, o: checkout_token}`.
+
+| Tình huống | Số đó đi đâu |
+|---|---|
+| Đơn lưu xong | Dòng giữ tự bị dọn (mã đã có trong sổ phiếu bán) |
+| Đơn hỏng, có gọi `release_sale_sequence()` | Cấp lại ngay cho đơn kế tiếp |
+| Bỏ ngang, không ai báo | Quá 15 phút (`RESV_TTL`, filter `tgs_pos_sale_code_reservation_ttl`) thì cấp lại |
+| Chính giỏ hàng đó bấm lại | Lấy lại đúng số của mình, không tốn số mới |
+
+`peek()`, `issue_sale()`, `claim_sale_sequence()` đều ưu tiên số bỏ dở nhỏ nhất
+trước khi đụng bộ đếm. Mọi thay đổi đi trong `GET_LOCK` theo shop.
+
+Cái giá: số được lấp có thể lập SAU vài số lớn hơn nó (20515 lập sau 20517).
+TTL phải dài hơn đời mã QR (5 phút). Đơn QR xác nhận muộn hơn TTL mà số đã bị
+đơn khác lấy thì chốt chặn ở `create_order` tự đổi sang mã mới.
+
+Đã thử: 8 tiến trình × 20 lượt, 1/4 bỏ ngang → 146 phiếu, không trùng, không sót.
+Xem các số đang giữ: `tools/kiem-tra-ma-phieu.php --blog=<id>`.
+
+## Chốt số ở bước cuối, lúc đơn ghi vào sổ (09/10/2026 — cách đang chạy)
+
+Phần "sổ giữ số" ở trên là lưới đỡ; đường chính của POS nay KHÔNG giữ số trước:
+
+- `save_order` chỉ lấy mã DỰ KIẾN bằng `peek()` (không tăng bộ đếm) để in vào
+  nội dung QR. Không còn gọi `claim_sale_sequence()` ở đó.
+- `TGS_POS_Order_Handler::create_order()` — đã cầm `GET_LOCK` theo shop và đã mở
+  transaction — gọi `TGS_POS_Sale_Code::final_sale_code()` ngay trước khi ghi
+  phiếu bán, với MỌI hình thức thanh toán. Số thật = số bỏ dở nhỏ nhất (nếu có),
+  không thì bộ đếm + 1.
+- Đơn hỏng ở bước cuối → ROLLBACK → bộ đếm lùi theo (wp_options phải là InnoDB).
+  Khách bỏ QR / QR hết hạn / lỗi kiểm tra trước đó → chưa tới bước này, không tốn số.
+
+Hệ quả: dãy mã liền và tăng đúng theo thứ tự ghi sổ. Đơn QR có thể mang mã khác
+mã in trong nội dung chuyển khoản nếu máy khác ra đơn trước trong lúc khách quét.
+
+Đã thử: bán thật qua `save_order` (đơn lỗi không tốn số; tab gửi mã cũ / mã nhảy
+cóc vẫn nhận đúng số tới lượt) và 8 tiến trình cùng lúc, 1/6 bỏ ngang, 1/5
+ROLLBACK ở bước cuối → 82 phiếu, không trùng, không sót, không chạy lùi.
