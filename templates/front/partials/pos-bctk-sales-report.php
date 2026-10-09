@@ -25,7 +25,7 @@ $report_config = [
     'cskh' => [
         'title' => 'Sổ chăm sóc khách hàng', 'action' => 'tgs_pos_cskh_report', 'count' => 'khách hàng', 'order_details' => true,
         'columns' => [
-            ['key' => 'pbh', 'label' => 'Phiếu bán hàng'], ['key' => 'ma_htsoft', 'label' => 'Mã HTsoft'],
+            ['key' => 'pbh', 'label' => 'Phiếu bán hàng'],
             ['key' => 'ngay', 'label' => 'Ngày'],
             ['key' => 'sku', 'label' => 'Mã hàng'], ['key' => 'ten', 'label' => 'Tên hàng'],
             ['key' => 'qty', 'label' => 'Số lượng', 'number' => true], ['key' => 'dvt', 'label' => 'ĐVT CB'],
@@ -40,7 +40,6 @@ $report_config = [
         'columns' => [
             ['key' => 'sku', 'label' => 'Mã hàng'], ['key' => 'ten', 'label' => 'Tên hàng'],
             ['key' => 'nhom', 'label' => 'Nhóm'], ['key' => 'ngay', 'label' => 'Ngày'], ['key' => 'pbh', 'label' => 'Phiếu'],
-            ['key' => 'ma_htsoft', 'label' => 'Mã HTsoft'],
             ['key' => 'ly_do', 'label' => 'Lý do'], ['key' => 'tra_lai', 'label' => 'Trả lại'],
             ['key' => 'qty', 'label' => 'SL ĐVT CB', 'number' => true], ['key' => 'dvt_cb', 'label' => 'ĐVT CB'],
             ['key' => 'gia', 'label' => 'ĐG CB', 'money' => true],
@@ -58,7 +57,7 @@ $report_config = [
     'sales_summary' => [
         'title' => 'Tổng hợp bán hàng', 'action' => 'tgs_pos_sales_summary_report', 'count' => 'phiếu', 'kind' => true, 'order_details' => true,
         'columns' => [
-            ['key' => 'pbh', 'label' => 'Phiếu bán hàng'], ['key' => 'ma_htsoft', 'label' => 'Mã HTsoft'],
+            ['key' => 'pbh', 'label' => 'Phiếu bán hàng'],
             ['key' => 'ngay', 'label' => 'Ngày'], ['key' => 'ly_do', 'label' => 'Lý do'],
             ['key' => 'tra_lai', 'label' => 'Trả lại'], ['key' => 'km_thu_cong', 'label' => 'Thêm quà thủ công'],
             ['key' => 'kh_ma', 'label' => 'Mã KH'], ['key' => 'kh_ten', 'label' => 'Khách hàng'],
