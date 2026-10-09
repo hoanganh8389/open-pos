@@ -31,6 +31,14 @@ tgs_pos_layout_header('POS Orders', 'orders');
     ?>
 
     <div class="pos-page-card bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <!-- Đối soát với file Excel HTsoft theo ĐÚNG những đơn đang lọc trên trang
+             (khoảng ngày + ô lọc cột). Xem assets/js/pos-order-recon.js. -->
+        <div class="flex justify-end mb-2">
+            <button type="button" id="order-recon-btn" class="pos-btn pos-btn-sm pos-btn-outline"
+                title="So các đơn đang hiện với file Excel xuất từ HTsoft để tìm chỗ lệch tiền">
+                Công cụ đối soát lệch tiền nhanh
+            </button>
+        </div>
         <div class="overflow-x-auto pos-table-scroll-frame">
             <?php
             /*
@@ -523,6 +531,13 @@ $tgs_receipt_tpl_ver = file_exists($tgs_receipt_tpl_path) ? filemtime($tgs_recei
 ?>
 <script
     src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-receipt-template.js'); ?>?ver=<?php echo esc_attr($tgs_receipt_tpl_ver); ?>">
+</script>
+<?php
+$tgs_order_recon_path = TMDPOS_PLUGIN_PATH . 'assets/js/pos-order-recon.js';
+$tgs_order_recon_ver = file_exists($tgs_order_recon_path) ? filemtime($tgs_order_recon_path) : '1';
+?>
+<script
+    src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-order-recon.js'); ?>?ver=<?php echo esc_attr($tgs_order_recon_ver); ?>">
 </script>
 <script>
 const ajaxUrl = '<?php echo admin_url('admin-ajax.php'); ?>';
@@ -1307,6 +1322,38 @@ function initEvents() {
 
     document.getElementById('order-apply-date').addEventListener('click', () => {
         loadOrders();
+    });
+
+    // Công cụ đối soát lệch tiền: so ĐÚNG những đơn đang lọc với file Excel HTsoft
+    document.getElementById('order-recon-btn')?.addEventListener('click', () => {
+        if (!window.TGSOrderRecon) {
+            alert('Công cụ đối soát chưa tải xong, vui lòng tải lại trang.');
+            return;
+        }
+        const filterLabels = {
+            code: 'Mã đơn', customer: 'Khách hàng', phone: 'SĐT', payment: 'Thanh toán',
+            total: 'Tổng tiền', items: 'Số món', created: 'Ngày tạo', note: 'Ghi chú',
+        };
+        window.TGSOrderRecon.open({
+            // Tải lại theo bộ lọc hiện tại rồi mới so — không so với bảng đã cũ
+            refresh: async () => {
+                await loadOrders(1);
+                return filteredOrders.slice();
+            },
+            describe: () => {
+                const start = document.getElementById('order-start-date').value;
+                const end = document.getElementById('order-end-date').value;
+                return {
+                    start: start <= end ? start : end,
+                    end: start <= end ? end : start,
+                    count: filteredOrders.length,
+                    filters: Object.entries(columnFilters)
+                        .filter(([, value]) => String(value || '').trim() !== '')
+                        .map(([key, value]) => ({ label: filterLabels[key] || key, value: String(value) })),
+                };
+            },
+            openOrder: (id) => { if (id > 0) viewOrderDetail(id); },
+        });
     });
 
     document.getElementById('order-reset-date').addEventListener('click', () => {
