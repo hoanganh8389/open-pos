@@ -619,7 +619,9 @@
         returnButton.classList.toggle('opacity-50', returnButton.disabled);
         returnButton.classList.toggle('cursor-not-allowed', returnButton.disabled);
 
-        if (offsetButton && !offsetButton.hidden) {
+        if (offsetButton) {
+            /* Quá hạn hoàn thì ẩn hẳn lựa chọn kết hợp đổi trả. */
+            offsetButton.hidden = !labels.eligible;
             offsetButton.disabled = returnButton.disabled;
             offsetButton.textContent = labels.offset.label;
             offsetButton.title = labels.offset.title;
@@ -726,7 +728,7 @@
         data.append('order_note', document.getElementById('report-order-note-input').value || '');
         saveButton.disabled = true;
         saveButton.textContent = 'Đang lưu...';
-        fetch(settings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
+        return fetch(settings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
             .then(function (response) { return response.json(); })
             .then(function (response) {
                 if (!response.success) throw new Error(response.data && response.data.message ? response.data.message : 'Không lưu được ghi chú.');
@@ -794,7 +796,7 @@
         if (kind) data.append('kind', kind.value);
         if (branch) data.append('blog_id', branch.value);
 
-        fetch(settings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
+        return fetch(settings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
             .then(function (response) { return response.json(); })
             .then(function (response) {
                 if (!response.success) throw new Error(response.data && response.data.message ? response.data.message : 'Kh\u00f4ng th\u1ec3 t\u1ea3i b\u00e1o c\u00e1o.');
@@ -821,6 +823,10 @@
                 onDone: function () { load(); }
             });
         }, true);
+    }
+
+    if (window.TGSPosTabSync) {
+        window.TGSPosTabSync.register(load);
     }
 
     document.getElementById('pos-bctk-refresh').addEventListener('click', load);

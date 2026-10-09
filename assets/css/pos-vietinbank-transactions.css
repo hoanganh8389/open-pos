@@ -221,3 +221,27 @@ body.pos-ui-v2 #pos-vtb-transactions.pos-vtb-report-compact table.pos-smart-grid
 #pos-vtb-transactions #pos-vtb-foot td {
     border-top: 2px solid #cbd5e1;
 }
+
+@media (max-width: 700px) {
+    body.pos-ui-v2.pos-compact-embed #pos-vtb-transactions .pos-vtb-filter-actions.pos-report-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    body.pos-ui-v2.pos-compact-embed #pos-vtb-transactions .pos-vtb-filter-actions.pos-report-actions .pos-table-tools {
+        display: contents;
+    }
+
+    body.pos-ui-v2.pos-compact-embed #pos-vtb-transactions .pos-vtb-filter-actions.pos-report-actions #pos-vtb-search,
+    body.pos-ui-v2.pos-compact-embed #pos-vtb-transactions .pos-vtb-filter-actions.pos-report-actions .pos-excel-export-btn {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    body.pos-ui-v2.pos-compact-embed #pos-vtb-transactions .pos-vtb-filter-actions.pos-report-actions :is(.pos-grid-reset-btn, #pos-vtb-refresh) {
+        width: 100%;
+        min-width: 0;
+    }
+}

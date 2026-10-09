@@ -441,8 +441,12 @@ body.pos-ui-v2.pos-compact-embed .pos-page-topbar-actions {
   body.pos-ui-v2.pos-compact-embed .pos-mobile-cards-wrap ~ .pos-table-tools,
   body.pos-ui-v2.pos-compact-embed
     .pos-table-tools:has(+ .pos-mobile-cards-wrap) {
-    display: flex !important;
+    /* display: flex !important; */
     gap: 5px;
+    margin-bottom: 5px;
+  }
+  body.pos-ui-v2.pos-compact-embed .pos-stock-report .pos-table-tools {
+    display: contents !important;
   }
 
   body.pos-ui-v2.pos-compact-embed .pos-filter-panel {
@@ -521,6 +525,194 @@ body.pos-ui-v2.pos-compact-embed .pos-page-topbar-actions {
   body.pos-ui-v2.pos-compact-embed .pos-filter-panel.pos-filter-row > button,
   body.pos-ui-v2.pos-compact-embed .pos-filter-panel [class*="filter-actions"],
   body.pos-ui-v2.pos-compact-embed .pos-filter-panel [class*="filter-buttons"] {
+    grid-column: 1 / -1;
+  }
+  .pos-ledger-actions {
+    display: block;
+  }
+}
+
+/* Unified report composition inside the POS mobile iframe. */
+@media (max-width: 700px) {
+  body.pos-ui-v2.pos-compact-embed .pos-report-layout {
+    --pos-report-mobile-gap: 8px;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    [data-report-region="filters"] {
+    margin-top: 8px;
+    margin-bottom: var(--pos-report-mobile-gap);
+    padding: 10px !important;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    :is(.pos-ledger-filter-title, .pos-stock-filter-title, .pos-report-sidebar-title) {
+    margin-bottom: 9px;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-report-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #cbd5e1;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-report-actions
+    .pos-table-tools {
+    display: contents !important;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-report-actions
+    :is(.pos-btn, .pos-grid-reset-btn, .pos-excel-export-btn) {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 44px;
+    margin: 0 !important;
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-report-actions
+    :is(
+      [data-action-role="primary"],
+      [data-action-role="business"],
+      [data-action-role="export"],
+      .pos-excel-export-btn
+    ) {
+    grid-column: 1 / -1;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-report-actions
+    .pos-grid-reset-btn,
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-report-actions
+    [data-action-role="utility"] {
+    grid-column: auto;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-report-actions
+    [data-action-role="primary"] {
+    order: 10 !important;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-report-actions
+    [data-action-role="business"] {
+    order: 20 !important;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-report-actions
+    :is([data-action-role="export"], .pos-excel-export-btn) {
+    order: 30 !important;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-report-actions
+    .pos-grid-reset-btn {
+    order: 40 !important;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-report-actions
+    [data-action-role="utility"] {
+    order: 50 !important;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-filter-grid
+    > :is(.pos-report-full-field, .pos-report-branch-filter, .pos-category-picker) {
+    grid-column: 1 / -1;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-filter-grid
+    > [data-report-action="apply"] {
+    grid-column: 1 / -1;
+    min-height: 44px;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-htsoft-picker-list {
+    max-height: 170px;
+    overflow-y: auto;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    [data-report-region="special"] {
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    :is(
+      [data-report-action="preset"],
+      [data-report-region="special"] [data-report-action="special"]
+    ) {
+    min-height: 44px;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    [data-report-region="special"]
+    [data-report-action="special"] {
+    width: 100%;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-stock-card-stats {
+    gap: 6px 12px;
+    margin: 0 0 8px;
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-stock-card-stats
+    > div {
+    flex: 1 1 calc(50% - 12px);
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 359px) {
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-report-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.pos-ui-v2.pos-compact-embed
+    .pos-report-layout
+    .pos-report-actions
+    :is(.pos-grid-reset-btn, [data-action-role="utility"]) {
     grid-column: 1 / -1;
   }
 }

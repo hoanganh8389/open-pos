@@ -5,10 +5,10 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
 tgs_pos_layout_header('Tồn kho', 'stock_report');
 ?>
-<main class="pos-page-shell pos-stock-report is-density-compact flex-1 overflow-y-auto p-2 md:p-3">
+<main class="pos-page-shell pos-report-layout pos-stock-report is-density-compact flex-1 overflow-y-auto p-2 md:p-3">
     <div class="pos-stock-workspace">
-    <section class="pos-page-card pos-filter-panel pos-report-filter-card">
-        <div class="pos-stock-filter-title">
+    <section class="pos-page-card pos-filter-panel pos-report-filter-card" data-report-region="filters">
+        <div class="pos-stock-filter-title pos-report-filter-heading">
             <span>Tiêu chí tìm kiếm</span>
             <button id="pos-stock-filter-toggle" type="button" aria-expanded="true" title="Thu gọn tiêu chí tìm kiếm">&#8249;</button>
         </div>
@@ -37,22 +37,22 @@ tgs_pos_layout_header('Tồn kho', 'stock_report');
             nhập / xuất / điều chỉnh… nào giữa tồn đầu và tồn cuối. Mã không phát
             sinh thì hôm đó không cần kiểm. Dùng khi bận, không kiểm hết được.
         -->
-        <div class="pos-stock-special">
+        <div class="pos-stock-special" data-report-region="special">
             <div class="pos-stock-special__title">Kiểm đặc biệt <small>mã có phát sinh ở sổ kho</small></div>
             <div class="pos-stock-special__dates">
                 <input type="date" id="pos-stock-special-from" class="pos-filter-input" aria-label="Từ ngày">
                 <span>→</span>
                 <input type="date" id="pos-stock-special-to" class="pos-filter-input" aria-label="Đến ngày">
             </div>
-            <button id="pos-stock-special-btn" type="button" class="pos-btn pos-btn-sm pos-stock-special-btn" data-pos-ui-keep="1"
+            <button id="pos-stock-special-btn" type="button" class="pos-btn pos-btn-sm pos-stock-special-btn" data-report-action="special" data-action-role="business" data-pos-ui-keep="1"
                 title="Lọc bảng + xuất Excel danh sách kiểm: chỉ các mã có nhập / xuất / điều chỉnh trong kỳ">Kiểm đặc biệt</button>
         </div>
-        <div class="pos-stock-actions">
-            <button id="pos-stock-export-short" type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-stock-export-short" title="Danh sách kiểm TOÀN BỘ mã của cửa hàng: STT, Mã hàng, Tên hàng, SL (ĐVT nhỏ nhất), SL theo ĐVT bán">Kiểm tổng cửa hàng</button>
-            <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-stock-table" data-export-filename="bao-cao-ton-kho">
-                <button type="button" class="pos-btn pos-btn-sm pos-btn-secondary pos-excel-export-btn" data-pos-ui-keep="1" title="Xuất MỌI cột của báo cáo — không khuyến khích, dùng Kiểm tổng / Kiểm đặc biệt để đi kiểm">Xuất đầy đủ</button>
+        <div class="pos-stock-actions pos-report-actions" data-report-region="actions">
+            <button id="pos-stock-export-short" type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-stock-export-short" data-report-action="stocktake" data-action-role="business" title="Danh sách kiểm TOÀN BỘ mã của cửa hàng: STT, Mã hàng, Tên hàng, SL (ĐVT nhỏ nhất), SL theo ĐVT bán">Kiểm tổng cửa hàng</button>
+            <div class="pos-table-tools" data-action-role="export" data-pos-excel-tools="1" data-table-id="pos-stock-table" data-export-filename="bao-cao-ton-kho">
+                <button type="button" class="pos-btn pos-btn-sm pos-btn-secondary pos-excel-export-btn" data-report-action="export" data-action-role="export" data-pos-ui-keep="1" title="Xuất MỌI cột của báo cáo — không khuyến khích, dùng Kiểm tổng / Kiểm đặc biệt để đi kiểm">Xuất đầy đủ</button>
             </div>
-            <button id="pos-stock-refresh" type="button" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
+            <button id="pos-stock-refresh" type="button" class="pos-btn pos-btn-sm pos-btn-secondary" data-report-action="refresh" data-action-role="utility">Làm mới</button>
         </div>
     </section>
 

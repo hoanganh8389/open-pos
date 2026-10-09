@@ -358,9 +358,7 @@ if (
     </script>
     <script>
         window.tgsHtsoftPolicyCompositeEnabled = <?php
-            echo ((bool) get_site_option('tgs_htsoft_policy_feature_enabled', false)
-                && (bool) get_site_option('tgs_htsoft_policy_composite_enabled', false)
-                && !(defined('TGS_HTSOFT_POLICY_FORCE_OFF') && TGS_HTSOFT_POLICY_FORCE_OFF)) ? 'true' : 'false';
+            echo (bool) get_site_option('tgs_htsoft_policy_feature_enabled', false) ? 'true' : 'false';
         ?>;
     </script>
     <script
@@ -8763,6 +8761,11 @@ if (
                     </div>
                 </div>
 
+                <p x-show="receiptPrintStarted && !isReceiptLoading && !isMarkingPrinted" x-cloak
+                    class="mb-2 text-center text-xs font-medium text-amber-700">
+                    Màn hình in hiển thị ngay trên tab POS. Bấm Print hoặc Hủy để quay lại.
+                </p>
+
                 <!-- Gửi thuế được đặt trước để nhân viên dễ thao tác theo đúng thứ tự. -->
                 <div class="flex w-full gap-2 mb-2">
                     <?php
@@ -8774,7 +8777,7 @@ if (
                 <div class="flex w-full gap-2">
                     <button x-on:click="printReceipt()"
                         class="flex-1 min-w-0 py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl text-sm font-medium">
-                        In hóa đơn
+                        <span x-text="receiptPrintStarted ? 'In lại hóa đơn' : 'In hóa đơn'"></span>
                     </button>
                     <button type="button" x-on:click="openOrderNoteEditor()"
                         class="w-32 flex-none py-3 border border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400 flex items-center justify-center gap-2">
@@ -13096,6 +13099,35 @@ if (
              * khối bảng hàng / chân, khung tab ẩn đi. Không đụng iframe nào nên
              * trang đang xem dở vẫn sống nguyên.
              */
+            function postTabMessage(tab, message) {
+                if (!tab || !tab.frame || !tab.frame.contentWindow || !message) return;
+                try {
+                    tab.frame.contentWindow.postMessage(message, window.location.origin);
+                } catch (error) {}
+            }
+
+            function requestTabRefresh(tab, reason, detail) {
+                if (!tab || !tab.frame || activeTab !== tab.id) return;
+                postTabMessage(tab, Object.assign({
+                    type: 'tgs_pos_tab_refresh',
+                    reason: reason || 'tab_activate',
+                }, detail || {}));
+            }
+
+            /* Chỉ tab đang hiện mới nhận tín hiệu; tab ẩn sẽ refresh khi mở lại. */
+            window.tgsPosNotifyDataChanged = function (detail) {
+                /*
+                 * Không query ngay tại đây: có thể đang ở một màn báo cáo có
+                 * truy vấn tổng hợp nặng. Việc chuyển/kích hoạt tab luôn gửi
+                 * tgs_pos_tab_refresh nên dữ liệu vẫn mới khi người dùng xem.
+                 */
+                window.tgsPosLastDataChange = Object.assign({
+                    type: 'tgs_pos_data_changed',
+                    reason: 'data_changed',
+                    timestamp: Date.now(),
+                }, detail || {});
+            };
+
             function showSales() {
                 activeTab = SALES_TAB;
                 document.body.classList.remove('pos-tab-viewing');
@@ -13106,6 +13138,7 @@ if (
             function showTab(tab) {
                 if (!tab) return;
 
+                var wasLoaded = !!tab.loaded;
                 activeTab = tab.id;
                 document.body.classList.add('pos-tab-viewing');
 
@@ -13119,6 +13152,9 @@ if (
                 }
 
                 renderTabs();
+                if (wasLoaded) {
+                    requestTabRefresh(tab, 'tab_activate');
+                }
             }
 
             function closeTab(id) {
@@ -13580,6 +13616,16 @@ if (
                 // Trang con (iframe) yêu cầu MỞ MỘT TRANG THÀNH TAB POS mới
                 // (vd nút "Tạo phiếu nộp ngân hàng" ở Quản lý quỹ). Dùng lại hàm
                 // mở tab/modal chung để không lệch hành vi với menu.
+                if (data.type === 'tgs_pos_tab_ready') {
+                    var readyTab = pageTabs.find(function (tab) {
+                        return tab.frame && tab.frame.contentWindow === event.source;
+                    });
+                    if (readyTab && activeTab === readyTab.id) {
+                        readyTab.loaded = true;
+                    }
+                    return;
+                }
+
                 if (data.type === 'tgs_pos_open_page' && data.url) {
                     if (typeof window.tgsPosOpenPageModal === 'function') {
                         window.tgsPosOpenPageModal(data.title || 'Trang', data.url, 'menu');

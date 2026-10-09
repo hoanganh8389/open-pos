@@ -124,7 +124,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header($config['title'], $report_type);
 ?>
 <style>#pos-bctk-search-btn { display: none !important; }</style>
-<main class="pos-page-shell pos-bctk-report flex-1 overflow-y-auto p-2 md:p-3<?php echo $uses_compact_sidebar ? ' is-density-compact' : ''; ?><?php echo $uses_neutral_sidebar ? ' is-neutral-sidebar' : ''; ?>" data-report-type="<?php echo esc_attr($report_type); ?>">
+<main class="pos-page-shell pos-report-layout pos-bctk-report flex-1 overflow-y-auto p-2 md:p-3<?php echo $uses_compact_sidebar ? ' is-density-compact' : ''; ?><?php echo $uses_neutral_sidebar ? ' is-neutral-sidebar' : ''; ?>" data-report-type="<?php echo esc_attr($report_type); ?>">
     <?php if (!$uses_compact_sidebar) : ?>
         <div class="pos-page-topbar">
             <div class="pos-page-title-wrap"><h1 class="pos-page-title"><?php echo esc_html($config['title']); ?></h1></div>
@@ -140,9 +140,9 @@ tgs_pos_layout_header($config['title'], $report_type);
         </div>
     <?php endif; ?>
     <?php if ($uses_compact_sidebar) : ?><div class="pos-ledger-workspace"><?php endif; ?>
-    <section class="pos-page-card pos-filter-panel pos-report-filter-card" data-pos-date-filter-card="1" data-start-id="pos-bctk-from" data-end-id="pos-bctk-to" data-reset-id="pos-bctk-reset">
+    <section class="pos-page-card pos-filter-panel pos-report-filter-card" data-report-region="filters" data-pos-date-filter-card="1" data-start-id="pos-bctk-from" data-end-id="pos-bctk-to" data-reset-id="pos-bctk-reset">
         <?php if ($uses_compact_sidebar) : ?>
-            <div class="pos-ledger-filter-title">
+            <div class="pos-ledger-filter-title pos-report-filter-heading">
                 <span>Tiêu chí tìm kiếm</span>
                 <button type="button" data-bctk-filter-toggle aria-expanded="true" title="Thu gọn tiêu chí tìm kiếm">&#8249;</button>
             </div>
@@ -206,9 +206,9 @@ tgs_pos_layout_header($config['title'], $report_type);
                     </div>
                 </div>
             <?php endif; ?>
-            <button id="pos-bctk-apply" type="button" class="pos-btn pos-btn-primary"><?php echo ($is_sales || $is_sales_summary) ? 'Tìm kiếm' : 'L&#7885;c'; ?></button>
+            <button id="pos-bctk-apply" type="button" class="pos-btn pos-btn-primary" data-report-action="apply" data-action-role="primary"><?php echo ($is_sales || $is_sales_summary) ? 'Tìm kiếm' : 'L&#7885;c'; ?></button>
             <?php if (!$is_sales && !$is_sales_summary) : ?>
-                <button id="pos-bctk-reset" type="button" class="pos-btn pos-btn-secondary pos-today-btn">
+                <button id="pos-bctk-reset" type="button" class="pos-btn pos-btn-secondary pos-today-btn" data-report-action="preset" data-action-role="preset">
                     <span class="pos-today-btn__label">H&#244;m nay</span>
                     <span class="pos-today-btn__state">&#8226; &#272;&#227; ch&#7885;n</span>
                 </button>
@@ -226,14 +226,14 @@ tgs_pos_layout_header($config['title'], $report_type);
             </div>
         <?php endif; ?>
         <?php if ($uses_compact_sidebar) : ?>
-            <div class="pos-ledger-actions">
-                <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-bctk-table" data-export-filename="<?php echo esc_attr($report_type); ?>">
-                    <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
+            <div class="pos-ledger-actions pos-report-actions" data-report-region="actions">
+                <div class="pos-table-tools" data-action-role="export" data-pos-excel-tools="1" data-table-id="pos-bctk-table" data-export-filename="<?php echo esc_attr($report_type); ?>">
+                    <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn" data-report-action="export" data-action-role="export">Xuất Excel</button>
                 </div>
                 <?php if ($is_sales) : ?>
-                <button id="pos-bctk-reconcile" type="button" class="pos-btn pos-btn-sm pos-btn-secondary" title="Đối soát Trước thuế theo số phiếu với file Excel HTsoft">🔎 Trợ giúp đối soát</button>
+                <button id="pos-bctk-reconcile" type="button" class="pos-btn pos-btn-sm pos-btn-secondary" data-report-action="reconcile" data-action-role="business" title="Đối soát Trước thuế theo số phiếu với file Excel HTsoft">🔎 Trợ giúp đối soát</button>
                 <?php endif; ?>
-                <button id="pos-bctk-refresh" type="button" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button>
+                <button id="pos-bctk-refresh" type="button" class="pos-btn pos-btn-sm pos-btn-secondary" data-report-action="refresh" data-action-role="utility">Làm mới</button>
             </div>
         <?php endif; ?>
     </section>

@@ -132,6 +132,10 @@
         body.innerHTML = '<tr><td colspan="5" class="px-3 py-8 text-center text-slate-500">Đang tải dữ liệu...</td></tr>';
         return post('tgs_pos_category_sales_report', { from: from.value, to: to.value, display: display.value, categories: JSON.stringify(checkedPaths()), excluded: JSON.stringify(excludedPaths()) }).then(function (data) { render(data.rows || []); });
     }
+
+    if (window.TGSPosTabSync) {
+        window.TGSPosTabSync.register(loadReport);
+    }
     function updateMetricColumns() {
         var showQty = display.value !== 'revenue'; var showRevenue = display.value !== 'qty';
         root.querySelectorAll('.category-col-qty').forEach(function (cell) { cell.style.display = showQty ? '' : 'none'; });

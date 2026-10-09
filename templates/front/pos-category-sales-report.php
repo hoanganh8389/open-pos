@@ -5,10 +5,10 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 $page_title = 'Báo cáo bán hàng theo danh mục';
 tgs_pos_layout_header($page_title, 'category_sales_report');
 ?>
-<main id="pos-category-sales-report" class="pos-page-shell pos-ui-normalized pos-report-page pos-report-compact px-2 py-2" data-category-report="1">
+<main id="pos-category-sales-report" class="pos-page-shell pos-ui-normalized pos-report-layout pos-report-page pos-report-compact px-2 py-2" data-category-report="1">
     <div class="pos-report-workspace">
-    <section class="pos-page-card pos-filter-panel pos-category-sales-filter">
-        <div class="pos-report-sidebar-title"><span>Tiêu chí tìm kiếm</span><button type="button" data-report-sidebar-toggle aria-expanded="true">&#8249;</button></div>
+    <section class="pos-page-card pos-filter-panel pos-category-sales-filter" data-report-region="filters">
+        <div class="pos-report-sidebar-title pos-report-filter-heading"><span>Tiêu chí tìm kiếm</span><button type="button" data-report-sidebar-toggle aria-expanded="true">&#8249;</button></div>
         <div class="pos-filter-grid pos-category-sales-filter-grid">
             <label class="pos-filter-label"><span class="pos-filter-label-text">Từ ngày</span><input id="pos-category-sales-from" type="date" class="pos-filter-input"></label>
             <label class="pos-filter-label"><span class="pos-filter-label-text">Đến ngày</span><input id="pos-category-sales-to" type="date" class="pos-filter-input"></label>
@@ -30,9 +30,9 @@ tgs_pos_layout_header($page_title, 'category_sales_report');
                     <div id="pos-category-sales-category-tree" class="pos-category-picker__tree"><span class="text-sm text-slate-500">Đang tải danh mục...</span></div>
                 </div>
             </div>
-            <button type="button" id="pos-category-sales-apply" class="pos-btn pos-btn-primary">Lọc theo ngày</button>
+            <button type="button" id="pos-category-sales-apply" class="pos-btn pos-btn-primary" data-report-action="apply" data-action-role="primary">Lọc theo ngày</button>
         </div>
-        <div class="pos-report-sidebar-actions"><div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-category-sales-table" data-export-filename="bao-cao-ban-hang-theo-danh-muc"><button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button></div><button type="button" id="pos-category-sales-refresh" class="pos-btn pos-btn-sm pos-btn-secondary">Làm mới</button></div>
+        <div class="pos-report-sidebar-actions pos-report-actions" data-report-region="actions"><div class="pos-table-tools" data-action-role="export" data-pos-excel-tools="1" data-table-id="pos-category-sales-table" data-export-filename="bao-cao-ban-hang-theo-danh-muc"><button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn" data-report-action="export" data-action-role="export">Xuất Excel</button></div><button type="button" id="pos-category-sales-refresh" class="pos-btn pos-btn-sm pos-btn-secondary" data-report-action="refresh" data-action-role="utility">Làm mới</button></div>
     </section>
 
     <section class="pos-page-card pos-category-sales-table-card">

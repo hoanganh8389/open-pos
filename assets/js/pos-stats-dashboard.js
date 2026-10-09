@@ -284,6 +284,10 @@
     }
   }
 
+  if (window.TGSPosTabSync) {
+    window.TGSPosTabSync.register(() => loadDashboard({ silent: true }));
+  }
+
   function startDashboardVersionPolling() {
     window.setInterval(checkDashboardVersion, DASHBOARD_VERSION_POLL_MS);
     document.addEventListener("visibilitychange", () => {
