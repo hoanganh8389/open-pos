@@ -99,6 +99,12 @@ window.posOrderMethods = {
       if (!ready) return;
     }
 
+    // Không ra đơn 0đ / dưới mức tối thiểu (đơn chỉ có hàng tặng) — gửi thuế đơn 0đ rất rắc rối.
+    if (!this.ensureMinSaleTotal()) return;
+
+    // Chống ra TRÙNG đơn (phần mềm thoát giữa chừng rồi lên lại): tổng tiền = đơn vừa ra → hỏi lại.
+    if (!(await this.confirmNotDuplicateSale())) return;
+
     const isSplitCheckout = this.paymentMethod === "split";
     if (isSplitCheckout) {
       if (typeof this.openSplitPaymentModal === "function") {
@@ -168,6 +174,124 @@ window.posOrderMethods = {
   },
 
   /**
+   * ─── CHỐNG RA TRÙNG ĐƠN ───────────────────────────────────────────────
+   *
+   * Sự cố: đang lên đơn thì phần mềm thoát ra (đơn ĐÃ tạo), vào lại lên đơn lần nữa → 2 phiếu.
+   * Hỏi server đơn bán GẦN NHẤT của shop (trong khung giờ gần đây): nếu TỔNG THANH TOÁN bằng đúng
+   * số đang ra → hiện đơn cũ (mã, giờ, NV, khách, từng dòng hàng) để so, nhân viên phải trả lời
+   * một phép cộng ngẫu nhiên mới ra đơn tiếp. Lỗi mạng / server không trả lời → cho đi tiếp
+   * (không được chặn bán vì một bước kiểm tra phụ). Trả Promise<boolean>.
+   */
+  /**
+   * TỔNG THANH TOÁN TỐI THIỂU của phiếu bán (bill Z không tính — nó là phiếu con 0đ).
+   * Dưới mức → hiện cảnh báo và KHÔNG cho đi tiếp. Máy chủ chặn lại lần nữa ở create_order
+   * (TGS_POS_Order_Handler::min_sale_total, filter tgs_pos_min_sale_total).
+   */
+  ensureMinSaleTotal() {
+    const cfg = window.posTailwindConfig || {};
+    const min = Number(cfg.minSaleTotal != null ? cfg.minSaleTotal : 1000);
+    if (!(min > 0)) return true;
+    const total = Math.round(Number(typeof this.getTotalWithTax === "function" ? this.getTotalWithTax() : 0));
+    if (total >= min) return true;
+
+    const money = (v) => Number(v || 0).toLocaleString("vi-VN") + "đ";
+    const ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;";
+    ov.innerHTML =
+      '<div style="background:#fff;border-radius:14px;width:min(460px,100%);box-shadow:0 24px 60px rgba(0,0,0,.35);overflow:hidden;">'
+      + '<div style="padding:16px 20px;background:#fef2f2;border-bottom:1px solid #fecaca;">'
+      + '<div style="font-size:17px;font-weight:800;color:#b91c1c;">⛔ Không ra được đơn ' + money(total) + '</div></div>'
+      + '<div style="padding:16px 20px;font-size:14px;line-height:1.6;color:#334155;">'
+      + 'Tổng thanh toán của đơn phải từ <b>' + money(min) + '</b> trở lên.<br>'
+      + 'Đơn chỉ có hàng tặng / hàng 0đ thì không bán được. Vui lòng thêm <b>ít nhất một món có tiền</b> (ví dụ kẹo cao su) rồi bấm thanh toán lại.</div>'
+      + '<div style="padding:12px 20px 18px;text-align:right;">'
+      + '<button type="button" style="padding:10px 22px;border-radius:10px;border:0;background:#2563eb;color:#fff;font-weight:700;font-size:14px;cursor:pointer;">Đã hiểu</button></div></div>';
+    const close = () => { ov.remove(); document.removeEventListener("keydown", onKey, true); };
+    const onKey = (e) => { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); close(); } };
+    ov.querySelector("button").addEventListener("click", close);
+    ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
+    document.addEventListener("keydown", onKey, true);
+    document.body.appendChild(ov);
+    setTimeout(() => { const b = ov.querySelector("button"); if (b) b.focus(); }, 30);
+    return false;
+  },
+
+  async confirmNotDuplicateSale() {
+    const amount = Math.round(Number(typeof this.getTotalWithTax === "function" ? this.getTotalWithTax() : 0));
+    if (!(amount > 0)) return true;
+    let info = null;
+    try {
+      const cfg = window.posTailwindConfig || {};
+      const fd = new FormData();
+      fd.append("action", "tgs_pos_check_dup_sale");
+      fd.append("nonce", cfg.nonce || "");
+      fd.append("amount", String(amount));
+      const res = await fetch(cfg.ajaxUrl || "/wp-admin/admin-ajax.php", { method: "POST", body: fd, credentials: "same-origin" });
+      const out = await res.json();
+      info = out && out.success ? out.data : null;
+    } catch (e) {
+      return true;
+    }
+    if (!info || !info.dup) return true;
+    // Đã xác nhận đúng đơn này (cùng số tiền + cùng đơn cũ) vừa xong → không hỏi lại khi luồng
+    // nhắc khuyến mãi / đổi trả gọi lại submitOrder().
+    const key = amount + "|" + info.code;
+    const memo = this._dupSaleConfirmed;
+    if (memo && memo.key === key && Date.now() - memo.at < 120000) return true;
+    const ok = await this._askDuplicateSale(info, amount);
+    if (ok) this._dupSaleConfirmed = { key, at: Date.now() };
+    return ok;
+  },
+
+  _askDuplicateSale(info, amount) {
+    return new Promise((resolve) => {
+      const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const money = (v) => Number(v || 0).toLocaleString("vi-VN") + "đ";
+      const a = 1 + Math.floor(Math.random() * 9);
+      const b = 1 + Math.floor(Math.random() * 9);
+      const when = String(info.created_at || "").slice(11, 16);
+      const items = Array.isArray(info.items) ? info.items : [];
+      const ov = document.createElement("div");
+      ov.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.6);display:flex;align-items:flex-start;justify-content:center;padding:5vh 16px;overflow:auto;";
+      ov.innerHTML =
+        '<div style="background:#fff;border-radius:14px;width:min(640px,100%);box-shadow:0 24px 60px rgba(0,0,0,.35);overflow:hidden;">'
+        + '<div style="padding:16px 20px;background:#fff7ed;border-bottom:1px solid #fed7aa;">'
+        + '<div style="font-size:17px;font-weight:800;color:#c2410c;">⚠ Có thể TRÙNG ĐƠN</div>'
+        + '<div style="margin-top:6px;color:#7c2d12;font-size:14px;">Đơn vừa ra <b>' + esc(info.code) + '</b> lúc <b>' + esc(when) + '</b>'
+        + ' (' + Number(info.minutes_ago || 0) + ' phút trước) có <b>cùng tổng tiền ' + money(info.total) + '</b> với đơn đang ra.'
+        + ' Vui lòng so lại hàng bên dưới để tránh ra 2 đơn cho cùng một lần mua.</div></div>'
+        + '<div style="padding:12px 20px;font-size:13px;color:#334155;">'
+        + '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:8px;">'
+        + '<span>NV: <b>' + esc(info.cashier || "—") + '</b></span><span>Khách: <b>' + esc(info.customer || "Khách lẻ") + '</b></span>'
+        + '<span>Đang ra: <b style="color:#c2410c;">' + money(amount) + '</b></span></div>'
+        + '<div style="max-height:220px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;">'
+        + '<table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="background:#f8fafc;">'
+        + '<th style="text-align:left;padding:6px 10px;">Hàng trong đơn ' + esc(info.code) + '</th><th style="text-align:right;padding:6px 10px;">SL</th></tr></thead><tbody>'
+        + (items.length ? items.map((it) => '<tr style="border-top:1px solid #f1f5f9;"><td style="padding:6px 10px;">' + esc(it.sku) + ' · ' + esc(it.name)
+            + '</td><td style="padding:6px 10px;text-align:right;white-space:nowrap;">' + Number(it.qty || 0).toLocaleString("vi-VN") + ' ' + esc(it.unit) + '</td></tr>').join("")
+          : '<tr><td colspan="2" style="padding:10px;color:#94a3b8;">(không đọc được dòng hàng)</td></tr>')
+        + '</tbody></table></div>'
+        + '<div style="margin-top:12px;padding:12px;border:1px dashed #f59e0b;border-radius:10px;background:#fffbeb;color:#78350f;">'
+        + 'Nếu <b>đúng là đơn mới</b> (khách khác / mua thêm), em chịu trách nhiệm xác nhận: <b>' + a + ' + ' + b + ' = ?</b>'
+        + '<input type="text" inputmode="numeric" data-dup="ans" autocomplete="off" placeholder="Nhập kết quả" style="margin-left:10px;width:120px;padding:7px 10px;border:1px solid #fcd34d;border-radius:8px;font-size:15px;">'
+        + '</div></div>'
+        + '<div style="padding:12px 20px;border-top:1px solid #e2e8f0;display:flex;gap:10px;justify-content:flex-end;">'
+        + '<button type="button" data-dup="no" style="padding:9px 16px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155;font-weight:600;cursor:pointer;">Không ra đơn (kiểm tra lại)</button>'
+        + '<button type="button" data-dup="yes" disabled style="padding:9px 16px;border:none;border-radius:8px;background:#ea580c;color:#fff;font-weight:700;cursor:pointer;opacity:.45;">Vẫn ra đơn mới</button>'
+        + '</div></div>';
+      document.body.appendChild(ov);
+      const q = (k) => ov.querySelector('[data-dup="' + k + '"]');
+      const ok = () => Number(String(q("ans").value).trim()) === a + b;
+      const done = (v) => { ov.remove(); resolve(v); };
+      q("ans").addEventListener("input", () => { const r = ok(); q("yes").disabled = !r; q("yes").style.opacity = r ? "1" : ".45"; });
+      q("ans").addEventListener("keydown", (e) => { if (e.key === "Enter" && ok()) { e.preventDefault(); done(true); } if (e.key === "Escape") done(false); });
+      q("no").addEventListener("click", () => done(false));
+      q("yes").addEventListener("click", () => { if (ok()) done(true); });
+      setTimeout(() => q("ans").focus(), 50);
+    });
+  },
+
+  /**
    * ─── GHI PHIẾU — THU TIỀN SAU (bán nợ) ────────────────────────────────
    *
    * Nút "Ghi (thu sau)" ở khu thanh toán. Đơn vẫn tạo + đẩy HTsoft y như
@@ -202,6 +326,8 @@ window.posOrderMethods = {
       const ready = await this.ensureCartReady({ actionLabel: "ghi nợ (thu sau)", force: true });
       if (!ready) return;
     }
+    if (!this.ensureMinSaleTotal()) return;
+    if (!(await this.confirmNotDuplicateSale())) return;
     if (typeof this.canSubmit === "function" && !this.canSubmit()) return;
     if (!window.confirm(
       "Ghi phiếu BÁN NỢ (thu tiền sau)?\n\nĐơn sẽ được tạo + đẩy HTsoft NHƯNG KHÔNG sinh phiếu thu. "
@@ -224,7 +350,6 @@ window.posOrderMethods = {
   getCashDueAmount() {
     return Math.max(0, Math.round(this.getTotalWithTax() || 0));
   },
-
 
   /*
    * ═══════════════════════════════════════════════════════════════════════
@@ -1227,9 +1352,26 @@ window.posOrderMethods = {
       });
   },
 
+<<<<<<< HEAD
   async finishReceiptPrint(batch, printWindow) {
     if (printWindow && this._receiptPrintWindow === printWindow) {
       this._receiptPrintWindow = null;
+=======
+  async printReceipt() {
+    if (this.isReceiptLoading) return false;
+    const receiptTitle =
+      this.receiptNo || this.lastOrderInfo?.sale_code || "Hóa đơn";
+    // In ngay trong cửa sổ POS (khung ẩn) — không mở cửa sổ riêng, không cần
+    // cho phép popup, hộp thoại in luôn hiện đè lên màn bán hàng.
+    const printHelper =
+      window.TGSReceiptTemplate &&
+      typeof window.TGSReceiptTemplate.printHtmlInFrame === "function"
+        ? window.TGSReceiptTemplate
+        : null;
+    if (!printHelper) {
+      this.showToast("error", "Thiếu mẫu in hóa đơn. Vui lòng tải lại POS.");
+      return false;
+>>>>>>> 6dcce0148e3a12a82bab3c809f7ca1377488eed1
     }
 
     this.receiptPrintStarted = true;
@@ -1320,7 +1462,12 @@ window.posOrderMethods = {
         const saveResult = await this.saveOrderToServer();
         this.isSavingOrder = false;
 
+<<<<<<< HEAD
       if (!saveResult?.success) {
+=======
+        if (!saveResult?.success) {
+          this.isReceiptLoading = false;
+>>>>>>> 6dcce0148e3a12a82bab3c809f7ca1377488eed1
           this.showToast("error", saveResult?.message || "Lưu đơn thất bại");
           return;
         }
@@ -1376,13 +1523,15 @@ window.posOrderMethods = {
       const receiptContent = document.getElementById("receipt-content");
       if (!receiptContent) {
         this.showToast("error", "Không tìm thấy nội dung hóa đơn để in");
-        return;
+        return false;
       }
 
-      // Read the saved parent/child relationship before printing or closing the modal.
+      // Đơn có bill Z thì in kèm bill Z ngay sau bill chính (cùng một lệnh in).
+      const tPrint0 = performance.now();
       const batch = await this.prepareReceiptPrintBatch(receiptContent.outerHTML);
-      const receiptHtml = batch.html;
+      const tPrint1 = performance.now();
 
+<<<<<<< HEAD
       // Từ đây trình duyệt đã có đủ dữ liệu để in. Không giữ overlay trong lúc
       // nhân viên đang xử lý cửa sổ Print; afterprint chỉ dùng để đánh dấu nền.
       this.isReceiptLoading = false;
@@ -1395,6 +1544,33 @@ window.posOrderMethods = {
     } catch (error) {
       this._receiptPrintPreparing = false;
       this.receiptPrintStarted = false;
+=======
+      const didPrint = await printHelper.printHtmlInFrame(batch.html, {
+        title: this.receiptNo || receiptTitle,
+        // Đo thời gian để biết chậm ở đâu (xem F12 → Console).
+        onBeforePrint: (readyMs) => console.info(
+          '[POS] In bill — chuẩn bị ' + Math.round(tPrint1 - tPrint0) + 'ms'
+          + (batch.promoLedgerId ? ' (có bill Z)' : '')
+          + ', dựng khung in ' + readyMs + 'ms. Từ đây là thời gian trình duyệt mở hộp thoại in.',
+        ),
+      });
+      if (!didPrint) {
+        this.showToast("error", "Không gọi được lệnh in. Bấm In hóa đơn để thử lại.");
+        return false;
+      }
+
+      // In xong là xong đơn: đóng bill, quay lại bán tiếp. KHÔNG còn bước
+      // "đánh dấu đã in" gọi lên máy chủ.
+      this.receiptPrintStarted = true;
+      this.isPrintPending = false;
+      this.isReceiptLoading = false;
+      this.closeReceiptModalAndMaybeCloseTab();
+      if (typeof this.refreshProductStock === "function") {
+        this.refreshProductStock();
+      }
+      return true;
+    } catch (error) {
+>>>>>>> 6dcce0148e3a12a82bab3c809f7ca1377488eed1
       this.showToast('error', error?.message || 'Không chuẩn bị được đầy đủ hóa đơn để in.');
       return false;
     } finally {
@@ -1566,6 +1742,10 @@ window.posOrderMethods = {
         // ghi chú sẽ dính sang hóa đơn kế tiếp.
         this.lastOrderInfo.order_note = savedNote;
       }
+      // Đơn có bill Z đã được đọc sẵn để in — đọc lại cho đúng ghi chú mới.
+      if (typeof this.prefetchReceiptPrintBatch === "function") {
+        this.prefetchReceiptPrintBatch();
+      }
       this.showOrderNoteEditor = false;
       this.showToast(
         "success",
@@ -1580,6 +1760,7 @@ window.posOrderMethods = {
   },
 
   /**
+<<<<<<< HEAD
    * Đánh dấu đã in cho MỘT phiếu bất kỳ, không đụng gì tới màn hình.
    *
    * Dùng cho bill phiếu tách (mã Z) in tự động kèm bill chính: markPrinted()
@@ -1648,13 +1829,15 @@ window.posOrderMethods = {
   },
 
   /**
+=======
+>>>>>>> 6dcce0148e3a12a82bab3c809f7ca1377488eed1
    * Enter ở màn hoá đơn = xong đơn này, mở phiếu bán mới.
    *
    * Bill đã in tự động ngay sau khi gửi thuế, nên tới màn này nhân viên chỉ
    * còn một việc: quay lại bán tiếp. Bỏ được một cú rê chuột mỗi đơn.
    */
   handleReceiptModalEnter(event) {
-    if (!this.showReceiptModal || this.isReceiptLoading || this.isMarkingPrinted) {
+    if (!this.showReceiptModal || this.isReceiptLoading) {
       return;
     }
 
@@ -1790,7 +1973,6 @@ window.posOrderMethods = {
       console.error("Error refreshing product stock:", error);
     }
   },
-
 
 
 

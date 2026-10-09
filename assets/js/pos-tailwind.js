@@ -581,6 +581,7 @@ function initPosApp() {
     cash: 0,
     change: 0,
     showQRModal: false,
+    showQrManualConfirmModal: false,
     qrImageUrl: "",
     qrModalMode: "payment",
     qrPreviewAmount: 0,
@@ -1050,10 +1051,15 @@ function initPosApp() {
       if (typeof this.restoreHtSoftImagesFromTab === "function") {
         this.restoreHtSoftImagesFromTab(tab);
       }
-      // Chuyển sang tab đang TRỐNG (chưa có hàng) -> cập nhật realtime số phiếu = MAX+1 mới
-      // nhất từ HTsoft (đơn khác vừa đẩy làm số đổi). Tab đã có hàng thì GIỮ số đang dựng.
-      if (!Array.isArray(tab.cart) || tab.cart.length === 0) {
-        this.syncTabInvoiceCodeFromBackend(tab, { force: true });
+      /*
+       * MỖI LẦN CHUYỂN TAB đều hỏi lại máy chủ số phiếu kế tiếp (10/2026) — kể cả
+       * tab đã có hàng. Số trên tab chỉ để tham khảo (số thật chốt lúc lưu đơn),
+       * nhưng để lâu thì nó đứng ở số cũ trong khi máy khác đã bán tiếp; hỏi lại
+       * cho nhân viên luôn nhìn thấy số mới nhất. Riêng lúc đang mở mã QR chờ
+       * khách chuyển khoản thì GIỮ NGUYÊN — mã QR đã phát theo số đó.
+       */
+      if (!this.showQRModal) {
+        this.syncTabInvoiceCodeFromBackend(tab, { force: true, silent: true });
       }
       if (typeof this.queueCartStateSave === "function") {
         this.queueCartStateSave();
@@ -1356,7 +1362,8 @@ function initPosApp() {
           return saleCode;
         } catch (error) {
           console.error("Failed to sync backend sale code", error);
-          if (force) {
+          // silent: lượt làm mới nền (chuyển tab) — lỗi mạng thì giữ số cũ, không làm phiền
+          if (force && options.silent !== true) {
             this.showToast?.("error", "Không thể cấp mã hóa đơn mới");
           }
           return "";
@@ -1435,8 +1442,9 @@ function initPosApp() {
       if (typeof this.restoreSplitPaymentStateFromTab === "function") {
         this.restoreSplitPaymentStateFromTab(activeTab);
       }
+      // Tải lại trang: các tab khôi phục từ bộ nhớ cũng hỏi lại số kế tiếp, không dùng số đã lưu
       this.orderTabs.forEach((tab) => {
-        this.syncTabInvoiceCodeFromBackend(tab);
+        this.syncTabInvoiceCodeFromBackend(tab, { force: true, silent: true });
       });
     },
 

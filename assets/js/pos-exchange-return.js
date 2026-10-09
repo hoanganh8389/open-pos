@@ -240,6 +240,27 @@ window.posExchangeReturnMethods = {
 
     for (const item of displaySaleItems) {
       const tgsProductId = item.tgsProductId || item.productId;
+      // Quà thuộc dòng hàng nào — y hệt cách pos-order.js khai cho đơn bán thường
+      const giftScope = String(
+        item.giftScope || item.gift_scope ||
+        (item.tgsPosGiftPending ? "order" :
+          (item.giftParentSku || item.sourceCartKey || item.promotionGiftSourceCartKey
+            ? "line" : "order")),
+      ).toLowerCase() === "line" ? "line" : "order";
+      const giftParentCartKey = String(
+        item.giftParentCartKey || item.parentCartKey || item.sourceCartKey ||
+        item.promotionGiftSourceCartKey || "",
+      );
+      const giftParentProductId = item.giftParentProductId || item.parentProductId || null;
+      const giftParentSku = String(item.giftParentSku || item.parentSku || item.buySku || "");
+      const giftParentResolution = String(
+        item.giftParentResolution || item.parentResolution ||
+        (giftScope === "order"
+          ? "order"
+          : (giftParentCartKey
+            ? "source_cart_key"
+            : (giftParentProductId ? "parent_product_id" : (giftParentSku ? "buy_sku" : "ambiguous")))),
+      );
       const qty = parseFloat(item.qty || 0);
       const saleQty = Math.max(0, Number(this.getDisplayQtyByUnit(item) || 0));
       const saleUnitRatio = Math.max(1, Number(this.getSelectedSaleUnitRatio(item) || 1));
@@ -288,7 +309,29 @@ window.posExchangeReturnMethods = {
         lot_barcodes: item.lotBarcodes || [],
         note: item.note || "Đổi hàng từ POS",
         is_gift: item.gift_type ? 1 : 0,
-        is_under24_promo_danger: item.gift_type ? 1 : 0,
+        /*
+         * CỜ "LOẠI KHỎI HOÁ ĐƠN THUẾ" — phải CÙNG LUẬT với đơn bán thường
+         * (pos-order.js). Bản cũ gắn cờ cho MỌI dòng quà của đơn đổi trả, lại
+         * không gửi kèm quà thuộc dòng hàng nào → quà khuyến mãi vẫn nằm ở bill
+         * chính nhưng bị âm thầm bỏ khỏi hoá đơn thuế (vụ BTAA00003404 Nam
+         * Cường 05/10/2026: quà 201031011 mất trên hoá đơn Viettel).
+         *
+         * Nay: quà khuyến mãi tự động / khuyến mại thủ công / quà kế toán duyệt
+         * KHÔNG gắn cờ → nằm ở bill chính thì LÊN hoá đơn. Quà của sữa dưới 24
+         * tháng vẫn do MÁY CHỦ tự tách sang bill Z (cần gift_scope + dòng cha
+         * bên dưới để máy chủ nhận ra) — xem TGS_POS_Order_Handler.
+         */
+        is_under24_promo_danger:
+          item.gift_type && !item.promotionGiftShadow && !item.isPromotionGiftShadow
+            && !item.manualPromotionGift && !item.tgsPosGiftPending ? 1 : 0,
+        gift_scope: item.gift_type ? giftScope : "",
+        gift_parent_cart_key: item.gift_type ? giftParentCartKey : "",
+        gift_parent_product_id: item.gift_type ? giftParentProductId : null,
+        gift_parent_sku: item.gift_type ? giftParentSku : "",
+        gift_parent_resolution: item.gift_type ? giftParentResolution : "",
+        promotion_id: item.promoId || "",
+        promotion_type: item.promotionType || item.promoType || "",
+        is_manual_gift_pending: item.tgsPosGiftPending ? 1 : 0,
         sku: item.sku || "",
         unit: item.unit || item.baseSaleUnit || "",
         unit_quantity: saleQty,

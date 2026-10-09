@@ -62,12 +62,57 @@ class TGS_POS_HTsoft_Customer_Sync
         return ['srid' => $srid, 'prefix' => $prefix, 'prefix_len' => 5];
     }
 
+    /* ------------------------------------------------- HTsoft tắt / không tới được */
+
+    /** Shop có được GHI khách lên HTsoft không (cùng công tắc "đẩy HTsoft" của shop). */
+    private static function htsoft_write_on(): bool
+    {
+        return !class_exists('TGS_POS_HTsoft_Invoice_Push') || TGS_POS_HTsoft_Invoice_Push::push_enabled();
+    }
+
+    /**
+     * HTsoft vừa KHÔNG TỚI ĐƯỢC (04/10/2026: máy chủ HTsoft chặn kết nối) → nghỉ hỏi 10 phút.
+     * Không có cái này thì MỖI lần tìm/thêm khách đều ngồi chờ hết giờ kết nối (20 giây+),
+     * quầy đứng hình. Hết 10 phút tự thử lại.
+     */
+    const DOWN_KEY = 'tgs_pos_htsoft_cus_down';
+
+    /** true trong lúc ensure_htsoft_code() chạy: BỎ QUA cờ nghỉ hỏi + cấu hình "BTsoft" (đang chủ động đẩy lên HTsoft). */
+    private static $force = false;
+
+    private static function htsoft_down(): bool
+    {
+        if (self::$force) {
+            return false;
+        }
+        // Trang "Nguồn dữ liệu module" chọn BTsoft cho mục khách hàng → coi như không hỏi HTsoft.
+        if (class_exists('TGS_Data_Source') && TGS_Data_Source::mode('customer_lookup') === 'local') {
+            return true;
+        }
+        return (bool) get_site_transient(self::DOWN_KEY);
+    }
+
+    private static function mark_htsoft_down(): void
+    {
+        set_site_transient(self::DOWN_KEY, 1, 10 * MINUTE_IN_SECONDS);
+    }
+
     /* --------------------------------------------------------------- local IO */
 
     private static function person_table(): string
     {
         global $wpdb;
         return $wpdb->prefix . 'local_ledger_person';
+    }
+
+    /** SĐT sạch: chỉ chữ số, +84/84xxxxxxxxx → 0xxxxxxxxx (dùng chung với TGS_POS_Order_Handler::clean_phone). */
+    public static function clean_phone($phone): string
+    {
+        if (class_exists('TGS_POS_Order_Handler') && method_exists('TGS_POS_Order_Handler', 'clean_phone')) {
+            return (string) TGS_POS_Order_Handler::clean_phone($phone);
+        }
+        $d = preg_replace('/\D+/', '', (string) $phone);
+        return (strlen($d) === 11 && strpos($d, '84') === 0) ? '0' . substr($d, 2) : $d;
     }
 
     private static function find_local_by_phone(string $phone): ?object
@@ -77,12 +122,29 @@ class TGS_POS_HTsoft_Customer_Sync
             return null;
         }
         $t = self::person_table();
-        return $wpdb->get_row($wpdb->prepare(
-            "SELECT * FROM `{$t}` WHERE local_ledger_person_phone=%s AND local_ledger_person_type=%d
-               AND (is_deleted=0 OR is_deleted IS NULL) ORDER BY local_ledger_person_id DESC LIMIT 1",
+        // Khớp cả hồ sơ lỡ lưu SĐT có ký tự lạ ('0367…, 0367 386…), rồi sửa luôn hồ sơ về số sạch.
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT * FROM `{$t}` WHERE (local_ledger_person_phone=%s
+                    OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(local_ledger_person_phone, CHAR(39), ''), ' ', ''), '.', ''), '-', ''), CHAR(96), '')=%s)
+               AND local_ledger_person_type=%d
+               AND (is_deleted=0 OR is_deleted IS NULL)
+             ORDER BY (local_ledger_person_phone=%s) DESC, local_ledger_person_id DESC LIMIT 1",
             $phone,
-            self::PERSON_TYPE
+            $phone,
+            self::PERSON_TYPE,
+            $phone
         )) ?: null;
+        if ($row && (string) $row->local_ledger_person_phone !== $phone) {
+            $set = ['local_ledger_person_phone' => $phone];
+            if ((string) ($row->local_ledger_person_code ?? '') === (string) $row->local_ledger_person_phone) {
+                $set['local_ledger_person_code'] = $phone;
+            }
+            $wpdb->update($t, $set, ['local_ledger_person_id' => (int) $row->local_ledger_person_id]);
+            foreach ($set as $k => $v) {
+                $row->$k = $v;
+            }
+        }
+        return $row;
     }
 
     /** Đảm bảo bảng có cột htsoft_khid. */
@@ -224,7 +286,7 @@ class TGS_POS_HTsoft_Customer_Sync
      */
     public static function resolve(string $phone): array
     {
-        $phone = trim($phone);
+        $phone = self::clean_phone($phone);
         if ($phone === '') {
             return ['found' => false, 'phone' => ''];
         }
@@ -235,9 +297,16 @@ class TGS_POS_HTsoft_Customer_Sync
         // "HTsoft không có SĐT này" với "không hỏi được HTsoft".
         $h = null;
         $search_ok = false;
-        $gw = self::customer_gateway();
+        $gw = self::htsoft_down() ? null : self::customer_gateway();
         if ($gw) {
-            $res = $gw->search($phone);
+            try {
+                $res = $gw->search($phone);
+            } catch (\Throwable $e) {
+                $res = ['ok' => false];
+            }
+            if (empty($res['ok'])) {
+                self::mark_htsoft_down();
+            }
             if (!empty($res['ok'])) {
                 $search_ok = true;
                 if (!empty($res['items'])) {
@@ -287,13 +356,16 @@ class TGS_POS_HTsoft_Customer_Sync
      */
     public static function create(string $phone, array $info): array
     {
-        $phone = trim($phone);
+        $phone = self::clean_phone($phone);
         if ($phone === '') {
             return ['ok' => false, 'error' => 'Thiếu SĐT'];
         }
-        $gw = self::customer_gateway();
+        // Shop TẮT đẩy HTsoft, hoặc HTsoft đang không tới được → lưu khách BÊN MÌNH để quầy
+        // bán tiếp. Mã KH để trống: lần sau chọn khách này khi HTsoft thông, resolve() tự tạo
+        // bên HTsoft và điền mã về (xem nhánh "$search_ok && !$has_code").
+        $gw = (self::htsoft_write_on() && !self::htsoft_down()) ? self::customer_gateway() : null;
         if (!$gw) {
-            return ['ok' => false, 'error' => 'Chưa bật cổng HTsoft (tgs_htsoft_connector).'];
+            return self::create_local_only($phone, $info);
         }
         $bc = self::branch_context();
         $payload = [
@@ -307,9 +379,16 @@ class TGS_POS_HTsoft_Customer_Sync
             'code_prefix'     => $bc['prefix'],
             'code_prefix_len' => $bc['prefix_len'],
         ];
-        $r = $gw->create($payload, false);
+        try {
+            $r = $gw->create($payload, false);
+        } catch (\Throwable $e) {
+            $r = ['ok' => false, 'error' => $e->getMessage()];
+        }
         if (empty($r['ok'])) {
-            return ['ok' => false, 'error' => $r['error'] ?? 'Tạo khách HTsoft thất bại.'];
+            // Không tạo được bên HTsoft → không chặn quầy: lưu bên mình, HTsoft bù sau.
+            error_log('[TGS POS] Tao khach HTsoft that bai, luu local: ' . (string) ($r['error'] ?? ''));
+            self::mark_htsoft_down();
+            return self::create_local_only($phone, $info);
         }
         // HTsoft trả về -> ghi local + wp_user, kèm thông tin phụ chỉ lưu bên mình.
         $h = [
@@ -325,6 +404,83 @@ class TGS_POS_HTsoft_Customer_Sync
         self::save_local_extras((int) $p->local_ledger_person_id, $info);
         $p = self::find_local_by_phone($phone) ?: $p;
         return ['ok' => true, 'created' => true] + self::format($p);
+    }
+
+    /**
+     * TRƯỚC KHI ĐẨY ĐƠN: bảo đảm khách của đơn có Mã KH HTsoft.
+     *
+     * Khách lưu "chỉ bên mình" (lúc HTsoft tắt / không tới được) có Mã KH TRỐNG. Đẩy đơn với mã
+     * trống thì HTsoft ghi thành KHÁCH LẺ — mất khách. Hàm này tra HTsoft theo SĐT: có → lấy
+     * mã về; chưa có → tạo bên HTsoft (theo chi nhánh shop) rồi điền mã về. Y như lúc thu ngân
+     * chọn khách khi HTsoft đang thông.
+     *
+     * Trả ['action','name','phone','code_before','code']:
+     *   guest      khách lẻ / không có SĐT — không làm gì
+     *   had_code   đã có mã + KHID HTsoft từ trước
+     *   synced     vừa lấy / tạo mã bên HTsoft
+     *   unresolved chưa lấy được mã (HTsoft lỗi) — cổng đẩy sẽ tự tra theo SĐT khi đẩy
+     */
+    public static function ensure_htsoft_code(int $person_id): array
+    {
+        global $wpdb;
+        $t = self::person_table();
+        $p = $person_id > 0
+            ? $wpdb->get_row($wpdb->prepare("SELECT * FROM `{$t}` WHERE local_ledger_person_id=%d", $person_id))
+            : null;
+        if (!$p) {
+            return ['action' => 'guest', 'name' => '', 'phone' => '', 'code_before' => '', 'code' => ''];
+        }
+        $phone = self::clean_phone((string) $p->local_ledger_person_phone);
+        $code  = trim((string) $p->local_ledger_person_code);
+        $out = [
+            'action'      => 'guest',
+            'name'        => (string) $p->local_ledger_person_name,
+            'phone'       => $phone,
+            'code_before' => $code,
+            'code'        => $code,
+        ];
+        if ($phone === '' || strtoupper($code) === 'CUS-GUEST') {
+            return $out;
+        }
+        if ($code !== '' && trim((string) ($p->htsoft_khid ?? '')) !== '') {
+            $out['action'] = 'had_code';
+            return $out;
+        }
+
+        self::$force = true;
+        try {
+            self::resolve($phone);
+        } catch (\Throwable $e) {
+            error_log('[TGS POS] ensure_htsoft_code loi: ' . $e->getMessage());
+        } finally {
+            self::$force = false;
+        }
+        $p2 = $wpdb->get_row($wpdb->prepare("SELECT * FROM `{$t}` WHERE local_ledger_person_id=%d", $person_id));
+        $new_code = $p2 ? trim((string) $p2->local_ledger_person_code) : $code;
+        $new_khid = $p2 ? trim((string) ($p2->htsoft_khid ?? '')) : '';
+        $out['code']   = $new_code;
+        $out['action'] = ($new_code !== '' && $new_khid !== '') ? 'synced' : 'unresolved';
+        return $out;
+    }
+
+    /** Tạo khách CHỈ bên mình (chưa có mã HTsoft). Dùng khi HTsoft tắt / không tới được. */
+    private static function create_local_only(string $phone, array $info): array
+    {
+        $local = self::find_local_by_phone($phone);
+        $p = self::upsert_from_htsoft([
+            'khid'    => '',
+            'ma'      => '',
+            'ten'     => trim((string) ($info['ten'] ?? '')) ?: $phone,
+            'di_dong' => $phone,
+            'dia_chi' => (string) ($info['dia_chi'] ?? ''),
+            'email'   => (string) ($info['email'] ?? ''),
+        ], $local);
+        if (!$p) {
+            return ['ok' => false, 'error' => 'Chưa lưu được khách hàng. Vui lòng thử lại.'];
+        }
+        self::save_local_extras((int) $p->local_ledger_person_id, $info);
+        $p = self::find_local_by_phone($phone) ?: $p;
+        return ['ok' => true, 'created' => !$local, 'existing' => (bool) $local, 'local_only' => true] + self::format($p);
     }
 
     /** Lưu các trường phụ chỉ có bên mình (không đẩy HTsoft). */

@@ -99,6 +99,8 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                 'items' => [
                     ['key' => 'stock_max_existing', 'label' => 'Đăng ký max hàng có sẵn', 'url' => home_url('pos-stock-max-existing'), 'icon' => 'layers'],
                     ['key' => 'stock_max_new', 'label' => 'Đăng ký max hàng mới', 'url' => home_url('pos-stock-max-new'), 'icon' => 'spark-box'],
+                    // Thứ tự mã + tên kệ riêng của shop -> màn Kiểm hàng điện thoại xếp theo đường đi kiểm
+                    ['key' => 'shelf_layout', 'label' => 'Sắp xếp kệ kiểm kho', 'url' => home_url('pos-shelf-layout'), 'icon' => 'layers'],
                     ['key' => 'selling_policies', 'label' => 'Chính sách bán hàng', 'url' => home_url('pos-selling-policies'), 'icon' => 'shield-doc'],
                     /*
                      * Ở layout gọn, mục này được ĐẨY RA làm menu riêng trên

@@ -2,7 +2,7 @@
 /**
  * TẠO PHIẾU CHUYỂN QUỸ (chuyển tiền giữa chi nhánh) — mirror HTsoft "Phiếu chuyển tiền".
  * Dùng TGS_POS_Cash_Transfer_Service. Mặc định: chi nhánh gửi = chi nhánh site (fallback 26000),
- * NH gửi NHLCI02, lý do CPQL, lý do thu TPCT, ca theo giờ, ngày hôm nay, mã phiếu BT.
+ * ngân hàng gửi/nhận để trống, lý do CPCT/TPCT, ca theo giờ, ngày hôm nay, mã phiếu BT.
  *
  * @package tgs_pos
  */
@@ -78,7 +78,7 @@ tgs_pos_layout_header($page_title, 'money_transfer');
                     <input list="ct-branches" id="ct-from" class="pos-input mt-1 w-full" value="<?php echo esc_attr($form['from_code']); ?>" placeholder="Gõ mã/tên chi nhánh...">
                 </label>
                 <label class="block text-sm">Ngân hàng gửi (rút)
-                    <input list="ct-banks" id="ct-from-bank" class="pos-input mt-1 w-full" value="<?php echo esc_attr($form['from_bank_code'] ?? ''); ?>" placeholder="Mã NH... (để trống nếu rút tiền mặt)">
+                    <input list="ct-banks" id="ct-from-bank" class="pos-input mt-1 w-full" value="<?php echo esc_attr($form['from_bank_code'] ?? ''); ?>" placeholder="Gõ mã/tên NH... (để trống nếu rút tiền mặt)">
                 </label>
             </div>
             <!-- CHIỀU NHẬN -->
@@ -141,12 +141,12 @@ tgs_pos_layout_header($page_title, 'money_transfer');
 
 <datalist id="ct-branches">
     <?php foreach ($branches as $b) : ?>
-    <option value="<?php echo esc_attr($b['code']); ?>"><?php echo esc_attr($b['code'] . ' — ' . $b['name']); ?></option>
+    <option value="<?php echo esc_attr($b['code'] . ' — ' . $b['name']); ?>"></option>
     <?php endforeach; ?>
 </datalist>
 <datalist id="ct-banks">
     <?php foreach ($banks as $bk) : ?>
-    <option value="<?php echo esc_attr($bk['code']); ?>"><?php echo esc_attr($bk['code'] . ' — ' . $bk['name']); ?></option>
+    <option value="<?php echo esc_attr($bk['code'] . ' — ' . $bk['name']); ?>"></option>
     <?php endforeach; ?>
 </datalist>
 
@@ -162,10 +162,29 @@ tgs_pos_layout_header($page_title, 'money_transfer');
         return ['code' => $b['code'], 'srid' => $b['srid'], 'name' => $b['name']];
     }, $branches))); ?>;
     const BANKS = <?php echo wp_json_encode(array_values(array_map(function ($b) {
-        return ['code' => $b['code'], 'id' => $b['id']];
+        return ['code' => $b['code'], 'id' => $b['id'], 'name' => $b['name']];
     }, $banks))); ?>;
-    const bcode = {}; BRANCHES.forEach(b => bcode[b.code.toUpperCase()] = b);
-    const kcode = {}; BANKS.forEach(b => kcode[b.code.toUpperCase()] = b);
+
+    // Datalist phải để "MÃ — TÊN" trong value thì Chrome mới tìm ổn định theo
+    // cả tên. Các resolver dưới đây vẫn quy lựa chọn về bản ghi gốc để AJAX chỉ
+    // gửi SRID/ID và mã như hợp đồng backend hiện tại.
+    const normalizeLookup = value => String(value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toUpperCase();
+    const optionLabel = item => `${item.code} — ${item.name}`;
+    const resolveOption = (items, value) => {
+        const needle = normalizeLookup(value);
+        if (!needle) return null;
+        return items.find(item => {
+            return needle === normalizeLookup(item.code)
+                || needle === normalizeLookup(item.name)
+                || needle === normalizeLookup(optionLabel(item));
+        }) || null;
+    };
+    const resolveBranch = value => resolveOption(BRANCHES, value);
+    const resolveBank = value => resolveOption(BANKS, value);
 
     const $ = id => document.getElementById(id);
     const msg = $('ct-msg');
@@ -178,7 +197,7 @@ tgs_pos_layout_header($page_title, 'money_transfer');
     }
 
     function buildDefaultDescription() {
-        const branch = bcode[($('ct-from').value || '').trim().toUpperCase()];
+        const branch = resolveBranch($('ct-from').value);
         const date = formatTransferDate($('ct-date').value);
         if (!branch || !date) return '';
         return `${branch.code} ${branch.name} nộp tiền doanh số ngày ${date}`;
@@ -203,10 +222,10 @@ tgs_pos_layout_header($page_title, 'money_transfer');
 
     $('ct-form').addEventListener('submit', async function (e) {
         e.preventDefault();
-        const from = bcode[($('ct-from').value || '').trim().toUpperCase()];
-        const to = bcode[($('ct-to').value || '').trim().toUpperCase()];
-        const fromBank = kcode[($('ct-from-bank').value || '').trim().toUpperCase()];
-        const toBank = kcode[($('ct-to-bank').value || '').trim().toUpperCase()];
+        const from = resolveBranch($('ct-from').value);
+        const to = resolveBranch($('ct-to').value);
+        const fromBank = resolveBank($('ct-from-bank').value);
+        const toBank = resolveBank($('ct-to-bank').value);
         const amount = Number(($('ct-amount').value || '').replace(/\D/g, ''));
 
         if (!from) { msg.textContent = 'Chọn chi nhánh gửi trong danh sách.'; msg.className = 'text-sm text-rose-600'; return; }

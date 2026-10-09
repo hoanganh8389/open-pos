@@ -80,6 +80,11 @@ final class TGS_POS_Sales_Collection_Service
             }
 
             $branch = self::branch_code((string) $row['sale_code']);
+            // Mã HTsoft của phiếu bán (mapping, không override mã POS) — lấy từ meta.htsoft.
+            $sale_meta = self::decode($row['sale_advance_meta'] ?? '');
+            $ma_htsoft = (isset($sale_meta['htsoft']) && is_array($sale_meta['htsoft']))
+                ? (string) ($sale_meta['htsoft']['bhdcode'] ?? ($sale_meta['htsoft']['bhtcode'] ?? ''))
+                : '';
             $reason = self::first($receipt_meta, ['reason_code', 'receipt_reason', 'collect_reason']);
             if ($reason === '') {
                 $reason = self::is_cash($method_source, $payment_label) ? 'TBHTM' : 'TTBHK';
@@ -89,6 +94,7 @@ final class TGS_POS_Sales_Collection_Service
                 'receipt_code' => (string) $row['receipt_code'],
                 'receipt_date' => (string) $row['receipt_date'],
                 'sale_code' => (string) $row['sale_code'],
+                'ma_htsoft' => $ma_htsoft,
                 'sale_date' => (string) $row['sale_date'],
                 // Báo cáo HTsoft hiển thị theo từng phiếu thu. Nếu một đơn có
                 // nhiều phiếu thu, không lặp lại toàn bộ tổng đơn trên mỗi dòng.

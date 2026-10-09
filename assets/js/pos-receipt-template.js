@@ -16,7 +16,30 @@
  * wp-content/plugins/tra-cuu-hoa-don-dien-tu/docs/bill-va-tra-cuu.md
  */
 
+/*
+ * Địa chỉ file phông Manrope đặt tại máy chủ mình (assets/css/pos-font-manrope.css),
+ * suy ra từ chính địa chỉ file này. Khung in dùng nó thay cho phông tải từ Google:
+ * trang POS đã nạp sẵn nên trình duyệt lấy từ bộ nhớ đệm, không chờ mạng.
+ */
+var TGS_POS_FONT_CSS_URL = (function () {
+  try {
+    var src = (document.currentScript && document.currentScript.src) || "";
+    var i = src.indexOf("/assets/js/pos-receipt-template.js");
+    return i > 0 ? src.slice(0, i) + "/assets/css/pos-font-manrope.css?v=20" : "";
+  } catch (e) {
+    return "";
+  }
+})();
+
 window.TGSReceiptTemplate = {
+  /** Thẻ <link> nạp phông bill (rỗng nếu không xác định được địa chỉ → dùng phông máy). */
+  fontCssUrl: TGS_POS_FONT_CSS_URL,
+  getFontLinkTag: function () {
+    return this.fontCssUrl
+      ? '<link rel="stylesheet" href="' + this.fontCssUrl + '">'
+      : "";
+  },
+
   /**
    * CÔNG TẮC: in hay không in các khối điểm thưởng trên bill.
    *   false = ẩn "Điểm tích lũy", "Điểm còn lại sau đơn",
@@ -1041,6 +1064,79 @@ window.TGSReceiptTemplate = {
                 height: auto;
                 object-fit: contain;
             }
+
+            /* =================================================================
+               TIẾT KIỆM GIẤY (03/10/2026) — các rule dưới đây GHI ĐÈ phần trên.
+               Muốn quay về bill cũ: xoá nguyên khối này.
+
+               Bill cũ tốn giấy nhất ở bảng hàng: cột tên chỉ rộng 36% nên tên
+               hàng gãy 3 dòng + 1 dòng mã = 4 dòng mỗi món. Giờ mỗi món còn
+               2 dòng:
+                   dòng 1: TÊN HÀNG (chạy hết bề ngang bill)
+                   dòng 2: mã hàng | SL | đơn giá | CK | thành tiền
+               Làm bằng CSS grid ngay trên <tr>, KHÔNG đổi HTML — nên bill lúc
+               bán, bill in lại và trang tra cứu đều đổi theo cùng lúc.
+               ================================================================= */
+            #receipt-content {
+                --receipt-size: 11.5px;
+                line-height: 1.25;
+            }
+            #receipt-content .r-div { margin: 1.5mm 0; }
+            #receipt-content .r-row + .r-row,
+            #receipt-content .r-meta + .r-meta { margin-top: 0.4mm; }
+            #receipt-content .r-store { font-size: 17px; margin-bottom: 0.5mm; }
+            #receipt-content .r-store-line { font-size: 10.5px; line-height: 1.25; }
+            #receipt-content .r-title { font-size: 14px; margin: 2mm 0 1.5mm; }
+
+            #receipt-content .r-items,
+            #receipt-content .r-items thead,
+            #receipt-content .r-items tbody {
+                display: block;
+                width: 100%;
+            }
+            #receipt-content .r-items tr {
+                display: grid;
+                grid-template-columns: 36% 7% 21% 14% 22%;
+            }
+            #receipt-content .r-items th,
+            #receipt-content .r-items td {
+                display: block;
+                width: auto;
+                min-width: 0;
+            }
+            #receipt-content .r-items th { padding-bottom: 1mm; }
+            #receipt-content .r-items td,
+            #receipt-content .r-items tbody tr:first-child td,
+            #receipt-content .r-items--long tbody td {
+                padding-top: 0;
+                padding-bottom: 0;
+            }
+            /* Khoảng cách giữa các món đặt ở <tr> (ô tên đã "tan" vào lưới). */
+            #receipt-content .r-items tbody tr { padding-top: 1.3mm; }
+            #receipt-content .r-items td.r-col-name { display: contents; }
+            #receipt-content .r-items td.r-col-name > * { grid-column: 1 / -1; }
+            #receipt-content .r-items td.r-col-name > .r-name { grid-row: 1; }
+            #receipt-content .r-items td.r-col-name > .r-sub {
+                grid-column: 1;
+                grid-row: 2;
+                align-self: center;
+            }
+            #receipt-content .r-items td.r-col-qty { grid-column: 2; grid-row: 2; }
+            #receipt-content .r-items td.r-col-price { grid-column: 3; grid-row: 2; }
+            #receipt-content .r-items td.r-col-ck { grid-column: 4; grid-row: 2; }
+            #receipt-content .r-items td.r-col-total { grid-column: 5; grid-row: 2; }
+            /* Bill dài: vạch ngăn nằm ở <tr>, không ở từng ô. */
+            #receipt-content .r-items--long tbody tr + tr td { border-top: 0; }
+            #receipt-content .r-items--long tbody tr { padding-top: 0.8mm; padding-bottom: 0.8mm; }
+            #receipt-content .r-items--long tbody tr + tr { border-top: 1px dashed #000; }
+
+            #receipt-content .r-grand { padding: 1.5mm 0; margin: 1.5mm 0; }
+            #receipt-content .r-grand .r-row > span:first-child { font-size: 13px; }
+            #receipt-content .r-grand .r-row > span:last-child { font-size: 17px; }
+            #receipt-content .r-foot { font-size: 10px; line-height: 1.3; }
+            #receipt-content .r-foot-group + .r-foot-group { margin-top: 1mm; }
+            #receipt-content .r-foot-code { margin-top: 1mm; }
+            #receipt-content .r-block { margin-top: 1.5mm; }
         `;
   },
 
@@ -1083,7 +1179,7 @@ window.TGSReceiptTemplate = {
                 width: 72mm !important;
                 max-width: 72mm !important;
                 margin: 0 auto !important;
-                padding: 3mm 0 6mm !important;
+                padding: 2mm 0 4mm !important;
                 /* Tắt phóng to của bản xem trên màn hình — ra giấy phải đúng
                    kích thước thật, không nhân thêm hệ số nào. */
                 zoom: 1 !important;
@@ -1151,7 +1247,7 @@ window.TGSReceiptTemplate = {
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
                 <title>${safeTitle}</title>
-                <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+                ${this.getFontLinkTag()}
             </head>
             <body style="font-family: Manrope, sans-serif; padding: 16px;">Đang chuẩn bị hóa đơn...</body>
             </html>
@@ -1175,7 +1271,7 @@ window.TGSReceiptTemplate = {
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
                 <title>${safeTitle}</title>
-                <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+                ${this.getFontLinkTag()}
                 <style>
                     ${this.getPrintStyles()}
                 </style>
@@ -1303,9 +1399,141 @@ window.TGSReceiptTemplate = {
     });
   },
 
+  /**
+   * IN NGAY TRONG CỬA SỔ POS bằng một khung ẩn — KHÔNG mở cửa sổ riêng.
+   *
+   * Cửa sổ in riêng (cách cũ) hay nằm khuất sau màn bán hàng / dưới thanh
+   * taskbar khi POS chạy dạng ứng dụng cài đặt: nhân viên không thấy hộp thoại
+   * in, màn hình cứ quay "Đang xử lý". Khung ẩn thì hộp thoại in luôn hiện đè
+   * lên chính màn POS, trình duyệt nào cũng vậy, và không bị chặn popup.
+   *
+   * Không chờ phông chữ từ mạng quá READY_MS: mạng shop yếu vẫn in được ngay
+   * (chữ dùng phông dự phòng của máy).
+   */
+  printHtmlInFrame: function (content, options = {}) {
+    const READY_MS = 1500;
+    const doneMs = Number(options.printCompletionTimeoutMs || 60000);
+
+    // Dọn khung của lần in trước (lần trước có thể kết thúc vì hết giờ chờ).
+    document.querySelectorAll("iframe.tgs-print-frame").forEach((old) => {
+      old.remove();
+    });
+
+    return new Promise((resolve) => {
+      const frame = document.createElement("iframe");
+      frame.className = "tgs-print-frame";
+      frame.setAttribute("aria-hidden", "true");
+      frame.setAttribute("tabindex", "-1");
+      // Không dùng display:none — Firefox không in được khung bị ẩn kiểu đó.
+      frame.style.cssText =
+        "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+      // Máy đang phóng cỡ chữ POS (zoom trên <html>): khử lại để bill in đúng cỡ.
+      try {
+        const pageZoom = parseFloat(
+          window.getComputedStyle(document.documentElement).zoom,
+        );
+        if (pageZoom && pageZoom !== 1) {
+          frame.style.zoom = String(1 / pageZoom);
+        }
+      } catch (e) {
+        /* không có zoom thì thôi */
+      }
+      document.body.appendChild(frame);
+
+      const win = frame.contentWindow;
+      if (!win) {
+        frame.remove();
+        resolve(false);
+        return;
+      }
+
+      this.renderPrintWindow(win, content, options);
+
+      const tReady = performance.now();
+      const ready = Promise.race([
+        this.waitForPrintFrameReady(win),
+        new Promise((r) => setTimeout(r, READY_MS)),
+      ]);
+
+      ready.then(() => {
+        let finished = false;
+        let timeoutId = null;
+        const finish = (removeFrame) => {
+          if (finished) return;
+          finished = true;
+          if (timeoutId) clearTimeout(timeoutId);
+          // Hết giờ chờ mà hộp thoại in còn mở thì GIỮ khung (gỡ là huỷ lệnh in);
+          // lần in sau sẽ dọn.
+          if (removeFrame) setTimeout(() => frame.remove(), 800);
+          resolve(true);
+        };
+
+        timeoutId = setTimeout(() => finish(false), doneMs);
+        // Đăng ký trước print(): in thẳng (kiosk) có thể bắn afterprint ngay.
+        win.addEventListener("afterprint", () => finish(true), { once: true });
+
+        try {
+          if (typeof options.onBeforePrint === "function") {
+            options.onBeforePrint(Math.round(performance.now() - tReady));
+          }
+          win.focus();
+          win.print();
+        } catch (error) {
+          console.error("[POS] Không gọi được lệnh in:", error);
+          if (timeoutId) clearTimeout(timeoutId);
+          finished = true;
+          frame.remove();
+          resolve(false);
+        }
+      });
+    });
+  },
+
+  /**
+   * Khung in ẩn đã sẵn sàng: trang nạp xong, ảnh (logo) xong, phông chữ xong.
+   *
+   * KHÔNG dùng requestAnimationFrame như waitForPrintWindowReady: khung ẩn
+   * không được trình duyệt vẽ nên rAF không chạy — lần in nào cũng sẽ ngồi chờ
+   * hết giờ giới hạn.
+   */
+  waitForPrintFrameReady: async function (win) {
+    const doc = win.document;
+    if (doc.readyState !== "complete") {
+      await new Promise((r) => win.addEventListener("load", r, { once: true }));
+    }
+    await Promise.all(
+      Array.from(doc.images || []).map((img) =>
+        img.complete
+          ? null
+          : new Promise((r) => {
+            img.addEventListener("load", r, { once: true });
+            img.addEventListener("error", r, { once: true });
+          }),
+      ),
+    );
+    // Phông đặt tại máy chủ mình, trang POS đã nạp sẵn → lấy từ bộ nhớ đệm.
+    // Gọi nạp chủ động (chữ thường + chữ có dấu tiếng Việt) để bill không ra
+    // bằng phông dự phòng.
+    if (doc.fonts && typeof doc.fonts.load === "function") {
+      try {
+        await Promise.all([
+          doc.fonts.load('400 12px "Manrope"', "aạ"),
+          doc.fonts.load('700 12px "Manrope"', "aạ"),
+        ]);
+      } catch (e) {
+        /* thiếu phông thì in bằng phông máy */
+      }
+    }
+  },
+
   printHtmlContent: async function (content, options = {}) {
-    const printWindow =
-      options.printWindow || this.openPrintWindow(options.title);
+    // Mặc định in trong khung ẩn. Chỉ còn dùng cửa sổ riêng khi nơi gọi tự
+    // đưa sẵn cửa sổ (mã cũ).
+    if (!options.printWindow) {
+      return this.printHtmlInFrame(content, options);
+    }
+
+    const printWindow = options.printWindow;
     if (!printWindow) {
       return false;
     }

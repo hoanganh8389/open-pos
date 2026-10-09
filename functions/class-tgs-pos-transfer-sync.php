@@ -388,9 +388,19 @@ class TGS_POS_Transfer_Sync
         ), ARRAY_A);
         if ($existing) {
             $existing_id = (int) $existing['local_ledger_id'];
+            $restored = false;
             if (!$dry) {
                 // Tự VÁ "Nơi đối ứng" cho phiếu đã tạo trước đây còn bỏ trống blog (0).
                 self::backfill_partner_blog($phieu, $direction, $existing_id);
+                // Phiếu do HỆ THỐNG tự hủy (tưởng bị xóa trên HTsoft) mà nay HTsoft VẪN CÒN phiếu này
+                // cho shop → khôi phục về đúng trạng thái HTsoft (shop tự hủy thì không đụng).
+                if (self::restore_sync_voided($phieu, $direction, $existing_id)) {
+                    $restored = true;
+                    $existing['approver'] = (string) (int) $wpdb->get_var($wpdb->prepare(
+                        "SELECT COALESCE(local_ledger_approver_status,0) FROM {$ledger} WHERE local_ledger_id=%d", $existing_id));
+                }
+            } elseif (self::restore_sync_voided($phieu, $direction, $existing_id, true)) {
+                $restored = true; // xem trước: báo có phiếu sẽ khôi phục để nút "Đồng bộ HTsoft" chạy thật
             }
             // CÂN MỌI TRƯỜNG HỢP: LUÔN đồng bộ lại dòng hàng theo HTsoft (reconcile idempotent,
             // không lệch thì trả 0). Kể cả BTsoft ĐÃ DUYỆT mà kế toán HTsoft sửa/xóa sau đó →
@@ -403,6 +413,10 @@ class TGS_POS_Transfer_Sync
             if ($date_diff) {
                 $changed++;
                 $diff[] = $date_diff;
+            }
+            if ($restored) {
+                $changed++;
+                $diff[] = ['k' => 'restore', 'from' => 'Đã hủy (hệ thống hủy nhầm)', 'to' => 'Khôi phục theo HTsoft'];
             }
 
             // KHOẢNG HỞ đã đóng: phiếu về BTsoft ở trạng thái CHỜ, rồi kế toán DUYỆT bên
@@ -805,14 +819,149 @@ class TGS_POS_Transfer_Sync
         $results = [];
         foreach ((array) $rows as $r) {
             $code = trim((string) $r['local_ledger_code_source']);
-            if ($code === '' || isset($alive[$code])) {
-                continue; // còn trên HTsoft → giữ nguyên
+            if ($code === '') {
+                continue;
+            }
+            if (isset($alive[$code])) {
+                if (!$dry) { self::missing_mark($code, false); } // còn trên HTsoft → bỏ nghi vấn
+                continue;
+            }
+            // CHỐNG HỦY NHẦM: lúc kế toán đang LƯU SỬA phiếu, truy vấn có thể đọc trượt (thấy thiếu
+            // trong chốc lát). Lần đầu thấy thiếu chỉ GHI NHẬN; chỉ hủy khi lần quét sau (≥ 2 phút)
+            // VẪN thiếu.
+            if (!$dry) {
+                $first = self::missing_mark($code, true);
+                if (time() - $first < (int) apply_filters('tgs_pos_transfer_void_confirm_sec', 120)) {
+                    continue;
+                }
             }
             // Mã phiếu KHÔNG còn trên HTsoft, HOẶC kế toán sửa phiếu sang chi nhánh khác
             // (mã còn nhưng không còn của shop này) → gỡ theo.
             $results[] = self::void_deleted_transfer((int) $r['local_ledger_id'], $code, $dry);
         }
         return $results;
+    }
+
+    /** Dấu ghi chú của phiếu do HỆ THỐNG tự hủy (để phân biệt với shop tự hủy). */
+    const NOTE_SYNC_VOIDED = 'BTsoft tự chuyển HỦY';
+
+    /**
+     * Phiếu HỆ THỐNG tự hủy (ghi chú mang NOTE_SYNC_VOIDED) mà HTsoft vẫn còn phiếu này cho shop
+     * → khôi phục cha + con về trạng thái THEO HTsoft: chiều xuất = đã duyệt; chiều nhận = HTsoft
+     * đã duyệt ? đã duyệt : chờ duyệt. Trả ghi chú gốc (DIENGIAI). Trả true nếu đã khôi phục.
+     */
+    private static function restore_sync_voided(array $phieu, $direction, $parent_id, $check_only = false)
+    {
+        global $wpdb;
+        $L = $wpdb->prefix . 'local_ledger';
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT COALESCE(local_ledger_approver_status,0) AS ap, local_ledger_note AS note FROM {$L} WHERE local_ledger_id=%d",
+            $parent_id), ARRAY_A);
+        $rejected = (int) constant(self::svc() . '::APPROVER_REJECTED');
+        if (!$row || (int) $row['ap'] !== $rejected) {
+            return false;
+        }
+        // Do HỆ THỐNG hủy? Ghi chú còn dấu, HOẶC (ghi chú đã bị đồng bộ đè) nhật ký cho thấy lần hủy
+        // gần nhất là 'voided' (hệ thống) chứ không phải 'shop_rejected' (shop bấm hủy).
+        if (mb_strpos((string) $row['note'], self::NOTE_SYNC_VOIDED) === false && !self::last_void_by_sync($parent_id)) {
+            return false;
+        }
+        if ($check_only) {
+            return true; // xem trước: chỉ báo là SẼ khôi phục, không ghi gì
+        }
+        $approved = ($direction === 'out') || ((int) ($phieu['APPROVED'] ?? 0) === 1);
+        $ap  = (int) constant(self::svc() . ($approved ? '::APPROVER_APPROVED' : '::APPROVER_PENDING'));
+        $pst = (int) constant(self::svc() . ($approved ? '::LEDGER_STATUS_PARENT_APPROVED' : '::LEDGER_STATUS_PENDING'));
+        $cst = (int) constant(self::svc() . ($approved ? '::LEDGER_STATUS_CHILD_APPROVED' : '::LEDGER_STATUS_PENDING'));
+        $now = current_time('mysql');
+        $note = trim(self::compose_note($phieu, trim((string) ($phieu['PCKCODE'] ?? ''))));
+
+        $wpdb->update($L, [
+            'local_ledger_approver_status' => $ap,
+            'local_ledger_status'          => $pst,
+            'local_ledger_note'            => $note,
+            'updated_at'                   => $now,
+        ], ['local_ledger_id' => (int) $parent_id]);
+        foreach ((array) $wpdb->get_col($wpdb->prepare(
+            "SELECT local_ledger_id FROM {$L} WHERE local_ledger_parent_id=%d AND (is_deleted=0 OR is_deleted IS NULL)",
+            $parent_id)) as $cid) {
+            $wpdb->update($L, [
+                'local_ledger_approver_status' => $ap,
+                'local_ledger_status'          => $cst,
+                'local_ledger_note'            => $note,
+                'updated_at'                   => $now,
+            ], ['local_ledger_id' => (int) $cid]);
+        }
+        $tst = (int) constant(self::svc() . ($approved && $direction === 'in' ? '::TRANSFER_ACCEPTED' : '::TRANSFER_PENDING'));
+        $wpdb->update($wpdb->prefix . 'transfer_ledger', ['transfer_status' => $tst, 'updated_at' => $now],
+            ['destination_ledger_id' => (int) $parent_id]);
+        $wpdb->update($wpdb->prefix . 'transfer_ledger', ['transfer_status' => $tst, 'updated_at' => $now],
+            ['source_ledger_id' => (int) $parent_id]);
+
+        self::missing_mark((string) ($phieu['PCKCODE'] ?? ''), false);
+        if (class_exists('TGS_POS_Jsonl_Log')) {
+            TGS_POS_Jsonl_Log::write(self::LOG_CHANNEL, [
+                'event'     => 'restored_sync',
+                'actor'     => 'htsoft',
+                'pckcode'   => (string) ($phieu['PCKCODE'] ?? ''),
+                'direction' => $direction,
+                'ledger_id' => (int) $parent_id,
+                'reason'    => 'Phiếu VẪN CÒN trên HTsoft — khôi phục phiếu hệ thống đã tự hủy nhầm về '
+                    . ($approved ? 'ĐÃ DUYỆT' : 'CHỜ DUYỆT') . ' theo HTsoft',
+                'ht'        => self::htsoft_trace($phieu),
+            ]);
+        }
+        return true;
+    }
+
+    /**
+     * Theo nhật ký chuyển kho (mới nhất trước): sự kiện hủy/khôi phục GẦN NHẤT của phiếu cha này có phải
+     * 'voided' (HỆ THỐNG tự hủy) không. Shop bấm hủy ('shop_rejected') hoặc không thấy nhật ký → false.
+     */
+    private static function last_void_by_sync($parent_id)
+    {
+        if (!class_exists('TGS_POS_Jsonl_Log')) {
+            return false;
+        }
+        // Đọc nhật ký MỘT lần mỗi lượt quét (mỗi request), gom sẵn: ledger_id → sự kiện hủy/khôi phục gần nhất.
+        static $last = null;
+        if ($last === null) {
+            $last = [];
+            foreach ((array) TGS_POS_Jsonl_Log::read(self::LOG_CHANNEL, 5000) as $e) { // mới nhất trước
+                $ev = (string) ($e['event'] ?? '');
+                $id = (int) ($e['ledger_id'] ?? 0);
+                if ($id > 0 && !isset($last[$id]) && in_array($ev, ['voided', 'shop_rejected', 'shop_restored', 'restored_sync'], true)) {
+                    $last[$id] = $ev;
+                }
+            }
+        }
+        return ($last[(int) $parent_id] ?? '') === 'voided';
+    }
+
+    /**
+     * Nhớ các mã phiếu "không thấy trên HTsoft" + thời điểm thấy thiếu LẦN ĐẦU (option của shop).
+     * $missing=true: ghi nhận (giữ mốc cũ nếu đã có); false: xóa khỏi danh sách nghi. Trả mốc lần đầu.
+     */
+    private static function missing_mark($code, $missing)
+    {
+        $code = trim((string) $code);
+        if ($code === '') {
+            return 0;
+        }
+        $map = get_option('tgs_pos_transfer_missing', []);
+        $map = is_array($map) ? $map : [];
+        $first = (int) ($map[$code] ?? 0);
+        if ($missing) {
+            if ($first <= 0) {
+                $first = time();
+                $map[$code] = $first;
+                update_option('tgs_pos_transfer_missing', $map, false);
+            }
+        } elseif (isset($map[$code])) {
+            unset($map[$code]);
+            update_option('tgs_pos_transfer_missing', $map, false);
+        }
+        return $first;
     }
 
     /**

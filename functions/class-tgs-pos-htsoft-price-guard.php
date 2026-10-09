@@ -36,6 +36,17 @@
  *
  * Giá theo luật hàng chính / hàng thường: TGS_POS_Price_List::resolve_unit_prices()
  * — dùng chung cho cả bảng giá POS lẫn giá HTsoft (TGS_HTsoft_Invoice::priceByKho).
+ *
+ * ── ĐVT: NGUỒN LÀ BẢNG GỐC (chốt 01/10/2026) ────────────────────────────────
+ * ĐVT hợp lệ = ĐVT khai ở Bảng gốc quy đổi (global_htsoft_unit_base, màn
+ * tgs_htsoft_stock_converter — đồng bộ từ HTsoft), đọc qua cache global.pricing
+ * (TGS_POS_Price_List::pricing_for_skus). KHÔNG dùng global_product_unit của bảng
+ * sản phẩm BTsoft (khai lộn xộn, chưa dùng). normalize_units() đưa tên ĐVT giỏ gửi
+ * lên về đúng tên Bảng gốc ("túi" → "Túi") trước khi cổng chạy và trước khi ghi
+ * phiếu — để phiếu, đẩy HTsoft và cổng cùng một tên. Mã có Bảng gốc: ĐVT không có
+ * trong Bảng gốc → CHẶN; có trong Bảng gốc thì không đòi HTsoft trùng tên từng chữ,
+ * HTsoft có ĐVT đó (không phân biệt hoa/thường) thì vẫn so giá. Mã chưa có Bảng gốc
+ * → giữ cách cũ (so với danh sách ĐVT HTsoft).
  */
 
 if (!defined('ABSPATH')) {
@@ -109,7 +120,7 @@ class TGS_POS_HTsoft_Price_Guard
             TGS_POS_Ajax_HTSoft::apply_meta_writeback($meta);
         }
 
-        $mismatches = self::compare($lines, $prices, $meta, $catalog);
+        $mismatches = self::compare($lines, $prices, $meta, $catalog, self::base_units($skus));
         if (!$mismatches) {
             return true;
         }
@@ -158,15 +169,163 @@ class TGS_POS_HTsoft_Price_Guard
     }
 
     /**
+     * ĐVT của các mã theo BẢNG GỐC (global_htsoft_unit_base) — đọc thẳng Bảng gốc,
+     * KHÔNG qua bảng giá shop (shop chưa khai giá mã đó vẫn biết ĐVT). Cache nhóm
+     * global.price (Redis) — làm mới khi bảng unit_base đổi (tgs_htsoft_stock_converter).
+     *
+     * @return array [sku => [unit => ratio]] — mã chưa có Bảng gốc: không có key
+     */
+    public static function base_units(array $skus)
+    {
+        if (!$skus || !class_exists('TGS_POS_Price_List') || !class_exists('TGS_POS_Cache')) {
+            return [];
+        }
+        $key_of = [];
+        foreach ($skus as $sku) {
+            $sku = trim((string) $sku);
+            if ($sku !== '') {
+                $key_of['ub1:' . $sku] = $sku;
+            }
+        }
+        if (!$key_of) {
+            return [];
+        }
+
+        $loaded = TGS_POS_Cache::remember_many('global.price', array_keys($key_of), function (array $keys) use ($key_of) {
+            $skus = [];
+            foreach ($keys as $k) {
+                $skus[] = $key_of[$k];
+            }
+            $structure = TGS_POS_Price_List::structure_for_skus($skus);
+            $out = [];
+            foreach ($keys as $k) {
+                $units = [];
+                foreach ((array) ($structure[$key_of[$k]] ?? []) as $row) {
+                    $unit = trim((string) ($row['unit'] ?? ''));
+                    if ($unit !== '' && !isset($units[$unit])) {
+                        $units[$unit] = (float) ($row['ratio'] ?? 1);
+                    }
+                }
+                if ($units) {
+                    $out[$k] = $units;
+                }
+            }
+            return $out;
+        });
+        if (!is_array($loaded)) {
+            return []; // tầng cache lỗi → coi như chưa có Bảng gốc (giữ cách kiểm cũ)
+        }
+
+        $out = [];
+        foreach ($key_of as $k => $sku) {
+            if (!empty($loaded[$k]) && is_array($loaded[$k])) {
+                $out[$sku] = $loaded[$k];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Đưa unit_name các dòng giỏ về đúng tên ĐVT của Bảng gốc. Gọi ở save_order
+     * TRƯỚC cổng và trước khi ghi phiếu (phiếu + đẩy HTsoft dùng tên này).
+     * Không đụng dòng không khớp được — để cổng báo.
+     */
+    public static function normalize_units(array $products_data)
+    {
+        $skus = [];
+        foreach ($products_data as $p) {
+            if (is_array($p) && trim((string) ($p['sku'] ?? '')) !== '') {
+                $skus[] = trim((string) $p['sku']);
+            }
+        }
+        $base = self::base_units(array_values(array_unique($skus)));
+        if (!$base) {
+            return $products_data;
+        }
+        foreach ($products_data as $i => $p) {
+            if (!is_array($p)) {
+                continue;
+            }
+            $sku = trim((string) ($p['sku'] ?? ''));
+            if ($sku === '' || empty($base[$sku])) {
+                continue;
+            }
+            $unit  = trim((string) ($p['unit_name'] ?? ($p['unit'] ?? '')));
+            $canon = self::canonical_unit($base[$sku], $unit, (float) ($p['unit_ratio'] ?? 1));
+            if ($canon !== null && $canon !== $unit) {
+                $products_data[$i]['unit_name'] = $canon;
+            }
+        }
+
+        return $products_data;
+    }
+
+    /**
+     * Tên ĐVT chuẩn trong Bảng gốc của một mã: trùng tên → trùng tên bỏ hoa/thường,
+     * dấu cách → không trùng tên thì theo tỉ lệ (chỉ khi đúng MỘT ĐVT có tỉ lệ đó —
+     * giỏ lùi về ĐVT sản phẩm global nhưng tỉ lệ vẫn đúng). Không khớp → null.
+     *
+     * @param array $units [unit => ratio] của mã
+     */
+    public static function canonical_unit(array $units, $unit, $ratio = 1.0)
+    {
+        $unit = trim((string) $unit);
+        if ($unit !== '' && isset($units[$unit])) {
+            return $unit;
+        }
+        $key = self::unit_key($unit);
+        if ($key !== '') {
+            foreach ($units as $u => $r) {
+                if (self::unit_key($u) === $key) {
+                    return (string) $u;
+                }
+            }
+        }
+        $ratio = (float) $ratio;
+        if ($ratio > 0 && $ratio < 1) {
+            $ratio = 1 / $ratio;
+        }
+        if ($ratio <= 0) {
+            $ratio = 1.0;
+        }
+        $hits = [];
+        foreach ($units as $u => $r) {
+            if (abs((float) $r - $ratio) < 0.0005) {
+                $hits[] = (string) $u;
+            }
+        }
+
+        return count($hits) === 1 ? $hits[0] : null;
+    }
+
+    /** Khoá so ĐVT: bỏ hoa/thường, dấu cách thừa, chuẩn Unicode NFC. */
+    private static function unit_key($unit)
+    {
+        $u = trim((string) $unit);
+        if ($u !== '' && class_exists('Normalizer')) {
+            $n = Normalizer::normalize($u, Normalizer::FORM_C);
+            if (is_string($n)) {
+                $u = $n;
+            }
+        }
+        $u = preg_replace('/\s+/u', ' ', $u);
+
+        return function_exists('mb_strtolower') ? mb_strtolower($u, 'UTF-8') : strtolower($u);
+    }
+
+    /**
      * SO SÁNH — hàm thuần (không DB, không HTsoft) để test được.
      *
      * @param array $lines   từ lines()
      * @param array $prices  [sku => [unit => ?giá gồm thuế]] — HTsoft (priceByKho)
      * @param array $meta    [sku => ['name','tax','is_kct']] — HTsoft (metaByCodes)
      * @param array $catalog [sku => ['name','tax','is_kct']] — catalog local sẽ dùng để ra đơn
+     * @param array $base    [sku => [unit => ratio]] — Bảng gốc (base_units); mã có ở đây thì
+     *                       ĐVT kiểm theo Bảng gốc, không đòi HTsoft trùng tên
      * @return array<int,array{sku:string,name:string,unit:string,type:string,local:mixed,htsoft:mixed}>
      */
-    public static function compare(array $lines, array $prices, array $meta, array $catalog)
+    public static function compare(array $lines, array $prices, array $meta, array $catalog, array $base = [])
     {
         $out      = [];
         $seen     = [];
@@ -203,12 +362,26 @@ class TGS_POS_HTsoft_Price_Guard
                 $add('tax', $loc_kct ? 'KCT' : $loc_tax, $ht_kct ? 'KCT' : $ht_tax);
             }
 
-            if (!isset($prices[$sku]) || !array_key_exists($unit, $prices[$sku])) {
+            $ht_unit = $unit;
+            if (!empty($base[$sku])) {
+                // Mã có Bảng gốc: ĐVT phải có trong Bảng gốc (nguồn chuẩn), không xét
+                // global_product_unit. HTsoft chỉ dùng để so giá khi có cùng ĐVT.
+                if (self::canonical_unit($base[$sku], $unit, $l['ratio']) === null) {
+                    $add('base_unit', $unit, null);
+                    continue;
+                }
+                $ht_unit = isset($prices[$sku]) ? self::canonical_unit(
+                    array_fill_keys(array_keys($prices[$sku]), 0.0), $unit, -1
+                ) : null;
+                if ($ht_unit === null) {
+                    continue; // HTsoft không có ĐVT cùng tên → Bảng gốc đã xác nhận, không chặn
+                }
+            } elseif (!isset($prices[$sku]) || !array_key_exists($unit, $prices[$sku])) {
                 $add('unit', $unit, null);
                 continue;
             }
 
-            $ht_price = $prices[$sku][$unit];
+            $ht_price = $prices[$sku][$ht_unit];
             // Giá thu ngân đang bán theo ĐVT bán, gồm thuế (cùng công thức build_lines khi đẩy phiếu).
             $local_price = round($l['price'] * $l['ratio'] * (1 + $loc_tax / 100));
             if ($ht_price === null || $ht_price <= 0) {
@@ -245,6 +418,9 @@ class TGS_POS_HTsoft_Price_Guard
                     break;
                 case 'unit':
                     $parts[] = "{$label}: HTsoft không có ĐVT này";
+                    break;
+                case 'base_unit':
+                    $parts[] = "{$label}: Bảng gốc quy đổi không có ĐVT này";
                     break;
                 default:
                     $parts[] = "{$label}: không tìm thấy mã trên HTsoft";

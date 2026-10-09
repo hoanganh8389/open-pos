@@ -302,6 +302,15 @@ class TGS_POS_Ajax_Order
          * Xem functions/class-tgs-pos-htsoft-price-guard.php.
          */
         if (class_exists('TGS_POS_HTsoft_Price_Guard')) {
+            /*
+             * ĐVT theo BẢNG GỐC quy đổi (tgs_htsoft_stock_converter, cache global.pricing),
+             * không theo global_product_unit: giỏ có lúc lùi về ĐVT sản phẩm global
+             * ("túi") trong khi Bảng gốc/HTsoft là "Túi" → bị chặn oan. Đưa tên về đúng
+             * Bảng gốc trước cổng — và cho phiếu + đẩy HTsoft dùng chung tên đó.
+             */
+            if (is_array($products_data)) {
+                $products_data = TGS_POS_HTsoft_Price_Guard::normalize_units($products_data);
+            }
             $htsoft_gate = TGS_POS_HTsoft_Price_Guard::check(is_array($products_data) ? $products_data : []);
             if (is_wp_error($htsoft_gate)) {
                 wp_send_json_error([
@@ -544,6 +553,15 @@ class TGS_POS_Ajax_Order
              * còn QR dùng nguyên receipt_no đã chuẩn hoá từ invoiceCode của tab.
              */
             $qr_bill_code = $receipt_no_normalized !== '' ? $receipt_no_normalized : $sale_code;
+            /*
+             * Mã vừa chốt thuộc dãy của chính shop (không phải placeholder chờ
+             * HTsoft cấp số) thì nó LÀ mã phiếu cuối cùng → QR dùng đúng mã này,
+             * kể cả khi máy khác vừa lấy mất số đang hiện trên tab.
+             */
+            if (class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'own_series_seq')
+                && TGS_POS_Sale_Code::own_series_seq($sale_code) > 0) {
+                $qr_bill_code = $sale_code;
+            }
 
             $payment = TTCK_API::create_payment([
                 'bank_id' => $payment_plan['online_gateway_id'],
@@ -663,6 +681,14 @@ class TGS_POS_Ajax_Order
         $commit_result = self::commit_pos_sale($sale_args);
 
         if (is_wp_error($commit_result)) {
+            // Đơn KHÔNG lưu được → trả lại số vừa chốt (nếu chưa máy nào lấy số
+            // sau đó) để dãy mã phiếu không thủng. Xem release_sale_sequence().
+            if (class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'release_sale_sequence')) {
+                $failed_seq = TGS_POS_Sale_Code::own_series_seq($sale_code);
+                if ($failed_seq > 0) {
+                    TGS_POS_Sale_Code::release_sale_sequence($failed_seq);
+                }
+            }
             wp_send_json_error(['message' => $commit_result->get_error_message()]);
         }
 
@@ -1524,11 +1550,14 @@ class TGS_POS_Ajax_Order
         $existing_id = $wpdb->get_var($wpdb->prepare(
             "SELECT local_ledger_id FROM $ledger_table
              WHERE local_ledger_code = %s
+             AND local_ledger_type = 10
              AND (is_deleted = 0 OR is_deleted IS NULL)
              LIMIT 1",
             $sale_code
         ));
 
+        // Chỉ so với PHIẾU BÁN (loại 10): phiếu thu ngày trước mang mã HTsoft cùng dạng
+        // (26001AA20500…) không được chiếm số của phiếu bán — xem TGS_POS_Sale_Code.
         return !empty($existing_id);
     }
 
@@ -1607,7 +1636,15 @@ class TGS_POS_Ajax_Order
         // dùng bộ đếm local (theo thứ tự db local) như yêu cầu.
         $push_on = class_exists('TGS_POS_HTsoft_Invoice_Push')
             && TGS_POS_HTsoft_Invoice_Push::push_enabled();
-        if ($push_on && class_exists('TGS_POS_HTsoft_Sale_Code')) {
+        /*
+         * Chế độ mã 'htsoft' (tuân theo lệ mã HTsoft, 09/10/2026): BỘ ĐẾM CỦA
+         * MÌNH là gốc — số kế tiếp = số cuối đã lưu + 1, đọc thẳng DB mỗi lần
+         * mở tab. Không hỏi HTsoft (khi đẩy, mình gửi kèm đúng số này lên).
+         */
+        // Chốt 09/10/2026: BTsoft cấp mã ở MỌI chế độ, HTsoft không cấp số nữa →
+        // không bao giờ hỏi số kế tiếp của HTsoft (trừ khi lớp cấp mã chưa nạp).
+        $own_series = class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'mode');
+        if ($push_on && !$own_series && class_exists('TGS_POS_HTsoft_Sale_Code')) {
             $htsoft = TGS_POS_HTsoft_Sale_Code::next();
             if ($htsoft !== '') {
                 return $htsoft;
@@ -1727,17 +1764,14 @@ class TGS_POS_Ajax_Order
             return true;
         }
 
-        $parsed = TGS_POS_Sale_Code::parse_sale_code($requested_sale_code);
-        if (!$parsed || !empty($parsed['is_split'])) {
+        // Chỉ mã thuộc ĐÚNG dãy đang dùng của shop (mã shop + mốc của chế độ
+        // đang bật, không phải bill Z) mới được chốt — xem own_series_seq().
+        $seq = TGS_POS_Sale_Code::own_series_seq($requested_sale_code);
+        if ($seq <= 0) {
             return false;
         }
 
-        $prefix = strtoupper((string) TGS_POS_Sale_Code::site_prefix());
-        if ($prefix !== '' && strtoupper((string) $parsed['prefix']) !== $prefix) {
-            return false;
-        }
-
-        return TGS_POS_Sale_Code::claim_sale_sequence($parsed['seq']);
+        return TGS_POS_Sale_Code::claim_sale_sequence($seq);
     }
 
     /** Mã khách gửi lên có bị đổi ở lần chốt gần nhất không (để trả về JS). */
@@ -2746,6 +2780,11 @@ class TGS_POS_Ajax_Order
         $label = trim((string) $label);
         if ($label === '') {
             return '';
+        }
+        // THỐNG NHẤT: mọi cổng QR động (ttck_up_* — "QR Đi Bidb", "Quét Mã Đi"…) đều hiện "QR VTB CT",
+        // khớp nút chính ở POS và hình thức phiếu thu đẩy HTsoft. Tắt bằng filter nếu cần tên cổng thật.
+        if (apply_filters('tgs_pos_unify_qr_gateway_label', true, $label)) {
+            return 'QR VTB CT';
         }
 
         $normalized = preg_replace('/\s+/u', ' ', mb_strtolower($label, 'UTF-8'));
@@ -6136,9 +6175,12 @@ class TGS_POS_Ajax_Order
                 // nhóm gộp. Không có thì rơi về khoá gộp, giữ hành vi cũ.
                 'method_source' => sanitize_text_field((string) ($meta['receipt_method_source'] ?? $method)),
                 'bank_id' => sanitize_text_field((string) ($meta['bank_id'] ?? '')),
-                'method_label' => sanitize_text_field(
-                    $meta['payment_method_label'] ?? self::get_payment_method_label($method)
-                ),
+                // Phiếu cũ lưu tên cổng QR ("QR Đi Bidb") → hiện thống nhất "QR VTB CT".
+                'method_label' => (stripos((string) ($meta['receipt_method_source'] ?? ''), 'ttck_up_') === 0)
+                    ? 'QR VTB CT'
+                    : self::format_list_order_payment_label(
+                        $meta['payment_method_label'] ?? self::get_payment_method_label($method)
+                    ),
                 'note' => sanitize_textarea_field($row['local_ledger_note'] ?? ''),
                 'created_at' => (string) ($row['created_at'] ?? ''),
                 'cashier_name' => $cashier,
@@ -6920,6 +6962,48 @@ class TGS_POS_Ajax_Order
         return $has_advance_meta;
     }
 
+    /**
+     * Mã phiếu HTsoft đã mapping, đọc từ cột JSON local_ledger_advance_meta.
+     * bhdcode = hoá đơn bán; bhtcode = phiếu hoàn. '' nếu chưa đẩy/đồng bộ.
+     */
+    private static function read_htsoft_code_from_meta($advance_meta_json)
+    {
+        $adv = json_decode((string) $advance_meta_json, true);
+        if (is_array($adv) && isset($adv['htsoft']) && is_array($adv['htsoft'])) {
+            return (string) ($adv['htsoft']['bhdcode'] ?? ($adv['htsoft']['bhtcode'] ?? ''));
+        }
+        return '';
+    }
+
+    /**
+     * Mã phiếu HTsoft để HIỂN THỊ cho một phiếu bán.
+     *
+     * Phiếu thường/hoàn: đọc thẳng meta của chính phiếu (bhdcode/bhtcode).
+     * PHIẾU Z (mã …Z): AddIn tạo hóa đơn thứ hai mã = <mã chính>+'Z', và lưu
+     * bhdcode_z vào meta PHIẾU CHA (không lưu riêng trên phiếu Z). Nên phiếu Z
+     * lấy mã HTsoft của nó từ advance_meta.htsoft.bhdcode_z của phiếu cha.
+     */
+    private static function resolve_htsoft_display_code($advance_meta_json, $order_code, $parent_id)
+    {
+        $code = self::read_htsoft_code_from_meta($advance_meta_json);
+        if ($code !== '') {
+            return $code;
+        }
+        $parent_id = (int) $parent_id;
+        if ($parent_id > 0 && self::sale_code_looks_like_promo_split((string) $order_code)) {
+            global $wpdb;
+            $pz = $wpdb->get_var($wpdb->prepare(
+                "SELECT JSON_UNQUOTE(JSON_EXTRACT(local_ledger_advance_meta, '$.htsoft.bhdcode_z'))
+                   FROM {$wpdb->prefix}local_ledger WHERE local_ledger_id = %d",
+                $parent_id
+            ));
+            if ($pz !== null && $pz !== '' && $pz !== 'null') {
+                return (string) $pz;
+            }
+        }
+        return '';
+    }
+
     private static function format_list_order_row($row, $status_map, $receipt_payment_snapshots = [])
     {
         $order_id = intval($row['local_ledger_id'] ?? 0);
@@ -7088,9 +7172,18 @@ class TGS_POS_Ajax_Order
             'issued_vouchers' => $issued_vouchers,
         ]);
 
+        // Mã phiếu HTsoft đã mapping (AddIn/connector trả về, lưu ở advance_meta.htsoft).
+        // Phiếu Z lấy bhdcode_z từ meta phiếu cha.
+        $ma_htsoft = self::resolve_htsoft_display_code(
+            $row['local_ledger_advance_meta'] ?? '',
+            $row['local_ledger_code'] ?? '',
+            $parent_id
+        );
+
         return [
             'id' => $order_id,
             'code' => $row['local_ledger_code'],
+            'ma_htsoft' => $ma_htsoft,
             'is_promo_split' => !empty($row['local_ledger_parent_id'])
                 && self::sale_code_looks_like_promo_split($row['local_ledger_code'] ?? ''),
             'status' => $status_map[$status] ?? ('Trạng thái #' . $status),
@@ -8294,6 +8387,13 @@ class TGS_POS_Ajax_Order
             'export_reason' => class_exists('TGS_POS_Export_Reason')
                 ? TGS_POS_Export_Reason::read_from_meta($order->local_ledger_advance_meta ?? '')
                 : '',
+            // Mã phiếu HTsoft đã mapping (bhdcode bán / bhtcode hoàn; phiếu Z -> bhdcode_z
+            // của phiếu cha). '' nếu chưa đẩy.
+            'ma_htsoft' => self::resolve_htsoft_display_code(
+                $order->local_ledger_advance_meta ?? '',
+                $order->local_ledger_code ?? '',
+                intval($order->local_ledger_parent_id ?? 0)
+            ),
             'has_return' => $return_count > 0 ? 1 : 0,
             'return_count' => $return_count,
             'printed' => $printed,

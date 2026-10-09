@@ -285,9 +285,26 @@ class TGS_POS_Order_Handler
      *
      * Lối thoát khẩn cấp: filter 'tgs_pos_enforce_stock_on_create' trả false.
      */
+    /**
+     * TỔNG TIỀN TỐI THIỂU của PHIẾU BÁN (không tính bill Z — bill Z là phiếu con 0đ tạo riêng).
+     * Đơn 0đ / vài trăm đồng lên thuế rất rắc rối → không cho ra đơn dưới mức này. 0 = tắt.
+     */
+    public static function min_sale_total()
+    {
+        return max(0, (int) apply_filters('tgs_pos_min_sale_total', 1000));
+    }
+
     public static function create_order($args)
     {
         global $wpdb;
+        $min_total = self::min_sale_total();
+        if ($min_total > 0 && round((float) ($args['total'] ?? 0)) < $min_total) {
+            return new WP_Error(
+                'sale_total_too_low',
+                'Không ra được đơn: tổng thanh toán phải từ ' . number_format($min_total, 0, ',', '.') . 'đ trở lên. '
+                . 'Đơn chỉ có hàng tặng / hàng 0đ thì thêm ít nhất một món có tiền (vd kẹo cao su) rồi thanh toán lại.'
+            );
+        }
         if (!apply_filters('tgs_pos_enforce_stock_on_create', true, $args)) {
             return self::create_order_unlocked($args);
         }
@@ -409,7 +426,7 @@ class TGS_POS_Order_Handler
         $order_note = sanitize_textarea_field($args['order_note'] ?? '');
         $customer_id = intval($args['customer_id'] ?? 0);
         $customer_name = sanitize_text_field($args['customer_name'] ?? 'Khách lẻ');
-        $customer_phone = sanitize_text_field($args['customer_phone'] ?? '');
+        $customer_phone = self::clean_phone(sanitize_text_field($args['customer_phone'] ?? ''));
         $customer_email = sanitize_email($args['customer_email'] ?? '');
         $customer_address = sanitize_text_field($args['customer_address'] ?? '');
         $customer_tax_code = sanitize_text_field($args['customer_tax_code'] ?? '');
@@ -504,8 +521,9 @@ class TGS_POS_Order_Handler
             if ($sale_code !== '' && class_exists('TGS_POS_Sale_Code')) {
                 $guard = 0;
                 while ($guard++ < 20) {
+                    // Chỉ so với PHIẾU BÁN (loại 10) — phiếu thu trùng mã không tính
                     $dup = (int) $wpdb->get_var($wpdb->prepare(
-                        "SELECT COUNT(*) FROM {$wpdb->prefix}local_ledger WHERE local_ledger_code = %s",
+                        "SELECT COUNT(*) FROM {$wpdb->prefix}local_ledger WHERE local_ledger_code = %s AND local_ledger_type = 10",
                         $sale_code
                     ));
                     if ($dup === 0) {
@@ -1005,9 +1023,7 @@ class TGS_POS_Order_Handler
         $ledger_table = $wpdb->prefix . 'local_ledger';
 
         /*
-         * Mã bill Z suy từ mã phiếu cha:
-         *   dạng mới 2001AA000641 → 2001Z000641Z (đổi mốc "AA"→"Z" + nối "Z")
-         *   dạng cũ  26003B01K23  → 26003B01K23Z (giữ quy ước nối "Z")
+         * Mã bill Z = mã phiếu cha + "Z" (26001AA20505 → 26001AA20505Z).
          * Xem TGS_POS_Sale_Code::to_split_code().
          */
         $promo_code = class_exists('TGS_POS_Sale_Code')
@@ -1019,7 +1035,7 @@ class TGS_POS_Order_Handler
          * thứ hai cùng mã.
          */
         $existing = intval($wpdb->get_var($wpdb->prepare(
-            "SELECT local_ledger_id FROM {$ledger_table} WHERE local_ledger_code = %s LIMIT 1",
+            "SELECT local_ledger_id FROM {$ledger_table} WHERE local_ledger_code = %s AND local_ledger_type = 10 LIMIT 1",
             $promo_code
         )));
         if ($existing > 0) {
@@ -1133,6 +1149,19 @@ class TGS_POS_Order_Handler
     /**
      * Tạo/tìm khách hàng
      */
+    /**
+     * LÀM SẠCH SĐT: chỉ giữ chữ số ("'0367386350", "0367 386 350", "0367.386.350" → "0367386350");
+     * dạng +84 / 84xxxxxxxxx (11 số) → 0xxxxxxxxx. Ký tự lạ lọt vào SĐT làm gửi thuế / tra khách HTsoft lỗi.
+     */
+    public static function clean_phone($phone)
+    {
+        $d = preg_replace('/\D+/', '', (string) $phone);
+        if (strlen($d) === 11 && strpos($d, '84') === 0) {
+            $d = '0' . substr($d, 2);
+        }
+        return $d;
+    }
+
     private static function handle_customer($tgs_person_id, $name, $phone, $email, $address, $tax_code, $employee_id, $source_type)
     {
         global $wpdb;
@@ -1146,6 +1175,15 @@ class TGS_POS_Order_Handler
         $update_existing = static function ($customer) use ($email, $address, $tax_code, $has_tax_code_column, $person_table) {
             global $wpdb;
             $data = ['updated_at' => current_time('mysql')];
+            // Hồ sơ khách lỡ lưu SĐT có ký tự lạ → sửa về số sạch (mã KH trùng SĐT bẩn cũng sửa theo).
+            $raw_phone = (string) ($customer->local_ledger_person_phone ?? '');
+            $clean     = self::clean_phone($raw_phone);
+            if ($clean !== '' && $clean !== $raw_phone) {
+                $data['local_ledger_person_phone'] = $clean;
+                if ((string) ($customer->local_ledger_person_code ?? '') === $raw_phone) {
+                    $data['local_ledger_person_code'] = $clean;
+                }
+            }
             if ($email !== '') {
                 $data['local_ledger_person_email'] = $email;
             }
@@ -1190,11 +1228,16 @@ class TGS_POS_Order_Handler
         if (!empty($phone)) {
             $customer = $wpdb->get_row($wpdb->prepare(
                 "SELECT * FROM $person_table
-                 WHERE local_ledger_person_phone = %s
+                 WHERE (local_ledger_person_phone = %s
+                        OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(local_ledger_person_phone, CHAR(39), ''), ' ', ''), '.', ''), '-', ''), CHAR(96), '') = %s)
                    AND local_ledger_person_type = %d
-                   AND (is_deleted = 0 OR is_deleted IS NULL)",
+                   AND (is_deleted = 0 OR is_deleted IS NULL)
+                 ORDER BY (local_ledger_person_phone = %s) DESC, local_ledger_person_id ASC
+                 LIMIT 1",
                 $phone,
-                $customer_type
+                $phone,
+                $customer_type,
+                $phone
             ));
 
             if ($customer) {
@@ -1393,9 +1436,9 @@ class TGS_POS_Order_Handler
          * bill Z dùng lại số cha.
          */
         if ($parent_ledger_id <= 0 && class_exists('TGS_POS_Sale_Code')) {
-            $parsed = TGS_POS_Sale_Code::parse_sale_code($sale_code);
-            if ($parsed && empty($parsed['is_split'])) {
-                TGS_POS_Sale_Code::mark_used($parsed['seq']);
+            $own_seq = TGS_POS_Sale_Code::own_series_seq($sale_code);
+            if ($own_seq > 0) {
+                TGS_POS_Sale_Code::mark_used($own_seq);
             }
         }
 
@@ -1481,6 +1524,10 @@ class TGS_POS_Order_Handler
                     'receipt_method_source' => $receipt_method,
                     'sale_code' => $sale_code,
                 ];
+                // Cổng QR động (ttck_up_*) lưu THỐNG NHẤT "QR VTB CT" — không lưu tên cổng ("QR Đi Bidb").
+                if (strpos($receipt_method, 'ttck_up_') === 0) {
+                    $receipt_label = 'QR VTB CT' . (mb_stripos($receipt_label, 'đối trừ') !== false ? ' (đối trừ)' : '');
+                }
                 if ($receipt_label !== '') {
                     $receipt_meta_data['payment_method_label'] = $receipt_label;
                 }

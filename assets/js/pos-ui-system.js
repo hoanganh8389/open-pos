@@ -99,6 +99,72 @@
 (function () {
   "use strict";
 
+  /*
+   * KÉO GIÃN khung "Tiêu chí tìm kiếm" — tên danh mục dài bị cắt "Đồ dùng cho mẹ & bé Ch…"
+   * nên phải cho kéo rộng ra mà đọc. Kéo tay nắm ở mép phải khung; bấm đúp = về mặc định.
+   * Bề rộng lưu theo từng báo cáo, từng máy (localStorage).
+   */
+  var SIDEBAR_MIN_W = 200;
+
+  function initSidebarResize(root, workspace) {
+    if (workspace.querySelector(":scope > .pos-report-sidebar-resizer")) return;
+
+    var key = "tgs_pos_" + (root.id || "report") + "_filter_width";
+    var handle = document.createElement("div");
+    handle.className = "pos-report-sidebar-resizer";
+    handle.title = "Kéo để giãn rộng / thu hẹp — bấm đúp để về mặc định";
+    workspace.appendChild(handle);
+
+    /* Luôn chừa ít nhất 320px cho bảng số liệu */
+    function clamp(w) {
+      var max = Math.max(SIDEBAR_MIN_W, workspace.getBoundingClientRect().width - 320);
+      return Math.round(Math.min(max, Math.max(SIDEBAR_MIN_W, w)));
+    }
+    function apply(w) {
+      if (w) workspace.style.setProperty("--pos-report-sidebar-w", w + "px");
+      else workspace.style.removeProperty("--pos-report-sidebar-w");
+    }
+    function save(w) {
+      try {
+        if (w) localStorage.setItem(key, String(w));
+        else localStorage.removeItem(key);
+      } catch (error) {}
+    }
+
+    var saved = 0;
+    try { saved = parseInt(localStorage.getItem(key), 10) || 0; } catch (error) {}
+    if (saved) apply(clamp(saved));
+
+    handle.addEventListener("pointerdown", function (ev) {
+      if (ev.button !== undefined && ev.button !== 0) return;
+      ev.preventDefault();
+      var left = workspace.getBoundingClientRect().left;
+      var width = 0;
+      workspace.classList.add("is-sidebar-resizing");
+      try { handle.setPointerCapture(ev.pointerId); } catch (error) {}
+
+      function move(e) {
+        width = clamp(e.clientX - left);
+        apply(width);
+      }
+      function stop() {
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", stop);
+        handle.removeEventListener("pointercancel", stop);
+        workspace.classList.remove("is-sidebar-resizing");
+        if (width) save(width);
+      }
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", stop);
+      handle.addEventListener("pointercancel", stop);
+    });
+
+    handle.addEventListener("dblclick", function () {
+      apply(0);
+      save(0);
+    });
+  }
+
   function initCompactReports() {
     document.querySelectorAll(".pos-report-compact").forEach(function (root) {
       var workspace = root.querySelector(".pos-report-workspace");
@@ -122,6 +188,8 @@
         setCollapsed(!collapsed);
         try { localStorage.setItem(key, collapsed ? "1" : "0"); } catch (error) {}
       });
+
+      initSidebarResize(root, workspace);
 
       window.setTimeout(function () {
         if (!table.tHead || !table.tHead.rows.length) return;

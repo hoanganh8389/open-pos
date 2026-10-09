@@ -147,6 +147,9 @@ class TGS_POS_Payment_Method
      */
     public static function group($method)
     {
+        if (($h = self::httt($method)) !== null) {
+            return $h['group'];
+        }
         $key = self::normalize($method);
         $catalog = self::catalog();
 
@@ -166,6 +169,9 @@ class TGS_POS_Payment_Method
     /** Nhãn hiển thị; khoá lạ thì viết hoa lên cho dễ nhận ra */
     public static function label($method, $fallback = '')
     {
+        if (($h = self::httt($method)) !== null && $h['label'] !== '') {
+            return $h['label'];
+        }
         $key = self::normalize($method);
         $catalog = self::catalog();
 
@@ -179,10 +185,50 @@ class TGS_POS_Payment_Method
     /** Khoá ghi xuống phiếu thu trong DB */
     public static function receipt_code($method)
     {
+        if (($h = self::httt($method)) !== null) {
+            return $h['receipt'];
+        }
         $key = self::normalize($method);
         $catalog = self::catalog();
 
         return $catalog[$key]['receipt'] ?? 'cash';
+    }
+
+    /**
+     * HÌNH THỨC ĐỒNG BỘ TỪ DANH MỤC HTsoft — khoá 'httt_<HTTTID>' (modal Đa HTTT, thu thêm…).
+     *
+     * Trước đây khoá này không có trong catalog() nên rơi về nhóm TIỀN MẶT: bán bằng
+     * "POS VTB CT" / "Chuyển khoản" bị tính vào "Tiền mặt đã thu" và quỹ két. Nay:
+     *   • tên có chữ "voucher"  → nhóm voucher (giấy có giá, không vào két)
+     *   • còn lại (POS thẻ, Chuyển khoản, QR…) → nhóm chuyển khoản (tiền vào tài khoản)
+     * Nhãn = tên hình thức trong danh mục. null nếu không phải khoá httt_.
+     *
+     * @return array{group:string,receipt:string,label:string}|null
+     */
+    public static function httt($method)
+    {
+        $method = trim((string) $method);
+        if (stripos($method, 'httt_') !== 0) {
+            return null;
+        }
+        static $names = null;
+        if ($names === null) {
+            $names = [];
+            global $wpdb;
+            $t = $wpdb->base_prefix . 'htsoft_hinhthuctt';
+            if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $t)) === $t) {
+                foreach ((array) $wpdb->get_results("SELECT HTTTID, HTTTTEN FROM `{$t}`", ARRAY_A) as $row) {
+                    $names[strtolower((string) $row['HTTTID'])] = (string) $row['HTTTTEN'];
+                }
+            }
+        }
+        $name = $names[strtolower(substr($method, 5))] ?? '';
+        $is_voucher = $name !== '' && mb_stripos($name, 'voucher') !== false;
+        return [
+            'group'   => $is_voucher ? self::GROUP_VOUCHER : self::GROUP_TRANSFER,
+            'receipt' => $is_voucher ? 'voucher' : 'bank_transfer',
+            'label'   => $name,
+        ];
     }
 
     /** Mệnh giá voucher, 0 nếu không phải voucher mệnh giá cố định */

@@ -4,6 +4,23 @@
  *
  * Exports: window.posSplitPaymentMethods
  */
+
+/**
+ * Hỏi lại khi tích "Chuyển khoản" trong Đa HTTT: tiền về TK CÔNG TY TỔNG (NHCT09 – TMĐT), chỉ dành
+ * cho đơn thương mại điện tử. Dùng chung cho bán hàng / đối trừ / thu thêm / sửa HTTT.
+ * Trả true = cho tích (không phải "Chuyển khoản" thì luôn true).
+ */
+window.tgsConfirmCompanyTransfer = window.tgsConfirmCompanyTransfer || function (label) {
+  if (String(label || "").trim().toLowerCase() !== "chuyển khoản") return true;
+  return window.confirm(
+    "⚠ CHUYỂN KHOẢN = TIỀN VÀO TÀI KHOẢN CÔNG TY TỔNG\n"
+    + "NHCT09 · Vietinbank CN Hà Tây, HN (TMĐT)\n\n"
+    + "CHỈ chọn cho đơn THƯƠNG MẠI ĐIỆN TỬ (khách chuyển thẳng về tài khoản công ty).\n"
+    + "Khách quét QR tại shop → chọn \"QR VTB CT\", KHÔNG chọn ô này.\n\n"
+    + "Bấm OK nếu đúng là đơn thương mại điện tử."
+  );
+};
+
 window.posSplitPaymentMethods = {
   isSplitPayment: false,
   splitPayments: [],
@@ -438,9 +455,16 @@ window.posSplitPaymentMethods = {
     return conThieu;
   },
 
-  toggleSplitRowActive(index) {
+  toggleSplitRowActive(index, ev) {
     const row = this.splitPayments?.[index];
     if (!row) return;
+
+    // "Chuyển khoản" = tiền về TK CÔNG TY TỔNG (NHCT09, TMĐT) — hỏi lại trước khi tích.
+    if (!row.active && typeof window.tgsConfirmCompanyTransfer === "function"
+        && !window.tgsConfirmCompanyTransfer(row.label)) {
+      if (ev && ev.target) ev.target.checked = false;
+      return;
+    }
 
     if (row.active) {
       row.active = false;

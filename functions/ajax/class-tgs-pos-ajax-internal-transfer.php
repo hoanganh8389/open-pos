@@ -76,6 +76,7 @@ class TGS_POS_Ajax_Internal_Transfer
             'shop_approved'        => ['✅', 'green', 'Shop duyệt phiếu trên BTsoft (đẩy duyệt lên HTsoft)'],
             'shop_rejected'        => ['⛔', 'red',   'Shop hủy phiếu trên BTsoft (cả cha + con)'],
             'shop_restored'        => ['♻️', 'green', 'Shop KHÔI PHỤC phiếu đã hủy về ĐÃ DUYỆT (cả cha + con, cập nhật lại tồn)'],
+            'restored_sync'        => ['♻️', 'green', 'Phiếu VẪN CÒN trên HTsoft — tự KHÔI PHỤC phiếu hệ thống đã hủy nhầm (theo trạng thái HTsoft)'],
             'shop_unapproved'      => ['↩️', 'amber', 'Shop đưa phiếu đã duyệt về CHỜ DUYỆT (mật khẩu) — hàng tạm ra khỏi tồn'],
             'shop_approve_blocked' => ['⛔', 'red', 'HTsoft KHÔNG cho duyệt → BTsoft cũng không duyệt (giữ khớp tồn)'],
             'shop_repushed'        => ['⤴️', 'green', 'Shop ĐẨY LẠI duyệt lên HTsoft — thành công'],
@@ -101,7 +102,7 @@ class TGS_POS_Ajax_Internal_Transfer
             foreach ($diff as $d) { $k = (string) ($d['k'] ?? ''); $cnt[$k] = ($cnt[$k] ?? 0) + 1; }
             $labels = ['qty' => 'Đổi SL %d dòng', 'add' => 'Thêm %d dòng', 'remove' => 'Bỏ %d dòng',
                        'price' => 'Đổi giá %d dòng', 'line_note' => 'Đổi ghi chú %d dòng',
-                       'note' => 'Đổi ghi chú phiếu', 'date' => 'Đổi ngày chứng từ'];
+                       'note' => 'Đổi ghi chú phiếu', 'date' => 'Đổi ngày chứng từ', 'restore' => 'Khôi phục phiếu hủy nhầm'];
             foreach ($labels as $k => $fmt) {
                 if (!empty($cnt[$k])) { $detail[] = sprintf($fmt, $cnt[$k]); }
             }

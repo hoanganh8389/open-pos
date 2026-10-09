@@ -48,9 +48,8 @@ if (!function_exists('tgs_pos_layout_header')) {
             require TMDPOS_PLUGIN_PATH . 'templates/front/partials/dat-ti-le-man.php';
             ?>
 
-            <link rel="preconnect" href="https://fonts.googleapis.com">
-            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-            <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+            <?php // Phông Manrope đặt tại máy chủ mình — không tải từ Google ?>
+            <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-font-manrope.css'); ?>?v=20">
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-ui-system.css?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-ui-system.css')); ?>">

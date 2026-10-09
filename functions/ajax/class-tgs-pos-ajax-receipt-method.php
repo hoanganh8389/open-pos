@@ -200,17 +200,21 @@ class TGS_POS_Ajax_Receipt_Method
         // Hình thức đồng bộ từ danh mục HTsoft ('httt_<HTTTID>'): local coi như 'QR VTB CT'
         // (nhóm transfer cho quỹ/báo cáo), giữ nhãn HTTT thật + khoá chi tiết để đẩy đúng HTsoft.
         if (stripos((string) $method, 'httt_') === 0) {
-            $label = $override_label !== '' ? $override_label : 'QR VTB CT';
-            $meta['receipt_method'] = 'bank_transfer';
+            // Nhãn + nhóm lấy từ danh mục (vd "Chuyển khoản" → nhóm chuyển khoản; tên có "voucher" → voucher).
+            $h = class_exists('TGS_POS_Payment_Method') && method_exists('TGS_POS_Payment_Method', 'httt')
+                ? TGS_POS_Payment_Method::httt($method) : null;
+            $stored = $h['receipt'] ?? 'bank_transfer';
+            $label = $override_label !== '' ? $override_label : (($h['label'] ?? '') !== '' ? $h['label'] : 'QR VTB CT');
+            $meta['receipt_method'] = $stored;
             $meta['receipt_method_source'] = $method;
             $meta['payment_method_label'] = $label;
             if (isset($meta['payment_method'])) {
-                $meta['payment_method'] = 'bank_transfer';
+                $meta['payment_method'] = $stored;
             }
             foreach (['bank_id', 'bank_name', 'bank_account_number', 'bank_account_name', 'transfer_content'] as $bank_key) {
                 unset($meta[$bank_key]);
             }
-            return ['meta' => $meta, 'label' => $label, 'stored' => 'bank_transfer', 'group' => 'transfer'];
+            return ['meta' => $meta, 'label' => $label, 'stored' => $stored, 'group' => $h['group'] ?? 'transfer'];
         }
 
         $gateway_prefix = class_exists('TGS_POS_Payment_Method') ? TGS_POS_Payment_Method::GATEWAY_PREFIX : 'ttck_up_';
@@ -259,6 +263,121 @@ class TGS_POS_Ajax_Receipt_Method
         }
 
         return ['meta' => $meta, 'label' => $label, 'stored' => $stored, 'group' => $group];
+    }
+
+    /**
+     * NHÃN ĐẠI DIỆN CỦA ĐƠN — tính lại từ các phiếu thu ĐANG CÓ rồi ghi vào meta phiếu bán.
+     *
+     * Vì sao cần: meta phiếu bán giữ `payment_method_label` chụp lúc bán. Trang Đơn hàng
+     * tính nhãn trực tiếp từ phiếu thu nên luôn đúng, còn MỌI báo cáo (tổng hợp bán hàng
+     * POS, tgs-bc-tk, VAT…) đọc thẳng nhãn chụp đó — sửa/tách hình thức phiếu thu mà không
+     * ghi lại thì báo cáo vẫn hiện hình thức cũ ("Tiền mặt" dù đã đổi sang QR).
+     *
+     * Quy tắc (cùng quy tắc với HTTT đại diện header bên HTsoft):
+     *   • mọi phiếu thu cùng một hình thức → nhãn hình thức đó;
+     *   • từ hai hình thức khác nhau       → "Hỗn hợp" (nhãn HTsoft: "Đa HTTT").
+     *
+     * `payment_method_label_htsoft` (báo cáo ƯU TIÊN đọc) do push_receipt_replace() ghi khi
+     * đẩy HTsoft THÀNH CÔNG. $htsoft_synced = false (HTsoft tắt / lỗi / mất kết nối) thì
+     * nhãn đó còn là hình thức cũ và sẽ đè nhãn mới trên báo cáo → ghi lại bằng ĐÚNG tên HTTT
+     * mà mình truyền sang HTsoft (TGS_POS_HTsoft_Invoice_Push::httt_label_from_local_receipts).
+     * Đơn đổi trả có đối trừ ("Đối trừ công nợ" / "Đa HTTT" theo luật riêng) → giữ nguyên.
+     *
+     * $dry_run = true: chỉ tính và trả nhãn, không ghi (tools/fix-nhan-httt-don.php dùng để rà trước).
+     *
+     * @return string Nhãn đại diện mới ('' nếu không tính được, không ghi gì).
+     */
+    public static function refresh_sale_payment_label($order_id, $htsoft_synced = false, $dry_run = false)
+    {
+        global $wpdb;
+
+        $order_id = (int) $order_id;
+        if ($order_id <= 0) {
+            return '';
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        $type_receipt = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+
+        // Cùng điều kiện với trang Đơn hàng (get_payment_snapshots_from_receipts_by_order_ids).
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT m.local_ledger_meta_value
+             FROM {$ledger_table} r
+             LEFT JOIN {$meta_table} m ON m.local_ledger_meta_id = r.local_ledger_meta_id
+             WHERE r.local_ledger_type = %d
+               AND r.local_ledger_parent_id = %d
+               AND (r.is_deleted = 0 OR r.is_deleted IS NULL)
+             ORDER BY r.local_ledger_id ASC",
+            $type_receipt,
+            $order_id
+        ), ARRAY_A);
+
+        $labels = [];
+        $methods = [];
+        foreach ((array) $rows as $row) {
+            $rm = json_decode((string) ($row['local_ledger_meta_value'] ?? ''), true);
+            $rm = is_array($rm) ? $rm : [];
+            $method = (string) ($rm['receipt_method'] ?? $rm['payment_method'] ?? '');
+            if ($method === '') {
+                continue;
+            }
+            $label = trim((string) ($rm['payment_method_label'] ?? ''));
+            if ($label === '') {
+                $label = class_exists('TGS_POS_Payment_Method') ? TGS_POS_Payment_Method::label($method) : $method;
+            }
+            $labels[$label] = true;
+            $methods[$method] = true;
+        }
+        if (empty($labels)) {
+            return ''; // đơn chưa có phiếu thu (ghi nợ) → giữ nguyên nhãn lúc bán
+        }
+
+        $is_multi = count($labels) > 1;
+        $label = $is_multi ? 'Hỗn hợp' : (string) array_key_first($labels);
+        $method = ($is_multi || count($methods) > 1) ? 'split' : (string) array_key_first($methods);
+
+        $sale_meta_id = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_meta_id FROM {$ledger_table} WHERE local_ledger_id = %d",
+            $order_id
+        ));
+        if ($sale_meta_id <= 0) {
+            return '';
+        }
+        $sale_meta = json_decode((string) $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_meta_value FROM {$meta_table} WHERE local_ledger_meta_id = %d",
+            $sale_meta_id
+        )), true);
+        $sale_meta = is_array($sale_meta) ? $sale_meta : [];
+
+        $before = $sale_meta;
+        $sale_meta['payment_method_label'] = $label;
+        $sale_meta['payment_method'] = $method;
+
+        // Nhãn HTsoft: lấy ĐÚNG tên HTTT mà mình truyền sang HTsoft (cùng phép quy đổi lúc đẩy),
+        // không dùng nhãn local. Hàm trả '' cho đơn đổi trả có đối trừ → giữ nguyên nhãn đang có.
+        $htsoft_label = trim((string) ($sale_meta['payment_method_label_htsoft'] ?? ''));
+        if (!$htsoft_synced && $htsoft_label !== ''
+            && class_exists('TGS_POS_HTsoft_Invoice_Push')
+            && method_exists('TGS_POS_HTsoft_Invoice_Push', 'httt_label_from_local_receipts')) {
+            $pushed_name = TGS_POS_HTsoft_Invoice_Push::httt_label_from_local_receipts($order_id);
+            if ($pushed_name !== '') {
+                $sale_meta['payment_method_label_htsoft'] = $pushed_name;
+            }
+        }
+
+        if (!$dry_run && $sale_meta !== $before) {
+            $wpdb->update(
+                $meta_table,
+                [
+                    'local_ledger_meta_value' => wp_json_encode($sale_meta, JSON_UNESCAPED_UNICODE),
+                    'updated_at' => current_time('mysql'),
+                ],
+                ['local_ledger_meta_id' => $sale_meta_id]
+            );
+        }
+
+        return $label;
     }
 
     /** Mệnh giá voucher — khớp TGS_POS_Split_Payment SPLIT_VOUCHER_DENOMS. */
@@ -450,7 +569,11 @@ class TGS_POS_Ajax_Receipt_Method
             if (is_array($hs) && empty($hs['ok'])) {
                 $htsoft_warning = (string) ($hs['error'] ?? 'Đẩy đổi hình thức vào HTsoft chưa xong.');
             }
+            $htsoft_synced = is_array($hs) && !empty($hs['ok']) && empty($hs['skipped']);
         }
+
+        // Nhãn đại diện của ĐƠN (báo cáo đọc từ meta phiếu bán) phải đổi theo phiếu thu vừa sửa.
+        self::refresh_sale_payment_label($order_id, !empty($htsoft_synced));
 
         $resp = [
             'message' => 'Đã đổi hình thức phiếu thu ' . (string) $receipt['local_ledger_code']
@@ -797,7 +920,11 @@ class TGS_POS_Ajax_Receipt_Method
             if (is_array($hs) && empty($hs['ok'])) {
                 $htsoft_warning = (string) ($hs['error'] ?? 'Đẩy tách hình thức vào HTsoft chưa xong.');
             }
+            $htsoft_synced = is_array($hs) && !empty($hs['ok']) && empty($hs['skipped']);
         }
+
+        // Nhãn đại diện của ĐƠN (báo cáo đọc từ meta phiếu bán) phải đổi theo các phiếu thu vừa tách.
+        self::refresh_sale_payment_label($order_id, !empty($htsoft_synced));
 
         $resp = [
             'message' => 'Đã tách phiếu thu ' . (string) $receipt['local_ledger_code'] . ' thành ' . count($lines) . ' hình thức.',

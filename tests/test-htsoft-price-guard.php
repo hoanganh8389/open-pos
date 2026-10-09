@@ -64,5 +64,31 @@ $check('mã không có trên HTsoft → chặn, báo một lần', $types($mm) =
 $msg = TGS_POS_HTsoft_Price_Guard::message([['sku' => 'S1', 'name' => 'Sữa 1', 'unit' => 'Hộp', 'type' => 'price', 'local' => 26000, 'htsoft' => 27000]]);
 $check('thông báo rõ dòng: "Sữa 1 (Hộp): giá 26.000 → HTsoft 27.000"', strpos($msg, 'Sữa 1 (Hộp): giá 26.000 → HTsoft 27.000') !== false, $msg);
 
+// ── ĐVT theo BẢNG GỐC (01/10/2026) ───────────────────────────────────────────
+// Ca thật: giỏ lùi về global_product_unit "túi", Bảng gốc + HTsoft là "Túi".
+$G = TGS_POS_HTsoft_Price_Guard::class;
+$base_tui = ['Túi' => 1.0];
+$check('canonical_unit: "túi" → "Túi" (bỏ hoa/thường)', $G::canonical_unit($base_tui, 'túi', 1) === 'Túi');
+$check('canonical_unit: tên lạ nhưng đúng 1 ĐVT cùng tỉ lệ → theo tỉ lệ', $G::canonical_unit(['Hộp' => 1.0, 'Lốc_4' => 4.0], 'Vỉ_4', 4) === 'Lốc_4');
+$check('canonical_unit: tên lạ, 2 ĐVT cùng tỉ lệ → không đoán (null)', $G::canonical_unit(['Gói' => 1.0, 'Lốc_3' => 1.0], 'Cái', 1) === null);
+$check('canonical_unit: tên lạ, không ĐVT nào cùng tỉ lệ → null', $G::canonical_unit($base_tui, 'Thùng', 24) === null);
+
+$m3 = ['T' => ['name' => 'Nước rửa bình', 'tax' => 8, 'is_kct' => 0]];
+$p3 = ['T' => ['Túi' => 79000.0]];
+$l  = $G::lines([['sku' => 'T', 'price' => 73148.15, 'unit_name' => 'túi', 'unit_ratio' => 1]]); // 79.000 gồm thuế
+$check('KHÔNG có Bảng gốc: "túi" ≠ "Túi" HTsoft → vẫn chặn ĐVT (hành vi cũ)', $types($G::compare($l, $p3, $m3, $m3)) === ['T:unit']);
+$check('CÓ Bảng gốc: "túi" khớp Bảng gốc "Túi" → không chặn, so giá theo "Túi" HTsoft → khớp', $G::compare($l, $p3, $m3, $m3, ['T' => $base_tui]) === []);
+
+$l = $G::lines([['sku' => 'T', 'price' => 60000, 'unit_name' => 'túi', 'unit_ratio' => 1]]);
+$check('CÓ Bảng gốc: vẫn so giá với HTsoft (64.800 vs 79.000 → lệch giá)', $types($G::compare($l, $p3, $m3, $m3, ['T' => $base_tui])) === ['T:price']);
+
+$l = $G::lines([['sku' => 'T', 'price' => 73148.15, 'unit_name' => 'Thùng', 'unit_ratio' => 24]]);
+$check('CÓ Bảng gốc: ĐVT không có trong Bảng gốc → chặn "base_unit"', $types($G::compare($l, $p3, $m3, $m3, ['T' => $base_tui])) === ['T:base_unit']);
+$msg = $G::message([['sku' => 'T', 'name' => 'Nước rửa bình', 'unit' => 'Thùng', 'type' => 'base_unit', 'local' => 'Thùng', 'htsoft' => null]]);
+$check('thông báo base_unit rõ ràng', strpos($msg, 'Bảng gốc quy đổi không có ĐVT này') !== false, $msg);
+
+$l = $G::lines([['sku' => 'T', 'price' => 73148.15, 'unit_name' => 'Túi', 'unit_ratio' => 1]]);
+$check('CÓ Bảng gốc, HTsoft không có ĐVT cùng tên → Bảng gốc đã xác nhận, không chặn', $G::compare($l, ['T' => ['Cái' => 5000.0]], $m3, $m3, ['T' => $base_tui]) === []);
+
 echo $failed ? "\nCÓ LỖI ({$failed})\n" : "\nTẤT CẢ PASS\n";
 exit($failed ? 1 : 0);

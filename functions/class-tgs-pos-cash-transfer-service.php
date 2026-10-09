@@ -24,7 +24,6 @@ class TGS_POS_Cash_Transfer_Service
 
     /** Mặc định form (user tự đổi sau) */
     const DEFAULT_BRANCH_CODE = '26000';
-    const DEFAULT_BANK_CODE = 'NHLCI02';
     const DEFAULT_REASON = 'CPCT';      // lý do chi (LDID) — 1111-Phiếu Chi chuyển tiền (chuẩn HTsoft cho chuyển quỹ)
     const DEFAULT_RECV_REASON = 'TPCT'; // lý do thu (LDTID) — 1111-Phiếu Thu chuyển tiền
 
@@ -413,14 +412,8 @@ class TGS_POS_Cash_Transfer_Service
                 . wp_date('d/m/Y', strtotime($default_date . ' 12:00:00'))
             : '';
 
-        // NH GỬI để TRỐNG; NH NHẬN mặc định NHLCI02.
-        $recv_bank_id = '';
-        foreach ($banks as $bk) {
-            if (strcasecmp($bk['code'], self::DEFAULT_BANK_CODE) === 0) {
-                $recv_bank_id = $bk['id'];
-                break;
-            }
-        }
+        // Phiếu mới không tự chọn ngân hàng gửi/nhận; nhân viên chọn đúng
+        // tài khoản thực tế hoặc để trống ngân hàng gửi khi rút tiền mặt.
 
         // Danh mục lý do (fallback tối thiểu nếu connector tắt để select vẫn có mặc định)
         $reasons_chi = self::reasons('C');
@@ -442,8 +435,8 @@ class TGS_POS_Cash_Transfer_Service
                 'from_code' => $from_code,
                 'from_bank_id' => '',
                 'from_bank_code' => '',
-                'recv_bank_id' => $recv_bank_id,
-                'recv_bank_code' => self::DEFAULT_BANK_CODE,
+                'recv_bank_id' => '',
+                'recv_bank_code' => '',
                 'reason_code' => self::DEFAULT_REASON,
                 'recv_reason_code' => self::DEFAULT_RECV_REASON,
                 'shift' => self::shift_now(),

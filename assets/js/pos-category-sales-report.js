@@ -63,7 +63,7 @@
             var expandable = hasChildren(item.path);
             return '<div class="pos-category-tree-row" data-category-path="' + esc(item.path) + '" style="--pos-category-depth:' + item.depth + '">' +
                 (expandable ? '<button type="button" class="pos-category-tree-toggle" aria-label="Mở danh mục con">+</button>' : '<span class="pos-category-tree-toggle-spacer"></span>') +
-                '<input type="checkbox" value="' + esc(item.path) + '"><span class="pos-category-tree-name">' + esc(item.name) + '</span></div>';
+                '<input type="checkbox" value="' + esc(item.path) + '"><span class="pos-category-tree-name" title="' + esc(item.name).replace(/"/g, '&quot;') + '">' + esc(item.name) + '</span></div>';
         }).join('') || '<span class="text-sm text-slate-500">Chưa có danh mục.</span>';
         syncCategoryCount();
         tree.addEventListener('change', function (event) {

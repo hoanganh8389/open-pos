@@ -198,7 +198,7 @@ if (isset($wpdb)) {
     if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $__ph_pm_t)) === $__ph_pm_t) {
         foreach ((array) $wpdb->get_results(
             "SELECT HTTTID, HTTTTEN, NHID FROM {$__ph_pm_t}
-              WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'Chuyển khoản', N'QR VTB CT', N'Đa HTTT')
+              WHERE show_pos=1 AND HTTTTEN NOT IN (N'Tiền mặt', N'QR VTB CT', N'Đa HTTT')
               ORDER BY SortOrder, HTTTTEN",
             ARRAY_A
         ) as $__ph_pm) {
@@ -507,6 +507,19 @@ if (isset($wpdb)) {
         bal.amount = Math.max(0, extraMultiTotal() - extraMultiSum('cash'));
     }
 
+    /* Hỏi lại khi tích "Chuyển khoản" (TK công ty tổng NHCT09 – TMĐT). Dùng hàm chung nếu đã có. */
+    function confirmCompanyTransfer(label) {
+        if (typeof window.tgsConfirmCompanyTransfer === 'function') return window.tgsConfirmCompanyTransfer(label);
+        if (String(label || '').trim().toLowerCase() !== 'chuyển khoản') return true;
+        return window.confirm(
+            '⚠ CHUYỂN KHOẢN = TIỀN VÀO TÀI KHOẢN CÔNG TY TỔNG\n'
+            + 'NHCT09 · Vietinbank CN Hà Tây, HN (TMĐT)\n\n'
+            + 'CHỈ chọn cho đơn THƯƠNG MẠI ĐIỆN TỬ (khách chuyển thẳng về tài khoản công ty).\n'
+            + 'Khách quét QR tại shop → chọn "QR VTB CT", KHÔNG chọn ô này.\n\n'
+            + 'Bấm OK nếu đúng là đơn thương mại điện tử.'
+        );
+    }
+
     function renderExtraMultiRows() {
         var box = el('tgs-extra-multi-rows');
         if (!box) return;
@@ -531,6 +544,7 @@ if (isset($wpdb)) {
                 var i = Number(cb.dataset.xmToggle);
                 var r = extraMultiRows[i];
                 if (!r) return;
+                if (cb.checked && !confirmCompanyTransfer(r.label)) { cb.checked = false; return; }
                 if (cb.checked) {
                     r.active = true;
                     var denom = EXTRA_PAYMENT_VOUCHER_DENOMS[r.key] || 0;
@@ -1156,6 +1170,7 @@ if (isset($wpdb)) {
                 var i = Number(cb.dataset.multiToggle);
                 var r = multiRows[i];
                 if (!r) return;
+                if (cb.checked && !confirmCompanyTransfer(r.label)) { cb.checked = false; return; }
                 if (cb.checked) {
                     r.active = true;
                     var denom = MULTI_VOUCHER_DENOMS[r.key] || 0;

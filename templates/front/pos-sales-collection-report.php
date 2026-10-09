@@ -10,6 +10,7 @@ $columns = [
     ['key' => 'receipt_code', 'label' => 'Số phiếu thu tiền'],
     ['key' => 'receipt_date', 'label' => 'Ngày thu tiền', 'type' => 'date'],
     ['key' => 'sale_code', 'label' => 'Số phiếu bán hàng'],
+    ['key' => 'ma_htsoft', 'label' => 'Mã HTsoft'],
     ['key' => 'sale_date', 'label' => 'Ngày phiếu bán hàng', 'type' => 'date'],
     ['key' => 'sale_total', 'label' => 'Tổng tiền', 'type' => 'money'],
     ['key' => 'paid_amount', 'label' => 'Số tiền đã thanh toán', 'type' => 'money'],

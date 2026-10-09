@@ -28,12 +28,17 @@ Thu ngân bấm Thanh toán
 | Kiểm | Cách so | Lệch thì |
 |---|---|---|
 | Thuế suất / KCT của mã | HTsoft `MATHANG.THUE` + `TAXID=KCT` vs catalog `global_product_tax/_is_kct` | Chặn (KCT ↔ 0% cũng là lệch) |
-| ĐVT đang bán | có trong `MATHANGUNITGRID` của mã trên HTsoft | Chặn |
+| ĐVT đang bán | **Bảng gốc quy đổi** (`global_htsoft_unit_base`, màn tgs_htsoft_stock_converter — cache `global.pricing`). KHÔNG dùng `global_product_unit`. Mã chưa có Bảng gốc → so với `MATHANGUNITGRID` HTsoft như cũ | Không có trong Bảng gốc → chặn ("Bảng gốc quy đổi không có ĐVT này"). Có trong Bảng gốc mà HTsoft không có ĐVT cùng tên → cho qua (không so giá dòng đó) |
 | Giá GỐC theo ĐVT bán (gồm thuế, **trước** chiết khấu) | `round(price × tỉ lệ × (1 + thuế%))` vs HTsoft `priceByKho` (cùng luật hàng chính/thường) | Chặn nếu chênh > 1đ và > 0,05% |
 | Tên | — | Không chặn, ghi ngược catalog |
 | **Hàng chính** (`MATHANG.MAINITEM`) | Đọc THẬT từ HTsoft cùng lúc với giá (`priceByKho`) + `metaByCodes` | Giá chốt luôn theo cờ HTsoft; ghi ngược `global_product_is_main` khi lệch → gói giá POS tính lại ngay |
 | Cấm bán (MHTID=5) / được xuất điều chỉnh (BIT1) | **Không** hỏi HTsoft ở bước cuối (chốt 29/09) | Dùng bản đồng bộ `global_product_htsoft_type/_bit1` do tgs_htsoft_pull kéo về cùng SP |
 
+- **Chuẩn hoá tên ĐVT (01/10/2026):** `save_order` gọi `TGS_POS_HTsoft_Price_Guard::normalize_units()`
+  TRƯỚC cổng: tên ĐVT giỏ gửi lên được đưa về đúng tên Bảng gốc (khớp bỏ hoa/thường + NFC; không khớp
+  tên thì theo tỉ lệ nếu đúng MỘT ĐVT cùng tỉ lệ). Phiếu + đẩy HTsoft dùng tên đã chuẩn hoá. Lý do: giỏ
+  (`pos-order.js`, `selectedSaleUnit || baseSaleUnit || item.unit`) có lúc lùi về `global_product_unit`
+  ("túi") trong khi Bảng gốc/HTsoft là "Túi" → bị chặn oan "HTsoft không có ĐVT này".
 - Bỏ qua: dòng quà, dòng giá 0 (mã Z). Chiết khấu/khuyến mãi là của mình — không so.
 - Tên/thuế HTsoft **luôn** được ghi ngược về catalog trước khi so — lần thanh toán lại dùng đúng.
 - Site **tắt đẩy** HTsoft → không kiểm.

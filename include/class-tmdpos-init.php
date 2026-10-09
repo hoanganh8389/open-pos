@@ -271,6 +271,18 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-receipt-method.php';
             }
 
+            // Chống ra trùng đơn: lúc bấm Thanh toán so tổng tiền với đơn bán gần nhất.
+            // Đầu nhận cho bộ hẹn giờ TGS Cron (hosting ngoài gọi sang) — docs/tgs-cron-hosting.md
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-cron-api.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-cron-api.php';
+            }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shelf-layout.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shelf-layout.php';
+            }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-dup-sale-guard.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-dup-sale-guard.php';
+            }
+
             // Chốt ca cuối ngày: "Cố chốt vì không gửi thuế được" → phát sự kiện cho Zalo nhóm của shop.
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shift-close.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shift-close.php';
@@ -540,6 +552,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-selling-policies',
                 'pos-settings',
                 'pos-shop-theme',
+                'pos-shelf-layout',
                 'pos-viettel-tax',
                 'pos-transfer-request',
                 'pos-transfer-request-create',
@@ -578,6 +591,21 @@ if (!class_exists('Tmdpos_Init')) {
                         display: none !important;
                     }
                 ');
+
+                // Cỡ chữ & phông chữ theo máy (Thiết lập → Cài đặt). Nạp ở <head> để zoom áp trước khi vẽ.
+                $tfs = TMDPOS_PLUGIN_PATH . 'assets/js/pos-font-scale.js';
+                if (file_exists($tfs)) {
+                    wp_enqueue_script('tmdpos-font-scale', TMDPOS_PLUGIN_URL . 'assets/js/pos-font-scale.js', array(), (string) filemtime($tfs), false);
+                }
+
+                // Tự tải lại trang POS định kỳ (bộ đếm + modal đếm ngược, chỉ hỏi khi đang rảnh).
+                $tar = TMDPOS_PLUGIN_PATH . 'assets/js/pos-auto-reload.js';
+                if (file_exists($tar)) {
+                    wp_enqueue_script('tmdpos-auto-reload', TMDPOS_PLUGIN_URL . 'assets/js/pos-auto-reload.js', array(), (string) filemtime($tar), true);
+                    wp_localize_script('tmdpos-auto-reload', 'TgsPosAutoReload', array(
+                        'minutes' => (float) apply_filters('tgs_pos_auto_reload_minutes', 120),
+                    ));
+                }
 
                 // Thông báo NỀN phiếu chuyển kho: chạy trên MỌI trang POS (kể cả bán hàng).
                 $ttn = TMDPOS_PLUGIN_PATH . 'assets/js/pos-transfer-notify.js';
@@ -916,7 +944,7 @@ if (!class_exists('Tmdpos_Init')) {
          */
         public function tgs_pos_ensure_new_pages()
         {
-            $co = 'tgs_pos_pages_v4';
+            $co = 'tgs_pos_pages_v5';
             if (get_option($co)) {
                 return;
             }
@@ -924,6 +952,7 @@ if (!class_exists('Tmdpos_Init')) {
 $can_tao = array(
                 'pos-activity-log' => 'Pos Activity Log',
                 'pos-internal-transfer-report' => 'Pos Báo cáo chuyển kho nội bộ',
+                'pos-shelf-layout' => 'Pos Sắp xếp kệ kiểm kho',
             );
 
             foreach ($can_tao as $slug => $tieu_de) {
@@ -1311,7 +1340,7 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
             }
 
             if (!$is_pos_page) {
-                foreach (array('pos-stock-ledger', 'pos-stock-card', 'pos-internal-transfer-report', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-sales-collection-report', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-customer-lookup', 'pos-vietinbank-transactions') as $pos_report_slug) {
+                foreach (array('pos-stock-ledger', 'pos-stock-card', 'pos-internal-transfer-report', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-sales-collection-report', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-customer-lookup', 'pos-vietinbank-transactions', 'pos-shelf-layout') as $pos_report_slug) {
                     $pos_report_page = self::tmdpos_find_page_by_slug($pos_report_slug);
                     if ($pos_report_page && (int) $pos_report_page->ID === (int) $current_page_id) {
                         $is_pos_page = true;
@@ -1456,6 +1485,7 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
                 'pos-daily-sales-report' => array('Pos Báo cáo doanh số theo ngày', 'pos-daily-sales-report.php'),
                 'pos-cash-fund' => array('Pos Quản lý quỹ', 'pos-cash-fund.php'),
                 'pos-shop-theme' => array('Pos Giao diện bán hàng', 'pos-shop-theme.php'),
+                'pos-shelf-layout' => array('Pos Sắp xếp kệ kiểm kho', 'pos-shelf-layout.php'),
                 'pos-customer-lookup' => array('Pos Tra cứu lịch sử toàn quốc', 'pos-customer-lookup.php'),
                 'pos-vietinbank-transactions' => array('Pos Quản lý giao dịch thanh toán', 'pos-vietinbank-transactions.php'),
             ) as $slug => $report) {

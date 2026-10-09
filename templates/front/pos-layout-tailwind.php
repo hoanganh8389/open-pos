@@ -117,7 +117,7 @@ if (class_exists('TGS_POS_Ajax_Order') && method_exists('TGS_POS_Ajax_Order', 'r
 }
 
 // HÌNH THỨC THANH TOÁN đã đồng bộ + tick "Hiện POS" (show_pos=1) — cho modal Đa HTTT.
-// Loại Tiền mặt / QR VTB CT (= "Chuyển khoản" cũ, đã gộp) / Đa HTTT (đã có sẵn ngoài). value = HTTTID để đẩy đúng phiếu thu.
+// Loại Tiền mặt / QR VTB CT / Đa HTTT (đã có sẵn ngoài). "Chuyển khoản" (TK công ty NHCT09) hiện trong Đa HTTT nếu tick Hiện POS. value = HTTTID.
 $tgs_htsoft_pms = TGS_POS_HTsoft_Reader::pos_payment_methods(); // cache global.reference
 
 if (
@@ -269,12 +269,6 @@ if (
     };
     </script>
 
-    <!-- TEMP DEBUG CACHE FIX START: remove this block after local testing -->
-    <?php $pos_debug_cache_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-debug-cache-reset.js'); ?>
-    <script
-        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-debug-cache-reset.js'); ?>?ver=<?php echo $pos_debug_cache_ver; ?>">
-    </script>
-    <!-- TEMP DEBUG CACHE FIX END -->
 
     <!-- POS Module Scripts (load before main app) -->
     <?php
@@ -467,10 +461,8 @@ if (
     <?php // Nút "Chốt ca cuối ngày" — xuất Excel tồn kho có màu (không phụ thuộc Alpine) ?>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-shift-close.js'); ?>?ver=<?php echo esc_attr($pos_js_ver . '.' . @filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-shift-close.js')); ?>"></script>
     <?php tgs_pos_render_theme_accent_bootstrap(); ?>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
-        rel="stylesheet">
+    <?php // Phông Manrope đặt tại máy chủ mình — không tải từ Google (xem assets/css/pos-font-manrope.css) ?>
+    <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-font-manrope.css'); ?>?v=20">
     <style>
     .bg-cyan-500,
     .bg-cyan-600 {
@@ -8214,6 +8206,44 @@ if (
         </div>
     </div>
 
+    <!-- Xác nhận thủ công QR. Dùng modal không chặn để polling ngân hàng vẫn
+         chạy; nếu tiền về trong lúc hộp đang mở, onSuccess sẽ tự đóng hộp này. -->
+    <div x-show="showQrManualConfirmModal" class="fixed inset-0 flex items-center justify-center p-4" style="z-index: 60"
+        x-on:keydown.window.enter.prevent.stop="" x-cloak>
+        <div class="fixed inset-0"
+            style="background: rgba(255, 255, 255, 0.42); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);"
+            x-on:click="showQrManualConfirmModal = false"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-cyan-100">
+            <div class="h-1.5 bg-cyan-500"></div>
+            <div class="p-6 pb-5">
+                <div class="flex items-start gap-3">
+                    <div class="shrink-0 w-10 h-10 rounded-full bg-cyan-50 text-cyan-600 flex items-center justify-center text-xl font-bold">?</div>
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900 mb-1">Xác nhận thanh toán QR thủ công</h3>
+                        <p class="text-sm text-gray-600 leading-relaxed">
+                    Bạn chắc chắn khách đã thanh toán thành công? Chỉ xác nhận sau khi đã kiểm tra tiền vào tài khoản.
+                        </p>
+                    </div>
+                </div>
+                <p class="text-sm text-amber-700 bg-amber-50 border border-amber-100 rounded-xl p-3 mt-4 leading-relaxed">
+                    Nếu chưa chắc chắn, chọn Hủy. Hệ thống vẫn tiếp tục chờ và tự động xác nhận khi nhận được giao dịch.
+                </p>
+            </div>
+            <div class="p-4 bg-gray-50 border-t flex gap-3">
+                <button type="button" x-on:click="showQrManualConfirmModal = false"
+                    class="flex-1 px-5 py-2.5 border border-gray-300 bg-white rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">
+                    Hủy
+                </button>
+                <button type="button" x-on:click="confirmQrPaymentManually()"
+                    :disabled="isVerifyingBankTransfer"
+                    :class="isVerifyingBankTransfer ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
+                    class="flex-1 px-5 py-2.5 rounded-xl text-sm font-semibold text-white">
+                    Xác nhận đã thanh toán
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Points Redemption Modal (Đổi điểm lấy quà) -->
     <div x-show="showRewardsModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" @click="closeRewardsModal()"></div>
@@ -8397,7 +8427,7 @@ if (
                                  bấm vào ô số cũng bật/tắt hình thức -->
                             <label class="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1">
                                 <input type="checkbox" class="h-4 w-4 shrink-0 rounded border-gray-300 text-cyan-600"
-                                    :checked="row.active" x-on:change="toggleSplitRowActive(idx)">
+                                    :checked="row.active" x-on:change="toggleSplitRowActive(idx, $event)">
                                 <span class="text-sm font-medium text-gray-800 truncate" x-text="row.label"></span>
                             </label>
 
@@ -8748,11 +8778,6 @@ if (
                     <button x-on:click="printReceipt()"
                         class="flex-1 min-w-0 py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl text-sm font-medium">
                         <span x-text="receiptPrintStarted ? 'In lại hóa đơn' : 'In hóa đơn'"></span>
-                    </button>
-                    <!-- Đơn đã lưu xong; cho phép đóng bill và in lại sau từ màn Đơn hàng. -->
-                    <button type="button" x-on:click="closeReceiptModalAndMaybeCloseTab()"
-                        class="w-32 flex-none py-3 border border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400">
-                        Để in sau
                     </button>
                     <button type="button" x-on:click="openOrderNoteEditor()"
                         class="w-32 flex-none py-3 border border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400 flex items-center justify-center gap-2">

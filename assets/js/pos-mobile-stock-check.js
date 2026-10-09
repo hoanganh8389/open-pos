@@ -52,6 +52,29 @@
       .toLowerCase();
   }
 
+  /* Khoá tìm kiếm đã bỏ dấu, tính 1 lần cho mỗi dòng (gõ phím không phải fold lại ~2.000 mã) */
+  const searchKeyCache = new WeakMap();
+  function searchKey(r) {
+    let k = searchKeyCache.get(r);
+    if (k === undefined) {
+      k = fold(r.sku + " " + (r.name || "") + " " + (r.alias || ""));
+      searchKeyCache.set(r, k);
+    }
+    return k;
+  }
+  /** Giống ô tìm hàng màn bán: mọi từ gõ vào đều phải có (không cần đúng thứ tự). 0 = không khớp; số lớn = khớp tốt hơn. */
+  function matchScore(r, q, words) {
+    const key = searchKey(r);
+    for (let i = 0; i < words.length; i++) { if (key.indexOf(words[i]) === -1) return 0; }
+    const sku = fold(r.sku), alias = fold(r.alias || "");
+    if (sku === q || alias === q) return 4;
+    if (sku.indexOf(q) === 0 || alias.indexOf(q) === 0) return 3;
+    if (key.indexOf(q) !== -1) return 2;
+    return 1;
+  }
+  // Dòng "ngoài danh sách kiểm" trong kết quả tìm gần nhất (không để trong state Alpine cho khỏi vẽ lại vòng lặp)
+  let extraSkus = new Set();
+
   function post(action, fields) {
     const cfg = window.posTailwindConfig || {};
     const fd = new FormData();
@@ -71,6 +94,8 @@
     mscMode: "",            // 'special' | 'full'
     mscDate: "",
     mscRows: [],
+    mscAllRows: [],         // tồn TOÀN cửa hàng (Kiểm đặc biệt: để gõ tìm gợi ý cả mã ngoài danh sách)
+    mscHasLayout: false,    // shop đã cấu hình "Sắp xếp kệ kiểm kho" -> tiêu đề nhóm = tên kệ
     mscMoved: {},
     mscMarks: {},
     mscLoading: false,
@@ -78,6 +103,7 @@
     mscLoadedAt: "",
     mscSearch: "",
     mscFilter: "all",       // all | todo | done
+    mscHideZero: false,     // bật = ẩn mã tồn đúng 0 (kiểm vô ích); mặc định KHÔNG lọc. Tồn âm vẫn hiện.
     mscLimit: 60,
     mscScanMode: false,
     mscScan: { open: false, loading: false, code: "", row: null, error: "" },
@@ -183,11 +209,14 @@
           ? post("tgs_pos_stock_moved_skus", { from: date, to: date })
           : Promise.resolve(null),
         post("tgs_pos_stock_check_marks", { date }),
+        // Thứ tự kệ riêng của shop (Thiết lập → Sắp xếp kệ kiểm kho trên máy tính). Lỗi/chưa có = xếp như cũ.
+        post("tgs_pos_shelf_layout_get", {}).catch(() => null),
       ];
       Promise.all(reqs)
-        .then(([rep, moved, marks]) => {
+        .then(([rep, moved, marks, layout]) => {
           if (!rep || !rep.success) throw new Error((rep && rep.data && rep.data.message) || "Không tải được tồn kho.");
           let rows = Array.isArray(rep.data.rows) ? rep.data.rows : [];
+          const allRows = rows.slice();
           if (this.mscMode === "special") {
             if (!moved || !moved.success) throw new Error((moved && moved.data && moved.data.message) || "Không lấy được mã phát sinh.");
             this.mscMoved = moved.data.items || {};
@@ -196,12 +225,26 @@
             this.mscMoved = {};
           }
           // Đi kiểm theo KỆ: gom theo nhóm hàng (thứ tự nhóm như bảng máy tính), trong nhóm theo mã
-          rows.sort((a, b) => {
+          // Có cấu hình kệ: mã đã xếp đi trước theo (kệ, vị trí), mã chưa xếp để cuối theo nhóm hàng như cũ.
+          const shelvesCfg = (layout && layout.success && Array.isArray(layout.data.shelves)) ? layout.data.shelves : [];
+          const at = {};
+          shelvesCfg.forEach((sh, si) => (sh.skus || []).forEach((k, pi) => { at[String(k)] = { s: si, p: pi, name: sh.name }; }));
+          this.mscHasLayout = shelvesCfg.length > 0;
+          allRows.forEach((r) => { const a = at[String(r.sku)]; r.__shelf = a ? a.name : ""; });
+          const byShelf = (a, b) => {
+            const A = at[String(a.sku)], B = at[String(b.sku)];
+            if (A || B) {
+              if (A && B) return (A.s - B.s) || (A.p - B.p);
+              return A ? -1 : 1;
+            }
             const ga = Number(a.strategic_sort_order), gb = Number(b.strategic_sort_order);
             const oa = Number.isFinite(ga) ? ga : 9e15, ob = Number.isFinite(gb) ? gb : 9e15;
             return oa !== ob ? oa - ob : String(a.sku).localeCompare(String(b.sku));
-          });
+          };
+          rows.sort(byShelf);
+          allRows.sort(byShelf);
           this.mscRows = rows;
+          this.mscAllRows = allRows;
           this.mscMarks = (marks && marks.success && marks.data.marks) || {};
           const d = new Date();
           this.mscLoadedAt = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
@@ -219,24 +262,62 @@
       const m = this.mscMarks[String(sku)];
       return m && m.note ? String(m.note) : "";
     },
+    /**
+     * Không gõ: danh sách kiểm như cũ. Có gõ: tìm như ô tìm hàng màn bán (mọi từ, bỏ dấu) —
+     * mã ĐANG KIỂM lên đầu, sau đó (Kiểm đặc biệt) gợi ý thêm mã khác trong cửa hàng để kiểm luôn.
+     */
     mscFiltered() {
-      const q = fold(this.mscSearch).trim();
-      return this.mscRows.filter((r) => {
+      const q = fold(this.mscSearch).trim().replace(/\s+/g, " ");
+      const pass = (r) => {
         if (this.mscFilter === "todo" && this.mscIsDone(r.sku)) return false;
         if (this.mscFilter === "done" && !this.mscIsDone(r.sku)) return false;
-        if (!q) return true;
-        return fold(r.sku + " " + r.name + " " + r.alias).indexOf(q) !== -1;
-      });
+        if (this.mscHideZero && Number(r.qty) === 0) return false;
+        return true;
+      };
+      extraSkus = new Set();
+      if (!q) {
+        // Kiểm đặc biệt: mã NGOÀI danh sách đã được tích / ghi chú (qua ô tìm) -> hiện tiếp ở cuối, dưới ranh giới
+        const base = this.mscRows.filter(pass);
+        if (this.mscMode !== "special" || !this.mscAllRows.length) return base;
+        const have = new Set(this.mscRows.map((r) => String(r.sku)));
+        const added = this.mscAllRows.filter((r) => {
+          const sku = String(r.sku), m = this.mscMarks[sku];
+          return !have.has(sku) && m && (Number(m.c) === 1 || m.note) && pass(r);
+        });
+        added.forEach((r) => extraSkus.add(String(r.sku)));
+        return base.concat(added);
+      }
+
+      const words = q.split(" ");
+      const rank = (list) => list
+        .map((r, i) => ({ r, i, s: pass(r) ? matchScore(r, q, words) : 0 }))
+        .filter((x) => x.s > 0)
+        .sort((a, b) => (b.s - a.s) || (a.i - b.i))
+        .map((x) => x.r);
+      const inList = rank(this.mscRows);
+      if (this.mscMode !== "special" || !this.mscAllRows.length) return inList;
+      const have = new Set(this.mscRows.map((r) => String(r.sku)));
+      const extra = rank(this.mscAllRows.filter((r) => !have.has(String(r.sku))));
+      extra.forEach((r) => extraSkus.add(String(r.sku)));
+      return inList.concat(extra);
     },
     /** Hiện dần từng trang cho nhẹ (Kiểm tổng ~2.000 mã) + chèn tiêu đề nhóm hàng khi đổi nhóm */
     mscVisible() {
       const list = this.mscFiltered().slice(0, this.mscLimit);
       let last = null;
+      const searching = !!fold(this.mscSearch).trim();
       return list.map((r) => {
-        const g = (Array.isArray(r.strategic_groups) && r.strategic_groups[0]) || "Chưa phân nhóm";
+        let g;
+        if (extraSkus.has(String(r.sku))) g = searching ? "Mã khác trong cửa hàng (ngoài danh sách kiểm)" : "Mã kiểm thêm (ngoài danh sách)";
+        else if (searching) g = this.mscMode === "special" ? "Đang trong danh sách kiểm" : "";
+        else if (r.__shelf) g = "📍 " + r.__shelf;
+        else {
+          const grp = (Array.isArray(r.strategic_groups) && r.strategic_groups[0]) || "Chưa phân nhóm";
+          g = this.mscHasLayout ? "Chưa xếp kệ · " + grp : grp;
+        }
         const head = g !== last ? g : "";
         last = g;
-        return { r, head };
+        return { r, head, extra: extraSkus.has(String(r.sku)) };
       });
     },
     mscProgress() {
@@ -244,6 +325,11 @@
       let done = 0;
       this.mscRows.forEach((r) => { if (this.mscIsDone(r.sku)) done++; });
       return { done, total, pct: total ? Math.round((done * 100) / total) : 0 };
+    },
+    mscZeroCount() {
+      let n = 0;
+      this.mscRows.forEach((r) => { if (Number(r.qty) === 0) n++; });
+      return n;
     },
     mscMore() { this.mscLimit += 100; },
     mscResetLimit() { this.mscLimit = 60; },
