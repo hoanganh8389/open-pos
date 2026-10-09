@@ -1227,28 +1227,92 @@ window.posOrderMethods = {
       });
   },
 
-  async printReceipt() {
-    if (this.isReceiptLoading || this.isMarkingPrinted) return false;
-    const receiptTitle =
-      this.receiptNo || this.lastOrderInfo?.sale_code || "Hóa đơn";
-    const printHelper =
-      window.TGSReceiptTemplate &&
-      typeof window.TGSReceiptTemplate.printHtmlContent === "function"
-        ? window.TGSReceiptTemplate
-        : null;
-    const printWindow = printHelper
-      ? printHelper.openPrintWindow(receiptTitle)
-      : window.open("", "_blank", "width=420,height=900");
-
-    if (!printWindow) {
-      this.showToast(
-        "error",
-        "Trình duyệt đang chặn cửa sổ in. Hãy cho phép popup rồi thử lại.",
-      );
-      return;
+  async finishReceiptPrint(batch, printWindow) {
+    if (printWindow && this._receiptPrintWindow === printWindow) {
+      this._receiptPrintWindow = null;
     }
 
-    this.isReceiptLoading = true;
+    this.receiptPrintStarted = true;
+    if (batch?.promoLedgerId > 0) {
+      const marked = await this.markPrintedByOrderId(batch.promoLedgerId);
+      if (!marked) {
+        this.showToast('warning', 'Đã gọi in bill Z nhưng chưa cập nhật được trạng thái in.');
+      }
+    }
+    this.markPrinted();
+  },
+
+  printReceiptInCurrentWindow(html, batch) {
+    const helper = window.TGSReceiptTemplate;
+    const rootId = 'tgs-pos-print-root';
+    const oldRoot = document.getElementById(rootId);
+    if (oldRoot) oldRoot.remove();
+
+    const root = document.createElement('div');
+    root.id = rootId;
+    root.innerHTML = String(html || '').replaceAll(
+      'id="receipt-content"',
+      'class="receipt-batch-content"',
+    );
+    document.body.appendChild(root);
+
+    const style = document.createElement('style');
+    style.id = 'tgs-pos-print-root-style';
+    const helperStyles = helper && typeof helper.getPrintStyles === 'function'
+      ? helper.getPrintStyles().replaceAll('#receipt-content', '.receipt-batch-content')
+      : '';
+    style.textContent = `
+      #${rootId} {
+        position: fixed;
+        left: -100000px;
+        top: 0;
+        width: 80mm;
+        visibility: hidden;
+      }
+      @media print {
+        body > *:not(#${rootId}) {
+          display: none !important;
+        }
+        #${rootId} {
+          display: block !important;
+          position: static !important;
+          left: auto !important;
+          top: auto !important;
+          width: 80mm !important;
+          visibility: visible !important;
+        }
+        #${rootId} .receipt-batch-page + .receipt-batch-page {
+          break-before: page;
+          page-break-before: always;
+        }
+      }
+      ${helperStyles}
+    `;
+    document.head.appendChild(style);
+
+    const cleanup = () => {
+      window.removeEventListener('afterprint', onAfterPrint);
+      root.remove();
+      style.remove();
+    };
+    const onAfterPrint = () => {
+      cleanup();
+      this.finishReceiptPrint(batch, null);
+    };
+
+    window.addEventListener('afterprint', onAfterPrint, { once: true });
+    window.focus();
+    window.print();
+    return true;
+  },
+
+  async printReceipt() {
+    if (this._receiptPrintPreparing || this.isMarkingPrinted) return false;
+
+    this._receiptPrintPreparing = true;
+    // Không mở popup. Print Preview sẽ thay thế chính tab POS nên nhân viên
+    // luôn nhìn thấy màn hình in.
+    this.isReceiptLoading = false;
 
     try {
       if (!this.lastOrderInfo?.sale_code) {
@@ -1256,11 +1320,7 @@ window.posOrderMethods = {
         const saveResult = await this.saveOrderToServer();
         this.isSavingOrder = false;
 
-        if (!saveResult?.success) {
-          this.isReceiptLoading = false;
-          if (!printWindow.closed) {
-            printWindow.close();
-          }
+      if (!saveResult?.success) {
           this.showToast("error", saveResult?.message || "Lưu đơn thất bại");
           return;
         }
@@ -1315,9 +1375,6 @@ window.posOrderMethods = {
 
       const receiptContent = document.getElementById("receipt-content");
       if (!receiptContent) {
-        if (!printWindow.closed) {
-          printWindow.close();
-        }
         this.showToast("error", "Không tìm thấy nội dung hóa đơn để in");
         return;
       }
@@ -1326,46 +1383,22 @@ window.posOrderMethods = {
       const batch = await this.prepareReceiptPrintBatch(receiptContent.outerHTML);
       const receiptHtml = batch.html;
 
-      if (printHelper) {
-        const didPrint = await printHelper.printHtmlContent(receiptHtml, {
-          title: this.receiptNo || receiptTitle,
-          printWindow,
-          waitForPrintCompletion: true,
-        });
+      // Từ đây trình duyệt đã có đủ dữ liệu để in. Không giữ overlay trong lúc
+      // nhân viên đang xử lý cửa sổ Print; afterprint chỉ dùng để đánh dấu nền.
+      this.isReceiptLoading = false;
 
-        if (!didPrint) {
-          this.showToast("error", "Không thể mở cửa sổ in hóa đơn");
-          return;
-        }
-      } else {
-        printWindow.document.open();
-        printWindow.document.write(`
-          <!DOCTYPE html>
-          <html>
-          <head>
-            <meta charset="utf-8">
-            <title>${receiptTitle}</title>
-          </head>
-          <body>${receiptHtml}</body>
-          </html>
-        `);
-        printWindow.document.close();
-        printWindow.print();
-        await new Promise((resolve) => setTimeout(resolve, 500));
-      }
+      this.printReceiptInCurrentWindow(receiptHtml, batch);
 
+      // Đã gọi lệnh in; không khóa POS trong lúc nhân viên đang xử lý preview.
       this.receiptPrintStarted = true;
-      if (batch.promoLedgerId > 0) {
-        const marked = await this.markPrintedByOrderId(batch.promoLedgerId);
-        if (!marked) this.showToast('warning', 'Đã gọi in bill Z nhưng chưa cập nhật được trạng thái in.');
-      }
-      this.markPrinted();
       return;
     } catch (error) {
-      if (!printWindow.closed) printWindow.close();
+      this._receiptPrintPreparing = false;
+      this.receiptPrintStarted = false;
       this.showToast('error', error?.message || 'Không chuẩn bị được đầy đủ hóa đơn để in.');
       return false;
     } finally {
+      this._receiptPrintPreparing = false;
       this.isReceiptLoading = false;
     }
   },
@@ -1578,7 +1611,8 @@ window.posOrderMethods = {
       this.showToast("warning", "Không tìm thấy mã phiếu để đánh dấu in");
       return;
     }
-    this.isReceiptLoading = true;
+    // Đánh dấu in chạy nền, không khóa modal bằng overlay loading trong lúc
+    // chờ máy chủ phản hồi.
     this.isMarkingPrinted = true;
     const formData = new FormData();
     formData.append("action", "tgs_pos_mark_order_printed");

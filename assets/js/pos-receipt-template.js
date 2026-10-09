@@ -1313,12 +1313,15 @@ window.TGSReceiptTemplate = {
     this.renderPrintWindow(printWindow, content, options);
     await this.waitForPrintWindowReady(printWindow);
 
-    if (options.closeAfterPrint !== false) {
-      printWindow.onafterprint = function () {
+    if (options.closeAfterPrint !== false || typeof options.onAfterPrint === "function") {
+      printWindow.addEventListener("afterprint", function () {
         if (!printWindow.closed) {
           printWindow.close();
         }
-      };
+        if (typeof options.onAfterPrint === "function") {
+          options.onAfterPrint();
+        }
+      }, { once: true });
     }
 
     if (typeof printWindow.focus === "function") {

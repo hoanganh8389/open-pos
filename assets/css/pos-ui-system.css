@@ -1373,23 +1373,18 @@ body.pos-ui-v2 .order-record-meta strong {
 }
 
 body.pos-ui-v2 .order-record-table-wrap {
-  flex: 1 1 0;
-  min-height: 150px;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: visible;
 }
 
 body.pos-ui-v2 .order-detail-record-pane {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  display: block;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 body.pos-ui-v2 #order-detail-record {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
+  display: block;
 }
 
 body.pos-ui-v2 #order-detail-record.hidden {

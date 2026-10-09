@@ -364,9 +364,7 @@ if (
     </script>
     <script>
         window.tgsHtsoftPolicyCompositeEnabled = <?php
-            echo ((bool) get_site_option('tgs_htsoft_policy_feature_enabled', false)
-                && (bool) get_site_option('tgs_htsoft_policy_composite_enabled', false)
-                && !(defined('TGS_HTSOFT_POLICY_FORCE_OFF') && TGS_HTSOFT_POLICY_FORCE_OFF)) ? 'true' : 'false';
+            echo (bool) get_site_option('tgs_htsoft_policy_feature_enabled', false) ? 'true' : 'false';
         ?>;
     </script>
     <script
@@ -8733,6 +8731,11 @@ if (
                     </div>
                 </div>
 
+                <p x-show="receiptPrintStarted && !isReceiptLoading && !isMarkingPrinted" x-cloak
+                    class="mb-2 text-center text-xs font-medium text-amber-700">
+                    Màn hình in hiển thị ngay trên tab POS. Bấm Print hoặc Hủy để quay lại.
+                </p>
+
                 <!-- Gửi thuế được đặt trước để nhân viên dễ thao tác theo đúng thứ tự. -->
                 <div class="flex w-full gap-2 mb-2">
                     <?php
@@ -8744,7 +8747,7 @@ if (
                 <div class="flex w-full gap-2">
                     <button x-on:click="printReceipt()"
                         class="flex-1 min-w-0 py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl text-sm font-medium">
-                        In hóa đơn
+                        <span x-text="receiptPrintStarted ? 'In lại hóa đơn' : 'In hóa đơn'"></span>
                     </button>
                     <!-- Đơn đã lưu xong; cho phép đóng bill và in lại sau từ màn Đơn hàng. -->
                     <button type="button" x-on:click="closeReceiptModalAndMaybeCloseTab()"
