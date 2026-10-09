@@ -1550,11 +1550,14 @@ class TGS_POS_Ajax_Order
         $existing_id = $wpdb->get_var($wpdb->prepare(
             "SELECT local_ledger_id FROM $ledger_table
              WHERE local_ledger_code = %s
+             AND local_ledger_type = 10
              AND (is_deleted = 0 OR is_deleted IS NULL)
              LIMIT 1",
             $sale_code
         ));
 
+        // Chỉ so với PHIẾU BÁN (loại 10): phiếu thu ngày trước mang mã HTsoft cùng dạng
+        // (26001AA20500…) không được chiếm số của phiếu bán — xem TGS_POS_Sale_Code.
         return !empty($existing_id);
     }
 

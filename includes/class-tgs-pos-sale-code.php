@@ -95,6 +95,41 @@ class TGS_POS_Sale_Code
     /** Số chữ số tối thiểu của phần số (đệm 0 bên trái). */
     const SEQ_PAD = 5;
 
+    /*
+     * ─── TRÙNG MÃ CHỈ XÉT TRONG CÙNG LOẠI PHIẾU (09/10/2026) ─────────────────
+     *
+     * Sổ local_ledger chứa MỌI loại phiếu, và phiếu THU đẩy HTsoft ngày trước
+     * mang mã HTsoft cấp cùng dạng với phiếu bán: "Phiếu thu 26001AA20500 (Thu
+     * tiền từ 26001AA20128)". HTsoft đánh số hoá đơn và phiếu thu ở hai bảng
+     * riêng nên bên đó hai số ấy không đụng nhau; còn bên mình, kiểm "mã đã có
+     * trong sổ chưa" mà KHÔNG lọc loại phiếu thì phiếu thu 20500–20577 chiếm chỗ
+     * của phiếu bán — vụ Bảo Hà: đặt kế thừa 20505 mà đơn nhảy lên 20578.
+     *
+     * Nay: phiếu BÁN chỉ so với phiếu bán (loại 10), phiếu HOÀN chỉ so với phiếu
+     * hoàn (loại 11). Phiếu bán và phiếu thu trùng mã là hợp lệ, y như HTsoft.
+     */
+    private static function type_sale()
+    {
+        return defined('TGS_LEDGER_TYPE_SALE_ORDER') ? (int) TGS_LEDGER_TYPE_SALE_ORDER : 10;
+    }
+
+    private static function type_return()
+    {
+        return defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? (int) TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
+    }
+
+    /** Mã này đã có ở một PHIẾU BÁN (kể cả bill Z) trong sổ của blog đang đứng chưa. */
+    public static function sale_code_exists($code)
+    {
+        global $wpdb;
+
+        return (int) $wpdb->get_var($wpdb->prepare(
+            'SELECT COUNT(*) FROM ' . self::ledger_table() . ' WHERE local_ledger_code = %s AND local_ledger_type = %d',
+            (string) $code,
+            self::type_sale()
+        )) > 0;
+    }
+
     /** Số ký tự tối đa của mã shop trong mã phiếu. */
     const SHOP_CODE_MAX = 5;
 
@@ -433,10 +468,8 @@ class TGS_POS_Sale_Code
                 return $code;
             }
 
-            $exists = (int) $wpdb->get_var($wpdb->prepare(
-                "SELECT COUNT(*) FROM {$ledger_table} WHERE local_ledger_code = %s",
-                $code
-            ));
+            // Chỉ so với PHIẾU BÁN — phiếu thu / phiếu khác trùng mã không tính
+            $exists = self::sale_code_exists($code) ? 1 : 0;
 
             if ($exists === 0) {
                 return ['code' => $code, 'seq' => $seq, 'prefix' => $prefix];
@@ -615,9 +648,10 @@ class TGS_POS_Sale_Code
 
         $code = self::build_sale_code(self::site_prefix($blog_id), $seq, self::sale_marker($blog_id));
         $used = (int) $wpdb->get_var($wpdb->prepare(
-            'SELECT COUNT(*) FROM ' . self::ledger_table() . ' WHERE local_ledger_code IN (%s, %s)',
+            'SELECT COUNT(*) FROM ' . self::ledger_table() . ' WHERE local_ledger_code IN (%s, %s) AND local_ledger_type = %d',
             $code,
-            $code . self::SALE_SPLIT_SUFFIX
+            $code . self::SALE_SPLIT_SUFFIX,
+            self::type_sale()
         ));
         if ($used > 0) {
             return false;
@@ -871,9 +905,11 @@ class TGS_POS_Sale_Code
 
         // Mọi mã {shop}{cặp chữ}{số}[Z] có cặp chữ thuộc khoảng dải của chế độ.
         // Gồm cả mã HTsoft cấp về ngày trước — cùng dạng nên tự nối tiếp.
+        // CHỈ phiếu bán (loại 10) — phiếu thu mang mã HTsoft cùng dạng không tính
         $codes = $wpdb->get_col($wpdb->prepare(
-            'SELECT local_ledger_code FROM ' . self::ledger_table() . ' WHERE local_ledger_code LIKE %s',
-            $wpdb->esc_like($prefix) . '%'
+            'SELECT local_ledger_code FROM ' . self::ledger_table() . ' WHERE local_ledger_code LIKE %s AND local_ledger_type = %d',
+            $wpdb->esc_like($prefix) . '%',
+            self::type_sale()
         ));
 
         foreach ((array) $codes as $code) {
@@ -973,9 +1009,11 @@ class TGS_POS_Sale_Code
 
             $code = self::build_return_code($prefix, $seq, $is_split, self::return_marker($blog_id));
 
+            // Chỉ so với PHIẾU HOÀN
             $exists = (int) $wpdb->get_var($wpdb->prepare(
-                "SELECT COUNT(*) FROM {$ledger_table} WHERE local_ledger_code = %s",
-                $code
+                "SELECT COUNT(*) FROM {$ledger_table} WHERE local_ledger_code = %s AND local_ledger_type = %d",
+                $code,
+                self::type_return()
             ));
 
             if ($exists === 0) {
@@ -1144,8 +1182,9 @@ class TGS_POS_Sale_Code
         $highest = 0;
 
         $codes = $wpdb->get_col($wpdb->prepare(
-            'SELECT local_ledger_code FROM ' . self::ledger_table() . ' WHERE local_ledger_code LIKE %s',
-            $wpdb->esc_like($head) . '%'
+            'SELECT local_ledger_code FROM ' . self::ledger_table() . ' WHERE local_ledger_code LIKE %s AND local_ledger_type = %d',
+            $wpdb->esc_like($head) . '%',
+            self::type_return()
         ));
 
         // Chỉ {shop}.{mốc}{toàn số} — dạng cũ có chữ chen ({shop}.B0M12) không tính.
@@ -1460,9 +1499,15 @@ class TGS_POS_Sale_Code
     {
         global $wpdb;
 
-        return defined('TGS_TABLE_LOCAL_LEDGER')
-            ? TGS_TABLE_LOCAL_LEDGER
-            : ($wpdb->prefix . 'local_ledger');
+        /*
+         * LUÔN theo $wpdb->prefix của blog ĐANG ĐỨNG. Trước đây dùng hằng
+         * TGS_TABLE_LOCAL_LEDGER — hằng đó chốt theo site lúc nạp trang, nên ở
+         * trang "Cấu hình mã phiếu kế thừa" (đứng ở site quản trị rồi
+         * switch_to_blog sang từng shop) mọi shop đều bị đọc sổ của SITE QUẢN
+         * TRỊ: cột "Cao nhất" ra 0 và không chặn được việc đặt số thấp hơn số
+         * đã có (vụ Bảo Hà 09/10/2026: sổ đã tới 20577 mà vẫn đặt được 20505).
+         */
+        return $wpdb->prefix . 'local_ledger';
     }
 
     /**

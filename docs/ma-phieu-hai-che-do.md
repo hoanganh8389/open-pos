@@ -96,6 +96,29 @@ rồi `SELECT LAST_INSERT_ID()` (`advance_seq_option()`): nguyên tử cả tron
 ngoài transaction. **Đừng đổi lại thành "UPDATE rồi SELECT option_value"** — đo
 09/10/2026: 6 tiến trình × 15 mã ra 32 mã trùng.
 
+### Trùng mã chỉ xét trong CÙNG LOẠI phiếu
+
+Sổ `local_ledger` chứa mọi loại phiếu. Phiếu THU đẩy HTsoft ngày trước mang mã
+HTsoft cấp cùng dạng với phiếu bán (`Phiếu thu 26001AA20500 (Thu tiền từ
+26001AA20128)`); HTsoft đánh số hoá đơn và phiếu thu ở hai bảng riêng nên bên đó
+không đụng nhau. Vì vậy mọi chỗ hỏi "mã đã có chưa" / "số cao nhất đang có" đều
+lọc loại phiếu: phiếu bán chỉ so với loại 10, phiếu hoàn chỉ so với loại 11
+(`sale_code_exists()`, `highest_existing_sale_seq()`, `highest_existing_return_seq()`,
+chốt trùng ở `TGS_POS_Order_Handler`). **Không lọc loại là lặp lại vụ Bảo Hà
+09/10/2026**: đặt kế thừa 20505 mà đơn nhảy lên 20578 vì 78 phiếu thu chiếm chỗ.
+
+Bảng sổ luôn lấy theo `$wpdb->prefix` của blog đang đứng (`ledger_table()`), không
+dùng hằng `TGS_TABLE_LOCAL_LEDGER` — hằng đó chốt theo site lúc nạp trang nên ở
+trang cấu hình (switch_to_blog) mọi shop đều đọc nhầm sổ của site quản trị.
+
+### Công cụ dòng lệnh (`tgs_pos/tools/`)
+
+- `kiem-tra-ma-phieu.php --blog=<id> [--from=<số>]` — CHỈ ĐỌC: chế độ, bộ đếm, số
+  kế thừa, mã kế tiếp, và mọi mã cùng dãy đang nằm trong sổ (phiếu gì, loại gì).
+- `doi-ma-phieu-ban.php --blog=<id> --map=CŨ:MỚI,… [--counter=N] [--inherit=N] [--apply]`
+  — đổi mã phiếu bán đã lưu (kèm bill Z + tiêu đề phiếu con + bảng hoá đơn Viettel
+  của shop). Mặc định chạy thử; từ chối đơn đã lên HTsoft / mã đích đã có.
+
 ### Còn có thể sót số ở đâu
 
 - Đơn QR động: số được chốt lúc tạo mã QR; khách bỏ không chuyển khoản thì số

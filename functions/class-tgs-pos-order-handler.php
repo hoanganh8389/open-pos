@@ -521,8 +521,9 @@ class TGS_POS_Order_Handler
             if ($sale_code !== '' && class_exists('TGS_POS_Sale_Code')) {
                 $guard = 0;
                 while ($guard++ < 20) {
+                    // Chỉ so với PHIẾU BÁN (loại 10) — phiếu thu trùng mã không tính
                     $dup = (int) $wpdb->get_var($wpdb->prepare(
-                        "SELECT COUNT(*) FROM {$wpdb->prefix}local_ledger WHERE local_ledger_code = %s",
+                        "SELECT COUNT(*) FROM {$wpdb->prefix}local_ledger WHERE local_ledger_code = %s AND local_ledger_type = 10",
                         $sale_code
                     ));
                     if ($dup === 0) {
@@ -1034,7 +1035,7 @@ class TGS_POS_Order_Handler
          * thứ hai cùng mã.
          */
         $existing = intval($wpdb->get_var($wpdb->prepare(
-            "SELECT local_ledger_id FROM {$ledger_table} WHERE local_ledger_code = %s LIMIT 1",
+            "SELECT local_ledger_id FROM {$ledger_table} WHERE local_ledger_code = %s AND local_ledger_type = 10 LIMIT 1",
             $promo_code
         )));
         if ($existing > 0) {
