@@ -1,7 +1,7 @@
 <?php
 /**
- * AJAX cho CHUYỂN QUỸ đồng bộ HTsoft (CHUYENTIENSHOWROOM).
- * Actions: list / bootstrap / resync / save. Nonce dùng chung 'tmd_pos_nonce'.
+ * AJAX cho CHUYỂN QUỸ (phiếu chuyển tiền giữa chi nhánh) — độc lập, danh mục từ phần mềm kế toán, không dùng HTsoft.
+ * Actions: list / bootstrap / save / update. Nonce dùng chung 'tmd_pos_nonce'.
  *
  * @package tgs_pos
  */
@@ -23,10 +23,8 @@ class TGS_POS_Ajax_Cash_Transfer
     {
         add_action('wp_ajax_tgs_pos_ct_list', [__CLASS__, 'list_transfers']);
         add_action('wp_ajax_tgs_pos_ct_bootstrap', [__CLASS__, 'bootstrap']);
-        add_action('wp_ajax_tgs_pos_ct_resync', [__CLASS__, 'resync']);
         add_action('wp_ajax_tgs_pos_ct_save', [__CLASS__, 'save']);
         add_action('wp_ajax_tgs_pos_ct_update', [__CLASS__, 'update']);
-        add_action('wp_ajax_tgs_pos_ct_repush', [__CLASS__, 'repush']);
     }
 
     private static function check()
@@ -51,16 +49,6 @@ class TGS_POS_Ajax_Cash_Transfer
     {
         self::check();
         wp_send_json_success(TGS_POS_Cash_Transfer_Service::bootstrap());
-    }
-
-    public static function resync()
-    {
-        self::check();
-        $res = TGS_POS_Cash_Transfer_Service::resync(500);
-        if (empty($res['ok'])) {
-            wp_send_json_error(['message' => $res['message'] ?? 'Đồng bộ thất bại.'], 400);
-        }
-        wp_send_json_success($res);
     }
 
     public static function save()
@@ -110,20 +98,6 @@ class TGS_POS_Ajax_Cash_Transfer
         $res = TGS_POS_Cash_Transfer_Service::update_transfer($ct_id, $payload);
         if (empty($res['ok'])) {
             wp_send_json_error(['message' => $res['message'] ?? 'Cập nhật thất bại.'], 400);
-        }
-        wp_send_json_success($res);
-    }
-
-    public static function repush()
-    {
-        self::check();
-        $ct_id = (int) ($_POST['ct_id'] ?? 0);
-        if ($ct_id <= 0) {
-            wp_send_json_error(['message' => 'Thiếu mã phiếu.'], 400);
-        }
-        $res = TGS_POS_Cash_Transfer_Service::push_to_htsoft($ct_id);
-        if (empty($res['ok'])) {
-            wp_send_json_error(['message' => $res['message'] ?? 'Đẩy lại thất bại.'], 400);
         }
         wp_send_json_success($res);
     }

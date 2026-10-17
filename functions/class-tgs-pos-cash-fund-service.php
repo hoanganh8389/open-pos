@@ -639,7 +639,7 @@ class TGS_POS_Cash_Fund_Service
             return self::$daily_cache[$cache_key];
         }
 
-        // Nguồn MỚI: bảng chuyển quỹ đồng bộ HTsoft (wp_global_cash_transfer).
+        // Nguồn MỚI: bảng chuyển quỹ (wp_global_cash_transfer), mã chi nhánh theo danh mục phần mềm kế toán.
         if (!class_exists('TGS_POS_Cash_Transfer_Service')) {
             self::$daily_cache[$cache_key] = [];
             return [];
@@ -651,24 +651,24 @@ class TGS_POS_Cash_Fund_Service
             return [];
         }
 
-        $my_srid = TGS_POS_Cash_Transfer_Service::current_srid();
-        if (!$my_srid) {
+        $my_code = TGS_POS_Cash_Transfer_Service::current_branch_code();
+        if (!$my_code) {
             self::$daily_cache[$cache_key] = [];
             return [];
         }
 
-        // Chỉ tính phiếu shop này LÀ BÊN GỬI (srid_from) và NGUỒN LÀ TIỀN MẶT KÉT —
-        // tức KHÔNG chọn ngân hàng gửi (nhid_from rỗng) -> tiền ra thẳng từ két.
+        // Chỉ tính phiếu shop này LÀ BÊN GỬI (mã chi nhánh gửi = mã chi nhánh site) và NGUỒN LÀ TIỀN MẶT KÉT —
+        // tức KHÔNG chọn ngân hàng gửi (nh_code_from rỗng) -> tiền ra thẳng từ két.
         // Có chọn NH gửi = rút từ tài khoản, không đụng két.
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT ct_id, ct_code, amount, transfer_date, status, description
              FROM {$table}
              WHERE is_deleted = 0
-               AND srid_from = %s
-               AND (nhid_from IS NULL OR nhid_from = '')
+               AND branch_from_code = %s
+               AND (nh_code_from IS NULL OR nh_code_from = '')
                AND transfer_date BETWEEN %s AND %s
              ORDER BY transfer_date ASC, ct_id ASC",
-            $my_srid,
+            $my_code,
             $from,
             $to
         ), ARRAY_A) ?: [];

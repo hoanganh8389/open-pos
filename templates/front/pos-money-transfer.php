@@ -1,8 +1,9 @@
 <?php
 /**
- * TẠO PHIẾU CHUYỂN QUỸ (chuyển tiền giữa chi nhánh) — mirror HTsoft "Phiếu chuyển tiền".
- * Dùng TGS_POS_Cash_Transfer_Service. Mặc định: chi nhánh gửi = chi nhánh site (fallback 26000),
- * ngân hàng gửi/nhận để trống, lý do CPCT/TPCT, ca theo giờ, ngày hôm nay, mã phiếu BT.
+ * TẠO PHIẾU CHUYỂN QUỸ (chuyển tiền giữa chi nhánh) — độc lập, không dùng HTsoft.
+ * Dùng TGS_POS_Cash_Transfer_Service; danh mục chi nhánh, ngân hàng, lý do lấy từ phần mềm kế toán.
+ * Mặc định: chi nhánh gửi = chi nhánh site (tgs_site_code, fallback 26000), ngân hàng gửi/nhận để trống,
+ * lý do CPCT/TPCT, ca theo giờ, ngày hôm nay, mã phiếu <mã chi nhánh>BT….
  *
  * @package tgs_pos
  */
@@ -69,6 +70,16 @@ tgs_pos_layout_header($page_title, 'money_transfer');
         </div>
     </div>
 
+    <?php if (empty($boot['accounting_ready']) || !$branches) : ?>
+    <div class="rounded-xl border border-amber-300 bg-amber-50 text-amber-800 p-3 mb-3 text-sm" style="max-width:1180px;">
+        <?php if (empty($boot['accounting_ready'])) : ?>
+            Chưa nối phần mềm kế toán (Quản trị → Kế toán → Cổng kế toán → Cài đặt) nên chưa có danh mục chi nhánh, ngân hàng, lý do.
+        <?php else : ?>
+            Không đọc được danh mục chi nhánh từ phần mềm kế toán (kiểm tra Docker kế toán đang chạy), tải lại trang sau.
+        <?php endif; ?>
+    </div>
+    <?php endif; ?>
+
     <form id="ct-form" class="pos-page-card rounded-2xl border border-slate-300 bg-white p-5 shadow-sm" autocomplete="off" style="max-width:1180px;width:100%;">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px 20px;">
             <!-- CHIỀU GỬI -->
@@ -123,7 +134,7 @@ tgs_pos_layout_header($page_title, 'money_transfer');
                     </select>
                 </label>
             </div>
-            <label class="block text-sm">Số phiếu <span class="text-slate-400 text-xs">(HTsoft tự cấp khi đẩy)</span>
+            <label class="block text-sm">Số phiếu <span class="text-slate-400 text-xs">(tự cấp khi lưu)</span>
                 <input type="text" id="ct-code" class="pos-input mt-1 w-full bg-slate-50" value="<?php echo esc_attr($form['code_preview']); ?>" readonly>
             </label>
         </div>
@@ -133,7 +144,7 @@ tgs_pos_layout_header($page_title, 'money_transfer');
         </label>
 
         <div class="mt-5 flex items-center gap-3">
-            <button type="submit" id="ct-submit" class="pos-btn pos-btn-primary"><?php echo $editing ? 'Cập nhật phiếu' : 'Lưu phiếu (Chờ duyệt)'; ?></button>
+            <button type="submit" id="ct-submit" class="pos-btn pos-btn-primary"><?php echo $editing ? 'Cập nhật phiếu' : 'Lưu phiếu (Chờ kế toán xác nhận)'; ?></button>
             <span id="ct-msg" class="text-sm"></span>
         </div>
     </form>

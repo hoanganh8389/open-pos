@@ -1,14 +1,17 @@
 <?php
 /**
- * DỊCH VỤ CHUYỂN QUỸ (phiếu chuyển tiền mặt/ngân hàng giữa chi nhánh) — đồng bộ 2 chiều
- * với HTsoft CHUYENTIENSHOWROOM. ĐỘC LẬP với hệ quỹ két cũ (global_money_voucher).
+ * DỊCH VỤ CHUYỂN QUỸ (phiếu chuyển tiền mặt/ngân hàng giữa chi nhánh) — ĐỘC LẬP, KHÔNG dùng HTsoft.
+ * Độc lập với hệ quỹ két cũ (global_money_voucher).
  *
- * Bảng: wp_global_cash_transfer (migration 2026_09_19_000500). Danh mục lấy từ bản đồng bộ
- * HTsoft: ngân hàng {base}htsoft_nganhang, chi nhánh {base}htsoft_chinhanh, site→SRID qua
- * TGS_DM_Site::htsoft_srid().
+ * Bảng: wp_global_cash_transfer (migration 2026_09_19_000500).
+ * Danh mục lấy từ PHẦN MỀM KẾ TOÁN (Docker, qua cầu nối tgs_accounting_bridge — TGS_Acc_Api_Client):
+ *   - chi nhánh  : GET /api/v1/branches       (mã chi nhánh = mã gửi sang kế toán, = wp_blogs.tgs_site_code của shop);
+ *   - ngân hàng  : GET /api/v1/bank-accounts  (mã tài khoản ngân hàng → tài khoản 112 chi tiết bên kế toán);
+ *   - lý do chi / thu: GET /api/v1/posting/reasons (kind payment / receipt).
+ * Cột srid_from / srid_to, nhid_from / nhid_to (tên cũ từ thời HTsoft) nay lưu MÃ chi nhánh / mã ngân hàng của kế toán.
  *
- * Đợt 1 (bản này): resync ĐỌC từ HTsoft + danh sách + mặc định form + lưu local (chưa đẩy).
- * Đợt 2: đẩy sp_InsertChuyenTienShowRoom khi tạo + công tắc + nút "Đẩy lại".
+ * Luồng: lập phiếu (Chờ kế toán xác nhận) → cầu nối gửi kế toán status "sent" (Nợ 11319 / Có tiền nơi chuyển) → KẾ TOÁN
+ * xác nhận đã nhận tiền ở ACC14 (nhân viên cửa hàng không xác nhận) → màn danh sách đọc lại xác nhận, khoá sửa phiếu.
  *
  * @package tgs_pos
  */
@@ -20,12 +23,15 @@ if (!defined('ABSPATH')) {
 class TGS_POS_Cash_Transfer_Service
 {
     const ST_PENDING = 0;
-    const ST_APPROVED = 1;
+    const ST_APPROVED = 1; // phiếu cũ đã duyệt bên HTsoft (trước khi dùng độc lập)
 
     /** Mặc định form (user tự đổi sau) */
     const DEFAULT_BRANCH_CODE = '26000';
-    const DEFAULT_REASON = 'CPCT';      // lý do chi (LDID) — 1111-Phiếu Chi chuyển tiền (chuẩn HTsoft cho chuyển quỹ)
-    const DEFAULT_RECV_REASON = 'TPCT'; // lý do thu (LDTID) — 1111-Phiếu Thu chuyển tiền
+    const DEFAULT_REASON = 'CPCT';      // lý do chi — Phiếu Chi chuyển tiền
+    const DEFAULT_RECV_REASON = 'TPCT'; // lý do thu — Phiếu Thu chuyển tiền
+
+    /** Giữ danh mục kế toán trong bộ nhớ đệm (giây). */
+    const CATALOG_TTL = 600;
 
     public static function table(): string
     {
@@ -33,90 +39,109 @@ class TGS_POS_Cash_Transfer_Service
         return $wpdb->base_prefix . 'global_cash_transfer';
     }
 
-    public static function t_bank(): string
+    /** Mã chi nhánh của site hiện tại (wp_blogs.tgs_site_code = mã chi nhánh bên kế toán); null nếu chưa khai. */
+    public static function current_branch_code(): ?string
     {
         global $wpdb;
-        return $wpdb->base_prefix . 'htsoft_nganhang';
+        static $cache = [];
+        $blog = (int) get_current_blog_id();
+        if (!array_key_exists($blog, $cache)) {
+            $code = null;
+            if ($wpdb->get_var("SHOW COLUMNS FROM {$wpdb->blogs} LIKE 'tgs_site_code'")) {
+                $code = trim((string) $wpdb->get_var($wpdb->prepare("SELECT tgs_site_code FROM {$wpdb->blogs} WHERE blog_id = %d", $blog)));
+            }
+            $cache[$blog] = $code !== null && $code !== '' ? $code : null;
+        }
+        return $cache[$blog];
     }
 
-    public static function t_branch(): string
-    {
-        global $wpdb;
-        return $wpdb->base_prefix . 'htsoft_chinhanh';
-    }
-
-    /** SRID chi nhánh của site hiện tại (null nếu chưa nối). */
+    /** @deprecated Tên cũ thời HTsoft (SRID) — nay là mã chi nhánh của site. */
     public static function current_srid(): ?string
     {
-        if (class_exists('TGS_DM_Site') && method_exists('TGS_DM_Site', 'htsoft_srid')) {
-            $srid = TGS_DM_Site::htsoft_srid(get_current_blog_id());
-            return $srid ? trim($srid) : null;
-        }
-        return null;
+        return self::current_branch_code();
     }
 
-    /** Danh mục ngân hàng đã đồng bộ (id/code/name/số TK). */
+    /** Đã nối phần mềm kế toán (cầu nối có địa chỉ + khoá API). */
+    public static function accounting_ready(): bool
+    {
+        return class_exists('TGS_Acc_Api_Client') && class_exists('TGS_Acc_Config') && TGS_Acc_Config::ready();
+    }
+
+    /** Đọc một danh mục bên kế toán, giữ đệm CATALOG_TTL giây (lỗi thì không đệm, trả []). */
+    private static function erp_catalog(string $path): array
+    {
+        static $mem = [];
+        if (isset($mem[$path])) {
+            return $mem[$path];
+        }
+        if (!self::accounting_ready()) {
+            return [];
+        }
+        $key = 'tgs_pos_ct_erp_' . md5(TGS_Acc_Config::url() . $path);
+        $rows = get_site_transient($key);
+        if (!is_array($rows)) {
+            $res = (new TGS_Acc_Api_Client())->quick_get($path);
+            if (is_wp_error($res)) {
+                return [];
+            }
+            $rows = (array) $res['data'];
+            set_site_transient($key, $rows, self::CATALOG_TTL);
+        }
+        return $mem[$path] = $rows;
+    }
+
+    /** Danh mục tài khoản ngân hàng bên kế toán (đang dùng). id = code (mã ngân hàng bên kế toán). */
     public static function banks(): array
     {
-        global $wpdb;
-        $t = self::t_bank();
-        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $t)) !== $t) {
-            return [];
-        }
-        $rows = $wpdb->get_results("SELECT ID, Code, Name, AccNumber, AccOwner, Account FROM {$t} ORDER BY Code ASC", ARRAY_A) ?: [];
-        return array_map(static function ($r) {
-            return [
-                'id' => (string) $r['ID'],
-                'code' => (string) $r['Code'],
-                'name' => (string) $r['Name'],
-                'acc_number' => (string) ($r['AccNumber'] ?? ''),
-                'acc_owner' => (string) ($r['AccOwner'] ?? ''),
+        $out = [];
+        foreach (self::erp_catalog('/api/v1/bank-accounts') as $r) {
+            if (empty($r['isActive'])) {
+                continue;
+            }
+            $code = (string) $r['code'];
+            $out[] = [
+                'id' => $code,
+                'code' => $code,
+                'name' => trim((string) ($r['bankName'] ?? '')) ?: $code,
+                'acc_number' => (string) ($r['accountNo'] ?? ''),
+                'acc_owner' => (string) ($r['holder'] ?? ''),
             ];
-        }, $rows);
+        }
+        usort($out, static function ($a, $b) { return strcmp($a['code'], $b['code']); });
+        return $out;
     }
 
-    /** Danh mục chi nhánh đã đồng bộ (srid/code/tên). */
+    /** Danh mục chi nhánh bên kế toán (đang dùng). srid = code (mã chi nhánh). */
     public static function branches(): array
     {
-        global $wpdb;
-        $t = self::t_branch();
-        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $t)) !== $t) {
-            return [];
-        }
-        // SHOWROOM/htsoft_chinhanh: TEN = mã chi nhánh (26000/CNTEST…), CompanyName = tên công ty.
-        $rows = $wpdb->get_results("SELECT SRID, TEN, CompanyName FROM {$t} ORDER BY TEN ASC", ARRAY_A) ?: [];
-        return array_map(static function ($r) {
-            $code = (string) $r['TEN'];
-            $name = trim((string) ($r['CompanyName'] ?? ''));
-            return [
-                'srid' => (string) $r['SRID'],
+        $out = [];
+        foreach (self::erp_catalog('/api/v1/branches') as $r) {
+            if (isset($r['isActive']) && !$r['isActive']) {
+                continue;
+            }
+            $code = (string) $r['code'];
+            $out[] = [
+                'srid' => $code,
                 'code' => $code,
-                'name' => $name !== '' ? $name : $code,
+                'name' => trim((string) ($r['name'] ?? '')) ?: $code,
             ];
-        }, $rows);
+        }
+        usort($out, static function ($a, $b) { return strcmp($a['code'], $b['code']); });
+        return $out;
     }
 
-    /**
-     * Danh mục LÝ DO từ HTsoft theo loại: LDTID='C' (lý do CHI), 'T' (lý do THU).
-     * Đọc live qua connector; connector tắt → mảng rỗng (form dùng fallback CPQL/TPCT).
-     */
+    /** Danh mục LÝ DO bên kế toán: 'C' = lý do chi (payment), 'T' = lý do thu (receipt); rỗng → form dùng CPCT/TPCT. */
     public static function reasons(string $ldtid): array
     {
-        $client = self::client();
-        if (!$client) {
-            return [];
+        $kind = $ldtid === 'T' ? 'receipt' : 'payment';
+        $out = [];
+        foreach (self::erp_catalog('/api/v1/posting/reasons') as $r) {
+            if (($r['kind'] ?? '') === $kind && !empty($r['isActive'])) {
+                $out[] = ['code' => (string) $r['code'], 'name' => (string) ($r['name'] ?? '')];
+            }
         }
-        try {
-            $rows = $client->queryAll(
-                "SELECT CODE, TEN FROM LYDO WHERE LDTID=? AND STATUS=1 ORDER BY CODE",
-                [$ldtid]
-            );
-        } catch (\Throwable $e) {
-            return [];
-        }
-        return array_map(static function ($r) {
-            return ['code' => (string) $r['CODE'], 'name' => trim((string) ($r['TEN'] ?? ''))];
-        }, $rows);
+        usort($out, static function ($a, $b) { return strcmp($a['code'], $b['code']); });
+        return $out;
     }
 
     /** Ca theo giờ: trước 12h = Sáng, còn lại Chiều (không có ca tối). */
@@ -127,7 +152,7 @@ class TGS_POS_Cash_Transfer_Service
 
     public static function status_label(int $status): string
     {
-        return $status === self::ST_APPROVED ? 'Đã duyệt' : 'Chờ duyệt';
+        return $status === self::ST_APPROVED ? 'Đã duyệt' : 'Chờ kế toán xác nhận';
     }
 
     public static function status_class(int $status): string
@@ -138,21 +163,12 @@ class TGS_POS_Cash_Transfer_Service
     }
 
     /**
-     * Mã phiếu mới: <MÃ SHOP> + BT + NGẪU NHIÊN, TỔNG ≤ 12 KÝ TỰ.
-     * QUAN TRỌNG: HTsoft CẮT CTSRCode còn 12 ký tự — nếu để phần ngẫu nhiên ở vị trí >12
-     * (vd thêm ngày) thì bị cắt mất -> mọi phiếu ra cùng mã -> TRÙNG. Vì vậy phần ngẫu
-     * nhiên phải nằm trong 12 ký tự đầu. Mã shop = code_prefix chi nhánh, không có -> "CNTES".
+     * Mã phiếu mới: <MÃ CHI NHÁNH SITE> + BT + NGẪU NHIÊN, tổng 12 ký tự (giữ định dạng cũ); site chưa có mã → "CT".
      */
     public static function next_code(): string
     {
         global $wpdb;
-        $prefix = 'CNTES';
-        if (class_exists('TGS_HTsoft_Branch')) {
-            $b = TGS_HTsoft_Branch::current();
-            if (!empty($b['code_prefix'])) {
-                $prefix = strtoupper((string) $b['code_prefix']);
-            }
-        }
+        $prefix = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) self::current_branch_code())) ?: 'CT';
         $prefix = substr($prefix, 0, 6);                 // chừa chỗ cho "BT" + ngẫu nhiên
         $randLen = max(4, 12 - strlen($prefix) - 2);     // "BT" = 2 ký tự
         $table = self::table();
@@ -167,125 +183,7 @@ class TGS_POS_Cash_Transfer_Service
         return substr($prefix . 'BT' . strtoupper(substr(md5(uniqid('', true)), 0, 8)), 0, 12);
     }
 
-    private static function client()
-    {
-        if (!class_exists('TGS_HTsoft_Client') || !class_exists('TGS_HTsoft_Config')) {
-            return null;
-        }
-        try {
-            return new TGS_HTsoft_Client(TGS_HTsoft_Config::db());
-        } catch (\Throwable $e) {
-            return null;
-        }
-    }
-
-    /**
-     * ĐỒNG BỘ NGƯỢC từ HTsoft: đọc mọi phiếu chuyển tiền LIÊN QUAN chi nhánh hiện tại
-     * (cả chiều gửi + nhận) → upsert vào bảng local theo CTSRCode → cập nhật trạng thái duyệt.
-     * Trả ['ok'=>bool, 'synced'=>int, 'message'=>string].
-     */
-    public static function resync(int $limit = 500): array
-    {
-        $srid = self::current_srid();
-        if (!$srid) {
-            return ['ok' => false, 'synced' => 0, 'message' => 'Site chưa nối chi nhánh HTsoft (SRID).'];
-        }
-        $client = self::client();
-        if (!$client) {
-            return ['ok' => false, 'synced' => 0, 'message' => 'Chưa bật connector HTsoft.'];
-        }
-
-        try {
-            $rows = $client->loadCashTransfersBySrid($srid, $limit);
-        } catch (\Throwable $e) {
-            return ['ok' => false, 'synced' => 0, 'message' => 'Lỗi đọc HTsoft: ' . $e->getMessage()];
-        }
-
-        global $wpdb;
-        $table = self::table();
-        $now = current_time('mysql');
-        $blog = (int) get_current_blog_id();
-        $n = 0;
-
-        foreach ($rows as $r) {
-            $code = trim((string) ($r['CTSRCode'] ?? ''));
-            if ($code === '') {
-                continue;
-            }
-            $approved = (int) ($r['Approved'] ?? 0) === 1 ? 1 : 0;
-            $data = [
-                'htsoft_ctsrid'    => (string) ($r['CTSRID'] ?? ''),
-                'htsoft_code'      => $code,
-                'srid_from'        => (string) ($r['SRIDFrom'] ?? ''),
-                'srid_to'          => (string) ($r['SRIDTo'] ?? ''),
-                'branch_from_code' => (string) ($r['BranchFromCode'] ?? ''),
-                'branch_from_name' => (string) ($r['BranchFromName'] ?? ''),
-                'branch_to_code'   => (string) ($r['BranchToCode'] ?? ''),
-                'branch_to_name'   => (string) ($r['BranchToName'] ?? ''),
-                'nhid_from'        => (string) ($r['NHID'] ?? ''),
-                'nh_code_from'     => (string) ($r['NHCodeFrom'] ?? ''),
-                'nh_name_from'     => (string) ($r['NHNameFrom'] ?? ''),
-                'nhid_to'          => (string) ($r['NHIDTo'] ?? ''),
-                'nh_code_to'       => (string) ($r['NHCodeTo'] ?? ''),
-                'nh_name_to'       => (string) ($r['NHNameTo'] ?? ''),
-                'paid_by_cash'     => (int) ($r['PaidByCash'] ?? 0) ? 1 : 0,
-                'received_by_cash' => (int) ($r['ReceivedByCash'] ?? 0) ? 1 : 0,
-                'reason_code'      => (string) ($r['ReasonCode'] ?? ''),
-                'recv_reason_code' => (string) ($r['RecvReasonCode'] ?? ''),
-                'amount'           => (float) ($r['TongTien'] ?? 0),
-                'transfer_date'    => self::date_only((string) ($r['Ngay'] ?? '')),
-                'nv_name'          => (string) ($r['NVTen'] ?? ''),
-                'description'      => (string) ($r['DienGiai'] ?? ''),
-                'status'           => $approved ? self::ST_APPROVED : self::ST_PENDING,
-                'approved'         => $approved,
-                'approved_by'      => (string) ($r['ApprovedBy'] ?? ''),
-                'approved_date'    => self::date_time((string) ($r['ApprovedDate'] ?? '')),
-                'message'          => (string) ($r['Message'] ?? ''),
-                'htsoft_synced_at' => $now,
-                'push_status'      => 'ok',
-                'updated_at'       => $now,
-            ];
-
-            $existing_id = $wpdb->get_var($wpdb->prepare(
-                "SELECT ct_id FROM {$table} WHERE htsoft_code = %s OR ct_code = %s LIMIT 1",
-                $code,
-                $code
-            ));
-
-            if ($existing_id) {
-                $wpdb->update($table, $data, ['ct_id' => (int) $existing_id]);
-            } else {
-                $data['ct_code'] = $code;
-                $data['issuer_blog_id'] = $blog;
-                $data['created_at'] = $now;
-                $data['is_deleted'] = 0;
-                $wpdb->insert($table, $data);
-            }
-            $n++;
-        }
-
-        return ['ok' => true, 'synced' => $n, 'message' => 'Đã đồng bộ ' . $n . ' phiếu.'];
-    }
-
-    private static function date_only(string $s): ?string
-    {
-        $s = trim($s);
-        if ($s === '') {
-            return null;
-        }
-        return substr($s, 0, 10);
-    }
-
-    private static function date_time(string $s): ?string
-    {
-        $s = trim($s);
-        if ($s === '') {
-            return null;
-        }
-        return substr($s, 0, 19);
-    }
-
-    /** Danh sách phiếu LIÊN QUAN chi nhánh hiện tại (gửi hoặc nhận). */
+    /** Danh sách phiếu LIÊN QUAN chi nhánh hiện tại (gửi hoặc nhận); site chưa có mã chi nhánh → mọi phiếu. */
     public static function list_transfers(array $filters = [], int $limit = 200, int $offset = 0, &$total = null): array
     {
         global $wpdb;
@@ -295,13 +193,13 @@ class TGS_POS_Cash_Transfer_Service
             return [];
         }
 
-        $srid = self::current_srid();
+        $code = self::current_branch_code();
         $where = ['is_deleted = 0'];
         $args = [];
-        if ($srid) {
-            $where[] = '(srid_from = %s OR srid_to = %s)';
-            $args[] = $srid;
-            $args[] = $srid;
+        if ($code) {
+            $where[] = '(branch_from_code = %s OR branch_to_code = %s)';
+            $args[] = $code;
+            $args[] = $code;
         }
         $where_sql = implode(' AND ', $where);
         $sql = "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY transfer_date DESC, ct_id DESC";
@@ -322,6 +220,23 @@ class TGS_POS_Cash_Transfer_Service
                 && (string) ($r['transfer_date'] ?? '') === $today;
             return $r;
         }, $rows);
+
+        // Phiếu đang chờ: kế toán đã xác nhận nhận tiền bên phần mềm kế toán chưa (đã xác nhận → khoá sửa).
+        $confirmed = self::accounting_confirmations(array_filter($rows, static function ($r) {
+            return (int) ($r['status'] ?? 0) === self::ST_PENDING;
+        }));
+        foreach ($rows as &$r) {
+            $c = $confirmed[(int) $r['ct_id']] ?? null;
+            if ($c) {
+                $r['status_label'] = 'Kế toán đã xác nhận';
+                $r['status_class'] = self::status_class(self::ST_APPROVED);
+                $r['can_edit'] = false;
+                $r['approved_by'] = (string) ($c['confirmedBy'] ?? '');
+                $at = strtotime((string) ($c['confirmedAt'] ?? ''));
+                $r['approved_date'] = $at ? wp_date('Y-m-d H:i', $at) : '';
+            }
+        }
+        unset($r);
 
         // Lọc phía PHP (như trang cũ) cho các ô "Lọc..." trên lưới
         $filters = array_filter($filters, static function ($v) {
@@ -354,7 +269,36 @@ class TGS_POS_Cash_Transfer_Service
         return array_slice($rows, max(0, $offset), max(1, $limit));
     }
 
-    /** Chỉ phiếu hôm nay và chờ duyệt mới được sửa. */
+    /**
+     * Xác nhận nhận tiền của KẾ TOÁN (phần mềm kế toán, ACC14) cho các phiếu chuyển tiền: nhân viên cửa hàng không xác
+     * nhận, kế toán đối chiếu quỹ / sao kê rồi xác nhận bên kế toán. Đọc qua cầu nối tgs_accounting_bridge (khoá chứng từ
+     * btsoft:{blog lập}:cash_transfer:{ct_id}); chưa nối / kế toán không trả lời → coi như chưa xác nhận. Chỉ lấy xác
+     * nhận còn khớp nội dung (valid).
+     * @return array [ct_id => ['confirmedBy', 'confirmedAt', …]]
+     */
+    public static function accounting_confirmations(array $rows): array
+    {
+        if (!$rows || !self::accounting_ready()) {
+            return [];
+        }
+        $keys = [];
+        foreach ($rows as $r) {
+            $keys['btsoft:' . (int) ($r['issuer_blog_id'] ?? 0) . ':cash_transfer:' . (int) $r['ct_id']] = (int) $r['ct_id'];
+        }
+        $res = (new TGS_Acc_Api_Client())->receipt_confirmations(array_keys($keys));
+        if (is_wp_error($res)) {
+            return [];
+        }
+        $out = [];
+        foreach ($res as $key => $c) {
+            if (isset($keys[$key]) && !empty($c['valid'])) {
+                $out[$keys[$key]] = $c;
+            }
+        }
+        return $out;
+    }
+
+    /** Chỉ phiếu lập hôm nay, đang chờ và kế toán chưa xác nhận nhận tiền mới được sửa. */
     public static function get_editable_transfer(int $ct_id): ?array
     {
         global $wpdb;
@@ -369,53 +313,39 @@ class TGS_POS_Cash_Transfer_Service
 
         $is_editable = (int) ($row['status'] ?? 0) === self::ST_PENDING
             && (int) ($row['approved'] ?? 0) === 0
-            && (string) ($row['transfer_date'] ?? '') === current_time('Y-m-d');
+            && (string) ($row['transfer_date'] ?? '') === current_time('Y-m-d')
+            && !self::accounting_confirmations([$row]); // kế toán đã xác nhận nhận tiền thì khoá sửa
 
         return $is_editable ? $row : null;
     }
 
-    /** Bootstrap cho form tạo phiếu: mặc định + danh mục. */
+    /** Bootstrap cho form tạo phiếu: mặc định + danh mục (từ phần mềm kế toán). */
     public static function bootstrap(): array
     {
         $branches = self::branches();
         $banks = self::banks();
 
-        // Chi nhánh gửi mặc định = chi nhánh của site (nếu nối), else fill tạm 26000
-        $my_srid = self::current_srid();
-        $from_srid = '';
-        $from_code = '';
-        $from_name = '';
-        if ($my_srid) {
-            foreach ($branches as $b) {
-                if (strcasecmp($b['srid'], $my_srid) === 0) {
-                    $from_srid = $b['srid'];
-                    $from_code = $b['code'];
-                    $from_name = $b['name'];
-                    break;
-                }
-            }
-        }
-        if ($from_srid === '') {
-            foreach ($branches as $b) {
-                if (strcasecmp($b['code'], self::DEFAULT_BRANCH_CODE) === 0) {
-                    $from_srid = $b['srid'];
-                    $from_code = $b['code'];
-                    $from_name = $b['name'];
-                    break;
+        // Chi nhánh gửi mặc định = chi nhánh của site (tgs_site_code), không có thì 26000.
+        $from = null;
+        foreach ([self::current_branch_code(), self::DEFAULT_BRANCH_CODE] as $want) {
+            foreach ($want ? $branches : [] as $b) {
+                if (strcasecmp($b['code'], $want) === 0) {
+                    $from = $b;
+                    break 2;
                 }
             }
         }
 
         $default_date = current_time('Y-m-d');
-        $default_description = $from_code !== ''
-            ? $from_code . ' ' . $from_name . ' nộp tiền doanh số ngày '
+        $default_description = $from
+            ? $from['code'] . ' ' . $from['name'] . ' nộp tiền doanh số ngày '
                 . wp_date('d/m/Y', strtotime($default_date . ' 12:00:00'))
             : '';
 
         // Phiếu mới không tự chọn ngân hàng gửi/nhận; nhân viên chọn đúng
         // tài khoản thực tế hoặc để trống ngân hàng gửi khi rút tiền mặt.
 
-        // Danh mục lý do (fallback tối thiểu nếu connector tắt để select vẫn có mặc định)
+        // Danh mục lý do (fallback tối thiểu nếu chưa nối kế toán để select vẫn có mặc định)
         $reasons_chi = self::reasons('C');
         if (!$reasons_chi) {
             $reasons_chi = [['code' => 'CPCT', 'name' => 'Phiếu Chi chuyển tiền']];
@@ -430,9 +360,10 @@ class TGS_POS_Cash_Transfer_Service
             'banks' => $banks,
             'reasons_chi' => $reasons_chi,
             'reasons_thu' => $reasons_thu,
+            'accounting_ready' => self::accounting_ready(),
             'defaults' => [
-                'from_srid' => $from_srid,
-                'from_code' => $from_code,
+                'from_srid' => $from['code'] ?? '',
+                'from_code' => $from['code'] ?? '',
                 'from_bank_id' => '',
                 'from_bank_code' => '',
                 'recv_bank_id' => '',
@@ -449,98 +380,110 @@ class TGS_POS_Cash_Transfer_Service
     }
 
     /**
-     * Lưu phiếu chuyển quỹ (Đợt 1: chỉ local, trạng thái Chờ duyệt). Đợt 2 sẽ đẩy HTsoft.
-     * $payload: from_srid, from_code, to_srid, to_code, from_bank_id, to_bank_id,
-     *           reason_code, recv_reason_code, amount, transfer_date, shift, description.
+     * Kiểm + chuẩn hoá dữ liệu form theo danh mục kế toán. $payload: from_srid / from_code, to_srid / to_code (mã chi
+     * nhánh), from_bank_id / to_bank_id (mã ngân hàng), reason_code, recv_reason_code, amount, shift, description.
+     * @return array|string mảng cột để ghi, hoặc thông báo lỗi
      */
-    public static function save_transfer(array $payload): array
+    private static function normalize(array $payload)
     {
-        global $wpdb;
-        $table = self::table();
-
         $amount = (float) ($payload['amount'] ?? 0);
         if ($amount <= 0) {
-            return ['ok' => false, 'message' => 'Số tiền phải lớn hơn 0.'];
+            return 'Số tiền phải lớn hơn 0.';
         }
-        $from_srid = trim((string) ($payload['from_srid'] ?? ''));
-        $to_srid = trim((string) ($payload['to_srid'] ?? ''));
-        if ($from_srid === '' || $to_srid === '') {
-            return ['ok' => false, 'message' => 'Chưa chọn chi nhánh gửi/nhận.'];
+        $from_code = trim((string) (($payload['from_srid'] ?? '') ?: ($payload['from_code'] ?? '')));
+        $to_code = trim((string) (($payload['to_srid'] ?? '') ?: ($payload['to_code'] ?? '')));
+        if ($from_code === '' || $to_code === '') {
+            return 'Chưa chọn chi nhánh gửi/nhận.';
         }
-        if (strcasecmp($from_srid, $to_srid) === 0) {
-            return ['ok' => false, 'message' => 'Chi nhánh gửi và nhận đang trùng nhau.'];
+        if (strcasecmp($from_code, $to_code) === 0) {
+            return 'Chi nhánh gửi và nhận đang trùng nhau.';
+        }
+
+        $branches = [];
+        foreach (self::branches() as $b) {
+            $branches[strtoupper($b['code'])] = $b;
+        }
+        $from_b = $branches[strtoupper($from_code)] ?? null;
+        $to_b = $branches[strtoupper($to_code)] ?? null;
+        if (!$from_b || !$to_b) {
+            return self::accounting_ready()
+                ? 'Chi nhánh ' . (!$from_b ? $from_code : $to_code) . ' không có trong danh mục chi nhánh của phần mềm kế toán.'
+                : 'Chưa nối phần mềm kế toán (Cổng kế toán → Cài đặt) nên chưa có danh mục chi nhánh.';
         }
 
         $banks = [];
         foreach (self::banks() as $bk) {
-            $banks[$bk['id']] = $bk;
+            $banks[strtoupper($bk['code'])] = $bk;
         }
-        $from_bank = $banks[(string) ($payload['from_bank_id'] ?? '')] ?? null;
-        $to_bank = $banks[(string) ($payload['to_bank_id'] ?? '')] ?? null;
+        $from_bank_code = trim((string) ($payload['from_bank_id'] ?? ''));
+        $to_bank_code = trim((string) ($payload['to_bank_id'] ?? ''));
+        $from_bank = $from_bank_code !== '' ? ($banks[strtoupper($from_bank_code)] ?? null) : null;
+        $to_bank = $to_bank_code !== '' ? ($banks[strtoupper($to_bank_code)] ?? null) : null;
+        if (($from_bank_code !== '' && !$from_bank) || ($to_bank_code !== '' && !$to_bank)) {
+            return 'Ngân hàng ' . ($from_bank_code !== '' && !$from_bank ? $from_bank_code : $to_bank_code) . ' không có trong danh mục tài khoản ngân hàng của phần mềm kế toán.';
+        }
 
-        $branches = [];
-        foreach (self::branches() as $b) {
-            $branches[strtoupper($b['srid'])] = $b;
+        return [
+            'srid_from' => $from_b['code'],
+            'srid_to' => $to_b['code'],
+            'branch_from_code' => $from_b['code'],
+            'branch_from_name' => $from_b['name'],
+            'branch_to_code' => $to_b['code'],
+            'branch_to_name' => $to_b['name'],
+            'nhid_from' => $from_bank['code'] ?? '',
+            'nh_code_from' => $from_bank['code'] ?? '',
+            'nh_name_from' => $from_bank['name'] ?? '',
+            'nhid_to' => $to_bank['code'] ?? '',
+            'nh_code_to' => $to_bank['code'] ?? '',
+            'nh_name_to' => $to_bank['name'] ?? '',
+            // Có ngân hàng rút / nộp thì không phải tiền mặt.
+            'paid_by_cash' => $from_bank ? 0 : 1,
+            'received_by_cash' => $to_bank ? 0 : 1,
+            'reason_code' => sanitize_text_field((string) (($payload['reason_code'] ?? '') ?: self::DEFAULT_REASON)),
+            'recv_reason_code' => sanitize_text_field((string) (($payload['recv_reason_code'] ?? '') ?: self::DEFAULT_RECV_REASON)),
+            'amount' => $amount,
+            // Phiếu chuyển tiền luôn lập theo ngày hiện tại; không nhận ngày do trình duyệt gửi lên.
+            'transfer_date' => current_time('Y-m-d'),
+            'shift_code' => sanitize_text_field((string) (($payload['shift'] ?? '') ?: self::shift_now())),
+            'description' => sanitize_text_field((string) ($payload['description'] ?? '')),
+        ];
+    }
+
+    /** Lưu phiếu chuyển tiền (Chờ kế toán xác nhận). Cầu nối kế toán gửi sang phần mềm kế toán. */
+    public static function save_transfer(array $payload): array
+    {
+        global $wpdb;
+        $data = self::normalize($payload);
+        if (is_string($data)) {
+            return ['ok' => false, 'message' => $data];
         }
-        $from_b = $branches[strtoupper($from_srid)] ?? null;
-        $to_b = $branches[strtoupper($to_srid)] ?? null;
 
         $now = current_time('mysql');
         $uid = (int) get_current_user_id() ?: null;
         $user = wp_get_current_user();
         $code = self::next_code();
 
-        $row = [
+        $row = array_merge($data, [
             'ct_code' => $code,
             'issuer_blog_id' => (int) get_current_blog_id(),
-            'srid_from' => $from_srid,
-            'srid_to' => $to_srid,
-            'branch_from_code' => $from_b['code'] ?? (string) ($payload['from_code'] ?? ''),
-            'branch_from_name' => $from_b['name'] ?? '',
-            'branch_to_code' => $to_b['code'] ?? (string) ($payload['to_code'] ?? ''),
-            'branch_to_name' => $to_b['name'] ?? '',
-            'nhid_from' => $from_bank['id'] ?? '',
-            'nh_code_from' => $from_bank['code'] ?? '',
-            'nh_name_from' => $from_bank['name'] ?? '',
-            'nhid_to' => $to_bank['id'] ?? '',
-            'nh_code_to' => $to_bank['code'] ?? '',
-            'nh_name_to' => $to_bank['name'] ?? '',
-            'paid_by_cash' => 1,
-            'received_by_cash' => 0,
-            'reason_code' => sanitize_text_field((string) ($payload['reason_code'] ?? self::DEFAULT_REASON)),
-            'recv_reason_code' => sanitize_text_field((string) ($payload['recv_reason_code'] ?? self::DEFAULT_RECV_REASON)),
-            'amount' => $amount,
             'currency' => 'VND',
             'exchange_rate' => 1,
-            // Phiếu chuyển tiền luôn lập theo ngày hiện tại; không nhận ngày do trình duyệt gửi lên.
-            'transfer_date' => current_time('Y-m-d'),
-            'shift_code' => sanitize_text_field((string) ($payload['shift'] ?? self::shift_now())),
             'nv_name' => $user ? ($user->display_name ?: $user->user_login) : '',
-            'description' => sanitize_text_field((string) ($payload['description'] ?? '')),
             'status' => self::ST_PENDING,
             'approved' => 0,
-            'push_status' => 'pending',
+            'push_status' => '',
             'created_by' => $uid,
             'created_at' => $now,
             'updated_at' => $now,
             'is_deleted' => 0,
-        ];
+        ]);
 
-        if ($wpdb->insert($table, $row) === false) {
+        if ($wpdb->insert(self::table(), $row) === false) {
             return ['ok' => false, 'message' => 'Lưu phiếu thất bại: ' . $wpdb->last_error];
         }
         $ct_id = (int) $wpdb->insert_id;
 
-        $msg = 'Đã lưu phiếu ' . $code . ' (Chờ duyệt).';
-
-        // Công tắc BẬT → đẩy HTsoft ngay (Chờ duyệt). Mã BT giữ nguyên = CTSRCode bên HTsoft.
-        if (class_exists('TGS_POS_HTsoft_Invoice_Push')
-            && TGS_POS_HTsoft_Invoice_Push::cashtransfer_push_enabled()) {
-            $pr = self::push_to_htsoft($ct_id);
-            $msg = $pr['message'];
-        }
-
-        return ['ok' => true, 'ct_id' => $ct_id, 'code' => $code, 'message' => $msg];
+        return ['ok' => true, 'ct_id' => $ct_id, 'code' => $code, 'message' => 'Đã lưu phiếu ' . $code . ' (Chờ kế toán xác nhận).'];
     }
 
     /** Cập nhật phiếu còn được phép sửa; điều kiện luôn được kiểm lại ở server. */
@@ -549,154 +492,17 @@ class TGS_POS_Cash_Transfer_Service
         global $wpdb;
         $current = self::get_editable_transfer($ct_id);
         if (!$current) {
-            return ['ok' => false, 'message' => 'Chỉ sửa được phiếu lập hôm nay, đang chờ duyệt và chưa đẩy HTSoft.'];
+            return ['ok' => false, 'message' => 'Chỉ sửa được phiếu lập hôm nay, đang chờ và kế toán chưa xác nhận nhận tiền.'];
         }
-
-        $amount = (float) ($payload['amount'] ?? 0);
-        $from_srid = trim((string) ($payload['from_srid'] ?? ''));
-        $to_srid = trim((string) ($payload['to_srid'] ?? ''));
-        if ($amount <= 0) {
-            return ['ok' => false, 'message' => 'Số tiền phải lớn hơn 0.'];
+        $data = self::normalize($payload);
+        if (is_string($data)) {
+            return ['ok' => false, 'message' => $data];
         }
-        if ($from_srid === '' || $to_srid === '' || strcasecmp($from_srid, $to_srid) === 0) {
-            return ['ok' => false, 'message' => 'Chi nhánh gửi/nhận không hợp lệ.'];
-        }
-
-        $banks = [];
-        foreach (self::banks() as $bk) {
-            $banks[$bk['id']] = $bk;
-        }
-        $from_bank = $banks[(string) ($payload['from_bank_id'] ?? '')] ?? null;
-        $to_bank = $banks[(string) ($payload['to_bank_id'] ?? '')] ?? null;
-
-        $branches = [];
-        foreach (self::branches() as $branch) {
-            $branches[strtoupper($branch['srid'])] = $branch;
-        }
-        $from_branch = $branches[strtoupper($from_srid)] ?? null;
-        $to_branch = $branches[strtoupper($to_srid)] ?? null;
-
-        $data = [
-            'srid_from' => $from_srid,
-            'srid_to' => $to_srid,
-            'branch_from_code' => $from_branch['code'] ?? (string) ($payload['from_code'] ?? ''),
-            'branch_from_name' => $from_branch['name'] ?? '',
-            'branch_to_code' => $to_branch['code'] ?? (string) ($payload['to_code'] ?? ''),
-            'branch_to_name' => $to_branch['name'] ?? '',
-            'nhid_from' => $from_bank['id'] ?? '',
-            'nh_code_from' => $from_bank['code'] ?? '',
-            'nh_name_from' => $from_bank['name'] ?? '',
-            'nhid_to' => $to_bank['id'] ?? '',
-            'nh_code_to' => $to_bank['code'] ?? '',
-            'nh_name_to' => $to_bank['name'] ?? '',
-            'reason_code' => sanitize_text_field((string) ($payload['reason_code'] ?? self::DEFAULT_REASON)),
-            'recv_reason_code' => sanitize_text_field((string) ($payload['recv_reason_code'] ?? self::DEFAULT_RECV_REASON)),
-            'amount' => $amount,
-            'transfer_date' => current_time('Y-m-d'),
-            'shift_code' => sanitize_text_field((string) ($payload['shift'] ?? self::shift_now())),
-            'description' => sanitize_text_field((string) ($payload['description'] ?? '')),
-            'updated_at' => current_time('mysql'),
-        ];
-
-        /*
-         * Phiếu đã có trên HTSoft phải cập nhật NGAY phiếu đó theo CTSRID,
-         * rồi mới ghi local. Nếu HTSoft báo đã duyệt/lỗi thì local giữ nguyên.
-         */
-        if ((string) ($current['push_status'] ?? '') === 'ok') {
-            $ctsrid = trim((string) ($current['htsoft_ctsrid'] ?? ''));
-            if ($ctsrid === '' || !class_exists('TGS_HTsoft_Client')
-                || !class_exists('TGS_HTsoft_Config') || !class_exists('TGS_HTsoft_Invoice')) {
-                return ['ok' => false, 'message' => 'Không thể đồng bộ sửa phiếu sang HTSoft.'];
-            }
-            try {
-                $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
-                $remote = $svc->updateCashTransfer([
-                    'ctsrid' => $ctsrid,
-                    'srid_from' => $from_srid,
-                    'srid_to' => $to_srid,
-                    'amount' => $amount,
-                    'reason_code' => $data['reason_code'],
-                    'recv_reason_code' => $data['recv_reason_code'],
-                    'shift' => $data['shift_code'],
-                    'transfer_date' => $data['transfer_date'],
-                    'nhid_from' => $data['nhid_from'],
-                    'nhid_to' => $data['nhid_to'],
-                    'description' => $data['description'],
-                    'nv_name' => $current['nv_name'] ?? '',
-                ]);
-            } catch (\Throwable $e) {
-                $remote = ['ok' => false, 'error' => $e->getMessage()];
-            }
-            if (empty($remote['ok'])) {
-                return ['ok' => false, 'message' => 'Không cập nhật được phiếu HTSoft: ' . ($remote['error'] ?? '')];
-            }
-            $data['htsoft_synced_at'] = current_time('mysql');
-        }
+        $data['updated_at'] = current_time('mysql');
 
         if ($wpdb->update(self::table(), $data, ['ct_id' => $ct_id]) === false) {
             return ['ok' => false, 'message' => 'Cập nhật phiếu thất bại: ' . $wpdb->last_error];
         }
         return ['ok' => true, 'ct_id' => $ct_id, 'message' => 'Đã cập nhật phiếu ' . $current['ct_code'] . '.'];
-    }
-
-    /**
-     * ĐẨY 1 phiếu (ct_id) sang HTsoft (sp_InsertChuyenTienShowRoom, Chờ duyệt). Mã BT giữ nguyên.
-     * OK → push_status='ok' + htsoft_ctsrid/htsoft_code/synced_at; lỗi → 'error' + push_error (giữ BT).
-     */
-    public static function push_to_htsoft(int $ct_id): array
-    {
-        global $wpdb;
-        $table = self::table();
-        $r = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE ct_id=%d", $ct_id), ARRAY_A);
-        if (!$r) {
-            return ['ok' => false, 'message' => 'Không tìm thấy phiếu.'];
-        }
-        if (!class_exists('TGS_HTsoft_Client') || !class_exists('TGS_HTsoft_Config') || !class_exists('TGS_HTsoft_Invoice')) {
-            return ['ok' => false, 'message' => 'Chưa bật connector HTsoft.'];
-        }
-
-        try {
-            $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
-            $res = $svc->createCashTransfer([
-                'srid_from'        => $r['srid_from'],
-                'srid_to'          => $r['srid_to'],
-                'amount'           => (float) $r['amount'],
-                'code'             => $r['ct_code'],
-                'reason_code'      => $r['reason_code'],
-                'recv_reason_code' => $r['recv_reason_code'],
-                'shift'            => $r['shift_code'],
-                'transfer_date'    => $r['transfer_date'],
-                'nhid_from'        => $r['nhid_from'],
-                'nhid_to'          => $r['nhid_to'],
-                'description'      => $r['description'],
-                'nv_name'          => $r['nv_name'],
-            ], false);
-        } catch (\Throwable $e) {
-            $res = ['ok' => false, 'error' => $e->getMessage()];
-        }
-
-        $now = current_time('mysql');
-        if (empty($res['ok'])) {
-            $wpdb->update($table, [
-                'push_status' => 'error',
-                'push_error'  => mb_substr((string) ($res['error'] ?? 'Đẩy thất bại'), 0, 500),
-                'updated_at'  => $now,
-            ], ['ct_id' => $ct_id]);
-            return ['ok' => false, 'message' => 'Lưu OK nhưng ĐẨY HTsoft lỗi: ' . ($res['error'] ?? '') . ' (giữ mã ' . $r['ct_code'] . ', bấm "Đẩy lại" sau).'];
-        }
-
-        // HTsoft cấp mã native (vd CNTES6091901) -> ĐÈ mã local = mã HTsoft (gốc thống nhất bên nó).
-        $htCode = (string) ($res['code'] ?? $r['ct_code']);
-        $wpdb->update($table, [
-            'ct_code'          => $htCode,
-            'htsoft_ctsrid'    => (string) ($res['ctsrid'] ?? ''),
-            'htsoft_code'      => $htCode,
-            'htsoft_synced_at' => $now,
-            'push_status'      => 'ok',
-            'push_error'       => null,
-            'updated_at'       => $now,
-        ], ['ct_id' => $ct_id]);
-
-        return ['ok' => true, 'message' => 'Đã lưu + đẩy HTsoft phiếu ' . $htCode . ' (Chờ duyệt).'];
     }
 }
