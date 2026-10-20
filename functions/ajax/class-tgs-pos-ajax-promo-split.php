@@ -75,29 +75,11 @@ class TGS_POS_Ajax_Promo_Split
             ]);
         }
 
-        // Đồng bộ HTsoft (HTsoft là gốc): bớt dòng ở phiếu chính + tạo/sửa bill Z.
-        // Chạy sau khi chuyển local đã xong. Lỗi -> chỉ cảnh báo, KHÔNG chặn (local đã chuyển).
-        $htsoft_warning = '';
-        if ($direction === 'to_promo'
-            && class_exists('TGS_POS_HTsoft_Invoice_Push')
-            && TGS_POS_HTsoft_Invoice_Push::ready()) {
-            $hs = TGS_POS_HTsoft_Invoice_Push::sync_bill_z_after_move(
-                intval($result['main_sale_ledger_id'] ?? 0),
-                intval($result['promo_sale_ledger_id'] ?? 0)
-            );
-            if (is_array($hs) && empty($hs['ok'])) {
-                $htsoft_warning = (string) ($hs['error'] ?? 'Đồng bộ bill Z vào HTsoft chưa xong.');
-            }
-        }
-
         $resp = array_merge($result, [
             'message' => $direction === 'to_promo'
                 ? 'Đã chuyển dòng hàng sang bill Z để xử lý nội bộ.'
                 : 'Đã đưa dòng hàng lên lại bill chính.',
         ]);
-        if ($htsoft_warning !== '') {
-            $resp['htsoft_warning'] = $htsoft_warning;
-        }
         wp_send_json_success($resp);
     }
 }

@@ -1256,10 +1256,6 @@ class TGS_POS_Internal_Transfer_Service
             'can_restore'     => $state['key'] === 'rejected',
             // Quay lại CHỜ DUYỆT (cổng mật khẩu) — chỉ phiếu NHẬN đã duyệt, để chữa lệch với HTsoft.
             'can_unapprove'   => $ctx['direction'] === 'in' && in_array($state['key'], ['approved', 'approved_nochild', 'half'], true),
-            // Đẩy lại DUYỆT lên HTsoft — phiếu nhận đồng bộ từ HTsoft (có PCKID) mà BTsoft đã duyệt.
-            'can_repush_htsoft' => $ctx['direction'] === 'in'
-                && in_array($state['key'], ['approved', 'approved_nochild'], true)
-                && trim((string) ($parent['local_ledger_source_id'] ?? '')) !== '',
             'can_edit_note'   => $state['key'] !== 'rejected',
             'action_label'    => self::action_label($ctx['direction'], $state['key']),
         ];
@@ -1306,26 +1302,6 @@ class TGS_POS_Internal_Transfer_Service
                 'tgs_pos_it_conflict',
                 'Phiếu kho đi kèm (' . ($child['local_ledger_code'] ?? '') . ') đã bị hủy. Báo quản lý kiểm tra trước khi duyệt.'
             );
-        }
-
-        /*
-         * HTsoft là chuẩn: phiếu nhận đồng bộ từ HTsoft (PCKID ở local_ledger_source_id) + shop BẬT đẩy
-         * → DUYỆT BÊN HTSOFT TRƯỚC. HTsoft từ chối (vd ngày chứng từ tương lai, lệch SL...) thì BTsoft
-         * cũng KHÔNG duyệt — tránh lệch tồn. Tắt đẩy (null) → chỉ duyệt cục bộ như cũ.
-         */
-        $htsoft_push = null;
-        if ($direction === 'in') {
-            $pckid = trim((string) ($parent['local_ledger_source_id'] ?? ''));
-            if ($pckid !== '' && class_exists('TGS_POS_HTsoft_Invoice_Push')
-                && method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_transfer_approve')) {
-                $htsoft_push = TGS_POS_HTsoft_Invoice_Push::htsoft_transfer_approve($pckid);
-                if (is_array($htsoft_push) && empty($htsoft_push['ok'])) {
-                    $err = (string) ($htsoft_push['error'] ?? 'lỗi không xác định');
-                    self::jsonl_log($ctx, 'shop_approve_blocked', ['htsoft_error' => $err]);
-                    return new WP_Error('tgs_pos_it_htsoft_reject', 'HTsoft không cho duyệt phiếu này: ' . $err
-                        . ' BTsoft chưa duyệt (giữ khớp tồn với HTsoft).');
-                }
-            }
         }
 
         $items   = self::load_items_for_write($ctx);
@@ -1442,11 +1418,6 @@ class TGS_POS_Internal_Transfer_Service
 
         if ($direction === 'in') {
             self::sync_transfer_status_to_partner($ctx, $transfer_status, $user_id, $now);
-
-            // Duyệt HTsoft đã chạy TRƯỚC (đầu hàm); tới đây nghĩa là HTsoft OK hoặc shop tắt đẩy.
-            if (is_array($htsoft_push)) {
-                $message .= !empty($htsoft_push['already']) ? ' (HTsoft đã duyệt sẵn.)' : ' Đã đồng bộ duyệt lên HTsoft.';
-            }
         } else {
             $created = self::ensure_destination_receipt($ctx);
             if (is_wp_error($created)) {
@@ -1755,43 +1726,6 @@ class TGS_POS_Internal_Transfer_Service
 
         return [
             'message'  => 'Đã đưa phiếu về CHỜ DUYỆT — hàng tạm ra khỏi tồn kho shop.',
-            'warnings' => [],
-        ];
-    }
-
-    /**
-     * Đẩy lại DUYỆT lên HTsoft cho phiếu NHẬN mà BTsoft đã duyệt nhưng HTsoft chưa (lỗi lúc duyệt).
-     * Không đổi gì bên BTsoft; HTsoft đã duyệt sẵn → báo "đã duyệt sẵn".
-     */
-    public static function repush_htsoft_approve($ledger_id)
-    {
-        $ctx = self::load_context($ledger_id);
-        if (is_wp_error($ctx)) {
-            return $ctx;
-        }
-        $parent = $ctx['parent'];
-        if ($ctx['direction'] !== 'in' || (int) ($parent['local_ledger_approver_status'] ?? 0) !== self::APPROVER_APPROVED) {
-            return new WP_Error('tgs_pos_it_repush_state', 'Chỉ đẩy lại được phiếu NHẬN đã duyệt ở BTsoft.');
-        }
-        $pckid = trim((string) ($parent['local_ledger_source_id'] ?? ''));
-        if ($pckid === '' || !class_exists('TGS_POS_HTsoft_Invoice_Push')
-            || !method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_transfer_approve')) {
-            return new WP_Error('tgs_pos_it_repush_nopck', 'Phiếu này không đồng bộ từ HTsoft nên không có gì để đẩy.');
-        }
-
-        $push = TGS_POS_HTsoft_Invoice_Push::htsoft_transfer_approve($pckid);
-        if ($push === null) {
-            return new WP_Error('tgs_pos_it_repush_off', 'Shop đang TẮT đẩy HTsoft — bật đẩy rồi thử lại.');
-        }
-        if (empty($push['ok'])) {
-            $err = (string) ($push['error'] ?? 'lỗi không xác định');
-            self::jsonl_log($ctx, 'shop_repush_failed', ['htsoft_error' => $err]);
-            return new WP_Error('tgs_pos_it_repush_fail', 'HTsoft vẫn chưa cho duyệt: ' . $err);
-        }
-
-        self::jsonl_log($ctx, 'shop_repushed', !empty($push['already']) ? ['note' => 'HTsoft đã duyệt sẵn'] : []);
-        return [
-            'message'  => !empty($push['already']) ? 'HTsoft đã duyệt sẵn — 2 bên đã khớp.' : 'Đã đẩy duyệt lên HTsoft thành công.',
             'warnings' => [],
         ];
     }

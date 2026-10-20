@@ -102,7 +102,6 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
             </button>
         </div>
         <div class="pos-report-sidebar-actions">
-            <button type="button" id="pit-sync" class="pos-btn pos-btn-primary">Đồng bộ HTsoft</button>
             <button type="button" id="pit-refresh" class="pos-btn pos-btn-secondary">Làm mới</button>
             <button type="button" id="pit-log-open" class="pos-btn pos-btn-secondary" title="Xem nhật ký đồng bộ &amp; thay đổi (10 ngày gần nhất)">📓 Nhật ký thay đổi</button>
         </div>
@@ -209,23 +208,6 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
 </div>
 
 <!--
-  Modal TOÀN TRANG báo phiếu chuyển kho vừa đồng bộ từ HTsoft. Chỉ để BÁO — dữ liệu
-  (phiếu + tồn) đã tự cập nhật nền. Nhân viên đọc rồi bấm "Đã hiểu".
--->
-<div class="pit-modal pit-sync-modal" id="pit-sync-modal" role="alertdialog" aria-modal="true" aria-labelledby="pit-sync-modal-title">
-    <div class="pit-modal-backdrop" data-pit-sync-close="1"></div>
-    <div class="pit-modal-panel pit-sync-panel">
-        <div class="pit-sync-icon" aria-hidden="true">🔄</div>
-        <h2 class="pit-modal-title" id="pit-sync-modal-title">Có phiếu chuyển kho mới</h2>
-        <p class="pit-sync-message" id="pit-sync-modal-message"></p>
-        <p class="pit-sync-note">Danh sách đã tự động cập nhật. Xem tab <b>“Chờ duyệt”</b> nếu có hàng cần nhận và bấm <b>Duyệt</b>.</p>
-        <div class="pit-modal-foot pit-sync-foot">
-            <button type="button" class="pos-btn pos-btn-primary" id="pit-sync-ok" data-pit-sync-close="1" data-pos-ui-keep="1">Đã hiểu</button>
-        </div>
-    </div>
-</div>
-
-<!--
   NHẬT KÝ THAY ĐỔI (JSONL, 10 ngày). Hiển thị thân thiện: ai (HTsoft/Shop) đã kéo/sửa/
   duyệt/gỡ phiếu nào, lúc nào. Giúp nhiều người tra cứu nguyên nhân lệch tồn.
 -->
@@ -255,12 +237,6 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
 </div>
 
 <style>
-    .pit-sync-panel { max-width: 460px; text-align: center; padding: 28px 26px 22px; }
-    .pit-sync-icon { font-size: 46px; line-height: 1; margin-bottom: 8px; }
-    .pit-sync-message { font-size: 16px; font-weight: 600; margin: 6px 0 10px; }
-    .pit-sync-note { font-size: 13px; color: #555; margin: 0 0 18px; }
-    .pit-sync-foot { justify-content: center; }
-    .pit-sync-foot .pos-btn { min-width: 140px; }
 
     /* --- Nhật ký thay đổi --- */
     .pit-log-panel { max-width: 1080px; width: 96vw; display: flex; flex-direction: column; max-height: 90vh; }

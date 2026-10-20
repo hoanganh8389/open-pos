@@ -163,14 +163,11 @@ if (!class_exists('TGS_POS_Global_Products')) {
         }
 
         /**
-         * TỒN theo SKU — CHOKEPOINT chung (màn tìm hàng, refresh barcode, giỏ, con…).
-         * Tính tồn LOCAL rồi PHỦ tồn HTsoft theo cấu hình module 'inventory_by_item'
-         * (shop bật đẩy -> HTsoft gốc, lỗi/tắt -> local). Xem overlay_htsoft_stock().
+         * TỒN theo SKU — CHOKEPOINT chung (màn tìm hàng, refresh barcode, giỏ, con…). Tồn local.
          */
         public static function get_stock_for_skus(array $skus, $blog_id = null, array $args = [])
         {
-            $stock_map = self::get_stock_for_skus_local($skus, $blog_id, $args);
-            return self::overlay_htsoft_stock($stock_map, array_keys($stock_map));
+            return self::get_stock_for_skus_local($skus, $blog_id, $args);
         }
 
         private static function get_stock_for_skus_local(array $skus, $blog_id = null, array $args = [])
@@ -373,37 +370,6 @@ if (!class_exists('TGS_POS_Global_Products')) {
             }
 
             return $hydrate_under24 ? self::hydrate_under24($items) : $items;
-        }
-
-        /**
-         * Phủ TỒN từ HTsoft lên stock_map local theo cấu hình module 'inventory_by_item'
-         * (Nguồn dữ liệu module: local / htsoft / fallback). Chỉ shop BẬT ĐẨY + connector sẵn
-         * sàng mới lấy HTsoft (xem htsoft_stock). SKU = MHCODE (cùng mã connector dùng khi bán).
-         * BỌC try/catch: bất kỳ lỗi nào -> giữ nguyên tồn local, KHÔNG làm hỏng màn tìm hàng.
-         *
-         * @param array    $stock_map [sku => ['actual_stock','projected_stock','pending_stock_delta']]
-         * @param string[] $skus
-         */
-        private static function overlay_htsoft_stock(array $stock_map, array $skus)
-        {
-            $skus = array_values(array_filter(array_map('strval', $skus), 'strlen'));
-            if (!$skus || !class_exists('TGS_POS_HTsoft_Invoice_Push')) {
-                return $stock_map;
-            }
-            $ht = TGS_POS_HTsoft_Invoice_Push::stock_via_registry($skus); // [mhcode=>tồn] | null(local)
-            if (!is_array($ht)) {
-                return $stock_map;
-            }
-            // HTsoft SOLUONG = tồn on-hand GỐC của shop -> đặt actual = projected = tồn HTsoft.
-            foreach ($stock_map as $sku => $st) {
-                if (array_key_exists($sku, $ht)) {
-                    $ton = (float) $ht[$sku];
-                    $stock_map[$sku]['actual_stock'] = $ton;
-                    $stock_map[$sku]['projected_stock'] = $ton;
-                    $stock_map[$sku]['pending_stock_delta'] = 0;
-                }
-            }
-            return $stock_map;
         }
 
         public static function search_products($query, $limit = 20, array $args = [])

@@ -53,10 +53,6 @@ class TGS_POS_Ajax_Adjustment_Export
     }
 
     /**
-     * Lý do xuất — LẤY LIVE từ HTsoft (LYDO LDTID='X') để đẩy đúng mã. Key = CODE HTsoft (XDC/XSD1…),
-     * value = tên. HTsoft không sẵn sàng → fallback tối thiểu. Xem TGS_POS_HTsoft_Invoice_Push::export_reasons().
-     */
-    /**
      * DANH SÁCH MÃ LÝ DO shop ĐƯỢC PHÉP xuất điều chỉnh (nhóm "dùng nội bộ") — LỌC bớt khỏi 42 lý do
      * HTsoft để nhân viên không chọn nhầm lý do bán / chuyển kho / trả NCC (đẩy sai hạch toán).
      * Kế toán chỉnh qua filter 'tgs_pos_adjustment_reason_codes'. So khớp KHÔNG phân biệt hoa/thường.
@@ -87,8 +83,8 @@ class TGS_POS_Ajax_Adjustment_Export
     {
         $allowed = self::allowed_reason_codes();
         $opts = [];
-        if (class_exists('TGS_POS_HTsoft_Invoice_Push') && method_exists('TGS_POS_HTsoft_Invoice_Push', 'export_reasons')) {
-            foreach ((array) TGS_POS_HTsoft_Invoice_Push::export_reasons() as $r) {
+        if (class_exists('TGS_POS_HTsoft_Data')) {
+            foreach ((array) TGS_POS_HTsoft_Data::export_reasons() as $r) {
                 $code = trim((string) ($r['code'] ?? ''));
                 // CHỈ giữ lý do trong nhóm dùng nội bộ.
                 if ($code !== '' && isset($allowed[strtoupper($code)])) {
@@ -122,15 +118,7 @@ class TGS_POS_Ajax_Adjustment_Export
 
     private static function get_current_shop_code()
     {
-        // Ưu tiên MÃ CHI NHÁNH HTsoft (vd CNTES) để mã phiếu khớp HTsoft, không dính host (localhost).
-        if (class_exists('TGS_POS_HTsoft_Sale_Code')) {
-            $b = TGS_POS_HTsoft_Sale_Code::branch();
-            $pfx = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) ($b['prefix'] ?? '')));
-            if ($pfx !== '') {
-                return $pfx;
-            }
-        }
-        // Fallback: mã kho (tgs_site_code) rồi tới host / blog id.
+        // Mã kho (tgs_site_code) rồi tới host / blog id.
         $kho = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) get_option('tgs_site_code', '')));
         if ($kho !== '') {
             return $kho;
@@ -147,20 +135,9 @@ class TGS_POS_Ajax_Adjustment_Export
         return 'DC' . $shop_code . '-' . gmdate('ymd', current_time('timestamp')) . '-' . substr(strtoupper(wp_generate_password(5, false, false)), 0, 5);
     }
 
-    /**
-     * Mã phiếu hiển thị ở "màn thêm": ưu tiên mã HTsoft KẾ TIẾP (DCCNTES60902 — GỐC, giống hệt HTsoft
-     * cấp lúc đẩy). Tắt đẩy / không có connector → mã placeholder local (có gạch/ngày để phân biệt
-     * chưa đẩy). Đẩy xong reconcile sẽ thay mã local bằng mã HTsoft ở cả sổ kho lẫn phiếu.
-     */
+    /** Mã phiếu hiển thị ở "màn thêm" — mã local. */
     private static function preview_code()
     {
-        if (class_exists('TGS_POS_HTsoft_Invoice_Push')
-            && method_exists('TGS_POS_HTsoft_Invoice_Push', 'preview_adjustment_code')) {
-            $htsoft = trim((string) TGS_POS_HTsoft_Invoice_Push::preview_adjustment_code());
-            if ($htsoft !== '') {
-                return $htsoft;
-            }
-        }
         return self::generate_export_code();
     }
 
@@ -797,29 +774,11 @@ class TGS_POS_Ajax_Adjustment_Export
             wp_send_json_error(['message' => $e->getMessage()]);
         }
 
-        // ĐẨY HTsoft (best-effort, NON-ATOMIC): phiếu local ĐÃ trừ tồn + commit rồi. Vật tư → DIEUCHINH,
-        // hàng hóa → hóa đơn 0đ. Lỗi → giữ phiếu + ghi chú (không chặn phản hồi). Tắt đẩy → null (bỏ qua).
-        $push_msg = '';
-        if ($export_ledger_id > 0 && class_exists('TGS_POS_HTsoft_Invoice_Push')
-            && method_exists('TGS_POS_HTsoft_Invoice_Push', 'push_adjustment')) {
-            $push = TGS_POS_HTsoft_Invoice_Push::push_adjustment($export_ledger_id, (string) $reason_key);
-            if (is_array($push)) {
-                $codes = array_filter(array_values((array) ($push['codes'] ?? [])));
-                if (!empty($push['ok']) && $codes) {
-                    $push_msg = ' Đã đẩy HTsoft (mã: ' . implode(', ', $codes) . ').';
-                } elseif (!empty($codes)) {
-                    $push_msg = ' Đẩy HTsoft một phần (mã: ' . implode(', ', $codes) . '); phần còn lại đã ghi chú để đối chiếu.';
-                } else {
-                    $push_msg = ' Chưa đẩy được lên HTsoft — đã ghi chú để đối chiếu sau.';
-                }
-            }
-        }
-
         wp_send_json_success([
             'po_id' => $po_id,
             'po_code' => $po_code,
             'export_ledger_id' => $export_ledger_id,
-            'message' => 'Đã tạo phiếu xuất điều chỉnh và trừ tồn kho thành công.' . $push_msg,
+            'message' => 'Đã tạo phiếu xuất điều chỉnh và trừ tồn kho thành công.',
             'list_url' => home_url('pos-adjustment-export'),
         ]);
     }

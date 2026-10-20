@@ -277,10 +277,9 @@ class TGS_POS_Ajax_Receipt_Method
      *   • mọi phiếu thu cùng một hình thức → nhãn hình thức đó;
      *   • từ hai hình thức khác nhau       → "Hỗn hợp" (nhãn HTsoft: "Đa HTTT").
      *
-     * `payment_method_label_htsoft` (báo cáo ƯU TIÊN đọc) do push_receipt_replace() ghi khi
-     * đẩy HTsoft THÀNH CÔNG. $htsoft_synced = false (HTsoft tắt / lỗi / mất kết nối) thì
-     * nhãn đó còn là hình thức cũ và sẽ đè nhãn mới trên báo cáo → ghi lại bằng ĐÚNG tên HTTT
-     * mà mình truyền sang HTsoft (TGS_POS_HTsoft_Invoice_Push::httt_label_from_local_receipts).
+     * `payment_method_label_htsoft` (báo cáo ƯU TIÊN đọc; phiếu cũ thời còn đẩy HTsoft có sẵn) còn là hình thức cũ
+     * và sẽ đè nhãn mới trên báo cáo → ghi lại bằng tên HTTT quy đổi từ phiếu thu local
+     * (TGS_POS_HTsoft_Data::httt_label_from_local_receipts). Không còn đẩy HTsoft nên luôn tính lại ($htsoft_synced = false).
      * Đơn đổi trả có đối trừ ("Đối trừ công nợ" / "Đa HTTT" theo luật riêng) → giữ nguyên.
      *
      * $dry_run = true: chỉ tính và trả nhãn, không ghi (tools/fix-nhan-httt-don.php dùng để rà trước).
@@ -358,9 +357,8 @@ class TGS_POS_Ajax_Receipt_Method
         // không dùng nhãn local. Hàm trả '' cho đơn đổi trả có đối trừ → giữ nguyên nhãn đang có.
         $htsoft_label = trim((string) ($sale_meta['payment_method_label_htsoft'] ?? ''));
         if (!$htsoft_synced && $htsoft_label !== ''
-            && class_exists('TGS_POS_HTsoft_Invoice_Push')
-            && method_exists('TGS_POS_HTsoft_Invoice_Push', 'httt_label_from_local_receipts')) {
-            $pushed_name = TGS_POS_HTsoft_Invoice_Push::httt_label_from_local_receipts($order_id);
+            && class_exists('TGS_POS_HTsoft_Data')) {
+            $pushed_name = TGS_POS_HTsoft_Data::httt_label_from_local_receipts($order_id);
             if ($pushed_name !== '') {
                 $sale_meta['payment_method_label_htsoft'] = $pushed_name;
             }
@@ -551,29 +549,9 @@ class TGS_POS_Ajax_Receipt_Method
             ]);
         }
 
-        // Đẩy đổi hình thức vào HTsoft: THAY phiếu thu (xóa BANPTT cũ + tạo mới), giữ số tiền.
-        // Lỗi -> cảnh báo, KHÔNG chặn (đã lưu local). Phiếu/đơn chưa đẩy -> bỏ qua.
-        $htsoft_warning = '';
-        $order_id = intval($receipt['local_ledger_parent_id'] ?? 0);
-        if ($order_id > 0 && class_exists('TGS_POS_HTsoft_Invoice_Push') && TGS_POS_HTsoft_Invoice_Push::ready()) {
-            $hs = TGS_POS_HTsoft_Invoice_Push::push_receipt_replace(
-                $order_id,
-                [(string) $receipt['local_ledger_code']],
-                [[
-                    'local_receipt_id' => $receipt_id,
-                    'method'           => $method,
-                    'amount'           => (float) ($receipt['local_ledger_total_amount'] ?? 0),
-                    'label'            => $label,
-                ]]
-            );
-            if (is_array($hs) && empty($hs['ok'])) {
-                $htsoft_warning = (string) ($hs['error'] ?? 'Đẩy đổi hình thức vào HTsoft chưa xong.');
-            }
-            $htsoft_synced = is_array($hs) && !empty($hs['ok']) && empty($hs['skipped']);
-        }
-
         // Nhãn đại diện của ĐƠN (báo cáo đọc từ meta phiếu bán) phải đổi theo phiếu thu vừa sửa.
-        self::refresh_sale_payment_label($order_id, !empty($htsoft_synced));
+        $order_id = intval($receipt['local_ledger_parent_id'] ?? 0);
+        self::refresh_sale_payment_label($order_id);
 
         $resp = [
             'message' => 'Đã đổi hình thức phiếu thu ' . (string) $receipt['local_ledger_code']
@@ -583,9 +561,6 @@ class TGS_POS_Ajax_Receipt_Method
             'method' => $method,
             'method_label' => $label,
         ];
-        if ($htsoft_warning !== '') {
-            $resp['htsoft_warning'] = $htsoft_warning;
-        }
         wp_send_json_success($resp);
     }
 
@@ -895,36 +870,8 @@ class TGS_POS_Ajax_Receipt_Method
             ]);
         }
 
-        // Đẩy TÁCH vào HTsoft: thay 1 BANPTT gốc bằng N BANPTT (giữ tổng). Lỗi -> cảnh báo, không chặn.
-        $htsoft_warning = '';
-        if ($order_id > 0 && class_exists('TGS_POS_HTsoft_Invoice_Push') && TGS_POS_HTsoft_Invoice_Push::ready()) {
-            $new_receipts = [[
-                'local_receipt_id' => $receipt_id, // phiếu gốc (giữ dòng 1)
-                'method'           => $lines[0]['method'],
-                'amount'           => $lines[0]['amount'],
-                'label'            => (string) ($lines[0]['label'] ?? ''),
-            ]];
-            for ($i = 1; $i < count($lines); $i++) {
-                $new_receipts[] = [
-                    'local_receipt_id' => (int) ($new_receipt_ids[$i - 1] ?? 0),
-                    'method'           => $lines[$i]['method'],
-                    'amount'           => $lines[$i]['amount'],
-                    'label'            => (string) ($lines[$i]['label'] ?? ''),
-                ];
-            }
-            $hs = TGS_POS_HTsoft_Invoice_Push::push_receipt_replace(
-                $order_id,
-                [(string) $receipt['local_ledger_code']],
-                $new_receipts
-            );
-            if (is_array($hs) && empty($hs['ok'])) {
-                $htsoft_warning = (string) ($hs['error'] ?? 'Đẩy tách hình thức vào HTsoft chưa xong.');
-            }
-            $htsoft_synced = is_array($hs) && !empty($hs['ok']) && empty($hs['skipped']);
-        }
-
         // Nhãn đại diện của ĐƠN (báo cáo đọc từ meta phiếu bán) phải đổi theo các phiếu thu vừa tách.
-        self::refresh_sale_payment_label($order_id, !empty($htsoft_synced));
+        self::refresh_sale_payment_label($order_id);
 
         $resp = [
             'message' => 'Đã tách phiếu thu ' . (string) $receipt['local_ledger_code'] . ' thành ' . count($lines) . ' hình thức.',
@@ -932,9 +879,6 @@ class TGS_POS_Ajax_Receipt_Method
             'order_id' => $order_id,
             'new_receipt_ids' => $new_receipt_ids,
         ];
-        if ($htsoft_warning !== '') {
-            $resp['htsoft_warning'] = $htsoft_warning;
-        }
         wp_send_json_success($resp);
     }
 }

@@ -206,9 +206,7 @@ window.posCustomerMethods = {
       address:
         customer.address || customer.local_ledger_person_address || "",
       email: customer.email || customer.local_ledger_person_email || "",
-      // Mã KH (KHCODE HTsoft) — cột quan trọng để đẩy hoá đơn đúng khách.
       code: customer.code || customer.local_ledger_person_code || "",
-      htsoft_khid: customer.htsoft_khid || "",
       tax_code: customer.tax_code || customer.local_ledger_person_tax_code || "",
       note: customer.note || customer.local_ledger_person_note || "",
       baby_birthdate: this.formatBabyBirthdateForDisplay(
@@ -710,12 +708,6 @@ window.posCustomerMethods = {
 
         this.customerResults = Array.isArray(data.data?.local) ? data.data.local : [];
 
-        // Local trống + gõ đủ SĐT -> hỏi HTsoft (gốc): thấy thì kéo về local + hiện luôn.
-        const digitsOnly = String(searchedQuery || "").replace(/\D/g, "");
-        if (this.customerResults.length === 0 && digitsOnly.length >= 9) {
-          this.pullHtsoftByPhone(String(searchedQuery || "").trim());
-        }
-
         /*
          * GIỮ CẢ KHI KHÔNG TÌM THẤY. Payload còn mang `reason` (vd gõ tên quá
          * ngắn nên chưa tra) — gán null là mất luôn lời giải thích, nhân viên
@@ -888,9 +880,9 @@ window.posCustomerMethods = {
     this.checkPromotions();
     this.fetchCustomerPoints();
 
-    // Đối chiếu HTsoft (gốc): fill Mã KH + đồng bộ local/wp_user khi chọn khách.
+    // Chọn khách → bảo đảm hồ sơ có wp_user + lấy lại thông tin mới nhất.
     if (normalizedCustomer.phone && !this.isGuestCustomer(normalizedCustomer)) {
-      this.resolveHtsoftCustomer(normalizedCustomer.phone);
+      this.resolveCustomer(normalizedCustomer.phone);
     }
 
     if (typeof this.focusProductSearch === "function") {
@@ -900,11 +892,8 @@ window.posCustomerMethods = {
     }
   },
 
-  /**
-   * Gọi resolve HTsoft cho SĐT vừa chọn: đồng bộ local + wp_user, fill Mã KH chuẩn.
-   * HTsoft là gốc cho Mã KH; tên/địa chỉ bên mình giữ nguyên (backend đã xử lý).
-   */
-  resolveHtsoftCustomer(phone) {
+  /** Resolve SĐT vừa chọn: bảo đảm wp_user, cập nhật thông tin khách đang chọn. */
+  resolveCustomer(phone) {
     phone = String(phone || "").trim();
     if (!phone) return;
     const cfg = window.posTailwindConfig || {};
@@ -923,32 +912,6 @@ window.posCustomerMethods = {
         this.selectedCustomer = merged;
         const tab = this.getCurrentTab();
         if (tab) tab.customer = merged;
-      })
-      .catch(() => {});
-  },
-
-  /**
-   * Gõ đủ SĐT mà shop chưa có khách -> hỏi HTsoft; thấy thì KÉO về local + hiện
-   * trong dropdown (giống HTsoft desktop). Không thấy -> để nút "Tạo khách" xuất hiện.
-   */
-  pullHtsoftByPhone(phone) {
-    phone = String(phone || "").trim();
-    if (!phone) return;
-    const cfg = window.posTailwindConfig || {};
-    if (!cfg.ajaxUrl) return;
-    const fd = new FormData();
-    fd.append("action", "tgs_pos_customer_resolve");
-    fd.append("nonce", cfg.nonce || "");
-    fd.append("phone", phone);
-    fetch(cfg.ajaxUrl, { method: "POST", credentials: "same-origin", body: fd })
-      .then((r) => r.json())
-      .then((res) => {
-        if (!res || !res.success || !res.data || !res.data.found) return;
-        // Chỉ áp nếu vẫn đang gõ đúng SĐT này và local vẫn trống.
-        if (String(this.customerSearch || "").replace(/\D/g, "") !== String(phone).replace(/\D/g, "")) return;
-        if (this.customerResults.length > 0) return;
-        this.customerResults = [this.normalizeCustomer(res.data)];
-        this.customerHighlightedIndex = 0;
       })
       .catch(() => {});
   },
@@ -1373,8 +1336,7 @@ window.posCustomerMethods = {
     const wasEditing = this.isEditingCustomer;
 
     const formData = new FormData();
-    // Tạo MỚI -> HTsoft trước (tgs_pos_customer_create): sinh Mã KH bên HTsoft rồi ghi
-    // local + wp_user. SỬA khách có sẵn -> lưu local độc lập (tên/địa chỉ bên mình).
+    // Tạo MỚI -> tgs_pos_customer_create (local + wp_user). SỬA khách có sẵn -> tgs_pos_save_customer.
     formData.append("action", wasEditing ? "tgs_pos_save_customer" : "tgs_pos_customer_create");
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
     formData.append("name", this.newCustomer.name.trim());

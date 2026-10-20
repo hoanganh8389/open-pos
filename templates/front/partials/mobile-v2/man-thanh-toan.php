@@ -209,7 +209,7 @@ tgs_mv2_head('Thanh toán', [
         <span x-show="mobileHasConfirmedCustomer() && isCompactCheckoutBusy()" x-cloak
             x-text="isVerifyingCart ? 'Đang kiểm tra tồn…' : 'Đang tạo đơn…'"></span>
     </button>
-    <!-- GHI (THU SAU) — bán nợ: tạo đơn + đẩy HTsoft, KHÔNG sinh phiếu thu. Thu sau ở Lịch sử. -->
+    <!-- GHI (THU SAU) — bán nợ: tạo đơn, KHÔNG sinh phiếu thu. Thu sau ở Lịch sử. -->
     <button type="button" class="m-btn" style="flex:0 0 auto;"
         x-show="!hasPendingExchangeReturn()"
         :disabled="!mobileHasConfirmedCustomer() || !canStartCompactCheckout() || isCompactCheckoutBusy()"

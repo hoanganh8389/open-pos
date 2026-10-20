@@ -54,9 +54,7 @@ $opt_val = function ($name) use ($wpdb) {
 
 echo "═══ SHOP #{$blog} — " . get_bloginfo('name') . " ═══\n";
 echo "Mã shop (tgs_site_code, tối đa 5 ký tự): {$shop}\n";
-echo 'Chế độ mã: ' . ($mode === 'htsoft' ? 'TUÂN THEO LỆ MÃ HTSOFT' : 'mã BTsoft') . " (mốc bán {$marker}, mốc hoàn " . $C::return_marker() . ")\n";
-$push = class_exists('TGS_POS_HTsoft_Invoice_Push') && TGS_POS_HTsoft_Invoice_Push::push_enabled();
-echo 'Cho đẩy HTsoft: ' . ($push ? 'BẬT' : 'tắt') . "\n\n";
+echo 'Chế độ mã: ' . ($mode === 'htsoft' ? 'TUÂN THEO LỆ MÃ HTSOFT' : 'mã BTsoft') . " (mốc bán {$marker}, mốc hoàn " . $C::return_marker() . ")\n\n";
 
 echo "── PHIẾU BÁN ──\n";
 echo '  Bộ đếm (số vừa cấp gần nhất) ' . $C::sale_seq_option() . ' = ' . $opt_val($C::sale_seq_option()) . "\n";

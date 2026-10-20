@@ -74,16 +74,14 @@ require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-jsonl-log.php';
  * tgs-transfer-management. Xem docs/phieu-noi-bo.md.
  */
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-internal-transfer-service.php';
-// Đồng bộ phiếu chuyển kho nội bộ từ HTsoft (materialize per-shop). Xem
-// docs/DONG_BO_CHUYEN_KHO_NOI_BO_HTSOFT.md.
-require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-transfer-sync.php';
-
-// Resolve + đồng bộ khách hàng POS <-> HTsoft (gốc). Endpoint tgs_pos_customer_resolve/_create.
-require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-customer-sync.php';
+// Tìm / tạo khách theo SĐT. Endpoint tgs_pos_customer_resolve/_create.
+require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-customer-resolve.php';
+// Chi nhánh HTsoft của site (đọc danh mục local) + dữ liệu HTsoft CHỈ ĐỌC (giá/tên/thuế tại quầy, gom phiếu cho nút SO).
+// Không còn đẩy gì sang HTsoft (bỏ 20/10/2026).
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-sale-code.php';
-require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-invoice-push.php';
-// Cổng HTsoft trước khi ra đơn: đối chiếu giá / thuế / ĐVT với HTsoft thật (HTsoft là gốc)
-require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-price-guard.php';
+require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-data.php';
+// ĐVT dòng giỏ theo Bảng gốc trước khi ghi phiếu.
+require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-unit-normalizer.php';
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-transfer-so-config.php';
 
 if (!function_exists('tmdpos_run_installers')) {

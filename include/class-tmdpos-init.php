@@ -607,21 +607,6 @@ if (!class_exists('Tmdpos_Init')) {
                     ));
                 }
 
-                // Thông báo NỀN phiếu chuyển kho: chạy trên MỌI trang POS (kể cả bán hàng).
-                $ttn = TMDPOS_PLUGIN_PATH . 'assets/js/pos-transfer-notify.js';
-                if (file_exists($ttn)) {
-                    wp_enqueue_script('tmdpos-transfer-notify', TMDPOS_PLUGIN_URL . 'assets/js/pos-transfer-notify.js', array(), (string) filemtime($ttn), true);
-                    // Chỉ QUÉT khi shop này được BẬT ở trang cấu hình (menu Quản trị → Quét
-                    // chuyển kho HTsoft). Mặc định TẮT -> JS không poll. Kiểm soát tải per-shop.
-                    $ttn_enabled = class_exists('TGS_POS_Transfer_Poll')
-                        ? (TGS_POS_Transfer_Poll::is_enabled() ? 1 : 0)
-                        : 0;
-                    wp_localize_script('tmdpos-transfer-notify', 'TgsPosTransferNotify', array(
-                        'ajaxUrl'  => admin_url('admin-ajax.php'),
-                        'nonce'    => wp_create_nonce('tmd_pos_nonce'),
-                        'enabled'  => $ttn_enabled,
-                    ));
-                }
             }
 
             // Enqueue assets cho Stock Max Existing page

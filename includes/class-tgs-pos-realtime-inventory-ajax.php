@@ -43,27 +43,13 @@ class TGS_POS_Realtime_Inventory_Ajax {
 
         $blog_id = get_current_blog_id();
 
-        // skip_stock=1: bước kiểm giỏ lúc bấm THANH TOÁN — KHÔNG tính tồn (kể cả truy vấn tồn HTsoft),
+        // skip_stock=1: bước kiểm giỏ lúc bấm THANH TOÁN — KHÔNG tính tồn,
         // vì create_order đã CHỐT TỒN LẦN CUỐI dưới khoá (TGS_POS_Order_Handler::stock_shortages).
         // Vẫn trả thuế / giá / ĐVT / cờ cấm bán như thường.
         $skip_stock = isset($_POST['skip_stock']) && (int) $_POST['skip_stock'] === 1;
 
         // 1) Tồn realtime — CHỈ query cho các SKU này (nhẹ, không tính cả 20k kho)
         $inv = $skip_stock ? [] : TGS_POS_Realtime_Inventory::get_inventory_for_skus($skus, $blog_id);
-
-        // 1b) NGUỒN TỒN theo cấu hình module 'inventory_by_item' (Nguồn dữ liệu module):
-        //     shop BẬT ĐẨY -> đè qty bằng TỒN HTsoft (gốc); lỗi/tắt đẩy/chế độ local -> giữ tồn local.
-        if (!$skip_stock && class_exists('TGS_POS_HTsoft_Invoice_Push')) {
-            $ht = TGS_POS_HTsoft_Invoice_Push::stock_via_registry($skus);
-            if (is_array($ht)) {
-                foreach ($ht as $sku => $ton) {
-                    if (!isset($inv[$sku]) || !is_array($inv[$sku])) {
-                        $inv[$sku] = [];
-                    }
-                    $inv[$sku]['qty'] = (float) $ton;
-                }
-            }
-        }
 
         // 2) Giá + ĐVT từ bảng quy đổi (chỉ cho các SKU này)
         $price_map = self::get_price_unit_map($skus);
@@ -76,12 +62,11 @@ class TGS_POS_Realtime_Inventory_Ajax {
         // 4) GĐ2 — overlay GIÁ HTsoft cho DÒNG ĐANG HIỆN khi tìm kiếm (live=1).
         //    KHÔNG lấy TÊN/THUẾ ở đây: đã cache sẵn lúc vào trang (GĐ3 warm) + kiểm lại lúc
         //    chốt thanh toán → search chỉ cần TỒN realtime + GIÁ (nhẹ, đỡ 1 truy vấn HTsoft).
-        //    Chỉ ĐỌC HTsoft (không writeback). Lỗi/tắt đẩy → giữ giá local (tham khảo).
+        //    Chỉ ĐỌC HTsoft (không writeback). Lỗi / tắt hỏi trực tiếp → giữ giá local (tham khảo).
         $ht_price = null;
         $live = isset($_POST['live']) && (int) $_POST['live'] === 1;
-        if ($live && class_exists('TGS_POS_HTsoft_Invoice_Push')
-            && method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_prices')) {
-            $ht_price = TGS_POS_HTsoft_Invoice_Push::htsoft_prices($skus);
+        if ($live && class_exists('TGS_POS_HTsoft_Data')) {
+            $ht_price = TGS_POS_HTsoft_Data::htsoft_prices($skus);
         }
 
         // 5) Loại mặt hàng HTsoft (MHTID=5 = cấm bán) — bước kiểm giỏ trước thanh toán tự loại dòng.

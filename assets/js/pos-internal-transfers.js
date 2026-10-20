@@ -237,25 +237,6 @@
      * Trả về Promise: resolve chuỗi người dùng nhập (rỗng nếu không hỏi lý do),
      * hoặc null khi bấm quay lại / Esc.
      */
-    // Modal TOÀN TRANG báo phiếu chuyển kho vừa đồng bộ (chỉ báo — dữ liệu đã tự cập nhật).
-    function showSyncModal(info) {
-        var created = (info && info.created) || 0;
-        var updated = (info && info.updated) || 0;
-        if (created + updated <= 0) return;
-        var parts = [];
-        if (created) parts.push(created + ' phiếu mới về');
-        if (updated) parts.push(updated + ' phiếu vừa được sửa');
-        var msg = $('pit-sync-modal-message');
-        if (msg) msg.textContent = 'Vừa đồng bộ từ HTsoft: ' + parts.join(' · ') + '.';
-        var box = $('pit-sync-modal');
-        if (box) box.classList.add('is-open');
-    }
-
-    function closeSyncModal() {
-        var box = $('pit-sync-modal');
-        if (box) box.classList.remove('is-open');
-    }
-
     function ask(options) {
         var opts = options || {};
 
@@ -406,10 +387,6 @@
                 renderStats(data.summary || {});
                 renderList(data.items || []);
                 renderPager(data.pagination || {});
-                // Auto-sync nền vừa kéo/sửa phiếu từ HTsoft → modal toàn trang báo cho nhân viên.
-                if (data.auto_sync) {
-                    showSyncModal(data.auto_sync);
-                }
             })
             .catch(function (error) {
                 if (reqId !== state.reqId) return;
@@ -710,9 +687,6 @@
         if (ticket.can_restore) {
             buttons += '<button type="button" class="pos-btn pos-btn-primary" data-mact="restore"' + keep + '>Khôi phục</button>';
         }
-        if (ticket.can_repush_htsoft) {
-            buttons += '<button type="button" class="pos-btn pos-btn-secondary" data-mact="repush-htsoft"' + keep + '>Đẩy duyệt lên HTsoft</button>';
-        }
         if (ticket.can_unapprove) {
             buttons += '<button type="button" class="pos-btn pos-btn-secondary" data-mact="unapprove"' + keep + '>Quay lại chờ duyệt</button>';
         }
@@ -889,20 +863,6 @@
         });
     }
 
-    function repushHtsoft(ledgerId) {
-        busy(true);
-        post('tgs_pos_internal_transfer_repush_htsoft', { ledger_id: ledgerId })
-            .then(function (data) {
-                toast(data.message || 'Đã đẩy duyệt lên HTsoft.', 'ok');
-            })
-            .catch(function (error) {
-                toast(error.message, 'error');
-            })
-            .then(function () {
-                busy(false);
-            });
-    }
-
     function unapprove(ledgerId, fromModal) {
         var line = ticketLine(ledgerId);
 
@@ -1022,54 +982,6 @@
         $('pit-refresh').addEventListener('click', function () {
             load(false);
         });
-
-        // Đồng bộ phiếu chuyển kho từ HTsoft: xem trước (dry) → xác nhận → chạy thật → tải lại.
-        var syncBtn = $('pit-sync');
-        if (syncBtn) {
-            syncBtn.addEventListener('click', function () {
-                syncBtn.disabled = true;
-                var oldText = syncBtn.textContent;
-                syncBtn.textContent = 'Đang kiểm tra…';
-                post('tgs_pos_internal_transfer_sync', { dry: 1 })
-                    .then(function (data) {
-                        if (!data || data.source !== 'htsoft') {
-                            toast((data && data.error) || 'Chưa đọc được HTsoft (kiểm tra kết nối / chi nhánh).', 'error');
-                            return null;
-                        }
-                        var s = data.summary || {};
-                        var willCreate = s.created || 0;
-                        var willUpdate = s.updated || 0;
-                        if (!willCreate && !willUpdate) {
-                            toast('Không có phiếu chuyển kho mới cần đồng bộ.', 'ok');
-                            return null;
-                        }
-                        var parts = [];
-                        if (willCreate) parts.push('tạo ' + willCreate + ' phiếu');
-                        if (willUpdate) parts.push('cập nhật ' + willUpdate + ' phiếu (kế toán vừa sửa)');
-                        return ask({
-                            title: 'Đồng bộ phiếu chuyển kho từ HTsoft',
-                            message: 'Sẽ ' + parts.join(' + ') + ' (đầu xuất tự duyệt, đầu nhận chờ duyệt)'
-                                + (s.skipped_old ? ', bỏ qua ' + s.skipped_old + ' phiếu cũ' : '') + '. Đồng bộ thật?',
-                            confirmLabel: 'Đồng bộ'
-                        }).then(function (answer) {
-                            if (answer === null) return null;
-                            syncBtn.textContent = 'Đang đồng bộ…';
-                            return post('tgs_pos_internal_transfer_sync', { dry: 0 }).then(function (d2) {
-                                var s2 = (d2 && d2.summary) || {};
-                                toast('Đã đồng bộ: tạo ' + (s2.created || 0) + ', cập nhật ' + (s2.updated || 0) + ' phiếu.', 'ok');
-                                load(true);
-                            });
-                        });
-                    })
-                    .catch(function (error) {
-                        toast(error && error.message ? error.message : 'Lỗi đồng bộ.', 'error');
-                    })
-                    .then(function () {
-                        syncBtn.disabled = false;
-                        syncBtn.textContent = oldText;
-                    });
-            });
-        }
 
         // ---- Nhật ký thay đổi (JSONL, 10 ngày) ----
         var logState = { rows: [], filter: 'all' };
@@ -1299,17 +1211,11 @@
                 restore(current.ledger_id, true);
             } else if (button.dataset.mact === 'unapprove') {
                 unapprove(current.ledger_id, true);
-            } else if (button.dataset.mact === 'repush-htsoft') {
-                repushHtsoft(current.ledger_id);
             }
         });
 
         document.querySelectorAll('[data-pit-close]').forEach(function (el) {
             el.addEventListener('click', closeDetailView);
-        });
-
-        document.querySelectorAll('[data-pit-sync-close]').forEach(function (el) {
-            el.addEventListener('click', closeSyncModal);
         });
 
         document.addEventListener('keydown', function (event) {

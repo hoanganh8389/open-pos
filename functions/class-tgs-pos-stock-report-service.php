@@ -64,17 +64,6 @@ final class TGS_POS_Stock_Report_Service
         $limits = self::min_max($skus, $blog_id);
         $transit = self::in_transit($blog_id);
 
-        /*
-         * NGUỒN TỒN theo công tắc 'inventory_by_item' (Quản trị → Nguồn dữ liệu module →
-         * "Tồn kho hiện tại") — CÙNG công tắc với ô tìm hàng / kiểm tồn của POS, để mọi
-         * màn ra một con số. Đang để BTsoft (mặc định) → NULL → giữ tồn local_ledger.
-         * Cột "Số lượng (ĐVT nhỏ nhất)", "SL theo ĐVT bán", "Thành tiền", "SL cần nhập"
-         * đều tính từ cùng con số này.
-         */
-        $ht_qty = class_exists('TGS_POS_HTsoft_Invoice_Push')
-            ? TGS_POS_HTsoft_Invoice_Push::stock_via_registry($skus)
-            : null;
-
         // ĐVT BÁN của từng mã — CÙNG nguồn với cột Tồn ở ô tìm sản phẩm màn bán
         // hàng (TGS_POS_Realtime_Inventory_Ajax::get_price_unit_map): ĐVT bán
         // chính + tỉ lệ quy đổi theo bảng giá của shop.
@@ -89,9 +78,7 @@ final class TGS_POS_Stock_Report_Service
             $product = $info[$sku] ?? [];
             $group = $groups[$sku] ?? [];
             $group_label = (string) ($group['label'] ?? '');
-            $qty = (is_array($ht_qty) && array_key_exists($sku, $ht_qty))
-                ? (float) $ht_qty[$sku]
-                : (float) $row['qty'];
+            $qty = (float) $row['qty'];
             $max = array_key_exists('max', $limits[$sku] ?? []) ? (float) $limits[$sku]['max'] : null;
             $min = array_key_exists('min', $limits[$sku] ?? []) ? (float) $limits[$sku]['min'] : null;
             $out[] = [
@@ -371,13 +358,6 @@ final class TGS_POS_Stock_Report_Service
 
         $local = self::local_qty_for_skus([$sku], $blog_id);
         $qty = (float) ($local[$sku] ?? 0);
-        // Cùng công tắc nguồn tồn với Báo cáo tồn / ô tìm hàng (đang để BTsoft → NULL → giữ local)
-        $ht = class_exists('TGS_POS_HTsoft_Invoice_Push')
-            ? TGS_POS_HTsoft_Invoice_Push::stock_via_registry([$sku])
-            : null;
-        if (is_array($ht) && array_key_exists($sku, $ht)) {
-            $qty = (float) $ht[$sku];
-        }
 
         $info = self::product_info([$sku]);
         $product = $info[$sku] ?? [];

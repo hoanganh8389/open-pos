@@ -6976,7 +6976,7 @@ if (
                                 </span>
                             </button>
                             <!--
-                                GHI (THU SAU) — bán nợ: tạo đơn + đẩy HTsoft nhưng KHÔNG sinh
+                                GHI (THU SAU) — bán nợ: tạo đơn nhưng KHÔNG sinh
                                 phiếu thu. Dùng khi khách chưa trả / phòng lúc lỗi. Thu tiền sau
                                 ở "Lịch sử thanh toán". Ẩn khi đơn đang đối trừ đổi trả.
                             -->
@@ -7357,38 +7357,6 @@ if (
                     class="flex-1 py-3 h-12 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
                 <button x-on:click="confirmCloseTab()"
                     class="flex-1 py-3 h-12 bg-red-500 rounded-xl text-sm font-medium text-white hover:bg-red-600">Đóng</button>
-            </div>
-        </div>
-    </div>
-
-    <!--
-        Chặn khi CHƯA gửi được hoá đơn vào HTsoft. Hoá đơn phải có ở HTsoft trước
-        khi qua bước review thuế; lỗi thì bắt đẩy lại (đơn đã lưu local, đẩy lại
-        không tạo trùng). z cao hơn bill/review để luôn nằm trên.
-    -->
-    <div x-show="showHtsoftPushErrorModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4" x-cloak>
-        <div class="fixed inset-0 bg-black bg-opacity-60"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-lg p-6 text-center">
-            <div class="w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full flex items-center justify-center">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-red-500" fill="none" viewBox="0 0 24 24"
-                    stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
-            </div>
-            <h3 class="text-lg font-bold text-gray-800 mb-2">Chưa gửi được hoá đơn vào HTsoft</h3>
-            <p class="text-sm text-gray-600 mb-1" x-text="htsoftPushError"></p>
-            <p class="text-xs text-gray-400 mb-6">Đơn đã lưu tại quầy. Bấm "Đẩy lại" để gửi vào HTsoft (không tạo hoá đơn trùng).</p>
-            <div class="flex gap-3">
-                <button x-on:click="showHtsoftPushErrorModal = false"
-                    class="flex-1 py-3 h-12 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100"
-                    :disabled="htsoftPushBusy">Để sau</button>
-                <button x-on:click="retryHtsoftInvoicePush()"
-                    class="flex-1 py-3 h-12 bg-red-500 rounded-xl text-sm font-medium text-white hover:bg-red-600 disabled:opacity-60"
-                    :disabled="htsoftPushBusy">
-                    <span x-show="!htsoftPushBusy">Đẩy lại HTsoft</span>
-                    <span x-show="htsoftPushBusy" x-cloak>Đang đẩy…</span>
-                </button>
             </div>
         </div>
     </div>

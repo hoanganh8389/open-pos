@@ -622,9 +622,6 @@ window.posPaymentMethods = {
     if (newSaleCode) {
       this.receiptNo = newSaleCode;
     }
-    // KHÔNG báo "số phiếu chuyển sang …" nữa: mã local chỉ là placeholder tạm,
-    // số phiếu THẬT do HTsoft cấp và đã được ghi lại vào local_ledger_code sau
-    // khi đẩy (HTsoft là gốc). Báo mã local ở đây chỉ gây nhầm cho nhân viên.
     if (newSaleId > 0) {
       this.qrSaleLedgerId = newSaleId;
     }
@@ -657,18 +654,6 @@ window.posPaymentMethods = {
 
     // Nếu commit deferred (cart chưa xóa khi submit) thì xóa giỏ ở đây.
     if (typeof this.clearCart === "function" && this.getCurrentTab && this.getCurrentTab().cart.length > 0) {
-      // SNAPSHOT giỏ TRƯỚC khi xóa: nếu ĐẨY HTsoft LỖI (hết tồn/kết nối...) thì khôi
-      // phục lại giỏ để nhân viên thấy hàng & Đẩy lại, KHÔNG phải nhập lại từ đầu.
-      try {
-        this._pushFailSnapshot = {
-          cart: JSON.parse(JSON.stringify(this.getCurrentTab().cart || [])),
-          customer: this.selectedCustomer
-            ? JSON.parse(JSON.stringify(this.selectedCustomer))
-            : null,
-        };
-      } catch (e) {
-        this._pushFailSnapshot = null;
-      }
       this.clearCart();
       this.clearCustomer();
       this.clearSelectedRewards();
@@ -676,26 +661,6 @@ window.posPaymentMethods = {
         this.resetCurrentTabInvoiceMeta();
       }
     }
-  },
-
-  /**
-   * Khôi phục giỏ hàng đã snapshot khi ĐẨY HTsoft lỗi — để nhân viên thấy lại hàng
-   * và bấm "Đẩy lại" (đơn đã lưu, đẩy lại idempotent). Chỉ khôi phục khi giỏ hiện
-   * đang TRỐNG (tránh đè lên đơn khác đang dựng dở).
-   */
-  restoreCartAfterPushFail() {
-    const snap = this._pushFailSnapshot;
-    if (!snap || !Array.isArray(snap.cart) || snap.cart.length === 0) return;
-    const tab = this.getCurrentTab && this.getCurrentTab();
-    if (!tab || (Array.isArray(tab.cart) && tab.cart.length > 0)) return;
-    try {
-      tab.cart = JSON.parse(JSON.stringify(snap.cart));
-      if (snap.customer) {
-        this.selectedCustomer = snap.customer;
-        tab.customer = snap.customer;
-      }
-      if (typeof this.queueCartStateSave === "function") this.queueCartStateSave();
-    } catch (e) {}
   },
 
   /* ─── Polling VietinBank API trong 5 phút QR (class VTBPoller toàn cục) ───
@@ -1032,20 +997,6 @@ window.posPaymentMethods = {
    * Xem docs/hoan-hang-va-hoa-don-dieu-chinh.md
    */
   async openPaidReceiptWithViettelReview() {
-    /*
-     * ─── ĐẨY HÓA ĐƠN VÀO HTsoft TRƯỚC (đúng chi nhánh site) ─────────────────
-     * Tạo hoá đơn bán lẻ thật ở HTsoft trước khi hiện bill + màn review thuế.
-     * Lỗi -> CHẶN: hiện hộp lỗi + nút "Đẩy lại", không đi tiếp cho tới khi HTsoft
-     * nhận (đơn đã lưu local, đẩy lại idempotent nên không tạo trùng).
-     */
-    const htsoftOrderId = this.getViettelSaleLedgerId();
-    if (htsoftOrderId > 0) {
-      const pushed = await this.ensureHtsoftInvoicePushed(htsoftOrderId);
-      if (!pushed) {
-        return; // đã hiện hộp lỗi + nút đẩy lại
-      }
-    }
-
     // Màn hoá đơn vừa bật lên: cho tĩnh một nhịp rồi mới nhận Enter, tránh
     // Enter của bước thanh toán đóng luôn bill vừa hiện ra.
     if (typeof this.blockEnterFor === 'function') {
@@ -1091,87 +1042,6 @@ window.posPaymentMethods = {
       this.autoOpenedViettelReviewSaleLedgerId = saleLedgerId;
       this.openItemReviewModal();
     });
-  },
-
-  /**
-   * Đẩy hoá đơn bán lẻ đã lưu (order_id) vào HTsoft. Trả true nếu HTsoft đã nhận.
-   * Lỗi -> bật hộp chặn (showHtsoftPushErrorModal) kèm nút đẩy lại; trả false.
-   * Idempotent phía server: đẩy lại không tạo hoá đơn trùng.
-   */
-  async ensureHtsoftInvoicePushed(orderId) {
-    orderId = Number(orderId || 0);
-    if (!orderId) {
-      return true; // không có đơn để đẩy (không chặn)
-    }
-
-    /*
-     * Backend ĐÃ đẩy trong lúc lưu đơn và LỖI (hết tồn / kết nối) -> đơn đã lưu LOCAL
-     * với MÃ BT (y như tắt đẩy), KHÔNG lên HTsoft. KHÔNG đẩy lại ở đây (sẽ lại lỗi +
-     * hiện modal chặn). Chỉ báo NHẸ: nhân viên sửa tồn rồi đẩy lại sau. Bill hiển thị
-     * mã BT như bình thường.
-     */
-    if (this.lastOrderInfo?.htsoft_push_pending) {
-      const detail = String(this.lastOrderInfo?.htsoft_push_error || "").trim();
-      this.showToast(
-        "warning",
-        "Đã lưu đơn (mã BT), chưa đẩy được HTsoft" + (detail ? ": " + detail : ".") + " Đẩy lại sau.",
-      );
-      this._pushFailSnapshot = null;
-      return true;
-    }
-
-    this.htsoftPushBusy = true;
-    this.htsoftPushError = "";
-    this.htsoftPushOrderId = orderId;
-
-    try {
-      const fd = new FormData();
-      fd.append("action", "tgs_pos_push_htsoft_invoice");
-      fd.append("nonce", window.posTailwindConfig?.nonce || "");
-      fd.append("order_id", orderId);
-
-      const res = await fetch(
-        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
-        { method: "POST", credentials: "same-origin", body: fd },
-      );
-      const data = await res.json();
-
-      if (data?.success) {
-        this.htsoftPushBusy = false;
-        this.htsoftPushError = "";
-        this.showHtsoftPushErrorModal = false;
-        this.htsoftLastSoPhieu = String(data?.data?.so_phieu || "");
-        // Bill hiển thị NGAY sau bán (trước màn gửi thuế) phải mang SỐ PHIẾU HTsoft VỪA
-        // CẤP — không phải mã local tạm. HTsoft là gốc, nhiều người truy cập nên không
-        // được cache/để mã cũ. (Đơn tách bill Z -> giữ mã chính.)
-        if (this.htsoftLastSoPhieu) {
-          this.receiptNo = this.htsoftLastSoPhieu;
-          if (this.lastOrderInfo && typeof this.lastOrderInfo === "object") {
-            this.lastOrderInfo.sale_code = this.htsoftLastSoPhieu;
-          }
-        }
-        this._pushFailSnapshot = null; // đẩy xong -> bỏ snapshot giỏ
-        return true;
-      }
-      this.htsoftPushError =
-        data?.data?.message || "Đẩy hoá đơn vào HTsoft thất bại.";
-    } catch (e) {
-      this.htsoftPushError =
-        "Không kết nối được HTsoft. Kiểm tra mạng rồi đẩy lại.";
-    }
-
-    this.htsoftPushBusy = false;
-    // ĐẨY LỖI -> khôi phục lại GIỎ HÀNG đã snapshot (nhân viên thấy lại hàng, bấm "Đẩy
-    // lại" — đơn đã lưu, đẩy lại không tạo trùng). Không để họ mất công nhập lại.
-    this.restoreCartAfterPushFail();
-    this.showHtsoftPushErrorModal = true; // CHẶN: bắt đẩy lại
-    return false;
-  },
-
-  /** Nút "Đẩy lại HTsoft" ở hộp lỗi: thử lại toàn bộ luồng (push-first). */
-  async retryHtsoftInvoicePush() {
-    this.showHtsoftPushErrorModal = false;
-    await this.openPaidReceiptWithViettelReview();
   },
 
   /**
@@ -1863,9 +1733,6 @@ window.posPaymentMethods = {
       this.viettelMoveConfirm = this.emptyMoveConfirm();
       await this.refreshItemReviewLines();
       this.showToast('success', result?.data?.message || 'Đã chuyển dòng hàng.');
-      if (result?.data?.htsoft_warning) {
-        this.showToast('warning', 'HTsoft: ' + result.data.htsoft_warning);
-      }
     } catch (error) {
       this.viettelMoveConfirm = {
         ...this.viettelMoveConfirm,

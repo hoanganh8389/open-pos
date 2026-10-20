@@ -17,92 +17,15 @@ class TGS_POS_Ajax_HTSoft
     {
         add_action('wp_ajax_tgs_pos_htsoft_map_skus', [self::class, 'map_skus']);
         add_action('wp_ajax_tgs_pos_get_converter_configs', [self::class, 'get_converter_configs']);
-        // Trang "Nguồn dữ liệu module": 2 công tắc cho các lượt HỎI HTsoft ngay tại quầy.
+        // Trang "Nguồn dữ liệu module": công tắc cho các lượt HỎI HTsoft ngay tại quầy.
         add_action('tgs_register_data_sources', [self::class, 'register_data_sources']);
         add_action('wp_ajax_tgs_pos_htsoft_catalog_warm', [self::class, 'htsoft_catalog_warm']);
-        add_action('wp_ajax_tgs_pos_htsoft_transfers_poll', [self::class, 'htsoft_transfers_poll']);
-        add_action('wp_ajax_tgs_pos_htsoft_transfer_approve', [self::class, 'htsoft_transfer_approve']);
-    }
-
-    /**
-     * DUYỆT 1 phiếu chuyển kho NHẬP về shop mình → GHI vào HTsoft (cộng tồn kho nhập).
-     * $_POST: pckid (guid phiếu). GHI chỉ khi shop BẬT đẩy + phiếu đúng SRNHAPID của CN.
-     * Không lộ chi tiết SQL khi lỗi (thông điệp đã được connector làm sạch).
-     */
-    public static function htsoft_transfer_approve()
-    {
-        check_ajax_referer('tgs_pos_nonce', 'nonce');
-        if (!is_user_logged_in() || !current_user_can('read')) {
-            wp_send_json_error(['message' => 'Không có quyền duyệt phiếu.']);
-        }
-        $pckid = isset($_POST['pckid']) ? sanitize_text_field(wp_unslash($_POST['pckid'])) : '';
-        if ($pckid === '') {
-            wp_send_json_error(['message' => 'Thiếu mã phiếu chuyển kho.']);
-        }
-
-        if (!class_exists('TGS_POS_HTsoft_Invoice_Push')
-            || !method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_transfer_approve')) {
-            wp_send_json_error(['message' => 'Chức năng duyệt phiếu chưa sẵn sàng.']);
-        }
-
-        $res = TGS_POS_HTsoft_Invoice_Push::htsoft_transfer_approve($pckid);
-        if ($res === null) {
-            // Tắt đẩy / thiếu connector / thiếu chi nhánh → không ghi HTsoft.
-            wp_send_json_error(['message' => 'Shop chưa bật đẩy HTsoft nên không duyệt được phiếu.']);
-        }
-        if (empty($res['ok'])) {
-            wp_send_json_error(['message' => (string) ($res['error'] ?? 'Duyệt phiếu không thành công.')]);
-        }
-        wp_send_json_success([
-            'pckcode' => (string) ($res['pckcode'] ?? ''),
-            'already' => !empty($res['already']),
-            'lines'   => (int) ($res['lines'] ?? 0),
-            'message' => !empty($res['already']) ? 'Phiếu đã được duyệt trước đó.' : 'Đã duyệt phiếu và cộng tồn kho.',
-        ]);
-    }
-
-    /**
-     * POLL phiếu chuyển kho nội bộ liên quan chi nhánh của shop (chỉ ĐỌC HTsoft).
-     * $_POST: since (mốc UPDATEDDATE lần trước, chuỗi 121), days (mặc định 7).
-     * Trả transfers + last (mốc mới = max UPDATEDDATE) để lần sau poll tiếp.
-     */
-    public static function htsoft_transfers_poll()
-    {
-        check_ajax_referer('tgs_pos_nonce', 'nonce');
-        if (!is_user_logged_in()) {
-            wp_send_json_error(['message' => 'Chưa đăng nhập.']);
-        }
-        $since = isset($_POST['since']) ? sanitize_text_field(wp_unslash($_POST['since'])) : '';
-        $days  = isset($_POST['days']) ? max(1, min(90, (int) $_POST['days'])) : 7;
-
-        if (!class_exists('TGS_POS_HTsoft_Invoice_Push')
-            || !method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_transfers_poll')) {
-            wp_send_json_success(['transfers' => [], 'source' => 'local', 'last' => $since, 'count' => 0]);
-        }
-
-        $rows = TGS_POS_HTsoft_Invoice_Push::htsoft_transfers_poll($since !== '' ? $since : null, $days);
-        if (!is_array($rows)) {
-            // tắt/thiếu connector/lỗi → không có gì mới, giữ mốc cũ
-            wp_send_json_success(['transfers' => [], 'source' => 'local', 'last' => $since, 'count' => 0]);
-        }
-
-        $last = $since;
-        foreach ($rows as $r) {
-            $u = (string) ($r['UPDATEDDATE'] ?? '');
-            if ($u !== '' && $u > $last) { $last = $u; }
-        }
-        wp_send_json_success([
-            'transfers' => $rows,
-            'source'    => 'htsoft',
-            'last'      => $last,      // BTsoft lưu lại, gửi làm `since` lần poll sau
-            'count'     => count($rows),
-        ]);
     }
 
     /**
      * GĐ3 — Nạp catalog từ HTsoft cho các mã CÓ GIAO DỊCH ở shop này (local_ledger_item),
      * để cache client lúc vào POS: tên + giá (ĐVT bán) + thuế lấy từ HTsoft (chuẩn gốc),
-     * đồng thời GHI NGƯỢC tên/thuế về bảng sản phẩm global. LỖI HTsoft / tắt đẩy → fallback local.
+     * đồng thời GHI NGƯỢC tên/thuế về bảng sản phẩm global. LỖI HTsoft / tắt hỏi trực tiếp → fallback local.
      * Chạy NGẦM sau khi trang đã hiện (không chặn load) + client tự throttle theo thời gian.
      */
     public static function htsoft_catalog_warm()
@@ -136,22 +59,18 @@ class TGS_POS_Ajax_HTSoft
             ? TGS_POS_Price_List::pricing_for_skus($skus)
             : [];
 
-        // HTsoft: tên/thuế (metaByCodes) + giá (priceByKho) + TỒN (stock_via_registry) theo LÔ
-        // (IN của SQL Server ≤ ~2100 tham số). Cache sẵn tồn để lúc tìm kiếm số đầu đã chuẩn HTsoft.
+        // HTsoft: tên/thuế (metaByCodes) + giá (priceByKho) theo LÔ (IN của SQL Server ≤ ~2100 tham số).
         $meta   = [];
         $htp    = [];
-        $stock  = [];
         $source = 'local';
-        if (class_exists('TGS_POS_HTsoft_Invoice_Push')) {
+        if (class_exists('TGS_POS_HTsoft_Data')) {
             $ok_meta = true;
             foreach (array_chunk($skus, 400) as $chunk) {
-                $m = TGS_POS_HTsoft_Invoice_Push::htsoft_meta($chunk);
-                if (!is_array($m)) { $ok_meta = false; break; } // lỗi/tắt đẩy → dừng, fallback local
+                $m = TGS_POS_HTsoft_Data::htsoft_meta($chunk);
+                if (!is_array($m)) { $ok_meta = false; break; } // lỗi/tắt → dừng, fallback local
                 $meta += $m;
-                $p = TGS_POS_HTsoft_Invoice_Push::htsoft_prices($chunk);
+                $p = TGS_POS_HTsoft_Data::htsoft_prices($chunk);
                 if (is_array($p)) { $htp += $p; }
-                $s = TGS_POS_HTsoft_Invoice_Push::stock_via_registry($chunk);
-                if (is_array($s)) { $stock += $s; }
             }
             if ($ok_meta && $meta) {
                 $source = 'htsoft';
@@ -185,7 +104,7 @@ class TGS_POS_Ajax_HTSoft
                 'price'     => $price,       // null → giữ giá local
                 'tax'       => $tax,         // null → giữ thuế local
                 'is_kct'    => $is_kct,
-                'qty'       => array_key_exists($sku, $stock) ? (float) $stock[$sku] : null, // tồn HTsoft (null → giữ local)
+                'qty'       => null, // tồn: client giữ tồn local
             ];
         }
 
@@ -252,10 +171,10 @@ class TGS_POS_Ajax_HTSoft
             $live = false;
         }
 
-        if ($live && class_exists('TGS_POS_HTsoft_Invoice_Push')) {
+        if ($live && class_exists('TGS_POS_HTsoft_Data')) {
             // Giá theo kho + fallback công ty. ĐVT nào HTsoft không có giá → giữ local.
-            if ($configs && method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_prices')) {
-                $htp = TGS_POS_HTsoft_Invoice_Push::htsoft_prices($skus);
+            if ($configs) {
+                $htp = TGS_POS_HTsoft_Data::htsoft_prices($skus);
                 if (is_array($htp)) {
                     $price_source = 'htsoft';
                     foreach ($configs as $sku => &$rows) {
@@ -277,12 +196,10 @@ class TGS_POS_Ajax_HTSoft
 
             // Tên + thuế THẬT: trả về cho POS đối chiếu, đồng thời GHI NGƯỢC bảng sản phẩm
             // global khi lệch (để màn gửi thuế/hoá đơn lấy chuẩn).
-            if (method_exists('TGS_POS_HTsoft_Invoice_Push', 'htsoft_meta')) {
-                $meta = TGS_POS_HTsoft_Invoice_Push::htsoft_meta($skus);
-                if (is_array($meta)) {
-                    $meta_source = 'htsoft';
-                    $meta_out = self::apply_meta_writeback($meta) ?: (object) [];
-                }
+            $meta = TGS_POS_HTsoft_Data::htsoft_meta($skus);
+            if (is_array($meta)) {
+                $meta_source = 'htsoft';
+                $meta_out = self::apply_meta_writeback($meta) ?: (object) [];
             }
         }
 
@@ -305,13 +222,6 @@ class TGS_POS_Ajax_HTSoft
             'group'   => 'POS · Bán hàng',
             'label'   => 'Giá · tên · thuế lấy trực tiếp từ HTsoft (POS: tìm hàng · thanh toán)',
             'task'    => 'BTsoft = dùng giá/tên/thuế đã đồng bộ sẵn, KHÔNG hỏi HTsoft lúc tìm hàng và lúc thanh toán (nhanh). HTsoft → lỗi thì BTsoft = hỏi HTsoft từng lượt, không được thì dùng bản BTsoft.',
-            'default' => 'fallback',
-            'modes'   => ['local', 'fallback'],
-        ]);
-        TGS_Data_Source::register('customer_lookup', [
-            'group'   => 'POS · Bán hàng',
-            'label'   => 'Tìm / thêm khách hàng theo SĐT (POS)',
-            'task'    => 'BTsoft = chỉ tìm và lưu khách bên BTsoft. HTsoft → lỗi thì BTsoft = hỏi HTsoft để lấy / cấp Mã KH, không được thì lưu bên BTsoft.',
             'default' => 'fallback',
             'modes'   => ['local', 'fallback'],
         ]);

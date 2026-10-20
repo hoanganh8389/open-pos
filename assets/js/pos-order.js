@@ -294,7 +294,7 @@ window.posOrderMethods = {
   /**
    * ─── GHI PHIẾU — THU TIỀN SAU (bán nợ) ────────────────────────────────
    *
-   * Nút "Ghi (thu sau)" ở khu thanh toán. Đơn vẫn tạo + đẩy HTsoft y như
+   * Nút "Ghi (thu sau)" ở khu thanh toán. Đơn vẫn tạo y như
    * thường nhưng KHÔNG sinh phiếu thu (coi như bán nợ). Không mở modal thu
    * tiền mặt, không hỏi tiền khách đưa. Vẫn qua cổng thuế + kiểm giá như
    * submitOrder. Thu tiền của khách sau ở "Lịch sử thanh toán → thu thêm".
@@ -330,7 +330,7 @@ window.posOrderMethods = {
     if (!(await this.confirmNotDuplicateSale())) return;
     if (typeof this.canSubmit === "function" && !this.canSubmit()) return;
     if (!window.confirm(
-      "Ghi phiếu BÁN NỢ (thu tiền sau)?\n\nĐơn sẽ được tạo + đẩy HTsoft NHƯNG KHÔNG sinh phiếu thu. "
+      "Ghi phiếu BÁN NỢ (thu tiền sau)?\n\nĐơn sẽ được tạo NHƯNG KHÔNG sinh phiếu thu. "
       + "Nhớ vào 'Lịch sử thanh toán' thu tiền của khách sau."
     )) {
       return;
@@ -831,20 +831,6 @@ window.posOrderMethods = {
           requiresQrPayment && (isWooGateway || !!splitQrRow);
 
         if (!shouldPreservePendingInvoice) {
-          // SNAPSHOT giỏ TRƯỚC khi xóa: luồng tiền mặt/non-QR xóa giỏ NGAY ở đây,
-          // rồi mới đẩy HTsoft trong openPaidReceiptWithViettelReview(). Nếu ĐẨY LỖI
-          // (hết tồn/kết nối...) thì restoreCartAfterPushFail() khôi phục lại giỏ để
-          // nhân viên thấy hàng & bấm "Đẩy lại", KHÔNG phải nhập lại từ đầu.
-          try {
-            this._pushFailSnapshot = {
-              cart: JSON.parse(JSON.stringify(this.getCurrentTab().cart || [])),
-              customer: this.selectedCustomer
-                ? JSON.parse(JSON.stringify(this.selectedCustomer))
-                : null,
-            };
-          } catch (e) {
-            this._pushFailSnapshot = null;
-          }
           this.clearCart();
           this.clearCustomer();
           this.clearSelectedRewards();
@@ -957,7 +943,7 @@ window.posOrderMethods = {
 
   saveOrderToServer() {
     // BÁN NỢ (Ghi thu sau): đọc-và-xoá cờ NGAY để đơn kế tiếp không dính. Gửi
-    // credit_sale=1 -> server tạo đơn + đẩy HTsoft nhưng KHÔNG sinh phiếu thu.
+    // credit_sale=1 -> server tạo đơn nhưng KHÔNG sinh phiếu thu.
     const creditSale = !!this._creditSale;
     this._creditSale = false;
 

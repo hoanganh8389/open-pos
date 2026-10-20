@@ -138,7 +138,7 @@ function my_cron_ten_viec_moi(WP_REST_Request $req)
 2. **Gọi lặp phải an toàn.** Cron có thể gọi trùng / gọi lại: không được gửi 2 lần, ghi trùng. Dùng lại hàm sẵn có đã an toàn
    (`push_invoice_vat`, `clone_invoice_to_vat`…) thay vì viết mới.
 3. **Tự giới hạn mỗi lần gọi** (≤ ~45 giây + `limit`), phần còn lại trả về `left` để lần sau làm. Một lần gọi web không giữ được
-   hàng chục phút — việc dài thì đặt lịch "mỗi 1 phút trong khung giờ" (như `vat-db`).
+   hàng chục phút — việc dài thì đặt lịch "mỗi 1 phút trong khung giờ".
 4. **Có `dry=1`.** Việc nào CÓ GHI dữ liệu đều phải có chế độ chỉ đếm để thử trước.
 5. **Bên kia từ chối thì dừng, không cố đẩy.** Lỗi liên tiếp → dừng + nghỉ (xem `job_vat_db`: 3 lỗi liên tiếp, nghỉ 45 phút).
 6. **Không tự động việc có hệ quả pháp lý** (phát hành hoá đơn Viettel…) khi chủ hệ thống chưa duyệt riêng. Mặc định chỉ kiểm tra + báo.
@@ -210,8 +210,6 @@ Mã: `tgs_pos/functions/class-tgs-pos-cron-api.php` (kiểm khoá + các việc)
 |---|---|---|
 | `ping` | `/wp-json/tgs-pos/v1/cron/ping` | Thử kết nối + khoá |
 | `tax-unsent` | `/wp-json/tgs-pos/v1/cron/tax-unsent` | Quét shop đang áp dụng thuế, báo Zalo shop còn chứng từ chưa có số hoá đơn. **Chỉ đọc**, không gửi gì cho Viettel |
-| `vat-htsoft` | `/wp-json/tgs-pos/v1/cron/vat-htsoft` | Phiếu bán / phiếu hoàn **đã có số hoá đơn điện tử mà chưa đẩy VAT lên HTsoft** thì tự đẩy (gọi `push_invoice_vat` / `push_return_vat` như nút "Đẩy VAT hàng loạt lên HTsoft" của tgs-bc-tk). **Có ghi lên HTsoft.** Không đẩy lại phiếu đã xong |
-| `vat-db` | `/wp-json/tgs-pos/v1/cron/vat-db` | Phiếu **đã đẩy VAT HTsoft mà chưa vào DB VAT** thì clone sang DB VAT kê khai. **Có ghi sang DB VAT.** Chạy ban đêm theo lô |
 | `price-sync` | `/wp-json/tgs-pos/v1/cron/price-sync` | Đồng bộ **giá + đơn vị tính + tỉ lệ quy đổi + ĐVT bán chính + gán website ↔ bảng giá** từ HTsoft (đúng các bước của trang "Quản lý đơn vị tính và giá theo ĐVT"), làm mới cache giá, ghi **nhật ký thay đổi**. Chỉ ĐỌC HTsoft. Đăng ký ở plugin `tgs_htsoft_stock_converter` |
 | `alert` | `/wp-json/tgs-pos/v1/cron/alert?key=<khoá>` | Nhận báo lỗi từ app cron → Zalo người phụ trách (dán vào app cron → Cài đặt → Địa chỉ báo lỗi) |
 
@@ -221,11 +219,9 @@ Mã: `tgs_pos/functions/class-tgs-pos-cron-api.php` (kiểm khoá + các việc)
 |---|---|---|
 | Thử kết nối | `ping` | Mỗi 10 phút, cả ngày (canh server chính) |
 | Kiểm tra gửi thuế | `tax-unsent` | Mỗi 30 phút, 07:00–22:30 |
-| Bước 1 - Tự đẩy VAT HTsoft | `vat-htsoft` | Mỗi 30 phút, 08:10–22:40 |
-| Bước 2 - Đẩy DB VAT | `vat-db` | Mỗi 1 phút, 23:30–05:30 (vắt qua nửa đêm), chờ tối đa 120 giây |
 
-Quy trình cả ngày: shop gửi thuế xong trước 21:30 → `tax-unsent` nhắc shop còn sót → `vat-htsoft` đưa VAT lên HTsoft →
-đêm `vat-db` đưa sang DB VAT kê khai. Phiếu phải qua bước trước mới tới bước sau.
+Hai việc `vat-htsoft` (đẩy VAT lên HTsoft) và `vat-db` (đẩy DB VAT) đã BỎ ngày 20/10/2026 — chứng từ sang phần mềm
+kế toán mới qua tgs_accounting_bridge. Xoá 2 việc đó trong app cron (gọi vào sẽ báo "không có việc").
 
 ### Luật của `tax-unsent`
 
@@ -238,56 +234,6 @@ Quy trình cả ngày: shop gửi thuế xong trước 21:30 → `tax-unsent` nh
   nhóm (mặc định TẮT). Tin **gom theo nhóm**: 1 nhóm 1 tin liệt kê mã shop – tên – số lỗi / chưa gửi, không ghi mã phiếu;
   dài quá giới hạn thì tách 2–3 tin. Shop đã gửi hết thì không báo.
 - Thử mà không gửi Zalo: thêm `notify=0` vào "Dữ liệu gửi kèm" của việc.
-
-### Luật của `vat-htsoft`
-
-- Cùng danh sách shop áp dụng thuế; shop **tắt công tắc đẩy VAT** thì bỏ qua (ghi chú "shop tắt đẩy VAT").
-- Chọn phiếu: trong ngày (tham số `days=1..7`), hoá đơn `done` + có số, mã phiếu **không còn là BT** (đã lên HTsoft),
-  bỏ bill Z, và `advance_meta.htsoft_vat.state` ≠ `done`. Phiếu đang `error` được thử lại.
-- Mỗi lần gọi tối đa 60 phiếu / 40 giây (`limit`), còn lại để lần sau. Khoá sổ → bỏ qua.
-- Có phiếu đẩy lỗi → lần chạy tính là LỖI (hiện đỏ, tính vào báo lỗi liên tiếp).
-- Thử không đẩy: `dry=1` ở "Dữ liệu gửi kèm" (chỉ đếm).
-
-### Luật của `vat-db` (bước cuối, chạy ban đêm)
-
-- Chọn phiếu: phiếu bán + phiếu hoàn (bỏ bill Z) **đã đẩy VAT HTsoft** (`htsoft_vat.state = done`), mã không còn BT, mà
-  nhật ký DB VAT (`TGS_BCTK_VatDb_Log`) chưa ghi thành công. Đẩy bằng `clone_invoice_to_vat` + ghi nhật ký y như nút tay,
-  nên kết quả hiện luôn ở cột "Trạng thái DB VAT".
-- Ngày xử lý: gọi lúc **00:00–06:59 → phiếu NGÀY HÔM TRƯỚC**; còn lại → hôm nay. Ép ngày: `date=2026-10-03`.
-- Mỗi lần gọi làm một lô ~45 giây (`budget`, `limit`), trả `left` = số còn lại. Muốn chạy "tối đa 30 phút" thì đặt lịch
-  **mỗi 1 phút trong khung 30 phút**; hết việc thì các lần gọi sau chỉ trả "không còn phiếu".
-- **Không cố đẩy khi bị từ chối**: 3 phiếu lỗi liên tiếp → DỪNG, nghỉ 45 phút (hết khung hiện tại). Phiếu đã thử mà chưa
-  được cũng chờ 45 phút mới thử lại (tức khung giờ kế). Trong lúc nghỉ, lần gọi trả LỖI "Đang tạm nghỉ…" → Zalo báo 1 lần.
-- **Zalo người phụ trách mỗi ĐỢT** (đợt = các lần gọi liền nhau, cách nhau ≤ 20 phút): lúc bắt đầu (cần đẩy bao nhiêu),
-  lúc xong (đẩy được / lỗi / bỏ qua / chờ đợt sau) hoặc lúc phải dừng; đợt trước hết khung mà chưa xong thì báo bù ở đầu
-  đợt sau. Không có phiếu nào cũng báo 1 tin "đã đủ". `dry=1` không gửi Zalo.
-- Lịch: **một việc**, mỗi 1 phút, khung 23:30–05:30, chờ tối đa 120 giây. Hết phiếu thì các lần gọi sau không làm gì và
-  không kết nối sang DB VAT. Sau khi phải dừng + nghỉ, nó tự chạy tiếp (Zalo "chạy TIẾP…") rồi báo "XONG".
-- Tốc độ đo 03/10: ~2,5 giây/phiếu (5 phiếu = 12,7 giây) → ~18 phiếu mỗi lần gọi.
-- Thử không đẩy: `dry=1`. Bỏ qua trạng thái nghỉ: `force=1`.
-
-Còn để sau: tự tra số Viettel cho đơn treo; subdomain `cron.dientuchinhhang.com` không dùng (có thể xoá).
-
-### Luật của `price-sync`
-
-- Mã: `tgs_htsoft_stock_converter` — `TGS_HTsoft_Price_Sync::run_all()` (bộ chạy trên máy chủ) + `TGS_HTsoft_Price_Sync_Log` (nhật ký).
-- Các bước: bảng giá → ĐVT (Bảng gốc, kèm ĐVT bán chính) + dọn → giá từng bảng giá liên quan + dọn → gán website ↔ bảng giá →
-  dọn bảng giá HTsoft đã bỏ. Xong thì ghi mốc "đồng bộ lần cuối" và báo `tgs_cache_table_changed` cho 4 bảng giá/ĐVT.
-- Đo 03/10: 35.153 dòng mất ~33–40 giây, xong trong MỘT lần gọi. Chưa xong trong `budget` giây (mặc định 150, tối đa 240) thì trả
-  `again: true` → app cron gọi lại ngay phút sau (tối đa 30 lần liền). Trang cấu hình đang tự đồng bộ thì cron nhường.
-- **Nhật ký thay đổi** (JSONL theo tháng `uploads/tgs-htsoft-logs/price-sync-YYYY-MM.jsonl`, giữ 6 tháng): so dòng đang có với dữ liệu
-  HTsoft TRƯỚC khi ghi đè → ghi đổi giá / đổi tỉ lệ / đổi ĐVT bán chính / dòng mới / HTsoft đã bỏ / bảng giá / website đổi bảng giá +
-  một dòng tổng kết mỗi lần chạy. Bấm đồng bộ tay ở trang cấu hình cũng ghi (nguồn = tên người bấm).
-- Xem: **Quản trị → Công cụ đối chiếu → Nhật ký đồng bộ giá HTsoft** (chỉ super admin).
-- Lịch: mỗi 90 phút, chờ tối đa 280 giây (POS tự tải lại 2 tiếng/lần nên luôn nhận giá mới).
-
-### Khi tăng số shop (10 → 70)
-
-Số đo 03/10/2026 với 10 shop (~350 phiếu/ngày): kiểm tra thuế ~1 giây/lần; đẩy DB VAT ~2,5 giây/phiếu.
-Ước cho 70 shop (~2.450 phiếu/ngày): kiểm tra thuế ~7 giây; DB VAT ~2 giờ 15 phút — vẫn trong khung 23:30–05:30.
-Việc cần làm khi lên 70 shop: gõ `budget=55` vào "Dữ liệu gửi kèm" của việc DB VAT (mỗi lần gọi làm 55 giây).
-Nhật ký DB VAT (tgs-bc-tk `class-bctk-vatdb-log.php`) đã chia file theo tháng + chỉ đọc khoá cần hỏi + tự xoá sau 6 tháng,
-nên không phình theo số shop.
 
 ## 8. Cập nhật / cài lại app
 
@@ -306,5 +252,4 @@ nên không phình theo số shop.
 | Góc phải báo "Cron chưa bật" | Chưa thêm dòng cron ở cPanel | Thêm dòng ở mục 2 |
 | Gọi việc ra `403 REST POST blocked` | `mu-plugins/bizgpt-multisite.php` chặn REST POST của khách | Đã xử lý trong `TGS_POS_Cron_Api` cho `/tgs-pos/v1/cron/` (mục 4). Bản tgs_pos cũ chưa có thì up lại file |
 | Gọi việc ra `403 Sai khoá` | Khoá trong việc khác khoá server (vừa bấm "Đổi khoá mới"?) | Mở trang `tgs_pos_cron_info`, dán lại khoá vào từng việc + địa chỉ báo lỗi |
-| Việc DB VAT đỏ "Đang tạm nghỉ tới HH:MM" | DB VAT từ chối 3 phiếu liên tiếp → tự nghỉ 45 phút | Chờ nó tự chạy lại; cần chạy ngay thì gõ `force=1` vào "Dữ liệu gửi kèm" rồi Chạy ngay |
 | Mỗi phút app cron báo "Vòng trước chưa xong" | Lần gọi trước còn đang chạy (việc dài) | Bình thường — bộ chạy không chồng hai vòng lên nhau |

@@ -121,9 +121,8 @@ if (isset($opt['show']) && is_string($opt['show'])) {
     }
     echo "CODE TÍNH RA:\n";
     echo '  nhãn local nên là              : "' . TGS_POS_Ajax_Receipt_Method::refresh_sale_payment_label($oid, true, true) . "\"\n";
-    echo '  tên HTTT truyền sang HTsoft là : "'
-        . (class_exists('TGS_POS_HTsoft_Invoice_Push') && method_exists('TGS_POS_HTsoft_Invoice_Push', 'httt_label_from_local_receipts')
-            ? TGS_POS_HTsoft_Invoice_Push::httt_label_from_local_receipts($oid) : '(thiếu hàm — code chưa cập nhật?)')
+    echo '  tên HTTT theo phiếu thu local  : "'
+        . (class_exists('TGS_POS_HTsoft_Data') ? TGS_POS_HTsoft_Data::httt_label_from_local_receipts($oid) : '(thiếu TGS_POS_HTsoft_Data)')
         . "\"  (trống = đơn đối trừ / chưa có phiếu thu)\n";
     restore_current_blog();
     exit(0);

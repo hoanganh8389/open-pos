@@ -1,6 +1,5 @@
 /**
- * Modal "TRẢ LẠI TIỀN CHO KHÁCH" cho phiếu hàng bán trả lại — mirror form HTsoft
- * "Trả tiền nhà cung cấp" (HTsoft coi khách trả hàng như NCC).
+ * Modal "TRẢ LẠI TIỀN CHO KHÁCH" cho phiếu hàng bán trả lại.
  *
  * Dùng: window.TGSReturnPayment.open(returnLedgerId, { ajaxUrl, nonce, onDone })
  * Server: tgs_pos_return_payment_info / tgs_pos_return_payment_save (TGS_POS_Return_Payment).
@@ -36,8 +35,6 @@
             + '.tgs-rp-hd h3{margin:0;font-size:18px;font-weight:700}'
             + '.tgs-rp-hd p{margin:2px 0 0;font-size:12.5px;color:#64748b}'
             + '.tgs-rp-x{margin-left:auto;border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:#64748b}'
-            + '.tgs-rp-mode{display:inline-block;margin-top:6px;font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px}'
-            + '.tgs-rp-mode.htsoft{background:#dcfce7;color:#166534}.tgs-rp-mode.local{background:#fef3c7;color:#92400e}'
             + '.tgs-rp-bd{padding:14px 18px;overflow:auto}'
             + '.tgs-rp-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}'
             + '@media(max-width:860px){.tgs-rp-grid{grid-template-columns:1fr}}'
@@ -123,8 +120,7 @@
             + '<div class="tgs-rp" role="dialog" aria-modal="true">'
             + '<div class="tgs-rp-hd"><div>'
             + '<h3>Trả lại tiền cho khách — phiếu hàng bán trả lại ' + esc(line.so_hd) + '</h3>'
-            + '<p>Giống HTsoft "Trả tiền nhà cung cấp" (khách trả hàng được HTsoft ghi nhận là NCC). Trả xong, phiếu hoàn hết nợ.</p>'
-            + '<span class="tgs-rp-mode ' + esc(d.mode) + '">' + esc(d.mode_note) + '</span>'
+            + '<p>Trả xong, phiếu hoàn hết nợ.</p>'
             + '</div><button type="button" class="tgs-rp-x" data-rp-close aria-label="Đóng">×</button></div>'
             + '<div class="tgs-rp-bd">'
             + '<div class="tgs-rp-grid">'
@@ -137,7 +133,7 @@
             + '<label>Diễn giải</label><input data-rp-note maxlength="400" value="' + esc(d.dien_giai) + '">'
             + '</div>'
             + '<div class="tgs-rp-box">'
-            + '<label>Số phiếu TT <span class="req">*</span></label><div><input readonly value="' + esc(d.next_code) + '"><div class="hint">' + (d.mode === 'htsoft' ? 'Mã HTsoft cấp theo chi nhánh lúc Ghi (có thể nhảy số nếu máy khác vừa lập).' : 'Chưa lên HTsoft — dùng mã tạm BT.') + '</div></div>'
+            + '<label>Số phiếu TT <span class="req">*</span></label><div><input readonly value="' + esc(d.next_code) + '"><div class="hint">Mã cấp lúc Ghi.</div></div>'
             + '<label>Ca làm việc <span class="req">*</span></label><select data-rp-ca>' + shifts + '</select>'
             + '<label>Ngày TT <span class="req">*</span></label><input readonly value="' + esc(dmy(d.ngay_tt)) + '">'
             + '<label>Ngân hàng (rút)</label><div class="bank"><input data-rp-bank-search placeholder="Gõ mã/tên ngân hàng để lọc… (để trống = chi tiền mặt)"><select data-rp-bank>' + bankOptions(d.banks || [], '') + '</select></div>'

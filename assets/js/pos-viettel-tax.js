@@ -1106,10 +1106,6 @@ function initViettelTaxPage() {
         this.moveConfirm = this.emptyMoveConfirm();
         await this.refreshReviewLines();
         this.showToast('success', result?.data?.message || 'Đã chuyển dòng hàng.');
-        // Đồng bộ HTsoft (bill Z) lỗi -> cảnh báo, không chặn (local đã chuyển xong).
-        if (result?.data?.htsoft_warning) {
-          this.showToast('warning', 'HTsoft: ' + result.data.htsoft_warning);
-        }
       } catch (err) {
         this.moveConfirm = {
           ...this.moveConfirm,

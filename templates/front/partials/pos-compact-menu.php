@@ -329,11 +329,12 @@ $tgs_touch_theme  = isset($tgs_touch_theme) ? (bool) $tgs_touch_theme : false;
                                 chỉnh tồn kho" giữa thanh menu. Bấm vào vẫn phải
                                 nhập mật khẩu mới tạo được phiếu.
 
-                                ẨN HẲN khi site ĐANG BẬT "Cho đẩy HTsoft": lúc đó là
-                                chạy thật (ghi vào HTsoft), nghịch tồn kho test rất
-                                nguy hiểm. Site chưa bật đẩy thì vẫn còn nút để test.
+                                CHỈ HIỆN ở máy test (WP_ENVIRONMENT_TYPE = local /
+                                development / staging): shop thật mà nghịch tồn kho
+                                test rất nguy hiểm. Bật tay: filter
+                                'tgs_pos_show_fake_stock_button'.
                             -->
-                            <?php if (!(class_exists('TGS_POS_HTsoft_Invoice_Push') && TGS_POS_HTsoft_Invoice_Push::push_enabled())) : ?>
+                            <?php if (apply_filters('tgs_pos_show_fake_stock_button', wp_get_environment_type() !== 'production')) : ?>
                             <button type="button" x-on:click="openFakeStockModal()"
                                 class="pos-compact-menu__btn pos-compact-menu__btn--tester"
                                 aria-label="Điều chỉnh tồn kho (test)"

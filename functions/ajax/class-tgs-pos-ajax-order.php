@@ -222,9 +222,9 @@ class TGS_POS_Ajax_Order
         /*
          * ─── GHI PHIẾU — THU TIỀN SAU (bán nợ) ──────────────────────────────
          *
-         * Nút "Ghi (thu sau)" ở khu thanh toán: đơn vẫn tạo + đẩy HTsoft y như
-         * thường, NHƯNG KHÔNG sinh phiếu thu nào (coi như bán nợ). Thu tiền của
-         * khách sau qua "Lịch sử thanh toán → thu thêm" (đã re-đẩy HTsoft). Dùng
+         * Nút "Ghi (thu sau)" ở khu thanh toán: đơn vẫn tạo như thường, NHƯNG
+         * KHÔNG sinh phiếu thu nào (coi như bán nợ). Thu tiền của khách sau qua
+         * "Lịch sử thanh toán → thu thêm". Dùng
          * cho lúc lỗi/khách chưa trả. Bắn Zalo cảnh báo sau khi tạo xong.
          */
         $credit_sale = !empty($_POST['credit_sale']);
@@ -293,32 +293,11 @@ class TGS_POS_Ajax_Order
         $products_data = self::force_promo_split_lines_free($products_data);
 
         /*
-         * ─── CỔNG HTsoft: HTsoft LÀ GỐC GIÁ / THUẾ / ĐVT ─────────────────────
-         *
-         * Site bật đẩy HTsoft → hỏi thẳng HTsoft trước khi tạo bất kỳ phiếu
-         * nào; lệch thì CHẶN, báo từng dòng, POS nạp lại giá HTsoft. HTsoft
-         * không trả lời → vẫn bán (lưu local). Đặt TRƯỚC cổng thuế: cổng này
-         * ghi ngược thuế HTsoft về catalog, cổng thuế + tổng tiền đọc sau đó.
-         * Xem functions/class-tgs-pos-htsoft-price-guard.php.
+         * ĐVT theo BẢNG GỐC quy đổi (không theo global_product_unit): giỏ có lúc lùi về ĐVT sản phẩm global ("túi")
+         * trong khi Bảng gốc là "Túi" — đưa tên về đúng Bảng gốc trước khi ghi phiếu. Xem TGS_POS_Unit_Normalizer.
          */
-        if (class_exists('TGS_POS_HTsoft_Price_Guard')) {
-            /*
-             * ĐVT theo BẢNG GỐC quy đổi (tgs_htsoft_stock_converter, cache global.pricing),
-             * không theo global_product_unit: giỏ có lúc lùi về ĐVT sản phẩm global
-             * ("túi") trong khi Bảng gốc/HTsoft là "Túi" → bị chặn oan. Đưa tên về đúng
-             * Bảng gốc trước cổng — và cho phiếu + đẩy HTsoft dùng chung tên đó.
-             */
-            if (is_array($products_data)) {
-                $products_data = TGS_POS_HTsoft_Price_Guard::normalize_units($products_data);
-            }
-            $htsoft_gate = TGS_POS_HTsoft_Price_Guard::check(is_array($products_data) ? $products_data : []);
-            if (is_wp_error($htsoft_gate)) {
-                wp_send_json_error([
-                    'message'    => $htsoft_gate->get_error_message(),
-                    'code'       => $htsoft_gate->get_error_code(),
-                    'mismatches' => $htsoft_gate->get_error_data()['mismatches'] ?? [],
-                ]);
-            }
+        if (is_array($products_data) && class_exists('TGS_POS_Unit_Normalizer')) {
+            $products_data = TGS_POS_Unit_Normalizer::normalize_units($products_data);
         }
 
         /*
@@ -690,12 +669,7 @@ class TGS_POS_Ajax_Order
             ]);
         }
 
-        // Các phương thức khác: commit trực tiếp vào ledger.
-        // Đây là đường TIỀN MẶT / CHUYỂN KHOẢN THỦ CÔNG (tiền CHƯA bị bắt điện tử) —
-        // bật đẩy HTsoft NGAY trong transaction commit: HTsoft từ chối thì ROLLBACK,
-        // KHÔNG để lại phiếu rác (xem TGS_POS_Order_Handler::create_order). Đường cổng
-        // QR đã bắt tiền (check_payment_status) KHÔNG gắn cờ này -> giữ đơn, đẩy lại sau.
-        $sale_args['htsoft_push_inline'] = true;
+        // Các phương thức khác (tiền mặt / chuyển khoản thủ công): commit trực tiếp vào ledger.
         $commit_result = self::commit_pos_sale($sale_args);
 
         if (is_wp_error($commit_result)) {
@@ -774,27 +748,14 @@ class TGS_POS_Ajax_Order
     {
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
-        /*
-         * SỐ PHIẾU LẤY TỪ HTsoft (gốc). sp_GetMaxCode2 là MAX+1, KHÔNG tiêu số —
-         * nhiều tab thấy cùng một số cho tới khi có phiếu thật lưu vào HTsoft
-         * (chống trùng dồn về lúc tạo hóa đơn). Cổng HTsoft chưa sẵn / site chưa
-         * map chi nhánh -> rơi về peek() local để POS vẫn hiển thị được số.
-         */
+        // Số phiếu kế tiếp theo bộ đếm của chính shop (TGS_POS_Sale_Code) — chỉ hiển thị, chốt lúc lưu.
         $sale_code = self::next_sale_code_for_display();
 
         if ($sale_code === '') {
             wp_send_json_error(['message' => 'Khong the cap ma hoa don moi']);
         }
 
-        // Kèm ngữ cảnh chi nhánh (mở rộng sau: kho mặc định, ca, tỉ giá...).
-        $ctx = ['sale_code' => $sale_code];
-        if (class_exists('TGS_POS_HTsoft_Sale_Code')) {
-            $b = TGS_POS_HTsoft_Sale_Code::branch();
-            $ctx['srid']   = $b['srid'];
-            $ctx['branch'] = $b['ten'];
-        }
-
-        wp_send_json_success($ctx);
+        wp_send_json_success(['sale_code' => $sale_code]);
     }
 
     public static function reserve_prefetched_sale_codes($count = 1)
@@ -802,7 +763,7 @@ class TGS_POS_Ajax_Order
         /*
          * Không còn "đặt trước" nhiều mã khác nhau: chỉ bơm MỘT số kế tiếp (giữ
          * cấu trúc mảng để JS không phải sửa). Các tab dùng chung số; chống trùng
-         * dồn về lúc lưu. Nguồn: HTsoft (gốc), rơi về peek() local nếu chưa lấy được.
+         * dồn về lúc lưu. Nguồn: bộ đếm của shop (peek).
          */
         $peek = self::next_sale_code_for_display();
         if ($peek !== '') {
@@ -1087,9 +1048,6 @@ class TGS_POS_Ajax_Order
             'code_reassigned' => $result['code_reassigned'] ?? self::$sale_code_reassigned_from,
             'promo_split' => $promo_split,
             'has_promo_split' => $promo_split ? 1 : 0,
-            // Đã lưu local (mã BT) nhưng chưa đẩy được HTsoft (hết tồn/kết nối) -> FE báo nhẹ.
-            'htsoft_push_pending' => !empty($result['htsoft_push_pending']),
-            'htsoft_push_error'   => (string) ($result['htsoft_push_error'] ?? ''),
             // Trả về để màn hình hóa đơn biết đơn đã có ghi chú hay chưa —
             // this.orderNote phía POS đã bị xóa cùng giỏ hàng ở bước này.
             'order_note' => (string) ($args['order_note'] ?? ''),
@@ -1158,8 +1116,7 @@ class TGS_POS_Ajax_Order
             // phiếu bán mới thu lại đúng bấy nhiêu, cũng tiền mặt.
             'payment_method' => 'cash',
             'auto_complete' => true,
-            // Đánh dấu hoàn KÈM ĐỔI TRẢ -> đẩy HTsoft dùng HTTT "Đối trừ công nợ" cho
-            // phiếu hoàn (xem TGS_POS_HTsoft_Invoice_Push::on_return_committed()).
+            // Đánh dấu hoàn KÈM ĐỔI TRẢ (đối trừ với phiếu bán mới).
             'is_exchange' => true,
         ];
 
@@ -1640,35 +1597,11 @@ class TGS_POS_Ajax_Order
     }
 
     /**
-     * SỐ PHIẾU KẾ TIẾP để HIỂN THỊ (mở tab mới / gợi ý tab sau khi lưu).
-     *
-     * Gốc là HTsoft: sp_GetMaxCode2 theo chi nhánh của site (MAX+1, không tiêu
-     * số). Cổng HTsoft chưa sẵn / site chưa map chi nhánh -> rơi về peek() local
-     * để POS vẫn có số hiển thị. KHÔNG chốt số ở đây — chốt (và tạo ở HTsoft) là
-     * việc của lúc lưu hóa đơn.
+     * SỐ PHIẾU KẾ TIẾP để HIỂN THỊ (mở tab mới / gợi ý tab sau khi lưu): bộ đếm của shop là gốc
+     * (số cuối đã lưu + 1). KHÔNG chốt số ở đây — chốt là việc của lúc lưu hóa đơn.
      */
     private static function next_sale_code_for_display()
     {
-        // Chỉ lấy MAX+1 của HTsoft khi site ĐANG BẬT đẩy. Site TẮT thì HTsoft không
-        // nhận phiếu nào -> MAX+1 đứng im -> mọi tab thấy CÙNG số (trùng). Khi tắt,
-        // dùng bộ đếm local (theo thứ tự db local) như yêu cầu.
-        $push_on = class_exists('TGS_POS_HTsoft_Invoice_Push')
-            && TGS_POS_HTsoft_Invoice_Push::push_enabled();
-        /*
-         * Chế độ mã 'htsoft' (tuân theo lệ mã HTsoft, 09/10/2026): BỘ ĐẾM CỦA
-         * MÌNH là gốc — số kế tiếp = số cuối đã lưu + 1, đọc thẳng DB mỗi lần
-         * mở tab. Không hỏi HTsoft (khi đẩy, mình gửi kèm đúng số này lên).
-         */
-        // Chốt 09/10/2026: BTsoft cấp mã ở MỌI chế độ, HTsoft không cấp số nữa →
-        // không bao giờ hỏi số kế tiếp của HTsoft (trừ khi lớp cấp mã chưa nạp).
-        $own_series = class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'mode');
-        if ($push_on && !$own_series && class_exists('TGS_POS_HTsoft_Sale_Code')) {
-            $htsoft = TGS_POS_HTsoft_Sale_Code::next();
-            if ($htsoft !== '') {
-                return $htsoft;
-            }
-        }
-
         if (class_exists('TGS_POS_Sale_Code')) {
             $peek = TGS_POS_Sale_Code::peek();
             if ($peek !== '') {
@@ -6586,21 +6519,6 @@ class TGS_POS_Ajax_Order
             ]);
         }
 
-        // Đẩy phiếu thu THU THÊM vào hóa đơn HTsoft đã có (nếu đơn đã đẩy). Lỗi -> cảnh báo,
-        // KHÔNG chặn (phiếu thu local đã lưu).
-        $htsoft_warning = '';
-        if (class_exists('TGS_POS_HTsoft_Invoice_Push') && TGS_POS_HTsoft_Invoice_Push::ready()) {
-            $hs = TGS_POS_HTsoft_Invoice_Push::push_extra_receipts($order_id, [[
-                'local_receipt_id' => $receipt_id,
-                'method'           => $method,
-                'amount'           => $amount,
-                'label'            => (string) ($receipt_meta['payment_method_label'] ?? ''),
-            ]]);
-            if (is_array($hs) && empty($hs['ok'])) {
-                $htsoft_warning = (string) ($hs['error'] ?? 'Đẩy phiếu thu vào HTsoft chưa xong.');
-            }
-        }
-
         $resp = [
             'message' => sprintf(
                 'Đã thu thêm %sđ cho đơn %s.',
@@ -6610,9 +6528,6 @@ class TGS_POS_Ajax_Order
             'receipt_id' => $receipt_id,
             'payments' => self::collect_order_payments($order_id),
         ];
-        if ($htsoft_warning !== '') {
-            $resp['htsoft_warning'] = $htsoft_warning;
-        }
         wp_send_json_success($resp);
     }
 
@@ -6918,26 +6833,6 @@ class TGS_POS_Ajax_Order
             ]);
         }
 
-        // Đẩy các phiếu thu THU THÊM (Đa HTTT) vào hóa đơn HTsoft đã có. $new_receipt_ids
-        // cùng thứ tự với $lines. Lỗi -> cảnh báo, KHÔNG chặn.
-        $htsoft_warning = '';
-        if (class_exists('TGS_POS_HTsoft_Invoice_Push') && TGS_POS_HTsoft_Invoice_Push::ready()) {
-            $extra = [];
-            foreach ($lines as $i => $line) {
-                $lbl = (string) ($line['label'] ?? '');
-                $extra[] = [
-                    'local_receipt_id' => (int) ($new_receipt_ids[$i] ?? 0),
-                    'method'           => (string) $line['method'],
-                    'amount'           => $line['amount'],
-                    'label'            => $lbl !== '' ? $lbl : self::get_payment_method_label((string) $line['method']),
-                ];
-            }
-            $hs = TGS_POS_HTsoft_Invoice_Push::push_extra_receipts($order_id, $extra);
-            if (is_array($hs) && empty($hs['ok'])) {
-                $htsoft_warning = (string) ($hs['error'] ?? 'Đẩy phiếu thu vào HTsoft chưa xong.');
-            }
-        }
-
         $resp = [
             'message' => sprintf(
                 'Đã thu thêm %sđ cho đơn %s bằng %d hình thức.',
@@ -6948,9 +6843,6 @@ class TGS_POS_Ajax_Order
             'new_receipt_ids' => $new_receipt_ids,
             'payments' => self::collect_order_payments($order_id),
         ];
-        if ($htsoft_warning !== '') {
-            $resp['htsoft_warning'] = $htsoft_warning;
-        }
         wp_send_json_success($resp);
     }
 
@@ -8686,24 +8578,10 @@ class TGS_POS_Ajax_Order
             ]);
         }
 
-        // ─── ĐẨY GHI CHÚ LÊN HTsoft (BANHOADON.DIENGIAI) nếu đơn đã lên HTsoft ───
-        // Đơn mã BT (chưa đẩy) hoặc site tắt đẩy -> no-op. Lỗi -> cảnh báo nhẹ, không chặn.
-        $htsoft_note_warning = '';
-        if (class_exists('TGS_POS_HTsoft_Invoice_Push')) {
-            $hn = TGS_POS_HTsoft_Invoice_Push::push_invoice_note($ledger_id);
-            if (empty($hn['ok'])) {
-                $htsoft_note_warning = (string) ($hn['error'] ?? 'Chưa cập nhật được ghi chú lên HTsoft.');
-            }
-        }
-
-        $resp = [
+        wp_send_json_success([
             'ledger_id' => $ledger_id,
             'order_note' => self::extract_order_note($new_ledger_note),
-        ];
-        if ($htsoft_note_warning !== '') {
-            $resp['htsoft_warning'] = $htsoft_note_warning;
-        }
-        wp_send_json_success($resp);
+        ]);
     }
 
     /**
@@ -9115,14 +8993,6 @@ class TGS_POS_Ajax_Order
                     $wc_order_id
                 );
 
-                /*
-                 * HTsoft LÀ GỐC (site bật đẩy): cổng QR xác nhận xong cũng phải HTsoft
-                 * NHẬN mới ghi sổ local. HTsoft từ chối (hết tồn) -> create_order ROLLBACK,
-                 * KHÔNG để lại phiếu rác + payload GIỮ 'pending' (mark_payload_committed
-                 * không chạy vì lỗi ở dưới) -> lần check kế tiếp tự đẩy lại; sửa được tồn
-                 * là lên đơn. Tiền QR đã vào ngân hàng thì đối soát/hoàn thủ công.
-                 */
-                $pending_args['htsoft_push_inline'] = true;
                 $commit_result = self::commit_pos_sale($pending_args);
                 if (is_wp_error($commit_result)) {
                     self::release_runtime_lock($commit_lock_key);
@@ -9493,31 +9363,6 @@ class TGS_POS_Ajax_Order
             }
 
             self::$gift_lookup_cache['stock'][$product_id] = max(0, (int) $stock);
-        }
-
-        /*
-         * NGUỒN TỒN quà tặng theo cấu hình module 'inventory_by_item' (Nguồn dữ liệu module):
-         * shop BẬT ĐẨY -> đè tồn HTsoft (gốc) cho SL tồn + đánh dấu HẾT TỒN ở modal khuyến mãi;
-         * lỗi/tắt đẩy/chế độ local -> giữ tồn local. HTsoft SOLUONG theo MHCODE(=SKU) là tổng tồn
-         * (đủ cho cả mã theo dõi HSD). 1 batch cho mọi mã quà.
-         */
-        if (class_exists('TGS_POS_HTsoft_Invoice_Push')) {
-            $sku_by_pid = [];
-            foreach ($all_rows as $row) {
-                $sku = trim((string) ($row['global_product_sku'] ?? ''));
-                $pid = (int) ($row['global_product_name_id'] ?? 0);
-                if ($sku !== '' && $pid > 0) {
-                    $sku_by_pid[$pid] = $sku;
-                }
-            }
-            $ht = TGS_POS_HTsoft_Invoice_Push::stock_via_registry(array_values(array_unique($sku_by_pid)));
-            if (is_array($ht)) {
-                foreach ($sku_by_pid as $pid => $sku) {
-                    if (array_key_exists($sku, $ht)) {
-                        self::$gift_lookup_cache['stock'][$pid] = max(0, (int) $ht[$sku]);
-                    }
-                }
-            }
         }
     }
 

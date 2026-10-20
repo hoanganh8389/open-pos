@@ -22,12 +22,7 @@ class TGS_POS_Ajax_Internal_Transfer
         add_action('wp_ajax_tgs_pos_internal_transfer_reject', [__CLASS__, 'reject_ticket']);
         add_action('wp_ajax_tgs_pos_internal_transfer_restore', [__CLASS__, 'restore_ticket']);
         add_action('wp_ajax_tgs_pos_internal_transfer_unapprove', [__CLASS__, 'unapprove_ticket']);
-        add_action('wp_ajax_tgs_pos_internal_transfer_repush_htsoft', [__CLASS__, 'repush_htsoft_ticket']);
         add_action('wp_ajax_tgs_pos_internal_transfer_save_notes', [__CLASS__, 'save_notes']);
-        // Đồng bộ phiếu chuyển kho từ HTsoft (materialize per-shop). dry=1 → chỉ xem trước.
-        add_action('wp_ajax_tgs_pos_internal_transfer_sync', [__CLASS__, 'sync_from_htsoft']);
-        // Poll NỀN toàn POS (mọi trang, kể cả bán hàng): tự đồng bộ (throttle 60s) → báo phiếu mới.
-        add_action('wp_ajax_tgs_pos_transfer_check', [__CLASS__, 'transfer_check']);
         // Nhật ký thay đổi chuyển kho (JSONL) — hiển thị thân thiện, giữ tối đa 10 ngày.
         add_action('wp_ajax_tgs_pos_transfer_log', [__CLASS__, 'transfer_log']);
     }
@@ -152,51 +147,9 @@ class TGS_POS_Ajax_Internal_Transfer
         ];
     }
 
-    /**
-     * Poll nền: chạy auto-sync (đã throttle 60s) rồi trả số phiếu vừa tạo/sửa để
-     * client hiện modal cảnh báo — dùng trên MỌI trang POS, không chỉ màn "Phiếu nội bộ".
-     */
-    public static function transfer_check()
-    {
-        self::guard();
-        // KIỂM SOÁT PER-SHOP: chỉ QUERY HTsoft khi shop này được BẬT ở trang cấu hình
-        // (Quản trị → Quét chuyển kho HTsoft). Mặc định TẮT -> trả 0/0, KHÔNG chạm HTsoft.
-        if (class_exists('TGS_POS_Transfer_Poll') && !TGS_POS_Transfer_Poll::is_enabled()) {
-            wp_send_json_success(['created' => 0, 'updated' => 0, 'skipped' => 'disabled']);
-        }
-        $auto = class_exists('TGS_POS_Transfer_Sync') ? TGS_POS_Transfer_Sync::maybe_auto_sync() : null;
-        wp_send_json_success([
-            'created' => is_array($auto) ? (int) ($auto['created'] ?? 0) : 0,
-            'updated' => is_array($auto) ? (int) ($auto['updated'] ?? 0) : 0,
-        ]);
-    }
-
-    /**
-     * Kéo phiếu chuyển kho từ HTsoft về cho shop hiện tại (đầu xuất auto-duyệt,
-     * đầu nhập chờ duyệt). $_POST['dry']=1 → chỉ TÍNH sẽ tạo gì, KHÔNG ghi.
-     */
-    public static function sync_from_htsoft()
-    {
-        self::guard();
-
-        if (!class_exists('TGS_POS_Transfer_Sync')) {
-            wp_send_json_error(['message' => 'Thiếu module đồng bộ chuyển kho.'], 500);
-        }
-        $dry    = !empty($_POST['dry']);
-        // Bấm tay "Đồng bộ HTsoft" → quét lại TOÀN cửa sổ 7 ngày (không chỉ phần sau mốc).
-        $result = TGS_POS_Transfer_Sync::sync_current_shop($dry, true);
-        wp_send_json_success($result);
-    }
-
     public static function list_tickets()
     {
         self::guard();
-
-        // Tự đồng bộ phiếu chuyển kho mới từ HTsoft (throttle 60s, chỉ sau khi đã bấm đồng bộ tay 1 lần).
-        $auto_synced = null;
-        if (class_exists('TGS_POS_Transfer_Sync')) {
-            $auto_synced = TGS_POS_Transfer_Sync::maybe_auto_sync();
-        }
 
         $result = TGS_POS_Internal_Transfer_Service::get_list([
             'direction' => sanitize_key(wp_unslash($_POST['direction'] ?? 'all')),
@@ -207,10 +160,6 @@ class TGS_POS_Ajax_Internal_Transfer
             'page'      => (int) ($_POST['page'] ?? 1),
             'per_page'  => (int) ($_POST['per_page'] ?? 0),
         ]);
-
-        if (is_array($auto_synced) && ((int) ($auto_synced['created'] ?? 0) + (int) ($auto_synced['updated'] ?? 0)) > 0) {
-            $result['auto_sync'] = $auto_synced; // {created, updated} → client hiện modal toàn trang
-        }
 
         wp_send_json_success($result);
     }
@@ -298,14 +247,6 @@ class TGS_POS_Ajax_Internal_Transfer
         }
 
         $result = TGS_POS_Internal_Transfer_Service::unapprove((int) ($_POST['ledger_id'] ?? 0));
-        self::reply($result);
-    }
-
-    public static function repush_htsoft_ticket()
-    {
-        self::guard();
-
-        $result = TGS_POS_Internal_Transfer_Service::repush_htsoft_approve((int) ($_POST['ledger_id'] ?? 0));
         self::reply($result);
     }
 
