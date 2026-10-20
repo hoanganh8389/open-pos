@@ -53,52 +53,43 @@ class TGS_POS_Ajax_Adjustment_Export
     }
 
     /**
-     * DANH SÁCH MÃ LÝ DO shop ĐƯỢC PHÉP xuất điều chỉnh (nhóm "dùng nội bộ") — LỌC bớt khỏi 42 lý do
-     * HTsoft để nhân viên không chọn nhầm lý do bán / chuyển kho / trả NCC (đẩy sai hạch toán).
-     * Kế toán chỉnh qua filter 'tgs_pos_adjustment_reason_codes'. So khớp KHÔNG phân biệt hoa/thường.
+     * LÝ DO xuất điều chỉnh (nhóm "dùng nội bộ") — danh sách cố định, mã giữ nguyên như phiếu cũ để báo cáo
+     * không lệch. Chỉnh qua filter 'tgs_pos_adjustment_reasons' ([mã => tên]). (Không còn đọc từ HTsoft, 20/10/2026.)
      */
-    private static function allowed_reason_codes()
-    {
-        $codes = [
-            'XSD1', 'XSD2',                 // Xuất sử dụng Vật tư/HH cho BP BH/QL
-            'XMKT1', 'CPMAR',               // Dùng thử KH / CP marketing
-            'XTA', 'XTA1.2', 'XTA1.4', 'XTA2', 'XTA3', 'XTA_64113', 'XTA_64118', 'XTA_642', // Tặng/thưởng/ngoại giao
-            'XDT_641', 'XDT_642',           // Đào tạo BP BH/QL
-            'XHH01', 'XHH02', 'XHH03',      // Hủy hỏng / thất thoát / cận date
-            'XKK',                          // Kiểm kê
-            'XDC',                          // Điều chỉnh kho / mã
-        ];
-        $codes = apply_filters('tgs_pos_adjustment_reason_codes', $codes);
-        $out = [];
-        foreach ((array) $codes as $c) {
-            $c = strtoupper(trim((string) $c));
-            if ($c !== '') {
-                $out[$c] = true;
-            }
-        }
-        return $out;
-    }
-
     private static function get_reason_options()
     {
-        $allowed = self::allowed_reason_codes();
-        $opts = [];
-        if (class_exists('TGS_POS_HTsoft_Data')) {
-            foreach ((array) TGS_POS_HTsoft_Data::export_reasons() as $r) {
-                $code = trim((string) ($r['code'] ?? ''));
-                // CHỈ giữ lý do trong nhóm dùng nội bộ.
-                if ($code !== '' && isset($allowed[strtoupper($code)])) {
-                    $opts[$code] = trim((string) ($r['label'] ?? '')) ?: $code;
-                }
+        $opts = apply_filters('tgs_pos_adjustment_reasons', [
+            'XSD1'      => 'Xuất sử dụng vật tư / hàng hoá cho bộ phận bán hàng',
+            'XSD2'      => 'Xuất sử dụng vật tư / hàng hoá cho bộ phận quản lý',
+            'XMKT1'     => 'Xuất dùng thử cho khách hàng',
+            'CPMAR'     => 'Chi phí marketing',
+            'XTA'       => 'Xuất tặng',
+            'XTA1.2'    => 'Xuất tặng (XTA1.2)',
+            'XTA1.4'    => 'Xuất tặng (XTA1.4)',
+            'XTA2'      => 'Xuất thưởng',
+            'XTA3'      => 'Xuất ngoại giao',
+            'XTA_64113' => 'Xuất tặng — chi phí bán hàng (64113)',
+            'XTA_64118' => 'Xuất tặng — chi phí bán hàng khác (64118)',
+            'XTA_642'   => 'Xuất tặng — chi phí quản lý (642)',
+            'XDT_641'   => 'Xuất đào tạo bộ phận bán hàng',
+            'XDT_642'   => 'Xuất đào tạo bộ phận quản lý',
+            'XHH01'     => 'Huỷ hàng hỏng',
+            'XHH02'     => 'Hàng thất thoát',
+            'XHH03'     => 'Huỷ hàng cận date',
+            'XKK'       => 'Xuất kiểm kê',
+            'XDC'       => 'Điều chỉnh kho / mã',
+        ]);
+        $out = [];
+        foreach ((array) $opts as $code => $label) {
+            $code = trim((string) $code);
+            if ($code !== '') {
+                $out[$code] = trim((string) $label) ?: $code;
             }
         }
-        if (!$opts) {
-            $opts = ['XSD1' => 'Xuất sử dụng', 'XMKT1' => 'Xuất Marketing / dùng thử'];
-        }
-        return $opts;
+        return $out ?: ['XSD1' => 'Xuất sử dụng'];
     }
 
-    /** Chuẩn hoá mã lý do — GIỮ NGUYÊN CASE (mã HTsoft viết hoa: XDC/XSD1/XDC-GV). Không thuộc danh sách → mã đầu tiên. */
+    /** Chuẩn hoá mã lý do — GIỮ NGUYÊN CASE (XDC/XSD1/XDC-GV). Không thuộc danh sách → mã đầu tiên. */
     private static function normalize_reason_key($reason_key)
     {
         $reason_key = preg_replace('/[^A-Za-z0-9_\-.]/', '', (string) $reason_key);

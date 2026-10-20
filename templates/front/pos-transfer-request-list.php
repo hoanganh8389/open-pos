@@ -46,7 +46,6 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
             </div>
             <div class="pos-report-sidebar-actions">
                 <a href="<?php echo esc_url(home_url('pos-transfer-request-create')); ?>" class="pos-btn pos-btn-primary">+ Tạo phiếu mới</a>
-                <button type="button" id="poa-btn-resync" class="pos-btn pos-btn-secondary" title="Đọc lại trạng thái phiếu SO của shop từ HTsoft">↻ Đồng bộ lại SO</button>
                 <button type="button" id="poa-btn-cleanup" class="pos-btn pos-btn-danger" title="Xóa vĩnh viễn toàn bộ phiếu đề nghị của shop này">🗑 Xóa toàn bộ (làm sạch)</button>
                 <div id="poa-sync-status" class="text-xs text-gray-500 mt-1" aria-live="polite"></div>
                 <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="poa-list-table"
@@ -60,12 +59,11 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
         <section class="pos-page-card pos-report-table-card">
         <div class="overflow-x-auto pos-table-scroll-frame">
             <table id="poa-list-table" class="min-w-full text-sm pos-smart-grid" data-pos-smart-grid="1"
-                data-grid-schema="transfer-request-list-compact-2" data-smart-grid-server="true" data-excel-server="true">
+                data-grid-schema="transfer-request-list-compact-3" data-smart-grid-server="true" data-excel-server="true">
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
                         <th class="py-2 pr-2" data-filter-key="code">Mã phiếu</th>
                         <th class="py-2 pr-2" data-filter-key="status">Trạng thái</th>
-                        <th class="py-2 pr-2">Đẩy HTsoft</th>
                         <th class="py-2 pr-2" data-filter-key="from_shop" data-grid-grow="1">Shop gửi</th>
                         <th class="py-2 pr-2" data-filter-key="to_shop">Shop nhận</th>
                         <th class="py-2 pr-2" data-filter-key="items">SL dòng</th>
@@ -76,7 +74,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                 </thead>
                 <tbody id="poa-list-body">
                     <tr id="poa-list-empty">
-                        <td colspan="9" class="text-center text-gray-400 py-8">Chưa có phiếu chuyển hàng.</td>
+                        <td colspan="8" class="text-center text-gray-400 py-8">Chưa có phiếu chuyển hàng.</td>
                     </tr>
                 </tbody>
             </table>
@@ -114,21 +112,16 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                         <div class="poa-detail-info-cell"><span>Ngày tạo</span><strong id="poa-d-created"></strong></div>
                         <div class="poa-detail-info-cell"><span>Chi nhánh gửi</span><strong id="poa-d-transfer"></strong></div>
                         <div class="poa-detail-info-cell"><span>Nơi nhận</span><strong id="poa-d-receive"></strong></div>
-                        <div class="poa-detail-info-cell"><span>Nhân viên (HTsoft)</span><strong id="poa-d-employee">—</strong></div>
+                        <div class="poa-detail-info-cell"><span>Nhân viên</span><strong id="poa-d-employee">—</strong></div>
                         <div class="poa-detail-info-cell"><span>Khách hàng</span><strong id="poa-d-customer">—</strong></div>
                         <div class="poa-detail-info-cell"><span>Trạng thái</span><strong id="poa-d-status"></strong></div>
                         <div class="poa-detail-info-cell"><span>Lý do xuất</span><strong id="poa-d-reason">—</strong></div>
-                        <div class="poa-detail-info-cell"><span>SO HTsoft</span><strong id="poa-d-so">—</strong></div>
-                        <div class="poa-detail-info-cell poa-detail-info-empty" aria-hidden="true"></div>
-                        <div class="poa-detail-info-cell poa-detail-info-full"><span>Duyệt bởi</span><strong id="poa-d-approved">—</strong></div>
                         <div class="poa-detail-info-cell poa-detail-info-full"><span>Ghi chú phiếu</span><strong id="poa-d-note">—</strong></div>
-                        <div class="poa-detail-info-cell poa-detail-info-full"><span>Ghi chú từ HTsoft</span><strong id="poa-d-htnote">—</strong></div>
                     </div>
                 </section>
 
                 <div class="poa-detail-actions mb-2 flex justify-end items-center gap-2">
                     <button type="button" id="poa-edit-request" class="pos-btn pos-btn-sm pos-btn-secondary" disabled aria-disabled="true">✎ Sửa phiếu</button>
-                    <button type="button" id="poa-repush-so" class="pos-btn pos-btn-sm pos-btn-primary hidden">⤴ Đẩy SO sang HTsoft</button>
                     <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="poa-detail-table" data-export-filename="chi-tiet-phieu-chuyen-hang">
                         <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
                     </div>
@@ -378,13 +371,6 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
         return map[s] || { label: s || 'Không rõ', cls: 'poa-state--draft' };
     }
 
-    function poaPushBadge(row) {
-        const pushed = String(row.htsoft_mdcode || '').trim() !== '' && String(row.htsoft_mdid || '').trim() !== '';
-        return pushed
-            ? '<span class="poa-state-badge poa-state--pushed">Đã đẩy</span>'
-            : '<span class="poa-state-badge poa-state--not-pushed">Chưa đẩy</span>';
-    }
-
     function poaReceiveBranchLabel(row) {
         const branch = [row?.htsoft_branch_to_code, row?.htsoft_branch_to_name]
             .map(value => String(value || '').trim())
@@ -418,7 +404,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 
         const tbody = document.getElementById('poa-list-body');
         if (!json.success || !Array.isArray(json.data?.rows) || !json.data.rows.length) {
-            tbody.innerHTML = '<tr id="poa-list-empty"><td colspan="9" class="text-center text-gray-400 py-8">Chưa có phiếu chuyển hàng.</td></tr>';
+            tbody.innerHTML = '<tr id="poa-list-empty"><td colspan="8" class="text-center text-gray-400 py-8">Chưa có phiếu chuyển hàng.</td></tr>';
             return;
         }
 
@@ -429,7 +415,6 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                 <tr class="border-b hover:bg-gray-50 cursor-pointer" data-po-id="${poaEsc(row.po_id)}">
                     <td class="py-1 px-1 font-medium">${poaEsc(row.po_code || '')}</td>
                     <td class="py-1 px-1"><span class="poa-state-badge ${st.cls}">${poaEsc(st.label)}</span></td>
-                    <td class="py-1 px-1">${poaPushBadge(row)}</td>
                     <td class="py-1 px-1">${poaEsc(row.transfer_blog_name || row.request_blog_name || '')}</td>
                     <td class="py-1 px-1">${poaEsc(poaReceiveBranchLabel(row))}</td>
                     <td class="py-1 px-1 text-right">${poaFmtNumber(row.total_items || 0)}</td>
@@ -546,15 +531,6 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
         const reasonLabel = String(h.htsoft_reason_label || '').trim();
         document.getElementById('poa-d-reason').textContent =
             [reasonCode, reasonLabel].filter(Boolean).join(' — ') || '—';
-        const soCode = String(h.htsoft_mdcode || '').trim();
-        document.getElementById('poa-d-so').textContent = soCode || 'Chưa đẩy';
-        // Cập nhật ngược từ HTsoft (mỗi lần vào trang tự quét).
-        const appBy = String(h.htsoft_approved_by || '').trim();
-        const appAt = poaFormatDateTime(h.htsoft_approved_date || '');
-        document.getElementById('poa-d-approved').textContent =
-            appBy ? (appBy + (appAt ? ' — ' + appAt : '')) : (Number(h.htsoft_approved) ? 'Đã duyệt' : 'Chưa duyệt');
-        document.getElementById('poa-d-htnote').textContent = String(h.htsoft_note || '').trim() || '—';
-        const repushBtn = document.getElementById('poa-repush-so');
         const editBtn = document.getElementById('poa-edit-request');
         if (editBtn) {
             const canEdit = h.editable === true || h.editable === 1 || h.editable === '1';
@@ -565,18 +541,6 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                 ? 'Sửa phiếu'
                 : 'Phiếu đã hết thời hạn hoặc không còn ở trạng thái cho phép sửa.';
         }
-        if (repushBtn) {
-            // Chỉ cho đẩy phiếu shop này khởi tạo, CHƯA có SO (không phải bản ghi mirror từ HTsoft).
-            const isMirror = String(h.source_kind || '') === 'htsoft_so';
-            if (!soCode && !isMirror) {
-                repushBtn.classList.remove('hidden');
-                repushBtn.dataset.poId = String(h.po_id || 0);
-            } else {
-                repushBtn.classList.add('hidden');
-                repushBtn.removeAttribute('data-po-id');
-            }
-        }
-
         const tbody = document.getElementById('poa-detail-items');
         const totalQty = items.reduce((sum, it) => sum + (Number(it.quantity || 0) || 0), 0);
         const totalStock = items.reduce((sum, it) => sum + (Number(it.current_stock || 0) || 0), 0);
@@ -636,31 +600,6 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
         );
     }
 
-    // Đọc lại trạng thái phiếu SO của shop từ HTsoft (best-effort). silent=true khi tự chạy lúc vào trang.
-    async function poaResyncSO(silent) {
-        const btn = document.getElementById('poa-btn-resync');
-        if (btn) { btn.disabled = true; }
-        poaSetSyncStatus('Đang đồng bộ SO từ HTsoft...', 'info');
-        try {
-            const fd = new FormData();
-            fd.append('action', 'tgs_pos_poa_resync_so');
-            fd.append('nonce', poaListNonce);
-            const res = await fetch(poaListAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
-            const json = await res.json();
-            if (!json.success) {
-                poaSetSyncStatus(json?.data?.message || 'Không đồng bộ được SO.', 'error');
-                return false;
-            }
-            poaSetSyncStatus(json?.data?.message || 'Đã đồng bộ SO.', 'ok');
-            return true;
-        } catch (err) {
-            poaSetSyncStatus('Lỗi kết nối khi đồng bộ SO.', 'error');
-            return false;
-        } finally {
-            if (btn) { btn.disabled = false; }
-        }
-    }
-
     // Xóa vĩnh viễn toàn bộ phiếu đề nghị của shop (yêu cầu mật khẩu Tgs@1234).
     async function poaDeleteAll() {
         const password = window.prompt('Nhập mật khẩu để XÓA VĨNH VIỄN toàn bộ phiếu đề nghị của shop này:');
@@ -691,41 +630,8 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
         }
     }
 
-    document.getElementById('poa-btn-resync')?.addEventListener('click', async function () {
-        await poaResyncSO(false);
-        await loadRequestList(poaPagination.page || 1);
-    });
     document.getElementById('poa-btn-cleanup')?.addEventListener('click', poaDeleteAll);
 
-    async function poaRepushSO(poId, btn) {
-        if (!poId) { return; }
-        if (!window.confirm('Đẩy phiếu này sang HTsoft thành SO (Chờ duyệt)?')) { return; }
-        if (btn) { btn.disabled = true; btn.textContent = 'Đang đẩy...'; }
-        try {
-            const fd = new FormData();
-            fd.append('action', 'tgs_pos_poa_repush_so');
-            fd.append('nonce', poaListNonce);
-            fd.append('po_id', String(poId));
-            const res = await fetch(poaListAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
-            const json = await res.json();
-            if (!json.success) {
-                alert(json?.data?.message || 'Không đẩy được SO.');
-                return;
-            }
-            alert(json?.data?.message || 'Đã đẩy SO.');
-            closeDetailModal();
-            await poaResyncSO(true);
-            await loadRequestList(poaPagination.page || 1);
-        } catch (err) {
-            alert('Lỗi kết nối khi đẩy SO.');
-        } finally {
-            if (btn) { btn.disabled = false; btn.textContent = '⤴ Đẩy SO sang HTsoft'; }
-        }
-    }
-
-    document.getElementById('poa-repush-so')?.addEventListener('click', function () {
-        poaRepushSO(parseInt(this.dataset.poId || '0', 10), this);
-    });
     document.getElementById('poa-edit-request')?.addEventListener('click', function () {
         const poId = parseInt(this.dataset.poId || '0', 10);
         if (!poId) return;
@@ -733,8 +639,6 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
     });
 
     document.addEventListener('DOMContentLoaded', async function () {
-        // Mỗi lần vào trang: tự quét lại trạng thái SO của shop rồi mới render list.
-        await poaResyncSO(true);
         loadRequestList();
     });
 </script>

@@ -755,7 +755,7 @@ function initViettelTaxPage() {
       if (!saleLedgerId) { this.showToast('error', 'Thiếu phiếu.'); return; }
       const entered = window.prompt(
         'Nhập NGÀY HÓA ĐƠN mới (dd/mm/yyyy) — chỉ đổi ngày hiển thị của HĐ, KHÔNG đổi ngày tạo phiếu bán.\n'
-        + 'Dùng khi HĐ thay thế lập sang ngày khác. Sau đó bấm "Đẩy VAT sang HTsoft" rồi "Đẩy DB VAT" để đồng bộ.'
+        + 'Dùng khi HĐ thay thế lập sang ngày khác.'
       );
       if (entered === null) return;
       const clean = String(entered || '').trim();

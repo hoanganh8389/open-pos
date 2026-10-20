@@ -32,11 +32,11 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
                     <input id="poa-current-shop" type="text" class="w-full mt-0.5 border border-gray-200 rounded-lg px-2 py-1.5 text-sm bg-gray-50" readonly>
                 </div>
                 <div>
-                    <label class="text-xs text-gray-600">Nhân viên (HTsoft)</label>
+                    <label class="text-xs text-gray-600">Nhân viên</label>
                     <input id="poa-nv" type="text" class="w-full mt-0.5 border border-gray-200 rounded-lg px-2 py-1.5 text-sm bg-gray-50" readonly placeholder="—">
                 </div>
                 <div>
-                    <label class="text-xs text-gray-600">Gửi tới chi nhánh (HTsoft) <span class="text-rose-500">*</span></label>
+                    <label class="text-xs text-gray-600">Gửi tới chi nhánh <span class="text-rose-500">*</span></label>
                     <input id="poa-receive-branch" type="text" list="poa-branch-list" autocomplete="off"
                            class="w-full mt-0.5 border border-gray-200 rounded-lg px-2 py-1.5 text-sm"
                            placeholder="Gõ mã/tên chi nhánh (vd HOTGS, CNTEST, 26001Plus)...">
@@ -118,7 +118,7 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
 
         <div class="pos-form-actions flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-gray-100">
             <div class="text-sm text-gray-600">Tổng số dòng: <strong id="poa-total-items">0</strong></div>
-            <button id="poa-submit" type="button" class="pos-btn pos-btn-primary"><?php echo $edit_po_id ? 'Lưu và đồng bộ HTsoft' : 'Tạo phiếu đề nghị điều chuyển'; ?></button>
+            <button id="poa-submit" type="button" class="pos-btn pos-btn-primary"><?php echo $edit_po_id ? 'Lưu thay đổi' : 'Tạo phiếu đề nghị điều chuyển'; ?></button>
         </div>
     </div>
 
@@ -389,22 +389,22 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
         const d = json.data || {};
         poaState.currentBlogId = parseInt(d.current_blog_id || 0, 10);
 
-        // Chi nhánh + kho HTsoft đang kết nối (nguồn đi).
+        // Chi nhánh + kho của shop (nguồn đi).
         const srcBranch = String(d.source_branch || d.current_shop_name || '');
         const srcKho = String(d.source_kho || '');
         document.getElementById('poa-current-shop').value = srcBranch + (srcKho ? ' — kho ' + srcKho : '');
 
-        // Nhân viên HTsoft gắn user WP đang đăng nhập.
+        // Nhân viên gắn user WP đang đăng nhập.
         const nvEl = document.getElementById('poa-nv');
         if (nvEl) {
             if (!d.nv_mapped) {
-                nvEl.value = '⚠ Chưa gán nhân viên HTsoft cho tài khoản này';
+                nvEl.value = '⚠ Chưa gán nhân viên cho tài khoản này';
             } else {
                 nvEl.value = String(d.nv_name || '') || '(đã gán — không đọc được tên)';
             }
         }
 
-        // Lý do xuất (LYDO HTsoft) -> select, giữ mặc định XCKho nếu có.
+        // Lý do xuất -> select, giữ mặc định XCKho nếu có.
         const reasons = Array.isArray(d.reasons) ? d.reasons : [];
         const rsel = document.getElementById('poa-reason');
         if (rsel && reasons.length) {
@@ -417,7 +417,7 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
             if (rsel.value !== 'XCKho' && rsel.options.length) { /* XCKho không có -> giữ option đầu */ }
         }
 
-        // Danh mục chi nhánh HTsoft -> datalist + map "code - name" => {srid, code, name}.
+        // Danh mục chi nhánh (bảng multisite) -> datalist + map "code - name" => {srid, code, name}.
         poaState.branches = Array.isArray(d.branches) ? d.branches : [];
         poaState.branchByLabel = {};
         const dl = document.getElementById('poa-branch-list');
@@ -455,7 +455,7 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
     document.getElementById('poa-receive-branch')?.addEventListener('input', poaResolveBranch);
     document.getElementById('poa-receive-branch')?.addEventListener('change', poaResolveBranch);
 
-    // Picker "Khách hàng (HTsoft)" trên form — tìm khách trong HTsoft rồi bấm chọn.
+    // Picker "Khách hàng" trên form — tìm trong danh bạ khách toàn quốc rồi bấm chọn.
     (function poaInitCustomerPicker() {
         const searchEl = document.getElementById('poa-kh-search');
         const resultsEl = document.getElementById('poa-kh-results');
@@ -835,11 +835,11 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
         }
 
         if (branchInputRaw && !branchSrid) {
-            poaToast('Chi nhánh HTsoft không hợp lệ — chọn lại từ gợi ý.', 'error');
+            poaToast('Chi nhánh không hợp lệ — chọn lại từ gợi ý.', 'error');
             return;
         }
         if (!branchSrid) {
-            poaToast('Vui lòng chọn chi nhánh HTsoft nhận.', 'error');
+            poaToast('Vui lòng chọn chi nhánh nhận.', 'error');
             return;
         }
         if (!khCode) {

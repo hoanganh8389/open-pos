@@ -1,11 +1,8 @@
 <?php
 /**
- * DỮ LIỆU HTsoft cho POS — CHỈ ĐỌC. (Từ 20/10/2026 KHÔNG còn đẩy gì sang HTsoft: hoá đơn, VAT, DB VAT, phiếu thu, phiếu
- * hoàn, xuất điều chỉnh, chuyển kho, chuyển quỹ đều đã bỏ — chứng từ sang phần mềm kế toán mới qua tgs_accounting_bridge.)
+ * GOM DỮ LIỆU PHIẾU từ bảng multisite (sổ local_ledger + danh mục mirror wp_htsoft_*). KHÔNG kết nối HTsoft.
+ * (20/10/2026: bỏ đẩy mọi chứng từ sang HTsoft, rồi bỏ luôn việc hỏi giá / tên / thuế / lý do xuất từ HTsoft.)
  *
- * Còn lại:
- *  - ĐỌC giá / tên / thuế tra trực tiếp HTsoft tại quầy (htsoft_prices, htsoft_meta; tắt bằng "Nguồn dữ liệu module" →
- *    checkout_live_check = BTsoft) và danh sách lý do xuất (export_reasons).
  *  - Các hàm GOM DỮ LIỆU PHIẾU (khách, dòng hàng, phiếu thu, hình thức thanh toán…) dùng cho nút "Đẩy phiếu BT lên SO (API)"
  *    của plugin tgs_htsoft_api (gọi qua ReflectionMethod — giữ nguyên tên hàm) và on_htsoft_by_facts (phiếu cũ đã lên HTsoft).
  */
@@ -16,14 +13,6 @@ if (!defined('ABSPATH')) {
 
 class TGS_POS_HTsoft_Data
 {
-    public static function ready(): bool
-    {
-        return class_exists('TGS_HTsoft_Client')
-            && class_exists('TGS_HTsoft_Config')
-            && class_exists('TGS_HTsoft_Invoice')
-            && class_exists('TGS_POS_HTsoft_Sale_Code');
-    }
-
     /** Override chi nhánh cho connector: srid + prefix + kho (tgs_site_code) + nvid. */
     private static function branch_context(): array
     {
@@ -616,128 +605,5 @@ class TGS_POS_HTsoft_Data
             $sale_ledger_id,
             self::type_sale()
         ));
-    }
-
-    /**
-     * DÙNG CHUNG 1 kết nối HTsoft cho cả request (tồn + giá + tên/thuế lúc tìm kiếm
-     * bắn 3 truy vấn liên tiếp — nếu mỗi cái mở kết nối SQL Server mới thì rất chậm).
-     * Trả TGS_HTsoft_Invoice | null (không kết nối được).
-     */
-    private static $ht_service = null;
-    private static $ht_service_tried = false;
-    private static function htsoft_service()
-    {
-        if (self::$ht_service_tried) {
-            return self::$ht_service;
-        }
-        self::$ht_service_tried = true;
-        if (!class_exists('TGS_HTsoft_Invoice') || !class_exists('TGS_HTsoft_Client') || !class_exists('TGS_HTsoft_Config')) {
-            return self::$ht_service = null;
-        }
-        try {
-            self::$ht_service = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
-        } catch (\Throwable $e) {
-            error_log('[TGS POS] htsoft_service loi: ' . $e->getMessage());
-            self::$ht_service = null;
-        }
-        return self::$ht_service;
-    }
-
-    /**
-     * GIÁ BÁN LẺ THẬT từ HTsoft cho POS (đối chiếu giá). ĐỌC là read-only nên KHÔNG cần
-     * BẬT ĐẨY — chỉ cần có connector (ready()). Trả [sku => [unit => price]];
-     * NULL khi không có connector / thiếu kho / LỖI → caller giữ giá local (fallback).
-     */
-    public static function htsoft_prices(array $codes): ?array
-    {
-        if (!self::ready() || !self::live_read_on()) {
-            return null;
-        }
-        $codes = array_values(array_filter(array_map(static function ($c) {
-            return trim((string) $c);
-        }, $codes), 'strlen'));
-        if (!$codes) {
-            return [];
-        }
-        $branch = self::branch_context();
-        $kho = trim((string) ($branch['kho_code'] ?? ''));
-        if ($kho === '') {
-            return null; // site chưa gán kho -> fallback giá local
-        }
-        try {
-            $svc = self::htsoft_service();
-            if (!$svc) { return null; }
-            return $svc->priceByKho($kho, $codes);
-        } catch (\Throwable $e) {
-            error_log('[TGS POS] htsoft_prices loi (kho ' . $kho . '): ' . $e->getMessage());
-            return null; // lỗi -> giá local
-        }
-    }
-
-    /**
-     * DANH SÁCH LÝ DO XUẤT (LYDO LDTID='X') LIVE từ HTsoft cho dropdown xuất điều chỉnh. ĐỌC read-only
-     * (chỉ cần connector). Cache 1h (transient per-site). Trả [['code','label','id'], ...] hoặc [].
-     */
-    public static function export_reasons(): array
-    {
-        if (!self::ready()) {
-            return [];
-        }
-        $key = 'tgs_pos_export_reasons_' . get_current_blog_id();
-        $c = get_transient($key);
-        // CHỈ tin cache khi CÓ dữ liệu — không cache rỗng (1 lần lỗi tạm sẽ "khoá" dropdown về
-        // fallback suốt 1h). Rỗng/lỗi → thử lại lần sau.
-        if (is_array($c) && !empty($c)) {
-            return $c;
-        }
-        try {
-            $svc = self::htsoft_service();
-            $out = ($svc && method_exists($svc, 'exportReasons')) ? $svc->exportReasons() : [];
-            $out = is_array($out) ? $out : [];
-            if (!empty($out)) {
-                set_transient($key, $out, HOUR_IN_SECONDS);
-            }
-            return $out;
-        } catch (\Throwable $e) {
-            error_log('[TGS POS] export_reasons loi: ' . $e->getMessage());
-            return [];
-        }
-    }
-
-    /**
-     * TÊN + THUẾ THẬT từ HTsoft cho POS (đối chiếu tên/thuế → chuẩn hoá đơn). ĐỌC read-only
-     * nên KHÔNG cần BẬT ĐẨY — chỉ cần connector (ready()).
-     * Trả [sku => ['name','tax','is_kct']]; NULL khi không có connector / LỖI → giữ local.
-     */
-    /**
-     * Có được HỎI THẲNG HTsoft giá/tên/thuế ngay tại quầy không (tìm hàng, làm ấm danh mục,
-     * chốt lúc thanh toán)? Trang "Nguồn dữ liệu module" → mục 'checkout_live_check' chọn
-     * BTsoft thì KHÔNG hỏi: mọi nơi gọi nhận null và dùng bản BTsoft đã đồng bộ.
-     * Dùng khi HTsoft không tới được — mỗi lượt hỏi sẽ treo ~20 giây.
-     */
-    public static function live_read_on(): bool
-    {
-        return !class_exists('TGS_Data_Source') || TGS_Data_Source::mode('checkout_live_check') !== 'local';
-    }
-
-    public static function htsoft_meta(array $codes): ?array
-    {
-        if (!self::ready() || !self::live_read_on()) {
-            return null;
-        }
-        $codes = array_values(array_filter(array_map(static function ($c) {
-            return trim((string) $c);
-        }, $codes), 'strlen'));
-        if (!$codes) {
-            return [];
-        }
-        try {
-            $svc = self::htsoft_service();
-            if (!$svc) { return null; }
-            return $svc->metaByCodes($codes);
-        } catch (\Throwable $e) {
-            error_log('[TGS POS] htsoft_meta loi: ' . $e->getMessage());
-            return null;
-        }
     }
 }

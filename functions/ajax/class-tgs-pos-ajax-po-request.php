@@ -24,20 +24,16 @@ class TGS_POS_Ajax_PO_Request
         add_action('wp_ajax_tgs_pos_poa_update_request', [__CLASS__, 'update_request']);
         add_action('wp_ajax_tgs_pos_poa_list_requests', [__CLASS__, 'list_requests']);
         add_action('wp_ajax_tgs_pos_poa_get_request_detail', [__CLASS__, 'get_request_detail']);
-        // Đồng bộ "Yêu-cầu-chuyển-kho (SO)" HTsoft (Đợt 1: làm sạch + đọc trạng thái)
         add_action('wp_ajax_tgs_pos_poa_delete_all_requests', [__CLASS__, 'delete_all_requests']);
-        add_action('wp_ajax_tgs_pos_poa_resync_so', [__CLASS__, 'resync_so']);
-        add_action('wp_ajax_tgs_pos_poa_repush_so', [__CLASS__, 'repush_so']);
-        add_action('wp_ajax_tgs_pos_poa_search_customer', [__CLASS__, 'search_customer_htsoft']);
+        add_action('wp_ajax_tgs_pos_poa_search_customer', [__CLASS__, 'search_customer']);
     }
 
     /**
-     * Tìm khách cho picker trên FORM tạo phiếu SO — GIỐNG CƠ CHẾ MÀN BÁN (nhanh):
-     * tra DANH BẠ toàn quốc `global_customer_directory` (MySQL/FULLTEXT, đã có sẵn
-     * `customer_code` = KHCODE HTsoft) ~vài ms. Chỉ khi danh bạ không có mới fallback
-     * tra thẳng HTsoft (chậm hơn, cho khách chưa từng phát sinh đơn). Trả [{code,name,phone}].
+     * Tìm khách cho picker trên FORM tạo phiếu — tra DANH BẠ toàn quốc `global_customer_directory`
+     * (bảng multisite, có sẵn `customer_code`). Trả [{code,name,phone}].
+     * (Từ 20/10/2026 không còn tra thẳng HTsoft.)
      */
-    public static function search_customer_htsoft()
+    public static function search_customer()
     {
         self::check();
         $q = isset($_POST['q']) ? sanitize_text_field(wp_unslash($_POST['q'])) : '';
@@ -46,7 +42,6 @@ class TGS_POS_Ajax_PO_Request
         }
 
         $rows = [];
-        // 1) NHANH: danh bạ toàn quốc (customer_code = KHCODE HTsoft), tối ưu FULLTEXT/index.
         if (class_exists('TGS_Global_Customer_History')
             && TGS_Global_Customer_History::table_exists(TGS_Global_Customer_History::directory_table())) {
             $res = TGS_Global_Customer_History::search_customers($q, [
@@ -56,23 +51,13 @@ class TGS_POS_Ajax_PO_Request
             foreach ((array) ($res['customers'] ?? []) as $c) {
                 $code = trim((string) ($c['customer_code'] ?? ''));
                 if ($code === '') {
-                    continue; // SO cần mã KH HTsoft
+                    continue; // phiếu cần mã khách
                 }
                 $rows[] = [
                     'code'  => $code,
                     'name'  => (string) ($c['name'] ?? ''),
                     'phone' => (string) ($c['phone'] ?? ''),
                 ];
-            }
-        }
-
-        // 2) FALLBACK: chưa có trong danh bạ -> tra thẳng HTsoft (đầy đủ nhưng chậm hơn).
-        if (empty($rows) && class_exists('TGS_HTsoft_Client') && class_exists('TGS_HTsoft_Config')) {
-            try {
-                $client = new TGS_HTsoft_Client(TGS_HTsoft_Config::db());
-                $rows = $client->searchCustomers($q, 20);
-            } catch (\Throwable $e) {
-                // bỏ qua — trả rỗng còn hơn treo
             }
         }
 
@@ -173,7 +158,7 @@ class TGS_POS_Ajax_PO_Request
 
         $current_blog_id = (int) get_current_blog_id();
 
-        // Chi nhánh + kho HTsoft mà website này đang kết nối (nguồn đi của SO).
+        // Chi nhánh của website (đọc danh mục chi nhánh đã lưu trong multisite).
         $branch = class_exists('TGS_POS_HTsoft_Sale_Code') ? TGS_POS_HTsoft_Sale_Code::branch() : [];
         $source_branch = trim((string) ($branch['ten'] ?? ''));
         $source_kho = '';
@@ -183,10 +168,10 @@ class TGS_POS_Ajax_PO_Request
             $source_kho = (string) $wpdb->get_var($wpdb->prepare("SELECT tgs_site_code FROM {$bt} WHERE blog_id=%d", $current_blog_id));
         }
 
-        // Nhân viên HTsoft móc với user WP đang đăng nhập (SO sẽ ghi NV này).
+        // Nhân viên gắn với user WP đang đăng nhập.
         $nvid = method_exists('TGS_Staff_Data', 'get_htsoft_nvid')
             ? (string) TGS_Staff_Data::get_htsoft_nvid(get_current_user_id()) : '';
-        $nv_name = self::htsoft_staff_name($nvid);
+        $nv_name = self::staff_name($nvid);
 
         wp_send_json_success([
             'current_blog_id'   => $current_blog_id,
@@ -195,59 +180,47 @@ class TGS_POS_Ajax_PO_Request
             'source_kho'        => trim($source_kho),
             'nv_mapped'         => $nvid !== '',
             'nv_name'           => $nv_name,
-            'branches'          => self::htsoft_branches(),
-            'reasons'           => self::htsoft_reasons(),
+            'branches'          => self::branches(),
+            'reasons'           => self::reasons(),
         ]);
     }
 
-    /** Tên nhân viên HTsoft theo NVID (NHANVIEN.TEN). '' nếu chưa map/không đọc được. */
-    private static function htsoft_staff_name(string $nvid): string
+    /** Tên nhân viên theo NVID — đọc bảng nhân viên đã lưu trong multisite (wp_htsoft_nhanvien). */
+    private static function staff_name(string $nvid): string
     {
         $nvid = trim($nvid);
-        if ($nvid === '' || !class_exists('TGS_HTsoft_Client') || !class_exists('TGS_HTsoft_Config')) {
+        if ($nvid === '' || !class_exists('TGS_POS_HTsoft_Reader')) {
             return '';
         }
-        try {
-            $c = new TGS_HTsoft_Client(TGS_HTsoft_Config::db());
-            $r = $c->queryOne("SELECT NVTEN FROM NHANVIEN WHERE NVID = ?", [$nvid]);
-            return trim((string) ($r['NVTEN'] ?? ''));
-        } catch (\Throwable $e) {
-            return '';
-        }
+        $nv = TGS_POS_HTsoft_Reader::employee($nvid);
+        return is_array($nv) ? trim((string) ($nv['name'] ?? '')) : '';
     }
 
     /**
-     * Danh mục LÝ DO XUẤT của HTsoft (LYDO LDTID='X') để chọn trên form — tái dùng
-     * TGS_HTsoft_Invoice::exportReasons(). Trả [{code, label}].
+     * Lý do xuất chọn trên form. Danh sách cố định (bổ sung qua filter 'tgs_pos_poa_reasons').
+     * Trả [{code, label}].
      */
-    private static function htsoft_reasons(): array
+    private static function reasons(): array
     {
-        if (!class_exists('TGS_HTsoft_Client') || !class_exists('TGS_HTsoft_Config') || !class_exists('TGS_HTsoft_Invoice')) {
-            return [];
-        }
-        try {
-            $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
-            $rows = $svc->exportReasons();
-        } catch (\Throwable $e) {
-            return [];
-        }
+        $rows = apply_filters('tgs_pos_poa_reasons', [
+            ['code' => 'XCKho', 'label' => 'Xuất chuyển kho'],
+        ]);
         $out = [];
         foreach ((array) $rows as $r) {
             $code = trim((string) ($r['code'] ?? ''));
-            if ($code === '') {
-                continue;
+            if ($code !== '') {
+                $out[] = ['code' => $code, 'label' => trim((string) ($r['label'] ?? ''))];
             }
-            $out[] = ['code' => $code, 'label' => trim((string) ($r['label'] ?? ''))];
         }
         return $out;
     }
 
     /**
-     * Danh mục CHI NHÁNH HTsoft đã đồng bộ (wp_htsoft_chinhanh) để chọn "Gửi tới chi nhánh".
+     * Danh mục CHI NHÁNH đã lưu trong multisite (wp_htsoft_chinhanh) để chọn "Gửi tới chi nhánh".
      * TEN = mã chi nhánh (HOTGS/CNTEST/26001Plus…), GHICHU = tên. Trả [{srid, code, name}].
      * Loại chi nhánh của CHÍNH shop đang tạo (không tự gửi cho mình).
      */
-    private static function htsoft_branches(): array
+    private static function branches(): array
     {
         global $wpdb;
         $t = $wpdb->base_prefix . 'htsoft_chinhanh';
@@ -401,7 +374,7 @@ class TGS_POS_Ajax_PO_Request
         $note = isset($_POST['note']) ? sanitize_textarea_field(wp_unslash($_POST['note'])) : '';
         $items_raw = isset($_POST['items']) ? wp_unslash($_POST['items']) : '';
 
-        // Chi nhánh NHẬN chọn từ danh mục HTsoft (cụ thể hơn shop; gồm cả kho tổng không phải shop).
+        // Chi nhánh NHẬN chọn từ danh mục chi nhánh (cụ thể hơn shop; gồm cả kho tổng không phải shop).
         $htsoft_srid_to = isset($_POST['htsoft_srid_to']) ? sanitize_text_field(wp_unslash($_POST['htsoft_srid_to'])) : '';
         $branch_to_code = isset($_POST['htsoft_branch_to_code']) ? sanitize_text_field(wp_unslash($_POST['htsoft_branch_to_code'])) : '';
         $branch_to_name = isset($_POST['htsoft_branch_to_name']) ? sanitize_text_field(wp_unslash($_POST['htsoft_branch_to_name'])) : '';
@@ -414,12 +387,12 @@ class TGS_POS_Ajax_PO_Request
             $reason_code = 'XCKho';
         }
 
-        // Đích = CHI NHÁNH HTsoft (đại diện, gồm cả kho tổng). Bắt buộc.
+        // Đích = CHI NHÁNH nhận (đại diện, gồm cả kho tổng). Bắt buộc.
         if ($htsoft_srid_to === '') {
-            wp_send_json_error(['message' => 'Vui lòng chọn chi nhánh HTsoft nhận.']);
+            wp_send_json_error(['message' => 'Vui lòng chọn chi nhánh nhận.']);
         }
         if ($kh_code === '') {
-            wp_send_json_error(['message' => 'Vui lòng chọn Khách hàng (HTsoft).']);
+            wp_send_json_error(['message' => 'Vui lòng chọn Khách hàng.']);
         }
 
         $items = is_string($items_raw) ? json_decode($items_raw, true) : (array) $items_raw;
@@ -556,13 +529,6 @@ class TGS_POS_Ajax_PO_Request
             ]);
         }
 
-        // ĐỢT 2: nếu shop BẬT đẩy SO -> đẩy ngược sang HTsoft thành "Yêu-cầu-chuyển-kho (SO)"
-        // (Chờ duyệt). Đẩy lỗi KHÔNG chặn việc lưu local — phiếu vẫn còn để "Đẩy lại SO".
-        $so_push = null;
-        if (class_exists('TGS_POS_Transfer_SO_Config') && TGS_POS_Transfer_SO_Config::is_enabled()) {
-            $so_push = self::push_so_for_po($po_id);
-        }
-
         $resp = [
             'po_id' => $po_id,
             'po_code' => $po_code,
@@ -570,14 +536,6 @@ class TGS_POS_Ajax_PO_Request
             'list_url' => home_url('pos-transfer-request'),
             'detail_url' => admin_url('admin.php?page=tgs-shop-management&view=poa-detail&po_id=' . $po_id),
         ];
-        if ($so_push !== null) {
-            $resp['so_push'] = $so_push;
-            if (!empty($so_push['ok'])) {
-                $resp['message'] .= ' Đã đẩy SO ' . (string) ($so_push['so_phieu'] ?? '') . ' sang HTsoft (Chờ duyệt).';
-            } else {
-                $resp['message'] .= ' (Chưa đẩy được SO: ' . (string) ($so_push['error'] ?? '') . ')';
-            }
-        }
         wp_send_json_success($resp);
     }
 
@@ -689,9 +647,7 @@ class TGS_POS_Ajax_PO_Request
                         receive_blog_id, receive_blog_name,
                         htsoft_branch_to_code, htsoft_branch_to_name,
                         total_items, total_quantity,
-                        note, created_at, updated_at,
-                        htsoft_mdcode, htsoft_mdid, htsoft_status, htsoft_approved,
-                        htsoft_submited_date, htsoft_synced_at
+                        note, created_at, updated_at
                  FROM {$table_header}
                  WHERE {$where_sql}
                  ORDER BY created_at DESC, po_id DESC
@@ -748,8 +704,7 @@ class TGS_POS_Ajax_PO_Request
         }
         $header['editable'] = self::is_editable_request($header, $blog_id);
 
-        // Bổ sung nhãn hiển thị cho phần thông tin phiếu. Các giá trị gốc vẫn
-        // được giữ nguyên để không làm thay đổi luồng tạo/sửa/đẩy SO.
+        // Bổ sung nhãn hiển thị cho phần thông tin phiếu.
         $created_by = (int) ($header['created_by'] ?? 0);
         $created_user = $created_by > 0 ? get_userdata($created_by) : false;
         $header['created_by_name'] = $created_user ? (string) $created_user->display_name : '';
@@ -758,12 +713,12 @@ class TGS_POS_Ajax_PO_Request
             ? trim((string) TGS_Staff_Data::get_htsoft_nvid($created_by))
             : '';
         $header['htsoft_staff_id'] = $staff_id;
-        $header['htsoft_staff_name'] = $staff_id !== '' ? self::htsoft_staff_name($staff_id) : '';
+        $header['htsoft_staff_name'] = $staff_id !== '' ? self::staff_name($staff_id) : '';
 
         $reason_code = trim((string) ($header['htsoft_reason_code'] ?? ''));
         $header['htsoft_reason_label'] = '';
         if ($reason_code !== '') {
-            foreach (self::htsoft_reasons() as $reason) {
+            foreach (self::reasons() as $reason) {
                 if ((string) ($reason['code'] ?? '') === $reason_code) {
                     $header['htsoft_reason_label'] = (string) ($reason['label'] ?? '');
                     break;
@@ -815,9 +770,7 @@ class TGS_POS_Ajax_PO_Request
         ]);
     }
 
-    /** Quyền sửa chỉ thuộc shop lập/xuất, phiếu local lập hôm nay và còn chờ duyệt.
-     * Phiếu chưa đẩy SO vẫn được sửa local để hoàn thiện trước khi đẩy HTsoft.
-     */
+    /** Quyền sửa chỉ thuộc shop lập/xuất, phiếu lập hôm nay và còn chờ duyệt. */
     private static function is_editable_request(array $header, int $blog_id): bool
     {
         $created = substr((string) ($header['created_at'] ?? ''), 0, 10);
@@ -828,7 +781,7 @@ class TGS_POS_Ajax_PO_Request
             && $created === current_time('Y-m-d');
     }
 
-    /** Sửa phiếu trong ngày: phiếu đã đẩy cập nhật SO trước; phiếu chưa đẩy chỉ cập nhật local. */
+    /** Sửa phiếu trong ngày (chỉ bảng multisite). */
     public static function update_request()
     {
         self::check();
@@ -873,32 +826,7 @@ class TGS_POS_Ajax_PO_Request
         $updated['htsoft_kh_name'] = sanitize_text_field((string) ($_POST['htsoft_kh_name'] ?? ''));
         $updated['htsoft_reason_code'] = sanitize_text_field((string) ($_POST['htsoft_reason_code'] ?? '')) ?: 'XCKho';
         $updated['note'] = sanitize_textarea_field((string) ($_POST['note'] ?? ''));
-        if ($updated['htsoft_srid_to'] === '' || $updated['htsoft_kh_code'] === '') wp_send_json_error(['message' => 'Vui lòng chọn chi nhánh nhận và khách hàng HTsoft.']);
-        $has_remote_so = trim((string) ($header['htsoft_mdcode'] ?? '')) !== ''
-            && trim((string) ($header['htsoft_mdid'] ?? '')) !== '';
-        if ($has_remote_so) {
-            if (!class_exists('TGS_HTsoft_Client') || !class_exists('TGS_HTsoft_Config') || !class_exists('TGS_HTsoft_Invoice')) {
-                wp_send_json_error(['message' => 'Chưa bật kết nối HTsoft, không thể đồng bộ sửa phiếu.']);
-            }
-            $prepared = self::build_transfer_so_payload($updated, $items);
-            if (empty($prepared['ok'])) wp_send_json_error(['message' => (string) $prepared['error']]);
-            try {
-                $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
-                $remote = $svc->updateTransferOrder(array_merge($prepared['payload'], [
-                    'mdid' => (string) $header['htsoft_mdid'], 'so_phieu' => (string) $header['htsoft_mdcode'],
-                ]), false);
-            } catch (\Throwable $e) { $remote = ['ok' => false, 'error' => $e->getMessage()]; }
-            if (empty($remote['ok'])) {
-                // Chi tiết ODBC/SQL chỉ ghi server log; không trả thẳng cấu trúc DB ra giao diện POS.
-                error_log(sprintf(
-                    '[TGS_POS_POA] Cập nhật SO HTsoft thất bại. po_id=%d, so_phieu=%s, error=%s',
-                    $po_id,
-                    (string) $header['htsoft_mdcode'],
-                    (string) ($remote['error'] ?? 'unknown')
-                ));
-                wp_send_json_error(['message' => 'Cập nhật SO HTsoft thất bại.']);
-            }
-        }
+        if ($updated['htsoft_srid_to'] === '' || $updated['htsoft_kh_code'] === '') wp_send_json_error(['message' => 'Vui lòng chọn chi nhánh nhận và khách hàng.']);
         $now = current_time('mysql');
         $total_qty = array_sum(array_map(static function ($item) { return (float) $item['quantity']; }, $items));
         $config_map = self::get_stock_config_map($blog_id);
@@ -911,9 +839,6 @@ class TGS_POS_Ajax_PO_Request
                 'note' => $updated['note'], 'total_items' => count($items), 'total_quantity' => $total_qty,
                 'updated_at' => $now,
             ];
-            if ($has_remote_so) {
-                $header_data['htsoft_synced_at'] = $now;
-            }
             $ok = $wpdb->update($table_header, $header_data, ['po_id' => $po_id]);
             if ($ok === false || $wpdb->delete($table_item, ['po_id' => $po_id]) === false) throw new \RuntimeException('Không lưu được dữ liệu local.');
             foreach ($items as $item) {
@@ -928,57 +853,10 @@ class TGS_POS_Ajax_PO_Request
             error_log(sprintf('[TGS_POS_POA] Lưu phiếu điều chuyển thất bại. po_id=%d, error=%s', $po_id, $e->getMessage()));
             wp_send_json_error(['message' => 'Cập nhật phiếu thất bại.']);
         }
-        wp_send_json_success(['message' => $has_remote_so
-            ? ('Đã cập nhật phiếu và đồng bộ SO ' . $header['htsoft_mdcode'] . ' trên HTsoft.')
-            : 'Đã cập nhật phiếu. Phiếu chưa được đẩy lên HTsoft.']);
+        wp_send_json_success(['message' => 'Đã cập nhật phiếu.']);
     }
 
-    /* =========================================================================
-     * ĐỒNG BỘ "Yêu-cầu-chuyển-kho (SO)" HTsoft — ĐỢT 1 (làm sạch + đọc trạng thái)
-     * ========================================================================= */
-
-    /**
-     * Bản đồ blog ↔ SRID (chi nhánh HTsoft) từ wp_sitemeta (1 option network,
-     * KHÔNG switch_to_blog). Trả [blog_to_srid, srid_to_blog, blog_to_name].
-     */
-    private static function srid_blog_maps()
-    {
-        $blog_to_srid = [];
-        $srid_to_blog = [];
-        $blog_to_name = [];
-        if (class_exists('TGS_Hierarchy_Data') && method_exists('TGS_Hierarchy_Data', 'get_sites_info')) {
-            $sites = TGS_Hierarchy_Data::get_sites_info();
-            if (is_array($sites)) {
-                foreach ($sites as $bid => $info) {
-                    $bid = (int) $bid;
-                    $srid = isset($info['htsoft_srid']) ? strtoupper(trim((string) $info['htsoft_srid'])) : '';
-                    $blog_to_srid[$bid] = $srid;
-                    $blog_to_name[$bid] = (string) ($info['name'] ?? '');
-                    if ($srid !== '') {
-                        $srid_to_blog[$srid] = $bid;
-                    }
-                }
-            }
-        }
-        return [$blog_to_srid, $srid_to_blog, $blog_to_name];
-    }
-
-    /** Chuẩn hoá datetime từ sqlsrv ('...HH:ii:ss.mmm') về 'Y-m-d H:i:s' hoặc null. */
-    private static function norm_dt($v)
-    {
-        $v = trim((string) $v);
-        if ($v === '') {
-            return null;
-        }
-        $dot = strpos($v, '.');
-        if ($dot !== false) {
-            $v = substr($v, 0, $dot);
-        }
-        $ts = strtotime($v);
-        return $ts ? date('Y-m-d H:i:s', $ts) : null;
-    }
-
-    /** Chuẩn hóa HSD của dòng hàng sang DATE local/HTsoft; không đoán định dạng mơ hồ. */
+    /** Chuẩn hóa HSD của dòng hàng sang DATE; không đoán định dạng mơ hồ. */
     private static function normalize_exp_date($value): ?string
     {
         $value = trim((string) $value);
@@ -991,311 +869,6 @@ class TGS_POS_Ajax_PO_Request
             }
         }
         return null;
-    }
-
-    /**
-     * Kéo dòng hàng của 1 phiếu SO (MUACTDON) về bảng item local + cập nhật
-     * total_items/total_quantity ở header. Xóa dòng cũ rồi ghi mới (idempotent).
-     */
-    private static function sync_so_items($client, $po_id, $mdid)
-    {
-        global $wpdb;
-        $po_id = (int) $po_id;
-        $mdid  = trim((string) $mdid);
-        if ($po_id <= 0 || $mdid === '' || !is_object($client)
-            || !method_exists($client, 'loadPurchaseOrderItemsByMdid')) {
-            return;
-        }
-
-        try {
-            $lines = $client->loadPurchaseOrderItemsByMdid($mdid);
-        } catch (\Throwable $e) {
-            return; // best-effort: lỗi đọc item không làm hỏng đồng bộ header
-        }
-
-        $table_header = $wpdb->base_prefix . 'global_po_adjustment';
-        $table_item   = $wpdb->base_prefix . 'global_po_adjustment_item';
-        if (!self::table_exists($table_item)) {
-            return;
-        }
-
-        // Xóa cứng dòng cũ (bản ghi mirror, không cần soft-delete).
-        $wpdb->delete($table_item, ['po_id' => $po_id]);
-
-        $now = current_time('mysql');
-        $total_items = 0;
-        $total_qty = 0.0;
-        foreach ((array) $lines as $ln) {
-            $sku = sanitize_text_field((string) ($ln['sku'] ?? ''));
-            $name = sanitize_text_field((string) ($ln['name'] ?? ''));
-            $qty = (float) ($ln['qty'] ?? 0);
-            $note = sanitize_text_field((string) ($ln['note'] ?? ''));
-            $lot_no = sanitize_text_field((string) ($ln['lot_no'] ?? ''));
-            $exp_date = self::normalize_exp_date((string) ($ln['exp_date'] ?? ''));
-            if ($sku === '' && $name === '' && $qty == 0) {
-                continue;
-            }
-            $wpdb->insert($table_item, [
-                'po_id'        => $po_id,
-                'product_sku'  => $sku,
-                'product_name' => $name,
-                'quantity'     => $qty,
-                'current_stock' => 0,
-                'min_qty'      => 0,
-                'max_qty'      => 0,
-                'note'         => $note,
-                'lot_no'       => $lot_no,
-                'exp_date'     => $exp_date,
-                'created_at'   => $now,
-                'updated_at'   => $now,
-            ]);
-            $total_items++;
-            $total_qty += $qty;
-        }
-
-        $wpdb->update(
-            $table_header,
-            ['total_items' => $total_items, 'total_quantity' => $total_qty, 'updated_at' => $now],
-            ['po_id' => $po_id]
-        );
-    }
-
-    /**
-     * Map SKU -> đơn giá bán (giá HTsoft) theo ĐVT GỐC, dùng nguồn giá POS (TGS_POS_Price_List).
-     * Ưu tiên giá ĐVT có ratio=1 (gốc); thiếu thì suy từ ĐVT khác chia ratio. Thiếu hẳn -> 0.
-     */
-    private static function sale_price_map(array $skus, $blog_id)
-    {
-        $out = [];
-        if (!class_exists('TGS_POS_Price_List') || empty($skus)) {
-            return $out;
-        }
-        $cfgs = TGS_POS_Price_List::configs_for_skus($skus, $blog_id);
-        foreach ((array) $cfgs as $sku => $list) {
-            $base = null;
-            $fallback = null;
-            foreach ((array) $list as $c) {
-                $p = $c['unit_price'] ?? null;
-                if ($p === null || $p === '') {
-                    continue;
-                }
-                $ratio = (float) ($c['ratio'] ?? 1);
-                if ($ratio == 1.0 && $base === null) {
-                    $base = (float) $p;
-                }
-                if ($fallback === null && $ratio > 0) {
-                    $fallback = (float) $p / $ratio;
-                }
-            }
-            $out[$sku] = $base !== null ? $base : ($fallback !== null ? $fallback : 0.0);
-        }
-        return $out;
-    }
-
-    /** Tạo payload HTsoft từ header/dòng local, dùng chung cho tạo mới và cập nhật SO. */
-    private static function build_transfer_so_payload(array $po, array $items): array
-    {
-        global $wpdb;
-        $custCode = trim((string) ($po['htsoft_kh_code'] ?? ''));
-        if ($custCode === '') return ['ok' => false, 'error' => 'Phiếu chưa chọn Khách hàng (HTsoft) để đẩy SO.'];
-        $blog_id = (int) get_current_blog_id();
-        list($blog_to_srid, , ) = self::srid_blog_maps();
-        $sridFrom = (string) ($blog_to_srid[$blog_id] ?? '');
-        if ($sridFrom === '') return ['ok' => false, 'error' => 'Shop chưa map chi nhánh HTsoft (SRID).'];
-        $sridTo = strtoupper(trim((string) ($po['htsoft_srid_to'] ?? '')));
-        if ($sridTo === '') {
-            $sridTo = (string) ($blog_to_srid[(int) ($po['receive_blog_id'] ?? 0)] ?? '');
-        }
-        if ($sridTo === '') return ['ok' => false, 'error' => 'Chưa xác định chi nhánh nhận (SRID).'];
-        $branch = class_exists('TGS_POS_HTsoft_Sale_Code') ? TGS_POS_HTsoft_Sale_Code::branch() : [];
-        $prefix = (string) ($branch['prefix'] ?? '');
-        $prefixLen = (int) ($branch['prefix_len'] ?? 5);
-        $blogs = $wpdb->base_prefix . 'blogs';
-        $kho = $wpdb->get_var("SHOW COLUMNS FROM {$blogs} LIKE 'tgs_site_code'")
-            ? (string) $wpdb->get_var($wpdb->prepare("SELECT tgs_site_code FROM {$blogs} WHERE blog_id=%d", $blog_id)) : '';
-        if ($prefix === '' || trim($kho) === '') return ['ok' => false, 'error' => 'Shop chưa gán chi nhánh/kho HTsoft.'];
-        $skus = array_values(array_unique(array_filter(array_map(static function ($item) {
-            return (string) ($item['product_sku'] ?? $item['sku'] ?? '');
-        }, $items))));
-        $prices = self::sale_price_map($skus, $blog_id);
-        $lines = [];
-        foreach ($items as $item) {
-            $sku = trim((string) ($item['product_sku'] ?? $item['sku'] ?? ''));
-            $qty = (float) ($item['quantity'] ?? 0);
-            if ($sku === '' || $qty <= 0) continue;
-            $lines[] = ['mhcode' => $sku, 'soluong' => $qty, 'giaban' => (float) ($prices[$sku] ?? 0),
-                'ghi_chu' => (string) ($item['note'] ?? ''), 'lot_no' => sanitize_text_field((string) ($item['lot_no'] ?? '')),
-                'exp_date' => self::normalize_exp_date((string) ($item['exp_date'] ?? ''))];
-        }
-        if (!$lines) return ['ok' => false, 'error' => 'Không có dòng hàng hợp lệ.'];
-        return ['ok' => true, 'payload' => [
-            'branch' => ['srid' => $sridFrom, 'code_prefix' => $prefix, 'code_prefix_len' => $prefixLen,
-                'kho_code' => trim($kho), 'nvid' => method_exists('TGS_Staff_Data', 'get_htsoft_nvid') ? (string) TGS_Staff_Data::get_htsoft_nvid(get_current_user_id()) : ''],
-            'srid_to' => $sridTo, 'khach' => ['ma' => $custCode],
-            'ldx_code' => trim((string) ($po['htsoft_reason_code'] ?? '')) ?: 'XCKho',
-            'ca_ten' => ((int) date('G') < 12) ? 'Ca sáng' : 'Ca chiều',
-            'ghi_chu' => (string) ($po['note'] ?? '') ?: ('Đề nghị điều chuyển ' . (string) ($po['po_code'] ?? '')),
-            'lines' => $lines,
-        ]];
-    }
-
-    /**
-     * ĐẨY 1 phiếu đề nghị điều chuyển sang HTsoft thành "Yêu-cầu-chuyển-kho (SO)" (Chờ duyệt).
-     * Idempotent: phiếu đã có htsoft_mdcode -> trả 'already'. Gate công tắc riêng theo shop
-     * (TGS_POS_Transfer_SO_Config). Đẩy OK -> lưu htsoft_mdid/mdcode + trạng thái vào header local.
-     */
-    private static function push_so_for_po($po_id)
-    {
-        global $wpdb;
-        $po_id = (int) $po_id;
-        if ($po_id <= 0) {
-            return ['ok' => false, 'error' => 'Thiếu phiếu.'];
-        }
-        if (!class_exists('TGS_POS_Transfer_SO_Config') || !TGS_POS_Transfer_SO_Config::is_enabled()) {
-            return ['ok' => false, 'error' => 'Shop chưa bật đẩy SO.', 'disabled' => true];
-        }
-        if (!class_exists('TGS_HTsoft_Client') || !class_exists('TGS_HTsoft_Config') || !class_exists('TGS_HTsoft_Invoice')) {
-            return ['ok' => false, 'error' => 'Chưa bật kết nối HTsoft (connector).'];
-        }
-
-        $table_header = $wpdb->base_prefix . 'global_po_adjustment';
-        $table_item   = $wpdb->base_prefix . 'global_po_adjustment_item';
-        $po = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table_header} WHERE po_id=%d", $po_id), ARRAY_A);
-        if (!$po) {
-            return ['ok' => false, 'error' => 'Không tìm thấy phiếu.'];
-        }
-        if (!empty($po['htsoft_mdcode'])) {
-            return ['ok' => true, 'already' => true, 'so_phieu' => (string) $po['htsoft_mdcode']];
-        }
-
-        // KH + lý do lấy TỪ PHIẾU (chọn trên form tạo phiếu).
-        $custCode = trim((string) ($po['htsoft_kh_code'] ?? ''));
-        if ($custCode === '') {
-            return ['ok' => false, 'error' => 'Phiếu chưa chọn Khách hàng (HTsoft) để đẩy SO.'];
-        }
-        $reasonCode = trim((string) ($po['htsoft_reason_code'] ?? '')) ?: 'XCKho';
-
-        $blog_id = (int) get_current_blog_id();
-        list($blog_to_srid, , ) = self::srid_blog_maps();
-        $sridFrom = (string) ($blog_to_srid[$blog_id] ?? '');
-        if ($sridFrom === '') {
-            return ['ok' => false, 'error' => 'Shop chưa map chi nhánh HTsoft (SRID).'];
-        }
-        // Ưu tiên chi nhánh HTsoft chọn trực tiếp (cụ thể hơn, gồm cả kho tổng); fallback shop nhận→SRID.
-        $sridTo = strtoupper(trim((string) ($po['htsoft_srid_to'] ?? '')));
-        if ($sridTo === '') {
-            $recvBlog = (int) ($po['receive_blog_id'] ?? 0);
-            $sridTo = (string) ($blog_to_srid[$recvBlog] ?? '');
-        }
-        if ($sridTo === '') {
-            return ['ok' => false, 'error' => 'Chưa xác định chi nhánh nhận (SRID) — chọn chi nhánh HTsoft hoặc shop nhận đã map.'];
-        }
-
-        $branch = class_exists('TGS_POS_HTsoft_Sale_Code') ? TGS_POS_HTsoft_Sale_Code::branch() : [];
-        $prefix = (string) ($branch['prefix'] ?? '');
-        $prefixLen = (int) ($branch['prefix_len'] ?? 5);
-        $kho = '';
-        $bt = $wpdb->base_prefix . 'blogs';
-        if ($wpdb->get_var("SHOW COLUMNS FROM {$bt} LIKE 'tgs_site_code'")) {
-            $kho = (string) $wpdb->get_var($wpdb->prepare("SELECT tgs_site_code FROM {$bt} WHERE blog_id=%d", $blog_id));
-        }
-        if ($prefix === '' || trim($kho) === '') {
-            return ['ok' => false, 'error' => 'Shop chưa gán chi nhánh/kho HTsoft.'];
-        }
-        $nvid = method_exists('TGS_Staff_Data', 'get_htsoft_nvid')
-            ? (string) TGS_Staff_Data::get_htsoft_nvid(get_current_user_id()) : '';
-
-        $items = $wpdb->get_results($wpdb->prepare(
-            "SELECT product_sku, quantity, note, lot_no, exp_date FROM {$table_item} WHERE po_id=%d ORDER BY item_id",
-            $po_id
-        ), ARRAY_A);
-        if (!$items) {
-            return ['ok' => false, 'error' => 'Phiếu không có dòng hàng.'];
-        }
-        $skus = array_values(array_unique(array_filter(array_map(static function ($r) {
-            return (string) ($r['product_sku'] ?? '');
-        }, $items))));
-        $price = self::sale_price_map($skus, $blog_id);
-
-        $lines = [];
-        foreach ($items as $it) {
-            $sku = (string) ($it['product_sku'] ?? '');
-            $qty = (float) ($it['quantity'] ?? 0);
-            if ($sku === '' || $qty <= 0) {
-                continue;
-            }
-            $lines[] = [
-                'mhcode'  => $sku,
-                'soluong' => $qty,
-                'giaban'  => (float) ($price[$sku] ?? 0),
-                'ghi_chu' => (string) ($it['note'] ?? ''),
-                'lot_no'  => sanitize_text_field((string) ($it['lot_no'] ?? '')),
-                'exp_date' => self::normalize_exp_date((string) ($it['exp_date'] ?? '')),
-            ];
-        }
-        if (!$lines) {
-            return ['ok' => false, 'error' => 'Không có dòng hàng hợp lệ.'];
-        }
-
-        $ca = ((int) date('G') < 12) ? 'Ca sáng' : 'Ca chiều';
-        $payload = [
-            'branch' => [
-                'srid' => $sridFrom, 'code_prefix' => $prefix, 'code_prefix_len' => $prefixLen,
-                'kho_code' => trim($kho), 'nvid' => trim($nvid),
-            ],
-            'srid_to' => $sridTo,
-            'khach'   => ['ma' => $custCode],
-            'ldx_code' => $reasonCode,
-            'ca_ten'  => $ca,
-            'ghi_chu' => (string) ($po['note'] ?? '') ?: ('Đề nghị điều chuyển ' . (string) $po['po_code']),
-            'lines'   => $lines,
-        ];
-
-        try {
-            $svc = new TGS_HTsoft_Invoice(new TGS_HTsoft_Client(TGS_HTsoft_Config::db()));
-            $res = $svc->createTransferOrder($payload, false);
-        } catch (\Throwable $e) {
-            return ['ok' => false, 'error' => 'Lỗi đẩy SO: ' . $e->getMessage()];
-        }
-        if (empty($res['ok'])) {
-            return ['ok' => false, 'error' => (string) ($res['error'] ?? 'Đẩy SO thất bại.')];
-        }
-
-        $now = current_time('mysql');
-        $wpdb->update($table_header, [
-            'htsoft_mdcode'        => (string) $res['so_phieu'],
-            'htsoft_mdid'          => strtoupper((string) $res['mdid']),
-            'htsoft_status'        => 0,
-            'htsoft_approved'      => 0,
-            'htsoft_submited_date' => $now,
-            'htsoft_synced_at'     => $now,
-            'status'               => 'pending',
-            'updated_at'           => $now,
-        ], ['po_id' => $po_id]);
-
-        return ['ok' => true, 'so_phieu' => (string) $res['so_phieu'], 'mdid' => (string) $res['mdid']];
-    }
-
-    /**
-     * AJAX "Đẩy lại SO": đẩy 1 phiếu local (chưa có htsoft_mdcode) sang HTsoft.
-     */
-    public static function repush_so()
-    {
-        self::check();
-        $po_id = isset($_POST['po_id']) ? (int) $_POST['po_id'] : 0;
-        if ($po_id <= 0) {
-            wp_send_json_error(['message' => 'Thiếu mã phiếu.']);
-        }
-        $res = self::push_so_for_po($po_id);
-        if (empty($res['ok'])) {
-            wp_send_json_error(['message' => (string) ($res['error'] ?? 'Đẩy SO thất bại.')]);
-        }
-        wp_send_json_success([
-            'message' => !empty($res['already'])
-                ? ('Phiếu đã có SO ' . (string) ($res['so_phieu'] ?? '') . '.')
-                : ('Đã đẩy SO ' . (string) ($res['so_phieu'] ?? '') . ' sang HTsoft (Chờ duyệt).'),
-            'so_phieu' => (string) ($res['so_phieu'] ?? ''),
-        ]);
     }
 
     /**
@@ -1343,135 +916,6 @@ class TGS_POS_Ajax_PO_Request
             'message' => sprintf('Đã xóa vĩnh viễn %d phiếu (%d dòng sản phẩm).', $deleted_headers, $deleted_items),
             'deleted_headers' => $deleted_headers,
             'deleted_items' => $deleted_items,
-        ]);
-    }
-
-    /**
-     * Nút "↻ Đồng bộ lại SO" (+ tự chạy khi vào trang): đọc "Yêu-cầu-chuyển-kho (SO)"
-     * HTsoft cho chi nhánh shop hiện tại (MUADON ISPO=0, SRIDFROM = SRID shop) →
-     * UPSERT trạng thái vào local (theo htsoft_mdcode). SO chưa có local → tạo bản
-     * ghi mirror để list hiển thị trạng thái (đã duyệt chưa / ngày submit).
-     */
-    public static function resync_so()
-    {
-        self::check();
-
-        global $wpdb;
-        $table_header = $wpdb->base_prefix . 'global_po_adjustment';
-        if (!self::table_exists($table_header)) {
-            wp_send_json_error(['message' => 'Thiếu bảng PO Adjustment.']);
-        }
-        if (!class_exists('TGS_HTsoft_Client') || !class_exists('TGS_HTsoft_Config')) {
-            wp_send_json_error(['message' => 'Chưa bật kết nối HTsoft (connector).']);
-        }
-
-        $blog_id = (int) get_current_blog_id();
-        list($blog_to_srid, $srid_to_blog, $blog_to_name) = self::srid_blog_maps();
-        $srid = isset($blog_to_srid[$blog_id]) ? (string) $blog_to_srid[$blog_id] : '';
-        if ($srid === '') {
-            wp_send_json_error(['message' => 'Shop chưa được map chi nhánh HTsoft (SRID). Thiết lập ở Cấu trúc Multisite.']);
-        }
-
-        try {
-            $client = new TGS_HTsoft_Client(TGS_HTsoft_Config::db());
-            $rows = $client->loadPurchaseOrdersBySrid($srid, 500);
-        } catch (\Throwable $e) {
-            wp_send_json_error(['message' => 'Lỗi đọc SO từ HTsoft: ' . $e->getMessage()]);
-        }
-
-        $now = current_time('mysql');
-        $uid = (int) get_current_user_id();
-        $request_blog_name = self::get_blog_name_safe($blog_id);
-        $updated = 0;
-        $created = 0;
-
-        foreach ($rows as $r) {
-            $mdcode = trim((string) ($r['MDCODE'] ?? ''));
-            if ($mdcode === '') {
-                continue;
-            }
-            $mdid       = strtoupper(trim((string) ($r['MDID'] ?? '')));
-            $status_int = (isset($r['STATUS']) && $r['STATUS'] !== null) ? (int) $r['STATUS'] : null;
-            $approved   = !empty($r['APPROVED']) ? 1 : 0;
-            $submited   = self::norm_dt($r['SUBMITEDDATE'] ?? null);
-            $diengiai   = (string) ($r['DIENGIAI'] ?? '');
-            $approvedBy = trim((string) ($r['APPROVEDBY'] ?? ''));
-            $approvedAt = self::norm_dt($r['APPROVEDDATE'] ?? null);
-            $srid_to    = strtoupper(trim((string) ($r['SRIDTO'] ?? '')));
-            $recv_blog  = isset($srid_to_blog[$srid_to]) ? (int) $srid_to_blog[$srid_to] : $blog_id;
-            $recv_name  = (isset($blog_to_name[$recv_blog]) && $blog_to_name[$recv_blog] !== '')
-                ? (string) $blog_to_name[$recv_blog]
-                : self::get_blog_name_safe($recv_blog);
-            $local_status = $approved ? 'approved' : 'pending';
-
-            $htsoft_fields = [
-                'htsoft_mdcode'        => $mdcode,
-                'htsoft_mdid'          => $mdid,
-                'htsoft_status'        => $status_int,
-                'htsoft_approved'      => $approved,
-                'htsoft_submited_date' => $submited,
-                'htsoft_synced_at'     => $now,
-                // Cập nhật ngược từ HTsoft mỗi lần quét: ghi chú (kế toán sửa) + người/ngày duyệt.
-                'htsoft_note'          => mb_substr($diengiai, 0, 500),
-                'htsoft_approved_by'   => $approvedBy ?: null,
-                'htsoft_approved_date' => $approvedAt,
-            ];
-
-            $existing = $wpdb->get_row($wpdb->prepare(
-                "SELECT po_id, htsoft_submited_date, total_items FROM {$table_header} WHERE htsoft_mdcode = %s LIMIT 1",
-                $mdcode
-            ), ARRAY_A);
-
-            if ($existing) {
-                $po_id = (int) $existing['po_id'];
-                $data = $htsoft_fields;
-                $data['status'] = $local_status;
-                $data['updated_at'] = $now;
-                $wpdb->update($table_header, $data, ['po_id' => $po_id]);
-                $updated++;
-                // Kéo lại dòng hàng khi phiếu vừa đổi (ngày submit khác) HOẶC header chưa có dòng
-                // nào (chưa từng kéo) — tránh N+1 với phiếu không đổi đã có item.
-                $submited_changed = (string) ($existing['htsoft_submited_date'] ?? '') !== (string) $submited;
-                if ($submited_changed || (int) ($existing['total_items'] ?? 0) === 0) {
-                    self::sync_so_items($client, $po_id, $mdid);
-                }
-            } else {
-                $wpdb->insert($table_header, array_merge($htsoft_fields, [
-                    'po_code'            => $mdcode,
-                    'source_kind'        => 'htsoft_so',
-                    'intent'             => 'shop_transfer_to_shop',
-                    'request_blog_id'    => $blog_id,
-                    'request_blog_name'  => $request_blog_name,
-                    'transfer_blog_id'   => $blog_id,
-                    'transfer_blog_name' => $request_blog_name,
-                    'receive_blog_id'    => $recv_blog,
-                    'receive_blog_name'  => $recv_name,
-                    'status'             => $local_status,
-                    'note'               => $diengiai,
-                    'total_items'        => 0,
-                    'total_quantity'     => 0,
-                    'created_by'         => $uid ?: null,
-                    'created_at'         => $submited ?: $now,
-                    'updated_at'         => $now,
-                ]));
-                $new_id = (int) $wpdb->insert_id;
-                $created++;
-                if ($new_id > 0) {
-                    self::sync_so_items($client, $new_id, $mdid);
-                }
-            }
-        }
-
-        wp_send_json_success([
-            'message' => sprintf(
-                'Đồng bộ SO xong: %d cập nhật, %d tạo mới (đọc %d phiếu SO từ HTsoft).',
-                $updated,
-                $created,
-                count($rows)
-            ),
-            'updated' => $updated,
-            'created' => $created,
-            'total'   => count($rows),
         ]);
     }
 }
