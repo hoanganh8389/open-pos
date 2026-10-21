@@ -112,7 +112,9 @@ class TGS_POS_QR_Frontend
              * Nay chỉ còn là lời nhắc: tự mở khi chưa gửi đủ, nhưng bấm "Để
              * sau" là đóng được và bán tiếp.
              */
-            'autoOpen'   => !TGS_POS_QR_Config::is_configured(),
+            // 22/10/2026: TẮT tự mở (người dùng yêu cầu bỏ lời nhắc). Shop cần nộp vẫn mở tay ở Thiết lập → Cấu hình QR.
+            // Muốn bật lại: 'autoOpen' => !TGS_POS_QR_Config::is_configured().
+            'autoOpen'   => false,
         ));
     }
 
