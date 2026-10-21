@@ -244,6 +244,9 @@ class TGS_POS_Internal_Transfer_Service
             if ($imp === 1) {
                 return ['key' => 'approved', 'label' => 'Đã giao xong', 'tone' => 'success', 'hint' => 'Đã xuất và bên nhận đã nhận hàng.'];
             }
+            if ((int) $t['to_blog_id'] <= 0) {
+                return ['key' => 'approved', 'label' => 'Đã xuất', 'tone' => 'success', 'hint' => 'Xuất ra kho ngoài hệ thống — đã trừ tồn kho shop.'];
+            }
             return ['key' => 'approved', 'label' => 'Đã xuất · chờ nhận', 'tone' => 'info', 'hint' => 'Đã trừ tồn kho bên xuất; bên nhận chưa duyệt nhận (hàng đang đi đường).'];
         }
 
@@ -272,7 +275,7 @@ class TGS_POS_Internal_Transfer_Service
         return [
             'ledger_id'       => (int) $t['transfer_id'],
             'code'            => (string) $t['transfer_code'],
-            'code_source'     => (string) ($t['source_ref'] ?? ''),
+            'code_source'     => TGS_Global_Transfer::source_label($t),
             'title'           => (string) ($t['note'] ?? ''),
             'direction'       => $side,
             'direction_label' => $side === 'in' ? 'Nhận về' : 'Xuất đi',
