@@ -799,7 +799,7 @@
         ask({
             title: 'Hủy phiếu này?',
             message: (line ? line + '\n\n' : '')
-                + 'Hủy sẽ chuyển CẢ phiếu cha + con sang trạng thái ĐÃ HỦY và đảo tồn kho về đúng '
+                + 'Phiếu xuất: hủy phiếu, hàng trả lại tồn kho shop. Phiếu nhận: từ chối nhận, hàng không vào tồn kho shop '
                 + '(kể cả phiếu đã duyệt). Nhập mật khẩu để xác nhận.',
             confirmLabel: 'Hủy phiếu',
             danger: true,
@@ -835,7 +835,7 @@
         ask({
             title: 'Khôi phục phiếu này?',
             message: (line ? line + '\n\n' : '')
-                + 'Khôi phục sẽ chuyển CẢ phiếu cha + con về trạng thái ĐÃ DUYỆT và cập nhật lại tồn kho. '
+                + 'Khôi phục sẽ nhận lại phiếu (về ĐÃ NHẬN) và cộng tồn kho shop. '
                 + 'Nhập mật khẩu để xác nhận.',
             confirmLabel: 'Khôi phục',
             passwordLabel: 'Mật khẩu khôi phục',
@@ -869,7 +869,7 @@
         ask({
             title: 'Quay lại chờ duyệt?',
             message: (line ? line + '\n\n' : '')
-                + 'Phiếu (cha + con) sẽ về CHỜ DUYỆT, hàng tạm ra khỏi tồn kho shop. '
+                + 'Phiếu sẽ về CHỜ DUYỆT: phiếu xuất thì hàng trả lại tồn kho shop, phiếu nhận thì hàng tạm ra khỏi tồn kho shop. '
                 + 'Nhập mật khẩu để xác nhận.',
             confirmLabel: 'Quay lại chờ duyệt',
             passwordLabel: 'Mật khẩu',

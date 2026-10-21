@@ -989,10 +989,13 @@ class TGS_POS_Ajax_Product
         }
         $total_count = (int) $wpdb->get_var($count_sql);
         
+        $gt_union = self::global_transfer_stock_union($blog_id);
         $sql = "
             SELECT p.*, COALESCE(stock.actual_stock, 0) AS actual_stock
             FROM {$global_table} p
             LEFT JOIN (
+                SELECT u.local_product_sku, SUM(u.actual_stock) AS actual_stock
+                FROM (
                 SELECT li.local_product_sku,
                        SUM(CASE 
                            WHEN l.local_ledger_approver_status = 1 THEN 
@@ -1008,6 +1011,9 @@ class TGS_POS_Ajax_Product
                 INNER JOIN {$global_table} sp ON sp.global_product_sku = li.local_product_sku
                 {$stock_where_sql}
                 GROUP BY li.local_product_sku
+                {$gt_union}
+                ) u
+                GROUP BY u.local_product_sku
             ) stock ON stock.local_product_sku = p.global_product_sku
             {$where_sql}
             ORDER BY COALESCE(stock.actual_stock, 0) DESC, p.global_product_name ASC
@@ -1087,10 +1093,13 @@ class TGS_POS_Ajax_Product
         }
         $total_count = (int) $wpdb->get_var($count_sql);
 
+        $gt_union = self::global_transfer_stock_union($blog_id);
         $sql = "
             SELECT p.*, COALESCE(stock.actual_stock, 0) AS actual_stock
             FROM {$global_table} p
             LEFT JOIN (
+                SELECT u.local_product_sku, SUM(u.actual_stock) AS actual_stock
+                FROM (
                 SELECT li.local_product_sku,
                        SUM(CASE 
                            WHEN l.local_ledger_approver_status = 1 THEN 
@@ -1106,6 +1115,9 @@ class TGS_POS_Ajax_Product
                 WHERE (li.is_deleted = 0 OR li.is_deleted IS NULL)
                   AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
                 GROUP BY li.local_product_sku
+                {$gt_union}
+                ) u
+                GROUP BY u.local_product_sku
             ) stock ON stock.local_product_sku = p.global_product_sku
             {$where_sql}
             ORDER BY COALESCE(stock.actual_stock, 0) DESC, p.global_product_name ASC
@@ -1128,6 +1140,19 @@ class TGS_POS_Ajax_Product
             'total_pages' => max(1, (int) ceil($total_count / $per_page)),
             'strategy' => 'legacy_full_stock_scan',
         ];
+    }
+
+    /**
+     * Nhánh UNION ALL cộng tồn từ chuyển kho global (phiếu chuyển kho mới không ghi local_ledger_item) vào bảng tồn
+     * tạm [local_product_sku, actual_stock]. Không có lớp TGS_Global_Transfer thì trả ''.
+     */
+    private static function global_transfer_stock_union($blog_id)
+    {
+        if (!class_exists('TGS_Global_Transfer')) {
+            return '';
+        }
+        return 'UNION ALL SELECT gt.sku AS local_product_sku, SUM(gt.qty) AS actual_stock FROM ('
+            . TGS_Global_Transfer::movements_sql((int) $blog_id) . ') gt GROUP BY gt.sku';
     }
 
     private static function table_exists($table_name)

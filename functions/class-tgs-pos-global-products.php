@@ -227,12 +227,19 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
                         $projected_rows = $wpdb->get_results($wpdb->prepare($projected_sql, ...$skus), ARRAY_A) ?: [];
 
+                        // Dự kiến = ledger (kể cả chưa duyệt) + chuyển kho global (không còn ghi local_ledger)
+                        $projected_raw = class_exists('TGS_Global_Transfer') ? TGS_Global_Transfer::net($blog_id, $skus) : [];
                         foreach ($projected_rows as $row) {
                             $sku = trim((string) ($row['sku'] ?? ''));
                             if ($sku === '' || !isset($stock_map[$sku])) {
                                 continue;
                             }
-                            $stock_map[$sku]['projected_stock'] = max(0, (float) ($row['qty'] ?? 0));
+                            $projected_raw[$sku] = ($projected_raw[$sku] ?? 0) + (float) ($row['qty'] ?? 0);
+                        }
+                        foreach ($projected_raw as $sku => $qty) {
+                            if (isset($stock_map[$sku])) {
+                                $stock_map[$sku]['projected_stock'] = max(0, (float) $qty);
+                            }
                         }
                     }
                 }
@@ -300,20 +307,34 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 $projected_rows = $wpdb->get_results($wpdb->prepare($projected_sql, ...$skus), ARRAY_A) ?: [];
             }
 
+            // Cộng chuyển kho global (không còn ghi local_ledger) vào cả tồn thực và tồn dự kiến
+            $gt_net = class_exists('TGS_Global_Transfer') ? TGS_Global_Transfer::net($blog_id, $skus) : [];
+            $actual_raw = $gt_net;
             foreach ($actual_rows as $row) {
                 $sku = trim((string) ($row['sku'] ?? ''));
                 if ($sku === '' || !isset($stock_map[$sku])) {
                     continue;
                 }
-                $stock_map[$sku]['actual_stock'] = max(0, (float) ($row['qty'] ?? 0));
+                $actual_raw[$sku] = ($actual_raw[$sku] ?? 0) + (float) ($row['qty'] ?? 0);
+            }
+            foreach ($actual_raw as $sku => $qty) {
+                if (isset($stock_map[$sku])) {
+                    $stock_map[$sku]['actual_stock'] = max(0, (float) $qty);
+                }
             }
 
+            $projected_raw = $include_projected ? $gt_net : [];
             foreach ($projected_rows as $row) {
                 $sku = trim((string) ($row['sku'] ?? ''));
                 if ($sku === '' || !isset($stock_map[$sku])) {
                     continue;
                 }
-                $stock_map[$sku]['projected_stock'] = max(0, (float) ($row['qty'] ?? 0));
+                $projected_raw[$sku] = ($projected_raw[$sku] ?? 0) + (float) ($row['qty'] ?? 0);
+            }
+            foreach ($projected_raw as $sku => $qty) {
+                if (isset($stock_map[$sku])) {
+                    $stock_map[$sku]['projected_stock'] = max(0, (float) $qty);
+                }
             }
 
             foreach ($stock_map as $sku => $stock) {
@@ -1488,6 +1509,10 @@ if (!class_exists('TGS_POS_Global_Products')) {
             }
 
             if ($has_ledger) {
+                // Mã nhận / gửi qua chuyển kho global (không còn dòng local_ledger_item) cũng là mã của website.
+                $gt_skus = class_exists('TGS_Global_Transfer')
+                    ? "UNION SELECT gt.sku FROM (" . TGS_Global_Transfer::movements_sql($blog_id) . ") gt WHERE gt.sku IS NOT NULL AND TRIM(gt.sku) <> ''"
+                    : '';
                 $sql = "SELECT {$select_cols}
                         FROM (
                             SELECT local_product_sku AS sku
@@ -1495,6 +1520,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
                             WHERE local_product_sku IS NOT NULL
                               AND TRIM(local_product_sku) <> ''
                             GROUP BY local_product_sku
+                            {$gt_skus}
                         ) s
                         INNER JOIN {$table} p ON p.global_product_sku = s.sku
                         LEFT JOIN {$under24_table} u ON u.global_product_sku = p.global_product_sku

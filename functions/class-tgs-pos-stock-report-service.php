@@ -54,6 +54,30 @@ final class TGS_POS_Stock_Report_Service
                  ORDER BY li.local_product_sku ASC';
 
         $rows = $wpdb->get_results($wpdb->prepare($sql, self::ITEM_IMPORT, self::ITEM_EXPORT, ...$params), ARRAY_A) ?: [];
+
+        // Cộng chuyển kho global (phiếu chuyển kho mới không ghi local_ledger); mã chỉ có chuyển kho thì thêm dòng.
+        if (class_exists('TGS_Global_Transfer')) {
+            $gt_net = TGS_Global_Transfer::net($blog_id);
+            if ($gt_net) {
+                foreach ($rows as &$row) {
+                    $key = (string) $row['sku'];
+                    if (isset($gt_net[$key])) {
+                        $row['qty'] = (float) $row['qty'] + $gt_net[$key];
+                        unset($gt_net[$key]);
+                    }
+                }
+                unset($row);
+                foreach ($gt_net as $key => $q) {
+                    if (trim((string) $key) !== '') {
+                        $rows[] = ['sku' => (string) $key, 'qty' => $q];
+                    }
+                }
+                usort($rows, static function ($a, $b) {
+                    return strcasecmp((string) $a['sku'], (string) $b['sku']);
+                });
+            }
+        }
+
         if (empty($rows)) {
             return [];
         }
@@ -170,6 +194,12 @@ final class TGS_POS_Stock_Report_Service
         $out = [];
         foreach ($rows as $r) {
             $out[(string) $r['sku']] = (float) $r['qty'];
+        }
+        // Cộng chuyển kho global (không còn ghi local_ledger)
+        if (class_exists('TGS_Global_Transfer')) {
+            foreach (TGS_Global_Transfer::net($blog_id, $skus) as $key => $q) {
+                $out[(string) $key] = ($out[(string) $key] ?? 0) + (float) $q;
+            }
         }
         return $out;
     }
@@ -475,6 +505,21 @@ final class TGS_POS_Stock_Report_Service
         $map = [];
         foreach ($rows as $row) {
             $map[(string) $row['sku']] = (float) $row['qty'];
+        }
+
+        // Phiếu chuyển kho global bên đi đã duyệt xuất, website này chưa nhận (chưa từ chối).
+        if (class_exists('TGS_Global_Transfer') && TGS_Global_Transfer::ready()) {
+            $gt_rows = $wpdb->get_results($wpdb->prepare(
+                'SELECT i.sku, COALESCE(SUM(i.quantity), 0) AS qty
+                   FROM ' . TGS_Global_Transfer::table() . ' t
+                   INNER JOIN ' . TGS_Global_Transfer::item_table() . ' i ON i.transfer_id = t.transfer_id AND i.is_deleted = 0
+                  WHERE t.to_blog_id = %d AND t.is_deleted = 0 AND t.export_status = 1 AND t.import_status = 0
+                  GROUP BY i.sku',
+                (int) $blog_id
+            ), ARRAY_A) ?: [];
+            foreach ($gt_rows as $row) {
+                $map[(string) $row['sku']] = ($map[(string) $row['sku']] ?? 0) + (float) $row['qty'];
+            }
         }
         return $map;
     }

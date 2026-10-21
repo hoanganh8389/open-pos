@@ -89,6 +89,7 @@ final class TGS_POS_BCTK_Sales_Service
         $params[] = $date_to;
         $params[] = self::APPROVED;
         $rows = $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A) ?: [];
+        $rows = self::merge_global_transfer_ledger($rows, $from, $to);
         $products = self::product_info(array_column($rows, 'sku'));
         $out = [];
 
@@ -159,6 +160,28 @@ final class TGS_POS_BCTK_Sales_Service
             $to . ' 23:59:59',
             self::APPROVED
         ), ARRAY_A) ?: [];
+        // Dòng chuyển kho global trong kỳ (không còn ghi local_ledger_item) cũng là phát sinh
+        if (class_exists('TGS_Global_Transfer')) {
+            $gt_counts = $wpdb->get_results($wpdb->prepare(
+                "SELECT m.sku, COUNT(*) AS n FROM (" . TGS_Global_Transfer::movements_sql(get_current_blog_id()) . ") m
+                  WHERE m.sku IS NOT NULL AND m.sku <> '' AND m.move_date BETWEEN %s AND %s
+                  GROUP BY m.sku",
+                $from,
+                $to
+            ), ARRAY_A) ?: [];
+            $count_index = [];
+            foreach ($counts as $i => $c) {
+                $count_index[(string) $c['sku']] = $i;
+            }
+            foreach ($gt_counts as $c) {
+                $sku = (string) $c['sku'];
+                if (isset($count_index[$sku])) {
+                    $counts[$count_index[$sku]]['n'] = (int) $counts[$count_index[$sku]]['n'] + (int) $c['n'];
+                } else {
+                    $counts[] = ['sku' => $sku, 'n' => (int) $c['n']];
+                }
+            }
+        }
         if (!$counts) return [];
 
         $ledger = [];
@@ -237,6 +260,32 @@ final class TGS_POS_BCTK_Sales_Service
             $sku, self::APPROVED, $date_to
         ), ARRAY_A) ?: [];
 
+        // Chuyển kho global (không còn ghi local_ledger_item): xuất theo ngày phiếu, nhập theo lúc duyệt nhận.
+        if (class_exists('TGS_Global_Transfer')) {
+            $gt_rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT m.item_id, m.kind, m.qty, m.price, m.move_date, t.transfer_code, t.import_approved_at
+                   FROM (" . TGS_Global_Transfer::movements_sql(get_current_blog_id()) . ") m
+                   JOIN " . TGS_Global_Transfer::table() . " t ON t.transfer_id = m.transfer_id
+                  WHERE m.sku = %s AND m.move_date <= %s",
+                $sku, $to
+            ), ARRAY_A) ?: [];
+            foreach ($gt_rows as $g) {
+                $is_in = (string) $g['kind'] === 'transfer_in';
+                $rows[] = [
+                    'item_id' => 0, 'ngay' => $is_in && !empty($g['import_approved_at']) ? (string) $g['import_approved_at'] : $g['move_date'] . ' 00:00:00',
+                    'item_type' => $is_in ? 1 : 2, 'qty' => abs((float) $g['qty']), 'price' => (float) $g['price'], 'dvt_ban' => '',
+                    'ledger_id' => 0, 'ledger_code' => (string) $g['transfer_code'], 'ledger_type' => null, 'ledger_note' => '',
+                    'code_source' => '', 'parent_id' => 0, 'p_id' => 0, 'p_code' => '', 'p_type' => null,
+                    'gt_label' => $is_in ? 'Nhập chuyển kho' : 'Xuất chuyển kho',
+                ];
+            }
+            if ($gt_rows) {
+                usort($rows, static function ($a, $b) {
+                    return strcmp((string) $a['ngay'], (string) $b['ngay']) ?: ((int) $a['item_id'] <=> (int) $b['item_id']);
+                });
+            }
+        }
+
         // Tồn đầu = cộng dồn phần TRƯỚC kỳ.
         $ton_dau = 0.0;
         foreach ($rows as $r) {
@@ -255,7 +304,7 @@ final class TGS_POS_BCTK_Sales_Service
             $running += $delta;
 
             $has_parent = (int) ($r['parent_id'] ?? 0) > 0;
-            $dien_giai = self::txn_label($r);
+            $dien_giai = isset($r['gt_label']) ? $r['gt_label'] : self::txn_label($r);
             // Xuất điều chỉnh: đính kèm lý do (parse từ note) để dễ đối chiếu.
             if ((int) $r['item_type'] === 2 && !$has_parent) {
                 $reason = self::parse_adjustment_reason((string) $r['ledger_note']);
@@ -349,6 +398,45 @@ final class TGS_POS_BCTK_Sales_Service
             'khach'       => ['ma' => (string) $l['kh_ma'], 'ten' => (string) $l['kh_ten'], 'dt' => (string) $l['kh_dt']],
             'items'       => $items,
         ];
+    }
+
+    /**
+     * Cộng chuyển kho global (wp_global_transfer — không còn ghi local_ledger) vào sổ kho theo mặt hàng: nhận = Nhập NB,
+     * xuất = Xuất NB trong kỳ, tồn cuối cộng số ròng đến hết kỳ; mã chỉ có chuyển kho thì thêm dòng mới.
+     */
+    private static function merge_global_transfer_ledger(array $rows, $from, $to)
+    {
+        if (!class_exists('TGS_Global_Transfer')) {
+            return $rows;
+        }
+        $blog_id = get_current_blog_id();
+        $gt_io = TGS_Global_Transfer::in_out($blog_id, $from, $to);
+        $gt_end = TGS_Global_Transfer::net($blog_id, [], 'sku', $to);
+        if (!$gt_io && !$gt_end) {
+            return $rows;
+        }
+        $index = [];
+        foreach ($rows as $i => $row) {
+            $index[(string) $row['sku']] = $i;
+        }
+        $zero = ['net_period' => 0, 'nhap' => 0, 'nhap_lai' => 0, 'nhap_nb' => 0, 'xuat_ban' => 0, 'xuat_nb' => 0, 'xuat_tra' => 0, 'xuat_dc' => 0, 'dc_signed' => 0, 'ton_cuoi' => 0];
+        foreach (array_unique(array_merge(array_map('strval', array_keys($gt_io)), array_map('strval', array_keys($gt_end)))) as $sku) {
+            if (trim($sku) === '') {
+                continue;
+            }
+            if (!isset($index[$sku])) {
+                $index[$sku] = count($rows);
+                $rows[] = ['sku' => $sku] + $zero;
+            }
+            $i = $index[$sku];
+            $in = (float) ($gt_io[$sku]['in'] ?? 0);
+            $out = (float) ($gt_io[$sku]['out'] ?? 0);
+            $rows[$i]['nhap_nb'] = (float) $rows[$i]['nhap_nb'] + $in;
+            $rows[$i]['xuat_nb'] = (float) $rows[$i]['xuat_nb'] + $out;
+            $rows[$i]['net_period'] = (float) $rows[$i]['net_period'] + $in - $out;
+            $rows[$i]['ton_cuoi'] = (float) $rows[$i]['ton_cuoi'] + (float) ($gt_end[$sku] ?? 0);
+        }
+        return $rows;
     }
 
     /** Delta tồn theo item_type — KHỚP get_inventory_for_skus: 1/3/21 cộng, 2 trừ. */

@@ -360,6 +360,13 @@ class TGS_POS_Recon_Gate
             foreach ((array) $rows as $row) {
                 $stock[$row->sku] = floatval($row->qty);
             }
+
+            // Cộng chuyển kho global (phiếu chuyển kho mới không ghi local_ledger)
+            if (class_exists('TGS_Global_Transfer')) {
+                foreach (TGS_Global_Transfer::net(get_current_blog_id(), $chunk) as $sku => $qty) {
+                    $stock[$sku] = ($stock[$sku] ?? 0.0) + (float) $qty;
+                }
+            }
         }
 
         // SKU chưa có dòng sổ nào thì tồn = 0, phải điền đủ để so sánh đúng.

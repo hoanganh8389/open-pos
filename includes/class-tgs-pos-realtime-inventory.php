@@ -99,6 +99,9 @@ class TGS_POS_Realtime_Inventory {
             ];
         }
 
+        // Cộng chuyển kho global (phiếu chuyển kho mới không ghi local_ledger)
+        self::add_global_transfer($inventory, $blog_id);
+
         self::$cache[$cache_key] = [
             'time' => time(),
             'data' => $inventory
@@ -198,7 +201,40 @@ class TGS_POS_Realtime_Inventory {
             ];
         }
 
+        self::add_global_transfer($inventory, $blog_id, $skus);
+
         return $inventory;
+    }
+
+    /**
+     * Cộng số lượng / giá trị ra vào kho từ chuyển kho global (wp_global_transfer) vào map tồn [sku => qty/value/avg_cost].
+     *
+     * @param array    $inventory
+     * @param int      $blog_id
+     * @param string[] $skus  rỗng = mọi mã
+     */
+    private static function add_global_transfer(array &$inventory, int $blog_id, array $skus = []): void {
+        global $wpdb;
+        if (!class_exists('TGS_Global_Transfer')) {
+            return;
+        }
+        $sql = 'SELECT m.sku, SUM(m.qty) AS q, SUM(m.qty * COALESCE(m.price, 0)) AS v FROM (' . TGS_Global_Transfer::movements_sql($blog_id) . ') m';
+        if ($skus) {
+            $sql = $wpdb->prepare($sql . ' WHERE m.sku IN (' . implode(',', array_fill(0, count($skus), '%s')) . ')', ...$skus);
+        }
+        foreach ((array) $wpdb->get_results($sql . ' GROUP BY m.sku') as $row) {
+            $sku = trim((string) $row->sku);
+            if ($sku === '') {
+                continue;
+            }
+            $qty = ($inventory[$sku]['qty'] ?? 0) + (float) $row->q;
+            $value = ($inventory[$sku]['value'] ?? 0) + (float) $row->v;
+            $inventory[$sku] = [
+                'qty' => $qty,
+                'value' => $value,
+                'avg_cost' => ($qty > 0 && $value > 0) ? $value / $qty : 0,
+            ];
+        }
     }
 
     /**
