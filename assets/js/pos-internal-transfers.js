@@ -628,7 +628,7 @@
                             '<th class="pos-table-th" data-column-key="name">Tên hàng</th>' +
                             '<th class="pos-table-th" data-column-key="unit" style="width:70px">ĐVT</th>' +
                             '<th class="pos-table-th-right" data-column-key="quantity" data-type="number" style="width:90px">Số lượng</th>' +
-                            '<th class="pos-table-th" data-column-key="lot-exp" style="width:110px">Lô / HSD</th>' +
+                            '<th class="pos-table-th" data-column-key="lot-exp" style="width:110px">HSD</th>' +
                             (showItemNotes ? '<th class="pos-table-th" data-column-key="note" style="width:230px">Ghi chú dòng</th>' : '') +
                         '</tr></thead>' +
                         '<tbody id="pit-item-rows">' + itemRowsHtml(items, canEdit, showItemNotes) + '</tbody>' +
@@ -654,11 +654,7 @@
         }
 
         return items.map(function (item, index) {
-            var lot = [item.lot_code, item.exp_date ? 'HSD ' + item.exp_date : '']
-                .filter(Boolean).join(' · ');
-            if (!lot && item.lot_count > 0) {
-                lot = item.lot_count + ' lô';
-            }
+            var lot = item.exp_date ? 'HSD ' + item.exp_date : '';
 
             return '<tr>' +
                 '<td>' + (index + 1) + '</td>' +

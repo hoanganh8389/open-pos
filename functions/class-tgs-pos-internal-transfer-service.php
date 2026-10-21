@@ -372,7 +372,6 @@ class TGS_POS_Internal_Transfer_Service
                     'price'           => (float) $it['price'],
                     'amount'          => $amount,
                     'document_code'   => (string) ($t['source_ref'] ?? ''),
-                    'lot_code'        => (string) ($it['lot_code'] ?? ''),
                     'exp_date'        => self::format_report_date($it['exp_date'] ?? ''),
                     'ticket_note'     => (string) ($t['note'] ?? ''),
                     'item_note'       => (string) ($it['note'] ?? ''),
@@ -402,7 +401,6 @@ class TGS_POS_Internal_Transfer_Service
         $items = [];
         $qty   = 0.0;
         foreach ((array) $t['items'] as $it) {
-            $lots = json_decode((string) ($it['lot_ids'] ?? ''), true);
             $qty += (float) $it['quantity'];
             $items[] = [
                 'item_id'        => (int) $it['item_id'],
@@ -415,10 +413,7 @@ class TGS_POS_Internal_Transfer_Service
                 'amount'         => (float) $it['amount'],
                 'note'           => (string) ($it['note'] ?? ''),
                 'warehouse_zone' => self::side($t) === 'out' ? (string) $t['from_zone'] : (string) $t['to_zone'],
-                'lot_code'       => (string) ($it['lot_code'] ?? ''),
                 'exp_date'       => self::format_date($it['exp_date'] ?? ''),
-                'lot_count'      => is_array($lots) ? count($lots) : 0,
-                'is_tracking'    => (int) ($it['is_tracking'] ?? 0) === 1,
                 'is_gift'        => (int) ($it['is_gift'] ?? 0) === 1,
             ];
         }

@@ -45,18 +45,12 @@ final class TGS_POS_BCTK_Sales_Service
                        COALESCE(SUM(CASE WHEN {$in_range}
                            AND li.local_ledger_item_type = {$item_return}
                            THEN ABS(li.quantity) ELSE 0 END), 0) AS nhap_lai,
-                       COALESCE(SUM(CASE WHEN {$in_range}
-                           AND li.local_ledger_item_type = {$item_import}
-                           AND p.local_ledger_type = 13
-                           THEN ABS(li.quantity) ELSE 0 END), 0) AS nhap_nb,
+                       0 AS nhap_nb,
                        COALESCE(SUM(CASE WHEN {$in_range}
                            AND li.local_ledger_item_type = {$item_export}
                            AND p.local_ledger_type = 10
                            THEN ABS(li.quantity) ELSE 0 END), 0) AS xuat_ban,
-                       COALESCE(SUM(CASE WHEN {$in_range}
-                           AND li.local_ledger_item_type = {$item_export}
-                           AND p.local_ledger_type = 12
-                           THEN ABS(li.quantity) ELSE 0 END), 0) AS xuat_nb,
+                       0 AS xuat_nb,
                        COALESCE(SUM(CASE WHEN {$in_range}
                            AND li.local_ledger_item_type = {$item_export}
                            AND p.local_ledger_type = 16
@@ -81,8 +75,10 @@ final class TGS_POS_BCTK_Sales_Service
                  GROUP BY li.local_product_sku
                  ORDER BY li.local_product_sku ASC";
 
+        // 7 cặp ngày (net_period, nhap, nhap_lai, xuat_ban, xuat_tra, xuat_dc, dc_signed); nhap_nb / xuat_nb lấy từ
+        // phiếu chuyển kho global ở merge_global_transfer_ledger().
         $params = [];
-        for ($index = 0; $index < 9; $index++) {
+        for ($index = 0; $index < 7; $index++) {
             $params[] = $date_from;
             $params[] = $date_to;
         }
@@ -454,7 +450,7 @@ final class TGS_POS_BCTK_Sales_Service
         $has_parent = (int) ($r['parent_id'] ?? 0) > 0;
 
         if ($it === 1) {
-            return $pt === 13 ? 'Nhập nội bộ' : 'Nhập (mua)';
+            return 'Nhập (mua)';
         }
         if ($it === 3) {
             return 'Nhập lại (hoàn)';
@@ -464,7 +460,6 @@ final class TGS_POS_BCTK_Sales_Service
         }
         if ($it === 2) {
             if ($pt === 10) return 'Xuất bán';
-            if ($pt === 12) return 'Xuất nội bộ';
             if ($pt === 16) return 'Xuất trả NCC';
             if (!$has_parent) return 'Xuất điều chỉnh';
             return 'Xuất (khác)';
@@ -477,7 +472,7 @@ final class TGS_POS_BCTK_Sales_Service
     {
         $map = [
             1 => 'Nhập mua', 2 => 'Xuất kho', 3 => 'Nhập lại (hoàn)',
-            10 => 'Hóa đơn bán', 12 => 'Xuất chuyển kho nội bộ', 13 => 'Nhập chuyển kho nội bộ',
+            10 => 'Hóa đơn bán',
             16 => 'Xuất trả nhà cung cấp',
         ];
         return $map[(int) $type] ?? ('Phiếu loại #' . (int) $type);
