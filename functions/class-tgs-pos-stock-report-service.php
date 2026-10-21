@@ -475,51 +475,24 @@ final class TGS_POS_Stock_Report_Service
         return $map;
     }
 
+    /** Hàng đi đường: phiếu chuyển kho global bên đi đã duyệt xuất, website này chưa nhận (chưa từ chối). */
     private static function in_transit($blog_id)
     {
         global $wpdb;
-        $prefix = $wpdb->get_blog_prefix((int) $blog_id);
-        $items = $prefix . 'local_ledger_item';
-        $ledgers = $prefix . 'local_ledger';
-        if (self::table_exists($items) !== $items || self::table_exists($ledgers) !== $ledgers) {
+        if (!class_exists('TGS_Global_Transfer') || !TGS_Global_Transfer::ready()) {
             return [];
         }
-
-        $rows = $wpdb->get_results(
-            "SELECT li.local_product_sku AS sku, COALESCE(SUM(ABS(li.quantity)), 0) AS qty
-               FROM {$ledgers} imp
-               INNER JOIN {$ledgers} parent ON parent.local_ledger_id = imp.local_ledger_parent_id
-               INNER JOIN {$items} li ON li.local_ledger_id = imp.local_ledger_id
-              WHERE imp.local_ledger_type = 1
-                AND (imp.local_ledger_approver_status IS NULL OR imp.local_ledger_approver_status = 0)
-                AND parent.local_ledger_type = 13
-                AND (parent.local_ledger_approver_status IS NULL OR parent.local_ledger_approver_status = 0)
-                AND (imp.is_deleted = 0 OR imp.is_deleted IS NULL)
-                AND (parent.is_deleted = 0 OR parent.is_deleted IS NULL)
-                AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
-                AND li.local_product_sku IS NOT NULL AND li.local_product_sku <> ''
-              GROUP BY li.local_product_sku",
-            ARRAY_A
-        ) ?: [];
-
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT i.sku, COALESCE(SUM(i.quantity), 0) AS qty
+               FROM ' . TGS_Global_Transfer::table() . ' t
+               INNER JOIN ' . TGS_Global_Transfer::item_table() . ' i ON i.transfer_id = t.transfer_id AND i.is_deleted = 0
+              WHERE t.to_blog_id = %d AND t.is_deleted = 0 AND t.export_status = 1 AND t.import_status = 0
+              GROUP BY i.sku',
+            (int) $blog_id
+        ), ARRAY_A) ?: [];
         $map = [];
         foreach ($rows as $row) {
             $map[(string) $row['sku']] = (float) $row['qty'];
-        }
-
-        // Phiếu chuyển kho global bên đi đã duyệt xuất, website này chưa nhận (chưa từ chối).
-        if (class_exists('TGS_Global_Transfer') && TGS_Global_Transfer::ready()) {
-            $gt_rows = $wpdb->get_results($wpdb->prepare(
-                'SELECT i.sku, COALESCE(SUM(i.quantity), 0) AS qty
-                   FROM ' . TGS_Global_Transfer::table() . ' t
-                   INNER JOIN ' . TGS_Global_Transfer::item_table() . ' i ON i.transfer_id = t.transfer_id AND i.is_deleted = 0
-                  WHERE t.to_blog_id = %d AND t.is_deleted = 0 AND t.export_status = 1 AND t.import_status = 0
-                  GROUP BY i.sku',
-                (int) $blog_id
-            ), ARRAY_A) ?: [];
-            foreach ($gt_rows as $row) {
-                $map[(string) $row['sku']] = ($map[(string) $row['sku']] ?? 0) + (float) $row['qty'];
-            }
         }
         return $map;
     }
