@@ -475,25 +475,10 @@ final class TGS_POS_Stock_Report_Service
         return $map;
     }
 
-    /** Hàng đi đường: phiếu chuyển kho global bên đi đã duyệt xuất, website này chưa nhận (chưa từ chối). */
+    /** Hàng đi đường — xem TGS_Global_Transfer::in_transit(). */
     private static function in_transit($blog_id)
     {
-        global $wpdb;
-        if (!class_exists('TGS_Global_Transfer') || !TGS_Global_Transfer::ready()) {
-            return [];
-        }
-        $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT i.sku, COALESCE(SUM(i.quantity), 0) AS qty
-               FROM ' . TGS_Global_Transfer::table() . ' t
-               INNER JOIN ' . TGS_Global_Transfer::item_table() . ' i ON i.transfer_id = t.transfer_id AND i.is_deleted = 0
-              WHERE t.to_blog_id = %d AND t.is_deleted = 0 AND t.export_status = 1 AND t.import_status = 0
-              GROUP BY i.sku',
-            (int) $blog_id
-        ), ARRAY_A) ?: [];
-        $map = [];
-        foreach ($rows as $row) {
-            $map[(string) $row['sku']] = (float) $row['qty'];
-        }
+        $map = class_exists('TGS_Global_Transfer') ? TGS_Global_Transfer::in_transit((int) $blog_id) : [];
         return $map;
     }
 }
