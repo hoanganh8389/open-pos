@@ -2,6 +2,8 @@
 
 Nguồn: giao diện thật trên shop1 (23/10/2026) và toàn bộ `templates/front/pos-layout-tailwind.php` (viết tắt **T**), các partial (**P/**) và JS (**JS/**). File này là **đặc tả tính năng** mà bản React phải đạt đủ. Mục nào đánh dấu ~~gạch ngang~~ hoặc ghi "dead" là code chết, không cần làm lại.
 
+Phần lớn file mô tả hiện trạng. Những chỗ ghi "bản React" / "bản mới" là hướng làm, viết theo D10, D13, D14, D15, D17 ([00](00-README.md)). "Nhóm A" là nguồn danh mục, giá, tồn, khuyến mãi; nguồn này là kho hay kế toán chưa chốt (D13).
+
 Ảnh: `anh/01-man-ban-hang.png`, `02-dropdown-tim-san-pham.png`, `03-menu-bao-cao.png`, `04-che-do-toan-canh.png`, `09-them-qua-ngoai.png`.
 
 ## Quan sát trên giao diện thật
@@ -20,7 +22,7 @@ Nguồn: giao diện thật trên shop1 (23/10/2026) và toàn bộ `templates/f
 | Vùng | Chức năng | Ghi chú cho React |
 |---|---|---|
 | Splash khởi động | 4 thẻ (sản phẩm / tồn / giá / tối ưu) + thanh %, hiện tối thiểu 1,1 giây, tối đa 20 giây | Thay bằng skeleton + tiến trình tải catalog từ IndexedDB |
-| Header | Logo, tên shop, menu 5 nhóm (Tổng quan; Đề nghị · Chuyển kho · Xuất điều chỉnh; Quỹ - Ngân hàng; Báo cáo (mega-menu 4 cột); Thiết lập), thẻ nhân viên (Chốt ca, Đổi mật khẩu, Đăng xuất), nút test "Điều chỉnh tồn" (chỉ khi không phải production) | Danh sách mục menu lấy từ API `bootstrap` (theo quyền) |
+| Header | Logo, tên shop, menu 5 nhóm (Tổng quan; Đề nghị · Chuyển kho · Xuất điều chỉnh; Quỹ - Ngân hàng; Báo cáo (mega-menu 4 cột); Thiết lập), thẻ nhân viên (Chốt ca, Đổi mật khẩu, Đăng xuất), nút test "Điều chỉnh tồn" (chỉ khi không phải production) | Danh sách mục menu lấy từ API `bootstrap` (theo quyền). Theo D16: Đề nghị / Chuyển kho / Xuất điều chỉnh gọi bên giữ tồn; Quỹ - Ngân hàng gọi module `pos` |
 | Thanh tab trang con | Tab "Bán hàng" cố định, tab ghim "Quản lý giao dịch thanh toán", tối đa 10 tab iframe, kéo thả, chuột giữa để đóng, "Đóng hết" | Đổi thành route của React; giữ khái niệm "tab làm việc" bằng router + keep-alive |
 | Toolbar | **Lý do xuất** (dropdown mã + nhãn, mặc định XBA), **Tìm sản phẩm** (SKU / barcode / tên + nút camera), **Số phiếu xuất** (chỉ đọc), **Ngày xuất**, **Ca làm việc** (Sáng / Chiều), **Hình thức TT** (Tiền mặt / QR VTB CT / Đa HTTT), **Nguồn bán** | |
 | Dropdown kết quả tìm | 7 cột: STT, Mã hàng, Tên SP, Đơn vị, Tồn, Đơn giá, Ghi chú ("Không được bán — chỉ xuất điều chỉnh" khi `htsoft_type==5`). Dải trạng thái "Đang lấy tồn & giá mới nhất… / ✓ Tồn & giá đã cập nhật". Nút Chọn / Chọn và thoát / Thoát. Chọn nhiều dòng, double-click để thêm ngay | Ảnh 02 |
@@ -57,7 +59,7 @@ Nguồn: giao diện thật trên shop1 (23/10/2026) và toàn bộ `templates/f
 | 19b | Chuyển dòng sang bill Z / về bill chính | Tên, SKU, SL, giải thích | Huỷ / Chuyển | click dòng | |
 | 20 | Đang gửi HĐ lên CQT / Chi tiết HĐĐT | State, Transaction, HTTP, log dev | Làm mới log, Để sau, Sửa người mua, Gửi lại, Xem DS gửi thuế | nút thuế trong bill | `viettel_get_sale_debug_log`, `viettel_pos_retry_invoice` |
 | 21 | ~~Import hoá đơn HTSoft~~ | không có trigger (~600 dòng) | | | |
-| 22 | **Quét barcode** (camera) | video, khung, trạng thái, mã đã quét | Quét lại, Sử dụng, Đóng | nút camera | — |
+| 22 | **Quét barcode** (camera) | video, khung, trạng thái, mã đã quét. Bản React: zxing-wasm qua `barcode-detector` (D15) | Quét lại, Sử dụng, Đóng | nút camera | — |
 | 23 | Xác nhận chung | tiêu đề, nội dung | Hủy (Esc), Xác nhận (Enter) | F9, sau khi lưu cài đặt | — |
 | 24 | **Phiên đăng nhập hết hạn** | thông báo | Đăng nhập lại | fetch guard, `check_session` 60 giây | |
 | 25 | **Chọn mã định danh / lô** | thông tin SP, ô tìm, lưới lô (Lô, NSX, HSD, còn N ngày, "Đang ở Hóa đơn X" bị khoá) | Hủy / Xác nhận (≥1) | thêm SP có tracking | `get_product_lots` |
@@ -66,7 +68,7 @@ Nguồn: giao diện thật trên shop1 (23/10/2026) và toàn bộ `templates/f
 | 29 | Chọn HSD cho quà | như #28, phải chọn đủ N | | quà có HSD | `get_hsd_children` |
 | 30 | ~~Chọn danh mục~~ | dead | | | |
 | 31 | Chọn mã định danh cho quà | phải đủ N | | quà có tracking | `get_product_lots` |
-| 32 | Điều chỉnh tồn kho TEST | tìm mã, "Nâng tồn lên", bảng, **mật khẩu** | Tạo phiếu điều chỉnh | nút tester | `fake_stock_*` |
+| 32 | Điều chỉnh tồn kho TEST | tìm mã, "Nâng tồn lên", bảng, **mật khẩu**. Bản React: chỉ có ở môi trường test, gọi bên giữ tồn; lúc chạy fake thì sửa tồn trong fake | Tạo phiếu điều chỉnh | nút tester | `fake_stock_*` |
 | 33 | Đổi mật khẩu | cũ / mới / xác nhận | Huỷ / Đổi | menu tài khoản | `tgs_landing_change_password` |
 | 34 | Tour lần đầu (2 bước) | mũi tên neo vào mục menu | (không bỏ qua được) | lần đầu | `tour_seen` |
 | 35 | Cấu hình QR và bill của shop | ảnh QR, ảnh phiếu, người điền, thông tin in phiếu, ngân hàng | Đóng / Để sau / Gửi | menu Thiết lập | `qr_front_save` |
@@ -79,6 +81,8 @@ Nguồn: giao diện thật trên shop1 (23/10/2026) và toàn bộ `templates/f
 | 42 | Sheet mobile v2: khách, chia tiền | thay #7, #12 khi isMobile | | | |
 
 **Bản React cần làm:** khoảng 30 modal (bỏ 8 cái dead). Gom về **4 khuôn chung**: Dialog (xác nhận), Sheet / Drawer (form), FullscreenPanel (review thuế, QR), Picker (chọn lô / HSD / khách / sản phẩm).
+
+Nhóm modal thuế (#16 nút "Gửi lên cục thuế", #19, #19b, #20, #39, phần thuế của #38) phụ thuộc Q3 ([10](10-cau-hoi-mo.md)): giao diện giữ nguyên, nhưng server phía sau là plugin Viettel cũ (job `einvoice.issue` chạy sau khi bản sao `local_ledger` đã ghi, D17) hoặc bản port sang module `pos`.
 
 ## 3. Thông báo
 
@@ -105,36 +109,41 @@ Bản React dùng **một** hệ toast có hàng đợi và một `confirm()` d�
 | Đối trừ | "Chưa chọn dòng hàng nào để hoàn."; "Đã ghi nhận hoàn {x}đ. Chọn hàng bán mới rồi bấm Thanh toán…"; "Hàng bán mới (…) chưa đủ bù phiếu hoàn (…)" | pos-exchange-return.js |
 | Phím tắt | "Đã tạo hóa đơn mới (F4)"; "Đã xóa giỏ hàng (F9)"; "Giỏ hàng trống" | pos-keyboard.js |
 
-> Khi code React, gom toàn bộ câu thông báo vào `packages/pos-core/src/messages/vi.ts`. API trả `error.code` + `message`; client có thể hiển thị đúng câu theo mã.
+> Khi code React, gom toàn bộ câu thông báo vào `src/core/messages/vi.ts` (repo `tgs_pos_react`). API trả `error.code` + `message`; client hiển thị câu theo mã, thiếu mã thì hiện `message` của server.
 
 ## 4. Validate
 
-**Nguyên tắc cho bản mới:** mọi luật nghiệp vụ phải có ở **server** (API module `pos`). Client chỉ chạy lại cùng luật đó (import chung schema zod / hàm thuần từ `packages/pos-core`) để báo lỗi sớm.
+**Nguyên tắc cho bản mới:**
+- Luật nào ảnh hưởng tới tiền, tồn hay chứng từ thì **server phải kiểm**. Client chạy lại cùng luật (schema zod / hàm thuần trong `src/core`) chỉ để báo lỗi sớm và để bán được khi offline.
+- Server có hai bên, tuỳ luật:
+  - **module `pos`** kiểm đơn, tiền, khách, khuyến mãi. Khuyến mãi được tính lại bằng cùng engine TS với client (D14).
+  - **bên giữ tồn** (nhóm A, D11) kiểm tồn, lô, HSD, mã cấm bán. Ở nhánh K của D13 việc này nằm trong cùng transaction chốt đơn; ở nhánh W thì là bước giữ tồn (reserve).
+- Đơn offline được client chấp nhận dựa trên tồn trong cache. Lúc đồng bộ, bên giữ tồn mới là bên quyết định. Cách xử lý khi thiếu tồn (cho âm rồi xử lý sau, hay trả lỗi về cho thu ngân): [10](10-cau-hoi-mo.md) Q19.
 
-| Khu vực | Luật | Server hiện có kiểm? |
-|---|---|---|
-| Tìm SP | ≥2 ký tự; query số thì khớp nguyên cụm; đúng 1 kết quả thì tự thêm | — |
-| Thêm vào giỏ | `htsoft_type==5` → chặn; tồn ≤0 → chặn; vượt (tồn − đang giữ ở tab khác) → kẹp | Có (tồn lúc chốt) |
-| Lô / mã định danh | không trùng trong giỏ, không thuộc tab khác; SP tracking thì `số mã == SL` | Có |
-| HSD con | tổng >0; từng con ≤ tồn | Có |
-| Quà lô / HSD | chọn đúng N | Một phần |
-| SL quà | ≤ min(chính sách, tồn) | Có (quỹ quà) |
-| Thuế suất | mọi dòng phải có thuế suất đã khai | **Có** (cổng thuế) |
-| Kiểm giỏ trước thanh toán | tải lại tồn / giá live, tự sửa ĐVT / SL / giá; có blocker thì chặn; TTL 4 giây; lỗi mạng thì cho qua kèm cảnh báo | Server tự tính lại tổng |
-| Tổng tối thiểu | ≥ `minSaleTotal` (1.000đ) | Có |
-| Chống trùng đơn | cùng tổng tiền với đơn gần nhất → bắt giải phép cộng | `check_dup_sale` |
-| Nút Thanh toán | giỏ >0, không bận (đang check KM / lưu / verify / tải bill) | — |
-| Khuyến mãi | còn quà / HSD / mã chưa chọn, hoặc có dòng chọn được mà chưa chọn → bắt mở modal | Một phần |
-| Quà ngoài | trạng thái phải approved hoặc không có | Có |
-| Đối trừ | hàng mới ≥ tiền hoàn; không được "Ghi thu sau" | Có |
-| Tiền mặt | khách đưa ≥ phải thu (trừ đơn 0đ) — "Khách đưa đang thiếu {x}đ so với hoá đơn." | — |
-| Chia tiền | ≥1 hình thức; dòng tick phải >0; voucher 20K / 37K là bội số mệnh giá; tổng khớp ±1đ; không trùng hình thức | Có (payment plan) |
-| QR | tiền >0; hết hạn thì chặn "Đã thanh toán" | Có |
-| Khách | SĐT* + Tên*; SĐT `^(0\|\+84)[0-9]{8,10}$` hoặc `^[0-9]{9,11}$`; ≥9 số thì kiểm trùng; ngày sinh dd/mm/yyyy có thật, không ở tương lai; email đúng regex | Có |
-| Người mua HĐ | MST 10 / 12 / 13 số; có MST thì bắt buộc Tên (không được là "Khách lẻ"); Địa chỉ bắt buộc; MST 12 số (CCCD) thì Email bắt buộc | Có (Viettel) |
-| Review thuế | còn mã Z chưa tách → chặn; có hàng dưới 24 tháng → xác nhận 2 lần | Có |
-| Chiết khấu tay | % trong 0..100; VNĐ ≤ tổng dòng; không áp cho dòng quà hoặc dòng đã có CK tự động | Một phần |
-| Điều tiết Enter | bỏ auto-repeat, cooldown 150ms, khoá Enter ngay sau khi mở màn mới | — |
+| Khu vực | Luật | Server hiện có kiểm? | Bản mới: ai kiểm |
+|---|---|---|---|
+| Tìm SP | ≥2 ký tự; query số thì khớp nguyên cụm; đúng 1 kết quả thì tự thêm | — | Chỉ client |
+| Thêm vào giỏ | `htsoft_type==5` → chặn; tồn ≤0 → chặn; vượt (tồn − đang giữ ở tab khác) → kẹp | Có (tồn lúc chốt) | Bên giữ tồn |
+| Lô / mã định danh | không trùng trong giỏ, không thuộc tab khác; SP tracking thì `số mã == SL` | Có | Bên giữ tồn |
+| HSD con | tổng >0; từng con ≤ tồn | Có | Bên giữ tồn |
+| Quà lô / HSD | chọn đúng N | Một phần | Module `pos` (đủ N), bên giữ tồn (lô còn) |
+| SL quà | ≤ min(chính sách, tồn) | Có (quỹ quà) | Module `pos` (chính sách, D14), bên giữ tồn (tồn) |
+| Thuế suất | mọi dòng phải có thuế suất đã khai | **Có** (cổng thuế) | Module `pos`, dùng thuế suất trong danh mục nhóm A |
+| Kiểm giỏ trước thanh toán | tải lại tồn / giá live, tự sửa ĐVT / SL / giá; có blocker thì chặn; TTL 4 giây; lỗi mạng thì cho qua kèm cảnh báo | Server tự tính lại tổng | Client gọi nhóm A; module `pos` tự tính lại tổng khi chốt |
+| Tổng tối thiểu | ≥ `minSaleTotal` (1.000đ) | Có | Module `pos` |
+| Chống trùng đơn | cùng tổng tiền với đơn gần nhất → bắt giải phép cộng | `check_dup_sale` | Module `pos`. Đây là chống thu ngân bấm hai đơn giống nhau; chống gửi lặp do mạng là việc của `Idempotency-Key` |
+| Nút Thanh toán | giỏ >0, không bận (đang check KM / lưu / verify / tải bill) | — | Chỉ client |
+| Khuyến mãi | còn quà / HSD / mã chưa chọn, hoặc có dòng chọn được mà chưa chọn → bắt mở modal | Một phần | Module `pos` (D14) |
+| Quà ngoài | trạng thái phải approved hoặc không có | Có | Module `pos` |
+| Đối trừ | hàng mới ≥ tiền hoàn; không được "Ghi thu sau" | Có | Module `pos` |
+| Tiền mặt | khách đưa ≥ phải thu (trừ đơn 0đ) — "Khách đưa đang thiếu {x}đ so với hoá đơn." | — | Module `pos` (**mới**) |
+| Chia tiền | ≥1 hình thức; dòng tick phải >0; voucher 20K / 37K là bội số mệnh giá; tổng khớp ±1đ; không trùng hình thức | Có (payment plan) | Module `pos` |
+| QR | tiền >0; hết hạn thì chặn "Đã thanh toán" | Có | Module `pos` |
+| Khách | SĐT* + Tên*; SĐT `^(0\|\+84)[0-9]{8,10}$` hoặc `^[0-9]{9,11}$`; ≥9 số thì kiểm trùng; ngày sinh dd/mm/yyyy có thật, không ở tương lai; email đúng regex | Có | Bên giữ khách ([10](10-cau-hoi-mo.md) Q17) |
+| Người mua HĐ | MST 10 / 12 / 13 số; có MST thì bắt buộc Tên (không được là "Khách lẻ"); Địa chỉ bắt buộc; MST 12 số (CCCD) thì Email bắt buộc | Có (Viettel) | Bên phát hành HĐĐT (Q3) |
+| Review thuế | còn mã Z chưa tách → chặn; có hàng dưới 24 tháng → xác nhận 2 lần | Có | Bên phát hành HĐĐT (Q3) |
+| Chiết khấu tay | % trong 0..100; VNĐ ≤ tổng dòng; không áp cho dòng quà hoặc dòng đã có CK tự động | Một phần | Module `pos` (**kiểm đủ**) |
+| Điều tiết Enter | bỏ auto-repeat, cooldown 150ms, khoá Enter ngay sau khi mở màn mới | — | Chỉ client |
 
 ## 5. Bàn phím, máy quét, lưu trữ
 
@@ -159,13 +168,15 @@ Thêm: Ctrl+C copy chữ thuần.
 **Máy quét:**
 1. Máy quét HID gõ vào ô tìm: các phím cách nhau <50ms thì coi là scan. Thứ tự tìm: RAM → mã lô / HSD con (`search_by_lot_barcode`) → tìm trên server.
 2. Listener toàn cục khi không focus ô nào: phím cách nhau <80ms, ≥4 ký tự, kết thúc bằng Enter hoặc timeout 150ms.
-3. Camera: ZXing / zxing-wasm, chống quét đôi trong 800ms.
+3. Camera: dùng `BarcodeDetector` gốc nếu trình duyệt có, không có thì dùng `@zxing/library` 0.21.3; riêng iOS dùng zxing-wasm 3.0.2 (T:167, T:10953-10956). Chống quét đôi trong 800ms. Bản React gộp lại thành một đường: package `barcode-detector` (D15), vẫn giữ chống quét đôi.
 
 **Lưu trữ phía client:**
 - `localStorage.tgs_pos_cart_state`: mọi tab, gồm giỏ, khách, meta, promotionState, exchangeReturnDraft; hết hạn sau 8 giờ.
 - Cấu hình máy: theme, camera, âm thanh, cỡ chữ, cột lưới.
 - Catalog khoảng 20k SP để trong RAM, tải lại mỗi lần mở trang.
 - Không dùng IndexedDB.
+
+Bản React (D5): đưa catalog, định nghĩa khuyến mãi (D14), các giỏ nháp và hàng đợi đơn offline vào IndexedDB. Catalog chỉ tải phần thay đổi. `localStorage` chỉ còn giữ cấu hình máy.
 
 **Polling:**
 
@@ -178,7 +189,7 @@ Thêm: Ctrl+C copy chữ thuần.
 
 ## 6. AJAX của màn chính (khoảng 60 action)
 
-> 🧪 Trong bản React, mọi dữ liệu thuộc nhóm **Sản phẩm, Khuyến mãi / điểm, tồn** dưới đây đến từ **API kế toán** (D10), và đang **FAKE** cho tới khi có API ([13](13-fake-api.md) §3, nhóm A).
+> 🧪 Trong bản React, dữ liệu thuộc nhóm **Sản phẩm, Khuyến mãi / điểm, tồn** dưới đây lấy từ **nguồn nhóm A** (D10; là kho hay kế toán chưa chốt, D13). Phần này chạy **FAKE** cho tới khi có API thật ([13](13-fake-api.md) §3). Các nhóm còn lại do module `pos` cung cấp, trừ hai chỗ: khách hàng (Q17) và thuế (Q3).
 
 | Nhóm | Action |
 |---|---|
@@ -198,6 +209,13 @@ Thêm: Ctrl+C copy chữ thuần.
 - Khuyến mãi / điểm: discount, applied_promotions, gift_products, gift_product_lots, points_used, selected_rewards.
 - Đổi trả: pending_exchange.
 
+Những gì đổi khi chuyển sang `POST /pos/orders`:
+- Bỏ `items` thô, chỉ gửi `products` đã chuẩn hoá.
+- `checkout_token` được thay bằng hai thứ:
+  - id đơn (UUID v7) do client sinh, giữ cố định theo tab;
+  - header `Idempotency-Key`, sinh mới cho mỗi lần bấm thanh toán ([06](06-hop-dong-api.md)).
+- Server không tin các số tiền client gửi lên (total, discount, tax_amount…). Module `pos` tự tính lại và trả lỗi nếu lệch.
+
 **Response:**
 - order_id, sale_code, next_sale_code, prefetched_sale_codes;
 - requires_qr_payment, qr_url, gateway_info, qr_expires_at_ts;
@@ -206,10 +224,10 @@ Thêm: Ctrl+C copy chữ thuần.
 
 ## 7. Dữ liệu server chèn vào trang (`window.posTailwindConfig`)
 
-Bản mới gom tất cả vào **một** endpoint `GET /pos/bootstrap`:
-- **Shop / nhân viên:** ajaxUrl, nonce; tên / địa chỉ / SĐT / giờ / logo shop; tên thu ngân (NV HTsoft liên kết); mã shop; tài khoản ngân hàng.
+Bản mới gom tất cả vào **một** endpoint `GET /pos/bootstrap` của module `pos`. Riêng danh mục, giá, khuyến mãi không nằm trong bootstrap mà tải riêng từ nhóm A. Nội dung hiện có:
+- **Shop / nhân viên:** ajaxUrl, nonce (bản mới bỏ, thay bằng JWT từ SSO); tên / địa chỉ / SĐT / giờ / logo shop; tên thu ngân (NV HTsoft liên kết); mã shop; tài khoản ngân hàng.
 - **Danh mục chọn:** danh mục được chọn; nguồn bán và lý do xuất (options + mặc định); HTTT hiện ở POS.
-- **Số phiếu:** 10 mã phiếu dự phòng (`prefetchedSaleCodes`).
+- **Số phiếu:** 10 mã phiếu dự phòng (`prefetchedSaleCodes`). Bản mới: dải số phiếu cấp trước cho từng máy (D5), chỉ cấp ở PG (D17).
 - **Cấu hình:** autoPrintBill, qrCountdownSeconds = 300, nội dung CK; số lẻ đơn giá / thành tiền hoá đơn; theme; Mobile V2 bật hay không; manual promotion bật hay không.
 - **Thống kê onboarding:** my_summary, today_goal, leaderboard.
 - **Thuế:** ký hiệu hoá đơn (hiện đang viết cứng), MST người bán.

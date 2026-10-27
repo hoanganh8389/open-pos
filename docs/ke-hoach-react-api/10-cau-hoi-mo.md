@@ -1,25 +1,48 @@
 # 10. Câu hỏi còn mở
 
-Tám quyết định lớn (D1-D8) đã chốt ở [00-README](00-README.md). Các câu dưới đây cần trả lời **trong giai đoạn 0**.
+Các quyết định D1-D18 ở [00-README](00-README.md) đã chốt, trừ **D13**. D13 là câu quan trọng nhất và đứng đầu file này. Mọi câu dưới đây cần trả lời **trong giai đoạn 0**.
 
 **Cách trả lời:** đánh `[x]` vào phương án chọn, hoặc ghi phương án khác vào dòng "Khác". Phương án ghi **(đề xuất)** là phương án mà các file kế hoạch đang giả định.
 
 ---
 
-### Q1. Engine khuyến mãi chạy ở đâu? *(cập nhật theo D10)*
+### D13. Ai cung cấp API nhóm A (danh mục, giá, tồn, lô, khuyến mãi, phiếu kho)? *(câu chính; gộp Q15, Q16 cũ)*
 
-> Từ D10, khuyến mãi do API kế toán tính (`/pos/pricing/quote`), nên câu này giờ là **câu hỏi cho bên kế toán**. Phương án A vẫn là đề xuất, chỉ khác "chủ" là bên kế toán. POS dùng 🧪 FAKE quote (4 loại phổ biến) trong lúc chờ.
+So sánh chi tiết hai nhánh: [00](00-README.md) "Hệ quả của D13".
+
+- [ ] **K (nghiêng về).** tgs-ketoan (PG). Chốt đơn, trừ tồn và sinh chứng từ chạy trong một transaction. Danh mục / giá / KM chuyển hẳn vào PG, hoặc vẫn quản lý ở WP rồi đồng bộ sang ([14](14-phu-luc-cho-nguon-nhom-a.md) §3).
+- [ ] W. `tgs_shop_management` (MySQL multisite). Không phải chuyển tồn. Chốt đơn hai bước: giữ chỗ tồn → ghi đơn PG → bản sao ghi phiếu xuất và nhả giữ chỗ ([08](08-tich-hop-wordpress-va-cache.md) §3.6). Bên WP phải làm thêm REST API.
+- Khác: …
+
+Kèm theo:
+- **Ai làm và mốc dự kiến** của API nhóm A (Q15 cũ): …
+- **Tồn tính theo kho nào?** Mỗi chi nhánh một kho, hay có kho khuyến mãi riêng (`warehouses.is_promo`)?
+- Cách trừ tồn (Q16 cũ) đã được D13 quyết định: [K] trừ đồng bộ trong transaction, thiếu tồn thì `409 OUT_OF_STOCK`; [W] giữ chỗ trước, thiếu tồn cũng trả `409`. Hai nhánh giống nhau ở chỗ: không trừ tồn khi đưa hàng vào giỏ, chỉ giữ chỗ cho đơn QR đang chờ trả tiền.
+
+### Q18. Ai viết module `pos` trong tgs-ketoan?
+
+Hợp đồng API do đội POS viết, nhưng module nằm trong repo kế toán và dùng chung DB / transaction với `documents`.
+
+- [ ] **A (đề xuất).** Đội POS viết, bên kế toán review mọi PR vào `modules/pos` và phần gọi `documents`.
+- [ ] B. Bên kế toán viết theo hợp đồng [06](06-hop-dong-api.md); đội POS chỉ làm `tgs_pos_react`.
+- [ ] C. Chia: bên kế toán làm phần chứng từ (`accounting/`), đội POS làm phần còn lại.
+- Khác: …
+
+---
+
+### Q1. Quản lý chương trình khuyến mãi ở đâu? *(D14 đã chốt engine TS)*
+
+Engine đã chốt (D14): port sang TypeScript trong `@tgs/pos-core`, chạy cả client lẫn server, khớp 100% với PHP trước khi thí điểm. Phần còn hỏi là chuyện quản lý chương trình.
 
 Hiện trạng:
-- **Server:** `tgs_selling_policy/includes/class-selling-policy-engine.php`, 3.350 dòng PHP, khoảng 12 loại chương trình.
+- **Server:** `tgs_selling_policy/includes/class-selling-policy-engine.php`, 3.350 dòng PHP, khoảng 12 loại chương trình. Chương trình được tạo / sửa ở WP (`global_selling_policy`).
 - **Client:** `pos-promotion.js` 224KB lo phần chọn quà, trần quà, HSD.
 
-API cần tính khuyến mãi để kiểm lại lúc chốt đơn. Nếu sau này cho bán offline thì client cũng phải tự tính được.
-
-- [ ] **A (đề xuất).** Port sang TypeScript trong `packages/pos-core/promotion`, chạy cả client lẫn server. Trong lúc port, API gọi WP `POST /wp-json/tgs-pos/v1/promotions/evaluate` (HMAC). Chỉ bỏ proxy khi bộ test so sánh trên đơn thật khớp 100%.
-- [ ] B. Giữ engine PHP vĩnh viễn, API luôn gọi WP để tính. Rẻ trước mắt, nhưng phụ thuộc WP khi bán và không offline được.
-- [ ] C. Viết lại engine mới, đồng thời đổi luôn mô hình chương trình KM. Quản lý KM chuyển sang PG / `apps/web`.
+- [ ] **A (đề xuất).** Giữ nguyên mô hình chương trình và màn quản lý hiện tại. Nhóm A chỉ xuất định nghĩa chương trình qua API ([06](06-hop-dong-api.md) §2.3).
+- [ ] B. Vừa port vừa đổi mô hình chương trình KM. Quản lý KM chuyển sang PG / `apps/web`. Rủi ro cao vì phải đổi hai thứ cùng lúc.
 - Khác: …
+
+Kèm theo: chương trình sinh nhật / đổi điểm cần dữ liệu khách (Q17) và điểm (Q5). Khi offline, client chỉ tính được nếu có sẵn các dữ liệu này cho khách đã chọn.
 
 ### Q2. Thanh toán QR VietinBank
 
@@ -37,11 +60,11 @@ Hiện trạng:
 
 Hiện trạng:
 - Plugin `tgs-viettel-invoice` lo phát hành, gửi lại, email, điều chỉnh hoàn, nhập HĐ thay thế, sửa ngày.
-- Plugin đọc `local_ledger*`, nghe `tgs_sale_completed`.
+- Plugin đọc `local_ledger*` và nghe `tgs_sale_completed`. Hook này không còn được bắn cho shop đã chuyển ([08](08-tich-hop-wordpress-va-cache.md) §3.4).
 - Có màn POS phức tạp nhất (L+).
 
-- [ ] **A (đề xuất).** Port sang module `pos/einvoice` + worker. Bỏ plugin khi tất cả shop đã chuyển. Trong lúc chờ, plugin đọc đơn qua API.
-- [ ] B. Giữ plugin WP, chỉ sửa phần đọc dữ liệu (từ `local_ledger` sang API) và nhận job qua webhook.
+- [ ] **A (đề xuất).** Trước mắt **giữ plugin**: thêm một endpoint REST để job `einvoice.issue` gọi **sau khi** bản sao của đơn đã ghi xong. Plugin vẫn đọc `local_ledger` như cũ. API `/pos/einvoices/*` chuyển tiếp sang plugin. Port sang `pos/einvoice` ở GĐ7.
+- [ ] B. Port ngay sang module `pos/einvoice` + worker, trước khi thí điểm.
 - [ ] C. Đổi nhà cung cấp HĐĐT trong đợt này.
 - Kèm theo: ký hiệu hoá đơn đang viết cứng `1C26MPT` (T:9823). Ký hiệu có khác nhau theo shop / MST không?
 
@@ -62,22 +85,22 @@ Hiện trạng:
 - Modal "Đổi điểm lấy quà" có trong code nhưng không có nút nào mở.
 
 - [ ] A. Đang không dùng loyalty. Bỏ khỏi phạm vi đợt này.
-- [ ] B. Có dùng, cộng ở chỗ khác (ghi rõ: …). API sẽ bắn job `loyalty.earn` sang chỗ đó.
+- [ ] B. Có dùng, cộng ở chỗ khác (ghi rõ: …). Nếu chỗ đó đọc `local_ledger` thì bản sao giữ nguyên hành vi. Nếu chỗ đó nghe hook thì API bắn job `loyalty.earn` sang.
 - [ ] C. Chuyển ví / điểm sang PG (`pos_loyalty_ledger`), API tự cộng / trừ.
 
 ### Q6. Kho tổng và phiếu nhập mua
 
-Có hai câu cần chốt:
-- Site **kho.thegioisua** (blog 4) và các màn nhập mua / trả NCC / kiểm kê của `tgs_shop_management`, `tgs_purchase_management` hiện ghi `local_ledger` ở WP. Chúng có thuộc "nghiệp vụ POS" phải chuyển không?
-- Chuyển kho kho tổng → shop cần một nguồn duy nhất.
+Site **kho.thegioisua** (blog 4) và các màn nhập mua / trả NCC / kiểm kê của `tgs_shop_management`, `tgs_purchase_management` hiện ghi `local_ledger` ở WP. Theo D16, phiếu kho đi theo bên giữ tồn, nên câu này **phụ thuộc D13**:
+- [W] Không đổi gì: các màn này ở lại WP.
+- [K] Cần chọn:
 
-- [ ] **A (đề xuất).** Kho tổng cũng là một chi nhánh trong PG. Giai đoạn 5 làm thêm màn React cho kho: duyệt xuất chuyển kho, nhập mua, trả NCC, kiểm kê. Trước đó dùng cơ chế chuyển tiếp ([09](09-migration-va-lo-trinh.md) §3).
-- [ ] B. Kho tổng giữ ở WP. Mọi phiếu kho tổng đi qua bridge → API ghi `pos_stock_moves` cho shop nhận. Chỉ shop là chuyển.
+- [ ] **A (đề xuất cho K).** Kho tổng cũng là một chi nhánh trong PG. Giai đoạn 5 làm màn React cho kho: duyệt xuất chuyển kho, nhập mua, trả NCC, kiểm kê. Trước đó dùng cơ chế chuyển tiếp ([09](09-migration-va-lo-trinh.md) §3).
+- [ ] B. Kho tổng giữ ở WP. Phiếu kho tổng đi qua bridge → API ghi tồn cho shop nhận. Chỉ shop là chuyển.
 - [ ] C. Nhập mua / kho là một dự án riêng sau POS.
 
 ### Q7. Sổ thuế (`BOOK_MODE=tax`)
 
-Sổ thuế là một bản cài riêng, có DB riêng, hiện kéo chứng từ từ WP qua `tgs-acc/v1/pending?consumer=tax`. Khi đơn chỉ còn nằm ở PG (sổ nội bộ):
+Sổ thuế là một bản cài riêng, có DB riêng, hiện kéo chứng từ từ WP qua `tgs-acc/v1/pending?consumer=tax`. Bridge bỏ qua dòng mirror (D17), nên đơn của shop đã chuyển sẽ **không** đến sổ thuế theo đường cũ.
 
 - [ ] **A (đề xuất).** Sổ nội bộ thêm endpoint pending tương tự (`/api/v1/pos/feed?consumer=tax`) để sổ thuế kéo theo cursor. Giữ nguyên mô hình kéo.
 - [ ] B. Worker của sổ nội bộ đẩy sang sổ thuế (`POST /documents/batch` với key của sổ thuế).
@@ -92,13 +115,13 @@ HTsoft đã ngừng nhận dữ liệu từ 20/10/2026. Còn các phần sau:
 - modal "Import hoá đơn HTSoft" (không có nút mở);
 - các cột "Mã HTsoft".
 
-- [ ] **A (đề xuất).** Bỏ tất cả. Recon gate thay bằng chức năng kiểm kê / cân hàng trong PG.
+- [ ] **A (đề xuất).** Bỏ tất cả. Recon gate thay bằng chức năng kiểm kê / cân hàng của bên giữ tồn.
 - [ ] B. Giữ recon gate (đổi nguồn so sánh thành kiểm kê thực tế), bỏ các công cụ khác.
 - [ ] C. Giữ nguyên tất cả trong giai đoạn chuyển tiếp.
 
-### Q9. Thư viện giao diện React
+### Q9. Thư viện giao diện React — **đã chốt 27/10, thành D18** ([00](00-README.md))
 
-- [ ] **A (đề xuất).** Tailwind + Radix / shadcn. Tailwind vốn là hướng đang dùng; Radix cho modal / focus chuẩn; theme bằng CSS variables.
+- [x] **A.** Tailwind (nâng lên 4) + Radix / shadcn. Tailwind là thứ repo `tgs_pos_react` và POS cũ đang dùng; Radix cho modal / focus chuẩn; theme bằng CSS variables.
 - [ ] B. CSS thuần + lucide, giống `apps/web` kế toán. Đồng bộ phong cách, nhưng phải tự làm modal / combobox.
 - [ ] C. Thư viện component đầy đủ (Ant Design / Mantine). Nhanh có bảng / form, nhưng bundle nặng và khó giữ theme Tết / Mèo Thần Tài.
 
@@ -106,7 +129,7 @@ HTsoft đã ngừng nhận dữ liệu từ 20/10/2026. Còn các phần sau:
 
 - [ ] **A (đề xuất).** CORS với regex `*.thegioisua.vn`, gọi thẳng domain API. Bearer token, không dùng cookie.
 - [ ] B. Proxy `https://shopN.thegioisua.vn/pos-api/*` → API qua nginx máy WP. Cùng origin, không CORS, che domain API, nhưng thêm một chặng mạng.
-- Cần biết: domain production của tgs-ketoan là gì? API có mở ra Internet không, hay chỉ nằm trong mạng nội bộ / Tailscale (xem `docs/KE_HOACH_GATEWAY_HTSOFT_TAILSCALE.md`)?
+- Cần biết: domain production của tgs-ketoan là gì? API có mở ra Internet không, hay chỉ nằm trong mạng nội bộ / Tailscale (xem `docs/KE_HOACH_GATEWAY_HTSOFT_TAILSCALE.md`)? Endpoint mirror đi chiều ngược lại (API → WP), nên cũng cần đường mạng từ API tới các domain shop.
 
 ### Q11. Tenant và pháp nhân
 
@@ -119,15 +142,15 @@ HTsoft đã ngừng nhận dữ liệu từ 20/10/2026. Còn các phần sau:
 
 API sẽ gánh việc bán hàng realtime của 92 shop. Đây không còn chỉ là phần mềm kế toán dùng nội bộ.
 
-- [ ] **A (đề xuất).** Máy riêng cho tgs-ketoan, PG có streaming replica + sao lưu PITR (WAL-G / pgBackRest), giám sát (uptime, độ trễ, hàng đợi), cảnh báo Zalo / Telegram.
+- [ ] **A (đề xuất).** Máy riêng cho tgs-ketoan, PG có streaming replica + sao lưu PITR (WAL-G / pgBackRest), giám sát (uptime, độ trễ, hàng đợi, độ trễ mirror), cảnh báo Zalo / Telegram.
 - [ ] B. Chạy chung máy với WP hiện tại (.106 / .129), sao lưu `pg_dump` hằng đêm (`scripts/sao-luu.sh`).
 - Cần biết: tgs-ketoan đã lên production chưa? (Bridge ghi "chưa lên production".) Dự kiến khi nào?
 
-### Q13. Quy tắc gộp khách khi migrate
+### Q13. Quy tắc gộp khách khi nhập dữ liệu (phụ thuộc Q17)
 
 Khách đang nằm ở `local_ledger_person` của từng blog. Cùng một SĐT có thể có tên / địa chỉ khác nhau giữa các shop.
 
-- [ ] **A (đề xuất).** Gộp theo SĐT chuẩn hoá. Tên / địa chỉ lấy theo lần mua gần nhất. Giữ toàn bộ biến thể trong `legacy_refs`.
+- [ ] **A (đề xuất).** Gộp theo SĐT chuẩn hoá. Tên / địa chỉ lấy theo lần mua gần nhất. Giữ toàn bộ biến thể trong `legacy_refs`. Bản sao vẫn ghi `local_ledger_person` riêng theo từng blog như cũ.
 - [ ] B. Không gộp. Mỗi shop một hồ sơ khách (giống hiện tại); tra cứu toàn quốc gom theo SĐT lúc đọc.
 
 ### Q14. Luật nghiệp vụ đang viết cứng: chuyển thành cấu hình?
@@ -137,27 +160,34 @@ Các luật: hạn hoàn 3 ngày (tính cả Chủ nhật), tổng đơn tối t
 - [ ] **A (đề xuất).** Đưa tất cả vào `pos_branch_settings` (mặc định ở cấp tenant, có thể ghi đè theo chi nhánh), sửa ở `apps/web`.
 - [ ] B. Giữ hằng số trong code như hiện tại.
 
-### Q15. Ai làm và khi nào có API nhóm A (danh mục, giá, tồn, khuyến mãi)?
+### Q15, Q16. *(đã gộp vào D13 ở đầu file)*
 
-Theo D10-D11, nhóm A thuộc bên kế toán. Ngày có API quyết định khi nào thí điểm thật được.
+### Q17. Ai giữ hồ sơ khách hàng?
 
-- [ ] A. Bên kế toán (đồng nghiệp khác) làm, theo hợp đồng ở [06](06-hop-dong-api.md). Đội POS review hợp đồng. Ghi mốc dự kiến: …
-- [ ] B. Đội POS tự làm luôn trong tgs-ketoan, theo hướng dẫn của bên kế toán.
-- [ ] C. Chưa xác định. Làm UI trên FAKE trước, quyết sau.
+- [ ] **A (đề xuất).** Module `pos` / kế toán (PG): `partners` + `pos_customer_profiles` ([05](05-mo-hinh-du-lieu-pg.md) §3). POS tạo / sửa khách qua `POST/PATCH /pos/customers`. Bản sao ghi `local_ledger_person` cho từng blog.
+- [ ] B. Nhóm A giữ khách (cùng chỗ với danh mục). Module `pos` đọc / ghi khách qua adapter `source-a`.
+- [ ] C. Giữ khách ở WP (`local_ledger_person` + `TGS_Global_Customer_History`) như hiện tại. PG chỉ lưu `buyer_snapshot` trên đơn.
+- Khác: …
 
-### Q16. Kế toán trừ tồn theo kiểu nào?
+### Q19. Đơn offline mà lúc đồng bộ thiếu tồn
 
-D11 nói bên kế toán tự trừ tồn. POS cần biết cách làm để xử lý giao diện.
+Khi bật offline (GĐ8), khách đã trả tiền và cầm hàng về. Lúc đồng bộ, bên giữ tồn có thể thấy không đủ tồn.
 
-- [ ] **A (đề xuất).** Đồng bộ, ngay trong `POST /pos/orders`: thiếu tồn thì trả `409 OUT_OF_STOCK`, đơn không được tạo. Giống cách POS hiện tại khoá và kiểm tồn khi chốt.
-- [ ] B. Bất đồng bộ: đơn luôn được tạo, kế toán trừ sau. Thiếu tồn thì đánh dấu "bán âm" và giải trình. POS chỉ kiểm tồn mềm trước khi bán.
-- [ ] C. Có giữ hàng (reservation) khi đưa vào giỏ, hết hạn sau N phút.
-- Kèm theo: tồn tính theo kho nào? Mỗi chi nhánh một kho, hay có kho khuyến mãi riêng (`warehouses.is_promo`)?
+- [ ] **A (đề xuất).** Vẫn ghi đơn, cho tồn âm, đánh dấu `oversold`, đưa vào màn giải trình của quản lý shop. [W] cần `tgs_shop_management` chấp nhận phiếu xuất làm tồn âm.
+- [ ] B. Trả đơn về máy cho thu ngân xử lý (huỷ / sửa). Không hợp lý vì hàng đã đi.
+- Khác: …
 
-### Q17. Dữ liệu khách hàng thuộc nhóm nào?
+### Q20. Số phiếu được phép nhảy số không?
 
-- [ ] **A (đề xuất).** Khách (`partners`) do kế toán quản lý, thuộc nhóm A. POS đọc, và được tạo / sửa khách qua `POST/PATCH /pos/customers`.
-- [ ] B. POS quản lý khách riêng (`pos_customer_profiles`), chỉ đẩy sang `partners` khi cần chứng từ.
+Thiết kế hiện tại ([04](04-kien-truc-dich.md) §5) chấp nhận nhảy số khi dải số cấp cho máy không dùng hết. Số hoá đơn GTGT do Viettel cấp riêng, không bị ảnh hưởng.
+
+- [ ] **A (đề xuất).** Chấp nhận nhảy số; các dải bỏ dở được ghi lại để giải trình.
+- [ ] B. Kế toán / thuế yêu cầu số phiếu bán liền mạch. Khi đó phải bỏ dải cấp trước (offline sẽ không cấp được số chính thức) hoặc làm bảng pool trả số.
+
+### Q21. Khi nào tắt bản sao `local_ledger`?
+
+- [ ] **A (đề xuất).** Không đặt hạn. Sau GĐ7, lập danh sách plugin còn đọc `local_ledger`; khi danh sách rỗng thì mới tắt mirror.
+- [ ] B. Đặt hạn cố định (ví dụ 6 tháng sau khi chuyển hết), các plugin phải chuyển sang API trước hạn.
 
 ---
 
@@ -167,4 +197,4 @@ D11 nói bên kế toán tự trừ tồn. POS cần biết cách làm để x�
 2. Tài liệu API VietinBank và môi trường test (Q2).
 3. Tài liệu API Viettel SInvoice đang dùng, kèm tài khoản sandbox (Q3).
 4. Domain và hạ tầng production dự kiến của tgs-ketoan (Q10, Q12).
-5. Danh sách người chịu trách nhiệm từng plugin ở bảng §4 file 08, để chốt hướng xử lý cho từng plugin.
+5. Danh sách người chịu trách nhiệm từng plugin ở bảng §5 file 08, để xác nhận "giữ nguyên" là đúng với từng plugin.
