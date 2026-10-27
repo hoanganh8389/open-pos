@@ -25,3 +25,5 @@ dist-ssr
 
 # Large data files
 *.csv
+*.sql
+*.sql.gz
