@@ -46,28 +46,28 @@ export default function TaxPage() {
           <h1 className="text-xl font-bold text-[#1e40af] m-0">Danh sách gửi hóa đơn thuế</h1>
           <p className="text-sm text-slate-500 mt-1 mb-0">Theo dõi đơn thành công / lỗi / chưa gửi lên cục thuế điện tử Viettel.</p>
         </div>
-        <button onClick={handleRefresh} className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-semibold rounded-md hover:bg-slate-50 transition-colors shadow-sm">
+        <button onClick={handleRefresh} className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-semibold rounded-md hover:bg-slate-50 transition-colors shadow-xs">
           Làm mới
         </button>
       </div>
 
       {/* Filter bar */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 mb-6">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 mb-6">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">Từ ngày</label>
             <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} max={today}
-              className="w-full h-9 px-3 border border-slate-200 rounded-md text-sm outline-none focus:border-[#2563eb]" />
+              className="w-full h-9 px-3 border border-slate-200 rounded-md text-sm outline-hidden focus:border-[#2563eb]" />
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">Đến ngày</label>
             <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} max={today}
-              className="w-full h-9 px-3 border border-slate-200 rounded-md text-sm outline-none focus:border-[#2563eb]" />
+              className="w-full h-9 px-3 border border-slate-200 rounded-md text-sm outline-hidden focus:border-[#2563eb]" />
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">Nhóm tuổi sữa</label>
             <select value={ageFilter} onChange={e => setAgeFilter(e.target.value)}
-              className="w-full h-9 px-3 border border-slate-200 rounded-md text-sm outline-none focus:border-[#2563eb]">
+              className="w-full h-9 px-3 border border-slate-200 rounded-md text-sm outline-hidden focus:border-[#2563eb]">
               <option value="all">Tất cả đơn</option>
               <option value="under24">Có SP dưới 24 tháng</option>
               <option value="over24">Chỉ SP trên 24 tháng</option>
@@ -76,7 +76,7 @@ export default function TaxPage() {
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">Trạng thái gửi thuế</label>
             <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-              className="w-full h-9 px-3 border border-slate-200 rounded-md text-sm outline-none focus:border-[#2563eb]">
+              className="w-full h-9 px-3 border border-slate-200 rounded-md text-sm outline-hidden focus:border-[#2563eb]">
               <option value="all">Tất cả</option>
               <option value="success">Thành công</option>
               <option value="failed">Lỗi</option>
@@ -94,7 +94,7 @@ export default function TaxPage() {
       ) : (
         <div className="space-y-3">
           {filtered.map(inv => (
-            <div key={inv.id} className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 hover:border-blue-300 transition-colors cursor-pointer">
+            <div key={inv.id} className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 hover:border-blue-300 transition-colors cursor-pointer">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-3">
                   <span className="text-sm font-bold text-[#2563eb]">{inv.orderCode}</span>

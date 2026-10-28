@@ -61,7 +61,7 @@ export default function BarcodeScannerModal() {
   if (!isBarcodeScannerOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80">
+    <div className="fixed inset-0 z-9999 flex items-center justify-center bg-black/80">
       <div className="bg-white rounded-lg shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col">
         {/* Header */}
         <div className="bg-blue-600 px-4 py-3 flex justify-between items-center text-white">
@@ -88,24 +88,24 @@ export default function BarcodeScannerModal() {
             
             {/* Animated Scanning Overlay */}
             <div className="absolute inset-0 pointer-events-none">
-              <div className="absolute top-1/2 left-10 right-10 md:left-20 md:right-20 h-[100px] -translate-y-1/2 border-[3px] border-[#00ff00] rounded-sm shadow-[0_0_0_9999px_rgba(0,0,0,0.6)]">
+              <div className="absolute top-1/2 left-10 right-10 md:left-20 md:right-20 h-[100px] -translate-y-1/2 border-[3px] border-[#00ff00] rounded-xs shadow-[0_0_0_9999px_rgba(0,0,0,0.6)]">
                 {/* Animated scan line */}
-                <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00ff00] to-transparent animate-[scanLine_1.5s_ease-in-out_infinite]"></div>
+                <div className="absolute top-0 left-0 right-0 h-[2px] bg-linear-to-r from-transparent via-[#00ff00] to-transparent animate-[scanLine_1.5s_ease-in-out_infinite]"></div>
               </div>
             </div>
           </div>
           
           {errorMsg && (
-            <div className="absolute bottom-20 z-10 bg-red-500 text-white px-4 py-2 rounded shadow-lg text-sm font-medium">
+            <div className="absolute bottom-20 z-10 bg-red-500 text-white px-4 py-2 rounded-sm shadow-lg text-sm font-medium">
               {errorMsg}
             </div>
           )}
 
           <div className="absolute bottom-4 z-10 flex gap-2">
-            <button onClick={() => toast('Đã khởi động lại camera!', 'info')} className="bg-slate-800 text-white p-2 rounded hover:bg-slate-700 shadow border border-slate-700">
+            <button onClick={() => toast('Đã khởi động lại camera!', 'info')} className="bg-slate-800 text-white p-2 rounded-sm hover:bg-slate-700 shadow-sm border border-slate-700">
               <RefreshCcw size={16} />
             </button>
-            <button onClick={() => toast('Tính năng chụp ảnh đang được phát triển!', 'info')} className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2 text-sm font-semibold shadow">
+            <button onClick={() => toast('Tính năng chụp ảnh đang được phát triển!', 'info')} className="bg-blue-600 text-white px-4 py-2 rounded-sm hover:bg-blue-700 flex items-center gap-2 text-sm font-semibold shadow-sm">
               <Camera size={16} /> Chụp ảnh
             </button>
           </div>
@@ -113,7 +113,7 @@ export default function BarcodeScannerModal() {
 
         {/* Footer */}
         <div className="bg-slate-50 p-3 flex justify-end border-t border-slate-200">
-          <button onClick={handleClose} className="bg-slate-600 text-white px-4 py-2 rounded hover:bg-slate-700 flex items-center gap-1 text-sm font-semibold shadow-sm transition-colors">
+          <button onClick={handleClose} className="bg-slate-600 text-white px-4 py-2 rounded-sm hover:bg-slate-700 flex items-center gap-1 text-sm font-semibold shadow-xs transition-colors">
             <X size={16} /> Đóng
           </button>
         </div>

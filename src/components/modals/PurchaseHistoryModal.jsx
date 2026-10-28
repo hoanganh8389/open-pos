@@ -31,10 +31,10 @@ export default function PurchaseHistoryModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-[1160] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-1160 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div 
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
         onClick={handleClose}
       />
       
@@ -56,7 +56,7 @@ export default function PurchaseHistoryModal() {
         <div className="flex-1 flex flex-col p-5 gap-6 bg-slate-50 overflow-y-auto">
           
           {/* Top Section: Orders List */}
-          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm flex flex-col min-h-[250px]">
+          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-xs flex flex-col min-h-[250px]">
             <div className="px-4 py-2 bg-white text-[13px] font-semibold text-slate-700 border-b border-slate-200">
               Số lần mua hàng
             </div>
@@ -119,7 +119,7 @@ export default function PurchaseHistoryModal() {
           </div>
 
           {/* Bottom Section: Order Details */}
-          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm flex flex-col flex-1 min-h-[250px]">
+          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-xs flex flex-col flex-1 min-h-[250px]">
             <div className="flex justify-between items-center px-4 py-2 bg-white border-b border-slate-200">
               <span className="text-[13px] font-semibold text-slate-700">Chi tiết từng lần mua hàng</span>
               <span className="text-[13px] text-slate-500">{!selectedOrder ? 'Chưa chọn phiếu' : selectedOrder.id}</span>

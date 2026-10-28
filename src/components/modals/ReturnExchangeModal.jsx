@@ -50,10 +50,10 @@ export default function ReturnExchangeModal() {
   if (!isReturnExchangeModalOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[1160] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-1160 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div 
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
         onClick={closeReturnExchangeModal}
       />
       
@@ -86,7 +86,7 @@ export default function ReturnExchangeModal() {
                 </div>
                 <button 
                   onClick={() => setIsInvoiceSelectionOpen(true)}
-                  className="bg-[#f59e0b] hover:bg-[#d97706] text-white px-4 py-2 text-sm font-medium rounded shadow-sm transition-colors"
+                  className="bg-[#f59e0b] hover:bg-[#d97706] text-white px-4 py-2 text-sm font-medium rounded-sm shadow-xs transition-colors"
                 >
                   Chọn đơn
                 </button>
@@ -127,7 +127,7 @@ export default function ReturnExchangeModal() {
                                 max={maxReturn}
                                 value={returnQty}
                                 onChange={(e) => updateReturnQuantity(item.sku, parseInt(e.target.value) || 0, maxReturn)}
-                                className="w-16 border border-slate-300 rounded px-2 py-1 text-center text-sm focus:outline-none focus:border-blue-500"
+                                className="w-16 border border-slate-300 rounded-sm px-2 py-1 text-center text-sm focus:outline-hidden focus:border-blue-500"
                               />
                             </td>
                             <td className="px-4 py-2 text-right">{formatCurrency(item.price)}</td>
@@ -214,7 +214,7 @@ export default function ReturnExchangeModal() {
           {/* Right Column: Summary Box */}
           <div className="w-[340px] bg-slate-50 border-l border-slate-200 p-5 flex flex-col gap-4">
             
-            <div className="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
+            <div className="bg-white border border-slate-200 rounded-lg shadow-xs overflow-hidden">
               <div className="p-4 border-b border-slate-100">
                 <h3 className="font-semibold text-slate-800 mb-3">Tổng hợp chênh lệch</h3>
                 
@@ -243,10 +243,10 @@ export default function ReturnExchangeModal() {
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm flex-1">
+            <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-xs flex-1">
               <label className="block text-[13px] font-medium text-slate-700 mb-2">Lý do hoàn</label>
               <textarea 
-                className="w-full h-[120px] border border-slate-300 rounded-md p-3 text-sm focus:outline-none focus:border-blue-500 resize-none"
+                className="w-full h-[120px] border border-slate-300 rounded-md p-3 text-sm focus:outline-hidden focus:border-blue-500 resize-none"
                 placeholder="Ví dụ: khách đổi size / đổi hương vị / hàng không phù hợp"
                 value={returnReason}
                 onChange={(e) => setReturnReason(e.target.value)}
@@ -256,7 +256,7 @@ export default function ReturnExchangeModal() {
             <div className="flex gap-3 pt-2">
               <button 
                 onClick={closeReturnExchangeModal}
-                className="flex-1 bg-white border border-slate-300 text-slate-700 font-medium py-3 rounded hover:bg-slate-50 transition-colors"
+                className="flex-1 bg-white border border-slate-300 text-slate-700 font-medium py-3 rounded-sm hover:bg-slate-50 transition-colors"
               >
                 Đóng
               </button>
@@ -269,7 +269,7 @@ export default function ReturnExchangeModal() {
                   toast('Đã tạo phiếu hoàn / đổi thành công!', 'success');
                   closeReturnExchangeModal();
                 }}
-                className="flex-[2] bg-[#1d4ed8] hover:bg-[#1e40af] text-white font-bold py-3 rounded shadow-sm transition-colors"
+                className="flex-2 bg-[#1d4ed8] hover:bg-[#1e40af] text-white font-bold py-3 rounded-sm shadow-xs transition-colors"
               >
                 Tạo phiếu hoàn / đổi
               </button>
@@ -281,7 +281,7 @@ export default function ReturnExchangeModal() {
 
       {/* Nested Invoice Selection Modal */}
       {isInvoiceSelectionOpen && (
-        <div className="fixed inset-0 z-[1170] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div className="fixed inset-0 z-1170 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="w-full max-w-[900px] bg-white rounded-lg shadow-2xl flex flex-col">
             <div className="flex justify-between items-center p-4 border-b border-slate-100">
               <div>

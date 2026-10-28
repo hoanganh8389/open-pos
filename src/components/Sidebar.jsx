@@ -149,7 +149,7 @@ export default function Sidebar({ isOpen, onClose }) {
         <div className="flex items-center justify-center border-b border-gray-200 px-5 py-4">
           <NavLink to="/" className="min-w-0 gap-3 flex">
             {/* Using a placeholder for now, ideally pass storeLogo as prop */}
-            <div className="sidebar-logo flex items-center justify-center bg-gray-200 rounded text-xs px-2">LOGO</div>
+            <div className="sidebar-logo flex items-center justify-center bg-gray-200 rounded-sm text-xs px-2">LOGO</div>
             <div className="min-w-0">
               <div className="truncate text-sm text-center font-semibold text-gray-900">Thế Giới Sữa</div>
               <div className="truncate text-xs text-gray-500">1900 636 605</div>

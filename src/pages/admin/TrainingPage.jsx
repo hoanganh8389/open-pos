@@ -51,7 +51,7 @@ export default function TrainingPage() {
 
       <div className="flex gap-5" style={{ height: 'calc(100vh - 180px)' }}>
         {/* Sidebar */}
-        <div className="w-[320px] bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex-shrink-0 flex flex-col">
+        <div className="w-[320px] bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden shrink-0 flex flex-col">
           <div className="px-6 py-5" style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
             <h2 className="text-2xl font-bold text-white m-0 mb-2">📚 Đào tạo</h2>
             <p className="text-white/90 text-sm m-0">Học hỏi và phát triển kỹ năng</p>
@@ -82,7 +82,7 @@ export default function TrainingPage() {
         </div>
 
         {/* Content */}
-        <div className="flex-1 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-y-auto p-8">
+        <div className="flex-1 bg-white rounded-2xl shadow-xs border border-slate-200 overflow-y-auto p-8">
           {!activeTraining ? (
             <div className="text-center py-16 text-slate-400">
               <div className="text-6xl mb-4 opacity-30">📖</div>

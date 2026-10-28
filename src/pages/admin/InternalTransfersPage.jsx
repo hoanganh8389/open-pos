@@ -11,25 +11,25 @@ export default function InternalTransfersPage() {
       </div>
 
       {/* Filter Section */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-4 mb-5">
+      <div className="bg-white rounded-lg border border-slate-200 shadow-xs p-4 mb-5">
         <div className="flex gap-4">
-          <div className="flex-[2]">
+          <div className="flex-2">
             <label className="block text-[11px] font-medium text-slate-500 mb-2">Tìm mã phiếu / mã chứng từ / ghi chú</label>
             <input 
               type="text" 
               placeholder="Nhập từ khóa..." 
-              className="w-full h-9 px-3 border border-slate-200 rounded text-[13px] outline-none focus:border-[#2563eb] bg-white" 
+              className="w-full h-9 px-3 border border-slate-200 rounded-sm text-[13px] outline-hidden focus:border-[#2563eb] bg-white" 
             />
           </div>
           <div className="flex-1">
             <label className="block text-[11px] font-medium text-slate-500 mb-2">Hướng phiếu</label>
-            <select className="w-full h-9 px-3 border border-slate-200 rounded text-[13px] outline-none focus:border-[#2563eb] bg-white">
+            <select className="w-full h-9 px-3 border border-slate-200 rounded-sm text-[13px] outline-hidden focus:border-[#2563eb] bg-white">
               <option>Tất cả</option>
             </select>
           </div>
           <div className="flex-1">
             <label className="block text-[11px] font-medium text-slate-500 mb-2">Trạng thái duyệt</label>
-            <select className="w-full h-9 px-3 border border-slate-200 rounded text-[13px] outline-none focus:border-[#2563eb] bg-white">
+            <select className="w-full h-9 px-3 border border-slate-200 rounded-sm text-[13px] outline-hidden focus:border-[#2563eb] bg-white">
               <option>Tất cả</option>
             </select>
           </div>
@@ -37,7 +37,7 @@ export default function InternalTransfersPage() {
       </div>
 
       {/* Table Section */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto p-4">
           <table className="w-full text-left border-collapse min-w-[900px]">
             <thead>
@@ -69,10 +69,10 @@ export default function InternalTransfersPage() {
                     <td className="py-3 px-2 text-[13px] text-slate-600 text-center">{item.lines}</td>
                     <td className="py-3 px-2 text-[13px] text-slate-600 text-center">{item.qty}</td>
                     <td className="py-3 px-2 text-[13px] text-center">
-                      <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-500">{item.approvedStatus}</span>
+                      <span className="px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 text-slate-500">{item.approvedStatus}</span>
                     </td>
                     <td className="py-3 px-2 text-[13px] text-center">
-                      <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-500">{item.receivedStatus}</span>
+                      <span className="px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 text-slate-500">{item.receivedStatus}</span>
                     </td>
                   </tr>
                 ))

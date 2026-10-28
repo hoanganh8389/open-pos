@@ -45,14 +45,14 @@ export default function DashboardPage() {
     <div className="min-h-full bg-[#f0f0f1] p-5 font-sans">
       <div className="flex flex-col gap-5">
         {/* Main Card */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
             <h2 className="text-[20px] font-semibold text-[#1e40af] m-0">Thống kê bán hàng</h2>
             <button 
               onClick={handleExportExcel}
-              className="px-4 py-1.5 bg-[#2563eb] text-white text-[13px] font-medium rounded hover:bg-[#1d4ed8] transition-colors"
+              className="px-4 py-1.5 bg-[#2563eb] text-white text-[13px] font-medium rounded-sm hover:bg-[#1d4ed8] transition-colors"
             >
               Xuất Excel
             </button>
@@ -64,19 +64,19 @@ export default function DashboardPage() {
               <div className="flex-1">
                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Từ ngày</label>
                 <div className="relative">
-                  <input ref={dateFromRef} type="date" defaultValue={todayStr} max={todayStr} className="w-full h-10 px-3 border border-slate-200 rounded focus:border-[#2563eb] focus:outline-none text-sm text-slate-700" />
+                  <input ref={dateFromRef} type="date" defaultValue={todayStr} max={todayStr} className="w-full h-10 px-3 border border-slate-200 rounded-sm focus:border-[#2563eb] focus:outline-hidden text-sm text-slate-700" />
                 </div>
               </div>
               <div className="flex-1">
                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Đến ngày</label>
                 <div className="relative">
-                  <input ref={dateToRef} type="date" defaultValue={todayStr} max={todayStr} className="w-full h-10 px-3 border border-slate-200 rounded focus:border-[#2563eb] focus:outline-none text-sm text-slate-700" />
+                  <input ref={dateToRef} type="date" defaultValue={todayStr} max={todayStr} className="w-full h-10 px-3 border border-slate-200 rounded-sm focus:border-[#2563eb] focus:outline-hidden text-sm text-slate-700" />
                 </div>
               </div>
-              <button onClick={handleFilterByDate} className="flex-[1.5] h-10 bg-[#2563eb] text-white text-[13px] font-medium rounded hover:bg-[#1d4ed8] transition-colors">
+              <button onClick={handleFilterByDate} className="flex-[1.5] h-10 bg-[#2563eb] text-white text-[13px] font-medium rounded-sm hover:bg-[#1d4ed8] transition-colors">
                 Lọc theo ngày
               </button>
-              <button onClick={handleToday} className="flex-1 h-10 bg-white border border-slate-200 text-slate-600 text-sm font-medium rounded hover:bg-slate-50 transition-colors">Hôm nay</button>
+              <button onClick={handleToday} className="flex-1 h-10 bg-white border border-slate-200 text-slate-600 text-sm font-medium rounded-sm hover:bg-slate-50 transition-colors">Hôm nay</button>
             </div>
             <div className="flex justify-between items-center text-[12px] text-slate-500 mb-6">
               <span className="italic">Đang hiển thị dữ liệu ngày {todayFormatted}.</span>
@@ -102,7 +102,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Product Stats Card */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mb-10">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden mb-10">
           <div className="p-6">
             <h2 className="text-[16px] font-bold text-slate-700 m-0">Thống kê sản phẩm</h2>
             <p className="text-[13px] text-slate-500 mt-1 mb-5">Theo dõi toàn bộ hàng bán và hàng tặng trong khoảng thời gian đã chọn.</p>
@@ -114,7 +114,7 @@ export default function DashboardPage() {
                   onClick={() => { setActiveProductTab(tab); toast(`Đang xem: ${productTabLabels[tab]}`, 'info'); }}
                   className={`px-5 py-1.5 text-[13px] font-medium rounded-md transition-colors ${
                     activeProductTab === tab
-                      ? 'bg-white border border-slate-200 text-[#2563eb] shadow-sm'
+                      ? 'bg-white border border-slate-200 text-[#2563eb] shadow-xs'
                       : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
@@ -136,13 +136,13 @@ export default function DashboardPage() {
                     <th className="pb-2 px-2 text-[12px] font-bold text-slate-600 text-right border-b-2 border-slate-100">Tồn cuối</th>
                   </tr>
                   <tr>
-                    <td className="p-2 border-b border-slate-100"><input type="text" placeholder="Lọc #" className="w-full px-2 py-1.5 border border-slate-200 rounded text-[11px] outline-none focus:border-[#2563eb]" /></td>
-                    <td className="p-2 border-b border-slate-100"><input type="text" placeholder="Lọc sản phẩm" className="w-full px-2 py-1.5 border border-slate-200 rounded text-[11px] outline-none focus:border-[#2563eb]" /></td>
-                    <td className="p-2 border-b border-slate-100"><input type="text" placeholder="Lọc SKU" className="w-full px-2 py-1.5 border border-slate-200 rounded text-[11px] outline-none focus:border-[#2563eb]" /></td>
-                    <td className="p-2 border-b border-slate-100"><input type="text" placeholder="Lọc tồn đầu" className="w-full px-2 py-1.5 border border-slate-200 rounded text-[11px] outline-none focus:border-[#2563eb]" /></td>
-                    <td className="p-2 border-b border-slate-100"><input type="text" placeholder="Lọc số lượng" className="w-full px-2 py-1.5 border border-slate-200 rounded text-[11px] outline-none focus:border-[#2563eb]" /></td>
-                    <td className="p-2 border-b border-slate-100"><input type="text" placeholder="Lọc doanh thu" className="w-full px-2 py-1.5 border border-slate-200 rounded text-[11px] outline-none focus:border-[#2563eb]" /></td>
-                    <td className="p-2 border-b border-slate-100"><input type="text" placeholder="Lọc tồn cuối" className="w-full px-2 py-1.5 border border-slate-200 rounded text-[11px] outline-none focus:border-[#2563eb]" /></td>
+                    <td className="p-2 border-b border-slate-100"><input type="text" placeholder="Lọc #" className="w-full px-2 py-1.5 border border-slate-200 rounded-sm text-[11px] outline-hidden focus:border-[#2563eb]" /></td>
+                    <td className="p-2 border-b border-slate-100"><input type="text" placeholder="Lọc sản phẩm" className="w-full px-2 py-1.5 border border-slate-200 rounded-sm text-[11px] outline-hidden focus:border-[#2563eb]" /></td>
+                    <td className="p-2 border-b border-slate-100"><input type="text" placeholder="Lọc SKU" className="w-full px-2 py-1.5 border border-slate-200 rounded-sm text-[11px] outline-hidden focus:border-[#2563eb]" /></td>
+                    <td className="p-2 border-b border-slate-100"><input type="text" placeholder="Lọc tồn đầu" className="w-full px-2 py-1.5 border border-slate-200 rounded-sm text-[11px] outline-hidden focus:border-[#2563eb]" /></td>
+                    <td className="p-2 border-b border-slate-100"><input type="text" placeholder="Lọc số lượng" className="w-full px-2 py-1.5 border border-slate-200 rounded-sm text-[11px] outline-hidden focus:border-[#2563eb]" /></td>
+                    <td className="p-2 border-b border-slate-100"><input type="text" placeholder="Lọc doanh thu" className="w-full px-2 py-1.5 border border-slate-200 rounded-sm text-[11px] outline-hidden focus:border-[#2563eb]" /></td>
+                    <td className="p-2 border-b border-slate-100"><input type="text" placeholder="Lọc tồn cuối" className="w-full px-2 py-1.5 border border-slate-200 rounded-sm text-[11px] outline-hidden focus:border-[#2563eb]" /></td>
                   </tr>
                 </thead>
                 <tbody>

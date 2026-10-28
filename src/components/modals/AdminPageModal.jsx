@@ -46,9 +46,9 @@ export default function AdminPageModal() {
   };
 
   return (
-    <div id="pos-compact-page-modal" className="fixed inset-0 items-center justify-center p-3 pos-compact-page-modal flex z-[1200]">
+    <div id="pos-compact-page-modal" className="fixed inset-0 items-center justify-center p-3 pos-compact-page-modal flex z-1200">
       <div 
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"
+        className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
         onClick={closeAdminPageModal}
       ></div>
       <div className="pos-compact-page-modal__dialog relative flex flex-col bg-slate-50 w-full h-full max-w-[1400px] rounded-xl shadow-2xl overflow-hidden">

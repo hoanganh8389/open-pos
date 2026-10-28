@@ -39,7 +39,7 @@ export default function ReturnsPage() {
       <h1 className="text-xl font-bold text-[#1e40af] m-0 mb-6">Lịch sử hoàn hàng</h1>
 
       {/* Date Filter Section */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-5 mb-5">
+      <div className="bg-white rounded-lg border border-slate-200 shadow-xs p-5 mb-5">
         <div className="flex items-end gap-4 mb-3">
           <div className="flex-1">
             <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Từ ngày</label>
@@ -48,7 +48,7 @@ export default function ReturnsPage() {
               type="date" 
               defaultValue={todayStr}
               max={todayStr}
-              className="w-full h-[42px] px-3 border border-slate-200 rounded-md focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb] outline-none text-sm text-slate-700 bg-slate-50" 
+              className="w-full h-[42px] px-3 border border-slate-200 rounded-md focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb] outline-hidden text-sm text-slate-700 bg-slate-50" 
             />
           </div>
           <div className="flex-1">
@@ -58,13 +58,13 @@ export default function ReturnsPage() {
               type="date" 
               defaultValue={todayStr}
               max={todayStr}
-              className="w-full h-[42px] px-3 border border-slate-200 rounded-md focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb] outline-none text-sm text-slate-700 bg-slate-50" 
+              className="w-full h-[42px] px-3 border border-slate-200 rounded-md focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb] outline-hidden text-sm text-slate-700 bg-slate-50" 
             />
           </div>
-          <button onClick={handleFilterByDate} className="flex-[1.5] h-[42px] bg-[#2563eb] text-white text-[14px] font-medium rounded-md hover:bg-[#1d4ed8] transition-colors shadow-sm">
+          <button onClick={handleFilterByDate} className="flex-[1.5] h-[42px] bg-[#2563eb] text-white text-[14px] font-medium rounded-md hover:bg-[#1d4ed8] transition-colors shadow-xs">
             Lọc theo ngày
           </button>
-          <button onClick={handleToday} className="flex-1 h-[42px] bg-white border border-slate-200 text-slate-600 text-[14px] font-medium rounded-md hover:bg-slate-50 transition-colors shadow-sm">
+          <button onClick={handleToday} className="flex-1 h-[42px] bg-white border border-slate-200 text-slate-600 text-[14px] font-medium rounded-md hover:bg-slate-50 transition-colors shadow-xs">
             Hôm nay
           </button>
         </div>
@@ -76,17 +76,17 @@ export default function ReturnsPage() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-3 gap-5 mb-5">
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 flex flex-col justify-center">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 flex flex-col justify-center">
           <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Phiếu hoàn</div>
           <div className="text-3xl font-light text-slate-800 mb-1">0</div>
           <div className="text-[12px] text-slate-400">Số phiếu hoàn trong khoảng chọn</div>
         </div>
-        <div className="bg-blue-50/50 rounded-xl border border-blue-100 shadow-sm p-5 flex flex-col justify-center">
+        <div className="bg-blue-50/50 rounded-xl border border-blue-100 shadow-xs p-5 flex flex-col justify-center">
           <div className="text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Tổng tiền hoàn</div>
           <div className="text-3xl font-light text-slate-800 mb-1">0đ</div>
           <div className="text-[12px] text-slate-500">Tổng giá trị đã hoàn</div>
         </div>
-        <div className="bg-red-50/30 rounded-xl border border-red-100/50 shadow-sm p-5 flex flex-col justify-center">
+        <div className="bg-red-50/30 rounded-xl border border-red-100/50 shadow-xs p-5 flex flex-col justify-center">
           <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Khách hoàn</div>
           <div className="text-3xl font-light text-slate-800 mb-1">0</div>
           <div className="text-[12px] text-slate-400">Số khách có phát sinh hoàn hàng</div>
@@ -94,7 +94,7 @@ export default function ReturnsPage() {
       </div>
 
       {/* Data Table Section */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         
         {/* Table Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-start">
@@ -104,7 +104,7 @@ export default function ReturnsPage() {
           </div>
           <button 
             onClick={handleExportExcel}
-            className="px-4 py-1.5 bg-[#2563eb] text-white text-[13px] font-medium rounded hover:bg-[#1d4ed8] transition-colors shadow-sm mt-2"
+            className="px-4 py-1.5 bg-[#2563eb] text-white text-[13px] font-medium rounded-sm hover:bg-[#1d4ed8] transition-colors shadow-xs mt-2"
           >
             Xuất Excel
           </button>
@@ -126,28 +126,28 @@ export default function ReturnsPage() {
               {/* Filter Row */}
               <tr>
                 <td className="px-2 pb-4 border-b border-slate-100">
-                  <input type="text" placeholder="Lọc mã hoàn" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-none focus:border-[#2563eb] bg-white" />
+                  <input type="text" placeholder="Lọc mã hoàn" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-hidden focus:border-[#2563eb] bg-white" />
                 </td>
                 <td className="px-2 pb-4 border-b border-slate-100">
-                  <input type="text" placeholder="Lọc đơn gốc" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-none focus:border-[#2563eb] bg-white" />
+                  <input type="text" placeholder="Lọc đơn gốc" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-hidden focus:border-[#2563eb] bg-white" />
                 </td>
                 <td className="px-2 pb-4 border-b border-slate-100">
-                  <input type="text" placeholder="Lọc khách hàng" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-none focus:border-[#2563eb] bg-white" />
+                  <input type="text" placeholder="Lọc khách hàng" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-hidden focus:border-[#2563eb] bg-white" />
                 </td>
                 <td className="px-2 pb-4 border-b border-slate-100">
-                  <input type="text" placeholder="Lọc thu ngân" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-none focus:border-[#2563eb] bg-white" />
+                  <input type="text" placeholder="Lọc thu ngân" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-hidden focus:border-[#2563eb] bg-white" />
                 </td>
                 <td className="px-2 pb-4 border-b border-slate-100">
-                  <input type="text" placeholder="Lọc SL dòng" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-none focus:border-[#2563eb] bg-white" />
+                  <input type="text" placeholder="Lọc SL dòng" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-hidden focus:border-[#2563eb] bg-white" />
                 </td>
                 <td className="px-2 pb-4 border-b border-slate-100">
-                  <input type="text" placeholder="Lọc tiền hoàn" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-none focus:border-[#2563eb] bg-white" />
+                  <input type="text" placeholder="Lọc tiền hoàn" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-hidden focus:border-[#2563eb] bg-white" />
                 </td>
                 <td className="px-2 pb-4 border-b border-slate-100">
-                  <input type="text" placeholder="Lọc ngày hoàn" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-none focus:border-[#2563eb] bg-white" />
+                  <input type="text" placeholder="Lọc ngày hoàn" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-hidden focus:border-[#2563eb] bg-white" />
                 </td>
                 <td className="px-2 pb-4 border-b border-slate-100">
-                  <input type="text" placeholder="Lọc lý do" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-none focus:border-[#2563eb] bg-white" />
+                  <input type="text" placeholder="Lọc lý do" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-[11px] outline-hidden focus:border-[#2563eb] bg-white" />
                 </td>
               </tr>
             </thead>

@@ -27,15 +27,15 @@ export default function PoliciesPage() {
   };
 
   const renderPolicyCard = (policy) => (
-    <div key={policy.code} className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 hover:border-indigo-300 transition-colors cursor-pointer">
+    <div key={policy.code} className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 hover:border-indigo-300 transition-colors cursor-pointer">
       <div className="flex items-start justify-between mb-2">
         <span className="text-xs font-semibold text-indigo-600">{policy.code}</span>
-        <span className="text-[10px] uppercase font-bold tracking-wide text-slate-400 bg-slate-100 px-2 py-0.5 rounded">{policy.type.replace(/_/g, ' ')}</span>
+        <span className="text-[10px] uppercase font-bold tracking-wide text-slate-400 bg-slate-100 px-2 py-0.5 rounded-sm">{policy.type.replace(/_/g, ' ')}</span>
       </div>
       <h3 className="text-sm font-bold text-slate-800 mb-2">{policy.name}</h3>
       <p className="text-xs text-slate-500 mb-2">{policy.conditions}</p>
       {policy.gifts.length > 0 && (
-        <div className="text-xs text-pink-600 bg-pink-50 border border-pink-100 rounded px-2 py-1 mb-2">
+        <div className="text-xs text-pink-600 bg-pink-50 border border-pink-100 rounded-sm px-2 py-1 mb-2">
           🎁 Quà tặng: {policy.gifts.join(', ')}
         </div>
       )}
@@ -52,20 +52,20 @@ export default function PoliciesPage() {
           <h1 className="text-xl font-bold text-[#1e40af] m-0">Chính sách bán hàng</h1>
           <p className="text-sm text-slate-500 mt-1 mb-0">Tổng hợp các chính sách KM đang hoạt động theo cửa hàng hiện tại.</p>
         </div>
-        <button onClick={() => toast('Đã làm mới danh sách chính sách!', 'success')} className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-medium rounded-md hover:bg-slate-50 transition-colors shadow-sm">
+        <button onClick={() => toast('Đã làm mới danh sách chính sách!', 'success')} className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-medium rounded-md hover:bg-slate-50 transition-colors shadow-xs">
           Làm mới
         </button>
       </div>
 
       {/* Search */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 mb-4">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 mb-4">
         <div className="relative">
           <input
             type="text"
             placeholder="Tìm theo tên chính sách, tên quà, tên sản phẩm, SKU..."
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
-            className="w-full h-11 pl-4 pr-24 border border-slate-200 rounded-lg text-sm outline-none focus:border-[#2563eb]"
+            className="w-full h-11 pl-4 pr-24 border border-slate-200 rounded-lg text-sm outline-hidden focus:border-[#2563eb]"
           />
           <div className="absolute inset-y-0 right-2 flex items-center gap-2">
             <button className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-md text-slate-600 hover:bg-slate-50" onClick={() => setSearchTerm('')}>Xóa</button>
@@ -76,15 +76,15 @@ export default function PoliciesPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-3 mb-4">
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm py-4 px-4">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-xs py-4 px-4">
           <div className="text-xs text-slate-500 mb-1">Chưa áp dụng trực tiếp</div>
           <div className="text-2xl font-bold text-amber-600">{counts.not_direct}</div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm py-4 px-4">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-xs py-4 px-4">
           <div className="text-xs text-slate-500 mb-1">Áp dụng toàn hệ thống</div>
           <div className="text-2xl font-bold text-cyan-600">{counts.global}</div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm py-4 px-4">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-xs py-4 px-4">
           <div className="text-xs text-slate-500 mb-1">Áp dụng cho sản phẩm cụ thể</div>
           <div className="text-2xl font-bold text-indigo-600">{counts.product_specific}</div>
         </div>

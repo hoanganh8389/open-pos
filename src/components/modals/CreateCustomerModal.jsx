@@ -71,10 +71,10 @@ export default function CreateCustomerModal() {
   const isFormValid = formData.phone.trim() !== '' && formData.name.trim() !== '';
 
   return (
-    <div className="fixed inset-0 z-[1300] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-1300 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div 
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
         onClick={handleClose}
       />
       
@@ -105,7 +105,7 @@ export default function CreateCustomerModal() {
                 name="phone"
                 value={formData.phone}
                 onChange={handleChange}
-                className="w-full h-[38px] px-3 border border-slate-300 rounded focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
+                className="w-full h-[38px] px-3 border border-slate-300 rounded-sm focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500 text-sm"
               />
               {formData.phone && <div className="text-[11px] text-blue-500 mt-1">Đang kiểm tra</div>}
             </div>
@@ -119,7 +119,7 @@ export default function CreateCustomerModal() {
                 value={formData.name}
                 onChange={handleChange}
                 autoFocus
-                className="w-full h-[38px] px-3 border border-slate-300 rounded focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
+                className="w-full h-[38px] px-3 border border-slate-300 rounded-sm focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500 text-sm"
               />
             </div>
           </div>
@@ -133,7 +133,7 @@ export default function CreateCustomerModal() {
               name="dob"
               value={formData.dob}
               onChange={handleChange}
-              className="w-full h-[38px] px-3 border border-slate-300 rounded focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm text-slate-600"
+              className="w-full h-[38px] px-3 border border-slate-300 rounded-sm focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500 text-sm text-slate-600"
             />
             <p className="text-[12px] text-slate-500 mt-1.5 leading-relaxed">
               Có thể gõ liên tiếp 8 số (vd: 04052020) hoặc bấm nút lịch để chọn. Dùng để gợi ý sản phẩm phù hợp qua Zalo OA.
@@ -151,7 +151,7 @@ export default function CreateCustomerModal() {
                   name="address"
                   value={formData.address}
                   onChange={handleChange}
-                  className="w-full h-[38px] px-3 border border-slate-300 rounded focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
+                  className="w-full h-[38px] px-3 border border-slate-300 rounded-sm focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500 text-sm"
                 />
               </div>
               
@@ -163,7 +163,7 @@ export default function CreateCustomerModal() {
                     name="email"
                     value={formData.email}
                     onChange={handleChange}
-                    className="w-full h-[38px] px-3 border border-slate-300 rounded focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
+                    className="w-full h-[38px] px-3 border border-slate-300 rounded-sm focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500 text-sm"
                   />
                 </div>
                 <div>
@@ -173,7 +173,7 @@ export default function CreateCustomerModal() {
                     name="mst"
                     value={formData.mst}
                     onChange={handleChange}
-                    className="w-full h-[38px] px-3 border border-slate-300 rounded focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
+                    className="w-full h-[38px] px-3 border border-slate-300 rounded-sm focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500 text-sm"
                   />
                 </div>
               </div>
@@ -185,7 +185,7 @@ export default function CreateCustomerModal() {
                   name="note"
                   value={formData.note}
                   onChange={handleChange}
-                  className="w-full h-[38px] px-3 border border-slate-300 rounded focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
+                  className="w-full h-[38px] px-3 border border-slate-300 rounded-sm focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500 text-sm"
                 />
               </div>
             </div>
@@ -196,14 +196,14 @@ export default function CreateCustomerModal() {
         <div className="p-4 border-t border-slate-200 flex justify-end gap-3 bg-white">
           <button 
             onClick={handleClose}
-            className="px-6 py-2 bg-white border border-slate-300 text-slate-700 font-medium rounded hover:bg-slate-50 transition-colors text-sm"
+            className="px-6 py-2 bg-white border border-slate-300 text-slate-700 font-medium rounded-sm hover:bg-slate-50 transition-colors text-sm"
           >
             Khách lẻ
           </button>
           <button 
             onClick={handleSave}
             disabled={!isFormValid}
-            className={`px-6 py-2 font-medium rounded text-sm transition-colors ${isFormValid ? 'bg-[#3b82f6] hover:bg-[#2563eb] text-white shadow-sm' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}
+            className={`px-6 py-2 font-medium rounded-sm text-sm transition-colors ${isFormValid ? 'bg-[#3b82f6] hover:bg-[#2563eb] text-white shadow-xs' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}
           >
             Lưu và chọn
           </button>

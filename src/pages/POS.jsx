@@ -95,13 +95,13 @@ export default function POS() {
                     <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
                       <button 
                         type="button" 
-                        className="p-1.5 text-gray-500 hover:bg-gray-100 rounded" 
+                        className="p-1.5 text-gray-500 hover:bg-gray-100 rounded-sm" 
                         onClick={() => document.querySelector('.pos-compact-searchbox__input').focus()}
                       >
                         <Search size={16} />
                       </button>
                       <button 
-                        className="p-1.5 text-blue-600 hover:bg-blue-50 rounded"
+                        className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-sm"
                         title="Quét barcode"
                         onClick={openBarcodeScanner}
                       >
@@ -201,7 +201,7 @@ export default function POS() {
                         <td className="text-left font-semibold text-slate-700 border-b border-[#e2e8f0] py-3">{item.sku}</td>
                         <td className="text-left border-b border-[#e2e8f0] py-3">{item.name}</td>
                         <td className="text-center border-b border-[#e2e8f0] py-3">
-                          <div className="flex items-center justify-center border border-slate-300 rounded w-[80px] mx-auto overflow-hidden bg-white">
+                          <div className="flex items-center justify-center border border-slate-300 rounded-sm w-[80px] mx-auto overflow-hidden bg-white">
                             <button 
                               type="button" 
                               className="w-8 h-8 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 border-r border-slate-300 font-semibold"
@@ -227,13 +227,13 @@ export default function POS() {
                         <div className="flex items-center justify-between gap-2">
                           <input 
                             type="text" 
-                            className="w-full bg-transparent border-none p-0 focus:outline-none focus:ring-0 text-[13px] text-slate-600 placeholder:text-slate-400"
+                            className="w-full bg-transparent border-none p-0 focus:outline-hidden focus:ring-0 text-[13px] text-slate-600 placeholder:text-slate-400"
                             placeholder="Ghi chú..." 
                             value={item.note || ''}
                             onChange={(e) => updateItemNote(item.sku, e.target.value)}
                           />
                           <button onClick={() => removeFromCart(item.sku)} className="w-7 h-7 shrink-0 rounded-full flex items-center justify-center bg-red-100 text-red-600 hover:bg-red-200 transition-colors" title="Xóa dòng">
-                            <span className="text-xl leading-none font-bold block -mt-[2px]">×</span>
+                            <span className="text-xl leading-none font-bold block mt-[-2px]">×</span>
                           </button>
                         </div>
                       </td>
@@ -251,7 +251,7 @@ export default function POS() {
                     </tr>
                   )}
                   {cartItems.length > 0 && (
-                    <tr className="h-[100%]">
+                    <tr className="h-full">
                       <td colSpan="13" className="p-0 pointer-events-none" style={{ background: 'transparent', border: 'none' }}></td>
                     </tr>
                   )}
@@ -382,7 +382,7 @@ export default function POS() {
 
             <div className="pos-compact-summary border-l border-slate-200 pl-2.5">
               <div className="pos-compact-field">
-                <div className="inline-flex w-fit items-center gap-2 mb-2 text-slate-700 bg-slate-50 px-3 py-2 rounded-md border border-slate-200 shadow-sm">
+                <div className="inline-flex w-fit items-center gap-2 mb-2 text-slate-700 bg-slate-50 px-3 py-2 rounded-md border border-slate-200 shadow-xs">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
@@ -403,23 +403,23 @@ export default function POS() {
                   <span>Chiết khấu</span>
                   <strong>{totals.discount.toLocaleString('vi-VN')}</strong>
                 </div>
-                <div className="pos-compact-summary__line pos-compact-summary__line--grand bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg px-4 py-2.5 mt-2 shadow-[0_4px_12px_rgba(37,99,235,0.25)] flex justify-between items-center font-medium border border-blue-500">
+                <div className="pos-compact-summary__line pos-compact-summary__line--grand bg-linear-to-r from-blue-600 to-indigo-600 text-white rounded-lg px-4 py-2.5 mt-2 shadow-[0_4px_12px_rgba(37,99,235,0.25)] flex justify-between items-center font-medium border border-blue-500">
                   <span>Thành tiền</span>
                   <strong className="text-xl tracking-tight">{totals.grandTotal.toLocaleString('vi-VN')}</strong>
                 </div>
                 <button 
                   type="button" 
-                  className={`pos-compact-menu__btn pos-compact-menu__btn--light relative w-full mt-2.5 min-h-[38px] flex items-center justify-center bg-white border border-slate-200 rounded-lg font-medium transition-colors shadow-sm ${eligiblePromotions.length > 0 ? 'text-blue-600 border-blue-300 bg-blue-50 hover:bg-blue-100' : 'text-slate-700 hover:bg-slate-50'}`}
+                  className={`pos-compact-menu__btn pos-compact-menu__btn--light relative w-full mt-2.5 min-h-[38px] flex items-center justify-center bg-white border border-slate-200 rounded-lg font-medium transition-colors shadow-xs ${eligiblePromotions.length > 0 ? 'text-blue-600 border-blue-300 bg-blue-50 hover:bg-blue-100' : 'text-slate-700 hover:bg-slate-50'}`}
                   onClick={openPromotionModal}
                 >
                   <span>Khuyến mãi</span>
-                  <span className="absolute -top-2 -right-2 bg-[#ef4444] text-white text-[11px] font-bold h-[18px] min-w-[18px] flex items-center justify-center rounded-full shadow-sm leading-none border-[1.5px] border-white">
+                  <span className="absolute -top-2 -right-2 bg-[#ef4444] text-white text-[11px] font-bold h-[18px] min-w-[18px] flex items-center justify-center rounded-full shadow-xs leading-none border-[1.5px] border-white">
                     {appliedPromotions.length > 0 ? appliedPromotions.length : eligiblePromotions.length}
                   </span>
                 </button>
                 <button 
                   type="button" 
-                  className={`pos-compact-submit relative w-full mt-2.5 border border-[#059669] rounded-lg bg-[#10b981] text-white text-[16px] font-bold min-h-[46px] flex items-center justify-center shadow-[0_4px_12px_rgba(16,185,129,0.25)] transition-all duration-200 ${cartItems.length === 0 ? 'opacity-50 cursor-not-allowed grayscale' : 'hover:bg-[#059669] hover:shadow-[0_6px_16px_rgba(16,185,129,0.3)] hover:-translate-y-[1px] active:scale-[0.98]'}`}
+                  className={`pos-compact-submit relative w-full mt-2.5 border border-[#059669] rounded-lg bg-[#10b981] text-white text-[16px] font-bold min-h-[46px] flex items-center justify-center shadow-[0_4px_12px_rgba(16,185,129,0.25)] transition-all duration-200 ${cartItems.length === 0 ? 'opacity-50 cursor-not-allowed grayscale' : 'hover:bg-[#059669] hover:shadow-[0_6px_16px_rgba(16,185,129,0.3)] hover:-translate-y-px active:scale-[0.98]'}`}
                   disabled={cartItems.length === 0}
                   onClick={openCheckoutModal}
                 >

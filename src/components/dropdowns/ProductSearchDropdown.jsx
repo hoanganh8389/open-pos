@@ -48,7 +48,7 @@ export default function ProductSearchDropdown({ keyword, setKeyword }) {
       {results.length > 0 ? (
         <div className="max-h-[400px] overflow-y-auto">
           <table className="w-full text-left text-[13px] border-collapse">
-            <thead className="sticky top-0 bg-[#e8eff5] font-semibold text-[#1e293b] shadow-sm z-10 border-b border-[#cbd5e1]">
+            <thead className="sticky top-0 bg-[#e8eff5] font-semibold text-[#1e293b] shadow-xs z-10 border-b border-[#cbd5e1]">
               <tr>
                 <th className="py-2 px-3 text-center border-r border-[#cbd5e1] w-12">STT</th>
                 <th className="py-2 px-3 border-r border-[#cbd5e1] w-32">SKU</th>

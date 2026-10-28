@@ -168,7 +168,7 @@ export default function TransferRequestsPage() {
           </button>
         </div>
 
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200">
+        <div className="bg-white rounded-xl shadow-xs border border-slate-200">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -213,7 +213,7 @@ export default function TransferRequestsPage() {
 
         {/* Toast Notification */}
         {alert && (
-          <div className={`fixed bottom-6 right-6 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white flex items-center gap-2 animate-in slide-in-from-bottom-5 ${alert.type === 'error' ? 'bg-red-500' : 'bg-emerald-500'} z-[9999]`}>
+          <div className={`fixed bottom-6 right-6 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white flex items-center gap-2 animate-in slide-in-from-bottom-5 ${alert.type === 'error' ? 'bg-red-500' : 'bg-emerald-500'} z-9999`}>
             <span>{alert.message}</span>
           </div>
         )}
@@ -236,7 +236,7 @@ export default function TransferRequestsPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
           {/* Form */}
-          <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+          <div className="lg:col-span-2 bg-white rounded-xl shadow-xs border border-slate-200 p-4">
             <h2 className="text-sm font-semibold text-slate-700 mb-3">Thông tin phiếu</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
@@ -246,7 +246,7 @@ export default function TransferRequestsPage() {
               <div>
                 <label className="text-xs text-slate-600">Shop nhận</label>
                 <select value={receiveShop} onChange={e => { setReceiveShop(e.target.value); setAlert(null); }}
-                  className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#2563eb]">
+                  className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-hidden focus:border-[#2563eb]">
                   <option value="">-- Chọn shop nhận --</option>
                   {mockShops.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
@@ -257,7 +257,7 @@ export default function TransferRequestsPage() {
                   rows="2" 
                   value={note}
                   onChange={e => setNote(e.target.value)}
-                  className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#2563eb]" 
+                  className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-hidden focus:border-[#2563eb]" 
                   placeholder="Ghi chú bổ sung (nếu có)" 
                 />
               </div>
@@ -265,7 +265,7 @@ export default function TransferRequestsPage() {
           </div>
 
           {/* Search */}
-          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4" ref={searchRef}>
+          <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-4" ref={searchRef}>
             <h2 className="text-sm font-semibold text-slate-700 mb-3">Tìm sản phẩm</h2>
             <div className="relative">
               <input 
@@ -273,7 +273,7 @@ export default function TransferRequestsPage() {
                 value={searchQuery}
                 onChange={handleSearch}
                 onFocus={() => { if (searchResults.length > 0) setShowDropdown(true); }}
-                className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#2563eb]"
+                className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm outline-hidden focus:border-[#2563eb]"
                 placeholder="Nhập SKU hoặc tên sản phẩm..." 
               />
               
@@ -303,7 +303,7 @@ export default function TransferRequestsPage() {
         </div>
 
         {/* Items Table */}
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+        <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-4">
           <div className="overflow-x-auto">
             <table className="w-full text-sm min-w-[900px]">
               <thead>
@@ -338,7 +338,7 @@ export default function TransferRequestsPage() {
                           min="1"
                           value={item.quantity}
                           onChange={(e) => handleUpdateQuantity(item.product.id, e.target.value)}
-                          className="w-16 border border-slate-200 rounded px-2 py-1 text-sm outline-none focus:border-[#2563eb]"
+                          className="w-16 border border-slate-200 rounded-sm px-2 py-1 text-sm outline-hidden focus:border-[#2563eb]"
                         />
                       </td>
                       <td className="py-3 pr-2 text-slate-600">{formatCurrency(item.product.retailPrice)}</td>
@@ -363,7 +363,7 @@ export default function TransferRequestsPage() {
             <div className="text-sm text-slate-600">Tổng số dòng: <strong>{transferItems.length}</strong></div>
             <button 
               onClick={handleSubmit}
-              className="px-5 py-2.5 rounded-lg text-white text-sm font-medium bg-[#0f172a] hover:bg-slate-800 shadow-sm transition-colors"
+              className="px-5 py-2.5 rounded-lg text-white text-sm font-medium bg-[#0f172a] hover:bg-slate-800 shadow-xs transition-colors"
             >
               Tạo phiếu đề nghị điều chuyển
             </button>
@@ -372,7 +372,7 @@ export default function TransferRequestsPage() {
 
         {/* Toast Notification */}
         {alert && (
-          <div className={`fixed bottom-6 right-6 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white flex items-center gap-2 animate-in slide-in-from-bottom-5 ${alert.type === 'error' ? 'bg-red-500' : 'bg-emerald-500'} z-[9999]`}>
+          <div className={`fixed bottom-6 right-6 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white flex items-center gap-2 animate-in slide-in-from-bottom-5 ${alert.type === 'error' ? 'bg-red-500' : 'bg-emerald-500'} z-9999`}>
             <span>{alert.message}</span>
           </div>
         )}

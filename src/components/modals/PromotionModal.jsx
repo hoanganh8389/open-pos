@@ -14,10 +14,10 @@ const PromotionModal = () => {
   if (!isPromotionModalOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[1160] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-1160 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div 
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
         onClick={closePromotionModal}
       />
       
@@ -42,10 +42,10 @@ const PromotionModal = () => {
 
         {/* Stats / Tabs */}
         <div className="px-5 py-3 flex gap-2 border-b border-slate-100 bg-slate-50/50">
-          <div className="px-3 py-1 bg-white border border-slate-200 rounded-full text-sm font-medium text-slate-700 shadow-sm">
+          <div className="px-3 py-1 bg-white border border-slate-200 rounded-full text-sm font-medium text-slate-700 shadow-xs">
             {eligiblePromotions.length} dòng khuyến mãi
           </div>
-          <div className="px-3 py-1 bg-white border border-slate-200 rounded-full text-sm font-medium text-slate-700 shadow-sm">
+          <div className="px-3 py-1 bg-white border border-slate-200 rounded-full text-sm font-medium text-slate-700 shadow-xs">
             {appliedPromotions.length} đã chọn
           </div>
         </div>
@@ -86,7 +86,7 @@ const PromotionModal = () => {
                         <div className="flex items-center justify-center">
                           <input 
                             type="checkbox" 
-                            className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
+                            className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded-sm focus:ring-blue-500 cursor-pointer"
                             checked={isSelected}
                             onChange={() => togglePromotion(promo)}
                           />
@@ -117,7 +117,7 @@ const PromotionModal = () => {
                         <div className="flex items-center justify-center">
                           <input 
                             type="checkbox" 
-                            className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
+                            className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded-sm focus:ring-blue-500 cursor-pointer"
                             checked={isSelected}
                             onChange={() => togglePromotion(promo)}
                             onClick={(e) => e.stopPropagation()}
@@ -136,7 +136,7 @@ const PromotionModal = () => {
         <div className="p-4 border-t border-slate-100 bg-slate-50 flex justify-end rounded-b-xl">
           <button
             onClick={closePromotionModal}
-            className="px-6 py-2 bg-gradient-to-b from-[#2b5ba8] to-[#1d4f91] text-white text-sm font-semibold rounded-md shadow-sm hover:brightness-110 active:scale-95 transition-all"
+            className="px-6 py-2 bg-linear-to-b from-[#2b5ba8] to-[#1d4f91] text-white text-sm font-semibold rounded-md shadow-xs hover:brightness-110 active:scale-95 transition-all"
           >
             Đóng
           </button>

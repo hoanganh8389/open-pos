@@ -21,7 +21,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Section: Giao diện */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-6 mb-6">
+      <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-6 space-y-6 mb-6">
         <h2 className="text-lg font-bold text-slate-800 border-b border-slate-200 pb-2 m-0">Giao diện</h2>
 
         {/* Màu chủ đạo */}
@@ -32,7 +32,7 @@ export default function SettingsPage() {
               type="color"
               value={accentColor}
               onChange={e => setAccentColor(e.target.value)}
-              className="w-20 h-10 p-0 border border-slate-200 rounded cursor-pointer"
+              className="w-20 h-10 p-0 border border-slate-200 rounded-sm cursor-pointer"
             />
             <button
               className="px-3 py-2 text-sm font-medium text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
@@ -94,41 +94,41 @@ export default function SettingsPage() {
       </div>
 
       {/* Section: Cấu hình hóa đơn */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-6 mb-6">
+      <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-6 space-y-6 mb-6">
         <h2 className="text-lg font-bold text-slate-800 border-b border-slate-200 pb-2 m-0">Cấu hình hóa đơn</h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <h3 className="text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại cửa hàng</h3>
             <input type="text" value={storePhone} onChange={e => setStorePhone(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" placeholder="VD: 1900636605" />
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-hidden" placeholder="VD: 1900636605" />
           </div>
           <div>
             <h3 className="text-sm font-semibold text-slate-700 mb-1.5">Giờ mở cửa</h3>
             <input type="text" value={storeHours} onChange={e => setStoreHours(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" placeholder="VD: 8:00 - 22:00" />
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-hidden" placeholder="VD: 8:00 - 22:00" />
           </div>
           <div>
             <h3 className="text-sm font-semibold text-slate-700 mb-1.5">Tên cửa hàng trên hóa đơn</h3>
             <input type="text" value={storeName} onChange={e => setStoreName(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" />
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-hidden" />
           </div>
           <div>
             <h3 className="text-sm font-semibold text-slate-700 mb-1.5">Địa chỉ cửa hàng</h3>
             <input type="text" value={storeAddress} onChange={e => setStoreAddress(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" />
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-hidden" />
           </div>
         </div>
 
         <div>
           <h3 className="text-sm font-semibold text-slate-700 mb-1.5">Câu chào cuối Bill</h3>
           <textarea rows="3" value={receiptFooter} onChange={e => setReceiptFooter(e.target.value)}
-            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" />
+            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-hidden" />
         </div>
       </div>
 
       <div className="flex justify-end">
-        <button onClick={() => toast('Đã lưu cấu hình thành công!', 'success')} className="px-6 py-2.5 bg-[#2563eb] text-white text-sm font-bold rounded-lg hover:bg-[#1d4ed8] transition-colors shadow-sm">
+        <button onClick={() => toast('Đã lưu cấu hình thành công!', 'success')} className="px-6 py-2.5 bg-[#2563eb] text-white text-sm font-bold rounded-lg hover:bg-[#1d4ed8] transition-colors shadow-xs">
           Lưu cấu hình
         </button>
       </div>
