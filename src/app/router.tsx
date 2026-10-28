@@ -1,0 +1,24 @@
+import { lazy } from 'react'
+import { createBrowserRouter } from 'react-router-dom'
+import { NotFound, RootLayout } from './shell/RootLayout'
+
+// basename lấy từ `base` của Vite: /pos trên WP (docs 04 §3), / ở bản demo.
+const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
+
+// Màn prototype cũ, giữ nguyên tới khi làm lại theo lộ trình (docs 12).
+const LegacyPos = lazy(() => import('./legacy/LegacyPos'))
+const ApiCheckPage = lazy(() => import('@/features/dev/ApiCheckPage'))
+
+export const router = createBrowserRouter(
+  [
+    {
+      element: <RootLayout />,
+      children: [
+        { index: true, element: <LegacyPos /> },
+        { path: 'dev/api', element: <ApiCheckPage /> },
+        { path: '*', element: <NotFound /> },
+      ],
+    },
+  ],
+  { basename },
+)

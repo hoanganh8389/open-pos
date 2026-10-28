@@ -1,0 +1,28 @@
+import { ApiError, api } from './client'
+import type { CreateOrderResult, OrderDraft } from './types'
+
+// Gửi đơn (docs 04 §5, 07 §4). `idempotencyKey` do người gọi sinh MỘT lần cho mỗi lần
+// người dùng bấm thanh toán; mọi lần tự gửi lại ở đây dùng đúng key đó.
+
+const RETRY_DELAYS_MS = [500, 1000, 2000]
+
+export type SubmitOrderResult = CreateOrderResult & { replayed: boolean; attempts: number }
+
+export async function submitOrder(
+  draft: OrderDraft,
+  idempotencyKey: string,
+  opts: { retryDelaysMs?: readonly number[]; onRetry?: (attempt: number, err: ApiError) => void } = {},
+): Promise<SubmitOrderResult> {
+  const delays = opts.retryDelaysMs ?? RETRY_DELAYS_MS
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await api.post<CreateOrderResult>('/pos/orders', draft, { idempotencyKey })
+      return { ...res.data, replayed: res.replayed, attempts: attempt }
+    } catch (err) {
+      const wait = delays[attempt - 1]
+      if (!(err instanceof ApiError) || !err.retryable || wait === undefined) throw err
+      opts.onRetry?.(attempt, err)
+      await new Promise((r) => setTimeout(r, wait))
+    }
+  }
+}

@@ -1,0 +1,155 @@
+import { HttpResponse, http } from 'msw'
+import { cartSubtotal, requestHash, type ErrorCode } from '@tgs/pos-core'
+import type { CreateOrderResult, Order, OrderDraft, OrderLine } from '@/api/types'
+import { messageFor } from '@/core/messages/vi'
+import { MIN_TOTAL, QR_TTL_MS, availableQty, db, releaseReservations, takeSaleCode } from '../../db'
+import { deviceIdOf, fail, guard, ok, url } from '../../respond'
+import { isActive } from '../../scenarios'
+
+// 🧪 FAKE nhóm B (docs 06 §2.5, §3). Hành vi bám docs 04 §5 và 13 §2:
+// - cùng Idempotency-Key + cùng nội dung → trả lại response cũ, header Idempotent-Replayed;
+// - cùng key, đang xử lý → 409 IN_PROGRESS; cùng key, khác nội dung → 422 IDEMPOTENCY_MISMATCH;
+// - trùng id đơn (key khác) → trả đơn đã có;
+// - lỗi 5xx không được ghi nhớ, client gửi lại được.
+// Fake hỗ trợ cash / credit / qr; split chưa làm.
+
+const PRICE_BUMP_FOR_SCENARIO = 1000
+
+type Outcome = { status: number; body: unknown }
+
+export const orderHandlers = [
+  http.post(url('/pos/orders'), async ({ request }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+
+    const key = request.headers.get('Idempotency-Key')
+    if (!key) return fail('VALIDATION_ERROR', { header: 'Idempotency-Key' }, 'Thiếu Idempotency-Key')
+    const draft = (await request.json()) as OrderDraft
+    const hash = await requestHash(draft)
+
+    const seen = db.idempotency.get(key)
+    if (seen && seen.hash !== hash) return fail('IDEMPOTENCY_MISMATCH')
+    if (seen?.state === 'processing') return fail('IN_PROGRESS')
+    if (seen?.state === 'done') {
+      return HttpResponse.json(seen.body as object, { status: seen.status, headers: { 'Idempotent-Replayed': 'true' } })
+    }
+    if (isActive('in_progress') && !db.inProgressSeen.has(key)) {
+      db.inProgressSeen.add(key)
+      return fail('IN_PROGRESS')
+    }
+
+    db.idempotency.set(key, { hash, state: 'processing' })
+    const outcome = createOrder(draft, deviceIdOf(request))
+    if (outcome.status >= 500) db.idempotency.delete(key)
+    else db.idempotency.set(key, { hash, state: 'done', ...outcome })
+
+    // Đơn đã tạo nhưng "mất" response lần đầu: lần gửi lại cùng key sẽ nhận bản replay.
+    if (isActive('lost_response') && !db.lostResponseSeen.has(key)) {
+      db.lostResponseSeen.add(key)
+      return HttpResponse.error()
+    }
+    return HttpResponse.json(outcome.body as object, { status: outcome.status })
+  }),
+
+  http.get(url('/pos/orders/:id'), async ({ request, params }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const order = db.orders.get(String(params.id))
+    return order ? ok(order) : fail('NOT_FOUND', undefined, 'Không tìm thấy đơn', 404)
+  }),
+
+  http.post(url('/pos/orders/:id/cancel'), async ({ request, params }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const order = db.orders.get(String(params.id))
+    if (!order) return fail('NOT_FOUND', undefined, 'Không tìm thấy đơn', 404)
+    if (order.status === 'awaiting_payment') {
+      releaseReservations(order.id)
+      order.status = 'cancelled'
+    } else if (order.status !== 'cancelled') {
+      return fail('CONFLICT', { status: order.status }, 'Chỉ huỷ được đơn đang chờ thanh toán')
+    }
+    return ok(order)
+  }),
+]
+
+// Lỗi nghiệp vụ được ghi nhớ theo Idempotency-Key như response thành công, nên dựng body tại đây.
+function error(code: ErrorCode, status: number, details?: unknown, message?: string): Outcome {
+  return { status, body: { ok: false, error: { code, message: message ?? messageFor(code), details } } }
+}
+
+function createOrder(draft: OrderDraft, deviceId: string): Outcome {
+  const existing = db.orders.get(draft.id)
+  if (existing) return { status: 200, body: { ok: true, data: resultOf(existing, []) } }
+
+  const offline = Boolean(draft.offlineCreatedAt)
+  if (!draft.lines?.length) return error('VALIDATION_ERROR', 422, { field: 'lines' }, 'Giỏ hàng trống')
+
+  // Giá do "server" quyết định; client chỉ gửi giá để so lệch.
+  const lines: OrderLine[] = []
+  const priceChanges: { sku: string; price: number }[] = []
+  for (const l of draft.lines) {
+    const product = db.productsBySku.get(l.sku)
+    if (!product) return error('VALIDATION_ERROR', 422, { sku: l.sku }, `Không có mã ${l.sku}`)
+    const unitPrice = product.price + (isActive('price_changed') ? PRICE_BUMP_FOR_SCENARIO : 0)
+    if (unitPrice !== l.clientUnitPrice) priceChanges.push({ sku: l.sku, price: unitPrice })
+    const amount = cartSubtotal([{ unitPrice, qty: l.unitQty, manualDiscount: l.manualDiscount }])
+    lines.push({ ...l, name: product.name, unitPrice, amount })
+  }
+  const total = lines.reduce((sum, l) => sum + l.amount, 0)
+
+  // Đơn offline: khách đã trả tiền và cầm hàng, nên luôn nhận và gắn cờ (docs 06 §3, Q19).
+  const promoMismatch = priceChanges.length > 0 || total !== draft.clientTotal
+  if (promoMismatch && !offline) return error('PRICE_CHANGED', 409, priceChanges)
+  if (total < MIN_TOTAL && !offline) return error('BELOW_MIN_TOTAL', 422, { minTotal: MIN_TOTAL })
+
+  const qtyBySku = new Map<string, number>()
+  for (const l of lines) qtyBySku.set(l.sku, (qtyBySku.get(l.sku) ?? 0) + l.unitQty)
+  const shortages = [...qtyBySku]
+    .map(([sku, qty]) => ({ sku, qty, available: isActive('out_of_stock') ? 0 : availableQty(sku) }))
+    .filter((s) => s.qty > s.available)
+  if (shortages.length && !offline) {
+    return error('OUT_OF_STOCK', 409, shortages.map(({ sku, available }) => ({ sku, available })))
+  }
+
+  const p = draft.payment
+  let payment: Order['payment'] = p
+  if (p.mode === 'cash') {
+    if (p.cashGiven < total) return error('CASH_INSUFFICIENT', 422, { total, cashGiven: p.cashGiven })
+    payment = { ...p, change: p.cashGiven - total }
+  } else if (p.mode === 'split') {
+    return error('VALIDATION_ERROR', 422, { mode: 'split' }, 'Fake chưa hỗ trợ chia tiền')
+  }
+
+  const [code, nextReservedCodes] = takeSaleCode(deviceId, draft.reservedCode)
+  const order: Order = {
+    id: draft.id,
+    code,
+    status: p.mode === 'qr' ? 'awaiting_payment' : 'completed',
+    businessDate: draft.businessDate,
+    createdAt: new Date().toISOString(),
+    lines,
+    total,
+    payment,
+    flags: { oversold: shortages.length > 0, promoMismatch },
+    mirror: { status: 'pending' },
+  }
+
+  // Bên giữ tồn trừ tồn (D11). Đơn QR chỉ giữ chỗ, hết 5 phút chưa trả thì nhả.
+  if (order.status === 'awaiting_payment') {
+    const timer = setTimeout(() => {
+      releaseReservations(order.id)
+      if (order.status === 'awaiting_payment') order.status = 'cancelled'
+    }, QR_TTL_MS)
+    for (const [sku, qty] of qtyBySku) db.reservations.push({ orderId: order.id, sku, qty, timer })
+  } else {
+    for (const [sku, qty] of qtyBySku) db.stock.set(sku, (db.stock.get(sku) ?? 0) - qty)
+  }
+
+  db.orders.set(order.id, order)
+  return { status: 201, body: { ok: true, data: resultOf(order, nextReservedCodes) } }
+}
+
+function resultOf(order: Order, nextReservedCodes: string[]): CreateOrderResult {
+  return { order, nextReservedCodes, einvoiceReview: { required: false, lines: [], warnings: [] } }
+}

@@ -1,0 +1,182 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { CORE_VERSION, uuidv7 } from '@tgs/pos-core'
+import { db, resetDb } from '@/mocks/db'
+import { server } from '@/mocks/node'
+import { setLatency, setScenarios } from '@/mocks/scenarios'
+import { exchangeTicket } from './auth'
+import { ApiError, api } from './client'
+import { submitOrder } from './orders'
+import { useSession } from './session'
+import type { Bootstrap, OrderDraft, Product, StockLevel } from './types'
+
+// Kiểm hợp đồng tạo đơn trên fake API (docs 04 §5, 06 §3, 11 phần idempotency).
+
+const NO_WAIT = [0, 0, 0]
+let boot: Bootstrap
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterAll(() => server.close())
+beforeEach(async () => {
+  resetDb()
+  setScenarios([])
+  setLatency(0)
+  await exchangeTicket('test-ticket')
+  boot = await api.get<Bootstrap>('/pos/bootstrap')
+})
+afterEach(() => server.resetHandlers())
+
+function productWithStock(min: number): Product {
+  const p = db.products.find((x) => !x.isGift && (db.stock.get(x.sku) ?? 0) >= min)
+  if (!p) throw new Error('fixture thiếu sản phẩm đủ tồn')
+  return p
+}
+
+function draftFor(p: Product, qty: number, over: Partial<OrderDraft> = {}): OrderDraft {
+  const total = p.price * qty
+  return {
+    id: uuidv7(),
+    reservedCode: boot.reservedCodes.sale[0],
+    businessDate: '2026-10-28',
+    shiftId: boot.openShift!.id,
+    exportReasonCode: 'XBA',
+    customer: { retail: true },
+    lines: [{ lineId: uuidv7(), productId: p.id, sku: p.sku, unitName: p.unitName, unitQty: qty, clientUnitPrice: p.price }],
+    promotionSelections: [],
+    payment: { mode: 'cash', cashGiven: total + 500 },
+    clientTotal: total,
+    coreVersion: CORE_VERSION,
+    promotionsVersion: boot.promotionsVersion,
+    ...over,
+  }
+}
+
+async function stockOf(sku: string) {
+  const [level] = await api.get<StockLevel[]>('/pos/stock', { skus: sku })
+  return level!
+}
+
+async function codeOf(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise
+    return 'OK'
+  } catch (err) {
+    return err instanceof ApiError ? err.code : String(err)
+  }
+}
+
+describe('bootstrap', () => {
+  it('cấp dải số phiếu và báo core_version', () => {
+    expect(boot.coreVersion).toBe(CORE_VERSION)
+    expect(boot.reservedCodes.sale).toHaveLength(20)
+    expect(boot.reservedCodes.sale[0]).toMatch(/^\d{2}001BT\d{5}$/)
+  })
+})
+
+describe('POST /pos/orders', () => {
+  it('tạo đơn tiền mặt: dùng số đã giữ, trừ tồn, tính tiền thối', async () => {
+    const p = productWithStock(5)
+    const before = (await stockOf(p.sku)).available
+    const res = await submitOrder(draftFor(p, 2), uuidv7())
+    expect(res.order.code).toBe(boot.reservedCodes.sale[0])
+    expect(res.order.payment.change).toBe(500)
+    expect(res.nextReservedCodes).toHaveLength(1)
+    expect((await stockOf(p.sku)).available).toBe(before - 2)
+  })
+
+  it('cùng key, cùng nội dung → replay, không trừ tồn hai lần', async () => {
+    const p = productWithStock(5)
+    const draft = draftFor(p, 1)
+    const key = uuidv7()
+    const first = await submitOrder(draft, key)
+    const after = (await stockOf(p.sku)).available
+    const again = await submitOrder(draft, key)
+    expect(again.replayed).toBe(true)
+    expect(again.order.code).toBe(first.order.code)
+    expect((await stockOf(p.sku)).available).toBe(after)
+  })
+
+  it('cùng key, khác nội dung → IDEMPOTENCY_MISMATCH', async () => {
+    const p = productWithStock(5)
+    const key = uuidv7()
+    await submitOrder(draftFor(p, 1), key)
+    expect(await codeOf(submitOrder(draftFor(p, 2), key))).toBe('IDEMPOTENCY_MISMATCH')
+  })
+
+  it('trùng id đơn với key mới → trả đơn đã có', async () => {
+    const p = productWithStock(5)
+    const draft = draftFor(p, 1)
+    const first = await submitOrder(draft, uuidv7())
+    const after = (await stockOf(p.sku)).available
+    const second = await submitOrder(draft, uuidv7())
+    expect(second.order.id).toBe(first.order.id)
+    expect((await stockOf(p.sku)).available).toBe(after)
+  })
+
+  it('thiếu tồn → OUT_OF_STOCK kèm số còn', async () => {
+    const p = productWithStock(1)
+    const available = (await stockOf(p.sku)).available
+    const err = await submitOrder(draftFor(p, available + 1), uuidv7()).catch((e: ApiError) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect((err as ApiError).code).toBe('OUT_OF_STOCK')
+    expect((err as ApiError).details).toEqual([{ sku: p.sku, available }])
+  })
+
+  it('giá client lệch server → PRICE_CHANGED', async () => {
+    const p = productWithStock(1)
+    const draft = draftFor(p, 1)
+    draft.lines[0]!.clientUnitPrice = p.price - 1
+    expect(await codeOf(submitOrder(draft, uuidv7()))).toBe('PRICE_CHANGED')
+  })
+
+  it('khách đưa thiếu tiền → CASH_INSUFFICIENT', async () => {
+    const p = productWithStock(1)
+    expect(await codeOf(submitOrder(draftFor(p, 1, { payment: { mode: 'cash', cashGiven: 0 } }), uuidv7()))).toBe(
+      'CASH_INSUFFICIENT',
+    )
+  })
+
+  it('mất response lần đầu → tự gửi lại cùng key, nhận bản replay', async () => {
+    setScenarios(['lost_response'])
+    const p = productWithStock(5)
+    const res = await submitOrder(draftFor(p, 1), uuidv7(), { retryDelaysMs: NO_WAIT })
+    expect(res.attempts).toBe(2)
+    expect(res.replayed).toBe(true)
+    expect(db.orders.size).toBe(1)
+  })
+
+  it('IN_PROGRESS → chờ rồi gửi lại đúng request', async () => {
+    setScenarios(['in_progress'])
+    const p = productWithStock(5)
+    const res = await submitOrder(draftFor(p, 1), uuidv7(), { retryDelaysMs: NO_WAIT })
+    expect(res.attempts).toBe(2)
+    expect(res.order.status).toBe('completed')
+  })
+
+  it('đơn offline thiếu tồn vẫn được nhận, gắn cờ oversold', async () => {
+    const p = productWithStock(1)
+    const available = (await stockOf(p.sku)).available
+    const draft = draftFor(p, available + 3, { offlineCreatedAt: new Date().toISOString() })
+    const res = await submitOrder(draft, uuidv7())
+    expect(res.order.flags.oversold).toBe(true)
+    expect((await stockOf(p.sku)).available).toBe(-3)
+  })
+
+  it('đơn QR giữ tồn khi chờ trả tiền, huỷ thì nhả', async () => {
+    const p = productWithStock(5)
+    const before = (await stockOf(p.sku)).available
+    const res = await submitOrder(draftFor(p, 2, { payment: { mode: 'qr' } }), uuidv7())
+    expect(res.order.status).toBe('awaiting_payment')
+    expect(await stockOf(p.sku)).toMatchObject({ available: before - 2, held: 2 })
+    await api.post(`/pos/orders/${res.order.id}/cancel`, {}, { idempotencyKey: uuidv7() })
+    expect(await stockOf(p.sku)).toMatchObject({ available: before, held: 0 })
+  })
+})
+
+describe('phiên', () => {
+  it('access token hết hạn → tự refresh rồi gọi lại', async () => {
+    const old = useSession.getState().accessToken!
+    db.tokens.get(old)!.expiresAt = 0
+    await expect(api.get<Bootstrap>('/pos/bootstrap')).resolves.toBeTruthy()
+    expect(useSession.getState().accessToken).not.toBe(old)
+  })
+})

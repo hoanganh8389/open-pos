@@ -1,0 +1,83 @@
+// Kho dữ liệu của fake API, giữ trong bộ nhớ. Tạo đơn xong thì tồn, danh sách đơn
+// đều thấy thay đổi. Tải lại trang là về dữ liệu ban đầu (chưa lưu IndexedDB, docs 13 §1).
+import type { Order, Product } from '@/api/types'
+import productsFixture from './fixtures/products.json'
+import stockFixture from './fixtures/stock.json'
+
+export const BRANCH = { code: 'shop1', name: 'Shop 1 (dữ liệu giả)', no: '001' }
+export const FAKE_USER = { id: 'u-fake-1', name: 'Thu ngân (giả)', roles: ['cashier'] }
+export const MIN_TOTAL = 1000
+export const QR_TTL_MS = 5 * 60 * 1000
+
+type IdempotencyRecord =
+  | { hash: string; state: 'processing' }
+  | { hash: string; state: 'done'; status: number; body: unknown }
+
+type Reservation = { orderId: string; sku: string; qty: number; timer?: ReturnType<typeof setTimeout> }
+
+function createDb() {
+  const products = productsFixture as Product[]
+  return {
+    products,
+    productsBySku: new Map(products.map((p) => [p.sku, p])),
+    stock: new Map(Object.entries(stockFixture as Record<string, number>)),
+    reservations: [] as Reservation[],
+    orders: new Map<string, Order>(),
+    idempotency: new Map<string, IdempotencyRecord>(),
+    /** Khoá đã trả IN_PROGRESS một lần (kịch bản in_progress). */
+    inProgressSeen: new Set<string>(),
+    /** Khoá đã bị "mất response" một lần (kịch bản lost_response). */
+    lostResponseSeen: new Set<string>(),
+    tokens: new Map<string, { userId: string; expiresAt: number }>(),
+    refreshTokens: new Set<string>(),
+    nextSaleNo: 10000,
+    /** Số đã cấp cho từng máy, chưa dùng. */
+    issuedCodes: new Map<string, Set<string>>(),
+  }
+}
+
+export let db = createDb()
+
+export function resetDb(): void {
+  for (const r of db.reservations) clearTimeout(r.timer)
+  db = createDb()
+}
+
+export function heldQty(sku: string): number {
+  return db.reservations.filter((r) => r.sku === sku).reduce((sum, r) => sum + r.qty, 0)
+}
+
+export function availableQty(sku: string): number {
+  return (db.stock.get(sku) ?? 0) - heldQty(sku)
+}
+
+export function releaseReservations(orderId: string): void {
+  db.reservations = db.reservations.filter((r) => {
+    if (r.orderId !== orderId) return true
+    clearTimeout(r.timer)
+    return false
+  })
+}
+
+/** Định dạng `26001BT10000`: năm 2 số + số chi nhánh + BT + số thứ tự (docs 13 §2). */
+function nextSaleCode(): string {
+  const yy = String(new Date().getFullYear()).slice(-2)
+  return `${yy}${BRANCH.no}BT${db.nextSaleNo++}`
+}
+
+/** Cấp trước một dải số cho máy (docs 05 §5). */
+export function issueSaleCodes(deviceId: string, count: number): string[] {
+  const codes = Array.from({ length: count }, nextSaleCode)
+  const set = db.issuedCodes.get(deviceId) ?? new Set<string>()
+  codes.forEach((c) => set.add(c))
+  db.issuedCodes.set(deviceId, set)
+  return codes
+}
+
+/** Dùng số máy đã giữ nếu hợp lệ, không thì cấp số mới. Trả về [mã đơn, số bù cho máy]. */
+export function takeSaleCode(deviceId: string, reserved?: string): [string, string[]] {
+  if (reserved && db.issuedCodes.get(deviceId)?.delete(reserved)) {
+    return [reserved, issueSaleCodes(deviceId, 1)]
+  }
+  return [nextSaleCode(), []]
+}
