@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { CORE_VERSION, uuidv7 } from '@tgs/pos-core'
+import { CORE_VERSION, cartTotals, uuidv7 } from '@tgs/pos-core'
 import { db, resetDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
@@ -26,13 +26,13 @@ beforeEach(async () => {
 afterEach(() => server.resetHandlers())
 
 function productWithStock(min: number): Product {
-  const p = db.products.find((x) => !x.isGift && (db.stock.get(x.sku) ?? 0) >= min)
-  if (!p) throw new Error('fixture thiếu sản phẩm đủ tồn')
+  const p = db.products.find((x) => !x.isGift && x.taxRate !== null && (db.stock.get(x.sku) ?? 0) >= min)
+  if (!p) throw new Error('fixture thiếu sản phẩm phù hợp')
   return p
 }
 
 function draftFor(p: Product, qty: number, over: Partial<OrderDraft> = {}): OrderDraft {
-  const total = p.price * qty
+  const { total } = cartTotals([{ sku: p.sku, unitPrice: p.price, qty, taxRate: p.taxRate }])
   return {
     id: uuidv7(),
     reservedCode: boot.reservedCodes.sale[0],
@@ -126,6 +126,23 @@ describe('POST /pos/orders', () => {
     const draft = draftFor(p, 1)
     draft.lines[0]!.clientUnitPrice = p.price - 1
     expect(await codeOf(submitOrder(draft, uuidv7()))).toBe('PRICE_CHANGED')
+  })
+
+  it('tổng đơn gồm thuế theo thuế suất của kế toán', async () => {
+    const p = productWithStock(2)
+    const res = await submitOrder(draftFor(p, 2), uuidv7())
+    expect(res.order.subtotal).toBe(p.price * 2)
+    expect(res.order.taxTotal).toBe(Math.round((p.price * 2 * p.taxRate!) / 100))
+    expect(res.order.total).toBe(res.order.subtotal + res.order.taxTotal)
+  })
+
+  it('mặt hàng chưa khai thuế → TAX_NOT_DECLARED', async () => {
+    // Fixture thật: mã có giá đều đã khai thuế (32 mã chưa khai đều là quà 0đ), nên tự gỡ thuế một mã.
+    const p = productWithStock(1)
+    p.taxRate = null
+    const err = await submitOrder(draftFor(p, 1), uuidv7()).catch((e: ApiError) => e)
+    expect((err as ApiError).code).toBe('TAX_NOT_DECLARED')
+    expect((err as ApiError).details).toEqual([{ sku: p.sku }])
   })
 
   it('khách đưa thiếu tiền → CASH_INSUFFICIENT', async () => {

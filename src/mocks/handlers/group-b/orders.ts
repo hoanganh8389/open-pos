@@ -1,5 +1,5 @@
 import { HttpResponse, http } from 'msw'
-import { cartSubtotal, requestHash, type ErrorCode } from '@tgs/pos-core'
+import { lineAmounts, requestHash, type ErrorCode } from '@tgs/pos-core'
 import type { CreateOrderResult, Order, OrderDraft, OrderLine } from '@/api/types'
 import { messageFor } from '@/core/messages/vi'
 import { MIN_TOTAL, QR_TTL_MS, availableQty, db, releaseReservations, takeSaleCode } from '../../db'
@@ -85,18 +85,25 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
   const offline = Boolean(draft.offlineCreatedAt)
   if (!draft.lines?.length) return error('VALIDATION_ERROR', 422, { field: 'lines' }, 'Giỏ hàng trống')
 
-  // Giá do "server" quyết định; client chỉ gửi giá để so lệch.
+  // Giá và thuế do "server" quyết định; client chỉ gửi giá để so lệch.
   const lines: OrderLine[] = []
   const priceChanges: { sku: string; price: number }[] = []
+  const untaxed: string[] = []
   for (const l of draft.lines) {
     const product = db.productsBySku.get(l.sku)
     if (!product) return error('VALIDATION_ERROR', 422, { sku: l.sku }, `Không có mã ${l.sku}`)
+    if (product.taxRate === null) untaxed.push(l.sku)
     const unitPrice = product.price + (isActive('price_changed') ? PRICE_BUMP_FOR_SCENARIO : 0)
     if (unitPrice !== l.clientUnitPrice) priceChanges.push({ sku: l.sku, price: unitPrice })
-    const amount = cartSubtotal([{ unitPrice, qty: l.unitQty, manualDiscount: l.manualDiscount }])
-    lines.push({ ...l, name: product.name, unitPrice, amount })
+    const taxRate = product.taxRate ?? 0
+    const a = lineAmounts({ unitPrice, qty: l.unitQty, manualDiscount: l.manualDiscount, taxRate })
+    lines.push({ ...l, name: product.name, unitPrice, taxRate, amount: a.net, taxAmount: a.tax })
   }
-  const total = lines.reduce((sum, l) => sum + l.amount, 0)
+  // Đơn offline vẫn nhận mã chưa khai thuế (tính 0%) để không mất đơn; kế toán xử lý sau.
+  if (untaxed.length && !offline) return error('TAX_NOT_DECLARED', 422, untaxed.map((sku) => ({ sku })))
+  const subtotal = lines.reduce((sum, l) => sum + l.amount, 0)
+  const taxTotal = lines.reduce((sum, l) => sum + l.taxAmount, 0)
+  const total = subtotal + taxTotal
 
   // Đơn offline: khách đã trả tiền và cầm hàng, nên luôn nhận và gắn cờ (docs 06 §3, Q19).
   const promoMismatch = priceChanges.length > 0 || total !== draft.clientTotal
@@ -129,6 +136,8 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     businessDate: draft.businessDate,
     createdAt: new Date().toISOString(),
     lines,
+    subtotal,
+    taxTotal,
     total,
     payment,
     flags: { oversold: shortages.length > 0, promoMismatch },

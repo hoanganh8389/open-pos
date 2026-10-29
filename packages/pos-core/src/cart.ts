@@ -1,7 +1,6 @@
 import { toVnd, type Vnd } from './money'
 
-// Tổng giỏ trước thuế và khuyến mãi. Thuế và KM tính ở module riêng khi port xong
-// (spike 1 và 3 ở docs 09 GĐ0): phải khớp từng đồng với PHP nên chưa viết ở đây.
+// Tiền hàng trước thuế và khuyến mãi. Thuế ở tax.ts (tạm tính); khuyến mãi port sau (spike 3, docs 09 GĐ0).
 
 export type CartLineAmountInput = {
   unitPrice: Vnd

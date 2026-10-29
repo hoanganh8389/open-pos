@@ -16,7 +16,8 @@ type IdempotencyRecord =
 type Reservation = { orderId: string; sku: string; qty: number; timer?: ReturnType<typeof setTimeout> }
 
 function createDb() {
-  const products = productsFixture as Product[]
+  // Bản sao: test / kịch bản sửa sản phẩm không làm bẩn fixture cho lần reset sau.
+  const products = structuredClone(productsFixture) as Product[]
   return {
     products,
     productsBySku: new Map(products.map((p) => [p.sku, p])),

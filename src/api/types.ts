@@ -44,7 +44,11 @@ export type Product = {
   sku: string
   name: string
   unitName: string
+  /** Giá bán chưa thuế. */
   price: Vnd
+  /** Thuế suất GTGT %, 0 = KCT / 0%, null = chưa khai thuế (không bán được: TAX_NOT_DECLARED). */
+  taxRate: number | null
+  groupCode: string
   barcode: string
   isGift: boolean
 }
@@ -86,6 +90,7 @@ export type OrderDraft = {
   promotionSelections: unknown[]
   payment: PaymentDraft
   note?: string
+  /** Tổng khách phải trả (gồm thuế) client đã tính; server so lệch → PRICE_CHANGED. */
   clientTotal: Vnd
   coreVersion: string
   promotionsVersion: string
@@ -94,7 +99,8 @@ export type OrderDraft = {
 
 export type OrderStatus = 'completed' | 'awaiting_payment' | 'cancelled'
 
-export type OrderLine = OrderLineDraft & { name: string; unitPrice: Vnd; amount: Vnd }
+/** amount: tiền hàng chưa thuế sau giảm giá; taxAmount: tiền thuế của dòng. */
+export type OrderLine = OrderLineDraft & { name: string; unitPrice: Vnd; taxRate: number; amount: Vnd; taxAmount: Vnd }
 
 export type Order = {
   id: string
@@ -103,6 +109,9 @@ export type Order = {
   businessDate: string
   createdAt: string
   lines: OrderLine[]
+  subtotal: Vnd
+  taxTotal: Vnd
+  /** Khách phải trả, đã gồm thuế. */
   total: Vnd
   payment: PaymentDraft & { change?: Vnd }
   flags: { oversold: boolean; promoMismatch: boolean }

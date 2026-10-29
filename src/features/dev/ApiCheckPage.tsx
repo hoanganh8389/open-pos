@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { CORE_VERSION, cartSubtotal, formatVnd, parseVnd, uuidv7 } from '@tgs/pos-core'
+import { CORE_VERSION, cartTotals, formatVnd, parseVnd, unitPriceWithTax, uuidv7 } from '@tgs/pos-core'
 import { ApiError } from '@/api/client'
 import { useBootstrap, useCatalogSearch, useStock, useSubmitOrder } from '@/api/hooks'
 import type { OrderDraft, Product } from '@/api/types'
@@ -35,7 +35,9 @@ export default function ApiCheckPage() {
   const [result, setResult] = useState<SubmitOrderResult | null>(null)
   const submit = useSubmitOrder()
 
-  const total = cartSubtotal(lines.map((l) => ({ unitPrice: l.product.price, qty: l.qty })))
+  const { total } = cartTotals(
+    lines.map((l) => ({ sku: l.product.sku, unitPrice: l.product.price, qty: l.qty, taxRate: l.product.taxRate })),
+  )
   const reservedCode = boot.data?.reservedCodes.sale.find((c) => !usedCodes.includes(c))
 
   function add(product: Product) {
@@ -135,7 +137,7 @@ export default function ApiCheckPage() {
                 <TableRow key={p.sku}>
                   <TableCell className="font-mono">{p.sku}</TableCell>
                   <TableCell className="whitespace-normal">{p.name}</TableCell>
-                  <TableCell className="text-right">{formatVnd(p.price)}</TableCell>
+                  <TableCell className="text-right">{formatVnd(unitPriceWithTax(p.price, p.taxRate))}</TableCell>
                   <TableCell className="text-right">{availableOf(p.sku) ?? '…'}</TableCell>
                   <TableCell>
                     <Button size="sm" variant="outline" onClick={() => add(p)}>
@@ -162,7 +164,7 @@ export default function ApiCheckPage() {
               <span>
                 {l.qty} × {l.product.name}
               </span>
-              <span className="shrink-0">{formatVnd(l.product.price * l.qty)}</span>
+              <span className="shrink-0">{formatVnd(unitPriceWithTax(l.product.price, l.product.taxRate) * l.qty)}</span>
             </div>
           ))}
           <div className="flex justify-between border-t pt-2 font-semibold">
