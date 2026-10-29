@@ -1,8 +1,8 @@
 import { create } from 'zustand'
-import type { ManualDiscount } from '@/api/types'
+import type { ManualDiscount, OrderDraft } from '@/api/types'
 import { posDb } from '@/core/db'
 import * as cart from './cartLogic'
-import { autoSave, loadCart } from './cartPersistence'
+import { autoSave, loadCart, type AutoSave } from './cartPersistence'
 
 // Store giỏ hàng: bọc các hàm thuần trong cartLogic, thời gian lấy lúc gọi.
 // Chưa nạp xong từ IndexedDB thì `ready = false`; màn bán hàng chờ cờ này rồi mới cho thao tác.
@@ -17,7 +17,7 @@ type CartStore = cart.CartState & {
   switchTab: (tabId: string) => void
   closeTab: (tabId: string) => void
   resetTab: (tabId: string) => void
-  startCheckout: (tabId: string, idempotencyKey: string) => void
+  startCheckout: (tabId: string, idempotencyKey: string, draft: OrderDraft) => void
   endCheckoutAttempt: (tabId: string) => void
 }
 
@@ -35,7 +35,7 @@ export const useCart = create<CartStore>((set) => {
     switchTab: (id) => apply((s) => cart.switchTab(s, id)),
     closeTab: (id) => apply((s, now) => cart.closeTab(s, id, now)),
     resetTab: (id) => apply((s, now) => cart.resetTab(s, id, now)),
-    startCheckout: (id, key) => apply((s, now) => cart.startCheckout(s, id, key, now)),
+    startCheckout: (id, key, draft) => apply((s, now) => cart.startCheckout(s, id, key, draft, now)),
     endCheckoutAttempt: (id) => apply((s, now) => cart.endCheckoutAttempt(s, id, now)),
   }
 })
@@ -43,6 +43,7 @@ export const useCart = create<CartStore>((set) => {
 export const useActiveTab = () => useCart((s) => cart.activeTab(s))
 
 let hydrating: Promise<void> | null = null
+let saver: AutoSave | null = null
 
 /** Nạp giỏ từ IndexedDB một lần rồi bật tự lưu. Lỗi IndexedDB (trình duyệt chặn…) thì vẫn bán được, chỉ không lưu. */
 export function hydrateCart(onError: (err: unknown) => void = console.error): Promise<void> {
@@ -54,7 +55,7 @@ export function hydrateCart(onError: (err: unknown) => void = console.error): Pr
       onError(err)
     }
     useCart.setState({ ...state, ready: true })
-    autoSave(
+    saver = autoSave(
       posDb,
       state,
       (listener) =>
@@ -63,6 +64,17 @@ export function hydrateCart(onError: (err: unknown) => void = console.error): Pr
         }),
       onError,
     )
+    // Ẩn tab / đóng trang: ghi nốt phần đang gom (cố gắng hết sức, trình duyệt có thể cắt ngang khi đóng hẳn).
+    window.addEventListener('pagehide', () => void saver?.flush())
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void saver?.flush())
   })()
   return hydrating
+}
+
+/**
+ * Ghi giỏ xuống IndexedDB ngay. Thanh toán gọi trước khi gửi đơn (key + đơn phải nằm trên máy trước khi request
+ * rời máy) và sau khi xong (tab đã làm trống), để tắt trình duyệt giữa chừng không bị lệch với server.
+ */
+export async function flushCart(): Promise<void> {
+  await saver?.flush()
 }

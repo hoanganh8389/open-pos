@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Loader2, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
 import { useBootstrap } from '@/api/hooks'
@@ -7,12 +8,16 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CartGrid } from '@/features/cart/CartGrid'
 import { InvoiceTabs } from '@/features/cart/InvoiceTabs'
-import { tabTotals, toCartProduct } from '@/features/cart/cartLogic'
+import { isLocked, tabTotals, toCartProduct } from '@/features/cart/cartLogic'
 import { hydrateCart, useActiveTab, useCart } from '@/features/cart/store'
 import { ProductSearch } from '@/features/catalog/ProductSearch'
+import { CashDialog } from '@/features/checkout/CashDialog'
+import { ResultDialog } from '@/features/checkout/ResultDialog'
+import { useCheckout } from '@/features/checkout/useCheckout'
 
 // Màn bán hàng mới (docs 07 §2 features/sale). Bố cục theo màn cũ để thu ngân quen tay:
 // trên = tìm hàng + thông tin phiếu; giữa = tab hoá đơn + giỏ; phải = khách, tổng tiền, thanh toán.
+// Phím: F2 về ô tìm hàng, F9 thanh toán tiền mặt.
 
 export default function SaleScreen() {
   const boot = useBootstrap()
@@ -21,17 +26,40 @@ export default function SaleScreen() {
   const addProduct = useCart((s) => s.addProduct)
   const tab = useActiveTab()
   const totals = tabTotals(tab)
+  const locked = isLocked(tab)
+  const nameOf = (sku: string) => tab.lines.find((l) => l.product.sku === sku)?.product.name ?? sku
+  const checkout = useCheckout(nameOf)
+  const [cashOpen, setCashOpen] = useState(false)
 
   useEffect(() => {
     void hydrateCart(() => toast.warning('Trình duyệt không cho lưu giỏ hàng: tải lại trang sẽ mất giỏ.'))
   }, [])
 
-  // F2: về ô tìm hàng từ bất kỳ đâu trên màn.
+  // Lỗi nghiệp vụ: báo một lần rồi thôi (giỏ đã mở khoá để sửa). Lỗi chưa rõ kết quả: hiện ở thanh "Gửi lại".
+  useEffect(() => {
+    if (checkout.failure?.kind === 'rejected') {
+      toast.error(checkout.failure.message, { description: checkout.failure.code })
+      checkout.clearFailure()
+    }
+  }, [checkout])
+
+  function openPayment() {
+    if (locked || checkout.sending) return
+    const reason = checkout.check(tab)
+    if (reason) toast.error(reason)
+    else setCashOpen(true)
+  }
+
+  // Phím tắt luôn dùng bản mới nhất của openPayment (tab, trạng thái gửi đổi liên tục) mà không phải gắn lại listener.
+  const onPayKey = useEffectEvent(openPayment)
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'F2') {
         e.preventDefault()
         searchRef.current?.focus()
+      } else if (e.key === 'F9') {
+        e.preventDefault()
+        onPayKey()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -46,7 +74,10 @@ export default function SaleScreen() {
         <div className="min-w-80 flex-1">
           <ProductSearch
             ref={searchRef}
-            onSelect={(p) => addProduct(toCartProduct(p))}
+            onSelect={(p) => {
+              if (locked) toast.warning('Hoá đơn đang chờ máy chủ xác nhận, chưa thêm hàng được. Mở hoá đơn khác (+).')
+              else addProduct(toCartProduct(p))
+            }}
             onNotFound={(code) => toast.error(`Không tìm thấy mã ${code}`)}
           />
         </div>
@@ -75,6 +106,26 @@ export default function SaleScreen() {
           {ready ? (
             <>
               <InvoiceTabs />
+              {locked && (
+                <div role="alert" className="flex items-center gap-3 border-b bg-warning/20 px-3 py-2 text-sm">
+                  {checkout.sending ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" /> Đang gửi đơn…
+                    </>
+                  ) : (
+                    <>
+                      <span className="flex-1">
+                        <strong>Chưa rõ đơn đã tạo hay chưa</strong>
+                        {checkout.failure ? ` (${checkout.failure.message})` : ''}. Bấm Gửi lại: nếu đã tạo, máy chủ trả
+                        lại đúng đơn đó, không tạo trùng.
+                      </span>
+                      <Button size="sm" onClick={() => checkout.resend(tab)}>
+                        <RefreshCw /> Gửi lại
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
               <CartGrid />
             </>
           ) : (
@@ -104,11 +155,28 @@ export default function SaleScreen() {
               <p className="text-destructive">Có {totals.untaxedSkus.length} mã chưa khai thuế, chưa bán được.</p>
             )}
           </section>
-          <Button size="lg" disabled title="Làm ngày 31/10">
-            Thanh toán (F9)
+          <Button size="lg" disabled={!ready || locked || tab.lines.length === 0} onClick={openPayment}>
+            Thanh toán tiền mặt (F9)
           </Button>
         </aside>
       </div>
+
+      <CashDialog
+        open={cashOpen}
+        onOpenChange={setCashOpen}
+        total={totals.total}
+        onConfirm={(cashGiven) => {
+          setCashOpen(false)
+          checkout.pay(tab, { mode: 'cash', cashGiven })
+        }}
+      />
+      <ResultDialog
+        result={checkout.result}
+        onClose={() => {
+          checkout.clearResult()
+          searchRef.current?.focus()
+        }}
+      />
     </div>
   )
 }

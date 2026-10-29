@@ -18,7 +18,10 @@ async function start() {
     await startMockApi(REAL_GROUPS)
   }
   // TODO(GĐ1): lấy vé SSO từ vỏ trang WP (D3). Fake chấp nhận mọi vé.
-  if (API_MODE !== 'real' && !REAL_GROUPS.includes('auth')) await exchangeTicket('dev-ticket')
+  // Đăng nhập lỗi (mất mạng…) vẫn phải hiện ứng dụng: giỏ hàng đã lưu trên máy vẫn xem được, các màn tự báo lỗi API.
+  if (API_MODE !== 'real' && !REAL_GROUPS.includes('auth')) {
+    await exchangeTicket('dev-ticket').catch((err: unknown) => console.warn('Đăng nhập thất bại:', err))
+  }
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { NumberCell } from '@/shared/ui/NumberCell'
-import { heldQtyBySku } from './cartLogic'
+import { heldQtyBySku, isLocked } from './cartLogic'
 import { useActiveTab, useCart } from './store'
 
 // Bảng hàng của hoá đơn đang mở: sửa SL, giảm giá theo % hoặc theo tiền (một trong hai), xoá dòng.
@@ -19,6 +19,7 @@ export function CartGrid() {
   const held = useMemo(() => heldQtyBySku({ tabs, activeId: tab.id }, tab.id), [tabs, tab.id])
   const stock = useStock([...new Set(tab.lines.map((l) => l.product.sku))])
   const availableOf = (sku: string) => stock.data?.find((s) => s.sku === sku)?.available
+  const locked = isLocked(tab)
 
   if (tab.lines.length === 0) {
     return (
@@ -61,12 +62,13 @@ export function CartGrid() {
                 <TableCell className="font-mono">{l.product.sku}</TableCell>
                 <TableCell className="min-w-48 whitespace-normal">{l.product.name}</TableCell>
                 <TableCell>
-                  <NumberCell aria-label={`Số lượng ${l.product.sku}`} value={l.qty} onCommit={(v) => v !== undefined && setQty(l.lineId, v)} />
+                  <NumberCell disabled={locked} aria-label={`Số lượng ${l.product.sku}`} value={l.qty} onCommit={(v) => v !== undefined && setQty(l.lineId, v)} />
                 </TableCell>
                 <TableCell>{l.product.unitName}</TableCell>
                 <TableCell className="text-right">{formatVnd(l.product.price)}</TableCell>
                 <TableCell>
                   <NumberCell
+                    disabled={locked}
                     aria-label={`Chiết khấu % ${l.product.sku}`}
                     format="percent"
                     value={d?.kind === 'percent' ? d.value : undefined}
@@ -75,6 +77,7 @@ export function CartGrid() {
                 </TableCell>
                 <TableCell>
                   <NumberCell
+                    disabled={locked}
                     aria-label={`Chiết khấu tiền ${l.product.sku}`}
                     format="money"
                     value={d?.kind === 'amount' ? d.value : undefined}
@@ -97,7 +100,7 @@ export function CartGrid() {
                   )}
                 </TableCell>
                 <TableCell>
-                  <Button size="icon-xs" variant="ghost" aria-label={`Xoá dòng ${l.product.sku}`} onClick={() => removeLine(l.lineId)}>
+                  <Button size="icon-xs" variant="ghost" disabled={locked} aria-label={`Xoá dòng ${l.product.sku}`} onClick={() => removeLine(l.lineId)}>
                     <X />
                   </Button>
                 </TableCell>

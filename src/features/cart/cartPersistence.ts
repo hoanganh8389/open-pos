@@ -31,8 +31,15 @@ export async function saveCartDiff(db: PosDb, prev: CartState | null, next: Cart
   })
 }
 
+export type AutoSave = {
+  /** Ghi ngay phần đang chờ, không đợi khoảng gom. Dùng cho bước không được mất (thanh toán). */
+  flush: () => Promise<void>
+  /** Ngừng theo dõi và ghi nốt phần đang chờ. */
+  stop: () => Promise<void>
+}
+
 /**
- * Theo dõi state và ghi xuống DB sau mỗi khoảng lặng. Trả về hàm dừng (ghi nốt phần đang chờ).
+ * Theo dõi state và ghi xuống DB sau mỗi khoảng lặng.
  * `saved` là state đã nằm trong DB: lần đầu chính là state vừa nạp.
  */
 export function autoSave(
@@ -40,7 +47,7 @@ export function autoSave(
   initial: CartState,
   subscribe: (listener: (state: CartState) => void) => () => void,
   onError: (err: unknown) => void,
-): () => Promise<void> {
+): AutoSave {
   let saved: CartState | null = null
   let pending: CartState = initial
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -49,6 +56,7 @@ export function autoSave(
   }, onError)
 
   const flush = () => {
+    clearTimeout(timer)
     timer = undefined
     const next = pending
     chain = chain.then(() => saveCartDiff(db, saved, next)).then(() => {
@@ -63,11 +71,11 @@ export function autoSave(
     timer = setTimeout(flush, SAVE_DEBOUNCE_MS)
   })
 
-  return async () => {
-    unsubscribe()
-    if (timer !== undefined) {
-      clearTimeout(timer)
+  return {
+    flush,
+    stop: async () => {
+      unsubscribe()
       await flush()
-    } else await chain
+    },
   }
 }

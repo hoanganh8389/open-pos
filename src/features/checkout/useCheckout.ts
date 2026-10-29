@@ -1,0 +1,95 @@
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { uuidv7 } from '@tgs/pos-core'
+import { useBootstrap } from '@/api/hooks'
+import { submitOrder, type SubmitOrderResult } from '@/api/orders'
+import type { Bootstrap, OrderDraft, PaymentDraft } from '@/api/types'
+import type { InvoiceTab } from '@/features/cart/cartLogic'
+import { flushCart, useCart } from '@/features/cart/store'
+import { buildDraft, classifyFailure, localBusinessDate, precheck, type CheckoutFailure } from './checkout'
+
+// Điều phối chốt đơn trên màn bán hàng:
+//   pay()    : lần bấm mới → key mới, lưu key + đơn vào tab (khoá tab) rồi gửi.
+//   resend() : gửi lại ĐÚNG key + đơn đã lưu (sau lỗi chưa rõ kết quả, hoặc mở lại trình duyệt giữa chừng).
+// Thành công: làm trống tab (id đơn mới), trừ số phiếu đã dùng, bù số mới, tải lại tồn.
+
+export function useCheckout(nameOf: (sku: string) => string) {
+  const queryClient = useQueryClient()
+  const boot = useBootstrap()
+  const { startCheckout, endCheckoutAttempt, resetTab } = useCart()
+  const [sending, setSending] = useState(false)
+  const [failure, setFailure] = useState<CheckoutFailure | null>(null)
+  const [result, setResult] = useState<SubmitOrderResult | null>(null)
+
+  function check(tab: InvoiceTab): string | null {
+    if (!boot.data) return 'Chưa tải xong thông tin ca bán.'
+    if (!boot.data.openShift) return 'Chưa mở ca bán hàng.'
+    return precheck(tab, { minTotal: boot.data.minTotal })
+  }
+
+  async function send(tabId: string, key: string, draft: OrderDraft) {
+    setSending(true)
+    setFailure(null)
+    // Key + đơn phải nằm trong IndexedDB TRƯỚC khi request rời máy: tắt trình duyệt lúc đang gửi thì lần mở sau
+    // vẫn có đúng key để hỏi lại server, không sinh đơn thứ hai.
+    await flushCart()
+    try {
+      const res = await submitOrder(draft, key, {
+        onRetry: (attempt) => toast.message(`Mạng chập chờn, đang gửi lại lần ${attempt + 1}…`),
+      })
+      resetTab(tabId)
+      queryClient.setQueryData<Bootstrap>(['bootstrap'], (b) =>
+        b && { ...b, reservedCodes: { sale: [...b.reservedCodes.sale.filter((c) => c !== res.order.code), ...res.nextReservedCodes] } },
+      )
+      void queryClient.invalidateQueries({ queryKey: ['stock'] })
+      setResult(res)
+    } catch (err) {
+      const f = classifyFailure(err, nameOf)
+      if (f.kind === 'rejected') {
+        endCheckoutAttempt(tabId)
+        if (f.code === 'PRICE_CHANGED') void queryClient.invalidateQueries({ queryKey: ['catalog'] })
+      }
+      setFailure(f)
+    } finally {
+      // Ghi ngay kết quả (tab đã làm trống / đã mở khoá): tải lại trang ngay sau đó không thấy lại tab đang khoá.
+      await flushCart()
+      setSending(false)
+    }
+  }
+
+  function pay(tab: InvoiceTab, payment: PaymentDraft) {
+    const reason = check(tab)
+    if (reason || !boot.data?.openShift) return toast.error(reason)
+    const key = uuidv7()
+    const draft = buildDraft(
+      tab,
+      {
+        shiftId: boot.data.openShift.id,
+        reservedCode: boot.data.reservedCodes.sale[0],
+        promotionsVersion: boot.data.promotionsVersion,
+        minTotal: boot.data.minTotal,
+        businessDate: localBusinessDate(),
+      },
+      payment,
+    )
+    startCheckout(tab.id, key, draft)
+    void send(tab.id, key, draft)
+  }
+
+  function resend(tab: InvoiceTab) {
+    const attempt = tab.checkoutAttempt
+    if (attempt) void send(tab.id, attempt.idempotencyKey, attempt.draft)
+  }
+
+  return {
+    check,
+    pay,
+    resend,
+    sending,
+    failure,
+    clearFailure: () => setFailure(null),
+    result,
+    clearResult: () => setResult(null),
+  }
+}

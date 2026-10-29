@@ -1,0 +1,81 @@
+import { CORE_VERSION, formatVnd, type Vnd } from '@tgs/pos-core'
+import { ApiError } from '@/api/client'
+import type { OrderDraft, PaymentDraft } from '@/api/types'
+import { tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
+
+// Luồng chốt đơn (docs 07 §4), phần không dính giao diện:
+// kiểm trước khi gửi → dựng OrderDraft → gửi (src/api/orders.ts tự gửi lại cùng key) → phân loại kết quả.
+
+export type CheckoutContext = {
+  shiftId: string
+  reservedCode?: string
+  promotionsVersion: string
+  minTotal: Vnd
+  businessDate: string
+}
+
+/** Ngày bán theo giờ máy (yyyy-mm-dd), không theo UTC: bán 23h30 vẫn là ngày hôm đó. */
+export function localBusinessDate(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+/** Lý do chưa cho thanh toán (null = được). Server vẫn kiểm lại; đây chỉ để báo sớm, đỡ một vòng mạng. */
+export function precheck(tab: InvoiceTab, ctx: Pick<CheckoutContext, 'minTotal'>): string | null {
+  if (tab.lines.length === 0) return 'Giỏ hàng trống.'
+  const totals = tabTotals(tab)
+  if (totals.untaxedSkus.length > 0) return `Mã ${totals.untaxedSkus.join(', ')} chưa khai thuế, chưa bán được.`
+  if (totals.total < ctx.minTotal) return `Tổng đơn phải từ ${formatVnd(ctx.minTotal)}đ.`
+  return null
+}
+
+export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: PaymentDraft): OrderDraft {
+  return {
+    id: tab.id,
+    ...(ctx.reservedCode ? { reservedCode: ctx.reservedCode } : {}),
+    businessDate: ctx.businessDate,
+    shiftId: ctx.shiftId,
+    exportReasonCode: 'XBA',
+    customer: { retail: true },
+    lines: tab.lines.map((l) => ({
+      lineId: l.lineId,
+      productId: l.product.id,
+      sku: l.product.sku,
+      unitName: l.product.unitName,
+      unitQty: l.qty,
+      clientUnitPrice: l.product.price,
+      ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
+    })),
+    promotionSelections: [],
+    payment,
+    ...(tab.note ? { note: tab.note } : {}),
+    clientTotal: tabTotals(tab).total,
+    coreVersion: CORE_VERSION,
+    promotionsVersion: ctx.promotionsVersion,
+  }
+}
+
+/** Mệnh giá gợi ý cho ô "khách đưa": đúng số tiền rồi làm tròn lên các mốc tiền mặt hay gặp. */
+export function quickCashAmounts(total: Vnd): Vnd[] {
+  const steps = [10_000, 50_000, 100_000, 200_000, 500_000]
+  const amounts = [total, ...steps.map((s) => Math.ceil(total / s) * s)]
+  return [...new Set(amounts)].filter((v) => v >= total).slice(0, 5)
+}
+
+/**
+ * - rejected: server đã trả lời rõ là không nhận (hết tồn, sai giá…) → mở khoá giỏ để sửa, lần sau là key mới.
+ * - uncertain: hết số lần tự gửi lại mà vẫn lỗi mạng / server → KHÔNG biết đơn đã tạo chưa; giữ nguyên key và
+ *   đơn đã gửi, chỉ cho "Gửi lại" (server trả đơn cũ nếu đã tạo, không tạo trùng).
+ */
+export type CheckoutFailure = { kind: 'rejected' | 'uncertain'; code: string; message: string }
+
+export function classifyFailure(err: unknown, nameOf: (sku: string) => string = (s) => s): CheckoutFailure {
+  if (!(err instanceof ApiError)) return { kind: 'uncertain', code: 'UNKNOWN', message: 'Lỗi không xác định khi gửi đơn.' }
+  if (err.retryable) return { kind: 'uncertain', code: err.code, message: err.message }
+  let message = err.message
+  if (err.code === 'OUT_OF_STOCK' && Array.isArray(err.details)) {
+    const parts = (err.details as { sku: string; available: number }[]).map((d) => `${nameOf(d.sku)} còn ${Math.max(d.available, 0)}`)
+    message = `${err.message} ${parts.join('; ')}.`
+  }
+  return { kind: 'rejected', code: err.code, message }
+}

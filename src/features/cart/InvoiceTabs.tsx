@@ -3,7 +3,7 @@ import { Plus, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
-import { MAX_TABS, type InvoiceTab } from './cartLogic'
+import { isLocked, MAX_TABS, type InvoiceTab } from './cartLogic'
 import { useCart } from './store'
 
 // Thanh tab hoá đơn: chuyển tab, mở tab mới (tối đa 10), đóng tab, xoá giỏ của tab đang mở.
@@ -40,7 +40,7 @@ export function InvoiceTabs() {
             Hoá đơn {t.no}
             {t.lines.length > 0 && <span className="ml-1 opacity-80">({t.lines.length})</span>}
           </button>
-          {tabs.length > 1 && (
+          {tabs.length > 1 && !isLocked(t) && (
             <button
               aria-label={`Đóng hoá đơn ${t.no}`}
               className="py-1 pr-2 opacity-70 hover:opacity-100"
@@ -61,7 +61,7 @@ export function InvoiceTabs() {
       >
         <Plus />
       </Button>
-      {active && active.lines.length > 0 && (
+      {active && active.lines.length > 0 && !isLocked(active) && (
         <Button size="sm" variant="destructive" className="ml-auto" onClick={() => askOrRun('clear', active)}>
           <Trash2 /> Xoá giỏ
         </Button>

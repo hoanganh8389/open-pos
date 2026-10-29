@@ -12,6 +12,7 @@ type Props = {
   /** money: hiển thị có dấu chấm ngăn cách. */
   format?: 'qty' | 'money' | 'percent'
   placeholder?: string
+  disabled?: boolean
   className?: string
   'aria-label': string
 }
@@ -19,7 +20,7 @@ type Props = {
 const show = (v: number | undefined, format: Props['format']) =>
   v === undefined ? '' : format === 'money' ? formatVnd(v) : String(v)
 
-export function NumberCell({ value, onCommit, format = 'qty', placeholder, className, ...rest }: Props) {
+export function NumberCell({ value, onCommit, format = 'qty', placeholder, disabled, className, ...rest }: Props) {
   const [draft, setDraft] = useState<string | null>(null)
   const skipCommit = useRef(false)
   const text = draft ?? show(value, format)
@@ -52,6 +53,7 @@ export function NumberCell({ value, onCommit, format = 'qty', placeholder, class
       className={cn('h-8 text-right', className)}
       value={text}
       placeholder={placeholder}
+      disabled={disabled}
       onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}

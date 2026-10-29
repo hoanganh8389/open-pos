@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import type { OrderDraft } from '@/api/types'
 import {
   activeTab,
   addProduct,
   closeTab,
+  endCheckoutAttempt,
   dropExpired,
   heldQtyBySku,
   initialCart,
@@ -121,11 +123,35 @@ describe('tab hoá đơn', () => {
   })
 })
 
+describe('khoá tab đang dở thanh toán', () => {
+  it('không sửa được hàng, không đóng được; thanh toán xong (reset) thì mở khoá', () => {
+    let s = addProduct(initialCart(NOW), biomil, NOW)
+    const tabId = s.activeId
+    const lineId = activeTab(s).lines[0]!.lineId
+    s = startCheckout(s, tabId, 'key-1', {} as OrderDraft, NOW)
+    expect(addProduct(s, kun, NOW)).toBe(s)
+    expect(setQty(s, lineId, 9, NOW)).toBe(s)
+    expect(removeLine(s, lineId, NOW)).toBe(s)
+    expect(closeTab(newTab(s, NOW), tabId, NOW).tabs.some((t) => t.id === tabId)).toBe(true)
+    s = resetTab(s, tabId, NOW)
+    expect(activeTab(s).checkoutAttempt).toBeUndefined()
+    expect(addProduct(s, kun, NOW)).not.toBe(s)
+  })
+
+  it('lỗi nghiệp vụ (bỏ lần thanh toán) thì sửa giỏ được lại', () => {
+    let s = addProduct(initialCart(NOW), biomil, NOW)
+    s = startCheckout(s, s.activeId, 'key-1', {} as OrderDraft, NOW)
+    s = endCheckoutAttempt(s, s.activeId, NOW)
+    expect(activeTab(s).checkoutAttempt).toBeUndefined()
+    expect(addProduct(s, kun, NOW)).not.toBe(s)
+  })
+})
+
 describe('hết hạn', () => {
   it('bỏ tab quá 8 giờ, giữ tab đang dở thanh toán', () => {
     let s = addProduct(initialCart(NOW), biomil, NOW)
     s = newTab(s, NOW)
-    s = startCheckout(s, s.tabs[1]!.id, 'key-1', NOW)
+    s = startCheckout(s, s.tabs[1]!.id, 'key-1', {} as OrderDraft, NOW)
     const later = dropExpired(s, NOW + TAB_TTL_MS + 1)
     expect(later.tabs.map((t) => t.no)).toEqual([2])
     expect(later.activeId).toBe(later.tabs[0]!.id)

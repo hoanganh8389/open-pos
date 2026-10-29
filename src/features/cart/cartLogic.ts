@@ -1,5 +1,5 @@
 import { cartTotals, uuidv7, type CartTotals } from '@tgs/pos-core'
-import type { ManualDiscount, Product } from '@/api/types'
+import type { ManualDiscount, OrderDraft, Product } from '@/api/types'
 
 // Giỏ hàng nhiều tab hoá đơn (docs 07 §3). Toàn hàm thuần: nhận state, trả state mới — store và test dùng chung.
 // - Mỗi tab mang một id = id đơn (UUID v7) gửi lên server, cố định cho tới khi thanh toán xong hoặc xoá giỏ.
@@ -24,8 +24,11 @@ export type InvoiceTab = {
   no: number
   lines: CartLine[]
   note: string
-  /** Lần bấm thanh toán đang dở: key được giữ để mở lại trình duyệt vẫn gửi đúng key cũ. */
-  checkoutAttempt?: { idempotencyKey: string; startedAt: number }
+  /**
+   * Lần bấm thanh toán đang dở: giữ cả key và nguyên đơn đã gửi, để mở lại trình duyệt vẫn gửi lại
+   * ĐÚNG request cũ (khác một byte là server trả IDEMPOTENCY_MISMATCH).
+   */
+  checkoutAttempt?: { idempotencyKey: string; draft: OrderDraft; startedAt: number }
   updatedAt: number
 }
 
@@ -46,8 +49,15 @@ function updateTab(state: CartState, tabId: string, now: number, fn: (tab: Invoi
   return { ...state, tabs: state.tabs.map((t) => (t.id === tabId ? { ...fn(t), updatedAt: now } : t)) }
 }
 
+/** Tab đang dở thanh toán thì khoá: đơn có thể đã tạo trên server, sửa giỏ lúc này là lệch với đơn thật. */
+export function isLocked(tab: InvoiceTab): boolean {
+  return tab.checkoutAttempt !== undefined
+}
+
 function updateLines(state: CartState, now: number, fn: (lines: CartLine[]) => CartLine[]): CartState {
-  return updateTab(state, activeTab(state).id, now, (t) => ({ ...t, lines: fn(t.lines) }))
+  const tab = activeTab(state)
+  if (isLocked(tab)) return state
+  return updateTab(state, tab.id, now, (t) => ({ ...t, lines: fn(t.lines) }))
 }
 
 export function newTab(state: CartState, now: number): CartState {
@@ -66,7 +76,7 @@ export function switchTab(state: CartState, tabId: string): CartState {
 
 export function closeTab(state: CartState, tabId: string, now: number): CartState {
   const index = state.tabs.findIndex((t) => t.id === tabId)
-  if (index < 0) return state
+  if (index < 0 || isLocked(state.tabs[index]!)) return state
   const tabs = state.tabs.filter((t) => t.id !== tabId)
   if (tabs.length === 0) return initialCart(now)
   const activeId = state.activeId === tabId ? tabs[Math.min(index, tabs.length - 1)]!.id : state.activeId
@@ -114,8 +124,8 @@ export function resetTab(state: CartState, tabId: string, now: number): CartStat
   }
 }
 
-export function startCheckout(state: CartState, tabId: string, idempotencyKey: string, now: number): CartState {
-  return updateTab(state, tabId, now, (t) => ({ ...t, checkoutAttempt: { idempotencyKey, startedAt: now } }))
+export function startCheckout(state: CartState, tabId: string, idempotencyKey: string, draft: OrderDraft, now: number): CartState {
+  return updateTab(state, tabId, now, (t) => ({ ...t, checkoutAttempt: { idempotencyKey, draft, startedAt: now } }))
 }
 
 export function endCheckoutAttempt(state: CartState, tabId: string, now: number): CartState {

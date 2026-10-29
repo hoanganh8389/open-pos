@@ -46,10 +46,23 @@ describe('lưu giỏ xuống IndexedDB', () => {
     expect(await db.cartTabs.count()).toBe(1)
   })
 
+  it('flush ghi ngay, không đợi khoảng gom (bước thanh toán không được mất)', async () => {
+    const listeners: ((s: CartState) => void)[] = []
+    const start = initialCart(NOW)
+    const saver = autoSave(db, start, (l) => (listeners.push(l), () => {}), (e) => {
+      throw e
+    })
+    const s = addProduct(start, biomil, NOW)
+    listeners.forEach((l) => l(s))
+    await saver.flush() // không chờ 300ms
+    expect((await loadCart(db, NOW)).tabs[0]!.lines).toHaveLength(1)
+    await saver.stop()
+  })
+
   it('tự lưu: gom nhiều thay đổi liên tiếp, dừng thì ghi nốt', async () => {
     const listeners: ((s: CartState) => void)[] = []
     const start = initialCart(NOW)
-    const stop = autoSave(db, start, (l) => (listeners.push(l), () => {}), (e) => {
+    const { stop } = autoSave(db, start, (l) => (listeners.push(l), () => {}), (e) => {
       throw e
     })
     let s = start
