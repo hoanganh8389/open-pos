@@ -9,13 +9,11 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 
 | # | Việc | Ghi chú |
 |---|---|---|
-| 1 | Push 2 commit `5aaae7e`, `8b8717f` của `tgs_pos_react` lên `origin/main` | Đang ở máy local (`ahead 2`) |
-| 2 | Commit 3 file docs đã sửa trong `tgs_pos` (04, 07, 13: MSW 3, vị trí token) | Chưa commit |
-| 3 | Sửa docs 04 / 05 / 14: repo kế toán đã gộp migration thành `0001`…`0027`, docs còn ghi "mới nhất 0066" | Phát hiện 28/10 |
-| 4 | Ghi vào D13 (docs 10, 14): tồn kế toán chỉ đổi khi chứng từ đã định khoản → chưa dùng được cho bán realtime | Phát hiện 28/10 |
-| 5 | Nguồn giá / barcode thật cho fixture | DB LocalWP hiện chỉ có 48 bảng WP cơ bản, không có bảng sản phẩm / `local_ledger` (29/10). Tạm lấy giá từ dump cũ; barcode tạm = SKU. Cần nạp lại DB shop vào LocalWP hoặc chờ kế toán có bảng giá |
+| 1 | Push lên remote: `tgs_pos_react` (từ `5aaae7e` trở đi) và `tgs_pos` (docs, từ `6b70b2d`) | Đang ở máy local, người dùng tự push |
+| 5 | Nguồn giá / barcode thật cho fixture | DB LocalWP hiện chỉ có 48 bảng WP cơ bản, không có bảng sản phẩm / `local_ledger` (29/10). Tạm lấy giá từ dump cũ; barcode tạm = SKU. Cần nạp lại DB shop vào LocalWP hoặc kế toán nạp bảng giá (docs 15 §4) |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
-| 7 | Gửi bên kế toán / kho các câu D13 (nguồn danh mục / giá / tồn), Q18 (ai viết module `pos`) | |
+| 7 | Gửi bên kế toán / kho các câu D13 (nguồn danh mục / giá / tồn), Q18 (ai viết module `pos`) | Gửi kèm docs 15 |
+| 8 | Catalog chưa lưu IndexedDB: mỗi lần mở trang tải lại toàn bộ (~1,4MB fixture) | Làm cùng lưu giỏ (Dexie) |
 
 ## Nhật ký
 
@@ -72,3 +70,9 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
   - `npm run check`: 38/38 test (+6 tìm kiếm, +1 bootstrap giữ dải số). Tìm trên 7.486 mã thật: dưới 50ms mỗi lần.
   - Edge (`/pos/sale`): danh mục sẵn sàng sau ~2,2 giây; "biomil plus" ra đúng 3 mã Biomil; ↓ + Enter chọn dòng 2; quét `100021001` hai lần → SL 2; mã `999999999` → báo không tìm thấy; F2 quay về ô tìm; tổng 902.778 + thuế 72.222 = **975.000đ** khớp giá niêm yết. Màn cũ `/pos/` vẫn chạy. Không lỗi console.
 - **Còn dở:** dòng hàng mới giữ tạm trong state (chưa sửa SL / xoá / nhiều tab / lưu khi tải lại) → làm 30/10. Catalog chưa lưu IndexedDB, mỗi lần mở trang tải lại toàn bộ.
+
+### 29/10 09:18 — Đối chiếu dữ liệu POS ↔ kế toán, dọn tồn đọng docs
+- Viết `tgs_pos/docs/ke-hoach-react-api/15-doi-chieu-du-lieu-ke-toan.md`: từng trường POS cần ↔ cột kế toán ↔ số liệu thật. Kế toán đã có `catalog/feed/products|prices|meta` và cơ chế báo "danh mục vừa đổi" sang hệ thống bán hàng (hợp với SSE `catalog.version`). Thiếu: giá (bảng có, 0 dòng), barcode (0), ĐVT quy đổi (13 dòng), cờ dưới 24 tháng (0), lô / HSD, tồn tức thời, khuyến mãi.
+- Ghi vào D13 (docs 10): tồn ở kế toán chỉ đổi khi chứng từ đã định khoản → chọn K thì kế toán phải có tồn tức thời. (Tồn đọng #4 xong.)
+- Sửa docs 05: số migration theo repo kế toán mới (`0001`…`0027`). (Tồn đọng #3 xong.)
+- Commit docs `6b70b2d` (repo `tgs_pos`), gồm cả 3 file sửa MSW 3 hôm 28/10. (Tồn đọng #2 xong.)
