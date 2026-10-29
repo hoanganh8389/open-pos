@@ -76,3 +76,29 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 - Ghi vào D13 (docs 10): tồn ở kế toán chỉ đổi khi chứng từ đã định khoản → chọn K thì kế toán phải có tồn tức thời. (Tồn đọng #4 xong.)
 - Sửa docs 05: số migration theo repo kế toán mới (`0001`…`0027`). (Tồn đọng #3 xong.)
 - Commit docs `6b70b2d` (repo `tgs_pos`), gồm cả 3 file sửa MSW 3 hôm 28/10. (Tồn đọng #2 xong.)
+
+### 29/10 09:25 — Giỏ hàng nhiều tab hoá đơn, tự lưu (việc của 30/10, làm sớm)
+- `features/cart/cartLogic.ts`: toàn hàm thuần.
+  - Tab: mở / đóng / chuyển, tối đa 10, lấy số nhỏ nhất còn trống. Mỗi tab mang một id đơn (UUID v7) cố định.
+  - Dòng hàng: cùng mã thì cộng dồn; SL phải > 0; giảm theo % (≤ 100) hoặc theo tiền; xoá dòng.
+  - Xoá giỏ / thanh toán xong: làm trống tab **và đổi id đơn**, để lần bán sau không trùng id đơn cũ trên server.
+  - Giữ key của lần thanh toán đang dở; bỏ tab quá 8 giờ, trừ tab đang dở thanh toán.
+  - Đếm số lượng mã đang nằm ở các tab khác, để cảnh báo tồn.
+- `core/db.ts` (Dexie) + `cartPersistence.ts`: nạp giỏ khi mở màn; gom thay đổi 300ms rồi chỉ ghi tab vừa đổi; xoá tab đã đóng / quá hạn khỏi DB. IndexedDB bị chặn thì vẫn bán được, có cảnh báo.
+- Giao diện:
+  - `InvoiceTabs`: đóng tab / xoá giỏ còn hàng thì hỏi lại bằng `ConfirmDialog` (shadcn alert-dialog).
+  - `CartGrid`: sửa SL, CK %, CK đ ngay trong bảng; xoá dòng; cột tồn báo đỏ khi SL ở tab này + các tab khác vượt tồn.
+  - `NumberCell`: ô số sửa tại chỗ (focus thì bôi đen, Enter / rời ô thì lưu, Esc thì huỷ).
+- Sửa lỗi:
+  - `NumberCell` lưu hai lần khi bấm Enter: giờ chỉ lưu ở `onBlur`.
+  - Testing Library không tự dọn DOM giữa các test (Vitest không bật globals): thêm `cleanup` vào `src/test/setup.ts`.
+- Commit `cac6fef`; thêm `src/shared` vào `npm run lint`.
+- **Kiểm:**
+  - `npm run check`: 61/61 test (+14 logic giỏ, +5 lưu IndexedDB chạy trên fake-indexeddb, +4 ô số).
+  - Edge `/pos/sale`:
+    - HĐ1: quét Biomil, sửa SL = 3 → 975.000; Kun giảm 10% → 12.600 (12.963 − 1.296 = 11.667 + thuế 933). Tổng **987.600đ** khớp.
+    - HĐ2: Biomil 800g → 650.000.
+    - **Tải lại trang: còn đủ 2 hoá đơn, đúng tab đang mở, đúng số liệu.**
+    - Đóng HĐ1 → hộp xác nhận; Huỷ thì giữ, Đóng thì mất. Xoá giỏ → 0 dòng, tổng 0.
+    - Không lỗi console.
+- **Còn dở:** chọn khách (đang cố định "Khách lẻ"); catalog chưa lưu IndexedDB (tồn đọng #8); ghi chú hoá đơn / ghi chú dòng chưa có ô nhập.
