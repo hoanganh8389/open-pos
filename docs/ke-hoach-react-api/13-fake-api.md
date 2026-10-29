@@ -12,7 +12,7 @@ Vì vậy toàn bộ API được giả lập ngay trong `tgs_pos_react` (D12). 
 
 | Thành phần | Chọn | Ghi chú |
 |---|---|---|
-| Chặn request | **MSW 2** (Mock Service Worker) | Chặn `fetch` ở tầng network. Code gọi API viết **y như gọi API thật**, nên khi chuyển sang API thật không phải sửa màn hình. Chạy được cả trong trình duyệt (dev / demo Vercel) lẫn Vitest / Node |
+| Chặn request | **MSW 3** (Mock Service Worker; lưu ý v3 đổi `onUnhandledRequest` thành `onUnhandledFrame`) | Chặn `fetch` ở tầng network. Code gọi API viết **y như gọi API thật**, nên khi chuyển sang API thật không phải sửa màn hình. Chạy được cả trong trình duyệt (dev / demo Vercel) lẫn Vitest / Node |
 | Kho dữ liệu giả | Store trong bộ nhớ (`src/mocks/db.ts`), lưu xuống IndexedDB | Tạo đơn xong thì Đơn hàng, Báo cáo, Tồn đều thấy thay đổi. Có nút "Reset dữ liệu giả" |
 | Logic tính | Handler gọi **chính `@tgs/pos-core`** để tính giá / thuế / KM khi chốt đơn | Fake hành xử giống server thật: client và "server" dùng cùng engine, lệch thì là lỗi thật |
 | Dữ liệu mẫu | `src/mocks/fixtures/*.json`, sinh bằng `scripts/export-fixtures.ts` (§4) | Đã làm sạch, không có thông tin cá nhân thật |
@@ -20,7 +20,7 @@ Vì vậy toàn bộ API được giả lập ngay trong `tgs_pos_react` (D12). 
 | Nhận biết | Chế độ `mock` / `hybrid` hiện dải **"DỮ LIỆU GIẢ — chưa nối API"** ở đầu màn và in chữ "BẢN THỬ" trên bill | Tránh nhầm với bán thật |
 | Độ trễ | Ngẫu nhiên 150-400ms; `?mockLatency=2000` để thử mạng chậm | Để thấy được trạng thái loading và skeleton |
 | Kiểu dữ liệu | Handler trả về đúng type trong `src/api/schema.d.ts` (sinh từ `openapi/pos.yaml`); validate response bằng zod khi dev | Khi có OpenAPI thật thì sinh lại type. Handler nào lệch hợp đồng sẽ báo lỗi khi build |
-| SSE | Handler `sse()` của MSW 2 (có từ 2.9) cho `/pos/events` | Bản MSW không có `sse()` thì client tự chuyển sang poll |
+| SSE | Handler `sse()` của MSW 3 cho `/pos/events` | Client vẫn có đường poll dự phòng khi SSE đứt |
 
 **Cấu trúc:**
 

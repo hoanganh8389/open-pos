@@ -192,7 +192,7 @@ COMMIT → trả {order, receipt, next_sale_codes, einvoice_review_required}
   - Sự kiện của nhóm A: `stock.changed {skus}`, `price.changed`, `catalog.version`, `promotions.version`, `transfer.incoming`.
     - [K] phát nội bộ;
     - [W] bên giữ tồn gọi webhook vào API, API phát lại qua SSE. Nếu chưa làm webhook thì client tự poll `stock` 30 giây như hiện tại.
-  - Khi dev: MSW 2 có handler `sse()` (từ 2.9) để fake luồng sự kiện. Nếu bản MSW đang dùng chưa có thì fake bằng polling.
+  - Khi dev: MSW 3 có handler `sse()` để fake luồng sự kiện.
 
 ## 7. Cache (dữ liệu bán gốc chỉ ở PG; phần còn lại là cache hoặc bản sao)
 

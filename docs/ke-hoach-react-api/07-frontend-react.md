@@ -12,7 +12,7 @@ Mọi màn chỉ đọc dữ liệu qua `src/api/hooks`, **không import JSON tr
 |---|---|---|
 | Framework | React 19 + Vite 8, TypeScript (chuyển dần từ JS) | Kiểu dữ liệu sinh từ OpenAPI của module `pos` |
 | Logic dùng chung | `@tgs/pos-core` (tiền, thuế, giỏ, **engine khuyến mãi**, validator) | Cùng một code với server (D14, [04](04-kien-truc-dich.md) §2.3) |
-| Fake API | MSW 2 + store giả trong bộ nhớ | 🧪 Giao diện chạy độc lập khi chưa có API ([13](13-fake-api.md)) |
+| Fake API | MSW 3 + store giả trong bộ nhớ | 🧪 Giao diện chạy độc lập khi chưa có API ([13](13-fake-api.md)) |
 | Dữ liệu server | TanStack Query 5 | `apps/web` của kế toán đã dùng. Có cache, retry, xoá cache khi nhận SSE |
 | State cục bộ | **Zustand** (+ immer), đã có trong repo | Tab hoá đơn, giỏ, phiên, cấu hình máy. Store nhỏ, tách theo miền, không còn một object khổng lồ |
 | Luồng thanh toán | Reducer máy trạng thái (hoặc XState) | Thay chuỗi cờ `isSaving`, `isVerifying`, `showCashInputModal`… bằng trạng thái tường minh |
@@ -31,7 +31,7 @@ Mọi màn chỉ đọc dữ liệu qua `src/api/hooks`, **không import JSON tr
 
 Prototype hiện tại không có chuẩn chung (đo ngày 27/10): màu chính viết cứng `[#2563eb]` 97 lần cùng 38 mã hex khác, khoảng 200 chỗ cỡ chữ tự đặt `[11px]`…`[15px]`, dùng lẫn `slate` / `gray`, 9 modal tự viết lớp phủ và không modal nào đóng được bằng Esc. Từ nay:
 
-1. **Token khai một chỗ** (`src/styles/theme.css`, CSS variables theo quy ước shadcn: `--primary`, `--muted`, `--destructive`, `--radius`…, thêm `--success`, `--warning` cho POS). Theme Tết / Mèo Thần Tài chỉ là một bộ biến khác, gắn qua `data-theme` trên `<html>`.
+1. **Token khai một chỗ** (`src/index.css`, chỗ shadcn CLI tự cập nhật; CSS variables theo quy ước shadcn: `--primary`, `--muted`, `--destructive`, `--radius`…, thêm `--success`, `--warning` và cỡ `text-dense` 13px cho POS). Theme Tết / Mèo Thần Tài chỉ là một bộ biến khác, gắn qua `data-theme` trên `<html>`.
 2. **Cỡ chữ** dùng thang có sẵn của Tailwind (`text-xs` / `text-sm` / `text-base`…). Nếu POS cần thêm cỡ (ví dụ 13px cho bảng dày) thì khai thành token `text-dense`, không viết `[13px]`.
 3. **Không viết mã màu hex hoặc giá trị `[…px]` trong JSX.** ESLint chặn; ngoại lệ phải có comment lý do.
 4. **Modal, dropdown, combobox, toast, tooltip** chỉ dùng component trong `src/components/ui` (shadcn). Không tự viết `fixed inset-0`.

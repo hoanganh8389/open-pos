@@ -120,6 +120,7 @@ Bảng duy nhất, thay cho hai bảng "chốt lần 1 / lần 2" trước đây
 | [12-tan-dung-tgs-pos-react.md](12-tan-dung-tgs-pos-react.md) | Đánh giá prototype `tgs_pos_react`: giữ gì, làm lại gì, bỏ gì; dọn file dump | Đã cập nhật 27/10 |
 | [13-fake-api.md](13-fake-api.md) | Fake API bằng MSW: hành vi giả lập, kịch bản lỗi, endpoint 🧪 FAKE theo nhóm, fixture, chuyển sang API thật | Đã cập nhật 27/10 |
 | [14-phu-luc-cho-nguon-nhom-a.md](14-phu-luc-cho-nguon-nhom-a.md) | Gợi ý cho bên cung cấp nhóm A: dữ liệu POS cần, lệnh reserve / release tồn, bảng tồn / danh mục / phiếu kho cho nhánh K, việc cần làm ở `tgs_shop_management` cho nhánh W | Mới 27/10 |
+| [15-doi-chieu-du-lieu-ke-toan.md](15-doi-chieu-du-lieu-ke-toan.md) | Khảo sát repo + DB kế toán: POS lấy được gì (danh mục, thuế, nhóm, luồng feed), còn thiếu gì (giá, barcode, lô / HSD, tồn tức thời) | Mới 29/10 |
 | `anh/` | Ảnh chụp giao diện hiện tại (shop1, 23/10/2026) | |
 
 ## Đọc nhanh

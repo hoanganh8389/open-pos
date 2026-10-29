@@ -1,6 +1,6 @@
 # 05. Mô hình dữ liệu PostgreSQL (bảng `pos_*`)
 
-Bản phác thảo để review. Tên cột và kiểu sẽ chốt khi viết migration (`apps/api/migrations/0067_pos_*.sql` trở đi; migration mới nhất hiện là `0066`).
+Bản phác thảo để review. Tên cột và kiểu sẽ chốt khi viết migration (thư mục `db/migrations/` của tgs-ketoan, nối sau file mới nhất lúc làm; ngày 29/10 là `0027`, vì 23/10 bên kế toán đã gộp 67 migration lịch sử thành `0001`…`0027`).
 
 **Phạm vi:** chỉ gồm các bảng của **module `pos`**: đơn, hoàn, thanh toán, quỹ, ca, số phiếu, cấu hình, nhật ký và bảng ánh xạ cho bản sao `local_ledger` (D2, D16, D17). Những thứ sau **không** nằm ở đây:
 - tồn, sổ kho, lô, danh mục, giá, khuyến mãi, phiếu kho thuộc nguồn nhóm A (D10, D16). Gợi ý thiết kế cho bên đó, gồm các bảng `pos_stock_*`, `pos_transfers`, `pos_products`… của bản trước, đã chuyển sang [14](14-phu-luc-cho-nguon-nhom-a.md) và đổi tên thành `stock_*`, `catalog_*` (vì không thuộc module `pos`);

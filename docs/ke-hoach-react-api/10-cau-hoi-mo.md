@@ -17,6 +17,7 @@ So sánh chi tiết hai nhánh: [00](00-README.md) "Hệ quả của D13".
 Kèm theo:
 - **Ai làm và mốc dự kiến** của API nhóm A (Q15 cũ): …
 - **Tồn tính theo kho nào?** Mỗi chi nhánh một kho, hay có kho khuyến mãi riêng (`warehouses.is_promo`)?
+- **Hiện trạng kế toán (khảo sát 29/10, [15](15-doi-chieu-du-lieu-ke-toan.md)):** đã có danh mục, thuế, nhóm hàng và luồng đồng bộ `catalog/feed/*`, nhưng **chưa có giá, barcode, lô / HSD**. Tồn ở kế toán chỉ thay đổi khi chứng từ **đã định khoản**, nên chưa dùng được để trừ tồn lúc bán. Chọn K thì bên kế toán phải có tồn tức thời tách khỏi định khoản.
 - Cách trừ tồn (Q16 cũ) đã được D13 quyết định: [K] trừ đồng bộ trong transaction, thiếu tồn thì `409 OUT_OF_STOCK`; [W] giữ chỗ trước, thiếu tồn cũng trả `409`. Hai nhánh giống nhau ở chỗ: không trừ tồn khi đưa hàng vào giỏ, chỉ giữ chỗ cho đơn QR đang chờ trả tiền.
 
 ### Q18. Ai viết module `pos` trong tgs-ketoan?
