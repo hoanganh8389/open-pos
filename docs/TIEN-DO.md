@@ -102,3 +102,16 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
     - Đóng HĐ1 → hộp xác nhận; Huỷ thì giữ, Đóng thì mất. Xoá giỏ → 0 dòng, tổng 0.
     - Không lỗi console.
 - **Còn dở:** chọn khách (đang cố định "Khách lẻ"); catalog chưa lưu IndexedDB (tồn đọng #8); ghi chú hoá đơn / ghi chú dòng chưa có ô nhập.
+
+### 29/10 09:29 — Hợp đồng API OpenAPI + contract test (việc của 30/10, làm sớm)
+- `openapi/pos.yaml` (OpenAPI 3.1) cho 11 endpoint đã có fake: đổi vé / refresh, bootstrap, cấp dải số phiếu, snapshot / tìm / tra mã danh mục, tồn, tạo / xem / huỷ đơn. Có khuôn phản hồi + lỗi chung, header `Idempotency-Key`, `Idempotent-Replayed`.
+- `npm run gen:api` sinh `src/api/schema.d.ts` (739 dòng); `types.ts` bỏ viết tay, chỉ đặt tên lại kiểu sinh ra. Typecheck qua ngay → kiểu cũ và đặc tả khớp nhau.
+- Vướng: `openapi-typescript` 7 chỉ khai hỗ trợ TypeScript 5, dự án dùng TS 6 → chạy qua `npx` kèm `typescript@5`, không cài vào dự án.
+- `src/api/contract.test.ts`: gọi từng endpoint của fake, kiểm phản hồi khớp đặc tả bằng Ajv (JSON Schema 2020-12), **cả phản hồi lỗi**:
+  - Phiên: 200 / 401 / 422.
+  - Danh mục: snapshot **toàn bộ 7.486 sản phẩm thật**, tìm, tra mã có / không có, tồn, nguồn A lỗi 503.
+  - Đơn: tạo 201, replay, trùng id → 200, `IDEMPOTENCY_MISMATCH`, `PRICE_CHANGED`, xem 200 / 404, đơn QR, huỷ 200 / 409.
+  - Kiểm `OrderDraft` client gửi đi; có test ngược bảo đảm dữ liệu sai bị bắt (tiền dạng chuỗi, tiền lẻ, thiếu trường, lỗi thiếu message).
+- Commit: xem `git log` ("Hợp đồng API OpenAPI + contract test").
+- **Kiểm:** `npm run check` 67/67 test (+6 contract).
+- **Còn dở:** đặc tả mới phủ các endpoint đã có fake; endpoint mới (khách hàng, thanh toán QR, hoàn…) thêm vào khi làm.
