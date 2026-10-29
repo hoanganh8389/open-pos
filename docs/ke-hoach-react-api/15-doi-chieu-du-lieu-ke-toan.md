@@ -52,3 +52,28 @@ Module `catalog` ghi rõ vai trò: *"Danh mục hàng chuẩn — khai ở phầ
 2. **Giá, barcode, ĐVT quy đổi, cờ dưới 24 tháng:** cần một lần nạp từ WP vào kế toán qua `POST /api/v1/catalog/import` (endpoint đã có: mặt hàng, bảng giá, giá, gán chi nhánh). Ai chạy và khi nào: hỏi bên kế toán.
 3. **Tồn, lô / HSD, khuyến mãi:** kế toán chưa có. Đây là phần còn mở thật sự của D13.
 4. **Lưu ý migration:** repo kế toán đã gộp 67 migration lịch sử thành `0001`…`0027` (ghi chú 23/10). Các chỗ trong docs ghi "migration mới nhất 0066" là số cũ; migration của module `pos` sẽ nối sau số mới nhất lúc làm.
+
+## 5. Lỗi phát hiện ở `feed/products` (29/10) — cần bên kế toán sửa
+
+**Triệu chứng:** kéo theo con trỏ, trang 2, 3… trả lại y hệt trang 1, `more` luôn `true`. Bên nào kéo hết danh mục qua `feed/products` sẽ lặp mãi (script thử của POS hết bộ nhớ sau 4 phút).
+
+**Nguyên nhân** (`apps/api/src/modules/catalog/catalog.service.ts`, `parseCursor` / `cursorOf`): `products.updated_at` là `timestamptz` lưu tới **micro giây** (`…08:15:51.153274+07`), còn con trỏ tạo bằng `new Date(at).toISOString()` chỉ giữ **mili giây** (`…01:15:51.153Z`). Điều kiện `updated_at > '…51.153'` vì vậy luôn đúng với cả lô 18.210 mã nạp cùng thời điểm, nhánh `updated_at = … AND id > …` không bao giờ dùng tới.
+
+**Cách sửa gợi ý** (chọn một): so sánh và sắp xếp theo `date_trunc('milliseconds', updated_at)`; hoặc đưa con trỏ về dạng chuỗi lấy thẳng từ PG (`updated_at::text` / số micro giây epoch). `feed/prices` dùng cùng cách tạo con trỏ nên cũng dính khi có nhiều dòng giá cùng thời điểm.
+
+Trong lúc chờ sửa, script fixture của POS phát hiện con trỏ đứng yên rồi đọc thẳng DB (chỉ đọc).
+
+## 6. Đối chiếu kế toán ↔ WP trên 7.526 mã có giá (29/10)
+
+Nguồn WP: bảng `wp_global_product_name` trong dump cũ (chỉ trích cột sản phẩm, không lấy giá vốn). Chi tiết từng mã: `tgs_pos_react/scripts/data/doi-chieu-ketoan-wp.json`.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Barcode | WP có 7.001 mã có barcode (375 mã nhiều barcode, ngăn bằng `/` như quy ước kế toán); kế toán: 0. Fixture POS dùng barcode WP cho 6.044 mã |
+| **Thuế suất** | WP ghi **8% cho mọi mã có giá** (7.532 / 7.532). Kế toán khai khác ở **1.021 mã**: 5% (962), 10% (58), 0% (1). Ví dụ Thảm đàn Honper HP-820: kế toán 5%, WP 8% |
+| ĐVT | 231 mã khác, đa số chỉ khác hoa / thường (`chiếc` ↔ `Chiếc`); một số khác hẳn (`Bộ` ↔ `cái` 38 mã, `Lốc` ↔ `Hộp` 31 mã) |
+| Có giá ở WP, không có ở kế toán | 6 mã (`106412144`, `131868082`, `138961406`, `160219008`, `160219009`, `190422021`) |
+
+**Giá bán là giá đã gồm thuế.** POS hiện tại lấy giá từ bảng giá website (đã gồm thuế) và *không* dùng `global_product_price` nữa (`class-tgs-pos-global-products.php` ~dòng 1150); giá chưa thuế tính ngược `giá / (1 + thuế suất)`. Hợp đồng POS mới theo đúng cách này (`Product.price` = giá niêm yết gồm thuế). Đo trên dữ liệu thật: nếu lưu giá chưa thuế (số nguyên) rồi cộng thuế làm tròn theo dòng thì 374 / 7.532 giá niêm yết **không thể** ra đúng.
+
+**Hệ quả của lệch thuế suất:** cùng giá niêm yết, tiền thuế trên hoá đơn đổi theo thuế suất (330.000đ: 5% → thuế 15.714; 8% → thuế 24.444). Cần chốt thuế suất chuẩn nằm ở đâu ([10](10-cau-hoi-mo.md) Q22).

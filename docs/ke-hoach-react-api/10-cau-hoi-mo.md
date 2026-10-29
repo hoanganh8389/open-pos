@@ -190,6 +190,14 @@ Thiết kế hiện tại ([04](04-kien-truc-dich.md) §5) chấp nhận nhảy 
 - [ ] **A (đề xuất).** Không đặt hạn. Sau GĐ7, lập danh sách plugin còn đọc `local_ledger`; khi danh sách rỗng thì mới tắt mirror.
 - [ ] B. Đặt hạn cố định (ví dụ 6 tháng sau khi chuyển hết), các plugin phải chuyển sang API trước hạn.
 
+### Q22. Thuế suất chuẩn nằm ở đâu? *(phát hiện 29/10, [15](15-doi-chieu-du-lieu-ke-toan.md) §6)*
+
+WP ghi 8% cho mọi mã có giá; kế toán khai 5% / 10% / 0% cho 1.021 mã. Giá bán là giá niêm yết đã gồm thuế, nên thuế suất quyết định tiền thuế trên hoá đơn (330.000đ: 5% → thuế 15.714đ; 8% → 24.444đ), không đổi số tiền khách trả.
+
+- [ ] **A (đề xuất).** Thuế suất theo danh mục kế toán (đã khai từng mã, có `KCT`); rà lại 1.021 mã lệch trước khi thí điểm. POS mới đã tính theo cách này.
+- [ ] B. Theo WP hiện tại. Khi đó cần sửa lại danh mục kế toán cho khớp.
+- Kèm theo: các mã lệch ĐVT (231, [15](15-doi-chieu-du-lieu-ke-toan.md) §6) và 6 mã có giá ở WP mà kế toán chưa có.
+
 ---
 
 ## Thông tin cần cung cấp thêm (không phải lựa chọn)
