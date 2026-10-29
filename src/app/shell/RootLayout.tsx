@@ -4,12 +4,15 @@ import { FakeDataBanner } from './FakeDataBanner'
 
 export function RootLayout() {
   return (
-    <>
+    // Dải cảnh báo ở trên, phần còn lại của màn cho trang (màn bán hàng dùng h-full để vừa khít).
+    <div className="flex h-dvh flex-col">
       <FakeDataBanner />
-      <Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Đang tải…</div>}>
-        <Outlet />
-      </Suspense>
-    </>
+      <div className="min-h-0 flex-1 overflow-auto">
+        <Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Đang tải…</div>}>
+          <Outlet />
+        </Suspense>
+      </div>
+    </div>
   )
 }
 

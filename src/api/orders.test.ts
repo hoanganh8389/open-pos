@@ -70,6 +70,11 @@ describe('bootstrap', () => {
     expect(boot.reservedCodes.sale).toHaveLength(20)
     expect(boot.reservedCodes.sale[0]).toMatch(/^\d{2}001BT\d{5}$/)
   })
+
+  it('tải lại trang trả lại dải số máy đang giữ, không cấp thêm', async () => {
+    const again = await api.get<Bootstrap>('/pos/bootstrap')
+    expect(again.reservedCodes.sale).toEqual(boot.reservedCodes.sale)
+  })
 })
 
 describe('POST /pos/orders', () => {

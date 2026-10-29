@@ -1,7 +1,7 @@
 import { http } from 'msw'
 import { CORE_VERSION, uuidv7 } from '@tgs/pos-core'
 import type { Bootstrap, SequenceReservation } from '@/api/types'
-import { BRANCH, FAKE_USER, MIN_TOTAL, issueSaleCodes } from '../../db'
+import { BRANCH, FAKE_USER, MIN_TOTAL, db, issueSaleCodes } from '../../db'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
 
 // 🧪 FAKE nhóm B (docs 06 §2.1). Danh sách HTTT / lý do / nguồn bán là giá trị mẫu;
@@ -10,6 +10,12 @@ import { deviceIdOf, fail, guard, ok, url } from '../../respond'
 const RESERVE_COUNT = 20
 const shiftId = uuidv7()
 const shiftOpenedAt = new Date().toISOString()
+
+/** Máy còn số chưa dùng thì trả lại dải đó; tải lại trang không được tiêu thêm số (docs 05 §5). */
+function reservedFor(deviceId: string): string[] {
+  const unused = [...(db.issuedCodes.get(deviceId) ?? [])]
+  return unused.length > 0 ? unused : issueSaleCodes(deviceId, RESERVE_COUNT)
+}
 
 export const bootstrapHandlers = [
   http.get(url('/pos/bootstrap'), async ({ request }) => {
@@ -32,7 +38,7 @@ export const bootstrapHandlers = [
       ],
       minTotal: MIN_TOTAL,
       openShift: { id: shiftId, openedAt: shiftOpenedAt },
-      reservedCodes: { sale: issueSaleCodes(deviceIdOf(request), RESERVE_COUNT) },
+      reservedCodes: { sale: reservedFor(deviceIdOf(request)) },
       coreVersion: CORE_VERSION,
       catalogVersion: 'fake-1',
       promotionsVersion: 'fake-0',
