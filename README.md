@@ -50,4 +50,5 @@ src/pages, components/, store/, data/   prototype cũ (JS), chuyển dần sang 
 
 ## Fixture
 
-`src/mocks/fixtures/` sinh bằng `node scripts/fixtures-from-prototype.mjs` từ `src/data/dbProducts.json` (2.000 mã có giá + 100 mã quà, tồn ngẫu nhiên có seed). Không đưa dữ liệu cá nhân thật vào fixture.
+`src/mocks/fixtures/` sinh bằng `node scripts/export-fixtures.mjs` (cần Docker đang chạy `ketoan-db-1` của tgs-ketoan):
+SKU, tên, ĐVT, thuế suất lấy từ phần mềm kế toán; giá chưa thuế lấy từ `src/data/dbProducts.json` (dump WP cũ); tồn ngẫu nhiên có seed. Không đưa dữ liệu cá nhân thật vào fixture.

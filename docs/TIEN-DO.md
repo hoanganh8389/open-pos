@@ -13,7 +13,7 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 2 | Commit 3 file docs đã sửa trong `tgs_pos` (04, 07, 13: MSW 3, vị trí token) | Chưa commit |
 | 3 | Sửa docs 04 / 05 / 14: repo kế toán đã gộp migration thành `0001`…`0027`, docs còn ghi "mới nhất 0066" | Phát hiện 28/10 |
 | 4 | Ghi vào D13 (docs 10, 14): tồn kế toán chỉ đổi khi chứng từ đã định khoản → chưa dùng được cho bán realtime | Phát hiện 28/10 |
-| 5 | Lấy thông tin kết nối MySQL LocalWP để lấy giá / barcode | Cần cho fixture 29/10 |
+| 5 | Nguồn giá / barcode thật cho fixture | DB LocalWP hiện chỉ có 48 bảng WP cơ bản, không có bảng sản phẩm / `local_ledger` (29/10). Tạm lấy giá từ dump cũ; barcode tạm = SKU. Cần nạp lại DB shop vào LocalWP hoặc chờ kế toán có bảng giá |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 7 | Gửi bên kế toán / kho các câu D13 (nguồn danh mục / giá / tồn), Q18 (ai viết module `pos`) | |
 
@@ -51,3 +51,13 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 - **Chưa có:** bảng giá / giá (0 dòng), barcode (0), ĐVT quy đổi (13 dòng).
 - **Tồn:** kế toán tính từ `inventory_movements`, chỉ ghi khi chứng từ đã định khoản; tenant `tgs` mới có 49 dòng (phiếu mua / điều chỉnh test), chưa có phiếu bán, chưa có tồn đầu. Tồn thật vẫn ở WP `local_ledger`.
 - Module `catalog` kế toán đã có `feed/products`, `feed/prices`, bảng giá theo chi nhánh: hợp với hướng K của D13 cho danh mục / giá.
+
+### 29/10 09:12 — Dữ liệu thật từ kế toán + thuế
+- `scripts/export-fixtures.mjs`: lấy SKU, tên, ĐVT, nhóm hàng, thuế suất từ PG kế toán (tenant `tgs`, chỉ đọc qua `docker exec psql`); giá chưa thuế từ dump WP. Fixture: 7.486 mã (7.386 có giá, 100 quà), 727 mã hết hàng.
+- Đối chiếu hai nguồn: 19.055 / 20.988 mã kế toán có trong dump WP. Giá WP × thuế kế toán ra đúng giá niêm yết (300.926 × 8% = 325.000đ) → **xác nhận giá WP là giá chưa thuế**, thuế suất kế toán đúng.
+- `pos-core/tax.ts`: thuế tạm tính theo dòng, tổng giỏ gồm thuế, giá niêm yết. Luật làm tròn vẫn chờ spike 1.
+- Fake tạo đơn trả tiền hàng / thuế / tổng; mã chưa khai thuế → `TAX_NOT_DECLARED`.
+- Sửa lỗi: `resetDb()` dùng chung object fixture, test sửa sản phẩm làm bẩn test sau → sao chép mỗi lần reset.
+- Commit `2b7d8c5`.
+- **Kiểm:** `npm run check` 31/31 test qua (+3 thuế, +2 đơn: tổng gồm thuế, `TAX_NOT_DECLARED`).
+- **Ghi chú:** 32 mã chưa khai thuế trong fixture đều là quà 0đ; mã có giá đều đã khai thuế.
