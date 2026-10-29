@@ -390,7 +390,7 @@ components:
         sku: { type: string }
         name: { type: string }
         unitName: { type: string }
-        price: { $ref: '#/components/schemas/Vnd', description: Giá bán chưa thuế }
+        price: { $ref: '#/components/schemas/Vnd', description: 'Giá bán niêm yết, ĐÃ GỒM THUẾ (như POS hiện tại). Tiền thuế tách ngược khi bán.' }
         taxRate:
           type: [number, 'null']
           description: 'Thuế suất GTGT %; 0 = KCT / 0%; null = chưa khai thuế (không bán được: TAX_NOT_DECLARED)'
@@ -436,7 +436,7 @@ components:
         sku: { type: string }
         unitName: { type: string }
         unitQty: { type: number, exclusiveMinimum: 0 }
-        clientUnitPrice: { $ref: '#/components/schemas/Vnd' }
+        clientUnitPrice: { $ref: '#/components/schemas/Vnd', description: Giá gồm thuế client đang dùng; server so lệch → PRICE_CHANGED }
         manualDiscount: { $ref: '#/components/schemas/ManualDiscount' }
         note: { type: string }
 
@@ -508,7 +508,7 @@ components:
           required: [name, unitPrice, taxRate, amount, taxAmount]
           properties:
             name: { type: string }
-            unitPrice: { $ref: '#/components/schemas/Vnd' }
+            unitPrice: { $ref: '#/components/schemas/Vnd', description: Giá gồm thuế server chốt }
             taxRate: { type: number }
             amount: { $ref: '#/components/schemas/Vnd', description: Tiền hàng chưa thuế sau giảm giá }
             taxAmount: { $ref: '#/components/schemas/Vnd' }

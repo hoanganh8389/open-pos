@@ -1,33 +1,73 @@
 // Sinh fixture cho fake API (docs 13 §4) từ hai nguồn:
-//   - Phần mềm kế toán (PG trong Docker `ketoan-db-1`, chỉ đọc): SKU, tên, ĐVT, nhóm hàng, thuế suất bán ra.
-//   - Giá chưa thuế: `src/data/dbProducts.json` (trích cột global_product_price từ dump WP cũ),
-//     vì kế toán chưa có bảng giá và DB LocalWP hiện không có bảng sản phẩm.
-// Tồn sinh ngẫu nhiên có seed. Barcode chưa có ở cả hai nguồn → tạm dùng SKU.
-// Chạy: node scripts/export-fixtures.mjs   (cần Docker đang chạy ketoan-db-1)
+//   - Phần mềm kế toán, qua API đồng bộ danh mục GET /api/v1/catalog/feed/products (đúng đường POS thật sẽ dùng):
+//     SKU, tên, ĐVT, nhóm hàng, thuế suất bán ra, cờ không bán / KCT.
+//   - WP: giá niêm yết ĐÃ GỒM THUẾ (global_product_price_after_tax; POS hiện tại bán theo giá gồm thuế) + barcode từ scripts/data/wp-products.json (tách từ dump bằng extract-wp-products.mjs),
+//     vì kế toán chưa có bảng giá / barcode và DB LocalWP hiện không có bảng sản phẩm.
+// Tồn sinh ngẫu nhiên có seed.
+//
+// Chạy (cần Docker tgs-ketoan đang chạy):  node scripts/export-fixtures.mjs
+// Đăng nhập: KETOAN_TOKEN, hoặc tài khoản seed đọc từ $KETOAN_DIR/.env (mặc định D:/tgs-ketoan-main/tgs-ketoan-main).
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 
-const TENANT_ID = 1 // tenant `tgs`; các tenant khác là dữ liệu test
+const KETOAN_URL = process.env.KETOAN_URL ?? 'http://localhost:8088'
+const KETOAN_DIR = process.env.KETOAN_DIR ?? 'D:/tgs-ketoan-main/tgs-ketoan-main'
 const GIFTS = 100
 
-const sql = `
-  SELECT json_agg(json_build_object(
-    'id', p.id::text, 'sku', p.sku, 'name', p.name, 'unit', p.unit,
-    'groupCode', p.group_code, 'taxRate', t.rate, 'isKct', p.is_kct, 'noSale', p.no_sale
-  ) ORDER BY p.sku)
-  FROM products p
-  LEFT JOIN tax_codes t ON t.tenant_id = p.tenant_id AND t.code = p.tax_out_code
-  WHERE p.tenant_id = ${TENANT_ID} AND p.is_active`
+async function login() {
+  if (process.env.KETOAN_TOKEN) return process.env.KETOAN_TOKEN
+  const env = Object.fromEntries(
+    readFileSync(`${KETOAN_DIR}/.env`, 'utf8')
+      .split(/\r?\n/)
+      .filter((l) => /^[A-Z_]+=/.test(l))
+      .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^['"]|['"]$/g, '')]),
+  )
+  const res = await fetch(`${KETOAN_URL}/api/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ tenantCode: env.SEED_TENANT_CODE, email: env.SEED_ADMIN_EMAIL, password: env.SEED_ADMIN_PASSWORD }),
+  })
+  const body = await res.json()
+  if (!body.ok) throw new Error(`Đăng nhập kế toán lỗi ${res.status}: ${body.error?.message}`)
+  return body.data.token
+}
 
-const ketoan = JSON.parse(
-  execFileSync('docker', ['exec', 'ketoan-db-1', 'psql', '-U', 'ketoan', '-d', 'ketoan', '-At', '-c', sql], {
+/**
+ * Kéo hết luồng thay đổi mặt hàng theo con trỏ (giống cách module pos sẽ đồng bộ).
+ * Trả null nếu con trỏ đứng yên: lỗi của kế toán ngày 29/10 (con trỏ cắt updated_at về mili giây trong khi
+ * PG lưu micro giây → nhiều mã cùng thời điểm thì trang sau trả lại trang trước; docs 15 §5).
+ */
+async function feedProducts(token) {
+  const items = []
+  let after = ''
+  for (;;) {
+    const res = await fetch(`${KETOAN_URL}/api/v1/catalog/feed/products?limit=5000${after ? `&after=${encodeURIComponent(after)}` : ''}`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+    const body = await res.json()
+    if (!body.ok) throw new Error(`feed/products lỗi ${res.status}: ${body.error?.message}`)
+    items.push(...body.data.items)
+    if (!body.data.more) return items
+    if (body.data.next === after) return null
+    after = body.data.next
+  }
+}
+
+/** Đọc thẳng PG kế toán (chỉ đọc), trả cùng dạng item như feed/products. Dùng khi feed lỗi. */
+function productsFromDb() {
+  const sql = `
+    SELECT json_agg(json_build_object(
+      'sku', p.sku, 'name', p.name, 'unit', p.unit, 'groupCode', p.group_code, 'barcode', p.barcode,
+      'taxRate', t.rate, 'isKct', p.is_kct, 'noSale', p.no_sale, 'isActive', p.is_active) ORDER BY p.sku)
+    FROM products p JOIN tenants tn ON tn.id = p.tenant_id
+    LEFT JOIN tax_codes t ON t.tenant_id = p.tenant_id AND t.code = p.tax_out_code
+    WHERE tn.code = 'tgs'`
+  const out = execFileSync('docker', ['exec', 'ketoan-db-1', 'psql', '-U', 'ketoan', '-d', 'ketoan', '-At', '-c', sql], {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
-  }),
-)
-const wpPrice = new Map(
-  JSON.parse(readFileSync('src/data/dbProducts.json', 'utf8')).map((p) => [p.sku, p.retailPrice]),
-)
+  })
+  return JSON.parse(out).map((k) => ({ ...k, taxRate: k.taxRate === null ? null : Number(k.taxRate) }))
+}
 
 // PRNG có seed để lần nào chạy cũng ra cùng một bộ tồn.
 function mulberry32(seed) {
@@ -41,21 +81,32 @@ function mulberry32(seed) {
 }
 const rand = mulberry32(20261029)
 
-const toProduct = (k, price) => ({
-  id: k.id,
+let source = 'feed API'
+let fromFeed = await feedProducts(await login())
+if (fromFeed === null) {
+  console.warn('⚠ feed/products: con trỏ đứng yên (lỗi phía kế toán, docs 15 §5) → đọc thẳng DB kế toán.')
+  source = 'DB (feed lỗi con trỏ)'
+  fromFeed = productsFromDb()
+}
+const ketoan = fromFeed.filter((k) => k.isActive)
+const wp = new Map(JSON.parse(readFileSync('scripts/data/wp-products.json', 'utf8')).map((p) => [p.sku, p]))
+
+const toProduct = (k, w) => ({
+  id: k.sku,
   sku: k.sku,
   name: k.name.trim(),
   unitName: k.unit,
-  price,
+  price: w?.priceAfterTax ?? 0,
   // KCT (không chịu thuế) khác "chưa khai": KCT → 0, chưa khai → null (bán sẽ bị chặn TAX_NOT_DECLARED).
-  taxRate: k.isKct ? 0 : k.taxRate === null ? null : Number(k.taxRate),
+  taxRate: k.isKct ? 0 : k.taxRate ?? null,
   groupCode: k.groupCode ?? '',
-  barcode: k.sku,
+  // Barcode: kế toán (khi đã nạp) ưu tiên, rồi tới WP; không có thì dùng SKU để quét thử được.
+  barcode: k.barcode || w?.barcode || k.sku,
   isGift: k.sku.endsWith('Z'),
 })
 
-const priced = ketoan.filter((k) => !k.noSale && (wpPrice.get(k.sku) ?? 0) > 0).map((k) => toProduct(k, wpPrice.get(k.sku)))
-const gifts = ketoan.filter((k) => k.sku.endsWith('Z') && !(wpPrice.get(k.sku) > 0)).slice(0, GIFTS).map((k) => toProduct(k, 0))
+const priced = ketoan.filter((k) => !k.noSale && wp.get(k.sku)?.priceAfterTax > 0).map((k) => toProduct(k, wp.get(k.sku)))
+const gifts = ketoan.filter((k) => k.sku.endsWith('Z') && !(wp.get(k.sku)?.priceAfterTax > 0)).slice(0, GIFTS).map((k) => toProduct(k, wp.get(k.sku)))
 const products = [...priced, ...gifts]
 
 const stock = Object.fromEntries(
@@ -69,12 +120,31 @@ const stock = Object.fromEntries(
 writeFileSync('src/mocks/fixtures/products.json', JSON.stringify(products) + '\n')
 writeFileSync('src/mocks/fixtures/stock.json', JSON.stringify(stock) + '\n')
 
-const count = (f) => products.filter(f).length
+// Đối chiếu hai nguồn trên các mã có giá: ghi ra để báo bên kế toán (docs 15).
+const both = ketoan.filter((k) => wp.get(k.sku)?.priceAfterTax > 0)
+const taxDiff = both.filter((k) => k.taxRate !== null && wp.get(k.sku).tax !== null && Number(k.taxRate) !== wp.get(k.sku).tax)
+const unitDiff = both.filter((k) => wp.get(k.sku).unit && k.unit !== wp.get(k.sku).unit)
+const ketoanSkus = new Set(ketoan.map((k) => k.sku))
+const wpOnly = [...wp.values()].filter((w) => w.priceAfterTax > 0 && !ketoanSkus.has(w.sku))
+const report = {
+  generatedAt: new Date().toISOString(),
+  source,
+  ketoanActive: ketoan.length,
+  wpPriced: [...wp.values()].filter((w) => w.priceAfterTax > 0).length,
+  fixture: { products: products.length, priced: priced.length, gifts: gifts.length, withRealBarcode: products.filter((p) => p.barcode !== p.sku).length },
+  taxRateDiff: taxDiff.map((k) => ({ sku: k.sku, name: k.name, ketoan: Number(k.taxRate), wp: wp.get(k.sku).tax })),
+  unitDiff: unitDiff.map((k) => ({ sku: k.sku, name: k.name, ketoan: k.unit, wp: wp.get(k.sku).unit })),
+  pricedInWpButNotInKetoan: wpOnly.map((w) => w.sku),
+}
+writeFileSync('scripts/data/doi-chieu-ketoan-wp.json', JSON.stringify(report, null, 1) + '\n')
+
 console.log(
   [
-    `kế toán: ${ketoan.length} mã`,
-    `fixture: ${products.length} (có giá ${priced.length}, quà ${gifts.length})`,
-    `chưa khai thuế: ${count((p) => p.taxRate === null)}`,
-    `hết hàng: ${Object.values(stock).filter((q) => q === 0).length}`,
+    `kế toán (${source}): ${ketoan.length} mã`,
+    `fixture: ${products.length} (có giá ${priced.length}, quà ${gifts.length}, barcode thật ${report.fixture.withRealBarcode})`,
+    `chưa khai thuế: ${products.filter((p) => p.taxRate === null).length}`,
+    `lệch thuế suất KT↔WP: ${taxDiff.length}`,
+    `lệch ĐVT: ${unitDiff.length}`,
+    `WP có giá mà kế toán không có: ${wpOnly.length}`,
   ].join(' | '),
 )

@@ -4,7 +4,7 @@ import { addProduct, activeTab, initialCart, setDiscount, type CartProduct } fro
 import { buildDraft, classifyFailure, localBusinessDate, precheck, quickCashAmounts } from './checkout'
 
 const NOW = Date.UTC(2026, 9, 31, 2, 0, 0)
-const biomil: CartProduct = { id: '237', sku: '100021001', name: 'Biomil Plus 1 400g', unitName: 'Lon', price: 300926, taxRate: 8 }
+const biomil: CartProduct = { id: '237', sku: '100021001', name: 'Biomil Plus 1 400g', unitName: 'Lon', price: 325000, taxRate: 8 }
 const ctx = { shiftId: 'ca-1', reservedCode: '26001BT10000', promotionsVersion: 'v1', minTotal: 1000, businessDate: '2026-10-31' }
 
 describe('kiểm trước khi thanh toán', () => {
@@ -19,14 +19,14 @@ describe('kiểm trước khi thanh toán', () => {
 })
 
 describe('dựng đơn gửi server', () => {
-  it('id đơn = id tab, giá chưa thuế từng dòng, tổng gồm thuế, giảm giá tay đi theo dòng', () => {
+  it('id đơn = id tab, giá niêm yết từng dòng, tổng gồm thuế, giảm giá tay đi theo dòng', () => {
     let s = addProduct(initialCart(NOW), biomil, NOW, 2)
-    s = setDiscount(s, activeTab(s).lines[0]!.lineId, { kind: 'amount', value: 1852 }, NOW)
+    s = setDiscount(s, activeTab(s).lines[0]!.lineId, { kind: 'amount', value: 2000 }, NOW)
     const tab = activeTab(s)
     const d = buildDraft(tab, ctx, { mode: 'cash', cashGiven: 700000 })
     expect(d.id).toBe(tab.id)
     expect(d.reservedCode).toBe('26001BT10000')
-    expect(d.lines[0]).toMatchObject({ sku: '100021001', unitQty: 2, clientUnitPrice: 300926, manualDiscount: { kind: 'amount', value: 1852 } })
+    expect(d.lines[0]).toMatchObject({ sku: '100021001', unitQty: 2, clientUnitPrice: 325000, manualDiscount: { kind: 'amount', value: 2000 } })
     expect(d.clientTotal).toBe(648000)
   })
 

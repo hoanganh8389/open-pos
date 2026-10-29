@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState, type KeyboardEvent, type Ref } from 'react'
 import { Search } from 'lucide-react'
-import { formatVnd, unitPriceWithTax } from '@tgs/pos-core'
+import { formatVnd } from '@tgs/pos-core'
 import { useCatalogSnapshot, useStock } from '@/api/hooks'
 import type { Product } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
@@ -107,7 +107,7 @@ export function ProductSearch({ onSelect, onNotFound, ref }: Props) {
                   {p.name}
                 </span>
                 <span className="col-span-1 text-muted-foreground">{p.unitName}</span>
-                <span className="col-span-2 text-right font-medium">{formatVnd(unitPriceWithTax(p.price, p.taxRate))}</span>
+                <span className="col-span-2 text-right font-medium">{formatVnd(p.price)}</span>
                 <span className="col-span-2 text-right">
                   {qty === undefined ? (
                     <span className="text-muted-foreground">…</span>

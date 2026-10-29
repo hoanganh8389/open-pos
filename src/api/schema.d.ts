@@ -536,7 +536,7 @@ export interface components {
             sku: string;
             name: string;
             unitName: string;
-            /** @description Giá bán chưa thuế */
+            /** @description Giá bán niêm yết, ĐÃ GỒM THUẾ (như POS hiện tại). Tiền thuế tách ngược khi bán. */
             price: components["schemas"]["Vnd"];
             /** @description Thuế suất GTGT %; 0 = KCT / 0%; null = chưa khai thuế (không bán được: TAX_NOT_DECLARED) */
             taxRate: number | null;
@@ -572,6 +572,7 @@ export interface components {
             sku: string;
             unitName: string;
             unitQty: number;
+            /** @description Giá gồm thuế client đang dùng; server so lệch → PRICE_CHANGED */
             clientUnitPrice: components["schemas"]["Vnd"];
             manualDiscount?: components["schemas"]["ManualDiscount"];
             note?: string;
@@ -629,6 +630,7 @@ export interface components {
         };
         OrderLine: components["schemas"]["OrderLineDraft"] & {
             name: string;
+            /** @description Giá gồm thuế server chốt */
             unitPrice: components["schemas"]["Vnd"];
             taxRate: number;
             /** @description Tiền hàng chưa thuế sau giảm giá */

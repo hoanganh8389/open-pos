@@ -1,6 +1,7 @@
 import { toVnd, type Vnd } from './money'
 
-// Tiền hàng trước thuế và khuyến mãi. Thuế ở tax.ts (tạm tính); khuyến mãi port sau (spike 3, docs 09 GĐ0).
+// Thành tiền dòng theo giá niêm yết (đã gồm thuế), trừ giảm giá tay. Tách thuế ở tax.ts (tạm tính);
+// khuyến mãi port sau (spike 3, docs 09 GĐ0).
 
 export type CartLineAmountInput = {
   unitPrice: Vnd

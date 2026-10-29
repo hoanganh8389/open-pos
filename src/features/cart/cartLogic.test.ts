@@ -22,7 +22,7 @@ import {
 } from './cartLogic'
 
 const NOW = Date.UTC(2026, 9, 30, 2, 0, 0)
-const biomil: CartProduct = { id: '237', sku: '100021001', name: 'Biomil Plus 1 400g', unitName: 'Lon', price: 300926, taxRate: 8 }
+const biomil: CartProduct = { id: '237', sku: '100021001', name: 'Biomil Plus 1 400g', unitName: 'Lon', price: 325000, taxRate: 8 }
 const kun: CartProduct = { id: '9', sku: '160219001', name: 'Kun XX Mì Phô mai', unitName: 'Hộp', price: 12963, taxRate: 8 }
 
 describe('dòng hàng', () => {
@@ -68,7 +68,7 @@ describe('dòng hàng', () => {
 
   it('tổng tab gồm giảm giá và thuế', () => {
     let s = addProduct(initialCart(NOW), biomil, NOW, 2)
-    s = setDiscount(s, activeTab(s).lines[0]!.lineId, { kind: 'amount', value: 1852 }, NOW)
+    s = setDiscount(s, activeTab(s).lines[0]!.lineId, { kind: 'amount', value: 2000 }, NOW)
     expect(tabTotals(activeTab(s))).toMatchObject({ subtotal: 600000, tax: 48000, total: 648000 })
   })
 })

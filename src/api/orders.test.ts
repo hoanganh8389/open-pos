@@ -133,12 +133,12 @@ describe('POST /pos/orders', () => {
     expect(await codeOf(submitOrder(draft, uuidv7()))).toBe('PRICE_CHANGED')
   })
 
-  it('tổng đơn gồm thuế theo thuế suất của kế toán', async () => {
+  it('khách trả đúng giá niêm yết; thuế tách ngược theo thuế suất của kế toán', async () => {
     const p = productWithStock(2)
     const res = await submitOrder(draftFor(p, 2), uuidv7())
-    expect(res.order.subtotal).toBe(p.price * 2)
-    expect(res.order.taxTotal).toBe(Math.round((p.price * 2 * p.taxRate!) / 100))
-    expect(res.order.total).toBe(res.order.subtotal + res.order.taxTotal)
+    expect(res.order.total).toBe(p.price * 2)
+    expect(res.order.subtotal).toBe(Math.round((p.price * 2) / (1 + p.taxRate! / 100)))
+    expect(res.order.subtotal + res.order.taxTotal).toBe(res.order.total)
   })
 
   it('mặt hàng chưa khai thuế → TAX_NOT_DECLARED', async () => {
