@@ -10,7 +10,9 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | # | Việc | Ghi chú |
 |---|---|---|
 | 1 | Push lên remote: `tgs_pos_react` (từ `5aaae7e` trở đi) và `tgs_pos` (docs, từ `6b70b2d`) | Đang ở máy local, người dùng tự push |
-| 5 | Nguồn giá / barcode thật cho fixture | DB LocalWP hiện chỉ có 48 bảng WP cơ bản, không có bảng sản phẩm / `local_ledger` (29/10). Tạm lấy giá từ dump cũ; barcode tạm = SKU. Cần nạp lại DB shop vào LocalWP hoặc kế toán nạp bảng giá (docs 15 §4) |
+| 5 | Giá theo bảng giá website (nguồn POS hiện tại dùng) | Đã có giá niêm yết + barcode thật từ dump `wp_global_product_name` (29/10). Còn thiếu: giá riêng từng shop (bảng giá website), ĐVT quy đổi, lô / HSD — không có trong dump, không có DB shop |
+| 9 | Báo bên kế toán lỗi con trỏ `feed/products` (cắt micro giây → lặp mãi) | docs 15 §5, có cách sửa gợi ý |
+| 10 | Chốt Q22: thuế suất chuẩn (WP 8% hết vs kế toán 5% / 10% ở 1.021 mã) | docs 10 Q22, docs 15 §6 |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 7 | Gửi bên kế toán / kho các câu D13 (nguồn danh mục / giá / tồn), Q18 (ai viết module `pos`) | Gửi kèm docs 15 |
 | 8 | Catalog chưa lưu IndexedDB: mỗi lần mở trang tải lại toàn bộ (~1,4MB fixture) | Làm cùng lưu giỏ (Dexie) |
@@ -145,3 +147,24 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
   - Chọn khách theo SĐT (đang cố định khách lẻ).
   - Mất mạng thì ô tìm hàng kẹt "Đang tải danh mục…" vì catalog chưa lưu trên máy (tồn đọng #8).
   - Chưa in bill; `PRICE_CHANGED` mới tải lại danh mục, chưa tự cập nhật giá các dòng trong giỏ.
+
+### 29/10 16:31 — Hoàn thiện mục "đồng bộ dữ liệu thật" của 29/10
+- **Danh mục qua API kế toán thật:** đăng nhập `POST /api/v1/auth/login` (tài khoản seed trong `.env` của tgs-ketoan, đọc lúc chạy, không in ra), gọi `catalog/feed/products`, `feed/prices`, `feed/meta` → đều 200. `feed/prices` trả 0 dòng (kế toán chưa nạp bảng giá).
+- **Phát hiện lỗi phía kế toán:** con trỏ `feed/products` cắt `updated_at` từ micro giây về mili giây → trang sau trả lại trang trước, kéo mãi không hết (script thử hết bộ nhớ sau 4 phút). Ghi nguyên nhân + cách sửa ở docs 15 §5. Script fixture tự phát hiện con trỏ đứng yên rồi đọc thẳng DB (chỉ đọc).
+- **Giá + barcode thật:** không có DB shop, nên dùng bản sao lưu repo ngày 27/10 (còn `duanpos.sql`), trích **chỉ các cột sản phẩm** của `wp_global_product_name` theo tên cột (`scripts/extract-wp-products.mjs`, không lấy giá vốn), lưu `scripts/data/wp-products.json`. File dump trích ra đã xoá khỏi thư mục tạm; bản sao lưu gốc vẫn giữ như cũ.
+  - 19.388 mã, 7.532 có giá, **7.001 có barcode** (trước đây barcode = SKU).
+  - Kiểm chéo: giá trùng 100% với dữ liệu prototype; với cả 7.532 mã, giá × 8% = đúng cột giá sau thuế của WP.
+- **Đổi cách tính giá cho đúng POS hiện tại:** đọc `tgs_pos/functions/class-tgs-pos-global-products.php` → POS bán theo **giá đã gồm thuế** (bảng giá website), giá chưa thuế tính ngược. Hợp đồng cũ (`price` = giá chưa thuế) làm 374 / 7.532 giá niêm yết không ra đúng được. Sửa:
+  - `Product.price` = giá niêm yết gồm thuế;
+  - `pos-core/tax.ts`: thuế tách ngược theo dòng, khách luôn trả đúng giá trên kệ;
+  - cập nhật OpenAPI, fixture, giao diện, test.
+- **Đối chiếu kế toán ↔ WP** (`scripts/data/doi-chieu-ketoan-wp.json`, docs 15 §6):
+  - WP ghi 8% cho mọi mã có giá; kế toán khai khác ở **1.021 mã** (5%: 962, 10%: 58, 0%: 1) → thêm câu Q22 (docs 10);
+  - 231 mã lệch ĐVT;
+  - 6 mã WP có giá mà kế toán chưa có.
+- Fixture mới: 7.626 mã (7.526 có giá, 100 quà), 6.044 mã barcode thật.
+- Commit `59ec51a` (tgs_pos_react), `c636a0a` (tgs_pos docs).
+- **Kiểm:**
+  - `npm run check` 78/78 test. Có test mới: với mọi giá 1.000–2.000.000đ bước 500đ ở thuế 0/5/8/10%, khách trả đúng giá niêm yết.
+  - Edge: quét barcode thật `5412996110352` → Biomil Plus 1 400g, 325.000đ (tiền hàng 300.926 + thuế 24.074).
+  - Chạy lại đủ 5 kịch bản chốt đơn: qua hết. Lần đầu ca 3 "Gửi lại" bị từ chối `OUT_OF_STOCK` vì fixture mới đổi tồn của mã Kun về 0 — hệ thống mở khoá giỏ đúng thiết kế; đổi script sang mã còn tồn.

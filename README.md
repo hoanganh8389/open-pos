@@ -60,5 +60,10 @@ src/pages, components/, store/, data/   prototype cũ (JS), chuyển dần sang 
 
 ## Fixture
 
-`src/mocks/fixtures/` sinh bằng `node scripts/export-fixtures.mjs` (cần Docker đang chạy `ketoan-db-1` của tgs-ketoan):
-SKU, tên, ĐVT, thuế suất lấy từ phần mềm kế toán; giá chưa thuế lấy từ `src/data/dbProducts.json` (dump WP cũ); tồn ngẫu nhiên có seed. Không đưa dữ liệu cá nhân thật vào fixture.
+`src/mocks/fixtures/` sinh bằng `node scripts/export-fixtures.mjs` (cần Docker `tgs-ketoan` đang chạy):
+
+- danh mục, ĐVT, thuế suất: phần mềm kế toán qua `GET /api/v1/catalog/feed/products` (đăng nhập bằng tài khoản seed trong `.env` của tgs-ketoan, hoặc `KETOAN_TOKEN`). Nếu con trỏ feed đứng yên (lỗi phía kế toán, docs 15 §5) thì tự đọc thẳng DB kế toán, chỉ đọc;
+- giá niêm yết (đã gồm thuế) và barcode: `scripts/data/wp-products.json`, trích từ dump WP bằng `node scripts/extract-wp-products.mjs <file.sql>` (chọn cột theo tên, không lấy giá vốn; file dump để ngoài repo);
+- tồn: ngẫu nhiên có seed.
+
+Mỗi lần chạy ghi thêm `scripts/data/doi-chieu-ketoan-wp.json`: các mã lệch thuế suất / ĐVT giữa kế toán và WP. Không đưa dữ liệu cá nhân thật vào fixture.
