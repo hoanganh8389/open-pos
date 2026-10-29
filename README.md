@@ -18,6 +18,16 @@ npm run build:demo   # bản demo Vercel, phục vụ ở /
 
 Trang thử chuỗi client → fake API: `/pos/dev/api`. Thêm `?scenario=lost_response` (hoặc `out_of_stock`, `price_changed`, `in_progress`, `session_expired`, `source_a_down`, `network_flaky`, `offline`, `slow`) để thử các nhánh lỗi; `?mockLatency=2000` để thử mạng chậm.
 
+## Hợp đồng API (OpenAPI)
+
+`openapi/pos.yaml` là nguồn duy nhất của hợp đồng `/api/v1/pos/*` khi chưa có API thật.
+
+1. Sửa `openapi/pos.yaml`.
+2. `npm run gen:api` → sinh lại `src/api/schema.d.ts` (`src/api/types.ts` chỉ đặt tên lại các kiểu trong đó, không viết tay).
+3. Sửa fake API cho khớp; `npm run check` chạy `src/api/contract.test.ts`, kiểm mọi phản hồi của fake (cả phản hồi lỗi) khớp file đặc tả.
+
+`gen:api` chạy `openapi-typescript` qua `npx` kèm TypeScript 5 (công cụ chưa hỗ trợ TS 6 của dự án), không cần cài thêm.
+
 ## Chế độ API (`.env.local`)
 
 | Biến | Giá trị |

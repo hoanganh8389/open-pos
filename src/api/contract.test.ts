@@ -1,0 +1,162 @@
+import { readFileSync } from 'node:fs'
+import { Ajv2020 } from 'ajv/dist/2020.js'
+import addFormats from 'ajv-formats'
+import { parse } from 'yaml'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { CORE_VERSION, cartTotals, uuidv7 } from '@tgs/pos-core'
+import { db, resetDb } from '@/mocks/db'
+import { server } from '@/mocks/node'
+import { setLatency, setScenarios } from '@/mocks/scenarios'
+import { apiUrl } from './client'
+import type { Bootstrap, OrderDraft } from './types'
+
+// Contract test (docs 13 §5): mọi phản hồi của fake API phải khớp openapi/pos.yaml, kể cả phản hồi lỗi.
+// Khi có API thật, chạy cùng bộ này với VITE_API_MODE=real để so hai bên.
+
+type Doc = { paths: Record<string, Record<string, { responses: Record<string, { $ref?: string }> }>> }
+const ROOT = 'https://tgs.local/pos.yaml'
+const doc = parse(readFileSync('openapi/pos.yaml', 'utf8')) as Doc
+const ajv = new Ajv2020({ strict: false, allErrors: true })
+addFormats(ajv)
+ajv.addSchema({ ...doc, $id: ROOT })
+
+const escape = (s: string) => s.replace(/~/g, '~0').replace(/\//g, '~1')
+
+/** Schema phản hồi theo (path, method, status) trong OpenAPI, đi theo $ref tới components/responses. */
+function responseValidator(path: string, method: string, status: number) {
+  const response = doc.paths[path]?.[method]?.responses[String(status)]
+  if (!response) throw new Error(`OpenAPI không khai ${method.toUpperCase()} ${path} → ${status}`)
+  const base = response.$ref ?? `#/paths/${escape(path)}/${method}/responses/${status}`
+  return ajv.compile({ $ref: `${ROOT}${base}/content/application~1json/schema` })
+}
+
+function schemaValidator(name: string) {
+  return ajv.compile({ $ref: `${ROOT}#/components/schemas/${name}` })
+}
+
+let token = ''
+let boot: Bootstrap
+
+async function call(method: string, specPath: string, url: string, body?: unknown, headers: Record<string, string> = {}) {
+  const res = await fetch(apiUrl(url), {
+    method,
+    headers: { 'Content-Type': 'application/json', 'X-Device-Id': 'contract-test', Authorization: `Bearer ${token}`, ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const json: unknown = await res.json()
+  const validate = responseValidator(specPath, method.toLowerCase(), res.status)
+  const valid = validate(json)
+  return { status: res.status, json: json as { ok: boolean; data?: never; error?: { code: string } }, valid, errors: ajv.errorsText(validate.errors) }
+}
+
+function draft(over: Partial<OrderDraft> = {}): OrderDraft {
+  const p = db.products.find((x) => !x.isGift && x.taxRate !== null && (db.stock.get(x.sku) ?? 0) >= 2)!
+  const { total } = cartTotals([{ sku: p.sku, unitPrice: p.price, qty: 1, taxRate: p.taxRate }])
+  return {
+    id: uuidv7(),
+    businessDate: '2026-10-29',
+    shiftId: boot.openShift!.id,
+    exportReasonCode: 'XBA',
+    customer: { retail: true },
+    lines: [{ lineId: uuidv7(), productId: p.id, sku: p.sku, unitName: p.unitName, unitQty: 1, clientUnitPrice: p.price }],
+    promotionSelections: [],
+    payment: { mode: 'cash', cashGiven: total },
+    clientTotal: total,
+    coreVersion: CORE_VERSION,
+    promotionsVersion: 'fake-0',
+    ...over,
+  }
+}
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterAll(() => server.close())
+beforeEach(async () => {
+  resetDb()
+  setScenarios([])
+  setLatency(0)
+  const auth = await call('POST', '/pos/auth/exchange', '/pos/auth/exchange', { ticket: 't' })
+  token = (auth.json as unknown as { data: { accessToken: string } }).data.accessToken
+  boot = (await call('GET', '/pos/bootstrap', '/pos/bootstrap')).json.data as unknown as Bootstrap
+})
+
+describe('bộ kiểm hợp đồng', () => {
+  it('bắt được dữ liệu sai (không phải cái gì cũng cho qua)', () => {
+    const product = schemaValidator('Product')
+    const ok = { id: '1', sku: 'A', name: 'x', unitName: 'Hộp', price: 1000, taxRate: 8, groupCode: '', barcode: 'A', isGift: false }
+    expect(product(ok)).toBe(true)
+    expect(product({ ...ok, price: '1000' })).toBe(false) // tiền phải là số
+    expect(product({ ...ok, price: 1000.5 })).toBe(false) // tiền phải là số nguyên đồng
+    expect(product({ ...ok, taxRate: undefined })).toBe(false) // thiếu trường bắt buộc
+    const envelope = responseValidator('/pos/orders', 'post', 409)
+    expect(envelope({ ok: false, error: { code: 'OUT_OF_STOCK' } })).toBe(false) // lỗi phải có message
+  })
+})
+
+describe('hợp đồng phiên', () => {
+  it('exchange / refresh / bootstrap / sequences', async () => {
+    const results = [
+      await call('POST', '/pos/auth/exchange', '/pos/auth/exchange', { ticket: 't' }),
+      await call('POST', '/pos/auth/exchange', '/pos/auth/exchange', {}),
+      await call('POST', '/pos/auth/refresh', '/pos/auth/refresh', { refreshToken: 'sai' }),
+      await call('GET', '/pos/bootstrap', '/pos/bootstrap'),
+      await call('POST', '/pos/sequences/reserve', '/pos/sequences/reserve', { kind: 'sale', count: 5 }, { 'Idempotency-Key': uuidv7() }),
+      await call('POST', '/pos/sequences/reserve', '/pos/sequences/reserve', { kind: 'sale', count: 0 }, { 'Idempotency-Key': uuidv7() }),
+    ]
+    expect(results.map((r) => r.status)).toEqual([200, 422, 401, 200, 200, 422])
+    for (const r of results) expect(r.errors).toBe('No errors')
+  })
+})
+
+describe('hợp đồng danh mục Ⓐ', () => {
+  it('snapshot: toàn bộ fixture thật khớp schema Product', async () => {
+    const r = await call('GET', '/pos/catalog/snapshot', '/pos/catalog/snapshot')
+    expect(r.errors).toBe('No errors')
+    expect((r.json.data as unknown as { items: unknown[] }).items.length).toBeGreaterThan(7000)
+  })
+
+  it('search / barcode / stock, cả khi không thấy và khi nguồn A lỗi', async () => {
+    const sku = db.products[0]!.sku
+    const results = [
+      await call('GET', '/pos/catalog/search', '/pos/catalog/search?q=sua'),
+      await call('GET', '/pos/catalog/barcode/{code}', `/pos/catalog/barcode/${sku}`),
+      await call('GET', '/pos/catalog/barcode/{code}', '/pos/catalog/barcode/khong-co'),
+      await call('GET', '/pos/stock', `/pos/stock?skus=${sku},khong-co`),
+    ]
+    setScenarios(['source_a_down'])
+    results.push(await call('GET', '/pos/catalog/snapshot', '/pos/catalog/snapshot'))
+    expect(results.map((r) => r.status)).toEqual([200, 200, 404, 200, 503])
+    for (const r of results) expect(r.errors).toBe('No errors')
+  })
+})
+
+describe('hợp đồng đơn bán', () => {
+  it('OrderDraft client gửi đi khớp schema', () => {
+    const validate = schemaValidator('OrderDraft')
+    expect(validate(draft()), ajv.errorsText(validate.errors)).toBe(true)
+    expect(validate(draft({ payment: { mode: 'qr' }, offlineCreatedAt: new Date().toISOString() }))).toBe(true)
+  })
+
+  it('tạo, replay, trùng id, xem, huỷ và các lỗi nghiệp vụ', async () => {
+    const d = draft()
+    const key = uuidv7()
+    const h = { 'Idempotency-Key': key }
+    const qr = draft({ payment: { mode: 'qr' } })
+    const results = [
+      await call('POST', '/pos/orders', '/pos/orders', d, h),
+      await call('POST', '/pos/orders', '/pos/orders', d, h), // replay
+      await call('POST', '/pos/orders', '/pos/orders', d, { 'Idempotency-Key': uuidv7() }), // trùng id
+      await call('POST', '/pos/orders', '/pos/orders', { ...d, note: 'khác' }, h), // IDEMPOTENCY_MISMATCH
+      await call('POST', '/pos/orders', '/pos/orders', draft({ clientTotal: 1 }), { 'Idempotency-Key': uuidv7() }), // PRICE_CHANGED
+      await call('GET', '/pos/orders/{id}', `/pos/orders/${d.id}`),
+      await call('GET', '/pos/orders/{id}', '/pos/orders/khong-co'),
+      await call('POST', '/pos/orders', '/pos/orders', qr, { 'Idempotency-Key': uuidv7() }),
+      await call('POST', '/pos/orders/{id}/cancel', `/pos/orders/${qr.id}/cancel`, undefined, { 'Idempotency-Key': uuidv7() }),
+      await call('POST', '/pos/orders/{id}/cancel', `/pos/orders/${d.id}/cancel`, undefined, { 'Idempotency-Key': uuidv7() }), // đơn đã xong
+    ]
+    expect(results.map((r) => r.status)).toEqual([201, 201, 200, 422, 409, 200, 404, 201, 200, 409])
+    expect(results.map((r) => r.json.error?.code ?? 'ok')).toEqual([
+      'ok', 'ok', 'ok', 'IDEMPOTENCY_MISMATCH', 'PRICE_CHANGED', 'ok', 'NOT_FOUND', 'ok', 'ok', 'CONFLICT',
+    ])
+    for (const r of results) expect(r.errors).toBe('No errors')
+  })
+})
