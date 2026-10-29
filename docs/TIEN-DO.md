@@ -61,3 +61,14 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 - Commit `2b7d8c5`.
 - **Kiểm:** `npm run check` 31/31 test qua (+3 thuế, +2 đơn: tổng gồm thuế, `TAX_NOT_DECLARED`).
 - **Ghi chú:** 32 mã chưa khai thuế trong fixture đều là quà 0đ; mã có giá đều đã khai thuế.
+
+### 29/10 09:16 — Màn bán hàng mới `/pos/sale`: bố cục + tìm sản phẩm
+- `features/catalog`: tìm ngay trên catalog đã tải về máy: không dấu, không cần đúng thứ tự từ, theo SKU, barcode (nhiều mã cách `/`). Thứ tự: trùng mã → mã bắt đầu bằng chuỗi gõ → tên bắt đầu bằng từ đầu → tên chứa đủ từ.
+- Ô tìm: ↑ ↓ chọn, Enter thêm vào giỏ, máy quét (gõ mã + Enter, không đợi gợi ý), mã không có → báo lỗi và bôi đen để lần quét sau ghi đè. Gợi ý hiện giá gồm thuế và tồn (hết hàng có nhãn đỏ).
+- `SaleScreen`: thanh trên (số phiếu, ngày, ca, chi nhánh, thu ngân), bảng hàng (mã, tên, SL, ĐVT, đơn giá, thuế, thành tiền), cột phải (khách lẻ, tiền hàng, thuế GTGT, khách phải trả, nút Thanh toán F9 — chưa bật). F2 về ô tìm.
+- Sửa fake: bootstrap trả lại dải số máy đang giữ, trước đây mỗi lần tải trang mất 20 số.
+- Commit `bf8c7ad`.
+- **Kiểm:**
+  - `npm run check`: 38/38 test (+6 tìm kiếm, +1 bootstrap giữ dải số). Tìm trên 7.486 mã thật: dưới 50ms mỗi lần.
+  - Edge (`/pos/sale`): danh mục sẵn sàng sau ~2,2 giây; "biomil plus" ra đúng 3 mã Biomil; ↓ + Enter chọn dòng 2; quét `100021001` hai lần → SL 2; mã `999999999` → báo không tìm thấy; F2 quay về ô tìm; tổng 902.778 + thuế 72.222 = **975.000đ** khớp giá niêm yết. Màn cũ `/pos/` vẫn chạy. Không lỗi console.
+- **Còn dở:** dòng hàng mới giữ tạm trong state (chưa sửa SL / xoá / nhiều tab / lưu khi tải lại) → làm 30/10. Catalog chưa lưu IndexedDB, mỗi lần mở trang tải lại toàn bộ.
