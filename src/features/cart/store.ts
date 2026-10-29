@@ -1,0 +1,68 @@
+import { create } from 'zustand'
+import type { ManualDiscount } from '@/api/types'
+import { posDb } from '@/core/db'
+import * as cart from './cartLogic'
+import { autoSave, loadCart } from './cartPersistence'
+
+// Store giỏ hàng: bọc các hàm thuần trong cartLogic, thời gian lấy lúc gọi.
+// Chưa nạp xong từ IndexedDB thì `ready = false`; màn bán hàng chờ cờ này rồi mới cho thao tác.
+
+type CartStore = cart.CartState & {
+  ready: boolean
+  addProduct: (product: cart.CartProduct, qty?: number) => void
+  setQty: (lineId: string, qty: number) => void
+  setDiscount: (lineId: string, discount: ManualDiscount | undefined) => void
+  removeLine: (lineId: string) => void
+  newTab: () => void
+  switchTab: (tabId: string) => void
+  closeTab: (tabId: string) => void
+  resetTab: (tabId: string) => void
+  startCheckout: (tabId: string, idempotencyKey: string) => void
+  endCheckoutAttempt: (tabId: string) => void
+}
+
+export const useCart = create<CartStore>((set) => {
+  const apply = (fn: (s: cart.CartState, now: number) => cart.CartState) =>
+    set((s) => fn({ tabs: s.tabs, activeId: s.activeId }, Date.now()))
+  return {
+    ...cart.initialCart(Date.now()),
+    ready: false,
+    addProduct: (p, qty) => apply((s, now) => cart.addProduct(s, p, now, qty)),
+    setQty: (id, qty) => apply((s, now) => cart.setQty(s, id, qty, now)),
+    setDiscount: (id, d) => apply((s, now) => cart.setDiscount(s, id, d, now)),
+    removeLine: (id) => apply((s, now) => cart.removeLine(s, id, now)),
+    newTab: () => apply((s, now) => cart.newTab(s, now)),
+    switchTab: (id) => apply((s) => cart.switchTab(s, id)),
+    closeTab: (id) => apply((s, now) => cart.closeTab(s, id, now)),
+    resetTab: (id) => apply((s, now) => cart.resetTab(s, id, now)),
+    startCheckout: (id, key) => apply((s, now) => cart.startCheckout(s, id, key, now)),
+    endCheckoutAttempt: (id) => apply((s, now) => cart.endCheckoutAttempt(s, id, now)),
+  }
+})
+
+export const useActiveTab = () => useCart((s) => cart.activeTab(s))
+
+let hydrating: Promise<void> | null = null
+
+/** Nạp giỏ từ IndexedDB một lần rồi bật tự lưu. Lỗi IndexedDB (trình duyệt chặn…) thì vẫn bán được, chỉ không lưu. */
+export function hydrateCart(onError: (err: unknown) => void = console.error): Promise<void> {
+  hydrating ??= (async () => {
+    let state = cart.initialCart(Date.now())
+    try {
+      state = await loadCart(posDb, Date.now())
+    } catch (err) {
+      onError(err)
+    }
+    useCart.setState({ ...state, ready: true })
+    autoSave(
+      posDb,
+      state,
+      (listener) =>
+        useCart.subscribe((s, prev) => {
+          if (s.tabs !== prev.tabs || s.activeId !== prev.activeId) listener({ tabs: s.tabs, activeId: s.activeId })
+        }),
+      onError,
+    )
+  })()
+  return hydrating
+}

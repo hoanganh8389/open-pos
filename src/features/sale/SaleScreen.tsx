@@ -1,25 +1,30 @@
-import { useEffect, useRef, useState } from 'react'
-import { ShoppingCart } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
-import { cartTotals, formatVnd, lineAmounts } from '@tgs/pos-core'
+import { formatVnd } from '@tgs/pos-core'
 import { useBootstrap } from '@/api/hooks'
-import type { Product } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { CartGrid } from '@/features/cart/CartGrid'
+import { InvoiceTabs } from '@/features/cart/InvoiceTabs'
+import { tabTotals, toCartProduct } from '@/features/cart/cartLogic'
+import { hydrateCart, useActiveTab, useCart } from '@/features/cart/store'
 import { ProductSearch } from '@/features/catalog/ProductSearch'
 
 // Màn bán hàng mới (docs 07 §2 features/sale). Bố cục theo màn cũ để thu ngân quen tay:
-// trên = tìm hàng + thông tin phiếu; giữa = giỏ; phải = khách, tổng tiền, thanh toán.
-// 29/10: dòng hàng giữ tạm trong state. 30/10 thay bằng store giỏ nhiều tab (features/cart).
-
-type Line = { product: Product; qty: number }
+// trên = tìm hàng + thông tin phiếu; giữa = tab hoá đơn + giỏ; phải = khách, tổng tiền, thanh toán.
 
 export default function SaleScreen() {
   const boot = useBootstrap()
   const searchRef = useRef<HTMLInputElement>(null)
-  const [lines, setLines] = useState<Line[]>([])
+  const ready = useCart((s) => s.ready)
+  const addProduct = useCart((s) => s.addProduct)
+  const tab = useActiveTab()
+  const totals = tabTotals(tab)
+
+  useEffect(() => {
+    void hydrateCart(() => toast.warning('Trình duyệt không cho lưu giỏ hàng: tải lại trang sẽ mất giỏ.'))
+  }, [])
 
   // F2: về ô tìm hàng từ bất kỳ đâu trên màn.
   useEffect(() => {
@@ -33,18 +38,6 @@ export default function SaleScreen() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  function add(product: Product) {
-    setLines((prev) => {
-      const found = prev.find((l) => l.product.sku === product.sku)
-      return found
-        ? prev.map((l) => (l === found ? { ...l, qty: l.qty + 1 } : l))
-        : [...prev, { product, qty: 1 }]
-    })
-  }
-
-  const totals = cartTotals(
-    lines.map((l) => ({ sku: l.product.sku, unitPrice: l.product.price, qty: l.qty, taxRate: l.product.taxRate })),
-  )
   const nextCode = boot.data?.reservedCodes.sale[0]
 
   return (
@@ -53,7 +46,7 @@ export default function SaleScreen() {
         <div className="min-w-80 flex-1">
           <ProductSearch
             ref={searchRef}
-            onSelect={add}
+            onSelect={(p) => addProduct(toCartProduct(p))}
             onNotFound={(code) => toast.error(`Không tìm thấy mã ${code}`)}
           />
         </div>
@@ -65,7 +58,10 @@ export default function SaleScreen() {
               <Badge variant="outline">Số phiếu: {nextCode ?? 'hết dải'}</Badge>
               <Badge variant="outline">{new Date().toLocaleDateString('vi-VN')}</Badge>
               <Badge variant="outline">
-                Ca mở lúc {boot.data.openShift ? new Date(boot.data.openShift.openedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—'}
+                Ca mở lúc{' '}
+                {boot.data.openShift
+                  ? new Date(boot.data.openShift.openedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+                  : '—'}
               </Badge>
               <Badge variant="secondary">{boot.data.branch.name}</Badge>
               <Badge variant="secondary">{boot.data.user.name}</Badge>
@@ -76,51 +72,13 @@ export default function SaleScreen() {
 
       <div className="flex min-h-0 flex-1 gap-3">
         <main className="flex min-w-0 flex-1 flex-col rounded-lg border bg-card">
-          <div className="flex items-center gap-2 border-b p-2">
-            <Button size="sm">Hoá đơn 1</Button>
-          </div>
-          {lines.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted-foreground">
-              <ShoppingCart className="size-12" />
-              <p className="font-medium">Chưa có sản phẩm</p>
-              <p className="text-sm">Quét mã vạch hoặc tìm sản phẩm (F2) để thêm vào hoá đơn.</p>
-            </div>
+          {ready ? (
+            <>
+              <InvoiceTabs />
+              <CartGrid />
+            </>
           ) : (
-            <div className="min-h-0 flex-1 overflow-auto">
-              <Table className="text-dense">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-10">#</TableHead>
-                    <TableHead>Mã hàng</TableHead>
-                    <TableHead>Tên hàng</TableHead>
-                    <TableHead className="text-right">SL</TableHead>
-                    <TableHead>ĐVT</TableHead>
-                    <TableHead className="text-right">Đơn giá</TableHead>
-                    <TableHead className="text-right">Thuế</TableHead>
-                    <TableHead className="text-right">Thành tiền</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {lines.map((l, i) => {
-                    const a = lineAmounts({ unitPrice: l.product.price, qty: l.qty, taxRate: l.product.taxRate })
-                    return (
-                      <TableRow key={l.product.sku}>
-                        <TableCell>{i + 1}</TableCell>
-                        <TableCell className="font-mono">{l.product.sku}</TableCell>
-                        <TableCell className="whitespace-normal">{l.product.name}</TableCell>
-                        <TableCell className="text-right">{l.qty}</TableCell>
-                        <TableCell>{l.product.unitName}</TableCell>
-                        <TableCell className="text-right">{formatVnd(l.product.price)}</TableCell>
-                        <TableCell className="text-right">
-                          {l.product.taxRate === null ? <Badge variant="destructive">Chưa khai</Badge> : `${l.product.taxRate}%`}
-                        </TableCell>
-                        <TableCell className="text-right font-medium">{formatVnd(a.gross)}</TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+            <Skeleton className="m-3 h-40" />
           )}
         </main>
 
@@ -142,6 +100,9 @@ export default function SaleScreen() {
               <span className="font-medium">Khách phải trả</span>
               <span className="text-xl font-semibold">{formatVnd(totals.total)}</span>
             </div>
+            {totals.untaxedSkus.length > 0 && (
+              <p className="text-destructive">Có {totals.untaxedSkus.length} mã chưa khai thuế, chưa bán được.</p>
+            )}
           </section>
           <Button size="lg" disabled title="Làm ngày 31/10">
             Thanh toán (F9)
