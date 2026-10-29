@@ -115,3 +115,33 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 - Commit `d0624cf`.
 - **Kiểm:** `npm run check` 67/67 test (+6 contract).
 - **Còn dở:** đặc tả mới phủ các endpoint đã có fake; endpoint mới (khách hàng, thanh toán QR, hoàn…) thêm vào khi làm.
+
+### 29/10 09:39 — Chốt đơn tiền mặt, chống trùng đơn, xử lý mất mạng (việc của 31/10, làm sớm)
+- `features/checkout/checkout.ts`:
+  - Kiểm trước khi thanh toán: giỏ trống, mã chưa khai thuế, dưới mức tối thiểu, chưa mở ca.
+  - Dựng `OrderDraft` từ tab, gợi ý mệnh giá khách đưa.
+  - Phân loại lỗi: **rejected** (server từ chối rõ ràng) / **uncertain** (không biết đơn đã tạo chưa).
+- `useCheckout`:
+  - Mỗi lần bấm một `Idempotency-Key` mới. Key + nguyên đơn được lưu vào tab và **ghi ngay IndexedDB trước khi gửi**.
+  - Thành công: làm trống tab (id đơn mới), bỏ số phiếu đã dùng, bù số mới, tải lại tồn.
+  - Bị từ chối: mở khoá giỏ để sửa, báo rõ (ví dụ "Biomil Plus 1 400g còn 0").
+  - Chưa rõ kết quả: giữ khoá, thanh "Gửi lại" dùng đúng key + đơn cũ, kể cả sau khi tải lại trang.
+- Giao diện: `CashDialog` (F9, mệnh giá gợi ý, tiền thối / còn thiếu, Enter xác nhận); `ResultDialog` (số phiếu, tiền hàng / thuế / tổng, tiền thối, ghi rõ khi phải gửi nhiều lần). Tab đang dở thanh toán: không sửa hàng, không đóng được.
+- **Lỗi tìm ra khi chạy thử trên trình duyệt và đã sửa:**
+  1. Ghi IndexedDB gom 300ms → tải lại trang ngay sau khi bán xong thì thấy lại tab cũ đang khoá "chưa rõ đơn đã tạo". Chiều ngược lại còn nguy hiểm hơn: tắt trình duyệt trước khi key kịp ghi thì mất key để gửi lại. Sửa: `flushCart()` ghi ngay ở các bước thanh toán, và ghi thêm khi ẩn / đóng trang.
+  2. Mất mạng lúc mở trang → đăng nhập lỗi → **trắng trang**. Sửa: đăng nhập lỗi vẫn hiện ứng dụng.
+- `window.__mockApi`: đổi kịch bản lỗi khi đang chạy (giả "đang bán thì rớt mạng").
+- Commit `1fb3d43`.
+- **Kiểm:**
+  - `npm run check`: 77/77 test (+7 logic thanh toán, +2 khoá tab, +1 ghi ngay).
+  - Edge, 5 kịch bản:
+    1. Bán thường: Biomil 800g, bấm mệnh giá 700.000 → phiếu `26001BT10000`, tổng 650.000, thối 50.000; giỏ trống, số phiếu chuyển sang `…10001`.
+    2. Hết tồn: báo "Không đủ tồn… Biomil Plus 1 400g còn 0", giỏ sửa được lại.
+    3. Đang bán thì rớt mạng: tự gửi lại 3 lần rồi báo "Chưa rõ đơn đã tạo hay chưa", ô SL bị khoá; **tải lại trang vẫn khoá**; bấm Gửi lại → chốt đơn thành công.
+    4. Mất phản hồi lần đầu: tự gửi lại lần 2, nhận đúng đơn cũ, hộp kết quả ghi "Gửi 2 lần do mạng chập chờn — không tạo trùng".
+    5. Mở trang khi đã mất mạng: ứng dụng vẫn hiện, giỏ đã lưu còn nguyên.
+  - Không lỗi console.
+- **Còn dở:**
+  - Chọn khách theo SĐT (đang cố định khách lẻ).
+  - Mất mạng thì ô tìm hàng kẹt "Đang tải danh mục…" vì catalog chưa lưu trên máy (tồn đọng #8).
+  - Chưa in bill; `PRICE_CHANGED` mới tải lại danh mục, chưa tự cập nhật giá các dòng trong giỏ.
