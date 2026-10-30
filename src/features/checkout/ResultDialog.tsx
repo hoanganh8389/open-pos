@@ -1,19 +1,36 @@
-import { CheckCircle2 } from 'lucide-react'
+import { CheckCircle2, Printer } from 'lucide-react'
 import { formatVnd } from '@tgs/pos-core'
 import type { SubmitOrderResult } from '@/api/orders'
+import type { ReceiptModel } from '@/core/receipt'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { ReceiptPreview } from '@/features/receipt/ReceiptPreview'
 
-// Báo chốt đơn xong: số phiếu, tổng, tiền khách đưa, tiền thối. Enter = bán đơn mới.
-// In bill làm sau (features/receipt).
+// Báo chốt đơn xong: số phiếu, khách, tiền hàng / thuế / tổng, tiền thối, kèm xem trước bill.
+// Phím: P = in bill, Enter = bán đơn mới.
 
-export function ResultDialog({ result, onClose }: { result: SubmitOrderResult | null; onClose: () => void }) {
+type Props = {
+  result: SubmitOrderResult | null
+  receipt: ReceiptModel | null
+  onPrint: () => void
+  onClose: () => void
+}
+
+export function ResultDialog({ result, receipt, onPrint, onClose }: Props) {
   const order = result?.order
   const cashGiven = order?.payment.mode === 'cash' ? order.payment.cashGiven : undefined
   return (
     <Dialog open={result !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent
+        className="sm:max-w-3xl"
+        onKeyDown={(e) => {
+          if (e.key.toLowerCase() === 'p' && !e.ctrlKey && !e.metaKey) {
+            e.preventDefault()
+            onPrint()
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <CheckCircle2 className="size-6 text-success" /> Đã chốt đơn {order?.code}
@@ -22,44 +39,50 @@ export function ResultDialog({ result, onClose }: { result: SubmitOrderResult | 
             {result?.replayed ? 'Đơn đã được tạo ở lần gửi trước, máy chủ trả lại đúng đơn đó.' : 'Đơn đã lưu, tồn đã trừ.'}
           </DialogDescription>
         </DialogHeader>
-        {order && (
-          <dl className="space-y-1 text-sm">
-            <div className="flex justify-between">
-              <dt>Khách</dt>
-              <dd>{order.customer.id ? `${order.customer.name} · ${order.customer.phone}` : 'Khách lẻ'}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt>Số dòng hàng</dt>
-              <dd>{order.lines.length}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt>Tiền hàng / thuế</dt>
-              <dd>
-                {formatVnd(order.subtotal)} / {formatVnd(order.taxTotal)}
-              </dd>
-            </div>
-            <div className="flex justify-between text-base font-semibold">
-              <dt>Tổng</dt>
-              <dd>{formatVnd(order.total)}</dd>
-            </div>
-            {cashGiven !== undefined && (
-              <>
-                <div className="flex justify-between">
-                  <dt>Khách đưa</dt>
-                  <dd>{formatVnd(cashGiven)}</dd>
-                </div>
-                <div className="flex justify-between text-base font-semibold">
-                  <dt>Tiền thối</dt>
-                  <dd>{formatVnd(order.payment.change ?? 0)}</dd>
-                </div>
-              </>
-            )}
-            {result && result.attempts > 1 && (
-              <Badge variant="secondary">Gửi {result.attempts} lần do mạng chập chờn — không tạo trùng</Badge>
-            )}
-          </dl>
-        )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {order && (
+            <dl className="space-y-1 text-sm">
+              <div className="flex justify-between">
+                <dt>Khách</dt>
+                <dd>{order.customer.id ? `${order.customer.name} · ${order.customer.phone}` : 'Khách lẻ'}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>Số dòng hàng</dt>
+                <dd>{order.lines.length}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>Tiền hàng / thuế</dt>
+                <dd>
+                  {formatVnd(order.subtotal)} / {formatVnd(order.taxTotal)}
+                </dd>
+              </div>
+              <div className="flex justify-between text-base font-semibold">
+                <dt>Tổng</dt>
+                <dd>{formatVnd(order.total)}</dd>
+              </div>
+              {cashGiven !== undefined && (
+                <>
+                  <div className="flex justify-between">
+                    <dt>Khách đưa</dt>
+                    <dd>{formatVnd(cashGiven)}</dd>
+                  </div>
+                  <div className="flex justify-between text-base font-semibold">
+                    <dt>Tiền thối</dt>
+                    <dd>{formatVnd(order.payment.change ?? 0)}</dd>
+                  </div>
+                </>
+              )}
+              {result && result.attempts > 1 && (
+                <Badge variant="secondary">Gửi {result.attempts} lần do mạng chập chờn — không tạo trùng</Badge>
+              )}
+            </dl>
+          )}
+          {receipt && <ReceiptPreview model={receipt} />}
+        </div>
         <DialogFooter>
+          <Button variant="outline" onClick={onPrint} disabled={!receipt}>
+            <Printer /> In bill (P)
+          </Button>
           <Button autoFocus onClick={onClose}>
             Bán đơn mới (Enter)
           </Button>

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CartGrid } from '@/features/cart/CartGrid'
 import { InvoiceTabs } from '@/features/cart/InvoiceTabs'
-import { isLocked, tabTotals, toCartProduct } from '@/features/cart/cartLogic'
+import { activeTab, isLocked, tabTotals, toCartProduct } from '@/features/cart/cartLogic'
 import { hydrateCart, useActiveTab, useCart } from '@/features/cart/store'
 import { ProductSearch } from '@/features/catalog/ProductSearch'
 import { useCatalog } from '@/features/catalog/useCatalog'
@@ -16,6 +16,9 @@ import { CustomerPicker } from '@/features/customer/CustomerPicker'
 import { CashDialog } from '@/features/checkout/CashDialog'
 import { ResultDialog } from '@/features/checkout/ResultDialog'
 import { useCheckout } from '@/features/checkout/useCheckout'
+import { printReceipt } from '@/features/receipt/printReceipt'
+import { buildReceipt } from '@/core/receipt'
+import { USES_FAKE_DATA } from '@/app/env'
 
 // Màn bán hàng mới (docs 07 §2 features/sale). Bố cục theo màn cũ để thu ngân quen tay:
 // trên = tìm hàng + thông tin phiếu; giữa = tab hoá đơn + giỏ; phải = khách, tổng tiền, thanh toán.
@@ -56,8 +59,11 @@ export default function SaleScreen() {
   }, [checkout])
 
   function openPayment() {
-    if (locked || checkout.sending) return
-    const reason = checkout.check(tab)
+    // Đọc giỏ ngay trong store, không lấy theo lần vẽ gần nhất: quét mã rồi bấm F9 liền thì React có thể
+    // chưa kịp vẽ lại, giỏ "cũ" còn trống → báo nhầm "Giỏ hàng trống" (bắt được khi chạy e2e 30/10).
+    const current = activeTab(useCart.getState())
+    if (isLocked(current) || checkout.sending) return
+    const reason = checkout.check(current)
     if (reason) toast.error(reason)
     else setCashOpen(true)
   }
@@ -82,6 +88,14 @@ export default function SaleScreen() {
   }, [])
 
   const nextCode = boot.data?.reservedCodes.sale[0]
+  const receipt =
+    checkout.result && boot.data
+      ? buildReceipt(checkout.result.order, {
+          store: { name: boot.data.branch.name, address: boot.data.branch.address },
+          cashier: boot.data.user.name,
+          test: USES_FAKE_DATA,
+        })
+      : null
 
   return (
     <div className="flex h-full flex-col gap-3 bg-muted/40 p-3">
@@ -200,6 +214,8 @@ export default function SaleScreen() {
       />
       <ResultDialog
         result={checkout.result}
+        receipt={receipt}
+        onPrint={() => receipt && void printReceipt(receipt)}
         onClose={() => {
           checkout.clearResult()
           searchRef.current?.focus()
