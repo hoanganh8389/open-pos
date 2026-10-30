@@ -20,7 +20,7 @@ Kèm theo:
 - **Hiện trạng kế toán (khảo sát 29/10, [15](15-doi-chieu-du-lieu-ke-toan.md)):** đã có danh mục, thuế, nhóm hàng và luồng đồng bộ `catalog/feed/*`, nhưng **chưa có giá, barcode, lô / HSD**. Tồn ở kế toán chỉ thay đổi khi chứng từ **đã định khoản**, nên chưa dùng được để trừ tồn lúc bán. Chọn K thì bên kế toán phải có tồn tức thời tách khỏi định khoản.
 - Cách trừ tồn (Q16 cũ) đã được D13 quyết định: [K] trừ đồng bộ trong transaction, thiếu tồn thì `409 OUT_OF_STOCK`; [W] giữ chỗ trước, thiếu tồn cũng trả `409`. Hai nhánh giống nhau ở chỗ: không trừ tồn khi đưa hàng vào giỏ, chỉ giữ chỗ cho đơn QR đang chờ trả tiền.
 
-### Q18. Ai viết module `pos` trong tgs-ketoan?
+### Q18. Ai viết module `pos` trong tgs-ketoan? — **ĐÃ CHỐT 30/10:** người khác (chưa phân) viết module `pos` theo hợp đồng `tgs_pos_react/openapi/pos.yaml`; nếu sau này phân cho người phụ trách POS thì người đó làm. Đội POS giữ hợp đồng API + fake API + contract test để bàn giao.
 
 Hợp đồng API do đội POS viết, nhưng module nằm trong repo kế toán và dùng chung DB / transaction với `documents`.
 

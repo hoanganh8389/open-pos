@@ -95,7 +95,7 @@ Bảng duy nhất, thay cho hai bảng "chốt lần 1 / lần 2" trước đây
 | Phần việc | Đội POS | Bên kế toán | Bên cung cấp nhóm A (D13) |
 |---|---|---|---|
 | Repo `tgs_pos_react`: giao diện, store, fake API, engine khuyến mãi TS (D14) | **Làm** | | Review luật khuyến mãi |
-| Module `pos` trong tgs-ketoan (nhóm B: đơn, thanh toán, hoàn, quỹ, HĐĐT, báo cáo POS) | **Làm** (cần xác nhận, [10](10-cau-hoi-mo.md)) | Review, giữ quy ước repo, chung migration | |
+| Module `pos` trong tgs-ketoan (nhóm B: đơn, thanh toán, hoàn, quỹ, HĐĐT, báo cáo POS) | Viết hợp đồng (`openapi/pos.yaml`), fake, contract test để bàn giao. Code module: **người khác** (chưa phân; có thể phân lại cho người phụ trách POS sau) — Q18 | Review, giữ quy ước repo, chung migration | |
 | Sinh `accounting_event`, ACC14, sổ thuế | Gọi hàm nội bộ | **Làm** | |
 | API nhóm A: danh mục, giá, tồn, định nghĩa khuyến mãi, lô / HSD | Viết hợp đồng ([06](06-hop-dong-api.md)), fake | | **Làm** |
 | Trừ tồn, phiếu kho (chuyển kho, đề nghị, xuất ĐC, kiểm kê) | Giao diện | | **Làm** |
