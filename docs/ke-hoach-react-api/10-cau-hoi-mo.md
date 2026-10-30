@@ -1,16 +1,16 @@
 # 10. Câu hỏi còn mở
 
-Các quyết định D1-D18 ở [00-README](00-README.md) đã chốt, trừ **D13**. D13 là câu quan trọng nhất và đứng đầu file này. Mọi câu dưới đây cần trả lời **trong giai đoạn 0**.
+Các quyết định D1-D20 ở [00-README](00-README.md) đã chốt (D13 chốt 30/10). D13 giữ ở đầu file để tham khảo. Mọi câu dưới đây cần trả lời **trong giai đoạn 0**.
 
 **Cách trả lời:** đánh `[x]` vào phương án chọn, hoặc ghi phương án khác vào dòng "Khác". Phương án ghi **(đề xuất)** là phương án mà các file kế hoạch đang giả định.
 
 ---
 
-### D13. Ai cung cấp API nhóm A (danh mục, giá, tồn, lô, khuyến mãi, phiếu kho)? *(câu chính; gộp Q15, Q16 cũ)*
+### D13. Ai cung cấp API nhóm A (danh mục, giá, tồn, lô, khuyến mãi, phiếu kho)? *(câu chính; gộp Q15, Q16 cũ)* — **ĐÃ CHỐT 30/10: nhánh K**, WP giữ bản sao dự phòng ([16](16-che-do-du-phong.md))
 
 So sánh chi tiết hai nhánh: [00](00-README.md) "Hệ quả của D13".
 
-- [ ] **K (nghiêng về).** tgs-ketoan (PG). Chốt đơn, trừ tồn và sinh chứng từ chạy trong một transaction. Danh mục / giá / KM chuyển hẳn vào PG, hoặc vẫn quản lý ở WP rồi đồng bộ sang ([14](14-phu-luc-cho-nguon-nhom-a.md) §3).
+- [x] **K (đã chọn 30/10).** tgs-ketoan (PG). Chốt đơn, trừ tồn và sinh chứng từ chạy trong một transaction. Danh mục / giá / KM chuyển hẳn vào PG, hoặc vẫn quản lý ở WP rồi đồng bộ sang ([14](14-phu-luc-cho-nguon-nhom-a.md) §3).
 - [ ] W. `tgs_shop_management` (MySQL multisite). Không phải chuyển tồn. Chốt đơn hai bước: giữ chỗ tồn → ghi đơn PG → bản sao ghi phiếu xuất và nhả giữ chỗ ([08](08-tich-hop-wordpress-va-cache.md) §3.6). Bên WP phải làm thêm REST API.
 - Khác: …
 
@@ -190,11 +190,11 @@ Thiết kế hiện tại ([04](04-kien-truc-dich.md) §5) chấp nhận nhảy 
 - [ ] **A (đề xuất).** Không đặt hạn. Sau GĐ7, lập danh sách plugin còn đọc `local_ledger`; khi danh sách rỗng thì mới tắt mirror.
 - [ ] B. Đặt hạn cố định (ví dụ 6 tháng sau khi chuyển hết), các plugin phải chuyển sang API trước hạn.
 
-### Q22. Thuế suất chuẩn nằm ở đâu? *(phát hiện 29/10, [15](15-doi-chieu-du-lieu-ke-toan.md) §6)*
+### Q22. Thuế suất chuẩn nằm ở đâu? *(phát hiện 29/10, [15](15-doi-chieu-du-lieu-ke-toan.md) §6)* — **ĐÃ CHỐT 30/10: A** (D19)
 
 WP ghi 8% cho mọi mã có giá; kế toán khai 5% / 10% / 0% cho 1.021 mã. Giá bán là giá niêm yết đã gồm thuế, nên thuế suất quyết định tiền thuế trên hoá đơn (330.000đ: 5% → thuế 15.714đ; 8% → 24.444đ), không đổi số tiền khách trả.
 
-- [ ] **A (đề xuất).** Thuế suất theo danh mục kế toán (đã khai từng mã, có `KCT`); rà lại 1.021 mã lệch trước khi thí điểm. POS mới đã tính theo cách này.
+- [x] **A (đã chọn 30/10).** Thuế suất theo danh mục kế toán (đã khai từng mã, có `KCT`); rà lại 1.021 mã lệch trước khi thí điểm. POS mới đã tính theo cách này.
 - [ ] B. Theo WP hiện tại. Khi đó cần sửa lại danh mục kế toán cho khớp.
 - Kèm theo: các mã lệch ĐVT (231, [15](15-doi-chieu-du-lieu-ke-toan.md) §6) và 6 mã có giá ở WP mà kế toán chưa có.
 

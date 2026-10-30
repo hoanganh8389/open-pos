@@ -47,12 +47,14 @@ Bảng duy nhất, thay cho hai bảng "chốt lần 1 / lần 2" trước đây
 | D10 | Danh mục, giá, tồn, khuyến mãi | **POS chỉ đọc qua API nhóm A** ([06](06-hop-dong-api.md) nhóm A). POS không tự đồng bộ hay lưu bản gốc | Chốt |
 | D11 | Ai trừ tồn | **Bên giữ tồn trừ**, ngay khi nhận đơn / phiếu. Client không bao giờ tự trừ. Cách trừ (cùng transaction hay hai bước) phụ thuộc D13 | Sửa (trước ghi cứng "bên kế toán") |
 | D12 | API chưa có | **Fake API (MSW) trong `tgs_pos_react`**, đúng hợp đồng ở [06](06-hop-dong-api.md), bật dần sang API thật theo từng nhóm ([13](13-fake-api.md)). Chỗ dùng dữ liệu giả đánh dấu 🧪 **FAKE** | Chốt |
-| D13 | **Ai cung cấp API nhóm A** (danh mục, giá, tồn, khuyến mãi) | Hai ứng viên: **`tgs_shop_management`** (phần mềm quản lý kho, MySQL multisite) hoặc **tgs-ketoan** (PG). Khuyến mãi cũng sẽ chuyển sang API. Hệ quả của từng nhánh: xem bên dưới | **Chưa chốt** |
+| D13 | **Ai cung cấp API nhóm A** (danh mục, giá, tồn, khuyến mãi) | **Nhánh K: phần mềm kế toán (PG)** cung cấp danh mục, giá, barcode, tồn tức thời, lô / HSD. WP giữ bản sao đầy đủ để bán được khi kế toán hỏng ([16](16-che-do-du-phong.md)). Bên kế toán cần: sửa lỗi con trỏ `feed`, nạp giá / barcode / lô, có tồn tức thời tách khỏi định khoản ([15](15-doi-chieu-du-lieu-ke-toan.md)) | **Chốt (30/10)** |
 | D14 | Khuyến mãi khi offline | **Phải đủ khuyến mãi khi offline.** API nhóm A trả **định nghĩa chương trình** (loại, điều kiện, lịch, chi nhánh, nhóm quà), không chỉ trả kết quả tính. Engine viết bằng TypeScript, **cùng một code** chạy ở client (tính khi bán, kể cả offline) và ở module `pos` (tính lại khi chốt đơn). Cách chia sẻ code giữa hai repo: [04](04-kien-truc-dich.md) | Chốt |
 | D15 | Quét camera | **zxing-wasm qua package `barcode-detector`**: dùng `BarcodeDetector` gốc của trình duyệt nếu có, không có thì chạy zxing-wasm. Bỏ `html5-qrcode`. Bản Capacitor dùng ML Kit. Tất cả nằm sau interface `platform/Scanner` | Chốt |
 | D16 | Phiếu kho và phiếu tiền | **Phiếu làm đổi tồn đi cùng chỗ với tồn; phiếu làm đổi tiền đi cùng chỗ với đơn bán.** Chuyển kho, đề nghị điều chuyển, xuất điều chỉnh, kiểm kê → bên giữ tồn (D13). Quỹ két, chuyển tiền → module `pos` / kế toán (PG), vì tiền bán tiền mặt đã nằm ở PG và `cash_transfer` đã có sẵn | Chốt |
 | D17 | **Lưu cả vào `local_ledger`** | **PG là nguồn gốc, `local_ledger*` là bản sao một chiều PG → MySQL.** Không ghi đồng thời hai nơi trong cùng request. Cách làm: xem bên dưới | Chốt (27/10) |
 | D18 | Thư viện giao diện (Q9 cũ) | **Tailwind 4 + shadcn/ui** (Radix bên dưới). Màu / cỡ chữ / bo góc khai một lần bằng CSS variables; code không viết mã màu hex hay cỡ `[13px]` trong JSX. Nâng Tailwind 3 → 4 trong bước chuyển TypeScript. Chi tiết: [07](07-frontend-react.md) §1, §1.1 | Chốt (27/10) |
+| D19 | Thuế suất (Q22) | **Theo danh mục kế toán** (khai từng mã, có `KCT`). Giá bán là giá niêm yết đã gồm thuế; thuế tách ngược. 1.021 mã đang lệch với WP (WP ghi 8% hết) cần rà trước thí điểm ([15](15-doi-chieu-du-lieu-ke-toan.md) §6) | Chốt (30/10) |
+| D20 | Chế độ dự phòng | Kế toán hỏng vẫn bán: chỉ bán + thu tiền mặt / CK; hoàn, phiếu kho chờ. Đơn ghi hai nơi (máy + WP) bằng đúng khoá bản sao, phát lại khi kế toán sống lại. Hoá đơn điện tử vẫn phát hành trong ngày qua plugin Viettel ở WP. Mã bill giữ cơ chế hiện có. Đội POS làm cả phần WP ([16](16-che-do-du-phong.md)) | Chốt (30/10) |
 
 ### Bản sao `local_ledger` (D17)
 
@@ -76,7 +78,7 @@ Bảng duy nhất, thay cho hai bảng "chốt lần 1 / lần 2" trước đây
 
 **Lưu ý:** bản sao chỉ để **đọc**. Mọi quyết định ghi (tồn lúc chốt, tiền, số phiếu) vẫn lấy ở nguồn gốc. Khi WP chậm hoặc chết, bán hàng vẫn chạy; hàng đợi `ledger.mirror` dồn lại và tự đẩy khi WP sống lại.
 
-### Hệ quả của D13 (để chọn sau)
+### Hệ quả của D13 (đã chọn nhánh K ngày 30/10; giữ bảng để tham khảo)
 
 | | Nhánh K: tgs-ketoan giữ tồn | Nhánh W: `tgs_shop_management` giữ tồn |
 |---|---|---|
@@ -121,6 +123,7 @@ Bảng duy nhất, thay cho hai bảng "chốt lần 1 / lần 2" trước đây
 | [13-fake-api.md](13-fake-api.md) | Fake API bằng MSW: hành vi giả lập, kịch bản lỗi, endpoint 🧪 FAKE theo nhóm, fixture, chuyển sang API thật | Đã cập nhật 27/10 |
 | [14-phu-luc-cho-nguon-nhom-a.md](14-phu-luc-cho-nguon-nhom-a.md) | Gợi ý cho bên cung cấp nhóm A: dữ liệu POS cần, lệnh reserve / release tồn, bảng tồn / danh mục / phiếu kho cho nhánh K, việc cần làm ở `tgs_shop_management` cho nhánh W | Mới 27/10 |
 | [15-doi-chieu-du-lieu-ke-toan.md](15-doi-chieu-du-lieu-ke-toan.md) | Khảo sát repo + DB kế toán: POS lấy được gì (danh mục, thuế, nhóm, luồng feed), còn thiếu gì (giá, barcode, lô / HSD, tồn tức thời) | Mới 29/10 |
+| [16-che-do-du-phong.md](16-che-do-du-phong.md) | Lưu dữ liệu hai nơi (kế toán nguồn, WP bản sao) và chế độ dự phòng khi kế toán hỏng: bật / tắt, được làm gì, ghi đơn hai nơi, phát lại, hoá đơn điện tử trong ngày, việc cần làm | Mới 30/10 |
 | `anh/` | Ảnh chụp giao diện hiện tại (shop1, 23/10/2026) | |
 
 ## Đọc nhanh

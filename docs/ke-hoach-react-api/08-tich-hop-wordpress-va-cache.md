@@ -24,9 +24,11 @@
 
 Không thuộc phạm vi POS (D10). POS đọc qua API nhóm A ([06](06-hop-dong-api.md) §2.2-2.3).
 
-Bản trước có mô tả cơ chế đồng bộ danh mục WP → PG (`/pos/sync/*`, hàng đợi `wp_tgs_acc_catalog_queue`, đối chiếu checksum đêm). Phần đó chỉ cần khi D13 chọn nhánh K mà danh mục vẫn quản lý ở WP. Nó đã chuyển sang [14](14-phu-luc-cho-nguon-nhom-a.md) §3.
+**Cập nhật 30/10 (D13 = K, [16](16-che-do-du-phong.md)):** danh mục, giá, barcode, lô / HSD quản lý ở kế toán. Chiều đồng bộ là **kế toán → WP** (bản sao để dự phòng): WP kéo `catalog/feed/*` rồi ghi đè theo SKU vào bảng sản phẩm / bảng giá / lô; các màn sửa danh mục ở WP chuyển sang chỉ đọc. Cơ chế WP → PG ở [14](14-phu-luc-cho-nguon-nhom-a.md) §3 chỉ dùng một lần khi nạp dữ liệu ban đầu.
 
 ## 3. Bản sao `local_ledger` (D17)
+
+> **Mở rộng 30/10 ([16](16-che-do-du-phong.md) §2):** (1) bản sao gồm cả **phiếu kho** (nhập mua, trả NCC, chuyển kho, điều chỉnh, kiểm kê) để tồn ở WP đúng khi dự phòng; (2) ghi đè **tại chỗ**, giữ nguyên `local_ledger_id` — plugin hoá đơn Viettel gắn hoá đơn theo id này; (3) thêm endpoint `POST /wp-json/tgs-pos/v1/fallback-orders` ghi đơn dự phòng bằng cùng khoá `pg:<uuid>`.
 
 ### 3.1 Luồng
 
