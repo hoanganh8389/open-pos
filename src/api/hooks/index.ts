@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../client'
 import { submitOrder } from '../orders'
-import type { Bootstrap, OrderDraft, Product, StockLevel } from '../types'
+import type { Bootstrap, Customer, OrderDraft, Product, StockLevel } from '../types'
 
 // Màn hình chỉ lấy dữ liệu qua các hook này, không import JSON hay gọi fetch trực tiếp (docs 07).
 
@@ -23,6 +23,20 @@ export function useCatalogSearch(q: string) {
     enabled: term.length > 0,
     placeholderData: keepPreviousData,
     staleTime: 60_000,
+  })
+}
+
+/** Tìm khách theo SĐT (từ 3 số) hoặc tên (từ 2 ký tự). */
+export function useCustomerSearch(q: string) {
+  const term = q.trim()
+  const digits = term.replace(/\D/g, '')
+  const enabled = /^[\d\s.+-]+$/.test(term) ? digits.length >= 3 : term.length >= 2
+  return useQuery({
+    queryKey: ['customers', 'search', term],
+    queryFn: ({ signal }) => api.get<Customer[]>('/pos/customers', { q: term }, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
   })
 }
 

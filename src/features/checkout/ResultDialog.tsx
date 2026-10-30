@@ -25,6 +25,10 @@ export function ResultDialog({ result, onClose }: { result: SubmitOrderResult | 
         {order && (
           <dl className="space-y-1 text-sm">
             <div className="flex justify-between">
+              <dt>Khách</dt>
+              <dd>{order.customer.id ? `${order.customer.name} · ${order.customer.phone}` : 'Khách lẻ'}</dd>
+            </div>
+            <div className="flex justify-between">
               <dt>Số dòng hàng</dt>
               <dd>{order.lines.length}</dd>
             </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/client'
-import { addProduct, activeTab, initialCart, setDiscount, type CartProduct } from '@/features/cart/cartLogic'
+import { addProduct, activeTab, initialCart, setCustomer, setDiscount, type CartProduct } from '@/features/cart/cartLogic'
 import { buildDraft, classifyFailure, localBusinessDate, precheck, quickCashAmounts } from './checkout'
 
 const NOW = Date.UTC(2026, 9, 31, 2, 0, 0)
@@ -33,6 +33,16 @@ describe('dựng đơn gửi server', () => {
   it('không có số phiếu giữ trước thì không gửi trường reservedCode', () => {
     const tab = activeTab(addProduct(initialCart(NOW), biomil, NOW))
     expect('reservedCode' in buildDraft(tab, { ...ctx, reservedCode: undefined }, { mode: 'credit' })).toBe(false)
+  })
+
+  it('khách: lẻ / khách đã có (partnerId) / khách mới (SĐT + tên)', () => {
+    const base = addProduct(initialCart(NOW), biomil, NOW)
+    const pay = { mode: 'credit' } as const
+    expect(buildDraft(activeTab(base), ctx, pay).customer).toEqual({ retail: true })
+    const old = setCustomer(base, { id: 'kh-0001', name: 'A', phone: '0909000001' }, NOW)
+    expect(buildDraft(activeTab(old), ctx, pay).customer).toEqual({ partnerId: 'kh-0001' })
+    const fresh = setCustomer(base, { name: 'Khách mới', phone: '0909000009' }, NOW)
+    expect(buildDraft(activeTab(fresh), ctx, pay).customer).toEqual({ phone: '0909000009', name: 'Khách mới' })
   })
 
   it('ngày bán theo giờ máy', () => {

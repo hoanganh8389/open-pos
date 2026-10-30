@@ -1,6 +1,7 @@
 // Kho dữ liệu của fake API, giữ trong bộ nhớ. Tạo đơn xong thì tồn, danh sách đơn
 // đều thấy thay đổi. Tải lại trang là về dữ liệu ban đầu (chưa lưu IndexedDB, docs 13 §1).
 import type { Order, Product } from '@/api/types'
+import { fakeCustomers } from './fakeCustomers'
 import productsFixture from './fixtures/products.json'
 import stockFixture from './fixtures/stock.json'
 
@@ -23,6 +24,7 @@ function createDb() {
     productsBySku: new Map(products.map((p) => [p.sku, p])),
     stock: new Map(Object.entries(stockFixture as Record<string, number>)),
     reservations: [] as Reservation[],
+    customers: fakeCustomers(),
     orders: new Map<string, Order>(),
     idempotency: new Map<string, IdempotencyRecord>(),
     /** Khoá đã trả IN_PROGRESS một lần (kịch bản in_progress). */

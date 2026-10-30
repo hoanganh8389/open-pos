@@ -21,6 +21,11 @@ export type Product = S['Product']
 export type CatalogSnapshot = S['CatalogSnapshot']
 export type StockLevel = S['StockLevel']
 
+// Khách hàng
+export type Customer = S['Customer']
+export type CustomerDraft = S['CustomerDraft']
+export type OrderCustomer = S['OrderCustomer']
+
 // Đơn bán
 export type ManualDiscount = S['ManualDiscount']
 export type OrderLineDraft = S['OrderLineDraft']

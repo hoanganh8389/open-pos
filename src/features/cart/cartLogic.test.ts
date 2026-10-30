@@ -13,6 +13,7 @@ import {
   removeLine,
   resetTab,
   setDiscount,
+  setCustomer,
   setQty,
   startCheckout,
   switchTab,
@@ -164,6 +165,21 @@ describe('cập nhật giỏ theo danh mục mới', () => {
     const s = addProduct(initialCart(NOW), biomil, NOW)
     const same = new Map([[biomil.sku, { ...biomil, groupCode: '', barcode: '', isGift: false }]])
     expect(syncCatalog(s, same, NOW + 1).state).toBe(s)
+  })
+})
+
+describe('khách của hoá đơn', () => {
+  it('mỗi tab một khách; bỏ chọn = khách lẻ; tab đang dở thanh toán thì không đổi được', () => {
+    let s = setCustomer(initialCart(NOW), { id: 'kh-0001', name: 'Nguyễn Văn A', phone: '0909000001' }, NOW)
+    s = newTab(s, NOW)
+    expect(activeTab(s).customer).toBeUndefined()
+    s = switchTab(s, s.tabs[0]!.id)
+    expect(activeTab(s).customer?.id).toBe('kh-0001')
+    s = setCustomer(s, undefined, NOW)
+    expect('customer' in activeTab(s)).toBe(false)
+    s = startCheckout(setCustomer(s, { name: 'B', phone: '0909000002' }, NOW), s.activeId, 'k', {} as OrderDraft, NOW)
+    expect(setCustomer(s, undefined, NOW)).toBe(s)
+    expect(activeTab(resetTab(s, s.activeId, NOW)).customer).toBeUndefined()
   })
 })
 

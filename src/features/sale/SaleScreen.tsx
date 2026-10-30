@@ -12,17 +12,19 @@ import { isLocked, tabTotals, toCartProduct } from '@/features/cart/cartLogic'
 import { hydrateCart, useActiveTab, useCart } from '@/features/cart/store'
 import { ProductSearch } from '@/features/catalog/ProductSearch'
 import { useCatalog } from '@/features/catalog/useCatalog'
+import { CustomerPicker } from '@/features/customer/CustomerPicker'
 import { CashDialog } from '@/features/checkout/CashDialog'
 import { ResultDialog } from '@/features/checkout/ResultDialog'
 import { useCheckout } from '@/features/checkout/useCheckout'
 
 // Màn bán hàng mới (docs 07 §2 features/sale). Bố cục theo màn cũ để thu ngân quen tay:
 // trên = tìm hàng + thông tin phiếu; giữa = tab hoá đơn + giỏ; phải = khách, tổng tiền, thanh toán.
-// Phím: F2 về ô tìm hàng, F9 thanh toán tiền mặt.
+// Phím: F2 về ô tìm hàng, F4 tìm khách, F9 thanh toán tiền mặt.
 
 export default function SaleScreen() {
   const boot = useBootstrap()
   const searchRef = useRef<HTMLInputElement>(null)
+  const customerRef = useRef<HTMLInputElement>(null)
   const ready = useCart((s) => s.ready)
   const addProduct = useCart((s) => s.addProduct)
   const tab = useActiveTab()
@@ -67,6 +69,9 @@ export default function SaleScreen() {
       if (e.key === 'F2') {
         e.preventDefault()
         searchRef.current?.focus()
+      } else if (e.key === 'F4') {
+        e.preventDefault()
+        customerRef.current?.focus()
       } else if (e.key === 'F9') {
         e.preventDefault()
         onPayKey()
@@ -157,7 +162,9 @@ export default function SaleScreen() {
         <aside className="flex w-80 shrink-0 flex-col gap-3 rounded-lg border bg-card p-3">
           <section>
             <h2 className="text-sm font-medium text-muted-foreground">Khách hàng</h2>
-            <p className="mt-1 font-medium">Khách lẻ</p>
+            <div className="mt-1">
+              <CustomerPicker ref={customerRef} />
+            </div>
           </section>
           <section className="mt-auto space-y-1 border-t pt-3 text-sm">
             <div className="flex justify-between">

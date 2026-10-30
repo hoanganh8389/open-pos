@@ -17,6 +17,8 @@ tags:
   - name: Phiên
   - name: Danh mục Ⓐ
     description: Nhóm A — bên cung cấp chưa chốt (D13); module pos chuyển tiếp qua adapter source-a.
+  - name: Khách hàng
+    description: Bên giữ khách theo Q17 (đề xuất module pos / PG).
   - name: Đơn bán
 
 security:
@@ -179,6 +181,49 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/StockLevel' }
 
+  /pos/customers:
+    get:
+      tags: [Khách hàng]
+      summary: Tìm khách theo SĐT (đúng hoặc đầu số) / tên (không dấu)
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1 } }
+        - { name: scope, in: query, schema: { type: string, enum: [branch, all], default: all } }
+      responses:
+        '200':
+          description: Tối đa 20 khách, SĐT trùng đúng đứng đầu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { type: array, items: { $ref: '#/components/schemas/Customer' } }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Khách hàng]
+      summary: Tạo khách. Trùng SĐT → 409 CONFLICT, details.existing là khách đã có
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerDraft' }
+      responses:
+        '201': { $ref: '#/components/responses/Customer' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /pos/customers/lookup:
+    get:
+      tags: [Khách hàng]
+      summary: Tra đúng một khách theo SĐT (quét / gõ đủ số)
+      parameters:
+        - { name: phone, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Customer' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /pos/orders:
     post:
       tags: [Đơn bán]
@@ -271,6 +316,16 @@ components:
               data:
                 type: array
                 items: { $ref: '#/components/schemas/Product' }
+    Customer:
+      description: Khách hàng
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok, data]
+            properties:
+              ok: { const: true }
+              data: { $ref: '#/components/schemas/Customer' }
     Order:
       description: Đơn
       content:
@@ -501,6 +556,38 @@ components:
         promotionsVersion: { type: string }
         offlineCreatedAt: { type: string, format: date-time, description: Có = đơn từ hàng đợi offline, luôn được nhận }
 
+    Customer:
+      type: object
+      required: [id, name, phone, address, taxCode, email, orderCount]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        phone: { type: string, description: 'SĐT chuẩn hoá: chỉ chữ số, bắt đầu bằng 0' }
+        address: { type: string }
+        taxCode: { type: string, description: MST (khách lấy hoá đơn công ty) }
+        email: { type: string }
+        orderCount: { type: integer }
+        lastOrderAt: { type: [string, 'null'], format: date-time }
+
+    CustomerDraft:
+      type: object
+      required: [name, phone]
+      properties:
+        name: { type: string, minLength: 1 }
+        phone: { type: string, pattern: '^0\d{9}$' }
+        address: { type: string }
+        taxCode: { type: string }
+        email: { type: string }
+
+    OrderCustomer:
+      description: Khách trên đơn (bản chụp lúc bán). id rỗng = khách lẻ.
+      type: object
+      required: [id, name, phone]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        phone: { type: string }
+
     OrderLine:
       allOf:
         - $ref: '#/components/schemas/OrderLineDraft'
@@ -515,13 +602,14 @@ components:
 
     Order:
       type: object
-      required: [id, code, status, businessDate, createdAt, lines, subtotal, taxTotal, total, payment, flags, mirror]
+      required: [id, code, status, businessDate, createdAt, customer, lines, subtotal, taxTotal, total, payment, flags, mirror]
       properties:
         id: { type: string }
         code: { type: string, maxLength: 12 }
         status: { type: string, enum: [completed, awaiting_payment, cancelled] }
         businessDate: { type: string, format: date }
         createdAt: { type: string, format: date-time }
+        customer: { $ref: '#/components/schemas/OrderCustomer' }
         lines: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }
         subtotal: { $ref: '#/components/schemas/Vnd' }
         taxTotal: { $ref: '#/components/schemas/Vnd' }

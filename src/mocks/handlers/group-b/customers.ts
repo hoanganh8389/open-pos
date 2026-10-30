@@ -1,0 +1,63 @@
+import { http } from 'msw'
+import { foldVietnamese, isFullPhone, matchesAllWords, normalizePhone } from '@tgs/pos-core'
+import type { Customer, CustomerDraft } from '@/api/types'
+import { db } from '../../db'
+import { fail, guard, ok, url } from '../../respond'
+
+// 🧪 FAKE nhóm B (docs 06 §2.4). Bên giữ khách thật: Q17.
+
+const LIMIT = 20
+
+export function findByPhone(phone: string): Customer | undefined {
+  const p = normalizePhone(phone)
+  return db.customers.find((c) => c.phone === p)
+}
+
+export function createCustomer(d: CustomerDraft): Customer {
+  const c: Customer = {
+    id: `kh-${String(db.customers.length + 1).padStart(4, '0')}`,
+    name: d.name.trim(),
+    phone: normalizePhone(d.phone),
+    address: d.address?.trim() ?? '',
+    taxCode: d.taxCode?.trim() ?? '',
+    email: d.email?.trim() ?? '',
+    orderCount: 0,
+    lastOrderAt: null,
+  }
+  db.customers.push(c)
+  return c
+}
+
+export const customerHandlers = [
+  http.get(url('/pos/customers'), async ({ request }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const q = new URL(request.url).searchParams.get('q')?.trim() ?? ''
+    if (!q) return fail('VALIDATION_ERROR', { field: 'q' }, 'Nhập SĐT hoặc tên để tìm')
+    const phone = normalizePhone(q)
+    const byPhone = /^\d{3,}$/.test(phone)
+    const hits = byPhone
+      ? db.customers.filter((c) => c.phone.includes(phone)).sort((a, b) => Number(b.phone === phone) - Number(a.phone === phone))
+      : db.customers.filter((c) => matchesAllWords(c.name, q)).sort((a, b) => Number(foldVietnamese(b.name).startsWith(foldVietnamese(q))) - Number(foldVietnamese(a.name).startsWith(foldVietnamese(q))))
+    return ok<Customer[]>(hits.slice(0, LIMIT))
+  }),
+
+  http.get(url('/pos/customers/lookup'), async ({ request }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const phone = new URL(request.url).searchParams.get('phone') ?? ''
+    const c = findByPhone(phone)
+    return c ? ok(c) : fail('NOT_FOUND', { phone }, 'Chưa có khách với SĐT này', 404)
+  }),
+
+  http.post(url('/pos/customers'), async ({ request }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const d = (await request.json().catch(() => null)) as CustomerDraft | null
+    if (!d?.name?.trim()) return fail('VALIDATION_ERROR', { field: 'name' }, 'Thiếu tên khách')
+    if (!isFullPhone(normalizePhone(d.phone ?? ''))) return fail('VALIDATION_ERROR', { field: 'phone' }, 'SĐT phải có 10 số, bắt đầu bằng 0')
+    const existing = findByPhone(d.phone)
+    if (existing) return fail('CONFLICT', { existing }, `SĐT ${existing.phone} đã là khách ${existing.name}`)
+    return ok(createCustomer(d), { status: 201 })
+  }),
+]

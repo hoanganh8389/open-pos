@@ -150,6 +150,24 @@ describe('POST /pos/orders', () => {
     expect((err as ApiError).details).toEqual([{ sku: p.sku }])
   })
 
+  it('khách mới (SĐT + tên) được tạo khi chốt đơn; lần sau dùng lại theo SĐT', async () => {
+    const p = productWithStock(5)
+    const first = await submitOrder(draftFor(p, 1, { customer: { phone: '0909 777 888', name: 'Khách Mới Test' } }), uuidv7())
+    expect(first.order.customer).toMatchObject({ name: 'Khách Mới Test', phone: '0909777888' })
+    expect(first.order.customer.id).not.toBe('')
+    const again = await submitOrder(draftFor(p, 1, { customer: { phone: '0909777888', name: 'Tên khác' } }), uuidv7())
+    expect(again.order.customer.id).toBe(first.order.customer.id)
+    expect(db.customers.find((c) => c.id === first.order.customer.id)?.orderCount).toBe(2)
+  })
+
+  it('khách đã có theo id; khách lẻ; SĐT sai thì từ chối', async () => {
+    const p = productWithStock(5)
+    const known = db.customers[0]!
+    expect((await submitOrder(draftFor(p, 1, { customer: { partnerId: known.id } }), uuidv7())).order.customer.name).toBe(known.name)
+    expect((await submitOrder(draftFor(p, 1), uuidv7())).order.customer).toEqual({ id: '', name: 'Khách lẻ', phone: '' })
+    expect(await codeOf(submitOrder(draftFor(p, 1, { customer: { phone: '0909', name: 'X' } }), uuidv7()))).toBe('VALIDATION_ERROR')
+  })
+
   it('khách đưa thiếu tiền → CASH_INSUFFICIENT', async () => {
     const p = productWithStock(1)
     expect(await codeOf(submitOrder(draftFor(p, 1, { payment: { mode: 'cash', cashGiven: 0 } }), uuidv7()))).toBe(

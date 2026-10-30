@@ -129,6 +129,25 @@ describe('hợp đồng danh mục Ⓐ', () => {
   })
 })
 
+describe('hợp đồng khách hàng', () => {
+  it('tìm theo SĐT / tên, tra đúng SĐT, tạo mới, trùng SĐT', async () => {
+    const known = db.customers[0]!
+    const h = { 'Idempotency-Key': uuidv7() }
+    const results = [
+      await call('GET', '/pos/customers', '/pos/customers'),
+      await call('GET', '/pos/customers', `/pos/customers?q=${known.phone.slice(0, 6)}`),
+      await call('GET', '/pos/customers', '/pos/customers?q=nguyen'),
+      await call('GET', '/pos/customers/lookup', `/pos/customers/lookup?phone=${known.phone}`),
+      await call('GET', '/pos/customers/lookup', '/pos/customers/lookup?phone=0000000000'),
+      await call('POST', '/pos/customers', '/pos/customers', { name: 'Khách test', phone: '0901 234 567' }, h),
+      await call('POST', '/pos/customers', '/pos/customers', { name: 'Trùng', phone: known.phone }, { 'Idempotency-Key': uuidv7() }),
+      await call('POST', '/pos/customers', '/pos/customers', { name: 'Sai số', phone: '123' }, { 'Idempotency-Key': uuidv7() }),
+    ]
+    expect(results.map((r) => r.status)).toEqual([422, 200, 200, 200, 404, 201, 409, 422])
+    for (const r of results) expect(r.errors).toBe('No errors')
+  })
+})
+
 describe('hợp đồng đơn bán', () => {
   it('OrderDraft client gửi đi khớp schema', () => {
     const validate = schemaValidator('OrderDraft')

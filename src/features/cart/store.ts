@@ -13,6 +13,7 @@ type CartStore = cart.CartState & {
   setQty: (lineId: string, qty: number) => void
   setDiscount: (lineId: string, discount: ManualDiscount | undefined) => void
   removeLine: (lineId: string) => void
+  setCustomer: (customer: cart.CartCustomer | undefined) => void
   newTab: () => void
   switchTab: (tabId: string) => void
   closeTab: (tabId: string) => void
@@ -33,6 +34,7 @@ export const useCart = create<CartStore>((set) => {
     setQty: (id, qty) => apply((s, now) => cart.setQty(s, id, qty, now)),
     setDiscount: (id, d) => apply((s, now) => cart.setDiscount(s, id, d, now)),
     removeLine: (id) => apply((s, now) => cart.removeLine(s, id, now)),
+    setCustomer: (c) => apply((s, now) => cart.setCustomer(s, c, now)),
     newTab: () => apply((s, now) => cart.newTab(s, now)),
     switchTab: (id) => apply((s) => cart.switchTab(s, id)),
     closeTab: (id) => apply((s, now) => cart.closeTab(s, id, now)),

@@ -36,7 +36,11 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
     businessDate: ctx.businessDate,
     shiftId: ctx.shiftId,
     exportReasonCode: 'XBA',
-    customer: { retail: true },
+    customer: tab.customer?.id
+      ? { partnerId: tab.customer.id }
+      : tab.customer
+        ? { phone: tab.customer.phone, name: tab.customer.name }
+        : { retail: true },
     lines: tab.lines.map((l) => ({
       lineId: l.lineId,
       productId: l.product.id,

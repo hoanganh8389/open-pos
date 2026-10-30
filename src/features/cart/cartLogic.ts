@@ -17,12 +17,16 @@ export type CartLine = {
   manualDiscount?: ManualDiscount
 }
 
+/** Khách của hoá đơn. Không có = khách lẻ. Có id = khách đã có; chỉ SĐT + tên = khách mới, tạo khi chốt đơn. */
+export type CartCustomer = { id?: string; name: string; phone: string; taxCode?: string }
+
 export type InvoiceTab = {
   /** = id đơn gửi lên server. */
   id: string
   /** Số thứ tự hiển thị: "Hoá đơn {no}". */
   no: number
   lines: CartLine[]
+  customer?: CartCustomer
   note: string
   /**
    * Lần bấm thanh toán đang dở: giữ cả key và nguyên đơn đã gửi, để mở lại trình duyệt vẫn gửi lại
@@ -81,6 +85,17 @@ export function closeTab(state: CartState, tabId: string, now: number): CartStat
   if (tabs.length === 0) return initialCart(now)
   const activeId = state.activeId === tabId ? tabs[Math.min(index, tabs.length - 1)]!.id : state.activeId
   return { tabs, activeId }
+}
+
+export function setCustomer(state: CartState, customer: CartCustomer | undefined, now: number): CartState {
+  const tab = activeTab(state)
+  if (isLocked(tab)) return state
+  return updateTab(state, tab.id, now, (t) => {
+    const next = { ...t }
+    if (customer) next.customer = customer
+    else delete next.customer
+    return next
+  })
 }
 
 /** Thêm một đơn vị; dòng cùng mã chưa giảm giá tay thì cộng dồn số lượng. */

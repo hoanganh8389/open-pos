@@ -1,9 +1,10 @@
 import { HttpResponse, http } from 'msw'
-import { lineAmounts, requestHash, type ErrorCode } from '@tgs/pos-core'
-import type { CreateOrderResult, Order, OrderDraft, OrderLine } from '@/api/types'
+import { isFullPhone, lineAmounts, normalizePhone, requestHash, type ErrorCode } from '@tgs/pos-core'
+import type { CreateOrderResult, Customer, Order, OrderDraft, OrderLine } from '@/api/types'
 import { messageFor } from '@/core/messages/vi'
 import { MIN_TOTAL, QR_TTL_MS, availableQty, db, releaseReservations, takeSaleCode } from '../../db'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
+import { createCustomer, findByPhone } from './customers'
 import { isActive } from '../../scenarios'
 
 // 🧪 FAKE nhóm B (docs 06 §2.5, §3). Hành vi bám docs 04 §5 và 13 §2:
@@ -128,6 +129,9 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     return error('VALIDATION_ERROR', 422, { mode: 'split' }, 'Fake chưa hỗ trợ chia tiền')
   }
 
+  const customer = resolveCustomer(draft.customer)
+  if (typeof customer === 'string') return error('VALIDATION_ERROR', 422, { field: 'customer' }, customer)
+
   const [code, nextReservedCodes] = takeSaleCode(deviceId, draft.reservedCode)
   const order: Order = {
     id: draft.id,
@@ -135,6 +139,7 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     status: p.mode === 'qr' ? 'awaiting_payment' : 'completed',
     businessDate: draft.businessDate,
     createdAt: new Date().toISOString(),
+    customer: { id: customer?.id ?? '', name: customer?.name ?? 'Khách lẻ', phone: customer?.phone ?? '' },
     lines,
     subtotal,
     taxTotal,
@@ -156,7 +161,23 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
   }
 
   db.orders.set(order.id, order)
+  if (customer) {
+    customer.orderCount += 1
+    customer.lastOrderAt = order.createdAt
+  }
   return { status: 201, body: { ok: true, data: resultOf(order, nextReservedCodes) } }
+}
+
+/**
+ * Khách trên đơn: khách lẻ → null; theo id → khách đã có; theo SĐT + tên → khách có SĐT đó, chưa có thì tạo
+ * (tạo nhanh tại quầy, docs 06 §3). Trả chuỗi = lý do không nhận.
+ */
+function resolveCustomer(c: OrderDraft['customer']): Customer | null | string {
+  if ('retail' in c) return null
+  if ('partnerId' in c) return db.customers.find((x) => x.id === c.partnerId) ?? `Không có khách ${c.partnerId}`
+  if (!isFullPhone(normalizePhone(c.phone))) return 'SĐT khách phải có 10 số, bắt đầu bằng 0'
+  if (!c.name.trim()) return 'Thiếu tên khách'
+  return findByPhone(c.phone) ?? createCustomer({ name: c.name, phone: c.phone })
 }
 
 function resultOf(order: Order, nextReservedCodes: string[]): CreateOrderResult {

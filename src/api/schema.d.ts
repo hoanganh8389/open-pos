@@ -336,6 +336,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pos/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tìm khách theo SĐT (đúng hoặc đầu số) / tên (không dấu) */
+        get: {
+            parameters: {
+                query: {
+                    q: string;
+                    scope?: "branch" | "all";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Tối đa 20 khách, SĐT trùng đúng đứng đầu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["Customer"][];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Tạo khách. Trùng SĐT → 409 CONFLICT, details.existing là khách đã có */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Sinh mới cho mỗi lần người dùng bấm; giữ nguyên khi tự gửi lại do lỗi mạng. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CustomerDraft"];
+                };
+            };
+            responses: {
+                201: components["responses"]["Customer"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/customers/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tra đúng một khách theo SĐT (quét / gõ đủ số) */
+        get: {
+            parameters: {
+                query: {
+                    phone: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Customer"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/orders": {
         parameters: {
             query?: never;
@@ -628,6 +724,32 @@ export interface components {
              */
             offlineCreatedAt?: string;
         };
+        Customer: {
+            id: string;
+            name: string;
+            /** @description SĐT chuẩn hoá: chỉ chữ số, bắt đầu bằng 0 */
+            phone: string;
+            address: string;
+            /** @description MST (khách lấy hoá đơn công ty) */
+            taxCode: string;
+            email: string;
+            orderCount: number;
+            /** Format: date-time */
+            lastOrderAt?: string | null;
+        };
+        CustomerDraft: {
+            name: string;
+            phone: string;
+            address?: string;
+            taxCode?: string;
+            email?: string;
+        };
+        /** @description Khách trên đơn (bản chụp lúc bán). id rỗng = khách lẻ. */
+        OrderCustomer: {
+            id: string;
+            name: string;
+            phone: string;
+        };
         OrderLine: components["schemas"]["OrderLineDraft"] & {
             name: string;
             /** @description Giá gồm thuế server chốt */
@@ -646,6 +768,7 @@ export interface components {
             businessDate: string;
             /** Format: date-time */
             createdAt: string;
+            customer: components["schemas"]["OrderCustomer"];
             lines: components["schemas"]["OrderLine"][];
             subtotal: components["schemas"]["Vnd"];
             taxTotal: components["schemas"]["Vnd"];
@@ -712,6 +835,19 @@ export interface components {
                     /** @constant */
                     ok: true;
                     data: components["schemas"]["Product"][];
+                };
+            };
+        };
+        /** @description Khách hàng */
+        Customer: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @constant */
+                    ok: true;
+                    data: components["schemas"]["Customer"];
                 };
             };
         };
