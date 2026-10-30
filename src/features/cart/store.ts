@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ManualDiscount, OrderDraft } from '@/api/types'
+import type { ManualDiscount, OrderDraft, Product } from '@/api/types'
 import { posDb } from '@/core/db'
 import * as cart from './cartLogic'
 import { autoSave, loadCart, type AutoSave } from './cartPersistence'
@@ -19,6 +19,8 @@ type CartStore = cart.CartState & {
   resetTab: (tabId: string) => void
   startCheckout: (tabId: string, idempotencyKey: string, draft: OrderDraft) => void
   endCheckoutAttempt: (tabId: string) => void
+  /** Áp danh mục mới vào giỏ; trả về các SKU đã đổi giá. */
+  syncCatalog: (bySku: ReadonlyMap<string, Product>) => string[]
 }
 
 export const useCart = create<CartStore>((set) => {
@@ -37,6 +39,15 @@ export const useCart = create<CartStore>((set) => {
     resetTab: (id) => apply((s, now) => cart.resetTab(s, id, now)),
     startCheckout: (id, key, draft) => apply((s, now) => cart.startCheckout(s, id, key, draft, now)),
     endCheckoutAttempt: (id) => apply((s, now) => cart.endCheckoutAttempt(s, id, now)),
+    syncCatalog: (bySku) => {
+      let repriced: string[] = []
+      apply((s, now) => {
+        const r = cart.syncCatalog(s, bySku, now)
+        repriced = r.repriced
+        return r.state
+      })
+      return repriced
+    },
   }
 })
 

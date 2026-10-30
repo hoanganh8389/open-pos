@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../client'
 import { submitOrder } from '../orders'
-import type { Bootstrap, CatalogSnapshot, OrderDraft, Product, StockLevel } from '../types'
+import type { Bootstrap, OrderDraft, Product, StockLevel } from '../types'
 
 // Màn hình chỉ lấy dữ liệu qua các hook này, không import JSON hay gọi fetch trực tiếp (docs 07).
 
@@ -13,14 +13,7 @@ export function useBootstrap() {
   })
 }
 
-/** Toàn bộ catalog của chi nhánh, tải một lần (docs 06 §2.2). TODO: lưu Dexie + kéo delta `/changes`. */
-export function useCatalogSnapshot() {
-  return useQuery({
-    queryKey: ['catalog', 'snapshot'],
-    queryFn: ({ signal }) => api.get<CatalogSnapshot>('/pos/catalog/snapshot', undefined, signal),
-    staleTime: Infinity,
-  })
-}
+// Danh mục đầy đủ (lưu trên máy): features/catalog/useCatalog.ts.
 
 export function useCatalogSearch(q: string) {
   const term = q.trim()

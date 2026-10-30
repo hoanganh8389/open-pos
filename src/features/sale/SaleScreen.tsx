@@ -11,6 +11,7 @@ import { InvoiceTabs } from '@/features/cart/InvoiceTabs'
 import { isLocked, tabTotals, toCartProduct } from '@/features/cart/cartLogic'
 import { hydrateCart, useActiveTab, useCart } from '@/features/cart/store'
 import { ProductSearch } from '@/features/catalog/ProductSearch'
+import { useCatalog } from '@/features/catalog/useCatalog'
 import { CashDialog } from '@/features/checkout/CashDialog'
 import { ResultDialog } from '@/features/checkout/ResultDialog'
 import { useCheckout } from '@/features/checkout/useCheckout'
@@ -34,6 +35,15 @@ export default function SaleScreen() {
   useEffect(() => {
     void hydrateCart(() => toast.warning('Trình duyệt không cho lưu giỏ hàng: tải lại trang sẽ mất giỏ.'))
   }, [])
+
+  // Danh mục mới (phiên bản đổi / sau PRICE_CHANGED): áp giá mới vào giỏ để lần thanh toán sau khớp server.
+  const catalog = useCatalog()
+  const syncCatalog = useCart((s) => s.syncCatalog)
+  useEffect(() => {
+    if (!ready || !catalog.data) return
+    const repriced = syncCatalog(new Map(catalog.data.items.map((p) => [p.sku, p])))
+    if (repriced.length) toast.info(`Đã cập nhật giá mới cho ${repriced.length} mã trong giỏ: ${repriced.join(', ')}`)
+  }, [ready, catalog.data, syncCatalog])
 
   // Lỗi nghiệp vụ: báo một lần rồi thôi (giỏ đã mở khoá để sửa). Lỗi chưa rõ kết quả: hiện ở thanh "Gửi lại".
   useEffect(() => {
@@ -81,7 +91,13 @@ export default function SaleScreen() {
             onNotFound={(code) => toast.error(`Không tìm thấy mã ${code}`)}
           />
         </div>
-        {boot.isPending ? (
+        {boot.isError ? (
+          <Badge variant="destructive" title={boot.error.message}>
+            {catalog.data
+              ? `Không kết nối được máy chủ — đang dùng danh mục lưu trên máy (lưu lúc ${new Date(catalog.data.savedAt).toLocaleString('vi-VN')})`
+              : 'Không kết nối được máy chủ — máy chưa có danh mục, cần có mạng ở lần mở đầu tiên'}
+          </Badge>
+        ) : boot.isPending ? (
           <Skeleton className="h-6 w-96" />
         ) : (
           boot.data && (
@@ -94,6 +110,11 @@ export default function SaleScreen() {
                   ? new Date(boot.data.openShift.openedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
                   : '—'}
               </Badge>
+              {catalog.data?.source === 'stale' && (
+                <Badge variant="destructive" title="Không tải được danh mục mới; đang bán theo bản đã lưu trên máy">
+                  Danh mục lưu lúc {new Date(catalog.data.savedAt).toLocaleString('vi-VN')}
+                </Badge>
+              )}
               <Badge variant="secondary">{boot.data.branch.name}</Badge>
               <Badge variant="secondary">{boot.data.user.name}</Badge>
             </div>

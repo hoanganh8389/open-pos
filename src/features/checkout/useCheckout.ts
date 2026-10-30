@@ -7,6 +7,7 @@ import { submitOrder, type SubmitOrderResult } from '@/api/orders'
 import type { Bootstrap, OrderDraft, PaymentDraft } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { flushCart, useCart } from '@/features/cart/store'
+import { markCatalogOutdated } from '@/features/catalog/useCatalog'
 import { buildDraft, classifyFailure, localBusinessDate, precheck, type CheckoutFailure } from './checkout'
 
 // Điều phối chốt đơn trên màn bán hàng:
@@ -48,7 +49,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
       const f = classifyFailure(err, nameOf)
       if (f.kind === 'rejected') {
         endCheckoutAttempt(tabId)
-        if (f.code === 'PRICE_CHANGED') void queryClient.invalidateQueries({ queryKey: ['catalog'] })
+        if (f.code === 'PRICE_CHANGED') void markCatalogOutdated().then(() => queryClient.invalidateQueries({ queryKey: ['catalog'] }))
       }
       setFailure(f)
     } finally {

@@ -165,6 +165,34 @@ export function heldQtyBySku(state: CartState, excludeTabId: string): Map<string
   return held
 }
 
+/**
+ * Danh mục vừa cập nhật (giá / thuế / tên đổi): áp vào các dòng trong giỏ, để lần thanh toán sau không bị
+ * PRICE_CHANGED mãi. Bỏ qua tab đang dở thanh toán (đơn đã gửi đi với giá cũ). Trả về các SKU đã đổi giá.
+ */
+export function syncCatalog(
+  state: CartState,
+  bySku: ReadonlyMap<string, Product>,
+  now: number,
+): { state: CartState; repriced: string[] } {
+  const repriced = new Set<string>()
+  const tabs = state.tabs.map((t) => {
+    if (isLocked(t)) return t
+    let changed = false
+    const lines = t.lines.map((l) => {
+      const p = bySku.get(l.product.sku.toUpperCase()) ?? bySku.get(l.product.sku)
+      if (!p) return l
+      const next = toCartProduct(p)
+      if (next.price === l.product.price && next.taxRate === l.product.taxRate && next.name === l.product.name) return l
+      if (next.price !== l.product.price) repriced.add(l.product.sku)
+      changed = true
+      return { ...l, product: next }
+    })
+    return changed ? { ...t, lines, updatedAt: now } : t
+  })
+  const anyChanged = tabs.some((t, i) => t !== state.tabs[i])
+  return { state: anyChanged ? { ...state, tabs } : state, repriced: [...repriced] }
+}
+
 export function toCartProduct(p: Product): CartProduct {
   return { id: p.id, sku: p.sku, name: p.name, unitName: p.unitName, price: p.price, taxRate: p.taxRate }
 }

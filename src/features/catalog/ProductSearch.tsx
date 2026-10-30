@@ -1,12 +1,13 @@
 import { useDeferredValue, useMemo, useState, type KeyboardEvent, type Ref } from 'react'
 import { Search } from 'lucide-react'
 import { formatVnd } from '@tgs/pos-core'
-import { useCatalogSnapshot, useStock } from '@/api/hooks'
+import { useStock } from '@/api/hooks'
 import type { Product } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { buildCatalogIndex, findExact, searchCatalog } from './searchCatalog'
+import { useCatalog } from './useCatalog'
 
 // Ô tìm sản phẩm của màn bán hàng: gõ tên (không dấu) / SKU / quét barcode.
 // ↑ ↓ chọn dòng, Enter thêm vào giỏ (trùng mã thì thêm luôn), Esc đóng.
@@ -14,7 +15,7 @@ import { buildCatalogIndex, findExact, searchCatalog } from './searchCatalog'
 type Props = { onSelect: (product: Product) => void; onNotFound?: (code: string) => void; ref?: Ref<HTMLInputElement> }
 
 export function ProductSearch({ onSelect, onNotFound, ref }: Props) {
-  const catalog = useCatalogSnapshot()
+  const catalog = useCatalog()
   const index = useMemo(() => buildCatalogIndex(catalog.data?.items ?? []), [catalog.data])
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)

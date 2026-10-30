@@ -16,6 +16,7 @@ import {
   setQty,
   startCheckout,
   switchTab,
+  syncCatalog,
   TAB_TTL_MS,
   tabTotals,
   type CartProduct,
@@ -144,6 +145,25 @@ describe('khoá tab đang dở thanh toán', () => {
     s = endCheckoutAttempt(s, s.activeId, NOW)
     expect(activeTab(s).checkoutAttempt).toBeUndefined()
     expect(addProduct(s, kun, NOW)).not.toBe(s)
+  })
+})
+
+describe('cập nhật giỏ theo danh mục mới', () => {
+  it('đổi giá / thuế các dòng ở tab thường, bỏ qua tab đang dở thanh toán', () => {
+    let s = addProduct(initialCart(NOW), biomil, NOW)
+    s = addProduct(newTab(s, NOW), biomil, NOW)
+    s = startCheckout(s, s.activeId, 'k', {} as OrderDraft, NOW)
+    const fresh = new Map([[biomil.sku, { ...biomil, price: 330000, groupCode: '', barcode: '', isGift: false }]])
+    const { state, repriced } = syncCatalog(s, fresh, NOW + 1)
+    expect(repriced).toEqual(['100021001'])
+    expect(state.tabs[0]!.lines[0]!.product.price).toBe(330000)
+    expect(state.tabs[1]!.lines[0]!.product.price).toBe(325000)
+  })
+
+  it('không có gì đổi thì giữ nguyên state (không ghi IndexedDB thừa)', () => {
+    const s = addProduct(initialCart(NOW), biomil, NOW)
+    const same = new Map([[biomil.sku, { ...biomil, groupCode: '', barcode: '', isGift: false }]])
+    expect(syncCatalog(s, same, NOW + 1).state).toBe(s)
   })
 })
 

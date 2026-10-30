@@ -1,0 +1,48 @@
+import type { CatalogSnapshot } from '@/api/types'
+import type { PosDb } from '@/core/db'
+
+// Danh mục lưu trên máy (docs 07 §3, D5): mở màn bán hàng là có danh mục ngay, mất mạng / kế toán hỏng vẫn
+// tìm được hàng (chế độ dự phòng, docs 16 §3.3). Chỉ tải lại khi phiên bản bootstrap báo khác bản đang lưu.
+// TODO: khi API thật có /pos/catalog/changes thì kéo phần thay đổi thay vì tải lại cả danh mục.
+
+const KEY = 'catalog.snapshot'
+
+type Stored = CatalogSnapshot & { savedAt: number }
+
+/** network: vừa tải từ server; cache: bản lưu đúng phiên bản; stale: bản lưu cũ vì không tải được. */
+export type CatalogResult = CatalogSnapshot & { source: 'network' | 'cache' | 'stale'; savedAt: number }
+
+export async function readCatalog(db: PosDb): Promise<Stored | null> {
+  const row = await db.kv.get(KEY)
+  return (row?.value as Stored | undefined) ?? null
+}
+
+/**
+ * knownVersion: phiên bản danh mục bootstrap báo; undefined khi bootstrap chưa có (đang tải / mất mạng) —
+ * khi đó có bản lưu thì dùng luôn, chưa có mới tải.
+ */
+export async function loadCatalog(
+  db: PosDb,
+  knownVersion: string | undefined,
+  fetchSnapshot: () => Promise<CatalogSnapshot>,
+  now: () => number = Date.now,
+): Promise<CatalogResult> {
+  let cached: Stored | null = null
+  try {
+    cached = await readCatalog(db)
+  } catch {
+    // IndexedDB bị chặn: coi như chưa có bản lưu.
+  }
+  if (cached && (knownVersion === undefined || cached.version === knownVersion)) {
+    return { ...cached, source: 'cache' }
+  }
+  try {
+    const fresh = await fetchSnapshot()
+    const stored: Stored = { ...fresh, savedAt: now() }
+    await db.kv.put({ key: KEY, value: stored }).catch(() => undefined)
+    return { ...stored, source: 'network' }
+  } catch (err) {
+    if (cached) return { ...cached, source: 'stale' }
+    throw err
+  }
+}
