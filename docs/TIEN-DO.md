@@ -9,12 +9,12 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 
 | # | Việc | Ghi chú |
 |---|---|---|
-| 1 | Push lên remote: `tgs_pos_react` (từ `5aaae7e` trở đi) và `tgs_pos` (docs, từ `6b70b2d`) | Đang ở máy local, người dùng tự push |
+| 1 | Push: `tgs_pos_react` (các commit sau `a7c846f`) và `tgs_pos` nhánh `react` (chưa thấy nhánh remote theo dõi) | Người dùng tự push |
 | 5 | Giá theo bảng giá website (nguồn POS hiện tại dùng) | Đã có giá niêm yết + barcode thật từ dump `wp_global_product_name` (29/10). Còn thiếu: giá riêng từng shop (bảng giá website), ĐVT quy đổi, lô / HSD — không có trong dump, không có DB shop |
 | 9 | Báo bên kế toán lỗi con trỏ `feed/products` (cắt micro giây → lặp mãi) | docs 15 §5, có cách sửa gợi ý |
 | 11 | Việc phía WP cho chế độ dự phòng (docs 16 §7): bản sao danh mục + phiếu kho, endpoint fallback-orders, khoá màn sửa danh mục, job phát lại | Người dùng phụ trách cả phần WP |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
-| 7 | Gửi bên kế toán / kho các câu D13 (nguồn danh mục / giá / tồn), Q18 (ai viết module `pos`) | Gửi kèm docs 15 |
+| 7 | Gửi bên kế toán: Q18 (ai viết module `pos`); việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | Gửi kèm docs 15, 16 |
 | 8 | Catalog chưa lưu IndexedDB: mỗi lần mở trang tải lại toàn bộ (~1,4MB fixture) | Làm cùng lưu giỏ (Dexie) |
 
 ## Nhật ký
