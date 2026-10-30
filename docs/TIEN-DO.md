@@ -226,3 +226,23 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
     - Mỗi tab giữ khách riêng.
     - 5 kịch bản chốt đơn chạy lại: qua hết.
 - **Còn dở:** sửa thông tin khách tại chỗ (`PATCH`), tra MST lấy tên công ty, lịch sử mua của khách. Nơi giữ hồ sơ khách thật vẫn chờ Q17.
+
+### 30/10 11:56 — Xem / in bill (việc của 31/10)
+- `core/receipt.ts`: **một nguồn** dựng bill (model → HTML + CSS) cho cả xem trước và in, nên hai bản luôn giống nhau. Bố cục và câu chữ theo bill POS cũ (`tgs_pos/assets/js/pos-receipt-template.js`), khổ 80mm:
+  - cửa hàng, hotline, "PHIẾU BÁN HÀNG";
+  - số HĐ, ngày giờ, thu ngân, khách, SĐT che chỉ còn 4 số cuối;
+  - bảng Tên hàng / SL / Đơn giá / CK / Thành tiền;
+  - số lượng, tổng tiền hàng, giảm giá, TỔNG THANH TOÁN, thuế GTGT;
+  - tiền mặt / khách đưa / trả lại;
+  - chân bill như bill cũ.
+  Chạy dữ liệu giả thì in "BẢN THỬ — DỮ LIỆU GIẢ, KHÔNG CÓ GIÁ TRỊ" ở đầu và cuối bill.
+- `printReceipt` (iframe, `@page size: 80mm`), `ReceiptPreview`. Hộp kết quả chốt đơn có xem trước bill và nút "In bill (P)".
+- **Lỗi tìm ra khi chạy e2e và đã sửa:**
+  1. Cột số trong bill dính nhau ("2325.0002.000"): thêm khoảng cách giữa các cột.
+  2. **Lỗi chập chờn (1/3 lần):** quét mã rồi bấm F9 ngay thì React chưa vẽ lại, F9 đọc giỏ cũ (trống) và báo "Giỏ hàng trống". Sửa: F9 đọc giỏ trực tiếp từ store.
+- Commit `be4cdd0`.
+- **Kiểm:**
+  - `npm run check` 97/97 (+5 bill: che SĐT, CK / thành tiền dòng, tổng, khách lẻ, thoát ký tự HTML).
+  - Edge: đơn 2 Biomil (giảm 2.000) + 1 Kun, khách Lê Thanh Vy, khách đưa 700.000. Xem trước đúng: tổng 662.000, thuế 49.037, trả lại 38.000, SĐT `******5107`. Bấm P → trang in có `@page 80mm`, nội dung giống bản xem trước; xuất PDF 80mm, đã xem: rõ ràng, cột thẳng.
+  - Bộ kiểm chốt đơn chạy 5 lần liên tiếp: 5/5 qua (trước khi sửa F9: 2/3).
+- **Còn dở:** in tự động sau khi chốt đơn (tuỳ chọn), cài đặt thông tin cửa hàng trên bill (địa chỉ, giờ mở cửa, logo), in lại bill từ màn đơn hàng, bill Z, in qua máy in Bluetooth (bản mobile).
