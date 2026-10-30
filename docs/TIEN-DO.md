@@ -14,7 +14,7 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 9 | Báo bên kế toán lỗi con trỏ `feed/products` (cắt micro giây → lặp mãi) | docs 15 §5, có cách sửa gợi ý |
 | 11 | Việc phía WP cho chế độ dự phòng (docs 16 §7): bản sao danh mục + phiếu kho, endpoint fallback-orders, khoá màn sửa danh mục, job phát lại | Người dùng phụ trách cả phần WP |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
-| 7 | Gửi bên kế toán: Q18 (ai viết module `pos`); việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | Gửi kèm docs 15, 16 |
+| 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | Gửi kèm docs 15, 16 |
 | 8 | Catalog chưa lưu IndexedDB: mỗi lần mở trang tải lại toàn bộ (~1,4MB fixture) | Làm cùng lưu giỏ (Dexie) |
 
 ## Nhật ký
@@ -182,3 +182,8 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
   - Cảnh báo dự phòng kéo dài: 30 phút / 4 giờ / qua 0h.
 - Cập nhật docs 00 (D13 chốt, D19, D20, mục lục), 08 (bản sao mở rộng), 10 (D13, Q22 đã chọn). Kiểm link nội bộ: không có link hỏng.
 - Commit `d1d2577` (tgs_pos).
+
+### 30/10 11:19 — Chốt Q18
+- Module `pos` (server bán hàng, nằm trong repo kế toán) **do người khác viết**, chưa phân người. Nếu sau này phân cho người phụ trách POS thì người đó làm.
+- Phía POS bàn giao: hợp đồng `openapi/pos.yaml`, fake API làm mẫu hành vi (idempotency, giữ tồn QR, đơn offline…), contract test (`src/api/contract.test.ts`) để chạy với API thật.
+- Ghi vào docs 00 (phân vai), docs 10 (Q18). Commit `c3781f8` (tgs_pos).
