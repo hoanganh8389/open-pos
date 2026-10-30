@@ -205,3 +205,24 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
     4. Máy mới + mất mạng: báo "máy chưa có danh mục…".
   - 5 kịch bản chốt đơn chạy lại: qua hết.
 - **Ghi chú:** `indexedDB.databases()` của Edge chỉ liệt kê DB mới sau ~1,7 giây. Script kiểm lúc đầu đọc sớm, lại giữ kết nối IndexedDB nên chặn Dexie nâng cấp DB → tưởng ứng dụng lỗi. Đã sửa script, ứng dụng không phải sửa.
+
+### 30/10 11:43 — Chọn khách theo SĐT / tên (việc của 31/10)
+- Hợp đồng: `GET /pos/customers?q=`, `GET /pos/customers/lookup?phone=`, `POST /pos/customers` (trùng SĐT → 409 kèm khách đã có). Đơn trả kèm `customer` (bản chụp lúc bán).
+- `pos-core`: `normalizePhone` (`+84 909-123-456` → `0909123456`), `isFullPhone`.
+- Fake: 300 khách giả sinh có seed (tên Việt ngẫu nhiên, SĐT ngẫu nhiên; không dùng dữ liệu thật). Đơn nhận ba kiểu khách: khách lẻ, khách có sẵn theo id, khách mới theo SĐT + tên (chưa có thì tạo, đếm số đơn).
+- Giỏ: mỗi tab hoá đơn một khách; tab đang dở thanh toán thì không đổi khách được.
+- `CustomerPicker` (F4):
+  - gõ SĐT (từ 3 số) hoặc tên (từ 2 ký tự) → gợi ý kèm số đơn; ↑ ↓ Enter để chọn;
+  - gõ đủ 10 số mà chưa có khách → nhập tên → "khách mới";
+  - nút × để về khách lẻ.
+- Hộp kết quả chốt đơn hiện khách.
+- Contract test bắt được đặc tả thiếu mã 422 cho tìm khách khi không có `q` → đã bổ sung đặc tả.
+- Commit `739bb9f`.
+- **Kiểm:**
+  - `npm run check` 92/92 (+1 khách theo tab, +1 dựng đơn với khách, +2 đơn với khách mới / cũ / SĐT sai, +1 contract khách, +1 chuẩn hoá SĐT).
+  - Edge:
+    - F4 vào ô khách; "0912" ra gợi ý; ↓ Enter chọn "Hồ Quốc Trang" → chốt đơn, hộp kết quả hiện đúng khách.
+    - SĐT `0911 222 333` chưa có → form khách mới → "Khách Thử E2E" → chốt đơn. Tìm lại số đó thấy ngay, kèm "1 đơn".
+    - Mỗi tab giữ khách riêng.
+    - 5 kịch bản chốt đơn chạy lại: qua hết.
+- **Còn dở:** sửa thông tin khách tại chỗ (`PATCH`), tra MST lấy tên công ty, lịch sử mua của khách. Nơi giữ hồ sơ khách thật vẫn chờ Q17.
