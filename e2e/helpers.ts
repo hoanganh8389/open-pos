@@ -1,0 +1,43 @@
+import { expect, type Page } from '@playwright/test'
+
+// Thao tác dùng chung cho các bài kiểm màn bán hàng.
+
+/** Mở màn bán hàng (kèm ?scenario=… nếu cần) và chờ danh mục sẵn sàng. */
+export async function openSale(page: Page, query = '') {
+  await page.goto(`sale${query}`)
+  await expect(page.getByRole('combobox', { name: 'Tìm sản phẩm' })).toBeEnabled({ timeout: 30_000 })
+  await expect(page.getByRole('tab').first()).toBeVisible()
+}
+
+/** Như máy quét: gõ mã rồi Enter. */
+export async function scan(page: Page, code: string) {
+  const search = page.getByRole('combobox', { name: 'Tìm sản phẩm' })
+  await search.fill(code)
+  await search.press('Enter')
+}
+
+/** F9 → (bấm mệnh giá nếu có) → Xác nhận. Trả về hộp kết quả nếu chốt được. */
+export async function payCash(page: Page, amountButton?: string) {
+  await page.keyboard.press('F9')
+  const dialog = page.getByRole('dialog', { name: 'Thanh toán tiền mặt' })
+  await expect(dialog).toBeVisible()
+  if (amountButton) await dialog.getByRole('button', { name: amountButton, exact: true }).click()
+  await dialog.getByRole('button', { name: 'Xác nhận (Enter)' }).click()
+  return page.getByRole('dialog').filter({ hasText: 'Đã chốt đơn' })
+}
+
+export const rows = (page: Page) => page.locator('main tbody tr')
+export const payable = (page: Page) => page.locator('aside').getByText(/^Khách phải trả/).locator('..')
+
+/** Đổi kịch bản lỗi của fake API khi đang chạy (giả "đang bán thì rớt mạng"). */
+export async function setScenarios(page: Page, names: string[]) {
+  await page.evaluate((n) => window.__mockApi!.setScenarios(n as never), names)
+}
+
+// Mã có trong fixture (src/mocks/fixtures): đủ tồn để bán.
+export const SKU = {
+  biomil400: '100021001', // 325.000đ, 8%, tồn 93
+  biomil800: '100021002', // 650.000đ, 8%, tồn 5
+  kun: '160219002', // 14.000đ, 8%, tồn 89
+  biomilBarcode: '5412996110352',
+}

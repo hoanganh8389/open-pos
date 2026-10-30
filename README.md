@@ -12,6 +12,7 @@ Cần Node 22 trở lên.
 npm install
 npm run dev          # http://localhost:5173/pos/
 npm run check        # typecheck + lint + test (chạy trước khi push)
+npm run e2e          # 17 bài kiểm trên trình duyệt thật (Edge có sẵn; E2E_CHANNEL=chrome để đổi), tự bật dev server
 npm run build        # bản cho WP, phục vụ ở /pos/
 npm run build:demo   # bản demo Vercel, phục vụ ở /
 ```
