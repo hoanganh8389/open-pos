@@ -15,7 +15,6 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 11 | Việc phía WP cho chế độ dự phòng (docs 16 §7): bản sao danh mục + phiếu kho, endpoint fallback-orders, khoá màn sửa danh mục, job phát lại | Người dùng phụ trách cả phần WP |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | Gửi kèm docs 15, 16 |
-| 8 | Catalog chưa lưu IndexedDB: mỗi lần mở trang tải lại toàn bộ (~1,4MB fixture) | Làm cùng lưu giỏ (Dexie) |
 
 ## Nhật ký
 
@@ -187,3 +186,22 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 - Module `pos` (server bán hàng, nằm trong repo kế toán) **do người khác viết**, chưa phân người. Nếu sau này phân cho người phụ trách POS thì người đó làm.
 - Phía POS bàn giao: hợp đồng `openapi/pos.yaml`, fake API làm mẫu hành vi (idempotency, giữ tồn QR, đơn offline…), contract test (`src/api/contract.test.ts`) để chạy với API thật.
 - Ghi vào docs 00 (phân vai), docs 10 (Q18). Commit `c3781f8` (tgs_pos).
+
+### 30/10 11:36 — Danh mục lưu trên máy + giỏ tự cập nhật giá (tồn đọng #8 xong)
+- `features/catalog/catalogCache.ts` + `useCatalog`:
+  - Có bản lưu đúng phiên bản (hoặc chưa biết phiên bản vì mất mạng) thì dùng luôn, không gọi server.
+  - Phiên bản mới thì tải lại và ghi đè.
+  - Không tải được thì dùng bản cũ, gắn nhãn "Danh mục lưu lúc …", tự thử lại mỗi phút.
+- `PRICE_CHANGED`: đánh dấu bản lưu đã cũ, tải lại. `cartLogic.syncCatalog` áp giá / thuế / tên mới vào các dòng trong giỏ (bỏ qua tab đang dở thanh toán) và báo thu ngân mã nào đổi giá. Trước đây giỏ giữ giá cũ nên thanh toán bị `PRICE_CHANGED` mãi.
+- Màn bán hàng báo rõ khi mất kết nối: đang dùng danh mục lưu lúc nào, hoặc "máy chưa có danh mục, cần có mạng ở lần mở đầu tiên".
+- Đây cũng là nền cho chế độ dự phòng (docs 16 §3.3).
+- Commit `b7d9f96`.
+- **Kiểm:**
+  - `npm run check` 86/86 (+6 lưu danh mục, +2 cập nhật giỏ theo danh mục).
+  - Edge, mỗi bước một profile mới:
+    1. Máy mới: tải 7.626 mã, lưu IndexedDB, sẵn sàng sau ~490ms.
+    2. Mở lại: lấy bản lưu, sẵn sàng sau ~150ms.
+    3. Mất mạng: tìm "biomil plus" vẫn ra 12 kết quả.
+    4. Máy mới + mất mạng: báo "máy chưa có danh mục…".
+  - 5 kịch bản chốt đơn chạy lại: qua hết.
+- **Ghi chú:** `indexedDB.databases()` của Edge chỉ liệt kê DB mới sau ~1,7 giây. Script kiểm lúc đầu đọc sớm, lại giữ kết nối IndexedDB nên chặn Dexie nâng cấp DB → tưởng ứng dụng lỗi. Đã sửa script, ứng dụng không phải sửa.
