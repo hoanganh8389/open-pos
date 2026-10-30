@@ -246,3 +246,18 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
   - Edge: đơn 2 Biomil (giảm 2.000) + 1 Kun, khách Lê Thanh Vy, khách đưa 700.000. Xem trước đúng: tổng 662.000, thuế 49.037, trả lại 38.000, SĐT `******5107`. Bấm P → trang in có `@page 80mm`, nội dung giống bản xem trước; xuất PDF 80mm, đã xem: rõ ràng, cột thẳng.
   - Bộ kiểm chốt đơn chạy 5 lần liên tiếp: 5/5 qua (trước khi sửa F9: 2/3).
 - **Còn dở:** in tự động sau khi chốt đơn (tuỳ chọn), cài đặt thông tin cửa hàng trên bill (địa chỉ, giờ mở cửa, logo), in lại bill từ màn đơn hàng, bill Z, in qua máy in Bluetooth (bản mobile).
+
+### 30/10 12:00 — Đưa kiểm đầu-cuối vào repo: `npm run e2e` (việc của 01/11, làm sớm)
+- Chuyển các script kiểm trình duyệt (trước nằm ở thư mục tạm) thành Playwright Test trong `e2e/`:
+  - chạy bằng **Edge có sẵn trên máy**, không phải tải trình duyệt;
+  - tự bật dev server ở cổng 5180;
+  - mỗi bài một profile trình duyệt mới, tức như một máy bán mới.
+- 17 bài:
+  - tìm / quét: không dấu, barcode thật, cộng dồn, mã sai, F2 / F4;
+  - giỏ: SL, CK, tổng; tải lại trang còn giỏ; xác nhận đóng tab, xoá giỏ;
+  - chốt đơn: bán thường; F9 ngay sau khi quét (chặn lỗi chập chờn tái phát); hết tồn; rớt mạng → tải lại → gửi lại; mất phản hồi; mở trang khi đã mất mạng;
+  - khách mới theo SĐT, khách theo tab;
+  - bill: xem trước, in 80mm;
+  - danh mục lưu trên máy: dùng được khi mất mạng; máy mới mất mạng thì báo rõ.
+- Commit `9aa7a82`.
+- **Kiểm:** `npm run e2e` chạy 3 lần liên tiếp: 17/17 cả 3 lần (~36–39 giây, chạy song song). `npm run check` 97/97.
