@@ -12,7 +12,7 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 1 | Push lên remote: `tgs_pos_react` (từ `5aaae7e` trở đi) và `tgs_pos` (docs, từ `6b70b2d`) | Đang ở máy local, người dùng tự push |
 | 5 | Giá theo bảng giá website (nguồn POS hiện tại dùng) | Đã có giá niêm yết + barcode thật từ dump `wp_global_product_name` (29/10). Còn thiếu: giá riêng từng shop (bảng giá website), ĐVT quy đổi, lô / HSD — không có trong dump, không có DB shop |
 | 9 | Báo bên kế toán lỗi con trỏ `feed/products` (cắt micro giây → lặp mãi) | docs 15 §5, có cách sửa gợi ý |
-| 10 | Chốt Q22: thuế suất chuẩn (WP 8% hết vs kế toán 5% / 10% ở 1.021 mã) | docs 10 Q22, docs 15 §6 |
+| 11 | Việc phía WP cho chế độ dự phòng (docs 16 §7): bản sao danh mục + phiếu kho, endpoint fallback-orders, khoá màn sửa danh mục, job phát lại | Người dùng phụ trách cả phần WP |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 7 | Gửi bên kế toán / kho các câu D13 (nguồn danh mục / giá / tồn), Q18 (ai viết module `pos`) | Gửi kèm docs 15 |
 | 8 | Catalog chưa lưu IndexedDB: mỗi lần mở trang tải lại toàn bộ (~1,4MB fixture) | Làm cùng lưu giỏ (Dexie) |
@@ -168,3 +168,17 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
   - `npm run check` 78/78 test. Có test mới: với mọi giá 1.000–2.000.000đ bước 500đ ở thuế 0/5/8/10%, khách trả đúng giá niêm yết.
   - Edge: quét barcode thật `5412996110352` → Biomil Plus 1 400g, 325.000đ (tiền hàng 300.926 + thuế 24.074).
   - Chạy lại đủ 5 kịch bản chốt đơn: qua hết. Lần đầu ca 3 "Gửi lại" bị từ chối `OUT_OF_STOCK` vì fixture mới đổi tồn của mã Kun về 0 — hệ thống mở khoá giỏ đúng thiết kế; đổi script sang mã còn tồn.
+
+### 30/10 11:08 — Chốt nguồn dữ liệu và chế độ dự phòng (docs, chưa code)
+- Quyết định của người dùng, đã ghi vào docs:
+  - **D13 = K:** kế toán là nguồn của danh mục, giá, barcode, tồn tức thời, lô / HSD. WP giữ bản sao để vẫn bán được khi kế toán hỏng.
+  - **D19 (Q22):** thuế suất theo kế toán.
+  - **D20:** chế độ dự phòng chỉ bán + thu tiền mặt / CK. Hoá đơn điện tử vẫn phải ra **trong ngày**. Mã bill giữ cơ chế hiện có. Đội POS làm cả phần WP.
+- Thiết kế ở `tgs_pos/docs/ke-hoach-react-api/16-che-do-du-phong.md`:
+  - Tại mỗi thời điểm chỉ một nơi được ghi.
+  - Bản sao PG → WP mở rộng: thêm phiếu kho, thêm danh mục; danh mục ở WP chuyển sang chỉ đọc.
+  - Đơn dự phòng ghi hai nơi (máy + endpoint WP), dùng đúng khoá `pg:<uuid>` của bản sao. Khi kế toán sống lại thì phát lại, idempotent theo id đơn.
+  - Hoá đơn trong ngày: chỉ plugin Viettel ở WP phát hành. Không trùng nhờ plugin gắn hoá đơn theo `sale_ledger_id`, bản sao ghi đè tại chỗ giữ nguyên `local_ledger_id`, và `issue_transaction_uuid` = id đơn.
+  - Cảnh báo dự phòng kéo dài: 30 phút / 4 giờ / qua 0h.
+- Cập nhật docs 00 (D13 chốt, D19, D20, mục lục), 08 (bản sao mở rộng), 10 (D13, Q22 đã chọn). Kiểm link nội bộ: không có link hỏng.
+- Commit `d1d2577` (tgs_pos).
