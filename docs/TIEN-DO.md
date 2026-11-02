@@ -18,6 +18,8 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 14 | Mở thử POS React trên WP local: LocalWP chưa bật `tgs_pos` ở site nào, shop1 chưa có trang `pos`, hosts chưa có `shop1.thegioisua.local` | Các bước ở README mục "Chạy trong WordPress" |
 | 15 | Đặt `TGS_POS_SSO_SECRET` (chung với server POS) trên WP thật trước khi nối API thật | Thiếu thì vé ký bằng `wp_salt`, server thật sẽ từ chối |
 | 16 | Chạy lại spike thuế trên **đơn thật** (1.000 đơn, kế hoạch gốc) + so với phần JS trình duyệt của POS cũ | Cần DB shop; mẫu hiện tại so với `TGS_POS_Money` |
+| 17 | Q23: ba hành vi khuyến mãi POS cũ (combo / tuỳ chỉnh không áp được, giá theo lô không giảm tiền, tự tick chương trình mới nhất thay vì lợi nhất) — giữ hay sửa | `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo.md` Q23 |
+| 18 | Khuyến mãi còn thiếu so với POS cũ: chọn lô quà, sửa tay số quà, đổi điểm (Q5), phân bổ kho quà chung bản đầy đủ | Engine + luật chọn đã đủ |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | **Gửi `tgs_pos/docs/ke-hoach-react-api/18-viec-can-ben-ke-toan-lam.md`** (gom #7, #9, #12) |
 
@@ -368,3 +370,14 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 - **Rút gọn so với POS cũ:** phân bổ kho quà chung (300 dòng JS) thay bằng luật "tổng suất trong kho ≤ mức được hưởng lớn nhất, chia theo thứ tự"; chưa có chọn lô quà, sửa tay số quà.
 - **Kiểm:** `engine.test.ts` 5 bài, `compute.test.ts` 6 bài, `engine.legacy.test.ts` 2 bài (400 giỏ / 103 mã).
 - **Còn (chặng 3):** hợp đồng (`GET /pos/promotions`, `promotionSelections`, dòng quà, tiền giảm khuyến mãi trên dòng đơn), fake API tính lại khi tạo đơn, màn chọn khuyến mãi + dòng quà trong giỏ, bill; API xuất chương trình ở `tgs_selling_policy` nhánh `react`.
+
+### 02/11 14:44 — B3 chặng 3: khuyến mãi lên màn bán hàng + API xuất chương trình
+- **Hợp đồng:** `GET /pos/promotions` (`PromotionCatalog`: phiên bản, chương trình, SKU theo nhóm hàng), `OrderDraft.promotionSelections` (dòng đã tick / mã), dòng quà (`isGift`, `giftKey`, `giftSourceLineId`, `promotionId`), `OrderLine.promoDiscount`, `Customer.birthday / memberLevel`.
+- **Fake API:** 10 chương trình mẫu trên mã thật (`src/mocks/fakePromotions.ts`); tạo đơn chạy `computePromotions` với đúng lựa chọn máy gửi (không tự tick thêm), kiểm dòng quà theo suất, trừ tồn quà; lệch → `PRICE_CHANGED`. `promoLookups.ts` (SKU → id số ổn định, ĐVT theo bảng giá) dùng chung máy / server.
+- **Màn bán hàng:** khung **Khuyến mãi** (tick dòng chọn, lý do khoá, nhập / bỏ mã, lỗi mã); giỏ hiện "KM −x" từng dòng, "Tặng n" khi tách món rẻ nhất, dòng **Quà** giá 0 (kèm tên chương trình, cảnh báo thiếu tồn quà); tổng có dòng "Khuyến mãi"; đơn gửi lựa chọn + dòng quà. Tự tick đổi giá khi giỏ đổi, thu ngân bỏ tick thì không tự tick lại (như POS cũ). Khách có hồ sơ → khuyến mãi sinh nhật / hạng.
+- **Lỗi tìm ra khi chạy e2e:** tồn quà tải lại mỗi lần giỏ đổi → quà bị báo "hết tồn" oan trong lúc chờ, thu ngân bấm là bị chặn. Sửa: query tồn giữ số cũ khi tải lại, chỉ tính khuyến mãi khi đã có tồn.
+- **Lỗi dữ liệu mẫu tìm ra:** chương trình "từ 2 hộp" đặt trên mã có ĐVT bán chính là Lốc_4 → engine hiểu "từ 2 lốc" (đúng luật POS cũ: luật không ghi ĐVT = ĐVT bán chính). Đổi sang mã không có ĐVT phụ.
+- **`tgs_selling_policy` nhánh `react`:** `includes/class-selling-policy-react-api.php` — `GET /wp-json/tgs-selling-policy/v1/pos-policies?blog_id=` trả `PromotionCatalog` (chương trình còn hạn của shop, phiên bản theo `updated_at`, SKU nhóm hàng qua chính hàm của engine). Quyền: HMAC `TGS_POS_SSO_SECRET` (server POS) hoặc người dùng đã đăng nhập. Kiểm: 35 chương trình mẫu → dòng DB → API → khớp lại 35 / 35 và đúng schema `PromotionPolicy`. Sửa: PHP 32 bit của LocalWP cắt ngày hết hạn sau 2038 (`intval`).
+- **Ghi lại:** Q23 trong `10-cau-hoi-mo.md` (ba hành vi POS cũ, đang giữ nguyên).
+- **Kiểm:** `src/api/promotions.test.ts` (đổi giá, quà, quà khai sai → `PRICE_CHANGED`), hợp đồng `/pos/promotions`; `e2e/promotions.spec.ts` 5 bài (tự áp / bỏ tick / bill, quà, chọn 1 trong 2, mã đúng / sai / bỏ, món rẻ nhất); `npm run check` 156/156; `npm run e2e` **31/31 hai lần liền**; `npm run e2e:wp` 1/1.
+- **Commit:** tgs_pos_react `8ff1b6a`, `8249be9`, `062e976`, `4a3ecec`; tgs_selling_policy (react) `e3788c6`; tgs_pos (react) `03cd52e`, `43b5ea2`, `4c0676c`.

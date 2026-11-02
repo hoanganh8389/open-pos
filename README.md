@@ -12,7 +12,7 @@ Cần Node 22 trở lên.
 npm install
 npm run dev          # http://localhost:5173/pos/
 npm run check        # typecheck + lint + test (chạy trước khi push)
-npm run e2e          # 26 bài kiểm trên trình duyệt thật (Edge có sẵn; E2E_CHANNEL=chrome để đổi), tự bật dev server
+npm run e2e          # 31 bài kiểm trên trình duyệt thật (Edge có sẵn; E2E_CHANNEL=chrome để đổi), tự bật dev server
 npm run build        # bản cho WP: dist/ + dist/.vite/manifest.json, trang vỏ WP nạp qua manifest
 npm run e2e:wp       # build rồi chạy bản build trong vỏ WP giả lập (vé SSO, F5 ở /pos/sale, bán trọn đơn)
 npm run build:demo   # bản demo Vercel, phục vụ ở /
@@ -81,6 +81,7 @@ src/pages, components/, store/, data/   prototype cũ (JS), chuyển dần sang 
 - danh mục, ĐVT, thuế suất: phần mềm kế toán qua `GET /api/v1/catalog/feed/products` (đăng nhập bằng tài khoản seed trong `.env` của tgs-ketoan, hoặc `KETOAN_TOKEN`). Nếu con trỏ feed đứng yên (lỗi phía kế toán, docs 15 §5) thì tự đọc thẳng DB kế toán, chỉ đọc;
 - giá niêm yết (đã gồm thuế) và barcode: `scripts/data/wp-products.json`, trích từ dump WP bằng `node scripts/extract-wp-products.mjs <file.sql>` (chọn cột theo tên, không lấy giá vốn; file dump để ngoài repo);
 - tồn: ngẫu nhiên có seed;
+- khuyến mãi: 10 chương trình **mẫu** trong `src/mocks/fakePromotions.ts` (chương trình tự áp đặt trên mã không dùng trong e2e cũ); bộ đối chiếu engine với PHP dùng bộ mẫu riêng ở `scripts/doi-chieu-khuyen-mai`;
 - ĐVT bán (Lốc_4, Thùng_48): **giả**, sinh lúc chạy cho sữa hộp 110 / 180 / 200 ml (`withFakeUnits` trong `src/mocks/db.ts`) vì kế toán mới có 13 dòng `product_units` và dump WP không còn.
 
 Mỗi lần chạy ghi thêm `scripts/data/doi-chieu-ketoan-wp.json`: các mã lệch thuế suất / ĐVT giữa kế toán và WP. Không đưa dữ liệu cá nhân thật vào fixture.
