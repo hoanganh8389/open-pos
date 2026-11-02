@@ -13,6 +13,8 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 5 | Giá theo bảng giá website (nguồn POS hiện tại dùng) | Đã có giá niêm yết + barcode thật từ dump `wp_global_product_name` (29/10). Còn thiếu: giá riêng từng shop (bảng giá website), ĐVT quy đổi, lô / HSD — không có trong dump, không có DB shop |
 | 9 | Báo bên kế toán lỗi con trỏ `feed/products` (cắt micro giây → lặp mãi) | docs 15 §5, có cách sửa gợi ý |
 | 11 | Việc phía WP cho chế độ dự phòng (docs 16 §7): bản sao danh mục + phiếu kho, endpoint fallback-orders, khoá màn sửa danh mục, job phát lại | Người dùng phụ trách cả phần WP |
+| 12 | Gửi bên kế toán docs 17 (ánh xạ đơn bán → chứng từ), chờ trả lời 6 câu ở §6 | |
+| 13 | Hợp đồng POS thiếu `taxCode` (KCT khác 0%): thêm vào `Product` khi kế toán xác nhận (docs 17 §6 câu 2) | |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | Gửi kèm docs 15, 16 |
 
@@ -261,3 +263,17 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
   - danh mục lưu trên máy: dùng được khi mất mạng; máy mới mất mạng thì báo rõ.
 - Commit `9aa7a82`.
 - **Kiểm:** `npm run e2e` chạy 3 lần liên tiếp: 17/17 cả 3 lần (~36–39 giây, chạy song song). `npm run check` 97/97.
+
+### 02/11 09:31 — Ánh xạ đơn bán → chứng từ kế toán + báo cáo tuần
+- `tgs_pos/docs/ke-hoach-react-api/17-anh-xa-don-ban-chung-tu-ke-toan.md`:
+  - Đọc khuôn chứng từ của kế toán (`packages/contracts/src/documents.ts`) và cách bridge WP đang gửi (`tgs_accounting_bridge/includes/class-tgs-acc-mapper.php`).
+  - Ánh xạ từng trường: phiếu bán, phiếu thu / trả, hoàn, bill Z, đổi trả, bán nợ; mã hình thức thanh toán; khách (mã = SĐT như bridge); dòng hàng (tách thuế từ giá niêm yết, CK quy về trước thuế).
+  - Khoá chứng từ `pos:` khác `btsoft:` của bridge. Đơn cũ nhập vào PG không sinh chứng từ mới.
+  - 6 câu cần kế toán xác nhận.
+- **Phát hiện:** hợp đồng POS mới chỉ có `taxRate`, không phân biệt **KCT** với **0%** (chứng từ kế toán phân biệt) → cần thêm `taxCode` vào `Product` (tồn đọng #13).
+- Commit `8041a30` (tgs_pos).
+- `docs/BAO-CAO-TUAN-29-10-2026.md`: báo cáo cho quản lý.
+  - Kết quả theo 4 đầu việc; kiểm thử (97/97, e2e 17/17 ×3).
+  - Quyết định đã chốt; phát hiện cần bên kế toán xử lý.
+  - **~35 màn POS còn phải chuyển**, xếp theo 6 nhóm ưu tiên kèm phụ thuộc.
+  - Rủi ro, kế hoạch tuần sau.
