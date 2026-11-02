@@ -316,3 +316,17 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 - Ghi kết quả: `tgs_pos/docs/ke-hoach-react-api/17` §7 (mới) + §6 câu 6; docs 18 câu 6.
 - **Kiểm:** `packages/pos-core/src/tax.legacy.test.ts` (3.000 dòng, cố định) + 3 bài mới trong `tax.test.ts` (giảm % nửa đồng, hoá đơn mẫu kế toán 87.962,96 × 5, 24 lon lệch 1đ, 0% làm tròn lên). `npm run check` 105/105; `npm run e2e` 17/17.
 - **Chưa:** đơn thật (tồn đọng #16).
+
+### 02/11 11:45 — B2: ĐVT, giá theo ĐVT, cổng kiểm giỏ, khung giờ bán vào `pos-core`
+- Đọc luật của POS cũ: `docs/GIA_VA_DON_VI_TINH.md` (§1, §4, §10), `assets/js/pos-cart.js` (`normalizeSaleUnitConfigs`, `getSaleUnitConfig`, `getPreferredSaleUnitConfig`), `assets/js/pos-cart-verify.js` (`_verifyLine`, `_verifySkuTotals`, `_verifyPickSellableUnit`), `includes/class-tgs-pos-sale-guard.php`.
+- `packages/pos-core/src/units.ts`: `buildSaleUnits` (ĐVT từ cấu trúc, giá theo TỪNG ĐVT: trên dòng → bảng giá chi nhánh → bảng giá công ty → null; đảo tỉ lệ < 1; bỏ trùng), `findSaleUnit` (tên trước, tỉ lệ sau — §10.13), `preferredSaleUnit`, `pickSellableUnit`, `toBaseQty`, `maxSaleQty`. Không chèn "đơn vị gốc ảo" như POS cũ (nguồn của lỗi §10.11–10.12).
+- `verify.ts`: `verifyLine` (thuế suất mới, chặn khi hết tồn có nêu đúng lý do, ĐVT biến mất → ĐVT bán chính, hạ ĐVT khi không đủ 1, kẹp số lượng, đổi giá, thiếu giá bán 0 không chặn, quà luôn 0, hàng theo lô không đổi SL) + `verifySkuTotals` (tổng theo mã gồm quà).
+  - Khác POS cũ có chủ đích: không báo "đổi giá" khi vừa đổi ĐVT (POS cũ báo "150.000 → 6.500" lúc hạ Thùng xuống Lon); thiếu ĐVT thì đặt giá 0 thật (POS cũ chỉ ghi chú).
+- `saleWindow.ts`: `inSaleWindow`, `normTime`, mặc định 06:30 → 22:15, qua đêm, cả ngày.
+- **Kiểm (đối chiếu code cũ, số kỳ vọng do chính code cũ tính):**
+  - `scripts/doi-chieu-don-vi/gen-legacy.mjs` nạp nguyên `pos-cart.js` + `pos-cart-verify.js` vào `vm`, chạy 600 danh sách ĐVT ngẫu nhiên (191 danh sách có ĐVT trùng tỉ lệ, 147 lần tìm theo tỉ lệ, 25 danh sách rỗng) → `units.legacy.test.ts`: danh sách, tìm, chọn sẵn, hạ ĐVT **khớp 600 / 600**.
+  - `sale-window.php` chạy `TGS_POS_Sale_Guard::in_window` / `norm_time` → từng phút trong ngày × 6 khung + 10 chuỗi giờ: **khớp hết**.
+  - `verify.test.ts` 13 tình huống: 8 tình huống bộ test cũ (§10.5) + "haha ×3" (§10.11), "mì / Lon" (§10.13), vụ Phố Lu 211132001, quà, thuế bị xoá.
+  - `npm run check` 125/125.
+- §10.14 (gõ "95" tự vào giỏ): màn React không mắc — chỉ thêm khi Enter (máy quét luôn gửi Enter), gõ dở chỉ hiện gợi ý.
+- **Còn (B2b):** chưa nối vào màn bán hàng — cần hợp đồng `Product` có danh sách ĐVT + giá theo ĐVT; kế toán mới có 13 dòng `product_units` (docs 18 §2).
