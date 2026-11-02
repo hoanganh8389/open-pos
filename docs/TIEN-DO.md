@@ -11,12 +11,12 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 |---|---|---|
 | 1 | Push: `tgs_pos_react` (các commit sau `a7c846f`) và `tgs_pos` nhánh `react` (chưa thấy nhánh remote theo dõi) | Người dùng tự push |
 | 5 | Giá theo bảng giá website (nguồn POS hiện tại dùng) | Đã có giá niêm yết + barcode thật từ dump `wp_global_product_name` (29/10). Còn thiếu: giá riêng từng shop (bảng giá website), ĐVT quy đổi, lô / HSD — không có trong dump, không có DB shop |
-| 9 | Báo bên kế toán lỗi con trỏ `feed/products` (cắt micro giây → lặp mãi) | docs 15 §5, có cách sửa gợi ý |
+| 9 | Báo bên kế toán lỗi con trỏ `feed/products` (cắt micro giây → lặp mãi) | Đã gom vào docs 18 §1 — chờ người dùng gửi |
 | 11 | Việc phía WP cho chế độ dự phòng (docs 16 §7): bản sao danh mục + phiếu kho, endpoint fallback-orders, khoá màn sửa danh mục, job phát lại | Người dùng phụ trách cả phần WP |
-| 12 | Gửi bên kế toán docs 17 (ánh xạ đơn bán → chứng từ), chờ trả lời 6 câu ở §6 | |
+| 12 | Gửi bên kế toán docs 17 (ánh xạ đơn bán → chứng từ), chờ trả lời 6 câu ở §6 | Câu hỏi gom vào docs 18 §6 — chờ người dùng gửi |
 | 13 | Hợp đồng POS thiếu `taxCode` (KCT khác 0%): thêm vào `Product` khi kế toán xác nhận (docs 17 §6 câu 2) | |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
-| 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | Gửi kèm docs 15, 16 |
+| 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | **Gửi `tgs_pos/docs/ke-hoach-react-api/18-viec-can-ben-ke-toan-lam.md`** (gom #7, #9, #12) |
 
 ## Nhật ký
 
@@ -277,3 +277,10 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
   - Quyết định đã chốt; phát hiện cần bên kế toán xử lý.
   - **~35 màn POS còn phải chuyển**, xếp theo 6 nhóm ưu tiên kèm phụ thuộc.
   - Rủi ro, kế hoạch tuần sau.
+
+### 02/11 10:37 — Danh sách việc cần bên kế toán làm
+- `tgs_pos/docs/ke-hoach-react-api/18-viec-can-ben-ke-toan-lam.md`: một file duy nhất gửi bên kế toán, gom tồn đọng #7, #9, #12.
+  - 6 việc, có mức "chặn" / "trước thí điểm": sửa con trỏ feed; nạp giá / barcode / ĐVT quy đổi / cờ dưới 24 tháng; tồn tức thời + tồn đầu kỳ; lô / HSD; rà dữ liệu lệch (thuế, ĐVT, 503 mã chưa khai thuế, 6 mã thiếu); 6 câu của docs 17.
+  - Mỗi việc ghi "xong khi" / cần chốt gì, link sang 14–17 cho chi tiết.
+- Thêm vào mục lục `00-README.md`.
+- **Kiểm:** đối chiếu số liệu với docs 15 §2/§3/§5/§6 và docs 17 §6.
