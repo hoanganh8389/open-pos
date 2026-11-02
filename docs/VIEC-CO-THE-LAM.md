@@ -19,7 +19,7 @@ A1–A4 xong 02/11 (code + kiểm bằng `npm run e2e:wp`); còn mở thử trê
 ## B. Kiểm khớp số tiền với hệ thống hiện tại
 
 B1 xong 02/11: khớp 3.000 / 3.000 dòng, kết quả ở docs 17 §7.
-B2 xong phần logic 02/11 (`pos-core`: `units.ts`, `verify.ts`, `saleWindow.ts`, đối chiếu với JS / PHP cũ). B3 xong 02/11: engine + luật chọn / áp khuyến mãi, màn khuyến mãi, API xuất chương trình ở `tgs_selling_policy` nhánh `react` (TIEN-DO 02/11 14:44). Còn mở: Q23 (ba hành vi POS cũ), chọn lô quà / sửa tay số quà, đổi điểm.
+B2 xong phần logic 02/11 (`pos-core`: `units.ts`, `verify.ts`, `saleWindow.ts`, đối chiếu với JS / PHP cũ). B3 xong 02/11: engine + luật chọn / áp khuyến mãi, màn khuyến mãi, API xuất chương trình ở `tgs_selling_policy` nhánh `react` (TIEN-DO 02/11 14:44). Q23 đã chốt + sửa. Điểm thành viên xong 02/11 (TIEN-DO 16:35). Còn: chọn lô quà, sửa tay số quà, kho quà chung đầy đủ, dùng voucher đổi điểm.
 **B2b** xong 02/11: ĐVT bán trên màn bán hàng + cổng kiểm giỏ trước khi thanh toán (chạy trên ĐVT giả của fake API, chờ kế toán nạp `product_units` + bảng giá).
 
 | # | Việc | Ghi chú |

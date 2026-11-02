@@ -28,7 +28,7 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 
 | Câu | Hỏi gì | Đang chặn việc gì |
 |---|---|---|
-| Q5-KT | **Phòng kế toán** trả lời 3 câu điểm thành viên: 1 điểm = bao nhiêu tiền; điểm hết hạn sau bao lâu; khách trả hàng thì trừ lại điểm thế nào (docs 19 khi viết xong) | Định khoản điểm ở phần mềm kế toán |
+| Q5-KT | **Phòng kế toán** trả lời 4 câu điểm thành viên (`tgs_pos/docs/ke-hoach-react-api/19-diem-thanh-vien-ke-toan.md` §7): 1 điểm = bao nhiêu tiền; điểm hết hạn sau bao lâu; trả hàng trừ lại điểm thế nào; định khoản phương án A (3387) hay B (335) | Định khoản điểm, hoàn hàng trừ điểm |
 | Q2 | QR VietinBank: giữ cách cũ hay chuyển sang module `pos` | C2 (QR) |
 | Q3 | Hoá đơn điện tử: giữ plugin Viettel cũ hay chuyển sang module `pos` | C5, chốt ca |
 | Q4 | Khối lượng chứng từ chờ duyệt ở ACC14 khi mọi đơn POS sinh chứng từ | Bên kế toán |
@@ -420,3 +420,13 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   4. `tgs_loyalty_points` nhánh `react`: API xuất chương trình điểm.
   5. Docs 19 gửi bên kế toán: bảng sổ điểm, chứng từ + mẫu định khoản (TT200: 3387), báo cáo, 3 câu hỏi phòng kế toán.
 - **Sau đó** (người dùng yêu cầu, để không còn tồn đọng): quay lại các mục "còn thiếu so với POS cũ" — sửa tay số quà, phân bổ kho quà chung đầy đủ, chọn lô quà, áp voucher đổi điểm.
+
+### 02/11 16:35 — Điểm thành viên: engine, sổ điểm, hợp đồng + fake, màn POS, API WP, docs 19
+- **Chặng 1** (`packages/pos-core/src/loyalty/`): port `TGS_Loyalty_Engine` (tích điểm 4 loại, hạng + hệ số, danh mục đổi quà / voucher theo hạng, giá điểm theo hạng, hạng tối thiểu, ngày bắt đầu / kết thúc quà) + **sổ điểm** mới (lô có hạn, trừ lô hết hạn sớm nhất trước, dòng hết hạn, hạng theo tổng điểm đã tích). Đối chiếu với **chính** engine PHP (`scripts/doi-chieu-diem`, nạp nguyên `class-loyalty-db.php` + `class-loyalty-engine.php`): 14 chính sách × 400 đơn **khớp hết**; cố ý làm sai 2 chỗ → bị bắt. Tài liệu `LUONG_TICH_DIEM.md` ghi tên trường khác code (vd `points_per_unit`) — port theo code.
+- **Chặng 2** — hợp đồng: `GET /pos/loyalty/program`, `GET /pos/customers/{id}/loyalty`, `OrderDraft.loyalty.redeem`, `Order.loyalty`, `bootstrap.loyaltyVersion`. Fake (`src/mocks/fakeLoyalty.ts`): chương trình mẫu (1 điểm / 10.000đ hạn 365 ngày, thưởng đơn từ 1 triệu, đổi quà, đổi voucher), sổ điểm mẫu khớp hạng khách; tạo đơn `settleLoyalty`: ghi hết hạn → kiểm đổi điểm (danh mục, hạng, đủ điểm, dòng quà `lp:…`) → trừ lô → tích điểm theo hạng TRƯỚC đơn; chốt điểm xong mới lấy số phiếu (đổi điểm lỗi không tiêu mất số).
+- **Lỗi dữ liệu mẫu tìm ra:** danh mục quà phải nằm ở `loyalty_rules.rules.rewards` (engine cũ đọc tầng `rules`), fake ban đầu thiếu một tầng → không có quà nào.
+- **Chặng 3** — màn POS: khung **Điểm thành viên** (số dư, hạng, còn bao nhiêu lên hạng, phần sắp hết hạn, "Đơn này tích +x"), nút **Đổi điểm** (chọn quà / voucher theo điểm còn lại), quà đổi điểm là dòng quà giá 0; đổi khách thì bỏ phần đổi điểm; bill in điểm tích / đã đổi / còn lại + mã voucher.
+- **Chặng 4** — `tgs_loyalty_points` nhánh `react` `d098bc1`: `GET /wp-json/tgs-loyalty/v1/pos-program` (bảng chính sách theo site → `switch_to_blog`). Kiểm: 14 chính sách mẫu → dòng DB → API khớp lại 14 / 14, đúng schema `LoyaltyProgram`.
+- **Chặng 5** — `tgs_pos/docs/ke-hoach-react-api/19-diem-thanh-vien-ke-toan.md` (gửi bên kế toán): 4 yêu cầu → cách đáp ứng, bảng `loyalty_ledger` / allocations / accounts, luật, chứng từ + 2 phương án định khoản (A: 3387 theo TT200; B: 335), API module pos, 7 báo cáo, 4 câu phòng kế toán. Thêm vào mục lục và docs 18 (việc số 7).
+- **Kiểm:** `ledger.test.ts` 4, `engine.legacy.test.ts` 2 (400 đơn), `src/api/loyalty.test.ts` 4, hợp đồng 2 endpoint mới; `e2e/loyalty.spec.ts` 3 (khung điểm + bill; đổi quà + voucher; đổi khách bỏ đổi điểm). `npm run check` 169/169; `npm run e2e` **34/34 hai lần liền**; `npm run e2e:wp` 1/1.
+- **Còn:** hoàn hàng trừ điểm (chờ câu 3), dùng voucher đổi điểm như mã giảm giá khi bán, chọn lô quà — đi tiếp phần "còn thiếu so với POS cũ".
