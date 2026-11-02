@@ -5,7 +5,7 @@ import { addProduct, closeTab, initialCart, newTab, TAB_TTL_MS, type CartProduct
 import { autoSave, loadCart, saveCartDiff } from './cartPersistence'
 
 const NOW = Date.UTC(2026, 9, 30, 2, 0, 0)
-const biomil: CartProduct = { id: '237', sku: '100021001', name: 'Biomil Plus 1 400g', unitName: 'Lon', price: 325000, taxRate: 8 }
+const biomil: CartProduct = { id: '237', sku: '100021001', name: 'Biomil Plus 1 400g', unitName: 'Lon', price: 325000, taxRate: 8, units: [{ unit: 'Lon', ratio: 1, price: 325000, isDefault: true }] }
 let db: PosDb
 
 beforeEach(() => {

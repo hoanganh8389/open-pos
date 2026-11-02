@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { OrderDraft } from '@/api/types'
+import { verifyLine } from '@tgs/pos-core'
 import {
   activeTab,
   addProduct,
+  applyVerify,
   closeTab,
   endCheckoutAttempt,
   dropExpired,
@@ -15,17 +17,19 @@ import {
   setDiscount,
   setCustomer,
   setQty,
+  setUnit,
   startCheckout,
   switchTab,
   syncCatalog,
   TAB_TTL_MS,
   tabTotals,
+  upgradeLine,
   type CartProduct,
 } from './cartLogic'
 
 const NOW = Date.UTC(2026, 9, 30, 2, 0, 0)
-const biomil: CartProduct = { id: '237', sku: '100021001', name: 'Biomil Plus 1 400g', unitName: 'Lon', price: 325000, taxRate: 8 }
-const kun: CartProduct = { id: '9', sku: '160219001', name: 'Kun XX Mì Phô mai', unitName: 'Hộp', price: 12963, taxRate: 8 }
+const biomil: CartProduct = { id: '237', sku: '100021001', name: 'Biomil Plus 1 400g', unitName: 'Lon', price: 325000, taxRate: 8, units: [{ unit: 'Lon', ratio: 1, price: 325000, isDefault: true }] }
+const kun: CartProduct = { id: '9', sku: '160219001', name: 'Kun XX Mì Phô mai', unitName: 'Hộp', price: 12963, taxRate: 8, units: [{ unit: 'Hộp', ratio: 1, price: 12963, isDefault: true }] }
 
 describe('dòng hàng', () => {
   it('thêm cùng mã thì cộng dồn số lượng', () => {
@@ -154,16 +158,16 @@ describe('cập nhật giỏ theo danh mục mới', () => {
     let s = addProduct(initialCart(NOW), biomil, NOW)
     s = addProduct(newTab(s, NOW), biomil, NOW)
     s = startCheckout(s, s.activeId, 'k', {} as OrderDraft, NOW)
-    const fresh = new Map([[biomil.sku, { ...biomil, price: 330000, groupCode: '', barcode: '', isGift: false }]])
+    const fresh = new Map([[biomil.sku, { ...biomil, price: 330000, units: undefined, groupCode: '', barcode: '', isGift: false }]])
     const { state, repriced } = syncCatalog(s, fresh, NOW + 1)
     expect(repriced).toEqual(['100021001'])
-    expect(state.tabs[0]!.lines[0]!.product.price).toBe(330000)
-    expect(state.tabs[1]!.lines[0]!.product.price).toBe(325000)
+    expect(state.tabs[0]!.lines[0]!.unitPrice).toBe(330000)
+    expect(state.tabs[1]!.lines[0]!.unitPrice).toBe(325000)
   })
 
   it('không có gì đổi thì giữ nguyên state (không ghi IndexedDB thừa)', () => {
     const s = addProduct(initialCart(NOW), biomil, NOW)
-    const same = new Map([[biomil.sku, { ...biomil, groupCode: '', barcode: '', isGift: false }]])
+    const same = new Map([[biomil.sku, { ...biomil, units: undefined, groupCode: '', barcode: '', isGift: false }]])
     expect(syncCatalog(s, same, NOW + 1).state).toBe(s)
   })
 })
@@ -197,5 +201,73 @@ describe('hết hạn', () => {
     const s = dropExpired(addProduct(initialCart(NOW), biomil, NOW), NOW + TAB_TTL_MS + 1)
     expect(s.tabs).toHaveLength(1)
     expect(activeTab(s).lines).toEqual([])
+  })
+})
+
+describe('ĐVT bán', () => {
+  // Sữa hộp: Hộp ×1, Lốc_4 ×4 (ĐVT bán chính), Thùng_48 ×48 chưa khai giá
+  const dielac: CartProduct = {
+    id: '1',
+    sku: '120052009',
+    name: 'Dielac Grow 110ml',
+    unitName: 'Hộp',
+    price: 8750,
+    taxRate: 8,
+    units: [
+      { unit: 'Hộp', ratio: 1, price: 8750, isDefault: false },
+      { unit: 'Lốc_4', ratio: 4, price: 35000, isDefault: true },
+      { unit: 'Thùng_48', ratio: 48, price: null, isDefault: false },
+    ],
+  }
+
+  it('thêm vào giỏ theo ĐVT bán chính; cùng mã khác ĐVT là hai dòng', () => {
+    let s = addProduct(initialCart(NOW), dielac, NOW)
+    expect(activeTab(s).lines[0]).toMatchObject({ unit: 'Lốc_4', ratio: 4, unitPrice: 35000, qty: 1 })
+    s = addProduct(s, dielac, NOW, 2, 'hộp')
+    s = addProduct(s, dielac, NOW)
+    expect(activeTab(s).lines.map((l) => `${l.qty} ${l.unit}`)).toEqual(['2 Lốc_4', '2 Hộp'])
+    expect(tabTotals(activeTab(s)).total).toBe(2 * 35000 + 2 * 8750)
+  })
+
+  it('đổi ĐVT: giá theo ĐVT mới, giữ số lượng; ĐVT chưa khai giá bán 0', () => {
+    let s = addProduct(initialCart(NOW), dielac, NOW, 3)
+    const id = activeTab(s).lines[0]!.lineId
+    s = setUnit(s, id, 'Hộp', NOW)
+    expect(activeTab(s).lines[0]).toMatchObject({ unit: 'Hộp', ratio: 1, unitPrice: 8750, qty: 3 })
+    s = setUnit(s, id, 'Thùng_48', NOW)
+    expect(activeTab(s).lines[0]).toMatchObject({ unit: 'Thùng_48', ratio: 48, unitPrice: 0 })
+    expect(setUnit(s, id, 'Két', NOW)).toBe(s)
+  })
+
+  it('tồn giữ ở tab khác tính theo đơn vị nhỏ nhất', () => {
+    let s = addProduct(initialCart(NOW), dielac, NOW, 2) // 2 lốc = 8 hộp
+    const first = s.activeId
+    s = newTab(s, NOW)
+    expect(heldQtyBySku(s, s.activeId).get(dielac.sku)).toBe(8)
+    expect(heldQtyBySku(s, first).get(dielac.sku)).toBeUndefined()
+  })
+
+  it('danh mục mới: giữ ĐVT của dòng nếu còn, giá theo ĐVT đó', () => {
+    const s = addProduct(initialCart(NOW), dielac, NOW)
+    const units = dielac.units.map((u) => (u.unit === 'Lốc_4' ? { ...u, price: 36000 } : u))
+    const { state, repriced } = syncCatalog(s, new Map([[dielac.sku, { ...dielac, units, groupCode: '', barcode: '', isGift: false }]]), NOW)
+    expect(repriced).toEqual([dielac.sku])
+    expect(activeTab(state).lines[0]).toMatchObject({ unit: 'Lốc_4', unitPrice: 36000 })
+  })
+
+  it('giỏ lưu từ bản trước (chưa có ĐVT trên dòng): bán theo ĐVT gốc, giá niêm yết', () => {
+    const old = { lineId: 'x', qty: 2, product: { id: '237', sku: '100021001', name: 'Biomil', unitName: 'Lon', price: 325000, taxRate: 8 } }
+    expect(upgradeLine(old)).toMatchObject({ unit: 'Lon', ratio: 1, unitPrice: 325000, product: { units: [{ unit: 'Lon', ratio: 1, price: 325000 }] } })
+  })
+
+  it('áp kết quả cổng kiểm giỏ: hạ thùng xuống hộp theo tồn', () => {
+    let s = addProduct(initialCart(NOW), { ...dielac, units: dielac.units.map((u) => ({ ...u, price: u.price ?? 330000 })) }, NOW, 1, 'Thùng_48')
+    const line = activeTab(s).lines[0]!
+    const r = verifyLine(
+      { sku: line.product.sku, unit: line.unit, ratio: line.ratio, qty: line.qty, unitPrice: line.unitPrice, taxRate: 8 },
+      { stock: 6, units: dielac.units },
+    )
+    s = applyVerify(s, s.activeId, new Map([[line.lineId, r]]), NOW)
+    expect(activeTab(s).lines[0]).toMatchObject({ unit: 'Lốc_4', ratio: 4, qty: 1, unitPrice: 35000 })
   })
 })

@@ -330,3 +330,17 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
   - `npm run check` 125/125.
 - §10.14 (gõ "95" tự vào giỏ): màn React không mắc — chỉ thêm khi Enter (máy quét luôn gửi Enter), gõ dở chỉ hiện gợi ý.
 - **Còn (B2b):** chưa nối vào màn bán hàng — cần hợp đồng `Product` có danh sách ĐVT + giá theo ĐVT; kế toán mới có 13 dòng `product_units` (docs 18 §2).
+
+### 02/11 12:05 — B2b: ĐVT bán trên màn bán hàng + cổng kiểm giỏ trước khi thanh toán
+- **Hợp đồng:** `Product.units` (`SaleUnit`: ĐVT, tỉ lệ, giá trọn 1 ĐVT hoặc null, ĐVT bán chính); không có = chỉ bán theo `unitName`. `OrderLine.unitRatio` (server chốt). `OrderLineDraft.unitName / unitQty / clientUnitPrice` nay là theo ĐVT bán.
+- **Fake API:** ĐVT giả cho 417 mã sữa hộp 110 / 180 / 200 ml (Hộp, Lốc_4 là ĐVT bán chính, Thùng_48 giá sỉ −3%; mã chia hết cho 5 để Thùng chưa khai giá). Tạo đơn nhận ĐVT theo tên, giá theo ĐVT, trừ tồn `SL × tỉ lệ`; ĐVT lạ → 422.
+- **Giỏ (`cartLogic`):** dòng mang `unit / ratio / unitPrice`; thêm hàng theo ĐVT bán chính, cùng mã khác ĐVT là hai dòng; `setUnit` (giá theo ĐVT mới, giữ SL); tồn giữ ở tab khác tính theo đơn vị nhỏ nhất; danh mục mới giữ ĐVT của dòng; `applyVerify`; `upgradeLine` cho giỏ đã lưu ở bản trước.
+- **Màn bán hàng:** ô chọn ĐVT trên dòng (khi mã có > 1 ĐVT), đơn giá theo ĐVT ("0 · chưa khai giá" khi thiếu), cột Tồn quy theo ĐVT của dòng.
+- **Cổng kiểm giỏ** (`features/checkout/verifyCart.ts` + `VerifyDialog`): bấm thanh toán → hỏi tồn mới nhất, chạy `verifyLine` / `verifySkuTotals` của pos-core với ĐVT / giá / thuế từ danh mục; tự sửa + báo một lượt, thu ngân bấm lại; hết hàng thì chặn, có nút bỏ các dòng đó; mất mạng không chặn (báo, server kiểm lần cuối). Nút hiện "Đang kiểm tra tồn…" trong lúc chờ.
+- **Bill:** dòng ghi `mã · ĐVT` — SL và đơn giá in theo ĐVT lúc bán (POS cũ §6b). Lỗi do e2e bắt: bill có "3 × 8.750" và "1 × 35.000" mà không biết hộp hay lốc.
+- **Kiểm:**
+  - `cartLogic.test.ts` +6 bài (ĐVT bán chính, đổi ĐVT, ĐVT chưa khai giá, tồn giữ theo đơn vị nhỏ nhất, danh mục mới, giỏ cũ, áp kết quả kiểm giỏ); `receipt.test.ts` có ĐVT.
+  - `e2e/units.spec.ts` (mới, 4 bài): quét theo Lốc_4 → đổi Hộp → quét thêm thành 2 dòng → bill đúng ĐVT; Thùng chưa khai giá; 1 thùng mà tồn 35 hộp → tự hạ xuống 8 lốc, báo, bấm lại thì bán được; hoá đơn khác giữ hết tồn → chặn, bỏ dòng.
+  - `checkout.spec.ts`: bài "hết tồn" tách hai — cổng kiểm giỏ chặn trước khi gửi; hàng hết giữa lúc kiểm và lúc gửi thì server báo `OUT_OF_STOCK` như cũ.
+  - `npm run check` 131/131; `npm run e2e` 22/22 hai lần liền; `npm run e2e:wp` 1/1.
+- **Còn:** dữ liệu ĐVT / giá thật chờ kế toán (docs 18 §2); chặn thêm vượt tồn ngay lúc quét (POS cũ §10.10) chưa làm — hiện cột Tồn báo đỏ và cổng kiểm giỏ chặn lúc thanh toán.

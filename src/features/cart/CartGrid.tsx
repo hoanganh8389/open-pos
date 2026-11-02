@@ -9,12 +9,13 @@ import { NumberCell } from '@/shared/ui/NumberCell'
 import { heldQtyBySku, isLocked } from './cartLogic'
 import { useActiveTab, useCart } from './store'
 
-// Bảng hàng của hoá đơn đang mở: sửa SL, giảm giá theo % hoặc theo tiền (một trong hai), xoá dòng.
-// Cột tồn: tồn bên giữ tồn trả về trừ số đang nằm ở các tab khác; thiếu thì báo đỏ (server vẫn kiểm lại khi chốt).
+// Bảng hàng của hoá đơn đang mở: sửa SL, đổi ĐVT bán, giảm giá theo % hoặc theo tiền (một trong hai), xoá dòng.
+// Cột tồn: tồn bên giữ tồn trả về trừ số đang nằm ở các tab khác, quy theo ĐVT của dòng (19 Lốc_4, không phải 76 hộp);
+// thiếu thì báo đỏ (cổng kiểm giỏ lúc thanh toán và server vẫn kiểm lại).
 
 export function CartGrid() {
   const tab = useActiveTab()
-  const { setQty, setDiscount, removeLine } = useCart()
+  const { setQty, setUnit, setDiscount, removeLine } = useCart()
   const tabs = useCart((s) => s.tabs)
   const held = useMemo(() => heldQtyBySku({ tabs, activeId: tab.id }, tab.id), [tabs, tab.id])
   const stock = useStock([...new Set(tab.lines.map((l) => l.product.sku))])
@@ -52,10 +53,12 @@ export function CartGrid() {
         </TableHeader>
         <TableBody>
           {tab.lines.map((l, i) => {
-            const a = lineAmounts({ unitPrice: l.product.price, qty: l.qty, manualDiscount: l.manualDiscount, taxRate: l.product.taxRate })
+            const a = lineAmounts({ unitPrice: l.unitPrice, qty: l.qty, manualDiscount: l.manualDiscount, taxRate: l.product.taxRate })
             const d = l.manualDiscount
             const available = availableOf(l.product.sku)
-            const want = l.qty + (held.get(l.product.sku) ?? 0)
+            // Tồn tính theo đơn vị nhỏ nhất rồi quy về ĐVT của dòng để so với chính cột SL.
+            const otherBase = held.get(l.product.sku) ?? 0
+            const canSell = available === undefined ? undefined : Math.max(Math.floor((available - otherBase) / l.ratio), 0)
             return (
               <TableRow key={l.lineId}>
                 <TableCell>{i + 1}</TableCell>
@@ -64,8 +67,28 @@ export function CartGrid() {
                 <TableCell>
                   <NumberCell disabled={locked} aria-label={`Số lượng ${l.product.sku}`} value={l.qty} onCommit={(v) => v !== undefined && setQty(l.lineId, v)} />
                 </TableCell>
-                <TableCell>{l.product.unitName}</TableCell>
-                <TableCell className="text-right">{formatVnd(l.product.price)}</TableCell>
+                <TableCell>
+                  {l.product.units.length > 1 ? (
+                    <select
+                      aria-label={`ĐVT ${l.product.sku}`}
+                      disabled={locked}
+                      value={l.unit}
+                      onChange={(e) => setUnit(l.lineId, e.target.value)}
+                      className="h-7 rounded-md border border-input bg-transparent px-1.5 text-dense outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
+                    >
+                      {l.product.units.map((u) => (
+                        <option key={u.unit} value={u.unit}>
+                          {u.ratio > 1 ? `${u.unit} (×${u.ratio})` : u.unit}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    l.unit
+                  )}
+                </TableCell>
+                <TableCell className="text-right">
+                  {l.unitPrice > 0 ? formatVnd(l.unitPrice) : <Badge variant="outline" title="ĐVT này chưa khai giá trong bảng giá — đang bán giá 0">0 · chưa khai giá</Badge>}
+                </TableCell>
                 <TableCell>
                   <NumberCell
                     disabled={locked}
@@ -89,14 +112,14 @@ export function CartGrid() {
                 </TableCell>
                 <TableCell className="text-right font-medium">{formatVnd(a.gross)}</TableCell>
                 <TableCell className="text-right">
-                  {available === undefined ? (
+                  {canSell === undefined ? (
                     <span className="text-muted-foreground">…</span>
-                  ) : want > available ? (
-                    <Badge variant="destructive" title={`Tồn ${available}, các hoá đơn đang giữ ${want - l.qty}`}>
-                      Còn {Math.max(available - (want - l.qty), 0)}
+                  ) : l.qty > canSell ? (
+                    <Badge variant="destructive" title={`Tồn ${available} ${l.product.unitName}, các hoá đơn khác đang giữ ${otherBase}`}>
+                      Còn {canSell}
                     </Badge>
                   ) : (
-                    available
+                    canSell
                   )}
                 </TableCell>
                 <TableCell>

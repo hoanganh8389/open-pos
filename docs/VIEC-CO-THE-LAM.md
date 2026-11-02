@@ -19,7 +19,7 @@ A1–A4 xong 02/11 (code + kiểm bằng `npm run e2e:wp`); còn mở thử trê
 ## B. Kiểm khớp số tiền với hệ thống hiện tại
 
 B1 xong 02/11: khớp 3.000 / 3.000 dòng, kết quả ở docs 17 §7.
-B2 xong phần logic 02/11 (`pos-core`: `units.ts`, `verify.ts`, `saleWindow.ts`, đối chiếu với JS / PHP cũ). Còn **B2b**: đưa vào màn bán hàng — hợp đồng `Product` thêm danh sách ĐVT + giá theo ĐVT, ô chọn ĐVT trên dòng giỏ, gọi `verifyLine` trước khi chốt đơn.
+B2 xong phần logic 02/11 (`pos-core`: `units.ts`, `verify.ts`, `saleWindow.ts`, đối chiếu với JS / PHP cũ). **B2b** xong 02/11: ĐVT bán trên màn bán hàng + cổng kiểm giỏ trước khi thanh toán (chạy trên ĐVT giả của fake API, chờ kế toán nạp `product_units` + bảng giá).
 
 | # | Việc | Ghi chú |
 |---|---|---|

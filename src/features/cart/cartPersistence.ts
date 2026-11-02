@@ -1,5 +1,5 @@
 import type { PosDb } from '@/core/db'
-import { dropExpired, initialCart, type CartState, type InvoiceTab } from './cartLogic'
+import { dropExpired, initialCart, upgradeLine, type CartState, type InvoiceTab, type StoredCartLine } from './cartLogic'
 
 // Lưu giỏ xuống IndexedDB (thay localStorage.tgs_pos_cart_state của POS cũ, docs 07 §3):
 // gom thay đổi 300ms rồi chỉ ghi tab vừa đổi, xoá tab đã đóng. Tải lại trang / mất điện không mất giỏ.
@@ -11,6 +11,7 @@ export async function loadCart(db: PosDb, now: number): Promise<CartState> {
   const [tabs, active] = await Promise.all([db.cartTabs.toArray(), db.kv.get(ACTIVE_KEY)])
   if (tabs.length === 0) return initialCart(now)
   tabs.sort((a, b) => a.no - b.no)
+  for (const t of tabs) t.lines = (t.lines as StoredCartLine[]).map(upgradeLine)
   const state = dropExpired({ tabs, activeId: typeof active?.value === 'string' ? active.value : tabs[0]!.id }, now)
   const kept = new Set(state.tabs.map((t) => t.id))
   const expired = tabs.filter((t) => !kept.has(t.id)).map((t) => t.id)

@@ -14,11 +14,29 @@ type IdempotencyRecord =
   | { hash: string; state: 'processing' }
   | { hash: string; state: 'done'; status: number; body: unknown }
 
+/**
+ * 🧪 ĐVT giả: kế toán mới có 13 dòng `product_units`, dump WP (bảng stock_convert) không còn. Sữa hộp nhỏ
+ * (110 / 180 / 200 ml) bán thêm Lốc_4 (ĐVT bán chính) và Thùng_48 (giá sỉ −3%, làm tròn nghìn); mã chia hết cho 5
+ * để Thùng_48 chưa khai giá, thử nhánh "bán giá 0". Các mã khác chỉ bán theo ĐVT gốc.
+ */
+export function withFakeUnits(p: Product): Product {
+  if (p.unitName !== 'Hộp' || !/\b(110|180|200) ?ml\b/i.test(p.name) || p.price <= 0) return p
+  const caseUnpriced = Number(p.sku) % 5 === 0
+  return {
+    ...p,
+    units: [
+      { unit: 'Hộp', ratio: 1, price: p.price, isDefault: false },
+      { unit: 'Lốc_4', ratio: 4, price: p.price * 4, isDefault: true },
+      { unit: 'Thùng_48', ratio: 48, price: caseUnpriced ? null : Math.round((p.price * 48 * 0.97) / 1000) * 1000, isDefault: false },
+    ],
+  }
+}
+
 type Reservation = { orderId: string; sku: string; qty: number; timer?: ReturnType<typeof setTimeout> }
 
 function createDb() {
   // Bản sao: test / kịch bản sửa sản phẩm không làm bẩn fixture cho lần reset sau.
-  const products = structuredClone(productsFixture) as Product[]
+  const products = (structuredClone(productsFixture) as Product[]).map(withFakeUnits)
   return {
     products,
     productsBySku: new Map(products.map((p) => [p.sku, p])),

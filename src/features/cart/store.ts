@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { VerifyLineResult } from '@tgs/pos-core'
 import type { ManualDiscount, OrderDraft, Product } from '@/api/types'
 import { posDb } from '@/core/db'
 import * as cart from './cartLogic'
@@ -9,8 +10,11 @@ import { autoSave, loadCart, type AutoSave } from './cartPersistence'
 
 type CartStore = cart.CartState & {
   ready: boolean
-  addProduct: (product: cart.CartProduct, qty?: number) => void
+  addProduct: (product: cart.CartProduct, qty?: number, unitName?: string) => void
   setQty: (lineId: string, qty: number) => void
+  setUnit: (lineId: string, unitName: string) => void
+  /** Áp kết quả cổng kiểm giỏ trước khi thanh toán. */
+  applyVerify: (tabId: string, results: ReadonlyMap<string, VerifyLineResult>) => void
   setDiscount: (lineId: string, discount: ManualDiscount | undefined) => void
   removeLine: (lineId: string) => void
   setCustomer: (customer: cart.CartCustomer | undefined) => void
@@ -30,8 +34,10 @@ export const useCart = create<CartStore>((set) => {
   return {
     ...cart.initialCart(Date.now()),
     ready: false,
-    addProduct: (p, qty) => apply((s, now) => cart.addProduct(s, p, now, qty)),
+    addProduct: (p, qty, unitName) => apply((s, now) => cart.addProduct(s, p, now, qty, unitName)),
     setQty: (id, qty) => apply((s, now) => cart.setQty(s, id, qty, now)),
+    setUnit: (id, unitName) => apply((s, now) => cart.setUnit(s, id, unitName, now)),
+    applyVerify: (tabId, results) => apply((s, now) => cart.applyVerify(s, tabId, results, now)),
     setDiscount: (id, d) => apply((s, now) => cart.setDiscount(s, id, d, now)),
     removeLine: (id) => apply((s, now) => cart.removeLine(s, id, now)),
     setCustomer: (c) => apply((s, now) => cart.setCustomer(s, c, now)),

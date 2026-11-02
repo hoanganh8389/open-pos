@@ -640,6 +640,18 @@ export interface components {
             /** @description Nhiều mã cách nhau bằng "/" */
             barcode: string;
             isGift: boolean;
+            /** @description Các ĐVT bán được (Hộp, Lốc_4, Thùng_48…) kèm giá trọn 1 ĐVT theo bảng giá của chi nhánh, thiếu thì bảng giá công ty (docs GIA_VA_DON_VI_TINH.md). Không có = chỉ bán theo `unitName` với giá `price`. */
+            units?: components["schemas"]["SaleUnit"][];
+        };
+        SaleUnit: {
+            /** @description Tên ĐVT; so khớp không phân biệt hoa thường */
+            unit: string;
+            /** @description 1 ĐVT này = ratio × đơn vị nhỏ nhất (`unitName` của Product) */
+            ratio: number;
+            /** @description Giá trọn 1 ĐVT này, đã gồm thuế; null = chưa khai giá (bán giá 0) */
+            price: components["schemas"]["Vnd"] | null;
+            /** @description ĐVT bán chính (quản trị chốt); POS chọn sẵn khi thêm vào giỏ */
+            isDefault: boolean;
         };
         CatalogSnapshot: {
             items: components["schemas"]["Product"][];
@@ -666,9 +678,11 @@ export interface components {
             lineId: string;
             productId: string;
             sku: string;
+            /** @description ĐVT bán (một trong `Product.units` */
             unitName: string;
+            /** @description Số lượng theo ĐVT bán */
             unitQty: number;
-            /** @description Giá gồm thuế client đang dùng; server so lệch → PRICE_CHANGED */
+            /** @description Giá gồm thuế của 1 ĐVT bán client đang dùng; server so lệch → PRICE_CHANGED */
             clientUnitPrice: components["schemas"]["Vnd"];
             manualDiscount?: components["schemas"]["ManualDiscount"];
             note?: string;
@@ -752,6 +766,8 @@ export interface components {
         };
         OrderLine: components["schemas"]["OrderLineDraft"] & {
             name: string;
+            /** @description Tỉ lệ ĐVT bán server chốt; tồn trừ unitQty × unitRatio đơn vị nhỏ nhất */
+            unitRatio: number;
             /** @description Giá gồm thuế server chốt */
             unitPrice: components["schemas"]["Vnd"];
             taxRate: number;

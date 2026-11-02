@@ -12,7 +12,8 @@ export type ReceiptModel = {
   store: { name: string; lines: string[] }
   title: string
   meta: ReceiptRow[]
-  items: { name: string; sku: string; qty: string; price: string; discount: string; total: string }[]
+  /** `unit`: ĐVT lúc bán — SL và đơn giá in theo ĐVT này (POS cũ GIA_VA_DON_VI_TINH.md §6b). */
+  items: { name: string; sku: string; unit: string; qty: string; price: string; discount: string; total: string }[]
   summary: ReceiptRow[]
   payment: ReceiptRow[]
   footer: string[][]
@@ -48,6 +49,7 @@ export function buildReceipt(order: Order, ctx: { store: ReceiptStore; cashier: 
     return {
       name: l.name,
       sku: l.sku,
+      unit: l.unitName,
       qty: formatVnd(l.unitQty),
       price: formatVnd(l.unitPrice),
       discount: formatVnd(lineGross - lineTotal),
@@ -135,7 +137,7 @@ export function renderReceiptHtml(m: ReceiptModel): string {
   const items = m.items
     .map(
       (i) =>
-        `<tr><td><div>${esc(i.name)}</div><div class="r-sub">${esc(i.sku)}</div></td><td>${i.qty}</td><td>${i.price}</td><td>${i.discount}</td><td>${i.total}</td></tr>`,
+        `<tr><td><div>${esc(i.name)}</div><div class="r-sub">${esc(i.sku)} · ${esc(i.unit)}</div></td><td>${i.qty}</td><td>${i.price}</td><td>${i.discount}</td><td>${i.total}</td></tr>`,
     )
     .join('')
   return `<div class="receipt">

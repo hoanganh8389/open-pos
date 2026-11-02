@@ -1,8 +1,10 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
+import { api } from '@/api/client'
 import { useBootstrap } from '@/api/hooks'
+import type { StockLevel } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -15,6 +17,8 @@ import { useCatalog } from '@/features/catalog/useCatalog'
 import { CustomerPicker } from '@/features/customer/CustomerPicker'
 import { CashDialog } from '@/features/checkout/CashDialog'
 import { ResultDialog } from '@/features/checkout/ResultDialog'
+import { VerifyDialog } from '@/features/checkout/VerifyDialog'
+import { verifyCart, type CartIssue } from '@/features/checkout/verifyCart'
 import { useCheckout } from '@/features/checkout/useCheckout'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { buildReceipt } from '@/core/receipt'
@@ -36,6 +40,8 @@ export default function SaleScreen() {
   const nameOf = (sku: string) => tab.lines.find((l) => l.product.sku === sku)?.product.name ?? sku
   const checkout = useCheckout(nameOf)
   const [cashOpen, setCashOpen] = useState(false)
+  const [verifying, setVerifying] = useState(false)
+  const [issues, setIssues] = useState<{ changes: CartIssue[]; blockers: CartIssue[] }>({ changes: [], blockers: [] })
 
   useEffect(() => {
     void hydrateCart(() => toast.warning('Trình duyệt không cho lưu giỏ hàng: tải lại trang sẽ mất giỏ.'))
@@ -43,12 +49,13 @@ export default function SaleScreen() {
 
   // Danh mục mới (phiên bản đổi / sau PRICE_CHANGED): áp giá mới vào giỏ để lần thanh toán sau khớp server.
   const catalog = useCatalog()
+  const catalogBySku = useMemo(() => new Map((catalog.data?.items ?? []).map((p) => [p.sku, p])), [catalog.data])
   const syncCatalog = useCart((s) => s.syncCatalog)
   useEffect(() => {
     if (!ready || !catalog.data) return
-    const repriced = syncCatalog(new Map(catalog.data.items.map((p) => [p.sku, p])))
+    const repriced = syncCatalog(catalogBySku)
     if (repriced.length) toast.info(`Đã cập nhật giá mới cho ${repriced.length} mã trong giỏ: ${repriced.join(', ')}`)
-  }, [ready, catalog.data, syncCatalog])
+  }, [ready, catalog.data, catalogBySku, syncCatalog])
 
   // Lỗi nghiệp vụ: báo một lần rồi thôi (giỏ đã mở khoá để sửa). Lỗi chưa rõ kết quả: hiện ở thanh "Gửi lại".
   useEffect(() => {
@@ -58,14 +65,41 @@ export default function SaleScreen() {
     }
   }, [checkout])
 
-  function openPayment() {
+  async function openPayment() {
     // Đọc giỏ ngay trong store, không lấy theo lần vẽ gần nhất: quét mã rồi bấm F9 liền thì React có thể
     // chưa kịp vẽ lại, giỏ "cũ" còn trống → báo nhầm "Giỏ hàng trống" (bắt được khi chạy e2e 30/10).
     const current = activeTab(useCart.getState())
-    if (isLocked(current) || checkout.sending) return
+    if (isLocked(current) || checkout.sending || verifying) return
     const reason = checkout.check(current)
-    if (reason) toast.error(reason)
-    else setCashOpen(true)
+    if (reason) return toast.error(reason)
+
+    // Cổng kiểm giỏ: tồn mới nhất + ĐVT / giá / thuế theo danh mục. Có gì đổi thì tự sửa, báo, chờ bấm lại.
+    setVerifying(true)
+    try {
+      const report = await verifyCart(useCart.getState(), current, catalogBySku, (skus) =>
+        api.get<StockLevel[]>('/pos/stock', { skus: skus.join(',') }),
+      )
+      if (report.offline) {
+        toast.warning('Không kiểm được tồn & giá mới nhất (mất mạng). Vẫn cho thanh toán; máy chủ kiểm lại khi chốt đơn.')
+      } else {
+        useCart.getState().applyVerify(current.id, report.results)
+        if (report.changes.length || report.blockers.length) {
+          setIssues({ changes: report.changes, blockers: report.blockers })
+          return
+        }
+      }
+    } finally {
+      setVerifying(false)
+    }
+    const after = checkout.check(activeTab(useCart.getState()))
+    if (after) return toast.error(after)
+    setCashOpen(true)
+  }
+
+  function removeBlocked() {
+    const remove = useCart.getState().removeLine
+    for (const b of issues.blockers) if (b.lineId) remove(b.lineId)
+    setIssues({ changes: [], blockers: [] })
   }
 
   // Phím tắt luôn dùng bản mới nhất của openPayment (tab, trạng thái gửi đổi liên tục) mà không phải gắn lại listener.
@@ -80,7 +114,7 @@ export default function SaleScreen() {
         customerRef.current?.focus()
       } else if (e.key === 'F9') {
         e.preventDefault()
-        onPayKey()
+        void onPayKey()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -197,12 +231,24 @@ export default function SaleScreen() {
               <p className="text-destructive">Có {totals.untaxedSkus.length} mã chưa khai thuế, chưa bán được.</p>
             )}
           </section>
-          <Button size="lg" disabled={!ready || locked || tab.lines.length === 0} onClick={openPayment}>
-            Thanh toán tiền mặt (F9)
+          <Button size="lg" disabled={!ready || locked || tab.lines.length === 0 || verifying} onClick={() => void openPayment()}>
+            {verifying ? (
+              <>
+                <Loader2 className="animate-spin" /> Đang kiểm tra tồn…
+              </>
+            ) : (
+              'Thanh toán tiền mặt (F9)'
+            )}
           </Button>
         </aside>
       </div>
 
+      <VerifyDialog
+        changes={issues.changes}
+        blockers={issues.blockers}
+        onClose={() => setIssues({ changes: [], blockers: [] })}
+        onRemoveBlocked={removeBlocked}
+      />
       <CashDialog
         open={cashOpen}
         onOpenChange={setCashOpen}

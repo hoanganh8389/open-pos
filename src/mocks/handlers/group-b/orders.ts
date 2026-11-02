@@ -1,7 +1,8 @@
 import { HttpResponse, http } from 'msw'
-import { isFullPhone, lineAmounts, normalizePhone, requestHash, type ErrorCode } from '@tgs/pos-core'
+import { findSaleUnit, isFullPhone, lineAmounts, normalizePhone, requestHash, type ErrorCode } from '@tgs/pos-core'
 import type { CreateOrderResult, Customer, Order, OrderDraft, OrderLine } from '@/api/types'
 import { messageFor } from '@/core/messages/vi'
+import { productUnits } from '@/features/catalog/productUnits'
 import { MIN_TOTAL, QR_TTL_MS, availableQty, db, releaseReservations, takeSaleCode } from '../../db'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
 import { createCustomer, findByPhone } from './customers'
@@ -94,11 +95,14 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     const product = db.productsBySku.get(l.sku)
     if (!product) return error('VALIDATION_ERROR', 422, { sku: l.sku }, `Không có mã ${l.sku}`)
     if (product.taxRate === null) untaxed.push(l.sku)
-    const unitPrice = product.price + (isActive('price_changed') ? PRICE_BUMP_FOR_SCENARIO : 0)
+    // ĐVT nhận theo TÊN (không theo tỉ lệ: hai ĐVT cùng tỉ lệ là bình thường); giá là giá trọn 1 ĐVT đó, chưa khai = 0.
+    const unit = findSaleUnit(productUnits(product), l.unitName)
+    if (!unit) return error('VALIDATION_ERROR', 422, { sku: l.sku, unitName: l.unitName }, `Mã ${l.sku} không bán theo ĐVT "${l.unitName}"`)
+    const unitPrice = (unit.price ?? 0) + (isActive('price_changed') ? PRICE_BUMP_FOR_SCENARIO : 0)
     if (unitPrice !== l.clientUnitPrice) priceChanges.push({ sku: l.sku, price: unitPrice })
     const taxRate = product.taxRate ?? 0
     const a = lineAmounts({ unitPrice, qty: l.unitQty, manualDiscount: l.manualDiscount, taxRate })
-    lines.push({ ...l, name: product.name, unitPrice, taxRate, amount: a.net, taxAmount: a.tax })
+    lines.push({ ...l, unitName: unit.unit, name: product.name, unitRatio: unit.ratio, unitPrice, taxRate, amount: a.net, taxAmount: a.tax })
   }
   // Đơn offline vẫn nhận mã chưa khai thuế (tính 0%) để không mất đơn; kế toán xử lý sau.
   if (untaxed.length && !offline) return error('TAX_NOT_DECLARED', 422, untaxed.map((sku) => ({ sku })))
@@ -112,7 +116,8 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
   if (total < MIN_TOTAL && !offline) return error('BELOW_MIN_TOTAL', 422, { minTotal: MIN_TOTAL })
 
   const qtyBySku = new Map<string, number>()
-  for (const l of lines) qtyBySku.set(l.sku, (qtyBySku.get(l.sku) ?? 0) + l.unitQty)
+  // Tồn theo đơn vị nhỏ nhất: 2 Lốc_4 = 8 hộp.
+  for (const l of lines) qtyBySku.set(l.sku, (qtyBySku.get(l.sku) ?? 0) + l.unitQty * l.unitRatio)
   const shortages = [...qtyBySku]
     .map(([sku, qty]) => ({ sku, qty, available: isActive('out_of_stock') ? 0 : availableQty(sku) }))
     .filter((s) => s.qty > s.available)

@@ -452,6 +452,23 @@ components:
         groupCode: { type: string }
         barcode: { type: string, description: Nhiều mã cách nhau bằng "/" }
         isGift: { type: boolean }
+        units:
+          type: array
+          description: >-
+            Các ĐVT bán được (Hộp, Lốc_4, Thùng_48…) kèm giá trọn 1 ĐVT theo bảng giá của chi nhánh, thiếu thì bảng giá
+            công ty (docs GIA_VA_DON_VI_TINH.md). Không có = chỉ bán theo `unitName` với giá `price`.
+          items: { $ref: '#/components/schemas/SaleUnit' }
+
+    SaleUnit:
+      type: object
+      required: [unit, ratio, price, isDefault]
+      properties:
+        unit: { type: string, description: Tên ĐVT; so khớp không phân biệt hoa thường }
+        ratio: { type: number, exclusiveMinimum: 0, description: '1 ĐVT này = ratio × đơn vị nhỏ nhất (`unitName` của Product)' }
+        price:
+          description: Giá trọn 1 ĐVT này, đã gồm thuế; null = chưa khai giá (bán giá 0)
+          anyOf: [{ $ref: '#/components/schemas/Vnd' }, { type: 'null' }]
+        isDefault: { type: boolean, description: ĐVT bán chính (quản trị chốt); POS chọn sẵn khi thêm vào giỏ }
 
     CatalogSnapshot:
       type: object
@@ -489,9 +506,9 @@ components:
         lineId: { type: string }
         productId: { type: string }
         sku: { type: string }
-        unitName: { type: string }
-        unitQty: { type: number, exclusiveMinimum: 0 }
-        clientUnitPrice: { $ref: '#/components/schemas/Vnd', description: Giá gồm thuế client đang dùng; server so lệch → PRICE_CHANGED }
+        unitName: { type: string, description: ĐVT bán (một trong `Product.units`, hoặc `Product.unitName`) }
+        unitQty: { type: number, exclusiveMinimum: 0, description: Số lượng theo ĐVT bán }
+        clientUnitPrice: { $ref: '#/components/schemas/Vnd', description: Giá gồm thuế của 1 ĐVT bán client đang dùng; server so lệch → PRICE_CHANGED }
         manualDiscount: { $ref: '#/components/schemas/ManualDiscount' }
         note: { type: string }
 
@@ -592,9 +609,10 @@ components:
       allOf:
         - $ref: '#/components/schemas/OrderLineDraft'
         - type: object
-          required: [name, unitPrice, taxRate, amount, taxAmount]
+          required: [name, unitRatio, unitPrice, taxRate, amount, taxAmount]
           properties:
             name: { type: string }
+            unitRatio: { type: number, description: 'Tỉ lệ ĐVT bán server chốt; tồn trừ unitQty × unitRatio đơn vị nhỏ nhất' }
             unitPrice: { $ref: '#/components/schemas/Vnd', description: Giá gồm thuế server chốt }
             taxRate: { type: number }
             amount: { $ref: '#/components/schemas/Vnd', description: Tiền hàng chưa thuế sau giảm giá }

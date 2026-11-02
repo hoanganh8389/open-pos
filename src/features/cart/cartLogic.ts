@@ -1,5 +1,6 @@
-import { cartTotals, uuidv7, type CartTotals } from '@tgs/pos-core'
+import { cartTotals, findSaleUnit, preferredSaleUnit, sameUnit, uuidv7, type CartTotals, type SaleUnit, type Vnd, type VerifyLineResult } from '@tgs/pos-core'
 import type { ManualDiscount, OrderDraft, Product } from '@/api/types'
+import { productUnits } from '@/features/catalog/productUnits'
 
 // Giỏ hàng nhiều tab hoá đơn (docs 07 §3). Toàn hàm thuần: nhận state, trả state mới — store và test dùng chung.
 // - Mỗi tab mang một id = id đơn (UUID v7) gửi lên server, cố định cho tới khi thanh toán xong hoặc xoá giỏ.
@@ -8,11 +9,19 @@ import type { ManualDiscount, OrderDraft, Product } from '@/api/types'
 export const TAB_TTL_MS = 8 * 3600 * 1000
 export const MAX_TABS = 10
 
-export type CartProduct = Pick<Product, 'id' | 'sku' | 'name' | 'unitName' | 'price' | 'taxRate'>
+/** `unitName` / `price`: ĐVT gốc (nhỏ nhất) và giá của nó; `units`: các ĐVT bán được kèm giá (luôn có ít nhất ĐVT gốc). */
+export type CartProduct = Pick<Product, 'id' | 'sku' | 'name' | 'unitName' | 'price' | 'taxRate'> & { units: SaleUnit[] }
 
 export type CartLine = {
   lineId: string
   product: CartProduct
+  /** ĐVT bán đang chọn của dòng (Hộp / Lốc_4 / Thùng_48…). */
+  unit: string
+  /** 1 ĐVT bán = ratio đơn vị nhỏ nhất; tồn tính theo qty × ratio. */
+  ratio: number
+  /** Giá trọn 1 ĐVT bán (gồm thuế); ĐVT chưa khai giá = 0. */
+  unitPrice: Vnd
+  /** Số lượng theo ĐVT bán. */
   qty: number
   manualDiscount?: ManualDiscount
 }
@@ -98,13 +107,30 @@ export function setCustomer(state: CartState, customer: CartCustomer | undefined
   })
 }
 
-/** Thêm một đơn vị; dòng cùng mã chưa giảm giá tay thì cộng dồn số lượng. */
-export function addProduct(state: CartState, product: CartProduct, now: number, qty = 1): CartState {
+/**
+ * Thêm hàng theo ĐVT bán chính (hoặc ĐVT chỉ định); dòng cùng mã, cùng ĐVT, chưa giảm giá tay thì cộng dồn.
+ * Không đoán ĐVT: chọn sẵn theo cờ ĐVT bán chính (preferredSaleUnit), thu ngân đổi trên dòng nếu cần.
+ */
+export function addProduct(state: CartState, product: CartProduct, now: number, qty = 1, unitName?: string): CartState {
+  const unit = (unitName ? findSaleUnit(product.units, unitName) : null) ?? preferredSaleUnit(product.units)
+  if (!unit) return state
   return updateLines(state, now, (lines) => {
-    const same = lines.find((l) => l.product.sku === product.sku && !l.manualDiscount)
+    const same = lines.find((l) => l.product.sku === product.sku && sameUnit(l.unit, unit.unit) && !l.manualDiscount)
     if (same) return lines.map((l) => (l === same ? { ...l, qty: l.qty + qty } : l))
-    return [...lines, { lineId: uuidv7(now), product, qty }]
+    return [...lines, { lineId: uuidv7(now), product, ...unitFields(unit), qty }]
   })
+}
+
+function unitFields(unit: SaleUnit): Pick<CartLine, 'unit' | 'ratio' | 'unitPrice'> {
+  return { unit: unit.unit, ratio: unit.ratio, unitPrice: unit.price ?? 0 }
+}
+
+/** Đổi ĐVT của dòng: giá theo đúng ĐVT mới (giá đi theo ĐVT), giữ nguyên số lượng thu ngân đã gõ. */
+export function setUnit(state: CartState, lineId: string, unitName: string, now: number): CartState {
+  const line = activeTab(state).lines.find((l) => l.lineId === lineId)
+  const unit = line && findSaleUnit(line.product.units, unitName)
+  if (!line || !unit || unit.unit === line.unit) return state
+  return updateLines(state, now, (lines) => lines.map((l) => (l === line ? { ...l, ...unitFields(unit) } : l)))
 }
 
 /** Số lượng phải > 0; muốn bỏ dòng thì dùng removeLine. */
@@ -162,7 +188,7 @@ export function tabTotals(tab: InvoiceTab): CartTotals {
   return cartTotals(
     tab.lines.map((l) => ({
       sku: l.product.sku,
-      unitPrice: l.product.price,
+      unitPrice: l.unitPrice,
       qty: l.qty,
       manualDiscount: l.manualDiscount,
       taxRate: l.product.taxRate,
@@ -170,12 +196,12 @@ export function tabTotals(tab: InvoiceTab): CartTotals {
   )
 }
 
-/** Số lượng từng mã đang nằm trong các tab khác: để cảnh báo tồn khi nhiều tab cùng bán một mã. */
+/** Số lượng (đơn vị nhỏ nhất) từng mã đang nằm trong các tab khác: tồn dùng chung cho mọi hoá đơn đang mở. */
 export function heldQtyBySku(state: CartState, excludeTabId: string): Map<string, number> {
   const held = new Map<string, number>()
   for (const t of state.tabs) {
     if (t.id === excludeTabId) continue
-    for (const l of t.lines) held.set(l.product.sku, (held.get(l.product.sku) ?? 0) + l.qty)
+    for (const l of t.lines) held.set(l.product.sku, (held.get(l.product.sku) ?? 0) + l.qty * l.ratio)
   }
   return held
 }
@@ -197,10 +223,17 @@ export function syncCatalog(
       const p = bySku.get(l.product.sku.toUpperCase()) ?? bySku.get(l.product.sku)
       if (!p) return l
       const next = toCartProduct(p)
-      if (next.price === l.product.price && next.taxRate === l.product.taxRate && next.name === l.product.name) return l
-      if (next.price !== l.product.price) repriced.add(l.product.sku)
+      // Giá đi theo ĐVT: giữ ĐVT của dòng nếu còn (theo tên), không còn thì về ĐVT bán chính.
+      const unit = findSaleUnit(next.units, l.unit) ?? preferredSaleUnit(next.units)
+      if (!unit) return l
+      const fields = unitFields(unit)
+      const same =
+        fields.unitPrice === l.unitPrice && fields.ratio === l.ratio && fields.unit === l.unit &&
+        next.taxRate === l.product.taxRate && next.name === l.product.name
+      if (same && JSON.stringify(next.units) === JSON.stringify(l.product.units)) return l
+      if (fields.unitPrice !== l.unitPrice) repriced.add(l.product.sku)
       changed = true
-      return { ...l, product: next }
+      return { ...l, product: next, ...fields }
     })
     return changed ? { ...t, lines, updatedAt: now } : t
   })
@@ -209,5 +242,34 @@ export function syncCatalog(
 }
 
 export function toCartProduct(p: Product): CartProduct {
-  return { id: p.id, sku: p.sku, name: p.name, unitName: p.unitName, price: p.price, taxRate: p.taxRate }
+  return { id: p.id, sku: p.sku, name: p.name, unitName: p.unitName, price: p.price, taxRate: p.taxRate, units: productUnits(p) }
+}
+
+/** Dòng giỏ đã lưu ở bản trước khi có ĐVT bán: chưa có `unit` / `ratio` / `unitPrice` / `product.units`. */
+export type StoredCartLine = Omit<CartLine, 'unit' | 'ratio' | 'unitPrice' | 'product'> &
+  Partial<Pick<CartLine, 'unit' | 'ratio' | 'unitPrice'>> & { product: Omit<CartProduct, 'units'> & { units?: SaleUnit[] } }
+
+/** Nạp giỏ từ IndexedDB: dòng cũ coi như bán theo ĐVT gốc với giá niêm yết. */
+export function upgradeLine(l: StoredCartLine): CartLine {
+  const product = { ...l.product, units: l.product.units ?? productUnits(l.product) }
+  return { ...l, product, unit: l.unit ?? product.unitName, ratio: l.ratio ?? 1, unitPrice: l.unitPrice ?? product.price }
+}
+
+/**
+ * Áp kết quả cổng kiểm giỏ (verifyLine của @tgs/pos-core) vào tab: ĐVT, số lượng, giá, thuế suất mới.
+ * `results` theo lineId; dòng không có kết quả giữ nguyên.
+ */
+export function applyVerify(state: CartState, tabId: string, results: ReadonlyMap<string, VerifyLineResult>, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  return updateTab(state, tabId, now, (t) => ({
+    ...t,
+    lines: t.lines.map((l) => {
+      const r = results.get(l.lineId)
+      if (!r) return l
+      const v = r.line
+      if (v.unit === l.unit && v.ratio === l.ratio && v.qty === l.qty && v.unitPrice === l.unitPrice && v.taxRate === l.product.taxRate) return l
+      return { ...l, unit: v.unit, ratio: v.ratio, qty: v.qty, unitPrice: v.unitPrice, product: { ...l.product, taxRate: v.taxRate } }
+    }),
+  }))
 }

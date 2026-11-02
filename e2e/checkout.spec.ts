@@ -24,10 +24,22 @@ test.describe('chốt đơn tiền mặt', () => {
     }
   })
 
-  test('hết tồn: báo rõ mã còn bao nhiêu, giỏ mở khoá để sửa', async ({ page }) => {
+  test('hết tồn ngay từ đầu: cổng kiểm giỏ chặn trước khi gửi đơn', async ({ page }) => {
     await openSale(page, '?scenario=out_of_stock')
     await scan(page, SKU.biomil400)
-    await payCash(page)
+    await page.keyboard.press('F9')
+    await expect(page.getByRole('dialog', { name: 'Có hàng không bán được' })).toContainText('Hết hàng')
+    await expect(page.getByRole('dialog', { name: 'Thanh toán tiền mặt' })).toBeHidden()
+  })
+
+  test('hết tồn giữa lúc kiểm và lúc gửi: server báo rõ mã còn bao nhiêu, giỏ mở khoá để sửa', async ({ page }) => {
+    await openSale(page)
+    await scan(page, SKU.biomil400)
+    await page.keyboard.press('F9')
+    const cash = page.getByRole('dialog', { name: 'Thanh toán tiền mặt' })
+    await expect(cash).toBeVisible()
+    await setScenarios(page, ['out_of_stock']) // máy khác vừa bán hết
+    await cash.getByRole('button', { name: 'Xác nhận (Enter)' }).click()
     await expect(page.getByText(/Không đủ tồn.*Biomil Plus 1 400g còn 0/)).toBeVisible()
     await expect(page.getByLabel(`Số lượng ${SKU.biomil400}`)).toBeEnabled()
   })

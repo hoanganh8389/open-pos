@@ -11,8 +11,8 @@ const order: Order = {
   customer: { id: 'kh-0001', name: 'Nguyễn Văn <A>', phone: '0909123456' },
   lines: [
     // Biomil 2 lon × 325.000, giảm tay 2.000 → 648.000 (600.000 + thuế 48.000)
-    { lineId: 'l1', productId: '237', sku: '100021001', unitName: 'Lon', unitQty: 2, clientUnitPrice: 325000, name: 'Biomil Plus 1 400g', unitPrice: 325000, taxRate: 8, amount: 600000, taxAmount: 48000 },
-    { lineId: 'l2', productId: '9', sku: '160219002', unitName: 'Hộp', unitQty: 1, clientUnitPrice: 14000, name: 'Kun XX', unitPrice: 14000, taxRate: 8, amount: 12963, taxAmount: 1037 },
+    { lineId: 'l1', productId: '237', sku: '100021001', unitName: 'Lon', unitQty: 2, clientUnitPrice: 325000, name: 'Biomil Plus 1 400g', unitRatio: 1, unitPrice: 325000, taxRate: 8, amount: 600000, taxAmount: 48000 },
+    { lineId: 'l2', productId: '9', sku: '160219002', unitName: 'Hộp', unitQty: 1, clientUnitPrice: 14000, name: 'Kun XX', unitRatio: 1, unitPrice: 14000, taxRate: 8, amount: 12963, taxAmount: 1037 },
   ],
   subtotal: 612963,
   taxTotal: 49037,
@@ -31,7 +31,7 @@ describe('bill bán hàng', () => {
   })
 
   it('dòng hàng: đơn giá gồm thuế, CK = tiền giảm, thành tiền sau giảm', () => {
-    expect(m.items[0]).toMatchObject({ qty: '2', price: '325.000', discount: '2.000', total: '648.000' })
+    expect(m.items[0]).toMatchObject({ unit: 'Lon', qty: '2', price: '325.000', discount: '2.000', total: '648.000' })
     expect(m.items[1]).toMatchObject({ discount: '0', total: '14.000' })
   })
 
@@ -59,5 +59,6 @@ describe('bill bán hàng', () => {
     expect(html).toContain('Nguyễn Văn &lt;A&gt;')
     expect(html).not.toContain('<A>')
     expect(html).toContain('30/10/2026 14:05:09')
+    expect(html).toContain('100021001 · Lon') // SL / đơn giá theo ĐVT lúc bán
   })
 })

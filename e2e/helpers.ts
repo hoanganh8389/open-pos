@@ -48,6 +48,10 @@ export async function setScenarios(page: Page, names: string[]) {
 export const SKU = {
   biomil400: '100021001', // 325.000đ, 8%, tồn 93
   biomil800: '100021002', // 650.000đ, 8%, tồn 5
+  // ĐVT giả (src/mocks/db.ts withFakeUnits): Hộp ×1, Lốc_4 ×4 (ĐVT bán chính), Thùng_48 ×48
+  dielac110: '120052009', // 8.750đ / hộp, Lốc_4 35.000đ, Thùng_48 407.000đ, tồn 71 hộp
+  dielacChuoi: '120052022', // 11.000đ / hộp, Lốc_4 44.000đ, Thùng_48 512.000đ, tồn 35 hộp (không đủ 1 thùng)
+  dielac180: '120052010', // 13.875đ / hộp, Thùng_48 chưa khai giá
   kun: '160219002', // 14.000đ, 8%, tồn 89
   biomilBarcode: '5412996110352',
 }

@@ -4,7 +4,7 @@ import { addProduct, activeTab, initialCart, setCustomer, setDiscount, type Cart
 import { buildDraft, classifyFailure, localBusinessDate, precheck, quickCashAmounts } from './checkout'
 
 const NOW = Date.UTC(2026, 9, 31, 2, 0, 0)
-const biomil: CartProduct = { id: '237', sku: '100021001', name: 'Biomil Plus 1 400g', unitName: 'Lon', price: 325000, taxRate: 8 }
+const biomil: CartProduct = { id: '237', sku: '100021001', name: 'Biomil Plus 1 400g', unitName: 'Lon', price: 325000, taxRate: 8, units: [{ unit: 'Lon', ratio: 1, price: 325000, isDefault: true }] }
 const ctx = { shiftId: 'ca-1', reservedCode: '26001BT10000', promotionsVersion: 'v1', minTotal: 1000, businessDate: '2026-10-31' }
 
 describe('kiểm trước khi thanh toán', () => {
@@ -12,7 +12,7 @@ describe('kiểm trước khi thanh toán', () => {
     expect(precheck(activeTab(initialCart(NOW)), ctx)).toBe('Giỏ hàng trống.')
     const untaxed = addProduct(initialCart(NOW), { ...biomil, taxRate: null }, NOW)
     expect(precheck(activeTab(untaxed), ctx)).toMatch(/chưa khai thuế/)
-    const cheap = addProduct(initialCart(NOW), { ...biomil, price: 500 }, NOW)
+    const cheap = addProduct(initialCart(NOW), { ...biomil, price: 500, units: [{ unit: 'Lon', ratio: 1, price: 500, isDefault: true }] }, NOW)
     expect(precheck(activeTab(cheap), ctx)).toBe('Tổng đơn phải từ 1.000đ.')
     expect(precheck(activeTab(addProduct(initialCart(NOW), biomil, NOW)), ctx)).toBeNull()
   })
