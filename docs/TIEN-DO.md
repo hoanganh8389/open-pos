@@ -17,6 +17,7 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 13 | Hợp đồng POS thiếu `taxCode` (KCT khác 0%): thêm vào `Product` khi kế toán xác nhận (docs 17 §6 câu 2) | |
 | 14 | Mở thử POS React trên WP local: LocalWP chưa bật `tgs_pos` ở site nào, shop1 chưa có trang `pos`, hosts chưa có `shop1.thegioisua.local` | Các bước ở README mục "Chạy trong WordPress" |
 | 15 | Đặt `TGS_POS_SSO_SECRET` (chung với server POS) trên WP thật trước khi nối API thật | Thiếu thì vé ký bằng `wp_salt`, server thật sẽ từ chối |
+| 16 | Chạy lại spike thuế trên **đơn thật** (1.000 đơn, kế hoạch gốc) + so với phần JS trình duyệt của POS cũ | Cần DB shop; mẫu hiện tại so với `TGS_POS_Money` |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | **Gửi `tgs_pos/docs/ke-hoach-react-api/18-viec-can-ben-ke-toan-lam.md`** (gom #7, #9, #12) |
 
@@ -305,3 +306,13 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
   - `npm run check` 100/100; `npm run e2e` 17/17 hai lần liền.
 - **Lỗi bài kiểm tìm ra:** sau F5, danh mục nạp từ IndexedDB nên ô tìm sẵn sàng trước thông tin ca; quét + F9 ngay thì màn báo (đúng) "Chưa tải xong thông tin ca bán". Thêm `waitShift` vào `openSale` của e2e (chấp nhận cả trạng thái mất mạng).
 - **Chưa mở được trên WP local thật** (tồn đọng #14): LocalWP chưa bật `tgs_pos`, chưa có trang `pos` ở shop, hosts thiếu tên miền shop.
+
+### 02/11 11:20 — Spike 1: làm tròn thuế khớp từng đồng với PHP đang chạy (B1)
+- Đọc cách tính tiền hiện tại: `TGS_POS_Money` (tgs_pos, bill + số sổ sách) và `TGS_Viettel_Invoice_Flow_Service::api_line_amounts` (số khai hoá đơn: đơn giá 2 số lẻ, tiền dòng tròn đồng, thuế = khách trả − tiền hàng; 0% / KCT làm tròn đơn giá lên).
+- `scripts/spike-thue/`: `gen-cases.mjs` sinh 3.000 dòng mẫu từ giá + thuế thật (SL 1–100, giảm % / tiền / số lẻ, 4% dòng 0% / KCT, có seed); `run-php.php` chạy chính hai lớp PHP đó (không cần WP) ra số kỳ vọng.
+- **Lỗi pos-core tìm ra và đã sửa:** giảm % làm tròn tiền giảm trước (5.500 −7,5% → 5.087) trong khi POS cũ làm tròn thành tiền (5.088) và tách thuế từ số chưa làm tròn: 12 / 3.000 dòng lệch 1đ. Thêm `lineNetExact`, `lineAmounts` tách thuế từ số chưa làm tròn.
+- **Mới:** `einvoiceLineAmounts` trong pos-core, port `api_line_amounts` → module `pos` / job hoá đơn ra đúng số Viettel đang ra.
+- **Kết quả:** sổ sách 3.000 / 3.000 khớp; hoá đơn 3.000 / 3.000 khớp. Bản thân hệ thống hiện tại: hoá đơn lệch sổ sách ±1đ tiền hàng ở 53 / 3.000 dòng (1,8%), tổng bằng nhau → câu 6 của docs 17 / 18 đổi thành "chứng từ giữ số sổ sách hay lấy số hoá đơn".
+- Ghi kết quả: `tgs_pos/docs/ke-hoach-react-api/17` §7 (mới) + §6 câu 6; docs 18 câu 6.
+- **Kiểm:** `packages/pos-core/src/tax.legacy.test.ts` (3.000 dòng, cố định) + 3 bài mới trong `tax.test.ts` (giảm % nửa đồng, hoá đơn mẫu kế toán 87.962,96 × 5, 24 lon lệch 1đ, 0% làm tròn lên). `npm run check` 105/105; `npm run e2e` 17/17.
+- **Chưa:** đơn thật (tồn đọng #16).
