@@ -12,7 +12,7 @@ Cần Node 22 trở lên.
 npm install
 npm run dev          # http://localhost:5173/pos/
 npm run check        # typecheck + lint + test (chạy trước khi push)
-npm run e2e          # 22 bài kiểm trên trình duyệt thật (Edge có sẵn; E2E_CHANNEL=chrome để đổi), tự bật dev server
+npm run e2e          # 26 bài kiểm trên trình duyệt thật (Edge có sẵn; E2E_CHANNEL=chrome để đổi), tự bật dev server
 npm run build        # bản cho WP: dist/ + dist/.vite/manifest.json, trang vỏ WP nạp qua manifest
 npm run e2e:wp       # build rồi chạy bản build trong vỏ WP giả lập (vé SSO, F5 ở /pos/sale, bán trọn đơn)
 npm run build:demo   # bản demo Vercel, phục vụ ở /

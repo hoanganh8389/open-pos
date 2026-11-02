@@ -13,6 +13,7 @@ export type SessionUser = S['SessionUser']
 export type BranchRef = S['BranchRef']
 export type AuthTokens = S['AuthTokens']
 export type CodeName = S['CodeName']
+export type PaymentMethod = S['PaymentMethod']
 export type Bootstrap = S['Bootstrap']
 export type SequenceReservation = S['SequenceReservation']
 

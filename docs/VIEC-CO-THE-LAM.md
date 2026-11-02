@@ -31,7 +31,7 @@ B2 xong phần logic 02/11 (`pos-core`: `units.ts`, `verify.ts`, `saleWindow.ts`
 
 | # | Việc |
 |---|---|
-| C1 | Thanh toán chia nhiều hình thức: tiền mặt + chuyển khoản + voucher, thu thêm |
+| C1 ✅ | Thanh toán chia nhiều hình thức: tiền mặt + chuyển khoản + voucher, thu thêm |
 | C2 | QR VietinBank: tạo QR, chờ xác nhận, huỷ / đổi (giữ tồn khi chờ đã có ở fake) |
 | C3 | Hoàn hàng + đổi trả từ đơn cũ |
 | C4 | Chốt ca, bill Z |

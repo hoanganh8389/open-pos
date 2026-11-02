@@ -16,6 +16,7 @@ import { ProductSearch } from '@/features/catalog/ProductSearch'
 import { useCatalog } from '@/features/catalog/useCatalog'
 import { CustomerPicker } from '@/features/customer/CustomerPicker'
 import { CashDialog } from '@/features/checkout/CashDialog'
+import { SplitDialog } from '@/features/checkout/SplitDialog'
 import { ResultDialog } from '@/features/checkout/ResultDialog'
 import { VerifyDialog } from '@/features/checkout/VerifyDialog'
 import { verifyCart, type CartIssue } from '@/features/checkout/verifyCart'
@@ -26,7 +27,7 @@ import { USES_FAKE_DATA } from '@/app/env'
 
 // Màn bán hàng mới (docs 07 §2 features/sale). Bố cục theo màn cũ để thu ngân quen tay:
 // trên = tìm hàng + thông tin phiếu; giữa = tab hoá đơn + giỏ; phải = khách, tổng tiền, thanh toán.
-// Phím: F2 về ô tìm hàng, F4 tìm khách, F9 thanh toán tiền mặt.
+// Phím: F2 về ô tìm hàng, F4 tìm khách, F8 thanh toán nhiều hình thức, F9 thanh toán tiền mặt.
 
 export default function SaleScreen() {
   const boot = useBootstrap()
@@ -39,7 +40,7 @@ export default function SaleScreen() {
   const locked = isLocked(tab)
   const nameOf = (sku: string) => tab.lines.find((l) => l.product.sku === sku)?.product.name ?? sku
   const checkout = useCheckout(nameOf)
-  const [cashOpen, setCashOpen] = useState(false)
+  const [payOpen, setPayOpen] = useState<'cash' | 'split' | null>(null)
   const [verifying, setVerifying] = useState(false)
   const [issues, setIssues] = useState<{ changes: CartIssue[]; blockers: CartIssue[] }>({ changes: [], blockers: [] })
 
@@ -65,7 +66,7 @@ export default function SaleScreen() {
     }
   }, [checkout])
 
-  async function openPayment() {
+  async function openPayment(mode: 'cash' | 'split' = 'cash') {
     // Đọc giỏ ngay trong store, không lấy theo lần vẽ gần nhất: quét mã rồi bấm F9 liền thì React có thể
     // chưa kịp vẽ lại, giỏ "cũ" còn trống → báo nhầm "Giỏ hàng trống" (bắt được khi chạy e2e 30/10).
     const current = activeTab(useCart.getState())
@@ -93,7 +94,7 @@ export default function SaleScreen() {
     }
     const after = checkout.check(activeTab(useCart.getState()))
     if (after) return toast.error(after)
-    setCashOpen(true)
+    setPayOpen(mode)
   }
 
   function removeBlocked() {
@@ -112,15 +113,20 @@ export default function SaleScreen() {
       } else if (e.key === 'F4') {
         e.preventDefault()
         customerRef.current?.focus()
-      } else if (e.key === 'F9') {
+      } else if (e.key === 'F9' || e.key === 'F8') {
         e.preventDefault()
-        void onPayKey()
+        void onPayKey(e.key === 'F8' ? 'split' : 'cash')
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // Chia tiền dùng mọi hình thức của chi nhánh trừ QR (làm cùng màn QR) và ghi thu sau (công nợ, không phải tiền thu).
+  const splitMethods = useMemo(
+    () => (boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'qr' && m.kind !== 'credit'),
+    [boot.data],
+  )
   const nextCode = boot.data?.reservedCodes.sale[0]
   const receipt =
     checkout.result && boot.data
@@ -128,6 +134,7 @@ export default function SaleScreen() {
           store: { name: boot.data.branch.name, address: boot.data.branch.address },
           cashier: boot.data.user.name,
           test: USES_FAKE_DATA,
+          methodName: (code) => boot.data?.paymentMethods.find((m) => m.code === code)?.name ?? code,
         })
       : null
 
@@ -231,7 +238,7 @@ export default function SaleScreen() {
               <p className="text-destructive">Có {totals.untaxedSkus.length} mã chưa khai thuế, chưa bán được.</p>
             )}
           </section>
-          <Button size="lg" disabled={!ready || locked || tab.lines.length === 0 || verifying} onClick={() => void openPayment()}>
+          <Button size="lg" disabled={!ready || locked || tab.lines.length === 0 || verifying} onClick={() => void openPayment('cash')}>
             {verifying ? (
               <>
                 <Loader2 className="animate-spin" /> Đang kiểm tra tồn…
@@ -239,6 +246,9 @@ export default function SaleScreen() {
             ) : (
               'Thanh toán tiền mặt (F9)'
             )}
+          </Button>
+          <Button variant="outline" disabled={!ready || locked || tab.lines.length === 0 || verifying} onClick={() => void openPayment('split')}>
+            Nhiều hình thức (F8)
           </Button>
         </aside>
       </div>
@@ -250,12 +260,23 @@ export default function SaleScreen() {
         onRemoveBlocked={removeBlocked}
       />
       <CashDialog
-        open={cashOpen}
-        onOpenChange={setCashOpen}
+        open={payOpen === 'cash'}
+        onOpenChange={(o) => setPayOpen(o ? 'cash' : null)}
         total={totals.total}
+        onSwitchToSplit={() => setPayOpen('split')}
         onConfirm={(cashGiven) => {
-          setCashOpen(false)
+          setPayOpen(null)
           checkout.pay(tab, { mode: 'cash', cashGiven })
+        }}
+      />
+      <SplitDialog
+        open={payOpen === 'split'}
+        onOpenChange={(o) => setPayOpen(o ? 'split' : null)}
+        total={totals.total}
+        methods={splitMethods}
+        onConfirm={(parts) => {
+          setPayOpen(null)
+          checkout.pay(tab, { mode: 'split', parts })
         }}
       />
       <ResultDialog

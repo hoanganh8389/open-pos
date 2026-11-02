@@ -1,7 +1,7 @@
 import { http } from 'msw'
 import { CORE_VERSION, uuidv7 } from '@tgs/pos-core'
 import type { Bootstrap, SequenceReservation } from '@/api/types'
-import { MIN_TOTAL, db, issueSaleCodes } from '../../db'
+import { MIN_TOTAL, PAYMENT_METHODS, db, issueSaleCodes } from '../../db'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
 
 // 🧪 FAKE nhóm B (docs 06 §2.1). Danh sách HTTT / lý do / nguồn bán là giá trị mẫu;
@@ -25,12 +25,7 @@ export const bootstrapHandlers = [
       branch: db.session.branch,
       user: db.session.user,
       menu: ['sale', 'orders', 'customers', 'reports'],
-      paymentMethods: [
-        { code: 'cash', name: 'Tiền mặt' },
-        { code: 'transfer', name: 'Chuyển khoản' },
-        { code: 'qr', name: 'QR VietinBank' },
-        { code: 'credit', name: 'Ghi (thu sau)' },
-      ],
+      paymentMethods: PAYMENT_METHODS,
       exportReasons: [{ code: 'XBA', name: 'Xuất bán' }],
       saleSources: [
         { code: 'counter', name: 'Tại quầy' },

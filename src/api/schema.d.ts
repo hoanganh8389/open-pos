@@ -587,6 +587,20 @@ export interface components {
             user: components["schemas"]["SessionUser"];
             branches: components["schemas"]["BranchRef"][];
         };
+        /** @description Hình thức thanh toán của chi nhánh (lấy từ danh mục hình thức thanh toán của kế toán, docs 17 §5.1) */
+        PaymentMethod: {
+            /** @description Mã POS gửi trong `parts[].method` */
+            code: string;
+            name: string;
+            /** @enum {string} */
+            kind: "cash" | "qr" | "transfer" | "card" | "voucher" | "credit";
+            /** @description Mã hình thức bên kế toán (TM, QR-VTB-CT, POS-VTB-CN, VOUCHER…) */
+            accountingCode: string;
+            /** @description Voucher có mệnh giá: số tiền phải là bội số; không có = số tiền tự do */
+            denomination?: components["schemas"]["Vnd"];
+            /** @description Câu hỏi lại trước khi chọn (vd chuyển khoản về tài khoản công ty tổng) */
+            confirm?: string;
+        };
         CodeName: {
             code: string;
             name: string;
@@ -598,7 +612,7 @@ export interface components {
             };
             user: components["schemas"]["SessionUser"];
             menu: string[];
-            paymentMethods: components["schemas"]["CodeName"][];
+            paymentMethods: components["schemas"]["PaymentMethod"][];
             exportReasons: components["schemas"]["CodeName"][];
             saleSources: components["schemas"]["CodeName"][];
             minTotal: components["schemas"]["Vnd"];
@@ -697,7 +711,9 @@ export interface components {
         } | {
             /** @constant */
             mode: "split";
+            /** @description Mỗi hình thức một phần, không trùng hình thức; tổng các phần = tổng đơn, đúng từng đồng (chia tiền không có tiền thối). Voucher có mệnh giá: số tiền là bội số mệnh giá, voucherCount = số tờ. */
             parts: {
+                /** @description PaymentMethod.code */
                 method: string;
                 amount: components["schemas"]["Vnd"];
                 voucherCount?: number;

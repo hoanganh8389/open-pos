@@ -36,7 +36,10 @@ function formatDateTime(iso: string): string {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
-export function buildReceipt(order: Order, ctx: { store: ReceiptStore; cashier: string; test?: boolean }): ReceiptModel {
+export function buildReceipt(
+  order: Order,
+  ctx: { store: ReceiptStore; cashier: string; test?: boolean; /** Tên hình thức thanh toán theo mã (bootstrap.paymentMethods). */ methodName?: (code: string) => string },
+): ReceiptModel {
   const hotline = ctx.store.phone || DEFAULT_HOTLINE
   const website = ctx.store.website || DEFAULT_WEBSITE
   let totalQty = 0
@@ -70,7 +73,12 @@ export function buildReceipt(order: Order, ctx: { store: ReceiptStore; cashier: 
   } else if (p.mode === 'qr') {
     payment.push({ label: 'Chuyển khoản QR', value: formatVnd(order.total) })
   } else {
-    for (const part of p.parts) payment.push({ label: part.method, value: formatVnd(part.amount) })
+    // Chia tiền: mỗi hình thức một dòng, voucher kèm số tờ; không có tiền thối.
+    for (const part of p.parts) {
+      const name = ctx.methodName?.(part.method) ?? part.method
+      payment.push({ label: part.voucherCount ? `${name} (${part.voucherCount} tờ)` : name, value: formatVnd(part.amount) })
+    }
+    payment.push({ label: 'Khách thanh toán', value: formatVnd(p.parts.reduce((sum, x) => sum + x.amount, 0)) })
   }
 
   return {

@@ -344,3 +344,14 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
   - `checkout.spec.ts`: bài "hết tồn" tách hai — cổng kiểm giỏ chặn trước khi gửi; hàng hết giữa lúc kiểm và lúc gửi thì server báo `OUT_OF_STOCK` như cũ.
   - `npm run check` 131/131; `npm run e2e` 22/22 hai lần liền; `npm run e2e:wp` 1/1.
 - **Còn:** dữ liệu ĐVT / giá thật chờ kế toán (docs 18 §2); chặn thêm vượt tồn ngay lúc quét (POS cũ §10.10) chưa làm — hiện cột Tồn báo đỏ và cổng kiểm giỏ chặn lúc thanh toán.
+
+### 02/11 14:20 — C1: thanh toán nhiều hình thức (F8)
+- **Chốt (D21, ghi ở `tgs_pos/docs/ke-hoach-react-api/00-README.md`):** không chạy song song hai engine khuyến mãi; code policy trên nhánh `react` của `tgs_selling_policy`, trong lúc làm các shop vẫn dùng POS WP cũ. Thứ tự: C1 trước, khuyến mãi sau.
+- Đọc luật POS cũ `assets/js/pos-split-payment.js`: bày sẵn mọi hình thức, tick để dùng, dòng cân bằng (QR → thẻ → tiền mặt), voucher 20K / 37K bội số mệnh giá + đếm tờ, tổng khớp từng đồng (không tiền thối), "Chuyển khoản" hỏi lại (tiền về TK công ty tổng, chỉ đơn TMĐT).
+- **Hợp đồng:** `Bootstrap.paymentMethods` nay là `PaymentMethod` (`code, name, kind, accountingCode, denomination?, confirm?`) — mã kế toán theo docs 17 §5.1; mô tả luật cho `split.parts`.
+- **pos-core `split.ts`:** `initialSplit`, `toggleSplitRow`, `setSplitAmount`, `splitError`, `splitRowError`, `splitParts`, `validateSplitParts` (server dùng chung).
+- **Fake API:** 8 hình thức (tiền mặt, QR VTB CT, quẹt thẻ, chuyển khoản, voucher, voucher 20K / 37K, ghi thu sau); tạo đơn `split` kiểm bằng `validateSplitParts` (chưa gồm QR — làm ở C2; không gồm ghi thu sau).
+- **Màn bán hàng:** F8 / nút "Nhiều hình thức (F8)" (cũng có trong hộp tiền mặt); đi qua cổng kiểm giỏ như F9; `SplitDialog` mỗi hình thức một dòng (tick + số tiền + lỗi dưới dòng + "× N tờ"), dòng tổng "Đã nhập · Còn thiếu / Thừa / Đã khớp", xác nhận chỉ khi khớp; chuyển khoản hỏi lại bằng `ConfirmDialog`.
+- **Bill / hộp kết quả:** mỗi hình thức một dòng theo tên, voucher kèm số tờ, "Khách thanh toán".
+- **Kiểm:** `split.test.ts` 6 bài; `orders.test.ts` + chia tiền (khớp, thiếu 1đ, QR, số tờ sai); `receipt.test.ts` + chia tiền; `e2e/split.spec.ts` 4 bài (tiền mặt + voucher 20K + thẻ đến lúc khớp và bill; voucher lẻ; chuyển khoản hỏi lại / Huỷ; chuyển từ hộp tiền mặt). `npm run check` 139/139; `npm run e2e` 26/26 hai lần liền; `npm run e2e:wp` 1/1.
+- **Còn:** QR trong chia tiền (C2); "Ghi thu sau" (công nợ) chưa có màn.

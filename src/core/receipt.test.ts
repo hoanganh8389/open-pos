@@ -61,4 +61,16 @@ describe('bill bán hàng', () => {
     expect(html).toContain('30/10/2026 14:05:09')
     expect(html).toContain('100021001 · Lon') // SL / đơn giá theo ĐVT lúc bán
   })
+
+  it('chia tiền: mỗi hình thức một dòng theo tên, voucher kèm số tờ', () => {
+    const split = buildReceipt(
+      { ...order, payment: { mode: 'split', parts: [{ method: 'cash', amount: 22000 }, { method: 'voucher_20k', amount: 640000, voucherCount: 32 }] } },
+      { store: { name: 'Shop 1' }, cashier: 'Thu ngân', methodName: (c) => ({ cash: 'Tiền mặt', voucher_20k: 'Voucher 20K' })[c] ?? c },
+    )
+    expect(split.payment).toEqual([
+      { label: 'Tiền mặt', value: '22.000' },
+      { label: 'Voucher 20K (32 tờ)', value: '640.000' },
+      { label: 'Khách thanh toán', value: '662.000' },
+    ])
+  })
 })

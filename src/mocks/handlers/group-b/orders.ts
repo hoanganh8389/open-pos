@@ -1,9 +1,9 @@
 import { HttpResponse, http } from 'msw'
-import { findSaleUnit, isFullPhone, lineAmounts, normalizePhone, requestHash, type ErrorCode } from '@tgs/pos-core'
+import { findSaleUnit, isFullPhone, lineAmounts, normalizePhone, requestHash, validateSplitParts, type ErrorCode } from '@tgs/pos-core'
 import type { CreateOrderResult, Customer, Order, OrderDraft, OrderLine } from '@/api/types'
 import { messageFor } from '@/core/messages/vi'
 import { productUnits } from '@/features/catalog/productUnits'
-import { MIN_TOTAL, QR_TTL_MS, availableQty, db, releaseReservations, takeSaleCode } from '../../db'
+import { MIN_TOTAL, PAYMENT_METHODS, QR_TTL_MS, availableQty, db, releaseReservations, takeSaleCode } from '../../db'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
 import { createCustomer, findByPhone } from './customers'
 import { isActive } from '../../scenarios'
@@ -13,7 +13,7 @@ import { isActive } from '../../scenarios'
 // - cùng key, đang xử lý → 409 IN_PROGRESS; cùng key, khác nội dung → 422 IDEMPOTENCY_MISMATCH;
 // - trùng id đơn (key khác) → trả đơn đã có;
 // - lỗi 5xx không được ghi nhớ, client gửi lại được.
-// Fake hỗ trợ cash / credit / qr; split chưa làm.
+// Fake hỗ trợ cash / credit / qr / split (split chưa gồm QR).
 
 const PRICE_BUMP_FOR_SCENARIO = 1000
 
@@ -131,7 +131,10 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     if (p.cashGiven < total) return error('CASH_INSUFFICIENT', 422, { total, cashGiven: p.cashGiven })
     payment = { ...p, change: p.cashGiven - total }
   } else if (p.mode === 'split') {
-    return error('VALIDATION_ERROR', 422, { mode: 'split' }, 'Fake chưa hỗ trợ chia tiền')
+    // QR trong chia tiền (một phần chờ ngân hàng báo) làm cùng màn QR; ghi thu sau không nằm trong chia tiền.
+    const usable = PAYMENT_METHODS.filter((m) => m.kind !== 'qr' && m.kind !== 'credit')
+    const invalid = validateSplitParts(p.parts, usable, total)
+    if (invalid) return error('VALIDATION_ERROR', 422, { field: 'payment.parts' }, invalid)
   }
 
   const customer = resolveCustomer(draft.customer)

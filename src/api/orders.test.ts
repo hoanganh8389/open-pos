@@ -175,6 +175,23 @@ describe('POST /pos/orders', () => {
     )
   })
 
+  it('chia tiền: tổng các phần đúng tổng đơn; voucher bội số mệnh giá; QR / hình thức lạ bị từ chối', async () => {
+    const p = productWithStock(1)
+    const { total } = cartTotals([{ sku: p.sku, unitPrice: p.price, qty: 1, taxRate: p.taxRate }])
+    const vouchers = Math.floor((total - 1) / 20000)
+    const parts = [
+      { method: 'voucher_20k', amount: vouchers * 20000, voucherCount: vouchers },
+      { method: 'cash', amount: total - vouchers * 20000 },
+    ]
+    const ok = await submitOrder(draftFor(p, 1, { payment: { mode: 'split', parts } }), uuidv7())
+    expect(ok.order.payment).toEqual({ mode: 'split', parts })
+    const split = (parts: { method: string; amount: number; voucherCount?: number }[]) =>
+      codeOf(submitOrder(draftFor(p, 1, { payment: { mode: 'split', parts } }), uuidv7()))
+    expect(await split([{ method: 'cash', amount: total - 1 }])).toBe('VALIDATION_ERROR')
+    expect(await split([{ method: 'qr', amount: total }])).toBe('VALIDATION_ERROR')
+    expect(await split([{ method: 'voucher_20k', amount: total, voucherCount: 1 }])).toBe('VALIDATION_ERROR')
+  })
+
   it('mất response lần đầu → tự gửi lại cùng key, nhận bản replay', async () => {
     setScenarios(['lost_response'])
     const p = productWithStock(5)

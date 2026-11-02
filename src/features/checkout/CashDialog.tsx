@@ -15,9 +15,11 @@ type Props = {
   onOpenChange: (open: boolean) => void
   total: Vnd
   onConfirm: (cashGiven: Vnd) => void
+  /** Khách trả bằng nhiều hình thức: chuyển sang hộp chia tiền (F8). */
+  onSwitchToSplit?: () => void
 }
 
-export function CashDialog({ open, onOpenChange, total, onConfirm }: Props) {
+export function CashDialog({ open, onOpenChange, total, onConfirm, onSwitchToSplit }: Props) {
   const [text, setText] = useState('')
   const given = text.trim() === '' ? total : (parseVnd(text) ?? 0)
   const change = given - total
@@ -83,6 +85,11 @@ export function CashDialog({ open, onOpenChange, total, onConfirm }: Props) {
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Huỷ (Esc)
             </Button>
+            {onSwitchToSplit && (
+              <Button type="button" variant="outline" onClick={onSwitchToSplit}>
+                Nhiều hình thức (F8)
+              </Button>
+            )}
             <Button type="submit" disabled={!enough}>
               Xác nhận (Enter)
             </Button>

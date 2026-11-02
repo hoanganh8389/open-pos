@@ -1,6 +1,6 @@
 // Kho dữ liệu của fake API, giữ trong bộ nhớ. Tạo đơn xong thì tồn, danh sách đơn
 // đều thấy thay đổi. Tải lại trang là về dữ liệu ban đầu (chưa lưu IndexedDB, docs 13 §1).
-import type { BranchRef, Order, Product, SessionUser } from '@/api/types'
+import type { BranchRef, Order, PaymentMethod, Product, SessionUser } from '@/api/types'
 import { fakeCustomers } from './fakeCustomers'
 import productsFixture from './fixtures/products.json'
 import stockFixture from './fixtures/stock.json'
@@ -8,6 +8,28 @@ import stockFixture from './fixtures/stock.json'
 export const BRANCH = { code: 'shop1', name: 'Shop 1 (dữ liệu giả)', no: '001' }
 export const FAKE_USER = { id: 'u-fake-1', name: 'Thu ngân (giả)', roles: ['cashier'] }
 export const MIN_TOTAL = 1000
+
+/**
+ * 🧪 Hình thức thanh toán của chi nhánh. Bản thật lấy từ danh mục hình thức thanh toán của kế toán (docs 17 §5.1);
+ * danh sách ở đây theo màn "Đa hình thức thanh toán" của POS cũ (pos-split-payment.js).
+ */
+export const PAYMENT_METHODS: PaymentMethod[] = [
+  { code: 'cash', name: 'Tiền mặt', kind: 'cash', accountingCode: 'TM' },
+  { code: 'qr', name: 'QR VTB CT', kind: 'qr', accountingCode: 'QR-VTB-CT' },
+  { code: 'card', name: 'Quẹt thẻ VietinBank', kind: 'card', accountingCode: 'POS-VTB-CN' },
+  {
+    code: 'transfer',
+    name: 'Chuyển khoản',
+    kind: 'transfer',
+    accountingCode: 'CK',
+    confirm:
+      'CHUYỂN KHOẢN = TIỀN VÀO TÀI KHOẢN CÔNG TY TỔNG (NHCT09 · Vietinbank CN Hà Tây, HN — TMĐT). CHỈ chọn cho đơn THƯƠNG MẠI ĐIỆN TỬ. Khách quét QR tại shop thì chọn "QR VTB CT".',
+  },
+  { code: 'voucher', name: 'Voucher', kind: 'voucher', accountingCode: 'VOUCHER' },
+  { code: 'voucher_20k', name: 'Voucher 20K - TGS Dokma', kind: 'voucher', accountingCode: 'PMH-DOKMA-20K', denomination: 20000 },
+  { code: 'voucher_37k', name: 'Voucher 37K - TGS Dokma', kind: 'voucher', accountingCode: 'PMH-DOKMA-37K', denomination: 37000 },
+  { code: 'credit', name: 'Ghi (thu sau)', kind: 'credit', accountingCode: 'CONGNO' },
+]
 export const QR_TTL_MS = 5 * 60 * 1000
 
 type IdempotencyRecord =

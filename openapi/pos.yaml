@@ -381,6 +381,18 @@ components:
         user: { $ref: '#/components/schemas/SessionUser' }
         branches: { type: array, items: { $ref: '#/components/schemas/BranchRef' } }
 
+    PaymentMethod:
+      type: object
+      description: Hình thức thanh toán của chi nhánh (lấy từ danh mục hình thức thanh toán của kế toán, docs 17 §5.1)
+      required: [code, name, kind, accountingCode]
+      properties:
+        code: { type: string, description: 'Mã POS gửi trong `parts[].method`' }
+        name: { type: string }
+        kind: { type: string, enum: [cash, qr, transfer, card, voucher, credit] }
+        accountingCode: { type: string, description: 'Mã hình thức bên kế toán (TM, QR-VTB-CT, POS-VTB-CN, VOUCHER…)' }
+        denomination: { $ref: '#/components/schemas/Vnd', description: 'Voucher có mệnh giá: số tiền phải là bội số; không có = số tiền tự do' }
+        confirm: { type: string, description: 'Câu hỏi lại trước khi chọn (vd chuyển khoản về tài khoản công ty tổng)' }
+
     CodeName:
       type: object
       required: [code, name]
@@ -401,7 +413,7 @@ components:
                 address: { type: string }
         user: { $ref: '#/components/schemas/SessionUser' }
         menu: { type: array, items: { type: string } }
-        paymentMethods: { type: array, items: { $ref: '#/components/schemas/CodeName' } }
+        paymentMethods: { type: array, items: { $ref: '#/components/schemas/PaymentMethod' } }
         exportReasons: { type: array, items: { $ref: '#/components/schemas/CodeName' } }
         saleSources: { type: array, items: { $ref: '#/components/schemas/CodeName' } }
         minTotal: { $ref: '#/components/schemas/Vnd' }
@@ -529,11 +541,15 @@ components:
             mode: { const: split }
             parts:
               type: array
+              minItems: 1
+              description: >-
+                Mỗi hình thức một phần, không trùng hình thức; tổng các phần = tổng đơn, đúng từng đồng (chia tiền không có
+                tiền thối). Voucher có mệnh giá: số tiền là bội số mệnh giá, voucherCount = số tờ.
               items:
                 type: object
                 required: [method, amount]
                 properties:
-                  method: { type: string }
+                  method: { type: string, description: 'PaymentMethod.code' }
                   amount: { $ref: '#/components/schemas/Vnd' }
                   voucherCount: { type: integer }
         - type: object
