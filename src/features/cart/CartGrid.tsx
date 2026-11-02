@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { NumberCell } from '@/shared/ui/NumberCell'
+import type { PricedTab } from '@/features/promotions/pricing'
 import { heldQtyBySku, isLocked } from './cartLogic'
 import { useActiveTab, useCart } from './store'
 
@@ -13,7 +14,8 @@ import { useActiveTab, useCart } from './store'
 // Cột tồn: tồn bên giữ tồn trả về trừ số đang nằm ở các tab khác, quy theo ĐVT của dòng (19 Lốc_4, không phải 76 hộp);
 // thiếu thì báo đỏ (cổng kiểm giỏ lúc thanh toán và server vẫn kiểm lại).
 
-export function CartGrid() {
+/** `priced`: hoá đơn sau khuyến mãi — tiền giảm KM từng dòng + dòng quà (features/promotions). */
+export function CartGrid({ priced }: { priced?: PricedTab }) {
   const tab = useActiveTab()
   const { setQty, setUnit, setDiscount, removeLine } = useCart()
   const tabs = useCart((s) => s.tabs)
@@ -53,7 +55,11 @@ export function CartGrid() {
         </TableHeader>
         <TableBody>
           {tab.lines.map((l, i) => {
-            const a = lineAmounts({ unitPrice: l.unitPrice, qty: l.qty, manualDiscount: l.manualDiscount, taxRate: l.product.taxRate })
+            const p = priced?.lines.find((x) => x.lineId === l.lineId && !x.gift)
+            const promo = p?.promoDiscount ?? 0
+            const chargedQty = priced ? (p?.qty ?? 0) : l.qty
+            const discount = l.manualDiscount ?? (promo > 0 ? { kind: 'amount' as const, value: promo } : undefined)
+            const a = lineAmounts({ unitPrice: l.unitPrice, qty: chargedQty, manualDiscount: discount, taxRate: l.product.taxRate })
             const d = l.manualDiscount
             const available = availableOf(l.product.sku)
             // Tồn tính theo đơn vị nhỏ nhất rồi quy về ĐVT của dòng để so với chính cột SL.
@@ -110,7 +116,11 @@ export function CartGrid() {
                 <TableCell className="text-right">
                   {l.product.taxRate === null ? <Badge variant="destructive">Chưa khai</Badge> : `${l.product.taxRate}%`}
                 </TableCell>
-                <TableCell className="text-right font-medium">{formatVnd(a.gross)}</TableCell>
+                <TableCell className="text-right font-medium">
+                  {formatVnd(a.gross)}
+                  {promo > 0 && <div className="text-xs font-normal text-success">KM −{formatVnd(promo)}</div>}
+                  {chargedQty < l.qty && <div className="text-xs font-normal text-success">Tặng {l.qty - chargedQty} {l.unit}</div>}
+                </TableCell>
                 <TableCell className="text-right">
                   {canSell === undefined ? (
                     <span className="text-muted-foreground">…</span>
@@ -130,6 +140,32 @@ export function CartGrid() {
               </TableRow>
             )
           })}
+          {priced?.lines
+            .filter((g) => g.gift)
+            .map((g) => (
+              <TableRow key={g.lineId} className="bg-success/5">
+                <TableCell />
+                <TableCell className="font-mono">{g.sku}</TableCell>
+                <TableCell className="min-w-48 whitespace-normal">
+                  <Badge variant="secondary" className="mr-1">
+                    Quà
+                  </Badge>
+                  {g.name}
+                  <div className="text-xs text-muted-foreground">{g.gift!.promoName}</div>
+                </TableCell>
+                <TableCell className="text-right">{g.qty}</TableCell>
+                <TableCell>{g.unitName}</TableCell>
+                <TableCell className="text-right">0</TableCell>
+                <TableCell />
+                <TableCell />
+                <TableCell className="text-right">{g.taxRate === null ? '' : `${g.taxRate}%`}</TableCell>
+                <TableCell className="text-right font-medium">0</TableCell>
+                <TableCell className="text-right text-xs text-warning">
+                  {g.gift!.cut === 'stock' ? `Tồn quà chỉ đủ ${g.qty}/${g.gift!.entitled}` : g.gift!.cut === 'pool' ? `Hết suất quà chung` : ''}
+                </TableCell>
+                <TableCell />
+              </TableRow>
+            ))}
         </TableBody>
       </Table>
     </div>

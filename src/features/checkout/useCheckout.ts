@@ -8,6 +8,7 @@ import type { Bootstrap, OrderDraft, PaymentDraft } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { flushCart, useCart } from '@/features/cart/store'
 import { markCatalogOutdated } from '@/features/catalog/useCatalog'
+import type { PricedTab } from '@/features/promotions/pricing'
 import { buildDraft, classifyFailure, localBusinessDate, precheck, type CheckoutFailure } from './checkout'
 
 // Điều phối chốt đơn trên màn bán hàng:
@@ -23,10 +24,10 @@ export function useCheckout(nameOf: (sku: string) => string) {
   const [failure, setFailure] = useState<CheckoutFailure | null>(null)
   const [result, setResult] = useState<SubmitOrderResult | null>(null)
 
-  function check(tab: InvoiceTab): string | null {
+  function check(tab: InvoiceTab, priced?: PricedTab): string | null {
     if (!boot.data) return 'Chưa tải xong thông tin ca bán.'
     if (!boot.data.openShift) return 'Chưa mở ca bán hàng.'
-    return precheck(tab, { minTotal: boot.data.minTotal })
+    return precheck(tab, { minTotal: boot.data.minTotal }, priced)
   }
 
   async function send(tabId: string, key: string, draft: OrderDraft) {
@@ -59,8 +60,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
     }
   }
 
-  function pay(tab: InvoiceTab, payment: PaymentDraft) {
-    const reason = check(tab)
+  function pay(tab: InvoiceTab, payment: PaymentDraft, priced?: PricedTab) {
+    const reason = check(tab, priced)
     if (reason || !boot.data?.openShift) return toast.error(reason)
     const key = uuidv7()
     const draft = buildDraft(
@@ -73,6 +74,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
         businessDate: localBusinessDate(),
       },
       payment,
+      priced,
     )
     startCheckout(tab.id, key, draft)
     void send(tab.id, key, draft)

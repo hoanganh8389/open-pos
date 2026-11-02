@@ -28,7 +28,7 @@ export function CustomerPicker({ ref }: { ref?: Ref<HTMLInputElement> }) {
   const askNew = isFullPhone(phone) && !search.isFetching && search.data !== undefined && !results.some((c) => c.phone === phone)
 
   function choose(c: Customer) {
-    setCustomer({ id: c.id, name: c.name, phone: c.phone, ...(c.taxCode ? { taxCode: c.taxCode } : {}) })
+    setCustomer({ id: c.id, name: c.name, phone: c.phone, ...(c.taxCode ? { taxCode: c.taxCode } : {}), birthday: c.birthday ?? null, memberLevel: c.memberLevel ?? null })
     reset()
   }
   function reset() {

@@ -25,13 +25,14 @@ beforeEach(async () => {
   catalog = await api.get<PromotionCatalog>('/pos/promotions')
 })
 
-const BIOMIL = '100021001' // 325.000đ / lon
+const BIOMIL = '100021001' // 325.000đ / lon — chương trình quà 103
+const BLEVIT = '100033020' // 122.000đ / hộp — chương trình đổi giá 101 (còn 110.000 từ 2 hộp)
 
 /** Máy bán: tính khuyến mãi, tick các dòng `pick`, dựng đơn như checkout.ts. */
-function draftWith(qty: number, pick: (rowKeys: string[], promoIds: number[]) => string[], tamperGift = false): OrderDraft {
-  const p = db.productsBySku.get(BIOMIL)!
+function draftWith(qty: number, pick: (rowKeys: string[], promoIds: number[]) => string[], tamperGift = false, sku = BIOMIL): OrderDraft {
+  const p = db.productsBySku.get(sku)!
   const lineId = uuidv7()
-  const lines = [{ key: lineId, productId: promoId(BIOMIL), sku: BIOMIL, name: p.name, unitName: p.unitName, unitRatio: 1, unitPrice: p.price, qty }]
+  const lines = [{ key: lineId, productId: promoId(sku), sku, name: p.name, unitName: p.unitName, unitRatio: 1, unitPrice: p.price, qty }]
   const base = { policies: catalog.policies, lookups: buildPromoLookups(db.products, catalog, (s) => db.stock.get(s)), now: promoNow(), storeId: 2, lines }
   const first = computePromotions({ ...base, autoSelect: false })
   const keys = pick(
@@ -41,7 +42,7 @@ function draftWith(qty: number, pick: (rowKeys: string[], promoIds: number[]) =>
   const out = computePromotions({ ...base, selected: Object.fromEntries(keys.map((k) => [k, true as const])), autoSelect: false })
   const promo = out.lineDiscounts[lineId] ?? 0
   const gifts = out.gifts.filter((g) => g.qty > 0)
-  const total = cartTotals([{ sku: BIOMIL, unitPrice: p.price, qty, taxRate: p.taxRate, ...(promo ? { manualDiscount: { kind: 'amount' as const, value: promo } } : {}) }]).total
+  const total = cartTotals([{ sku, unitPrice: p.price, qty, taxRate: p.taxRate, ...(promo ? { manualDiscount: { kind: 'amount' as const, value: promo } } : {}) }]).total
   return {
     id: uuidv7(),
     reservedCode: boot.reservedCodes.sale[0],
@@ -50,7 +51,7 @@ function draftWith(qty: number, pick: (rowKeys: string[], promoIds: number[]) =>
     exportReasonCode: 'XBA',
     customer: { retail: true },
     lines: [
-      { lineId, productId: p.id, sku: BIOMIL, unitName: p.unitName, unitQty: qty, clientUnitPrice: p.price },
+      { lineId, productId: p.id, sku, unitName: p.unitName, unitQty: qty, clientUnitPrice: p.price },
       ...gifts.map((g) => ({
         lineId: uuidv7(),
         productId: g.sku,
@@ -73,10 +74,10 @@ function draftWith(qty: number, pick: (rowKeys: string[], promoIds: number[]) =>
 
 describe('khuyến mãi khi tạo đơn (fake)', () => {
   it('chương trình đổi giá: dòng nhận tiền giảm, tổng khớp máy', async () => {
-    const draft = draftWith(2, (keys, ids) => keys.filter((_, i) => ids[i] === 101))
+    const draft = draftWith(2, (keys, ids) => keys.filter((_, i) => ids[i] === 101), false, BLEVIT)
     const { order } = await submitOrder(draft, uuidv7())
-    expect(order.lines[0]).toMatchObject({ promoDiscount: 52000 }) // (325.000 − 299.000) × 2
-    expect(order.total).toBe(650000 - 52000)
+    expect(order.lines[0]).toMatchObject({ promoDiscount: 24000 }) // (122.000 − 110.000) × 2
+    expect(order.total).toBe(244000 - 24000)
   })
 
   it('quà: dòng quà giá 0 được nhận, trừ tồn quà', async () => {

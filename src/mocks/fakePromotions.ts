@@ -2,6 +2,7 @@ import type { PromotionPolicy } from '@/api/types'
 
 // 🧪 Chương trình khuyến mãi MẪU cho fake API (định dạng đúng bảng wp_global_selling_policy). Phủ các loại hay dùng,
 // trên mã có thật trong fixture. Chương trình thật: người dùng khai ở tgs_selling_policy rồi API thật trả về.
+// Chương trình TỰ ÁP (đổi giá) đặt trên mã KHÔNG dùng trong e2e cũ, để tổng tiền các bài cũ không đổi theo ngày chạy.
 // Bộ đối chiếu engine với PHP dùng bộ mẫu riêng (scripts/doi-chieu-khuyen-mai) phủ cả ca biên.
 
 const FROM = 1577836800 // 2020-01-01
@@ -15,23 +16,23 @@ export const FAKE_PROMOTIONS: PromotionPolicy[] = [
   {
     ...base,
     id: 101,
-    title: 'Biomil 400g còn 299.000 khi mua từ 2 lon',
-    code: 'BIOMIL299',
+    title: 'Blevit Rice & Corn còn 110.000 khi mua từ 2 hộp',
+    code: 'BLEVIT110',
     type: 1,
     priority: 1,
-    rules: [{ type: 'fixed_price', sku: '100021001', price: 299000, min_qty: 2 }],
+    rules: [{ type: 'fixed_price', sku: '100033020', price: 110000, min_qty: 2 }],
     meta: {},
   },
   {
     ...base,
     id: 102,
-    title: 'Kun XX giảm theo số lượng (trần 2.000đ mỗi hộp)',
-    code: 'KUNSL',
+    title: 'XXDD ly rong biển giảm theo số lượng (trần 800đ mỗi ly)',
+    code: 'XXDDSL',
     type: 5,
     priority: 1,
     rules: [
-      { type: 'percent_discount', sku: '160219002', discount_percent: 5, min_qty: 1, max_discount: 2000, max_discount_mode: 'unit' },
-      { type: 'percent_discount', sku: '160219002', discount_percent: 10, min_qty: 3, max_discount: 2000, max_discount_mode: 'unit' },
+      { type: 'percent_discount', sku: '160219003', discount_percent: 5, min_qty: 1, max_discount: 800, max_discount_mode: 'unit' },
+      { type: 'percent_discount', sku: '160219003', discount_percent: 10, min_qty: 3, max_discount: 800, max_discount_mode: 'unit' },
     ],
     meta: {},
   },
@@ -98,11 +99,11 @@ export const FAKE_PROMOTIONS: PromotionPolicy[] = [
   {
     ...base,
     id: 108,
-    title: 'Sinh nhật trong tháng: Biomil 800g giảm 8%',
+    title: 'Sinh nhật trong tháng: Me n Mil 1L giảm 8%',
     code: 'SINHNHAT',
     type: 5,
     priority: 1,
-    rules: [{ type: 'percent_discount', sku: '100021002', discount_percent: 8 }],
+    rules: [{ type: 'percent_discount', sku: '100045002', discount_percent: 8 }],
     meta: { customer_scope: { birthday_mode: 'month' } },
   },
   {
@@ -118,11 +119,11 @@ export const FAKE_PROMOTIONS: PromotionPolicy[] = [
   {
     ...base,
     id: 110,
-    title: 'Chỉ thứ 7 – Chủ nhật: Biomil 400g giảm 2%',
+    title: 'Chỉ thứ 7 – Chủ nhật: Blevit Fruits giảm 2%',
     code: 'CUOITUAN',
     type: 5,
     priority: 1,
-    rules: [{ type: 'percent_discount', sku: '100021001', discount_percent: 2 }],
+    rules: [{ type: 'percent_discount', sku: '100033021', discount_percent: 2 }],
     meta: { schedule: { weekdays_enabled: 1, weekdays: [6, 7] } },
   },
 ]

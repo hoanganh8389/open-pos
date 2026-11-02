@@ -1,0 +1,114 @@
+import { cartTotals, type CartTotals, type PromoCartLine, type PromoGift, type PromoOutcome, type Vnd } from '@tgs/pos-core'
+import type { ManualDiscount, OrderLineDraft, Product, PromotionSelection } from '@/api/types'
+import type { InvoiceTab } from '@/features/cart/cartLogic'
+import { promoId } from './promoLookups'
+
+// Hoá đơn sau khuyến mãi: dòng bán (tiền giảm KM, phần quà "món rẻ nhất" tách ra) + dòng quà giá 0. Màn hình, kiểm
+// trước khi thanh toán và dựng đơn gửi server đọc từ đây, để tổng máy thấy = tổng gửi = tổng server tính lại.
+
+export type PricedLine = {
+  lineId: string
+  productId: string
+  sku: string
+  name: string
+  unitName: string
+  unitRatio: number
+  unitPrice: Vnd
+  /** Số lượng tính tiền (dòng bán đã trừ phần tặng "món rẻ nhất"). */
+  qty: number
+  taxRate: number | null
+  manualDiscount?: ManualDiscount
+  /** Tiền giảm do khuyến mãi (gồm thuế). */
+  promoDiscount: Vnd
+  gift?: { key: string; promotionId: number; promoName: string; sourceLineId?: string; cut?: PromoGift['cut']; entitled: number }
+}
+
+export type PricedTab = { lines: PricedLine[]; totals: CartTotals; promoDiscount: Vnd }
+
+/** Dòng giỏ đưa vào engine (đủ số lượng, kể cả phần sẽ tách làm quà). */
+export function promoCartLines(tab: InvoiceTab): PromoCartLine[] {
+  return tab.lines.map((l) => ({
+    key: l.lineId,
+    productId: promoId(l.product.sku),
+    sku: l.product.sku,
+    name: l.product.name,
+    unitName: l.unit,
+    unitRatio: l.ratio,
+    unitPrice: l.unitPrice,
+    qty: l.qty,
+    excluded: !!l.manualDiscount,
+  }))
+}
+
+export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productBySku: (sku: string) => Product | undefined): PricedTab {
+  const gifts = (outcome?.gifts ?? []).filter((g) => g.qty > 0)
+  const carved = (lineId: string) => gifts.filter((g) => g.sourceLineKey === lineId).reduce((t, g) => t + g.qty, 0)
+  const lines: PricedLine[] = []
+  for (const l of tab.lines) {
+    const qty = Math.max(0, l.qty - carved(l.lineId))
+    if (qty <= 0) continue
+    lines.push({
+      lineId: l.lineId,
+      productId: l.product.id,
+      sku: l.product.sku,
+      name: l.product.name,
+      unitName: l.unit,
+      unitRatio: l.ratio,
+      unitPrice: l.unitPrice,
+      qty,
+      taxRate: l.product.taxRate,
+      ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
+      promoDiscount: l.manualDiscount ? 0 : (outcome?.lineDiscounts[l.lineId] ?? 0),
+    })
+  }
+  for (const g of gifts) {
+    const source = g.sourceLineKey ? tab.lines.find((l) => l.lineId === g.sourceLineKey) : undefined
+    const product = productBySku(g.sku)
+    lines.push({
+      // Khoá ổn định theo hoá đơn + suất quà: gửi lại đơn (cùng Idempotency-Key) phải ra đúng nội dung cũ.
+      lineId: `${tab.id}:${g.key}`,
+      productId: source?.product.id ?? product?.id ?? g.sku,
+      sku: g.sku,
+      name: g.name,
+      unitName: source?.unit ?? (g.unitName || product?.unitName || ''),
+      unitRatio: g.unitRatio,
+      unitPrice: 0,
+      qty: g.qty,
+      taxRate: source?.product.taxRate ?? product?.taxRate ?? 0,
+      promoDiscount: 0,
+      gift: { key: g.key, promotionId: g.promoId, promoName: g.promoName, entitled: g.entitled, ...(g.sourceLineKey ? { sourceLineId: g.sourceLineKey } : {}), ...(g.cut ? { cut: g.cut } : {}) },
+    })
+  }
+  const totals = cartTotals(
+    lines.map((l) => ({
+      sku: l.sku,
+      unitPrice: l.unitPrice,
+      qty: l.qty,
+      taxRate: l.gift ? (l.taxRate ?? 0) : l.taxRate,
+      ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : l.promoDiscount > 0 ? { manualDiscount: { kind: 'amount' as const, value: l.promoDiscount } } : {}),
+    })),
+  )
+  return { lines, totals, promoDiscount: lines.reduce((t, l) => t + l.promoDiscount, 0) }
+}
+
+export function draftLines(priced: PricedTab): OrderLineDraft[] {
+  return priced.lines.map((l) => ({
+    lineId: l.lineId,
+    productId: l.productId,
+    sku: l.sku,
+    unitName: l.unitName,
+    unitQty: l.qty,
+    clientUnitPrice: l.unitPrice,
+    ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
+    ...(l.gift
+      ? { isGift: true, giftKey: l.gift.key, promotionId: l.gift.promotionId, ...(l.gift.sourceLineId ? { giftSourceLineId: l.gift.sourceLineId } : {}) }
+      : {}),
+  }))
+}
+
+export function selectionsOf(tab: InvoiceTab): PromotionSelection[] {
+  return [
+    ...Object.keys(tab.promo?.selected ?? {}).map((rowKey) => ({ kind: 'row' as const, rowKey })),
+    ...(tab.promo?.coupons ?? []).map((code) => ({ kind: 'coupon' as const, code })),
+  ]
+}

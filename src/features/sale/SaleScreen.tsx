@@ -10,11 +10,13 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CartGrid } from '@/features/cart/CartGrid'
 import { InvoiceTabs } from '@/features/cart/InvoiceTabs'
-import { activeTab, isLocked, tabTotals, toCartProduct } from '@/features/cart/cartLogic'
+import { activeTab, isLocked, toCartProduct } from '@/features/cart/cartLogic'
 import { hydrateCart, useActiveTab, useCart } from '@/features/cart/store'
 import { ProductSearch } from '@/features/catalog/ProductSearch'
 import { useCatalog } from '@/features/catalog/useCatalog'
 import { CustomerPicker } from '@/features/customer/CustomerPicker'
+import { PromotionPanel } from '@/features/promotions/PromotionPanel'
+import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { CashDialog } from '@/features/checkout/CashDialog'
 import { SplitDialog } from '@/features/checkout/SplitDialog'
 import { ResultDialog } from '@/features/checkout/ResultDialog'
@@ -36,7 +38,6 @@ export default function SaleScreen() {
   const ready = useCart((s) => s.ready)
   const addProduct = useCart((s) => s.addProduct)
   const tab = useActiveTab()
-  const totals = tabTotals(tab)
   const locked = isLocked(tab)
   const nameOf = (sku: string) => tab.lines.find((l) => l.product.sku === sku)?.product.name ?? sku
   const checkout = useCheckout(nameOf)
@@ -52,6 +53,9 @@ export default function SaleScreen() {
   const catalog = useCatalog()
   const catalogBySku = useMemo(() => new Map((catalog.data?.items ?? []).map((p) => [p.sku, p])), [catalog.data])
   const syncCatalog = useCart((s) => s.syncCatalog)
+  // Khuyến mãi tính ngay trên máy (D14); tổng tiền, dựng đơn đều đọc hoá đơn đã áp khuyến mãi.
+  const promos = useTabPromotions(tab, catalog.data?.items)
+  const totals = promos.priced.totals
   useEffect(() => {
     if (!ready || !catalog.data) return
     const repriced = syncCatalog(catalogBySku)
@@ -207,7 +211,7 @@ export default function SaleScreen() {
                   )}
                 </div>
               )}
-              <CartGrid />
+              <CartGrid priced={promos.priced} />
             </>
           ) : (
             <Skeleton className="m-3 h-40" />
@@ -221,11 +225,18 @@ export default function SaleScreen() {
               <CustomerPicker ref={customerRef} />
             </div>
           </section>
+          <PromotionPanel tab={tab} outcome={promos.outcome} loading={promos.loading} />
           <section className="mt-auto space-y-1 border-t pt-3 text-sm">
             <div className="flex justify-between">
               <span>Tiền hàng</span>
               <span>{formatVnd(totals.subtotal)}</span>
             </div>
+            {promos.priced.promoDiscount > 0 && (
+              <div className="flex justify-between text-success">
+                <span>Khuyến mãi</span>
+                <span>−{formatVnd(promos.priced.promoDiscount)}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span>Thuế GTGT</span>
               <span>{formatVnd(totals.tax)}</span>
@@ -266,7 +277,7 @@ export default function SaleScreen() {
         onSwitchToSplit={() => setPayOpen('split')}
         onConfirm={(cashGiven) => {
           setPayOpen(null)
-          checkout.pay(tab, { mode: 'cash', cashGiven })
+          checkout.pay(tab, { mode: 'cash', cashGiven }, promos.priced)
         }}
       />
       <SplitDialog
@@ -276,7 +287,7 @@ export default function SaleScreen() {
         methods={splitMethods}
         onConfirm={(parts) => {
           setPayOpen(null)
-          checkout.pay(tab, { mode: 'split', parts })
+          checkout.pay(tab, { mode: 'split', parts }, promos.priced)
         }}
       />
       <ResultDialog

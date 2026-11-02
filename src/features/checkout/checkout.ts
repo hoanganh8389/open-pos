@@ -2,6 +2,7 @@ import { CORE_VERSION, formatVnd, type Vnd } from '@tgs/pos-core'
 import { ApiError } from '@/api/client'
 import type { OrderDraft, PaymentDraft } from '@/api/types'
 import { tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
+import { draftLines, selectionsOf, type PricedTab } from '@/features/promotions/pricing'
 
 // Luồng chốt đơn (docs 07 §4), phần không dính giao diện:
 // kiểm trước khi gửi → dựng OrderDraft → gửi (src/api/orders.ts tự gửi lại cùng key) → phân loại kết quả.
@@ -21,15 +22,16 @@ export function localBusinessDate(now = new Date()): string {
 }
 
 /** Lý do chưa cho thanh toán (null = được). Server vẫn kiểm lại; đây chỉ để báo sớm, đỡ một vòng mạng. */
-export function precheck(tab: InvoiceTab, ctx: Pick<CheckoutContext, 'minTotal'>): string | null {
+/** `priced`: hoá đơn sau khuyến mãi (features/promotions); không có = tính như không có khuyến mãi. */
+export function precheck(tab: InvoiceTab, ctx: Pick<CheckoutContext, 'minTotal'>, priced?: PricedTab): string | null {
   if (tab.lines.length === 0) return 'Giỏ hàng trống.'
-  const totals = tabTotals(tab)
+  const totals = priced?.totals ?? tabTotals(tab)
   if (totals.untaxedSkus.length > 0) return `Mã ${totals.untaxedSkus.join(', ')} chưa khai thuế, chưa bán được.`
   if (totals.total < ctx.minTotal) return `Tổng đơn phải từ ${formatVnd(ctx.minTotal)}đ.`
   return null
 }
 
-export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: PaymentDraft): OrderDraft {
+export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: PaymentDraft, priced?: PricedTab): OrderDraft {
   return {
     id: tab.id,
     ...(ctx.reservedCode ? { reservedCode: ctx.reservedCode } : {}),
@@ -41,7 +43,9 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
       : tab.customer
         ? { phone: tab.customer.phone, name: tab.customer.name }
         : { retail: true },
-    lines: tab.lines.map((l) => ({
+    lines: priced
+      ? draftLines(priced)
+      : tab.lines.map((l) => ({
       lineId: l.lineId,
       productId: l.product.id,
       sku: l.product.sku,
@@ -50,10 +54,10 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
       clientUnitPrice: l.unitPrice,
       ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
     })),
-    promotionSelections: [],
+    promotionSelections: priced ? selectionsOf(tab) : [],
     payment,
     ...(tab.note ? { note: tab.note } : {}),
-    clientTotal: tabTotals(tab).total,
+    clientTotal: (priced?.totals ?? tabTotals(tab)).total,
     coreVersion: CORE_VERSION,
     promotionsVersion: ctx.promotionsVersion,
   }

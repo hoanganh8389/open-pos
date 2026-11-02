@@ -27,7 +27,21 @@ export type CartLine = {
 }
 
 /** Khách của hoá đơn. Không có = khách lẻ. Có id = khách đã có; chỉ SĐT + tên = khách mới, tạo khi chốt đơn. */
-export type CartCustomer = { id?: string; name: string; phone: string; taxCode?: string }
+export type CartCustomer = {
+  id?: string
+  name: string
+  phone: string
+  taxCode?: string
+  /** Từ hồ sơ khách (kế toán giữ, Q17): khuyến mãi sinh nhật / theo hạng. */
+  birthday?: string | null
+  memberLevel?: string | null
+}
+
+/**
+ * Khuyến mãi của hoá đơn: dòng chọn đã tick + mã đã nhập. `cartSig` = giỏ lúc tính lần cuối: giỏ đổi thì máy tự tick
+ * chương trình đổi giá (như POS cũ), thu ngân vừa bỏ tick thì không tự tick lại.
+ */
+export type TabPromotions = { selected: Record<string, true>; coupons: string[]; cartSig: string }
 
 export type InvoiceTab = {
   /** = id đơn gửi lên server. */
@@ -36,6 +50,7 @@ export type InvoiceTab = {
   no: number
   lines: CartLine[]
   customer?: CartCustomer
+  promo?: TabPromotions
   note: string
   /**
    * Lần bấm thanh toán đang dở: giữ cả key và nguyên đơn đã gửi, để mở lại trình duyệt vẫn gửi lại
@@ -94,6 +109,18 @@ export function closeTab(state: CartState, tabId: string, now: number): CartStat
   if (tabs.length === 0) return initialCart(now)
   const activeId = state.activeId === tabId ? tabs[Math.min(index, tabs.length - 1)]!.id : state.activeId
   return { tabs, activeId }
+}
+
+export function setPromotions(state: CartState, tabId: string, promo: TabPromotions, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  const same =
+    tab.promo &&
+    tab.promo.cartSig === promo.cartSig &&
+    tab.promo.coupons.join('|') === promo.coupons.join('|') &&
+    Object.keys(tab.promo.selected).sort().join('|') === Object.keys(promo.selected).sort().join('|')
+  if (same) return state
+  return updateTab(state, tabId, now, (t) => ({ ...t, promo }))
 }
 
 export function setCustomer(state: CartState, customer: CartCustomer | undefined, now: number): CartState {

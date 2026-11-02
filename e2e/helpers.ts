@@ -53,5 +53,7 @@ export const SKU = {
   dielacChuoi: '120052022', // 11.000đ / hộp, Lốc_4 44.000đ, Thùng_48 512.000đ, tồn 35 hộp (không đủ 1 thùng)
   dielac180: '120052010', // 13.875đ / hộp, Thùng_48 chưa khai giá
   kun: '160219002', // 14.000đ, 8%, tồn 89
+  // Khuyến mãi mẫu (src/mocks/fakePromotions.ts)
+  blevit: '100033020', // 122.000đ; từ 2 hộp còn 110.000 (tự áp)
   biomilBarcode: '5412996110352',
 }

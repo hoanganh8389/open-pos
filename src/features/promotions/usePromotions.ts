@@ -1,0 +1,68 @@
+import { useEffect, useMemo } from 'react'
+import { computePromotions, type PromoOutcome } from '@tgs/pos-core'
+import { useBootstrap, usePromotionCatalog, useStock } from '@/api/hooks'
+import type { Product, PromotionCatalog } from '@/api/types'
+import type { InvoiceTab } from '@/features/cart/cartLogic'
+import { useCart } from '@/features/cart/store'
+import { priceTab, promoCartLines, type PricedTab } from './pricing'
+import { buildPromoLookups, promoId, promoNow } from './promoLookups'
+
+// Khuyến mãi của hoá đơn đang mở: tính lại mỗi khi giỏ / khách / lựa chọn đổi (engine chạy ngay trên máy, D14).
+// Giỏ đổi → máy tự tick chương trình đổi giá như POS cũ, rồi lưu lựa chọn vào tab (gửi kèm đơn để server tính lại).
+
+/** Mã quà khai trong luật — cần tồn của chúng để kẹp suất quà. */
+function giftSkus(catalog: PromotionCatalog | undefined): string[] {
+  const out = new Set<string>()
+  for (const p of catalog?.policies ?? []) {
+    for (const r of p.rules) {
+      for (const g of Array.isArray(r.gift_options) ? r.gift_options : []) if (g && typeof g === 'object' && 'sku' in g) out.add(String(g.sku))
+      const get = r.get as { sku?: unknown } | undefined
+      if (get?.sku) out.add(String(get.sku))
+    }
+  }
+  return [...out]
+}
+
+export type TabPromotionState = { outcome: PromoOutcome | null; priced: PricedTab; loading: boolean }
+
+export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] | undefined): TabPromotionState {
+  const boot = useBootstrap()
+  const catalog = usePromotionCatalog(boot.data?.promotionsVersion)
+  const setPromotions = useCart((s) => s.setPromotions)
+  const skus = useMemo(() => [...new Set([...tab.lines.map((l) => l.product.sku), ...giftSkus(catalog.data)])], [tab.lines, catalog.data])
+  const stock = useStock(skus)
+  const bySku = useMemo(() => new Map((products ?? []).map((p) => [p.sku, p])), [products])
+
+  const cartSig = useMemo(
+    () => JSON.stringify([tab.lines.map((l) => [l.product.sku, l.unit, l.qty, l.unitPrice, !!l.manualDiscount]), tab.customer?.id ?? '']),
+    [tab.lines, tab.customer],
+  )
+
+  const outcome = useMemo(() => {
+    // Chưa có tồn thì chưa tính: tồn quà coi như 0 sẽ báo "hết quà" oan rồi mới hiện lại.
+    if (!catalog.data || !products || tab.lines.length === 0 || !stock.data) return null
+    const stockOf = (sku: string) => stock.data?.find((s) => s.sku === sku)?.available
+    const c = tab.customer
+    return computePromotions({
+      policies: catalog.data.policies,
+      lookups: buildPromoLookups(products, catalog.data, stockOf),
+      now: promoNow(),
+      storeId: 2,
+      ...(c?.id ? { customer: { id: promoId(c.id), birthday: c.birthday ?? null, memberLevel: c.memberLevel ?? null } } : {}),
+      lines: promoCartLines(tab),
+      selected: tab.promo?.selected ?? {},
+      coupons: tab.promo?.coupons ?? [],
+      autoSelect: tab.promo?.cartSig !== cartSig,
+      stock: stockOf,
+    })
+  }, [catalog.data, products, tab, stock.data, cartSig])
+
+  // Lưu lựa chọn sau khi máy tự tick / chuẩn hoá (đơn gửi đi đúng lựa chọn đang hiển thị).
+  useEffect(() => {
+    if (!outcome) return
+    setPromotions(tab.id, { selected: { ...outcome.selected }, coupons: tab.promo?.coupons ?? [], cartSig })
+  }, [outcome, tab.id, tab.promo?.coupons, cartSig, setPromotions])
+
+  const priced = useMemo(() => priceTab(tab, outcome, (sku) => bySku.get(sku)), [tab, outcome, bySku])
+  return { outcome, priced, loading: catalog.isPending || (tab.lines.length > 0 && !stock.data) }
+}

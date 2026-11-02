@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../client'
 import { submitOrder } from '../orders'
-import type { Bootstrap, Customer, OrderDraft, Product, StockLevel } from '../types'
+import type { Bootstrap, Customer, OrderDraft, Product, PromotionCatalog, StockLevel } from '../types'
 
 // Màn hình chỉ lấy dữ liệu qua các hook này, không import JSON hay gọi fetch trực tiếp (docs 07).
 
@@ -14,6 +14,16 @@ export function useBootstrap() {
 }
 
 // Danh mục đầy đủ (lưu trên máy): features/catalog/useCatalog.ts.
+
+/** Chương trình khuyến mãi (định nghĩa); tải lại khi bootstrap báo phiên bản mới. */
+export function usePromotionCatalog(version: string | undefined) {
+  return useQuery({
+    queryKey: ['promotions', version],
+    queryFn: ({ signal }) => api.get<PromotionCatalog>('/pos/promotions', undefined, signal),
+    enabled: version !== undefined,
+    staleTime: Infinity,
+  })
+}
 
 export function useCatalogSearch(q: string) {
   const term = q.trim()
@@ -46,6 +56,8 @@ export function useStock(skus: readonly string[]) {
     queryKey: ['stock', key],
     queryFn: ({ signal }) => api.get<StockLevel[]>('/pos/stock', { skus: key }, signal),
     enabled: skus.length > 0,
+    // Giỏ đổi → danh sách mã đổi → khoá query mới: giữ số cũ trong lúc tải, không nhảy về "chưa biết tồn".
+    placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   })
 }
