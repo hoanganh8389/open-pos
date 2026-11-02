@@ -78,7 +78,7 @@ Theo D6, mỗi đơn sinh một `accounting_event` pending, tức khoảng 30k c
 - [ ] C. Gộp theo shop × ngày × thuế suất × HTTT cho khách lẻ, từng phiếu cho khách có tên / bán nợ / hoàn. Đây là đề xuất mở trong `KT\docs\nghiep-vu\02` §3.2.
 - Khác: …
 
-### Q5. Điểm loyalty: ai cộng điểm thật?
+### Q5. Điểm loyalty: ai cộng điểm thật? — **ĐÃ CHỐT 02/11:** chưa dùng, nhưng phòng kế toán yêu cầu 4 mục (liên kết CRM, hạch toán / định khoản, quy đổi điểm ra quà, báo cáo tuỳ chỉnh). Điểm lưu ở phần mềm kế toán dạng sổ điểm; chính sách + danh mục quà khai ở `tgs_loyalty_points`. Chi tiết: docs 19
 
 Hiện trạng:
 - POS chỉ xem trước điểm (`tgs_loyalty_calculate_earn_points`) và đọc số dư `TGS_Loyalty_DB` / `wp_wallet`.
