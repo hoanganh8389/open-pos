@@ -331,7 +331,7 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 - §10.14 (gõ "95" tự vào giỏ): màn React không mắc — chỉ thêm khi Enter (máy quét luôn gửi Enter), gõ dở chỉ hiện gợi ý.
 - **Còn (B2b):** chưa nối vào màn bán hàng — cần hợp đồng `Product` có danh sách ĐVT + giá theo ĐVT; kế toán mới có 13 dòng `product_units` (docs 18 §2).
 
-### 02/11 12:05 — B2b: ĐVT bán trên màn bán hàng + cổng kiểm giỏ trước khi thanh toán
+### 02/11 13:34 — B2b: ĐVT bán trên màn bán hàng + cổng kiểm giỏ trước khi thanh toán
 - **Hợp đồng:** `Product.units` (`SaleUnit`: ĐVT, tỉ lệ, giá trọn 1 ĐVT hoặc null, ĐVT bán chính); không có = chỉ bán theo `unitName`. `OrderLine.unitRatio` (server chốt). `OrderLineDraft.unitName / unitQty / clientUnitPrice` nay là theo ĐVT bán.
 - **Fake API:** ĐVT giả cho 417 mã sữa hộp 110 / 180 / 200 ml (Hộp, Lốc_4 là ĐVT bán chính, Thùng_48 giá sỉ −3%; mã chia hết cho 5 để Thùng chưa khai giá). Tạo đơn nhận ĐVT theo tên, giá theo ĐVT, trừ tồn `SL × tỉ lệ`; ĐVT lạ → 422.
 - **Giỏ (`cartLogic`):** dòng mang `unit / ratio / unitPrice`; thêm hàng theo ĐVT bán chính, cùng mã khác ĐVT là hai dòng; `setUnit` (giá theo ĐVT mới, giữ SL); tồn giữ ở tab khác tính theo đơn vị nhỏ nhất; danh mục mới giữ ĐVT của dòng; `applyVerify`; `upgradeLine` cho giỏ đã lưu ở bản trước.
