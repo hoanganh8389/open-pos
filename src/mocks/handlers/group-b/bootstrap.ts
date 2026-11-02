@@ -1,7 +1,7 @@
 import { http } from 'msw'
 import { CORE_VERSION, uuidv7 } from '@tgs/pos-core'
 import type { Bootstrap, SequenceReservation } from '@/api/types'
-import { BRANCH, FAKE_USER, MIN_TOTAL, db, issueSaleCodes } from '../../db'
+import { MIN_TOTAL, db, issueSaleCodes } from '../../db'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
 
 // 🧪 FAKE nhóm B (docs 06 §2.1). Danh sách HTTT / lý do / nguồn bán là giá trị mẫu;
@@ -22,8 +22,8 @@ export const bootstrapHandlers = [
     const blocked = await guard(request)
     if (blocked) return blocked
     return ok<Bootstrap>({
-      branch: { code: BRANCH.code, name: BRANCH.name },
-      user: FAKE_USER,
+      branch: db.session.branch,
+      user: db.session.user,
       menu: ['sale', 'orders', 'customers', 'reports'],
       paymentMethods: [
         { code: 'cash', name: 'Tiền mặt' },

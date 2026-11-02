@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build --base ./",
     "build:demo": "tsc && vite build --base /",
     "typecheck": "tsc",
     "lint": "eslint src/app src/api src/core src/features src/shared src/mocks src/components/ui packages vite.config.ts",
@@ -15,7 +15,8 @@
     "lint:all": "eslint .",
     "check": "npm run typecheck && npm run lint && npm run test",
     "gen:api": "npx -y -p typescript@5 -p openapi-typescript@7 openapi-typescript openapi/pos.yaml -o src/api/schema.d.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:wp": "npm run build && playwright test -c playwright.wp.config.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.105.0",

@@ -1,6 +1,6 @@
 // Kho dữ liệu của fake API, giữ trong bộ nhớ. Tạo đơn xong thì tồn, danh sách đơn
 // đều thấy thay đổi. Tải lại trang là về dữ liệu ban đầu (chưa lưu IndexedDB, docs 13 §1).
-import type { Order, Product } from '@/api/types'
+import type { BranchRef, Order, Product, SessionUser } from '@/api/types'
 import { fakeCustomers } from './fakeCustomers'
 import productsFixture from './fixtures/products.json'
 import stockFixture from './fixtures/stock.json'
@@ -36,6 +36,8 @@ function createDb() {
     nextSaleNo: 10000,
     /** Số đã cấp cho từng máy, chưa dùng. */
     issuedCodes: new Map<string, Set<string>>(),
+    /** Người và chi nhánh của phiên; vé từ trang vỏ WP thì lấy theo vé (auth.ts). */
+    session: { user: FAKE_USER as SessionUser, branch: { code: BRANCH.code, name: BRANCH.name } as BranchRef },
   }
 }
 

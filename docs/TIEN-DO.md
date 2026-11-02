@@ -15,6 +15,8 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 11 | Việc phía WP cho chế độ dự phòng (docs 16 §7): bản sao danh mục + phiếu kho, endpoint fallback-orders, khoá màn sửa danh mục, job phát lại | Người dùng phụ trách cả phần WP |
 | 12 | Gửi bên kế toán docs 17 (ánh xạ đơn bán → chứng từ), chờ trả lời 6 câu ở §6 | Câu hỏi gom vào docs 18 §6 — chờ người dùng gửi |
 | 13 | Hợp đồng POS thiếu `taxCode` (KCT khác 0%): thêm vào `Product` khi kế toán xác nhận (docs 17 §6 câu 2) | |
+| 14 | Mở thử POS React trên WP local: LocalWP chưa bật `tgs_pos` ở site nào, shop1 chưa có trang `pos`, hosts chưa có `shop1.thegioisua.local` | Các bước ở README mục "Chạy trong WordPress" |
+| 15 | Đặt `TGS_POS_SSO_SECRET` (chung với server POS) trên WP thật trước khi nối API thật | Thiếu thì vé ký bằng `wp_salt`, server thật sẽ từ chối |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | **Gửi `tgs_pos/docs/ke-hoach-react-api/18-viec-can-ben-ke-toan-lam.md`** (gom #7, #9, #12) |
 
@@ -284,3 +286,22 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
   - Mỗi việc ghi "xong khi" / cần chốt gì, link sang 14–17 cho chi tiết.
 - Thêm vào mục lục `00-README.md`.
 - **Kiểm:** đối chiếu số liệu với docs 15 §2/§3/§5/§6 và docs 17 §6.
+
+### 02/11 11:00 — Danh sách việc tự làm được + đưa React vào WordPress (A1–A4)
+- `docs/VIEC-CO-THE-LAM.md`: các việc đội POS làm được mà không chờ kế toán / module `pos`, theo thứ tự đề xuất (A: vào WP, B: khớp số tiền + port PHP, C: bán hàng đầy đủ, D: phía WP dự phòng, E: màn tra cứu, F: dọn dẹp) và danh sách việc phải chờ.
+- `tgs_pos/includes/class-tgs-pos-react-shell.php` (nạp trong `bizgpt-pos.php`):
+  - cờ theo site `tgs_pos_engine` = legacy / react, màn bật / tắt ở Quản trị mạng → Cài đặt → POS React;
+  - shop đã bật: rewrite `/pos/*` về trang `pos`, không cho WP chuyển hướng canonical, trang vỏ tự in (không qua theme), nạp bundle theo `dist/.vite/manifest.json`;
+  - vé SSO HMAC-SHA256 60 giây, cùng khuôn vé của `tgs_accounting_bridge` (`email, wp_user_id, name, blog_id, branch_code, branch_name, perms, iat, exp, nonce`);
+  - phục vụ service worker của fake API ở `/pos/mock-sw` (nằm dưới /pos/ mới điều khiển được trang; không đuôi .js để nginx không chặn);
+  - mọi URL trong trang vỏ là đường dẫn tương đối (tránh lệch http / https);
+  - shop chưa bật: không đổi gì.
+- React: `src/app/boot.ts` đọc `window.__POS_BOOT__` (basename router, gốc API, vé, URL service worker); `main.tsx` đổi vé WP lấy phiên; `npm run build` đổi sang đường dẫn tương đối + xuất manifest.
+- Fake API: đọc tên người + chi nhánh trong vé → phiên và bootstrap hiện đúng người đăng nhập WP.
+- **Kiểm:**
+  - PHP CLI chạy class trên WordPress local (blog shop1, chỉ đọc): đọc manifest ra đúng URL JS / CSS, vé ký đúng (kiểm lại HMAC), giải ra tên + shop, HTML trang vỏ đúng.
+  - `src/api/auth.test.ts` (3 bài): đọc thân vé có tiếng Việt; phiên + bootstrap mang người / chi nhánh của vé; vé giả vẫn vào bằng người mẫu.
+  - `npm run e2e:wp` (mới, `e2e-wp/wp-shell.spec.ts`): bản build trong vỏ WP giả lập — mở `/pos/sale`, thấy tên người + shop từ vé, F5 ở đường con, quét + thanh toán trọn đơn. Chạy lặp 5 lần: 5/5.
+  - `npm run check` 100/100; `npm run e2e` 17/17 hai lần liền.
+- **Lỗi bài kiểm tìm ra:** sau F5, danh mục nạp từ IndexedDB nên ô tìm sẵn sàng trước thông tin ca; quét + F9 ngay thì màn báo (đúng) "Chưa tải xong thông tin ca bán". Thêm `waitShift` vào `openSale` của e2e (chấp nhận cả trạng thái mất mạng).
+- **Chưa mở được trên WP local thật** (tồn đọng #14): LocalWP chưa bật `tgs_pos`, chưa có trang `pos` ở shop, hosts thiếu tên miền shop.

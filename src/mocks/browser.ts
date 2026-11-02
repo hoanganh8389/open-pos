@@ -1,4 +1,5 @@
 import { setupWorker } from 'msw/browser'
+import { MOCK_WORKER_URL } from '@/app/boot'
 import { handlersExcept } from './handlers'
 import { resetDb } from './db'
 import { activeScenarios, initScenariosFromUrl, setLatency, setScenarios } from './scenarios'
@@ -16,7 +17,7 @@ export async function startMockApi(realGroups: readonly string[]): Promise<void>
   window.__mockApi = { setScenarios, activeScenarios, setLatency, resetDb }
   const worker = setupWorker(...handlersExcept(realGroups))
   await worker.start({
-    serviceWorker: { url: `${import.meta.env.BASE_URL}mockServiceWorker.js` },
+    serviceWorker: { url: MOCK_WORKER_URL },
     onUnhandledFrame: 'bypass',
     quiet: true,
   })

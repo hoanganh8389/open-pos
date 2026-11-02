@@ -7,6 +7,16 @@ export async function openSale(page: Page, query = '') {
   await page.goto(`sale${query}`)
   await expect(page.getByRole('combobox', { name: 'Tìm sản phẩm' })).toBeEnabled({ timeout: 30_000 })
   await expect(page.getByRole('tab').first()).toBeVisible()
+  await waitShift(page)
+}
+
+/**
+ * Chờ thông tin ca bán (bootstrap). Danh mục có thể nạp ngay từ IndexedDB nên ô tìm sẵn sàng trước;
+ * bấm F9 lúc này thì màn báo đúng "Chưa tải xong thông tin ca bán" — bài kiểm phải chờ như thu ngân chờ.
+ */
+export async function waitShift(page: Page) {
+  // Kịch bản mất mạng: bootstrap không bao giờ về, màn báo lỗi kết nối thay cho thông tin ca.
+  await expect(page.getByText(/^Số phiếu: |^Không kết nối được máy chủ/)).toBeVisible({ timeout: 30_000 })
 }
 
 /** Như máy quét: gõ mã rồi Enter. */

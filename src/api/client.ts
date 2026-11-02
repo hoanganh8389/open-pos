@@ -1,4 +1,5 @@
 import type { ApiErrorBody } from '@tgs/pos-core'
+import { BOOT } from '@/app/boot'
 import { messageFor } from '@/core/messages/vi'
 import { getDeviceId, useSession } from './session'
 import type { ApiEnvelope, AuthTokens, PageMeta } from './types'
@@ -6,7 +7,7 @@ import type { ApiEnvelope, AuthTokens, PageMeta } from './types'
 // Lớp gọi API duy nhất (docs 07 §1): gắn JWT, X-Branch, X-Device-Id, Idempotency-Key;
 // tự refresh một lần khi 401; đổi mọi lỗi về ApiError có `code`.
 
-export const API_BASE: string = import.meta.env.VITE_API_BASE ?? '/api/v1'
+export const API_BASE: string = BOOT?.apiBase ?? import.meta.env.VITE_API_BASE ?? '/api/v1'
 
 export class ApiError extends Error {
   readonly code: string

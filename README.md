@@ -13,11 +13,26 @@ npm install
 npm run dev          # http://localhost:5173/pos/
 npm run check        # typecheck + lint + test (chạy trước khi push)
 npm run e2e          # 17 bài kiểm trên trình duyệt thật (Edge có sẵn; E2E_CHANNEL=chrome để đổi), tự bật dev server
-npm run build        # bản cho WP, phục vụ ở /pos/
+npm run build        # bản cho WP: dist/ + dist/.vite/manifest.json, trang vỏ WP nạp qua manifest
+npm run e2e:wp       # build rồi chạy bản build trong vỏ WP giả lập (vé SSO, F5 ở /pos/sale, bán trọn đơn)
 npm run build:demo   # bản demo Vercel, phục vụ ở /
 ```
 
 Trang thử chuỗi client → fake API: `/pos/dev/api`. Thêm `?scenario=lost_response` (hoặc `out_of_stock`, `price_changed`, `in_progress`, `session_expired`, `source_a_down`, `network_flaky`, `offline`, `slow`) để thử các nhánh lỗi; `?mockLatency=2000` để thử mạng chậm.
+
+## Chạy trong WordPress
+
+Trang vỏ nằm ở `tgs_pos/includes/class-tgs-pos-react-shell.php` (docs 04 §3). Shop bật cờ thì `/pos/` và mọi `/pos/*` trả trang vỏ: nạp bundle trong `tgs_pos_react/dist/`, truyền `window.__POS_BOOT__` (`basename`, `apiBase`, vé SSO 60 giây, `branchCode`, `mockWorker`). React đổi vé lấy phiên ở `POST /pos/auth/exchange`; fake API đọc tên người + shop trong vé. Shop chưa bật vẫn dùng POS cũ.
+
+Thử trên WP local (LocalWP `thegioisua`):
+
+1. `npm run build` trong plugin này.
+2. File hosts: thêm `127.0.0.1 shop1.thegioisua.local` (multisite theo tên miền con, LocalWP chỉ thêm tên miền chính).
+3. Bật plugin `tgs_pos` cho shop1 (hoặc cả mạng), shop1 phải có trang slug `pos`.
+4. Quản trị mạng → Cài đặt → **POS React** → chọn Shop 1 → Lưu.
+5. Mở `https://shop1.thegioisua.local/pos/sale`.
+
+Cấu hình trong `wp-config.php` (không bắt buộc khi chạy với fake API): `TGS_POS_SSO_SECRET` (khoá chung với server POS; **bắt buộc khi chạy thật**), `TGS_POS_API_BASE`, `TGS_POS_REACT_DIST_DIR` / `TGS_POS_REACT_DIST_URL`.
 
 ## Hợp đồng API (OpenAPI)
 

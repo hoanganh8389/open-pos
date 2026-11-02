@@ -1,9 +1,7 @@
 import { lazy } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
+import { ROUTER_BASENAME as basename } from './boot'
 import { NotFound, RootLayout } from './shell/RootLayout'
-
-// basename lấy từ `base` của Vite: /pos trên WP (docs 04 §3), / ở bản demo.
-const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
 
 // Màn prototype cũ, giữ nguyên tới khi làm lại theo lộ trình (docs 12).
 const LegacyPos = lazy(() => import('./legacy/LegacyPos'))
