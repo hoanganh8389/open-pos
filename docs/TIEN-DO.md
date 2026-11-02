@@ -403,7 +403,7 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - **Kiểm:** `src/api/promotions.test.ts` (đổi giá, quà, quà khai sai → `PRICE_CHANGED`), hợp đồng `/pos/promotions`; `e2e/promotions.spec.ts` 5 bài (tự áp / bỏ tick / bill, quà, chọn 1 trong 2, mã đúng / sai / bỏ, món rẻ nhất); `npm run check` 156/156; `npm run e2e` **31/31 hai lần liền**; `npm run e2e:wp` 1/1.
 - **Commit:** tgs_pos_react `8ff1b6a`, `8249be9`, `062e976`, `4a3ecec`; tgs_selling_policy (react) `e3788c6`; tgs_pos (react) `03cd52e`, `43b5ea2`, `4c0676c`.
 
-### 02/11 15:05 — Q23 chốt và sửa: combo / tuỳ chỉnh áp được, giá theo lô giảm tiền
+### 02/11 14:58 — Q23 chốt và sửa: combo / tuỳ chỉnh áp được, giá theo lô giảm tiền
 - **Người dùng chốt Q23:** sửa điểm 1 và 2, giữ điểm 3 (một mã nhiều chương trình đổi giá → tự tick chương trình mới nhất).
 - **Điểm 1:** combo nhóm (13) và tuỳ chỉnh (12) có dòng chọn (mã lấy theo `discount_lines`), tự tick như các chương trình đổi giá khác (`PRICE_TYPES` trong `selection.ts`).
 - **Điểm 2:** giá theo lô giảm tiền thật (`withBatchDiscount` trong `compute.ts`): mỗi mã lô thuộc lô được áp bán với giá lô, giảm (giá 1 đơn vị nhỏ nhất − giá lô). Làm ở lớp áp, KHÔNG sửa engine → bài đối chiếu với PHP giữ nguyên. Màn hình chưa dùng được vì chưa bán theo lô (kế toán chưa có lô).
