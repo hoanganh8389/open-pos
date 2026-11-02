@@ -202,6 +202,20 @@ WP ghi 8% cho mọi mã có giá; kế toán khai 5% / 10% / 0% cho 1.021 mã. G
 
 ---
 
+
+### Q23. Ba hành vi khuyến mãi của POS cũ: giữ hay sửa? *(phát hiện 02/11 khi port engine, B3)*
+
+POS React đang **giữ y nguyên** POS cũ (D21: chuyển cả mạng, khách không được thấy khác). Ba điểm dưới đây có vẻ không cố ý:
+
+1. **Combo nhóm (loại 13) và Tuỳ chỉnh (loại 12):** engine tính ra, nhưng màn chọn khuyến mãi không tạo dòng nào để tick → **không bao giờ được áp** (trừ khi nhập mã).
+2. **Giá theo lô (loại 4):** có dòng chọn, nhưng engine trả `discount_amount = 0` và POS không đổi giá ở đâu khác → **chọn rồi vẫn không giảm tiền**.
+3. **Một mã có hai chương trình đổi giá:** máy tự tick chương trình **mới nhất** (id lớn nhất), không phải chương trình **lợi nhất** cho khách.
+
+- [ ] A. Giữ nguyên như POS cũ (đang làm).
+- [ ] B. Sửa từng điểm (ghi rõ điểm nào): …
+
+Vị trí trong code mới: `tgs_pos_react/packages/pos-core/src/promo/selection.ts` (điểm 1, 3), `engine.ts` (điểm 2).
+
 ## Thông tin cần cung cấp thêm (không phải lựa chọn)
 
 1. Tài khoản test có tồn > 0 trên shop1 local, hoặc cho phép dùng "Điều chỉnh tồn kho (test)", để chụp nốt các modal của luồng thanh toán và hoá đơn.
