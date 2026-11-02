@@ -55,6 +55,7 @@ Bảng duy nhất, thay cho hai bảng "chốt lần 1 / lần 2" trước đây
 | D18 | Thư viện giao diện (Q9 cũ) | **Tailwind 4 + shadcn/ui** (Radix bên dưới). Màu / cỡ chữ / bo góc khai một lần bằng CSS variables; code không viết mã màu hex hay cỡ `[13px]` trong JSX. Nâng Tailwind 3 → 4 trong bước chuyển TypeScript. Chi tiết: [07](07-frontend-react.md) §1, §1.1 | Chốt (27/10) |
 | D19 | Thuế suất (Q22) | **Theo danh mục kế toán** (khai từng mã, có `KCT`). Giá bán là giá niêm yết đã gồm thuế; thuế tách ngược. 1.021 mã đang lệch với WP (WP ghi 8% hết) cần rà trước thí điểm ([15](15-doi-chieu-du-lieu-ke-toan.md) §6) | Chốt (30/10) |
 | D20 | Chế độ dự phòng | Kế toán hỏng vẫn bán: chỉ bán + thu tiền mặt / CK; hoàn, phiếu kho chờ. Đơn ghi hai nơi (máy + WP) bằng đúng khoá bản sao, phát lại khi kế toán sống lại. Hoá đơn điện tử vẫn phát hành trong ngày qua plugin Viettel ở WP. Mã bill giữ cơ chế hiện có. Đội POS làm cả phần WP ([16](16-che-do-du-phong.md)) | Chốt (30/10) |
+| D21 | Khuyến mãi: chuyển engine | **Không chạy song song hai engine** (PHP và TS): chỉ một trong hai. Code phần policy trên nhánh `react` của `tgs_selling_policy`; trong lúc làm, các shop vẫn dùng POS WP cũ. Màn khai báo + nơi lưu định nghĩa KM vẫn ở `tgs_selling_policy` | Chốt (02/11) |
 
 ### Bản sao `local_ledger` (D17)
 
