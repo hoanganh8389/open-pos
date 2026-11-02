@@ -301,6 +301,15 @@ if (file_exists($pwa_file)) {
     TGS_POS_PWA::register();
 }
 
+/*
+ * POS React — shop bật cờ tgs_pos_engine = react thì /pos/* trả vỏ React thay cho
+ * màn cũ. Shop chưa bật không đổi gì. Xem docs/ke-hoach-react-api/04 §3.
+ */
+$react_shell_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-react-shell.php';
+if (file_exists($react_shell_file)) {
+    require_once $react_shell_file;
+}
+
 // Enqueue Realtime Inventory JS + Search Cache JS
 add_action('admin_enqueue_scripts', function($hook) {
     // Chỉ load trên trang POS
