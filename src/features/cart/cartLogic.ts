@@ -51,6 +51,8 @@ export type InvoiceTab = {
   lines: CartLine[]
   customer?: CartCustomer
   promo?: TabPromotions
+  /** Quà / voucher đổi điểm đã chọn (LoyaltyReward.index); đổi khách thì bỏ. */
+  loyaltyRedeem?: string[]
   note: string
   /**
    * Lần bấm thanh toán đang dở: giữ cả key và nguyên đơn đã gửi, để mở lại trình duyệt vẫn gửi lại
@@ -123,11 +125,24 @@ export function setPromotions(state: CartState, tabId: string, promo: TabPromoti
   return updateTab(state, tabId, now, (t) => ({ ...t, promo }))
 }
 
+export function setLoyaltyRedeem(state: CartState, tabId: string, redeem: string[], now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  return updateTab(state, tabId, now, (t) => {
+    const next = { ...t }
+    if (redeem.length) next.loyaltyRedeem = redeem
+    else delete next.loyaltyRedeem
+    return next
+  })
+}
+
 export function setCustomer(state: CartState, customer: CartCustomer | undefined, now: number): CartState {
   const tab = activeTab(state)
   if (isLocked(tab)) return state
   return updateTab(state, tab.id, now, (t) => {
     const next = { ...t }
+    // Điểm thuộc về khách: đổi khách thì bỏ phần đổi điểm đã chọn.
+    if (customer?.id !== t.customer?.id) delete next.loyaltyRedeem
     if (customer) next.customer = customer
     else delete next.customer
     return next

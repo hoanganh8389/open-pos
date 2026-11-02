@@ -15,6 +15,9 @@ import { hydrateCart, useActiveTab, useCart } from '@/features/cart/store'
 import { ProductSearch } from '@/features/catalog/ProductSearch'
 import { useCatalog } from '@/features/catalog/useCatalog'
 import { CustomerPicker } from '@/features/customer/CustomerPicker'
+import { LoyaltyPanel } from '@/features/loyalty/LoyaltyPanel'
+import { useTabLoyalty } from '@/features/loyalty/useTabLoyalty'
+import { addRewardGifts } from '@/features/promotions/pricing'
 import { PromotionPanel } from '@/features/promotions/PromotionPanel'
 import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { CashDialog } from '@/features/checkout/CashDialog'
@@ -55,7 +58,19 @@ export default function SaleScreen() {
   const syncCatalog = useCart((s) => s.syncCatalog)
   // Khuyến mãi tính ngay trên máy (D14); tổng tiền, dựng đơn đều đọc hoá đơn đã áp khuyến mãi.
   const promos = useTabPromotions(tab, catalog.data?.items)
-  const totals = promos.priced.totals
+  // Điểm thành viên: quà đổi điểm là dòng quà giá 0, không đổi tổng tiền.
+  const loyalty = useTabLoyalty(tab, promos.priced)
+  const priced = useMemo(
+    () =>
+      addRewardGifts(
+        promos.priced,
+        tab.id,
+        loyalty.selected.filter((r) => r.rewardType === 'product').map((r) => ({ index: r.index, sku: r.sku, name: r.productName, qty: r.quantity })),
+        (sku) => catalogBySku.get(sku),
+      ),
+    [promos.priced, tab.id, loyalty.selected, catalogBySku],
+  )
+  const totals = priced.totals
   useEffect(() => {
     if (!ready || !catalog.data) return
     const repriced = syncCatalog(catalogBySku)
@@ -211,7 +226,7 @@ export default function SaleScreen() {
                   )}
                 </div>
               )}
-              <CartGrid priced={promos.priced} />
+              <CartGrid priced={priced} />
             </>
           ) : (
             <Skeleton className="m-3 h-40" />
@@ -225,6 +240,7 @@ export default function SaleScreen() {
               <CustomerPicker ref={customerRef} />
             </div>
           </section>
+          <LoyaltyPanel tab={tab} loyalty={loyalty} />
           <PromotionPanel tab={tab} outcome={promos.outcome} loading={promos.loading} />
           <section className="mt-auto space-y-1 border-t pt-3 text-sm">
             <div className="flex justify-between">
@@ -277,7 +293,7 @@ export default function SaleScreen() {
         onSwitchToSplit={() => setPayOpen('split')}
         onConfirm={(cashGiven) => {
           setPayOpen(null)
-          checkout.pay(tab, { mode: 'cash', cashGiven }, promos.priced)
+          checkout.pay(tab, { mode: 'cash', cashGiven }, priced)
         }}
       />
       <SplitDialog
@@ -287,7 +303,7 @@ export default function SaleScreen() {
         methods={splitMethods}
         onConfirm={(parts) => {
           setPayOpen(null)
-          checkout.pay(tab, { mode: 'split', parts }, promos.priced)
+          checkout.pay(tab, { mode: 'split', parts }, priced)
         }}
       />
       <ResultDialog

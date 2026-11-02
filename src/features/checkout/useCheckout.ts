@@ -45,6 +45,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
         b && { ...b, reservedCodes: { sale: [...b.reservedCodes.sale.filter((c) => c !== res.order.code), ...res.nextReservedCodes] } },
       )
       void queryClient.invalidateQueries({ queryKey: ['stock'] })
+      // Điểm của khách vừa đổi (tích / đổi điểm) → tải lại.
+      void queryClient.invalidateQueries({ queryKey: ['loyalty', 'customer'] })
       setResult(res)
     } catch (err) {
       const f = classifyFailure(err, nameOf)

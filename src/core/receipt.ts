@@ -16,6 +16,8 @@ export type ReceiptModel = {
   items: { name: string; sku: string; unit: string; qty: string; price: string; discount: string; total: string }[]
   summary: ReceiptRow[]
   payment: ReceiptRow[]
+  /** Điểm thành viên của đơn (khách có hồ sơ điểm): tích, dùng, còn lại, voucher phát hành. Rỗng = không in. */
+  loyalty: ReceiptRow[]
   footer: string[][]
   /** Có = bản in thử từ dữ liệu giả, in đậm trên đầu và cuối bill. */
   testMark?: string
@@ -62,6 +64,15 @@ export function buildReceipt(
   const discount = gross - order.total
   const c = order.customer
 
+  const loyalty: ReceiptRow[] = []
+  const l = order.loyalty
+  if (l) {
+    if (l.earned) loyalty.push({ label: 'Điểm tích đơn này', value: `+${formatVnd(l.earned)}` })
+    if (l.redeemed) loyalty.push({ label: 'Điểm đã đổi', value: `−${formatVnd(l.redeemed)}` })
+    loyalty.push({ label: `Điểm còn (hạng ${l.tierName})`, value: formatVnd(l.balanceAfter) })
+    for (const v of l.vouchers) loyalty.push({ label: `Voucher ${v.code}`, value: v.discountType === 'percent' ? `${v.discountValue}%` : formatVnd(v.discountValue) })
+  }
+
   const payment: ReceiptRow[] = []
   const p = order.payment
   if (p.mode === 'cash') {
@@ -103,6 +114,7 @@ export function buildReceipt(
       { label: 'Trong đó thuế GTGT', value: formatVnd(order.taxTotal) },
     ],
     payment,
+    loyalty,
     footer: [
       ['Giá trên đã bao gồm thuế GTGT', 'Phiếu bán hàng có giá trị xuất hóa đơn trong ngày.'],
       ['Quý khách vui lòng không đổi / trả.', 'Cảm ơn Quý khách và Hẹn gặp lại!'],
@@ -160,6 +172,7 @@ ${m.summary.map(row).join('')}
 <div class="r-div"></div>
 ${m.payment.map(row).join('')}
 <div class="r-div"></div>
+${m.loyalty.length ? `${m.loyalty.map(row).join('')}<div class="r-div"></div>` : ''}
 <div class="r-foot">${m.footer.map((g) => `<div>${g.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`).join('')}</div>
 ${test}
 </div>`

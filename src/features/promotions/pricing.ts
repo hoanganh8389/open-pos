@@ -20,6 +20,7 @@ export type PricedLine = {
   manualDiscount?: ManualDiscount
   /** Tiền giảm do khuyến mãi (gồm thuế). */
   promoDiscount: Vnd
+  /** promotionId = 0: quà đổi điểm (giftKey lp:…). */
   gift?: { key: string; promotionId: number; promoName: string; sourceLineId?: string; cut?: PromoGift['cut']; entitled: number }
 }
 
@@ -91,6 +92,33 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
   return { lines, totals, promoDiscount: lines.reduce((t, l) => t + l.promoDiscount, 0) }
 }
 
+/** Quà đổi điểm thành dòng quà giá 0 (giftKey lp:<index>) — không đổi tổng tiền. */
+export function addRewardGifts(
+  priced: PricedTab,
+  tabId: string,
+  gifts: readonly { index: string; sku: string; name: string; qty: number }[],
+  productBySku: (sku: string) => Product | undefined,
+): PricedTab {
+  if (!gifts.length) return priced
+  const extra: PricedLine[] = gifts.map((g) => {
+    const p = productBySku(g.sku)
+    return {
+      lineId: `${tabId}:lp:${g.index}`,
+      productId: p?.id ?? g.sku,
+      sku: g.sku,
+      name: p?.name ?? g.name,
+      unitName: p?.unitName ?? '',
+      unitRatio: 1,
+      unitPrice: 0,
+      qty: g.qty,
+      taxRate: p?.taxRate ?? 0,
+      promoDiscount: 0,
+      gift: { key: `lp:${g.index}`, promotionId: 0, promoName: `Đổi điểm: ${g.name}`, entitled: g.qty },
+    }
+  })
+  return { ...priced, lines: [...priced.lines, ...extra] }
+}
+
 export function draftLines(priced: PricedTab): OrderLineDraft[] {
   return priced.lines.map((l) => ({
     lineId: l.lineId,
@@ -101,7 +129,12 @@ export function draftLines(priced: PricedTab): OrderLineDraft[] {
     clientUnitPrice: l.unitPrice,
     ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
     ...(l.gift
-      ? { isGift: true, giftKey: l.gift.key, promotionId: l.gift.promotionId, ...(l.gift.sourceLineId ? { giftSourceLineId: l.gift.sourceLineId } : {}) }
+      ? {
+          isGift: true,
+          giftKey: l.gift.key,
+          ...(l.gift.promotionId ? { promotionId: l.gift.promotionId } : {}),
+          ...(l.gift.sourceLineId ? { giftSourceLineId: l.gift.sourceLineId } : {}),
+        }
       : {}),
   }))
 }

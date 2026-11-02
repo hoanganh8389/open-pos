@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../client'
 import { submitOrder } from '../orders'
-import type { Bootstrap, Customer, OrderDraft, Product, PromotionCatalog, StockLevel } from '../types'
+import type { Bootstrap, Customer, CustomerLoyalty, LoyaltyProgramDto, OrderDraft, Product, PromotionCatalog, StockLevel } from '../types'
 
 // Màn hình chỉ lấy dữ liệu qua các hook này, không import JSON hay gọi fetch trực tiếp (docs 07).
 
@@ -14,6 +14,26 @@ export function useBootstrap() {
 }
 
 // Danh mục đầy đủ (lưu trên máy): features/catalog/useCatalog.ts.
+
+/** Chương trình điểm thành viên; tải lại khi bootstrap báo phiên bản mới. */
+export function useLoyaltyProgram(version: string | undefined) {
+  return useQuery({
+    queryKey: ['loyalty', 'program', version],
+    queryFn: ({ signal }) => api.get<LoyaltyProgramDto>('/pos/loyalty/program', undefined, signal),
+    enabled: version !== undefined,
+    staleTime: Infinity,
+  })
+}
+
+/** Điểm của khách (sổ điểm ở kế toán). Tải lại sau mỗi đơn của khách đó (useSubmitOrder xoá cache). */
+export function useCustomerLoyalty(customerId: string | undefined) {
+  return useQuery({
+    queryKey: ['loyalty', 'customer', customerId],
+    queryFn: ({ signal }) => api.get<CustomerLoyalty>(`/pos/customers/${customerId}/loyalty`, undefined, signal),
+    enabled: !!customerId,
+    staleTime: 30_000,
+  })
+}
 
 /** Chương trình khuyến mãi (định nghĩa); tải lại khi bootstrap báo phiên bản mới. */
 export function usePromotionCatalog(version: string | undefined) {
