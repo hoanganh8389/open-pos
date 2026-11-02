@@ -28,7 +28,7 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 
 | Câu | Hỏi gì | Đang chặn việc gì |
 |---|---|---|
-| **Q5** | Điểm thành viên (loyalty) **có đang dùng không, ai cộng điểm**? A: không dùng → bỏ khỏi đợt này. B: có dùng, cộng ở đâu | Đổi điểm lấy quà, khuyến mãi VIP theo điểm (tồn đọng #18) |
+| Q5-KT | **Phòng kế toán** trả lời 3 câu điểm thành viên: 1 điểm = bao nhiêu tiền; điểm hết hạn sau bao lâu; khách trả hàng thì trừ lại điểm thế nào (docs 19 khi viết xong) | Định khoản điểm ở phần mềm kế toán |
 | Q2 | QR VietinBank: giữ cách cũ hay chuyển sang module `pos` | C2 (QR) |
 | Q3 | Hoá đơn điện tử: giữ plugin Viettel cũ hay chuyển sang module `pos` | C5, chốt ca |
 | Q4 | Khối lượng chứng từ chờ duyệt ở ACC14 khi mọi đơn POS sinh chứng từ | Bên kế toán |
@@ -410,3 +410,13 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - **Lỗi tiền phát hiện thêm và đã sửa:** POS cũ giảm cho MỌI mã của chương trình dù chỉ tick một dòng → mã đang dùng chương trình khác bị giảm hai lần. Nay chỉ giảm cho mã có dòng được tick. Ghi vào Q23.
 - **Thêm** mục "Câu hỏi đang chờ bạn" đầu file này (gom các Q còn mở + việc đang chờ).
 - **Kiểm:** `compute.test.ts` +2 bài (combo + không giảm hai lần; giá theo lô), sửa bài quà (tuỳ chỉnh nay tự tick, khoá quà trùng mã); `npm run check` 158/158; `npm run e2e` 31/31.
+
+### 02/11 15:20 — Q5 chốt + kế hoạch điểm thành viên (đang làm)
+- **Q5 chốt:** điểm thành viên CHƯA dùng, nhưng phòng kế toán yêu cầu 4 mục: liên kết quản lý khách (CRM), hạch toán / định khoản, quản lý quy đổi điểm ra quà, báo cáo đầy đủ tuỳ chỉnh được. **Lưu điểm ở phần mềm kế toán dạng sổ điểm** (mỗi lần tích / đổi / hết hạn / điều chỉnh / hoàn là một dòng, lô điểm có hạn, đổi trừ lô cũ trước); chính sách tích điểm + danh mục quà vẫn khai ở `tgs_loyalty_points` (nhánh `react` người dùng đã tạo), giống khuyến mãi (D21).
+- **Kế hoạch (làm theo thứ tự, xong chặng nào ghi chặng đó):**
+  1. `pos-core/src/loyalty`: port `TGS_Loyalty_Engine` (tính điểm tích 4 loại, hạng + hệ số, danh mục đổi quà / voucher theo hạng) + sổ điểm (số dư, lô hết hạn, trừ lô cũ trước). Đối chiếu với chính PHP.
+  2. Hợp đồng + fake: chương trình điểm, điểm của khách, đơn kèm đổi điểm, kết quả tích / đổi / số dư.
+  3. Màn POS: điểm + hạng khi chọn khách, xem trước điểm tích, nút Đổi điểm, in điểm trên bill.
+  4. `tgs_loyalty_points` nhánh `react`: API xuất chương trình điểm.
+  5. Docs 19 gửi bên kế toán: bảng sổ điểm, chứng từ + mẫu định khoản (TT200: 3387), báo cáo, 3 câu hỏi phòng kế toán.
+- **Sau đó** (người dùng yêu cầu, để không còn tồn đọng): quay lại các mục "còn thiếu so với POS cũ" — sửa tay số quà, phân bổ kho quà chung đầy đủ, chọn lô quà, áp voucher đổi điểm.
