@@ -14,6 +14,7 @@ Số liệu được khảo sát ngày 29/10 trên repo `tgs-ketoan` (commit `06
 | 4 | Lưu lô / HSD | Trước thí điểm | Bán theo lô (FEFO), cảnh báo cận date |
 | 5 | Rà 1.021 mã lệch thuế suất, 231 mã lệch ĐVT, 503 mã chưa khai thuế | Trước thí điểm | Thuế theo kế toán (D19); mã chưa khai thuế thì POS chặn bán |
 | 6 | Trả lời 6 câu về ánh xạ đơn bán sang chứng từ | Trước khi viết module `pos` | Chứng từ do POS mới sinh ra phải giống chứng từ bridge đang gửi |
+| 7 | **Điểm thành viên** (yêu cầu của phòng kế toán): bảng sổ điểm, chứng từ + định khoản, báo cáo; phòng kế toán trả lời 4 câu | Trước khi bật điểm | Chi tiết ở [19](19-diem-thanh-vien-ke-toan.md) |
 
 "Chặn" nghĩa là chưa xong thì không chạy thử được với dữ liệu thật.
 

@@ -127,6 +127,7 @@ Bảng duy nhất, thay cho hai bảng "chốt lần 1 / lần 2" trước đây
 | [16-che-do-du-phong.md](16-che-do-du-phong.md) | Lưu dữ liệu hai nơi (kế toán nguồn, WP bản sao) và chế độ dự phòng khi kế toán hỏng: bật / tắt, được làm gì, ghi đơn hai nơi, phát lại, hoá đơn điện tử trong ngày, việc cần làm | Mới 30/10 |
 | [17-anh-xa-don-ban-chung-tu-ke-toan.md](17-anh-xa-don-ban-chung-tu-ke-toan.md) | Đơn bán POS mới → chứng từ kế toán (phiếu bán, phiếu thu, hoàn, bill Z, đổi trả): từng trường, so với bridge hiện nay, mã hình thức thanh toán, 6 câu cần bên kế toán xác nhận | Mới 02/11 |
 | [18-viec-can-ben-ke-toan-lam.md](18-viec-can-ben-ke-toan-lam.md) | **Gửi bên kế toán:** 6 việc bên đó cần làm (sửa con trỏ feed, nạp giá / barcode, tồn tức thời, lô / HSD, rà dữ liệu lệch, trả lời docs 17), mức chặn / trước thí điểm | Mới 02/11 |
+| [19-diem-thanh-vien-ke-toan.md](19-diem-thanh-vien-ke-toan.md) | **Gửi bên kế toán:** điểm thành viên ở phần mềm kế toán — 4 yêu cầu của phòng kế toán, bảng sổ điểm, luật lô / hết hạn, chứng từ + 2 phương án định khoản (3387 / 335), API module pos, 7 báo cáo, 4 câu cần trả lời | Mới 02/11 |
 | `anh/` | Ảnh chụp giao diện hiện tại (shop1, 23/10/2026) | |
 
 ## Đọc nhanh
