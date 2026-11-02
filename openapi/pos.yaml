@@ -132,6 +132,26 @@ paths:
                   data: { $ref: '#/components/schemas/CatalogSnapshot' }
         '503': { $ref: '#/components/responses/Error' }
 
+  /pos/promotions:
+    get:
+      tags: [Danh mục Ⓐ]
+      summary: Chương trình khuyến mãi đang chạy của chi nhánh (định nghĩa, không phải kết quả) — engine chạy ở máy (D14)
+      description: >-
+        Lấy từ tgs_selling_policy (nhánh react). Máy cache theo `version` (khớp bootstrap.promotionsVersion), tính khuyến
+        mãi ngay cả khi offline; server tính lại bằng cùng code khi tạo đơn.
+      responses:
+        '200':
+          description: Chương trình
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/PromotionCatalog' }
+        '503': { $ref: '#/components/responses/Error' }
+
   /pos/catalog/search:
     get:
       tags: [Danh mục Ⓐ]
@@ -490,6 +510,52 @@ components:
         version: { type: string }
         cursor: { type: string }
 
+    PromotionCatalog:
+      type: object
+      required: [version, policies, hclSkus]
+      properties:
+        version: { type: string }
+        policies: { type: array, items: { $ref: '#/components/schemas/PromotionPolicy' } }
+        hclSkus:
+          type: object
+          description: Nhóm hàng (HCL) mà các chương trình dùng → danh sách SKU (đã gồm nhóm con)
+          additionalProperties: { type: array, items: { type: string } }
+
+    PromotionPolicy:
+      type: object
+      description: Một dòng wp_global_selling_policy, cột JSON đã giải mã. `rules` / `meta` giữ nguyên dạng admin lưu.
+      required: [id, title, code, type, priority, status, autoApply, startDate, endDate, applyToBlogIds, applyToBatchIds, productSkus, rules, meta]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        code: { type: string }
+        type: { type: integer, description: '1 giá cố định · 2 mua X tặng Y · 4 giá theo lô · 5 giảm % · 7 VIP · 10 voucher · 12 tuỳ chỉnh · 13 combo nhóm · 14 quà theo tổng đơn · 15 mua đủ tặng món rẻ nhất' }
+        priority: { type: integer }
+        status: { type: integer }
+        isDeleted: { type: boolean }
+        autoApply: { type: boolean }
+        startDate: { type: [integer, 'null'], description: Unix giây }
+        endDate: { type: [integer, 'null'] }
+        applyToBlogIds: { type: array, items: { type: integer } }
+        applyToBatchIds: { type: array, items: { type: integer } }
+        productSkus: { type: array, items: { type: string } }
+        rules: { type: array, items: { type: object, additionalProperties: true } }
+        meta: { type: object, additionalProperties: true }
+
+    PromotionSelection:
+      description: Lựa chọn khuyến mãi máy gửi lên; server tính lại toàn bộ bằng cùng code
+      oneOf:
+        - type: object
+          required: [kind, rowKey]
+          properties:
+            kind: { const: row }
+            rowKey: { type: string, description: Khoá dòng chọn (chương trình | nhóm | lựa chọn | mã quà | loại dòng) }
+        - type: object
+          required: [kind, code]
+          properties:
+            kind: { const: coupon }
+            code: { type: string }
+
     StockLevel:
       type: object
       required: [sku, available, held]
@@ -523,6 +589,10 @@ components:
         clientUnitPrice: { $ref: '#/components/schemas/Vnd', description: Giá gồm thuế của 1 ĐVT bán client đang dùng; server so lệch → PRICE_CHANGED }
         manualDiscount: { $ref: '#/components/schemas/ManualDiscount' }
         note: { type: string }
+        isGift: { type: boolean, description: 'Dòng quà khuyến mãi: giá 0, số lượng ≤ suất được hưởng' }
+        giftKey: { type: string, description: Khoá suất quà (PromoGift.key) }
+        giftSourceLineId: { type: string, description: 'Quà "món rẻ nhất": tách từ dòng bán này (dòng bán đã trừ phần quà)' }
+        promotionId: { type: integer }
 
     PaymentDraft:
       oneOf:
@@ -581,7 +651,7 @@ components:
                 phone: { type: string }
                 name: { type: string }
         lines: { type: array, minItems: 1, items: { $ref: '#/components/schemas/OrderLineDraft' } }
-        promotionSelections: { type: array, items: {} }
+        promotionSelections: { type: array, items: { $ref: '#/components/schemas/PromotionSelection' } }
         payment: { $ref: '#/components/schemas/PaymentDraft' }
         note: { type: string }
         clientTotal: { $ref: '#/components/schemas/Vnd', description: Tổng khách phải trả (gồm thuế) client đã tính }
@@ -601,6 +671,8 @@ components:
         email: { type: string }
         orderCount: { type: integer }
         lastOrderAt: { type: [string, 'null'], format: date-time }
+        birthday: { type: [string, 'null'], format: date, description: 'Từ kế toán (Q17); dùng cho khuyến mãi sinh nhật' }
+        memberLevel: { type: [string, 'null'], description: Hạng thành viên (VIP) }
 
     CustomerDraft:
       type: object
@@ -625,10 +697,11 @@ components:
       allOf:
         - $ref: '#/components/schemas/OrderLineDraft'
         - type: object
-          required: [name, unitRatio, unitPrice, taxRate, amount, taxAmount]
+          required: [name, unitRatio, unitPrice, taxRate, amount, taxAmount, promoDiscount]
           properties:
             name: { type: string }
             unitRatio: { type: number, description: 'Tỉ lệ ĐVT bán server chốt; tồn trừ unitQty × unitRatio đơn vị nhỏ nhất' }
+            promoDiscount: { $ref: '#/components/schemas/Vnd', description: 'Tiền giảm do khuyến mãi (gồm thuế), đã trừ trong amount + taxAmount' }
             unitPrice: { $ref: '#/components/schemas/Vnd', description: Giá gồm thuế server chốt }
             taxRate: { type: number }
             amount: { $ref: '#/components/schemas/Vnd', description: Tiền hàng chưa thuế sau giảm giá }

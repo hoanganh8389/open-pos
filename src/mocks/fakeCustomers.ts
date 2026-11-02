@@ -38,6 +38,9 @@ export function fakeCustomers(count = 300): Customer[] {
       email: '',
       orderCount: Math.floor(rand() * 40),
       lastOrderAt: null,
+      // Ngày sinh / hạng (Q17: kế toán giữ) suy từ số thứ tự, không gọi rand() để dãy khách cũ giữ nguyên.
+      birthday: `${1980 + (i % 30)}-${String(((i * 7) % 12) + 1).padStart(2, '0')}-${String(((i * 13) % 28) + 1).padStart(2, '0')}`,
+      memberLevel: i % 10 === 0 ? 'gold' : i % 7 === 0 ? 'silver' : null,
     })
   }
   return out

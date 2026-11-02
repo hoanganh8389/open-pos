@@ -1,7 +1,7 @@
 import type { Vnd } from '../money'
 import { buildGifts, lineDiscounts, promotionDiscountTotal, type PromoGift } from './apply'
 import { applyCoupon, getApplicablePromotions } from './engine'
-import { buildAppliedPromotions, buildSelectionRows, refreshSelection, type AppliedPromotion, type Selected, type SelectionDisplay, type SelectionRow } from './selection'
+import { buildAppliedPromotions, buildSelectionRows, normalizeSelection, refreshSelection, type AppliedPromotion, type Selected, type SelectionDisplay, type SelectionRow } from './selection'
 import type { PromoContext, PromoCustomer, PromoLookups, PromoPolicy, PromotionResult } from './types'
 
 // Một lượt tính khuyến mãi cho cả giỏ: engine → dòng chọn → lựa chọn (giữ cái cũ, tự tick dòng giá) → mã đã nhập →
@@ -31,8 +31,13 @@ export type PromoInput = {
   orderType?: string
   customer?: PromoCustomer
   lines: readonly PromoCartLine[]
-  /** Lựa chọn trước đó (khoá dòng chọn). Không có = để máy tự tick dòng giá. */
+  /** Lựa chọn trước đó (khoá dòng chọn). */
   selected?: Selected
+  /**
+   * Tự tick chương trình đổi giá cho mã chưa có lựa chọn (mặc định có). Như POS cũ: chạy khi GIỎ ĐỔI, không chạy khi
+   * thu ngân vừa bỏ tick; server tính lại thì tắt — dùng đúng lựa chọn máy gửi lên.
+   */
+  autoSelect?: boolean
   coupons?: readonly string[]
   /** Tồn quà theo đơn vị nhỏ nhất; undefined = không biết (không kẹp). */
   stock?: (sku: string) => number | undefined
@@ -64,7 +69,7 @@ export function computePromotions(input: PromoInput): PromoOutcome {
   }
   const available = getApplicablePromotions(input.policies, ctx, input.lookups)
   const rows = buildSelectionRows(available, displayFor(input))
-  const selected = refreshSelection(rows, input.selected ?? {})
+  const selected = input.autoSelect === false ? normalizeSelection(keep(rows, input.selected ?? {}), rows) : refreshSelection(rows, input.selected ?? {})
 
   const couponErrors: Record<string, string> = {}
   const coupons: AppliedPromotion[] = []
@@ -94,6 +99,12 @@ export function computePromotions(input: PromoInput): PromoOutcome {
     discountTotal: promotionDiscountTotal(applied),
     gifts: buildGifts(applied, input.stock ?? (() => undefined), soldBase),
   }
+}
+
+function keep(rows: readonly SelectionRow[], selected: Selected): Selected {
+  const out: Record<string, true> = {}
+  for (const r of rows) if (selected[r.rowKey]) out[r.rowKey] = true
+  return out
 }
 
 function displayFor(input: PromoInput): SelectionDisplay {

@@ -20,6 +20,9 @@ export type SequenceReservation = S['SequenceReservation']
 // Danh mục, tồn Ⓐ
 export type Product = S['Product']
 export type ProductUnit = S['SaleUnit']
+export type PromotionCatalog = S['PromotionCatalog']
+export type PromotionPolicy = S['PromotionPolicy']
+export type PromotionSelection = S['PromotionSelection']
 export type CatalogSnapshot = S['CatalogSnapshot']
 export type StockLevel = S['StockLevel']
 

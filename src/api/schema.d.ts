@@ -219,6 +219,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pos/promotions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chương trình khuyến mãi đang chạy của chi nhánh (định nghĩa, không phải kết quả) — engine chạy ở máy (D14)
+         * @description Lấy từ tgs_selling_policy (nhánh react). Máy cache theo `version` (khớp bootstrap.promotionsVersion), tính khuyến mãi ngay cả khi offline; server tính lại bằng cùng code khi tạo đơn.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Chương trình */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["PromotionCatalog"];
+                        };
+                    };
+                };
+                503: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/catalog/search": {
         parameters: {
             query?: never;
@@ -672,6 +716,49 @@ export interface components {
             version: string;
             cursor: string;
         };
+        PromotionCatalog: {
+            version: string;
+            policies: components["schemas"]["PromotionPolicy"][];
+            /** @description Nhóm hàng (HCL) mà các chương trình dùng → danh sách SKU (đã gồm nhóm con) */
+            hclSkus: {
+                [key: string]: string[];
+            };
+        };
+        /** @description Một dòng wp_global_selling_policy, cột JSON đã giải mã. `rules` / `meta` giữ nguyên dạng admin lưu. */
+        PromotionPolicy: {
+            id: number;
+            title: string;
+            code: string;
+            /** @description 1 giá cố định · 2 mua X tặng Y · 4 giá theo lô · 5 giảm % · 7 VIP · 10 voucher · 12 tuỳ chỉnh · 13 combo nhóm · 14 quà theo tổng đơn · 15 mua đủ tặng món rẻ nhất */
+            type: number;
+            priority: number;
+            status: number;
+            isDeleted?: boolean;
+            autoApply: boolean;
+            /** @description Unix giây */
+            startDate: number | null;
+            endDate: number | null;
+            applyToBlogIds: number[];
+            applyToBatchIds: number[];
+            productSkus: string[];
+            rules: {
+                [key: string]: unknown;
+            }[];
+            meta: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description Lựa chọn khuyến mãi máy gửi lên; server tính lại toàn bộ bằng cùng code */
+        PromotionSelection: {
+            /** @constant */
+            kind: "row";
+            /** @description Khoá dòng chọn (chương trình | nhóm | lựa chọn | mã quà | loại dòng) */
+            rowKey: string;
+        } | {
+            /** @constant */
+            kind: "coupon";
+            code: string;
+        };
         StockLevel: {
             sku: string;
             /** @description Tồn trừ phần đang giữ chỗ; âm khi đơn offline bán vượt */
@@ -700,6 +787,13 @@ export interface components {
             clientUnitPrice: components["schemas"]["Vnd"];
             manualDiscount?: components["schemas"]["ManualDiscount"];
             note?: string;
+            /** @description Dòng quà khuyến mãi: giá 0, số lượng ≤ suất được hưởng */
+            isGift?: boolean;
+            /** @description Khoá suất quà (PromoGift.key) */
+            giftKey?: string;
+            /** @description Quà "món rẻ nhất": tách từ dòng bán này (dòng bán đã trừ phần quà) */
+            giftSourceLineId?: string;
+            promotionId?: number;
         };
         PaymentDraft: {
             /** @constant */
@@ -741,7 +835,7 @@ export interface components {
                 name: string;
             };
             lines: components["schemas"]["OrderLineDraft"][];
-            promotionSelections: unknown[];
+            promotionSelections: components["schemas"]["PromotionSelection"][];
             payment: components["schemas"]["PaymentDraft"];
             note?: string;
             /** @description Tổng khách phải trả (gồm thuế) client đã tính */
@@ -766,6 +860,13 @@ export interface components {
             orderCount: number;
             /** Format: date-time */
             lastOrderAt?: string | null;
+            /**
+             * Format: date
+             * @description Từ kế toán (Q17); dùng cho khuyến mãi sinh nhật
+             */
+            birthday?: string | null;
+            /** @description Hạng thành viên (VIP) */
+            memberLevel?: string | null;
         };
         CustomerDraft: {
             name: string;
@@ -784,6 +885,8 @@ export interface components {
             name: string;
             /** @description Tỉ lệ ĐVT bán server chốt; tồn trừ unitQty × unitRatio đơn vị nhỏ nhất */
             unitRatio: number;
+            /** @description Tiền giảm do khuyến mãi (gồm thuế), đã trừ trong amount + taxAmount */
+            promoDiscount: components["schemas"]["Vnd"];
             /** @description Giá gồm thuế server chốt */
             unitPrice: components["schemas"]["Vnd"];
             taxRate: number;

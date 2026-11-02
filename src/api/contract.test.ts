@@ -114,6 +114,12 @@ describe('hợp đồng danh mục Ⓐ', () => {
     expect((r.json.data as unknown as { items: unknown[] }).items.length).toBeGreaterThan(7000)
   })
 
+  it('chương trình khuyến mãi khớp schema', async () => {
+    const r = await call('GET', '/pos/promotions', '/pos/promotions')
+    expect(r.errors).toBe('No errors')
+    expect((r.json.data as unknown as { policies: unknown[] }).policies.length).toBeGreaterThan(5)
+  })
+
   it('search / barcode / stock, cả khi không thấy và khi nguồn A lỗi', async () => {
     const sku = db.products[0]!.sku
     const results = [

@@ -1,0 +1,95 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { CORE_VERSION, cartTotals, computePromotions, uuidv7 } from '@tgs/pos-core'
+import { buildPromoLookups, promoId, promoNow } from '@/features/promotions/promoLookups'
+import { db, resetDb } from '@/mocks/db'
+import { server } from '@/mocks/node'
+import { setLatency, setScenarios } from '@/mocks/scenarios'
+import { exchangeTicket } from './auth'
+import { ApiError, api } from './client'
+import { submitOrder } from './orders'
+import type { Bootstrap, OrderDraft, PromotionCatalog } from './types'
+
+// Fake API tính lại khuyến mãi khi tạo đơn bằng CÙNG code với máy bán (D14).
+
+let boot: Bootstrap
+let catalog: PromotionCatalog
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterAll(() => server.close())
+beforeEach(async () => {
+  resetDb()
+  setScenarios([])
+  setLatency(0)
+  await exchangeTicket('test-ticket')
+  boot = await api.get<Bootstrap>('/pos/bootstrap')
+  catalog = await api.get<PromotionCatalog>('/pos/promotions')
+})
+
+const BIOMIL = '100021001' // 325.000đ / lon
+
+/** Máy bán: tính khuyến mãi, tick các dòng `pick`, dựng đơn như checkout.ts. */
+function draftWith(qty: number, pick: (rowKeys: string[], promoIds: number[]) => string[], tamperGift = false): OrderDraft {
+  const p = db.productsBySku.get(BIOMIL)!
+  const lineId = uuidv7()
+  const lines = [{ key: lineId, productId: promoId(BIOMIL), sku: BIOMIL, name: p.name, unitName: p.unitName, unitRatio: 1, unitPrice: p.price, qty }]
+  const base = { policies: catalog.policies, lookups: buildPromoLookups(db.products, catalog, (s) => db.stock.get(s)), now: promoNow(), storeId: 2, lines }
+  const first = computePromotions({ ...base, autoSelect: false })
+  const keys = pick(
+    first.rows.map((r) => r.rowKey),
+    first.rows.map((r) => r.promoId),
+  )
+  const out = computePromotions({ ...base, selected: Object.fromEntries(keys.map((k) => [k, true as const])), autoSelect: false })
+  const promo = out.lineDiscounts[lineId] ?? 0
+  const gifts = out.gifts.filter((g) => g.qty > 0)
+  const total = cartTotals([{ sku: BIOMIL, unitPrice: p.price, qty, taxRate: p.taxRate, ...(promo ? { manualDiscount: { kind: 'amount' as const, value: promo } } : {}) }]).total
+  return {
+    id: uuidv7(),
+    reservedCode: boot.reservedCodes.sale[0],
+    businessDate: '2026-11-02',
+    shiftId: boot.openShift!.id,
+    exportReasonCode: 'XBA',
+    customer: { retail: true },
+    lines: [
+      { lineId, productId: p.id, sku: BIOMIL, unitName: p.unitName, unitQty: qty, clientUnitPrice: p.price },
+      ...gifts.map((g) => ({
+        lineId: uuidv7(),
+        productId: g.sku,
+        sku: g.sku,
+        unitName: db.productsBySku.get(g.sku)!.unitName,
+        unitQty: g.qty,
+        clientUnitPrice: 0,
+        isGift: true,
+        giftKey: tamperGift ? 'khoa-sai' : g.key,
+        promotionId: g.promoId,
+      })),
+    ],
+    promotionSelections: keys.map((rowKey) => ({ kind: 'row' as const, rowKey })),
+    payment: { mode: 'cash', cashGiven: total },
+    clientTotal: total,
+    coreVersion: CORE_VERSION,
+    promotionsVersion: boot.promotionsVersion,
+  }
+}
+
+describe('khuyến mãi khi tạo đơn (fake)', () => {
+  it('chương trình đổi giá: dòng nhận tiền giảm, tổng khớp máy', async () => {
+    const draft = draftWith(2, (keys, ids) => keys.filter((_, i) => ids[i] === 101))
+    const { order } = await submitOrder(draft, uuidv7())
+    expect(order.lines[0]).toMatchObject({ promoDiscount: 52000 }) // (325.000 − 299.000) × 2
+    expect(order.total).toBe(650000 - 52000)
+  })
+
+  it('quà: dòng quà giá 0 được nhận, trừ tồn quà', async () => {
+    const before = db.stock.get('100045001Z')!
+    const draft = draftWith(2, (keys, ids) => keys.filter((_, i) => ids[i] === 103))
+    const { order } = await submitOrder(draft, uuidv7())
+    const gift = order.lines.find((l) => l.isGift)!
+    expect(gift).toMatchObject({ sku: '100045001Z', unitQty: 1, unitPrice: 0, amount: 0, promotionId: 103 })
+    expect(db.stock.get('100045001Z')).toBe(before - 1)
+  })
+
+  it('quà khai sai suất → PRICE_CHANGED (khuyến mãi lệch máy)', async () => {
+    const draft = draftWith(2, (keys, ids) => keys.filter((_, i) => ids[i] === 103), true)
+    await expect(submitOrder(draft, uuidv7())).rejects.toMatchObject({ code: 'PRICE_CHANGED' } satisfies Partial<ApiError>)
+  })
+})

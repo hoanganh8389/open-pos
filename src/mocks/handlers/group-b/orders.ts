@@ -1,8 +1,10 @@
 import { HttpResponse, http } from 'msw'
-import { findSaleUnit, isFullPhone, lineAmounts, normalizePhone, requestHash, validateSplitParts, type ErrorCode } from '@tgs/pos-core'
+import { computePromotions, findSaleUnit, isFullPhone, lineAmounts, normalizePhone, requestHash, validateSplitParts, type ErrorCode, type PromoCartLine } from '@tgs/pos-core'
 import type { CreateOrderResult, Customer, Order, OrderDraft, OrderLine } from '@/api/types'
 import { messageFor } from '@/core/messages/vi'
 import { productUnits } from '@/features/catalog/productUnits'
+import { buildPromoLookups, promoId, promoNow } from '@/features/promotions/promoLookups'
+import { FAKE_PROMOTIONS } from '../../fakePromotions'
 import { MIN_TOTAL, PAYMENT_METHODS, QR_TTL_MS, availableQty, db, releaseReservations, takeSaleCode } from '../../db'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
 import { createCustomer, findByPhone } from './customers'
@@ -88,10 +90,11 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
   if (!draft.lines?.length) return error('VALIDATION_ERROR', 422, { field: 'lines' }, 'Giỏ hàng trống')
 
   // Giá và thuế do "server" quyết định; client chỉ gửi giá để so lệch.
-  const lines: OrderLine[] = []
+  type Priced = { draft: OrderDraft['lines'][number]; name: string; unitName: string; unitRatio: number; unitPrice: number; taxRate: number }
+  const sale: Priced[] = []
   const priceChanges: { sku: string; price: number }[] = []
   const untaxed: string[] = []
-  for (const l of draft.lines) {
+  for (const l of draft.lines.filter((x) => !x.isGift)) {
     const product = db.productsBySku.get(l.sku)
     if (!product) return error('VALIDATION_ERROR', 422, { sku: l.sku }, `Không có mã ${l.sku}`)
     if (product.taxRate === null) untaxed.push(l.sku)
@@ -100,9 +103,54 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     if (!unit) return error('VALIDATION_ERROR', 422, { sku: l.sku, unitName: l.unitName }, `Mã ${l.sku} không bán theo ĐVT "${l.unitName}"`)
     const unitPrice = (unit.price ?? 0) + (isActive('price_changed') ? PRICE_BUMP_FOR_SCENARIO : 0)
     if (unitPrice !== l.clientUnitPrice) priceChanges.push({ sku: l.sku, price: unitPrice })
-    const taxRate = product.taxRate ?? 0
-    const a = lineAmounts({ unitPrice, qty: l.unitQty, manualDiscount: l.manualDiscount, taxRate })
-    lines.push({ ...l, unitName: unit.unit, name: product.name, unitRatio: unit.ratio, unitPrice, taxRate, amount: a.net, taxAmount: a.tax })
+    sale.push({ draft: l, name: product.name, unitName: unit.unit, unitRatio: unit.ratio, unitPrice, taxRate: product.taxRate ?? 0 })
+  }
+
+  // Khuyến mãi: tính lại bằng CÙNG code với máy (D14), đúng lựa chọn máy gửi (không tự tick thêm).
+  const giftDrafts = draft.lines.filter((x) => x.isGift)
+  const carved = (lineId: string) => giftDrafts.filter((g) => g.giftSourceLineId === lineId).reduce((t, g) => t + g.unitQty, 0)
+  const promoLines: PromoCartLine[] = sale.map((p) => ({
+    key: p.draft.lineId,
+    productId: promoId(p.draft.sku),
+    sku: p.draft.sku,
+    name: p.name,
+    unitName: p.unitName,
+    unitRatio: p.unitRatio,
+    unitPrice: p.unitPrice,
+    qty: p.draft.unitQty + carved(p.draft.lineId),
+    excluded: !!p.draft.manualDiscount,
+  }))
+  const promoCustomer = promotionCustomer(draft.customer)
+  const promo = computePromotions({
+    policies: FAKE_PROMOTIONS,
+    lookups: buildPromoLookups(db.products, { hclSkus: {} }, availableQty),
+    now: promoNow(),
+    storeId: 2,
+    ...(promoCustomer ? { customer: promoCustomer } : {}),
+    lines: promoLines,
+    selected: Object.fromEntries(draft.promotionSelections.flatMap((x) => (x.kind === 'row' ? [[x.rowKey, true as const]] : []))),
+    coupons: draft.promotionSelections.flatMap((x) => (x.kind === 'coupon' ? [x.code] : [])),
+    autoSelect: false,
+    stock: availableQty,
+  })
+
+  const lines: OrderLine[] = []
+  for (const p of sale) {
+    const promoDiscount = p.draft.manualDiscount ? 0 : (promo.lineDiscounts[p.draft.lineId] ?? 0)
+    const discount = p.draft.manualDiscount ?? (promoDiscount > 0 ? { kind: 'amount' as const, value: promoDiscount } : undefined)
+    const a = lineAmounts({ unitPrice: p.unitPrice, qty: p.draft.unitQty, manualDiscount: discount, taxRate: p.taxRate })
+    lines.push({ ...p.draft, unitName: p.unitName, name: p.name, unitRatio: p.unitRatio, unitPrice: p.unitPrice, taxRate: p.taxRate, amount: a.net, taxAmount: a.tax, promoDiscount })
+  }
+  // Dòng quà: phải đúng suất được hưởng (khoá suất, mã, không quá số lượng).
+  let giftMismatch = false
+  for (const g of giftDrafts) {
+    const entitled = promo.gifts.find((x) => x.key === g.giftKey && x.sku === g.sku)
+    const product = db.productsBySku.get(g.sku)
+    if (!entitled || !product || g.unitQty > entitled.qty) {
+      giftMismatch = true
+      continue
+    }
+    lines.push({ ...g, name: product.name, unitRatio: entitled.unitRatio, unitPrice: 0, taxRate: product.taxRate ?? 0, amount: 0, taxAmount: 0, promoDiscount: 0, promotionId: entitled.promoId })
   }
   // Đơn offline vẫn nhận mã chưa khai thuế (tính 0%) để không mất đơn; kế toán xử lý sau.
   if (untaxed.length && !offline) return error('TAX_NOT_DECLARED', 422, untaxed.map((sku) => ({ sku })))
@@ -111,8 +159,8 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
   const total = subtotal + taxTotal
 
   // Đơn offline: khách đã trả tiền và cầm hàng, nên luôn nhận và gắn cờ (docs 06 §3, Q19).
-  const promoMismatch = priceChanges.length > 0 || total !== draft.clientTotal
-  if (promoMismatch && !offline) return error('PRICE_CHANGED', 409, priceChanges)
+  const promoMismatch = priceChanges.length > 0 || giftMismatch || total !== draft.clientTotal
+  if (promoMismatch && !offline) return error('PRICE_CHANGED', 409, giftMismatch && !priceChanges.length ? [{ promotions: true }] : priceChanges)
   if (total < MIN_TOTAL && !offline) return error('BELOW_MIN_TOTAL', 422, { minTotal: MIN_TOTAL })
 
   const qtyBySku = new Map<string, number>()
@@ -180,6 +228,13 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
  * Khách trên đơn: khách lẻ → null; theo id → khách đã có; theo SĐT + tên → khách có SĐT đó, chưa có thì tạo
  * (tạo nhanh tại quầy, docs 06 §3). Trả chuỗi = lý do không nhận.
  */
+/** Khách để xét khuyến mãi theo khách (sinh nhật, hạng): chỉ khách đã có hồ sơ (Q17: kế toán giữ). */
+function promotionCustomer(c: OrderDraft['customer']) {
+  if (!('partnerId' in c)) return undefined
+  const found = db.customers.find((x) => x.id === c.partnerId)
+  return found ? { id: promoId(found.id), birthday: found.birthday ?? null, memberLevel: found.memberLevel ?? null } : undefined
+}
+
 function resolveCustomer(c: OrderDraft['customer']): Customer | null | string {
   if ('retail' in c) return null
   if ('partnerId' in c) return db.customers.find((x) => x.id === c.partnerId) ?? `Không có khách ${c.partnerId}`
