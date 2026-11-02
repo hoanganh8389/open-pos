@@ -124,6 +124,7 @@ Bảng duy nhất, thay cho hai bảng "chốt lần 1 / lần 2" trước đây
 | [14-phu-luc-cho-nguon-nhom-a.md](14-phu-luc-cho-nguon-nhom-a.md) | Gợi ý cho bên cung cấp nhóm A: dữ liệu POS cần, lệnh reserve / release tồn, bảng tồn / danh mục / phiếu kho cho nhánh K, việc cần làm ở `tgs_shop_management` cho nhánh W | Mới 27/10 |
 | [15-doi-chieu-du-lieu-ke-toan.md](15-doi-chieu-du-lieu-ke-toan.md) | Khảo sát repo + DB kế toán: POS lấy được gì (danh mục, thuế, nhóm, luồng feed), còn thiếu gì (giá, barcode, lô / HSD, tồn tức thời) | Mới 29/10 |
 | [16-che-do-du-phong.md](16-che-do-du-phong.md) | Lưu dữ liệu hai nơi (kế toán nguồn, WP bản sao) và chế độ dự phòng khi kế toán hỏng: bật / tắt, được làm gì, ghi đơn hai nơi, phát lại, hoá đơn điện tử trong ngày, việc cần làm | Mới 30/10 |
+| [17-anh-xa-don-ban-chung-tu-ke-toan.md](17-anh-xa-don-ban-chung-tu-ke-toan.md) | Đơn bán POS mới → chứng từ kế toán (phiếu bán, phiếu thu, hoàn, bill Z, đổi trả): từng trường, so với bridge hiện nay, mã hình thức thanh toán, 6 câu cần bên kế toán xác nhận | Mới 02/11 |
 | `anh/` | Ảnh chụp giao diện hiện tại (shop1, 23/10/2026) | |
 
 ## Đọc nhanh
