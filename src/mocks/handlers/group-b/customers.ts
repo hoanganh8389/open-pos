@@ -1,7 +1,8 @@
 import { http } from 'msw'
 import { foldVietnamese, isFullPhone, matchesAllWords, normalizePhone } from '@tgs/pos-core'
-import type { Customer, CustomerDraft } from '@/api/types'
+import type { Customer, CustomerDraft, LoyaltyProgramDto } from '@/api/types'
 import { db } from '../../db'
+import { FAKE_LOYALTY, customerLoyalty } from '../../fakeLoyalty'
 import { fail, guard, ok, url } from '../../respond'
 
 // 🧪 FAKE nhóm B (docs 06 §2.4). Bên giữ khách thật: Q17.
@@ -40,6 +41,20 @@ export const customerHandlers = [
       ? db.customers.filter((c) => c.phone.includes(phone)).sort((a, b) => Number(b.phone === phone) - Number(a.phone === phone))
       : db.customers.filter((c) => matchesAllWords(c.name, q)).sort((a, b) => Number(foldVietnamese(b.name).startsWith(foldVietnamese(q))) - Number(foldVietnamese(a.name).startsWith(foldVietnamese(q))))
     return ok<Customer[]>(hits.slice(0, LIMIT))
+  }),
+
+  http.get(url('/pos/loyalty/program'), async ({ request }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    return ok<LoyaltyProgramDto>(FAKE_LOYALTY)
+  }),
+
+  http.get(url('/pos/customers/:id/loyalty'), async ({ request, params }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const id = String(params.id)
+    if (!db.customers.some((c) => c.id === id)) return fail('NOT_FOUND', { id }, 'Không tìm thấy khách', 404)
+    return ok(customerLoyalty(id, db.loyalty.get(id) ?? []))
   }),
 
   http.get(url('/pos/customers/lookup'), async ({ request }) => {

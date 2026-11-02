@@ -2,6 +2,8 @@
 // đều thấy thay đổi. Tải lại trang là về dữ liệu ban đầu (chưa lưu IndexedDB, docs 13 §1).
 import type { BranchRef, Order, PaymentMethod, Product, SessionUser } from '@/api/types'
 import { fakeCustomers } from './fakeCustomers'
+import { seedLedgers } from './fakeLoyalty'
+import type { LedgerEntry } from '@tgs/pos-core'
 import productsFixture from './fixtures/products.json'
 import stockFixture from './fixtures/stock.json'
 
@@ -65,6 +67,8 @@ function createDb() {
     stock: new Map(Object.entries(stockFixture as Record<string, number>)),
     reservations: [] as Reservation[],
     customers: fakeCustomers(),
+    /** Sổ điểm từng khách (bản thật: phần mềm kế toán, docs 19). Gán ở cuối createDb. */
+    loyalty: new Map<string, LedgerEntry[]>(),
     orders: new Map<string, Order>(),
     idempotency: new Map<string, IdempotencyRecord>(),
     /** Khoá đã trả IN_PROGRESS một lần (kịch bản in_progress). */
@@ -81,11 +85,17 @@ function createDb() {
   }
 }
 
-export let db = createDb()
+function createDbWithLoyalty() {
+  const d = createDb()
+  d.loyalty = seedLedgers(d.customers)
+  return d
+}
+
+export let db = createDbWithLoyalty()
 
 export function resetDb(): void {
   for (const r of db.reservations) clearTimeout(r.timer)
-  db = createDb()
+  db = createDbWithLoyalty()
 }
 
 export function heldQty(sku: string): number {

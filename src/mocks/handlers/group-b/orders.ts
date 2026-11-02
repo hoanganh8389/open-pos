@@ -1,10 +1,11 @@
 import { HttpResponse, http } from 'msw'
-import { computePromotions, findSaleUnit, isFullPhone, lineAmounts, normalizePhone, requestHash, validateSplitParts, type ErrorCode, type PromoCartLine } from '@tgs/pos-core'
+import { computePromotions, findSaleUnit, type LedgerEntry, isFullPhone, lineAmounts, normalizePhone, requestHash, validateSplitParts, type ErrorCode, type PromoCartLine } from '@tgs/pos-core'
 import type { CreateOrderResult, Customer, Order, OrderDraft, OrderLine } from '@/api/types'
 import { messageFor } from '@/core/messages/vi'
 import { productUnits } from '@/features/catalog/productUnits'
 import { buildPromoLookups, promoId, promoNow } from '@/features/promotions/promoLookups'
 import { FAKE_PROMOTIONS } from '../../fakePromotions'
+import { settleLoyalty } from '../../fakeLoyalty'
 import { MIN_TOTAL, PAYMENT_METHODS, QR_TTL_MS, availableQty, db, releaseReservations, takeSaleCode } from '../../db'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
 import { createCustomer, findByPhone } from './customers'
@@ -107,7 +108,9 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
   }
 
   // Khuyến mãi: tính lại bằng CÙNG code với máy (D14), đúng lựa chọn máy gửi (không tự tick thêm).
-  const giftDrafts = draft.lines.filter((x) => x.isGift)
+  // Quà khuyến mãi (giftKey của chương trình) và quà đổi điểm (giftKey lp:…) kiểm riêng.
+  const giftDrafts = draft.lines.filter((x) => x.isGift && !x.giftKey?.startsWith('lp:'))
+  const rewardDrafts = draft.lines.filter((x) => x.isGift && x.giftKey?.startsWith('lp:'))
   const carved = (lineId: string) => giftDrafts.filter((g) => g.giftSourceLineId === lineId).reduce((t, g) => t + g.unitQty, 0)
   const promoLines: PromoCartLine[] = sale.map((p) => ({
     key: p.draft.lineId,
@@ -152,6 +155,12 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     }
     lines.push({ ...g, name: product.name, unitRatio: entitled.unitRatio, unitPrice: 0, taxRate: product.taxRate ?? 0, amount: 0, taxAmount: 0, promoDiscount: 0, promotionId: entitled.promoId })
   }
+  // Quà đổi điểm: giá 0, ĐVT gốc; đủ điểm / đúng quà kiểm ở settleLoyalty.
+  for (const g of rewardDrafts) {
+    const product = db.productsBySku.get(g.sku)
+    if (!product) return error('VALIDATION_ERROR', 422, { sku: g.sku }, `Không có mã ${g.sku}`)
+    lines.push({ ...g, name: product.name, unitRatio: 1, unitPrice: 0, taxRate: product.taxRate ?? 0, amount: 0, taxAmount: 0, promoDiscount: 0 })
+  }
   // Đơn offline vẫn nhận mã chưa khai thuế (tính 0%) để không mất đơn; kế toán xử lý sau.
   if (untaxed.length && !offline) return error('TAX_NOT_DECLARED', 422, untaxed.map((sku) => ({ sku })))
   const subtotal = lines.reduce((sum, l) => sum + l.amount, 0)
@@ -188,7 +197,33 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
   const customer = resolveCustomer(draft.customer)
   if (typeof customer === 'string') return error('VALIDATION_ERROR', 422, { field: 'customer' }, customer)
 
+  // Điểm thành viên: chỉ khách đã có hồ sơ. Đổi điểm sai (không đủ điểm, quà không còn) → chặn đơn; tích điểm tự tính.
+  const loyaltyCustomer = customer && 'partnerId' in draft.customer ? customer : undefined
+  if (!loyaltyCustomer && (draft.loyalty?.redeem.length || rewardDrafts.length)) {
+    return error('VALIDATION_ERROR', 422, { field: 'loyalty' }, 'Đổi điểm cần chọn khách có hồ sơ điểm')
+  }
+  let loyalty: Order['loyalty']
+  let loyaltyAppend: LedgerEntry[] = []
+  if (loyaltyCustomer) {
+    const settled = settleLoyalty({
+      customerId: loyaltyCustomer.id,
+      entries: db.loyalty.get(loyaltyCustomer.id) ?? [],
+      orderTotal: total,
+      items: lines.filter((l) => !l.isGift).map((l) => ({ sku: l.sku, qty: l.unitQty * l.unitRatio })),
+      redeem: draft.loyalty?.redeem ?? [],
+      rewardGiftQty: new Map(rewardDrafts.map((g) => [g.giftKey!, g.unitQty])),
+      orderRef: { id: draft.id, code: draft.reservedCode ?? '' },
+    })
+    if ('error' in settled) return error('VALIDATION_ERROR', 422, { field: 'loyalty' }, settled.error)
+    loyaltyAppend = settled.append
+    loyalty = settled.loyalty
+  }
+  // Chốt điểm xong mới lấy số phiếu: đổi điểm lỗi thì không tiêu mất số.
   const [code, nextReservedCodes] = takeSaleCode(deviceId, draft.reservedCode)
+  if (loyaltyCustomer && loyaltyAppend.length) {
+    const withCode = loyaltyAppend.map((e) => (e.ref ? { ...e, ref: { ...e.ref, code } } : e))
+    db.loyalty.set(loyaltyCustomer.id, [...(db.loyalty.get(loyaltyCustomer.id) ?? []), ...withCode])
+  }
   const order: Order = {
     id: draft.id,
     code,
@@ -202,6 +237,7 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     total,
     payment,
     flags: { oversold: shortages.length > 0, promoMismatch },
+    ...(loyalty ? { loyalty } : {}),
     mirror: { status: 'pending' },
   }
 

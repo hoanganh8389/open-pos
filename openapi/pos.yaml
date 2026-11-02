@@ -244,6 +244,42 @@ paths:
         '200': { $ref: '#/components/responses/Customer' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /pos/loyalty/program:
+    get:
+      tags: [Điểm thành viên]
+      summary: Chương trình điểm (cài đặt, hạng, chính sách tích điểm, danh mục đổi quà) — engine chạy ở máy
+      description: Lấy từ tgs_loyalty_points (nhánh react). Máy cache theo `version` (khớp bootstrap.loyaltyVersion).
+      responses:
+        '200':
+          description: Chương trình điểm
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/LoyaltyProgram' }
+
+  /pos/customers/{id}/loyalty:
+    get:
+      tags: [Điểm thành viên]
+      summary: Điểm của khách — số dư, hạng, các lô còn hạn, lịch sử (sổ điểm ở phần mềm kế toán, docs 19)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Điểm của khách
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/CustomerLoyalty' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /pos/orders:
     post:
       tags: [Đơn bán]
@@ -453,6 +489,7 @@ components:
         coreVersion: { type: string, description: Phiên bản @tgs/pos-core server đang dùng }
         catalogVersion: { type: string }
         promotionsVersion: { type: string }
+        loyaltyVersion: { type: string, description: Phiên bản chương trình điểm (GET /pos/loyalty/program) }
 
     BootstrapEnvelope:
       type: object
@@ -509,6 +546,134 @@ components:
         items: { type: array, items: { $ref: '#/components/schemas/Product' } }
         version: { type: string }
         cursor: { type: string }
+
+    LoyaltyProgram:
+      type: object
+      required: [version, settings, tiers, policies]
+      properties:
+        version: { type: string }
+        settings:
+          type: object
+          required: [enablePosEarn, enablePosRedeem, enableTierMultiplier, minRedeemPoints, pointLabel]
+          properties:
+            enablePosEarn: { type: boolean }
+            enablePosRedeem: { type: boolean }
+            enableTierMultiplier: { type: boolean }
+            minRedeemPoints: { type: number }
+            pointLabel: { type: string }
+        tiers:
+          type: array
+          items:
+            type: object
+            required: [key, name, minPoints, multiplier]
+            properties:
+              key: { type: string }
+              name: { type: string }
+              minPoints: { type: number, description: Hạng xét theo TỔNG điểm đã tích }
+              multiplier: { type: number }
+              color: { type: string }
+        policies:
+          type: array
+          items:
+            type: object
+            description: Một dòng global_loyalty_policy, loyalty_rules đã giải mã (giữ nguyên dạng admin lưu)
+            required: [id, code, title, type, priority, status, autoApply, startDate, endDate, applyToBlogIds, rules]
+            properties:
+              id: { type: integer }
+              code: { type: string }
+              title: { type: string }
+              type: { type: integer, description: '1 theo tiền · 2 theo mã · 3 nhân điểm · 4 thưởng · 5 đổi quà · 6 đổi voucher' }
+              priority: { type: integer }
+              status: { type: integer }
+              isDeleted: { type: boolean }
+              autoApply: { type: boolean }
+              startDate: { type: integer, description: 'Unix giây, 0 = không giới hạn' }
+              endDate: { type: integer }
+              applyToBlogIds: { type: array, items: { type: integer } }
+              rules: { type: object, additionalProperties: true }
+
+    LoyaltyEntry:
+      type: object
+      description: Một dòng sổ điểm — không sửa / xoá; số dư = tổng (packages/pos-core/src/loyalty/ledger.ts)
+      required: [id, kind, points, at]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [earn, redeem, expire, adjust, reverse] }
+        points: { type: number, description: Có dấu (tích / tăng > 0) }
+        at: { type: string, format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        allocations:
+          type: array
+          items:
+            type: object
+            required: [lotId, points]
+            properties:
+              lotId: { type: string }
+              points: { type: number }
+        ref:
+          type: object
+          required: [type, id]
+          properties:
+            type: { type: string, enum: [order, return, manual] }
+            id: { type: string }
+            code: { type: string }
+        note: { type: string }
+
+    CustomerLoyalty:
+      type: object
+      required: [customerId, balance, available, totalEarned, tierKey, tierName, nextTierName, pointsToNext, lots, history]
+      properties:
+        customerId: { type: string }
+        balance: { type: number }
+        available: { type: number, description: Số dư trừ phần đã quá hạn nhưng chưa ghi dòng hết hạn }
+        totalEarned: { type: number }
+        tierKey: { type: string }
+        tierName: { type: string }
+        nextTierName: { type: [string, 'null'] }
+        pointsToNext: { type: number }
+        expiringSoon:
+          type: object
+          description: Phần điểm hết hạn trong 30 ngày tới
+          required: [points, at]
+          properties:
+            points: { type: number }
+            at: { type: string, format: date-time }
+        lots:
+          type: array
+          items:
+            type: object
+            required: [lotId, earnedAt, expiresAt, points, remaining]
+            properties:
+              lotId: { type: string }
+              earnedAt: { type: string, format: date-time }
+              expiresAt: { type: [string, 'null'], format: date-time }
+              points: { type: number }
+              remaining: { type: number }
+        history: { type: array, items: { $ref: '#/components/schemas/LoyaltyEntry' } }
+
+    OrderLoyalty:
+      type: object
+      description: Điểm của đơn — server tự tính tích điểm, kiểm đủ điểm cho phần đổi, ghi sổ điểm
+      required: [earned, redeemed, balanceAfter, tierKey, tierName, vouchers]
+      properties:
+        earned: { type: number }
+        redeemed: { type: number }
+        balanceAfter: { type: number }
+        tierKey: { type: string }
+        tierName: { type: string }
+        vouchers:
+          type: array
+          description: Voucher phát hành khi đổi điểm lấy voucher
+          items:
+            type: object
+            required: [code, discountType, discountValue, maxDiscount, minOrderAmount, expiresAt]
+            properties:
+              code: { type: string }
+              discountType: { type: string }
+              discountValue: { type: number }
+              maxDiscount: { type: number }
+              minOrderAmount: { type: number }
+              expiresAt: { type: [string, 'null'], format: date-time }
 
     PromotionCatalog:
       type: object
@@ -658,6 +823,12 @@ components:
         coreVersion: { type: string }
         promotionsVersion: { type: string }
         offlineCreatedAt: { type: string, format: date-time, description: Có = đơn từ hàng đợi offline, luôn được nhận }
+        loyalty:
+          type: object
+          description: 'Đổi điểm trong đơn. Quà đổi điểm đi kèm dòng quà có giftKey = lp: + rewardIndex; voucher phát mã ở kết quả'
+          required: [redeem]
+          properties:
+            redeem: { type: array, items: { type: string, description: 'LoyaltyReward.index (lp_<chính sách>_<mã quà>)' } }
 
     Customer:
       type: object
@@ -733,6 +904,7 @@ components:
           properties:
             oversold: { type: boolean }
             promoMismatch: { type: boolean }
+        loyalty: { $ref: '#/components/schemas/OrderLoyalty' }
         mirror:
           type: object
           required: [status]

@@ -114,6 +114,14 @@ describe('hợp đồng danh mục Ⓐ', () => {
     expect((r.json.data as unknown as { items: unknown[] }).items.length).toBeGreaterThan(7000)
   })
 
+  it('chương trình điểm + điểm của khách khớp schema', async () => {
+    const program = await call('GET', '/pos/loyalty/program', '/pos/loyalty/program')
+    expect(program.errors).toBe('No errors')
+    const gold = db.customers.find((c) => c.memberLevel === 'gold')!
+    const mine = await call('GET', '/pos/customers/{id}/loyalty', `/pos/customers/${gold.id}/loyalty`)
+    expect(mine.errors).toBe('No errors')
+  })
+
   it('chương trình khuyến mãi khớp schema', async () => {
     const r = await call('GET', '/pos/promotions', '/pos/promotions')
     expect(r.errors).toBe('No errors')

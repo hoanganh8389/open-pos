@@ -476,6 +476,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pos/loyalty/program": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chương trình điểm (cài đặt, hạng, chính sách tích điểm, danh mục đổi quà) — engine chạy ở máy
+         * @description Lấy từ tgs_loyalty_points (nhánh react). Máy cache theo `version` (khớp bootstrap.loyaltyVersion).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Chương trình điểm */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["LoyaltyProgram"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/customers/{id}/loyalty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Điểm của khách — số dư, hạng, các lô còn hạn, lịch sử (sổ điểm ở phần mềm kế toán, docs 19) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Điểm của khách */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["CustomerLoyalty"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/orders": {
         parameters: {
             query?: never;
@@ -672,6 +758,8 @@ export interface components {
             coreVersion: string;
             catalogVersion: string;
             promotionsVersion: string;
+            /** @description Phiên bản chương trình điểm (GET /pos/loyalty/program) */
+            loyaltyVersion?: string;
         };
         BootstrapEnvelope: {
             /** @constant */
@@ -715,6 +803,110 @@ export interface components {
             items: components["schemas"]["Product"][];
             version: string;
             cursor: string;
+        };
+        LoyaltyProgram: {
+            version: string;
+            settings: {
+                enablePosEarn: boolean;
+                enablePosRedeem: boolean;
+                enableTierMultiplier: boolean;
+                minRedeemPoints: number;
+                pointLabel: string;
+            };
+            tiers: {
+                key: string;
+                name: string;
+                /** @description Hạng xét theo TỔNG điểm đã tích */
+                minPoints: number;
+                multiplier: number;
+                color?: string;
+            }[];
+            policies: {
+                id: number;
+                code: string;
+                title: string;
+                /** @description 1 theo tiền · 2 theo mã · 3 nhân điểm · 4 thưởng · 5 đổi quà · 6 đổi voucher */
+                type: number;
+                priority: number;
+                status: number;
+                isDeleted?: boolean;
+                autoApply: boolean;
+                /** @description Unix giây, 0 = không giới hạn */
+                startDate: number;
+                endDate: number;
+                applyToBlogIds: number[];
+                rules: {
+                    [key: string]: unknown;
+                };
+            }[];
+        };
+        /** @description Một dòng sổ điểm — không sửa / xoá; số dư = tổng (packages/pos-core/src/loyalty/ledger.ts) */
+        LoyaltyEntry: {
+            id: string;
+            /** @enum {string} */
+            kind: "earn" | "redeem" | "expire" | "adjust" | "reverse";
+            /** @description Có dấu (tích / tăng > 0) */
+            points: number;
+            /** Format: date-time */
+            at: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            allocations?: {
+                lotId: string;
+                points: number;
+            }[];
+            ref?: {
+                /** @enum {string} */
+                type: "order" | "return" | "manual";
+                id: string;
+                code?: string;
+            };
+            note?: string;
+        };
+        CustomerLoyalty: {
+            customerId: string;
+            balance: number;
+            /** @description Số dư trừ phần đã quá hạn nhưng chưa ghi dòng hết hạn */
+            available: number;
+            totalEarned: number;
+            tierKey: string;
+            tierName: string;
+            nextTierName: string | null;
+            pointsToNext: number;
+            /** @description Phần điểm hết hạn trong 30 ngày tới */
+            expiringSoon?: {
+                points: number;
+                /** Format: date-time */
+                at: string;
+            };
+            lots: {
+                lotId: string;
+                /** Format: date-time */
+                earnedAt: string;
+                /** Format: date-time */
+                expiresAt: string | null;
+                points: number;
+                remaining: number;
+            }[];
+            history: components["schemas"]["LoyaltyEntry"][];
+        };
+        /** @description Điểm của đơn — server tự tính tích điểm, kiểm đủ điểm cho phần đổi, ghi sổ điểm */
+        OrderLoyalty: {
+            earned: number;
+            redeemed: number;
+            balanceAfter: number;
+            tierKey: string;
+            tierName: string;
+            /** @description Voucher phát hành khi đổi điểm lấy voucher */
+            vouchers: {
+                code: string;
+                discountType: string;
+                discountValue: number;
+                maxDiscount: number;
+                minOrderAmount: number;
+                /** Format: date-time */
+                expiresAt: string | null;
+            }[];
         };
         PromotionCatalog: {
             version: string;
@@ -847,6 +1039,10 @@ export interface components {
              * @description Có = đơn từ hàng đợi offline
              */
             offlineCreatedAt?: string;
+            /** @description Đổi điểm trong đơn. Quà đổi điểm đi kèm dòng quà có giftKey = lp: + rewardIndex; voucher phát mã ở kết quả */
+            loyalty?: {
+                redeem: string[];
+            };
         };
         Customer: {
             id: string;
@@ -916,6 +1112,7 @@ export interface components {
                 oversold: boolean;
                 promoMismatch: boolean;
             };
+            loyalty?: components["schemas"]["OrderLoyalty"];
             /** @description Trạng thái bản sao local_ledger (D17) */
             mirror: {
                 /** @enum {string} */

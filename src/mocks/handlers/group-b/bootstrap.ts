@@ -3,6 +3,7 @@ import { CORE_VERSION, uuidv7 } from '@tgs/pos-core'
 import type { Bootstrap, SequenceReservation } from '@/api/types'
 import { MIN_TOTAL, PAYMENT_METHODS, db, issueSaleCodes } from '../../db'
 import { FAKE_PROMOTIONS_VERSION } from '../../fakePromotions'
+import { FAKE_LOYALTY } from '../../fakeLoyalty'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
 
 // 🧪 FAKE nhóm B (docs 06 §2.1). Danh sách HTTT / lý do / nguồn bán là giá trị mẫu;
@@ -38,6 +39,7 @@ export const bootstrapHandlers = [
       coreVersion: CORE_VERSION,
       catalogVersion: 'fake-1',
       promotionsVersion: FAKE_PROMOTIONS_VERSION,
+      loyaltyVersion: FAKE_LOYALTY.version,
     })
   }),
 
