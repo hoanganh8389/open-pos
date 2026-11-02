@@ -345,7 +345,7 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
   - `npm run check` 131/131; `npm run e2e` 22/22 hai lần liền; `npm run e2e:wp` 1/1.
 - **Còn:** dữ liệu ĐVT / giá thật chờ kế toán (docs 18 §2); chặn thêm vượt tồn ngay lúc quét (POS cũ §10.10) chưa làm — hiện cột Tồn báo đỏ và cổng kiểm giỏ chặn lúc thanh toán.
 
-### 02/11 14:20 — C1: thanh toán nhiều hình thức (F8)
+### 02/11 13:53 — C1: thanh toán nhiều hình thức (F8)
 - **Chốt (D21, ghi ở `tgs_pos/docs/ke-hoach-react-api/00-README.md`):** không chạy song song hai engine khuyến mãi; code policy trên nhánh `react` của `tgs_selling_policy`, trong lúc làm các shop vẫn dùng POS WP cũ. Thứ tự: C1 trước, khuyến mãi sau.
 - Đọc luật POS cũ `assets/js/pos-split-payment.js`: bày sẵn mọi hình thức, tick để dùng, dòng cân bằng (QR → thẻ → tiền mặt), voucher 20K / 37K bội số mệnh giá + đếm tờ, tổng khớp từng đồng (không tiền thối), "Chuyển khoản" hỏi lại (tiền về TK công ty tổng, chỉ đơn TMĐT).
 - **Hợp đồng:** `Bootstrap.paymentMethods` nay là `PaymentMethod` (`code, name, kind, accountingCode, denomination?, confirm?`) — mã kế toán theo docs 17 §5.1; mô tả luật cho `split.parts`.
