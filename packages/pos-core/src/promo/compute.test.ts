@@ -64,11 +64,15 @@ describe('chọn + áp khuyến mãi', () => {
   it('quà: tick dòng quà → có suất quà, kẹp theo tồn quà', () => {
     const lines = [line('100021002', 1)] // Biomil 800g: "mua 1 tặng bình nước" (id 4) + "tuỳ chỉnh" (id 20, không có dòng chọn)
     const first = run(lines)
+    // Loại 12 (tuỳ chỉnh) nay có dòng chọn (Q23) và tự tick → quà trùng mã bị khoá; bỏ tick nó rồi mới chọn quà.
+    const custom = first.rows.find((r) => r.promoId === 20)!
+    expect(first.selected[custom.rowKey]).toBe(true)
     const gift = first.rows.find((r) => r.promoId === 4 && r.rowType === 'gift')!
-    const sel = toggleRow(gift.rowKey, first.selected, first.rows).selected
-    const out = run(lines, { selected: sel })
+    expect(toggleRow(gift.rowKey, first.selected, first.rows).blocked).toBe('conflict')
+    const off = toggleRow(custom.rowKey, first.selected, first.rows).selected
+    const sel = toggleRow(gift.rowKey, off, first.rows).selected
+    const out = run(lines, { selected: sel, autoSelect: false })
     expect(out.gifts.map((g) => [g.sku, g.qty])).toEqual([['GIFT01', 1]])
-    expect(out.rows.some((r) => r.promoId === 20)).toBe(false) // loại 12 không có dòng chọn
   })
 
   it('quà theo tổng đơn: hai chương trình cấp đơn không cộng dồn → chỉ chọn được một', () => {
@@ -93,5 +97,26 @@ describe('chọn + áp khuyến mãi', () => {
 
   it('chia tiền: tổng các phần đúng bằng khoản tiền, phần dư theo phần lẻ lớn nhất', () => {
     expect(allocateAcrossKeys([{ key: 'a', weight: 1 }, { key: 'b', weight: 1 }, { key: 'c', weight: 1 }], 100)).toEqual({ a: 34, b: 33, c: 33 })
+  })
+
+  it('Q23-1: combo nhóm có dòng chọn và giảm được; chỉ giảm cho mã có dòng được tick (không giảm hai lần)', () => {
+    // 1 hộp Dielac 110ml + 1 hộp Dielac 180ml: combo (id 16, 2 mã khác nhau giảm 7%) và "nhóm hàng giảm 3%" (id 28) cho 180ml
+    const lines = [line('120052009', 1, { unitName: 'Hộp' }), line('120052010', 1, { unitName: 'Hộp' })]
+    const out = run(lines)
+    const combo = out.rows.filter((r) => r.promoId === 16)
+    expect(combo.map((r) => r.sku).sort()).toEqual(['120052009', '120052010'])
+    // 110ml chỉ có combo → tự tick combo; 180ml có thêm chương trình mới hơn (28) → tick 28, dòng combo của 180ml bị khoá
+    expect(Object.keys(out.selected).map((k) => Number(k.split('|')[0])).sort()).toEqual([16, 28])
+    expect(out.lineDiscounts).toEqual({ '120052009-Hộp': Math.round(8750 * 0.07), '120052010-Hộp': Math.round(13875 * 0.03) })
+  })
+
+  it('Q23-2: giá theo lô giảm tiền thật: mỗi mã lô thuộc lô được áp bán với giá lô', () => {
+    const lk = { ...lookups, lotBatch: (b: string) => ({ 'LOT-A1': 1, 'LOT-B1': 2 })[b] }
+    const policies = data.policies.filter((p) => p.type === 4) // riêng chương trình "Lô 1 giá 300.000"
+    const out = run([line('100021001', 3, { lotBarcodes: ['LOT-A1', 'LOT-A1', 'LOT-B1'] })], { lookups: lk, policies })
+    const batch = out.applied.find((p) => p.type === 'batch_price')
+    expect(out.lineDiscounts).toEqual({ '100021001-': 50000 })
+    // Lô 1 giá 300.000: 2 lon thuộc lô 1 → giảm (325.000 − 300.000) × 2
+    expect(batch?.calculated_result.discount_amount).toBe(50000)
   })
 })

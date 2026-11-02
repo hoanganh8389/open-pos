@@ -18,10 +18,31 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 14 | Mở thử POS React trên WP local: LocalWP chưa bật `tgs_pos` ở site nào, shop1 chưa có trang `pos`, hosts chưa có `shop1.thegioisua.local` | Các bước ở README mục "Chạy trong WordPress" |
 | 15 | Đặt `TGS_POS_SSO_SECRET` (chung với server POS) trên WP thật trước khi nối API thật | Thiếu thì vé ký bằng `wp_salt`, server thật sẽ từ chối |
 | 16 | Chạy lại spike thuế trên **đơn thật** (1.000 đơn, kế hoạch gốc) + so với phần JS trình duyệt của POS cũ | Cần DB shop; mẫu hiện tại so với `TGS_POS_Money` |
-| 17 | Q23: ba hành vi khuyến mãi POS cũ (combo / tuỳ chỉnh không áp được, giá theo lô không giảm tiền, tự tick chương trình mới nhất thay vì lợi nhất) — giữ hay sửa | `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo.md` Q23 |
 | 18 | Khuyến mãi còn thiếu so với POS cũ: chọn lô quà, sửa tay số quà, đổi điểm (Q5), phân bổ kho quà chung bản đầy đủ | Engine + luật chọn đã đủ |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | **Gửi `tgs_pos/docs/ke-hoach-react-api/18-viec-can-ben-ke-toan-lam.md`** (gom #7, #9, #12) |
+
+## Câu hỏi đang chờ bạn
+
+Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo.md` (tìm theo số Q). Ở đây chỉ gom lại cho khỏi phải nhớ. Trả lời câu nào thì nói "Qx: …" là đủ.
+
+| Câu | Hỏi gì | Đang chặn việc gì |
+|---|---|---|
+| **Q5** | Điểm thành viên (loyalty) **có đang dùng không, ai cộng điểm**? A: không dùng → bỏ khỏi đợt này. B: có dùng, cộng ở đâu | Đổi điểm lấy quà, khuyến mãi VIP theo điểm (tồn đọng #18) |
+| Q2 | QR VietinBank: giữ cách cũ hay chuyển sang module `pos` | C2 (QR) |
+| Q3 | Hoá đơn điện tử: giữ plugin Viettel cũ hay chuyển sang module `pos` | C5, chốt ca |
+| Q4 | Khối lượng chứng từ chờ duyệt ở ACC14 khi mọi đơn POS sinh chứng từ | Bên kế toán |
+| Q6 | Kho tổng và phiếu nhập mua: ai giữ | Nhóm màn Kho |
+| Q7 | Sổ thuế (`BOOK_MODE=tax`) | Bên kế toán |
+| Q8 | Công cụ còn dính HTsoft | Dọn dẹp |
+| Q10 | SPA trên domain shop gọi API thế nào (CORS / proxy) | Nối API thật |
+| Q11 | Tenant và pháp nhân | Nối API thật |
+| Q12 | Hạ tầng production PG / API | Nối API thật |
+| Q13 | Quy tắc gộp khách khi nhập dữ liệu | Nhập dữ liệu khách sang kế toán |
+| Q14 | Luật đang viết cứng có chuyển thành cấu hình không | — |
+| Q19 | Đơn offline thiếu tồn lúc đồng bộ | Bán offline |
+| Q20 | Số phiếu được nhảy số không | Dải số phiếu |
+| Q21 | Khi nào tắt bản sao `local_ledger` | Sau chuyển đổi |
 
 ## Nhật ký
 
@@ -381,3 +402,11 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 - **Ghi lại:** Q23 trong `10-cau-hoi-mo.md` (ba hành vi POS cũ, đang giữ nguyên).
 - **Kiểm:** `src/api/promotions.test.ts` (đổi giá, quà, quà khai sai → `PRICE_CHANGED`), hợp đồng `/pos/promotions`; `e2e/promotions.spec.ts` 5 bài (tự áp / bỏ tick / bill, quà, chọn 1 trong 2, mã đúng / sai / bỏ, món rẻ nhất); `npm run check` 156/156; `npm run e2e` **31/31 hai lần liền**; `npm run e2e:wp` 1/1.
 - **Commit:** tgs_pos_react `8ff1b6a`, `8249be9`, `062e976`, `4a3ecec`; tgs_selling_policy (react) `e3788c6`; tgs_pos (react) `03cd52e`, `43b5ea2`, `4c0676c`.
+
+### 02/11 15:05 — Q23 chốt và sửa: combo / tuỳ chỉnh áp được, giá theo lô giảm tiền
+- **Người dùng chốt Q23:** sửa điểm 1 và 2, giữ điểm 3 (một mã nhiều chương trình đổi giá → tự tick chương trình mới nhất).
+- **Điểm 1:** combo nhóm (13) và tuỳ chỉnh (12) có dòng chọn (mã lấy theo `discount_lines`), tự tick như các chương trình đổi giá khác (`PRICE_TYPES` trong `selection.ts`).
+- **Điểm 2:** giá theo lô giảm tiền thật (`withBatchDiscount` trong `compute.ts`): mỗi mã lô thuộc lô được áp bán với giá lô, giảm (giá 1 đơn vị nhỏ nhất − giá lô). Làm ở lớp áp, KHÔNG sửa engine → bài đối chiếu với PHP giữ nguyên. Màn hình chưa dùng được vì chưa bán theo lô (kế toán chưa có lô).
+- **Lỗi tiền phát hiện thêm và đã sửa:** POS cũ giảm cho MỌI mã của chương trình dù chỉ tick một dòng → mã đang dùng chương trình khác bị giảm hai lần. Nay chỉ giảm cho mã có dòng được tick. Ghi vào Q23.
+- **Thêm** mục "Câu hỏi đang chờ bạn" đầu file này (gom các Q còn mở + việc đang chờ).
+- **Kiểm:** `compute.test.ts` +2 bài (combo + không giảm hai lần; giá theo lô), sửa bài quà (tuỳ chỉnh nay tự tick, khoá quà trùng mã); `npm run check` 158/158; `npm run e2e` 31/31.

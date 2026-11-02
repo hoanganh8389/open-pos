@@ -21,6 +21,8 @@ export type PromoCartLine = {
   qty: number
   /** Dòng có giảm giá tay: không đưa vào khuyến mãi (như POS cũ với dòng khuyến mại thủ công). */
   excluded?: boolean
+  /** Mã lô đã quét, mỗi mã = 1 đơn vị nhỏ nhất (chương trình giá theo lô). */
+  lotBarcodes?: string[]
 }
 
 export type PromoInput = {
@@ -65,9 +67,21 @@ export function computePromotions(input: PromoInput): PromoOutcome {
     cartTotal,
     ...(input.orderType ? { orderType: input.orderType } : {}),
     ...(input.customer ? { customer: input.customer } : {}),
-    items: eligible.map((l) => ({ key: l.key, productId: l.productId, sku: l.sku, name: l.name, price: l.unitPrice, saleQty: l.qty, unitName: l.unitName, unitRatio: l.unitRatio })),
+    items: eligible.map((l) => ({
+      key: l.key,
+      productId: l.productId,
+      sku: l.sku,
+      name: l.name,
+      price: l.unitPrice,
+      saleQty: l.qty,
+      unitName: l.unitName,
+      unitRatio: l.unitRatio,
+      ...(l.lotBarcodes?.length ? { lotBarcodes: l.lotBarcodes } : {}),
+    })),
   }
-  const available = getApplicablePromotions(input.policies, ctx, input.lookups)
+  const available = getApplicablePromotions(input.policies, ctx, input.lookups).map((p) =>
+    p.type === 'batch_price' ? withBatchDiscount(p, input.policies, eligible, input.lookups) : p,
+  )
   const rows = buildSelectionRows(available, displayFor(input))
   const selected = input.autoSelect === false ? normalizeSelection(keep(rows, input.selected ?? {}), rows) : refreshSelection(rows, input.selected ?? {})
 
@@ -99,6 +113,34 @@ export function computePromotions(input: PromoInput): PromoOutcome {
     discountTotal: promotionDiscountTotal(applied),
     gifts: buildGifts(applied, input.stock ?? (() => undefined), soldBase),
   }
+}
+
+/**
+ * Giá theo lô GIẢM TIỀN THẬT (Q23 điểm 2, chốt 02/11; POS cũ: engine trả discount_amount = 0 nên chọn rồi vẫn không
+ * giảm). Mỗi mã lô thuộc lô được áp = 1 đơn vị nhỏ nhất bán với giá batch_price: giảm (giá 1 đơn vị nhỏ nhất − giá lô),
+ * không âm. Luật áp là luật batch_price ĐẦU TIÊN có lô khớp — đúng luật engine chọn.
+ */
+export function withBatchDiscount(promo: PromotionResult, policies: readonly PromoPolicy[], lines: readonly PromoCartLine[], lk: PromoLookups): PromotionResult {
+  const policy = policies.find((p) => p.id === promo.id)
+  for (const rule of policy?.rules ?? []) {
+    if (rule.type !== 'batch_price') continue
+    const ids = new Set((Array.isArray(rule.batch_ids) ? rule.batch_ids : []).map(Number).filter((x) => x > 0))
+    const price = Number(rule.price) || 0
+    if (!ids.size || price <= 0) continue
+    const discountLines: Record<string, number> = {}
+    let lots = 0
+    for (const l of lines) {
+      const hits = (l.lotBarcodes ?? []).filter((b) => ids.has(lk.lotBatch(b.trim()) ?? 0)).length
+      if (!hits) continue
+      lots += hits
+      const perBase = Math.max(0, l.unitPrice / (l.unitRatio || 1) - price)
+      if (perBase > 0) discountLines[l.sku] = (discountLines[l.sku] ?? 0) + perBase * hits
+    }
+    if (!lots) continue
+    const amount = Object.values(discountLines).reduce((t, v) => t + v, 0)
+    return { ...promo, calculated_result: { ...promo.calculated_result, discount_amount: amount, discount_lines: discountLines } }
+  }
+  return promo
 }
 
 function keep(rows: readonly SelectionRow[], selected: Selected): Selected {

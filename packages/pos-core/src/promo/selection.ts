@@ -7,8 +7,9 @@ import type { PromotionResult } from './types'
 //   - "discount": một dòng cho mỗi mã được giảm (chỉ giá cố định / giảm % / giá theo lô — như POS cũ);
 //   - "gift": một dòng cho mỗi quà (quà cố định, hoặc từng lựa chọn của nhóm "chọn 1 trong");
 //   - "lowest_gift_bundle": mua đủ tặng món rẻ nhất.
-// Ghi chú hành vi POS cũ giữ nguyên: combo nhóm (13), tuỳ chỉnh (12), voucher / VIP không có dòng chọn — chỉ áp
-// được qua nhập mã; giá theo lô (4) có dòng chọn nhưng engine trả discount_amount = 0 nên không giảm tiền.
+// Khác POS cũ (Q23, chốt 02/11): combo nhóm (13) và tuỳ chỉnh (12) CÓ dòng chọn (POS cũ không có → không bao giờ áp
+// được); giá theo lô (4) giảm tiền thật (compute.ts withBatchDiscount). Giữ như POS cũ: voucher / VIP chỉ qua nhập mã;
+// một mã có nhiều chương trình đổi giá thì tự tick chương trình MỚI NHẤT.
 
 export type SelectionRowType = 'discount' | 'gift' | 'lowest_gift_bundle'
 
@@ -61,6 +62,9 @@ export type SelectionDisplay = {
 }
 
 type Calc = Record<string, unknown>
+
+/** Chương trình giảm giá theo mã (có dòng chọn "discount", tự tick khi mã chỉ có một chương trình). */
+export const PRICE_TYPES: readonly string[] = ['fixed_price', 'percent_discount', 'batch_price', 'pool_combo_discount', 'discount']
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
 const s = (v: unknown) => (v === null || v === undefined ? '' : String(v))
 const lowerSkus = (v: unknown): string[] => (Array.isArray(v) ? v : [v]).map((x) => s(x).trim().toLowerCase()).filter(Boolean)
@@ -201,8 +205,14 @@ export function buildSelectionRows(promotions: readonly PromotionResult[], d: Se
       if (Array.isArray(result.extra_gifts)) (result.extra_gifts as Calc[]).forEach((g, i) => groupRows(g, `${promo.id}_eg${i}`, i + 1))
     }
 
-    if ((promo.type === 'fixed_price' || promo.type === 'percent_discount' || promo.type === 'batch_price') && Array.isArray(result.matched_skus)) {
-      ;(result.matched_skus as unknown[]).map(s).forEach((sku, index) => {
+    // Mã được giảm: matched_skus; combo nhóm / tuỳ chỉnh không có matched_skus → lấy theo discount_lines.
+    const discountSkus = PRICE_TYPES.includes(promo.type)
+      ? Array.isArray(result.matched_skus) && result.matched_skus.length
+        ? (result.matched_skus as unknown[]).map(s)
+        : Object.keys((result.discount_lines as Calc | undefined) ?? {})
+      : []
+    if (discountSkus.length) {
+      discountSkus.forEach((sku, index) => {
         const details = Array.isArray((result.discount_line_details as Calc | undefined)?.[sku]) ? ((result.discount_line_details as Calc)[sku] as Calc[]) : []
         const withUnit = details.find((x) => s(x.unit_name).trim() !== '' || num(x.unit_ratio) > 0)
         const named = details.find((x) => s(x.unit_name).trim() !== '')
@@ -243,7 +253,7 @@ export function buildSelectionRows(promotions: readonly PromotionResult[], d: Se
 function sortRows(rows: SelectionRow[]): SelectionRow[] {
   const entries = rows.map((row, index) => {
     const isLowest = row.promoType === 'buy_any_lowest_gift' || row.rowType === 'lowest_gift_bundle'
-    const isDiscount = row.rowType === 'discount' || ['fixed_price', 'percent_discount', 'batch_price'].includes(row.promoType)
+    const isDiscount = row.rowType === 'discount' || PRICE_TYPES.includes(row.promoType)
     const isGift = row.rowType === 'gift' || row.rowType === 'lowest_gift_bundle'
     const bucket = isLowest ? -1 : isDiscount ? 0 : isGift && row.displayStock > 0 ? 1 : isGift ? 2 : 3
     return { row, index, bucket, option: row.optionIndex === null ? Number.MAX_SAFE_INTEGER : row.optionIndex }
@@ -325,7 +335,7 @@ export function autoSelectPriceRows(rows: readonly SelectionRow[], selected: Sel
   const current: Record<string, true> = { ...selected }
   const byProduct = new Map<string, SelectionRow[]>()
   for (const r of rows) {
-    if (r.rowType !== 'discount' || !['fixed_price', 'percent_discount', 'batch_price'].includes(r.promoType)) continue
+    if (r.rowType !== 'discount' || !PRICE_TYPES.includes(r.promoType)) continue
     const sku = r.sku.trim().toLowerCase()
     const key = sku ? `sku:${sku}` : r.productId ? `product:${r.productId}` : ''
     if (!key) continue
@@ -387,6 +397,18 @@ export function buildAppliedPromotions(available: readonly PromotionResult[], ro
     const promo: AppliedPromotion = JSON.parse(JSON.stringify(src)) as AppliedPromotion
     const result = promo.calculated_result
     if (promo.type === 'buy_any_lowest_gift') result.selection_confirmed = true
+    // Chương trình giảm theo mã: chỉ giảm cho mã có dòng được tick. POS cũ giảm cho MỌI mã của chương trình dù chỉ tick
+    // một dòng → mã kia đang dùng chương trình khác bị giảm hai lần (phát hiện khi thêm dòng chọn cho combo, 02/11).
+    if (PRICE_TYPES.includes(promo.type) && result.discount_lines && typeof result.discount_lines === 'object') {
+      const skus = new Set(picked.filter((r) => r.promoId === id && r.rowType === 'discount').map((r) => r.sku))
+      const lines = Object.fromEntries(Object.entries(result.discount_lines as Calc).filter(([sku]) => skus.has(sku)))
+      result.discount_lines = lines
+      result.discount_amount = Object.values(lines).reduce((t: number, v) => t + num(v), 0)
+      if (Array.isArray(result.matched_skus)) result.matched_skus = (result.matched_skus as unknown[]).filter((x) => skus.has(s(x)))
+      if (result.discount_line_details && typeof result.discount_line_details === 'object') {
+        result.discount_line_details = Object.fromEntries(Object.entries(result.discount_line_details as Calc).filter(([sku]) => skus.has(sku)))
+      }
+    }
     if (promo.type === 'buy_x_get_y') {
       const mine = picked.filter((r) => r.promoId === id)
       result.selected_scope_skus = [...new Set(mine.flatMap((r) => r.scopeSkus).map((x) => x.trim()).filter(Boolean))]
