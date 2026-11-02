@@ -1,0 +1,119 @@
+import type { Vnd } from '../money'
+import { buildGifts, lineDiscounts, promotionDiscountTotal, type PromoGift } from './apply'
+import { applyCoupon, getApplicablePromotions } from './engine'
+import { buildAppliedPromotions, buildSelectionRows, refreshSelection, type AppliedPromotion, type Selected, type SelectionDisplay, type SelectionRow } from './selection'
+import type { PromoContext, PromoCustomer, PromoLookups, PromoPolicy, PromotionResult } from './types'
+
+// Một lượt tính khuyến mãi cho cả giỏ: engine → dòng chọn → lựa chọn (giữ cái cũ, tự tick dòng giá) → mã đã nhập →
+// tiền giảm từng dòng + quà. Máy bán gọi mỗi khi giỏ đổi; server (module pos / fake API) gọi lại với đúng lựa chọn
+// máy gửi lên để tự tính và so (D14: cùng một code chạy hai đầu).
+
+export type PromoCartLine = {
+  key: string
+  productId: number
+  sku: string
+  name: string
+  unitName: string
+  unitRatio: number
+  /** Giá trọn 1 ĐVT bán (gồm thuế). */
+  unitPrice: Vnd
+  /** Số lượng theo ĐVT bán. */
+  qty: number
+  /** Dòng có giảm giá tay: không đưa vào khuyến mãi (như POS cũ với dòng khuyến mại thủ công). */
+  excluded?: boolean
+}
+
+export type PromoInput = {
+  policies: readonly PromoPolicy[]
+  lookups: PromoLookups
+  now: PromoContext['now']
+  storeId: number
+  orderType?: string
+  customer?: PromoCustomer
+  lines: readonly PromoCartLine[]
+  /** Lựa chọn trước đó (khoá dòng chọn). Không có = để máy tự tick dòng giá. */
+  selected?: Selected
+  coupons?: readonly string[]
+  /** Tồn quà theo đơn vị nhỏ nhất; undefined = không biết (không kẹp). */
+  stock?: (sku: string) => number | undefined
+}
+
+export type PromoOutcome = {
+  available: PromotionResult[]
+  rows: SelectionRow[]
+  selected: Selected
+  applied: AppliedPromotion[]
+  /** Mã đã nhập không áp được: mã → lý do. */
+  couponErrors: Record<string, string>
+  /** Tiền giảm (gồm thuế) theo khoá dòng giỏ. */
+  lineDiscounts: Record<string, Vnd>
+  discountTotal: Vnd
+  gifts: PromoGift[]
+}
+
+export function computePromotions(input: PromoInput): PromoOutcome {
+  const eligible = input.lines.filter((l) => !l.excluded && l.qty > 0)
+  const cartTotal = input.lines.reduce((t, l) => t + l.unitPrice * l.qty, 0)
+  const ctx: PromoContext = {
+    storeId: input.storeId,
+    now: input.now,
+    cartTotal,
+    ...(input.orderType ? { orderType: input.orderType } : {}),
+    ...(input.customer ? { customer: input.customer } : {}),
+    items: eligible.map((l) => ({ key: l.key, productId: l.productId, sku: l.sku, name: l.name, price: l.unitPrice, saleQty: l.qty, unitName: l.unitName, unitRatio: l.unitRatio })),
+  }
+  const available = getApplicablePromotions(input.policies, ctx, input.lookups)
+  const rows = buildSelectionRows(available, displayFor(input))
+  const selected = refreshSelection(rows, input.selected ?? {})
+
+  const couponErrors: Record<string, string> = {}
+  const coupons: AppliedPromotion[] = []
+  for (const code of input.coupons ?? []) {
+    const r = applyCoupon(input.policies, code, ctx, input.lookups)
+    if (typeof r === 'string') couponErrors[code] = r
+    else if (!coupons.some((c) => c.id === r.id)) coupons.push({ ...r, viaCoupon: true })
+  }
+  // Mã nhập tay thắng dòng tự áp của cùng chương trình (POS cũ bỏ chương trình trùng id khỏi danh sách tự áp).
+  const couponIds = new Set(coupons.map((c) => c.id))
+  const applied = buildAppliedPromotions(
+    available.filter((p) => !couponIds.has(p.id)),
+    rows,
+    selected,
+    coupons,
+  )
+
+  const saleLines = input.lines.map((l) => ({ key: l.key, sku: l.sku, unitPrice: l.unitPrice, qty: l.qty, excluded: !!l.excluded }))
+  const soldBase = (sku: string) => input.lines.filter((l) => l.sku === sku).reduce((t, l) => t + l.qty * l.unitRatio, 0)
+  return {
+    available,
+    rows,
+    selected,
+    applied,
+    couponErrors,
+    lineDiscounts: lineDiscounts(applied, saleLines),
+    discountTotal: promotionDiscountTotal(applied),
+    gifts: buildGifts(applied, input.stock ?? (() => undefined), soldBase),
+  }
+}
+
+function displayFor(input: PromoInput): SelectionDisplay {
+  const lineOf = (sku: string) => input.lines.find((l) => l.sku === sku)
+  return {
+    productName: (sku, id) => lineOf(sku)?.name ?? input.lookups.productBySku(sku)?.name ?? input.lookups.productById(id)?.name ?? sku,
+    retailPrice: (sku, unitName) => {
+      const configs = input.lookups.units(sku)
+      const byName = unitName ? configs.find((c) => c.unit.trim().toLowerCase() === unitName.trim().toLowerCase()) : undefined
+      if (byName?.hasPrice) return byName.unitPrice
+      const line = lineOf(sku)
+      return line ? line.unitPrice / (byName && line.unitRatio ? line.unitRatio / byName.ratio : 1) : 0
+    },
+    unitName: (sku, preferred, ratio) => {
+      if (preferred.trim()) return preferred.trim()
+      const configs = input.lookups.units(sku)
+      const c = ratio ? configs.find((x) => x.ratio === ratio) : configs.find((x) => x.isDefault)
+      return c?.unit ?? lineOf(sku)?.unitName ?? ''
+    },
+    skuQty: (sku) => input.lines.filter((l) => l.sku === sku).reduce((t, l) => t + l.qty, 0),
+    productId: (sku) => lineOf(sku)?.productId ?? input.lookups.productBySku(sku)?.id ?? 0,
+  }
+}
