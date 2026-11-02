@@ -114,4 +114,25 @@ Danh sách hình thức trong `GET /pos/bootstrap` (`paymentMethods`) nên lấy
 3. **Mã đối tượng = SĐT** như bridge: giữ nguyên, đúng không? Khách có MST mà không có SĐT thì mã là gì?
 4. **`discount` trước thuế** tính như §4 có khớp cột CK trên bảng kê / sổ của kế toán không?
 5. **`sourceSystem: 'pos'`, tiền tố `pos:`** có cần khai thêm ở kết nối ACC14 (đổi hình thức, lọc nguồn) không?
-6. **Làm tròn thuế:** `amount` / `taxAmount` của dòng phải khớp từng đồng với hoá đơn Viettel phát hành (spike 1, `TGS_Viettel_Invoice_Flow_Service`). Nếu luật làm tròn trên hoá đơn khác (theo hoá đơn thay vì theo dòng), chứng từ phải lấy số **trên hoá đơn**, không phải số POS tự tính.
+6. **Làm tròn thuế: chứng từ lấy số sổ sách hay số trên hoá đơn?** Kết quả spike 1 (02/11, mục 7): số POS mới tính **khớp từng đồng** với số sổ sách POS cũ đang lưu và bridge đang gửi. Hoá đơn Viettel dựng lại tiền hàng từ đơn giá 2 số lẻ nên **khoảng 2% dòng lệch ±1đ** giữa tiền hàng / tiền thuế trên hoá đơn và trên sổ (tổng tiền dòng luôn bằng nhau). Hiện nay đã lệch đúng như vậy. Hỏi: giữ như hiện nay (chứng từ theo sổ sách), hay muốn chứng từ lấy đúng số trên hoá đơn (POS mới làm được: `einvoiceLineAmounts`)?
+
+## 7. Kết quả spike 1: làm tròn thuế (02/11/2026)
+
+**Cách làm:** 3.000 dòng bán mẫu sinh từ giá + thuế suất thật (SL 1–100; giảm %, giảm tiền theo đơn vị, giảm cả dòng số lẻ; 4% dòng ép 0% / KCT). Chạy song song qua **chính code PHP đang chạy**, không chép lại công thức:
+
+- `TGS_POS_Money::from_pos` (tgs_pos), cho số khách trả và số sổ sách (tiền hàng làm tròn, thuế = trả − tiền hàng);
+- `TGS_Viettel_Invoice_Flow_Service::api_line_amounts` (tgs-viettel-invoice), cho số khai hoá đơn;
+- `@tgs/pos-core` (`lineAmounts`, `einvoiceLineAmounts`).
+
+Script và dữ liệu: `tgs_pos_react/scripts/spike-thue/`. Bài kiểm cố định: `packages/pos-core/src/tax.legacy.test.ts`; sửa PHP thì chạy lại hai script để cập nhật số kỳ vọng.
+
+| So sánh | Kết quả |
+|---|---|
+| Số khách trả, tiền hàng, tiền thuế (sổ sách): pos-core ↔ TGS_POS_Money | **3.000 / 3.000 khớp** (sau khi sửa lỗi dưới) |
+| Đơn giá, tiền hàng, tiền thuế, tổng trên hoá đơn: pos-core ↔ api_line_amounts | **3.000 / 3.000 khớp** |
+| Hoá đơn ↔ sổ sách (ngay trong hệ thống hiện tại) | 53 / 3.000 dòng (1,8%) lệch **±1đ** tiền hàng (thuế lệch ngược lại), tổng dòng bằng nhau. 51 / 53 là dòng SL ≥ 6 |
+| Thuế 0% / KCT: tổng hoá đơn vượt số khách trả | 0 dòng trong mẫu (luật làm tròn đơn giá lên cho phép xảy ra, tối đa vài đồng) |
+
+**Lỗi tìm ra ở pos-core và đã sửa:** giảm % làm tròn **tiền giảm** trước (5.500 giảm 7,5%: giảm 413 → trả 5.087), còn POS cũ làm tròn **thành tiền** (5.087,5 → 5.088) và tách thuế từ số chưa làm tròn. 12 / 3.000 dòng lệch 1đ trước khi sửa.
+
+**Chưa kiểm:** chạy trên đơn thật (cần DB shop; kế hoạch gốc là 1.000 đơn thật) và đối chiếu với phần JS phía trình duyệt của POS cũ (gửi `tax_amount` lên server). Mẫu ở đây so với `TGS_POS_Money`, nơi tính tiền duy nhất theo tài liệu `mo-hinh-tien-va-bang-local-ledger-item.md`.

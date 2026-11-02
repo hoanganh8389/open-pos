@@ -82,7 +82,7 @@ Bảng ánh xạ đầy đủ ở [17](17-anh-xa-don-ban-chung-tu-ke-toan.md). B
 3. **Mã đối tượng = SĐT** như bridge đang làm: giữ nguyên, đúng không? Khách có MST nhưng không có SĐT thì mã là gì?
 4. **Chiết khấu trước thuế**, tính như [17 §4](17-anh-xa-don-ban-chung-tu-ke-toan.md), có khớp cột CK trên bảng kê và sổ của kế toán không?
 5. **`sourceSystem: 'pos'` và tiền tố khoá `pos:`** có cần khai thêm ở kết nối ACC14 không?
-6. **Làm tròn thuế.** Nếu hoá đơn Viettel làm tròn theo cả hoá đơn chứ không theo từng dòng, chứng từ có lấy số **trên hoá đơn** không?
+6. **Làm tròn thuế.** Đã đo (docs 17 §7): POS mới khớp từng đồng với số sổ sách hiện nay; hoá đơn Viettel lệch sổ sách ±1đ tiền hàng ở khoảng 2% dòng, tổng bằng nhau — đúng như hiện nay. Chứng từ giữ theo sổ sách như bridge đang làm, hay lấy đúng số trên hoá đơn?
 
 ## Liên hệ
 
