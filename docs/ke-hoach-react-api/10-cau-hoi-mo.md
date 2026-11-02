@@ -165,6 +165,8 @@ Các luật: hạn hoàn 3 ngày (tính cả Chủ nhật), tổng đơn tối t
 
 ### Q17. Ai giữ hồ sơ khách hàng?
 
+> **Đã chốt 02/11/2026: kế toán giữ khách** (phương án A). Khuyến mãi theo khách (sinh nhật, điểm) đọc dữ liệu khách từ kế toán qua API; fake API trả dữ liệu mẫu tới khi có API thật.
+
 - [ ] **A (đề xuất).** Module `pos` / kế toán (PG): `partners` + `pos_customer_profiles` ([05](05-mo-hinh-du-lieu-pg.md) §3). POS tạo / sửa khách qua `POST/PATCH /pos/customers`. Bản sao ghi `local_ledger_person` cho từng blog.
 - [ ] B. Nhóm A giữ khách (cùng chỗ với danh mục). Module `pos` đọc / ghi khách qua adapter `source-a`.
 - [ ] C. Giữ khách ở WP (`local_ledger_person` + `TGS_Global_Customer_History`) như hiện tại. PG chỉ lưu `buyer_snapshot` trên đơn.
