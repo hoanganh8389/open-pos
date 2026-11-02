@@ -42,7 +42,7 @@ Bảng duy nhất, thay cho hai bảng "chốt lần 1 / lần 2" trước đây
 | D5 | Offline | **Online-first nhưng chuẩn bị sẵn cho offline**: id đơn do client sinh (UUID v7), `Idempotency-Key`, cache danh mục trong IndexedDB, dải số phiếu cấp trước. Khuyến mãi khi offline: D14 | Chốt |
 | D6 | Chứng từ kế toán | **Sinh `accounting_event` ở trạng thái `pending` trong cùng transaction** với đơn, kế toán duyệt ở ACC14 như hiện nay. Tồn kho **không** tính từ bảng POS mà do bên giữ tồn quản lý (D11, D13) | Sửa |
 | D7 | Dữ liệu cũ trong `local_ledger` | **Migrate sang PG** phần thuộc D2 (đơn, hoàn, thu / chi, quỹ, HĐĐT, số phiếu), đối chiếu số liệu. `local_ledger` **giữ lại**, không bỏ: dữ liệu cũ ở nguyên chỗ, dữ liệu mới do bản sao D17 ghi tiếp. Phần tồn / phiếu kho do bên giữ tồn migrate | Sửa (27/10: bỏ ý "bỏ hẳn `local_ledger`") |
-| D8 | Triển khai | **Thí điểm từng shop bằng cờ theo site**: shop1 → vài shop → toàn bộ 92 site | Chốt |
+| D8 | Triển khai | ~~Thí điểm từng shop bằng cờ theo site~~ → **đổi 02/11: chuyển cả mạng cùng lúc** (D21). Cờ theo site `tgs_pos_engine` chỉ còn để thử trên shop test trước ngày chuyển | Đổi (02/11) |
 | D9 | Code React | **Repo `tgs_pos_react`**, đẩy lên git riêng sau khi làm Việc số 0. Tận dụng prototype có sẵn ([12](12-tan-dung-tgs-pos-react.md)) | Chốt |
 | D10 | Danh mục, giá, tồn, khuyến mãi | **POS chỉ đọc qua API nhóm A** ([06](06-hop-dong-api.md) nhóm A). POS không tự đồng bộ hay lưu bản gốc | Chốt |
 | D11 | Ai trừ tồn | **Bên giữ tồn trừ**, ngay khi nhận đơn / phiếu. Client không bao giờ tự trừ. Cách trừ (cùng transaction hay hai bước) phụ thuộc D13 | Sửa (trước ghi cứng "bên kế toán") |
@@ -55,7 +55,7 @@ Bảng duy nhất, thay cho hai bảng "chốt lần 1 / lần 2" trước đây
 | D18 | Thư viện giao diện (Q9 cũ) | **Tailwind 4 + shadcn/ui** (Radix bên dưới). Màu / cỡ chữ / bo góc khai một lần bằng CSS variables; code không viết mã màu hex hay cỡ `[13px]` trong JSX. Nâng Tailwind 3 → 4 trong bước chuyển TypeScript. Chi tiết: [07](07-frontend-react.md) §1, §1.1 | Chốt (27/10) |
 | D19 | Thuế suất (Q22) | **Theo danh mục kế toán** (khai từng mã, có `KCT`). Giá bán là giá niêm yết đã gồm thuế; thuế tách ngược. 1.021 mã đang lệch với WP (WP ghi 8% hết) cần rà trước thí điểm ([15](15-doi-chieu-du-lieu-ke-toan.md) §6) | Chốt (30/10) |
 | D20 | Chế độ dự phòng | Kế toán hỏng vẫn bán: chỉ bán + thu tiền mặt / CK; hoàn, phiếu kho chờ. Đơn ghi hai nơi (máy + WP) bằng đúng khoá bản sao, phát lại khi kế toán sống lại. Hoá đơn điện tử vẫn phát hành trong ngày qua plugin Viettel ở WP. Mã bill giữ cơ chế hiện có. Đội POS làm cả phần WP ([16](16-che-do-du-phong.md)) | Chốt (30/10) |
-| D21 | Khuyến mãi: chuyển engine | **Không chạy song song hai engine** (PHP và TS): chỉ một trong hai. Code phần policy trên nhánh `react` của `tgs_selling_policy`; trong lúc làm, các shop vẫn dùng POS WP cũ. Màn khai báo + nơi lưu định nghĩa KM vẫn ở `tgs_selling_policy` | Chốt (02/11) |
+| D21 | Chuyển đổi cả mạng; khuyến mãi | **Cả mạng dùng chung một bên: hoặc POS React (engine KM TypeScript), hoặc POS WP cũ (engine KM PHP)** — không có giai đoạn shop này React, shop kia cũ, nên không phải giữ hai engine tính giống nhau. Vì vậy React phải đủ chức năng của POS cũ trước ngày chuyển. Code phần policy trên nhánh `react` của `tgs_selling_policy`; trong lúc làm, các shop vẫn dùng POS WP cũ. Màn khai báo + nơi lưu định nghĩa KM vẫn ở `tgs_selling_policy` | Chốt (02/11) |
 
 ### Bản sao `local_ledger` (D17)
 
