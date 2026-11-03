@@ -1,5 +1,5 @@
 import { cartTotals, findSaleUnit, preferredSaleUnit, sameUnit, uuidv7, type CartTotals, type SaleUnit, type Vnd, type VerifyLineResult } from '@tgs/pos-core'
-import type { ManualDiscount, OrderDraft, Product } from '@/api/types'
+import type { LoyaltyVoucherDto, ManualDiscount, OrderDraft, Product } from '@/api/types'
 import { productUnits } from '@/features/catalog/productUnits'
 
 // Giỏ hàng nhiều tab hoá đơn (docs 07 §3). Toàn hàm thuần: nhận state, trả state mới — store và test dùng chung.
@@ -41,7 +41,13 @@ export type CartCustomer = {
  * Khuyến mãi của hoá đơn: dòng chọn đã tick + mã đã nhập. `cartSig` = giỏ lúc tính lần cuối: giỏ đổi thì máy tự tick
  * chương trình đổi giá (như POS cũ), thu ngân vừa bỏ tick thì không tự tick lại.
  */
-export type TabPromotions = { selected: Record<string, true>; coupons: string[]; cartSig: string }
+export type TabPromotions = {
+  selected: Record<string, true>
+  coupons: string[]
+  cartSig: string
+  /** Voucher đổi điểm đã tra được cho các mã trong `coupons` (máy xem trước; server kiểm lại lúc tạo đơn). */
+  vouchers?: LoyaltyVoucherDto[]
+}
 
 export type InvoiceTab = {
   /** = id đơn gửi lên server. */
@@ -122,6 +128,7 @@ export function setPromotions(state: CartState, tabId: string, promo: TabPromoti
     tab.promo &&
     tab.promo.cartSig === promo.cartSig &&
     tab.promo.coupons.join('|') === promo.coupons.join('|') &&
+    (tab.promo.vouchers ?? []).map((v) => v.code).join('|') === (promo.vouchers ?? []).map((v) => v.code).join('|') &&
     Object.keys(tab.promo.selected).sort().join('|') === Object.keys(promo.selected).sort().join('|')
   if (same) return state
   return updateTab(state, tabId, now, (t) => ({ ...t, promo }))

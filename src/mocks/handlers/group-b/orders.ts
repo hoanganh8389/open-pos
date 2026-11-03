@@ -124,6 +124,9 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     excluded: !!p.draft.manualDiscount,
   }))
   const promoCustomer = promotionCustomer(draft.customer)
+  const couponCodes = draft.promotionSelections.flatMap((x) => (x.kind === 'coupon' ? [x.code] : []))
+  // Voucher đổi điểm: tra ở kho voucher trước (như POS cũ), không có mới là mã của chương trình.
+  const vouchers = couponCodes.flatMap((c) => db.vouchers.get(c.trim().toUpperCase()) ?? [])
   const promo = computePromotions({
     policies: FAKE_PROMOTIONS,
     lookups: buildPromoLookups(db.products, { hclSkus: {} }, availableQty),
@@ -132,11 +135,19 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     ...(promoCustomer ? { customer: promoCustomer } : {}),
     lines: promoLines,
     selected: Object.fromEntries(draft.promotionSelections.flatMap((x) => (x.kind === 'row' ? [[x.rowKey, true as const]] : []))),
-    coupons: draft.promotionSelections.flatMap((x) => (x.kind === 'coupon' ? [x.code] : [])),
+    coupons: couponCodes,
+    vouchers,
+    ...('partnerId' in draft.customer ? { customerRef: draft.customer.partnerId } : {}),
     autoSelect: false,
     stock: availableQty,
     giftQty: Object.fromEntries(draft.promotionSelections.flatMap((x) => (x.kind === 'giftQty' ? [[x.giftKey, x.qty]] : []))),
   })
+
+  // Voucher đổi điểm không dùng được (đã dùng, hết hạn, của khách khác…) → chặn đơn, nói rõ lý do.
+  for (const v of vouchers) {
+    const reason = promo.couponErrors[couponCodes.find((c) => c.trim().toUpperCase() === v.code)!]
+    if (reason && !offline) return error('VALIDATION_ERROR', 422, { field: 'promotionSelections', code: v.code }, `${v.code}: ${reason}`)
+  }
 
   const lines: OrderLine[] = []
   for (const p of sale) {
@@ -225,6 +236,15 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     const withCode = loyaltyAppend.map((e) => (e.ref ? { ...e, ref: { ...e.ref, code } } : e))
     db.loyalty.set(loyaltyCustomer.id, [...(db.loyalty.get(loyaltyCustomer.id) ?? []), ...withCode])
   }
+  // Voucher phát khi đổi điểm vào kho voucher; voucher đã áp vào đơn này đánh dấu đã dùng (cùng transaction với đơn).
+  for (const v of loyalty?.vouchers ?? []) {
+    db.vouchers.set(v.code, { ...v, name: `Voucher ${v.discountValue.toLocaleString('vi-VN')}đ`, customerId: loyaltyCustomer?.id ?? null, discountType: v.discountType === 'percent' ? 'percent' : 'fixed', status: 'active' })
+  }
+  const usedVouchers = promo.applied.filter((a) => a.calculated_result.loyalty_voucher).map((a) => String(a.calculated_result.voucher_code))
+  for (const c of usedVouchers) {
+    const v = db.vouchers.get(c)
+    if (v) db.vouchers.set(c, { ...v, status: 'used', usedOrderCode: code })
+  }
   const order: Order = {
     id: draft.id,
     code,
@@ -239,6 +259,7 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     payment,
     flags: { oversold: shortages.length > 0, promoMismatch },
     ...(loyalty ? { loyalty } : {}),
+    ...(usedVouchers.length ? { usedVouchers } : {}),
     mirror: { status: 'pending' },
   }
 

@@ -280,6 +280,28 @@ paths:
                   data: { $ref: '#/components/schemas/CustomerLoyalty' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /pos/loyalty/vouchers/{code}:
+    get:
+      tags: [Điểm thành viên]
+      summary: Tra voucher đổi điểm theo mã (thu ngân gõ ở ô mã giảm giá) — đã dùng / hết hạn vẫn trả về kèm trạng thái
+      description: >-
+        Như tgs_loyalty_apply_issued_voucher của POS cũ: ô mã giảm giá tra voucher đổi điểm trước, không có mới tra mã
+        của chương trình khuyến mãi. Máy dùng kết quả để xem trước; server kiểm lại lúc tạo đơn.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Voucher
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/LoyaltyVoucher' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /pos/orders:
     post:
       tags: [Đơn bán]
@@ -650,6 +672,26 @@ components:
               points: { type: number }
               remaining: { type: number }
         history: { type: array, items: { $ref: '#/components/schemas/LoyaltyEntry' } }
+        vouchers:
+          type: array
+          description: Voucher đổi điểm của khách còn dùng được
+          items: { $ref: '#/components/schemas/LoyaltyVoucher' }
+
+    LoyaltyVoucher:
+      type: object
+      description: Voucher phát hành khi đổi điểm; dùng một lần như mã giảm giá cả đơn (packages/pos-core/src/promo/loyaltyVoucher.ts)
+      required: [code, name, customerId, discountType, discountValue, maxDiscount, minOrderAmount, expiresAt, status]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        customerId: { type: [string, 'null'], description: Khách sở hữu; khách khác không dùng được }
+        discountType: { type: string, enum: [fixed, percent] }
+        discountValue: { type: number }
+        maxDiscount: { type: number, description: Trần giảm khi theo %; 0 = không trần }
+        minOrderAmount: { type: number }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        status: { type: string, enum: [active, used] }
+        usedOrderCode: { type: string }
 
     OrderLoyalty:
       type: object
@@ -914,6 +956,10 @@ components:
             oversold: { type: boolean }
             promoMismatch: { type: boolean }
         loyalty: { $ref: '#/components/schemas/OrderLoyalty' }
+        usedVouchers:
+          type: array
+          description: Voucher đổi điểm đã dùng ở đơn này (đã đánh dấu đã dùng)
+          items: { type: string }
         mirror:
           type: object
           required: [status]

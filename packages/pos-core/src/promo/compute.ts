@@ -1,6 +1,7 @@
 import type { Vnd } from '../money'
 import { buildGifts, lineDiscounts, promotionDiscountTotal, type PromoGift } from './apply'
 import { applyCoupon, getApplicablePromotions } from './engine'
+import { applyLoyaltyVoucher, type LoyaltyVoucher } from './loyaltyVoucher'
 import { buildAppliedPromotions, buildSelectionRows, normalizeSelection, refreshSelection, type AppliedPromotion, type Selected, type SelectionDisplay, type SelectionRow } from './selection'
 import type { PromoContext, PromoCustomer, PromoLookups, PromoPolicy, PromotionResult } from './types'
 
@@ -43,6 +44,10 @@ export type PromoInput = {
   coupons?: readonly string[]
   /** Tồn quà theo đơn vị nhỏ nhất; undefined = không biết (không kẹp). */
   stock?: (sku: string) => number | undefined
+  /** Voucher đổi điểm đã tra được (theo mã); mã trong `coupons` khớp voucher thì áp voucher, không tra chương trình. */
+  vouchers?: readonly LoyaltyVoucher[]
+  /** Id khách của đơn — kiểm chủ voucher. */
+  customerRef?: string
   /** Số quà thu ngân sửa tay theo khoá suất (PromotionSelection kind giftQty). */
   giftQty?: Readonly<Record<string, number>>
 }
@@ -89,8 +94,14 @@ export function computePromotions(input: PromoInput): PromoOutcome {
 
   const couponErrors: Record<string, string> = {}
   const coupons: AppliedPromotion[] = []
+  const skuTotals: Record<string, number> = {}
+  for (const l of eligible) skuTotals[l.sku] = (skuTotals[l.sku] ?? 0) + l.unitPrice * l.qty
   for (const code of input.coupons ?? []) {
-    const r = applyCoupon(input.policies, code, ctx, input.lookups)
+    // Như POS cũ: tra voucher đổi điểm trước, không có mới tra mã của chương trình khuyến mãi.
+    const voucher = input.vouchers?.find((v) => v.code.toUpperCase() === code.trim().toUpperCase())
+    const r = voucher
+      ? applyLoyaltyVoucher(voucher, { cartTotal, now: new Date(input.now.unix * 1000), skuTotals, ...(input.customerRef ? { customerId: input.customerRef } : {}) })
+      : applyCoupon(input.policies, code, ctx, input.lookups)
     if (typeof r === 'string') couponErrors[code] = r
     else if (!coupons.some((c) => c.id === r.id)) coupons.push({ ...r, viaCoupon: true })
   }

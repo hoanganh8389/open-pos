@@ -1,8 +1,8 @@
 // Kho dữ liệu của fake API, giữ trong bộ nhớ. Tạo đơn xong thì tồn, danh sách đơn
 // đều thấy thay đổi. Tải lại trang là về dữ liệu ban đầu (chưa lưu IndexedDB, docs 13 §1).
-import type { BranchRef, Order, PaymentMethod, Product, SessionUser } from '@/api/types'
+import type { BranchRef, LoyaltyVoucherDto, Order, PaymentMethod, Product, SessionUser } from '@/api/types'
 import { fakeCustomers } from './fakeCustomers'
-import { seedLedgers } from './fakeLoyalty'
+import { seedLedgers, seedVouchers } from './fakeLoyalty'
 import type { LedgerEntry } from '@tgs/pos-core'
 import productsFixture from './fixtures/products.json'
 import stockFixture from './fixtures/stock.json'
@@ -69,6 +69,8 @@ function createDb() {
     customers: fakeCustomers(),
     /** Sổ điểm từng khách (bản thật: phần mềm kế toán, docs 19). Gán ở cuối createDb. */
     loyalty: new Map<string, LedgerEntry[]>(),
+    /** Voucher đổi điểm đã phát, theo mã (bản thật: phần mềm kế toán; POS cũ: option tgs_loyalty_issued_vouchers). */
+    vouchers: new Map<string, LoyaltyVoucherDto>(),
     orders: new Map<string, Order>(),
     idempotency: new Map<string, IdempotencyRecord>(),
     /** Khoá đã trả IN_PROGRESS một lần (kịch bản in_progress). */
@@ -88,6 +90,7 @@ function createDb() {
 function createDbWithLoyalty() {
   const d = createDb()
   d.loyalty = seedLedgers(d.customers)
+  d.vouchers = seedVouchers(d.customers)
   return d
 }
 

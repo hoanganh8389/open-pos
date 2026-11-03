@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { fetchLoyaltyVoucher } from '@/api/hooks'
+import type { LoyaltyVoucherDto } from '@/api/types'
 import { Gift, Tag, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { disabledReason, formatVnd, toggleRow, type PromoOutcome, type SelectionRow } from '@tgs/pos-core'
@@ -7,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { isLocked, type InvoiceTab } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
+import { addCouponCode } from './coupons'
 import { cn } from '@/lib/utils'
 
 // Khung khuyến mãi của hoá đơn (thay modal khuyến mãi của POS cũ): mỗi dòng chọn một ô tick, khoá kèm lý do (hết quà /
@@ -44,14 +47,22 @@ export function PromotionPanel({ tab, outcome, loading }: { tab: InvoiceTab; out
     setPromotions(tab.id, { ...promo, selected: { ...res.selected } })
   }
 
-  function addCoupon() {
+  // Như POS cũ: tra voucher đổi điểm trước, không có mới coi là mã của chương trình khuyến mãi.
+  async function addCoupon() {
     const c = code.trim().toUpperCase()
-    if (!c || promo.coupons.includes(c)) return setCode('')
-    setPromotions(tab.id, { ...promo, coupons: [...promo.coupons, c] })
     setCode('')
+    if (!c || promo.coupons.includes(c)) return
+    let voucher: LoyaltyVoucherDto | null = null
+    try {
+      voucher = await fetchLoyaltyVoucher(c)
+    } catch {
+      toast.warning('Không tra được voucher đổi điểm (mất mạng?) — áp như mã khuyến mãi')
+    }
+    addCouponCode(tab, c, voucher, setPromotions)
   }
 
-  const removeCoupon = (c: string) => setPromotions(tab.id, { ...promo, coupons: promo.coupons.filter((x) => x !== c) })
+  const removeCoupon = (c: string) =>
+    setPromotions(tab.id, { ...promo, coupons: promo.coupons.filter((x) => x !== c), vouchers: (promo.vouchers ?? []).filter((v) => v.code !== c) })
 
   return (
     <section aria-label="Khuyến mãi" className="space-y-2 rounded-lg border bg-card p-3 text-sm">
@@ -92,7 +103,7 @@ export function PromotionPanel({ tab, outcome, loading }: { tab: InvoiceTab; out
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault()
-          addCoupon()
+          void addCoupon()
         }}
       >
         <Input aria-label="Mã giảm giá" placeholder="Nhập mã giảm giá" value={code} disabled={locked} onChange={(e) => setCode(e.target.value)} className="h-8" />

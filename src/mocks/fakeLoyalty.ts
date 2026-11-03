@@ -19,6 +19,7 @@ import type {
   Customer,
   CustomerLoyalty,
   LoyaltyProgramDto,
+  LoyaltyVoucherDto as LoyaltyVoucher,
   OrderLoyalty,
 } from "@/api/types";
 
@@ -191,10 +192,52 @@ export function seedLedgers(
   return out;
 }
 
+/**
+ * Voucher mẫu: mỗi khách hạng Vàng có một voucher 50.000đ còn dùng (`VC50-<số thứ tự>`) và một voucher đã dùng
+ * (`VCDA-<số thứ tự>`) — để thử ô mã giảm giá.
+ */
+export function seedVouchers(
+  customers: readonly Customer[],
+  now = Date.now(),
+): Map<string, LoyaltyVoucher> {
+  const out = new Map<string, LoyaltyVoucher>();
+  customers.forEach((c, i) => {
+    if (c.memberLevel !== "gold") return;
+    const base = {
+      name: "Voucher 50.000đ",
+      customerId: c.id,
+      discountType: "fixed" as const,
+      discountValue: 50000,
+      maxDiscount: 0,
+      minOrderAmount: 200000,
+      expiresAt: iso(now + 60 * DAY),
+    };
+    const n = String(i).padStart(4, "0");
+    out.set(`VC50-${n}`, { ...base, code: `VC50-${n}`, status: "active" });
+    out.set(`VCDA-${n}`, { ...base, code: `VCDA-${n}`, status: "used", usedOrderCode: "26001BT09999" });
+  });
+  return out;
+}
+
+/** Voucher còn dùng được của khách (chưa dùng, chưa hết hạn). */
+export function activeVouchersOf(
+  vouchers: ReadonlyMap<string, LoyaltyVoucher>,
+  customerId: string,
+  now = new Date(),
+): LoyaltyVoucher[] {
+  return [...vouchers.values()].filter(
+    (v) =>
+      v.customerId === customerId &&
+      v.status === "active" &&
+      (!v.expiresAt || Date.parse(v.expiresAt) >= now.getTime()),
+  );
+}
+
 export function customerLoyalty(
   customerId: string,
   entries: readonly LedgerEntry[],
   now = new Date(),
+  vouchers: readonly LoyaltyVoucher[] = [],
 ): CustomerLoyalty {
   const at = now.toISOString();
   const totalEarned = totalEarnedOf(entries);
@@ -228,6 +271,7 @@ export function customerLoyalty(
       : {}),
     lots: lotsOf(entries).filter((l) => l.remaining > 0),
     history: [...entries].reverse().slice(0, 50),
+    vouchers: [...vouchers],
   };
 }
 

@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '../client'
+import { ApiError, api } from '../client'
 import { submitOrder } from '../orders'
-import type { Bootstrap, Customer, CustomerLoyalty, LoyaltyProgramDto, OrderDraft, Product, PromotionCatalog, StockLevel } from '../types'
+import type { Bootstrap, Customer, CustomerLoyalty, LoyaltyProgramDto, LoyaltyVoucherDto, OrderDraft, Product, PromotionCatalog, StockLevel } from '../types'
 
 // Màn hình chỉ lấy dữ liệu qua các hook này, không import JSON hay gọi fetch trực tiếp (docs 07).
 
@@ -33,6 +33,16 @@ export function useCustomerLoyalty(customerId: string | undefined) {
     enabled: !!customerId,
     staleTime: 30_000,
   })
+}
+
+/** Tra voucher đổi điểm theo mã; không có thì null (mã đó là mã của chương trình khuyến mãi). */
+export async function fetchLoyaltyVoucher(code: string): Promise<LoyaltyVoucherDto | null> {
+  try {
+    return await api.get<LoyaltyVoucherDto>(`/pos/loyalty/vouchers/${encodeURIComponent(code)}`)
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null
+    throw e
+  }
 }
 
 /** Chương trình khuyến mãi (định nghĩa); tải lại khi bootstrap báo phiên bản mới. */

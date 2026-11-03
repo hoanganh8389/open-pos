@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { isLocked, type InvoiceTab } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
+import { addCouponCode } from '@/features/promotions/coupons'
 import { cn } from '@/lib/utils'
 import type { TabLoyalty } from './useTabLoyalty'
 
@@ -17,6 +18,7 @@ const pts = (n: number) => formatVnd(Math.round(n * 100) / 100)
 export function LoyaltyPanel({ tab, loyalty }: { tab: InvoiceTab; loyalty: TabLoyalty }) {
   const [open, setOpen] = useState(false)
   const setRedeem = useCart((s) => s.setLoyaltyRedeem)
+  const setPromotions = useCart((s) => s.setPromotions)
   const locked = isLocked(tab)
   const a = loyalty.account
   if (!tab.customer?.id) return null
@@ -53,6 +55,22 @@ export function LoyaltyPanel({ tab, loyalty }: { tab: InvoiceTab; loyalty: TabLo
           Đổi: {loyalty.selected.map((r) => r.productName).join(', ')} (−{pts(loyalty.selectedPoints)} {label})
         </p>
       )}
+      {/* Voucher đổi điểm của khách còn dùng được: bấm Dùng = áp như mã giảm giá (khung Khuyến mãi hiện tiền giảm). */}
+      {(a.vouchers ?? []).map((v) => {
+        const inUse = (tab.promo?.coupons ?? []).includes(v.code)
+        return (
+          <div key={v.code} className="flex items-center gap-2 rounded-md border px-2 py-1">
+            <Ticket className="size-4 shrink-0 text-primary" />
+            <span className="flex-1 truncate">
+              <span className="font-mono">{v.code}</span> · {v.name}
+              {v.minOrderAmount > 0 && <span className="text-muted-foreground"> · đơn từ {formatVnd(v.minOrderAmount)}</span>}
+            </span>
+            <Button size="xs" variant="outline" disabled={locked || inUse} aria-label={`Dùng voucher ${v.code}`} onClick={() => addCouponCode(tab, v.code, v, setPromotions)}>
+              {inUse ? 'Đang dùng' : 'Dùng'}
+            </Button>
+          </div>
+        )
+      })}
       {loyalty.rewards.length > 0 && (
         <Button size="sm" variant="outline" disabled={locked} onClick={() => setOpen(true)}>
           <Gift /> Đổi điểm ({loyalty.rewards.filter((r) => r.points <= a.available).length} quà đủ điểm)

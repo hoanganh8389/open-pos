@@ -53,6 +53,8 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
       lines: promoCartLines(tab),
       selected: tab.promo?.selected ?? {},
       coupons: tab.promo?.coupons ?? [],
+      ...(tab.promo?.vouchers ? { vouchers: tab.promo.vouchers } : {}),
+      ...(c?.id ? { customerRef: c.id } : {}),
       autoSelect: tab.promo?.cartSig !== cartSig,
       stock: stockOf,
       ...(tab.giftQty ? { giftQty: tab.giftQty } : {}),
@@ -62,8 +64,13 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
   // Lưu lựa chọn sau khi máy tự tick / chuẩn hoá (đơn gửi đi đúng lựa chọn đang hiển thị).
   useEffect(() => {
     if (!outcome) return
-    setPromotions(tab.id, { selected: { ...outcome.selected }, coupons: tab.promo?.coupons ?? [], cartSig })
-  }, [outcome, tab.id, tab.promo?.coupons, cartSig, setPromotions])
+    setPromotions(tab.id, {
+      selected: { ...outcome.selected },
+      coupons: tab.promo?.coupons ?? [],
+      cartSig,
+      ...(tab.promo?.vouchers ? { vouchers: tab.promo.vouchers } : {}),
+    })
+  }, [outcome, tab.id, tab.promo?.coupons, tab.promo?.vouchers, cartSig, setPromotions])
 
   // Mức chương trình tụt (bớt hàng mua) thì hạ hẳn số sửa tay về mức đó, để khi mức nới ra không tự bật lại số cũ
   // (_clampGiftQtyToPolicy của POS cũ).

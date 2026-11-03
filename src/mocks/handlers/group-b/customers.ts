@@ -2,7 +2,7 @@ import { http } from 'msw'
 import { foldVietnamese, isFullPhone, matchesAllWords, normalizePhone } from '@tgs/pos-core'
 import type { Customer, CustomerDraft, LoyaltyProgramDto } from '@/api/types'
 import { db } from '../../db'
-import { FAKE_LOYALTY, customerLoyalty } from '../../fakeLoyalty'
+import { FAKE_LOYALTY, activeVouchersOf, customerLoyalty } from '../../fakeLoyalty'
 import { fail, guard, ok, url } from '../../respond'
 
 // 🧪 FAKE nhóm B (docs 06 §2.4). Bên giữ khách thật: Q17.
@@ -54,7 +54,16 @@ export const customerHandlers = [
     if (blocked) return blocked
     const id = String(params.id)
     if (!db.customers.some((c) => c.id === id)) return fail('NOT_FOUND', { id }, 'Không tìm thấy khách', 404)
-    return ok(customerLoyalty(id, db.loyalty.get(id) ?? []))
+    return ok(customerLoyalty(id, db.loyalty.get(id) ?? [], new Date(), activeVouchersOf(db.vouchers, id)))
+  }),
+
+  http.get(url('/pos/loyalty/vouchers/:code'), async ({ request, params }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const code = String(params.code).trim().toUpperCase()
+    const v = db.vouchers.get(code)
+    if (!v) return fail('NOT_FOUND', { code }, 'Không có voucher đổi điểm này', 404)
+    return ok(v)
   }),
 
   http.get(url('/pos/customers/lookup'), async ({ request }) => {

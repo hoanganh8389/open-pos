@@ -562,6 +562,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pos/loyalty/vouchers/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tra voucher đổi điểm theo mã (thu ngân gõ ở ô mã giảm giá) — đã dùng / hết hạn vẫn trả về kèm trạng thái
+         * @description Như tgs_loyalty_apply_issued_voucher của POS cũ: ô mã giảm giá tra voucher đổi điểm trước, không có mới tra mã của chương trình khuyến mãi. Máy dùng kết quả để xem trước; server kiểm lại lúc tạo đơn.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Voucher */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["LoyaltyVoucher"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/orders": {
         parameters: {
             query?: never;
@@ -889,6 +935,26 @@ export interface components {
                 remaining: number;
             }[];
             history: components["schemas"]["LoyaltyEntry"][];
+            /** @description Voucher đổi điểm của khách còn dùng được */
+            vouchers?: components["schemas"]["LoyaltyVoucher"][];
+        };
+        /** @description Voucher phát hành khi đổi điểm; dùng một lần như mã giảm giá cả đơn (packages/pos-core/src/promo/loyaltyVoucher.ts) */
+        LoyaltyVoucher: {
+            code: string;
+            name: string;
+            /** @description Khách sở hữu; khách khác không dùng được */
+            customerId: string | null;
+            /** @enum {string} */
+            discountType: "fixed" | "percent";
+            discountValue: number;
+            /** @description Trần giảm khi theo %; 0 = không trần */
+            maxDiscount: number;
+            minOrderAmount: number;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** @enum {string} */
+            status: "active" | "used";
+            usedOrderCode?: string;
         };
         /** @description Điểm của đơn — server tự tính tích điểm, kiểm đủ điểm cho phần đổi, ghi sổ điểm */
         OrderLoyalty: {
@@ -1118,6 +1184,8 @@ export interface components {
                 promoMismatch: boolean;
             };
             loyalty?: components["schemas"]["OrderLoyalty"];
+            /** @description Voucher đổi điểm đã dùng ở đơn này (đã đánh dấu đã dùng) */
+            usedVouchers?: string[];
             /** @description Trạng thái bản sao local_ledger (D17) */
             mirror: {
                 /** @enum {string} */

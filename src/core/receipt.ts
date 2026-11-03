@@ -72,6 +72,7 @@ export function buildReceipt(
     loyalty.push({ label: `Điểm còn (hạng ${l.tierName})`, value: formatVnd(l.balanceAfter) })
     for (const v of l.vouchers) loyalty.push({ label: `Voucher ${v.code}`, value: v.discountType === 'percent' ? `${v.discountValue}%` : formatVnd(v.discountValue) })
   }
+  for (const c of order.usedVouchers ?? []) loyalty.push({ label: `Đã dùng voucher ${c}`, value: '✓' })
 
   const payment: ReceiptRow[] = []
   const p = order.payment

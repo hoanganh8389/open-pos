@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fakeCustomers } from '../src/mocks/fakeCustomers'
-import { SKU, openSale, payCash, rows, scan } from './helpers'
+import { SKU, openSale, payCash, payable, rows, scan } from './helpers'
 
 // Điểm thành viên trên màn bán hàng (chương trình mẫu: src/mocks/fakeLoyalty.ts; sổ điểm mẫu theo hạng khách).
 
-const gold = fakeCustomers().find((c) => c.memberLevel === 'gold')!
+const customers = fakeCustomers()
+const gold = customers.find((c) => c.memberLevel === 'gold')!
+const goldNo = String(customers.indexOf(gold)).padStart(4, '0')
 const panel = (page: Page) => page.getByRole('region', { name: 'Điểm thành viên' })
 
 async function pickCustomer(page: Page, phone: string) {
@@ -57,5 +59,24 @@ test.describe('điểm thành viên', () => {
     await page.getByRole('button', { name: 'Bỏ chọn khách (về khách lẻ)' }).click()
     await expect(panel(page)).toHaveCount(0)
     await expect(rows(page).filter({ hasText: 'Quà' })).toHaveCount(0)
+  })
+
+  test('voucher đổi điểm: bấm Dùng ở khung điểm → giảm cả đơn, bill ghi đã dùng; mã đã dùng gõ vào báo lý do', async ({ page }) => {
+    await openSale(page)
+    await scan(page, SKU.biomil400) // 325.000đ
+    await pickCustomer(page, gold.phone)
+    await panel(page).getByRole('button', { name: `Dùng voucher VC50-${goldNo}` }).click()
+    await expect(payable(page)).toContainText('275.000')
+    await expect(panel(page).getByRole('button', { name: `Dùng voucher VC50-${goldNo}` })).toHaveText('Đang dùng')
+
+    const promo = page.getByRole('region', { name: 'Khuyến mãi' })
+    await promo.getByRole('textbox', { name: 'Mã giảm giá' }).fill(`vcda-${goldNo}`)
+    await promo.getByRole('button', { name: 'Áp mã' }).click()
+    await expect(promo).toContainText('Voucher đổi điểm không còn hiệu lực')
+    await promo.getByRole('button', { name: `Bỏ mã VCDA-${goldNo}` }).click()
+
+    const result = await payCash(page)
+    await expect(result).toContainText('275.000')
+    await expect(result).toContainText(`Đã dùng voucher VC50-${goldNo}`)
   })
 })

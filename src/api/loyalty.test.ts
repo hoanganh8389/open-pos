@@ -6,7 +6,7 @@ import { setLatency, setScenarios } from '@/mocks/scenarios'
 import { exchangeTicket } from './auth'
 import { api } from './client'
 import { submitOrder } from './orders'
-import type { Bootstrap, CustomerLoyalty, LoyaltyProgramDto, OrderDraft } from './types'
+import type { Bootstrap, CustomerLoyalty, LoyaltyProgramDto, LoyaltyVoucherDto, OrderDraft } from './types'
 
 // Điểm thành viên trên fake API: điểm của khách (sổ điểm), tích điểm khi bán, đổi quà / voucher.
 
@@ -84,5 +84,32 @@ describe('điểm thành viên (fake)', () => {
     const { order } = await submitOrder(draft(gold().id, { loyalty: { redeem: ['lp_4_vc50k'] } }), uuidv7())
     expect(order.loyalty?.vouchers[0]).toMatchObject({ discountType: 'fixed', discountValue: 50000 })
     expect(order.loyalty?.vouchers[0]?.code).toMatch(/^TGS50-/)
+  })
+
+  it('voucher đổi điểm dùng như mã giảm giá: tra được, giảm cả đơn, dùng xong không dùng lại được; khách khác không dùng được', async () => {
+    const code = `VC50-${String(db.customers.indexOf(gold())).padStart(4, '0')}`
+    expect((await loyaltyOf(gold().id)).vouchers?.map((v) => v.code)).toContain(code)
+    expect(await api.get<LoyaltyVoucherDto>(`/pos/loyalty/vouchers/${code}`)).toMatchObject({ status: 'active', discountValue: 50000, customerId: gold().id })
+    const withVoucher = (customerId: string, reserved: number) =>
+      draft(customerId, {
+        reservedCode: boot.reservedCodes.sale[reserved],
+        promotionSelections: [{ kind: 'coupon', code }],
+        payment: { mode: 'cash', cashGiven: 275000 },
+        clientTotal: 275000,
+      })
+    await expect(submitOrder(withVoucher(plain().id, 0), uuidv7())).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: expect.stringContaining('khách hàng khác') })
+    const { order } = await submitOrder(withVoucher(gold().id, 1), uuidv7())
+    expect(order.total).toBe(275000)
+    expect(order.usedVouchers).toEqual([code])
+    expect(await api.get<LoyaltyVoucherDto>(`/pos/loyalty/vouchers/${code}`)).toMatchObject({ status: 'used', usedOrderCode: order.code })
+    expect((await loyaltyOf(gold().id)).vouchers?.map((v) => v.code)).not.toContain(code)
+    await expect(submitOrder(withVoucher(gold().id, 2), uuidv7())).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: expect.stringContaining('không còn hiệu lực') })
+  })
+
+  it('voucher phát khi đổi điểm vào kho voucher của khách, dùng được ở đơn sau', async () => {
+    const { order } = await submitOrder(draft(gold().id, { loyalty: { redeem: ['lp_4_vc50k'] } }), uuidv7())
+    const issued = order.loyalty!.vouchers[0]!.code
+    expect((await loyaltyOf(gold().id)).vouchers?.map((v) => v.code)).toContain(issued)
+    expect(await api.get<LoyaltyVoucherDto>(`/pos/loyalty/vouchers/${issued}`)).toMatchObject({ status: 'active', customerId: gold().id })
   })
 })

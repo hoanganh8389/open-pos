@@ -10,7 +10,7 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | # | Việc | Ghi chú |
 |---|---|---|
 | 1 | Push: `tgs_pos_react` (các commit sau `a7c846f`) và `tgs_pos` nhánh `react` (chưa thấy nhánh remote theo dõi) | Người dùng tự push |
-| 5 | Giá theo bảng giá website (nguồn POS hiện tại dùng) | Đã có giá niêm yết + barcode thật từ dump `wp_global_product_name` (29/10). Còn thiếu: giá riêng từng shop (bảng giá website), ĐVT quy đổi, lô / HSD — không có trong dump, không có DB shop |
+| 5 | Giá theo bảng giá website (nguồn POS hiện tại dùng) | Đã có giá niêm yết + barcode thật từ dump `wp_global_product_name` (29/10). Còn thiếu: giá riêng từng shop (bảng giá website), ĐVT quy đổi, lô / HSD — không có trong dump, không có DB shop. Lô / HSD có dữ liệu thì làm luôn quét lô khi bán + **chọn lô quà** (gộp từ #18) |
 | 9 | Báo bên kế toán lỗi con trỏ `feed/products` (cắt micro giây → lặp mãi) | Đã gom vào docs 18 §1 — chờ người dùng gửi |
 | 11 | Việc phía WP cho chế độ dự phòng (docs 16 §7): bản sao danh mục + phiếu kho, endpoint fallback-orders, khoá màn sửa danh mục, job phát lại | Người dùng phụ trách cả phần WP |
 | 12 | Gửi bên kế toán docs 17 (ánh xạ đơn bán → chứng từ), chờ trả lời 6 câu ở §6 | Câu hỏi gom vào docs 18 §6 — chờ người dùng gửi |
@@ -18,7 +18,6 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 14 | Mở thử POS React trên WP local: LocalWP chưa bật `tgs_pos` ở site nào, shop1 chưa có trang `pos`, hosts chưa có `shop1.thegioisua.local` | Các bước ở README mục "Chạy trong WordPress" |
 | 15 | Đặt `TGS_POS_SSO_SECRET` (chung với server POS) trên WP thật trước khi nối API thật | Thiếu thì vé ký bằng `wp_salt`, server thật sẽ từ chối |
 | 16 | Chạy lại spike thuế trên **đơn thật** (1.000 đơn, kế hoạch gốc) + so với phần JS trình duyệt của POS cũ | Cần DB shop; mẫu hiện tại so với `TGS_POS_Money` |
-| 18 | Khuyến mãi còn thiếu so với POS cũ: chọn lô quà, dùng voucher đổi điểm như mã giảm giá | Sửa tay số quà + kho quà chung đầy đủ: xong 03/11 |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | **Gửi `tgs_pos/docs/ke-hoach-react-api/18-viec-can-ben-ke-toan-lam.md`** (gom #7, #9, #12) |
 
@@ -439,3 +438,12 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - **Kiểm:** bộ đối chiếu mới `scripts/doi-chieu-kho-qua/run-legacy.mjs` cắt nguyên hàm cũ trong `pos-promotion.js` ra chạy: 400 giỏ ngẫu nhiên (321 ca có kho chung, 283 ca có suất bị cắt / hạ) **khớp hết**; cố ý bỏ phần ưu tiên suất đã sửa → 24 ca hỏng, bỏ kiểm ngân sách tiền → 102 ca hỏng. `apply.legacy.test.ts` +3 bài ví dụ. e2e +2 (hạ quà tay; kho quà chung). `npm run check` 572/572; `npm run e2e` 36/36.
 - **Khác POS cũ (cố ý):** POS cũ mặc định quà "tự tặng" chưa bật, nhân viên phải bật từng quà; bản mới tặng sẵn theo chương trình đã tick, nhân viên chỉ hạ.
 - **Còn:** dùng voucher đổi điểm như mã giảm giá (làm tiếp), chọn lô quà (chưa có dữ liệu lô từ kế toán).
+
+### 03/11 09:55 — Voucher đổi điểm dùng như mã giảm giá; đóng tồn đọng #18
+- **pos-core** (`promo/loyaltyVoucher.ts`): port `TGS_Loyalty_Engine::apply_issued_voucher` — còn hiệu lực, chưa hết hạn, đủ đơn tối thiểu, đúng chủ (không có khách thì không kiểm, như cũ); giảm tiền hoặc % có trần, không quá tổng giỏ. `computePromotions` nhận `vouchers` + `customerRef`: mã nào khớp voucher thì áp voucher, không thì tra mã chương trình (đúng thứ tự POS cũ). **Khác cũ (cố ý):** chia tiền giảm ra từng mã (`discount_lines`) — bản cũ không chia nên cột CK không cộng ra tổng chiết khấu.
+- **Hợp đồng:** `LoyaltyVoucher`, `GET /pos/loyalty/vouchers/{code}`, `CustomerLoyalty.vouchers` (còn dùng được), `Order.usedVouchers`.
+- **Fake:** kho voucher (mỗi khách Vàng có `VC50-<stt>` còn dùng + `VCDA-<stt>` đã dùng); voucher phát khi đổi điểm vào kho; tạo đơn kiểm voucher, không dùng được thì chặn kèm lý do, dùng xong đánh dấu đã dùng + số phiếu.
+- **Màn bán hàng:** ô mã giảm giá tra voucher trước (mất mạng thì áp như mã thường, server kiểm lại); khung Điểm thành viên liệt kê voucher của khách, nút **Dùng**; bill ghi "Đã dùng voucher …".
+- **Docs:** `tgs_pos` docs 19 thêm bảng `loyalty_vouchers`, 2 API, hiện trạng (commit `8150e4e`).
+- **Kiểm:** `loyaltyVoucher.test.ts` 3, `src/api/loyalty.test.ts` +2 (dùng → đã dùng → dùng lại bị chặn, khách khác bị chặn; voucher vừa phát dùng được), e2e +1 (Dùng ở khung điểm, gõ mã đã dùng báo lý do, bill). `npm run check` 577/577; `npm run e2e` **37/37 hai lần liền**; `npm run e2e:wp` 1/1.
+- **Tồn đọng #18 đóng:** sửa tay số quà, kho quà chung đầy đủ, voucher đổi điểm — xong. Chọn lô quà gộp vào #5 (cần dữ liệu lô / HSD, cả dòng bán cũng chưa có lô). Hoàn hàng trừ điểm chờ Q5-KT câu 3 + màn trả hàng (C3).
