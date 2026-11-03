@@ -35,6 +35,8 @@ final class TGS_POS_React_Shell
         add_filter('redirect_canonical', [__CLASS__, 'keep_spa_url']);
         // Sau kiểm quyền site (ưu tiên 1) và cổng đối soát (2), trước template POS cũ.
         add_action('template_redirect', [__CLASS__, 'maybe_render'], 5);
+        // Sau khi POS cũ chọn template (page_template ưu tiên 10): trang cũ đã có màn React thì chuyển sang (A5).
+        add_filter('template_include', [__CLASS__, 'redirect_legacy_page'], 99);
         add_action('network_admin_menu', [__CLASS__, 'network_menu']);
         add_action('network_admin_edit_tgs_pos_engine', [__CLASS__, 'save_network']);
     }
@@ -94,6 +96,40 @@ final class TGS_POS_React_Shell
         }
         nocache_headers();
         self::render_shell();
+        exit;
+    }
+
+    /**
+     * Trang POS cũ (theo file template POS cũ chọn) → route React tương ứng. Chỉ ghi các màn React ĐÃ CÓ; màn
+     * chưa làm thì shop đã bật React vẫn mở trang cũ. Nhận diện theo template chứ không theo slug: POS cũ tìm
+     * trang theo slug HOẶC tiêu đề, nên slug từng shop có thể khác.
+     */
+    const LEGACY_ROUTES = [
+        'pos-orders.php'          => 'orders',
+        'pos-customers.php'       => 'customers',
+        'pos-return-history.php'  => 'returns',
+        'pos-customer-lookup.php' => 'customer-lookup',
+        'pos-dashboard.php'       => 'overview',
+    ];
+
+    public static function legacy_route($template)
+    {
+        $file = basename((string) $template);
+        return self::LEGACY_ROUTES[$file] ?? null;
+    }
+
+    public static function redirect_legacy_page($template)
+    {
+        if (!self::is_react() || get_query_var(self::QUERY_VAR) !== '') {
+            return $template;
+        }
+        $route = self::legacy_route($template);
+        if ($route === null) {
+            return $template;
+        }
+        // Giữ tham số lọc của trang cũ (?from=…&to=…): màn React đọc được thì dùng, không thì bỏ qua.
+        $query = isset($_SERVER['QUERY_STRING']) ? (string) $_SERVER['QUERY_STRING'] : '';
+        wp_safe_redirect(home_url('/pos/' . $route . '/') . ($query !== '' ? '?' . $query : ''), 302);
         exit;
     }
 
