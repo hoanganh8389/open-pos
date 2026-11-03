@@ -308,6 +308,10 @@ if (file_exists($pwa_file)) {
 $react_shell_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-react-shell.php';
 if (file_exists($react_shell_file)) {
     require_once $react_shell_file;
+    // Shop đã bật React: bản sao chứng từ từ PG (ledger-mirror) + hàng rào chặn ghi chứng từ bán ngoài bản sao.
+    // Xem docs/ke-hoach-react-api/08 §3, §6.
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ledger-mirror.php';
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-write-fence.php';
 }
 
 // Enqueue Realtime Inventory JS + Search Cache JS

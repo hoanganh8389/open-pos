@@ -1,0 +1,207 @@
+<?php
+/**
+ * Hàng rào ghi cho shop đã bật POS React (docs/ke-hoach-react-api/08 §6; việc D2).
+ *
+ * Với shop `tgs_pos_engine = react`, chứng từ bán nằm ở PG; local_ledger* chỉ là bản sao do endpoint ledger-mirror
+ * ghi. Mọi đường ghi khác vào phiếu bán / hoàn / thu / chi (10, 11, 7, 8), phiếu xuất / nhập lại có cha là phiếu bán
+ * / hoàn (2, 3), dòng hàng của các phiếu đó và khách (local_ledger_person) đều bị chặn — trừ khi đang ghi bản sao.
+ * Phiếu kho (nhập mua, chuyển kho, điều chỉnh…) vẫn cho ghi: tgs_shop_management còn giữ kho ([W]).
+ *
+ * Bị chặn: câu SQL bị thay bằng chuỗi rỗng (wpdb trả false), ghi log `tgs_pos_write_fence` (option, 50 dòng gần nhất
+ * + error_log). Câu không đọc được loại phiếu (SQL lạ) thì cho qua và ghi log "unknown" để rà.
+ *
+ * Kèm: chặn tăng số phiếu cũ (option tgs_pos_sale_seq* / tgs_pos_return_seq*), đóng các AJAX ghi của POS cũ
+ * (trả moved_to_api). Script nhập / quay lui đặt TGS_POS_FENCE_BYPASS = true để đi qua.
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+final class TGS_POS_Write_Fence
+{
+    const SALE_TYPES = [10, 11, 7, 8];
+    const CHILD_TYPES = [2, 3];
+    const LOG_OPTION = 'tgs_pos_write_fence';
+
+    /** AJAX ghi chứng từ bán / thu / hoàn / khách / quỹ của POS cũ. AJAX phiếu kho không nằm ở đây. */
+    const AJAX_ACTIONS = [
+        'save_order', 'add_order_payment', 'add_order_payment_multi', 'create_order_payment_qr', 'regenerate_payment_qr',
+        'commit_return_order', 'save_return', 'update_return', 'return_payment_save', 'exchange_commit',
+        'update_order_note', 'mark_order_printed', 'move_line_to_main_bill', 'move_line_to_promo_bill',
+        'split_receipt_method', 'update_receipt_method', 'shift_close_forced', 'gift_submit_for_approval',
+        'customer_create', 'save_customer', 'cash_fund_add_entry', 'cash_fund_delete_entry',
+    ];
+
+    private static $checking = false;
+
+    public static function init()
+    {
+        // Trước bridge kế toán (9999): câu bị chặn thì bridge không thấy.
+        add_filter('query', [__CLASS__, 'on_query'], 5);
+        add_filter('pre_update_option', [__CLASS__, 'guard_sequence'], 10, 3);
+        add_action('admin_init', [__CLASS__, 'close_ajax'], 0);
+    }
+
+    public static function active()
+    {
+        if (defined('TGS_POS_FENCE_BYPASS') && TGS_POS_FENCE_BYPASS) return false;
+        if (class_exists('TGS_POS_Ledger_Mirror') && TGS_POS_Ledger_Mirror::is_mirroring()) return false;
+        return class_exists('TGS_POS_React_Shell') && TGS_POS_React_Shell::is_react();
+    }
+
+    public static function on_query($q)
+    {
+        if (self::$checking || stripos($q, 'local_ledger') === false) return $q;
+        if (!preg_match('/^\s*(INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+`?([A-Za-z0-9_]+)`?/i', $q, $m)) return $q;
+        global $wpdb;
+        $table = $m[2];
+        $base = $wpdb->prefix . 'local_ledger';
+        if (!in_array($table, [$base, $base . '_item', $base . '_person'], true) || !self::active()) return $q;
+
+        self::$checking = true;
+        try {
+            $verdict = self::decide(strtoupper(strtok(trim($m[1]), " \t\n")), $table, $q);
+        } finally {
+            self::$checking = false;
+        }
+        if ($verdict === 'unknown') self::log('unknown', $q);
+        if ($verdict !== 'block') return $q;
+        self::log('blocked', $q);
+        return '';
+    }
+
+    /** 'block' | 'allow' | 'unknown' */
+    private static function decide($verb, $table, $q)
+    {
+        global $wpdb;
+        $base = $wpdb->prefix . 'local_ledger';
+        if ($table === $base . '_person') return 'block';
+
+        if ($table === $base) {
+            if ($verb === 'INSERT' || $verb === 'REPLACE') {
+                $vals = self::insert_values($q);
+                if (!$vals || !isset($vals['local_ledger_type'])) return 'unknown';
+                return self::is_sales_ledger((int) $vals['local_ledger_type'], (int) ($vals['local_ledger_parent_id'] ?? 0)) ? 'block' : 'allow';
+            }
+            $where = self::where_of($q);
+            if ($where === null) return 'unknown';
+            $rows = $wpdb->get_results("SELECT local_ledger_type, local_ledger_parent_id FROM `{$table}` WHERE {$where} LIMIT 500");
+            foreach ((array) $rows as $r) {
+                if (self::is_sales_ledger((int) $r->local_ledger_type, (int) $r->local_ledger_parent_id)) return 'block';
+            }
+            return $wpdb->last_error ? 'unknown' : 'allow';
+        }
+
+        // Dòng hàng: theo phiếu chứa nó.
+        if ($verb === 'INSERT' || $verb === 'REPLACE') {
+            $vals = self::insert_values($q);
+            $ledger_ids = $vals && isset($vals['local_ledger_id']) ? [(int) $vals['local_ledger_id']] : null;
+        } else {
+            $where = self::where_of($q);
+            $ledger_ids = $where === null ? null : array_map('intval', (array) $wpdb->get_col("SELECT DISTINCT local_ledger_id FROM `{$table}` WHERE {$where} LIMIT 500"));
+        }
+        if ($ledger_ids === null) return 'unknown';
+        $ledger_ids = array_filter($ledger_ids);
+        if (!$ledger_ids) return 'allow';
+        $rows = $wpdb->get_results("SELECT local_ledger_type, local_ledger_parent_id FROM `{$base}` WHERE local_ledger_id IN (" . implode(',', $ledger_ids) . ')');
+        foreach ((array) $rows as $r) {
+            if (self::is_sales_ledger((int) $r->local_ledger_type, (int) $r->local_ledger_parent_id)) return 'block';
+        }
+        return 'allow';
+    }
+
+    private static function is_sales_ledger($type, $parent_id)
+    {
+        if (in_array($type, self::SALE_TYPES, true)) return true;
+        if (!in_array($type, self::CHILD_TYPES, true) || $parent_id <= 0) return false;
+        global $wpdb;
+        $parent = (int) $wpdb->get_var($wpdb->prepare("SELECT local_ledger_type FROM {$wpdb->prefix}local_ledger WHERE local_ledger_id = %d", $parent_id));
+        return in_array($parent, [10, 11], true);
+    }
+
+    /** Cột → giá trị của câu INSERT dạng wpdb (`INSERT INTO t (`a`,`b`) VALUES (…)`), một dòng. null nếu không đọc được. */
+    public static function insert_values($q)
+    {
+        if (!preg_match('/\(\s*([^)]*?)\s*\)\s*VALUES\s*\((.*)\)\s*;?\s*$/is', $q, $m)) return null;
+        $cols = array_map(function ($c) { return trim($c, " `\t\n"); }, explode(',', $m[1]));
+        $vals = self::split_values($m[2]);
+        if ($vals === null || count($vals) !== count($cols)) return null;
+        return array_combine($cols, $vals);
+    }
+
+    /** Tách danh sách giá trị SQL (chuỗi trong nháy đơn có thể chứa dấu phẩy / nháy thoát). */
+    private static function split_values($s)
+    {
+        $out = [];
+        $cur = '';
+        $quoted = false;
+        $len = strlen($s);
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $s[$i];
+            if ($quoted) {
+                if ($ch === '\\' && $i + 1 < $len) { $cur .= $s[++$i]; continue; }
+                if ($ch === "'") {
+                    if ($i + 1 < $len && $s[$i + 1] === "'") { $cur .= "'"; $i++; continue; }
+                    $quoted = false;
+                    continue;
+                }
+                $cur .= $ch;
+                continue;
+            }
+            if ($ch === "'") { $quoted = true; continue; }
+            if ($ch === ',') { $out[] = trim($cur); $cur = ''; continue; }
+            if ($ch === '(' || $ch === ')') return null; // nhiều dòng / biểu thức: không đoán
+            $cur .= $ch;
+        }
+        if ($quoted) return null;
+        $out[] = trim($cur);
+        return $out;
+    }
+
+    private static function where_of($q)
+    {
+        if (!preg_match('/\sWHERE\s(.+)$/is', $q, $m)) return null;
+        return preg_replace('/\s(ORDER\s+BY|LIMIT)\s.*$/is', '', $m[1]);
+    }
+
+    /** Số phiếu do PG cấp: POS cũ không được tăng dãy số của shop đã chuyển. */
+    public static function guard_sequence($value, $option, $old)
+    {
+        if (preg_match('/^tgs_pos_(sale|return)_seq/', (string) $option) && self::active()) {
+            self::log('blocked', "update_option {$option}");
+            return $old;
+        }
+        return $value;
+    }
+
+    public static function close_ajax()
+    {
+        if (!wp_doing_ajax() || !self::active()) return;
+        $action = isset($_REQUEST['action']) ? (string) $_REQUEST['action'] : '';
+        if (strpos($action, 'tgs_pos_') !== 0 || !in_array(substr($action, 8), self::AJAX_ACTIONS, true)) return;
+        self::log('blocked', 'ajax ' . $action);
+        wp_send_json([
+            'success' => false,
+            'code' => 'moved_to_api',
+            'data' => ['message' => 'Shop đã chuyển sang POS mới. Thao tác này làm trên màn POS mới (/pos/).'],
+        ], 409);
+    }
+
+    private static function log($kind, $what)
+    {
+        $entry = ['at' => current_time('mysql'), 'kind' => $kind, 'user' => get_current_user_id(), 'sql' => substr((string) $what, 0, 300)];
+        error_log('tgs_pos_write_fence ' . wp_json_encode($entry, JSON_UNESCAPED_UNICODE));
+        self::$checking = true;
+        try {
+            $list = get_option(self::LOG_OPTION, []);
+            $list = is_array($list) ? $list : [];
+            array_unshift($list, $entry);
+            update_option(self::LOG_OPTION, array_slice($list, 0, 50), false);
+        } finally {
+            self::$checking = false;
+        }
+    }
+}
+
+TGS_POS_Write_Fence::init();

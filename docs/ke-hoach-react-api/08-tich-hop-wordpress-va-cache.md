@@ -44,7 +44,9 @@ module pos: COMMIT (đơn + pos_outbox ledger.mirror)
 
 ### 3.2 Hợp đồng endpoint
 
-`POST /wp-json/tgs-pos/v1/ledger-mirror`, header `X-TGS-Signature: hmac-sha256(body, secret)`, `X-TGS-Timestamp` (lệch > 5 phút thì từ chối).
+`POST /wp-json/tgs-pos/v1/ledger-mirror`, header `X-TGS-Signature: hex(hmac-sha256("<timestamp>.<body>", secret))`, `X-TGS-Timestamp` (lệch > 5 phút thì từ chối). Chữ ký gồm cả timestamp để không phát lại được body cũ với giờ mới (sửa 04/11 khi làm D1). Secret: `TGS_POS_MIRROR_SECRET`, thiếu thì `TGS_POS_SSO_SECRET`.
+
+**Đã làm (D1, 04/11):** `tgs_pos/includes/class-tgs-pos-ledger-mirror.php`. Thêm so với phác thảo dưới: mỗi phiếu có `meta` (JSON → `local_ledger_meta`), `parent_role`, `item_ids_from`; bảng `{prefix}tgs_pos_mirror` nhớ `pg_id + role → local_ledger_id + version`; shop chưa bật React → 409.
 
 ```jsonc
 {
