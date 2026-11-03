@@ -2,6 +2,7 @@
 
 Nguồn yêu cầu: `tgs_pos/TGS_Yeu cau_Danh gia_XD Hethong ERP_20261102.xlsx`, tab đầu **Banhang-CTKM**. Bỏ qua cột Đạt / Chưa đạt trong file (bên đánh giá chấm theo buổi demo); ở đây chấm theo **code đang có**.
 Ngày kiểm: 03/11/2026. Plugin đã đọc: `tgs_pos`, `tgs_selling_policy`, `tgs_shop_management`, `tgs_loyalty_points`, cùng các plugin có phần liên quan: `tgs_accounting_bridge`, `tgs-viettel-invoice`, `tgs-bc-tk`, `tgs_rollup_analytics`, `tgs_purchase_management`, `tgs_permission`.
+Bổ sung 03/11: chấm thêm **POS React** (`tgs_pos_react`, §1b), và đối chiếu với **danh mục gốc của phần mềm kế toán** (`tgs-ketoan/bizcity-open-ketoan/db/seeds`, lập từ danh mục công ty ngày 14/10/2026) — xem §1c. Câu hỏi gửi phòng kế toán: [CAU-HOI-KE-TOAN-BANHANG-CTKM.md](CAU-HOI-KE-TOAN-BANHANG-CTKM.md).
 
 Cách chấm:
 - **Đạt**: code chạy trọn từ khai báo → bán → lưu → xem lại.
@@ -28,6 +29,54 @@ Ba điểm lớn nhất còn thiếu, xuyên suốt nhiều dòng:
 1. **Hạch toán khuyến mãi / điểm / voucher**: bridge kế toán chỉ đẩy `discount` và cờ quà theo dòng, không có mã CTKM, không có tài khoản chi phí KM, không có bút toán điểm. Kéo theo DM-010a, DM-011b, DM-012b.
 2. **Kênh bán hàng**: chỉ là nhãn "Nguồn bán" chọn tay (14 giá trị viết cứng). Không có danh mục kênh, không tích hợp sàn, CTKM không phân kênh, không có báo cáo theo kênh. Kéo theo DM-009b, DM-010d, DM-013, POS-001a, POS-002b, Report c.
 3. **Báo cáo**: có báo cáo CTKM khá đủ, nhưng thiếu toàn bộ báo cáo điểm / voucher / nợ quà / quyết toán quà theo khách, và không báo cáo nào tuỳ chỉnh được (chọn cột, lưu mẫu).
+
+## 1b. Trên POS React (03/11/2026)
+
+React mới làm **màn bán hàng** trên fake API (chưa có server thật, module `pos` do người khác viết — Q18). Báo cáo, màn hoàn, chốt ca, HĐĐT chưa làm. Chấm cùng thang Đạt / Một phần / Chưa đạt; "Đạt" ở đây = chạy trọn trên fake + e2e.
+
+| Yêu cầu | React | Đang có / còn thiếu |
+|---|---|---|
+| DM-007 Khách hàng | Một phần | Chọn khách theo SĐT / tên, khách mới tạo khi chốt đơn, hồ sơ ở kế toán (Q17), có ngày sinh + hạng. Không có nhóm / loại / cha |
+| DM-009a Bảng giá | Một phần | Giá theo ĐVT + cổng kiểm giỏ (B2, khớp PHP). Lấy giá từ `feed/prices` của kế toán: bảng giá công ty + bảng gán chi nhánh, **chưa có dòng giá** (docs 18 §2). Không có vùng / kênh |
+| DM-009b, POS-002c Tích hợp sàn | Chưa đạt | |
+| DM-010a Hạch toán CTKM | Chưa đạt | Dòng quà mang `promotionId`; dòng bán chỉ có **tổng** `promoDiscount`, không tách theo từng CTKM; đơn không lưu danh sách CTKM đã áp. Cần thêm trước khi làm chứng từ (xem câu A1–A3 file câu hỏi) |
+| DM-010b CTKM theo kho / lô | Một phần | Engine đã port điều kiện lô + HSD, nhưng chưa có dữ liệu lô (#5). Không có điều kiện theo kho |
+| DM-010c Đa dạng CTKM | **Đạt** | 9 loại, khớp engine PHP; kho quà chung, sửa tay số quà (đối chiếu 400 giỏ với JS cũ) |
+| DM-010d CTKM online / offline | Chưa đạt | Engine có `order_types` nhưng POS không gửi loại đơn (như POS cũ) |
+| DM-010e, DM-011d, DM-012c, DM-013b, Report a–h | Chưa đạt | React chưa có màn báo cáo; báo cáo vẫn ở WP |
+| DM-011a Điểm theo SĐT | **Đạt** (phía POS) | Điểm gắn khách của kế toán, không cần tài khoản WP; khung điểm trên màn bán |
+| DM-011b, DM-012b Hạch toán điểm / voucher | Chưa đạt | Chờ Q5-KT (docs 19 §7) |
+| DM-011c Đổi điểm ra quà | Một phần | Đổi điểm lấy quà / voucher ngay khi bán; dùng voucher như mã giảm giá, chặn dùng lại. Chưa có màn quản lý đổi quà (thuộc kế toán) |
+| DM-012a Voucher | Một phần | Voucher đổi điểm có trạng thái + đơn đã dùng; voucher CTKM loại 10: engine kiểm lượt dùng nhưng fake **chưa ghi lượt**; voucher giấy là hình thức thanh toán (C1). Chưa có bảng voucher chung, chưa sinh mã theo lô |
+| DM-013a, POS-001a Kênh | Một phần | Danh sách nguồn bán do server cấp (`bootstrap.saleSources`, không viết cứng), hợp đồng có `saleSource`; **màn bán chưa có ô chọn** |
+| POS-001b, c, d Giao hàng, copy đơn, trạng thái | Chưa đạt | |
+| POS-002a Đẩy kế toán ngay | Thiết kế xong | Chứng từ sinh trong cùng transaction chốt đơn (D1, docs 17); chờ module `pos` + 6 câu docs 17 §6 |
+| POS-002b Chọn CTKM, nhiều CTKM | **Đạt** | Chọn / bỏ chọn, chồng CTKM, chặn trùng; Q23 đã sửa |
+| POS-002d HĐĐT | Chưa đạt | Hợp đồng có `einvoiceReview`; màn C5 chưa làm (Q3) |
+| POS-002e QR lấy hoá đơn | Chưa đạt | |
+| POS-002f Nhiều hình thức thanh toán | **Đạt** | C1 |
+| POS-002g 1 bill nhiều CTKM | **Đạt** | |
+| POS-002h Chặn tồn âm | Một phần | Server chặn `OUT_OF_STOCK` khi tạo đơn; màn bán báo đỏ khi SL ở mọi tab vượt tồn. Đơn offline được nhận dù âm, gắn cờ `oversold` (Q19). Sửa phiếu cũ: không có ở POS |
+| POS-002i Bán khi mất mạng | Một phần | Thiết kế docs 16; hợp đồng có `offlineCreatedAt`, fake nhận đơn offline. Máy bán **chưa có hàng đợi đơn** |
+| POS-002j Xuất theo lô | Chưa đạt | Chưa có dữ liệu lô (#5) |
+| POS-003 Hàng trả lại | Chưa đạt | C3 |
+| SO-002 Bán buôn | Chưa đạt | |
+
+## 1c. Danh mục gốc bên kế toán đã có — làm thay đổi hướng làm
+
+Đọc từ bộ danh mục gốc (14/10/2026). Những thứ dưới đây **đã có** ở kế toán, nên POS / CTKM phải nối vào, không dựng danh mục mới:
+
+| Danh mục gốc | Có gì | Dùng cho |
+|---|---|---|
+| Khoản mục (ACC24) | `CPKM` chi phí khuyến trương: `CPKM01` hàng chiến lược / `CPKM02` hàng khác, mỗi nhánh `.01` bằng hàng, `.02` bằng vật phẩm, `.99` khác. `CTCS` chương trình của hãng: chiết khấu, NPP hỗ trợ trên đơn bằng tiền / hàng, trưng bày, thưởng, tích luỹ, Ontop, khách hàng thân thiết… | DM-010a: chi phí CTKM ghi theo khoản mục, phân biệt TGS chịu (`CPKM`) và hãng tài trợ (`CTCS`) |
+| Vụ việc (DM06), Dự án (DM07) | **Trống** | Ứng viên để gắn mã từng CTKM (câu A1) |
+| Nhóm hạch toán mặt hàng (ACC17) | `NHT01` hàng hoá (6321 / 51111 / CK 52111), `NHT02` hàng KM, quà tặng (6323 / 51113 / CK 52113, 1.697 mã) | Dòng quà: tài khoản theo nhóm của mặt hàng quà |
+| Lý do (ACC18) | `XBA` xuất bán tại cửa hàng, cờ `giftCostToPromotion` **đang tắt**; `XTA1.4` xuất tặng KH – 641 (64184, tính theo giá bán) | Câu A3 |
+| Hình thức thanh toán (DM05) | `VOUCHER`: Nợ 3387, cuối tháng kết chuyển 64184 hoặc 3341; `PMH-THECAO` 64184; `CPVC-VTPOS` (13881, NC200009) | Câu A4 (voucher đổi điểm), C3 (COD) |
+| Kho (DM12) | Chi nhánh `TGSOL` "TGS online" có `TGSSHOPEE` Kho Shopee; 4 chi nhánh có Kho Online (`05-OL`…); kho Khuyến mại của chi nhánh phần lớn ngừng dùng; cờ "kho khuyến mại" bật ở 368 kho cửa hàng (không dùng được làm căn cứ) | Kênh online (câu C1), quà xuất kho nào (câu B1) |
+| Phân loại hàng (DM11) | Ngành (31) = nhóm cấp 1, nhãn (455) = cấp 2, cây nhóm 1.703 mã. Có mã rác / trùng ở ngành | Report a (câu H2) |
+| Nhóm đối tượng (DM08) | Khách chỉ có `KH-LE`, `KH-BUON`; cột loại đối tượng trống ở mọi bản ghi; đối tượng không có cột cha (chỉ nhóm có cha) | DM-007, Report b (câu D1, D2) |
+| Bảng giá | Bảng giá công ty + bảng gán theo chi nhánh (2 cấp) | DM-009a (câu E1) |
 
 ---
 
@@ -202,6 +251,7 @@ Dòng "Các mẫu biểu TGS sẽ gửi lại" — chưa có mẫu, không chấ
 ## 7. Gợi ý thứ tự làm bên React / module pos
 
 1. **Dữ liệu nền** (không có thì báo cáo không làm được): `promotionId` trên từng dòng đơn và dòng quà; danh mục kênh + `channelId` trên đơn; nhóm / loại / cha của khách; bảng voucher chung có lượt dùng.
+   - React làm được ngay, không chờ ai: dòng bán tách tiền giảm theo từng CTKM (`promotions: [{id, amount}]` thay cho một số `promoDiscount`), đơn lưu danh sách CTKM đã áp, ô chọn nguồn bán trên màn bán, fake ghi lượt dùng voucher CTKM. Mã khoản mục / vụ việc gắn vào đâu thì chờ câu A1–A3.
 2. **Nghiệp vụ bán còn thiếu:** thông tin + trạng thái giao hàng; nợ quà; đổi trả khác shop theo cấu hình; CTKM theo kênh và theo kho; bảng giá phân cấp vùng / chi nhánh / kênh.
 3. **Hạch toán:** chi phí CTKM, điểm (chờ Q5-KT), voucher — gửi cùng docs 17 / 19 cho bên kế toán.
 4. **Báo cáo:** khung báo cáo tuỳ chỉnh → nợ quà, quyết toán quà theo khách, điểm (7 báo cáo docs 19), voucher, theo kênh, theo nhóm KH, cảnh báo shop bất thường.

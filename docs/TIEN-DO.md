@@ -19,6 +19,8 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 15 | Đặt `TGS_POS_SSO_SECRET` (chung với server POS) trên WP thật trước khi nối API thật | Thiếu thì vé ký bằng `wp_salt`, server thật sẽ từ chối |
 | 16 | Chạy lại spike thuế trên **đơn thật** (1.000 đơn, kế hoạch gốc) + so với phần JS trình duyệt của POS cũ | Cần DB shop; mẫu hiện tại so với `TGS_POS_Money` |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
+| 19 | Gửi phòng kế toán `docs/CAU-HOI-KE-TOAN-BANHANG-CTKM.md` (22 câu, nhóm A–H) | Chờ người dùng gửi; trả lời về thì cập nhật `YEU-CAU-BANHANG-CTKM.md` |
+| 20 | Dữ liệu nền cho báo cáo / chứng từ CTKM, làm được không chờ ai: tách tiền giảm từng dòng theo CTKM, đơn lưu danh sách CTKM đã áp, ô chọn nguồn bán trên màn bán, fake ghi lượt dùng voucher CTKM | `YEU-CAU-BANHANG-CTKM.md` §7 mục 1 |
 | 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | **Gửi `tgs_pos/docs/ke-hoach-react-api/18-viec-can-ben-ke-toan-lam.md`** (gom #7, #9, #12) |
 
 ## Câu hỏi đang chờ bạn
@@ -28,6 +30,7 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 | Câu | Hỏi gì | Đang chặn việc gì |
 |---|---|---|
 | Q5-KT | **Phòng kế toán** trả lời 4 câu điểm thành viên (`tgs_pos/docs/ke-hoach-react-api/19-diem-thanh-vien-ke-toan.md` §7): 1 điểm = bao nhiêu tiền; điểm hết hạn sau bao lâu; trả hàng trừ lại điểm thế nào; định khoản phương án A (3387) hay B (335) | Định khoản điểm, hoàn hàng trừ điểm |
+| KT-BH | **Phòng kế toán** trả lời 22 câu bán hàng / CTKM (`docs/CAU-HOI-KE-TOAN-BANHANG-CTKM.md`): mã CTKM trên chứng từ, ai chịu chi phí, giá vốn quà, voucher đổi điểm, kho quà, nợ quà, kênh / sàn, nhóm khách, bảng giá, quyền thu ngân, trả hàng, QR hoá đơn, bán buôn, mẫu báo cáo | Hạch toán CTKM, nợ quà, kênh, bán buôn, báo cáo |
 | Q2 | QR VietinBank: giữ cách cũ hay chuyển sang module `pos` | C2 (QR) |
 | Q3 | Hoá đơn điện tử: giữ plugin Viettel cũ hay chuyển sang module `pos` | C5, chốt ca |
 | Q4 | Khối lượng chứng từ chờ duyệt ở ACC14 khi mọi đơn POS sinh chứng từ | Bên kế toán |
@@ -457,3 +460,10 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - Voucher CTKM type 10 không ghi `total_used` / `customer_uses` → giới hạn lượt không chặn. Thêm `record_voucher_usage()` (khoá `GET_LOCK`, khách theo `blog_id:person_id`), POS gọi sau khi ghi đơn (tgs_selling_policy `8bc11c5`, nhánh `react`; phần gọi nằm trong tgs_pos `0357351`).
 - **Kiểm thêm:** bảng + voucher 14/14 PASS (shop1 có bảng, lần sau chỉ đọc 1 option; ghi đúng type 10, chặn lượt 2 mỗi khách, chặn khi hết tổng); chạy lại loyalty 18/18.
 - **Còn:** voucher chỉ kiểm giới hạn lúc áp mã, chưa kiểm lại lúc lưu đơn (hai quầy cùng áp lượt cuối có thể vượt 1). Chưa push (người dùng tự push).
+
+### 03/11 11:53 — Chấm POS React theo yêu cầu Banhang-CTKM + câu hỏi cho phòng kế toán
+- **`docs/YEU-CAU-BANHANG-CTKM.md`:** thêm §1b chấm từng dòng trên POS React (đạt: CTKM đa dạng, chọn nhiều CTKM, 1 bill nhiều CTKM, nhiều hình thức thanh toán, điểm theo khách; còn lại một phần / chưa — chủ yếu vì chưa có báo cáo, hoàn, HĐĐT, server thật). Thêm §1c: danh mục gốc kế toán đã có khoản mục `CPKM` / `CTCS`, nhóm hạch toán quà `NHT02`, lý do `XBA` / `XTA1.4`, hình thức `VOUCHER` (3387), chi nhánh `TGSOL` + kho sàn, cây Ngành → Nhãn → Nhóm — CTKM / kênh phải nối vào các danh mục này. §7 thêm việc React làm được ngay.
+- **Phát hiện ở React:** dòng bán chỉ có tổng `promoDiscount`, không tách theo CTKM; đơn không lưu danh sách CTKM đã áp → chưa đủ cho chứng từ / báo cáo chi phí từng CTKM (tồn đọng #20).
+- **`docs/CAU-HOI-KE-TOAN-BANHANG-CTKM.md` (mới):** 22 câu cho phòng kế toán, mỗi câu ghi điều đã thấy trong danh mục của họ + đề xuất + điều cần chốt; không lặp 6 câu docs 17 và 4 câu docs 19. Nguồn đã đọc: file yêu cầu 14/01 và 02/11 (3 tab), danh mục gốc `tgs-ketoan/bizcity-open-ketoan/db/seeds` (chỉ đọc).
+- **Kiểm:** đối chiếu lại số liệu trích dẫn với tệp danh mục (368 kho cờ KM, 719 / 746 một kho, 2.242 khách buôn, mã ngành rác / trùng); sửa câu G3 sau khi đọc lại `pos-payment.js` (gửi thuế do nhân viên bấm, có thể để gửi sau — không phải tự phát hành mọi bill).
+- **Còn:** người dùng gửi file câu hỏi (#19); làm #20.
