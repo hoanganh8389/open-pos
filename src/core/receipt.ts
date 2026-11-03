@@ -125,6 +125,24 @@ export function buildReceipt(
   }
 }
 
+/**
+ * Bill Z (hàng 0đ không khai thuế: mã đuôi Z, quà chuyển tay) in ngay sau bill chính trong cùng một lượt in, như POS
+ * cũ (docs bill-z-va-hang-tang.md). Không có bill Z thì null.
+ */
+export function buildZReceipt(order: Order, ctx: Parameters<typeof buildReceipt>[1]): ReceiptModel | null {
+  const z = order.zBill
+  if (!z?.lines.length) return null
+  const main = buildReceipt({ ...order, code: z.code, lines: z.lines, subtotal: 0, taxTotal: 0, total: 0, payment: { mode: 'credit' }, usedVouchers: [] }, ctx)
+  return {
+    ...main,
+    loyalty: [],
+    title: 'PHIẾU HÀNG TẶNG (BILL Z)',
+    meta: [...main.meta.slice(0, 1), { label: 'Kèm phiếu bán', value: order.code }, ...main.meta.slice(1)],
+    summary: [{ label: 'Số lượng mặt hàng', value: formatVnd(z.lines.reduce((t, l) => t + l.unitQty, 0)) }],
+    payment: [{ label: 'Hàng tặng kèm', value: 'Không thu tiền' }],
+  }
+}
+
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 

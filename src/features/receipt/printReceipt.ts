@@ -3,7 +3,9 @@ import { RECEIPT_CSS, renderReceiptHtml, type ReceiptModel } from '@/core/receip
 // In bill qua khung ẩn (iframe) để trang in chỉ có bill, khổ 80mm như POS cũ.
 // Bản Capacitor sau này in qua platform/Printer (ESC/POS Bluetooth), dùng cùng ReceiptModel.
 
-export function printReceipt(model: ReceiptModel): Promise<void> {
+/** Nhiều bill (bill chính + bill Z) thì in một lượt, mỗi bill một trang. */
+export function printReceipt(model: ReceiptModel | ReceiptModel[]): Promise<void> {
+  const models = Array.isArray(model) ? model : [model]
   return new Promise((resolve) => {
     const frame = document.createElement('iframe')
     frame.setAttribute('aria-hidden', 'true')
@@ -16,7 +18,7 @@ export function printReceipt(model: ReceiptModel): Promise<void> {
     doc.open()
     doc.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Bill</title>
 <style>@page { size: 80mm auto; margin: 0; } html, body { margin: 0; padding: 0; background: white; } body { padding: 3mm 4mm; } ${RECEIPT_CSS}</style>
-</head><body>${renderReceiptHtml(model)}</body></html>`)
+</head><body>${models.map(renderReceiptHtml).join('<div style="break-after: page"></div>')}</body></html>`)
     doc.close()
     const win = frame.contentWindow!
     const cleanup = () => {

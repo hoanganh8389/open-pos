@@ -17,7 +17,7 @@ test.describe('khách hàng', () => {
 
     await page.keyboard.press('F4')
     await customer.fill('0911222333')
-    await expect(page.getByRole('option')).toHaveText(['Khách Thử E2E0911222333 · 1 đơn'])
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['Khách Thử E2E0911222333 · 1 đơn'])
     await customer.press('Enter')
     await page.getByRole('button', { name: 'Thêm hoá đơn' }).click()
     await expect(customer).toBeVisible() // tab mới: khách lẻ

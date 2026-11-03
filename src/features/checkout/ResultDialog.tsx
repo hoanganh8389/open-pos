@@ -13,11 +13,13 @@ import { ReceiptPreview } from '@/features/receipt/ReceiptPreview'
 type Props = {
   result: SubmitOrderResult | null
   receipt: ReceiptModel | null
+  /** Bill Z in kèm (hàng tặng không khai thuế). */
+  zReceipt?: ReceiptModel | null
   onPrint: () => void
   onClose: () => void
 }
 
-export function ResultDialog({ result, receipt, onPrint, onClose }: Props) {
+export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose }: Props) {
   const order = result?.order
   const cashGiven = order?.payment.mode === 'cash' ? order.payment.cashGiven : undefined
   return (
@@ -72,12 +74,25 @@ export function ResultDialog({ result, receipt, onPrint, onClose }: Props) {
                   </div>
                 </>
               )}
+              {order.zBill && (
+                <div className="flex justify-between">
+                  <dt>Bill Z (hàng tặng, không khai thuế)</dt>
+                  <dd>
+                    {order.zBill.code} · {order.zBill.lines.length} dòng
+                  </dd>
+                </div>
+              )}
               {result && result.attempts > 1 && (
                 <Badge variant="secondary">Gửi {result.attempts} lần do mạng chập chờn — không tạo trùng</Badge>
               )}
             </dl>
           )}
-          {receipt && <ReceiptPreview model={receipt} />}
+          {receipt && (
+            <div className="max-h-[60vh] space-y-3 overflow-auto">
+              <ReceiptPreview model={receipt} />
+              {zReceipt && <ReceiptPreview model={zReceipt} />}
+            </div>
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onPrint} disabled={!receipt}>

@@ -1,0 +1,32 @@
+import { NavLink } from 'react-router-dom'
+import { cn } from '@/lib/utils'
+
+// Menu các màn React. Thứ tự theo menu POS cũ (bán hàng trước, rồi tra cứu, cuối là chốt ca).
+
+const ITEMS = [
+  { to: '/sale', label: 'Bán hàng' },
+  { to: '/orders', label: 'Đơn hàng' },
+  { to: '/returns', label: 'Hoàn hàng' },
+  { to: '/customers', label: 'Khách hàng' },
+  { to: '/customer-lookup', label: 'Tra cứu khách' },
+  { to: '/overview', label: 'Tổng quan' },
+  { to: '/shift', label: 'Chốt ca' },
+]
+
+export function AppNav() {
+  return (
+    <nav aria-label="Menu POS" className="flex shrink-0 gap-1 overflow-x-auto border-b bg-card px-3 py-1">
+      {ITEMS.map((i) => (
+        <NavLink
+          key={i.to}
+          to={i.to}
+          className={({ isActive }) =>
+            cn('rounded-md px-3 py-1 text-sm whitespace-nowrap hover:bg-accent', isActive && 'bg-primary text-primary-foreground hover:bg-primary')
+          }
+        >
+          {i.label}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}

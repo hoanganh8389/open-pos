@@ -1,12 +1,16 @@
 import { Suspense } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
+import { AppNav } from './AppNav'
 import { FakeDataBanner } from './FakeDataBanner'
 
 export function RootLayout() {
+  // Màn prototype cũ ở /pos/ có menu riêng.
+  const legacy = useLocation().pathname === '/'
   return (
     // Dải cảnh báo ở trên, phần còn lại của màn cho trang (màn bán hàng dùng h-full để vừa khít).
     <div className="flex h-dvh flex-col">
       <FakeDataBanner />
+      {!legacy && <AppNav />}
       <div className="min-h-0 flex-1 overflow-auto">
         <Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Đang tải…</div>}>
           <Outlet />

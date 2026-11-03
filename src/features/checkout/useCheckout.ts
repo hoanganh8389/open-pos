@@ -25,9 +25,11 @@ export function useCheckout(nameOf: (sku: string) => string) {
   const [result, setResult] = useState<SubmitOrderResult | null>(null)
 
   function check(tab: InvoiceTab, priced?: PricedTab): string | null {
-    if (!boot.data) return 'Chưa tải xong thông tin ca bán.'
-    if (!boot.data.openShift) return 'Chưa mở ca bán hàng.'
-    return precheck(tab, { minTotal: boot.data.minTotal }, priced)
+    // Đọc thẳng cache, không theo lần vẽ gần nhất: bootstrap vừa tải lại (mở / chốt ca) thì dùng ngay bản mới.
+    const data = queryClient.getQueryData<Bootstrap>(['bootstrap']) ?? boot.data
+    if (!data) return 'Chưa tải xong thông tin ca bán.'
+    if (!data.openShift) return 'Chưa mở ca bán hàng.'
+    return precheck(tab, { minTotal: data.minTotal }, priced)
   }
 
   async function send(tabId: string, key: string, draft: OrderDraft) {
@@ -66,15 +68,16 @@ export function useCheckout(nameOf: (sku: string) => string) {
 
   function pay(tab: InvoiceTab, payment: PaymentDraft, priced?: PricedTab) {
     const reason = check(tab, priced)
-    if (reason || !boot.data?.openShift) return toast.error(reason)
+    const data = queryClient.getQueryData<Bootstrap>(['bootstrap']) ?? boot.data
+    if (reason || !data?.openShift) return toast.error(reason)
     const key = uuidv7()
     const draft = buildDraft(
       tab,
       {
-        shiftId: boot.data.openShift.id,
-        reservedCode: boot.data.reservedCodes.sale[0],
-        promotionsVersion: boot.data.promotionsVersion,
-        minTotal: boot.data.minTotal,
+        shiftId: data.openShift.id,
+        reservedCode: data.reservedCodes.sale[0],
+        promotionsVersion: data.promotionsVersion,
+        minTotal: data.minTotal,
         businessDate: localBusinessDate(),
       },
       payment,

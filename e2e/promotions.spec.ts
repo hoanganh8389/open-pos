@@ -42,7 +42,9 @@ test.describe('khuyến mãi', () => {
     await expect(gift).toContainText('100045001Z')
     await expect(payable(page)).toContainText('650.000')
     const result = await payCash(page)
-    await expect(result).toContainText('Số dòng hàng2')
+    // Quà mã đuôi Z tách sang bill Z, in kèm ngay sau bill chính
+    await expect(result).toContainText('Số dòng hàng1')
+    await expect(result).toContainText('PHIẾU HÀNG TẶNG (BILL Z)')
     await expect(result).toContainText('100045001Z')
   })
 

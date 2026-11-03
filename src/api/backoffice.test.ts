@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { CORE_VERSION, cartTotals, computePromotions, uuidv7 } from '@tgs/pos-core'
+import { localBusinessDate } from '@/features/checkout/checkout'
 import { buildPromoLookups, promoId, promoNow } from '@/features/promotions/promoLookups'
 import { db, resetDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
@@ -25,6 +26,8 @@ beforeEach(async () => {
   catalog = await api.get<PromotionCatalog>('/pos/promotions')
 })
 
+// Phiếu hoàn lấy ngày theo giờ máy, nên đơn cũng phải là hôm nay để lọc cùng khoảng.
+const TODAY = localBusinessDate()
 const BIOMIL = '100021001' // 325.000đ, 8% — chương trình 103 tặng 1 hộp Me n Mil mã Z khi mua 2
 const KUN = '160219002' // 14.000đ
 
@@ -41,7 +44,7 @@ function draft(sku: string, qty: number, promoIds: number[] = [], over: Partial<
   const total = cartTotals([{ sku, unitPrice: p.price, qty, taxRate: p.taxRate, ...(promo ? { manualDiscount: { kind: 'amount' as const, value: promo } } : {}) }]).total
   return {
     id: uuidv7(),
-    businessDate: '2026-11-03',
+    businessDate: TODAY,
     shiftId: db.shift?.id ?? '',
     exportReasonCode: 'XBA',
     customer: { retail: true },
@@ -124,14 +127,14 @@ describe('đơn hàng, tổng quan', () => {
     const b = await sell(draft(BIOMIL, 2, [103], { saleSource: boot.saleSources[2]!.code }))
     await post('/pos/returns', returnDraft(a, [{ lineId: a.lines[0]!.lineId, qty: 1 }]))
 
-    const all = await request<Order[]>('/pos/reports/orders', { query: { from: '2026-11-03', to: '2026-11-03' } })
+    const all = await request<Order[]>('/pos/reports/orders', { query: { from: TODAY, to: TODAY } })
     expect(all.data.map((o) => o.code)).toEqual([b.code, a.code])
     expect(all.meta?.sums?.total).toBe(a.total + b.total)
     const bySource = await api.get<Order[]>('/pos/reports/orders', { saleSource: boot.saleSources[2]!.code })
     expect(bySource.map((o) => o.code)).toEqual([b.code])
     expect((await api.get<Order[]>('/pos/reports/orders', { q: a.code })).map((o) => o.id)).toEqual([a.id])
 
-    const d = await api.get<Dashboard>('/pos/reports/dashboard', { from: '2026-11-03', to: '2026-11-03' })
+    const d = await api.get<Dashboard>('/pos/reports/dashboard', { from: TODAY, to: TODAY })
     expect(d).toMatchObject({ orderCount: 2, total: a.total + b.total, returnCount: 1 })
     expect(d.net).toBe(d.total - d.returnTotal)
     expect(d.byPayment).toEqual([{ method: 'cash', name: 'Tiền mặt', amount: a.total + b.total }])

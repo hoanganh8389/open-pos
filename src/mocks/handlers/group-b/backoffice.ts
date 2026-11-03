@@ -2,6 +2,7 @@ import { HttpResponse, http } from 'msw'
 import { matchesAllWords, normalizePhone, requestHash, uuidv7 } from '@tgs/pos-core'
 import type { Dashboard, MethodAmount, Order, Returnable, ReturnableLine, ReturnDraft, ReturnOrder, ShiftCloseDraft, ShiftReport, ShiftSummary } from '@/api/types'
 import { localBusinessDate } from '@/features/checkout/checkout'
+import { refundFor } from '@/features/returns/refund'
 import { PAYMENT_METHODS, SALE_SOURCES, db, nextReturnCode } from '../../db'
 import { fail, guard, ok, url } from '../../respond'
 
@@ -80,12 +81,6 @@ export function returnableOf(order: Order): Returnable {
   if (order.promotions.length) warnings.push('Đơn có khuyến mãi: hoàn một phần thì tiền hoàn tính theo số khách đã trả cho dòng; luật thu hồi quà / giảm giá chờ phòng kế toán (câu G1).')
   if (order.loyalty && (order.loyalty.earned > 0 || order.loyalty.redeemed > 0)) warnings.push('Đơn có tích / đổi điểm: chưa trừ lại điểm khi hoàn (chờ Q5-KT câu 3).')
   return { order, lines, warnings }
-}
-
-/** Tiền hoàn của một dòng: theo tỉ lệ số lượng; hoàn nốt phần còn lại thì trả đúng số tiền còn lại (không lệch 1đ). */
-export function refundFor(l: ReturnableLine, qty: number): number {
-  if (l.returnedQty + qty >= l.soldQty) return l.lineTotal - l.refundedAmount
-  return Math.round((l.lineTotal * qty) / l.soldQty)
 }
 
 function createReturn(d: ReturnDraft): { status: number; body: unknown } {

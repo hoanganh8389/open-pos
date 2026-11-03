@@ -1,0 +1,192 @@
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Loader2, Printer } from 'lucide-react'
+import { toast } from 'sonner'
+import { formatVnd, uuidv7 } from '@tgs/pos-core'
+import { ApiError, request } from '@/api/client'
+import { useBootstrap } from '@/api/hooks'
+import { useCurrentShift } from '@/api/hooks/backoffice'
+import type { ShiftReport, ShiftSummary } from '@/api/types'
+import { USES_FAKE_DATA } from '@/app/env'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { NumberCell } from '@/shared/ui/NumberCell'
+import { Empty, PageShell, Stat } from '@/shared/ui/page'
+import { shortTime } from '@/shared/ui/time'
+import { printReceipt } from '@/features/receipt/printReceipt'
+import { buildShiftReceipt } from './shiftReceipt'
+
+// Chốt ca (POS cũ: menu tài khoản → Chốt ca, shift_close_forced): xem số liệu ca, đếm két, chốt; còn việc dở (đơn
+// chờ QR, hoá đơn chưa gửi thuế…) thì chặn, muốn chốt vẫn được nhưng phải ghi lý do. Chốt xong in phiếu chốt ca,
+// mở ca mới với tiền đầu ca.
+
+export default function ShiftPage() {
+  const shift = useCurrentShift()
+  const [report, setReport] = useState<ShiftReport | null>(null)
+  return (
+    <PageShell title="Chốt ca">
+      {report ? (
+        <ReportView report={report} onDone={() => setReport(null)} />
+      ) : shift.isPending ? (
+        <Empty>Đang tải…</Empty>
+      ) : shift.data ? (
+        <CloseForm key={shift.data.id} s={shift.data} onClosed={setReport} />
+      ) : (
+        <OpenForm />
+      )}
+    </PageShell>
+  )
+}
+
+function useRefreshAfterShift() {
+  const queryClient = useQueryClient()
+  // Thông tin ca của màn bán (bootstrap) tải lại NGAY, kể cả khi màn bán chưa mở: sang màn bán bấm F9 liền thì đã
+  // thấy ca mới (chỉ đánh dấu cũ thì màn bán còn đọc bản "chưa mở ca" tới khi tải xong).
+  return async () => {
+    for (const key of [['shift'], ['dashboard']]) void queryClient.invalidateQueries({ queryKey: key })
+    await queryClient.refetchQueries({ queryKey: ['bootstrap'] })
+  }
+}
+
+function Summary({ s }: { s: ShiftSummary }) {
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">
+        Ca mở lúc {shortTime(s.openedAt)} · {s.cashier}
+      </p>
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <Stat label="Số đơn" value={s.orderCount} money={false} />
+        <Stat label="Doanh thu" value={s.total} />
+        <Stat label="Tiền đầu ca" value={s.openingCash} />
+        <Stat label="Tiền mặt bán" value={s.cashSales} />
+        <Stat label={`Tiền mặt hoàn (${s.returnCount} phiếu)`} value={s.cashRefunds} />
+        <Stat label="Két phải có" value={s.expectedCash} />
+      </div>
+      <ul className="rounded-lg border bg-card p-3 text-sm">
+        {s.byPayment.map((m) => (
+          <li key={m.method} className="flex justify-between">
+            <span>{m.name}</span>
+            <span>{formatVnd(m.amount)}</span>
+          </li>
+        ))}
+        {!s.byPayment.length && <li className="text-muted-foreground">Chưa có đơn trong ca.</li>}
+      </ul>
+    </>
+  )
+}
+
+function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport) => void }) {
+  const [counted, setCounted] = useState<number | undefined>()
+  const [note, setNote] = useState('')
+  const [key] = useState(uuidv7)
+  const [busy, setBusy] = useState(false)
+  const refresh = useRefreshAfterShift()
+  const force = s.blockers.length > 0
+  const diff = counted === undefined ? undefined : counted - s.expectedCash
+
+  async function close() {
+    if (counted === undefined) return toast.error('Nhập số tiền mặt đếm được trong két.')
+    if (force && !note.trim()) return toast.error('Còn việc dở trong ca: ghi lý do vẫn chốt.')
+    setBusy(true)
+    try {
+      const body = { shiftId: s.id, countedCash: counted, ...(force ? { force: true } : {}), ...(note.trim() ? { note: note.trim() } : {}) }
+      const { data } = await request<ShiftReport>('/pos/shifts/close', { method: 'POST', body, idempotencyKey: key })
+      await refresh()
+      onClosed(data)
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Không chốt được ca, thử lại.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <Summary s={s} />
+      {force && (
+        <div role="alert" className="rounded-lg border border-destructive bg-destructive/10 p-3 text-sm">
+          <p className="font-medium">Còn {s.blockers.length} việc chưa xong trong ca:</p>
+          <ul className="list-disc pl-5">
+            {s.blockers.map((b) => (
+              <li key={b.kind + b.ref}>{b.message}</li>
+            ))}
+          </ul>
+          <p>Nên xử lý xong rồi mới chốt. Vẫn chốt thì ghi lý do bên dưới.</p>
+        </div>
+      )}
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
+        <label className="text-sm">
+          Tiền mặt đếm được
+          <NumberCell aria-label="Tiền mặt đếm được" format="money" className="mt-1 w-40" value={counted} onCommit={setCounted} />
+        </label>
+        {diff !== undefined && (
+          <span className={diff < 0 ? 'text-destructive' : diff > 0 ? 'text-warning' : 'text-success'}>
+            {diff === 0 ? 'Khớp két' : diff < 0 ? `Thiếu ${formatVnd(-diff)}` : `Thừa ${formatVnd(diff)}`}
+          </span>
+        )}
+        <label className="min-w-64 flex-1 text-sm">
+          {force ? 'Lý do vẫn chốt (bắt buộc)' : 'Ghi chú'}
+          <Input aria-label="Ghi chú chốt ca" className="mt-1" value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        <Button variant={force ? 'destructive' : 'default'} disabled={busy} onClick={() => void close()}>
+          {busy && <Loader2 className="animate-spin" />} {force ? 'Vẫn chốt ca' : 'Chốt ca'}
+        </Button>
+      </div>
+    </>
+  )
+}
+
+function ReportView({ report, onDone }: { report: ShiftReport; onDone: () => void }) {
+  const boot = useBootstrap()
+  const print = () =>
+    boot.data && void printReceipt(buildShiftReceipt(report, { store: { name: boot.data.branch.name }, test: USES_FAKE_DATA }))
+  return (
+    <>
+      <div role="status" className="rounded-lg border bg-card p-3">
+        Đã chốt ca lúc {shortTime(report.closedAt)}.{' '}
+        <strong>
+          {report.difference === 0 ? 'Két khớp.' : report.difference < 0 ? `Két thiếu ${formatVnd(-report.difference)}.` : `Két thừa ${formatVnd(report.difference)}.`}
+        </strong>
+        {report.forced && ` Chốt khi còn việc dở: ${report.note}`}
+      </div>
+      <Summary s={report} />
+      <div className="flex gap-2">
+        <Button variant="outline" onClick={print}>
+          <Printer /> In phiếu chốt ca
+        </Button>
+        <Button onClick={onDone}>Mở ca mới</Button>
+      </div>
+    </>
+  )
+}
+
+function OpenForm() {
+  const [cash, setCash] = useState<number | undefined>(0)
+  const [key] = useState(uuidv7)
+  const [busy, setBusy] = useState(false)
+  const refresh = useRefreshAfterShift()
+  async function open() {
+    setBusy(true)
+    try {
+      await request('/pos/shifts/open', { method: 'POST', body: { openingCash: cash ?? 0 }, idempotencyKey: key })
+      await refresh()
+      toast.success('Đã mở ca mới.')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Không mở được ca, thử lại.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
+      <p className="w-full text-sm">Chưa có ca đang mở. Đếm tiền đầu ca trong két rồi mở ca để bán.</p>
+      <label className="text-sm">
+        Tiền đầu ca
+        <NumberCell aria-label="Tiền đầu ca" format="money" className="mt-1 w-40" value={cash} onCommit={setCash} />
+      </label>
+      <Button disabled={busy} onClick={() => void open()}>
+        Mở ca
+      </Button>
+    </div>
+  )
+}

@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
@@ -29,7 +30,7 @@ import { VerifyDialog } from '@/features/checkout/VerifyDialog'
 import { verifyCart, type CartIssue } from '@/features/checkout/verifyCart'
 import { useCheckout } from '@/features/checkout/useCheckout'
 import { printReceipt } from '@/features/receipt/printReceipt'
-import { buildReceipt } from '@/core/receipt'
+import { buildReceipt, buildZReceipt } from '@/core/receipt'
 import { USES_FAKE_DATA } from '@/app/env'
 
 // Màn bán hàng mới (docs 07 §2 features/sale). Bố cục theo màn cũ để thu ngân quen tay:
@@ -160,15 +161,15 @@ export default function SaleScreen() {
     [boot.data],
   )
   const nextCode = boot.data?.reservedCodes.sale[0]
-  const receipt =
-    checkout.result && boot.data
-      ? buildReceipt(checkout.result.order, {
-          store: { name: boot.data.branch.name, address: boot.data.branch.address },
-          cashier: boot.data.user.name,
-          test: USES_FAKE_DATA,
-          methodName: (code) => boot.data?.paymentMethods.find((m) => m.code === code)?.name ?? code,
-        })
-      : null
+  const receiptCtx = boot.data && {
+    store: { name: boot.data.branch.name, address: boot.data.branch.address },
+    cashier: boot.data.user.name,
+    test: USES_FAKE_DATA,
+    methodName: (code: string) => boot.data?.paymentMethods.find((m) => m.code === code)?.name ?? code,
+  }
+  const receipt = checkout.result && receiptCtx ? buildReceipt(checkout.result.order, receiptCtx) : null
+  // Bill Z in liền sau bill chính, cùng một lượt in (POS cũ).
+  const zReceipt = checkout.result && receiptCtx ? buildZReceipt(checkout.result.order, receiptCtx) : null
 
   return (
     <div className="flex h-full flex-col gap-3 bg-muted/40 p-3">
@@ -199,12 +200,15 @@ export default function SaleScreen() {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <Badge variant="outline">Số phiếu: {nextCode ?? 'hết dải'}</Badge>
               <Badge variant="outline">{new Date().toLocaleDateString('vi-VN')}</Badge>
-              <Badge variant="outline">
-                Ca mở lúc{' '}
-                {boot.data.openShift
-                  ? new Date(boot.data.openShift.openedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-                  : '—'}
-              </Badge>
+              {boot.data.openShift ? (
+                <Badge variant="outline">
+                  Ca mở lúc {new Date(boot.data.openShift.openedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                </Badge>
+              ) : (
+                <Badge variant="destructive" asChild>
+                  <Link to="/shift">Chưa mở ca — bấm để mở ca</Link>
+                </Badge>
+              )}
               {catalog.data?.source === 'stale' && (
                 <Badge variant="destructive" title="Không tải được danh mục mới; đang bán theo bản đã lưu trên máy">
                   Danh mục lưu lúc {new Date(catalog.data.savedAt).toLocaleString('vi-VN')}
@@ -345,7 +349,8 @@ export default function SaleScreen() {
       <ResultDialog
         result={checkout.result}
         receipt={receipt}
-        onPrint={() => receipt && void printReceipt(receipt)}
+        zReceipt={zReceipt}
+        onPrint={() => receipt && void printReceipt(zReceipt ? [receipt, zReceipt] : receipt)}
         onClose={() => {
           checkout.clearResult()
           searchRef.current?.focus()

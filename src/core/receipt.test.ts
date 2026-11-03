@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Order } from '@/api/types'
-import { buildReceipt, maskPhone, renderReceiptHtml } from './receipt'
+import { buildReceipt, buildZReceipt, maskPhone, renderReceiptHtml } from './receipt'
 
 const order: Order = {
   id: 'o1',
@@ -73,5 +73,18 @@ describe('bill bán hàng', () => {
       { label: 'Voucher 20K (32 tờ)', value: '640.000' },
       { label: 'Khách thanh toán', value: '662.000' },
     ])
+  })
+})
+
+describe('bill Z', () => {
+  const ctx = { store: { name: 'Shop 1' }, cashier: 'Thu ngân A' }
+  it('không có bill Z → null; có → in hàng tặng, ghi kèm phiếu bán, không thu tiền', () => {
+    expect(buildZReceipt(order, ctx)).toBeNull()
+    const gift = { ...order.lines[1]!, lineId: 'z1', sku: '100045001Z', name: 'Me n Mil', unitPrice: 0, amount: 0, taxAmount: 0, isGift: true }
+    const z = buildZReceipt({ ...order, zBill: { code: '26001BT10000Z', lines: [gift] } }, ctx)!
+    expect(z.title).toBe('PHIẾU HÀNG TẶNG (BILL Z)')
+    expect(z.meta.slice(0, 2)).toEqual([{ label: 'Số HĐ', value: '26001BT10000Z' }, { label: 'Kèm phiếu bán', value: '26001BT10000' }])
+    expect(z.items).toEqual([expect.objectContaining({ sku: '100045001Z', total: '0' })])
+    expect(z.payment).toEqual([{ label: 'Hàng tặng kèm', value: 'Không thu tiền' }])
   })
 })

@@ -106,10 +106,9 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
 
   const offline = Boolean(draft.offlineCreatedAt)
   if (!draft.lines?.length) return error('VALIDATION_ERROR', 422, { field: 'lines' }, 'Giỏ hàng trống')
-  // Ca đã chốt: không nhận đơn mới vào ca đó (đơn offline thì vẫn nhận, khách đã trả tiền).
-  if (!offline && (!db.shift || db.shift.id !== draft.shiftId)) {
-    return error('CONFLICT', 409, { field: 'shiftId' }, db.shift ? 'Ca bán đã đổi, tải lại trang để bán vào ca mới' : 'Ca bán đã chốt, mở ca mới để bán tiếp')
-  }
+  // Chưa mở ca (đã chốt ca cũ) → không nhận đơn mới. Đơn mang mã ca cũ mà đang có ca mở (gửi lại sau khi tải trang /
+  // đổi ca) thì vẫn nhận, tính vào ca đang mở: đơn đó khách đã trả tiền. Đơn offline luôn nhận.
+  if (!offline && !db.shift) return error('CONFLICT', 409, { field: 'shiftId' }, 'Ca bán đã chốt, mở ca mới để bán tiếp')
 
   // Giá và thuế do "server" quyết định; client chỉ gửi giá để so lệch.
   type Priced = { draft: OrderDraft['lines'][number]; name: string; unitName: string; unitRatio: number; unitPrice: number; taxRate: number }
