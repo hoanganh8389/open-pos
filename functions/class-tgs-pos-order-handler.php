@@ -707,6 +707,9 @@ class TGS_POS_Order_Handler
                 'receipt_ids' => $receipt_ids,
                 'export_ledger_id' => $export_ledger_id,
                 'promo_split' => $promo_split,
+                // local_ledger_person_id sau khi đã tra/tạo khách — tích điểm cần
+                // cả khách mới tạo theo SĐT, không chỉ tgs_person_id client gửi.
+                'customer_id' => $customer_id,
             ];
 
         } catch (Exception $e) {

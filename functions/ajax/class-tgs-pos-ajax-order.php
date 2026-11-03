@@ -1032,6 +1032,22 @@ class TGS_POS_Ajax_Order
         self::release_reserved_sale_code($sale_code);
         self::invalidate_dashboard_cache();
 
+        $sale_person_id = intval($result['customer_id'] ?? 0) ?: intval($args['tgs_person_id'] ?? 0);
+        $loyalty_data = self::apply_loyalty_after_sale(
+            intval($result['order_id']),
+            (string) $result['sale_code'],
+            $sale_person_id,
+            $args
+        );
+
+        // Ghi lượt dùng mã voucher CTKM (type 10) để giới hạn tổng / mỗi khách có hiệu lực.
+        if (function_exists('tgs_selling_policy_record_voucher_usage') && !empty($args['applied_promotions'])) {
+            tgs_selling_policy_record_voucher_usage($args['applied_promotions'], [
+                'customer_id' => $sale_person_id,
+                'store_id' => get_current_blog_id(),
+            ]);
+        }
+
         /*
          * Phiếu tách hàng mã Z (nếu có) phải đi kèm phản hồi: màn review thuế
          * và bước in bill cần biết đơn này ra MẤY phiếu, mã nào.
@@ -1039,7 +1055,7 @@ class TGS_POS_Ajax_Order
         $promo_split = is_array($result['promo_split'] ?? null) ? $result['promo_split'] : null;
 
         // Format response
-        return [
+        return array_merge([
             'order_id' => $result['order_id'],
             'sale_code' => $result['sale_code'],
             // Mã khách gửi lên bị trùng nên hệ thống đã đổi — JS báo nhân viên.
@@ -1072,7 +1088,175 @@ class TGS_POS_Ajax_Order
             'message' => !empty($args['exchange_return_code'])
                 ? 'Đã tạo phiếu hoàn ' . $args['exchange_return_code'] . ' và phiếu bán ' . $result['sale_code']
                 : 'Đơn hàng đã được tạo thành công',
+        ], $loyalty_data);
+    }
+
+    /**
+     * Tích điểm / trừ điểm / phát + tiêu voucher đổi điểm sau khi phiếu bán đã ghi sổ.
+     *
+     * Khối này nằm trong save_order trước khi tách sang TGS_POS_Order_Handler
+     * (commit 3fa55f9) và bị rơi mất lúc tách — POS chỉ còn preview điểm.
+     * Đặt ở commit_pos_sale để cả đường tiền mặt lẫn đường QR (commit sau khi
+     * tiền về) đều chạy đúng một lần. Lỗi loyalty không làm hỏng đơn đã ghi.
+     *
+     * @return array Các trường loyalty gộp vào response (points_earned, issued_vouchers, loyalty_warnings…)
+     */
+    private static function apply_loyalty_after_sale($sale_ledger_id, $sale_code, $person_id, array $args)
+    {
+        global $wpdb;
+
+        $points_used = intval($args['points_used'] ?? 0);
+        $selected_rewards = is_array($args['selected_rewards'] ?? null) ? array_values($args['selected_rewards']) : [];
+        $applied_promotions = is_array($args['applied_promotions'] ?? null) ? array_values($args['applied_promotions']) : [];
+        $items = is_array($args['items'] ?? null) ? $args['items'] : [];
+        $total = floatval($args['total'] ?? 0);
+
+        $data = [
+            'points_used' => $points_used,
+            'issued_vouchers' => [],
         ];
+
+        if ($sale_ledger_id <= 0 || $person_id <= 0) {
+            return $data;
+        }
+
+        try {
+            $person_table = $wpdb->prefix . 'local_ledger_person';
+            $person_info = $wpdb->get_row($wpdb->prepare(
+                "SELECT user_wp_id, local_ledger_person_name, local_ledger_person_phone FROM $person_table WHERE local_ledger_person_id = %d",
+                $person_id
+            ));
+
+            if (!$person_info || empty($person_info->user_wp_id)) {
+                // Khách chưa liên kết tài khoản WP → điểm không được ghi nhận; báo về frontend
+                $data['loyalty_warnings'] = ['Khách hàng chưa có tài khoản liên kết, điểm tích lũy chưa được ghi nhận.'];
+                self::merge_order_meta($sale_ledger_id, $data);
+                return $data;
+            }
+
+            $user_wp_id = intval($person_info->user_wp_id);
+            $loyalty_warnings = [];
+            $loyalty_settings = class_exists('TGS_Loyalty_DB') ? TGS_Loyalty_DB::get_settings() : [];
+
+            if (class_exists('TGS_Loyalty_DB')) {
+                TGS_Loyalty_DB::ensure_wallet($user_wp_id);
+            }
+
+            // Engine loyalty không tự chống ghi trùng — chặn theo log của phiếu này.
+            $log_table = $wpdb->prefix . 'global_loyalty_log';
+            $logged_types = $wpdb->get_col($wpdb->prepare(
+                "SELECT DISTINCT log_type FROM $log_table WHERE reference_type = 'sale_order' AND reference_id = %s",
+                (string) $sale_ledger_id
+            ));
+            $logged_types = is_array($logged_types) ? $logged_types : [];
+
+            if ($points_used > 0 && !in_array('redeem', $logged_types, true)) {
+                if (empty($loyalty_settings['enable_pos_redeem'])) {
+                    $loyalty_warnings[] = 'POS redeem loyalty đang bị tắt trong cài đặt.';
+                } elseif (function_exists('tgs_loyalty_redeem_points')) {
+                    $redeem_result = tgs_loyalty_redeem_points($user_wp_id, $points_used, [
+                        'reference_id' => (string) $sale_ledger_id,
+                        'reference_type' => 'sale_order',
+                        'description' => 'Đổi quà từ POS - ' . $sale_code,
+                    ]);
+
+                    if (!empty($redeem_result['success'])) {
+                        $data['points_redeemed'] = $redeem_result['points_redeemed'] ?? $points_used;
+                        $data['loyalty_points_before'] = $redeem_result['points_before'] ?? 0;
+                        $data['loyalty_points_after'] = $redeem_result['points_after'] ?? 0;
+
+                        if (function_exists('tgs_loyalty_issue_reward_vouchers') && !empty($selected_rewards)) {
+                            $issued_vouchers = tgs_loyalty_issue_reward_vouchers($user_wp_id, $selected_rewards, [
+                                'customer_id' => $person_id,
+                                'sale_ledger_id' => $sale_ledger_id,
+                                'sale_code' => $sale_code,
+                                'store_id' => get_current_blog_id(),
+                            ]);
+                            if (!empty($issued_vouchers)) {
+                                $data['issued_vouchers'] = array_values($issued_vouchers);
+                            }
+                        }
+                    } else {
+                        $loyalty_warnings[] = $redeem_result['message'] ?? 'Không thể trừ điểm loyalty.';
+                    }
+                } else {
+                    $loyalty_warnings[] = 'Plugin loyalty chưa sẵn sàng để trừ điểm.';
+                }
+            }
+
+            $loyalty_cart_items = [];
+            foreach ($items as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                $qty = intval($item['qty'] ?? $item['quantity'] ?? 1);
+                $is_gift = !empty($item['isGift']) || !empty($item['is_gift']) || !empty($item['gift']) || !empty($item['reward']);
+                if ($qty <= 0 || $is_gift) {
+                    continue;
+                }
+                $loyalty_cart_items[] = [
+                    'sku' => sanitize_text_field($item['sku'] ?? $item['product_sku'] ?? ''),
+                    'qty' => $qty,
+                    'price' => floatval($item['price'] ?? 0),
+                ];
+            }
+
+            if (in_array('earn', $logged_types, true)) {
+                // Đã tích cho phiếu này rồi (gọi lại) — không cộng lần hai.
+            } elseif (empty($loyalty_settings['enable_pos_earn'])) {
+                $loyalty_warnings[] = 'POS earn loyalty đang bị tắt trong cài đặt.';
+            } elseif (function_exists('tgs_loyalty_earn_points')) {
+                $earn_result = tgs_loyalty_earn_points($user_wp_id, $total, [
+                    'store_id' => get_current_blog_id(),
+                    'reference_id' => (string) $sale_ledger_id,
+                    'reference_type' => 'sale_order',
+                    'cart_items' => $loyalty_cart_items,
+                    'customer_name' => $person_info->local_ledger_person_name,
+                    'customer_phone' => $person_info->local_ledger_person_phone,
+                ]);
+
+                if (!empty($earn_result['success'])) {
+                    $data['points_earned'] = $earn_result['points_earned'] ?? 0;
+                    $data['loyalty_tier'] = $earn_result['tier'] ?? '';
+                    $data['loyalty_points_after'] = $earn_result['points_after'] ?? ($data['loyalty_points_after'] ?? 0);
+                } elseif (!empty($earn_result['message']) && $earn_result['message'] !== 'Không có chính sách tích điểm phù hợp.') {
+                    $loyalty_warnings[] = $earn_result['message'];
+                }
+            } else {
+                $loyalty_warnings[] = 'Plugin loyalty chưa sẵn sàng để tích điểm.';
+            }
+
+            if (function_exists('tgs_loyalty_consume_issued_vouchers') && !empty($applied_promotions)) {
+                $consumed_vouchers = tgs_loyalty_consume_issued_vouchers($applied_promotions, [
+                    'sale_ledger_id' => $sale_ledger_id,
+                    'sale_code' => $sale_code,
+                ]);
+                if (!empty($consumed_vouchers)) {
+                    $data['consumed_vouchers'] = array_values($consumed_vouchers);
+                }
+            }
+
+            if (!empty($loyalty_warnings)) {
+                $data['loyalty_warnings'] = $loyalty_warnings;
+            }
+        } catch (Exception $e) {
+            $data['loyalty_warnings'] = ['Lỗi tích điểm: ' . $e->getMessage()];
+        }
+
+        self::merge_order_meta($sale_ledger_id, [
+            'selected_rewards' => $selected_rewards,
+            'points_used' => $points_used,
+            'points_redeemed' => $data['points_redeemed'] ?? 0,
+            'points_earned' => $data['points_earned'] ?? 0,
+            'issued_vouchers' => $data['issued_vouchers'] ?? [],
+            'consumed_vouchers' => $data['consumed_vouchers'] ?? [],
+            'loyalty_points_before' => $data['loyalty_points_before'] ?? 0,
+            'loyalty_points_after' => $data['loyalty_points_after'] ?? 0,
+            'loyalty_tier' => $data['loyalty_tier'] ?? '',
+            'loyalty_warnings' => $data['loyalty_warnings'] ?? [],
+        ]);
+
+        return $data;
     }
 
     /**
