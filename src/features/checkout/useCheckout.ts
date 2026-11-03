@@ -47,6 +47,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
       void queryClient.invalidateQueries({ queryKey: ['stock'] })
       // Điểm của khách vừa đổi (tích / đổi điểm) → tải lại.
       void queryClient.invalidateQueries({ queryKey: ['loyalty', 'customer'] })
+      // Đơn có mã giảm giá: lượt đã dùng của chương trình đổi → tải lại để quầy này cũng thấy mã hết lượt.
+      if (res.order.promotions.some((x) => x.viaCoupon)) void queryClient.invalidateQueries({ queryKey: ['promotions'] })
       setResult(res)
     } catch (err) {
       const f = classifyFailure(err, nameOf)

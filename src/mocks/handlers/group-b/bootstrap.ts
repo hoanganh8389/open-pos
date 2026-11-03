@@ -1,7 +1,7 @@
 import { http } from 'msw'
 import { CORE_VERSION, uuidv7 } from '@tgs/pos-core'
 import type { Bootstrap, SequenceReservation } from '@/api/types'
-import { MIN_TOTAL, PAYMENT_METHODS, db, issueSaleCodes } from '../../db'
+import { MIN_TOTAL, PAYMENT_METHODS, SALE_SOURCES, db, issueSaleCodes } from '../../db'
 import { FAKE_PROMOTIONS_VERSION } from '../../fakePromotions'
 import { FAKE_LOYALTY } from '../../fakeLoyalty'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
@@ -29,10 +29,7 @@ export const bootstrapHandlers = [
       menu: ['sale', 'orders', 'customers', 'reports'],
       paymentMethods: PAYMENT_METHODS,
       exportReasons: [{ code: 'XBA', name: 'Xuất bán' }],
-      saleSources: [
-        { code: 'counter', name: 'Tại quầy' },
-        { code: 'phone', name: 'Điện thoại' },
-      ],
+      saleSources: SALE_SOURCES,
       minTotal: MIN_TOTAL,
       openShift: { id: shiftId, openedAt: shiftOpenedAt },
       reservedCodes: { sale: reservedFor(deviceIdOf(request)) },

@@ -29,11 +29,11 @@ const BIOMIL = '100021001' // 325.000đ / lon — chương trình quà 103
 const BLEVIT = '100033020' // 122.000đ / hộp — chương trình đổi giá 101 (còn 110.000 từ 2 hộp)
 
 /** Máy bán: tính khuyến mãi, tick các dòng `pick`, dựng đơn như checkout.ts. */
-function draftWith(qty: number, pick: (rowKeys: string[], promoIds: number[]) => string[], tamperGift = false, sku = BIOMIL): OrderDraft {
+function draftWith(qty: number, pick: (rowKeys: string[], promoIds: number[]) => string[], tamperGift = false, sku = BIOMIL, coupons: string[] = []): OrderDraft {
   const p = db.productsBySku.get(sku)!
   const lineId = uuidv7()
   const lines = [{ key: lineId, productId: promoId(sku), sku, name: p.name, unitName: p.unitName, unitRatio: 1, unitPrice: p.price, qty }]
-  const base = { policies: catalog.policies, lookups: buildPromoLookups(db.products, catalog, (s) => db.stock.get(s)), now: promoNow(), storeId: 2, lines }
+  const base = { policies: catalog.policies, lookups: buildPromoLookups(db.products, catalog, (s) => db.stock.get(s)), now: promoNow(), storeId: 2, lines, coupons }
   const first = computePromotions({ ...base, autoSelect: false })
   const keys = pick(
     first.rows.map((r) => r.rowKey),
@@ -64,7 +64,7 @@ function draftWith(qty: number, pick: (rowKeys: string[], promoIds: number[]) =>
         promotionId: g.promoId,
       })),
     ],
-    promotionSelections: keys.map((rowKey) => ({ kind: 'row' as const, rowKey })),
+    promotionSelections: [...keys.map((rowKey) => ({ kind: 'row' as const, rowKey })), ...coupons.map((code) => ({ kind: 'coupon' as const, code }))],
     payment: { mode: 'cash', cashGiven: total },
     clientTotal: total,
     coreVersion: CORE_VERSION,
@@ -92,5 +92,43 @@ describe('khuyến mãi khi tạo đơn (fake)', () => {
   it('quà khai sai suất → PRICE_CHANGED (khuyến mãi lệch máy)', async () => {
     const draft = draftWith(2, (keys, ids) => keys.filter((_, i) => ids[i] === 103), true)
     await expect(submitOrder(draft, uuidv7())).rejects.toMatchObject({ code: 'PRICE_CHANGED' } satisfies Partial<ApiError>)
+  })
+
+  it('#20: dòng ghi tiền giảm theo từng chương trình, đơn lưu chương trình đã áp + nguồn bán mặc định', async () => {
+    const draft = draftWith(2, (keys, ids) => keys.filter((_, i) => ids[i] === 101), false, BLEVIT, ['TGS1LUOT'])
+    const { order } = await submitOrder(draft, uuidv7())
+    const line = order.lines[0]!
+    expect(line.promotions.reduce((t, x) => t + x.amount, 0)).toBe(line.promoDiscount)
+    expect(line.promotions.map((x) => x.promotionId).sort()).toEqual([101, 111])
+    expect(order.promotions.map((x) => [x.promotionId, x.discount, x.viaCoupon])).toEqual(
+      expect.arrayContaining([
+        [101, 24000, false],
+        [111, 10000, true],
+      ]),
+    )
+    expect(order.saleSource).toBe(boot.saleSources[0]!.code)
+  })
+
+  it('quà: đơn ghi số quà của chương trình', async () => {
+    const { order } = await submitOrder(draftWith(2, (keys, ids) => keys.filter((_, i) => ids[i] === 103)), uuidv7())
+    expect(order.promotions).toEqual([expect.objectContaining({ promotionId: 103, discount: 0, giftQty: 1 })])
+  })
+
+  it('mã giới hạn lượt: server ghi lượt khi lưu đơn; quầy khác áp lượt cuối đã hết → chặn, nói rõ lý do', async () => {
+    // Hai quầy cùng dựng đơn khi mã còn lượt (máy đều thấy áp được)
+    const a = draftWith(1, () => [], false, BLEVIT, ['TGS1LUOT'])
+    const b = draftWith(1, () => [], false, BLEVIT, ['TGS1LUOT'])
+    await submitOrder(a, uuidv7())
+    expect(db.promoUsage.get(111)?.total).toBe(1)
+    await expect(submitOrder(b, uuidv7())).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: 'TGS1LUOT: Mã giảm giá đã hết lượt sử dụng' })
+    // Danh sách chương trình tải lại thấy lượt đã dùng → máy báo hết lượt ngay lúc áp mã
+    const fresh = await api.get<PromotionCatalog>('/pos/promotions')
+    expect(fresh.policies.find((x) => x.id === 111)?.meta.total_used).toBe(1)
+  })
+
+  it('nguồn bán: lưu đúng mã đã chọn; mã lạ → chặn', async () => {
+    const draft = { ...draftWith(1, () => [], false, BLEVIT), saleSource: boot.saleSources[3]!.code }
+    expect((await submitOrder(draft, uuidv7())).order.saleSource).toBe(boot.saleSources[3]!.code)
+    await expect(submitOrder({ ...draftWith(1, () => [], false, BLEVIT), saleSource: 'khong-co' }, uuidv7())).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
   })
 })

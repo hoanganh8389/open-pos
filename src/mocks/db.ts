@@ -1,8 +1,10 @@
 // Kho dữ liệu của fake API, giữ trong bộ nhớ. Tạo đơn xong thì tồn, danh sách đơn
 // đều thấy thay đổi. Tải lại trang là về dữ liệu ban đầu (chưa lưu IndexedDB, docs 13 §1).
-import type { BranchRef, LoyaltyVoucherDto, Order, PaymentMethod, Product, SessionUser } from '@/api/types'
+import type { BranchRef, LoyaltyVoucherDto, Order, PaymentMethod, Product, PromotionPolicy, SessionUser } from '@/api/types'
 import { fakeCustomers } from './fakeCustomers'
 import { seedLedgers, seedVouchers } from './fakeLoyalty'
+import { FAKE_PROMOTIONS } from './fakePromotions'
+import { promoId } from '@/features/promotions/promoLookups'
 import type { LedgerEntry } from '@tgs/pos-core'
 import productsFixture from './fixtures/products.json'
 import stockFixture from './fixtures/stock.json'
@@ -32,6 +34,15 @@ export const PAYMENT_METHODS: PaymentMethod[] = [
   { code: 'voucher_37k', name: 'Voucher 37K - TGS Dokma', kind: 'voucher', accountingCode: 'PMH-DOKMA-37K', denomination: 37000 },
   { code: 'credit', name: 'Ghi (thu sau)', kind: 'credit', accountingCode: 'CONGNO' },
 ]
+/**
+ * 🧪 Nguồn bán: đúng 14 giá trị của POS cũ (`TGS_POS_Sale_Source::options`), mục đầu là mặc định ("Gần shop": phần lớn
+ * đơn tại quầy là khách đi ngang). Bản thật: danh mục kênh do kế toán / quản lý khai (câu C1 phòng kế toán).
+ */
+export const SALE_SOURCES = [
+  'Gần shop', 'Giới thiệu', 'Hotline', 'Zalo', 'Website', 'Khác', 'Facebook CT', 'Facebook CN',
+  'IG-Tik Tok CT', 'IG-Tik Tok CN', 'Livestream CT', 'Livestream CN', 'TMĐT-Shopee', 'TMĐT-Lazada',
+].map((name, i) => ({ code: `src${String(i + 1).padStart(2, '0')}`, name }))
+
 export const QR_TTL_MS = 5 * 60 * 1000
 
 type IdempotencyRecord =
@@ -72,6 +83,8 @@ function createDb() {
     /** Voucher đổi điểm đã phát, theo mã (bản thật: phần mềm kế toán; POS cũ: option tgs_loyalty_issued_vouchers). */
     vouchers: new Map<string, LoyaltyVoucherDto>(),
     orders: new Map<string, Order>(),
+    /** Lượt đã dùng mã CTKM (bản thật: meta.total_used / customer_uses của chương trình, ghi lúc lưu đơn). */
+    promoUsage: new Map<number, { total: number; customers: Record<string, number> }>(),
     idempotency: new Map<string, IdempotencyRecord>(),
     /** Khoá đã trả IN_PROGRESS một lần (kịch bản in_progress). */
     inProgressSeen: new Set<string>(),
@@ -138,4 +151,25 @@ export function takeSaleCode(deviceId: string, reserved?: string): [string, stri
     return [reserved, issueSaleCodes(deviceId, 1)]
   }
   return [nextSaleCode(), []]
+}
+
+/** Chương trình mẫu kèm số lượt đã dùng tới lúc này (engine kiểm giới hạn lượt mã giảm giá từ meta). */
+export function currentPromotions(): PromotionPolicy[] {
+  return FAKE_PROMOTIONS.map((p) => {
+    const u = db.promoUsage.get(p.id)
+    return u ? { ...p, meta: { ...p.meta, total_used: u.total, customer_uses: u.customers } } : p
+  })
+}
+
+/** Ghi một lượt dùng cho từng chương trình áp qua mã (khoá khách theo id engine, như customer_uses của PHP). */
+export function recordPromotionUsage(ids: readonly number[], customerId?: string): void {
+  for (const id of ids) {
+    const u = db.promoUsage.get(id) ?? { total: 0, customers: {} }
+    u.total += 1
+    if (customerId) {
+      const k = String(promoId(customerId))
+      u.customers[k] = (u.customers[k] ?? 0) + 1
+    }
+    db.promoUsage.set(id, u)
+  }
 }

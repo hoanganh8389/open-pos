@@ -1154,6 +1154,11 @@ export interface components {
             unitRatio: number;
             /** @description Tiền giảm do khuyến mãi (gồm thuế), đã trừ trong amount + taxAmount */
             promoDiscount: components["schemas"]["Vnd"];
+            /** @description promoDiscount tách theo chương trình (tổng amount = promoDiscount); rỗng = không giảm. Chứng từ / báo cáo ghi chi phí từng CTKM từ đây */
+            promotions: {
+                promotionId: number;
+                amount: components["schemas"]["Vnd"];
+            }[];
             /** @description Giá gồm thuế server chốt */
             unitPrice: components["schemas"]["Vnd"];
             taxRate: number;
@@ -1183,6 +1188,10 @@ export interface components {
                 oversold: boolean;
                 promoMismatch: boolean;
             };
+            /** @description Nguồn bán (Bootstrap.saleSources.code); không có = bán tại quầy */
+            saleSource?: string;
+            /** @description Chương trình đã áp ở đơn (bản chụp lúc bán). Quà đổi điểm không nằm ở đây (xem loyalty) */
+            promotions: components["schemas"]["OrderPromotion"][];
             loyalty?: components["schemas"]["OrderLoyalty"];
             /** @description Voucher đổi điểm đã dùng ở đơn này (đã đánh dấu đã dùng) */
             usedVouchers?: string[];
@@ -1191,6 +1200,22 @@ export interface components {
                 /** @enum {string} */
                 status: "pending" | "done" | "failed";
             };
+        };
+        OrderPromotion: {
+            promotionId: number;
+            /** @description Mã chương trình */
+            code: string;
+            name: string;
+            /** @description Loại engine (fixed_price, buy_x_get_y, voucher…) */
+            type: string;
+            /** @description Áp do nhập mã */
+            viaCoupon: boolean;
+            /** @description Mã thu ngân đã nhập (khi viaCoupon) */
+            couponCode?: string;
+            /** @description Tổng tiền giảm của chương trình trên đơn (= cộng lines[].promotions) */
+            discount: components["schemas"]["Vnd"];
+            /** @description Tổng số quà đã tặng (theo ĐVT quà) */
+            giftQty: number;
         };
         CreateOrderResult: {
             order: components["schemas"]["Order"];

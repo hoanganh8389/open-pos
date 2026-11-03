@@ -25,8 +25,9 @@ test.describe('chốt đơn tiền mặt', () => {
   })
 
   test('hết tồn ngay từ đầu: cổng kiểm giỏ chặn trước khi gửi đơn', async ({ page }) => {
-    await openSale(page, '?scenario=out_of_stock')
+    await openSale(page)
     await scan(page, SKU.biomil400)
+    await setScenarios(page, ['out_of_stock']) // máy khác bán hết ngay sau khi quét (quét lúc đã biết hết thì chặn luôn)
     await page.keyboard.press('F9')
     await expect(page.getByRole('dialog', { name: 'Có hàng không bán được' })).toContainText('Hết hàng')
     await expect(page.getByRole('dialog', { name: 'Thanh toán tiền mặt' })).toBeHidden()

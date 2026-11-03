@@ -4,9 +4,8 @@ import type { CreateOrderResult, Customer, Order, OrderDraft, OrderLine } from '
 import { messageFor } from '@/core/messages/vi'
 import { productUnits } from '@/features/catalog/productUnits'
 import { buildPromoLookups, promoId, promoNow } from '@/features/promotions/promoLookups'
-import { FAKE_PROMOTIONS } from '../../fakePromotions'
 import { settleLoyalty } from '../../fakeLoyalty'
-import { MIN_TOTAL, PAYMENT_METHODS, QR_TTL_MS, availableQty, db, releaseReservations, takeSaleCode } from '../../db'
+import { MIN_TOTAL, PAYMENT_METHODS, QR_TTL_MS, SALE_SOURCES, availableQty, currentPromotions, db, recordPromotionUsage, releaseReservations, takeSaleCode } from '../../db'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
 import { createCustomer, findByPhone } from './customers'
 import { isActive } from '../../scenarios'
@@ -128,7 +127,7 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
   // Voucher đổi điểm: tra ở kho voucher trước (như POS cũ), không có mới là mã của chương trình.
   const vouchers = couponCodes.flatMap((c) => db.vouchers.get(c.trim().toUpperCase()) ?? [])
   const promo = computePromotions({
-    policies: FAKE_PROMOTIONS,
+    policies: currentPromotions(),
     lookups: buildPromoLookups(db.products, { hclSkus: {} }, availableQty),
     now: promoNow(),
     storeId: 2,
@@ -143,18 +142,22 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     giftQty: Object.fromEntries(draft.promotionSelections.flatMap((x) => (x.kind === 'giftQty' ? [[x.giftKey, x.qty]] : []))),
   })
 
-  // Voucher đổi điểm không dùng được (đã dùng, hết hạn, của khách khác…) → chặn đơn, nói rõ lý do.
-  for (const v of vouchers) {
-    const reason = promo.couponErrors[couponCodes.find((c) => c.trim().toUpperCase() === v.code)!]
-    if (reason && !offline) return error('VALIDATION_ERROR', 422, { field: 'promotionSelections', code: v.code }, `${v.code}: ${reason}`)
+  // Mã không dùng được lúc lưu (voucher đổi điểm đã dùng / hết hạn / của khách khác; mã CTKM hết lượt vì quầy khác vừa
+  // dùng lượt cuối…) → chặn đơn, nói rõ lý do. Máy đã kiểm lúc áp mã, nhưng chỉ lúc lưu mới chắc (giới hạn lượt).
+  for (const code of couponCodes) {
+    const reason = promo.couponErrors[code]
+    if (reason && !offline) return error('VALIDATION_ERROR', 422, { field: 'promotionSelections', code }, `${code}: ${reason}`)
   }
+  const saleSource = draft.saleSource ?? SALE_SOURCES[0]!.code
+  if (!SALE_SOURCES.some((x) => x.code === saleSource)) return error('VALIDATION_ERROR', 422, { field: 'saleSource' }, `Không có nguồn bán ${saleSource}`)
 
   const lines: OrderLine[] = []
   for (const p of sale) {
     const promoDiscount = p.draft.manualDiscount ? 0 : (promo.lineDiscounts[p.draft.lineId] ?? 0)
     const discount = p.draft.manualDiscount ?? (promoDiscount > 0 ? { kind: 'amount' as const, value: promoDiscount } : undefined)
     const a = lineAmounts({ unitPrice: p.unitPrice, qty: p.draft.unitQty, manualDiscount: discount, taxRate: p.taxRate })
-    lines.push({ ...p.draft, unitName: p.unitName, name: p.name, unitRatio: p.unitRatio, unitPrice: p.unitPrice, taxRate: p.taxRate, amount: a.net, taxAmount: a.tax, promoDiscount })
+    const promotions = promoDiscount > 0 ? (promo.linePromotions[p.draft.lineId] ?? []) : []
+    lines.push({ ...p.draft, unitName: p.unitName, name: p.name, unitRatio: p.unitRatio, unitPrice: p.unitPrice, taxRate: p.taxRate, amount: a.net, taxAmount: a.tax, promoDiscount, promotions })
   }
   // Dòng quà: phải đúng suất được hưởng (khoá suất, mã, không quá số lượng).
   let giftMismatch = false
@@ -165,13 +168,13 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
       giftMismatch = true
       continue
     }
-    lines.push({ ...g, name: product.name, unitRatio: entitled.unitRatio, unitPrice: 0, taxRate: product.taxRate ?? 0, amount: 0, taxAmount: 0, promoDiscount: 0, promotionId: entitled.promoId })
+    lines.push({ ...g, name: product.name, unitRatio: entitled.unitRatio, unitPrice: 0, taxRate: product.taxRate ?? 0, amount: 0, taxAmount: 0, promoDiscount: 0, promotions: [], promotionId: entitled.promoId })
   }
   // Quà đổi điểm: giá 0, ĐVT gốc; đủ điểm / đúng quà kiểm ở settleLoyalty.
   for (const g of rewardDrafts) {
     const product = db.productsBySku.get(g.sku)
     if (!product) return error('VALIDATION_ERROR', 422, { sku: g.sku }, `Không có mã ${g.sku}`)
-    lines.push({ ...g, name: product.name, unitRatio: 1, unitPrice: 0, taxRate: product.taxRate ?? 0, amount: 0, taxAmount: 0, promoDiscount: 0 })
+    lines.push({ ...g, name: product.name, unitRatio: 1, unitPrice: 0, taxRate: product.taxRate ?? 0, amount: 0, taxAmount: 0, promoDiscount: 0, promotions: [] })
   }
   // Đơn offline vẫn nhận mã chưa khai thuế (tính 0%) để không mất đơn; kế toán xử lý sau.
   if (untaxed.length && !offline) return error('TAX_NOT_DECLARED', 422, untaxed.map((sku) => ({ sku })))
@@ -245,6 +248,9 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     const v = db.vouchers.get(c)
     if (v) db.vouchers.set(c, { ...v, status: 'used', usedOrderCode: code })
   }
+  const promotions = orderPromotions(promo.applied, lines, couponCodes)
+  // Lượt dùng mã CTKM ghi cùng lúc với đơn (POS cũ: record_voucher_usage sau khi lưu phiếu).
+  recordPromotionUsage(promotions.filter((x) => x.viaCoupon).map((x) => x.promotionId), customer?.id)
   const order: Order = {
     id: draft.id,
     code,
@@ -258,6 +264,8 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     total,
     payment,
     flags: { oversold: shortages.length > 0, promoMismatch },
+    saleSource,
+    promotions,
     ...(loyalty ? { loyalty } : {}),
     ...(usedVouchers.length ? { usedVouchers } : {}),
     mirror: { status: 'pending' },
@@ -299,6 +307,19 @@ function resolveCustomer(c: OrderDraft['customer']): Customer | null | string {
   if (!isFullPhone(normalizePhone(c.phone))) return 'SĐT khách phải có 10 số, bắt đầu bằng 0'
   if (!c.name.trim()) return 'Thiếu tên khách'
   return findByPhone(c.phone) ?? createCustomer({ name: c.name, phone: c.phone })
+}
+
+/** Bản chụp chương trình đã áp: tiền giảm cộng từ dòng (đúng số đã trừ), số quà cộng từ dòng quà. */
+function orderPromotions(applied: ReturnType<typeof computePromotions>['applied'], lines: OrderLine[], couponCodes: string[]): NonNullable<Order['promotions']> {
+  return applied
+    .filter((a) => !a.calculated_result.loyalty_voucher)
+    .map((a) => {
+      const discount = lines.flatMap((l) => l.promotions).filter((x) => x.promotionId === a.id).reduce((t, x) => t + x.amount, 0)
+      const giftQty = lines.filter((l) => l.isGift && l.promotionId === a.id).reduce((t, l) => t + l.unitQty, 0)
+      const couponCode = a.viaCoupon ? couponCodes.find((c) => c.trim().toUpperCase() === String(a.code ?? '').toUpperCase()) : undefined
+      return { promotionId: a.id, code: String(a.code ?? ''), name: a.name, type: a.type, viaCoupon: !!a.viaCoupon, ...(couponCode ? { couponCode } : {}), discount, giftQty }
+    })
+    .filter((x) => x.discount > 0 || x.giftQty > 0)
 }
 
 function resultOf(order: Order, nextReservedCodes: string[]): CreateOrderResult {

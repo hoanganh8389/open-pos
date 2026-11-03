@@ -11,14 +11,15 @@ const order: Order = {
   customer: { id: 'kh-0001', name: 'Nguyễn Văn <A>', phone: '0909123456' },
   lines: [
     // Biomil 2 lon × 325.000, giảm tay 2.000 → 648.000 (600.000 + thuế 48.000)
-    { lineId: 'l1', productId: '237', sku: '100021001', unitName: 'Lon', unitQty: 2, clientUnitPrice: 325000, name: 'Biomil Plus 1 400g', unitRatio: 1, unitPrice: 325000, taxRate: 8, amount: 600000, taxAmount: 48000, promoDiscount: 0 },
-    { lineId: 'l2', productId: '9', sku: '160219002', unitName: 'Hộp', unitQty: 1, clientUnitPrice: 14000, name: 'Kun XX', unitRatio: 1, unitPrice: 14000, taxRate: 8, amount: 12963, taxAmount: 1037, promoDiscount: 0 },
+    { lineId: 'l1', productId: '237', sku: '100021001', unitName: 'Lon', unitQty: 2, clientUnitPrice: 325000, name: 'Biomil Plus 1 400g', unitRatio: 1, unitPrice: 325000, taxRate: 8, amount: 600000, taxAmount: 48000, promoDiscount: 0, promotions: [] },
+    { lineId: 'l2', productId: '9', sku: '160219002', unitName: 'Hộp', unitQty: 1, clientUnitPrice: 14000, name: 'Kun XX', unitRatio: 1, unitPrice: 14000, taxRate: 8, amount: 12963, taxAmount: 1037, promoDiscount: 0, promotions: [] },
   ],
   subtotal: 612963,
   taxTotal: 49037,
   total: 662000,
   payment: { mode: 'cash', cashGiven: 700000, change: 38000 },
   flags: { oversold: false, promoMismatch: false },
+  promotions: [],
   mirror: { status: 'pending' },
 }
 

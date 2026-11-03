@@ -919,11 +919,20 @@ components:
       allOf:
         - $ref: '#/components/schemas/OrderLineDraft'
         - type: object
-          required: [name, unitRatio, unitPrice, taxRate, amount, taxAmount, promoDiscount]
+          required: [name, unitRatio, unitPrice, taxRate, amount, taxAmount, promoDiscount, promotions]
           properties:
             name: { type: string }
             unitRatio: { type: number, description: 'Tỉ lệ ĐVT bán server chốt; tồn trừ unitQty × unitRatio đơn vị nhỏ nhất' }
             promoDiscount: { $ref: '#/components/schemas/Vnd', description: 'Tiền giảm do khuyến mãi (gồm thuế), đã trừ trong amount + taxAmount' }
+            promotions:
+              type: array
+              description: 'promoDiscount tách theo chương trình (tổng amount = promoDiscount); rỗng = không giảm. Chứng từ / báo cáo ghi chi phí từng CTKM từ đây'
+              items:
+                type: object
+                required: [promotionId, amount]
+                properties:
+                  promotionId: { type: integer }
+                  amount: { $ref: '#/components/schemas/Vnd' }
             unitPrice: { $ref: '#/components/schemas/Vnd', description: Giá gồm thuế server chốt }
             taxRate: { type: number }
             amount: { $ref: '#/components/schemas/Vnd', description: Tiền hàng chưa thuế sau giảm giá }
@@ -931,7 +940,7 @@ components:
 
     Order:
       type: object
-      required: [id, code, status, businessDate, createdAt, customer, lines, subtotal, taxTotal, total, payment, flags, mirror]
+      required: [id, code, status, businessDate, createdAt, customer, lines, subtotal, taxTotal, total, payment, flags, promotions, mirror]
       properties:
         id: { type: string }
         code: { type: string, maxLength: 12 }
@@ -955,6 +964,11 @@ components:
           properties:
             oversold: { type: boolean }
             promoMismatch: { type: boolean }
+        saleSource: { type: string, description: 'Nguồn bán (Bootstrap.saleSources.code); không có = bán tại quầy' }
+        promotions:
+          type: array
+          description: Chương trình đã áp ở đơn (bản chụp lúc bán). Quà đổi điểm không nằm ở đây (xem loyalty)
+          items: { $ref: '#/components/schemas/OrderPromotion' }
         loyalty: { $ref: '#/components/schemas/OrderLoyalty' }
         usedVouchers:
           type: array
@@ -966,6 +980,19 @@ components:
           description: Trạng thái bản sao local_ledger (D17)
           properties:
             status: { type: string, enum: [pending, done, failed] }
+
+    OrderPromotion:
+      type: object
+      required: [promotionId, code, name, type, viaCoupon, discount, giftQty]
+      properties:
+        promotionId: { type: integer }
+        code: { type: string, description: Mã chương trình }
+        name: { type: string }
+        type: { type: string, description: 'Loại engine (fixed_price, buy_x_get_y, voucher…)' }
+        viaCoupon: { type: boolean, description: Áp do nhập mã }
+        couponCode: { type: string, description: Mã thu ngân đã nhập (khi viaCoupon) }
+        discount: { $ref: '#/components/schemas/Vnd', description: 'Tổng tiền giảm của chương trình trên đơn (= cộng lines[].promotions)' }
+        giftQty: { type: number, description: Tổng số quà đã tặng (theo ĐVT quà) }
 
     CreateOrderResult:
       type: object

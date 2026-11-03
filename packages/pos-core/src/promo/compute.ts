@@ -1,5 +1,5 @@
 import type { Vnd } from '../money'
-import { buildGifts, lineDiscounts, promotionDiscountTotal, type PromoGift } from './apply'
+import { buildGifts, lineDiscounts, lineDiscountsByPromotion, promotionDiscountTotal, type LinePromotion, type PromoGift } from './apply'
 import { applyCoupon, getApplicablePromotions } from './engine'
 import { applyLoyaltyVoucher, type LoyaltyVoucher } from './loyaltyVoucher'
 import { buildAppliedPromotions, buildSelectionRows, normalizeSelection, refreshSelection, type AppliedPromotion, type Selected, type SelectionDisplay, type SelectionRow } from './selection'
@@ -61,6 +61,8 @@ export type PromoOutcome = {
   couponErrors: Record<string, string>
   /** Tiền giảm (gồm thuế) theo khoá dòng giỏ. */
   lineDiscounts: Record<string, Vnd>
+  /** Tiền giảm từng dòng tách theo chương trình (tổng = lineDiscounts của dòng). */
+  linePromotions: Record<string, LinePromotion[]>
   discountTotal: Vnd
   gifts: PromoGift[]
 }
@@ -122,6 +124,7 @@ export function computePromotions(input: PromoInput): PromoOutcome {
     applied,
     couponErrors,
     lineDiscounts: lineDiscounts(applied, saleLines),
+    linePromotions: lineDiscountsByPromotion(applied, saleLines),
     discountTotal: promotionDiscountTotal(applied),
     gifts: buildGifts(applied, {
       ...(input.stock ? { stock: input.stock } : {}),

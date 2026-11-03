@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
@@ -12,6 +13,7 @@ import { CartGrid } from '@/features/cart/CartGrid'
 import { InvoiceTabs } from '@/features/cart/InvoiceTabs'
 import { activeTab, isLocked, toCartProduct } from '@/features/cart/cartLogic'
 import { hydrateCart, useActiveTab, useCart } from '@/features/cart/store'
+import { addBlockReason } from '@/features/cart/stockGuard'
 import { ProductSearch } from '@/features/catalog/ProductSearch'
 import { useCatalog } from '@/features/catalog/useCatalog'
 import { CustomerPicker } from '@/features/customer/CustomerPicker'
@@ -40,6 +42,17 @@ export default function SaleScreen() {
   const customerRef = useRef<HTMLInputElement>(null)
   const ready = useCart((s) => s.ready)
   const addProduct = useCart((s) => s.addProduct)
+  const setSaleSource = useCart((s) => s.setSaleSource)
+  const queryClient = useQueryClient()
+  // Tồn mới nhất máy đã biết (ô tìm / bảng hàng tải về, làm mới 30 giây): kiểm thêm vượt tồn không phải hỏi mạng.
+  const cachedAvailable = (sku: string) => {
+    let best: { at: number; available: number } | undefined
+    for (const q of queryClient.getQueryCache().findAll({ queryKey: ['stock'] })) {
+      const hit = (q.state.data as StockLevel[] | undefined)?.find((x) => x.sku === sku)
+      if (hit && (!best || q.state.dataUpdatedAt > best.at)) best = { at: q.state.dataUpdatedAt, available: hit.available }
+    }
+    return best?.available
+  }
   const tab = useActiveTab()
   const locked = isLocked(tab)
   const nameOf = (sku: string) => tab.lines.find((l) => l.product.sku === sku)?.product.name ?? sku
@@ -164,8 +177,11 @@ export default function SaleScreen() {
           <ProductSearch
             ref={searchRef}
             onSelect={(p) => {
-              if (locked) toast.warning('Hoá đơn đang chờ máy chủ xác nhận, chưa thêm hàng được. Mở hoá đơn khác (+).')
-              else addProduct(toCartProduct(p))
+              if (locked) return toast.warning('Hoá đơn đang chờ máy chủ xác nhận, chưa thêm hàng được. Mở hoá đơn khác (+).')
+              const product = toCartProduct(p)
+              const blocked = addBlockReason(useCart.getState(), product, cachedAvailable(p.sku))
+              if (blocked) toast.error(blocked)
+              else addProduct(product)
             }}
             onNotFound={(code) => toast.error(`Không tìm thấy mã ${code}`)}
           />
@@ -240,6 +256,26 @@ export default function SaleScreen() {
               <CustomerPicker ref={customerRef} />
             </div>
           </section>
+          {boot.data && boot.data.saleSources.length > 0 && (
+            <section className="flex items-center gap-2">
+              <label htmlFor="sale-source" className="shrink-0 text-sm font-medium text-muted-foreground">
+                Nguồn bán
+              </label>
+              <select
+                id="sale-source"
+                className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+                disabled={locked}
+                value={tab.saleSource ?? boot.data.saleSources[0]!.code}
+                onChange={(e) => setSaleSource(tab.id, e.target.value === boot.data?.saleSources[0]?.code ? undefined : e.target.value)}
+              >
+                {boot.data.saleSources.map((x) => (
+                  <option key={x.code} value={x.code}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            </section>
+          )}
           <LoyaltyPanel tab={tab} loyalty={loyalty} />
           <PromotionPanel tab={tab} outcome={promos.outcome} loading={promos.loading} />
           <section className="mt-auto space-y-1 border-t pt-3 text-sm">

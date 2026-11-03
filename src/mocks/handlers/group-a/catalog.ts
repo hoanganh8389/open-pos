@@ -1,8 +1,8 @@
 import { http } from 'msw'
 import { matchesAllWords } from '@tgs/pos-core'
 import type { CatalogSnapshot, Product, PromotionCatalog, StockLevel } from '@/api/types'
-import { availableQty, db, heldQty } from '../../db'
-import { FAKE_PROMOTIONS, FAKE_PROMOTIONS_VERSION } from '../../fakePromotions'
+import { availableQty, currentPromotions, db, heldQty } from '../../db'
+import { FAKE_PROMOTIONS_VERSION } from '../../fakePromotions'
 import { fail, guard, ok, url } from '../../respond'
 import { isActive } from '../../scenarios'
 
@@ -24,7 +24,7 @@ export const catalogHandlers = [
   http.get(url('/pos/promotions'), async ({ request }) => {
     const blocked = await guardA(request)
     if (blocked) return blocked
-    return ok<PromotionCatalog>({ version: FAKE_PROMOTIONS_VERSION, policies: FAKE_PROMOTIONS, hclSkus: {} })
+    return ok<PromotionCatalog>({ version: FAKE_PROMOTIONS_VERSION, policies: currentPromotions(), hclSkus: {} })
   }),
 
   http.get(url('/pos/catalog/search'), async ({ request }) => {

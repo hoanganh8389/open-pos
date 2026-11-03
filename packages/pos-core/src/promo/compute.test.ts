@@ -95,6 +95,20 @@ describe('chọn + áp khuyến mãi', () => {
     expect(out.lineDiscounts['100021001-']).toBeUndefined()
   })
 
+  it('#20: tiền giảm từng dòng tách theo chương trình, tổng các phần = tiền giảm của dòng', () => {
+    // 2 lon Biomil 400g: tự tick "giảm 1%" (id 22) + nhập voucher VC5 (5% cả giỏ) → dòng nhận tiền của hai chương trình
+    const lines = [line('100021001', 2), line('190422021', 10)]
+    const out = run(lines, { coupons: ['VC5'] })
+    const vc = out.applied.find((p) => p.code === 'VC5')!
+    for (const [key, amount] of Object.entries(out.lineDiscounts)) {
+      expect(out.linePromotions[key]!.reduce((t, x) => t + x.amount, 0)).toBe(amount)
+    }
+    expect(out.linePromotions['100021001-']!.map((x) => x.promotionId).sort()).toEqual([22, vc.id].sort())
+    // Cộng theo chương trình trên mọi dòng ra đúng tiền giảm của chương trình
+    const byPromo = (id: number) => Object.values(out.linePromotions).flat().filter((x) => x.promotionId === id).reduce((t, x) => t + x.amount, 0)
+    expect(byPromo(vc.id)).toBe(Math.round(Number(vc.calculated_result.discount_amount)))
+  })
+
   it('chia tiền: tổng các phần đúng bằng khoản tiền, phần dư theo phần lẻ lớn nhất', () => {
     expect(allocateAcrossKeys([{ key: 'a', weight: 1 }, { key: 'b', weight: 1 }, { key: 'c', weight: 1 }], 100)).toEqual({ a: 34, b: 33, c: 33 })
   })

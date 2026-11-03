@@ -97,9 +97,31 @@ export function lineDiscounts(applied: readonly AppliedPromotion[], lines: reado
   return out
 }
 
+/** Phần tiền giảm của một chương trình trên một dòng. */
+export type LinePromotion = { promotionId: number; amount: Vnd }
+
+/**
+ * Tách tiền giảm từng dòng (lineDiscounts) theo chương trình, để chứng từ / báo cáo ghi chi phí từng CTKM. Tiền dòng
+ * giữ nguyên như POS cũ; chỉ chia nó theo phần mỗi chương trình giảm cho mã đó, nên tổng các phần luôn đúng bằng
+ * tiền giảm của dòng. POS cũ không tách (chỉ có cột CK của dòng).
+ */
+export function lineDiscountsByPromotion(applied: readonly AppliedPromotion[], lines: readonly PromoSaleLine[]): Record<string, LinePromotion[]> {
+  const perLine = lineDiscounts(applied, lines)
+  const shares = applied.map((p) => ({ id: p.id, bySku: discountBySku([p], lines) }))
+  const out: Record<string, LinePromotion[]> = {}
+  for (const [key, total] of Object.entries(perLine)) {
+    const sku = lines.find((l) => l.key === key)?.sku.trim() ?? ''
+    const weights = shares.filter((s) => (s.bySku[sku] ?? 0) > 0).map((s) => ({ key: String(s.id), weight: s.bySku[sku]! }))
+    const parts = allocateAcrossKeys(weights, total)
+    const list = weights.filter((w) => parts[w.key]).map((w) => ({ promotionId: Number(w.key), amount: parts[w.key]! }))
+    if (list.length) out[key] = list
+  }
+  return out
+}
+
 
 /* ------------------------------------------------------------------ */
-/* Quà                                                                 */
+/* Quà                                                            */
 /* ------------------------------------------------------------------ */
 
 export type PromoGift = {

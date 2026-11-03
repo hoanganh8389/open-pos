@@ -61,6 +61,8 @@ export type InvoiceTab = {
   loyaltyRedeem?: string[]
   /** Số quà khuyến mãi thu ngân sửa tay, theo khoá suất quà (PromoGift.key). */
   giftQty?: Record<string, number>
+  /** Nguồn bán (Bootstrap.saleSources.code); chưa chọn = mục đầu danh sách (POS cũ: "Gần shop"). */
+  saleSource?: string
   note: string
   /**
    * Lần bấm thanh toán đang dở: giữ cả key và nguyên đơn đã gửi, để mở lại trình duyệt vẫn gửi lại
@@ -161,6 +163,17 @@ export function setGiftQty(state: CartState, tabId: string, key: string, qty: nu
     if (Object.keys(next).length) out.giftQty = next
     else delete out.giftQty
     return out
+  })
+}
+
+export function setSaleSource(state: CartState, tabId: string, code: string | undefined, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  return updateTab(state, tabId, now, (t) => {
+    const next = { ...t }
+    if (code) next.saleSource = code
+    else delete next.saleSource
+    return next
   })
 }
 

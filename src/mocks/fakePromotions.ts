@@ -127,4 +127,16 @@ export const FAKE_PROMOTIONS: PromotionPolicy[] = [
     rules: [{ type: 'percent_discount', sku: '100033021', discount_percent: 2 }],
     meta: { schedule: { weekdays_enabled: 1, weekdays: [6, 7] } },
   },
+  {
+    ...base,
+    id: 111,
+    title: 'Mã KM giảm 10.000đ, cả hệ thống chỉ 1 lượt',
+    code: 'TGS1LUOT',
+    type: 10,
+    priority: 4,
+    autoApply: false,
+    // Giới hạn lượt kiểm ở cả máy (lúc áp mã) lẫn server (lúc lưu đơn); fake ghi lượt khi lưu (db.promoUsage).
+    rules: [{ type: 'voucher', discount_type: 'fixed', discount_value: 10000, min_order_amount: 0, total_qty: 1, per_customer: 0 }],
+    meta: {},
+  },
 ]
