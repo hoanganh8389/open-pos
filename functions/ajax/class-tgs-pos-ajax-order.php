@@ -1021,11 +1021,28 @@ class TGS_POS_Ajax_Order
             return new WP_Error('handler_missing', 'TGS_POS_Order_Handler class không tồn tại');
         }
 
+        // Giữ lượt mã voucher CTKM (type 10) TRƯỚC khi ghi phiếu, kiểm giới hạn trong khoá của mã: hai quầy cùng áp
+        // lượt cuối thì quầy sau bị chặn ở đây (màn bán chỉ kiểm lúc áp mã). Ghi phiếu lỗi thì trả lại lượt.
+        $voucher_context = [
+            'customer_id' => intval($args['tgs_person_id'] ?? 0),
+            'store_id' => get_current_blog_id(),
+        ];
+        $claimed_vouchers = [];
+        if (function_exists('tgs_selling_policy_claim_voucher_usage') && !empty($args['applied_promotions'])) {
+            $claimed_vouchers = tgs_selling_policy_claim_voucher_usage($args['applied_promotions'], $voucher_context);
+            if (is_wp_error($claimed_vouchers)) {
+                return $claimed_vouchers;
+            }
+        }
+
         $result = TGS_POS_Order_Handler::create_order(array_merge($args, [
             'products_data' => $products_data,
         ]));
 
         if (is_wp_error($result)) {
+            if ($claimed_vouchers && function_exists('tgs_selling_policy_release_voucher_usage')) {
+                tgs_selling_policy_release_voucher_usage($claimed_vouchers, $voucher_context);
+            }
             return $result;
         }
 
@@ -1040,8 +1057,8 @@ class TGS_POS_Ajax_Order
             $args
         );
 
-        // Ghi lượt dùng mã voucher CTKM (type 10) để giới hạn tổng / mỗi khách có hiệu lực.
-        if (function_exists('tgs_selling_policy_record_voucher_usage') && !empty($args['applied_promotions'])) {
+        // Plugin CTKM bản cũ (chưa có claim_voucher_usage): ghi lượt sau khi lưu như trước.
+        if (!function_exists('tgs_selling_policy_claim_voucher_usage') && function_exists('tgs_selling_policy_record_voucher_usage') && !empty($args['applied_promotions'])) {
             tgs_selling_policy_record_voucher_usage($args['applied_promotions'], [
                 'customer_id' => $sale_person_id,
                 'store_id' => get_current_blog_id(),
