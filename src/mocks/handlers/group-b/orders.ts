@@ -62,6 +62,24 @@ export const orderHandlers = [
     return order ? ok(order) : fail('NOT_FOUND', undefined, 'Không tìm thấy đơn', 404)
   }),
 
+  http.post(url('/pos/orders/:id/lines/:lineId/move-to-z'), async ({ request, params }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const order = db.orders.get(String(params.id))
+    if (!order) return fail('NOT_FOUND', undefined, 'Không tìm thấy đơn', 404)
+    const line = order.lines.find((l) => l.lineId === String(params.lineId))
+    if (!line) {
+      // Gọi lại sau khi đã chuyển (mất phản hồi lần đầu) → trả đơn như đã chuyển.
+      if (order.zBill?.lines.some((l) => l.lineId === String(params.lineId))) return ok(order)
+      return fail('NOT_FOUND', undefined, 'Không có dòng này ở bill chính', 404)
+    }
+    if (line.amount + line.taxAmount !== 0) return fail('CONFLICT', { lineId: line.lineId }, 'Chỉ chuyển được dòng 0đ sang bill Z (dòng đã thu tiền phải lên hoá đơn)')
+    if (order.status !== 'completed') return fail('CONFLICT', { status: order.status }, 'Chỉ chuyển dòng của đơn đã hoàn tất')
+    order.lines = order.lines.filter((l) => l !== line)
+    order.zBill = { code: order.zBill?.code ?? `${order.code}Z`, lines: [...(order.zBill?.lines ?? []), line] }
+    return ok(order)
+  }),
+
   http.post(url('/pos/orders/:id/cancel'), async ({ request, params }) => {
     const blocked = await guard(request)
     if (blocked) return blocked
@@ -88,6 +106,10 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
 
   const offline = Boolean(draft.offlineCreatedAt)
   if (!draft.lines?.length) return error('VALIDATION_ERROR', 422, { field: 'lines' }, 'Giỏ hàng trống')
+  // Ca đã chốt: không nhận đơn mới vào ca đó (đơn offline thì vẫn nhận, khách đã trả tiền).
+  if (!offline && (!db.shift || db.shift.id !== draft.shiftId)) {
+    return error('CONFLICT', 409, { field: 'shiftId' }, db.shift ? 'Ca bán đã đổi, tải lại trang để bán vào ca mới' : 'Ca bán đã chốt, mở ca mới để bán tiếp')
+  }
 
   // Giá và thuế do "server" quyết định; client chỉ gửi giá để so lệch.
   type Priced = { draft: OrderDraft['lines'][number]; name: string; unitName: string; unitRatio: number; unitPrice: number; taxRate: number }
@@ -248,6 +270,10 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     const v = db.vouchers.get(c)
     if (v) db.vouchers.set(c, { ...v, status: 'used', usedOrderCode: code })
   }
+  // Bill Z (docs bill-z-va-hang-tang.md luật 1): dòng 0đ mã đuôi Z tách sang phiếu riêng, không khai thuế. Dòng có
+  // tiền thì không tách (lệch phiếu thu). Quà sữa dưới 24 tháng cũng vào bill Z — cần cờ tuổi hàng từ danh mục, chưa có.
+  const zLines = lines.filter((l) => /Z$/i.test(l.sku) && l.amount + l.taxAmount === 0)
+  const mainLines = lines.filter((l) => !zLines.includes(l))
   const promotions = orderPromotions(promo.applied, lines, couponCodes)
   // Lượt dùng mã CTKM ghi cùng lúc với đơn (POS cũ: record_voucher_usage sau khi lưu phiếu).
   recordPromotionUsage(promotions.filter((x) => x.viaCoupon).map((x) => x.promotionId), customer?.id)
@@ -258,7 +284,8 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     businessDate: draft.businessDate,
     createdAt: new Date().toISOString(),
     customer: { id: customer?.id ?? '', name: customer?.name ?? 'Khách lẻ', phone: customer?.phone ?? '' },
-    lines,
+    lines: mainLines,
+    ...(zLines.length ? { zBill: { code: `${code}Z`, lines: zLines } } : {}),
     subtotal,
     taxTotal,
     total,

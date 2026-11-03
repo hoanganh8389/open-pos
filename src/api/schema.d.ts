@@ -390,8 +390,9 @@ export interface paths {
         /** Tìm khách theo SĐT (đúng hoặc đầu số) / tên (không dấu) */
         get: {
             parameters: {
-                query: {
-                    q: string;
+                query?: {
+                    /** @description Bỏ trống = khách mua gần nhất (màn Khách hàng) */
+                    q?: string;
                     scope?: "branch" | "all";
                 };
                 header?: never;
@@ -722,6 +723,462 @@ export interface paths {
                 200: components["responses"]["Order"];
                 404: components["responses"]["Error"];
                 409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/reports/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách đơn bán (màn Đơn hàng), mới nhất trước */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    /** @description Mã đơn, SĐT hoặc tên khách */
+                    q?: string;
+                    status?: "completed" | "awaiting_payment" | "cancelled";
+                    saleSource?: string;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description meta.sums: total (khách phải trả), promoDiscount, returnedAmount của cả kết quả lọc */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["Order"][];
+                            meta: components["schemas"]["PageMeta"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/orders/{id}/returnable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dòng còn hoàn được của đơn (đã trừ số đã hoàn) + tiền hoàn mỗi đơn vị */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["OrderId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Đơn + dòng hoàn được */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["Returnable"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/orders/{id}/lines/{lineId}/move-to-z": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chuyển dòng 0đ của bill chính sang bill Z (không khai thuế). Một chiều; dòng có tiền → 409 */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Sinh mới cho mỗi lần người dùng bấm; giữ nguyên khi tự gửi lại do lỗi mạng. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["OrderId"];
+                    lineId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Order"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lịch sử hoàn hàng, mới nhất trước */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    /** @description Mã phiếu hoàn, mã đơn, SĐT */
+                    q?: string;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description meta.sums: refundTotal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["ReturnOrder"][];
+                            meta: components["schemas"]["PageMeta"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Hoàn hàng từ đơn cũ (nhập lại tồn, chi tiền hoàn) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Sinh mới cho mỗi lần người dùng bấm; giữ nguyên khi tự gửi lại do lỗi mạng. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReturnDraft"];
+                };
+            };
+            responses: {
+                /** @description Trùng id phiếu hoàn đã có → trả phiếu cũ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["ReturnOrder"];
+                        };
+                    };
+                };
+                /** @description Đã tạo phiếu hoàn */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["ReturnOrder"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/customers/{id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Đơn của khách, mới nhất trước */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description meta.sums: total */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["Order"][];
+                            meta: components["schemas"]["PageMeta"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/reports/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tổng quan bán hàng của chi nhánh trong khoảng ngày (mặc định hôm nay) */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Tổng quan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["Dashboard"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/shifts/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ca đang mở + số liệu tới lúc này (màn Chốt ca). Không có ca mở → 404 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ca đang mở */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["ShiftSummary"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/shifts/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mở ca mới (đã có ca mở → 409) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Sinh mới cho mỗi lần người dùng bấm; giữ nguyên khi tự gửi lại do lỗi mạng. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Tiền mặt đầu ca trong két */
+                        openingCash: components["schemas"]["Vnd"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Đã mở ca */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["ShiftRef"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/shifts/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chốt ca: đếm két, ghi chênh lệch. Còn chứng từ chưa xong (blockers) thì phải force + lý do */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Sinh mới cho mỗi lần người dùng bấm; giữ nguyên khi tự gửi lại do lỗi mạng. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ShiftCloseDraft"];
+                };
+            };
+            responses: {
+                /** @description Báo cáo chốt ca */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["ShiftReport"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -1193,6 +1650,9 @@ export interface components {
             /** @description Chương trình đã áp ở đơn (bản chụp lúc bán). Quà đổi điểm không nằm ở đây (xem loyalty) */
             promotions: components["schemas"]["OrderPromotion"][];
             loyalty?: components["schemas"]["OrderLoyalty"];
+            zBill?: components["schemas"]["ZBill"];
+            /** @description Tổng tiền đã hoàn của đơn (các phiếu hoàn) */
+            returnedAmount?: components["schemas"]["Vnd"];
             /** @description Voucher đổi điểm đã dùng ở đơn này (đã đánh dấu đã dùng) */
             usedVouchers?: string[];
             /** @description Trạng thái bản sao local_ledger (D17) */
@@ -1225,6 +1685,185 @@ export interface components {
                 lines: unknown[];
                 warnings: string[];
             };
+        };
+        PageMeta: {
+            page: number;
+            pageSize: number;
+            total: number;
+            sums?: {
+                [key: string]: number;
+            };
+        };
+        /** @description Bill Z: hàng 0đ không khai thuế (mã đuôi Z, quà chuyển tay) — phiếu bán riêng, cha là đơn này (docs bill-z-va-hang-tang.md) */
+        ZBill: {
+            /** @description Mã đơn + Z */
+            code: string;
+            lines: components["schemas"]["OrderLine"][];
+        };
+        MethodAmount: {
+            /** @description PaymentMethod.code */
+            method: string;
+            name: string;
+            amount: components["schemas"]["Vnd"];
+        };
+        ReturnableLine: {
+            lineId: string;
+            sku: string;
+            name: string;
+            unitName: string;
+            unitRatio: number;
+            isGift: boolean;
+            promotionId?: number;
+            soldQty: number;
+            returnedQty: number;
+            returnableQty: number;
+            /** @description Khách đã trả cho dòng (sau giảm giá */
+            lineTotal: components["schemas"]["Vnd"];
+            /** @description Đã hoàn cho dòng ở các phiếu trước */
+            refundedAmount: components["schemas"]["Vnd"];
+        };
+        Returnable: {
+            order: components["schemas"]["Order"];
+            lines: components["schemas"]["ReturnableLine"][];
+            warnings: string[];
+        };
+        ReturnDraft: {
+            /** @description UUID v7 do client sinh */
+            id: string;
+            orderId: string;
+            lines: {
+                lineId: string;
+                /** @description Số lượng hoàn theo ĐVT đã bán */
+                qty: number;
+            }[];
+            /** @description PaymentMethod.code (tiền mặt / chuyển khoản) */
+            refundMethod: string;
+            reason: string;
+            note?: string;
+        };
+        ReturnLine: {
+            lineId: string;
+            sku: string;
+            name: string;
+            unitName: string;
+            unitRatio: number;
+            qty: number;
+            isGift: boolean;
+            /** @description Tiền hoàn của dòng: phần đã trả theo tỉ lệ số lượng; hoàn hết phần còn lại thì đúng số còn lại */
+            refund: components["schemas"]["Vnd"];
+        };
+        ReturnOrder: {
+            id: string;
+            /** @description Năm 2 số + số chi nhánh + HT + số thứ tự (phiếu hoàn POS cũ: 26001.B00001) */
+            code: string;
+            orderId: string;
+            orderCode: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date */
+            businessDate: string;
+            customer: components["schemas"]["OrderCustomer"];
+            lines: components["schemas"]["ReturnLine"][];
+            refundTotal: components["schemas"]["Vnd"];
+            refundMethod: string;
+            reason: string;
+            note?: string;
+            flags: {
+                /** @description Đơn có CTKM / quà mà chỉ hoàn một phần: chờ luật kế toán (câu G1), ghi cờ để kế toán xem */
+                promoReview: boolean;
+                /** @description Đơn có tích / đổi điểm: chưa trừ điểm (chờ Q5-KT câu 3) */
+                loyaltyReview: boolean;
+            };
+            warnings: string[];
+        };
+        Dashboard: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description Đơn đã hoàn tất (không tính đơn huỷ / chờ QR) */
+            orderCount: number;
+            total: components["schemas"]["Vnd"];
+            taxTotal: components["schemas"]["Vnd"];
+            promoDiscount: components["schemas"]["Vnd"];
+            returnCount: number;
+            returnTotal: components["schemas"]["Vnd"];
+            /** @description total − returnTotal */
+            net: components["schemas"]["Vnd"];
+            byPayment: components["schemas"]["MethodAmount"][];
+            bySaleSource: {
+                code: string;
+                name: string;
+                orders: number;
+                total: components["schemas"]["Vnd"];
+            }[];
+            byPromotion: {
+                promotionId: number;
+                code: string;
+                name: string;
+                orders: number;
+                discount: components["schemas"]["Vnd"];
+                giftQty: number;
+            }[];
+            topProducts: {
+                sku: string;
+                name: string;
+                /** @description Theo đơn vị nhỏ nhất */
+                qty: number;
+                total: components["schemas"]["Vnd"];
+            }[];
+            byHour: {
+                hour: number;
+                orders: number;
+                total: components["schemas"]["Vnd"];
+            }[];
+        };
+        ShiftRef: {
+            id: string;
+            /** Format: date-time */
+            openedAt: string;
+        };
+        ShiftSummary: {
+            id: string;
+            /** Format: date-time */
+            openedAt: string;
+            cashier: string;
+            openingCash: components["schemas"]["Vnd"];
+            orderCount: number;
+            total: components["schemas"]["Vnd"];
+            byPayment: components["schemas"]["MethodAmount"][];
+            /** @description Tiền mặt thu từ đơn trong ca (đã trừ tiền thối) */
+            cashSales: components["schemas"]["Vnd"];
+            returnCount: number;
+            /** @description Tiền mặt chi hoàn hàng trong ca */
+            cashRefunds: components["schemas"]["Vnd"];
+            /** @description openingCash + cashSales − cashRefunds */
+            expectedCash: components["schemas"]["Vnd"];
+            /** @description Việc còn dở chặn chốt ca thường (đơn chờ QR, hoá đơn chưa gửi thuế…); vẫn chốt được bằng force + lý do */
+            blockers: {
+                /** @enum {string} */
+                kind: "awaiting_payment" | "einvoice_unsent";
+                /** @description Mã đơn */
+                ref: string;
+                message: string;
+            }[];
+        };
+        ShiftCloseDraft: {
+            shiftId: string;
+            /** @description Tiền mặt đếm được trong két */
+            countedCash: components["schemas"]["Vnd"];
+            /** @description Chốt dù còn blockers (cần note) */
+            force?: boolean;
+            note?: string;
+        };
+        ShiftReport: components["schemas"]["ShiftSummary"] & {
+            /** Format: date-time */
+            closedAt: string;
+            countedCash: components["schemas"]["Vnd"];
+            /** @description countedCash − expectedCash (âm = thiếu) */
+            difference: components["schemas"]["Vnd"];
+            forced: boolean;
+            note?: string;
         };
         CreateOrderEnvelope: {
             /** @constant */

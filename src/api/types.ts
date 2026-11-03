@@ -44,3 +44,19 @@ export type OrderLine = S['OrderLine']
 export type Order = S['Order']
 export type OrderStatus = Order['status']
 export type CreateOrderResult = S['CreateOrderResult']
+export type OrderPromotion = S['OrderPromotion']
+export type ZBill = S['ZBill']
+
+// Hoàn hàng
+export type Returnable = S['Returnable']
+export type ReturnableLine = S['ReturnableLine']
+export type ReturnDraft = S['ReturnDraft']
+export type ReturnOrder = S['ReturnOrder']
+
+// Ca bán, báo cáo
+export type ShiftRef = S['ShiftRef']
+export type ShiftSummary = S['ShiftSummary']
+export type ShiftCloseDraft = S['ShiftCloseDraft']
+export type ShiftReport = S['ShiftReport']
+export type Dashboard = S['Dashboard']
+export type MethodAmount = S['MethodAmount']

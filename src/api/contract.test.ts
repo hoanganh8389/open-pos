@@ -157,7 +157,8 @@ describe('hợp đồng khách hàng', () => {
       await call('POST', '/pos/customers', '/pos/customers', { name: 'Trùng', phone: known.phone }, { 'Idempotency-Key': uuidv7() }),
       await call('POST', '/pos/customers', '/pos/customers', { name: 'Sai số', phone: '123' }, { 'Idempotency-Key': uuidv7() }),
     ]
-    expect(results.map((r) => r.status)).toEqual([422, 200, 200, 200, 404, 201, 409, 422])
+    // q trống = khách mua gần đây (màn Khách hàng)
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200, 200, 404, 201, 409, 422])
     for (const r of results) expect(r.errors).toBe('No errors')
   })
 })
@@ -190,6 +191,36 @@ describe('hợp đồng đơn bán', () => {
     expect(results.map((r) => r.json.error?.code ?? 'ok')).toEqual([
       'ok', 'ok', 'ok', 'IDEMPOTENCY_MISMATCH', 'PRICE_CHANGED', 'ok', 'NOT_FOUND', 'ok', 'ok', 'CONFLICT',
     ])
+    for (const r of results) expect(r.errors).toBe('No errors')
+  })
+})
+
+describe('hợp đồng màn sau bán', () => {
+  it('đơn hàng, hoàn hàng, khách, tổng quan, ca bán khớp schema (cả phản hồi lỗi)', async () => {
+    const d = draft()
+    await call('POST', '/pos/orders', '/pos/orders', d, { 'Idempotency-Key': uuidv7() })
+    const lineId = d.lines[0]!.lineId
+    const ret = { id: uuidv7(), orderId: d.id, lines: [{ lineId, qty: 1 }], refundMethod: 'cash', reason: 'Lỗi bao bì' }
+    const k = () => ({ 'Idempotency-Key': uuidv7() })
+    const shift = await call('GET', '/pos/shifts/current', '/pos/shifts/current')
+    const results = [
+      shift,
+      await call('GET', '/pos/reports/orders', '/pos/reports/orders?q=BT'),
+      await call('GET', '/pos/orders/{id}/returnable', `/pos/orders/${d.id}/returnable`),
+      await call('GET', '/pos/orders/{id}/returnable', '/pos/orders/khong-co/returnable'),
+      await call('POST', '/pos/orders/{id}/lines/{lineId}/move-to-z', `/pos/orders/${d.id}/lines/${lineId}/move-to-z`, undefined, k()), // dòng có tiền
+      await call('POST', '/pos/returns', '/pos/returns', ret, k()),
+      await call('POST', '/pos/returns', '/pos/returns', { ...ret, id: uuidv7() }, k()), // hết số hoàn được
+      await call('GET', '/pos/returns', '/pos/returns'),
+      await call('GET', '/pos/customers', '/pos/customers'),
+      await call('GET', '/pos/customers/{id}/orders', `/pos/customers/${db.customers[0]!.id}/orders`),
+      await call('GET', '/pos/reports/dashboard', '/pos/reports/dashboard'),
+      await call('POST', '/pos/shifts/open', '/pos/shifts/open', { openingCash: 0 }, k()), // đang có ca
+      await call('POST', '/pos/shifts/close', '/pos/shifts/close', { shiftId: (shift.json.data as unknown as { id: string }).id, countedCash: 0 }, k()),
+      await call('GET', '/pos/shifts/current', '/pos/shifts/current'),
+      await call('POST', '/pos/shifts/open', '/pos/shifts/open', { openingCash: 200000 }, k()),
+    ]
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200, 404, 409, 201, 422, 200, 200, 200, 200, 409, 200, 404, 201])
     for (const r of results) expect(r.errors).toBe('No errors')
   })
 })

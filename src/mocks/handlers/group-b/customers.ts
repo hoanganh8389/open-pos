@@ -34,7 +34,8 @@ export const customerHandlers = [
     const blocked = await guard(request)
     if (blocked) return blocked
     const q = new URL(request.url).searchParams.get('q')?.trim() ?? ''
-    if (!q) return fail('VALIDATION_ERROR', { field: 'q' }, 'Nhập SĐT hoặc tên để tìm')
+    // Không gõ gì (màn Khách hàng): khách mua gần nhất.
+    if (!q) return ok<Customer[]>([...db.customers].sort((a, b) => (b.lastOrderAt ?? '').localeCompare(a.lastOrderAt ?? '')).slice(0, 50))
     const phone = normalizePhone(q)
     const byPhone = /^\d{3,}$/.test(phone)
     const hits = byPhone

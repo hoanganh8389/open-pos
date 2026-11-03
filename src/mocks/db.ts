@@ -1,11 +1,11 @@
 // Kho dữ liệu của fake API, giữ trong bộ nhớ. Tạo đơn xong thì tồn, danh sách đơn
 // đều thấy thay đổi. Tải lại trang là về dữ liệu ban đầu (chưa lưu IndexedDB, docs 13 §1).
-import type { BranchRef, LoyaltyVoucherDto, Order, PaymentMethod, Product, PromotionPolicy, SessionUser } from '@/api/types'
+import type { BranchRef, LoyaltyVoucherDto, Order, PaymentMethod, Product, PromotionPolicy, ReturnOrder, SessionUser, ShiftReport } from '@/api/types'
 import { fakeCustomers } from './fakeCustomers'
 import { seedLedgers, seedVouchers } from './fakeLoyalty'
 import { FAKE_PROMOTIONS } from './fakePromotions'
 import { promoId } from '@/features/promotions/promoLookups'
-import type { LedgerEntry } from '@tgs/pos-core'
+import { uuidv7, type LedgerEntry } from '@tgs/pos-core'
 import productsFixture from './fixtures/products.json'
 import stockFixture from './fixtures/stock.json'
 
@@ -83,9 +83,17 @@ function createDb() {
     /** Voucher đổi điểm đã phát, theo mã (bản thật: phần mềm kế toán; POS cũ: option tgs_loyalty_issued_vouchers). */
     vouchers: new Map<string, LoyaltyVoucherDto>(),
     orders: new Map<string, Order>(),
+    /** Phiếu hoàn theo id. */
+    returns: new Map<string, ReturnOrder>(),
+    nextReturnNo: 10000,
+    /** Ca đang mở của chi nhánh (fake mở sẵn một ca); null = đã chốt, chưa mở ca mới. */
+    shift: { id: uuidv7(), openedAt: new Date().toISOString(), openingCash: 0 } as { id: string; openedAt: string; openingCash: number } | null,
+    closedShifts: [] as ShiftReport[],
     /** Lượt đã dùng mã CTKM (bản thật: meta.total_used / customer_uses của chương trình, ghi lúc lưu đơn). */
     promoUsage: new Map<number, { total: number; customers: Record<string, number> }>(),
     idempotency: new Map<string, IdempotencyRecord>(),
+    /** Idempotency-Key của các lệnh ghi khác (hoàn hàng, mở / chốt ca). */
+    otherIdempotency: new Map<string, { hash: string; status: number; body: unknown }>(),
     /** Khoá đã trả IN_PROGRESS một lần (kịch bản in_progress). */
     inProgressSeen: new Set<string>(),
     /** Khoá đã bị "mất response" một lần (kịch bản lost_response). */
@@ -143,6 +151,12 @@ export function issueSaleCodes(deviceId: string, count: number): string[] {
   codes.forEach((c) => set.add(c))
   db.issuedCodes.set(deviceId, set)
   return codes
+}
+
+/** Mã phiếu hoàn: năm 2 số + số chi nhánh + HT + số thứ tự (12 ký tự). */
+export function nextReturnCode(): string {
+  const yy = String(new Date().getFullYear()).slice(-2)
+  return `${yy}${BRANCH.no}HT${db.nextReturnNo++}`
 }
 
 /** Dùng số máy đã giữ nếu hợp lệ, không thì cấp số mới. Trả về [mã đơn, số bù cho máy]. */

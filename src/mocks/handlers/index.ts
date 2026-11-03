@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'msw'
 import { catalogHandlers } from './group-a/catalog'
 import { authHandlers } from './group-b/auth'
+import { backofficeHandlers } from './group-b/backoffice'
 import { bootstrapHandlers } from './group-b/bootstrap'
 import { customerHandlers } from './group-b/customers'
 import { orderHandlers } from './group-b/orders'
@@ -13,6 +14,7 @@ const groups = {
   bootstrap: bootstrapHandlers,
   customers: customerHandlers,
   orders: orderHandlers,
+  backoffice: backofficeHandlers,
 } satisfies Record<string, RequestHandler[]>
 
 export type HandlerGroup = keyof typeof groups

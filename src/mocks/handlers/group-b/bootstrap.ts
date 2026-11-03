@@ -1,5 +1,5 @@
 import { http } from 'msw'
-import { CORE_VERSION, uuidv7 } from '@tgs/pos-core'
+import { CORE_VERSION } from '@tgs/pos-core'
 import type { Bootstrap, SequenceReservation } from '@/api/types'
 import { MIN_TOTAL, PAYMENT_METHODS, SALE_SOURCES, db, issueSaleCodes } from '../../db'
 import { FAKE_PROMOTIONS_VERSION } from '../../fakePromotions'
@@ -10,8 +10,6 @@ import { deviceIdOf, fail, guard, ok, url } from '../../respond'
 // bản thật lấy từ danh mục kế toán (`payment_methods`, `posting_reasons`).
 
 const RESERVE_COUNT = 20
-const shiftId = uuidv7()
-const shiftOpenedAt = new Date().toISOString()
 
 /** Máy còn số chưa dùng thì trả lại dải đó; tải lại trang không được tiêu thêm số (docs 05 §5). */
 function reservedFor(deviceId: string): string[] {
@@ -31,7 +29,7 @@ export const bootstrapHandlers = [
       exportReasons: [{ code: 'XBA', name: 'Xuất bán' }],
       saleSources: SALE_SOURCES,
       minTotal: MIN_TOTAL,
-      openShift: { id: shiftId, openedAt: shiftOpenedAt },
+      openShift: db.shift ? { id: db.shift.id, openedAt: db.shift.openedAt } : null,
       reservedCodes: { sale: reservedFor(deviceIdOf(request)) },
       coreVersion: CORE_VERSION,
       catalogVersion: 'fake-1',
