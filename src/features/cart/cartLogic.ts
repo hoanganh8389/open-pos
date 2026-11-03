@@ -53,6 +53,8 @@ export type InvoiceTab = {
   promo?: TabPromotions
   /** Quà / voucher đổi điểm đã chọn (LoyaltyReward.index); đổi khách thì bỏ. */
   loyaltyRedeem?: string[]
+  /** Số quà khuyến mãi thu ngân sửa tay, theo khoá suất quà (PromoGift.key). */
+  giftQty?: Record<string, number>
   note: string
   /**
    * Lần bấm thanh toán đang dở: giữ cả key và nguyên đơn đã gửi, để mở lại trình duyệt vẫn gửi lại
@@ -133,6 +135,25 @@ export function setLoyaltyRedeem(state: CartState, tabId: string, redeem: string
     if (redeem.length) next.loyaltyRedeem = redeem
     else delete next.loyaltyRedeem
     return next
+  })
+}
+
+/**
+ * Sửa tay số quà một suất (quầy không đủ hàng lành thì hạ; 0 = không tặng). `qty` undefined = bỏ sửa tay, về mức máy
+ * tính. Trần (mức chương trình) do khuyến mãi kẹp khi tính, ở đây chỉ chặn số âm / lẻ.
+ */
+export function setGiftQty(state: CartState, tabId: string, key: string, qty: number | undefined, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  const next = { ...(tab.giftQty ?? {}) }
+  if (qty === undefined) delete next[key]
+  else next[key] = Math.max(0, Math.floor(qty))
+  if (JSON.stringify(next) === JSON.stringify(tab.giftQty ?? {})) return state
+  return updateTab(state, tabId, now, (t) => {
+    const out = { ...t }
+    if (Object.keys(next).length) out.giftQty = next
+    else delete out.giftQty
+    return out
   })
 }
 

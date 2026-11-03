@@ -46,6 +46,49 @@ test.describe('khuyến mãi', () => {
     await expect(result).toContainText('100045001Z')
   })
 
+  test('hạ số quà tay (quầy thiếu hàng lành): không vượt mức chương trình, về 0 vẫn giữ dòng; server nhận đúng số', async ({ page }) => {
+    await openSale(page)
+    await scan(page, SKU.biomil400)
+    await setQty(page, SKU.biomil400, 6)
+    await promoBox(page, /Mua 2 Biomil 400g hoặc 1 Biomil 800g tặng/).check()
+    const gift = rows(page).filter({ hasText: 'Quà' })
+    const qty = page.getByRole('textbox', { name: 'Số lượng quà 100045001Z' })
+    await expect(qty).toHaveValue('3')
+    await qty.fill('9')
+    await qty.press('Enter')
+    await expect(qty).toHaveValue('3')
+    await qty.fill('0')
+    await qty.press('Enter')
+    await expect(gift).toContainText('Đã hạ 0/3')
+    await qty.fill('1')
+    await qty.press('Enter')
+    await expect(gift).toContainText('Đã hạ 1/3')
+    const result = await payCash(page)
+    await expect(result).toContainText('Đã chốt đơn')
+    await expect(result).toContainText('100045001Z')
+  })
+
+  test('kho quà chung: quà đơn và quà dòng chia chung quyền lợi; bỏ quà đơn thì quà dòng được đủ suất', async ({ page }) => {
+    await openSale(page)
+    await scan(page, SKU.biomil400)
+    await setQty(page, SKU.biomil400, 4) // 1.300.000đ
+    await promoBox(page, /Mua 2 Biomil 400g hoặc 1 Biomil 800g tặng/).check()
+    await promoBox(page, /Đơn từ 1\.000\.000đ tặng Hipp/).check()
+    // Ngân sách 1.300.000đ: quà đơn tiêu 1.000.000đ trước, còn 300.000đ không đủ 1 suất Me n Mil (2 lon = 650.000đ).
+    const hipp = page.getByRole('textbox', { name: 'Số lượng quà 110123010Z' })
+    const menmil = page.getByRole('textbox', { name: 'Số lượng quà 100045001Z' })
+    await expect(hipp).toHaveValue('1')
+    await expect(menmil).toHaveValue('0')
+    await expect(rows(page).filter({ hasText: '100045001Z' })).toContainText('Kho quà chung còn 0/2')
+    await hipp.fill('0')
+    await hipp.press('Enter')
+    await expect(menmil).toHaveValue('2')
+    const result = await payCash(page)
+    await expect(result).toContainText('Đã chốt đơn')
+    await expect(result).toContainText('100045001Z')
+    await expect(result).not.toContainText('110123010Z')
+  })
+
   test('chọn 1 trong 2 quà: tick quà kia thì thay quà cũ', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.dielac110) // 1 Lốc_4

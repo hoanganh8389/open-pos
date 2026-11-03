@@ -97,6 +97,7 @@ export function lineDiscounts(applied: readonly AppliedPromotion[], lines: reado
   return out
 }
 
+
 /* ------------------------------------------------------------------ */
 /* Quà                                                                 */
 /* ------------------------------------------------------------------ */
@@ -111,99 +112,149 @@ export type PromoGift = {
   name: string
   unitName: string
   unitRatio: number
-  /** Số suất (theo ĐVT quà) được hưởng sau khi kẹp tồn / kho quà chung. */
+  /** Số suất (theo ĐVT quà) được tặng sau khi chia kho quà chung và kẹp tồn. */
   qty: number
-  /** Số suất theo luật, trước khi kẹp. */
+  /** Mức chương trình cho (trần), trước sửa tay / chia kho / kẹp tồn. */
   entitled: number
+  /** Số thu ngân sửa tay (nếu có). */
+  manual?: number
   /** 'order' = quà theo tổng đơn. */
   scope: string
   /** Quà "món rẻ nhất": tách từ chính dòng bán này, không lấy thêm hàng. */
   sourceLineKey?: string
+  /** Kho quà chung mà suất này tham gia chia. */
   poolKey?: string
-  /** Vì sao ít hơn mức được hưởng. */
+  /** Vì sao ít hơn số muốn tặng (mức chương trình hoặc số sửa tay). */
   cut?: 'stock' | 'pool'
 }
 
+/** Dòng bán dùng để chia kho quà chung: giá trọn 1 ĐVT bán, số lượng theo ĐVT bán. */
+export type GiftSaleLine = { key: string; sku: string; unitPrice: Vnd; qty: number; unitRatio: number }
+
+export type GiftOptions = {
+  /** Tồn quà theo đơn vị nhỏ nhất; undefined = không biết (không kẹp). */
+  stock?: (sku: string) => number | undefined
+  /** Dòng bán trong giỏ (đủ số lượng, kể cả phần tách làm quà "món rẻ nhất"). */
+  lines?: readonly GiftSaleLine[]
+  /** Số quà thu ngân sửa tay theo khoá suất. Suất đã sửa được ưu tiên khi chia kho chung. */
+  manualQty?: Readonly<Record<string, number>>
+}
+
+/** Thông tin chia kho quà chung của một suất (giftThreshold, buyQtyRequired… của POS cũ). */
+type PoolMeta = { ownPoolKey: string; poolMode: string; buySku: string; threshold: number; buyQty: number; perTime: number; sourceSaleQty: number; lowest: boolean }
+
 /**
- * Quà của các chương trình đã chọn, đã kẹp theo tồn quà (trừ phần hàng cùng mã đang bán trong giỏ) và theo kho quà
- * dùng chung (gift_pool_key: tổng các suất trong cùng kho không vượt mức được hưởng lớn nhất trong kho).
- * Bản POS cũ còn cho thu ngân giảm số quà và chọn lô quà — làm ở màn hình, không đổi luật ở đây.
+ * Quà của các chương trình đã chọn: dựng suất (getGiftProducts), chia kho quà chung theo quyền lợi bán hàng
+ * (_calculateSharedGiftPoolAllocation), rồi kẹp theo tồn quà — hàng cùng mã đang bán dùng trước, cấp lần lượt cho từng
+ * suất (_allocateGiftQuantities). Thu ngân được hạ số quà (quầy không đủ hàng lành); không được vượt mức chương trình.
  */
-export function buildGifts(applied: readonly AppliedPromotion[], stock: (sku: string) => number | undefined, soldBase: (sku: string) => number = () => 0): PromoGift[] {
+export function buildGifts(applied: readonly AppliedPromotion[], opts: GiftOptions = {}): PromoGift[] {
   const gifts: PromoGift[] = []
+  const meta = new Map<PromoGift, PoolMeta>()
+  const manual = opts.manualQty ?? {}
+  const push = (g: Omit<PromoGift, 'qty' | 'entitled'>, entitled: number, m: PoolMeta) => {
+    const own = manual[g.key]
+    const gift: PromoGift = { ...g, qty: entitled, entitled, ...(own !== undefined ? { manual: Math.max(0, Math.floor(own)) } : {}) }
+    gifts.push(gift)
+    meta.set(gift, m)
+  }
+
   for (const p of applied) {
     const r = p.calculated_result
     if (p.type === 'buy_any_lowest_gift' && Array.isArray(r.lowest_gift_allocations)) {
       ;(r.lowest_gift_allocations as Calc[]).forEach((a, i) => {
         const q = Math.max(0, num(a.gift_quantity))
         if (!q || !num(a.product_id)) return
-        gifts.push({
-          key: `${p.id}_lowest_${i}`,
-          promoId: p.id,
-          promoName: p.name,
-          productId: num(a.product_id),
-          sku: s(a.sku),
-          name: s(a.product_name) || s(a.sku),
-          unitName: s(a.unit_name),
-          unitRatio: num(a.unit_ratio) || 1,
-          qty: q,
-          entitled: q,
-          scope: '',
-          sourceLineKey: s(a.source_cart_key),
-          ...(s(r.gift_pool_mode) === 'shared' && s(r.gift_pool_key) ? { poolKey: s(r.gift_pool_key) } : {}),
-        })
+        push(
+          {
+            key: `${p.id}_lowest_${i}`,
+            promoId: p.id,
+            promoName: p.name,
+            productId: num(a.product_id),
+            sku: s(a.sku),
+            name: s(a.product_name) || s(a.sku),
+            unitName: s(a.unit_name),
+            unitRatio: num(a.unit_ratio) || 1,
+            scope: '',
+            sourceLineKey: s(a.source_cart_key),
+          },
+          q,
+          {
+            ownPoolKey: s(r.gift_pool_key).trim(),
+            poolMode: s(r.gift_pool_mode).toLowerCase(),
+            buySku: '',
+            threshold: 0,
+            buyQty: num(r.required_quantity) || 4,
+            perTime: 1,
+            sourceSaleQty: num(a.source_sale_quantity) || q,
+            lowest: true,
+          },
+        )
       })
       continue
     }
     if (p.type !== 'buy_x_get_y') continue
-    const group = (g: Calc, groupId: string) => {
-      const pool = s(g.gift_pool_mode ?? r.gift_pool_mode) === 'shared' ? s(g.gift_pool_key ?? r.gift_pool_key) : ''
-      const scope = s(g.gift_scope ?? r.gift_scope).toLowerCase()
-      const add = (key: string, src: Calc, qty: number) => {
-        if (!(qty > 0)) return
-        gifts.push({
-          key,
-          promoId: p.id,
-          promoName: p.name,
-          productId: num(src.product_id ?? src.free_product_id),
-          sku: s(src.sku ?? src.free_product_sku),
-          name: s(src.product_name ?? src.free_product_name) || 'Quà tặng',
-          unitName: s(src.unit_name),
-          unitRatio: num(src.unit_ratio) || 1,
-          qty,
-          entitled: qty,
-          scope,
-          ...(pool ? { poolKey: pool } : {}),
-        })
+    // Nhóm chính mang thông tin kho quà của chương trình; nhóm phụ (extra_gifts) không mang — như POS cũ.
+    const group = (g: Calc, groupId: string, main: boolean) => {
+      const scope = s(g.gift_scope).toLowerCase() === 'order' || s(r.gift_scope).toLowerCase() === 'order' ? 'order' : 'line'
+      const base = {
+        ownPoolKey: main ? s(r.gift_pool_key).trim() : '',
+        poolMode: main ? s(r.gift_pool_mode).toLowerCase() : '',
+        buySku: s(g.buy_sku),
+        threshold: num(g.gift_threshold) || num(r.gift_threshold),
+        buyQty: num(g.buy_qty_required),
+        sourceSaleQty: num(g.source_sale_quantity) || num(r.source_sale_quantity),
+        lowest: false,
       }
-      if (num(g.free_items) > 0 && num(g.free_product_id)) add(`${groupId}_fixed`, g, num(g.free_items))
+      const add = (key: string, src: Calc, qty: number, perTime: number) => {
+        if (!(qty > 0)) return
+        push(
+          {
+            key,
+            promoId: p.id,
+            promoName: p.name,
+            productId: num(src.product_id ?? src.free_product_id),
+            sku: s(src.sku ?? src.free_product_sku),
+            name: s(src.product_name ?? src.free_product_name) || 'Quà tặng',
+            unitName: s(src.unit_name),
+            unitRatio: num(src.unit_ratio) || 1,
+            scope,
+          },
+          qty,
+          { ...base, perTime: perTime || 1 },
+        )
+      }
+      if (num(g.free_items) > 0 && num(g.free_product_id)) add(`${groupId}_fixed`, g, num(g.free_items), num(g.gift_qty_per_time))
       if (Array.isArray(g.gift_options)) {
         const qtys = p.giftOptionQtys?.[groupId] ?? []
-        ;(g.gift_options as Calc[]).forEach((opt, i) => add(`${groupId}_opt${i}`, opt, (qtys[i] ?? 0) * (num(opt.qty) || 1)))
+        ;(g.gift_options as Calc[]).forEach((opt, i) => add(`${groupId}_opt${i}`, opt, (qtys[i] ?? 0) * (num(opt.qty) || 1), num(opt.qty) || num(g.gift_qty_per_time)))
       }
     }
-    group(r, String(p.id))
-    if (Array.isArray(r.extra_gifts)) (r.extra_gifts as Calc[]).forEach((g, i) => group(g, `${p.id}_eg${i}`))
+    group(r, String(p.id), true)
+    if (Array.isArray(r.extra_gifts)) (r.extra_gifts as Calc[]).forEach((g, i) => group(g, `${p.id}_eg${i}`, false))
   }
 
-  // Kho quà chung: mức của kho = mức được hưởng lớn nhất trong kho; chia theo thứ tự chương trình.
-  const poolLeft = new Map<string, number>()
-  for (const g of gifts) if (g.poolKey) poolLeft.set(g.poolKey, Math.max(poolLeft.get(g.poolKey) ?? 0, g.entitled))
+  const desired = (g: PromoGift) => Math.min(g.entitled, g.manual ?? g.entitled)
+  const pooled = allocateSharedPool(gifts, meta, opts.lines ?? [], desired, (g) => g.manual !== undefined)
+  for (const g of gifts) {
+    const want = desired(g)
+    const alloc = pooled.get(g)
+    g.qty = alloc === undefined ? want : Math.min(want, alloc)
+    const pool = alloc === undefined ? undefined : poolOf(g, gifts, meta)
+    if (pool) g.poolKey = pool
+    if (g.qty < want) g.cut = 'pool'
+  }
+
   // Tồn quà: hàng cùng mã đang bán trong giỏ dùng trước; quà "món rẻ nhất" lấy từ chính dòng bán nên không trừ tồn.
+  const stock = opts.stock ?? (() => undefined)
+  const sold = new Map<string, number>()
+  for (const l of opts.lines ?? []) sold.set(l.sku, (sold.get(l.sku) ?? 0) + l.qty * l.unitRatio)
   const stockLeft = new Map<string, number>()
   for (const g of gifts) {
-    if (g.poolKey) {
-      const left = poolLeft.get(g.poolKey) ?? 0
-      if (g.qty > left) {
-        g.qty = Math.max(0, left)
-        g.cut = 'pool'
-      }
-      poolLeft.set(g.poolKey, left - g.qty)
-    }
     if (g.sourceLineKey) continue
     if (!stockLeft.has(g.sku)) {
       const st = stock(g.sku)
-      stockLeft.set(g.sku, st === undefined ? Number.POSITIVE_INFINITY : Math.max(0, st - soldBase(g.sku)))
+      stockLeft.set(g.sku, st === undefined ? Number.POSITIVE_INFINITY : Math.max(0, st - (sold.get(g.sku) ?? 0)))
     }
     const leftBase = stockLeft.get(g.sku)!
     const maxQty = Math.floor(leftBase / g.unitRatio)
@@ -214,4 +265,103 @@ export function buildGifts(applied: readonly AppliedPromotion[], stock: (sku: st
     stockLeft.set(g.sku, leftBase - g.qty * g.unitRatio)
   }
   return gifts
+}
+
+/** Kho mà suất quà tham gia: kho riêng của nó, hoặc kho chung duy nhất của giỏ (quà của chương trình khác không khai kho). */
+function poolOf(g: PromoGift, gifts: readonly PromoGift[], meta: ReadonlyMap<PromoGift, PoolMeta>): string | undefined {
+  const own = meta.get(g)!.ownPoolKey
+  if (own) return own
+  const keys = new Set(gifts.map((x) => meta.get(x)!).filter((m) => m.poolMode === 'shared' && m.ownPoolKey).map((m) => m.ownPoolKey))
+  return keys.size === 1 ? [...keys][0] : undefined
+}
+
+/**
+ * Chia kho quà chung (port _calculateSharedGiftPoolAllocation). Kho chung không phải một con số quà cố định: mỗi suất
+ * tiêu một phần quyền lợi bán hàng — quà theo dòng tiêu số lượng + giá trị hàng kích hoạt (buyQty / giftQtyPerTime đơn
+ * vị nhỏ nhất của dòng nguồn), quà theo bill tiêu một bậc doanh thu (giftThreshold). Ngân sách tiền = tổng tiền hàng
+ * trước giảm. Cấp từng suất một: suất thu ngân đã sửa trước, rồi xoay vòng giữa các suất trong kho.
+ * Trả về số được cấp của các suất có tham gia kho (không tham gia thì không có trong Map).
+ */
+function allocateSharedPool(
+  gifts: readonly PromoGift[],
+  meta: ReadonlyMap<PromoGift, PoolMeta>,
+  lines: readonly GiftSaleLine[],
+  desiredOf: (g: PromoGift) => number,
+  touchedOf: (g: PromoGift) => boolean,
+): Map<PromoGift, number> {
+  const out = new Map<PromoGift, number>()
+  const hasShared = gifts.some((g) => {
+    const m = meta.get(g)!
+    return m.poolMode === 'shared' && m.ownPoolKey !== ''
+  })
+  if (!hasShared) return out
+
+  const basePrice = (l: GiftSaleLine) => Math.max(0, l.unitPrice / Math.max(1, l.unitRatio || 1))
+  const sourceOf = (g: PromoGift, m: PoolMeta) => {
+    if (g.sourceLineKey) {
+      const exact = lines.find((l) => l.key === g.sourceLineKey)
+      if (exact) return exact
+    }
+    if (m.buySku.trim()) {
+      const matched = lines.filter((l) => l.sku.trim() === m.buySku.trim())
+      if (matched.length === 1) return matched[0]
+    }
+    return undefined
+  }
+
+  let money = Math.max(0, lines.reduce((t, l) => t + l.unitPrice * l.qty, 0))
+  const sourceLeft = new Map<string, number>()
+  for (const l of lines) sourceLeft.set(l.key, (sourceLeft.get(l.key) ?? 0) + Math.max(0, l.qty * Math.max(1, l.unitRatio || 1)))
+
+  type Entry = { gift: PromoGift; desired: number; allocated: number; touched: boolean; sourceKey: string; unitsPerGift: number; cost: number }
+  const byPool = new Map<string, Entry[]>()
+  for (const g of gifts) {
+    const pool = poolOf(g, gifts, meta)
+    if (!pool) continue
+    const m = meta.get(g)!
+    const source = sourceOf(g, m)
+    const isOrder = g.scope === 'order'
+    // Mua 1 tặng 1 có free_items = số lần × 1 (tổng quyền lợi), nên chi phí 1 suất tính theo một lần kích hoạt:
+    // buyQty / giftQtyPerTime. Quà "món rẻ nhất" thì engine đã chia sẵn số hàng bán cho từng suất (source_sale_quantity).
+    const unitsPerGift = !isOrder && source ? (m.lowest && m.sourceSaleQty > 0 ? m.sourceSaleQty / Math.max(1, g.entitled) : m.buyQty > 0 ? m.buyQty / Math.max(1, m.perTime) : 0) : 0
+    const cost = isOrder ? m.threshold : unitsPerGift > 0 && source ? basePrice(source) * unitsPerGift : 0
+    const entry: Entry = { gift: g, desired: desiredOf(g), allocated: 0, touched: touchedOf(g), sourceKey: source?.key ?? '', unitsPerGift, cost }
+    out.set(g, 0)
+    if (!byPool.has(pool)) byPool.set(pool, [])
+    byPool.get(pool)!.push(entry)
+  }
+
+  const allocateOne = (e: Entry) => {
+    if (e.allocated >= e.desired) return false
+    if (e.sourceKey && e.unitsPerGift > 0 && (sourceLeft.get(e.sourceKey) ?? 0) + 1e-9 < e.unitsPerGift) return false
+    if (e.cost > 0 && money + 1e-9 < e.cost) return false
+    e.allocated += 1
+    out.set(e.gift, e.allocated)
+    if (e.sourceKey && e.unitsPerGift > 0) sourceLeft.set(e.sourceKey, Math.max(0, (sourceLeft.get(e.sourceKey) ?? 0) - e.unitsPerGift))
+    if (e.cost > 0) money = Math.max(0, money - e.cost)
+    return true
+  }
+
+  for (const entries of byPool.values()) {
+    let cursor = 0
+    while (entries.some((e) => e.allocated < e.desired)) {
+      const touched = entries.filter((e) => e.touched && e.allocated < e.desired)
+      if (touched.length) {
+        let progressed = false
+        for (const e of touched) if (allocateOne(e)) progressed = true
+        if (progressed) continue
+      }
+      let progressed = false
+      for (let offset = 0; offset < entries.length; offset++) {
+        const e = entries[(cursor + offset) % entries.length]!
+        if (allocateOne(e)) {
+          cursor = (cursor + offset + 1) % entries.length
+          progressed = true
+          break
+        }
+      }
+      if (!progressed) break
+    }
+  }
+  return out
 }

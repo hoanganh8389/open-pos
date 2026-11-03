@@ -18,7 +18,7 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 14 | Mở thử POS React trên WP local: LocalWP chưa bật `tgs_pos` ở site nào, shop1 chưa có trang `pos`, hosts chưa có `shop1.thegioisua.local` | Các bước ở README mục "Chạy trong WordPress" |
 | 15 | Đặt `TGS_POS_SSO_SECRET` (chung với server POS) trên WP thật trước khi nối API thật | Thiếu thì vé ký bằng `wp_salt`, server thật sẽ từ chối |
 | 16 | Chạy lại spike thuế trên **đơn thật** (1.000 đơn, kế hoạch gốc) + so với phần JS trình duyệt của POS cũ | Cần DB shop; mẫu hiện tại so với `TGS_POS_Money` |
-| 18 | Khuyến mãi còn thiếu so với POS cũ: chọn lô quà, sửa tay số quà, đổi điểm (Q5), phân bổ kho quà chung bản đầy đủ | Engine + luật chọn đã đủ |
+| 18 | Khuyến mãi còn thiếu so với POS cũ: chọn lô quà, dùng voucher đổi điểm như mã giảm giá | Sửa tay số quà + kho quà chung đầy đủ: xong 03/11 |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | **Gửi `tgs_pos/docs/ke-hoach-react-api/18-viec-can-ben-ke-toan-lam.md`** (gom #7, #9, #12) |
 
@@ -430,3 +430,12 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - **Chặng 5** — `tgs_pos/docs/ke-hoach-react-api/19-diem-thanh-vien-ke-toan.md` (gửi bên kế toán): 4 yêu cầu → cách đáp ứng, bảng `loyalty_ledger` / allocations / accounts, luật, chứng từ + 2 phương án định khoản (A: 3387 theo TT200; B: 335), API module pos, 7 báo cáo, 4 câu phòng kế toán. Thêm vào mục lục và docs 18 (việc số 7).
 - **Kiểm:** `ledger.test.ts` 4, `engine.legacy.test.ts` 2 (400 đơn), `src/api/loyalty.test.ts` 4, hợp đồng 2 endpoint mới; `e2e/loyalty.spec.ts` 3 (khung điểm + bill; đổi quà + voucher; đổi khách bỏ đổi điểm). `npm run check` 169/169; `npm run e2e` **34/34 hai lần liền**; `npm run e2e:wp` 1/1.
 - **Còn:** hoàn hàng trừ điểm (chờ câu 3), dùng voucher đổi điểm như mã giảm giá khi bán, chọn lô quà — đi tiếp phần "còn thiếu so với POS cũ".
+
+### 03/11 09:10 — Sửa tay số quà + chia kho quà chung bản đầy đủ (tồn đọng #18, phần 1)
+- **pos-core** (`promo/apply.ts`): port `_calculateSharedGiftPoolAllocation` + `_allocateGiftQuantities` của `pos-promotion.js` thay cho bản rút gọn. Kho quà chung tính theo **quyền lợi bán hàng**: ngân sách = tiền hàng trước giảm; quà theo dòng tiêu `buyQty / giftQtyPerTime` đơn vị của dòng nguồn (cả số lượng lẫn tiền), quà theo đơn tiêu một bậc `giftThreshold`; quà của chương trình không khai kho vào chung kho duy nhất của giỏ; cấp từng suất, suất thu ngân đã sửa trước rồi xoay vòng. Sau đó mới kẹp tồn quà như cũ.
+- **Sửa tay số quà:** ô SL trên dòng quà khuyến mãi (không áp cho quà "món rẻ nhất" / quà đổi điểm), không vượt mức chương trình, 0 = không tặng nhưng vẫn giữ dòng để nâng lại; mức tụt thì hạ hẳn số đã sửa (như `_clampGiftQtyToPolicy`). Dòng quà bị kho chung cắt về 0 cũng hiện (SL 0, "Kho quà chung còn 0/2"), dòng SL 0 không gửi lên server.
+- **Hợp đồng:** `PromotionSelection` thêm `{ kind: giftQty, giftKey, qty }`; fake tạo đơn tính lại với đúng số sửa tay.
+- **Dữ liệu mẫu:** chương trình 103 (quà Biomil) và 105 (quà đơn từ 1 triệu) cho cộng với chương trình khác, để có ca kho quà chung.
+- **Kiểm:** bộ đối chiếu mới `scripts/doi-chieu-kho-qua/run-legacy.mjs` cắt nguyên hàm cũ trong `pos-promotion.js` ra chạy: 400 giỏ ngẫu nhiên (321 ca có kho chung, 283 ca có suất bị cắt / hạ) **khớp hết**; cố ý bỏ phần ưu tiên suất đã sửa → 24 ca hỏng, bỏ kiểm ngân sách tiền → 102 ca hỏng. `apply.legacy.test.ts` +3 bài ví dụ. e2e +2 (hạ quà tay; kho quà chung). `npm run check` 572/572; `npm run e2e` 36/36.
+- **Khác POS cũ (cố ý):** POS cũ mặc định quà "tự tặng" chưa bật, nhân viên phải bật từng quà; bản mới tặng sẵn theo chương trình đã tick, nhân viên chỉ hạ.
+- **Còn:** dùng voucher đổi điểm như mã giảm giá (làm tiếp), chọn lô quà (chưa có dữ liệu lô từ kế toán).

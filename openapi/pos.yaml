@@ -720,6 +720,15 @@ components:
           properties:
             kind: { const: coupon }
             code: { type: string }
+        - type: object
+          description: >-
+            Thu ngân sửa tay số quà của một suất (hạ khi quầy không đủ hàng lành; 0 = không tặng). Không vượt mức chương
+            trình cho. Suất đã sửa được ưu tiên khi chia kho quà chung (như POS cũ).
+          required: [kind, giftKey, qty]
+          properties:
+            kind: { const: giftQty }
+            giftKey: { type: string }
+            qty: { type: integer, minimum: 0 }
 
     StockLevel:
       type: object

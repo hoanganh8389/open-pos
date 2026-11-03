@@ -43,6 +43,8 @@ export type PromoInput = {
   coupons?: readonly string[]
   /** Tồn quà theo đơn vị nhỏ nhất; undefined = không biết (không kẹp). */
   stock?: (sku: string) => number | undefined
+  /** Số quà thu ngân sửa tay theo khoá suất (PromotionSelection kind giftQty). */
+  giftQty?: Readonly<Record<string, number>>
 }
 
 export type PromoOutcome = {
@@ -102,7 +104,6 @@ export function computePromotions(input: PromoInput): PromoOutcome {
   )
 
   const saleLines = input.lines.map((l) => ({ key: l.key, sku: l.sku, unitPrice: l.unitPrice, qty: l.qty, excluded: !!l.excluded }))
-  const soldBase = (sku: string) => input.lines.filter((l) => l.sku === sku).reduce((t, l) => t + l.qty * l.unitRatio, 0)
   return {
     available,
     rows,
@@ -111,7 +112,11 @@ export function computePromotions(input: PromoInput): PromoOutcome {
     couponErrors,
     lineDiscounts: lineDiscounts(applied, saleLines),
     discountTotal: promotionDiscountTotal(applied),
-    gifts: buildGifts(applied, input.stock ?? (() => undefined), soldBase),
+    gifts: buildGifts(applied, {
+      ...(input.stock ? { stock: input.stock } : {}),
+      lines: input.lines.map((l) => ({ key: l.key, sku: l.sku, unitPrice: l.unitPrice, qty: l.qty, unitRatio: l.unitRatio })),
+      ...(input.giftQty ? { manualQty: input.giftQty } : {}),
+    }),
   }
 }
 

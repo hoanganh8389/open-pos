@@ -44,7 +44,7 @@ export const FAKE_PROMOTIONS: PromotionPolicy[] = [
     type: 2,
     priority: 2,
     rules: [{ type: 'buy_x_get_y', buy_items: [{ sku: '100021001', qty: 2 }, { sku: '100021002', qty: 1 }], gift_options: [{ sku: '100045001Z', qty: 1 }] }],
-    meta: {},
+    meta: { stacking: { allow_with_other_policies: true } },
   },
   {
     ...base,
@@ -73,7 +73,8 @@ export const FAKE_PROMOTIONS: PromotionPolicy[] = [
     type: 14,
     priority: 3,
     rules: [{ type: 'order_total_gift', gift_options: [{ sku: '110123010Z', qty: 1 }] }],
-    meta: { conditions: { min_order_total: 1000000 } },
+    // Kho quà chung mặc định của loại 14 ('order_total_gift'): quà của chương trình khác cùng đơn chia chung quyền lợi.
+    meta: { conditions: { min_order_total: 1000000 }, stacking: { allow_with_other_policies: true } },
   },
   {
     ...base,

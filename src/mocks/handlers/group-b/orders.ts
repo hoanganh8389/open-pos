@@ -135,6 +135,7 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     coupons: draft.promotionSelections.flatMap((x) => (x.kind === 'coupon' ? [x.code] : [])),
     autoSelect: false,
     stock: availableQty,
+    giftQty: Object.fromEntries(draft.promotionSelections.flatMap((x) => (x.kind === 'giftQty' ? [[x.giftKey, x.qty]] : []))),
   })
 
   const lines: OrderLine[] = []

@@ -17,7 +17,7 @@ import { useActiveTab, useCart } from './store'
 /** `priced`: hoá đơn sau khuyến mãi — tiền giảm KM từng dòng + dòng quà (features/promotions). */
 export function CartGrid({ priced }: { priced?: PricedTab }) {
   const tab = useActiveTab()
-  const { setQty, setUnit, setDiscount, removeLine } = useCart()
+  const { setQty, setUnit, setDiscount, removeLine, setGiftQty } = useCart()
   const tabs = useCart((s) => s.tabs)
   const held = useMemo(() => heldQtyBySku({ tabs, activeId: tab.id }, tab.id), [tabs, tab.id])
   const stock = useStock([...new Set(tab.lines.map((l) => l.product.sku))])
@@ -153,7 +153,19 @@ export function CartGrid({ priced }: { priced?: PricedTab }) {
                   {g.name}
                   <div className="text-xs text-muted-foreground">{g.gift!.promoName}</div>
                 </TableCell>
-                <TableCell className="text-right">{g.qty}</TableCell>
+                <TableCell>
+                  {/* Quà khuyến mãi (không phải quà "món rẻ nhất" / quà đổi điểm) hạ được số lượng; không vượt mức chương trình. */}
+                  {g.gift!.promotionId > 0 && !g.gift!.sourceLineId ? (
+                    <NumberCell
+                      disabled={locked}
+                      aria-label={`Số lượng quà ${g.sku}`}
+                      value={g.qty}
+                      onCommit={(v) => setGiftQty(tab.id, g.gift!.key, Math.min(Math.max(0, v ?? 0), g.gift!.entitled))}
+                    />
+                  ) : (
+                    <div className="text-right">{g.qty}</div>
+                  )}
+                </TableCell>
                 <TableCell>{g.unitName}</TableCell>
                 <TableCell className="text-right">0</TableCell>
                 <TableCell />
@@ -161,7 +173,13 @@ export function CartGrid({ priced }: { priced?: PricedTab }) {
                 <TableCell className="text-right">{g.taxRate === null ? '' : `${g.taxRate}%`}</TableCell>
                 <TableCell className="text-right font-medium">0</TableCell>
                 <TableCell className="text-right text-xs text-warning">
-                  {g.gift!.cut === 'stock' ? `Tồn quà chỉ đủ ${g.qty}/${g.gift!.entitled}` : g.gift!.cut === 'pool' ? `Hết suất quà chung` : ''}
+                  {g.gift!.cut === 'stock'
+                    ? `Tồn quà chỉ đủ ${g.qty}/${g.gift!.entitled}`
+                    : g.gift!.cut === 'pool'
+                      ? `Kho quà chung còn ${g.qty}/${g.gift!.entitled}`
+                      : g.gift!.manual !== undefined && g.gift!.manual < g.gift!.entitled
+                        ? `Đã hạ ${g.qty}/${g.gift!.entitled}`
+                        : ''}
                 </TableCell>
                 <TableCell />
               </TableRow>

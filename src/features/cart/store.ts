@@ -20,6 +20,7 @@ type CartStore = cart.CartState & {
   setCustomer: (customer: cart.CartCustomer | undefined) => void
   setPromotions: (tabId: string, promo: cart.TabPromotions) => void
   setLoyaltyRedeem: (tabId: string, redeem: string[]) => void
+  setGiftQty: (tabId: string, key: string, qty: number | undefined) => void
   newTab: () => void
   switchTab: (tabId: string) => void
   closeTab: (tabId: string) => void
@@ -45,6 +46,7 @@ export const useCart = create<CartStore>((set) => {
     setCustomer: (c) => apply((s, now) => cart.setCustomer(s, c, now)),
     setPromotions: (id, promo) => apply((s, now) => cart.setPromotions(s, id, promo, now)),
     setLoyaltyRedeem: (id, redeem) => apply((s, now) => cart.setLoyaltyRedeem(s, id, redeem, now)),
+    setGiftQty: (id, key, qty) => apply((s, now) => cart.setGiftQty(s, id, key, qty, now)),
     newTab: () => apply((s, now) => cart.newTab(s, now)),
     switchTab: (id) => apply((s) => cart.switchTab(s, id)),
     closeTab: (id) => apply((s, now) => cart.closeTab(s, id, now)),

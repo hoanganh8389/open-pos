@@ -29,6 +29,7 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
   const boot = useBootstrap()
   const catalog = usePromotionCatalog(boot.data?.promotionsVersion)
   const setPromotions = useCart((s) => s.setPromotions)
+  const setGiftQty = useCart((s) => s.setGiftQty)
   const skus = useMemo(() => [...new Set([...tab.lines.map((l) => l.product.sku), ...giftSkus(catalog.data)])], [tab.lines, catalog.data])
   const stock = useStock(skus)
   const bySku = useMemo(() => new Map((products ?? []).map((p) => [p.sku, p])), [products])
@@ -54,6 +55,7 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
       coupons: tab.promo?.coupons ?? [],
       autoSelect: tab.promo?.cartSig !== cartSig,
       stock: stockOf,
+      ...(tab.giftQty ? { giftQty: tab.giftQty } : {}),
     })
   }, [catalog.data, products, tab, stock.data, cartSig])
 
@@ -62,6 +64,13 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
     if (!outcome) return
     setPromotions(tab.id, { selected: { ...outcome.selected }, coupons: tab.promo?.coupons ?? [], cartSig })
   }, [outcome, tab.id, tab.promo?.coupons, cartSig, setPromotions])
+
+  // Mức chương trình tụt (bớt hàng mua) thì hạ hẳn số sửa tay về mức đó, để khi mức nới ra không tự bật lại số cũ
+  // (_clampGiftQtyToPolicy của POS cũ).
+  useEffect(() => {
+    if (!outcome || !tab.giftQty) return
+    for (const g of outcome.gifts) if (g.manual !== undefined && g.manual > g.entitled) setGiftQty(tab.id, g.key, g.entitled)
+  }, [outcome, tab.id, tab.giftQty, setGiftQty])
 
   const priced = useMemo(() => priceTab(tab, outcome, (sku) => bySku.get(sku)), [tab, outcome, bySku])
   return { outcome, priced, loading: catalog.isPending || (tab.lines.length > 0 && !stock.data) }

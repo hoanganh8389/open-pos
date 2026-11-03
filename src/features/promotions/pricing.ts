@@ -21,7 +21,7 @@ export type PricedLine = {
   /** Tiền giảm do khuyến mãi (gồm thuế). */
   promoDiscount: Vnd
   /** promotionId = 0: quà đổi điểm (giftKey lp:…). */
-  gift?: { key: string; promotionId: number; promoName: string; sourceLineId?: string; cut?: PromoGift['cut']; entitled: number }
+  gift?: { key: string; promotionId: number; promoName: string; sourceLineId?: string; cut?: PromoGift['cut']; entitled: number; manual?: number }
 }
 
 export type PricedTab = { lines: PricedLine[]; totals: CartTotals; promoDiscount: Vnd }
@@ -42,7 +42,9 @@ export function promoCartLines(tab: InvoiceTab): PromoCartLine[] {
 }
 
 export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productBySku: (sku: string) => Product | undefined): PricedTab {
-  const gifts = (outcome?.gifts ?? []).filter((g) => g.qty > 0)
+  // Suất thu ngân hạ về 0 hoặc bị kho quà chung cắt hết vẫn giữ dòng (SL 0) để thấy và chỉnh lại được; dòng SL 0 không
+  // gửi lên server. Hết tồn quà thì không hiện dòng (bảng khuyến mãi đã báo hết).
+  const gifts = (outcome?.gifts ?? []).filter((g) => g.qty > 0 || g.manual !== undefined || g.cut === 'pool')
   const carved = (lineId: string) => gifts.filter((g) => g.sourceLineKey === lineId).reduce((t, g) => t + g.qty, 0)
   const lines: PricedLine[] = []
   for (const l of tab.lines) {
@@ -77,7 +79,15 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
       qty: g.qty,
       taxRate: source?.product.taxRate ?? product?.taxRate ?? 0,
       promoDiscount: 0,
-      gift: { key: g.key, promotionId: g.promoId, promoName: g.promoName, entitled: g.entitled, ...(g.sourceLineKey ? { sourceLineId: g.sourceLineKey } : {}), ...(g.cut ? { cut: g.cut } : {}) },
+      gift: {
+        key: g.key,
+        promotionId: g.promoId,
+        promoName: g.promoName,
+        entitled: g.entitled,
+        ...(g.sourceLineKey ? { sourceLineId: g.sourceLineKey } : {}),
+        ...(g.cut ? { cut: g.cut } : {}),
+        ...(g.manual !== undefined ? { manual: g.manual } : {}),
+      },
     })
   }
   const totals = cartTotals(
@@ -120,7 +130,7 @@ export function addRewardGifts(
 }
 
 export function draftLines(priced: PricedTab): OrderLineDraft[] {
-  return priced.lines.map((l) => ({
+  return priced.lines.filter((l) => l.qty > 0).map((l) => ({
     lineId: l.lineId,
     productId: l.productId,
     sku: l.sku,
@@ -143,5 +153,6 @@ export function selectionsOf(tab: InvoiceTab): PromotionSelection[] {
   return [
     ...Object.keys(tab.promo?.selected ?? {}).map((rowKey) => ({ kind: 'row' as const, rowKey })),
     ...(tab.promo?.coupons ?? []).map((code) => ({ kind: 'coupon' as const, code })),
+    ...Object.entries(tab.giftQty ?? {}).map(([giftKey, qty]) => ({ kind: 'giftQty' as const, giftKey, qty })),
   ]
 }

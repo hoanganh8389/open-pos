@@ -950,6 +950,11 @@ export interface components {
             /** @constant */
             kind: "coupon";
             code: string;
+        } | {
+            /** @constant */
+            kind: "giftQty";
+            giftKey: string;
+            qty: number;
         };
         StockLevel: {
             sku: string;
