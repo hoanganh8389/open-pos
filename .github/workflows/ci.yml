@@ -1,0 +1,37 @@
+# Kiểm mỗi lần push / PR (F2): typecheck + lint + unit/contract test, rồi e2e trên fake API và e2e trong vỏ WP giả.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      # Máy CI có sẵn Chrome; trên máy dev mặc định dùng Edge (playwright.config.ts).
+      - run: npm run e2e
+        env:
+          E2E_CHANNEL: chrome
+      - run: npm run e2e:wp
+        env:
+          E2E_CHANNEL: chrome
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-results
+          path: test-results/
+          retention-days: 7
