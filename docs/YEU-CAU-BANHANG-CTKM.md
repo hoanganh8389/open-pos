@@ -39,16 +39,16 @@ React mới làm **màn bán hàng** trên fake API (chưa có server thật, mo
 | DM-007 Khách hàng | Một phần | Chọn khách theo SĐT / tên, khách mới tạo khi chốt đơn, hồ sơ ở kế toán (Q17), có ngày sinh + hạng. Không có nhóm / loại / cha |
 | DM-009a Bảng giá | Một phần | Giá theo ĐVT + cổng kiểm giỏ (B2, khớp PHP). Lấy giá từ `feed/prices` của kế toán: bảng giá công ty + bảng gán chi nhánh, **chưa có dòng giá** (docs 18 §2). Không có vùng / kênh |
 | DM-009b, POS-002c Tích hợp sàn | Chưa đạt | |
-| DM-010a Hạch toán CTKM | Chưa đạt | Dòng quà mang `promotionId`; dòng bán chỉ có **tổng** `promoDiscount`, không tách theo từng CTKM; đơn không lưu danh sách CTKM đã áp. Cần thêm trước khi làm chứng từ (xem câu A1–A3 file câu hỏi) |
+| DM-010a Hạch toán CTKM | Một phần | **04/11:** mỗi dòng bán có `promotions[]` = tiền giảm tách theo từng CTKM (tổng = `promoDiscount`), đơn lưu `promotions[]` (mã, loại, nhập mã hay tự áp, tiền giảm, số quà); quà mang `promotionId`. Còn: định khoản theo câu A1–A3 file câu hỏi |
 | DM-010b CTKM theo kho / lô | Một phần | Engine đã port điều kiện lô + HSD, nhưng chưa có dữ liệu lô (#5). Không có điều kiện theo kho |
 | DM-010c Đa dạng CTKM | **Đạt** | 9 loại, khớp engine PHP; kho quà chung, sửa tay số quà (đối chiếu 400 giỏ với JS cũ) |
 | DM-010d CTKM online / offline | Chưa đạt | Engine có `order_types` nhưng POS không gửi loại đơn (như POS cũ) |
-| DM-010e, DM-011d, DM-012c, DM-013b, Report a–h | Chưa đạt | React chưa có màn báo cáo; báo cáo vẫn ở WP |
+| DM-010e, DM-011d, DM-012c, DM-013b, Report a–h | Một phần | **04/11:** màn Tổng quan (doanh thu, khuyến mãi, hoàn, thực thu; theo HTTT, nguồn bán, CTKM — tiền giảm + số quà, mặt hàng, giờ) và màn Đơn hàng lọc theo ngày / mã / SĐT / trạng thái / nguồn bán. Chưa có 5 mẫu báo cáo kế toán (câu H1) |
 | DM-011a Điểm theo SĐT | **Đạt** (phía POS) | Điểm gắn khách của kế toán, không cần tài khoản WP; khung điểm trên màn bán |
 | DM-011b, DM-012b Hạch toán điểm / voucher | Chưa đạt | Chờ Q5-KT (docs 19 §7) |
 | DM-011c Đổi điểm ra quà | Một phần | Đổi điểm lấy quà / voucher ngay khi bán; dùng voucher như mã giảm giá, chặn dùng lại. Chưa có màn quản lý đổi quà (thuộc kế toán) |
-| DM-012a Voucher | Một phần | Voucher đổi điểm có trạng thái + đơn đã dùng; voucher CTKM loại 10: engine kiểm lượt dùng nhưng fake **chưa ghi lượt**; voucher giấy là hình thức thanh toán (C1). Chưa có bảng voucher chung, chưa sinh mã theo lô |
-| DM-013a, POS-001a Kênh | Một phần | Danh sách nguồn bán do server cấp (`bootstrap.saleSources`, không viết cứng), hợp đồng có `saleSource`; **màn bán chưa có ô chọn** |
+| DM-012a Voucher | Một phần | Voucher đổi điểm có trạng thái + đơn đã dùng; voucher CTKM loại 10: **04/11** server kiểm lại giới hạn lượt lúc lưu đơn và ghi lượt (fake + WP: `claim_voucher_usage` giữ lượt trong khoá trước khi ghi phiếu); voucher giấy là hình thức thanh toán (C1). Chưa có bảng voucher chung, chưa sinh mã theo lô |
+| DM-013a, POS-001a Kênh | Một phần | Danh sách nguồn bán do server cấp (`bootstrap.saleSources`, fake = 14 giá trị POS cũ); **04/11** màn bán có ô Nguồn bán, đơn lưu `saleSource`, lọc / tổng hợp theo nguồn. Chưa có danh mục kênh ở kế toán (câu C1) |
 | POS-001b, c, d Giao hàng, copy đơn, trạng thái | Chưa đạt | |
 | POS-002a Đẩy kế toán ngay | Thiết kế xong | Chứng từ sinh trong cùng transaction chốt đơn (D1, docs 17); chờ module `pos` + 6 câu docs 17 §6 |
 | POS-002b Chọn CTKM, nhiều CTKM | **Đạt** | Chọn / bỏ chọn, chồng CTKM, chặn trùng; Q23 đã sửa |
@@ -56,10 +56,10 @@ React mới làm **màn bán hàng** trên fake API (chưa có server thật, mo
 | POS-002e QR lấy hoá đơn | Chưa đạt | |
 | POS-002f Nhiều hình thức thanh toán | **Đạt** | C1 |
 | POS-002g 1 bill nhiều CTKM | **Đạt** | |
-| POS-002h Chặn tồn âm | Một phần | Server chặn `OUT_OF_STOCK` khi tạo đơn; màn bán báo đỏ khi SL ở mọi tab vượt tồn. Đơn offline được nhận dù âm, gắn cờ `oversold` (Q19). Sửa phiếu cũ: không có ở POS |
+| POS-002h Chặn tồn âm | Một phần | Server chặn `OUT_OF_STOCK` khi tạo đơn; **04/11** chặn ngay lúc quét khi tồn trừ hàng ở mọi hoá đơn đang mở không đủ (POS cũ §10.10); màn bán báo đỏ khi sửa SL vượt tồn. Đơn offline được nhận dù âm, gắn cờ `oversold` (Q19). Sửa phiếu cũ: không có ở POS |
 | POS-002i Bán khi mất mạng | Một phần | Thiết kế docs 16; hợp đồng có `offlineCreatedAt`, fake nhận đơn offline. Máy bán **chưa có hàng đợi đơn** |
 | POS-002j Xuất theo lô | Chưa đạt | Chưa có dữ liệu lô (#5) |
-| POS-003 Hàng trả lại | Chưa đạt | C3 |
+| POS-003 Hàng trả lại | Một phần | **04/11:** hoàn từ đơn cũ (chọn số lượng từng dòng, tiền hoàn theo số khách đã trả, tiền mặt / chuyển khoản, nhập lại tồn, gửi lại không tạo trùng), lịch sử hoàn; đơn có CTKM hoàn một phần gắn cờ chờ kế toán (G1), chưa trừ điểm (Q5-KT câu 3). Chưa có đổi hàng, hoàn ở shop khác (G2) |
 | SO-002 Bán buôn | Chưa đạt | |
 
 ## 1c. Danh mục gốc bên kế toán đã có — làm thay đổi hướng làm
@@ -251,7 +251,7 @@ Dòng "Các mẫu biểu TGS sẽ gửi lại" — chưa có mẫu, không chấ
 ## 7. Gợi ý thứ tự làm bên React / module pos
 
 1. **Dữ liệu nền** (không có thì báo cáo không làm được): `promotionId` trên từng dòng đơn và dòng quà; danh mục kênh + `channelId` trên đơn; nhóm / loại / cha của khách; bảng voucher chung có lượt dùng.
-   - React làm được ngay, không chờ ai: dòng bán tách tiền giảm theo từng CTKM (`promotions: [{id, amount}]` thay cho một số `promoDiscount`), đơn lưu danh sách CTKM đã áp, ô chọn nguồn bán trên màn bán, fake ghi lượt dùng voucher CTKM. Mã khoản mục / vụ việc gắn vào đâu thì chờ câu A1–A3.
+   - ✅ Xong 04/11 (TIEN-DO): dòng bán tách tiền giảm theo từng CTKM (`OrderLine.promotions`, tổng = `promoDiscount`), đơn lưu CTKM đã áp (`Order.promotions`), ô chọn nguồn bán, ghi + kiểm lại lượt dùng voucher CTKM lúc lưu đơn. Mã khoản mục / vụ việc gắn vào đâu thì chờ câu A1–A3.
 2. **Nghiệp vụ bán còn thiếu:** thông tin + trạng thái giao hàng; nợ quà; đổi trả khác shop theo cấu hình; CTKM theo kênh và theo kho; bảng giá phân cấp vùng / chi nhánh / kênh.
 3. **Hạch toán:** chi phí CTKM, điểm (chờ Q5-KT), voucher — gửi cùng docs 17 / 19 cho bên kế toán.
 4. **Báo cáo:** khung báo cáo tuỳ chỉnh → nợ quà, quyết toán quà theo khách, điểm (7 báo cáo docs 19), voucher, theo kênh, theo nhóm KH, cảnh báo shop bất thường.
