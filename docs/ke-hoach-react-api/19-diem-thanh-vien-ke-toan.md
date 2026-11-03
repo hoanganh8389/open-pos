@@ -35,6 +35,18 @@
 
 **`loyalty_accounts`** (`partner_id`, `balance`, `total_earned`, `tier_key`, `updated_at`): **số dư dựng sẵn** để đọc nhanh, cập nhật trong cùng transaction với dòng sổ. Luôn bằng tổng sổ điểm (job đối soát đêm).
 
+**`loyalty_vouchers`** — voucher phát khi khách đổi điểm lấy voucher (bản cũ lưu ở option WP `tgs_loyalty_issued_vouchers`):
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| `code` | text, khoá | Mã in trên bill (vd `TGS50-…`), không phân biệt hoa thường |
+| `partner_id` | → `partners` | Khách sở hữu; khách khác không dùng được |
+| `name`, `discount_type` (`fixed` / `percent`), `discount_value`, `max_discount`, `min_order_amount` | | Lấy từ danh mục đổi quà lúc phát |
+| `issued_entry_id` | → `loyalty_ledger` | Dòng `redeem` đã trừ điểm để phát voucher |
+| `expires_at` | timestamptz null | |
+| `status` | `active` / `used` | Dùng một lần |
+| `used_ref_id`, `used_ref_code`, `used_at` | | Phiếu bán đã dùng |
+
 **Không cần chuyển số dư từ WP** (ví `wp_wallet`): điểm chưa dùng.
 
 ## 3. Luật (đã code ở `tgs_pos_react/packages/pos-core/src/loyalty/` — module pos dùng chung)
@@ -73,6 +85,8 @@ Giá trị điểm = số điểm × **đơn giá 1 điểm** (§7 câu 1).
 | `GET /pos/loyalty/program` | Chuyển tiếp chương trình điểm từ WP (`GET /wp-json/tgs-loyalty/v1/pos-program?blog_id=`, ký HMAC), cache theo `version`; `bootstrap.loyaltyVersion` |
 | `GET /pos/customers/{id}/loyalty` | Số dư, phần dùng được, tổng đã tích, hạng, hạng kế tiếp, phần sắp hết hạn (30 ngày), các lô, 50 dòng gần nhất |
 | `POST /pos/orders` với `loyalty.redeem` | Trong transaction tạo đơn: ghi hết hạn → kiểm từng phần đổi (còn trong danh mục, đủ hạng, đủ điểm, có dòng quà `giftKey = lp:<mã>` đúng số lượng) → trừ lô → tích điểm → trả `order.loyalty` (đã tích, đã đổi, số dư sau, hạng, voucher phát hành). Cách làm mẫu: `tgs_pos_react/src/mocks/fakeLoyalty.ts` (`settleLoyalty`) |
+| `GET /pos/loyalty/vouchers/{code}` | Tra voucher đổi điểm theo mã (ô mã giảm giá tra voucher trước, không có mới là mã khuyến mãi — như POS cũ). Trả cả voucher đã dùng kèm `status`. `CustomerLoyalty.vouchers` = voucher còn dùng của khách |
+| `POST /pos/orders` với mã voucher trong `promotionSelections` | Trong transaction tạo đơn: kiểm còn hiệu lực / chưa hết hạn / đủ đơn tối thiểu / đúng chủ → giảm cả đơn (chia theo thành tiền từng mã) → đánh dấu `used` + số phiếu; trả `order.usedVouchers`. Không dùng được → chặn đơn kèm lý do. Luật: `tgs_pos_react/packages/pos-core/src/promo/loyaltyVoucher.ts` |
 | Hoàn hàng (sắp làm) | Ghi `reverse` cho phần điểm của hàng trả (§7 câu 3) |
 
 ## 6. Báo cáo cần có
@@ -98,4 +112,5 @@ Tuỳ chỉnh: lọc theo kỳ, chi nhánh, khách, hạng, chương trình; ch�
 
 - Đã code + kiểm trên dữ liệu giả (`tgs_pos_react`): engine điểm, sổ điểm (lô, hết hạn, trừ lô), khung Điểm thành viên trên màn bán hàng, nút Đổi điểm, bill in điểm, hợp đồng API, fake API.
 - `tgs_loyalty_points` nhánh `react`: API xuất chương trình điểm.
-- Chưa có: hoàn hàng (chờ §7 câu 3), dùng voucher đổi điểm như mã giảm giá khi bán, màn quản lý điểm (thuộc phần mềm kế toán).
+- Đã có thêm (03/11): dùng voucher đổi điểm như mã giảm giá khi bán (nút **Dùng** ở khung điểm hoặc gõ mã), bill ghi "Đã dùng voucher".
+- Chưa có: hoàn hàng (chờ §7 câu 3), màn quản lý điểm / voucher (thuộc phần mềm kế toán).
