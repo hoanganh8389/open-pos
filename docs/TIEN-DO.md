@@ -509,5 +509,5 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - **Còn:** người dùng duyệt thiết kế C2 rồi mới code.
 
 ### 04/11 — Bản gọn câu hỏi cho phòng kế toán
-- Viết `docs/CAU-HOI-KE-TOAN-GON.md`: cùng 22 câu A–H của bản đầy đủ, mỗi câu còn đề xuất + điều cần chốt, bỏ số liệu danh mục và chữ kỹ thuật; viết cho nhân viên kế toán công ty, không phải đội code.
+- Viết `docs/CAU-HOI-KE-TOAN-GON.md`: cùng 22 câu A–H của bản đầy đủ, mỗi câu còn đề xuất + điều cần chốt, bỏ số liệu danh mục và chữ kỹ thuật; viết cho nhân viên kế toán công ty, không phải đội code. Sau đó viết lại thành văn nói (em – anh chị).
 - **Còn:** người dùng gửi bản gọn (#19).

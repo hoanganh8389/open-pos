@@ -2,109 +2,124 @@
 
 Gửi: phòng kế toán TGS. Từ: Hoàng Võ (đội POS). Ngày 04/11/2026.
 
-Phần mềm bán hàng mới cần anh chị chốt cách ghi sổ cho một số nghiệp vụ. Mỗi câu có đề xuất sẵn: đồng ý thì chỉ cần ghi "A1: đồng ý". Câu nào đã có quy định hoặc mẫu sẵn thì gửi lại quy định / mẫu đó là đủ.
+Em chào anh chị. Bên em đang làm phần mềm bán hàng mới, có mấy chỗ cần anh chị chốt giúp cách ghi sổ. Câu nào bên em cũng có đề xuất sẵn rồi. Anh chị thấy ổn thì chỉ cần nhắn "A1 đồng ý" là được. Chỗ nào đã có quy định hay mẫu sẵn thì anh chị gửi lại cho em là đủ.
 
-Bản đầy đủ có số liệu danh mục đi kèm: `CAU-HOI-KE-TOAN-BANHANG-CTKM.md`.
+Mấy câu em hỏi trước đây (số hoá đơn, thuế, giá trị 1 điểm, hạn điểm…) em không nhắc lại ở đây.
 
 ---
 
 ## A. Hạch toán khuyến mại
 
-**A1. Theo dõi chi phí từng chương trình khuyến mại (CTKM)**
-Đề xuất: mỗi CTKM là một mã **Vụ việc**. Mọi khoản do CTKM sinh ra (tiền giảm, quà, voucher) đều mang mã vụ việc này, để báo cáo chi phí từng CTKM so với ngân sách.
-→ Đồng ý dùng Vụ việc, hay dùng chiều khác?
+**A1. Theo dõi chi phí từng chương trình khuyến mại**
+Em muốn mỗi chương trình là một mã Vụ việc. Tiền giảm, quà, voucher của chương trình nào thì đều gắn mã vụ việc đó. Như vậy cuối kỳ xem được chương trình nào tốn bao nhiêu, so với ngân sách luôn.
+Anh chị thấy dùng Vụ việc được không, hay anh chị muốn theo dõi kiểu khác?
 
-**A2. Ai chịu chi phí CTKM**
-Đề xuất: khi khai CTKM thì chọn **TGS chịu** (khoản mục CPKM) hoặc **hãng / NPP tài trợ** (khoản mục CTCS + mã NCC, có bảng kê để ghi phải thu NCC).
-→ (1) Một CTKM có chia tỉ lệ được không, ví dụ hãng 50% / TGS 50%? (2) CPKM01 / CPKM02 (hàng chiến lược hay không) xét theo hàng khách mua, đúng không?
+**A2. Ai chịu chi phí khuyến mại**
+Lúc tạo chương trình, em cho chọn TGS chịu (khoản mục CPKM) hay hãng / NPP tài trợ (khoản mục CTCS, kèm mã NCC). Nếu hãng tài trợ thì phần mềm xuất bảng kê để anh chị ghi phải thu NCC.
+Em hỏi thêm hai ý:
+- Một chương trình có trường hợp chia tỉ lệ không, kiểu hãng chịu 50%, TGS chịu 50%?
+- Chọn CPKM01 hay CPKM02 (hàng chiến lược hay không) thì xét theo hàng khách mua, đúng không anh chị?
 
-**A3. Giá vốn quà tặng kèm hoá đơn**
-Hiện nay quà vào giá vốn (6323 hoặc 6321, tuỳ mặt hàng quà), nên "mua 2 tặng 1" cùng mã sữa bị lẫn với giá vốn hàng bán.
-Đề xuất: mọi quà ghi vào **64184**, theo **giá vốn**, khoản mục CPKM, kèm mã vụ việc CTKM.
-→ Giữ như hiện nay hay đổi? Tính theo giá vốn hay giá bán?
+**A3. Quà tặng kèm hoá đơn**
+Hiện quà đang vào giá vốn 6323 hoặc 6321 tuỳ mặt hàng quà. Nên kiểu "mua 2 tặng 1" cùng mã sữa thì hộp tặng bị lẫn vào giá vốn hàng bán.
+Em đề xuất mọi quà đều ghi vào 64184, theo giá vốn, có khoản mục CPKM và mã vụ việc của chương trình.
+Anh chị muốn giữ như hiện nay hay đổi? Và tính theo giá vốn hay giá bán?
 
-**A4. Voucher đổi điểm khi khách dùng**
-- (a) Ghi như **thanh toán** (giống voucher giấy 20K / 37K): hoá đơn đủ giá, voucher vào 3387 rồi kết chuyển 641.
-- (b) Ghi như **chiết khấu** trên hoá đơn: giảm doanh thu và thuế.
-→ Chọn (a) hay (b)? Chi phí chương trình thành viên (quà đổi điểm, voucher) ghi khoản mục nào? Có cần thêm "CPKM03 – Chương trình thành viên" không?
+**A4. Voucher đổi điểm**
+Khi khách dùng voucher đổi từ điểm, có hai cách ghi:
+- Coi như khách thanh toán, giống voucher giấy 20K / 37K: hoá đơn vẫn đủ giá, voucher vào 3387 rồi kết chuyển 641.
+- Coi như chiết khấu trên hoá đơn: giảm luôn doanh thu và thuế.
+
+Anh chị chọn cách nào? Thêm nữa, chi phí chương trình thành viên (quà đổi điểm, voucher) thì ghi khoản mục nào? Em chưa thấy khoản mục riêng. Có cần thêm "CPKM03 – Chương trình thành viên" không ạ?
 
 ## B. Quà và kho
 
-**B1.** Đề xuất: quà xuất **cùng kho** với hàng bán của cửa hàng. → Đúng không?
+**B1.** Em định cho quà xuất cùng kho với hàng bán của cửa hàng luôn. Như vậy có đúng không anh chị?
 
-**B2. Nợ quà** (cửa hàng hết quà, hẹn khách nhận sau)
-Đề xuất: vẫn bán, lập phiếu nợ quà để theo dõi (chưa ghi sổ). Khi giao bù mới xuất kho và ghi giá vốn.
-→ (1) Có cần ghi chi phí quà ngay lúc bán không? (2) Khách nhận bù ở cửa hàng khác được không? (3) Quá bao lâu chưa giao thì xử lý thế nào: đổi quà khác, quy ra tiền, hay huỷ?
+**B2. Nợ quà**
+Trường hợp cửa hàng hết quà, hẹn khách hôm khác qua lấy: em cho vẫn bán bình thường và lập một phiếu nợ quà để theo dõi. Phiếu này chưa ghi sổ. Đến lúc giao bù mới xuất kho và ghi giá vốn.
+Em cần anh chị chốt:
+- Có phải ghi chi phí quà ngay lúc bán không?
+- Khách qua cửa hàng khác lấy quà được không?
+- Để lâu mà khách chưa lấy thì xử lý sao: đổi quà khác, quy ra tiền, hay huỷ?
 
-**B3.** "Khai báo CTKM cho kho" nghĩa là:
-- (a) CTKM chỉ áp cho hàng ở một kho riêng, ví dụ thanh lý hàng cận date; hay
-- (b) CTKM theo cửa hàng (đã có)?
+**B3.** Trong yêu cầu có ghi "khai báo khuyến mại cho kho". Ý này là chương trình chỉ áp cho hàng ở một kho riêng (ví dụ thanh lý hàng cận date)? Hay là áp theo từng cửa hàng? Áp theo cửa hàng thì phần mềm đã làm được rồi.
 
 ## C. Kênh bán, đơn sàn, giao hàng
 
-**C1.** Đề xuất: thêm danh mục **Kênh bán hàng** do kế toán khai, mỗi đơn mang mã kênh để báo cáo doanh thu theo kênh.
-→ Kênh chỉ cần trên báo cáo bán hàng, hay cần cả trên sổ kế toán?
+**C1.** Em muốn thêm danh mục "Kênh bán hàng" để anh chị tự khai. Mỗi đơn sẽ gắn kênh, để xem doanh thu theo kênh.
+Kênh này chỉ cần lên báo cáo bán hàng thôi, hay phải lên cả sổ kế toán?
 
 **C2. Đơn Shopee, TikTok…**
-→ (1) Doanh thu ghi theo giá khách trả hay số sàn quyết toán sau phí? (2) Công nợ với sàn hay với khách? (3) Phí sàn, phí vận chuyển, voucher sàn tài trợ ghi lúc nào, vào đâu? Nếu đang có quy trình làm tay thì gửi quy trình đó.
+Phần này em chưa nắm, nhờ anh chị chỉ giúp:
+- Doanh thu ghi theo giá khách trả, hay theo số tiền sàn quyết toán sau khi trừ phí?
+- Công nợ ghi với sàn hay với khách?
+- Phí sàn, phí vận chuyển, voucher sàn tài trợ thì ghi lúc nào, vào đâu?
+
+Nếu đang có quy trình làm tay thì anh chị gửi em, em làm theo đúng như vậy.
 
 **C3. Đơn giao hàng**
-Đề xuất: tiền thu hộ (COD) ghi Nợ 13881, đối tượng là hãng vận chuyển. Phí ship thu của khách là một dòng trên hoá đơn.
-→ Phí ship thu của khách ghi doanh thu tài khoản nào? Phí ship TGS trả hãng vận chuyển ghi khoản mục nào?
+Tiền thu hộ (COD) em định ghi Nợ 13881, đối tượng là hãng vận chuyển. Phí ship thu của khách thì để thành một dòng trên hoá đơn.
+Em hỏi thêm: phí ship thu của khách ghi doanh thu tài khoản nào? Còn phí ship TGS trả cho hãng vận chuyển thì ghi khoản mục nào?
 
 ## D. Khách hàng
 
-**D1.** Báo cáo "theo nhóm khách" cần chia khách lẻ theo tiêu chí nào (độ tuổi bé, khách lấy hoá đơn công ty, khách online…)? Gửi danh sách nhóm là đủ. Hạng thành viên (Vàng / Bạc) tính riêng theo điểm.
+**D1.** Báo cáo theo nhóm khách thì anh chị muốn chia khách lẻ ra sao? Ví dụ theo độ tuổi của bé, khách lấy hoá đơn công ty, khách online… Anh chị gửi em danh sách nhóm là được. Hạng thành viên (Vàng, Bạc…) thì em tính riêng theo điểm.
 
-**D2.** Quan hệ "cha – con" của khách / NCC nghĩa là gì (chọn được nhiều)?
-- (a) Khách buôn dạng chuỗi: công ty mẹ và các điểm nhận hàng, công nợ gộp về mẹ.
-- (b) Hãng và NPP: chương trình của hãng trả qua NPP.
-- (c) Khách lẻ theo hộ: nhiều SĐT cùng một nhà, gộp điểm.
+**D2.** Trong yêu cầu có nói khách và NCC có quan hệ "cha – con". Ý là trường hợp nào (có thể nhiều trường hợp)?
+- Khách buôn dạng chuỗi: một công ty mẹ có nhiều điểm nhận hàng, công nợ gộp về công ty mẹ.
+- Hãng và nhà phân phối: chương trình của hãng trả qua NPP.
+- Khách lẻ theo hộ: nhiều số điện thoại cùng một nhà, gộp điểm chung.
 
 ## E. Bảng giá
 
-**E1.** Đề xuất: bảng giá đặt được ở mọi cấp. Trùng giá thì ưu tiên **kênh > cửa hàng > chi nhánh > miền > công ty**.
-→ (1) Thứ tự này đúng không? (2) CTKM "giá cố định" có luôn thắng bảng giá không, kể cả khi bảng giá thấp hơn?
+**E1.** Em định cho đặt bảng giá ở mọi cấp. Nếu một mã có giá ở nhiều cấp thì lấy theo thứ tự: kênh, rồi cửa hàng, rồi chi nhánh, rồi miền, cuối cùng là công ty.
+Thứ tự này đúng chưa anh chị? Và chương trình khuyến mại kiểu "giá cố định" có luôn được ưu tiên hơn bảng giá không, kể cả khi bảng giá đang thấp hơn?
 
 ## F. Kiểm soát khi bán
 
-**F1. Quyền thu ngân**
-Đề xuất: thu ngân được bỏ CTKM / giảm số quà nhưng có ghi lại và lên báo cáo "quà không phát". Giảm giá tay quá X% hoặc quá Y đồng / đơn thì cần quản lý cửa hàng duyệt.
-→ X, Y bằng bao nhiêu? Giảm số quà có bắt nhập lý do không?
+**F1. Quyền của thu ngân**
+Em cho thu ngân bỏ khuyến mại hoặc giảm số quà, nhưng phần mềm ghi lại hết và đưa lên báo cáo "quà không phát". Còn giảm giá tay quá X% hoặc quá Y đồng một đơn thì phải có quản lý cửa hàng duyệt.
+Anh chị cho em con số X, Y. Và khi giảm số quà có bắt thu ngân ghi lý do không?
 
-**F2. CTKM hết ngân sách**
-Đề xuất: hết thì chặn ở đơn tiếp theo. Khi nhiều quầy bán cùng lúc hoặc bán lúc mất mạng có thể **vượt một ít**; phần vượt hiện trên báo cáo, không huỷ đơn đã bán.
-→ Chấp nhận không? Ngân sách tính chung cả CTKM hay chia theo từng cửa hàng?
+**F2. Khuyến mại hết ngân sách**
+Hết ngân sách thì đơn sau em chặn, không cho áp nữa. Có điều, lúc nhiều quầy bán cùng lúc hoặc lúc mất mạng thì có thể lố một chút. Phần lố em cho hiện trên báo cáo, không huỷ đơn đã bán.
+Anh chị chấp nhận được không? Ngân sách thì tính chung cả chương trình, hay chia riêng từng cửa hàng?
 
-**F3. Tồn âm**
-Đề xuất: bình thường thì chặn bán khi thiếu tồn. Đơn bán lúc mất mạng (khách đã cầm hàng) vẫn ghi nhận, gắn cờ "bán âm" để kế toán điều chỉnh.
-→ Đồng ý không?
+**F3. Bán âm kho**
+Bình thường thiếu hàng thì em chặn không cho bán. Riêng đơn bán lúc mất mạng, khách đã cầm hàng về rồi, thì em vẫn ghi nhận và đánh dấu "bán âm" để anh chị điều chỉnh sau.
+Anh chị thấy được không?
 
 ## G. Trả hàng, hoá đơn, bán buôn
 
-**G1. Trả một phần đơn có khuyến mại** (ví dụ mua 2 tặng 1, khách trả 1)
-Đề xuất: khách trả lại quà; không trả quà thì trừ vào tiền hoàn. Voucher đã dùng không hoàn.
-→ Đồng ý không? Trừ tiền quà theo giá vốn hay giá bán?
+**G1. Trả một phần đơn có khuyến mại**
+Ví dụ khách mua 2 tặng 1, sau đó trả lại 1 hộp. Lúc này khách không còn đủ điều kiện nhận quà nữa, nên phải trả lại quà. Không trả quà thì trừ vào tiền hoàn. Voucher đã dùng trong đơn thì không hoàn.
+Anh chị đồng ý không? Nếu trừ tiền quà thì tính theo giá vốn hay giá bán?
 
-**G2. Trả hàng ở cửa hàng khác cửa hàng đã bán**
-→ (1) Giảm doanh thu và tiền hoàn ghi ở cửa hàng nhận trả hay cửa hàng bán gốc? (2) Nếu ghi ở cửa hàng gốc thì hàng về kho cửa hàng nhận trả qua phiếu nội bộ nào? (3) Cho / không cho trả khác cửa hàng đặt theo toàn công ty, chi nhánh hay từng cửa hàng?
+**G2. Trả hàng ở cửa hàng khác**
+Khách mua ở cửa hàng A nhưng mang qua cửa hàng B trả:
+- Giảm doanh thu và tiền hoàn ghi cho cửa hàng nào, A hay B?
+- Nếu ghi cho A thì hàng nhập về kho B bằng phiếu nội bộ nào?
+- Việc cho hay không cho trả ở cửa hàng khác thì cài chung toàn công ty, theo chi nhánh, hay theo từng cửa hàng?
 
 **G3. Khách quét QR trên bill để lấy hoá đơn sau**
-- (a) Phát hành hoá đơn ngay lúc bán; khách quét QR điền MST thì lập hoá đơn thay thế.
-- (b) Cuối ngày mới phát hành; trong ngày khách quét thì phát hành theo thông tin khách điền.
-→ Chọn (a) hay (b)? Qua ngày khách mới quét thì có lập không?
+Có hai cách:
+- Phát hành hoá đơn ngay lúc bán. Sau đó khách quét QR điền mã số thuế thì lập hoá đơn thay thế.
+- Đợi cuối ngày mới phát hành. Trong ngày khách quét thì phát hành luôn theo thông tin khách điền.
+
+Anh chị chọn cách nào? Qua ngày rồi khách mới quét thì còn lập hoá đơn cho khách không?
 
 **G4. Bán buôn**
-Đề xuất: chỉ bán cho khách nhóm KH-BUON, theo bảng giá buôn. Vượt hạn mức nợ thì phải có quản lý chi nhánh duyệt.
-→ Bán buôn có bảng giá riêng không? Ai được lập đơn buôn, ai được duyệt vượt hạn mức?
+Em định chỉ cho bán buôn với khách thuộc nhóm KH-BUON, theo bảng giá buôn. Khách vượt hạn mức nợ thì phải có quản lý chi nhánh duyệt mới bán được.
+Bán buôn có bảng giá riêng không anh chị? Ai được lập đơn buôn, ai được duyệt khi vượt hạn mức?
 
 ## H. Báo cáo
 
-**H1.** Xin gửi trước mẫu 5 báo cáo: quyết toán quà theo khách; nợ quà; chi phí từng CTKM so với ngân sách; điểm và voucher; cảnh báo cửa hàng bất thường.
-Với báo cáo cảnh báo, cần anh chị đặt ngưỡng: doanh thu giảm bao nhiêu % (so với kỳ nào), tồn quá bao nhiêu ngày bán, bao nhiêu ngày không bán thì là hàng chậm.
+**H1.** Anh chị gửi trước giúp em mẫu của 5 báo cáo: quyết toán quà theo khách, nợ quà, chi phí từng chương trình so với ngân sách, điểm và voucher, cảnh báo cửa hàng bất thường.
+Riêng báo cáo cảnh báo thì cần anh chị cho ngưỡng: doanh thu giảm bao nhiêu % (so với tháng trước hay cùng kỳ năm trước), tồn bao nhiêu ngày bán là cao, bao nhiêu ngày không bán là hàng chậm.
 
-**H2.** Danh mục ngành hàng có mã thử và mã trùng (ví dụ "BỈM/ TÃ" mã 11 và "Bỉm/tã" mã 1683; mã 1509, 1511, 1512, 1515 là mã thử). → Xoá hoặc gộp mã nào? Cần dọn trước khi chạy báo cáo, nếu không số liệu bị tách đôi.
+**H2.** Danh mục ngành hàng đang có mã thử và mã trùng. Ví dụ "BỈM/ TÃ" mã 11 và "Bỉm/tã" mã 1683 trùng nhau; còn các mã 1509, 1511, 1512, 1515 là mã thử. Anh chị cho em biết xoá hay gộp mã nào nhé. Phải dọn trước khi chạy báo cáo, không thì số liệu bị tách làm đôi.
 
 ---
 
-Các câu đã gửi trước và đang chờ trả lời (số hoá đơn, thuế, giá trị 1 điểm, hạn điểm…) không nhắc lại ở đây.
+Em cảm ơn anh chị. Bản chi tiết hơn, có số liệu danh mục đi kèm, em để ở file `CAU-HOI-KE-TOAN-BANHANG-CTKM.md` nếu anh chị cần xem thêm.
