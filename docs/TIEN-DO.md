@@ -19,7 +19,7 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 15 | Đặt `TGS_POS_SSO_SECRET` (chung với server POS) trên WP thật trước khi nối API thật | Thiếu thì vé ký bằng `wp_salt`, server thật sẽ từ chối |
 | 16 | Chạy lại spike thuế trên **đơn thật** (1.000 đơn, kế hoạch gốc) + so với phần JS trình duyệt của POS cũ | Cần DB shop; mẫu hiện tại so với `TGS_POS_Money` |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
-| 19 | Gửi phòng kế toán `docs/CAU-HOI-KE-TOAN-BANHANG-CTKM.md` (22 câu, nhóm A–H) | Chờ người dùng gửi; trả lời về thì cập nhật `YEU-CAU-BANHANG-CTKM.md` |
+| 19 | Gửi phòng kế toán `docs/CAU-HOI-KE-TOAN-GON.md` (bản gọn, 22 câu A–H; bản đầy đủ `CAU-HOI-KE-TOAN-BANHANG-CTKM.md`) | Chờ người dùng gửi; trả lời về thì cập nhật `YEU-CAU-BANHANG-CTKM.md` |
 | 21 | C2 màn QR VietinBank, C5 xem trước hoá đơn điện tử, D4 `fallback-orders` + đẩy lại + HĐ Viettel trong ngày | Q2, Q3 đã chốt 04/11 (docs 10). Thiết kế C2 đã báo người dùng, chờ bắt đầu |
 | 22 | Đổi hàng (hoàn + bán mới cùng lúc), hoàn ở shop khác | Chờ câu G1, G2 (file câu hỏi kế toán) |
 | 23 | Màn sửa phiếu của `tgs_shop_management`, tách KM của Viettel: shop đã bật React bị hàng rào chặn, cần chuyển sang API hoặc tắt (docs 08 §6 mục 4) | Phía WP |
@@ -507,3 +507,7 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - Ghi vào `tgs_pos` docs 10 (Q2, Q3), docs 08 §4.
 - **Đọc plugin TTCK (chỉ đọc):** tài khoản nhận lấy từ `data/bank-accounts.json` theo `blog_id` (không lấy DB); bảng `{prefix}ttck_payments` giữ payload đơn chờ; `settle` chỉ đánh dấu đã trả, POS cũ chỉ ghi phiếu bán SAU khi trả (không giữ tồn lúc chờ); "Đã thanh toán" tay không ghi ai bấm / bằng chứng; mã hết hạn thì server từ chối cả bấm tay; không có webhook VietinBank, không giới hạn tần suất phía server.
 - **Còn:** người dùng duyệt thiết kế C2 rồi mới code.
+
+### 04/11 — Bản gọn câu hỏi cho phòng kế toán
+- Viết `docs/CAU-HOI-KE-TOAN-GON.md`: cùng 22 câu A–H của bản đầy đủ, mỗi câu còn đề xuất + điều cần chốt, bỏ số liệu danh mục và chữ kỹ thuật; viết cho nhân viên kế toán công ty, không phải đội code.
+- **Còn:** người dùng gửi bản gọn (#19).
