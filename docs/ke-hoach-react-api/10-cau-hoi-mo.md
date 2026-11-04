@@ -45,7 +45,7 @@ Hiện trạng:
 
 Kèm theo: chương trình sinh nhật / đổi điểm cần dữ liệu khách (Q17) và điểm (Q5). Khi offline, client chỉ tính được nếu có sẵn các dữ liệu này cho khách đã chọn.
 
-### Q2. Thanh toán QR VietinBank
+### Q2. Thanh toán QR VietinBank — **ĐÃ CHỐT 04/11: B, giữ nguyên logic hiện tại** (chi tiết cuối mục)
 
 Hiện trạng:
 - Plugin `thanh-toan-chuyen-khoan` (`TTCK_API`, `TTCK_VietinBank_API`) tạo QR động và lưu payload đơn chờ.
@@ -57,7 +57,15 @@ Hiện trạng:
 - [ ] C. Đổi sang cổng thanh toán khác (VietQR / PayOS…).
 - Cần cung cấp thêm: tài liệu API VietinBank đang dùng (có webhook / IPN không), thông tin môi trường test.
 
-### Q3. Hoá đơn điện tử Viettel
+**Chốt 04/11 (người dùng):**
+- Không có API VietinBank chính thức. QR là **VietQR động**, tài khoản nhận từng shop do admin nhập tay. Kiểm tiền bằng API của **trang merchant** VietinBank (mỗi shop một tài khoản; khoá lấy từ F12), so mã phiếu trong nội dung + số tiền — **giữ nguyên logic** `class-tgs-pos-vietinbank-check.php` + plugin `thanh-toan-chuyen-khoan`. WP vẫn là "cổng thanh toán" (B).
+- **Báo PG đơn đã trả:** WP gọi thẳng API module `pos` (server ↔ server, ký HMAC như `ledger-mirror`), không để máy bán tự báo.
+- **Tải lên trang merchant:** chưa thử đủ nhiều shop nên chưa biết có bị chặn → WP gom: mỗi shop tối đa một lần hỏi ngân hàng / 3 giây, dùng chung cho mọi máy đang chờ QR của shop đó.
+- **Khách trả sau khi QR hết hạn:** ghi nhận tay.
+- **Chia nhiều hình thức có phần QR:** cho phép (như POS cũ).
+- **"Đã thanh toán" bằng tay:** thu ngân tự xem tài khoản merchant rồi bấm (không cần quyền quản lý).
+
+### Q3. Hoá đơn điện tử Viettel — **ĐÃ CHỐT 04/11: A sửa lại** (chi tiết cuối mục)
 
 Hiện trạng:
 - Plugin `tgs-viettel-invoice` lo phát hành, gửi lại, email, điều chỉnh hoàn, nhập HĐ thay thế, sửa ngày.
@@ -68,6 +76,13 @@ Hiện trạng:
 - [ ] B. Port ngay sang module `pos/einvoice` + worker, trước khi thí điểm.
 - [ ] C. Đổi nhà cung cấp HĐĐT trong đợt này.
 - Kèm theo: ký hiệu hoá đơn đang viết cứng `1C26MPT` (T:9823). Ký hiệu có khác nhau theo shop / MST không?
+
+**Chốt 04/11 (người dùng): A, sửa lại như sau** (không phụ thuộc job của module `pos`):
+1. **Phát hành bằng tay** là cách đang dùng (thu ngân xem lại rồi gửi, có thể "Huỷ gửi thuế" để gửi sau) → màn C5 của React gọi thẳng REST của plugin trên WP. Không bật phát hành tự động cho shop React. (Nếu sau này bật: kích bằng hook `tgs_pos_ledger_mirrored`, không dùng `einvoice.issue`.)
+2. Thông tin người mua (MST, tên công ty…) và cờ "quà sữa < 24 tháng" của dòng **nhập ở React, lưu trong đơn PG**, đi theo bản sao sang WP. Plugin chỉ đọc `local_ledger*` và ghi bảng hoá đơn của nó — không ghi phiếu bán (hàng rào D2 chặn, bản sao lần sau cũng ghi đè).
+3. Hoá đơn điều chỉnh khi hoàn: kích khi nhận bản sao phiếu hoàn (thay hook `tgs_pos_return_committed`).
+4. Trạng thái gửi thuế (màn kiểm tra, chặn chốt ca) đọc thẳng từ WP, không đồng bộ về PG.
+- **Ký hiệu hoá đơn:** cài template ở admin plugin, gom nhiều shop thành một cụm dùng chung — giữ nguyên.
 
 ### Q4. Khối lượng chứng từ chờ duyệt ở ACC14
 
