@@ -20,7 +20,7 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 16 | Chạy lại spike thuế trên **đơn thật** (1.000 đơn, kế hoạch gốc) + so với phần JS trình duyệt của POS cũ | Cần DB shop; mẫu hiện tại so với `TGS_POS_Money` |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 19 | Gửi phòng kế toán `docs/CAU-HOI-KE-TOAN-BANHANG-CTKM.md` (22 câu, nhóm A–H) | Chờ người dùng gửi; trả lời về thì cập nhật `YEU-CAU-BANHANG-CTKM.md` |
-| 21 | Làm được trên fake nhưng có thể phải sửa khi có trả lời: C2 màn QR VietinBank (Q2), C5 xem trước hoá đơn điện tử (Q3), D4 `fallback-orders` + đẩy lại + HĐ Viettel trong ngày | Chưa làm — chờ người dùng quyết có làm trước không |
+| 21 | C2 màn QR VietinBank, C5 xem trước hoá đơn điện tử, D4 `fallback-orders` + đẩy lại + HĐ Viettel trong ngày | Q2, Q3 đã chốt 04/11 (docs 10). Thiết kế C2 đã báo người dùng, chờ bắt đầu |
 | 22 | Đổi hàng (hoàn + bán mới cùng lúc), hoàn ở shop khác | Chờ câu G1, G2 (file câu hỏi kế toán) |
 | 23 | Màn sửa phiếu của `tgs_shop_management`, tách KM của Viettel: shop đã bật React bị hàng rào chặn, cần chuyển sang API hoặc tắt (docs 08 §6 mục 4) | Phía WP |
 | 24 | Bridge kế toán: lớp chặn thứ hai (bỏ qua dòng `local_ledger_source_id LIKE 'pg:%'` khi script ghi lại) | Plugin của người khác — báo người giữ `tgs_accounting_bridge` |
@@ -34,8 +34,6 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 |---|---|---|
 | Q5-KT | **Phòng kế toán** trả lời 4 câu điểm thành viên (`tgs_pos/docs/ke-hoach-react-api/19-diem-thanh-vien-ke-toan.md` §7): 1 điểm = bao nhiêu tiền; điểm hết hạn sau bao lâu; trả hàng trừ lại điểm thế nào; định khoản phương án A (3387) hay B (335) | Định khoản điểm, hoàn hàng trừ điểm |
 | KT-BH | **Phòng kế toán** trả lời 22 câu bán hàng / CTKM (`docs/CAU-HOI-KE-TOAN-BANHANG-CTKM.md`): mã CTKM trên chứng từ, ai chịu chi phí, giá vốn quà, voucher đổi điểm, kho quà, nợ quà, kênh / sàn, nhóm khách, bảng giá, quyền thu ngân, trả hàng, QR hoá đơn, bán buôn, mẫu báo cáo | Hạch toán CTKM, nợ quà, kênh, bán buôn, báo cáo, đổi hàng (#22) |
-| Q2 | QR VietinBank: giữ cách cũ hay chuyển sang module `pos` | C2 (QR) |
-| Q3 | Hoá đơn điện tử: giữ plugin Viettel cũ hay chuyển sang module `pos` | C5, chốt ca |
 | Q4 | Khối lượng chứng từ chờ duyệt ở ACC14 khi mọi đơn POS sinh chứng từ | Bên kế toán |
 | Q6 | Kho tổng và phiếu nhập mua: ai giữ | Nhóm màn Kho |
 | Q7 | Sổ thuế (`BOOK_MODE=tax`) | Bên kế toán |
@@ -502,3 +500,10 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - `npm run e2e` **41/41 hai lần liền** (mới: `backoffice.spec.ts` 3 bài, chạy riêng 3 × 3 lần); `npm run e2e:wp` 1/1.
   - PHP trên DB LocalWP: giữ / trả lượt voucher 8/8; A5 8/8; `tgs_pos/tests/test-ledger-mirror.php` **28/28**, tự dọn.
 - **Còn:** #21 (C2, C5, D4 — chờ quyết làm trước hay chờ Q2 / Q3), #22 đổi hàng (G1, G2), #23 màn sửa phiếu WP bị chặn, #24 lớp chặn thứ hai ở bridge. Chưa push (người dùng tự push).
+
+### 04/11 — Chốt Q2 (QR VietinBank) và Q3 (hoá đơn điện tử); đọc plugin `thanh-toan-chuyen-khoan`
+- **Q2 = B, giữ nguyên logic:** VietQR động theo tài khoản từng shop; kiểm tiền qua API trang merchant VietinBank (khoá lấy từ F12), so mã phiếu + số tiền. WP báo PG đơn đã trả bằng gọi server ↔ server có ký HMAC. WP gom việc hỏi ngân hàng: mỗi shop tối đa một lần / 3 giây. Trả sau khi QR hết hạn: ghi nhận tay. Chia nhiều hình thức có phần QR: cho phép. "Đã thanh toán" bằng tay: thu ngân.
+- **Q3 = A sửa lại:** phát hành bằng tay từ màn C5 gọi REST plugin; người mua + cờ < 24 tháng lưu trong đơn PG, đi theo bản sao; hoàn kích theo bản sao phiếu hoàn; trạng thái gửi thuế đọc từ WP. Ký hiệu: template ở admin plugin, gom nhiều shop một cụm.
+- Ghi vào `tgs_pos` docs 10 (Q2, Q3), docs 08 §4.
+- **Đọc plugin TTCK (chỉ đọc):** tài khoản nhận lấy từ `data/bank-accounts.json` theo `blog_id` (không lấy DB); bảng `{prefix}ttck_payments` giữ payload đơn chờ; `settle` chỉ đánh dấu đã trả, POS cũ chỉ ghi phiếu bán SAU khi trả (không giữ tồn lúc chờ); "Đã thanh toán" tay không ghi ai bấm / bằng chứng; mã hết hạn thì server từ chối cả bấm tay; không có webhook VietinBank, không giới hạn tần suất phía server.
+- **Còn:** người dùng duyệt thiết kế C2 rồi mới code.
