@@ -21,8 +21,9 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 19 | Gửi phòng kế toán `docs/CAU-HOI-KE-TOAN-GON.md` (bản gọn, 22 câu A–H; bản đầy đủ `CAU-HOI-KE-TOAN-BANHANG-CTKM.md`) | Chờ người dùng gửi; trả lời về thì cập nhật `YEU-CAU-BANHANG-CTKM.md` |
 | 21 | C2 màn QR VietinBank, C5 xem trước hoá đơn điện tử, D4 `fallback-orders` + đẩy lại + HĐ Viettel trong ngày | Q2, Q3 đã chốt 04/11 (docs 10). Thiết kế C2 đã báo người dùng, chờ bắt đầu |
-| 22 | Đổi hàng (hoàn + bán mới cùng lúc), hoàn ở shop khác | Chờ câu G1, G2 (file câu hỏi kế toán) |
+| 22 | Đổi hàng (hoàn + bán mới cùng lúc), hoàn ở shop khác | Họp 04/11 đã chốt phần lớn (`YEU-CAU-BANHANG-CTKM.md` §1d K3): cùng MST, hạn là tham số, quá hạn xin duyệt, đổi ≥ giá trị. Còn: trừ quà theo giá nào, doanh thu ghi ở shop nào |
 | 23 | Màn sửa phiếu của `tgs_shop_management`, tách KM của Viettel: shop đã bật React bị hàng rào chặn, cần chuyển sang API hoặc tắt (docs 08 §6 mục 4) | Phía WP |
+| 25 | Bill Z nhận theo đuôi SKU "Z": kế toán bỏ mã ký tự, chuyển sang cờ sản phẩm khi có quy chế mã hàng mới | Chờ chị Hoa gửi quy chế mã hàng (§1d K1) |
 | 24 | Bridge kế toán: lớp chặn thứ hai (bỏ qua dòng `local_ledger_source_id LIKE 'pg:%'` khi script ghi lại) | Plugin của người khác — báo người giữ `tgs_accounting_bridge` |
 | 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | **Gửi `tgs_pos/docs/ke-hoach-react-api/18-viec-can-ben-ke-toan-lam.md`** (gom #7, #9, #12) |
 
@@ -33,7 +34,9 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 | Câu | Hỏi gì | Đang chặn việc gì |
 |---|---|---|
 | Q5-KT | **Phòng kế toán** trả lời 4 câu điểm thành viên (`tgs_pos/docs/ke-hoach-react-api/19-diem-thanh-vien-ke-toan.md` §7): 1 điểm = bao nhiêu tiền; điểm hết hạn sau bao lâu; trả hàng trừ lại điểm thế nào; định khoản phương án A (3387) hay B (335) | Định khoản điểm, hoàn hàng trừ điểm |
-| KT-BH | **Phòng kế toán** trả lời 22 câu bán hàng / CTKM (`docs/CAU-HOI-KE-TOAN-BANHANG-CTKM.md`): mã CTKM trên chứng từ, ai chịu chi phí, giá vốn quà, voucher đổi điểm, kho quà, nợ quà, kênh / sàn, nhóm khách, bảng giá, quyền thu ngân, trả hàng, QR hoá đơn, bán buôn, mẫu báo cáo | Hạch toán CTKM, nợ quà, kênh, bán buôn, báo cáo, đổi hàng (#22) |
+| KT-BH | **Bạn trả lời** phần còn mở của 22 câu (`docs/CAU-HOI-KE-TOAN-GON.md`, dòng "Họp 04/11"): chưa chốt A1, B1–B3, E1, F2, F3, G3, G4, H2; còn ý con ở A2, A3, A4, C1, C2, C3, D1, F1, G1, G2. B và F2 chờ chị Thanh Hoa | Hạch toán CTKM, nợ quà, kênh, bán buôn, báo cáo, đổi hàng (#22) |
+| K6 | Copy hoá đơn ↔ đơn hàng: áp CTKM lúc lập phiếu mới (biên bản) hay cấu hình được giữ CTKM cũ (docx)? | Copy đơn (POS-001c) |
+| K7 | Voucher "dùng cho nhiều đơn": là voucher có số dư trừ dần? | Voucher |
 | Q4 | Khối lượng chứng từ chờ duyệt ở ACC14 khi mọi đơn POS sinh chứng từ | Bên kế toán |
 | Q6 | Kho tổng và phiếu nhập mua: ai giữ | Nhóm màn Kho |
 | Q7 | Sổ thuế (`BOOK_MODE=tax`) | Bên kế toán |
@@ -511,3 +514,10 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 ### 04/11 — Bản gọn câu hỏi cho phòng kế toán
 - Viết `docs/CAU-HOI-KE-TOAN-GON.md`: cùng 22 câu A–H của bản đầy đủ, mỗi câu còn đề xuất + điều cần chốt, bỏ số liệu danh mục và chữ kỹ thuật; viết cho nhân viên kế toán công ty, không phải đội code. Sau đó viết lại thành văn nói (em – anh chị).
 - **Còn:** người dùng gửi bản gọn (#19).
+
+### 05/11 — Đọc biên bản họp kế toán 04/11, đánh dấu câu đã trả lời
+- Đọc `docs/Bien_ban_hop_04-11-2026_BTsoft.pdf` + `docs/Meeting - Hỏi đáp 04.11.docx`.
+- `CAU-HOI-KE-TOAN-GON.md` và bản đầy đủ: thêm dòng "Họp 04/11" dưới mỗi câu. Đã trả lời A4 (voucher đổi điểm = chiết khấu), D2 (cha – con = nội bộ, một mã vừa khách vừa NCC); một phần A2, A3, C1, C2, C3, D1, F1, G1, G2; H1 chuyển kế toán; 10 câu chưa chốt.
+- `YEU-CAU-BANHANG-CTKM.md` §1d: những gì React đã làm đúng + 10 điểm mới (K1–K10) phải tính khi code: bỏ mã đuôi K/M/Q/Z, giá tròn 500đ, trả hàng theo MST + hạn là tham số, shop mang MST, luồng SO → xuất kho → phiếu bán, voucher 3 loại, phê duyệt cấu hình được.
+- Tồn đọng: #22 cập nhật; thêm #25 (Bill Z theo đuôi SKU). Câu chờ: KT-BH thu hẹp lại, thêm K6, K7.
+- Chưa sửa code.

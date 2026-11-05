@@ -80,6 +80,34 @@ React mới làm **màn bán hàng** trên fake API (chưa có server thật, mo
 
 ---
 
+## 1d. Chốt từ buổi họp kế toán 04/11/2026 — ảnh hưởng tới POS React
+
+Nguồn: `Bien_ban_hop_04-11-2026_BTsoft.pdf` (biên bản viết lại từ ghi âm, có chỗ suy luận) và `Meeting - Hỏi đáp 04.11.docx`. Trạng thái từng câu A–H ở `CAU-HOI-KE-TOAN-GON.md`.
+
+**Đúng với cái React đang làm (không phải sửa):**
+- Voucher đổi điểm = chiết khấu trên hoá đơn, giảm doanh thu và thuế (A4).
+- Thu ngân không hạch toán: chỉ quét, bán, thu tiền; bút toán tự sinh.
+- Một mã hàng nhiều ĐVT, giá riêng từng ĐVT (không nhân từ ĐVT nhỏ): pos-core B2 đã làm.
+- Mọi thao tác có phân quyền + lưu vết (khớp đề xuất C2 ghi người bấm "Đã thanh toán").
+- Mỗi dòng mang CTKM (`OrderLine.promotions`): cần cho báo cáo đánh giá chương trình rất chi tiết.
+
+**Kiến thức mới, phải tính khi code tiếp:**
+
+| # | Chốt ở họp | Việc cho React / module `pos` |
+|---|---|---|
+| K1 | Bỏ mã ký tự K / M / Q (hàng kẹp, có quà…), thay bằng mã cha – con / tổ hợp. Mã Z (hàng nội bộ) đánh kiểu gì cũng được nhưng đoàn kiểm tra không được thấy khác biệt | Bill Z đang nhận theo **đuôi SKU "Z"** (`src/mocks/handlers/group-b/orders.ts:274`). Khi danh mục mới bỏ đuôi, phải nhận theo cờ trên sản phẩm (vd `Product.internalGift`). Bill Z không được lộ trên bản thuế. Chờ quy chế mã hàng (chị Hoa) |
+| K2 | Giá luôn làm tròn tối thiểu 500đ; sửa tay giá / làm tròn phải phân quyền + lưu vết; bán hộp lẻ chỉ 1–2 shop theo chính sách riêng | Kiểm giá bảng giá đã tròn 500đ; giảm giá tay cần quyền + ghi vết; cấu hình theo shop "được bán ĐVT nhỏ nhất" |
+| K3 | Trả hàng: trả hàng chính thì quà trả theo; đổi hàng phải bằng / cao hơn giá trị (đặc biệt vẫn trả tiền); hạn đổi trả là **tham số** (hiện 3 ngày), quá hạn chuyển duyệt bộ phận kinh doanh, lưu vết; được trả ở shop khác **cùng mã số thuế**, không chéo MST | Màn hoàn (C3) + #22: hạn trả lấy từ cấu hình, luồng xin duyệt khi quá hạn; tìm đơn gốc trong các shop cùng MST; đổi hàng chặn đơn mới thấp hơn trừ khi có quyền. Shop cần có MST chi nhánh trong bootstrap |
+| K4 | Cấu trúc thuế: HO → ~39 MST chi nhánh → shop; nội bộ HO → 8 chi nhánh → shop; 4 cấp | Shop mang `taxBranchCode` (MST) bên cạnh chi nhánh nội bộ; dùng cho chặn trả hàng, cụm ký hiệu hoá đơn (Q3), báo cáo |
+| K5 | Đơn hàng (SO): CSKH tạo khi khách xác nhận, chưa hạch toán; đi giao → phiếu xuất kho (giảm tồn, giá vốn); giao xong → thu ngân chuyển thành phiếu bán (chỉ doanh thu); khách trả → huỷ phiếu xuất. Doanh số tính lương chỉ khi thu tiền. Livestream: từ SO sinh bản nội bộ và bản thuế | Thiết kế POS-001 (giao hàng): màn "nhận đơn giao" ở quầy chuyển phiếu xuất → phiếu bán; không tính lại giá vốn. Chưa làm, chưa vào kế hoạch React |
+| K6 | Copy hoá đơn bán lẻ ↔ đơn hàng: biên bản ghi "áp CTKM tại thời điểm lập phiếu mới"; ghi chú docx ghi "cấu hình được có kiểm CTKM của HĐ cũ hay không" | **Hai nguồn lệch nhau** → người dùng chốt |
+| K7 | Voucher 3 loại: tương đương tiền, chỉ trừ lần mua sau của sản phẩm / nhãn, tương đương điểm; dùng cho một hoặc nhiều đơn, ưu tiên trừ trong ngày | React đang coi voucher dùng một lần. "Nhiều đơn" có thể là voucher có số dư → hỏi chị Thanh Hoa |
+| K8 | Phê duyệt làm nhiều kiểu (theo tổng, theo dòng, theo kế hoạch) theo từng phân hệ, cấu hình được | Ngưỡng duyệt giảm giá tay (F1) là cấu hình, không viết cứng X, Y |
+| K9 | Khách / NCC một mã, vừa khách vừa NCC; danh mục dùng chung có cờ giới hạn hiển thị theo màn | Tìm khách ở POS chỉ hiện đối tượng được bật cho màn bán (không lẫn NCC / nội bộ) khi nối danh mục thật |
+| K10 | Báo cáo lọc nhiều tầng, chọn một / nhiều / tất cả (không chỉ "tất cả hoặc một") | Bộ lọc màn Đơn hàng / Tổng quan / báo cáo: chọn nhiều shop / nhóm |
+
+Ngoài phạm vi POS (để biết): mua hàng (hợp đồng khung, 2 cột giá nhập, thưởng theo công ty / chi nhánh), kéo hoá đơn đầu vào, định khoản ngầm định, bảng kê 3 tầng, gộp bút toán.
+
 ## 2. Lỗi đã sửa trong đợt kiểm này: POS không tích / không đổi điểm từ 01/07/2026
 
 - **Nguyên nhân:** commit `3fa55f9` (tgs_pos, 01/07/2026, "chinh") tách phần tạo đơn sang `TGS_POS_Order_Handler`, khối loyalty trong `save_order` bị bỏ và không đặt lại ở đâu. Từ đó POS chỉ còn **xem trước** số điểm (`tgs_loyalty_calculate_earn_points`); không cộng điểm, không trừ điểm đổi quà, không phát voucher đổi điểm, không đánh dấu voucher đã dùng. Giao diện POS cũ vẫn đọc `points_earned` / `issued_vouchers` trong phản hồi nên bill luôn ra 0 điểm.
