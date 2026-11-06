@@ -8,6 +8,10 @@ export type PosBoot = {
   /** Vé SSO HMAC sống 60 giây, đổi lấy phiên ở `POST /pos/auth/exchange`. */
   ticket?: string | null
   branchCode?: string | null
+  /** Gốc REST của WP (cổng thanh toán QR…), ví dụ /wp-json/. */
+  wpRest?: string
+  /** Nonce `wp_rest` cho REST WP gọi bằng cookie đăng nhập. */
+  wpNonce?: string
   /** Service worker của fake API, phải nằm dưới `basename` để điều khiển được trang. */
   mockWorker?: string
 }

@@ -20,10 +20,12 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 16 | Chạy lại spike thuế trên **đơn thật** (1.000 đơn, kế hoạch gốc) + so với phần JS trình duyệt của POS cũ | Cần DB shop; mẫu hiện tại so với `TGS_POS_Money` |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 19 | Gửi phòng kế toán `docs/CAU-HOI-KE-TOAN-GON.md` (bản gọn, 22 câu A–H; bản đầy đủ `CAU-HOI-KE-TOAN-BANHANG-CTKM.md`) | Chờ người dùng gửi; trả lời về thì cập nhật `YEU-CAU-BANHANG-CTKM.md` |
-| 21 | C2 màn QR VietinBank, C5 xem trước hoá đơn điện tử, D4 `fallback-orders` + đẩy lại + HĐ Viettel trong ngày | Q2, Q3 đã chốt 04/11 (docs 10). Thiết kế C2 đã báo người dùng, chờ bắt đầu |
-| 22 | Đổi hàng (hoàn + bán mới cùng lúc), hoàn ở shop khác | Họp 04/11 đã chốt phần lớn (`YEU-CAU-BANHANG-CTKM.md` §1d K3): cùng MST, hạn là tham số, quá hạn xin duyệt, đổi ≥ giá trị. Còn: trừ quà theo giá nào, doanh thu ghi ở shop nào |
+| 21 | C5 xem trước hoá đơn điện tử, D4 `fallback-orders` + đẩy lại + HĐ Viettel trong ngày | C2 (QR) xong 05/11. Q3 đã chốt 04/11; G3 05/11: phát hành ngay, không hoá đơn thay thế |
+| 22 | Đổi hàng (hoàn + bán mới cùng lúc), hoàn ở shop khác cùng MST | Gần đủ để làm (họp 04/11 + trả lời 05/11). Còn: duyệt đề xuất G2 (ghi ở shop nhận trả); trừ quà không trả theo giá nào |
 | 23 | Màn sửa phiếu của `tgs_shop_management`, tách KM của Viettel: shop đã bật React bị hàng rào chặn, cần chuyển sang API hoặc tắt (docs 08 §6 mục 4) | Phía WP |
 | 25 | Bill Z nhận theo đuôi SKU "Z": kế toán bỏ mã ký tự, chuyển sang cờ sản phẩm khi có quy chế mã hàng mới | Chờ chị Hoa gửi quy chế mã hàng (§1d K1) |
+| 26 | Bộ dựng bản sao mẫu `orderToMirror` / `returnToMirror` theo docs 20 + bài so khớp với đơn POS cũ trên LocalWP | Docs 20 xong 05/11; module `pos` bên tgs-ketoan chưa có |
+| 27 | Đặt `TGS_POS_API_URL` (gốc API module pos, tuyệt đối) trên WP thật cho cổng QR báo đơn đã trả | Thiếu thì tiền về vẫn ghi ở TTCK, báo module pos nằm hàng đợi |
 | 24 | Bridge kế toán: lớp chặn thứ hai (bỏ qua dòng `local_ledger_source_id LIKE 'pg:%'` khi script ghi lại) | Plugin của người khác — báo người giữ `tgs_accounting_bridge` |
 | 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | **Gửi `tgs_pos/docs/ke-hoach-react-api/18-viec-can-ben-ke-toan-lam.md`** (gom #7, #9, #12) |
 
@@ -34,9 +36,7 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 | Câu | Hỏi gì | Đang chặn việc gì |
 |---|---|---|
 | Q5-KT | **Phòng kế toán** trả lời 4 câu điểm thành viên (`tgs_pos/docs/ke-hoach-react-api/19-diem-thanh-vien-ke-toan.md` §7): 1 điểm = bao nhiêu tiền; điểm hết hạn sau bao lâu; trả hàng trừ lại điểm thế nào; định khoản phương án A (3387) hay B (335) | Định khoản điểm, hoàn hàng trừ điểm |
-| KT-BH | **Bạn trả lời** phần còn mở của 22 câu (`docs/CAU-HOI-KE-TOAN-GON.md`, dòng "Họp 04/11"): chưa chốt A1, B1–B3, E1, F2, F3, G3, G4, H2; còn ý con ở A2, A3, A4, C1, C2, C3, D1, F1, G1, G2. B và F2 chờ chị Thanh Hoa | Hạch toán CTKM, nợ quà, kênh, bán buôn, báo cáo, đổi hàng (#22) |
-| K6 | Copy hoá đơn ↔ đơn hàng: áp CTKM lúc lập phiếu mới (biên bản) hay cấu hình được giữ CTKM cũ (docx)? | Copy đơn (POS-001c) |
-| K7 | Voucher "dùng cho nhiều đơn": là voucher có số dư trừ dần? | Voucher |
+| KT-BH | Còn mở sau trả lời 05/11 (`docs/CAU-HOI-KE-TOAN-GON.md` mục "Trả lời của Hoàng"): **A2** dòng "khai nguồn chi phí" bị đánh Sai — sai ở đâu?; **G2** duyệt đề xuất ghi ở shop nhận trả; G1 trừ quà theo giá nào; E1 CTKM giá cố định so với bảng giá; khoản mục chương trình thành viên; C2 sàn, G4 bán buôn, H1 ngưỡng (để sau) | Hạch toán CTKM, đổi hàng (#22) |
 | Q4 | Khối lượng chứng từ chờ duyệt ở ACC14 khi mọi đơn POS sinh chứng từ | Bên kế toán |
 | Q6 | Kho tổng và phiếu nhập mua: ai giữ | Nhóm màn Kho |
 | Q7 | Sổ thuế (`BOOK_MODE=tax`) | Bên kế toán |
@@ -521,3 +521,14 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - `YEU-CAU-BANHANG-CTKM.md` §1d: những gì React đã làm đúng + 10 điểm mới (K1–K10) phải tính khi code: bỏ mã đuôi K/M/Q/Z, giá tròn 500đ, trả hàng theo MST + hạn là tham số, shop mang MST, luồng SO → xuất kho → phiếu bán, voucher 3 loại, phê duyệt cấu hình được.
 - Tồn đọng: #22 cập nhật; thêm #25 (Bill Z theo đuôi SKU). Câu chờ: KT-BH thu hẹp lại, thêm K6, K7.
 - Chưa sửa code.
+
+### 06/11 — Trả lời nghiệp vụ 05/11; C2 màn QR chuyển khoản; hợp đồng bản sao local_ledger (docs 20)
+- **Trả lời 05/11** (form `docs/TRA-LOI-NGHIEP-VU.json`) ghi vào `CAU-HOI-KE-TOAN-GON.md` (bảng "Trả lời của Hoàng" + đề xuất G2) và `YEU-CAU-BANHANG-CTKM.md` §1d. Đổi hướng: không có nợ quà, không báo cáo quà không phát, voucher một lần / nhiều voucher một đơn, hạn mức CTKM theo shop, copy đơn chạy lại CTKM.
+- **C2 QR (QRa–c duyệt):**
+  - Hợp đồng `openapi/pos.yaml`: `Order.qr` (OrderQr, QrManualConfirm), `POST /pos/orders/{id}/qr/renew`, `POST /pos/payments/qr/notify` (máy chủ ↔ máy chủ, HMAC), chia tiền tối đa một phần QR (`validateSplitParts`).
+  - Fake module pos `src/mocks/qr.ts`: giữ tồn 5 phút; hết hạn nhả tồn nhưng đơn vẫn chờ; bấm tay trong ngày + đủ hàng; ngân hàng báo có sau hạn luôn nhận (thiếu hàng → `oversold`); PAYMENT_MISMATCH / QR_EXPIRED / CONFLICT. Fake cổng WP `src/mocks/handlers/group-b/qrGateway.ts` + sao kê giả `__bank`.
+  - React: `src/api/qrGateway.ts`, `QrDialog` (mã, nội dung, đếm ngược, 3 giây hỏi trạng thái, "Đã thanh toán" có ghi chú, "Tạo mã mới", "Huỷ đơn", "Đóng" để đơn chờ), phím **F7**, chia tiền có dòng QR (dòng cân bằng QR → thẻ → tiền mặt như POS cũ), nút "Mở QR" ở chi tiết đơn.
+  - WP `tgs_pos`: `includes/class-tgs-pos-qr-gateway.php` (REST `tgs-pos/v1/qr…`; sao kê gom mỗi shop 1 lần / 3 giây bằng GET_LOCK + transient; báo module pos trước rồi mới đánh dấu trả khi bấm tay; ngân hàng báo có mà không báo được → hàng đợi + cron mỗi phút; mã hết hạn có tiền về → ghi tay kèm giao dịch; phát `tgs_pos_qr_manual_confirmed` như POS cũ); `TGS_POS_VietinBank_Check::search_today()`; vỏ React truyền `wpRest` + `wpNonce`.
+- **Hợp đồng bản sao** `tgs_pos/docs/ke-hoach-react-api/20-hop-dong-ban-sao-local-ledger.md`: từng cột POS cũ ghi cho đơn bán (10 / 7 / 2 / bill Z / dòng hàng / meta / advance_meta / khách) và phiếu hoàn (11 / dòng / 8 / đổi hàng), định dạng số phiếu, phần không cần giống byte. Sửa endpoint bản sao theo đó: meta ghi `user_id` + `is_deleted = 0`; khách lẻ `{"guest": true}` → dòng `CUS-GUEST` dùng chung; SĐT 84… → 0….
+- **Kiểm:** `npm run check` 605/605; e2e 45/45 (thêm `e2e/qr.spec.ts` 4 bài; `split.spec.ts` sửa theo dòng cân bằng QR); e2e:wp 1/1; `src/api/qr.test.ts` 10 bài; PHP trên DB LocalWP: `tests/test-qr-gateway.php` 24/24, `tests/test-ledger-mirror.php` 31/31.
+- **Còn:** #26 bộ dựng bản sao mẫu + so khớp với đơn POS cũ; #27 `TGS_POS_API_URL`; câu KT-BH còn mở (A2, G2…).

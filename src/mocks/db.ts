@@ -67,6 +67,20 @@ export function withFakeUnits(p: Product): Product {
   }
 }
 
+export type FakeQrPayment = {
+  id: string
+  orderId: string
+  billCode: string
+  amount: number
+  content: string
+  status: 'pending' | 'paid' | 'cancelled'
+  expiresAt: string
+  createdAt: string
+  paidAt?: string
+  /** Đã báo module pos chưa (lỗi thì lần hỏi sau báo lại). */
+  notified: boolean
+}
+
 type Reservation = { orderId: string; sku: string; qty: number; timer?: ReturnType<typeof setTimeout> }
 
 function createDb() {
@@ -83,6 +97,12 @@ function createDb() {
     /** Voucher đổi điểm đã phát, theo mã (bản thật: phần mềm kế toán; POS cũ: option tgs_loyalty_issued_vouchers). */
     vouchers: new Map<string, LoyaltyVoucherDto>(),
     orders: new Map<string, Order>(),
+    /** Số lượng (ĐVT gốc) từng mã của đơn chờ QR: giữ lại tồn khi gia hạn / bấm tay sau khi hết hạn. */
+    qrQty: new Map<string, [string, number][]>(),
+    /** 🧪 Cổng WP giả (tgs_pos TGS_POS_Qr_Gateway): yêu cầu thanh toán QR theo đơn, và sao kê ngân hàng giả. */
+    qrPayments: new Map<string, FakeQrPayment>(),
+    nextQrPaymentId: 500,
+    bankTxns: [] as { id: string; description: string; amount: number; time: string }[],
     /** Phiếu hoàn theo id. */
     returns: new Map<string, ReturnOrder>(),
     nextReturnNo: 10000,

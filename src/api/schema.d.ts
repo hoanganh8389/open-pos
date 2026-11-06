@@ -731,6 +731,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pos/orders/{id}/qr/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gia hạn mã QR của đơn chờ chuyển khoản (giữ lại tồn thêm 5 phút)
+         * @description Nút "Tạo mã mới". Đơn còn giữ tồn thì dời hạn; giữ tồn đã hết hạn thì giữ lại từ đầu (thiếu tồn → OUT_OF_STOCK). Chỉ trong ngày bán của đơn (QR_EXPIRED). Sau đó máy bán gọi cổng WP tạo mã QR mới với hạn mới (docs 10 Q2).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Sinh mới cho mỗi lần người dùng bấm; giữ nguyên khi tự gửi lại do lỗi mạng. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["OrderId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Order"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/payments/qr/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cổng thanh toán WP báo đơn QR đã nhận tiền (ngân hàng báo có, hoặc thu ngân bấm "Đã thanh toán")
+         * @description Chỉ cổng WP (tgs_pos `TGS_POS_Qr_Gateway`) gọi, không phải máy bán (Q2 = B). Ký như ledger-mirror:
+         *     `X-TGS-Timestamp` + `X-TGS-Signature: hex(hmac-sha256("<timestamp>.<body>", secret))`, lệch > 5 phút thì từ chối.
+         *     Gọi lại cùng `paymentRef` cho đơn đã hoàn tất → trả đơn, không ghi gì thêm.
+         *     - Số tiền phải đúng phần QR của đơn (PAYMENT_MISMATCH).
+         *     - Còn giữ tồn: chuyển phần giữ thành trừ tồn. Giữ đã hết hạn (`manual`): chỉ nhận trong ngày bán của đơn
+         *       (QR_EXPIRED) và khi còn đủ tồn (OUT_OF_STOCK); ngân hàng báo có (không `manual`) thì luôn nhận, thiếu tồn gắn
+         *       `flags.oversold` vì khách đã trả tiền.
+         *     - Đơn đã huỷ → CONFLICT (WP ghi lại để kế toán hoàn tiền tay).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QrNotify"];
+                };
+            };
+            responses: {
+                200: components["responses"]["Order"];
+                401: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/reports/orders": {
         parameters: {
             query?: never;
@@ -1525,7 +1608,7 @@ export interface components {
         } | {
             /** @constant */
             mode: "split";
-            /** @description Mỗi hình thức một phần, không trùng hình thức; tổng các phần = tổng đơn, đúng từng đồng (chia tiền không có tiền thối). Voucher có mệnh giá: số tiền là bội số mệnh giá, voucherCount = số tờ. */
+            /** @description Mỗi hình thức một phần, không trùng hình thức; tổng các phần = tổng đơn, đúng từng đồng (chia tiền không có tiền thối). Voucher có mệnh giá: số tiền là bội số mệnh giá, voucherCount = số tờ. Tối đa một phần QR: có phần QR thì đơn ở trạng thái chờ chuyển khoản (Order.qr) tới khi phần đó được báo có. */
             parts: {
                 /** @description PaymentMethod.code */
                 method: string;
@@ -1651,6 +1734,7 @@ export interface components {
             promotions: components["schemas"]["OrderPromotion"][];
             loyalty?: components["schemas"]["OrderLoyalty"];
             zBill?: components["schemas"]["ZBill"];
+            qr?: components["schemas"]["OrderQr"];
             /** @description Tổng tiền đã hoàn của đơn (các phiếu hoàn) */
             returnedAmount?: components["schemas"]["Vnd"];
             /** @description Voucher đổi điểm đã dùng ở đơn này (đã đánh dấu đã dùng) */
@@ -1660,6 +1744,54 @@ export interface components {
                 /** @enum {string} */
                 status: "pending" | "done" | "failed";
             };
+        };
+        /** @description Phần trả bằng QR chuyển khoản (thanh toán QR, hoặc phần QR trong chia tiền) */
+        OrderQr: {
+            amount: components["schemas"]["Vnd"];
+            /**
+             * @description waiting: đang giữ tồn chờ tiền; expired: hết hạn, đã nhả tồn (còn bấm tay / tạo mã mới trong ngày); paid: đã nhận
+             * @enum {string}
+             */
+            status: "waiting" | "expired" | "paid";
+            /**
+             * Format: date-time
+             * @description Hạn giữ tồn / hạn mã QR hiện tại
+             */
+            expiresAt: string;
+            /** Format: date-time */
+            paidAt?: string;
+            /** @description Mã yêu cầu thanh toán bên cổng WP (ttck_payments.id) */
+            paymentRef?: string;
+            manual?: components["schemas"]["QrManualConfirm"];
+        };
+        /** @description Thu ngân bấm "Đã thanh toán" sau khi tự xem tài khoản merchant (lưu vết, docs 10 Q2) */
+        QrManualConfirm: {
+            by: {
+                /** @description User WP */
+                id: string;
+                name: string;
+            };
+            /** Format: date-time */
+            at: string;
+            /** @description Từ lúc tạo đơn tới lúc bấm */
+            waitedSeconds: number;
+            /** @description Lúc bấm */
+            bankSawPayment: boolean;
+            note?: string;
+        };
+        QrNotify: {
+            orderId: string;
+            paymentRef: string;
+            amount: components["schemas"]["Vnd"];
+            /** Format: date-time */
+            paidAt: string;
+            /** @description Giao dịch ngân hàng khớp (không có khi bấm tay mà ngân hàng chưa báo) */
+            bankTxn?: {
+                id?: string;
+                time?: string;
+                description?: string;
+            };
+            manual?: components["schemas"]["QrManualConfirm"];
         };
         OrderPromotion: {
             promotionId: number;

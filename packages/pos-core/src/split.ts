@@ -114,6 +114,7 @@ export function validateSplitParts(parts: readonly SplitPart[], methods: readonl
     if (e) return `${m.name}: ${e}`
     if (m.denomination && p.voucherCount !== p.amount / m.denomination) return `${m.name}: số tờ không khớp số tiền.`
   }
+  if (parts.filter((p) => methods.find((m) => m.code === p.method)?.kind === 'qr').length > 1) return 'Chỉ được một phần QR chuyển khoản.'
   const sum = parts.reduce((s, p) => s + p.amount, 0)
   if (sum !== total) return sum < total ? `Còn thiếu ${formatVnd(total - sum)}đ so với tổng đơn.` : `Đang thừa ${formatVnd(sum - total)}đ so với tổng đơn.`
   return null

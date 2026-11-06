@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { uuidv7 } from '@tgs/pos-core'
 import { useBootstrap } from '@/api/hooks'
 import { submitOrder, type SubmitOrderResult } from '@/api/orders'
-import type { Bootstrap, OrderDraft, PaymentDraft } from '@/api/types'
+import type { Bootstrap, Order, OrderDraft, PaymentDraft } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { flushCart, useCart } from '@/features/cart/store'
 import { markCatalogOutdated } from '@/features/catalog/useCatalog'
@@ -23,6 +23,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<CheckoutFailure | null>(null)
   const [result, setResult] = useState<SubmitOrderResult | null>(null)
+  /** Đơn vừa tạo đang chờ chuyển khoản QR (hộp QR mở); tiền về thì thành `result`. */
+  const [qrPending, setQrPending] = useState<SubmitOrderResult | null>(null)
 
   function check(tab: InvoiceTab, priced?: PricedTab): string | null {
     // Đọc thẳng cache, không theo lần vẽ gần nhất: bootstrap vừa tải lại (mở / chốt ca) thì dùng ngay bản mới.
@@ -51,7 +53,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
       void queryClient.invalidateQueries({ queryKey: ['loyalty', 'customer'] })
       // Đơn có mã giảm giá: lượt đã dùng của chương trình đổi → tải lại để quầy này cũng thấy mã hết lượt.
       if (res.order.promotions.some((x) => x.viaCoupon)) void queryClient.invalidateQueries({ queryKey: ['promotions'] })
-      setResult(res)
+      if (res.order.status === 'awaiting_payment' && res.order.qr) setQrPending(res)
+      else setResult(res)
     } catch (err) {
       const f = classifyFailure(err, nameOf)
       if (f.kind === 'rejected') {
@@ -101,5 +104,12 @@ export function useCheckout(nameOf: (sku: string) => string) {
     clearFailure: () => setFailure(null),
     result,
     clearResult: () => setResult(null),
+    qrPending,
+    /** Hộp QR báo đã nhận tiền: hiện kết quả như đơn thường. */
+    qrPaid: (order: Order) => {
+      setResult((r) => r ?? (qrPending ? { ...qrPending, order } : null))
+      setQrPending(null)
+    },
+    closeQr: () => setQrPending(null),
   }
 }

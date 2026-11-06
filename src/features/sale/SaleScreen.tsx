@@ -24,6 +24,7 @@ import { addRewardGifts } from '@/features/promotions/pricing'
 import { PromotionPanel } from '@/features/promotions/PromotionPanel'
 import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { CashDialog } from '@/features/checkout/CashDialog'
+import { QrDialog } from '@/features/checkout/QrDialog'
 import { SplitDialog } from '@/features/checkout/SplitDialog'
 import { ResultDialog } from '@/features/checkout/ResultDialog'
 import { VerifyDialog } from '@/features/checkout/VerifyDialog'
@@ -35,7 +36,7 @@ import { USES_FAKE_DATA } from '@/app/env'
 
 // Màn bán hàng mới (docs 07 §2 features/sale). Bố cục theo màn cũ để thu ngân quen tay:
 // trên = tìm hàng + thông tin phiếu; giữa = tab hoá đơn + giỏ; phải = khách, tổng tiền, thanh toán.
-// Phím: F2 về ô tìm hàng, F4 tìm khách, F8 thanh toán nhiều hình thức, F9 thanh toán tiền mặt.
+// Phím: F2 về ô tìm hàng, F4 tìm khách, F7 QR chuyển khoản, F8 thanh toán nhiều hình thức, F9 thanh toán tiền mặt.
 
 export default function SaleScreen() {
   const boot = useBootstrap()
@@ -99,7 +100,7 @@ export default function SaleScreen() {
     }
   }, [checkout])
 
-  async function openPayment(mode: 'cash' | 'split' = 'cash') {
+  async function openPayment(mode: 'cash' | 'split' | 'qr' = 'cash') {
     // Đọc giỏ ngay trong store, không lấy theo lần vẽ gần nhất: quét mã rồi bấm F9 liền thì React có thể
     // chưa kịp vẽ lại, giỏ "cũ" còn trống → báo nhầm "Giỏ hàng trống" (bắt được khi chạy e2e 30/10).
     const current = activeTab(useCart.getState())
@@ -127,6 +128,8 @@ export default function SaleScreen() {
     }
     const after = checkout.check(activeTab(useCart.getState()))
     if (after) return toast.error(after)
+    // QR: tạo đơn chờ chuyển khoản ngay (giữ tồn 5 phút), hộp QR mở khi máy chủ trả đơn.
+    if (mode === 'qr') return checkout.pay(activeTab(useCart.getState()), { mode: 'qr' }, priced)
     setPayOpen(mode)
   }
 
@@ -146,18 +149,19 @@ export default function SaleScreen() {
       } else if (e.key === 'F4') {
         e.preventDefault()
         customerRef.current?.focus()
-      } else if (e.key === 'F9' || e.key === 'F8') {
+      } else if (e.key === 'F9' || e.key === 'F8' || e.key === 'F7') {
         e.preventDefault()
-        void onPayKey(e.key === 'F8' ? 'split' : 'cash')
+        void onPayKey(e.key === 'F8' ? 'split' : e.key === 'F7' ? 'qr' : 'cash')
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // Chia tiền dùng mọi hình thức của chi nhánh trừ QR (làm cùng màn QR) và ghi thu sau (công nợ, không phải tiền thu).
+  // Chia tiền dùng mọi hình thức của chi nhánh trừ ghi thu sau (công nợ, không phải tiền thu). Có phần QR thì đơn chờ
+  // chuyển khoản, hộp QR mở cho phần đó (như POS cũ).
   const splitMethods = useMemo(
-    () => (boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'qr' && m.kind !== 'credit'),
+    () => (boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'credit'),
     [boot.data],
   )
   const nextCode = boot.data?.reservedCodes.sale[0]
@@ -314,6 +318,9 @@ export default function SaleScreen() {
               'Thanh toán tiền mặt (F9)'
             )}
           </Button>
+          <Button variant="outline" disabled={!ready || locked || tab.lines.length === 0 || verifying} onClick={() => void openPayment('qr')}>
+            QR chuyển khoản (F7)
+          </Button>
           <Button variant="outline" disabled={!ready || locked || tab.lines.length === 0 || verifying} onClick={() => void openPayment('split')}>
             Nhiều hình thức (F8)
           </Button>
@@ -344,6 +351,19 @@ export default function SaleScreen() {
         onConfirm={(parts) => {
           setPayOpen(null)
           checkout.pay(tab, { mode: 'split', parts }, priced)
+        }}
+      />
+      <QrDialog
+        order={checkout.qrPending?.order ?? null}
+        onPaid={checkout.qrPaid}
+        onCancelled={(o) => {
+          checkout.closeQr()
+          toast.message(`Đã huỷ đơn ${o.code}`)
+        }}
+        onClose={() => {
+          const code = checkout.qrPending?.order.code
+          checkout.closeQr()
+          toast.message(`Đơn ${code} vẫn chờ chuyển khoản. Mở lại ở màn Đơn hàng.`)
         }}
       />
       <ResultDialog

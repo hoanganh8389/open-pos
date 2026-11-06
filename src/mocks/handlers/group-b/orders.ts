@@ -1,21 +1,22 @@
 import { HttpResponse, http } from 'msw'
 import { computePromotions, findSaleUnit, type LedgerEntry, isFullPhone, lineAmounts, normalizePhone, requestHash, validateSplitParts, type ErrorCode, type PromoCartLine } from '@tgs/pos-core'
-import type { CreateOrderResult, Customer, Order, OrderDraft, OrderLine } from '@/api/types'
+import type { CreateOrderResult, Customer, Order, OrderDraft, OrderLine, QrNotify } from '@/api/types'
 import { messageFor } from '@/core/messages/vi'
 import { productUnits } from '@/features/catalog/productUnits'
 import { buildPromoLookups, promoId, promoNow } from '@/features/promotions/promoLookups'
 import { settleLoyalty } from '../../fakeLoyalty'
-import { MIN_TOTAL, PAYMENT_METHODS, QR_TTL_MS, SALE_SOURCES, availableQty, currentPromotions, db, recordPromotionUsage, releaseReservations, takeSaleCode } from '../../db'
+import { MIN_TOTAL, PAYMENT_METHODS, SALE_SOURCES, availableQty, currentPromotions, db, recordPromotionUsage, releaseReservations, takeSaleCode } from '../../db'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
 import { createCustomer, findByPhone } from './customers'
 import { isActive } from '../../scenarios'
+import { holdQr, qrPartOf, renewQr, settleQr, type QrFail } from '../../qr'
 
 // 🧪 FAKE nhóm B (docs 06 §2.5, §3). Hành vi bám docs 04 §5 và 13 §2:
 // - cùng Idempotency-Key + cùng nội dung → trả lại response cũ, header Idempotent-Replayed;
 // - cùng key, đang xử lý → 409 IN_PROGRESS; cùng key, khác nội dung → 422 IDEMPOTENCY_MISMATCH;
 // - trùng id đơn (key khác) → trả đơn đã có;
 // - lỗi 5xx không được ghi nhớ, client gửi lại được.
-// Fake hỗ trợ cash / credit / qr / split (split chưa gồm QR).
+// Fake hỗ trợ cash / credit / qr / split (tối đa một phần QR). Đơn có phần QR: src/mocks/qr.ts.
 
 const PRICE_BUMP_FOR_SCENARIO = 1000
 
@@ -87,13 +88,33 @@ export const orderHandlers = [
     if (!order) return fail('NOT_FOUND', undefined, 'Không tìm thấy đơn', 404)
     if (order.status === 'awaiting_payment') {
       releaseReservations(order.id)
+      db.qrQty.delete(order.id)
       order.status = 'cancelled'
     } else if (order.status !== 'cancelled') {
       return fail('CONFLICT', { status: order.status }, 'Chỉ huỷ được đơn đang chờ thanh toán')
     }
     return ok(order)
   }),
+
+  http.post(url('/pos/orders/:id/qr/renew'), async ({ request, params }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const order = db.orders.get(String(params.id))
+    if (!order) return fail('NOT_FOUND', undefined, 'Không tìm thấy đơn', 404)
+    return reply(renewQr(order))
+  }),
+
+  // Máy chủ ↔ máy chủ: chỉ cổng WP gọi (bản thật kiểm chữ ký HMAC; fake gọi thẳng settleQr từ cổng giả).
+  http.post(url('/pos/payments/qr/notify'), async ({ request }) => {
+    const blocked = await guard(request, { anonymous: true })
+    if (blocked) return blocked
+    return reply(settleQr((await request.json()) as QrNotify))
+  }),
 ]
+
+function reply(r: QrFail | Order) {
+  return 'error' in r ? fail(r.error, r.details, r.message, r.error === 'NOT_FOUND' ? 404 : undefined) : ok(r)
+}
 
 // Lỗi nghiệp vụ được ghi nhớ theo Idempotency-Key như response thành công, nên dựng body tại đây.
 function error(code: ErrorCode, status: number, details?: unknown, message?: string): Outcome {
@@ -224,8 +245,8 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     if (p.cashGiven < total) return error('CASH_INSUFFICIENT', 422, { total, cashGiven: p.cashGiven })
     payment = { ...p, change: p.cashGiven - total }
   } else if (p.mode === 'split') {
-    // QR trong chia tiền (một phần chờ ngân hàng báo) làm cùng màn QR; ghi thu sau không nằm trong chia tiền.
-    const usable = PAYMENT_METHODS.filter((m) => m.kind !== 'qr' && m.kind !== 'credit')
+    // Một phần QR được (chờ ngân hàng báo, như POS cũ); ghi thu sau không nằm trong chia tiền.
+    const usable = PAYMENT_METHODS.filter((m) => m.kind !== 'credit')
     const invalid = validateSplitParts(p.parts, usable, total)
     if (invalid) return error('VALIDATION_ERROR', 422, { field: 'payment.parts' }, invalid)
   }
@@ -276,10 +297,12 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
   const promotions = orderPromotions(promo.applied, lines, couponCodes)
   // Lượt dùng mã CTKM ghi cùng lúc với đơn (POS cũ: record_voucher_usage sau khi lưu phiếu).
   recordPromotionUsage(promotions.filter((x) => x.viaCoupon).map((x) => x.promotionId), customer?.id)
+  const qrPart = qrPartOf(payment)
+  const qrAmount = qrPart < 0 ? total : qrPart
   const order: Order = {
     id: draft.id,
     code,
-    status: p.mode === 'qr' ? 'awaiting_payment' : 'completed',
+    status: qrAmount > 0 ? 'awaiting_payment' : 'completed',
     businessDate: draft.businessDate,
     createdAt: new Date().toISOString(),
     customer: { id: customer?.id ?? '', name: customer?.name ?? 'Khách lẻ', phone: customer?.phone ?? '' },
@@ -295,18 +318,12 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     ...(loyalty ? { loyalty } : {}),
     ...(usedVouchers.length ? { usedVouchers } : {}),
     mirror: { status: 'pending' },
+    ...(qrAmount > 0 ? { qr: { amount: qrAmount, status: 'waiting' as const, expiresAt: '' } } : {}),
   }
 
-  // Bên giữ tồn trừ tồn (D11). Đơn QR chỉ giữ chỗ, hết 5 phút chưa trả thì nhả.
-  if (order.status === 'awaiting_payment') {
-    const timer = setTimeout(() => {
-      releaseReservations(order.id)
-      if (order.status === 'awaiting_payment') order.status = 'cancelled'
-    }, QR_TTL_MS)
-    for (const [sku, qty] of qtyBySku) db.reservations.push({ orderId: order.id, sku, qty, timer })
-  } else {
-    for (const [sku, qty] of qtyBySku) db.stock.set(sku, (db.stock.get(sku) ?? 0) - qty)
-  }
+  // Bên giữ tồn trừ tồn (D11). Đơn có phần QR chỉ giữ chỗ, hết 5 phút chưa trả thì nhả (đơn vẫn chờ, src/mocks/qr.ts).
+  if (order.qr) holdQr(order, [...qtyBySku])
+  else for (const [sku, qty] of qtyBySku) db.stock.set(sku, (db.stock.get(sku) ?? 0) - qty)
 
   db.orders.set(order.id, order)
   if (customer) {

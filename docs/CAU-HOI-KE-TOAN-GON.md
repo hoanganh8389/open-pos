@@ -20,6 +20,45 @@ Sau buổi họp với phòng kế toán chiều 04/11 (biên bản `Bien_ban_ho
 
 Phần khuyến mại (B, F2) chờ buổi riêng với chị Thanh Hoa. Phần còn lại người dùng (Hoàng) sẽ trả lời tiếp.
 
+## Trả lời của Hoàng (05/11, form `TRA-LOI-NGHIEP-VU.json`)
+
+Hoàng điền thay phần còn mở; các câu chưa có thông tin để trống. Đánh dấu ✔ = đã điền, ? = cần làm rõ thêm.
+
+| Câu | Trả lời |
+|---|---|
+| A1 ✔ | Mỗi CTKM là một mã **Vụ việc** |
+| A2 ? | Không chia tỉ lệ hãng / TGS; CPKM01/02 xét theo **hàng quà**; CTKM của hãng **có** gắn chương trình CK NCC bên Mua hàng. Dòng "khai nguồn chi phí khi tạo CTKM, báo cáo tách 4 loại quà" bị đánh **Sai** (đã xác thực) — trái với biên bản họp, cần nói rõ sai ở đâu |
+| A3 ✔ | Mọi quà vào **64184**, theo **giá vốn**; vật phẩm nhận theo cả ngành 12 và 963 |
+| A4 ✔ | Voucher đổi điểm = chiết khấu. Voucher **dùng một lần**, không giữ số dư (50k cho đơn 30k thì mất 20k); **một đơn dùng được nhiều voucher**; có voucher của TGS và của NCC; voucher tương đương tiền cũng ghi **chiết khấu**. Khoản mục chi phí chương trình thành viên: chưa rõ |
+| B1 ✔ | Không có kho khuyến mại; quà đi cùng hàng từ kho chi nhánh về shop, xuất cùng kho bán |
+| B2 ✔ | **Không có nợ quà**: có thì tặng, hết thì thôi. Không ghi chi phí trước |
+| B3 ✔ | (b) theo cửa hàng — đã có |
+| C1 ✔ | Kênh tự điền mới, không cha – con, **lên cả sổ kế toán**; CTKM online / offline khác **danh sách CTKM và giá**; online hiện chỉ có Website; người phụ trách CTKM: chị Phan Hoa |
+| C2 | Đơn từ SO sinh bản nội bộ + bản thuế: đúng. Phần sàn: chưa rõ |
+| C3 ✔ | Luồng SO → xuất kho → phiếu bán đúng; SO **không** giữ hàng; COD ghi 13881 đúng. TK phí ship: chưa có |
+| D1 ✔ | Chưa có danh sách nhóm; tạm lấy theo dữ liệu nạp vào |
+| D2 ✔ | Cha – con gồm: nội bộ mẹ – con, khách buôn dạng chuỗi, hãng – NPP; một mã vừa khách vừa NCC; có cờ ẩn / hiện theo màn |
+| E1 ✔ | Giá Shopee và từng chi nhánh là bảng riêng, dùng độc lập; trong phần mềm nhiều bảng thì **cửa hàng > chi nhánh > miền > công ty**; "giá mua" = bảng giá NCC bên Mua hàng. CTKM giá cố định so với bảng giá: chưa trả lời |
+| F1 ✔ | Thu ngân được bỏ CTKM / giảm quà, **không bắt lý do, không cần báo cáo "quà không phát"** (không bắt buộc tặng quà); ngưỡng duyệt giảm tay là cấu hình |
+| F2 ✔ | Chấp nhận vượt một ít, hiện trên báo cáo; hạn mức **theo từng cửa hàng** |
+| F3 ✔ | Đồng ý chặn khi thiếu tồn, đơn mất mạng vẫn nhận + cờ bán âm; sửa phiếu cũ kiểm **tồn tại ngày của phiếu** |
+| G1 ✔ | (theo họp) quà trả theo, đổi ≥ giá trị, hạn 3 ngày, quá hạn kinh doanh duyệt. Trừ quà theo giá nào / voucher hoàn không: chưa trả lời |
+| G2 ? | Cùng MST. Ghi doanh thu ở shop nào: **nhờ đề xuất** — xem dưới |
+| G3 ✔ | (a) phát hành ngay; qua ngày thì từ chối. Nhân viên đọc thông tin khách lúc lập hoá đơn VAT rồi gửi thuế luôn; đã lên thuế thì không lập thay thế; hiện chưa cần hoá đơn thay thế |
+| G4 | Để sau (chưa có thông tin) |
+| H1 | Chưa có báo cáo mẫu; ngưỡng so sánh phải chọn được cả tháng trước lẫn cùng kỳ năm trước |
+| H2 ✔ | "Loại hàng" = nhóm hạch toán (hàng / quà / CCDC); mã ngành trùng: bên mình tự gộp (tgs_shop_management đã có chức năng) |
+| K6 ✔ | Copy đơn luôn chạy lại CTKM theo ngày mới; áp toàn công ty |
+| K1 | Chờ quy chế mã hàng |
+| QRa–c ✔ | Giữ tồn lúc chờ QR; bấm tay trong ngày nếu đủ hàng; lưu vết — **đã làm 05/11** |
+
+**Đề xuất cho G2 (ghi ở shop nào):** ghi ở **shop nhận trả** (shop B). Lý do:
+- B là nơi chi tiền và nhận hàng về kho, nên phiếu hoàn, phiếu chi và dòng nhập lại nằm cùng một shop. Không cần phiếu chuyển kho nội bộ.
+- Hai shop cùng MST nên báo cáo thuế không đổi.
+- Phiếu hoàn vẫn trỏ về đơn gốc ở shop A, nên báo cáo "hoàn khác shop" vẫn tính ngược được về A.
+
+Ghi ở shop A thì phải thêm một phiếu chuyển hàng B → A rồi A → B, và quỹ tiền của A lệch so với tiền thật đang có ở quầy.
+
 ---
 
 ## A. Hạch toán khuyến mại

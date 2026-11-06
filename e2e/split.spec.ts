@@ -13,12 +13,12 @@ test.describe('thanh toán nhiều hình thức', () => {
     const amount = (name: string) => dialog.getByRole('textbox', { name: `Số tiền ${name}` })
     const tick = (name: string) => dialog.getByRole('checkbox', { name: new RegExp(`^${name}`) })
 
-    // Mở ra: cả tổng ở dòng cân bằng (quẹt thẻ)
-    await expect(amount('Quẹt thẻ VietinBank')).toHaveValue('325.000')
+    // Mở ra: cả tổng ở dòng cân bằng (QR, như POS cũ: QR → thẻ → tiền mặt)
+    await expect(amount('QR VTB CT')).toHaveValue('325.000')
     await amount('Tiền mặt').fill('100000')
-    await expect(amount('Quẹt thẻ VietinBank')).toHaveValue('225.000')
+    await expect(amount('QR VTB CT')).toHaveValue('225.000')
 
-    await tick('Quẹt thẻ VietinBank').uncheck()
+    await tick('QR VTB CT').uncheck()
     await expect(dialog).toContainText('Còn thiếu 225.000')
     await expect(dialog.getByRole('button', { name: 'Xác nhận (Enter)' })).toBeDisabled()
     await tick('Voucher 20K').check()

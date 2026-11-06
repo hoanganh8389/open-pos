@@ -24,6 +24,8 @@ tags:
   - name: Ca bán
   - name: Báo cáo
     description: Đọc từ dữ liệu POS (PG), không phải sổ kế toán
+  - name: Máy chủ ↔ máy chủ
+    description: WP gọi module pos, ký HMAC; máy bán không gọi
 
 security:
   - bearer: []
@@ -353,6 +355,44 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
+  /pos/orders/{id}/qr/renew:
+    post:
+      tags: [Đơn bán]
+      summary: Gia hạn mã QR của đơn chờ chuyển khoản (giữ lại tồn thêm 5 phút)
+      description: >-
+        Nút "Tạo mã mới". Đơn còn giữ tồn thì dời hạn; giữ tồn đã hết hạn thì giữ lại từ đầu (thiếu tồn → OUT_OF_STOCK).
+        Chỉ trong ngày bán của đơn (QR_EXPIRED). Sau đó máy bán gọi cổng WP tạo mã QR mới với hạn mới (docs 10 Q2).
+      parameters: [{ $ref: '#/components/parameters/OrderId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /pos/payments/qr/notify:
+    post:
+      tags: [Máy chủ ↔ máy chủ]
+      summary: Cổng thanh toán WP báo đơn QR đã nhận tiền (ngân hàng báo có, hoặc thu ngân bấm "Đã thanh toán")
+      description: |
+        Chỉ cổng WP (tgs_pos `TGS_POS_Qr_Gateway`) gọi, không phải máy bán (Q2 = B). Ký như ledger-mirror:
+        `X-TGS-Timestamp` + `X-TGS-Signature: hex(hmac-sha256("<timestamp>.<body>", secret))`, lệch > 5 phút thì từ chối.
+        Gọi lại cùng `paymentRef` cho đơn đã hoàn tất → trả đơn, không ghi gì thêm.
+        - Số tiền phải đúng phần QR của đơn (PAYMENT_MISMATCH).
+        - Còn giữ tồn: chuyển phần giữ thành trừ tồn. Giữ đã hết hạn (`manual`): chỉ nhận trong ngày bán của đơn
+          (QR_EXPIRED) và khi còn đủ tồn (OUT_OF_STOCK); ngân hàng báo có (không `manual`) thì luôn nhận, thiếu tồn gắn
+          `flags.oversold` vì khách đã trả tiền.
+        - Đơn đã huỷ → CONFLICT (WP ghi lại để kế toán hoàn tiền tay).
+      security: [{ hmac: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QrNotify' }
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
   /pos/reports/orders:
     get:
       tags: [Báo cáo]
@@ -578,6 +618,7 @@ paths:
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+    hmac: { type: apiKey, in: header, name: X-TGS-Signature, description: 'hex(hmac-sha256("<X-TGS-Timestamp>.<body>", TGS_POS_MIRROR_SECRET))' }
 
   parameters:
     IdempotencyKey:
@@ -1056,7 +1097,8 @@ components:
               minItems: 1
               description: >-
                 Mỗi hình thức một phần, không trùng hình thức; tổng các phần = tổng đơn, đúng từng đồng (chia tiền không có
-                tiền thối). Voucher có mệnh giá: số tiền là bội số mệnh giá, voucherCount = số tờ.
+                tiền thối). Voucher có mệnh giá: số tiền là bội số mệnh giá, voucherCount = số tờ. Tối đa một phần QR: có
+                phần QR thì đơn ở trạng thái chờ chuyển khoản (Order.qr) tới khi phần đó được báo có.
               items:
                 type: object
                 required: [method, amount]
@@ -1197,6 +1239,7 @@ components:
           items: { $ref: '#/components/schemas/OrderPromotion' }
         loyalty: { $ref: '#/components/schemas/OrderLoyalty' }
         zBill: { $ref: '#/components/schemas/ZBill' }
+        qr: { $ref: '#/components/schemas/OrderQr' }
         returnedAmount: { $ref: '#/components/schemas/Vnd', description: Tổng tiền đã hoàn của đơn (các phiếu hoàn) }
         usedVouchers:
           type: array
@@ -1208,6 +1251,54 @@ components:
           description: Trạng thái bản sao local_ledger (D17)
           properties:
             status: { type: string, enum: [pending, done, failed] }
+
+    OrderQr:
+      type: object
+      description: Phần trả bằng QR chuyển khoản (thanh toán QR, hoặc phần QR trong chia tiền)
+      required: [amount, status, expiresAt]
+      properties:
+        amount: { $ref: '#/components/schemas/Vnd' }
+        status:
+          type: string
+          enum: [waiting, expired, paid]
+          description: 'waiting: đang giữ tồn chờ tiền; expired: hết hạn, đã nhả tồn (còn bấm tay / tạo mã mới trong ngày); paid: đã nhận'
+        expiresAt: { type: string, format: date-time, description: Hạn giữ tồn / hạn mã QR hiện tại }
+        paidAt: { type: string, format: date-time }
+        paymentRef: { type: string, description: 'Mã yêu cầu thanh toán bên cổng WP (ttck_payments.id)' }
+        manual: { $ref: '#/components/schemas/QrManualConfirm' }
+
+    QrManualConfirm:
+      type: object
+      description: Thu ngân bấm "Đã thanh toán" sau khi tự xem tài khoản merchant (lưu vết, docs 10 Q2)
+      required: [by, at, waitedSeconds, bankSawPayment]
+      properties:
+        by:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string, description: User WP }
+            name: { type: string }
+        at: { type: string, format: date-time }
+        waitedSeconds: { type: integer, description: Từ lúc tạo đơn tới lúc bấm }
+        bankSawPayment: { type: boolean, description: Lúc bấm, cổng đã thấy ngân hàng báo có chưa }
+        note: { type: string }
+
+    QrNotify:
+      type: object
+      required: [orderId, paymentRef, amount, paidAt]
+      properties:
+        orderId: { type: string }
+        paymentRef: { type: string }
+        amount: { $ref: '#/components/schemas/Vnd' }
+        paidAt: { type: string, format: date-time }
+        bankTxn:
+          type: object
+          description: Giao dịch ngân hàng khớp (không có khi bấm tay mà ngân hàng chưa báo)
+          properties:
+            id: { type: string }
+            time: { type: string }
+            description: { type: string }
+        manual: { $ref: '#/components/schemas/QrManualConfirm' }
 
     OrderPromotion:
       type: object

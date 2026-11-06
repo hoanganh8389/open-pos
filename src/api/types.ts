@@ -46,6 +46,9 @@ export type OrderStatus = Order['status']
 export type CreateOrderResult = S['CreateOrderResult']
 export type OrderPromotion = S['OrderPromotion']
 export type ZBill = S['ZBill']
+export type OrderQr = S['OrderQr']
+export type QrManualConfirm = S['QrManualConfirm']
+export type QrNotify = S['QrNotify']
 
 // Hoàn hàng
 export type Returnable = S['Returnable']

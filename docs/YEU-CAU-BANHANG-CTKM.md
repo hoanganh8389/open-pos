@@ -106,6 +106,8 @@ Nguồn: `Bien_ban_hop_04-11-2026_BTsoft.pdf` (biên bản viết lại từ ghi
 | K9 | Khách / NCC một mã, vừa khách vừa NCC; danh mục dùng chung có cờ giới hạn hiển thị theo màn | Tìm khách ở POS chỉ hiện đối tượng được bật cho màn bán (không lẫn NCC / nội bộ) khi nối danh mục thật |
 | K10 | Báo cáo lọc nhiều tầng, chọn một / nhiều / tất cả (không chỉ "tất cả hoặc một") | Bộ lọc màn Đơn hàng / Tổng quan / báo cáo: chọn nhiều shop / nhóm |
 
+**Hoàng trả lời thêm 05/11** (chi tiết `CAU-HOI-KE-TOAN-GON.md` mục "Trả lời của Hoàng") — đổi hướng làm: không có **nợ quà** (bỏ báo cáo f, bỏ phiếu nợ quà ở §7 mục 2); không cần báo cáo "quà không phát"; voucher **dùng một lần, một đơn nhiều voucher** (K7 xong — React đang đúng); hạn mức CTKM **theo từng cửa hàng**, vượt ít thì báo cáo; kênh lên cả sổ, CTKM / giá khác theo kênh; bảng giá cửa hàng > chi nhánh > miền > công ty; copy đơn luôn chạy lại CTKM (K6 xong); sửa phiếu cũ kiểm tồn tại ngày phiếu.
+
 Ngoài phạm vi POS (để biết): mua hàng (hợp đồng khung, 2 cột giá nhập, thưởng theo công ty / chi nhánh), kéo hoá đơn đầu vào, định khoản ngầm định, bảng kê 3 tầng, gộp bút toán.
 
 ## 2. Lỗi đã sửa trong đợt kiểm này: POS không tích / không đổi điểm từ 01/07/2026
