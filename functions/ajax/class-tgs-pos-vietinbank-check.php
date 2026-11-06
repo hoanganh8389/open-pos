@@ -215,6 +215,50 @@ final class TGS_POS_VietinBank_Check
         wp_send_json_success(['status' => 'continue', 'count' => count($list)]);
     }
 
+    /**
+     * Sao kê ghi có hôm nay của tài khoản merchant (50 dòng mới nhất), dùng chung cho cổng QR của POS React
+     * (TGS_POS_Qr_Gateway gom mỗi shop một lần / 3 giây). Cùng cách gọi với check_payment: token cache, 401 thì
+     * đăng nhập lại một lần.
+     *
+     * @return array{ok: bool, list: array, error?: string}
+     */
+    public static function search_today()
+    {
+        if (!class_exists('TTCKPayment') || !class_exists('TTCK_VietinBank_API')) {
+            return ['ok' => false, 'list' => [], 'error' => 'Plugin thanh toán QR chưa sẵn sàng.'];
+        }
+        $settings = TTCKPayment::get_settings();
+        foreach (['vietinbank_client_id', 'vietinbank_signature', 'vietinbank_password_hash', 'vietinbank_merchant_id'] as $required) {
+            if (empty($settings[$required])) {
+                return ['ok' => false, 'list' => [], 'error' => 'Chưa cấu hình VietinBank.'];
+            }
+        }
+        $token = TTCK_VietinBank_API::get_token($settings);
+        if (is_wp_error($token)) {
+            return ['ok' => false, 'list' => [], 'error' => $token->get_error_message()];
+        }
+        $today = function_exists('wp_date') ? wp_date('d/m/Y') : date('d/m/Y');
+        $args = [
+            'token' => $token, 'client_id' => $settings['vietinbank_client_id'], 'merchant_id' => $settings['vietinbank_merchant_id'],
+            'start_date' => $today, 'end_date' => $today, 'search_type' => '1', 'page' => 0, 'size' => 50,
+            'sort' => 'tranTime,desc', 'language' => TTCK_VietinBank_API::DEFAULT_LANGUAGE,
+        ];
+        $api = new TTCK_VietinBank_API();
+        $search = $api->search_transactions($args);
+        if (!$search['ok'] && (int) $search['status'] === 401) {
+            TTCK_VietinBank_API::clear_token();
+            $token = TTCK_VietinBank_API::get_token($settings);
+            if (!is_wp_error($token)) {
+                $args['token'] = $token;
+                $search = $api->search_transactions($args);
+            }
+        }
+        if (!$search['ok']) {
+            return ['ok' => false, 'list' => [], 'error' => 'VietinBank search fail: ' . ($search['error'] ?? 'unknown')];
+        }
+        return ['ok' => true, 'list' => self::extract_transaction_list($search['data'] ?? null)];
+    }
+
     /*
      * --------------------------------------------------------------
      * [TGS-VTB] Helper ghi log debug — ghi vào error_log + (nếu bật)
@@ -237,7 +281,7 @@ final class TGS_POS_VietinBank_Check
         return count(self::extract_transaction_list($search['data'] ?? null));
     }
 
-    private static function transaction_description(array $txn)
+    public static function transaction_description(array $txn)
     {
         foreach (['transactionDescription', 'description', 'content'] as $key) {
             if (!empty($txn[$key])) return (string) $txn[$key];
@@ -279,7 +323,7 @@ final class TGS_POS_VietinBank_Check
         return $codes[0] ?? '';
     }
 
-    private static function description_has_token($description, $token)
+    public static function description_has_token($description, $token)
     {
         $description = strtoupper(trim((string) $description));
         $token = strtoupper(trim((string) $token));
@@ -302,7 +346,7 @@ final class TGS_POS_VietinBank_Check
     }
 
     /** searchType=1 lọc ghi có; nếu API trả status thì chỉ nhận mã thành công. */
-    private static function is_successful_credit(array $txn)
+    public static function is_successful_credit(array $txn)
     {
         $status = strtoupper(trim((string) ($txn['status'] ?? $txn['responseCode'] ?? '')));
         if ($status !== '' && !in_array($status, ['00', 'SUCCESS', 'SUCCESSFUL', 'COMPLETED', 'PAID'], true)) {
@@ -314,7 +358,7 @@ final class TGS_POS_VietinBank_Check
     }
 
     /** VietinBank có thể trả list ở data.list hoặc các lớp wrapper khác. */
-    private static function extract_transaction_list($data)
+    public static function extract_transaction_list($data)
     {
         if (!is_array($data)) return [];
 

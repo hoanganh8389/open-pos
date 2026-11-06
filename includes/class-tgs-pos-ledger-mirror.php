@@ -214,7 +214,7 @@ final class TGS_POS_Ledger_Mirror
             $existing = $known[$role] ?? 0;
             if (array_key_exists('meta', $l)) {
                 $meta_id = $existing ? (int) $wpdb->get_var($wpdb->prepare("SELECT local_ledger_meta_id FROM {$ledger_t} WHERE local_ledger_id = %d", $existing)) : 0;
-                $meta_id = self::upsert_meta($meta_id, $l['meta'], $now);
+                $meta_id = self::upsert_meta($meta_id, $l['meta'], $now, $row['user_id'] ?? null);
                 if (is_wp_error($meta_id)) return $meta_id;
                 $row['local_ledger_meta_id'] = $meta_id;
             }
@@ -271,13 +271,27 @@ final class TGS_POS_Ledger_Mirror
         return ['id' => $pg_id, 'version' => $version, 'skipped' => false, 'ledger_ids' => $ids, 'person_id' => $person_id];
     }
 
-    /** Khách theo SĐT trong blog: có thì sửa, chưa có thì thêm. */
+    /**
+     * Khách theo SĐT trong blog: có thì sửa, chưa có thì thêm. `{"guest": true}` = khách lẻ: dùng chung một dòng
+     * `CUS-GUEST` như POS cũ (order-handler, docs 20 §2.1), chưa có thì tạo đúng hình dạng cũ.
+     */
     private static function upsert_person(array $person, $now)
     {
         global $wpdb;
         $t = $wpdb->prefix . 'local_ledger_person';
+        if (!empty($person['guest'])) {
+            $id = (int) $wpdb->get_var("SELECT local_ledger_person_id FROM {$t} WHERE local_ledger_person_code = 'CUS-GUEST' AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY local_ledger_person_id LIMIT 1");
+            if ($id) return $id;
+            $guest = ['local_ledger_person_code' => 'CUS-GUEST', 'local_ledger_person_name' => 'Khách lẻ', 'local_ledger_person_phone' => '',
+                'local_ledger_person_type' => 2, 'local_ledger_person_status' => 1, 'user_id' => (int) ($person['user_id'] ?? 0),
+                'is_deleted' => 0, 'created_at' => $now, 'updated_at' => $now];
+            if (!$wpdb->insert($t, $guest)) return self::db_error('Ghi khách lẻ');
+            return (int) $wpdb->insert_id;
+        }
         $row = self::encode_json(array_intersect_key($person, array_flip(self::columns($t, ['local_ledger_person_id']))));
         $phone = preg_replace('/\D+/', '', (string) ($row['local_ledger_person_phone'] ?? ''));
+        // POS cũ: 84xxxxxxxxx (11 số) → 0xxxxxxxxx.
+        if (strlen($phone) === 11 && strpos($phone, '84') === 0) $phone = '0' . substr($phone, 2);
         if ($phone === '') {
             return new WP_Error('tgs_mirror_invalid', 'rows.person thiếu local_ledger_person_phone', ['status' => 422]);
         }
@@ -293,7 +307,8 @@ final class TGS_POS_Ledger_Mirror
         return (int) $wpdb->insert_id;
     }
 
-    private static function upsert_meta($meta_id, $value, $now)
+    /** Meta một phiếu, như POS cũ ghi (user_id = người lập phiếu, is_deleted = 0; docs 20 §2.2). */
+    private static function upsert_meta($meta_id, $value, $now, $user_id = null)
     {
         global $wpdb;
         $t = $wpdb->prefix . 'local_ledger_meta';
@@ -302,7 +317,9 @@ final class TGS_POS_Ledger_Mirror
             $wpdb->update($t, ['local_ledger_meta_value' => $json, 'updated_at' => $now], ['local_ledger_meta_id' => $meta_id]);
             return $meta_id;
         }
-        if (!$wpdb->insert($t, ['local_ledger_meta_value' => $json, 'created_at' => $now, 'updated_at' => $now])) return self::db_error('Ghi meta');
+        $row = ['local_ledger_meta_value' => $json, 'is_deleted' => 0, 'created_at' => $now, 'updated_at' => $now];
+        if ($user_id !== null) $row['user_id'] = (int) $user_id;
+        if (!$wpdb->insert($t, $row)) return self::db_error('Ghi meta');
         return (int) $wpdb->insert_id;
     }
 

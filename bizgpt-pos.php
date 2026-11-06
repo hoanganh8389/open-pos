@@ -312,6 +312,8 @@ if (file_exists($react_shell_file)) {
     // Xem docs/ke-hoach-react-api/08 §3, §6.
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ledger-mirror.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-write-fence.php';
+    // Cổng QR chuyển khoản cho POS React: tạo mã, kiểm ngân hàng (gom theo shop), báo module pos (docs 10 Q2).
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-qr-gateway.php';
 }
 
 // Enqueue Realtime Inventory JS + Search Cache JS

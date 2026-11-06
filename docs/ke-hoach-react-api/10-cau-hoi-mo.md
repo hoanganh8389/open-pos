@@ -65,6 +65,9 @@ Hiện trạng:
 - **Chia nhiều hình thức có phần QR:** cho phép (như POS cũ).
 - **"Đã thanh toán" bằng tay:** thu ngân tự xem tài khoản merchant rồi bấm (không cần quyền quản lý).
 
+**Chốt thêm 05/11 (người dùng duyệt thiết kế C2):** (a) giữ tồn 5 phút lúc chờ QR (khác POS cũ); (b) mã hết hạn vẫn bấm "Đã thanh toán" được trong ngày bán nếu còn đủ hàng; ngân hàng báo có sau hạn thì luôn nhận (thiếu hàng gắn cờ bán âm); (c) lưu người bấm, giờ, số giây đã chờ, ngân hàng đã thấy tiền chưa, ghi chú.
+**Đã làm 05/11:** cổng WP `includes/class-tgs-pos-qr-gateway.php` (REST `tgs-pos/v1/qr…`, mỗi shop hỏi ngân hàng tối đa 1 lần / 3 giây dùng chung, WP báo module pos qua `POST /pos/payments/qr/notify` ký HMAC, lỗi mạng thì hàng đợi + cron); hợp đồng `OrderQr`, `/pos/orders/{id}/qr/renew`, `/pos/payments/qr/notify` trong `tgs_pos_react/openapi/pos.yaml`; hộp QR React. Cần đặt `TGS_POS_API_URL` (gốc API module pos, tuyệt đối) trên WP thật.
+
 ### Q3. Hoá đơn điện tử Viettel — **ĐÃ CHỐT 04/11: A sửa lại** (chi tiết cuối mục)
 
 Hiện trạng:

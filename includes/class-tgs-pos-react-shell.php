@@ -180,6 +180,9 @@ final class TGS_POS_React_Shell
             'ticket'     => self::ticket(),
             'branchCode' => self::branch_code(),
             'mockWorker' => $pos_path . '/' . self::MOCK_WORKER_PATH,
+            // Cổng QR (TGS_POS_Qr_Gateway) gọi bằng cookie đăng nhập + nonce REST.
+            'wpRest'     => wp_make_link_relative(rest_url()),
+            'wpNonce'    => wp_create_nonce('wp_rest'),
         ];
         header('Content-Type: text/html; charset=utf-8');
         ?>

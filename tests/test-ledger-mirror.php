@@ -17,6 +17,8 @@ function check($name, $ok, $extra = '') { global $pass, $fail; if ($ok) { $pass+
 $BLOG = 2;
 $PG = '0192f000-0000-7000-8000-' . substr(md5((string) microtime(true)), 0, 12);
 $PHONE = '0988' . rand(100000, 999999);
+$PG2 = '0192f000-0000-7000-9000-' . substr(md5((string) microtime(true)), 0, 12);
+$GUEST_BEFORE = null;
 $old_engine = get_blog_option($BLOG, 'tgs_pos_engine', 'legacy');
 update_blog_option($BLOG, 'tgs_pos_engine', 'react');
 rest_get_server();
@@ -35,7 +37,8 @@ function call($body, $ts = null, $sig = null) {
 function doc($version, $withReceipt = true, $items = 2) {
     global $BLOG, $PG, $PHONE;
     $ledger = [
-        ['role' => 'sale', 'local_ledger_type' => 10, 'local_ledger_code' => '26002BT99999', 'local_ledger_total_amount' => 28000, 'item_ids_from' => 'export', 'meta' => ['pos_sale_source' => 'Gần shop', 'v' => $version]],
+        ['role' => 'sale', 'local_ledger_type' => 10, 'local_ledger_code' => '26002BT99999', 'local_ledger_total_amount' => 28000, 'item_ids_from' => 'export', 'user_id' => 1,
+         'local_ledger_advance_meta' => ['pos_sale_source' => 'Gần shop', 'export_reason' => ['code' => 'XBA']], 'meta' => ['created_via' => 'pos', 'v' => $version]],
         ['role' => 'export', 'local_ledger_type' => 2, 'local_ledger_code' => '26002BT99999', 'parent_role' => 'sale'],
     ];
     if ($withReceipt) $ledger[] = ['role' => 'receipt', 'local_ledger_type' => 7, 'local_ledger_code' => '26002BT99999', 'parent_role' => 'sale', 'item_ids_from' => 'export', 'local_ledger_total_amount' => 28000];
@@ -71,7 +74,10 @@ try {
         && json_decode($sale->local_ledger_item_id, true) === array_map('intval', $exp_items) && json_decode($rec->local_ledger_item_id, true) === array_map('intval', $exp_items));
     check('chuỗi có nháy / dấu phẩy ghi đúng', $wpdb->get_var("SELECT local_ledger_item_product_name_cache FROM $I WHERE local_ledger_item_id = " . (int) $exp_items[0]) === "Kun 'XX', (dòng 0)");
     $meta = json_decode((string) $wpdb->get_var("SELECT local_ledger_meta_value FROM {$wpdb->prefix}local_ledger_meta WHERE local_ledger_meta_id = " . (int) $sale->local_ledger_meta_id), true);
-    check('meta phiếu bán', ($meta['pos_sale_source'] ?? '') === 'Gần shop');
+    check('meta phiếu bán', ($meta['created_via'] ?? '') === 'pos');
+    $meta_row = $wpdb->get_row("SELECT user_id, is_deleted FROM {$wpdb->prefix}local_ledger_meta WHERE local_ledger_meta_id = " . (int) $sale->local_ledger_meta_id);
+    check('meta mang người lập + is_deleted 0 như POS cũ', (int) $meta_row->user_id === 1 && $meta_row->is_deleted !== null && (int) $meta_row->is_deleted === 0, wp_json_encode($meta_row));
+    check('nguồn bán nằm ở advance_meta như POS cũ', (json_decode((string) $sale->local_ledger_advance_meta, true)['pos_sale_source'] ?? '') === 'Gần shop');
     check('khách theo SĐT, gắn vào phiếu', (int) $sale->local_ledger_person_id === (int) $d['person_id'] && $d['person_id'] > 0);
     restore_current_blog();
 
@@ -120,6 +126,19 @@ try {
     $wpdb->suppress_errors(false);
     restore_current_blog();
 
+    // Khách lẻ: dùng chung dòng CUS-GUEST như POS cũ
+    switch_to_blog($BLOG);
+    $GUEST_BEFORE = (int) $wpdb->get_var("SELECT local_ledger_person_id FROM {$wpdb->prefix}local_ledger_person WHERE local_ledger_person_code = 'CUS-GUEST' AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY local_ledger_person_id LIMIT 1");
+    restore_current_blog();
+    $g = doc(1, false, 1);
+    $g['id'] = $PG2;
+    $g['rows']['person'] = ['guest' => true];
+    $g['rows']['ledger'][0]['local_ledger_code'] = '26002BT99998';
+    $g['rows']['ledger'][1]['local_ledger_code'] = '26002BT99998';
+    [$s, $dg] = call($g);
+    [$s2, $dg2] = call(array_merge($g, ['version' => 2]));
+    check('khách lẻ → một dòng CUS-GUEST dùng chung', $s === 200 && $dg['person_id'] > 0 && $dg2['person_id'] === $dg['person_id'] && (!$GUEST_BEFORE || $dg['person_id'] === $GUEST_BEFORE), wp_json_encode([$dg, $GUEST_BEFORE]));
+
     // Shop chưa bật React: không nhận bản sao
     update_blog_option($BLOG, 'tgs_pos_engine', 'legacy');
     [$s] = call(doc(5));
@@ -129,7 +148,7 @@ try {
     update_blog_option($BLOG, 'tgs_pos_engine', 'legacy');
     switch_to_blog($BLOG);
     $L = $wpdb->prefix . 'local_ledger';
-    $ids_all = $wpdb->get_col($wpdb->prepare("SELECT local_ledger_id FROM $L WHERE local_ledger_source_id IN (%s, 'fence-test')", 'pg:' . $PG));
+    $ids_all = $wpdb->get_col($wpdb->prepare("SELECT local_ledger_id FROM $L WHERE local_ledger_source_id IN (%s, %s, 'fence-test')", 'pg:' . $PG, 'pg:' . $PG2));
     if ($ids_all) {
         $in = implode(',', array_map('intval', $ids_all));
         $metas = $wpdb->get_col("SELECT local_ledger_meta_id FROM $L WHERE local_ledger_id IN ($in) AND local_ledger_meta_id > 0");
@@ -138,7 +157,9 @@ try {
         if ($metas) $wpdb->query("DELETE FROM {$wpdb->prefix}local_ledger_meta WHERE local_ledger_meta_id IN (" . implode(',', array_map('intval', $metas)) . ')');
     }
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}local_ledger_person WHERE local_ledger_person_phone = %s", $PHONE));
-    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}tgs_pos_mirror WHERE pg_id = %s", $PG));
+    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}tgs_pos_mirror WHERE pg_id IN (%s, %s)", $PG, $PG2));
+    // Dòng CUS-GUEST do bài kiểm tạo (blog chưa có sẵn) thì xoá.
+    if ($GUEST_BEFORE === 0) $wpdb->query("DELETE FROM {$wpdb->prefix}local_ledger_person WHERE local_ledger_person_code = 'CUS-GUEST'");
     $left = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $L WHERE local_ledger_source_id IN (%s, 'fence-test')", 'pg:' . $PG));
     restore_current_blog();
     echo "Dọn: còn $left phiếu tạm\n";
