@@ -4,6 +4,7 @@ import addFormats from 'ajv-formats'
 import { parse } from 'yaml'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { CORE_VERSION, cartTotals, uuidv7 } from '@tgs/pos-core'
+import { localBusinessDate } from '@/features/checkout/checkout'
 import { db, resetDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
@@ -54,7 +55,7 @@ function draft(over: Partial<OrderDraft> = {}): OrderDraft {
   const { total } = cartTotals([{ sku: p.sku, unitPrice: p.price, qty: 1, taxRate: p.taxRate }])
   return {
     id: uuidv7(),
-    businessDate: '2026-10-29',
+    businessDate: localBusinessDate(),
     shiftId: boot.openShift!.id,
     exportReasonCode: 'XBA',
     customer: { retail: true },
@@ -200,7 +201,10 @@ describe('hợp đồng màn sau bán', () => {
     const d = draft()
     await call('POST', '/pos/orders', '/pos/orders', d, { 'Idempotency-Key': uuidv7() })
     const lineId = d.lines[0]!.lineId
-    const ret = { id: uuidv7(), orderId: d.id, lines: [{ lineId, qty: 1 }], refundMethod: 'cash', reason: 'Lỗi bao bì' }
+    // Hoàn trọn đơn (kể cả quà: trả hàng chính thì quà trả theo — #22).
+    const info = await call('GET', '/pos/orders/{id}/returnable', `/pos/orders/${d.id}/returnable`)
+    const retLines = (info.json.data as unknown as { lines: { lineId: string; returnableQty: number }[] }).lines.filter((l) => l.returnableQty > 0).map((l) => ({ lineId: l.lineId, qty: l.returnableQty }))
+    const ret = { id: uuidv7(), orderId: d.id, lines: retLines, refundMethod: 'cash', reason: 'Lỗi bao bì' }
     const k = () => ({ 'Idempotency-Key': uuidv7() })
     const shift = await call('GET', '/pos/shifts/current', '/pos/shifts/current')
     const results = [

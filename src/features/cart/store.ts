@@ -23,6 +23,9 @@ type CartStore = cart.CartState & {
   setGiftQty: (tabId: string, key: string, qty: number | undefined) => void
   setSaleSource: (tabId: string, code: string | undefined) => void
   newTab: () => void
+  /** Đổi hàng (#22): hoá đơn mới mang phiếu hoàn + tiền đối trừ. */
+  startExchange: (exchange: cart.TabExchange) => void
+  cancelExchange: (tabId: string) => void
   switchTab: (tabId: string) => void
   closeTab: (tabId: string) => void
   resetTab: (tabId: string) => void
@@ -50,6 +53,8 @@ export const useCart = create<CartStore>((set) => {
     setGiftQty: (id, key, qty) => apply((s, now) => cart.setGiftQty(s, id, key, qty, now)),
     setSaleSource: (id, code) => apply((s, now) => cart.setSaleSource(s, id, code, now)),
     newTab: () => apply((s, now) => cart.newTab(s, now)),
+    startExchange: (exchange) => apply((s, now) => cart.startExchange(s, exchange, now)),
+    cancelExchange: (tabId) => apply((s, now) => cart.cancelExchange(s, tabId, now)),
     switchTab: (id) => apply((s) => cart.switchTab(s, id)),
     closeTab: (id) => apply((s, now) => cart.closeTab(s, id, now)),
     resetTab: (id) => apply((s, now) => cart.resetTab(s, id, now)),

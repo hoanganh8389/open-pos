@@ -1,9 +1,9 @@
 import { HttpResponse, http } from 'msw'
-import { matchesAllWords, normalizePhone, requestHash, uuidv7 } from '@tgs/pos-core'
-import type { Dashboard, MethodAmount, Order, Returnable, ReturnableLine, ReturnDraft, ReturnOrder, ShiftCloseDraft, ShiftReport, ShiftSummary } from '@/api/types'
+import { isReturnLate, matchesAllWords, normalizePhone, requestHash, requiredGiftReturns, returnDeadline, sameTaxCode, uuidv7 } from '@tgs/pos-core'
+import type { Dashboard, MethodAmount, Order, OrderBranch, Returnable, ReturnableLine, ReturnDraft, ReturnOrder, ShiftCloseDraft, ShiftReport, ShiftSummary } from '@/api/types'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { refundFor } from '@/features/returns/refund'
-import { PAYMENT_METHODS, SALE_SOURCES, db, nextReturnCode } from '../../db'
+import { BRANCH_TAX_CODE, PAYMENT_METHODS, RETURN_POLICY, SALE_SOURCES, currentPromotions, db, nextReturnCode } from '../../db'
 import { fail, guard, ok, url } from '../../respond'
 
 // 🧪 FAKE nhóm B: màn sau bán (Đơn hàng, Hoàn hàng, Khách hàng, Tổng quan, Chốt ca). Hợp đồng: docs 06 §2.6, §2.11,
@@ -45,6 +45,47 @@ function matchOrder(o: Order, q: string): boolean {
 
 /* ---------------------------- Hoàn hàng ---------------------------- */
 
+/** Shop đang đăng nhập (shop nhận trả). */
+export function currentBranch(): OrderBranch {
+  return { code: db.session.branch.code, name: db.session.branch.name, taxCode: BRANCH_TAX_CODE }
+}
+
+/** Đơn của shop này hoặc shop khác trong công ty. */
+export function findOrder(id: string): Order | undefined {
+  seedRemoteOrders()
+  return db.orders.get(id) ?? db.remoteOrders.get(id)
+}
+
+/** 🧪 Hai đơn ở shop khác: shop2 cùng MST (trả được), shop9 khác MST (không trả được). */
+export function seedRemoteOrders() {
+  if (db.remoteOrders.size) return
+  const p = db.products.find((x) => !x.isGift && x.taxRate !== null && x.price > 0 && !/Z$/.test(x.sku))!
+  const today = localBusinessDate()
+  const mk = (code: string, branch: OrderBranch): Order => {
+    const amount = Math.round((p.price * 2) / (1 + (p.taxRate ?? 0) / 100))
+    const taxAmount = p.price * 2 - amount
+    return {
+      id: uuidv7(), code, status: 'completed', businessDate: today, createdAt: new Date().toISOString(),
+      customer: { id: '', name: 'Khách lẻ', phone: '' },
+      lines: [{ lineId: uuidv7(), productId: p.id, sku: p.sku, unitName: p.unitName, unitQty: 2, clientUnitPrice: p.price, name: p.name, unitRatio: 1, unitPrice: p.price, taxRate: p.taxRate ?? 0, amount, taxAmount, promoDiscount: 0, promotions: [] }],
+      subtotal: amount, taxTotal: taxAmount, total: p.price * 2, payment: { mode: 'cash', cashGiven: p.price * 2, change: 0 },
+      flags: { oversold: false, promoMismatch: false }, promotions: [], mirror: { status: 'done' }, branch,
+    }
+  }
+  for (const o of [
+    mk('26002BT10001', { code: 'shop2', name: 'Shop 2 (cùng MST, giả)', taxCode: BRANCH_TAX_CODE }),
+    mk('26009BT10001', { code: 'shop9', name: 'Shop 9 (MST khác, giả)', taxCode: '0109999999-009' }),
+  ]) db.remoteOrders.set(o.id, o)
+}
+
+/** Mã hàng chính của từng chương trình có quà trong đơn (tính quà phải trả kèm). */
+function promoSkusOf(order: Order): Record<string, string[]> {
+  const ids = new Set([...order.lines, ...(order.zBill?.lines ?? [])].filter((l) => l.isGift && l.promotionId).map((l) => l.promotionId!))
+  const out: Record<string, string[]> = {}
+  for (const id of ids) out[String(id)] = currentPromotions().find((p) => p.id === id)?.productSkus ?? []
+  return out
+}
+
 function returnedOf(orderId: string) {
   const qty = new Map<string, number>()
   const money = new Map<string, number>()
@@ -58,7 +99,7 @@ function returnedOf(orderId: string) {
   return { qty, money }
 }
 
-export function returnableOf(order: Order): Returnable {
+export function returnableOf(order: Order, today = localBusinessDate()): Returnable {
   const done = returnedOf(order.id)
   const lines: ReturnableLine[] = [...order.lines, ...(order.zBill?.lines ?? [])].map((l) => {
     const returnedQty = done.qty.get(l.lineId) ?? 0
@@ -78,22 +119,47 @@ export function returnableOf(order: Order): Returnable {
     }
   })
   const warnings: string[] = []
-  if (order.promotions.length) warnings.push('Đơn có khuyến mãi: hoàn một phần thì tiền hoàn tính theo số khách đã trả cho dòng; luật thu hồi quà / giảm giá chờ phòng kế toán (câu G1).')
+  if (lines.some((l) => l.isGift)) warnings.push('Trả hàng chính thì quà trả theo: tính lại suất quà trên phần hàng khách giữ (khách không trả quà thì trừ tiền theo giá nào — chờ kế toán G1).')
   if (order.loyalty && (order.loyalty.earned > 0 || order.loyalty.redeemed > 0)) warnings.push('Đơn có tích / đổi điểm: chưa trừ lại điểm khi hoàn (chờ Q5-KT câu 3).')
-  return { order, lines, warnings }
+  const here = currentBranch()
+  const blockers: Returnable['blockers'] = []
+  if (order.branch && order.branch.code !== here.code) {
+    if (RETURN_POLICY.crossShop === 'same_shop') blockers.push({ code: 'OTHER_SHOP', message: `Đơn bán ở ${order.branch.name}: chỉ hoàn ở shop đã bán` })
+    else if (!sameTaxCode(order.branch.taxCode, here.taxCode)) blockers.push({ code: 'OTHER_TAX_CODE', message: `Đơn bán ở ${order.branch.name} (MST ${order.branch.taxCode}) — chỉ hoàn ở shop cùng mã số thuế` })
+  }
+  return {
+    order, lines, warnings, blockers,
+    deadline: returnDeadline(order.businessDate, RETURN_POLICY.days),
+    late: isReturnLate(order.businessDate, today, RETURN_POLICY.days),
+    promoSkus: promoSkusOf(order),
+  }
 }
 
-function createReturn(d: ReturnDraft): { status: number; body: unknown } {
+export function createReturn(d: ReturnDraft, opts: { exchange?: boolean } = {}): { status: number; body: unknown } {
   const err = (code: string, status: number, message: string, details?: unknown) => ({ status, body: { ok: false, error: { code, message, details } } })
   const existing = db.returns.get(d.id)
   if (existing) return { status: 200, body: { ok: true, data: existing } }
-  const order = db.orders.get(d.orderId)
+  const order = findOrder(d.orderId)
   if (!order) return err('NOT_FOUND', 404, 'Không tìm thấy đơn')
   if (order.status !== 'completed') return err('CONFLICT', 409, 'Chỉ hoàn được đơn đã hoàn tất')
   if (!d.reason?.trim()) return err('VALIDATION_ERROR', 422, 'Nhập lý do hoàn', { field: 'reason' })
   const kind = methodKind(d.refundMethod)
-  if (kind !== 'cash' && kind !== 'transfer') return err('VALIDATION_ERROR', 422, 'Hoàn tiền bằng tiền mặt hoặc chuyển khoản', { field: 'refundMethod' })
+  if (opts.exchange ? kind !== 'offset' : kind !== 'cash' && kind !== 'transfer') {
+    return err('VALIDATION_ERROR', 422, opts.exchange ? 'Đổi hàng: tiền hoàn đối trừ vào đơn mới' : 'Hoàn tiền bằng tiền mặt hoặc chuyển khoản', { field: 'refundMethod' })
+  }
   const info = returnableOf(order)
+  if (info.blockers.length) return err('CONFLICT', 409, info.blockers.map((b) => b.message).join('; '), { blockers: info.blockers })
+  if (info.late && !(d.approval?.by?.trim() && d.approval?.note?.trim())) {
+    return err('RETURN_EXPIRED', 422, `Quá hạn đổi trả (${RETURN_POLICY.days} ngày, hạn ${info.deadline}): cần người duyệt (bộ phận kinh doanh) và lý do`, { deadline: info.deadline })
+  }
+  // Quà trả theo hàng chính (họp 04/11): thiếu quà phải trả kèm → báo đúng số cần trả.
+  const qtyMap = new Map(d.lines.map((x) => [x.lineId, x.qty]))
+  const need = requiredGiftReturns(info.lines.map((l) => ({ lineId: l.lineId, sku: l.sku, isGift: l.isGift, ...(l.promotionId ? { promotionId: l.promotionId } : {}), soldQty: l.soldQty, returnedQty: l.returnedQty })), qtyMap, (id) => info.promoSkus?.[String(id)] ?? null)
+  const short = [...need].filter(([lineId, q]) => (qtyMap.get(lineId) ?? 0) < q)
+  if (short.length) {
+    const names = short.map(([lineId, q]) => `${info.lines.find((l) => l.lineId === lineId)?.name ?? lineId} × ${q}`).join(', ')
+    return err('VALIDATION_ERROR', 422, `Trả hàng chính thì quà trả theo: phải trả kèm ${names}`, { field: 'lines', code: 'GIFT_REQUIRED', gifts: short.map(([lineId, qty]) => ({ lineId, qty })) })
+  }
   const lines: ReturnOrder['lines'] = []
   for (const x of d.lines) {
     const l = info.lines.find((y) => y.lineId === x.lineId)
@@ -121,12 +187,26 @@ function createReturn(d: ReturnDraft): { status: number; body: unknown } {
       loyaltyReview: !!order.loyalty && (order.loyalty.earned > 0 || order.loyalty.redeemed > 0),
     },
     warnings: info.warnings,
+    ...(d.approval ? { approval: { by: d.approval.by.trim(), note: d.approval.note.trim() } } : {}),
+    // Shop nhận trả ghi giảm doanh thu, chi tiền, nhập kho (đề xuất G2); đơn gốc ở shop khác thì ghi lại shop bán.
+    branch: currentBranch(),
+    ...(order.branch && order.branch.code !== currentBranch().code ? { sourceBranch: order.branch } : {}),
   }
   // Nhập lại tồn theo đơn vị nhỏ nhất (bên giữ tồn).
   for (const l of lines) db.stock.set(l.sku, (db.stock.get(l.sku) ?? 0) + l.qty * l.unitRatio)
   db.returns.set(ret.id, ret)
   order.returnedAmount = (order.returnedAmount ?? 0) + ret.refundTotal
   return { status: 201, body: { ok: true, data: ret } }
+}
+
+/** Huỷ phiếu hoàn vừa ghi (đổi hàng: đơn mới hỏng thì không giữ phiếu hoàn). */
+export function rollbackReturn(id: string): void {
+  const ret = db.returns.get(id)
+  if (!ret) return
+  for (const l of ret.lines) db.stock.set(l.sku, (db.stock.get(l.sku) ?? 0) - l.qty * l.unitRatio)
+  const order = findOrder(ret.orderId)
+  if (order) order.returnedAmount = (order.returnedAmount ?? 0) - ret.refundTotal
+  db.returns.delete(id)
 }
 
 /* ------------------------------ Ca bán ------------------------------ */
@@ -160,7 +240,7 @@ function shiftSummary(): ShiftSummary | null {
 
 /* ------------------------------ Handlers ------------------------------ */
 
-async function once(request: Request, body: unknown, run: () => { status: number; body: unknown }) {
+export async function once(request: Request, body: unknown, run: () => { status: number; body: unknown }) {
   const key = request.headers.get('Idempotency-Key')
   if (!key) return fail('VALIDATION_ERROR', { header: 'Idempotency-Key' }, 'Thiếu Idempotency-Key')
   const hash = await requestHash(body)
@@ -195,7 +275,7 @@ export const backofficeHandlers = [
   http.get(url('/pos/orders/:id/returnable'), async ({ request, params }) => {
     const blocked = await guard(request)
     if (blocked) return blocked
-    const order = db.orders.get(String(params.id))
+    const order = findOrder(String(params.id))
     return order ? ok(returnableOf(order)) : fail('NOT_FOUND', undefined, 'Không tìm thấy đơn', 404)
   }),
 

@@ -17,9 +17,11 @@ type Props = {
   zReceipt?: ReceiptModel | null
   onPrint: () => void
   onClose: () => void
+  /** Mở hộp hoá đơn điện tử (C5). */
+  onEinvoice?: () => void
 }
 
-export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose }: Props) {
+export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose, onEinvoice }: Props) {
   const order = result?.order
   const cashGiven = order?.payment.mode === 'cash' ? order.payment.cashGiven : undefined
   return (
@@ -38,7 +40,11 @@ export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose }: Pr
             <CheckCircle2 className="size-6 text-success" /> Đã chốt đơn {order?.code}
           </DialogTitle>
           <DialogDescription>
-            {result?.replayed ? 'Đơn đã được tạo ở lần gửi trước, máy chủ trả lại đúng đơn đó.' : 'Đơn đã lưu, tồn đã trừ.'}
+            {result?.fallback
+              ? 'Chế độ dự phòng: đơn đã lưu trên máy và ở WP, sẽ tự gửi lên kế toán khi kết nối lại.'
+              : result?.replayed
+                ? 'Đơn đã được tạo ở lần gửi trước, máy chủ trả lại đúng đơn đó.'
+                : 'Đơn đã lưu, tồn đã trừ.'}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -98,6 +104,11 @@ export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose }: Pr
           <Button variant="outline" onClick={onPrint} disabled={!receipt}>
             <Printer /> In bill (P)
           </Button>
+          {onEinvoice && (
+            <Button variant="outline" onClick={onEinvoice}>
+              Hoá đơn VAT
+            </Button>
+          )}
           <Button autoFocus onClick={onClose}>
             Bán đơn mới (Enter)
           </Button>

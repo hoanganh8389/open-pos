@@ -8,7 +8,7 @@ import { formatVnd, type Vnd } from './money'
 // - tổng các dòng = tổng đơn đúng từng đồng: chia tiền không có tiền thối.
 // Server (module pos) kiểm lại bằng chính validateSplitParts.
 
-export type SplitMethodKind = 'cash' | 'qr' | 'transfer' | 'card' | 'voucher' | 'credit'
+export type SplitMethodKind = 'cash' | 'qr' | 'transfer' | 'card' | 'voucher' | 'credit' | 'offset'
 export type SplitMethod = { code: string; name: string; kind: SplitMethodKind; denomination?: Vnd }
 export type SplitRow = { method: string; amount: Vnd; active: boolean }
 export type SplitPart = { method: string; amount: Vnd; voucherCount?: number }

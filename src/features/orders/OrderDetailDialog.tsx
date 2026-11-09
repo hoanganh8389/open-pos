@@ -19,6 +19,7 @@ import { STATUS_LABEL } from './status'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { ReturnDialog } from '@/features/returns/ReturnDialog'
 import { QrDialog } from '@/features/checkout/QrDialog'
+import { EinvoiceDialog } from '@/features/einvoice/EinvoiceDialog'
 
 // Chi tiết đơn (POS cũ: get_order_detail): dòng hàng kèm tiền giảm từng CTKM, bill Z, thanh toán; in lại; hoàn hàng;
 // chuyển dòng 0đ sang bill Z (một chiều, như POS cũ).
@@ -30,6 +31,7 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
   const [returning, setReturning] = useState<string | null>(null)
   const [moving, setMoving] = useState<OrderLine | null>(null)
   const [qrOpen, setQrOpen] = useState(false)
+  const [einvoiceOpen, setEinvoiceOpen] = useState(false)
   const o = order.data
   const promoName = (id: number) => o?.promotions.find((p) => p.promotionId === id)?.name ?? `CTKM ${id}`
   const sourceName = (code?: string) => boot.data?.saleSources.find((s) => s.code === code)?.name ?? boot.data?.saleSources[0]?.name ?? ''
@@ -175,6 +177,9 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
                 <QrCode /> Mở QR
               </Button>
             )}
+            <Button variant="outline" disabled={o?.status !== 'completed'} onClick={() => setEinvoiceOpen(true)}>
+              Hoá đơn điện tử
+            </Button>
             <Button variant="outline" disabled={o?.status !== 'completed'} onClick={() => o && setReturning(o.id)}>
               <Undo2 /> Hoàn hàng
             </Button>
@@ -183,6 +188,13 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
         </DialogContent>
       </Dialog>
       <ReturnDialog orderId={returning} onClose={() => setReturning(null)} />
+      <EinvoiceDialog
+        order={einvoiceOpen && o ? o : null}
+        onClose={() => {
+          setEinvoiceOpen(false)
+          void queryClient.invalidateQueries({ queryKey: ['orders', 'detail', o?.id] })
+        }}
+      />
       <QrDialog
         order={qrOpen && o ? o : null}
         onPaid={(paid) => {

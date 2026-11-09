@@ -133,3 +133,40 @@ describe('khuyến mãi khi tạo đơn (fake)', () => {
     await expect(submitOrder({ ...draftWith(1, () => [], false, BLEVIT), saleSource: 'khong-co' }, uuidv7())).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
   })
 })
+
+describe('tham chiếu chính sách theo đơn (PHASE-031)', () => {
+  it('máy gửi đúng bản → đơn mang policyRefs (khoá, bản, băm), dòng quà mang policyRef, không cảnh báo', async () => {
+    const draft = draftWith(2, (keys, ids) => keys.filter((_, i) => ids[i] === 103))
+    const p103 = catalog.policies.find((p) => p.id === 103)!
+    draft.policyRefs = [{ key: p103.policyKey!, version: p103.policyVersion!, hash: p103.contentHash! }]
+    const { order } = await submitOrder(draft, uuidv7())
+    expect(order.policyRefs).toEqual([{ key: p103.policyKey, version: 1, hash: p103.contentHash }])
+    expect(order.promotions[0]).toMatchObject({ policyKey: p103.policyKey, policyVersion: 1, contentHash: p103.contentHash })
+    const gift = [...order.lines, ...(order.zBill?.lines ?? [])].find((l) => l.isGift)!
+    expect(gift.policyRef).toEqual({ key: p103.policyKey, version: 1, line: 'gift' })
+    expect(order.policyFindings).toBeUndefined()
+  })
+
+  it('dòng giảm giá mang policyRef "discount" của chương trình giảm', async () => {
+    const draft = draftWith(2, (keys, ids) => keys.filter((_, i) => ids[i] === 101), false, BLEVIT)
+    const { order } = await submitOrder(draft, uuidv7())
+    expect(order.lines[0]!.policyRef).toMatchObject({ version: 1, line: 'discount' })
+  })
+
+  it('máy bán bằng bản cũ (đã phát hành bản mới) → vẫn nhận đơn, POL-STALE-001', async () => {
+    const draft = draftWith(2, (keys, ids) => keys.filter((_, i) => ids[i] === 103))
+    const p103 = catalog.policies.find((p) => p.id === 103)!
+    draft.policyRefs = [{ key: p103.policyKey!, version: 1, hash: p103.contentHash! }]
+    db.promoVersions.set(103, 2)
+    const { order } = await submitOrder(draft, uuidv7())
+    expect(order.status).toBe('completed')
+    expect(order.policyRefs![0]!.version).toBe(2)
+    expect(order.policyFindings?.map((f) => f.code)).toEqual(['POL-STALE-001'])
+  })
+
+  it('nguồn cũ không gửi tham chiếu → nhận như cũ, POL-REF-000', async () => {
+    const draft = draftWith(2, (keys, ids) => keys.filter((_, i) => ids[i] === 103))
+    const { order } = await submitOrder(draft, uuidv7())
+    expect(order.policyFindings?.map((f) => f.code)).toEqual(['POL-REF-000'])
+  })
+})

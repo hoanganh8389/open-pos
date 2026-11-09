@@ -6,7 +6,7 @@ import { db, resetDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
 import { exchangeTicket } from './auth'
-import { api, request } from './client'
+import { ApiError, api, request } from './client'
 import { submitOrder } from './orders'
 import type { Bootstrap, Dashboard, Order, OrderDraft, PromotionCatalog, Returnable, ReturnOrder, ShiftReport, ShiftSummary } from './types'
 
@@ -110,14 +110,17 @@ describe('hoàn hàng', () => {
     expect(db.returns.size).toBe(1)
   })
 
-  it('đơn có quà, hoàn một phần → gắn cờ chờ kế toán (G1), kèm cảnh báo', async () => {
+  it('đơn có quà, hoàn một phần: quà trả theo (thiếu quà → báo đúng số); trả kèm quà → gắn cờ chờ kế toán (G1)', async () => {
     const order = await sell(draft(BIOMIL, 2, [103]))
-    const ret = await post<ReturnOrder>('/pos/returns', returnDraft(order, [{ lineId: order.lines[0]!.lineId, qty: 1 }]))
+    const giftLine = order.zBill!.lines.find((l) => l.isGift)!
+    const short = await post('/pos/returns', returnDraft(order, [{ lineId: order.lines[0]!.lineId, qty: 1 }])).catch((e: ApiError) => e)
+    expect(short).toMatchObject({ code: 'VALIDATION_ERROR', details: { code: 'GIFT_REQUIRED', gifts: [{ lineId: giftLine.lineId, qty: 1 }] } })
+    const ret = await post<ReturnOrder>('/pos/returns', returnDraft(order, [{ lineId: order.lines[0]!.lineId, qty: 1 }, { lineId: giftLine.lineId, qty: 1 }]))
     expect(ret.flags.promoReview).toBe(true)
     expect(ret.warnings.join(' ')).toContain('G1')
-    // Quà nằm ở bill Z vẫn hoàn được (giá 0)
+    // Quà nằm ở bill Z hoàn được (giá 0)
     const info = await api.get<Returnable>(`/pos/orders/${order.id}/returnable`)
-    expect(info.lines.find((l) => l.isGift)).toMatchObject({ sku: '100045001Z', lineTotal: 0, returnableQty: 1 })
+    expect(info.lines.find((l) => l.isGift)).toMatchObject({ sku: '100045001Z', lineTotal: 0, returnableQty: 0, returnedQty: 1 })
   })
 })
 

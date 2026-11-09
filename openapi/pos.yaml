@@ -355,6 +355,74 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
+  /pos/orders/lookup:
+    get:
+      tags: [Hoàn hàng]
+      summary: Tìm đơn theo mã ở mọi shop của công ty (hoàn / đổi ở shop khác cùng MST)
+      parameters:
+        - { name: code, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /pos/exchanges:
+    post:
+      tags: [Hoàn hàng]
+      summary: Đổi hàng = phiếu hoàn + đơn bán mới trong một giao dịch; tiền hoàn đối trừ vào đơn mới
+      description: >-
+        Đơn mới phải có phần thanh toán `method = doi_tru` đúng bằng tiền hoàn. Đổi phải bằng hoặc cao hơn giá trị hàng trả;
+        thấp hơn chỉ được khi có duyệt (`return.approval`) và phần chênh hoàn bằng tiền (`refundMethod`). Một lỗi → không
+        ghi gì (cả hai cùng hỏng). Gửi lại cùng Idempotency-Key → trả kết quả cũ.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, return, order]
+              properties:
+                id: { type: string }
+                return: { $ref: '#/components/schemas/ReturnDraft' }
+                order: { $ref: '#/components/schemas/OrderDraft' }
+      responses:
+        '201':
+          description: Đã ghi phiếu hoàn + đơn mới
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data:
+                    type: object
+                    required: [return, order]
+                    properties:
+                      return: { $ref: '#/components/schemas/ReturnOrder' }
+                      order: { $ref: '#/components/schemas/CreateOrderResult' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /pos/orders/{id}/invoice-buyer:
+    post:
+      tags: [Đơn bán]
+      summary: Lưu người mua trên hoá đơn điện tử + dòng KM dưới 24 tháng không gửi thuế (Q3, C5)
+      description: >-
+        Thông tin người mua và cờ "không gửi thuế" là dữ liệu của đơn (PG), đi theo bản sao sang local_ledger (meta phiếu
+        bán / cờ dòng). Phát hành vẫn do plugin tgs-viettel-invoice ở WP; máy gửi kèm cùng thông tin lúc bấm phát hành.
+        Gọi lại với cùng nội dung → trả đơn, không đổi gì.
+      parameters: [{ $ref: '#/components/parameters/OrderId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceBuyer' }
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /pos/orders/{id}/qr/renew:
     post:
       tags: [Đơn bán]
@@ -733,7 +801,7 @@ components:
       properties:
         code: { type: string, description: 'Mã POS gửi trong `parts[].method`' }
         name: { type: string }
-        kind: { type: string, enum: [cash, qr, transfer, card, voucher, credit] }
+        kind: { type: string, enum: [cash, qr, transfer, card, voucher, credit, offset], description: 'offset = đối trừ hàng trả lại khi đổi hàng (không chọn tay)' }
         accountingCode: { type: string, description: 'Mã hình thức bên kế toán (TM, QR-VTB-CT, POS-VTB-CN, VOUCHER…)' }
         denomination: { $ref: '#/components/schemas/Vnd', description: 'Voucher có mệnh giá: số tiền phải là bội số; không có = số tiền tự do' }
         confirm: { type: string, description: 'Câu hỏi lại trước khi chọn (vd chuyển khoản về tài khoản công ty tổng)' }
@@ -762,6 +830,13 @@ components:
         exportReasons: { type: array, items: { $ref: '#/components/schemas/CodeName' } }
         saleSources: { type: array, items: { $ref: '#/components/schemas/CodeName' } }
         minTotal: { $ref: '#/components/schemas/Vnd' }
+        returnPolicy:
+          type: object
+          description: Luật hoàn / đổi hàng của chi nhánh (họp kế toán 04/11)
+          required: [days, crossShop]
+          properties:
+            days: { type: integer, description: Số ngày được trả kể từ ngày bán (tham số, hiện 3); quá hạn phải có người duyệt }
+            crossShop: { type: string, enum: [same_shop, same_tax_code], description: same_tax_code = được trả ở shop khác cùng MST }
         openShift:
           oneOf:
             - type: object
@@ -1015,6 +1090,39 @@ components:
         productSkus: { type: array, items: { type: string } }
         rules: { type: array, items: { type: object, additionalProperties: true } }
         meta: { type: object, additionalProperties: true }
+        policyKey: { type: string, description: 'Khoá chính sách (Policy Registry, PHASE-031): mã CTKM, không mã thì SP-<id>' }
+        policyVersion: { type: [integer, 'null'], description: Số bản đang hiệu lực; bản đã phát hành không sửa, đổi = bản mới }
+        contentHash: { type: [string, 'null'], description: 'sha256:<hex> của nội dung chuẩn hoá của bản đó' }
+        ruleContract: { type: string, description: 'Rule Contract của loại: sale.promo.discount@1 · sale.promo.buy_x_get_y@1 · custom@1' }
+
+    PolicyRef:
+      type: object
+      description: >-
+        Tham chiếu chính sách đi theo đơn (PHASE-031 D-POL-5, khuôn policyRefs của bizcity_ledger_intake@1 1.6.0).
+        version 0 = chương trình chưa có số bản (nguồn chưa có Registry).
+      required: [key, version]
+      properties:
+        key: { type: string }
+        version: { type: integer, minimum: 0 }
+        hash: { type: string }
+
+    LinePolicyRef:
+      type: object
+      description: Dòng này sinh ra / bị đổi bởi chính sách nào (policyRef của dòng trong intake 1.6.0)
+      required: [key, version, line]
+      properties:
+        key: { type: string }
+        version: { type: integer, minimum: 0 }
+        line: { type: string, enum: [gift, discount] }
+
+    PolicyFinding:
+      type: object
+      description: Kết quả kiểm tham chiếu chính sách (một phần tầng L4b), chỉ cảnh báo — không chặn bán
+      required: [code, key, message]
+      properties:
+        code: { type: string, enum: [POL-REF-000, POL-REF-001, POL-STALE-001] }
+        key: { type: string }
+        message: { type: string }
 
     PromotionSelection:
       description: Lựa chọn khuyến mãi máy gửi lên; server tính lại toàn bộ bằng cùng code
@@ -1115,6 +1223,10 @@ components:
       type: object
       required: [id, businessDate, shiftId, exportReasonCode, customer, lines, promotionSelections, payment, clientTotal, coreVersion, promotionsVersion]
       properties:
+        policyRefs:
+          type: array
+          description: Bản chính sách máy đã dùng để tính (từ /pos/promotions). Server so với bản hiệu lực → Order.policyFindings
+          items: { $ref: '#/components/schemas/PolicyRef' }
         id: { type: string, description: UUID v7 do client sinh, cố định theo tab hoá đơn }
         reservedCode: { type: string, maxLength: 12 }
         businessDate: { type: string, format: date }
@@ -1190,6 +1302,7 @@ components:
           required: [name, unitRatio, unitPrice, taxRate, amount, taxAmount, promoDiscount, promotions]
           properties:
             name: { type: string }
+            policyRef: { $ref: '#/components/schemas/LinePolicyRef' }
             unitRatio: { type: number, description: 'Tỉ lệ ĐVT bán server chốt; tồn trừ unitQty × unitRatio đơn vị nhỏ nhất' }
             promoDiscount: { $ref: '#/components/schemas/Vnd', description: 'Tiền giảm do khuyến mãi (gồm thuế), đã trừ trong amount + taxAmount' }
             promotions:
@@ -1240,6 +1353,16 @@ components:
         loyalty: { $ref: '#/components/schemas/OrderLoyalty' }
         zBill: { $ref: '#/components/schemas/ZBill' }
         qr: { $ref: '#/components/schemas/OrderQr' }
+        invoiceBuyer: { $ref: '#/components/schemas/InvoiceBuyer' }
+        branch: { $ref: '#/components/schemas/OrderBranch' }
+        policyRefs:
+          type: array
+          description: Bản chính sách server dùng khi tính lại đơn (đi tiếp vào sự việc gửi kế toán, truy vết chính sách@bản#băm)
+          items: { $ref: '#/components/schemas/PolicyRef' }
+        policyFindings:
+          type: array
+          description: Lệch giữa tham chiếu máy gửi và bản hiệu lực (POL-STALE-001 bán bằng bản cũ…); đơn vẫn được nhận
+          items: { $ref: '#/components/schemas/PolicyFinding' }
         returnedAmount: { $ref: '#/components/schemas/Vnd', description: Tổng tiền đã hoàn của đơn (các phiếu hoàn) }
         usedVouchers:
           type: array
@@ -1251,6 +1374,39 @@ components:
           description: Trạng thái bản sao local_ledger (D17)
           properties:
             status: { type: string, enum: [pending, done, failed] }
+
+    OrderBranch:
+      type: object
+      description: Shop bán đơn (đơn tra từ shop khác khi hoàn / đổi)
+      required: [code, name, taxCode]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        taxCode: { type: string }
+
+    ReturnApproval:
+      type: object
+      description: Người duyệt ngoại lệ (quá hạn đổi trả, đổi hàng thấp hơn giá trị) — lưu vết
+      required: [by, note]
+      properties:
+        by: { type: string, minLength: 1, description: Tên / mã người duyệt (bộ phận kinh doanh) }
+        note: { type: string, minLength: 1 }
+
+    InvoiceBuyer:
+      type: object
+      description: Người mua trên hoá đơn điện tử (trống = như khách của đơn / "Khách lẻ")
+      properties:
+        name: { type: string }
+        companyName: { type: string }
+        taxCode: { type: string, description: MST 10 hoặc 13 số (có thể có gạch) }
+        address: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        excludedSkus:
+          type: array
+          description: Dòng quà KM sữa dưới 24 tháng không đưa lên hoá đơn (POS cũ is_under24_promo_danger)
+          items: { type: string }
+        under24Confirmed: { type: boolean, description: Thu ngân đã xác nhận cảnh báo hàng chính dưới 24 tháng }
 
     OrderQr:
       type: object
@@ -1304,6 +1460,9 @@ components:
       type: object
       required: [promotionId, code, name, type, viaCoupon, discount, giftQty]
       properties:
+        policyKey: { type: string }
+        policyVersion: { type: integer }
+        contentHash: { type: string }
         promotionId: { type: integer }
         code: { type: string, description: Mã chương trình }
         name: { type: string }
@@ -1371,11 +1530,26 @@ components:
 
     Returnable:
       type: object
-      required: [order, lines, warnings]
+      required: [order, lines, warnings, deadline, late, blockers]
       properties:
         order: { $ref: '#/components/schemas/Order' }
         lines: { type: array, items: { $ref: '#/components/schemas/ReturnableLine' } }
         warnings: { type: array, items: { type: string } }
+        deadline: { type: string, format: date, description: Hạn cuối được trả không cần duyệt }
+        late: { type: boolean, description: Quá hạn → phiếu hoàn phải có approval }
+        blockers:
+          type: array
+          description: Lý do không hoàn được ở shop này (OTHER_TAX_CODE — đơn của MST khác)
+          items:
+            type: object
+            required: [code, message]
+            properties:
+              code: { type: string }
+              message: { type: string }
+        promoSkus:
+          type: object
+          description: Mã hàng chính của từng chương trình có quà trong đơn (tính quà phải trả kèm, pos-core requiredGiftReturns)
+          additionalProperties: { type: array, items: { type: string } }
 
     ReturnDraft:
       type: object
@@ -1392,9 +1566,10 @@ components:
             properties:
               lineId: { type: string }
               qty: { type: number, exclusiveMinimum: 0, description: Số lượng hoàn theo ĐVT đã bán }
-        refundMethod: { type: string, description: 'PaymentMethod.code (tiền mặt / chuyển khoản)' }
+        refundMethod: { type: string, description: 'PaymentMethod.code (tiền mặt / chuyển khoản; đổi hàng: doi_tru)' }
         reason: { type: string, minLength: 1 }
         note: { type: string }
+        approval: { $ref: '#/components/schemas/ReturnApproval' }
 
     ReturnLine:
       type: object
@@ -1432,6 +1607,10 @@ components:
             promoReview: { type: boolean, description: 'Đơn có CTKM / quà mà chỉ hoàn một phần: chờ luật kế toán (câu G1), ghi cờ để kế toán xem' }
             loyaltyReview: { type: boolean, description: 'Đơn có tích / đổi điểm: chưa trừ điểm (chờ Q5-KT câu 3)' }
         warnings: { type: array, items: { type: string } }
+        approval: { $ref: '#/components/schemas/ReturnApproval' }
+        branch: { $ref: '#/components/schemas/OrderBranch', description: 'Shop nhận trả: ghi giảm doanh thu, chi tiền, nhập kho (đề xuất G2)' }
+        sourceBranch: { $ref: '#/components/schemas/OrderBranch', description: Shop bán đơn gốc (khác shop nhận trả) }
+        exchangeOrderId: { type: string, description: Đơn bán mới của lần đổi hàng }
 
     Dashboard:
       type: object

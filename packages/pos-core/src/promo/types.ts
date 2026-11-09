@@ -22,6 +22,11 @@ export type PromoPolicy = {
   productSkus: string[]
   rules: PromoRule[]
   meta: PromoMeta
+  /** Phong bì Registry (PHASE-031): khoá, số bản, băm của bản đang hiệu lực; Rule Contract của loại. */
+  policyKey?: string
+  policyVersion?: number | null
+  contentHash?: string | null
+  ruleContract?: string
 }
 
 /** Luật thô như admin lưu (nhiều định dạng cũ / mới cùng tồn tại); engine đọc phòng thủ như PHP. */

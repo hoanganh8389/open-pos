@@ -731,6 +731,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pos/orders/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tìm đơn theo mã ở mọi shop của công ty (hoàn / đổi ở shop khác cùng MST) */
+        get: {
+            parameters: {
+                query: {
+                    code: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Order"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/exchanges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Đổi hàng = phiếu hoàn + đơn bán mới trong một giao dịch; tiền hoàn đối trừ vào đơn mới
+         * @description Đơn mới phải có phần thanh toán `method = doi_tru` đúng bằng tiền hoàn. Đổi phải bằng hoặc cao hơn giá trị hàng trả; thấp hơn chỉ được khi có duyệt (`return.approval`) và phần chênh hoàn bằng tiền (`refundMethod`). Một lỗi → không ghi gì (cả hai cùng hỏng). Gửi lại cùng Idempotency-Key → trả kết quả cũ.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Sinh mới cho mỗi lần người dùng bấm; giữ nguyên khi tự gửi lại do lỗi mạng. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        id: string;
+                        return: components["schemas"]["ReturnDraft"];
+                        order: components["schemas"]["OrderDraft"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Đã ghi phiếu hoàn + đơn mới */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: {
+                                return: components["schemas"]["ReturnOrder"];
+                                order: components["schemas"]["CreateOrderResult"];
+                            };
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/orders/{id}/invoice-buyer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lưu người mua trên hoá đơn điện tử + dòng KM dưới 24 tháng không gửi thuế (Q3, C5)
+         * @description Thông tin người mua và cờ "không gửi thuế" là dữ liệu của đơn (PG), đi theo bản sao sang local_ledger (meta phiếu bán / cờ dòng). Phát hành vẫn do plugin tgs-viettel-invoice ở WP; máy gửi kèm cùng thông tin lúc bấm phát hành. Gọi lại với cùng nội dung → trả đơn, không đổi gì.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Sinh mới cho mỗi lần người dùng bấm; giữ nguyên khi tự gửi lại do lỗi mạng. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["OrderId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvoiceBuyer"];
+                };
+            };
+            responses: {
+                200: components["responses"]["Order"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/orders/{id}/qr/renew": {
         parameters: {
             query?: never;
@@ -1308,8 +1440,11 @@ export interface components {
             /** @description Mã POS gửi trong `parts[].method` */
             code: string;
             name: string;
-            /** @enum {string} */
-            kind: "cash" | "qr" | "transfer" | "card" | "voucher" | "credit";
+            /**
+             * @description offset = đối trừ hàng trả lại khi đổi hàng (không chọn tay)
+             * @enum {string}
+             */
+            kind: "cash" | "qr" | "transfer" | "card" | "voucher" | "credit" | "offset";
             /** @description Mã hình thức bên kế toán (TM, QR-VTB-CT, POS-VTB-CN, VOUCHER…) */
             accountingCode: string;
             /** @description Voucher có mệnh giá: số tiền phải là bội số; không có = số tiền tự do */
@@ -1332,6 +1467,16 @@ export interface components {
             exportReasons: components["schemas"]["CodeName"][];
             saleSources: components["schemas"]["CodeName"][];
             minTotal: components["schemas"]["Vnd"];
+            /** @description Luật hoàn / đổi hàng của chi nhánh (họp kế toán 04/11) */
+            returnPolicy?: {
+                /** @description Số ngày được trả kể từ ngày bán (tham số */
+                days: number;
+                /**
+                 * @description same_tax_code = được trả ở shop khác cùng MST
+                 * @enum {string}
+                 */
+                crossShop: "same_shop" | "same_tax_code";
+            };
             openShift: {
                 id: string;
                 /** Format: date-time */
@@ -1545,6 +1690,34 @@ export interface components {
             meta: {
                 [key: string]: unknown;
             };
+            /** @description Khoá chính sách (Policy Registry, PHASE-031): mã CTKM, không mã thì SP-<id> */
+            policyKey?: string;
+            /** @description Số bản đang hiệu lực; bản đã phát hành không sửa */
+            policyVersion?: number | null;
+            /** @description sha256:<hex> của nội dung chuẩn hoá của bản đó */
+            contentHash?: string | null;
+            /** @description Rule Contract của loại: sale.promo.discount@1 · sale.promo.buy_x_get_y@1 · custom@1 */
+            ruleContract?: string;
+        };
+        /** @description Tham chiếu chính sách đi theo đơn (PHASE-031 D-POL-5, khuôn policyRefs của bizcity_ledger_intake@1 1.6.0). version 0 = chương trình chưa có số bản (nguồn chưa có Registry). */
+        PolicyRef: {
+            key: string;
+            version: number;
+            hash?: string;
+        };
+        /** @description Dòng này sinh ra / bị đổi bởi chính sách nào (policyRef của dòng trong intake 1.6.0) */
+        LinePolicyRef: {
+            key: string;
+            version: number;
+            /** @enum {string} */
+            line: "gift" | "discount";
+        };
+        /** @description Kết quả kiểm tham chiếu chính sách (một phần tầng L4b), chỉ cảnh báo — không chặn bán */
+        PolicyFinding: {
+            /** @enum {string} */
+            code: "POL-REF-000" | "POL-REF-001" | "POL-STALE-001";
+            key: string;
+            message: string;
         };
         /** @description Lựa chọn khuyến mãi máy gửi lên; server tính lại toàn bộ bằng cùng code */
         PromotionSelection: {
@@ -1620,6 +1793,8 @@ export interface components {
             mode: "credit";
         };
         OrderDraft: {
+            /** @description Bản chính sách máy đã dùng để tính (từ /pos/promotions). Server so với bản hiệu lực → Order.policyFindings */
+            policyRefs?: components["schemas"]["PolicyRef"][];
             /** @description UUID v7 do client sinh */
             id: string;
             reservedCode?: string;
@@ -1690,6 +1865,7 @@ export interface components {
         };
         OrderLine: components["schemas"]["OrderLineDraft"] & {
             name: string;
+            policyRef?: components["schemas"]["LinePolicyRef"];
             /** @description Tỉ lệ ĐVT bán server chốt; tồn trừ unitQty × unitRatio đơn vị nhỏ nhất */
             unitRatio: number;
             /** @description Tiền giảm do khuyến mãi (gồm thuế), đã trừ trong amount + taxAmount */
@@ -1735,6 +1911,12 @@ export interface components {
             loyalty?: components["schemas"]["OrderLoyalty"];
             zBill?: components["schemas"]["ZBill"];
             qr?: components["schemas"]["OrderQr"];
+            invoiceBuyer?: components["schemas"]["InvoiceBuyer"];
+            branch?: components["schemas"]["OrderBranch"];
+            /** @description Bản chính sách server dùng khi tính lại đơn (đi tiếp vào sự việc gửi kế toán, truy vết chính sách@bản#băm) */
+            policyRefs?: components["schemas"]["PolicyRef"][];
+            /** @description Lệch giữa tham chiếu máy gửi và bản hiệu lực (POL-STALE-001 bán bằng bản cũ…); đơn vẫn được nhận */
+            policyFindings?: components["schemas"]["PolicyFinding"][];
             /** @description Tổng tiền đã hoàn của đơn (các phiếu hoàn) */
             returnedAmount?: components["schemas"]["Vnd"];
             /** @description Voucher đổi điểm đã dùng ở đơn này (đã đánh dấu đã dùng) */
@@ -1744,6 +1926,32 @@ export interface components {
                 /** @enum {string} */
                 status: "pending" | "done" | "failed";
             };
+        };
+        /** @description Shop bán đơn (đơn tra từ shop khác khi hoàn / đổi) */
+        OrderBranch: {
+            code: string;
+            name: string;
+            taxCode: string;
+        };
+        /** @description Người duyệt ngoại lệ (quá hạn đổi trả, đổi hàng thấp hơn giá trị) — lưu vết */
+        ReturnApproval: {
+            /** @description Tên / mã người duyệt (bộ phận kinh doanh) */
+            by: string;
+            note: string;
+        };
+        /** @description Người mua trên hoá đơn điện tử (trống = như khách của đơn / "Khách lẻ") */
+        InvoiceBuyer: {
+            name?: string;
+            companyName?: string;
+            /** @description MST 10 hoặc 13 số (có thể có gạch) */
+            taxCode?: string;
+            address?: string;
+            phone?: string;
+            email?: string;
+            /** @description Dòng quà KM sữa dưới 24 tháng không đưa lên hoá đơn (POS cũ is_under24_promo_danger) */
+            excludedSkus?: string[];
+            /** @description Thu ngân đã xác nhận cảnh báo hàng chính dưới 24 tháng */
+            under24Confirmed?: boolean;
         };
         /** @description Phần trả bằng QR chuyển khoản (thanh toán QR, hoặc phần QR trong chia tiền) */
         OrderQr: {
@@ -1794,6 +2002,9 @@ export interface components {
             manual?: components["schemas"]["QrManualConfirm"];
         };
         OrderPromotion: {
+            policyKey?: string;
+            policyVersion?: number;
+            contentHash?: string;
             promotionId: number;
             /** @description Mã chương trình */
             code: string;
@@ -1858,6 +2069,22 @@ export interface components {
             order: components["schemas"]["Order"];
             lines: components["schemas"]["ReturnableLine"][];
             warnings: string[];
+            /**
+             * Format: date
+             * @description Hạn cuối được trả không cần duyệt
+             */
+            deadline: string;
+            /** @description Quá hạn → phiếu hoàn phải có approval */
+            late: boolean;
+            /** @description Lý do không hoàn được ở shop này (OTHER_TAX_CODE — đơn của MST khác) */
+            blockers: {
+                code: string;
+                message: string;
+            }[];
+            /** @description Mã hàng chính của từng chương trình có quà trong đơn (tính quà phải trả kèm, pos-core requiredGiftReturns) */
+            promoSkus?: {
+                [key: string]: string[];
+            };
         };
         ReturnDraft: {
             /** @description UUID v7 do client sinh */
@@ -1868,10 +2095,11 @@ export interface components {
                 /** @description Số lượng hoàn theo ĐVT đã bán */
                 qty: number;
             }[];
-            /** @description PaymentMethod.code (tiền mặt / chuyển khoản) */
+            /** @description PaymentMethod.code (tiền mặt / chuyển khoản; đổi hàng: doi_tru) */
             refundMethod: string;
             reason: string;
             note?: string;
+            approval?: components["schemas"]["ReturnApproval"];
         };
         ReturnLine: {
             lineId: string;
@@ -1907,6 +2135,13 @@ export interface components {
                 loyaltyReview: boolean;
             };
             warnings: string[];
+            approval?: components["schemas"]["ReturnApproval"];
+            /** @description Shop nhận trả: ghi giảm doanh thu, chi tiền, nhập kho (đề xuất G2) */
+            branch?: components["schemas"]["OrderBranch"];
+            /** @description Shop bán đơn gốc (khác shop nhận trả) */
+            sourceBranch?: components["schemas"]["OrderBranch"];
+            /** @description Đơn bán mới của lần đổi hàng */
+            exchangeOrderId?: string;
         };
         Dashboard: {
             /** Format: date */

@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { formatVnd, uuidv7 } from '@tgs/pos-core'
+import { formatVnd, requiredGiftReturns, uuidv7 } from '@tgs/pos-core'
 import { ApiError, request } from '@/api/client'
 import { useBootstrap } from '@/api/hooks'
 import { useReturnable } from '@/api/hooks/backoffice'
-import type { ReturnOrder } from '@/api/types'
+import type { ReturnDraft, ReturnOrder } from '@/api/types'
+import { useCart } from '@/features/cart/store'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -17,8 +19,10 @@ import { Select } from '@/shared/ui/page'
 import { refundFor } from './refund'
 
 // Hoàn hàng từ đơn cũ (POS cũ: prepare_return_order → commit_return_order). Chọn số lượng từng dòng, tiền hoàn tính
-// sẵn theo số khách đã trả; hoàn bằng tiền mặt hoặc chuyển khoản. Đổi hàng (hoàn + bán mới cùng lúc) chưa làm:
-// chờ phòng kế toán chốt luật tính lại khuyến mãi (câu G1, G2).
+// sẵn theo số khách đã trả; hoàn bằng tiền mặt hoặc chuyển khoản.
+// #22 (họp kế toán 04/11): quà trả theo hàng chính (tự điền số quà phải trả); quá hạn đổi trả phải có người duyệt + lý
+// do; đơn của shop khác chỉ hoàn được khi cùng MST. "Đổi hàng": giữ phiếu hoàn này làm phần đối trừ, mở hoá đơn mới ở
+// màn bán; khi thanh toán, phiếu hoàn + đơn mới gửi cùng lúc (POST /pos/exchanges).
 
 type Props = { orderId: string | null; onClose: () => void; onDone?: (r: ReturnOrder) => void }
 
@@ -42,18 +46,58 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
   // Một lần mở hộp = một phiếu hoàn: bấm lại (mạng chập chờn) gửi cùng id + key, server không tạo hai phiếu.
   const [ids] = useState(() => ({ id: uuidv7(), key: uuidv7() }))
   const [sending, setSending] = useState(false)
+  const [approvedBy, setApprovedBy] = useState('')
+  const [approvalNote, setApprovalNote] = useState('')
+  const navigate = useNavigate()
 
-  const lines = info.data?.lines ?? []
-  const picked = lines.filter((l) => (qty[l.lineId] ?? 0) > 0)
-  const total = picked.reduce((t, l) => t + refundFor(l, qty[l.lineId]!), 0)
+  const lines = useMemo(() => info.data?.lines ?? [], [info.data])
+  // Quà phải trả kèm theo số hàng chính đang chọn (cùng hàm với server).
+  const need = useMemo(
+    () =>
+      requiredGiftReturns(
+        lines.map((l) => ({ lineId: l.lineId, sku: l.sku, isGift: l.isGift, ...(l.promotionId ? { promotionId: l.promotionId } : {}), soldQty: l.soldQty, returnedQty: l.returnedQty })),
+        new Map(Object.entries(qty)),
+        (id) => info.data?.promoSkus?.[String(id)] ?? null,
+      ),
+    [lines, qty, info.data],
+  )
+  const effQty = (lineId: string) => Math.max(qty[lineId] ?? 0, need.get(lineId) ?? 0)
+  const picked = lines.filter((l) => effQty(l.lineId) > 0)
+  const total = picked.reduce((t, l) => t + refundFor(l, effQty(l.lineId)), 0)
   const refundMethod = method || methods[0]?.code || ''
+  const blockers = info.data?.blockers ?? []
+  const late = !!info.data?.late
+  const approvalOk = !late || (approvedBy.trim() !== '' && approvalNote.trim() !== '')
+
+  function draftFor(refund: string): ReturnDraft {
+    return {
+      id: ids.id,
+      orderId,
+      lines: picked.map((l) => ({ lineId: l.lineId, qty: effQty(l.lineId) })),
+      refundMethod: refund,
+      reason: reason.trim(),
+      ...(note.trim() ? { note: note.trim() } : {}),
+      ...(late ? { approval: { by: approvedBy.trim(), note: approvalNote.trim() } } : {}),
+    }
+  }
+
+  function exchange() {
+    if (!picked.length) return toast.error('Chọn hàng khách trả.')
+    if (!reason.trim()) return toast.error('Nhập lý do đổi.')
+    if (!approvalOk) return toast.error('Quá hạn đổi trả: nhập người duyệt và lý do.')
+    useCart.getState().startExchange({ returnDraft: draftFor('doi_tru'), credit: total, orderCode: info.data?.order.code ?? '' })
+    onClose()
+    void navigate('/sale')
+    toast.message(`Đổi hàng: chọn hàng mới; tiền hàng trả ${formatVnd(total)}đ được trừ khi thanh toán.`)
+  }
 
   async function submit() {
     if (!picked.length) return toast.error('Chọn số lượng cần hoàn.')
     if (!reason.trim()) return toast.error('Nhập lý do hoàn.')
+    if (!approvalOk) return toast.error('Quá hạn đổi trả: nhập người duyệt và lý do.')
     setSending(true)
     try {
-      const body = { id: ids.id, orderId, lines: picked.map((l) => ({ lineId: l.lineId, qty: qty[l.lineId]! })), refundMethod, reason: reason.trim(), ...(note.trim() ? { note: note.trim() } : {}) }
+      const body = draftFor(refundMethod)
       const { data } = await request<ReturnOrder>('/pos/returns', { method: 'POST', body, idempotencyKey: ids.key })
       toast.success(`Đã hoàn ${data.code}: trả khách ${formatVnd(data.refundTotal)}đ`)
       for (const key of [['orders'], ['returns'], ['stock'], ['shift'], ['dashboard']]) void queryClient.invalidateQueries({ queryKey: key })
@@ -72,8 +116,22 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
         <DialogTitle>Hoàn hàng đơn {info.data?.order.code}</DialogTitle>
         <DialogDescription>
           {info.data ? `${info.data.order.customer.id ? info.data.order.customer.name : 'Khách lẻ'} · đã trả ${formatVnd(info.data.order.total)}đ` : 'Đang tải…'}
+          {info.data?.order.branch && info.data.order.branch.code !== boot.data?.branch.code ? ` · đơn bán ở ${info.data.order.branch.name}` : ''}
+          {info.data ? ` · hạn đổi trả ${info.data.deadline.split('-').reverse().join('/')}` : ''}
         </DialogDescription>
       </DialogHeader>
+      {blockers.map((b) => (
+        <p key={b.code} role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {b.message}
+        </p>
+      ))}
+      {late && (
+        <div className="grid gap-2 rounded-md bg-warning/20 p-3 text-sm sm:grid-cols-2">
+          <p className="sm:col-span-2">Quá hạn đổi trả: shop không tự hoàn được. Cần bộ phận kinh doanh duyệt — ghi lại người duyệt và lý do.</p>
+          <Input aria-label="Người duyệt" placeholder="Người duyệt (bộ phận kinh doanh)" value={approvedBy} onChange={(e) => setApprovedBy(e.target.value)} />
+          <Input aria-label="Lý do duyệt" placeholder="Lý do duyệt (vd lỗi nhà sản xuất)" value={approvalNote} onChange={(e) => setApprovalNote(e.target.value)} />
+        </div>
+      )}
       {info.data?.warnings.map((w) => (
         <p key={w} role="note" className="rounded-md bg-warning/20 px-3 py-2 text-sm">
           {w}
@@ -109,7 +167,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
                 {l.returnableQty > 0 ? (
                   <NumberCell
                     aria-label={`Hoàn ${l.sku}`}
-                    value={qty[l.lineId]}
+                    value={need.has(l.lineId) ? effQty(l.lineId) : qty[l.lineId]}
                     placeholder="0"
                     onCommit={(v) => setQty((q) => ({ ...q, [l.lineId]: Math.min(Math.max(v ?? 0, 0), l.returnableQty) }))}
                   />
@@ -117,7 +175,10 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
                   <span className="block text-right text-muted-foreground">Hết</span>
                 )}
               </TableCell>
-              <TableCell className="text-right">{formatVnd(refundFor(l, qty[l.lineId] ?? 0))}</TableCell>
+              <TableCell className="text-right">
+                {formatVnd(refundFor(l, effQty(l.lineId)))}
+                {need.has(l.lineId) && <div className="text-xs text-warning-foreground">quà trả theo</div>}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -147,7 +208,10 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
         <Button variant="outline" onClick={onClose}>
           Đóng
         </Button>
-        <Button disabled={sending || !picked.length} onClick={() => void submit()}>
+        <Button variant="outline" disabled={sending || !picked.length || blockers.length > 0} onClick={exchange}>
+          Đổi hàng
+        </Button>
+        <Button disabled={sending || !picked.length || blockers.length > 0} onClick={() => void submit()}>
           {sending && <Loader2 className="animate-spin" />} Xác nhận hoàn
         </Button>
       </DialogFooter>

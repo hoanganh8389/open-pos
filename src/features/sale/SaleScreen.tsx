@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
 import { api } from '@/api/client'
 import { useBootstrap } from '@/api/hooks'
-import type { StockLevel } from '@/api/types'
+import type { Order, StockLevel } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -25,6 +25,7 @@ import { PromotionPanel } from '@/features/promotions/PromotionPanel'
 import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { CashDialog } from '@/features/checkout/CashDialog'
 import { QrDialog } from '@/features/checkout/QrDialog'
+import { EinvoiceDialog } from '@/features/einvoice/EinvoiceDialog'
 import { SplitDialog } from '@/features/checkout/SplitDialog'
 import { ResultDialog } from '@/features/checkout/ResultDialog'
 import { VerifyDialog } from '@/features/checkout/VerifyDialog'
@@ -60,6 +61,7 @@ export default function SaleScreen() {
   const nameOf = (sku: string) => tab.lines.find((l) => l.product.sku === sku)?.product.name ?? sku
   const checkout = useCheckout(nameOf)
   const [payOpen, setPayOpen] = useState<'cash' | 'split' | null>(null)
+  const [einvoiceOrder, setEinvoiceOrder] = useState<Order | null>(null)
   const [verifying, setVerifying] = useState(false)
   const [issues, setIssues] = useState<{ changes: CartIssue[]; blockers: CartIssue[] }>({ changes: [], blockers: [] })
 
@@ -86,6 +88,9 @@ export default function SaleScreen() {
     [promos.priced, tab.id, loyalty.selected, catalogBySku],
   )
   const totals = priced.totals
+  // Đổi hàng (#22): tiền hàng trả trừ vào đơn; khách trả phần chênh.
+  const credit = tab.exchange?.credit ?? 0
+  const payTotal = Math.max(0, totals.total - credit)
   useEffect(() => {
     if (!ready || !catalog.data) return
     const repriced = syncCatalog(catalogBySku)
@@ -129,7 +134,12 @@ export default function SaleScreen() {
     const after = checkout.check(activeTab(useCart.getState()))
     if (after) return toast.error(after)
     // QR: tạo đơn chờ chuyển khoản ngay (giữ tồn 5 phút), hộp QR mở khi máy chủ trả đơn.
-    if (mode === 'qr') return checkout.pay(activeTab(useCart.getState()), { mode: 'qr' }, priced)
+    if (mode === 'qr') {
+      if (activeTab(useCart.getState()).exchange) return toast.error('Đổi hàng: thanh toán phần chênh bằng tiền mặt hoặc nhiều hình thức.')
+      return checkout.pay(activeTab(useCart.getState()), { mode: 'qr' }, priced)
+    }
+    const ex = activeTab(useCart.getState()).exchange
+    if (ex && totals.total < ex.credit) return toast.error('Đổi hàng phải bằng hoặc cao hơn giá trị hàng trả.')
     setPayOpen(mode)
   }
 
@@ -161,7 +171,7 @@ export default function SaleScreen() {
   // Chia tiền dùng mọi hình thức của chi nhánh trừ ghi thu sau (công nợ, không phải tiền thu). Có phần QR thì đơn chờ
   // chuyển khoản, hộp QR mở cho phần đó (như POS cũ).
   const splitMethods = useMemo(
-    () => (boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'credit'),
+    () => (boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'credit' && m.kind !== 'offset'),
     [boot.data],
   )
   const nextCode = boot.data?.reservedCodes.sale[0]
@@ -243,6 +253,9 @@ export default function SaleScreen() {
                         {checkout.failure ? ` (${checkout.failure.message})` : ''}. Bấm Gửi lại: nếu đã tạo, máy chủ trả
                         lại đúng đơn đó, không tạo trùng.
                       </span>
+                      <Button size="sm" variant="outline" onClick={() => checkout.sellAttemptInFallback(tab, priced)}>
+                        Bán dự phòng
+                      </Button>
                       <Button size="sm" onClick={() => checkout.resend(tab)}>
                         <RefreshCw /> Gửi lại
                       </Button>
@@ -301,9 +314,21 @@ export default function SaleScreen() {
               <span>Thuế GTGT</span>
               <span>{formatVnd(totals.tax)}</span>
             </div>
+            {tab.exchange && (
+              <div role="status" className="space-y-1 rounded-md bg-warning/20 px-3 py-2" data-testid="exchange-banner">
+                <div className="flex justify-between">
+                  <span>Đổi hàng từ đơn {tab.exchange.orderCode}: trừ</span>
+                  <span className="font-medium">−{formatVnd(credit)}</span>
+                </div>
+                {totals.total < credit && <p className="text-destructive">Hàng mới phải bằng hoặc cao hơn giá trị hàng trả.</p>}
+                <button type="button" className="text-xs underline" onClick={() => useCart.getState().cancelExchange(tab.id)}>
+                  Bỏ đổi hàng (bán thường)
+                </button>
+              </div>
+            )}
             <div className="flex items-center justify-between rounded-md bg-primary px-3 py-2 text-primary-foreground">
               <span className="font-medium">Khách phải trả</span>
-              <span className="text-xl font-semibold">{formatVnd(totals.total)}</span>
+              <span className="text-xl font-semibold" data-testid="pay-total">{formatVnd(tab.exchange ? payTotal : totals.total)}</span>
             </div>
             {totals.untaxedSkus.length > 0 && (
               <p className="text-destructive">Có {totals.untaxedSkus.length} mã chưa khai thuế, chưa bán được.</p>
@@ -336,7 +361,7 @@ export default function SaleScreen() {
       <CashDialog
         open={payOpen === 'cash'}
         onOpenChange={(o) => setPayOpen(o ? 'cash' : null)}
-        total={totals.total}
+        total={payTotal}
         onSwitchToSplit={() => setPayOpen('split')}
         onConfirm={(cashGiven) => {
           setPayOpen(null)
@@ -346,13 +371,14 @@ export default function SaleScreen() {
       <SplitDialog
         open={payOpen === 'split'}
         onOpenChange={(o) => setPayOpen(o ? 'split' : null)}
-        total={totals.total}
+        total={payTotal}
         methods={splitMethods}
         onConfirm={(parts) => {
           setPayOpen(null)
           checkout.pay(tab, { mode: 'split', parts }, priced)
         }}
       />
+      <EinvoiceDialog order={einvoiceOrder} onClose={() => setEinvoiceOrder(null)} />
       <QrDialog
         order={checkout.qrPending?.order ?? null}
         onPaid={checkout.qrPaid}
@@ -371,6 +397,11 @@ export default function SaleScreen() {
         receipt={receipt}
         zReceipt={zReceipt}
         onPrint={() => receipt && void printReceipt(zReceipt ? [receipt, zReceipt] : receipt)}
+        onEinvoice={() => {
+          const o = checkout.result?.order
+          checkout.clearResult()
+          if (o) setEinvoiceOrder(o)
+        }}
         onClose={() => {
           checkout.clearResult()
           searchRef.current?.focus()

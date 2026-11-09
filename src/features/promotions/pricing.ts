@@ -1,4 +1,4 @@
-import { cartTotals, type CartTotals, type PromoCartLine, type PromoGift, type PromoOutcome, type Vnd } from '@tgs/pos-core'
+import { cartTotals, type CartTotals, type PolicyRef, type PromoCartLine, type PromoGift, type PromoOutcome, type Vnd } from '@tgs/pos-core'
 import type { ManualDiscount, OrderLineDraft, Product, PromotionSelection } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { promoId } from './promoLookups'
@@ -24,7 +24,8 @@ export type PricedLine = {
   gift?: { key: string; promotionId: number; promoName: string; sourceLineId?: string; cut?: PromoGift['cut']; entitled: number; manual?: number }
 }
 
-export type PricedTab = { lines: PricedLine[]; totals: CartTotals; promoDiscount: Vnd }
+/** policyRefs: bản chính sách máy đã dùng để tính (PHASE-031), gửi kèm đơn. */
+export type PricedTab = { lines: PricedLine[]; totals: CartTotals; promoDiscount: Vnd; policyRefs?: PolicyRef[] }
 
 /** Dòng giỏ đưa vào engine (đủ số lượng, kể cả phần sẽ tách làm quà). */
 export function promoCartLines(tab: InvoiceTab): PromoCartLine[] {

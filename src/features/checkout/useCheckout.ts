@@ -3,12 +3,15 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { uuidv7 } from '@tgs/pos-core'
 import { useBootstrap } from '@/api/hooks'
+import { api } from '@/api/client'
 import { submitOrder, type SubmitOrderResult } from '@/api/orders'
-import type { Bootstrap, Order, OrderDraft, PaymentDraft } from '@/api/types'
-import type { InvoiceTab } from '@/features/cart/cartLogic'
+import type { Bootstrap, CreateOrderResult, Order, OrderDraft, PaymentDraft, ReturnOrder } from '@/api/types'
+import { tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
 import { flushCart, useCart } from '@/features/cart/store'
 import { markCatalogOutdated } from '@/features/catalog/useCatalog'
 import type { PricedTab } from '@/features/promotions/pricing'
+import { buildLocalOrder } from '@/features/fallback/localOrder'
+import { saveToWp, useFallback } from '@/features/fallback/store'
 import { buildDraft, classifyFailure, localBusinessDate, precheck, type CheckoutFailure } from './checkout'
 
 // Điều phối chốt đơn trên màn bán hàng:
@@ -41,9 +44,20 @@ export function useCheckout(nameOf: (sku: string) => string) {
     // vẫn có đúng key để hỏi lại server, không sinh đơn thứ hai.
     await flushCart()
     try {
-      const res = await submitOrder(draft, key, {
-        onRetry: (attempt) => toast.message(`Mạng chập chờn, đang gửi lại lần ${attempt + 1}…`),
-      })
+      // Đổi hàng (#22): phiếu hoàn + đơn mới cùng một lần gửi; server ghi cả hai hoặc không ghi gì.
+      const exchange = useCart.getState().tabs.find((t) => t.id === tabId)?.exchange
+      const res: SubmitOrderResult = exchange
+        ? await api
+            .post<{ return: ReturnOrder; order: CreateOrderResult }>('/pos/exchanges', { id: exchange.returnDraft.id, return: exchange.returnDraft, order: draft }, { idempotencyKey: key })
+            .then((r) => {
+              toast.success(`Đổi hàng: phiếu hoàn ${r.data.return.code}, trừ ${r.data.return.refundTotal.toLocaleString('vi-VN')}đ`)
+              for (const k of [['returns'], ['dashboard'], ['shift']]) void queryClient.invalidateQueries({ queryKey: k })
+              return { ...r.data.order, replayed: r.replayed, attempts: 1 }
+            })
+        : await submitOrder(draft, key, {
+            onRetry: (attempt) => toast.message(`Mạng chập chờn, đang gửi lại lần ${attempt + 1}…`),
+          })
+      useFallback.getState().noteSuccess()
       resetTab(tabId)
       queryClient.setQueryData<Bootstrap>(['bootstrap'], (b) =>
         b && { ...b, reservedCodes: { sale: [...b.reservedCodes.sale.filter((c) => c !== res.order.code), ...res.nextReservedCodes] } },
@@ -57,6 +71,10 @@ export function useCheckout(nameOf: (sku: string) => string) {
       else setResult(res)
     } catch (err) {
       const f = classifyFailure(err, nameOf)
+      // API kế toán không trả lời nhiều lần liên tiếp → bật chế độ dự phòng (docs 16 §3.1).
+      if (f.kind === 'uncertain' && useFallback.getState().noteFailure()) {
+        toast.warning('API kế toán không phản hồi: chuyển chế độ dự phòng. Bấm "Bán dự phòng" để chốt đơn này.')
+      }
       if (f.kind === 'rejected') {
         endCheckoutAttempt(tabId)
         if (f.code === 'PRICE_CHANGED') void markCatalogOutdated().then(() => queryClient.invalidateQueries({ queryKey: ['catalog'] }))
@@ -69,10 +87,16 @@ export function useCheckout(nameOf: (sku: string) => string) {
     }
   }
 
-  function pay(tab: InvoiceTab, payment: PaymentDraft, priced?: PricedTab) {
+  function pay(tab: InvoiceTab, rawPayment: PaymentDraft, priced?: PricedTab) {
     const reason = check(tab, priced)
     const data = queryClient.getQueryData<Bootstrap>(['bootstrap']) ?? boot.data
     if (reason || !data?.openShift) return toast.error(reason)
+    const due = (priced?.totals ?? tabTotals(tab)).total
+    const fallback = useFallback.getState().active
+    if (fallback && tab.exchange) return toast.error('Chế độ dự phòng: đổi / hoàn hàng chờ kế toán sống lại (docs 16 §3.2).')
+    if (fallback && rawPayment.mode !== 'cash' && rawPayment.mode !== 'split') return toast.error('Chế độ dự phòng: thu tiền mặt hoặc nhiều hình thức.')
+    const payment = tab.exchange ? exchangePayment(tab.exchange.credit, due, rawPayment) : rawPayment
+    if (typeof payment === 'string') return toast.error(payment)
     const key = uuidv7()
     const draft = buildDraft(
       tab,
@@ -86,8 +110,38 @@ export function useCheckout(nameOf: (sku: string) => string) {
       payment,
       priced,
     )
+    if (fallback && priced) return void sellFallback(tab.id, key, draft, priced)
     startCheckout(tab.id, key, draft)
     void send(tab.id, key, draft)
+  }
+
+  /**
+   * Bán ở chế độ dự phòng: dựng đơn trên máy, ghi hàng đợi (IndexedDB) + WP (local_ledger tạm), in bill như thường.
+   * Đơn được phát lại lên API kế toán khi sống lại (cùng id, cùng key → không trùng).
+   */
+  async function sellFallback(tabId: string, key: string, draft: OrderDraft, priced: PricedTab) {
+    const data = queryClient.getQueryData<Bootstrap>(['bootstrap']) ?? boot.data
+    const order = buildLocalOrder(draft, priced)
+    const queued = { ...draft, offlineCreatedAt: new Date().toISOString() }
+    await useFallback.getState().enqueue({ key, draft: queued, order, wpSaved: false, tries: 0, queuedAt: new Date().toISOString() })
+    const saleSourceName = data?.saleSources.find((x) => x.code === draft.saleSource)?.name ?? data?.saleSources[0]?.name
+    const paymentNames = Object.fromEntries((data?.paymentMethods ?? []).map((m) => [m.code, m.name]))
+    const wpSaved = await saveToWp(order, { ...(saleSourceName ? { saleSourceName } : {}), paymentNames })
+    if (wpSaved) await useFallback.getState().enqueue({ key, draft: queued, order, wpSaved: true, tries: 0, queuedAt: new Date().toISOString() })
+    else toast.warning('Không ghi được đơn dự phòng về WP; đơn vẫn nằm ở hàng đợi trên máy.')
+    resetTab(tabId)
+    queryClient.setQueryData<Bootstrap>(['bootstrap'], (b) => b && { ...b, reservedCodes: { sale: b.reservedCodes.sale.filter((c) => c !== order.code) } })
+    setFailure(null)
+    setResult({ order, nextReservedCodes: [], einvoiceReview: { required: false, lines: [], warnings: [] }, replayed: false, attempts: 0, fallback: true })
+    await flushCart()
+  }
+
+  /** Đơn đang treo (gửi không được) → chốt bằng chế độ dự phòng, giữ nguyên id + key đã gửi. */
+  function sellAttemptInFallback(tab: InvoiceTab, priced: PricedTab) {
+    const attempt = tab.checkoutAttempt
+    if (!attempt) return
+    useFallback.getState().setActive(true)
+    void sellFallback(tab.id, attempt.idempotencyKey, attempt.draft, priced)
   }
 
   function resend(tab: InvoiceTab) {
@@ -99,6 +153,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
     check,
     pay,
     resend,
+    sellAttemptInFallback,
     sending,
     failure,
     clearFailure: () => setFailure(null),
@@ -112,4 +167,21 @@ export function useCheckout(nameOf: (sku: string) => string) {
     },
     closeQr: () => setQrPending(null),
   }
+}
+
+/**
+ * Đổi hàng: thêm phần đối trừ (tiền hàng trả) vào thanh toán; khách chỉ trả phần chênh. Hộp tiền mặt / chia tiền đã
+ * nhận tổng = phần chênh. QR không dùng cho đổi hàng (đơn QR chờ tiền, phiếu hoàn thì ghi ngay).
+ */
+export function exchangePayment(credit: number, total: number, p: PaymentDraft): PaymentDraft | string {
+  if (total < credit) return 'Đổi hàng phải bằng hoặc cao hơn giá trị hàng trả. Trường hợp đặc biệt: hoàn tiền rồi bán đơn mới.'
+  const offset = { method: 'doi_tru', amount: credit }
+  if (p.mode === 'cash') {
+    // Tiền khách đưa có thể dư (tiền thối); trên đơn chỉ ghi phần chênh là tiền mặt.
+    const cash = total - credit
+    if (p.cashGiven < cash) return 'Khách đưa chưa đủ phần chênh.'
+    return { mode: 'split', parts: [offset, ...(cash > 0 ? [{ method: 'cash', amount: cash }] : [])] }
+  }
+  if (p.mode === 'split') return { mode: 'split', parts: [offset, ...p.parts] }
+  return 'Đổi hàng: thanh toán phần chênh bằng tiền mặt hoặc nhiều hình thức (không dùng QR / ghi nợ).'
 }

@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw'
-import { computePromotions, findSaleUnit, type LedgerEntry, isFullPhone, lineAmounts, normalizePhone, requestHash, validateSplitParts, type ErrorCode, type PromoCartLine } from '@tgs/pos-core'
-import type { CreateOrderResult, Customer, Order, OrderDraft, OrderLine, QrNotify } from '@/api/types'
+import { checkPolicyRefs, computePromotions, findSaleUnit, policyRefOf, type LedgerEntry, isFullPhone, lineAmounts, normalizePhone, requestHash, validateSplitParts, type ErrorCode, type PromoCartLine } from '@tgs/pos-core'
+import type { CreateOrderResult, Customer, Order, OrderDraft, OrderLine, PromotionPolicy, QrNotify, ReturnDraft, ReturnOrder } from '@/api/types'
 import { messageFor } from '@/core/messages/vi'
 import { productUnits } from '@/features/catalog/productUnits'
 import { buildPromoLookups, promoId, promoNow } from '@/features/promotions/promoLookups'
@@ -10,6 +10,8 @@ import { deviceIdOf, fail, guard, ok, url } from '../../respond'
 import { createCustomer, findByPhone } from './customers'
 import { isActive } from '../../scenarios'
 import { holdQr, qrPartOf, renewQr, settleQr, type QrFail } from '../../qr'
+import { createReturn, currentBranch, findOrder, once, returnableOf, rollbackReturn, seedRemoteOrders } from './backoffice'
+import { refundFor } from '@/features/returns/refund'
 
 // 🧪 FAKE nhóm B (docs 06 §2.5, §3). Hành vi bám docs 04 §5 và 13 §2:
 // - cùng Idempotency-Key + cùng nội dung → trả lại response cũ, header Idempotent-Replayed;
@@ -23,6 +25,16 @@ const PRICE_BUMP_FOR_SCENARIO = 1000
 type Outcome = { status: number; body: unknown }
 
 export const orderHandlers = [
+  // Trước GET /pos/orders/:id ("lookup" không phải id đơn).
+  http.get(url('/pos/orders/lookup'), async ({ request }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    seedRemoteOrders()
+    const code = new URL(request.url).searchParams.get('code')?.trim().toUpperCase() ?? ''
+    const order = [...db.orders.values(), ...db.remoteOrders.values()].find((o) => o.code.toUpperCase() === code)
+    return order ? ok(order) : fail('NOT_FOUND', { code }, 'Không tìm thấy đơn ở shop nào của công ty', 404)
+  }),
+
   http.post(url('/pos/orders'), async ({ request }) => {
     const blocked = await guard(request)
     if (blocked) return blocked
@@ -96,6 +108,38 @@ export const orderHandlers = [
     return ok(order)
   }),
 
+  // Đổi hàng (#22): phiếu hoàn + đơn mới trong một giao dịch; tiền hoàn đối trừ vào đơn mới. Một bên hỏng → không ghi gì.
+  http.post(url('/pos/exchanges'), async ({ request }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const body = (await request.json()) as { id: string; return: ReturnDraft; order: OrderDraft }
+    const deviceId = deviceIdOf(request)
+    return once(request, body, () => {
+      const src = findOrder(body.return.orderId)
+      if (!src) return { status: 404, body: { ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy đơn gốc' } } }
+      const info = returnableOf(src)
+      const refund = body.return.lines.reduce((t, x) => {
+        const l = info.lines.find((y) => y.lineId === x.lineId)
+        return t + (l ? refundFor(l, x.qty) : 0)
+      }, 0)
+      // Đổi phải bằng hoặc cao hơn giá trị hàng trả (họp 04/11). Thấp hơn → làm hoàn tiền thường + bán mới.
+      if (body.order.clientTotal < refund) {
+        return { status: 422, body: { ok: false, error: { code: 'VALIDATION_ERROR', message: `Đổi hàng phải bằng hoặc cao hơn giá trị hàng trả (${refund}). Trường hợp đặc biệt: hoàn tiền rồi bán đơn mới.`, details: { refund, total: body.order.clientTotal } } } }
+      }
+      const r = createReturn({ ...body.return, refundMethod: 'doi_tru' }, { exchange: true })
+      if (r.status >= 300) return r
+      const ret = (r.body as { data: ReturnOrder }).data
+      const o = createOrder(body.order, deviceId, { offset: ret.refundTotal })
+      if (o.status >= 300) {
+        rollbackReturn(ret.id)
+        return o
+      }
+      const result = (o.body as { data: CreateOrderResult }).data
+      ret.exchangeOrderId = result.order.id
+      return { status: 201, body: { ok: true, data: { return: ret, order: result } } }
+    })
+  }),
+
   http.post(url('/pos/orders/:id/qr/renew'), async ({ request, params }) => {
     const blocked = await guard(request)
     if (blocked) return blocked
@@ -121,7 +165,8 @@ function error(code: ErrorCode, status: number, details?: unknown, message?: str
   return { status, body: { ok: false, error: { code, message: message ?? messageFor(code), details } } }
 }
 
-function createOrder(draft: OrderDraft, deviceId: string): Outcome {
+/** `offset`: đổi hàng — đơn phải có phần thanh toán doi_tru đúng bằng số này (tiền hàng trả lại). */
+function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: number } = {}): Outcome {
   const existing = db.orders.get(draft.id)
   if (existing) return { status: 200, body: { ok: true, data: resultOf(existing, []) } }
 
@@ -245,10 +290,14 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     if (p.cashGiven < total) return error('CASH_INSUFFICIENT', 422, { total, cashGiven: p.cashGiven })
     payment = { ...p, change: p.cashGiven - total }
   } else if (p.mode === 'split') {
-    // Một phần QR được (chờ ngân hàng báo, như POS cũ); ghi thu sau không nằm trong chia tiền.
-    const usable = PAYMENT_METHODS.filter((m) => m.kind !== 'credit')
+    // Một phần QR được (chờ ngân hàng báo, như POS cũ); ghi thu sau không nằm trong chia tiền. Đối trừ chỉ khi đổi hàng.
+    const usable = PAYMENT_METHODS.filter((m) => m.kind !== 'credit' && (m.kind !== 'offset' || opts.offset !== undefined))
     const invalid = validateSplitParts(p.parts, usable, total)
     if (invalid) return error('VALIDATION_ERROR', 422, { field: 'payment.parts' }, invalid)
+  }
+  if (opts.offset !== undefined) {
+    const off = p.mode === 'split' ? p.parts.filter((x) => x.method === 'doi_tru').reduce((t, x) => t + x.amount, 0) : 0
+    if (off !== opts.offset) return error('VALIDATION_ERROR', 422, { field: 'payment.parts', expected: opts.offset, got: off }, `Phần đối trừ phải đúng tiền hàng trả lại ${opts.offset}`)
   }
 
   const customer = resolveCustomer(draft.customer)
@@ -294,7 +343,15 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
   // tiền thì không tách (lệch phiếu thu). Quà sữa dưới 24 tháng cũng vào bill Z — cần cờ tuổi hàng từ danh mục, chưa có.
   const zLines = lines.filter((l) => /Z$/i.test(l.sku) && l.amount + l.taxAmount === 0)
   const mainLines = lines.filter((l) => !zLines.includes(l))
-  const promotions = orderPromotions(promo.applied, lines, couponCodes)
+  const policies = currentPromotions()
+  const promotions = orderPromotions(promo.applied, lines, couponCodes, policies)
+  // Tham chiếu chính sách (PHASE-031): bản server dùng khi tính lại; so với bản máy gửi → cảnh báo, không chặn.
+  const policyRefs = promotions.map((x) => ({ key: x.policyKey!, version: x.policyVersion!, ...(x.contentHash ? { hash: x.contentHash } : {}) }))
+  const policyFindings = checkPolicyRefs(draft.policyRefs, policyRefs)
+  for (const l of lines) {
+    const ref = linePolicyRef(l, promotions)
+    if (ref) l.policyRef = ref
+  }
   // Lượt dùng mã CTKM ghi cùng lúc với đơn (POS cũ: record_voucher_usage sau khi lưu phiếu).
   recordPromotionUsage(promotions.filter((x) => x.viaCoupon).map((x) => x.promotionId), customer?.id)
   const qrPart = qrPartOf(payment)
@@ -314,7 +371,10 @@ function createOrder(draft: OrderDraft, deviceId: string): Outcome {
     payment,
     flags: { oversold: shortages.length > 0, promoMismatch },
     saleSource,
+    branch: currentBranch(),
     promotions,
+    ...(policyRefs.length ? { policyRefs } : {}),
+    ...(policyFindings.length ? { policyFindings } : {}),
     ...(loyalty ? { loyalty } : {}),
     ...(usedVouchers.length ? { usedVouchers } : {}),
     mirror: { status: 'pending' },
@@ -353,14 +413,30 @@ function resolveCustomer(c: OrderDraft['customer']): Customer | null | string {
 }
 
 /** Bản chụp chương trình đã áp: tiền giảm cộng từ dòng (đúng số đã trừ), số quà cộng từ dòng quà. */
-function orderPromotions(applied: ReturnType<typeof computePromotions>['applied'], lines: OrderLine[], couponCodes: string[]): NonNullable<Order['promotions']> {
+/** Dòng quà → chính sách sinh ra nó; dòng có giảm giá → chương trình giảm nhiều nhất trên dòng đó. */
+function linePolicyRef(l: OrderLine, promotions: NonNullable<Order['promotions']>): OrderLine['policyRef'] {
+  const byId = (id: number | undefined) => promotions.find((x) => x.promotionId === id)
+  if (l.isGift && l.promotionId) {
+    const p = byId(l.promotionId)
+    return p ? { key: p.policyKey!, version: p.policyVersion!, line: 'gift' } : undefined
+  }
+  const top = [...l.promotions].sort((a, b) => b.amount - a.amount)[0]
+  const p = top ? byId(top.promotionId) : undefined
+  return p ? { key: p.policyKey!, version: p.policyVersion!, line: 'discount' } : undefined
+}
+
+function orderPromotions(applied: ReturnType<typeof computePromotions>['applied'], lines: OrderLine[], couponCodes: string[], policies: readonly PromotionPolicy[]): NonNullable<Order['promotions']> {
   return applied
     .filter((a) => !a.calculated_result.loyalty_voucher)
     .map((a) => {
       const discount = lines.flatMap((l) => l.promotions).filter((x) => x.promotionId === a.id).reduce((t, x) => t + x.amount, 0)
       const giftQty = lines.filter((l) => l.isGift && l.promotionId === a.id).reduce((t, l) => t + l.unitQty, 0)
       const couponCode = a.viaCoupon ? couponCodes.find((c) => c.trim().toUpperCase() === String(a.code ?? '').toUpperCase()) : undefined
-      return { promotionId: a.id, code: String(a.code ?? ''), name: a.name, type: a.type, viaCoupon: !!a.viaCoupon, ...(couponCode ? { couponCode } : {}), discount, giftQty }
+      const ref = policyRefOf(policies.find((p) => p.id === a.id) ?? { id: a.id, code: String(a.code ?? '') })
+      return {
+        promotionId: a.id, code: String(a.code ?? ''), name: a.name, type: a.type, viaCoupon: !!a.viaCoupon, ...(couponCode ? { couponCode } : {}), discount, giftQty,
+        policyKey: ref.key, policyVersion: ref.version, ...(ref.hash ? { contentHash: ref.hash } : {}),
+      }
     })
     .filter((x) => x.discount > 0 || x.giftQty > 0)
 }

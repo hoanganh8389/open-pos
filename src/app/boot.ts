@@ -12,6 +12,10 @@ export type PosBoot = {
   wpRest?: string
   /** Nonce `wp_rest` cho REST WP gọi bằng cookie đăng nhập. */
   wpNonce?: string
+  /** admin-ajax.php của WP (plugin hoá đơn Viettel dùng AJAX của POS cũ). */
+  ajaxUrl?: string
+  /** Nonce `tgs_pos_nonce` cho các AJAX đó. */
+  posNonce?: string
   /** Service worker của fake API, phải nằm dưới `basename` để điều khiển được trang. */
   mockWorker?: string
 }

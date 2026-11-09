@@ -33,7 +33,15 @@ export const PAYMENT_METHODS: PaymentMethod[] = [
   { code: 'voucher_20k', name: 'Voucher 20K - TGS Dokma', kind: 'voucher', accountingCode: 'PMH-DOKMA-20K', denomination: 20000 },
   { code: 'voucher_37k', name: 'Voucher 37K - TGS Dokma', kind: 'voucher', accountingCode: 'PMH-DOKMA-37K', denomination: 37000 },
   { code: 'credit', name: 'Ghi (thu sau)', kind: 'credit', accountingCode: 'CONGNO' },
+  // Đổi hàng: tiền hàng trả lại trừ vào đơn mới (POS cũ: phiếu thu doi_tru "Đối trừ công nợ"). Không chọn tay.
+  { code: 'doi_tru', name: 'Đối trừ hàng trả lại', kind: 'offset', accountingCode: 'DOI_TRU' },
 ]
+
+/** 🧪 MST của chi nhánh giả (cây thuế: HO → MST chi nhánh → shop). */
+export const BRANCH_TAX_CODE = '0101234567-001'
+
+/** Luật hoàn / đổi (họp 04/11): 3 ngày, được trả ở shop khác cùng MST. */
+export const RETURN_POLICY: { days: number; crossShop: 'same_shop' | 'same_tax_code' } = { days: 3, crossShop: 'same_tax_code' }
 /**
  * 🧪 Nguồn bán: đúng 14 giá trị của POS cũ (`TGS_POS_Sale_Source::options`), mục đầu là mặc định ("Gần shop": phần lớn
  * đơn tại quầy là khách đi ngang). Bản thật: danh mục kênh do kế toán / quản lý khai (câu C1 phòng kế toán).
@@ -97,12 +105,22 @@ function createDb() {
     /** Voucher đổi điểm đã phát, theo mã (bản thật: phần mềm kế toán; POS cũ: option tgs_loyalty_issued_vouchers). */
     vouchers: new Map<string, LoyaltyVoucherDto>(),
     orders: new Map<string, Order>(),
+    /** 🧪 Đơn của shop KHÁC trong công ty (tra khi hoàn / đổi ở shop khác). Gieo khi tra lần đầu. */
+    remoteOrders: new Map<string, Order>(),
     /** Số lượng (ĐVT gốc) từng mã của đơn chờ QR: giữ lại tồn khi gia hạn / bấm tay sau khi hết hạn. */
     qrQty: new Map<string, [string, number][]>(),
     /** 🧪 Cổng WP giả (tgs_pos TGS_POS_Qr_Gateway): yêu cầu thanh toán QR theo đơn, và sao kê ngân hàng giả. */
     qrPayments: new Map<string, FakeQrPayment>(),
     nextQrPaymentId: 500,
     bankTxns: [] as { id: string; description: string; amount: number; time: string }[],
+    /** 🧪 Hoá đơn điện tử giả (plugin tgs-viettel-invoice): đơn PG → id phiếu bán bản sao; trạng thái theo phiếu. */
+    einvoiceLedger: new Map<string, number>(),
+    /** 🧪 Đơn dự phòng WP nhận (tgs_pos fallback-orders → local_ledger tạm). */
+    fallbackOrders: new Map<string, Order>(),
+    einvoices: new Map<number, { state: 'done' | 'cqt_error'; invoiceNo?: string; buyer: Record<string, string>; excluded: number[] }>(),
+    nextInvoiceNo: 1001,
+    /** Mã hàng chính sữa dưới 24 tháng (danh mục thật có cờ; fake: test tự thêm). */
+    under24Skus: new Set<string>(),
     /** Phiếu hoàn theo id. */
     returns: new Map<string, ReturnOrder>(),
     nextReturnNo: 10000,
@@ -111,6 +129,8 @@ function createDb() {
     closedShifts: [] as ShiftReport[],
     /** Lượt đã dùng mã CTKM (bản thật: meta.total_used / customer_uses của chương trình, ghi lúc lưu đơn). */
     promoUsage: new Map<number, { total: number; customers: Record<string, number> }>(),
+    /** Số bản đang hiệu lực của từng chương trình (Policy Registry giả, PHASE-031); không có = bản 1. */
+    promoVersions: new Map<number, number>(),
     idempotency: new Map<string, IdempotencyRecord>(),
     /** Idempotency-Key của các lệnh ghi khác (hoàn hàng, mở / chốt ca). */
     otherIdempotency: new Map<string, { hash: string; status: number; body: unknown }>(),
@@ -187,11 +207,25 @@ export function takeSaleCode(deviceId: string, reserved?: string): [string, stri
   return [nextSaleCode(), []]
 }
 
-/** Chương trình mẫu kèm số lượt đã dùng tới lúc này (engine kiểm giới hạn lượt mã giảm giá từ meta). */
+/** Rule Contract theo loại CTKM (PHASE-031 · 10 §3), giống bảng của plugin tgs_selling_policy. */
+const RULE_CONTRACTS: Record<number, string> = { 1: 'sale.promo.discount@1', 2: 'sale.promo.buy_x_get_y@1', 5: 'sale.promo.discount@1', 10: 'sale.promo.discount@1' }
+
+/**
+ * Chương trình mẫu kèm số lượt đã dùng tới lúc này (engine kiểm giới hạn lượt mã giảm giá từ meta) và phong bì
+ * Registry giả: số bản trong db.promoVersions (test tăng bản = "phát hành bản mới"), băm giả theo id + bản.
+ */
 export function currentPromotions(): PromotionPolicy[] {
   return FAKE_PROMOTIONS.map((p) => {
     const u = db.promoUsage.get(p.id)
-    return u ? { ...p, meta: { ...p.meta, total_used: u.total, customer_uses: u.customers } } : p
+    const version = db.promoVersions.get(p.id) ?? 1
+    const withUsage = u ? { ...p, meta: { ...p.meta, total_used: u.total, customer_uses: u.customers } } : p
+    return {
+      ...withUsage,
+      policyKey: p.code || `SP-${p.id}`,
+      policyVersion: version,
+      contentHash: `sha256:fake-${p.id}-v${version}`,
+      ruleContract: RULE_CONTRACTS[p.type] ?? 'custom@1',
+    }
   })
 }
 

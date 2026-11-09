@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { computePromotions, type PromoOutcome } from '@tgs/pos-core'
+import { computePromotions, policyRefsOf, type PromoOutcome } from '@tgs/pos-core'
 import { useBootstrap, usePromotionCatalog, useStock } from '@/api/hooks'
 import type { Product, PromotionCatalog } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
@@ -79,6 +79,12 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
     for (const g of outcome.gifts) if (g.manual !== undefined && g.manual > g.entitled) setGiftQty(tab.id, g.key, g.entitled)
   }, [outcome, tab.id, tab.giftQty, setGiftQty])
 
-  const priced = useMemo(() => priceTab(tab, outcome, (sku) => bySku.get(sku)), [tab, outcome, bySku])
+  const priced = useMemo(() => {
+    const p = priceTab(tab, outcome, (sku) => bySku.get(sku))
+    // Bản chính sách đã dùng (PHASE-031): khoá + số bản + băm từ phong bì của từng chương trình đã áp.
+    const ids = (outcome?.applied ?? []).filter((a) => !a.calculated_result.loyalty_voucher).map((a) => a.id)
+    const refs = policyRefsOf(ids, catalog.data?.policies ?? [])
+    return refs.length ? { ...p, policyRefs: refs } : p
+  }, [tab, outcome, bySku, catalog.data])
   return { outcome, priced, loading: catalog.isPending || (tab.lines.length > 0 && !stock.data) }
 }

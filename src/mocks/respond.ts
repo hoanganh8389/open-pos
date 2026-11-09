@@ -28,6 +28,8 @@ export function fail(code: ErrorCode | 'NOT_FOUND', details?: unknown, message?:
 export async function guard(request: Request, opts: { anonymous?: boolean } = {}): Promise<Response | undefined> {
   await delay(latencyMs())
   if (isActive('offline')) return HttpResponse.error()
+  // API kế toán (module pos) chết, WP vẫn sống → máy bán chuyển chế độ dự phòng (docs 16).
+  if (isActive('pg_down')) return fail('SOURCE_A_UNAVAILABLE', undefined, 'API kế toán không phản hồi (giả pg_down)', 503)
   if (isActive('network_flaky') && Math.random() < 0.2) {
     return fail('SOURCE_A_UNAVAILABLE', undefined, 'Lỗi giả 503 (network_flaky)', 503)
   }

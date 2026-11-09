@@ -12,7 +12,7 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 1 | Push: `tgs_pos_react` (tới `60a541f`; lần push đầu chạy CI mới), `tgs_pos` nhánh `react` (tới `249f450`), `tgs_selling_policy` nhánh `react` (tới `ac310d5`), `tgs_loyalty_points` `d098bc1`, `tgs_shop_management` `d4a327b2` | Người dùng tự push |
 | 5 | Giá theo bảng giá website (nguồn POS hiện tại dùng) | Đã có giá niêm yết + barcode thật từ dump `wp_global_product_name` (29/10). Còn thiếu: giá riêng từng shop (bảng giá website), ĐVT quy đổi, lô / HSD — không có trong dump, không có DB shop. Lô / HSD có dữ liệu thì làm luôn quét lô khi bán + **chọn lô quà** (gộp từ #18) |
 | 9 | Báo bên kế toán lỗi con trỏ `feed/products` (cắt micro giây → lặp mãi) | Đã gom vào docs 18 §1 — chờ người dùng gửi |
-| 11 | Việc phía WP cho chế độ dự phòng (docs 16 §7): bản sao danh mục + phiếu kho, endpoint fallback-orders, khoá màn sửa danh mục, job phát lại | Người dùng phụ trách cả phần WP |
+| 11 | Việc phía WP cho chế độ dự phòng (docs 16 §7): bản sao danh mục + phiếu kho, khoá màn sửa danh mục, job phát lại phía server | `fallback-orders` xong 09/11; máy bán tự phát lại khi sống lại. Còn 3 việc kia |
 | 12 | Gửi bên kế toán docs 17 (ánh xạ đơn bán → chứng từ), chờ trả lời 6 câu ở §6 | Câu hỏi gom vào docs 18 §6 — chờ người dùng gửi |
 | 13 | Hợp đồng POS thiếu `taxCode` (KCT khác 0%): thêm vào `Product` khi kế toán xác nhận (docs 17 §6 câu 2) | |
 | 14 | Mở thử POS React trên WP local: shop1 chưa có trang `pos`, hosts chưa có `shop1.thegioisua.local` | Các bước ở README mục "Chạy trong WordPress". **Lưu ý 04/11:** blog 2 trên LocalWP đang có `tgs_pos_engine = react` (từ trước) → hàng rào ghi đang chặn POS cũ ghi phiếu bán ở blog 2; muốn bán thử POS cũ ở đó thì tắt cờ ở Quản trị mạng |
@@ -20,12 +20,13 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 16 | Chạy lại spike thuế trên **đơn thật** (1.000 đơn, kế hoạch gốc) + so với phần JS trình duyệt của POS cũ | Cần DB shop; mẫu hiện tại so với `TGS_POS_Money` |
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 19 | Gửi phòng kế toán `docs/CAU-HOI-KE-TOAN-GON.md` (bản gọn, 22 câu A–H; bản đầy đủ `CAU-HOI-KE-TOAN-BANHANG-CTKM.md`) | Chờ người dùng gửi; trả lời về thì cập nhật `YEU-CAU-BANHANG-CTKM.md` |
-| 21 | C5 xem trước hoá đơn điện tử, D4 `fallback-orders` + đẩy lại + HĐ Viettel trong ngày | C2 (QR) xong 05/11. Q3 đã chốt 04/11; G3 05/11: phát hành ngay, không hoá đơn thay thế |
-| 22 | Đổi hàng (hoàn + bán mới cùng lúc), hoàn ở shop khác cùng MST | Gần đủ để làm (họp 04/11 + trả lời 05/11). Còn: duyệt đề xuất G2 (ghi ở shop nhận trả); trừ quà không trả theo giá nào |
+| 22 | Đổi hàng / hoàn shop khác: code xong 09/11 theo đề xuất G2 (ghi ở shop nhận trả) và luật "quà phải trả kèm" | Còn chờ: duyệt G2; G1 (nếu sau này cho giữ quà thì trừ theo giá nào); module `pos` thật làm `POST /pos/exchanges` trong một giao dịch |
+| 29 | Ghi commit 3 repo (`tgs_pos_react` nhánh `policy-refs`, `tgs_pos` nhánh `react`, `tgs_selling_policy` nhánh `policy-registry`) | Máy mới chưa có `git config user.name / user.email` — chờ người dùng đặt |
 | 23 | Màn sửa phiếu của `tgs_shop_management`, tách KM của Viettel: shop đã bật React bị hàng rào chặn, cần chuyển sang API hoặc tắt (docs 08 §6 mục 4) | Phía WP |
 | 25 | Bill Z nhận theo đuôi SKU "Z": kế toán bỏ mã ký tự, chuyển sang cờ sản phẩm khi có quy chế mã hàng mới | Chờ chị Hoa gửi quy chế mã hàng (§1d K1) |
-| 26 | Bộ dựng bản sao mẫu `orderToMirror` / `returnToMirror` theo docs 20 + bài so khớp với đơn POS cũ trên LocalWP | Docs 20 xong 05/11; module `pos` bên tgs-ketoan chưa có |
+| 26 | Bộ dựng bản sao phiếu **hoàn** (`returnToMirror`) + bài so khớp với đơn POS cũ thật | Bộ dựng đơn bán (PHP `TGS_POS_Order_Mapper`) xong 09/11. Module `pos` bên tgs-ketoan chưa có; cần dump DB shop có đơn POS cũ |
 | 27 | Đặt `TGS_POS_API_URL` (gốc API module pos, tuyệt đối) trên WP thật cho cổng QR báo đơn đã trả | Thiếu thì tiền về vẫn ghi ở TTCK, báo module pos nằm hàng đợi |
+| 28 | Chính sách theo PHASE-031: kế toán trưởng chốt bảng reasonCode (`docs/POLICY-REGISTRY-TGS.md` §3, nhất là XQUA hay XTA1.4 cho quà); mở PR dòng giữ chỗ S031-16 ở CLAIMS.md của open-ketoan | Phần code TGS xong 07/11 (nhánh `policy-registry`, `policy-refs`) |
 | 24 | Bridge kế toán: lớp chặn thứ hai (bỏ qua dòng `local_ledger_source_id LIKE 'pg:%'` khi script ghi lại) | Plugin của người khác — báo người giữ `tgs_accounting_bridge` |
 | 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | **Gửi `tgs_pos/docs/ke-hoach-react-api/18-viec-can-ben-ke-toan-lam.md`** (gom #7, #9, #12) |
 
@@ -532,3 +533,48 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - **Hợp đồng bản sao** `tgs_pos/docs/ke-hoach-react-api/20-hop-dong-ban-sao-local-ledger.md`: từng cột POS cũ ghi cho đơn bán (10 / 7 / 2 / bill Z / dòng hàng / meta / advance_meta / khách) và phiếu hoàn (11 / dòng / 8 / đổi hàng), định dạng số phiếu, phần không cần giống byte. Sửa endpoint bản sao theo đó: meta ghi `user_id` + `is_deleted = 0`; khách lẻ `{"guest": true}` → dòng `CUS-GUEST` dùng chung; SĐT 84… → 0….
 - **Kiểm:** `npm run check` 605/605; e2e 45/45 (thêm `e2e/qr.spec.ts` 4 bài; `split.spec.ts` sửa theo dòng cân bằng QR); e2e:wp 1/1; `src/api/qr.test.ts` 10 bài; PHP trên DB LocalWP: `tests/test-qr-gateway.php` 24/24, `tests/test-ledger-mirror.php` 31/31.
 - **Còn:** #26 bộ dựng bản sao mẫu + so khớp với đơn POS cũ; #27 `TGS_POS_API_URL`; câu KT-BH còn mở (A2, G2…).
+
+### 07/11 — Chính sách theo PHASE-031 (Policy Registry & Rule Contracts) — phần plugin / POS
+- Đọc PHASE-031 + ADR-0031 của open-ketoan (sếp chốt 07/11): module giữ nội dung, Registry giữ phong bì có phiên bản, plugin dùng bản đã phát hành và gửi `policyRefs`, cửa nạp L4b kiểm mềm. **Không sửa mã open-ketoan** (sếp đang làm W1).
+- `tgs_selling_policy` (nhánh `policy-registry`):
+  - Sổ phiên bản CTKM `{base_prefix}global_selling_policy_versions`: đổi nội dung = bản mới bất biến, băm sha256; đóng bản không hở, không chồng; dừng = retired; lượt dùng không sinh bản.
+  - API `GET tgs-selling-policy/v1/policies?blog_id=&at=` đúng khuôn `GET /api/v1/policies`; thêm `/policies/{id}/versions`, `/rule-contracts`.
+  - `pos-policies` mang `policyKey / policyVersion / contentHash / ruleContract`.
+  - Không bỏ đường "lưu là hiệu lực ngay": người giữ plugin cố ý bỏ quy trình duyệt.
+- `tgs_pos_react` (nhánh `policy-refs`):
+  - Hợp đồng: `PolicyRef`, `LinePolicyRef`, `PolicyFinding`; `OrderDraft.policyRefs`, `Order.policyRefs / policyFindings`, `OrderLine.policyRef`, `OrderPromotion.policyKey / policyVersion / contentHash`.
+  - `pos-core`: `policyRefsOf`, `checkPolicyRefs` (POL-REF-000 / POL-REF-001 / POL-STALE-001).
+  - Máy bán gửi bản đã dùng; fake trả `policyRefs` + cảnh báo, không chặn đơn.
+- Golden **T031-RC-1** của sếp chạy trên engine POS: đạt (1→0, 2→1, 3→1, 4→2, 5→2, 6→3).
+- Tài liệu `docs/POLICY-REGISTRY-TGS.md`:
+  - việc đã làm ↔ mã PHASE-031;
+  - ánh xạ 9 loại CTKM → Rule Contract;
+  - đề xuất bảng reasonCode cho kế toán trưởng — phát hiện: Core đặt `XTA1.4` tính theo giá bán, trái A3 (quà theo giá vốn) → dùng `XQUA` hoặc bỏ cờ;
+  - dòng giữ chỗ S031-16 đề nghị.
+- **Kiểm:**
+  - `npm run check` 617/617.
+  - e2e 45/45: 4 bài chập chờn khi chạy 8 luồng, chạy lại đạt.
+  - PHP `tests/test-policy-registry.php` (21 ca) **chưa chạy**: site thegioisua trên LocalWP máy này đang tắt.
+- **Còn:** #28.
+
+### 09/11 — Làm nốt phần còn thiếu để thử trọn POS React: C5 hoá đơn, #22 đổi hàng, D4 dự phòng, #26 bộ dựng bản sao, môi trường thử
+- **C5 hoá đơn điện tử** (dùng nguyên AJAX của `tgs-viettel-invoice`, không sửa plugin đó):
+  - `tgs_pos`: `GET tgs-pos/v1/einvoice/sale/{orderId}` → id phiếu bán / bill Z bản sao, cờ `fallback`.
+  - React: `EinvoiceDialog` (chờ bản sao, nhập người mua + kiểm MST 10/13 số, bỏ dòng quà, xác nhận hàng dưới 24 tháng, nút Gửi lại). Mở từ màn kết quả ("Hoá đơn VAT") và chi tiết đơn.
+  - Hợp đồng: `InvoiceBuyer`, `POST /pos/orders/{id}/invoice-buyer`.
+- **#22 hoàn / đổi hàng:**
+  - Hạn hoàn 3 ngày (tham số `returnPolicy.days`); quá hạn phải có người duyệt + ghi chú.
+  - Hoàn ở shop khác chỉ khi cùng MST; tra đơn theo mã trên mọi shop. Ghi phiếu ở shop nhận trả (đề xuất G2).
+  - Quà phải trả kèm hàng chính theo tỉ lệ (`requiredGiftReturns`, làm tròn xuống).
+  - Đổi hàng = phiếu hoàn + đơn mới trong một lệnh `POST /pos/exchanges`; phần hoàn trừ vào đơn mới bằng hình thức `doi_tru` (kind `offset`); đơn mới phải ≥ tiền hoàn.
+- **D4 chế độ dự phòng:**
+  - API kế toán lỗi 3 lần liền → bật dự phòng (hoặc bấm "Bán dự phòng"). Đơn dựng trên máy (`buildLocalOrder`, cùng engine), vào hàng đợi IndexedDB + gửi WP.
+  - `tgs_pos`: `POST/GET tgs-pos/v1/fallback-orders` → ghi `local_ledger` tạm (entity `fallback_order`) → hoá đơn phát hành được trong ngày.
+  - Sống lại → phát lại cùng id / khoá, có `offlineCreatedAt`; bản sao chính thức ghi đè bản dự phòng, giữ `local_ledger_id` (hoá đơn đã phát hành vẫn gắn đúng phiếu). Bản dự phòng gửi muộn không đè bản chính thức.
+- **#26 bộ dựng bản sao** (PHP `TGS_POS_Order_Mapper::to_mirror`, theo docs 20): phiếu bán 10, phiếu thu 7 theo từng hình thức, phiếu xuất 2 (mã PX giữ nguyên khi ghi lại), bill Z, dòng hàng giá trước thuế, khách theo SĐT; mã hàng lạ → 422.
+- **Môi trường thử:** `tgs_pos/tests/setup-localwp.php` dựng LocalWP trống: tạo blog 2 `shop2`, bật mạng 5 plugin, tạo bảng theo blog, bật React cho blog 2.
+- **Kiểm:**
+  - `npm run check` 640/640; e2e 48/48 (thêm `e2e/after-sale.spec.ts`: hoá đơn VAT, đổi hàng, bán dự phòng).
+  - PHP trên LocalWP: `test-policy-registry` 21/21, `test-ledger-mirror` 31/31, `test-qr-gateway` 24/24, **mới** `test-fallback-mapper` 23/23 (dọn sạch dữ liệu tạm).
+- **Chưa commit:** máy chưa có tên / email git (#29).
+- **Còn:** #11 (3 việc WP), #22 (chờ duyệt G2/G1), #26 (phiếu hoàn + so khớp đơn cũ), #28, #29.

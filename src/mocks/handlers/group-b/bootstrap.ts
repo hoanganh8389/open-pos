@@ -1,7 +1,7 @@
 import { http } from 'msw'
 import { CORE_VERSION } from '@tgs/pos-core'
 import type { Bootstrap, SequenceReservation } from '@/api/types'
-import { MIN_TOTAL, PAYMENT_METHODS, SALE_SOURCES, db, issueSaleCodes } from '../../db'
+import { MIN_TOTAL, PAYMENT_METHODS, SALE_SOURCES, db, issueSaleCodes, BRANCH_TAX_CODE, RETURN_POLICY } from '../../db'
 import { FAKE_PROMOTIONS_VERSION } from '../../fakePromotions'
 import { FAKE_LOYALTY } from '../../fakeLoyalty'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
@@ -22,7 +22,8 @@ export const bootstrapHandlers = [
     const blocked = await guard(request)
     if (blocked) return blocked
     return ok<Bootstrap>({
-      branch: db.session.branch,
+      branch: { ...db.session.branch, taxCode: BRANCH_TAX_CODE },
+      returnPolicy: RETURN_POLICY,
       user: db.session.user,
       menu: ['sale', 'orders', 'customers', 'reports'],
       paymentMethods: PAYMENT_METHODS,

@@ -11,6 +11,10 @@ export const SCENARIOS = [
   'source_a_down',
   'offline',
   'slow',
+  /** Plugin hoá đơn: lần phát hành đầu lỗi ở bước gửi CQT (thử nút Gửi lại). */
+  'einvoice_fail',
+  /** API kế toán (module pos) chết, WP vẫn sống: máy bán sang chế độ dự phòng (docs 16). */
+  'pg_down',
 ] as const
 
 export type Scenario = (typeof SCENARIOS)[number]

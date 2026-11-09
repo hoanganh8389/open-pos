@@ -1,5 +1,5 @@
 import { cartTotals, findSaleUnit, preferredSaleUnit, sameUnit, uuidv7, type CartTotals, type SaleUnit, type Vnd, type VerifyLineResult } from '@tgs/pos-core'
-import type { LoyaltyVoucherDto, ManualDiscount, OrderDraft, Product } from '@/api/types'
+import type { LoyaltyVoucherDto, ManualDiscount, OrderDraft, Product, ReturnDraft } from '@/api/types'
 import { productUnits } from '@/features/catalog/productUnits'
 
 // Giỏ hàng nhiều tab hoá đơn (docs 07 §3). Toàn hàm thuần: nhận state, trả state mới — store và test dùng chung.
@@ -69,8 +69,12 @@ export type InvoiceTab = {
    * ĐÚNG request cũ (khác một byte là server trả IDEMPOTENCY_MISMATCH).
    */
   checkoutAttempt?: { idempotencyKey: string; draft: OrderDraft; startedAt: number }
+  /** Đổi hàng (#22): phiếu hoàn đi cùng đơn này; `credit` = tiền hàng trả, trừ vào tổng khi thanh toán (đối trừ). */
+  exchange?: TabExchange
   updatedAt: number
 }
+
+export type TabExchange = { returnDraft: ReturnDraft; credit: number; orderCode: string }
 
 export type CartState = { tabs: InvoiceTab[]; activeId: string }
 
@@ -98,6 +102,21 @@ function updateLines(state: CartState, now: number, fn: (lines: CartLine[]) => C
   const tab = activeTab(state)
   if (isLocked(tab)) return state
   return updateTab(state, tab.id, now, (t) => ({ ...t, lines: fn(t.lines) }))
+}
+
+/** Mở hoá đơn mới cho lần đổi hàng (#22): mang phiếu hoàn + tiền đối trừ; chuyển sang hoá đơn đó. */
+export function startExchange(state: CartState, exchange: TabExchange, now: number): CartState {
+  const next = newTab(state, now)
+  return updateTab(next, next.activeId, now, (t) => ({ ...t, exchange }))
+}
+
+/** Bỏ đổi hàng: hoá đơn thành hoá đơn bán thường. */
+export function cancelExchange(state: CartState, tabId: string, now: number): CartState {
+  return updateTab(state, tabId, now, (t) => {
+    const copy = { ...t }
+    delete copy.exchange
+    return copy
+  })
 }
 
 export function newTab(state: CartState, now: number): CartState {

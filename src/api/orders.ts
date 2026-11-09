@@ -6,7 +6,8 @@ import type { CreateOrderResult, OrderDraft } from './types'
 
 const RETRY_DELAYS_MS = [500, 1000, 2000]
 
-export type SubmitOrderResult = CreateOrderResult & { replayed: boolean; attempts: number }
+/** fallback: đơn chốt ở chế độ dự phòng (chưa lên kế toán; nằm ở hàng đợi máy + WP). */
+export type SubmitOrderResult = CreateOrderResult & { replayed: boolean; attempts: number; fallback?: boolean }
 
 export async function submitOrder(
   draft: OrderDraft,

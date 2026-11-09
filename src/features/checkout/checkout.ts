@@ -56,6 +56,7 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
       ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
     })),
     promotionSelections: priced ? selectionsOf(tab) : [],
+    ...(priced?.policyRefs?.length ? { policyRefs: priced.policyRefs } : {}),
     ...(tab.loyaltyRedeem?.length && tab.customer?.id ? { loyalty: { redeem: tab.loyaltyRedeem } } : {}),
     payment,
     ...(tab.note ? { note: tab.note } : {}),
