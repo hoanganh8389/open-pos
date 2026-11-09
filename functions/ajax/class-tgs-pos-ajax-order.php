@@ -4303,7 +4303,7 @@ class TGS_POS_Ajax_Order
                 continue;
             }
 
-            if (!TGS_POS_Order_Handler::is_promo_split_sku($product['sku'] ?? '')) {
+            if (!TGS_Item_Variant::is_internal($product['sku'] ?? '')) {
                 continue;
             }
 

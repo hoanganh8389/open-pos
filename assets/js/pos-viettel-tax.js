@@ -929,7 +929,7 @@ function initViettelTaxPage() {
             data.has_under24_main
           );
 
-          if (it.is_sku_ends_z) {
+          if (it.is_internal) {
             return { ...it, excluded: true, lockedOff: true, lockedOn: false, lockReason: 'z' };
           }
           if (isLineGiftUnder24) {
@@ -1032,7 +1032,7 @@ function initViettelTaxPage() {
 
     /** Dòng do HỆ THỐNG tự tách (mã đuôi Z hoặc quà sữa <24m) — chỉ để hiện nhãn */
     reviewLineIsAutoSplit(item) {
-      return !!item?.is_sku_ends_z
+      return !!item?.is_internal
         || !!item?.is_under24_promo_danger
         || item?.lockReason === 'z'
         || item?.lockReason === 'under24';
@@ -1154,7 +1154,7 @@ function initViettelTaxPage() {
      */
     buildReviewBills(giftItems = [], mainItems = [], promoSplit = null) {
       const all = [...(giftItems || []), ...(mainItems || [])];
-      const isZ = (it) => !!it.is_sku_ends_z || it.lockReason === 'z';
+      const isZ = (it) => !!it.is_internal || it.lockReason === 'z';
 
       // Bill chính giữ NGUYÊN mọi dòng không phải mã Z, kể cả dòng đã bỏ tích:
       // bỏ tích là chuyện "không khai thuế", không phải chuyện đổi bill.
@@ -1169,7 +1169,7 @@ function initViettelTaxPage() {
            * (bấm là đưa lại được). Gắn chung một nhãn 'z' là khoá nhầm luôn
            * dòng vừa chuyển.
            */
-          const isAutoSplit = !!it.is_sku_ends_z || !!it.is_under24_promo_danger;
+          const isAutoSplit = !!it.is_internal || !!it.is_under24_promo_danger;
           promoBillItems.push({
             ...it,
             excluded: true,

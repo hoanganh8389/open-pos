@@ -212,7 +212,7 @@ class TGS_POS_Ajax_Sale_Bill_Zalo
             if ($sku === '') {
                 continue;
             }
-            if (preg_match('/Z$/i', $sku)) {
+            if (TGS_Item_Variant::is_internal($sku)) {
                 $out[$sku] = 'z';
             } elseif (isset($danger[$sku])) {
                 $out[$sku] = 'under24';

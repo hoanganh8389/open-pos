@@ -54,27 +54,6 @@ class TGS_POS_Return_Service
         return defined('TGS_LEDGER_TYPE_SALE') ? (int) TGS_LEDGER_TYPE_SALE : 2;
     }
 
-    /**
-     * Mã hàng khuyến mãi (đuôi Z) — không bao giờ lên hoá đơn thuế.
-     *
-     * Đọc quy ước từ TGS_POS_Order_Handler để cả dự án chỉ có MỘT định nghĩa;
-     * lớp đó chưa nạp thì rơi về mặc định đuôi 'Z'.
-     */
-    private static function is_promo_split_sku($sku)
-    {
-        $sku = trim((string) $sku);
-        if ($sku === '') {
-            return false;
-        }
-
-        if (class_exists('TGS_POS_Order_Handler')
-            && method_exists('TGS_POS_Order_Handler', 'is_promo_split_sku')) {
-            return (bool) TGS_POS_Order_Handler::is_promo_split_sku($sku);
-        }
-
-        return strtoupper(substr($sku, -1)) === 'Z';
-    }
-
     private static function ledger_type_customer_return()
     {
         return defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? (int) TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
@@ -510,7 +489,7 @@ class TGS_POS_Return_Service
                  * chỉ riêng phần thuế là xử lý nội bộ, không gửi lên.
                  */
                 'tax_excluded'          => (intval($row->local_ledger_item_is_under24_promo_danger ?? 0) === 1)
-                    || self::is_promo_split_sku((string) ($row->local_product_sku ?? '')),
+                    || TGS_Item_Variant::is_internal((string) ($row->local_product_sku ?? '')),
                 'is_tracking'           => intval($row->is_tracking ?? 1),
                 'list_product_lots'     => $lot_ids,
                 'exp_date'              => $row->exp_date ?: null,

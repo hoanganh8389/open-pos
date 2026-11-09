@@ -115,7 +115,7 @@ class TGS_POS_Ajax_HTSoft
             'stock_qty' => 0,
             'thumbnail' => '',
             'found' => false,
-            'is_gift_type' => preg_match('/Z$/i', $htsoft_sku) ? 1 : 0,
+            'is_gift_type' => TGS_Item_Variant::is_internal($htsoft_sku) ? 1 : 0,
             'suffix_stripped' => false,
             'ambiguous' => false,
             'candidates' => [],

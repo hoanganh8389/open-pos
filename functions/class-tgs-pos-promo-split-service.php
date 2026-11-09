@@ -208,16 +208,10 @@ class TGS_POS_Promo_Split_Service
         return true;
     }
 
-    /** Dòng có phải loại hệ thống tự tách không — quyết định bằng SKU đuôi Z. */
+    /** Dòng có phải loại hệ thống tự tách không — quyết định bằng ô Biến thể (Nội bộ), không theo mã. */
     public static function item_is_auto_split(array $item)
     {
-        if (class_exists('TGS_POS_Order_Handler')) {
-            return (bool) TGS_POS_Order_Handler::is_promo_split_sku($item['sku']);
-        }
-
-        $sku = strtoupper(trim((string) $item['sku']));
-
-        return $sku !== '' && substr($sku, -1) === 'Z';
+        return TGS_Item_Variant::is_internal($item['sku'] ?? '');
     }
 
     /**

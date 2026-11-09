@@ -1205,6 +1205,9 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 'is_main' => (int) ($product['global_product_is_main'] ?? 0),
                 // Loại mặt hàng HTsoft: 5 = chỉ nhập, không bán; BIT1=1 = được xuất điều chỉnh.
                 'htsoft_type' => (int) ($product['global_product_htsoft_type'] ?? 0),
+                // Ô Biến thể + định danh bất biến (TGS_Item_Variant): JS tách hàng Nội bộ theo variant, không theo đuôi mã.
+                'variant' => (string) (($product['global_product_variant'] ?? '') ?: 'normal'),
+                'item_id' => ($product['global_product_item_id'] ?? '') ?: null,
                 'htsoft_bit1' => (int) ($product['global_product_htsoft_bit1'] ?? 0),
                 'barcode_main' => (string) ($product['global_product_barcode_main'] ?? ''),
                 'price' => $price_after_tax,
@@ -1468,7 +1471,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 ? TGS_POS_Material_Policy::get_effective_settings_cache_key()
                 : 'default';
             // v7: gộp cờ HTsoft (htsoft_type/bit1) + lọc mã theo mọi giao dịch của website.
-            $cache_key = 'tgs_pos_all_products_v7_' . $blog_id . '_' . $policy_key;
+            // v8: thêm variant + item_id (mã số cha – con, docs/ma-hang-so-va-bien-the.md ở tgs_shop_management).
+            $cache_key = 'tgs_pos_all_products_v8_' . $blog_id . '_' . $policy_key;
 
             // Check PHP memory cache trước
             $cached = wp_cache_get($cache_key, 'tgs_pos');
@@ -1502,7 +1506,9 @@ if (!class_exists('TGS_POS_Global_Products')) {
                             p.global_product_unit AS unit,
                             p.global_product_tax AS tax,
                             p.global_product_is_kct AS is_kct,
-                            p.global_product_is_main AS is_main";
+                            p.global_product_is_main AS is_main,
+                            p.global_product_variant AS variant,
+                            p.global_product_item_id AS item_id";
             if (class_exists('TGS_POS_Material_Policy')) {
                 // Loại mặt hàng HTsoft (MHTID/BIT1) → cột "Ghi chú" + chặn thêm giỏ mã cấm bán.
                 $select_cols .= ', ' . TGS_POS_Material_Policy::htsoft_select_sql('p');
@@ -1594,6 +1600,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
                     // Co "Hang chinh" (MATHANG.MAINITEM) keo tu HTsoft: 1 -> uu tien bang gia cong ty.
                     'is_main' => (int) ($row['is_main'] ?? 0),
                     'htsoft_type' => (int) ($row['htsoft_type'] ?? 0),
+                    'variant' => (string) (($row['variant'] ?? '') ?: 'normal'),
+                    'item_id' => ($row['item_id'] ?? '') ?: null,
                     'htsoft_bit1' => (int) ($row['htsoft_bit1'] ?? 0),
                     'has_price' => $price ? (bool) $price['has_price'] : false,
                 ];

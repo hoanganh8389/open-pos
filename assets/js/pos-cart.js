@@ -7,13 +7,13 @@ window.posCartMethods = {
   },
 
   /*
-   * ─── HÀNG MÃ Z LUÔN 0đ ──────────────────────────────────────────────────
+   * ─── HÀNG NỘI BỘ LUÔN 0đ ────────────────────────────────────────────────
    *
-   * Công ty đặt SKU đuôi "Z" cho hàng tặng khách: xuất nội bộ, không bán lấy
-   * tiền, và không bao giờ được lên hoá đơn thuế — nên lúc thanh toán nó được
-   * tách sang một phiếu riêng.
+   * Hàng tặng khách (Biến thể Nội bộ, trước đây là mã đuôi "Z"): xuất nội bộ,
+   * không bán lấy tiền, và không bao giờ được lên hoá đơn thuế — nên lúc thanh
+   * toán nó được tách sang một phiếu riêng (bill Z).
    *
-   * Bảng giá đôi khi vẫn trả về giá cho mã Z, và chỉ cần MỘT dòng Z có giá là
+   * Bảng giá đôi khi vẫn trả về giá cho hàng Nội bộ, và chỉ cần MỘT dòng có giá là
    * hỏng cả dây chuyền: đơn không tách phiếu, rồi cả đơn kẹt ở màn gửi thuế
    * (đơn HD1_RU7RT đã dính đúng vệt này). Vậy nên ép 0đ ngay tại giỏ hàng —
    * thu ngân nhìn thấy 0đ TRƯỚC khi thu tiền, chứ không phải thu xong mới biết.
@@ -21,14 +21,17 @@ window.posCartMethods = {
    * Server còn một lớp ép nữa (force_promo_split_lines_free) phòng khi trình
    * duyệt chạy bản JS cũ.
    */
-  isPromoSplitSku(sku) {
-    const value = String(sku || "").trim().toUpperCase();
-    return value !== "" && value.endsWith("Z");
+  /**
+   * Hàng Biến thể Nội bộ: đọc ô `variant` máy chủ gửi kèm sản phẩm (TGS_Item_Variant),
+   * KHÔNG đọc chữ cuối mã — mã chỉ còn là số (11005100103 Nội bộ vẫn tách đúng).
+   */
+  isInternalItem(item) {
+    return item?.variant === "internal" || item?.is_internal === true;
   },
 
-  /** Xoá sạch mọi trường giá của một dòng hàng mã Z. */
+  /** Xoá sạch mọi trường giá của một dòng hàng Nội bộ. */
   applyPromoSplitFreePrice(item) {
-    if (!item || !this.isPromoSplitSku(item.sku)) {
+    if (!item || !this.isInternalItem(item)) {
       return item;
     }
 
@@ -2038,11 +2041,11 @@ window.posCartMethods = {
     }
 
     /*
-     * Hàng mã Z vào giỏ là 0đ, không cần biết bảng giá trả về bao nhiêu.
+     * Hàng Nội bộ vào giỏ là 0đ, không cần biết bảng giá trả về bao nhiêu.
      * Làm trên BẢN SAO để không sửa luôn giá trong danh sách sản phẩm đang
      * hiển thị (cùng một object được nhiều chỗ dùng chung).
      */
-    if (this.isPromoSplitSku(product?.sku)) {
+    if (this.isInternalItem(product)) {
       product = this.applyPromoSplitFreePrice({ ...product });
     }
 
