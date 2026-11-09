@@ -846,6 +846,7 @@ window.posOrderMethods = {
         // tạm, số phiếu THẬT do HTsoft cấp và đã ghi lại vào local_ledger_code
         // sau khi đẩy (HTsoft là gốc). Báo mã local ở đây chỉ gây nhầm.
         this.lastOrderInfo = result.data || {};
+        if (this.lastOrderInfo.gift_tax_warning) this.showToast?.('warning', this.lastOrderInfo.gift_tax_warning); // quà dùng mã còn gửi thuế
         this.lastOrderLoyaltyPoints = Number(
           this.lastOrderInfo?.points_earned ??
             this.lastOrderInfo?.loyalty_points_earned ??
@@ -1326,6 +1327,7 @@ window.posOrderMethods = {
       .then((data) => {
         if (data && data.success) {
           this.lastOrderInfo = data.data || {};
+          if (this.lastOrderInfo.gift_tax_warning) this.showToast?.('warning', this.lastOrderInfo.gift_tax_warning); // quà dùng mã còn gửi thuế
           return { success: true, data: data.data };
         }
         return {
@@ -1375,6 +1377,7 @@ window.posOrderMethods = {
           this.ingestPrefetchedSaleCodes(saveResult.data || {});
         }
         this.lastOrderInfo = saveResult.data || {};
+        if (this.lastOrderInfo.gift_tax_warning) this.showToast?.('warning', this.lastOrderInfo.gift_tax_warning); // quà dùng mã còn gửi thuế
         this.lastOrderLoyaltyPoints = Number(
           this.lastOrderInfo?.points_earned ??
             this.lastOrderInfo?.loyalty_points_earned ??

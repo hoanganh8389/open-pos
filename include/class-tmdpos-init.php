@@ -288,6 +288,11 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shift-close.php';
             }
 
+            // Quà phải là mã không gửi thuế: cảnh báo / chặn lúc chốt đơn (tgs_shop_management/docs/ma-hang-so-va-bien-the.md).
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-gift-tax-guard.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-gift-tax-guard.php';
+            }
+
             // Chuyển dòng hàng qua lại giữa bill chính và bill Z (màn gửi thuế).
             // Xem docs/bill-z-va-hang-tang.md.
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-promo-split-service.php')) {

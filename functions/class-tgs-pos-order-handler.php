@@ -296,6 +296,23 @@ class TGS_POS_Order_Handler
                 . 'Đơn chỉ có hàng tặng / hàng 0đ thì thêm ít nhất một món có tiền (vd kẹo cao su) rồi thanh toán lại.'
             );
         }
+        // Quà phải là mã không gửi thuế (TGS_POS_Gift_Tax_Guard): chế độ chặn thì dừng ở đây, cảnh báo thì ghi lại sau khi ra đơn.
+        $gift_offenders = TGS_POS_Gift_Tax_Guard::offenders((array) ($args['products_data'] ?? []));
+        if ($gift_offenders && TGS_POS_Gift_Tax_Guard::mode() === TGS_POS_Gift_Tax_Guard::MODE_BLOCK) {
+            return new WP_Error('gift_needs_no_tax_code', TGS_POS_Gift_Tax_Guard::message($gift_offenders, true), ['gift_tax_offenders' => $gift_offenders]);
+        }
+        $result = self::create_order_guarded($args);
+        if ($gift_offenders && is_array($result) && !empty($result['order_id'])) {
+            TGS_POS_Gift_Tax_Guard::record($result['order_id'], $gift_offenders);
+            $result['gift_tax_warning'] = TGS_POS_Gift_Tax_Guard::message($gift_offenders, false);
+        }
+        return $result;
+    }
+
+    /** Chốt đơn có khoá tồn (phần cũ của create_order). */
+    private static function create_order_guarded($args)
+    {
+        global $wpdb;
         if (!apply_filters('tgs_pos_enforce_stock_on_create', true, $args)) {
             return self::create_order_unlocked($args);
         }
