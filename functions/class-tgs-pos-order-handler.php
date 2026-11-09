@@ -48,7 +48,7 @@ class TGS_POS_Order_Handler
      * Chia payload dòng hàng thành hai phiếu (bill chính + bill Z).
      *
      * Dòng vào nhóm PROMO (bill Z) khi một trong hai:
-     *   • Mặt hàng Biến thể Nội bộ (TGS_Item_Variant::is_internal).
+     *   • Mặt hàng không gửi lên thuế (TGS_Item_Variant::sends_tax = false; Nội bộ luôn thế).
      *   • QUÀ 0đ của sữa dưới 24 tháng — luật thuế không cho khuyến mãi nhóm
      *     này nên quà phải nằm ở phiếu tách riêng, KHÔNG kèm lên hoá đơn thuế.
      *     Trước đây để ở bill chính rồi "gạch ngang" ở màn gửi thuế; nay tách
@@ -69,7 +69,7 @@ class TGS_POS_Order_Handler
                 continue;
             }
 
-            if (TGS_Item_Variant::is_internal($product['sku'] ?? '')) {
+            if (!TGS_Item_Variant::sends_tax($product['sku'] ?? '')) {
                 $promo[] = $product;
                 continue;
             }

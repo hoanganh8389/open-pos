@@ -208,10 +208,10 @@ class TGS_POS_Promo_Split_Service
         return true;
     }
 
-    /** Dòng có phải loại hệ thống tự tách không — quyết định bằng ô Biến thể (Nội bộ), không theo mã. */
+    /** Dòng có phải loại hệ thống tự tách không — quyết định bằng ô Gửi lên thuế của mặt hàng, không theo mã. */
     public static function item_is_auto_split(array $item)
     {
-        return TGS_Item_Variant::is_internal($item['sku'] ?? '');
+        return !TGS_Item_Variant::sends_tax($item['sku'] ?? '');
     }
 
     /**

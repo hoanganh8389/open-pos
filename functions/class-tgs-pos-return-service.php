@@ -489,7 +489,7 @@ class TGS_POS_Return_Service
                  * chỉ riêng phần thuế là xử lý nội bộ, không gửi lên.
                  */
                 'tax_excluded'          => (intval($row->local_ledger_item_is_under24_promo_danger ?? 0) === 1)
-                    || TGS_Item_Variant::is_internal((string) ($row->local_product_sku ?? '')),
+                    || !TGS_Item_Variant::sends_tax((string) ($row->local_product_sku ?? '')),
                 'is_tracking'           => intval($row->is_tracking ?? 1),
                 'list_product_lots'     => $lot_ids,
                 'exp_date'              => $row->exp_date ?: null,

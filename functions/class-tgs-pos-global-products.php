@@ -1208,6 +1208,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 // Ô Biến thể + định danh bất biến (TGS_Item_Variant): JS tách hàng Nội bộ theo variant, không theo đuôi mã.
                 'variant' => (string) (($product['global_product_variant'] ?? '') ?: 'normal'),
                 'item_id' => ($product['global_product_item_id'] ?? '') ?: null,
+                'send_tax' => TGS_Item_Variant::sends_tax($sku) ? 1 : 0,
                 'htsoft_bit1' => (int) ($product['global_product_htsoft_bit1'] ?? 0),
                 'barcode_main' => (string) ($product['global_product_barcode_main'] ?? ''),
                 'price' => $price_after_tax,
@@ -1472,7 +1473,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 : 'default';
             // v7: gộp cờ HTsoft (htsoft_type/bit1) + lọc mã theo mọi giao dịch của website.
             // v8: thêm variant + item_id (mã số cha – con, docs/ma-hang-so-va-bien-the.md ở tgs_shop_management).
-            $cache_key = 'tgs_pos_all_products_v8_' . $blog_id . '_' . $policy_key;
+            // v9: thêm send_tax (ô Gửi lên thuế).
+            $cache_key = 'tgs_pos_all_products_v9_' . $blog_id . '_' . $policy_key;
 
             // Check PHP memory cache trước
             $cached = wp_cache_get($cache_key, 'tgs_pos');
@@ -1562,6 +1564,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
             $pricing = class_exists('TGS_POS_Price_List')
                 ? TGS_POS_Price_List::pricing_for_skus($skus, $blog_id)
                 : [];
+            // Ô Gửi lên thuế của cả danh sách: 1 lượt truy vấn.
+            TGS_Item_Variant::prime($skus);
 
             // Chuẩn hóa dữ liệu
             $products = array_map(static function ($row) use ($pricing) {
@@ -1602,6 +1606,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
                     'htsoft_type' => (int) ($row['htsoft_type'] ?? 0),
                     'variant' => (string) (($row['variant'] ?? '') ?: 'normal'),
                     'item_id' => ($row['item_id'] ?? '') ?: null,
+                    'send_tax' => TGS_Item_Variant::sends_tax((string) ($row['sku'] ?? '')) ? 1 : 0,
                     'htsoft_bit1' => (int) ($row['htsoft_bit1'] ?? 0),
                     'has_price' => $price ? (bool) $price['has_price'] : false,
                 ];
