@@ -183,6 +183,9 @@ final class TGS_POS_React_Shell
             // Cổng QR (TGS_POS_Qr_Gateway) gọi bằng cookie đăng nhập + nonce REST.
             'wpRest'     => wp_make_link_relative(rest_url()),
             'wpNonce'    => wp_create_nonce('wp_rest'),
+            // AJAX của POS cũ (plugin hoá đơn Viettel kiểm nonce tgs_pos_nonce).
+            'ajaxUrl'    => wp_make_link_relative(admin_url('admin-ajax.php')),
+            'posNonce'   => wp_create_nonce('tgs_pos_nonce'),
         ];
         header('Content-Type: text/html; charset=utf-8');
         ?>

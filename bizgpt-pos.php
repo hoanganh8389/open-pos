@@ -314,6 +314,11 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-write-fence.php';
     // Cổng QR chuyển khoản cho POS React: tạo mã, kiểm ngân hàng (gom theo shop), báo module pos (docs 10 Q2).
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-qr-gateway.php';
+    // Hoá đơn điện tử: tra đơn PG → phiếu bán bản sao để gọi AJAX của tgs-viettel-invoice (C5, Q3).
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-einvoice-gateway.php';
+    // Chế độ dự phòng (D4): đơn → local_ledger theo docs 20 khi API kế toán chết.
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-order-mapper.php';
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-fallback.php';
 }
 
 // Enqueue Realtime Inventory JS + Search Cache JS

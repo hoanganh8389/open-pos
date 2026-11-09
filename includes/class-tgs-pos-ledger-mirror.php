@@ -39,7 +39,8 @@ final class TGS_POS_Ledger_Mirror
 {
     const ROUTE_NS = 'tgs-pos/v1';
     const MAX_SKEW = 300;
-    const ENTITIES = ['order', 'return', 'payment', 'cash_entry', 'stock_doc'];
+    /** fallback_order: đơn ghi ở chế độ dự phòng (D4, class-tgs-pos-fallback.php) — bản sao chính thức `order` ghi đè. */
+    const ENTITIES = ['order', 'return', 'payment', 'cash_entry', 'stock_doc', 'fallback_order'];
 
     /** Đang ghi bản sao: hàng rào ghi cho qua, bridge kế toán không hứng (docs 08 §6, §7). */
     private static $mirroring = false;
@@ -174,10 +175,18 @@ final class TGS_POS_Ledger_Mirror
         $state = $wpdb->prefix . 'tgs_pos_mirror';
         $known = [];
         $stored_version = 0;
-        foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT role, ledger_id, version FROM {$state} WHERE pg_id = %s FOR UPDATE", $pg_id)) as $r) {
+        $stored_fallback = false;
+        foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT role, ledger_id, version, entity FROM {$state} WHERE pg_id = %s FOR UPDATE", $pg_id)) as $r) {
             $known[$r->role] = (int) $r->ledger_id;
             $stored_version = max($stored_version, (int) $r->version);
+            if ((string) $r->entity === 'fallback_order') $stored_fallback = true;
         }
+        // Bản dự phòng (D4) luôn nhường bản chính thức, bất kể số bản; dự phòng gửi lại thì ghi đè chính nó.
+        if ($stored_fallback && $entity !== 'fallback_order') $stored_version = 0;
+        if ($entity === 'fallback_order' && $known && !$stored_fallback) {
+            return ['id' => $pg_id, 'version' => $stored_version, 'skipped' => true, 'ledger_ids' => $known, 'person_id' => null];
+        }
+        if ($entity === 'fallback_order') $stored_version = 0;
         if ($known && $version <= $stored_version) {
             return ['id' => $pg_id, 'version' => $stored_version, 'skipped' => true, 'ledger_ids' => $known, 'person_id' => null];
         }
