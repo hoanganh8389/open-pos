@@ -9,8 +9,12 @@
  * - Vé SSO HMAC-SHA256 sống 60 giây, React đổi lấy phiên API (`POST /pos/auth/exchange`).
  *
  * Cấu hình (wp-config.php, đều không bắt buộc khi chạy local với fake API):
- * - TGS_POS_SSO_SECRET     khoá chung với server POS. Thiếu thì ký bằng wp_salt (server thật sẽ từ chối).
- * - TGS_POS_API_BASE       gốc API, mặc định /api/v1 (fake API trong bundle bắt đường này).
+ * - TGS_POS_SSO_SECRET     khoá chung với server POS. Thiếu thì lấy khoá đăng nhập của Cổng kế toán
+ *                          (tgs_accounting_bridge, = WP_SSO_SECRET bên kế toán); không có nữa thì ký bằng wp_salt
+ *                          (server thật sẽ từ chối).
+ * - TGS_POS_API_BASE       gốc API, mặc định /api/v1 (fake API trong bundle bắt đường này). Module pos của phần mềm
+ *                          kế toán: <địa chỉ kế toán>/api/v1/m (S-MP-8) — React đổi vé ở <địa chỉ kế toán>/api/v1/auth/wp-sso;
+ *                          bên kế toán phải có địa chỉ shop trong CORS_ORIGINS.
  * - TGS_POS_REACT_DIST_DIR / TGS_POS_REACT_DIST_URL   thư mục build, mặc định plugins/tgs_pos_react/dist.
  */
 
@@ -233,8 +237,19 @@ final class TGS_POS_React_Shell
     /* Vé SSO                                                              */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * Mã chi nhánh bên kế toán của shop: theo cầu nối kế toán (TGS_Acc_Source::shop_code — chi nhánh nối ở Cấu hình
+     * phân cấp multisite), cùng mã chứng từ của cầu nối đang dùng. Không có cầu nối thì mã site (tgs_site_code, nay là
+     * mã kho — chỉ đúng cho API giả).
+     */
     private static function branch_code()
     {
+        if (class_exists('TGS_Acc_Source') && method_exists('TGS_Acc_Source', 'shop_code')) {
+            $mapped = (string) TGS_Acc_Source::shop_code(get_current_blog_id());
+            if ($mapped !== '') {
+                return $mapped;
+            }
+        }
         global $wpdb;
         // Cột do tgs_shop_management thêm; DB chưa có cột thì coi như chưa gán mã.
         $was = $wpdb->suppress_errors(true);
@@ -248,6 +263,32 @@ final class TGS_POS_React_Shell
         return rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
     }
 
+    /** Khoá ký vé: hằng riêng của POS → khoá đăng nhập của Cổng kế toán → wp_salt. */
+    private static function sso_secret()
+    {
+        if (defined('TGS_POS_SSO_SECRET') && TGS_POS_SSO_SECRET !== '') {
+            return (string) TGS_POS_SSO_SECRET;
+        }
+        if (class_exists('TGS_Acc_Config') && method_exists('TGS_Acc_Config', 'sso_secret')) {
+            $s = (string) TGS_Acc_Config::sso_secret();
+            if ($s !== '') {
+                return $s;
+            }
+        }
+        return wp_salt('auth');
+    }
+
+    /**
+     * Quyền phiên kế toán mang theo vé. Gốc API là module pos của kế toán (…/api/v1/m): các action của module cần
+     * documents:read (bootstrap, xem đơn) và documents:write (nhận đơn, cấp số phiếu). Người mở được trang vỏ là người
+     * đã qua kiểm quyền site POS. Gốc API khác (API giả) không cần quyền. Đổi qua filter tgs_pos_react_ticket_perms.
+     */
+    private static function default_perms()
+    {
+        $base = defined('TGS_POS_API_BASE') ? (string) TGS_POS_API_BASE : '';
+        return preg_match('#/m/?$#', $base) ? ['documents:read', 'documents:write'] : [];
+    }
+
     /** Cùng khuôn vé của tgs_accounting_bridge: base64url(JSON) . base64url(HMAC-SHA256). */
     public static function ticket()
     {
@@ -255,8 +296,9 @@ final class TGS_POS_React_Shell
         if (!$u || !$u->exists()) {
             return null;
         }
-        $secret = defined('TGS_POS_SSO_SECRET') ? (string) TGS_POS_SSO_SECRET : wp_salt('auth');
+        $secret = self::sso_secret();
         $now = time();
+        $tenant = class_exists('TGS_Acc_Config') && method_exists('TGS_Acc_Config', 'sso_tenant') ? (string) TGS_Acc_Config::sso_tenant() : '';
         $body = self::b64url(wp_json_encode([
             'email'       => strtolower((string) $u->user_email),
             'wp_user_id'  => (int) $u->ID,
@@ -264,7 +306,9 @@ final class TGS_POS_React_Shell
             'blog_id'     => get_current_blog_id(),
             'branch_code' => self::branch_code(),
             'branch_name' => (string) get_bloginfo('name'),
-            'perms'       => array_values((array) apply_filters('tgs_pos_react_ticket_perms', [], $u)),
+            'login'       => (string) $u->user_login,
+            'perms'       => array_values((array) apply_filters('tgs_pos_react_ticket_perms', self::default_perms(), $u)),
+            'tenant'      => $tenant !== '' ? $tenant : null,
             'iat'         => $now,
             'exp'         => $now + self::TICKET_TTL,
             'nonce'       => wp_generate_password(16, false),
