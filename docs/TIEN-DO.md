@@ -667,3 +667,9 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - họ 17 mã `POS_*` khai vào `ERROR_REASONS` + BIZCITY-ERRORS 1.7.0-draft (SC-ERR-2 xanh); chứng từ mẫu `modules/pos/examples/` (event check L1–L5 đạt trên Docker).
 - Kiểm: NT-BH-004 12/12, module 21/21, read-views 5/5, `module check pos` ĐẠT, accounting-check AC-1…5 PASS, typecheck sạch; máy bán 660 ca; chạy thật Docker đơn `HD2611000009` đúng đơn giá / giảm, 2 dòng `order_lines`.
 - Tách ba PR (tài liệu → Core → module): `docs/module-pos/50-TACH-PR.md`. Chặn gộp: dòng CLAIMS chưa ở `main` (cần tài khoản GitHub), NT-BH-004 chưa chốt, `package-lock.json` thuộc dòng MH22, dấu chủ dự án trên `0096`. Đề xuất mới P-MP-8 (khuôn số / cấp dải), P-MP-9 (che dữ liệu cá nhân trong bằng chứng).
+
+### 10/11 tối — Chốt câu hỏi, quyền riêng máy bán, PR giữ chỗ open-ketoan
+- Chốt (60-CAU-HOI-CHOT.md): B1 tài khoản quà làm động theo loại chương trình; B4 quà mã Z (hàng < 24 tháng) không lên thuế; B5 định khoản voucher do kế toán đặt; C1 làm quyền riêng.
+- Quyền riêng máy bán `pos:sell` (P-MP-7): module khai trong manifest, 4 action dùng `pos:sell`; Core `wp-sso.ts` nhận quyền module trong vé; trang vỏ WP (`tgs_pos`) gửi vé chỉ mang `pos:sell`. Thử thật từ WP: phiên `pos:sell` → bootstrap 200, đơn HD2611000010, chứng từ Core 403.
+- open-ketoan: gộp `main` mới (migration đổi 0096 → 0100); PR A (2 dòng CLAIMS + chữ chốt BIZCITY-ERRORS / DATA) đã đẩy nhánh `docs/claim-module-pos-w1`, chờ mở PR và chủ dự án gộp; PR B / C chỉ commit sau khi PR A vào `main` (R-FLOW-1).
+- Core có tài liệu mới `nghiep-vu/18`: bỏ "lý do hạch toán" khỏi người dùng, tài khoản theo quy tắc ACC92 — áp khi làm quà / khuyến mại.
