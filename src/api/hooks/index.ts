@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api } from '../client'
 import { submitOrder } from '../orders'
+import { useSession } from '../session'
 import type { Bootstrap, Customer, CustomerLoyalty, LoyaltyProgramDto, LoyaltyVoucherDto, OrderDraft, Product, PromotionCatalog, StockLevel } from '../types'
 
 // Màn hình chỉ lấy dữ liệu qua các hook này, không import JSON hay gọi fetch trực tiếp (docs 07).
@@ -8,7 +9,8 @@ import type { Bootstrap, Customer, CustomerLoyalty, LoyaltyProgramDto, LoyaltyVo
 export function useBootstrap() {
   return useQuery({
     queryKey: ['bootstrap'],
-    queryFn: ({ signal }) => api.get<Bootstrap>('/pos/bootstrap', undefined, signal),
+    // branch: module pos của kế toán chưa đọc được header X-Branch (D-MP-8) nên gửi thêm ở query; API giả bỏ qua.
+    queryFn: ({ signal }) => api.get<Bootstrap>('/pos/bootstrap', { branch: useSession.getState().branchCode ?? undefined }, signal),
     staleTime: Infinity,
   })
 }

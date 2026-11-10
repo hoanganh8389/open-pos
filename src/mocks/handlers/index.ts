@@ -23,12 +23,30 @@ const groups = {
   einvoice: einvoiceHandlers,
 } satisfies Record<string, RequestHandler[]>
 
-export type HandlerGroup = keyof typeof groups
+/**
+ * `posModule`: 4 đường module `pos` của kế toán đã có (S-MP-8). Để `posModule` trong VITE_API_REAL (cùng gốc API
+ * `…/api/v1/m`) thì riêng 4 đường này đi kế toán thật, các đường khác của nhóm bootstrap / orders vẫn giả.
+ */
+export const POS_MODULE_ROUTES = [
+  ['GET', '/pos/bootstrap'],
+  ['POST', '/pos/sequences/reserve'],
+  ['POST', '/pos/orders'],
+  ['GET', '/pos/orders/:id'],
+] as const
+
+export type HandlerGroup = keyof typeof groups | 'posModule'
+
+function isPosModuleRoute(h: RequestHandler): boolean {
+  const info = h.info as { method?: unknown; path?: unknown }
+  const path = typeof info.path === 'string' ? info.path : ''
+  return POS_MODULE_ROUTES.some(([m, p]) => info.method === m && path.endsWith(p))
+}
 
 export function handlersExcept(real: readonly string[] = []): RequestHandler[] {
   return Object.entries(groups)
     .filter(([name]) => !real.includes(name))
     .flatMap(([, handlers]) => handlers)
+    .filter((h) => !real.includes('posModule') || !isPosModuleRoute(h))
 }
 
 export const handlers = handlersExcept()

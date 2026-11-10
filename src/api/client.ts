@@ -9,6 +9,15 @@ import type { ApiEnvelope, AuthTokens, PageMeta } from './types'
 
 export const API_BASE: string = BOOT?.apiBase ?? import.meta.env.VITE_API_BASE ?? '/api/v1'
 
+/**
+ * Gốc API là module `pos` của phần mềm kế toán (`…/api/v1/m`, kế hoạch module POS, S-MP-8). Khi đó đăng nhập đi qua
+ * `/api/v1/auth/wp-sso` của Core và mã lỗi nghiệp vụ nằm ở `details.reason` (xem toApiErrorBody).
+ */
+export const KETOAN_MODULE: boolean = /\/m\/?$/.test(API_BASE)
+
+/** Gốc API của Core kế toán (bỏ `/m`): đăng nhập, `/auth/me`. */
+export const CORE_BASE: string = API_BASE.replace(/\/m\/?$/, '')
+
 export class ApiError extends Error {
   readonly code: string
   readonly status: number
@@ -38,6 +47,8 @@ export type RequestOptions = {
   signal?: AbortSignal
   /** Không gắn token (đăng nhập, refresh). */
   anonymous?: boolean
+  /** Gốc khác API_BASE (đăng nhập ở Core kế toán). */
+  base?: string
 }
 
 export type ApiResult<T> = { data: T; meta?: PageMeta; replayed: boolean }
@@ -58,15 +69,15 @@ export const api = {
 }
 
 /** URL tuyệt đối của một endpoint. Fake API (MSW) dùng chung hàm này để khớp đúng URL. */
-export function apiUrl(path: string): string {
-  return new URL(`${API_BASE}${path}`, globalThis.location?.origin ?? 'http://localhost').href
+export function apiUrl(path: string, base: string = API_BASE): string {
+  return new URL(`${base}${path}`, globalThis.location?.origin ?? 'http://localhost').href
 }
 
-function url(path: string, query?: Query): string {
+function url(path: string, query?: Query, base?: string): string {
   const qs = new URLSearchParams()
   for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined) qs.set(k, String(v))
   const s = qs.toString()
-  return `${apiUrl(path)}${s ? `?${s}` : ''}`
+  return `${apiUrl(path, base)}${s ? `?${s}` : ''}`
 }
 
 async function send(path: string, opts: RequestOptions): Promise<Response> {
@@ -77,7 +88,7 @@ async function send(path: string, opts: RequestOptions): Promise<Response> {
   if (branchCode) headers['X-Branch'] = branchCode
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey
   try {
-    return await fetch(url(path, opts.query), {
+    return await fetch(url(path, opts.query, opts.base), {
       method: opts.method ?? 'GET',
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
@@ -99,11 +110,28 @@ async function parse<T>(res: Response): Promise<ApiResult<T>> {
   if (body?.ok === true) {
     return { data: body.data, meta: body.meta, replayed: res.headers.get('Idempotent-Replayed') === 'true' }
   }
-  if (body?.ok === false) throw new ApiError(res.status, body.error)
+  if (body?.ok === false) throw new ApiError(res.status, toApiErrorBody(body.error))
   throw new ApiError(res.status, {
     code: res.status >= 500 ? 'SERVER_ERROR' : 'BAD_RESPONSE',
     message: `HTTP ${res.status}`,
   })
+}
+
+/**
+ * Lỗi của module `pos` bên kế toán: mã chung (VALIDATION_ERROR, CONFLICT…) + `details: { reason: 'POS_…', items?, …dữ liệu }`
+ * (danh sách mã hàng ở `items`, dữ liệu khác trải cạnh `reason`). Đổi về mã của hợp đồng máy bán (bỏ tiền tố POS_, ví dụ
+ * POS_PRICE_CHANGED → PRICE_CHANGED); details = `items` nếu có, không thì các khoá còn lại — để màn bán xử lý như với API giả.
+ * `context` / `remedy` của Core (BIZCITY-ERRORS §4b) không phải dữ liệu của lỗi nên bỏ ra. Lỗi khác giữ nguyên.
+ */
+/** Khoá không phải dữ liệu của lỗi: mã, danh sách (lấy riêng), ngữ cảnh / khắc phục của Core. */
+const OWN_KEYS = new Set(['reason', 'items', 'context', 'remedy'])
+
+export function toApiErrorBody(e: ApiErrorBody): ApiErrorBody {
+  const d = e.details as { reason?: unknown; items?: unknown } | null | undefined
+  if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.reason !== 'string' || !d.reason.startsWith('POS_')) return e
+  const { reason, items } = d as Record<string, unknown>
+  const rest = Object.fromEntries(Object.entries(d).filter(([k]) => !OWN_KEYS.has(k)))
+  return { code: (reason as string).slice(4), message: e.message, details: items ?? (Object.keys(rest).length ? rest : undefined) }
 }
 
 let refreshing: Promise<boolean> | null = null

@@ -635,3 +635,35 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - Quà sữa dưới 24 tháng tự sang bill Z cần cờ tuổi hàng từ danh mục.
   - Hoàn hàng chưa có cờ `tax_excluded` trong hợp đồng.
   - Phía kế toán: module `pos` cần view đọc có `variant_code` / `send_to_tax` / mã cha (đề xuất P-MP-6, ghi vào `docs/module-pos`).
+
+### 10/11 — Kế toán đọc ô Biến thể / Gửi lên thuế (open-ketoan, nhánh `feat/module-pos-w1`, trên máy, chưa commit)
+- Core (đóng góp, P-MP-6): migration `0096` mở `item_id`, `variant_code`, `send_to_tax` ra khung nhìn `bizcity_read.products` (thêm cột cuối, giữ RLS và chặn ghi); kiểu ở `packages/platform/src/db/types.ts`; test `read-views.test.ts` (Nội bộ luôn không gửi thuế). Số migration lấy lúc gộp: có thể trùng dải 0092–0095 đang giữ chỗ của nhánh biến thể sản phẩm.
+- Module `pos`: danh mục đọc `itemId` / `variant` / `sendTax`; hàng Nội bộ giá khác 0 → 409 `POS_PRICE_CHANGED`; hàng 0đ không gửi thuế (bill Z) → 400 `POS_NOT_SUPPORTED_YET` kèm danh sách mã (W1 chưa ghi sổ bill Z); hàng không gửi thuế có tiền bán như dòng thường, đơn ghi `sendTax = false`; dòng chứng từ mang `itemId`. NT-BH-004 thêm lệch chuẩn 12–13.
+- Kiểm: test module 21/21, NT-BH-004 10/10, `read-views` 5/5, `module check pos` ĐẠT, `kiem-chuan` ĐẠT; cả bộ test open-ketoan 222 tệp đạt, 1 bỏ qua. Thử thật Docker: bill Z bị chặn đúng mã, đơn có hàng không gửi thuế có tiền ra `HD2611000003`.
+- Còn: selfcheck SC-ERR-2 (chờ P-MP-5), SC-SIG-1 trên `0096` (dấu chủ dự án khi duyệt); dòng CLAIMS phải gộp vào `main` trước khi commit code.
+
+### 10/11 — S-MP-8: máy bán nối module `pos` của kế toán (trên máy, chưa commit)
+- Máy bán (`src/api`): gốc API kết thúc `/m` (`TGS_POS_API_BASE` / `VITE_API_BASE` = `<kế toán>/api/v1/m`) thì:
+  - đăng nhập đổi vé WP ở `/api/v1/auth/wp-sso` của Core, không dùng vé giả; Core không cấp refresh token, hết phiên mở lại /pos/;
+  - lỗi `details.reason = POS_*` đổi về mã hợp đồng (`POS_PRICE_CHANGED` → `PRICE_CHANGED`, `info` làm details);
+  - bootstrap gửi `?branch=`, đơn gửi `branchCode` (module chưa đọc header X-Branch; hợp đồng thêm hai trường này).
+- Chạy hỗn hợp: `VITE_API_REAL=posModule` → riêng 4 đường module (bootstrap, cấp số, tạo đơn, xem đơn) đi kế toán thật, còn lại vẫn giả (danh mục, giá, tồn, khuyến mãi chưa có ở kế toán).
+- Trang vỏ WP (`tgs_pos/includes/class-tgs-pos-react-shell.php`): vé ký bằng khoá của Cổng kế toán khi không có `TGS_POS_SSO_SECRET`; vé mang `tenant`, `login`, quyền `documents:read` / `documents:write` khi gốc API là module; mã chi nhánh theo `TGS_Acc_Source::shop_code` (`tgs_site_code` nay là mã kho).
+- Kiểm: 9 ca mới (`ketoanModule.test.ts`), cả bộ 41 tệp / 659 ca, `tsc`, `eslint` sạch. Thử thật Docker đúng các bước máy bán: phiên từ vé WP → bootstrap CN01 → đơn `HD2611000004` → gửi lại trả đơn cũ → lệch tổng 409 → cấp số 3 phiếu.
+- Còn: thử trên trình duyệt (LocalWP + bản build hỗn hợp); quyền riêng cho máy bán thay `documents:write` (đề xuất P-MP-7).
+
+### 10/11 — Môi trường thử S-MP-8: LocalWP shop2 ↔ kế toán Docker, dữ liệu hai bên giống nhau
+- Kế toán Docker (đơn vị `demo`, chi nhánh duy nhất `CN01`): nạp đủ 7.626 mã của `src/mocks/fixtures/products.json` — tên, ĐVT, mã thuế theo thuế suất (5 → R05, 8 → R08, 10 → R10, 0 → KCT, chưa khai → trống), biến thể, gửi lên thuế đúng như bộ mẫu; 443 mã con gắn mã cha (mã bỏ đuôi chữ); 300 khách `kh-0001…kh-0300` cùng tên / SĐT với khách giả của máy bán. Đối chiếu từng mã: không lệch. Nguồn ghi `source_system = pos-test`.
+- LocalWP: `shop2.thegioisua.local` bật POS React (`tgs_pos_engine = react`); `wp-config.php` thêm `TGS_POS_API_BASE = http://localhost:8088/api/v1/m`; bản build `VITE_API_MODE=hybrid VITE_API_REAL=posModule` (bootstrap, cấp số, tạo đơn, xem đơn đi kế toán; danh mục, khách, tồn, khuyến mãi vẫn giả nhưng cùng dữ liệu).
+- Đã kiểm: vé trang vỏ WP ký bằng khoá Cổng kế toán → `wp-sso` 200, quyền `documents:read` / `documents:write`; CORS cho `shop2` (http / https) đủ header máy bán. Shop2 chưa có mã chi nhánh nên máy không gửi `branchCode`, kế toán tự chọn `CN01`.
+- Gỡ: xoá dòng `TGS_POS_API_BASE` trong `wp-config.php`, đặt lại `tgs_pos_engine = legacy` cho shop2 (Quản trị mạng → POS React).
+
+### 10/11 — Đọc toàn bộ tài liệu open-ketoan; sửa module `pos` theo lượt rà độc lập (trên máy, chưa commit)
+- Sổ tay code chuẩn: `docs123/open-ketoan-chuan-code/` (00 mục lục + checklist, 01–09 theo nhóm tài liệu: CANON, rules, hợp đồng, ADR, nghiệp vụ, phase, hướng dẫn, API / review).
+- Rà độc lập nhánh `feat/module-pos-w1`: kiến trúc đúng (một cửa `ctx.ledger.submit` cùng giao dịch, chỉ đọc `bizcity_read.*`, `mod_pos` có RLS, `docKey` ổn định, không số tài khoản). Đã sửa:
+  - action khai `errors` (STD-ACT-8); đơn giá chứng từ là giá chưa thuế trước giảm (trước đây trừ chiết khấu hai lần);
+  - khoá chống gửi đồng thời theo id đơn / số phiếu, lỗi trùng CSDL → `POS_CODE_TAKEN`; cùng id khác nội dung → `POS_ORDER_ID_REUSED`; xem đơn theo mã phiếu kèm chi nhánh;
+  - chi tiết lỗi đặt cạnh `reason` (danh sách ở `items`; máy bán đọc theo khuôn mới); bảng `mod_pos.order_lines` lưu `item_id` (migration module `0002`);
+  - họ 17 mã `POS_*` khai vào `ERROR_REASONS` + BIZCITY-ERRORS 1.7.0-draft (SC-ERR-2 xanh); chứng từ mẫu `modules/pos/examples/` (event check L1–L5 đạt trên Docker).
+- Kiểm: NT-BH-004 12/12, module 21/21, read-views 5/5, `module check pos` ĐẠT, accounting-check AC-1…5 PASS, typecheck sạch; máy bán 660 ca; chạy thật Docker đơn `HD2611000009` đúng đơn giá / giảm, 2 dòng `order_lines`.
+- Tách ba PR (tài liệu → Core → module): `docs/module-pos/50-TACH-PR.md`. Chặn gộp: dòng CLAIMS chưa ở `main` (cần tài khoản GitHub), NT-BH-004 chưa chốt, `package-lock.json` thuộc dòng MH22, dấu chủ dự án trên `0096`. Đề xuất mới P-MP-8 (khuôn số / cấp dải), P-MP-9 (che dữ liệu cá nhân trong bằng chứng).

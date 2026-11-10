@@ -99,7 +99,10 @@ export interface paths {
         /** Thông tin khởi động màn bán hàng (không gồm danh mục, giá) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Mã chi nhánh (trùng header X-Branch; module pos của kế toán đọc ở đây, D-MP-8) */
+                    branch?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1812,6 +1815,8 @@ export interface components {
             policyRefs?: components["schemas"]["PolicyRef"][];
             /** @description UUID v7 do client sinh */
             id: string;
+            /** @description Chi nhánh bán (mã shop). Trùng header X-Branch; module pos của kế toán chưa đọc được header nên máy gửi thêm ở thân đơn (D-MP-8) */
+            branchCode?: string;
             reservedCode?: string;
             /** Format: date */
             businessDate: string;

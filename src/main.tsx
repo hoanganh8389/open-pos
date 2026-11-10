@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router-dom'
 import { exchangeTicket } from '@/api/auth'
+import { KETOAN_MODULE } from '@/api/client'
 import { BOOT } from '@/app/boot'
 import { API_MODE, REAL_GROUPS } from '@/app/env'
 import { Providers } from '@/app/providers'
@@ -20,7 +21,8 @@ async function start() {
   }
   // Vé SSO do trang vỏ WP ký (D3). Chạy ngoài WP với fake auth thì dùng vé giả (fake chấp nhận mọi vé).
   // Đăng nhập lỗi (mất mạng…) vẫn phải hiện ứng dụng: giỏ hàng đã lưu trên máy vẫn xem được, các màn tự báo lỗi API.
-  const fakeAuth = API_MODE !== 'real' && !REAL_GROUPS.includes('auth')
+  // Gốc API là module pos của kế toán (…/api/v1/m): phiên phải là phiên Core thật (vé WP → /api/v1/auth/wp-sso), không vé giả.
+  const fakeAuth = API_MODE !== 'real' && !REAL_GROUPS.includes('auth') && !KETOAN_MODULE
   const ticket = BOOT?.ticket ?? (fakeAuth ? 'dev-ticket' : null)
   if (ticket) {
     await exchangeTicket(ticket).catch((err: unknown) => console.warn('Đăng nhập thất bại:', err))

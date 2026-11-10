@@ -88,5 +88,10 @@ export function classifyFailure(err: unknown, nameOf: (sku: string) => string = 
     const parts = (err.details as { sku: string; available: number }[]).map((d) => `${nameOf(d.sku)} còn ${Math.max(d.available, 0)}`)
     message = `${err.message} ${parts.join('; ')}.`
   }
+  // Câu cố định của máy không nêu mã: ghép tên hàng từ details [{ sku }] (API giả và module pos của kế toán cùng khuôn).
+  if ((err.code === 'TAX_NOT_DECLARED' || err.code === 'NOT_SELLABLE') && Array.isArray(err.details) && err.details.length) {
+    const names = (err.details as { sku?: unknown }[]).flatMap((d) => (typeof d.sku === 'string' ? [nameOf(d.sku)] : []))
+    if (names.length) message = `${err.message} ${names.join('; ')}.`
+  }
   return { kind: 'rejected', code: err.code, message }
 }

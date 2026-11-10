@@ -85,6 +85,12 @@ paths:
     get:
       tags: [Phiên]
       summary: Thông tin khởi động màn bán hàng (không gồm danh mục, giá)
+      parameters:
+        - name: branch
+          in: query
+          required: false
+          description: Mã chi nhánh (trùng header X-Branch; module pos của kế toán đọc ở đây, D-MP-8)
+          schema: { type: string }
       responses:
         '200':
           description: Bootstrap
@@ -1249,6 +1255,9 @@ components:
           description: Bản chính sách máy đã dùng để tính (từ /pos/promotions). Server so với bản hiệu lực → Order.policyFindings
           items: { $ref: '#/components/schemas/PolicyRef' }
         id: { type: string, description: UUID v7 do client sinh, cố định theo tab hoá đơn }
+        branchCode:
+          type: string
+          description: Chi nhánh bán (mã shop). Trùng header X-Branch; module pos của kế toán chưa đọc được header nên máy gửi thêm ở thân đơn (D-MP-8)
         reservedCode: { type: string, maxLength: 12 }
         businessDate: { type: string, format: date }
         shiftId: { type: string }
