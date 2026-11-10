@@ -41,7 +41,7 @@ POS **không gửi số tài khoản**: chỉ gửi kết quả (dòng nào là 
 | Kết quả trên đơn | Rule Contract | `reasonCode` đề xuất | Ghi nhận | Căn cứ đã chốt / cần chốt |
 |---|---|---|---|---|
 | Dòng bán, có hoặc không giảm giá ngay trên hoá đơn (CTKM, voucher đổi điểm, voucher "tương đương tiền") | `sale.promo.discount@1` | `XBA` (xuất bán tại cửa hàng) | Doanh thu và thuế theo giá **đã giảm**; không dùng TK giảm trừ | A4 (05/11): voucher = chiết khấu |
-| Dòng quà kèm mua (mua X tặng Y, quà theo tổng đơn, món rẻ nhất, hộp tặng cùng mã) | `buy_x_get_y@1`, `custom@1` | **cần chốt:** `XQUA` hoặc `XTA1.4` | Giá vốn → 64184 (chi phí khuyến mại), **theo giá vốn**; hoá đơn giá 0 | A3 (05/11): mọi quà vào 64184 theo giá vốn. **Lệch:** danh mục Core đặt cờ `costAtSalePrice` cho `XTA1.4` (tính theo **giá bán**); `XQUA` tính theo giá vốn (`docs/nghiep-vu/08-mua-hang.md`). Theo A3 thì dùng `XQUA`, hoặc bỏ cờ `costAtSalePrice` của `XTA1.4`. Ví dụ ở PHASE-031 · 10 §8 đang dùng `XTA1.4` |
+| Dòng quà kèm mua (mua X tặng Y, quà theo tổng đơn, món rẻ nhất, hộp tặng cùng mã) | `buy_x_get_y@1`, `custom@1` | **`XTA1.4`** — chốt 09/11: làm giống Core | Giá vốn → 64184 (chi phí khuyến mại), **theo giá vốn**; hoá đơn giá 0 | A3 (05/11): mọi quà vào 64184 theo giá vốn. **Lệch:** danh mục Core đặt cờ `costAtSalePrice` cho `XTA1.4` (tính theo **giá bán**); `XQUA` tính theo giá vốn (`docs/nghiep-vu/08-mua-hang.md`). Theo A3 thì dùng `XQUA`, hoặc bỏ cờ `costAtSalePrice` của `XTA1.4`. Ví dụ ở PHASE-031 · 10 §8 đang dùng `XTA1.4` |
 | Quà / mẫu biếu không kèm mua | `custom@1` | `XQUA` | Giá vốn → chi phí | Như Core đang dùng |
 | CTKM do hãng / NPP tài trợ (khoản mục CTCS) | mọi loại, phạm vi có NCC | thêm `treatment` "phải thu NCC" | Bù trừ chi phí khuyến mại bằng phải thu NCC | A2: CTKM hãng gắn chương trình chiết khấu NCC bên Mua hàng. **Còn treo:** ý "khai nguồn chi phí khi tạo CTKM" |
 | Thưởng doanh số NPP | mua hàng | `CKNPP` | Theo PHASE-031 | Bên Mua hàng |
@@ -67,7 +67,7 @@ Mỗi CTKM mang mã **Vụ việc** (A1) để cộng chi phí theo chương tr�
 
 | # | Việc | Ai |
 |---|---|---|
-| 1 | Chốt bảng `reasonCode` ở §3, nhất là `XQUA` hay `XTA1.4` cho quà kèm mua | kế toán trưởng (S031-14) |
+| 1 | ~~`XQUA` hay `XTA1.4` cho quà kèm mua~~ — chốt 09/11 (Hoàng): làm giống Core, dùng `XTA1.4`. Còn: kế toán trưởng xác nhận cả bảng §3 | kế toán trưởng (S031-14) |
 | 2 | Mở PR dòng giữ chỗ §5 | Hoàng / nhóm Lõi |
 | 3 | Rule Contract cho loại 13 / 14 / 15 (đang `custom@1`) | đề xuất bậc 4 cho nhóm Lõi |
 | 4 | Chạy `tests/test-policy-registry.php` trên LocalWP (site thegioisua phải bật) | Hoàng / đội POS |
