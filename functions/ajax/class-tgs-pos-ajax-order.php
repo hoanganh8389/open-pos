@@ -1081,6 +1081,8 @@ class TGS_POS_Ajax_Order
             'code_reassigned' => $result['code_reassigned'] ?? self::$sale_code_reassigned_from,
             'promo_split' => $promo_split,
             'has_promo_split' => $promo_split ? 1 : 0,
+            // Quà dùng mã còn gửi thuế (chế độ cảnh báo): JS hiện cho nhân viên.
+            'gift_tax_warning' => (string) ($result['gift_tax_warning'] ?? ''),
             // Trả về để màn hình hóa đơn biết đơn đã có ghi chú hay chưa —
             // this.orderNote phía POS đã bị xóa cùng giỏ hàng ở bước này.
             'order_note' => (string) ($args['order_note'] ?? ''),
@@ -4504,7 +4506,7 @@ class TGS_POS_Ajax_Order
                 continue;
             }
 
-            if (!TGS_POS_Order_Handler::is_promo_split_sku($product['sku'] ?? '')) {
+            if (!TGS_Item_Variant::is_internal($product['sku'] ?? '')) {
                 continue;
             }
 

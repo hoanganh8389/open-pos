@@ -29,7 +29,7 @@ class TGS_POS_Order_Handler
      * Nay TÁCH NGAY LÚC THANH TOÁN thành hai phiếu bán độc lập:
      *
      *   • Phiếu cha  <mã>   — hàng chính, là phiếu đi lên cơ quan thuế
-     *   • Phiếu con  <mã>Z  — toàn hàng mã Z, KHÔNG gửi thuế (xem filter
+     *   • Phiếu con  <mã>Z  — toàn hàng Biến thể Nội bộ, KHÔNG gửi thuế (xem filter
      *                          `tgs_pos_send_promo_split_to_tax`)
      *
      * Phiếu con là một phiếu bán đầy đủ: local_ledger + meta + items + phiếu
@@ -37,16 +37,6 @@ class TGS_POS_Order_Handler
      * chú nêu rõ mã phiếu gốc. Nhờ vậy hoàn hàng, tra cứu, in bill đều làm
      * việc trên một phiếu bán bình thường.
      */
-
-    /** Dòng hàng thuộc phiếu tách khi SKU kết thúc bằng chữ Z */
-    public static function is_promo_split_sku($sku)
-    {
-        $sku = strtoupper(trim((string) $sku));
-        $is_promo = $sku !== '' && substr($sku, -1) === 'Z';
-
-        /* Site nào có quy ước khác thì đổi ở đây, không phải sửa luồng bán */
-        return (bool) apply_filters('tgs_pos_is_promo_split_sku', $is_promo, $sku);
-    }
 
     /** Hậu tố mã phiếu tách — giữ nguyên cách phần mềm cũ đặt tên */
     public static function promo_split_code_suffix()
@@ -58,7 +48,7 @@ class TGS_POS_Order_Handler
      * Chia payload dòng hàng thành hai phiếu (bill chính + bill Z).
      *
      * Dòng vào nhóm PROMO (bill Z) khi một trong hai:
-     *   • SKU đuôi Z — luật cũ.
+     *   • Mặt hàng không gửi lên thuế (TGS_Item_Variant::sends_tax = false; Nội bộ luôn thế).
      *   • QUÀ 0đ của sữa dưới 24 tháng — luật thuế không cho khuyến mãi nhóm
      *     này nên quà phải nằm ở phiếu tách riêng, KHÔNG kèm lên hoá đơn thuế.
      *     Trước đây để ở bill chính rồi "gạch ngang" ở màn gửi thuế; nay tách
@@ -72,13 +62,14 @@ class TGS_POS_Order_Handler
     {
         $main = [];
         $promo = [];
+        TGS_Item_Variant::prime(array_column(array_filter($products_data, 'is_array'), 'sku'));
 
         foreach ($products_data as $product) {
             if (!is_array($product)) {
                 continue;
             }
 
-            if (self::is_promo_split_sku($product['sku'] ?? '')) {
+            if (!TGS_Item_Variant::sends_tax($product['sku'] ?? '')) {
                 $promo[] = $product;
                 continue;
             }
@@ -305,6 +296,23 @@ class TGS_POS_Order_Handler
                 . 'Đơn chỉ có hàng tặng / hàng 0đ thì thêm ít nhất một món có tiền (vd kẹo cao su) rồi thanh toán lại.'
             );
         }
+        // Quà phải là mã không gửi thuế (TGS_POS_Gift_Tax_Guard): chế độ chặn thì dừng ở đây, cảnh báo thì ghi lại sau khi ra đơn.
+        $gift_offenders = TGS_POS_Gift_Tax_Guard::offenders((array) ($args['products_data'] ?? []));
+        if ($gift_offenders && TGS_POS_Gift_Tax_Guard::mode() === TGS_POS_Gift_Tax_Guard::MODE_BLOCK) {
+            return new WP_Error('gift_needs_no_tax_code', TGS_POS_Gift_Tax_Guard::message($gift_offenders, true), ['gift_tax_offenders' => $gift_offenders]);
+        }
+        $result = self::create_order_guarded($args);
+        if ($gift_offenders && is_array($result) && !empty($result['order_id'])) {
+            TGS_POS_Gift_Tax_Guard::record($result['order_id'], $gift_offenders);
+            $result['gift_tax_warning'] = TGS_POS_Gift_Tax_Guard::message($gift_offenders, false);
+        }
+        return $result;
+    }
+
+    /** Chốt đơn có khoá tồn (phần cũ của create_order). */
+    private static function create_order_guarded($args)
+    {
+        global $wpdb;
         if (!apply_filters('tgs_pos_enforce_stock_on_create', true, $args)) {
             return self::create_order_unlocked($args);
         }
