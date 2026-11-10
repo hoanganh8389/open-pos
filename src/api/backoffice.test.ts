@@ -28,7 +28,7 @@ beforeEach(async () => {
 
 // Phiếu hoàn lấy ngày theo giờ máy, nên đơn cũng phải là hôm nay để lọc cùng khoảng.
 const TODAY = localBusinessDate()
-const BIOMIL = '100021001' // 325.000đ, 8% — chương trình 103 tặng 1 hộp Me n Mil mã Z khi mua 2
+const BIOMIL = '100021001' // 325.000đ, 8% — chương trình 103 tặng 1 hộp Me n Mil (mã Nội bộ, không gửi thuế) khi mua 2
 const KUN = '160219002' // 14.000đ
 
 /** Đơn tiền mặt (đủ tiền) của một mã; promoIds = chương trình tick (dòng quà dựng như máy bán). */
@@ -67,13 +67,70 @@ const sell = async (d: OrderDraft) => (await submitOrder(d, uuidv7())).order
 const post = <T>(path: string, body: unknown, key = uuidv7()) => request<T>(path, { method: 'POST', body, idempotencyKey: key }).then((r) => r.data)
 const returnDraft = (order: Order, lines: { lineId: string; qty: number }[], over = {}) => ({ id: uuidv7(), orderId: order.id, lines, refundMethod: 'cash', reason: 'Khách đổi ý', ...over })
 
+/** Đổi ô của một mặt hàng trong danh mục giả (bản sao, không đụng fixture dùng chung). */
+const setProduct = (sku: string, over: Partial<NonNullable<ReturnType<typeof db.productsBySku.get>>>) => {
+  const p = db.productsBySku.get(sku)!
+  db.productsBySku.set(sku, { ...p, ...over })
+}
+
 describe('bill Z', () => {
-  it('quà 0đ mã đuôi Z tự tách sang bill Z (mã đơn + Z), bill chính chỉ còn hàng khai thuế', async () => {
+  it('quà 0đ mã không gửi thuế (Nội bộ) tự tách sang bill Z (mã đơn + Z), bill chính chỉ còn hàng gửi thuế', async () => {
     const order = await sell(draft(BIOMIL, 2, [103]))
     expect(order.lines.map((l) => l.sku)).toEqual([BIOMIL])
-    expect(order.zBill).toEqual({ code: `${order.code}Z`, lines: [expect.objectContaining({ sku: '100045001Z', amount: 0, isGift: true })] })
+    expect(order.lines[0]).toMatchObject({ sendTax: true })
+    expect(order.zBill).toEqual({ code: `${order.code}Z`, lines: [expect.objectContaining({ sku: '100045001Z', amount: 0, isGift: true, sendTax: false })] })
+    expect(order.giftTaxWarnings).toBeUndefined()
   })
 
+  it('tách theo ô Gửi lên thuế, không đọc chữ cuối mã: mã số Nội bộ sang bill Z, giá ép 0đ', async () => {
+    // Mã mới chỉ là số (cha 110051001, con 11005100103). Danh mục có giá nhưng biến thể Nội bộ luôn bán 0đ.
+    const sku = '11005100103'
+    db.productsBySku.set(sku, { ...db.productsBySku.get(KUN)!, id: sku, sku, name: 'Bình sữa quà tặng', itemId: '01JC0000000000000000000000', variant: 'internal', sendTax: false })
+    db.stock.set(sku, 50)
+    const d = draft(KUN, 1)
+    d.lines.push({ lineId: uuidv7(), productId: sku, sku, unitName: d.lines[0]!.unitName, unitQty: 1, clientUnitPrice: 0 })
+    const order = await sell(d)
+    expect(order.lines.map((l) => l.sku)).toEqual([KUN])
+    expect(order.zBill?.lines).toEqual([expect.objectContaining({ sku, unitPrice: 0, amount: 0, sendTax: false, itemId: '01JC0000000000000000000000' })])
+  })
+
+  it('mã còn đuôi Z nhưng ô Gửi lên thuế bật thì ở lại bill chính', async () => {
+    setProduct('100045001Z', { variant: 'normal', sendTax: true })
+    const order = await sell(draft(BIOMIL, 2, [103]))
+    expect(order.zBill).toBeUndefined()
+    expect(order.lines.map((l) => l.sku)).toEqual([BIOMIL, '100045001Z'])
+  })
+
+  it('mã không gửi thuế mà thu tiền: không tách gì (phiếu thu khớp phiếu bán), dòng mang cờ không gửi thuế', async () => {
+    setProduct(KUN, { variant: 'clip', sendTax: false })
+    const order = await sell(draft(KUN, 2))
+    expect(order.zBill).toBeUndefined()
+    expect(order.lines).toEqual([expect.objectContaining({ sku: KUN, sendTax: false })])
+    expect(order.lines[0]!.amount).toBeGreaterThan(0)
+  })
+})
+
+describe('quà phải là mã không gửi thuế', () => {
+  it('chế độ cảnh báo (mặc định): tặng mã có gửi thuế vẫn ra đơn, đơn ghi lại mã sai', async () => {
+    setProduct('100045001Z', { variant: 'normal', sendTax: true })
+    expect(boot.giftTaxMode).toBe('warn')
+    const order = await sell(draft(BIOMIL, 2, [103]))
+    expect(order.giftTaxWarnings).toEqual([{ sku: '100045001Z', name: expect.any(String), qty: 1 }])
+  })
+
+  it('chế độ chặn: từ chối đơn GIFT_TAX_SKU, nêu mã sai; tặng đúng mã quà thì vẫn bán được', async () => {
+    db.giftTaxMode = 'block'
+    expect((await api.get<Bootstrap>('/pos/bootstrap')).giftTaxMode).toBe('block')
+    expect(await sell(draft(BIOMIL, 2, [103]))).toMatchObject({ zBill: expect.anything() })
+    setProduct('100045001Z', { variant: 'normal', sendTax: true })
+    const err = await sell(draft(BIOMIL, 2, [103])).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err).toMatchObject({ code: 'GIFT_TAX_SKU', details: [{ sku: '100045001Z', name: expect.any(String), qty: 1 }] })
+    expect((err as ApiError).message).toContain('Không ra được đơn')
+  })
+})
+
+describe('bill Z (chuyển tay)', () => {
   it('chuyển tay dòng 0đ sang bill Z; dòng có tiền → 409', async () => {
     const order = await sell(draft(KUN, 1))
     await expect(post(`/pos/orders/${order.id}/lines/${order.lines[0]!.lineId}/move-to-z`, {})).rejects.toMatchObject({ code: 'CONFLICT' })

@@ -9,7 +9,7 @@ import { fail, guard, ok, url } from '../../respond'
 
 // 🧪 Hoá đơn điện tử giả: phía WP (tgs_pos einvoice/sale + AJAX của tgs-viettel-invoice) và phía PG (invoice-buyer).
 // Bám hành vi plugin thật (tgs-viettel-invoice.php): không phát hành lại phiếu đã xong; hàng chính dưới 24 tháng phải
-// xác nhận (step under24_warning); lần trước dở dang thì chỉ "Gửi lại"; bill chính rỗng (toàn hàng Z) → nothing_to_send.
+// xác nhận (step under24_warning); lần trước dở dang thì chỉ "Gửi lại"; bill chính không còn dòng gửi thuế → nothing_to_send.
 // Kịch bản `einvoice_fail`: lần phát hành đầu lỗi ở bước gửi CQT (để thử nút Gửi lại).
 
 function ledgerIdOf(orderId: string): number {
@@ -40,7 +40,7 @@ function itemOf(l: OrderLine, i: number): EinvoiceItem {
     tax_amount: l.taxAmount,
     is_gift: !!l.isGift,
     is_under24_promo_danger: false,
-    is_sku_ends_z: /Z$/i.test(l.sku),
+    is_no_tax: l.sendTax === false,
   }
 }
 
@@ -55,7 +55,7 @@ function reviewOf(order: Order): EinvoiceReview {
     all_items: items,
     has_under24_main: under24.length > 0,
     under24_main_skus: under24,
-    nothing_to_send: items.length === 0,
+    nothing_to_send: items.every((x) => x.is_no_tax),
     sale_code: order.code,
     sale_date: order.createdAt,
     customer: {

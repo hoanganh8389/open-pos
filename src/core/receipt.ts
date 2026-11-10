@@ -126,7 +126,7 @@ export function buildReceipt(
 }
 
 /**
- * Bill Z (hàng 0đ không khai thuế: mã đuôi Z, quà chuyển tay) in ngay sau bill chính trong cùng một lượt in, như POS
+ * Bill Z (dòng 0đ của mã không gửi thuế — ô Gửi lên thuế, không đọc chữ cuối mã — và dòng chuyển tay) in ngay sau bill chính trong cùng một lượt in, như POS
  * cũ (docs bill-z-va-hang-tang.md). Không có bill Z thì null.
  */
 export function buildZReceipt(order: Order, ctx: Parameters<typeof buildReceipt>[1]): ReceiptModel | null {

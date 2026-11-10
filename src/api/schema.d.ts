@@ -1491,6 +1491,11 @@ export interface components {
             promotionsVersion: string;
             /** @description Phiên bản chương trình điểm (GET /pos/loyalty/program) */
             loyaltyVersion?: string;
+            /**
+             * @description Luật quà phải là mã không gửi thuế (site option tgs_pos_gift_tax_mode): warn = vẫn bán và báo; block = chặn chốt đơn. Không có = warn
+             * @enum {string}
+             */
+            giftTaxMode?: "warn" | "block";
         };
         BootstrapEnvelope: {
             /** @constant */
@@ -1516,7 +1521,17 @@ export interface components {
             groupCode: string;
             /** @description Nhiều mã cách nhau bằng "/" */
             barcode: string;
-            isGift: boolean;
+            /** @description Định danh bất biến của mặt hàng (ULID kế toán cấp); null = chưa kéo từ kế toán. Mã hàng có thể đổi, itemId thì không */
+            itemId?: string | null;
+            /** @description itemId của mã cha (họ mã một cấp). Không nhầm với mã con theo hạn sử dụng */
+            parentItemId?: string | null;
+            /**
+             * @description Ô Biến thể (tgs_shop_management/docs/ma-hang-so-va-bien-the.md), thay cho chữ cuối mã cũ: Z Nội bộ, Q Kẹp quà, B Cận date, T Theo chương trình, K Chia giá, M Khuyến mại. Chỉ dùng để hiển thị và ép giá 0đ cho Nội bộ, KHÔNG dùng để quyết định thuế. Không đọc chữ cuối mã, không đọc tên hàng.
+             * @enum {string}
+             */
+            variant: "normal" | "internal" | "clip" | "expiry" | "program" | "share" | "promo" | "legacy";
+            /** @description Ô Gửi lên thuế: căn cứ DUY NHẤT để tách khỏi thuế. false = không lên hoá đơn thuế (dòng 0đ sang bill Z, dòng có tiền ở lại bill chính nhưng bị loại khỏi hoá đơn). Nội bộ luôn false. */
+            sendTax: boolean;
             /** @description Các ĐVT bán được (Hộp, Lốc_4, Thùng_48…) kèm giá trọn 1 ĐVT theo bảng giá của chi nhánh, thiếu thì bảng giá công ty (docs GIA_VA_DON_VI_TINH.md). Không có = chỉ bán theo `unitName` với giá `price`. */
             units?: components["schemas"]["SaleUnit"][];
         };
@@ -1881,6 +1896,10 @@ export interface components {
             /** @description Tiền hàng chưa thuế sau giảm giá */
             amount: components["schemas"]["Vnd"];
             taxAmount: components["schemas"]["Vnd"];
+            /** @description Product.itemId lúc bán (kế toán khớp dòng theo itemId, mã chỉ để đọc) */
+            itemId?: string | null;
+            /** @description Product.sendTax lúc bán; false = không lên hoá đơn thuế. Không có (đơn cũ) = true */
+            sendTax?: boolean;
         };
         Order: {
             id: string;
@@ -1915,6 +1934,12 @@ export interface components {
             branch?: components["schemas"]["OrderBranch"];
             /** @description Bản chính sách server dùng khi tính lại đơn (đi tiếp vào sự việc gửi kế toán, truy vết chính sách@bản#băm) */
             policyRefs?: components["schemas"]["PolicyRef"][];
+            /** @description Quà dùng mã CÓ gửi thuế (luật "quà phải là mã không gửi thuế", chế độ cảnh báo): đơn vẫn nhận, thu ngân được báo, WP ghi vào local_ledger_advance_meta.gift_tax_warnings để báo cáo. Chế độ chặn thì đơn bị từ chối (GIFT_TAX_SKU) */
+            giftTaxWarnings?: {
+                sku: string;
+                name: string;
+                qty: number;
+            }[];
             /** @description Lệch giữa tham chiếu máy gửi và bản hiệu lực (POL-STALE-001 bán bằng bản cũ…); đơn vẫn được nhận */
             policyFindings?: components["schemas"]["PolicyFinding"][];
             /** @description Tổng tiền đã hoàn của đơn (các phiếu hoàn) */
@@ -2037,7 +2062,7 @@ export interface components {
                 [key: string]: number;
             };
         };
-        /** @description Bill Z: hàng 0đ không khai thuế (mã đuôi Z, quà chuyển tay) — phiếu bán riêng, cha là đơn này (docs bill-z-va-hang-tang.md) */
+        /** @description Bill Z: dòng 0đ của mặt hàng không gửi thuế (sendTax = false) và dòng chuyển tay — phiếu bán riêng, cha là đơn này. Có dòng không gửi thuế mà thu tiền thì không tách (phiếu thu phải khớp phiếu bán). Mã bill Z = mã đơn + Z là quy ước mã phiếu, không phải mã hàng */
         ZBill: {
             /** @description Mã đơn + Z */
             code: string;

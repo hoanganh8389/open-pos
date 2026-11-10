@@ -4,7 +4,7 @@ import products from '@/mocks/fixtures/products.json'
 import { buildCatalogIndex, findExact, searchCatalog } from './searchCatalog'
 
 const p = (sku: string, name: string, barcode = sku): Product => ({
-  id: sku, sku, name, unitName: 'Hộp', price: 1000, taxRate: 8, groupCode: '', barcode, isGift: false,
+  id: sku, sku, name, unitName: 'Hộp', price: 1000, taxRate: 8, groupCode: '', barcode, variant: 'normal' as const, sendTax: true,
 })
 
 describe('searchCatalog', () => {

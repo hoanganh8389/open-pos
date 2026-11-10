@@ -23,7 +23,7 @@ beforeEach(async () => {
 })
 afterEach(() => server.resetHandlers())
 
-const products = () => db.products.filter((x) => !x.isGift && x.taxRate !== null && x.price >= 10000 && (db.stock.get(x.sku) ?? 0) >= 5 && !/Z$/.test(x.sku))
+const products = () => db.products.filter((x) => x.sendTax && x.taxRate !== null && x.price >= 10000 && (db.stock.get(x.sku) ?? 0) >= 5)
 
 function draft(p: Product, qty: number, over: Partial<OrderDraft> = {}): OrderDraft {
   const { total } = cartTotals([{ sku: p.sku, unitPrice: p.price, qty, taxRate: p.taxRate }])

@@ -16,6 +16,7 @@ const messages: Partial<Record<ErrorCode | ClientCode, string>> = {
   NOT_SELLABLE: 'Có mặt hàng chỉ dùng cho xuất điều chỉnh, không bán được.',
   PROMOTION_INCOMPLETE: 'Còn khuyến mãi chưa chọn đủ quà.',
   GIFT_NOT_APPROVED: 'Quà ngoài chưa được duyệt.',
+  // GIFT_TAX_SKU: không có câu cố định, dùng câu của server vì câu đó nêu đúng mã đang tặng sai.
   DUPLICATE_SALE_SUSPECTED: 'Có đơn cùng số tiền vừa bán. Xác nhận đây không phải đơn trùng.',
   BELOW_MIN_TOTAL: 'Tổng đơn thấp hơn mức tối thiểu.',
   CASH_INSUFFICIENT: 'Tiền khách đưa ít hơn số phải thu.',

@@ -2,7 +2,9 @@ import { HttpResponse, http } from 'msw'
 import { checkPolicyRefs, computePromotions, findSaleUnit, policyRefOf, type LedgerEntry, isFullPhone, lineAmounts, normalizePhone, requestHash, validateSplitParts, type ErrorCode, type PromoCartLine } from '@tgs/pos-core'
 import type { CreateOrderResult, Customer, Order, OrderDraft, OrderLine, PromotionPolicy, QrNotify, ReturnDraft, ReturnOrder } from '@/api/types'
 import { messageFor } from '@/core/messages/vi'
-import { productUnits } from '@/features/catalog/productUnits'
+import { productUnits, sendsTax } from '@/features/catalog/productUnits'
+import { splitZBill, zBillCode } from '@/core/zBill'
+import { giftTaxMessage, giftTaxOffenders } from '@/core/giftTax'
 import { buildPromoLookups, promoId, promoNow } from '@/features/promotions/promoLookups'
 import { settleLoyalty } from '../../fakeLoyalty'
 import { MIN_TOTAL, PAYMENT_METHODS, SALE_SOURCES, availableQty, currentPromotions, db, recordPromotionUsage, releaseReservations, takeSaleCode } from '../../db'
@@ -263,6 +265,16 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
     if (!product) return error('VALIDATION_ERROR', 422, { sku: g.sku }, `Không có mã ${g.sku}`)
     lines.push({ ...g, name: product.name, unitRatio: 1, unitPrice: 0, taxRate: product.taxRate ?? 0, amount: 0, taxAmount: 0, promoDiscount: 0, promotions: [] })
   }
+  // Ô Gửi lên thuế / item_id của mặt hàng chụp vào từng dòng lúc bán: bill Z, hoá đơn, hoàn hàng đọc từ đây.
+  for (const l of lines) {
+    const product = db.productsBySku.get(l.sku)
+    l.sendTax = sendsTax(product)
+    if (product?.itemId) l.itemId = product.itemId
+  }
+  // Quà phải là mã không gửi thuế (tgs_pos TGS_POS_Gift_Tax_Guard): chế độ chặn thì từ chối, cảnh báo thì vẫn nhận
+  // và ghi vào đơn. Đơn offline luôn nhận (khách đã cầm hàng).
+  const giftTaxWarnings = giftTaxOffenders(lines)
+  if (giftTaxWarnings.length && db.giftTaxMode === 'block' && !offline) return error('GIFT_TAX_SKU', 422, giftTaxWarnings, giftTaxMessage(giftTaxWarnings, true))
   // Đơn offline vẫn nhận mã chưa khai thuế (tính 0%) để không mất đơn; kế toán xử lý sau.
   if (untaxed.length && !offline) return error('TAX_NOT_DECLARED', 422, untaxed.map((sku) => ({ sku })))
   const subtotal = lines.reduce((sum, l) => sum + l.amount, 0)
@@ -339,10 +351,8 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
     const v = db.vouchers.get(c)
     if (v) db.vouchers.set(c, { ...v, status: 'used', usedOrderCode: code })
   }
-  // Bill Z (docs bill-z-va-hang-tang.md luật 1): dòng 0đ mã đuôi Z tách sang phiếu riêng, không khai thuế. Dòng có
-  // tiền thì không tách (lệch phiếu thu). Quà sữa dưới 24 tháng cũng vào bill Z — cần cờ tuổi hàng từ danh mục, chưa có.
-  const zLines = lines.filter((l) => /Z$/i.test(l.sku) && l.amount + l.taxAmount === 0)
-  const mainLines = lines.filter((l) => !zLines.includes(l))
+  // Bill Z theo ô Gửi lên thuế, cùng luật với POS cũ và bán dự phòng (core/zBill.ts).
+  const { main: mainLines, z: zLines } = splitZBill(lines)
   const policies = currentPromotions()
   const promotions = orderPromotions(promo.applied, lines, couponCodes, policies)
   // Tham chiếu chính sách (PHASE-031): bản server dùng khi tính lại; so với bản máy gửi → cảnh báo, không chặn.
@@ -364,7 +374,7 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
     createdAt: new Date().toISOString(),
     customer: { id: customer?.id ?? '', name: customer?.name ?? 'Khách lẻ', phone: customer?.phone ?? '' },
     lines: mainLines,
-    ...(zLines.length ? { zBill: { code: `${code}Z`, lines: zLines } } : {}),
+    ...(zLines.length ? { zBill: { code: zBillCode(code), lines: zLines } } : {}),
     subtotal,
     taxTotal,
     total,
@@ -375,6 +385,7 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
     promotions,
     ...(policyRefs.length ? { policyRefs } : {}),
     ...(policyFindings.length ? { policyFindings } : {}),
+    ...(giftTaxWarnings.length ? { giftTaxWarnings } : {}),
     ...(loyalty ? { loyalty } : {}),
     ...(usedVouchers.length ? { usedVouchers } : {}),
     mirror: { status: 'pending' },

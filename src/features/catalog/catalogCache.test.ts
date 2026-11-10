@@ -4,7 +4,7 @@ import type { CatalogSnapshot, Product } from '@/api/types'
 import { PosDb } from '@/core/db'
 import { loadCatalog, readCatalog } from './catalogCache'
 
-const p = (sku: string): Product => ({ id: sku, sku, name: sku, unitName: 'Hộp', price: 1000, taxRate: 8, groupCode: '', barcode: sku, isGift: false })
+const p = (sku: string): Product => ({ id: sku, sku, name: sku, unitName: 'Hộp', price: 1000, taxRate: 8, groupCode: '', barcode: sku, variant: 'normal' as const, sendTax: true })
 const snap = (version: string, skus: string[]): CatalogSnapshot => ({ version, cursor: version, items: skus.map(p) })
 const offline = () => Promise.reject(new Error('mất mạng'))
 let db: PosDb
@@ -30,6 +30,15 @@ describe('danh mục lưu trên máy', () => {
     const r = await loadCatalog(db, 'v1', fetch)
     expect(r.source).toBe('cache')
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('bản lưu trước khi có ô Gửi lên thuế: tải lại dù cùng phiên bản; mất mạng thì dùng tạm', async () => {
+    const old = { ...snap('v1', ['A']), items: [{ id: 'A', sku: 'A', name: 'A', unitName: 'Hộp', price: 1000, taxRate: 8, groupCode: '', barcode: 'A' }] }
+    await db.kv.put({ key: 'catalog.snapshot', value: { ...old, savedAt: 1 } })
+    expect((await loadCatalog(db, 'v1', offline)).source).toBe('stale')
+    const r = await loadCatalog(db, 'v1', () => Promise.resolve(snap('v1', ['A'])))
+    expect(r.source).toBe('network')
+    expect(r.items[0]).toMatchObject({ variant: 'normal', sendTax: true })
   })
 
   it('chưa biết phiên bản (bootstrap chưa có / mất mạng) mà có bản lưu: dùng luôn', async () => {

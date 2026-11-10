@@ -176,6 +176,7 @@ function Panel({ order: initial, onClose }: { order: Order; onClose: () => void 
                   <span>
                     {it.name} × {it.quantity}
                     {review.under24_main_skus.includes(it.sku) && <span className="ml-2 text-xs text-destructive">dưới 24 tháng</span>}
+                    {it.is_no_tax && <span className="ml-2 text-xs text-muted-foreground">mã không gửi thuế, không lên hoá đơn</span>}
                   </span>
                   <span>{formatVnd(it.price * it.quantity - it.discount_amount)}</span>
                 </li>
@@ -191,7 +192,8 @@ function Panel({ order: initial, onClose }: { order: Order; onClose: () => void 
                     <label className="flex items-center gap-2">
                       <input
                         type="checkbox"
-                        checked={excluded.has(g.sku)}
+                        checked={g.is_no_tax || excluded.has(g.sku)}
+                        disabled={g.is_no_tax}
                         onChange={(e) =>
                           setExcluded((s) => {
                             const n = new Set(s)
@@ -201,7 +203,7 @@ function Panel({ order: initial, onClose }: { order: Order; onClose: () => void 
                           })
                         }
                       />
-                      {g.name} × {g.quantity} — không gửi thuế (KM sữa dưới 24 tháng)
+                      {g.name} × {g.quantity} — {g.is_no_tax ? 'mã không gửi thuế' : 'không gửi thuế (KM sữa dưới 24 tháng)'}
                     </label>
                   </li>
                 ))}

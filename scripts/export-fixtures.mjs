@@ -58,7 +58,8 @@ function productsFromDb() {
   const sql = `
     SELECT json_agg(json_build_object(
       'sku', p.sku, 'name', p.name, 'unit', p.unit, 'groupCode', p.group_code, 'barcode', p.barcode,
-      'taxRate', t.rate, 'isKct', p.is_kct, 'noSale', p.no_sale, 'isActive', p.is_active) ORDER BY p.sku)
+      'taxRate', t.rate, 'isKct', p.is_kct, 'noSale', p.no_sale, 'isActive', p.is_active,
+      'variantCode', p.variant_code, 'sendToTax', p.send_to_tax, 'itemId', p.item_id) ORDER BY p.sku)
     FROM products p JOIN tenants tn ON tn.id = p.tenant_id
     LEFT JOIN tax_codes t ON t.tenant_id = p.tenant_id AND t.code = p.tax_out_code
     WHERE tn.code = 'tgs'`
@@ -102,11 +103,17 @@ const toProduct = (k, w) => ({
   groupCode: k.groupCode ?? '',
   // Barcode: kế toán (khi đã nạp) ưu tiên, rồi tới WP; không có thì dùng SKU để quét thử được.
   barcode: k.barcode || w?.barcode || k.sku,
-  isGift: k.sku.endsWith('Z'),
+  // Ô Biến thể / Gửi lên thuế / item_id do kế toán cấp (0092, 0093, 0070). Không đọc chữ cuối mã
+  // (tgs_shop_management/docs/ma-hang-so-va-bien-the.md). Nội bộ luôn không gửi thuế.
+  itemId: k.itemId ?? null,
+  ...(k.parentItemId ? { parentItemId: k.parentItemId } : {}),
+  variant: k.variantCode ?? 'normal',
+  sendTax: (k.variantCode ?? 'normal') !== 'internal' && k.sendToTax !== false,
 })
 
 const priced = ketoan.filter((k) => !k.noSale && wp.get(k.sku)?.priceAfterTax > 0).map((k) => toProduct(k, wp.get(k.sku)))
-const gifts = ketoan.filter((k) => k.sku.endsWith('Z') && !(wp.get(k.sku)?.priceAfterTax > 0)).slice(0, GIFTS).map((k) => toProduct(k, wp.get(k.sku)))
+// Hàng tặng: biến thể Nội bộ chưa có giá ở WP.
+const gifts = ketoan.filter((k) => k.variantCode === 'internal' && !(wp.get(k.sku)?.priceAfterTax > 0)).slice(0, GIFTS).map((k) => toProduct(k, wp.get(k.sku)))
 const products = [...priced, ...gifts]
 
 const stock = Object.fromEntries(

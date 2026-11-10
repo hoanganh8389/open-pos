@@ -10,7 +10,13 @@ export const TAB_TTL_MS = 8 * 3600 * 1000
 export const MAX_TABS = 10
 
 /** `unitName` / `price`: ĐVT gốc (nhỏ nhất) và giá của nó; `units`: các ĐVT bán được kèm giá (luôn có ít nhất ĐVT gốc). */
-export type CartProduct = Pick<Product, 'id' | 'sku' | 'name' | 'unitName' | 'price' | 'taxRate'> & { units: SaleUnit[] }
+export type CartProduct = Pick<Product, 'id' | 'sku' | 'name' | 'unitName' | 'price' | 'taxRate'> & {
+  units: SaleUnit[]
+  /** Ô Biến thể / Gửi lên thuế của mặt hàng. Giỏ lưu từ bản cũ không có: coi như Thường, có gửi thuế. */
+  variant?: Product['variant']
+  sendTax?: boolean
+  itemId?: string
+}
 
 export type CartLine = {
   lineId: string
@@ -331,7 +337,8 @@ export function syncCatalog(
       const fields = unitFields(unit)
       const same =
         fields.unitPrice === l.unitPrice && fields.ratio === l.ratio && fields.unit === l.unit &&
-        next.taxRate === l.product.taxRate && next.name === l.product.name
+        next.taxRate === l.product.taxRate && next.name === l.product.name &&
+        next.variant === l.product.variant && next.sendTax === l.product.sendTax
       if (same && JSON.stringify(next.units) === JSON.stringify(l.product.units)) return l
       if (fields.unitPrice !== l.unitPrice) repriced.add(l.product.sku)
       changed = true
@@ -344,7 +351,18 @@ export function syncCatalog(
 }
 
 export function toCartProduct(p: Product): CartProduct {
-  return { id: p.id, sku: p.sku, name: p.name, unitName: p.unitName, price: p.price, taxRate: p.taxRate, units: productUnits(p) }
+  return {
+    id: p.id,
+    sku: p.sku,
+    name: p.name,
+    unitName: p.unitName,
+    price: p.price,
+    taxRate: p.taxRate,
+    variant: p.variant,
+    sendTax: p.sendTax,
+    ...(p.itemId ? { itemId: p.itemId } : {}),
+    units: productUnits(p),
+  }
 }
 
 /** Dòng giỏ đã lưu ở bản trước khi có ĐVT bán: chưa có `unit` / `ratio` / `unitPrice` / `product.units`. */

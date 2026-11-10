@@ -21,12 +21,11 @@ Cập nhật mỗi lần ghi tiến độ. Xong việc nào thì gạch khỏi �
 | 6 | 64 lỗi lint có sẵn trong code JS cũ của prototype (`npm run lint:all`) | Sửa dần khi làm lại từng màn |
 | 19 | Gửi phòng kế toán `docs/CAU-HOI-KE-TOAN-GON.md` (bản gọn, 22 câu A–H; bản đầy đủ `CAU-HOI-KE-TOAN-BANHANG-CTKM.md`) | Chờ người dùng gửi; trả lời về thì cập nhật `YEU-CAU-BANHANG-CTKM.md` |
 | 22 | Đổi hàng / hoàn shop khác: code xong 09/11 theo đề xuất G2 (ghi ở shop nhận trả) và luật "quà phải trả kèm" | Còn chờ: duyệt G2; G1 (nếu sau này cho giữ quà thì trừ theo giá nào); module `pos` thật làm `POST /pos/exchanges` trong một giao dịch |
-| 29 | Ghi commit 3 repo (`tgs_pos_react` nhánh `policy-refs`, `tgs_pos` nhánh `react`, `tgs_selling_policy` nhánh `policy-registry`) | Máy mới chưa có `git config user.name / user.email` — chờ người dùng đặt |
 | 23 | Màn sửa phiếu của `tgs_shop_management`, tách KM của Viettel: shop đã bật React bị hàng rào chặn, cần chuyển sang API hoặc tắt (docs 08 §6 mục 4) | Phía WP |
 | 25 | Bill Z nhận theo đuôi SKU "Z": kế toán bỏ mã ký tự, chuyển sang cờ sản phẩm khi có quy chế mã hàng mới | Chờ chị Hoa gửi quy chế mã hàng (§1d K1) |
 | 26 | Bộ dựng bản sao phiếu **hoàn** (`returnToMirror`) + bài so khớp với đơn POS cũ thật | Bộ dựng đơn bán (PHP `TGS_POS_Order_Mapper`) xong 09/11. Module `pos` bên tgs-ketoan chưa có; cần dump DB shop có đơn POS cũ |
 | 27 | Đặt `TGS_POS_API_URL` (gốc API module pos, tuyệt đối) trên WP thật cho cổng QR báo đơn đã trả | Thiếu thì tiền về vẫn ghi ở TTCK, báo module pos nằm hàng đợi |
-| 28 | Chính sách theo PHASE-031: kế toán trưởng chốt bảng reasonCode (`docs/POLICY-REGISTRY-TGS.md` §3, nhất là XQUA hay XTA1.4 cho quà); mở PR dòng giữ chỗ S031-16 ở CLAIMS.md của open-ketoan | Phần code TGS xong 07/11 (nhánh `policy-registry`, `policy-refs`) |
+| 28 | Chính sách theo PHASE-031: kế toán trưởng xác nhận bảng reasonCode (`docs/POLICY-REGISTRY-TGS.md` §3; quà kèm mua đã chốt 09/11 = `XTA1.4` như Core); S031-16 theo kế hoạch `docs/chinh-sach-ban/` (repo này) | Phần code TGS xong 07/11 (nhánh `policy-registry`, `policy-refs`) |
 | 24 | Bridge kế toán: lớp chặn thứ hai (bỏ qua dòng `local_ledger_source_id LIKE 'pg:%'` khi script ghi lại) | Plugin của người khác — báo người giữ `tgs_accounting_bridge` |
 | 7 | Gửi bên kế toán việc cần bên đó làm cho D13 = K: nạp giá / barcode / ĐVT quy đổi / lô, tồn tức thời tách khỏi định khoản, sửa con trỏ `feed` | **Gửi `tgs_pos/docs/ke-hoach-react-api/18-viec-can-ben-ke-toan-lam.md`** (gom #7, #9, #12) |
 
@@ -578,3 +577,61 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - PHP trên LocalWP: `test-policy-registry` 21/21, `test-ledger-mirror` 31/31, `test-qr-gateway` 24/24, **mới** `test-fallback-mapper` 23/23 (dọn sạch dữ liệu tạm).
 - **Chưa commit:** máy chưa có tên / email git (#29).
 - **Còn:** #11 (3 việc WP), #22 (chờ duyệt G2/G1), #26 (phiếu hoàn + so khớp đơn cũ), #28, #29.
+
+### 09/11 (tối) — Commit 3 repo; mở PHASE-032 bên open-ketoan theo chỉ đạo sếp
+- Commit (tác giả Võ Hoàng): `tgs_pos_react` `d06cc55` (nhánh `policy-refs`), `tgs_pos` `1da9ed1` (`react`), `tgs_selling_policy` `1d06be2` (`policy-registry`) — chờ push + mở PR.
+- Sếp chỉ đạo: sếp làm nền (Registry, Rule Contract, API); phần UI / UX, luồng, xử lý chi tiết thì mình làm trong open-ketoan qua nhánh PR, bản mẫu duyệt trước.
+- open-ketoan nhánh `docs/phase-032-ban-hang-chinh-sach-pos` (chỉ tài liệu): `docs/phases/PHASE-032-BAN-HANG-CHINH-SACH-KENH-POS/` — README, 00 (D032-1..7, Q032-1..6, đợt W0–W4, đề xuất Core P032-1..4), 10 (luồng), 40 (S032-1..17), bản mẫu `mockups/ban-hang-chinh-sach.html` 4 màn.
+- Không đụng tệp sếp đang giữ chỗ (W2b: `rule-contracts/**`, `policy.routes.ts`, `core/policies.ts`). `nhan-viec kiem` đạt; selfcheck chỉ còn đỏ tệp `docker-compose.override.yml` bị gitignore trên máy (không thuộc repo).
+- **Hướng mới:** `tgs_selling_policy` thành cầu tạm; đích là POS lấy chính sách từ Core (S031-16).
+- **Còn:** push nhánh + mở PR cho sếp duyệt bản mẫu; chờ Q032-1 (khoá module `ban-hang` trùng phân hệ cũ), Q032-2 (chỗ đặt Rule Contract mới), Q032-3 (giá dòng trong evaluate), Q032-4 (cộng dồn hay áp riêng).
+- 09/11 (khuya): Hoàng chốt quà kèm mua làm giống Core (`XTA1.4`). Từ nay làm việc trong open-ketoan theo `docs/HUONG-DAN-LAM-VIEC.md` (phiếu nghiệm thu Đã chốt trước khi code, quy ước giao diện §7). PHASE-032 thêm đề xuất trả lời Q032-1..4, S032-18 (phiếu nghiệm thu); bản mẫu theo §7. Nhánh `docs/phase-032-ban-hang-chinh-sach-pos` đã gộp main, `nhan-viec kiem` đạt.
+- 09/11: đã push nhánh `docs/phase-032-ban-hang-chinh-sach-pos` lên open-ketoan (`cd03e762`, đã gộp main). Chờ mở PR cho sếp duyệt bản mẫu + D032 / Q032-1..4.
+- 09/11: PHASE-032 sửa lại theo hướng tự chủ: W0 chốt luôn (D032-1..7, Q032-1..4 theo phương án đề xuất, khoá module `chinh-sach-ban`), tài liệu viết thuần nghiệp vụ, không xưng hô. Push `42fd04d2`. Bước kế: phiếu NT-BH-001 (chốt với kế toán) → giữ chỗ W1 → code màn CTKM.
+
+### 09/11 — Dựng open-ketoan bằng Docker trên máy + nối WP LocalWP (đang làm)
+- Docker Desktop báo "Windows hypervisor is not running": phần cứng đủ (ảo hoá firmware, SLAT, DEP), Hyper-V / WSL / VirtualMachinePlatform đã bật, nhưng `hypervisorlaunchtype Off`. Đã đặt `bcdedit /set hypervisorlaunchtype auto` → **cần khởi động lại Windows**.
+- open-ketoan: nhánh `docs/phase-032-…` gộp `origin/main` trên máy (`dbe1864a`, chưa đẩy) để dựng đúng code mới nhất; `nhan-viec kiem` ĐẠT.
+- Cấu hình riêng trên máy (gitignore): `.env` thêm `CORS_ORIGINS` cho `thegioisua.local` / `shop2.thegioisua.local`, `WP_SSO_SECRET` (***), `WP_SSO_LOGIN_URL`; `docker-compose.override.yml` thêm `shop2.thegioisua.local:host-gateway`.
+- Script trong scratchpad: `len-ketoan.sh` (bật Docker → `docker compose up -d --build` → chờ `/system/health/ready` → nối WP) và `wp-noi-ketoan.php` (bật Cổng kế toán toàn mạng, lưu `tgs_acc_bridge_config` = `http://localhost:8088` + `SEED_API_KEY` + khoá SSO, gọi thử branches / bank-accounts / posting reasons / policies / rule-contracts).
+- Lưu ý: chưa có module `pos` bên open-ketoan → `/api/v1/pos/*` chưa test thật được; test được phần danh mục, chính sách (PHASE-031) và đẩy chứng từ qua Cổng kế toán.
+
+### 09/11 (chiều) — Docker chạy được; PHASE-033 module `pos` W1 trong open-ketoan (trên máy, chưa commit / push)
+- Sau khi khởi động lại máy: hypervisor chạy, `docker compose up -d --build` đạt, API `ready`. WP LocalWP nối được kế toán qua Cổng kế toán (bật toàn mạng, `tgs_acc_bridge_config` → `http://localhost:8088`, khoá API + khoá SSO = ***): đọc được chi nhánh, ngân hàng, lý do, chính sách, Rule Contract.
+- open-ketoan nhánh `feat/phase-033-module-pos` (tạo từ nhánh PHASE-032 đã gộp main), theo `docs/HUONG-DAN-LAM-VIEC.md`:
+  - Tài liệu `docs/phases/PHASE-033-MODULE-POS-MAY-BAN/` (README, 00 kế hoạch: D033-1..11, ánh xạ 31 đường `/pos/*` → Core, đợt W1–W4, đề xuất P033-1..4; 40 checklist) + phiếu `docs/nghiem-thu/ban-hang/NT-BH-004-pos-don-ban-tai-quay.md` (Nháp, có Kết quả chạy).
+  - `modules/pos`: `GET /api/v1/m/pos/bootstrap`, `POST …/sequences/reserve`, `POST …/orders` (đơn → chứng từ `sale` qua `ctx.ledger.submit` cùng giao dịch), `GET …/orders/:id`. W1 nhận tiền mặt / chia tiền / giảm tay; CTKM, quà, điểm, QR, ghi nợ bị chặn rõ (`NOT_SUPPORTED_YET`).
+  - Kiểm: test thuần 16/16 (gồm 15.996 ca tách thuế khớp `pos-core`), `apps/api/test/nt-bh-004-pos-don-ban.test.ts` 9/9, `bizcity module check pos` ĐẠT, `kiem-chuan.sh` ĐẠT, `npm run typecheck` 0 lỗi, `npm test` toàn bộ 212 tệp / 1.745 ca đạt (CSDL test); selfcheck còn đỏ SC-SIG-1 ở 3 tệp phase (chờ dấu chủ dự án khi duyệt PR — không ký thay), tệp override riêng trên máy, và SC-SIG-1/2 ở PHASE-028 có sẵn từ main.
+  - Docker: module `pos` migrate + sync + active; đơn thật `HD2611000001` 324.000 → chứng từ `sale` chờ duyệt ACC14.
+- Bước kế: phòng kế toán chốt NT-BH-004; máy bán nối thật (S033-8: gốc API `/api/v1/m`, `branchCode` trong thân đơn, đổi vé WP ở `/api/v1/auth/wp-sso`, đọc `details.reason`).
+
+### 10/11 — Bỏ phase tự tạo ở open-ketoan; kế hoạch chuyển về repo này
+- Sếp đã dùng số phase 032 (trên `main`: Inventory engine giá vốn kho), 033, 034 → không tạo phase ở open-ketoan nữa, sếp đặt phase. Tài liệu kế hoạch của nhóm POS chuyển về đây:
+  - `docs/module-pos/` (từ PHASE-033 cũ): README, 00 kế hoạch, 40 checklist — mã đổi `D-MP-*`, `S-MP-*`, `P-MP-*`, `T-MP-*`.
+  - `docs/chinh-sach-ban/` (từ PHASE-032 CTKM cũ, kể cả bản mẫu `mockups/ban-hang-chinh-sach.html`) — mã đổi `D-CS-*`, `Q-CS-*`, `S-CS-*`, `P-CS-*`.
+- open-ketoan: nhánh mới `feat/module-pos-w1` từ `origin/main` mới nhất, chỉ gồm `modules/pos/`, `apps/api/test/nt-bh-004-pos-don-ban.test.ts`, `docs/nghiem-thu/ban-hang/NT-BH-004-…` và `package-lock.json` (workspace mới) — không đụng `docs/phases` nên gộp main không còn vướng. Chưa commit.
+- Mã lỗi module đổi sang `POS_*` (R-ERR-6). SC-ERR-2 còn báo 4 chỗ cho tới khi Core khai họ `POS_*` vào `ERROR_REASONS` (đề xuất P-MP-5).
+- Kiểm lại trên main mới: test module 16/16, NT-BH-004 9/9, `bizcity module check pos` ĐẠT, `kiem-chuan.sh` ĐẠT. Selfcheck đỏ SC-FLOW-1, SC-MOD-2, SC-SIG-1 có sẵn trên main gốc (không do mình).
+- Bản cũ còn giữ: stash `PHASE-033 W1 truoc khi chuyen tai lieu (09/11)` trên nhánh `feat/phase-033-module-pos`; nhánh cũ `docs/phase-032-ban-hang-chinh-sach-pos` vẫn có trên GitHub (đã push 09/11, chưa mở PR) — nên xoá.
+
+### 10/11 — Mã số cha – con: máy bán theo ô Gửi lên thuế / Biến thể, bỏ đọc đuôi mã (trên máy, chưa commit)
+- Căn cứ: `tgs_shop_management/docs/ma-hang-so-va-bien-the.md` và các commit 09–10/11 ở tgs_pos (`0798450`, `5a19fdb`, `2bfcf11`), tgs_selling_policy, tgs_shop_management; kế toán 0092–0094. Mã hàng chỉ còn là số; nghĩa của đuôi cũ (Z, Q, B, T, K, M) nằm ở ô **Biến thể**; ô **Gửi lên thuế** là căn cứ duy nhất để tách khỏi thuế.
+- Hợp đồng `openapi/pos.yaml`:
+  - `Product`: bỏ `isGift`; thêm `itemId`, `parentItemId`, `variant`, `sendTax`.
+  - `OrderLine`: thêm `itemId`, `sendTax` (chụp lúc bán).
+  - `Order`: thêm `giftTaxWarnings`; `Bootstrap`: thêm `giftTaxMode` (`warn` | `block`); mã lỗi mới `GIFT_TAX_SKU` (422).
+- Luật (một chỗ dùng chung cho server giả và bán dự phòng):
+  - `src/core/zBill.ts`: tách bill Z theo `sendTax = false`, đúng `TGS_POS_Order_Handler`. Có dòng không gửi thuế mà thu tiền thì không tách gì; dòng đó ở bill chính, mang cờ không gửi thuế.
+  - `src/core/giftTax.ts`: quà phải là mã không gửi thuế (`TGS_POS_Gift_Tax_Guard`). Chế độ cảnh báo: đơn vẫn ra, màn kết quả báo thu ngân. Chế độ chặn: từ chối và nêu mã sai.
+  - `productUnits`: biến thể Nội bộ luôn bán 0đ ở mọi ĐVT (như `pos-cart.js`).
+- Màn hình:
+  - Màn gửi thuế đọc `is_no_tax` (WP đã đổi từ `is_sku_ends_z`): dòng không gửi thuế hiện nhãn và bị khoá.
+  - Giỏ hàng mang `variant` / `sendTax`; danh mục lưu trên máy thiếu ô mới thì tải lại.
+- Dữ liệu mẫu: `products.json` điền ô theo đúng luật migration WP `2026_11_09_000100` (7.626 mã: 100 Nội bộ, 151 Kẹp quà, 155 Theo chương trình, 84 Cận date…). Lần xuất sau, `export-fixtures.mjs` đọc thẳng `variantCode` / `sendToTax` / `itemId` từ feed kế toán.
+- Kiểm:
+  - `vitest` 40 tệp / 650 ca đạt (thêm: mã số Nội bộ sang bill Z; mã còn đuôi Z mà gửi thuế ở lại bill chính; mã không gửi thuế có tiền không tách; quà mã có gửi thuế ở 2 chế độ; danh mục lưu cũ).
+  - `tsc`, `eslint` sạch; e2e khuyến mãi + màn sau bán 10/10.
+- Còn:
+  - Quà sữa dưới 24 tháng tự sang bill Z cần cờ tuổi hàng từ danh mục.
+  - Hoàn hàng chưa có cờ `tax_excluded` trong hợp đồng.
+  - Phía kế toán: module `pos` cần view đọc có `variant_code` / `send_to_tax` / mã cha (đề xuất P-MP-6, ghi vào `docs/module-pos`).

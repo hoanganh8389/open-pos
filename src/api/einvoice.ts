@@ -25,7 +25,8 @@ export type EinvoiceItem = {
   tax_amount: number
   is_gift: boolean
   is_under24_promo_danger: boolean
-  is_sku_ends_z: boolean
+  /** Mặt hàng không gửi lên thuế (TGS_Item_Variant::sends_tax = false): WP tự loại khỏi hoá đơn, khoá không cho tích lại. */
+  is_no_tax: boolean
 }
 
 export type EinvoiceCustomer = { name: string; phone: string; address: string; tax_code: string; company_name: string; email: string }

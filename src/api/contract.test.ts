@@ -51,7 +51,7 @@ async function call(method: string, specPath: string, url: string, body?: unknow
 }
 
 function draft(over: Partial<OrderDraft> = {}): OrderDraft {
-  const p = db.products.find((x) => !x.isGift && x.taxRate !== null && (db.stock.get(x.sku) ?? 0) >= 2)!
+  const p = db.products.find((x) => x.sendTax && x.taxRate !== null && (db.stock.get(x.sku) ?? 0) >= 2)!
   const { total } = cartTotals([{ sku: p.sku, unitPrice: p.price, qty: 1, taxRate: p.taxRate }])
   return {
     id: uuidv7(),
@@ -83,7 +83,7 @@ beforeEach(async () => {
 describe('bộ kiểm hợp đồng', () => {
   it('bắt được dữ liệu sai (không phải cái gì cũng cho qua)', () => {
     const product = schemaValidator('Product')
-    const ok = { id: '1', sku: 'A', name: 'x', unitName: 'Hộp', price: 1000, taxRate: 8, groupCode: '', barcode: 'A', isGift: false }
+    const ok = { id: '1', sku: 'A', name: 'x', unitName: 'Hộp', price: 1000, taxRate: 8, groupCode: '', barcode: 'A', variant: 'normal' as const, sendTax: true }
     expect(product(ok)).toBe(true)
     expect(product({ ...ok, price: '1000' })).toBe(false) // tiền phải là số
     expect(product({ ...ok, price: 1000.5 })).toBe(false) // tiền phải là số nguyên đồng

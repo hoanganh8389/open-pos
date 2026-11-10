@@ -84,7 +84,7 @@ describe('khuyến mãi khi tạo đơn (fake)', () => {
     const before = db.stock.get('100045001Z')!
     const draft = draftWith(2, (keys, ids) => keys.filter((_, i) => ids[i] === 103))
     const { order } = await submitOrder(draft, uuidv7())
-    // Quà mã đuôi Z nằm ở bill Z
+    // Quà mã không gửi thuế (Nội bộ) nằm ở bill Z
     const gift = order.zBill!.lines.find((l) => l.isGift)!
     expect(gift).toMatchObject({ sku: '100045001Z', unitQty: 1, unitPrice: 0, amount: 0, promotionId: 103 })
     expect(db.stock.get('100045001Z')).toBe(before - 1)

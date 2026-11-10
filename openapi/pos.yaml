@@ -854,6 +854,10 @@ components:
         catalogVersion: { type: string }
         promotionsVersion: { type: string }
         loyaltyVersion: { type: string, description: Phiên bản chương trình điểm (GET /pos/loyalty/program) }
+        giftTaxMode:
+          type: string
+          enum: [warn, block]
+          description: 'Luật quà phải là mã không gửi thuế (site option tgs_pos_gift_tax_mode): warn = vẫn bán và báo; block = chặn chốt đơn. Không có = warn'
 
     BootstrapEnvelope:
       type: object
@@ -872,7 +876,7 @@ components:
 
     Product:
       type: object
-      required: [id, sku, name, unitName, price, taxRate, groupCode, barcode, isGift]
+      required: [id, sku, name, unitName, price, taxRate, groupCode, barcode, variant, sendTax]
       properties:
         id: { type: string }
         sku: { type: string }
@@ -884,7 +888,24 @@ components:
           description: 'Thuế suất GTGT %; 0 = KCT / 0%; null = chưa khai thuế (không bán được: TAX_NOT_DECLARED)'
         groupCode: { type: string }
         barcode: { type: string, description: Nhiều mã cách nhau bằng "/" }
-        isGift: { type: boolean }
+        itemId:
+          type: [string, 'null']
+          description: 'Định danh bất biến của mặt hàng (ULID kế toán cấp); null = chưa kéo từ kế toán. Mã hàng có thể đổi, itemId thì không'
+        parentItemId:
+          type: [string, 'null']
+          description: 'itemId của mã cha (họ mã một cấp). Không nhầm với mã con theo hạn sử dụng'
+        variant:
+          type: string
+          enum: [normal, internal, clip, expiry, program, share, promo, legacy]
+          description: >-
+            Ô Biến thể (tgs_shop_management/docs/ma-hang-so-va-bien-the.md), thay cho chữ cuối mã cũ: Z Nội bộ, Q Kẹp quà,
+            B Cận date, T Theo chương trình, K Chia giá, M Khuyến mại. Chỉ dùng để hiển thị và ép giá 0đ cho Nội bộ,
+            KHÔNG dùng để quyết định thuế. Không đọc chữ cuối mã, không đọc tên hàng.
+        sendTax:
+          type: boolean
+          description: >-
+            Ô Gửi lên thuế: căn cứ DUY NHẤT để tách khỏi thuế. false = không lên hoá đơn thuế (dòng 0đ sang bill Z,
+            dòng có tiền ở lại bill chính nhưng bị loại khỏi hoá đơn). Nội bộ luôn false.
         units:
           type: array
           description: >-
@@ -1318,6 +1339,8 @@ components:
             taxRate: { type: number }
             amount: { $ref: '#/components/schemas/Vnd', description: Tiền hàng chưa thuế sau giảm giá }
             taxAmount: { $ref: '#/components/schemas/Vnd' }
+            itemId: { type: [string, 'null'], description: 'Product.itemId lúc bán (kế toán khớp dòng theo itemId, mã chỉ để đọc)' }
+            sendTax: { type: boolean, description: 'Product.sendTax lúc bán; false = không lên hoá đơn thuế. Không có (đơn cũ) = true' }
 
     Order:
       type: object
@@ -1359,6 +1382,18 @@ components:
           type: array
           description: Bản chính sách server dùng khi tính lại đơn (đi tiếp vào sự việc gửi kế toán, truy vết chính sách@bản#băm)
           items: { $ref: '#/components/schemas/PolicyRef' }
+        giftTaxWarnings:
+          type: array
+          description: >-
+            Quà dùng mã CÓ gửi thuế (luật "quà phải là mã không gửi thuế", chế độ cảnh báo): đơn vẫn nhận, thu ngân được
+            báo, WP ghi vào local_ledger_advance_meta.gift_tax_warnings để báo cáo. Chế độ chặn thì đơn bị từ chối (GIFT_TAX_SKU)
+          items:
+            type: object
+            required: [sku, name, qty]
+            properties:
+              sku: { type: string }
+              name: { type: string }
+              qty: { type: number }
         policyFindings:
           type: array
           description: Lệch giữa tham chiếu máy gửi và bản hiệu lực (POL-STALE-001 bán bằng bản cũ…); đơn vẫn được nhận
@@ -1498,7 +1533,7 @@ components:
     ZBill:
       type: object
       required: [code, lines]
-      description: 'Bill Z: hàng 0đ không khai thuế (mã đuôi Z, quà chuyển tay) — phiếu bán riêng, cha là đơn này (docs bill-z-va-hang-tang.md)'
+      description: 'Bill Z: dòng 0đ của mặt hàng không gửi thuế (sendTax = false) và dòng chuyển tay — phiếu bán riêng, cha là đơn này. Có dòng không gửi thuế mà thu tiền thì không tách (phiếu thu phải khớp phiếu bán). Mã bill Z = mã đơn + Z là quy ước mã phiếu, không phải mã hàng'
       properties:
         code: { type: string, maxLength: 13, description: Mã đơn + Z }
         lines: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }

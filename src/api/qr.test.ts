@@ -28,7 +28,7 @@ beforeEach(async () => {
 afterEach(() => server.resetHandlers())
 
 function product(min: number): Product {
-  const p = db.products.find((x) => !x.isGift && x.taxRate !== null && (db.stock.get(x.sku) ?? 0) >= min)
+  const p = db.products.find((x) => x.sendTax && x.taxRate !== null && (db.stock.get(x.sku) ?? 0) >= min)
   if (!p) throw new Error('fixture thiếu sản phẩm')
   return p
 }

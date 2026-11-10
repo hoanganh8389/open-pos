@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ReceiptPreview } from '@/features/receipt/ReceiptPreview'
+import { giftTaxMessage } from '@/core/giftTax'
 
 // Báo chốt đơn xong: số phiếu, khách, tiền hàng / thuế / tổng, tiền thối, kèm xem trước bill.
 // Phím: P = in bill, Enter = bán đơn mới.
@@ -88,6 +89,11 @@ export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose, onEi
                   </dd>
                 </div>
               )}
+              {order.giftTaxWarnings?.length ? (
+                <p role="alert" className="rounded-md bg-warning/10 p-2 text-sm text-warning-foreground" data-testid="gift-tax-warning">
+                  {giftTaxMessage(order.giftTaxWarnings, false)}
+                </p>
+              ) : null}
               {result && result.attempts > 1 && (
                 <Badge variant="secondary">Gửi {result.attempts} lần do mạng chập chờn — không tạo trùng</Badge>
               )}

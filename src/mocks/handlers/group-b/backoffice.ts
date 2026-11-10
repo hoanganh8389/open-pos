@@ -59,7 +59,7 @@ export function findOrder(id: string): Order | undefined {
 /** 🧪 Hai đơn ở shop khác: shop2 cùng MST (trả được), shop9 khác MST (không trả được). */
 export function seedRemoteOrders() {
   if (db.remoteOrders.size) return
-  const p = db.products.find((x) => !x.isGift && x.taxRate !== null && x.price > 0 && !/Z$/.test(x.sku))!
+  const p = db.products.find((x) => x.sendTax && x.taxRate !== null && x.price > 0)!
   const today = localBusinessDate()
   const mk = (code: string, branch: OrderBranch): Order => {
     const amount = Math.round((p.price * 2) / (1 + (p.taxRate ?? 0) / 100))

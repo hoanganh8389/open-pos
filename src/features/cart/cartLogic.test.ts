@@ -28,7 +28,7 @@ import {
 } from './cartLogic'
 
 const NOW = Date.UTC(2026, 9, 30, 2, 0, 0)
-const biomil: CartProduct = { id: '237', sku: '100021001', name: 'Biomil Plus 1 400g', unitName: 'Lon', price: 325000, taxRate: 8, units: [{ unit: 'Lon', ratio: 1, price: 325000, isDefault: true }] }
+const biomil: CartProduct = { id: '237', sku: '100021001', name: 'Biomil Plus 1 400g', unitName: 'Lon', price: 325000, taxRate: 8, variant: 'normal', sendTax: true, units: [{ unit: 'Lon', ratio: 1, price: 325000, isDefault: true }] }
 const kun: CartProduct = { id: '9', sku: '160219001', name: 'Kun XX Mì Phô mai', unitName: 'Hộp', price: 12963, taxRate: 8, units: [{ unit: 'Hộp', ratio: 1, price: 12963, isDefault: true }] }
 
 describe('dòng hàng', () => {
@@ -158,7 +158,7 @@ describe('cập nhật giỏ theo danh mục mới', () => {
     let s = addProduct(initialCart(NOW), biomil, NOW)
     s = addProduct(newTab(s, NOW), biomil, NOW)
     s = startCheckout(s, s.activeId, 'k', {} as OrderDraft, NOW)
-    const fresh = new Map([[biomil.sku, { ...biomil, price: 330000, units: undefined, groupCode: '', barcode: '', isGift: false }]])
+    const fresh = new Map([[biomil.sku, { ...biomil, price: 330000, units: undefined, groupCode: '', barcode: '', variant: 'normal' as const, sendTax: true }]])
     const { state, repriced } = syncCatalog(s, fresh, NOW + 1)
     expect(repriced).toEqual(['100021001'])
     expect(state.tabs[0]!.lines[0]!.unitPrice).toBe(330000)
@@ -167,7 +167,7 @@ describe('cập nhật giỏ theo danh mục mới', () => {
 
   it('không có gì đổi thì giữ nguyên state (không ghi IndexedDB thừa)', () => {
     const s = addProduct(initialCart(NOW), biomil, NOW)
-    const same = new Map([[biomil.sku, { ...biomil, units: undefined, groupCode: '', barcode: '', isGift: false }]])
+    const same = new Map([[biomil.sku, { ...biomil, units: undefined, groupCode: '', barcode: '', variant: 'normal' as const, sendTax: true }]])
     expect(syncCatalog(s, same, NOW + 1).state).toBe(s)
   })
 })
@@ -250,7 +250,7 @@ describe('ĐVT bán', () => {
   it('danh mục mới: giữ ĐVT của dòng nếu còn, giá theo ĐVT đó', () => {
     const s = addProduct(initialCart(NOW), dielac, NOW)
     const units = dielac.units.map((u) => (u.unit === 'Lốc_4' ? { ...u, price: 36000 } : u))
-    const { state, repriced } = syncCatalog(s, new Map([[dielac.sku, { ...dielac, units, groupCode: '', barcode: '', isGift: false }]]), NOW)
+    const { state, repriced } = syncCatalog(s, new Map([[dielac.sku, { ...dielac, units, groupCode: '', barcode: '', variant: 'normal' as const, sendTax: true }]]), NOW)
     expect(repriced).toEqual([dielac.sku])
     expect(activeTab(state).lines[0]).toMatchObject({ unit: 'Lốc_4', unitPrice: 36000 })
   })

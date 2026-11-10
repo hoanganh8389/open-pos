@@ -13,6 +13,8 @@ export const ERROR_STATUS = {
   NOT_SELLABLE: 422,
   PROMOTION_INCOMPLETE: 422,
   GIFT_NOT_APPROVED: 409,
+  /** Quà dùng mã có gửi thuế khi bật chế độ chặn (tgs_pos_gift_tax_mode = block). details: [{ sku, name, qty }] */
+  GIFT_TAX_SKU: 422,
   DUPLICATE_SALE_SUSPECTED: 409,
   BELOW_MIN_TOTAL: 422,
   CASH_INSUFFICIENT: 422,

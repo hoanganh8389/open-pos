@@ -2,6 +2,7 @@ import { cartTotals, type CartTotals, type PolicyRef, type PromoCartLine, type P
 import type { ManualDiscount, OrderLineDraft, Product, PromotionSelection } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { promoId } from './promoLookups'
+import { sendsTax } from '@/features/catalog/productUnits'
 
 // Hoá đơn sau khuyến mãi: dòng bán (tiền giảm KM, phần quà "món rẻ nhất" tách ra) + dòng quà giá 0. Màn hình, kiểm
 // trước khi thanh toán và dựng đơn gửi server đọc từ đây, để tổng máy thấy = tổng gửi = tổng server tính lại.
@@ -17,6 +18,8 @@ export type PricedLine = {
   /** Số lượng tính tiền (dòng bán đã trừ phần tặng "món rẻ nhất"). */
   qty: number
   taxRate: number | null
+  /** Ô Gửi lên thuế của mặt hàng (false = không lên hoá đơn thuế; dòng 0đ sang bill Z). */
+  sendTax: boolean
   manualDiscount?: ManualDiscount
   /** Tiền giảm do khuyến mãi (gồm thuế). */
   promoDiscount: Vnd
@@ -61,6 +64,7 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
       unitPrice: l.unitPrice,
       qty,
       taxRate: l.product.taxRate,
+      sendTax: sendsTax(l.product),
       ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
       promoDiscount: l.manualDiscount ? 0 : (outcome?.lineDiscounts[l.lineId] ?? 0),
     })
@@ -79,6 +83,7 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
       unitPrice: 0,
       qty: g.qty,
       taxRate: source?.product.taxRate ?? product?.taxRate ?? 0,
+      sendTax: sendsTax(product),
       promoDiscount: 0,
       gift: {
         key: g.key,
@@ -123,6 +128,7 @@ export function addRewardGifts(
       unitPrice: 0,
       qty: g.qty,
       taxRate: p?.taxRate ?? 0,
+      sendTax: sendsTax(p),
       promoDiscount: 0,
       gift: { key: `lp:${g.index}`, promotionId: 0, promoName: `Đổi điểm: ${g.name}`, entitled: g.qty },
     }

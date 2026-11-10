@@ -1,6 +1,8 @@
 import { lineAmounts } from '@tgs/pos-core'
 import type { ManualDiscount, Order, OrderDraft, OrderLine } from '@/api/types'
 import type { PricedTab } from '@/features/promotions/pricing'
+import { splitZBill, zBillCode } from '@/core/zBill'
+import { giftTaxOffenders } from '@/core/giftTax'
 
 // Chế độ dự phòng (D4; docs 16 §3): API kế toán chết thì máy tự dựng đơn từ hoá đơn đã tính (cùng hàm tiền / thuế với
 // server, pos-core lineAmounts) để in bill, gửi về WP (local_ledger tạm) và phát hành hoá đơn trong ngày. Khi kế toán
@@ -31,10 +33,13 @@ export function buildLocalOrder(draft: OrderDraft, priced: PricedTab, now = new 
         taxAmount: a.tax,
         promoDiscount: l.manualDiscount ? 0 : l.promoDiscount,
         promotions: [],
+        sendTax: l.sendTax,
       }
     })
-  const zLines = lines.filter((l) => /Z$/i.test(l.sku) && l.amount + l.taxAmount === 0)
-  const main = lines.filter((l) => !zLines.includes(l))
+  // Bill Z theo ô Gửi lên thuế, cùng luật với server (core/zBill.ts).
+  const { main, z: zLines } = splitZBill(lines)
+  // Dự phòng luôn ra đơn (khách đã cầm hàng); quà mã có gửi thuế chỉ ghi lại để báo cáo.
+  const giftTaxWarnings = giftTaxOffenders(lines)
   const subtotal = lines.reduce((t, l) => t + l.amount, 0)
   const taxTotal = lines.reduce((t, l) => t + l.taxAmount, 0)
   const total = subtotal + taxTotal
@@ -48,7 +53,7 @@ export function buildLocalOrder(draft: OrderDraft, priced: PricedTab, now = new 
     createdAt: now.toISOString(),
     customer: 'partnerId' in draft.customer ? { id: draft.customer.partnerId, name: '', phone: '' } : 'phone' in draft.customer ? { id: '', name: draft.customer.name ?? '', phone: draft.customer.phone } : { id: '', name: 'Khách lẻ', phone: '' },
     lines: main,
-    ...(zLines.length ? { zBill: { code: `${code}Z`, lines: zLines } } : {}),
+    ...(zLines.length ? { zBill: { code: zBillCode(code), lines: zLines } } : {}),
     subtotal,
     taxTotal,
     total,
@@ -57,6 +62,7 @@ export function buildLocalOrder(draft: OrderDraft, priced: PricedTab, now = new 
     ...(draft.saleSource ? { saleSource: draft.saleSource } : {}),
     promotions: [],
     ...(draft.policyRefs?.length ? { policyRefs: draft.policyRefs } : {}),
+    ...(giftTaxWarnings.length ? { giftTaxWarnings } : {}),
     mirror: { status: 'pending' },
   }
 }

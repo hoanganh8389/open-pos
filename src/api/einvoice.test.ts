@@ -25,7 +25,7 @@ beforeEach(async () => {
 afterEach(() => server.resetHandlers())
 
 function product(): Product {
-  return db.products.find((x) => !x.isGift && x.taxRate !== null && (db.stock.get(x.sku) ?? 0) >= 3 && !/Z$/.test(x.sku))!
+  return db.products.find((x) => x.sendTax && x.taxRate !== null && (db.stock.get(x.sku) ?? 0) >= 3)!
 }
 
 async function sell(payment: OrderDraft['payment'] | null = null): Promise<Order> {

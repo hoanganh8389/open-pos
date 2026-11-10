@@ -73,7 +73,7 @@ describe('điểm thành viên (fake)', () => {
     const idx = 'lp_3_menmil'
     const ok = await submitOrder(draft(gold().id, { loyalty: { redeem: [idx] } }, [{ sku: '100045001Z', key: `lp:${idx}` }]), uuidv7())
     expect(ok.order.loyalty).toMatchObject({ redeemed: 100 })
-    // Quà mã đuôi Z (0đ) nằm ở bill Z
+    // Quà mã không gửi thuế (Nội bộ, 0đ) nằm ở bill Z
     expect(ok.order.zBill?.lines.find((l) => l.isGift)).toMatchObject({ sku: '100045001Z', unitPrice: 0 })
     await expect(submitOrder(draft(gold().id, { loyalty: { redeem: [idx] } }), uuidv7())).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
   })

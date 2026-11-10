@@ -121,6 +121,8 @@ function createDb() {
     nextInvoiceNo: 1001,
     /** Mã hàng chính sữa dưới 24 tháng (danh mục thật có cờ; fake: test tự thêm). */
     under24Skus: new Set<string>(),
+    /** Luật quà phải là mã không gửi thuế (site option tgs_pos_gift_tax_mode): mặc định cảnh báo. */
+    giftTaxMode: 'warn' as 'warn' | 'block',
     /** Phiếu hoàn theo id. */
     returns: new Map<string, ReturnOrder>(),
     nextReturnNo: 10000,

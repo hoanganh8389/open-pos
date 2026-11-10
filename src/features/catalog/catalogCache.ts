@@ -33,7 +33,10 @@ export async function loadCatalog(
   } catch {
     // IndexedDB bị chặn: coi như chưa có bản lưu.
   }
-  if (cached && (knownVersion === undefined || cached.version === knownVersion)) {
+  // Bản lưu trước khi có ô Biến thể / Gửi lên thuế (mã số cha – con, 10/11) thì tải lại dù cùng phiên bản: thiếu ô thì
+  // hàng Nội bộ bị tính giá thường và bill Z tách sai. Tải không được thì vẫn dùng tạm (stale).
+  const shapeOk = !cached || cached.items.length === 0 || 'sendTax' in cached.items[0]!
+  if (cached && shapeOk && (knownVersion === undefined || cached.version === knownVersion)) {
     return { ...cached, source: 'cache' }
   }
   try {

@@ -30,7 +30,7 @@ afterEach(() => server.resetHandlers())
 
 /** Hoá đơn đã tính (như màn bán): 2 dòng, một dòng giảm tay 5.000đ. */
 function sample(): { draft: OrderDraft; priced: PricedTab } {
-  const ps = db.products.filter((x) => !x.isGift && x.taxRate !== null && x.price >= 10000 && (db.stock.get(x.sku) ?? 0) >= 3 && !/Z$/.test(x.sku)).slice(0, 2)
+  const ps = db.products.filter((x) => x.sendTax && x.taxRate !== null && x.price >= 10000 && (db.stock.get(x.sku) ?? 0) >= 3).slice(0, 2)
   const lines = ps.map((p, i) => ({
     lineId: uuidv7(), productId: p.id, sku: p.sku, name: p.name, unitName: p.unitName, unitRatio: 1, unitPrice: p.price, qty: 2, taxRate: p.taxRate,
     ...(i === 1 ? { manualDiscount: { kind: 'amount' as const, value: 5000 } } : {}), promoDiscount: 0,

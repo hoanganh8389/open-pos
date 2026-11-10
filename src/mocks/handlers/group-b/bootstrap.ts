@@ -36,6 +36,7 @@ export const bootstrapHandlers = [
       catalogVersion: 'fake-1',
       promotionsVersion: FAKE_PROMOTIONS_VERSION,
       loyaltyVersion: FAKE_LOYALTY.version,
+      giftTaxMode: db.giftTaxMode,
     })
   }),
 
