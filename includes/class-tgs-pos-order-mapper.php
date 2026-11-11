@@ -1,0 +1,372 @@
+<?php
+/**
+ * Đơn POS React (khuôn `Order` của tgs_pos_react/openapi/pos.yaml) → thân bản sao local_ledger, đúng hình dạng POS cũ
+ * ghi (docs/ke-hoach-react-api/20-hop-dong-ban-sao-local-ledger.md; việc #26).
+ *
+ * Dùng cho:
+ * - chế độ dự phòng (D4, docs 16 §3.4): API kế toán chết, máy bán gửi đơn về WP → class-tgs-pos-fallback.php dựng hàng
+ *   bằng hàm này rồi ghi qua TGS_POS_Ledger_Mirror::apply (cùng khoá pg:<uuid>, cùng hàng rào);
+ * - làm MẪU cho `modules/pos/mirror/` bên tgs-ketoan (cùng đầu vào → cùng hàng).
+ *
+ * Không tái tạo được (docs 20 §5): id tự tăng, thời gian, meta #A bỏ lại, vị trí chữ trong mã phiếu thu (ở đây sinh
+ * cố định theo id đơn để gửi lại không đổi mã), kết quả điểm. JSON so theo nội dung.
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+final class TGS_POS_Order_Mapper
+{
+    /**
+     * @param array $order Order (JSON đã giải mã)
+     * @param array $ctx   blog_id, user_id (thu ngân WP), sale_source_name, payment_names [code => tên], version, entity
+     * @return array|WP_Error thân một chứng từ cho TGS_POS_Ledger_Mirror::apply
+     */
+    public static function to_mirror(array $order, array $ctx)
+    {
+        global $wpdb;
+        $id = (string) ($order['id'] ?? '');
+        $code = (string) ($order['code'] ?? '');
+        if ($id === '' || $code === '' || empty($order['lines']) && empty($order['zBill']['lines'])) {
+            return new WP_Error('tgs_map_invalid', 'Đơn thiếu id / mã / dòng hàng', ['status' => 422]);
+        }
+        if (($order['status'] ?? '') !== 'completed') {
+            return new WP_Error('tgs_map_not_completed', 'Chỉ ghi đơn đã hoàn tất (đơn chờ QR chưa ghi)', ['status' => 409]);
+        }
+        $blog_id = (int) ($ctx['blog_id'] ?? get_current_blog_id());
+        $user_id = (int) ($ctx['user_id'] ?? get_current_user_id());
+        $now = current_time('mysql');
+
+        $catalog = self::catalog(array_map(static function ($l) { return (string) $l['sku']; }, array_merge($order['lines'] ?? [], $order['zBill']['lines'] ?? [])));
+        $missing = [];
+        foreach (array_merge($order['lines'] ?? [], $order['zBill']['lines'] ?? []) as $l) {
+            if (!isset($catalog[(string) $l['sku']])) $missing[] = (string) $l['sku'];
+        }
+        if ($missing) {
+            // Như tiền kiểm L3 (IN-ITEM-*): mã lạ không tự tạo mặt hàng, trả lỗi để còn sửa.
+            return new WP_Error('tgs_map_unknown_sku', 'Mã hàng không có trong danh mục WP: ' . implode(', ', array_unique($missing)), ['status' => 422, 'skus' => array_values(array_unique($missing))]);
+        }
+
+        $receipts = self::receipts($order, $ctx);
+        $promo_discount = 0;
+        foreach ($order['lines'] ?? [] as $l) {
+            foreach ((array) ($l['promotions'] ?? []) as $p) $promo_discount += (float) ($p['amount'] ?? 0);
+        }
+        $sale_meta = self::sale_meta($order, $receipts, $now);
+        $advance = [
+            'pos_payment' => self::pos_payment($order, $receipts, $now),
+            'pos_sale_source' => (string) ($ctx['sale_source_name'] ?? '') !== '' ? (string) $ctx['sale_source_name'] : 'Gần shop',
+            'export_reason' => ['code' => 'XBA', 'label' => class_exists('TGS_POS_Export_Reason') ? TGS_POS_Export_Reason::label_for_code('XBA') : 'Xuất bán tại Cửa hàng'],
+        ];
+        $title_promos = array_filter(array_map(static function ($p) { return (string) ($p['name'] ?? ''); }, (array) ($order['promotions'] ?? [])));
+        $customer = (array) ($order['customer'] ?? []);
+        $common = [
+            'local_ledger_status' => 4,
+            'local_ledger_approver_status' => 1,
+            'local_ledger_approver_id' => $user_id,
+            'user_id' => $user_id,
+            'created_at' => self::local_time($order['createdAt'] ?? null, $now),
+        ];
+
+        $ledger = [];
+        $ledger[] = $common + [
+            'role' => 'sale',
+            'local_ledger_type' => 10,
+            'local_ledger_code' => $code,
+            'local_ledger_title' => 'Phiếu bán hàng ' . $code . ($title_promos ? ' | KM: ' . implode(', ', $title_promos) : ''),
+            'local_ledger_note' => (string) ($order['note'] ?? ''),
+            'local_ledger_discount' => floor($promo_discount),
+            'local_ledger_total_amount' => round((float) $order['total']),
+            'local_ledger_source' => 1,
+            'local_ledger_person_meta' => [
+                'source' => 1, 'source_id' => '', 'name' => (string) ($customer['name'] ?? 'Khách lẻ') ?: 'Khách lẻ',
+                'phone' => (string) ($customer['phone'] ?? ''), 'address' => '', 'email' => '', 'extra' => [],
+            ],
+            'local_ledger_software_source' => ['pos'],
+            'local_ledger_applied_policies' => array_values(array_unique(array_map(static function ($p) { return (int) $p['promotionId']; }, (array) ($order['promotions'] ?? [])))),
+            'local_ledger_applied_policies_meta' => array_values((array) ($order['promotions'] ?? [])),
+            'local_ledger_advance_meta' => $advance,
+            'item_ids_from' => 'export',
+            'meta' => $sale_meta,
+        ];
+        foreach ($receipts as $i => $r) {
+            $ledger[] = $common + [
+                'role' => 'receipt_' . ($i + 1),
+                'local_ledger_type' => 7,
+                'local_ledger_code' => self::receipt_code($id, $i),
+                'local_ledger_title' => 'Phiếu thu ' . self::receipt_code($id, $i) . ' (Thu tiền từ ' . $code . ')',
+                'local_ledger_note' => $r['placeholder'] ? 'Phiếu thu mặc định' : '',
+                'local_ledger_total_amount' => $r['amount'],
+                'parent_role' => 'sale',
+                'item_ids_from' => 'export',
+                'meta' => array_filter([
+                    'receipt_method' => $r['receipt_method'],
+                    'receipt_method_source' => $r['method'],
+                    'sale_code' => $code,
+                    'payment_method_label' => $r['label'],
+                ], static function ($v) { return $v !== ''; }),
+            ];
+        }
+        $px = self::export_code($id, 'export', $order['businessDate'] ?? '', $blog_id);
+        $ledger[] = $common + [
+            'role' => 'export',
+            'local_ledger_type' => 2,
+            'local_ledger_code' => $px,
+            'local_ledger_title' => 'Phiếu xuất hàng ' . $px . ' (từ bán hàng ' . $code . ')',
+            'local_ledger_note' => 'Phiếu xuất tự động từ phiếu bán hàng ' . $code,
+            'local_ledger_discount' => floor($promo_discount),
+            // POS cũ: tổng CẢ đơn kể cả phần đã tách bill Z (order-handler :573).
+            'local_ledger_total_amount' => round((float) $order['total']),
+            'parent_role' => 'sale',
+        ];
+        $items = [];
+        foreach ($order['lines'] ?? [] as $l) $items[] = self::item($l, 'export', $catalog[(string) $l['sku']], $user_id);
+
+        if (!empty($order['zBill']['lines'])) {
+            $zcode = (string) ($order['zBill']['code'] ?? $code . 'Z');
+            $zmeta = $sale_meta;
+            $zmeta['payment_receipts'] = [];
+            $zmeta['payment_method'] = 'cash';
+            $zmeta['payment_method_label'] = 'Tiền mặt';
+            $zmeta['is_split_payment'] = 0;
+            $zmeta['customer_cash_given'] = 0.0;
+            $ledger[] = $common + [
+                'role' => 'zsale',
+                'local_ledger_type' => 10,
+                'local_ledger_code' => $zcode,
+                'local_ledger_title' => 'Phiếu bán hàng khuyến mãi ' . $zcode,
+                'local_ledger_note' => 'Phiếu tách hàng khuyến mãi (mã Z). Phiếu gốc: ' . $code,
+                'local_ledger_discount' => 0,
+                'local_ledger_total_amount' => 0,
+                'local_ledger_source' => 1,
+                'local_ledger_software_source' => ['pos'],
+                'local_ledger_advance_meta' => ['pos_sale_source' => $advance['pos_sale_source'], 'export_reason' => $advance['export_reason']],
+                'parent_role' => 'sale',
+                'item_ids_from' => 'zexport',
+                'meta' => $zmeta,
+            ];
+            $zpx = self::export_code($id, 'zexport', $order['businessDate'] ?? '', $blog_id, 1);
+            $ledger[] = $common + [
+                'role' => 'zexport',
+                'local_ledger_type' => 2,
+                'local_ledger_code' => $zpx,
+                'local_ledger_title' => 'Phiếu xuất hàng ' . $zpx . ' (từ bán hàng ' . $zcode . ')',
+                'local_ledger_note' => 'Phiếu xuất tự động từ phiếu bán hàng ' . $zcode,
+                'local_ledger_discount' => 0,
+                'local_ledger_total_amount' => 0,
+                'parent_role' => 'zsale',
+            ];
+            foreach ($order['zBill']['lines'] as $l) $items[] = self::item($l + ['isGift' => true], 'zexport', $catalog[(string) $l['sku']], $user_id);
+        }
+
+        $phone = preg_replace('/\D+/', '', (string) ($customer['phone'] ?? ''));
+        $person = $phone !== ''
+            ? ['local_ledger_person_phone' => $phone, 'local_ledger_person_code' => $phone, 'local_ledger_person_name' => (string) ($customer['name'] ?? ''),
+               'local_ledger_person_type' => 2, 'local_ledger_person_status' => 1, 'user_id' => $user_id, 'is_deleted' => 0]
+            : ['guest' => true, 'user_id' => $user_id];
+
+        return [
+            'blog_id' => $blog_id,
+            'entity' => (string) ($ctx['entity'] ?? 'order'),
+            'id' => $id,
+            'version' => (int) ($ctx['version'] ?? 1),
+            'deleted' => false,
+            'rows' => ['ledger' => $ledger, 'items' => $items, 'person' => $person],
+        ];
+    }
+
+    /** Một dòng hàng (docs 20 §2.6). Giá lưu chưa thuế, chưa giảm, theo ĐVT gốc. */
+    private static function item(array $l, $role, $cat, $user_id)
+    {
+        $ratio = max(1.0, (float) ($l['unitRatio'] ?? 1));
+        $qty_base = (float) $l['unitQty'] * $ratio;
+        $tax = (float) ($cat->global_product_is_kct ?? 0) ? 0.0 : (float) ($l['taxRate'] ?? 0);
+        $gift = !empty($l['isGift']);
+        $price = $qty_base > 0 ? round((float) $l['unitPrice'] / (1 + $tax / 100) / $ratio, 4) : 0.0;
+        $amount = (float) ($l['amount'] ?? 0);
+        $discount = $gift ? round($price * $qty_base, 2) : max(0.0, round($price * $qty_base - $amount, 2));
+        $after = $qty_base > 0 ? round($amount / $qty_base, 4) : 0.0;
+        $promo = (array) ($l['promotions'] ?? []);
+        $meta = [
+            'sku' => (string) $l['sku'],
+            'is_gift' => $gift,
+            'unit' => (string) ($l['unitName'] ?? ''),
+            'unit_price_effective' => $price,
+            'subtotal_no_vat' => round($price * $qty_base, 2),
+            'discount_type' => $gift ? 'percent' : 'vnd_line',
+            'discount_value' => $gift ? 100 : $discount,
+            'discount_amount' => $discount,
+            'tax_percent' => $tax,
+            'is_kct' => (int) ($cat->global_product_is_kct ?? 0),
+            'tax_amount' => (float) ($l['taxAmount'] ?? 0),
+            'unit_quantity' => (float) $l['unitQty'],
+            'unit_ratio' => $ratio,
+            'unit_name' => (string) ($l['unitName'] ?? ''),
+            'total_weight_kg' => null,
+            'gift_scope' => $gift ? 'order' : '',
+            'gift_parent_cart_key' => '',
+            'gift_parent_product_id' => 0,
+            'gift_parent_sku' => '',
+            'gift_parent_resolution' => $gift ? 'order' : '',
+            'promotion_id' => isset($l['promotionId']) ? (int) $l['promotionId'] : ($promo ? (int) $promo[0]['promotionId'] : null),
+            'promotion_type' => null,
+        ];
+        if (!empty($l['policyRef'])) $meta['policy_ref'] = $l['policyRef'];
+        return [
+            'ledger_role' => $role,
+            'local_product_name_id' => (int) $cat->global_product_name_id,
+            'global_product_name_id' => (int) $cat->global_product_name_id,
+            'local_product_sku' => (string) $l['sku'],
+            'quantity' => $qty_base,
+            'price' => $price,
+            'local_ledger_item_unit_quantity' => (float) $l['unitQty'],
+            'local_ledger_item_unit_ratio' => $ratio,
+            'local_ledger_item_unit_name' => (string) ($l['unitName'] ?? ''),
+            'local_ledger_item_discount_amount' => $discount,
+            'local_ledger_item_tax_percent' => $tax,
+            'local_ledger_item_is_kct' => (int) ($cat->global_product_is_kct ?? 0),
+            'local_ledger_item_tax_amount' => (float) ($l['taxAmount'] ?? 0),
+            'local_ledger_item_price_after_discount' => $after,
+            'local_ledger_item_is_under24_promo_danger' => 0,
+            'local_ledger_item_note' => (string) ($l['note'] ?? ''),
+            'local_ledger_item_meta' => wp_json_encode($meta, JSON_UNESCAPED_UNICODE),
+            'local_ledger_item_type' => '2',
+            'local_ledger_item_gift_type' => $gift ? 1 : 0,
+            'is_tracking' => (int) ($cat->global_product_is_tracking ?? 1),
+            'user_id' => $user_id,
+            'is_deleted' => 0,
+        ];
+    }
+
+    /** Phiếu thu theo hình thức (docs 20 §2.4); đơn ghi nợ → một phiếu thu 0đ "mặc định". */
+    private static function receipts(array $order, array $ctx)
+    {
+        $p = (array) ($order['payment'] ?? []);
+        $mode = (string) ($p['mode'] ?? 'cash');
+        $parts = [];
+        if ($mode === 'split') {
+            foreach ((array) ($p['parts'] ?? []) as $x) $parts[] = ['method' => (string) $x['method'], 'amount' => (float) $x['amount']];
+        } elseif ($mode !== 'credit') {
+            $parts[] = ['method' => $mode, 'amount' => (float) $order['total']];
+        }
+        $parts = array_values(array_filter($parts, static function ($x) { return $x['amount'] > 0; }));
+        if (!$parts) return [['method' => 'cash', 'amount' => 0.0, 'receipt_method' => 'cash', 'label' => 'Tiền mặt', 'placeholder' => true]];
+        $names = (array) ($ctx['payment_names'] ?? []);
+        $out = [];
+        foreach ($parts as $x) {
+            $m = $x['method'];
+            $label = (string) ($names[$m] ?? '');
+            if ($m === 'qr') $label = 'QR VTB CT';
+            $out[] = ['method' => $m, 'amount' => $x['amount'], 'receipt_method' => self::receipt_method($m), 'label' => $label, 'placeholder' => false];
+        }
+        return $out;
+    }
+
+    private static function receipt_method($m)
+    {
+        if ($m === 'doi_tru') return 'doi_tru';
+        if (in_array($m, ['qr', 'transfer', 'bank_transfer'], true) || strpos($m, 'ttck_up_') === 0) return 'bank_transfer';
+        if ($m === 'card') return 'card';
+        if (strpos($m, 'voucher') === 0) return 'voucher';
+        if (class_exists('TGS_POS_Payment_Method')) return (string) TGS_POS_Payment_Method::receipt_code($m);
+        return 'cash';
+    }
+
+    private static function sale_meta(array $order, array $receipts, $now)
+    {
+        $p = (array) ($order['payment'] ?? []);
+        $split = ($p['mode'] ?? '') === 'split';
+        $rows = array_map(static function ($r) { return ['method' => $r['method'], 'amount' => $r['amount'], 'label' => $r['label']]; }, array_filter($receipts, static function ($r) { return !$r['placeholder']; }));
+        $meta = [
+            'is_closed' => true,
+            'closed_reason' => 'Đã tạo phiếu thu',
+            'closed_at' => $now,
+            'created_via' => 'pos',
+            'delivery_method' => 'Tại chỗ',
+            'payment_method' => $split ? 'split' : (string) ($p['mode'] ?? 'cash'),
+            'payment_method_label' => $split ? 'Hỗn hợp' : (string) ($rows[0]['label'] ?? 'Tiền mặt'),
+            'payment_receipts' => array_values($rows),
+            'pending_payment_receipts' => [],
+            'is_split_payment' => $split ? 1 : 0,
+            'payment_sync_status' => 'completed',
+        ];
+        if (($p['mode'] ?? '') === 'credit') $meta['credit_sale'] = 1;
+        $meta['checkout_token'] = (string) $order['id'];
+        $meta['customer_cash_given'] = (float) ($p['cashGiven'] ?? 0);
+        if (!empty($order['policyRefs'])) $meta['policy_refs'] = $order['policyRefs'];
+        if (!empty($order['invoiceBuyer'])) $meta['invoice_buyer'] = $order['invoiceBuyer'];
+        return $meta;
+    }
+
+    private static function pos_payment(array $order, array $receipts, $now)
+    {
+        $p = (array) ($order['payment'] ?? []);
+        $total = round((float) $order['total']);
+        $paid = ($p['mode'] ?? '') === 'cash' ? round((float) ($p['cashGiven'] ?? 0)) : $total;
+        if ($paid <= 0) $paid = $total;
+        $change = max(0, min(round((float) ($p['change'] ?? 0)), $paid));
+        $rows = array_values(array_map(static function ($r) { return ['method' => $r['method'], 'amount' => $r['amount'], 'label' => $r['label']]; }, array_filter($receipts, static function ($r) { return !$r['placeholder']; })));
+        return [
+            'total_amount' => (float) $total,
+            'customer_paid' => (float) $paid,
+            'change_amount' => (float) $change,
+            'actual_received' => (float) max(0, $paid - $change),
+            'balance_diff' => (float) (max(0, $paid - $change) - $total),
+            'payment_method' => ($p['mode'] ?? '') === 'split' ? 'split' : (string) ($p['mode'] ?? 'cash'),
+            'payment_method_label' => ($p['mode'] ?? '') === 'split' ? 'Hỗn hợp' : (string) ($rows[0]['label'] ?? ''),
+            'is_split_payment' => ($p['mode'] ?? '') === 'split' ? 1 : 0,
+            'receipts' => $rows,
+            'pending_receipts' => [],
+            'captured_at' => $now,
+        ];
+    }
+
+    /** Danh mục WP theo mã (local_product_name_id = global_product_name_id như POS cũ). */
+    private static function catalog(array $skus)
+    {
+        global $wpdb;
+        $skus = array_values(array_unique(array_filter($skus)));
+        if (!$skus) return [];
+        $t = defined('TGS_TABLE_GLOBAL_PRODUCT_NAME') ? TGS_TABLE_GLOBAL_PRODUCT_NAME : 'wp_global_product_name';
+        $ph = implode(',', array_fill(0, count($skus), '%s'));
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT global_product_name_id, global_product_sku, global_product_is_tracking, global_product_is_kct FROM {$t} WHERE global_product_sku IN ({$ph})", $skus));
+        $out = [];
+        foreach ((array) $rows as $r) $out[(string) $r->global_product_sku] = $r;
+        return $out;
+    }
+
+    /** Mã phiếu thu cố định theo id đơn (BTT + 8 số, chèn một chữ — 12 ký tự như POS cũ): gửi lại không đổi mã. */
+    public static function receipt_code($order_id, $i)
+    {
+        $letters = 'ADEFGHJKLMNPQRSUVWXY';
+        $h = sprintf('%u', crc32($order_id . '#' . $i));
+        $digits = str_pad(substr($h, -8), 8, '0', STR_PAD_LEFT);
+        $letter = $letters[intval($h) % strlen($letters)];
+        $pos = intval(substr($h, 0, 1)) % 8;
+        return 'BTT' . substr($digits, 0, $pos) . $letter . substr($digits, $pos);
+    }
+
+    /** PX{yymmdd}_{blog}_{seq4}: gửi lại giữ mã đã cấp (đọc qua bảng trạng thái bản sao), lần đầu lấy số kế tiếp trong ngày. */
+    private static function export_code($order_id, $role, $business_date, $blog_id, $offset = 0)
+    {
+        global $wpdb;
+        $state = $wpdb->prefix . 'tgs_pos_mirror';
+        $ledger_t = $wpdb->prefix . 'local_ledger';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $state)) === $state) {
+            $known = $wpdb->get_var($wpdb->prepare("SELECT l.local_ledger_code FROM {$state} s JOIN {$ledger_t} l ON l.local_ledger_id = s.ledger_id WHERE s.pg_id = %s AND s.role = %s", $order_id, $role));
+            if ($known) return (string) $known;
+        }
+        $ymd = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $business_date) ? substr(str_replace('-', '', $business_date), 2) : current_time('ymd');
+        $prefix = 'PX' . $ymd . '_' . $blog_id . '_';
+        $last = (string) $wpdb->get_var($wpdb->prepare("SELECT MAX(local_ledger_code) FROM {$ledger_t} WHERE local_ledger_type = 2 AND local_ledger_code LIKE %s", $wpdb->esc_like($prefix) . '%'));
+        $seq = $last !== '' ? intval(substr($last, strlen($prefix))) : 0;
+        return $prefix . str_pad((string) ($seq + 1 + $offset), 4, '0', STR_PAD_LEFT);
+    }
+
+    private static function local_time($iso, $fallback)
+    {
+        $ts = is_string($iso) ? strtotime($iso) : false;
+        return $ts ? get_date_from_gmt(gmdate('Y-m-d H:i:s', $ts)) : $fallback;
+    }
+}

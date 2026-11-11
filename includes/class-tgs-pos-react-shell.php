@@ -1,0 +1,377 @@
+<?php
+/**
+ * Vỏ WordPress cho POS React (docs/ke-hoach-react-api/04 §3).
+ *
+ * - Cờ theo site `tgs_pos_engine` = legacy | react, bật / tắt ở Quản trị mạng → Cài đặt → POS React.
+ *   Shop chưa bật vẫn chạy POS cũ, không đổi gì.
+ * - Shop đã bật: /pos/ và mọi /pos/* trả cùng một trang vỏ (React tự định tuyến), nạp bundle
+ *   của tgs_pos_react qua manifest Vite.
+ * - Vé SSO HMAC-SHA256 sống 60 giây, React đổi lấy phiên API (`POST /pos/auth/exchange`).
+ *
+ * Cấu hình (wp-config.php, đều không bắt buộc khi chạy local với fake API):
+ * - TGS_POS_SSO_SECRET     khoá chung với server POS. Thiếu thì lấy khoá đăng nhập của Cổng kế toán
+ *                          (tgs_accounting_bridge, = WP_SSO_SECRET bên kế toán); không có nữa thì ký bằng wp_salt
+ *                          (server thật sẽ từ chối).
+ * - TGS_POS_API_BASE       gốc API, mặc định /api/v1 (fake API trong bundle bắt đường này). Module pos của phần mềm
+ *                          kế toán: <địa chỉ kế toán>/api/v1/m (S-MP-8) — React đổi vé ở <địa chỉ kế toán>/api/v1/auth/wp-sso;
+ *                          bên kế toán phải có địa chỉ shop trong CORS_ORIGINS.
+ * - TGS_POS_REACT_DIST_DIR / TGS_POS_REACT_DIST_URL   thư mục build, mặc định plugins/tgs_pos_react/dist.
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+final class TGS_POS_React_Shell
+{
+    const OPTION = 'tgs_pos_engine';
+    const QUERY_VAR = 'tgs_pos_react_path';
+    /** Đổi khi sửa luật rewrite, để mỗi site tự flush lại một lần. */
+    const REWRITE_VERSION = '1';
+    const TICKET_TTL = 60;
+    /** Service worker của fake API. Không đuôi .js để nginx không coi là file tĩnh. */
+    const MOCK_WORKER_PATH = 'mock-sw';
+
+    public static function init()
+    {
+        add_action('init', [__CLASS__, 'add_rewrite'], 20);
+        add_filter('query_vars', [__CLASS__, 'query_vars']);
+        add_filter('redirect_canonical', [__CLASS__, 'keep_spa_url']);
+        // Sau kiểm quyền site (ưu tiên 1) và cổng đối soát (2), trước template POS cũ.
+        add_action('template_redirect', [__CLASS__, 'maybe_render'], 5);
+        // Sau khi POS cũ chọn template (page_template ưu tiên 10): trang cũ đã có màn React thì chuyển sang (A5).
+        add_filter('template_include', [__CLASS__, 'redirect_legacy_page'], 99);
+        add_action('network_admin_menu', [__CLASS__, 'network_menu']);
+        add_action('network_admin_edit_tgs_pos_engine', [__CLASS__, 'save_network']);
+    }
+
+    public static function is_react($blog_id = null)
+    {
+        $value = $blog_id ? get_blog_option($blog_id, self::OPTION, 'legacy') : get_option(self::OPTION, 'legacy');
+        return $value === 'react';
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Định tuyến                                                          */
+    /* ------------------------------------------------------------------ */
+
+    public static function add_rewrite()
+    {
+        $react = self::is_react();
+        if ($react) {
+            add_rewrite_rule('^pos/(.+?)/?$', 'index.php?pagename=pos&' . self::QUERY_VAR . '=$matches[1]', 'top');
+        }
+        // Luật rewrite lưu theo site: flush một lần khi đổi phiên bản luật hoặc đổi cờ.
+        $stamp = self::REWRITE_VERSION . ':' . ($react ? 'react' : 'legacy');
+        if (get_option('tgs_pos_react_rewrite') !== $stamp) {
+            flush_rewrite_rules(false);
+            update_option('tgs_pos_react_rewrite', $stamp, true);
+        }
+    }
+
+    public static function query_vars($vars)
+    {
+        $vars[] = self::QUERY_VAR;
+        return $vars;
+    }
+
+    /** /pos/sale là đường của React, WP không được chuyển hướng về /pos/. */
+    public static function keep_spa_url($redirect_url)
+    {
+        return get_query_var(self::QUERY_VAR) !== '' ? false : $redirect_url;
+    }
+
+    public static function maybe_render()
+    {
+        if (!self::is_react()) {
+            return;
+        }
+        $path = (string) get_query_var(self::QUERY_VAR);
+        if ($path === '' && !is_page('pos')) {
+            return;
+        }
+        if ($path === self::MOCK_WORKER_PATH) {
+            self::serve_mock_worker();
+            exit;
+        }
+        if (!is_user_logged_in()) {
+            wp_safe_redirect(wp_login_url(home_url('/pos/' . $path)));
+            exit;
+        }
+        nocache_headers();
+        self::render_shell();
+        exit;
+    }
+
+    /**
+     * Trang POS cũ (theo file template POS cũ chọn) → route React tương ứng. Chỉ ghi các màn React ĐÃ CÓ; màn
+     * chưa làm thì shop đã bật React vẫn mở trang cũ. Nhận diện theo template chứ không theo slug: POS cũ tìm
+     * trang theo slug HOẶC tiêu đề, nên slug từng shop có thể khác.
+     */
+    const LEGACY_ROUTES = [
+        'pos-orders.php'          => 'orders',
+        'pos-customers.php'       => 'customers',
+        'pos-return-history.php'  => 'returns',
+        'pos-customer-lookup.php' => 'customer-lookup',
+        'pos-dashboard.php'       => 'overview',
+    ];
+
+    public static function legacy_route($template)
+    {
+        $file = basename((string) $template);
+        return self::LEGACY_ROUTES[$file] ?? null;
+    }
+
+    public static function redirect_legacy_page($template)
+    {
+        if (!self::is_react() || get_query_var(self::QUERY_VAR) !== '') {
+            return $template;
+        }
+        $route = self::legacy_route($template);
+        if ($route === null) {
+            return $template;
+        }
+        // Giữ tham số lọc của trang cũ (?from=…&to=…): màn React đọc được thì dùng, không thì bỏ qua.
+        $query = isset($_SERVER['QUERY_STRING']) ? (string) $_SERVER['QUERY_STRING'] : '';
+        wp_safe_redirect(home_url('/pos/' . $route . '/') . ($query !== '' ? '?' . $query : ''), 302);
+        exit;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Trang vỏ                                                            */
+    /* ------------------------------------------------------------------ */
+
+    private static function dist_dir()
+    {
+        return defined('TGS_POS_REACT_DIST_DIR') ? TGS_POS_REACT_DIST_DIR : WP_PLUGIN_DIR . '/tgs_pos_react/dist';
+    }
+
+    private static function dist_url()
+    {
+        // Mặc định dùng đường dẫn tương đối: trang mở bằng https mà siteurl ghi http thì vẫn cùng nguồn.
+        return defined('TGS_POS_REACT_DIST_URL') ? TGS_POS_REACT_DIST_URL : wp_make_link_relative(plugins_url('tgs_pos_react/dist'));
+    }
+
+    /** File JS / CSS của điểm vào, đọc từ manifest Vite; null nếu chưa build. */
+    private static function entry_assets()
+    {
+        $file = self::dist_dir() . '/.vite/manifest.json';
+        if (!is_readable($file)) {
+            return null;
+        }
+        $manifest = json_decode((string) file_get_contents($file), true);
+        $entry = is_array($manifest) ? ($manifest['index.html'] ?? null) : null;
+        if (!$entry || empty($entry['file'])) {
+            return null;
+        }
+        $base = untrailingslashit(self::dist_url()) . '/';
+        return [
+            'js'  => $base . $entry['file'],
+            'css' => array_map(function ($css) use ($base) {
+                return $base . $css;
+            }, $entry['css'] ?? []),
+        ];
+    }
+
+    private static function render_shell()
+    {
+        $assets = self::entry_assets();
+        // Đường dẫn tương đối, cùng nguồn với trang: service worker không đăng ký được nếu lệch http / https.
+        $pos_path = untrailingslashit(wp_make_link_relative(home_url('/pos/')));
+        $boot = [
+            'basename'   => $pos_path,
+            'apiBase'    => defined('TGS_POS_API_BASE') ? TGS_POS_API_BASE : '/api/v1',
+            'ticket'     => self::ticket(),
+            'branchCode' => self::branch_code(),
+            'mockWorker' => $pos_path . '/' . self::MOCK_WORKER_PATH,
+            // Cổng QR (TGS_POS_Qr_Gateway) gọi bằng cookie đăng nhập + nonce REST.
+            'wpRest'     => wp_make_link_relative(rest_url()),
+            'wpNonce'    => wp_create_nonce('wp_rest'),
+            // AJAX của POS cũ (plugin hoá đơn Viettel kiểm nonce tgs_pos_nonce).
+            'ajaxUrl'    => wp_make_link_relative(admin_url('admin-ajax.php')),
+            'posNonce'   => wp_create_nonce('tgs_pos_nonce'),
+        ];
+        header('Content-Type: text/html; charset=utf-8');
+        ?>
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?php echo esc_html('POS · ' . get_bloginfo('name')); ?></title>
+<?php if ($assets) : foreach ($assets['css'] as $css) : ?>
+<link rel="stylesheet" href="<?php echo esc_url($css); ?>">
+<?php endforeach; endif; ?>
+<script>window.__POS_BOOT__ = <?php echo wp_json_encode($boot); ?>;</script>
+</head>
+<body>
+<div id="root"></div>
+<?php if ($assets) : ?>
+<script type="module" src="<?php echo esc_url($assets['js']); ?>"></script>
+<?php else : ?>
+<p style="font-family:sans-serif;padding:24px">Chưa có bản build của tgs_pos_react. Chạy <code>npm run build</code> trong plugin tgs_pos_react rồi tải lại trang.</p>
+<?php endif; ?>
+</body>
+</html>
+        <?php
+    }
+
+    /**
+     * Service worker của fake API phải nằm dưới /pos/ để điều khiển được trang /pos/*
+     * (phạm vi mặc định là thư mục chứa file). Chỉ có trong bản build dùng fake API.
+     */
+    private static function serve_mock_worker()
+    {
+        $file = self::dist_dir() . '/mockServiceWorker.js';
+        if (!is_readable($file)) {
+            status_header(404);
+            return;
+        }
+        status_header(200);
+        header('Content-Type: application/javascript; charset=utf-8');
+        header('Cache-Control: no-cache');
+        readfile($file);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Vé SSO                                                              */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Mã chi nhánh bên kế toán của shop: theo cầu nối kế toán (TGS_Acc_Source::shop_code — chi nhánh nối ở Cấu hình
+     * phân cấp multisite), cùng mã chứng từ của cầu nối đang dùng. Không có cầu nối thì mã site (tgs_site_code, nay là
+     * mã kho — chỉ đúng cho API giả).
+     */
+    private static function branch_code()
+    {
+        if (class_exists('TGS_Acc_Source') && method_exists('TGS_Acc_Source', 'shop_code')) {
+            $mapped = (string) TGS_Acc_Source::shop_code(get_current_blog_id());
+            if ($mapped !== '') {
+                return $mapped;
+            }
+        }
+        global $wpdb;
+        // Cột do tgs_shop_management thêm; DB chưa có cột thì coi như chưa gán mã.
+        $was = $wpdb->suppress_errors(true);
+        $code = $wpdb->get_var($wpdb->prepare("SELECT tgs_site_code FROM {$wpdb->blogs} WHERE blog_id = %d", get_current_blog_id()));
+        $wpdb->suppress_errors($was);
+        return $code ? (string) $code : null;
+    }
+
+    private static function b64url($s)
+    {
+        return rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
+    }
+
+    /** Khoá ký vé: hằng riêng của POS → khoá đăng nhập của Cổng kế toán → wp_salt. */
+    private static function sso_secret()
+    {
+        if (defined('TGS_POS_SSO_SECRET') && TGS_POS_SSO_SECRET !== '') {
+            return (string) TGS_POS_SSO_SECRET;
+        }
+        if (class_exists('TGS_Acc_Config') && method_exists('TGS_Acc_Config', 'sso_secret')) {
+            $s = (string) TGS_Acc_Config::sso_secret();
+            if ($s !== '') {
+                return $s;
+            }
+        }
+        return wp_salt('auth');
+    }
+
+    /**
+     * Quyền phiên kế toán mang theo vé. Gốc API là module pos của kế toán (…/api/v1/m): chỉ quyền riêng của máy bán
+     * `pos:sell` (module pos khai trong manifest — khởi động màn bán, xin số phiếu, gửi đơn, xem đơn). Không cấp
+     * documents:write: phiên thu ngân không lập / huỷ / ghi sổ được chứng từ khác ở kế toán (P-MP-7). Người mở được trang
+     * vỏ là người đã qua kiểm quyền site POS. Gốc API khác (API giả) không cần quyền. Đổi qua filter tgs_pos_react_ticket_perms.
+     */
+    private static function default_perms()
+    {
+        $base = defined('TGS_POS_API_BASE') ? (string) TGS_POS_API_BASE : '';
+        return preg_match('#/m/?$#', $base) ? ['pos:sell', 'pos:return', 'pos:cancel'] : [];
+    }
+
+    /** Cùng khuôn vé của tgs_accounting_bridge: base64url(JSON) . base64url(HMAC-SHA256). */
+    public static function ticket()
+    {
+        $u = wp_get_current_user();
+        if (!$u || !$u->exists()) {
+            return null;
+        }
+        $secret = self::sso_secret();
+        $now = time();
+        $tenant = class_exists('TGS_Acc_Config') && method_exists('TGS_Acc_Config', 'sso_tenant') ? (string) TGS_Acc_Config::sso_tenant() : '';
+        $body = self::b64url(wp_json_encode([
+            'email'       => strtolower((string) $u->user_email),
+            'wp_user_id'  => (int) $u->ID,
+            'name'        => (string) ($u->display_name ?: $u->user_login),
+            'blog_id'     => get_current_blog_id(),
+            'branch_code' => self::branch_code(),
+            'branch_name' => (string) get_bloginfo('name'),
+            'login'       => (string) $u->user_login,
+            'perms'       => array_values((array) apply_filters('tgs_pos_react_ticket_perms', self::default_perms(), $u)),
+            'tenant'      => $tenant !== '' ? $tenant : null,
+            'iat'         => $now,
+            'exp'         => $now + self::TICKET_TTL,
+            'nonce'       => wp_generate_password(16, false),
+        ]));
+        return $body . '.' . self::b64url(hash_hmac('sha256', $body, $secret, true));
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Quản trị mạng: bật / tắt theo shop                                  */
+    /* ------------------------------------------------------------------ */
+
+    public static function network_menu()
+    {
+        add_submenu_page('settings.php', 'POS React', 'POS React', 'manage_network_options', 'tgs-pos-engine', [__CLASS__, 'render_network']);
+    }
+
+    public static function render_network()
+    {
+        $sites = get_sites(['number' => 1000, 'orderby' => 'domain']);
+        ?>
+<div class="wrap">
+    <h1>POS React</h1>
+    <p>Shop được chọn mở <code>/pos/</code> bằng giao diện React mới. Shop không chọn vẫn dùng POS cũ.</p>
+    <?php if (isset($_GET['updated'])) : ?>
+        <div class="notice notice-success is-dismissible"><p>Đã lưu.</p></div>
+    <?php endif; ?>
+    <form method="post" action="<?php echo esc_url(network_admin_url('edit.php?action=tgs_pos_engine')); ?>">
+        <?php wp_nonce_field('tgs_pos_engine'); ?>
+        <table class="widefat striped" style="max-width:720px">
+            <thead><tr><th style="width:60px">React</th><th>Shop</th><th>Tên miền</th></tr></thead>
+            <tbody>
+            <?php foreach ($sites as $site) : $id = (int) $site->blog_id; ?>
+                <tr>
+                    <td><input type="checkbox" name="react[]" value="<?php echo $id; ?>" <?php checked(self::is_react($id)); ?>></td>
+                    <td><?php echo esc_html(get_blog_option($id, 'blogname')); ?></td>
+                    <td><a href="<?php echo esc_url(get_home_url($id, '/pos/')); ?>" target="_blank"><?php echo esc_html($site->domain . $site->path); ?></a></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+        <?php submit_button('Lưu'); ?>
+    </form>
+</div>
+        <?php
+    }
+
+    public static function save_network()
+    {
+        check_admin_referer('tgs_pos_engine');
+        if (!current_user_can('manage_network_options')) {
+            wp_die('Không có quyền.');
+        }
+        $react = array_map('intval', (array) ($_POST['react'] ?? []));
+        foreach (get_sites(['number' => 1000, 'fields' => 'ids']) as $id) {
+            $want = in_array((int) $id, $react, true) ? 'react' : 'legacy';
+            if (get_blog_option($id, self::OPTION, 'legacy') !== $want) {
+                update_blog_option($id, self::OPTION, $want);
+            }
+        }
+        wp_safe_redirect(add_query_arg(['page' => 'tgs-pos-engine', 'updated' => 1], network_admin_url('settings.php')));
+        exit;
+    }
+}
+
+TGS_POS_React_Shell::init();

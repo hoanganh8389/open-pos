@@ -301,6 +301,26 @@ if (file_exists($pwa_file)) {
     TGS_POS_PWA::register();
 }
 
+/*
+ * POS React — shop bật cờ tgs_pos_engine = react thì /pos/* trả vỏ React thay cho
+ * màn cũ. Shop chưa bật không đổi gì. Xem docs/ke-hoach-react-api/04 §3.
+ */
+$react_shell_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-react-shell.php';
+if (file_exists($react_shell_file)) {
+    require_once $react_shell_file;
+    // Shop đã bật React: bản sao chứng từ từ PG (ledger-mirror) + hàng rào chặn ghi chứng từ bán ngoài bản sao.
+    // Xem docs/ke-hoach-react-api/08 §3, §6.
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ledger-mirror.php';
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-write-fence.php';
+    // Cổng QR chuyển khoản cho POS React: tạo mã, kiểm ngân hàng (gom theo shop), báo module pos (docs 10 Q2).
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-qr-gateway.php';
+    // Hoá đơn điện tử: tra đơn PG → phiếu bán bản sao để gọi AJAX của tgs-viettel-invoice (C5, Q3).
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-einvoice-gateway.php';
+    // Chế độ dự phòng (D4): đơn → local_ledger theo docs 20 khi API kế toán chết.
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-order-mapper.php';
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-fallback.php';
+}
+
 // Enqueue Realtime Inventory JS + Search Cache JS
 add_action('admin_enqueue_scripts', function($hook) {
     // Chỉ load trên trang POS

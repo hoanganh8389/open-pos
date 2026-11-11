@@ -5,11 +5,13 @@
 - `PL\` = `wp-content/plugins/`;
 - `KT\` = `D:\tgs-ketoan-main\tgs-ketoan-main\`.
 
+File này chỉ mô tả **hiện trạng** (khảo sát 23/10/2026). Riêng §5 có thêm cột hướng xử lý, viết theo các quyết định ở [00-README](00-README.md), nhất là D13 (nguồn nhóm A chưa chốt) và D17 (bản sao `local_ledger`).
+
 ## 1. Stack giao diện hiện tại
 
 | Thành phần | Hiện trạng |
 |---|---|
-| Trang | Mỗi màn là một WordPress Page tự tạo, slug `pos-xxx`. Filter `page_template` gán file template (`include/class-tmdpos-init.php` L1312-1507). Không có rewrite rule |
+| Trang | Mỗi màn là một WordPress Page tự tạo, slug `pos-xxx`. Filter `page_template` gán file template (`include/class-tmdpos-init.php` L1312-1507, hàm `tmdpos_screen_template`). Không có rewrite rule |
 | Màn bán hàng | `templates/front/pos-layout-tailwind.php`: **13.649 dòng / 726KB**, trong đó khoảng 5.700 dòng là CSS inline (113 `!important`) và khoảng 1.100 dòng JS inline |
 | Framework JS | **Alpine.js 2.8.2**. Có một component gốc `initPosApp()`, ghép từ khoảng 23 mixin (`pos-tailwind.js` L395-419). Thêm Bootstrap 5.3 (toast, modal quét), jQuery (VTBPoller) và overlay dựng bằng `innerHTML` |
 | JS | 78 file, `assets/js` nặng 3,1MB: `pos-promotion.js` 224KB, `pos-payment.js` 116KB, `pos-order.js` 109KB, `pos-cart.js` 102KB… |
@@ -111,23 +113,30 @@ Hoàn hàng (`functions/class-tgs-pos-return-service.php`):
 | Số phiếu | `document_sequences` cho phiếu nhập tay (PT / PC…) | Số phiếu bán theo shop, dải dự phòng |
 | Báo cáo | sales-detail / summary / receipts / payments, sổ cái, nhập-xuất-tồn theo kỳ | Báo cáo vận hành POS (dashboard ca, khách hôm nay…) |
 
+Trong cột "Chưa có", phần **giá bán, bảng giá, đa ĐVT, barcode, tồn tức thời, lô / HSD, khuyến mãi** thuộc API nhóm A (D10). Bên làm là kho hoặc kế toán, chưa chốt (D13). Module `pos` chỉ phải xây phần còn lại: bảng đơn POS, ca, số phiếu bán, vai trò thu ngân, phân quyền theo chi nhánh, refresh token.
+
 Luồng nhận chứng từ hiện tại: `KT\apps\api\src\modules\documents\document.service.ts`, hàm `postDocumentIn` L240. Mặc định mọi loại chứng từ ở chế độ `approve`, tức vào `pending` và chờ kế toán định khoản. Khớp với quyết định D6.
 
 Mẫu payload phiếu bán: `KT\docs\api\vi-du\ban-hang.json`. Định khoản từng nghiệp vụ POS: `KT\docs\nghiep-vu\07-luong-ban-hang-sang-ke-toan.md`.
 
-## 5. Những thứ đang đọc ngược `local_ledger` (sẽ hỏng khi sổ rời MySQL)
+## 5. Những thứ đang dựa vào `local_ledger` và cách xử lý
 
-| Hệ | Đọc gì | Hướng xử lý |
-|---|---|---|
-| Tính tồn POS (`stock-report-service`, `realtime-inventory`, cổng tồn lúc chốt) | Dòng xuất / nhập | Chuyển sang `pos_stock_*` ở PG ([05](05-mo-hinh-du-lieu-pg.md) §4) |
-| Danh sách đơn, dashboard, báo cáo BCTK, CSKH, thu tiền | Phiếu 7/8/10/11 | API báo cáo của module `pos` |
-| `tgs-bc-tk` (`vat_rows_for_export`), **đây cũng là nguồn số tiền của bridge** | Phiếu bán + dòng | Không cần nữa: chứng từ sinh trực tiếp từ đơn PG |
-| `tgs-viettel-invoice` | Phiếu, dòng, cờ dưới 24 tháng | Đọc qua API, hoặc chuyển thành module trong API ([10](10-cau-hoi-mo.md) Q3) |
-| `TGS_Global_Customer_History` | Hook `tgs_sale_completed` | API tự ghi lịch sử khách (bảng chung toàn tenant) |
-| Promo-split (bill Z) | Sửa JSON id dòng | Endpoint chuyển dòng trong PG |
-| Khoá sổ `TGS_Book_Close` | Theo ngày | Dùng `period_locks` của kế toán |
-| `tgs_accounting_bridge` (filter `query`) | Mọi INSERT vào `local_ledger*` | Tắt dần theo từng shop đã chuyển (shop chuyển rồi không còn ghi `local_ledger`) |
-| `tgs-pos-sync`, `tgs_htsoft_agent` | `tgs_after_order_create` | Bỏ: HTsoft đã ngừng nhận dữ liệu từ 20/10/2026 |
+Theo D17, shop đã chuyển vẫn có **bản sao** trong `local_ledger*`, trễ vài giây so với PG. Vì vậy phần lớn bên **đọc** chạy tiếp được. Chỗ cần sửa là các bên **ghi** hoặc **phản ứng theo hook**: hook không còn bắn khi ghi bản sao (D17, quy tắc 4).
+
+| Hệ | Dựa vào gì | Hướng xử lý | Phải sửa? |
+|---|---|---|---|
+| Tính tồn POS cũ (`stock-report-service`, `realtime-inventory`, cổng tồn lúc chốt) | Dòng xuất / nhập | POS React lấy tồn từ API nhóm A, không dùng công thức này. Công thức cũ vẫn ra đúng nhờ bản sao: dùng để đối chiếu, và là nguồn tồn nếu D13 chọn nhánh W | Không |
+| Màn POS cũ: đơn hàng, dashboard, BCTK, CSKH, thu tiền | Phiếu 7 / 8 / 10 / 11 | Màn React đọc API báo cáo của module `pos`. Màn cũ vẫn mở được trên bản sao trong giai đoạn chuyển tiếp (chỉ đọc) | Không |
+| `tgs-bc-tk` (`vat_rows_for_export`) | Phiếu bán + dòng | Đọc tiếp bản sao. Số tiền chứng từ kế toán của shop đã chuyển **không** lấy từ đây nữa, mà sinh trực tiếp từ đơn PG | Không |
+| `tgs-viettel-invoice` | Phiếu, dòng, cờ dưới 24 tháng; nghe `tgs_sale_completed` | Đọc dữ liệu từ bản sao được, nhưng **không còn nhận hook**. Phải nhận việc phát hành qua job `einvoice.issue` của API, và job chỉ chạy **sau khi bản sao của đơn đó đã ghi xong**. Hoặc port hẳn sang API ([10](10-cau-hoi-mo.md) Q3) | **Có** (đổi cách kích hoạt) |
+| `TGS_Global_Customer_History` (`tgs_shop_management`) | Hook `tgs_sale_completed` | Tra cứu toàn quốc trên React đọc `pos_orders`. Nếu màn / plugin cũ còn đọc `global_customer_*` thì endpoint bản sao gọi thẳng hàm ghi lịch sử sau khi ghi đơn (không qua hook) | Có (nhỏ) |
+| Promo-split (bill Z) | Sửa JSON id dòng trong `local_ledger` | Chuyển dòng làm ở PG. Bản sao nhận version mới của chứng từ rồi ghi đè. Thao tác promo-split cũ bị hàng rào ghi chặn | Có (chặn) |
+| Khoá sổ `TGS_Book_Close` | Mỗi handler tự gọi `is_locked` / `assert_open` theo ngày | Khoá sổ cho ghi mới dùng `period_locks` của kế toán. Endpoint bản sao **không** gọi `assert_open`, vì PG đã kiểm trước khi ghi | Không |
+| `tgs_accounting_bridge` (filter `query`) | Mọi INSERT vào `local_ledger*` | **Bỏ qua các dòng do bản sao ghi** (cờ theo nguồn ghi), nếu không chứng từ bị đẩy sang kế toán lần thứ hai. Vẫn chạy cho shop chưa chuyển và cho phiếu WP còn lại | **Có** |
+| `tgs-pos-sync`, `tgs_htsoft_agent` | `tgs_after_order_create` | Bỏ: HTsoft đã ngừng nhận dữ liệu từ 20/10/2026; hook không bắn nữa | Không (bỏ) |
+| Màn WP ghi phiếu cho shop (`tgs_shop_management`: nhập, xuất, kiểm kê, chuyển kho) | Ghi thẳng `local_ledger` | Phiếu bán / thu / hoàn: hàng rào chặn, chỉ job bản sao được ghi. Phiếu kho: theo bên giữ tồn (D13, D16) | Có (hàng rào) |
+
+Chi tiết từng plugin ở [08](08-tich-hop-wordpress-va-cache.md) §4.
 
 ## 6. Các điểm đau phải xử lý trong bản mới
 
@@ -142,7 +151,7 @@ Mẫu payload phiếu bán: `KT\docs\api\vi-du\ban-hang.json`. Định khoản t
    - chuỗi bị lỗi mã hoá ("Sáº£n pháº©m", "ĐiỒm");
    - ký hiệu hoá đơn `1C26MPT` viết cứng (T:9823).
 6. **Bảo mật:**
-   - mật khẩu viết cứng `Thuy!@#` (phiếu nội bộ), `Tgs@1234` (cron, xoá đề nghị, fake stock);
+   - mật khẩu viết cứng `***` (phiếu nội bộ), `***` (cron, xoá đề nghị, fake stock);
    - AJAX chỉ kiểm nonce + đăng nhập, không kiểm vai trò;
    - danh sách trang được kiểm phân quyền chỉ có 15 tiêu đề cũ;
    - file `network-pos-permissions.php` không tồn tại.
