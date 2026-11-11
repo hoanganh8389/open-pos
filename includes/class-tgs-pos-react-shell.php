@@ -287,7 +287,7 @@ final class TGS_POS_React_Shell
     private static function default_perms()
     {
         $base = defined('TGS_POS_API_BASE') ? (string) TGS_POS_API_BASE : '';
-        return preg_match('#/m/?$#', $base) ? ['pos:sell'] : [];
+        return preg_match('#/m/?$#', $base) ? ['pos:sell', 'pos:return', 'pos:cancel'] : [];
     }
 
     /** Cùng khuôn vé của tgs_accounting_bridge: base64url(JSON) . base64url(HMAC-SHA256). */
