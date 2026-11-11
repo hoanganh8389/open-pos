@@ -2,6 +2,8 @@
 
 Mỗi câu có phương án đề xuất. Ghi câu trả lời vào cột **Chốt**. Để trống thì hiểu là theo đề xuất.
 
+**Bản gửi phòng kế toán (11/11):** `docs123/gui-ke-toan/Nghiep-vu-ban-hang-POS-da-chot-can-chot-2026-11-11.pdf` (tạo lại bằng `tao-pdf.py` cùng thư mục) — là danh sách gốc: K1–K20 đã chốt (kèm nguồn: họp 04/11, trả lời 05/11, 10/11), X1–X2 chỗ tự mâu thuẫn (**X1: "mọi quà 64184" ngày 05/11 với "tài khoản quà động" ngày 10/11**), A1–A15, B2–B3, P1–P3, R2–R13 (hoàn / đổi / huỷ — NT-BH-005), O1–O7 câu cũ còn mở. Hạn trả 3 ngày, cùng MST, quà trả theo, đổi bằng hoặc cao hơn đã chốt ở họp 04/11 (`docs/CAU-HOI-KE-TOAN-GON.md` G1, G2).
+
 ## A. Phiếu NT-BH-004 (đơn bán tại quầy) — phòng kế toán chốt
 
 Phiếu phải chuyển từ *Nháp* sang *Đã chốt* thì PR module `pos` mới được gộp (HUONG-DAN-LAM-VIEC §6). Các câu dưới là những điểm phiếu đang tự giả định.

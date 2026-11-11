@@ -5,7 +5,8 @@ import { POS_MODULE_ROUTES, handlersExcept, handlers } from '@/mocks/handlers'
 import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
 import { exchangeTicket, fromKetoanLogin } from './auth'
-import { ApiError, api, apiUrl, toApiErrorBody } from './client'
+import { ApiError, api, apiUrl, toApiErrorBody, withModuleBranch } from './client'
+import { exchangeCodes, exchangePayment } from '@/features/checkout/useCheckout'
 import { submitOrder } from './orders'
 import { useSession } from './session'
 import type { Bootstrap, OrderDraft } from './types'
@@ -101,13 +102,32 @@ describe('chạy hỗn hợp: posModule thật', () => {
     return `${String(info.method)} ${String(info.path)}`
   }
 
-  it('bỏ đúng 4 đường module, các đường khác của nhóm bootstrap / orders vẫn giả', () => {
+  it('bỏ đúng các đường module (W1 + W2), các đường chưa có ở module vẫn giả', () => {
     const all = handlers.map(routeOf)
     const left = handlersExcept(['posModule']).map(routeOf)
     const removed = all.filter((r) => !left.includes(r))
     expect(removed).toHaveLength(POS_MODULE_ROUTES.length)
     for (const [m, p] of POS_MODULE_ROUTES) expect(removed.some((r) => r.startsWith(`${m} `) && r.endsWith(p)), `${m} ${p}`).toBe(true)
-    expect(left.some((r) => r.endsWith('/pos/orders/lookup'))).toBe(true)
-    expect(left.some((r) => r.endsWith('/pos/orders/:id/cancel'))).toBe(true)
+    expect(left.some((r) => r.endsWith('/pos/orders/:id/qr/renew'))).toBe(true)
+    expect(left.some((r) => r.startsWith('POST ') && r.endsWith('/pos/customers'))).toBe(true)
+    expect(left.some((r) => r.endsWith('/pos/promotions'))).toBe(true)
+  })
+})
+
+describe('W2: chi nhánh gửi kèm và mã thanh toán đổi hàng', () => {
+  it('GET /pos/* thêm ?branch, lệnh ghi thêm branchCode vào thân; đã có thì giữ; tắt hoặc đường khác thì không đổi', () => {
+    expect(withModuleBranch('/pos/returns', {}, 'CN01', true).query).toEqual({ branch: 'CN01' })
+    expect(withModuleBranch('/pos/returns', { query: { branch: 'X' } }, 'CN01', true).query).toEqual({ branch: 'X' })
+    expect(withModuleBranch('/pos/returns', { method: 'POST', body: { id: 'r' } }, 'CN01', true).body).toEqual({ id: 'r', branchCode: 'CN01' })
+    expect(withModuleBranch('/pos/orders', { method: 'POST', body: { branchCode: 'B' } }, 'CN01', true).body).toEqual({ branchCode: 'B' })
+    expect(withModuleBranch('/pos/returns', { method: 'POST', body: { id: 'r' } }, 'CN01', false).body).toEqual({ id: 'r' })
+    expect(withModuleBranch('/auth/wp-sso', { method: 'POST', body: { ticket: 't' } }, 'CN01', true).body).toEqual({ ticket: 't' })
+  })
+
+  it('đổi hàng dùng mã tiền mặt của danh mục (kế toán: TM; API giả: cash); module không đưa đối trừ ra máy → doi_tru', () => {
+    const codes = exchangeCodes({ paymentMethods: [{ code: 'TM', name: 'Tiền mặt', kind: 'cash', accountingCode: 'TM' }] } as never)
+    expect(codes).toEqual({ cash: 'TM', offset: 'doi_tru' })
+    expect(exchangePayment(291_600, 430_000, { mode: 'cash', cashGiven: 200_000 }, codes)).toEqual({ mode: 'split', parts: [{ method: 'doi_tru', amount: 291_600 }, { method: 'TM', amount: 138_400 }] })
+    expect(exchangeCodes(undefined)).toEqual({ cash: 'cash', offset: 'doi_tru' })
   })
 })

@@ -95,7 +95,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
     const fallback = useFallback.getState().active
     if (fallback && tab.exchange) return toast.error('Chế độ dự phòng: đổi / hoàn hàng chờ kế toán sống lại (docs 16 §3.2).')
     if (fallback && rawPayment.mode !== 'cash' && rawPayment.mode !== 'split') return toast.error('Chế độ dự phòng: thu tiền mặt hoặc nhiều hình thức.')
-    const payment = tab.exchange ? exchangePayment(tab.exchange.credit, due, rawPayment) : rawPayment
+    const payment = tab.exchange ? exchangePayment(tab.exchange.credit, due, rawPayment, exchangeCodes(data)) : rawPayment
     if (typeof payment === 'string') return toast.error(payment)
     const key = uuidv7()
     const draft = buildDraft(
@@ -169,18 +169,29 @@ export function useCheckout(nameOf: (sku: string) => string) {
   }
 }
 
+export type ExchangeCodes = { cash: string; offset: string }
+
+/**
+ * Mã hình thức tiền mặt / đối trừ theo danh mục bootstrap: API giả dùng `cash` / `doi_tru`, module pos của kế toán dùng mã
+ * kế toán (TM…) và không đưa hình thức đối trừ ra máy — module nhận `doi_tru` là phần đối trừ của đổi hàng.
+ */
+export function exchangeCodes(boot: Pick<Bootstrap, 'paymentMethods'> | undefined): ExchangeCodes {
+  const by = (kind: string) => boot?.paymentMethods.find((m) => m.kind === kind)?.code
+  return { cash: by('cash') ?? 'cash', offset: by('offset') ?? 'doi_tru' }
+}
+
 /**
  * Đổi hàng: thêm phần đối trừ (tiền hàng trả) vào thanh toán; khách chỉ trả phần chênh. Hộp tiền mặt / chia tiền đã
  * nhận tổng = phần chênh. QR không dùng cho đổi hàng (đơn QR chờ tiền, phiếu hoàn thì ghi ngay).
  */
-export function exchangePayment(credit: number, total: number, p: PaymentDraft): PaymentDraft | string {
+export function exchangePayment(credit: number, total: number, p: PaymentDraft, codes: ExchangeCodes = { cash: 'cash', offset: 'doi_tru' }): PaymentDraft | string {
   if (total < credit) return 'Đổi hàng phải bằng hoặc cao hơn giá trị hàng trả. Trường hợp đặc biệt: hoàn tiền rồi bán đơn mới.'
-  const offset = { method: 'doi_tru', amount: credit }
+  const offset = { method: codes.offset, amount: credit }
   if (p.mode === 'cash') {
     // Tiền khách đưa có thể dư (tiền thối); trên đơn chỉ ghi phần chênh là tiền mặt.
     const cash = total - credit
     if (p.cashGiven < cash) return 'Khách đưa chưa đủ phần chênh.'
-    return { mode: 'split', parts: [offset, ...(cash > 0 ? [{ method: 'cash', amount: cash }] : [])] }
+    return { mode: 'split', parts: [offset, ...(cash > 0 ? [{ method: codes.cash, amount: cash }] : [])] }
   }
   if (p.mode === 'split') return { mode: 'split', parts: [offset, ...p.parts] }
   return 'Đổi hàng: thanh toán phần chênh bằng tiền mặt hoặc nhiều hình thức (không dùng QR / ghi nợ).'

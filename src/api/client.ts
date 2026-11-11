@@ -80,8 +80,22 @@ function url(path: string, query?: Query, base?: string): string {
   return `${apiUrl(path, base)}${s ? `?${s}` : ''}`
 }
 
-async function send(path: string, opts: RequestOptions): Promise<Response> {
+/**
+ * Module pos của kế toán chưa đọc header X-Branch (D-MP-8): đường /pos/* gửi thêm chi nhánh — GET ở query `branch`, lệnh ghi ở
+ * `branchCode` của thân (nếu thân chưa có). API giả bỏ qua các trường này.
+ */
+export function withModuleBranch(path: string, opts: RequestOptions, branchCode: string | null, enabled = KETOAN_MODULE): RequestOptions {
+  if (!enabled || !branchCode || !path.startsWith('/pos/')) return opts
+  const method = opts.method ?? 'GET'
+  if (method === 'GET') return opts.query?.branch !== undefined ? opts : { ...opts, query: { ...opts.query, branch: branchCode } }
+  const b = opts.body
+  if (b && typeof b === 'object' && !Array.isArray(b) && !('branchCode' in b)) return { ...opts, body: { ...b, branchCode } }
+  return opts
+}
+
+async function send(path: string, rawOpts: RequestOptions): Promise<Response> {
   const { accessToken, branchCode } = useSession.getState()
+  const opts = withModuleBranch(path, rawOpts, branchCode)
   const headers: Record<string, string> = { Accept: 'application/json', 'X-Device-Id': getDeviceId() }
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
   if (!opts.anonymous && accessToken) headers.Authorization = `Bearer ${accessToken}`

@@ -55,3 +55,10 @@ Số phase do chủ dự án đặt: để trống cột Đợt phần số phas
 | `npx bizcity module accounting-check pos` | AC-1…AC-5 PASS; AC-6 PASS L1–L5 khi chạy kèm máy chủ + khoá API |
 | Test module / NT-BH-004 / read-views | 21 / 12 / 5 đạt |
 | Chạy thật Docker | đơn `HD2611000009`: đơn giá 300.000, giảm 60.000, thành tiền chưa thuế 540.000; 2 dòng `order_lines` có `item_id` |
+
+## Cập nhật 11/11 (W2)
+
+- PR A đã gộp (#… giữ chỗ). PR sửa phạm vi `docs/claim-module-pos-w1-pham-vi` (đã đẩy, chờ mở PR): migration khung nhìn `0102` (main đã dùng 0096, 0100, 0101), thêm `package-lock.json`, gộp W2 vào dòng W1 ("Module POS · W1–W2") để không chồng phạm vi `modules/pos/**`, chữ chốt BIZCITY-ERRORS 1.8.0-draft (11 mã W2). Mở PR: https://github.com/hoanganh8389/bizcity-open-ketoan/compare/main...docs/claim-module-pos-w1-pham-vi?expand=1
+- PR B `feat/pos-core-doc-bien-the-ma-loi`: thêm commit 11 mã `POS_*` W2 vào `ERROR_REASONS`. Mở PR: https://github.com/hoanganh8389/bizcity-open-ketoan/compare/main...feat/pos-core-doc-bien-the-ma-loi?expand=1
+- PR C `feat/module-pos-w1` = W1 + W2 (xếp chồng trên PR B): mở dạng Draft, gộp sau PR sửa phạm vi + PR B + phòng kế toán chốt NT-BH-004 và NT-BH-005. Mở PR: https://github.com/hoanganh8389/bizcity-open-ketoan/compare/main...feat/module-pos-w1?expand=1
+- Trên nhánh PR C, SC-ERR-2 báo 11 mã W2 chưa có dòng BIZCITY-ERRORS cho tới khi PR sửa phạm vi vào `main` (gộp `main` vào nhánh là hết).

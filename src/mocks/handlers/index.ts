@@ -24,14 +24,24 @@ const groups = {
 } satisfies Record<string, RequestHandler[]>
 
 /**
- * `posModule`: 4 đường module `pos` của kế toán đã có (S-MP-8). Để `posModule` trong VITE_API_REAL (cùng gốc API
- * `…/api/v1/m`) thì riêng 4 đường này đi kế toán thật, các đường khác của nhóm bootstrap / orders vẫn giả.
+ * `posModule`: các đường module `pos` của kế toán đã có (W1 S-MP-8, W2 S-MP-10 / S-MP-11). Để `posModule` trong VITE_API_REAL (cùng gốc API
+ * `…/api/v1/m`) thì riêng các đường này đi kế toán thật, các đường khác của nhóm bootstrap / orders vẫn giả.
  */
 export const POS_MODULE_ROUTES = [
   ['GET', '/pos/bootstrap'],
   ['POST', '/pos/sequences/reserve'],
   ['POST', '/pos/orders'],
   ['GET', '/pos/orders/:id'],
+  // W2 (NT-BH-005): tra đơn, huỷ đơn chờ thanh toán, hoàn, đổi, khách. Tạo khách riêng (POST /pos/customers) chưa có ở module.
+  ['GET', '/pos/orders/lookup'],
+  ['POST', '/pos/orders/:id/cancel'],
+  ['GET', '/pos/orders/:id/returnable'],
+  ['GET', '/pos/returns'],
+  ['POST', '/pos/returns'],
+  ['POST', '/pos/exchanges'],
+  ['GET', '/pos/customers'],
+  ['GET', '/pos/customers/lookup'],
+  ['GET', '/pos/customers/:id/orders'],
 ] as const
 
 export type HandlerGroup = keyof typeof groups | 'posModule'
