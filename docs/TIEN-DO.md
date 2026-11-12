@@ -721,3 +721,4 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - PR-A `feat/ui-kit-bang-luoi`: ui-kit thêm DataGrid, KpiCards, FilterLayout, PeriodField, BranchCheckList, ItemPicker, BranchPicker, `useApi().getPage` (đọc kèm meta); mục menu Bán lẻ máy POS; trả chỗ dòng Core.
 - PR-B `feat/module-pos-quan-tri` (xếp chồng trên PR-A): BH13 Đơn bán máy POS, BH14 Phiếu trả hàng, BH15 Sổ ca bán, BH16 Tổng quan bán lẻ, BH17 Cài đặt bán hàng; API `/admin/*` quyền `pos:report`; khoá `bizcity.pos.*` (hạn trả hàng thôi viết cứng); migration module 0005 tên thu ngân; hướng dẫn `docs/huong-dan/pos-*.md`. Kiểm: 83/83, module 38/38, selfcheck đúng 12 mục main có sẵn. Chạy thật trên giao diện kế toán Docker: menu đủ, năm màn mở được, API 200, không lỗi trình duyệt; sửa ô 0 bị ẩn ở Sổ ca, giãn ô Cài đặt.
 - Thứ tự merge: PR-A rồi PR-B.
+- Cập nhật: PR-A (#326) và PR-B (màn quản trị) đã vào main open-ketoan; bảng giữ chỗ không còn dòng nào của module POS.
