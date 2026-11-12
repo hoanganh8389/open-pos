@@ -723,7 +723,7 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - Thứ tự merge: PR-A rồi PR-B.
 - Cập nhật: PR-A (#326) và PR-B (màn quản trị) đã vào main open-ketoan; bảng giữ chỗ không còn dòng nào của module POS.
 
-### 13/11 — QR, hoá đơn điện tử, bổ sung ca bán (NT-BH-009 / 010 / 011)
+### 12/11 tối muộn — QR, hoá đơn điện tử, bổ sung ca bán (NT-BH-009 / 010 / 011)
 - Phiếu nghiệm thu + chữ chốt + giữ chỗ ở nhánh `docs/claim-pos-qr-hddt-ca` (open-ketoan): NT-BH-009 thanh toán QR, NT-BH-010 hoá đơn điện tử, NT-BH-011 bắt buộc mở ca + Excel tồn cuối ca; BIZCITY-ERRORS 1.10.0-draft thêm `POS_QR_EXPIRED`, `POS_PAYMENT_MISMATCH`, `POS_ORDER_CANCELLED`, `POS_SHIFT_REQUIRED`. **Chờ merge** rồi mới commit code open-ketoan (R-FLOW-1).
 - Module `pos` (open-ketoan, nhánh `feat/module-pos-qr-hddt-ca`, đã code, chưa commit):
   - Đơn trả QR (toàn bộ hoặc một phần) lưu ở trạng thái **chờ thanh toán**, giữ mã QR 5 phút; chưa ghi sổ.
@@ -737,3 +737,4 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - Website `tgs_pos`: nhận sự kiện đọc số phiên bản của đơn (huỷ mặc định bản 2).
 - Máy bán React: hộp QR chuyển tiếp xác nhận về module (website chưa gọi thẳng module được — khoá app chỉ xin quyền Core, ghi ở NT-BH-009); màn Chốt ca thêm nút **Xuất tồn kho cuối ca** (Excel: cửa hàng, thời điểm, người xuất; STT / Mã / Tên / ĐVT / SL; tổng cộng). Unit 663/663, typecheck, lint sạch.
 - Còn: merge PR giữ chỗ → commit + PR Core (mã lỗi) và module; chạy thật Docker + LocalWP; khuyến mại / quà / bill Z (đợt sau, S-MP-12 / S-MP-20).
+- Cập nhật: PR giữ chỗ **#330** đã merge. Gộp main mới (có thay đổi mặt hàng con của Thủy) — 88 test POS + mặt hàng con + khung nhìn đạt. Đã đẩy 2 nhánh: Core `feat/pos-core-ma-loi-qr` (mã lỗi, trả chỗ dòng Core) và module `feat/module-pos-qr-hddt-ca` (xếp chồng trên Core; ghi kết quả chạy vào NT-BH-009 / 010 / 011, trả chỗ dòng module). Kiểm: typecheck sạch, module 39/39, selfcheck module ĐẠT, kiem-chuan ĐẠT, so-tiep-theo ĐẠT; selfcheck toàn repo 12 mục đều có sẵn ở main (SC-DOC-4 mới của main: tài liệu nhắc tệp `ThemSanPhamCon.tsx` đã xoá). Thứ tự merge: Core rồi module.
