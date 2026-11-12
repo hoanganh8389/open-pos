@@ -64,7 +64,8 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
   const effQty = (lineId: string) => Math.max(qty[lineId] ?? 0, need.get(lineId) ?? 0)
   const picked = lines.filter((l) => effQty(l.lineId) > 0)
   const total = picked.reduce((t, l) => t + refundFor(l, effQty(l.lineId)), 0)
-  const refundMethod = method || methods[0]?.code || ''
+  // Mặc định hoàn tiền mặt như POS cũ (danh mục kế toán có thể xếp chuyển khoản lên trước).
+  const refundMethod = method || methods.find((m) => m.kind === 'cash')?.code || methods[0]?.code || ''
   const blockers = info.data?.blockers ?? []
   const late = !!info.data?.late
   const approvalOk = !late || (approvedBy.trim() !== '' && approvalNote.trim() !== '')

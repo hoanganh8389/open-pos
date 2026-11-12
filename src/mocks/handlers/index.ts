@@ -42,6 +42,17 @@ export const POS_MODULE_ROUTES = [
   ['GET', '/pos/customers'],
   ['GET', '/pos/customers/lookup'],
   ['GET', '/pos/customers/:id/orders'],
+  // NT-BH-006: danh mục, giá theo bảng giá chi nhánh, tồn của chi nhánh (khung nhìn Core 0109). Khuyến mãi vẫn giả (NT-BH-003).
+  ['GET', '/pos/catalog/snapshot'],
+  ['GET', '/pos/catalog/search'],
+  ['GET', '/pos/catalog/barcode/:code'],
+  ['GET', '/pos/stock'],
+  // NT-BH-007 (W3): ca bán, danh sách đơn, tổng quan.
+  ['GET', '/pos/shifts/current'],
+  ['POST', '/pos/shifts/open'],
+  ['POST', '/pos/shifts/close'],
+  ['GET', '/pos/reports/orders'],
+  ['GET', '/pos/reports/dashboard'],
 ] as const
 
 export type HandlerGroup = keyof typeof groups | 'posModule'

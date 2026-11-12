@@ -17,8 +17,11 @@ test.beforeEach(async ({ context }) => {
 
 async function openRealSale(page: Page) {
   const boot = page.waitForResponse((r) => isModule(r, 'GET', /\/bootstrap/))
+  const catalog = page.waitForResponse((r) => isModule(r, 'GET', /\/catalog\/snapshot/))
   await page.goto('sale')
   expect((await boot).status()).toBe(200)
+  // Danh mục + giá lấy từ kế toán (bảng giá của chi nhánh, NT-BH-006), không từ dữ liệu giả.
+  expect((await catalog).status()).toBe(200)
   await expect(page.getByRole('combobox', { name: 'Tìm sản phẩm' })).toBeEnabled({ timeout: 30_000 })
   await waitShift(page)
   // Module cấp số phiếu lúc lưu đơn, không cấp trước.
@@ -69,5 +72,44 @@ test.describe.serial('bán thật qua kế toán', () => {
     const ret = (await res.json()).data as { code: string; refundTotal: number }
     expect(ret.code).toMatch(/^TH\d{10}$/)
     expect(ret.refundTotal).toBe(325_000)
+  })
+
+  test('ca bán thật: mở ca 1.000.000 → bán 1 hộp tiền mặt → két phải có 1.014.000 → chốt ca (NT-BH-007)', async ({ page }) => {
+    await openRealSale(page)
+    await page.getByRole('navigation').getByRole('link', { name: 'Chốt ca' }).click()
+    const cash = page.getByRole('textbox', { name: 'Tiền đầu ca' })
+    const closeBtn = page.getByRole('button', { name: /^(Vẫn chốt ca|Chốt ca)$/ })
+    await expect(cash.or(closeBtn)).toBeVisible({ timeout: 20_000 })
+    // Lần chạy trước để lại ca mở: chốt ca đó trước (ghi lý do nếu còn việc dở).
+    if (await closeBtn.isVisible()) {
+      const old = page.getByRole('textbox', { name: 'Tiền mặt đếm được' })
+      await old.fill('0')
+      await old.press('Enter')
+      await page.getByRole('textbox', { name: 'Ghi chú chốt ca' }).fill('E2E dọn ca cũ')
+      await closeBtn.click()
+      await page.getByRole('button', { name: 'Mở ca mới' }).click()
+    }
+    await cash.fill('1000000')
+    await cash.press('Enter')
+    const opened = page.waitForResponse((r) => isModule(r, 'POST', /\/shifts\/open$/))
+    await page.getByRole('button', { name: 'Mở ca' }).click()
+    expect((await opened).status()).toBe(201)
+    await expect(page.getByText('Két phải có').locator('..')).toContainText('1.000.000')
+
+    await page.getByRole('navigation').getByRole('link', { name: 'Bán hàng' }).click()
+    await scan(page, SKU.kun)
+    const done = await payCash(page)
+    await expect(done).toContainText('Đã chốt đơn')
+    await done.getByRole('button', { name: /Bán đơn mới/ }).click()
+
+    await page.getByRole('navigation').getByRole('link', { name: 'Chốt ca' }).click()
+    await expect(page.getByText('Két phải có').locator('..')).toContainText('1.014.000')
+    const counted = page.getByRole('textbox', { name: 'Tiền mặt đếm được' })
+    await counted.fill('1014000')
+    await counted.press('Enter')
+    const closed = page.waitForResponse((r) => isModule(r, 'POST', /\/shifts\/close$/))
+    await page.getByRole('button', { name: 'Chốt ca', exact: true }).click()
+    expect((await closed).status()).toBe(200)
+    await expect(page.getByRole('status').filter({ hasText: 'Đã chốt ca' })).toBeVisible()
   })
 })
