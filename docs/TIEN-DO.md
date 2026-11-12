@@ -722,3 +722,18 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - PR-B `feat/module-pos-quan-tri` (xếp chồng trên PR-A): BH13 Đơn bán máy POS, BH14 Phiếu trả hàng, BH15 Sổ ca bán, BH16 Tổng quan bán lẻ, BH17 Cài đặt bán hàng; API `/admin/*` quyền `pos:report`; khoá `bizcity.pos.*` (hạn trả hàng thôi viết cứng); migration module 0005 tên thu ngân; hướng dẫn `docs/huong-dan/pos-*.md`. Kiểm: 83/83, module 38/38, selfcheck đúng 12 mục main có sẵn. Chạy thật trên giao diện kế toán Docker: menu đủ, năm màn mở được, API 200, không lỗi trình duyệt; sửa ô 0 bị ẩn ở Sổ ca, giãn ô Cài đặt.
 - Thứ tự merge: PR-A rồi PR-B.
 - Cập nhật: PR-A (#326) và PR-B (màn quản trị) đã vào main open-ketoan; bảng giữ chỗ không còn dòng nào của module POS.
+
+### 13/11 — QR, hoá đơn điện tử, bổ sung ca bán (NT-BH-009 / 010 / 011)
+- Phiếu nghiệm thu + chữ chốt + giữ chỗ ở nhánh `docs/claim-pos-qr-hddt-ca` (open-ketoan): NT-BH-009 thanh toán QR, NT-BH-010 hoá đơn điện tử, NT-BH-011 bắt buộc mở ca + Excel tồn cuối ca; BIZCITY-ERRORS 1.10.0-draft thêm `POS_QR_EXPIRED`, `POS_PAYMENT_MISMATCH`, `POS_ORDER_CANCELLED`, `POS_SHIFT_REQUIRED`. **Chờ merge** rồi mới commit code open-ketoan (R-FLOW-1).
+- Module `pos` (open-ketoan, nhánh `feat/module-pos-qr-hddt-ca`, đã code, chưa commit):
+  - Đơn trả QR (toàn bộ hoặc một phần) lưu ở trạng thái **chờ thanh toán**, giữ mã QR 5 phút; chưa ghi sổ.
+  - `POST /orders/:id/qr/confirm` — tiền về (ngân hàng báo hoặc thu ngân xác nhận tay, ghi người + lý do); sai số tiền → `POS_PAYMENT_MISMATCH`; xác nhận tay khác ngày bán → `POS_QR_EXPIRED`; xong thì ghi sổ như đơn thường.
+  - `POST /orders/:id/qr/renew` — gia hạn mã QR trong ngày.
+  - `POST /orders/:id/invoice-buyer` — người mua trên hoá đơn điện tử (MST 10/13 số, email…) + dòng quà dưới 24 tháng không đưa lên hoá đơn; gửi lại cùng nội dung không đổi gì.
+  - Đơn có số phiên bản (migration module 0006); mỗi lần đổi phát lại sự kiện kèm phiên bản → bản sao ở website đè đúng bản mới nhất.
+  - Khoá `bizcity.pos.require_open_shift` bật thì chưa mở ca không bán được (`POS_SHIFT_REQUIRED`), trừ đơn bán lúc mất mạng gửi bù.
+  - `GET /stock/all` — tồn cả cửa hàng cho Excel cuối ca.
+  - Kiểm: NT-BH-004..011 đạt, module 39/39.
+- Website `tgs_pos`: nhận sự kiện đọc số phiên bản của đơn (huỷ mặc định bản 2).
+- Máy bán React: hộp QR chuyển tiếp xác nhận về module (website chưa gọi thẳng module được — khoá app chỉ xin quyền Core, ghi ở NT-BH-009); màn Chốt ca thêm nút **Xuất tồn kho cuối ca** (Excel: cửa hàng, thời điểm, người xuất; STT / Mã / Tên / ĐVT / SL; tổng cộng). Unit 663/663, typecheck, lint sạch.
+- Còn: merge PR giữ chỗ → commit + PR Core (mã lỗi) và module; chạy thật Docker + LocalWP; khuyến mại / quà / bill Z (đợt sau, S-MP-12 / S-MP-20).

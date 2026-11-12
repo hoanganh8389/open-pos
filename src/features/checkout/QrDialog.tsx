@@ -86,15 +86,20 @@ function QrPanel({ order: initial, onPaid, onCancelled, onClose }: Omit<Props, '
   })
   const session = status.data?.paymentId === opened?.paymentId ? (status.data ?? opened) : opened
 
-  async function finishPaid() {
-    const fresh = await api.get<Order>(`/pos/orders/${order.id}`)
+  // NT-BH-009: website chưa tự gọi module được (khoá app chỉ xin quyền Core) → máy bán chuyển tiếp xác nhận, ghi nguồn.
+  async function finishPaid(source: 'bank' | 'manual', note?: string) {
+    const { data: fresh } = await api.post<Order>(
+      `/pos/orders/${order.id}/qr/confirm`,
+      { source, amount: qr.amount, ...(session?.paymentId ? { paymentRef: session.paymentId } : {}), ...(note ? { note } : {}) },
+      { idempotencyKey: `qr-confirm-${order.id}` },
+    )
     void qc.invalidateQueries({ queryKey: ['orders'] })
     void qc.invalidateQueries({ queryKey: ['stock'] })
     onPaid(fresh)
   }
 
   useEffect(() => {
-    if (session?.status === 'paid' && session.notify !== 'rejected') void finishPaid()
+    if (session?.status === 'paid') void finishPaid('bank').catch((e) => toast.error(errorText(e)))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chạy khi trạng thái đổi sang đã trả
   }, [session?.status, session?.notify])
 
@@ -102,7 +107,7 @@ function QrPanel({ order: initial, onPaid, onCancelled, onClose }: Omit<Props, '
     setBusy('confirm')
     try {
       const s = await qrGateway.confirm(order.id, note)
-      if (s.status === 'paid') await finishPaid()
+      if (s.status === 'paid') await finishPaid('manual', note)
     } catch (e) {
       toast.error(errorText(e))
     } finally {

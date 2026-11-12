@@ -102,13 +102,14 @@ describe('chạy hỗn hợp: posModule thật', () => {
     return `${String(info.method)} ${String(info.path)}`
   }
 
-  it('bỏ đúng các đường module (W1 + W2), các đường chưa có ở module vẫn giả', () => {
+  it('bỏ đúng các đường module (W1 → QR / hoá đơn / ca), các đường chưa có ở module vẫn giả', () => {
     const all = handlers.map(routeOf)
     const left = handlersExcept(['posModule']).map(routeOf)
     const removed = all.filter((r) => !left.includes(r))
     expect(removed).toHaveLength(POS_MODULE_ROUTES.length)
     for (const [m, p] of POS_MODULE_ROUTES) expect(removed.some((r) => r.startsWith(`${m} `) && r.endsWith(p)), `${m} ${p}`).toBe(true)
-    expect(left.some((r) => r.endsWith('/pos/orders/:id/qr/renew'))).toBe(true)
+    // Gia hạn / xác nhận QR đã đi module (NT-BH-009); đường máy chủ ↔ máy chủ của cổng WP vẫn giả.
+    expect(left.some((r) => r.endsWith('/pos/payments/qr/notify'))).toBe(true)
     expect(left.some((r) => r.startsWith('POST ') && r.endsWith('/pos/customers'))).toBe(true)
     expect(left.some((r) => r.endsWith('/pos/promotions'))).toBe(true)
   })

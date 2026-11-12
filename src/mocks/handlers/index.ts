@@ -53,6 +53,11 @@ export const POS_MODULE_ROUTES = [
   ['POST', '/pos/shifts/close'],
   ['GET', '/pos/reports/orders'],
   ['GET', '/pos/reports/dashboard'],
+  // NT-BH-009 / 010 / 011: QR (xác nhận do máy bán chuyển tiếp, gia hạn), người mua hoá đơn điện tử, tồn cả cửa hàng.
+  ['POST', '/pos/orders/:id/qr/confirm'],
+  ['POST', '/pos/orders/:id/qr/renew'],
+  ['POST', '/pos/orders/:id/invoice-buyer'],
+  ['GET', '/pos/stock/all'],
 ] as const
 
 export type HandlerGroup = keyof typeof groups | 'posModule'

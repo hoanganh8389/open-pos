@@ -46,6 +46,14 @@ export const catalogHandlers = [
     return product ? ok(product) : fail('NOT_FOUND', { code }, `Không tìm thấy mã ${code}`, 404)
   }),
 
+  // NT-BH-011: tồn cả cửa hàng cho Excel cuối ca.
+  http.get(url('/pos/stock/all'), async ({ request }) => {
+    const blocked = await guardA(request)
+    if (blocked) return blocked
+    const rows = db.products.map((p) => ({ sku: p.sku, name: p.name, unit: p.unitName, qty: availableQty(p.sku) })).filter((r) => r.qty !== 0)
+    return ok({ branch: { code: 'CN01', name: 'Cửa hàng thử' }, rows })
+  }),
+
   http.get(url('/pos/stock'), async ({ request }) => {
     const blocked = await guardA(request)
     if (blocked) return blocked

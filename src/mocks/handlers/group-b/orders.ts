@@ -150,6 +150,14 @@ export const orderHandlers = [
     return reply(renewQr(order))
   }),
 
+  // NT-BH-009: máy bán chuyển tiếp xác nhận tiền về (ngân hàng báo / bấm tay) cho module pos — fake dùng lại settleQr.
+  http.post(url('/pos/orders/:id/qr/confirm'), async ({ request, params }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const body = (await request.json()) as { amount: number; paymentRef?: string }
+    return reply(settleQr({ orderId: String(params.id), paymentRef: body.paymentRef ?? `may-ban-${String(params.id)}`, amount: body.amount, paidAt: new Date().toISOString() }))
+  }),
+
   // Máy chủ ↔ máy chủ: chỉ cổng WP gọi (bản thật kiểm chữ ký HMAC; fake gọi thẳng settleQr từ cổng giả).
   http.post(url('/pos/payments/qr/notify'), async ({ request }) => {
     const blocked = await guard(request, { anonymous: true })
