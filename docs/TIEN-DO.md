@@ -709,3 +709,4 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - Chờ merge: nhánh `feat/module-pos-danh-muc-ca-ban` (9428d6ed) — danh mục / giá / tồn, ca bán, báo cáo; ghi kết quả chạy vào NT-BH-006 / 007; trả chỗ dòng module (R-FLOW-6). Kiểm: typecheck sạch, 77/77 + module 38/38, selfcheck --module ĐẠT, kiem-chuan ĐẠT, selfcheck toàn repo đúng 12 mục main có sẵn.
 - Mẫu PR của repo (`.github/PULL_REQUEST_TEMPLATE.md`): điền tầng bị đụng, mức Kernel (PR Core: K1), luật đã kiểm, khối bằng chứng (bắt buộc với T0).
 - Còn lại: NT-BH-007 Q1–Q3 (phòng kế toán); khuyến mại do Core tính (NT-BH-003 chưa có); bản sao phiếu trả lên WP (cần mẫu phiếu nhập trả POS cũ); báo sếp các PR đã tự merge.
+- Cập nhật: **#323** đã merge (danh mục / giá / tồn, ca bán, báo cáo). Ba đợt (bản sao sổ, danh mục / giá / tồn, ca bán / báo cáo) đều trên main open-ketoan; CLAIMS không còn dòng module POS (đã trả chỗ).
