@@ -1,6 +1,7 @@
 import { delay, HttpResponse } from 'msw'
 import { ERROR_STATUS, type ErrorCode } from '@tgs/pos-core'
-import { apiUrl } from '@/api/client'
+import { KETOAN_MODULE, apiUrl } from '@/api/client'
+import { REAL_GROUPS } from '@/app/env'
 import { messageFor } from '@/core/messages/vi'
 import type { PageMeta } from '@/api/types'
 import { db } from './db'
@@ -25,6 +26,9 @@ export function fail(code: ErrorCode | 'NOT_FOUND', details?: unknown, message?:
  * Chạy trước mọi handler: độ trễ giả và các kịch bản áp cho toàn bộ API.
  * Trả về Response nếu kịch bản chặn request, undefined nếu đi tiếp.
  */
+/** Phiên do API thật cấp (fake không có trong db.tokens). */
+const REAL_AUTH = KETOAN_MODULE || REAL_GROUPS.includes('auth')
+
 export async function guard(request: Request, opts: { anonymous?: boolean } = {}): Promise<Response | undefined> {
   await delay(latencyMs())
   if (isActive('offline')) return HttpResponse.error()
@@ -35,6 +39,9 @@ export async function guard(request: Request, opts: { anonymous?: boolean } = {}
   }
   if (opts.anonymous) return undefined
   const token = request.headers.get('Authorization')?.replace(/^Bearer /, '')
+  // Đăng nhập đi API thật (module kế toán, hoặc nhóm auth thật ở hybrid): phần giả không tra được phiên thật,
+  // chỉ cần có phiên; hết hạn thì API thật tự báo.
+  if (REAL_AUTH) return token && !isActive('session_expired') ? undefined : fail('UNAUTHORIZED', undefined, undefined, 401)
   const session = token ? db.tokens.get(token) : undefined
   if (!session || session.expiresAt < Date.now() || isActive('session_expired')) {
     return fail('UNAUTHORIZED', undefined, undefined, 401)

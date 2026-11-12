@@ -689,3 +689,8 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - Thử thật LocalWP + Docker: đơn HD2611000015 → 1 chứng từ kế toán, website 4 phiếu (bán, 2 thu TM / CK, xuất), đúng thu ngân; sự kiện bị từ chối (shop chưa có mã) được Core giao lại thành công; gửi lại không ghi thêm; chữ ký sai 401; huỷ → 4 phiếu xoá mềm; cầu nối đọc thấy 0 phiếu bản sao.
 - Cấu hình máy local (không lên git): `docker-compose.override.yml` thêm `NODE_ENV=development` + địa chỉ webhook shop2; `wp-config.php` thêm bí mật webhook; shop2 `tgs_pos_branch_code = CN01`; DB Docker đã chạy 6 migration mới của `main`.
 - Còn lại: ánh xạ phiếu trả → bản sao (cần mẫu phiếu nhập trả của POS cũ); e2e trình duyệt; danh mục / giá / tồn từ kế toán (P-MP-1 / P-MP-2); W3 ca / báo cáo.
+
+### 12/11 chiều — E2E thật trên trình duyệt (LocalWP + kế toán Docker)
+- Phát hiện khi chạy thật: (1) `npm run build` mặc định dựng bản giả — vỏ WP cần bản hybrid; thêm `npm run build:hybrid` (`.env.hybrid`: `VITE_API_MODE=hybrid`, `VITE_API_REAL=posModule`). (2) Ở hybrid, phiên là phiên thật của kế toán nên phần giả (danh mục, tồn…) báo "Phiên đăng nhập đã hết" — phần giả nay chấp nhận phiên khi đăng nhập đi API thật. (3) Module cấp số phiếu lúc lưu đơn nên ô số phiếu hiện "cấp khi lưu" thay vì "hết dải".
+- Bộ `e2e-real/` + `playwright.real.config.ts` (`npm run e2e:real`, cần `E2E_WP_COOKIES`; thiếu thì tự bỏ qua): bán 1 hộp tiền mặt → kế toán trả HD…; hoàn đơn đó bằng tiền mặt → kế toán lập TH…. Chạy: 2/2 đạt. Đơn HD2611000016 có bản sao trên WP (bán, thu, xuất); phiếu hoàn vào hàng chờ.
+- Unit 662/662, typecheck, lint sạch.

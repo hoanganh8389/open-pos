@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
-import { api } from '@/api/client'
+import { KETOAN_MODULE, api } from '@/api/client'
 import { useBootstrap } from '@/api/hooks'
 import type { Order, StockLevel } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
@@ -212,7 +212,7 @@ export default function SaleScreen() {
         ) : (
           boot.data && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <Badge variant="outline">Số phiếu: {nextCode ?? 'hết dải'}</Badge>
+              <Badge variant="outline">Số phiếu: {nextCode ?? (KETOAN_MODULE ? 'cấp khi lưu' : 'hết dải')}</Badge>
               <Badge variant="outline">{new Date().toLocaleDateString('vi-VN')}</Badge>
               {boot.data.openShift ? (
                 <Badge variant="outline">
