@@ -1788,6 +1788,15 @@ export interface components {
             /** @description Quà "món rẻ nhất": tách từ dòng bán này (dòng bán đã trừ phần quà) */
             giftSourceLineId?: string;
             promotionId?: number;
+            /** @description Chương trình bán (BH12) mà dòng này theo — dòng quà (line gift) hoặc dòng được giảm (line discount). Core tính ở POST /api/v1/policies/evaluate; key phải có trong policyRefs của đơn (kèm hash). Thiếu → POS_GIFT_WITHOUT_POLICY (NT-BH-003). */
+            policyRef?: {
+                key: string;
+                version: number;
+                /** @enum {string} */
+                line: "gift" | "discount";
+            };
+            /** @description Tiền giảm theo chương trình (gồm thuế) của cả dòng — đúng discounts[].amount Core trả; cần policyRef line discount */
+            promoDiscount?: components["schemas"]["Vnd"];
         };
         PaymentDraft: {
             /** @constant */

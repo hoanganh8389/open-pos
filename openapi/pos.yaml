@@ -1211,6 +1211,17 @@ components:
         giftKey: { type: string, description: Khoá suất quà (PromoGift.key) }
         giftSourceLineId: { type: string, description: 'Quà "món rẻ nhất": tách từ dòng bán này (dòng bán đã trừ phần quà)' }
         promotionId: { type: integer }
+        policyRef:
+          type: object
+          description: >-
+            Chương trình bán (BH12) mà dòng này theo — dòng quà (line gift) hoặc dòng được giảm (line discount). Core tính ở
+            POST /api/v1/policies/evaluate; key phải có trong policyRefs của đơn (kèm hash). Thiếu → POS_GIFT_WITHOUT_POLICY (NT-BH-003).
+          required: [key, version, line]
+          properties:
+            key: { type: string }
+            version: { type: integer, minimum: 1 }
+            line: { type: string, enum: [gift, discount] }
+        promoDiscount: { $ref: '#/components/schemas/Vnd', description: 'Tiền giảm theo chương trình (gồm thuế) của cả dòng — đúng discounts[].amount Core trả; cần policyRef line discount' }
 
     PaymentDraft:
       oneOf:

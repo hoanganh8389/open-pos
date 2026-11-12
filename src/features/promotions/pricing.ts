@@ -1,8 +1,9 @@
-import { cartTotals, type CartTotals, type PolicyRef, type PromoCartLine, type PromoGift, type PromoOutcome, type Vnd } from '@tgs/pos-core'
+import { cartTotals, type CartTotals, type LinePolicyRef, type PolicyRef, type PromoCartLine, type PromoGift, type PromoOutcome, type Vnd } from '@tgs/pos-core'
 import type { ManualDiscount, OrderLineDraft, Product, PromotionSelection } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { promoId } from './promoLookups'
 import { sendsTax } from '@/features/catalog/productUnits'
+import type { CoreRefs } from './corePromotions'
 
 // Hoá đơn sau khuyến mãi: dòng bán (tiền giảm KM, phần quà "món rẻ nhất" tách ra) + dòng quà giá 0. Màn hình, kiểm
 // trước khi thanh toán và dựng đơn gửi server đọc từ đây, để tổng máy thấy = tổng gửi = tổng server tính lại.
@@ -23,6 +24,8 @@ export type PricedLine = {
   manualDiscount?: ManualDiscount
   /** Tiền giảm do khuyến mãi (gồm thuế). */
   promoDiscount: Vnd
+  /** Chương trình bán (Core, NT-BH-003) của dòng quà / dòng được giảm — module pos đòi căn cứ này. */
+  policyRef?: LinePolicyRef
   /** promotionId = 0: quà đổi điểm (giftKey lp:…). */
   gift?: { key: string; promotionId: number; promoName: string; sourceLineId?: string; cut?: PromoGift['cut']; entitled: number; manual?: number }
 }
@@ -45,7 +48,7 @@ export function promoCartLines(tab: InvoiceTab): PromoCartLine[] {
   }))
 }
 
-export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productBySku: (sku: string) => Product | undefined): PricedTab {
+export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productBySku: (sku: string) => Product | undefined, core?: CoreRefs): PricedTab {
   // Suất thu ngân hạ về 0 hoặc bị kho quà chung cắt hết vẫn giữ dòng (SL 0) để thấy và chỉnh lại được; dòng SL 0 không
   // gửi lên server. Hết tồn quà thì không hiện dòng (bảng khuyến mãi đã báo hết).
   const gifts = (outcome?.gifts ?? []).filter((g) => g.qty > 0 || g.manual !== undefined || g.cut === 'pool')
@@ -67,6 +70,7 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
       sendTax: sendsTax(l.product),
       ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
       promoDiscount: l.manualDiscount ? 0 : (outcome?.lineDiscounts[l.lineId] ?? 0),
+      ...(!l.manualDiscount && core?.lines[l.lineId] ? { policyRef: core.lines[l.lineId] } : {}),
     })
   }
   for (const g of gifts) {
@@ -85,6 +89,7 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
       taxRate: source?.product.taxRate ?? product?.taxRate ?? 0,
       sendTax: sendsTax(product),
       promoDiscount: 0,
+      ...(core?.gifts[g.key] ? { policyRef: core.gifts[g.key] } : {}),
       gift: {
         key: g.key,
         promotionId: g.promoId,
@@ -105,7 +110,7 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
       ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : l.promoDiscount > 0 ? { manualDiscount: { kind: 'amount' as const, value: l.promoDiscount } } : {}),
     })),
   )
-  return { lines, totals, promoDiscount: lines.reduce((t, l) => t + l.promoDiscount, 0) }
+  return { lines, totals, promoDiscount: lines.reduce((t, l) => t + l.promoDiscount, 0), ...(core?.policyRefs.length ? { policyRefs: core.policyRefs } : {}) }
 }
 
 /** Quà đổi điểm thành dòng quà giá 0 (giftKey lp:<index>) — không đổi tổng tiền. */
@@ -145,6 +150,9 @@ export function draftLines(priced: PricedTab): OrderLineDraft[] {
     unitQty: l.qty,
     clientUnitPrice: l.unitPrice,
     ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
+    // Khuyến mại do Core tính: dòng mang chương trình + tiền giảm (module pos ghi đúng số này, cửa nạp kiểm lại).
+    ...(l.policyRef ? { policyRef: l.policyRef } : {}),
+    ...(l.policyRef && l.promoDiscount > 0 ? { promoDiscount: l.promoDiscount } : {}),
     ...(l.gift
       ? {
           isGift: true,

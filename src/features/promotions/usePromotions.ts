@@ -6,6 +6,9 @@ import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
 import { priceTab, promoCartLines, type PricedTab } from './pricing'
 import { buildPromoLookups, promoId, promoNow } from './promoLookups'
+import { KETOAN_MODULE } from '@/api/client'
+import { localBusinessDate } from '@/features/checkout/checkout'
+import { coreOutcome, useCoreEvaluate } from './corePromotions'
 
 // Khuyến mãi của hoá đơn đang mở: tính lại mỗi khi giỏ / khách / lựa chọn đổi (engine chạy ngay trên máy, D14).
 // Giỏ đổi → máy tự tick chương trình đổi giá như POS cũ, rồi lưu lựa chọn vào tab (gửi kèm đơn để server tính lại).
@@ -26,6 +29,22 @@ function giftSkus(catalog: PromotionCatalog | undefined): string[] {
 export type TabPromotionState = { outcome: PromoOutcome | null; priced: PricedTab; loading: boolean }
 
 export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] | undefined): TabPromotionState {
+  // Máy chạy module kế toán thật: khuyến mại do Core tính theo Chương trình bán BH12 (NT-BH-003), không dùng luật chép của website.
+  const boot = useBootstrap()
+  const bySkuCore = useMemo(() => new Map((products ?? []).map((p) => [p.sku, p])), [products])
+  const core = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE)
+  const corePriced = useMemo(() => {
+    if (!KETOAN_MODULE) return null
+    const c = core.data ? coreOutcome(core.data, (sku) => bySkuCore.get(sku)) : null
+    return { outcome: c?.outcome ?? null, priced: priceTab(tab, c?.outcome ?? null, (sku) => bySkuCore.get(sku), c?.refs) }
+  }, [core.data, tab, bySkuCore])
+  const legacy = useLegacyTabPromotions(tab, products, !KETOAN_MODULE)
+  if (corePriced) return { ...corePriced, loading: core.isFetching }
+  return legacy
+}
+
+/** Luật chép của plugin website (máy chạy dữ liệu giả / website). */
+function useLegacyTabPromotions(tab: InvoiceTab, products: readonly Product[] | undefined, enabled: boolean): TabPromotionState {
   const boot = useBootstrap()
   const catalog = usePromotionCatalog(boot.data?.promotionsVersion)
   const setPromotions = useCart((s) => s.setPromotions)
@@ -41,7 +60,7 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
 
   const outcome = useMemo(() => {
     // Chưa có tồn thì chưa tính: tồn quà coi như 0 sẽ báo "hết quà" oan rồi mới hiện lại.
-    if (!catalog.data || !products || tab.lines.length === 0 || !stock.data) return null
+    if (!enabled || !catalog.data || !products || tab.lines.length === 0 || !stock.data) return null
     const stockOf = (sku: string) => stock.data?.find((s) => s.sku === sku)?.available
     const c = tab.customer
     return computePromotions({
@@ -59,7 +78,7 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
       stock: stockOf,
       ...(tab.giftQty ? { giftQty: tab.giftQty } : {}),
     })
-  }, [catalog.data, products, tab, stock.data, cartSig])
+  }, [enabled, catalog.data, products, tab, stock.data, cartSig])
 
   // Lưu lựa chọn sau khi máy tự tick / chuẩn hoá (đơn gửi đi đúng lựa chọn đang hiển thị).
   useEffect(() => {
