@@ -11,8 +11,9 @@
  * Bí mật: TGS_KETOAN_WEBHOOK_SECRET (wp-config) = `webhookSecret` Core trả MỘT LẦN khi kết nối app `tgs-wp` ở đơn vị.
  *
  * Loại sự kiện:
- *   - pos.order.recorded  → TGS_POS_Order_Mapper::to_mirror + TGS_POS_Ledger_Mirror::apply (bản số 1, khoá pg:<id đơn>).
- *   - pos.order.cancelled → cùng đơn, bản số 2, `deleted: true` (xoá mềm các phiếu đã ghi); đơn chưa có bản sao thì bỏ qua.
+ *   - pos.order.recorded  → TGS_POS_Order_Mapper::to_mirror + TGS_POS_Ledger_Mirror::apply (bản số = data.version, khoá pg:<id đơn>;
+ *     đơn đổi sau khi lập — xác nhận QR, người mua hoá đơn — phát lại với số lớn hơn, ghi đè cùng local_ledger_id).
+ *   - pos.order.cancelled → cùng đơn, bản số = data.version, `deleted: true` (xoá mềm các phiếu đã ghi); đơn chưa có bản sao thì bỏ qua.
  *   - pos.return.recorded → chưa có bộ ánh xạ phiếu trả: lưu hàng chờ (trạng thái `queued`) để ghi sau.
  * Shop nhận: shop bật POS React có mã chi nhánh (TGS_POS_React_Shell::branch_code) = data.branchCode.
  *
@@ -144,7 +145,8 @@ final class TGS_POS_Ketoan_Events
                 'sale_source_name' => (string) ($order['saleSource'] ?? ''),
                 'payment_names' => self::METHOD_NAMES,
                 'entity' => 'order',
-                'version' => $cancel ? 2 : 1,
+                // Phiên bản đơn ở kế toán (tăng khi xác nhận QR, lưu người mua hoá đơn, huỷ): bản cũ đến sau thì apply() bỏ qua.
+                'version' => max(1, (int) ($data['version'] ?? ($cancel ? 2 : 1))),
             ]);
         } finally {
             if ($switched) restore_current_blog();
