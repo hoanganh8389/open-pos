@@ -702,3 +702,10 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - Module: `GET /catalog/snapshot | /catalog/search | /catalog/barcode/:code`, `GET /stock`; ca `GET /shifts/current`, `POST /shifts/open | /shifts/close` (bảng `mod_pos.shifts`, migration module 0004, chốt ca không ghi sổ); `GET /reports/orders`, `GET /reports/dashboard`; bootstrap trả ca đang mở và phiên bản danh mục. NT-BH-006 5/5, NT-BH-007 5/5, module 38/38, hợp đồng module 15/15, `selfcheck --module` ĐẠT.
 - Máy bán: 9 đường mới đi kế toán ở bản hybrid; hộp Hoàn hàng chọn sẵn tiền mặt (trước chọn hình thức đầu danh mục — chuyển khoản). E2E thật 3/3: bán, hoàn, mở ca → bán → chốt ca (két khớp 1.014.000).
 - Môi trường thử Docker (đơn vị demo): nạp bảng giá công ty `BGCT` + ĐVT (8.460 dòng ĐVT, 8.299 ô giá) và tồn đầu CN01 bằng 14 phiếu điều chỉnh tăng kho (6.882 mã, đã duyệt ở trạm định khoản) — khớp bộ mẫu máy bán.
+
+### 12/11 đêm — Đưa cả ba đợt lên main open-ketoan
+- Người dùng cho phép tự merge PR của mình nếu làm đúng chuẩn (gộp main, kiểm xanh); CI của repo không chạy vì tài khoản chủ repo bị khoá do thanh toán — main cũng vậy.
+- Đã merge: **#319** giữ chỗ + phiếu NT-BH-006 / 007 + chữ chốt BIZCITY-DATA §8 / BIZCITY-ERRORS 1.9.0-draft; **#321** Core — khung nhìn `bizcity_read.branch_prices`, `bizcity_read.stock_on_hand` (migration 0109), mã `POS_SHIFT_*`, trả chỗ dòng Core; **#322** bản sao sổ — sự kiện `pos.*` + app `tgs-wp` (xếp chồng trên #321, đã xử lý xung đột CLAIMS / CHANGELOG).
+- Chờ merge: nhánh `feat/module-pos-danh-muc-ca-ban` (9428d6ed) — danh mục / giá / tồn, ca bán, báo cáo; ghi kết quả chạy vào NT-BH-006 / 007; trả chỗ dòng module (R-FLOW-6). Kiểm: typecheck sạch, 77/77 + module 38/38, selfcheck --module ĐẠT, kiem-chuan ĐẠT, selfcheck toàn repo đúng 12 mục main có sẵn.
+- Mẫu PR của repo (`.github/PULL_REQUEST_TEMPLATE.md`): điền tầng bị đụng, mức Kernel (PR Core: K1), luật đã kiểm, khối bằng chứng (bắt buộc với T0).
+- Còn lại: NT-BH-007 Q1–Q3 (phòng kế toán); khuyến mại do Core tính (NT-BH-003 chưa có); bản sao phiếu trả lên WP (cần mẫu phiếu nhập trả POS cũ); báo sếp các PR đã tự merge.
