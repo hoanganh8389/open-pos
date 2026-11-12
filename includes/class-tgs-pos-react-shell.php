@@ -242,10 +242,15 @@ final class TGS_POS_React_Shell
      * phân cấp multisite), cùng mã chứng từ của cầu nối đang dùng. Không có cầu nối thì mã site (tgs_site_code, nay là
      * mã kho — chỉ đúng cho API giả).
      */
-    private static function branch_code()
+    public static function branch_code($blog_id = null)
     {
+        // Đặt tay cho từng shop (tuỳ chọn tgs_pos_branch_code = mã chi nhánh bên kế toán): thắng mọi cách dò bên dưới.
+        $manual = trim((string) ($blog_id ? get_blog_option($blog_id, 'tgs_pos_branch_code', '') : get_option('tgs_pos_branch_code', '')));
+        if ($manual !== '') {
+            return $manual;
+        }
         if (class_exists('TGS_Acc_Source') && method_exists('TGS_Acc_Source', 'shop_code')) {
-            $mapped = (string) TGS_Acc_Source::shop_code(get_current_blog_id());
+            $mapped = (string) TGS_Acc_Source::shop_code($blog_id ?: get_current_blog_id());
             if ($mapped !== '') {
                 return $mapped;
             }
@@ -253,7 +258,7 @@ final class TGS_POS_React_Shell
         global $wpdb;
         // Cột do tgs_shop_management thêm; DB chưa có cột thì coi như chưa gán mã.
         $was = $wpdb->suppress_errors(true);
-        $code = $wpdb->get_var($wpdb->prepare("SELECT tgs_site_code FROM {$wpdb->blogs} WHERE blog_id = %d", get_current_blog_id()));
+        $code = $wpdb->get_var($wpdb->prepare("SELECT tgs_site_code FROM {$wpdb->blogs} WHERE blog_id = %d", $blog_id ?: get_current_blog_id()));
         $wpdb->suppress_errors($was);
         return $code ? (string) $code : null;
     }

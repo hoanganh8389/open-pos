@@ -319,6 +319,8 @@ if (file_exists($react_shell_file)) {
     // Chế độ dự phòng (D4): đơn → local_ledger theo docs 20 khi API kế toán chết.
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-order-mapper.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-fallback.php';
+    // Bản sao sổ từ kế toán: app Core tgs-wp gửi sự kiện máy bán (webhook ký HMAC) → local_ledger của shop (D17).
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ketoan-events.php';
 }
 
 // Enqueue Realtime Inventory JS + Search Cache JS
