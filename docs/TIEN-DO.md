@@ -710,3 +710,8 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - Mẫu PR của repo (`.github/PULL_REQUEST_TEMPLATE.md`): điền tầng bị đụng, mức Kernel (PR Core: K1), luật đã kiểm, khối bằng chứng (bắt buộc với T0).
 - Còn lại: NT-BH-007 Q1–Q3 (phòng kế toán); khuyến mại do Core tính (NT-BH-003 chưa có); bản sao phiếu trả lên WP (cần mẫu phiếu nhập trả POS cũ); báo sếp các PR đã tự merge.
 - Cập nhật: **#323** đã merge (danh mục / giá / tồn, ca bán, báo cáo). Ba đợt (bản sao sổ, danh mục / giá / tồn, ca bán / báo cáo) đều trên main open-ketoan; CLAIMS không còn dòng module POS (đã trả chỗ).
+
+### 12/11 khuya — Chốt hướng màn quản trị bán lẻ và khuyến mại
+- **Khuyến mại (D-MP-14):** Chương trình bán (BH12, Thủy làm) là nơi khai duy nhất trong open-ketoan — đã có định khoản theo loại chương trình (B1), hạn mức từng cửa hàng, báo cáo đối soát NCC, tự sinh bản ở Policy Registry; còn hẹp so với plugin WP (một mặt hàng / chương trình, không bậc, không voucher, không quà theo tổng đơn). Plugin `tgs_selling_policy` đóng băng (không chuyển React), chỉ phục vụ POS cũ + công cụ chuyển CTKM. Người dùng xin sếp giao S031-15 (khuôn luật bán hàng ở Core) và S031-16 (nối máy bán).
+- **Màn quản trị (D-MP-15):** BH13 Đơn bán máy POS, BH14 Phiếu trả hàng, BH15 Sổ ca bán, BH16 Tổng quan bán lẻ, BH17 Cài đặt bán hàng — giao diện giống màn Mua hàng nhờ mở rộng `@bizcity/ui-kit` (mặt tiền trỏ tới DataGrid, bộ tham số… của Core).
+- PR tài liệu `docs/claim-pos-quan-tri` đã đẩy (NT-BH-008, BIZCITY-EXTENSION 1.4.0-draft §3b, hai dòng giữ chỗ); selfcheck đúng 12 mục main có sẵn. Chờ merge rồi code: ui-kit (`feat/ui-kit-bang-luoi`) → màn module (`feat/module-pos-quan-tri`).

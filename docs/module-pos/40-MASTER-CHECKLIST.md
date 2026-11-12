@@ -22,6 +22,9 @@ Ký hiệu: ☐ chưa · 🟡 đang · ✅ xong · ⛔ chờ người ngoài nh�
 | S-MP-15 | Điểm thành viên (chờ phòng kế toán trả câu hỏi điểm) | W4 | P1 | có | ⛔ phòng kế toán |
 | S-MP-16 | Danh mục / tồn từ Core (sau P-MP-1, P-MP-2); tắt đường cũ WP → Cổng kế toán cho shop đã chuyển | W4 | P0 | có | ✅ main (#321 Core 0109, #323 module, 12/11): danh mục / giá theo bảng giá chi nhánh / tồn của chi nhánh từ Core; máy bán đã nối (hybrid). Còn: tắt đường cũ WP cho shop đã chuyển; phạm vi chi nhánh của người dùng chờ Core (PHASE-028 W3) |
 | S-MP-17 | Bản sao sổ ở website (D17): module phát `pos.order.recorded` / `pos.return.recorded` / `pos.order.cancelled` (outbox); app Core `tgs-wp` gửi webhook ký HMAC; `tgs_pos` nhận ở `/wp-json/tgs-pos/v1/ketoan-events` → `local_ledger` (khoá `pg:<id>`); cầu nối kế toán bỏ qua bản sao | W2 | P0 | có | ✅ main (#322, 12/11): sự kiện + app `tgs-wp`; WP nhận (`tgs_pos` 89b87f6), cầu nối bỏ qua bản sao (`fix/bo-qua-ban-sao-pos`). Còn: ánh xạ phiếu trả → bản sao (cần mẫu phiếu nhập trả POS cũ) |
+| S-MP-18 | `@bizcity/ui-kit` mở rộng (DataGrid, KpiCards, FilterLayout, PeriodField, BranchCheckList, ItemPicker, BranchPicker) + mục *Bán lẻ máy POS* ở menu Bán hàng (D-MP-15) | W5 | P0 | có | 🟡 12/11: chữ chốt EXTENSION 1.4.0-draft + giữ chỗ ở nhánh `docs/claim-pos-quan-tri`, chờ merge |
+| S-MP-19 | Màn quản trị bán lẻ BH13–BH17, quyền `pos:report`, khoá `bizcity.pos.*` — NT-BH-008 (D-MP-15) | W5 | P0 | có | 🟡 12/11: phiếu NT-BH-008 + giữ chỗ chờ merge |
+| S-MP-20 | Khuyến mại qua Core: mở rộng BH12, khuôn luật S031-15, máy bán gọi `policies/evaluate`, công cụ chuyển CTKM từ plugin WP (D-MP-14) | W5 | P0 | có | ⛔ người dùng xin sếp giao S031-15 / S031-16; báo Thủy (BH12) |
 
 ## Ca bằng chứng
 
@@ -35,6 +38,7 @@ Ký hiệu: ☐ chưa · 🟡 đang · ✅ xong · ⛔ chờ người ngoài nh�
 
 ## Nhật ký
 
+- 2026-11-12 đêm — #323 merge. Chốt D-MP-14 (BH12 nơi khai khuyến mại duy nhất, plugin chính sách đóng băng) và D-MP-15 (năm màn quản trị bán lẻ, ui-kit mở rộng). PR tài liệu `docs/claim-pos-quan-tri` (cb2be1d1): NT-BH-008, EXTENSION 1.4.0-draft §3b, giữ chỗ Core + module.
 - 2026-11-12 tối — open-ketoan: #319 (giữ chỗ + NT-BH-006 / 007 + chữ chốt DATA §8, ERRORS 1.9.0), #321 (Core: khung nhìn giá / tồn 0109, mã `POS_SHIFT_*`), #322 (bản sao sổ: sự kiện + app `tgs-wp`) đã merge (người dùng tự merge, CI hỏng do tài khoản chủ repo bị khoá thanh toán). #323 (danh mục / giá / tồn, ca bán, báo cáo; trả chỗ dòng module) đã merge — CLAIMS không còn dòng POS. Kiểm: 77/77 + module 38/38, selfcheck đúng 12 mục main có sẵn, 0 mới.
 - 2026-11-12 — W1–W2 vào main open-ketoan (#314 giữ chỗ, #316 module). S-MP-17 bản sao sổ ở website: thử thật LocalWP + Docker — đơn HD2611000015 → 1 chứng từ kế toán, website 4 phiếu bản sao (bán, 2 thu TM / CK, xuất), đúng thu ngân; gửi lại cùng sự kiện không ghi thêm; chữ ký sai 401; huỷ → phiếu bản sao xoá mềm; phiếu trả TH2611000004 vào hàng chờ; cầu nối không đọc bản sao. Test NT-BH-005 13/13 (thêm: sự kiện outbox, việc giao app `tgs-wp`, đè địa chỉ webhook theo môi trường).
 - 2026-11-09 — mở phase. Đọc `main`: module dùng `ctx.ledger.submit` + khung nhìn `bizcity_read.*`; chưa có khung nhìn giá / tồn, `ctx` không có header → D-MP-2, D-MP-8, P-MP-1..3. Bắt đầu W1 trên máy (chưa đẩy) song song với việc chốt phiếu NT-BH-004.
