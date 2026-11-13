@@ -757,7 +757,7 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - Còn: anh mở + merge 2 PR (Core trước); thử trên máy bán React thật (vỏ WP, bản hybrid) khi dựng lại bản máy bán; báo Thủy (BH12 có thẻ Thử tính, cột Bản).
 
 ### 13/11 — Khuyến mại đợt 2 do Core tính (NT-BH-012, S031-15 đợt 2) — phần chính sách
-- PR #… (2 nhánh khuyến mại đợt 1) đã merge. PR giữ chỗ đợt 2 `docs/claim-pos-khuyen-mai-2` đã đẩy (phiếu NT-BH-012, chữ chốt PHASE-031 · 00 §18, dòng giữ chỗ `feat/pos-core-khuyen-mai-2`) — **chờ merge**.
+- PR #333, #338 #339 (2 nhánh khuyến mại đợt 1) đã merge. PR giữ chỗ đợt 2 `docs/claim-pos-khuyen-mai-2` đã đẩy (phiếu NT-BH-012, chữ chốt PHASE-031 · 00 §18, dòng giữ chỗ `feat/pos-core-khuyen-mai-2`) — **chờ merge**.
 - Core (code + test xong, chưa commit — R-FLOW-1):
   - 5 khuôn luật mới, nội dung nội tuyến ở sổ đăng ký (**không migration, không đổi BH12**): giảm theo bậc (`sale.promo.tiered@1`), giảm theo tổng đơn / mã giảm giá (`order_discount`), quà theo tổng đơn (`order_gift`), combo (`combo`), mua bất kỳ tặng món rẻ nhất (`cheapest_free`).
   - Điều kiện chung: thứ trong tuần, khung giờ, tổng đơn tối thiểu, mã giảm giá, tháng sinh nhật, hạng thành viên. Ưu tiên + **áp riêng** (dòng đã được chương trình áp riêng dùng thì chương trình sau không áp). **Trần NĐ81**: tổng giảm một dòng ≤ 50 % tiền dòng (đặt mức khác / miễn từng chương trình); món rẻ nhất tính như hàng tặng — trần theo giá trị cả nhóm.
