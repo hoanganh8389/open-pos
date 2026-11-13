@@ -844,3 +844,10 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - chạy thật Docker: lập → duyệt (posted) → BH10 hiện phiếu thật, hết dải DỮ LIỆU GIẢ → bỏ duyệt (đảo 1 bút toán) → xoá; không lỗi trình duyệt.
 - Chưa đẩy vì `package-lock.json` (+18 dòng khai module) nằm trong dòng MH22 của Thủy. PR phạm vi `docs/claim-phieu-ban-pham-vi` (lock + `components/phieu-hang` cho bước 2) **chờ Thủy đồng ý**.
 - **Bước 2**: giá theo bảng giá cửa hàng, khuyến mại (`core.policy.evaluate`), cảnh báo tồn / cửa hàng chưa chuyển kho — sửa form dùng chung `components/phieu-hang`.
+- 14/11 — **Đợt 4a Khuyến mại (BH18)**:
+  - PR giữ chỗ `docs/claim-khuyen-mai` (NT-BH-016, chữ chốt `nghiep-vu/22`) đã đẩy, **chờ merge**. Chữ chốt gồm 3 đề xuất Core cho chủ dự án: `title` của chính sách, `evaluate` nhận bản nháp, khuôn `sale.credit_limit@1` (4b).
+  - Code xong ở máy, **chưa commit**: cất trong `git stash` "dot4a-khuyen-mai" trên nhánh `feat/phieu-ban-nhap-tay`; tạo nhánh `feat/khuyen-mai` khi PR giữ chỗ merge.
+  - Màn trong module `pos` (`/app/pos/khuyen-mai`), chỉ gọi API chính sách có sẵn, không đổi Core: danh sách, form 6 loại, sửa (bản mới từ ngày chọn), ngừng từ ngày, thử tính; menu hết mục mờ Khuyến mại.
+  - Kiểm: test tích hợp NT-BH-016 3/3 (6 loại ra đúng số phiếu, sửa, ngừng), test thuần 6/6, typecheck toàn repo sạch.
+  - Chạy thật Docker qua giao diện: thêm "Giảm theo bậc" → phát hành → thử tính 3 × 100.000 giảm 10 % = 30.000 → ngừng; không lỗi trình duyệt.
+  - Sửa bố cục hộp form (trước bị dồn một cột). Khuyến mại thử `KM-THU-*` trên demo đã ngừng hết.
