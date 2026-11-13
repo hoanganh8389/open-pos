@@ -767,3 +767,29 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
 - Máy bán React: gửi ngữ cảnh cho Core (giờ / thứ của máy, ngày sinh + hạng của khách, mã giảm giá đã nhập); dòng nhiều chương trình ghi chương trình giảm nhiều nhất. Unit 667/667, typecheck, lint sạch.
 - Ngoài đợt: màn khai báo 5 loại (đợt giao diện); mã giảm giá phát hành / dùng một lần (cần bảng + migration); hạn mức cho chương trình nội tuyến; cột BH12 mới (chờ PHASE-026); công cụ chuyển CTKM từ plugin website.
 - Cập nhật 13/11 trưa: giữ chỗ #340 đã merge; nhánh code `feat/pos-core-khuyen-mai-2` (ffd58227) đã đẩy, gộp sạch với main. Kiểm: typecheck sạch, hồi quy 186/186 + module 40/40, selfcheck module / kiem-chuan / so-tiep-theo ĐẠT, toàn repo không thêm mục. Chạy thật Docker (demo, giá thật CN01): bậc 630.000, combo 63.000 / 56.800, giảm tổng đơn kẹp trần 50.000 chia 3 dòng, quà tổng đơn, "chỉ áp thứ 7", không mã → bỏ qua; đơn HD2611000025 (3.548.200) duyệt ghi sổ, cửa nạp đạt.
+
+### 13/11 chiều — Bán hàng theo mẫu Mua hàng: đợt 0 (chốt nghiệp vụ), đợt 1 (Luồng chi tiết), đợt 2 (menu)
+- **Đợt 0 — chốt xong** (người dùng chốt toàn bộ theo đề xuất, sửa sau):
+  - Excel `docs123/gui-ke-toan/Nghiep-vu-ban-hang-POS-2026-11-13-da-chot.xlsx`: 34 câu chốt, O2–O7 để sau.
+  - NT-BH-004 / 005 / 007 / 008 → "Đã chốt 13/11":
+    - ghi sổ ngay `sale` / `sale_return`, TK trả lại 52131;
+    - quá hạn trả / đổi rẻ hơn do bộ phận kinh doanh duyệt;
+    - chênh lệch két 1381 / 3381 (làm ở đợt 3);
+    - quyền `pos:report` cho kế toán + quản lý bán lẻ.
+  - Điểm thành viên: sổ điểm chuyển sang kế toán (làm ở đợt 5).
+  - Đơn vị demo (Docker) đã đặt `sale` / `sale_return` = ghi sổ ngay.
+- PR giữ chỗ `docs/claim-ban-hang-quy-trinh` đã đẩy (NT-BH-013, chữ chốt `docs/cap-nhat-ux/14`, dòng giữ chỗ đợt 1 + đợt 2) — **chờ merge**. Dòng đợt 2 bỏ `ten-man.ts` / `so-do-nhom.ts` vì dòng kiểm kê kho (NT-KHO-002) đang giữ.
+- **Đợt 1** (code xong, chưa commit — chờ giữ chỗ):
+  - khuôn chung `components/quy-trinh/LuongChiTiet` (lấy nguyên giao diện Mua hàng), luồng khoá theo nhóm menu;
+  - Mua hàng / Danh mục chuyển sang khai dữ liệu (chụp lại: giao diện y như cũ);
+  - Luồng chi tiết Bán hàng 7 bước + việc cần làm: API `/api/v1/ban-hang/viec-can-lam` (chứng từ lỗi / chờ, hạn mức chương trình ≥ 90 %, nợ quá hạn) + đơn QR chờ tiền, ca chưa chốt từ module POS;
+  - hướng dẫn `ban-hang-quy-trinh.md`.
+  - Kiểm: typecheck sạch, test API 2/2, selfcheck không thêm mục — và **hết SC-MOD-1** có sẵn trên main (Danh mục thôi import CSS của Mua hàng). Chụp thật Docker: 3 trang, không lỗi trình duyệt.
+- **Đợt 2** (code xong trên nhánh `feat/menu-ban-hang`, chưa commit): nhóm Bán hàng gồm
+  - chứng từ (phiếu bán, trả lại, thu tiền);
+  - Bán lẻ máy POS (BH13–BH16);
+  - Chính sách bán (BH12, bảng giá; *khuyến mại*, *hạn mức nợ khách* đang phát triển);
+  - Danh mục;
+  - Cài đặt (Cài đặt bán hàng BH17, tài khoản ngầm định; *định khoản bán hàng* đang phát triển).
+  
+  Phần riêng giữ lối tắt. Chụp thật đạt.
