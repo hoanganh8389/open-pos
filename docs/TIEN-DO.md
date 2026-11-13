@@ -793,3 +793,15 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - Cài đặt (Cài đặt bán hàng BH17, tài khoản ngầm định; *định khoản bán hàng* đang phát triển).
   
   Phần riêng giữ lối tắt. Chụp thật đạt.
+- 13/11 tối: **Đợt 1 (#343) và Đợt 2 (#344) đã merge** vào main open-ketoan.
+- **Đợt 3 — Cài đặt bán hàng**: PR giữ chỗ `docs/claim-cai-dat-ban-hang` (a71ab945) đã đẩy, **chờ merge**. Gồm:
+  - phiếu NT-BH-014;
+  - chữ chốt `docs/nghiep-vu/20-cai-dat-ban-hang-chenh-lech-ket.md`;
+  - dòng CLAIMS.
+
+  Phạm vi:
+  - BH17 gom 4 khối: máy bán; ghi sổ `sale` / `sale_return`; chênh lệch két; tài khoản hạch toán bán hàng (chỉ đọc ACC41).
+  - Chốt ca lệch két → `manual_journal` theo lý do `POS-THIEU-KET` (1381/1111), `POS-THUA-KET` (1111/3381). Ca vẫn chốt khi phiếu lỗi.
+  - ACC41: dòng trả lại lọc 5213 (52131), dòng giảm giá lọc 5212 (migration 0132). Phát hiện: bảng loại 0126 đặt 5212/5213 theo tên TT200, ngược hệ thống tài khoản của đơn vị → dòng trả lại không Ghi được.
+  - Bỏ mục mờ "Định khoản bán hàng": Core đã bỏ dòng thêm có điều kiện ở ACC41; định khoản bán hàng = khối ④ trỏ ACC41.
+  - Hạn nợ khách mặc định, cảnh báo bán dưới giá vốn, chặn vượt hạn mức nợ → chuyển sang đợt 4.
