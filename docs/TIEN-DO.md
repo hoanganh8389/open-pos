@@ -805,3 +805,24 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - ACC41: dòng trả lại lọc 5213 (52131), dòng giảm giá lọc 5212 (migration 0132). Phát hiện: bảng loại 0126 đặt 5212/5213 theo tên TT200, ngược hệ thống tài khoản của đơn vị → dòng trả lại không Ghi được.
   - Bỏ mục mờ "Định khoản bán hàng": Core đã bỏ dòng thêm có điều kiện ở ACC41; định khoản bán hàng = khối ④ trỏ ACC41.
   - Hạn nợ khách mặc định, cảnh báo bán dưới giá vốn, chặn vượt hạn mức nợ → chuyển sang đợt 4.
+- 13/11 khuya — **Đợt 3 code xong**, commit `deb916a7…` trên nhánh `feat/cai-dat-ban-hang`, **chưa đẩy**. Chờ PR đổi phạm vi `docs/claim-cai-dat-ban-hang-pham-vi` merge. PR này:
+  - chuyển phần ACC41 5212/5213 cho Thủy;
+  - thêm vào phạm vi: test NT-BH-007 / NT-BH-014, action chốt ca, action lập lại phiếu, `cash-diff.ts`, `index.ts`.
+- Chốt ca lệch két → `manual_journal` theo lý do `POS-THIEU-KET` (1381/1111) / `POS-THUA-KET` (1111/3381), đối tượng `CN-<chi nhánh>`.
+  - Phát hiện: Core **từ chối ngay lúc nhận** khi lý do chưa khai (`POSTING_FAILED`), kể cả chế độ chờ duyệt.
+  - Module bọc lần nộp trong SAVEPOINT (bắt lỗi mà không quay lui thì Core để lại chứng từ dở). Ca vẫn chốt, biên bản ghi "chưa lập"; Sổ ca có nút **Lập lại phiếu kế toán**.
+- Đổi so với chữ chốt:
+  - hai khoá chuỗi thay vì một object (kho cài đặt chưa nhận kiểu object);
+  - manifest không khai `reasons` (khuôn manifest chưa nhận loại `journal`);
+  - lỗi của nút lập lại chỉ có câu báo, chưa thêm mã reason vào Core.
+- BH17 gom 4 khối. Sổ ca có cột Phiếu kế toán. Bỏ mục mờ "Định khoản bán hàng".
+- Kiểm:
+  - typecheck toàn repo sạch;
+  - 17 tệp / 119 test bán hàng + module pos đạt;
+  - selfcheck không thêm mục;
+  - kiem-chuan ĐẠT.
+- Chạy thật Docker:
+  - BH17 Ghi tạo đủ 2 lý do;
+  - chốt ca CN01 thiếu 10.000 → `manual_journal` chờ duyệt, đối tượng CN-CN01;
+  - không lỗi trình duyệt.
+- Khối ④ BH17 cho thấy lệch ACC41 trên demo: dòng trả lại tiền mặt = 52121, dòng giảm giá = 52131 (đã báo Thủy).
