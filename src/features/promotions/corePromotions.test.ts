@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Product } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
-import { coreEvaluateBody, coreGiftKey, coreOutcome, type CoreEvaluate } from './corePromotions'
+import { coreEvaluateBody, coreGiftKey, coreOutcome, promoClock, type CoreEvaluate } from './corePromotions'
 import { draftLines, priceTab } from './pricing'
 
 // NT-BH-003: khuyến mại do Core tính → dòng quà 0đ + tiền giảm theo dòng, mỗi dòng mang chương trình; đơn mang policyRefs (kèm băm).
@@ -33,8 +33,8 @@ const res: CoreEvaluate = {
 
 describe('Khuyến mại do Core tính (NT-BH-003)', () => {
   it('thân gọi evaluate: quy về đơn vị nhỏ nhất, bỏ dòng giảm tay, kèm chi nhánh + kênh', () => {
-    expect(coreEvaluateBody(tab, 'CN01', '2026-11-12')).toEqual({
-      docDate: '2026-11-12', branchCode: 'CN01', channel: 'pos',
+    expect(coreEvaluateBody(tab, 'CN01', '2026-11-12', { time: '19:00', weekday: 5 })).toEqual({
+      docDate: '2026-11-12', branchCode: 'CN01', channel: 'pos', at: { time: '19:00', weekday: 5 },
       lines: [{ lineKey: 'l1', sku: 'SUA330', qty: 4, price: 330_000 }, { lineKey: 'l2', sku: 'SUA900', qty: 2, price: 900_000 }],
     })
   })
@@ -54,6 +54,19 @@ describe('Khuyến mại do Core tính (NT-BH-003)', () => {
     // Dòng không theo chương trình / giảm tay: không có căn cứ, không có tiền giảm chương trình.
     expect(draft.find((l) => l.lineId === 'l1')).not.toHaveProperty('policyRef')
     expect(draft.find((l) => l.lineId === 'l3')).not.toHaveProperty('promoDiscount')
+  })
+
+  it('NT-BH-012: gửi khách + mã giảm giá; giờ / thứ theo máy (Chủ nhật = 7); dòng nhiều chương trình ghi chương trình giảm nhiều nhất', () => {
+    const withCustomer = { ...tab, customer: { id: 'K1', name: 'A', phone: '0900000000', birthday: '1990-11-02', memberLevel: 'VANG' }, promo: { selected: {}, coupons: ['KM50K'] } } as unknown as InvoiceTab
+    const b = coreEvaluateBody(withCustomer, 'CN01', '2026-11-12', { time: '09:05', weekday: 1 })
+    expect(b.customer).toEqual({ birthday: '1990-11-02', memberLevel: 'VANG' })
+    expect(b.coupons).toEqual(['KM50K'])
+    expect(promoClock(new Date(2026, 10, 15, 8, 7)).weekday).toBe(7)
+    expect(promoClock(new Date(2026, 10, 15, 8, 7)).time).toBe('08:07')
+    const two = { ...res, discounts: [...res.discounts, { lineKey: 'l2', sku: 'SUA900', qty: 2, amount: 50_000, policyRef: { key: 'KM-TONG', version: 1, line: 'discount' as const } }] }
+    const { outcome, refs } = coreOutcome(two, (sku) => products.get(sku))
+    expect(outcome.lineDiscounts.l2).toBe(230_000)
+    expect(refs.lines.l2).toEqual({ key: 'CT-SUA900', version: 3, line: 'discount' })
   })
 
   it('Core không trả gì (lỗi / hết hạn mức) → bán giá thường, không policyRefs', () => {

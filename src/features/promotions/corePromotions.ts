@@ -10,6 +10,8 @@ import type { InvoiceTab } from '@/features/cart/cartLogic'
 // dòng giảm mang policyRef, đơn mang policyRefs (kèm băm) để module pos và cửa nạp kiểm lại.
 
 export type CoreEvaluate = {
+  /** Tiền giảm bị kẹp trần NĐ81 (NT-BH-012). */
+  capped?: { lineKey: string; key: string; before: Vnd; after: Vnd }[]
   applied: { policyRef: { key: string; version: number; hash: string }; explain: string; quota?: { remaining: number } }[]
   skipped: { key: string; version?: number; reason: string }[]
   policyRefs: { key: string; version: number; hash: string; policyId: string }[]
@@ -20,12 +22,23 @@ export type CoreEvaluate = {
 /** Chương trình của từng dòng giảm (theo lineId) và từng suất quà (theo khoá quà). */
 export type CoreRefs = { lines: Record<string, LinePolicyRef>; gifts: Record<string, LinePolicyRef>; policyRefs: PolicyRef[] }
 
+/** Giờ / thứ của máy (thứ Hai = 1 … Chủ nhật = 7) — điều kiện khung giờ, thứ trong tuần của chương trình (NT-BH-012). */
+export function promoClock(now = new Date()) {
+  const d = now.getDay()
+  return { time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, weekday: d === 0 ? 7 : d }
+}
+
 /** Thân gọi evaluate: số lượng và đơn giá quy về đơn vị nhỏ nhất (khuôn chương trình bán khai theo đơn vị nhỏ nhất). */
-export function coreEvaluateBody(tab: InvoiceTab, branchCode: string, docDate: string) {
+export function coreEvaluateBody(tab: InvoiceTab, branchCode: string, docDate: string, at: { time: string; weekday: number } = promoClock()) {
+  const c = tab.customer
+  const coupons = tab.promo?.coupons ?? []
   return {
     docDate,
     branchCode,
     channel: 'pos',
+    at,
+    ...(c?.birthday || c?.memberLevel ? { customer: { ...(c.birthday ? { birthday: c.birthday } : {}), ...(c.memberLevel ? { memberLevel: c.memberLevel } : {}) } } : {}),
+    ...(coupons.length ? { coupons } : {}),
     lines: tab.lines
       .filter((l) => l.qty > 0 && !l.manualDiscount)
       .map((l) => ({ lineKey: l.lineId, sku: l.product.sku, qty: l.qty * l.ratio, price: Math.round(l.unitPrice / l.ratio) })),
@@ -37,9 +50,14 @@ export const coreGiftKey = (key: string, sku: string) => `core:${key}:${sku}`
 export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Product | undefined): { outcome: PromoOutcome; refs: CoreRefs } {
   const lineDiscounts: Record<string, Vnd> = {}
   const lines: Record<string, LinePolicyRef> = {}
+  // Một dòng nhiều chương trình: cộng tiền giảm; phiếu bán ghi chương trình giảm nhiều nhất ở dòng (chữ chốt PHASE-031 · 00 §18 mục 6).
+  const best: Record<string, Vnd> = {}
   for (const d of r.discounts) {
     lineDiscounts[d.lineKey] = (lineDiscounts[d.lineKey] ?? 0) + d.amount
-    lines[d.lineKey] = { key: d.policyRef.key, version: d.policyRef.version, line: 'discount' }
+    if (d.amount > (best[d.lineKey] ?? -1)) {
+      best[d.lineKey] = d.amount
+      lines[d.lineKey] = { key: d.policyRef.key, version: d.policyRef.version, line: 'discount' }
+    }
   }
   const giftRefs: Record<string, LinePolicyRef> = {}
   const gifts: PromoGift[] = r.gifts.map((g) => {
@@ -64,7 +82,9 @@ export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Prod
 
 /** Gọi Core khi giỏ đổi (khoá theo nội dung giỏ). Lỗi / mất mạng → không khuyến mại (bán giá thường), không chặn bán. */
 export function useCoreEvaluate(tab: InvoiceTab, branchCode: string | undefined, docDate: string, enabled: boolean) {
-  const body = branchCode ? coreEvaluateBody(tab, branchCode, docDate) : null
+  // Khoá theo phút: đổi phút là tính lại (chương trình theo khung giờ).
+  const at = promoClock()
+  const body = branchCode ? coreEvaluateBody(tab, branchCode, docDate, at) : null
   return useQuery({
     queryKey: ['core-promotions', body],
     enabled: enabled && !!body && body.lines.length > 0,
