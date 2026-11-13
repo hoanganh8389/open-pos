@@ -826,3 +826,8 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - chốt ca CN01 thiếu 10.000 → `manual_journal` chờ duyệt, đối tượng CN-CN01;
   - không lỗi trình duyệt.
 - Khối ④ BH17 cho thấy lệch ACC41 trên demo: dòng trả lại tiền mặt = 52121, dòng giảm giá = 52131 (đã báo Thủy).
+- 13/11 khuya — **Quyết định của anh Hoàng:**
+  1. Kho lấy **open-ketoan làm gốc (A)**: mọi việc kho (nhập mua, chuyển xuống shop, kiểm kê) làm ở open-ketoan; WP chỉ nhận bản sao. Chuyển từng shop bằng tồn đầu kỳ tại ngày chốt (thử 1 shop).
+  2. Thứ tự: PR code đợt 3 trước, rồi đợt (b) "phiếu bán nhập tay vào sổ thật" làm riêng.
+- Đợt 3: nhánh `feat/cai-dat-ban-hang` đã đủ (kết quả NT-BH-014, chữ chốt §6, trả chỗ CLAIMS), gộp thử với main sạch. **Chưa đẩy**: `nhan-viec kiem` R-FLOW-3 báo 6 tệp ngoài phạm vi, chờ PR `docs/claim-cai-dat-ban-hang-pham-vi` merge.
+- Đợt (b): hợp đồng `docs/api/13-phieu-nhap-tay.md` bảo viết ở `phan-he/api/`, nhưng ADR-0024 đóng băng `phan-he/` → hỏi anh chỗ đặt (đề xuất module mới ở `modules/`).
