@@ -831,3 +831,16 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   2. Thứ tự: PR code đợt 3 trước, rồi đợt (b) "phiếu bán nhập tay vào sổ thật" làm riêng.
 - Đợt 3: nhánh `feat/cai-dat-ban-hang` đã đủ (kết quả NT-BH-014, chữ chốt §6, trả chỗ CLAIMS), gộp thử với main sạch. **Chưa đẩy**: `nhan-viec kiem` R-FLOW-3 báo 6 tệp ngoài phạm vi, chờ PR `docs/claim-cai-dat-ban-hang-pham-vi` merge.
 - Đợt (b): hợp đồng `docs/api/13-phieu-nhap-tay.md` bảo viết ở `phan-he/api/`, nhưng ADR-0024 đóng băng `phan-he/` → hỏi anh chỗ đặt (đề xuất module mới ở `modules/`).
+- 14/11 rạng sáng — **Đợt 3 đã merge (#348). Giữ chỗ đợt (b) đã merge (#347).**
+- **Đợt (b) bước 1 code xong**: nhánh `feat/phieu-ban-nhap-tay` (`61ef6754`), **chưa đẩy**. Module mới `modules/phieu-ban`:
+  - BH10 / BH11 lưu thật ở máy chủ: nháp → duyệt (nộp `sale` / `sale_return`) → bỏ duyệt (đảo bút toán) → duyệt lại phiên bản mới;
+  - số `BH` / `TL` + yyMM + 6 số theo cửa hàng, chặn trùng;
+  - trả nối phiếu gốc, không trả vượt;
+  - `tradeDocs.ts` bỏ dữ liệu giả cho hai loại này.
+- Kiểm:
+  - `module check phieu-ban` ĐẠT;
+  - typecheck toàn repo sạch; test 11/11 (tích hợp 5, thuần 6);
+  - selfcheck không thêm mục;
+  - chạy thật Docker: lập → duyệt (posted) → BH10 hiện phiếu thật, hết dải DỮ LIỆU GIẢ → bỏ duyệt (đảo 1 bút toán) → xoá; không lỗi trình duyệt.
+- Chưa đẩy vì `package-lock.json` (+18 dòng khai module) nằm trong dòng MH22 của Thủy. PR phạm vi `docs/claim-phieu-ban-pham-vi` (lock + `components/phieu-hang` cho bước 2) **chờ Thủy đồng ý**.
+- **Bước 2**: giá theo bảng giá cửa hàng, khuyến mại (`core.policy.evaluate`), cảnh báo tồn / cửa hàng chưa chuyển kho — sửa form dùng chung `components/phieu-hang`.
