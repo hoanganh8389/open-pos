@@ -64,13 +64,15 @@ test.beforeAll(async () => {
 
 test.afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())))
 
-test('mở /pos/sale trong vỏ WP: đăng nhập bằng vé, F5 ở đường con, bán trọn một đơn', async ({ page }) => {
+test('mở đường cũ /pos/sale trong vỏ WP: chuyển về màn bán /pos, đăng nhập bằng vé, F5, bán trọn một đơn', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const search = page.getByRole('combobox', { name: 'Tìm sản phẩm' })
 
   await page.goto(`http://localhost:${PORT}/pos/sale`)
   await expect(search).toBeEnabled({ timeout: 30_000 })
+  // Màn bán ở trang chính /pos/ (15/11/2026): đường cũ /pos/sale chuyển về.
+  await expect(page).toHaveURL(//pos/?$/)
   // Người và shop lấy từ vé WP, không phải người dùng mẫu của fake.
   await expect(page.getByText('Thu ngân WP', { exact: true })).toBeVisible()
   await expect(page.getByText('Shop Thử WP', { exact: true })).toBeVisible()
