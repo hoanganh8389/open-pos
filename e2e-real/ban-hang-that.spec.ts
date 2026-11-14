@@ -2,8 +2,8 @@ import { expect, test, type Page, type Response } from '@playwright/test'
 import fs from 'node:fs'
 import { SKU, payCash, scan, waitShift } from '../e2e/helpers'
 
-// Máy bán thật trong vỏ WP → module pos của kế toán (hybrid: đơn, hoàn, tra đơn, khách đi API thật; danh mục / tồn /
-// khuyến mãi vẫn giả nhưng cùng dữ liệu đã nạp hai bên). Mỗi lần chạy tạo đơn và phiếu hoàn THẬT trong sổ thử.
+// Máy bán thật trong vỏ WP → module pos của kế toán (hybrid: đơn, hoàn, tra đơn, khách, danh mục, tồn, khuyến mãi đi API thật;
+// còn giả: tạo khách mới, tích điểm, chuyển bill Z — dải vàng nói rõ khi dùng tới). Mỗi lần chạy tạo đơn và phiếu hoàn THẬT trong sổ thử.
 
 const COOKIES = process.env.E2E_WP_COOKIES ?? ''
 test.skip(!COOKIES || !fs.existsSync(COOKIES), 'Thiếu E2E_WP_COOKIES (cookie đăng nhập WP) — bỏ qua e2e thật')
@@ -27,6 +27,8 @@ async function openRealSale(page: Page) {
   // Module cấp số phiếu lúc lưu đơn, không cấp trước.
   await expect(page.getByText('Số phiếu: cấp khi lưu')).toBeVisible()
   await expect(page.getByText('Phiên đăng nhập đã hết')).toHaveCount(0)
+  // Bản hybrid: dải vàng chỉ hiện khi thật sự dùng phần còn giả; bán bình thường không có dải "chưa nối API".
+  await expect(page.getByText(/chưa nối API/)).toHaveCount(0)
 }
 
 test.describe.serial('bán thật qua kế toán', () => {

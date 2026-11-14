@@ -7,7 +7,7 @@ import { ApiError, request } from '@/api/client'
 import { useBootstrap } from '@/api/hooks'
 import { useCurrentShift } from '@/api/hooks/backoffice'
 import type { ShiftReport, ShiftSummary } from '@/api/types'
-import { USES_FAKE_DATA } from '@/app/env'
+import { ORDERS_ARE_FAKE } from '@/app/env'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NumberCell } from '@/shared/ui/NumberCell'
@@ -162,7 +162,7 @@ function StockExportButton({ by }: { by: string }) {
 function ReportView({ report, onDone }: { report: ShiftReport; onDone: () => void }) {
   const boot = useBootstrap()
   const print = () =>
-    boot.data && void printReceipt(buildShiftReceipt(report, { store: { name: boot.data.branch.name }, test: USES_FAKE_DATA }))
+    boot.data && void printReceipt(buildShiftReceipt(report, { store: { name: boot.data.branch.name }, test: ORDERS_ARE_FAKE }))
   return (
     <>
       <div role="status" className="rounded-lg border bg-card p-3">

@@ -47,12 +47,16 @@ export async function fetchLoyaltyVoucher(code: string): Promise<LoyaltyVoucherD
   }
 }
 
-/** Chương trình khuyến mãi (định nghĩa); tải lại khi bootstrap báo phiên bản mới. */
-export function usePromotionCatalog(version: string | undefined) {
+/**
+ * Chương trình khuyến mãi (định nghĩa, luật chép của website); tải lại khi bootstrap báo phiên bản mới.
+ * `enabled = false` khi máy nối module kế toán: khuyến mãi do Core tính (POST /policies/evaluate), không tải danh mục cũ
+ * (trước đây vẫn tải — đường /pos/promotions chưa có ở module nên đi dữ liệu giả).
+ */
+export function usePromotionCatalog(version: string | undefined, enabled = true) {
   return useQuery({
     queryKey: ['promotions', version],
     queryFn: ({ signal }) => api.get<PromotionCatalog>('/pos/promotions', undefined, signal),
-    enabled: version !== undefined,
+    enabled: enabled && version !== undefined,
     staleTime: Infinity,
   })
 }

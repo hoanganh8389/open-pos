@@ -46,7 +46,7 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
 /** Luật chép của plugin website (máy chạy dữ liệu giả / website). */
 function useLegacyTabPromotions(tab: InvoiceTab, products: readonly Product[] | undefined, enabled: boolean): TabPromotionState {
   const boot = useBootstrap()
-  const catalog = usePromotionCatalog(boot.data?.promotionsVersion)
+  const catalog = usePromotionCatalog(boot.data?.promotionsVersion, enabled)
   const setPromotions = useCart((s) => s.setPromotions)
   const setGiftQty = useCart((s) => s.setGiftQty)
   const skus = useMemo(() => [...new Set([...tab.lines.map((l) => l.product.sku), ...giftSkus(catalog.data)])], [tab.lines, catalog.data])

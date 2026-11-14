@@ -33,7 +33,7 @@ import { verifyCart, type CartIssue } from '@/features/checkout/verifyCart'
 import { useCheckout } from '@/features/checkout/useCheckout'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { buildReceipt, buildZReceipt } from '@/core/receipt'
-import { USES_FAKE_DATA } from '@/app/env'
+import { ORDERS_ARE_FAKE } from '@/app/env'
 
 // Màn bán hàng mới (docs 07 §2 features/sale). Bố cục theo màn cũ để thu ngân quen tay:
 // trên = tìm hàng + thông tin phiếu; giữa = tab hoá đơn + giỏ; phải = khách, tổng tiền, thanh toán.
@@ -178,7 +178,7 @@ export default function SaleScreen() {
   const receiptCtx = boot.data && {
     store: { name: boot.data.branch.name, address: boot.data.branch.address },
     cashier: boot.data.user.name,
-    test: USES_FAKE_DATA,
+    test: ORDERS_ARE_FAKE,
     methodName: (code: string) => boot.data?.paymentMethods.find((m) => m.code === code)?.name ?? code,
   }
   const receipt = checkout.result && receiptCtx ? buildReceipt(checkout.result.order, receiptCtx) : null

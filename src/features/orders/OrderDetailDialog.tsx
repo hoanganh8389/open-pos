@@ -7,7 +7,7 @@ import { ApiError, request } from '@/api/client'
 import { useBootstrap } from '@/api/hooks'
 import { useOrder } from '@/api/hooks/backoffice'
 import type { Order, OrderLine } from '@/api/types'
-import { USES_FAKE_DATA } from '@/app/env'
+import { ORDERS_ARE_FAKE } from '@/app/env'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -39,7 +39,7 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
 
   function print() {
     if (!o || !boot.data) return
-    const ctx = { store: { name: boot.data.branch.name, address: boot.data.branch.address }, cashier: boot.data.user.name, test: USES_FAKE_DATA, methodName }
+    const ctx = { store: { name: boot.data.branch.name, address: boot.data.branch.address }, cashier: boot.data.user.name, test: ORDERS_ARE_FAKE, methodName }
     const z = buildZReceipt(o, ctx)
     void printReceipt(z ? [buildReceipt(o, ctx), z] : buildReceipt(o, ctx))
   }
