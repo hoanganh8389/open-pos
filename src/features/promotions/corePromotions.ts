@@ -47,7 +47,10 @@ export function coreEvaluateBody(tab: InvoiceTab, branchCode: string, docDate: s
 
 export const coreGiftKey = (key: string, sku: string) => `core:${key}:${sku}`
 
-export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Product | undefined): { outcome: PromoOutcome; refs: CoreRefs } {
+/** Chương trình Core đã áp lên giỏ (mã, giải thích) — khung Khuyến mãi hiện cho thu ngân (chỉ xem: Core tự áp, chứng từ ghi theo đúng kết quả này). */
+export type CoreApplied = { key: string; explain: string }
+
+export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Product | undefined): { outcome: PromoOutcome; refs: CoreRefs; applied: CoreApplied[] } {
   const lineDiscounts: Record<string, Vnd> = {}
   const lines: Record<string, LinePolicyRef> = {}
   // Một dòng nhiều chương trình: cộng tiền giảm; phiếu bán ghi chương trình giảm nhiều nhất ở dòng (chữ chốt PHASE-031 · 00 §18 mục 6).
@@ -77,7 +80,8 @@ export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Prod
   // Chỉ gửi bản của chương trình thật sự có dòng trên đơn (khớp phiếu bán module dựng).
   const used = new Set([...Object.values(lines), ...Object.values(giftRefs)].map((x) => x.key))
   const policyRefs = r.policyRefs.filter((p) => used.has(p.key)).map(({ key, version, hash }) => ({ key, version, hash }))
-  return { outcome, refs: { lines, gifts: giftRefs, policyRefs } }
+  const applied = r.applied.filter((a) => used.has(a.policyRef.key)).map((a) => ({ key: a.policyRef.key, explain: a.explain }))
+  return { outcome, refs: { lines, gifts: giftRefs, policyRefs }, applied }
 }
 
 /** Gọi Core khi giỏ đổi (khoá theo nội dung giỏ). Lỗi / mất mạng → không khuyến mại (bán giá thường), không chặn bán. */

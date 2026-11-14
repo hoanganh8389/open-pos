@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import type { CoreApplied } from './corePromotions'
 import { computePromotions, policyRefsOf, type PromoOutcome } from '@tgs/pos-core'
 import { useBootstrap, usePromotionCatalog, useStock } from '@/api/hooks'
 import type { Product, PromotionCatalog } from '@/api/types'
@@ -26,7 +27,8 @@ function giftSkus(catalog: PromotionCatalog | undefined): string[] {
   return [...out]
 }
 
-export type TabPromotionState = { outcome: PromoOutcome | null; priced: PricedTab; loading: boolean }
+/** coreApplied: máy nối kế toán — các chương trình Core đã áp (khung Khuyến mãi liệt kê; không có ô chọn). */
+export type TabPromotionState = { outcome: PromoOutcome | null; priced: PricedTab; loading: boolean; coreApplied?: CoreApplied[] }
 
 export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] | undefined): TabPromotionState {
   // Máy chạy module kế toán thật: khuyến mại do Core tính theo Chương trình bán BH12 (NT-BH-003), không dùng luật chép của website.
@@ -36,7 +38,7 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
   const corePriced = useMemo(() => {
     if (!KETOAN_MODULE) return null
     const c = core.data ? coreOutcome(core.data, (sku) => bySkuCore.get(sku)) : null
-    return { outcome: c?.outcome ?? null, priced: priceTab(tab, c?.outcome ?? null, (sku) => bySkuCore.get(sku), c?.refs) }
+    return { outcome: c?.outcome ?? null, priced: priceTab(tab, c?.outcome ?? null, (sku) => bySkuCore.get(sku), c?.refs), coreApplied: c?.applied ?? [] }
   }, [core.data, tab, bySkuCore])
   const legacy = useLegacyTabPromotions(tab, products, !KETOAN_MODULE)
   if (corePriced) return { ...corePriced, loading: core.isFetching }

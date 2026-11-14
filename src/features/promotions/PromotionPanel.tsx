@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { CoreApplied } from './corePromotions'
 import { fetchLoyaltyVoucher } from '@/api/hooks'
 import type { LoyaltyVoucherDto } from '@/api/types'
 import { Gift, Tag, X } from 'lucide-react'
@@ -29,7 +30,7 @@ function rowDetail(r: SelectionRow): string {
   return `Quà: ${r.productName} × ${r.giftQty}${r.unitName ? ` ${r.unitName}` : ''} · tồn ${r.displayStock}`
 }
 
-export function PromotionPanel({ tab, outcome, loading }: { tab: InvoiceTab; outcome: PromoOutcome | null; loading: boolean }) {
+export function PromotionPanel({ tab, outcome, loading, coreApplied }: { tab: InvoiceTab; outcome: PromoOutcome | null; loading: boolean; coreApplied?: CoreApplied[] }) {
   const setPromotions = useCart((s) => s.setPromotions)
   const [code, setCode] = useState('')
   const locked = isLocked(tab)
@@ -73,6 +74,16 @@ export function PromotionPanel({ tab, outcome, loading }: { tab: InvoiceTab; out
 
       {loading ? (
         <p className="text-muted-foreground">Đang tải chương trình…</p>
+      ) : coreApplied && coreApplied.length > 0 ? (
+        // Máy nối kế toán: Core tính và tự áp (BH18 Chương trình khuyến mại) — liệt kê để thu ngân thấy vì sao giá giảm / có quà.
+        <ul aria-label="Chương trình đang áp" className="max-h-60 space-y-1 overflow-auto">
+          {coreApplied.map((a) => (
+            <li key={a.key} className="rounded-md border border-primary/50 bg-primary/5 p-2">
+              <span className="block font-medium">{a.key}</span>
+              <span className="block text-muted-foreground">{a.explain}</span>
+            </li>
+          ))}
+        </ul>
       ) : rows.length === 0 ? (
         <p className="text-muted-foreground">Giỏ hiện chưa đủ điều kiện chương trình nào.</p>
       ) : (

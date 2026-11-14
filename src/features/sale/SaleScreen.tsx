@@ -298,7 +298,7 @@ export default function SaleScreen() {
             </section>
           )}
           <LoyaltyPanel tab={tab} loyalty={loyalty} />
-          <PromotionPanel tab={tab} outcome={promos.outcome} loading={promos.loading} />
+          <PromotionPanel tab={tab} outcome={promos.outcome} loading={promos.loading} coreApplied={promos.coreApplied} />
           <section className="mt-auto space-y-1 border-t pt-3 text-sm">
             <div className="flex justify-between">
               <span>Tiền hàng</span>
