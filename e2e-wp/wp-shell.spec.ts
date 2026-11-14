@@ -72,7 +72,7 @@ test('mở đường cũ /pos/sale trong vỏ WP: chuyển về màn bán /pos, 
   await page.goto(`http://localhost:${PORT}/pos/sale`)
   await expect(search).toBeEnabled({ timeout: 30_000 })
   // Màn bán ở trang chính /pos/ (15/11/2026): đường cũ /pos/sale chuyển về.
-  await expect(page).toHaveURL(//pos/?$/)
+  await expect(page).toHaveURL(/\/pos\/$/)
   // Người và shop lấy từ vé WP, không phải người dùng mẫu của fake.
   await expect(page.getByText('Thu ngân WP', { exact: true })).toBeVisible()
   await expect(page.getByText('Shop Thử WP', { exact: true })).toBeVisible()
