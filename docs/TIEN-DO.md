@@ -907,3 +907,11 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - **Triển khai cần nhớ:** sau khi lên bản có module đổi `data.reads` phải chạy job `db-migrate` (cấp quyền đọc view) — thiếu thì ô giá theo cửa hàng / cảnh báo tồn báo "permission denied for view branch_prices".
   - Dữ liệu thử còn ở Docker demo: khuyến mại `KM-THU-BAC`, `KM-THU-QUA` (CN03), khách `KH-THU`, vài phiếu bán thử CN03.
 - 15/11 — **Gộp BH12 vào BH18: một màn *Chương trình khuyến mại*** (open-ketoan `feat/gop-chuong-trinh-khuyen-mai`, NT-BH-018; anh Thủy bàn giao phần BH12, anh Hoàng quản lý): thẻ Khuyến mại / Có hạn mức / Báo cáo hạn mức, Thêm 8 loại, Thử tính chung; menu bỏ BH12, đường cũ chuyển hướng; API `sale-programs` giữ nguyên. Test hàm thuần 4/4, `module check pos` ĐẠT, chạy thật Docker 5/5 bước. Dòng giữ chỗ NT-BH-018 nhả trong PR này.
+- 15/11 tối — **Máy bán React shop2 hết dải "DỮ LIỆU GIẢ" khi bán thật** (`f59ad05`):
+  - Dải vàng chỉ hiện khi máy THẬT SỰ dùng phần còn giả, ghi rõ phần nào ("Còn dùng dữ liệu giả: tạo khách mới…"). Trước: cứ bản hybrid là hiện.
+  - **Sửa lỗi:** bill của đơn thật in "BẢN THỬ — DỮ LIỆU GIẢ" (mọi bản không phải `real`) → nay chỉ in khi đơn là đơn giả.
+  - **Sửa lỗi:** máy nối kế toán vẫn tải danh mục khuyến mãi cũ `/pos/promotions` (giả) dù khuyến mãi đã do Core tính → bỏ.
+  - `.env.hybrid`: thêm `qrGateway`, `einvoice` (QR, hoá đơn điện tử, bán dự phòng đi WP thật).
+  - Build lại `dist` (bản 12/11 → 15/11). E2E thật 3/3 (bán, hoàn, mở ca → bán → chốt ca), test đơn vị 669.
+  - Dữ liệu Docker demo nạp lại sau khi dựng CSDL: giá bảng `TGS` gắn CN01–CN03 (`100021001` 325.000 / Lon, `160219002` 14.000 / Hộp), tồn đầu 100 mỗi mã ở CN01, nạp danh mục mã `160219002`.
+  - Còn giả (chưa có API module): tạo khách mới, bill Z (module còn từ chối đơn có hàng mã Z), tích điểm → phiếu nháp NT-BH-019, NT-BH-020 chờ duyệt (`docs/nt-bh-019-020-pos-con-gia`).
