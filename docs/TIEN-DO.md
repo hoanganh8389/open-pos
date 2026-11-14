@@ -899,3 +899,4 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
     - Sau khi dựng lại CSDL kế toán, mã định danh mặt hàng (`global_product_item_id`) ở website lệch → phiếu bán bị từ chối "không có mặt hàng 01M7…" tới khi kéo danh mục về (`keo --full`).
   - Cấu hình local đã đổi: bật toàn mạng `tgs-bc-tk` (cầu nối bắt buộc); bảng `wp_htsoft_chinhanh` thêm TEST-CN03; phân cấp site 3 → CN03. Lần thử bán POS cũ mở khung giờ bán + bỏ chặn tồn bằng bộ lọc có sẵn (chỉ trong lần chạy, không đổi cấu hình shop).
   - Rác thử còn bên kế toán: chi nhánh `CN02 Shop 2 (thử POS React)` (từ lần thử đổi mã site 2).
+- 14/11 — **Chốt: không sửa Core.** Rà lại các đề xuất cũ (tên chương trình, tính thử bản nháp, hạn mức nợ, đồng ý phạm vi app): đều làm được bằng thứ Core đã có. Hạn mức nợ chỉ làm khi công ty muốn chặn bán nợ vượt hạn mức. Bước triển khai: sau khi lên bản mới, đơn vị đã kết nối app `tgs-wp` bấm đồng ý phạm vi mới (`POST /api/v1/apps/tgs-wp/scope`).
