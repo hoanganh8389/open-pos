@@ -47,6 +47,8 @@ final class TGS_POS_Write_Fence
     {
         if (defined('TGS_POS_FENCE_BYPASS') && TGS_POS_FENCE_BYPASS) return false;
         if (class_exists('TGS_POS_Ledger_Mirror') && TGS_POS_Ledger_Mirror::is_mirroring()) return false;
+        // 14/11: bản sao do cầu nối kế toán ghi (phiếu kế toán lập — TGS_Acc_Ledger_Mirror, NT-BH-017) cũng là bản sao hợp lệ.
+        if (class_exists('TGS_Acc_Ledger_Mirror') && TGS_Acc_Ledger_Mirror::is_mirroring()) return false;
         return class_exists('TGS_POS_React_Shell') && TGS_POS_React_Shell::is_react();
     }
 
