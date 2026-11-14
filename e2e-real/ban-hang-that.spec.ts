@@ -18,7 +18,7 @@ test.beforeEach(async ({ context }) => {
 async function openRealSale(page: Page) {
   const boot = page.waitForResponse((r) => isModule(r, 'GET', /\/bootstrap/))
   const catalog = page.waitForResponse((r) => isModule(r, 'GET', /\/catalog\/snapshot/))
-  await page.goto('sale')
+  await page.goto('./')
   expect((await boot).status()).toBe(200)
   // Danh mục + giá lấy từ kế toán (bảng giá của chi nhánh, NT-BH-006), không từ dữ liệu giả.
   expect((await catalog).status()).toBe(200)

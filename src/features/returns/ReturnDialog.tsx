@@ -88,7 +88,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
     if (!approvalOk) return toast.error('Quá hạn đổi trả: nhập người duyệt và lý do.')
     useCart.getState().startExchange({ returnDraft: draftFor('doi_tru'), credit: total, orderCode: info.data?.order.code ?? '' })
     onClose()
-    void navigate('/sale')
+    void navigate('/')
     toast.message(`Đổi hàng: chọn hàng mới; tiền hàng trả ${formatVnd(total)}đ được trừ khi thanh toán.`)
   }
 

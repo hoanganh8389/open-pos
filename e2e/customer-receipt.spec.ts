@@ -78,7 +78,7 @@ test.describe('danh mục lưu trên máy', () => {
   })
 
   test('máy mới tinh mà mất mạng: báo rõ chưa có danh mục', async ({ page }) => {
-    await page.goto('sale?scenario=offline')
+    await page.goto('./?scenario=offline')
     await expect(page.getByText('máy chưa có danh mục, cần có mạng ở lần mở đầu tiên')).toBeVisible({ timeout: 20_000 })
   })
 })

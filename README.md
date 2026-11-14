@@ -14,7 +14,7 @@ npm run dev          # http://localhost:5173/pos/
 npm run check        # typecheck + lint + test (chạy trước khi push)
 npm run e2e          # 31 bài kiểm trên trình duyệt thật (Edge có sẵn; E2E_CHANNEL=chrome để đổi), tự bật dev server
 npm run build        # bản cho WP: dist/ + dist/.vite/manifest.json, trang vỏ WP nạp qua manifest
-npm run e2e:wp       # build rồi chạy bản build trong vỏ WP giả lập (vé SSO, F5 ở /pos/sale, bán trọn đơn)
+npm run e2e:wp       # build rồi chạy bản build trong vỏ WP giả lập (vé SSO, F5 ở /pos/, bán trọn đơn)
 npm run build:demo   # bản demo Vercel, phục vụ ở /
 ```
 
@@ -30,7 +30,7 @@ Thử trên WP local (LocalWP `thegioisua`):
 2. File hosts: thêm `127.0.0.1 shop1.thegioisua.local` (multisite theo tên miền con, LocalWP chỉ thêm tên miền chính).
 3. Bật plugin `tgs_pos` cho shop1 (hoặc cả mạng), shop1 phải có trang slug `pos`.
 4. Quản trị mạng → Cài đặt → **POS React** → chọn Shop 1 → Lưu.
-5. Mở `https://shop1.thegioisua.local/pos/sale`.
+5. Mở `https://shop1.thegioisua.local/pos/` (màn bán; `/pos/sale` cũ tự chuyển về đây).
 
 Cấu hình trong `wp-config.php` (không bắt buộc khi chạy với fake API): `TGS_POS_SSO_SECRET` (khoá chung với server POS; **bắt buộc khi chạy thật**), `TGS_POS_API_BASE`, `TGS_POS_REACT_DIST_DIR` / `TGS_POS_REACT_DIST_URL`.
 

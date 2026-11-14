@@ -7,7 +7,7 @@ import { NotFound, RootLayout } from './shell/RootLayout'
 // Màn prototype cũ, giữ nguyên tới khi làm lại theo lộ trình (docs 12).
 const LegacyPos = lazy(() => import('./legacy/LegacyPos'))
 const ApiCheckPage = lazy(() => import('@/features/dev/ApiCheckPage'))
-// Màn bán hàng (nối kế toán); trang chính /pos/ chuyển về đây.
+// Màn bán hàng (nối kế toán) — trang chính /pos/.
 const SaleScreen = lazy(() => import('@/features/sale/SaleScreen'))
 // Màn sau bán. Đường dẫn khớp bảng chuyển trang cũ → React ở tgs_pos (TGS_POS_React_Shell::LEGACY_ROUTES).
 const OrdersPage = lazy(() => import('@/features/orders/OrdersPage'))
@@ -22,11 +22,12 @@ export const router = createBrowserRouter(
     {
       element: <RootLayout />,
       children: [
-        // Trang chính /pos/ của shop → màn bán thật (15/11/2026). Prototype cũ đọc tệp JSON đóng sẵn (sellingPolicies.json, realProducts.json —
-        // bản chụp dữ liệu website), không nối WP lẫn kế toán: chỉ còn ở bản dữ liệu giả (mock), đường /pos/prototype.
-        { index: true, element: <Navigate to="sale" replace /> },
+        // Màn bán ở trang chính /pos/ của shop (15/11/2026). /pos/sale (đường cũ) chuyển về /pos/ để liên kết cũ vẫn chạy.
+        // Prototype cũ đọc tệp JSON đóng sẵn (sellingPolicies.json, realProducts.json — bản chụp dữ liệu website), không nối WP lẫn
+        // kế toán: chỉ còn ở bản dữ liệu giả (mock), đường /pos/prototype.
+        { index: true, element: <SaleScreen /> },
+        { path: 'sale', element: <Navigate to={{ pathname: '/', search: typeof location === 'undefined' ? '' : location.search }} replace /> },
         ...(API_MODE === 'mock' ? [{ path: 'prototype', element: <LegacyPos /> }] : []),
-        { path: 'sale', element: <SaleScreen /> },
         { path: 'orders', element: <OrdersPage /> },
         { path: 'returns', element: <ReturnsPage /> },
         { path: 'customers', element: <CustomersPage /> },

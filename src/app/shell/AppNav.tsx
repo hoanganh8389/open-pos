@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 // Menu các màn React. Thứ tự theo menu POS cũ (bán hàng trước, rồi tra cứu, cuối là chốt ca).
 
 const ITEMS = [
-  { to: '/sale', label: 'Bán hàng' },
+  { to: '/', label: 'Bán hàng', end: true },
   { to: '/orders', label: 'Đơn hàng' },
   { to: '/returns', label: 'Hoàn hàng' },
   { to: '/customers', label: 'Khách hàng' },
@@ -20,6 +20,7 @@ export function AppNav() {
         <NavLink
           key={i.to}
           to={i.to}
+          end={'end' in i ? i.end : false}
           className={({ isActive }) =>
             cn('rounded-md px-3 py-1 text-sm whitespace-nowrap hover:bg-accent', isActive && 'bg-primary text-primary-foreground hover:bg-primary')
           }

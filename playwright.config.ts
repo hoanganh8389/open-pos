@@ -21,7 +21,7 @@ export default defineConfig({
   },
   webServer: {
     command: `npx vite --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}/pos/sale`,
+    url: `http://localhost:${PORT}/pos/`,
     reuseExistingServer: true,
     timeout: 60_000,
   },

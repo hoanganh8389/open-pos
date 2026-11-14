@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test'
 
 /** Mở màn bán hàng (kèm ?scenario=… nếu cần) và chờ danh mục sẵn sàng. */
 export async function openSale(page: Page, query = '') {
-  await page.goto(`sale${query}`)
+  await page.goto(`./${query}`)
   await expect(page.getByRole('combobox', { name: 'Tìm sản phẩm' })).toBeEnabled({ timeout: 30_000 })
   await expect(page.getByRole('tab').first()).toBeVisible()
   await waitShift(page)
