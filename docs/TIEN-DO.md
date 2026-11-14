@@ -866,3 +866,18 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
     - Code `4f0f357b` trên `feat/phieu-ban-nhap-tay`: module `phieu-ban` phát `phieu-ban.doc.recorded` / `.cancelled`, app `tgs-wp` nghe thêm. Test 2/2; `module check` ĐẠT. **Chưa đẩy.**
   - Cần đổi `APP_WEBHOOK_URL_TGS_WP` về cửa nhận của cầu nối khi các bản đã lên.
   - Sửa cách chạy test: từ giờ dùng `npm test -w @ketoan/api` (CSDL `ketoan_test`). Trước đó chạy từ thư mục gốc đã ghi 28 đơn vị rác vào CSDL `ketoan` của Docker — chưa xoá, chờ anh quyết.
+- 14/11 chiều:
+  - **Đã merge:** open-ketoan #359 (giữ chỗ Khuyến mại), #360 (phiếu bán nhập tay + sự kiện); cầu nối #2.
+  - **Đã đẩy, chờ PR:**
+    - `feat/khuyen-mai` (`5775217d`, màn Khuyến mại BH18);
+    - `feat/phieu-ban-nhap-tay` (`fe690997`, bước 2: giá theo cửa hàng + cảnh báo tồn, kết quả NT-BH-017);
+    - `tgs_pos` react `8e7ebc7` (hàng rào ghi cho qua bản sao của cầu nối).
+  - **Dựng lại CSDL Docker** theo yêu cầu (sao lưu trước: `scratchpad/ketoan-truoc-dung-lai-1411.dump`): còn `demo` + CN01.
+  - **Chạy thật phiếu kế toán lập về website (LocalWP shop2 + Docker): ĐẠT.**
+    - Duyệt → website có phiếu bán / thu / xuất.
+    - Sửa + duyệt lại → ghi đè tại chỗ (#66–#68).
+    - Bỏ duyệt → xoá mềm.
+    - Không gửi ngược.
+    - Đồng bộ chi nhánh: đã có / tạo mới (CN02 thử) / không trùng.
+  - Dữ liệu thử ở LocalWP: bảng `wp_htsoft_chinhanh` (TEST-CN01, TEST-CN02), cấu hình phân cấp site 2 → CN01. App `tgs-wp` kết nối lại, bí mật mới ghi vào `wp-config.php`, webhook trỏ `/wp-json/tgs-acc/v1/ketoan-events`.
+  - **Triển khai thật cần:** đơn vị đã kết nối app `tgs-wp` phải đồng ý phạm vi sự kiện mới.
