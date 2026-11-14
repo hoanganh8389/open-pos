@@ -881,3 +881,21 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
     - Đồng bộ chi nhánh: đã có / tạo mới (CN02 thử) / không trùng.
   - Dữ liệu thử ở LocalWP: bảng `wp_htsoft_chinhanh` (TEST-CN01, TEST-CN02), cấu hình phân cấp site 2 → CN01. App `tgs-wp` kết nối lại, bí mật mới ghi vào `wp-config.php`, webhook trỏ `/wp-json/tgs-acc/v1/ketoan-events`.
   - **Triển khai thật cần:** đơn vị đã kết nối app `tgs-wp` phải đồng ý phạm vi sự kiện mới.
+- 14/11 tối — **subdomain + chạy trọn bộ luồng shop mới (LocalWP + Docker): ĐẠT**
+  - Subdomain không vào được: file hosts Windows thiếu `shop2` / `shop3.thegioisua.local` (LocalWP chỉ tự thêm tên chính). Đã thêm 4 dòng (quyền quản trị). **Mỗi site mới ở máy local phải thêm dòng hosts**; chạy thật dùng DNS wildcard, không cần.
+  - Site mới chỉ có bảng phiếu khi quản trị mở wp-admin của site lần đầu (tgs_shop_management `admin_init`) — shop3 trước đây chưa từng mở được nên chưa có bảng.
+  - Kết quả:
+
+    | # | Luồng | Kết quả |
+    |---|---|---|
+    | 1 | Gắn shop3 ở phân cấp (TEST-CN03) → hẹn 30 giây → cron | chi nhánh `CN03 Shop 3` (blog:3) tự sinh bên kế toán |
+    | 2 | Bán POS cũ ở shop3 (`tgs_pos_save_order`, 2 lon) → cầu nối | phiếu bán vào sổ CN03: Nợ 1311 650.000 / Có 51111 601.852 / Có 33311 48.148; phiếu thu chờ ACC14, duyệt → Nợ 1111 / Có 1311 |
+    | 3 | Kế toán lập phiếu bán CN03 → website shop3 (không React) | số `BH2611000001` dãy riêng CN03; bản sao bán / thu / xuất; bỏ duyệt → xoá mềm; sửa 3 hộp + duyệt lại → ghi đè 972.000; không gửi ngược |
+    | 4 | POS React CN01 → sổ → bản sao shop2 | `HD2611000001` 325.000 vào sổ, bản sao #69–#71, không gửi ngược |
+
+  - **Lỗi thật đã sửa — cầu nối `fix/chi-nhanh-phieu-thu` (0.4.1, chờ PR):** phiếu thu, nhập NCC, chuyển kho, xuất / điều chỉnh lấy `ma_shop` thô của tgs-bc-tk (mã / tên site) thay vì mã chi nhánh theo phân cấp như phiếu bán → phiếu thu vào sai chi nhánh ("Shop 3").
+  - **Phát hiện, chưa sửa:**
+    - Nạp danh mục website sang kế toán (`danh-muc-hang.php nap`) dừng cả lượt 2.000 mã vì **1.171 mã tên > 50 ký tự** (dài nhất 118); kế toán giới hạn 50. Cần chốt: nới giới hạn bên kế toán hay rút gọn tên.
+    - Sau khi dựng lại CSDL kế toán, mã định danh mặt hàng (`global_product_item_id`) ở website lệch → phiếu bán bị từ chối "không có mặt hàng 01M7…" tới khi kéo danh mục về (`keo --full`).
+  - Cấu hình local đã đổi: bật toàn mạng `tgs-bc-tk` (cầu nối bắt buộc); bảng `wp_htsoft_chinhanh` thêm TEST-CN03; phân cấp site 3 → CN03. Lần thử bán POS cũ mở khung giờ bán + bỏ chặn tồn bằng bộ lọc có sẵn (chỉ trong lần chạy, không đổi cấu hình shop).
+  - Rác thử còn bên kế toán: chi nhánh `CN02 Shop 2 (thử POS React)` (từ lần thử đổi mã site 2).
