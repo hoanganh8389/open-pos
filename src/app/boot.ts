@@ -18,6 +18,14 @@ export type PosBoot = {
   posNonce?: string
   /** Service worker của fake API, phải nằm dưới `basename` để điều khiển được trang. */
   mockWorker?: string
+  /** Khung giống màn POS cũ (15/11/2026): lớp giao diện shop (Mèo Thần Tài…), tên shop / nhân viên. Khối đầu trang ở <template id="pos-legacy-header">. */
+  shellClass?: string
+  storeName?: string
+  cashierName?: string
+  /** Ô "Lý do xuất" — danh sách màn cũ (TGS_POS_Export_Reason::options). */
+  exportReasons?: { code: string; label: string }[]
+  /** Trang cũ của WP mở từ màn bán (Quản lý giao dịch thanh toán…). */
+  legacyUrls?: { payments?: string }
 }
 
 declare global {

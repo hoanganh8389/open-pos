@@ -14,13 +14,15 @@ type Props = {
   placeholder?: string
   disabled?: boolean
   className?: string
+  /** Ô nhập trơn (không kiểu shadcn) — màn bán giống POS cũ dùng lớp CSS của màn cũ. */
+  plain?: boolean
   'aria-label': string
 }
 
 const show = (v: number | undefined, format: Props['format']) =>
   v === undefined ? '' : format === 'money' ? formatVnd(v) : String(v)
 
-export function NumberCell({ value, onCommit, format = 'qty', placeholder, disabled, className, ...rest }: Props) {
+export function NumberCell({ value, onCommit, format = 'qty', placeholder, disabled, className, plain, ...rest }: Props) {
   const [draft, setDraft] = useState<string | null>(null)
   const skipCommit = useRef(false)
   const text = draft ?? show(value, format)
@@ -47,6 +49,22 @@ export function NumberCell({ value, onCommit, format = 'qty', placeholder, disab
     }
   }
 
+  if (plain)
+    return (
+      <input
+        type="text"
+        inputMode="numeric"
+        className={className}
+        value={text}
+        placeholder={placeholder}
+        disabled={disabled}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={onKeyDown}
+        aria-label={rest['aria-label']}
+      />
+    )
   return (
     <Input
       inputMode="numeric"

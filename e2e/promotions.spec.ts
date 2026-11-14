@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { SKU, openSale, payCash, payable, rows, scan } from './helpers'
+import { SKU, giftRows, openPromo, openSale, payCash, payable, rows, scan } from './helpers'
 
 // Khuyến mãi trên màn bán hàng (chương trình mẫu: src/mocks/fakePromotions.ts). Luật chọn theo POS cũ.
 
@@ -15,6 +15,7 @@ test.describe('khuyến mãi', () => {
   test('đổi giá tự áp khi đủ điều kiện; bỏ tick thì về giá thường và không tự tick lại; bill có tiền giảm', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.blevit)
+    await openPromo(page)
     await expect(payable(page)).toContainText('122.000')
     await setQty(page, SKU.blevit, 2)
     const box = promoBox(page, /Blevit Rice & Corn còn 110\.000/)
@@ -36,9 +37,10 @@ test.describe('khuyến mãi', () => {
   test('quà: tick chương trình quà → dòng quà giá 0 trong giỏ và trên bill', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.biomil400)
+    await openPromo(page)
     await setQty(page, SKU.biomil400, 2)
     await promoBox(page, /Mua 2 Biomil 400g hoặc 1 Biomil 800g tặng/).check()
-    const gift = rows(page).filter({ hasText: 'Quà' })
+    const gift = giftRows(page)
     await expect(gift).toContainText('100045001Z')
     await expect(payable(page)).toContainText('650.000')
     const result = await payCash(page)
@@ -51,9 +53,10 @@ test.describe('khuyến mãi', () => {
   test('hạ số quà tay (quầy thiếu hàng lành): không vượt mức chương trình, về 0 vẫn giữ dòng; server nhận đúng số', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.biomil400)
+    await openPromo(page)
     await setQty(page, SKU.biomil400, 6)
     await promoBox(page, /Mua 2 Biomil 400g hoặc 1 Biomil 800g tặng/).check()
-    const gift = rows(page).filter({ hasText: 'Quà' })
+    const gift = giftRows(page)
     const qty = page.getByRole('textbox', { name: 'Số lượng quà 100045001Z' })
     await expect(qty).toHaveValue('3')
     await qty.fill('9')
@@ -73,6 +76,7 @@ test.describe('khuyến mãi', () => {
   test('kho quà chung: quà đơn và quà dòng chia chung quyền lợi; bỏ quà đơn thì quà dòng được đủ suất', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.biomil400)
+    await openPromo(page)
     await setQty(page, SKU.biomil400, 4) // 1.300.000đ
     await promoBox(page, /Mua 2 Biomil 400g hoặc 1 Biomil 800g tặng/).check()
     await promoBox(page, /Đơn từ 1\.000\.000đ tặng Hipp/).check()
@@ -94,20 +98,22 @@ test.describe('khuyến mãi', () => {
   test('chọn 1 trong 2 quà: tick quà kia thì thay quà cũ', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.dielac110) // 1 Lốc_4
+    await openPromo(page)
     const boxes = panel(page).getByRole('checkbox', { name: /Mua 1 lốc Dielac 110ml chọn 1 trong 2 quà/ })
     await expect(boxes).toHaveCount(2)
     await boxes.nth(0).check()
-    await expect(rows(page).filter({ hasText: 'Quà' })).toHaveCount(1)
-    const first = await rows(page).filter({ hasText: 'Quà' }).locator('td').nth(1).textContent()
+    await expect(giftRows(page)).toHaveCount(1)
+    const first = await giftRows(page).locator('td').nth(1).textContent()
     await boxes.nth(1).check()
     await expect(boxes.nth(0)).not.toBeChecked()
-    await expect(rows(page).filter({ hasText: 'Quà' })).toHaveCount(1)
-    await expect(rows(page).filter({ hasText: 'Quà' }).locator('td').nth(1)).not.toHaveText(first ?? '')
+    await expect(giftRows(page)).toHaveCount(1)
+    await expect(giftRows(page).locator('td').nth(1)).not.toHaveText(first ?? '')
   })
 
   test('mã giảm giá: mã đúng giảm tiền, mã sai báo lý do, bỏ mã thì về giá cũ', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.biomil400) // 325.000
+    await openPromo(page)
     const code = panel(page).getByRole('textbox', { name: 'Mã giảm giá' })
     await code.fill('vc5')
     await code.press('Enter')
@@ -123,10 +129,11 @@ test.describe('khuyến mãi', () => {
   test('mua đủ 3 hộp sữa nhỏ tặng hộp rẻ nhất: tách 1 hộp thành quà, chỉ trả 2 hộp', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.dielac110)
+    await openPromo(page)
     await page.getByRole('combobox', { name: `ĐVT ${SKU.dielac110}` }).selectOption('Hộp')
     await setQty(page, SKU.dielac110, 3)
     await promoBox(page, /Mua đủ 3 hộp sữa nhỏ tặng hộp rẻ nhất/).check()
-    await expect(rows(page).first()).toContainText('Tặng 1 Hộp')
+    await expect(rows(page).first()).toContainText('TẶNGKM −8.750') // 1 hộp rẻ nhất thành quà: dòng có nhãn TẶNG, giảm đúng 1 hộp
     await expect(payable(page)).toContainText('17.500') // 2 × 8.750
     await expect(await payCash(page)).toContainText('Đã chốt đơn')
   })

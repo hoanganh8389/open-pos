@@ -1,5 +1,6 @@
 import { Suspense, useLayoutEffect } from 'react'
 import { ROUTER_BASENAME } from '@/app/boot'
+import { legacyHeaderHtml } from '@/features/sale/legacy/legacyHeaderHtml'
 import { Outlet, useLocation } from 'react-router-dom'
 import { AppNav } from './AppNav'
 import { FakeDataBanner } from './FakeDataBanner'
@@ -20,7 +21,8 @@ export function RootLayout() {
     <div className="flex h-dvh flex-col">
       <FakeDataBanner />
       <FallbackBanner />
-      {!legacy && <AppNav />}
+      {/* Màn bán trong vỏ WP có menu kiểu màn cũ (LegacyHeader) — không hiện thêm thanh menu React. */}
+      {!legacy && !(location.pathname === '/' && legacyHeaderHtml()) && <AppNav />}
       <div className="min-h-0 flex-1 overflow-auto">
         <Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Đang tải…</div>}>
           <Outlet />

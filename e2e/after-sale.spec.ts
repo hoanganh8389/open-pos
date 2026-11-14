@@ -42,10 +42,10 @@ test.describe('sau bán', () => {
     await ret.getByRole('button', { name: 'Đổi hàng' }).click()
 
     const banner = page.getByTestId('exchange-banner')
-    await expect(banner).toContainText(`Đổi hàng từ đơn ${code}`)
-    await expect(banner).toContainText('−14.000')
+    await expect(banner).toContainText(`Đang đổi hàng cho phiếu ${code}`)
+    await expect(banner).toContainText('trừ 14.000')
     await scan(page, SKU.biomil400) // 325.000đ
-    await expect(page.getByTestId('pay-total')).toHaveText('311.000')
+    await expect(page.getByTestId('pay-total')).toHaveText('311.000 đ')
     const result = await payCash(page)
     await expect(result).toBeVisible()
     await expect(page.getByText(/Đổi hàng: phiếu hoàn .*, trừ 14\.000đ/)).toBeVisible()

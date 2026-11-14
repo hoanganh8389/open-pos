@@ -8,21 +8,27 @@ test.describe('khách hàng', () => {
     await page.keyboard.press('F4')
     const customer = page.getByRole('combobox', { name: 'Tìm khách' })
     await customer.fill('0911 222 333')
+    await page.getByRole('button', { name: '+ Tạo khách' }).click()
     await page.getByPlaceholder('Tên khách').fill('Khách Thử E2E')
     await page.getByRole('button', { name: 'Dùng khách mới' }).click()
-    await expect(page.locator('aside')).toContainText('0911222333 · khách mới')
+    await expect(customer).toHaveValue(/Khách Thử E2E/)
     const result = await payCash(page)
     await expect(result).toContainText('Khách Thử E2E · 0911222333')
     await result.getByRole('button', { name: /Bán đơn mới/ }).click()
 
     await page.keyboard.press('F4')
     await customer.fill('0911222333')
-    await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['Khách Thử E2E0911222333 · 1 đơn'])
+    const found = page.getByRole('listbox').getByRole('option')
+    await expect(found).toHaveCount(1)
+    // Dòng khách như màn cũ: tên + số đơn, dưới là SĐT
+    await expect(found).toContainText('Khách Thử E2E')
+    await expect(found).toContainText('1 đơn')
+    await expect(found).toContainText('0911222333')
     await customer.press('Enter')
     await page.getByRole('button', { name: 'Thêm hoá đơn' }).click()
     await expect(customer).toBeVisible() // tab mới: khách lẻ
-    await page.getByRole('tab', { name: /Hoá đơn 1/ }).click()
-    await expect(page.locator('aside')).toContainText('Khách Thử E2E')
+    await page.getByRole('tab', { name: /Hóa đơn 1/ }).click()
+    await expect(customer).toHaveValue(/Khách Thử E2E/)
   })
 })
 
@@ -74,7 +80,7 @@ test.describe('danh mục lưu trên máy', () => {
     await page.waitForTimeout(500)
     await openSale(page, '?scenario=offline')
     await page.getByRole('combobox', { name: 'Tìm sản phẩm' }).fill('biomil plus')
-    await expect(page.getByRole('option').first()).toContainText('Biomil Plus')
+    await expect(page.getByRole('listbox').getByRole('option').first()).toContainText('Biomil Plus')
   })
 
   test('máy mới tinh mà mất mạng: báo rõ chưa có danh mục', async ({ page }) => {

@@ -11,6 +11,7 @@ import './index.css'
 import './assets/css/pos-tailwind-utilities.css'
 import './assets/css/pos-tailwind.css'
 import './assets/css/pos-inline.css'
+import './assets/css/pos-react-legacy.css'
 
 async function start() {
   // Viết thẳng import.meta.env (không qua hằng ở module khác) để Vite thay giá trị lúc build

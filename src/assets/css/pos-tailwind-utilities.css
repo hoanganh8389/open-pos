@@ -1,4 +1,4 @@
-﻿.max-h-\[80vh\] {
+.max-h-\[80vh\] {
     max-height: 80vh;
 }
 
@@ -11,12 +11,12 @@
 }
 
 /* =====================================================================
-   Extended color palette â€” Tailwind v2 purge khÃ´ng include tá»± Ä‘á»™ng.
-   ThÃªm thá»§ cÃ´ng á»Ÿ Ä‘Ã¢y Ä‘á»ƒ dÃ¹ng báº¥t cá»© lÃºc nÃ o cáº§n.
+   Extended color palette — Tailwind v2 purge không include tự động.
+   Thêm thủ công ở đây để dùng bất cứ lúc nào cần.
    ===================================================================== */
 
 /* ------------------------------------------------------------------
-   ROSE â€” hoÃ n hÃ ng, cáº£nh bÃ¡o Ä‘á» nháº¹
+   ROSE — hoàn hàng, cảnh báo đỏ nhẹ
    ------------------------------------------------------------------ */
 .bg-rose-50  { background-color: #fff1f2; }
 .bg-rose-100 { background-color: #ffe4e6; }
@@ -41,7 +41,7 @@
 .focus\:ring-rose-400:focus { --tw-ring-color: #fb7185; box-shadow: var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),0 0 0 3px var(--tw-ring-color); }
 
 /* ------------------------------------------------------------------
-   AMBER â€” cáº£nh bÃ¡o vÃ ng, Ä‘ang chá», nhÃ¡p
+   AMBER — cảnh báo vàng, đang chờ, nháp
    ------------------------------------------------------------------ */
 .bg-amber-50  { background-color: #fffbeb; }
 .bg-amber-100 { background-color: #fef3c7; }
@@ -64,7 +64,7 @@
 .hover\:bg-amber-700:hover { background-color: #b45309; }
 
 /* ------------------------------------------------------------------
-   ORANGE â€” hÃ nh Ä‘á»™ng phá»¥, nháº­p hÃ ng, giao váº­n
+   ORANGE — hành động phụ, nhập hàng, giao vận
    ------------------------------------------------------------------ */
 .bg-orange-50  { background-color: #fff7ed; }
 .bg-orange-100 { background-color: #ffedd5; }
@@ -82,7 +82,31 @@
 .hover\:bg-orange-600:hover { background-color: #ea580c; }
 
 /* ------------------------------------------------------------------
-   TEAL â€” tráº¡ng thÃ¡i hoÃ n thÃ nh, Ä‘Ã£ giao, xÃ¡c nháº­n
+   EMERALD — xác nhận, nhận tiền, trạng thái tốt
+   ------------------------------------------------------------------ */
+.bg-emerald-50  { background-color: #ecfdf5; }
+.bg-emerald-100 { background-color: #d1fae5; }
+.bg-emerald-200 { background-color: #a7f3d0; }
+.bg-emerald-300 { background-color: #6ee7b7; }
+.bg-emerald-400 { background-color: #34d399; }
+.bg-emerald-500 { background-color: #10b981; }
+.bg-emerald-600 { background-color: #059669; }
+.bg-emerald-700 { background-color: #047857; }
+.text-emerald-500 { color: #10b981; }
+.text-emerald-600 { color: #059669; }
+.text-emerald-700 { color: #047857; }
+.text-emerald-800 { color: #065f46; }
+.border-emerald-200 { border-color: #a7f3d0; }
+.border-emerald-300 { border-color: #6ee7b7; }
+.border-emerald-400 { border-color: #34d399; }
+.hover\:bg-emerald-100:hover { background-color: #d1fae5; }
+.hover\:bg-emerald-200:hover { background-color: #a7f3d0; }
+.hover\:bg-emerald-600:hover { background-color: #059669; }
+.hover\:bg-emerald-700:hover { background-color: #047857; }
+.focus\:ring-emerald-400:focus { --tw-ring-color: #34d399; box-shadow: var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),0 0 0 3px var(--tw-ring-color); }
+
+/* ------------------------------------------------------------------
+   TEAL — trạng thái hoàn thành, đã giao, xác nhận
    ------------------------------------------------------------------ */
 .bg-teal-50  { background-color: #f0fdfa; }
 .bg-teal-100 { background-color: #ccfbf1; }
@@ -100,7 +124,7 @@
 .hover\:bg-teal-600:hover { background-color: #0d9488; }
 
 /* ------------------------------------------------------------------
-   CYAN â€” thÃ´ng tin, liÃªn káº¿t, badge phá»¥
+   CYAN — thông tin, liên kết, badge phụ
    ------------------------------------------------------------------ */
 .bg-cyan-50  { background-color: #ecfeff; }
 .bg-cyan-100 { background-color: #cffafe; }
@@ -116,7 +140,7 @@
 .hover\:bg-cyan-600:hover { background-color: #0891b2; }
 
 /* ------------------------------------------------------------------
-   VIOLET â€” tag, nhÃ£n, category
+   VIOLET — tag, nhãn, category
    ------------------------------------------------------------------ */
 .bg-violet-50  { background-color: #f5f3ff; }
 .bg-violet-100 { background-color: #ede9fe; }
@@ -134,7 +158,7 @@
 .hover\:bg-violet-600:hover { background-color: #7c3aed; }
 
 /* ------------------------------------------------------------------
-   FUCHSIA â€” promotion, khuyáº¿n mÃ£i
+   FUCHSIA — promotion, khuyến mãi
    ------------------------------------------------------------------ */
 .bg-fuchsia-50  { background-color: #fdf4ff; }
 .bg-fuchsia-100 { background-color: #fae8ff; }
@@ -149,7 +173,7 @@
 .hover\:bg-fuchsia-600:hover { background-color: #c026d3; }
 
 /* ------------------------------------------------------------------
-   SKY â€” link, info light
+   SKY — link, info light
    ------------------------------------------------------------------ */
 .bg-sky-50  { background-color: #f0f9ff; }
 .bg-sky-100 { background-color: #e0f2fe; }
@@ -166,7 +190,7 @@
 .hover\:bg-sky-600:hover { background-color: #0284c7; }
 
 /* ------------------------------------------------------------------
-   LIME â€” sá»‘ dÆ°Æ¡ng, tá»“n kho tá»‘t, OK
+   LIME — số dương, tồn kho tốt, OK
    ------------------------------------------------------------------ */
 .bg-lime-50  { background-color: #f7fee7; }
 .bg-lime-100 { background-color: #ecfccb; }
@@ -183,7 +207,7 @@
 .hover\:bg-lime-600:hover { background-color: #65a30d; }
 
 /* ------------------------------------------------------------------
-   SLATE â€” neutral, secondary text, dividers
+   SLATE — neutral, secondary text, dividers
    ------------------------------------------------------------------ */
 .bg-slate-50  { background-color: #f8fafc; }
 .bg-slate-100 { background-color: #f1f5f9; }
@@ -205,3 +229,76 @@
 .hover\:bg-slate-100:hover { background-color: #f1f5f9; }
 .hover\:bg-slate-200:hover { background-color: #e2e8f0; }
 .hover\:bg-slate-700:hover { background-color: #334155; }
+
+/* =====================================================================
+   Lớp giá trị tuỳ ý dùng trong màn thu tiền / lịch sử thanh toán / bill
+   (08-2026)
+
+   Tailwind ở đây là BẢN BUILD SẴN, không phải JIT: viết class kiểu
+   text-[11px] mà quên khai ở file này thì trình duyệt bỏ qua, giao diện
+   lệch mà không có lỗi nào báo. Đã dính đúng lỗi này hai lần:
+     z-[60]       → modal không có z-index, bị màn xem bill đè lên
+     max-h-[92vh] → modal cao quá màn hình, cắt mất nút Xác nhận
+   ===================================================================== */
+.text-\[10px\] {
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.text-\[11px\] {
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.min-w-\[110px\] {
+    min-width: 110px;
+}
+
+.max-w-\[180px\] {
+    max-width: 180px;
+}
+
+.max-w-\[200px\] {
+    max-width: 200px;
+}
+
+/* =====================================================================
+   Bậc khoảng cách .5 (0.125rem) — bản Tailwind build sẵn ở đây KHÔNG có
+   (kiểm tra: .py-1\.5, .p-2\.5, .gap-1\.5 đều không tồn tại trong
+   tailwind.min.css). Viết p-2.5 mà thiếu khai ở đây thì padding = 0,
+   giao diện co dúm lại mà không có lỗi nào báo.
+   ===================================================================== */
+.p-2\.5 { padding: 0.625rem; }
+.px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+.py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+.py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+.px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+.pt-0\.5 { padding-top: 0.125rem; }
+.pb-0\.5 { padding-bottom: 0.125rem; }
+.pt-1\.5 { padding-top: 0.375rem; }
+.pb-1\.5 { padding-bottom: 0.375rem; }
+.pb-2\.5 { padding-bottom: 0.625rem; }
+.mt-0\.5 { margin-top: 0.125rem; }
+.mt-1\.5 { margin-top: 0.375rem; }
+.mb-0\.5 { margin-bottom: 0.125rem; }
+.mb-1\.5 { margin-bottom: 0.375rem; }
+.mb-2\.5 { margin-bottom: 0.625rem; }
+.ml-1\.5 { margin-left: 0.375rem; }
+.gap-1\.5 { gap: 0.375rem; }
+.gap-2\.5 { gap: 0.625rem; }
+.h-1\.5 { height: 0.375rem; }
+.w-1\.5 { width: 0.375rem; }
+.h-3\.5 { height: 0.875rem; }
+.w-3\.5 { width: 0.875rem; }
+.space-y-1\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.375rem; }
+
+/* ------------------------------------------------------------------
+   BILL Z — phân biệt dòng hệ thống tự tách với dòng nhân viên chuyển
+
+   Màn "Kiểm tra hàng trước khi gửi thuế" tô nền tím cho dòng mã Z (khoá,
+   không đưa lại bill chính được) và nền trắng cho dòng nhân viên tự chuyển
+   xuống. Tailwind v2 purge không giữ mấy class hover này nên khai tay.
+   Xem tgs_pos/docs/bill-z-va-hang-tang.md
+   ------------------------------------------------------------------ */
+.hover\:bg-purple-100:hover { background-color: #f3e8ff; }
+.hover\:bg-gray-50:hover    { background-color: #f9fafb; }

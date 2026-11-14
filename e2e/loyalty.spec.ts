@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fakeCustomers } from '../src/mocks/fakeCustomers'
-import { SKU, openSale, payCash, payable, rows, scan } from './helpers'
+import { SKU, giftRows, openPromo, openSale, payCash, payable, scan } from './helpers'
 
 // Điểm thành viên trên màn bán hàng (chương trình mẫu: src/mocks/fakeLoyalty.ts; sổ điểm mẫu theo hạng khách).
 
@@ -13,8 +13,9 @@ async function pickCustomer(page: Page, phone: string) {
   await page.keyboard.press('F4')
   const box = page.getByRole('combobox', { name: 'Tìm khách' })
   await box.fill(phone)
-  await expect(page.getByRole('option').first()).toBeVisible()
+  await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible()
   await box.press('Enter')
+  await openPromo(page)
 }
 
 test.describe('điểm thành viên', () => {
@@ -41,7 +42,7 @@ test.describe('điểm thành viên', () => {
     await dialog.getByRole('checkbox', { name: 'Voucher 50.000đ' }).check()
     await expect(dialog).toContainText('còn lại sau khi đổi: 5.340')
     await dialog.getByRole('button', { name: 'Xong' }).click()
-    await expect(rows(page).filter({ hasText: 'Quà' })).toContainText('100045001Z')
+    await expect(giftRows(page)).toContainText('100045001Z')
     await expect(panel(page)).toContainText('−600 điểm')
     const result = await payCash(page)
     await expect(result).toContainText('Điểm đã đổi−600')
@@ -55,10 +56,10 @@ test.describe('điểm thành viên', () => {
     await panel(page).getByRole('button', { name: /Đổi điểm/ }).click()
     await page.getByRole('dialog', { name: 'Đổi điểm' }).getByRole('checkbox', { name: "Me n' Mil UHT 200ml" }).check()
     await page.getByRole('dialog', { name: 'Đổi điểm' }).getByRole('button', { name: 'Xong' }).click()
-    await expect(rows(page).filter({ hasText: 'Quà' })).toHaveCount(1)
+    await expect(giftRows(page)).toHaveCount(1)
     await page.getByRole('button', { name: 'Bỏ chọn khách (về khách lẻ)' }).click()
     await expect(panel(page)).toHaveCount(0)
-    await expect(rows(page).filter({ hasText: 'Quà' })).toHaveCount(0)
+    await expect(giftRows(page)).toHaveCount(0)
   })
 
   test('voucher đổi điểm: bấm Dùng ở khung điểm → giảm cả đơn, bill ghi đã dùng; mã đã dùng gõ vào báo lý do', async ({ page }) => {

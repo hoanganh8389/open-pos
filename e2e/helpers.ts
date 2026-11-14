@@ -16,7 +16,8 @@ export async function openSale(page: Page, query = '') {
  */
 export async function waitShift(page: Page) {
   // Kịch bản mất mạng: bootstrap không bao giờ về, màn báo lỗi kết nối thay cho thông tin ca.
-  await expect(page.getByText(/^Số phiếu: |^Không kết nối được máy chủ/)).toBeVisible({ timeout: 30_000 })
+  // Màn giống POS cũ: ô "Số phiếu xuất" có số (hoặc "Cấp khi lưu") khi thông tin ca đã về; mất mạng thì có dải báo lỗi kết nối.
+  await expect(page.getByTestId('invoice-code').and(page.locator(':not([value="Đang tải…"])')).or(page.getByText(/^Không kết nối được máy chủ/)).first()).toBeVisible({ timeout: 30_000 })
 }
 
 /** Như máy quét: gõ mã rồi Enter. */
@@ -36,8 +37,18 @@ export async function payCash(page: Page, amountButton?: string) {
   return page.getByRole('dialog').filter({ hasText: 'Đã chốt đơn' })
 }
 
+/** Mở hộp "Khuyến mãi" (khung khuyến mãi + điểm thành viên) như thu ngân bấm nút ở khung thanh toán; đang mở thì thôi. */
+export async function openPromo(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Khuyến mãi' })
+  if (await dialog.isVisible()) return
+  await page.locator('aside').getByRole('button', { name: /^Khuyến mãi/ }).click()
+  await expect(dialog).toBeVisible()
+}
+
 export const rows = (page: Page) => page.locator('main tbody tr')
-export const payable = (page: Page) => page.locator('aside').getByText(/^Khách phải trả/).locator('..')
+/** Dòng quà trong giỏ (nhãn TẶNG, giá 0). */
+export const giftRows = (page: Page) => page.locator('main tbody tr.pos-line-gift')
+export const payable = (page: Page) => page.locator('aside').getByText(/^(Khách phải trả|Tổng thanh toán)/).locator('..')
 
 /** Đổi kịch bản lỗi của fake API khi đang chạy (giả "đang bán thì rớt mạng"). */
 export async function setScenarios(page: Page, names: string[]) {

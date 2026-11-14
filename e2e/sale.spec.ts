@@ -6,7 +6,7 @@ test.describe('tìm và thêm sản phẩm', () => {
     await openSale(page)
     const search = page.getByRole('combobox', { name: 'Tìm sản phẩm' })
     await search.fill('biomil plus')
-    await expect(page.getByRole('option').first()).toContainText('Biomil Plus')
+    await expect(page.getByRole('listbox').getByRole('option').first()).toContainText('Biomil Plus')
     await search.press('ArrowDown')
     await search.press('Enter')
     await expect(rows(page)).toHaveCount(1)

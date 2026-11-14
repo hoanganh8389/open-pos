@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { SKU, openSale, payCash, rows, scan } from './helpers'
+import { SKU, giftRows, openPromo, openSale, payCash, scan } from './helpers'
 
 // Màn sau bán trên fake API: Đơn hàng (chi tiết, CTKM từng dòng, bill Z, hoàn hàng), Lịch sử hoàn, Tổng quan,
 // Khách hàng, Tra cứu khách, Chốt ca / mở ca. Fake giữ dữ liệu trong bộ nhớ trang: đi giữa các màn bằng menu,
@@ -13,8 +13,9 @@ async function sellBiomilWithGift(page: Page) {
   const qty = page.getByRole('textbox', { name: `Số lượng ${SKU.biomil400}` })
   await qty.fill('2')
   await qty.press('Enter')
+  await openPromo(page)
   await page.getByRole('region', { name: 'Khuyến mãi' }).getByRole('checkbox', { name: /Mua 2 Biomil 400g hoặc 1 Biomil 800g tặng/ }).check()
-  await expect(rows(page).filter({ hasText: 'Quà' })).toContainText('100045001Z')
+  await expect(giftRows(page)).toContainText('100045001Z')
   const result = await payCash(page)
   const code = (await result.getByRole('heading').textContent())!.match(/\d{5}BT\d+/)![0]
   await result.getByRole('button', { name: /Bán đơn mới/ }).click()

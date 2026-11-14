@@ -57,7 +57,7 @@ test.describe('đơn vị tính', () => {
     const qty = page.getByRole('textbox', { name: `Số lượng ${SKU.biomil800}` })
     await qty.fill('5')
     await qty.press('Enter')
-    await expect(rows(page).first().getByRole('cell').nth(10)).toHaveText('5') // cột Tồn đã tải
+    await expect(rows(page).first().getByRole('cell').nth(6)).toHaveText('5') // cột SL tồn đã tải (bảng 13 cột như màn cũ)
     await page.getByRole('button', { name: 'Thêm hoá đơn' }).click()
     await scan(page, SKU.biomil800)
     await expect(page.getByText('Đã lấy hết tồn Biomil Plus 1 800g vào giỏ (tồn 5) — Hoá đơn 1 đang giữ 5.')).toBeVisible()
@@ -70,11 +70,11 @@ test.describe('đơn vị tính', () => {
     await page.getByRole('button', { name: 'Thêm hoá đơn' }).click()
     await scan(page, SKU.biomil800)
     // Hoá đơn 1 nâng lên 5 sau khi hoá đơn 2 đã có hàng → chỉ cổng kiểm giỏ bắt được
-    await page.getByRole('tab', { name: /Hoá đơn 1/ }).click()
+    await page.getByRole('tab', { name: /Hóa đơn 1/ }).click()
     const qty = page.getByRole('textbox', { name: `Số lượng ${SKU.biomil800}` })
     await qty.fill('5')
     await qty.press('Enter')
-    await page.getByRole('tab', { name: /Hoá đơn 2/ }).click()
+    await page.getByRole('tab', { name: /Hóa đơn 2/ }).click()
     await page.keyboard.press('F9')
     const report = page.getByRole('dialog', { name: 'Có hàng không bán được' })
     await expect(report).toContainText('đang bị hoá đơn khác giữ hết 5')

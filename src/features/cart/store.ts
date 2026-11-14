@@ -22,6 +22,8 @@ type CartStore = cart.CartState & {
   setLoyaltyRedeem: (tabId: string, redeem: string[]) => void
   setGiftQty: (tabId: string, key: string, qty: number | undefined) => void
   setSaleSource: (tabId: string, code: string | undefined) => void
+  setExportReason: (tabId: string, code: string | undefined) => void
+  setNote: (tabId: string, note: string) => void
   newTab: () => void
   /** Đổi hàng (#22): hoá đơn mới mang phiếu hoàn + tiền đối trừ. */
   startExchange: (exchange: cart.TabExchange) => void
@@ -52,6 +54,8 @@ export const useCart = create<CartStore>((set) => {
     setLoyaltyRedeem: (id, redeem) => apply((s, now) => cart.setLoyaltyRedeem(s, id, redeem, now)),
     setGiftQty: (id, key, qty) => apply((s, now) => cart.setGiftQty(s, id, key, qty, now)),
     setSaleSource: (id, code) => apply((s, now) => cart.setSaleSource(s, id, code, now)),
+    setExportReason: (id, code) => apply((s, now) => cart.setExportReason(s, id, code, now)),
+    setNote: (id, note) => apply((s, now) => cart.setNote(s, id, note, now)),
     newTab: () => apply((s, now) => cart.newTab(s, now)),
     startExchange: (exchange) => apply((s, now) => cart.startExchange(s, exchange, now)),
     cancelExchange: (tabId) => apply((s, now) => cart.cancelExchange(s, tabId, now)),

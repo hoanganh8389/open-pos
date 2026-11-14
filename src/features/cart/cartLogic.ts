@@ -69,6 +69,8 @@ export type InvoiceTab = {
   giftQty?: Record<string, number>
   /** Nguồn bán (Bootstrap.saleSources.code); chưa chọn = mục đầu danh sách (POS cũ: "Gần shop"). */
   saleSource?: string
+  /** Lý do xuất (POS cũ: ô "Lý do xuất", mặc định XBA — xuất bán tại cửa hàng). */
+  exportReason?: string
   note: string
   /**
    * Lần bấm thanh toán đang dở: giữ cả key và nguyên đơn đã gửi, để mở lại trình duyệt vẫn gửi lại
@@ -200,6 +202,24 @@ export function setSaleSource(state: CartState, tabId: string, code: string | un
     else delete next.saleSource
     return next
   })
+}
+
+export function setExportReason(state: CartState, tabId: string, code: string | undefined, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  return updateTab(state, tabId, now, (t) => {
+    const next = { ...t }
+    if (code) next.exportReason = code
+    else delete next.exportReason
+    return next
+  })
+}
+
+/** Ghi chú tổng của hoá đơn (POS cũ: ô "Ghi chú tổng"), gửi kèm đơn. */
+export function setNote(state: CartState, tabId: string, note: string, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  return updateTab(state, tabId, now, (t) => ({ ...t, note: note.slice(0, 1000) }))
 }
 
 export function setCustomer(state: CartState, customer: CartCustomer | undefined, now: number): CartState {

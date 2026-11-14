@@ -23,8 +23,8 @@ test.describe('giỏ hàng nhiều tab', () => {
     await scan(page, SKU.kun)
     await page.waitForTimeout(500) // quá khoảng gom ghi IndexedDB (300ms)
     await openSale(page)
-    await expect(page.getByRole('tab')).toHaveText(['Hoá đơn 1(1)', 'Hoá đơn 2(1)'])
-    await expect(page.getByRole('tab', { selected: true })).toHaveText('Hoá đơn 2(1)')
+    await expect(page.getByRole('tab')).toHaveText([/^Hóa đơn 1 \(1\)/, /^Hóa đơn 2 \(1\)/])
+    await expect(page.getByRole('tab', { selected: true })).toHaveText(/^Hóa đơn 2 \(1\)/)
     await expect(rows(page)).toContainText([SKU.kun])
   })
 

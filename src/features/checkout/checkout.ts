@@ -37,7 +37,7 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
     ...(ctx.reservedCode ? { reservedCode: ctx.reservedCode } : {}),
     businessDate: ctx.businessDate,
     shiftId: ctx.shiftId,
-    exportReasonCode: 'XBA',
+    exportReasonCode: tab.exportReason ?? 'XBA',
     ...(tab.saleSource ? { saleSource: tab.saleSource } : {}),
     customer: tab.customer?.id
       ? { partnerId: tab.customer.id }

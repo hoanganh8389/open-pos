@@ -4,14 +4,14 @@ import { SKU, openSale, payCash, rows, scan, setScenarios } from './helpers'
 test.describe('chốt đơn tiền mặt', () => {
   test('bán thường: số phiếu từ dải đã giữ, tiền thối, giỏ trống, số phiếu kế tiếp', async ({ page }) => {
     await openSale(page)
-    await expect(page.getByText('Số phiếu: 26001BT10000')).toBeVisible()
+    await expect(page.getByTestId('invoice-code')).toHaveValue('26001BT10000')
     await scan(page, SKU.biomil800)
     const result = await payCash(page, '700.000')
     await expect(result).toContainText('Đã chốt đơn 26001BT10000')
     await expect(result).toContainText('Tiền thối50.000')
     await result.getByRole('button', { name: /Bán đơn mới/ }).click()
     await expect(rows(page)).toHaveCount(0)
-    await expect(page.getByText('Số phiếu: 26001BT10001')).toBeVisible()
+    await expect(page.getByTestId('invoice-code')).toHaveValue('26001BT10001')
   })
 
   test('quét rồi bấm F9 ngay: không báo nhầm "Giỏ hàng trống" (lỗi chập chờn 30/10)', async ({ page }) => {
