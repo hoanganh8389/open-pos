@@ -851,3 +851,18 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - Kiểm: test tích hợp NT-BH-016 3/3 (6 loại ra đúng số phiếu, sửa, ngừng), test thuần 6/6, typecheck toàn repo sạch.
   - Chạy thật Docker qua giao diện: thêm "Giảm theo bậc" → phát hành → thử tính 3 × 100.000 giảm 10 % = 30.000 → ngừng; không lỗi trình duyệt.
   - Sửa bố cục hộp form (trước bị dồn một cột). Khuyến mại thử `KM-THU-*` trên demo đã ngừng hết.
+- 14/11 — **Yêu cầu của sếp: phiếu kế toán lập về website shop không cần plugin POS** (NT-BH-017, chữ chốt `nghiep-vu/23`):
+  - Cầu nối PR #1 (đồng bộ chi nhánh) **đã merge**.
+  - Nhánh cầu nối `fix/bo-qua-ban-sao-pos` đã gộp main, đẩy lại, **chờ PR**.
+  - Nhánh cầu nối mới `feat/ban-sao-phieu-ke-toan` (`7c767ba`, xếp trên nhánh `fix/…`):
+    - cửa nhận `/wp-json/tgs-acc/v1/ketoan-events`;
+    - lõi ghi bản sao bỏ điều kiện POS React;
+    - bộ chuyển phiếu bán (10 / 7 / 2);
+    - huỷ = xoá mềm; phiếu trả vào hàng chờ;
+    - sự kiện `pos.*` chuyển cho tgs_pos.
+
+    Kiểm: cú pháp sạch; khung giả lập ra đúng phiếu / tiền / khách / ghi nợ / mã lạ. **Chưa chạy thật** vì LocalWP đang tắt.
+  - open-ketoan: PR phạm vi `docs/claim-phieu-ban-pham-vi` thêm bước 3 (NT-BH-017, `nghiep-vu/23`), **chờ merge** (kèm Thủy đồng ý `package-lock`).
+    - Code `4f0f357b` trên `feat/phieu-ban-nhap-tay`: module `phieu-ban` phát `phieu-ban.doc.recorded` / `.cancelled`, app `tgs-wp` nghe thêm. Test 2/2; `module check` ĐẠT. **Chưa đẩy.**
+  - Cần đổi `APP_WEBHOOK_URL_TGS_WP` về cửa nhận của cầu nối khi các bản đã lên.
+  - Sửa cách chạy test: từ giờ dùng `npm test -w @ketoan/api` (CSDL `ketoan_test`). Trước đó chạy từ thư mục gốc đã ghi 28 đơn vị rác vào CSDL `ketoan` của Docker — chưa xoá, chờ anh quyết.
