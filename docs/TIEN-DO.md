@@ -922,3 +922,9 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - Khuyến mãi + điểm thành viên chuyển vào hộp **Khuyến mãi** (mở bên phải, không chặn màn: vừa chọn quà vừa sửa giỏ được); bấm thanh toán thì hộp tự đóng.
   - Kiểm: test đơn vị 669, E2E mock 48/48 (sửa bài kiểm theo bố cục mới), E2E vỏ WP 1/1, E2E thật 3/3 (bán, hoàn qua menu cũ, mở ca → bán → chốt ca qua thẻ nhân viên), lint sạch.
   - **Còn khác màn cũ:** danh sách *Nguồn bán* lấy từ kế toán ("Tại quầy") thay vì WP ("Gần shop"); nút "Thêm quà ghi log kế toán" chỉ báo chưa dùng được trên máy nối kế toán; nút "Sửa" thông tin khách tạm khoá; cột HSD chưa có số (chưa có lô / HSD); chưa có popup nhật ký hoạt động / bộ đếm tải lại.
+- 15/11 chiều — **NT-BH-019 tạo khách + bill Z, máy bán đi kế toán thật** (open-ketoan: bước 1 `feat/nt-bh-019-bill-z` đã merge; bước 2 `feat/nt-bh-019-buoc-2`):
+  - Chốt 15/11: NT-BH-019, NT-BH-020 Đã chốt; điểm thành viên chỉ hạch toán lúc đổi; ngày chốt số dư điểm = ngày cửa hàng chuyển sang máy bán React.
+  - Module `pos` nhận dòng 0đ không gửi thuế (trước chặn): chứng từ bán ghi dòng quà 0đ, đơn trả máy tách `zBill` (mã đơn + Z) → bill Z in riêng, website ghi `zsale` / `zexport` như POS cũ. Khách mới đi kèm đơn (Core tự thêm đối tượng).
+  - Bước 2: `POST /pos/orders/:id/lines/:lineId/move-to-z` đi module thật (bỏ khỏi phần giả); phiếu trả mang cờ quà.
+  - Chạy thật Docker + shop2: `HD2611000023` (lon + quà `100045001Z`, khách mới) → sổ 300.926 + 24.074, website có `HD2611000023Z`; `HD2611000026` chuyển dòng giảm 100% sang `HD2611000026Z`; `TH2611000011` trả cả quà. E2E thật 3/3.
+  - Còn lại phần giả ở bản hybrid: tích điểm / voucher (NT-BH-020), QR báo có từ cổng website, hoá đơn điện tử, bán dự phòng.

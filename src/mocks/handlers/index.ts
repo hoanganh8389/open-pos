@@ -58,6 +58,8 @@ export const POS_MODULE_ROUTES = [
   ['POST', '/pos/orders/:id/qr/renew'],
   ['POST', '/pos/orders/:id/invoice-buyer'],
   ['GET', '/pos/stock/all'],
+  // NT-BH-019 bước 2: chuyển dòng 0đ của đơn đã xong sang bill Z.
+  ['POST', '/pos/orders/:id/lines/:lineId/move-to-z'],
 ] as const
 
 export type HandlerGroup = keyof typeof groups | 'posModule'
