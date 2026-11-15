@@ -353,12 +353,13 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
      * `pos:sell` (module pos khai trong manifest — khởi động màn bán, xin số phiếu, gửi đơn, xem đơn). Không cấp
      * documents:write: phiên thu ngân không lập / huỷ / ghi sổ được chứng từ khác ở kế toán (P-MP-7). Người mở được trang
      * vỏ là người đã qua kiểm quyền site POS. Gốc API khác (API giả) không cần quyền. Thêm catalog:read (chỉ đọc) để máy bán gọi POST /api/v1/policies/evaluate — khuyến mại do kế toán tính theo
-     * Chương trình bán BH12 (NT-BH-003); thu ngân vốn đã xem danh mục, giá trên máy. Đổi qua filter tgs_pos_react_ticket_perms.
+     * Chương trình bán BH12 (NT-BH-003); thu ngân vốn đã xem danh mục, giá trên máy. loyalty:read: máy bán đọc chính sách tích điểm và
+     * điểm của khách ở module loyalty (NT-BH-020). Đổi qua filter tgs_pos_react_ticket_perms.
      */
     private static function default_perms()
     {
         $base = defined('TGS_POS_API_BASE') ? (string) TGS_POS_API_BASE : '';
-        return preg_match('#/m/?$#', $base) ? ['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read'] : [];
+        return preg_match('#/m/?$#', $base) ? ['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read'] : [];
     }
 
     /** Cùng khuôn vé của tgs_accounting_bridge: base64url(JSON) . base64url(HMAC-SHA256). */

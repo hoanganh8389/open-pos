@@ -321,6 +321,8 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-fallback.php';
     // Bản sao sổ từ kế toán: app Core tgs-wp gửi sự kiện máy bán (webhook ký HMAC) → local_ledger của shop (D17).
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ketoan-events.php';
+    // Tích điểm (NT-BH-020): đẩy chính sách tgs_loyalty_points từng cửa hàng sang sổ điểm của kế toán (module loyalty).
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-loyalty-push.php';
 }
 
 // Enqueue Realtime Inventory JS + Search Cache JS
