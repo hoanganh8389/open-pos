@@ -5,7 +5,7 @@ import { POS_MODULE_ROUTES, handlersExcept, handlers } from '@/mocks/handlers'
 import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
 import { exchangeTicket, fromKetoanLogin } from './auth'
-import { ApiError, api, apiUrl, toApiErrorBody, withModuleBranch } from './client'
+import { ApiError, api, apiUrl, toApiErrorBody, moduleRoute, withModuleBranch } from './client'
 import { exchangeCodes, exchangePayment } from '@/features/checkout/useCheckout'
 import { submitOrder } from './orders'
 import { useSession } from './session'
@@ -130,5 +130,15 @@ describe('W2: chi nhánh gửi kèm và mã thanh toán đổi hàng', () => {
     expect(codes).toEqual({ cash: 'TM', offset: 'doi_tru' })
     expect(exchangePayment(291_600, 430_000, { mode: 'cash', cashGiven: 200_000 }, codes)).toEqual({ mode: 'split', parts: [{ method: 'doi_tru', amount: 291_600 }, { method: 'TM', amount: 138_400 }] })
     expect(exchangeCodes(undefined)).toEqual({ cash: 'cash', offset: 'doi_tru' })
+  })
+})
+
+describe('NT-BH-020: điểm thành viên ở module loyalty', () => {
+  it('nối kế toán: chính sách và điểm của khách đổi sang /loyalty/*; voucher, đường khác, API giả giữ nguyên', () => {
+    expect(moduleRoute('/pos/loyalty/program', true)).toBe('/loyalty/program')
+    expect(moduleRoute('/pos/customers/0901234567/loyalty', true)).toBe('/loyalty/customers/0901234567')
+    expect(moduleRoute('/pos/loyalty/vouchers/VC50', true)).toBe('/pos/loyalty/vouchers/VC50')
+    expect(moduleRoute('/pos/customers', true)).toBe('/pos/customers')
+    expect(moduleRoute('/pos/loyalty/program', false)).toBe('/pos/loyalty/program')
   })
 })

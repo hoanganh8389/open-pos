@@ -928,3 +928,9 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - Bước 2: `POST /pos/orders/:id/lines/:lineId/move-to-z` đi module thật (bỏ khỏi phần giả); phiếu trả mang cờ quà.
   - Chạy thật Docker + shop2: `HD2611000023` (lon + quà `100045001Z`, khách mới) → sổ 300.926 + 24.074, website có `HD2611000023Z`; `HD2611000026` chuyển dòng giảm 100% sang `HD2611000026Z`; `TH2611000011` trả cả quà. E2E thật 3/3.
   - Còn lại phần giả ở bản hybrid: tích điểm / voucher (NT-BH-020), QR báo có từ cổng website, hoá đơn điện tử, bán dự phòng.
+- 15/11 tối — **NT-BH-020 bước 1: tích điểm thật ở kế toán** (open-ketoan `feat/nt-bh-020-tich-diem`, module mới `loyalty`; thiết kế `docs/module-pos/70-TICH-DIEM.md`):
+  - Sổ điểm chỉ thêm theo lô có hạn; tích khi đơn máy bán hoàn tất, hoàn khi trả hàng (theo sự kiện của module pos); bộ tính chép từ `pos-core` (khớp PHP).
+  - Website (`tgs_pos` `TGS_POS_Loyalty_Push`) đẩy chính sách `tgs_loyalty_points` từng cửa hàng sang kế toán mỗi giờ và sau khi lưu chính sách / cài đặt; vé thu ngân thêm `loyalty:read`.
+  - Máy bán: `/pos/loyalty/program`, `/pos/customers/{id}/loyalty` đi module `loyalty` khi nối kế toán (`client.ts` `moduleRoute`); chính sách tải mỗi giờ.
+  - Chạy thật Docker + shop2 (bật `tgs_loyalty_points` ở shop2, chính sách TICH10K + THUONG1TR): `HD2611000027` +32, `HD2611000028` +150, `TH2611000012` −75 → 107 điểm; màn bán hiện "Có 107 điểm · còn 893 lên Bạc · Đơn này tích +32". E2E thật 3/3, giả 48/48.
+  - Còn giả: đổi điểm lấy quà / voucher, tra voucher (bước 2); hết hạn, nạp số dư cũ, báo cáo (bước 3).

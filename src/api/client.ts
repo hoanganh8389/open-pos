@@ -93,6 +93,17 @@ export function withModuleBranch(path: string, opts: RequestOptions, branchCode:
   return opts
 }
 
+/**
+ * Đường điểm thành viên nằm ở module `loyalty` của kế toán (NT-BH-020), không ở module pos: chính sách và điểm của khách đọc
+ * ở /loyalty/*. Voucher đổi điểm (bước 2) vẫn ở đường cũ. Không nối kế toán thì giữ nguyên.
+ */
+export function moduleRoute(path: string, enabled = KETOAN_MODULE): string {
+  if (!enabled) return path
+  if (path === '/pos/loyalty/program') return '/loyalty/program'
+  const m = /^\/pos\/customers\/([^/]+)\/loyalty$/.exec(path)
+  return m ? `/loyalty/customers/${m[1]}` : path
+}
+
 async function send(path: string, rawOpts: RequestOptions): Promise<Response> {
   const { accessToken, branchCode } = useSession.getState()
   const opts = withModuleBranch(path, rawOpts, branchCode)
@@ -102,7 +113,7 @@ async function send(path: string, rawOpts: RequestOptions): Promise<Response> {
   if (branchCode) headers['X-Branch'] = branchCode
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey
   try {
-    return await fetch(url(path, opts.query, opts.base), {
+    return await fetch(url(moduleRoute(path), opts.query, opts.base), {
       method: opts.method ?? 'GET',
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),

@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, api } from '../client'
+import { ApiError, KETOAN_MODULE, api } from '../client'
 import { submitOrder } from '../orders'
 import { useSession } from '../session'
 import type { Bootstrap, Customer, CustomerLoyalty, LoyaltyProgramDto, LoyaltyVoucherDto, OrderDraft, Product, PromotionCatalog, StockLevel } from '../types'
@@ -17,13 +17,16 @@ export function useBootstrap() {
 
 // Danh mục đầy đủ (lưu trên máy): features/catalog/useCatalog.ts.
 
-/** Chương trình điểm thành viên; tải lại khi bootstrap báo phiên bản mới. */
+/**
+ * Chương trình điểm thành viên; tải lại khi bootstrap báo phiên bản mới. Nối kế toán: module pos không báo phiên bản (chính sách ở
+ * module loyalty, website đẩy sang mỗi giờ / khi lưu) → luôn tải, làm mới sau một giờ.
+ */
 export function useLoyaltyProgram(version: string | undefined) {
   return useQuery({
-    queryKey: ['loyalty', 'program', version],
+    queryKey: ['loyalty', 'program', version ?? (KETOAN_MODULE ? 'module' : undefined)],
     queryFn: ({ signal }) => api.get<LoyaltyProgramDto>('/pos/loyalty/program', undefined, signal),
-    enabled: version !== undefined,
-    staleTime: Infinity,
+    enabled: version !== undefined || KETOAN_MODULE,
+    staleTime: version !== undefined ? Infinity : 3_600_000,
   })
 }
 
