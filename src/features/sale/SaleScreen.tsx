@@ -31,6 +31,7 @@ import { ORDERS_ARE_FAKE } from '@/app/env'
 import { LegacyCartTable } from './legacy/LegacyCartTable'
 import { LegacyCustomerSearch } from './legacy/LegacyCustomerSearch'
 import { LegacyHeader, LegacyPageTabs } from './legacy/LegacyHeader'
+import { PageTabHost } from './legacy/PageTabHost'
 import { legacyHeaderHtml } from './legacy/legacyHeaderHtml'
 import { LegacyInvoiceTabs } from './legacy/LegacyInvoiceTabs'
 import { LegacyProductSearch } from './legacy/LegacyProductSearch'
@@ -382,6 +383,9 @@ export default function SaleScreen() {
               )}
             </div>
           </section>
+
+          {/* Trang con mở thành tab trên màn bán (H1): khung nội dung tab — chỉ hiện khi đang xem một tab khác Bán hàng. */}
+          {hasLegacyHeader && <PageTabHost />}
 
           <main className="pos-compact-panel pos-compact-panel--table">
             {ready ? (

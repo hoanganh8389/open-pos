@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { BOOT } from '@/app/boot'
 import { legacyHeaderHtml } from './legacyHeaderHtml'
+import { SALES_TAB, pageTabs, usePageTabs } from './pageTabs'
 
 // Khối đầu trang giống màn POS cũ (15/11/2026): logo, tên shop, menu chức năng, thẻ nhân viên — HTML do vỏ WP dựng bằng CHÍNH
 // partial của màn cũ (tgs_pos/includes/class-tgs-pos-react-shell.php::legacy_chrome, <template id="pos-legacy-header">), nên menu
@@ -10,7 +10,6 @@ import { legacyHeaderHtml } from './legacyHeaderHtml'
 
 export function LegacyHeader() {
   const ref = useRef<HTMLDivElement>(null)
-  const navigate = useNavigate()
   const html = legacyHeaderHtml()
 
   useEffect(() => {
@@ -36,18 +35,21 @@ export function LegacyHeader() {
         toggle.setAttribute('aria-expanded', String(open))
         return
       }
-      // Trang con (màn cũ mở trong khung): mở thẳng trang đó. Trang đã có màn React thì vỏ WP tự chuyển sang /pos/<màn>.
+      // Trang con: mở thành TAB ngay trên màn bán như màn cũ (H1) — màn đã có bản React mở thẳng component, trang chưa làm lại
+      // mở trong khung (iframe). Giỏ hàng nằm sẵn phía sau, không tải lại trang.
       const page = target.closest<HTMLElement>('[data-compact-page-trigger]')
       if (page?.dataset.modalUrl) {
         e.preventDefault()
-        window.location.href = page.dataset.modalUrl
+        closeAll()
+        const label = page.dataset.modalTitle || page.textContent?.trim() || 'Trang'
+        if (!pageTabs.open(label, page.dataset.modalUrl)) window.location.href = page.dataset.modalUrl
         return
       }
-      // Thẻ nhân viên: "Chốt ca cuối ngày" → màn Chốt ca của máy bán; "Đổi mật khẩu" → hồ sơ WP.
+      // Thẻ nhân viên: "Chốt ca cuối ngày" → tab Chốt ca của máy bán; "Đổi mật khẩu" → hồ sơ WP.
       if (target.closest('.pos-shift-close')) {
         e.preventDefault()
         closeAll()
-        void navigate('/shift')
+        pageTabs.open('Chốt ca', { route: 'shift' })
         return
       }
       const btn = target.closest<HTMLElement>('button.pos-compact-menu__btn--child')
@@ -72,29 +74,56 @@ export function LegacyHeader() {
       document.removeEventListener('click', onDocClick)
       document.removeEventListener('keydown', onKey)
     }
-  }, [navigate, html])
+  }, [html])
 
   if (!html) return null
   return <div ref={ref} className="pos-legacy-header" dangerouslySetInnerHTML={{ __html: html }} />
 }
 
-/** Thanh tab dưới menu như màn cũ: "Bán hàng" (máy bán) + "Quản lý giao dịch thanh toán" (trang cũ của WP). */
+/**
+ * Thanh tab dưới menu như màn cũ: "Bán hàng" (gốc, luôn có) + tab ghim "Quản lý giao dịch thanh toán" + trang đã mở. Bấm để
+ * chuyển, × để đóng, kéo thả đổi chỗ (tab ghim đứng yên), nút "Đóng tất cả" giữ lại Bán hàng và tab ghim.
+ */
 export function LegacyPageTabs() {
-  const location = useLocation()
-  const navigate = useNavigate()
+  const { tabs, active } = usePageTabs()
+  const [drag, setDrag] = useState<string | null>(null)
   const payments = BOOT?.legacyUrls?.payments
+  useEffect(() => {
+    if (payments) pageTabs.pin('Quản lý giao dịch thanh toán', payments)
+  }, [payments])
+  const closable = tabs.some((t) => !t.pinned)
+  const dropProps = (id: string) => ({
+    onDragOver: (e: DragEvent) => { if (drag) e.preventDefault() },
+    onDrop: (e: DragEvent) => { e.preventDefault(); if (drag) pageTabs.move(drag, id); setDrag(null) },
+  })
   return (
     <div id="pos-page-tabs" className="pos-page-tabs">
       <div id="pos-page-tabs-strip" className="pos-page-tabs__strip">
-        <button type="button" className={`pos-page-tab${location.pathname === '/' ? ' is-active' : ''}`} onClick={() => void navigate('/')}>
+        <div role="tab" tabIndex={0} aria-selected={active === SALES_TAB} title="Bán hàng (tab cố định)"
+          className={`pos-page-tab pos-page-tab--pinned${active === SALES_TAB ? ' is-active' : ''}`}
+          onClick={() => pageTabs.activate(SALES_TAB)} onKeyDown={(e) => { if (e.key === 'Enter') pageTabs.activate(SALES_TAB) }} {...dropProps(SALES_TAB)}>
           <span className="pos-page-tab__label">Bán hàng</span>
-        </button>
-        {payments && (
-          <a className="pos-page-tab" href={payments}>
-            <span className="pos-page-tab__label">Quản lý giao dịch thanh toán</span>
-          </a>
-        )}
+        </div>
+        {tabs.map((t) => (
+          <div key={t.id} role="tab" tabIndex={0} aria-selected={active === t.id} data-tab-id={t.id}
+            className={`pos-page-tab${active === t.id ? ' is-active' : ''}${t.pinned ? ' pos-page-tab--pinned' : ''}`}
+            title={t.pinned ? `${t.label} (tab cố định)` : `${t.label} — kéo để đổi chỗ`}
+            draggable={!t.pinned} onDragStart={() => setDrag(t.id)} onDragEnd={() => setDrag(null)} {...dropProps(t.id)}
+            onClick={() => pageTabs.activate(t.id)} onKeyDown={(e) => { if (e.key === 'Enter') pageTabs.activate(t.id) }}>
+            <span className="pos-page-tab__label">{t.label}</span>
+            {!t.pinned && (
+              <button type="button" className="pos-page-tab__close" title={`Đóng ${t.label}`}
+                onClick={(e) => { e.stopPropagation(); pageTabs.close(t.id) }}>×</button>
+            )}
+          </div>
+        ))}
       </div>
+      {closable && (
+        <button type="button" id="pos-page-tabs-close-all" className="pos-page-tabs__action"
+          title="Đóng mọi trang, giữ lại Bán hàng và Quản lý giao dịch thanh toán" onClick={() => pageTabs.closeAll()}>
+          Đóng tất cả
+        </button>
+      )}
     </div>
   )
 }
