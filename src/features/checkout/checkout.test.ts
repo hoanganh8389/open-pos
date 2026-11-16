@@ -65,6 +65,13 @@ describe('phân loại lỗi', () => {
     expect(f.message).toMatch(/Biomil còn 1/)
   })
 
+  it('kế toán chặn bán quá tồn (POS_STOCK_SHORT → STOCK_SHORT) → rejected, nêu tên hàng, cần / tồn', () => {
+    const err = new ApiError(422, { code: 'STOCK_SHORT', message: 'x', details: [{ sku: '11005100103', need: 7, have: 5 }] })
+    const f = classifyFailure(err, () => 'Sữa hộp 110ml')
+    expect(f.kind).toBe('rejected')
+    expect(f.message).toBe('Không đủ tồn: Sữa hộp 110ml cần 7, tồn 5. Giảm số lượng hoặc bỏ dòng rồi thanh toán lại.')
+  })
+
   it('lỗi mạng / server / đang xử lý → uncertain', () => {
     expect(classifyFailure(new ApiError(0, { code: 'NETWORK_ERROR', message: '' })).kind).toBe('uncertain')
     expect(classifyFailure(new ApiError(503, { code: 'SOURCE_A_UNAVAILABLE', message: '' })).kind).toBe('uncertain')

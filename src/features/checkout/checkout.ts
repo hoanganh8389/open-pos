@@ -88,6 +88,11 @@ export function classifyFailure(err: unknown, nameOf: (sku: string) => string = 
     const parts = (err.details as { sku: string; available: number }[]).map((d) => `${nameOf(d.sku)} còn ${Math.max(d.available, 0)}`)
     message = `${err.message} ${parts.join('; ')}.`
   }
+  // Kế toán chặn bán quá tồn (NT-BH-021, POS_STOCK_SHORT): ghép tên hàng thay mã, kèm số cần / tồn.
+  if (err.code === 'STOCK_SHORT' && Array.isArray(err.details) && err.details.length) {
+    const parts = (err.details as { sku: string; need: number; have: number }[]).map((d) => `${nameOf(d.sku)} cần ${d.need}, tồn ${Math.max(d.have, 0)}`)
+    message = `Không đủ tồn: ${parts.join('; ')}. Giảm số lượng hoặc bỏ dòng rồi thanh toán lại.`
+  }
   // Câu cố định của máy không nêu mã: ghép tên hàng từ details [{ sku }] (API giả và module pos của kế toán cùng khuôn).
   if ((err.code === 'TAX_NOT_DECLARED' || err.code === 'NOT_SELLABLE') && Array.isArray(err.details) && err.details.length) {
     const names = (err.details as { sku?: unknown }[]).flatMap((d) => (typeof d.sku === 'string' ? [nameOf(d.sku)] : []))
