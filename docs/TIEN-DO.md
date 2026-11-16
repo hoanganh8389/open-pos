@@ -934,3 +934,7 @@ Mọi câu đầy đủ nằm ở `tgs_pos/docs/ke-hoach-react-api/10-cau-hoi-mo
   - Máy bán: `/pos/loyalty/program`, `/pos/customers/{id}/loyalty` đi module `loyalty` khi nối kế toán (`client.ts` `moduleRoute`); chính sách tải mỗi giờ.
   - Chạy thật Docker + shop2 (bật `tgs_loyalty_points` ở shop2, chính sách TICH10K + THUONG1TR): `HD2611000027` +32, `HD2611000028` +150, `TH2611000012` −75 → 107 điểm; màn bán hiện "Có 107 điểm · còn 893 lên Bạc · Đơn này tích +32". E2E thật 3/3, giả 48/48.
   - Còn giả: đổi điểm lấy quà / voucher, tra voucher (bước 2); hết hạn, nạp số dư cũ, báo cáo (bước 3).
+- 16/11 — **NT-BH-020 bước 2: đổi điểm lấy quà / voucher, dùng voucher** (open-ketoan `feat/nt-bh-020-buoc-2`):
+  - Module `pos` hỏi module `loyalty` (action đọc `loyalty.redeem.quote`) khi nhận đơn có khách / voucher; quà đổi điểm là dòng quà 0đ; voucher chia vào dòng (doanh thu ghi sau giảm); đơn trả máy có điểm tích / đổi / còn và voucher phát (in bill).
+  - Máy bán (nối kế toán): voucher đổi điểm trừ sau khuyến mại Core (`withLoyaltyVoucher`), không gửi mã voucher sang Core evaluate; tra voucher ở `/loyalty/vouchers/*`.
+  - Chạy thật Docker: 107 → đổi voucher `HD2611000031` → 39 → dùng `TGS50-FEEBEE37` ở `HD2611000032` (275.000 = 254.630 + 20.370) → 66 → dùng lại bị chặn → đổi quà `HD2611000033` (+ bill Z) → 48. LocalWP shop2 lúc chạy bị dừng (502) — chưa thử trên màn bán.

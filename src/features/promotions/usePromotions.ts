@@ -5,7 +5,7 @@ import { useBootstrap, usePromotionCatalog, useStock } from '@/api/hooks'
 import type { Product, PromotionCatalog } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
-import { priceTab, promoCartLines, type PricedTab } from './pricing'
+import { priceTab, promoCartLines, withLoyaltyVoucher, type PricedTab } from './pricing'
 import { buildPromoLookups, promoId, promoNow } from './promoLookups'
 import { KETOAN_MODULE } from '@/api/client'
 import { localBusinessDate } from '@/features/checkout/checkout'
@@ -38,7 +38,17 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
   const corePriced = useMemo(() => {
     if (!KETOAN_MODULE) return null
     const c = core.data ? coreOutcome(core.data, (sku) => bySkuCore.get(sku)) : null
-    return { outcome: c?.outcome ?? null, priced: priceTab(tab, c?.outcome ?? null, (sku) => bySkuCore.get(sku), c?.refs), coreApplied: c?.applied ?? [] }
+    let priced = priceTab(tab, c?.outcome ?? null, (sku) => bySkuCore.get(sku), c?.refs)
+    // Voucher đổi điểm (NT-BH-020 bước 2): Core không biết mã này — máy trừ sau khuyến mại Core, máy chủ kiểm và chia lại.
+    let voucherError: Record<string, string> = {}
+    const v = (tab.promo?.vouchers ?? []).find((x) => tab.promo?.coupons.includes(x.code))
+    if (v) {
+      const r = withLoyaltyVoucher(priced, v, tab.customer?.id)
+      priced = r.priced
+      if (r.error) voucherError = { [v.code]: r.error }
+    }
+    const outcome = c?.outcome ? { ...c.outcome, couponErrors: { ...c.outcome.couponErrors, ...voucherError } } : null
+    return { outcome, priced, coreApplied: c?.applied ?? [] }
   }, [core.data, tab, bySkuCore])
   const legacy = useLegacyTabPromotions(tab, products, !KETOAN_MODULE)
   if (corePriced) return { ...corePriced, loading: core.isFetching }

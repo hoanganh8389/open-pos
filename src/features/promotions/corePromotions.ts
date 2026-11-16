@@ -31,7 +31,9 @@ export function promoClock(now = new Date()) {
 /** Thân gọi evaluate: số lượng và đơn giá quy về đơn vị nhỏ nhất (khuôn chương trình bán khai theo đơn vị nhỏ nhất). */
 export function coreEvaluateBody(tab: InvoiceTab, branchCode: string, docDate: string, at: { time: string; weekday: number } = promoClock()) {
   const c = tab.customer
-  const coupons = tab.promo?.coupons ?? []
+  // Voucher đổi điểm không phải mã của Core (module loyalty kiểm, NT-BH-020): không gửi sang evaluate.
+  const vouchers = new Set((tab.promo?.vouchers ?? []).map((v) => v.code))
+  const coupons = (tab.promo?.coupons ?? []).filter((c) => !vouchers.has(c))
   return {
     docDate,
     branchCode,

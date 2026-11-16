@@ -95,11 +95,12 @@ export function withModuleBranch(path: string, opts: RequestOptions, branchCode:
 
 /**
  * Đường điểm thành viên nằm ở module `loyalty` của kế toán (NT-BH-020), không ở module pos: chính sách và điểm của khách đọc
- * ở /loyalty/*. Voucher đổi điểm (bước 2) vẫn ở đường cũ. Không nối kế toán thì giữ nguyên.
+ * ở /loyalty/*, tra voucher đổi điểm ở /loyalty/vouchers/* (bước 2). Không nối kế toán thì giữ nguyên.
  */
 export function moduleRoute(path: string, enabled = KETOAN_MODULE): string {
   if (!enabled) return path
   if (path === '/pos/loyalty/program') return '/loyalty/program'
+  if (path.startsWith('/pos/loyalty/vouchers/')) return path.slice('/pos'.length)
   const m = /^\/pos\/customers\/([^/]+)\/loyalty$/.exec(path)
   return m ? `/loyalty/customers/${m[1]}` : path
 }

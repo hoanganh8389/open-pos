@@ -134,10 +134,10 @@ describe('W2: chi nhánh gửi kèm và mã thanh toán đổi hàng', () => {
 })
 
 describe('NT-BH-020: điểm thành viên ở module loyalty', () => {
-  it('nối kế toán: chính sách và điểm của khách đổi sang /loyalty/*; voucher, đường khác, API giả giữ nguyên', () => {
+  it('nối kế toán: chính sách, điểm của khách, tra voucher đổi sang /loyalty/*; đường khác, API giả giữ nguyên', () => {
     expect(moduleRoute('/pos/loyalty/program', true)).toBe('/loyalty/program')
     expect(moduleRoute('/pos/customers/0901234567/loyalty', true)).toBe('/loyalty/customers/0901234567')
-    expect(moduleRoute('/pos/loyalty/vouchers/VC50', true)).toBe('/pos/loyalty/vouchers/VC50')
+    expect(moduleRoute('/pos/loyalty/vouchers/VC50', true)).toBe('/loyalty/vouchers/VC50')
     expect(moduleRoute('/pos/customers', true)).toBe('/pos/customers')
     expect(moduleRoute('/pos/loyalty/program', false)).toBe('/pos/loyalty/program')
   })

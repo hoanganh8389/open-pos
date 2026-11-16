@@ -1,4 +1,4 @@
-import { cartTotals, type CartTotals, type LinePolicyRef, type PolicyRef, type PromoCartLine, type PromoGift, type PromoOutcome, type Vnd } from '@tgs/pos-core'
+import { applyLoyaltyVoucher, cartTotals, type CartTotals, type LoyaltyVoucher, type LinePolicyRef, type PolicyRef, type PromoCartLine, type PromoGift, type PromoOutcome, type Vnd } from '@tgs/pos-core'
 import type { ManualDiscount, OrderLineDraft, Product, PromotionSelection } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { promoId } from './promoLookups'
@@ -26,6 +26,8 @@ export type PricedLine = {
   promoDiscount: Vnd
   /** Chương trình bán (Core, NT-BH-003) của dòng quà / dòng được giảm — module pos đòi căn cứ này. */
   policyRef?: LinePolicyRef
+  /** Tiền giảm của voucher đổi điểm chia vào dòng (gồm thuế, máy nối kế toán — NT-BH-020). Không gửi lên: máy chủ tự chia theo mã voucher. */
+  voucherDiscount?: Vnd
   /** promotionId = 0: quà đổi điểm (giftKey lp:…). */
   gift?: { key: string; promotionId: number; promoName: string; sourceLineId?: string; cut?: PromoGift['cut']; entitled: number; manual?: number }
 }
@@ -111,6 +113,32 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
     })),
   )
   return { lines, totals, promoDiscount: lines.reduce((t, l) => t + l.promoDiscount, 0), ...(core?.policyRefs.length ? { policyRefs: core.policyRefs } : {}) }
+}
+
+/**
+ * Voucher đổi điểm trên máy nối kế toán (NT-BH-020 bước 2): giảm cả đơn sau khuyến mại Core, chia vào dòng theo thành tiền (phần
+ * nguyên, dư dồn dòng lớn nhất) để cột CK cộng ra đúng tổng. Máy chủ (module pos) tự kiểm voucher và chia lại theo mã gửi trong
+ * promotionSelections — tổng khách trả luôn bằng tổng trước voucher trừ tiền voucher. Trả lý do nếu voucher không dùng được.
+ */
+export function withLoyaltyVoucher(priced: PricedTab, voucher: LoyaltyVoucher, customerId: string | undefined, now = new Date()): { priced: PricedTab; error?: string } {
+  const r = applyLoyaltyVoucher(voucher, { cartTotal: priced.totals.total, ...(customerId ? { customerId } : {}), now, skuTotals: {} })
+  if (typeof r === 'string') return { priced, error: r }
+  const amount = Math.round(Number(r.calculated_result.discount_amount))
+  const gross = (l: PricedLine) => (l.gift ? 0 : Math.max(0, l.unitPrice * l.qty - l.promoDiscount - (l.manualDiscount?.kind === 'amount' ? l.manualDiscount.value : l.manualDiscount ? (l.unitPrice * l.qty * l.manualDiscount.value) / 100 : 0)))
+  const weights = priced.lines.map(gross)
+  const sum = weights.reduce((t, w) => t + w, 0)
+  if (!(amount > 0) || sum <= 0) return { priced, error: 'Voucher chưa đủ điều kiện áp dụng' }
+  const shares = weights.map((w) => Math.floor((amount * w) / sum))
+  let rest = amount - shares.reduce((t, x) => t + x, 0)
+  for (const i of weights.map((w, i) => [w, i] as const).sort((a, b) => b[0] - a[0]).map(([, i]) => i)) { if (rest <= 0) break; if (weights[i]! > 0) { shares[i]! += 1; rest -= 1 } }
+  const lines = priced.lines.map((l, i) => (shares[i] ? { ...l, voucherDiscount: shares[i] } : l))
+  const totals = cartTotals(lines.map((l) => {
+    const disc = l.manualDiscount ? 0 : l.promoDiscount + (l.voucherDiscount ?? 0)
+    return { sku: l.sku, unitPrice: l.unitPrice, qty: l.qty, taxRate: l.taxRate, ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : disc > 0 ? { manualDiscount: { kind: 'amount' as const, value: disc } } : {}) }
+  }))
+  // Dòng giảm tay: voucher cộng vào phần giảm tay không gộp được trong cartTotals — trừ thẳng ở tổng.
+  const manualShare = lines.reduce((t, l) => t + (l.manualDiscount ? (l.voucherDiscount ?? 0) : 0), 0)
+  return { priced: { ...priced, lines, totals: manualShare ? { ...totals, total: totals.total - manualShare } : totals } }
 }
 
 /** Quà đổi điểm thành dòng quà giá 0 (giftKey lp:<index>) — không đổi tổng tiền. */

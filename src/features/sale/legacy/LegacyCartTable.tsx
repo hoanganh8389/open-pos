@@ -26,7 +26,7 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
   // Tiền từng dòng (đã áp khuyến mãi) tính trước, để dòng tổng hợp cộng được trước khi vẽ.
   const computed = tab.lines.map((l) => {
     const p = priced?.lines.find((x) => x.lineId === l.lineId && !x.gift)
-    const promo = p?.promoDiscount ?? 0
+    const promo = (p?.promoDiscount ?? 0) + (p?.voucherDiscount ?? 0)
     const chargedQty = priced ? (p?.qty ?? 0) : l.qty
     const discount = l.manualDiscount ?? (promo > 0 ? { kind: 'amount' as const, value: promo } : undefined)
     const a = lineAmounts({

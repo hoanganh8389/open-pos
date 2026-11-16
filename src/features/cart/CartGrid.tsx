@@ -56,7 +56,7 @@ export function CartGrid({ priced }: { priced?: PricedTab }) {
         <TableBody>
           {tab.lines.map((l, i) => {
             const p = priced?.lines.find((x) => x.lineId === l.lineId && !x.gift)
-            const promo = p?.promoDiscount ?? 0
+            const promo = (p?.promoDiscount ?? 0) + (p?.voucherDiscount ?? 0)
             const chargedQty = priced ? (p?.qty ?? 0) : l.qty
             const discount = l.manualDiscount ?? (promo > 0 ? { kind: 'amount' as const, value: promo } : undefined)
             const a = lineAmounts({ unitPrice: l.unitPrice, qty: chargedQty, manualDiscount: discount, taxRate: l.product.taxRate })
