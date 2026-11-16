@@ -21,25 +21,50 @@ export type OrderFilters = { from?: string; to?: string; q?: string; status?: st
 
 export const useOrderList = (f: OrderFilters) => useList<Order>('orders', '/pos/reports/orders', { ...f, pageSize: 50 })
 /**
- * Mọi đơn trong khoảng lọc (POS cũ tải hết các trang rồi lọc theo cột ngay trên máy, TGSPosPagination.collectAll): gom từng
- * trang 200 đơn, tối đa 25 trang; `truncated` = còn đơn chưa tải (khoảng ngày quá rộng).
+ * Gom mọi trang của một danh sách (POS cũ tải hết các trang rồi lọc theo cột ngay trên máy, TGSPosPagination.collectAll): từng
+ * trang 200 dòng, tối đa 25 trang; `truncated` = còn dòng chưa tải (khoảng ngày quá rộng).
  */
+async function fetchAllPages<T>(path: string, q: Query, signal: AbortSignal) {
+  const items: T[] = []
+  let meta: PageMeta | undefined
+  for (let page = 1; page <= 25; page++) {
+    const r = await request<T[]>(path, { query: { ...q, page }, signal })
+    items.push(...r.data)
+    meta = r.meta
+    if (!r.data.length || items.length >= (meta?.total ?? 0)) break
+  }
+  return { items, meta, truncated: items.length < (meta?.total ?? 0) }
+}
+
+/** Mọi đơn trong khoảng lọc (màn Đơn hàng lọc theo cột trên máy). */
 export function useAllOrders(f: Omit<OrderFilters, 'page' | 'q'>) {
   const q = clean({ ...f, pageSize: 200 })
   return useQuery({
     queryKey: ['orders', 'all', q],
     queryFn: async ({ signal }) => {
-      const orders: Order[] = []
-      let meta: PageMeta | undefined
-      for (let page = 1; page <= 25; page++) {
-        const r = await request<Order[]>('/pos/reports/orders', { query: { ...q, page }, signal })
-        orders.push(...r.data)
-        meta = r.meta
-        if (!r.data.length || orders.length >= (meta?.total ?? 0)) break
-      }
-      return { orders, meta, truncated: orders.length < (meta?.total ?? 0) }
+      const { items, meta, truncated } = await fetchAllPages<Order>('/pos/reports/orders', q, signal)
+      return { orders: items, meta, truncated }
     },
     placeholderData: keepPreviousData,
+  })
+}
+
+/** Mọi phiếu hoàn trong khoảng ngày (màn Hoàn hàng lọc theo cột trên máy như pos-return-history.php). */
+export function useAllReturns(f: { from?: string; to?: string }) {
+  const q = clean({ ...f, pageSize: 200 })
+  return useQuery({
+    queryKey: ['returns', 'all', q],
+    queryFn: ({ signal }) => fetchAllPages<ReturnOrder>('/pos/returns', q, signal),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Mọi đơn của một khách ở mọi shop (màn Tra cứu lịch sử toàn quốc chia theo shop trên máy). */
+export function useAllCustomerOrders(id: string | undefined) {
+  return useQuery({
+    queryKey: ['orders', 'customer-all', id],
+    queryFn: ({ signal }) => fetchAllPages<Order>(`/pos/customers/${id}/orders`, { pageSize: 200 }, signal),
+    enabled: !!id,
   })
 }
 export const useReturnList = (f: { from?: string; to?: string; q?: string; page?: number }) => useList<ReturnOrder>('returns', '/pos/returns', { ...f, pageSize: 50 })
