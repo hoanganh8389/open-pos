@@ -51,7 +51,7 @@ test.describe('màn sau bán', () => {
     await expect(row).toContainText('Chờ KT xem KM')
 
     await nav(page, 'Tổng quan')
-    await expect(page.getByText('Thực thu').locator('..')).toContainText('325.000')
+    await expect(page.getByText('Tiền thực nhận').locator('..')).toContainText('325.000')
     await expect(page.getByRole('region', { name: 'Chương trình khuyến mãi' })).toContainText('BIOMILQUA')
   })
 
@@ -86,7 +86,7 @@ test.describe('màn sau bán', () => {
   test('khách hàng: tìm theo tên, xem đơn; tra cứu đúng SĐT', async ({ page }) => {
     await openSale(page)
     await nav(page, 'Tra cứu khách')
-    await page.getByRole('textbox', { name: 'SĐT khách' }).fill('0000000000')
+    await page.getByRole('searchbox', { name: 'SĐT hoặc tên khách' }).fill('0000000000')
     await page.getByRole('button', { name: 'Tra cứu' }).click()
     await expect(page.getByText('Không có khách nào dùng SĐT 0000000000.')).toBeVisible()
 
@@ -97,7 +97,7 @@ test.describe('màn sau bán', () => {
     await expect(page.getByRole('region', { name: /^Khách / })).toContainText(phone)
 
     await nav(page, 'Tra cứu khách')
-    await page.getByRole('textbox', { name: 'SĐT khách' }).fill(phone)
+    await page.getByRole('searchbox', { name: 'SĐT hoặc tên khách' }).fill(phone)
     await page.getByRole('button', { name: 'Tra cứu' }).click()
     await expect(page.getByRole('region', { name: /^Khách / })).toContainText(phone)
   })
