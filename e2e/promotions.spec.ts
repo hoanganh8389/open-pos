@@ -137,4 +137,22 @@ test.describe('khuyến mãi', () => {
     await expect(payable(page)).toContainText('17.500') // 2 × 8.750
     await expect(await payCash(page)).toContainText('Đã chốt đơn')
   })
+  test('bấm Thanh toán mà chưa xem khuyến mãi: tự mở bảng chọn quà; tick dòng quà, Enter = tiến hành thanh toán', async ({ page }) => {
+    await openSale(page)
+    await scan(page, SKU.biomil400)
+    await setQty(page, SKU.biomil400, 2)
+    await page.keyboard.press('F9')
+    const table = page.getByRole('dialog', { name: 'Chọn quà tặng / giá khuyến mãi' })
+    await expect(table).toBeVisible()
+    await expect(table).toContainText('dòng khuyến mãi')
+    const giftRow = table.locator('tbody tr').filter({ hasText: 'TẶNG' }).first()
+    await giftRow.click()
+    await expect(table.getByRole('status')).toContainText('Đã áp khuyến mãi')
+    await expect(giftRows(page)).toHaveCount(1)
+    // Hộp chặn Enter nửa giây đầu (Enter vừa mở hộp không được bấm luôn thanh toán — như POS cũ).
+    await expect(table.getByRole('button', { name: 'Tiến hành thanh toán' })).toBeEnabled()
+    await page.waitForTimeout(600)
+    await table.getByLabel('Lọc khuyến mãi').press('Enter')
+    await expect(page.getByRole('dialog', { name: 'Thanh toán tiền mặt' })).toBeVisible()
+  })
 })

@@ -29,7 +29,7 @@ export function promoClock(now = new Date()) {
 }
 
 /** Thân gọi evaluate: số lượng và đơn giá quy về đơn vị nhỏ nhất (khuôn chương trình bán khai theo đơn vị nhỏ nhất). */
-export function coreEvaluateBody(tab: InvoiceTab, branchCode: string, docDate: string, at: { time: string; weekday: number } = promoClock()) {
+export function coreEvaluateBody(tab: InvoiceTab, branchCode: string, docDate: string, at: { time: string; weekday: number } = promoClock(), policies?: readonly string[]) {
   const c = tab.customer
   // Voucher đổi điểm không phải mã của Core (module loyalty kiểm, NT-BH-020): không gửi sang evaluate.
   const vouchers = new Set((tab.promo?.vouchers ?? []).map((v) => v.code))
@@ -41,6 +41,8 @@ export function coreEvaluateBody(tab: InvoiceTab, branchCode: string, docDate: s
     at,
     ...(c?.birthday || c?.memberLevel ? { customer: { ...(c.birthday ? { birthday: c.birthday } : {}), ...(c.memberLevel ? { memberLevel: c.memberLevel } : {}) } } : {}),
     ...(coupons.length ? { coupons } : {}),
+    // Thu ngân bỏ tick chương trình ở hộp Khuyến mãi: chỉ tính các chương trình còn tick (không gửi = Core tính mọi chương trình).
+    ...(policies ? { policies: policies.map((key) => ({ key })) } : {}),
     lines: tab.lines
       .filter((l) => l.qty > 0 && !l.manualDiscount)
       .map((l) => ({ lineKey: l.lineId, sku: l.product.sku, qty: l.qty * l.ratio, price: Math.round(l.unitPrice / l.ratio) })),
@@ -86,11 +88,26 @@ export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Prod
   return { outcome, refs: { lines, gifts: giftRefs, policyRefs }, applied }
 }
 
+/** Core nhận tối đa 50 chương trình trong `policies`. */
+const MAX_POLICIES = 50
+
+/**
+ * Các chương trình gửi lại evaluate sau khi thu ngân bỏ tick: mọi chương trình của lần tính đầy đủ (đã áp trước, rồi bị bỏ qua — bỏ
+ * một chương trình "áp riêng" thì chương trình nó chặn được áp lại) trừ chương trình bị bỏ tick. null = không bỏ gì (tính tất cả);
+ * [] = bỏ hết (không gọi Core: Core coi danh sách rỗng là tính tất cả).
+ */
+export function coreKeysToSend(full: Pick<CoreEvaluate, 'applied' | 'skipped'> | undefined, excluded: readonly string[]): string[] | null {
+  if (!excluded.length || !full) return null
+  const off = new Set(excluded)
+  const keys = [...new Set([...full.applied.map((a) => a.policyRef.key), ...full.skipped.map((s) => s.key)])]
+  return keys.filter((k) => !off.has(k)).slice(0, MAX_POLICIES)
+}
+
 /** Gọi Core khi giỏ đổi (khoá theo nội dung giỏ). Lỗi / mất mạng → không khuyến mại (bán giá thường), không chặn bán. */
-export function useCoreEvaluate(tab: InvoiceTab, branchCode: string | undefined, docDate: string, enabled: boolean) {
+export function useCoreEvaluate(tab: InvoiceTab, branchCode: string | undefined, docDate: string, enabled: boolean, policies?: readonly string[]) {
   // Khoá theo phút: đổi phút là tính lại (chương trình theo khung giờ).
   const at = promoClock()
-  const body = branchCode ? coreEvaluateBody(tab, branchCode, docDate, at) : null
+  const body = branchCode ? coreEvaluateBody(tab, branchCode, docDate, at, policies) : null
   return useQuery({
     queryKey: ['core-promotions', body],
     enabled: enabled && !!body && body.lines.length > 0,
