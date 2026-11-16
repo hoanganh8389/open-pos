@@ -127,6 +127,11 @@ final class TGS_POS_React_Shell
         if (!self::is_react() || get_query_var(self::QUERY_VAR) !== '') {
             return $template;
         }
+        // Trang cũ mở trong tab của máy bán React (khung iframe, ?compact_embed=1 — 16/11/2026, H1): giữ trang cũ, không chuyển
+        // sang /pos/<màn> (sẽ thành máy bán lồng trong máy bán). Màn đã có bản React thì máy bán tự mở component, không qua đây.
+        if (isset($_GET['compact_embed'])) {
+            return $template;
+        }
         $route = self::legacy_route($template);
         if ($route === null) {
             return $template;
