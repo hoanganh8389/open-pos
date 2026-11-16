@@ -31,6 +31,10 @@ export async function scan(page: Page, code: string) {
 export async function payCash(page: Page, amountButton?: string) {
   await page.keyboard.press('F9')
   const dialog = page.getByRole('dialog', { name: 'Thanh toán tiền mặt' })
+  // Giỏ có khuyến mãi mà chưa mở xem: bấm Thanh toán tự mở hộp chọn khuyến mãi trước (như POS cũ) → tiến hành thanh toán.
+  const promoTable = page.getByRole('dialog', { name: 'Chọn quà tặng / giá khuyến mãi' })
+  await expect(dialog.or(promoTable)).toBeVisible()
+  if (await promoTable.isVisible()) await promoTable.getByRole('button', { name: 'Tiến hành thanh toán' }).click()
   await expect(dialog).toBeVisible()
   if (amountButton) await dialog.getByRole('button', { name: amountButton, exact: true }).click()
   await dialog.getByRole('button', { name: 'Xác nhận (Enter)' }).click()

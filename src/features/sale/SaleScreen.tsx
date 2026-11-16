@@ -16,6 +16,9 @@ import { LoyaltyPanel } from '@/features/loyalty/LoyaltyPanel'
 import { useTabLoyalty } from '@/features/loyalty/useTabLoyalty'
 import { addRewardGifts } from '@/features/promotions/pricing'
 import { PromotionPanel } from '@/features/promotions/PromotionPanel'
+import { PromotionDialog } from '@/features/promotions/PromotionDialog'
+import { usePromoTableRows } from '@/features/promotions/usePromoTableRows'
+import { needsPromoReview, rowsSignature } from '@/features/promotions/promoTable'
 import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { CashDialog } from '@/features/checkout/CashDialog'
 import { QrDialog } from '@/features/checkout/QrDialog'
@@ -102,6 +105,21 @@ export default function SaleScreen() {
   const promos = useTabPromotions(tab, catalog.data?.items)
   // Điểm thành viên: quà đổi điểm là dòng quà giá 0, không đổi tổng tiền.
   const loyalty = useTabLoyalty(tab, promos.priced)
+  // Hộp "Chọn quà tặng / giá khuyến mãi" (POS cũ): bấm Thanh toán lần đầu mà chưa xem khuyến mãi thì tự mở; Enter trong hộp = đi tiếp.
+  const promoRows = usePromoTableRows(tab, promos, catalog.data?.items)
+  const promoSeen = useRef(new Map<string, string>())
+  const promoNext = useRef<PayMode>('cash')
+  // Bản mới nhất cho openPayment đọc sau bước kiểm giỏ (await): lúc đó khuyến mãi của giỏ vừa quét đã tính xong.
+  const promoNow = useRef({ rows: promoRows, loading: promos.loading })
+  useEffect(() => {
+    promoNow.current = { rows: promoRows, loading: promos.loading }
+  })
+  const [promoTableOpen, setPromoTableOpen] = useState(false)
+  const openPromoTable = () => {
+    promoSeen.current.set(tab.id, rowsSignature(promoNow.current.rows))
+    setPromoOpen(false)
+    setPromoTableOpen(true)
+  }
   const priced = useMemo(
     () =>
       addRewardGifts(
@@ -135,6 +153,8 @@ export default function SaleScreen() {
     // chưa kịp vẽ lại, giỏ "cũ" còn trống → báo nhầm "Giỏ hàng trống" (bắt được khi chạy e2e 30/10).
     const current = activeTab(useCart.getState())
     if (isLocked(current) || checkout.sending || verifying) return
+    // Khung khuyến mãi nhanh đang mở = thu ngân đang xem khuyến mãi: coi như đã xem.
+    if (promoOpen) promoSeen.current.set(tab.id, rowsSignature(promoRows))
     setPromoOpen(false)
     const reason = checkout.check(current)
     if (reason) return toast.error(reason)
@@ -160,6 +180,16 @@ export default function SaleScreen() {
     }
     const after = checkout.check(activeTab(useCart.getState()))
     if (after) return toast.error(after)
+    // Như POS cũ (openPromoReminderOnCheckout): giỏ có khuyến mãi mà chưa mở xem / còn quà chưa chọn → mở hộp chọn khuyến mãi trước.
+    if (activeTab(useCart.getState()).id === tab.id) {
+      // Khuyến mãi của giỏ vừa đổi đang tính: chờ tối đa 3 giây; quá thì cho đi tiếp (mất mạng không được chặn bán — máy chủ tính lại).
+      for (let i = 0; i < 30 && promoNow.current.loading; i++) await new Promise((r) => setTimeout(r, 100))
+      if (!promoNow.current.loading && needsPromoReview(promoNow.current.rows, promoSeen.current.get(tab.id))) {
+        promoNext.current = mode
+        openPromoTable()
+        return toast.info('Kiểm tra khuyến mãi trước khi thanh toán')
+      }
+    }
     // QR: tạo đơn chờ chuyển khoản ngay (giữ tồn 5 phút), hộp QR mở khi máy chủ trả đơn.
     if (mode === 'qr') {
       if (activeTab(useCart.getState()).exchange) return toast.error('Đổi hàng: thanh toán phần chênh bằng tiền mặt hoặc nhiều hình thức.')
@@ -533,7 +563,10 @@ export default function SaleScreen() {
                   className={`pos-compact-menu__btn pos-compact-menu__btn--light${promoCount > 0 ? ' pos-compact-promo-trigger' : ''}`}
                   disabled={tab.lines.length === 0}
                   title={tab.lines.length === 0 ? 'Thêm hàng vào giỏ trước' : 'Xem khuyến mãi, quà, điểm thành viên của hoá đơn'}
-                  onClick={() => setPromoOpen(true)}
+                  onClick={() => {
+                    promoSeen.current.set(tab.id, rowsSignature(promoRows))
+                    setPromoOpen(true)
+                  }}
                 >
                   <span className="inline-flex items-center gap-1.5">Khuyến mãi</span>
                   {promoCount > 0 && <span className="ml-1 rounded-full bg-white/80 px-1.5 py-0.5 text-xs">{promoCount}</span>}
@@ -568,10 +601,25 @@ export default function SaleScreen() {
           </DialogHeader>
           <div className="space-y-3">
             <LoyaltyPanel tab={tab} loyalty={loyalty} />
-            <PromotionPanel tab={tab} outcome={promos.outcome} loading={promos.loading} coreApplied={promos.coreApplied} />
+            <PromotionPanel tab={tab} outcome={promos.outcome} loading={promos.loading} coreApplied={promos.coreApplied} onOpenTable={openPromoTable} />
           </div>
         </DialogContent>
       </Dialog>
+      <PromotionDialog
+        open={promoTableOpen}
+        onOpenChange={setPromoTableOpen}
+        tab={tab}
+        promos={promos}
+        products={catalog.data?.items}
+        onOpenExtras={() => {
+          setPromoTableOpen(false)
+          setPromoOpen(true)
+        }}
+        onProceed={() => {
+          promoSeen.current.set(tab.id, rowsSignature(promoNow.current.rows))
+          void openPayment(promoNext.current)
+        }}
+      />
       <Dialog open={noteOpen} onOpenChange={setNoteOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>

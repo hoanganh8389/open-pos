@@ -9,7 +9,7 @@ import { priceTab, promoCartLines, withLoyaltyVoucher, type PricedTab } from './
 import { buildPromoLookups, promoId, promoNow } from './promoLookups'
 import { KETOAN_MODULE } from '@/api/client'
 import { localBusinessDate } from '@/features/checkout/checkout'
-import { coreOutcome, useCoreEvaluate } from './corePromotions'
+import { coreKeysToSend, coreOutcome, useCoreEvaluate, type CoreEvaluate } from './corePromotions'
 
 // Khuyến mãi của hoá đơn đang mở: tính lại mỗi khi giỏ / khách / lựa chọn đổi (engine chạy ngay trên máy, D14).
 // Giỏ đổi → máy tự tick chương trình đổi giá như POS cũ, rồi lưu lựa chọn vào tab (gửi kèm đơn để server tính lại).
@@ -28,16 +28,25 @@ function giftSkus(catalog: PromotionCatalog | undefined): string[] {
 }
 
 /** coreApplied: máy nối kế toán — các chương trình Core đã áp (khung Khuyến mãi liệt kê; không có ô chọn). */
-export type TabPromotionState = { outcome: PromoOutcome | null; priced: PricedTab; loading: boolean; coreApplied?: CoreApplied[] }
+/** core: máy nối kế toán — lần tính đầy đủ (mọi chương trình), lần tính đang dùng (sau khi bỏ tick) và các chương trình bị bỏ tick (hộp Khuyến mãi). */
+export type CoreState = { full?: CoreEvaluate; current?: CoreEvaluate; excluded: string[] }
+export type TabPromotionState = { outcome: PromoOutcome | null; priced: PricedTab; loading: boolean; coreApplied?: CoreApplied[]; core?: CoreState }
+
+const NO_PROMOTIONS: CoreEvaluate = { applied: [], skipped: [], policyRefs: [], gifts: [], discounts: [] }
 
 export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] | undefined): TabPromotionState {
   // Máy chạy module kế toán thật: khuyến mại do Core tính theo Chương trình bán BH12 (NT-BH-003), không dùng luật chép của website.
   const boot = useBootstrap()
   const bySkuCore = useMemo(() => new Map((products ?? []).map((p) => [p.sku, p])), [products])
-  const core = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE)
+  const full = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE)
+  // Thu ngân bỏ tick chương trình ở hộp Khuyến mãi → gọi lại Core chỉ với chương trình còn tick (Core vẫn là bên tính tiền).
+  const excluded = useMemo(() => tab.promo?.coreExcluded ?? [], [tab.promo?.coreExcluded])
+  const keys = coreKeysToSend(full.data, excluded)
+  const filtered = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE && !!keys?.length, keys ?? undefined)
+  const current = keys === null ? full.data : keys.length ? filtered.data : NO_PROMOTIONS
   const corePriced = useMemo(() => {
     if (!KETOAN_MODULE) return null
-    const c = core.data ? coreOutcome(core.data, (sku) => bySkuCore.get(sku)) : null
+    const c = current ? coreOutcome(current, (sku) => bySkuCore.get(sku)) : null
     let priced = priceTab(tab, c?.outcome ?? null, (sku) => bySkuCore.get(sku), c?.refs)
     // Voucher đổi điểm (NT-BH-020 bước 2): Core không biết mã này — máy trừ sau khuyến mại Core, máy chủ kiểm và chia lại.
     let voucherError: Record<string, string> = {}
@@ -49,9 +58,12 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
     }
     const outcome = c?.outcome ? { ...c.outcome, couponErrors: { ...c.outcome.couponErrors, ...voucherError } } : null
     return { outcome, priced, coreApplied: c?.applied ?? [] }
-  }, [core.data, tab, bySkuCore])
+  }, [current, tab, bySkuCore])
   const legacy = useLegacyTabPromotions(tab, products, !KETOAN_MODULE)
-  if (corePriced) return { ...corePriced, loading: core.isFetching }
+  if (corePriced) {
+    const loading = full.isFetching || (!!keys?.length && filtered.isFetching)
+    return { ...corePriced, loading, core: { ...(full.data ? { full: full.data } : {}), ...(current ? { current } : {}), excluded } }
+  }
   return legacy
 }
 

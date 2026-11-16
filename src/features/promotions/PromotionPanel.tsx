@@ -30,7 +30,8 @@ function rowDetail(r: SelectionRow): string {
   return `Quà: ${r.productName} × ${r.giftQty}${r.unitName ? ` ${r.unitName}` : ''} · tồn ${r.displayStock}`
 }
 
-export function PromotionPanel({ tab, outcome, loading, coreApplied }: { tab: InvoiceTab; outcome: PromoOutcome | null; loading: boolean; coreApplied?: CoreApplied[] }) {
+/** onOpenTable: mở hộp "Chọn quà tặng / giá khuyến mãi" (bảng đầy đủ như POS cũ); khung này giữ làm thông tin nhanh + ô nhập mã. */
+export function PromotionPanel({ tab, outcome, loading, coreApplied, onOpenTable }: { tab: InvoiceTab; outcome: PromoOutcome | null; loading: boolean; coreApplied?: CoreApplied[]; onOpenTable?: () => void }) {
   const setPromotions = useCart((s) => s.setPromotions)
   const [code, setCode] = useState('')
   const locked = isLocked(tab)
@@ -70,6 +71,11 @@ export function PromotionPanel({ tab, outcome, loading, coreApplied }: { tab: In
       <h2 className="flex items-center gap-2 font-semibold">
         <Tag className="size-4" /> Khuyến mãi
         {rows.length > 0 && <Badge variant="secondary">{Object.keys(selected).length}/{rows.length}</Badge>}
+        {onOpenTable && (
+          <Button size="xs" variant="outline" className="ml-auto" title="Mở bảng chọn quà tặng / giá khuyến mãi" onClick={onOpenTable}>
+            Khuyến mãi
+          </Button>
+        )}
       </h2>
 
       {loading ? (
