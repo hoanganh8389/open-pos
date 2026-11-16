@@ -57,10 +57,10 @@ test.describe.serial('bán thật qua kế toán', () => {
   test('hoàn đơn vừa bán bằng tiền mặt → kế toán lập phiếu hoàn TH…', async ({ page }) => {
     test.skip(!code, 'bài bán không chạy được')
     await openRealSale(page)
-    // Menu kiểu màn cũ (nhóm "Tổng quan" → "Hoàn hàng"): mở trang cũ pos-return-history, vỏ WP chuyển sang màn Hoàn hàng React.
+    // Menu kiểu màn cũ (nhóm "Tổng quan" → "Hoàn hàng"): mở thành TAB trên màn bán (H1, 16/11), màn Hoàn hàng React trong tab.
     await page.locator('.pos-compact-menu__group-toggle', { hasText: 'Tổng quan' }).click()
     await page.locator('[data-compact-page-trigger]', { hasText: 'Hoàn hàng' }).first().click()
-    await expect(page).toHaveURL(/\/pos\/returns\/?/,{ timeout: 60_000 })
+    await expect(page.locator('.pos-page-tab.is-active', { hasText: 'Hoàn hàng' })).toBeVisible({ timeout: 30_000 })
     await page.getByRole('textbox', { name: 'Mã đơn cần hoàn' }).fill(code)
     const lookup = page.waitForResponse((r) => isModule(r, 'GET', /\/orders\/lookup/))
     await page.getByRole('button', { name: 'Hoàn / đổi' }).click()
@@ -103,7 +103,8 @@ test.describe.serial('bán thật qua kế toán', () => {
     expect((await opened).status()).toBe(201)
     await expect(page.getByText('Két phải có').locator('..')).toContainText('1.000.000')
 
-    await page.getByRole('navigation').getByRole('link', { name: 'Bán hàng' }).click()
+    // Chốt ca mở thành tab (H1): về tab Bán hàng (giỏ hàng vẫn ở đó).
+    await page.locator('.pos-page-tab', { hasText: 'Bán hàng' }).first().click()
     await scan(page, SKU.kun)
     const done = await payCash(page)
     await expect(done).toContainText('Đã chốt đơn')

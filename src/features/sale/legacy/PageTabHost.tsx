@@ -1,4 +1,5 @@
-import { Suspense, lazy, useState, type ComponentType } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { SALES_TAB, usePageTabs, type PageTab, type ReactRoute } from './pageTabs'
 
 // Khung nội dung tab (ô lưới của màn bán, như #pos-page-tab-host màn cũ): khi xem một tab, CSS .pos-tab-viewing ẩn bảng hàng +
@@ -14,8 +15,22 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   shift: lazy(() => import('@/features/shift/ShiftPage')),
 }
 
+/** Nhóm dữ liệu của trang con — làm mới khi mở lại tab (không đụng danh mục / bảng giá của màn bán). */
+const TAB_DATA = new Set(['orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty'])
+
 function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
   const [loaded, setLoaded] = useState(false)
+  const frame = useRef<HTMLIFrameElement>(null)
+  const qc = useQueryClient()
+  const wasVisible = useRef(visible)
+  // Mở lại tab đã dựng: như màn cũ (requestTabRefresh) — trang con giữ bộ lọc nhưng lấy số mới (ca, đơn vừa bán…).
+  useEffect(() => {
+    if (visible && !wasVisible.current) {
+      if (tab.route) void qc.invalidateQueries({ predicate: (q) => TAB_DATA.has(String(q.queryKey[0])) })
+      else if (loaded) frame.current?.contentWindow?.postMessage({ type: 'tgs_pos_tab_refresh', reason: 'tab_activate' }, window.location.origin)
+    }
+    wasVisible.current = visible
+  }, [visible, tab.route, loaded, qc])
   if (tab.route) {
     const Page = PAGES[tab.route]
     return (
@@ -29,7 +44,7 @@ function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
   return (
     <>
       {visible && !loaded && <div className="pos-page-tab-host__loading" style={{ display: 'flex' }}>Đang tải...</div>}
-      <iframe title={tab.label} src={tab.url} onLoad={() => setLoaded(true)}
+      <iframe ref={frame} title={tab.label} src={tab.url} onLoad={() => setLoaded(true)}
         className={`pos-page-tab-host__frame${visible ? ' is-active' : ''}`} />
     </>
   )
