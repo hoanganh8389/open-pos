@@ -91,7 +91,7 @@ test.describe('màn sau bán', () => {
     await expect(page.getByText('Không có khách nào dùng SĐT 0000000000.')).toBeVisible()
 
     await nav(page, 'Khách hàng')
-    const first = page.getByRole('row').nth(1)
+    const first = page.getByRole('row').filter({ has: page.getByRole('cell') }).first()
     const phone = (await first.getByRole('cell').nth(1).textContent())!.trim()
     await first.click()
     await expect(page.getByRole('region', { name: /^Khách / })).toContainText(phone)

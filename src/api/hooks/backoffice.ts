@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ApiError, api, request, type Query } from '../client'
-import type { Customer, Dashboard, Order, Returnable, ReturnOrder, ShiftSummary } from '../types'
+import type { Customer, Dashboard, Order, PageMeta, Returnable, ReturnOrder, ShiftSummary } from '../types'
 
 // Hook dữ liệu của các màn sau bán (Đơn hàng, Hoàn hàng, Khách hàng, Tổng quan, Chốt ca).
 
@@ -20,6 +20,28 @@ function useList<T>(key: string, path: string, query: Query, enabled = true) {
 export type OrderFilters = { from?: string; to?: string; q?: string; status?: string; saleSource?: string; page?: number }
 
 export const useOrderList = (f: OrderFilters) => useList<Order>('orders', '/pos/reports/orders', { ...f, pageSize: 50 })
+/**
+ * Mọi đơn trong khoảng lọc (POS cũ tải hết các trang rồi lọc theo cột ngay trên máy, TGSPosPagination.collectAll): gom từng
+ * trang 200 đơn, tối đa 25 trang; `truncated` = còn đơn chưa tải (khoảng ngày quá rộng).
+ */
+export function useAllOrders(f: Omit<OrderFilters, 'page' | 'q'>) {
+  const q = clean({ ...f, pageSize: 200 })
+  return useQuery({
+    queryKey: ['orders', 'all', q],
+    queryFn: async ({ signal }) => {
+      const orders: Order[] = []
+      let meta: PageMeta | undefined
+      for (let page = 1; page <= 25; page++) {
+        const r = await request<Order[]>('/pos/reports/orders', { query: { ...q, page }, signal })
+        orders.push(...r.data)
+        meta = r.meta
+        if (!r.data.length || orders.length >= (meta?.total ?? 0)) break
+      }
+      return { orders, meta, truncated: orders.length < (meta?.total ?? 0) }
+    },
+    placeholderData: keepPreviousData,
+  })
+}
 export const useReturnList = (f: { from?: string; to?: string; q?: string; page?: number }) => useList<ReturnOrder>('returns', '/pos/returns', { ...f, pageSize: 50 })
 export const useCustomerOrders = (id: string | undefined) => useList<Order>('orders', `/pos/customers/${id}/orders`, { pageSize: 50 }, !!id)
 
