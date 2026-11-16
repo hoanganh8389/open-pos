@@ -43,3 +43,19 @@ Chính sách cửa hàng CN01: `TICH10K` (loại 1: 1 điểm / 10.000đ, hạn 
 | Trả 650.000 của đơn 1.300.000 | −75 điểm (150 × 650.000 / 1.300.000), số dư 107 |
 | Gửi lại cùng sự kiện | không thêm dòng |
 | Khách lẻ / đơn chờ thanh toán | không tích |
+
+## 5. Bước 3 — hết hạn, nạp số dư cũ, báo cáo (16/11/2026)
+
+| Mã | Quyết định |
+|---|---|
+| D-TD-12 | **Hết hạn** hằng ngày: subscriber nghe `bizcity.clock.daily` (năng lực `events.clock`), mỗi lô quá hạn còn điểm → một dòng `expire` = −phần còn (luật `expireDue` của `ledger.ts`); khoá theo lô (`ref manual expire:<lô>`) — chạy lại không ghi thêm. Không hạch toán (chốt Q1). |
+| D-TD-13 | **Nạp số dư cũ** một lần: website (`tgs_pos`, Cổng kế toán) đẩy theo khách `{mã = SĐT (user_login), tổng đã tích, số dư}` vào `POST /api/v1/m/loyalty/opening` (quyền `catalog:write`, ngày chốt = ngày cửa hàng chuyển máy bán React). Ghi **dòng tích = tổng đã tích** (lô hạn theo ngày giữ điểm dài nhất của chính sách, 0 = không hạn) + **dòng đổi = tổng đã tích − số dư** trừ vào lô đó → giữ đúng số dư và hạng. Mỗi khách một lần (`ref manual opening:<mã>`). |
+| D-TD-14 | **Báo cáo** `GET /api/v1/m/loyalty/report?from=&to=`: phát sinh trong kỳ theo cửa hàng × loại (tích, đổi, hết hạn, hoàn, điều chỉnh), số dư cuối kỳ theo hạng (số khách, tổng điểm), danh sách khách (số dư, hạng, tích / đổi trong kỳ). Màn **Điểm thành viên** ở module `loyalty` (chỉ xem, có Hướng dẫn). |
+
+Số liệu bước 3:
+
+| Tình huống | Kết quả |
+|---|---|
+| Lô 100 điểm tích 10/11/2025 hạn 365 ngày (hết 10/11/2026), đã đổi 30; chạy hằng ngày 16/11/2026 | dòng hết hạn −70, số dư giảm 70; chạy lại không thêm dòng |
+| Nạp số dư khách `0912345678`: tổng đã tích 6.000, số dư 4.200, chốt 16/11/2026, chính sách giữ 365 ngày | dòng tích +6.000 (lô hạn 16/11/2027), dòng đổi −1.800 → số dư 4.200, hạng Vàng (≥ 5.000); nạp lại không thêm |
+| Báo cáo kỳ chứa các phát sinh trên | tích / đổi / hết hạn theo cửa hàng khớp tổng các dòng sổ; số khách và điểm theo hạng khớp số dư từng khách |
