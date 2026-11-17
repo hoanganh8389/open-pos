@@ -28,6 +28,7 @@ import { ResultDialog } from '@/features/checkout/ResultDialog'
 import { VerifyDialog } from '@/features/checkout/VerifyDialog'
 import { verifyCart, type CartIssue } from '@/features/checkout/verifyCart'
 import { useCheckout } from '@/features/checkout/useCheckout'
+import { checkPromoQuota, type PromoQuota } from '@/features/checkout/promoQuota'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { buildReceipt, buildZReceipt } from '@/core/receipt'
 import { ORDERS_ARE_FAKE } from '@/app/env'
@@ -190,6 +191,12 @@ export default function SaleScreen() {
         return toast.info('Kiểm tra khuyến mãi trước khi thanh toán')
       }
     }
+    // Chương trình khuyến mại có hạn mức lượt ở cửa hàng (kế toán NT-BH-025): hết lượt thì báo trước, không mở thanh toán.
+    // Mất mạng / không hỏi được thì cho đi tiếp — máy chủ kiểm lần cuối lúc nhận đơn.
+    const quotaBlock = await checkPromoQuota((priced?.policyRefs ?? []).map((r) => r.key), (keys) =>
+      api.get<{ items: PromoQuota[] }>('/pos/promo/quota', { keys: keys.join(',') }),
+    )
+    if (quotaBlock) return toast.error(quotaBlock)
     // QR: tạo đơn chờ chuyển khoản ngay (giữ tồn 5 phút), hộp QR mở khi máy chủ trả đơn.
     if (mode === 'qr') {
       if (activeTab(useCart.getState()).exchange) return toast.error('Đổi hàng: thanh toán phần chênh bằng tiền mặt hoặc nhiều hình thức.')

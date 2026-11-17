@@ -65,6 +65,8 @@ export const POS_MODULE_ROUTES = [
   ['GET', '/pos/customers/:id/loyalty'],
   // NT-BH-020 bước 2: tra voucher đổi điểm ở module loyalty.
   ['GET', '/pos/loyalty/vouchers/:code'],
+  // NT-BH-025: lượt còn của chương trình khuyến mại có hạn mức ở cửa hàng (báo trước khi thanh toán).
+  ['GET', '/pos/promo/quota'],
 ] as const
 
 export type HandlerGroup = keyof typeof groups | 'posModule'

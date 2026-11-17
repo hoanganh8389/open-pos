@@ -4,6 +4,7 @@ import type { OrderDraft, PaymentDraft } from '@/api/types'
 import { tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
 import { draftLines, selectionsOf, type PricedTab } from '@/features/promotions/pricing'
 import { returnErrorMessage } from '@/features/returns/returnErrors'
+import { promoQuotaMessage } from './promoQuota'
 
 // Luồng chốt đơn (docs 07 §4), phần không dính giao diện:
 // kiểm trước khi gửi → dựng OrderDraft → gửi (src/api/orders.ts tự gửi lại cùng key) → phân loại kết quả.
@@ -101,6 +102,10 @@ export function classifyFailure(err: unknown, nameOf: (sku: string) => string = 
   if (err.code === 'STOCK_SHORT' && Array.isArray(err.details) && err.details.length) {
     const parts = (err.details as { sku: string; need: number; have: number }[]).map((d) => `${nameOf(d.sku)} cần ${d.need}, tồn ${Math.max(d.have, 0)}`)
     message = `Không đủ tồn: ${parts.join('; ')}. Giảm số lượng hoặc bỏ dòng rồi thanh toán lại.`
+  }
+  // Chương trình khuyến mại hết lượt ở cửa hàng (kế toán NT-BH-025, POS_PROMO_QUOTA): nêu chương trình, đã dùng / hạn mức.
+  if (err.code === 'PROMO_QUOTA' && Array.isArray(err.details) && err.details.length) {
+    message = promoQuotaMessage(err.details as { key: string; quota: number; used: number }[])
   }
   // Đổi hàng bị kế toán chặn (NT-BH-024): đơn có MST, quà đổi điểm, chưa có kho hàng lỗi — câu dễ hiểu.
   message = returnErrorMessage(err.code, err.details, nameOf) ?? message

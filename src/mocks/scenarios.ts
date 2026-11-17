@@ -15,6 +15,8 @@ export const SCENARIOS = [
   'einvoice_fail',
   /** API kế toán (module pos) chết, WP vẫn sống: máy bán sang chế độ dự phòng (docs 16). */
   'pg_down',
+  /** Kế toán NT-BH-025: mọi chương trình khuyến mại máy hỏi đều đã hết lượt ở cửa hàng (báo trước khi thanh toán). */
+  'promo_quota_exhausted',
 ] as const
 
 export type Scenario = (typeof SCENARIOS)[number]

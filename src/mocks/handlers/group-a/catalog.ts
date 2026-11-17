@@ -54,6 +54,15 @@ export const catalogHandlers = [
     return ok({ branch: { code: 'CN01', name: 'Cửa hàng thử' }, rows })
   }),
 
+  // NT-BH-025: lượt còn của khuyến mại có hạn mức — khuyến mãi giả không có hạn mức; kịch bản promo_quota_exhausted: mọi mã hỏi đều hết lượt.
+  http.get(url('/pos/promo/quota'), async ({ request }) => {
+    const blocked = await guardA(request)
+    if (blocked) return blocked
+    const keys = (new URL(request.url).searchParams.get('keys') ?? '').split(',').filter(Boolean)
+    const items = isActive('promo_quota_exhausted') ? keys.map((key) => ({ key, quota: 2, used: 2, left: 0 })) : []
+    return ok({ branch: 'CN01', items })
+  }),
+
   http.get(url('/pos/stock'), async ({ request }) => {
     const blocked = await guardA(request)
     if (blocked) return blocked
