@@ -28,11 +28,15 @@ test.describe('đơn vị tính', () => {
     await expect(result).toContainText(`${SKU.dielac110} · Lốc_4`)
   })
 
-  test('ĐVT chưa khai giá: bán giá 0, có ghi chú trên dòng', async ({ page }) => {
+  // NT-BH-022 (17/11/2026): ĐVT chưa có giá ở cửa hàng thì không bán — dòng ghi chú, thanh toán bị chặn.
+  test('ĐVT chưa khai giá: dòng ghi chú, thanh toán bị chặn', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.dielac180)
     await page.getByRole('combobox', { name: `ĐVT ${SKU.dielac180}` }).selectOption('Thùng_48')
     await expect(rows(page).first()).toContainText('chưa khai giá')
+    await page.keyboard.press('F9')
+    await expect(page.getByText('chưa có giá ở cửa hàng — báo kế toán khai giá')).toBeVisible()
+    await expect(page.getByRole('dialog', { name: /Thanh toán/ })).toHaveCount(0)
   })
 
   test('cổng kiểm giỏ: 1 thùng mà tồn 35 hộp → tự hạ xuống lốc, báo, bấm lại mới thanh toán', async ({ page }) => {

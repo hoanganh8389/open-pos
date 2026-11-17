@@ -6,7 +6,20 @@ import type { CartProduct, CartState } from './cartLogic'
 // server vẫn kiểm lại. Tồn theo đơn vị nhỏ nhất.
 
 /** Lý do không cho thêm (null = được thêm). `available`: tồn bên giữ tồn trả về; undefined = không biết. */
+/**
+ * NT-BH-022 (17/11/2026): mã × ĐVT chưa có giá ở cửa hàng thì không bán (máy chủ từ chối POS_NO_PRICE). Hàng Nội bộ và mã không gửi
+ * thuế (quà / bill Z 0đ) không cần giá.
+ */
+export function noPriceReason(product: CartProduct, unitName?: string): string | null {
+  if (product.variant === 'internal' || product.sendTax === false) return null
+  const unit = (unitName ? findSaleUnit(product.units, unitName) : null) ?? preferredSaleUnit(product.units)
+  if (unit && unit.price !== null && unit.price > 0) return null
+  return `${product.name}${unit ? ` (${unit.unit})` : ''} chưa có giá ở cửa hàng — báo kế toán khai giá.`
+}
+
 export function addBlockReason(state: CartState, product: CartProduct, available: number | undefined, qty = 1, unitName?: string): string | null {
+  const noPrice = noPriceReason(product, unitName)
+  if (noPrice) return noPrice
   if (available === undefined) return null
   const unit = (unitName ? findSaleUnit(product.units, unitName) : null) ?? preferredSaleUnit(product.units)
   if (!unit) return null

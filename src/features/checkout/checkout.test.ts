@@ -19,15 +19,16 @@ describe('kiểm trước khi thanh toán', () => {
 })
 
 describe('dựng đơn gửi server', () => {
-  it('id đơn = id tab, giá niêm yết từng dòng, tổng gồm thuế, giảm giá tay đi theo dòng', () => {
+  it('id đơn = id tab, giá niêm yết từng dòng, tổng gồm thuế; không có giảm tay (NT-BH-022)', () => {
     let s = addProduct(initialCart(NOW), biomil, NOW, 2)
     s = setDiscount(s, activeTab(s).lines[0]!.lineId, { kind: 'amount', value: 2000 }, NOW)
     const tab = activeTab(s)
     const d = buildDraft(tab, ctx, { mode: 'cash', cashGiven: 700000 })
     expect(d.id).toBe(tab.id)
     expect(d.reservedCode).toBe('26001BT10000')
-    expect(d.lines[0]).toMatchObject({ sku: '100021001', unitQty: 2, clientUnitPrice: 325000, manualDiscount: { kind: 'amount', value: 2000 } })
-    expect(d.clientTotal).toBe(648000)
+    expect(d.lines[0]).toMatchObject({ sku: '100021001', unitQty: 2, clientUnitPrice: 325000 })
+    expect(d.lines[0]!.manualDiscount).toBeUndefined()
+    expect(d.clientTotal).toBe(650000)
   })
 
   it('không có số phiếu giữ trước thì không gửi trường reservedCode', () => {

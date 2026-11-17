@@ -27,6 +27,9 @@ export function precheck(tab: InvoiceTab, ctx: Pick<CheckoutContext, 'minTotal'>
   if (tab.lines.length === 0) return 'Giỏ hàng trống.'
   const totals = priced?.totals ?? tabTotals(tab)
   if (totals.untaxedSkus.length > 0) return `Mã ${totals.untaxedSkus.join(', ')} chưa khai thuế, chưa bán được.`
+  // NT-BH-022 (17/11/2026): ĐVT chưa có giá ở cửa hàng thì không bán (trừ hàng Nội bộ / mã không gửi thuế).
+  const noPrice = tab.lines.filter((l) => l.unitPrice <= 0 && l.product.variant !== 'internal' && l.product.sendTax !== false)
+  if (noPrice.length > 0) return `${noPrice.map((l) => `${l.product.name} (${l.unit})`).join(', ')} chưa có giá ở cửa hàng — báo kế toán khai giá.`
   if (totals.total < ctx.minTotal) return `Tổng đơn phải từ ${formatVnd(ctx.minTotal)}đ.`
   return null
 }
@@ -87,6 +90,11 @@ export function classifyFailure(err: unknown, nameOf: (sku: string) => string = 
   if (err.code === 'OUT_OF_STOCK' && Array.isArray(err.details)) {
     const parts = (err.details as { sku: string; available: number }[]).map((d) => `${nameOf(d.sku)} còn ${Math.max(d.available, 0)}`)
     message = `${err.message} ${parts.join('; ')}.`
+  }
+  // Kế toán chặn bán mã chưa có giá ở cửa hàng (NT-BH-022, POS_NO_PRICE): nêu tên hàng + ĐVT.
+  if (err.code === 'NO_PRICE' && Array.isArray(err.details) && err.details.length) {
+    const parts = (err.details as { sku: string; unit: string }[]).map((d) => `${nameOf(d.sku)} (${d.unit})`)
+    message = `Chưa có giá ở cửa hàng: ${parts.join('; ')}. Báo kế toán khai giá rồi bán lại.`
   }
   // Kế toán chặn bán quá tồn (NT-BH-021, POS_STOCK_SHORT): ghép tên hàng thay mã, kèm số cần / tồn.
   if (err.code === 'STOCK_SHORT' && Array.isArray(err.details) && err.details.length) {

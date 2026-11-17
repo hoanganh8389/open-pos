@@ -2,18 +2,17 @@ import { expect, test } from '@playwright/test'
 import { SKU, openSale, payable, rows, scan } from './helpers'
 
 test.describe('giỏ hàng nhiều tab', () => {
-  test('sửa SL, giảm %, tổng gồm thuế đúng', async ({ page }) => {
+  // NT-BH-022 (17/11/2026): thu ngân không giảm tay — dòng hàng không còn ô nhập giảm.
+  test('sửa SL, không có ô giảm tay, tổng gồm thuế đúng', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.biomil400)
     await scan(page, SKU.kun)
     const qty = page.getByLabel(`Số lượng ${SKU.biomil400}`)
     await qty.fill('3')
     await qty.press('Enter')
-    const pct = page.getByLabel(`Chiết khấu % ${SKU.kun}`)
-    await pct.fill('10')
-    await pct.press('Enter')
-    // 3 × 325.000 + (14.000 − 10%) = 975.000 + 12.600
-    await expect(payable(page)).toContainText('987.600')
+    await expect(page.getByLabel(`Chiết khấu % ${SKU.kun}`)).toHaveCount(0)
+    // 3 × 325.000 + 14.000
+    await expect(payable(page)).toContainText('989.000')
   })
 
   test('tải lại trang: còn đủ các hoá đơn, đúng tab đang mở', async ({ page }) => {

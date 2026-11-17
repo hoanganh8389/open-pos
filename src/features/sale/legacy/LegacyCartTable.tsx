@@ -16,7 +16,7 @@ const COLS = ['stt', 'sku', 'name', 'qty', 'unit', 'price', 'stock', 'tax', 'dis
 
 export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
   const tab = useActiveTab()
-  const { setQty, setUnit, setDiscount, removeLine, setGiftQty } = useCart()
+  const { setQty, setUnit, removeLine, setGiftQty } = useCart()
   const tabs = useCart((s) => s.tabs)
   const held = useMemo(() => heldQtyBySku({ tabs, activeId: tab.id }, tab.id), [tabs, tab.id])
   const stock = useStock([...new Set(tab.lines.map((l) => l.product.sku))])
@@ -46,7 +46,6 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
   const qtyTotal = computed.reduce((t, c) => t + c.l.qty, 0) + giftLines.reduce((t, g) => t + g.qty, 0)
   const discountTotal = computed.reduce((t, c) => t + c.lineDiscount, 0)
   const rows = computed.map(({ l, chargedQty, a, lineDiscount }, i) => {
-    const d = l.manualDiscount
     const available = availableOf(l.product.sku)
     // Tồn theo đơn vị nhỏ nhất, quy về ĐVT của dòng; các hoá đơn khác đang giữ thì trừ ra (như màn cũ ghi "(−x)").
     const otherBase = held.get(l.product.sku) ?? 0
@@ -147,27 +146,12 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
             </span>
           )}
         </td>
-        <td data-cell-key="discount_percent" className="pos-manual-discount-cell" title="Nhập chiết khấu % của dòng">
-          <NumberCell
-            plain
-            className="pos-manual-discount-input"
-            disabled={locked}
-            aria-label={`Chiết khấu % ${l.product.sku}`}
-            format="percent"
-            value={d?.kind === 'percent' ? d.value : undefined}
-            onCommit={(v) => setDiscount(l.lineId, v ? { kind: 'percent', value: v } : undefined)}
-          />
+        {/* NT-BH-022 (17/11/2026): thu ngân không giảm tay — hai ô chỉ hiện giảm theo chương trình khuyến mại. */}
+        <td data-cell-key="discount_percent" title="Chỉ giảm theo chương trình khuyến mại (thu ngân không giảm tay)">
+          {lineDiscount > 0 && a.gross + lineDiscount > 0 ? <span>{Math.round((lineDiscount / (a.gross + lineDiscount)) * 1000) / 10}%</span> : null}
         </td>
-        <td data-cell-key="discount_value" className="pos-manual-discount-cell" title="Nhập tổng tiền chiết khấu của dòng">
-          <NumberCell
-            plain
-            className="pos-manual-discount-input"
-            disabled={locked}
-            aria-label={`Chiết khấu tiền ${l.product.sku}`}
-            format="money"
-            value={d?.kind === 'amount' ? d.value : lineDiscount > 0 && !d ? lineDiscount : undefined}
-            onCommit={(v) => setDiscount(l.lineId, v ? { kind: 'amount', value: v } : undefined)}
-          />
+        <td data-cell-key="discount_value" title="Chỉ giảm theo chương trình khuyến mại (thu ngân không giảm tay)">
+          {lineDiscount > 0 ? <span aria-label={`Chiết khấu tiền ${l.product.sku}`}>{n(lineDiscount)}</span> : null}
         </td>
         <td data-cell-key="total">
           <span>{n(a.gross)}</span>

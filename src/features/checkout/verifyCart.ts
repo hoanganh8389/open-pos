@@ -42,6 +42,11 @@ export async function verifyCart(
   const changes: CartIssue[] = []
   const blockers: CartIssue[] = []
   for (const l of tab.lines) {
+    // NT-BH-022: dòng bán của mã cần giá (quà nằm ở phần khuyến mại, không ở dòng giỏ) mà ĐVT đang chọn chưa có giá → không thanh toán được.
+    if (l.unitPrice <= 0 && l.product.variant !== 'internal' && l.product.sendTax !== false) {
+      blockers.push({ lineId: l.lineId, sku: l.product.sku, name: l.product.name, message: `${l.product.name} (${l.unit}) chưa có giá ở cửa hàng — báo kế toán khai giá.` })
+      continue
+    }
     const sameTabOtherLines = tab.lines
       .filter((o) => o !== l && o.product.sku === l.product.sku)
       .reduce((sum, o) => sum + o.qty * o.ratio, 0)

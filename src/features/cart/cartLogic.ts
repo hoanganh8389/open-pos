@@ -270,9 +270,9 @@ export function setQty(state: CartState, lineId: string, qty: number, now: numbe
   return updateLines(state, now, (lines) => lines.map((l) => (l.lineId === lineId ? { ...l, qty } : l)))
 }
 
+/** NT-BH-022 (17/11/2026): thu ngân không giảm tay — chỉ còn bỏ giảm (đặt undefined); đặt giảm mới không có tác dụng. */
 export function setDiscount(state: CartState, lineId: string, discount: ManualDiscount | undefined, now: number): CartState {
-  const valid = !discount || (discount.value > 0 && (discount.kind === 'amount' || discount.value <= 100))
-  if (!valid) return state
+  if (discount) return state
   return updateLines(state, now, (lines) =>
     lines.map((l) => (l.lineId === lineId ? { ...l, manualDiscount: discount } : l)),
   )
@@ -395,7 +395,10 @@ export type StoredCartLine = Omit<CartLine, 'unit' | 'ratio' | 'unitPrice' | 'pr
 /** Nạp giỏ từ IndexedDB: dòng cũ coi như bán theo ĐVT gốc với giá niêm yết. */
 export function upgradeLine(l: StoredCartLine): CartLine {
   const product = { ...l.product, units: l.product.units ?? productUnits(l.product) }
-  return { ...l, product, unit: l.unit ?? product.unitName, ratio: l.ratio ?? 1, unitPrice: l.unitPrice ?? product.price }
+  // NT-BH-022 (17/11/2026): thu ngân không giảm tay — giỏ lưu từ trước còn giảm tay thì bỏ (máy chủ từ chối POS_MANUAL_DISCOUNT).
+  const rest: StoredCartLine = { ...l }
+  delete rest.manualDiscount
+  return { ...rest, product, unit: l.unit ?? product.unitName, ratio: l.ratio ?? 1, unitPrice: l.unitPrice ?? product.price }
 }
 
 /**

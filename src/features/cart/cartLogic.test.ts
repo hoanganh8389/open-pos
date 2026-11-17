@@ -39,11 +39,13 @@ describe('dòng hàng', () => {
     expect(activeTab(s).lines.map((l) => [l.product.sku, l.qty])).toEqual([['100021001', 2], ['160219001', 1]])
   })
 
-  it('dòng đã giảm giá tay thì thêm mới thành dòng riêng', () => {
+  // NT-BH-022 (17/11/2026): thu ngân không giảm tay — đặt giảm không có tác dụng; thêm lại cùng mã thì cộng vào dòng cũ.
+  it('không giảm tay: đặt giảm không đổi giỏ; thêm lại cùng mã cộng vào dòng cũ', () => {
     let s = addProduct(initialCart(NOW), biomil, NOW)
-    s = setDiscount(s, activeTab(s).lines[0]!.lineId, { kind: 'percent', value: 10 }, NOW)
+    expect(setDiscount(s, activeTab(s).lines[0]!.lineId, { kind: 'percent', value: 10 }, NOW)).toBe(s)
     s = addProduct(s, biomil, NOW)
-    expect(activeTab(s).lines).toHaveLength(2)
+    expect(activeTab(s).lines).toHaveLength(1)
+    expect(activeTab(s).lines[0]!.qty).toBe(2)
   })
 
   it('sửa số lượng: chỉ nhận số > 0', () => {
@@ -55,15 +57,10 @@ describe('dòng hàng', () => {
     expect(activeTab(s).lines[0]!.qty).toBe(5)
   })
 
-  it('giảm giá: % không quá 100, giá trị phải dương; bỏ giảm bằng undefined', () => {
-    let s = addProduct(initialCart(NOW), biomil, NOW)
-    const id = activeTab(s).lines[0]!.lineId
-    expect(setDiscount(s, id, { kind: 'percent', value: 120 }, NOW)).toBe(s)
-    expect(setDiscount(s, id, { kind: 'amount', value: 0 }, NOW)).toBe(s)
-    s = setDiscount(s, id, { kind: 'amount', value: 5000 }, NOW)
-    expect(activeTab(s).lines[0]!.manualDiscount).toEqual({ kind: 'amount', value: 5000 })
-    s = setDiscount(s, id, undefined, NOW)
-    expect(activeTab(s).lines[0]!.manualDiscount).toBeUndefined()
+  it('giỏ lưu từ trước còn giảm tay: tải lên thì bỏ giảm (NT-BH-022)', () => {
+    const s = addProduct(initialCart(NOW), biomil, NOW)
+    const stored = { ...activeTab(s).lines[0]!, manualDiscount: { kind: 'amount' as const, value: 5000 } }
+    expect(upgradeLine(stored).manualDiscount).toBeUndefined()
   })
 
   it('xoá dòng', () => {
@@ -72,10 +69,9 @@ describe('dòng hàng', () => {
     expect(activeTab(s).lines.map((l) => l.product.sku)).toEqual(['160219001'])
   })
 
-  it('tổng tab gồm giảm giá và thuế', () => {
-    let s = addProduct(initialCart(NOW), biomil, NOW, 2)
-    s = setDiscount(s, activeTab(s).lines[0]!.lineId, { kind: 'amount', value: 2000 }, NOW)
-    expect(tabTotals(activeTab(s))).toMatchObject({ subtotal: 600000, tax: 48000, total: 648000 })
+  it('tổng tab gồm thuế', () => {
+    const s = addProduct(initialCart(NOW), biomil, NOW, 2)
+    expect(tabTotals(activeTab(s))).toMatchObject({ total: 650000 })
   })
 })
 
