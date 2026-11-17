@@ -2103,6 +2103,13 @@ export interface components {
             lineTotal: components["schemas"]["Vnd"];
             /** @description Đã hoàn cho dòng ở các phiếu trước */
             refundedAmount: components["schemas"]["Vnd"];
+            /** @description Quà đổi bằng điểm (giftKey lp:…): không trả được, returnableQty = 0 (NT-BH-024) */
+            loyaltyGift?: boolean;
+            /**
+             * @description Lý do dòng không trả được
+             * @enum {string}
+             */
+            notReturnable?: "LOYALTY_GIFT";
         };
         Returnable: {
             order: components["schemas"]["Order"];
@@ -2124,6 +2131,12 @@ export interface components {
             promoSkus?: {
                 [key: string]: string[];
             };
+            /** @description Đơn có người mua hoá đơn kèm MST (coi là đã xuất hoá đơn): máy bán không trả / đổi, kế toán lập phiếu trả (NT-BH-024); blockers có TAX_INVOICE */
+            taxInvoice?: {
+                taxCode: string;
+            } | null;
+            /** @description Kho KTL nhận hàng lỗi / hết hạn của cửa hàng; null = chưa khai (chọn "Lỗi – hết hạn" sẽ bị từ chối) */
+            badWarehouse?: string | null;
         };
         ReturnDraft: {
             /** @description UUID v7 do client sinh */
@@ -2133,6 +2146,7 @@ export interface components {
                 lineId: string;
                 /** @description Số lượng hoàn theo ĐVT đã bán */
                 qty: number;
+                condition?: components["schemas"]["ReturnCondition"];
             }[];
             /** @description PaymentMethod.code (tiền mặt / chuyển khoản; đổi hàng: doi_tru) */
             refundMethod: string;
@@ -2140,6 +2154,11 @@ export interface components {
             note?: string;
             approval?: components["schemas"]["ReturnApproval"];
         };
+        /**
+         * @description Tình trạng hàng trả (NT-BH-024): good = nguyên vẹn → kho bán; bad = lỗi / hết hạn → kho KTL của cửa hàng. Mặc định good
+         * @enum {string}
+         */
+        ReturnCondition: "good" | "bad";
         ReturnLine: {
             lineId: string;
             sku: string;
@@ -2150,6 +2169,9 @@ export interface components {
             isGift: boolean;
             /** @description Tiền hoàn của dòng: phần đã trả theo tỉ lệ số lượng; hoàn hết phần còn lại thì đúng số còn lại */
             refund: components["schemas"]["Vnd"];
+            condition?: components["schemas"]["ReturnCondition"];
+            /** @description Kho nhận hàng lỗi (KTL); trống = kho bán */
+            warehouseCode?: string;
         };
         ReturnOrder: {
             id: string;

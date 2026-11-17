@@ -3,6 +3,7 @@ import { ApiError } from '@/api/client'
 import type { OrderDraft, PaymentDraft } from '@/api/types'
 import { tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
 import { draftLines, selectionsOf, type PricedTab } from '@/features/promotions/pricing'
+import { returnErrorMessage } from '@/features/returns/returnErrors'
 
 // Luồng chốt đơn (docs 07 §4), phần không dính giao diện:
 // kiểm trước khi gửi → dựng OrderDraft → gửi (src/api/orders.ts tự gửi lại cùng key) → phân loại kết quả.
@@ -101,6 +102,8 @@ export function classifyFailure(err: unknown, nameOf: (sku: string) => string = 
     const parts = (err.details as { sku: string; need: number; have: number }[]).map((d) => `${nameOf(d.sku)} cần ${d.need}, tồn ${Math.max(d.have, 0)}`)
     message = `Không đủ tồn: ${parts.join('; ')}. Giảm số lượng hoặc bỏ dòng rồi thanh toán lại.`
   }
+  // Đổi hàng bị kế toán chặn (NT-BH-024): đơn có MST, quà đổi điểm, chưa có kho hàng lỗi — câu dễ hiểu.
+  message = returnErrorMessage(err.code, err.details, nameOf) ?? message
   // Câu cố định của máy không nêu mã: ghép tên hàng từ details [{ sku }] (API giả và module pos của kế toán cùng khuôn).
   if ((err.code === 'TAX_NOT_DECLARED' || err.code === 'NOT_SELLABLE') && Array.isArray(err.details) && err.details.length) {
     const names = (err.details as { sku?: unknown }[]).flatMap((d) => (typeof d.sku === 'string' ? [nameOf(d.sku)] : []))

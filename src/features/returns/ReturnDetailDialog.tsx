@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { ReturnRow } from './returnRows'
+import { CONDITION_LABEL } from './returnErrors'
 
 // Chi tiết phiếu hoàn (POS cũ #return-detail-modal ở pos-return-history.php): mã + giờ, đơn gốc, khách, SĐT, hàng hoàn
 // (mã, số lượng, tiền), số món, tổng tiền, lý do. Dữ liệu có sẵn trên dòng danh sách nên không gọi API. Thu ngân: phiếu
@@ -39,6 +40,7 @@ export function ReturnDetailDialog({ row, onClose, onOpenOrder }: { row: ReturnR
                       <div className="text-muted-foreground">{l.sku}</div>
                       <div className="text-muted-foreground">
                         ×{l.qty.toLocaleString('vi-VN')} {l.unitName}
+                        {l.condition === 'bad' && ` · ${CONDITION_LABEL.bad}${l.warehouseCode ? ` → ${l.warehouseCode}` : ''}`}
                       </div>
                     </div>
                     <div className="shrink-0 text-right font-medium">{formatVnd(l.refund)}</div>

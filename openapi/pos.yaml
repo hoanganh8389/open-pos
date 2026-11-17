@@ -1582,6 +1582,8 @@ components:
         returnableQty: { type: number }
         lineTotal: { $ref: '#/components/schemas/Vnd', description: Khách đã trả cho dòng (sau giảm giá, gồm thuế) }
         refundedAmount: { $ref: '#/components/schemas/Vnd', description: Đã hoàn cho dòng ở các phiếu trước }
+        loyaltyGift: { type: boolean, description: 'Quà đổi bằng điểm (giftKey lp:…): không trả được, returnableQty = 0 (NT-BH-024)' }
+        notReturnable: { type: string, enum: [LOYALTY_GIFT], description: Lý do dòng không trả được }
 
     Returnable:
       type: object
@@ -1605,6 +1607,14 @@ components:
           type: object
           description: Mã hàng chính của từng chương trình có quà trong đơn (tính quà phải trả kèm, pos-core requiredGiftReturns)
           additionalProperties: { type: array, items: { type: string } }
+        taxInvoice:
+          type: object
+          nullable: true
+          description: 'Đơn có người mua hoá đơn kèm MST (coi là đã xuất hoá đơn): máy bán không trả / đổi, kế toán lập phiếu trả (NT-BH-024); blockers có TAX_INVOICE'
+          required: [taxCode]
+          properties:
+            taxCode: { type: string }
+        badWarehouse: { type: string, nullable: true, description: 'Kho KTL nhận hàng lỗi / hết hạn của cửa hàng; null = chưa khai (chọn "Lỗi – hết hạn" sẽ bị từ chối)' }
 
     ReturnDraft:
       type: object
@@ -1621,10 +1631,16 @@ components:
             properties:
               lineId: { type: string }
               qty: { type: number, exclusiveMinimum: 0, description: Số lượng hoàn theo ĐVT đã bán }
+              condition: { $ref: '#/components/schemas/ReturnCondition' }
         refundMethod: { type: string, description: 'PaymentMethod.code (tiền mặt / chuyển khoản; đổi hàng: doi_tru)' }
         reason: { type: string, minLength: 1 }
         note: { type: string }
         approval: { $ref: '#/components/schemas/ReturnApproval' }
+
+    ReturnCondition:
+      type: string
+      enum: [good, bad]
+      description: 'Tình trạng hàng trả (NT-BH-024): good = nguyên vẹn → kho bán; bad = lỗi / hết hạn → kho KTL của cửa hàng. Mặc định good'
 
     ReturnLine:
       type: object
@@ -1638,6 +1654,8 @@ components:
         qty: { type: number }
         isGift: { type: boolean }
         refund: { $ref: '#/components/schemas/Vnd', description: 'Tiền hoàn của dòng: phần đã trả theo tỉ lệ số lượng; hoàn hết phần còn lại thì đúng số còn lại' }
+        condition: { $ref: '#/components/schemas/ReturnCondition' }
+        warehouseCode: { type: string, description: Kho nhận hàng lỗi (KTL); trống = kho bán }
 
     ReturnOrder:
       type: object

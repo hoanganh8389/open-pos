@@ -17,12 +17,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { NumberCell } from '@/shared/ui/NumberCell'
 import { Select } from '@/shared/ui/page'
 import { refundFor } from './refund'
+import { CONDITION_LABEL, returnErrorMessage, taxInvoiceNotice, type ReturnCondition } from './returnErrors'
 
 // Hoàn hàng từ đơn cũ (POS cũ: prepare_return_order → commit_return_order). Chọn số lượng từng dòng, tiền hoàn tính
 // sẵn theo số khách đã trả; hoàn bằng tiền mặt hoặc chuyển khoản.
 // #22 (họp kế toán 04/11): quà trả theo hàng chính (tự điền số quà phải trả); quá hạn đổi trả phải có người duyệt + lý
 // do; đơn của shop khác chỉ hoàn được khi cùng MST. "Đổi hàng": giữ phiếu hoàn này làm phần đối trừ, mở hoá đơn mới ở
 // màn bán; khi thanh toán, phiếu hoàn + đơn mới gửi cùng lúc (POST /pos/exchanges).
+// NT-BH-024: mỗi dòng chọn tình trạng (Nguyên vẹn → kho bán; Lỗi – hết hạn → kho hàng trả lại của cửa hàng); quà đổi điểm
+// không trả được; đơn đã xuất hoá đơn có MST thì không trả / đổi ở quầy (chuyển kế toán).
 
 type Props = { orderId: string | null; onClose: () => void; onDone?: (r: ReturnOrder) => void }
 
@@ -40,6 +43,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
   const queryClient = useQueryClient()
   const methods = (boot.data?.paymentMethods ?? []).filter((m) => m.kind === 'cash' || m.kind === 'transfer')
   const [qty, setQty] = useState<Record<string, number>>({})
+  const [cond, setCond] = useState<Record<string, ReturnCondition>>({})
   const [method, setMethod] = useState('')
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
@@ -55,7 +59,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
   const need = useMemo(
     () =>
       requiredGiftReturns(
-        lines.map((l) => ({ lineId: l.lineId, sku: l.sku, isGift: l.isGift, ...(l.promotionId ? { promotionId: l.promotionId } : {}), soldQty: l.soldQty, returnedQty: l.returnedQty })),
+        lines.filter((l) => !l.loyaltyGift).map((l) => ({ lineId: l.lineId, sku: l.sku, isGift: l.isGift, ...(l.promotionId ? { promotionId: l.promotionId } : {}), soldQty: l.soldQty, returnedQty: l.returnedQty })),
         new Map(Object.entries(qty)),
         (id) => info.data?.promoSkus?.[String(id)] ?? null,
       ),
@@ -66,7 +70,13 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
   const total = picked.reduce((t, l) => t + refundFor(l, effQty(l.lineId)), 0)
   // Mặc định hoàn tiền mặt như POS cũ (danh mục kế toán có thể xếp chuyển khoản lên trước).
   const refundMethod = method || methods.find((m) => m.kind === 'cash')?.code || methods[0]?.code || ''
+  const taxInvoice = info.data?.taxInvoice ?? null
   const blockers = info.data?.blockers ?? []
+  // Câu MST hiện riêng (ngắn, chỉ việc cho thu ngân); vẫn tính là lý do chặn.
+  const shownBlockers = taxInvoice ? blockers.filter((b) => b.code !== 'TAX_INVOICE') : blockers
+  const blocked = blockers.length > 0 || taxInvoice !== null
+  // Server báo null = cửa hàng chưa khai kho hàng trả lại (máy chủ cũ không gửi trường này → không khoá).
+  const noBadWarehouse = info.data?.badWarehouse === null
   const late = !!info.data?.late
   const approvalOk = !late || (approvedBy.trim() !== '' && approvalNote.trim() !== '')
 
@@ -74,7 +84,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
     return {
       id: ids.id,
       orderId,
-      lines: picked.map((l) => ({ lineId: l.lineId, qty: effQty(l.lineId) })),
+      lines: picked.map((l) => ({ lineId: l.lineId, qty: effQty(l.lineId), condition: cond[l.lineId] ?? 'good' })),
       refundMethod: refund,
       reason: reason.trim(),
       ...(note.trim() ? { note: note.trim() } : {}),
@@ -83,6 +93,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
   }
 
   function exchange() {
+    if (blocked) return
     if (!picked.length) return toast.error('Chọn hàng khách trả.')
     if (!reason.trim()) return toast.error('Nhập lý do đổi.')
     if (!approvalOk) return toast.error('Quá hạn đổi trả: nhập người duyệt và lý do.')
@@ -93,6 +104,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
   }
 
   async function submit() {
+    if (blocked) return
     if (!picked.length) return toast.error('Chọn số lượng cần hoàn.')
     if (!reason.trim()) return toast.error('Nhập lý do hoàn.')
     if (!approvalOk) return toast.error('Quá hạn đổi trả: nhập người duyệt và lý do.')
@@ -105,7 +117,8 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
       onDone?.(data)
       onClose()
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Không gửi được phiếu hoàn, thử lại.')
+      const nameOf = (sku: string) => lines.find((l) => l.sku === sku)?.name ?? sku
+      toast.error(e instanceof ApiError ? (returnErrorMessage(e.code, e.details, nameOf) ?? e.message) : 'Không gửi được phiếu hoàn, thử lại.')
     } finally {
       setSending(false)
     }
@@ -121,7 +134,12 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
           {info.data ? ` · hạn đổi trả ${info.data.deadline.split('-').reverse().join('/')}` : ''}
         </DialogDescription>
       </DialogHeader>
-      {blockers.map((b) => (
+      {taxInvoice && (
+        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+          {taxInvoiceNotice(taxInvoice.taxCode)}
+        </p>
+      )}
+      {shownBlockers.map((b) => (
         <p key={b.code} role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {b.message}
         </p>
@@ -145,6 +163,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
             <TableHead className="text-right">Đã bán</TableHead>
             <TableHead className="text-right">Đã hoàn</TableHead>
             <TableHead className="w-24 text-right">Hoàn lần này</TableHead>
+            <TableHead className="w-36">Tình trạng</TableHead>
             <TableHead className="text-right">Tiền hoàn</TableHead>
           </TableRow>
         </TableHeader>
@@ -165,7 +184,9 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
               <TableCell className="text-right">{l.soldQty}</TableCell>
               <TableCell className="text-right">{l.returnedQty}</TableCell>
               <TableCell>
-                {l.returnableQty > 0 ? (
+                {l.loyaltyGift ? (
+                  <span className="block text-right text-xs text-muted-foreground">Không trả được (quà đổi điểm)</span>
+                ) : l.returnableQty > 0 ? (
                   <NumberCell
                     aria-label={`Hoàn ${l.sku}`}
                     value={need.has(l.lineId) ? effQty(l.lineId) : qty[l.lineId]}
@@ -174,6 +195,23 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
                   />
                 ) : (
                   <span className="block text-right text-muted-foreground">Hết</span>
+                )}
+              </TableCell>
+              <TableCell>
+                {!l.loyaltyGift && l.returnableQty > 0 && (
+                  <Select
+                    aria-label={`Tình trạng ${l.sku}`}
+                    className="w-full"
+                    value={cond[l.lineId] ?? 'good'}
+                    disabled={blocked}
+                    onChange={(e) => setCond((c) => ({ ...c, [l.lineId]: e.target.value as ReturnCondition }))}
+                  >
+                    <option value="good">{CONDITION_LABEL.good}</option>
+                    <option value="bad" disabled={noBadWarehouse}>
+                      {CONDITION_LABEL.bad}
+                      {noBadWarehouse ? ' (shop chưa có kho hàng lỗi)' : ''}
+                    </option>
+                  </Select>
                 )}
               </TableCell>
               <TableCell className="text-right">
@@ -209,10 +247,10 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
         <Button variant="outline" onClick={onClose}>
           Đóng
         </Button>
-        <Button variant="outline" disabled={sending || !picked.length || blockers.length > 0} onClick={exchange}>
+        <Button variant="outline" disabled={sending || !picked.length || blocked} onClick={exchange}>
           Đổi hàng
         </Button>
-        <Button disabled={sending || !picked.length || blockers.length > 0} onClick={() => void submit()}>
+        <Button disabled={sending || !picked.length || blocked} onClick={() => void submit()}>
           {sending && <Loader2 className="animate-spin" />} Xác nhận hoàn
         </Button>
       </DialogFooter>

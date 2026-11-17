@@ -3,7 +3,7 @@ import { isReturnLate, matchesAllWords, normalizePhone, requestHash, requiredGif
 import type { Dashboard, MethodAmount, Order, OrderBranch, Returnable, ReturnableLine, ReturnDraft, ReturnOrder, ShiftCloseDraft, ShiftReport, ShiftSummary } from '@/api/types'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { refundFor } from '@/features/returns/refund'
-import { BRANCH_TAX_CODE, PAYMENT_METHODS, RETURN_POLICY, SALE_SOURCES, currentPromotions, db, nextReturnCode } from '../../db'
+import { BAD_RETURN_WAREHOUSE, BRANCH_TAX_CODE, PAYMENT_METHODS, RETURN_POLICY, SALE_SOURCES, currentPromotions, db, nextReturnCode } from '../../db'
 import { fail, guard, ok, url } from '../../respond'
 
 // 🧪 FAKE nhóm B: màn sau bán (Đơn hàng, Hoàn hàng, Khách hàng, Tổng quan, Chốt ca). Hợp đồng: docs 06 §2.6, §2.11,
@@ -103,6 +103,8 @@ export function returnableOf(order: Order, today = localBusinessDate()): Returna
   const done = returnedOf(order.id)
   const lines: ReturnableLine[] = [...order.lines, ...(order.zBill?.lines ?? [])].map((l) => {
     const returnedQty = done.qty.get(l.lineId) ?? 0
+    // NT-BH-024: quà đổi bằng điểm (giftKey lp:…) không trả được.
+    const loyaltyGift = !!l.isGift && !!l.giftKey?.startsWith('lp:')
     return {
       lineId: l.lineId,
       sku: l.sku,
@@ -113,9 +115,10 @@ export function returnableOf(order: Order, today = localBusinessDate()): Returna
       ...(l.promotionId ? { promotionId: l.promotionId } : {}),
       soldQty: l.unitQty,
       returnedQty,
-      returnableQty: Math.max(0, l.unitQty - returnedQty),
+      returnableQty: loyaltyGift ? 0 : Math.max(0, l.unitQty - returnedQty),
       lineTotal: l.amount + l.taxAmount,
       refundedAmount: done.money.get(l.lineId) ?? 0,
+      ...(loyaltyGift ? { loyaltyGift: true, notReturnable: 'LOYALTY_GIFT' as const } : {}),
     }
   })
   const warnings: string[] = []
@@ -127,8 +130,13 @@ export function returnableOf(order: Order, today = localBusinessDate()): Returna
     if (RETURN_POLICY.crossShop === 'same_shop') blockers.push({ code: 'OTHER_SHOP', message: `Đơn bán ở ${order.branch.name}: chỉ hoàn ở shop đã bán` })
     else if (!sameTaxCode(order.branch.taxCode, here.taxCode)) blockers.push({ code: 'OTHER_TAX_CODE', message: `Đơn bán ở ${order.branch.name} (MST ${order.branch.taxCode}) — chỉ hoàn ở shop cùng mã số thuế` })
   }
+  // NT-BH-024: đơn có người mua hoá đơn kèm MST = đã xuất hoá đơn → máy bán không trả / đổi.
+  const taxCode = order.invoiceBuyer?.taxCode?.trim() ?? ''
+  if (taxCode) blockers.push({ code: 'TAX_INVOICE', message: `Đơn đã xuất hoá đơn cho MST ${taxCode} — máy bán không trả / đổi; kế toán lập phiếu trả BH11 kèm hoá đơn điều chỉnh` })
   return {
     order, lines, warnings, blockers,
+    taxInvoice: taxCode ? { taxCode } : null,
+    badWarehouse: BAD_RETURN_WAREHOUSE,
     deadline: returnDeadline(order.businessDate, RETURN_POLICY.days),
     late: isReturnLate(order.businessDate, today, RETURN_POLICY.days),
     promoSkus: promoSkusOf(order),
@@ -148,6 +156,7 @@ export function createReturn(d: ReturnDraft, opts: { exchange?: boolean } = {}):
     return err('VALIDATION_ERROR', 422, opts.exchange ? 'Đổi hàng: tiền hoàn đối trừ vào đơn mới' : 'Hoàn tiền bằng tiền mặt hoặc chuyển khoản', { field: 'refundMethod' })
   }
   const info = returnableOf(order)
+  if (info.taxInvoice) return err('RETURN_TAX_INVOICE', 409, info.blockers.find((b) => b.code === 'TAX_INVOICE')!.message, { taxCode: info.taxInvoice.taxCode })
   if (info.blockers.length) return err('CONFLICT', 409, info.blockers.map((b) => b.message).join('; '), { blockers: info.blockers })
   if (info.late && !(d.approval?.by?.trim() && d.approval?.note?.trim())) {
     return err('RETURN_EXPIRED', 422, `Quá hạn đổi trả (${RETURN_POLICY.days} ngày, hạn ${info.deadline}): cần người duyệt (bộ phận kinh doanh) và lý do`, { deadline: info.deadline })
@@ -164,8 +173,13 @@ export function createReturn(d: ReturnDraft, opts: { exchange?: boolean } = {}):
   for (const x of d.lines) {
     const l = info.lines.find((y) => y.lineId === x.lineId)
     if (!l) return err('VALIDATION_ERROR', 422, `Đơn không có dòng ${x.lineId}`, { lineId: x.lineId })
+    if (l.loyaltyGift) return err('RETURN_LOYALTY_GIFT', 422, `Dòng ${l.sku}: quà đổi bằng điểm không trả được`, { lineId: l.lineId, sku: l.sku })
     if (!(x.qty > 0) || x.qty > l.returnableQty) return err('VALIDATION_ERROR', 422, `${l.name}: chỉ còn hoàn được ${l.returnableQty} ${l.unitName}`, { lineId: x.lineId, returnableQty: l.returnableQty })
-    lines.push({ lineId: l.lineId, sku: l.sku, name: l.name, unitName: l.unitName, unitRatio: l.unitRatio, qty: x.qty, isGift: l.isGift, refund: refundFor(l, x.qty) })
+    const condition = x.condition ?? 'good'
+    lines.push({
+      lineId: l.lineId, sku: l.sku, name: l.name, unitName: l.unitName, unitRatio: l.unitRatio, qty: x.qty, isGift: l.isGift, refund: refundFor(l, x.qty),
+      condition, ...(condition === 'bad' ? { warehouseCode: BAD_RETURN_WAREHOUSE } : {}),
+    })
   }
   const fullAfter = info.lines.every((l) => l.returnableQty - (d.lines.find((x) => x.lineId === l.lineId)?.qty ?? 0) <= 0)
   const now = new Date()
@@ -193,7 +207,8 @@ export function createReturn(d: ReturnDraft, opts: { exchange?: boolean } = {}):
     ...(order.branch && order.branch.code !== currentBranch().code ? { sourceBranch: order.branch } : {}),
   }
   // Nhập lại tồn theo đơn vị nhỏ nhất (bên giữ tồn).
-  for (const l of lines) db.stock.set(l.sku, (db.stock.get(l.sku) ?? 0) + l.qty * l.unitRatio)
+  // Hàng lỗi vào kho KTL (NT-BH-024), không về tồn bán.
+  for (const l of lines) if (l.condition !== 'bad') db.stock.set(l.sku, (db.stock.get(l.sku) ?? 0) + l.qty * l.unitRatio)
   db.returns.set(ret.id, ret)
   order.returnedAmount = (order.returnedAmount ?? 0) + ret.refundTotal
   return { status: 201, body: { ok: true, data: ret } }
@@ -203,7 +218,7 @@ export function createReturn(d: ReturnDraft, opts: { exchange?: boolean } = {}):
 export function rollbackReturn(id: string): void {
   const ret = db.returns.get(id)
   if (!ret) return
-  for (const l of ret.lines) db.stock.set(l.sku, (db.stock.get(l.sku) ?? 0) - l.qty * l.unitRatio)
+  for (const l of ret.lines) if (l.condition !== 'bad') db.stock.set(l.sku, (db.stock.get(l.sku) ?? 0) - l.qty * l.unitRatio)
   const order = findOrder(ret.orderId)
   if (order) order.returnedAmount = (order.returnedAmount ?? 0) - ret.refundTotal
   db.returns.delete(id)

@@ -42,6 +42,9 @@ export const BRANCH_TAX_CODE = '0101234567-001'
 
 /** Luật hoàn / đổi (họp 04/11): 3 ngày, được trả ở shop khác cùng MST. */
 export const RETURN_POLICY: { days: number; crossShop: 'same_shop' | 'same_tax_code' } = { days: 3, crossShop: 'same_tax_code' }
+
+/** 🧪 Kho loại KTL "Kho hàng trả lại" nhận hàng khách trả bị lỗi / hết hạn (NT-BH-024; bản thật: kế toán chọn ở BH17). */
+export const BAD_RETURN_WAREHOUSE = 'KHO-TRA-LAI'
 /**
  * 🧪 Nguồn bán: đúng 14 giá trị của POS cũ (`TGS_POS_Sale_Source::options`), mục đầu là mặc định ("Gần shop": phần lớn
  * đơn tại quầy là khách đi ngang). Bản thật: danh mục kênh do kế toán / quản lý khai (câu C1 phòng kế toán).
