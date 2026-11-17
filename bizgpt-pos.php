@@ -323,6 +323,9 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ketoan-events.php';
     // Tích điểm (NT-BH-020): đẩy chính sách tgs_loyalty_points từng cửa hàng sang sổ điểm của kế toán (module loyalty).
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-loyalty-push.php';
+    // Khuyến mại (NT-BH-025): chuyển chương trình còn hiệu lực của tgs_selling_policy sang bản nháp khuyến mại kế toán —
+    // chạy tay một lần: wp tgs-pos promo-migrate [--dry-run]
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-promo-migrate.php';
 }
 
 // Enqueue Realtime Inventory JS + Search Cache JS
