@@ -5,6 +5,7 @@ import { tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
 import { draftLines, selectionsOf, type PricedTab } from '@/features/promotions/pricing'
 import { returnErrorMessage } from '@/features/returns/returnErrors'
 import { promoQuotaMessage } from './promoQuota'
+import { voucherErrorMessage } from '@/features/voucher/shopVoucher'
 
 // Luồng chốt đơn (docs 07 §4), phần không dính giao diện:
 // kiểm trước khi gửi → dựng OrderDraft → gửi (src/api/orders.ts tự gửi lại cùng key) → phân loại kết quả.
@@ -36,7 +37,8 @@ export function precheck(tab: InvoiceTab, ctx: Pick<CheckoutContext, 'minTotal'>
   return null
 }
 
-export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: PaymentDraft, priced?: PricedTab): OrderDraft {
+/** `vouchers`: mã voucher TGS / hãng đã áp (NT-BH-026) — máy chủ kiểm và tính lại; `priced` đã gồm chiết khấu voucher TGS. */
+export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: PaymentDraft, priced?: PricedTab, vouchers: readonly string[] = []): OrderDraft {
   return {
     id: tab.id,
     ...(ctx.reservedCode ? { reservedCode: ctx.reservedCode } : {}),
@@ -68,7 +70,8 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
     clientTotal: (priced?.totals ?? tabTotals(tab)).total,
     coreVersion: CORE_VERSION,
     promotionsVersion: ctx.promotionsVersion,
-  }
+    ...(vouchers.length ? { vouchers: [...vouchers] } : {}),
+  } as OrderDraft
 }
 
 /** Mệnh giá gợi ý cho ô "khách đưa": đúng số tiền rồi làm tròn lên các mốc tiền mặt hay gặp. */
@@ -107,6 +110,8 @@ export function classifyFailure(err: unknown, nameOf: (sku: string) => string = 
   if (err.code === 'PROMO_QUOTA' && Array.isArray(err.details) && err.details.length) {
     message = promoQuotaMessage(err.details as { key: string; quota: number; used: number }[])
   }
+  // Voucher bị kế toán từ chối (NT-BH-026): không thuộc khách, đã dùng ở đơn …, hết hạn, chưa đủ đơn tối thiểu…
+  message = voucherErrorMessage(err.code, message) ?? message
   // Đổi hàng bị kế toán chặn (NT-BH-024): đơn có MST, quà đổi điểm, chưa có kho hàng lỗi — câu dễ hiểu.
   message = returnErrorMessage(err.code, err.details, nameOf) ?? message
   // Câu cố định của máy không nêu mã: ghép tên hàng từ details [{ sku }] (API giả và module pos của kế toán cùng khuôn).

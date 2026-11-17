@@ -17,6 +17,8 @@ export const SCENARIOS = [
   'pg_down',
   /** Kế toán NT-BH-025: mọi chương trình khuyến mại máy hỏi đều đã hết lượt ở cửa hàng (báo trước khi thanh toán). */
   'promo_quota_exhausted',
+  /** Kế toán NT-BH-026: mọi đơn có khách được phát voucher lần mua sau (bill in mã). */
+  'voucher_next_purchase',
 ] as const
 
 export type Scenario = (typeof SCENARIOS)[number]

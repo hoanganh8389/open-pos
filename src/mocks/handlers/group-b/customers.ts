@@ -4,6 +4,7 @@ import type { Customer, CustomerDraft, LoyaltyProgramDto } from '@/api/types'
 import { db } from '../../db'
 import { FAKE_LOYALTY, activeVouchersOf, customerLoyalty } from '../../fakeLoyalty'
 import { fail, guard, ok, url } from '../../respond'
+import { customerVouchers } from '../../fakeShopVouchers'
 
 // 🧪 FAKE nhóm B (docs 06 §2.4). Bên giữ khách thật: Q17.
 
@@ -65,6 +66,16 @@ export const customerHandlers = [
     const v = db.vouchers.get(code)
     if (!v) return fail('NOT_FOUND', { code }, 'Không có voucher đổi điểm này', 404)
     return ok(v)
+  }),
+
+  // NT-BH-026: voucher TGS / hãng còn hạn của khách (máy thật: module voucher của kế toán); `code` = kiểm một mã khách đọc.
+  http.get(url('/pos/vouchers/customer'), async ({ request }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const q = new URL(request.url).searchParams
+    const phone = q.get('phone') ?? db.customers.find((c) => c.id === q.get('customer'))?.phone ?? ''
+    const code = q.get('code') ?? undefined
+    return ok(customerVouchers({ phone, ...(code ? { code } : {}), skus: (q.get('skus') ?? '').split(',').filter(Boolean), total: Number(q.get('total') ?? 0) }))
   }),
 
   http.get(url('/pos/customers/lookup'), async ({ request }) => {

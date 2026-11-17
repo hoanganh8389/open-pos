@@ -87,7 +87,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
     }
   }
 
-  function pay(tab: InvoiceTab, rawPayment: PaymentDraft, priced?: PricedTab) {
+  /** `vouchers`: mã voucher TGS / hãng đã áp (NT-BH-026); `priced` đã trừ voucher TGS, khách trả phần còn lại sau voucher hãng. */
+  function pay(tab: InvoiceTab, rawPayment: PaymentDraft, priced?: PricedTab, vouchers: readonly string[] = []) {
     const reason = check(tab, priced)
     const data = queryClient.getQueryData<Bootstrap>(['bootstrap']) ?? boot.data
     if (reason || !data?.openShift) return toast.error(reason)
@@ -95,6 +96,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
     const fallback = useFallback.getState().active
     if (fallback && tab.exchange) return toast.error('Chế độ dự phòng: đổi / hoàn hàng chờ kế toán sống lại (docs 16 §3.2).')
     if (fallback && rawPayment.mode !== 'cash' && rawPayment.mode !== 'split') return toast.error('Chế độ dự phòng: thu tiền mặt hoặc nhiều hình thức.')
+    if (fallback && vouchers.length) return toast.error('Chế độ dự phòng: không dùng voucher được (máy chủ phải kiểm mã) — bỏ voucher rồi thanh toán.')
     const payment = tab.exchange ? exchangePayment(tab.exchange.credit, due, rawPayment, exchangeCodes(data)) : rawPayment
     if (typeof payment === 'string') return toast.error(payment)
     const key = uuidv7()
@@ -109,6 +111,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
       },
       payment,
       priced,
+      vouchers,
     )
     if (fallback && priced) return void sellFallback(tab.id, key, draft, priced)
     startCheckout(tab.id, key, draft)

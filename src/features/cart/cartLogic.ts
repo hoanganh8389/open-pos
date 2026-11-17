@@ -1,6 +1,7 @@
 import { cartTotals, findSaleUnit, preferredSaleUnit, sameUnit, uuidv7, type CartTotals, type SaleUnit, type Vnd, type VerifyLineResult } from '@tgs/pos-core'
 import type { LoyaltyVoucherDto, ManualDiscount, OrderDraft, Product, ReturnDraft } from '@/api/types'
 import { productUnits } from '@/features/catalog/productUnits'
+import type { ShopVoucher } from '@/features/voucher/shopVoucher'
 
 // Giỏ hàng nhiều tab hoá đơn (docs 07 §3). Toàn hàm thuần: nhận state, trả state mới — store và test dùng chung.
 // - Mỗi tab mang một id = id đơn (UUID v7) gửi lên server, cố định cho tới khi thanh toán xong hoặc xoá giỏ.
@@ -67,6 +68,8 @@ export type InvoiceTab = {
   promo?: TabPromotions
   /** Quà / voucher đổi điểm đã chọn (LoyaltyReward.index); đổi khách thì bỏ. */
   loyaltyRedeem?: string[]
+  /** Voucher TGS / hãng của khách đã chọn (kế toán NT-BH-026, theo thứ tự chọn); đổi khách thì bỏ. */
+  shopVouchers?: ShopVoucher[]
   /** Số quà khuyến mãi thu ngân sửa tay, theo khoá suất quà (PromoGift.key). */
   giftQty?: Record<string, number>
   /** Nguồn bán (Bootstrap.saleSources.code); chưa chọn = mục đầu danh sách (POS cũ: "Gần shop"). */
@@ -166,6 +169,18 @@ export function setPromotions(state: CartState, tabId: string, promo: TabPromoti
   return updateTab(state, tabId, now, (t) => ({ ...t, promo }))
 }
 
+/** Voucher TGS / hãng của khách cho hoá đơn (NT-BH-026). Rỗng = bỏ hết. */
+export function setShopVouchers(state: CartState, tabId: string, vouchers: ShopVoucher[], now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  return updateTab(state, tabId, now, (t) => {
+    const next = { ...t }
+    if (vouchers.length) next.shopVouchers = vouchers
+    else delete next.shopVouchers
+    return next
+  })
+}
+
 export function setLoyaltyRedeem(state: CartState, tabId: string, redeem: string[], now: number): CartState {
   const tab = state.tabs.find((t) => t.id === tabId)
   if (!tab || isLocked(tab)) return state
@@ -232,6 +247,8 @@ export function setCustomer(state: CartState, customer: CartCustomer | undefined
     const next = { ...t }
     // Điểm thuộc về khách: đổi khách thì bỏ phần đổi điểm đã chọn.
     if (customer?.id !== t.customer?.id) delete next.loyaltyRedeem
+    // Voucher gắn SĐT khách (NT-BH-026): đổi khách thì bỏ voucher đã chọn.
+    if (customer?.phone !== t.customer?.phone || customer?.id !== t.customer?.id) delete next.shopVouchers
     if (customer) next.customer = customer
     else delete next.customer
     return next

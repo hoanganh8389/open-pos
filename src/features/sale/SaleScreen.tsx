@@ -29,6 +29,8 @@ import { VerifyDialog } from '@/features/checkout/VerifyDialog'
 import { verifyCart, type CartIssue } from '@/features/checkout/verifyCart'
 import { useCheckout } from '@/features/checkout/useCheckout'
 import { checkPromoQuota, type PromoQuota } from '@/features/checkout/promoQuota'
+import { applyShopVouchers, voucherCodes, voucherLabel } from '@/features/voucher/shopVoucher'
+import { VoucherPanel } from '@/features/voucher/VoucherPanel'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { buildReceipt, buildZReceipt } from '@/core/receipt'
 import { ORDERS_ARE_FAKE } from '@/app/env'
@@ -121,7 +123,7 @@ export default function SaleScreen() {
     setPromoOpen(false)
     setPromoTableOpen(true)
   }
-  const priced = useMemo(
+  const rewardPriced = useMemo(
     () =>
       addRewardGifts(
         promos.priced,
@@ -131,10 +133,15 @@ export default function SaleScreen() {
       ),
     [promos.priced, tab.id, loyalty.selected, catalogBySku],
   )
+  // Voucher TGS / hãng của khách (kế toán NT-BH-026): TGS = chiết khấu vào dòng (đổi tổng), hãng = dòng thanh toán (khách trả phần còn lại).
+  const vouchersApplied = useMemo(() => applyShopVouchers(rewardPriced, tab.shopVouchers ?? []), [rewardPriced, tab.shopVouchers])
+  const priced = vouchersApplied.priced
+  const usedVoucherCodes = voucherCodes(vouchersApplied)
+  const brandPaid = vouchersApplied.payments.reduce((t, p) => t + p.amount, 0)
   const totals = priced.totals
   // Đổi hàng (#22): tiền hàng trả trừ vào đơn; khách trả phần chênh.
   const credit = tab.exchange?.credit ?? 0
-  const payTotal = Math.max(0, totals.total - credit)
+  const payTotal = Math.max(0, totals.total - credit - brandPaid)
   useEffect(() => {
     if (!ready || !catalog.data) return
     const repriced = syncCatalog(catalogBySku)
@@ -200,10 +207,10 @@ export default function SaleScreen() {
     // QR: tạo đơn chờ chuyển khoản ngay (giữ tồn 5 phút), hộp QR mở khi máy chủ trả đơn.
     if (mode === 'qr') {
       if (activeTab(useCart.getState()).exchange) return toast.error('Đổi hàng: thanh toán phần chênh bằng tiền mặt hoặc nhiều hình thức.')
-      return checkout.pay(activeTab(useCart.getState()), { mode: 'qr' }, priced)
+      return checkout.pay(activeTab(useCart.getState()), { mode: 'qr' }, priced, usedVoucherCodes)
     }
     // Ghi (thu sau): bán nợ, không phiếu thu — thu sau ở lịch sử thanh toán (như nút cũ).
-    if (mode === 'credit') return checkout.pay(activeTab(useCart.getState()), { mode: 'credit' }, priced)
+    if (mode === 'credit') return checkout.pay(activeTab(useCart.getState()), { mode: 'credit' }, priced, usedVoucherCodes)
     const ex = activeTab(useCart.getState()).exchange
     if (ex && totals.total < ex.credit) return toast.error('Đổi hàng phải bằng hoặc cao hơn giá trị hàng trả.')
     setPayOpen(mode)
@@ -546,9 +553,18 @@ export default function SaleScreen() {
                   <strong>{formatVnd(discountTotal)}</strong>
                 </div>
                 <div className="pos-compact-summary__line pos-compact-summary__line--grand">
-                  <span>{tab.exchange ? 'Khách phải trả' : 'Tổng thanh toán'}</span>
-                  <strong data-testid="pay-total">{formatVnd(tab.exchange ? payTotal : totals.total)} đ</strong>
+                  <span>{tab.exchange || brandPaid ? 'Khách phải trả' : 'Tổng thanh toán'}</span>
+                  <strong data-testid="pay-total">{formatVnd(tab.exchange || brandPaid ? payTotal : totals.total)} đ</strong>
                 </div>
+                {vouchersApplied.uses.length > 0 && (
+                  <div className="pos-offset-strip" data-testid="voucher-lines">
+                    {vouchersApplied.uses.map((u) => (
+                      <div key={u.code} className="pos-offset-strip__line">
+                        <span>{voucherLabel(u)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {tab.exchange && (
                   <div className="pos-offset-strip">
                     <div className="pos-offset-strip__line">
@@ -608,6 +624,7 @@ export default function SaleScreen() {
           </DialogHeader>
           <div className="space-y-3">
             <LoyaltyPanel tab={tab} loyalty={loyalty} />
+            <VoucherPanel tab={tab} applied={vouchersApplied} />
             <PromotionPanel tab={tab} outcome={promos.outcome} loading={promos.loading} coreApplied={promos.coreApplied} onOpenTable={openPromoTable} />
           </div>
         </DialogContent>
@@ -649,7 +666,7 @@ export default function SaleScreen() {
         onSwitchToSplit={() => setPayOpen('split')}
         onConfirm={(cashGiven) => {
           setPayOpen(null)
-          checkout.pay(tab, { mode: 'cash', cashGiven }, priced)
+          checkout.pay(tab, { mode: 'cash', cashGiven }, priced, usedVoucherCodes)
         }}
       />
       <SplitDialog
@@ -659,7 +676,7 @@ export default function SaleScreen() {
         methods={splitMethods}
         onConfirm={(parts) => {
           setPayOpen(null)
-          checkout.pay(tab, { mode: 'split', parts }, priced)
+          checkout.pay(tab, { mode: 'split', parts }, priced, usedVoucherCodes)
         }}
       />
       <EinvoiceDialog order={einvoiceOrder} onClose={() => setEinvoiceOrder(null)} />

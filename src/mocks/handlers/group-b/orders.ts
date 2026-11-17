@@ -14,6 +14,8 @@ import { isActive } from '../../scenarios'
 import { holdQr, qrPartOf, renewQr, settleQr, type QrFail } from '../../qr'
 import { createReturn, currentBranch, findOrder, once, returnableOf, rollbackReturn, seedRemoteOrders } from './backoffice'
 import { refundFor } from '@/features/returns/refund'
+import { applyShopVouchers, type VoucherUse } from '@/features/voucher/shopVoucher'
+import { issuedFor, markUsed, takeVouchers } from '../../fakeShopVouchers'
 
 // 🧪 FAKE nhóm B (docs 06 §2.5, §3). Hành vi bám docs 04 §5 và 13 §2:
 // - cùng Idempotency-Key + cùng nội dung → trả lại response cũ, header Idempotent-Replayed;
@@ -287,7 +289,23 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
   if (untaxed.length && !offline) return error('TAX_NOT_DECLARED', 422, untaxed.map((sku) => ({ sku })))
   const subtotal = lines.reduce((sum, l) => sum + l.amount, 0)
   const taxTotal = lines.reduce((sum, l) => sum + l.taxAmount, 0)
-  const total = subtotal + taxTotal
+  // Voucher TGS / hãng giả (kế toán NT-BH-026): TGS trừ vào tổng (API giả không chia lại thuế từng dòng), hãng là dòng thanh toán.
+  const draftVouchers = (draft as { vouchers?: string[] }).vouchers ?? []
+  const voucherPhone = 'phone' in draft.customer ? draft.customer.phone : 'partnerId' in draft.customer ? (db.customers.find((c) => c.id === (draft.customer as { partnerId: string }).partnerId)?.phone ?? '') : ''
+  let voucherUses: VoucherUse[] = []
+  let total = subtotal + taxTotal
+  if (draftVouchers.length && !offline) {
+    if (!voucherPhone) return error('VALIDATION_ERROR', 422, { field: 'customer' }, 'Đơn dùng voucher phải chọn khách (voucher gắn SĐT khách)')
+    const taken = takeVouchers(draftVouchers, voucherPhone, lines.map((l) => l.sku), total)
+    if (typeof taken === 'string') return error('VALIDATION_ERROR', 422, { field: 'vouchers' }, taken)
+    const pseudo = { lines: lines.map((l) => ({ lineId: l.lineId, productId: '', sku: l.sku, name: l.name, unitName: l.unitName, unitRatio: l.unitRatio, unitPrice: l.amount + l.taxAmount, qty: 1, taxRate: l.taxRate, sendTax: true, promoDiscount: 0 })), totals: { subtotal, tax: taxTotal, total, untaxedSkus: [] }, promoDiscount: 0 }
+    const applied = applyShopVouchers(pseudo, taken)
+    const firstError = Object.values(applied.errors)[0]
+    if (firstError) return error('VALIDATION_ERROR', 422, { field: 'vouchers' }, firstError)
+    voucherUses = applied.uses
+    total = applied.priced.totals.total
+  }
+  const voucherPaid = voucherUses.filter((u) => u.issuer === 'brand').reduce((t, u) => t + u.amount, 0)
 
   // Đơn offline: khách đã trả tiền và cầm hàng, nên luôn nhận và gắn cờ (docs 06 §3, Q19).
   const promoMismatch = priceChanges.length > 0 || giftMismatch || total !== draft.clientTotal
@@ -307,12 +325,12 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
   const p = draft.payment
   let payment: Order['payment'] = p
   if (p.mode === 'cash') {
-    if (p.cashGiven < total) return error('CASH_INSUFFICIENT', 422, { total, cashGiven: p.cashGiven })
-    payment = { ...p, change: p.cashGiven - total }
+    if (p.cashGiven < total - voucherPaid) return error('CASH_INSUFFICIENT', 422, { total, cashGiven: p.cashGiven })
+    payment = { ...p, change: p.cashGiven - (total - voucherPaid) }
   } else if (p.mode === 'split') {
     // Một phần QR được (chờ ngân hàng báo, như POS cũ); ghi thu sau không nằm trong chia tiền. Đối trừ chỉ khi đổi hàng.
     const usable = PAYMENT_METHODS.filter((m) => m.kind !== 'credit' && (m.kind !== 'offset' || opts.offset !== undefined))
-    const invalid = validateSplitParts(p.parts, usable, total)
+    const invalid = validateSplitParts(p.parts, usable, total - voucherPaid)
     if (invalid) return error('VALIDATION_ERROR', 422, { field: 'payment.parts' }, invalid)
   }
   if (opts.offset !== undefined) {
@@ -373,7 +391,9 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
   // Lượt dùng mã CTKM ghi cùng lúc với đơn (POS cũ: record_voucher_usage sau khi lưu phiếu).
   recordPromotionUsage(promotions.filter((x) => x.viaCoupon).map((x) => x.promotionId), customer?.id)
   const qrPart = qrPartOf(payment)
-  const qrAmount = qrPart < 0 ? total : qrPart
+  const qrAmount = qrPart < 0 ? total - voucherPaid : qrPart
+  markUsed(voucherUses, code)
+  const issuedVouchers = issuedFor(draft.id, voucherPhone)
   const order: Order = {
     id: draft.id,
     code,
@@ -396,6 +416,8 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
     ...(giftTaxWarnings.length ? { giftTaxWarnings } : {}),
     ...(loyalty ? { loyalty } : {}),
     ...(usedVouchers.length ? { usedVouchers } : {}),
+    ...(voucherUses.length ? { voucherUses } : {}),
+    ...(issuedVouchers.length ? { issuedVouchers } : {}),
     mirror: { status: 'pending' },
     ...(qrAmount > 0 ? { qr: { amount: qrAmount, status: 'waiting' as const, expiresAt: '' } } : {}),
   }

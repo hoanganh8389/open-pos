@@ -3,6 +3,7 @@ import type { VerifyLineResult } from '@tgs/pos-core'
 import type { ManualDiscount, OrderDraft, Product } from '@/api/types'
 import { posDb } from '@/core/db'
 import * as cart from './cartLogic'
+import type { ShopVoucher } from '@/features/voucher/shopVoucher'
 import { autoSave, loadCart, type AutoSave } from './cartPersistence'
 
 // Store giỏ hàng: bọc các hàm thuần trong cartLogic, thời gian lấy lúc gọi.
@@ -20,6 +21,7 @@ type CartStore = cart.CartState & {
   setCustomer: (customer: cart.CartCustomer | undefined) => void
   setPromotions: (tabId: string, promo: cart.TabPromotions) => void
   setLoyaltyRedeem: (tabId: string, redeem: string[]) => void
+  setShopVouchers: (tabId: string, vouchers: ShopVoucher[]) => void
   setGiftQty: (tabId: string, key: string, qty: number | undefined) => void
   setSaleSource: (tabId: string, code: string | undefined) => void
   setExportReason: (tabId: string, code: string | undefined) => void
@@ -52,6 +54,7 @@ export const useCart = create<CartStore>((set) => {
     setCustomer: (c) => apply((s, now) => cart.setCustomer(s, c, now)),
     setPromotions: (id, promo) => apply((s, now) => cart.setPromotions(s, id, promo, now)),
     setLoyaltyRedeem: (id, redeem) => apply((s, now) => cart.setLoyaltyRedeem(s, id, redeem, now)),
+    setShopVouchers: (id, vouchers) => apply((s, now) => cart.setShopVouchers(s, id, vouchers, now)),
     setGiftQty: (id, key, qty) => apply((s, now) => cart.setGiftQty(s, id, key, qty, now)),
     setSaleSource: (id, code) => apply((s, now) => cart.setSaleSource(s, id, code, now)),
     setExportReason: (id, code) => apply((s, now) => cart.setExportReason(s, id, code, now)),

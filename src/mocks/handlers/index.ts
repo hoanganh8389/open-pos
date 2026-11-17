@@ -67,6 +67,8 @@ export const POS_MODULE_ROUTES = [
   ['GET', '/pos/loyalty/vouchers/:code'],
   // NT-BH-025: lượt còn của chương trình khuyến mại có hạn mức ở cửa hàng (báo trước khi thanh toán).
   ['GET', '/pos/promo/quota'],
+  // NT-BH-026: voucher TGS / hãng của khách ở module voucher (client.ts moduleRoute đổi đường).
+  ['GET', '/pos/vouchers/customer'],
 ] as const
 
 export type HandlerGroup = keyof typeof groups | 'posModule'

@@ -1,5 +1,6 @@
 import { formatVnd } from '@tgs/pos-core'
 import type { Order } from '@/api/types'
+import { issuedVoucherLines, type IssuedVoucher, type VoucherUse } from '@/features/voucher/shopVoucher'
 
 // Bill bán hàng (docs 07 §2 core/receipt.ts): MỘT nguồn dựng nội dung cho cả xem trước lẫn in, nên hai bản
 // luôn giống nhau. Bố cục và câu chữ theo bill POS cũ (tgs_pos/assets/js/pos-receipt-template.js), khổ 80mm.
@@ -73,17 +74,24 @@ export function buildReceipt(
     for (const v of l.vouchers) loyalty.push({ label: `Voucher ${v.code}`, value: v.discountType === 'percent' ? `${v.discountValue}%` : formatVnd(v.discountValue) })
   }
   for (const c of order.usedVouchers ?? []) loyalty.push({ label: `Đã dùng voucher ${c}`, value: '✓' })
+  // Voucher TGS / hãng (kế toán NT-BH-026): TGS đã nằm ở cột CK; hãng là dòng thanh toán. Voucher lần mua sau tự phát in mã cho khách.
+  const v = order as { voucherUses?: VoucherUse[]; issuedVouchers?: IssuedVoucher[] }
+  for (const u of v.voucherUses ?? []) if (u.issuer === 'tgs') loyalty.push({ label: `Voucher ${u.code} (${u.campaignName})`, value: `−${formatVnd(u.amount)}` })
+  loyalty.push(...issuedVoucherLines(v.issuedVouchers))
+  const brand = (v.voucherUses ?? []).filter((u) => u.issuer === 'brand')
+  const due = order.total - brand.reduce((t, u) => t + u.amount, 0)
 
   const payment: ReceiptRow[] = []
+  for (const u of brand) payment.push({ label: `Voucher ${u.code} (${u.campaignName})`, value: formatVnd(u.amount) })
   const p = order.payment
   if (p.mode === 'cash') {
-    payment.push({ label: 'Tiền mặt', value: formatVnd(order.total) })
+    payment.push({ label: 'Tiền mặt', value: formatVnd(due) })
     payment.push({ label: 'Khách thanh toán', value: formatVnd(p.cashGiven) })
-    payment.push({ label: 'Tiền trả lại khách', value: formatVnd(p.change ?? p.cashGiven - order.total) })
+    payment.push({ label: 'Tiền trả lại khách', value: formatVnd(p.change ?? p.cashGiven - due) })
   } else if (p.mode === 'credit') {
     payment.push({ label: 'Chưa thanh toán', value: formatVnd(order.total) })
   } else if (p.mode === 'qr') {
-    payment.push({ label: 'Chuyển khoản QR', value: formatVnd(order.total) })
+    payment.push({ label: 'Chuyển khoản QR', value: formatVnd(due) })
   } else {
     // Chia tiền: mỗi hình thức một dòng, voucher kèm số tờ; không có tiền thối.
     for (const part of p.parts) {

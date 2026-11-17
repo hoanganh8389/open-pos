@@ -101,6 +101,8 @@ export function moduleRoute(path: string, enabled = KETOAN_MODULE): string {
   if (!enabled) return path
   if (path === '/pos/loyalty/program') return '/loyalty/program'
   if (path.startsWith('/pos/loyalty/vouchers/')) return path.slice('/pos'.length)
+  // Voucher TGS / hãng (NT-BH-026) ở module `voucher` của kế toán.
+  if (path === '/pos/vouchers/customer') return '/voucher/customer'
   const m = /^\/pos\/customers\/([^/]+)\/loyalty$/.exec(path)
   return m ? `/loyalty/customers/${m[1]}` : path
 }
@@ -154,10 +156,12 @@ const OWN_KEYS = new Set(['reason', 'items', 'context', 'remedy'])
 
 export function toApiErrorBody(e: ApiErrorBody): ApiErrorBody {
   const d = e.details as { reason?: unknown; items?: unknown } | null | undefined
-  if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.reason !== 'string' || !d.reason.startsWith('POS_')) return e
+  // Voucher (NT-BH-026): lý do VOUCHER_* của module voucher giữ nguyên mã (máy bán nhận cả từ module pos).
+  if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.reason !== 'string' || !(d.reason.startsWith('POS_') || d.reason.startsWith('VOUCHER_'))) return e
   const { reason, items } = d as Record<string, unknown>
   const rest = Object.fromEntries(Object.entries(d).filter(([k]) => !OWN_KEYS.has(k)))
-  return { code: (reason as string).slice(4), message: e.message, details: items ?? (Object.keys(rest).length ? rest : undefined) }
+  const code = (reason as string).startsWith('POS_') ? (reason as string).slice(4) : (reason as string)
+  return { code, message: e.message, details: items ?? (Object.keys(rest).length ? rest : undefined) }
 }
 
 let refreshing: Promise<boolean> | null = null

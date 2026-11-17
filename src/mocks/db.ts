@@ -8,6 +8,7 @@ import { promoId } from '@/features/promotions/promoLookups'
 import { uuidv7, type LedgerEntry } from '@tgs/pos-core'
 import productsFixture from './fixtures/products.json'
 import stockFixture from './fixtures/stock.json'
+import { resetShopVouchers } from './fakeShopVouchers'
 
 export const BRANCH = { code: 'shop1', name: 'Shop 1 (dữ liệu giả)', no: '001' }
 export const FAKE_USER = { id: 'u-fake-1', name: 'Thu ngân (giả)', roles: ['cashier'] }
@@ -165,6 +166,7 @@ export let db = createDbWithLoyalty()
 export function resetDb(): void {
   for (const r of db.reservations) clearTimeout(r.timer)
   db = createDbWithLoyalty()
+  resetShopVouchers()
 }
 
 export function heldQty(sku: string): number {
