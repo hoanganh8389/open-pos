@@ -129,7 +129,7 @@ function createDb() {
     giftTaxMode: 'warn' as 'warn' | 'block',
     /** Phiếu hoàn theo id. */
     returns: new Map<string, ReturnOrder>(),
-    nextReturnNo: 10000,
+    nextReturnNo: 1,
     /** Ca đang mở của chi nhánh (fake mở sẵn một ca); null = đã chốt, chưa mở ca mới. */
     shift: { id: uuidv7(), openedAt: new Date().toISOString(), openingCash: 0 } as { id: string; openedAt: string; openingCash: number } | null,
     closedShifts: [] as ShiftReport[],
@@ -191,6 +191,18 @@ function nextSaleCode(): string {
   return `${yy}${BRANCH.no}BT${db.nextSaleNo++}`
 }
 
+/**
+ * NT-BH-027: website báo số cuối (bán / hoàn) → chỉ NÂNG bộ đếm giả lên sau số đó, không hạ (như module pos kế toán). Số không phải
+ * nguyên dương thì bỏ qua (máy thật nhận VALIDATION_ERROR).
+ */
+export function raiseCodeCounters(lastSale: unknown, lastReturn: unknown): void {
+  const n = (v: unknown) => (typeof v === 'string' && v !== '' ? Number(v) : v)
+  const s = n(lastSale)
+  const r = n(lastReturn)
+  if (Number.isInteger(s) && (s as number) >= 1) db.nextSaleNo = Math.max(db.nextSaleNo, (s as number) + 1)
+  if (Number.isInteger(r) && (r as number) >= 1) db.nextReturnNo = Math.max(db.nextReturnNo, (r as number) + 1)
+}
+
 /** Cấp trước một dải số cho máy (docs 05 §5). */
 export function issueSaleCodes(deviceId: string, count: number): string[] {
   const codes = Array.from({ length: count }, nextSaleCode)
@@ -200,10 +212,10 @@ export function issueSaleCodes(deviceId: string, count: number): string[] {
   return codes
 }
 
-/** Mã phiếu hoàn: năm 2 số + số chi nhánh + HT + số thứ tự (12 ký tự). */
+/** Mã phiếu hoàn dạng shop (NT-BH-027, chế độ 'bt' của website): mã shop (năm 2 số + số chi nhánh) + `.B` + 5 số, từ 00001. */
 export function nextReturnCode(): string {
   const yy = String(new Date().getFullYear()).slice(-2)
-  return `${yy}${BRANCH.no}HT${db.nextReturnNo++}`
+  return `${yy}${BRANCH.no}.B${String(db.nextReturnNo++).padStart(5, '0')}`
 }
 
 /** Dùng số máy đã giữ nếu hợp lệ, không thì cấp số mới. Trả về [mã đơn, số bù cho máy]. */

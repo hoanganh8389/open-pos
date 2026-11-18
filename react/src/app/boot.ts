@@ -26,7 +26,16 @@ export type PosBoot = {
   exportReasons?: { code: string; label: string }[]
   /** Trang cũ của WP mở từ màn bán (Quản lý giao dịch thanh toán…). */
   legacyUrls?: { payments?: string }
+  /**
+   * NT-BH-027 (18/11/2026): số cuối bộ đếm chế độ 'bt' của shop ở website (TGS_POS_Sale_Code::bt_last_numbers) — mã shop, số phiếu
+   * bán cuối (shop mới 9999), số phiếu hoàn cuối (shop mới 0). Máy bán gửi kèm bootstrap / xin dải số (api/client.ts withWebsiteLast);
+   * kế toán chỉ nâng bộ đếm lên ≥ số này → số đầu trên React nối tiếp website. Không có / lỗi đọc: null.
+   */
+  codeSeq?: WebsiteCodeSeq | null
 }
+
+/** Số cuối bộ đếm 'bt' của shop ở website (trang vỏ WP đưa). */
+export type WebsiteCodeSeq = { shop: string; sale: number; return: number }
 
 declare global {
   interface Window {

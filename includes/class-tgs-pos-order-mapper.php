@@ -37,6 +37,11 @@ final class TGS_POS_Order_Mapper
         $blog_id = (int) ($ctx['blog_id'] ?? get_current_blog_id());
         $user_id = (int) ($ctx['user_id'] ?? get_current_user_id());
         $now = current_time('mysql');
+        // [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-027: nâng bộ đếm 'bt' của website lên ≥ số của đơn React (đóng góp)
+        // Shop tắt React quay về POS cũ thì số kế tiếp vẫn sau số React đã phát — không cấp trùng mã. Chỉ nâng, không hạ; mã khác dãy bỏ qua.
+        if (class_exists('TGS_POS_Sale_Code') && method_exists('TGS_POS_Sale_Code', 'raise_bt_from_code')) {
+            TGS_POS_Sale_Code::raise_bt_from_code($code);
+        }
 
         $catalog = self::catalog(array_map(static function ($l) { return (string) $l['sku']; }, array_merge($order['lines'] ?? [], $order['zBill']['lines'] ?? [])));
         $missing = [];

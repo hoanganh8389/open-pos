@@ -1515,6 +1515,134 @@ class TGS_POS_Sale_Code
         return (int) $parsed['seq'];
     }
 
+    /* ─────────────────────────────────────────────────────────────────────────
+     * SỐ CUỐI CHẾ ĐỘ 'bt' CHO MÁY BÁN REACT (NT-BH-027, chốt 18/11/2026)
+     * [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-027: website tự báo số cuối, nâng bộ đếm 'bt' khi ghi bản sao đơn React (đóng góp)
+     *
+     * Máy bán React cấp số ở module pos kế toán theo ĐÚNG luật mã chế độ 'bt'
+     * ({shop}BT{5 số} / {shop}.B{5 số}, cùng cách đếm một số nguyên). Hai bên
+     * nối dãy với nhau qua hai đường, luôn MỘT CHIỀU (chỉ nâng, không hạ):
+     *   • bt_last_numbers(): trang vỏ React đưa số cuối bộ đếm 'bt' của shop vào
+     *     cấu hình trang → React gửi kèm bootstrap / xin dải → kế toán nâng bộ
+     *     đếm của mình lên ≥ số đó (số đầu trên React = số cuối website + 1).
+     *   • raise_bt_from_code(): website ghi bản sao đơn / phiếu hoàn React → nâng
+     *     bộ đếm 'bt' của website lên ≥ số của mã đó, để shop tắt React quay về
+     *     POS cũ không cấp trùng mã.
+     * Luôn là bộ đếm của chế độ 'bt' (option …_bt), bất kể shop đang để chế độ
+     * nào — React chỉ dùng dạng 'bt'.
+     * ──────────────────────────────────────────────────────────────────────── */
+    const BT_SALE_SEQ_OPTION = 'tgs_pos_sale_seq_bt';
+    const BT_SALE_INHERIT_OPTION = 'tgs_pos_sale_inherit_bt';
+    const BT_RETURN_SEQ_OPTION = 'tgs_pos_return_seq_bt';
+    const BT_RETURN_INHERIT_OPTION = 'tgs_pos_return_inherit_bt';
+
+    /** Đọc thẳng bảng options (không qua cache) của blog ĐANG ĐỨNG; null nếu chưa có dòng. */
+    private static function raw_option($option)
+    {
+        global $wpdb;
+        $v = $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $option));
+
+        return $v === null ? null : (int) $v;
+    }
+
+    /** Số phiếu bán cuối của bộ đếm 'bt' (blog đang đứng): bộ đếm; chưa có thì max(mã BT trong sổ, kế thừa, 9999). */
+    private static function bt_sale_last()
+    {
+        $current = self::raw_option(self::BT_SALE_SEQ_OPTION);
+        if ($current !== null) {
+            return max(0, $current);
+        }
+
+        return max(
+            self::BT_SALE_FIRST - 1,
+            (int) get_option(self::BT_SALE_INHERIT_OPTION, 0),
+            self::highest_existing_sale_seq(self::site_prefix(), self::SALE_MARKER_BT)
+        );
+    }
+
+    /** Số phiếu hoàn cuối của bộ đếm 'bt' (blog đang đứng): bộ đếm; chưa có thì max(mã .B trong sổ, kế thừa). */
+    private static function bt_return_last()
+    {
+        $current = self::raw_option(self::BT_RETURN_SEQ_OPTION);
+        if ($current !== null) {
+            return max(0, $current);
+        }
+
+        return max(
+            0,
+            (int) get_option(self::BT_RETURN_INHERIT_OPTION, 0),
+            self::highest_existing_return_seq(self::site_prefix(), self::RETURN_MARKER_BT)
+        );
+    }
+
+    /**
+     * Số cuối bộ đếm 'bt' của shop (blog đang đứng) cho trang vỏ React:
+     * ['shop' => mã shop, 'sale' => số bán cuối, 'return' => số hoàn cuối].
+     * Shop mới: sale = 9999 (số đầu 10000), return = 0 (số đầu 00001).
+     */
+    public static function bt_last_numbers()
+    {
+        return [
+            'shop'   => (string) self::site_prefix(),
+            'sale'   => (int) self::bt_sale_last(),
+            'return' => (int) self::bt_return_last(),
+        ];
+    }
+
+    /** Nâng option bộ đếm lên ÍT NHẤT $seq (không bao giờ hạ). Chưa có dòng thì tạo với max($seq, $seed). */
+    private static function raise_option($option, $seq, $seed)
+    {
+        global $wpdb;
+
+        $seq = (int) $seq;
+        if ($seq <= 0) {
+            return;
+        }
+        $wpdb->query($wpdb->prepare(
+            "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+            $option,
+            (string) max($seq, (int) $seed)
+        ));
+        $wpdb->query($wpdb->prepare(
+            "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND CAST(option_value AS UNSIGNED) < %d",
+            (string) $seq,
+            $option,
+            $seq
+        ));
+        wp_cache_delete($option, 'options');
+    }
+
+    /**
+     * Mã phiếu của máy bán React (đơn {shop}BT…/BU…, phiếu hoàn {shop}.B…) vừa
+     * ghi bản sao ở blog ĐANG ĐỨNG → nâng bộ đếm 'bt' tương ứng lên ≥ số của mã.
+     * Bill Z, mã shop khác, mã HD / TH, mã DP (bán dự phòng) → bỏ qua.
+     *
+     * @return array{kind: string, seq: int}|null loại + số đã nâng; null nếu mã không thuộc dãy 'bt' của shop.
+     */
+    public static function raise_bt_from_code($code)
+    {
+        $code = strtoupper(trim((string) $code));
+        $prefix = strtoupper((string) self::site_prefix());
+        if ($code === '' || substr($code, -1) === self::SALE_SPLIT_SUFFIX) {
+            return null;
+        }
+
+        $seq = self::series_seq_of($code, $prefix, self::SALE_MARKER_BT);
+        if ($seq > 0) {
+            self::raise_option(self::BT_SALE_SEQ_OPTION, $seq, self::raw_option(self::BT_SALE_SEQ_OPTION) === null ? self::bt_sale_last() : 0);
+            return ['kind' => 'sale', 'seq' => $seq];
+        }
+
+        $parsed = self::parse_return_code($code);
+        if ($parsed && empty($parsed['is_split']) && $parsed['prefix'] === $prefix
+            && $parsed['marker'] === self::RETURN_MARKER_BT && $parsed['seq'] > 0) {
+            self::raise_option(self::BT_RETURN_SEQ_OPTION, $parsed['seq'], self::raw_option(self::BT_RETURN_SEQ_OPTION) === null ? self::bt_return_last() : 0);
+            return ['kind' => 'return', 'seq' => (int) $parsed['seq']];
+        }
+
+        return null;
+    }
+
     /**
      * Một mã do NGUỒN NGOÀI ghi vào sổ (HTsoft cấp về khi đẩy phiếu) — nếu nó
      * thuộc đúng dãy đang dùng của shop thì đẩy bộ đếm lên theo, để lần cấp sau

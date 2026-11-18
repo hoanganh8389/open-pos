@@ -143,7 +143,8 @@ describe('hoàn hàng', () => {
     const line = order.lines[0]!
     const before = db.stock.get(KUN)!
     const first = await post<ReturnOrder>('/pos/returns', returnDraft(order, [{ lineId: line.lineId, qty: 1 }]))
-    expect(first.code).toMatch(/^\d{2}001HT\d+$/)
+    // NT-BH-027: phiếu hoàn dạng shop {mã shop}.B{5 số}
+    expect(first.code).toMatch(/^\d{2}001\.B\d{5}$/)
     expect(first.refundTotal).toBe(Math.round((line.amount + line.taxAmount) / 3))
     const left = await api.get<Returnable>(`/pos/orders/${order.id}/returnable`)
     expect(left.lines[0]).toMatchObject({ returnedQty: 1, returnableQty: 2 })

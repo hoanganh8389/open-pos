@@ -123,6 +123,8 @@ final class TGS_POS_Ketoan_Events
             return new WP_Error('tgs_ketoan_no_shop', 'Không có shop bật POS React mang mã chi nhánh ' . ($data['branchCode'] ?? '?'), ['status' => 409]);
         }
         if ($type === 'pos.return.recorded') {
+            // [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-027: chưa ghi bản sao phiếu trả nhưng vẫn nâng bộ đếm hoàn 'bt' của website (đóng góp)
+            self::raise_bt_code($blog_id, (string) ($data['code'] ?? ''));
             return ['status' => 'queued', 'blog_id' => $blog_id, 'reason' => 'Phiếu trả chưa có bộ ánh xạ bản sao — chờ ghi sau'];
         }
         $order = is_array($data['order'] ?? null) ? $data['order'] : null;
@@ -156,6 +158,21 @@ final class TGS_POS_Ketoan_Events
         $res = TGS_POS_Ledger_Mirror::apply($doc);
         if (is_wp_error($res)) return $res;
         return ['status' => $res['skipped'] ? 'skipped' : 'applied', 'blog_id' => $blog_id, 'ledgerIds' => $res['ledger_ids']];
+    }
+
+    /** Nâng bộ đếm 'bt' của shop lên ≥ số của mã phiếu React (NT-BH-027) — chỉ nâng, mã khác dãy bỏ qua. */
+    private static function raise_bt_code($blog_id, $code)
+    {
+        if ($code === '' || !class_exists('TGS_POS_Sale_Code') || !method_exists('TGS_POS_Sale_Code', 'raise_bt_from_code')) {
+            return;
+        }
+        $switched = is_multisite() && get_current_blog_id() !== (int) $blog_id;
+        if ($switched) switch_to_blog((int) $blog_id);
+        try {
+            TGS_POS_Sale_Code::raise_bt_from_code($code);
+        } finally {
+            if ($switched) restore_current_blog();
+        }
     }
 
     /** Shop bật React có mã chi nhánh trùng (không phân biệt hoa thường). */

@@ -102,6 +102,10 @@ export interface paths {
                 query?: {
                     /** @description Mã chi nhánh (trùng header X-Branch; module pos của kế toán đọc ở đây, D-MP-8) */
                     branch?: string;
+                    /** @description NT-BH-027: số phiếu bán cuối của bộ đếm "bt" ở website (trang vỏ WP đưa, BOOT.codeSeq). Máy chủ chỉ nâng bộ đếm lên ≥ số này, không hạ. Sai (không phải số nguyên 1…99 999 999) → VALIDATION_ERROR */
+                    lastSale?: number;
+                    /** @description NT-BH-027: số phiếu hoàn cuối của bộ đếm "bt" ở website */
+                    lastReturn?: number;
                 };
                 header?: never;
                 path?: never;
@@ -155,6 +159,10 @@ export interface paths {
                         /** @enum {string} */
                         kind: "sale" | "return";
                         count: number;
+                        /** @description NT-BH-027: số phiếu bán cuối của bộ đếm "bt" ở website — máy chủ nâng bộ đếm lên ≥ số này trước khi cấp dải, không hạ */
+                        lastSale?: number;
+                        /** @description NT-BH-027: số phiếu hoàn cuối của bộ đếm "bt" ở website */
+                        lastReturn?: number;
                     };
                 };
             };
@@ -1547,7 +1555,7 @@ export interface components {
                 giftIssue: string | null;
             };
             /**
-             * @description NT-BH-027: shop = {mã shop}BT{5 số} liên tục, phiếu hoàn {mã shop}.B{5 số}; legacy = HD / TH theo tháng. Máy không tự dựng mã — luôn dùng mã máy chủ cấp
+             * @description NT-BH-027: shop (mặc định) = {mã shop}BT{5 số} liên tục, phiếu hoàn {mã shop}.B{5 số}, số đầu nối tiếp số cuối website báo; legacy = HD / TH theo tháng (mã chi nhánh không dựng được mã 12 ký tự). Máy không tự dựng mã — luôn dùng mã máy chủ cấp
              * @enum {string}
              */
             codeFormat?: "shop" | "legacy";

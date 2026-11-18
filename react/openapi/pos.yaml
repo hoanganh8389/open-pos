@@ -91,6 +91,16 @@ paths:
           required: false
           description: Mã chi nhánh (trùng header X-Branch; module pos của kế toán đọc ở đây, D-MP-8)
           schema: { type: string }
+        - name: lastSale
+          in: query
+          required: false
+          description: 'NT-BH-027: số phiếu bán cuối của bộ đếm "bt" ở website (trang vỏ WP đưa, BOOT.codeSeq). Máy chủ chỉ nâng bộ đếm lên ≥ số này, không hạ. Sai (không phải số nguyên 1…99 999 999) → VALIDATION_ERROR'
+          schema: { type: integer, minimum: 1, maximum: 99999999 }
+        - name: lastReturn
+          in: query
+          required: false
+          description: 'NT-BH-027: số phiếu hoàn cuối của bộ đếm "bt" ở website'
+          schema: { type: integer, minimum: 1, maximum: 99999999 }
       responses:
         '200':
           description: Bootstrap
@@ -114,6 +124,16 @@ paths:
               properties:
                 kind: { type: string, enum: [sale, return] }
                 count: { type: integer, minimum: 1, maximum: 100 }
+                lastSale:
+                  type: integer
+                  minimum: 1
+                  maximum: 99999999
+                  description: 'NT-BH-027: số phiếu bán cuối của bộ đếm "bt" ở website — máy chủ nâng bộ đếm lên ≥ số này trước khi cấp dải, không hạ'
+                lastReturn:
+                  type: integer
+                  minimum: 1
+                  maximum: 99999999
+                  description: 'NT-BH-027: số phiếu hoàn cuối của bộ đếm "bt" ở website'
       responses:
         '200':
           description: Dải số
@@ -895,7 +915,7 @@ components:
         codeFormat:
           type: string
           enum: [shop, legacy]
-          description: 'NT-BH-027: shop = {mã shop}BT{5 số} liên tục, phiếu hoàn {mã shop}.B{5 số}; legacy = HD / TH theo tháng. Máy không tự dựng mã — luôn dùng mã máy chủ cấp'
+          description: 'NT-BH-027: shop (mặc định) = {mã shop}BT{5 số} liên tục, phiếu hoàn {mã shop}.B{5 số}, số đầu nối tiếp số cuối website báo; legacy = HD / TH theo tháng (mã chi nhánh không dựng được mã 12 ký tự). Máy không tự dựng mã — luôn dùng mã máy chủ cấp'
         giftTaxMode:
           type: string
           enum: [warn, block]

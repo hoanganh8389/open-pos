@@ -1,5 +1,5 @@
 import type { ApiErrorBody } from '@tgs/pos-core'
-import { BOOT } from '@/app/boot'
+import { BOOT, type WebsiteCodeSeq } from '@/app/boot'
 import { messageFor } from '@/core/messages/vi'
 import { getDeviceId, useSession } from './session'
 import type { ApiEnvelope, AuthTokens, PageMeta } from './types'
@@ -93,6 +93,35 @@ export function withModuleBranch(path: string, opts: RequestOptions, branchCode:
   return opts
 }
 
+/** Số cuối website báo hợp lệ: số nguyên 1…99 999 999 (module pos kế toán từ chối số khác). */
+export const WEBSITE_LAST_MAX = 99_999_999
+const validLast = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= WEBSITE_LAST_MAX
+
+/**
+ * NT-BH-027 (18/11/2026): số cuối bộ đếm 'bt' của shop ở website (BOOT.codeSeq) cho chi nhánh của phiên — chỉ khi mã shop website
+ * trùng mã chi nhánh (khác mã thì hai dãy mã khác nhau, không cần nối). Số không hợp lệ / 0 (shop chưa có phiếu hoàn) thì bỏ.
+ */
+export function websiteLast(branchCode: string | null, seq: WebsiteCodeSeq | null | undefined = BOOT?.codeSeq): { lastSale?: number; lastReturn?: number } {
+  if (!seq || !branchCode || String(seq.shop ?? '').toUpperCase() !== branchCode.toUpperCase()) return {}
+  return { ...(validLast(seq.sale) ? { lastSale: seq.sale } : {}), ...(validLast(seq.return) ? { lastReturn: seq.return } : {}) }
+}
+
+/**
+ * Gửi kèm số cuối website khi khởi động màn bán (GET /pos/bootstrap → query) và khi xin dải số (POST /pos/sequences/reserve → thân):
+ * máy chủ chỉ NÂNG bộ đếm lên ≥ số đó (không hạ) nên gửi lại nhiều lần không sao. Đã có trong yêu cầu thì giữ nguyên.
+ */
+export function withWebsiteLast(path: string, opts: RequestOptions, branchCode: string | null, seq: WebsiteCodeSeq | null | undefined = BOOT?.codeSeq): RequestOptions {
+  const last = websiteLast(branchCode, seq)
+  if (!Object.keys(last).length) return opts
+  const method = opts.method ?? 'GET'
+  if (path === '/pos/bootstrap' && method === 'GET') return { ...opts, query: { ...last, ...opts.query } }
+  const b = opts.body
+  if (path === '/pos/sequences/reserve' && method === 'POST' && b && typeof b === 'object' && !Array.isArray(b)) {
+    return { ...opts, body: { ...last, ...b } }
+  }
+  return opts
+}
+
 /**
  * Đường điểm thành viên nằm ở module `loyalty` của kế toán (NT-BH-020), không ở module pos: chính sách và điểm của khách đọc
  * ở /loyalty/*, tra voucher đổi điểm ở /loyalty/vouchers/* (bước 2). Không nối kế toán thì giữ nguyên.
@@ -109,7 +138,7 @@ export function moduleRoute(path: string, enabled = KETOAN_MODULE): string {
 
 async function send(path: string, rawOpts: RequestOptions): Promise<Response> {
   const { accessToken, branchCode } = useSession.getState()
-  const opts = withModuleBranch(path, rawOpts, branchCode)
+  const opts = withWebsiteLast(path, withModuleBranch(path, rawOpts, branchCode), branchCode)
   const headers: Record<string, string> = { Accept: 'application/json', 'X-Device-Id': getDeviceId() }
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
   if (!opts.anonymous && accessToken) headers.Authorization = `Bearer ${accessToken}`

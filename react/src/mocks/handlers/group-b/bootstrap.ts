@@ -1,7 +1,7 @@
 import { http } from 'msw'
 import { CORE_VERSION } from '@tgs/pos-core'
 import type { Bootstrap, SequenceReservation } from '@/api/types'
-import { MIN_TOTAL, PAYMENT_METHODS, SALE_SOURCES, db, issueSaleCodes, BRANCH_TAX_CODE, RETURN_POLICY } from '../../db'
+import { MIN_TOTAL, PAYMENT_METHODS, SALE_SOURCES, db, issueSaleCodes, raiseCodeCounters, BRANCH_TAX_CODE, RETURN_POLICY } from '../../db'
 import { FAKE_PROMOTIONS_VERSION } from '../../fakePromotions'
 import { FAKE_LOYALTY } from '../../fakeLoyalty'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
@@ -21,6 +21,9 @@ export const bootstrapHandlers = [
   http.get(url('/pos/bootstrap'), async ({ request }) => {
     const blocked = await guard(request)
     if (blocked) return blocked
+    // NT-BH-027: số cuối website (trang vỏ WP) — nâng bộ đếm giả trước khi cấp dải cho máy.
+    const q = new URL(request.url).searchParams
+    raiseCodeCounters(q.get('lastSale'), q.get('lastReturn'))
     return ok<Bootstrap>({
       branch: { ...db.session.branch, taxCode: BRANCH_TAX_CODE },
       returnPolicy: RETURN_POLICY,
@@ -37,19 +40,20 @@ export const bootstrapHandlers = [
       promotionsVersion: FAKE_PROMOTIONS_VERSION,
       loyaltyVersion: FAKE_LOYALTY.version,
       giftTaxMode: db.giftTaxMode,
-      // NT-BH-027 / 028: máy giả chưa khai kho quà, số bill dạng cũ.
+      // NT-BH-027 / 028: máy giả chưa khai kho quà; số bill dạng shop (mặc định từ 18/11/2026).
       warehouses: { sale: 'KHO01', gift: null, giftIssue: null },
-      codeFormat: 'legacy',
+      codeFormat: 'shop',
     })
   }),
 
   http.post(url('/pos/sequences/reserve'), async ({ request }) => {
     const blocked = await guard(request)
     if (blocked) return blocked
-    const body = (await request.json().catch(() => null)) as { kind?: string; count?: number } | null
+    const body = (await request.json().catch(() => null)) as { kind?: string; count?: number; lastSale?: number; lastReturn?: number } | null
     if (body?.kind !== 'sale' || !body.count || body.count < 1 || body.count > 100) {
       return fail('VALIDATION_ERROR', body, 'Fake chỉ cấp số phiếu bán, 1-100 số mỗi lần')
     }
+    raiseCodeCounters(body.lastSale, body.lastReturn)
     return ok<SequenceReservation>({
       kind: 'sale',
       codes: issueSaleCodes(deviceIdOf(request), body.count),

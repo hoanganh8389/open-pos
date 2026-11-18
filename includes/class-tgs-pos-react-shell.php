@@ -251,6 +251,9 @@ final class TGS_POS_React_Shell
             'legacyUrls'  => [
                 'payments' => wp_make_link_relative(home_url('pos-vietinbank-transactions')),
             ],
+            // [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-027: website tự báo số cuối bộ đếm 'bt' (bán / hoàn) của shop (đóng góp)
+            // Máy bán gửi kèm bootstrap / xin dải số; module pos kế toán chỉ NÂNG bộ đếm lên ≥ số này → số đầu trên React nối tiếp website.
+            'codeSeq'     => self::code_seq(),
         ];
         header('Content-Type: text/html; charset=utf-8');
         ?>
@@ -284,6 +287,22 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
 </body>
 </html>
         <?php
+    }
+
+    /**
+     * Số cuối bộ đếm 'bt' của shop (NT-BH-027): ['shop', 'sale', 'return'] — shop mới sale = 9999, return = 0.
+     * Lỗi đọc (thiếu lớp mã phiếu, DB) → null: máy bán không gửi số, kế toán dùng sàn mặc định (bán 10000, hoàn 00001).
+     */
+    public static function code_seq()
+    {
+        if (!class_exists('TGS_POS_Sale_Code') || !method_exists('TGS_POS_Sale_Code', 'bt_last_numbers')) {
+            return null;
+        }
+        try {
+            return TGS_POS_Sale_Code::bt_last_numbers();
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**
