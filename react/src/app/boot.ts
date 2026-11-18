@@ -1,0 +1,41 @@
+// Thông tin trang vỏ WP truyền cho SPA (tgs_pos/includes/class-tgs-pos-react-shell.php, docs 04 §3).
+// Chạy bằng `npm run dev` / bản demo thì không có, dùng giá trị theo `base` của Vite.
+
+export type PosBoot = {
+  /** Gốc đường dẫn của router, ví dụ /pos. */
+  basename: string
+  apiBase?: string
+  /** Vé SSO HMAC sống 60 giây, đổi lấy phiên ở `POST /pos/auth/exchange`. */
+  ticket?: string | null
+  branchCode?: string | null
+  /** Gốc REST của WP (cổng thanh toán QR…), ví dụ /wp-json/. */
+  wpRest?: string
+  /** Nonce `wp_rest` cho REST WP gọi bằng cookie đăng nhập. */
+  wpNonce?: string
+  /** admin-ajax.php của WP (plugin hoá đơn Viettel dùng AJAX của POS cũ). */
+  ajaxUrl?: string
+  /** Nonce `tgs_pos_nonce` cho các AJAX đó. */
+  posNonce?: string
+  /** Service worker của fake API, phải nằm dưới `basename` để điều khiển được trang. */
+  mockWorker?: string
+  /** Khung giống màn POS cũ (15/11/2026): lớp giao diện shop (Mèo Thần Tài…), tên shop / nhân viên. Khối đầu trang ở <template id="pos-legacy-header">. */
+  shellClass?: string
+  storeName?: string
+  cashierName?: string
+  /** Ô "Lý do xuất" — danh sách màn cũ (TGS_POS_Export_Reason::options). */
+  exportReasons?: { code: string; label: string }[]
+  /** Trang cũ của WP mở từ màn bán (Quản lý giao dịch thanh toán…). */
+  legacyUrls?: { payments?: string }
+}
+
+declare global {
+  interface Window {
+    __POS_BOOT__?: PosBoot
+  }
+}
+
+export const BOOT: PosBoot | undefined = typeof window === 'undefined' ? undefined : window.__POS_BOOT__
+
+export const ROUTER_BASENAME: string = BOOT?.basename ?? (import.meta.env.BASE_URL.replace(/\/$/, '') || '/')
+
+export const MOCK_WORKER_URL: string = BOOT?.mockWorker ?? `${ROUTER_BASENAME.replace(/\/$/, '')}/mockServiceWorker.js`

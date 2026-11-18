@@ -1,0 +1,125 @@
+import { CORE_VERSION, formatVnd, type Vnd } from '@tgs/pos-core'
+import { ApiError } from '@/api/client'
+import type { OrderDraft, PaymentDraft } from '@/api/types'
+import { tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
+import { draftLines, selectionsOf, type PricedTab } from '@/features/promotions/pricing'
+import { returnErrorMessage } from '@/features/returns/returnErrors'
+import { promoQuotaMessage } from './promoQuota'
+import { voucherErrorMessage } from '@/features/voucher/shopVoucher'
+
+// Luồng chốt đơn (docs 07 §4), phần không dính giao diện:
+// kiểm trước khi gửi → dựng OrderDraft → gửi (src/api/orders.ts tự gửi lại cùng key) → phân loại kết quả.
+
+export type CheckoutContext = {
+  shiftId: string
+  reservedCode?: string
+  promotionsVersion: string
+  minTotal: Vnd
+  businessDate: string
+  /** NT-BH-028: kho quà (KKM) của cửa hàng — bootstrap.warehouses.gift; null / không có = quà trừ kho bán. */
+  giftWarehouse?: string | null
+}
+
+/** Ngày bán theo giờ máy (yyyy-mm-dd), không theo UTC: bán 23h30 vẫn là ngày hôm đó. */
+export function localBusinessDate(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+/** Lý do chưa cho thanh toán (null = được). Server vẫn kiểm lại; đây chỉ để báo sớm, đỡ một vòng mạng. */
+/** `priced`: hoá đơn sau khuyến mãi (features/promotions); không có = tính như không có khuyến mãi. */
+export function precheck(tab: InvoiceTab, ctx: Pick<CheckoutContext, 'minTotal'>, priced?: PricedTab): string | null {
+  if (tab.lines.length === 0) return 'Giỏ hàng trống.'
+  const totals = priced?.totals ?? tabTotals(tab)
+  if (totals.untaxedSkus.length > 0) return `Mã ${totals.untaxedSkus.join(', ')} chưa khai thuế, chưa bán được.`
+  // NT-BH-022 (17/11/2026): ĐVT chưa có giá ở cửa hàng thì không bán (trừ hàng Nội bộ / mã không gửi thuế).
+  const noPrice = tab.lines.filter((l) => l.unitPrice <= 0 && l.product.variant !== 'internal' && l.product.sendTax !== false)
+  if (noPrice.length > 0) return `${noPrice.map((l) => `${l.product.name} (${l.unit})`).join(', ')} chưa có giá ở cửa hàng — báo kế toán khai giá.`
+  if (totals.total < ctx.minTotal) return `Tổng đơn phải từ ${formatVnd(ctx.minTotal)}đ.`
+  return null
+}
+
+/** `vouchers`: mã voucher TGS / hãng đã áp (NT-BH-026) — máy chủ kiểm và tính lại; `priced` đã gồm chiết khấu voucher TGS. */
+export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: PaymentDraft, priced?: PricedTab, vouchers: readonly string[] = []): OrderDraft {
+  return {
+    id: tab.id,
+    ...(ctx.reservedCode ? { reservedCode: ctx.reservedCode } : {}),
+    businessDate: ctx.businessDate,
+    shiftId: ctx.shiftId,
+    exportReasonCode: tab.exportReason ?? 'XBA',
+    ...(tab.saleSource ? { saleSource: tab.saleSource } : {}),
+    customer: tab.customer?.id
+      ? { partnerId: tab.customer.id }
+      : tab.customer
+        ? { phone: tab.customer.phone, name: tab.customer.name }
+        : { retail: true },
+    lines: priced
+      ? draftLines(priced, ctx.giftWarehouse)
+      : tab.lines.map((l) => ({
+      lineId: l.lineId,
+      productId: l.product.id,
+      sku: l.product.sku,
+      unitName: l.unit,
+      unitQty: l.qty,
+      clientUnitPrice: l.unitPrice,
+      ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
+    })),
+    promotionSelections: priced ? selectionsOf(tab) : [],
+    ...(priced?.policyRefs?.length ? { policyRefs: priced.policyRefs } : {}),
+    ...(tab.loyaltyRedeem?.length && tab.customer?.id ? { loyalty: { redeem: tab.loyaltyRedeem } } : {}),
+    payment,
+    ...(tab.note ? { note: tab.note } : {}),
+    clientTotal: (priced?.totals ?? tabTotals(tab)).total,
+    coreVersion: CORE_VERSION,
+    promotionsVersion: ctx.promotionsVersion,
+    ...(vouchers.length ? { vouchers: [...vouchers] } : {}),
+  } as OrderDraft
+}
+
+/** Mệnh giá gợi ý cho ô "khách đưa": đúng số tiền rồi làm tròn lên các mốc tiền mặt hay gặp. */
+export function quickCashAmounts(total: Vnd): Vnd[] {
+  const steps = [10_000, 50_000, 100_000, 200_000, 500_000]
+  const amounts = [total, ...steps.map((s) => Math.ceil(total / s) * s)]
+  return [...new Set(amounts)].filter((v) => v >= total).slice(0, 5)
+}
+
+/**
+ * - rejected: server đã trả lời rõ là không nhận (hết tồn, sai giá…) → mở khoá giỏ để sửa, lần sau là key mới.
+ * - uncertain: hết số lần tự gửi lại mà vẫn lỗi mạng / server → KHÔNG biết đơn đã tạo chưa; giữ nguyên key và
+ *   đơn đã gửi, chỉ cho "Gửi lại" (server trả đơn cũ nếu đã tạo, không tạo trùng).
+ */
+export type CheckoutFailure = { kind: 'rejected' | 'uncertain'; code: string; message: string }
+
+export function classifyFailure(err: unknown, nameOf: (sku: string) => string = (s) => s): CheckoutFailure {
+  if (!(err instanceof ApiError)) return { kind: 'uncertain', code: 'UNKNOWN', message: 'Lỗi không xác định khi gửi đơn.' }
+  if (err.retryable) return { kind: 'uncertain', code: err.code, message: err.message }
+  let message = err.message
+  if (err.code === 'OUT_OF_STOCK' && Array.isArray(err.details)) {
+    const parts = (err.details as { sku: string; available: number }[]).map((d) => `${nameOf(d.sku)} còn ${Math.max(d.available, 0)}`)
+    message = `${err.message} ${parts.join('; ')}.`
+  }
+  // Kế toán chặn bán mã chưa có giá ở cửa hàng (NT-BH-022, POS_NO_PRICE): nêu tên hàng + ĐVT.
+  if (err.code === 'NO_PRICE' && Array.isArray(err.details) && err.details.length) {
+    const parts = (err.details as { sku: string; unit: string }[]).map((d) => `${nameOf(d.sku)} (${d.unit})`)
+    message = `Chưa có giá ở cửa hàng: ${parts.join('; ')}. Báo kế toán khai giá rồi bán lại.`
+  }
+  // Kế toán chặn bán quá tồn (NT-BH-021, POS_STOCK_SHORT): ghép tên hàng thay mã, kèm số cần / tồn.
+  if (err.code === 'STOCK_SHORT' && Array.isArray(err.details) && err.details.length) {
+    const parts = (err.details as { sku: string; need: number; have: number }[]).map((d) => `${nameOf(d.sku)} cần ${d.need}, tồn ${Math.max(d.have, 0)}`)
+    message = `Không đủ tồn: ${parts.join('; ')}. Giảm số lượng hoặc bỏ dòng rồi thanh toán lại.`
+  }
+  // Chương trình khuyến mại hết lượt ở cửa hàng (kế toán NT-BH-025, POS_PROMO_QUOTA): nêu chương trình, đã dùng / hạn mức.
+  if (err.code === 'PROMO_QUOTA' && Array.isArray(err.details) && err.details.length) {
+    message = promoQuotaMessage(err.details as { key: string; quota: number; used: number }[])
+  }
+  // Voucher bị kế toán từ chối (NT-BH-026): không thuộc khách, đã dùng ở đơn …, hết hạn, chưa đủ đơn tối thiểu…
+  message = voucherErrorMessage(err.code, message) ?? message
+  // Đổi hàng bị kế toán chặn (NT-BH-024): đơn có MST, quà đổi điểm, chưa có kho hàng lỗi — câu dễ hiểu.
+  message = returnErrorMessage(err.code, err.details, nameOf) ?? message
+  // Câu cố định của máy không nêu mã: ghép tên hàng từ details [{ sku }] (API giả và module pos của kế toán cùng khuôn).
+  if ((err.code === 'TAX_NOT_DECLARED' || err.code === 'NOT_SELLABLE') && Array.isArray(err.details) && err.details.length) {
+    const names = (err.details as { sku?: unknown }[]).flatMap((d) => (typeof d.sku === 'string' ? [nameOf(d.sku)] : []))
+    if (names.length) message = `${err.message} ${names.join('; ')}.`
+  }
+  return { kind: 'rejected', code: err.code, message }
+}

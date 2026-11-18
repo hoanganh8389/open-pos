@@ -1,0 +1,107 @@
+/*
+ * Bổ sung RIÊNG của máy bán React cho giao diện giống màn POS cũ (15/11/2026). CSS chính là CSS màn cũ (pos-inline.css,
+ * pos-tailwind.css). Ở đây chỉ có các lớp màn cũ không có (React dựng thêm) và chỗ khác cấu trúc DOM: vẫn neo theo tên lớp màn cũ.
+ */
+
+/* Khối đầu trang do vỏ WP dựng — chỉ là lớp bọc, bố cục theo .pos-compact-top-row của màn cũ. */
+.pos-legacy-header {
+  display: contents;
+}
+
+/* Ô SL: màn cũ là <span> bấm mới thành ô nhập; ở đây là ô nhập luôn nhưng trông như số. */
+.pos-compact-qty-control input.pos-compact-qty-display {
+  width: 3.2em;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font: inherit;
+  font-weight: 600;
+  outline: none;
+}
+.pos-compact-qty-control input.pos-compact-qty-display:focus {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #93c5fd;
+  border-radius: 4px;
+}
+
+/* Ô chiết khấu: màn cũ nhấn đúp mới sửa; ở đây sửa trực tiếp, trông như chữ khi không chọn. */
+.pos-manual-discount-cell input.pos-manual-discount-input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font: inherit;
+  outline: none;
+}
+.pos-manual-discount-cell input.pos-manual-discount-input:focus {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #93c5fd;
+  border-radius: 4px;
+}
+
+/* Thanh tab: màn cũ vẽ bằng JS dạng <div>; ở đây là nút / liên kết. */
+button.pos-page-tab,
+a.pos-page-tab {
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Danh sách khách: số đơn, dòng trống, ô tạo khách mới. */
+.pos-compact-customer-dropdown__count {
+  font-size: 9px;
+  border-radius: 9999px;
+  background: #cffafe;
+  color: #0e7490;
+  padding: 2px 6px;
+}
+.pos-compact-customer-dropdown__empty {
+  padding: 8px;
+  text-align: center;
+  font-size: 10px;
+  color: #6b7280;
+}
+.pos-compact-customer-dropdown__create {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+/* Ca chưa mở: ô "Ca làm việc" thành liên kết nổi bật. */
+a.pos-compact-input.pos-compact-input--attention {
+  display: flex;
+  align-items: center;
+  color: #b91c1c;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* Khung thanh toán thu gọn (nút Thu gọn của màn cũ): chỉ giữ tổng và nút. */
+.pos-compact-summary__totals.is-mini .pos-pay-detail {
+  display: none;
+}
+
+/*
+ * Bề rộng cột bảng hàng như màn cũ (màn cũ đặt bằng JS initCompactExcelColumns, kéo được; ở đây là bề rộng mặc định đo từ màn cũ
+ * ở khổ 1600px). Bảng chân (Tổng hợp) dùng cùng tỉ lệ để số thẳng cột.
+ */
+#pos-compact-cart-table,
+#pos-compact-cart-footer-table {
+  table-layout: fixed;
+  width: 100%;
+}
+#pos-compact-cart-table th[data-column-key='stt'], #pos-compact-cart-footer-table col[data-footer-col='stt'] { width: 3.6%; }
+#pos-compact-cart-table th[data-column-key='sku'], #pos-compact-cart-footer-table col[data-footer-col='sku'] { width: 8.6%; }
+#pos-compact-cart-table th[data-column-key='name'], #pos-compact-cart-footer-table col[data-footer-col='name'] { width: 19.7%; }
+#pos-compact-cart-table th[data-column-key='qty'], #pos-compact-cart-footer-table col[data-footer-col='qty'] { width: 6.9%; }
+#pos-compact-cart-table th[data-column-key='unit'], #pos-compact-cart-footer-table col[data-footer-col='unit'] { width: 6.6%; }
+#pos-compact-cart-table th[data-column-key='price'], #pos-compact-cart-footer-table col[data-footer-col='price'] { width: 8.9%; }
+#pos-compact-cart-table th[data-column-key='stock'], #pos-compact-cart-footer-table col[data-footer-col='stock'] { width: 6%; }
+#pos-compact-cart-table th[data-column-key='tax'], #pos-compact-cart-footer-table col[data-footer-col='tax'] { width: 4.5%; }
+#pos-compact-cart-table th[data-column-key='discount_percent'], #pos-compact-cart-footer-table col[data-footer-col='discount_percent'] { width: 5.3%; }
+#pos-compact-cart-table th[data-column-key='discount_value'], #pos-compact-cart-footer-table col[data-footer-col='discount_value'] { width: 7.6%; }
+#pos-compact-cart-table th[data-column-key='total'], #pos-compact-cart-footer-table col[data-footer-col='total'] { width: 9.3%; }
+#pos-compact-cart-table th[data-column-key='expiry'], #pos-compact-cart-footer-table col[data-footer-col='expiry'] { width: 6.1%; }
+#pos-compact-cart-table th[data-column-key='note'], #pos-compact-cart-footer-table col[data-footer-col='note'] { width: 6.9%; }

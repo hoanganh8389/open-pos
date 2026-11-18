@@ -1,0 +1,213 @@
+import { useMemo, useState } from 'react'
+import { ArrowRight, FileSpreadsheet } from 'lucide-react'
+import { toast } from 'sonner'
+import { formatVnd } from '@tgs/pos-core'
+import { useBootstrap } from '@/api/hooks'
+import { useAllOrders, type OrderFilters } from '@/api/hooks/backoffice'
+import { Button } from '@/components/ui/button'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { localBusinessDate } from '@/features/checkout/checkout'
+import { useSellNext } from '@/features/sale/useSellNext'
+import { downloadXlsx, fileStamp } from '@/shared/excel'
+import { distinctValues, filterByColumns, type ColumnFilters } from '@/shared/table/columnFilter'
+import { ColumnFilterInput, ColumnFilterSelect } from '@/shared/table/ColumnFilterInput'
+import { DateRange, Empty, PageShell, Select } from '@/shared/ui/page'
+import { cn } from '@/lib/utils'
+import { OrderDetailDialog } from './OrderDetailDialog'
+import { ORDER_FILTER_COLUMNS, orderRow, orderSheetRows, orderSums, type OrderRow } from './orderRows'
+import { STATUS_LABEL } from './status'
+
+// Màn Đơn hàng giống POS cũ (pos-orders.php): lọc ngày (+ trạng thái, nguồn bán) lấy hết đơn trong khoảng, rồi lọc theo
+// từng cột ở hàng dưới tiêu đề ngay trên máy; chân bảng cộng các dòng đang lọc; Xuất Excel đúng các dòng đang lọc; bấm dòng
+// xem chi tiết; cột "Bán tiếp" (đơn có SĐT) gắn khách vào hoá đơn đang mở rồi về tab Bán hàng.
+
+function debtText(debt: number) {
+  const d = Math.round(debt)
+  return d < 0 ? `+${formatVnd(-d)}` : formatVnd(d)
+}
+const debtClass = (debt: number) => (debt > 0 ? 'text-destructive font-medium' : debt < 0 ? 'text-success' : 'text-muted-foreground')
+
+export default function OrdersPage() {
+  const today = localBusinessDate()
+  const [f, setF] = useState<Omit<OrderFilters, 'page' | 'q'>>({ from: today, to: today })
+  const [cols, setCols] = useState<ColumnFilters>({})
+  const [open, setOpen] = useState<string | null>(null)
+  const boot = useBootstrap()
+  const list = useAllOrders(f)
+  const sellNext = useSellNext()
+  const sources = useMemo(() => boot.data?.saleSources ?? [], [boot.data])
+  const methods = useMemo(() => boot.data?.paymentMethods ?? [], [boot.data])
+
+  const all = useMemo(() => (list.data?.orders ?? []).map((o) => orderRow(o, { methods, sources })), [list.data, methods, sources])
+  const rows = useMemo(() => filterByColumns(all, ORDER_FILTER_COLUMNS, cols), [all, cols])
+  const payments = useMemo(() => distinctValues(all, (r) => r.payment), [all])
+  const sums = orderSums(rows)
+  const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
+
+  async function exportExcel() {
+    if (!rows.length) return toast.info('Không có đơn nào để xuất.')
+    try {
+      await downloadXlsx(`don-hang-${f.from}-${f.to}-${fileStamp()}.xlsx`, 'Đơn hàng', orderSheetRows(rows), [6, 16, 22, 13, 22, 13, 13, 11, 8, 17, 16])
+    } catch {
+      toast.error('Không xuất được Excel.')
+    }
+  }
+
+  return (
+    <PageShell
+      title="Đơn hàng"
+      actions={
+        <>
+          <DateRange from={f.from ?? ''} to={f.to ?? ''} onChange={(from, to) => setF((x) => ({ ...x, from, to }))} />
+          <Select aria-label="Trạng thái" value={f.status ?? ''} onChange={(e) => setF((x) => ({ ...x, status: e.target.value }))}>
+            <option value="">Mọi trạng thái</option>
+            {Object.entries(STATUS_LABEL).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </Select>
+          <Select aria-label="Nguồn bán" value={f.saleSource ?? ''} onChange={(e) => setF((x) => ({ ...x, saleSource: e.target.value }))}>
+            <option value="">Mọi nguồn bán</option>
+            {sources.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.name}
+              </option>
+            ))}
+          </Select>
+          <Button size="sm" variant="outline" onClick={() => void exportExcel()}>
+            <FileSpreadsheet /> Xuất Excel
+          </Button>
+        </>
+      }
+    >
+      {list.data?.truncated && (
+        <p className="text-sm text-destructive">
+          Khoảng ngày có {list.data.meta?.total} đơn, mới tải {list.data.orders.length}. Thu hẹp khoảng ngày để lọc đủ.
+        </p>
+      )}
+      {list.data && all.length === 0 ? (
+        <Empty>Không có đơn nào trong khoảng lọc.</Empty>
+      ) : (
+        <div className="overflow-auto rounded-lg border bg-card">
+          <Table className="text-dense">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-12 text-center">STT</TableHead>
+                <TableHead>Mã đơn</TableHead>
+                <TableHead>Khách hàng</TableHead>
+                <TableHead>SĐT</TableHead>
+                <TableHead>Thanh toán</TableHead>
+                <TableHead className="text-right">Tổng tiền</TableHead>
+                <TableHead className="text-right">Đã thu</TableHead>
+                <TableHead className="text-right">Nợ</TableHead>
+                <TableHead className="text-right">Số món</TableHead>
+                <TableHead>Ngày tạo</TableHead>
+                <TableHead>Nguồn bán</TableHead>
+                <TableHead className="sticky right-0 bg-card text-center">Bán tiếp</TableHead>
+              </TableRow>
+              <TableRow className="hover:bg-transparent">
+                <TableHead />
+                <TableHead>
+                  <ColumnFilterInput label="Lọc mã đơn" value={cols.code} onChange={setCol('code')} />
+                </TableHead>
+                <TableHead>
+                  <ColumnFilterInput label="Lọc khách hàng" value={cols.customer} onChange={setCol('customer')} />
+                </TableHead>
+                <TableHead>
+                  <ColumnFilterInput label="Lọc SĐT" value={cols.phone} onChange={setCol('phone')} />
+                </TableHead>
+                <TableHead>
+                  <ColumnFilterSelect label="Lọc thanh toán" value={cols.payment} options={payments} onChange={setCol('payment')} />
+                </TableHead>
+                <TableHead>
+                  <ColumnFilterInput label="Lọc tổng tiền" value={cols.total} onChange={setCol('total')} />
+                </TableHead>
+                <TableHead />
+                <TableHead />
+                <TableHead>
+                  <ColumnFilterInput label="Lọc số món" value={cols.items} onChange={setCol('items')} />
+                </TableHead>
+                <TableHead>
+                  <ColumnFilterInput label="Lọc ngày tạo" placeholder="dd/mm/yyyy" value={cols.created} onChange={setCol('created')} />
+                </TableHead>
+                <TableHead>
+                  <ColumnFilterInput label="Lọc nguồn bán" value={cols.source} onChange={setCol('source')} />
+                </TableHead>
+                <TableHead className="sticky right-0 bg-card" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.length === 0 && list.data && (
+                <TableRow>
+                  <TableCell colSpan={12} className="py-6 text-center text-muted-foreground">
+                    Không có đơn khớp bộ lọc cột.
+                  </TableCell>
+                </TableRow>
+              )}
+              {rows.map((r, i) => (
+                <OrderTableRow key={r.id} row={r} index={i} onOpen={() => setOpen(r.id)} onSellNext={() => void sellNext({ id: r.order.customer.id, name: r.customerName, phone: r.phone })} />
+              ))}
+            </TableBody>
+            <TableFooter>
+              <TableRow>
+                <TableCell />
+                <TableCell colSpan={4}>{rows.length} đơn</TableCell>
+                <TableCell className="text-right">{formatVnd(sums.total)}</TableCell>
+                <TableCell className="text-right">{formatVnd(sums.paid)}</TableCell>
+                <TableCell className={cn('text-right', debtClass(sums.debt))}>{debtText(sums.debt)}</TableCell>
+                <TableCell className="text-right">{sums.items.toLocaleString('vi-VN')}</TableCell>
+                <TableCell colSpan={3} />
+              </TableRow>
+            </TableFooter>
+          </Table>
+        </div>
+      )}
+      <OrderDetailDialog orderId={open} onClose={() => setOpen(null)} />
+    </PageShell>
+  )
+}
+
+function OrderTableRow({ row: r, index, onOpen, onSellNext }: { row: OrderRow; index: number; onOpen: () => void; onSellNext: () => void }) {
+  const status = r.order.status
+  return (
+    <TableRow className="cursor-pointer" onClick={onOpen}>
+      <TableCell className="text-center">{index + 1}</TableCell>
+      <TableCell className="font-mono">
+        {r.code}
+        {r.hasZ && <span className="ml-1 text-xs text-muted-foreground">+Z</span>}
+        {status !== 'completed' && <span className="ml-1 text-xs text-muted-foreground">({STATUS_LABEL[status]})</span>}
+      </TableCell>
+      <TableCell>{r.customerName}</TableCell>
+      <TableCell className="font-mono">{r.phone || '-'}</TableCell>
+      <TableCell>{r.payment}</TableCell>
+      <TableCell className="text-right">{formatVnd(r.total)}</TableCell>
+      <TableCell className="text-right font-medium text-success">{formatVnd(r.paid)}</TableCell>
+      <TableCell className={cn('text-right', debtClass(r.debt))}>{debtText(r.debt)}</TableCell>
+      <TableCell className="text-right">{r.items}</TableCell>
+      <TableCell>{r.created}</TableCell>
+      <TableCell>{r.source}</TableCell>
+      <TableCell className="sticky right-0 bg-card text-center">
+        {r.phone ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            className="text-primary"
+            title="Chọn khách này rồi quay lại màn bán hàng"
+            aria-label={`Bán tiếp cho ${r.customerName}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              onSellNext()
+            }}
+          >
+            <ArrowRight /> Bán tiếp
+          </Button>
+        ) : (
+          <span className="text-muted-foreground" title="Đơn khách lẻ, không có số để nạp">
+            -
+          </span>
+        )}
+      </TableCell>
+    </TableRow>
+  )
+}

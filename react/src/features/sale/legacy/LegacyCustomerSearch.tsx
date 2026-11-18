@@ -1,0 +1,197 @@
+import { useDeferredValue, useState, type KeyboardEvent, type Ref } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { isFullPhone, normalizePhone } from '@tgs/pos-core'
+import { useCustomerSearch } from '@/api/hooks'
+import { checkNewCustomer } from '@/api/hooks/backoffice'
+import type { Customer } from '@/api/types'
+import { isLocked } from '@/features/cart/cartLogic'
+import { useActiveTab, useCart } from '@/features/cart/store'
+
+// Ô "Khách hàng" giống màn POS cũ (.pos-compact-customer-search + .pos-compact-customer-dropdown): gõ SĐT / tên → danh sách;
+// đầu danh sách: "Khách lẻ", "+ Tạo khách" (khi không thấy). Logic như màn mới (CustomerPicker): gõ đủ 10 số chưa có khách → nhập
+// tên → khách mới, tạo khi chốt đơn. Quả địa cầu: tra khách toàn quốc. Đã chọn khách: ô hiện tên · SĐT, nút × bỏ chọn.
+
+export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
+  const tab = useActiveTab()
+  const setCustomer = useCart((s) => s.setCustomer)
+  const navigate = useNavigate()
+  const locked = isLocked(tab)
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const [creating, setCreating] = useState(false)
+  const [newName, setNewName] = useState('')
+  // NT-BH-029: kiểm ở máy chủ trước khi dùng khách mới — trùng SĐT thì báo và mở khách cũ.
+  const [checking, setChecking] = useState(false)
+  const [notice, setNotice] = useState('')
+  const deferredQ = useDeferredValue(q)
+  const search = useCustomerSearch(deferredQ)
+  const results = search.data ?? []
+  const phone = normalizePhone(q)
+  const notFound = !search.isFetching && search.data !== undefined && results.length === 0
+
+  function choose(c: Customer) {
+    setCustomer({ id: c.id, name: c.name, phone: c.phone, ...(c.taxCode ? { taxCode: c.taxCode } : {}), birthday: c.birthday ?? null, memberLevel: c.memberLevel ?? null })
+    reset()
+  }
+  function reset() {
+    setQ('')
+    setNewName('')
+    setCreating(false)
+    setOpen(false)
+    setActive(0)
+  }
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      setOpen(true)
+      const step = e.key === 'ArrowDown' ? 1 : -1
+      setActive((i) => (results.length ? (i + step + results.length) % results.length : 0))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      const exact = results.find((c) => c.phone === phone)
+      const picked = exact ?? (open ? results[active] : undefined)
+      if (picked) choose(picked)
+      else if (isFullPhone(phone) && notFound) setCreating(true)
+    } else if (e.key === 'Escape') setOpen(false)
+  }
+
+  const c = tab.customer
+  const shown = c ? `${c.name}${c.phone ? ` · ${c.phone}` : ''}${!c.id ? ' (khách mới)' : ''}` : q
+  return (
+    <div className="pos-compact-field customer-search-container">
+      <label className="pos-compact-field__label" htmlFor="pos-legacy-customer">
+        Khách hàng
+      </label>
+      <div className="pos-compact-customer-search">
+        <span className="pos-compact-customer-search__icon">
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+        </span>
+        <input
+          id="pos-legacy-customer"
+          ref={ref}
+          type="text"
+          role="combobox"
+          aria-label="Tìm khách"
+          aria-expanded={open && q.trim().length >= 2}
+          aria-controls="pos-legacy-customer-list"
+          className="pos-compact-input pos-compact-customer-search__input"
+          placeholder="Gõ tên hoặc SĐT khách hàng... (F4)"
+          disabled={locked}
+          readOnly={!!c}
+          value={shown}
+          onChange={(e) => {
+            setQ(e.target.value)
+            setOpen(true)
+            setActive(0)
+            setCreating(false)
+          }}
+          onKeyDown={onKeyDown}
+          onFocus={() => q.length >= 2 && setOpen(true)}
+          onBlur={() => !creating && setOpen(false)}
+        />
+        {search.isFetching && q.length >= 2 && (
+          <div className="pos-compact-customer-search__loading">
+            <div className="spinner" />
+          </div>
+        )}
+        <button type="button" className="pos-compact-customer-search__globe" title="Tra lịch sử mua toàn quốc" onClick={() => void navigate('/customer-lookup')}>
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <circle cx="12" cy="12" r="9" />
+            <path strokeLinecap="round" d="M3 12h18M12 3a15 15 0 010 18a15 15 0 010-18" />
+          </svg>
+        </button>
+        {(q.length > 0 || c) && !locked && (
+          <button
+            type="button"
+            className="pos-compact-customer-search__clear"
+            title={c ? 'Bỏ chọn khách (về khách lẻ)' : 'Xóa tìm kiếm'}
+            aria-label={c ? 'Bỏ chọn khách (về khách lẻ)' : 'Xóa tìm kiếm'}
+            onClick={() => (c ? setCustomer(undefined) : reset())}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        )}
+        {!c && open && q.trim().length >= 2 && (
+          <div id="pos-legacy-customer-list" role="listbox" className="pos-compact-customer-dropdown" onMouseDown={(e) => e.preventDefault()}>
+            <div className="pos-compact-customer-dropdown__sticky">
+              <div className="pos-compact-customer-dropdown__actions">
+                <button type="button" className="pos-compact-customer-dropdown__action" onClick={() => (setCustomer(undefined), reset())}>
+                  Khách lẻ
+                </button>
+                {notFound && (
+                  <button
+                    type="button"
+                    className="pos-compact-customer-dropdown__action pos-compact-customer-dropdown__action--primary"
+                    disabled={!isFullPhone(phone)}
+                    title={isFullPhone(phone) ? `Tạo khách mới SĐT ${phone}` : 'Gõ đủ số điện thoại (10 số) để tạo khách'}
+                    onClick={() => setCreating(true)}
+                  >
+                    + Tạo khách
+                  </button>
+                )}
+              </div>
+            </div>
+            {results.map((x, i) => (
+              <div
+                key={x.id}
+                role="option"
+                aria-selected={i === active}
+                className={`pos-compact-customer-dropdown__item${i === active ? ' is-keyboard-active' : ''}`}
+                onMouseEnter={() => setActive(i)}
+                onClick={() => choose(x)}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="pos-compact-customer-dropdown__name">{x.name || 'Khách hàng'}</span>
+                  {x.orderCount > 0 && <span className="pos-compact-customer-dropdown__count">{x.orderCount} đơn</span>}
+                </div>
+                <div className="pos-compact-customer-dropdown__meta">
+                  <span>{x.phone}</span>
+                </div>
+              </div>
+            ))}
+            {notFound && !creating && <div className="pos-compact-customer-dropdown__empty">Không tìm thấy khách phù hợp.</div>}
+            {creating && (
+              <form
+                className="pos-compact-customer-dropdown__create"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const name = newName.trim()
+                  if (!name || checking) return
+                  setChecking(true)
+                  setNotice('')
+                  void checkNewCustomer(phone, name)
+                    .then((r) => {
+                      if (r.status === 'exists') {
+                        choose(r.customer)
+                        setNotice(r.message)
+                      } else {
+                        setCustomer({ name: r.customer.name, phone: r.customer.phone })
+                        reset()
+                      }
+                    })
+                    .catch((err: unknown) => setNotice(err instanceof Error ? err.message : String(err)))
+                    .finally(() => setChecking(false))
+                }}
+              >
+                <label className="pos-compact-field__label" htmlFor="pos-legacy-new-customer">
+                  SĐT {phone} chưa có khách — tên khách mới
+                </label>
+                <input id="pos-legacy-new-customer" autoFocus className="pos-compact-input" placeholder="Tên khách" value={newName} onChange={(e) => setNewName(e.target.value)} />
+                <button type="submit" className="pos-compact-customer-dropdown__action pos-compact-customer-dropdown__action--primary" disabled={!newName.trim() || checking}>
+                  Dùng khách mới
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+      </div>
+      {search.error && <p className="pos-cart-tax-missing">{search.error.message}</p>}
+      {notice && <p className="pos-cart-tax-missing" role="status">{notice}</p>}
+    </div>
+  )
+}

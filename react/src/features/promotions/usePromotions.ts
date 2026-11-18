@@ -1,0 +1,133 @@
+import { useEffect, useMemo } from 'react'
+import type { CoreApplied } from './corePromotions'
+import { computePromotions, policyRefsOf, type PromoOutcome } from '@tgs/pos-core'
+import { useBootstrap, usePromotionCatalog, useStock } from '@/api/hooks'
+import type { Product, PromotionCatalog } from '@/api/types'
+import type { InvoiceTab } from '@/features/cart/cartLogic'
+import { useCart } from '@/features/cart/store'
+import { priceTab, promoCartLines, withLoyaltyVoucher, type PricedTab } from './pricing'
+import { buildPromoLookups, promoId, promoNow } from './promoLookups'
+import { KETOAN_MODULE } from '@/api/client'
+import { localBusinessDate } from '@/features/checkout/checkout'
+import { coreKeysToSend, coreOutcome, useCoreEvaluate, type CoreEvaluate } from './corePromotions'
+
+// Khuyến mãi của hoá đơn đang mở: tính lại mỗi khi giỏ / khách / lựa chọn đổi (engine chạy ngay trên máy, D14).
+// Giỏ đổi → máy tự tick chương trình đổi giá như POS cũ, rồi lưu lựa chọn vào tab (gửi kèm đơn để server tính lại).
+
+/** Mã quà khai trong luật — cần tồn của chúng để kẹp suất quà. */
+function giftSkus(catalog: PromotionCatalog | undefined): string[] {
+  const out = new Set<string>()
+  for (const p of catalog?.policies ?? []) {
+    for (const r of p.rules) {
+      for (const g of Array.isArray(r.gift_options) ? r.gift_options : []) if (g && typeof g === 'object' && 'sku' in g) out.add(String(g.sku))
+      const get = r.get as { sku?: unknown } | undefined
+      if (get?.sku) out.add(String(get.sku))
+    }
+  }
+  return [...out]
+}
+
+/** coreApplied: máy nối kế toán — các chương trình Core đã áp (khung Khuyến mãi liệt kê; không có ô chọn). */
+/** core: máy nối kế toán — lần tính đầy đủ (mọi chương trình), lần tính đang dùng (sau khi bỏ tick) và các chương trình bị bỏ tick (hộp Khuyến mãi). */
+export type CoreState = { full?: CoreEvaluate; current?: CoreEvaluate; excluded: string[] }
+export type TabPromotionState = { outcome: PromoOutcome | null; priced: PricedTab; loading: boolean; coreApplied?: CoreApplied[]; core?: CoreState }
+
+const NO_PROMOTIONS: CoreEvaluate = { applied: [], skipped: [], policyRefs: [], gifts: [], discounts: [] }
+
+export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] | undefined): TabPromotionState {
+  // Máy chạy module kế toán thật: khuyến mại do Core tính theo Chương trình bán BH12 (NT-BH-003), không dùng luật chép của website.
+  const boot = useBootstrap()
+  const bySkuCore = useMemo(() => new Map((products ?? []).map((p) => [p.sku, p])), [products])
+  const full = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE)
+  // Thu ngân bỏ tick chương trình ở hộp Khuyến mãi → gọi lại Core chỉ với chương trình còn tick (Core vẫn là bên tính tiền).
+  const excluded = useMemo(() => tab.promo?.coreExcluded ?? [], [tab.promo?.coreExcluded])
+  const keys = coreKeysToSend(full.data, excluded)
+  const filtered = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE && !!keys?.length, keys ?? undefined)
+  const current = keys === null ? full.data : keys.length ? filtered.data : NO_PROMOTIONS
+  const corePriced = useMemo(() => {
+    if (!KETOAN_MODULE) return null
+    const c = current ? coreOutcome(current, (sku) => bySkuCore.get(sku)) : null
+    let priced = priceTab(tab, c?.outcome ?? null, (sku) => bySkuCore.get(sku), c?.refs)
+    // Voucher đổi điểm (NT-BH-020 bước 2): Core không biết mã này — máy trừ sau khuyến mại Core, máy chủ kiểm và chia lại.
+    let voucherError: Record<string, string> = {}
+    const v = (tab.promo?.vouchers ?? []).find((x) => tab.promo?.coupons.includes(x.code))
+    if (v) {
+      const r = withLoyaltyVoucher(priced, v, tab.customer?.id)
+      priced = r.priced
+      if (r.error) voucherError = { [v.code]: r.error }
+    }
+    const outcome = c?.outcome ? { ...c.outcome, couponErrors: { ...c.outcome.couponErrors, ...voucherError } } : null
+    return { outcome, priced, coreApplied: c?.applied ?? [] }
+  }, [current, tab, bySkuCore])
+  const legacy = useLegacyTabPromotions(tab, products, !KETOAN_MODULE)
+  if (corePriced) {
+    const loading = full.isFetching || (!!keys?.length && filtered.isFetching)
+    return { ...corePriced, loading, core: { ...(full.data ? { full: full.data } : {}), ...(current ? { current } : {}), excluded } }
+  }
+  return legacy
+}
+
+/** Luật chép của plugin website (máy chạy dữ liệu giả / website). */
+function useLegacyTabPromotions(tab: InvoiceTab, products: readonly Product[] | undefined, enabled: boolean): TabPromotionState {
+  const boot = useBootstrap()
+  const catalog = usePromotionCatalog(boot.data?.promotionsVersion, enabled)
+  const setPromotions = useCart((s) => s.setPromotions)
+  const setGiftQty = useCart((s) => s.setGiftQty)
+  const skus = useMemo(() => [...new Set([...tab.lines.map((l) => l.product.sku), ...giftSkus(catalog.data)])], [tab.lines, catalog.data])
+  const stock = useStock(skus)
+  const bySku = useMemo(() => new Map((products ?? []).map((p) => [p.sku, p])), [products])
+
+  const cartSig = useMemo(
+    () => JSON.stringify([tab.lines.map((l) => [l.product.sku, l.unit, l.qty, l.unitPrice, !!l.manualDiscount]), tab.customer?.id ?? '']),
+    [tab.lines, tab.customer],
+  )
+
+  const outcome = useMemo(() => {
+    // Chưa có tồn thì chưa tính: tồn quà coi như 0 sẽ báo "hết quà" oan rồi mới hiện lại.
+    if (!enabled || !catalog.data || !products || tab.lines.length === 0 || !stock.data) return null
+    const stockOf = (sku: string) => stock.data?.find((s) => s.sku === sku)?.available
+    const c = tab.customer
+    return computePromotions({
+      policies: catalog.data.policies,
+      lookups: buildPromoLookups(products, catalog.data, stockOf),
+      now: promoNow(),
+      storeId: 2,
+      ...(c?.id ? { customer: { id: promoId(c.id), birthday: c.birthday ?? null, memberLevel: c.memberLevel ?? null } } : {}),
+      lines: promoCartLines(tab),
+      selected: tab.promo?.selected ?? {},
+      coupons: tab.promo?.coupons ?? [],
+      ...(tab.promo?.vouchers ? { vouchers: tab.promo.vouchers } : {}),
+      ...(c?.id ? { customerRef: c.id } : {}),
+      autoSelect: tab.promo?.cartSig !== cartSig,
+      stock: stockOf,
+      ...(tab.giftQty ? { giftQty: tab.giftQty } : {}),
+    })
+  }, [enabled, catalog.data, products, tab, stock.data, cartSig])
+
+  // Lưu lựa chọn sau khi máy tự tick / chuẩn hoá (đơn gửi đi đúng lựa chọn đang hiển thị).
+  useEffect(() => {
+    if (!outcome) return
+    setPromotions(tab.id, {
+      selected: { ...outcome.selected },
+      coupons: tab.promo?.coupons ?? [],
+      cartSig,
+      ...(tab.promo?.vouchers ? { vouchers: tab.promo.vouchers } : {}),
+    })
+  }, [outcome, tab.id, tab.promo?.coupons, tab.promo?.vouchers, cartSig, setPromotions])
+
+  // Mức chương trình tụt (bớt hàng mua) thì hạ hẳn số sửa tay về mức đó, để khi mức nới ra không tự bật lại số cũ
+  // (_clampGiftQtyToPolicy của POS cũ).
+  useEffect(() => {
+    if (!outcome || !tab.giftQty) return
+    for (const g of outcome.gifts) if (g.manual !== undefined && g.manual > g.entitled) setGiftQty(tab.id, g.key, g.entitled)
+  }, [outcome, tab.id, tab.giftQty, setGiftQty])
+
+  const priced = useMemo(() => {
+    const p = priceTab(tab, outcome, (sku) => bySku.get(sku))
+    // Bản chính sách đã dùng (PHASE-031): khoá + số bản + băm từ phong bì của từng chương trình đã áp.
+    const ids = (outcome?.applied ?? []).filter((a) => !a.calculated_result.loyalty_voucher).map((a) => a.id)
+    const refs = policyRefsOf(ids, catalog.data?.policies ?? [])
+    return refs.length ? { ...p, policyRefs: refs } : p
+  }, [tab, outcome, bySku, catalog.data])
+  return { outcome, priced, loading: catalog.isPending || (tab.lines.length > 0 && !stock.data) }
+}

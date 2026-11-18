@@ -1,0 +1,225 @@
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Printer, QrCode, Undo2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { formatVnd, uuidv7 } from '@tgs/pos-core'
+import { ApiError, request } from '@/api/client'
+import { useBootstrap } from '@/api/hooks'
+import { useOrder } from '@/api/hooks/backoffice'
+import type { Order, OrderLine } from '@/api/types'
+import { ORDERS_ARE_FAKE } from '@/app/env'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { buildReceipt, buildZReceipt } from '@/core/receipt'
+import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
+import { shortTime } from '@/shared/ui/time'
+import { STATUS_LABEL } from './status'
+import { printReceipt } from '@/features/receipt/printReceipt'
+import { ReturnDialog } from '@/features/returns/ReturnDialog'
+import { QrDialog } from '@/features/checkout/QrDialog'
+import { EinvoiceDialog } from '@/features/einvoice/EinvoiceDialog'
+
+// Chi tiết đơn (POS cũ: get_order_detail): dòng hàng kèm tiền giảm từng CTKM, bill Z, thanh toán; in lại; hoàn hàng;
+// chuyển dòng 0đ sang bill Z (một chiều, như POS cũ).
+
+export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null; onClose: () => void }) {
+  const order = useOrder(orderId ?? undefined)
+  const boot = useBootstrap()
+  const queryClient = useQueryClient()
+  const [returning, setReturning] = useState<string | null>(null)
+  const [moving, setMoving] = useState<OrderLine | null>(null)
+  const [qrOpen, setQrOpen] = useState(false)
+  const [einvoiceOpen, setEinvoiceOpen] = useState(false)
+  const o = order.data
+  const promoName = (id: number) => o?.promotions.find((p) => p.promotionId === id)?.name ?? `CTKM ${id}`
+  const sourceName = (code?: string) => boot.data?.saleSources.find((s) => s.code === code)?.name ?? boot.data?.saleSources[0]?.name ?? ''
+  const methodName = (code: string) => boot.data?.paymentMethods.find((m) => m.code === code)?.name ?? code
+
+  function print() {
+    if (!o || !boot.data) return
+    const ctx = { store: { name: boot.data.branch.name, address: boot.data.branch.address }, cashier: boot.data.user.name, test: ORDERS_ARE_FAKE, methodName }
+    const z = buildZReceipt(o, ctx)
+    void printReceipt(z ? [buildReceipt(o, ctx), z] : buildReceipt(o, ctx))
+  }
+
+  async function moveToZ(line: OrderLine) {
+    try {
+      const { data } = await request<Order>(`/pos/orders/${o!.id}/lines/${line.lineId}/move-to-z`, { method: 'POST', idempotencyKey: uuidv7() })
+      queryClient.setQueryData(['orders', 'detail', data.id], data)
+      void queryClient.invalidateQueries({ queryKey: ['orders'] })
+      toast.success(`Đã chuyển ${line.name} sang bill ${data.zBill?.code}`)
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Không chuyển được dòng.')
+    }
+  }
+
+  const lineRows = (lines: OrderLine[], z: boolean) =>
+    lines.map((l) => (
+      <TableRow key={l.lineId}>
+        <TableCell className="whitespace-normal">
+          {l.isGift && (
+            <Badge variant="secondary" className="mr-1">
+              Quà
+            </Badge>
+          )}
+          {l.name}
+          <div className="text-xs text-muted-foreground">
+            {l.sku} · {l.unitName}
+          </div>
+          {l.promotions.map((p) => (
+            <div key={p.promotionId} className="text-xs text-success">
+              {promoName(p.promotionId)}: −{formatVnd(p.amount)}
+            </div>
+          ))}
+        </TableCell>
+        <TableCell className="text-right">{l.unitQty}</TableCell>
+        <TableCell className="text-right">{formatVnd(l.unitPrice)}</TableCell>
+        <TableCell className="text-right">{formatVnd(l.unitPrice * l.unitQty - l.amount - l.taxAmount)}</TableCell>
+        <TableCell className="text-right">{formatVnd(l.amount + l.taxAmount)}</TableCell>
+        <TableCell className="w-28 text-right">
+          {!z && o?.status === 'completed' && l.amount + l.taxAmount === 0 && (
+            <Button size="xs" variant="ghost" onClick={() => setMoving(l)}>
+              Sang bill Z
+            </Button>
+          )}
+        </TableCell>
+      </TableRow>
+    ))
+
+  return (
+    <>
+      <Dialog open={orderId !== null && returning === null} onOpenChange={(v) => !v && onClose()}>
+        <DialogContent className="sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              Đơn {o?.code} {o && <Badge variant={o.status === 'completed' ? 'outline' : 'secondary'}>{STATUS_LABEL[o.status]}</Badge>}
+            </DialogTitle>
+            <DialogDescription>
+              {o
+                ? `${shortTime(o.createdAt)} · ${o.customer.id ? `${o.customer.name} · ${o.customer.phone}` : 'Khách lẻ'} · Nguồn: ${sourceName(o.saleSource)}`
+                : 'Đang tải…'}
+            </DialogDescription>
+          </DialogHeader>
+          {o && (
+            <div className="max-h-[60vh] space-y-3 overflow-auto">
+              <Table className="text-dense">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Hàng</TableHead>
+                    <TableHead className="text-right">SL</TableHead>
+                    <TableHead className="text-right">Đơn giá</TableHead>
+                    <TableHead className="text-right">Giảm</TableHead>
+                    <TableHead className="text-right">Thành tiền</TableHead>
+                    <TableHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>{lineRows(o.lines, false)}</TableBody>
+              </Table>
+              {o.zBill && (
+                <section aria-label="Bill Z">
+                  <h3 className="text-sm font-medium">
+                    Bill Z {o.zBill.code} <span className="text-muted-foreground">— hàng tặng, không khai thuế</span>
+                  </h3>
+                  <Table className="text-dense">
+                    <TableBody>{lineRows(o.zBill.lines, true)}</TableBody>
+                  </Table>
+                </section>
+              )}
+              <div className="grid gap-3 text-sm sm:grid-cols-2">
+                <dl className="space-y-1">
+                  {o.promotions.map((p) => (
+                    <div key={p.promotionId} className="flex justify-between gap-2">
+                      <dt className="truncate" title={p.name}>
+                        {p.code} {p.viaCoupon && <Badge variant="outline">mã</Badge>}
+                      </dt>
+                      <dd>
+                        {p.discount > 0 && `−${formatVnd(p.discount)}`}
+                        {p.giftQty > 0 && ` · ${p.giftQty} quà`}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <dl className="space-y-1">
+                  <div className="flex justify-between">
+                    <dt>Tiền hàng / thuế</dt>
+                    <dd>
+                      {formatVnd(o.subtotal)} / {formatVnd(o.taxTotal)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between font-semibold">
+                    <dt>Tổng</dt>
+                    <dd>{formatVnd(o.total)}</dd>
+                  </div>
+                  {(o.payment.mode === 'split' ? o.payment.parts : [{ method: o.payment.mode, amount: o.total }]).map((p) => (
+                    <div key={p.method} className="flex justify-between text-muted-foreground">
+                      <dt>{methodName(p.method)}</dt>
+                      <dd>{formatVnd(p.amount)}</dd>
+                    </div>
+                  ))}
+                  {!!o.returnedAmount && (
+                    <div className="flex justify-between text-destructive">
+                      <dt>Đã hoàn</dt>
+                      <dd>−{formatVnd(o.returnedAmount)}</dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" disabled={!o} onClick={print}>
+              <Printer /> In lại
+            </Button>
+            {o?.status === 'awaiting_payment' && o.qr && (
+              <Button variant="outline" onClick={() => setQrOpen(true)}>
+                <QrCode /> Mở QR
+              </Button>
+            )}
+            <Button variant="outline" disabled={o?.status !== 'completed'} onClick={() => setEinvoiceOpen(true)}>
+              Hoá đơn điện tử
+            </Button>
+            <Button variant="outline" disabled={o?.status !== 'completed'} onClick={() => o && setReturning(o.id)}>
+              <Undo2 /> Hoàn hàng
+            </Button>
+            <Button onClick={onClose}>Đóng</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <ReturnDialog orderId={returning} onClose={() => setReturning(null)} />
+      <EinvoiceDialog
+        order={einvoiceOpen && o ? o : null}
+        onClose={() => {
+          setEinvoiceOpen(false)
+          void queryClient.invalidateQueries({ queryKey: ['orders', 'detail', o?.id] })
+        }}
+      />
+      <QrDialog
+        order={qrOpen && o ? o : null}
+        onPaid={(paid) => {
+          setQrOpen(false)
+          queryClient.setQueryData(['orders', 'detail', paid.id], paid)
+          toast.success(`Đơn ${paid.code} đã nhận tiền`)
+        }}
+        onCancelled={(c) => {
+          setQrOpen(false)
+          queryClient.setQueryData(['orders', 'detail', c.id], c)
+        }}
+        onClose={() => setQrOpen(false)}
+      />
+      <ConfirmDialog
+        open={moving !== null}
+        title="Bỏ gửi thuế sản phẩm này?"
+        description={`${moving?.name ?? ''} sẽ chuyển sang bill Z để xử lý nội bộ. Không chuyển ngược lại được ở quầy.`}
+        confirmLabel="Chuyển sang bill Z"
+        onOpenChange={(v) => !v && setMoving(null)}
+        onConfirm={() => {
+          const l = moving
+          setMoving(null)
+          if (l) void moveToZ(l)
+        }}
+      />
+    </>
+  )
+}

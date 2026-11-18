@@ -1,0 +1,668 @@
+{
+ "answers": {
+  "A1": {
+   "title": "Theo dõi chi phí từng chương trình khuyến mại (CTKM)",
+   "note": "",
+   "fields": {
+    "chieu": {
+     "label": "Gắn mã chương trình vào chứng từ bằng ô nào?",
+     "v": "Vụ việc (đề xuất)",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "A2": {
+   "title": "Ai chịu chi phí khuyến mại",
+   "note": "",
+   "fields": {
+    "nguon": {
+     "label": "Khi tạo CTKM phải chọn ai chịu chi phí; báo cáo tách: quà bằng hàng / quà tặng / quà nhãn hàng tài trợ / TGS tự bỏ",
+     "v": "Sai",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "tile": {
+     "label": "Một CTKM có lúc nào chia tiền giữa hãng và TGS không?",
+     "v": "Không",
+     "ok": false,
+     "src": ""
+    },
+    "cpkm": {
+     "label": "Chi phí khuyến mại TGS tự chịu được chia 2 loại: CPKM01 (KM cho hàng chiến lược) và CPKM02 (KM cho hàng khác). Xét \"hàng chiến lược\" theo món nào?",
+     "v": "Hàng quà",
+     "ok": false,
+     "src": ""
+    },
+    "cknc": {
+     "label": "CTKM do hãng tài trợ có cần nối với hợp đồng chiết khấu NCC bên phòng Mua hàng không?",
+     "v": "Có",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "A3": {
+   "title": "Ghi sổ quà tặng kèm hoá đơn",
+   "note": "",
+   "fields": {
+    "tk": {
+     "label": "Quà tặng kèm hoá đơn ghi vào đâu?",
+     "v": "Đổi: mọi quà vào 64184 (đề xuất)",
+     "ok": false,
+     "src": ""
+    },
+    "gia": {
+     "label": "Tiền quà tính theo giá nào?",
+     "v": "Giá vốn",
+     "ok": false,
+     "src": ""
+    },
+    "vatpham": {
+     "label": "Quà là \"vật phẩm\" (bình nước, gấu bông…, không phải sữa đem bán) nhận biết theo nhóm nào trong danh mục hàng?",
+     "v": "Cả hai",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "A4": {
+   "title": "Voucher đổi điểm và các loại voucher",
+   "note": "có nhiều loại voucher, có thể voucher của TGS, có thể voucher của NCC\nvoucher chỉ có thể dùng 1 lần, không có giá trị lưu cho lần sau, ví dụ voucher 50k dùng cho hóa đơn 30k thì cũng hết luôn chứ không có lưu 20k cho lần sau\n\nCâu hỏi \"Chi phí chương trình thành viên (quà đổi điểm, voucher) xếp vào khoản mục chi phí nào?\" => chưa rõ",
+   "fields": {
+    "cach": {
+     "label": "Khi khách dùng voucher đổi điểm, ghi thế nào?",
+     "v": "Chiết khấu trên hoá đơn, giảm doanh thu và thuế",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "khoanmuc": {
+     "label": "Chi phí chương trình thành viên (quà đổi điểm, voucher) xếp vào khoản mục chi phí nào?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "nhieudon": {
+     "label": "Họp nói voucher \"dùng được cho một hoặc nhiều đơn\". Nghĩa là gì?",
+     "v": "Mỗi đơn dùng được nhiều voucher",
+     "ok": false,
+     "src": ""
+    },
+    "tienmat": {
+     "label": "Voucher loại \"tương đương tiền\" (vd voucher 20–50K của chương trình Abbott) ghi thế nào?",
+     "v": "Chiết khấu",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "B1": {
+   "title": "Quà xuất từ kho nào",
+   "note": "không có kho khuyến mãi, hàng xuất từ kho chi nhánh tới shop, thì xuất cả quà tặng luôn",
+   "fields": {
+    "kho": {
+     "label": "Quà xuất cùng kho với hàng bán của cửa hàng?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "co": {
+     "label": "Cờ \"kho khuyến mại\" trong danh mục kho dùng vào việc gì? (bỏ trống nếu không biết)",
+     "v": "",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "B2": {
+   "title": "Nợ quà (cửa hàng hết quà, hẹn khách lấy sau)",
+   "note": "không có nhận bù quà, có thì tặng, hết thì thôi",
+   "fields": {
+    "ghingay": {
+     "label": "Có ghi chi phí quà vào sổ ngay lúc bán (dù chưa đưa quà) không?",
+     "v": "Không, chỉ theo dõi (đề xuất)",
+     "ok": false,
+     "src": ""
+    },
+    "noinhan": {
+     "label": "Khách nhận quà bù ở đâu?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "quahan": {
+     "label": "Quá hạn mà khách chưa lấy thì làm gì? (chọn được nhiều)",
+     "v": [],
+     "ok": false,
+     "src": ""
+    },
+    "songay": {
+     "label": "Quá bao nhiêu ngày thì coi là quá hạn?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "B3": {
+   "title": "\"Khai báo CTKM cho kho\" nghĩa là gì",
+   "note": "",
+   "fields": {
+    "nghia": {
+     "label": "Nghĩa nào đúng?",
+     "v": "(b) Theo cửa hàng (đã có)",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "C1": {
+   "title": "Danh mục kênh bán hàng",
+   "note": "",
+   "fields": {
+    "khai": {
+     "label": "Kế toán tự khai báo danh sách kênh trên phần mềm",
+     "v": "Đúng",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "nguon": {
+     "label": "Danh sách kênh lúc đầu lấy từ đâu?",
+     "v": "Tự điền mới",
+     "ok": false,
+     "src": ""
+    },
+    "chacon": {
+     "label": "Kênh có chia cấp không?",
+     "v": "Không",
+     "ok": false,
+     "src": ""
+    },
+    "so": {
+     "label": "Kênh cần hiện ở đâu?",
+     "v": "Cả sổ kế toán",
+     "ok": false,
+     "src": ""
+    },
+    "onoff": {
+     "label": "CTKM bán online và tại quầy khác nhau ở chỗ nào? (chọn được nhiều)",
+     "v": [
+      "Danh sách CTKM",
+      "Giá"
+     ],
+     "ok": false,
+     "src": ""
+    },
+    "online": {
+     "label": "\"Online\" gồm những kênh nào? (chọn được nhiều)",
+     "v": [
+      "Website"
+     ],
+     "ok": false,
+     "src": ""
+    },
+    "phutrach": {
+     "label": "Ai phụ trách nhập CTKM?",
+     "v": "Chị Phan Hoa (phụ trách khuyến mại)",
+     "ok": true,
+     "src": "họp 04/11"
+    }
+   }
+  },
+  "C2": {
+   "title": "Đơn Shopee, TikTok…",
+   "note": "phần sàn ngoài này tôi chưa rõ",
+   "fields": {
+    "haiban": {
+     "label": "Đơn từ SO sinh bản nội bộ + bản thuế như trên",
+     "v": "Đúng",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "doanhthu": {
+     "label": "Doanh thu đơn sàn ghi theo số nào?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "congno": {
+     "label": "Tiền đơn sàn ghi là ai đang nợ TGS?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "phi": {
+     "label": "Phí sàn, phí vận chuyển, voucher do sàn tài trợ: ghi lúc nào, vào đâu? Nếu đang làm tay theo quy trình nào thì ghi ra.",
+     "v": "",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "C3": {
+   "title": "Đơn giao hàng",
+   "note": "",
+   "fields": {
+    "luong": {
+     "label": "Luồng đơn giao hàng như trên",
+     "v": "Đúng",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "giuhang": {
+     "label": "Lúc mới tạo SO (chưa đi giao) có giữ hàng lại không?",
+     "v": "Không",
+     "ok": false,
+     "src": ""
+    },
+    "cod": {
+     "label": "Tiền thu hộ khi giao (COD) ghi là \"hãng vận chuyển đang nợ TGS\" (TK 13881 – phải thu khác, đối tượng là hãng vận chuyển)?",
+     "v": "Đúng",
+     "ok": false,
+     "src": ""
+    },
+    "shipthu": {
+     "label": "Phí ship TGS thu của khách ghi vào doanh thu loại nào (số TK)? Bỏ trống nếu chưa biết.",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "shiptra": {
+     "label": "Phí ship TGS trả cho hãng vận chuyển ghi vào khoản mục chi phí nào?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "D1": {
+   "title": "Nhóm khách để làm báo cáo",
+   "note": "",
+   "fields": {
+    "nhom": {
+     "label": "Cách chia nhóm",
+     "v": "Nhóm quản lý tập trung; chi nhánh chia thêm được (khách lẻ, xí nghiệp)",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "ds": {
+     "label": "Danh sách nhóm / loại khách muốn có",
+     "v": "chưa có, giờ cứ lấy theo những dữ liệu được nạp vào",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "D2": {
+   "title": "Quan hệ cha – con của khách / nhà cung cấp",
+   "note": "",
+   "fields": {
+    "nghia": {
+     "label": "\"Cha – con\" nghĩa là (chọn được nhiều)",
+     "v": [
+      "Nội bộ: công ty mẹ mua rồi bán cho chi nhánh con",
+      "Khách buôn dạng chuỗi",
+      "Hãng – NPP"
+     ],
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "motma": {
+     "label": "Một đối tượng vừa là khách vừa là nhà cung cấp thì dùng chung một mã (không tạo 2 mã)",
+     "v": "Đúng",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "hienthi": {
+     "label": "Danh mục đối tượng dùng chung mọi màn, nhưng có cờ ẩn / hiện theo màn (vd màn kế toán không hiện hàng triệu khách lẻ)",
+     "v": "Đúng",
+     "ok": true,
+     "src": "họp 04/11"
+    }
+   }
+  },
+  "E1": {
+   "title": "Bảng giá vùng / chi nhánh / kênh",
+   "note": "shopee giá khác, từng chi nhánh sẽ có giá khác, dùng độc lập với nhau nên sẽ không bị xung đột giá, còn trong phần mềm sẽ có nhiều bảng giá thì tất nhiên giá cửa hàng > chi nhánh > miền > công ty",
+   "fields": {
+    "tron": {
+     "label": "Giá luôn làm tròn tối thiểu 500đ (vd 39.200đ → 39.000đ hoặc 39.500đ)",
+     "v": "Đúng",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "thutu": {
+     "label": "Một mã có giá ở nhiều bảng thì lấy bảng nào trước: kênh > cửa hàng > chi nhánh > miền > công ty?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "codinh": {
+     "label": "CTKM kiểu \"giá cố định\" (vd đồng giá 90.000đ) gặp bảng giá thì sao?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "hople": {
+     "label": "Bán hộp lẻ (đơn vị nhỏ nhất) chỉ ở shop được cho phép",
+     "v": "Chỉ shop được bật trong cấu hình",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "giamua": {
+     "label": "\"Giá mua\" ghi trong yêu cầu bảng giá là gì?",
+     "v": "Bảng giá NCC bên Mua hàng",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "F1": {
+   "title": "Quyền của thu ngân",
+   "note": "hiện tại không bắt buộc tặng quà, nên không cần quá cứng vấn đề này, không cần báo cáo quà không phát",
+   "fields": {
+    "boctkm": {
+     "label": "Thu ngân được bỏ CTKM khách đủ điều kiện, hoặc tặng ít quà hơn (vd quầy hết hàng lành)?",
+     "v": "Đồng ý",
+     "ok": false,
+     "src": ""
+    },
+    "nguong": {
+     "label": "Mức giảm giá tay cần quản lý duyệt",
+     "v": "Cấu hình được",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "x": {
+     "label": "Mặc định: giảm tay quá bao nhiêu % giá trị đơn thì cần duyệt?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "y": {
+     "label": "Mặc định: giảm tay quá bao nhiêu đồng / đơn thì cần duyệt?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "lydo": {
+     "label": "Tặng ít quà hơn có bắt thu ngân ghi lý do?",
+     "v": "Không",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "F2": {
+   "title": "CTKM hết ngân sách",
+   "note": "",
+   "fields": {
+    "vuot": {
+     "label": "Nhiều quầy bán cùng lúc hoặc bán lúc mất mạng có thể lố một ít. Xử lý?",
+     "v": "Chấp nhận, hiện trên báo cáo",
+     "ok": false,
+     "src": ""
+    },
+    "cap": {
+     "label": "Giới hạn tính thế nào khi CTKM chạy nhiều shop?",
+     "v": "Theo từng cửa hàng",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "F3": {
+   "title": "Bán âm kho",
+   "note": "",
+   "fields": {
+    "dongy": {
+     "label": "Bán bình thường thiếu hàng thì chặn; đơn bán lúc mất mạng (khách đã cầm hàng) vẫn ghi, gắn cờ \"bán âm\" để kế toán điều chỉnh",
+     "v": "Đồng ý",
+     "ok": false,
+     "src": ""
+    },
+    "kiem": {
+     "label": "Sửa / lùi ngày phiếu cũ thì kiểm tồn theo",
+     "v": "Tồn tại ngày của phiếu",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "G1": {
+   "title": "Trả hàng có khuyến mại",
+   "note": "",
+   "fields": {
+    "quatheo": {
+     "label": "Trả hàng chính thì quà phải trả theo",
+     "v": "Đúng",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "khongtraqua": {
+     "label": "Khách không trả lại quà thì sao?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "voucher": {
+     "label": "Voucher khách đã dùng trong đơn đó",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "doi": {
+     "label": "Đổi hàng phải bằng hoặc cao hơn giá trị cũ",
+     "v": "Đúng",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "han": {
+     "label": "Hạn đổi trả mặc định (ngày, sửa được trong cấu hình)",
+     "v": "3",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "duyet": {
+     "label": "Quá hạn: ai duyệt",
+     "v": "Bộ phận kinh doanh (có lưu vết)",
+     "ok": true,
+     "src": "họp 04/11"
+    }
+   }
+  },
+  "G2": {
+   "title": "Trả hàng ở cửa hàng khác",
+   "note": "bạn gợi ý cho tôi phần \"Giảm doanh thu và trả tiền khách ghi cho shop nào?\"",
+   "fields": {
+    "phamvi": {
+     "label": "Được trả ở đâu?",
+     "v": "Shop khác cùng mã số thuế",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "doanhthu": {
+     "label": "Giảm doanh thu và trả tiền khách ghi cho shop nào?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "phieu": {
+     "label": "Nếu ghi cho shop gốc: hàng về kho shop B bằng loại phiếu nội bộ nào? Bỏ trống nếu không biết.",
+     "v": "",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "G3": {
+   "title": "Khách quét QR trên bill để lấy hoá đơn điện tử sau",
+   "note": "khách mua thì trong khi nhân viên đang lập hóa đơn vat thì đọc luôn thông tin rồi gửi lên thuế, như hiện tại là nếu lên thuế rồi thì không lập thay thế được nữa, hiện tại cũng chưa cần lập thay thế",
+   "fields": {
+    "cach": {
+     "label": "Cách làm",
+     "v": "(a) Phát hành ngay; khách quét thì lập thay thế",
+     "ok": false,
+     "src": ""
+    },
+    "quangay": {
+     "label": "Qua ngày rồi khách mới quét thì",
+     "v": "Từ chối",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "G4": {
+   "title": "Bán buôn",
+   "note": "phần này tôi chưa có thông tin và kiến thức gì, để sau",
+   "fields": {
+    "banggia": {
+     "label": "Bán buôn dùng bảng giá riêng?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "khach": {
+     "label": "Ai được mua buôn?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "lap": {
+     "label": "Ai được lập đơn buôn? (chức vụ)",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "duyet": {
+     "label": "Ai duyệt khi khách vượt hạn mức nợ? Chiết khấu tối đa bao nhiêu?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "H1": {
+   "title": "Mẫu báo cáo và ngưỡng cảnh báo",
+   "note": "phần này chưa có báo cáo, và so với thì có nhiều option, so với tháng trước và cùng kỳ năm trước cũng đều chọn được.",
+   "fields": {
+    "mau": {
+     "label": "5 mẫu: quyết toán quà theo khách, nợ quà, chi phí từng CTKM so ngân sách, điểm và voucher, cảnh báo cửa hàng bất thường",
+     "v": "Chờ kế toán gửi",
+     "ok": true,
+     "src": "họp 04/11"
+    },
+    "giam": {
+     "label": "Cảnh báo khi doanh thu shop giảm quá bao nhiêu %?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "soky": {
+     "label": "So với",
+     "v": "Cùng kỳ năm trước",
+     "ok": false,
+     "src": ""
+    },
+    "tondays": {
+     "label": "Tồn đủ bán quá bao nhiêu ngày thì coi là tồn cao?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    },
+    "cham": {
+     "label": "Bao nhiêu ngày không bán được thì coi là hàng chậm?",
+     "v": "",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "H2": {
+   "title": "Phân loại hàng và mã trùng",
+   "note": "",
+   "fields": {
+    "loai": {
+     "label": "\"Loại hàng\" trong yêu cầu báo cáo là",
+     "v": "Nhóm hạch toán (hàng / quà / CCDC)",
+     "ok": false,
+     "src": ""
+    },
+    "trung": {
+     "label": "Ngành hàng có mã thử và mã trùng (\"BỈM/ TÃ\" 11 với \"Bỉm/tã\" 1683; 8 với 1490; mã thử 1509, 1511, 1512, 1515). Xoá hay gộp mã nào?",
+     "v": "theo tôi hiểu hiện tại cứ tách riêng,  mã nào thống kê mã đó, còn có việc trùng là do bên tôi lấy cây danh mục ngành hàng từ phần mềm cũ, bên đó cũng không thông minh nên làm khá tệ, bên tôi sẽ có cách để gộp làm 1 và xóa các mã thừa, theo tôi biết là trong plugin tgs_shop_management đã có rồi",
+     "ok": true,
+     "src": ""
+    }
+   }
+  },
+  "K6": {
+   "title": "Copy hoá đơn bán lẻ ↔ đơn đặt hàng",
+   "note": "",
+   "fields": {
+    "ctkm": {
+     "label": "Khi copy",
+     "v": "Luôn chạy lại CTKM theo ngày mới",
+     "ok": false,
+     "src": ""
+    },
+    "cap": {
+     "label": "Công tắc đặt theo",
+     "v": "Toàn công ty",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "K1": {
+   "title": "Bill Z khi bỏ mã đuôi Z",
+   "note": "",
+   "fields": {
+    "nhan": {
+     "label": "Sau này phần mềm nhận hàng Z bằng",
+     "v": "Chờ quy chế mã hàng",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "QRa": {
+   "title": "Giữ hàng lúc chờ khách chuyển khoản",
+   "note": "",
+   "fields": {
+    "giu": {
+     "label": "Trong 5 phút chờ",
+     "v": "Giữ tồn như React (đề xuất)",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "QRb": {
+   "title": "Khách chuyển khoản sau khi mã QR hết hạn",
+   "note": "",
+   "fields": {
+    "cach": {
+     "label": "Ghi nhận tay thế nào",
+     "v": "Cho bấm \"Đã thanh toán\" trong ngày nếu đủ tồn (đề xuất)",
+     "ok": false,
+     "src": ""
+    }
+   }
+  },
+  "QRc": {
+   "title": "Lưu vết khi bấm \"Đã thanh toán\" bằng tay",
+   "note": "",
+   "fields": {
+    "vet": {
+     "label": "Ghi người bấm, giờ bấm, đã chờ bao lâu, ghi chú tuỳ chọn; báo cáo đếm số lần bấm tay theo thu ngân",
+     "v": "Đồng ý",
+     "ok": false,
+     "src": ""
+    }
+   }
+  }
+ },
+ "savedAt": "2026-11-05T17:50:37"
+}

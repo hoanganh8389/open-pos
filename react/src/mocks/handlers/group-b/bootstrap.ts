@@ -1,0 +1,59 @@
+import { http } from 'msw'
+import { CORE_VERSION } from '@tgs/pos-core'
+import type { Bootstrap, SequenceReservation } from '@/api/types'
+import { MIN_TOTAL, PAYMENT_METHODS, SALE_SOURCES, db, issueSaleCodes, BRANCH_TAX_CODE, RETURN_POLICY } from '../../db'
+import { FAKE_PROMOTIONS_VERSION } from '../../fakePromotions'
+import { FAKE_LOYALTY } from '../../fakeLoyalty'
+import { deviceIdOf, fail, guard, ok, url } from '../../respond'
+
+// 🧪 FAKE nhóm B (docs 06 §2.1). Danh sách HTTT / lý do / nguồn bán là giá trị mẫu;
+// bản thật lấy từ danh mục kế toán (`payment_methods`, `posting_reasons`).
+
+const RESERVE_COUNT = 20
+
+/** Máy còn số chưa dùng thì trả lại dải đó; tải lại trang không được tiêu thêm số (docs 05 §5). */
+function reservedFor(deviceId: string): string[] {
+  const unused = [...(db.issuedCodes.get(deviceId) ?? [])]
+  return unused.length > 0 ? unused : issueSaleCodes(deviceId, RESERVE_COUNT)
+}
+
+export const bootstrapHandlers = [
+  http.get(url('/pos/bootstrap'), async ({ request }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    return ok<Bootstrap>({
+      branch: { ...db.session.branch, taxCode: BRANCH_TAX_CODE },
+      returnPolicy: RETURN_POLICY,
+      user: db.session.user,
+      menu: ['sale', 'orders', 'customers', 'reports'],
+      paymentMethods: PAYMENT_METHODS,
+      exportReasons: [{ code: 'XBA', name: 'Xuất bán' }],
+      saleSources: SALE_SOURCES,
+      minTotal: MIN_TOTAL,
+      openShift: db.shift ? { id: db.shift.id, openedAt: db.shift.openedAt } : null,
+      reservedCodes: { sale: reservedFor(deviceIdOf(request)) },
+      coreVersion: CORE_VERSION,
+      catalogVersion: 'fake-1',
+      promotionsVersion: FAKE_PROMOTIONS_VERSION,
+      loyaltyVersion: FAKE_LOYALTY.version,
+      giftTaxMode: db.giftTaxMode,
+      // NT-BH-027 / 028: máy giả chưa khai kho quà, số bill dạng cũ.
+      warehouses: { sale: 'KHO01', gift: null, giftIssue: null },
+      codeFormat: 'legacy',
+    })
+  }),
+
+  http.post(url('/pos/sequences/reserve'), async ({ request }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const body = (await request.json().catch(() => null)) as { kind?: string; count?: number } | null
+    if (body?.kind !== 'sale' || !body.count || body.count < 1 || body.count > 100) {
+      return fail('VALIDATION_ERROR', body, 'Fake chỉ cấp số phiếu bán, 1-100 số mỗi lần')
+    }
+    return ok<SequenceReservation>({
+      kind: 'sale',
+      codes: issueSaleCodes(deviceIdOf(request), body.count),
+      expiresAt: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+    })
+  }),
+]

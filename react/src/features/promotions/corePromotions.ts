@@ -1,0 +1,118 @@
+import { useQuery } from '@tanstack/react-query'
+import type { LinePolicyRef, PolicyRef, PromoGift, PromoOutcome, Vnd } from '@tgs/pos-core'
+import { CORE_BASE, request } from '@/api/client'
+import type { Product } from '@/api/types'
+import type { InvoiceTab } from '@/features/cart/cartLogic'
+
+// Khuyến mại do Core kế toán tính (NT-BH-003, PHASE-031 · 00 §17): máy bán chạy module kế toán thật thì không dùng luật chép của
+// plugin website nữa — gửi giỏ lên POST /api/v1/policies/evaluate (chương trình bán BH12, lọc hạn mức của cửa hàng), nhận quà / tiền
+// giảm kèm chương trình + bản. Kết quả đổi thành PromoOutcome để màn hình, tổng tiền, kiểm trước thanh toán dùng lại như cũ; dòng quà /
+// dòng giảm mang policyRef, đơn mang policyRefs (kèm băm) để module pos và cửa nạp kiểm lại.
+
+export type CoreEvaluate = {
+  /** Tiền giảm bị kẹp trần NĐ81 (NT-BH-012). */
+  capped?: { lineKey: string; key: string; before: Vnd; after: Vnd }[]
+  applied: { policyRef: { key: string; version: number; hash: string }; explain: string; quota?: { remaining: number } }[]
+  skipped: { key: string; version?: number; reason: string }[]
+  policyRefs: { key: string; version: number; hash: string; policyId: string }[]
+  gifts: { sku: string; itemId?: string; qty: number; policyRef: { key: string; version: number; line: 'gift' } }[]
+  discounts: { lineKey: string; sku: string; qty: number; amount: Vnd; policyRef: { key: string; version: number; line: 'discount' } }[]
+}
+
+/** Chương trình của từng dòng giảm (theo lineId) và từng suất quà (theo khoá quà). */
+export type CoreRefs = { lines: Record<string, LinePolicyRef>; gifts: Record<string, LinePolicyRef>; policyRefs: PolicyRef[] }
+
+/** Giờ / thứ của máy (thứ Hai = 1 … Chủ nhật = 7) — điều kiện khung giờ, thứ trong tuần của chương trình (NT-BH-012). */
+export function promoClock(now = new Date()) {
+  const d = now.getDay()
+  return { time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, weekday: d === 0 ? 7 : d }
+}
+
+/** Thân gọi evaluate: số lượng và đơn giá quy về đơn vị nhỏ nhất (khuôn chương trình bán khai theo đơn vị nhỏ nhất). */
+export function coreEvaluateBody(tab: InvoiceTab, branchCode: string, docDate: string, at: { time: string; weekday: number } = promoClock(), policies?: readonly string[]) {
+  const c = tab.customer
+  // Voucher đổi điểm không phải mã của Core (module loyalty kiểm, NT-BH-020): không gửi sang evaluate.
+  const vouchers = new Set((tab.promo?.vouchers ?? []).map((v) => v.code))
+  const coupons = (tab.promo?.coupons ?? []).filter((c) => !vouchers.has(c))
+  return {
+    docDate,
+    branchCode,
+    channel: 'pos',
+    at,
+    ...(c?.birthday || c?.memberLevel ? { customer: { ...(c.birthday ? { birthday: c.birthday } : {}), ...(c.memberLevel ? { memberLevel: c.memberLevel } : {}) } } : {}),
+    ...(coupons.length ? { coupons } : {}),
+    // Thu ngân bỏ tick chương trình ở hộp Khuyến mãi: chỉ tính các chương trình còn tick (không gửi = Core tính mọi chương trình).
+    ...(policies ? { policies: policies.map((key) => ({ key })) } : {}),
+    lines: tab.lines
+      .filter((l) => l.qty > 0 && !l.manualDiscount)
+      .map((l) => ({ lineKey: l.lineId, sku: l.product.sku, qty: l.qty * l.ratio, price: Math.round(l.unitPrice / l.ratio) })),
+  }
+}
+
+export const coreGiftKey = (key: string, sku: string) => `core:${key}:${sku}`
+
+/** Chương trình Core đã áp lên giỏ (mã, giải thích) — khung Khuyến mãi hiện cho thu ngân (chỉ xem: Core tự áp, chứng từ ghi theo đúng kết quả này). */
+export type CoreApplied = { key: string; explain: string }
+
+export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Product | undefined): { outcome: PromoOutcome; refs: CoreRefs; applied: CoreApplied[] } {
+  const lineDiscounts: Record<string, Vnd> = {}
+  const lines: Record<string, LinePolicyRef> = {}
+  // Một dòng nhiều chương trình: cộng tiền giảm; phiếu bán ghi chương trình giảm nhiều nhất ở dòng (chữ chốt PHASE-031 · 00 §18 mục 6).
+  const best: Record<string, Vnd> = {}
+  for (const d of r.discounts) {
+    lineDiscounts[d.lineKey] = (lineDiscounts[d.lineKey] ?? 0) + d.amount
+    if (d.amount > (best[d.lineKey] ?? -1)) {
+      best[d.lineKey] = d.amount
+      lines[d.lineKey] = { key: d.policyRef.key, version: d.policyRef.version, line: 'discount' }
+    }
+  }
+  const giftRefs: Record<string, LinePolicyRef> = {}
+  const gifts: PromoGift[] = r.gifts.map((g) => {
+    const p = productBySku(g.sku)
+    const key = coreGiftKey(g.policyRef.key, g.sku)
+    giftRefs[key] = { key: g.policyRef.key, version: g.policyRef.version, line: 'gift' }
+    const why = r.applied.find((a) => a.policyRef.key === g.policyRef.key)?.explain
+    return {
+      key, promoId: 0, promoName: why ?? g.policyRef.key, productId: 0, sku: g.sku, name: p?.name ?? g.sku,
+      unitName: p?.unitName ?? '', unitRatio: 1, qty: g.qty, entitled: g.qty, scope: 'line',
+    }
+  })
+  const outcome: PromoOutcome = {
+    available: [], rows: [], selected: {}, applied: [], couponErrors: {}, linePromotions: {},
+    lineDiscounts, discountTotal: Object.values(lineDiscounts).reduce((t, v) => t + v, 0), gifts,
+  }
+  // Chỉ gửi bản của chương trình thật sự có dòng trên đơn (khớp phiếu bán module dựng).
+  const used = new Set([...Object.values(lines), ...Object.values(giftRefs)].map((x) => x.key))
+  const policyRefs = r.policyRefs.filter((p) => used.has(p.key)).map(({ key, version, hash }) => ({ key, version, hash }))
+  const applied = r.applied.filter((a) => used.has(a.policyRef.key)).map((a) => ({ key: a.policyRef.key, explain: a.explain }))
+  return { outcome, refs: { lines, gifts: giftRefs, policyRefs }, applied }
+}
+
+/** Core nhận tối đa 50 chương trình trong `policies`. */
+const MAX_POLICIES = 50
+
+/**
+ * Các chương trình gửi lại evaluate sau khi thu ngân bỏ tick: mọi chương trình của lần tính đầy đủ (đã áp trước, rồi bị bỏ qua — bỏ
+ * một chương trình "áp riêng" thì chương trình nó chặn được áp lại) trừ chương trình bị bỏ tick. null = không bỏ gì (tính tất cả);
+ * [] = bỏ hết (không gọi Core: Core coi danh sách rỗng là tính tất cả).
+ */
+export function coreKeysToSend(full: Pick<CoreEvaluate, 'applied' | 'skipped'> | undefined, excluded: readonly string[]): string[] | null {
+  if (!excluded.length || !full) return null
+  const off = new Set(excluded)
+  const keys = [...new Set([...full.applied.map((a) => a.policyRef.key), ...full.skipped.map((s) => s.key)])]
+  return keys.filter((k) => !off.has(k)).slice(0, MAX_POLICIES)
+}
+
+/** Gọi Core khi giỏ đổi (khoá theo nội dung giỏ). Lỗi / mất mạng → không khuyến mại (bán giá thường), không chặn bán. */
+export function useCoreEvaluate(tab: InvoiceTab, branchCode: string | undefined, docDate: string, enabled: boolean, policies?: readonly string[]) {
+  // Khoá theo phút: đổi phút là tính lại (chương trình theo khung giờ).
+  const at = promoClock()
+  const body = branchCode ? coreEvaluateBody(tab, branchCode, docDate, at, policies) : null
+  return useQuery({
+    queryKey: ['core-promotions', body],
+    enabled: enabled && !!body && body.lines.length > 0,
+    staleTime: 30_000,
+    retry: false,
+    queryFn: async ({ signal }) => (await request<CoreEvaluate>('/policies/evaluate', { method: 'POST', body, base: CORE_BASE, signal })).data,
+  })
+}

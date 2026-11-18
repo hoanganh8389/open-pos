@@ -1,0 +1,147 @@
+import { useSyncExternalStore } from 'react'
+
+// Thanh tab trang con trên màn bán (16/11/2026, câu H1 — làm theo đề xuất): như màn POS cũ (pos-layout-tailwind.php, "THANH
+// TAB"), nhân viên ở MỘT màn — mở trang con từ menu thành tab ngay trong lưới màn bán, giỏ hàng nằm sẵn phía sau không dỡ.
+// "Bán hàng" là tab gốc, luôn có, không phải khung. Tab ghim (Quản lý giao dịch thanh toán) đứng đầu, không đóng được. Tối đa
+// 10 tab; chạm trần thì bỏ tab cũ nhất không ghim và không đang xem. Trang đã có màn React mở thẳng component (route); trang
+// chưa làm lại mở trang cũ trong iframe (?compact_embed=1). Tab đã mở giữ nguyên (ẩn / hiện), bộ lọc đang đặt không mất.
+
+export const SALES_TAB = '__sales__'
+export const TAB_MAX = 10
+
+/** Màn React thay trang cũ — khớp TGS_POS_React_Shell::LEGACY_ROUTES ở tgs_pos (theo slug trang cũ). */
+export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
+  'pos-orders': 'orders',
+  'pos-customers': 'customers',
+  'pos-return-history': 'returns',
+  'pos-customer-lookup': 'customer-lookup',
+  'pos-dashboard': 'overview',
+}
+export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' | 'overview' | 'shift'
+
+export type PageTab = {
+  id: string
+  label: string
+  /** Khoá chống mở trùng: route React (`react:orders`) hoặc URL trang cũ. */
+  key: string
+  route?: ReactRoute
+  url?: string
+  pinned: boolean
+}
+export type TabsState = { tabs: PageTab[]; active: string }
+
+/** Trang cũ → tab: slug có màn React thì mở màn React, không thì iframe trang cũ (thêm compact_embed=1). */
+export function tabTarget(rawUrl: string, origin = 'http://localhost'): { route: ReactRoute } | { url: string } | null {
+  if (!rawUrl || rawUrl === '#' || rawUrl.startsWith('#')) return null
+  let u: URL
+  try {
+    u = new URL(rawUrl, origin)
+  } catch {
+    return null
+  }
+  const slug = u.pathname.replace(/\/+$/, '').split('/').pop() ?? ''
+  const route = REACT_ROUTE_BY_SLUG[slug]
+  if (route) return { route }
+  u.searchParams.set('compact_embed', '1')
+  return { url: u.origin === origin ? `${u.pathname}${u.search}${u.hash}` : u.toString() }
+}
+
+let seq = 0
+const newId = () => `tab${Date.now().toString(36)}${(++seq).toString(36)}`
+const pinnedCount = (tabs: readonly PageTab[]) => tabs.filter((t) => t.pinned).length
+
+export function addPinned(s: TabsState, label: string, target: { route: ReactRoute } | { url: string }): TabsState {
+  const key = 'route' in target ? `react:${target.route}` : target.url
+  if (s.tabs.some((t) => t.key === key)) return s
+  const tab: PageTab = { id: newId(), label, key, pinned: true, ...target }
+  const tabs = [...s.tabs]
+  tabs.splice(pinnedCount(tabs), 0, tab)
+  return { ...s, tabs }
+}
+
+export function openTab(s: TabsState, label: string, target: { route: ReactRoute } | { url: string }): TabsState {
+  const key = 'route' in target ? `react:${target.route}` : target.url
+  const found = s.tabs.find((t) => t.key === key)
+  if (found) return { ...s, active: found.id }
+  let tabs = s.tabs
+  if (tabs.length >= TAB_MAX) {
+    const victim = tabs.find((t) => !t.pinned && t.id !== s.active)
+    if (victim) tabs = tabs.filter((t) => t !== victim)
+  }
+  const tab: PageTab = { id: newId(), label, key, pinned: false, ...target }
+  return { tabs: [...tabs, tab], active: tab.id }
+}
+
+export function closeTab(s: TabsState, id: string): TabsState {
+  const i = s.tabs.findIndex((t) => t.id === id)
+  if (i < 0 || s.tabs[i]!.pinned) return s
+  const tabs = s.tabs.filter((t) => t.id !== id)
+  if (s.active !== id) return { ...s, tabs }
+  // Đóng tab đang xem → sang tab liền kề, hết thì về Bán hàng.
+  const next = tabs[i - 1] ?? tabs[i]
+  return { tabs, active: next ? next.id : SALES_TAB }
+}
+
+/** Đóng mọi trang, giữ Bán hàng và tab ghim. */
+export function closeAll(s: TabsState): TabsState {
+  const tabs = s.tabs.filter((t) => t.pinned)
+  return { tabs, active: tabs.some((t) => t.id === s.active) ? s.active : SALES_TAB }
+}
+
+/** Kéo thả đổi chỗ: tab ghim đứng yên ở đầu; tab thường không chen vào cụm ghim. */
+export function moveTab(s: TabsState, dragId: string, dropId: string): TabsState {
+  if (dragId === dropId) return s
+  const from = s.tabs.findIndex((t) => t.id === dragId)
+  if (from < 0 || s.tabs[from]!.pinned) return s
+  const tabs = [...s.tabs]
+  const [moved] = tabs.splice(from, 1)
+  const min = pinnedCount(tabs)
+  let to = dropId === SALES_TAB ? min : tabs.findIndex((t) => t.id === dropId)
+  if (to < 0) to = tabs.length
+  if (to < min) to = min
+  tabs.splice(to, 0, moved!)
+  return { ...s, tabs }
+}
+
+// ── Kho trạng thái dùng chung (thanh tab ở đầu trang + khung nội dung ở lưới màn bán) ──
+let state: TabsState = { tabs: [], active: SALES_TAB }
+const listeners = new Set<() => void>()
+
+function syncBody() {
+  if (typeof document === 'undefined') return
+  // CSS màn cũ (pos-inline.css): .pos-tab-viewing ẩn bảng hàng + chân, hiện khung tab.
+  document.body.classList.toggle('pos-tab-viewing', state.active !== SALES_TAB)
+}
+
+export const pageTabs = {
+  get: () => state,
+  set(next: TabsState) {
+    if (next === state) return
+    state = next
+    syncBody()
+    for (const l of listeners) l()
+  },
+  subscribe(l: () => void) {
+    listeners.add(l)
+    return () => listeners.delete(l)
+  },
+  open: (label: string, rawUrlOrRoute: string | { route: ReactRoute }) => {
+    const target = typeof rawUrlOrRoute === 'string' ? tabTarget(rawUrlOrRoute, typeof location === 'undefined' ? undefined : location.origin) : rawUrlOrRoute
+    if (target) pageTabs.set(openTab(state, label, target))
+    return target !== null
+  },
+  activate: (id: string) => pageTabs.set({ ...state, active: id }),
+  close: (id: string) => pageTabs.set(closeTab(state, id)),
+  closeAll: () => pageTabs.set(closeAll(state)),
+  move: (dragId: string, dropId: string) => pageTabs.set(moveTab(state, dragId, dropId)),
+  pin: (label: string, rawUrl: string) => {
+    const target = tabTarget(rawUrl, typeof location === 'undefined' ? undefined : location.origin)
+    if (target) pageTabs.set(addPinned(state, label, target))
+  },
+  /** Chỉ cho test. */
+  reset: () => pageTabs.set({ tabs: [], active: SALES_TAB }),
+}
+
+export function usePageTabs(): TabsState {
+  return useSyncExternalStore(pageTabs.subscribe, pageTabs.get, pageTabs.get)
+}

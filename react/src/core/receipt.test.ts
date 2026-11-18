@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+import type { Order } from '@/api/types'
+import { buildReceipt, buildZReceipt, maskPhone, renderReceiptHtml } from './receipt'
+
+const order: Order = {
+  id: 'o1',
+  code: '26001BT10000',
+  status: 'completed',
+  businessDate: '2026-10-30',
+  createdAt: new Date(2026, 9, 30, 14, 5, 9).toISOString(),
+  customer: { id: 'kh-0001', name: 'Nguyễn Văn <A>', phone: '0909123456' },
+  lines: [
+    // Biomil 2 lon × 325.000, giảm tay 2.000 → 648.000 (600.000 + thuế 48.000)
+    { lineId: 'l1', productId: '237', sku: '100021001', unitName: 'Lon', unitQty: 2, clientUnitPrice: 325000, name: 'Biomil Plus 1 400g', unitRatio: 1, unitPrice: 325000, taxRate: 8, amount: 600000, taxAmount: 48000, promoDiscount: 0, promotions: [] },
+    { lineId: 'l2', productId: '9', sku: '160219002', unitName: 'Hộp', unitQty: 1, clientUnitPrice: 14000, name: 'Kun XX', unitRatio: 1, unitPrice: 14000, taxRate: 8, amount: 12963, taxAmount: 1037, promoDiscount: 0, promotions: [] },
+  ],
+  subtotal: 612963,
+  taxTotal: 49037,
+  total: 662000,
+  payment: { mode: 'cash', cashGiven: 700000, change: 38000 },
+  flags: { oversold: false, promoMismatch: false },
+  promotions: [],
+  mirror: { status: 'pending' },
+}
+
+describe('bill bán hàng', () => {
+  const m = buildReceipt(order, { store: { name: 'Shop 1' }, cashier: 'Thu ngân A', test: true })
+
+  it('che SĐT khách, chỉ hiện 4 số cuối', () => {
+    expect(maskPhone('0909123456')).toBe('******3456')
+    expect(m.meta).toContainEqual({ label: 'Số điện thoại', value: '******3456' })
+  })
+
+  it('dòng hàng: đơn giá gồm thuế, CK = tiền giảm, thành tiền sau giảm', () => {
+    expect(m.items[0]).toMatchObject({ unit: 'Lon', qty: '2', price: '325.000', discount: '2.000', total: '648.000' })
+    expect(m.items[1]).toMatchObject({ discount: '0', total: '14.000' })
+  })
+
+  it('tổng: số lượng, tiền hàng, giảm giá, tổng thanh toán, thuế; tiền mặt + tiền thối', () => {
+    expect(m.summary.map((r) => [r.label, r.value])).toEqual([
+      ['Số lượng mặt hàng', '3'],
+      ['Tổng tiền hàng', '664.000'],
+      ['Tổng giảm giá', '-2.000'],
+      ['TỔNG THANH TOÁN', '662.000'],
+      ['Trong đó thuế GTGT', '49.037'],
+    ])
+    expect(m.payment.map((r) => r.value)).toEqual(['662.000', '700.000', '38.000'])
+  })
+
+  it('khách lẻ không in dòng khách; dùng hotline mặc định', () => {
+    const r = buildReceipt({ ...order, customer: { id: '', name: 'Khách lẻ', phone: '' } }, { store: { name: 'Shop 1' }, cashier: 'A' })
+    expect(r.meta.map((x) => x.label)).toEqual(['Số HĐ', 'Ngày', 'Thu ngân'])
+    expect(r.store.lines[0]).toBe('1900 636605  |  thegioisua.com')
+    expect(r.testMark).toBeUndefined()
+  })
+
+  it('HTML: có dấu BẢN THỬ, thoát ký tự đặc biệt', () => {
+    const html = renderReceiptHtml(m)
+    expect(html).toContain('BẢN THỬ')
+    expect(html).toContain('Nguyễn Văn &lt;A&gt;')
+    expect(html).not.toContain('<A>')
+    expect(html).toContain('30/10/2026 14:05:09')
+    expect(html).toContain('100021001 · Lon') // SL / đơn giá theo ĐVT lúc bán
+  })
+
+  it('chia tiền: mỗi hình thức một dòng theo tên, voucher kèm số tờ', () => {
+    const split = buildReceipt(
+      { ...order, payment: { mode: 'split', parts: [{ method: 'cash', amount: 22000 }, { method: 'voucher_20k', amount: 640000, voucherCount: 32 }] } },
+      { store: { name: 'Shop 1' }, cashier: 'Thu ngân', methodName: (c) => ({ cash: 'Tiền mặt', voucher_20k: 'Voucher 20K' })[c] ?? c },
+    )
+    expect(split.payment).toEqual([
+      { label: 'Tiền mặt', value: '22.000' },
+      { label: 'Voucher 20K (32 tờ)', value: '640.000' },
+      { label: 'Khách thanh toán', value: '662.000' },
+    ])
+  })
+})
+
+describe('bill Z', () => {
+  const ctx = { store: { name: 'Shop 1' }, cashier: 'Thu ngân A' }
+  it('không có bill Z → null; có → in hàng tặng, ghi kèm phiếu bán, không thu tiền', () => {
+    expect(buildZReceipt(order, ctx)).toBeNull()
+    const gift = { ...order.lines[1]!, lineId: 'z1', sku: '100045001Z', name: 'Me n Mil', unitPrice: 0, amount: 0, taxAmount: 0, isGift: true }
+    const z = buildZReceipt({ ...order, zBill: { code: '26001BT10000Z', lines: [gift] } }, ctx)!
+    expect(z.title).toBe('PHIẾU HÀNG TẶNG (BILL Z)')
+    expect(z.meta.slice(0, 2)).toEqual([{ label: 'Số HĐ', value: '26001BT10000Z' }, { label: 'Kèm phiếu bán', value: '26001BT10000' }])
+    expect(z.items).toEqual([expect.objectContaining({ sku: '100045001Z', total: '0' })])
+    expect(z.payment).toEqual([{ label: 'Hàng tặng kèm', value: 'Không thu tiền' }])
+  })
+})

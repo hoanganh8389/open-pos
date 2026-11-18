@@ -1,0 +1,119 @@
+import { create } from 'zustand'
+import type { VerifyLineResult } from '@tgs/pos-core'
+import type { ManualDiscount, OrderDraft, Product } from '@/api/types'
+import { posDb } from '@/core/db'
+import * as cart from './cartLogic'
+import type { ShopVoucher } from '@/features/voucher/shopVoucher'
+import { autoSave, loadCart, type AutoSave } from './cartPersistence'
+
+// Store giỏ hàng: bọc các hàm thuần trong cartLogic, thời gian lấy lúc gọi.
+// Chưa nạp xong từ IndexedDB thì `ready = false`; màn bán hàng chờ cờ này rồi mới cho thao tác.
+
+type CartStore = cart.CartState & {
+  ready: boolean
+  addProduct: (product: cart.CartProduct, qty?: number, unitName?: string) => void
+  setQty: (lineId: string, qty: number) => void
+  setUnit: (lineId: string, unitName: string) => void
+  /** Áp kết quả cổng kiểm giỏ trước khi thanh toán. */
+  applyVerify: (tabId: string, results: ReadonlyMap<string, VerifyLineResult>) => void
+  setDiscount: (lineId: string, discount: ManualDiscount | undefined) => void
+  removeLine: (lineId: string) => void
+  setCustomer: (customer: cart.CartCustomer | undefined) => void
+  setPromotions: (tabId: string, promo: cart.TabPromotions) => void
+  setLoyaltyRedeem: (tabId: string, redeem: string[]) => void
+  setShopVouchers: (tabId: string, vouchers: ShopVoucher[]) => void
+  setGiftQty: (tabId: string, key: string, qty: number | undefined) => void
+  setSaleSource: (tabId: string, code: string | undefined) => void
+  setExportReason: (tabId: string, code: string | undefined) => void
+  setNote: (tabId: string, note: string) => void
+  newTab: () => void
+  /** Đổi hàng (#22): hoá đơn mới mang phiếu hoàn + tiền đối trừ. */
+  startExchange: (exchange: cart.TabExchange) => void
+  cancelExchange: (tabId: string) => void
+  switchTab: (tabId: string) => void
+  closeTab: (tabId: string) => void
+  resetTab: (tabId: string) => void
+  startCheckout: (tabId: string, idempotencyKey: string, draft: OrderDraft) => void
+  endCheckoutAttempt: (tabId: string) => void
+  /** Áp danh mục mới vào giỏ; trả về các SKU đã đổi giá. */
+  syncCatalog: (bySku: ReadonlyMap<string, Product>) => string[]
+}
+
+export const useCart = create<CartStore>((set) => {
+  const apply = (fn: (s: cart.CartState, now: number) => cart.CartState) =>
+    set((s) => fn({ tabs: s.tabs, activeId: s.activeId }, Date.now()))
+  return {
+    ...cart.initialCart(Date.now()),
+    ready: false,
+    addProduct: (p, qty, unitName) => apply((s, now) => cart.addProduct(s, p, now, qty, unitName)),
+    setQty: (id, qty) => apply((s, now) => cart.setQty(s, id, qty, now)),
+    setUnit: (id, unitName) => apply((s, now) => cart.setUnit(s, id, unitName, now)),
+    applyVerify: (tabId, results) => apply((s, now) => cart.applyVerify(s, tabId, results, now)),
+    setDiscount: (id, d) => apply((s, now) => cart.setDiscount(s, id, d, now)),
+    removeLine: (id) => apply((s, now) => cart.removeLine(s, id, now)),
+    setCustomer: (c) => apply((s, now) => cart.setCustomer(s, c, now)),
+    setPromotions: (id, promo) => apply((s, now) => cart.setPromotions(s, id, promo, now)),
+    setLoyaltyRedeem: (id, redeem) => apply((s, now) => cart.setLoyaltyRedeem(s, id, redeem, now)),
+    setShopVouchers: (id, vouchers) => apply((s, now) => cart.setShopVouchers(s, id, vouchers, now)),
+    setGiftQty: (id, key, qty) => apply((s, now) => cart.setGiftQty(s, id, key, qty, now)),
+    setSaleSource: (id, code) => apply((s, now) => cart.setSaleSource(s, id, code, now)),
+    setExportReason: (id, code) => apply((s, now) => cart.setExportReason(s, id, code, now)),
+    setNote: (id, note) => apply((s, now) => cart.setNote(s, id, note, now)),
+    newTab: () => apply((s, now) => cart.newTab(s, now)),
+    startExchange: (exchange) => apply((s, now) => cart.startExchange(s, exchange, now)),
+    cancelExchange: (tabId) => apply((s, now) => cart.cancelExchange(s, tabId, now)),
+    switchTab: (id) => apply((s) => cart.switchTab(s, id)),
+    closeTab: (id) => apply((s, now) => cart.closeTab(s, id, now)),
+    resetTab: (id) => apply((s, now) => cart.resetTab(s, id, now)),
+    startCheckout: (id, key, draft) => apply((s, now) => cart.startCheckout(s, id, key, draft, now)),
+    endCheckoutAttempt: (id) => apply((s, now) => cart.endCheckoutAttempt(s, id, now)),
+    syncCatalog: (bySku) => {
+      let repriced: string[] = []
+      apply((s, now) => {
+        const r = cart.syncCatalog(s, bySku, now)
+        repriced = r.repriced
+        return r.state
+      })
+      return repriced
+    },
+  }
+})
+
+export const useActiveTab = () => useCart((s) => cart.activeTab(s))
+
+let hydrating: Promise<void> | null = null
+let saver: AutoSave | null = null
+
+/** Nạp giỏ từ IndexedDB một lần rồi bật tự lưu. Lỗi IndexedDB (trình duyệt chặn…) thì vẫn bán được, chỉ không lưu. */
+export function hydrateCart(onError: (err: unknown) => void = console.error): Promise<void> {
+  hydrating ??= (async () => {
+    let state = cart.initialCart(Date.now())
+    try {
+      state = await loadCart(posDb, Date.now())
+    } catch (err) {
+      onError(err)
+    }
+    useCart.setState({ ...state, ready: true })
+    saver = autoSave(
+      posDb,
+      state,
+      (listener) =>
+        useCart.subscribe((s, prev) => {
+          if (s.tabs !== prev.tabs || s.activeId !== prev.activeId) listener({ tabs: s.tabs, activeId: s.activeId })
+        }),
+      onError,
+    )
+    // Ẩn tab / đóng trang: ghi nốt phần đang gom (cố gắng hết sức, trình duyệt có thể cắt ngang khi đóng hẳn).
+    window.addEventListener('pagehide', () => void saver?.flush())
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void saver?.flush())
+  })()
+  return hydrating
+}
+
+/**
+ * Ghi giỏ xuống IndexedDB ngay. Thanh toán gọi trước khi gửi đơn (key + đơn phải nằm trên máy trước khi request
+ * rời máy) và sau khi xong (tab đã làm trống), để tắt trình duyệt giữa chừng không bị lệch với server.
+ */
+export async function flushCart(): Promise<void> {
+  await saver?.flush()
+}

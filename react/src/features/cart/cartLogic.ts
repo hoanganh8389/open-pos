@@ -1,0 +1,438 @@
+import { cartTotals, findSaleUnit, preferredSaleUnit, sameUnit, uuidv7, type CartTotals, type SaleUnit, type Vnd, type VerifyLineResult } from '@tgs/pos-core'
+import type { LoyaltyVoucherDto, ManualDiscount, OrderDraft, Product, ReturnDraft } from '@/api/types'
+import { productUnits } from '@/features/catalog/productUnits'
+import type { ShopVoucher } from '@/features/voucher/shopVoucher'
+
+// Giỏ hàng nhiều tab hoá đơn (docs 07 §3). Toàn hàm thuần: nhận state, trả state mới — store và test dùng chung.
+// - Mỗi tab mang một id = id đơn (UUID v7) gửi lên server, cố định cho tới khi thanh toán xong hoặc xoá giỏ.
+// - Tab không động tới quá 8 giờ thì bỏ khi mở lại (giữ như POS cũ).
+
+export const TAB_TTL_MS = 8 * 3600 * 1000
+export const MAX_TABS = 10
+
+/** `unitName` / `price`: ĐVT gốc (nhỏ nhất) và giá của nó; `units`: các ĐVT bán được kèm giá (luôn có ít nhất ĐVT gốc). */
+export type CartProduct = Pick<Product, 'id' | 'sku' | 'name' | 'unitName' | 'price' | 'taxRate'> & {
+  units: SaleUnit[]
+  /** Ô Biến thể / Gửi lên thuế của mặt hàng. Giỏ lưu từ bản cũ không có: coi như Thường, có gửi thuế. */
+  variant?: Product['variant']
+  sendTax?: boolean
+  itemId?: string
+}
+
+export type CartLine = {
+  lineId: string
+  product: CartProduct
+  /** ĐVT bán đang chọn của dòng (Hộp / Lốc_4 / Thùng_48…). */
+  unit: string
+  /** 1 ĐVT bán = ratio đơn vị nhỏ nhất; tồn tính theo qty × ratio. */
+  ratio: number
+  /** Giá trọn 1 ĐVT bán (gồm thuế); ĐVT chưa khai giá = 0. */
+  unitPrice: Vnd
+  /** Số lượng theo ĐVT bán. */
+  qty: number
+  manualDiscount?: ManualDiscount
+}
+
+/** Khách của hoá đơn. Không có = khách lẻ. Có id = khách đã có; chỉ SĐT + tên = khách mới, tạo khi chốt đơn. */
+export type CartCustomer = {
+  id?: string
+  name: string
+  phone: string
+  taxCode?: string
+  /** Từ hồ sơ khách (kế toán giữ, Q17): khuyến mãi sinh nhật / theo hạng. */
+  birthday?: string | null
+  memberLevel?: string | null
+}
+
+/**
+ * Khuyến mãi của hoá đơn: dòng chọn đã tick + mã đã nhập. `cartSig` = giỏ lúc tính lần cuối: giỏ đổi thì máy tự tick
+ * chương trình đổi giá (như POS cũ), thu ngân vừa bỏ tick thì không tự tick lại.
+ */
+export type TabPromotions = {
+  selected: Record<string, true>
+  coupons: string[]
+  cartSig: string
+  /** Voucher đổi điểm đã tra được cho các mã trong `coupons` (máy xem trước; server kiểm lại lúc tạo đơn). */
+  vouchers?: LoyaltyVoucherDto[]
+  /** Máy nối kế toán: chương trình Core thu ngân bỏ tick ở hộp Khuyến mãi (evaluate chỉ gửi các chương trình còn tick). */
+  coreExcluded?: string[]
+}
+
+export type InvoiceTab = {
+  /** = id đơn gửi lên server. */
+  id: string
+  /** Số thứ tự hiển thị: "Hoá đơn {no}". */
+  no: number
+  lines: CartLine[]
+  customer?: CartCustomer
+  promo?: TabPromotions
+  /** Quà / voucher đổi điểm đã chọn (LoyaltyReward.index); đổi khách thì bỏ. */
+  loyaltyRedeem?: string[]
+  /** Voucher TGS / hãng của khách đã chọn (kế toán NT-BH-026, theo thứ tự chọn); đổi khách thì bỏ. */
+  shopVouchers?: ShopVoucher[]
+  /** Số quà khuyến mãi thu ngân sửa tay, theo khoá suất quà (PromoGift.key). */
+  giftQty?: Record<string, number>
+  /** Nguồn bán (Bootstrap.saleSources.code); chưa chọn = mục đầu danh sách (POS cũ: "Gần shop"). */
+  saleSource?: string
+  /** Lý do xuất (POS cũ: ô "Lý do xuất", mặc định XBA — xuất bán tại cửa hàng). */
+  exportReason?: string
+  note: string
+  /**
+   * Lần bấm thanh toán đang dở: giữ cả key và nguyên đơn đã gửi, để mở lại trình duyệt vẫn gửi lại
+   * ĐÚNG request cũ (khác một byte là server trả IDEMPOTENCY_MISMATCH).
+   */
+  checkoutAttempt?: { idempotencyKey: string; draft: OrderDraft; startedAt: number }
+  /** Đổi hàng (#22): phiếu hoàn đi cùng đơn này; `credit` = tiền hàng trả, trừ vào tổng khi thanh toán (đối trừ). */
+  exchange?: TabExchange
+  updatedAt: number
+}
+
+export type TabExchange = { returnDraft: ReturnDraft; credit: number; orderCode: string }
+
+export type CartState = { tabs: InvoiceTab[]; activeId: string }
+
+const emptyTab = (no: number, now: number): InvoiceTab => ({ id: uuidv7(now), no, lines: [], note: '', updatedAt: now })
+
+export function initialCart(now: number): CartState {
+  const tab = emptyTab(1, now)
+  return { tabs: [tab], activeId: tab.id }
+}
+
+export function activeTab(state: CartState): InvoiceTab {
+  return state.tabs.find((t) => t.id === state.activeId) ?? state.tabs[0]!
+}
+
+function updateTab(state: CartState, tabId: string, now: number, fn: (tab: InvoiceTab) => InvoiceTab): CartState {
+  return { ...state, tabs: state.tabs.map((t) => (t.id === tabId ? { ...fn(t), updatedAt: now } : t)) }
+}
+
+/** Tab đang dở thanh toán thì khoá: đơn có thể đã tạo trên server, sửa giỏ lúc này là lệch với đơn thật. */
+export function isLocked(tab: InvoiceTab): boolean {
+  return tab.checkoutAttempt !== undefined
+}
+
+function updateLines(state: CartState, now: number, fn: (lines: CartLine[]) => CartLine[]): CartState {
+  const tab = activeTab(state)
+  if (isLocked(tab)) return state
+  return updateTab(state, tab.id, now, (t) => ({ ...t, lines: fn(t.lines) }))
+}
+
+/** Mở hoá đơn mới cho lần đổi hàng (#22): mang phiếu hoàn + tiền đối trừ; chuyển sang hoá đơn đó. */
+export function startExchange(state: CartState, exchange: TabExchange, now: number): CartState {
+  const next = newTab(state, now)
+  return updateTab(next, next.activeId, now, (t) => ({ ...t, exchange }))
+}
+
+/** Bỏ đổi hàng: hoá đơn thành hoá đơn bán thường. */
+export function cancelExchange(state: CartState, tabId: string, now: number): CartState {
+  return updateTab(state, tabId, now, (t) => {
+    const copy = { ...t }
+    delete copy.exchange
+    return copy
+  })
+}
+
+export function newTab(state: CartState, now: number): CartState {
+  if (state.tabs.length >= MAX_TABS) return state
+  // Lấy số nhỏ nhất còn trống: đóng "Hoá đơn 2" rồi mở mới thì lại là "Hoá đơn 2".
+  const used = new Set(state.tabs.map((t) => t.no))
+  let no = 1
+  while (used.has(no)) no++
+  const tab = emptyTab(no, now)
+  return { tabs: [...state.tabs, tab].sort((a, b) => a.no - b.no), activeId: tab.id }
+}
+
+export function switchTab(state: CartState, tabId: string): CartState {
+  return state.tabs.some((t) => t.id === tabId) ? { ...state, activeId: tabId } : state
+}
+
+export function closeTab(state: CartState, tabId: string, now: number): CartState {
+  const index = state.tabs.findIndex((t) => t.id === tabId)
+  if (index < 0 || isLocked(state.tabs[index]!)) return state
+  const tabs = state.tabs.filter((t) => t.id !== tabId)
+  if (tabs.length === 0) return initialCart(now)
+  const activeId = state.activeId === tabId ? tabs[Math.min(index, tabs.length - 1)]!.id : state.activeId
+  return { tabs, activeId }
+}
+
+export function setPromotions(state: CartState, tabId: string, promo: TabPromotions, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  const same =
+    tab.promo &&
+    tab.promo.cartSig === promo.cartSig &&
+    tab.promo.coupons.join('|') === promo.coupons.join('|') &&
+    (tab.promo.vouchers ?? []).map((v) => v.code).join('|') === (promo.vouchers ?? []).map((v) => v.code).join('|') &&
+    Object.keys(tab.promo.selected).sort().join('|') === Object.keys(promo.selected).sort().join('|') &&
+    (tab.promo.coreExcluded ?? []).join('|') === (promo.coreExcluded ?? []).join('|')
+  if (same) return state
+  return updateTab(state, tabId, now, (t) => ({ ...t, promo }))
+}
+
+/** Voucher TGS / hãng của khách cho hoá đơn (NT-BH-026). Rỗng = bỏ hết. */
+export function setShopVouchers(state: CartState, tabId: string, vouchers: ShopVoucher[], now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  return updateTab(state, tabId, now, (t) => {
+    const next = { ...t }
+    if (vouchers.length) next.shopVouchers = vouchers
+    else delete next.shopVouchers
+    return next
+  })
+}
+
+export function setLoyaltyRedeem(state: CartState, tabId: string, redeem: string[], now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  return updateTab(state, tabId, now, (t) => {
+    const next = { ...t }
+    if (redeem.length) next.loyaltyRedeem = redeem
+    else delete next.loyaltyRedeem
+    return next
+  })
+}
+
+/**
+ * Sửa tay số quà một suất (quầy không đủ hàng lành thì hạ; 0 = không tặng). `qty` undefined = bỏ sửa tay, về mức máy
+ * tính. Trần (mức chương trình) do khuyến mãi kẹp khi tính, ở đây chỉ chặn số âm / lẻ.
+ */
+export function setGiftQty(state: CartState, tabId: string, key: string, qty: number | undefined, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  const next = { ...(tab.giftQty ?? {}) }
+  if (qty === undefined) delete next[key]
+  else next[key] = Math.max(0, Math.floor(qty))
+  if (JSON.stringify(next) === JSON.stringify(tab.giftQty ?? {})) return state
+  return updateTab(state, tabId, now, (t) => {
+    const out = { ...t }
+    if (Object.keys(next).length) out.giftQty = next
+    else delete out.giftQty
+    return out
+  })
+}
+
+export function setSaleSource(state: CartState, tabId: string, code: string | undefined, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  return updateTab(state, tabId, now, (t) => {
+    const next = { ...t }
+    if (code) next.saleSource = code
+    else delete next.saleSource
+    return next
+  })
+}
+
+export function setExportReason(state: CartState, tabId: string, code: string | undefined, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  return updateTab(state, tabId, now, (t) => {
+    const next = { ...t }
+    if (code) next.exportReason = code
+    else delete next.exportReason
+    return next
+  })
+}
+
+/** Ghi chú tổng của hoá đơn (POS cũ: ô "Ghi chú tổng"), gửi kèm đơn. */
+export function setNote(state: CartState, tabId: string, note: string, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  return updateTab(state, tabId, now, (t) => ({ ...t, note: note.slice(0, 1000) }))
+}
+
+export function setCustomer(state: CartState, customer: CartCustomer | undefined, now: number): CartState {
+  const tab = activeTab(state)
+  if (isLocked(tab)) return state
+  return updateTab(state, tab.id, now, (t) => {
+    const next = { ...t }
+    // Điểm thuộc về khách: đổi khách thì bỏ phần đổi điểm đã chọn.
+    if (customer?.id !== t.customer?.id) delete next.loyaltyRedeem
+    // Voucher gắn SĐT khách (NT-BH-026): đổi khách thì bỏ voucher đã chọn.
+    if (customer?.phone !== t.customer?.phone || customer?.id !== t.customer?.id) delete next.shopVouchers
+    if (customer) next.customer = customer
+    else delete next.customer
+    return next
+  })
+}
+
+/**
+ * Thêm hàng theo ĐVT bán chính (hoặc ĐVT chỉ định); dòng cùng mã, cùng ĐVT, chưa giảm giá tay thì cộng dồn.
+ * Không đoán ĐVT: chọn sẵn theo cờ ĐVT bán chính (preferredSaleUnit), thu ngân đổi trên dòng nếu cần.
+ */
+export function addProduct(state: CartState, product: CartProduct, now: number, qty = 1, unitName?: string): CartState {
+  const unit = (unitName ? findSaleUnit(product.units, unitName) : null) ?? preferredSaleUnit(product.units)
+  if (!unit) return state
+  return updateLines(state, now, (lines) => {
+    const same = lines.find((l) => l.product.sku === product.sku && sameUnit(l.unit, unit.unit) && !l.manualDiscount)
+    if (same) return lines.map((l) => (l === same ? { ...l, qty: l.qty + qty } : l))
+    return [...lines, { lineId: uuidv7(now), product, ...unitFields(unit), qty }]
+  })
+}
+
+function unitFields(unit: SaleUnit): Pick<CartLine, 'unit' | 'ratio' | 'unitPrice'> {
+  return { unit: unit.unit, ratio: unit.ratio, unitPrice: unit.price ?? 0 }
+}
+
+/** Đổi ĐVT của dòng: giá theo đúng ĐVT mới (giá đi theo ĐVT), giữ nguyên số lượng thu ngân đã gõ. */
+export function setUnit(state: CartState, lineId: string, unitName: string, now: number): CartState {
+  const line = activeTab(state).lines.find((l) => l.lineId === lineId)
+  const unit = line && findSaleUnit(line.product.units, unitName)
+  if (!line || !unit || unit.unit === line.unit) return state
+  return updateLines(state, now, (lines) => lines.map((l) => (l === line ? { ...l, ...unitFields(unit) } : l)))
+}
+
+/** Số lượng phải > 0; muốn bỏ dòng thì dùng removeLine. */
+export function setQty(state: CartState, lineId: string, qty: number, now: number): CartState {
+  if (!Number.isFinite(qty) || qty <= 0) return state
+  return updateLines(state, now, (lines) => lines.map((l) => (l.lineId === lineId ? { ...l, qty } : l)))
+}
+
+/** NT-BH-022 (17/11/2026): thu ngân không giảm tay — chỉ còn bỏ giảm (đặt undefined); đặt giảm mới không có tác dụng. */
+export function setDiscount(state: CartState, lineId: string, discount: ManualDiscount | undefined, now: number): CartState {
+  if (discount) return state
+  return updateLines(state, now, (lines) =>
+    lines.map((l) => (l.lineId === lineId ? { ...l, manualDiscount: discount } : l)),
+  )
+}
+
+export function removeLine(state: CartState, lineId: string, now: number): CartState {
+  return updateLines(state, now, (lines) => lines.filter((l) => l.lineId !== lineId))
+}
+
+/**
+ * Làm trống tab và đổi id đơn. Dùng khi xoá giỏ và sau khi thanh toán xong: id cũ có thể đã nằm ở server,
+ * giữ lại thì lần bán sau trùng id → server trả về đơn cũ.
+ */
+export function resetTab(state: CartState, tabId: string, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab) return state
+  const fresh = emptyTab(tab.no, now)
+  return {
+    tabs: state.tabs.map((t) => (t.id === tabId ? fresh : t)),
+    activeId: state.activeId === tabId ? fresh.id : state.activeId,
+  }
+}
+
+export function startCheckout(state: CartState, tabId: string, idempotencyKey: string, draft: OrderDraft, now: number): CartState {
+  return updateTab(state, tabId, now, (t) => ({ ...t, checkoutAttempt: { idempotencyKey, draft, startedAt: now } }))
+}
+
+export function endCheckoutAttempt(state: CartState, tabId: string, now: number): CartState {
+  return updateTab(state, tabId, now, (t) => {
+    const next = { ...t }
+    delete next.checkoutAttempt
+    return next
+  })
+}
+
+/** Bỏ tab quá hạn khi mở lại máy; tab đang dở thanh toán thì giữ để còn gửi lại đúng key. */
+export function dropExpired(state: CartState, now: number): CartState {
+  const tabs = state.tabs.filter((t) => t.checkoutAttempt || now - t.updatedAt < TAB_TTL_MS)
+  if (tabs.length === 0) return initialCart(now)
+  return { tabs, activeId: tabs.some((t) => t.id === state.activeId) ? state.activeId : tabs[0]!.id }
+}
+
+export function tabTotals(tab: InvoiceTab): CartTotals {
+  return cartTotals(
+    tab.lines.map((l) => ({
+      sku: l.product.sku,
+      unitPrice: l.unitPrice,
+      qty: l.qty,
+      manualDiscount: l.manualDiscount,
+      taxRate: l.product.taxRate,
+    })),
+  )
+}
+
+/** Số lượng (đơn vị nhỏ nhất) từng mã đang nằm trong các tab khác: tồn dùng chung cho mọi hoá đơn đang mở. */
+export function heldQtyBySku(state: CartState, excludeTabId: string): Map<string, number> {
+  const held = new Map<string, number>()
+  for (const t of state.tabs) {
+    if (t.id === excludeTabId) continue
+    for (const l of t.lines) held.set(l.product.sku, (held.get(l.product.sku) ?? 0) + l.qty * l.ratio)
+  }
+  return held
+}
+
+/**
+ * Danh mục vừa cập nhật (giá / thuế / tên đổi): áp vào các dòng trong giỏ, để lần thanh toán sau không bị
+ * PRICE_CHANGED mãi. Bỏ qua tab đang dở thanh toán (đơn đã gửi đi với giá cũ). Trả về các SKU đã đổi giá.
+ */
+export function syncCatalog(
+  state: CartState,
+  bySku: ReadonlyMap<string, Product>,
+  now: number,
+): { state: CartState; repriced: string[] } {
+  const repriced = new Set<string>()
+  const tabs = state.tabs.map((t) => {
+    if (isLocked(t)) return t
+    let changed = false
+    const lines = t.lines.map((l) => {
+      const p = bySku.get(l.product.sku.toUpperCase()) ?? bySku.get(l.product.sku)
+      if (!p) return l
+      const next = toCartProduct(p)
+      // Giá đi theo ĐVT: giữ ĐVT của dòng nếu còn (theo tên), không còn thì về ĐVT bán chính.
+      const unit = findSaleUnit(next.units, l.unit) ?? preferredSaleUnit(next.units)
+      if (!unit) return l
+      const fields = unitFields(unit)
+      const same =
+        fields.unitPrice === l.unitPrice && fields.ratio === l.ratio && fields.unit === l.unit &&
+        next.taxRate === l.product.taxRate && next.name === l.product.name &&
+        next.variant === l.product.variant && next.sendTax === l.product.sendTax
+      if (same && JSON.stringify(next.units) === JSON.stringify(l.product.units)) return l
+      if (fields.unitPrice !== l.unitPrice) repriced.add(l.product.sku)
+      changed = true
+      return { ...l, product: next, ...fields }
+    })
+    return changed ? { ...t, lines, updatedAt: now } : t
+  })
+  const anyChanged = tabs.some((t, i) => t !== state.tabs[i])
+  return { state: anyChanged ? { ...state, tabs } : state, repriced: [...repriced] }
+}
+
+export function toCartProduct(p: Product): CartProduct {
+  return {
+    id: p.id,
+    sku: p.sku,
+    name: p.name,
+    unitName: p.unitName,
+    price: p.price,
+    taxRate: p.taxRate,
+    variant: p.variant,
+    sendTax: p.sendTax,
+    ...(p.itemId ? { itemId: p.itemId } : {}),
+    units: productUnits(p),
+  }
+}
+
+/** Dòng giỏ đã lưu ở bản trước khi có ĐVT bán: chưa có `unit` / `ratio` / `unitPrice` / `product.units`. */
+export type StoredCartLine = Omit<CartLine, 'unit' | 'ratio' | 'unitPrice' | 'product'> &
+  Partial<Pick<CartLine, 'unit' | 'ratio' | 'unitPrice'>> & { product: Omit<CartProduct, 'units'> & { units?: SaleUnit[] } }
+
+/** Nạp giỏ từ IndexedDB: dòng cũ coi như bán theo ĐVT gốc với giá niêm yết. */
+export function upgradeLine(l: StoredCartLine): CartLine {
+  const product = { ...l.product, units: l.product.units ?? productUnits(l.product) }
+  // NT-BH-022 (17/11/2026): thu ngân không giảm tay — giỏ lưu từ trước còn giảm tay thì bỏ (máy chủ từ chối POS_MANUAL_DISCOUNT).
+  const rest: StoredCartLine = { ...l }
+  delete rest.manualDiscount
+  return { ...rest, product, unit: l.unit ?? product.unitName, ratio: l.ratio ?? 1, unitPrice: l.unitPrice ?? product.price }
+}
+
+/**
+ * Áp kết quả cổng kiểm giỏ (verifyLine của @tgs/pos-core) vào tab: ĐVT, số lượng, giá, thuế suất mới.
+ * `results` theo lineId; dòng không có kết quả giữ nguyên.
+ */
+export function applyVerify(state: CartState, tabId: string, results: ReadonlyMap<string, VerifyLineResult>, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  return updateTab(state, tabId, now, (t) => ({
+    ...t,
+    lines: t.lines.map((l) => {
+      const r = results.get(l.lineId)
+      if (!r) return l
+      const v = r.line
+      if (v.unit === l.unit && v.ratio === l.ratio && v.qty === l.qty && v.unitPrice === l.unitPrice && v.taxRate === l.product.taxRate) return l
+      return { ...l, unit: v.unit, ratio: v.ratio, qty: v.qty, unitPrice: v.unitPrice, product: { ...l.product, taxRate: v.taxRate } }
+    }),
+  }))
+}

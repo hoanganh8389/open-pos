@@ -1,0 +1,90 @@
+import type { CodeName, Order, PaymentMethod } from '@/api/types'
+import type { FilterColumn } from '@/shared/table/columnFilter'
+import type { SheetCell } from '@/shared/excel'
+import { dateTime } from '@/shared/ui/time'
+
+// Dòng bảng màn Đơn hàng giống POS cũ (pos-orders.php): STT, Mã đơn, Khách hàng, SĐT, Thanh toán, Tổng tiền, Đã thu, Nợ,
+// Số món, Ngày tạo, Nguồn bán. Module pos của kế toán không trả "đã thu / nợ" riêng nên tính từ hình thức thanh toán của đơn:
+// Ghi (thu sau) = chưa thu; phần QR còn chờ báo có = chưa thu; đơn huỷ = 0. Cột "Ghi chú" của POS cũ bỏ: đơn không có ghi chú.
+
+export type OrderRow = {
+  id: string
+  code: string
+  hasZ: boolean
+  customerName: string
+  phone: string
+  payment: string
+  total: number
+  paid: number
+  debt: number
+  items: number
+  created: string
+  source: string
+  order: Order
+}
+
+type Ctx = { methods: readonly PaymentMethod[]; sources: readonly CodeName[] }
+
+export function paymentText(o: Order, methods: readonly PaymentMethod[]): string {
+  const name = (code: string) => methods.find((m) => m.code === code)?.name ?? code
+  const p = o.payment
+  if (p.mode === 'split') return p.parts.map((x) => name(x.method)).join(' + ')
+  return name(p.mode)
+}
+
+export function paidAmount(o: Order, methods: readonly PaymentMethod[]): number {
+  if (o.status === 'cancelled') return 0
+  const p = o.payment
+  const isCredit = (code: string) => code === 'credit' || methods.find((m) => m.code === code)?.kind === 'credit'
+  let unpaid = 0
+  if (p.mode === 'credit') unpaid = o.total
+  else if (p.mode === 'split') unpaid = p.parts.filter((x) => isCredit(x.method)).reduce((s, x) => s + x.amount, 0)
+  if (o.status === 'awaiting_payment') unpaid += o.qr && o.qr.status !== 'paid' ? o.qr.amount : p.mode === 'qr' ? o.total : 0
+  return Math.max(0, o.total - unpaid)
+}
+
+export function orderRow(o: Order, { methods, sources }: Ctx): OrderRow {
+  const paid = paidAmount(o, methods)
+  return {
+    id: o.id,
+    code: o.code,
+    hasZ: !!o.zBill,
+    customerName: o.customer.id || o.customer.phone ? o.customer.name || o.customer.phone : 'Khách lẻ',
+    phone: o.customer.phone ?? '',
+    payment: paymentText(o, methods),
+    total: o.total,
+    paid,
+    debt: o.status === 'cancelled' ? 0 : o.total - paid,
+    items: o.lines.reduce((s, l) => s + l.unitQty, 0),
+    created: dateTime(o.createdAt),
+    source: sources.find((s) => s.code === o.saleSource)?.name ?? sources[0]?.name ?? '',
+    order: o,
+  }
+}
+
+export const ORDER_FILTER_COLUMNS: FilterColumn<OrderRow>[] = [
+  { key: 'code', value: (r) => r.code },
+  { key: 'customer', value: (r) => r.customerName },
+  { key: 'phone', value: (r) => r.phone },
+  { key: 'payment', value: (r) => r.payment, kind: 'exact' },
+  { key: 'total', value: (r) => r.total, kind: 'number' },
+  { key: 'items', value: (r) => r.items, kind: 'number' },
+  { key: 'created', value: (r) => r.created },
+  { key: 'source', value: (r) => r.source },
+]
+
+export function orderSums(rows: readonly OrderRow[]) {
+  return rows.reduce(
+    (a, r) => ({ total: a.total + r.total, paid: a.paid + r.paid, debt: a.debt + r.debt, items: a.items + r.items }),
+    { total: 0, paid: 0, debt: 0, items: 0 },
+  )
+}
+
+export function orderSheetRows(rows: readonly OrderRow[]): SheetCell[][] {
+  const s = orderSums(rows)
+  return [
+    ['STT', 'Mã đơn', 'Khách hàng', 'SĐT', 'Thanh toán', 'Tổng tiền', 'Đã thu', 'Nợ', 'Số món', 'Ngày tạo', 'Nguồn bán'],
+    ...rows.map((r, i) => [i + 1, r.code, r.customerName, r.phone, r.payment, r.total, r.paid, r.debt, r.items, r.created, r.source]),
+    ['', `Tổng ${rows.length} đơn`, '', '', '', s.total, s.paid, s.debt, s.items, '', ''],
+  ]
+}

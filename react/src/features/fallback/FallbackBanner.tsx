@@ -1,0 +1,63 @@
+import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { useFallback } from './store'
+
+// Dải "Đang bán chế độ dự phòng" (docs 16 §3.1) + vòng phát lại: hàng đợi còn đơn thì REPLAY_MS một lần thử gửi lên
+// API kế toán; gửi được hết thì tự tắt chế độ dự phòng.
+
+const REPLAY_MS = 20_000
+
+export function FallbackBanner() {
+  const { active, manual, queue, replaying, replay, setActive, load } = useFallback()
+  const qc = useQueryClient()
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  useEffect(() => {
+    if (!queue.length) return
+    const t = setInterval(() => void runReplay(false), REPLAY_MS)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ cần biết hàng đợi có / không
+  }, [queue.length > 0])
+
+  async function runReplay(loud: boolean) {
+    const r = await replay()
+    if (r.sent) {
+      toast.success(`Đã gửi ${r.sent} đơn dự phòng lên kế toán${r.left ? `, còn ${r.left}` : ''}.`)
+      void qc.invalidateQueries({ queryKey: ['orders'] })
+      void qc.invalidateQueries({ queryKey: ['stock'] })
+    } else if (loud && r.left) toast.message('API kế toán vẫn chưa phản hồi.')
+  }
+
+  if (!active && !queue.length) return null
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-2 bg-warning px-3 py-1.5 text-sm text-warning-foreground" data-testid="fallback-banner">
+      <strong>{active ? 'Đang bán chế độ dự phòng' : 'Còn đơn dự phòng chưa gửi'}</strong>
+      <span>
+        API kế toán không phản hồi — đơn lưu trên máy và ở WP. {queue.length} đơn chờ gửi kế toán.
+      </span>
+      <span className="ml-auto flex gap-1">
+        {queue.length > 0 && (
+          <Button size="sm" variant="outline" disabled={replaying} onClick={() => void runReplay(true)}>
+            {replaying ? 'Đang gửi…' : 'Gửi lại ngay'}
+          </Button>
+        )}
+        {active && !queue.length && (
+          <Button size="sm" variant="outline" onClick={() => setActive(false)}>
+            Tắt dự phòng
+          </Button>
+        )}
+        {!active && (
+          <Button size="sm" variant="outline" onClick={() => setActive(true, true)}>
+            Bật dự phòng
+          </Button>
+        )}
+        {manual && <span className="self-center text-xs">(bật tay)</span>}
+      </span>
+    </div>
+  )
+}

@@ -1,0 +1,113 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError, KETOAN_MODULE, api } from '../client'
+import { submitOrder } from '../orders'
+import { useSession } from '../session'
+import type { Bootstrap, Customer, CustomerLoyalty, LoyaltyProgramDto, LoyaltyVoucherDto, OrderDraft, Product, PromotionCatalog, StockLevel } from '../types'
+
+// Màn hình chỉ lấy dữ liệu qua các hook này, không import JSON hay gọi fetch trực tiếp (docs 07).
+
+export function useBootstrap() {
+  return useQuery({
+    queryKey: ['bootstrap'],
+    // branch: module pos của kế toán chưa đọc được header X-Branch (D-MP-8) nên gửi thêm ở query; API giả bỏ qua.
+    queryFn: ({ signal }) => api.get<Bootstrap>('/pos/bootstrap', { branch: useSession.getState().branchCode ?? undefined }, signal),
+    staleTime: Infinity,
+  })
+}
+
+// Danh mục đầy đủ (lưu trên máy): features/catalog/useCatalog.ts.
+
+/**
+ * Chương trình điểm thành viên; tải lại khi bootstrap báo phiên bản mới. Nối kế toán: module pos không báo phiên bản (chính sách ở
+ * module loyalty, website đẩy sang mỗi giờ / khi lưu) → luôn tải, làm mới sau một giờ.
+ */
+export function useLoyaltyProgram(version: string | undefined) {
+  return useQuery({
+    queryKey: ['loyalty', 'program', version ?? (KETOAN_MODULE ? 'module' : undefined)],
+    queryFn: ({ signal }) => api.get<LoyaltyProgramDto>('/pos/loyalty/program', undefined, signal),
+    enabled: version !== undefined || KETOAN_MODULE,
+    staleTime: version !== undefined ? Infinity : 3_600_000,
+  })
+}
+
+/** Điểm của khách (sổ điểm ở kế toán). Tải lại sau mỗi đơn của khách đó (useSubmitOrder xoá cache). */
+export function useCustomerLoyalty(customerId: string | undefined) {
+  return useQuery({
+    queryKey: ['loyalty', 'customer', customerId],
+    queryFn: ({ signal }) => api.get<CustomerLoyalty>(`/pos/customers/${customerId}/loyalty`, undefined, signal),
+    enabled: !!customerId,
+    staleTime: 30_000,
+  })
+}
+
+/** Tra voucher đổi điểm theo mã; không có thì null (mã đó là mã của chương trình khuyến mãi). */
+export async function fetchLoyaltyVoucher(code: string): Promise<LoyaltyVoucherDto | null> {
+  try {
+    return await api.get<LoyaltyVoucherDto>(`/pos/loyalty/vouchers/${encodeURIComponent(code)}`)
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null
+    throw e
+  }
+}
+
+/**
+ * Chương trình khuyến mãi (định nghĩa, luật chép của website); tải lại khi bootstrap báo phiên bản mới.
+ * `enabled = false` khi máy nối module kế toán: khuyến mãi do Core tính (POST /policies/evaluate), không tải danh mục cũ
+ * (trước đây vẫn tải — đường /pos/promotions chưa có ở module nên đi dữ liệu giả).
+ */
+export function usePromotionCatalog(version: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['promotions', version],
+    queryFn: ({ signal }) => api.get<PromotionCatalog>('/pos/promotions', undefined, signal),
+    enabled: enabled && version !== undefined,
+    staleTime: Infinity,
+  })
+}
+
+export function useCatalogSearch(q: string) {
+  const term = q.trim()
+  return useQuery({
+    queryKey: ['catalog', 'search', term],
+    queryFn: ({ signal }) => api.get<Product[]>('/pos/catalog/search', { q: term }, signal),
+    enabled: term.length > 0,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  })
+}
+
+/** Tìm khách theo SĐT (từ 3 số) hoặc tên (từ 2 ký tự). */
+export function useCustomerSearch(q: string) {
+  const term = q.trim()
+  const digits = term.replace(/\D/g, '')
+  const enabled = /^[\d\s.+-]+$/.test(term) ? digits.length >= 3 : term.length >= 2
+  return useQuery({
+    queryKey: ['customers', 'search', term],
+    queryFn: ({ signal }) => api.get<Customer[]>('/pos/customers', { q: term }, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  })
+}
+
+// [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-028: scope 'gift' = tồn ở kho quà (KKM) của cửa hàng (máy chủ trả tồn kho bán khi chưa khai kho quà) (đóng góp)
+export function useStock(skus: readonly string[], scope: 'sale' | 'gift' = 'sale') {
+  const key = [...skus].sort().join(',')
+  return useQuery({
+    queryKey: ['stock', key, scope],
+    queryFn: ({ signal }) => api.get<StockLevel[]>('/pos/stock', { skus: key, ...(scope === 'gift' ? { scope } : {}) }, signal),
+    enabled: skus.length > 0,
+    // Giỏ đổi → danh sách mã đổi → khoá query mới: giữ số cũ trong lúc tải, không nhảy về "chưa biết tồn".
+    placeholderData: keepPreviousData,
+    refetchInterval: 30_000,
+  })
+}
+
+export function useSubmitOrder() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ draft, idempotencyKey }: { draft: OrderDraft; idempotencyKey: string }) =>
+      submitOrder(draft, idempotencyKey),
+    // Bên giữ tồn đã trừ tồn: tải lại tồn đang hiển thị. Khi có SSE `stock.changed` thì thay bằng sự kiện.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['stock'] }),
+  })
+}

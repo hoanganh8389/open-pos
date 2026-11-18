@@ -1,0 +1,1848 @@
+openapi: 3.1.0
+info:
+  title: TGS POS API (/api/v1/pos)
+  version: 0.1.0
+  description: |
+    Hợp đồng API bán hàng (docs 06 của tgs_pos/docs/ke-hoach-react-api). Viết tay trong lúc chưa có API thật;
+    fake API (src/mocks) và contract test (src/api/contract.test.ts) bám đúng file này.
+    Khi module `pos` của tgs-ketoan có OpenAPI tự sinh thì thay file này (docs 13 §5).
+
+    Khuôn phản hồi: thành công `{ ok: true, data, meta? }`, lỗi `{ ok: false, error: { code, message, details? } }`.
+    Mọi POST ghi nghiệp vụ bắt buộc header `Idempotency-Key`. Gửi lại đúng request đã thành công → trả lại
+    response cũ kèm header `Idempotent-Replayed: true`.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Phiên
+  - name: Danh mục Ⓐ
+    description: Nhóm A — bên cung cấp chưa chốt (D13); module pos chuyển tiếp qua adapter source-a.
+  - name: Khách hàng
+    description: Bên giữ khách theo Q17 (đề xuất module pos / PG).
+  - name: Đơn bán
+  - name: Hoàn hàng
+  - name: Ca bán
+  - name: Báo cáo
+    description: Đọc từ dữ liệu POS (PG), không phải sổ kế toán
+  - name: Máy chủ ↔ máy chủ
+    description: WP gọi module pos, ký HMAC; máy bán không gọi
+
+security:
+  - bearer: []
+
+paths:
+  /pos/auth/exchange:
+    post:
+      tags: [Phiên]
+      summary: Đổi vé SSO của WP lấy JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ticket]
+              properties:
+                ticket: { type: string, minLength: 1 }
+      responses:
+        '200': { $ref: '#/components/responses/AuthTokens' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /pos/auth/refresh:
+    post:
+      tags: [Phiên]
+      summary: Đổi refresh token lấy cặp token mới (refresh token cũ hết hiệu lực)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        '200':
+          description: Cặp token mới
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data:
+                    type: object
+                    required: [accessToken, refreshToken]
+                    properties:
+                      accessToken: { type: string }
+                      refreshToken: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /pos/bootstrap:
+    get:
+      tags: [Phiên]
+      summary: Thông tin khởi động màn bán hàng (không gồm danh mục, giá)
+      parameters:
+        - name: branch
+          in: query
+          required: false
+          description: Mã chi nhánh (trùng header X-Branch; module pos của kế toán đọc ở đây, D-MP-8)
+          schema: { type: string }
+      responses:
+        '200':
+          description: Bootstrap
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BootstrapEnvelope' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /pos/sequences/reserve:
+    post:
+      tags: [Phiên]
+      summary: Cấp trước một dải số phiếu cho máy (chấp nhận nhảy số, Q20)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, count]
+              properties:
+                kind: { type: string, enum: [sale, return] }
+                count: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '200':
+          description: Dải số
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/SequenceReservation' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /pos/catalog/snapshot:
+    get:
+      tags: [Danh mục Ⓐ]
+      summary: Toàn bộ danh mục của chi nhánh (kèm con trỏ để kéo thay đổi)
+      responses:
+        '200':
+          description: Danh mục
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/CatalogSnapshot' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /pos/promotions:
+    get:
+      tags: [Danh mục Ⓐ]
+      summary: Chương trình khuyến mãi đang chạy của chi nhánh (định nghĩa, không phải kết quả) — engine chạy ở máy (D14)
+      description: >-
+        Lấy từ tgs_selling_policy (nhánh react). Máy cache theo `version` (khớp bootstrap.promotionsVersion), tính khuyến
+        mãi ngay cả khi offline; server tính lại bằng cùng code khi tạo đơn.
+      responses:
+        '200':
+          description: Chương trình
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/PromotionCatalog' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /pos/catalog/search:
+    get:
+      tags: [Danh mục Ⓐ]
+      summary: Tìm trên server khi cache máy không thấy
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/ProductList' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /pos/catalog/barcode/{code}:
+    get:
+      tags: [Danh mục Ⓐ]
+      summary: Tra một mã (barcode / SKU)
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Sản phẩm
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/Product' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /pos/stock:
+    get:
+      tags: [Danh mục Ⓐ]
+      summary: Tồn tức thời theo mã (available = tồn − đang giữ chỗ)
+      parameters:
+        - { name: skus, in: query, required: true, description: SKU cách nhau dấu phẩy, schema: { type: string } }
+        - { name: scope, in: query, description: 'NT-BH-028: gift = tồn ở kho quà (KKM) của cửa hàng (hộp chọn quà; không cộng số đang bán cùng mã). Cửa hàng chưa khai kho quà → tồn kho bán', schema: { type: string, enum: [sale, gift], default: sale } }
+      responses:
+        '200':
+          description: Tồn
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/StockLevel' }
+
+  /pos/customers:
+    get:
+      tags: [Khách hàng]
+      summary: Tìm khách theo SĐT (đúng hoặc đầu số) / tên (không dấu)
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: 'Bỏ trống = khách mua gần nhất (màn Khách hàng)' }
+        - { name: scope, in: query, schema: { type: string, enum: [branch, all], default: all } }
+      responses:
+        '200':
+          description: Tối đa 20 khách, SĐT trùng đúng đứng đầu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { type: array, items: { $ref: '#/components/schemas/Customer' } }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Khách hàng]
+      summary: Tạo khách. Trùng SĐT → 409 CONFLICT, details.existing là khách đã có
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerDraft' }
+      responses:
+        '201': { $ref: '#/components/responses/Customer' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /pos/customers/check:
+    get:
+      tags: [Khách hàng]
+      summary: 'NT-BH-029: nút "Tạo khách" — kiểm SĐT dạng Việt Nam + tên; trùng SĐT → exists + khách cũ (mở khách đó); mới → new (khách vào danh mục cùng đơn đầu tiên)'
+      parameters:
+        - { name: phone, in: query, schema: { type: string } }
+        - { name: name, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Kết quả kiểm; không gửi SĐT → null
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data:
+                    oneOf:
+                      - $ref: '#/components/schemas/CustomerCheck'
+                      - type: 'null'
+        '400': { $ref: '#/components/responses/Error' }
+
+  /pos/customers/lookup:
+    get:
+      tags: [Khách hàng]
+      summary: Tra đúng một khách theo SĐT (quét / gõ đủ số)
+      parameters:
+        - { name: phone, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Customer' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /pos/loyalty/program:
+    get:
+      tags: [Điểm thành viên]
+      summary: Chương trình điểm (cài đặt, hạng, chính sách tích điểm, danh mục đổi quà) — engine chạy ở máy
+      description: Lấy từ tgs_loyalty_points (nhánh react). Máy cache theo `version` (khớp bootstrap.loyaltyVersion).
+      responses:
+        '200':
+          description: Chương trình điểm
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/LoyaltyProgram' }
+
+  /pos/customers/{id}/loyalty:
+    get:
+      tags: [Điểm thành viên]
+      summary: Điểm của khách — số dư, hạng, các lô còn hạn, lịch sử (sổ điểm ở phần mềm kế toán, docs 19)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Điểm của khách
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/CustomerLoyalty' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /pos/loyalty/vouchers/{code}:
+    get:
+      tags: [Điểm thành viên]
+      summary: Tra voucher đổi điểm theo mã (thu ngân gõ ở ô mã giảm giá) — đã dùng / hết hạn vẫn trả về kèm trạng thái
+      description: >-
+        Như tgs_loyalty_apply_issued_voucher của POS cũ: ô mã giảm giá tra voucher đổi điểm trước, không có mới tra mã
+        của chương trình khuyến mãi. Máy dùng kết quả để xem trước; server kiểm lại lúc tạo đơn.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Voucher
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/LoyaltyVoucher' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /pos/orders:
+    post:
+      tags: [Đơn bán]
+      summary: Tạo đơn (chốt đơn, trừ tồn, sinh chứng từ chờ duyệt)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderDraft' }
+      responses:
+        '200':
+          description: Trùng id đơn đã có → trả đơn cũ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateOrderEnvelope' }
+        '201':
+          description: Đã tạo
+          headers:
+            Idempotent-Replayed:
+              description: '"true" khi đây là bản trả lại của lần gửi trước cùng Idempotency-Key'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateOrderEnvelope' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /pos/orders/{id}:
+    get:
+      tags: [Đơn bán]
+      summary: Chi tiết đơn
+      parameters: [{ $ref: '#/components/parameters/OrderId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /pos/orders/{id}/cancel:
+    post:
+      tags: [Đơn bán]
+      summary: Huỷ đơn đang chờ thanh toán (nhả tồn đã giữ)
+      parameters: [{ $ref: '#/components/parameters/OrderId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /pos/orders/lookup:
+    get:
+      tags: [Hoàn hàng]
+      summary: Tìm đơn theo mã ở mọi shop của công ty (hoàn / đổi ở shop khác cùng MST)
+      parameters:
+        - { name: code, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /pos/exchanges:
+    post:
+      tags: [Hoàn hàng]
+      summary: Đổi hàng = phiếu hoàn + đơn bán mới trong một giao dịch; tiền hoàn đối trừ vào đơn mới
+      description: >-
+        Đơn mới phải có phần thanh toán `method = doi_tru` đúng bằng tiền hoàn. Đổi phải bằng hoặc cao hơn giá trị hàng trả;
+        thấp hơn chỉ được khi có duyệt (`return.approval`) và phần chênh hoàn bằng tiền (`refundMethod`). Một lỗi → không
+        ghi gì (cả hai cùng hỏng). Gửi lại cùng Idempotency-Key → trả kết quả cũ.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, return, order]
+              properties:
+                id: { type: string }
+                return: { $ref: '#/components/schemas/ReturnDraft' }
+                order: { $ref: '#/components/schemas/OrderDraft' }
+      responses:
+        '201':
+          description: Đã ghi phiếu hoàn + đơn mới
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data:
+                    type: object
+                    required: [return, order]
+                    properties:
+                      return: { $ref: '#/components/schemas/ReturnOrder' }
+                      order: { $ref: '#/components/schemas/CreateOrderResult' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /pos/orders/{id}/invoice-buyer:
+    post:
+      tags: [Đơn bán]
+      summary: Lưu người mua trên hoá đơn điện tử + dòng KM dưới 24 tháng không gửi thuế (Q3, C5)
+      description: >-
+        Thông tin người mua và cờ "không gửi thuế" là dữ liệu của đơn (PG), đi theo bản sao sang local_ledger (meta phiếu
+        bán / cờ dòng). Phát hành vẫn do plugin tgs-viettel-invoice ở WP; máy gửi kèm cùng thông tin lúc bấm phát hành.
+        Gọi lại với cùng nội dung → trả đơn, không đổi gì.
+      parameters: [{ $ref: '#/components/parameters/OrderId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceBuyer' }
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /pos/orders/{id}/qr/renew:
+    post:
+      tags: [Đơn bán]
+      summary: Gia hạn mã QR của đơn chờ chuyển khoản (giữ lại tồn thêm 5 phút)
+      description: >-
+        Nút "Tạo mã mới". Đơn còn giữ tồn thì dời hạn; giữ tồn đã hết hạn thì giữ lại từ đầu (thiếu tồn → OUT_OF_STOCK).
+        Chỉ trong ngày bán của đơn (QR_EXPIRED). Sau đó máy bán gọi cổng WP tạo mã QR mới với hạn mới (docs 10 Q2).
+      parameters: [{ $ref: '#/components/parameters/OrderId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /pos/payments/qr/notify:
+    post:
+      tags: [Máy chủ ↔ máy chủ]
+      summary: Cổng thanh toán WP báo đơn QR đã nhận tiền (ngân hàng báo có, hoặc thu ngân bấm "Đã thanh toán")
+      description: |
+        Chỉ cổng WP (tgs_pos `TGS_POS_Qr_Gateway`) gọi, không phải máy bán (Q2 = B). Ký như ledger-mirror:
+        `X-TGS-Timestamp` + `X-TGS-Signature: hex(hmac-sha256("<timestamp>.<body>", secret))`, lệch > 5 phút thì từ chối.
+        Gọi lại cùng `paymentRef` cho đơn đã hoàn tất → trả đơn, không ghi gì thêm.
+        - Số tiền phải đúng phần QR của đơn (PAYMENT_MISMATCH).
+        - Còn giữ tồn: chuyển phần giữ thành trừ tồn. Giữ đã hết hạn (`manual`): chỉ nhận trong ngày bán của đơn
+          (QR_EXPIRED) và khi còn đủ tồn (OUT_OF_STOCK); ngân hàng báo có (không `manual`) thì luôn nhận, thiếu tồn gắn
+          `flags.oversold` vì khách đã trả tiền.
+        - Đơn đã huỷ → CONFLICT (WP ghi lại để kế toán hoàn tiền tay).
+      security: [{ hmac: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QrNotify' }
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /pos/reports/orders:
+    get:
+      tags: [Báo cáo]
+      summary: Danh sách đơn bán (màn Đơn hàng), mới nhất trước
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: q, in: query, schema: { type: string }, description: 'Mã đơn, SĐT hoặc tên khách' }
+        - { name: status, in: query, schema: { type: string, enum: [completed, awaiting_payment, cancelled] } }
+        - { name: saleSource, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: 'meta.sums: total (khách phải trả), promoDiscount, returnedAmount của cả kết quả lọc'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data, meta]
+                properties:
+                  ok: { const: true }
+                  data: { type: array, items: { $ref: '#/components/schemas/Order' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+
+  /pos/orders/{id}/returnable:
+    get:
+      tags: [Hoàn hàng]
+      summary: Dòng còn hoàn được của đơn (đã trừ số đã hoàn) + tiền hoàn mỗi đơn vị
+      parameters: [{ $ref: '#/components/parameters/OrderId' }]
+      responses:
+        '200':
+          description: Đơn + dòng hoàn được
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/Returnable' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /pos/orders/{id}/lines/{lineId}/move-to-z:
+    post:
+      tags: [Đơn bán]
+      summary: 'Chuyển dòng 0đ của bill chính sang bill Z (không khai thuế). Một chiều; dòng có tiền → 409'
+      parameters:
+        - { $ref: '#/components/parameters/OrderId' }
+        - { name: lineId, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /pos/returns:
+    get:
+      tags: [Hoàn hàng]
+      summary: Lịch sử hoàn hàng, mới nhất trước
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: q, in: query, schema: { type: string }, description: 'Mã phiếu hoàn, mã đơn, SĐT' }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: 'meta.sums: refundTotal'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data, meta]
+                properties:
+                  ok: { const: true }
+                  data: { type: array, items: { $ref: '#/components/schemas/ReturnOrder' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+    post:
+      tags: [Hoàn hàng]
+      summary: Hoàn hàng từ đơn cũ (nhập lại tồn, chi tiền hoàn)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReturnDraft' }
+      responses:
+        '201':
+          description: Đã tạo phiếu hoàn
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/ReturnOrder' }
+        '200':
+          description: Trùng id phiếu hoàn đã có → trả phiếu cũ
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/ReturnOrder' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /pos/customers/{id}/orders:
+    get:
+      tags: [Khách hàng]
+      summary: Đơn của khách, mới nhất trước
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: 'meta.sums: total'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data, meta]
+                properties:
+                  ok: { const: true }
+                  data: { type: array, items: { $ref: '#/components/schemas/Order' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /pos/reports/dashboard:
+    get:
+      tags: [Báo cáo]
+      summary: Tổng quan bán hàng của chi nhánh trong khoảng ngày (mặc định hôm nay)
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Tổng quan
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/Dashboard' }
+
+  /pos/shifts/current:
+    get:
+      tags: [Ca bán]
+      summary: Ca đang mở + số liệu tới lúc này (màn Chốt ca). Không có ca mở → 404
+      responses:
+        '200':
+          description: Ca đang mở
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/ShiftSummary' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /pos/shifts/open:
+    post:
+      tags: [Ca bán]
+      summary: Mở ca mới (đã có ca mở → 409)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [openingCash]
+              properties:
+                openingCash: { $ref: '#/components/schemas/Vnd', description: Tiền mặt đầu ca trong két }
+      responses:
+        '201':
+          description: Đã mở ca
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/ShiftRef' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /pos/shifts/close:
+    post:
+      tags: [Ca bán]
+      summary: 'Chốt ca: đếm két, ghi chênh lệch. Còn chứng từ chưa xong (blockers) thì phải force + lý do'
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShiftCloseDraft' }
+      responses:
+        '200':
+          description: Báo cáo chốt ca
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/ShiftReport' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+    hmac: { type: apiKey, in: header, name: X-TGS-Signature, description: 'hex(hmac-sha256("<X-TGS-Timestamp>.<body>", TGS_POS_MIRROR_SECRET))' }
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Sinh mới cho mỗi lần người dùng bấm; giữ nguyên khi tự gửi lại do lỗi mạng.
+      schema: { type: string }
+    OrderId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    Error:
+      description: Lỗi nghiệp vụ / hệ thống
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    AuthTokens:
+      description: Phiên đăng nhập
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok, data]
+            properties:
+              ok: { const: true }
+              data: { $ref: '#/components/schemas/AuthTokens' }
+    ProductList:
+      description: Danh sách sản phẩm
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok, data]
+            properties:
+              ok: { const: true }
+              data:
+                type: array
+                items: { $ref: '#/components/schemas/Product' }
+    Customer:
+      description: Khách hàng
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok, data]
+            properties:
+              ok: { const: true }
+              data: { $ref: '#/components/schemas/Customer' }
+    Order:
+      description: Đơn
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok, data]
+            properties:
+              ok: { const: true }
+              data: { $ref: '#/components/schemas/Order' }
+
+  schemas:
+    Vnd:
+      type: integer
+      description: Tiền VND, số nguyên đồng.
+
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, description: 'Mã lỗi (docs 06 §1): OUT_OF_STOCK, PRICE_CHANGED, IN_PROGRESS…' }
+        message: { type: string, description: Câu tiếng Việt hiển thị được ngay }
+        details: {}
+
+    ErrorEnvelope:
+      type: object
+      required: [ok, error]
+      properties:
+        ok: { const: false }
+        error: { $ref: '#/components/schemas/ApiError' }
+
+    SessionUser:
+      type: object
+      required: [id, name, roles]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        roles: { type: array, items: { type: string } }
+
+    BranchRef:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+
+    AuthTokens:
+      type: object
+      required: [accessToken, refreshToken, user, branches]
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        user: { $ref: '#/components/schemas/SessionUser' }
+        branches: { type: array, items: { $ref: '#/components/schemas/BranchRef' } }
+
+    PaymentMethod:
+      type: object
+      description: Hình thức thanh toán của chi nhánh (lấy từ danh mục hình thức thanh toán của kế toán, docs 17 §5.1)
+      required: [code, name, kind, accountingCode]
+      properties:
+        code: { type: string, description: 'Mã POS gửi trong `parts[].method`' }
+        name: { type: string }
+        kind: { type: string, enum: [cash, qr, transfer, card, voucher, credit, offset], description: 'offset = đối trừ hàng trả lại khi đổi hàng (không chọn tay)' }
+        accountingCode: { type: string, description: 'Mã hình thức bên kế toán (TM, QR-VTB-CT, POS-VTB-CN, VOUCHER…)' }
+        denomination: { $ref: '#/components/schemas/Vnd', description: 'Voucher có mệnh giá: số tiền phải là bội số; không có = số tiền tự do' }
+        confirm: { type: string, description: 'Câu hỏi lại trước khi chọn (vd chuyển khoản về tài khoản công ty tổng)' }
+
+    CodeName:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+
+    Bootstrap:
+      type: object
+      required: [branch, user, menu, paymentMethods, exportReasons, saleSources, minTotal, openShift, reservedCodes, coreVersion, catalogVersion, promotionsVersion]
+      properties:
+        branch:
+          allOf:
+            - $ref: '#/components/schemas/BranchRef'
+            - type: object
+              properties:
+                taxCode: { type: string }
+                address: { type: string }
+        user: { $ref: '#/components/schemas/SessionUser' }
+        menu: { type: array, items: { type: string } }
+        paymentMethods: { type: array, items: { $ref: '#/components/schemas/PaymentMethod' } }
+        exportReasons: { type: array, items: { $ref: '#/components/schemas/CodeName' } }
+        saleSources: { type: array, items: { $ref: '#/components/schemas/CodeName' } }
+        minTotal: { $ref: '#/components/schemas/Vnd' }
+        returnPolicy:
+          type: object
+          description: Luật hoàn / đổi hàng của chi nhánh (họp kế toán 04/11)
+          required: [days, crossShop]
+          properties:
+            days: { type: integer, description: Số ngày được trả kể từ ngày bán (tham số, hiện 3); quá hạn phải có người duyệt }
+            crossShop: { type: string, enum: [same_shop, same_tax_code], description: same_tax_code = được trả ở shop khác cùng MST }
+        openShift:
+          oneOf:
+            - type: object
+              required: [id, openedAt]
+              properties:
+                id: { type: string }
+                openedAt: { type: string, format: date-time }
+            - type: 'null'
+        reservedCodes:
+          type: object
+          required: [sale]
+          properties:
+            sale: { type: array, items: { type: string, maxLength: 12 } }
+        coreVersion: { type: string, description: Phiên bản @tgs/pos-core server đang dùng }
+        catalogVersion: { type: string }
+        promotionsVersion: { type: string }
+        loyaltyVersion: { type: string, description: Phiên bản chương trình điểm (GET /pos/loyalty/program) }
+        warehouses:
+          type: object
+          description: 'NT-BH-028: kho bán / kho quà (KKM) của cửa hàng. gift null = chưa khai (quà trừ kho bán) hoặc khai sai (giftIssue)'
+          required: [sale, gift, giftIssue]
+          properties:
+            sale: { type: string }
+            gift: { type: ['string', 'null'] }
+            giftIssue: { type: ['string', 'null'] }
+        codeFormat:
+          type: string
+          enum: [shop, legacy]
+          description: 'NT-BH-027: shop = {mã shop}BT{5 số} liên tục, phiếu hoàn {mã shop}.B{5 số}; legacy = HD / TH theo tháng. Máy không tự dựng mã — luôn dùng mã máy chủ cấp'
+        giftTaxMode:
+          type: string
+          enum: [warn, block]
+          description: 'Luật quà phải là mã không gửi thuế (site option tgs_pos_gift_tax_mode): warn = vẫn bán và báo; block = chặn chốt đơn. Không có = warn'
+
+    BootstrapEnvelope:
+      type: object
+      required: [ok, data]
+      properties:
+        ok: { const: true }
+        data: { $ref: '#/components/schemas/Bootstrap' }
+
+    SequenceReservation:
+      type: object
+      required: [kind, codes, expiresAt]
+      properties:
+        kind: { type: string, enum: [sale, return] }
+        codes: { type: array, items: { type: string, maxLength: 12 } }
+        expiresAt: { type: string, format: date-time }
+
+    Product:
+      type: object
+      required: [id, sku, name, unitName, price, taxRate, groupCode, barcode, variant, sendTax]
+      properties:
+        id: { type: string }
+        sku: { type: string }
+        name: { type: string }
+        unitName: { type: string }
+        price: { $ref: '#/components/schemas/Vnd', description: 'Giá bán niêm yết, ĐÃ GỒM THUẾ (như POS hiện tại). Tiền thuế tách ngược khi bán.' }
+        taxRate:
+          type: [number, 'null']
+          description: 'Thuế suất GTGT %; 0 = KCT / 0%; null = chưa khai thuế (không bán được: TAX_NOT_DECLARED)'
+        groupCode: { type: string }
+        barcode: { type: string, description: Nhiều mã cách nhau bằng "/" }
+        itemId:
+          type: [string, 'null']
+          description: 'Định danh bất biến của mặt hàng (ULID kế toán cấp); null = chưa kéo từ kế toán. Mã hàng có thể đổi, itemId thì không'
+        parentItemId:
+          type: [string, 'null']
+          description: 'itemId của mã cha (họ mã một cấp). Không nhầm với mã con theo hạn sử dụng'
+        variant:
+          type: string
+          enum: [normal, internal, clip, expiry, program, share, promo, legacy]
+          description: >-
+            Ô Biến thể (tgs_shop_management/docs/ma-hang-so-va-bien-the.md), thay cho chữ cuối mã cũ: Z Nội bộ, Q Kẹp quà,
+            B Cận date, T Theo chương trình, K Chia giá, M Khuyến mại. Chỉ dùng để hiển thị và ép giá 0đ cho Nội bộ,
+            KHÔNG dùng để quyết định thuế. Không đọc chữ cuối mã, không đọc tên hàng.
+        sendTax:
+          type: boolean
+          description: >-
+            Ô Gửi lên thuế: căn cứ DUY NHẤT để tách khỏi thuế. false = không lên hoá đơn thuế (dòng 0đ sang bill Z,
+            dòng có tiền ở lại bill chính nhưng bị loại khỏi hoá đơn). Nội bộ luôn false.
+        units:
+          type: array
+          description: >-
+            Các ĐVT bán được (Hộp, Lốc_4, Thùng_48…) kèm giá trọn 1 ĐVT theo bảng giá của chi nhánh, thiếu thì bảng giá
+            công ty (docs GIA_VA_DON_VI_TINH.md). Không có = chỉ bán theo `unitName` với giá `price`.
+          items: { $ref: '#/components/schemas/SaleUnit' }
+
+    SaleUnit:
+      type: object
+      required: [unit, ratio, price, isDefault]
+      properties:
+        unit: { type: string, description: Tên ĐVT; so khớp không phân biệt hoa thường }
+        ratio: { type: number, exclusiveMinimum: 0, description: '1 ĐVT này = ratio × đơn vị nhỏ nhất (`unitName` của Product)' }
+        price:
+          description: Giá trọn 1 ĐVT này, đã gồm thuế; null = chưa khai giá (bán giá 0)
+          anyOf: [{ $ref: '#/components/schemas/Vnd' }, { type: 'null' }]
+        isDefault: { type: boolean, description: ĐVT bán chính (quản trị chốt); POS chọn sẵn khi thêm vào giỏ }
+
+    CatalogSnapshot:
+      type: object
+      required: [items, version, cursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Product' } }
+        version: { type: string }
+        cursor: { type: string }
+
+    LoyaltyProgram:
+      type: object
+      required: [version, settings, tiers, policies]
+      properties:
+        version: { type: string }
+        settings:
+          type: object
+          required: [enablePosEarn, enablePosRedeem, enableTierMultiplier, minRedeemPoints, pointLabel]
+          properties:
+            enablePosEarn: { type: boolean }
+            enablePosRedeem: { type: boolean }
+            enableTierMultiplier: { type: boolean }
+            minRedeemPoints: { type: number }
+            pointLabel: { type: string }
+        tiers:
+          type: array
+          items:
+            type: object
+            required: [key, name, minPoints, multiplier]
+            properties:
+              key: { type: string }
+              name: { type: string }
+              minPoints: { type: number, description: Hạng xét theo TỔNG điểm đã tích }
+              multiplier: { type: number }
+              color: { type: string }
+        policies:
+          type: array
+          items:
+            type: object
+            description: Một dòng global_loyalty_policy, loyalty_rules đã giải mã (giữ nguyên dạng admin lưu)
+            required: [id, code, title, type, priority, status, autoApply, startDate, endDate, applyToBlogIds, rules]
+            properties:
+              id: { type: integer }
+              code: { type: string }
+              title: { type: string }
+              type: { type: integer, description: '1 theo tiền · 2 theo mã · 3 nhân điểm · 4 thưởng · 5 đổi quà · 6 đổi voucher' }
+              priority: { type: integer }
+              status: { type: integer }
+              isDeleted: { type: boolean }
+              autoApply: { type: boolean }
+              startDate: { type: integer, description: 'Unix giây, 0 = không giới hạn' }
+              endDate: { type: integer }
+              applyToBlogIds: { type: array, items: { type: integer } }
+              rules: { type: object, additionalProperties: true }
+
+    LoyaltyEntry:
+      type: object
+      description: Một dòng sổ điểm — không sửa / xoá; số dư = tổng (packages/pos-core/src/loyalty/ledger.ts)
+      required: [id, kind, points, at]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [earn, redeem, expire, adjust, reverse] }
+        points: { type: number, description: Có dấu (tích / tăng > 0) }
+        at: { type: string, format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        allocations:
+          type: array
+          items:
+            type: object
+            required: [lotId, points]
+            properties:
+              lotId: { type: string }
+              points: { type: number }
+        ref:
+          type: object
+          required: [type, id]
+          properties:
+            type: { type: string, enum: [order, return, manual] }
+            id: { type: string }
+            code: { type: string }
+        note: { type: string }
+
+    CustomerLoyalty:
+      type: object
+      required: [customerId, balance, available, totalEarned, tierKey, tierName, nextTierName, pointsToNext, lots, history]
+      properties:
+        customerId: { type: string }
+        balance: { type: number }
+        available: { type: number, description: Số dư trừ phần đã quá hạn nhưng chưa ghi dòng hết hạn }
+        totalEarned: { type: number }
+        tierKey: { type: string }
+        tierName: { type: string }
+        nextTierName: { type: [string, 'null'] }
+        pointsToNext: { type: number }
+        expiringSoon:
+          type: object
+          description: Phần điểm hết hạn trong 30 ngày tới
+          required: [points, at]
+          properties:
+            points: { type: number }
+            at: { type: string, format: date-time }
+        lots:
+          type: array
+          items:
+            type: object
+            required: [lotId, earnedAt, expiresAt, points, remaining]
+            properties:
+              lotId: { type: string }
+              earnedAt: { type: string, format: date-time }
+              expiresAt: { type: [string, 'null'], format: date-time }
+              points: { type: number }
+              remaining: { type: number }
+        history: { type: array, items: { $ref: '#/components/schemas/LoyaltyEntry' } }
+        vouchers:
+          type: array
+          description: Voucher đổi điểm của khách còn dùng được
+          items: { $ref: '#/components/schemas/LoyaltyVoucher' }
+
+    LoyaltyVoucher:
+      type: object
+      description: Voucher phát hành khi đổi điểm; dùng một lần như mã giảm giá cả đơn (packages/pos-core/src/promo/loyaltyVoucher.ts)
+      required: [code, name, customerId, discountType, discountValue, maxDiscount, minOrderAmount, expiresAt, status]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        customerId: { type: [string, 'null'], description: Khách sở hữu; khách khác không dùng được }
+        discountType: { type: string, enum: [fixed, percent] }
+        discountValue: { type: number }
+        maxDiscount: { type: number, description: Trần giảm khi theo %; 0 = không trần }
+        minOrderAmount: { type: number }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        status: { type: string, enum: [active, used] }
+        usedOrderCode: { type: string }
+
+    OrderLoyalty:
+      type: object
+      description: Điểm của đơn — server tự tính tích điểm, kiểm đủ điểm cho phần đổi, ghi sổ điểm
+      required: [earned, redeemed, balanceAfter, tierKey, tierName, vouchers]
+      properties:
+        earned: { type: number }
+        redeemed: { type: number }
+        balanceAfter: { type: number }
+        tierKey: { type: string }
+        tierName: { type: string }
+        vouchers:
+          type: array
+          description: Voucher phát hành khi đổi điểm lấy voucher
+          items:
+            type: object
+            required: [code, discountType, discountValue, maxDiscount, minOrderAmount, expiresAt]
+            properties:
+              code: { type: string }
+              discountType: { type: string }
+              discountValue: { type: number }
+              maxDiscount: { type: number }
+              minOrderAmount: { type: number }
+              expiresAt: { type: [string, 'null'], format: date-time }
+
+    PromotionCatalog:
+      type: object
+      required: [version, policies, hclSkus]
+      properties:
+        version: { type: string }
+        policies: { type: array, items: { $ref: '#/components/schemas/PromotionPolicy' } }
+        hclSkus:
+          type: object
+          description: Nhóm hàng (HCL) mà các chương trình dùng → danh sách SKU (đã gồm nhóm con)
+          additionalProperties: { type: array, items: { type: string } }
+
+    PromotionPolicy:
+      type: object
+      description: Một dòng wp_global_selling_policy, cột JSON đã giải mã. `rules` / `meta` giữ nguyên dạng admin lưu.
+      required: [id, title, code, type, priority, status, autoApply, startDate, endDate, applyToBlogIds, applyToBatchIds, productSkus, rules, meta]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        code: { type: string }
+        type: { type: integer, description: '1 giá cố định · 2 mua X tặng Y · 4 giá theo lô · 5 giảm % · 7 VIP · 10 voucher · 12 tuỳ chỉnh · 13 combo nhóm · 14 quà theo tổng đơn · 15 mua đủ tặng món rẻ nhất' }
+        priority: { type: integer }
+        status: { type: integer }
+        isDeleted: { type: boolean }
+        autoApply: { type: boolean }
+        startDate: { type: [integer, 'null'], description: Unix giây }
+        endDate: { type: [integer, 'null'] }
+        applyToBlogIds: { type: array, items: { type: integer } }
+        applyToBatchIds: { type: array, items: { type: integer } }
+        productSkus: { type: array, items: { type: string } }
+        rules: { type: array, items: { type: object, additionalProperties: true } }
+        meta: { type: object, additionalProperties: true }
+        policyKey: { type: string, description: 'Khoá chính sách (Policy Registry, PHASE-031): mã CTKM, không mã thì SP-<id>' }
+        policyVersion: { type: [integer, 'null'], description: Số bản đang hiệu lực; bản đã phát hành không sửa, đổi = bản mới }
+        contentHash: { type: [string, 'null'], description: 'sha256:<hex> của nội dung chuẩn hoá của bản đó' }
+        ruleContract: { type: string, description: 'Rule Contract của loại: sale.promo.discount@1 · sale.promo.buy_x_get_y@1 · custom@1' }
+
+    PolicyRef:
+      type: object
+      description: >-
+        Tham chiếu chính sách đi theo đơn (PHASE-031 D-POL-5, khuôn policyRefs của bizcity_ledger_intake@1 1.6.0).
+        version 0 = chương trình chưa có số bản (nguồn chưa có Registry).
+      required: [key, version]
+      properties:
+        key: { type: string }
+        version: { type: integer, minimum: 0 }
+        hash: { type: string }
+
+    LinePolicyRef:
+      type: object
+      description: Dòng này sinh ra / bị đổi bởi chính sách nào (policyRef của dòng trong intake 1.6.0)
+      required: [key, version, line]
+      properties:
+        key: { type: string }
+        version: { type: integer, minimum: 0 }
+        line: { type: string, enum: [gift, discount] }
+
+    PolicyFinding:
+      type: object
+      description: Kết quả kiểm tham chiếu chính sách (một phần tầng L4b), chỉ cảnh báo — không chặn bán
+      required: [code, key, message]
+      properties:
+        code: { type: string, enum: [POL-REF-000, POL-REF-001, POL-STALE-001] }
+        key: { type: string }
+        message: { type: string }
+
+    PromotionSelection:
+      description: Lựa chọn khuyến mãi máy gửi lên; server tính lại toàn bộ bằng cùng code
+      oneOf:
+        - type: object
+          required: [kind, rowKey]
+          properties:
+            kind: { const: row }
+            rowKey: { type: string, description: Khoá dòng chọn (chương trình | nhóm | lựa chọn | mã quà | loại dòng) }
+        - type: object
+          required: [kind, code]
+          properties:
+            kind: { const: coupon }
+            code: { type: string }
+        - type: object
+          description: >-
+            Thu ngân sửa tay số quà của một suất (hạ khi quầy không đủ hàng lành; 0 = không tặng). Không vượt mức chương
+            trình cho. Suất đã sửa được ưu tiên khi chia kho quà chung (như POS cũ).
+          required: [kind, giftKey, qty]
+          properties:
+            kind: { const: giftQty }
+            giftKey: { type: string }
+            qty: { type: integer, minimum: 0 }
+
+    StockLevel:
+      type: object
+      required: [sku, available, held]
+      properties:
+        sku: { type: string }
+        available: { type: number, description: Tồn trừ phần đang giữ chỗ; âm khi đơn offline bán vượt }
+        held: { type: number, description: Đang giữ chỗ (đơn QR chờ trả tiền) }
+
+    ManualDiscount:
+      oneOf:
+        - type: object
+          required: [kind, value]
+          properties:
+            kind: { const: amount }
+            value: { $ref: '#/components/schemas/Vnd' }
+        - type: object
+          required: [kind, value]
+          properties:
+            kind: { const: percent }
+            value: { type: number, exclusiveMinimum: 0, maximum: 100 }
+
+    OrderLineDraft:
+      type: object
+      required: [lineId, productId, sku, unitName, unitQty, clientUnitPrice]
+      properties:
+        lineId: { type: string }
+        productId: { type: string }
+        sku: { type: string }
+        unitName: { type: string, description: ĐVT bán (một trong `Product.units`, hoặc `Product.unitName`) }
+        unitQty: { type: number, exclusiveMinimum: 0, description: Số lượng theo ĐVT bán }
+        clientUnitPrice: { $ref: '#/components/schemas/Vnd', description: Giá gồm thuế của 1 ĐVT bán client đang dùng; server so lệch → PRICE_CHANGED }
+        manualDiscount: { $ref: '#/components/schemas/ManualDiscount' }
+        note: { type: string }
+        isGift: { type: boolean, description: 'Dòng quà khuyến mãi: giá 0, số lượng ≤ suất được hưởng' }
+        giftKey: { type: string, description: Khoá suất quà (PromoGift.key) }
+        giftSourceLineId: { type: string, description: 'Quà "món rẻ nhất": tách từ dòng bán này (dòng bán đã trừ phần quà)' }
+        promotionId: { type: integer }
+        warehouseCode: { type: string, description: 'NT-BH-028: kho của dòng — dòng quà gửi kho quà (bootstrap.warehouses.gift); máy chủ quyết lại theo cài đặt' }
+        policyRef:
+          type: object
+          description: >-
+            Chương trình bán (BH12) mà dòng này theo — dòng quà (line gift) hoặc dòng được giảm (line discount). Core tính ở
+            POST /api/v1/policies/evaluate; key phải có trong policyRefs của đơn (kèm hash). Thiếu → POS_GIFT_WITHOUT_POLICY (NT-BH-003).
+          required: [key, version, line]
+          properties:
+            key: { type: string }
+            version: { type: integer, minimum: 1 }
+            line: { type: string, enum: [gift, discount] }
+        promoDiscount: { $ref: '#/components/schemas/Vnd', description: 'Tiền giảm theo chương trình (gồm thuế) của cả dòng — đúng discounts[].amount Core trả; cần policyRef line discount' }
+
+    PaymentDraft:
+      oneOf:
+        - type: object
+          required: [mode, cashGiven]
+          properties:
+            mode: { const: cash }
+            cashGiven: { $ref: '#/components/schemas/Vnd' }
+        - type: object
+          required: [mode]
+          properties:
+            mode: { const: qr }
+        - type: object
+          required: [mode, parts]
+          properties:
+            mode: { const: split }
+            parts:
+              type: array
+              minItems: 1
+              description: >-
+                Mỗi hình thức một phần, không trùng hình thức; tổng các phần = tổng đơn, đúng từng đồng (chia tiền không có
+                tiền thối). Voucher có mệnh giá: số tiền là bội số mệnh giá, voucherCount = số tờ. Tối đa một phần QR: có
+                phần QR thì đơn ở trạng thái chờ chuyển khoản (Order.qr) tới khi phần đó được báo có.
+              items:
+                type: object
+                required: [method, amount]
+                properties:
+                  method: { type: string, description: 'PaymentMethod.code' }
+                  amount: { $ref: '#/components/schemas/Vnd' }
+                  voucherCount: { type: integer }
+        - type: object
+          required: [mode]
+          properties:
+            mode: { const: credit }
+
+    OrderDraft:
+      type: object
+      required: [id, businessDate, shiftId, exportReasonCode, customer, lines, promotionSelections, payment, clientTotal, coreVersion, promotionsVersion]
+      properties:
+        policyRefs:
+          type: array
+          description: Bản chính sách máy đã dùng để tính (từ /pos/promotions). Server so với bản hiệu lực → Order.policyFindings
+          items: { $ref: '#/components/schemas/PolicyRef' }
+        id: { type: string, description: UUID v7 do client sinh, cố định theo tab hoá đơn }
+        branchCode:
+          type: string
+          description: Chi nhánh bán (mã shop). Trùng header X-Branch; module pos của kế toán chưa đọc được header nên máy gửi thêm ở thân đơn (D-MP-8)
+        reservedCode: { type: string, maxLength: 12 }
+        businessDate: { type: string, format: date }
+        shiftId: { type: string }
+        exportReasonCode: { type: string }
+        saleSource: { type: string }
+        customer:
+          oneOf:
+            - type: object
+              required: [partnerId]
+              properties: { partnerId: { type: string } }
+            - type: object
+              required: [retail]
+              properties: { retail: { const: true } }
+            - type: object
+              required: [phone, name]
+              properties:
+                phone: { type: string }
+                name: { type: string }
+        lines: { type: array, minItems: 1, items: { $ref: '#/components/schemas/OrderLineDraft' } }
+        promotionSelections: { type: array, items: { $ref: '#/components/schemas/PromotionSelection' } }
+        payment: { $ref: '#/components/schemas/PaymentDraft' }
+        note: { type: string }
+        clientTotal: { $ref: '#/components/schemas/Vnd', description: Tổng khách phải trả (gồm thuế) client đã tính }
+        coreVersion: { type: string }
+        promotionsVersion: { type: string }
+        offlineCreatedAt: { type: string, format: date-time, description: Có = đơn từ hàng đợi offline, luôn được nhận }
+        loyalty:
+          type: object
+          description: 'Đổi điểm trong đơn. Quà đổi điểm đi kèm dòng quà có giftKey = lp: + rewardIndex; voucher phát mã ở kết quả'
+          required: [redeem]
+          properties:
+            redeem: { type: array, items: { type: string, description: 'LoyaltyReward.index (lp_<chính sách>_<mã quà>)' } }
+
+    CustomerCheck:
+      type: object
+      description: 'NT-BH-029: kết quả kiểm khách mới (GET /pos/customers/check)'
+      required: [status, customer, message]
+      properties:
+        status: { type: string, enum: [exists, new] }
+        customer: { $ref: '#/components/schemas/Customer' }
+        message: { type: string }
+    Customer:
+      type: object
+      required: [id, name, phone, address, taxCode, email, orderCount]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        phone: { type: string, description: 'SĐT chuẩn hoá: chỉ chữ số, bắt đầu bằng 0' }
+        address: { type: string }
+        taxCode: { type: string, description: MST (khách lấy hoá đơn công ty) }
+        email: { type: string }
+        orderCount: { type: integer }
+        lastOrderAt: { type: [string, 'null'], format: date-time }
+        birthday: { type: [string, 'null'], format: date, description: 'Từ kế toán (Q17); dùng cho khuyến mãi sinh nhật' }
+        memberLevel: { type: [string, 'null'], description: Hạng thành viên (VIP) }
+
+    CustomerDraft:
+      type: object
+      required: [name, phone]
+      properties:
+        name: { type: string, minLength: 1 }
+        phone: { type: string, pattern: '^0\d{9}$' }
+        address: { type: string }
+        taxCode: { type: string }
+        email: { type: string }
+
+    OrderCustomer:
+      description: Khách trên đơn (bản chụp lúc bán). id rỗng = khách lẻ.
+      type: object
+      required: [id, name, phone]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        phone: { type: string }
+
+    OrderLine:
+      allOf:
+        - $ref: '#/components/schemas/OrderLineDraft'
+        - type: object
+          required: [name, unitRatio, unitPrice, taxRate, amount, taxAmount, promoDiscount, promotions]
+          properties:
+            name: { type: string }
+            policyRef: { $ref: '#/components/schemas/LinePolicyRef' }
+            unitRatio: { type: number, description: 'Tỉ lệ ĐVT bán server chốt; tồn trừ unitQty × unitRatio đơn vị nhỏ nhất' }
+            promoDiscount: { $ref: '#/components/schemas/Vnd', description: 'Tiền giảm do khuyến mãi (gồm thuế), đã trừ trong amount + taxAmount' }
+            promotions:
+              type: array
+              description: 'promoDiscount tách theo chương trình (tổng amount = promoDiscount); rỗng = không giảm. Chứng từ / báo cáo ghi chi phí từng CTKM từ đây'
+              items:
+                type: object
+                required: [promotionId, amount]
+                properties:
+                  promotionId: { type: integer }
+                  amount: { $ref: '#/components/schemas/Vnd' }
+            unitPrice: { $ref: '#/components/schemas/Vnd', description: Giá gồm thuế server chốt }
+            taxRate: { type: number }
+            amount: { $ref: '#/components/schemas/Vnd', description: Tiền hàng chưa thuế sau giảm giá }
+            taxAmount: { $ref: '#/components/schemas/Vnd' }
+            itemId: { type: [string, 'null'], description: 'Product.itemId lúc bán (kế toán khớp dòng theo itemId, mã chỉ để đọc)' }
+            sendTax: { type: boolean, description: 'Product.sendTax lúc bán; false = không lên hoá đơn thuế. Không có (đơn cũ) = true' }
+
+    Order:
+      type: object
+      required: [id, code, status, businessDate, createdAt, customer, lines, subtotal, taxTotal, total, payment, flags, promotions, mirror]
+      properties:
+        id: { type: string }
+        code: { type: string, maxLength: 12 }
+        status: { type: string, enum: [completed, awaiting_payment, cancelled] }
+        businessDate: { type: string, format: date }
+        createdAt: { type: string, format: date-time }
+        customer: { $ref: '#/components/schemas/OrderCustomer' }
+        lines: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }
+        subtotal: { $ref: '#/components/schemas/Vnd' }
+        taxTotal: { $ref: '#/components/schemas/Vnd' }
+        total: { $ref: '#/components/schemas/Vnd', description: Khách phải trả, đã gồm thuế }
+        payment:
+          allOf:
+            - $ref: '#/components/schemas/PaymentDraft'
+            - type: object
+              properties:
+                change: { $ref: '#/components/schemas/Vnd' }
+        flags:
+          type: object
+          required: [oversold, promoMismatch]
+          properties:
+            oversold: { type: boolean }
+            promoMismatch: { type: boolean }
+        saleSource: { type: string, description: 'Nguồn bán (Bootstrap.saleSources.code); không có = bán tại quầy' }
+        promotions:
+          type: array
+          description: Chương trình đã áp ở đơn (bản chụp lúc bán). Quà đổi điểm không nằm ở đây (xem loyalty)
+          items: { $ref: '#/components/schemas/OrderPromotion' }
+        loyalty: { $ref: '#/components/schemas/OrderLoyalty' }
+        zBill: { $ref: '#/components/schemas/ZBill' }
+        qr: { $ref: '#/components/schemas/OrderQr' }
+        invoiceBuyer: { $ref: '#/components/schemas/InvoiceBuyer' }
+        branch: { $ref: '#/components/schemas/OrderBranch' }
+        policyRefs:
+          type: array
+          description: Bản chính sách server dùng khi tính lại đơn (đi tiếp vào sự việc gửi kế toán, truy vết chính sách@bản#băm)
+          items: { $ref: '#/components/schemas/PolicyRef' }
+        giftTaxWarnings:
+          type: array
+          description: >-
+            Quà dùng mã CÓ gửi thuế (luật "quà phải là mã không gửi thuế", chế độ cảnh báo): đơn vẫn nhận, thu ngân được
+            báo, WP ghi vào local_ledger_advance_meta.gift_tax_warnings để báo cáo. Chế độ chặn thì đơn bị từ chối (GIFT_TAX_SKU)
+          items:
+            type: object
+            required: [sku, name, qty]
+            properties:
+              sku: { type: string }
+              name: { type: string }
+              qty: { type: number }
+        policyFindings:
+          type: array
+          description: Lệch giữa tham chiếu máy gửi và bản hiệu lực (POL-STALE-001 bán bằng bản cũ…); đơn vẫn được nhận
+          items: { $ref: '#/components/schemas/PolicyFinding' }
+        returnedAmount: { $ref: '#/components/schemas/Vnd', description: Tổng tiền đã hoàn của đơn (các phiếu hoàn) }
+        usedVouchers:
+          type: array
+          description: Voucher đổi điểm đã dùng ở đơn này (đã đánh dấu đã dùng)
+          items: { type: string }
+        mirror:
+          type: object
+          required: [status]
+          description: Trạng thái bản sao local_ledger (D17)
+          properties:
+            status: { type: string, enum: [pending, done, failed] }
+
+    OrderBranch:
+      type: object
+      description: Shop bán đơn (đơn tra từ shop khác khi hoàn / đổi)
+      required: [code, name, taxCode]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        taxCode: { type: string }
+
+    ReturnApproval:
+      type: object
+      description: Người duyệt ngoại lệ (quá hạn đổi trả, đổi hàng thấp hơn giá trị) — lưu vết
+      required: [by, note]
+      properties:
+        by: { type: string, minLength: 1, description: Tên / mã người duyệt (bộ phận kinh doanh) }
+        note: { type: string, minLength: 1 }
+
+    InvoiceBuyer:
+      type: object
+      description: Người mua trên hoá đơn điện tử (trống = như khách của đơn / "Khách lẻ")
+      properties:
+        name: { type: string }
+        companyName: { type: string }
+        taxCode: { type: string, description: MST 10 hoặc 13 số (có thể có gạch) }
+        address: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        excludedSkus:
+          type: array
+          description: Dòng quà KM sữa dưới 24 tháng không đưa lên hoá đơn (POS cũ is_under24_promo_danger)
+          items: { type: string }
+        under24Confirmed: { type: boolean, description: Thu ngân đã xác nhận cảnh báo hàng chính dưới 24 tháng }
+
+    OrderQr:
+      type: object
+      description: Phần trả bằng QR chuyển khoản (thanh toán QR, hoặc phần QR trong chia tiền)
+      required: [amount, status, expiresAt]
+      properties:
+        amount: { $ref: '#/components/schemas/Vnd' }
+        status:
+          type: string
+          enum: [waiting, expired, paid]
+          description: 'waiting: đang giữ tồn chờ tiền; expired: hết hạn, đã nhả tồn (còn bấm tay / tạo mã mới trong ngày); paid: đã nhận'
+        expiresAt: { type: string, format: date-time, description: Hạn giữ tồn / hạn mã QR hiện tại }
+        paidAt: { type: string, format: date-time }
+        paymentRef: { type: string, description: 'Mã yêu cầu thanh toán bên cổng WP (ttck_payments.id)' }
+        manual: { $ref: '#/components/schemas/QrManualConfirm' }
+
+    QrManualConfirm:
+      type: object
+      description: Thu ngân bấm "Đã thanh toán" sau khi tự xem tài khoản merchant (lưu vết, docs 10 Q2)
+      required: [by, at, waitedSeconds, bankSawPayment]
+      properties:
+        by:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string, description: User WP }
+            name: { type: string }
+        at: { type: string, format: date-time }
+        waitedSeconds: { type: integer, description: Từ lúc tạo đơn tới lúc bấm }
+        bankSawPayment: { type: boolean, description: Lúc bấm, cổng đã thấy ngân hàng báo có chưa }
+        note: { type: string }
+
+    QrNotify:
+      type: object
+      required: [orderId, paymentRef, amount, paidAt]
+      properties:
+        orderId: { type: string }
+        paymentRef: { type: string }
+        amount: { $ref: '#/components/schemas/Vnd' }
+        paidAt: { type: string, format: date-time }
+        bankTxn:
+          type: object
+          description: Giao dịch ngân hàng khớp (không có khi bấm tay mà ngân hàng chưa báo)
+          properties:
+            id: { type: string }
+            time: { type: string }
+            description: { type: string }
+        manual: { $ref: '#/components/schemas/QrManualConfirm' }
+
+    OrderPromotion:
+      type: object
+      required: [promotionId, code, name, type, viaCoupon, discount, giftQty]
+      properties:
+        policyKey: { type: string }
+        policyVersion: { type: integer }
+        contentHash: { type: string }
+        promotionId: { type: integer }
+        code: { type: string, description: Mã chương trình }
+        name: { type: string }
+        type: { type: string, description: 'Loại engine (fixed_price, buy_x_get_y, voucher…)' }
+        viaCoupon: { type: boolean, description: Áp do nhập mã }
+        couponCode: { type: string, description: Mã thu ngân đã nhập (khi viaCoupon) }
+        discount: { $ref: '#/components/schemas/Vnd', description: 'Tổng tiền giảm của chương trình trên đơn (= cộng lines[].promotions)' }
+        giftQty: { type: number, description: Tổng số quà đã tặng (theo ĐVT quà) }
+
+    CreateOrderResult:
+      type: object
+      required: [order, nextReservedCodes, einvoiceReview]
+      properties:
+        order: { $ref: '#/components/schemas/Order' }
+        nextReservedCodes: { type: array, items: { type: string } }
+        einvoiceReview:
+          type: object
+          required: [required, lines, warnings]
+          properties:
+            required: { type: boolean }
+            lines: { type: array, items: {} }
+            warnings: { type: array, items: { type: string } }
+
+    PageMeta:
+      type: object
+      required: [page, pageSize, total]
+      properties:
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+        sums: { type: object, additionalProperties: { type: number } }
+
+    ZBill:
+      type: object
+      required: [code, lines]
+      description: 'Bill Z: dòng 0đ của mặt hàng không gửi thuế (sendTax = false) và dòng chuyển tay — phiếu bán riêng, cha là đơn này. Có dòng không gửi thuế mà thu tiền thì không tách (phiếu thu phải khớp phiếu bán). Mã bill Z = mã đơn + Z là quy ước mã phiếu, không phải mã hàng'
+      properties:
+        code: { type: string, maxLength: 13, description: Mã đơn + Z }
+        lines: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }
+
+    MethodAmount:
+      type: object
+      required: [method, name, amount]
+      properties:
+        method: { type: string, description: PaymentMethod.code }
+        name: { type: string }
+        amount: { $ref: '#/components/schemas/Vnd' }
+
+    ReturnableLine:
+      type: object
+      required: [lineId, sku, name, unitName, unitRatio, isGift, soldQty, returnedQty, returnableQty, lineTotal, refundedAmount]
+      properties:
+        lineId: { type: string }
+        sku: { type: string }
+        name: { type: string }
+        unitName: { type: string }
+        unitRatio: { type: number }
+        isGift: { type: boolean }
+        promotionId: { type: integer }
+        soldQty: { type: number }
+        returnedQty: { type: number }
+        returnableQty: { type: number }
+        lineTotal: { $ref: '#/components/schemas/Vnd', description: Khách đã trả cho dòng (sau giảm giá, gồm thuế) }
+        refundedAmount: { $ref: '#/components/schemas/Vnd', description: Đã hoàn cho dòng ở các phiếu trước }
+        loyaltyGift: { type: boolean, description: 'Quà đổi bằng điểm (giftKey lp:…): không trả được, returnableQty = 0 (NT-BH-024)' }
+        notReturnable: { type: string, enum: [LOYALTY_GIFT], description: Lý do dòng không trả được }
+
+    Returnable:
+      type: object
+      required: [order, lines, warnings, deadline, late, blockers]
+      properties:
+        order: { $ref: '#/components/schemas/Order' }
+        lines: { type: array, items: { $ref: '#/components/schemas/ReturnableLine' } }
+        warnings: { type: array, items: { type: string } }
+        deadline: { type: string, format: date, description: Hạn cuối được trả không cần duyệt }
+        late: { type: boolean, description: Quá hạn → phiếu hoàn phải có approval }
+        blockers:
+          type: array
+          description: Lý do không hoàn được ở shop này (OTHER_TAX_CODE — đơn của MST khác)
+          items:
+            type: object
+            required: [code, message]
+            properties:
+              code: { type: string }
+              message: { type: string }
+        promoSkus:
+          type: object
+          description: Mã hàng chính của từng chương trình có quà trong đơn (tính quà phải trả kèm, pos-core requiredGiftReturns)
+          additionalProperties: { type: array, items: { type: string } }
+        taxInvoice:
+          type: object
+          nullable: true
+          description: 'Đơn có người mua hoá đơn kèm MST (coi là đã xuất hoá đơn): máy bán không trả / đổi, kế toán lập phiếu trả (NT-BH-024); blockers có TAX_INVOICE'
+          required: [taxCode]
+          properties:
+            taxCode: { type: string }
+        badWarehouse: { type: string, nullable: true, description: 'Kho KTL nhận hàng lỗi / hết hạn của cửa hàng; null = chưa khai (chọn "Lỗi – hết hạn" sẽ bị từ chối)' }
+
+    ReturnDraft:
+      type: object
+      required: [id, orderId, lines, refundMethod, reason]
+      properties:
+        id: { type: string, description: UUID v7 do client sinh }
+        orderId: { type: string }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [lineId, qty]
+            properties:
+              lineId: { type: string }
+              qty: { type: number, exclusiveMinimum: 0, description: Số lượng hoàn theo ĐVT đã bán }
+              condition: { $ref: '#/components/schemas/ReturnCondition' }
+        refundMethod: { type: string, description: 'PaymentMethod.code (tiền mặt / chuyển khoản; đổi hàng: doi_tru)' }
+        reason: { type: string, minLength: 1 }
+        note: { type: string }
+        approval: { $ref: '#/components/schemas/ReturnApproval' }
+
+    ReturnCondition:
+      type: string
+      enum: [good, bad]
+      description: 'Tình trạng hàng trả (NT-BH-024): good = nguyên vẹn → kho bán; bad = lỗi / hết hạn → kho KTL của cửa hàng. Mặc định good'
+
+    ReturnLine:
+      type: object
+      required: [lineId, sku, name, unitName, unitRatio, qty, isGift, refund]
+      properties:
+        lineId: { type: string }
+        sku: { type: string }
+        name: { type: string }
+        unitName: { type: string }
+        unitRatio: { type: number }
+        qty: { type: number }
+        isGift: { type: boolean }
+        refund: { $ref: '#/components/schemas/Vnd', description: 'Tiền hoàn của dòng: phần đã trả theo tỉ lệ số lượng; hoàn hết phần còn lại thì đúng số còn lại' }
+        condition: { $ref: '#/components/schemas/ReturnCondition' }
+        warehouseCode: { type: string, description: Kho nhận hàng lỗi (KTL); trống = kho bán }
+
+    ReturnOrder:
+      type: object
+      required: [id, code, orderId, orderCode, createdAt, businessDate, customer, lines, refundTotal, refundMethod, reason, flags, warnings]
+      properties:
+        id: { type: string }
+        code: { type: string, maxLength: 12, description: 'Năm 2 số + số chi nhánh + HT + số thứ tự (phiếu hoàn POS cũ: 26001.B00001)' }
+        orderId: { type: string }
+        orderCode: { type: string }
+        createdAt: { type: string, format: date-time }
+        businessDate: { type: string, format: date }
+        customer: { $ref: '#/components/schemas/OrderCustomer' }
+        lines: { type: array, items: { $ref: '#/components/schemas/ReturnLine' } }
+        refundTotal: { $ref: '#/components/schemas/Vnd' }
+        refundMethod: { type: string }
+        reason: { type: string }
+        note: { type: string }
+        flags:
+          type: object
+          required: [promoReview, loyaltyReview]
+          properties:
+            promoReview: { type: boolean, description: 'Đơn có CTKM / quà mà chỉ hoàn một phần: chờ luật kế toán (câu G1), ghi cờ để kế toán xem' }
+            loyaltyReview: { type: boolean, description: 'Đơn có tích / đổi điểm: chưa trừ điểm (chờ Q5-KT câu 3)' }
+        warnings: { type: array, items: { type: string } }
+        approval: { $ref: '#/components/schemas/ReturnApproval' }
+        branch: { $ref: '#/components/schemas/OrderBranch', description: 'Shop nhận trả: ghi giảm doanh thu, chi tiền, nhập kho (đề xuất G2)' }
+        sourceBranch: { $ref: '#/components/schemas/OrderBranch', description: Shop bán đơn gốc (khác shop nhận trả) }
+        exchangeOrderId: { type: string, description: Đơn bán mới của lần đổi hàng }
+
+    Dashboard:
+      type: object
+      required: [from, to, orderCount, total, taxTotal, promoDiscount, returnCount, returnTotal, net, byPayment, bySaleSource, byPromotion, topProducts, byHour]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        orderCount: { type: integer, description: Đơn đã hoàn tất (không tính đơn huỷ / chờ QR) }
+        total: { $ref: '#/components/schemas/Vnd' }
+        taxTotal: { $ref: '#/components/schemas/Vnd' }
+        promoDiscount: { $ref: '#/components/schemas/Vnd' }
+        returnCount: { type: integer }
+        returnTotal: { $ref: '#/components/schemas/Vnd' }
+        net: { $ref: '#/components/schemas/Vnd', description: total − returnTotal }
+        byPayment: { type: array, items: { $ref: '#/components/schemas/MethodAmount' } }
+        bySaleSource:
+          type: array
+          items:
+            type: object
+            required: [code, name, orders, total]
+            properties:
+              code: { type: string }
+              name: { type: string }
+              orders: { type: integer }
+              total: { $ref: '#/components/schemas/Vnd' }
+        byPromotion:
+          type: array
+          items:
+            type: object
+            required: [promotionId, code, name, orders, discount, giftQty]
+            properties:
+              promotionId: { type: integer }
+              code: { type: string }
+              name: { type: string }
+              orders: { type: integer }
+              discount: { $ref: '#/components/schemas/Vnd' }
+              giftQty: { type: number }
+        topProducts:
+          type: array
+          items:
+            type: object
+            required: [sku, name, qty, total]
+            properties:
+              sku: { type: string }
+              name: { type: string }
+              qty: { type: number, description: Theo đơn vị nhỏ nhất }
+              total: { $ref: '#/components/schemas/Vnd' }
+        byHour:
+          type: array
+          items:
+            type: object
+            required: [hour, orders, total]
+            properties:
+              hour: { type: integer, minimum: 0, maximum: 23 }
+              orders: { type: integer }
+              total: { $ref: '#/components/schemas/Vnd' }
+
+    ShiftRef:
+      type: object
+      required: [id, openedAt]
+      properties:
+        id: { type: string }
+        openedAt: { type: string, format: date-time }
+
+    ShiftSummary:
+      type: object
+      required: [id, openedAt, cashier, openingCash, orderCount, total, byPayment, cashSales, returnCount, cashRefunds, expectedCash, blockers]
+      properties:
+        id: { type: string }
+        openedAt: { type: string, format: date-time }
+        cashier: { type: string }
+        openingCash: { $ref: '#/components/schemas/Vnd' }
+        orderCount: { type: integer }
+        total: { $ref: '#/components/schemas/Vnd' }
+        byPayment: { type: array, items: { $ref: '#/components/schemas/MethodAmount' } }
+        cashSales: { $ref: '#/components/schemas/Vnd', description: Tiền mặt thu từ đơn trong ca (đã trừ tiền thối) }
+        returnCount: { type: integer }
+        cashRefunds: { $ref: '#/components/schemas/Vnd', description: Tiền mặt chi hoàn hàng trong ca }
+        expectedCash: { $ref: '#/components/schemas/Vnd', description: openingCash + cashSales − cashRefunds }
+        blockers:
+          type: array
+          description: 'Việc còn dở chặn chốt ca thường (đơn chờ QR, hoá đơn chưa gửi thuế…); vẫn chốt được bằng force + lý do'
+          items:
+            type: object
+            required: [kind, ref, message]
+            properties:
+              kind: { type: string, enum: [awaiting_payment, einvoice_unsent] }
+              ref: { type: string, description: Mã đơn }
+              message: { type: string }
+
+    ShiftCloseDraft:
+      type: object
+      required: [shiftId, countedCash]
+      properties:
+        shiftId: { type: string }
+        countedCash: { $ref: '#/components/schemas/Vnd', description: Tiền mặt đếm được trong két }
+        force: { type: boolean, description: Chốt dù còn blockers (cần note) }
+        note: { type: string }
+
+    ShiftReport:
+      allOf:
+        - $ref: '#/components/schemas/ShiftSummary'
+        - type: object
+          required: [closedAt, countedCash, difference, forced]
+          properties:
+            closedAt: { type: string, format: date-time }
+            countedCash: { $ref: '#/components/schemas/Vnd' }
+            difference: { $ref: '#/components/schemas/Vnd', description: 'countedCash − expectedCash (âm = thiếu)' }
+            forced: { type: boolean }
+            note: { type: string }
+
+    CreateOrderEnvelope:
+      type: object
+      required: [ok, data]
+      properties:
+        ok: { const: true }
+        data: { $ref: '#/components/schemas/CreateOrderResult' }
