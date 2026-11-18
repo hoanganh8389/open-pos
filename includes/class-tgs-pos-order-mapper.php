@@ -233,6 +233,9 @@ final class TGS_POS_Order_Mapper
             'local_ledger_item_meta' => wp_json_encode($meta, JSON_UNESCAPED_UNICODE),
             'local_ledger_item_type' => '2',
             'local_ledger_item_gift_type' => $gift ? 1 : 0,
+            // [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-028: phân kho của dòng theo đơn React (quà ở kho khuyến mại KKM); mã kho kế toán = mã phân kho
+            // website (tgs_accounting_bridge đồng bộ local_warehouse_zone từ kho kế toán). Không có → null như cũ (đóng góp)
+            'local_ledger_item_warehouse_zone' => !empty($l['warehouseCode']) ? sanitize_text_field((string) $l['warehouseCode']) : null,
             'is_tracking' => (int) ($cat->global_product_is_tracking ?? 1),
             'user_id' => $user_id,
             'is_deleted' => 0,
