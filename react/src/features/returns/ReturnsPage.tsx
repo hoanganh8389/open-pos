@@ -22,7 +22,8 @@ import { RETURN_FILTER_COLUMNS, returnRow, returnSheetRows, returnSums, type Ret
 
 // Lịch sử hoàn hàng giống POS cũ (pos-return-history.php): lọc ngày lấy hết phiếu trong khoảng, rồi lọc từng cột ở hàng dưới
 // tiêu đề ngay trên máy; chân bảng cộng các dòng đang lọc; Xuất Excel đúng các dòng đang lọc; bấm dòng xem chi tiết phiếu.
-// Hoàn / đổi mới: gõ mã đơn (đơn của shop khác cùng MST cũng được, #22) hoặc mở đơn ở màn Đơn hàng → "Hoàn hàng".
+// Hoàn / đổi mới: gõ mã đơn (đơn của shop khác cùng MST chi nhánh cũng được, #22 / NT-BH-030 — server tìm ở các shop cùng MST)
+// hoặc mở đơn ở màn Đơn hàng → "Hoàn hàng".
 
 export default function ReturnsPage() {
   const today = localBusinessDate()
@@ -74,7 +75,7 @@ export default function ReturnsPage() {
               void findOrder()
             }}
           >
-            <Input aria-label="Mã đơn cần hoàn" className="w-44" placeholder="Mã đơn (mọi shop)" value={code} onChange={(e) => setCode(e.target.value)} />
+            <Input aria-label="Mã đơn cần hoàn" className="w-44" placeholder="Mã đơn (shop cùng MST)" value={code} onChange={(e) => setCode(e.target.value)} />
             <Button type="submit" variant="outline">
               Hoàn / đổi
             </Button>

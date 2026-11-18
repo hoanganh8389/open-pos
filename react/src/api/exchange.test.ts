@@ -66,17 +66,20 @@ describe('hoàn ở shop khác', () => {
     expect(ret.sourceBranch?.code).toBe('shop2')
   })
 
-  it('shop khác MST → không hoàn được (OTHER_TAX_CODE); mã lạ → NOT_FOUND', async () => {
+  // NT-BH-030: như module pos kế toán — blocker OTHER_SHOP, phiếu hoàn 409 POS_RETURN_OTHER_SHOP (máy bán nhận RETURN_OTHER_SHOP).
+  it('shop khác MST → không hoàn được (OTHER_SHOP, "khác mã số thuế"); mã lạ → NOT_FOUND', async () => {
     const o = await api.get<Order>('/pos/orders/lookup', { code: '26009BT10001' })
     const info = await api.get<Returnable>(`/pos/orders/${o.id}/returnable`)
-    expect(info.blockers.map((b) => b.code)).toEqual(['OTHER_TAX_CODE'])
-    expect(await codeOf(post('/pos/returns', { id: uuidv7(), orderId: o.id, lines: [{ lineId: o.lines[0]!.lineId, qty: 1 }], refundMethod: 'cash', reason: 'x' }))).toBe('CONFLICT')
+    expect(info.blockers.map((b) => b.code)).toEqual(['OTHER_SHOP'])
+    expect(info.blockers[0]!.message).toContain('khác mã số thuế')
+    expect(await codeOf(post('/pos/returns', { id: uuidv7(), orderId: o.id, lines: [{ lineId: o.lines[0]!.lineId, qty: 1 }], refundMethod: 'cash', reason: 'x' }))).toBe('RETURN_OTHER_SHOP')
     expect(await codeOf(api.get('/pos/orders/lookup', { code: 'KHONGCO' }))).toBe('NOT_FOUND')
   })
 })
 
 describe('hạn đổi trả', () => {
-  it('quá 3 ngày → RETURN_EXPIRED; có người duyệt + lý do thì được, lưu vết người duyệt', async () => {
+  // NT-BH-030: bỏ người duyệt gõ tay — quá hạn đi yêu cầu trả quá hạn (xem returns-dot-3.test.ts); phiếu gửi approval cũ vẫn bị chặn.
+  it('quá 3 ngày → RETURN_EXPIRED; gửi kèm người duyệt gõ tay (cách cũ) cũng không được', async () => {
     const p = products()[0]!
     const { order } = await submitOrder(draft(p, 2), uuidv7())
     db.orders.get(order.id)!.businessDate = '2020-01-01'
@@ -84,8 +87,7 @@ describe('hạn đổi trả', () => {
     expect(info).toMatchObject({ late: true, deadline: '2020-01-04' })
     const base = { orderId: order.id, lines: [{ lineId: order.lines[0]!.lineId, qty: 1 }], refundMethod: 'cash', reason: 'Lỗi NSX' }
     expect(await codeOf(post('/pos/returns', { id: uuidv7(), ...base }))).toBe('RETURN_EXPIRED')
-    const ret = await post<ReturnOrder>('/pos/returns', { id: uuidv7(), ...base, approval: { by: 'Chị Lan (KD)', note: 'Lỗi nhà sản xuất' } })
-    expect(ret.approval).toEqual({ by: 'Chị Lan (KD)', note: 'Lỗi nhà sản xuất' })
+    expect(await codeOf(post('/pos/returns', { id: uuidv7(), ...base, approval: { by: 'Chị Lan (KD)', note: 'Lỗi nhà sản xuất' } }))).toBe('RETURN_EXPIRED')
   })
 })
 

@@ -830,7 +830,7 @@ export interface paths {
         put?: never;
         /**
          * Đổi hàng = phiếu hoàn + đơn bán mới trong một giao dịch; tiền hoàn đối trừ vào đơn mới
-         * @description Đơn mới phải có phần thanh toán `method = doi_tru` đúng bằng tiền hoàn. Đổi phải bằng hoặc cao hơn giá trị hàng trả; thấp hơn chỉ được khi có duyệt (`return.approval`) và phần chênh hoàn bằng tiền (`refundMethod`). Một lỗi → không ghi gì (cả hai cùng hỏng). Gửi lại cùng Idempotency-Key → trả kết quả cũ.
+         * @description Đơn mới phải có phần thanh toán `method = doi_tru` đúng bằng tiền hoàn. Đổi phải bằng hoặc cao hơn giá trị hàng trả; thấp hơn bị chặn (EXCHANGE_LOWER). Quá hạn: phiếu hoàn của lần đổi kèm `return.approvalId` (yêu cầu trả quá hạn đã duyệt). Một lỗi → không ghi gì (cả hai cùng hỏng). Gửi lại cùng Idempotency-Key → trả kết quả cũ.
          */
         post: {
             parameters: {
@@ -1221,6 +1221,102 @@ export interface paths {
                 422: components["responses"]["Error"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/return-approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gửi yêu cầu trả quá hạn (NT-BH-030): đủ dòng, số lượng, tình trạng, lý do — chờ kế toán trưởng duyệt
+         * @description Chỉ cho đơn đã quá hạn đổi trả của shop nhận (còn hạn → 409 RETURN_APPROVAL_STATE status not_late). Một đơn × shop chỉ một yêu cầu đang mở (chờ duyệt / đã duyệt chưa dùng). Duyệt / từ chối ở màn kế toán (BH14); duyệt xong máy lập phiếu hoàn gửi `approvalId`, đúng các dòng đã duyệt. Gửi lại cùng id cùng nội dung → yêu cầu cũ.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Sinh mới cho mỗi lần người dùng bấm; giữ nguyên khi tự gửi lại do lỗi mạng. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReturnApprovalDraft"];
+                };
+            };
+            responses: {
+                /** @description Đã gửi yêu cầu (status pending) */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["ReturnApprovalRequest"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/return-approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trạng thái một yêu cầu trả quá hạn (chờ duyệt / đã duyệt / bị từ chối kèm lý do / đã lập phiếu) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Yêu cầu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["ReturnApprovalRequest"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2046,11 +2142,77 @@ export interface components {
             name: string;
             taxCode: string;
         };
-        /** @description Người duyệt ngoại lệ (quá hạn đổi trả, đổi hàng thấp hơn giá trị) — lưu vết */
+        /** @description Người duyệt trả quá hạn trên phiếu hoàn (NT-BH-030: lấy từ yêu cầu trả quá hạn đã duyệt, không gõ tay) */
         ReturnApproval: {
-            /** @description Tên / mã người duyệt (bộ phận kinh doanh) */
+            /** @description Id yêu cầu trả quá hạn */
+            id?: string;
+            /** @description Tên người duyệt (kế toán trưởng) */
             by: string;
+            /**
+             * Format: date-time
+             * @description Lúc duyệt
+             */
+            at?: string | null;
+            /** @description Ghi chú duyệt */
             note: string;
+            /** @description Người gửi yêu cầu */
+            requestedBy?: string;
+        };
+        /**
+         * @description pending = chờ duyệt; approved = đã duyệt, lập phiếu được; rejected = bị từ chối (rejectReason); used = đã lập phiếu hoàn
+         * @enum {string}
+         */
+        ReturnApprovalStatus: "pending" | "approved" | "rejected" | "used";
+        ReturnApprovalDraft: {
+            /** @description UUID v7 do client sinh */
+            id: string;
+            orderId: string;
+            lines: {
+                lineId: string;
+                qty: number;
+                condition?: components["schemas"]["ReturnCondition"];
+            }[];
+            /** @description Hình thức hoàn dự kiến (đổi hàng: doi_tru) */
+            refundMethod: string;
+            reason: string;
+            note?: string;
+        };
+        ReturnApprovalRequest: {
+            id: string;
+            orderId: string;
+            orderCode: string;
+            /** @description Shop bán đơn gốc */
+            orderBranchCode?: string;
+            /** Format: date */
+            orderDate?: string;
+            /** @description Shop nhận trả */
+            branchCode: string;
+            status: components["schemas"]["ReturnApprovalStatus"];
+            statusText: string;
+            lines: {
+                lineId: string;
+                sku: string;
+                name: string;
+                unitName?: string;
+                qty: number;
+                condition: components["schemas"]["ReturnCondition"];
+                refund: components["schemas"]["Vnd"];
+            }[];
+            refundMethod?: string;
+            refundTotal: components["schemas"]["Vnd"];
+            reason: string;
+            note?: string;
+            /** Format: date */
+            deadline: string;
+            requestedByName: string;
+            /** Format: date-time */
+            requestedAt: string;
+            decidedByName: string;
+            /** Format: date-time */
+            decidedAt?: string | null;
+            decisionNote?: string;
+            rejectReason: string;
+            returnId?: string | null;
         };
         /** @description Người mua trên hoá đơn điện tử (trống = như khách của đơn / "Khách lẻ") */
         InvoiceBuyer: {
@@ -2194,9 +2356,15 @@ export interface components {
              * @description Hạn cuối được trả không cần duyệt
              */
             deadline: string;
-            /** @description Quá hạn → phiếu hoàn phải có approval */
+            /** @description Quá hạn → gửi yêu cầu trả quá hạn, phiếu hoàn phải kèm approvalId của yêu cầu đã duyệt (NT-BH-030) */
             late: boolean;
-            /** @description Lý do không hoàn được ở shop này (OTHER_TAX_CODE — đơn của MST khác) */
+            /** @description Hạn đổi trả (ngày) của shop nhận — mặc định công ty, shop khai riêng thì theo shop */
+            days?: number;
+            /** @description Shop bán đơn gốc (khác shop nhận khi trả ở shop cùng MST) */
+            orderBranchCode?: string;
+            /** @description Yêu cầu trả quá hạn của đơn ở shop này, mới nhất trước */
+            approvals?: components["schemas"]["ReturnApprovalRequest"][];
+            /** @description Lý do không hoàn được ở shop này (OTHER_SHOP — đơn của shop khác MST / chưa khai MST; NOT_COMPLETED; TAX_INVOICE) */
             blockers: {
                 code: string;
                 message: string;
@@ -2226,7 +2394,8 @@ export interface components {
             refundMethod: string;
             reason: string;
             note?: string;
-            approval?: components["schemas"]["ReturnApproval"];
+            /** @description Quá hạn: id yêu cầu trả quá hạn đã duyệt; dòng / số lượng / tình trạng phải khớp yêu cầu (NT-BH-030) */
+            approvalId?: string;
         };
         /**
          * @description Tình trạng hàng trả (NT-BH-024): good = nguyên vẹn → kho bán; bad = lỗi / hết hạn → kho KTL của cửa hàng. Mặc định good

@@ -1,4 +1,4 @@
-// Câu dễ hiểu cho lỗi trả / đổi hàng của module pos bên kế toán (NT-BH-024). Mã ở đây đã bỏ tiền tố POS_ (toApiErrorBody);
+// Câu dễ hiểu cho lỗi trả / đổi hàng của module pos bên kế toán (NT-BH-024, NT-BH-030). Mã ở đây đã bỏ tiền tố POS_ (toApiErrorBody);
 // details là các khoá còn lại cạnh `reason` (taxCode, lineId, sku, branchCode…).
 
 export type ReturnCondition = 'good' | 'bad'
@@ -28,6 +28,24 @@ export function returnErrorMessage(code: string, details: unknown, nameOf: (sku:
       return 'Cửa hàng chưa có kho hàng trả lại cho hàng lỗi / hết hạn — báo kế toán chọn kho ở Cài đặt bán hàng, hoặc chọn "Nguyên vẹn".'
     case 'RETURN_CONDITION':
       return 'Mỗi dòng chỉ chọn một tình trạng — phần hàng lỗi lập phiếu hoàn riêng.'
+    // NT-BH-030: trả khác shop chỉ khi cùng MST; quá hạn đi yêu cầu trả quá hạn có duyệt.
+    case 'RETURN_OTHER_SHOP':
+      return field(details, 'cause') === 'TAX_CODE_MISSING'
+        ? 'Đơn của shop khác mà chưa khai MST chi nhánh — chỉ hoàn khác shop khi hai shop cùng mã số thuế.'
+        : 'Đơn của shop khác mã số thuế — khách mang về hoàn ở shop cùng MST.'
+    case 'RETURN_EXPIRED':
+      return 'Quá hạn đổi trả: gửi yêu cầu trả quá hạn, chờ kế toán trưởng duyệt rồi mới hoàn.'
+    case 'RETURN_APPROVAL_STATE': {
+      const status = field(details, 'status')
+      if (status === 'rejected') return `Yêu cầu trả quá hạn bị từ chối${field(details, 'rejectReason') ? `: ${field(details, 'rejectReason')}` : ''}.`
+      if (status === 'pending') return 'Yêu cầu trả quá hạn chưa được duyệt — chờ kế toán trưởng duyệt.'
+      if (status === 'used') return 'Yêu cầu trả quá hạn đã dùng cho phiếu hoàn khác.'
+      if (status === 'approved') return 'Đơn đã có yêu cầu trả quá hạn được duyệt — hoàn tất phiếu theo yêu cầu đó.'
+      if (status === 'not_late') return 'Đơn còn trong hạn đổi trả — hoàn luôn, không cần duyệt.'
+      return null
+    }
+    case 'RETURN_APPROVAL_MISMATCH':
+      return 'Phiếu hoàn khác dòng / số lượng / tình trạng đã duyệt — hoàn đúng nội dung đã duyệt hoặc gửi yêu cầu mới.'
     default:
       return null
   }

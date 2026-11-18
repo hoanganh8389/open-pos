@@ -1,6 +1,6 @@
 // Kho dữ liệu của fake API, giữ trong bộ nhớ. Tạo đơn xong thì tồn, danh sách đơn
 // đều thấy thay đổi. Tải lại trang là về dữ liệu ban đầu (chưa lưu IndexedDB, docs 13 §1).
-import type { BranchRef, LoyaltyVoucherDto, Order, PaymentMethod, Product, PromotionPolicy, ReturnOrder, SessionUser, ShiftReport } from '@/api/types'
+import type { BranchRef, LoyaltyVoucherDto, Order, PaymentMethod, Product, PromotionPolicy, ReturnApprovalRequest, ReturnOrder, SessionUser, ShiftReport } from '@/api/types'
 import { fakeCustomers } from './fakeCustomers'
 import { seedLedgers, seedVouchers } from './fakeLoyalty'
 import { FAKE_PROMOTIONS } from './fakePromotions'
@@ -130,6 +130,8 @@ function createDb() {
     /** Phiếu hoàn theo id. */
     returns: new Map<string, ReturnOrder>(),
     nextReturnNo: 1,
+    /** NT-BH-030: yêu cầu trả quá hạn theo id (kế toán duyệt / từ chối ở BH14 của kế toán). */
+    returnApprovals: new Map<string, ReturnApprovalRequest>(),
     /** Ca đang mở của chi nhánh (fake mở sẵn một ca); null = đã chốt, chưa mở ca mới. */
     shift: { id: uuidv7(), openedAt: new Date().toISOString(), openingCash: 0 } as { id: string; openedAt: string; openingCash: number } | null,
     closedShifts: [] as ShiftReport[],

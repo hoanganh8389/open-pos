@@ -60,6 +60,9 @@ export type Returnable = S['Returnable']
 export type ReturnableLine = S['ReturnableLine']
 export type ReturnDraft = S['ReturnDraft']
 export type ReturnOrder = S['ReturnOrder']
+// NT-BH-030: yêu cầu trả quá hạn (thay ô gõ tên người duyệt)
+export type ReturnApprovalDraft = S['ReturnApprovalDraft']
+export type ReturnApprovalRequest = S['ReturnApprovalRequest']
 
 // Ca bán, báo cáo
 export type ShiftRef = S['ShiftRef']

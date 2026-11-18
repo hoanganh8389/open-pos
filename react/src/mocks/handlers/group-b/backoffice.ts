@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import { isReturnLate, matchesAllWords, normalizePhone, requestHash, requiredGiftReturns, returnDeadline, sameTaxCode, uuidv7 } from '@tgs/pos-core'
-import type { Dashboard, MethodAmount, Order, OrderBranch, Returnable, ReturnableLine, ReturnDraft, ReturnOrder, ShiftCloseDraft, ShiftReport, ShiftSummary } from '@/api/types'
+import type { Dashboard, MethodAmount, Order, OrderBranch, Returnable, ReturnableLine, ReturnApprovalDraft, ReturnApprovalRequest, ReturnDraft, ReturnOrder, ShiftCloseDraft, ShiftReport, ShiftSummary } from '@/api/types'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { refundFor } from '@/features/returns/refund'
 import { BAD_RETURN_WAREHOUSE, BRANCH_TAX_CODE, PAYMENT_METHODS, RETURN_POLICY, SALE_SOURCES, currentPromotions, db, nextReturnCode } from '../../db'
@@ -126,9 +126,11 @@ export function returnableOf(order: Order, today = localBusinessDate()): Returna
   if (order.loyalty && (order.loyalty.earned > 0 || order.loyalty.redeemed > 0)) warnings.push('Đơn có tích / đổi điểm: chưa trừ lại điểm khi hoàn (chờ Q5-KT câu 3).')
   const here = currentBranch()
   const blockers: Returnable['blockers'] = []
+  // NT-BH-030 Q1 (như module pos kế toán): shop khác chỉ hoàn được khi cùng MST chi nhánh; khác MST / chưa khai → OTHER_SHOP.
   if (order.branch && order.branch.code !== here.code) {
     if (RETURN_POLICY.crossShop === 'same_shop') blockers.push({ code: 'OTHER_SHOP', message: `Đơn bán ở ${order.branch.name}: chỉ hoàn ở shop đã bán` })
-    else if (!sameTaxCode(order.branch.taxCode, here.taxCode)) blockers.push({ code: 'OTHER_TAX_CODE', message: `Đơn bán ở ${order.branch.name} (MST ${order.branch.taxCode}) — chỉ hoàn ở shop cùng mã số thuế` })
+    else if (!order.branch.taxCode?.trim() || !here.taxCode?.trim()) blockers.push({ code: 'OTHER_SHOP', message: `Đơn của cửa hàng ${order.branch.code}: chưa khai MST chi nhánh — chỉ trả khác cửa hàng khi hai cửa hàng cùng mã số thuế` })
+    else if (!sameTaxCode(order.branch.taxCode, here.taxCode)) blockers.push({ code: 'OTHER_SHOP', message: `Đơn của cửa hàng ${order.branch.code} khác mã số thuế với cửa hàng ${here.code} — mang về trả ở cửa hàng cùng MST` })
   }
   // NT-BH-024: đơn có người mua hoá đơn kèm MST = đã xuất hoá đơn → máy bán không trả / đổi.
   const taxCode = order.invoiceBuyer?.taxCode?.trim() ?? ''
@@ -140,7 +142,63 @@ export function returnableOf(order: Order, today = localBusinessDate()): Returna
     deadline: returnDeadline(order.businessDate, RETURN_POLICY.days),
     late: isReturnLate(order.businessDate, today, RETURN_POLICY.days),
     promoSkus: promoSkusOf(order),
+    days: RETURN_POLICY.days,
+    orderBranchCode: order.branch?.code ?? here.code,
+    approvals: [...db.returnApprovals.values()].filter((a) => a.orderId === order.id && a.branchCode === here.code).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
   }
+}
+
+/* ---------------------- Yêu cầu trả quá hạn (NT-BH-030) ---------------------- */
+
+const STATUS_TEXT: Record<ReturnApprovalRequest['status'], string> = { pending: 'chờ duyệt', approved: 'đã duyệt', rejected: 'bị từ chối', used: 'đã lập phiếu trả' }
+type Err = { status: number; body: unknown }
+const errOf = (code: string, status: number, message: string, details?: unknown): Err => ({ status, body: { ok: false, error: { code, message, details } } })
+
+/** Dòng phiếu hoàn khớp đúng dòng của yêu cầu đã duyệt (SL, tình trạng; không thừa không thiếu). */
+export function sameApprovalLines(a: ReturnApprovalDraft['lines'], b: ReturnDraft['lines']): boolean {
+  const key = (l: { lineId: string; condition?: string }) => `${l.lineId}|${l.condition ?? 'good'}`
+  const sum = (ls: { lineId: string; qty: number; condition?: string }[]) => ls.reduce((m, l) => m.set(key(l), (m.get(key(l)) ?? 0) + l.qty), new Map<string, number>())
+  const x = sum(a)
+  const y = sum(b)
+  return x.size === y.size && [...x].every(([k, q]) => y.get(k) === q)
+}
+
+/** 🧪 Gửi yêu cầu trả quá hạn (như POST /api/v1/m/pos/return-approvals). */
+export function createApproval(d: ReturnApprovalDraft): Err {
+  const old = db.returnApprovals.get(d.id)
+  if (old) return { status: 200, body: { ok: true, data: old } }
+  const order = findOrder(d.orderId)
+  if (!order) return errOf('NOT_FOUND', 404, 'Không tìm thấy đơn')
+  if (!d.reason?.trim()) return errOf('VALIDATION_ERROR', 422, 'Thiếu lý do trả hàng', { field: 'reason' })
+  const info = returnableOf(order)
+  if (info.blockers.length) return errOf('CONFLICT', 409, info.blockers.map((b) => b.message).join('; '), { blockers: info.blockers })
+  if (!info.late) return errOf('RETURN_APPROVAL_STATE', 409, `Đơn ${order.code} còn trong hạn trả (hạn cuối ${info.deadline}) — lập phiếu trả luôn, không cần duyệt`, { status: 'not_late', deadline: info.deadline })
+  const open = info.approvals?.find((a) => a.status === 'pending' || a.status === 'approved')
+  if (open) return errOf('RETURN_APPROVAL_STATE', 409, `Đơn ${order.code} đã có yêu cầu trả quá hạn ${STATUS_TEXT[open.status]}`, { status: open.status, approvalId: open.id })
+  const lines: ReturnApprovalRequest['lines'] = []
+  for (const x of d.lines) {
+    const l = info.lines.find((y) => y.lineId === x.lineId)
+    if (!l || !(x.qty > 0) || x.qty > l.returnableQty) return errOf('VALIDATION_ERROR', 422, `Dòng ${x.lineId}: số lượng không hợp lệ`, { lineId: x.lineId })
+    lines.push({ lineId: l.lineId, sku: l.sku, name: l.name, unitName: l.unitName, qty: x.qty, condition: x.condition ?? 'good', refund: refundFor(l, x.qty) })
+  }
+  const a: ReturnApprovalRequest = {
+    id: d.id, orderId: order.id, orderCode: order.code, orderBranchCode: order.branch?.code ?? currentBranch().code, orderDate: order.businessDate,
+    branchCode: currentBranch().code, status: 'pending', statusText: STATUS_TEXT.pending, lines, refundMethod: d.refundMethod,
+    refundTotal: lines.reduce((t, l) => t + l.refund, 0), reason: d.reason.trim(), note: d.note ?? '', deadline: info.deadline,
+    requestedByName: db.session.user.name, requestedAt: new Date().toISOString(), decidedByName: '', decidedAt: null, decisionNote: '', rejectReason: '', returnId: null,
+  }
+  db.returnApprovals.set(a.id, a)
+  return { status: 201, body: { ok: true, data: a } }
+}
+
+/** 🧪 Kế toán trưởng duyệt / từ chối (bản thật: màn BH14 của kế toán, quyền pos:return-approve). */
+export function decideApproval(id: string, decision: 'approve' | 'reject', text = '', by = 'Kế toán trưởng'): Err {
+  const a = db.returnApprovals.get(id)
+  if (!a) return errOf('NOT_FOUND', 404, 'Không có yêu cầu')
+  if (a.status !== 'pending') return errOf('RETURN_APPROVAL_STATE', 409, `Yêu cầu đang ở trạng thái "${STATUS_TEXT[a.status]}"`, { status: a.status })
+  const status = decision === 'approve' ? 'approved' : 'rejected'
+  Object.assign(a, { status, statusText: STATUS_TEXT[status], decidedByName: by, decidedAt: new Date().toISOString(), decisionNote: decision === 'approve' ? text : '', rejectReason: decision === 'reject' ? text : '' })
+  return { status: 200, body: { ok: true, data: a } }
 }
 
 export function createReturn(d: ReturnDraft, opts: { exchange?: boolean } = {}): { status: number; body: unknown } {
@@ -157,9 +215,20 @@ export function createReturn(d: ReturnDraft, opts: { exchange?: boolean } = {}):
   }
   const info = returnableOf(order)
   if (info.taxInvoice) return err('RETURN_TAX_INVOICE', 409, info.blockers.find((b) => b.code === 'TAX_INVOICE')!.message, { taxCode: info.taxInvoice.taxCode })
+  const other = info.blockers.find((b) => b.code === 'OTHER_SHOP')
+  if (other) return err('RETURN_OTHER_SHOP', 409, other.message, { orderBranch: order.branch?.code })
   if (info.blockers.length) return err('CONFLICT', 409, info.blockers.map((b) => b.message).join('; '), { blockers: info.blockers })
-  if (info.late && !(d.approval?.by?.trim() && d.approval?.note?.trim())) {
-    return err('RETURN_EXPIRED', 422, `Quá hạn đổi trả (${RETURN_POLICY.days} ngày, hạn ${info.deadline}): cần người duyệt (bộ phận kinh doanh) và lý do`, { deadline: info.deadline })
+  // NT-BH-030 Q2: quá hạn → phiếu phải kèm approvalId của yêu cầu đã duyệt, đúng dòng đã duyệt.
+  const approval = info.late && d.approvalId ? db.returnApprovals.get(d.approvalId) : undefined
+  if (info.late && !approval) {
+    return err('RETURN_EXPIRED', 422, `Quá hạn trả (hạn cuối ${info.deadline}): gửi yêu cầu trả quá hạn, chờ kế toán trưởng duyệt rồi mới lập phiếu`, { deadline: info.deadline })
+  }
+  if (approval && approval.status !== 'approved') {
+    const why = approval.status === 'rejected' ? `bị từ chối${approval.rejectReason ? `: ${approval.rejectReason}` : ''}` : approval.status === 'pending' ? 'chưa được duyệt — chờ kế toán trưởng duyệt' : 'đã dùng cho phiếu trả khác'
+    return err('RETURN_APPROVAL_STATE', 409, `Yêu cầu trả quá hạn đơn ${order.code} ${why}`, { status: approval.status, approvalId: approval.id, ...(approval.rejectReason ? { rejectReason: approval.rejectReason } : {}) })
+  }
+  if (approval && (approval.orderId !== order.id || !sameApprovalLines(approval.lines, d.lines))) {
+    return err('RETURN_APPROVAL_MISMATCH', 422, 'Phiếu trả khác dòng hàng / số lượng / tình trạng so với yêu cầu trả quá hạn đã duyệt — lập phiếu đúng nội dung đã duyệt hoặc gửi yêu cầu mới', { approvalId: approval.id })
   }
   // Quà trả theo hàng chính (họp 04/11): thiếu quà phải trả kèm → báo đúng số cần trả.
   const qtyMap = new Map(d.lines.map((x) => [x.lineId, x.qty]))
@@ -201,7 +270,7 @@ export function createReturn(d: ReturnDraft, opts: { exchange?: boolean } = {}):
       loyaltyReview: !!order.loyalty && (order.loyalty.earned > 0 || order.loyalty.redeemed > 0),
     },
     warnings: info.warnings,
-    ...(d.approval ? { approval: { by: d.approval.by.trim(), note: d.approval.note.trim() } } : {}),
+    ...(approval ? { approval: { id: approval.id, by: approval.decidedByName, at: approval.decidedAt, note: approval.decisionNote ?? '', requestedBy: approval.requestedByName } } : {}),
     // Shop nhận trả ghi giảm doanh thu, chi tiền, nhập kho (đề xuất G2); đơn gốc ở shop khác thì ghi lại shop bán.
     branch: currentBranch(),
     ...(order.branch && order.branch.code !== currentBranch().code ? { sourceBranch: order.branch } : {}),
@@ -210,6 +279,7 @@ export function createReturn(d: ReturnDraft, opts: { exchange?: boolean } = {}):
   // Hàng lỗi vào kho KTL (NT-BH-024), không về tồn bán.
   for (const l of lines) if (l.condition !== 'bad') db.stock.set(l.sku, (db.stock.get(l.sku) ?? 0) + l.qty * l.unitRatio)
   db.returns.set(ret.id, ret)
+  if (approval) Object.assign(approval, { status: 'used', statusText: STATUS_TEXT.used, returnId: ret.id })
   order.returnedAmount = (order.returnedAmount ?? 0) + ret.refundTotal
   return { status: 201, body: { ok: true, data: ret } }
 }
@@ -312,6 +382,20 @@ export const backofficeHandlers = [
     if (blocked) return blocked
     const draft = (await request.json()) as ReturnDraft
     return once(request, draft, () => createReturn(draft))
+  }),
+
+  http.post(url('/pos/return-approvals'), async ({ request }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const draft = (await request.json()) as ReturnApprovalDraft
+    return once(request, draft, () => createApproval(draft))
+  }),
+
+  http.get(url('/pos/return-approvals/:id'), async ({ request, params }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const a = db.returnApprovals.get(String(params.id))
+    return a ? ok(a) : fail('NOT_FOUND', undefined, 'Không có yêu cầu trả quá hạn', 404)
   }),
 
   http.get(url('/pos/customers/:id/orders'), async ({ request, params }) => {
