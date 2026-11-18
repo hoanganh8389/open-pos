@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 $pluginRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $pluginName = Split-Path -Leaf $pluginRoot
@@ -38,6 +38,15 @@ $robocopyArgs = @(
 
 if ($LASTEXITCODE -gt 7) {
     throw "robocopy failed with exit code $LASTEXITCODE"
+}
+
+# [2026-11-18 Võ Hoàng] Máy bán React nằm ở react/: bản phát hành chỉ giữ react/dist (bản build), bỏ mã nguồn + node_modules.
+$reactStage = Join-Path $stageDir 'react'
+if (Test-Path $reactStage) {
+    if (-not (Test-Path (Join-Path $reactStage 'dist\manifest.json')) -and -not (Test-Path (Join-Path $reactStage 'dist\.vite\manifest.json'))) {
+        throw "Thiếu bản build React: chạy npm ci; npm run build trong react/ trước khi đóng gói"
+    }
+    Get-ChildItem -LiteralPath $reactStage -Force | Where-Object { $_.Name -ne 'dist' } | Remove-Item -Recurse -Force
 }
 
 if (Test-Path $zipPath) {

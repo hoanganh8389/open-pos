@@ -1,0 +1,2 @@
+# [2026-11-18 Võ Hoàng] Bản build máy bán React: giữ nguyên byte, không đổi xuống dòng
+react/dist/** -text

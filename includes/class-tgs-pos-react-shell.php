@@ -5,7 +5,7 @@
  * - Cờ theo site `tgs_pos_engine` = legacy | react, bật / tắt ở Quản trị mạng → Cài đặt → POS React.
  *   Shop chưa bật vẫn chạy POS cũ, không đổi gì.
  * - Shop đã bật: /pos/ và mọi /pos/* trả cùng một trang vỏ (React tự định tuyến), nạp bundle
- *   của tgs_pos_react qua manifest Vite.
+ *   ở tgs_pos/react/dist qua manifest Vite.
  * - Vé SSO HMAC-SHA256 sống 60 giây, React đổi lấy phiên API (`POST /pos/auth/exchange`).
  *
  * Cấu hình (wp-config.php, đều không bắt buộc khi chạy local với fake API):
@@ -15,7 +15,7 @@
  * - TGS_POS_API_BASE       gốc API, mặc định /api/v1 (fake API trong bundle bắt đường này). Module pos của phần mềm
  *                          kế toán: <địa chỉ kế toán>/api/v1/m (S-MP-8) — React đổi vé ở <địa chỉ kế toán>/api/v1/auth/wp-sso;
  *                          bên kế toán phải có địa chỉ shop trong CORS_ORIGINS.
- * - TGS_POS_REACT_DIST_DIR / TGS_POS_REACT_DIST_URL   thư mục build, mặc định plugins/tgs_pos_react/dist.
+ * - TGS_POS_REACT_DIST_DIR / TGS_POS_REACT_DIST_URL   thư mục build, mặc định tgs_pos/react/dist (mã nguồn React ở tgs_pos/react, từ 18/11/2026).
  */
 
 if (!defined('ABSPATH')) {
@@ -148,13 +148,13 @@ final class TGS_POS_React_Shell
 
     private static function dist_dir()
     {
-        return defined('TGS_POS_REACT_DIST_DIR') ? TGS_POS_REACT_DIST_DIR : WP_PLUGIN_DIR . '/tgs_pos_react/dist';
+        return defined('TGS_POS_REACT_DIST_DIR') ? TGS_POS_REACT_DIST_DIR : TMDPOS_PLUGIN_PATH . 'react/dist'; // [2026-11-18 Võ Hoàng] React nằm chung plugin: tgs_pos/react/dist
     }
 
     private static function dist_url()
     {
         // Mặc định dùng đường dẫn tương đối: trang mở bằng https mà siteurl ghi http thì vẫn cùng nguồn.
-        return defined('TGS_POS_REACT_DIST_URL') ? TGS_POS_REACT_DIST_URL : wp_make_link_relative(plugins_url('tgs_pos_react/dist'));
+        return defined('TGS_POS_REACT_DIST_URL') ? TGS_POS_REACT_DIST_URL : wp_make_link_relative(TMDPOS_PLUGIN_URL . 'react/dist');
     }
 
     /** File JS / CSS của điểm vào, đọc từ manifest Vite; null nếu chưa build. */
@@ -279,7 +279,7 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
 <?php if ($assets) : ?>
 <script type="module" src="<?php echo esc_url($assets['js']); ?>"></script>
 <?php else : ?>
-<p style="font-family:sans-serif;padding:24px">Chưa có bản build của tgs_pos_react. Chạy <code>npm run build</code> trong plugin tgs_pos_react rồi tải lại trang.</p>
+<p style="font-family:sans-serif;padding:24px">Chưa có bản build máy bán React. Chạy <code>npm ci &amp;&amp; npm run build</code> trong thư mục tgs_pos/react rồi tải lại trang.</p>
 <?php endif; ?>
 </body>
 </html>
