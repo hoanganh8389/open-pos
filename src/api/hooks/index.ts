@@ -89,11 +89,12 @@ export function useCustomerSearch(q: string) {
   })
 }
 
-export function useStock(skus: readonly string[]) {
+// [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-028: scope 'gift' = tồn ở kho quà (KKM) của cửa hàng (máy chủ trả tồn kho bán khi chưa khai kho quà) (đóng góp)
+export function useStock(skus: readonly string[], scope: 'sale' | 'gift' = 'sale') {
   const key = [...skus].sort().join(',')
   return useQuery({
-    queryKey: ['stock', key],
-    queryFn: ({ signal }) => api.get<StockLevel[]>('/pos/stock', { skus: key }, signal),
+    queryKey: ['stock', key, scope],
+    queryFn: ({ signal }) => api.get<StockLevel[]>('/pos/stock', { skus: key, ...(scope === 'gift' ? { scope } : {}) }, signal),
     enabled: skus.length > 0,
     // Giỏ đổi → danh sách mã đổi → khoá query mới: giữ số cũ trong lúc tải, không nhảy về "chưa biết tồn".
     placeholderData: keepPreviousData,

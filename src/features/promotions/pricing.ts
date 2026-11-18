@@ -169,7 +169,11 @@ export function addRewardGifts(
   return { ...priced, lines: [...priced.lines, ...extra] }
 }
 
-export function draftLines(priced: PricedTab): OrderLineDraft[] {
+/**
+ * Dòng đơn gửi máy chủ. `giftWarehouse` (NT-BH-028): kho quà KKM của cửa hàng (bootstrap.warehouses.gift) — dòng quà ghi kho này
+ * (quà cùng mã hàng bán, trừ tồn ở kho quà); máy chủ quyết lại theo cài đặt. Không có = như cũ.
+ */
+export function draftLines(priced: PricedTab, giftWarehouse?: string | null): OrderLineDraft[] {
   return priced.lines.filter((l) => l.qty > 0).map((l) => ({
     lineId: l.lineId,
     productId: l.productId,
@@ -187,6 +191,7 @@ export function draftLines(priced: PricedTab): OrderLineDraft[] {
           giftKey: l.gift.key,
           ...(l.gift.promotionId ? { promotionId: l.gift.promotionId } : {}),
           ...(l.gift.sourceLineId ? { giftSourceLineId: l.gift.sourceLineId } : {}),
+          ...(giftWarehouse ? { warehouseCode: giftWarehouse } : {}),
         }
       : {}),
   }))

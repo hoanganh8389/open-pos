@@ -16,6 +16,8 @@ export type CheckoutContext = {
   promotionsVersion: string
   minTotal: Vnd
   businessDate: string
+  /** NT-BH-028: kho quà (KKM) của cửa hàng — bootstrap.warehouses.gift; null / không có = quà trừ kho bán. */
+  giftWarehouse?: string | null
 }
 
 /** Ngày bán theo giờ máy (yyyy-mm-dd), không theo UTC: bán 23h30 vẫn là ngày hôm đó. */
@@ -52,7 +54,7 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
         ? { phone: tab.customer.phone, name: tab.customer.name }
         : { retail: true },
     lines: priced
-      ? draftLines(priced)
+      ? draftLines(priced, ctx.giftWarehouse)
       : tab.lines.map((l) => ({
       lineId: l.lineId,
       productId: l.product.id,

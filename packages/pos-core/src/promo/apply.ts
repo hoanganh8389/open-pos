@@ -160,6 +160,11 @@ export type GiftOptions = {
   lines?: readonly GiftSaleLine[]
   /** Số quà thu ngân sửa tay theo khoá suất. Suất đã sửa được ưu tiên khi chia kho chung. */
   manualQty?: Readonly<Record<string, number>>
+  /**
+   * NT-BH-028: `stock` là tồn của kho quà riêng (KKM) — quà cùng mã hàng bán không dùng chung tồn với dòng bán, nên không trừ số
+   * đang bán trong giỏ. Không bật = như cũ (hàng cùng mã đang bán dùng trước).
+   */
+  giftStockSeparate?: boolean
 }
 
 /** Thông tin chia kho quà chung của một suất (giftThreshold, buyQtyRequired… của POS cũ). */
@@ -270,7 +275,7 @@ export function buildGifts(applied: readonly AppliedPromotion[], opts: GiftOptio
   // Tồn quà: hàng cùng mã đang bán trong giỏ dùng trước; quà "món rẻ nhất" lấy từ chính dòng bán nên không trừ tồn.
   const stock = opts.stock ?? (() => undefined)
   const sold = new Map<string, number>()
-  for (const l of opts.lines ?? []) sold.set(l.sku, (sold.get(l.sku) ?? 0) + l.qty * l.unitRatio)
+  if (!opts.giftStockSeparate) for (const l of opts.lines ?? []) sold.set(l.sku, (sold.get(l.sku) ?? 0) + l.qty * l.unitRatio)
   const stockLeft = new Map<string, number>()
   for (const g of gifts) {
     if (g.sourceLineKey) continue

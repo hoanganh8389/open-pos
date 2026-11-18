@@ -54,6 +54,11 @@ describe('Khuyến mại do Core tính (NT-BH-003)', () => {
     // Dòng không theo chương trình / giảm tay: không có căn cứ, không có tiền giảm chương trình.
     expect(draft.find((l) => l.lineId === 'l1')).not.toHaveProperty('policyRef')
     expect(draft.find((l) => l.lineId === 'l3')).not.toHaveProperty('promoDiscount')
+    // NT-BH-028: cửa hàng có kho quà (KKM) → chỉ dòng quà mang kho quà; không có thì như cũ.
+    expect(draft.find((l) => l.isGift)).not.toHaveProperty('warehouseCode')
+    const withWh = draftLines(priced, 'KHO01-KM')
+    expect(withWh.find((l) => l.isGift)).toMatchObject({ warehouseCode: 'KHO01-KM' })
+    expect(withWh.filter((l) => !l.isGift).every((l) => !('warehouseCode' in l))).toBe(true)
   })
 
   it('NT-BH-012: gửi khách + mã giảm giá; giờ / thứ theo máy (Chủ nhật = 7); dòng nhiều chương trình ghi chương trình giảm nhiều nhất', () => {

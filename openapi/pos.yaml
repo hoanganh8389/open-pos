@@ -199,6 +199,7 @@ paths:
       summary: Tồn tức thời theo mã (available = tồn − đang giữ chỗ)
       parameters:
         - { name: skus, in: query, required: true, description: SKU cách nhau dấu phẩy, schema: { type: string } }
+        - { name: scope, in: query, description: 'NT-BH-028: gift = tồn ở kho quà (KKM) của cửa hàng (hộp chọn quà; không cộng số đang bán cùng mã). Cửa hàng chưa khai kho quà → tồn kho bán', schema: { type: string, enum: [sale, gift], default: sale } }
       responses:
         '200':
           description: Tồn
@@ -245,6 +246,29 @@ paths:
         '201': { $ref: '#/components/responses/Customer' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+
+  /pos/customers/check:
+    get:
+      tags: [Khách hàng]
+      summary: 'NT-BH-029: nút "Tạo khách" — kiểm SĐT dạng Việt Nam + tên; trùng SĐT → exists + khách cũ (mở khách đó); mới → new (khách vào danh mục cùng đơn đầu tiên)'
+      parameters:
+        - { name: phone, in: query, schema: { type: string } }
+        - { name: name, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Kết quả kiểm; không gửi SĐT → null
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data:
+                    oneOf:
+                      - $ref: '#/components/schemas/CustomerCheck'
+                      - type: 'null'
+        '400': { $ref: '#/components/responses/Error' }
 
   /pos/customers/lookup:
     get:
@@ -860,6 +884,18 @@ components:
         catalogVersion: { type: string }
         promotionsVersion: { type: string }
         loyaltyVersion: { type: string, description: Phiên bản chương trình điểm (GET /pos/loyalty/program) }
+        warehouses:
+          type: object
+          description: 'NT-BH-028: kho bán / kho quà (KKM) của cửa hàng. gift null = chưa khai (quà trừ kho bán) hoặc khai sai (giftIssue)'
+          required: [sale, gift, giftIssue]
+          properties:
+            sale: { type: string }
+            gift: { type: ['string', 'null'] }
+            giftIssue: { type: ['string', 'null'] }
+        codeFormat:
+          type: string
+          enum: [shop, legacy]
+          description: 'NT-BH-027: shop = {mã shop}BT{5 số} liên tục, phiếu hoàn {mã shop}.B{5 số}; legacy = HD / TH theo tháng. Máy không tự dựng mã — luôn dùng mã máy chủ cấp'
         giftTaxMode:
           type: string
           enum: [warn, block]
@@ -1211,6 +1247,7 @@ components:
         giftKey: { type: string, description: Khoá suất quà (PromoGift.key) }
         giftSourceLineId: { type: string, description: 'Quà "món rẻ nhất": tách từ dòng bán này (dòng bán đã trừ phần quà)' }
         promotionId: { type: integer }
+        warehouseCode: { type: string, description: 'NT-BH-028: kho của dòng — dòng quà gửi kho quà (bootstrap.warehouses.gift); máy chủ quyết lại theo cài đặt' }
         policyRef:
           type: object
           description: >-
@@ -1302,6 +1339,14 @@ components:
           properties:
             redeem: { type: array, items: { type: string, description: 'LoyaltyReward.index (lp_<chính sách>_<mã quà>)' } }
 
+    CustomerCheck:
+      type: object
+      description: 'NT-BH-029: kết quả kiểm khách mới (GET /pos/customers/check)'
+      required: [status, customer, message]
+      properties:
+        status: { type: string, enum: [exists, new] }
+        customer: { $ref: '#/components/schemas/Customer' }
+        message: { type: string }
     Customer:
       type: object
       required: [id, name, phone, address, taxCode, email, orderCount]

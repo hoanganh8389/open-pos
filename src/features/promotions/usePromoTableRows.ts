@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useStock } from '@/api/hooks'
+import { useBootstrap, useStock } from '@/api/hooks'
 import type { Product } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { coreRows, legacyRows, type PromoTableRow } from './promoTable'
@@ -13,7 +13,9 @@ export function usePromoTableRows(tab: InvoiceTab, promos: TabPromotionState, pr
   const outcome = promos.outcome
   // Máy nối kế toán: Core không trả tồn quà — hỏi tồn để tô "HẾT TỒN" (luật website đã có tồn trong dòng chọn).
   const giftSkus = useMemo(() => [...new Set([...(full?.gifts ?? []), ...(current?.gifts ?? [])].map((g) => g.sku))], [full, current])
-  const stock = useStock(excluded ? giftSkus : [])
+  // NT-BH-028: cửa hàng có kho quà (KKM) → tồn quà lấy ở kho quà, không trừ số đang bán cùng mã (hai kho tách nhau).
+  const boot = useBootstrap()
+  const stock = useStock(excluded ? giftSkus : [], boot.data?.warehouses?.gift ? 'gift' : 'sale')
   const bySku = useMemo(() => new Map((products ?? []).map((p) => [p.sku, p])), [products])
   return useMemo(() => {
     if (!excluded) return legacyRows(outcome, (sku) => tab.lines.filter((l) => l.product.sku === sku).reduce((t, l) => t + l.qty, 0))

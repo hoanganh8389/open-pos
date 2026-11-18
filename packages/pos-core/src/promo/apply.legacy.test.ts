@@ -61,4 +61,15 @@ describe('kho quà chung', () => {
     const g = buildGifts([solo], { lines, stock: () => 1 })[0]!
     expect([g.qty, g.cut]).toEqual([1, 'stock'])
   })
+
+  // [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-028: quà cùng mã hàng bán, tồn quà ở kho quà riêng — không trừ số đang bán (đóng góp)
+  it('NT-BH-028: quà cùng mã hàng bán — tồn chung trừ số đang bán; tồn kho quà riêng thì không trừ', () => {
+    const same = promo(4, { free_items: 1, gift_qty_per_time: 1, free_product_id: 14, free_product_sku: 'BIOMIL', buy_sku: 'BIOMIL', buy_qty_required: 2 })
+    // Tồn chung 3, giỏ đang bán 3 lon → hết chỗ cho quà.
+    expect(buildGifts([same], { lines, stock: () => 3 })[0]!.qty).toBe(0)
+    // Kho quà KKM có 1 lon, tách khỏi kho bán → tặng được 1.
+    const g = buildGifts([same], { lines, stock: () => 1, giftStockSeparate: true })[0]!
+    expect([g.qty, g.cut ?? '']).toEqual([1, ''])
+    expect(buildGifts([same], { lines, stock: () => 0, giftStockSeparate: true })[0]!.cut).toBe('stock')
+  })
 })

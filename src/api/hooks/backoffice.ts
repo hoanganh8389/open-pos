@@ -128,3 +128,12 @@ export async function lookupCustomer(phone: string): Promise<Customer | null> {
     throw e
   }
 }
+
+// [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-029: nút "Tạo khách" đi module thật (GET /pos/customers/check) thay POST /pos/customers giả (đóng góp)
+/** Kết quả kiểm khách mới: `exists` = SĐT đã thuộc khách cũ (mở khách đó); `new` = khách mới, vào danh mục cùng đơn đầu tiên. */
+export type CustomerCheck = { status: 'exists' | 'new'; customer: Customer; message: string }
+
+/** Kiểm SĐT dạng Việt Nam + tên trước khi tạo khách; SĐT sai / thiếu tên → ApiError (VALIDATION_ERROR). */
+export function checkNewCustomer(phone: string, name: string): Promise<CustomerCheck> {
+  return api.get<CustomerCheck>('/pos/customers/check', { phone, name })
+}

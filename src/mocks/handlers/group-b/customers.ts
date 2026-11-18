@@ -86,6 +86,24 @@ export const customerHandlers = [
     return c ? ok(c) : fail('NOT_FOUND', { phone }, 'Chưa có khách với SĐT này', 404)
   }),
 
+  // NT-BH-029: kiểm khách mới (máy thật: module pos — GET /api/v1/m/pos/customers/check). Không tạo gì: khách mới vào danh mục cùng đơn đầu tiên.
+  http.get(url('/pos/customers/check'), async ({ request }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const q = new URL(request.url).searchParams
+    const phone = normalizePhone(q.get('phone') ?? '')
+    const name = (q.get('name') ?? '').trim()
+    if (!isFullPhone(phone)) return fail('VALIDATION_ERROR', { reason: 'POS_BAD_PHONE', field: 'phone' }, 'SĐT khách phải có 10 số, bắt đầu bằng 0 (dạng Việt Nam)')
+    if (!name) return fail('VALIDATION_ERROR', { reason: 'POS_MISSING_NAME', field: 'name' }, 'Thiếu tên khách')
+    const existing = findByPhone(phone)
+    if (existing) return ok({ status: 'exists', customer: existing, message: `SĐT ${phone} đã thuộc khách ${existing.name} (${existing.id}) — không tạo mới, mở khách này` })
+    return ok({
+      status: 'new',
+      customer: { id: phone, name, phone, address: '', taxCode: '', email: '', orderCount: 0, lastOrderAt: null },
+      message: `Khách mới ${name} (${phone}) — chọn vào đơn; vào danh mục đối tượng khi đơn đầu tiên được nhận`,
+    })
+  }),
+
   http.post(url('/pos/customers'), async ({ request }) => {
     const blocked = await guard(request)
     if (blocked) return blocked

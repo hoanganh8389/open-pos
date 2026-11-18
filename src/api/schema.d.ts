@@ -353,6 +353,8 @@ export interface paths {
                 query: {
                     /** @description SKU cách nhau dấu phẩy */
                     skus: string;
+                    /** @description NT-BH-028: gift = tồn ở kho quà (KKM) của cửa hàng (hộp chọn quà; không cộng số đang bán cùng mã). Cửa hàng chưa khai kho quà → tồn kho bán */
+                    scope?: "sale" | "gift";
                 };
                 header?: never;
                 path?: never;
@@ -443,6 +445,50 @@ export interface paths {
                 422: components["responses"]["Error"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/customers/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** NT-BH-029: nút "Tạo khách" — kiểm SĐT dạng Việt Nam + tên; trùng SĐT → exists + khách cũ (mở khách đó); mới → new (khách vào danh mục cùng đơn đầu tiên) */
+        get: {
+            parameters: {
+                query?: {
+                    phone?: string;
+                    name?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kết quả kiểm; không gửi SĐT → null */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["CustomerCheck"] | null;
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1494,6 +1540,17 @@ export interface components {
             promotionsVersion: string;
             /** @description Phiên bản chương trình điểm (GET /pos/loyalty/program) */
             loyaltyVersion?: string;
+            /** @description NT-BH-028: kho bán / kho quà (KKM) của cửa hàng. gift null = chưa khai (quà trừ kho bán) hoặc khai sai (giftIssue) */
+            warehouses?: {
+                sale: string;
+                gift: string | null;
+                giftIssue: string | null;
+            };
+            /**
+             * @description NT-BH-027: shop = {mã shop}BT{5 số} liên tục, phiếu hoàn {mã shop}.B{5 số}; legacy = HD / TH theo tháng. Máy không tự dựng mã — luôn dùng mã máy chủ cấp
+             * @enum {string}
+             */
+            codeFormat?: "shop" | "legacy";
             /**
              * @description Luật quà phải là mã không gửi thuế (site option tgs_pos_gift_tax_mode): warn = vẫn bán và báo; block = chặn chốt đơn. Không có = warn
              * @enum {string}
@@ -1788,6 +1845,8 @@ export interface components {
             /** @description Quà "món rẻ nhất": tách từ dòng bán này (dòng bán đã trừ phần quà) */
             giftSourceLineId?: string;
             promotionId?: number;
+            /** @description NT-BH-028: kho của dòng — dòng quà gửi kho quà (bootstrap.warehouses.gift); máy chủ quyết lại theo cài đặt */
+            warehouseCode?: string;
             /** @description Chương trình bán (BH12) mà dòng này theo — dòng quà (line gift) hoặc dòng được giảm (line discount). Core tính ở POST /api/v1/policies/evaluate; key phải có trong policyRefs của đơn (kèm hash). Thiếu → POS_GIFT_WITHOUT_POLICY (NT-BH-003). */
             policyRef?: {
                 key: string;
@@ -1858,6 +1917,13 @@ export interface components {
             loyalty?: {
                 redeem: string[];
             };
+        };
+        /** @description NT-BH-029: kết quả kiểm khách mới (GET /pos/customers/check) */
+        CustomerCheck: {
+            /** @enum {string} */
+            status: "exists" | "new";
+            customer: components["schemas"]["Customer"];
+            message: string;
         };
         Customer: {
             id: string;

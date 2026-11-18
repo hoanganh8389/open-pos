@@ -37,6 +37,9 @@ export const bootstrapHandlers = [
       promotionsVersion: FAKE_PROMOTIONS_VERSION,
       loyaltyVersion: FAKE_LOYALTY.version,
       giftTaxMode: db.giftTaxMode,
+      // NT-BH-027 / 028: máy giả chưa khai kho quà, số bill dạng cũ.
+      warehouses: { sale: 'KHO01', gift: null, giftIssue: null },
+      codeFormat: 'legacy',
     })
   }),
 

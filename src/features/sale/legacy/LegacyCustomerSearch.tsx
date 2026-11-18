@@ -2,6 +2,7 @@ import { useDeferredValue, useState, type KeyboardEvent, type Ref } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { isFullPhone, normalizePhone } from '@tgs/pos-core'
 import { useCustomerSearch } from '@/api/hooks'
+import { checkNewCustomer } from '@/api/hooks/backoffice'
 import type { Customer } from '@/api/types'
 import { isLocked } from '@/features/cart/cartLogic'
 import { useActiveTab, useCart } from '@/features/cart/store'
@@ -20,6 +21,9 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
   const [active, setActive] = useState(0)
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
+  // NT-BH-029: kiểm ở máy chủ trước khi dùng khách mới — trùng SĐT thì báo và mở khách cũ.
+  const [checking, setChecking] = useState(false)
+  const [notice, setNotice] = useState('')
   const deferredQ = useDeferredValue(q)
   const search = useCustomerSearch(deferredQ)
   const results = search.data ?? []
@@ -156,17 +160,29 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
                 className="pos-compact-customer-dropdown__create"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  if (newName.trim()) {
-                    setCustomer({ name: newName.trim(), phone })
-                    reset()
-                  }
+                  const name = newName.trim()
+                  if (!name || checking) return
+                  setChecking(true)
+                  setNotice('')
+                  void checkNewCustomer(phone, name)
+                    .then((r) => {
+                      if (r.status === 'exists') {
+                        choose(r.customer)
+                        setNotice(r.message)
+                      } else {
+                        setCustomer({ name: r.customer.name, phone: r.customer.phone })
+                        reset()
+                      }
+                    })
+                    .catch((err: unknown) => setNotice(err instanceof Error ? err.message : String(err)))
+                    .finally(() => setChecking(false))
                 }}
               >
                 <label className="pos-compact-field__label" htmlFor="pos-legacy-new-customer">
                   SĐT {phone} chưa có khách — tên khách mới
                 </label>
                 <input id="pos-legacy-new-customer" autoFocus className="pos-compact-input" placeholder="Tên khách" value={newName} onChange={(e) => setNewName(e.target.value)} />
-                <button type="submit" className="pos-compact-customer-dropdown__action pos-compact-customer-dropdown__action--primary" disabled={!newName.trim()}>
+                <button type="submit" className="pos-compact-customer-dropdown__action pos-compact-customer-dropdown__action--primary" disabled={!newName.trim() || checking}>
                   Dùng khách mới
                 </button>
               </form>
@@ -175,6 +191,7 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
         )}
       </div>
       {search.error && <p className="pos-cart-tax-missing">{search.error.message}</p>}
+      {notice && <p className="pos-cart-tax-missing" role="status">{notice}</p>}
     </div>
   )
 }
