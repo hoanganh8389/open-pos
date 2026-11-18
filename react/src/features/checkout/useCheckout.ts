@@ -109,6 +109,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
         minTotal: data.minTotal,
         businessDate: localBusinessDate(),
         giftWarehouse: data.warehouses?.gift ?? null,
+        ...(data.saleSources[0] ? { saleSource: data.saleSources[0].code } : {}),
       },
       payment,
       priced,

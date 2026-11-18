@@ -57,7 +57,8 @@ export function orderRow(o: Order, { methods, sources }: Ctx): OrderRow {
     debt: o.status === 'cancelled' ? 0 : o.total - paid,
     items: o.lines.reduce((s, l) => s + l.unitQty, 0),
     created: dateTime(o.createdAt),
-    source: sources.find((s) => s.code === o.saleSource)?.name ?? sources[0]?.name ?? '',
+    // NT-BH-031: tên kênh lúc bán (kênh đã ngừng không còn trong bootstrap).
+    source: o.saleSourceName ?? sources.find((s) => s.code === o.saleSource)?.name ?? sources[0]?.name ?? '',
     order: o,
   }
 }

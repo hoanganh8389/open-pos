@@ -39,6 +39,8 @@ describe('dòng bảng Đơn hàng như POS cũ', () => {
     const r = row({})
     expect(r).toMatchObject({ payment: 'Tiền mặt', paid: 250000, debt: 0, items: 3, created: '16/11/2026 09:05', source: 'Tại quầy', customerName: 'Nguyễn Thị Hoà' })
     expect(row({ saleSource: 'shopee' }).source).toBe('Shopee')
+    // NT-BH-031: kênh đã ngừng không còn trong bootstrap — đơn cũ vẫn hiện tên kênh lúc bán.
+    expect(row({ saleSource: 'HOTLINE', saleSourceName: 'Hotline' }).source).toBe('Hotline')
   })
 
   it('Ghi (thu sau) = nợ cả đơn; chia tiền ghép tên "Tiền mặt + Ghi (thu sau)", phần ghi là nợ; QR chờ báo có chưa thu; đơn huỷ 0', () => {

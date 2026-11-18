@@ -61,7 +61,9 @@ final class TGS_POS_Order_Mapper
         $sale_meta = self::sale_meta($order, $receipts, $now);
         $advance = [
             'pos_payment' => self::pos_payment($order, $receipts, $now),
-            'pos_sale_source' => (string) ($ctx['sale_source_name'] ?? '') !== '' ? (string) $ctx['sale_source_name'] : 'Gần shop',
+            // [18/11/2026 Võ Hoàng] NGHIEM-THU — NT-BH-031: ghi TÊN kênh như POS cũ — ưu tiên tên kênh kế toán lưu trên đơn (saleSourceName),
+            // vì sự kiện pos.order.recorded chỉ chuyển mã kênh (saleSource) vào sale_source_name (đóng góp)
+            'pos_sale_source' => self::sale_source_name($order, $ctx),
             'export_reason' => ['code' => 'XBA', 'label' => class_exists('TGS_POS_Export_Reason') ? TGS_POS_Export_Reason::label_for_code('XBA') : 'Xuất bán tại Cửa hàng'],
         ];
         $title_promos = array_filter(array_map(static function ($p) { return (string) ($p['name'] ?? ''); }, (array) ($order['promotions'] ?? [])));
@@ -376,5 +378,20 @@ final class TGS_POS_Order_Mapper
     {
         $ts = is_string($iso) ? strtotime($iso) : false;
         return $ts ? get_date_from_gmt(gmdate('Y-m-d H:i:s', $ts)) : $fallback;
+    }
+
+    /**
+     * Tên kênh bán ghi vào ô nguồn bán (meta pos_sale_source) như POS cũ (NT-BH-031). Thứ tự: tên kênh trên đơn của kế toán
+     * (saleSourceName) → tên máy gửi kèm (context.saleSourceName, đơn dự phòng) → mặc định "Gần shop". Không ghi mã kênh (GAN_SHOP, ZALO…).
+     */
+    private static function sale_source_name(array $order, array $ctx): string
+    {
+        $name = trim((string) ($order['saleSourceName'] ?? ''));
+        if ($name === '') {
+            $ctx_name = trim((string) ($ctx['sale_source_name'] ?? ''));
+            // Sự kiện cũ chuyển mã kênh vào đây: mã dạng GAN_SHOP / tai_quay không phải tên — bỏ, dùng mặc định.
+            if ($ctx_name !== '' && !preg_match('/^[A-Z0-9_]+$/', $ctx_name) && $ctx_name !== 'tai_quay') $name = $ctx_name;
+        }
+        return $name !== '' ? $name : 'Gần shop';
     }
 }

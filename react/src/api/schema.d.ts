@@ -1609,6 +1609,14 @@ export interface components {
             code: string;
             name: string;
         };
+        /** @description Kênh bán (NT-BH-031) — danh mục Kênh bán hàng của kế toán (module pos), chỉ kênh đang dùng, đúng thứ tự; mục đầu là mặc định trên máy. Đơn gửi `code`. */
+        SaleSource: {
+            /** @description Mã kênh, vd GAN_SHOP, ZALO, TMDT_SHOPEE */
+            code: string;
+            name: string;
+            /** @enum {string} */
+            kind?: "online" | "offline";
+        };
         Bootstrap: {
             branch: components["schemas"]["BranchRef"] & {
                 taxCode?: string;
@@ -1618,7 +1626,7 @@ export interface components {
             menu: string[];
             paymentMethods: components["schemas"]["PaymentMethod"][];
             exportReasons: components["schemas"]["CodeName"][];
-            saleSources: components["schemas"]["CodeName"][];
+            saleSources: components["schemas"]["SaleSource"][];
             minTotal: components["schemas"]["Vnd"];
             /** @description Luật hoàn / đổi hàng của chi nhánh (họp kế toán 04/11) */
             returnPolicy?: {
@@ -2107,8 +2115,10 @@ export interface components {
                 oversold: boolean;
                 promoMismatch: boolean;
             };
-            /** @description Nguồn bán (Bootstrap.saleSources.code); không có = bán tại quầy */
+            /** @description Mã kênh bán (Bootstrap.saleSources.code); không có = kênh mặc định Gần shop (NT-BH-031) */
             saleSource?: string;
+            /** @description Tên kênh lúc bán (NT-BH-031) — vẫn hiện khi kênh đã ngừng dùng; bản sao website ghi tên này vào ô nguồn bán */
+            saleSourceName?: string;
             /** @description Chương trình đã áp ở đơn (bản chụp lúc bán). Quà đổi điểm không nằm ở đây (xem loyalty) */
             promotions: components["schemas"]["OrderPromotion"][];
             loyalty?: components["schemas"]["OrderLoyalty"];

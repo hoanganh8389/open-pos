@@ -911,6 +911,15 @@ components:
         code: { type: string }
         name: { type: string }
 
+    SaleSource:
+      description: Kênh bán (NT-BH-031) — danh mục Kênh bán hàng của kế toán (module pos), chỉ kênh đang dùng, đúng thứ tự; mục đầu là mặc định trên máy. Đơn gửi `code`.
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, description: 'Mã kênh, vd GAN_SHOP, ZALO, TMDT_SHOPEE' }
+        name: { type: string }
+        kind: { type: string, enum: [online, offline] }
+
     Bootstrap:
       type: object
       required: [branch, user, menu, paymentMethods, exportReasons, saleSources, minTotal, openShift, reservedCodes, coreVersion, catalogVersion, promotionsVersion]
@@ -926,7 +935,7 @@ components:
         menu: { type: array, items: { type: string } }
         paymentMethods: { type: array, items: { $ref: '#/components/schemas/PaymentMethod' } }
         exportReasons: { type: array, items: { $ref: '#/components/schemas/CodeName' } }
-        saleSources: { type: array, items: { $ref: '#/components/schemas/CodeName' } }
+        saleSources: { type: array, items: { $ref: '#/components/schemas/SaleSource' } }
         minTotal: { $ref: '#/components/schemas/Vnd' }
         returnPolicy:
           type: object
@@ -1378,7 +1387,7 @@ components:
         businessDate: { type: string, format: date }
         shiftId: { type: string }
         exportReasonCode: { type: string }
-        saleSource: { type: string }
+        saleSource: { type: string, description: 'Mã kênh bán (Bootstrap.saleSources.code). Mã lạ / kênh đã ngừng → 400 VALIDATION_ERROR reason POS_SALE_SOURCE (NT-BH-031); không gửi = Gần shop' }
         customer:
           oneOf:
             - type: object
@@ -1501,7 +1510,8 @@ components:
           properties:
             oversold: { type: boolean }
             promoMismatch: { type: boolean }
-        saleSource: { type: string, description: 'Nguồn bán (Bootstrap.saleSources.code); không có = bán tại quầy' }
+        saleSource: { type: string, description: 'Mã kênh bán (Bootstrap.saleSources.code); không có = kênh mặc định Gần shop (NT-BH-031)' }
+        saleSourceName: { type: string, description: 'Tên kênh lúc bán (NT-BH-031) — vẫn hiện khi kênh đã ngừng dùng; bản sao website ghi tên này vào ô nguồn bán' }
         promotions:
           type: array
           description: Chương trình đã áp ở đơn (bản chụp lúc bán). Quà đổi điểm không nằm ở đây (xem loyalty)

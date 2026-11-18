@@ -47,13 +47,23 @@ export const RETURN_POLICY: { days: number; crossShop: 'same_shop' | 'same_tax_c
 /** 🧪 Kho loại KTL "Kho hàng trả lại" nhận hàng khách trả bị lỗi / hết hạn (NT-BH-024; bản thật: kế toán chọn ở BH17). */
 export const BAD_RETURN_WAREHOUSE = 'KHO-TRA-LAI'
 /**
- * 🧪 Nguồn bán: đúng 14 giá trị của POS cũ (`TGS_POS_Sale_Source::options`), mục đầu là mặc định ("Gần shop": phần lớn
- * đơn tại quầy là khách đi ngang). Bản thật: danh mục kênh do kế toán / quản lý khai (câu C1 phòng kế toán).
+ * 🧪 Kênh bán (NT-BH-031): đúng 14 kênh module pos nạp sẵn (nguồn bán POS cũ `TGS_POS_Sale_Source::options`), cùng mã, cùng thứ tự,
+ * cùng loại; mục đầu là mặc định ("Gần shop"). Bản thật: danh mục Kênh bán hàng do kế toán khai (màn Kênh bán hàng của module pos).
  */
-export const SALE_SOURCES = [
-  'Gần shop', 'Giới thiệu', 'Hotline', 'Zalo', 'Website', 'Khác', 'Facebook CT', 'Facebook CN',
-  'IG-Tik Tok CT', 'IG-Tik Tok CN', 'Livestream CT', 'Livestream CN', 'TMĐT-Shopee', 'TMĐT-Lazada',
-].map((name, i) => ({ code: `src${String(i + 1).padStart(2, '0')}`, name }))
+export const SALE_SOURCES: { code: string; name: string; kind: 'online' | 'offline' }[] = ([
+  ['GAN_SHOP', 'Gần shop', 'offline'], ['GIOI_THIEU', 'Giới thiệu', 'offline'], ['HOTLINE', 'Hotline', 'offline'], ['ZALO', 'Zalo', 'online'],
+  ['WEBSITE', 'Website', 'online'], ['KHAC', 'Khác', 'offline'], ['FACEBOOK_CT', 'Facebook CT', 'online'], ['FACEBOOK_CN', 'Facebook CN', 'online'],
+  ['IG_TIKTOK_CT', 'IG-Tik Tok CT', 'online'], ['IG_TIKTOK_CN', 'IG-Tik Tok CN', 'online'], ['LIVESTREAM_CT', 'Livestream CT', 'online'],
+  ['LIVESTREAM_CN', 'Livestream CN', 'online'], ['TMDT_SHOPEE', 'TMĐT-Shopee', 'online'], ['TMDT_LAZADA', 'TMĐT-Lazada', 'online'],
+] as const).map(([code, name, kind]) => ({ code, name, kind }))
+
+/** 🧪 Kênh của đơn như module pos (NT-BH-031): trống / "tai_quay" → Gần shop; theo mã (hoa thường như nhau) hoặc theo tên (máy cũ gửi tên). */
+export function findSaleSource(input: string | undefined): (typeof SALE_SOURCES)[number] | undefined {
+  const raw = (input ?? '').trim()
+  if (!raw || raw === 'tai_quay') return SALE_SOURCES[0]
+  const fold = (s: string) => s.normalize('NFC').trim().toLowerCase()
+  return SALE_SOURCES.find((x) => x.code === raw.toUpperCase()) ?? SALE_SOURCES.find((x) => fold(x.name) === fold(raw))
+}
 
 export const QR_TTL_MS = 5 * 60 * 1000
 

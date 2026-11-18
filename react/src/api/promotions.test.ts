@@ -130,7 +130,21 @@ describe('khuyến mãi khi tạo đơn (fake)', () => {
   it('nguồn bán: lưu đúng mã đã chọn; mã lạ → chặn', async () => {
     const draft = { ...draftWith(1, () => [], false, BLEVIT), saleSource: boot.saleSources[3]!.code }
     expect((await submitOrder(draft, uuidv7())).order.saleSource).toBe(boot.saleSources[3]!.code)
-    await expect(submitOrder({ ...draftWith(1, () => [], false, BLEVIT), saleSource: 'khong-co' }, uuidv7())).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
+    await expect(submitOrder({ ...draftWith(1, () => [], false, BLEVIT), saleSource: 'khong-co' }, uuidv7())).rejects.toMatchObject({ code: 'SALE_SOURCE' })
+  })
+
+  it('kênh bán (NT-BH-031): bootstrap trả 14 kênh của danh mục (mã + tên + loại); đơn lưu mã + tên kênh; máy cũ gửi tên vẫn nhận; mã lạ → POS_SALE_SOURCE', async () => {
+    expect(boot.saleSources).toHaveLength(14)
+    expect(boot.saleSources[0]).toEqual({ code: 'GAN_SHOP', name: 'Gần shop', kind: 'offline' })
+    expect(boot.saleSources.map((s) => s.code)).toContain('TMDT_SHOPEE')
+    const byName = await submitOrder({ ...draftWith(1, () => [], false, BLEVIT), saleSource: 'Zalo' }, uuidv7())
+    expect(byName.order).toMatchObject({ saleSource: 'ZALO', saleSourceName: 'Zalo' })
+    const none = await submitOrder(draftWith(1, () => [], false, BLEVIT), uuidv7())
+    expect(none.order).toMatchObject({ saleSource: 'GAN_SHOP', saleSourceName: 'Gần shop' })
+    await expect(submitOrder({ ...draftWith(1, () => [], false, BLEVIT), saleSource: 'KENH_LA' }, uuidv7())).rejects.toMatchObject({
+      // Mã nghiệp vụ POS_SALE_SOURCE của kế toán → mã hợp đồng máy bán SALE_SOURCE (client bỏ tiền tố POS_).
+      code: 'SALE_SOURCE', details: { field: 'saleSource' },
+    })
   })
 })
 

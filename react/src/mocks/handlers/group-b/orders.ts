@@ -7,7 +7,7 @@ import { splitZBill, zBillCode } from '@/core/zBill'
 import { giftTaxMessage, giftTaxOffenders } from '@/core/giftTax'
 import { buildPromoLookups, promoId, promoNow } from '@/features/promotions/promoLookups'
 import { settleLoyalty } from '../../fakeLoyalty'
-import { MIN_TOTAL, PAYMENT_METHODS, SALE_SOURCES, availableQty, currentPromotions, db, recordPromotionUsage, releaseReservations, takeSaleCode } from '../../db'
+import { MIN_TOTAL, PAYMENT_METHODS, findSaleSource, availableQty, currentPromotions, db, recordPromotionUsage, releaseReservations, takeSaleCode } from '../../db'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
 import { createCustomer, findByPhone } from './customers'
 import { isActive } from '../../scenarios'
@@ -247,8 +247,10 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
     const reason = promo.couponErrors[code]
     if (reason && !offline) return error('VALIDATION_ERROR', 422, { field: 'promotionSelections', code }, `${code}: ${reason}`)
   }
-  const saleSource = draft.saleSource ?? SALE_SOURCES[0]!.code
-  if (!SALE_SOURCES.some((x) => x.code === saleSource)) return error('VALIDATION_ERROR', 422, { field: 'saleSource' }, `Không có nguồn bán ${saleSource}`)
+  // NT-BH-031: như module pos — mã lạ → 400 POS_SALE_SOURCE; không gửi = Gần shop; máy cũ gửi tên thì nhận theo tên.
+  const source = findSaleSource(draft.saleSource)
+  if (!source) return error('VALIDATION_ERROR', 400, { reason: 'POS_SALE_SOURCE', field: 'saleSource', saleSource: draft.saleSource, cause: 'unknown' }, `Không có kênh bán "${draft.saleSource}" trong danh mục Kênh bán hàng`)
+  const saleSource = source.code
 
   const lines: OrderLine[] = []
   for (const p of sale) {
@@ -409,6 +411,7 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
     payment,
     flags: { oversold: shortages.length > 0, promoMismatch },
     saleSource,
+    saleSourceName: source.name,
     branch: currentBranch(),
     promotions,
     ...(policyRefs.length ? { policyRefs } : {}),

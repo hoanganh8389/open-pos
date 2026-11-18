@@ -46,6 +46,14 @@ describe('dựng đơn gửi server', () => {
     expect(buildDraft(activeTab(fresh), ctx, pay).customer).toEqual({ phone: '0909000009', name: 'Khách mới' })
   })
 
+  it('kênh bán (NT-BH-031): chưa chọn → gửi kênh đầu của bootstrap; đã chọn → gửi mã đã chọn', () => {
+    const tab = activeTab(addProduct(initialCart(NOW), biomil, NOW))
+    const pay = { mode: 'credit' } as const
+    expect(buildDraft(tab, { ...ctx, saleSource: 'ZALO' }, pay).saleSource).toBe('ZALO')
+    expect(buildDraft({ ...tab, saleSource: 'TMDT_SHOPEE' }, { ...ctx, saleSource: 'ZALO' }, pay).saleSource).toBe('TMDT_SHOPEE')
+    expect('saleSource' in buildDraft(tab, ctx, pay)).toBe(false)
+  })
+
   it('ngày bán theo giờ máy', () => {
     expect(localBusinessDate(new Date(2026, 9, 31, 23, 30))).toBe('2026-10-31')
   })

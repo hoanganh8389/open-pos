@@ -18,6 +18,8 @@ export type CheckoutContext = {
   businessDate: string
   /** NT-BH-028: kho quà (KKM) của cửa hàng — bootstrap.warehouses.gift; null / không có = quà trừ kho bán. */
   giftWarehouse?: string | null
+  /** NT-BH-031: kênh mặc định trên máy = bootstrap.saleSources[0].code — đơn chưa chọn kênh gửi kênh này (kế toán có thể xếp kênh khác lên đầu). */
+  saleSource?: string
 }
 
 /** Ngày bán theo giờ máy (yyyy-mm-dd), không theo UTC: bán 23h30 vẫn là ngày hôm đó. */
@@ -47,7 +49,7 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
     businessDate: ctx.businessDate,
     shiftId: ctx.shiftId,
     exportReasonCode: tab.exportReason ?? 'XBA',
-    ...(tab.saleSource ? { saleSource: tab.saleSource } : {}),
+    ...((tab.saleSource ?? ctx.saleSource) ? { saleSource: tab.saleSource ?? ctx.saleSource } : {}),
     customer: tab.customer?.id
       ? { partnerId: tab.customer.id }
       : tab.customer
