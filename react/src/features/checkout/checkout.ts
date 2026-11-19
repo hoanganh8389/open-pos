@@ -41,6 +41,16 @@ export function precheck(tab: InvoiceTab, ctx: Pick<CheckoutContext, 'minTotal'>
   return null
 }
 
+/** NT-BH-034: MST / email / địa chỉ / tên công ty thu ngân sửa ở ô khách — gửi kèm đơn (chỉ ô có chữ; máy chủ cũ bỏ qua trường lạ). */
+export function customerInvoiceInfo(c: { taxCode?: string; email?: string; address?: string; companyName?: string }) {
+  const out: { taxCode?: string; email?: string; address?: string; companyName?: string } = {}
+  for (const k of ['taxCode', 'email', 'address', 'companyName'] as const) {
+    const v = c[k]?.trim()
+    if (v) out[k] = v
+  }
+  return out
+}
+
 /** `vouchers`: mã voucher TGS / hãng đã áp (NT-BH-026) — máy chủ kiểm và tính lại; `priced` đã gồm chiết khấu voucher TGS. */
 export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: PaymentDraft, priced?: PricedTab, vouchers: readonly string[] = []): OrderDraft {
   return {
@@ -51,9 +61,9 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
     exportReasonCode: tab.exportReason ?? 'XBA',
     ...((tab.saleSource ?? ctx.saleSource) ? { saleSource: tab.saleSource ?? ctx.saleSource } : {}),
     customer: tab.customer?.id
-      ? { partnerId: tab.customer.id }
+      ? { partnerId: tab.customer.id, ...customerInvoiceInfo(tab.customer) }
       : tab.customer
-        ? { phone: tab.customer.phone, name: tab.customer.name }
+        ? { phone: tab.customer.phone, name: tab.customer.name, ...customerInvoiceInfo(tab.customer) }
         : { retail: true },
     lines: priced
       ? draftLines(priced, ctx.giftWarehouse)

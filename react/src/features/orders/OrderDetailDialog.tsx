@@ -32,6 +32,8 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
   const [moving, setMoving] = useState<OrderLine | null>(null)
   const [qrOpen, setQrOpen] = useState(false)
   const [einvoiceOpen, setEinvoiceOpen] = useState(false)
+  // NT-BH-034: Viettel từ chối người mua / MST → mở lại màn hoá đơn kèm câu báo để sửa rồi gửi tiếp.
+  const [einvoiceMsg, setEinvoiceMsg] = useState<string | undefined>(undefined)
   const o = order.data
   const promoName = (id: number) => o?.promotions.find((p) => p.promotionId === id)?.name ?? `CTKM ${id}`
   // NT-BH-031: tên kênh lúc bán (đơn cũ vẫn hiện tên khi kênh đã ngừng — kênh ngừng không còn ở bootstrap).
@@ -191,8 +193,14 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
       <ReturnDialog orderId={returning} onClose={() => setReturning(null)} />
       <EinvoiceDialog
         order={einvoiceOpen && o ? o : null}
+        {...(einvoiceMsg ? { message: einvoiceMsg } : {})}
+        onBuyerError={(_order, m) => {
+          setEinvoiceMsg(m)
+          setEinvoiceOpen(true)
+        }}
         onClose={() => {
           setEinvoiceOpen(false)
+          setEinvoiceMsg(undefined)
           void queryClient.invalidateQueries({ queryKey: ['orders', 'detail', o?.id] })
         }}
       />

@@ -12,20 +12,22 @@ async function sellOne(page: Page, sku: string): Promise<string> {
 }
 
 test.describe('sau bán', () => {
-  test('hoá đơn VAT: từ màn kết quả, nhập MST công ty, phát hành ra số hoá đơn', async ({ page }) => {
+  test('hoá đơn VAT: từ màn kết quả, nhập MST công ty (luật như POS cũ), gửi thuế — phát hành ngầm', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.kun)
     const result = await payCash(page)
     await result.getByRole('button', { name: 'Hoá đơn VAT' }).click()
-    const dialog = page.getByRole('dialog').filter({ hasText: 'Hoá đơn điện tử' })
-    await expect(dialog.getByText('Hàng lên hoá đơn (1 dòng)')).toBeVisible()
-    await dialog.getByRole('textbox', { name: 'Mã số thuế' }).fill('12345')
-    await expect(dialog.getByText('MST phải 10 số')).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Phát hành hoá đơn' })).toBeDisabled()
-    await dialog.getByRole('textbox', { name: 'Mã số thuế' }).fill('0101234567')
-    await dialog.getByRole('textbox', { name: 'Tên công ty' }).fill('Công ty TNHH Thử')
-    await dialog.getByRole('button', { name: 'Phát hành hoá đơn' }).click()
-    await expect(dialog.getByTestId('einvoice-result')).toContainText('Số hoá đơn: 1001')
+    const dialog = page.getByRole('dialog').filter({ hasText: 'Khách xuất hoá đơn' })
+    await expect(dialog.getByText('Dòng gửi thuế (1/1)')).toBeVisible()
+    await dialog.getByRole('textbox', { name: 'Mã số thuế / CCCD' }).fill('12345')
+    await dialog.getByRole('button', { name: 'Gửi thuế', exact: true }).click()
+    await expect(dialog.getByText(/Mã số thuế phải có 10 số, 12 số/)).toBeVisible()
+    await dialog.getByRole('textbox', { name: 'Mã số thuế / CCCD' }).fill('0101234567')
+    await dialog.getByRole('button', { name: /Tra cứu/ }).click()
+    await expect(dialog.getByRole('textbox', { name: 'Tên công ty' })).toHaveValue('CÔNG TY TNHH THỬ NGHIỆM')
+    await dialog.getByRole('textbox', { name: 'Tên khách hàng (người mua)' }).fill('Nguyễn An')
+    await dialog.getByRole('button', { name: 'Gửi thuế', exact: true }).click()
+    await expect(page.getByText(/đã phát hành hoá đơn & gửi CQT thành công \(số 1001\)/)).toBeVisible()
   })
 
   test('đổi hàng: tra đơn ở màn hoàn, đổi sang món đắt hơn, chỉ trả phần chênh', async ({ page }) => {

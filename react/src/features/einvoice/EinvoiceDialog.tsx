@@ -1,49 +1,82 @@
-import { useEffect, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { Loader2, ReceiptText } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Loader2, ReceiptText, Search } from 'lucide-react'
 import { toast } from 'sonner'
-import { formatVnd, uuidv7 } from '@tgs/pos-core'
-import { api, ApiError } from '@/api/client'
-import { customerOverrideOf, einvoice, validTaxCode, type EinvoiceIssueResult, type EinvoiceReview, type EinvoiceSale } from '@/api/einvoice'
+import {
+  LOCK_LABEL, RETAIL_BUYER_LABEL, classifyReviewItem, formatVnd, isPlaceholderBuyerName, previewBuyerName, taxBuyerRequirement, taxDigits,
+  type BuyerField, type BuyerForm, type ItemClass,
+} from '@tgs/pos-core'
+import { ApiError } from '@/api/client'
+import { customerOverrideOf, einvoice, lookupTaxCode, notifySaleBillZalo, type EinvoiceItem, type EinvoiceReview, type EinvoiceSale, type TaxLookup } from '@/api/einvoice'
 import type { InvoiceBuyer, Order } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
+import { cn } from '@/lib/utils'
+import { sendTaxInBackground } from './sendInBackground'
 
-// Hoá đơn điện tử của một đơn (C5; docs 10 Q3 = A sửa lại): phát hành bằng tay từ POS, qua plugin tgs-viettel-invoice.
-// 1. Tra phiếu bán bản sao ở WP (đơn vừa bán thì đợi bản sao ghi xong).
-// 2. Đọc dòng hàng / quà / cờ dưới 24 tháng như màn review của POS cũ.
-// 3. Thu ngân sửa người mua (MST, tên công ty, địa chỉ, email), bỏ tick quà KM dưới 24 tháng không gửi thuế.
-// 4. Lưu người mua vào đơn PG (đi theo bản sao), rồi gọi plugin phát hành + gửi CQT. Hàng chính dưới 24 tháng → hỏi
-//    xác nhận. Lần trước dở dang → chỉ "Gửi lại" (plugin không phát hành trùng).
+// Màn "Khách xuất hoá đơn" (NT-BH-034 — làm y POS cũ: openItemReviewModal / proceedItemReview / _sendTaxAndPrintBills).
+// • Thanh toán xong ở shop có plugin Viettel: máy bán tự mở màn này (`onPrint` có), điền sẵn khách của đơn.
+//   "Gửi thuế & in bill" (Enter): kiểm luật người mua → hàng chính dưới 24 tháng thì bấm lần hai → in bill NGAY, đóng màn,
+//   phát hành chạy ngầm (sendInBackground: lưu người mua ở đơn PG, phát hành + gửi CQT, email PDF, Zalo).
+//   "Hủy gửi thuế" (Esc): in bill, đơn chờ gửi sau (màn Đơn hàng → Hoá đơn VAT), báo Zalo "hoãn".
+// • Mở tay từ màn kết quả / Đơn hàng (không có `onPrint`): cùng màn, nút "Gửi thuế", Esc = đóng.
+// • Viettel từ chối người mua / MST: `onBuyerError` mở lại màn với câu báo, sửa rồi gửi tiếp.
+// Tra MST: nút "Tra cứu" + tự tra khi rời ô (đường tra + bộ nhớ đệm của website); tự điền, khoá Tên công ty / Địa chỉ.
 
-type Props = { order: Order | null; onClose: () => void }
+type Props = {
+  order: Order | null
+  onClose: () => void
+  /** Có = mở sau thanh toán: in bill trước khi gửi thuế / khi huỷ gửi thuế. */
+  onPrint?: () => void
+  /** Câu báo khi mở lại để sửa người mua (Viettel từ chối). */
+  message?: string
+  onBuyerError?: (order: Order, message: string) => void
+}
 
-export function EinvoiceDialog({ order, onClose }: Props) {
+export function EinvoiceDialog({ order, onClose, onPrint, message, onBuyerError }: Props) {
+  // Esc / bấm ra ngoài: ở luồng sau thanh toán = "Hủy gửi thuế" (vẫn in bill); mở tay = đóng.
+  const cancelRef = useRef<() => void>(onClose)
   return (
-    <Dialog open={order !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-2xl">{order && <Panel key={order.id} order={order} onClose={onClose} />}</DialogContent>
+    <Dialog open={order !== null} onOpenChange={(o) => !o && cancelRef.current()}>
+      <DialogContent className="sm:max-w-3xl">
+        {order && <Panel key={order.id} order={order} onClose={onClose} onPrint={onPrint} message={message} onBuyerError={onBuyerError} cancelRef={cancelRef} />}
+      </DialogContent>
     </Dialog>
   )
 }
 
 const MAX_WAIT = 5
+type Line = EinvoiceItem & ItemClass
 
-function Panel({ order: initial, onClose }: { order: Order; onClose: () => void }) {
-  const qc = useQueryClient()
-  const [order, setOrder] = useState(initial)
+function initialForm(o: Order): BuyerForm {
+  const b = o.invoiceBuyer ?? {}
+  const c = o.customer
+  const name = b.name ?? (o.customer.id && !isPlaceholderBuyerName(c.name) ? c.name : '')
+  return {
+    taxCode: b.taxCode ?? c.taxCode ?? '',
+    name,
+    companyName: b.companyName ?? c.companyName ?? '',
+    address: b.address ?? c.address ?? '',
+    phone: b.phone ?? c.phone ?? '',
+    email: b.email ?? c.email ?? '',
+  }
+}
+
+function Panel({ order, onClose, onPrint, message, onBuyerError, cancelRef }: Required<Pick<Props, 'onClose'>> & Omit<Props, 'order' | 'onClose'> & { order: Order; cancelRef: { current: () => void } }) {
   const [sale, setSale] = useState<EinvoiceSale | null>(null)
   const [review, setReview] = useState<EinvoiceReview | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [tries, setTries] = useState(0)
-  const [buyer, setBuyer] = useState<InvoiceBuyer>(initial.invoiceBuyer ?? {})
-  const [excluded, setExcluded] = useState<Set<string>>(new Set(initial.invoiceBuyer?.excludedSkus ?? []))
-  const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState<EinvoiceIssueResult | null>(null)
-  const [askUnder24, setAskUnder24] = useState<string[] | null>(null)
+  const [form, setForm] = useState<BuyerForm>(() => initialForm(order))
+  const [lines, setLines] = useState<Line[]>([])
+  const [lookup, setLookup] = useState<TaxLookup | null>(null)
+  const [looking, setLooking] = useState(false)
+  const [problem, setProblem] = useState<{ field: BuyerField; message: string }>({ field: '', message: message ?? '' })
+  const [confirmStep, setConfirmStep] = useState(false)
+  const inputs = useRef<Partial<Record<BuyerField, HTMLInputElement | null>>>({})
+  const afterPay = !!onPrint
 
-  // Bước 1–2: phiếu bán bản sao + dữ liệu review. Bản sao chưa có thì hỏi lại 2 giây một lần, tối đa MAX_WAIT lần.
+  // Phiếu bán bản sao ở WP + dữ liệu review. Bản sao chưa ghi xong thì hỏi lại 2 giây một lần, tối đa MAX_WAIT lần.
   useEffect(() => {
     let alive = true
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -60,16 +93,22 @@ function Panel({ order: initial, onClose }: { order: Order; onClose: () => void 
         if (!alive) return
         setReview(r)
         const c = r.customer
-        setBuyer((b) => ({
-          name: b.name ?? (c.name && c.name !== 'Khách lẻ' ? c.name : ''),
-          companyName: b.companyName ?? c.company_name,
-          taxCode: b.taxCode ?? c.tax_code,
-          address: b.address ?? c.address,
-          phone: b.phone ?? c.phone,
-          email: b.email ?? c.email,
-          ...(b.excludedSkus ? { excludedSkus: b.excludedSkus } : {}),
+        setForm((f) => ({
+          taxCode: f.taxCode || c.tax_code,
+          name: f.name || (c.name && !isPlaceholderBuyerName(c.name) ? c.name : ''),
+          companyName: f.companyName || c.company_name,
+          address: f.address || c.address,
+          phone: f.phone || c.phone,
+          email: f.email || c.email,
         }))
-        setExcluded((ex) => new Set([...ex, ...r.gift_items.filter((g) => g.is_under24_promo_danger).map((g) => g.sku)]))
+        const ctx = { hasUnder24Main: r.has_under24_main, under24MainSkus: r.under24_main_skus, under24MainProductIds: r.under24_main_product_ids ?? [] }
+        const saved = new Set(order.invoiceBuyer?.excludedSkus ?? [])
+        const seen = new Set<number>()
+        setLines([...r.main_items, ...r.gift_items].filter((it) => !seen.has(it.item_id) && seen.add(it.item_id)).map((it) => {
+          const k = classifyReviewItem(it, ctx)
+          // Dòng 0đ bật / tắt được: lần trước thu ngân đã bỏ thì giữ bỏ.
+          return { ...it, ...k, excluded: k.excluded || (!k.lockedOff && !k.lockedOn && saved.has(it.sku)) }
+        }))
       } catch (e) {
         if (alive) setLoadError(e instanceof ApiError ? e.message : 'Không đọc được đơn')
       }
@@ -78,175 +117,228 @@ function Panel({ order: initial, onClose }: { order: Order; onClose: () => void 
       alive = false
       if (timer) clearTimeout(timer)
     }
-  }, [order.id, tries])
+  }, [order.id, order.invoiceBuyer?.excludedSkus, tries])
 
-  const taxOk = validTaxCode(buyer.taxCode ?? '')
-  const field = (k: keyof InvoiceBuyer, label: string, type = 'text') => (
-    <label className="grid gap-1 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <Input type={type} value={String(buyer[k] ?? '')} aria-label={label} onChange={(e) => setBuyer((b) => ({ ...b, [k]: e.target.value }))} />
-    </label>
-  )
+  const locked = {
+    companyName: !!(lookup?.found && lookup.info?.company_name.trim()),
+    address: !!(lookup?.found && lookup.info?.address.trim()),
+  }
+  const toSend = lines.filter((l) => !l.excluded)
+  const sendTotal = toSend.reduce((t, l) => t + Math.max(0, l.price * l.quantity - l.discount_amount), 0)
+  const hasUnder24 = !!review?.has_under24_main
 
-  async function issue(forceUnder24: boolean) {
-    if (!sale?.saleLedgerId || !review) return
-    setBusy(true)
-    setResult(null)
+  function set(k: keyof BuyerForm, v: string) {
+    setForm((f) => ({ ...f, [k]: v }))
+    if (problem.field === k) setProblem({ field: '', message: '' })
+    if (k === 'taxCode' && taxDigits(v) !== lookup?.queried) setLookup(null)
+  }
+
+  /** Tra MST: bấm nút = luôn tra lại; rời ô = chỉ khi mã đổi (giữ phần thu ngân vừa sửa tay). */
+  async function doLookup(force: boolean) {
+    const digits = taxDigits(form.taxCode)
+    if (!digits || (!force && lookup?.queried === digits && !lookup.error)) return
+    setLooking(true)
     try {
-      // Người mua + dòng không gửi thuế lưu ở đơn PG trước (Q3), rồi mới phát hành.
-      const payload: InvoiceBuyer = { ...buyer, excludedSkus: [...excluded], ...(forceUnder24 ? { under24Confirmed: true } : {}) }
-      const saved = await api.post<Order>(`/pos/orders/${order.id}/invoice-buyer`, payload, { idempotencyKey: uuidv7() })
-      setOrder(saved.data)
-      const excludedIds = review.gift_items.filter((g) => excluded.has(g.sku)).map((g) => g.item_id)
-      const r = await einvoice.issue({ saleLedgerId: sale.saleLedgerId, customer: customerOverrideOf(buyer), excludedItemIds: excludedIds, forceUnder24 })
-      if (!r.ok && r.needConfirm) {
-        setAskUnder24(r.under24Skus ?? [])
-        return
+      const r = await lookupTaxCode(digits)
+      setLookup(r)
+      if (r.found && r.info) {
+        const info = r.info
+        setForm((f) => ({
+          ...f,
+          ...(info.company_name ? { companyName: info.company_name } : {}),
+          ...(info.address ? { address: info.address } : {}),
+          // Tra ra doanh nghiệp: dọn nhãn khách lẻ để thu ngân gõ thẳng tên người mua (không chép tên công ty sang).
+          ...(isPlaceholderBuyerName(f.name) ? { name: '' } : {}),
+        }))
       }
-      setResult(r)
-      if (r.ok) void qc.invalidateQueries({ queryKey: ['orders'] })
-    } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Không phát hành được')
     } finally {
-      setBusy(false)
+      setLooking(false)
     }
   }
 
-  async function retry() {
-    if (!sale?.saleLedgerId) return
-    setBusy(true)
-    try {
-      setResult(await einvoice.retry(sale.saleLedgerId, customerOverrideOf(buyer)))
-    } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Không gửi lại được')
-    } finally {
-      setBusy(false)
+  function printBill() {
+    onPrint?.()
+  }
+
+  function cancel() {
+    if (afterPay) {
+      printBill()
+      void notifySaleBillZalo(sale?.saleLedgerId, 'deferred')
+      toast.info('Đã hoãn gửi thuế. Đơn vẫn lưu đầy đủ — vào màn Đơn hàng (nút Hoá đơn VAT) để gửi lại khi cần.')
     }
+    onClose()
+  }
+  // Esc / bấm ra ngoài hộp gọi đúng "Hủy gửi thuế" của màn đang mở.
+  useEffect(() => {
+    cancelRef.current = cancel
+  })
+
+  function send(e?: FormEvent) {
+    e?.preventDefault()
+    if (!review || !sale?.saleLedgerId || looking) return
+    const req = taxBuyerRequirement(form)
+    if (req.field) {
+      setProblem(req)
+      setConfirmStep(false)
+      inputs.current[req.field]?.focus()
+      return
+    }
+    setProblem({ field: '', message: '' })
+    // Hàng chính dưới 24 tháng: Enter lần 1 hiện cảnh báo, lần 2 mới gửi.
+    if (hasUnder24 && !confirmStep) {
+      setConfirmStep(true)
+      return
+    }
+    if (review.nothing_to_send || toSend.length === 0) {
+      printBill()
+      void notifySaleBillZalo(sale.saleLedgerId, 'no_tax')
+      toast.info(review.nothing_to_send || lines.every((l) => l.is_no_tax)
+        ? 'Đơn không còn dòng nào phải khai — toàn bộ nằm ở bill Z, xử lý nội bộ.'
+        : 'Mọi dòng đều đã bỏ khai thuế — đơn này không phát hành hoá đơn, xử lý nội bộ.')
+      onClose()
+      return
+    }
+    const excluded = lines.filter((l) => l.excluded)
+    const buyer: InvoiceBuyer = {
+      ...Object.fromEntries(Object.entries(form).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v)),
+      excludedSkus: [...new Set(excluded.filter((l) => !l.is_no_tax).map((l) => l.sku))],
+      ...(hasUnder24 ? { under24Confirmed: true } : {}),
+    }
+    // In bill NGAY, đóng màn; phát hành chạy ngầm (không await).
+    printBill()
+    void sendTaxInBackground({
+      order, saleLedgerId: sale.saleLedgerId, buyer, customer: customerOverrideOf(form), excludedItemIds: excluded.map((l) => l.item_id),
+      ...(onBuyerError ? { onBuyerError } : {}),
+    })
+    toast.message(`Đơn ${order.code}: đang gửi thuế ngầm…`)
+    onClose()
+  }
+
+  const field = (k: Exclude<keyof BuyerForm, 'phone'> | 'phone', label: string, opts: { type?: string; readOnly?: boolean; onBlur?: () => void; className?: string } = {}) => {
+    const err = problem.field === k
+    return (
+      <label className={cn('grid gap-1 text-sm', opts.className)}>
+        <span className={cn('text-muted-foreground', err && 'text-destructive')}>{label}</span>
+        <Input
+          ref={(el) => {
+            if (k !== 'phone' && k !== 'companyName') inputs.current[k as BuyerField] = el
+          }}
+          type={opts.type ?? 'text'}
+          value={String(form[k] ?? '')}
+          aria-label={label}
+          aria-invalid={err || undefined}
+          readOnly={opts.readOnly}
+          className={cn(err && 'border-destructive ring-1 ring-destructive', opts.readOnly && 'bg-muted')}
+          onChange={(e) => set(k, e.target.value)}
+          onBlur={opts.onBlur}
+        />
+        {err && <span className="text-xs text-destructive" role="alert">{problem.message}</span>}
+      </label>
+    )
   }
 
   const waiting = sale && !sale.mirrored
-  const done = result?.ok
+  const preview = useMemo(() => ({ name: previewBuyerName(form.name, form.taxCode) }), [form.name, form.taxCode])
   return (
-    <>
+    <form onSubmit={send}>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
-          <ReceiptText className="size-5" /> Hoá đơn điện tử — đơn {order.code}
+          <ReceiptText className="size-5" /> Khách xuất hoá đơn — đơn {order.code}
         </DialogTitle>
-        <DialogDescription>Phát hành qua plugin hoá đơn Viettel ở WP, gửi cơ quan thuế ngay. Phát hành trong ngày bán.</DialogDescription>
+        <DialogDescription>Gửi thuế qua plugin hoá đơn Viettel ở website. Bill in ngay, hoá đơn phát hành chạy ngầm.</DialogDescription>
       </DialogHeader>
 
+      {problem.message && !problem.field && (
+        <p role="alert" className="mb-2 rounded-md bg-destructive/10 p-2 text-sm text-destructive">{problem.message}</p>
+      )}
       {loadError ? (
-        <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-          {loadError}
-        </p>
+        <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{loadError}</p>
       ) : waiting ? (
         <div className="space-y-2 text-sm">
-          <p className="flex items-center gap-2">
-            {tries < MAX_WAIT && <Loader2 className="size-4 animate-spin" />} Đơn đang được đồng bộ sang WP…
-          </p>
-          {tries >= MAX_WAIT && (
-            <Button variant="outline" onClick={() => setTries(0)}>
-              Thử lại
-            </Button>
-          )}
+          <p className="flex items-center gap-2">{tries < MAX_WAIT && <Loader2 className="size-4 animate-spin" />} Đơn đang được đồng bộ sang website…</p>
+          {tries >= MAX_WAIT && <Button type="button" variant="outline" onClick={() => setTries(0)}>Thử lại</Button>}
         </div>
       ) : !review ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Đang đọc đơn…
-        </p>
-      ) : review.nothing_to_send ? (
-        <p className="rounded-md bg-muted p-3 text-sm">Đơn không có dòng nào phải gửi thuế (toàn bộ ở bill Z, xử lý nội bộ).</p>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Đang đọc đơn…</p>
       ) : (
-        <div className="space-y-4">
-          <section className="grid gap-3 sm:grid-cols-2">
-            {field('name', 'Người mua')}
-            {field('companyName', 'Tên công ty')}
-            <div>
-              {field('taxCode', 'Mã số thuế')}
-              {!taxOk && <p className="text-xs text-destructive">MST phải 10 số, hoặc 10 số + 3 số chi nhánh.</p>}
-            </div>
-            {field('email', 'Email nhận hoá đơn', 'email')}
-            <div className="sm:col-span-2">{field('address', 'Địa chỉ')}</div>
-          </section>
-          <section>
-            <h3 className="mb-1 text-sm font-medium">Hàng lên hoá đơn ({review.main_items.length} dòng)</h3>
-            <ul className="max-h-40 overflow-auto rounded-md border text-sm">
-              {review.main_items.map((it) => (
-                <li key={it.item_id} className="flex justify-between gap-2 border-b px-3 py-1 last:border-0">
-                  <span>
-                    {it.name} × {it.quantity}
-                    {review.under24_main_skus.includes(it.sku) && <span className="ml-2 text-xs text-destructive">dưới 24 tháng</span>}
-                    {it.is_no_tax && <span className="ml-2 text-xs text-muted-foreground">mã không gửi thuế, không lên hoá đơn</span>}
-                  </span>
-                  <span>{formatVnd(it.price * it.quantity - it.discount_amount)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-          {review.gift_items.length > 0 && (
-            <section>
-              <h3 className="mb-1 text-sm font-medium">Quà tặng</h3>
-              <ul className="space-y-1 text-sm">
-                {review.gift_items.map((g) => (
-                  <li key={g.item_id}>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={g.is_no_tax || excluded.has(g.sku)}
-                        disabled={g.is_no_tax}
-                        onChange={(e) =>
-                          setExcluded((s) => {
-                            const n = new Set(s)
-                            if (e.target.checked) n.add(g.sku)
-                            else n.delete(g.sku)
-                            return n
-                          })
-                        }
-                      />
-                      {g.name} × {g.quantity} — {g.is_no_tax ? 'mã không gửi thuế' : 'không gửi thuế (KM sữa dưới 24 tháng)'}
-                    </label>
-                  </li>
-                ))}
-              </ul>
+        <div className="grid gap-4 md:grid-cols-[1fr_18rem]">
+          <div className="space-y-3">
+            <section className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1 sm:col-span-2">
+                <div className="flex items-end gap-2">
+                  {field('taxCode', 'Mã số thuế / CCCD', { onBlur: () => void doLookup(false), className: 'flex-1' })}
+                  <Button type="button" variant="outline" disabled={looking || !taxDigits(form.taxCode)} onClick={() => void doLookup(true)}>
+                    {looking ? <Loader2 className="animate-spin" /> : <Search />} Tra cứu
+                  </Button>
+                </div>
+                {lookup?.error && <span className="text-xs text-destructive">{lookup.error}</span>}
+                {lookup?.warning && <span className="text-xs text-amber-600" role="status">{lookup.warning}</span>}
+              </div>
+              {field('name', 'Tên khách hàng (người mua)')}
+              {field('companyName', 'Tên công ty', { readOnly: locked.companyName })}
+              {field('address', 'Địa chỉ', { readOnly: locked.address, className: 'sm:col-span-2' })}
+              {field('phone', 'Số điện thoại', { type: 'tel' })}
+              {field('email', 'Email nhận hoá đơn', { type: 'email' })}
             </section>
-          )}
-          {result && (
-            <p role="status" className={result.ok ? 'rounded-md bg-success/10 p-3 text-sm' : 'rounded-md bg-destructive/10 p-3 text-sm text-destructive'} data-testid="einvoice-result">
-              {result.message}
-              {result.ok && result.invoiceNo ? ` Số hoá đơn: ${result.invoiceNo}.` : ''}
-            </p>
-          )}
+            {review.nothing_to_send ? (
+              <p className="rounded-md bg-muted p-3 text-sm">Đơn không có dòng nào phải gửi thuế (toàn bộ ở bill Z, xử lý nội bộ).</p>
+            ) : (
+              <section>
+                <h3 className="mb-1 text-sm font-medium">Dòng gửi thuế ({toSend.length}/{lines.length})</h3>
+                <ul className="max-h-48 overflow-auto rounded-md border text-sm">
+                  {lines.map((l) => (
+                    <li key={l.item_id} className="flex items-center justify-between gap-2 border-b px-3 py-1 last:border-0">
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`Gửi thuế ${l.sku}`}
+                          checked={!l.excluded}
+                          disabled={l.lockedOff || l.lockedOn}
+                          onChange={(e) => setLines((ls) => ls.map((x) => (x.item_id === l.item_id ? { ...x, excluded: !e.target.checked } : x)))}
+                        />
+                        <span>
+                          {l.name} × {l.quantity}
+                          {review.under24_main_skus.includes(l.sku) && !l.is_gift && <span className="ml-2 text-xs text-destructive">dưới 24 tháng</span>}
+                          {l.lockReason && l.lockReason !== 'paid' && <span className="ml-2 text-xs text-muted-foreground">{LOCK_LABEL[l.lockReason]}</span>}
+                        </span>
+                      </label>
+                      <span>{formatVnd(Math.max(0, l.price * l.quantity - l.discount_amount))}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {confirmStep && (
+              <p role="alert" className="rounded-md bg-amber-500/15 p-2 text-sm text-amber-700">
+                Đơn có sữa dưới 24 tháng ({review.under24_main_skus.join(', ')}). Kiểm lại dòng gửi thuế — bấm "Gửi thuế" lần nữa (Enter) để gửi.
+              </p>
+            )}
+          </div>
+          <aside aria-label="Bản xem trước hoá đơn" className="space-y-1 rounded-md border bg-muted/30 p-3 text-xs">
+            <p className="font-medium">Bản xem trước</p>
+            <p>Họ tên người mua: <b className={cn(preview.name.startsWith('⚠') && 'text-destructive')}>{preview.name}</b></p>
+            {form.companyName?.trim() && <p>Tên đơn vị: {form.companyName}</p>}
+            {form.taxCode?.trim() && <p>Mã số thuế: {form.taxCode}</p>}
+            {form.address?.trim() && <p>Địa chỉ: {form.address}</p>}
+            {form.phone?.trim() && <p>SĐT: {form.phone}</p>}
+            {form.email?.trim() && <p>Email: {form.email}</p>}
+            <ul className="mt-2 space-y-0.5 border-t pt-1">
+              {toSend.map((l) => <li key={l.item_id} className="flex justify-between gap-2"><span className="truncate">{l.name} × {l.quantity}</span><span>{formatVnd(Math.max(0, l.price * l.quantity - l.discount_amount))}</span></li>)}
+            </ul>
+            <p className="flex justify-between border-t pt-1 font-medium"><span>Tổng</span><span>{formatVnd(sendTotal)}</span></p>
+            {!form.name?.trim() && !form.taxCode?.trim() && <p className="text-muted-foreground">Không có tên người mua → hoá đơn ghi "{RETAIL_BUYER_LABEL}".</p>}
+          </aside>
         </div>
       )}
 
-      <DialogFooter className="gap-2">
-        <Button variant="outline" onClick={onClose}>
-          Đóng
+      <DialogFooter className="mt-3 gap-2">
+        <Button type="button" variant="outline" onClick={cancel}>
+          {afterPay ? 'Hủy gửi thuế (Esc)' : 'Đóng'}
         </Button>
-        {review && !review.nothing_to_send && !done && (
-          result && !result.ok && (result.requiresRetry || result.step === 'send_cqt' || result.step === 'issue') ? (
-            <Button disabled={busy} onClick={() => void retry()}>
-              {busy ? 'Đang gửi…' : 'Gửi lại'}
-            </Button>
-          ) : (
-            <Button disabled={busy || !taxOk} onClick={() => void issue(false)}>
-              {busy ? 'Đang phát hành…' : 'Phát hành hoá đơn'}
-            </Button>
-          )
-        )}
+        <Button type="submit" disabled={!review || !sale?.saleLedgerId || looking}>
+          {afterPay ? 'Gửi thuế & in bill (Enter)' : 'Gửi thuế'}
+        </Button>
       </DialogFooter>
-
-      <ConfirmDialog
-        open={askUnder24 !== null}
-        onOpenChange={(o) => !o && setAskUnder24(null)}
-        title="Hàng chính dưới 24 tháng tuổi"
-        description={`Đơn có sản phẩm chính dưới 24 tháng (${(askUnder24 ?? []).join(', ')}). Xác nhận vẫn phát hành hoá đơn?`}
-        confirmLabel="Vẫn phát hành"
-        onConfirm={() => {
-          setAskUnder24(null)
-          void issue(true)
-        }}
-      />
-    </>
+    </form>
   )
 }

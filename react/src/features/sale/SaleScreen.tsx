@@ -23,6 +23,8 @@ import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { CashDialog } from '@/features/checkout/CashDialog'
 import { QrDialog } from '@/features/checkout/QrDialog'
 import { EinvoiceDialog } from '@/features/einvoice/EinvoiceDialog'
+import { afterPayEinvoiceOrder } from '@/features/einvoice/autoOpen'
+import { hasEinvoice } from '@/api/einvoice'
 import { SplitDialog } from '@/features/checkout/SplitDialog'
 import { ResultDialog } from '@/features/checkout/ResultDialog'
 import { VerifyDialog } from '@/features/checkout/VerifyDialog'
@@ -82,7 +84,10 @@ export default function SaleScreen() {
   const nameOf = (sku: string) => tab.lines.find((l) => l.product.sku === sku)?.product.name ?? sku
   const checkout = useCheckout(nameOf)
   const [payOpen, setPayOpen] = useState<'cash' | 'split' | null>(null)
-  const [einvoiceOrder, setEinvoiceOrder] = useState<Order | null>(null)
+  // Hoá đơn VAT mở tay (nút ở màn kết quả) hoặc mở lại để sửa người mua khi Viettel từ chối (NT-BH-034).
+  const [einvoiceOrder, setEinvoiceOrder] = useState<{ order: Order; message?: string } | null>(null)
+  // NT-BH-034: đơn đã qua màn "Khách xuất hoá đơn" tự mở sau thanh toán (gửi thuế hoặc huỷ gửi thuế).
+  const [einvoiceHandled, setEinvoiceHandled] = useState<string | null>(null)
   const [verifying, setVerifying] = useState(false)
   const [issues, setIssues] = useState<{ changes: CartIssue[]; blockers: CartIssue[] }>({ changes: [], blockers: [] })
   // Khung màn cũ: Toàn cảnh, hộp Khuyến mãi, menu Lý do xuất, thu gọn khung thanh toán, hình thức TT của nút Thanh toán.
@@ -264,6 +269,9 @@ export default function SaleScreen() {
   const receipt = checkout.result && receiptCtx ? buildReceipt(checkout.result.order, receiptCtx) : null
   // Bill Z in liền sau bill chính, cùng một lượt in (POS cũ).
   const zReceipt = checkout.result && receiptCtx ? buildZReceipt(checkout.result.order, receiptCtx) : null
+  const printBill = () => receipt && void printReceipt(zReceipt ? [receipt, zReceipt] : receipt)
+  // NT-BH-034 (như POS cũ openPaidReceiptWithViettelReview): shop có plugin Viettel → thanh toán xong tự mở màn "Khách xuất hoá đơn".
+  const afterPayEinvoice = afterPayEinvoiceOrder(checkout.result?.order, hasEinvoice(), einvoiceHandled)
 
   const reasons = BOOT?.exportReasons?.length ? BOOT.exportReasons : [{ code: 'XBA', label: 'Xuất bán tại Cửa hàng' }]
   const reasonCode = tab.exportReason ?? reasons[0]!.code
@@ -679,7 +687,21 @@ export default function SaleScreen() {
           checkout.pay(tab, { mode: 'split', parts }, priced, usedVoucherCodes)
         }}
       />
-      <EinvoiceDialog order={einvoiceOrder} onClose={() => setEinvoiceOrder(null)} />
+      {afterPayEinvoice && !einvoiceOrder ? (
+        <EinvoiceDialog
+          order={afterPayEinvoice}
+          onPrint={printBill}
+          onClose={() => setEinvoiceHandled(afterPayEinvoice.id)}
+          onBuyerError={(order, message) => setEinvoiceOrder({ order, message })}
+        />
+      ) : (
+        <EinvoiceDialog
+          order={einvoiceOrder?.order ?? null}
+          {...(einvoiceOrder?.message ? { message: einvoiceOrder.message } : {})}
+          onClose={() => setEinvoiceOrder(null)}
+          onBuyerError={(order, message) => setEinvoiceOrder({ order, message })}
+        />
+      )}
       <QrDialog
         order={checkout.qrPending?.order ?? null}
         onPaid={checkout.qrPaid}
@@ -694,14 +716,14 @@ export default function SaleScreen() {
         }}
       />
       <ResultDialog
-        result={checkout.result}
+        result={afterPayEinvoice ? null : checkout.result}
         receipt={receipt}
         zReceipt={zReceipt}
-        onPrint={() => receipt && void printReceipt(zReceipt ? [receipt, zReceipt] : receipt)}
+        onPrint={printBill}
         onEinvoice={() => {
           const o = checkout.result?.order
           checkout.clearResult()
-          if (o) setEinvoiceOrder(o)
+          if (o) setEinvoiceOrder({ order: o })
         }}
         onClose={() => {
           checkout.clearResult()

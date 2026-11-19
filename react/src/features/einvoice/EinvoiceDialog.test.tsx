@@ -1,0 +1,220 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CORE_VERSION, cartTotals, uuidv7 } from '@tgs/pos-core'
+import { exchangeTicket } from '@/api/auth'
+import { api } from '@/api/client'
+import { lookupTaxCode, validTaxCode } from '@/api/einvoice'
+import { submitOrder } from '@/api/orders'
+import type { Bootstrap, Order, OrderDraft } from '@/api/types'
+import { buildDraft, customerInvoiceInfo, localBusinessDate } from '@/features/checkout/checkout'
+import { db, resetDb } from '@/mocks/db'
+import { server } from '@/mocks/node'
+import { setLatency, setScenarios } from '@/mocks/scenarios'
+import { afterPayEinvoiceOrder } from './autoOpen'
+import { EinvoiceDialog } from './EinvoiceDialog'
+
+// NT-BH-034: màn "Khách xuất hoá đơn" làm y POS cũ — tự mở sau thanh toán, điền sẵn khách, tra MST, luật bắt buộc, in bill
+// trước + phát hành ngầm (email PDF, Zalo), huỷ gửi thuế, dưới 24 tháng bấm 2 lần, Viettel từ chối MST → mở lại form.
+
+let boot: Bootstrap
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterAll(() => server.close())
+beforeEach(async () => {
+  resetDb()
+  setScenarios([])
+  setLatency(0)
+  await exchangeTicket('test-ticket')
+  boot = await api.get<Bootstrap>('/pos/bootstrap')
+})
+afterEach(() => server.resetHandlers())
+
+async function sell(customer: OrderDraft['customer'] = { retail: true }): Promise<Order> {
+  const p = db.products.find((x) => x.sendTax && x.taxRate !== null && (db.stock.get(x.sku) ?? 0) >= 3)!
+  const { total } = cartTotals([{ sku: p.sku, unitPrice: p.price, qty: 1, taxRate: p.taxRate }])
+  return (await submitOrder({
+    id: uuidv7(), reservedCode: boot.reservedCodes.sale[0], businessDate: localBusinessDate(), shiftId: boot.openShift!.id, exportReasonCode: 'XBA',
+    customer, lines: [{ lineId: uuidv7(), productId: p.id, sku: p.sku, unitName: p.unitName, unitQty: 1, clientUnitPrice: p.price }],
+    promotionSelections: [], payment: { mode: 'cash', cashGiven: total }, clientTotal: total, coreVersion: CORE_VERSION, promotionsVersion: boot.promotionsVersion,
+  }, uuidv7())).order
+}
+
+function open(order: Order, props: { onPrint?: () => void; onClose?: () => void; onBuyerError?: (o: Order, m: string) => void } = {}) {
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <EinvoiceDialog order={order} onClose={props.onClose ?? (() => {})} {...(props.onPrint ? { onPrint: props.onPrint } : {})} {...(props.onBuyerError ? { onBuyerError: props.onBuyerError } : {})} />
+    </QueryClientProvider>,
+  )
+}
+const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement
+const type = (label: string, value: string) => fireEvent.change(input(label), { target: { value } })
+const ledgerOf = (o: Order) => db.einvoiceLedger.get(o.id)!
+/** Đợi màn đọc xong đơn (form hiện) rồi trả nút gửi. */
+async function ready(name: RegExp = /Gửi thuế & in bill/) {
+  await screen.findByLabelText('Mã số thuế / CCCD', {}, { timeout: 3000 })
+  return screen.getByRole('button', { name })
+}
+
+describe('tự mở màn sau thanh toán', () => {
+  it('shop có Viettel + đơn hoàn tất → mở; đơn chờ QR / shop không có plugin / đơn đã qua màn → không', async () => {
+    const o = await sell()
+    expect(afterPayEinvoiceOrder(o, true, null)).toBe(o)
+    expect(afterPayEinvoiceOrder(o, false, null)).toBeNull()
+    expect(afterPayEinvoiceOrder(o, true, o.id)).toBeNull()
+    expect(afterPayEinvoiceOrder({ ...o, status: 'awaiting_payment' }, true, null)).toBeNull()
+    expect(afterPayEinvoiceOrder(null, true, null)).toBeNull()
+  })
+
+  it('hồ sơ khách lúc bán (MST, email, địa chỉ, tên công ty) đi theo đơn → màn điền sẵn khách của đơn', async () => {
+    const c = db.customers[0]!
+    const extra = customerInvoiceInfo({ taxCode: ' 0101234567 ', email: 'kt@cty.vn', address: '', companyName: 'Cty A' })
+    expect(extra).toEqual({ taxCode: '0101234567', email: 'kt@cty.vn', companyName: 'Cty A' })
+    const draft = buildDraft({ id: uuidv7(), lines: [], customer: { id: c.id, name: c.name, phone: c.phone, ...extra } } as never, { businessDate: '2026-11-19', shiftId: 's', minTotal: 0 } as never, { mode: 'cash', cashGiven: 0 })
+    expect(draft.customer).toEqual({ partnerId: c.id, ...extra })
+    const o = await sell({ partnerId: c.id, ...extra, address: '5 Phố Khách' })
+    expect(o.customer).toMatchObject({ id: c.id, taxCode: '0101234567', email: 'kt@cty.vn', address: '5 Phố Khách' })
+    open(o, { onPrint: () => {} })
+    await ready()
+    await waitFor(() => expect(input('Mã số thuế / CCCD').value).toBe('0101234567'))
+    expect(input('Email nhận hoá đơn').value).toBe('kt@cty.vn')
+    expect(input('Địa chỉ').value).toBe('5 Phố Khách')
+    expect(input('Tên khách hàng (người mua)').value).toBe(c.name)
+    expect(input('Số điện thoại').value).toBe(c.phone)
+  })
+})
+
+describe('tra mã số thuế', () => {
+  it('nhập MST doanh nghiệp, bấm Tra cứu → tự điền + khoá Tên công ty, Địa chỉ; nhãn "Khách lẻ" bị dọn', async () => {
+    const o = await sell()
+    open(o, { onPrint: () => {} })
+    await ready()
+    type('Tên khách hàng (người mua)', 'Khách lẻ')
+    type('Mã số thuế / CCCD', '0101234567')
+    fireEvent.click(screen.getByRole('button', { name: /Tra cứu/ }))
+    await waitFor(() => expect(input('Tên công ty').value).toBe('CÔNG TY TNHH THỬ NGHIỆM'))
+    expect(input('Địa chỉ').value).toBe('1 Phố Thử, Hà Nội')
+    expect(input('Tên công ty').readOnly).toBe(true)
+    expect(input('Địa chỉ').readOnly).toBe(true)
+    expect(input('Tên khách hàng (người mua)').value).toBe('')
+  })
+
+  it('doanh nghiệp ngừng hoạt động → cảnh báo; mã 12 số không tra; mã 10 / 12 / 13 số hợp lệ', async () => {
+    expect((await lookupTaxCode('0109999999')).warning).toMatch(/Ngừng hoạt động/)
+    expect(await lookupTaxCode('001099012345')).toMatchObject({ found: false, warning: expect.stringMatching(/căn cước/) })
+    expect((await lookupTaxCode('12345')).error).toMatch(/10 số, 12 số/)
+    for (const v of ['0101234567', '001099012345', '0101234567001', '0101234567-001']) expect(validTaxCode(v)).toBe(true)
+    expect(validTaxCode('01012345678')).toBe(false)
+  })
+})
+
+describe('luật bắt buộc — báo đỏ đúng ô, không gửi', () => {
+  it('MST có nhưng tên là "Khách lẻ" / thiếu địa chỉ; CCCD 12 số thiếu email', async () => {
+    const o = await sell()
+    const onPrint = vi.fn()
+    open(o, { onPrint })
+    const send = await ready()
+    type('Mã số thuế / CCCD', '0101234567')
+    type('Tên khách hàng (người mua)', 'Khách lẻ')
+    fireEvent.click(send)
+    expect(await screen.findByText(/không được để "Khách lẻ"/)).toBeInTheDocument()
+    expect(input('Tên khách hàng (người mua)')).toHaveAttribute('aria-invalid', 'true')
+    type('Tên khách hàng (người mua)', 'Nguyễn An')
+    fireEvent.click(send)
+    expect(await screen.findByText(/phải nhập Địa chỉ/)).toBeInTheDocument()
+    type('Mã số thuế / CCCD', '001099012345')
+    type('Địa chỉ', '1 Phố')
+    fireEvent.click(send)
+    expect(await screen.findByText(/phải nhập Email/)).toBeInTheDocument()
+    expect(onPrint).not.toHaveBeenCalled()
+    expect(db.einvoices.size).toBe(0)
+  })
+})
+
+describe('Gửi thuế & in bill — in trước, phát hành ngầm', () => {
+  it('CCCD 12 số + email: bill in ngay, màn đóng; hoá đơn phát hành ngầm, email PDF tới khách, báo Zalo', async () => {
+    const o = await sell()
+    const onPrint = vi.fn()
+    const onClose = vi.fn()
+    open(o, { onPrint, onClose })
+    const send = await ready()
+    type('Mã số thuế / CCCD', '001099012345')
+    type('Tên khách hàng (người mua)', 'Nguyễn Thị Mai')
+    type('Địa chỉ', '1 Phố Thử')
+    type('Email nhận hoá đơn', 'mai@example.test')
+    fireEvent.click(send)
+    expect(onPrint).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    const id = ledgerOf(o)
+    await waitFor(() => expect(db.einvoices.get(id)?.state).toBe('done'))
+    expect(db.einvoices.get(id)!.buyer).toMatchObject({ customer_tax_code: '001099012345', customer_name: 'Nguyễn Thị Mai', customer_email: 'mai@example.test' })
+    await waitFor(() => expect(db.einvoiceEmails).toEqual([{ saleLedgerId: id, to: 'mai@example.test' }]))
+    await waitFor(() => expect(db.zaloNotifies).toEqual([expect.objectContaining({ saleLedgerId: id, taxState: 'sent', clientError: '' })]))
+    expect(db.orders.get(o.id)!.invoiceBuyer).toMatchObject({ taxCode: '001099012345', email: 'mai@example.test' })
+  })
+
+  it('không MST, không email → phát hành "Bán cho người tiêu dùng", không gửi email', async () => {
+    const o = await sell()
+    open(o, { onPrint: () => {} })
+    fireEvent.click(await ready())
+    await waitFor(() => expect(db.einvoices.get(ledgerOf(o))?.state).toBe('done'))
+    await waitFor(() => expect(db.zaloNotifies).toHaveLength(1))
+    expect(db.einvoiceEmails).toEqual([])
+  })
+
+  it('"Hủy gửi thuế" (Esc): bill in, không phát hành, báo Zalo hoãn — đơn chờ gửi sau', async () => {
+    const o = await sell()
+    const onPrint = vi.fn()
+    const onClose = vi.fn()
+    open(o, { onPrint, onClose })
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: /Hủy gửi thuế/ }))
+    expect(onPrint).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(db.zaloNotifies).toEqual([expect.objectContaining({ saleLedgerId: ledgerOf(o), taxState: 'deferred' })]))
+    expect(db.einvoices.size).toBe(0)
+  })
+
+  it('hàng chính dưới 24 tháng: bấm lần 1 cảnh báo, lần 2 mới gửi', async () => {
+    const o = await sell()
+    db.under24Skus.add(o.lines[0]!.sku)
+    const onPrint = vi.fn()
+    open(o, { onPrint })
+    const send = await ready()
+    fireEvent.click(send)
+    expect(await screen.findByText(/sữa dưới 24 tháng/)).toBeInTheDocument()
+    expect(onPrint).not.toHaveBeenCalled()
+    fireEvent.click(send)
+    expect(onPrint).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(db.einvoices.get(ledgerOf(o))?.state).toBe('done'))
+    await waitFor(() => expect(db.orders.get(o.id)!.invoiceBuyer?.under24Confirmed).toBe(true))
+  })
+
+  it('Viettel báo sai MST → mở lại form sửa (onBuyerError kèm câu báo); sửa xong phát hành lại', async () => {
+    const o = await sell()
+    db.badBuyerTaxCodes.add('0101234567')
+    const onBuyerError = vi.fn()
+    const r = open(o, { onPrint: () => {}, onBuyerError })
+    const send = await ready()
+    type('Mã số thuế / CCCD', '0101234567')
+    type('Tên khách hàng (người mua)', 'Nguyễn An')
+    type('Địa chỉ', '1 Phố')
+    fireEvent.click(send)
+    await waitFor(() => expect(onBuyerError).toHaveBeenCalledWith(expect.objectContaining({ id: o.id }), expect.stringMatching(/từ chối thông tin người mua/)))
+    expect(db.einvoices.get(ledgerOf(o))).toBeUndefined()
+    // Mở lại (màn bán gọi lại EinvoiceDialog với câu báo), sửa MST rồi gửi.
+    r.unmount()
+    const message = onBuyerError.mock.calls[0]![1] as string
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <EinvoiceDialog order={db.orders.get(o.id)!} message={message} onClose={() => {}} />
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText(/từ chối thông tin người mua/)).toBeInTheDocument()
+    const again = await ready(/^Gửi thuế$/)
+    await waitFor(() => expect(input('Mã số thuế / CCCD').value).toBe('0101234567'))
+    type('Mã số thuế / CCCD', '0109999999')
+    fireEvent.click(again)
+    await waitFor(() => expect(db.einvoices.get(ledgerOf(o))?.state).toBe('done'))
+    expect(db.einvoices.get(ledgerOf(o))!.buyer.customer_tax_code).toBe('0109999999')
+  })
+})

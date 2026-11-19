@@ -2003,14 +2003,23 @@ export interface components {
             shiftId: string;
             exportReasonCode: string;
             saleSource?: string;
+            /** @description NT-BH-034: email / address / companyName / taxCode tuỳ chọn — hồ sơ khách thu ngân sửa tại chỗ, lưu trên đơn để điền sẵn màn hoá đơn */
             customer: {
                 partnerId: string;
+                email?: string;
+                address?: string;
+                companyName?: string;
+                taxCode?: string;
             } | {
                 /** @constant */
                 retail: true;
             } | {
                 phone: string;
                 name: string;
+                email?: string;
+                address?: string;
+                companyName?: string;
+                taxCode?: string;
             };
             lines: components["schemas"]["OrderLineDraft"][];
             promotionSelections: components["schemas"]["PromotionSelection"][];
@@ -2069,6 +2078,11 @@ export interface components {
             id: string;
             name: string;
             phone: string;
+            /** @description NT-BH-034: hồ sơ khách lúc bán (tuỳ chọn) */
+            email?: string;
+            address?: string;
+            companyName?: string;
+            taxCode?: string;
         };
         OrderLine: components["schemas"]["OrderLineDraft"] & {
             name: string;
@@ -2228,7 +2242,7 @@ export interface components {
         InvoiceBuyer: {
             name?: string;
             companyName?: string;
-            /** @description MST 10 hoặc 13 số (có thể có gạch) */
+            /** @description MST 10 / 12 (căn cước công dân) / 13 số (có thể có gạch) — NT-BH-034 */
             taxCode?: string;
             address?: string;
             phone?: string;

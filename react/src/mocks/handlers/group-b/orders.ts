@@ -1,3 +1,4 @@
+import { customerInvoiceInfo } from '@/features/checkout/checkout'
 import { HttpResponse, http } from 'msw'
 import { checkPolicyRefs, computePromotions, findSaleUnit, policyRefOf, type LedgerEntry, isFullPhone, lineAmounts, normalizePhone, requestHash, validateSplitParts, type ErrorCode, type PromoCartLine } from '@tgs/pos-core'
 import type { CreateOrderResult, Customer, Order, OrderDraft, OrderLine, PromotionPolicy, QrNotify, ReturnDraft, ReturnOrder } from '@/api/types'
@@ -402,7 +403,8 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
     status: qrAmount > 0 ? 'awaiting_payment' : 'completed',
     businessDate: draft.businessDate,
     createdAt: new Date().toISOString(),
-    customer: { id: customer?.id ?? '', name: customer?.name ?? 'Khách lẻ', phone: customer?.phone ?? '' },
+    // NT-BH-034: MST / email / địa chỉ / tên công ty thu ngân sửa ở ô khách — lưu trên đơn như module pos kế toán.
+    customer: { id: customer?.id ?? '', name: customer?.name ?? 'Khách lẻ', phone: customer?.phone ?? '', ...(customer ? customerInvoiceInfo(draft.customer as { taxCode?: string }) : {}) },
     lines: mainLines,
     ...(zLines.length ? { zBill: { code: zBillCode(code), lines: zLines } } : {}),
     subtotal,

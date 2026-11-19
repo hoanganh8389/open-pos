@@ -1,0 +1,53 @@
+import { toast } from 'sonner'
+import { isBuyerError, uuidv7 } from '@tgs/pos-core'
+import { api, ApiError } from '@/api/client'
+import { einvoice, notifySaleBillZalo, sendInvoiceEmail, type EinvoiceCustomerOverride, type EinvoiceIssueResult } from '@/api/einvoice'
+import type { InvoiceBuyer, Order } from '@/api/types'
+
+// NT-BH-034 — "Gửi thuế & in bill" như POS cũ (_sendTaxAndPrintBills / _sendTaxInBackground): bill đã in, màn đã đóng; phần
+// này chạy ngầm, không chặn thu ngân bán đơn kế: lưu người mua ở đơn PG → phát hành Viettel + gửi CQT (lần trước dở dang thì
+// gửi lại) → xong thì tự gửi email PDF (email trống bỏ qua) → báo Zalo kế toán. Kết quả báo bằng thông báo; Viettel từ chối
+// người mua / MST → gọi onBuyerError để mở lại form sửa.
+
+export type BackgroundSend = {
+  order: Order
+  saleLedgerId: number
+  buyer: InvoiceBuyer
+  customer: EinvoiceCustomerOverride
+  excludedItemIds: number[]
+  onBuyerError?: (order: Order, message: string) => void
+}
+
+export async function sendTaxInBackground(s: BackgroundSend): Promise<EinvoiceIssueResult> {
+  const label = `Đơn ${s.order.code}`
+  // Người mua + dòng không gửi thuế lưu ở đơn PG (đi theo bản sao). Lỗi lưu không chặn phát hành (máy đã kiểm cùng luật).
+  try {
+    await api.post<Order>(`/pos/orders/${s.order.id}/invoice-buyer`, s.buyer, { idempotencyKey: uuidv7() })
+  } catch (e) {
+    toast.warning(`${label}: chưa lưu được người mua vào đơn — ${e instanceof ApiError ? e.message : 'lỗi mạng'}`)
+  }
+  let r: EinvoiceIssueResult
+  try {
+    r = await einvoice.issue({ saleLedgerId: s.saleLedgerId, customer: s.customer, excludedItemIds: s.excludedItemIds, forceUnder24: true })
+    if (!r.ok && r.requiresRetry) r = await einvoice.retry(s.saleLedgerId, s.customer)
+  } catch (e) {
+    r = { ok: false, message: e instanceof ApiError ? e.message : 'Không thể gửi dữ liệu lên cục thuế.' }
+  }
+  if (r.ok) {
+    toast.success(r.nothingToSend ? `${label}: ${r.message}` : `${label}: đã phát hành hoá đơn & gửi CQT thành công${r.invoiceNo ? ` (số ${r.invoiceNo})` : ''}.`)
+    if (!r.nothingToSend) {
+      void sendInvoiceEmail(s.saleLedgerId, s.buyer.email ?? '').then((m) => {
+        if (!m) return
+        if (m.ok) toast.success(m.message)
+        else toast.warning(`Hoá đơn đã phát hành nhưng CHƯA gửi được email: ${m.message}. Gửi lại ở màn Danh sách gửi thuế.`)
+      })
+    }
+  } else if (isBuyerError(r.message) && s.onBuyerError) {
+    toast.error(`${label}: cơ quan thuế từ chối thông tin người mua — ${r.message}`)
+    s.onBuyerError(s.order, `Cơ quan thuế từ chối thông tin người mua: ${r.message} Sửa lại rồi gửi tiếp.`)
+  } else {
+    toast.error(`${label}: gửi thuế CHƯA thành công — ${r.message} Cứ bán tiếp, gửi lại sau ở màn Đơn hàng (nút Hoá đơn VAT).`)
+  }
+  await notifySaleBillZalo(s.saleLedgerId, 'sent', r.ok ? '' : r.message)
+  return r
+}

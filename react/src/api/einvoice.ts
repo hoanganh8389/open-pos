@@ -1,3 +1,4 @@
+import { taxDigits, taxFormatError, validEmail } from '@tgs/pos-core'
 import { BOOT } from '@/app/boot'
 import { ApiError } from './client'
 import { WP_REST } from './qrGateway'
@@ -7,6 +8,9 @@ import { WP_REST } from './qrGateway'
 //   tgs_viettel_pos_get_items_for_review  — dòng hàng, quà, cờ dưới 24 tháng, khách của phiếu bán
 //   tgs_viettel_send_from_sale            — phát hành + gửi CQT (khoá theo phiếu, không phát hành trùng)
 //   tgs_viettel_pos_retry_invoice          — gửi lại khi lần trước dở dang
+//   tgs_viettel_pos_send_invoice_email     — gửi PDF hoá đơn vào email khách (NT-BH-034)
+// và AJAX của tgs_pos (nonce tmd_pos_nonce): tgs_pos_lookup_tax_code / tgs_pos_cache_tax_code (tra MST + bộ nhớ đệm),
+// tgs_pos_sale_bill_zalo_notify (báo bill vào nhóm Zalo kế toán).
 // Các AJAX cần id phiếu bán trong local_ledger: tra qua `GET tgs-pos/v1/einvoice/sale/{orderId}` (tgs_pos), vì phiếu
 // bán là bản sao của đơn PG. Dev / test: fake trong src/mocks/handlers/group-b/einvoice.ts.
 
@@ -27,6 +31,12 @@ export type EinvoiceItem = {
   is_under24_promo_danger: boolean
   /** Mặt hàng không gửi lên thuế (TGS_Item_Variant::sends_tax = false): WP tự loại khỏi hoá đơn, khoá không cho tích lại. */
   is_no_tax: boolean
+  /** NT-BH-034 — trường plugin trả để phân loại quà như POS cũ (pos-core classifyReviewItem). */
+  price_after_discount?: number
+  gift_scope?: string
+  gift_parent_sku?: string
+  gift_parent_product_id?: number
+  gift_parent_resolution?: string
 }
 
 export type EinvoiceCustomer = { name: string; phone: string; address: string; tax_code: string; company_name: string; email: string }
@@ -37,6 +47,7 @@ export type EinvoiceReview = {
   all_items: EinvoiceItem[]
   has_under24_main: boolean
   under24_main_skus: string[]
+  under24_main_product_ids?: number[]
   nothing_to_send: boolean
   sale_code: string
   sale_date: string
@@ -64,8 +75,17 @@ export const AJAX_ENDPOINT = abs(AJAX_URL)
 
 type WpAjax<T> = { success: true; data: T } | { success: false; data?: { message?: string; step?: string; need_confirm?: boolean; under24_skus?: string[]; requires_retry?: boolean } }
 
-async function ajax<T>(action: string, fields: Record<string, string | number | boolean>): Promise<WpAjax<T>> {
-  const body = new URLSearchParams({ action, nonce: BOOT?.posNonce ?? '' })
+/** Shop có plugin hoá đơn Viettel (trang vỏ WP báo `einvoice`) — máy bán tự mở màn "Khách xuất hoá đơn" sau khi thanh toán. */
+export function hasEinvoice(): boolean {
+  return typeof window !== 'undefined' && window.__POS_BOOT__?.einvoice === true
+}
+
+/** Nonce `tmd_pos_nonce` (AJAX tra MST, Zalo của tgs_pos); thiếu thì dùng nonce POS. */
+const tmdNonce = (): string => BOOT?.tmdNonce ?? BOOT?.posNonce ?? ''
+
+async function ajax<T>(action: string, fields: Record<string, string | number | boolean>, nonce: string = BOOT?.posNonce ?? ''): Promise<WpAjax<T>> {
+  const body = new URLSearchParams({ action, nonce })
+  if (BOOT?.blogId) body.set('blog_id', String(BOOT.blogId))
   for (const [k, v] of Object.entries(fields)) body.set(k, typeof v === 'boolean' ? (v ? '1' : '') : String(v))
   let res: Response
   try {
@@ -149,8 +169,94 @@ export function customerOverrideOf(b: { name?: string; companyName?: string; tax
   return out
 }
 
-/** MST hợp lệ: 10 số, hoặc 10 số + "-" + 3 số (chi nhánh), hoặc 13 số liền. Trống = không có MST. */
+/** Mã số thuế hợp lệ (NT-BH-034): 10 số, 12 số (căn cước công dân), 13 số (chi nhánh, có thể viết 10-3). Trống = không có MST. */
 export function validTaxCode(v: string): boolean {
   const t = v.trim()
-  return t === '' || /^\d{10}(-?\d{3})?$/.test(t)
+  return t === '' || /^(\d{10}|\d{12}|\d{13}|\d{10}-\d{3})$/.test(t)
+}
+
+// ── NT-BH-034: tra MST, email PDF, báo Zalo — y POS cũ ──────────────────────────────────────────────────────────────────
+
+/** Kết quả tra mã số thuế (pos-tax-lookup.js cũ). `info` có thì tự điền + khoá Tên công ty / Địa chỉ (ô nào có chữ). */
+export type TaxLookup = {
+  queried: string
+  found: boolean
+  info?: { company_name: string; address: string; status: string; is_active: boolean }
+  /** Doanh nghiệp ngừng hoạt động / mã cá nhân không tra. */
+  warning?: string
+  error?: string
+  fromCache?: boolean
+}
+
+type LookupData = {
+  found?: boolean; personal?: boolean; message?: string; code?: string; lookup?: string; tax_code?: string
+  company_name?: string; address?: string; status?: string; is_active?: boolean; from_cache?: boolean
+}
+
+function applyLookup(digits: string, d: LookupData): TaxLookup {
+  const info = { company_name: String(d.company_name ?? ''), address: String(d.address ?? ''), status: String(d.status ?? ''), is_active: d.is_active !== false }
+  return {
+    queried: digits,
+    found: true,
+    info,
+    fromCache: !!d.from_cache,
+    ...(info.is_active ? {} : { warning: `Đơn vị này đang ở trạng thái: ${info.status || 'không hoạt động'}` }),
+  }
+}
+
+/** Đường lui: trình duyệt gọi thẳng api.vietqr.io (mở CORS), lấy được thì gửi về WP cache cho lần sau. */
+async function lookupFromBrowser(digits: string, lookup: string): Promise<TaxLookup> {
+  try {
+    const res = await fetch(`https://api.vietqr.io/v2/business/${encodeURIComponent(lookup)}`, { headers: { Accept: 'application/json' } })
+    const json = (await res.json()) as { code?: string; data?: { name?: string; address?: string; status?: string } }
+    if (json?.code !== '00' || !json.data) return { queried: digits, found: false, error: json?.code === '51' ? 'Mã số thuế không tồn tại.' : 'Mã số thuế không hợp lệ.' }
+    const status = String(json.data.status ?? '')
+    void ajax('tgs_pos_cache_tax_code', { tax_code: digits, payload: JSON.stringify(json) }, tmdNonce()).catch(() => undefined)
+    return applyLookup(digits, { company_name: json.data.name, address: json.data.address, status, is_active: status === '' || status.toLowerCase().includes('đang hoạt động') })
+  } catch {
+    return { queried: digits, found: false, error: 'Không kết nối được dịch vụ tra cứu mã số thuế.' }
+  }
+}
+
+/**
+ * Tra mã số thuế qua WP (tgs_pos_lookup_tax_code, có bộ nhớ đệm). Mã 12 số (căn cước) không tra — chỉ nhắc nhập tay; WP không ra
+ * mạng được thì trình duyệt tự tra (không bao giờ cắt 10 số đầu của CCCD đem tra).
+ */
+export async function lookupTaxCode(raw: string): Promise<TaxLookup> {
+  const digits = taxDigits(raw)
+  if (!digits) return { queried: '', found: false }
+  const fmt = taxFormatError(digits)
+  if (fmt) return { queried: digits, found: false, error: fmt }
+  if (digits.length === 12) return { queried: digits, found: false, warning: 'Mã căn cước cá nhân — không tra được tên đơn vị. Nhập tên khách bằng tay.' }
+  try {
+    const r = await ajax<LookupData>('tgs_pos_lookup_tax_code', { tax_code: digits }, tmdNonce())
+    if (r.success && r.data?.personal) return { queried: digits, found: false, warning: r.data.message || 'Mã căn cước cá nhân — không tra được tên đơn vị.' }
+    if (r.success) return applyLookup(digits, r.data)
+    const d = (r.data ?? {}) as LookupData
+    if (d.code === 'upstream_unavailable') return lookupFromBrowser(digits, d.lookup || digits.slice(0, 10))
+    return { queried: digits, found: false, error: d.message || 'Không tra được mã số thuế.' }
+  } catch {
+    return lookupFromBrowser(digits, digits.slice(0, 10))
+  }
+}
+
+/** Gửi PDF hoá đơn vào email khách (đúng endpoint nút "Gửi email" của màn Danh sách gửi thuế). Email trống / sai → bỏ qua (null). */
+export async function sendInvoiceEmail(saleLedgerId: number, email: string): Promise<{ ok: boolean; message: string } | null> {
+  const to = email.trim()
+  if (!to || !validEmail(to)) return null
+  try {
+    const r = await ajax<{ message?: string }>('tgs_viettel_pos_send_invoice_email', { sale_ledger_id: saleLedgerId, to_email: to })
+    return r.success ? { ok: true, message: `Đã gửi hoá đơn tới ${to}` } : { ok: false, message: r.data?.message || 'lỗi không rõ' }
+  } catch {
+    return { ok: false, message: `không gửi được tới ${to}` }
+  }
+}
+
+export type ZaloTaxState = 'sent' | 'deferred' | 'no_tax' | 'no_review'
+
+/** Báo bill của đơn vào nhóm Zalo kế toán (tgs_audit_log). Chạy nền, nuốt lỗi — không bao giờ chặn in bill. */
+export function notifySaleBillZalo(saleLedgerId: number | null | undefined, taxState: ZaloTaxState, clientError = ''): Promise<void> {
+  if (!saleLedgerId) return Promise.resolve()
+  const fields = { sale_ledger_id: saleLedgerId, tax_state: taxState, ...(clientError ? { client_error: clientError.slice(0, 300) } : {}) }
+  return ajax('tgs_pos_sale_bill_zalo_notify', fields, tmdNonce()).then(() => undefined, () => undefined)
 }

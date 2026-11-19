@@ -1,5 +1,5 @@
 import { useDeferredValue, useState, type KeyboardEvent, type Ref } from 'react'
-import { UserRound, X } from 'lucide-react'
+import { Pencil, UserRound, X } from 'lucide-react'
 import { isFullPhone, normalizePhone } from '@tgs/pos-core'
 import { useCustomerSearch } from '@/api/hooks'
 import type { Customer } from '@/api/types'
@@ -12,6 +12,10 @@ import { cn } from '@/lib/utils'
 
 // Chọn khách cho hoá đơn đang mở (docs 02 §khách, 06 §2.4): gõ SĐT / tên → gợi ý → Enter chọn.
 // Gõ đủ 10 số mà chưa có khách → nhập tên → khách mới, tạo khi chốt đơn. Bỏ chọn = khách lẻ.
+// NT-BH-034: hồ sơ khách lúc bán có MST, email, địa chỉ, tên công ty — sửa tại chỗ (như pos-customer.js cũ), đi theo đơn để màn
+// "Khách xuất hoá đơn" điền sẵn.
+
+const INFO_LABEL = { taxCode: 'Mã số thuế / CCCD', companyName: 'Tên công ty', email: 'Email nhận hoá đơn', address: 'Địa chỉ' } as const
 
 export function CustomerPicker({ ref }: { ref?: Ref<HTMLInputElement> }) {
   const tab = useActiveTab()
@@ -21,6 +25,7 @@ export function CustomerPicker({ ref }: { ref?: Ref<HTMLInputElement> }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const [newName, setNewName] = useState('')
+  const [editing, setEditing] = useState(false)
   const deferredQ = useDeferredValue(q)
   const search = useCustomerSearch(deferredQ)
   const results = search.data ?? []
@@ -28,7 +33,11 @@ export function CustomerPicker({ ref }: { ref?: Ref<HTMLInputElement> }) {
   const askNew = isFullPhone(phone) && !search.isFetching && search.data !== undefined && !results.some((c) => c.phone === phone)
 
   function choose(c: Customer) {
-    setCustomer({ id: c.id, name: c.name, phone: c.phone, ...(c.taxCode ? { taxCode: c.taxCode } : {}), birthday: c.birthday ?? null, memberLevel: c.memberLevel ?? null })
+    setCustomer({
+      id: c.id, name: c.name, phone: c.phone,
+      ...(c.taxCode ? { taxCode: c.taxCode } : {}), ...(c.email ? { email: c.email } : {}), ...(c.address ? { address: c.address } : {}),
+      birthday: c.birthday ?? null, memberLevel: c.memberLevel ?? null,
+    })
     reset()
   }
   function reset() {
@@ -55,7 +64,8 @@ export function CustomerPicker({ ref }: { ref?: Ref<HTMLInputElement> }) {
   if (tab.customer) {
     const c = tab.customer
     return (
-      <div className="flex items-start gap-2 rounded-md border p-2">
+      <div className="space-y-2 rounded-md border p-2">
+      <div className="flex items-start gap-2">
         <UserRound className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1 text-sm">
           <p className="truncate font-medium">{c.name}</p>
@@ -64,10 +74,31 @@ export function CustomerPicker({ ref }: { ref?: Ref<HTMLInputElement> }) {
             {c.taxCode ? ` · MST ${c.taxCode}` : ''}
             {!c.id && ' · khách mới'}
           </p>
+          {(c.companyName || c.email || c.address) && (
+            <p className="truncate text-xs text-muted-foreground">{[c.companyName, c.email, c.address].filter(Boolean).join(' · ')}</p>
+          )}
         </div>
+        <Button size="icon-xs" variant="ghost" aria-label="Sửa thông tin hoá đơn của khách" aria-expanded={editing} disabled={locked} onClick={() => setEditing((v) => !v)}>
+          <Pencil />
+        </Button>
         <Button size="icon-xs" variant="ghost" aria-label="Bỏ chọn khách (về khách lẻ)" disabled={locked} onClick={() => setCustomer(undefined)}>
           <X />
         </Button>
+      </div>
+      {editing && !locked && (
+        <div className="grid gap-1.5 text-sm" aria-label="Thông tin hoá đơn của khách">
+          {(['taxCode', 'companyName', 'email', 'address'] as const).map((k) => (
+            <Input
+              key={k}
+              aria-label={INFO_LABEL[k]}
+              placeholder={INFO_LABEL[k]}
+              value={c[k] ?? ''}
+              inputMode={k === 'taxCode' ? 'numeric' : k === 'email' ? 'email' : undefined}
+              onChange={(e) => setCustomer({ ...c, [k]: e.target.value })}
+            />
+          ))}
+        </div>
+      )}
       </div>
     )
   }

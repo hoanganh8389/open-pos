@@ -39,6 +39,10 @@ export type CartCustomer = {
   name: string
   phone: string
   taxCode?: string
+  /** NT-BH-034: hồ sơ khách lúc bán (thu ngân sửa tại chỗ) — đi theo đơn để màn "Khách xuất hoá đơn" điền sẵn. */
+  email?: string
+  address?: string
+  companyName?: string
   /** Từ hồ sơ khách (kế toán giữ, Q17): khuyến mãi sinh nhật / theo hạng. */
   birthday?: string | null
   memberLevel?: string | null

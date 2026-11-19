@@ -133,6 +133,15 @@ function createDb() {
     fallbackOrders: new Map<string, Order>(),
     einvoices: new Map<number, { state: 'done' | 'cqt_error'; invoiceNo?: string; buyer: Record<string, string>; excluded: number[] }>(),
     nextInvoiceNo: 1001,
+    /** 🧪 NT-BH-034: email PDF hoá đơn đã gửi, tin Zalo kế toán, tra MST (mã → doanh nghiệp; không có = không tồn tại), lỗi người mua giả. */
+    einvoiceEmails: [] as { saleLedgerId: number; to: string }[],
+    zaloNotifies: [] as { saleLedgerId: number; taxState: string; clientError: string }[],
+    taxRegistry: new Map<string, { company_name: string; address: string; status: string }>([
+      ['0101234567', { company_name: 'CÔNG TY TNHH THỬ NGHIỆM', address: '1 Phố Thử, Hà Nội', status: 'Đang hoạt động' }],
+      ['0109999999', { company_name: 'CÔNG TY ĐÃ ĐÓNG', address: '9 Phố Cũ, Hà Nội', status: 'Ngừng hoạt động' }],
+    ]),
+    /** Mã số thuế Viettel coi là sai (phát hành báo lỗi người mua). */
+    badBuyerTaxCodes: new Set<string>(),
     /** Mã hàng chính sữa dưới 24 tháng (danh mục thật có cờ; fake: test tự thêm). */
     under24Skus: new Set<string>(),
     /** Luật quà phải là mã không gửi thuế (site option tgs_pos_gift_tax_mode): mặc định cảnh báo. */

@@ -59,7 +59,8 @@ describe('hoá đơn điện tử', () => {
     const order = await sell()
     const bad = await api.post(`/pos/orders/${order.id}/invoice-buyer`, { taxCode: '12345' }, { idempotencyKey: uuidv7() }).catch((e: ApiError) => e)
     expect((bad as ApiError).code).toBe('VALIDATION_ERROR')
-    const buyer = { name: 'Nguyễn A', companyName: 'Cty B', taxCode: '0101234567', email: 'a@b.vn' }
+    // NT-BH-034: có MST thì bắt buộc địa chỉ (luật như POS cũ, máy chủ kiểm lại).
+    const buyer = { name: 'Nguyễn A', companyName: 'Cty B', taxCode: '0101234567', address: '1 Phố B', email: 'a@b.vn' }
     const saved = await api.post<Order>(`/pos/orders/${order.id}/invoice-buyer`, buyer, { idempotencyKey: uuidv7() })
     expect(saved.data.invoiceBuyer).toMatchObject(buyer)
     const s = await einvoice.sale(order.id)

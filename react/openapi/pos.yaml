@@ -1389,10 +1389,16 @@ components:
         exportReasonCode: { type: string }
         saleSource: { type: string, description: 'Mã kênh bán (Bootstrap.saleSources.code). Mã lạ / kênh đã ngừng → 400 VALIDATION_ERROR reason POS_SALE_SOURCE (NT-BH-031); không gửi = Gần shop' }
         customer:
+          description: 'NT-BH-034: email / address / companyName / taxCode tuỳ chọn — hồ sơ khách thu ngân sửa tại chỗ, lưu trên đơn để điền sẵn màn hoá đơn'
           oneOf:
             - type: object
               required: [partnerId]
-              properties: { partnerId: { type: string } }
+              properties:
+                partnerId: { type: string }
+                email: { type: string }
+                address: { type: string }
+                companyName: { type: string }
+                taxCode: { type: string }
             - type: object
               required: [retail]
               properties: { retail: { const: true } }
@@ -1401,6 +1407,10 @@ components:
               properties:
                 phone: { type: string }
                 name: { type: string }
+                email: { type: string }
+                address: { type: string }
+                companyName: { type: string }
+                taxCode: { type: string }
         lines: { type: array, minItems: 1, items: { $ref: '#/components/schemas/OrderLineDraft' } }
         promotionSelections: { type: array, items: { $ref: '#/components/schemas/PromotionSelection' } }
         payment: { $ref: '#/components/schemas/PaymentDraft' }
@@ -1457,6 +1467,10 @@ components:
         id: { type: string }
         name: { type: string }
         phone: { type: string }
+        email: { type: string, description: 'NT-BH-034: hồ sơ khách lúc bán (tuỳ chọn)' }
+        address: { type: string }
+        companyName: { type: string }
+        taxCode: { type: string }
 
     OrderLine:
       allOf:
@@ -1642,7 +1656,7 @@ components:
       properties:
         name: { type: string }
         companyName: { type: string }
-        taxCode: { type: string, description: MST 10 hoặc 13 số (có thể có gạch) }
+        taxCode: { type: string, description: 'MST 10 / 12 (căn cước công dân) / 13 số (có thể có gạch) — NT-BH-034; có MST thì bắt buộc tên người mua (không phải Khách lẻ) + địa chỉ, 12 số bắt buộc email (400 POS_INVOICE_BUYER)' }
         address: { type: string }
         phone: { type: string }
         email: { type: string }

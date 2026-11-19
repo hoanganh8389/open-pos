@@ -242,6 +242,12 @@ final class TGS_POS_React_Shell
             // AJAX của POS cũ (plugin hoá đơn Viettel kiểm nonce tgs_pos_nonce).
             'ajaxUrl'    => wp_make_link_relative(admin_url('admin-ajax.php')),
             'posNonce'   => wp_create_nonce('tgs_pos_nonce'),
+            // [2026-11-19 Võ Hoàng] NGHIEM-THU — NT-BH-034: hoá đơn tại quầy làm y POS cũ (đóng góp)
+            // Tra MST / báo Zalo của tgs_pos kiểm nonce tmd_pos_nonce; blogId cho plugin Viettel (multisite); einvoice = shop có plugin
+            // hoá đơn Viettel (cùng điều kiện POS cũ hiện nút "Gửi lên cục thuế") → máy bán tự mở màn "Khách xuất hoá đơn".
+            'tmdNonce'   => wp_create_nonce('tmd_pos_nonce'),
+            'blogId'     => get_current_blog_id(),
+            'einvoice'   => class_exists('TGS_Viettel_Invoice_Flow_Service'),
             // Khung giống màn cũ: lớp giao diện shop + tên shop / nhân viên (khối đầu trang ở <template id="pos-legacy-header">).
             'shellClass'  => $chrome['shellClass'],
             'storeName'   => $chrome['storeName'],

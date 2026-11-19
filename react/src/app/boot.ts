@@ -16,6 +16,12 @@ export type PosBoot = {
   ajaxUrl?: string
   /** Nonce `tgs_pos_nonce` cho các AJAX đó. */
   posNonce?: string
+  /** NT-BH-034: nonce `tmd_pos_nonce` (AJAX tra mã số thuế, báo bill Zalo của tgs_pos). */
+  tmdNonce?: string
+  /** NT-BH-034: blog hiện tại (multisite) — plugin Viettel nhảy đúng site trước khi tra hoá đơn. */
+  blogId?: number
+  /** NT-BH-034: shop có plugin hoá đơn Viettel → tự mở màn "Khách xuất hoá đơn" sau khi thanh toán (như POS cũ). */
+  einvoice?: boolean
   /** Service worker của fake API, phải nằm dưới `basename` để điều khiển được trang. */
   mockWorker?: string
   /** Khung giống màn POS cũ (15/11/2026): lớp giao diện shop (Mèo Thần Tài…), tên shop / nhân viên. Khối đầu trang ở <template id="pos-legacy-header">. */

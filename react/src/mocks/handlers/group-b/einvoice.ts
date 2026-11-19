@@ -1,5 +1,5 @@
 import { HttpResponse, http } from 'msw'
-import { uuidv7 } from '@tgs/pos-core'
+import { taxBuyerRequirement, uuidv7 } from '@tgs/pos-core'
 import { AJAX_ENDPOINT, einvoiceSaleUrl, validTaxCode, type EinvoiceItem, type EinvoiceReview } from '@/api/einvoice'
 import { fallbackUrl } from '@/features/fallback/store'
 import type { InvoiceBuyer, Order, OrderLine } from '@/api/types'
@@ -89,10 +89,29 @@ export const einvoiceHandlers = [
     const f = new URLSearchParams(await request.text())
     const action = f.get('action') ?? ''
     const ledgerId = Number(f.get('sale_ledger_id') ?? 0)
+    // NT-BH-034: AJAX của tgs_pos — tra MST (bộ nhớ đệm website), cache kết quả trình duyệt tra, báo bill Zalo.
+    if (action === 'tgs_pos_lookup_tax_code') {
+      const code = (f.get('tax_code') ?? '').replace(/\D/g, '')
+      if (code.length === 12) return okAjax({ personal: true, message: 'Mã căn cước cá nhân — không tra được tên đơn vị.' })
+      const hit = db.taxRegistry.get(code.slice(0, 10))
+      if (!hit) return err({ message: 'Mã số thuế không tồn tại.' })
+      return okAjax({ found: true, tax_code: code, ...hit, is_active: hit.status.includes('Đang hoạt động'), from_cache: false })
+    }
+    if (action === 'tgs_pos_cache_tax_code') return okAjax({ found: true })
+    if (action === 'tgs_pos_sale_bill_zalo_notify') {
+      db.zaloNotifies.push({ saleLedgerId: ledgerId, taxState: f.get('tax_state') ?? '', clientError: f.get('client_error') ?? '' })
+      return okAjax({ queued: true })
+    }
     const order = orderOfLedger(ledgerId)
     if (!action.startsWith('tgs_viettel_')) return HttpResponse.json({ success: false, data: { message: 'action lạ' } }, { status: 400 })
     if (!order) return err({ message: 'Không tìm thấy đơn bán hàng.' })
     const st = db.einvoices.get(ledgerId)
+
+    if (action === 'tgs_viettel_pos_send_invoice_email') {
+      if (st?.state !== 'done') return err({ message: 'Không tìm thấy hoá đơn đã phát hành.' })
+      db.einvoiceEmails.push({ saleLedgerId: ledgerId, to: f.get('to_email') ?? '' })
+      return okAjax({ message: 'Đã gửi email.' })
+    }
 
     if (action === 'tgs_viettel_pos_get_items_for_review') return okAjax(reviewOf(order) as unknown as Record<string, unknown>)
 
@@ -106,6 +125,10 @@ export const einvoiceHandlers = [
       }
       const buyer = JSON.parse(f.get('customer_override') || '{}') as Record<string, string>
       const excluded = JSON.parse(f.get('excluded_item_ids') || '[]') as number[]
+      // NT-BH-034: Viettel từ chối mã số thuế người mua (chưa phát hành — sửa người mua rồi gửi lại được).
+      if (buyer.customer_tax_code && db.badBuyerTaxCodes.has(buyer.customer_tax_code)) {
+        return err({ message: 'BUYER_TAX_CODE: Mã số thuế người mua không hợp lệ.', step: 'issue' })
+      }
       if (isActive('einvoice_fail')) {
         db.einvoices.set(ledgerId, { state: 'cqt_error', buyer, excluded })
         return err({ message: 'Lỗi gửi CQT (giả).', step: 'send_cqt' })
@@ -141,8 +164,10 @@ export const einvoiceHandlers = [
     const order = db.orders.get(String(params.id))
     if (!order) return fail('NOT_FOUND', undefined, 'Không tìm thấy đơn', 404)
     const b = (await request.json()) as InvoiceBuyer
-    if (b.taxCode && !validTaxCode(b.taxCode)) return fail('VALIDATION_ERROR', { field: 'taxCode' }, 'Mã số thuế phải 10 số, hoặc 10 số + 3 số chi nhánh')
-    if (b.email && !/^\S+@\S+\.\S+$/.test(b.email)) return fail('VALIDATION_ERROR', { field: 'email' }, 'Email không hợp lệ')
+    if (b.taxCode && !validTaxCode(b.taxCode)) return fail('VALIDATION_ERROR', { field: 'taxCode' }, 'Mã số thuế phải có 10 số, 12 số nếu là căn cước công dân, hoặc 13 số nếu là chi nhánh')
+    // NT-BH-034: máy chủ kế toán kiểm cùng luật người mua như POS cũ (POS_INVOICE_BUYER).
+    const need = taxBuyerRequirement(b)
+    if (need.field) return fail('VALIDATION_ERROR', { reason: 'POS_INVOICE_BUYER', field: need.field }, need.message)
     const skus = new Set(order.lines.map((l) => l.sku))
     const bad = (b.excludedSkus ?? []).filter((s) => !skus.has(s))
     if (bad.length) return fail('VALIDATION_ERROR', { field: 'excludedSkus', skus: bad }, 'Mã không có trong đơn')

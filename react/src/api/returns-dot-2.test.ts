@@ -60,7 +60,7 @@ describe('tình trạng hàng trả', () => {
 describe('đơn đã xuất hoá đơn MST', () => {
   it('ghi người mua có MST → còn trả được báo TAX_INVOICE; hoàn bị chặn RETURN_TAX_INVOICE, câu chuyển kế toán', async () => {
     const o = await sell(1)
-    await post(`/pos/orders/${o.id}/invoice-buyer`, { companyName: 'Cty B', taxCode: '0101234567' })
+    await post(`/pos/orders/${o.id}/invoice-buyer`, { name: 'Nguyễn B', companyName: 'Cty B', address: '1 Phố B', taxCode: '0101234567' })
     const info = await api.get<Returnable>(`/pos/orders/${o.id}/returnable`)
     expect(info.taxInvoice).toEqual({ taxCode: '0101234567' })
     expect(info.blockers.map((b) => b.code)).toContain('TAX_INVOICE')
