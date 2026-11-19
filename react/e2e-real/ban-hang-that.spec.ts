@@ -47,7 +47,8 @@ test.describe.serial('bán thật qua kế toán', () => {
     expect(res.status(), await res.text()).toBe(201)
     const order = (await res.json()).data.order as { code: string; total: number; status: string }
     expect(order).toMatchObject({ total: 325_000, status: 'completed' })
-    expect(order.code).toMatch(/^HD\d{10}$/)
+    // [19/11/2026 Võ Hoàng] NT-BH-027: mã bill mặc định dạng shop ({shop}BT{5 số}); chi nhánh mã lạ giữ HD…
+    expect(order.code).toMatch(/^(HD\d{10}|[A-Z0-9]{1,5}B[T-Z]\d{5})$/)
     await expect(result).toBeVisible()
     await expect(result).toContainText(order.code)
     code = order.code
@@ -75,7 +76,7 @@ test.describe.serial('bán thật qua kế toán', () => {
     const res = await saved
     expect(res.status(), await res.text()).toBe(201)
     const ret = (await res.json()).data as { code: string; refundTotal: number }
-    expect(ret.code).toMatch(/^TH\d{10}$/)
+    expect(ret.code).toMatch(/^(TH\d{10}|[A-Z0-9]{1,5}\.B\d{5,})$/)
     expect(ret.refundTotal).toBe(325_000)
   })
 
