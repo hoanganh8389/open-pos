@@ -31,6 +31,17 @@ async function openRealSale(page: Page) {
   await expect(page.getByText(/chưa nối API/)).toHaveCount(0)
 }
 
+/** NT-BH-034: shop có plugin Viettel tự mở màn "Khách xuất hoá đơn" sau thanh toán — bài này không xét hoá đơn: Hủy gửi thuế (Esc). */
+async function skipEinvoice(page: Page) {
+  const einvoice = page.getByRole('dialog').filter({ hasText: 'Khách xuất hoá đơn' })
+  const result = page.getByRole('dialog').filter({ hasText: 'Đã chốt đơn' })
+  await expect(einvoice.or(result).first()).toBeVisible({ timeout: 20_000 })
+  if (await einvoice.isVisible()) {
+    await page.keyboard.press('Escape')
+    await expect(einvoice).toBeHidden()
+  }
+}
+
 test.describe.serial('bán thật qua kế toán', () => {
   let code = ''
 
@@ -43,6 +54,7 @@ test.describe.serial('bán thật qua kế toán', () => {
     await expect(page.getByTestId('pay-total')).toHaveText('325.000 đ')
     const saved = page.waitForResponse((r) => isModule(r, 'POST', /\/orders$/))
     const result = await payCash(page)
+    await skipEinvoice(page)
     const res = await saved
     expect(res.status(), await res.text()).toBe(201)
     const order = (await res.json()).data.order as { code: string; total: number; status: string }
@@ -108,6 +120,7 @@ test.describe.serial('bán thật qua kế toán', () => {
     await page.locator('.pos-page-tab', { hasText: 'Bán hàng' }).first().click()
     await scan(page, SKU.kun)
     const done = await payCash(page)
+    await skipEinvoice(page)
     await expect(done).toContainText('Đã chốt đơn')
     await done.getByRole('button', { name: /Bán đơn mới/ }).click()
 

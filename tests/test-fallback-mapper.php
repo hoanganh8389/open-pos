@@ -86,6 +86,11 @@ try {
     check('CTKM đã áp: id + bản chụp', json_decode((string) $sale->local_ledger_applied_policies, true) === [101]);
     $meta = json_decode((string) $wpdb->get_var("SELECT local_ledger_meta_value FROM {$M} WHERE local_ledger_meta_id = " . (int) $sale->local_ledger_meta_id), true);
     check('meta phiếu bán: Hỗn hợp, 2 phiếu thu, policyRefs + người mua đi theo', ($meta['payment_method_label'] ?? '') === 'Hỗn hợp' && count($meta['payment_receipts'] ?? []) === 2 && ($meta['policy_refs'][0]['version'] ?? 0) === 3 && ($meta['invoice_buyer']['taxCode'] ?? '') === '0101234567');
+    // NT-BH-034: plugin Viettel đọc người mua ở khoá tax_invoice_buyer (customer_*) — gửi lại / cron / màn review điền sẵn.
+    check('meta phiếu bán: tax_invoice_buyer dạng plugin Viettel', ($meta['tax_invoice_buyer'] ?? null) === ['customer_name' => 'Cty Thử', 'customer_tax_code' => '0101234567'], wp_json_encode($meta['tax_invoice_buyer'] ?? null, JSON_UNESCAPED_UNICODE));
+    if (class_exists('TGS_Viettel_Invoice_Flow_Service')) {
+        check('plugin Viettel đọc lại được người mua của bản sao', (TGS_Viettel_Invoice_Flow_Service::public_saved_invoice_buyer((int) $ids['sale'], (int) $sale->local_ledger_meta_id)['customer_tax_code'] ?? '') === '0101234567');
+    }
     $m2 = json_decode((string) $wpdb->get_var("SELECT local_ledger_meta_value FROM {$M} WHERE local_ledger_meta_id = " . (int) $r2->local_ledger_meta_id), true);
     check('phiếu thu: 100.000 tiền mặt + QR (bank_transfer, nhãn "QR VTB CT"), cha = phiếu bán', (float) $r1->local_ledger_total_amount === 100000.0 && (float) $r2->local_ledger_total_amount === 105200.0 && ($m2['receipt_method'] ?? '') === 'bank_transfer' && ($m2['payment_method_label'] ?? '') === 'QR VTB CT' && (int) $r2->local_ledger_parent_id === (int) $ids['sale'], wp_json_encode($m2, JSON_UNESCAPED_UNICODE));
     check('mã phiếu thu 12 ký tự BTT…', strlen($r1->local_ledger_code) === 12 && strpos($r1->local_ledger_code, 'BTT') === 0, $r1->local_ledger_code);

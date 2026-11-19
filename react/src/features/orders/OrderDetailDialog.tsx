@@ -194,7 +194,9 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
       <EinvoiceDialog
         order={einvoiceOpen && o ? o : null}
         {...(einvoiceMsg ? { message: einvoiceMsg } : {})}
-        onBuyerError={(_order, m) => {
+        onBuyerError={(fixed, m) => {
+          // Đơn kèm người mua vừa gõ (sendInBackground): form mở lại còn nguyên để sửa, không phải gõ lại từ đầu.
+          queryClient.setQueryData(['orders', 'detail', fixed.id], fixed)
           setEinvoiceMsg(m)
           setEinvoiceOpen(true)
         }}

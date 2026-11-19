@@ -305,8 +305,29 @@ final class TGS_POS_Order_Mapper
         $meta['checkout_token'] = (string) $order['id'];
         $meta['customer_cash_given'] = (float) ($p['cashGiven'] ?? 0);
         if (!empty($order['policyRefs'])) $meta['policy_refs'] = $order['policyRefs'];
-        if (!empty($order['invoiceBuyer'])) $meta['invoice_buyer'] = $order['invoiceBuyer'];
+        if (!empty($order['invoiceBuyer'])) {
+            $meta['invoice_buyer'] = $order['invoiceBuyer'];
+            $tax_buyer = self::tax_invoice_buyer((array) $order['invoiceBuyer']);
+            if ($tax_buyer) $meta['tax_invoice_buyer'] = $tax_buyer;
+        }
         return $meta;
+    }
+
+    /**
+     * [19/11/2026 Võ Hoàng] NT-BH-034 (thử thật): người mua đã chốt chép thêm sang khoá `tax_invoice_buyer` (customer_*) —
+     * đúng khoá plugin hoá đơn Viettel đọc lại (TGS_Viettel_Invoice_Flow_Service::saved_invoice_buyer) khi điền sẵn màn review,
+     * gửi lại bằng cron / nút gửi lại ở trang quản trị. Ở shop React plugin KHÔNG tự lưu được: hàng rào ghi chặn câu UPDATE
+     * local_ledger trỏ sang dòng meta mới, và bản sao đơn ghi đè cả meta mỗi lần đơn đổi phiên bản.
+     */
+    private static function tax_invoice_buyer(array $b)
+    {
+        $map = ['name' => 'customer_name', 'companyName' => 'customer_company_name', 'taxCode' => 'customer_tax_code', 'address' => 'customer_address', 'phone' => 'customer_phone', 'email' => 'customer_email'];
+        $out = [];
+        foreach ($map as $from => $to) {
+            $v = isset($b[$from]) && is_scalar($b[$from]) ? trim((string) $b[$from]) : '';
+            if ($v !== '') $out[$to] = $v;
+        }
+        return $out;
     }
 
     private static function pos_payment(array $order, array $receipts, $now)

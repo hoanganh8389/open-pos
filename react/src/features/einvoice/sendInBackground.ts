@@ -21,8 +21,11 @@ export type BackgroundSend = {
 export async function sendTaxInBackground(s: BackgroundSend): Promise<EinvoiceIssueResult> {
   const label = `Đơn ${s.order.code}`
   // Người mua + dòng không gửi thuế lưu ở đơn PG (đi theo bản sao). Lỗi lưu không chặn phát hành (máy đã kiểm cùng luật).
+  // Mở lại form khi Viettel từ chối: dùng đơn KÈM người mua vừa gõ (thử thật 19/11: đơn cũ trong tay → form mở lại trống trơn).
+  let reopen: Order = { ...s.order, invoiceBuyer: s.buyer }
   try {
-    await api.post<Order>(`/pos/orders/${s.order.id}/invoice-buyer`, s.buyer, { idempotencyKey: uuidv7() })
+    const { data } = await api.post<Order>(`/pos/orders/${s.order.id}/invoice-buyer`, s.buyer, { idempotencyKey: uuidv7() })
+    if (data?.id === s.order.id) reopen = { ...data, invoiceBuyer: data.invoiceBuyer ?? s.buyer }
   } catch (e) {
     toast.warning(`${label}: chưa lưu được người mua vào đơn — ${e instanceof ApiError ? e.message : 'lỗi mạng'}`)
   }
@@ -44,9 +47,9 @@ export async function sendTaxInBackground(s: BackgroundSend): Promise<EinvoiceIs
     }
   } else if (isBuyerError(r.message) && s.onBuyerError) {
     toast.error(`${label}: cơ quan thuế từ chối thông tin người mua — ${r.message}`)
-    s.onBuyerError(s.order, `Cơ quan thuế từ chối thông tin người mua: ${r.message} Sửa lại rồi gửi tiếp.`)
+    s.onBuyerError(reopen, `Cơ quan thuế từ chối thông tin người mua: ${r.message} Sửa lại rồi gửi tiếp.`)
   } else {
-    toast.error(`${label}: gửi thuế CHƯA thành công — ${r.message} Cứ bán tiếp, gửi lại sau ở màn Đơn hàng (nút Hoá đơn VAT).`)
+    toast.error(`${label}: gửi thuế CHƯA thành công — ${r.message} Cứ bán tiếp, gửi lại sau ở màn Đơn hàng (mở đơn → nút Hoá đơn điện tử).`)
   }
   await notifySaleBillZalo(s.saleLedgerId, 'sent', r.ok ? '' : r.message)
   return r

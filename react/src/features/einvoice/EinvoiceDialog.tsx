@@ -18,7 +18,7 @@ import { sendTaxInBackground } from './sendInBackground'
 // • Thanh toán xong ở shop có plugin Viettel: máy bán tự mở màn này (`onPrint` có), điền sẵn khách của đơn.
 //   "Gửi thuế & in bill" (Enter): kiểm luật người mua → hàng chính dưới 24 tháng thì bấm lần hai → in bill NGAY, đóng màn,
 //   phát hành chạy ngầm (sendInBackground: lưu người mua ở đơn PG, phát hành + gửi CQT, email PDF, Zalo).
-//   "Hủy gửi thuế" (Esc): in bill, đơn chờ gửi sau (màn Đơn hàng → Hoá đơn VAT), báo Zalo "hoãn".
+//   "Hủy gửi thuế" (Esc): in bill, đơn chờ gửi sau (màn Đơn hàng → Hoá đơn điện tử), báo Zalo "hoãn".
 // • Mở tay từ màn kết quả / Đơn hàng (không có `onPrint`): cùng màn, nút "Gửi thuế", Esc = đóng.
 // • Viettel từ chối người mua / MST: `onBuyerError` mở lại màn với câu báo, sửa rồi gửi tiếp.
 // Tra MST: nút "Tra cứu" + tự tra khi rời ô (đường tra + bộ nhớ đệm của website); tự điền, khoá Tên công ty / Địa chỉ.
@@ -164,7 +164,7 @@ function Panel({ order, onClose, onPrint, message, onBuyerError, cancelRef }: Re
     if (afterPay) {
       printBill()
       void notifySaleBillZalo(sale?.saleLedgerId, 'deferred')
-      toast.info('Đã hoãn gửi thuế. Đơn vẫn lưu đầy đủ — vào màn Đơn hàng (nút Hoá đơn VAT) để gửi lại khi cần.')
+      toast.info('Đã hoãn gửi thuế. Đơn vẫn lưu đầy đủ — vào màn Đơn hàng (mở đơn → nút Hoá đơn điện tử) để gửi lại khi cần.')
     }
     onClose()
   }

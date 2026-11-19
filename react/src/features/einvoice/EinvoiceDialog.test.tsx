@@ -199,19 +199,27 @@ describe('Gửi thuế & in bill — in trước, phát hành ngầm', () => {
     type('Tên khách hàng (người mua)', 'Nguyễn An')
     type('Địa chỉ', '1 Phố')
     fireEvent.click(send)
-    await waitFor(() => expect(onBuyerError).toHaveBeenCalledWith(expect.objectContaining({ id: o.id }), expect.stringMatching(/từ chối thông tin người mua/)))
+    // Đơn trả về kèm người mua vừa gõ — màn mở lại từ đơn này (thử thật 19/11: trước đây trả đơn cũ, form mở lại trống).
+    await waitFor(() =>
+      expect(onBuyerError).toHaveBeenCalledWith(
+        expect.objectContaining({ id: o.id, invoiceBuyer: expect.objectContaining({ taxCode: '0101234567', name: 'Nguyễn An', address: '1 Phố' }) }),
+        expect.stringMatching(/từ chối thông tin người mua/),
+      ),
+    )
     expect(db.einvoices.get(ledgerOf(o))).toBeUndefined()
-    // Mở lại (màn bán gọi lại EinvoiceDialog với câu báo), sửa MST rồi gửi.
+    // Mở lại (màn bán gọi lại EinvoiceDialog với ĐÚNG đơn onBuyerError trả về + câu báo): thu ngân vừa gõ gì vẫn còn đủ.
     r.unmount()
-    const message = onBuyerError.mock.calls[0]![1] as string
+    const [reopen, message] = onBuyerError.mock.calls[0]! as [Order, string]
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <EinvoiceDialog order={db.orders.get(o.id)!} message={message} onClose={() => {}} />
+        <EinvoiceDialog order={reopen} message={message} onClose={() => {}} />
       </QueryClientProvider>,
     )
     expect(await screen.findByText(/từ chối thông tin người mua/)).toBeInTheDocument()
     const again = await ready(/^Gửi thuế$/)
     await waitFor(() => expect(input('Mã số thuế / CCCD').value).toBe('0101234567'))
+    expect(input('Tên khách hàng (người mua)').value).toBe('Nguyễn An')
+    expect(input('Địa chỉ').value).toBe('1 Phố')
     type('Mã số thuế / CCCD', '0109999999')
     fireEvent.click(again)
     await waitFor(() => expect(db.einvoices.get(ledgerOf(o))?.state).toBe('done'))
