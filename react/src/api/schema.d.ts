@@ -163,6 +163,8 @@ export interface paths {
                         lastSale?: number;
                         /** @description NT-BH-027: số phiếu hoàn cuối của bộ đếm "bt" ở website */
                         lastReturn?: number;
+                        /** @description NT-BH-035: mã máy bán (localStorage tgs_pos_device_id) — kế toán lưu vào code_reservations.device_id; không có vẫn nhận */
+                        deviceId?: string;
                     };
                 };
             };

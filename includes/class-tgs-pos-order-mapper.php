@@ -167,11 +167,7 @@ final class TGS_POS_Order_Mapper
             foreach ($order['zBill']['lines'] as $l) $items[] = self::item($l + ['isGift' => true], 'zexport', $catalog[(string) $l['sku']], $user_id);
         }
 
-        $phone = preg_replace('/\D+/', '', (string) ($customer['phone'] ?? ''));
-        $person = $phone !== ''
-            ? ['local_ledger_person_phone' => $phone, 'local_ledger_person_code' => $phone, 'local_ledger_person_name' => (string) ($customer['name'] ?? ''),
-               'local_ledger_person_type' => 2, 'local_ledger_person_status' => 1, 'user_id' => $user_id, 'is_deleted' => 0]
-            : ['guest' => true, 'user_id' => $user_id];
+        $person = self::person_row($customer, $user_id);
 
         return [
             'blog_id' => $blog_id,
@@ -181,6 +177,20 @@ final class TGS_POS_Order_Mapper
             'deleted' => false,
             'rows' => ['ledger' => $ledger, 'items' => $items, 'person' => $person],
         ];
+    }
+
+    // [2026-11-21 Võ Hoàng] NT-BH-035 §3.6 — tách dòng khách để "Thêm khách" trên máy bán ghi đúng như khách kèm đơn (đóng góp)
+    /**
+     * Dòng khách (local_ledger_person) của bản sao: mã = SĐT, loại 2, đang dùng; không có SĐT → khách lẻ (CUS-GUEST).
+     * Dùng chung cho khách kèm đơn và khách tạo trên máy bán không cần đơn (class-tgs-pos-customer-gateway.php).
+     */
+    public static function person_row(array $customer, $user_id)
+    {
+        $phone = preg_replace('/\D+/', '', (string) ($customer['phone'] ?? ''));
+        return $phone !== ''
+            ? ['local_ledger_person_phone' => $phone, 'local_ledger_person_code' => $phone, 'local_ledger_person_name' => (string) ($customer['name'] ?? ''),
+               'local_ledger_person_type' => 2, 'local_ledger_person_status' => 1, 'user_id' => $user_id, 'is_deleted' => 0]
+            : ['guest' => true, 'user_id' => $user_id];
     }
 
     /** Một dòng hàng (docs 20 §2.6). Giá lưu chưa thuế, chưa giảm, theo ĐVT gốc. */

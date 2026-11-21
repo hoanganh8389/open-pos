@@ -1,9 +1,12 @@
 import { useDeferredValue, useState, type KeyboardEvent, type Ref } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { isFullPhone, normalizePhone } from '@tgs/pos-core'
 import { useCustomerSearch } from '@/api/hooks'
 import { checkNewCustomer } from '@/api/hooks/backoffice'
 import type { Customer } from '@/api/types'
+import { toCartCustomer, type AddCustomerResult } from '@/api/customerGateway'
+import { AddCustomerDialog } from '@/features/customer/AddCustomerDialog'
 import { isLocked } from '@/features/cart/cartLogic'
 import { useActiveTab, useCart } from '@/features/cart/store'
 
@@ -24,6 +27,9 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
   // NT-BH-029: kiểm ở máy chủ trước khi dùng khách mới — trùng SĐT thì báo và mở khách cũ.
   const [checking, setChecking] = useState(false)
   const [notice, setNotice] = useState('')
+  // [2026-11-21 Võ Hoàng] NT-BH-035 §3.6 — nút "Thêm khách": tạo khách ngay (website → kế toán), không cần đơn (đóng góp)
+  const [adding, setAdding] = useState(false)
+  const queryClient = useQueryClient()
   const deferredQ = useDeferredValue(q)
   const search = useCustomerSearch(deferredQ)
   const results = search.data ?? []
@@ -40,6 +46,14 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
     setCreating(false)
     setOpen(false)
     setActive(0)
+  }
+  function onAdded(r: AddCustomerResult) {
+    setCustomer(toCartCustomer(r.customer))
+    reset()
+    setAdding(false)
+    setNotice(r.existed ? `Khách đã có — ${r.message}` : r.message)
+    // Khách vừa vào danh mục kế toán: ô tìm khách hỏi lại máy chủ, không dùng kết quả cũ trong bộ nhớ đệm.
+    void queryClient.invalidateQueries({ queryKey: ['customers'] })
   }
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -60,9 +74,16 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
   const shown = c ? `${c.name}${c.phone ? ` · ${c.phone}` : ''}${!c.id ? ' (khách mới)' : ''}` : q
   return (
     <div className="pos-compact-field customer-search-container">
-      <label className="pos-compact-field__label" htmlFor="pos-legacy-customer">
-        Khách hàng
-      </label>
+      <div className="pos-compact-customer-label-row">
+        <label className="pos-compact-field__label" htmlFor="pos-legacy-customer">
+          Khách hàng
+        </label>
+        {!c && !locked && (
+          <button type="button" className="pos-compact-customer-add" title="Thêm khách mới ngay, không cần đơn bán" onClick={() => (setNotice(''), setAdding(true))}>
+            + Thêm khách
+          </button>
+        )}
+      </div>
       <div className="pos-compact-customer-search">
         <span className="pos-compact-customer-search__icon">
           <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -192,6 +213,7 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
       </div>
       {search.error && <p className="pos-cart-tax-missing">{search.error.message}</p>}
       {notice && <p className="pos-cart-tax-missing" role="status">{notice}</p>}
+      {adding && <AddCustomerDialog open initial={q} onClose={() => setAdding(false)} onDone={onAdded} />}
     </div>
   )
 }

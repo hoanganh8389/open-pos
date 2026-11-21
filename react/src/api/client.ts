@@ -122,6 +122,20 @@ export function withWebsiteLast(path: string, opts: RequestOptions, branchCode: 
   return opts
 }
 
+// [2026-11-21 Võ Hoàng] NT-BH-035 §3.4 — gửi mã máy khi giữ dải số (đóng góp)
+/**
+ * NT-BH-035 §3.4: xin dải số (POST /pos/sequences/reserve) gửi kèm `deviceId` = mã máy đã lưu ở máy (localStorage
+ * `tgs_pos_device_id`) để kế toán ghi vào `mod_pos.code_reservations.device_id` (báo cáo số bỏ trống chỉ được máy nào).
+ * Thân đã có `deviceId` thì giữ nguyên; mã máy rỗng thì không gửi (kế toán vẫn nhận, như máy cũ). Đường khác không đổi.
+ */
+export function withDeviceId(path: string, opts: RequestOptions, deviceId: string = getDeviceId()): RequestOptions {
+  const b = opts.body
+  if (path !== '/pos/sequences/reserve' || (opts.method ?? 'GET') !== 'POST' || !b || typeof b !== 'object' || Array.isArray(b)) return opts
+  const id = deviceId.trim().slice(0, 64)
+  if (!id) return opts
+  return { ...opts, body: { deviceId: id, ...b } }
+}
+
 /**
  * Đường điểm thành viên nằm ở module `loyalty` của kế toán (NT-BH-020), không ở module pos: chính sách và điểm của khách đọc
  * ở /loyalty/*, tra voucher đổi điểm ở /loyalty/vouchers/* (bước 2). Không nối kế toán thì giữ nguyên.
@@ -138,7 +152,7 @@ export function moduleRoute(path: string, enabled = KETOAN_MODULE): string {
 
 async function send(path: string, rawOpts: RequestOptions): Promise<Response> {
   const { accessToken, branchCode } = useSession.getState()
-  const opts = withWebsiteLast(path, withModuleBranch(path, rawOpts, branchCode), branchCode)
+  const opts = withDeviceId(path, withWebsiteLast(path, withModuleBranch(path, rawOpts, branchCode), branchCode))
   const headers: Record<string, string> = { Accept: 'application/json', 'X-Device-Id': getDeviceId() }
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
   if (!opts.anonymous && accessToken) headers.Authorization = `Bearer ${accessToken}`

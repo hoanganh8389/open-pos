@@ -105,3 +105,23 @@ a.pos-compact-input.pos-compact-input--attention {
 #pos-compact-cart-table th[data-column-key='total'], #pos-compact-cart-footer-table col[data-footer-col='total'] { width: 9.3%; }
 #pos-compact-cart-table th[data-column-key='expiry'], #pos-compact-cart-footer-table col[data-footer-col='expiry'] { width: 6.1%; }
 #pos-compact-cart-table th[data-column-key='note'], #pos-compact-cart-footer-table col[data-footer-col='note'] { width: 6.9%; }
+
+/* [2026-11-21 Võ Hoàng] NT-BH-035 §3.6 — nút "Thêm khách" cạnh nhãn ô tìm khách (đóng góp) */
+.pos-compact-customer-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pos-compact-customer-add {
+  border: 0;
+  background: transparent;
+  padding: 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #2563eb;
+  cursor: pointer;
+}
+.pos-compact-customer-add:hover {
+  text-decoration: underline;
+}

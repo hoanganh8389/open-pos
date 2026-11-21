@@ -134,6 +134,11 @@ paths:
                   minimum: 1
                   maximum: 99999999
                   description: 'NT-BH-027: số phiếu hoàn cuối của bộ đếm "bt" ở website'
+                # [2026-11-21 Võ Hoàng] NT-BH-035 §3.4 — mã máy khi giữ số (đóng góp)
+                deviceId:
+                  type: string
+                  maxLength: 64
+                  description: 'NT-BH-035: mã máy bán (localStorage tgs_pos_device_id) — kế toán lưu vào code_reservations.device_id; không có vẫn nhận'
       responses:
         '200':
           description: Dải số

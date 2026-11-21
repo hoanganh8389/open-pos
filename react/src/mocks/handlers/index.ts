@@ -7,6 +7,7 @@ import { customerHandlers } from './group-b/customers'
 import { orderHandlers } from './group-b/orders'
 import { qrGatewayHandlers } from './group-b/qrGateway'
 import { einvoiceHandlers } from './group-b/einvoice'
+import { wpCustomerHandlers } from './group-b/wpCustomer'
 
 // Nhóm endpoint giả. Chế độ hybrid: nhóm nào có tên trong VITE_API_REAL thì không giả,
 // request đi thẳng API thật (docs 13 §1, §5).
@@ -21,6 +22,8 @@ const groups = {
   qrGateway: qrGatewayHandlers,
   /** Hoá đơn điện tử: tra phiếu ở tgs_pos + AJAX của plugin Viettel (WP), invoice-buyer (PG). */
   einvoice: einvoiceHandlers,
+  /** NT-BH-035: thêm khách không cần đơn qua WP (tgs_pos → cầu nối → kế toán). Chạy WP thật thì để `wpCustomer` trong VITE_API_REAL. */
+  wpCustomer: wpCustomerHandlers,
 } satisfies Record<string, RequestHandler[]>
 
 /**

@@ -319,6 +319,8 @@ if (file_exists($react_shell_file)) {
     // Chế độ dự phòng (D4): đơn → local_ledger theo docs 20 khi API kế toán chết.
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-order-mapper.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-fallback.php';
+    // [2026-11-21 Võ Hoàng] NT-BH-035 §3.6 — thêm khách trên máy bán không cần đơn: website gọi kế toán qua cầu nối (đóng góp)
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-customer-gateway.php';
     // Bản sao sổ từ kế toán: app Core tgs-wp gửi sự kiện máy bán (webhook ký HMAC) → local_ledger của shop (D17).
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ketoan-events.php';
     // Tích điểm (NT-BH-020): đẩy chính sách tgs_loyalty_points từng cửa hàng sang sổ điểm của kế toán (module loyalty).

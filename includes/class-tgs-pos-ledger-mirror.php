@@ -280,6 +280,27 @@ final class TGS_POS_Ledger_Mirror
         return ['id' => $pg_id, 'version' => $version, 'skipped' => false, 'ledger_ids' => $ids, 'person_id' => $person_id];
     }
 
+    // [2026-11-21 Võ Hoàng] NT-BH-035 §3.6 — ghi bản sao khách tạo trên máy bán không cần đơn, cùng đường khách kèm đơn (đóng góp)
+    /**
+     * Ghi một khách vào local_ledger_person của blog hiện tại đúng như khách đi kèm đơn (upsert_person: theo SĐT, có thì
+     * sửa). Đặt cờ đang ghi bản sao để hàng rào ghi cho qua, gỡ bộ hứng của bridge kế toán (khách đã có bên kế toán rồi).
+     * @return int|WP_Error local_ledger_person_id
+     */
+    public static function save_person(array $person)
+    {
+        $bridge = self::detach_bridge();
+        self::$mirroring = true;
+        try {
+            $id = self::upsert_person($person, current_time('mysql'));
+        } catch (Throwable $e) {
+            $id = new WP_Error('tgs_mirror_failed', $e->getMessage(), ['status' => 500]);
+        } finally {
+            self::$mirroring = false;
+            self::attach_bridge($bridge);
+        }
+        return $id;
+    }
+
     /**
      * Khách theo SĐT trong blog: có thì sửa, chưa có thì thêm. `{"guest": true}` = khách lẻ: dùng chung một dòng
      * `CUS-GUEST` như POS cũ (order-handler, docs 20 §2.1), chưa có thì tạo đúng hình dạng cũ.
