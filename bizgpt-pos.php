@@ -308,6 +308,8 @@ if (file_exists($pwa_file)) {
 $react_shell_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-react-shell.php';
 if (file_exists($react_shell_file)) {
     require_once $react_shell_file;
+    // [2026-11-21 10:00 PM Johnny Chu - Chu Hoàng Anh] S002-14 — admin của shop tự chuyển máy bán React ↔ POS cũ (POS → Máy bán), có nhật ký.
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-engine-switch.php';
     // Shop đã bật React: bản sao chứng từ từ PG (ledger-mirror) + hàng rào chặn ghi chứng từ bán ngoài bản sao.
     // Xem docs/ke-hoach-react-api/08 §3, §6.
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ledger-mirror.php';
