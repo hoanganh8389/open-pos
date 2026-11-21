@@ -1,6 +1,6 @@
 # PHASE-001 (tgs_pos) · 00 — Master plan
 
-> ⛔ **21/11 04:40 PM — open-ketoan bắt buộc, bỏ chế độ standalone (D001-15, [open-pos-backend 26](https://github.com/hoanganh8389/open-pos-backend/blob/docs/phase-001-danh-muc-theo-site/docs/phases/PHASE-001-DANH-MUC-THEO-SITE-DONG-BO-KETOAN/26-QUYET-DINH-OPEN-KETOAN-BAT-BUOC.md)).** Repo này đổi tên **open-pos** (trước `tgs_pos`; thư mục plugin giữ nguyên). Mọi chỗ "bán được khi standalone", "blog standalone thì blog là gốc", P001-T6 (gỡ bridge vẫn bán) đã bị thay: blog chưa kết nối thì POS chưa mở bán; mất kết nối tạm thời thì vẫn bán từ bản sao, không sửa danh mục. Phần đọc bảng theo blog, mã lạ → kéo (P001-N3), huỷ cache vẫn giữ.
+> ⚠️ **21/11 05:18 PM — đọc [open-pos-backend 28](https://github.com/hoanganh8389/open-pos-backend/blob/docs/phase-001-danh-muc-theo-site/docs/phases/PHASE-001-DANH-MUC-THEO-SITE-DONG-BO-KETOAN/28-QUYET-DINH-BANG-LOCAL-O-GIUA.md) trước.** Admin chọn nguồn danh mục theo blog (`tgs_catalog_source` = `local` hoặc `ketoan`); blog `local` tự quản và bán như standalone, blog `ketoan` theo open-ketoan. **Quầy luôn đọc / ghi bảng local; đơn ghi `local_ledger` trước rồi gửi lên** (D001-20). Vì vậy POS React phải đổi đường ghi đơn (đảo D1; Q001-26 đề xuất làm ở phase riêng) và đọc danh mục từ bảng local cho mọi blog (P001-9 đổi). Repo đổi tên **open-pos** (trước `tgs_pos`; thư mục plugin giữ nguyên). Banner 04:40 PM "bỏ standalone" đã bị thay.
 
 <!-- [2026-11-21 02:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 (tgs_pos) W0 — từ khảo sát máy 21/11 (evidence/census-2026-11-21-tgs_pos.md). -->
 
