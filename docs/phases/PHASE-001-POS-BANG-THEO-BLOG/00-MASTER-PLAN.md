@@ -1,5 +1,7 @@
 # PHASE-001 (tgs_pos) · 00 — Master plan
 
+> ⛔ **21/11 04:40 PM — open-ketoan bắt buộc, bỏ chế độ standalone (D001-15, [open-pos-backend 26](https://github.com/hoanganh8389/open-pos-backend/blob/docs/phase-001-danh-muc-theo-site/docs/phases/PHASE-001-DANH-MUC-THEO-SITE-DONG-BO-KETOAN/26-QUYET-DINH-OPEN-KETOAN-BAT-BUOC.md)).** Repo này đổi tên **open-pos** (trước `tgs_pos`; thư mục plugin giữ nguyên). Mọi chỗ "bán được khi standalone", "blog standalone thì blog là gốc", P001-T6 (gỡ bridge vẫn bán) đã bị thay: blog chưa kết nối thì POS chưa mở bán; mất kết nối tạm thời thì vẫn bán từ bản sao, không sửa danh mục. Phần đọc bảng theo blog, mã lạ → kéo (P001-N3), huỷ cache vẫn giữ.
+
 <!-- [2026-11-21 02:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 (tgs_pos) W0 — từ khảo sát máy 21/11 (evidence/census-2026-11-21-tgs_pos.md). -->
 
 ## 0. Chỉ đạo của chủ (21/11)

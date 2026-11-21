@@ -1,5 +1,7 @@
 # PHASE-001 (tgs_pos) — open-pos đọc catalog theo blog, bán được khi standalone, mã lạ thì kéo
 
+> ⛔ **21/11 04:40 PM — open-ketoan bắt buộc, bỏ chế độ standalone (D001-15, [open-pos-backend 26](https://github.com/hoanganh8389/open-pos-backend/blob/docs/phase-001-danh-muc-theo-site/docs/phases/PHASE-001-DANH-MUC-THEO-SITE-DONG-BO-KETOAN/26-QUYET-DINH-OPEN-KETOAN-BAT-BUOC.md)).** Repo này đổi tên **open-pos** (trước `tgs_pos`; thư mục plugin giữ nguyên). Mọi chỗ "bán được khi standalone", "blog standalone thì blog là gốc", P001-T6 (gỡ bridge vẫn bán) đã bị thay: blog chưa kết nối thì POS chưa mở bán; mất kết nối tạm thời thì vẫn bán từ bản sao, không sửa danh mục. Phần đọc bảng theo blog, mã lạ → kéo (P001-N3), huỷ cache vẫn giữ.
+
 > **Trạng thái:** 📄 tài liệu (B0), 2026-11-21 02:20 PM. Chưa có mã. Trạng thái việc chỉ ở [40-MASTER-CHECKLIST](40-MASTER-CHECKLIST.md).
 > **Chương trình:** OKT — ba repo, một mục tiêu golden. Bản đồ chung ở tgs_shop_management `docs/phases/PHASE-001-DANH-MUC-THEO-SITE-DONG-BO-KETOAN/05-CHUONG-TRINH-3-REPO.md`; mục tiêu golden ở `01-GOLDEN-MUC-TIEU.md` cùng thư mục.
 > **Luật:** R-OKT-CONN (CANON open-ketoan `docs/rules/RULE-OPEN-POS-CONNECTION.md`). Với tgs_pos: D13 vẫn đúng **cho blog đã kết nối**; blog standalone thì blog là gốc.
