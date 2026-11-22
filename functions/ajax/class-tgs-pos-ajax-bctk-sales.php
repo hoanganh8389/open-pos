@@ -42,13 +42,13 @@ final class TGS_POS_Ajax_BCTK_Sales
         }
 
         $switched = $blog_id !== (int) get_current_blog_id();
-        if ($switched) switch_to_blog($blog_id);
+        if ($switched) TGS_POS_Site::switch_to($blog_id);
         try {
             $rows = TGS_POS_BCTK_Sales_Service::sales($from, $to, $kind, $search);
             foreach ($rows as &$row) $row['report_blog_id'] = $blog_id;
             unset($row);
         } finally {
-            if ($switched) restore_current_blog();
+            if ($switched) TGS_POS_Site::restore();
         }
         wp_send_json_success(['rows' => $rows, 'blog_id' => $blog_id]);
     }
@@ -80,13 +80,13 @@ final class TGS_POS_Ajax_BCTK_Sales
         }
 
         $switched = $blog_id !== (int) get_current_blog_id();
-        if ($switched) switch_to_blog($blog_id);
+        if ($switched) TGS_POS_Site::switch_to($blog_id);
         try {
             $rows = TGS_POS_BCTK_Sales_Service::sales_summary($from, $to, $kind, $search);
             foreach ($rows as &$row) $row['report_blog_id'] = $blog_id;
             unset($row);
         } finally {
-            if ($switched) restore_current_blog();
+            if ($switched) TGS_POS_Site::restore();
         }
         wp_send_json_success(['rows' => $rows, 'blog_id' => $blog_id]);
     }

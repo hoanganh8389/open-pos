@@ -240,7 +240,7 @@ class TGS_POS_QR_Config
     public static function get_shop_config($blog_id = 0)
     {
         $stored = $blog_id > 0
-            ? get_blog_option($blog_id, self::OPTION_KEY, array())
+            ? TGS_POS_Site::opt($blog_id, self::OPTION_KEY, array())
             : get_option(self::OPTION_KEY, array());
 
         if (!is_array($stored)) {
@@ -349,7 +349,7 @@ class TGS_POS_QR_Config
             $blog_id
         ));
 
-        $site_name = (string) get_blog_option($blog_id, 'blogname', '');
+        $site_name = (string) TGS_POS_Site::opt($blog_id, 'blogname', '');
         $site_url  = $row ? ('https://' . untrailingslashit($row->domain) . $row->path) : '';
 
         return array(
@@ -836,7 +836,7 @@ class TGS_POS_QR_Config
             self::get_site_names_map(true);
         }
 
-        $sites = get_sites(array(
+        $sites = TGS_POS_Site::sites(array(
             'number'   => self::RESCAN_BATCH,
             'offset'   => $offset,
             'orderby'  => 'id',
@@ -1017,7 +1017,7 @@ class TGS_POS_QR_Config
 
         // Lấy theo lô để không nạp toàn bộ đối tượng site vào bộ nhớ một lúc
         do {
-            $sites = get_sites(array(
+            $sites = TGS_POS_Site::sites(array(
                 'number'   => 200,
                 'offset'   => $offset,
                 'orderby'  => 'id',
@@ -1029,7 +1029,7 @@ class TGS_POS_QR_Config
             ));
 
             foreach ($sites as $blog_id) {
-                $map[intval($blog_id)] = (string) get_blog_option($blog_id, 'blogname', '');
+                $map[intval($blog_id)] = (string) TGS_POS_Site::opt($blog_id, 'blogname', '');
             }
 
             $offset += count($sites);

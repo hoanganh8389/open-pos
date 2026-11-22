@@ -43,14 +43,14 @@ final class TGS_POS_Engine_Switch
 
     public static function engine($blog_id = null)
     {
-        $v = $blog_id ? get_blog_option((int) $blog_id, self::OPTION, 'legacy') : get_option(self::OPTION, 'legacy');
+        $v = $blog_id ? TGS_POS_Site::opt((int) $blog_id, self::OPTION, 'legacy') : get_option(self::OPTION, 'legacy');
         return $v === 'react' ? 'react' : 'legacy';
     }
 
     /** @return array<int, array{t:string, user:string, from:string, to:string, source:string, reason:string}> mới nhất trước */
     public static function log($blog_id = null)
     {
-        $v = $blog_id ? get_blog_option((int) $blog_id, self::LOG_OPTION, []) : get_option(self::LOG_OPTION, []);
+        $v = $blog_id ? TGS_POS_Site::opt((int) $blog_id, self::LOG_OPTION, []) : get_option(self::LOG_OPTION, []);
         return is_array($v) ? $v : [];
     }
 

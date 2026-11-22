@@ -41,7 +41,7 @@ final class TGS_POS_Ajax_Shelf_Layout
         $blog_id = (int) ($blog_id ?: get_current_blog_id());
         $raw = $blog_id === get_current_blog_id()
             ? get_option(self::OPTION, [])
-            : get_blog_option($blog_id, self::OPTION, []);
+            : TGS_POS_Site::opt($blog_id, self::OPTION, []);
         if (!is_array($raw) || empty($raw['shelves']) || !is_array($raw['shelves'])) {
             return ['shelves' => [], 'updated_at' => ''];
         }
@@ -162,7 +162,7 @@ final class TGS_POS_Ajax_Shelf_Layout
         if (!$layout['shelves']) {
             wp_send_json_error(['message' => 'Shop này chưa có cấu hình kệ.']);
         }
-        wp_send_json_success($layout + ['shop' => get_blog_option($bid, 'blogname')]);
+        wp_send_json_success($layout + ['shop' => TGS_POS_Site::opt($bid, 'blogname')]);
     }
 }
 

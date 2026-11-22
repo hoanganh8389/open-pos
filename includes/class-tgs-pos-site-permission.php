@@ -129,7 +129,7 @@ class TGS_POS_Site_Permission
      */
     public function is_permission_enabled($site_id)
     {
-        return (bool) get_blog_option($site_id, 'tgs_pos_permission_enabled', false);
+        return (bool) TGS_POS_Site::opt($site_id, 'tgs_pos_permission_enabled', false);
     }
 
     /**
@@ -137,7 +137,7 @@ class TGS_POS_Site_Permission
      */
     public function enable_permission($site_id)
     {
-        return update_blog_option($site_id, 'tgs_pos_permission_enabled', true);
+        return TGS_POS_Site::set($site_id, 'tgs_pos_permission_enabled', true);
     }
 
     /**
@@ -145,7 +145,7 @@ class TGS_POS_Site_Permission
      */
     public function disable_permission($site_id)
     {
-        return update_blog_option($site_id, 'tgs_pos_permission_enabled', false);
+        return TGS_POS_Site::set($site_id, 'tgs_pos_permission_enabled', false);
     }
 
     /**

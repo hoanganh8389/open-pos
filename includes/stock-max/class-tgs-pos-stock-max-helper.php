@@ -125,7 +125,7 @@ class TGS_POS_Stock_Max_Helper
             return (string) $sites_info[$blog_id]['name'];
         }
 
-        $name = get_blog_option($blog_id, 'blogname');
+        $name = TGS_POS_Site::opt($blog_id, 'blogname');
         return $name ? (string) $name : 'Site #' . $blog_id;
     }
 
@@ -232,7 +232,7 @@ class TGS_POS_Stock_Max_Helper
 
         $site = function_exists('get_site') ? get_site($blog_id) : null;
         if (!$site && function_exists('get_blog_details')) {
-            $site = get_blog_details($blog_id);
+            $site = TGS_POS_Site::details($blog_id);
         }
 
         $domain = isset($site->domain) ? trim((string) $site->domain) : '';

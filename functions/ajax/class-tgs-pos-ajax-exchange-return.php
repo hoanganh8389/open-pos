@@ -24,8 +24,8 @@ class TGS_POS_Ajax_Exchange_Return
             return;
         }
 
-        if (get_blog_details($requested_blog_id)) {
-            switch_to_blog($requested_blog_id);
+        if (TGS_POS_Site::details($requested_blog_id)) {
+            TGS_POS_Site::switch_to($requested_blog_id);
         }
     }
 

@@ -209,7 +209,7 @@ class TGS_POS_Activity_Stats
             $out[$blog_id] = [
                 'blog_id' => $blog_id,
                 'site_code' => $ma,
-                'name' => (string) get_blog_option($blog_id, 'blogname', ''),
+                'name' => (string) TGS_POS_Site::opt($blog_id, 'blogname', ''),
             ];
         }
 

@@ -601,8 +601,8 @@ class TGS_POS_Internal_Transfer_Service
             return [];
         }
         $out = [];
-        foreach (get_sites(['number' => 0, 'deleted' => 0, 'fields' => 'ids']) as $id) {
-            if (strpos(self::normalize_for_search((string) get_blog_option((int) $id, 'blogname')), $needle) !== false) {
+        foreach (TGS_POS_Site::sites(['number' => 0, 'deleted' => 0, 'fields' => 'ids']) as $id) {
+            if (strpos(self::normalize_for_search((string) TGS_POS_Site::opt((int) $id, 'blogname')), $needle) !== false) {
                 $out[] = (int) $id;
             }
         }
@@ -643,7 +643,7 @@ class TGS_POS_Internal_Transfer_Service
         $out = [];
         foreach ($blog_ids as $blog_id) {
             $info = $hierarchy['sites'][$blog_id] ?? [];
-            $name = isset($info['name']) && $info['name'] !== '' ? (string) $info['name'] : (string) get_blog_option($blog_id, 'blogname');
+            $name = isset($info['name']) && $info['name'] !== '' ? (string) $info['name'] : (string) TGS_POS_Site::opt($blog_id, 'blogname');
             $type = isset($info['type']) ? (string) $info['type'] : '';
             $out[$blog_id] = [
                 'blog_id'    => $blog_id,

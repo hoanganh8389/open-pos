@@ -159,8 +159,8 @@ class TGS_POS_Money_Transfer_Service
             $row['from_label'] = self::fund_label((int) ($row['fund_type'] ?? 0), $from_bank);
             $row['to_label'] = self::fund_label((int) ($row['counter_fund_type'] ?? 0), $to_bank);
             $row['detail_url'] = add_query_arg('voucher_id', (int) $row['voucher_id'], home_url('pos-money-transfer-create'));
-            $row['source_blog_name'] = !empty($row['source_blog_id']) ? get_blog_option((int) $row['source_blog_id'], 'blogname', 'Site #' . (int) $row['source_blog_id']) : get_bloginfo('name');
-            $row['counter_blog_name'] = !empty($row['counter_blog_id']) ? get_blog_option((int) $row['counter_blog_id'], 'blogname', 'Site #' . (int) $row['counter_blog_id']) : get_bloginfo('name');
+            $row['source_blog_name'] = !empty($row['source_blog_id']) ? TGS_POS_Site::opt((int) $row['source_blog_id'], 'blogname', 'Site #' . (int) $row['source_blog_id']) : get_bloginfo('name');
+            $row['counter_blog_name'] = !empty($row['counter_blog_id']) ? TGS_POS_Site::opt((int) $row['counter_blog_id'], 'blogname', 'Site #' . (int) $row['counter_blog_id']) : get_bloginfo('name');
             return $row;
         }, $rows);
 
@@ -322,9 +322,9 @@ class TGS_POS_Money_Transfer_Service
         }
 
         $sites = [];
-        foreach ((array) get_sites(['number' => 0, 'archived' => 0, 'deleted' => 0, 'spam' => 0]) as $site) {
+        foreach ((array) TGS_POS_Site::sites(['number' => 0, 'archived' => 0, 'deleted' => 0, 'spam' => 0]) as $site) {
             $blog_id = (int) $site->blog_id;
-            $name = get_blog_option($blog_id, 'blogname', 'Site #' . $blog_id);
+            $name = TGS_POS_Site::opt($blog_id, 'blogname', 'Site #' . $blog_id);
             $sites[] = [
                 'blog_id' => $blog_id,
                 'name' => $name,

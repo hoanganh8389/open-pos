@@ -194,7 +194,7 @@ class TGS_POS_Activity_Logger
 
         $user = get_userdata($user_id);
         $blog_id = get_current_blog_id();
-        $blog_details = get_blog_details($blog_id);
+        $blog_details = TGS_POS_Site::details($blog_id);
 
         global $wpdb;
         $tgs_site_code = $wpdb->get_var($wpdb->prepare(
