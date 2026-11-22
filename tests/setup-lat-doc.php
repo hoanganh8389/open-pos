@@ -161,4 +161,4 @@ if (class_exists('TGS_Acc_Api_Client') && method_exists('TGS_Acc_Api_Client', 'f
     $bb = $shops['B']['id'];
     echo "  blog {$bb}: khoá riêng " . (TGS_Acc_Api_Client::for_blog($bb, false)->ready() ? 'CÓ (không mong đợi)' : 'không có (đúng)') . "\n";
 }
-echo "\nXong. Tiếp: seed hàng cho blog A (open-pos-backend tools/lat-doc-seed.php), rồi `wp tgs-acc status --blog={$shops['A']['id']}`.\n";
+echo "\nXong. Tiếp: seed hàng cho blog A (open-pos-backend tools/lat-doc-seed.php), rồi `wp tgs-acc status --shop={$shops['A']['id']}`.\n";
