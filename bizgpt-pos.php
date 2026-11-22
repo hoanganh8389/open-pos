@@ -37,6 +37,9 @@ if (!defined('TMDPOS_POS_TABLE')) {
     define('TMDPOS_POS_TABLE', $wpdb->prefix . 'tmd_pos');
 }
 
+// [2026-11-23 05:40 PM Johnny Chu - Chu Hoàng Anh] OKT-TOPO-4 — lớp bao kiểu cài (một site / multisite), nạp trước mọi lớp; mã chạy không gọi thẳng hàm multisite (tests/ms0-census-test.php).
+require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-site.php';
+
 /*
  * Tính tiền dòng hàng — bản riêng của POS để plugin chạy độc lập, không phụ
  * thuộc tgs_shop_management. Nạp SỚM NHẤT vì gần như mọi luồng bán / trả / đổi

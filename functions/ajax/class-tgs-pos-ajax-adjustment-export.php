@@ -48,7 +48,7 @@ class TGS_POS_Ajax_Adjustment_Export
             return '';
         }
 
-        $details = get_blog_details($blog_id);
+        $details = TGS_POS_Site::details($blog_id);
         return ($details && !empty($details->blogname)) ? (string) $details->blogname : 'Blog #' . $blog_id;
     }
 

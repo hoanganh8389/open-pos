@@ -200,14 +200,14 @@ if (!class_exists('TGS_POS_Material_Policy')) {
                 $skus = null;
                 $switched = ((int) get_current_blog_id() !== (int) $blog_id);
                 if ($switched) {
-                    switch_to_blog((int) $blog_id);
+                    TGS_POS_Site::switch_to((int) $blog_id);
                 }
 
                 $category = get_option(self::BLOCK_CATEGORY_OPTION, null);
                 $skus = get_option(self::RETAIL_SKUS_OPTION, null);
 
                 if ($switched) {
-                    restore_current_blog();
+                    TGS_POS_Site::restore();
                 }
 
                 // Resolve the two parts independently. Older child sites can
@@ -225,11 +225,11 @@ if (!class_exists('TGS_POS_Material_Policy')) {
                         // new defaults even after the runtime cache expires.
                         $switched = ((int) get_current_blog_id() !== (int) $blog_id);
                         if ($switched) {
-                            switch_to_blog((int) $blog_id);
+                            TGS_POS_Site::switch_to((int) $blog_id);
                         }
                         update_option(self::RETAIL_SKUS_OPTION, $retail_skus);
                         if ($switched) {
-                            restore_current_blog();
+                            TGS_POS_Site::restore();
                         }
                     }
                 }
@@ -358,7 +358,7 @@ if (!class_exists('TGS_POS_Material_Policy')) {
             if (!is_multisite()) {
                 return 0;
             }
-            $current = get_blog_details($blog_id);
+            $current = TGS_POS_Site::details($blog_id);
             if (!$current) {
                 return 0;
             }
@@ -370,7 +370,7 @@ if (!class_exists('TGS_POS_Material_Policy')) {
 
             $best_id = 0;
             $best_length = -1;
-            $sites = get_sites([
+            $sites = TGS_POS_Site::sites([
                 'number' => 2000,
                 'fields' => 'all',
                 'archived' => 0,

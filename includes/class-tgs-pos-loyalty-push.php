@@ -115,7 +115,7 @@ class TGS_POS_Loyalty_Push
      */
     public static function opening_days()
     {
-        $ids = is_multisite() ? get_sites(['fields' => 'ids', 'number' => 0]) : [get_current_blog_id()];
+        $ids = is_multisite() ? TGS_POS_Site::sites(['fields' => 'ids', 'number' => 0]) : [get_current_blog_id()];
         $days = 0;
         $seen = false;
         foreach ($ids as $id) {
@@ -161,7 +161,7 @@ class TGS_POS_Loyalty_Push
     public static function push_all()
     {
         $out = [];
-        $ids = is_multisite() ? get_sites(['fields' => 'ids', 'number' => 0]) : [get_current_blog_id()];
+        $ids = is_multisite() ? TGS_POS_Site::sites(['fields' => 'ids', 'number' => 0]) : [get_current_blog_id()];
         foreach ($ids as $id) {
             if (class_exists('TGS_POS_React_Shell') && !TGS_POS_React_Shell::is_react((int) $id)) {
                 continue;
@@ -234,13 +234,13 @@ class TGS_POS_Loyalty_Push
         $m->setAccessible(true);
         $switched = is_multisite() && $blog_id !== get_current_blog_id();
         if ($switched) {
-            switch_to_blog($blog_id);
+            TGS_POS_Site::switch_to($blog_id);
         }
         try {
             $data = $m->invoke(null, $blog_id);
         } finally {
             if ($switched) {
-                restore_current_blog();
+                TGS_POS_Site::restore();
             }
         }
         return is_array($data) && !empty($data['version']) ? $data : new WP_Error('tgs_loyalty_program', 'Chính sách tích điểm site ' . $blog_id . ' rỗng');

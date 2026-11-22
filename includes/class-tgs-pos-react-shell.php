@@ -47,7 +47,7 @@ final class TGS_POS_React_Shell
 
     public static function is_react($blog_id = null)
     {
-        $value = $blog_id ? get_blog_option($blog_id, self::OPTION, 'legacy') : get_option(self::OPTION, 'legacy');
+        $value = $blog_id ? TGS_POS_Site::opt($blog_id, self::OPTION, 'legacy') : get_option(self::OPTION, 'legacy');
         return $value === 'react';
     }
 
@@ -340,7 +340,7 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
     public static function branch_code($blog_id = null)
     {
         // Đặt tay cho từng shop (tuỳ chọn tgs_pos_branch_code = mã chi nhánh bên kế toán): thắng mọi cách dò bên dưới.
-        $manual = trim((string) ($blog_id ? get_blog_option($blog_id, 'tgs_pos_branch_code', '') : get_option('tgs_pos_branch_code', '')));
+        $manual = trim((string) ($blog_id ? TGS_POS_Site::opt($blog_id, 'tgs_pos_branch_code', '') : get_option('tgs_pos_branch_code', '')));
         if ($manual !== '') {
             return $manual;
         }
@@ -430,7 +430,7 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
 
     public static function render_network()
     {
-        $sites = get_sites(['number' => 1000, 'orderby' => 'domain']);
+        $sites = TGS_POS_Site::sites(['number' => 1000, 'orderby' => 'domain']);
         ?>
 <div class="wrap">
     <h1>POS React</h1>
@@ -446,7 +446,7 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
             <?php foreach ($sites as $site) : $id = (int) $site->blog_id; ?>
                 <tr>
                     <td><input type="checkbox" name="react[]" value="<?php echo $id; ?>" <?php checked(self::is_react($id)); ?>></td>
-                    <td><?php echo esc_html(get_blog_option($id, 'blogname')); ?></td>
+                    <td><?php echo esc_html(TGS_POS_Site::opt($id, 'blogname')); ?></td>
                     <td><a href="<?php echo esc_url(get_home_url($id, '/pos/')); ?>" target="_blank"><?php echo esc_html($site->domain . $site->path); ?></a></td>
                 </tr>
             <?php endforeach; ?>
@@ -465,10 +465,10 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
             wp_die('Không có quyền.');
         }
         $react = array_map('intval', (array) ($_POST['react'] ?? []));
-        foreach (get_sites(['number' => 1000, 'fields' => 'ids']) as $id) {
+        foreach (TGS_POS_Site::sites(['number' => 1000, 'fields' => 'ids']) as $id) {
             $want = in_array((int) $id, $react, true) ? 'react' : 'legacy';
-            if (get_blog_option($id, self::OPTION, 'legacy') !== $want) {
-                update_blog_option($id, self::OPTION, $want);
+            if (TGS_POS_Site::opt($id, self::OPTION, 'legacy') !== $want) {
+                TGS_POS_Site::set($id, self::OPTION, $want);
             }
         }
         wp_safe_redirect(add_query_arg(['page' => 'tgs-pos-engine', 'updated' => 1], network_admin_url('settings.php')));

@@ -189,7 +189,7 @@ class TGS_POS_Sale_Code
         $blog_id = $blog_id === null ? $current : intval($blog_id);
 
         $raw = (is_multisite() && $blog_id > 0 && $blog_id !== $current)
-            ? get_blog_option($blog_id, self::MODE_OPTION, self::MODE_BT)
+            ? TGS_POS_Site::opt($blog_id, self::MODE_OPTION, self::MODE_BT)
             : get_option(self::MODE_OPTION, self::MODE_BT);
 
         return $raw === self::MODE_HTSOFT ? self::MODE_HTSOFT : self::MODE_BT;
@@ -1131,7 +1131,7 @@ class TGS_POS_Sale_Code
         $option = self::sale_inherit_option($blog_id);
 
         $value = (is_multisite() && $blog_id > 0 && $blog_id !== $current)
-            ? (int) get_blog_option($blog_id, $option, 0)
+            ? (int) TGS_POS_Site::opt($blog_id, $option, 0)
             : (int) get_option($option, 0);
 
         // Chế độ 'bt': mã đầu tiên là {shop}BT10000 → bộ đếm khởi đầu ở 9999.
@@ -1457,7 +1457,7 @@ class TGS_POS_Sale_Code
         $option = self::return_inherit_option($blog_id);
 
         if (is_multisite() && $blog_id > 0 && $blog_id !== $current) {
-            return max(0, (int) get_blog_option($blog_id, $option, 0));
+            return max(0, (int) TGS_POS_Site::opt($blog_id, $option, 0));
         }
 
         return max(0, (int) get_option($option, 0));

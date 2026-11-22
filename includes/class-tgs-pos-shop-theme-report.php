@@ -69,7 +69,7 @@ class TGS_POS_Shop_Theme_Report
         $default = TGS_POS_Shop_Theme::DEFAULT_KEY;
 
         $sites = is_multisite()
-            ? get_sites(['number' => 0, 'archived' => 0, 'deleted' => 0, 'spam' => 0])
+            ? TGS_POS_Site::sites(['number' => 0, 'archived' => 0, 'deleted' => 0, 'spam' => 0])
             : [(object) ['blog_id' => get_current_blog_id()]];
 
         // Mã shop nằm ở bảng blogs — lấy một lượt thay vì hỏi từng site

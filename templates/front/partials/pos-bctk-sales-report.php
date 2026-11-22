@@ -94,7 +94,7 @@ if ($is_sales || $is_sales_summary) {
     }
     foreach ($branch_ids as $branch_id) {
         if (isset($report_branches[$branch_id])) continue;
-        $details = get_blog_details($branch_id);
+        $details = TGS_POS_Site::details($branch_id);
         $report_branches[$branch_id] = [
             'blog_id' => $branch_id,
             'code' => '',

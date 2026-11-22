@@ -26,8 +26,8 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                 return;
             }
 
-            if (get_blog_details($requested_blog_id)) {
-                switch_to_blog($requested_blog_id);
+            if (TGS_POS_Site::details($requested_blog_id)) {
+                TGS_POS_Site::switch_to($requested_blog_id);
             }
         }
 
@@ -1047,7 +1047,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                     continue;
                 }
 
-                $blog = get_blog_details($blog_id);
+                $blog = TGS_POS_Site::details($blog_id);
                 if ($blog && !empty($blog->blogname)) {
                     $names[] = (string) $blog->blogname;
                 } else {

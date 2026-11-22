@@ -174,7 +174,7 @@ final class TGS_POS_Cron_Api
         foreach ($rows as $r) {
             $bid = (int) $r['blog_id'];
             if ($bid > 0 && !isset($out[$bid])) {
-                $out[$bid] = ['blog_id' => $bid, 'code' => (string) $r['tgs_site_code'], 'name' => (string) get_blog_option($bid, 'blogname', '')];
+                $out[$bid] = ['blog_id' => $bid, 'code' => (string) $r['tgs_site_code'], 'name' => (string) TGS_POS_Site::opt($bid, 'blogname', '')];
             }
         }
         return array_values($out);

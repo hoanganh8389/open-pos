@@ -86,7 +86,7 @@ class TGS_POS_Ajax_PO_Request
             return '';
         }
 
-        $details = get_blog_details($blog_id);
+        $details = TGS_POS_Site::details($blog_id);
         return ($details && !empty($details->blogname)) ? (string) $details->blogname : 'Blog #' . $blog_id;
     }
 
@@ -106,7 +106,7 @@ class TGS_POS_Ajax_PO_Request
             $children_map = is_array($children_map) ? $children_map : [];
         }
 
-        $sites = get_sites([
+        $sites = TGS_POS_Site::sites([
             'number' => 0,
             'archived' => 0,
             'deleted' => 0,
@@ -134,9 +134,9 @@ class TGS_POS_Ajax_PO_Request
                 $name = self::get_blog_name_safe($blog_id);
             }
 
-            switch_to_blog($blog_id);
+            TGS_POS_Site::switch_to($blog_id);
             $address = (string) get_option('tgs_shop_address', '');
-            restore_current_blog();
+            TGS_POS_Site::restore();
 
             $shops[] = [
                 'id' => $blog_id,

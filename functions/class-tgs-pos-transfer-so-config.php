@@ -22,12 +22,12 @@ class TGS_POS_Transfer_SO_Config
     public static function is_enabled($blog_id = null): bool
     {
         $blog_id = (int) ($blog_id ?: get_current_blog_id());
-        return (string) get_blog_option($blog_id, self::OPT_ENABLED, '') === '1';
+        return (string) TGS_POS_Site::opt($blog_id, self::OPT_ENABLED, '') === '1';
     }
 
     /** Bật/tắt cho 1 blog. */
     public static function set_enabled(int $blog_id, bool $on): void
     {
-        update_blog_option($blog_id, self::OPT_ENABLED, $on ? '1' : '0');
+        TGS_POS_Site::set($blog_id, self::OPT_ENABLED, $on ? '1' : '0');
     }
 }
