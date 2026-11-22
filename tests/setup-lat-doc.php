@@ -28,7 +28,17 @@
 if (php_sapi_name() !== 'cli') exit;
 $_SERVER['HTTP_HOST'] = getenv('WP_HOST') ?: 'thegioisua.local';
 $_SERVER['REQUEST_URI'] = '/';
+// [2026-11-22 09:45 AM Johnny Chu - Chu Hoàng Anh] S002-1 — chốt an toàn: chỉ chạy ở chế độ LocalWP (tên miền .local hoặc BIZCITY_LOCALWP=1),
+// để wp-config chọn CSDL local (R-MSDB-LOCAL-SAFETY). Tên miền thật sẽ trỏ CSDL thật — từ chối trước khi nạp WordPress.
+if (!preg_match('/\.local(:\d+)?$/i', (string) $_SERVER['HTTP_HOST']) && getenv('BIZCITY_LOCALWP') !== '1') {
+    fwrite(STDERR, "Từ chối: WP_HOST phải là tên miền LocalWP (đuôi .local) — script này chỉ dùng trên máy dev, không chạm CSDL thật.\n");
+    exit(1);
+}
 require dirname(__DIR__, 4) . '/wp-load.php';
+if (!function_exists('wp_get_environment_type') || wp_get_environment_type() !== 'local') {
+    fwrite(STDERR, "Từ chối: WordPress không ở môi trường 'local' (WP_ENVIRONMENT_TYPE) — dừng, không ghi gì.\n");
+    exit(1);
+}
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
 require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 if (!is_multisite()) { echo "Site không phải multisite.\n"; exit(1); }
