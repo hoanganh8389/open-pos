@@ -24,8 +24,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
         public static function product_table()
         {
-            // Force wp_ prefix for global tables (shared across all blogs)
-            return 'wp_global_product_name';
+            // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8b — D002-7: chỉ đổi tên bảng qua tgs_catalog_table() (cờ global = bảng mạng như cũ)
+            return tgs_catalog_table('product');
         }
 
         public static function lot_table()
@@ -42,8 +42,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
         public static function category_table()
         {
-            // Force wp_ prefix for global tables (shared across all blogs)
-            return 'wp_global_product_cat';
+            // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8b — D002-7: chỉ đổi tên bảng qua tgs_catalog_table() (cờ global = bảng mạng như cũ)
+            return tgs_catalog_table('cat');
         }
 
         public static function policy_table()

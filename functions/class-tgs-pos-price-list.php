@@ -44,19 +44,22 @@ if (!class_exists('TGS_POS_Price_List')) {
         public static function convert_table()
         {
             global $wpdb;
-            return $wpdb->base_prefix . 'global_htsoft_stock_convert';
+            // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8b — D002-7: chỉ đổi tên bảng qua tgs_catalog_table() (cờ global = bảng mạng như cũ)
+            return tgs_catalog_table('price');
         }
 
         public static function price_list_table()
         {
             global $wpdb;
-            return $wpdb->base_prefix . 'global_htsoft_price_list';
+            // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8b — D002-7: chỉ đổi tên bảng qua tgs_catalog_table() (cờ global = bảng mạng như cũ)
+            return tgs_catalog_table('price_list');
         }
 
         public static function price_list_blog_table()
         {
             global $wpdb;
-            return $wpdb->base_prefix . 'global_htsoft_price_list_blog';
+            // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8b — D002-7: chỉ đổi tên bảng qua tgs_catalog_table() (cờ global = bảng mạng như cũ)
+            return tgs_catalog_table('price_list_blog');
         }
 
         /**
@@ -432,7 +435,8 @@ if (!class_exists('TGS_POS_Price_List')) {
         public static function unit_base_table()
         {
             global $wpdb;
-            return $wpdb->base_prefix . 'global_htsoft_unit_base';
+            // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8b — D002-7: chỉ đổi tên bảng qua tgs_catalog_table() (cờ global = bảng mạng như cũ)
+            return tgs_catalog_table('unit');
         }
 
         /**
@@ -567,9 +571,10 @@ if (!class_exists('TGS_POS_Price_List')) {
 
             $table = self::unit_base_table();
             $picks = [];
+            // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8b — D002-7: chỉ đổi tên bảng qua tgs_catalog_table() (cờ global = bảng mạng như cũ) — giữ khung ba dòng, hai nhánh cùng bảng
             $product_table = defined('TGS_TABLE_GLOBAL_PRODUCT_NAME')
-                ? TGS_TABLE_GLOBAL_PRODUCT_NAME
-                : $wpdb->base_prefix . 'global_product_name';
+                ? tgs_catalog_table('product')
+                : tgs_catalog_table('product');
             $has_products = self::table_exists($product_table);
 
             foreach (array_chunk($skus, 500) as $chunk) {
@@ -984,9 +989,10 @@ if (!class_exists('TGS_POS_Price_List')) {
                 return [];
             }
 
+            // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8b — D002-7: chỉ đổi tên bảng qua tgs_catalog_table() (cờ global = bảng mạng như cũ) — giữ khung ba dòng, hai nhánh cùng bảng
             $table = defined('TGS_TABLE_GLOBAL_PRODUCT_NAME')
-                ? TGS_TABLE_GLOBAL_PRODUCT_NAME
-                : $wpdb->base_prefix . 'global_product_name';
+                ? tgs_catalog_table('product')
+                : tgs_catalog_table('product');
             if (!TGS_POS_Cache::column_exists($table, 'global_product_is_main')) {
                 return [];
             }
