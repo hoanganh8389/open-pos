@@ -8,7 +8,13 @@
  *   - đổi cách cache sau này chỉ sửa ở đây.
  *
  * Tài liệu: wp-content/plugins/tgs_cache/docs/README.md
+ *
+ * Nhóm giá `global.price` / `global.pricing` là nhóm DÙNG CHUNG MẠNG (khoá không có blog: `p…:<listId>:<sku>`, `bu:<sku>`,
+ * `list_name:<id>`) — đúng khi mọi blog đọc bảng mạng. Blog bật cờ `tgs_catalog_store = local` (SW1) có bảng giá / ĐVT / id riêng:
+ * cùng id bảng giá, cùng SKU ở hai blog là hai dữ liệu khác nhau → khoá được gắn thêm `b<blog>:` (chỉ khi blog đó `local`).
+ * Cờ global: khoá y như cũ (I-0).
  */
+// [2026-11-24 01:10 AM Johnny Chu - Chu Hoàng Anh] SW1 — chặn (2) của SW1-8: đệm giá tgs_cache theo blog khi cờ local.
 
 defined('ABSPATH') || exit;
 
@@ -22,6 +28,19 @@ class TGS_POS_Cache
         return function_exists('tgs_cache_remember');
     }
 
+    /** Nhóm có khoá dùng chung mạng nhưng dữ liệu đi theo bảng danh mục của blog. */
+    const CATALOG_GROUPS = ['global.price', 'global.pricing'];
+
+    /** Tiền tố khoá cho nhóm danh mục: '' ở cờ global / tsm tắt; 'b<blog>:' khi blog đọc bảng của chính nó. */
+    public static function scope_prefix($group, array $opts = [])
+    {
+        if (!in_array($group, self::CATALOG_GROUPS, true) || !class_exists('TGS_Catalog_Store')) {
+            return '';
+        }
+        $blog = (int) ($opts['blog_id'] ?? get_current_blog_id());
+        return TGS_Catalog_Store::store($blog) === 'local' ? 'b' . $blog . ':' : '';
+    }
+
     /**
      * Đọc qua cache; miss thì chạy $loader (chỉ ĐỌC, không side effect).
      * Loader gặp lỗi SQL phải trả WP_Error — không trả [] (sẽ bị nhớ là "không có").
@@ -29,7 +48,8 @@ class TGS_POS_Cache
     public static function remember($group, $key, callable $loader, array $opts = [])
     {
         if (self::available()) {
-            return tgs_cache_remember($group, $key, $loader, $opts);
+            $p = self::scope_prefix($group, $opts);
+            return tgs_cache_remember($group, $p === '' ? $key : $p . (is_scalar($key) ? $key : md5(wp_json_encode($key))), $loader, $opts);
         }
 
         $k = $group . '|' . (int) ($opts['blog_id'] ?? get_current_blog_id()) . '|' . (is_scalar($key) ? $key : md5(wp_json_encode($key)));
@@ -51,7 +71,36 @@ class TGS_POS_Cache
     public static function remember_many($group, array $keys, callable $loader, array $opts = [])
     {
         if (function_exists('tgs_cache_remember_many')) {
-            return tgs_cache_remember_many($group, $keys, $loader, $opts);
+            $p = self::scope_prefix($group, $opts);
+            if ($p === '') {
+                return tgs_cache_remember_many($group, $keys, $loader, $opts);
+            }
+            // khoá có tiền tố blog; loader vẫn nhận / trả khoá gốc như cũ
+            $map = [];
+            foreach (array_unique(array_map('strval', $keys)) as $k) {
+                $map[$p . $k] = $k;
+            }
+            $res = tgs_cache_remember_many($group, array_keys($map), static function (array $pkeys) use ($map, $loader) {
+                $loaded = $loader(array_map(static function ($x) use ($map) { return $map[$x] ?? $x; }, $pkeys));
+                if (!is_array($loaded)) {
+                    return $loaded;
+                }
+                $out = [];
+                foreach ($pkeys as $x) {
+                    if (array_key_exists($map[$x] ?? $x, $loaded)) {
+                        $out[$x] = $loaded[$map[$x] ?? $x];
+                    }
+                }
+                return $out;
+            }, $opts);
+            if (!is_array($res)) {
+                return $res;
+            }
+            $back = [];
+            foreach ($res as $x => $v) {
+                $back[$map[$x] ?? $x] = $v;
+            }
+            return $back;
         }
 
         $blog    = (int) ($opts['blog_id'] ?? get_current_blog_id());
