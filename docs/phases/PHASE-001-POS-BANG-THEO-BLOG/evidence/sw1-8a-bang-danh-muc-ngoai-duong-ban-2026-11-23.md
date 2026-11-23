@@ -20,8 +20,8 @@ Chủ chốt 23/11: SW1-8 **làm đủ, chừa đường thanh toán** — tách
 ## Kiểm
 | Kiểm | Kết quả |
 |---|---|
-| `tests/test-catalog-table-wp.php` (mới) — multisite shop-b | **14/14**: hàm của tsm thắng (tgs_pos nạp trước); dự phòng trả bảng mạng; tiến trình **không có tsm** → `wpx_global_product_name` / `wpx_global_htsoft_unit_base`; cờ global → stock-max / tra mã / cây nhóm đọc bảng mạng, không thấy mã / nhóm riêng; cờ local → thấy; `tgs_catalog_changed` (đường tsm thật) xoá đệm v9 của blog + làm mới `global.price` / `global.pricing`; blog khác đổi → xoá đúng khoá blog đó, blog đang chạy không đổi |
-| cùng test — WordPress một site | **13/13** (không có ca blog khác) |
+| `tests/test-catalog-table-wp.php` (mới) — multisite shop-b | **15/15**: hàm của tsm thắng (tgs_pos nạp trước); dự phòng trả bảng mạng; tiến trình **không có tsm** → `wpx_global_product_name` / `wpx_global_htsoft_unit_base`; cờ global → stock-max / tra mã / cây nhóm đọc bảng mạng, không thấy mã / nhóm riêng; cờ local → thấy; `tgs_catalog_changed` (đường tsm thật) xoá đệm v9 của blog + làm mới `global.price` / `global.pricing`; blog khác đổi → xoá đúng khoá blog đó, blog đang chạy không đổi; tắt cờ (`tgs_catalog_store_changed`) cũng xoá đệm |
+| cùng test — WordPress một site | **14/14** (không có ca blog khác) |
 | **đối chứng**: 9 tệp về bản `main` | **sai 3** — mọi ca cờ local |
 | census **I0** (`--check=I0 --pos`) | 🟢 — không tệp D002-6 nào bị chạm |
 | MS0 (open-pos) · `pos-site-test` · `test-price-rules` · `test-promo-migrate` | 0 · 2/2 · PASS · PASS |

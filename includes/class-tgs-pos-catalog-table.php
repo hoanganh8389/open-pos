@@ -8,6 +8,7 @@
  * 2. Huỷ đệm khi danh mục của blog đổi (`tgs_catalog_changed` do tsm phát sau mỗi lần ghi): đệm giá trong request, nhóm đệm
  *    `global.price` / `global.pricing`, danh sách hàng của màn bán `tgs_pos_all_products_v9_<blog>_<policy>`.
  *    Đệm tìm kiếm `tgs_pos_search_rows_v2_*` khoá bằng md5 điều kiện — không liệt kê được, tự hết sau 60 giây như cũ.
+ *    Bật / tắt cờ `tgs_catalog_store` (`tgs_catalog_store_changed`) huỷ đệm y như vậy.
  *
  * Không đổi cách bán, cách tính, câu truy vấn (I-0).
  *
@@ -36,6 +37,8 @@ if (!class_exists('TGS_POS_Catalog_Table')) {
         {
             add_action('plugins_loaded', [__CLASS__, 'define_fallback'], 0);
             add_action('tgs_catalog_changed', [__CLASS__, 'on_catalog_changed'], 10, 3);
+            // Bật / tắt cờ tgs_catalog_store: đổi hẳn bảng đọc → huỷ đệm như khi danh mục đổi.
+            add_action('tgs_catalog_store_changed', [__CLASS__, 'on_catalog_changed'], 10, 1);
         }
 
         public static function define_fallback()

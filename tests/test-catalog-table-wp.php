@@ -73,6 +73,10 @@ TGS_Catalog_Rules::changed('product', [$idL], $B);   // đúng đường tsm ph�
 remove_action('tgs_cache_invalidate', $spy, 10);
 $check('tgs_catalog_changed: xoá đệm danh sách hàng tgs_pos_all_products_v9_' . $B . '_*', wp_cache_get($key, 'tgs_pos') === false);
 $check('tgs_catalog_changed: làm mới nhóm đệm global.price + global.pricing', in_array('global.price', $inv, true) && in_array('global.pricing', $inv, true));
+wp_cache_set($key, ['thử'], 'tgs_pos', 60);
+TGS_Catalog_Store::set_store($B, 'global');
+$check('tắt cờ (tgs_catalog_store_changed): xoá đệm danh sách hàng của blog', wp_cache_get($key, 'tgs_pos') === false);
+TGS_Catalog_Store::set_store($B, 'local', true);
 if (is_multisite()) {
     $other = 0;
     foreach ((array) TGS_POS_Site::sites(['fields' => 'ids', 'number' => 20]) as $id) { if ((int) $id !== $B) { $other = (int) $id; break; } }
