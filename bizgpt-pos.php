@@ -39,6 +39,8 @@ if (!defined('TMDPOS_POS_TABLE')) {
 
 // [2026-11-23 05:40 PM Johnny Chu - Chu Hoàng Anh] OKT-TOPO-4 — lớp bao kiểu cài (một site / multisite), nạp trước mọi lớp; mã chạy không gọi thẳng hàm multisite (tests/ms0-census-test.php).
 require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-site.php';
+// [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8 — tgs_catalog_table dự phòng (tsm tắt → bảng mạng như cũ) + huỷ đệm theo tgs_catalog_changed.
+require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-catalog-table.php';
 
 /*
  * Tính tiền dòng hàng — bản riêng của POS để plugin chạy độc lập, không phụ

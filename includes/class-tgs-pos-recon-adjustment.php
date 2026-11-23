@@ -227,7 +227,7 @@ class TGS_POS_Recon_Adjustment
 
         $global = $wpdb->get_row($wpdb->prepare(
             "SELECT global_product_name_id, global_product_name
-             FROM {$wpdb->base_prefix}global_product_name
+             FROM " . tgs_catalog_table('product') . "
              WHERE global_product_sku = %s
              LIMIT 1",
             $sku

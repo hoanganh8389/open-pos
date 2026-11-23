@@ -358,7 +358,7 @@ final class TGS_POS_Stock_Report_Service
             return null;
         }
 
-        $names = $wpdb->base_prefix . 'global_product_name';
+        $names = tgs_catalog_table('product', $blog_id); // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8 — bảng danh mục theo cờ của blog (tgs_catalog_table)
         $sku = '';
         if (self::table_exists($names) === $names) {
             $sku = (string) $wpdb->get_var($wpdb->prepare(
@@ -412,7 +412,7 @@ final class TGS_POS_Stock_Report_Service
     private static function product_info(array $skus)
     {
         global $wpdb;
-        $table = $wpdb->base_prefix . 'global_product_name';
+        $table = tgs_catalog_table('product'); // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8 — bảng danh mục theo cờ của blog (tgs_catalog_table)
         if (self::table_exists($table) !== $table || empty($skus)) {
             return [];
         }
