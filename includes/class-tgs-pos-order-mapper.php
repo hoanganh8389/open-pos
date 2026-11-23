@@ -369,7 +369,8 @@ final class TGS_POS_Order_Mapper
         global $wpdb;
         $skus = array_values(array_unique(array_filter($skus)));
         if (!$skus) return [];
-        $t = defined('TGS_TABLE_GLOBAL_PRODUCT_NAME') ? TGS_TABLE_GLOBAL_PRODUCT_NAME : 'wp_global_product_name';
+        // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-10 — D002-7: chỉ đổi tên bảng qua tgs_catalog_table() (cờ global = bảng mạng như cũ; chủ chốt 23/11 sửa đường thanh toán).
+        $t = defined('TGS_TABLE_GLOBAL_PRODUCT_NAME') ? tgs_catalog_table('product') : tgs_catalog_table('product');
         $ph = implode(',', array_fill(0, count($skus), '%s'));
         $rows = $wpdb->get_results($wpdb->prepare("SELECT global_product_name_id, global_product_sku, global_product_is_tracking, global_product_is_kct FROM {$t} WHERE global_product_sku IN ({$ph})", $skus));
         $out = [];

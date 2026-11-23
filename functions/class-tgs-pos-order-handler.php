@@ -375,7 +375,8 @@ class TGS_POS_Order_Handler
             $need[$sku] = ($need[$sku] ?? 0) + $qty;
         }
         if ($ids_without_sku) {
-            $g = $wpdb->base_prefix . 'global_product_name';
+            // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-10 — D002-7: chỉ đổi tên bảng qua tgs_catalog_table() (cờ global = bảng mạng như cũ; chủ chốt 23/11 sửa đường thanh toán).
+            $g = tgs_catalog_table('product');
             $ph = implode(',', array_fill(0, count($ids_without_sku), '%d'));
             foreach ((array) $wpdb->get_results($wpdb->prepare(
                 "SELECT global_product_name_id AS id, global_product_sku AS sku FROM {$g} WHERE global_product_name_id IN ($ph)",
@@ -1662,7 +1663,8 @@ class TGS_POS_Order_Handler
             }
 
             // Query trực tiếp từ GLOBAL table (100% độc lập, không dùng tgs_shop_management)
-            $product_table = 'wp_global_product_name';
+            // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-10 — D002-7: chỉ đổi tên bảng qua tgs_catalog_table() (cờ global = bảng mạng như cũ; chủ chốt 23/11 sửa đường thanh toán).
+            $product_table = tgs_catalog_table('product');
             $product_obj = $wpdb->get_row($wpdb->prepare(
                 "SELECT global_product_name_id,
                         global_product_sku,
