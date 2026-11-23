@@ -41,6 +41,8 @@ if (!defined('TMDPOS_POS_TABLE')) {
 require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-site.php';
 // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8 — tgs_catalog_table dự phòng (tsm tắt → bảng mạng như cũ) + huỷ đệm theo tgs_catalog_changed.
 require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-catalog-table.php';
+// [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] P-0 ý 4 — tắt tsm thì POS vẫn bán: lớp tsm dùng trên đường bán có bản dự phòng (TGS_Item_Variant).
+require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-tsm-fallback.php';
 
 /*
  * Tính tiền dòng hàng — bản riêng của POS để plugin chạy độc lập, không phụ
