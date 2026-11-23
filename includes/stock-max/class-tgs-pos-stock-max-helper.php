@@ -49,7 +49,7 @@ class TGS_POS_Stock_Max_Helper
     public static function global_product_table()
     {
         self::ensure_global_product_source();
-        return defined('TGS_TABLE_GLOBAL_PRODUCT_NAME') ? TGS_TABLE_GLOBAL_PRODUCT_NAME : 'wp_global_product_name';
+        return tgs_catalog_table('product'); // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8 — bảng danh mục theo cờ của blog (tgs_catalog_table)
     }
 
     public static function global_product_table_exists()

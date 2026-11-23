@@ -14,7 +14,7 @@ class TGS_POS_Stock_Max_Repository
             'item' => TGS_POS_Stock_Max_Helper::table('existing_item'),
             'log' => TGS_POS_Stock_Max_Helper::table('existing_log'),
             'stock_config' => $wpdb->base_prefix . 'global_sku_stock_config',
-            'global_product' => $wpdb->base_prefix . 'global_product_name',
+            'global_product' => tgs_catalog_table('product'), // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8 — bảng danh mục theo cờ của blog (tgs_catalog_table)
         ];
     }
 

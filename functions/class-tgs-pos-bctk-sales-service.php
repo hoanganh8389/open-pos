@@ -850,7 +850,7 @@ final class TGS_POS_BCTK_Sales_Service
     {
         global $wpdb;
         $skus = array_values(array_unique(array_filter($skus)));
-        $table = $wpdb->base_prefix . 'global_product_name';
+        $table = tgs_catalog_table('product'); // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8 — bảng danh mục theo cờ của blog (tgs_catalog_table)
         if (!$skus || self::exists($table) !== $table) return [];
         $ph = implode(',', array_fill(0, count($skus), '%s'));
         $rows = $wpdb->get_results($wpdb->prepare("SELECT global_product_sku AS sku, global_product_name AS name, global_product_unit AS unit FROM {$table} WHERE global_product_sku IN ({$ph})", ...$skus), ARRAY_A) ?: [];
@@ -862,7 +862,7 @@ final class TGS_POS_BCTK_Sales_Service
     private static function product_groups(array $skus)
     {
         global $wpdb;
-        $skus = array_values(array_unique(array_filter($skus))); $table = $wpdb->base_prefix . 'global_product_name';
+        $skus = array_values(array_unique(array_filter($skus))); $table = tgs_catalog_table('product'); // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8 — bảng danh mục theo cờ của blog (tgs_catalog_table)
         if (!$skus || self::exists($table) !== $table) return [];
         $ph = implode(',', array_fill(0, count($skus), '%s'));
         $rows = $wpdb->get_results($wpdb->prepare("SELECT global_product_sku AS sku, global_product_category_path AS nhom, global_product_unit AS dvcb FROM {$table} WHERE global_product_sku IN ({$ph})", ...$skus), ARRAY_A) ?: [];
@@ -882,7 +882,7 @@ final class TGS_POS_BCTK_Sales_Service
             ? TGS_POS_Price_List::base_units_for_skus($skus) : [];
         $skus = array_values(array_diff($skus, array_keys($base)));
         if (!$skus) return $base;
-        $table = $wpdb->base_prefix . 'global_htsoft_stock_convert';
+        $table = tgs_catalog_table('price'); // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8 — bảng danh mục theo cờ của blog (tgs_catalog_table)
         if (self::exists($table) !== $table) return $base;
         $ph = implode(',', array_fill(0, count($skus), '%s'));
         // Cột tỷ lệ tên là convert_to_htsoft (trước đây viết nhầm convert_ratio →

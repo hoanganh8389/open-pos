@@ -108,7 +108,7 @@ class TGS_POS_Realtime_Inventory_Ajax {
         $rows = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT global_product_sku, global_product_tax
-                 FROM wp_global_product_name
+                 FROM " . tgs_catalog_table('product') . "
                  WHERE global_product_sku IN ({$placeholders})",
                 ...array_values($skus)
             ),

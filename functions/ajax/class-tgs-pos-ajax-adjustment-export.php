@@ -307,7 +307,7 @@ class TGS_POS_Ajax_Adjustment_Export
 
         $ledger_table = $wpdb->prefix . 'local_ledger';
         $item_table = $wpdb->prefix . 'local_ledger_item';
-        $product_table = $wpdb->base_prefix . 'global_product_name';
+        $product_table = tgs_catalog_table('product'); // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8 — bảng danh mục theo cờ của blog (tgs_catalog_table)
 
         $export_code = $po_code !== '' ? $po_code : self::generate_ticket_code('PX');
         $export_note = trim('Phiếu xuất điều chỉnh ' . $export_code . ($reason_label !== '' ? ' | ' . $reason_label : '') . ($note !== '' ? ' | Ghi chú: ' . $note : ''));

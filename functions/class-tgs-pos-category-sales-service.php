@@ -10,7 +10,7 @@ final class TGS_POS_Category_Sales_Service
     public static function categories()
     {
         global $wpdb;
-        $table = $wpdb->base_prefix . 'global_product_cat';
+        $table = tgs_catalog_table('cat'); // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8 — bảng danh mục theo cờ của blog (tgs_catalog_table)
         if (self::exists($table) !== $table) return [];
 
         $rows = $wpdb->get_results(

@@ -953,8 +953,8 @@ class TGS_POS_Ajax_Product
     {
         global $wpdb;
 
-        // Force wp_ prefix for global tables (shared across all blogs)
-        $global_table = 'wp_global_product_name';
+        // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8 — bảng danh mục theo cờ của blog (tgs_catalog_table)
+        $global_table = tgs_catalog_table('product', $blog_id);
         $prefix = $wpdb->get_blog_prefix($blog_id);
         $item_table = $prefix . 'local_ledger_item';
         $ledger_table = $prefix . 'local_ledger';
@@ -1043,8 +1043,8 @@ class TGS_POS_Ajax_Product
     {
         global $wpdb;
 
-        // Force wp_ prefix for global tables (shared across all blogs)
-        $global_table = 'wp_global_product_name';
+        // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-8 — bảng danh mục theo cờ của blog (tgs_catalog_table)
+        $global_table = tgs_catalog_table('product', $blog_id);
         $prefix = $wpdb->get_blog_prefix($blog_id);
         $item_table = $prefix . 'local_ledger_item';
         $ledger_table = $prefix . 'local_ledger';
