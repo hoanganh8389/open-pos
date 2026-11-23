@@ -4393,8 +4393,9 @@ class TGS_POS_Ajax_Order
         $placeholders = implode(',', array_fill(0, count($ids), '%d'));
         $rows = $wpdb->get_results(
             $wpdb->prepare(
+                // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-10 — D002-7: chỉ đổi tên bảng qua tgs_catalog_table() (cờ global = bảng mạng như cũ; chủ chốt 23/11 sửa đường thanh toán).
                 "SELECT global_product_name_id, global_product_sku, global_product_tax
-                 FROM wp_global_product_name
+                 FROM " . tgs_catalog_table('product') . "
                  WHERE global_product_name_id IN ({$placeholders})",
                 ...array_values($ids)
             ),
