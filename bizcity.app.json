@@ -1,0 +1,25 @@
+{
+  "schema": "bizcity_app@1-draft",
+  "id": "open-pos",
+  "name": "Open POS",
+  "repo": "hoanganh8389/open-pos",
+  "public": false,
+  "runtime": "wordpress-php",
+  "license": "GPL-2.0-or-later",
+  "paid": false,
+  "axes": {
+    "owns": ["retail_txn", "document"],
+    "uses": ["tenant", "user", "item", "uom", "branch", "partner"],
+    "replica": ["item", "uom", "branch"],
+    "local": ["item"]
+  },
+  "sync": {
+    "pull_via": "open-ketoan-bridge",
+    "push_via": "open-ketoan-bridge",
+    "outbox": ["retail_txn"],
+    "reconcile": ["RC-SPINE-item", "RC-SPINE-retail_txn"]
+  },
+  "contracts": ["bizcity_spine@1-draft", "bizcity_ledger_intake@1"],
+  "docs": { "canon": "docs/canon/README.md" },
+  "notes": "Mỗi blog một cửa hàng = một tenant (P-0). Tự đứng: tsm (open-pos-backend) là bản sao; bridge là kênh kéo / gửi. Chứng từ bán có doc_ref pos.* ngay lúc ghi, gửi sau qua bridge."
+}
