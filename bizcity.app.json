@@ -1,5 +1,5 @@
 {
-  "schema": "bizcity_app@1-draft",
+  "schema": "bizcity_app@1",
   "id": "open-pos",
   "name": "Open POS",
   "repo": "hoanganh8389/open-pos",
@@ -19,7 +19,7 @@
     "outbox": ["retail_txn"],
     "reconcile": ["RC-SPINE-item", "RC-SPINE-retail_txn"]
   },
-  "contracts": ["bizcity_spine@1-draft", "bizcity_ledger_intake@1"],
+  "contracts": ["bizcity_spine@1", "bizcity_ledger_intake@1"],
   "docs": { "canon": "docs/canon/README.md" },
   "notes": "Mỗi blog một cửa hàng = một tenant (P-0). Tự đứng: tsm (open-pos-backend) là bản sao; bridge là kênh kéo / gửi. Chứng từ bán có doc_ref pos.* ngay lúc ghi, gửi sau qua bridge."
 }
