@@ -6,12 +6,13 @@ import { useCustomerOrders } from '@/api/hooks/backoffice'
 import type { Customer } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { OrderDetailDialog } from '@/features/orders/OrderDetailDialog'
 import { STATUS_LABEL } from '@/features/orders/status'
 import { ReturnDialog } from '@/features/returns/ReturnDialog'
 import { useSellNext } from '@/features/sale/useSellNext'
-import { Empty, Stat } from '@/shared/ui/page'
+import { DataTable, Section, Stat } from '@/shared/ui/page'
+import { PageState } from '@/shared/ui/states'
 import { dateTime } from '@/shared/ui/time'
 
 // Thẻ khách + lịch sử đơn (POS cũ pos-customers.php "Lịch sử đơn hàng": Số đơn, Tổng chi, Điểm hiện có; bảng Mã đơn, Ngày tạo,
@@ -25,28 +26,40 @@ export function CustomerOrders({ customer }: { customer: Customer }) {
   const [open, setOpen] = useState<string | null>(null)
   const [returning, setReturning] = useState<string | null>(null)
   return (
-    <section aria-label={`Khách ${customer.name}`} className="space-y-3 rounded-lg border bg-card p-3">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 className="text-base font-semibold">Lịch sử đơn hàng · {customer.name}</h2>
-        <span className="font-mono">{customer.phone}</span>
-        {customer.memberLevel && <Badge variant="outline">Hạng {customer.memberLevel}</Badge>}
-        {customer.taxCode && <span className="text-sm text-muted-foreground">MST {customer.taxCode}</span>}
-        <span className="text-sm text-muted-foreground">{customer.address}</span>
-        {customer.phone && (
-          <Button size="sm" className="ml-auto" title="Chọn khách này rồi quay lại màn bán hàng" onClick={() => void sellNext(customer)}>
+    <Section
+      label={`Khách ${customer.name}`}
+      title={`Lịch sử đơn hàng · ${customer.name}`}
+      description={
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span className="font-mono text-foreground">{customer.phone}</span>
+          {customer.memberLevel && <Badge variant="outline">Hạng {customer.memberLevel}</Badge>}
+          {customer.taxCode && <span>MST {customer.taxCode}</span>}
+          <span>{customer.address}</span>
+        </div>
+      }
+      actions={
+        customer.phone && (
+          <Button size="sm" title="Chọn khách này rồi quay lại màn bán hàng" onClick={() => void sellNext(customer)}>
             <ArrowRight /> Bán tiếp
           </Button>
-        )}
-      </div>
+        )
+      }
+      className="gap-3"
+    >
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat label="Số đơn" value={orders.data?.meta?.total ?? customer.orderCount} money={false} />
         <Stat label="Tổng chi" value={orders.data?.meta?.sums?.total ?? 0} />
         <Stat label={loyalty.data ? `Điểm hiện có (hạng ${loyalty.data.tierName})` : 'Điểm hiện có'} value={loyalty.data?.available ?? 0} money={false} />
       </div>
-      {orders.data && !orders.data.data.length ? (
-        <Empty>Chưa có đơn hàng nào.</Empty>
-      ) : (
-        <Table className="text-dense">
+      <PageState
+        ready={!!orders.data}
+        error={orders.error}
+        errorTitle="Không tải được lịch sử đơn"
+        onRetry={() => void orders.refetch()}
+        empty={!orders.data?.data.length}
+        emptyText="Chưa có đơn hàng nào."
+      >
+        <DataTable framed={false}>
           <TableHeader>
             <TableRow>
               <TableHead>Mã đơn</TableHead>
@@ -87,10 +100,10 @@ export function CustomerOrders({ customer }: { customer: Customer }) {
               </TableRow>
             ))}
           </TableBody>
-        </Table>
-      )}
+        </DataTable>
+      </PageState>
       <OrderDetailDialog orderId={open} onClose={() => setOpen(null)} />
       <ReturnDialog orderId={returning} onClose={() => setReturning(null)} />
-    </section>
+    </Section>
   )
 }

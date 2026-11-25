@@ -26,7 +26,7 @@ export type OrderRow = {
 type Ctx = { methods: readonly PaymentMethod[]; sources: readonly CodeName[] }
 
 /** Nhãn của loại thanh toán khi danh mục hình thức không có dòng cùng loại. */
-const MODE_LABEL: Record<string, string> = { cash: 'Tiền mặt', qr: 'Quét mã QR', card: 'Quẹt thẻ', transfer: 'Chuyển khoản', credit: 'Ghi nợ', voucher: 'Voucher' }
+const MODE_LABEL: Record<string, string> = { cash: 'Tiền mặt', qr: 'Quét mã QR', card: 'Quẹt thẻ', transfer: 'Chuyển khoản', credit: 'Ghi nợ', voucher: 'Voucher', doi_tru: 'Đối trừ (đổi hàng)' }
 
 export function paymentText(o: Order, methods: readonly PaymentMethod[]): string {
   // `payment.mode` là loại (cash, qr…), `parts[].method` là mã hình thức (TM, CK…): tra theo mã trước, rồi theo loại.

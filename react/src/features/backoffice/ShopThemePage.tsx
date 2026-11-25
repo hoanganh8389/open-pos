@@ -5,11 +5,19 @@ import { toast } from 'sonner'
 import { useSaveShopTheme, useShopThemes } from '@/api/hooks/wpPages'
 import type { ShopTheme } from '@/api/types'
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Empty, PageShell } from '@/shared/ui/page'
+import { PageShell } from '@/shared/ui/page'
+import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
 
 // Như trang cũ: thẻ từng giao diện (ảnh / dải màu xem trước, tên, ghi chú, "Đang dùng"), "Quay lại mặc định", hỏi trước khi đổi vì phải
@@ -59,57 +67,55 @@ export default function ShopThemePage() {
         )
       }
     >
-      {q.isError ? (
-        <Empty>Không tải được danh sách giao diện: {(q.error as Error).message}</Empty>
-      ) : !data ? (
-        <Empty>Đang tải...</Empty>
-      ) : (
-        <>
-          <div className="space-y-1 text-sm text-muted-foreground">
-            <p>
-              Chỉ đổi nền và màu của màn bán hàng. Cách bán, tính tiền và tồn kho không đổi. Lựa chọn này chỉ áp dụng cho{' '}
-              <strong className="text-foreground">{data.siteName}</strong>, các website khác vẫn giữ giao diện riêng.
-            </p>
-            <p>
-              Đây là giao diện của <strong className="text-foreground">máy bán hàng ở quầy</strong>. Mở bằng điện thoại hay máy tính bảng thì hệ
-              thống tự chuyển sang bản dành cho màn đó, không làm đổi lựa chọn đã lưu ở đây.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {data.themes.map((t) => {
-              const active = t.key === data.saved
-              return (
-                <Button
-                  key={t.key}
-                  type="button"
-                  variant="outline"
-                  aria-pressed={active}
-                  onClick={() => !active && setPending(t)}
-                  className={cn('h-auto flex-col items-stretch gap-0 whitespace-normal p-0 text-left', active && 'border-primary ring-2 ring-primary/40')}
-                >
-                  <Preview theme={t} />
-                  <span className="flex flex-col gap-1 p-3">
-                    <span className="flex items-center gap-2 font-semibold">
-                      {t.label}
-                      {t.key === data.defaultKey && <Badge variant="secondary">mặc định</Badge>}
+      <PageState ready={!!data} error={q.error} errorTitle="Không tải được danh sách giao diện" onRetry={() => void q.refetch()}>
+        {data && (
+          <>
+            <div className="space-y-1 text-sm text-muted-foreground">
+              <p>
+                Chỉ đổi nền và màu của màn bán hàng. Cách bán, tính tiền và tồn kho không đổi. Lựa chọn này chỉ áp dụng cho{' '}
+                <strong className="text-foreground">{data.siteName}</strong>, các website khác vẫn giữ giao diện riêng.
+              </p>
+              <p>
+                Đây là giao diện của <strong className="text-foreground">máy bán hàng ở quầy</strong>. Mở bằng điện thoại hay máy tính bảng thì hệ thống tự
+                chuyển sang bản dành cho màn đó, không làm đổi lựa chọn đã lưu ở đây.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {data.themes.map((t) => {
+                const active = t.key === data.saved
+                return (
+                  <Button
+                    key={t.key}
+                    type="button"
+                    variant="outline"
+                    aria-pressed={active}
+                    onClick={() => !active && setPending(t)}
+                    className={cn('h-auto flex-col items-stretch gap-0 whitespace-normal p-0 text-left', active && 'border-primary ring-2 ring-primary/40')}
+                  >
+                    <Preview theme={t} />
+                    <span className="flex flex-col gap-1 p-3">
+                      <span className="flex items-center gap-2 font-semibold">
+                        {t.label}
+                        {t.key === data.defaultKey && <Badge variant="secondary">mặc định</Badge>}
+                      </span>
+                      <span className="text-xs font-normal text-muted-foreground">{t.note}</span>
+                      <span className={cn('mt-1 flex items-center gap-1 text-xs', active ? 'text-primary' : 'text-muted-foreground')}>
+                        {active ? (
+                          <>
+                            <CheckCircle2 className="size-3.5" /> Đang dùng
+                          </>
+                        ) : (
+                          'Chọn'
+                        )}
+                      </span>
                     </span>
-                    <span className="text-xs font-normal text-muted-foreground">{t.note}</span>
-                    <span className={cn('mt-1 flex items-center gap-1 text-xs', active ? 'text-primary' : 'text-muted-foreground')}>
-                      {active ? (
-                        <>
-                          <CheckCircle2 className="size-3.5" /> Đang dùng
-                        </>
-                      ) : (
-                        'Chọn'
-                      )}
-                    </span>
-                  </span>
-                </Button>
-              )
-            })}
-          </div>
-        </>
-      )}
+                  </Button>
+                )
+              })}
+            </div>
+          </>
+        )}
+      </PageState>
 
       <AlertDialog open={pending !== null} onOpenChange={(o) => !o && !save.isPending && setPending(null)}>
         <AlertDialogContent>

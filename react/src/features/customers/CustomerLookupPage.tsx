@@ -7,17 +7,18 @@ import { useAllCustomerOrders } from '@/api/hooks/backoffice'
 import type { Customer } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { OrderDetailDialog } from '@/features/orders/OrderDetailDialog'
 import { STATUS_LABEL } from '@/features/orders/status'
 import { useSellNext } from '@/features/sale/useSellNext'
 import { cn } from '@/lib/utils'
-import { Empty } from '@/shared/ui/page'
+import { DataTable, Empty, EmptyRow, PageShell, Section } from '@/shared/ui/page'
+import { PageState } from '@/shared/ui/states'
 import { dateTime } from '@/shared/ui/time'
 import { ALL_SHOPS, itemCount, lookupStats, notFoundMessage, ordersOfShop, parseLookupQuery, shopOf, shopsOf, type HomeShop } from './lookup'
 
-// Tra cứu lịch sử toàn quốc giống POS cũ (pos-customer-lookup.php): đầu trang một hàng (tiêu đề + ô tìm + Tra cứu + Xoá),
-// dòng luật tìm; thẻ khách (tên, SĐT, Bán tiếp | Địa chỉ, Email, MST, Ngày sinh | Số shop, Số đơn, Tổng tiền, Mua gần nhất);
+// Tra cứu lịch sử toàn quốc giống POS cũ (pos-customer-lookup.php): đầu trang (tiêu đề + dòng luật tìm), thanh lọc (ô tìm + Tra cứu
+// + Xoá); thẻ khách (tên, SĐT, Bán tiếp | Địa chỉ, Email, MST, Ngày sinh | Số shop, Số đơn, Tổng tiền, Mua gần nhất);
 // trúng nhiều khách thì hàng chip chọn khách; dưới là "Shop đã mua" (Tất cả shop + từng shop) và bảng "Đơn của khách"
 // (Shop, Số phiếu, Ngày, Số món, Thành tiền), bấm dòng xem chi tiết đơn. Khách / đơn lấy ở module pos: đơn mọi chi nhánh.
 
@@ -55,10 +56,15 @@ export default function CustomerLookupPage() {
   const customer = customers.find((c) => c.id === picked) ?? customers[0]
 
   return (
-    <div className="flex min-h-full flex-col gap-2 bg-muted/40 p-3">
-      <header className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-3 py-2">
-        <h1 className="text-lg font-semibold">Tra cứu lịch sử toàn quốc</h1>
-        <form className="ml-auto flex min-w-0 gap-2" onSubmit={(e) => void search(e)}>
+    <PageShell
+      title="Tra cứu lịch sử toàn quốc"
+      note={
+        <>
+          Số: gõ vài số cuối cũng được (khớp theo <b>đuôi số</b>) · Tên: gõ không dấu cũng ra, tối thiểu 3 ký tự (khớp theo <b>từ</b>)
+        </>
+      }
+      filters={
+        <form className="flex min-w-0 flex-wrap gap-2" onSubmit={(e) => void search(e)}>
           <Input
             type="search"
             aria-label="SĐT hoặc tên khách"
@@ -76,13 +82,11 @@ export default function CustomerLookupPage() {
             Xoá
           </Button>
         </form>
-      </header>
-      <p className="px-0.5 text-xs text-muted-foreground">
-        Số: gõ vài số cuối cũng được (khớp theo <b>đuôi số</b>) · Tên: gõ không dấu cũng ra, tối thiểu 3 ký tự (khớp theo <b>từ</b>)
-      </p>
+      }
+    >
       {result && 'message' in result && <Empty>{result.message}</Empty>}
       {customer && <CustomerHistory key={customer.id} customer={customer} others={customers} onPick={setPicked} />}
-    </div>
+    </PageShell>
   )
 }
 
@@ -101,7 +105,10 @@ function CustomerHistory({ customer, others, onPick }: { customer: Customer; oth
 
   return (
     <>
-      <section aria-label={`Khách ${customer.name}`} className="grid gap-3 rounded-lg border bg-card p-3 lg:grid-cols-[minmax(190px,0.8fr)_minmax(280px,1.3fr)_minmax(260px,1.1fr)] lg:items-center">
+      <Section
+        label={`Khách ${customer.name}`}
+        className="grid gap-3 lg:grid-cols-[minmax(190px,0.8fr)_minmax(280px,1.3fr)_minmax(260px,1.1fr)] lg:items-center"
+      >
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-bold">{customer.name}</h2>
@@ -125,13 +132,19 @@ function CustomerHistory({ customer, others, onPick }: { customer: Customer; oth
           <Field label="Tổng tiền" value={formatVnd(stats.total)} strong />
           <Field label="Mua gần nhất" value={stats.lastAt ? dateTime(stats.lastAt) : ''} />
         </dl>
-      </section>
+      </Section>
 
       {others.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5 text-sm" role="group" aria-label="Khách khớp">
           <span className="text-muted-foreground">Có {others.length} khách khớp:</span>
           {others.map((c) => (
-            <Button key={c.id} size="xs" variant={c.id === customer.id ? 'default' : 'outline'} aria-pressed={c.id === customer.id} onClick={() => onPick(c.id)}>
+            <Button
+              key={c.id}
+              size="xs"
+              variant={c.id === customer.id ? 'default' : 'outline'}
+              aria-pressed={c.id === customer.id}
+              onClick={() => onPick(c.id)}
+            >
               {c.name} · {c.phone}
             </Button>
           ))}
@@ -139,54 +152,72 @@ function CustomerHistory({ customer, others, onPick }: { customer: Customer; oth
       )}
 
       <div className="grid gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <section aria-label="Shop đã mua" className="rounded-lg border bg-card p-3">
-          <h2 className="mb-2 text-base font-bold">Shop đã mua</h2>
+        <Section title="Shop đã mua">
           <div className="flex flex-col gap-1.5">
-            <ShopButton active={shop === ALL_SHOPS} name="Tất cả shop" meta={`${stats.orderCount} đơn · ${formatVnd(stats.total)}`} onClick={() => setShop(ALL_SHOPS)} />
+            <ShopButton
+              active={shop === ALL_SHOPS}
+              name="Tất cả shop"
+              meta={`${stats.orderCount} đơn · ${formatVnd(stats.total)}`}
+              onClick={() => setShop(ALL_SHOPS)}
+            />
             {shops.map((s) => (
-              <ShopButton key={s.code} active={shop === s.code} name={s.name} meta={`${s.orders} đơn · ${formatVnd(s.total)} · ${dateTime(s.lastAt)}`} onClick={() => setShop(s.code)} />
+              <ShopButton
+                key={s.code}
+                active={shop === s.code}
+                name={s.name}
+                meta={`${s.orders} đơn · ${formatVnd(s.total)} · ${dateTime(s.lastAt)}`}
+                onClick={() => setShop(s.code)}
+              />
             ))}
           </div>
-        </section>
-        <section aria-label="Đơn của khách" className="min-w-0 rounded-lg border bg-card p-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold">{shopName ? `Đơn của khách tại ${shopName}` : 'Đơn của khách'}</h2>
-            <span className="text-xs text-muted-foreground">Bấm vào dòng để xem chi tiết</span>
-          </div>
-          {orders.data?.truncated && <p className="mb-2 text-sm text-destructive">Khách có {orders.data.meta?.total} đơn, mới tải {all.length}.</p>}
-          {orders.data && !list.length ? (
-            <Empty>Chưa có đơn hàng nào.</Empty>
-          ) : (
-            <div className="overflow-auto">
-              <Table className="text-dense">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Shop</TableHead>
-                    <TableHead>Số phiếu</TableHead>
-                    <TableHead>Ngày</TableHead>
-                    <TableHead className="text-right">Số món</TableHead>
-                    <TableHead className="text-right">Thành tiền</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {list.map((o) => (
-                    <TableRow key={o.id} className="cursor-pointer" onClick={() => setOpen(o.id)}>
-                      <TableCell className="max-w-40 truncate">{shopOf(o, home).name}</TableCell>
-                      <TableCell className="font-mono">
-                        {o.code}
-                        {o.zBill && <span className="ml-1 text-xs text-muted-foreground">+Z</span>}
-                        {o.status !== 'completed' && <span className="ml-1 text-xs text-muted-foreground">({STATUS_LABEL[o.status]})</span>}
-                      </TableCell>
-                      <TableCell>{dateTime(o.createdAt)}</TableCell>
-                      <TableCell className="text-right">{itemCount(o).toLocaleString('vi-VN')}</TableCell>
-                      <TableCell className="text-right">{formatVnd(o.total)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+        </Section>
+        <Section
+          label="Đơn của khách"
+          title={shopName ? `Đơn của khách tại ${shopName}` : 'Đơn của khách'}
+          actions={<span className="text-xs text-muted-foreground">Bấm vào dòng để xem chi tiết</span>}
+        >
+          {orders.data?.truncated && (
+            <p className="text-sm text-destructive">
+              Khách có {orders.data.meta?.total} đơn, mới tải {all.length}.
+            </p>
           )}
-        </section>
+          <PageState
+            ready={!!orders.data}
+            error={orders.error}
+            errorTitle="Không tải được đơn của khách"
+            onRetry={() => void orders.refetch()}
+            empty={!all.length}
+            emptyText="Chưa có đơn hàng nào."
+          >
+            <DataTable framed={false}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Shop</TableHead>
+                  <TableHead>Số phiếu</TableHead>
+                  <TableHead>Ngày</TableHead>
+                  <TableHead className="text-right">Số món</TableHead>
+                  <TableHead className="text-right">Thành tiền</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {list.length === 0 && <EmptyRow colSpan={5}>Chưa có đơn hàng nào ở shop này.</EmptyRow>}
+                {list.map((o) => (
+                  <TableRow key={o.id} className="cursor-pointer" onClick={() => setOpen(o.id)}>
+                    <TableCell className="max-w-40 truncate">{shopOf(o, home).name}</TableCell>
+                    <TableCell className="font-mono">
+                      {o.code}
+                      {o.zBill && <span className="ml-1 text-xs text-muted-foreground">+Z</span>}
+                      {o.status !== 'completed' && <span className="ml-1 text-xs text-muted-foreground">({STATUS_LABEL[o.status]})</span>}
+                    </TableCell>
+                    <TableCell>{dateTime(o.createdAt)}</TableCell>
+                    <TableCell className="text-right">{itemCount(o).toLocaleString('vi-VN')}</TableCell>
+                    <TableCell className="text-right">{formatVnd(o.total)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </DataTable>
+          </PageState>
+        </Section>
       </div>
       <OrderDetailDialog orderId={open} onClose={() => setOpen(null)} />
     </>
@@ -211,14 +242,17 @@ function Field({ label, value, strong }: { label: string; value: string; strong?
 
 function ShopButton({ active, name, meta, onClick }: { active: boolean; name: string; meta: string; onClick: () => void }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="outline"
       aria-pressed={active}
       onClick={onClick}
-      className={cn('rounded-md border px-2.5 py-1.5 text-left text-sm hover:bg-muted', active && 'border-primary bg-primary/10')}
+      className={cn(
+        'h-auto flex-col items-start gap-0 px-2.5 py-1.5 text-left whitespace-normal',
+        active && 'border-primary bg-primary/10 hover:bg-primary/15',
+      )}
     >
-      <span className="block font-medium">{name}</span>
-      <span className="block text-xs text-muted-foreground">{meta}</span>
-    </button>
+      <span className="font-medium">{name}</span>
+      <span className="text-xs font-normal text-muted-foreground">{meta}</span>
+    </Button>
   )
 }
