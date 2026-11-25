@@ -1,0 +1,500 @@
+// [2026-11-25 Võ Hoàng] Màn "Tạo / sửa đề nghị chuyển kho" thay trang pos-transfer-request-create (đóng góp)
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { FileUp, List, Loader2, Save, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { deNghi, type RequestCustomer, type RequestFormOptions, type RequestProduct } from '@/api/deNghi'
+import { useRequestFormOptions, useSaveTransferRequest } from '@/api/hooks/deNghi'
+import { khoChuyen } from '@/api/khoChuyen'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
+import { DataTable, EmptyRow, PageShell, Section, Select } from '@/shared/ui/page'
+import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
+import { num } from './khoChuyen'
+import {
+  backToList, branchLabel, headerFromDetail, isExactCode, maxQty, newLine, pickProduct, qtyOf, requestInput, resolveBranch, setQty, sortByStock, stockOf,
+  requestFormTarget, submitProblem, useRequestFormTarget, type FormHeader, type FormLine,
+} from './requestForm'
+import { TransferRequestImportDialog } from './TransferRequestImportDialog'
+
+// Như trang cũ (templates/front/pos-transfer-request.php): chi nhánh gửi (nguồn) + nhân viên (chỉ đọc), gửi tới chi nhánh (gõ mã /
+// tên, chọn từ gợi ý), khách hàng (tìm danh bạ toàn quốc từ 2 ký tự), lý do xuất (mặc định XCKho), ghi chú; tìm sản phẩm (SKU /
+// tên, quét mã khớp duy nhất thì thêm ngay, ↑↓ Enter Esc), "Cho phép trùng mã hàng" (nhiều lô / HSD), nhập Excel; lưới dòng hàng
+// (SL không vượt tồn trừ các dòng cùng mã, ghi chú, số lô, hạn dùng). Lưu qua REST tgs-pos/v1/transfer-requests — đúng AJAX cũ
+// tgs_pos_poa_create_request / _update_request (máy chủ kiểm lại tồn). Lưu xong về danh sách (đã làm mới).
+// Sửa: danh sách bấm "Sửa" → kho requestFormTarget (tab khoá theo route); mở thẳng /pos/transfer-request-form?edit_po_id=… cũng được.
+
+export default function TransferRequestFormPage() {
+  const target = useRequestFormTarget()
+  const options = useRequestFormOptions()
+  const editing = target.editId > 0
+  return (
+    <PageShell
+      title={editing ? 'Sửa phiếu đề nghị điều chuyển' : 'Tạo phiếu đề nghị điều chuyển'}
+      actions={
+        <Button size="sm" variant="outline" onClick={backToList}>
+          <List /> Danh sách phiếu
+        </Button>
+      }
+    >
+      <PageState ready={!!options.data} error={options.error} errorTitle="Không thể tải dữ liệu chi nhánh." onRetry={() => void options.refetch()}>
+        {options.data && <RequestForm key={`${target.editId}-${target.seq}`} editId={target.editId} options={options.data} />}
+      </PageState>
+    </PageShell>
+  )
+}
+
+type Initial = { header: FormHeader; lines: FormLine[] }
+
+const emptyHeader: FormHeader = { branchText: '', branch: null, khCode: '', khName: '', reason: 'XCKho', note: '' }
+
+/** Nạp phiếu sửa: đầu phiếu + từng dòng (tra lại hàng để có ĐVT, đơn giá, tồn hiện tại) — như poaLoadEditRequest. */
+async function loadEdit(editId: number, options: RequestFormOptions, signal?: AbortSignal): Promise<Initial> {
+  const d = await khoChuyen.request(editId, signal)
+  if (!d.header?.editable) throw new Error('Phiếu không còn đủ điều kiện để sửa.')
+  const lines: FormLine[] = []
+  for (const item of d.items ?? []) {
+    const sku = String(item.product_sku ?? '')
+    const product = await deNghi.products(sku, signal).then(
+      (rows) => rows.find((r) => isExactCode(r, sku)) ?? null,
+      () => null,
+    )
+    lines.push(
+      newLine({
+        ...(product ?? {}),
+        sku,
+        name: String(item.product_name || product?.name || ''),
+        stock: Math.max(0, Number(item.current_stock || product?.qty || 0) || 0),
+        quantity: Number(item.quantity || 0),
+        note: String(item.note ?? ''),
+        lot_no: String(item.lot_no ?? ''),
+        exp_date: String(item.exp_date ?? ''),
+      }),
+    )
+  }
+  return { header: headerFromDetail(d, options.branches ?? []), lines }
+}
+
+function RequestForm({ editId, options }: { editId: number; options: RequestFormOptions }) {
+  const edit = useQuery({
+    queryKey: ['deNghi', 'edit', editId],
+    queryFn: ({ signal }) => loadEdit(editId, options, signal),
+    enabled: editId > 0,
+    gcTime: 0,
+    retry: false,
+  })
+  if (editId <= 0) return <FormBody editId={0} options={options} initial={{ header: emptyHeader, lines: [] }} />
+  if (edit.isPending) return <LoadingState>Đang tải phiếu…</LoadingState>
+  return (
+    <>
+      {edit.error && <ErrorState title="Không thể tải phiếu." error={edit.error} onRetry={() => void edit.refetch()} />}
+      <FormBody editId={editId} options={options} initial={edit.data ?? { header: emptyHeader, lines: [] }} blocked={!!edit.error} />
+    </>
+  )
+}
+
+function FormBody({ editId, options, initial, blocked }: { editId: number; options: RequestFormOptions; initial: Initial; blocked?: boolean }) {
+  const uid = useId()
+  const branches = options.branches ?? []
+  const reasons = options.reasons ?? []
+  const save = useSaveTransferRequest(editId)
+  const [head, setHead] = useState<FormHeader>(initial.header)
+  const [lines, setLines] = useState<FormLine[]>(initial.lines)
+  const [allowDup, setAllowDup] = useState(true)
+  const [importOpen, setImportOpen] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const qtyRefs = useRef(new Map<number, HTMLInputElement>())
+  // Báo danh sách khi form có thay đổi chưa lưu (bấm "Sửa" phiếu khác sẽ hỏi lại thay vì thay luôn); lưu xong / đóng form thì xoá cờ.
+  // So với trạng thái lúc form mở (initial có thể là đối tượng mới mỗi lần vẽ — không so trực tiếp).
+  const [opened] = useState(() => ({ head, lines }))
+  useEffect(() => {
+    requestFormTarget.setDirty(!saved && (head !== opened.head || lines !== opened.lines))
+  }, [head, lines, saved, opened])
+  useEffect(() => () => requestFormTarget.setDirty(false), [])
+
+  const source = String(options.source_branch || options.current_shop_name || '') + (options.source_kho ? ` — kho ${options.source_kho}` : '')
+  const staff = !options.nv_mapped ? '⚠ Chưa gán nhân viên cho tài khoản này' : String(options.nv_name || '') || '(đã gán — không đọc được tên)'
+  const set = (patch: Partial<FormHeader>) => setHead((h) => ({ ...h, ...patch }))
+
+  function pick(row: RequestProduct): boolean {
+    const r = pickProduct(lines, row, allowDup)
+    if (!r) return false
+    if ('error' in r) {
+      toast.error(r.error)
+      return false
+    }
+    setLines(r.lines)
+    if (r.focus !== undefined) {
+      const key = r.focus
+      setTimeout(() => {
+        const el = qtyRefs.current.get(key)
+        el?.focus()
+        el?.select()
+      })
+    }
+    return true
+  }
+
+  async function submit() {
+    const branch = resolveBranch(branches, head.branchText)
+    const h = { ...head, branch }
+    setHead(h)
+    const bad = submitProblem(h, lines)
+    if (bad) return void toast.error(bad)
+    try {
+      const res = await save.mutateAsync(requestInput(h, lines))
+      setSaved(true)
+      toast.success(editId > 0 ? res.message || 'Đã cập nhật phiếu.' : `Đã tạo phiếu ${res.po_code ?? ''}`.trim())
+      backToList()
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : 'Có lỗi xảy ra.')
+    }
+  }
+
+  const branchPicked = head.branch
+    ? { text: `${head.branch.name} — mã "${head.branch.code}" (sẽ hiện ở "Gửi đến")`, cls: 'text-success' }
+    : head.branchText.trim()
+      ? { text: '⚠ chưa khớp chi nhánh — chọn từ gợi ý', cls: 'text-destructive' }
+      : { text: '— chưa chọn —', cls: '' }
+
+  return (
+    // Không dùng <form>: như trang cũ, Enter ở các ô (quét mã, chọn khách) không lưu phiếu.
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-3 lg:grid-cols-5">
+        <Section title="Thông tin phiếu" className="lg:col-span-3">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+            <Field id={`${uid}-src`} label="Chi nhánh gửi (nguồn)">
+              <Input id={`${uid}-src`} value={source} readOnly className="bg-muted" />
+            </Field>
+            <Field id={`${uid}-nv`} label="Nhân viên">
+              <Input id={`${uid}-nv`} value={staff} readOnly placeholder="—" className="bg-muted" />
+            </Field>
+            <Field id={`${uid}-branch`} label="Gửi tới chi nhánh *" hint={<>Đã chọn: <span className={cn('font-medium', branchPicked.cls)}>{branchPicked.text}</span></>}>
+              <Input
+                id={`${uid}-branch`}
+                list={`${uid}-branches`}
+                value={head.branchText}
+                placeholder="Gõ mã/tên chi nhánh (vd HOTGS, CNTEST, 26001Plus)..."
+                onChange={(e) => set({ branchText: e.target.value, branch: resolveBranch(branches, e.target.value) })}
+              />
+              <datalist id={`${uid}-branches`}>
+                {branches.map((b) => (
+                  <option key={b.srid} value={branchLabel(b)} />
+                ))}
+              </datalist>
+            </Field>
+            <CustomerPicker id={`${uid}-kh`} code={head.khCode} name={head.khName} onPick={(khCode, khName) => set({ khCode, khName })} />
+            <Field id={`${uid}-reason`} label="Lý do xuất">
+              <Select id={`${uid}-reason`} className="w-full" value={head.reason} onChange={(e) => set({ reason: e.target.value })}>
+                {(reasons.length ? reasons : [{ code: 'XCKho', label: 'Xuất chuyển kho' }]).map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {r.code + (r.label ? ` — ${r.label}` : '')}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field id={`${uid}-note`} label="Ghi chú phiếu" className="md:col-span-2 xl:col-span-3">
+              <Textarea id={`${uid}-note`} rows={1} value={head.note} placeholder="Ghi chú bổ sung (nếu có)" onChange={(e) => set({ note: e.target.value })} />
+            </Field>
+          </div>
+        </Section>
+
+        <Section
+          title="Tìm sản phẩm"
+          className="self-start lg:col-span-2"
+          actions={
+            <Button type="button" size="sm" variant="outline" onClick={() => setImportOpen(true)}>
+              <FileUp /> Nhập Excel
+            </Button>
+          }
+        >
+          <ProductSearch onPick={pick} />
+          <Label className="font-normal">
+            <Checkbox checked={allowDup} onCheckedChange={(v) => setAllowDup(v === true)} /> Cho phép trùng mã hàng{' '}
+            <span className="text-xs text-muted-foreground">(dùng cho nhiều lô/HSD)</span>
+          </Label>
+          <p className="text-xs text-muted-foreground">Quét SKU/barcode khớp duy nhất để thêm nhanh.</p>
+        </Section>
+      </div>
+
+      <Section label="Dòng hàng">
+        <DataTable framed={false} className="max-h-[62vh]">
+          <TableHeader className="sticky top-0 z-10 bg-card">
+            <TableRow>
+              <TableHead className="w-12">#</TableHead>
+              <TableHead>SKU</TableHead>
+              <TableHead className="min-w-64">Tên sản phẩm</TableHead>
+              <TableHead>ĐVT CB</TableHead>
+              <TableHead className="text-right">Tồn</TableHead>
+              <TableHead className="w-24">SL ĐVT CB</TableHead>
+              <TableHead className="text-right">ĐG CB</TableHead>
+              <TableHead className="text-right">Thành tiền</TableHead>
+              <TableHead className="min-w-36">Ghi chú</TableHead>
+              <TableHead className="w-28">Số lô</TableHead>
+              <TableHead className="w-36">Hạn dùng</TableHead>
+              <TableHead className="w-16" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {lines.length === 0 && <EmptyRow colSpan={12}>Chưa có sản phẩm. Hãy tìm sản phẩm ở ô tìm kiếm phía trên.</EmptyRow>}
+            {lines.map((l, i) => {
+              const patch = (p: Partial<FormLine>) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, ...p } : x)))
+              return (
+                <TableRow key={l.key}>
+                  <TableCell className="text-muted-foreground">{i + 1}</TableCell>
+                  <TableCell>{l.sku}</TableCell>
+                  <TableCell>{l.name}</TableCell>
+                  <TableCell>{l.unit}</TableCell>
+                  <TableCell className={cn('text-right font-bold', l.stock <= 0 && 'text-destructive')}>{num(l.stock)}</TableCell>
+                  <TableCell>
+                    <Input
+                      ref={(el) => {
+                        if (el) qtyRefs.current.set(l.key, el)
+                        else qtyRefs.current.delete(l.key)
+                      }}
+                      type="number"
+                      min={0}
+                      step={1}
+                      max={maxQty(lines, l)}
+                      aria-label={`Số lượng dòng ${i + 1}`}
+                      className="text-right"
+                      placeholder="0"
+                      value={l.quantity}
+                      onChange={(e) => setLines((ls) => setQty(ls, l.key, e.target.value))}
+                    />
+                  </TableCell>
+                  <TableCell className="text-right">{num(l.unit_price)}</TableCell>
+                  <TableCell className="text-right font-semibold">{num(qtyOf(l) * l.unit_price)}</TableCell>
+                  <TableCell>
+                    <Input aria-label={`Ghi chú dòng ${i + 1}`} placeholder="Ghi chú" value={l.note} onChange={(e) => patch({ note: e.target.value })} />
+                  </TableCell>
+                  <TableCell>
+                    <Input aria-label={`Số lô dòng ${i + 1}`} placeholder="Số lô" maxLength={100} value={l.lot_no} onChange={(e) => patch({ lot_no: e.target.value })} />
+                  </TableCell>
+                  <TableCell>
+                    <Input aria-label={`Hạn dùng dòng ${i + 1}`} type="date" value={l.exp_date} onChange={(e) => patch({ exp_date: e.target.value })} />
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <Button type="button" size="xs" variant="ghost" className="text-destructive" aria-label={`Xóa dòng ${i + 1}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                      <Trash2 /> Xóa
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </DataTable>
+        <div className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-sm text-muted-foreground">
+            Tổng số dòng: <strong>{lines.length}</strong>
+          </div>
+          <Button type="button" disabled={blocked || save.isPending || saved} onClick={() => void submit()}>
+            {save.isPending ? <Loader2 className="animate-spin" /> : <Save />} {editId > 0 ? 'Lưu thay đổi' : 'Tạo phiếu đề nghị điều chuyển'}
+          </Button>
+        </div>
+      </Section>
+
+      <TransferRequestImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        allowDuplicates={allowDup}
+        onAllowDuplicatesChange={setAllowDup}
+        lines={lines}
+        search={(sku) => deNghi.products(sku)}
+        onImport={(added) => setLines((ls) => [...ls, ...added])}
+      />
+    </div>
+  )
+}
+
+function Field({ id, label, hint, className, children }: { id: string; label: string; hint?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <div className={cn('flex flex-col gap-1', className)}>
+      <Label htmlFor={id} className="text-xs text-muted-foreground">
+        {label}
+      </Label>
+      {children}
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  )
+}
+
+/** Ô "Khách hàng": gõ từ 2 ký tự → tìm danh bạ khách (trễ 300 ms), bấm một dòng để chọn; gõ lại thì bỏ lựa chọn cũ. */
+function CustomerPicker({ id, code, name, onPick }: { id: string; code: string; name: string; onPick: (code: string, name: string) => void }) {
+  const [text, setText] = useState(() => [code, name].filter(Boolean).join(' — '))
+  const [box, setBox] = useState<{ state: 'loading' | 'error' | 'done'; rows: RequestCustomer[] } | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const req = useRef(0)
+
+  function change(v: string) {
+    setText(v)
+    onPick('', '')
+    clearTimeout(timer.current)
+    const q = v.trim()
+    if (q.length < 2) {
+      req.current++
+      return setBox(null)
+    }
+    timer.current = setTimeout(() => {
+      const my = ++req.current
+      setBox({ state: 'loading', rows: [] })
+      deNghi.customers(q).then(
+        (rows) => my === req.current && setBox({ state: 'done', rows }),
+        () => my === req.current && setBox({ state: 'error', rows: [] }),
+      )
+    }, 300)
+  }
+
+  return (
+    <Field id={id} label="Khách hàng *" hint={<>Đang chọn: <span className="font-medium text-foreground">{code ? code + (name ? ` — ${name}` : '') : '— chưa chọn —'}</span></>}>
+      <div className="relative">
+        <Input id={id} value={text} placeholder="Tìm khách theo tên / SĐT / mã..." onChange={(e) => change(e.target.value)} onBlur={() => setBox(null)} />
+        {box && (
+          <div role="listbox" aria-label="Kết quả tìm khách" className="absolute inset-x-0 top-full z-40 mt-1 max-h-60 overflow-auto rounded-lg border bg-popover text-sm shadow-lg">
+            {box.state === 'loading' && <p className="px-3 py-2 text-muted-foreground">Đang tìm khách...</p>}
+            {box.state === 'error' && <p className="px-3 py-2 text-destructive">Lỗi tìm khách, thử lại.</p>}
+            {box.state === 'done' && box.rows.length === 0 && <p className="px-3 py-2 text-muted-foreground">Không tìm thấy khách.</p>}
+            {box.rows.map((r) => (
+              <Button
+                key={r.code}
+                type="button"
+                role="option"
+                aria-selected={false}
+                variant="ghost"
+                className="h-auto w-full justify-start rounded-none border-b px-3 py-2 text-left font-normal whitespace-normal last:border-b-0"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onPick(r.code, r.name)
+                  setText(r.code + (r.name ? ` — ${r.name}` : ''))
+                  setBox(null)
+                }}
+              >
+                <span>
+                  <strong>{r.code}</strong> — {r.name}
+                  {r.phone && <span className="text-muted-foreground"> ({r.phone})</span>}
+                </span>
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+    </Field>
+  )
+}
+
+/** Ô tìm sản phẩm: trễ 220 ms, kết quả xếp tồn giảm dần; mã SKU / mã vạch khớp đúng MỘT hàng thì thêm ngay; ↑ ↓ Enter Esc. */
+function ProductSearch({ onPick }: { onPick: (row: RequestProduct) => boolean }) {
+  const [text, setText] = useState('')
+  const [rows, setRows] = useState<RequestProduct[] | null>(null)
+  const [index, setIndex] = useState(-1)
+  const [loading, setLoading] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const req = useRef(0)
+
+  function close() {
+    setRows(null)
+    setIndex(-1)
+  }
+
+  function choose(row: RequestProduct) {
+    if (onPick(row)) {
+      setText('')
+      close()
+    }
+  }
+
+  function change(v: string) {
+    setText(v)
+    clearTimeout(timer.current)
+    const q = v.trim()
+    timer.current = setTimeout(() => {
+      const my = ++req.current
+      if (!q) {
+        setLoading(false)
+        return close()
+      }
+      setLoading(true)
+      deNghi.products(q).then(
+        (found) => {
+          if (my !== req.current) return
+          setLoading(false)
+          const exact = found.filter((r) => isExactCode(r, q))
+          if (exact.length === 1) {
+            close()
+            if (onPick(exact[0]!)) setText('')
+            return
+          }
+          const sorted = sortByStock(found)
+          setRows(sorted.length ? sorted : null)
+          setIndex(sorted.length ? 0 : -1)
+        },
+        () => {
+          if (my !== req.current) return
+          setLoading(false)
+          close()
+        },
+      )
+    }, 220)
+  }
+
+  function keys(e: KeyboardEvent<HTMLInputElement>) {
+    if (!rows?.length) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const d = e.key === 'ArrowDown' ? 1 : -1
+      setIndex((i) => (i + d + rows.length) % rows.length)
+    } else if (e.key === 'Enter' && index >= 0) {
+      e.preventDefault()
+      choose(rows[index]!)
+    } else if (e.key === 'Escape') {
+      close()
+    }
+  }
+
+  return (
+    <div className="relative">
+      <Input
+        aria-label="Ô tìm sản phẩm"
+        placeholder="Nhập SKU hoặc tên sản phẩm..."
+        value={text}
+        onChange={(e) => change(e.target.value)}
+        onKeyDown={keys}
+        onBlur={close}
+      />
+      {(loading || rows) && (
+        <div role="listbox" aria-label="Kết quả tìm sản phẩm" className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-lg border bg-popover shadow-lg">
+          {loading && (
+            <p role="status" className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" /> Đang tìm sản phẩm...
+            </p>
+          )}
+          {rows?.map((r, i) => {
+            const stock = stockOf(r)
+            return (
+              <Button
+                key={`${r.sku}-${i}`}
+                type="button"
+                role="option"
+                aria-selected={i === index}
+                variant="ghost"
+                className={cn('h-auto w-full flex-col items-start gap-0 rounded-none border-b px-3 py-2 text-left font-normal whitespace-normal last:border-b-0', i === index && 'bg-accent')}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(r)}
+              >
+                <span className="text-sm font-medium">{r.name}</span>
+                <span className="text-xs text-muted-foreground">
+                  SKU: {r.sku} | ĐVT: {r.unit || '-'} | Đơn giá: {num(r.unit_price)} | Tồn: <strong className={cn(stock <= 0 && 'text-destructive')}>{num(stock)}</strong>
+                </span>
+              </Button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
