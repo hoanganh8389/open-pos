@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EinvoiceStatusRow } from '@/api/backofficeWp'
-import { legacyTaxPageUrl } from './legacyTaxPage'
-import { ageText, canViewPdf, cleanEmails, errorText, friendlyError, matchSummary, promoBlockMessage, rowNote, stateLabel, stateTone, taxSheetRows, taxSummary } from './taxStatus'
+import { ageText, canViewPdf, cleanEmails, detailActions, returnActionLabel, errorText, friendlyError, matchSummary, promoBlockMessage, rowNote, stateLabel, stateTone, taxSheetRows, taxSummary } from './taxStatus'
 
 // Màn "Kiểm tra gửi thuế": luật hiển thị y trang cũ (assets/js/pos-viettel-tax.js).
 
@@ -68,10 +67,21 @@ describe('kiểm tra gửi thuế', () => {
     expect(cleanEmails(['a@b.vn', 'c@d.vn'])).toEqual({ emails: ['a@b.vn', 'c@d.vn'] })
   })
 
-  it('Excel + đường mở màn cũ trong tab (compact_embed)', () => {
+  it('Excel', () => {
     const sheet = taxSheetRows([row({ local_ledger_code: 'BT1', invoice_state: 'done', invoice_no: 'C26', updated_at: '2026-11-25 09:00:00' })])
     expect(sheet[1]).toEqual([1, 'Hóa đơn bán', 'BT1', '2026-11-25 09:00:00', 'Thành công', 'C26', '', 'Chỉ SP trên 24 tháng', '-'])
-    expect(legacyTaxPageUrl('/pos')).toBe('/pos-viettel-tax/?compact_embed=1')
-    expect(legacyTaxPageUrl('/shop2/pos')).toBe('/shop2/pos-viettel-tax/?compact_embed=1')
+  })
+
+  it('nút của chi tiết chứng từ theo trạng thái — như x-show của trang cũ', () => {
+    const on = (a: ReturnType<typeof detailActions>) => Object.entries(a).filter(([, v]) => v).map(([k]) => k).sort()
+    expect(on(detailActions(row({ invoice_state: 'done', invoice_no: 'C26' })))).toEqual(['email', 'invoiceDate', 'logs', 'pdf', 'replacement'])
+    expect(on(detailActions(row({ invoice_state: 'issue_error' })))).toEqual(['compensate', 'logs', 'recover', 'resend'])
+    // Đã có số mà CQT lỗi: chỉ gửi lại (máy chủ tự gửi lại CQT), không tra số / đền bù.
+    expect(on(detailActions(row({ invoice_state: 'cqt_error', invoice_no: 'C26' })))).toEqual(['logs', 'resend'])
+    // Đơn có mã Z: không tra số / đền bù; nút Gửi lại vẫn hiện để báo "Không gửi được".
+    expect(on(detailActions(row({ invoice_state: 'unsent', has_promo_item: 1 })))).toEqual(['logs', 'resend'])
+    expect(on(detailActions(row({ document_type: 'return_adjustment', invoice_state: 'done', invoice_no: 'C27' })))).toEqual(['adjust', 'adjustmentPdf'])
+    expect(on(detailActions(row({ document_type: 'return_adjustment', invoice_state: 'blocked' })))).toEqual(['adjust'])
+    expect(['done', 'error', 'blocked', 'pending'].map((s) => returnActionLabel({ invoice_state: s }))).toEqual(['Xem chi tiết', 'Kiểm tra & gửi lại', 'Kiểm tra hóa đơn gốc', 'Xem preview'])
   })
 })

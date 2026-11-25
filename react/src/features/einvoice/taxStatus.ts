@@ -138,3 +138,31 @@ export function cleanEmails(raw: readonly string[]): { emails: string[]; error?:
   const bad = emails.filter((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
   return bad.length ? { emails, error: `Email không hợp lệ: ${bad.join(', ')}` } : { emails }
 }
+
+/** Nút của hộp chi tiết chứng từ — đúng điều kiện x-show của trang cũ (pos-viettel-tax.php, hộp ledgerDetail). */
+export function detailActions(i: EinvoiceStatusRow) {
+  const sale = i.document_type !== 'return_adjustment'
+  const done = i.invoice_state === 'done'
+  const issued = sale && done && !!i.invoice_no
+  const noNumber = sale && !done && !i.invoice_no && !isPromoOnlyRow(i)
+  return {
+    pdf: issued,
+    email: issued,
+    replacement: issued,
+    invoiceDate: issued,
+    resend: sale && !done,
+    recover: noNumber,
+    compensate: noNumber,
+    logs: sale,
+    adjust: !sale,
+    adjustmentPdf: !sale && done,
+  }
+}
+
+/** Nhãn nút mở phiếu điều chỉnh hoàn hàng theo trạng thái (như trang cũ). */
+export function returnActionLabel(i: Pick<EinvoiceStatusRow, 'invoice_state'>): string {
+  if (i.invoice_state === 'done') return 'Xem chi tiết'
+  if (i.invoice_state === 'error') return 'Kiểm tra & gửi lại'
+  if (i.invoice_state === 'blocked') return 'Kiểm tra hóa đơn gốc'
+  return 'Xem preview'
+}

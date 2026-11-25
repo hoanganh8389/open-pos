@@ -113,7 +113,8 @@ export const einvoiceHandlers = [
   // WP, `data.details` = nguyên `data` của handler. Luật giả giữ như bản AJAX trước.
   http.get(wpRestUrl('/einvoice/:id/review'), ({ params }) => {
     const order = orderOfLedger(Number(params.id))
-    if (!order) return restErr({ message: 'Không tìm thấy đơn bán hàng.' })
+    // Phiếu không phải đơn của máy bán giả: nhường handler màn "Kiểm tra gửi thuế" (wpEinvoiceThaoTac.ts), hết thì báo không có.
+    if (!order) return undefined
     return HttpResponse.json(reviewOf(order))
   }),
 

@@ -13,6 +13,7 @@ import { wpPaymentsHandlers } from './group-b/wpPayments'
 import { wpKhoChuyenHandlers } from './group-b/wpKhoChuyen'
 import { wpQuyHandlers } from './group-b/wpQuy'
 import { wpKhoTonXuatHandlers } from './group-b/wpKhoTonXuat'
+import { wpEinvoiceThaoTacHandlers } from './group-b/wpEinvoiceThaoTac'
 
 // Nhóm endpoint giả. Chế độ hybrid: nhóm nào có tên trong VITE_API_REAL thì không giả,
 // request đi thẳng API thật (docs 13 §1, §5).
@@ -31,7 +32,7 @@ const groups = {
   wpCustomer: wpCustomerHandlers,
   /** Màn thay trang phụ — REST tgs-pos/v1 của WP: Sổ CSKH, nhật ký, cài đặt, giao diện, đào tạo + giao dịch thanh toán, kiểm tra gửi thuế,
    * cấu hình QR. Chạy WP thật thì để `wpBackoffice` trong VITE_API_REAL. */
-  wpBackoffice: [...wpBackofficeHandlers, ...wpPaymentsHandlers, ...wpKhoChuyenHandlers, ...wpQuyHandlers, ...wpKhoTonXuatHandlers],
+  wpBackoffice: [...wpBackofficeHandlers, ...wpPaymentsHandlers, ...wpKhoChuyenHandlers, ...wpQuyHandlers, ...wpKhoTonXuatHandlers, ...wpEinvoiceThaoTacHandlers],
   /** Màn Chính sách bán hàng: GET /policies của Core kế toán. */
   corePolicies: corePolicyHandlers,
 } satisfies Record<string, RequestHandler[]>

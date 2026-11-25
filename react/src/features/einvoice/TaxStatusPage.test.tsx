@@ -52,12 +52,13 @@ describe('màn kiểm tra gửi thuế', () => {
     await waitFor(() => expect(sentPortalEmails).toEqual([{ saleLedgerId: 9101, emails: ['ketoan@vidu.vn', 'chu@vidu.vn'] }]))
   })
 
-  it('chứng từ chưa gửi: nút Gửi lại mở màn cũ thành tab của máy bán', async () => {
+  it('không còn nút mở màn cũ', async () => {
     page()
-    fireEvent.click(await screen.findByText('26002BT10103'))
-    fireEvent.click(await screen.findByRole('button', { name: /Gửi lại \(màn cũ\)/ }))
-    const tabs = pageTabs.get().tabs
-    expect(tabs).toHaveLength(1)
-    expect(tabs[0]).toMatchObject({ label: 'Kiểm tra gửi thuế (màn cũ)', url: '/pos-viettel-tax/?compact_embed=1' })
+    expect(await screen.findByText('26002BT10101')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /màn cũ/ })).toBeNull()
+    fireEvent.click(screen.getByText('26002BT10103'))
+    expect(await screen.findByRole('button', { name: /^Gửi lại$/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /màn cũ/ })).toBeNull()
+    expect(pageTabs.get().tabs).toHaveLength(0)
   })
 })

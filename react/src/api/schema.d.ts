@@ -2026,6 +2026,507 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tgs-pos/v1/einvoice/{saleLedgerId}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gửi lại hoá đơn sau màn xem dòng (AJAX tgs_viettel_pos_retry_invoice) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    saleLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        customer?: {
+                            [key: string]: string;
+                        };
+                        excludedItemIds?: number[];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpEinvoiceActionResult"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/{saleLedgerId}/danger-flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lưu cờ không gửi thuế của dòng trước khi gửi lại (AJAX tgs_viettel_pos_update_danger_flags) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    saleLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        flags?: {
+                            item_id: number;
+                            danger_flag: number;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpEinvoiceActionResult"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/{saleLedgerId}/recover-no": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tra số Viettel / đền bù (AJAX tgs_viettel_pos_recover_invoice_no); tự tra hụt → 400 details.allow_manual */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    saleLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        manualInvoiceNo?: string;
+                        compensate?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpEinvoiceActionResult"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/{saleLedgerId}/replacement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nhập số hoá đơn thay thế, có mật khẩu (AJAX tgs_viettel_pos_import_replacement) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    saleLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        replacementInvoiceNo: string;
+                        password: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpEinvoiceActionResult"];
+                    };
+                };
+                403: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/{saleLedgerId}/invoice-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đổi ngày hoá đơn hiển thị, có mật khẩu (AJAX tgs_viettel_pos_update_invoice_date) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    saleLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        invoiceDate: string;
+                        password: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpEinvoiceActionResult"];
+                    };
+                };
+                403: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/{saleLedgerId}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nhật ký gửi Viettel / CQT, 20 dòng (AJAX tgs_viettel_get_sale_debug_log) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    saleLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpEinvoiceLogs"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/{saleLedgerId}/bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dữ liệu bill phiếu bán (AJAX tgs_pos_get_order_detail) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    saleLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpLedgerBill"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/return/{returnLedgerId}/bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết phiếu hoàn (AJAX tgs_pos_get_return_detail) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    returnLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpReturnBill"];
+                    };
+                };
+                404: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/return/{returnLedgerId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PDF hoá đơn điều chỉnh (AJAX tgs_viettel_pos_preview_adjustment_pdf) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    returnLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpEinvoicePdf"];
+                    };
+                };
+                404: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/return-adjustment/{queueId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xem trước hoá đơn điều chỉnh giảm, KHÔNG phát hành (AJAX tgs_viettel_preview_return_adjustment) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    queueId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpReturnAdjustment"];
+                    };
+                };
+                404: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/return-adjustment/{queueId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Xác nhận — phát hành hoá đơn điều chỉnh + gửi CQT (AJAX tgs_viettel_confirm_return_adjustment) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    queueId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpReturnAdjustment"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/book-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mốc khoá sổ của shop (TGS_Book_Close) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpBookClose"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tgs-pos/v1/qr-config": {
         parameters: {
             query?: never;
@@ -4439,6 +4940,10 @@ export interface components {
             promo_skus?: string[];
             promo_split_code?: string;
             sale_code?: string;
+            /** @description Phiếu điều chỉnh hoàn hàng: id yêu cầu điều chỉnh (xem trước / xác nhận) */
+            queue_id?: number;
+            /** @description Phiếu điều chỉnh hoàn hàng: id phiếu hoàn (chi tiết, PDF điều chỉnh) */
+            return_ledger_id?: number;
             replaced_from_no?: string | null;
             total_before_tax?: number;
             total_tax_amount?: number;
@@ -4464,6 +4969,96 @@ export interface components {
             file_name: string;
             mime_type?: string;
             file_bytes_base64: string;
+        };
+        WpEinvoiceActionResult: {
+            message?: string;
+            mode?: string;
+            invoice_no?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        WpEinvoiceLogRow: {
+            local_viettel_invoice_log_id?: number | string;
+            step_name?: string | null;
+            action_name?: string | null;
+            transaction_uuid?: string | null;
+            endpoint?: string | null;
+            http_code?: number | string | null;
+            error_message?: string | null;
+            request_payload?: string | null;
+            response_payload?: string | null;
+            created_at?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        WpEinvoiceLogs: {
+            latest_invoice?: {
+                [key: string]: unknown;
+            } | null;
+            logs?: components["schemas"]["WpEinvoiceLogRow"][];
+        };
+        WpLedgerBillItem: {
+            name?: string;
+            sku?: string;
+            qty?: number;
+            unit_quantity?: number;
+            unit_name?: string;
+            price?: number;
+            display_line_total?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        WpLedgerBill: {
+            id?: number;
+            code?: string;
+            customer_name?: string;
+            customer_phone?: string;
+            customer_tax_code?: string;
+            total?: number;
+            discount?: number;
+            created_at?: string;
+            cashier_name?: string;
+            payment_method_label?: string;
+            order_note?: string;
+            items?: components["schemas"]["WpLedgerBillItem"][];
+            promo_split?: ({
+                sale_code?: string;
+            } & {
+                [key: string]: unknown;
+            }) | null;
+            parent_sale?: ({
+                sale_code?: string;
+            } & {
+                [key: string]: unknown;
+            }) | null;
+        } & {
+            [key: string]: unknown;
+        };
+        WpReturnBill: {
+            header?: {
+                [key: string]: unknown;
+            };
+            items?: {
+                [key: string]: unknown;
+            }[];
+        } & {
+            [key: string]: unknown;
+        };
+        WpReturnAdjustment: {
+            id?: number;
+            /** @description preview_required · done · blocked · error · book_closed */
+            status?: string;
+            message?: string;
+            invoice_no?: string;
+            preview?: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        WpBookClose: {
+            active: boolean;
+            label: string;
         };
         WpQrConfig: {
             qr_image_url: string;

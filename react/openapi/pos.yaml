@@ -984,6 +984,143 @@ paths:
               schema: { type: object, properties: { message: { type: string }, invoice_no: { type: string } } }
         '422': { $ref: '#/components/responses/WpError' }
 
+  # [2026-11-25 Võ Hoàng] Thao tác màn "Kiểm tra gửi thuế" — TGS_POS_Einvoice_Thao_Tac_Rest chạy đúng handler AJAX trang cũ (đóng góp)
+  /tgs-pos/v1/einvoice/{saleLedgerId}/resend:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — màn sau bán]
+      summary: Gửi lại hoá đơn sau màn xem dòng (AJAX tgs_viettel_pos_retry_invoice)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: saleLedgerId, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { customer: { type: object, additionalProperties: { type: string } }, excludedItemIds: { type: array, items: { type: integer } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpEinvoiceActionResult' } } } }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/einvoice/{saleLedgerId}/danger-flags:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — màn sau bán]
+      summary: Lưu cờ không gửi thuế của dòng trước khi gửi lại (AJAX tgs_viettel_pos_update_danger_flags)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: saleLedgerId, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { flags: { type: array, items: { type: object, required: [item_id, danger_flag], properties: { item_id: { type: integer }, danger_flag: { type: integer } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpEinvoiceActionResult' } } } }
+  /tgs-pos/v1/einvoice/{saleLedgerId}/recover-no:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — màn sau bán]
+      summary: Tra số Viettel / đền bù (AJAX tgs_viettel_pos_recover_invoice_no); tự tra hụt → 400 details.allow_manual
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: saleLedgerId, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { manualInvoiceNo: { type: string }, compensate: { type: boolean } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpEinvoiceActionResult' } } } }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/einvoice/{saleLedgerId}/replacement:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — màn sau bán]
+      summary: Nhập số hoá đơn thay thế, có mật khẩu (AJAX tgs_viettel_pos_import_replacement)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: saleLedgerId, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [replacementInvoiceNo, password], properties: { replacementInvoiceNo: { type: string }, password: { type: string } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpEinvoiceActionResult' } } } }
+        '403': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/einvoice/{saleLedgerId}/invoice-date:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — màn sau bán]
+      summary: Đổi ngày hoá đơn hiển thị, có mật khẩu (AJAX tgs_viettel_pos_update_invoice_date)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: saleLedgerId, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [invoiceDate, password], properties: { invoiceDate: { type: string }, password: { type: string } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpEinvoiceActionResult' } } } }
+        '403': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/einvoice/{saleLedgerId}/logs:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — màn sau bán]
+      summary: Nhật ký gửi Viettel / CQT, 20 dòng (AJAX tgs_viettel_get_sale_debug_log)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: saleLedgerId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpEinvoiceLogs' } } } }
+  /tgs-pos/v1/einvoice/{saleLedgerId}/bill:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — màn sau bán]
+      summary: Dữ liệu bill phiếu bán (AJAX tgs_pos_get_order_detail)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: saleLedgerId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpLedgerBill' } } } }
+  /tgs-pos/v1/einvoice/return/{returnLedgerId}/bill:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — màn sau bán]
+      summary: Chi tiết phiếu hoàn (AJAX tgs_pos_get_return_detail)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: returnLedgerId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpReturnBill' } } } }
+        '404': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/einvoice/return/{returnLedgerId}/pdf:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — màn sau bán]
+      summary: PDF hoá đơn điều chỉnh (AJAX tgs_viettel_pos_preview_adjustment_pdf)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: returnLedgerId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpEinvoicePdf' } } } }
+        '404': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/einvoice/return-adjustment/{queueId}:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — màn sau bán]
+      summary: Xem trước hoá đơn điều chỉnh giảm, KHÔNG phát hành (AJAX tgs_viettel_preview_return_adjustment)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: queueId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpReturnAdjustment' } } } }
+        '404': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/einvoice/return-adjustment/{queueId}/confirm:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — màn sau bán]
+      summary: Xác nhận — phát hành hoá đơn điều chỉnh + gửi CQT (AJAX tgs_viettel_confirm_return_adjustment)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: queueId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpReturnAdjustment' } } } }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/einvoice/book-close:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — màn sau bán]
+      summary: Mốc khoá sổ của shop (TGS_Book_Close)
+      security: [{ wpCookie: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpBookClose' } } } }
+
   /tgs-pos/v1/qr-config:
     servers: [{ url: /wp-json }]
     get:
@@ -2978,6 +3115,8 @@ components:
         promo_skus: { type: array, items: { type: string } }
         promo_split_code: { type: string }
         sale_code: { type: string }
+        queue_id: { type: integer, description: 'Phiếu điều chỉnh hoàn hàng: id yêu cầu điều chỉnh (xem trước / xác nhận)' }
+        return_ledger_id: { type: integer, description: 'Phiếu điều chỉnh hoàn hàng: id phiếu hoàn (chi tiết, PDF điều chỉnh)' }
         replaced_from_no: { type: [string, 'null'] }
         total_before_tax: { type: number }
         total_tax_amount: { type: number }
@@ -3003,6 +3142,90 @@ components:
         file_name: { type: string }
         mime_type: { type: string }
         file_bytes_base64: { type: string }
+
+    WpEinvoiceActionResult:
+      type: object
+      additionalProperties: true
+      properties:
+        message: { type: string }
+        mode: { type: string }
+        invoice_no: { type: string }
+
+    WpEinvoiceLogRow:
+      type: object
+      additionalProperties: true
+      properties:
+        local_viettel_invoice_log_id: { type: [integer, string] }
+        step_name: { type: [string, 'null'] }
+        action_name: { type: [string, 'null'] }
+        transaction_uuid: { type: [string, 'null'] }
+        endpoint: { type: [string, 'null'] }
+        http_code: { type: [integer, string, 'null'] }
+        error_message: { type: [string, 'null'] }
+        request_payload: { type: [string, 'null'] }
+        response_payload: { type: [string, 'null'] }
+        created_at: { type: [string, 'null'] }
+
+    WpEinvoiceLogs:
+      type: object
+      properties:
+        latest_invoice: { type: [object, 'null'], additionalProperties: true }
+        logs: { type: array, items: { $ref: '#/components/schemas/WpEinvoiceLogRow' } }
+
+    WpLedgerBillItem:
+      type: object
+      additionalProperties: true
+      properties:
+        name: { type: string }
+        sku: { type: string }
+        qty: { type: number }
+        unit_quantity: { type: number }
+        unit_name: { type: string }
+        price: { type: number }
+        display_line_total: { type: number }
+
+    WpLedgerBill:
+      type: object
+      additionalProperties: true
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        customer_name: { type: string }
+        customer_phone: { type: string }
+        customer_tax_code: { type: string }
+        total: { type: number }
+        discount: { type: number }
+        created_at: { type: string }
+        cashier_name: { type: string }
+        payment_method_label: { type: string }
+        order_note: { type: string }
+        items: { type: array, items: { $ref: '#/components/schemas/WpLedgerBillItem' } }
+        promo_split: { type: [object, 'null'], additionalProperties: true, properties: { sale_code: { type: string } } }
+        parent_sale: { type: [object, 'null'], additionalProperties: true, properties: { sale_code: { type: string } } }
+
+    WpReturnBill:
+      type: object
+      additionalProperties: true
+      properties:
+        header: { type: object, additionalProperties: true }
+        items: { type: array, items: { type: object, additionalProperties: true } }
+
+    WpReturnAdjustment:
+      type: object
+      additionalProperties: true
+      properties:
+        id: { type: integer }
+        status: { type: string, description: 'preview_required · done · blocked · error · book_closed' }
+        message: { type: string }
+        invoice_no: { type: string }
+        preview: { type: object, additionalProperties: true }
+
+    WpBookClose:
+      type: object
+      required: [active, label]
+      properties:
+        active: { type: boolean }
+        label: { type: string }
 
     WpQrConfig:
       type: object
