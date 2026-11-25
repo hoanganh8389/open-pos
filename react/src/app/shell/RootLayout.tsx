@@ -2,7 +2,7 @@ import { Suspense, useEffect, useLayoutEffect } from 'react'
 import { toast } from 'sonner'
 import { ROUTER_BASENAME } from '@/app/boot'
 import { hydrateCart } from '@/features/cart/store'
-import { legacyHeaderHtml } from '@/features/sale/legacy/legacyHeaderHtml'
+import { headerData } from '@/features/sale/header/headerData'
 import { Outlet, useLocation } from 'react-router-dom'
 import { AppNav } from './AppNav'
 import { FakeDataBanner } from './FakeDataBanner'
@@ -26,8 +26,8 @@ export function RootLayout() {
     <div className="flex h-dvh flex-col">
       <FakeDataBanner />
       <FallbackBanner />
-      {/* Màn bán trong vỏ WP có menu kiểu màn cũ (LegacyHeader) — không hiện thêm thanh menu React. */}
-      {!(location.pathname === '/' && legacyHeaderHtml()) && <AppNav />}
+      {/* Màn bán trong vỏ WP có menu kiểu màn cũ (PosHeader) — không hiện thêm thanh menu React. */}
+      {!(location.pathname === '/' && headerData()) && <AppNav />}
       <div className="min-h-0 flex-1 overflow-auto">
         <Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Đang tải…</div>}>
           <Outlet />

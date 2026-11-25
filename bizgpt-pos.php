@@ -312,6 +312,8 @@ if (file_exists($pwa_file)) {
  * POS React — shop bật cờ tgs_pos_engine = react thì /pos/* trả vỏ React thay cho
  * màn cũ. Shop chưa bật không đổi gì. Xem docs/ke-hoach-react-api/04 §3.
  */
+// [2026-11-25 Võ Hoàng] Mô hình thanh menu màn bán — partial POS cũ và máy bán React dùng chung.
+require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-header-menu.php';
 $react_shell_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-react-shell.php';
 if (file_exists($react_shell_file)) {
     require_once $react_shell_file;

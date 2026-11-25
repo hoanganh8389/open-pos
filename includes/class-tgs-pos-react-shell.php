@@ -217,17 +217,22 @@ final class TGS_POS_React_Shell
     }
 
     /**
-     * Khung giống màn POS cũ cho máy bán React (15/11/2026): dựng khối đầu trang — logo, tên shop, menu chức năng, thẻ nhân viên —
-     * bằng CHÍNH các partial của màn cũ (pos-compact-menu.php, pos-compact-account.php) để menu theo đúng trang / quyền của shop,
-     * cùng lớp giao diện shop (TGS_POS_Shop_Theme: Mèo Thần Tài, Trung Thu…). React chèn khối HTML này, tự mở / đóng menu.
+     * Khung giống màn POS cũ cho máy bán React (15/11/2026): khối đầu trang — logo, tên shop, menu chức năng, thẻ nhân viên — cùng
+     * lớp giao diện shop (TGS_POS_Shop_Theme: Mèo Thần Tài, Trung Thu…).
+     * [2026-11-25 Võ Hoàng] Trước gửi HTML của partial màn cũ (<template id="pos-legacy-header">) để React chèn nguyên khối; nay gửi
+     * DỮ LIỆU (BOOT.header) — menu dựng bằng TGS_POS_Header_Menu, CHÍNH hàm partial pos-compact-menu.php của POS cũ dùng (cùng mục /
+     * quyền / thứ tự / nhãn của shop), React tự vẽ bằng component (features/sale/header). POS cũ vẫn in partial như trước.
      *
-     * @return array{html: string, shellClass: string, themeSlugs: string[], storeName: string, cashierName: string}
+     * @return array{header: array, shellClass: string, themeSlugs: string[], storeName: string, cashierName: string}
      */
     private static function legacy_chrome()
     {
         $partials = TMDPOS_PLUGIN_PATH . 'templates/front/partials/';
         include_once $partials . 'pos-theme-accent.php';
         include_once $partials . 'pos-sidebar.php';
+        if (!class_exists('TGS_POS_Header_Menu')) {
+            require_once __DIR__ . '/class-tgs-pos-header-menu.php';
+        }
 
         $store_name = trim((string) get_option('tgs_shop_name', '')) ?: get_bloginfo('name');
         $store_logo = trim((string) get_option('tgs_shop_logo', '')) ?: TMDPOS_PLUGIN_URL . 'assets/images/logo.webp';
@@ -241,25 +246,18 @@ final class TGS_POS_React_Shell
         $user = wp_get_current_user();
         $cashier = (string) ($user->display_name ?: $user->user_login);
 
-        // Máy bán React chỉ bày bản máy bàn: không gập menu như giao diện điện thoại.
-        $tgs_touch_theme = false;
-        ob_start();
-        include $partials . 'pos-compact-account.php';
-        $tgs_account_html = (string) ob_get_clean();
-        // Tên nhân viên: màn cũ điền bằng Alpine (x-text) — ở đây điền sẵn.
-        $tgs_account_html = str_replace('x-text="cashierName"></span>', 'x-text="cashierName">' . esc_html($cashier) . '</span>', $tgs_account_html);
-
-        ob_start();
-        ?>
-<div class="pos-compact-top-row">
-    <div class="pos-compact-brand">
-        <img src="<?php echo esc_url($store_logo); ?>" alt="Logo" class="pos-compact-brand__logo">
-        <h1 class="pos-compact-brand__title"><?php echo esc_html($store_name); ?></h1>
-    </div>
-    <?php include $partials . 'pos-compact-menu.php'; ?>
-</div>
-        <?php
-        return ['html' => (string) ob_get_clean(), 'shellClass' => $shell_class, 'themeSlugs' => $slugs, 'storeName' => $store_name, 'cashierName' => $cashier];
+        $menu = TGS_POS_Header_Menu::to_json();
+        $header = [
+            'logoUrl'     => esc_url_raw($store_logo),
+            'storeName'   => $store_name,
+            'cashierName' => $cashier,
+            // Thẻ nhân viên (partial pos-compact-account.php): đổi mật khẩu → hồ sơ WP, đăng xuất về /pos.
+            'profileUrl'  => wp_make_link_relative(admin_url('profile.php')),
+            'logoutUrl'   => wp_logout_url(home_url('pos')),
+            'groups'      => $menu['groups'],
+            'promoted'    => $menu['promoted'],
+        ];
+        return ['header' => $header, 'shellClass' => $shell_class, 'themeSlugs' => $slugs, 'storeName' => $store_name, 'cashierName' => $cashier];
     }
 
     private static function render_shell()
@@ -286,10 +284,11 @@ final class TGS_POS_React_Shell
             'tmdNonce'   => wp_create_nonce('tmd_pos_nonce'),
             'blogId'     => get_current_blog_id(),
             'einvoice'   => class_exists('TGS_Viettel_Invoice_Flow_Service'),
-            // Khung giống màn cũ: lớp giao diện shop + tên shop / nhân viên (khối đầu trang ở <template id="pos-legacy-header">).
+            // Khung giống màn cũ: lớp giao diện shop + tên shop / nhân viên; khối đầu trang (logo, menu, thẻ nhân viên) = header.
             'shellClass'  => $chrome['shellClass'],
             'storeName'   => $chrome['storeName'],
             'cashierName' => $chrome['cashierName'],
+            'header'      => $chrome['header'],
             // Ô "Lý do xuất": cùng danh sách màn cũ (TGS_POS_Export_Reason::options — mã + tên).
             'exportReasons' => class_exists('TGS_POS_Export_Reason') ? array_values(TGS_POS_Export_Reason::options()) : [],
             'legacyUrls'  => [
@@ -321,7 +320,6 @@ final class TGS_POS_React_Shell
 // Giao diện shop (ảnh nền, màu, trang trí) — đúng tệp màn cũ in; CSS bám lớp .pos-compact-shell.<shellClass> của khung React.
 if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
 ?>
-<template id="pos-legacy-header"><?php echo $chrome['html']; // phpcs:ignore -- HTML của partial màn cũ ?></template>
 <div id="root"></div>
 <?php if ($assets) : ?>
 <script type="module" src="<?php echo esc_url($assets['js']); ?>"></script>

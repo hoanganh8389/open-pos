@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -15,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { NumberCell } from '@/shared/ui/NumberCell'
+import { useBackToSale } from '@/features/sale/header/openPage'
 import { Select } from '@/shared/ui/page'
 import { refundFor } from './refund'
 import { CONDITION_LABEL, returnErrorMessage, taxInvoiceNotice, type ReturnCondition } from './returnErrors'
@@ -57,7 +57,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
   // Một lần mở hộp = một phiếu hoàn: bấm lại (mạng chập chờn) gửi cùng id + key, server không tạo hai phiếu.
   const [ids] = useState(() => ({ id: uuidv7(), key: uuidv7() }))
   const [sending, setSending] = useState(false)
-  const navigate = useNavigate()
+  const backToSale = useBackToSale()
 
   const lines = useMemo(() => info.data?.lines ?? [], [info.data])
   const coreKeys = useMemo(() => [...new Set(lines.filter((l) => l.isGift && !l.promotionId && l.policyKey).map((l) => l.policyKey!))], [lines])
@@ -147,7 +147,8 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
     await hydrateCart()
     useCart.getState().startExchange({ returnDraft: draftFor('doi_tru'), credit: total, orderCode: info.data?.order.code ?? '' })
     onClose()
-    void navigate('/')
+    // Về bán hàng: màn Đơn / Hoàn đang là tab trên màn bán → sang tab Bán hàng; mở riêng → về màn bán.
+    backToSale()
     toast.message(`Đổi hàng: chọn hàng mới; tiền hàng trả ${formatVnd(total)}đ được trừ khi thanh toán.`)
   }
 
