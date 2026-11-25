@@ -120,7 +120,9 @@ final class TGS_POS_Customer_Gateway
 
         // 3. Tạo đối tượng khách bên kế toán, mã = SĐT (như khách tạo kèm đơn, NT-BH-019 / 029).
         $res = $client->upsert_partner(['code' => $phone, 'name' => $data['name'], 'kind' => 'customer', 'phone' => $phone,
-            'address' => $data['address'], 'taxCode' => $data['taxCode'], 'email' => $data['email']]);
+            'address' => $data['address'], 'taxCode' => $data['taxCode'], 'email' => $data['email'],
+            // Tên tài khoản website đang thao tác → bên kế toán ghi "Tạo bởi <tài khoản> · <khoá API>".
+            'createdBy' => (string) (wp_get_current_user()->user_login ?? '')]);
         if (is_wp_error($res)) return self::upstream($res);
         $code = (string) ($res['code'] ?? $phone) ?: $phone;
 
