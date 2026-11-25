@@ -2004,6 +2004,7 @@ export interface components {
             businessDate: string;
             shiftId: string;
             exportReasonCode: string;
+            /** @description Mã kênh bán (Bootstrap.saleSources.code). Mã lạ / kênh đã ngừng → 400 VALIDATION_ERROR reason POS_SALE_SOURCE (NT-BH-031); không gửi = Gần shop */
             saleSource?: string;
             /** @description NT-BH-034: email / address / companyName / taxCode tuỳ chọn — hồ sơ khách thu ngân sửa tại chỗ, lưu trên đơn để điền sẵn màn hoá đơn */
             customer: {
@@ -2244,7 +2245,7 @@ export interface components {
         InvoiceBuyer: {
             name?: string;
             companyName?: string;
-            /** @description MST 10 / 12 (căn cước công dân) / 13 số (có thể có gạch) — NT-BH-034 */
+            /** @description MST 10 / 12 (căn cước công dân) / 13 số (có thể có gạch) — NT-BH-034; có MST thì bắt buộc tên người mua (không phải Khách lẻ) + địa chỉ, 12 số bắt buộc email (400 POS_INVOICE_BUYER) */
             taxCode?: string;
             address?: string;
             phone?: string;
@@ -2358,6 +2359,8 @@ export interface components {
             unitRatio: number;
             isGift: boolean;
             promotionId?: number;
+            /** @description NT-BH-038: mã chương trình Core của dòng quà (không có promotionId) — ghép hàng chính theo nội dung chương trình */
+            policyKey?: string;
             soldQty: number;
             returnedQty: number;
             returnableQty: number;

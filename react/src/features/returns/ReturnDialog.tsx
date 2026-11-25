@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { formatVnd, requiredGiftReturns, uuidv7 } from '@tgs/pos-core'
-import { ApiError, request } from '@/api/client'
+import { formatVnd, policyMainSkus, requiredGiftReturns, uuidv7 } from '@tgs/pos-core'
+import { ApiError, CORE_BASE, request } from '@/api/client'
 import { useBootstrap } from '@/api/hooks'
 import { useReturnable } from '@/api/hooks/backoffice'
 import type { ReturnApprovalDraft, ReturnApprovalRequest, ReturnDraft, ReturnOrder } from '@/api/types'
@@ -29,6 +29,10 @@ import { CONDITION_LABEL, returnErrorMessage, taxInvoiceNotice, type ReturnCondi
 // NT-BH-030: đơn của shop cùng MST chi nhánh hoàn được ở shop này. Quá hạn: không gõ tên người duyệt nữa — bấm "Gửi yêu cầu trả
 // quá hạn" (đủ dòng, SL, tình trạng, lý do), kế toán trưởng duyệt / từ chối ở màn kế toán (BH14); hộp hiện trạng thái chờ / đã
 // duyệt / bị từ chối (lý do). Đã duyệt: dòng điền sẵn theo yêu cầu, khoá sửa, phiếu gửi kèm approvalId.
+// NT-BH-038: quà của khuyến mại Core (dòng quà có policyKey, không promotionId) cũng trả theo hàng chính — hàng chính đọc từ nội dung
+// chương trình (GET /api/v1/policies tại ngày bán, shop bán; cùng luật máy chủ). Không đọc được → mọi dòng không phải quà (như máy chủ).
+
+type PolicyItem = { policyKey: string; version: number; ruleContract: string; params: unknown }
 
 type Props = { orderId: string | null; onClose: () => void; onDone?: (r: ReturnOrder) => void }
 
@@ -56,6 +60,16 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
   const navigate = useNavigate()
 
   const lines = useMemo(() => info.data?.lines ?? [], [info.data])
+  const coreKeys = useMemo(() => [...new Set(lines.filter((l) => l.isGift && !l.promotionId && l.policyKey).map((l) => l.policyKey!))], [lines])
+  const orderDate = info.data?.order.businessDate
+  const orderBranch = info.data?.orderBranchCode ?? info.data?.order.branch?.code ?? ''
+  const policies = useQuery({
+    queryKey: ['policies', 'list', orderDate, orderBranch],
+    enabled: coreKeys.length > 0 && !!orderDate,
+    staleTime: 60_000,
+    queryFn: async ({ signal }) =>
+      (await request<{ items: PolicyItem[] }>('/policies', { base: CORE_BASE, signal, query: { at: orderDate!, branch: orderBranch, channel: 'pos', domain: 'sale' } })).data.items,
+  })
   const late = !!info.data?.late
   // Yêu cầu trả quá hạn gần nhất chưa dùng ở shop này (server xếp mới nhất trước).
   const pendingReq: ReturnApprovalRequest | null = (info.data?.approvals ?? []).find((a) => a.status !== 'used') ?? null
@@ -66,11 +80,12 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
   const need = useMemo(
     () =>
       requiredGiftReturns(
-        lines.filter((l) => !l.loyaltyGift).map((l) => ({ lineId: l.lineId, sku: l.sku, isGift: l.isGift, ...(l.promotionId ? { promotionId: l.promotionId } : {}), soldQty: l.soldQty, returnedQty: l.returnedQty })),
+        lines.filter((l) => !l.loyaltyGift).map((l) => ({ lineId: l.lineId, sku: l.sku, isGift: l.isGift, ...(l.promotionId ? { promotionId: l.promotionId } : {}), ...(l.policyKey ? { policyKey: l.policyKey } : {}), soldQty: l.soldQty, returnedQty: l.returnedQty })),
         new Map(Object.entries(qty)),
         (id) => info.data?.promoSkus?.[String(id)] ?? null,
+        (key) => policyMainSkus(policies.data?.find((p) => p.policyKey === key)),
       ),
-    [lines, qty, info.data],
+    [lines, qty, info.data, policies.data],
   )
   const effQty = (lineId: string) => (approved ? approvedLine(lineId)?.qty ?? 0 : Math.max(qty[lineId] ?? 0, need.get(lineId) ?? 0))
   const condOf = (lineId: string): ReturnCondition => (approved ? approvedLine(lineId)?.condition ?? 'good' : cond[lineId] ?? 'good')
