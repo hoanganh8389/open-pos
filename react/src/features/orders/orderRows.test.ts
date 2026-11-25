@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Order, PaymentMethod } from '@/api/types'
 import { filterByColumns, distinctValues } from '@/shared/table/columnFilter'
-import { ORDER_FILTER_COLUMNS, orderRow, orderSheetRows, type OrderRow } from './orderRows'
+import { ORDER_FILTER_COLUMNS, orderRow, orderSheetRows, paymentText, type OrderRow } from './orderRows'
 
 const methods: PaymentMethod[] = [
   { code: 'cash', name: 'Tiền mặt', kind: 'cash', accountingCode: 'TM' },
@@ -87,5 +87,15 @@ describe('lọc theo cột', () => {
     expect(ids({ payment: 'QR VTB CT' })).toEqual(['o2'])
     expect(ids({ payment: 'QR' })).toEqual([])
     expect(distinctValues(rows, (r) => r.payment)).toEqual(['QR VTB CT', 'Tiền mặt'])
+  })
+})
+
+// Rà thao tác 25/11: payment.mode là loại (cash, qr), danh mục hình thức có mã khác (TM, CK) → hiện tên, không hiện mã thô.
+describe('paymentText theo loại', () => {
+  const methods = [{ code: 'TM', name: 'Tiền mặt', kind: 'cash' }, { code: 'CK', name: 'Chuyển khoản', kind: 'qr' }] as unknown as Parameters<typeof paymentText>[1]
+  it('mode cash / qr → tên hình thức cùng loại; loại không có trong danh mục → nhãn sẵn', () => {
+    expect(paymentText({ payment: { mode: 'cash', cashGiven: 1 } } as unknown as Parameters<typeof paymentText>[0], methods)).toBe('Tiền mặt')
+    expect(paymentText({ payment: { mode: 'qr' } } as unknown as Parameters<typeof paymentText>[0], methods)).toBe('Chuyển khoản')
+    expect(paymentText({ payment: { mode: 'credit' } } as unknown as Parameters<typeof paymentText>[0], methods)).toBe('Ghi nợ')
   })
 })
