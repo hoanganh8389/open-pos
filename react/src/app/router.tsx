@@ -39,6 +39,11 @@ const InternalTransferReportPage = lazy(() => import('@/features/khoChuyen/Inter
 const CashFundPage = lazy(() => import('@/features/quy/CashFundPage'))
 const MoneyTransferPage = lazy(() => import('@/features/quy/MoneyTransferPage'))
 const MoneyTransferCreatePage = lazy(() => import('@/features/quy/MoneyTransferCreatePage'))
+// [2026-11-25 Võ Hoàng] Kho: báo cáo tồn kho, sổ kho theo mặt hàng, thẻ kho chi tiết, phiếu xuất điều chỉnh (đóng góp)
+const StockReportPage = lazy(() => import('@/features/khoTonXuat/StockReportPage'))
+const StockLedgerPage = lazy(() => import('@/features/khoTonXuat/StockLedgerPage'))
+const StockCardPage = lazy(() => import('@/features/khoTonXuat/StockCardPage'))
+const AdjustmentExportPage = lazy(() => import('@/features/khoTonXuat/AdjustmentExportPage'))
 
 export const router = createBrowserRouter(
   [
@@ -76,6 +81,10 @@ export const router = createBrowserRouter(
         { path: 'cash-fund', element: <CashFundPage /> },
         { path: 'money-transfer', element: <MoneyTransferPage /> },
         { path: 'money-transfer-create', element: <MoneyTransferCreatePage /> },
+        { path: 'stock-report', element: <StockReportPage /> },
+        { path: 'stock-ledger', element: <StockLedgerPage /> },
+        { path: 'stock-card', element: <StockCardPage /> },
+        { path: 'adjustment-export', element: <AdjustmentExportPage /> },
         { path: 'dev/api', element: <ApiCheckPage /> },
         { path: '*', element: <NotFound /> },
       ],
