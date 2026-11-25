@@ -318,6 +318,61 @@ class TGS_POS_Stock_Max_Helper
             || !empty($children_count[$blog_id]);
     }
 
+    /**
+     * [2026-11-25 Võ Hoàng] Shop thật nhận đăng ký tồn max của một kho (đóng góp).
+     * Hàm này được gọi từ 04/07 (đăng ký max hàng mới: danh sách shop, tạo phiếu; quyền kho; danh sách shop kho thấy) nhưng chưa từng
+     * được định nghĩa → lỗi PHP. Viết theo chỗ gọi: mỗi phần tử có blog_id, name, code, is_fake (shop thật = 0).
+     *
+     * Lấy cây kho → shop của plugin tgs-multisite-hierarchy: mọi hậu duệ của kho, bỏ kho con (kho không bán — nhận max là shop),
+     * bỏ site đã ngừng (status khác active ở cây, hoặc site WP đã xoá / lưu trữ / spam). Không có plugin cây → mảng rỗng.
+     *
+     * @param int  $blog_id      Kho (blog) gốc.
+     * @param bool $include_self Kèm chính blog gốc (không lọc kho cho chính nó).
+     * @return array<int, array{blog_id:int, name:string, code:string, is_fake:int}>
+     */
+    public static function real_target_sites($blog_id, $include_self = false)
+    {
+        $blog_id = (int) $blog_id;
+        $info = self::sites_info();
+        $ids = self::descendants($blog_id);
+        if ($include_self && $blog_id > 0) {
+            array_unshift($ids, $blog_id);
+        }
+
+        $out = [];
+        foreach (array_values(array_unique(array_map('intval', $ids))) as $id) {
+            if ($id <= 0 || ($id === $blog_id && !$include_self)) {
+                continue;
+            }
+            $site_info = isset($info[$id]) && is_array($info[$id]) ? $info[$id] : [];
+            $status = strtolower(trim((string) ($site_info['status'] ?? 'active')));
+            if ($status !== '' && $status !== 'active') {
+                continue;
+            }
+            if (function_exists('get_site')) {
+                $site = get_site($id);
+                if (!$site || (int) $site->deleted || (int) $site->archived || (int) $site->spam) {
+                    continue;
+                }
+            }
+            if ($id !== $blog_id && self::is_warehouse_blog($id)) {
+                continue;
+            }
+            $out[] = [
+                'blog_id' => $id,
+                'name' => (string) self::site_name($id),
+                'code' => (string) self::site_code($id, $site_info),
+                'is_fake' => 0,
+            ];
+        }
+
+        usort($out, static function ($a, $b) {
+            return strnatcasecmp($a['code'] !== '' ? $a['code'] : $a['name'], $b['code'] !== '' ? $b['code'] : $b['name']);
+        });
+
+        return $out;
+    }
+
     public static function status_label($status)
     {
         $map = [
