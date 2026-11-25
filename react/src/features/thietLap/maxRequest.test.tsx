@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as XLSX from 'xlsx'
 import { useSession } from '@/api/session'
-import { maxRequestCalls, resetMaxRequestMock, setMaxHierarchyDenied } from '@/mocks/handlers/group-b/coreMaxRequests'
+import { maxRequestCalls, resetMaxRequestMock } from '@/mocks/handlers/group-b/coreMaxRequests'
 import { resetWpThietLapMock, thietLapCalls } from '@/mocks/handlers/group-b/wpThietLap'
 import { db } from '@/mocks/db'
 import { server } from '@/mocks/node'
@@ -64,18 +64,18 @@ describe('hàm thuần phiếu MH17', () => {
     })
   })
 
-  it('hàng mới: lập ở chi nhánh cha, max của shop ở maxByShop, giữ max shop khác + mã kế toán đã gắn khi sửa', () => {
+  it('hàng mới: gửi mã shop, chỉ mang max của shop ở maxByShop, giữ mã kế toán đã gắn khi sửa', () => {
     const r: NewRow = { key: 'k1', name: 'Sữa mới', nccSku: '893', unit: 'Hộp', pack: '24', raw: '6', note: '' }
     const base = { key: 'k2', sku: 'SM-01', name: 'Cũ', maxByShop: { CN03: 4 } }
     const res = newPayload([r, { key: 'k2', name: 'Cũ', nccSku: '', unit: '', pack: '', raw: '3', note: '', base }, { key: 'k3', name: '', nccSku: '', unit: '', pack: '', raw: '', note: '' }],
-      { parentCode: 'CN01', shop: 'CN02', title: '', note: '' }, true)
-    expect(res.body?.branchCode).toBe('CN01')
+      { shop: 'CN02', title: '', note: '' }, true)
+    expect(res.body?.branchCode).toBe('CN02')
     expect(res.body?.items).toEqual([
       { key: 'k1', sku: '', name: 'Sữa mới', unit: 'Hộp', pack: 24, nccSku: '893', maxByShop: { CN02: 6 }, proposedMax: 6 },
-      { key: 'k2', sku: 'SM-01', name: 'Cũ', maxByShop: { CN03: 4, CN02: 3 }, proposedMax: 3 },
+      { key: 'k2', sku: 'SM-01', name: 'Cũ', maxByShop: { CN02: 3 }, proposedMax: 3 },
     ])
-    expect(newPayload([{ ...r, name: '', raw: '2' }], { parentCode: 'CN01', shop: 'CN02', title: '', note: '' }, true).errors).toEqual(['Dòng 1: thiếu tên hàng.'])
-    expect(newPayload([{ ...r, raw: '' }], { parentCode: 'CN01', shop: 'CN02', title: '', note: '' }, true).errors).toEqual(['Dòng 1 (Sữa mới): thiếu max của shop.'])
+    expect(newPayload([{ ...r, name: '', raw: '2' }], { shop: 'CN02', title: '', note: '' }, true).errors).toEqual(['Dòng 1: thiếu tên hàng.'])
+    expect(newPayload([{ ...r, raw: '' }], { shop: 'CN02', title: '', note: '' }, true).errors).toEqual(['Dòng 1 (Sữa mới): thiếu max của shop.'])
     // Xuất chi tiết phiếu hàng mới: cột "Max shop" là max của shop đang xem.
     const sheet = mh17DetailSheet({ id: '9', code: 'DKM-9', kind: 'new_item', branchCode: 'CN01', branchName: '', parentCode: 'CN01', status: 'draft', title: 'T', note: '', source: 'pos',
       items: [{ ...base, nccSku: '893', maxByShop: { CN02: 3, CN03: 4 } }], itemCount: 1, unlinked: 0, pendingApply: 0, createdBy: 'A', approvedBy: '', approvedAt: null, createdAt: '', updatedAt: '' }, 'CN02')
@@ -200,7 +200,7 @@ describe('Đăng ký max hàng có sẵn (MH17)', () => {
 })
 
 describe('Đăng ký max hàng mới (MH17)', () => {
-  it('danh sách phiếu có max của shop; tạo phiếu ở chi nhánh cha, max của shop ở maxByShop; thiếu tên bị chặn', async () => {
+  it('danh sách phiếu có max của shop; tạo phiếu gửi mã shop (kế toán chuyển lên chi nhánh cha), max của shop ở maxByShop; thiếu tên bị chặn', async () => {
     page(<StockMaxNewPage />)
     expect(await screen.findByText('Hàng Meiji mới')).toBeTruthy()
     expect(screen.queryByText('Hàng shop 3')).toBeNull()
@@ -216,18 +216,17 @@ describe('Đăng ký max hàng mới (MH17)', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã lưu nháp phiếu đăng ký max.'))
     expect(writes()).toEqual([{
       method: 'POST', path: '/stock/max-requests',
-      body: { kind: 'new_item', branchCode: 'CN01', title: '', note: '', submit: false, source: 'pos', items: [{ key: expect.any(String), sku: '', name: 'Sữa mới 400g', nccSku: '893111', maxByShop: { CN02: 5 }, proposedMax: 5 }] },
+      body: { kind: 'new_item', branchCode: 'CN02', title: '', note: '', submit: false, source: 'pos', items: [{ key: expect.any(String), sku: '', name: 'Sữa mới 400g', nccSku: '893111', maxByShop: { CN02: 5 }, proposedMax: 5 }] },
     }])
     const detail = await screen.findByRole('region', { name: 'Chi tiết phiếu' })
     expect(within(detail).getByText('Chờ gắn mã')).toBeTruthy()
     expect(within(detail).getByRole('button', { name: /Sửa nháp/ })).toBeTruthy()
   })
 
-  it('phiên không đọc được phân cấp chi nhánh: báo rõ, không cho tạo phiếu hàng mới, vẫn xem danh sách', async () => {
-    setMaxHierarchyDenied(true)
+  it('không gọi phân cấp chi nhánh (thu ngân không có quyền đọc) — vẫn tạo được phiếu hàng mới', async () => {
     page(<StockMaxNewPage />)
     expect(await screen.findByText('Hàng Meiji mới')).toBeTruthy()
-    expect(await screen.findByText(/chưa đọc được phân cấp chi nhánh/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Tạo phiếu/ })).toBeNull()
+    expect(await screen.findByRole('button', { name: /Tạo phiếu/ })).toBeTruthy()
+    expect(maxRequestCalls.some((c) => c.path.includes('/stock/hierarchy'))).toBe(false)
   })
 })

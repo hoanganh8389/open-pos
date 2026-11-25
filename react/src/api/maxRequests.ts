@@ -78,7 +78,6 @@ export type MaxSuggestRow = {
   shopMaxSum?: number
 }
 
-export type BranchNode = { code: string; name: string; level: '' | 'branch' | 'shop'; parentCode: string | null }
 
 export type MaxListQuery = { branchCode?: string; kind?: MaxRequestKind; status?: string }
 
@@ -91,7 +90,6 @@ export const maxRequests = {
   suggest: async (branchCode: string, signal?: AbortSignal) =>
     (await request<MaxSuggestRow[]>('/stock/max-requests/suggest', { ...core, signal, query: { branchCode } })).data,
   /** Phân cấp chi nhánh (MH15) — tìm chi nhánh cha của shop cho phiếu hàng mới. Core gác bằng documents:read: phiên thu ngân có thể bị 403. */
-  hierarchy: async (signal?: AbortSignal) => (await request<{ branches: BranchNode[] }>('/stock/hierarchy', { ...core, signal })).data.branches,
   /** Lập phiếu (Core đòi Idempotency-Key). */
   create: async (body: MaxRequestInput) =>
     (await request<MaxRequest>('/stock/max-requests', { ...core, method: 'POST', body, idempotencyKey: uuidv7() })).data,

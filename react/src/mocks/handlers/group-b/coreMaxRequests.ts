@@ -1,7 +1,7 @@
 // [2026-11-25 Võ Hoàng] Giả API phiếu đăng ký tồn max MH17 của Core kế toán cho 2 màn Đăng ký max (nhóm coreMaxRequests) (đóng góp)
 import { http } from 'msw'
 import { CORE_BASE, apiUrl } from '@/api/client'
-import type { BranchNode, MaxRequest, MaxRequestInput, MaxRequestItem, MaxSuggestRow } from '@/api/maxRequests'
+import type { MaxRequest, MaxRequestInput, MaxRequestItem, MaxSuggestRow } from '@/api/maxRequests'
 import { db } from '../../db'
 import { fail, guard, ok } from '../../respond'
 
@@ -11,6 +11,7 @@ import { fail, guard, ok } from '../../respond'
 
 const u = (path: string) => apiUrl(path, CORE_BASE)
 
+type BranchNode = { code: string; name: string; level: '' | 'branch' | 'shop'; parentCode: string | null }
 const BRANCHES: BranchNode[] = [
   { code: 'CN01', name: 'Chi nhánh 01', level: 'branch', parentCode: null },
   { code: 'CN02', name: 'Shop 2', level: 'shop', parentCode: 'CN01' },
@@ -25,7 +26,6 @@ const SUGGEST: Record<string, MaxSuggestRow[]> = {
 
 let seq = 0
 let store: MaxRequest[] = []
-let hierarchyDenied = false
 /** Thân yêu cầu ghi đã nhận (test đọc). */
 export const maxRequestCalls: { method: string; path: string; body: unknown; idempotencyKey: string | null }[] = []
 
@@ -42,7 +42,6 @@ function make(over: Partial<MaxRequest> & Pick<MaxRequest, 'kind' | 'branchCode'
 
 export function resetMaxRequestMock() {
   seq = 0
-  hierarchyDenied = false
   maxRequestCalls.length = 0
   store = [
     make({ kind: 'existing', branchCode: 'CN02', status: 'submitted', title: 'Max tháng 11', createdBy: 'Kế toán Lan', source: 'erp',
@@ -56,19 +55,27 @@ export function resetMaxRequestMock() {
 }
 resetMaxRequestMock()
 
-/** Test: phiên không đọc được phân cấp chi nhánh (Core gác /stock/hierarchy bằng documents:read). */
-export const setMaxHierarchyDenied = (v: boolean) => {
-  hierarchyDenied = v
-}
-
 const invalid = (message: string) => fail('VALIDATION_ERROR', undefined, message, 422)
+
+/** Phiếu hàng mới gửi từ shop: kế toán lưu ở chi nhánh cha của shop. */
+function toParent(body: MaxRequestInput): MaxRequestInput {
+  const b = BRANCHES.find((x) => x.code === body.branchCode)
+  return body.kind === 'new_item' && b?.level === 'shop' && b.parentCode ? { ...body, branchCode: b.parentCode } : body
+}
 
 function check(body: MaxRequestInput): string | null {
   const b = BRANCHES.find((x) => x.code === body.branchCode)
   if (!b) return `Không có chi nhánh ${body.branchCode}`
   if (!Array.isArray(body.items) || !body.items.length) return 'Phiếu phải có ít nhất một mặt hàng'
   if (body.items.some((i) => (i.proposedMax ?? 0) < 0)) return 'Max đề nghị không âm'
-  if (body.kind === 'new_item' && b.level !== 'branch') return 'Phiếu hàng mới lập ở chi nhánh cha (bảng mặt hàng × shop)'
+  if (body.kind === 'new_item' && b.level === 'shop') {
+    // Như kế toán (MH17, 25/11): phiếu hàng mới gửi từ shop — mỗi dòng có max của chính shop, không ghi max shop khác.
+    if (!b.parentCode) return `${b.code} chưa xếp vào chi nhánh cha (MH15) — chưa lập được phiếu hàng mới`
+    const noMax = body.items.find((i) => i.maxByShop?.[b.code] === undefined)
+    if (noMax) return `Dòng "${noMax.name || noMax.key}" chưa nhập max của shop ${b.code}`
+    const other = body.items.find((i) => Object.keys(i.maxByShop ?? {}).some((x) => x !== b.code))
+    if (other) return `Phiếu hàng mới lập từ shop ${b.code} chỉ ghi max của chính shop đó (dòng "${other.name || other.key}")`
+  } else if (body.kind === 'new_item' && b.level !== 'branch') return 'Phiếu hàng mới lập ở chi nhánh cha (bảng mặt hàng × shop)'
   if (body.kind === 'existing') {
     const missing = body.items.find((i) => !i.sku)
     if (missing) return `Phiếu mã có sẵn: dòng "${missing.name || missing.key}" chưa có mã — hàng chưa có mã thì lập phiếu hàng mới`
@@ -91,12 +98,6 @@ async function readBody(request: Request, method: string) {
 }
 
 export const coreMaxRequestHandlers = [
-  http.get(u('/stock/hierarchy'), async ({ request }) => {
-    const blocked = await guard(request)
-    if (blocked) return blocked
-    if (hierarchyDenied) return fail('FORBIDDEN', undefined, 'Thiếu quyền documents:read', 403)
-    return ok({ branches: BRANCHES })
-  }),
   http.get(u('/stock/max-requests/suggest'), async ({ request }) => {
     const blocked = await guard(request)
     if (blocked) return blocked
@@ -132,7 +133,8 @@ export const coreMaxRequestHandlers = [
     if (!body) return invalid('Thân yêu cầu không hợp lệ')
     const err = check(body)
     if (err) return invalid(err)
-    const r = make({ kind: body.kind, branchCode: body.branchCode, items: withCurrent(body), status: body.submit ? 'submitted' : 'draft', title: body.title || undefined, note: body.note, source: body.source })
+    const saved = toParent(body)
+    const r = make({ kind: saved.kind, branchCode: saved.branchCode, items: withCurrent(body), status: body.submit ? 'submitted' : 'draft', title: body.title || undefined, note: body.note, source: body.source })
     store.push(r)
     return ok(r, { status: 201 })
   }),
@@ -149,7 +151,7 @@ export const coreMaxRequestHandlers = [
     const err = check(body)
     if (err) return invalid(err)
     const items = withCurrent(body)
-    store[i] = { ...cur, kind: body.kind, branchCode: body.branchCode, title: body.title || cur.title, note: body.note || cur.note, items, itemCount: items.length,
+    store[i] = { ...cur, kind: body.kind, branchCode: toParent(body).branchCode, title: body.title || cur.title, note: body.note || cur.note, items, itemCount: items.length,
       unlinked: items.filter((x) => !x.sku).length, status: cur.status === 'approved' ? cur.status : body.submit ? 'submitted' : 'draft', updatedAt: '2026-11-25T03:00:00.000Z' }
     return ok(store[i])
   }),
