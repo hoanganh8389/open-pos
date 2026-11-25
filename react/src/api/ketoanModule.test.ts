@@ -142,3 +142,11 @@ describe('NT-BH-020: điểm thành viên ở module loyalty', () => {
     expect(moduleRoute('/pos/loyalty/program', false)).toBe('/pos/loyalty/program')
   })
 })
+
+// Rà thao tác 25/11: đổi hàng gửi chi nhánh trong phiếu hoàn và đơn mới (máy chủ đọc ở đó, không ở cấp ngoài).
+describe('withModuleBranch — đổi hàng', () => {
+  it('gắn branchCode vào return và order, giữ nguyên nếu đã có', () => {
+    const o = withModuleBranch('/pos/exchanges', { method: 'POST', body: { id: 'x', return: { id: 'r' }, order: { id: 'o', branchCode: 'CN09' } } }, 'CN02', true)
+    expect(o.body).toEqual({ id: 'x', return: { id: 'r', branchCode: 'CN02' }, order: { id: 'o', branchCode: 'CN09' } })
+  })
+})

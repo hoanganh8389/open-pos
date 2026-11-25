@@ -91,6 +91,8 @@ function bankMatch(p: FakeQrPayment): 'match' | 'mismatch' | null {
 }
 
 export const qrGatewayHandlers = [
+  // Cổng QR dùng được (đặt trước '/:orderId' để không bị nhận nhầm là mã đơn).
+  http.get(qrGatewayUrl('/ready'), () => HttpResponse.json({ ready: true })),
   http.post(qrGatewayUrl('/__bank'), async ({ request }) => {
     const b = (await request.json()) as { description: string; amount: number }
     db.bankTxns.unshift({ id: `FT${Date.now()}`, description: b.description, amount: b.amount, time: new Date().toISOString() })

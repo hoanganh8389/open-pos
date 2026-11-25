@@ -19,6 +19,11 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   settings: lazy(() => import('@/features/backoffice/SettingsPage')),
   'shop-theme': lazy(() => import('@/features/backoffice/ShopThemePage')),
   training: lazy(() => import('@/features/backoffice/TrainingPage')),
+  'sales-report': lazy(() => import('@/features/reports/SalesReportPage')),
+  'sales-summary': lazy(() => import('@/features/reports/SalesSummaryPage')),
+  'sales-collection': lazy(() => import('@/features/reports/SalesCollectionPage')),
+  'category-sales': lazy(() => import('@/features/reports/CategorySalesPage')),
+  'daily-sales': lazy(() => import('@/features/reports/DailySalesPage')),
 }
 
 /** Nhóm dữ liệu của trang con — làm mới khi mở lại tab (không đụng danh mục / bảng giá của màn bán). */

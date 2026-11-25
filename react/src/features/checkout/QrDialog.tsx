@@ -134,9 +134,13 @@ function QrPanel({ order: initial, onPaid, onCancelled, onClose }: Omit<Props, '
     setBusy('cancel')
     try {
       const r = await api.post<Order>(`/pos/orders/${order.id}/cancel`, {}, { idempotencyKey: uuidv7() })
-      await qrGateway.cancel(order.id).catch(() => undefined)
+      // Chỉ huỷ mã ở cổng khi mã đã tạo (không thì cổng trả 404 thừa). Đơn đã huỷ ở kế toán — huỷ mã hỏng thì mã tự hết hạn.
+      if (opened) {
+        await qrGateway.cancel(order.id).catch((e) => toast.warning(`Đã huỷ đơn, nhưng chưa huỷ được mã QR ở cổng: ${errorText(e)}`))
+      }
       void qc.invalidateQueries({ queryKey: ['orders'] })
       void qc.invalidateQueries({ queryKey: ['stock'] })
+      toast.success(`Đã huỷ đơn ${order.code}, hàng giữ cho đơn đã nhả.`)
       onCancelled(r.data)
     } catch (e) {
       toast.error(errorText(e))
