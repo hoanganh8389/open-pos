@@ -42,10 +42,14 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   'stock-ledger': lazy(() => import('@/features/khoTonXuat/StockLedgerPage')),
   'stock-card': lazy(() => import('@/features/khoTonXuat/StockCardPage')),
   'adjustment-export': lazy(() => import('@/features/khoTonXuat/AdjustmentExportPage')),
+  // [2026-11-25 Võ Hoàng] thiết lập: đăng ký max hàng có sẵn / hàng mới, sắp xếp kệ kiểm kho
+  'stock-max-existing': lazy(() => import('@/features/thietLap/StockMaxExistingPage')),
+  'stock-max-new': lazy(() => import('@/features/thietLap/StockMaxNewPage')),
+  'shelf-layout': lazy(() => import('@/features/thietLap/ShelfLayoutPage')),
 }
 
 /** Nhóm dữ liệu của trang con — làm mới khi mở lại tab (không đụng danh mục / bảng giá của màn bán). */
-const TAB_DATA = new Set(['orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'activity-log', 'payments', 'einvoiceStatus', 'khoChuyen', 'cashFund', 'cashTransfers', 'kho'])
+const TAB_DATA = new Set(['orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'activity-log', 'payments', 'einvoiceStatus', 'khoChuyen', 'cashFund', 'cashTransfers', 'kho', 'thietLap'])
 
 function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
   const [loaded, setLoaded] = useState(false)

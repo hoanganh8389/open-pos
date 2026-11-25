@@ -345,6 +345,8 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-quy-rest.php';
     // [2026-11-25 Võ Hoàng] Màn React kho: báo cáo tồn kho, sổ kho theo mặt hàng, thẻ kho chi tiết, phiếu xuất điều chỉnh (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-kho-ton-xuat-rest.php';
+    // [2026-11-25 Võ Hoàng] Màn React Thiết lập: đăng ký max hàng có sẵn / hàng mới, sắp xếp kệ kiểm kho — REST chạy đúng handler AJAX cũ (đóng góp)
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-thiet-lap-rest.php';
     // Bản sao sổ từ kế toán: app Core tgs-wp gửi sự kiện máy bán (webhook ký HMAC) → local_ledger của shop (D17).
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ketoan-events.php';
     // Tích điểm (NT-BH-020): đẩy chính sách tgs_loyalty_points từng cửa hàng sang sổ điểm của kế toán (module loyalty).

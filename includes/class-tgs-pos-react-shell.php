@@ -143,6 +143,10 @@ final class TGS_POS_React_Shell
         'pos-stock-card.php'               => 'stock-card',
         'pos-adjustment-export-list.php'   => 'adjustment-export',
         'pos-adjustment-export.php'        => 'adjustment-export',
+        // [2026-11-25 Võ Hoàng] thiết lập: đăng ký max hàng có sẵn, đăng ký max hàng mới, sắp xếp kệ kiểm kho
+        'pos-stock-max-existing.php'       => 'stock-max-existing',
+        'pos-stock-max-new.php'            => 'stock-max-new',
+        'pos-shelf-layout.php'             => 'shelf-layout',
     ];
 
     public static function legacy_route($template)
