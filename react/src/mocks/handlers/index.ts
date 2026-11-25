@@ -61,6 +61,9 @@ export const POS_MODULE_ROUTES = [
   ['GET', '/pos/orders/:id/returnable'],
   ['GET', '/pos/returns'],
   ['POST', '/pos/returns'],
+  // [2026-11-25 Võ Hoàng] NT-BH-030: yêu cầu trả quá hạn đi kế toán thật (thiếu thì bản hybrid dùng API giả — lỗi crypto.subtle trên trang http)
+  ['POST', '/pos/return-approvals'],
+  ['GET', '/pos/return-approvals/:id'],
   ['POST', '/pos/exchanges'],
   ['GET', '/pos/customers'],
   ['GET', '/pos/customers/lookup'],
