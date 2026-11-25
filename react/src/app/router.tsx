@@ -16,6 +16,10 @@ const CustomersPage = lazy(() => import('@/features/customers/CustomersPage'))
 const CustomerLookupPage = lazy(() => import('@/features/customers/CustomerLookupPage'))
 const OverviewPage = lazy(() => import('@/features/overview/OverviewPage'))
 const ShiftPage = lazy(() => import('@/features/shift/ShiftPage'))
+// [2026-11-25 Võ Hoàng] Giao dịch thanh toán (tab ghim), kiểm tra gửi thuế, cấu hình QR và bill (đóng góp)
+const PaymentTransactionsPage = lazy(() => import('@/features/payments/PaymentTransactionsPage'))
+const TaxStatusPage = lazy(() => import('@/features/einvoice/TaxStatusPage'))
+const QrConfigPage = lazy(() => import('@/features/qrConfig/QrConfigPage'))
 
 export const router = createBrowserRouter(
   [
@@ -34,6 +38,9 @@ export const router = createBrowserRouter(
         { path: 'customer-lookup', element: <CustomerLookupPage /> },
         { path: 'overview', element: <OverviewPage /> },
         { path: 'shift', element: <ShiftPage /> },
+        { path: 'payments', element: <PaymentTransactionsPage /> },
+        { path: 'einvoice-status', element: <TaxStatusPage /> },
+        { path: 'qr-config', element: <QrConfigPage /> },
         { path: 'dev/api', element: <ApiCheckPage /> },
         { path: '*', element: <NotFound /> },
       ],

@@ -1,13 +1,14 @@
 import { HttpResponse, http } from 'msw'
 import { taxBuyerRequirement, uuidv7 } from '@tgs/pos-core'
 import { AJAX_ENDPOINT, einvoiceSaleUrl, validTaxCode, type EinvoiceItem, type EinvoiceReview } from '@/api/einvoice'
+import { wpRestUrl } from '@/api/wpRest'
 import { fallbackUrl } from '@/features/fallback/store'
 import type { InvoiceBuyer, Order, OrderLine } from '@/api/types'
 import { db } from '../../db'
 import { isActive } from '../../scenarios'
 import { fail, guard, ok, url } from '../../respond'
 
-// 🧪 Hoá đơn điện tử giả: phía WP (tgs_pos einvoice/sale + AJAX của tgs-viettel-invoice) và phía PG (invoice-buyer).
+// 🧪 Hoá đơn điện tử giả: phía WP (tgs_pos einvoice/sale + REST einvoice/{id}/… chạy handler của tgs-viettel-invoice) và phía PG (invoice-buyer).
 // Bám hành vi plugin thật (tgs-viettel-invoice.php): không phát hành lại phiếu đã xong; hàng chính dưới 24 tháng phải
 // xác nhận (step under24_warning); lần trước dở dang thì chỉ "Gửi lại"; bill chính không còn dòng gửi thuế → nothing_to_send.
 // Kịch bản `einvoice_fail`: lần phát hành đầu lỗi ở bước gửi CQT (để thử nút Gửi lại).
@@ -71,6 +72,9 @@ function reviewOf(order: Order): EinvoiceReview {
 
 const err = (data: Record<string, unknown>, status = 200) => HttpResponse.json({ success: false, data }, { status })
 const okAjax = (data: Record<string, unknown>) => HttpResponse.json({ success: true, data })
+/** Lỗi REST WP của endpoint gọi lại handler AJAX: handler không đặt mã HTTP → 422. */
+const restErr = (data: Record<string, unknown>, status = 422) =>
+  HttpResponse.json({ code: 'einvoice_failed', message: String(data.message ?? ''), data: { status, details: data } }, { status })
 
 export const einvoiceHandlers = [
   // tgs_pos: đơn PG → phiếu bán bản sao
@@ -84,12 +88,12 @@ export const einvoiceHandlers = [
     return HttpResponse.json({ orderId: order.id, saleLedgerId: id, zSaleLedgerId: order.zBill ? id + 50000 : null, mirrored: true })
   }),
 
-  // admin-ajax.php của WP
+  // admin-ajax.php của WP — chỉ còn AJAX của chính tgs_pos (NT-BH-034): tra MST (bộ nhớ đệm website), cache kết quả trình duyệt
+  // tra, báo bill Zalo. Phần plugin Viettel đi REST tgs-pos/v1/einvoice/{saleLedgerId}/… (bên dưới).
   http.post(AJAX_ENDPOINT, async ({ request }) => {
     const f = new URLSearchParams(await request.text())
     const action = f.get('action') ?? ''
     const ledgerId = Number(f.get('sale_ledger_id') ?? 0)
-    // NT-BH-034: AJAX của tgs_pos — tra MST (bộ nhớ đệm website), cache kết quả trình duyệt tra, báo bill Zalo.
     if (action === 'tgs_pos_lookup_tax_code') {
       const code = (f.get('tax_code') ?? '').replace(/\D/g, '')
       if (code.length === 12) return okAjax({ personal: true, message: 'Mã căn cước cá nhân — không tra được tên đơn vị.' })
@@ -102,51 +106,64 @@ export const einvoiceHandlers = [
       db.zaloNotifies.push({ saleLedgerId: ledgerId, taxState: f.get('tax_state') ?? '', clientError: f.get('client_error') ?? '' })
       return okAjax({ queued: true })
     }
-    const order = orderOfLedger(ledgerId)
-    if (!action.startsWith('tgs_viettel_')) return HttpResponse.json({ success: false, data: { message: 'action lạ' } }, { status: 400 })
-    if (!order) return err({ message: 'Không tìm thấy đơn bán hàng.' })
-    const st = db.einvoices.get(ledgerId)
-
-    if (action === 'tgs_viettel_pos_send_invoice_email') {
-      if (st?.state !== 'done') return err({ message: 'Không tìm thấy hoá đơn đã phát hành.' })
-      db.einvoiceEmails.push({ saleLedgerId: ledgerId, to: f.get('to_email') ?? '' })
-      return okAjax({ message: 'Đã gửi email.' })
-    }
-
-    if (action === 'tgs_viettel_pos_get_items_for_review') return okAjax(reviewOf(order) as unknown as Record<string, unknown>)
-
-    if (action === 'tgs_viettel_send_from_sale') {
-      if (st?.state === 'done') return okAjax({ message: 'Hóa đơn đã được gửi CQT trước đó, hệ thống không phát hành lại.', mode: 'already_done', already_sent: true })
-      if (st) return err({ message: 'Lần gửi trước chưa hoàn tất. Hãy dùng nút Gửi lại để tiếp tục mà không tạo hóa đơn trùng.', step: 'requires_retry', requires_retry: true }, 409)
-      const review = reviewOf(order)
-      if (review.nothing_to_send) return okAjax({ nothing_to_send: true, step: 'nothing_to_send', message: 'Đơn này không có dòng nào phải gửi thuế — toàn bộ nằm ở bill Z, xử lý nội bộ.' })
-      if (review.has_under24_main && !f.get('force_under24')) {
-        return err({ message: 'Đơn hàng có sản phẩm chính dưới 24 tháng tuổi. Nhân viên cần xác nhận để tiếp tục.', step: 'under24_warning', under24_skus: review.under24_main_skus, need_confirm: true })
-      }
-      const buyer = JSON.parse(f.get('customer_override') || '{}') as Record<string, string>
-      const excluded = JSON.parse(f.get('excluded_item_ids') || '[]') as number[]
-      // NT-BH-034: Viettel từ chối mã số thuế người mua (chưa phát hành — sửa người mua rồi gửi lại được).
-      if (buyer.customer_tax_code && db.badBuyerTaxCodes.has(buyer.customer_tax_code)) {
-        return err({ message: 'BUYER_TAX_CODE: Mã số thuế người mua không hợp lệ.', step: 'issue' })
-      }
-      if (isActive('einvoice_fail')) {
-        db.einvoices.set(ledgerId, { state: 'cqt_error', buyer, excluded })
-        return err({ message: 'Lỗi gửi CQT (giả).', step: 'send_cqt' })
-      }
-      const invoiceNo = String(db.nextInvoiceNo++)
-      db.einvoices.set(ledgerId, { state: 'done', invoiceNo, buyer, excluded })
-      return okAjax({ message: 'Phát hành và gửi CQT thành công!', invoice_no: invoiceNo, transaction_uuid: uuidv7() })
-    }
-
-    if (action === 'tgs_viettel_pos_retry_invoice') {
-      if (!st) return err({ message: 'Đơn chưa phát hành lần nào.' })
-      if (st.state !== 'done') {
-        st.state = 'done'
-        st.invoiceNo = String(db.nextInvoiceNo++)
-      }
-      return okAjax({ message: 'Đã gửi lại thành công.', invoice_no: st.invoiceNo })
-    }
     return err({ message: `Fake chưa làm action ${action}` }, 400)
+  }),
+
+  // [2026-11-25 Võ Hoàng] REST tgs-pos/v1/einvoice/{saleLedgerId}/… — chạy handler AJAX của plugin Viettel; lỗi theo khuôn REST
+  // WP, `data.details` = nguyên `data` của handler. Luật giả giữ như bản AJAX trước.
+  http.get(wpRestUrl('/einvoice/:id/review'), ({ params }) => {
+    const order = orderOfLedger(Number(params.id))
+    if (!order) return restErr({ message: 'Không tìm thấy đơn bán hàng.' })
+    return HttpResponse.json(reviewOf(order))
+  }),
+
+  http.post(wpRestUrl('/einvoice/:id/email'), async ({ request, params }) => {
+    const ledgerId = Number(params.id)
+    const b = (await request.json()) as { email?: string }
+    if (!orderOfLedger(ledgerId)) return restErr({ message: 'Không tìm thấy đơn bán hàng.' })
+    if (db.einvoices.get(ledgerId)?.state !== 'done') return restErr({ message: 'Không tìm thấy hoá đơn đã phát hành.' })
+    db.einvoiceEmails.push({ saleLedgerId: ledgerId, to: b.email ?? '' })
+    return HttpResponse.json({ message: 'Đã gửi email.' })
+  }),
+
+  http.post(wpRestUrl('/einvoice/:id/issue'), async ({ request, params }) => {
+    const ledgerId = Number(params.id)
+    const order = orderOfLedger(ledgerId)
+    if (!order) return restErr({ message: 'Không tìm thấy đơn bán hàng.' })
+    const b = (await request.json()) as { customer?: Record<string, string>; excludedItemIds?: number[]; forceUnder24?: boolean }
+    const st = db.einvoices.get(ledgerId)
+    if (st?.state === 'done') return HttpResponse.json({ message: 'Hóa đơn đã được gửi CQT trước đó, hệ thống không phát hành lại.', mode: 'already_done', already_sent: true })
+    if (st) return restErr({ message: 'Lần gửi trước chưa hoàn tất. Hãy dùng nút Gửi lại để tiếp tục mà không tạo hóa đơn trùng.', step: 'requires_retry', requires_retry: true }, 409)
+    const review = reviewOf(order)
+    if (review.nothing_to_send) return HttpResponse.json({ nothing_to_send: true, step: 'nothing_to_send', message: 'Đơn này không có dòng nào phải gửi thuế — toàn bộ nằm ở bill Z, xử lý nội bộ.' })
+    if (review.has_under24_main && !b.forceUnder24) {
+      return restErr({ message: 'Đơn hàng có sản phẩm chính dưới 24 tháng tuổi. Nhân viên cần xác nhận để tiếp tục.', step: 'under24_warning', under24_skus: review.under24_main_skus, need_confirm: true })
+    }
+    const buyer = b.customer ?? {}
+    const excluded = b.excludedItemIds ?? []
+    // NT-BH-034: Viettel từ chối mã số thuế người mua (chưa phát hành — sửa người mua rồi gửi lại được).
+    if (buyer.customer_tax_code && db.badBuyerTaxCodes.has(buyer.customer_tax_code)) {
+      return restErr({ message: 'BUYER_TAX_CODE: Mã số thuế người mua không hợp lệ.', step: 'issue' })
+    }
+    if (isActive('einvoice_fail')) {
+      db.einvoices.set(ledgerId, { state: 'cqt_error', buyer, excluded })
+      return restErr({ message: 'Lỗi gửi CQT (giả).', step: 'send_cqt' })
+    }
+    const invoiceNo = String(db.nextInvoiceNo++)
+    db.einvoices.set(ledgerId, { state: 'done', invoiceNo, buyer, excluded })
+    return HttpResponse.json({ message: 'Phát hành và gửi CQT thành công!', invoice_no: invoiceNo, transaction_uuid: uuidv7() })
+  }),
+
+  http.post(wpRestUrl('/einvoice/:id/retry'), ({ params }) => {
+    const ledgerId = Number(params.id)
+    if (!orderOfLedger(ledgerId)) return restErr({ message: 'Không tìm thấy đơn bán hàng.' })
+    const st = db.einvoices.get(ledgerId)
+    if (!st) return restErr({ message: 'Đơn chưa phát hành lần nào.' })
+    if (st.state !== 'done') {
+      st.state = 'done'
+      st.invoiceNo = String(db.nextInvoiceNo++)
+    }
+    return HttpResponse.json({ message: 'Đã gửi lại thành công.', invoice_no: st.invoiceNo })
   }),
 
   // tgs_pos fallback-orders (D4): WP ghi đơn dự phòng vào local_ledger tạm (khoá pg:<uuid>, ghi đè khi gửi lại).

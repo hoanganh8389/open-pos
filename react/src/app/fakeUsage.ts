@@ -11,6 +11,8 @@ const RULES: [RegExp, string, string?][] = [
   [/\/pos\/customers$/, 'tạo khách mới', 'POST'],
   [/\/move-to-z$/, 'chuyển dòng sang bill Z'],
   [/\/pos\/payments\/qr\/notify$/, 'QR chuyển khoản'],
+  [/\/tgs-pos\/v1\/qr-config/, 'cấu hình QR và bill'],
+  [/\/tgs-pos\/v1\/payments\//, 'giao dịch thanh toán'],
   [/\/tgs-pos\/v1\/qr/, 'QR chuyển khoản'],
   [/\/pos\/promotions$/, 'khuyến mãi (danh mục cũ)'],
   [/fallback/, 'bán dự phòng'],

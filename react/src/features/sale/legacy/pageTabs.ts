@@ -16,8 +16,16 @@ export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
   'pos-return-history': 'returns',
   'pos-customer-lookup': 'customer-lookup',
   'pos-dashboard': 'overview',
+  'pos-vietinbank-transactions': 'payments', // [2026-11-25 Võ Hoàng] tab ghim Quản lý giao dịch thanh toán
+  'pos-viettel-tax': 'einvoice-status', // [2026-11-25 Võ Hoàng] Kiểm tra gửi thuế
 }
 export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' | 'overview' | 'shift'
+  | 'payments' | 'einvoice-status' | 'qr-config' // [2026-11-25 Võ Hoàng]
+
+/** Mục menu không phải trang (url là `#…`) nhưng có màn React — vd "Cấu hình QR và bill bán hàng" (#tgs-qr-config, modal màn cũ). */
+export const REACT_ROUTE_BY_HASH: Record<string, ReactRoute> = {
+  '#tgs-qr-config': 'qr-config', // [2026-11-25 Võ Hoàng]
+}
 
 export type PageTab = {
   id: string

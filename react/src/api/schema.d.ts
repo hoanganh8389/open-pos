@@ -1557,6 +1557,241 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tgs-pos/v1/payments/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Giao dịch VietinBank (QR / chuyển khoản) theo khoảng ngày — màn Quản lý giao dịch thanh toán */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                    /** @description Trang, đếm từ 0 */
+                    page?: number;
+                    size?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Một trang giao dịch */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpPaymentTransactionsPage"];
+                    };
+                };
+                422: components["responses"]["WpError"];
+                503: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/statuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách gửi hoá đơn điện tử Viettel (gọi AJAX tgs_viettel_pos_list_statuses trong cùng yêu cầu) */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    status?: "all" | "success" | "failed" | "pending" | "unsent";
+                    age?: "all" | "under24" | "over24";
+                    documentType?: "all" | "sale" | "return_adjustment";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Chứng từ + bộ đếm (khoá snake_case như AJAX cũ) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpEinvoiceStatusList"];
+                    };
+                };
+                503: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/{saleLedgerId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PDF hoá đơn đã gửi CQT (base64) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    saleLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Tệp PDF */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpEinvoicePdf"];
+                    };
+                };
+                404: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/{saleLedgerId}/email-portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gửi hoá đơn tới một hoặc nhiều email qua portal Viettel */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    saleLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        emails: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Đã gửi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            message?: string;
+                            invoice_no?: string;
+                        };
+                    };
+                };
+                422: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/qr-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cấu hình ảnh QR + phiếu bán hàng của cửa hàng */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cấu hình đang lưu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpQrConfigState"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Gửi cấu hình (multipart, cùng tên ô như modal cũ; lõi TGS_POS_QR_Config::save_config) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["WpQrConfigForm"];
+                };
+            };
+            responses: {
+                /** @description Đã lưu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpQrConfigSaveResult"];
+                    };
+                };
+                422: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2570,8 +2805,157 @@ export interface components {
             ok: true;
             data: components["schemas"]["CreateOrderResult"];
         };
+        WpErrorBody: {
+            code: string;
+            message: string;
+            data?: {
+                status?: number;
+                /** @description Nguyên `data` của AJAX cũ (message, step, need_confirm...) */
+                details?: {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        /** @description Giao dịch nguyên khuôn VietinBank (MAP). Chỉ liệt kê các trường màn hình dùng. */
+        WpPaymentTransaction: {
+            id?: string | number;
+            tranTime?: string;
+            amount?: string | number;
+            transactionNumber?: string;
+            reqCardName?: string;
+            reqCardNo?: string;
+            virtualAccount?: string;
+            branchInfoName?: string;
+            terminalInfoName?: string;
+            methodInfoName?: string;
+            transactionDescription?: string;
+            /** @description "00" = thành công, mã khác = mã lỗi */
+            status?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        WpPaymentTransactionsPage: {
+            rows: components["schemas"]["WpPaymentTransaction"][];
+            total: number;
+            page: number;
+            size: number;
+        };
+        WpEinvoiceStatusRow: {
+            row_key: string;
+            sale_ledger_id?: number;
+            local_ledger_code?: string;
+            /** @enum {string} */
+            document_type: "sale" | "return_adjustment";
+            document_type_label?: string;
+            /** @description done · issued · pending · processing · blocked · unsent · skipped · issue_error · cqt_error · validate_error · error */
+            invoice_state: string;
+            invoice_no?: string;
+            error_message?: string | null;
+            contains_under24_main_item?: number | string;
+            is_promo_only?: number | string;
+            is_promo_split_ticket?: number | string;
+            has_promo_item?: number | string;
+            promo_skus?: string[];
+            promo_split_code?: string;
+            sale_code?: string;
+            replaced_from_no?: string | null;
+            total_before_tax?: number;
+            total_tax_amount?: number;
+            total_after_tax?: number;
+            updated_at?: string | null;
+            created_at?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        WpEinvoiceStatusList: {
+            items: components["schemas"]["WpEinvoiceStatusRow"][];
+            age_counts?: {
+                [key: string]: number;
+            };
+            status_counts?: {
+                [key: string]: number;
+            };
+        };
+        WpEinvoicePdf: {
+            message?: string;
+            sale_ledger_id?: number;
+            invoice_no?: string;
+            file_name: string;
+            mime_type?: string;
+            file_bytes_base64: string;
+        };
+        WpQrConfig: {
+            qr_image_url: string;
+            bill_image_url: string;
+            bill_shop_name?: string;
+            bill_address?: string;
+            bill_phone?: string;
+            bank_bin?: string;
+            bank_code?: string;
+            bank_name?: string;
+            account_number?: string;
+            account_holder?: string;
+            submitter_name: string;
+            submitter_role: string;
+            contact_phone: string;
+            shop_note?: string;
+            submitted_by_name?: string;
+            submitted_at?: string;
+            submit_count?: number;
+        };
+        WpQrBank: {
+            bin: string;
+            code: string;
+            name: string;
+        };
+        WpQrConfigState: {
+            config: components["schemas"]["WpQrConfig"];
+            /** @description Khoá → nhãn thứ còn thiếu (rỗng = đã đủ) */
+            missing: {
+                [key: string]: string;
+            };
+            configured: boolean;
+            canEdit: boolean;
+            banks: components["schemas"]["WpQrBank"][];
+            shopName: string;
+        };
+        WpQrConfigForm: {
+            /** Format: binary */
+            qr_image?: string;
+            /** Format: binary */
+            bill_image?: string;
+            submitter_name?: string;
+            contact_phone?: string;
+            submitter_role?: string;
+            bill_shop_name?: string;
+            bill_address?: string;
+            bill_phone?: string;
+            /** @description BIN ngân hàng */
+            bank_pick?: string;
+            account_number?: string;
+            account_holder?: string;
+            shop_note?: string;
+            /** @enum {string} */
+            confirm?: "1";
+        };
+        WpQrConfigSaveResult: components["schemas"]["WpQrConfigState"] & {
+            message: string;
+            qr_image_url?: string;
+            bill_image_url?: string;
+            submitted_by?: string;
+            submitted_at?: string;
+        };
     };
     responses: {
+        /** @description Lỗi REST của WP (tgs-pos/v1) */
+        WpError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WpErrorBody"];
+            };
+        };
         /** @description Lỗi nghiệp vụ / hệ thống */
         Error: {
             headers: {

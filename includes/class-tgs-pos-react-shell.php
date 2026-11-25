@@ -114,6 +114,8 @@ final class TGS_POS_React_Shell
         'pos-return-history.php'  => 'returns',
         'pos-customer-lookup.php' => 'customer-lookup',
         'pos-dashboard.php'       => 'overview',
+        'pos-vietinbank-transactions.php' => 'payments', // [2026-11-25 Võ Hoàng] giao dịch thanh toán (tab ghim)
+        'pos-viettel-tax.php'     => 'einvoice-status', // [2026-11-25 Võ Hoàng] kiểm tra gửi thuế
     ];
 
     public static function legacy_route($template)

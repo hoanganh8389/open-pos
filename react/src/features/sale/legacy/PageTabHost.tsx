@@ -13,10 +13,16 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   'customer-lookup': lazy(() => import('@/features/customers/CustomerLookupPage')),
   overview: lazy(() => import('@/features/overview/OverviewPage')),
   shift: lazy(() => import('@/features/shift/ShiftPage')),
+  // [2026-11-25 Võ Hoàng] giao dịch thanh toán (tab ghim), kiểm tra gửi thuế, cấu hình QR và bill
+  payments: lazy(() => import('@/features/payments/PaymentTransactionsPage')),
+  'einvoice-status': lazy(() => import('@/features/einvoice/TaxStatusPage')),
+  'qr-config': lazy(() => import('@/features/qrConfig/QrConfigPage')),
 }
 
 /** Nhóm dữ liệu của trang con — làm mới khi mở lại tab (không đụng danh mục / bảng giá của màn bán). */
 const TAB_DATA = new Set(['orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty'])
+// [2026-11-25 Võ Hoàng] giao dịch thanh toán, danh sách gửi thuế
+for (const k of ['payments', 'einvoiceStatus']) TAB_DATA.add(k)
 
 function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
   const [loaded, setLoaded] = useState(false)
