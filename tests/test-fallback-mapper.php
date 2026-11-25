@@ -15,7 +15,8 @@ $pass = 0; $fail = 0;
 function check($n, $ok, $x = '') { global $pass, $fail; if ($ok) { $pass++; echo "PASS $n\n"; } else { $fail++; echo "FAIL $n $x\n"; } }
 
 $BLOG = 2;
-$old_engine = get_blog_option($BLOG, 'tgs_pos_engine', 'legacy');
+$old_engine = get_blog_option($BLOG, 'tgs_pos_engine', null); // null = shop chưa đặt cờ (chạy theo mặc định)
+function restore_engine($blog, $old) { if ($old === null || $old === false) delete_blog_option($blog, 'tgs_pos_engine'); else update_blog_option($blog, 'tgs_pos_engine', $old); }
 update_blog_option($BLOG, 'tgs_pos_engine', 'react');
 switch_to_blog($BLOG);
 wp_set_current_user(1);
@@ -141,7 +142,7 @@ try {
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}tgs_pos_mirror WHERE pg_id = %s", $PG));
     $wpdb->query($wpdb->prepare('DELETE FROM wp_global_product_name WHERE global_product_sku IN (%s, %s)', $SKU, $SKUZ));
     $left = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$L} WHERE local_ledger_source_id = 'pg:{$PG}'");
-    update_blog_option($BLOG, 'tgs_pos_engine', $old_engine);
+    restore_engine($BLOG, $old_engine);
     restore_current_blog();
     echo "Dọn: còn {$left} phiếu tạm\n";
 }

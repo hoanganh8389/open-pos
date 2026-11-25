@@ -3,7 +3,7 @@
  * Vỏ WordPress cho POS React (docs/ke-hoach-react-api/04 §3).
  *
  * - Cờ theo site `tgs_pos_engine` = legacy | react, bật / tắt ở Quản trị mạng → Cài đặt → POS React.
- *   Shop chưa bật vẫn chạy POS cũ, không đổi gì.
+ *   Shop chưa đặt cờ: mặc định POS React khi kế toán đã nối (cầu nối có địa chỉ + khoá), không thì POS cũ (25/11/2026).
  * - Shop đã bật: /pos/ và mọi /pos/* trả cùng một trang vỏ (React tự định tuyến), nạp bundle
  *   ở tgs_pos/react/dist qua manifest Vite.
  * - Vé SSO HMAC-SHA256 sống 60 giây, React đổi lấy phiên API (`POST /pos/auth/exchange`).
@@ -47,8 +47,54 @@ final class TGS_POS_React_Shell
 
     public static function is_react($blog_id = null)
     {
-        $value = $blog_id ? TGS_POS_Site::opt($blog_id, self::OPTION, 'legacy') : get_option(self::OPTION, 'legacy');
-        return $value === 'react';
+        return self::engine($blog_id) === 'react';
+    }
+
+    /** @var array<int,bool> blog_id → kế toán của shop đã sẵn sàng (cache trong một yêu cầu). */
+    private static $ready_cache = [];
+
+    /**
+     * Chế độ máy bán của một shop: 'react' | 'legacy'.
+     *
+     * - Shop đã đặt cờ `tgs_pos_engine` (Quản trị mạng / admin shop) → theo cờ.
+     * - Shop CHƯA đặt cờ → mặc định POS React (chốt 25/11/2026), trừ khi shop chưa nối kế toán (cầu nối thiếu
+     *   hoặc chưa có địa chỉ + khoá API): khi đó vẫn POS cũ, vì POS React cần kế toán để đăng nhập và ghi đơn —
+     *   không được để shop dừng bán. Đổi mặc định bằng filter `tgs_pos_default_engine`.
+     */
+    public static function engine($blog_id = null)
+    {
+        $blog_id = $blog_id ? (int) $blog_id : get_current_blog_id();
+        $value = $blog_id !== get_current_blog_id() ? TGS_POS_Site::opt($blog_id, self::OPTION, '') : get_option(self::OPTION, '');
+        if ($value === 'react' || $value === 'legacy') {
+            return $value;
+        }
+        return self::default_engine($blog_id);
+    }
+
+    /** Chế độ của shop chưa đặt cờ: React nếu kế toán đã nối, không thì POS cũ. */
+    public static function default_engine($blog_id = null)
+    {
+        $blog_id = $blog_id ? (int) $blog_id : get_current_blog_id();
+        $default = apply_filters('tgs_pos_default_engine', 'react', $blog_id) === 'legacy' ? 'legacy' : 'react';
+        return $default === 'react' && self::accounting_ready($blog_id) ? 'react' : 'legacy';
+    }
+
+    /** Shop có cầu nối kế toán với địa chỉ + khoá API chưa. Không có cầu nối → false. */
+    public static function accounting_ready($blog_id)
+    {
+        $blog_id = (int) $blog_id;
+        if (!array_key_exists($blog_id, self::$ready_cache)) {
+            $ok = false;
+            if (class_exists('TGS_Acc_Api_Client') && method_exists('TGS_Acc_Api_Client', 'for_blog')) {
+                try {
+                    $ok = (bool) TGS_Acc_Api_Client::for_blog($blog_id)->ready();
+                } catch (Throwable $e) {
+                    $ok = false;
+                }
+            }
+            self::$ready_cache[$blog_id] = $ok;
+        }
+        return self::$ready_cache[$blog_id];
     }
 
     /* ------------------------------------------------------------------ */
@@ -471,20 +517,25 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
         ?>
 <div class="wrap">
     <h1>POS React</h1>
-    <p>Shop được chọn mở <code>/pos/</code> bằng giao diện React mới. Shop không chọn vẫn dùng POS cũ.</p>
+    <p>Shop được chọn mở <code>/pos/</code> bằng giao diện React mới. Shop không chọn dùng POS cũ.
+       Shop <b>chưa đặt</b> chạy theo mặc định: POS React nếu đã nối kế toán, chưa nối thì POS cũ (để không dừng bán).</p>
     <?php if (isset($_GET['updated'])) : ?>
         <div class="notice notice-success is-dismissible"><p>Đã lưu.</p></div>
     <?php endif; ?>
     <form method="post" action="<?php echo esc_url(network_admin_url('edit.php?action=tgs_pos_engine')); ?>">
         <?php wp_nonce_field('tgs_pos_engine'); ?>
         <table class="widefat striped" style="max-width:720px">
-            <thead><tr><th style="width:60px">React</th><th>Shop</th><th>Tên miền</th></tr></thead>
+            <thead><tr><th style="width:60px">React</th><th>Shop</th><th>Tên miền</th><th>Cờ</th></tr></thead>
             <tbody>
             <?php foreach ($sites as $site) : $id = (int) $site->blog_id; ?>
                 <tr>
                     <td><input type="checkbox" name="react[]" value="<?php echo $id; ?>" <?php checked(self::is_react($id)); ?>></td>
                     <td><?php echo esc_html(TGS_POS_Site::opt($id, 'blogname')); ?></td>
                     <td><a href="<?php echo esc_url(get_home_url($id, '/pos/')); ?>" target="_blank"><?php echo esc_html($site->domain . $site->path); ?></a></td>
+                    <td><?php
+                        $flag = TGS_POS_Site::opt($id, self::OPTION, '');
+                        echo esc_html($flag === 'react' || $flag === 'legacy' ? 'đã đặt' : ('mặc định' . (self::accounting_ready($id) ? '' : ' — chưa nối kế toán')));
+                    ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
@@ -504,7 +555,8 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
         $react = array_map('intval', (array) ($_POST['react'] ?? []));
         foreach (TGS_POS_Site::sites(['number' => 1000, 'fields' => 'ids']) as $id) {
             $want = in_array((int) $id, $react, true) ? 'react' : 'legacy';
-            if (TGS_POS_Site::opt($id, self::OPTION, 'legacy') !== $want) {
+            // Chỉ ghi khi khác chế độ đang chạy: shop chưa đặt cờ vẫn theo mặc định cho tới khi có người đổi.
+            if (self::engine($id) !== $want) {
                 TGS_POS_Site::set($id, self::OPTION, $want);
             }
         }
