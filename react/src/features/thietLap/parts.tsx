@@ -1,4 +1,4 @@
-// [2026-11-25 Võ Hoàng] Mảnh giao diện dùng chung của 2 màn đăng ký max: thanh tab, nhãn trạng thái, nhật ký phiếu (đóng góp)
+// [2026-11-25 Võ Hoàng] Mảnh giao diện dùng chung của 2 màn đăng ký max: thanh tab, nhãn trạng thái (đóng góp)
 import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -31,9 +31,4 @@ export function TabBar<T extends string>({ tabs, value, onChange }: { tabs: TabD
 
 export function StatusBadge({ status, label }: { status: string; label?: string | null }) {
   return <Badge variant={statusTone(status)}>{label || status}</Badge>
-}
-
-export function LogList({ logs, empty, render }: { logs: unknown[]; empty?: string; render: (i: number) => ReactNode }) {
-  if (!logs.length) return empty ? <p className="text-sm text-muted-foreground italic">{empty}</p> : null
-  return <ul className="flex flex-col gap-2">{logs.map((_, i) => <li key={i} className="rounded-lg border bg-card p-2 text-sm">{render(i)}</li>)}</ul>
 }

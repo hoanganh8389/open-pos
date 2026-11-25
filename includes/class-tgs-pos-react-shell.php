@@ -468,12 +468,20 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
      * vỏ là người đã qua kiểm quyền site POS. Gốc API khác (API giả) không cần quyền. Thêm catalog:read (chỉ đọc) để máy bán gọi POST /api/v1/policies/evaluate — khuyến mại do kế toán tính theo
      * Chương trình bán BH12 (NT-BH-003); thu ngân vốn đã xem danh mục, giá trên máy. loyalty:read: máy bán đọc chính sách tích điểm và
      * điểm của khách ở module loyalty (NT-BH-020). Đổi qua filter tgs_pos_react_ticket_perms.
+     * [2026-11-25 Võ Hoàng] Đăng ký max: thêm MAX_REQUEST_PERMS — mọi nhân viên POS (kể cả thu ngân) lập / sửa nháp / gửi / huỷ nháp phiếu
+     * đăng ký tồn max ở MH17 của kế toán; không có quyền duyệt (mua-hang:dang-ky-max-duyet — kế toán / mua hàng duyệt ở MH17).
      */
     private static function default_perms()
     {
         $base = defined('TGS_POS_API_BASE') ? (string) TGS_POS_API_BASE : '';
-        return preg_match('#/m/?$#', $base) ? ['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read'] : [];
+        return preg_match('#/m/?$#', $base) ? array_merge(['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read'], self::MAX_REQUEST_PERMS) : [];
     }
+
+    /**
+     * Quyền MH17 "Phiếu đăng ký tồn max" (phân hệ Mua hàng của kế toán, man-hinh-mua-hang.ts): xem, lập, sửa, huỷ. Core chỉ giữ quyền có
+     * trong sổ quyền (isKnownPermission) — phân hệ Mua hàng tắt thì các quyền này tự bị bỏ, màn Đăng ký max báo không có quyền.
+     */
+    const MAX_REQUEST_PERMS = ['mua-hang:dang-ky-max-xem', 'mua-hang:dang-ky-max-lap', 'mua-hang:dang-ky-max-sua', 'mua-hang:dang-ky-max-huy'];
 
     /** Cùng khuôn vé của tgs_accounting_bridge: base64url(JSON) . base64url(HMAC-SHA256). */
     public static function ticket()

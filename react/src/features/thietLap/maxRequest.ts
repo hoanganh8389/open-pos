@@ -1,0 +1,304 @@
+// [2026-11-25 Võ Hoàng] Hàm thuần của 2 màn Đăng ký max trên phiếu MH17 kế toán: dòng soạn, kiểm, thân gửi, quyền nút, Excel (đóng góp)
+import type { MaxRequest, MaxRequestInput, MaxRequestItem, MaxRequestKind, MaxRequestStatus, MaxSuggestRow } from '@/api/maxRequests'
+import type { SheetCell, SheetSpec } from '@/shared/excel'
+import { fold, numberValue, qty } from './thietLap'
+
+export const STATUS_LABEL: Record<MaxRequestStatus, string> = { draft: 'Nháp', submitted: 'Chờ duyệt', approved: 'Đã duyệt', cancelled: 'Đã huỷ' }
+export const statusLabel = (s: string) => STATUS_LABEL[s as MaxRequestStatus] ?? s
+export const KIND_LABEL: Record<MaxRequestKind, string> = { existing: 'Hàng có sẵn', new_item: 'Hàng mới' }
+
+/** Ngày giờ ISO → "25/11/2026 09:00" (giờ máy). */
+export function when(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+/* ── Quyền nút trên máy bán (duyệt ở MH17 của kế toán, không ở đây) ───────────────────────────────────────────────────── */
+
+/** Phiếu nháp do chính người này lập từ máy bán: được sửa, gửi duyệt, huỷ. Phiếu đã gửi / đã duyệt / đã huỷ: chỉ xem. */
+export function isOwnDraft(r: Pick<MaxRequest, 'status' | 'source' | 'createdBy'>, userName: string | null | undefined): boolean {
+  return r.status === 'draft' && r.source === 'pos' && (!userName || r.createdBy === userName)
+}
+
+/* ── Dòng soạn: hàng có sẵn ───────────────────────────────────────────────────────────────────────────────────────────── */
+
+export type ExistingRow = {
+  key: string
+  sku: string
+  name: string
+  unit: string
+  currentMax?: number
+  suggestedMax?: number
+  avgPerDay?: number
+  windowDays?: number
+  /** Ô "Max đề nghị" người gõ (giữ cả chữ sai để báo). */
+  raw: string
+  note: string
+}
+
+export const rowFromSuggest = (s: MaxSuggestRow): ExistingRow => ({
+  key: s.sku, sku: s.sku, name: s.name, unit: s.unit ?? '', currentMax: s.currentMax, suggestedMax: s.suggestedMax, avgPerDay: s.avgPerDay, windowDays: s.windowDays, raw: '', note: '',
+})
+
+export const rowFromItem = (i: MaxRequestItem): ExistingRow => ({
+  key: i.sku || i.key, sku: i.sku, name: i.name, unit: i.unit ?? '', currentMax: i.currentMax, suggestedMax: i.suggestedMax, avgPerDay: i.avgPerDay, windowDays: i.windowDays,
+  raw: i.proposedMax === undefined ? '' : String(i.proposedMax), note: i.note ?? '',
+})
+
+/** Gộp dòng mới vào bảng: mã đã có thì giữ dòng đang soạn (không mất số đã gõ), chỉ bổ sung số gợi ý còn thiếu. */
+export function mergeRows(cur: ExistingRow[], add: ExistingRow[]): ExistingRow[] {
+  const at = new Map(cur.map((r, i) => [r.sku, i]))
+  const out = [...cur]
+  for (const r of add) {
+    const i = at.get(r.sku)
+    if (i === undefined) {
+      at.set(r.sku, out.length)
+      out.push(r)
+    } else {
+      const c = out[i]!
+      out[i] = { ...c, name: c.name || r.name, unit: c.unit || r.unit, currentMax: c.currentMax ?? r.currentMax, suggestedMax: c.suggestedMax ?? r.suggestedMax, avgPerDay: c.avgPerDay ?? r.avgPerDay, windowDays: c.windowDays ?? r.windowDays, raw: c.raw || r.raw, note: c.note || r.note }
+    }
+  }
+  return out
+}
+
+export type RowHint = { text: string; tone: 'muted' | 'danger' | 'success'; send: boolean }
+
+/** Gợi ý một dòng: trống → bỏ qua; sai → lỗi; bằng max hiện tại → bỏ qua; còn lại → sẽ gửi. */
+export function existingHint(r: ExistingRow): RowHint {
+  const v = numberValue(r.raw)
+  if (v === null) return { text: '-', tone: 'muted', send: false }
+  if (v === false || v < 0) return { text: 'Max đề nghị không hợp lệ', tone: 'danger', send: false }
+  if (r.currentMax !== undefined && Math.abs(v - r.currentMax) <= 0.0001) return { text: 'Không đổi, sẽ bỏ qua', tone: 'muted', send: false }
+  return { text: r.currentMax === undefined ? `Sẽ đề nghị ${qty(v)}` : `Sẽ đề nghị: ${qty(r.currentMax)} → ${qty(v)}`, tone: 'success', send: true }
+}
+
+/** Thân phiếu hàng có sẵn + lỗi chặn gửi (câu tiếng Việt). Dòng trống / không đổi tự bỏ qua như trang cũ. */
+export function existingPayload(rows: ExistingRow[], head: { branchCode: string; title: string; note: string }, submit: boolean): { body?: MaxRequestInput; errors: string[] } {
+  const errors: string[] = []
+  const items: MaxRequestItem[] = []
+  for (const r of rows) {
+    const h = existingHint(r)
+    if (h.tone === 'danger') errors.push(`Mã ${r.sku}: ${h.text.toLowerCase()}.`)
+    if (!h.send) continue
+    items.push({
+      key: r.sku, sku: r.sku, name: r.name, ...(r.unit ? { unit: r.unit } : {}),
+      ...(r.suggestedMax !== undefined ? { suggestedMax: r.suggestedMax } : {}), ...(r.avgPerDay !== undefined ? { avgPerDay: r.avgPerDay } : {}),
+      ...(r.windowDays !== undefined ? { windowDays: r.windowDays } : {}),
+      proposedMax: numberValue(r.raw) as number, ...(r.note.trim() ? { note: r.note.trim() } : {}),
+    })
+  }
+  if (!errors.length && !items.length) errors.push('Chưa có dòng nào có Max đề nghị khác Max hiện tại.')
+  if (errors.length) return { errors }
+  return { errors, body: { kind: 'existing', branchCode: head.branchCode, title: head.title.trim(), note: head.note.trim(), items, submit, source: 'pos' } }
+}
+
+/* ── Dòng soạn: hàng mới ──────────────────────────────────────────────────────────────────────────────────────────────── */
+
+export type NewRow = {
+  key: string
+  name: string
+  nccSku: string
+  unit: string
+  /** Quy cách (số đơn vị / thùng) người gõ. */
+  pack: string
+  /** Max của shop này người gõ. */
+  raw: string
+  note: string
+  /** Dòng của phiếu đang sửa: giữ mã kế toán đã gắn, max của shop khác. */
+  base?: MaxRequestItem
+}
+
+let seq = 0
+export const newKey = () => `pos-${Date.now().toString(36)}-${(seq++).toString(36)}`
+export const emptyNewRow = (): NewRow => ({ key: newKey(), name: '', nccSku: '', unit: '', pack: '', raw: '', note: '' })
+
+export const newRowFromItem = (i: MaxRequestItem, shop: string): NewRow => ({
+  key: i.key, name: i.name, nccSku: i.nccSku ?? '', unit: i.unit ?? '', pack: i.pack === undefined ? '' : String(i.pack),
+  raw: i.maxByShop?.[shop] === undefined ? '' : String(i.maxByShop[shop]), note: i.note ?? '', base: i,
+})
+
+const blankNew = (r: NewRow) => !r.name.trim() && !r.nccSku.trim() && !r.unit.trim() && !r.pack.trim() && !r.raw.trim() && !r.note.trim()
+
+/** Lỗi của một dòng hàng mới (rỗng = hợp lệ). */
+export function newRowErrors(r: NewRow): string[] {
+  if (blankNew(r)) return []
+  const e: string[] = []
+  if (!r.name.trim()) e.push('thiếu tên hàng')
+  const v = numberValue(r.raw)
+  if (v === null) e.push('thiếu max của shop')
+  else if (v === false || v < 0) e.push('max không hợp lệ')
+  const p = numberValue(r.pack)
+  if (p === false || (p !== null && p <= 0)) e.push('quy cách phải là số > 0')
+  return e
+}
+
+/**
+ * Thân phiếu hàng mới: Core lập phiếu ở CHI NHÁNH CHA (bảng mặt hàng × shop) — `branchCode` = chi nhánh cha, max của shop này ở
+ * `maxByShop[shop]`. Dòng trống bỏ qua; dòng đang sửa giữ nguyên max các shop khác và mã kế toán đã gắn.
+ */
+export function newPayload(rows: NewRow[], head: { parentCode: string; shop: string; title: string; note: string }, submit: boolean): { body?: MaxRequestInput; errors: string[] } {
+  const errors: string[] = []
+  const items: MaxRequestItem[] = []
+  rows.forEach((r, i) => {
+    if (blankNew(r)) return
+    const e = newRowErrors(r)
+    if (e.length) return void errors.push(`Dòng ${i + 1}${r.name.trim() ? ` (${r.name.trim()})` : ''}: ${e.join(', ')}.`)
+    const max = numberValue(r.raw) as number
+    const pack = numberValue(r.pack)
+    items.push({
+      ...(r.base ?? {}), key: r.key, sku: r.base?.sku ?? '', name: r.name.trim(),
+      ...(r.unit.trim() ? { unit: r.unit.trim() } : {}), ...(typeof pack === 'number' ? { pack } : {}), ...(r.nccSku.trim() ? { nccSku: r.nccSku.trim() } : {}),
+      maxByShop: { ...(r.base?.maxByShop ?? {}), [head.shop]: max }, proposedMax: max, ...(r.note.trim() ? { note: r.note.trim() } : {}),
+    })
+  })
+  if (!errors.length && !items.length) errors.push('Phiếu phải có ít nhất một mặt hàng.')
+  if (errors.length) return { errors }
+  return { errors, body: { kind: 'new_item', branchCode: head.parentCode, title: head.title.trim(), note: head.note.trim(), items, submit, source: 'pos' } }
+}
+
+/** Phiếu hàng mới liên quan tới shop: có dòng mang max của shop. */
+export const touchesShop = (r: MaxRequest, shop: string) => r.items.some((i) => i.maxByShop && shop in i.maxByShop)
+
+/** Tìm phiếu theo mã, tiêu đề, ghi chú, mã / tên hàng (bỏ dấu). */
+export function matchesRequest(r: MaxRequest, keyword: string): boolean {
+  const k = fold(keyword)
+  if (!k) return true
+  return [r.code, r.title, r.note, r.createdBy, ...r.items.flatMap((i) => [i.sku, i.name, i.nccSku ?? ''])].some((x) => fold(x).includes(k))
+}
+
+/* ── Excel ────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+const n = (v: unknown): SheetCell => {
+  const x = numberValue(v)
+  return x === null || x === false ? '' : x
+}
+
+export const MH17_LIST_HEADERS = ['Mã phiếu', 'Loại', 'Tiêu đề', 'Chi nhánh', 'Trạng thái', 'Số dòng', 'Người lập', 'Lập lúc', 'Cập nhật lúc', 'Người duyệt', 'Duyệt lúc']
+
+export function mh17ListSheet(rows: readonly MaxRequest[]): SheetSpec {
+  return {
+    name: 'Phiếu đăng ký max',
+    rows: [
+      MH17_LIST_HEADERS,
+      ...rows.map((r) => [r.code, KIND_LABEL[r.kind] ?? r.kind, r.title, `${r.branchCode}${r.branchName ? ` — ${r.branchName}` : ''}`, statusLabel(r.status), r.itemCount,
+        r.createdBy, when(r.createdAt), when(r.updatedAt), r.approvedBy, when(r.approvedAt)]),
+    ],
+    widths: [16, 12, 32, 24, 12, 8, 20, 16, 16, 20, 16],
+  }
+}
+
+export const EXISTING_DETAIL_HEADERS = ['Mã hàng', 'Tên hàng', 'ĐVT', 'Max hiện tại', 'Max gợi ý', 'Bán / ngày', 'Số ngày đo', 'Max đề nghị', 'Ghi chú', 'Đã ghi tồn max']
+export const NEW_DETAIL_HEADERS = ['Tên hàng', 'Mã hàng NCC / barcode', 'ĐVT', 'Quy cách', 'Max shop', 'Mã hàng (kế toán gắn)', 'Ghi chú', 'Đã ghi tồn max']
+
+/** Chi tiết một phiếu: 2 dòng đầu phiếu, dòng 4 tiêu đề cột. Phiếu hàng mới: cột "Max shop" là max của `shop`. */
+export function mh17DetailSheet(r: MaxRequest, shop: string): SheetSpec {
+  const head: SheetCell[][] = [
+    ['Mã phiếu', r.code, 'Chi nhánh', `${r.branchCode}${r.branchName ? ` — ${r.branchName}` : ''}`, 'Trạng thái', statusLabel(r.status)],
+    ['Tiêu đề', r.title, 'Ghi chú', r.note, 'Người lập', r.createdBy],
+    [],
+  ]
+  if (r.kind === 'existing') {
+    return {
+      name: 'Chi tiết',
+      rows: [...head, EXISTING_DETAIL_HEADERS, ...r.items.map((i) => [i.sku, i.name, i.unit ?? '', n(i.currentMax), n(i.suggestedMax), n(i.avgPerDay), n(i.windowDays), n(i.proposedMax), i.note ?? '', i.applied ? 'x' : ''])],
+      widths: [16, 44, 8, 12, 12, 10, 10, 12, 30, 12],
+    }
+  }
+  return {
+    name: 'Chi tiết',
+    rows: [...head, NEW_DETAIL_HEADERS, ...r.items.map((i) => [i.name, i.nccSku ?? '', i.unit ?? '', n(i.pack), n(i.maxByShop?.[shop]), i.sku, i.note ?? '', i.applied ? 'x' : ''])],
+    widths: [44, 20, 8, 10, 10, 18, 30, 12],
+  }
+}
+
+/* ── Mẫu + đọc file nhập ──────────────────────────────────────────────────────────────────────────────────────────────── */
+
+export const EXISTING_TEMPLATE_HEADERS = ['Mã hàng *', 'Tên hàng', 'Max đề nghị *', 'Ghi chú']
+export const NEW_TEMPLATE_HEADERS = ['Tên hàng *', 'Mã hàng NCC / barcode', 'ĐVT', 'Quy cách', 'Max shop *', 'Ghi chú']
+
+export const existingTemplate = (): SheetSpec[] => [
+  { name: 'Dang ky max', rows: [EXISTING_TEMPLATE_HEADERS, ['100021001', 'Biomil Plus 1 400g (chỉ để đọc, không bắt buộc)', 45, 'Tết']], widths: [16, 44, 14, 30] },
+]
+export const newTemplate = (): SheetSpec[] => [
+  { name: 'Hang moi', rows: [NEW_TEMPLATE_HEADERS, ['Sữa demo A 400g', '8930000000012', 'Hộp', 24, 12, 'Hàng mới về'], ['Sữa demo B 800g', '', 'Hộp', '', 6, '']], widths: [40, 20, 8, 10, 10, 30] },
+]
+
+export type ImportRow = { row_number: number; cells: string[]; errors: string[] }
+export type ImportResult = { headers: string[]; rows: ImportRow[]; error?: string }
+
+const head = (v: unknown) => fold(v).replace(/\s*\*$/, '').trim()
+
+function findCols<K extends string>(m: unknown[][], spec: Record<K, readonly string[]>, required: K[]) {
+  for (let r = 0; r < Math.min(m.length, 20); r++) {
+    const cols: Partial<Record<K, number>> = {}
+    ;(m[r] ?? []).forEach((v, c) => {
+      const h = head(v)
+      for (const k of Object.keys(spec) as K[]) if (cols[k] === undefined && spec[k].includes(h)) cols[k] = c
+    })
+    if (required.every((k) => cols[k] !== undefined)) return { row: r, cols }
+  }
+  return null
+}
+
+function readRows<K extends string>(m: unknown[][], spec: Record<K, readonly string[]>, required: K[], label: Partial<Record<K, string>>) {
+  const found = findCols(m, spec, required)
+  if (!found) return { error: `Thiếu cột bắt buộc: ${required.map((k) => `"${label[k]}"`).join(', ')}. Dùng file mẫu để nhập cho đúng.` }
+  const keys = Object.keys(spec) as K[]
+  const out: { row_number: number; v: Record<K, string> }[] = []
+  for (let i = found.row + 1; i < m.length; i++) {
+    const row = m[i] ?? []
+    const v = Object.fromEntries(keys.map((k) => [k, found.cols[k] === undefined ? '' : String(row[found.cols[k]!] ?? '').trim()])) as Record<K, string>
+    if (keys.every((k) => !v[k])) continue
+    out.push({ row_number: i + 1, v })
+  }
+  return { rows: out }
+}
+
+const EX_COLS = { sku: ['ma hang', 'ma sku', 'sku'], name: ['ten hang', 'ten'], max: ['max de nghi', 'max moi', 'max'], note: ['ghi chu'] } as const
+
+/** Đọc file hàng có sẵn: cột "Mã hàng" + "Max đề nghị" bắt buộc; mã trùng / số sai báo lỗi dòng. */
+export function parseExistingSheet(m: unknown[][]): ImportResult {
+  const headers = ['Mã hàng', 'Tên hàng', 'Max đề nghị', 'Ghi chú']
+  const res = readRows<keyof typeof EX_COLS>(m, EX_COLS, ['sku', 'max'], { sku: 'Mã hàng', max: 'Max đề nghị' })
+  if ('error' in res) return { headers, rows: [], error: res.error }
+  const seen = new Set<string>()
+  const rows = res.rows.map(({ row_number, v }) => {
+    const errors: string[] = []
+    if (!v.sku) errors.push('Thiếu mã hàng')
+    else if (seen.has(v.sku)) errors.push(`Mã ${v.sku} trùng dòng trên`)
+    seen.add(v.sku)
+    const x = numberValue(v.max)
+    if (x === null) errors.push('Thiếu max đề nghị')
+    else if (x === false || x < 0) errors.push('Max đề nghị không hợp lệ')
+    return { row_number, cells: [v.sku, v.name, v.max, v.note], errors }
+  })
+  return rows.length ? { headers, rows } : { headers, rows, error: 'File không có dòng nào.' }
+}
+
+const NW_COLS = {
+  name: ['ten hang', 'ten san pham', 'ten'], ncc: ['ma hang ncc / barcode', 'ma hang ncc', 'barcode ncc', 'barcode'], unit: ['dvt', 'don vi tinh'],
+  pack: ['quy cach'], max: ['max shop', 'max'], note: ['ghi chu'],
+} as const
+
+/** Đọc file hàng mới: cột "Tên hàng" + "Max shop" bắt buộc. */
+export function parseNewSheet(m: unknown[][]): ImportResult {
+  const headers = ['Tên hàng', 'Mã NCC / barcode', 'ĐVT', 'Quy cách', 'Max shop', 'Ghi chú']
+  const res = readRows<keyof typeof NW_COLS>(m, NW_COLS, ['name', 'max'], { name: 'Tên hàng', max: 'Max shop' })
+  if ('error' in res) return { headers, rows: [], error: res.error }
+  const rows = res.rows.map(({ row_number, v }) => {
+    const cells = [v.name, v.ncc, v.unit, v.pack, v.max, v.note]
+    const r: NewRow = { key: '', name: v.name, nccSku: v.ncc, unit: v.unit, pack: v.pack, raw: v.max, note: v.note }
+    return { row_number, cells, errors: newRowErrors(r).map((e) => e[0]!.toUpperCase() + e.slice(1)) }
+  })
+  return rows.length ? { headers, rows } : { headers, rows, error: 'File không có dòng nào.' }
+}
+
+/** Dòng file đã kiểm → dòng soạn. */
+export const existingRowsFromImport = (rows: ImportRow[]): ExistingRow[] =>
+  rows.map((r) => ({ key: r.cells[0]!, sku: r.cells[0]!, name: r.cells[1]!, unit: '', raw: r.cells[2]!, note: r.cells[3]! }))
+export const newRowsFromImport = (rows: ImportRow[]): NewRow[] =>
+  rows.map((r) => ({ key: newKey(), name: r.cells[0]!, nccSku: r.cells[1]!, unit: r.cells[2]!, pack: r.cells[3]!, raw: r.cells[4]!, note: r.cells[5]! }))
