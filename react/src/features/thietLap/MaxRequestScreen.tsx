@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Eye, FileUp, Pencil, Plus, Search, Send, Sparkles, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useCatalogSearch } from '@/api/hooks'
-import { useMaxRequest, useMaxRequestList, useParentBranch, useRefreshMaxRequests } from '@/api/hooks/maxRequests'
+import { useMaxRequest, useMaxRequestList, useRefreshMaxRequests } from '@/api/hooks/maxRequests'
 import { maxRequests, type MaxRequest, type MaxRequestInput, type MaxRequestKind } from '@/api/maxRequests'
 import { useSession } from '@/api/session'
 import { Button } from '@/components/ui/button'
@@ -39,22 +39,13 @@ const firstError = (errors: string[]) => (errors.length > 1 ? `${errors[0]} (và
 export function MaxRequestScreen({ kind, title, legacy }: { kind: MaxRequestKind; title: string; legacy: ReactNode }) {
   const shop = useSession((s) => s.branchCode)
   const userName = useSession((s) => s.user?.name ?? null)
-  const parent = useParentBranch(kind === 'new_item' ? shop : null)
   const refresh = useRefreshMaxRequests()
   const [tab, setTab] = useState<Tab>('list')
   const [openId, setOpenId] = useState<string | null>(null)
   /** Phiếu đang soạn: 'new' = phiếu mới, còn lại = nháp đang sửa. */
   const [editing, setEditing] = useState<MaxRequest | 'new' | null>(null)
-  const parentCode = kind === 'new_item' ? (parent.data ?? null) : null
-  const blocked =
-    kind !== 'new_item' || parent.isLoading
-      ? null
-      : parent.error
-        ? 'Phiên máy bán chưa đọc được phân cấp chi nhánh ở kế toán (MH15) nên chưa lập được phiếu hàng mới — nhờ kế toán / mua hàng lập ở MH17.'
-        : !parentCode
-          ? `Shop ${shop ?? ''} chưa xếp vào chi nhánh cha ở kế toán (MH15) — phiếu hàng mới lập ở chi nhánh cha.`
-          : null
-  const canCreate = !!shop && (kind === 'existing' || !!parentCode)
+  // Phiếu hàng mới gửi thẳng mã shop: kế toán tự chuyển lên chi nhánh cha (MH17, 25/11) — máy bán không cần đọc phân cấp.
+  const canCreate = !!shop
 
   const open = (id: string) => {
     setOpenId(id)
@@ -99,21 +90,14 @@ export function MaxRequestScreen({ kind, title, legacy }: { kind: MaxRequestKind
               { key: 'legacy', label: 'Phiếu cũ (website)' },
             ]}
           />
-          {blocked && tab !== 'legacy' && <p className="text-sm text-warning">{blocked}</p>}
-          {tab === 'list' && <RequestList kind={kind} shop={shop} parentCode={parentCode} ready={kind === 'existing' || !parent.isLoading} onOpen={open} />}
+          {tab === 'list' && <RequestList kind={kind} shop={shop} onOpen={open} />}
           {tab === 'edit' && editing && (
             <div>
               {kind === 'existing' ? (
                 <ExistingEditor key={editing === 'new' ? 'new' : editing.id} shop={shop} initial={editing === 'new' ? null : editing} onSaved={saved} />
-              ) : parentCode || editing !== 'new' ? (
-                <NewEditor
-                  key={editing === 'new' ? 'new' : editing.id}
-                  shop={shop}
-                  parentCode={editing === 'new' ? parentCode! : editing.branchCode}
-                  initial={editing === 'new' ? null : editing}
-                  onSaved={saved}
-                />
-              ) : null}
+              ) : (
+                <NewEditor key={editing === 'new' ? 'new' : editing.id} shop={shop} initial={editing === 'new' ? null : editing} onSaved={saved} />
+              )}
             </div>
           )}
           {tab === 'detail' && openId && <RequestDetail id={openId} shop={shop} userName={userName} onEdit={startEdit} onChanged={refresh} />}
@@ -126,12 +110,12 @@ export function MaxRequestScreen({ kind, title, legacy }: { kind: MaxRequestKind
 
 /* ── Danh sách phiếu MH17 ─────────────────────────────────────────────────────────────────────────────────────────────── */
 
-function RequestList({ kind, shop, parentCode, ready, onOpen }: { kind: MaxRequestKind; shop: string; parentCode: string | null; ready: boolean; onOpen: (id: string) => void }) {
+function RequestList({ kind, shop, onOpen }: { kind: MaxRequestKind; shop: string; onOpen: (id: string) => void }) {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const q = useDebounced(search, 250)
-  // Hàng có sẵn: phiếu của chính shop. Hàng mới: phiếu lập ở chi nhánh cha (chưa biết cha thì lấy hết) có dòng mang max của shop.
-  const list = useMaxRequestList({ kind, status, branchCode: kind === 'existing' ? shop : (parentCode ?? undefined) }, ready)
+  // Hàng có sẵn: phiếu của chính shop. Hàng mới: phiếu nằm ở chi nhánh cha (kế toán chuyển lên) có dòng mang max của shop.
+  const list = useMaxRequestList({ kind, status, branchCode: kind === 'existing' ? shop : undefined }, true)
   const rows = useMemo(
     () => (list.data ?? []).filter((r) => (kind === 'existing' ? r.branchCode === shop : r.branchCode === shop || touchesShop(r, shop))).filter((r) => matchesRequest(r, q)),
     [list.data, kind, shop, q],
@@ -546,7 +530,7 @@ function ExistingEditor({ shop, initial, onSaved }: { shop: string; initial: Max
 
 /* ── Soạn phiếu hàng mới ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
-function NewEditor({ shop, parentCode, initial, onSaved }: { shop: string; parentCode: string; initial: MaxRequest | null; onSaved: (id: string) => void }) {
+function NewEditor({ shop, initial, onSaved }: { shop: string; initial: MaxRequest | null; onSaved: (id: string) => void }) {
   const [title, setTitle] = useState(initial?.title ?? '')
   const [note, setNote] = useState(initial?.note ?? '')
   const [rows, setRows] = useState<NewRow[]>(() => (initial?.items.length ? initial.items.map((i) => newRowFromItem(i, shop)) : [emptyNewRow()]))
@@ -558,7 +542,7 @@ function NewEditor({ shop, parentCode, initial, onSaved }: { shop: string; paren
     <Section
       label="Soạn phiếu"
       title={initial ? `Sửa nháp ${initial.code}` : 'Tạo phiếu đăng ký max hàng mới'}
-      description={`Hàng chưa có mã: ghi tên, mã NCC / barcode, ĐVT, quy cách và max cho shop ${shop}. Phiếu lập ở chi nhánh cha ${parentCode}; kế toán gắn mã hàng khi duyệt.`}
+      description={`Hàng chưa có mã: ghi tên, mã NCC / barcode, ĐVT, quy cách và max cho shop ${shop}. Kế toán tự đưa phiếu lên chi nhánh cha của shop và gắn mã hàng khi duyệt.`}
       actions={
         <>
           <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
@@ -567,7 +551,7 @@ function NewEditor({ shop, parentCode, initial, onSaved }: { shop: string; paren
           <Button size="sm" variant="outline" onClick={() => setRows((all) => [...all, emptyNewRow()])}>
             <Plus /> Thêm dòng
           </Button>
-          <SaveButtons busy={busy} onSave={(submit) => void save((s) => newPayload(rows, { parentCode, shop, title, note }, s), submit)} />
+          <SaveButtons busy={busy} onSave={(submit) => void save((s) => newPayload(rows, { shop, title, note }, s), submit)} />
         </>
       }
     >

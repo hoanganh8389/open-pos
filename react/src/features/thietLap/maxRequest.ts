@@ -137,10 +137,10 @@ export function newRowErrors(r: NewRow): string[] {
 }
 
 /**
- * Thân phiếu hàng mới: Core lập phiếu ở CHI NHÁNH CHA (bảng mặt hàng × shop) — `branchCode` = chi nhánh cha, max của shop này ở
- * `maxByShop[shop]`. Dòng trống bỏ qua; dòng đang sửa giữ nguyên max các shop khác và mã kế toán đã gắn.
+ * Thân phiếu hàng mới gửi từ máy bán: `branchCode` = shop, kế toán tự chuyển phiếu lên chi nhánh cha (MH17, 25/11). Phiếu từ shop
+ * chỉ mang max của chính shop (`maxByShop[shop]`) — kế toán từ chối max shop khác. Dòng trống bỏ qua; dòng đang sửa giữ mã kế toán đã gắn.
  */
-export function newPayload(rows: NewRow[], head: { parentCode: string; shop: string; title: string; note: string }, submit: boolean): { body?: MaxRequestInput; errors: string[] } {
+export function newPayload(rows: NewRow[], head: { shop: string; title: string; note: string }, submit: boolean): { body?: MaxRequestInput; errors: string[] } {
   const errors: string[] = []
   const items: MaxRequestItem[] = []
   rows.forEach((r, i) => {
@@ -152,12 +152,12 @@ export function newPayload(rows: NewRow[], head: { parentCode: string; shop: str
     items.push({
       ...(r.base ?? {}), key: r.key, sku: r.base?.sku ?? '', name: r.name.trim(),
       ...(r.unit.trim() ? { unit: r.unit.trim() } : {}), ...(typeof pack === 'number' ? { pack } : {}), ...(r.nccSku.trim() ? { nccSku: r.nccSku.trim() } : {}),
-      maxByShop: { ...(r.base?.maxByShop ?? {}), [head.shop]: max }, proposedMax: max, ...(r.note.trim() ? { note: r.note.trim() } : {}),
+      maxByShop: { [head.shop]: max }, proposedMax: max, ...(r.note.trim() ? { note: r.note.trim() } : {}),
     })
   })
   if (!errors.length && !items.length) errors.push('Phiếu phải có ít nhất một mặt hàng.')
   if (errors.length) return { errors }
-  return { errors, body: { kind: 'new_item', branchCode: head.parentCode, title: head.title.trim(), note: head.note.trim(), items, submit, source: 'pos' } }
+  return { errors, body: { kind: 'new_item', branchCode: head.shop, title: head.title.trim(), note: head.note.trim(), items, submit, source: 'pos' } }
 }
 
 /** Phiếu hàng mới liên quan tới shop: có dòng mang max của shop. */
