@@ -33,10 +33,14 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   'transfer-log': lazy(() => import('@/features/khoChuyen/TransferLogPage')),
   'transfer-requests': lazy(() => import('@/features/khoChuyen/TransferRequestsPage')),
   'internal-transfer-report': lazy(() => import('@/features/khoChuyen/InternalTransferReportPage')),
+  // [2026-11-25 Võ Hoàng] quỹ: sổ quỹ két, phiếu chuyển tiền
+  'cash-fund': lazy(() => import('@/features/quy/CashFundPage')),
+  'money-transfer': lazy(() => import('@/features/quy/MoneyTransferPage')),
+  'money-transfer-create': lazy(() => import('@/features/quy/MoneyTransferCreatePage')),
 }
 
 /** Nhóm dữ liệu của trang con — làm mới khi mở lại tab (không đụng danh mục / bảng giá của màn bán). */
-const TAB_DATA = new Set(['orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'activity-log', 'payments', 'einvoiceStatus', 'khoChuyen'])
+const TAB_DATA = new Set(['orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'activity-log', 'payments', 'einvoiceStatus', 'khoChuyen', 'cashFund', 'cashTransfers'])
 
 function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
   const [loaded, setLoaded] = useState(false)

@@ -34,12 +34,17 @@ export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
   'pos-internal-transfers': 'internal-transfers',
   'pos-transfer-request': 'transfer-requests',
   'pos-internal-transfer-report': 'internal-transfer-report',
+  // [2026-11-25 Võ Hoàng] quỹ: sổ quỹ két, phiếu chuyển tiền (danh sách + tạo / sửa)
+  'pos-cash-fund': 'cash-fund',
+  'pos-money-transfer': 'money-transfer',
+  'pos-money-transfer-create': 'money-transfer-create',
 }
 export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' | 'overview' | 'shift'
   | 'sales-report' | 'sales-summary' | 'sales-collection' | 'category-sales' | 'daily-sales'
   | 'selling-policies' | 'cskh-log' | 'activity-log' | 'settings' | 'shop-theme' | 'training'
   | 'payments' | 'einvoice-status' | 'qr-config'
   | 'internal-transfers' | 'transfer-log' | 'transfer-requests' | 'internal-transfer-report' // [2026-11-25 Võ Hoàng] kho
+  | 'cash-fund' | 'money-transfer' | 'money-transfer-create' // [2026-11-25 Võ Hoàng] quỹ
 
 /** Mục menu không phải trang (url là `#…`) nhưng có màn React — vd "Cấu hình QR và bill bán hàng" (#tgs-qr-config, modal màn cũ). */
 export const REACT_ROUTE_BY_HASH: Record<string, ReactRoute> = {

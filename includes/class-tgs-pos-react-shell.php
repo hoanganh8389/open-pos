@@ -133,6 +133,10 @@ final class TGS_POS_React_Shell
         'pos-internal-transfers.php'         => 'internal-transfers',
         'pos-transfer-request-list.php'      => 'transfer-requests',
         'pos-internal-transfer-report.php'   => 'internal-transfer-report',
+        // [2026-11-25 Võ Hoàng] quỹ: sổ quỹ két, phiếu chuyển tiền (danh sách + tạo / sửa)
+        'pos-cash-fund.php'           => 'cash-fund',
+        'pos-money-transfer-list.php' => 'money-transfer',
+        'pos-money-transfer.php'      => 'money-transfer-create',
     ];
 
     public static function legacy_route($template)
