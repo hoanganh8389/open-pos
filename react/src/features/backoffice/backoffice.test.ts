@@ -1,0 +1,185 @@
+// [2026-11-25 Võ Hoàng] Kiểm các màn thay trang phụ: chính sách (Core), Sổ CSKH, nhật ký, cài đặt, giao diện, đào tạo (đóng góp)
+import { HttpResponse, http } from 'msw'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { ApiError, CORE_BASE, request } from '@/api/client'
+import { useSession } from '@/api/session'
+import type { CorePolicy, CorePolicyList, CskhRow } from '@/api/types'
+import { wpRest, wpRestUrl } from '@/api/wpRest'
+import { tabTarget } from '@/features/sale/legacy/pageTabs'
+import { db, resetDb } from '@/mocks/db'
+import { resetWpBackoffice } from '@/mocks/handlers/group-b/wpBackoffice'
+import { server } from '@/mocks/node'
+import { boardView, dayLabel, heightClass, hourBars, lastOrderText, minutesText, step, widthClass } from './activityLog'
+import { birthday, cskhSheetRows, customerCount, totalQty, viDateTime } from './cskhRows'
+import { contractTitle, describePolicy, policyRow, policySheetRows, policySkus, searchPolicies } from './policyRows'
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterAll(() => server.close())
+beforeEach(() => {
+  resetDb()
+  resetWpBackoffice()
+})
+afterEach(() => server.resetHandlers())
+
+const policy = (over: Partial<CorePolicy>): CorePolicy => ({
+  policyKey: 'K', policyId: 'P', version: 1, ruleContract: 'sale.promo.combo@1', scope: {}, effectiveFrom: null, effectiveTo: null, contentHash: 'h', params: {}, ...over,
+})
+
+describe('chính sách bán hàng (Core) → dòng bảng', () => {
+  it('tên khuôn luật bỏ hậu tố bản; khuôn lạ giữ nguyên mã', () => {
+    expect(contractTitle('sale.program.gift@1')).toBe('Chương trình bán — tặng hàng')
+    expect(contractTitle('sale.promo.combo@2')).toBe('Combo')
+    expect(contractTitle('x.y@1')).toBe('x.y@1')
+  })
+
+  it('tả nội dung theo tham số từng khuôn', () => {
+    expect(describePolicy('sale.program.gift@1', { sku: 'A', buyQty: 2, giftSku: 'B', giftQty: 1 })).toBe('Mua 2 A tặng 1 B')
+    expect(describePolicy('sale.program.gift@1', { sku: 'A', giftQty: 1, giftSku: null })).toBe('Mua 1 A tặng 1 A')
+    expect(describePolicy('sale.program.discount@1', { sku: 'A', discountPct: 10 })).toBe('A: giảm 10%')
+    expect(describePolicy('sale.promo.buy_x_get_y@1', { buy: { sku: 'A', qty: 3 }, get: { sku: 'B', qty: 1 } })).toBe('Mua 3 A tặng 1 B')
+    expect(describePolicy('sale.promo.order_gift@1', { tiers: [{ minOrder: 500000, gifts: [{ sku: 'G', qty: 2 }] }] })).toMatch(/^đơn từ .*500\.000.* tặng 2 G$/)
+    expect(describePolicy('sale.promo.combo@1', { items: [{ sku: 'A', qty: 1 }, { sku: 'B', qty: 2 }], discountPct: 5 })).toBe('1 A + 2 B: giảm 5%')
+    expect(describePolicy('sale.promo.cheapest_free@1', { buyQty: 3, skus: ['A', 'B'] })).toBe('Mua 3 món bất kỳ trong 2 mã, tặng món rẻ nhất')
+    expect(describePolicy('sale.promo.combo@1', null)).toBe('')
+  })
+
+  it('cột của trang cũ suy từ tham số: áp đồng thời, ngày, giờ, thứ, hoá đơn từ, chi nhánh', () => {
+    const r = policyRow(policy({
+      ruleContract: 'sale.promo.order_discount@1', scope: { branchCodes: ['CN01'] }, effectiveFrom: '2026-11-15',
+      params: { exclusive: true, tiers: [{ minOrder: 500000, pct: 10 }], conditions: { timeFrom: '17:00', timeTo: '19:00', weekdays: [6, 7], minOrderAmount: 500000 } },
+    }))
+    expect(r).toMatchObject({ stackable: false, dateLimited: true, timeLimited: true, weekdayLimited: true, minOrder: 500000, branchLimited: true, validity: '15/11/2026 – không hạn' })
+    expect(r.conditions).toContain('giờ 17:00–19:00')
+    expect(r.conditions).toContain('thứ T7, CN')
+    expect(r.scope).toBe('CN CN01')
+    const plain = policyRow(policy({ params: { items: [{ sku: 'A', qty: 1 }], comboPrice: 1000 } }))
+    expect(plain).toMatchObject({ stackable: true, dateLimited: false, timeLimited: false, weekdayLimited: false, minOrder: 0, branchLimited: false, validity: 'Không hạn', scope: 'Mọi chi nhánh' })
+  })
+
+  it('bản không đọc được nội dung thì nói rõ, không giấu', () => {
+    expect(policyRow(policy({ params: null, problem: 'bản không có nội dung' })).description).toBe('Không đọc được nội dung: bản không có nội dung')
+  })
+
+  it('SKU lấy từ mọi chỗ trong tham số; tìm bỏ dấu, theo mã, SKU, nội dung', () => {
+    expect(policySkus({ sku: 'A', giftSku: 'B', skus: ['C', 'A'], items: [{ sku: 'D' }], buy: { sku: 'E' }, get: { sku: 'F' }, tiers: [{ gifts: [{ sku: 'G' }] }] })).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G'])
+    const rows = [
+      policyRow(policy({ policyKey: 'CTKM-SUA', ruleContract: 'sale.program.gift@1', params: { sku: 'SUA-001', giftQty: 1 } })),
+      policyRow(policy({ policyKey: 'COMBO-BIM', params: { items: [{ sku: 'BIM-02', qty: 1 }], comboPrice: 1 } })),
+    ]
+    expect(searchPolicies(rows, 'bim-02').map((r) => r.policy.policyKey)).toEqual(['COMBO-BIM'])
+    expect(searchPolicies(rows, 'TANG HANG').map((r) => r.policy.policyKey)).toEqual(['CTKM-SUA'])
+    expect(searchPolicies(rows, '  ')).toHaveLength(2)
+    const sheet = policySheetRows(rows)
+    expect(sheet[0]![1]).toBe('Mã chính sách')
+    expect(sheet[1]).toEqual([1, 'CTKM-SUA', 1, 'Chương trình bán — tặng hàng', 'Mua 1 SUA-001 tặng 1 SUA-001', '', 'x', '', '', '', 0, 'Mọi chi nhánh', 'Không hạn'])
+  })
+
+  it('GET /policies của Core (giả): lọc chi nhánh, chương trình không giới hạn chi nhánh luôn có', async () => {
+    db.tokens.set('t-chinh-sach', { userId: 'u1', expiresAt: Date.now() + 60_000 })
+    useSession.setState({ accessToken: 't-chinh-sach' })
+    const all = (await request<CorePolicyList>('/policies', { base: CORE_BASE, query: { at: '2026-11-25', channel: 'pos', domain: 'sale' } })).data
+    const cn02 = (await request<CorePolicyList>('/policies', { base: CORE_BASE, query: { at: '2026-11-25', branch: 'CN02' } })).data
+    expect(all.asOf).toBe('2026-11-25')
+    expect(all.items.length).toBeGreaterThan(cn02.items.length)
+    expect(cn02.items.every((p) => !p.scope.branchCodes?.length || p.scope.branchCodes.includes('CN02'))).toBe(true)
+  })
+})
+
+describe('sổ chăm sóc khách hàng', () => {
+  const row = (over: Partial<CskhRow>): CskhRow => ({ sale_ledger_id: 1, pbh: 'P1', ngay: '2026-11-20 09:05:00', sku: 'A', ten: 'Hàng A', qty: 2, dvt: 'Hộp', kh_ten: 'Lan', kh_dt: '0901', kh_dchi: '', kh_ns: '', ghi_chu: '', ...over })
+
+  it('định dạng ngày giờ, ngày sinh; đếm khách theo SĐT; cộng số lượng; Excel', () => {
+    expect(viDateTime('2026-11-20 09:05:00')).toBe('20/11/2026 09:05')
+    expect(birthday('0000-00-00')).toBe('')
+    expect(birthday('2024-05-02')).toBe('02/05/2024')
+    const rows = [row({}), row({ sku: 'B', qty: 1.5 }), row({ kh_dt: '', kh_ten: 'Minh', qty: 1 })]
+    expect(customerCount(rows)).toBe(2)
+    expect(totalQty(rows)).toBe(4.5)
+    expect(cskhSheetRows(rows)[1]).toEqual([1, 'P1', '20/11/2026 09:05', 'A', 'Hàng A', 2, 'Hộp', 'Lan', '0901', '', '', ''])
+  })
+
+  it('GET tgs-pos/v1/cskh (giả) theo khoảng ngày', async () => {
+    const r = await wpRest.get<{ from: string; to: string; rows: CskhRow[] }>('/cskh', { from: '2026-11-20', to: '2026-11-21' })
+    expect(r).toMatchObject({ from: '2026-11-20', to: '2026-11-21' })
+    expect(r.rows[0]!.ngay.startsWith('2026-11-21')).toBe(true)
+  })
+})
+
+describe('nhật ký hoạt động', () => {
+  it('thanh tỉ lệ làm tròn bậc 5 %, có giá trị thì ít nhất một vạch', () => {
+    expect(step(0)).toBe(0)
+    expect(step(1)).toBe(1)
+    expect(step(52)).toBe(10)
+    expect(step(250)).toBe(20)
+    expect(widthClass(100)).toBe('w-full')
+    expect(heightClass(50)).toBe('h-[50%]')
+  })
+
+  it('định dạng thời lượng, ngày, đơn gần nhất', () => {
+    expect(minutesText(0)).toBe('—')
+    expect(minutesText(45)).toBe('45 phút')
+    expect(minutesText(65)).toBe('1h05')
+    expect(dayLabel('2026-11-24')).toBe('24/11 T3')
+    expect(lastOrderText('2026-11-24 15:30:00')).toBe('24/11 15:30')
+    expect(lastOrderText('')).toBe('Chưa có')
+  })
+
+  it('cột khung giờ 6h–23h, cao theo giờ đông nhất', () => {
+    const bars = hourBars([{ hour: 5, events: 99, orders: 0 }, { hour: 8, events: 10, orders: 2 }, { hour: 9, events: 5, orders: 0 }])
+    expect(bars.map((b) => b.hour)).toEqual([8, 9])
+    expect(bars[0]).toMatchObject({ eventsPct: 100, ordersPct: 20 })
+  })
+
+  it('các shop khác: 15 dòng đầu, ghim shop mình nếu nằm ngoài', () => {
+    const shop = (i: number, mine = false) => ({ blogId: i, siteCode: `CN${i}`, name: `S${i}`, minutes: 100 - i, hours: 1, events: 1, mine })
+    const rows = Array.from({ length: 20 }, (_, i) => shop(i, i === 18))
+    const v = boardView({ shopCount: 20, builtAt: '', rows, me: rows[18]! }, false)
+    expect(v.rows).toHaveLength(15)
+    expect(v.hidden).toBe(5)
+    expect(v.pinned?.blogId).toBe(18)
+    expect(boardView({ shopCount: 20, builtAt: '', rows, me: rows[18]! }, true).pinned).toBeNull()
+  })
+
+  it('GET tgs-pos/v1/activity-log (giả) lọc loại thao tác', async () => {
+    const r = await wpRest.get<{ log: { rows: { action: string }[] } }>('/activity-log', { to: '2026-11-25', act: 'login' })
+    expect(r.log.rows.map((x) => x.action)).toEqual(['login'])
+  })
+})
+
+describe('cài đặt, giao diện, đào tạo (REST website)', () => {
+  it('lưu thông tin cửa hàng rồi đọc lại', async () => {
+    const saved = await wpRest.post<{ storeName: string; storePhone: string; siteName: string }>('/settings', { storeName: 'TGS Hoàn Kiếm', storePhone: '0243' })
+    expect(saved).toMatchObject({ storeName: 'TGS Hoàn Kiếm', storePhone: '0243', siteName: 'Shop Hoàn Kiếm' })
+    expect(await wpRest.get('/settings')).toMatchObject({ storeName: 'TGS Hoàn Kiếm' })
+  })
+
+  it('lưu giao diện; khoá lạ về mặc định', async () => {
+    expect(await wpRest.post('/shop-theme', { theme: 'trung_thu' })).toMatchObject({ saved: 'trung_thu', label: 'Trung Thu' })
+    expect(await wpRest.post('/shop-theme', { theme: 'khong-co' })).toMatchObject({ saved: 'mac_dinh' })
+  })
+
+  it('bài đào tạo', async () => {
+    const r = await wpRest.get<{ items: { title: string }[] }>('/training')
+    expect(r.items[0]!.title).toBe('Bán hàng tại quầy')
+  })
+
+  it('lỗi REST của WP → ApiError mang mã, câu báo của website', async () => {
+    server.use(http.get(wpRestUrl('/settings'), () => HttpResponse.json({ code: 'rest_forbidden', message: 'Tài khoản không được dùng máy bán ở cửa hàng này.', data: { status: 403 } }, { status: 403 })))
+    const err = await wpRest.get('/settings').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err).toMatchObject({ status: 403, code: 'rest_forbidden' })
+  })
+})
+
+describe('menu máy bán mở màn React thay trang cũ', () => {
+  it.each([
+    ['pos-selling-policies', 'selling-policies'],
+    ['pos-cskh-log', 'cskh-log'],
+    ['pos-activity-log', 'activity-log'],
+    ['pos-settings', 'settings'],
+    ['pos-shop-theme', 'shop-theme'],
+    ['pos-training', 'training'],
+  ])('%s → %s', (slug, route) => {
+    expect(tabTarget(`http://localhost/${slug}/`, 'http://localhost')).toEqual({ route })
+  })
+})

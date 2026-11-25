@@ -114,6 +114,13 @@ final class TGS_POS_React_Shell
         'pos-return-history.php'  => 'returns',
         'pos-customer-lookup.php' => 'customer-lookup',
         'pos-dashboard.php'       => 'overview',
+        // [2026-11-25 Võ Hoàng] chính sách bán hàng (Core), sổ CSKH, nhật ký, cài đặt, giao diện bán hàng, đào tạo (đóng góp)
+        'pos-selling-policies.php' => 'selling-policies',
+        'pos-cskh-log.php'         => 'cskh-log',
+        'pos-activity-log.php'     => 'activity-log',
+        'pos-settings.php'         => 'settings',
+        'pos-shop-theme.php'       => 'shop-theme',
+        'pos-training.php'         => 'training',
     ];
 
     public static function legacy_route($template)

@@ -1557,6 +1557,301 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chính sách đang hiệu lực tại ngày at (mặc định hôm nay), lọc branch / channel / domain — màn Chính sách bán hàng */
+        get: {
+            parameters: {
+                query?: {
+                    at?: string;
+                    branch?: string;
+                    channel?: string;
+                    domain?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Danh sách chính sách */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["CorePolicyList"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/cskh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sổ chăm sóc khách hàng — dòng hàng của phiếu bán đã duyệt trong khoảng ngày (như AJAX tgs_pos_cskh_report) */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Các dòng */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CskhReport"];
+                    };
+                };
+                403: components["responses"]["WpError"];
+                503: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/activity-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nhật ký hoạt động của shop + mức tương tác + các shop khác (như trang pos-activity-log.php) */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    /** @description Lọc một loại thao tác */
+                    act?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Nhật ký */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActivityLogReport"];
+                    };
+                };
+                403: components["responses"]["WpError"];
+                503: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Thông tin cửa hàng in lên phiếu (option tgs_shop_*) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cấu hình */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreSettings"];
+                    };
+                };
+                403: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        /** Lưu thông tin cửa hàng (đúng 5 option của AJAX tgs_pos_save_receipt_settings; trường không gửi thì giữ nguyên) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StoreSettingsDraft"];
+                };
+            };
+            responses: {
+                /** @description Cấu hình sau khi lưu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreSettings"];
+                    };
+                };
+                403: components["responses"]["WpError"];
+                422: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/shop-theme": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Giao diện màn bán chọn được + giao diện đã lưu của site (TGS_POS_Shop_Theme) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Danh sách giao diện */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ShopThemeList"];
+                    };
+                };
+                403: components["responses"]["WpError"];
+                503: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        /** Lưu giao diện (như AJAX tgs_pos_save_shop_theme; khoá lạ → mặc định) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        theme: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Đã lưu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ShopThemeSaved"];
+                    };
+                };
+                403: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/training": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bài đào tạo nhân viên (bảng chung wp_global_training_content) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Bài đào tạo */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TrainingList"];
+                    };
+                };
+                403: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2570,8 +2865,233 @@ export interface components {
             ok: true;
             data: components["schemas"]["CreateOrderResult"];
         };
+        /** @description Một bản chính sách đang hiệu lực (core.policy.list của Core kế toán) */
+        CorePolicy: {
+            policyKey: string;
+            policyId: string;
+            version: number;
+            /** @description Khuôn luật, vd sale.promo.combo@1 */
+            ruleContract: string;
+            ownerModule?: string;
+            /** @description inline | module | settings */
+            store?: string;
+            scope: {
+                branchCodes?: string[];
+                channels?: string[];
+            };
+            effectiveFrom: string | null;
+            effectiveTo: string | null;
+            contentHash: string;
+            /** @description Tham số theo khuôn luật; null khi không đọc được nội dung */
+            params?: unknown;
+            problem?: string;
+        };
+        CorePolicyList: {
+            /** Format: date */
+            asOf: string;
+            etag: string;
+            items: components["schemas"]["CorePolicy"][];
+        };
+        CskhRow: {
+            sale_ledger_id: number;
+            /** @description Mã phiếu bán */
+            pbh: string;
+            ma_htsoft?: string;
+            /** @description YYYY-MM-DD HH:MM:SS */
+            ngay: string;
+            sku: string;
+            ten: string;
+            qty: number;
+            dvt: string;
+            kh_ma?: string;
+            kh_ten: string;
+            kh_dt: string;
+            kh_dchi: string;
+            /** @description Ngày sinh (của bé) */
+            kh_ns: string;
+            ghi_chu: string;
+        };
+        CskhReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            rows: components["schemas"]["CskhRow"][];
+        };
+        ActivityShop: {
+            blogId: number;
+            siteCode: string;
+            name: string;
+            minutes: number;
+            hours: number;
+            events: number;
+            mine: boolean;
+        };
+        ActivityHour: {
+            hour: number;
+            events: number;
+            orders: number;
+        };
+        ActivityDay: {
+            /** Format: date */
+            date: string;
+            orders: number;
+            events: number;
+            firstAt: string;
+            lastAt: string;
+            minutes: number;
+            hoursActive: number;
+        };
+        ActivityEntry: {
+            time: string;
+            user: string;
+            action: string;
+            actionLabel: string;
+            device: string;
+            detail: string;
+        };
+        ActivityLogReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: date */
+            today: string;
+            /** Format: date */
+            logStart: string;
+            /** Format: date */
+            announceFrom: string;
+            /** @description Số ngày quét tối đa một lần */
+            maxDays: number;
+            shift: {
+                start: number;
+                end: number;
+            };
+            actionTypes: {
+                key: string;
+                label: string;
+            }[];
+            band: {
+                /** @enum {string} */
+                key: "none" | "low" | "mid" | "high";
+                label: string;
+                hint: string;
+            };
+            summary: {
+                orders: number;
+                events: number;
+                lastOrderAt: string;
+                peakHour: number | null;
+                minutes: number;
+                hours: number;
+                shiftHoursCovered: number;
+                shiftHoursTotal: number;
+                shiftPercent: number;
+                byHour: components["schemas"]["ActivityHour"][];
+                /** @description Mới nhất trước */
+                byDay: components["schemas"]["ActivityDay"][];
+            };
+            goal: {
+                today: number;
+                yesterday: number;
+                remaining: number;
+                reached: boolean;
+                percent: number;
+            };
+            board: {
+                shopCount: number;
+                builtAt: string;
+                rows: components["schemas"]["ActivityShop"][];
+                me: components["schemas"]["ActivityShop"] | null;
+            };
+            log: {
+                total: number;
+                counts: {
+                    action: string;
+                    label: string;
+                    count: number;
+                }[];
+                rows: components["schemas"]["ActivityEntry"][];
+            };
+        };
+        StoreSettings: {
+            /** @description Trống = dùng tên WordPress (siteName) */
+            storeName: string;
+            siteName: string;
+            storePhone: string;
+            storeHours: string;
+            storeWebsite: string;
+            storeLogo: string;
+        };
+        StoreSettingsDraft: {
+            storeName?: string;
+            storePhone?: string;
+            storeHours?: string;
+            storeWebsite?: string;
+            storeLogo?: string;
+        };
+        ShopTheme: {
+            key: string;
+            label: string;
+            note: string;
+            /** @description Ảnh xem trước (rỗng nếu không có) */
+            previewUrl: string;
+            /** @description Nền CSS xem trước khi không có ảnh */
+            previewBg: string;
+        };
+        ShopThemeList: {
+            themes: components["schemas"]["ShopTheme"][];
+            saved: string;
+            defaultKey: string;
+            siteName: string;
+        };
+        ShopThemeSaved: components["schemas"]["ShopThemeList"] & {
+            label: string;
+        };
+        TrainingFaq: {
+            question: string;
+            answer: string;
+        };
+        TrainingResource: {
+            title: string;
+            type: string;
+            url: string;
+        };
+        TrainingLesson: {
+            title: string;
+            youtubeId: string;
+            description: string;
+            faqs: components["schemas"]["TrainingFaq"][];
+            resources: components["schemas"]["TrainingResource"][];
+        };
+        TrainingTab: {
+            title: string;
+            lessons: components["schemas"]["TrainingLesson"][];
+        };
+        TrainingItem: {
+            id: number;
+            title: string;
+            type: string;
+            tabs: components["schemas"]["TrainingTab"][];
+        };
+        TrainingList: {
+            items: components["schemas"]["TrainingItem"][];
+        };
     };
     responses: {
+        /** @description Lỗi theo khuôn REST của WP */
+        WpError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    code: string;
+                    message: string;
+                    data?: Record<string, never>;
+                };
+            };
+        };
         /** @description Lỗi nghiệp vụ / hệ thống */
         Error: {
             headers: {

@@ -13,10 +13,16 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   'customer-lookup': lazy(() => import('@/features/customers/CustomerLookupPage')),
   overview: lazy(() => import('@/features/overview/OverviewPage')),
   shift: lazy(() => import('@/features/shift/ShiftPage')),
+  'selling-policies': lazy(() => import('@/features/backoffice/SellingPoliciesPage')),
+  'cskh-log': lazy(() => import('@/features/backoffice/CskhLogPage')),
+  'activity-log': lazy(() => import('@/features/backoffice/ActivityLogPage')),
+  settings: lazy(() => import('@/features/backoffice/SettingsPage')),
+  'shop-theme': lazy(() => import('@/features/backoffice/ShopThemePage')),
+  training: lazy(() => import('@/features/backoffice/TrainingPage')),
 }
 
 /** Nhóm dữ liệu của trang con — làm mới khi mở lại tab (không đụng danh mục / bảng giá của màn bán). */
-const TAB_DATA = new Set(['orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty'])
+const TAB_DATA = new Set(['orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'activity-log'])
 
 function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
   const [loaded, setLoaded] = useState(false)

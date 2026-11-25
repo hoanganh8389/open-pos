@@ -16,8 +16,16 @@ export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
   'pos-return-history': 'returns',
   'pos-customer-lookup': 'customer-lookup',
   'pos-dashboard': 'overview',
+  // [2026-11-25 Võ Hoàng] chính sách bán hàng (Core), sổ CSKH, nhật ký, cài đặt, giao diện bán hàng, đào tạo
+  'pos-selling-policies': 'selling-policies',
+  'pos-cskh-log': 'cskh-log',
+  'pos-activity-log': 'activity-log',
+  'pos-settings': 'settings',
+  'pos-shop-theme': 'shop-theme',
+  'pos-training': 'training',
 }
 export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' | 'overview' | 'shift'
+  | 'selling-policies' | 'cskh-log' | 'activity-log' | 'settings' | 'shop-theme' | 'training'
 
 export type PageTab = {
   id: string
