@@ -245,3 +245,29 @@ describe('danh sách đề nghị mở form React', () => {
     expect(pageTabs.get().tabs).toHaveLength(1)
   })
 })
+
+// Một tab form dùng chung: form có thay đổi chưa lưu thì danh sách hỏi lại trước khi mở phiếu khác.
+describe('cờ form chưa lưu', () => {
+  it('mở form chưa sửa gì → không bật cờ; thêm hàng → bật cờ; đóng form → tắt cờ', async () => {
+    const { unmount } = wrap(<TransferRequestFormPage />)
+    const search = await screen.findByLabelText('Ô tìm sản phẩm')
+    expect(requestFormTarget.isDirty()).toBe(false)
+    fireEvent.change(search, { target: { value: '8930001' } })
+    await waitFor(() => expect(screen.getByText('Sữa bột A 800g')).toBeTruthy())
+    await waitFor(() => expect(requestFormTarget.isDirty()).toBe(true))
+    unmount()
+    expect(requestFormTarget.isDirty()).toBe(false)
+  })
+
+  it('danh sách: form đang dở → bấm "Tạo phiếu mới" hỏi lại, đồng ý mới mở', async () => {
+    inTabHost()
+    requestFormTarget.setDirty(true)
+    wrap(<TransferRequestsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: /Tạo phiếu mới/ }))
+    const ask = await screen.findByRole('alertdialog', { name: 'Bỏ phiếu đang soạn?' })
+    expect(pageTabs.get().tabs.some((t) => t.key === 'react:transfer-request-form')).toBe(false)
+    fireEvent.click(within(ask).getByRole('button', { name: 'Bỏ và mở phiếu khác' }))
+    await waitFor(() => expect(pageTabs.get().tabs.some((t) => t.key === 'react:transfer-request-form')).toBe(true))
+    expect(requestFormTarget.isDirty()).toBe(false)
+  })
+})

@@ -19,6 +19,8 @@ function editIdFromUrl(): number {
 
 let target: RequestFormTarget | null = null
 const listeners = new Set<() => void>()
+/** Form đang có thay đổi chưa lưu (một tab form dùng chung): danh sách hỏi lại trước khi thay bằng phiếu khác. */
+let dirty = false
 
 export const requestFormTarget = {
   /** Mở thẳng /pos/transfer-request-form?edit_po_id=… (trang cũ chuyển sang giữ nguyên tham số) thì lấy phiếu từ URL. */
@@ -31,9 +33,14 @@ export const requestFormTarget = {
     listeners.add(l)
     return () => listeners.delete(l)
   },
+  isDirty: () => dirty,
+  setDirty(v: boolean) {
+    dirty = v
+  },
   /** Chỉ cho test. */
   reset: () => {
     target = null
+    dirty = false
   },
 }
 

@@ -1,5 +1,6 @@
 // [2026-11-25 Võ Hoàng] Màn "Đề nghị chuyển kho" thay trang pos-transfer-request (danh sách phiếu đề nghị điều chuyển) (đóng góp)
 import { useState, type ReactNode } from 'react'
+import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { Eraser, Filter, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { khoChuyen, type TransferRequestRow } from '@/api/khoChuyen'
@@ -42,6 +43,9 @@ function openForm(editId?: number | string) {
 export default function TransferRequestsPage() {
   const today = localBusinessDate()
   const empty = { from: today, to: today, status: '', code: '', from_shop: '', to_shop: '' }
+  // Form tạo / sửa đang có thay đổi chưa lưu: hỏi lại trước khi thay bằng phiếu khác (một tab form dùng chung).
+  const [pendingOpen, setPendingOpen] = useState<{ editId?: number | string } | null>(null)
+  const askOpenForm = (editId?: number | string) => (requestFormTarget.isDirty() ? setPendingOpen({ editId }) : openForm(editId))
   const [draft, setDraft] = useState(empty)
   const [q, setQ] = useState({ ...empty, page: 1 })
   const [openId, setOpenId] = useState<number | null>(null)
@@ -90,7 +94,7 @@ export default function TransferRequestsPage() {
       note="Theo dõi và tạo đề nghị điều chuyển hàng giữa các shop."
       actions={
         <>
-          <Button size="sm" onClick={() => openForm()}>
+          <Button size="sm" onClick={() => askOpenForm()}>
             <Plus /> Tạo phiếu mới
           </Button>
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
@@ -166,7 +170,7 @@ export default function TransferRequestsPage() {
                         variant="outline"
                         onClick={(e) => {
                           e.stopPropagation()
-                          openForm(r.po_id)
+                          askOpenForm(r.po_id)
                         }}
                       >
                         <Pencil /> Sửa
@@ -184,7 +188,7 @@ export default function TransferRequestsPage() {
         </div>
       </PageState>
 
-      <RequestDetailDialog id={openId} onClose={() => setOpenId(null)} />
+      <RequestDetailDialog id={openId} onClose={() => setOpenId(null)} onEdit={askOpenForm} />
 
       <AskDialog
         options={
@@ -204,11 +208,25 @@ export default function TransferRequestsPage() {
           toast.success(r.message || 'Đã xóa dữ liệu.')
         }}
       />
+      <ConfirmDialog
+        open={pendingOpen !== null}
+        onOpenChange={(o) => !o && setPendingOpen(null)}
+        title="Bỏ phiếu đang soạn?"
+        description="Form tạo / sửa đề nghị đang có thay đổi chưa lưu. Mở phiếu khác sẽ bỏ các thay đổi đó."
+        confirmLabel="Bỏ và mở phiếu khác"
+        destructive
+        onConfirm={() => {
+          const next = pendingOpen
+          setPendingOpen(null)
+          requestFormTarget.setDirty(false)
+          openForm(next?.editId)
+        }}
+      />
     </PageShell>
   )
 }
 
-function RequestDetailDialog({ id, onClose }: { id: number | null; onClose: () => void }) {
+function RequestDetailDialog({ id, onClose, onEdit }: { id: number | null; onClose: () => void; onEdit: (editId: number | string) => void }) {
   const detail = useTransferRequestDetail(id)
   const h = detail.data?.header
   const items = detail.data?.items ?? []
@@ -263,7 +281,7 @@ function RequestDetailDialog({ id, onClose }: { id: number | null; onClose: () =
                 title={h.editable ? 'Sửa phiếu' : 'Phiếu đã hết thời hạn hoặc không còn ở trạng thái cho phép sửa.'}
                 onClick={() => {
                   onClose()
-                  openForm(h.po_id)
+                  onEdit(h.po_id)
                 }}
               >
                 <Pencil /> Sửa phiếu

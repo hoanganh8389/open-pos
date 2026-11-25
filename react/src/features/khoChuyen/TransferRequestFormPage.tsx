@@ -1,5 +1,5 @@
 // [2026-11-25 Võ Hoàng] Màn "Tạo / sửa đề nghị chuyển kho" thay trang pos-transfer-request-create (đóng góp)
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { FileUp, List, Loader2, Save, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -18,7 +18,7 @@ import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { num } from './khoChuyen'
 import {
   backToList, branchLabel, headerFromDetail, isExactCode, maxQty, newLine, pickProduct, qtyOf, requestInput, resolveBranch, setQty, sortByStock, stockOf,
-  submitProblem, useRequestFormTarget, type FormHeader, type FormLine,
+  requestFormTarget, submitProblem, useRequestFormTarget, type FormHeader, type FormLine,
 } from './requestForm'
 import { TransferRequestImportDialog } from './TransferRequestImportDialog'
 
@@ -109,6 +109,13 @@ function FormBody({ editId, options, initial, blocked }: { editId: number; optio
   const [importOpen, setImportOpen] = useState(false)
   const [saved, setSaved] = useState(false)
   const qtyRefs = useRef(new Map<number, HTMLInputElement>())
+  // Báo danh sách khi form có thay đổi chưa lưu (bấm "Sửa" phiếu khác sẽ hỏi lại thay vì thay luôn); lưu xong / đóng form thì xoá cờ.
+  // So với trạng thái lúc form mở (initial có thể là đối tượng mới mỗi lần vẽ — không so trực tiếp).
+  const [opened] = useState(() => ({ head, lines }))
+  useEffect(() => {
+    requestFormTarget.setDirty(!saved && (head !== opened.head || lines !== opened.lines))
+  }, [head, lines, saved, opened])
+  useEffect(() => () => requestFormTarget.setDirty(false), [])
 
   const source = String(options.source_branch || options.current_shop_name || '') + (options.source_kho ? ` — kho ${options.source_kho}` : '')
   const staff = !options.nv_mapped ? '⚠ Chưa gán nhân viên cho tài khoản này' : String(options.nv_name || '') || '(đã gán — không đọc được tên)'
