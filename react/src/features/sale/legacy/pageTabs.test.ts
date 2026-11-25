@@ -9,11 +9,13 @@ describe('thanh tab trang con trên màn bán (H1)', () => {
     expect(tabTarget(`${O}/pos-orders/`, O)).toEqual({ route: 'orders' })
     expect(tabTarget('/pos-dashboard', O)).toEqual({ route: 'overview' })
     expect(tabTarget(`${O}/pos-internal-transfers#nhat-ky`, O)).toEqual({ route: 'transfer-log' })
-    expect(tabTarget(`${O}/pos-transfer-request-create#ke-1`, O)).toEqual({ url: '/pos-transfer-request-create?compact_embed=1#ke-1' })
+    expect(tabTarget(`${O}/pos-trang-chua-lam#ke-1`, O)).toEqual({ url: '/pos-trang-chua-lam?compact_embed=1#ke-1' })
     // [2026-11-25 Võ Hoàng] Báo cáo tồn kho, Sắp xếp kệ kiểm kho đã có màn React; ví dụ trang chưa làm lại đổi sang Tạo đề nghị chuyển kho.
     expect(tabTarget(`${O}/pos-stock-report`, O)).toEqual({ route: 'stock-report' })
     expect(tabTarget(`${O}/pos-shelf-layout`, O)).toEqual({ route: 'shelf-layout' })
-    expect(tabTarget(`${O}/pos-transfer-request-create`, O)).toEqual({ url: '/pos-transfer-request-create?compact_embed=1' })
+    expect(tabTarget(`${O}/pos-transfer-request-create`, O)).toEqual({ route: 'transfer-request-form' })
+    // Mọi trang trong menu đã có màn React (25/11) — nhánh iframe kiểm bằng đường giả.
+    expect(tabTarget(`${O}/pos-trang-chua-lam`, O)).toEqual({ url: '/pos-trang-chua-lam?compact_embed=1' })
     expect(tabTarget('#tgs-qr-config', O)).toBeNull()
   })
 

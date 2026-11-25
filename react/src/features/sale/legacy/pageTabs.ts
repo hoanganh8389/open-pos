@@ -48,6 +48,7 @@ export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
   'pos-stock-max-existing': 'stock-max-existing',
   'pos-stock-max-new': 'stock-max-new',
   'pos-shelf-layout': 'shelf-layout',
+  'pos-transfer-request-create': 'transfer-request-form', // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho
 }
 export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' | 'overview' | 'shift'
   | 'sales-report' | 'sales-summary' | 'sales-collection' | 'category-sales' | 'daily-sales'
@@ -57,6 +58,7 @@ export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' 
   | 'cash-fund' | 'money-transfer' | 'money-transfer-create' // [2026-11-25 Võ Hoàng] quỹ
   | 'stock-report' | 'stock-ledger' | 'stock-card' | 'adjustment-export'
   | 'stock-max-existing' | 'stock-max-new' | 'shelf-layout' // [2026-11-25 Võ Hoàng] thiết lập
+  | 'transfer-request-form' // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho
 
 /** Mục menu không phải trang (url là `#…`) nhưng có màn React — vd "Cấu hình QR và bill bán hàng" (#tgs-qr-config, modal màn cũ). */
 export const REACT_ROUTE_BY_HASH: Record<string, ReactRoute> = {

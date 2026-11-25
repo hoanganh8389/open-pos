@@ -48,6 +48,8 @@ const AdjustmentExportPage = lazy(() => import('@/features/khoTonXuat/Adjustment
 const StockMaxExistingPage = lazy(() => import('@/features/thietLap/StockMaxExistingPage'))
 const StockMaxNewPage = lazy(() => import('@/features/thietLap/StockMaxNewPage'))
 const ShelfLayoutPage = lazy(() => import('@/features/thietLap/ShelfLayoutPage'))
+// [2026-11-25 Võ Hoàng] Kho: tạo / sửa đề nghị chuyển kho (?edit_po_id=) (đóng góp)
+const TransferRequestFormPage = lazy(() => import('@/features/khoChuyen/TransferRequestFormPage'))
 
 export const router = createBrowserRouter(
   [
@@ -92,6 +94,7 @@ export const router = createBrowserRouter(
         { path: 'stock-max-existing', element: <StockMaxExistingPage /> },
         { path: 'stock-max-new', element: <StockMaxNewPage /> },
         { path: 'shelf-layout', element: <ShelfLayoutPage /> },
+        { path: 'transfer-request-form', element: <TransferRequestFormPage /> },
         { path: 'dev/api', element: <ApiCheckPage /> },
         { path: '*', element: <NotFound /> },
       ],

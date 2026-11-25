@@ -147,6 +147,7 @@ final class TGS_POS_React_Shell
         'pos-stock-max-existing.php'       => 'stock-max-existing',
         'pos-stock-max-new.php'            => 'stock-max-new',
         'pos-shelf-layout.php'             => 'shelf-layout',
+        'pos-transfer-request.php'         => 'transfer-request-form', // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho (?edit_po_id=)
     ];
 
     public static function legacy_route($template)

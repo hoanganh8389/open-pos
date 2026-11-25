@@ -1118,6 +1118,19 @@ paths:
           description: Một trang phiếu
           content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferRequestList' } } }
         '400': { $ref: '#/components/responses/WpError' }
+    # [2026-11-25 Võ Hoàng] Tạo / sửa đề nghị (TGS_POS_De_Nghi_Rest) — chạy đúng AJAX cũ tgs_pos_poa_*.
+    post:
+      tags: [WP — kho]
+      summary: Tạo phiếu đề nghị điều chuyển (AJAX tgs_pos_poa_create_request — kiểm chi nhánh / khách / dòng / hạn dùng / tồn)
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferRequestInput' } } }
+      responses:
+        '200':
+          description: Đã tạo
+          content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferRequestSaved' } } }
+        '422': { $ref: '#/components/responses/WpError' }
 
   /tgs-pos/v1/transfer-requests/{id}:
     servers: [{ url: /wp-json }]
@@ -1132,6 +1145,61 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferRequestDetail' } } }
         '403': { $ref: '#/components/responses/WpError' }
         '422': { $ref: '#/components/responses/WpError' }
+    post:
+      tags: [WP — kho]
+      summary: Sửa phiếu đề nghị trong ngày, còn chờ duyệt (AJAX tgs_pos_poa_update_request)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferRequestInput' } } }
+      responses:
+        '200':
+          description: Đã cập nhật
+          content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferRequestSaved' } } }
+        '403': { $ref: '#/components/responses/WpError' }
+        '422': { $ref: '#/components/responses/WpError' }
+
+  /tgs-pos/v1/transfer-requests/form-options:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Dữ liệu form đề nghị — chi nhánh nguồn, nhân viên, chi nhánh nhận, lý do xuất (AJAX tgs_pos_poa_get_destinations)
+      security: [{ wpCookie: [] }]
+      responses:
+        '200':
+          description: Dữ liệu form
+          content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferRequestOptions' } } }
+
+  /tgs-pos/v1/transfer-requests/products:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Tìm hàng + tồn của shop cho form đề nghị (AJAX tgs_pos_poa_search_products)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: query, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Hàng khớp
+          content:
+            application/json:
+              schema: { type: object, required: [rows], properties: { rows: { type: array, items: { $ref: '#/components/schemas/WpTransferRequestProduct' } } } }
+
+  /tgs-pos/v1/transfer-requests/customers:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Tìm khách (danh bạ toàn quốc) cho form đề nghị (AJAX tgs_pos_poa_search_customer, từ 2 ký tự)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: q, in: query, schema: { type: string } }]
+      responses:
+        '200':
+          description: Khách khớp
+          content:
+            application/json:
+              schema: { type: object, required: [rows], properties: { rows: { type: array, items: { $ref: '#/components/schemas/WpTransferRequestCustomer' } } } }
 
   /tgs-pos/v1/transfer-requests/delete-all:
     servers: [{ url: /wp-json }]
@@ -3853,6 +3921,80 @@ components:
       properties:
         header: { $ref: '#/components/schemas/WpTransferRequestHeader' }
         items: { type: array, items: { $ref: '#/components/schemas/WpTransferRequestItem' } }
+    # [2026-11-25 Võ Hoàng] Form tạo / sửa đề nghị (TGS_POS_De_Nghi_Rest) — khoá như dữ liệu AJAX cũ.
+    WpTransferRequestOptions:
+      type: object
+      properties:
+        current_blog_id: { type: integer }
+        current_shop_name: { type: string }
+        source_branch: { type: string }
+        source_kho: { type: string }
+        nv_mapped: { type: boolean }
+        nv_name: { type: string }
+        branches:
+          type: array
+          items: { type: object, required: [srid, code, name], properties: { srid: { type: string }, code: { type: string }, name: { type: string } } }
+        reasons:
+          type: array
+          items: { type: object, required: [code, label], properties: { code: { type: string }, label: { type: string } } }
+
+    WpTransferRequestProduct:
+      type: object
+      required: [sku, name, qty]
+      properties:
+        product_id: { type: integer }
+        sku: { type: string }
+        barcode_main: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        unit_price: { type: number }
+        qty: { type: number }
+        is_tracking: { type: integer }
+
+    WpTransferRequestCustomer:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        phone: { type: string }
+
+    WpTransferRequestLine:
+      type: object
+      required: [sku, quantity]
+      properties:
+        sku: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        unit_price: { type: number }
+        amount: { type: number }
+        quantity: { type: number }
+        note: { type: string }
+        lot_no: { type: string }
+        exp_date: { type: string, description: 'yyyy-mm-dd hoặc dd/mm/yyyy; trống = không có' }
+
+    WpTransferRequestInput:
+      type: object
+      required: [htsoft_srid_to, htsoft_kh_code, items]
+      properties:
+        htsoft_srid_to: { type: string }
+        htsoft_branch_to_code: { type: string }
+        htsoft_branch_to_name: { type: string }
+        htsoft_kh_code: { type: string }
+        htsoft_kh_name: { type: string }
+        htsoft_reason_code: { type: string }
+        note: { type: string }
+        items: { type: array, items: { $ref: '#/components/schemas/WpTransferRequestLine' } }
+
+    WpTransferRequestSaved:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+        po_id: { type: integer }
+        po_code: { type: string }
+        list_url: { type: string }
+        detail_url: { type: string }
     # [2026-11-25 Võ Hoàng] Màn quỹ — sổ quỹ két (TGS_POS_Cash_Fund_Service::get_state) + phiếu chuyển tiền (TGS_POS_Cash_Transfer_Service).
     WpCashFundEntryType:
       type: object

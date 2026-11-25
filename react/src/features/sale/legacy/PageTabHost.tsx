@@ -46,6 +46,7 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   'stock-max-existing': lazy(() => import('@/features/thietLap/StockMaxExistingPage')),
   'stock-max-new': lazy(() => import('@/features/thietLap/StockMaxNewPage')),
   'shelf-layout': lazy(() => import('@/features/thietLap/ShelfLayoutPage')),
+  'transfer-request-form': lazy(() => import('@/features/khoChuyen/TransferRequestFormPage')), // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho
 }
 
 /** Nhóm dữ liệu của trang con — làm mới khi mở lại tab (không đụng danh mục / bảng giá của màn bán). */
