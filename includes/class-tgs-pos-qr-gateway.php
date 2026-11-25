@@ -47,6 +47,10 @@ final class TGS_POS_Qr_Gateway
     {
         $perm = [__CLASS__, 'can_use'];
         $id = '(?P<orderId>[A-Za-z0-9-]{8,64})';
+        // [2026-11-25 Võ Hoàng] máy bán hỏi trước khi tạo đơn chờ chuyển khoản: shop chưa khai tài khoản QR thì không tạo đơn treo (đóng góp)
+        register_rest_route(self::NS, '/qr/ready', ['methods' => 'GET', 'callback' => [__CLASS__, 'ready'], 'permission_callback' => static function () {
+            return is_user_logged_in() ? true : new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
+        }]);
         register_rest_route(self::NS, '/qr', ['methods' => 'POST', 'callback' => [__CLASS__, 'open'], 'permission_callback' => $perm]);
         register_rest_route(self::NS, '/qr/' . $id, [
             ['methods' => 'GET', 'callback' => [__CLASS__, 'status'], 'permission_callback' => $perm],
@@ -64,6 +68,15 @@ final class TGS_POS_Qr_Gateway
     }
 
     // ---------------------------------------------------------------- routes
+
+    /** GET /qr/ready — cổng QR dùng được không: plugin TTCK bật và có tài khoản nhận hỗ trợ QR (cùng luật với lúc tạo mã). */
+    public static function ready()
+    {
+        if (!class_exists('TTCK_API')) return rest_ensure_response(['ready' => false, 'message' => 'Plugin thanh toán QR chưa bật.']);
+        $gateway = self::gateway();
+        if (is_wp_error($gateway)) return rest_ensure_response(['ready' => false, 'message' => $gateway->get_error_message()]);
+        return rest_ensure_response(['ready' => true]);
+    }
 
     /** @param WP_REST_Request $r */
     public static function open($r)
