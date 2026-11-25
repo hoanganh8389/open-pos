@@ -1,0 +1,104 @@
+{
+  "schema": "bizcity_task_board@1",
+  "generated": "2026-11-25T06:55:02.833Z",
+  "phases": [
+    {
+      "name": "PHASE-001-POS-BANG-THEO-BLOG",
+      "path": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG",
+      "status": null,
+      "items": [
+        {
+          "id": "P001-W0",
+          "group": "Theo dõi ở repo khác",
+          "text": "Bộ hồ sơ phase + khảo sát máy 21/11",
+          "file": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG/40-MASTER-CHECKLIST.md",
+          "line": 17
+        },
+        {
+          "id": "P001-DOC",
+          "group": "Theo dõi ở repo khác",
+          "text": "Phụ chú D13 ở docs/ke-hoach-react-api/* (00, 10, 16, 08, 13 và các file ở 10 §9); 13-fake-api.md đổi tên bảng sang theo blog",
+          "file": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG/40-MASTER-CHECKLIST.md",
+          "line": 18
+        },
+        {
+          "id": "P001-T1",
+          "group": "Theo dõi ở repo khác",
+          "text": "10 helper tên bảng (TGS_POS_Global_Products::*_table, TGS_POS_Price_List::*_table, TGS_POS_Material_Policy::*_table, stock-max global_product_table) → tgs_catalog_table($kind, $blog_id); bỏ ensure_global_product_source() require_once theo đường dẫn",
+          "file": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG/40-MASTER-CHECKLIST.md",
+          "line": 23
+        },
+        {
+          "id": "P001-T2",
+          "group": "Theo dõi ở repo khác",
+          "text": "9 chỗ vượt helper + 7 fallback defined(...) ?: 'wp_global_*' + promo-migrate::TABLE dùng helper; wp_ viết cứng ở lô / policy / training → $wpdb->base_prefix; --check=G0 (tsm) với --pos= ra 0",
+          "file": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG/40-MASTER-CHECKLIST.md",
+          "line": 24
+        },
+        {
+          "id": "P001-T3",
+          "group": "Theo dõi ở repo khác",
+          "text": "TGS_POS_Price_List: current_id($blog) đọc tgs_price_list_id của blog (tsm) rồi bảng giá theo prefix; giữ luật DM14 (hàng chính → giá công ty, thiếu → công ty); unit_base theo blog; cache global.price / global.pricing thêm blog_id + tgs_catalog_version vào khoá",
+          "file": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG/40-MASTER-CHECKLIST.md",
+          "line": 25
+        },
+        {
+          "id": "P001-T4",
+          "group": "Theo dõi ở repo khác",
+          "text": "22 chỗ báo cáo dùng get_blog_prefix($blog_id) cho ledger phải truyền cùng $blog_id vào helper catalog / giá; 3 AJAX (ajax-return:42, ajax-exchange-return:28, ajax-policy-stats:30) kiểm quyền trên blog đích trước khi switch_to_blog",
+          "file": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG/40-MASTER-CHECKLIST.md",
+          "line": 26
+        },
+        {
+          "id": "P001-T5",
+          "group": "Theo dõi ở repo khác",
+          "text": "Bỏ TGS_POS_Index_Helper::ensure_search_indexes() khỏi search_products() (index do tsm tạo); get_all_products_for_search() thiếu local_ledger_item → trả rỗng + log, không dump toàn mạng; thuế NULL → tgs_default_vat_rate($blog) thay tax_missing=1",
+          "file": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG/40-MASTER-CHECKLIST.md",
+          "line": 27
+        },
+        {
+          "id": "P001-CACHE",
+          "group": "Theo dõi ở repo khác",
+          "text": "Lắng tgs_catalog_changed($blog, …): xoá tgs_pos_all_products_v9_<blog>_*, tgs_pos_search_rows_*, TGS_POS_Cache::invalidate('global.price'\\",
+          "file": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG/40-MASTER-CHECKLIST.md",
+          "line": 28
+        },
+        {
+          "id": "P001-T6",
+          "group": "Theo dõi ở repo khác",
+          "text": "Smoke test bộ 3 plugin trên multisite mới: G1–G4 không fatal khi thiếu Viettel / loyalty / tgs-bc-tk / TTCK_API (đường tiền mặt); liệt kê fatal còn lại ở thanh toán QR",
+          "file": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG/40-MASTER-CHECKLIST.md",
+          "line": 29
+        },
+        {
+          "id": "P001-N3",
+          "group": "Theo dõi ở repo khác",
+          "text": "TGS_POS_Order_Mapper::catalog() đọc tgs_catalog_table('product', $blog); thiếu SKU và tgs_okt_connected($blog) → TGS_Acc_Catalog_Pull::run($blog, ['reason'=>'unknown_sku','skus'=>…]) → thử lại một lần → 422 như cũ. Áp cho /ketoan-events (sau switch_to_blog :142) và /fallback-orders",
+          "file": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG/40-MASTER-CHECKLIST.md",
+          "line": 34
+        },
+        {
+          "id": "P001-EVT",
+          "group": "Theo dõi ở repo khác",
+          "text": "blog_for_branch() thành vỏ: nhận blog_id do bridge (C5) truyền; không quét mọi site",
+          "file": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG/40-MASTER-CHECKLIST.md",
+          "line": 35
+        },
+        {
+          "id": "P001-P3",
+          "group": "Theo dõi ở repo khác",
+          "text": "React shell truyền catalogSource = ketoan \\",
+          "file": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG/40-MASTER-CHECKLIST.md",
+          "line": 40
+        },
+        {
+          "id": "P001-G",
+          "group": "Theo dõi ở repo khác",
+          "text": "Chạy ca golden G2–G4, G7, G9, G14 trên multisite thử (script của tsm S001-G6)",
+          "file": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG/40-MASTER-CHECKLIST.md",
+          "line": 41
+        }
+      ]
+    }
+  ]
+}
