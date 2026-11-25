@@ -322,6 +322,7 @@ if (file_exists($react_shell_file)) {
     // Shop đã bật React: bản sao chứng từ từ PG (ledger-mirror) + hàng rào chặn ghi chứng từ bán ngoài bản sao.
     // Xem docs/ke-hoach-react-api/08 §3, §6.
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ledger-mirror.php';
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-mirror-tax-adjust.php'; // phiếu hoàn React → điều chỉnh hoá đơn Viettel
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-write-fence.php';
     // Cổng QR chuyển khoản cho POS React: tạo mã, kiểm ngân hàng (gom theo shop), báo module pos (docs 10 Q2).
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-qr-gateway.php';

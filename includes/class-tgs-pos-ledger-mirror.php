@@ -267,6 +267,9 @@ final class TGS_POS_Ledger_Mirror
             $list = $item_ids[$role] ?? (!empty($l['item_ids_from']) ? ($item_ids[$l['item_ids_from']] ?? []) : []);
             $wpdb->update($ledger_t, ['local_ledger_item_id' => wp_json_encode($list)], ['local_ledger_id' => $ids[$role]]);
         }
+        if ($entity === 'return' && !$deleted && !empty($ids['return']) && !empty($item_ids['return'])) {
+            self::link_return_sources((int) $ids['return'], $item_ids['return']);
+        }
 
         // Vai trò lần trước có, lần này không: xoá mềm phiếu, xoá dòng.
         foreach (array_diff_key($known, $ids) as $role => $ledger_id) {
@@ -354,6 +357,65 @@ final class TGS_POS_Ledger_Mirror
     }
 
     /** Cột JSON gửi dạng mảng / object → chuỗi JSON. */
+    /**
+     * Gắn mỗi dòng phiếu hoàn với dòng của đơn bán gốc (`source_ledger_item_id` trong meta), như
+     * dịch vụ hoàn của POS cũ vẫn ghi. Plugin Viettel đọc khoá này để biết dòng hoàn nằm ở dòng nào
+     * trên hoá đơn gốc (thiếu thì coi như "không nằm trên hoá đơn" và bỏ qua điều chỉnh thuế);
+     * POS cũ đọc nó để tính số đã hoàn của từng dòng.
+     *
+     * open-ketoan chỉ biết id dòng của nó, không biết id dòng WP, nên khớp ở đây: cùng sản phẩm,
+     * cùng SKU, cùng cờ quà; nhiều dòng trùng thì ưu tiên dòng còn đủ số lượng và đơn giá gần nhất.
+     * Dòng đã có khoá (gửi sẵn từ nguồn) thì giữ nguyên.
+     */
+    private static function link_return_sources($return_id, array $return_item_ids)
+    {
+        global $wpdb;
+        $ledger_t = $wpdb->prefix . 'local_ledger';
+        $item_t = $wpdb->prefix . 'local_ledger_item';
+        $parent = (int) $wpdb->get_var($wpdb->prepare("SELECT local_ledger_parent_id FROM {$ledger_t} WHERE local_ledger_id = %d", $return_id));
+        if ($parent <= 0) return;
+        $sale_ids = json_decode((string) $wpdb->get_var($wpdb->prepare("SELECT local_ledger_item_id FROM {$ledger_t} WHERE local_ledger_id = %d", $parent)), true);
+        $sale_ids = is_array($sale_ids) ? array_values(array_filter(array_map('intval', $sale_ids))) : [];
+        if (!$sale_ids) return;
+
+        $read = function (array $ids) use ($wpdb, $item_t) {
+            $ph = implode(',', array_fill(0, count($ids), '%d'));
+            return (array) $wpdb->get_results($wpdb->prepare(
+                "SELECT local_ledger_item_id, local_product_name_id, quantity, price, local_ledger_item_meta FROM {$item_t} WHERE local_ledger_item_id IN ({$ph}) ORDER BY local_ledger_item_id",
+                ...$ids
+            ), ARRAY_A);
+        };
+        $meta_of = function ($row) {
+            $m = json_decode((string) ($row['local_ledger_item_meta'] ?? ''), true);
+            return is_array($m) ? $m : [];
+        };
+        $sales = [];
+        foreach ($read($sale_ids) as $s) {
+            $m = $meta_of($s);
+            $sales[] = ['id' => (int) $s['local_ledger_item_id'], 'product' => (int) $s['local_product_name_id'], 'sku' => (string) ($m['sku'] ?? ''),
+                'gift' => !empty($m['is_gift']), 'price' => (float) $s['price'], 'left' => (float) $s['quantity']];
+        }
+
+        foreach ($read(array_map('intval', $return_item_ids)) as $r) {
+            $m = $meta_of($r);
+            if (!empty($m['source_ledger_item_id'])) continue;
+            $qty = (float) $r['quantity'];
+            $best = null;
+            foreach ($sales as $k => $s) {
+                if ($s['product'] !== (int) $r['local_product_name_id'] || $s['gift'] !== !empty($m['is_gift'])) continue;
+                if ($s['sku'] !== '' && isset($m['sku']) && (string) $m['sku'] !== $s['sku']) continue;
+                $score = [$s['left'] + 1e-9 >= $qty ? 0 : 1, abs($s['price'] - (float) $r['price'])];
+                if ($best === null || $score < $best[1]) $best = [$k, $score];
+            }
+            if ($best === null) continue;
+            $k = $best[0];
+            $sales[$k]['left'] -= $qty;
+            $m['source_ledger_item_id'] = $sales[$k]['id'];
+            $m['source_export_ledger_id'] = $parent;
+            $wpdb->update($item_t, ['local_ledger_item_meta' => wp_json_encode($m, JSON_UNESCAPED_UNICODE)], ['local_ledger_item_id' => (int) $r['local_ledger_item_id']]);
+        }
+    }
+
     private static function encode_json(array $row)
     {
         foreach ($row as $k => $v) {
