@@ -49,8 +49,8 @@ function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
   if (tab.route) {
     const Page = PAGES[tab.route]
     return (
-      <div className="pos-page-tab-host__react" style={{ display: visible ? 'block' : 'none', height: '100%', overflow: 'auto' }}>
-        <Suspense fallback={<div className="pos-page-tab-host__loading" style={{ display: 'flex' }}>Đang tải...</div>}>
+      <div className={`pos-page-tab-host__react${visible ? ' is-active' : ''}`}>
+        <Suspense fallback={<div className="pos-page-tab-host__loading">Đang tải...</div>}>
           <Page />
         </Suspense>
       </div>
@@ -58,7 +58,7 @@ function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
   }
   return (
     <>
-      {visible && !loaded && <div className="pos-page-tab-host__loading" style={{ display: 'flex' }}>Đang tải...</div>}
+      {visible && !loaded && <div className="pos-page-tab-host__loading">Đang tải...</div>}
       <iframe ref={frame} title={tab.label} src={tab.url} onLoad={() => setLoaded(true)}
         className={`pos-page-tab-host__frame${visible ? ' is-active' : ''}`} />
     </>

@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { isLocked, MAX_TABS, type InvoiceTab } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
+import { PosButton } from '@/shared/ui/pos'
 
 // Thanh tab hoá đơn giống màn POS cũ (.pos-compact-tabs): Hóa đơn 1, 2… · "+" · bên phải: Toàn cảnh, Thêm quà ghi log kế toán, Xóa giỏ.
 // Đóng tab / xoá giỏ còn hàng thì hỏi lại (như màn mới).
@@ -25,12 +26,12 @@ export function LegacyInvoiceTabs({ focus, onToggleFocus }: { focus: boolean; on
       <div className="pos-compact-tabs">
         <div className="pos-compact-tabs__list" role="tablist" aria-label="Hoá đơn">
           {tabs.map((t) => (
-            <button
+            <PosButton
               key={t.id}
-              type="button"
+              variant="invoice-tab"
+              active={t.id === activeId}
               role="tab"
               aria-selected={t.id === activeId}
-              className={`pos-compact-tab${t.id === activeId ? ' is-active' : ''}`}
               onClick={() => switchTab(t.id)}
             >
               <span>
@@ -51,23 +52,22 @@ export function LegacyInvoiceTabs({ focus, onToggleFocus }: { focus: boolean; on
                   ×
                 </span>
               )}
-            </button>
+            </PosButton>
           ))}
-          <button
-            type="button"
-            className="pos-compact-tab pos-compact-tab--add"
+          <PosButton
+            variant="invoice-tab-add"
             aria-label="Thêm hoá đơn"
             title={tabs.length >= MAX_TABS ? `Tối đa ${MAX_TABS} hoá đơn` : 'Thêm hoá đơn'}
             disabled={tabs.length >= MAX_TABS}
             onClick={newTab}
           >
             +
-          </button>
+          </PosButton>
         </div>
         <div className="pos-compact-tabs__actions">
-          <button
-            type="button"
-            className={`pos-compact-focus-btn${focus ? ' is-on' : ''}`}
+          <PosButton
+            variant="focus"
+            active={focus}
             title={focus ? 'Thoát toàn cảnh' : 'Toàn cảnh: thu gọn phần đầu và giữ khu vực thanh toán'}
             onClick={onToggleFocus}
           >
@@ -82,27 +82,25 @@ export function LegacyInvoiceTabs({ focus, onToggleFocus }: { focus: boolean; on
             )}
             <span>{focus ? 'Thoát toàn cảnh' : 'Toàn cảnh'}</span>
             {!focus && <span className="pos-compact-focus-btn__tag">Mới</span>}
-          </button>
+          </PosButton>
           {!active?.exchange && (
-            <button
-              type="button"
-              className="pos-compact-menu__btn pos-compact-menu__btn--light"
+            <PosButton
+              variant="menu-light"
               title="Thêm một dòng quà tặng ngoài chương trình khuyến mãi — cần kế toán duyệt (chưa có ở máy bán nối kế toán)"
               onClick={() => toast.info('Quà tặng ngoài chờ kế toán duyệt chưa có ở máy bán nối kế toán — dùng chương trình khuyến mại (BH18) hoặc bán ở màn cũ.')}
             >
               Thêm quà ghi log kế toán
-            </button>
+            </PosButton>
           )}
-          <button
-            type="button"
-            className="pos-compact-menu__btn pos-compact-menu__btn--danger"
+          <PosButton
+            variant="menu-danger"
             aria-label="Xoá giỏ"
             disabled={!active || active.lines.length === 0 || activeLocked}
             title={!active || active.lines.length === 0 ? 'Giỏ đang trống' : activeLocked ? 'Hoá đơn đang chờ máy chủ xác nhận' : 'Xoá hết hàng trong giỏ'}
             onClick={() => active && askOrRun('clear', active)}
           >
             Xóa giỏ
-          </button>
+          </PosButton>
         </div>
       </div>
 

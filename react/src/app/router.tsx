@@ -1,11 +1,8 @@
 import { lazy } from 'react'
 import { Navigate, createBrowserRouter } from 'react-router-dom'
 import { ROUTER_BASENAME as basename } from './boot'
-import { API_MODE } from './env'
 import { NotFound, RootLayout } from './shell/RootLayout'
 
-// Màn prototype cũ, giữ nguyên tới khi làm lại theo lộ trình (docs 12).
-const LegacyPos = lazy(() => import('./legacy/LegacyPos'))
 const ApiCheckPage = lazy(() => import('@/features/dev/ApiCheckPage'))
 // Màn bán hàng (nối kế toán) — trang chính /pos/.
 const SaleScreen = lazy(() => import('@/features/sale/SaleScreen'))
@@ -40,11 +37,9 @@ export const router = createBrowserRouter(
       element: <RootLayout />,
       children: [
         // Màn bán ở trang chính /pos/ của shop (15/11/2026). /pos/sale (đường cũ) chuyển về /pos/ để liên kết cũ vẫn chạy.
-        // Prototype cũ đọc tệp JSON đóng sẵn (sellingPolicies.json, realProducts.json — bản chụp dữ liệu website), không nối WP lẫn
-        // kế toán: chỉ còn ở bản dữ liệu giả (mock), đường /pos/prototype.
+        // [2026-11-25 Võ Hoàng] Bỏ màn prototype cũ /pos/prototype (chỉ có ở bản dữ liệu giả, không nối WP lẫn kế toán).
         { index: true, element: <SaleScreen /> },
         { path: 'sale', element: <Navigate to={{ pathname: '/', search: typeof location === 'undefined' ? '' : location.search }} replace /> },
-        ...(API_MODE === 'mock' ? [{ path: 'prototype', element: <LegacyPos /> }] : []),
         { path: 'orders', element: <OrdersPage /> },
         { path: 'returns', element: <ReturnsPage /> },
         { path: 'customers', element: <CustomersPage /> },

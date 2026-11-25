@@ -9,9 +9,10 @@ import { toCartCustomer, type AddCustomerResult } from '@/api/customerGateway'
 import { AddCustomerDialog } from '@/features/customer/AddCustomerDialog'
 import { isLocked } from '@/features/cart/cartLogic'
 import { useActiveTab, useCart } from '@/features/cart/store'
+import { PosButton, PosField, PosIconButton, PosInput, PosLabel } from '@/shared/ui/pos'
 
 // Ô "Khách hàng" giống màn POS cũ (.pos-compact-customer-search + .pos-compact-customer-dropdown): gõ SĐT / tên → danh sách;
-// đầu danh sách: "Khách lẻ", "+ Tạo khách" (khi không thấy). Logic như màn mới (CustomerPicker): gõ đủ 10 số chưa có khách → nhập
+// đầu danh sách: "Khách lẻ", "+ Tạo khách" (khi không thấy). Khách mới: gõ đủ 10 số chưa có khách → nhập
 // tên → khách mới, tạo khi chốt đơn. Quả địa cầu: tra khách toàn quốc. Đã chọn khách: ô hiện tên · SĐT, nút × bỏ chọn.
 
 export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
@@ -73,15 +74,13 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
   const c = tab.customer
   const shown = c ? `${c.name}${c.phone ? ` · ${c.phone}` : ''}${!c.id ? ' (khách mới)' : ''}` : q
   return (
-    <div className="pos-compact-field customer-search-container">
+    <PosField className="customer-search-container">
       <div className="pos-compact-customer-label-row">
-        <label className="pos-compact-field__label" htmlFor="pos-legacy-customer">
-          Khách hàng
-        </label>
+        <PosLabel htmlFor="pos-legacy-customer">Khách hàng</PosLabel>
         {!c && !locked && (
-          <button type="button" className="pos-compact-customer-add" title="Thêm khách mới ngay, không cần đơn bán" onClick={() => (setNotice(''), setAdding(true))}>
+          <PosButton variant="label-link" title="Thêm khách mới ngay, không cần đơn bán" onClick={() => (setNotice(''), setAdding(true))}>
             + Thêm khách
-          </button>
+          </PosButton>
         )}
       </div>
       <div className="pos-compact-customer-search">
@@ -90,7 +89,8 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
           </svg>
         </span>
-        <input
+        <PosInput
+          variant="customer-search"
           id="pos-legacy-customer"
           ref={ref}
           type="text"
@@ -98,7 +98,6 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
           aria-label="Tìm khách"
           aria-expanded={open && q.trim().length >= 2}
           aria-controls="pos-legacy-customer-list"
-          className="pos-compact-input pos-compact-customer-search__input"
           placeholder="Gõ tên hoặc SĐT khách hàng... (F4)"
           disabled={locked}
           readOnly={!!c}
@@ -118,16 +117,15 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
             <div className="spinner" />
           </div>
         )}
-        <button type="button" className="pos-compact-customer-search__globe" title="Tra lịch sử mua toàn quốc" onClick={() => void navigate('/customer-lookup')}>
+        <PosIconButton variant="search-globe" title="Tra lịch sử mua toàn quốc" onClick={() => void navigate('/customer-lookup')}>
           <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <circle cx="12" cy="12" r="9" />
             <path strokeLinecap="round" d="M3 12h18M12 3a15 15 0 010 18a15 15 0 010-18" />
           </svg>
-        </button>
+        </PosIconButton>
         {(q.length > 0 || c) && !locked && (
-          <button
-            type="button"
-            className="pos-compact-customer-search__clear"
+          <PosIconButton
+            variant="search-clear"
             title={c ? 'Bỏ chọn khách (về khách lẻ)' : 'Xóa tìm kiếm'}
             aria-label={c ? 'Bỏ chọn khách (về khách lẻ)' : 'Xóa tìm kiếm'}
             onClick={() => (c ? setCustomer(undefined) : reset())}
@@ -135,25 +133,24 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
-          </button>
+          </PosIconButton>
         )}
         {!c && open && q.trim().length >= 2 && (
           <div id="pos-legacy-customer-list" role="listbox" className="pos-compact-customer-dropdown" onMouseDown={(e) => e.preventDefault()}>
             <div className="pos-compact-customer-dropdown__sticky">
               <div className="pos-compact-customer-dropdown__actions">
-                <button type="button" className="pos-compact-customer-dropdown__action" onClick={() => (setCustomer(undefined), reset())}>
+                <PosButton variant="dropdown-action" onClick={() => (setCustomer(undefined), reset())}>
                   Khách lẻ
-                </button>
+                </PosButton>
                 {notFound && (
-                  <button
-                    type="button"
-                    className="pos-compact-customer-dropdown__action pos-compact-customer-dropdown__action--primary"
+                  <PosButton
+                    variant="dropdown-action-primary"
                     disabled={!isFullPhone(phone)}
                     title={isFullPhone(phone) ? `Tạo khách mới SĐT ${phone}` : 'Gõ đủ số điện thoại (10 số) để tạo khách'}
                     onClick={() => setCreating(true)}
                   >
                     + Tạo khách
-                  </button>
+                  </PosButton>
                 )}
               </div>
             </div>
@@ -199,13 +196,11 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
                     .finally(() => setChecking(false))
                 }}
               >
-                <label className="pos-compact-field__label" htmlFor="pos-legacy-new-customer">
-                  SĐT {phone} chưa có khách — tên khách mới
-                </label>
-                <input id="pos-legacy-new-customer" autoFocus className="pos-compact-input" placeholder="Tên khách" value={newName} onChange={(e) => setNewName(e.target.value)} />
-                <button type="submit" className="pos-compact-customer-dropdown__action pos-compact-customer-dropdown__action--primary" disabled={!newName.trim() || checking}>
+                <PosLabel htmlFor="pos-legacy-new-customer">SĐT {phone} chưa có khách — tên khách mới</PosLabel>
+                <PosInput id="pos-legacy-new-customer" autoFocus placeholder="Tên khách" value={newName} onChange={(e) => setNewName(e.target.value)} />
+                <PosButton type="submit" variant="dropdown-action-primary" disabled={!newName.trim() || checking}>
                   Dùng khách mới
-                </button>
+                </PosButton>
               </form>
             )}
           </div>
@@ -214,6 +209,6 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
       {search.error && <p className="pos-cart-tax-missing">{search.error.message}</p>}
       {notice && <p className="pos-cart-tax-missing" role="status">{notice}</p>}
       {adding && <AddCustomerDialog open initial={q} onClose={() => setAdding(false)} onDone={onAdded} />}
-    </div>
+    </PosField>
   )
 }

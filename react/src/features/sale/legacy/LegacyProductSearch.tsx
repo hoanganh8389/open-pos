@@ -4,6 +4,7 @@ import { useStock } from '@/api/hooks'
 import type { Product } from '@/api/types'
 import { buildCatalogIndex, findExact, searchCatalog } from '@/features/catalog/searchCatalog'
 import { useCatalog } from '@/features/catalog/useCatalog'
+import { PosButton, PosInput, PosTable, PosTableEmptyCell } from '@/shared/ui/pos'
 
 // Ô "Tìm sản phẩm" giống màn POS cũ (pos-compact-searchbox + bảng gợi ý pos-compact-search-dropdown): bảng 7 cột STT / Mã hàng /
 // Tên SP / Đơn vị / Tồn / Đơn giá / Ghi chú; bấm dòng = chọn (nhiều dòng), bấm đúp = thêm ngay; nút Chọn / Chọn và thoát / Thoát.
@@ -59,14 +60,14 @@ export function LegacyProductSearch({ onSelect, onNotFound, disabled, ref }: Pro
   return (
     <>
       <div className="pos-compact-searchbox">
-        <input
+        <PosInput
+          variant="searchbox"
           ref={ref}
           type="text"
           role="combobox"
           aria-label="Tìm sản phẩm"
           aria-expanded={show}
           aria-controls="pos-legacy-search-list"
-          className="pos-compact-searchbox__input"
           placeholder={catalog.isPending ? 'Đang tải danh mục…' : 'SKU / barcode / tên sản phẩm'}
           autoComplete="off"
           spellCheck={false}
@@ -94,7 +95,7 @@ export function LegacyProductSearch({ onSelect, onNotFound, disabled, ref }: Pro
       {catalog.error && <p className="pos-cart-tax-missing">{catalog.error.message}</p>}
       {show && (
         <div className="pos-compact-search-dropdown">
-          <table id="pos-legacy-search-list" role="listbox" aria-label="Kết quả tìm sản phẩm" className="pos-compact-table pos-compact-table--search">
+          <PosTable variant="search" id="pos-legacy-search-list" role="listbox" aria-label="Kết quả tìm sản phẩm">
             <colgroup>
               <col className="col-stt" />
               <col className="col-sku" />
@@ -152,19 +153,16 @@ export function LegacyProductSearch({ onSelect, onNotFound, disabled, ref }: Pro
               })}
               {results.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="pos-compact-table__empty">
-                    Không tìm thấy sản phẩm phù hợp.
-                  </td>
+                  <PosTableEmptyCell colSpan={7}>Không tìm thấy sản phẩm phù hợp.</PosTableEmptyCell>
                 </tr>
               )}
             </tbody>
-          </table>
+          </PosTable>
           {results.length > 0 && (
             <div className="pos-compact-search-foot">
               <div className="pos-compact-search-actions">
-                <button
-                  type="button"
-                  className="pos-compact-search-action-btn pos-compact-search-action-btn--primary"
+                <PosButton
+                  variant="search-primary"
                   disabled={picked.length === 0}
                   title={picked.length ? `Thêm ${picked.length} mã đã chọn, giữ bảng để chọn tiếp` : 'Bấm vào dòng để chọn trước'}
                   onMouseDown={(e) => e.preventDefault()}
@@ -174,10 +172,9 @@ export function LegacyProductSearch({ onSelect, onNotFound, disabled, ref }: Pro
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                   <span>Chọn</span>
-                </button>
-                <button
-                  type="button"
-                  className="pos-compact-search-action-btn pos-compact-search-action-btn--success"
+                </PosButton>
+                <PosButton
+                  variant="search-success"
                   disabled={picked.length === 0}
                   title={picked.length ? `Thêm ${picked.length} mã đã chọn rồi đóng bảng` : 'Bấm vào dòng để chọn trước'}
                   onMouseDown={(e) => e.preventDefault()}
@@ -187,13 +184,13 @@ export function LegacyProductSearch({ onSelect, onNotFound, disabled, ref }: Pro
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                   </svg>
                   <span>Chọn và thoát</span>
-                </button>
-                <button type="button" className="pos-compact-search-action-btn pos-compact-search-action-btn--danger" onMouseDown={(e) => e.preventDefault()} onClick={close}>
+                </PosButton>
+                <PosButton variant="search-danger" onMouseDown={(e) => e.preventDefault()} onClick={close}>
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                   </svg>
                   <span>Thoát</span>
-                </button>
+                </PosButton>
               </div>
             </div>
           )}

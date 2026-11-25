@@ -9,9 +9,7 @@ import { FakeDataBanner } from './FakeDataBanner'
 import { FallbackBanner } from '@/features/fallback/FallbackBanner'
 
 export function RootLayout() {
-  // Màn prototype cũ (/pos/prototype, chỉ bản mock) có menu riêng; màn bán ở /pos/ dùng menu chung.
   const location = useLocation()
-  const legacy = location.pathname === '/prototype'
   // Trang chính luôn là /pos/ (có "/" cuối): router với basename /pos đưa "/" về /pos — service worker (phần còn giả) chỉ phục vụ
   // trang dưới /pos/, tải lại ở /pos thì mất. Thêm "/" cuối ngay tại chỗ, không tải lại trang.
   useLayoutEffect(() => {
@@ -29,7 +27,7 @@ export function RootLayout() {
       <FakeDataBanner />
       <FallbackBanner />
       {/* Màn bán trong vỏ WP có menu kiểu màn cũ (LegacyHeader) — không hiện thêm thanh menu React. */}
-      {!legacy && !(location.pathname === '/' && legacyHeaderHtml()) && <AppNav />}
+      {!(location.pathname === '/' && legacyHeaderHtml()) && <AppNav />}
       <div className="min-h-0 flex-1 overflow-auto">
         <Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Đang tải…</div>}>
           <Outlet />
