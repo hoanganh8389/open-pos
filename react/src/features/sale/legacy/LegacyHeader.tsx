@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { BOOT } from '@/app/boot'
+import { PosButton, PosIconButton } from '@/shared/ui/pos'
 import { legacyHeaderHtml } from './legacyHeaderHtml'
 import { REACT_ROUTE_BY_HASH, SALES_TAB, pageTabs, usePageTabs } from './pageTabs'
 
@@ -118,17 +119,17 @@ export function LegacyPageTabs() {
             onClick={() => pageTabs.activate(t.id)} onKeyDown={(e) => { if (e.key === 'Enter') pageTabs.activate(t.id) }}>
             <span className="pos-page-tab__label">{t.label}</span>
             {!t.pinned && (
-              <button type="button" className="pos-page-tab__close" title={`Đóng ${t.label}`}
-                onClick={(e) => { e.stopPropagation(); pageTabs.close(t.id) }}>×</button>
+              <PosIconButton variant="page-tab-close" title={`Đóng ${t.label}`}
+                onClick={(e) => { e.stopPropagation(); pageTabs.close(t.id) }}>×</PosIconButton>
             )}
           </div>
         ))}
       </div>
       {closable && (
-        <button type="button" id="pos-page-tabs-close-all" className="pos-page-tabs__action"
+        <PosButton variant="page-tabs-action" id="pos-page-tabs-close-all"
           title="Đóng mọi trang, giữ lại Bán hàng và Quản lý giao dịch thanh toán" onClick={() => pageTabs.closeAll()}>
           Đóng tất cả
-        </button>
+        </PosButton>
       )}
     </div>
   )

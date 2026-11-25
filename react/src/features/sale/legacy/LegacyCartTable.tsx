@@ -2,13 +2,14 @@ import { useMemo } from 'react'
 import { formatVnd, lineAmounts } from '@tgs/pos-core'
 import { useStock } from '@/api/hooks'
 import { NumberCell } from '@/shared/ui/NumberCell'
+import { PosIconButton, PosSelect, PosTable, PosTableEmptyCell, PosTableWrap } from '@/shared/ui/pos'
 import type { PricedTab } from '@/features/promotions/pricing'
 import { heldQtyBySku, isLocked } from '@/features/cart/cartLogic'
 import { useActiveTab, useCart } from '@/features/cart/store'
 
 // Bảng hàng giống màn POS cũ (#pos-compact-cart-table, 13 cột: STT · Mã hàng · Tên hàng · SL · ĐVT · Đơn giá · SL tồn · Thuế(%) ·
-// CK(%) · CK(VNĐ) · Thành tiền · HSD · Ghi chú) + dòng Tổng hợp ở chân (#pos-compact-cart-footer-table). Logic như bảng của màn mới
-// (CartGrid): sửa SL (− / gõ / +), đổi ĐVT, chiết khấu % hoặc tiền, xoá dòng; tiền giảm khuyến mại (Core) ghi "KM −x" trước tên,
+// CK(%) · CK(VNĐ) · Thành tiền · HSD · Ghi chú) + dòng Tổng hợp ở chân (#pos-compact-cart-footer-table). Thao tác trên
+// dòng: sửa SL (− / gõ / +), đổi ĐVT, chiết khấu % hoặc tiền, xoá dòng; tiền giảm khuyến mại (Core) ghi "KM −x" trước tên,
 // quà ghi "TẶNG". Cột thuế để trống khi mã đã khai thuế (giá POS đã gồm VAT) — chỉ hiện "chưa khai" như màn cũ.
 
 const n = (v: number) => formatVnd(v)
@@ -76,15 +77,14 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
         </td>
         <td data-cell-key="qty" className="pos-compact-qty-cell">
           <div className="pos-compact-qty-control">
-            <button
-              type="button"
-              className="pos-compact-qty-step"
+            <PosIconButton
+              variant="qty-step"
               aria-label={`Bớt 1 · ${l.product.sku}`}
               disabled={locked || l.qty <= 1}
               onClick={() => setQty(l.lineId, l.qty - 1)}
             >
               −
-            </button>
+            </PosIconButton>
             <NumberCell
               plain
               className="pos-compact-qty-display"
@@ -93,21 +93,20 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
               value={l.qty}
               onCommit={(v) => v !== undefined && setQty(l.lineId, v)}
             />
-            <button
-              type="button"
-              className="pos-compact-qty-step"
+            <PosIconButton
+              variant="qty-step"
               aria-label={`Thêm 1 · ${l.product.sku}`}
               disabled={locked}
               onClick={() => setQty(l.lineId, l.qty + 1)}
             >
               +
-            </button>
+            </PosIconButton>
           </div>
         </td>
         <td data-cell-key="unit" className="pos-compact-unit-cell">
           <div className="pos-compact-unit-wrap">
-            <select
-              className="pos-compact-editable-select"
+            <PosSelect
+              variant="cell"
               aria-label={`ĐVT ${l.product.sku}`}
               disabled={locked || l.product.units.length <= 1}
               value={l.unit}
@@ -118,7 +117,7 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
                   {u.unit}
                 </option>
               ))}
-            </select>
+            </PosSelect>
             {l.product.units.length > 1 && !locked && (
               <span className="pos-compact-edit-cue" aria-hidden="true">
                 ▼
@@ -161,15 +160,14 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
           <div className="flex items-center justify-between gap-2">
             <span className="truncate" />
             {!locked && (
-              <button
-                type="button"
-                className="pos-compact-row-remove"
+              <PosIconButton
+                variant="row-remove"
                 aria-label={`Xoá dòng ${l.product.sku}`}
                 title="Xóa dòng"
                 onClick={() => removeLine(l.lineId)}
               >
                 ×
-              </button>
+              </PosIconButton>
             )}
           </div>
         </td>
@@ -239,8 +237,8 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
   const total = priced?.totals.total ?? 0
   return (
     <>
-      <div className="pos-compact-table-wrap">
-        <table id="pos-compact-cart-table" className="pos-compact-table">
+      <PosTableWrap>
+        <PosTable id="pos-compact-cart-table">
           <thead>
             <tr>
               {['STT', 'Mã hàng', 'Tên hàng', 'SL', 'ĐVT', 'Đơn giá', 'SL tồn', 'Thuế(%)', 'CK(%)', 'CK(VNĐ)', 'Thành tiền', 'HSD', 'Ghi chú'].map((h, i) => (
@@ -258,16 +256,14 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
           {tab.lines.length === 0 && (
             <tfoot>
               <tr className="pos-compact-table__empty-row">
-                <td colSpan={13} className="pos-compact-table__empty">
-                  Chưa có sản phẩm trong hóa đơn.
-                </td>
+                <PosTableEmptyCell colSpan={13}>Chưa có sản phẩm trong hóa đơn.</PosTableEmptyCell>
               </tr>
             </tfoot>
           )}
-        </table>
-      </div>
-      <div className="pos-compact-table-footer-wrap">
-        <table id="pos-compact-cart-footer-table" className="pos-compact-table pos-compact-table--footer" aria-label="Tổng hợp">
+        </PosTable>
+      </PosTableWrap>
+      <PosTableWrap variant="footer">
+        <PosTable id="pos-compact-cart-footer-table" variant="footer" aria-label="Tổng hợp">
           <colgroup>
             {COLS.map((c) => (
               <col key={c} data-footer-col={c} />
@@ -294,8 +290,8 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
               <td colSpan={2} />
             </tr>
           </tfoot>
-        </table>
-      </div>
+        </PosTable>
+      </PosTableWrap>
     </>
   )
 }

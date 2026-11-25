@@ -1,49 +1,41 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { formatVnd } from '@tgs/pos-core'
-import { KETOAN_MODULE, api } from '@/api/client'
+import { api } from '@/api/client'
+import { hasEinvoice } from '@/api/einvoice'
 import { useBootstrap } from '@/api/hooks'
-import type { Order, StockLevel } from '@/api/types'
+import type { Order, Product, StockLevel } from '@/api/types'
 import { BOOT } from '@/app/boot'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { ORDERS_ARE_FAKE } from '@/app/env'
+import { buildReceipt, buildZReceipt } from '@/core/receipt'
 import { activeTab, isLocked, toCartProduct } from '@/features/cart/cartLogic'
 import { hydrateCart, useActiveTab, useCart } from '@/features/cart/store'
 import { addBlockReason } from '@/features/cart/stockGuard'
 import { useCatalog } from '@/features/catalog/useCatalog'
-import { LoyaltyPanel } from '@/features/loyalty/LoyaltyPanel'
-import { useTabLoyalty } from '@/features/loyalty/useTabLoyalty'
-import { addRewardGifts } from '@/features/promotions/pricing'
-import { PromotionPanel } from '@/features/promotions/PromotionPanel'
-import { PromotionDialog } from '@/features/promotions/PromotionDialog'
-import { usePromoTableRows } from '@/features/promotions/usePromoTableRows'
-import { needsPromoReview, rowsSignature } from '@/features/promotions/promoTable'
-import { useTabPromotions } from '@/features/promotions/usePromotions'
-import { CashDialog } from '@/features/checkout/CashDialog'
-import { QrDialog } from '@/features/checkout/QrDialog'
-import { EinvoiceDialog } from '@/features/einvoice/EinvoiceDialog'
-import { afterPayEinvoiceOrder } from '@/features/einvoice/autoOpen'
-import { hasEinvoice } from '@/api/einvoice'
-import { SplitDialog } from '@/features/checkout/SplitDialog'
-import { ResultDialog } from '@/features/checkout/ResultDialog'
-import { VerifyDialog } from '@/features/checkout/VerifyDialog'
-import { verifyCart, type CartIssue } from '@/features/checkout/verifyCart'
+import { checkPromoQuota, type PromoQuota } from '@/features/checkout/promoQuota'
 import { useCheckout } from '@/features/checkout/useCheckout'
 import { useQrUnavailable, usesQrGateway } from '@/features/checkout/useQrReady'
-import { checkPromoQuota, type PromoQuota } from '@/features/checkout/promoQuota'
-import { applyShopVouchers, voucherCodes, voucherLabel } from '@/features/voucher/shopVoucher'
-import { VoucherPanel } from '@/features/voucher/VoucherPanel'
+import { verifyCart, type CartIssue } from '@/features/checkout/verifyCart'
+import { afterPayEinvoiceOrder } from '@/features/einvoice/autoOpen'
+import { useTabLoyalty } from '@/features/loyalty/useTabLoyalty'
+import { addRewardGifts } from '@/features/promotions/pricing'
+import { PromotionDialog } from '@/features/promotions/PromotionDialog'
+import { needsPromoReview, rowsSignature } from '@/features/promotions/promoTable'
+import { usePromoTableRows } from '@/features/promotions/usePromoTableRows'
+import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { printReceipt } from '@/features/receipt/printReceipt'
-import { buildReceipt, buildZReceipt } from '@/core/receipt'
-import { ORDERS_ARE_FAKE } from '@/app/env'
+import { applyShopVouchers, voucherCodes } from '@/features/voucher/shopVoucher'
 import { LegacyCartTable } from './legacy/LegacyCartTable'
-import { LegacyCustomerSearch } from './legacy/LegacyCustomerSearch'
 import { LegacyHeader, LegacyPageTabs } from './legacy/LegacyHeader'
-import { PageTabHost } from './legacy/PageTabHost'
 import { legacyHeaderHtml } from './legacy/legacyHeaderHtml'
 import { LegacyInvoiceTabs } from './legacy/LegacyInvoiceTabs'
-import { LegacyProductSearch } from './legacy/LegacyProductSearch'
+import { PageTabHost } from './legacy/PageTabHost'
+import { ExchangeBanner, PendingOrderBanner } from './parts/SaleBanners'
+import { SaleCustomerBlock } from './parts/SaleCustomerBlock'
+import { CheckoutDialogs, NoteDialog, PromoQuickDialog } from './parts/SaleDialogs'
+import { SalePaymentSummary } from './parts/SalePaymentSummary'
+import { ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
 
 // Màn bán hàng — GIAO DIỆN GIỐNG MÀN POS CŨ (15/11/2026, tgs_pos templates/front/pos-layout-tailwind.php, bố cục "compact"):
 //   đầu  = logo · tên shop · menu chức năng · thẻ nhân viên (vỏ WP dựng bằng partial cũ) + thanh tab "Bán hàng | Quản lý giao dịch
@@ -53,12 +45,10 @@ import { LegacyProductSearch } from './legacy/LegacyProductSearch'
 //          Thanh toán, Ghi (thu sau)). CSS là CSS của màn cũ (src/assets/css/pos-*.css), giao diện shop (Mèo Thần Tài…) theo vỏ WP.
 // Logic giữ nguyên màn mới (nối module pos của kế toán): kiểm giỏ, khuyến mại Core, điểm, đổi hàng, QR, bán dự phòng.
 // Phím: F2 về ô tìm hàng, F4 tìm khách, F7 QR chuyển khoản, F8 nhiều hình thức, F9 tiền mặt (như màn mới).
+// Phần giao diện tách ở parts/ (hàng ô đầu màn, dải báo, khối khách, khung thanh toán, hộp thoại) — chỉ nhận dữ liệu và trả sự kiện;
+// trạng thái và logic bán (kiểm giỏ, khuyến mãi, thanh toán) nằm hết ở đây. Nút / ô / bảng dùng khối dựng chung shared/ui/pos.
 
 type PayMode = 'cash' | 'split' | 'qr' | 'credit'
-// Như màn cũ (pos-tailwind.js getCurrentInvoiceMeta): trước 12 giờ là ca Sáng, từ 12 giờ là ca Chiều.
-const shiftOfHour = (h: number) => (h < 12 ? 'Sáng' : 'Chiều')
-const dateLabel = (d: Date) =>
-  `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 
 export default function SaleScreen() {
   const boot = useBootstrap()
@@ -91,11 +81,9 @@ export default function SaleScreen() {
   const [einvoiceHandled, setEinvoiceHandled] = useState<string | null>(null)
   const [verifying, setVerifying] = useState(false)
   const [issues, setIssues] = useState<{ changes: CartIssue[]; blockers: CartIssue[] }>({ changes: [], blockers: [] })
-  // Khung màn cũ: Toàn cảnh, hộp Khuyến mãi, menu Lý do xuất, thu gọn khung thanh toán, hình thức TT của nút Thanh toán.
+  // Khung màn cũ: Toàn cảnh, hộp Khuyến mãi, ghi chú mở rộng, hình thức TT của nút Thanh toán.
   const [focus, setFocus] = useState(false)
   const [promoOpen, setPromoOpen] = useState(false)
-  const [reasonOpen, setReasonOpen] = useState(false)
-  const [payMini, setPayMini] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
   const [payMethod, setPayMethod] = useState<string>('')
   // Cổng QR chưa dùng được (shop chưa khai tài khoản nhận): bỏ dòng QR khỏi chia tiền, khoá Chuyển khoản / QR ở ô Hình thức TT.
@@ -274,7 +262,6 @@ export default function SaleScreen() {
   const payKind = payOptions.find((o) => o.value === chosenPay)?.kind ?? 'cash'
   const payByMethod = () => void openPayment(payKind === 'cash' ? 'cash' : payKind === 'qr' || payKind === 'transfer' ? 'qr' : 'split')
 
-  const nextCode = boot.data?.reservedCodes.sale[0]
   const receiptCtx = boot.data && {
     store: { name: boot.data.branch.name, address: boot.data.branch.address },
     cashier: boot.data.user.name,
@@ -296,8 +283,16 @@ export default function SaleScreen() {
   const promoCount = (promos.coreApplied?.length ?? 0) || (promos.outcome?.rows.length ?? 0)
   const canPay = ready && !locked && tab.lines.length > 0 && !verifying
   const payBlocked = !ready ? 'Đang tải giỏ hàng' : locked ? 'Hoá đơn đang chờ máy chủ xác nhận' : tab.lines.length === 0 ? 'Giỏ hàng trống' : verifying ? 'Đang kiểm tra tồn…' : ''
-  const c = tab.customer
   const hasLegacyHeader = legacyHeaderHtml() !== null
+
+  // Chọn hàng ở ô tìm (bấm dòng gợi ý / quét mã): hoá đơn đang chờ máy chủ thì không thêm; vượt tồn thì báo, không thêm.
+  function addFromSearch(p: Product) {
+    if (locked) return toast.warning('Hoá đơn đang chờ máy chủ xác nhận, chưa thêm hàng được. Mở hoá đơn khác (+).')
+    const product = toCartProduct(p)
+    const blocked = addBlockReason(useCart.getState(), product, cachedAvailable(p.sku))
+    if (blocked) toast.error(blocked)
+    else addProduct(product)
+  }
 
   return (
     <div id="pos-tailwind-app" className="hide-print flex h-full antialiased text-blue-gray-800">
@@ -321,133 +316,25 @@ export default function SaleScreen() {
               )
             )}
             <div className="pos-compact-header-main">
-              <div className="pos-compact-toolbar-row">
-                <div className="pos-compact-toolbar">
-                  <div className="pos-compact-field pos-compact-field--export-reason">
-                    <label className="pos-compact-field__label">Lý do xuất</label>
-                    <div className="pos-export-reason">
-                      <button
-                        type="button"
-                        className="pos-compact-input pos-export-reason__trigger"
-                        aria-label="Lý do xuất"
-                        aria-expanded={reasonOpen}
-                        disabled={locked}
-                        title={reasons.find((r) => r.code === reasonCode)?.label}
-                        onClick={() => setReasonOpen((o) => !o)}
-                        onBlur={() => setReasonOpen(false)}
-                      >
-                        {reasonCode}
-                      </button>
-                      {reasonOpen && (
-                        <div className="pos-export-reason__list" onMouseDown={(e) => e.preventDefault()}>
-                          {reasons.map((r) => (
-                            <button
-                              key={r.code}
-                              type="button"
-                              className={`pos-export-reason__item${r.code === reasonCode ? ' is-highlighted' : ''}`}
-                              onClick={() => {
-                                setExportReason(tab.id, r.code === reasons[0]!.code ? undefined : r.code)
-                                setReasonOpen(false)
-                              }}
-                            >
-                              <span className="pos-export-reason__item-code">{r.code}</span>
-                              <span className="pos-export-reason__item-label">{r.label}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <div className="pos-compact-field pos-compact-field--search">
-                    <label className="pos-compact-field__label">Tìm sản phẩm</label>
-                    <LegacyProductSearch
-                      ref={searchRef}
-                      onSelect={(p) => {
-                        if (locked) return toast.warning('Hoá đơn đang chờ máy chủ xác nhận, chưa thêm hàng được. Mở hoá đơn khác (+).')
-                        const product = toCartProduct(p)
-                        const blocked = addBlockReason(useCart.getState(), product, cachedAvailable(p.sku))
-                        if (blocked) toast.error(blocked)
-                        else addProduct(product)
-                      }}
-                      onNotFound={(code) => toast.error(`Không tìm thấy mã ${code}`)}
-                    />
-                  </div>
-                </div>
-                <div className="pos-compact-meta-grid">
-                  <div className="pos-compact-field">
-                    <label className="pos-compact-field__label">Số phiếu xuất</label>
-                    <input
-                      type="text"
-                      readOnly
-                      className="pos-compact-input"
-                      data-testid="invoice-code"
-                      title={KETOAN_MODULE ? 'Kế toán cấp số phiếu khi lưu đơn' : undefined}
-                      value={boot.data ? (nextCode ?? (KETOAN_MODULE ? 'Cấp khi lưu' : 'Hết dải số')) : boot.isError ? '—' : 'Đang tải…'}
-                    />
-                  </div>
-                  <div className="pos-compact-field">
-                    <label className="pos-compact-field__label">Ngày xuất</label>
-                    <input type="text" readOnly className="pos-compact-input" value={dateLabel(now)} />
-                  </div>
-                  <div className="pos-compact-field">
-                    <label className="pos-compact-field__label">Ca làm việc</label>
-                    {boot.data && !boot.data.openShift ? (
-                      <Link to="/shift" className="pos-compact-input pos-compact-input--attention" title="Bấm để mở ca">
-                        Chưa mở ca — bấm để mở ca
-                      </Link>
-                    ) : (
-                      <input
-                        type="text"
-                        readOnly
-                        className="pos-compact-input"
-                        title={boot.data?.openShift ? `Ca mở lúc ${new Date(boot.data.openShift.openedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : undefined}
-                        value={shiftOfHour(now.getHours())}
-                      />
-                    )}
-                  </div>
-                  <div className="pos-compact-field pos-compact-field--payment">
-                    <label className="pos-compact-field__label" htmlFor="pos-legacy-pay-method">
-                      Hình thức TT
-                    </label>
-                    <select id="pos-legacy-pay-method" className="pos-compact-input" value={chosenPay} onChange={(e) => setPayMethod(e.target.value)} title={qrOff ?? undefined}>
-                      {payOptions.map((o) => (
-                        <option key={o.value} value={o.value} disabled={o.off}>
-                          {o.off ? `${o.label} (chưa khai tài khoản QR)` : o.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {boot.data && boot.data.saleSources.length > 0 && (
-                    <div className="pos-compact-field pos-compact-field--sale-source">
-                      <label className="pos-compact-field__label" htmlFor="sale-source">
-                        Nguồn bán
-                      </label>
-                      <select
-                        id="sale-source"
-                        className="pos-compact-input"
-                        disabled={locked}
-                        value={tab.saleSource ?? boot.data.saleSources[0]!.code}
-                        onChange={(e) => setSaleSource(tab.id, e.target.value === boot.data?.saleSources[0]?.code ? undefined : e.target.value)}
-                      >
-                        {boot.data.saleSources.map((x) => (
-                          <option key={x.code} value={x.code}>
-                            {x.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </div>
-              </div>
-              {(boot.isError || catalog.data?.source === 'stale') && (
-                <div role="alert" className="pos-gift-approval-banner is-warning">
-                  {boot.isError
-                    ? catalog.data
-                      ? `Không kết nối được máy chủ — đang dùng danh mục lưu trên máy (lưu lúc ${new Date(catalog.data.savedAt).toLocaleString('vi-VN')})`
-                      : 'Không kết nối được máy chủ — máy chưa có danh mục, cần có mạng ở lần mở đầu tiên'
-                    : `Không tải được danh mục mới — đang bán theo bản lưu lúc ${new Date(catalog.data!.savedAt).toLocaleString('vi-VN')}`}
-                </div>
-              )}
+              <SaleToolbar
+                boot={boot.data}
+                bootError={boot.isError}
+                locked={locked}
+                reasons={reasons}
+                reasonCode={reasonCode}
+                onExportReasonChange={(code) => setExportReason(tab.id, code === reasons[0]!.code ? undefined : code)}
+                searchRef={searchRef}
+                onSelectProduct={addFromSearch}
+                onProductNotFound={(code) => toast.error(`Không tìm thấy mã ${code}`)}
+                now={now}
+                payOptions={payOptions}
+                payMethod={chosenPay}
+                onPayMethodChange={setPayMethod}
+                qrOff={qrOff}
+                saleSource={tab.saleSource}
+                onSaleSourceChange={(code) => setSaleSource(tab.id, code)}
+              />
+              <ConnectionWarning bootError={boot.isError} catalog={catalog.data} />
             </div>
           </section>
 
@@ -458,36 +345,14 @@ export default function SaleScreen() {
             {ready ? (
               <>
                 <LegacyInvoiceTabs focus={focus} onToggleFocus={() => setFocus((f) => !f)} />
-                {tab.exchange && (
-                  <div className="pos-exchange-banner" data-testid="exchange-banner">
-                    <span className="pos-exchange-banner__tag">Đổi trả</span>
-                    <span>
-                      Đang <strong>đổi hàng</strong> cho phiếu <strong>{tab.exchange.orderCode}</strong> · trừ <strong>{formatVnd(credit)}</strong>
-                    </span>
-                    <button type="button" className="pos-exchange-banner__drop" title="Bỏ phần hoàn, quay lại bán hàng bình thường" onClick={() => useCart.getState().cancelExchange(tab.id)}>
-                      Bỏ phần hoàn
-                    </button>
-                  </div>
-                )}
+                {tab.exchange && <ExchangeBanner orderCode={tab.exchange.orderCode} credit={credit} onDrop={() => useCart.getState().cancelExchange(tab.id)} />}
                 {locked && (
-                  <div role="alert" className="pos-gift-approval-banner is-warning">
-                    {checkout.sending ? (
-                      <span>Đang gửi đơn…</span>
-                    ) : (
-                      <>
-                        <span>
-                          <strong>Chưa rõ đơn đã tạo hay chưa</strong>
-                          {checkout.failure ? ` (${checkout.failure.message})` : ''}. Bấm Gửi lại: nếu đã tạo, máy chủ trả lại đúng đơn đó, không tạo trùng.
-                        </span>
-                        <button type="button" className="pos-gift-approval-banner__cta" onClick={() => checkout.sellAttemptInFallback(tab, priced)}>
-                          Bán dự phòng
-                        </button>
-                        <button type="button" className="pos-gift-approval-banner__cta" onClick={() => checkout.resend(tab)}>
-                          Gửi lại
-                        </button>
-                      </>
-                    )}
-                  </div>
+                  <PendingOrderBanner
+                    sending={checkout.sending}
+                    failureNote={checkout.failure ? ` (${checkout.failure.message})` : ''}
+                    onFallbackSell={() => checkout.sellAttemptInFallback(tab, priced)}
+                    onResend={() => checkout.resend(tab)}
+                  />
                 )}
                 <LegacyCartTable priced={priced} />
               </>
@@ -497,161 +362,37 @@ export default function SaleScreen() {
           </main>
 
           <section className="pos-compact-panel pos-compact-panel--footer">
-            <div className="pos-compact-customer">
-              <div className="pos-compact-customer__grid">
-                <div className="pos-compact-customer__main">
-                  <LegacyCustomerSearch ref={customerRef} />
-                  <div className="pos-compact-customer__actions pos-compact-customer__actions--inline">
-                    <button type="button" className="pos-compact-menu__btn pos-compact-customer-action w-full" onClick={() => void navigate('/orders')}>
-                      Khách mua hôm nay
-                    </button>
-                    <button
-                      type="button"
-                      className="pos-compact-menu__btn pos-compact-customer-action"
-                      title={c?.phone ? 'Lịch sử mua của khách đang chọn — chỉ tại shop này' : 'Mở sổ khách hàng của shop này'}
-                      onClick={() => void navigate(c?.phone ? `/customers?q=${encodeURIComponent(c.phone)}` : '/customers')}
-                    >
-                      Lịch sử khách tại shop
-                    </button>
-                    <button type="button" className="pos-compact-menu__btn pos-compact-customer-action" title="Tra lịch sử mua của khách trên toàn hệ thống, gồm cả shop này" onClick={() => void navigate('/customer-lookup')}>
-                      Lịch sử toàn quốc
-                    </button>
-                  </div>
-                </div>
-                <div className="pos-compact-customer__details" style={{ gap: '8px 10px' }}>
-                  {(
-                    [
-                      ['Mã KH', c ? (c.id ? c.phone || c.id : 'Khách mới') : 'KL'],
-                      ['Tên KH', c?.name ?? 'Bán cho người tiêu dùng'],
-                      ['Địa chỉ', ''],
-                      ['MST', c?.taxCode ?? ''],
-                      ['Email', ''],
-                    ] as const
-                  ).map(([label, value]) => (
-                    <div key={label} className="pos-compact-field" style={label === 'Email' ? { gridColumn: 'span 2' } : undefined}>
-                      <label className="pos-compact-field__label">{label}</label>
-                      <div className="pos-compact-field__input-wrap">
-                        <input type="text" readOnly className="pos-compact-input pos-compact-input--inline-edit" value={value} />
-                        {label !== 'Mã KH' && (
-                          <button type="button" className="pos-compact-field__edit-btn" disabled title="Sửa thông tin khách ở màn Khách hàng (máy bán nối kế toán chưa sửa tại chỗ)">
-                            Sửa
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <aside className="pos-compact-summary" aria-label="Thanh toán">
-              <div className="pos-compact-field">
-                <div className="pos-compact-note-head">
-                  <label className="pos-compact-field__label" htmlFor="pos-legacy-note">
-                    Ghi chú tổng
-                  </label>
-                  <button type="button" className="pos-compact-note-expand" title="Mở rộng để nhập ghi chú dài" onClick={() => setNoteOpen(true)}>
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-                    </svg>
-                    <span>Mở rộng</span>
-                  </button>
-                </div>
-                <textarea id="pos-legacy-note" className="pos-compact-textarea" placeholder="Ghi chú hóa đơn..." readOnly={locked} value={tab.note} onChange={(e) => setNote(tab.id, e.target.value)} />
-              </div>
-              <div className={`pos-compact-summary__totals${payMini ? ' is-mini' : ''}`}>
-                <div className="pos-pay-tools">
-                  <button type="button" className="pos-pay-tool" onClick={() => setPayMini((m) => !m)}>
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                      <path d={payMini ? 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7' : 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7'} />
-                    </svg>
-                    <span>{payMini ? 'Mở rộng' : 'Thu gọn'}</span>
-                  </button>
-                </div>
-                <div className="pos-compact-summary__line pos-pay-detail">
-                  <span>Tiền hàng</span>
-                  <strong>{formatVnd(grossTotal)}</strong>
-                </div>
-                <div className="pos-compact-summary__line pos-pay-detail">
-                  <span>Chiết khấu</span>
-                  <strong>{formatVnd(discountTotal)}</strong>
-                </div>
-                <div className="pos-compact-summary__line pos-compact-summary__line--grand">
-                  <span>{tab.exchange || brandPaid ? 'Khách phải trả' : 'Tổng thanh toán'}</span>
-                  <strong data-testid="pay-total">{formatVnd(tab.exchange || brandPaid ? payTotal : totals.total)} đ</strong>
-                </div>
-                {vouchersApplied.uses.length > 0 && (
-                  <div className="pos-offset-strip" data-testid="voucher-lines">
-                    {vouchersApplied.uses.map((u) => (
-                      <div key={u.code} className="pos-offset-strip__line">
-                        <span>{voucherLabel(u)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {tab.exchange && (
-                  <div className="pos-offset-strip">
-                    <div className="pos-offset-strip__line">
-                      <span>
-                        Phiếu hoàn <strong>{tab.exchange.orderCode}</strong>
-                      </span>
-                      <strong>−{formatVnd(credit)}</strong>
-                    </div>
-                    <div className="pos-offset-strip__line">
-                      <span>Hàng bán mới</span>
-                      <strong>{formatVnd(totals.total)}</strong>
-                    </div>
-                    {totals.total < credit && <p className="pos-offset-strip__warning">Hàng bán mới chưa đủ bù phiếu hoàn. Chọn thêm hàng cho đủ, hoặc bấm "Bỏ phần hoàn".</p>}
-                  </div>
-                )}
-                {totals.untaxedSkus.length > 0 && <p className="pos-offset-strip__warning">Có {totals.untaxedSkus.length} mã chưa khai thuế, chưa bán được.</p>}
-                <button
-                  type="button"
-                  className={`pos-compact-menu__btn pos-compact-menu__btn--light${promoCount > 0 ? ' pos-compact-promo-trigger' : ''}`}
-                  disabled={tab.lines.length === 0}
-                  title={tab.lines.length === 0 ? 'Thêm hàng vào giỏ trước' : 'Xem khuyến mãi, quà, điểm thành viên của hoá đơn'}
-                  onClick={() => {
-                    promoSeen.current.set(tab.id, rowsSignature(promoRows))
-                    setPromoOpen(true)
-                  }}
-                >
-                  <span className="inline-flex items-center gap-1.5">Khuyến mãi</span>
-                  {promoCount > 0 && <span className="ml-1 rounded-full bg-white/80 px-1.5 py-0.5 text-xs">{promoCount}</span>}
-                </button>
-                <button type="button" className="pos-compact-submit" disabled={!canPay} title={payBlocked || undefined} onClick={payByMethod}>
-                  {verifying ? 'Đang kiểm tra tồn…' : 'Thanh toán'}
-                </button>
-                <button
-                  type="button"
-                  className="pos-compact-menu__btn pos-compact-menu__btn--light"
-                  disabled={!canPay || !!tab.exchange}
-                  title={payBlocked || (tab.exchange ? 'Đổi hàng không ghi nợ' : 'Ghi phiếu bán nợ — thu tiền của khách sau (không sinh phiếu thu)')}
-                  onClick={() => void openPayment('credit')}
-                >
-                  Ghi (thu sau)
-                </button>
-              </div>
-            </aside>
+            <SaleCustomerBlock customerRef={customerRef} customer={tab.customer} onNavigate={(path) => void navigate(path)} />
+            <SalePaymentSummary
+              note={tab.note}
+              locked={locked}
+              onNoteChange={(note) => setNote(tab.id, note)}
+              onExpandNote={() => setNoteOpen(true)}
+              grossTotal={grossTotal}
+              discountTotal={discountTotal}
+              customerPays={!!(tab.exchange || brandPaid)}
+              payAmount={tab.exchange || brandPaid ? payTotal : totals.total}
+              voucherUses={vouchersApplied.uses}
+              exchange={tab.exchange && { orderCode: tab.exchange.orderCode, credit }}
+              saleTotal={totals.total}
+              untaxedCount={totals.untaxedSkus.length}
+              promoCount={promoCount}
+              hasLines={tab.lines.length > 0}
+              canPay={canPay}
+              payBlocked={payBlocked}
+              verifying={verifying}
+              onOpenPromo={() => {
+                promoSeen.current.set(tab.id, rowsSignature(promoRows))
+                setPromoOpen(true)
+              }}
+              onPay={payByMethod}
+              onCredit={() => void openPayment('credit')}
+            />
           </section>
         </div>
       </div>
 
-      {/* Hộp khuyến mãi không chặn màn (như popup màn cũ): thu ngân vừa chọn quà vừa sửa giỏ, bấm ngoài không đóng hộp. */}
-      <Dialog open={promoOpen} onOpenChange={setPromoOpen} modal={false}>
-        <DialogContent
-          className="top-24 right-4 left-auto max-h-[calc(100dvh-8rem)] translate-x-0 translate-y-0 overflow-y-auto sm:max-w-xl"
-          onInteractOutside={(e) => e.preventDefault()}
-        >
-          <DialogHeader>
-            <DialogTitle>Khuyến mãi</DialogTitle>
-            <DialogDescription>Chọn quà tặng / giá khuyến mãi trước khi thanh toán</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <LoyaltyPanel tab={tab} loyalty={loyalty} />
-            <VoucherPanel tab={tab} applied={vouchersApplied} />
-            <PromotionPanel tab={tab} outcome={promos.outcome} loading={promos.loading} coreApplied={promos.coreApplied} onOpenTable={openPromoTable} />
-          </div>
-        </DialogContent>
-      </Dialog>
+      <PromoQuickDialog open={promoOpen} onOpenChange={setPromoOpen} tab={tab} loyalty={loyalty} vouchers={vouchersApplied} promos={promos} onOpenTable={openPromoTable} />
       <PromotionDialog
         open={promoTableOpen}
         onOpenChange={setPromoTableOpen}
@@ -667,83 +408,32 @@ export default function SaleScreen() {
           void openPayment(promoNext.current)
         }}
       />
-      <Dialog open={noteOpen} onOpenChange={setNoteOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Ghi chú tổng</DialogTitle>
-            <DialogDescription>Ghi chú của hoá đơn, in trên bill và gửi kèm đơn</DialogDescription>
-          </DialogHeader>
-          <textarea className="pos-compact-textarea" style={{ minHeight: '40vh' }} aria-label="Ghi chú tổng (mở rộng)" autoFocus readOnly={locked} value={tab.note} onChange={(e) => setNote(tab.id, e.target.value)} />
-        </DialogContent>
-      </Dialog>
-      <VerifyDialog
-        changes={issues.changes}
-        blockers={issues.blockers}
-        onClose={() => setIssues({ changes: [], blockers: [] })}
+      <NoteDialog open={noteOpen} onOpenChange={setNoteOpen} note={tab.note} locked={locked} onNoteChange={(note) => setNote(tab.id, note)} />
+      <CheckoutDialogs
+        checkout={checkout}
+        issues={issues}
+        onCloseIssues={() => setIssues({ changes: [], blockers: [] })}
         onRemoveBlocked={removeBlocked}
-      />
-      <CashDialog
-        open={payOpen === 'cash'}
-        onOpenChange={(o) => setPayOpen(o ? 'cash' : null)}
-        total={payTotal}
-        onSwitchToSplit={() => setPayOpen('split')}
-        onConfirm={(cashGiven) => {
+        payOpen={payOpen}
+        onPayOpenChange={setPayOpen}
+        payTotal={payTotal}
+        splitMethods={splitMethods}
+        onPayCash={(cashGiven) => {
           setPayOpen(null)
           checkout.pay(tab, { mode: 'cash', cashGiven }, priced, usedVoucherCodes)
         }}
-      />
-      <SplitDialog
-        open={payOpen === 'split'}
-        onOpenChange={(o) => setPayOpen(o ? 'split' : null)}
-        total={payTotal}
-        methods={splitMethods}
-        onConfirm={(parts) => {
+        onPaySplit={(parts) => {
           setPayOpen(null)
           checkout.pay(tab, { mode: 'split', parts }, priced, usedVoucherCodes)
         }}
-      />
-      {afterPayEinvoice && !einvoiceOrder ? (
-        <EinvoiceDialog
-          order={afterPayEinvoice}
-          onPrint={printBill}
-          onClose={() => setEinvoiceHandled(afterPayEinvoice.id)}
-          onBuyerError={(order, message) => setEinvoiceOrder({ order, message })}
-        />
-      ) : (
-        <EinvoiceDialog
-          order={einvoiceOrder?.order ?? null}
-          {...(einvoiceOrder?.message ? { message: einvoiceOrder.message } : {})}
-          onClose={() => setEinvoiceOrder(null)}
-          onBuyerError={(order, message) => setEinvoiceOrder({ order, message })}
-        />
-      )}
-      <QrDialog
-        order={checkout.qrPending?.order ?? null}
-        onPaid={checkout.qrPaid}
-        onCancelled={(o) => {
-          checkout.closeQr()
-          toast.message(`Đã huỷ đơn ${o.code}`)
-        }}
-        onClose={() => {
-          const code = checkout.qrPending?.order.code
-          checkout.closeQr()
-          toast.message(`Đơn ${code} vẫn chờ chuyển khoản. Mở lại ở màn Đơn hàng.`)
-        }}
-      />
-      <ResultDialog
-        result={afterPayEinvoice ? null : checkout.result}
+        afterPayEinvoice={afterPayEinvoice}
+        einvoiceOrder={einvoiceOrder}
+        onEinvoiceOrderChange={setEinvoiceOrder}
+        onEinvoiceHandled={setEinvoiceHandled}
         receipt={receipt}
         zReceipt={zReceipt}
         onPrint={printBill}
-        onEinvoice={() => {
-          const o = checkout.result?.order
-          checkout.clearResult()
-          if (o) setEinvoiceOrder({ order: o })
-        }}
-        onClose={() => {
-          checkout.clearResult()
-          searchRef.current?.focus()
-        }}
+        onResultClosed={() => searchRef.current?.focus()}
       />
     </div>
   )

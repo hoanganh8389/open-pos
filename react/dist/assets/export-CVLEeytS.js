@@ -1,1 +1,0 @@
-import{n as e,t}from"./xlsx-QZ4tHslW.js";var n=(n,r)=>{let i=document.getElementById(n);if(!i)return!1;try{return e(t.table_to_book(i,{sheet:`Sheet1`}),`${r}.xlsx`),!0}catch(e){return console.error(`Lỗi khi xuất file Excel:`,e),!1}};export{n as t};

@@ -65,7 +65,8 @@ src/core/messages/   câu thông báo tiếng Việt theo mã lỗi
 src/mocks/           🧪 fake API: handlers/group-a (danh mục, tồn), handlers/group-b (phiên, bootstrap, đơn), db.ts, scenarios.ts
 src/components/ui/   component shadcn/ui (Radix). Thêm: npx shadcn@latest add <tên>
 src/features/        màn hình mới theo nghiệp vụ
-src/pages, components/, store/, data/   prototype cũ (JS), chuyển dần sang khung trên
+src/shared/ui/pos/   khối dựng màn bán giống màn POS cũ (PosButton, PosInput, PosField, PosTable…): lớp CSS pos-* của nút / ô / bảng chỉ khai ở đây
+src/data/            JSON chụp dữ liệu website (scripts/ sinh ra); màn prototype cũ (pages/, store/…) đã bỏ 25/11/2026
 ```
 
 ## Quy ước giao diện (D18)
