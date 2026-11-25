@@ -22,6 +22,8 @@ export class ApiError extends Error {
   readonly code: string
   readonly status: number
   readonly details: unknown
+  /** [2026-11-25 Võ Hoàng] Câu lỗi nguyên văn của máy chủ (mã có câu cố định như FORBIDDEN thì `message` là câu cố định). */
+  readonly serverMessage: string
 
   constructor(status: number, body: ApiErrorBody) {
     super(messageFor(body.code, body.message))
@@ -29,6 +31,7 @@ export class ApiError extends Error {
     this.code = body.code
     this.status = status
     this.details = body.details
+    this.serverMessage = body.message ?? ''
   }
 
   /** Lỗi mạng / server tạm thời: được tự gửi lại với cùng Idempotency-Key. */

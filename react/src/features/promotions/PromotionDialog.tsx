@@ -1,7 +1,8 @@
 import { useState, type KeyboardEvent } from 'react'
-import { Search, X } from 'lucide-react'
+import { ArrowRightLeft, Search, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { toggleRow } from '@tgs/pos-core'
+import { useBootstrap } from '@/api/hooks'
 import type { Product } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,7 +12,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { isLocked, type InvoiceTab } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
 import { cn } from '@/lib/utils'
-import { filterRows, money, pendingCount, toggleExcluded, typeLabel, type PromoTableRow } from './promoTable'
+import { GiftTransferDialog } from './GiftTransferDialog'
+import type { GiftTransferTarget } from './giftTransfer'
+import { filterRows, giftShortQty, money, pendingCount, toggleExcluded, typeLabel, type PromoTableRow } from './promoTable'
 import { usePromoTableRows } from './usePromoTableRows'
 import type { TabPromotionState } from './usePromotions'
 
@@ -89,6 +92,10 @@ function PromotionTable({
   const locked = isLocked(tab)
   const promo = tab.promo ?? { selected: {}, coupons: [], cartSig: '' }
   const canProceed = !locked && tab.lines.length > 0 && !promos.loading && pending === 0
+  // [2026-11-25 Võ Hoàng] Quà HẾT TỒN / thiếu ở kho quà (KKM) của shop: nút "Chuyển sang kho quà" lập phiếu chuyển kho từ kho bán (đóng góp).
+  const boot = useBootstrap().data
+  const giftPlace = boot?.warehouses?.gift && boot.warehouses.sale ? { branchCode: boot.branch.code, saleWarehouse: boot.warehouses.sale, giftWarehouse: boot.warehouses.gift } : null
+  const [transfer, setTransfer] = useState<GiftTransferTarget | null>(null)
 
   function toggleKey(key: string, row: PromoTableRow | undefined) {
     if (promos.core) {
@@ -242,6 +249,20 @@ function PromotionTable({
                     <TableCell className="max-w-80 whitespace-normal">
                       <div>{r.name}</div>
                       {r.note && <div className={cn('text-xs', r.kind === 'skipped' ? 'text-destructive' : 'text-muted-foreground')}>{r.note}</div>}
+                      {giftPlace && giftShortQty(r) > 0 && (
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          className="mt-1"
+                          aria-label={`Chuyển sang kho quà ${r.sku}`}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setTransfer({ sku: r.sku, name: r.name, unitName: r.unitName, missing: giftShortQty(r) })
+                          }}
+                        >
+                          <ArrowRightLeft /> Chuyển sang kho quà
+                        </Button>
+                      )}
                     </TableCell>
                     <TableCell>{r.unitName}</TableCell>
                     <TableCell className="text-right">{r.giftQty ?? ''}</TableCell>
@@ -301,6 +322,8 @@ function PromotionTable({
           </Button>
         </div>
       </DialogFooter>
+      {/* Ngoài khối bắt Enter của hộp khuyến mãi: Enter trong hộp chuyển kho không được bấm "Tiến hành thanh toán". */}
+      {giftPlace && <GiftTransferDialog target={transfer} place={giftPlace} onOpenChange={(o) => !o && setTransfer(null)} />}
     </>
   )
 }

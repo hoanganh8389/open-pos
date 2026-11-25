@@ -470,11 +470,13 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
      * điểm của khách ở module loyalty (NT-BH-020). Đổi qua filter tgs_pos_react_ticket_perms.
      * [2026-11-25 Võ Hoàng] Đăng ký max: thêm MAX_REQUEST_PERMS — mọi nhân viên POS (kể cả thu ngân) lập / sửa nháp / gửi / huỷ nháp phiếu
      * đăng ký tồn max ở MH17 của kế toán; không có quyền duyệt (mua-hang:dang-ky-max-duyet — kế toán / mua hàng duyệt ở MH17).
+     * [2026-11-25 Võ Hoàng] Chuyển sang kho quà: thêm GIFT_TRANSFER_PERMS — mọi nhân viên POS (kể cả thu ngân) lập phiếu chuyển kho KHO01
+     * từ kho bán sang kho quà (KKM) của shop ngay trong hộp chọn quà; không có quyền sửa / nhận / huỷ phiếu chuyển kho.
      */
     private static function default_perms()
     {
         $base = defined('TGS_POS_API_BASE') ? (string) TGS_POS_API_BASE : '';
-        return preg_match('#/m/?$#', $base) ? array_merge(['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read'], self::MAX_REQUEST_PERMS) : [];
+        return preg_match('#/m/?$#', $base) ? array_merge(['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read'], self::MAX_REQUEST_PERMS, self::GIFT_TRANSFER_PERMS) : [];
     }
 
     /**
@@ -482,6 +484,12 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
      * trong sổ quyền (isKnownPermission) — phân hệ Mua hàng tắt thì các quyền này tự bị bỏ, màn Đăng ký max báo không có quyền.
      */
     const MAX_REQUEST_PERMS = ['mua-hang:dang-ky-max-xem', 'mua-hang:dang-ky-max-lap', 'mua-hang:dang-ky-max-sua', 'mua-hang:dang-ky-max-huy'];
+
+    /**
+     * [2026-11-25 Võ Hoàng] Quyền KHO01 "Phiếu chuyển kho" (phân hệ Kho của kế toán, man-hinh-kho.ts): xem, lập — để máy bán chuyển hàng từ
+     * kho bán sang kho quà (KKM) khi quà báo "HẾT TỒN". Cùng chi nhánh nên lập là nhận luôn. Phân hệ Kho tắt thì Core tự bỏ hai quyền này.
+     */
+    const GIFT_TRANSFER_PERMS = ['kho:chuyen-kho-xem', 'kho:chuyen-kho-lap'];
 
     /** Cùng khuôn vé của tgs_accounting_bridge: base64url(JSON) . base64url(HMAC-SHA256). */
     public static function ticket()

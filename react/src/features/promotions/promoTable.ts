@@ -214,3 +214,10 @@ export function needsPromoReview(rows: readonly PromoTableRow[], seen: string | 
 }
 
 export const money = (v: number | null) => (v === null ? '' : formatVnd(v))
+
+// [2026-11-25 Võ Hoàng] Chuyển sang kho quà: số quà còn thiếu ở kho quà của dòng (0 = đủ / không phải dòng quà / chưa biết tồn) (đóng góp)
+/** Dòng quà HẾT TỒN hoặc tồn ít hơn SL tặng: số còn thiếu (SL tặng − tồn kho quà, tồn âm tính như 0). */
+export function giftShortQty(r: PromoTableRow): number {
+  if (r.kind !== 'gift' || r.stock === null || r.giftQty === null) return 0
+  return Math.max(0, r.giftQty - Math.max(0, r.stock))
+}
