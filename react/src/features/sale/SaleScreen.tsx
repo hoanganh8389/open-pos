@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
 import { hasEinvoice } from '@/api/einvoice'
@@ -27,8 +26,9 @@ import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { applyShopVouchers, voucherCodes } from '@/features/voucher/shopVoucher'
 import { LegacyCartTable } from './legacy/LegacyCartTable'
-import { LegacyHeader, LegacyPageTabs } from './legacy/LegacyHeader'
-import { legacyHeaderHtml } from './legacy/legacyHeaderHtml'
+import { LegacyPageTabs } from './legacy/LegacyHeader'
+import { headerData } from './header/headerData'
+import { PosHeader } from './header/PosHeader'
 import { LegacyInvoiceTabs } from './legacy/LegacyInvoiceTabs'
 import { PageTabHost } from './legacy/PageTabHost'
 import { ExchangeBanner, PendingOrderBanner } from './parts/SaleBanners'
@@ -52,7 +52,6 @@ type PayMode = 'cash' | 'split' | 'qr' | 'credit'
 
 export default function SaleScreen() {
   const boot = useBootstrap()
-  const navigate = useNavigate()
   const searchRef = useRef<HTMLInputElement>(null)
   const customerRef = useRef<HTMLInputElement>(null)
   const ready = useCart((s) => s.ready)
@@ -283,7 +282,8 @@ export default function SaleScreen() {
   const promoCount = (promos.coreApplied?.length ?? 0) || (promos.outcome?.rows.length ?? 0)
   const canPay = ready && !locked && tab.lines.length > 0 && !verifying
   const payBlocked = !ready ? 'Đang tải giỏ hàng' : locked ? 'Hoá đơn đang chờ máy chủ xác nhận' : tab.lines.length === 0 ? 'Giỏ hàng trống' : verifying ? 'Đang kiểm tra tồn…' : ''
-  const hasLegacyHeader = legacyHeaderHtml() !== null
+  const header = headerData()
+  const hasLegacyHeader = header !== null
 
   // Chọn hàng ở ô tìm (bấm dòng gợi ý / quét mã): hoá đơn đang chờ máy chủ thì không thêm; vượt tồn thì báo, không thêm.
   function addFromSearch(p: Product) {
@@ -299,9 +299,9 @@ export default function SaleScreen() {
       <div className={`pos-compact-shell flex-1 min-w-0 h-full${BOOT?.shellClass ? ` ${BOOT.shellClass}` : ''}${focus ? ' is-focus-mode' : ''}`}>
         <div className="pos-compact-shell__grid">
           <section className="pos-compact-panel pos-compact-panel--header">
-            {hasLegacyHeader ? (
+            {header ? (
               <>
-                <LegacyHeader />
+                <PosHeader data={header} />
                 <LegacyPageTabs />
               </>
             ) : (
@@ -362,7 +362,7 @@ export default function SaleScreen() {
           </main>
 
           <section className="pos-compact-panel pos-compact-panel--footer">
-            <SaleCustomerBlock customerRef={customerRef} customer={tab.customer} onNavigate={(path) => void navigate(path)} />
+            <SaleCustomerBlock customerRef={customerRef} customer={tab.customer} />
             <SalePaymentSummary
               note={tab.note}
               locked={locked}

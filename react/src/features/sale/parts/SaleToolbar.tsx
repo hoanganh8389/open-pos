@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { KETOAN_MODULE } from '@/api/client'
 import type { Bootstrap, Product } from '@/api/types'
 import { PosButton, PosField, PosInput, PosSelect } from '@/shared/ui/pos'
+import { useOpenPage } from '../header/openPage'
 import { LegacyProductSearch } from '../legacy/LegacyProductSearch'
 
 // Hàng ô ở đầu màn bán (như màn cũ): Lý do xuất · Tìm sản phẩm | Số phiếu xuất · Ngày xuất · Ca làm việc · Hình thức TT · Nguồn bán,
@@ -93,6 +94,7 @@ function ExportReasonField({ reasons, value, disabled, onChange }: { reasons: re
 
 function SaleMetaFields({ boot, bootError, locked, now, payOptions, payMethod, onPayMethodChange, qrOff, saleSource, onSaleSourceChange }: SaleToolbarProps) {
   const nextCode = boot?.reservedCodes.sale[0]
+  const openPage = useOpenPage()
   return (
     <div className="pos-compact-meta-grid">
       <PosField label="Số phiếu xuất">
@@ -109,7 +111,9 @@ function SaleMetaFields({ boot, bootError, locked, now, payOptions, payMethod, o
       </PosField>
       <PosField label="Ca làm việc">
         {boot && !boot.openShift ? (
-          <Link to="/shift" className="pos-compact-input pos-compact-input--attention" title="Bấm để mở ca">
+          // [2026-11-25 Võ Hoàng] Mở ca thành tab Chốt ca trên màn bán (như menu), không rời màn bán; ngoài vỏ WP thì sang /shift.
+          <Link to="/shift" className="pos-compact-input pos-compact-input--attention" title="Bấm để mở ca"
+            onClick={(e) => { e.preventDefault(); openPage('Chốt ca', 'shift') }}>
             Chưa mở ca — bấm để mở ca
           </Link>
         ) : (

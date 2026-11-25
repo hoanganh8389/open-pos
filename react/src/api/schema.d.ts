@@ -3331,6 +3331,1009 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tgs-pos/v1/stock-max/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Site đang mở là kho hay shop + tên (TGS_POS_Stock_Max_Helper — như template cũ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Bối cảnh */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrContext"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/existing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách phiếu đăng ký max hàng có sẵn (AJAX tgs_pos_smr_existing_list_requests; kho thấy phiếu shop con) */
+        get: {
+            parameters: {
+                query?: {
+                    status?: string;
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Phiếu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrExList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Shop tạo phiếu đăng ký max (AJAX tgs_pos_smr_existing_create_request) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SmrExDraft"];
+                };
+            };
+            responses: {
+                /** @description Đã tạo */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrCreated"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/existing/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sản phẩm + max hiện tại của shop (AJAX tgs_pos_smr_existing_products; all=1 lấy toàn bộ, tối đa 20.000) */
+        get: {
+            parameters: {
+                query?: {
+                    search?: string;
+                    all?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sản phẩm */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrExProducts"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/sell-speed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tốc độ bán của nhiều mã (AJAX tgs_pos_smr_sell_speed) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        skus?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Tốc độ bán theo mã (chỉ mã có bán / có số ngày đo riêng) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrSellSpeed"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/sell-speed/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bán theo ngày của một mã (AJAX tgs_pos_smr_sell_speed_detail) */
+        get: {
+            parameters: {
+                query: {
+                    sku: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Bán theo ngày */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrSellSpeedDetail"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/existing/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết phiếu + quyền thao tác (AJAX tgs_pos_smr_existing_get_request) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Phiếu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrExDetail"];
+                    };
+                };
+                404: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/existing/{id}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Shop sửa phiếu chờ duyệt (AJAX tgs_pos_smr_existing_save_request) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SmrExDraft"];
+                };
+            };
+            responses: {
+                /** @description Đã lưu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrSaved"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/existing/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kho lưu max chốt + ghi chú (AJAX tgs_pos_smr_existing_save_warehouse_review) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SmrExReview"];
+                };
+            };
+            responses: {
+                /** @description Đã lưu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrSaved"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/existing/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kho duyệt / huỷ phiếu (AJAX tgs_pos_smr_existing_update_status) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SmrStatusBody"];
+                };
+            };
+            responses: {
+                /** @description Đã đổi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrSaved"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/existing/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kho cập nhật max cho shop (AJAX tgs_pos_smr_existing_apply_request — ghi wp_global_sku_stock_config) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Đã áp dụng */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrApplied"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách phiếu đăng ký max hàng mới (AJAX tgs_pos_smr_list_requests) */
+        get: {
+            parameters: {
+                query?: {
+                    status?: string;
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Phiếu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrNwList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Kho tạo phiếu cho shop con (AJAX tgs_pos_smr_create_request) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SmrNwDraft"];
+                };
+            };
+            responses: {
+                /** @description Đã tạo */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrCreated"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+                500: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/new/shops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shop con thật để chọn (AJAX tgs_pos_smr_payload_shops) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Shop */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrShops"];
+                    };
+                };
+                500: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/new/global-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tìm sản phẩm global (AJAX tgs_pos_smr_search_global_products) */
+        get: {
+            parameters: {
+                query?: {
+                    keyword?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sản phẩm */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrGlobalProducts"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/new/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ma trận phiếu (AJAX tgs_pos_smr_get_request; shop chỉ thấy cột của mình) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Phiếu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrNwDetail"];
+                    };
+                };
+                404: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/new/{id}/cell": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lưu một ô max của shop (AJAX tgs_pos_smr_save_cell) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SmrNwCell"];
+                };
+            };
+            responses: {
+                /** @description Đã lưu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrSaved"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/new/{id}/item-sku": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kho gắn SKU global cho dòng (AJAX tgs_pos_smr_save_item_sku) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        request_item_id: number;
+                        product_sku: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Đã lưu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrNwItemSku"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/new/{id}/item-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kho sửa tên hàng (AJAX tgs_pos_smr_save_item_name) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        request_item_id: number;
+                        product_name: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Đã lưu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrNwItemName"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/new/{id}/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Kho xoá dòng sản phẩm (AJAX tgs_pos_smr_delete_item) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                    itemId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Đã xoá */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            deleted?: boolean;
+                        };
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/new/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kho duyệt / huỷ phiếu (AJAX tgs_pos_smr_update_status) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SmrStatusBody"];
+                };
+            };
+            responses: {
+                /** @description Đã đổi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-max/new/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kho áp dụng max vào cấu hình shop thật (AJAX tgs_pos_smr_apply_request) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Đã áp dụng */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmrApplied"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/shelf-layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cấu hình kệ kiểm kho của shop (AJAX tgs_pos_shelf_layout_get) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kệ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ShelfLayout"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Lưu cấu hình kệ; mảng rỗng = xoá (AJAX tgs_pos_shelf_layout_save) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        shelves: components["schemas"]["Shelf"][];
+                    };
+                };
+            };
+            responses: {
+                /** @description Đã lưu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ShelfLayout"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/shelf-layout/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shop khác đã có cấu hình kệ để tham khảo (AJAX tgs_pos_shelf_layout_sources) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Shop */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ShelfSources"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/shelf-layout/from/{blogId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lấy mẫu kệ của shop khác về trình sửa (AJAX tgs_pos_shelf_layout_from; chưa lưu) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    blogId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kệ của shop kia */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ShelfLayout"];
+                    };
+                };
+                422: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5355,6 +6358,261 @@ export interface components {
             export_ledger_id?: number;
             message: string;
             list_url?: string;
+        };
+        SmrId: number | string;
+        SmrNum: number | string | null;
+        SmrContext: {
+            blog_id: number;
+            blog_name: string;
+            is_warehouse: boolean;
+        };
+        SmrExRow: {
+            request_id: components["schemas"]["SmrId"];
+            request_code: string;
+            request_title?: string | null;
+            status: string;
+            status_label?: string;
+            shop_blog_name_cache?: string | null;
+            item_count?: components["schemas"]["SmrNum"];
+            changed_count?: components["schemas"]["SmrNum"];
+            note?: string | null;
+            warehouse_note?: string | null;
+            summary?: string | null;
+            created_at?: string | null;
+            updated_at?: string | null;
+        };
+        SmrExList: {
+            items: components["schemas"]["SmrExRow"][];
+        };
+        SmrExProduct: {
+            product_sku: string;
+            product_name: string;
+            current_max_qty: string;
+        };
+        SmrExProducts: {
+            items: components["schemas"]["SmrExProduct"][];
+            total_loaded?: number;
+            is_truncated?: boolean;
+        };
+        SmrSellSpeedItem: {
+            avg?: number;
+            window_days?: number;
+            total?: number;
+            days_with_sales?: number;
+            has_sales?: boolean;
+        };
+        SmrSellSpeed: {
+            sell_speed: {
+                [key: string]: components["schemas"]["SmrSellSpeedItem"];
+            } | unknown[];
+            default_window_days?: number;
+        };
+        SmrSellSpeedDay: {
+            date: string;
+            qty: number;
+        };
+        SmrSellSpeedDetail: {
+            days: components["schemas"]["SmrSellSpeedDay"][];
+            total?: number;
+            avg?: number;
+            window_days?: number;
+            sku?: string;
+        };
+        SmrExItem: {
+            item_id: components["schemas"]["SmrId"];
+            product_sku: string;
+            product_name?: string | null;
+            current_max_qty?: components["schemas"]["SmrNum"];
+            current_max_qty_display?: string;
+            latest_max_qty?: string;
+            proposed_max_qty?: components["schemas"]["SmrNum"];
+            proposed_max_qty_display?: string;
+            warehouse_max_qty?: components["schemas"]["SmrNum"];
+            warehouse_max_qty_display?: string;
+            shop_note?: string | null;
+            warehouse_note?: string | null;
+            snapshot_changed?: boolean;
+        };
+        SmrLog: {
+            action?: string | null;
+            created_at?: string | null;
+            actor_user_id?: components["schemas"]["SmrNum"];
+            actor_blog_id?: components["schemas"]["SmrNum"];
+            note?: string | null;
+            new_value?: string | null;
+        };
+        SmrExStats: {
+            item_count?: number;
+            snapshot_changed?: number;
+        };
+        SmrExDetail: {
+            request: components["schemas"]["SmrExRow"];
+            items: components["schemas"]["SmrExItem"][];
+            logs: components["schemas"]["SmrLog"][];
+            stats?: components["schemas"]["SmrExStats"];
+            can_shop_edit?: boolean;
+            can_warehouse_review?: boolean;
+            can_apply?: boolean;
+            export_url?: string;
+        };
+        SmrExDraftItem: {
+            product_sku: string;
+            proposed_max_qty?: number | string;
+            shop_note?: string;
+        };
+        SmrExDraft: {
+            request_title?: string;
+            note?: string;
+            items: components["schemas"]["SmrExDraftItem"][];
+        };
+        SmrExReviewItem: {
+            item_id: components["schemas"]["SmrId"];
+            warehouse_max_qty?: string;
+            warehouse_note?: string;
+        };
+        SmrExReview: {
+            warehouse_note?: string;
+            items: components["schemas"]["SmrExReviewItem"][];
+        };
+        SmrStatusBody: {
+            /** @enum {string} */
+            status: "approved" | "cancelled";
+        };
+        SmrCreated: {
+            request_id: number;
+            export_url?: string;
+        };
+        SmrSaved: {
+            saved?: boolean;
+        };
+        SmrApplied: {
+            applied_count: number;
+        };
+        SmrNwRow: {
+            request_id: components["schemas"]["SmrId"];
+            request_code: string;
+            request_title?: string | null;
+            status: string;
+            status_label?: string;
+            item_count?: components["schemas"]["SmrNum"];
+            shop_count?: components["schemas"]["SmrNum"];
+            real_shop_count?: components["schemas"]["SmrNum"];
+            filled_cells?: components["schemas"]["SmrNum"];
+        };
+        SmrNwList: {
+            items: components["schemas"]["SmrNwRow"][];
+        };
+        SmrShop: {
+            blog_id: components["schemas"]["SmrId"];
+            name: string;
+            code?: string | null;
+            site_url?: string | null;
+        };
+        SmrShops: {
+            real_shops: components["schemas"]["SmrShop"][];
+            is_warehouse?: boolean;
+        };
+        SmrGlobalProduct: {
+            global_product_name_id: number;
+            global_product_sku: string;
+            global_product_name: string;
+            global_product_thumbnail?: string;
+            global_product_barcode_main?: string;
+            global_product_price_after_tax?: number;
+        };
+        SmrGlobalProducts: {
+            items: components["schemas"]["SmrGlobalProduct"][];
+        };
+        SmrNwItem: {
+            request_item_id: components["schemas"]["SmrId"];
+            global_product_name_id?: components["schemas"]["SmrNum"];
+            product_sku?: string | null;
+            product_name?: string | null;
+            thumbnail_url?: string | null;
+            suggested_price?: components["schemas"]["SmrNum"];
+        };
+        SmrNwShop: {
+            request_shop_id: components["schemas"]["SmrId"];
+            target_blog_id: components["schemas"]["SmrId"];
+            target_blog_code_cache?: string | null;
+            target_blog_name_cache?: string | null;
+        };
+        SmrNwValue: {
+            max_qty?: components["schemas"]["SmrNum"];
+            note?: string | null;
+        };
+        SmrNwRequest: {
+            request_id: components["schemas"]["SmrId"];
+            request_code?: string;
+            request_title?: string | null;
+            status: string;
+            status_label?: string;
+            source_blog_id?: components["schemas"]["SmrId"];
+            source_blog_name_cache?: string | null;
+        };
+        SmrNwDetail: {
+            request: components["schemas"]["SmrNwRequest"];
+            items: components["schemas"]["SmrNwItem"][];
+            shops: components["schemas"]["SmrNwShop"][];
+            /** @description values[request_item_id][request_shop_id] (PHP trả [] khi rỗng) */
+            values: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["SmrNwValue"];
+                };
+            } | unknown[];
+            logs: components["schemas"]["SmrLog"][];
+            export_url?: string;
+        };
+        SmrNwProduct: {
+            global_product_name_id?: number | string;
+            product_name: string;
+            thumbnail_url: string;
+            suggested_price?: number | string;
+            supplier_barcode?: string;
+            product_description?: string;
+        };
+        SmrNwDraft: {
+            request_title?: string;
+            note?: string;
+            products: components["schemas"]["SmrNwProduct"][];
+            shop_ids: number[];
+        };
+        SmrNwCell: {
+            request_item_id: number;
+            request_shop_id: number;
+            max_qty: string;
+            note?: string;
+            /** @enum {string} */
+            source?: "warehouse" | "shop";
+        };
+        SmrNwItemSku: {
+            saved?: boolean;
+            product_sku?: string;
+            global_product_name_id?: number | string;
+        };
+        SmrNwItemName: {
+            saved?: boolean;
+            product_name?: string;
+        };
+        Shelf: {
+            name: string;
+            skus: string[];
+        };
+        ShelfLayout: {
+            shelves: components["schemas"]["Shelf"][];
+            updated_at?: string;
+            message?: string;
+            shop?: string;
+        };
+        ShelfSource: {
+            blog_id: number;
+            name: string;
+            count: number;
+            shelves: number;
+            updated_at?: string;
+        };
+        ShelfSources: {
+            sources: components["schemas"]["ShelfSource"][];
         };
     };
     responses: {

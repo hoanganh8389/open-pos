@@ -44,6 +44,10 @@ const StockReportPage = lazy(() => import('@/features/khoTonXuat/StockReportPage
 const StockLedgerPage = lazy(() => import('@/features/khoTonXuat/StockLedgerPage'))
 const StockCardPage = lazy(() => import('@/features/khoTonXuat/StockCardPage'))
 const AdjustmentExportPage = lazy(() => import('@/features/khoTonXuat/AdjustmentExportPage'))
+// [2026-11-25 Võ Hoàng] Thiết lập: đăng ký max hàng có sẵn / hàng mới, sắp xếp kệ kiểm kho (đóng góp)
+const StockMaxExistingPage = lazy(() => import('@/features/thietLap/StockMaxExistingPage'))
+const StockMaxNewPage = lazy(() => import('@/features/thietLap/StockMaxNewPage'))
+const ShelfLayoutPage = lazy(() => import('@/features/thietLap/ShelfLayoutPage'))
 // [2026-11-25 Võ Hoàng] Kho: tạo / sửa đề nghị chuyển kho (?edit_po_id=) (đóng góp)
 const TransferRequestFormPage = lazy(() => import('@/features/khoChuyen/TransferRequestFormPage'))
 
@@ -87,6 +91,9 @@ export const router = createBrowserRouter(
         { path: 'stock-ledger', element: <StockLedgerPage /> },
         { path: 'stock-card', element: <StockCardPage /> },
         { path: 'adjustment-export', element: <AdjustmentExportPage /> },
+        { path: 'stock-max-existing', element: <StockMaxExistingPage /> },
+        { path: 'stock-max-new', element: <StockMaxNewPage /> },
+        { path: 'shelf-layout', element: <ShelfLayoutPage /> },
         { path: 'transfer-request-form', element: <TransferRequestFormPage /> },
         { path: 'dev/api', element: <ApiCheckPage /> },
         { path: '*', element: <NotFound /> },

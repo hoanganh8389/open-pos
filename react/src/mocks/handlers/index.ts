@@ -13,6 +13,7 @@ import { wpPaymentsHandlers } from './group-b/wpPayments'
 import { wpKhoChuyenHandlers } from './group-b/wpKhoChuyen'
 import { wpQuyHandlers } from './group-b/wpQuy'
 import { wpKhoTonXuatHandlers } from './group-b/wpKhoTonXuat'
+import { wpThietLapHandlers } from './group-b/wpThietLap'
 import { wpDeNghiHandlers } from './group-b/wpDeNghi' // [2026-11-25 Võ Hoàng] form tạo / sửa đề nghị chuyển kho
 
 // Nhóm endpoint giả. Chế độ hybrid: nhóm nào có tên trong VITE_API_REAL thì không giả,
@@ -32,7 +33,8 @@ const groups = {
   wpCustomer: wpCustomerHandlers,
   /** Màn thay trang phụ — REST tgs-pos/v1 của WP: Sổ CSKH, nhật ký, cài đặt, giao diện, đào tạo + giao dịch thanh toán, kiểm tra gửi thuế,
    * cấu hình QR. Chạy WP thật thì để `wpBackoffice` trong VITE_API_REAL. */
-  wpBackoffice: [...wpBackofficeHandlers, ...wpPaymentsHandlers, ...wpDeNghiHandlers, ...wpKhoChuyenHandlers, ...wpQuyHandlers, ...wpKhoTonXuatHandlers],
+  // wpDeNghi đứng trước wpKhoChuyen: đường /transfer-requests/:id của wpKhoChuyen sẽ nhận nhầm /transfer-requests/products.
+  wpBackoffice: [...wpBackofficeHandlers, ...wpPaymentsHandlers, ...wpDeNghiHandlers, ...wpKhoChuyenHandlers, ...wpQuyHandlers, ...wpKhoTonXuatHandlers, ...wpThietLapHandlers],
   /** Màn Chính sách bán hàng: GET /policies của Core kế toán. */
   corePolicies: corePolicyHandlers,
 } satisfies Record<string, RequestHandler[]>
