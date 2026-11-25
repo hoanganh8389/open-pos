@@ -1,8 +1,9 @@
 // [2026-11-25 Võ Hoàng] Màn "Kiểm tra gửi thuế" thay trang pos-viettel-tax (danh sách gửi hoá đơn điện tử Viettel) (đóng góp)
 import { useMemo, useState, type ReactNode } from 'react'
-import { SquareArrowOutUpRight } from 'lucide-react'
+import { Lock } from 'lucide-react'
 import { toast } from 'sonner'
 import type { EinvoiceStatusRow } from '@/api/backofficeWp'
+import { useBookClose } from '@/api/hooks/einvoiceThaoTac'
 import { useEinvoiceStatuses } from '@/api/hooks/wpBackoffice'
 import { Button } from '@/components/ui/button'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -12,7 +13,6 @@ import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, DateRange, PageShell } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
-import { openLegacyTaxPage } from './legacyTaxPage'
 import { TaxStatusDetailDialog } from './TaxStatusDetailDialog'
 import {
   ageText,
@@ -31,10 +31,10 @@ import {
   type SummaryFilter,
 } from './taxStatus'
 
-// Giống trang cũ: lọc theo khoảng ngày (mặc định hôm nay, nút "Hôm nay"), dải tổng hợp ba con số (bấm để lọc nhanh), bảng 7 cột;
-// bấm dòng mở chi tiết chứng từ (xem PDF, gửi email). Các thao tác sửa / gửi lại (gửi lại có review dòng hàng, tra số Viettel,
-// đền bù, nhập HĐ thay thế, đổi ngày HĐ, phiếu điều chỉnh hoàn hàng, nhật ký CQT) vẫn ở màn cũ — nút "Mở màn cũ" mở trang cũ
-// thành tab ngay trên máy bán. Bill Z / đơn không còn dòng gửi thuế máy chủ đã loại khỏi danh sách (như màn cũ).
+// Giống trang cũ: lọc theo khoảng ngày (mặc định hôm nay, nút "Hôm nay"), dải tổng hợp ba con số (bấm để lọc nhanh), bảng 7 cột,
+// dải cảnh báo khoá sổ; bấm dòng mở chi tiết chứng từ (bill / phiếu hoàn, PDF, email, gửi lại có xem dòng hàng, tra số Viettel,
+// đền bù, nhập HĐ thay thế, đổi ngày HĐ, phiếu điều chỉnh hoàn hàng, nhật ký CQT — TaxStatusDetailDialog). Bill Z / đơn không còn
+// dòng gửi thuế máy chủ đã loại khỏi danh sách (như màn cũ).
 
 export default function TaxStatusPage() {
   const today = localBusinessDate()
@@ -45,6 +45,7 @@ export default function TaxStatusPage() {
   const items = useMemo(() => list.data?.items ?? [], [list.data])
   const rows = useMemo(() => items.filter((i) => matchSummary(i, chip)), [items, chip])
   const sum = taxSummary(items)
+  const bookClose = useBookClose().data
 
   async function exportExcel() {
     if (!rows.length) return toast.info('Không có chứng từ nào để xuất.')
@@ -67,9 +68,6 @@ export default function TaxStatusPage() {
         <>
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
           <ExportButton onClick={() => void exportExcel()} />
-          <Button size="sm" variant="ghost" onClick={openLegacyTaxPage} title="Gửi lại, tra số Viettel, nhập HĐ thay thế, đổi ngày HĐ, điều chỉnh hoàn hàng…">
-            <SquareArrowOutUpRight /> Mở màn cũ
-          </Button>
         </>
       }
       filters={
@@ -102,6 +100,14 @@ export default function TaxStatusPage() {
         </>
       }
     >
+      {bookClose?.active && (
+        <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+          <Lock className="size-4 shrink-0" />
+          <span>
+            Shop đã KHÓA SỔ đến {bookClose.label}. Phiếu tạo trước-hoặc-bằng thời điểm này KHÔNG gửi/đẩy lại thuế hay HTsoft được nữa (đang chốt dữ liệu đồng bộ).
+          </span>
+        </p>
+      )}
       <PageState
         ready={!!list.data}
         error={list.error}

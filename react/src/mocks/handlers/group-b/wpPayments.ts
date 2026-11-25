@@ -44,7 +44,7 @@ function taxRows(day: string): EinvoiceStatusRow[] {
     { ...base, row_key: 'sale:9103', sale_ledger_id: 9103, local_ledger_code: '26002BT10103', sale_code: '26002BT10103', invoice_state: 'unsent', updated_at: at('11:30:00'), created_at: at('11:30:00') },
     { ...base, row_key: 'sale:9104', sale_ledger_id: 9104, local_ledger_code: '26002BT10104', sale_code: '26002BT10104', invoice_state: 'cqt_error', invoice_no: 'C26MPT00125', error_message: 'Đã phát hành nhưng gửi cơ quan thuế lỗi — cần gửi lại.', updated_at: at('13:05:00'), created_at: at('13:04:00') },
     { ...base, row_key: 'sale:9105', sale_ledger_id: 9105, local_ledger_code: '26002BT10105', sale_code: '26002BT10105', invoice_state: 'issue_error', error_message: 'cURL error 28: Operation timed out', updated_at: at('14:20:00'), created_at: at('14:19:00') },
-    { ...base, row_key: 'return:77', sale_ledger_id: 9101, local_ledger_code: 'PHH-85075817', sale_code: '26002BT10101', document_type: 'return_adjustment', document_type_label: 'Điều chỉnh giảm', invoice_state: 'blocked', updated_at: at('15:00:00'), created_at: at('15:00:00') },
+    { ...base, row_key: 'return:77', queue_id: 77, return_ledger_id: 8801, sale_ledger_id: 9101, local_ledger_code: 'PHH-85075817', sale_code: '26002BT10101', document_type: 'return_adjustment', document_type_label: 'Điều chỉnh giảm', invoice_state: 'blocked', updated_at: at('15:00:00'), created_at: at('15:00:00') },
   ]
 }
 
