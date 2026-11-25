@@ -19,7 +19,8 @@ $PG = '0192f000-0000-7000-8000-' . substr(md5((string) microtime(true)), 0, 12);
 $PHONE = '0988' . rand(100000, 999999);
 $PG2 = '0192f000-0000-7000-9000-' . substr(md5((string) microtime(true)), 0, 12);
 $GUEST_BEFORE = null;
-$old_engine = get_blog_option($BLOG, 'tgs_pos_engine', 'legacy');
+$old_engine = get_blog_option($BLOG, 'tgs_pos_engine', null); // null = shop chưa đặt cờ (chạy theo mặc định)
+function restore_engine($blog, $old) { if ($old === null || $old === false) delete_blog_option($blog, 'tgs_pos_engine'); else update_blog_option($blog, 'tgs_pos_engine', $old); }
 update_blog_option($BLOG, 'tgs_pos_engine', 'react');
 rest_get_server();
 
@@ -162,6 +163,7 @@ try {
     if ($GUEST_BEFORE === 0) $wpdb->query("DELETE FROM {$wpdb->prefix}local_ledger_person WHERE local_ledger_person_code = 'CUS-GUEST'");
     $left = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $L WHERE local_ledger_source_id IN (%s, 'fence-test')", 'pg:' . $PG));
     restore_current_blog();
+    restore_engine($BLOG, $old_engine); // trả cờ cũ — trước đây quên, làm shop thử bị tắt React sau mỗi lần chạy
     echo "Dọn: còn $left phiếu tạm\n";
 }
 echo "$pass PASS, $fail FAIL\n";

@@ -43,6 +43,9 @@ final class TGS_POS_Engine_Switch
 
     public static function engine($blog_id = null)
     {
+        if (class_exists('TGS_POS_React_Shell')) {
+            return TGS_POS_React_Shell::engine($blog_id); // cờ của shop, chưa đặt thì theo mặc định (React khi kế toán đã nối)
+        }
         $v = $blog_id ? TGS_POS_Site::opt((int) $blog_id, self::OPTION, 'legacy') : get_option(self::OPTION, 'legacy');
         return $v === 'react' ? 'react' : 'legacy';
     }
@@ -63,7 +66,9 @@ final class TGS_POS_Engine_Switch
 
     public static function on_add($option, $value)
     {
-        self::record('legacy', (string) $value); // chưa có cờ = POS cũ
+        // Chưa có cờ thì shop đang chạy theo mặc định (React khi kế toán đã nối, không thì POS cũ).
+        $from = class_exists('TGS_POS_React_Shell') ? TGS_POS_React_Shell::default_engine() : 'legacy';
+        self::record($from, (string) $value);
     }
 
     private static function record($from, $to)
