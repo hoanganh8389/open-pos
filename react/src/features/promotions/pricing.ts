@@ -35,6 +35,28 @@ export type PricedLine = {
 /** policyRefs: bản chính sách máy đã dùng để tính (PHASE-031), gửi kèm đơn. */
 export type PricedTab = { lines: PricedLine[]; totals: CartTotals; promoDiscount: Vnd; policyRefs?: PolicyRef[] }
 
+/** Máy chủ (module pos) nhận lineId tối đa 64 ký tự. */
+const LINE_ID_MAX = 64
+
+/** FNV-1a 32 bit, base36 — băm ngắn, cố định cho cùng chuỗi. */
+function shortHash(s: string): string {
+  let h = 0x811c9dc5
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+  return h.toString(36)
+}
+
+/**
+ * Mã dòng quà: hoá đơn + suất quà, cố định (gửi lại đơn cùng Idempotency-Key ra đúng nội dung cũ). Khoá suất quà của chương
+ * trình Core (`core:<mã chương trình>:<mã hàng>`) dài theo mã chương trình — vượt 64 ký tự thì thay khoá bằng băm ngắn.
+ */
+export function giftLineId(tabId: string, giftKey: string): string {
+  const id = `${tabId}:${giftKey}`
+  return id.length <= LINE_ID_MAX ? id : `${tabId}:g:${shortHash(giftKey)}`
+}
+
 /** Dòng giỏ đưa vào engine (đủ số lượng, kể cả phần sẽ tách làm quà). */
 export function promoCartLines(tab: InvoiceTab): PromoCartLine[] {
   return tab.lines.map((l) => ({
@@ -80,7 +102,7 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
     const product = productBySku(g.sku)
     lines.push({
       // Khoá ổn định theo hoá đơn + suất quà: gửi lại đơn (cùng Idempotency-Key) phải ra đúng nội dung cũ.
-      lineId: `${tab.id}:${g.key}`,
+      lineId: giftLineId(tab.id, g.key),
       productId: source?.product.id ?? product?.id ?? g.sku,
       sku: g.sku,
       name: g.name,
