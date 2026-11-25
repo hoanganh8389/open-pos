@@ -1,7 +1,8 @@
 import { useEffect, useState, type DragEvent } from 'react'
 import { BOOT } from '@/app/boot'
+import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { PosButton, PosIconButton } from '@/shared/ui/pos'
-import { SALES_TAB, pageTabs, usePageTabs } from './pageTabs'
+import { SALES_TAB, pageTabs, usePageTabs, type PageTab } from './pageTabs'
 
 // Khối đầu trang (logo, menu, thẻ nhân viên) nay là component React: features/sale/header/PosHeader.tsx (25/11/2026).
 
@@ -12,6 +13,14 @@ import { SALES_TAB, pageTabs, usePageTabs } from './pageTabs'
 export function LegacyPageTabs() {
   const { tabs, active } = usePageTabs()
   const [drag, setDrag] = useState<string | null>(null)
+  // [2026-11-25 Võ Hoàng] Đóng tab còn thay đổi chưa lưu (vd form đề nghị chuyển kho) thì hỏi lại — như đóng hoá đơn còn hàng.
+  const [pendingClose, setPendingClose] = useState<{ tab: PageTab } | { all: number } | null>(null)
+  const askClose = (t: PageTab) => (pageTabs.isDirty(t.id) ? setPendingClose({ tab: t }) : pageTabs.close(t.id))
+  const askCloseAll = () => {
+    const dirty = tabs.filter((t) => !t.pinned && pageTabs.isDirty(t.id)).length
+    if (dirty) setPendingClose({ all: dirty })
+    else pageTabs.closeAll()
+  }
   const payments = BOOT?.legacyUrls?.payments
   useEffect(() => {
     if (payments) pageTabs.pin('Quản lý giao dịch thanh toán', payments)
@@ -38,17 +47,35 @@ export function LegacyPageTabs() {
             <span className="pos-page-tab__label">{t.label}</span>
             {!t.pinned && (
               <PosIconButton variant="page-tab-close" title={`Đóng ${t.label}`}
-                onClick={(e) => { e.stopPropagation(); pageTabs.close(t.id) }}>×</PosIconButton>
+                onClick={(e) => { e.stopPropagation(); askClose(t) }}>×</PosIconButton>
             )}
           </div>
         ))}
       </div>
       {closable && (
         <PosButton variant="page-tabs-action" id="pos-page-tabs-close-all"
-          title="Đóng mọi trang, giữ lại Bán hàng và Quản lý giao dịch thanh toán" onClick={() => pageTabs.closeAll()}>
+          title="Đóng mọi trang, giữ lại Bán hàng và Quản lý giao dịch thanh toán" onClick={askCloseAll}>
           Đóng tất cả
         </PosButton>
       )}
+      <ConfirmDialog
+        open={pendingClose !== null}
+        onOpenChange={(o) => !o && setPendingClose(null)}
+        title={pendingClose && 'tab' in pendingClose ? `Đóng ${pendingClose.tab.label}?` : 'Đóng tất cả trang?'}
+        description={
+          pendingClose && 'tab' in pendingClose
+            ? 'Trang này đang có thay đổi chưa lưu. Đóng sẽ bỏ các thay đổi đó.'
+            : `${pendingClose && 'all' in pendingClose ? pendingClose.all : 0} trang đang có thay đổi chưa lưu. Đóng sẽ bỏ các thay đổi đó.`
+        }
+        confirmLabel="Đóng, bỏ thay đổi"
+        destructive
+        onConfirm={() => {
+          const p = pendingClose
+          setPendingClose(null)
+          if (p && 'tab' in p) pageTabs.close(p.tab.id)
+          else if (p) pageTabs.closeAll()
+        }}
+      />
     </div>
   )
 }

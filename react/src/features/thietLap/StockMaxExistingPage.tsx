@@ -11,11 +11,13 @@ import { Label } from '@/components/ui/label'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { RefreshButton } from '@/shared/ui/actions'
+import { downloadXlsxBook, fileStamp } from '@/shared/excel'
+import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, EmptyRow, FilterBar, PageShell, Section, Select, Stat } from '@/shared/ui/page'
 import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { useDebounced } from '@/features/khoTonXuat/useDebounced'
 import { LogList, StatusBadge, TabBar } from './parts'
+import { exDetailSheets, exListSheet } from './stockMaxExcel'
 import {
   applySellSpeed, collectCreateItems, currentMax, detailWarnings, mergeLoaded, numberValue, qty, warningFor,
   type Change, type ProductRow,
@@ -27,8 +29,9 @@ import {
 //    bán theo ngày), Max mới, ghi chú, cảnh báo. Dòng trống / không đổi tự bỏ qua. Gõ rồi tìm tiếp vẫn giữ dòng đã gõ.
 //  • Rà soát phiếu: shop sửa phiếu chờ duyệt; kho nhập Max kho chốt + ghi chú, Duyệt (lưu rà soát rồi duyệt), Hủy, Cập nhật max cho
 //    shop (lưu rà soát rồi áp dụng — ghi max vào cấu hình shop). Quyền từng nút do máy chủ trả (can_shop_edit / can_warehouse_review…).
-// Khác trang cũ: bảng 19.500 mã chia trang 100 dòng thay cho cuộn ảo (giữ DOM nhẹ, không dùng style nội dòng); bỏ nút "Xuất Excel"
-// vì trang cũ trỏ tới admin-post tgs_smr_existing_export_request mà website không có handler (bấm là trang trắng).
+// Khác trang cũ: bảng 19.500 mã chia trang 100 dòng thay cho cuộn ảo (giữ DOM nhẹ, không dùng style nội dòng); "Xuất Excel" (trang cũ
+// trỏ tới admin-post tgs_smr_existing_export_request không có handler) dựng tệp trong trình duyệt: danh sách phiếu đang lọc, và phiếu
+// đang rà soát (cột như build_existing_sheet_xml() + sheet "Lịch sử").
 
 type Tab = 'requests' | 'create' | 'detail'
 const PAGE = 100
@@ -87,10 +90,22 @@ function RequestList({ isWarehouse, onOpen }: { isWarehouse: boolean; onOpen: (i
   const q = useDebounced(search, 250)
   const list = useExList({ status, search: q })
   const rows = list.data?.items ?? []
+  const [exporting, setExporting] = useState(false)
+  async function exportList() {
+    setExporting(true)
+    try {
+      await downloadXlsxBook(`dang-ky-max-hang-co-san-${fileStamp()}.xlsx`, [exListSheet(rows)])
+    } catch {
+      toast.error('Không xuất được Excel.')
+    } finally {
+      setExporting(false)
+    }
+  }
   return (
     <Section
       title="Phiếu cập nhật Max"
       description={isWarehouse ? 'Kho xem phiếu shop con gửi lên, ưu tiên phiếu chờ duyệt ở đầu danh sách.' : 'Shop tạo và theo dõi trạng thái cập nhật Max của chính shop hiện tại.'}
+      actions={<ExportButton busy={exporting || !list.data} onClick={() => void exportList()} />}
     >
       <FilterBar>
         <Input type="search" aria-label="Tìm phiếu" className="w-72" placeholder="Tìm mã phiếu, SKU, tên hàng, ghi chú..." value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -419,6 +434,17 @@ function DetailBody({ data, isWarehouse }: { data: ExDetail; isWarehouse: boolea
     ),
   )
   const [busy, setBusy] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  async function exportDetail() {
+    setExporting(true)
+    try {
+      await downloadXlsxBook(`${r.request_code || `dang-ky-max-${id}`}.xlsx`, exDetailSheets(data))
+    } catch {
+      toast.error('Không xuất được Excel.')
+    } finally {
+      setExporting(false)
+    }
+  }
   const patch = (key: string, p: Partial<RowEdit>) => setRows((all) => ({ ...all, [key]: { ...all[key]!, ...p } }))
 
   async function run(fn: () => Promise<string>) {
@@ -468,6 +494,7 @@ function DetailBody({ data, isWarehouse }: { data: ExDetail; isWarehouse: boolea
       description={`${r.request_code} · ${r.shop_blog_name_cache ?? ''} · ${String(r.changed_count || data.items.length)} SKU`}
       actions={
         <>
+          <ExportButton busy={exporting} onClick={() => void exportDetail()} />
           {canShop && <Button size="sm" disabled={busy} onClick={() => void saveShop()}>Lưu phiếu</Button>}
           {isWarehouse && canWh && r.status === 'submitted' && <Button size="sm" disabled={busy} onClick={() => void status('approved')}>Duyệt phiếu</Button>}
           {r.status === 'submitted' && (canShop || (isWarehouse && canWh)) && (

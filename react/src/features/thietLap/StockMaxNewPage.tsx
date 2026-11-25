@@ -1,6 +1,6 @@
 // [2026-11-25 Võ Hoàng] Màn Đăng ký max hàng mới (thay pos-stock-max-new.php; mọi thao tác chạy đúng handler AJAX cũ) (đóng góp)
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CheckCircle2, Eye, ImageIcon, Plus, RotateCcw, Trash2, X } from 'lucide-react'
+import { CheckCircle2, Download, Eye, FileUp, ImageIcon, Plus, RotateCcw, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { thietLap, type GlobalProduct, type NwDetail, type NwProduct, type SmrStatus } from '@/api/thietLap'
 import { useGlobalProducts, useNwDetail, useNwList, useNwShops, useRefreshThietLap, useSmrContext } from '@/api/hooks/thietLap'
@@ -12,11 +12,14 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/compon
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
-import { RefreshButton } from '@/shared/ui/actions'
+import { downloadXlsxBook, fileStamp } from '@/shared/excel'
+import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, EmptyRow, FilterBar, PageShell, Section, Select } from '@/shared/ui/page'
 import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { useDebounced } from '@/features/khoTonXuat/useDebounced'
 import { LogList, StatusBadge, TabBar } from './parts'
+import { StockMaxImportDialog, type NwImported } from './StockMaxImportDialog'
+import { nwDetailSheets, nwListSheet, nwTemplateSheets } from './stockMaxExcel'
 import { logActionLabel, money, qty, shopMatches, skuStatus } from './thietLap'
 
 // Như trang cũ (pos-stock-max-new.php + assets/js/pos-stock-max-new.js, AJAX tgs_pos_smr_*):
@@ -24,9 +27,11 @@ import { logActionLabel, money, qty, shopMatches, skuStatus } from './thietLap'
 //    "Thêm vào phiếu"; chọn shop con (tìm, chọn tất cả); "Tạo phiếu".
 //  • Rà soát: ma trận sản phẩm × shop; mỗi ô (max + ghi chú) tự lưu sau 450 ms; kho sửa SKU (Lưu SKU — kiểm khớp sản phẩm global),
 //    tên hàng (tự lưu), xoá dòng; Duyệt / Hủy / Áp dụng max (chặn khi còn dòng chưa có SKU khớp global). Shop chỉ thấy / sửa cột mình.
-// Khác trang cũ: bỏ "Nhập Excel" + "Tải mẫu Excel" (trang cũ gọi lớp TGS_SMR_Xlsx_Importer và admin-post tgs_pos_smr_download_import_template
-// — website không có, bấm là lỗi) và "Xuất Excel" (admin-post tgs_pos_smr_export_request không có handler); bỏ nút chọn ảnh từ thư viện
-// WP (wp.media chỉ có ở trang cũ) — vẫn dán URL ảnh hoặc lấy ảnh của sản phẩm global. Handler cũ payload_shops / create_request gọi
+// Excel (trang cũ trỏ tới lớp TGS_SMR_Xlsx_Importer / admin-post tgs_pos_smr_download_import_template / tgs_pos_smr_export_request —
+// website không có, bấm là lỗi): màn React dựng tệp trong trình duyệt (stockMaxExcel.ts). "Xuất Excel" danh sách phiếu đang lọc và
+// phiếu đang rà soát (ma trận max theo shop + ghi chú + lịch sử); "Tải mẫu Excel" / "Nhập Excel" chỉ điền form tạo phiếu (ảnh là URL —
+// không tải ảnh nhúng lên máy chủ), lưu vẫn qua REST tạo phiếu sẵn có. Bỏ nút chọn ảnh từ thư viện WP (wp.media chỉ có ở trang cũ) —
+// vẫn dán URL ảnh hoặc lấy ảnh của sản phẩm global. Handler cũ payload_shops / create_request gọi
 // TGS_POS_Stock_Max_Helper::real_target_sites() — hàm này chưa có trong mã nên trang cũ lẫn màn này đều báo lỗi ở đó (REST trả 500 gọn).
 
 type Tab = 'requests' | 'create' | 'review'
@@ -89,8 +94,23 @@ function RequestList({ isWarehouse, onOpen }: { isWarehouse: boolean; onOpen: (i
   const q = useDebounced(search, 300)
   const list = useNwList({ status, search: q })
   const rows = list.data?.items ?? []
+  const [exporting, setExporting] = useState(false)
+  async function exportList() {
+    setExporting(true)
+    try {
+      await downloadXlsxBook(`dang-ky-max-hang-moi-${fileStamp()}.xlsx`, [nwListSheet(rows)])
+    } catch {
+      toast.error('Không xuất được Excel.')
+    } finally {
+      setExporting(false)
+    }
+  }
   return (
-    <Section title="Phiếu đăng ký" description={isWarehouse ? 'Kho xem toàn bộ phiếu đã tạo cho shop con.' : 'Shop chỉ thấy phiếu được kho giao cho site hiện tại.'}>
+    <Section
+      title="Phiếu đăng ký"
+      description={isWarehouse ? 'Kho xem toàn bộ phiếu đã tạo cho shop con.' : 'Shop chỉ thấy phiếu được kho giao cho site hiện tại.'}
+      actions={<ExportButton busy={exporting || !list.data} onClick={() => void exportList()} />}
+    >
       <FilterBar>
         <Input type="search" aria-label="Tìm phiếu" className="w-64" placeholder="Tìm mã phiếu, tiêu đề..." value={search} onChange={(e) => setSearch(e.target.value)} />
         <Select aria-label="Trạng thái" value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -151,6 +171,7 @@ function CreatePanel({ onCreated }: { onCreated: (id: number) => void }) {
   const [lookup, setLookup] = useState('')
   const [imgError, setImgError] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const seq = useRef(0)
   const kw = useDebounced(lookup.trim(), 250)
   const found = useGlobalProducts(kw)
@@ -185,6 +206,35 @@ function CreatePanel({ onCreated }: { onCreated: (id: number) => void }) {
     setDraft(EMPTY)
     setImgError(false)
     toast.success('Đã thêm sản phẩm vào phiếu')
+  }
+
+  /** Nhập Excel: thêm sản phẩm vào phiếu đang soạn; file có sheet "Shop" thì chọn đúng các shop đó. */
+  function applyImport({ rows, shopIds }: NwImported) {
+    setPicked((ps) => [
+      ...ps,
+      ...rows.map((r) => {
+        seq.current += 1
+        return {
+          key: `p_${seq.current}`,
+          global_product_name_id: r.global_product_name_id,
+          product_sku: r.product_sku,
+          product_name: r.product_name,
+          thumbnail_url: r.thumbnail_url,
+          suggested_price: r.suggested_price,
+          supplier_barcode: r.supplier_barcode,
+          product_description: r.product_description,
+        }
+      }),
+    ])
+    if (shopIds) setSelected(new Set(shopIds.map(String)))
+  }
+
+  async function template() {
+    try {
+      await downloadXlsxBook('mau-nhap-san-pham-dang-ky-max.xlsx', nwTemplateSheets(allShops))
+    } catch {
+      toast.error('Thư viện Excel chưa sẵn sàng, vui lòng tải lại trang.')
+    }
   }
 
   async function submit() {
@@ -229,9 +279,17 @@ function CreatePanel({ onCreated }: { onCreated: (id: number) => void }) {
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <b>Sản phẩm trong phiếu</b>
-            <Button size="sm" variant="outline" onClick={() => setDraft(EMPTY)}>
-              <RotateCcw /> Nhập sản phẩm mới
-            </Button>
+            <div className="flex flex-wrap gap-1">
+              <Button size="sm" variant="outline" onClick={() => void template()}>
+                <Download /> Tải mẫu Excel
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
+                <FileUp /> Nhập Excel
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setDraft(EMPTY)}>
+                <RotateCcw /> Nhập sản phẩm mới
+              </Button>
+            </div>
           </div>
           <div className="relative flex flex-col gap-1">
             <Label htmlFor="smr-global">Tìm sản phẩm global</Label>
@@ -402,6 +460,13 @@ function CreatePanel({ onCreated }: { onCreated: (id: number) => void }) {
           <CheckCircle2 /> {busy ? 'Đang tạo…' : 'Tạo phiếu'}
         </Button>
       </div>
+      <StockMaxImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        shops={allShops}
+        search={(sku) => thietLap.nwGlobalProducts(sku).then((r) => r.items)}
+        onImport={applyImport}
+      />
     </Section>
   )
 }
@@ -429,6 +494,7 @@ function ReviewBody({ data, blogId }: { data: NwDetail; blogId: number }) {
   const [names, setNames] = useState<Record<string, NameEdit>>({})
   const [confirm, setConfirm] = useState<null | { kind: 'cancel' } | { kind: 'delete'; itemId: number }>(null)
   const [busy, setBusy] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), [])
 
@@ -511,6 +577,17 @@ function ReviewBody({ data, blogId }: { data: NwDetail; blogId: number }) {
       return s === 'approved' ? 'Đã duyệt phiếu' : 'Đã hủy phiếu'
     })
 
+  async function exportDetail() {
+    setExporting(true)
+    try {
+      await downloadXlsxBook(`${req.request_code || `dang-ky-max-${id}`}.xlsx`, nwDetailSheets(data))
+    } catch {
+      toast.error('Không xuất được Excel.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   function apply() {
     const missing: string[] = []
     const invalid: string[] = []
@@ -542,13 +619,16 @@ function ReviewBody({ data, blogId }: { data: NwDetail; blogId: number }) {
       title={`${req.request_title || req.request_code || 'Phiếu đăng ký'} · ${req.status_label || req.status}`}
       description={`${req.request_code ?? ''} · Kho tạo: ${req.source_blog_name_cache || String(req.source_blog_id)}`}
       actions={
-        isOwner && (
-          <>
-            {!locked && <Button size="sm" disabled={busy} onClick={() => void setStatus('approved')}>Duyệt</Button>}
-            {req.status === 'approved' && <Button size="sm" disabled={busy} onClick={apply}>Áp dụng max</Button>}
-            {!locked && <Button size="sm" variant="destructive" disabled={busy} onClick={() => setConfirm({ kind: 'cancel' })}>Hủy</Button>}
-          </>
-        )
+        <>
+          <ExportButton busy={exporting} onClick={() => void exportDetail()} />
+          {isOwner && (
+            <>
+              {!locked && <Button size="sm" disabled={busy} onClick={() => void setStatus('approved')}>Duyệt</Button>}
+              {req.status === 'approved' && <Button size="sm" disabled={busy} onClick={apply}>Áp dụng max</Button>}
+              {!locked && <Button size="sm" variant="destructive" disabled={busy} onClick={() => setConfirm({ kind: 'cancel' })}>Hủy</Button>}
+            </>
+          )}
+        </>
       }
     >
       <DataTable className="max-h-[70vh]">

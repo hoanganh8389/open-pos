@@ -30,8 +30,9 @@ describe('hàm thuần', () => {
     expect(tabTarget(`${O}/pos-internal-transfers/`, O)).toEqual({ route: 'internal-transfers' })
     expect(tabTarget(`${O}/pos-transfer-request/`, O)).toEqual({ route: 'transfer-requests' })
     expect(tabTarget(`${O}/pos-internal-transfer-report`, O)).toEqual({ route: 'internal-transfer-report' })
-    // Trang tạo / sửa phiếu đề nghị: màn React (phiếu sửa đi qua requestFormTarget, không qua URL của tab).
-    expect(tabTarget(`${O}/pos-transfer-request-create/?edit_po_id=7`, O)).toEqual({ route: 'transfer-request-form' })
+    // Trang tạo / sửa phiếu đề nghị: màn React, mỗi phiếu một tab (tham số tab = phiếu sửa, phiếu mới = "new").
+    expect(tabTarget(`${O}/pos-transfer-request-create/?edit_po_id=7`, O)).toEqual({ route: 'transfer-request-form', param: '7' })
+    expect(tabTarget(`${O}/pos-transfer-request-create/`, O)).toEqual({ route: 'transfer-request-form', param: 'new' })
   })
 
   it('nhật ký: thay đổi trước → sau như trang cũ, lọc theo nguồn', () => {

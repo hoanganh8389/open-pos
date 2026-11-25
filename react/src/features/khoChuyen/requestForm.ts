@@ -1,5 +1,4 @@
 // [2026-11-25 Võ Hoàng] Hàm thuần của form tạo / sửa đề nghị chuyển kho: chọn hàng, giới hạn theo tồn, kiểm trước khi lưu, nhập Excel (đóng góp)
-import { useSyncExternalStore } from 'react'
 import { ROUTER_BASENAME } from '@/app/boot'
 import type { RequestBranch, RequestInput, RequestLine, RequestProduct } from '@/api/deNghi'
 import type { TransferRequestDetail } from '@/api/khoChuyen'
@@ -8,55 +7,54 @@ import { pageTabs } from '@/features/sale/legacy/pageTabs'
 // Giữ đúng hành vi trang cũ templates/front/pos-transfer-request.php (poaPickProduct, poaValidateQty, poaCollectItems, poaSubmit,
 // poaReadImportSheet, poaImportRowsToGrid). Máy chủ (AJAX tgs_pos_poa_*) vẫn kiểm lại mọi thứ, kể cả tồn.
 
-// ── Mở form trong tab: tab màn React khoá theo route (không mang ?edit_po_id=), nên phiếu cần sửa đi qua kho nhỏ này ──────
-export type RequestFormTarget = { editId: number; seq: number }
+// ── Mở form trong tab ───────────────────────────────────────────────────────────────────────────────────────────────────
+// [2026-11-25 Võ Hoàng] Mỗi phiếu một tab: tab "react:transfer-request-form:<po_id | new>", tham số của tab là phiếu cần sửa
+// (PageTabContext). Mỗi tab giữ phần đang soạn của riêng nó khi chuyển tab. Ngoài máy bán: lấy ?edit_po_id= trên URL.
 
-function editIdFromUrl(): number {
+export const FORM_ROUTE = 'transfer-request-form' as const
+
+const inTabHost = () => typeof document !== 'undefined' && !!document.getElementById('pos-page-tab-host')
+
+export function editIdFromUrl(): number {
   if (typeof location === 'undefined') return 0
   const n = Number(new URLSearchParams(location.search).get('edit_po_id'))
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
 }
 
-let target: RequestFormTarget | null = null
-const listeners = new Set<() => void>()
-/** Form đang có thay đổi chưa lưu (một tab form dùng chung): danh sách hỏi lại trước khi thay bằng phiếu khác. */
-let dirty = false
-
-export const requestFormTarget = {
-  /** Mở thẳng /pos/transfer-request-form?edit_po_id=… (trang cũ chuyển sang giữ nguyên tham số) thì lấy phiếu từ URL. */
-  get: (): RequestFormTarget => (target ??= { editId: editIdFromUrl(), seq: 0 }),
-  set(editId: number) {
-    target = { editId: editId > 0 ? editId : 0, seq: (target?.seq ?? 0) + 1 }
-    for (const l of listeners) l()
-  },
-  subscribe(l: () => void) {
-    listeners.add(l)
-    return () => listeners.delete(l)
-  },
-  isDirty: () => dirty,
-  setDirty(v: boolean) {
-    dirty = v
-  },
-  /** Chỉ cho test. */
-  reset: () => {
-    target = null
-    dirty = false
-  },
+/** Phiếu cần sửa theo tham số tab ('new' / trống = phiếu mới). */
+export function editIdFromParam(param: string | undefined): number {
+  const n = Number(param)
+  return param && param !== 'new' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
 }
 
-export function useRequestFormTarget(): RequestFormTarget {
-  return useSyncExternalStore(requestFormTarget.subscribe, requestFormTarget.get, requestFormTarget.get)
+/** Nhãn tab: "Phiếu mới" / "Sửa phiếu <mã>". */
+export const formTabLabel = (editId: number, code?: string | null) => (editId > 0 ? `Sửa phiếu ${code || `#${editId}`}` : 'Phiếu mới')
+
+/**
+ * Mở form tạo / sửa: trong máy bán thì mở (hoặc chuyển sang) tab của đúng phiếu đó; ngoài máy bán thì chuyển trang
+ * /pos/transfer-request-form?edit_po_id=…. Trả false khi không ở trong máy bán (người gọi tự chuyển trang).
+ */
+export function openFormTab(editId: number, code?: string | null): boolean {
+  if (!inTabHost()) return false
+  return pageTabs.open(formTabLabel(editId, code), { route: FORM_ROUTE, param: editId > 0 ? String(editId) : 'new' })
 }
 
-/** Lưu xong / bấm "Danh sách phiếu": trong máy bán thì đóng tab form, mở (hoặc chuyển sang) tab danh sách; ngoài máy bán thì chuyển trang. */
-export function backToList() {
-  if (typeof document !== 'undefined' && document.getElementById('pos-page-tab-host')) {
-    const mine = pageTabs.get().tabs.find((t) => t.key === 'react:transfer-request-form')
-    if (mine) pageTabs.close(mine.id)
+/** Nút "Danh sách phiếu": trong máy bán chỉ chuyển sang tab danh sách (form vẫn giữ); ngoài máy bán thì chuyển trang. */
+export function openList() {
+  if (inTabHost()) {
     pageTabs.open('Đề nghị chuyển kho', { route: 'transfer-requests' })
     return
   }
   window.location.assign(`${ROUTER_BASENAME.replace(/\/$/, '')}/transfer-requests/`)
+}
+
+/** Lưu xong: trong máy bán thì đóng ĐÚNG tab form này rồi mở (hoặc chuyển sang, đã làm mới) tab danh sách. */
+export function backToList(tabId?: string) {
+  if (inTabHost() && tabId) {
+    pageTabs.setDirty(tabId, false)
+    pageTabs.close(tabId)
+  }
+  openList()
 }
 
 // ── Dòng hàng ───────────────────────────────────────────────────────────────────────────────────────────────────────────

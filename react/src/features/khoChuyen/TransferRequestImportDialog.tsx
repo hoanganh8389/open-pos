@@ -10,32 +10,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
-import { downloadXlsx } from '@/shared/excel'
+import { downloadXlsx, readWorkbook, type ReadWorkbook } from '@/shared/excel'
 import { DataTable, EmptyRow, Select } from '@/shared/ui/page'
 import { num } from './khoChuyen'
 import { IMPORT_TEMPLATE, importStatus, parseImportSheet, resolveImport, type FormLine, type ImportRow } from './requestForm'
 
-type Workbook = { SheetNames: string[]; matrix: (sheet: string) => unknown[][] }
+type Workbook = ReadWorkbook
 type Status = { text: string; tone: '' | 'error' | 'success' }
-
-async function fileBuffer(file: File): Promise<ArrayBuffer> {
-  if (typeof file.arrayBuffer === 'function') return file.arrayBuffer()
-  return new Promise((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => resolve(r.result as ArrayBuffer)
-    r.onerror = () => reject(r.error ?? new Error('Không đọc được file.'))
-    r.readAsArrayBuffer(file)
-  })
-}
-
-async function readWorkbook(file: File): Promise<Workbook> {
-  const XLSX = await import('xlsx')
-  const wb = XLSX.read(await fileBuffer(file), { type: 'array', cellDates: false })
-  return {
-    SheetNames: wb.SheetNames ?? [],
-    matrix: (sheet) => (wb.Sheets[sheet] ? XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[sheet], { header: 1, raw: false, defval: '' }) : []),
-  }
-}
 
 /**
  * Chỉ nhận dòng có Mã hàng và Số lượng; đơn vị, đơn giá lấy theo danh mục hiện tại. "Đồng ý nhập" đối chiếu mã (khớp chính xác MỘT
