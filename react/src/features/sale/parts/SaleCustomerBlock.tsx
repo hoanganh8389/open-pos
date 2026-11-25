@@ -1,36 +1,37 @@
 import type { Ref } from 'react'
 import type { CartCustomer } from '@/features/cart/cartLogic'
 import { PosButton, PosField, PosInput } from '@/shared/ui/pos'
+import { useOpenPage } from '../header/openPage'
 import { LegacyCustomerSearch } from '../legacy/LegacyCustomerSearch'
 
 // Khối khách hàng ở chân màn bán (như màn cũ): ô tìm khách (F4) + 3 nút tra cứu, bên phải 5 ô thông tin khách chỉ đọc
 // (Mã KH / Tên KH / Địa chỉ / MST / Email — sửa ở màn Khách hàng).
+// [2026-11-25 Võ Hoàng] 3 nút tra cứu mở trang thành TAB trên màn bán như mục menu (không rời màn bán); ngoài vỏ WP thì chuyển route.
 
 type Props = {
   customerRef: Ref<HTMLInputElement>
   customer: CartCustomer | undefined
-  /** Mở màn tra cứu (đường dẫn trong máy bán). */
-  onNavigate: (path: string) => void
 }
 
-export function SaleCustomerBlock({ customerRef, customer: c, onNavigate }: Props) {
+export function SaleCustomerBlock({ customerRef, customer: c }: Props) {
+  const openPage = useOpenPage()
   return (
     <div className="pos-compact-customer">
       <div className="pos-compact-customer__grid">
         <div className="pos-compact-customer__main">
           <LegacyCustomerSearch ref={customerRef} />
           <div className="pos-compact-customer__actions pos-compact-customer__actions--inline">
-            <PosButton variant="customer-action" className="w-full" onClick={() => onNavigate('/orders')}>
+            <PosButton variant="customer-action" className="w-full" onClick={() => openPage('Đơn hàng', 'orders')}>
               Khách mua hôm nay
             </PosButton>
             <PosButton
               variant="customer-action"
               title={c?.phone ? 'Lịch sử mua của khách đang chọn — chỉ tại shop này' : 'Mở sổ khách hàng của shop này'}
-              onClick={() => onNavigate(c?.phone ? `/customers?q=${encodeURIComponent(c.phone)}` : '/customers')}
+              onClick={() => openPage('Khách hàng', 'customers', c?.phone ? `/customers?q=${encodeURIComponent(c.phone)}` : '/customers')}
             >
               Lịch sử khách tại shop
             </PosButton>
-            <PosButton variant="customer-action" title="Tra lịch sử mua của khách trên toàn hệ thống, gồm cả shop này" onClick={() => onNavigate('/customer-lookup')}>
+            <PosButton variant="customer-action" title="Tra lịch sử mua của khách trên toàn hệ thống, gồm cả shop này" onClick={() => openPage('Tra cứu lịch sử toàn quốc', 'customer-lookup')}>
               Lịch sử toàn quốc
             </PosButton>
           </div>

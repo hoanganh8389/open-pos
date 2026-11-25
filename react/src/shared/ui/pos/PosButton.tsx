@@ -11,6 +11,10 @@ const BUTTON_CLASSES = {
   'menu-danger': 'pos-compact-menu__btn pos-compact-menu__btn--danger',
   /** Nút Khuyến mãi khi hoá đơn có khuyến mãi (nền nổi bật). */
   'menu-promo': 'pos-compact-menu__btn pos-compact-menu__btn--light pos-compact-promo-trigger',
+  /** [2026-11-25 Võ Hoàng] Thanh menu đầu trang: nút mở nhóm, mục trong dropdown, mục đẩy ra thanh. */
+  'menu-toggle': 'pos-compact-menu__btn pos-compact-menu__group-toggle',
+  'menu-child': 'pos-compact-menu__btn pos-compact-menu__btn--child',
+  'menu-promoted': 'pos-compact-menu__btn pos-compact-menu__btn--promoted',
   /** Ba nút tra cứu khách dưới ô tìm khách. */
   'customer-action': 'pos-compact-menu__btn pos-compact-customer-action',
   /** Nút Thanh toán lớn ở khung thanh toán. */

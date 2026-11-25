@@ -1,5 +1,4 @@
 import { useDeferredValue, useState, type KeyboardEvent, type Ref } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { isFullPhone, normalizePhone } from '@tgs/pos-core'
 import { useCustomerSearch } from '@/api/hooks'
@@ -10,6 +9,7 @@ import { AddCustomerDialog } from '@/features/customer/AddCustomerDialog'
 import { isLocked } from '@/features/cart/cartLogic'
 import { useActiveTab, useCart } from '@/features/cart/store'
 import { PosButton, PosField, PosIconButton, PosInput, PosLabel } from '@/shared/ui/pos'
+import { useOpenPage } from '../header/openPage'
 
 // Ô "Khách hàng" giống màn POS cũ (.pos-compact-customer-search + .pos-compact-customer-dropdown): gõ SĐT / tên → danh sách;
 // đầu danh sách: "Khách lẻ", "+ Tạo khách" (khi không thấy). Khách mới: gõ đủ 10 số chưa có khách → nhập
@@ -18,7 +18,7 @@ import { PosButton, PosField, PosIconButton, PosInput, PosLabel } from '@/shared
 export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
   const tab = useActiveTab()
   const setCustomer = useCart((s) => s.setCustomer)
-  const navigate = useNavigate()
+  const openPage = useOpenPage()
   const locked = isLocked(tab)
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
@@ -117,7 +117,7 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
             <div className="spinner" />
           </div>
         )}
-        <PosIconButton variant="search-globe" title="Tra lịch sử mua toàn quốc" onClick={() => void navigate('/customer-lookup')}>
+        <PosIconButton variant="search-globe" title="Tra lịch sử mua toàn quốc" onClick={() => openPage('Tra cứu lịch sử toàn quốc', 'customer-lookup')}>
           <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <circle cx="12" cy="12" r="9" />
             <path strokeLinecap="round" d="M3 12h18M12 3a15 15 0 010 18a15 15 0 010-18" />

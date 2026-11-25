@@ -3,10 +3,18 @@
  * pos-tailwind.css). Ở đây chỉ có các lớp màn cũ không có (React dựng thêm) và chỗ khác cấu trúc DOM: vẫn neo theo tên lớp màn cũ.
  */
 
-/* Khối đầu trang do vỏ WP dựng — chỉ là lớp bọc, bố cục theo .pos-compact-top-row của màn cũ. */
+/* Khối đầu trang (features/sale/header/PosHeader.tsx) — chỉ là lớp bọc, bố cục theo .pos-compact-top-row của màn cũ. */
 .pos-legacy-header {
   display: contents;
 }
+
+/* [2026-11-25 Võ Hoàng] Nút "Chốt ca cuối ngày" ở thẻ nhân viên — màn cũ khai bằng <style> ngay trong partial pos-compact-account.php. */
+.pos-compact-menu__btn.pos-shift-close {
+  border-color: #F59E0B !important; background: #FFF7E6 !important;
+  color: #9A3412 !important; font-weight: 700;
+}
+.pos-compact-menu__btn.pos-shift-close:hover { background: #FFEDD5 !important; }
+.pos-compact-menu__btn.pos-shift-close:disabled { opacity: .65; cursor: wait; }
 
 /* Ô SL: màn cũ là <span> bấm mới thành ô nhập; ở đây là ô nhập luôn nhưng trông như số. */
 .pos-compact-qty-control input.pos-compact-qty-display {

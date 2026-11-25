@@ -1,6 +1,8 @@
 // Thông tin trang vỏ WP truyền cho SPA (tgs_pos/includes/class-tgs-pos-react-shell.php, docs 04 §3).
 // Chạy bằng `npm run dev` / bản demo thì không có, dùng giá trị theo `base` của Vite.
 
+import type { PosHeaderData } from '@/features/sale/header/headerData'
+
 export type PosBoot = {
   /** Gốc đường dẫn của router, ví dụ /pos. */
   basename: string
@@ -24,10 +26,12 @@ export type PosBoot = {
   einvoice?: boolean
   /** Service worker của fake API, phải nằm dưới `basename` để điều khiển được trang. */
   mockWorker?: string
-  /** Khung giống màn POS cũ (15/11/2026): lớp giao diện shop (Mèo Thần Tài…), tên shop / nhân viên. Khối đầu trang ở <template id="pos-legacy-header">. */
+  /** Khung giống màn POS cũ (15/11/2026): lớp giao diện shop (Mèo Thần Tài…), tên shop / nhân viên. */
   shellClass?: string
   storeName?: string
   cashierName?: string
+  /** [2026-11-25 Võ Hoàng] Khối đầu trang (logo, menu chức năng theo quyền / trang của shop, thẻ nhân viên) — React dựng (features/sale/header). */
+  header?: PosHeaderData
   /** Ô "Lý do xuất" — danh sách màn cũ (TGS_POS_Export_Reason::options). */
   exportReasons?: { code: string; label: string }[]
   /** Trang cũ của WP mở từ màn bán (Quản lý giao dịch thanh toán…). */
