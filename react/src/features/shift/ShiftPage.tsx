@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { FileSpreadsheet, Loader2, Printer } from 'lucide-react'
+import { Loader2, Printer } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatVnd, uuidv7 } from '@tgs/pos-core'
 import { ApiError, request } from '@/api/client'
@@ -11,7 +11,9 @@ import { ORDERS_ARE_FAKE } from '@/app/env'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NumberCell } from '@/shared/ui/NumberCell'
-import { Empty, PageShell, Stat } from '@/shared/ui/page'
+import { ExportButton } from '@/shared/ui/actions'
+import { PageShell, Stat } from '@/shared/ui/page'
+import { ErrorState, LoadingState } from '@/shared/ui/states'
 import { shortTime } from '@/shared/ui/time'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { buildShiftReceipt } from './shiftReceipt'
@@ -29,7 +31,9 @@ export default function ShiftPage() {
       {report ? (
         <ReportView report={report} onDone={() => setReport(null)} />
       ) : shift.isPending ? (
-        <Empty>Đang tải…</Empty>
+        <LoadingState>Đang tải ca…</LoadingState>
+      ) : shift.data === undefined ? (
+        <ErrorState title="Không tải được thông tin ca" error={shift.error} onRetry={() => void shift.refetch()} />
       ) : shift.data ? (
         <CloseForm key={shift.data.id} s={shift.data} onClosed={setReport} />
       ) : (
@@ -145,7 +149,7 @@ function StockExportButton({ by }: { by: string }) {
     setBusy(true)
     try {
       const n = await exportShiftStock(by)
-      toast.success(n ? `Đã xuất tồn kho ${n} mặt hàng.` :'Cửa hàng không còn mặt hàng nào tồn.')
+      toast.success(n ? `Đã xuất tồn kho ${n} mặt hàng.` : 'Cửa hàng không còn mặt hàng nào tồn.')
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Không xuất được tồn kho, thử lại.')
     } finally {
@@ -153,22 +157,25 @@ function StockExportButton({ by }: { by: string }) {
     }
   }
   return (
-    <Button variant="outline" disabled={busy} onClick={() => void run()}>
-      {busy ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />} Xuất tồn kho cuối ca
-    </Button>
+    <ExportButton size="default" busy={busy} onClick={() => void run()}>
+      Xuất tồn kho cuối ca
+    </ExportButton>
   )
 }
 
 function ReportView({ report, onDone }: { report: ShiftReport; onDone: () => void }) {
   const boot = useBootstrap()
-  const print = () =>
-    boot.data && void printReceipt(buildShiftReceipt(report, { store: { name: boot.data.branch.name }, test: ORDERS_ARE_FAKE }))
+  const print = () => boot.data && void printReceipt(buildShiftReceipt(report, { store: { name: boot.data.branch.name }, test: ORDERS_ARE_FAKE }))
   return (
     <>
       <div role="status" className="rounded-lg border bg-card p-3">
         Đã chốt ca lúc {shortTime(report.closedAt)}.{' '}
         <strong>
-          {report.difference === 0 ? 'Két khớp.' : report.difference < 0 ? `Két thiếu ${formatVnd(-report.difference)}.` : `Két thừa ${formatVnd(report.difference)}.`}
+          {report.difference === 0
+            ? 'Két khớp.'
+            : report.difference < 0
+              ? `Két thiếu ${formatVnd(-report.difference)}.`
+              : `Két thừa ${formatVnd(report.difference)}.`}
         </strong>
         {report.forced && ` Chốt khi còn việc dở: ${report.note}`}
       </div>

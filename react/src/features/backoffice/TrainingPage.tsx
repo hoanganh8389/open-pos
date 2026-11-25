@@ -5,7 +5,8 @@ import { useTraining } from '@/api/hooks/wpPages'
 import type { TrainingItem, TrainingLesson } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Empty, PageShell } from '@/shared/ui/page'
+import { PageShell } from '@/shared/ui/page'
+import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
 
 // Như trang cũ: cột trái danh sách bài, bên phải nội dung bài chọn — từng chủ đề, mỗi chủ đề các bài học (video YouTube, mô tả,
@@ -19,24 +20,32 @@ export default function TrainingPage() {
 
   return (
     <PageShell title="Đào tạo nhân viên">
-      {q.isError ? (
-        <Empty>Không tải được bài đào tạo: {(q.error as Error).message}</Empty>
-      ) : q.isLoading ? (
-        <Empty>Đang tải...</Empty>
-      ) : !current ? (
-        <Empty>Chưa có bài học. Vui lòng liên hệ quản lý để thêm nội dung đào tạo.</Empty>
-      ) : (
-        <div className="flex flex-col gap-3 md:flex-row">
-          <nav aria-label="Bài đào tạo" className="flex shrink-0 flex-col gap-1 rounded-lg border bg-card p-2 md:w-72">
-            {items.map((t) => (
-              <Button key={t.id} variant={t.id === current.id ? 'secondary' : 'ghost'} className="h-auto justify-start whitespace-normal py-2 text-left" onClick={() => setPicked(t.id)}>
-                <BookOpen /> {t.title}
-              </Button>
-            ))}
-          </nav>
-          <TrainingBody item={current} />
-        </div>
-      )}
+      <PageState
+        ready={!!q.data}
+        error={q.error}
+        errorTitle="Không tải được bài đào tạo"
+        onRetry={() => void q.refetch()}
+        empty={!current}
+        emptyText="Chưa có bài học. Vui lòng liên hệ quản lý để thêm nội dung đào tạo."
+      >
+        {current && (
+          <div className="flex flex-col gap-3 md:flex-row">
+            <nav aria-label="Bài đào tạo" className="flex shrink-0 flex-col gap-1 rounded-lg border bg-card p-2 md:w-72">
+              {items.map((t) => (
+                <Button
+                  key={t.id}
+                  variant={t.id === current.id ? 'secondary' : 'ghost'}
+                  className="h-auto justify-start whitespace-normal py-2 text-left"
+                  onClick={() => setPicked(t.id)}
+                >
+                  <BookOpen /> {t.title}
+                </Button>
+              ))}
+            </nav>
+            <TrainingBody item={current} />
+          </div>
+        )}
+      </PageState>
     </PageShell>
   )
 }

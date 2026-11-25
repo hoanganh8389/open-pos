@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react'
-import { FileSpreadsheet } from 'lucide-react'
 import { toast } from 'sonner'
 import { useCustomerList } from '@/api/hooks/backoffice'
 import type { Customer } from '@/api/types'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { filterByColumns, type ColumnFilters, type FilterColumn } from '@/shared/table/columnFilter'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
-import { Empty, PageShell } from '@/shared/ui/page'
+import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { DataTable, EmptyRow, PageShell } from '@/shared/ui/page'
+import { PageState } from '@/shared/ui/states'
 import { dateTime } from '@/shared/ui/time'
 import { CustomerOrders } from './CustomerOrders'
 
@@ -55,70 +55,74 @@ export default function CustomersPage() {
       title="Khách hàng"
       actions={
         <>
-          <Input aria-label="Tìm khách" className="w-72" placeholder="SĐT hoặc tên (không dấu)" value={q} onChange={(e) => setQ(e.target.value)} />
-          <Button size="sm" variant="outline" onClick={() => void exportExcel()}>
-            <FileSpreadsheet /> Xuất Excel
-          </Button>
+          <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
+          <ExportButton onClick={() => void exportExcel()} />
         </>
       }
+      filters={<Input aria-label="Tìm khách" className="w-72" placeholder="SĐT hoặc tên (không dấu)" value={q} onChange={(e) => setQ(e.target.value)} />}
     >
-      {list.data && !list.data.length ? (
-        <Empty>Không thấy khách phù hợp.</Empty>
-      ) : (
-        <div className="max-h-[45vh] overflow-auto rounded-lg border bg-card">
-          <Table className="text-dense">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Khách hàng</TableHead>
-                <TableHead>SĐT</TableHead>
-                <TableHead>Hạng</TableHead>
-                <TableHead className="text-right">Số đơn</TableHead>
-                <TableHead>Mua gần nhất</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Địa chỉ</TableHead>
+      <PageState
+        ready={!!list.data}
+        error={list.error}
+        errorTitle="Không tải được danh sách khách"
+        onRetry={() => void list.refetch()}
+        loadingText="Đang tải danh sách khách…"
+        empty={!list.data?.length}
+        emptyText="Không thấy khách phù hợp."
+      >
+        <DataTable className="max-h-[45vh]">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Khách hàng</TableHead>
+              <TableHead>SĐT</TableHead>
+              <TableHead>Hạng</TableHead>
+              <TableHead className="text-right">Số đơn</TableHead>
+              <TableHead>Mua gần nhất</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead>Địa chỉ</TableHead>
+            </TableRow>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>
+                <ColumnFilterInput label="Lọc tên" value={cols.name} onChange={setCol('name')} />
+              </TableHead>
+              <TableHead>
+                <ColumnFilterInput label="Lọc SĐT" value={cols.phone} onChange={setCol('phone')} />
+              </TableHead>
+              <TableHead>
+                <ColumnFilterInput label="Lọc hạng" value={cols.level} onChange={setCol('level')} />
+              </TableHead>
+              <TableHead>
+                <ColumnFilterInput label="Lọc số đơn" value={cols.orders} onChange={setCol('orders')} />
+              </TableHead>
+              <TableHead>
+                <ColumnFilterInput label="Lọc ngày mua" placeholder="dd/mm/yyyy" value={cols.last} onChange={setCol('last')} />
+              </TableHead>
+              <TableHead>
+                <ColumnFilterInput label="Lọc email" value={cols.email} onChange={setCol('email')} />
+              </TableHead>
+              <TableHead>
+                <ColumnFilterInput label="Lọc địa chỉ" value={cols.address} onChange={setCol('address')} />
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.length === 0 && <EmptyRow colSpan={7}>Không có khách khớp bộ lọc cột.</EmptyRow>}
+            {rows.map((c) => (
+              <TableRow key={c.id} className="cursor-pointer" data-state={c.id === picked ? 'selected' : undefined} onClick={() => setPicked(c.id)}>
+                <TableCell>{c.name}</TableCell>
+                <TableCell className="font-mono">{c.phone}</TableCell>
+                <TableCell>{c.memberLevel ?? ''}</TableCell>
+                <TableCell className="text-right">{c.orderCount}</TableCell>
+                <TableCell>{c.lastOrderAt ? dateTime(c.lastOrderAt) : ''}</TableCell>
+                <TableCell>{c.email}</TableCell>
+                <TableCell className="max-w-72 truncate" title={c.address}>
+                  {c.address}
+                </TableCell>
               </TableRow>
-              <TableRow className="hover:bg-transparent">
-                <TableHead>
-                  <ColumnFilterInput label="Lọc tên" value={cols.name} onChange={setCol('name')} />
-                </TableHead>
-                <TableHead>
-                  <ColumnFilterInput label="Lọc SĐT" value={cols.phone} onChange={setCol('phone')} />
-                </TableHead>
-                <TableHead>
-                  <ColumnFilterInput label="Lọc hạng" value={cols.level} onChange={setCol('level')} />
-                </TableHead>
-                <TableHead>
-                  <ColumnFilterInput label="Lọc số đơn" value={cols.orders} onChange={setCol('orders')} />
-                </TableHead>
-                <TableHead>
-                  <ColumnFilterInput label="Lọc ngày mua" placeholder="dd/mm/yyyy" value={cols.last} onChange={setCol('last')} />
-                </TableHead>
-                <TableHead>
-                  <ColumnFilterInput label="Lọc email" value={cols.email} onChange={setCol('email')} />
-                </TableHead>
-                <TableHead>
-                  <ColumnFilterInput label="Lọc địa chỉ" value={cols.address} onChange={setCol('address')} />
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((c) => (
-                <TableRow key={c.id} className="cursor-pointer" data-state={c.id === picked ? 'selected' : undefined} onClick={() => setPicked(c.id)}>
-                  <TableCell>{c.name}</TableCell>
-                  <TableCell className="font-mono">{c.phone}</TableCell>
-                  <TableCell>{c.memberLevel ?? ''}</TableCell>
-                  <TableCell className="text-right">{c.orderCount}</TableCell>
-                  <TableCell>{c.lastOrderAt ? dateTime(c.lastOrderAt) : ''}</TableCell>
-                  <TableCell>{c.email}</TableCell>
-                  <TableCell className="max-w-72 truncate" title={c.address}>
-                    {c.address}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+            ))}
+          </TableBody>
+        </DataTable>
+      </PageState>
       {customer && <CustomerOrders customer={customer} />}
     </PageShell>
   )

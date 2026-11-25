@@ -1,16 +1,17 @@
 // [2026-11-25 Võ Hoàng] Màn "Quản lý giao dịch thanh toán" thay trang pos-vietinbank-transactions (tab ghim của máy bán) (đóng góp)
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ExternalLink, FileSpreadsheet, RefreshCw, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ExternalLink, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
-import { ApiError } from '@/api/client'
 import { usePaymentTransactions } from '@/api/hooks/wpBackoffice'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
-import { DateRange, Empty, PageShell, Select } from '@/shared/ui/page'
+import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { DataTable, DateRange, PageShell, Select } from '@/shared/ui/page'
+import { PageState } from '@/shared/ui/states'
 import { amountText, pageCount, pageTotal, pageWindow, PAGE_SIZES, transactionDetailUrl, transactionSheetRows, vtbStatus } from './transactions'
 
 // Giống trang cũ: lọc theo khoảng ngày (mặc định hôm nay, không quá hôm nay), số dòng / trang, máy chủ phân trang; chân bảng cộng
@@ -29,7 +30,6 @@ export default function PaymentTransactionsPage() {
   const current = list.data?.page ?? q.page
   const pages = pageCount(total, size)
   const badRange = draft.from > draft.to
-  const error = list.error instanceof ApiError ? list.error.message : list.error ? 'Không tải được danh sách giao dịch.' : ''
 
   function search() {
     if (badRange) return
@@ -44,7 +44,12 @@ export default function PaymentTransactionsPage() {
   async function exportExcel() {
     if (!rows.length) return toast.info('Không có giao dịch nào để xuất.')
     try {
-      await downloadXlsx(`giao-dich-vietinbank-${q.from}-${q.to}-${fileStamp()}.xlsx`, 'Giao dịch', transactionSheetRows(rows), [6, 20, 13, 18, 24, 18, 18, 18, 16, 16, 40, 12])
+      await downloadXlsx(
+        `giao-dich-vietinbank-${q.from}-${q.to}-${fileStamp()}.xlsx`,
+        'Giao dịch',
+        transactionSheetRows(rows),
+        [6, 20, 13, 18, 24, 18, 18, 18, 16, 16, 40, 12],
+      )
     } catch {
       toast.error('Không xuất được Excel.')
     }
@@ -54,6 +59,12 @@ export default function PaymentTransactionsPage() {
     <PageShell
       title="Quản lý giao dịch thanh toán"
       actions={
+        <>
+          <RefreshButton fetching={list.isFetching} onClick={refresh} />
+          <ExportButton onClick={() => void exportExcel()} />
+        </>
+      }
+      filters={
         <>
           <DateRange from={draft.from} to={draft.to} onChange={(from, to) => setDraft({ from: from > today ? today : from, to: to > today ? today : to })} />
           <Select aria-label="Số dòng / trang" value={q.size} onChange={(e) => setQ((x) => ({ ...x, size: Number(e.target.value), page: 0 }))}>
@@ -66,113 +77,118 @@ export default function PaymentTransactionsPage() {
           <Button size="sm" onClick={search} disabled={badRange || list.isFetching}>
             <Search /> {list.isFetching ? 'Đang tải…' : 'Tìm kiếm'}
           </Button>
-          <Button size="sm" variant="outline" onClick={refresh} disabled={list.isFetching}>
-            <RefreshCw /> Làm mới
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => void exportExcel()}>
-            <FileSpreadsheet /> Xuất Excel
-          </Button>
         </>
       }
     >
       <div className="flex flex-wrap items-center gap-3 text-sm" role="status" aria-live="polite">
         {badRange ? (
           <span className="text-destructive">"Từ ngày" phải nhỏ hơn hoặc bằng "Đến ngày".</span>
-        ) : error ? (
-          <span className="text-destructive">{error}</span>
-        ) : list.isPending ? (
-          <span className="text-muted-foreground">Đang tải danh sách giao dịch…</span>
         ) : (
-          <span>
-            Tổng: <strong>{total.toLocaleString('vi-VN')}</strong> giao dịch — Trang {current + 1} / {pages}
-          </span>
+          list.data && (
+            <span>
+              Tổng: <strong>{total.toLocaleString('vi-VN')}</strong> giao dịch — Trang {current + 1} / {pages}
+            </span>
+          )
         )}
         <Pager current={current} total={total} size={size} disabled={list.isFetching} onPage={(page) => setQ((x) => ({ ...x, page }))} />
       </div>
 
-      {list.data && rows.length === 0 ? (
-        <Empty>Không có giao dịch nào trong khoảng này.</Empty>
-      ) : (
-        <div className="overflow-auto rounded-lg border bg-card">
-          <Table className="text-dense">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-12 text-center">STT</TableHead>
-                <TableHead>Thời gian giao dịch</TableHead>
-                <TableHead className="text-right">Số tiền</TableHead>
-                <TableHead>Mã giao dịch</TableHead>
-                <TableHead>Thông tin khách hàng</TableHead>
-                <TableHead>Số TK / Số thẻ</TableHead>
-                <TableHead>Mã định danh tài khoản</TableHead>
-                <TableHead>Tên Chi nhánh</TableHead>
-                <TableHead>Tên Điểm bán</TableHead>
-                <TableHead>Phương thức</TableHead>
-                <TableHead>Nội dung giao dịch</TableHead>
-                <TableHead className="text-center">Trạng thái</TableHead>
-                <TableHead className="text-center">Chi tiết</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {!list.data && (
-                <TableRow>
-                  <TableCell colSpan={COLS} className="py-6 text-center text-muted-foreground">
-                    {error || 'Đang tải dữ liệu…'}
+      <PageState
+        ready={!!list.data}
+        error={list.error}
+        errorTitle="Không tải được danh sách giao dịch"
+        onRetry={() => void list.refetch()}
+        loadingText="Đang tải danh sách giao dịch…"
+        empty={rows.length === 0}
+        emptyText="Không có giao dịch nào trong khoảng này."
+      >
+        <DataTable>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-12 text-center">STT</TableHead>
+              <TableHead>Thời gian giao dịch</TableHead>
+              <TableHead className="text-right">Số tiền</TableHead>
+              <TableHead>Mã giao dịch</TableHead>
+              <TableHead>Thông tin khách hàng</TableHead>
+              <TableHead>Số TK / Số thẻ</TableHead>
+              <TableHead>Mã định danh tài khoản</TableHead>
+              <TableHead>Tên Chi nhánh</TableHead>
+              <TableHead>Tên Điểm bán</TableHead>
+              <TableHead>Phương thức</TableHead>
+              <TableHead>Nội dung giao dịch</TableHead>
+              <TableHead className="text-center">Trạng thái</TableHead>
+              <TableHead className="text-center">Chi tiết</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r, i) => {
+              const st = vtbStatus(r.status)
+              return (
+                <TableRow key={`${String(r.id ?? '')}-${i}`}>
+                  <TableCell className="text-center">{current * size + i + 1}</TableCell>
+                  <TableCell className="whitespace-nowrap">{String(r.tranTime ?? '')}</TableCell>
+                  <TableCell className="text-right">{amountText(r.amount)}</TableCell>
+                  <TableCell className="font-mono text-xs">{String(r.transactionNumber ?? '')}</TableCell>
+                  <TableCell>{String(r.reqCardName ?? '')}</TableCell>
+                  <TableCell>{String(r.reqCardNo ?? '')}</TableCell>
+                  <TableCell className="font-mono text-xs">{String(r.virtualAccount ?? '')}</TableCell>
+                  <TableCell>{String(r.branchInfoName ?? '')}</TableCell>
+                  <TableCell>{String(r.terminalInfoName ?? '')}</TableCell>
+                  <TableCell>{String(r.methodInfoName ?? '')}</TableCell>
+                  <TableCell className="max-w-72 truncate" title={String(r.transactionDescription ?? '')}>
+                    {String(r.transactionDescription ?? '')}
+                  </TableCell>
+                  <TableCell className="text-center">
+                    {st.tone !== 'none' && (
+                      <Badge
+                        variant={st.tone === 'ok' ? 'secondary' : 'destructive'}
+                        className={st.tone === 'ok' ? 'text-success' : undefined}
+                        title={st.title}
+                      >
+                        {st.label}
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <Button size="xs" variant="link" asChild>
+                      <a href={transactionDetailUrl(r.id)} target="_blank" rel="noopener noreferrer">
+                        Chi tiết <ExternalLink />
+                      </a>
+                    </Button>
                   </TableCell>
                 </TableRow>
-              )}
-              {rows.map((r, i) => {
-                const st = vtbStatus(r.status)
-                return (
-                  <TableRow key={`${String(r.id ?? '')}-${i}`}>
-                    <TableCell className="text-center">{current * size + i + 1}</TableCell>
-                    <TableCell className="whitespace-nowrap">{String(r.tranTime ?? '')}</TableCell>
-                    <TableCell className="text-right">{amountText(r.amount)}</TableCell>
-                    <TableCell className="font-mono text-xs">{String(r.transactionNumber ?? '')}</TableCell>
-                    <TableCell>{String(r.reqCardName ?? '')}</TableCell>
-                    <TableCell>{String(r.reqCardNo ?? '')}</TableCell>
-                    <TableCell className="font-mono text-xs">{String(r.virtualAccount ?? '')}</TableCell>
-                    <TableCell>{String(r.branchInfoName ?? '')}</TableCell>
-                    <TableCell>{String(r.terminalInfoName ?? '')}</TableCell>
-                    <TableCell>{String(r.methodInfoName ?? '')}</TableCell>
-                    <TableCell className="max-w-72 truncate" title={String(r.transactionDescription ?? '')}>
-                      {String(r.transactionDescription ?? '')}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      {st.tone !== 'none' && (
-                        <Badge variant={st.tone === 'ok' ? 'secondary' : 'destructive'} className={st.tone === 'ok' ? 'text-success' : undefined} title={st.title}>
-                          {st.label}
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Button size="xs" variant="link" asChild>
-                        <a href={transactionDetailUrl(r.id)} target="_blank" rel="noopener noreferrer">
-                          Chi tiết <ExternalLink />
-                        </a>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-            {rows.length > 0 && (
-              <TableFooter>
-                <TableRow>
-                  <TableCell className="text-center">{rows.length.toLocaleString('vi-VN')}</TableCell>
-                  <TableCell>Tổng trang này</TableCell>
-                  <TableCell className="text-right text-success">{formatVnd(pageTotal(rows))}</TableCell>
-                  <TableCell colSpan={COLS - 3} />
-                </TableRow>
-              </TableFooter>
-            )}
-          </Table>
-        </div>
-      )}
+              )
+            })}
+          </TableBody>
+          {rows.length > 0 && (
+            <TableFooter>
+              <TableRow>
+                <TableCell className="text-center">{rows.length.toLocaleString('vi-VN')}</TableCell>
+                <TableCell>Tổng trang này</TableCell>
+                <TableCell className="text-right text-success">{formatVnd(pageTotal(rows))}</TableCell>
+                <TableCell colSpan={COLS - 3} />
+              </TableRow>
+            </TableFooter>
+          )}
+        </DataTable>
+      </PageState>
     </PageShell>
   )
 }
 
-function Pager({ current, total, size, disabled, onPage }: { current: number; total: number; size: number; disabled: boolean; onPage: (page: number) => void }) {
+function Pager({
+  current,
+  total,
+  size,
+  disabled,
+  onPage,
+}: {
+  current: number
+  total: number
+  size: number
+  disabled: boolean
+  onPage: (page: number) => void
+}) {
   const items = pageWindow(current, total, size)
   if (!items.length) return null
   const last = pageCount(total, size) - 1
@@ -190,7 +206,14 @@ function Pager({ current, total, size, disabled, onPage }: { current: number; to
             …
           </span>
         ) : (
-          <Button key={p} size="xs" variant={p === current ? 'default' : 'outline'} aria-current={p === current ? 'page' : undefined} disabled={disabled} onClick={() => p !== current && onPage(p)}>
+          <Button
+            key={p}
+            size="xs"
+            variant={p === current ? 'default' : 'outline'}
+            aria-current={p === current ? 'page' : undefined}
+            disabled={disabled}
+            onClick={() => p !== current && onPage(p)}
+          >
             {p + 1}
           </Button>
         ),

@@ -33,20 +33,22 @@ export default function DailySalesPage() {
     <PageShell
       title="Doanh số theo ngày"
       actions={
+        <ReportActions
+          fetching={src.fetching}
+          onRefresh={src.refetch}
+          onExport={() => void exportGrid(`bao-cao-doanh-so-theo-ngay-${stamp}`, 'Doanh số theo ngày', DAILY_COLUMNS, grid.shown, 'ngày')}
+        />
+      }
+      filters={
         <>
           <MonthYearSelect month={period.month} year={period.year} thisYear={thisYear} onChange={(month, year) => setPeriod({ month, year })} />
           <BranchTag label={branchLabel} />
-          <ReportActions
-            fetching={src.fetching}
-            onRefresh={src.refetch}
-            onExport={() => void exportGrid(`bao-cao-doanh-so-theo-ngay-${stamp}`, 'Doanh số theo ngày', DAILY_COLUMNS, grid.shown, 'ngày')}
-          />
         </>
       }
     >
       <GroupPicker groups={groups} selected={selected} onChange={setSelected} />
       {range ? (
-        <ReportBody ready={src.ready} error={src.error} truncated={src.truncated}>
+        <ReportBody ready={src.ready} error={src.error} truncated={src.truncated} onRetry={src.refetch}>
           <ReportGrid columns={DAILY_COLUMNS} rows={grid.shown} total={all.length} filters={grid.filters} onFilter={grid.setFilter} countLabel="ngày" />
         </ReportBody>
       ) : (

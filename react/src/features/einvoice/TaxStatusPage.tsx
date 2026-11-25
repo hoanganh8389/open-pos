@@ -1,19 +1,35 @@
 // [2026-11-25 Võ Hoàng] Màn "Kiểm tra gửi thuế" thay trang pos-viettel-tax (danh sách gửi hoá đơn điện tử Viettel) (đóng góp)
 import { useMemo, useState, type ReactNode } from 'react'
-import { CalendarCheck, FileSpreadsheet, RefreshCw, SquareArrowOutUpRight } from 'lucide-react'
+import { SquareArrowOutUpRight } from 'lucide-react'
 import { toast } from 'sonner'
-import { ApiError } from '@/api/client'
 import type { EinvoiceStatusRow } from '@/api/backofficeWp'
 import { useEinvoiceStatuses } from '@/api/hooks/wpBackoffice'
 import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
-import { DateRange, Empty, PageShell } from '@/shared/ui/page'
+import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { DataTable, DateRange, PageShell } from '@/shared/ui/page'
+import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
 import { openLegacyTaxPage } from './legacyTaxPage'
 import { TaxStatusDetailDialog } from './TaxStatusDetailDialog'
-import { ageText, errorText, isPromoOnlyRow, matchSummary, promoBlockMessage, friendlyError, rowNote, rowTime, stateLabel, stateTone, taxSheetRows, taxSummary, TONE_CLASS, type SummaryFilter } from './taxStatus'
+import {
+  ageText,
+  errorText,
+  isPromoOnlyRow,
+  matchSummary,
+  promoBlockMessage,
+  friendlyError,
+  rowNote,
+  rowTime,
+  stateLabel,
+  stateTone,
+  taxSheetRows,
+  taxSummary,
+  TONE_CLASS,
+  type SummaryFilter,
+} from './taxStatus'
 
 // Giống trang cũ: lọc theo khoảng ngày (mặc định hôm nay, nút "Hôm nay"), dải tổng hợp ba con số (bấm để lọc nhanh), bảng 7 cột;
 // bấm dòng mở chi tiết chứng từ (xem PDF, gửi email). Các thao tác sửa / gửi lại (gửi lại có review dòng hàng, tra số Viettel,
@@ -29,13 +45,16 @@ export default function TaxStatusPage() {
   const items = useMemo(() => list.data?.items ?? [], [list.data])
   const rows = useMemo(() => items.filter((i) => matchSummary(i, chip)), [items, chip])
   const sum = taxSummary(items)
-  const isToday = range.from === today && range.to === today
-  const error = list.error instanceof ApiError ? list.error.message : list.error ? 'Không tải được danh sách.' : ''
 
   async function exportExcel() {
     if (!rows.length) return toast.info('Không có chứng từ nào để xuất.')
     try {
-      await downloadXlsx(`danh-sach-gui-thue-${range.from}-${range.to}-${fileStamp()}.xlsx`, 'Gửi thuế', taxSheetRows(rows), [6, 16, 20, 18, 14, 14, 30, 20, 40])
+      await downloadXlsx(
+        `danh-sach-gui-thue-${range.from}-${range.to}-${fileStamp()}.xlsx`,
+        'Gửi thuế',
+        taxSheetRows(rows),
+        [6, 16, 20, 18, 14, 14, 30, 20, 40],
+      )
     } catch {
       toast.error('Không xuất được Excel.')
     }
@@ -46,74 +65,99 @@ export default function TaxStatusPage() {
       title="Danh sách gửi hóa đơn thuế"
       actions={
         <>
-          <DateRange from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
-          <Button size="sm" variant={isToday ? 'default' : 'outline'} aria-pressed={isToday} onClick={() => setRange({ from: today, to: today })}>
-            <CalendarCheck /> Hôm nay
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => void list.refetch()} disabled={list.isFetching}>
-            <RefreshCw /> {list.isFetching ? 'Đang tải…' : 'Làm mới'}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => void exportExcel()}>
-            <FileSpreadsheet /> Xuất Excel
-          </Button>
+          <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
+          <ExportButton onClick={() => void exportExcel()} />
           <Button size="sm" variant="ghost" onClick={openLegacyTaxPage} title="Gửi lại, tra số Viettel, nhập HĐ thay thế, đổi ngày HĐ, điều chỉnh hoàn hàng…">
             <SquareArrowOutUpRight /> Mở màn cũ
           </Button>
         </>
       }
-    >
-      {items.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-sm" aria-label="Tổng hợp">
-          <SummaryChip active={chip === 'ok'} className="text-success" onClick={() => setChip(chip === 'ok' ? '' : 'ok')}>
-            <b>{sum.thanhCong}</b> đã gửi thành công
-          </SummaryChip>
-          <SummaryChip active={chip === 'todo'} onClick={() => setChip(chip === 'todo' ? '' : 'todo')} title="Chưa gửi lên cơ quan thuế — gồm cả phiếu điều chỉnh đang chờ.">
-            <b>{sum.chuaGui}</b> chưa gửi
-          </SummaryChip>
-          {sum.thatBai > 0 && (
-            <SummaryChip active={chip === 'failed'} className="text-destructive" onClick={() => setChip(chip === 'failed' ? '' : 'failed')} title="Gửi hỏng, cần kiểm tra rồi gửi lại">
-              <b>{sum.thatBai}</b> gửi thất bại
-            </SummaryChip>
+      filters={
+        <>
+          <DateRange from={range.from} to={range.to} today={today} onChange={(from, to) => setRange({ from, to })} />
+          {items.length > 0 && (
+            <div className="ml-auto flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Tổng hợp">
+              <SummaryChip active={chip === 'ok'} className="text-success" onClick={() => setChip(chip === 'ok' ? '' : 'ok')}>
+                <b>{sum.thanhCong}</b> đã gửi thành công
+              </SummaryChip>
+              <SummaryChip
+                active={chip === 'todo'}
+                onClick={() => setChip(chip === 'todo' ? '' : 'todo')}
+                title="Chưa gửi lên cơ quan thuế — gồm cả phiếu điều chỉnh đang chờ."
+              >
+                <b>{sum.chuaGui}</b> chưa gửi
+              </SummaryChip>
+              {sum.thatBai > 0 && (
+                <SummaryChip
+                  active={chip === 'failed'}
+                  className="text-destructive"
+                  onClick={() => setChip(chip === 'failed' ? '' : 'failed')}
+                  title="Gửi hỏng, cần kiểm tra rồi gửi lại"
+                >
+                  <b>{sum.thatBai}</b> gửi thất bại
+                </SummaryChip>
+              )}
+            </div>
           )}
-        </div>
-      )}
-      {error && <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
-
-      {list.isPending && !error ? (
-        <Empty>Đang tải danh sách hóa đơn…</Empty>
-      ) : list.data && rows.length === 0 ? (
-        <Empty>Không có hóa đơn nào theo bộ lọc hiện tại.</Empty>
-      ) : list.data ? (
-        <div className="overflow-auto rounded-lg border bg-card">
-          <Table className="text-dense">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-12 text-center">STT</TableHead>
-                <TableHead>Loại chứng từ</TableHead>
-                <TableHead>Mã chứng từ</TableHead>
-                <TableHead>Thời gian</TableHead>
-                <TableHead>Trạng thái</TableHead>
-                <TableHead>Ghi chú</TableHead>
-                <TableHead>Nhóm tuổi sữa</TableHead>
-                <TableHead>Lỗi</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((i, n) => (
-                <TaxRow key={i.row_key || `sale:${i.sale_ledger_id}`} item={i} index={n} onOpen={() => setOpen(i)} />
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      ) : null}
+        </>
+      }
+    >
+      <PageState
+        ready={!!list.data}
+        error={list.error}
+        errorTitle="Không tải được danh sách gửi thuế"
+        onRetry={() => void list.refetch()}
+        loadingText="Đang tải danh sách hóa đơn…"
+        empty={rows.length === 0}
+        emptyText="Không có hóa đơn nào theo bộ lọc hiện tại."
+      >
+        <DataTable>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-12 text-center">STT</TableHead>
+              <TableHead>Loại chứng từ</TableHead>
+              <TableHead>Mã chứng từ</TableHead>
+              <TableHead>Thời gian</TableHead>
+              <TableHead>Trạng thái</TableHead>
+              <TableHead>Ghi chú</TableHead>
+              <TableHead>Nhóm tuổi sữa</TableHead>
+              <TableHead>Lỗi</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((i, n) => (
+              <TaxRow key={i.row_key || `sale:${i.sale_ledger_id}`} item={i} index={n} onOpen={() => setOpen(i)} />
+            ))}
+          </TableBody>
+        </DataTable>
+      </PageState>
       <TaxStatusDetailDialog key={open?.row_key ?? ''} item={open} onClose={() => setOpen(null)} />
     </PageShell>
   )
 }
 
-function SummaryChip({ active, className, title, onClick, children }: { active: boolean; className?: string; title?: string; onClick: () => void; children: ReactNode }) {
+function SummaryChip({
+  active,
+  className,
+  title,
+  onClick,
+  children,
+}: {
+  active: boolean
+  className?: string
+  title?: string
+  onClick: () => void
+  children: ReactNode
+}) {
   return (
-    <Button size="xs" variant={active ? 'secondary' : 'outline'} aria-pressed={active} title={title} className={cn('rounded-full', className)} onClick={onClick}>
+    <Button
+      size="xs"
+      variant={active ? 'secondary' : 'outline'}
+      aria-pressed={active}
+      title={title}
+      className={cn('rounded-full', className)}
+      onClick={onClick}
+    >
       {children}
     </Button>
   )
