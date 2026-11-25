@@ -129,6 +129,10 @@ final class TGS_POS_React_Shell
         'pos-training.php'         => 'training',
         'pos-vietinbank-transactions.php' => 'payments', // [2026-11-25 Võ Hoàng] giao dịch thanh toán (tab ghim)
         'pos-viettel-tax.php'     => 'einvoice-status', // [2026-11-25 Võ Hoàng] kiểm tra gửi thuế
+        // [2026-11-25 Võ Hoàng] kho: phiếu chuyển kho (+ #nhat-ky), đề nghị chuyển kho, báo cáo chuyển kho nội bộ
+        'pos-internal-transfers.php'         => 'internal-transfers',
+        'pos-transfer-request-list.php'      => 'transfer-requests',
+        'pos-internal-transfer-report.php'   => 'internal-transfer-report',
         // [2026-11-25 Võ Hoàng] quỹ: sổ quỹ két, phiếu chuyển tiền (danh sách + tạo / sửa)
         'pos-cash-fund.php'           => 'cash-fund',
         'pos-money-transfer-list.php' => 'money-transfer',
@@ -149,6 +153,11 @@ final class TGS_POS_React_Shell
         // Trang cũ mở trong tab của máy bán React (khung iframe, ?compact_embed=1 — 16/11/2026, H1): giữ trang cũ, không chuyển
         // sang /pos/<màn> (sẽ thành máy bán lồng trong máy bán). Màn đã có bản React thì máy bán tự mở component, không qua đây.
         if (isset($_GET['compact_embed'])) {
+            return $template;
+        }
+        // [2026-11-25 Võ Hoàng] Trang cũ trong khung tab đi tiếp sang trang đã có màn React mà không kèm compact_embed (vd tạo phiếu
+        // đề nghị xong quay về danh sách pos-transfer-request): trình duyệt báo Sec-Fetch-Dest: iframe → giữ trang cũ, không lồng máy bán.
+        if (isset($_SERVER['HTTP_SEC_FETCH_DEST']) && $_SERVER['HTTP_SEC_FETCH_DEST'] === 'iframe') {
             return $template;
         }
         $route = self::legacy_route($template);

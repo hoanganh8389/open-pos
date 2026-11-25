@@ -9,7 +9,8 @@ describe('thanh tab trang con trên màn bán (H1)', () => {
     expect(tabTarget(`${O}/pos-orders/`, O)).toEqual({ route: 'orders' })
     expect(tabTarget('/pos-dashboard', O)).toEqual({ route: 'overview' })
     expect(tabTarget(`${O}/pos-stock-report`, O)).toEqual({ url: '/pos-stock-report?compact_embed=1' })
-    expect(tabTarget(`${O}/pos-internal-transfers#nhat-ky`, O)).toEqual({ url: '/pos-internal-transfers?compact_embed=1#nhat-ky' })
+    expect(tabTarget(`${O}/pos-internal-transfers#nhat-ky`, O)).toEqual({ route: 'transfer-log' })
+    expect(tabTarget(`${O}/pos-adjustment-export#nhat-ky`, O)).toEqual({ url: '/pos-adjustment-export?compact_embed=1#nhat-ky' })
     expect(tabTarget('#tgs-qr-config', O)).toBeNull()
   })
 

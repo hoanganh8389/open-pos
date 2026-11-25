@@ -2087,6 +2087,348 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tgs-pos/v1/internal-transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Phiếu chuyển kho của shop (AJAX tgs_pos_internal_transfer_list) */
+        get: {
+            parameters: {
+                query?: {
+                    direction?: "all" | "in" | "out";
+                    status?: "all" | "pending" | "approved" | "rejected";
+                    search?: string;
+                    date_from?: string;
+                    date_to?: string;
+                    page?: number;
+                    per_page?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Một trang phiếu + bộ đếm đầu trang */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpTransferList"];
+                    };
+                };
+                401: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/internal-transfers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết phiếu chuyển kho (AJAX tgs_pos_internal_transfer_detail) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Đầu phiếu + dòng hàng */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpTransferDetail"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/internal-transfers/{id}/{op}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duyệt / hủy / khôi phục / quay lại chờ duyệt / lưu ghi chú (AJAX tgs_pos_internal_transfer_<op>; hủy, khôi phục, quay lại cần mật khẩu) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                    op: "approve" | "reject" | "restore" | "unapprove" | "notes";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WpTransferActionBody"];
+                };
+            };
+            responses: {
+                /** @description Đã thực hiện */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpTransferActionResult"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/internal-transfers/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nhật ký thay đổi chuyển kho, 10 ngày gần nhất (AJAX tgs_pos_transfer_log) */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Dòng nhật ký đã định dạng (mới nhất trước) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpTransferLog"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/internal-transfers/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Báo cáo dòng hàng chuyển kho nội bộ (AJAX tgs_pos_internal_transfer_report) */
+        get: {
+            parameters: {
+                query?: {
+                    direction?: "all" | "in" | "out";
+                    status?: "all" | "pending" | "approved" | "rejected";
+                    date_from?: string;
+                    date_to?: string;
+                    page?: number;
+                    per_page?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Dòng hàng của một trang phiếu + tổng */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpTransferReport"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/transfer-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Phiếu đề nghị điều chuyển (AJAX tgs_pos_poa_list_requests, 50 phiếu / trang) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    created_from?: string;
+                    created_to?: string;
+                    status?: string;
+                    code?: string;
+                    from_shop?: string;
+                    to_shop?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Một trang phiếu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpTransferRequestList"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/transfer-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết phiếu đề nghị (AJAX tgs_pos_poa_get_request_detail) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Đầu phiếu + dòng hàng */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpTransferRequestDetail"];
+                    };
+                };
+                403: components["responses"]["WpError"];
+                422: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/transfer-requests/delete-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Xóa vĩnh viễn mọi phiếu đề nghị shop này khởi tạo (AJAX tgs_pos_poa_delete_all_requests, cần mật khẩu) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        password: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Đã xoá */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            message: string;
+                            deleted_headers?: number;
+                            deleted_items?: number;
+                        };
+                    };
+                };
+                403: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tgs-pos/v1/cash-fund": {
         parameters: {
             query?: never;
@@ -3757,6 +4099,217 @@ export interface components {
             bill_image_url?: string;
             submitted_by?: string;
             submitted_at?: string;
+        };
+        WpPagination: {
+            page: number;
+            per_page: number;
+            total: number;
+            pages: number;
+            from?: number;
+            to?: number;
+        };
+        WpTransferTicket: {
+            ledger_id: number;
+            code: string;
+            code_source?: string;
+            title?: string;
+            /** @enum {string} */
+            direction: "in" | "out";
+            direction_label?: string;
+            flow?: string;
+            partner_blog_id?: number;
+            partner_name?: string;
+            partner_code?: string;
+            partner_role?: string;
+            my_zone?: string;
+            ticket_date?: string;
+            note?: string;
+            total_amount?: number;
+            line_count?: number;
+            total_quantity?: number;
+            export_status?: number;
+            import_status?: number;
+            /** @enum {string} */
+            state: "pending" | "approved" | "rejected";
+            state_label: string;
+            /** @description warning · info · success · danger */
+            state_tone: string;
+            state_hint?: string;
+            can_approve?: boolean;
+            can_reject?: boolean;
+            can_restore?: boolean;
+            can_unapprove?: boolean;
+            can_edit_note?: boolean;
+            action_label?: string;
+        };
+        WpTransferList: {
+            items: components["schemas"]["WpTransferTicket"][];
+            pagination: components["schemas"]["WpPagination"];
+            summary: {
+                in_total: number;
+                in_pending: number;
+                out_total: number;
+                out_pending: number;
+            };
+        };
+        WpTransferItem: {
+            item_id: number;
+            sku: string;
+            name: string;
+            unit?: string;
+            quantity: number;
+            received_qty?: number | null;
+            price?: number;
+            amount?: number;
+            note?: string;
+            warehouse_zone?: string;
+            exp_date?: string;
+            is_gift?: boolean;
+        };
+        WpTransferDetail: {
+            ticket: components["schemas"]["WpTransferTicket"];
+            items: components["schemas"]["WpTransferItem"][];
+        };
+        WpTransferActionBody: {
+            /** @description approve: ghi chú duyệt; notes: ghi chú chung của phiếu */
+            note?: string;
+            /** @description reject / restore / unapprove */
+            password?: string;
+            /** @description reject */
+            reason?: string;
+            /** @description notes: {item_id: ghi chú dòng} */
+            item_notes?: {
+                [key: string]: string;
+            };
+        };
+        WpTransferActionResult: {
+            message: string;
+            warnings?: string[];
+        };
+        WpTransferLogRow: {
+            icon: string;
+            /** @description blue · amber · red · green · gray */
+            tone: string;
+            title: string;
+            actor?: string;
+            actor_label?: string;
+            pckcode?: string;
+            code?: string;
+            partner?: string;
+            direction?: string;
+            direction_label?: string;
+            when?: string;
+            when_full?: string;
+            detail?: string;
+            diff?: ({
+                k?: string;
+                sku?: string;
+                name?: string;
+                from?: string | number | null;
+                to?: string | number | null;
+            } & {
+                [key: string]: unknown;
+            })[];
+            items?: ({
+                sku?: string;
+                name?: string;
+                qty?: number | string;
+            } & {
+                [key: string]: unknown;
+            })[];
+            items_total?: number;
+            ht?: {
+                [key: string]: unknown;
+            };
+            ledger_id?: number;
+            raw?: {
+                [key: string]: unknown;
+            };
+        };
+        WpTransferLog: {
+            rows: components["schemas"]["WpTransferLogRow"][];
+            count?: number;
+            retention_days?: number;
+        };
+        WpTransferReportRow: {
+            ticket_date?: string;
+            code: string;
+            direction?: string;
+            direction_label?: string;
+            partner?: string;
+            state?: string;
+            state_label?: string;
+            sku: string;
+            name?: string;
+            unit?: string;
+            quantity: number;
+            price?: number;
+            amount?: number;
+            document_code?: string;
+            exp_date?: string;
+            ticket_note?: string;
+            item_note?: string;
+        };
+        WpTransferReport: {
+            rows: components["schemas"]["WpTransferReportRow"][];
+            totals: {
+                lines: number;
+                quantity: number;
+                amount: number;
+            };
+            pagination: components["schemas"]["WpPagination"];
+        };
+        WpTransferRequestRow: {
+            po_id: number | string;
+            po_code?: string;
+            status: string;
+            request_blog_name?: string | null;
+            transfer_blog_name?: string | null;
+            receive_blog_name?: string | null;
+            htsoft_branch_to_code?: string | null;
+            htsoft_branch_to_name?: string | null;
+            total_items?: number | string;
+            total_quantity?: number | string;
+            note?: string | null;
+            created_at?: string | null;
+            editable?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        WpTransferRequestList: {
+            rows: components["schemas"]["WpTransferRequestRow"][];
+            pagination: {
+                page?: number;
+                per_page?: number;
+                total?: number;
+                total_pages?: number;
+            };
+        };
+        WpTransferRequestHeader: components["schemas"]["WpTransferRequestRow"] & {
+            created_by_name?: string;
+            htsoft_staff_id?: string;
+            htsoft_staff_name?: string;
+            htsoft_kh_code?: string | null;
+            htsoft_kh_name?: string | null;
+            htsoft_reason_code?: string | null;
+            htsoft_reason_label?: string;
+        };
+        WpTransferRequestItem: {
+            item_id?: number | string;
+            product_sku?: string;
+            product_name?: string;
+            unit?: string;
+            quantity?: number | string;
+            current_stock?: number | string;
+            note?: string | null;
+            lot_no?: string | null;
+            exp_date?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        WpTransferRequestDetail: {
+            header: components["schemas"]["WpTransferRequestHeader"];
+            items: components["schemas"]["WpTransferRequestItem"][];
         };
         WpCashFundEntryType: {
             label: string;

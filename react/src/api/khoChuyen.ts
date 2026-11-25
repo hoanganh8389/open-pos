@@ -1,0 +1,66 @@
+// [2026-11-25 Võ Hoàng] API WP của các màn kho: phiếu chuyển kho, nhật ký thay đổi, đề nghị chuyển kho, báo cáo chuyển kho nội bộ (đóng góp)
+import type { components } from './schema'
+import { wpRest } from './wpRest'
+
+// REST tgs_pos (namespace tgs-pos/v1, TGS_POS_Kho_Chuyen_Rest) — mỗi đường chạy ĐÚNG handler AJAX cũ của trang (cùng kiểm tra, mật
+// khẩu, lớp dịch vụ, bảng), trả nguyên `data` của AJAX (khoá snake_case). Kiểu sinh từ openapi/pos.yaml (`npm run gen:api`).
+// Màn hình gọi qua hook ở api/hooks/khoChuyen.ts.
+
+type S = components['schemas']
+export type TransferTicket = S['WpTransferTicket']
+export type TransferList = S['WpTransferList']
+export type TransferItem = S['WpTransferItem']
+export type TransferDetail = S['WpTransferDetail']
+export type TransferActionResult = S['WpTransferActionResult']
+export type TransferLog = S['WpTransferLog']
+export type TransferLogRow = S['WpTransferLogRow']
+export type TransferReport = S['WpTransferReport']
+export type TransferReportRow = S['WpTransferReportRow']
+export type TransferRequestRow = S['WpTransferRequestRow']
+export type TransferRequestList = S['WpTransferRequestList']
+export type TransferRequestDetail = S['WpTransferRequestDetail']
+export type TransferRequestItem = S['WpTransferRequestItem']
+
+export type TransferDirection = 'all' | 'in' | 'out'
+export type TransferStatus = 'all' | 'pending' | 'approved' | 'rejected'
+export type TransferQuery = {
+  direction: TransferDirection
+  status: TransferStatus
+  date_from: string
+  date_to: string
+  page: number
+  per_page: number
+}
+export type TransferRequestQuery = {
+  page: number
+  created_from: string
+  created_to: string
+  status: string
+  /** Lọc cột của lưới cũ (column_filters). */
+  code?: string
+  from_shop?: string
+  to_shop?: string
+}
+
+/** Thao tác trên một phiếu chuyển kho (đường POST /internal-transfers/{id}/{op}). */
+export type TransferOp =
+  | { op: 'approve'; note?: string }
+  | { op: 'reject'; password: string; reason?: string }
+  | { op: 'restore'; password: string }
+  | { op: 'unapprove'; password: string }
+  | { op: 'notes'; note: string; item_notes: Record<string, string> }
+
+export const khoChuyen = {
+  transfers: (q: TransferQuery, signal?: AbortSignal) => wpRest<TransferList>('/internal-transfers', { query: q, signal }),
+  transfer: (id: number, signal?: AbortSignal) => wpRest<TransferDetail>(`/internal-transfers/${id}`, { signal }),
+  transferAction: (id: number, { op, ...body }: TransferOp) =>
+    wpRest<TransferActionResult>(`/internal-transfers/${id}/${op}`, { method: 'POST', body }),
+  transferLog: (signal?: AbortSignal) => wpRest<TransferLog>('/internal-transfers/log', { query: { limit: 300 }, signal }),
+  transferReport: (q: Omit<TransferQuery, 'per_page'> & { per_page?: number }, signal?: AbortSignal) =>
+    wpRest<TransferReport>('/internal-transfers/report', { query: q, signal }),
+
+  requests: (q: TransferRequestQuery, signal?: AbortSignal) => wpRest<TransferRequestList>('/transfer-requests', { query: q, signal }),
+  request: (id: number, signal?: AbortSignal) => wpRest<TransferRequestDetail>(`/transfer-requests/${id}`, { signal }),
+  deleteAllRequests: (password: string) =>
+    wpRest<{ message: string; deleted_headers?: number; deleted_items?: number }>('/transfer-requests/delete-all', { method: 'POST', body: { password } }),
+}

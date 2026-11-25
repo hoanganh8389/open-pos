@@ -1013,6 +1013,144 @@ paths:
               schema: { $ref: '#/components/schemas/WpQrConfigSaveResult' }
         '422': { $ref: '#/components/responses/WpError' }
 
+  # [2026-11-25 Võ Hoàng] REST của WP cho các màn React kho (TGS_POS_Kho_Chuyen_Rest): mỗi đường chạy đúng handler AJAX cũ của trang
+  # (TGS_POS_Ajax_Bridge, nonce tmd_pos_nonce) — trả nguyên `data` của AJAX; lỗi { code, message, data: { status, details } }.
+  /tgs-pos/v1/internal-transfers:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Phiếu chuyển kho của shop (AJAX tgs_pos_internal_transfer_list)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: direction, in: query, schema: { type: string, enum: [all, in, out], default: all } }
+        - { name: status, in: query, schema: { type: string, enum: [all, pending, approved, rejected], default: all } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: date_from, in: query, schema: { type: string, format: date } }
+        - { name: date_to, in: query, schema: { type: string, format: date } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 5, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: Một trang phiếu + bộ đếm đầu trang
+          content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferList' } } }
+        '401': { $ref: '#/components/responses/WpError' }
+
+  /tgs-pos/v1/internal-transfers/{id}:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Chi tiết phiếu chuyển kho (AJAX tgs_pos_internal_transfer_detail)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200':
+          description: Đầu phiếu + dòng hàng
+          content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferDetail' } } }
+        '400': { $ref: '#/components/responses/WpError' }
+
+  /tgs-pos/v1/internal-transfers/{id}/{op}:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — kho]
+      summary: Duyệt / hủy / khôi phục / quay lại chờ duyệt / lưu ghi chú (AJAX tgs_pos_internal_transfer_<op>; hủy, khôi phục, quay lại cần mật khẩu)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: op, in: path, required: true, schema: { type: string, enum: [approve, reject, restore, unapprove, notes] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WpTransferActionBody' }
+      responses:
+        '200':
+          description: Đã thực hiện
+          content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferActionResult' } } }
+        '400': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+
+  /tgs-pos/v1/internal-transfers/log:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Nhật ký thay đổi chuyển kho, 10 ngày gần nhất (AJAX tgs_pos_transfer_log)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: limit, in: query, schema: { type: integer, minimum: 20, maximum: 500, default: 300 } }]
+      responses:
+        '200':
+          description: Dòng nhật ký đã định dạng (mới nhất trước)
+          content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferLog' } } }
+
+  /tgs-pos/v1/internal-transfers/report:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Báo cáo dòng hàng chuyển kho nội bộ (AJAX tgs_pos_internal_transfer_report)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: direction, in: query, schema: { type: string, enum: [all, in, out], default: all } }
+        - { name: status, in: query, schema: { type: string, enum: [all, pending, approved, rejected], default: all } }
+        - { name: date_from, in: query, schema: { type: string, format: date } }
+        - { name: date_to, in: query, schema: { type: string, format: date } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 5, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: Dòng hàng của một trang phiếu + tổng
+          content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferReport' } } }
+
+  /tgs-pos/v1/transfer-requests:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Phiếu đề nghị điều chuyển (AJAX tgs_pos_poa_list_requests, 50 phiếu / trang)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: created_from, in: query, schema: { type: string, format: date } }
+        - { name: created_to, in: query, schema: { type: string, format: date } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: code, in: query, schema: { type: string } }
+        - { name: from_shop, in: query, schema: { type: string } }
+        - { name: to_shop, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Một trang phiếu
+          content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferRequestList' } } }
+        '400': { $ref: '#/components/responses/WpError' }
+
+  /tgs-pos/v1/transfer-requests/{id}:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Chi tiết phiếu đề nghị (AJAX tgs_pos_poa_get_request_detail)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200':
+          description: Đầu phiếu + dòng hàng
+          content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferRequestDetail' } } }
+        '403': { $ref: '#/components/responses/WpError' }
+        '422': { $ref: '#/components/responses/WpError' }
+
+  /tgs-pos/v1/transfer-requests/delete-all:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — kho]
+      summary: Xóa vĩnh viễn mọi phiếu đề nghị shop này khởi tạo (AJAX tgs_pos_poa_delete_all_requests, cần mật khẩu)
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [password], properties: { password: { type: string } } }
+      responses:
+        '200':
+          description: Đã xoá
+          content:
+            application/json:
+              schema: { type: object, required: [message], properties: { message: { type: string }, deleted_headers: { type: integer }, deleted_items: { type: integer } } }
+        '403': { $ref: '#/components/responses/WpError' }
   # [2026-11-25 Võ Hoàng] Màn quỹ (TGS_POS_Quy_Rest): sổ quỹ két + phiếu chuyển tiền — gọi đúng lõi của AJAX cũ.
   /tgs-pos/v1/cash-fund:
     servers: [{ url: /wp-json }]
@@ -2781,6 +2919,251 @@ components:
             submitted_by: { type: string }
             submitted_at: { type: string }
 
+    # [2026-11-25 Võ Hoàng] Màn React kho — khoá snake_case như AJAX cũ (TGS_POS_Internal_Transfer_Service, TGS_POS_Ajax_PO_Request).
+    WpPagination:
+      type: object
+      required: [page, per_page, total, pages]
+      properties:
+        page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        pages: { type: integer }
+        from: { type: integer }
+        to: { type: integer }
+
+    WpTransferTicket:
+      type: object
+      required: [ledger_id, code, direction, state, state_label, state_tone]
+      properties:
+        ledger_id: { type: integer }
+        code: { type: string }
+        code_source: { type: string }
+        title: { type: string }
+        direction: { type: string, enum: [in, out] }
+        direction_label: { type: string }
+        flow: { type: string }
+        partner_blog_id: { type: integer }
+        partner_name: { type: string }
+        partner_code: { type: string }
+        partner_role: { type: string }
+        my_zone: { type: string }
+        ticket_date: { type: string }
+        note: { type: string }
+        total_amount: { type: number }
+        line_count: { type: integer }
+        total_quantity: { type: number }
+        export_status: { type: integer }
+        import_status: { type: integer }
+        state: { type: string, enum: [pending, approved, rejected] }
+        state_label: { type: string }
+        state_tone: { type: string, description: 'warning · info · success · danger' }
+        state_hint: { type: string }
+        can_approve: { type: boolean }
+        can_reject: { type: boolean }
+        can_restore: { type: boolean }
+        can_unapprove: { type: boolean }
+        can_edit_note: { type: boolean }
+        action_label: { type: string }
+
+    WpTransferList:
+      type: object
+      required: [items, pagination, summary]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/WpTransferTicket' } }
+        pagination: { $ref: '#/components/schemas/WpPagination' }
+        summary:
+          type: object
+          required: [in_total, in_pending, out_total, out_pending]
+          properties:
+            in_total: { type: integer }
+            in_pending: { type: integer }
+            out_total: { type: integer }
+            out_pending: { type: integer }
+
+    WpTransferItem:
+      type: object
+      required: [item_id, sku, name, quantity]
+      properties:
+        item_id: { type: integer }
+        sku: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        quantity: { type: number }
+        received_qty: { type: [number, 'null'] }
+        price: { type: number }
+        amount: { type: number }
+        note: { type: string }
+        warehouse_zone: { type: string }
+        exp_date: { type: string }
+        is_gift: { type: boolean }
+
+    WpTransferDetail:
+      type: object
+      required: [ticket, items]
+      properties:
+        ticket: { $ref: '#/components/schemas/WpTransferTicket' }
+        items: { type: array, items: { $ref: '#/components/schemas/WpTransferItem' } }
+
+    WpTransferActionBody:
+      type: object
+      properties:
+        note: { type: string, description: 'approve: ghi chú duyệt; notes: ghi chú chung của phiếu' }
+        password: { type: string, description: reject / restore / unapprove }
+        reason: { type: string, description: reject }
+        item_notes: { type: object, additionalProperties: { type: string }, description: 'notes: {item_id: ghi chú dòng}' }
+
+    WpTransferActionResult:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+        warnings: { type: array, items: { type: string } }
+
+    WpTransferLogRow:
+      type: object
+      required: [icon, tone, title]
+      properties:
+        icon: { type: string }
+        tone: { type: string, description: 'blue · amber · red · green · gray' }
+        title: { type: string }
+        actor: { type: string }
+        actor_label: { type: string }
+        pckcode: { type: string }
+        code: { type: string }
+        partner: { type: string }
+        direction: { type: string }
+        direction_label: { type: string }
+        when: { type: string }
+        when_full: { type: string }
+        detail: { type: string }
+        diff:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+            properties:
+              k: { type: string }
+              sku: { type: string }
+              name: { type: string }
+              from: { type: [string, number, 'null'] }
+              to: { type: [string, number, 'null'] }
+        items:
+          type: array
+          items: { type: object, additionalProperties: true, properties: { sku: { type: string }, name: { type: string }, qty: { type: [number, string] } } }
+        items_total: { type: integer }
+        ht: { type: object, additionalProperties: true }
+        ledger_id: { type: integer }
+        raw: { type: object, additionalProperties: true }
+
+    WpTransferLog:
+      type: object
+      required: [rows]
+      properties:
+        rows: { type: array, items: { $ref: '#/components/schemas/WpTransferLogRow' } }
+        count: { type: integer }
+        retention_days: { type: integer }
+
+    WpTransferReportRow:
+      type: object
+      required: [code, sku, quantity]
+      properties:
+        ticket_date: { type: string }
+        code: { type: string }
+        direction: { type: string }
+        direction_label: { type: string }
+        partner: { type: string }
+        state: { type: string }
+        state_label: { type: string }
+        sku: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        quantity: { type: number }
+        price: { type: number }
+        amount: { type: number }
+        document_code: { type: string }
+        exp_date: { type: string }
+        ticket_note: { type: string }
+        item_note: { type: string }
+
+    WpTransferReport:
+      type: object
+      required: [rows, totals, pagination]
+      properties:
+        rows: { type: array, items: { $ref: '#/components/schemas/WpTransferReportRow' } }
+        totals:
+          type: object
+          required: [lines, quantity, amount]
+          properties:
+            lines: { type: integer }
+            quantity: { type: number }
+            amount: { type: number }
+        pagination: { $ref: '#/components/schemas/WpPagination' }
+
+    WpTransferRequestRow:
+      type: object
+      additionalProperties: true
+      required: [po_id, status]
+      properties:
+        po_id: { type: [integer, string] }
+        po_code: { type: string }
+        status: { type: string }
+        request_blog_name: { type: [string, 'null'] }
+        transfer_blog_name: { type: [string, 'null'] }
+        receive_blog_name: { type: [string, 'null'] }
+        htsoft_branch_to_code: { type: [string, 'null'] }
+        htsoft_branch_to_name: { type: [string, 'null'] }
+        total_items: { type: [integer, string] }
+        total_quantity: { type: [number, string] }
+        note: { type: [string, 'null'] }
+        created_at: { type: [string, 'null'] }
+        editable: { type: boolean }
+
+    WpTransferRequestList:
+      type: object
+      required: [rows, pagination]
+      properties:
+        rows: { type: array, items: { $ref: '#/components/schemas/WpTransferRequestRow' } }
+        pagination:
+          type: object
+          properties:
+            page: { type: integer }
+            per_page: { type: integer }
+            total: { type: integer }
+            total_pages: { type: integer }
+
+    WpTransferRequestHeader:
+      allOf:
+        - $ref: '#/components/schemas/WpTransferRequestRow'
+        - type: object
+          properties:
+            created_by_name: { type: string }
+            htsoft_staff_id: { type: string }
+            htsoft_staff_name: { type: string }
+            htsoft_kh_code: { type: [string, 'null'] }
+            htsoft_kh_name: { type: [string, 'null'] }
+            htsoft_reason_code: { type: [string, 'null'] }
+            htsoft_reason_label: { type: string }
+
+    WpTransferRequestItem:
+      type: object
+      additionalProperties: true
+      properties:
+        item_id: { type: [integer, string] }
+        product_sku: { type: string }
+        product_name: { type: string }
+        unit: { type: string }
+        quantity: { type: [number, string] }
+        current_stock: { type: [number, string] }
+        note: { type: [string, 'null'] }
+        lot_no: { type: [string, 'null'] }
+        exp_date: { type: [string, 'null'] }
+
+    WpTransferRequestDetail:
+      type: object
+      required: [header, items]
+      properties:
+        header: { $ref: '#/components/schemas/WpTransferRequestHeader' }
+        items: { type: array, items: { $ref: '#/components/schemas/WpTransferRequestItem' } }
     # [2026-11-25 Võ Hoàng] Màn quỹ — sổ quỹ két (TGS_POS_Cash_Fund_Service::get_state) + phiếu chuyển tiền (TGS_POS_Cash_Transfer_Service).
     WpCashFundEntryType:
       type: object
@@ -2789,7 +3172,6 @@ components:
         label: { type: string }
         direction: { type: integer, description: '1 = vào quỹ, 2 = ra quỹ' }
         hint: { type: string }
-
     WpCashFundEntry:
       type: object
       required: [entry_id, entry_code, entry_type, type_label, direction, amount, entry_date, note, user_name]
@@ -2806,7 +3188,6 @@ components:
         user_name: { type: string }
         created_at: { type: string }
         is_auto: { type: integer }
-
     WpCashFundBookRow:
       type: object
       required: [date, opening, cash_sale, manual_in, cash_refund, deposit, manual_out, closing]
@@ -2819,7 +3200,6 @@ components:
         deposit: { type: number }
         manual_out: { type: number }
         closing: { type: number }
-
     WpCashFundVoucher:
       type: object
       required: [voucher_id, code, amount, date, status, note]
@@ -2830,7 +3210,6 @@ components:
         date: { type: string }
         status: { type: integer }
         note: { type: string }
-
     WpCashFundState:
       type: object
       required: [from, to, today, open_date, balance, status, settings, entry_types, summary, book, entries, entries_before, opening_balance, before_open, vouchers]
@@ -2875,20 +3254,17 @@ components:
         create_voucher_url: { type: string }
         voucher_list_url: { type: string }
         shop_name: { type: string, description: Tên site (chỉ REST có) }
-
     WpCashFundStateResult:
       type: object
       required: [state]
       properties:
         state: { $ref: '#/components/schemas/WpCashFundState' }
-
     WpCashFundEntryResult:
       type: object
       required: [entry, state]
       properties:
         entry: { type: object, additionalProperties: true }
         state: { $ref: '#/components/schemas/WpCashFundState' }
-
     WpCashFundEntryInput:
       type: object
       required: [entry_type, amount]
@@ -2899,7 +3275,6 @@ components:
         note: { type: string }
         from: { type: string }
         to: { type: string }
-
     WpCashFundSettingsInput:
       type: object
       properties:
@@ -2908,7 +3283,6 @@ components:
         alert_days: { type: string }
         from: { type: string }
         to: { type: string }
-
     WpCashTransferRow:
       type: object
       additionalProperties: true
@@ -2934,7 +3308,6 @@ components:
         can_edit: { type: boolean }
         approved_by: { type: string }
         approved_date: { type: string }
-
     WpCashTransferList:
       type: object
       required: [rows, total, branch_code, accounting_ready]
@@ -2943,7 +3316,6 @@ components:
         total: { type: integer }
         branch_code: { type: string, description: 'Mã chi nhánh của site (rỗng = chưa khai, đang hiện phiếu mọi chi nhánh)' }
         accounting_ready: { type: boolean }
-
     WpCashTransferBranch:
       type: object
       required: [code, srid, name]
@@ -2951,7 +3323,6 @@ components:
         code: { type: string }
         srid: { type: string }
         name: { type: string }
-
     WpCashTransferBank:
       type: object
       required: [code, id, name]
@@ -2959,14 +3330,12 @@ components:
         code: { type: string }
         id: { type: string }
         name: { type: string }
-
     WpCashTransferReason:
       type: object
       required: [code, name]
       properties:
         code: { type: string }
         name: { type: string }
-
     WpCashTransferForm:
       type: object
       required: [branches, banks, reasons_chi, reasons_thu, shifts, accounting_ready, form, edit_ct_id, edit_denied]
@@ -2995,7 +3364,6 @@ components:
             code_preview: { type: string }
         edit_ct_id: { type: integer }
         edit_denied: { type: boolean }
-
     WpCashTransferInput:
       type: object
       properties:
@@ -3011,7 +3379,6 @@ components:
         transfer_date: { type: string }
         shift: { type: string }
         description: { type: string }
-
     WpCashTransferSaveResult:
       type: object
       required: [ok, ct_id, message]
