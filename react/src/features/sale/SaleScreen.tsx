@@ -30,6 +30,7 @@ import { ResultDialog } from '@/features/checkout/ResultDialog'
 import { VerifyDialog } from '@/features/checkout/VerifyDialog'
 import { verifyCart, type CartIssue } from '@/features/checkout/verifyCart'
 import { useCheckout } from '@/features/checkout/useCheckout'
+import { useQrUnavailable, usesQrGateway } from '@/features/checkout/useQrReady'
 import { checkPromoQuota, type PromoQuota } from '@/features/checkout/promoQuota'
 import { applyShopVouchers, voucherCodes, voucherLabel } from '@/features/voucher/shopVoucher'
 import { VoucherPanel } from '@/features/voucher/VoucherPanel'
@@ -97,6 +98,8 @@ export default function SaleScreen() {
   const [payMini, setPayMini] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
   const [payMethod, setPayMethod] = useState<string>('')
+  // Cổng QR chưa dùng được (shop chưa khai tài khoản nhận): bỏ dòng QR khỏi chia tiền, khoá Chuyển khoản / QR ở ô Hình thức TT.
+  const qrOff = useQrUnavailable()
   const [now, setNow] = useState(() => new Date())
 
   useEffect(() => {
@@ -171,6 +174,8 @@ export default function SaleScreen() {
     setPromoOpen(false)
     const reason = checkout.check(current)
     if (reason) return toast.error(reason)
+    // Không tạo đơn chờ chuyển khoản khi cổng QR chưa dùng được (đơn sẽ treo).
+    if (mode === 'qr' && qrOff) return toast.error(`${qrOff} Chọn hình thức khác hoặc vào "Cấu hình QR và bill bán hàng".`)
     if (mode === 'credit' && !current.customer) return toast.error('Ghi (thu sau) là bán nợ: chọn khách hàng trước.')
 
     // Cổng kiểm giỏ: tồn mới nhất + ĐVT / giá / thuế theo danh mục. Có gì đổi thì tự sửa, báo, chờ bấm lại.
@@ -249,14 +254,24 @@ export default function SaleScreen() {
   // Chia tiền dùng mọi hình thức của chi nhánh trừ ghi thu sau (công nợ, không phải tiền thu). Có phần QR thì đơn chờ
   // chuyển khoản, hộp QR mở cho phần đó (như POS cũ).
   const splitMethods = useMemo(
-    () => (boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'credit' && m.kind !== 'offset'),
-    [boot.data],
+    () => (boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'credit' && m.kind !== 'offset' && !(qrOff && m.kind === 'qr')),
+    [boot.data, qrOff],
   )
   // Ô "Hình thức TT" như màn cũ: các hình thức thu tiền của chi nhánh + "Nhiều hình thức". Nút Thanh toán đi theo ô này.
-  const payOptions = useMemo(() => [...splitMethods.map((m) => ({ value: m.code, label: m.name, kind: m.kind })), { value: '__split', label: 'Nhiều hình thức', kind: 'split' }], [splitMethods])
+  const payOptions = useMemo(
+    () => [
+      ...(boot.data?.paymentMethods ?? [])
+        .filter((m) => m.kind !== 'credit' && m.kind !== 'offset')
+        .map((m) => ({ value: m.code, label: m.name, kind: m.kind, off: !!qrOff && usesQrGateway(m.kind) })),
+      { value: '__split', label: 'Nhiều hình thức', kind: 'split', off: false },
+    ],
+    [boot.data, qrOff],
+  )
   // Mặc định Tiền mặt như màn cũ (danh sách của kế toán có thể xếp Chuyển khoản lên đầu).
-  const defaultPay = payOptions.find((o) => o.kind === 'cash')?.value ?? payOptions[0]?.value ?? ''
-  const payKind = payOptions.find((o) => o.value === (payMethod || defaultPay))?.kind ?? 'cash'
+  const defaultPay = payOptions.find((o) => o.kind === 'cash')?.value ?? payOptions.find((o) => !o.off)?.value ?? ''
+  // Hình thức đã chọn bị khoá (cổng QR vừa báo chưa dùng được) → về mặc định.
+  const chosenPay = payOptions.find((o) => o.value === payMethod && !o.off) ? payMethod : defaultPay
+  const payKind = payOptions.find((o) => o.value === chosenPay)?.kind ?? 'cash'
   const payByMethod = () => void openPayment(payKind === 'cash' ? 'cash' : payKind === 'qr' || payKind === 'transfer' ? 'qr' : 'split')
 
   const nextCode = boot.data?.reservedCodes.sale[0]
@@ -394,10 +409,10 @@ export default function SaleScreen() {
                     <label className="pos-compact-field__label" htmlFor="pos-legacy-pay-method">
                       Hình thức TT
                     </label>
-                    <select id="pos-legacy-pay-method" className="pos-compact-input" value={payMethod || defaultPay} onChange={(e) => setPayMethod(e.target.value)}>
+                    <select id="pos-legacy-pay-method" className="pos-compact-input" value={chosenPay} onChange={(e) => setPayMethod(e.target.value)} title={qrOff ?? undefined}>
                       {payOptions.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
+                        <option key={o.value} value={o.value} disabled={o.off}>
+                          {o.off ? `${o.label} (chưa khai tài khoản QR)` : o.label}
                         </option>
                       ))}
                     </select>

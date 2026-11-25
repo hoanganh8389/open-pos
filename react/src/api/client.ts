@@ -89,7 +89,15 @@ export function withModuleBranch(path: string, opts: RequestOptions, branchCode:
   const method = opts.method ?? 'GET'
   if (method === 'GET') return opts.query?.branch !== undefined ? opts : { ...opts, query: { ...opts.query, branch: branchCode } }
   const b = opts.body
-  if (b && typeof b === 'object' && !Array.isArray(b) && !('branchCode' in b)) return { ...opts, body: { ...b, branchCode } }
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return opts
+  // Đổi hàng (POST /pos/exchanges): thân lồng phiếu hoàn + đơn mới — máy chủ đọc chi nhánh ở `return` / `order`, không ở cấp ngoài
+  // (rà thao tác 25/11: thiếu thì bị từ chối POS_BRANCH_REQUIRED khi đơn vị có nhiều chi nhánh).
+  if (path === '/pos/exchanges') {
+    const x = b as { return?: unknown; order?: unknown }
+    const fill = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) && !('branchCode' in v) ? { ...v, branchCode } : v)
+    return { ...opts, body: { ...b, return: fill(x.return), order: fill(x.order) } }
+  }
+  if (!('branchCode' in b)) return { ...opts, body: { ...b, branchCode } }
   return opts
 }
 

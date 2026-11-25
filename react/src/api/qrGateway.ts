@@ -50,7 +50,11 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return json as T
 }
 
+/** Cổng QR của shop có dùng được không (đã bật plugin, đã khai tài khoản nhận QR) — hỏi trước khi tạo đơn chờ chuyển khoản. */
+export type QrReady = { ready: boolean; message?: string }
+
 export const qrGateway = {
+  ready: () => call<QrReady>('GET', '/ready'),
   /** Tạo (hoặc lấy lại) mã QR cho đơn chờ chuyển khoản; hạn theo hạn giữ tồn của module pos. */
   open: (o: { orderId: string; code: string; amount: number; expiresAt: string }) => call<QrSession>('POST', '', o),
   status: (orderId: string) => call<QrSession>('GET', `/${encodeURIComponent(orderId)}`),

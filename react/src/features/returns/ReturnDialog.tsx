@@ -8,7 +8,7 @@ import { ApiError, CORE_BASE, request } from '@/api/client'
 import { useBootstrap } from '@/api/hooks'
 import { useReturnable } from '@/api/hooks/backoffice'
 import type { ReturnApprovalDraft, ReturnApprovalRequest, ReturnDraft, ReturnOrder } from '@/api/types'
-import { useCart } from '@/features/cart/store'
+import { hydrateCart, useCart } from '@/features/cart/store'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -138,11 +138,13 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
     }
   }
 
-  function exchange() {
+  async function exchange() {
     if (blocked) return
     if (!picked.length) return toast.error('Chọn hàng khách trả.')
     if (!reasonText) return toast.error('Nhập lý do đổi.')
     if (!approvalOk) return toast.error('Quá hạn đổi trả: gửi yêu cầu trả quá hạn, chờ kế toán trưởng duyệt.')
+    // Giỏ phải nạp xong trước khi mở hoá đơn đổi hàng — không thì giỏ đã lưu nạp sau đè mất hoá đơn này.
+    await hydrateCart()
     useCart.getState().startExchange({ returnDraft: draftFor('doi_tru'), credit: total, orderCode: info.data?.order.code ?? '' })
     onClose()
     void navigate('/')
@@ -299,7 +301,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
           )
         ) : (
           <>
-            <Button variant="outline" disabled={sending || !picked.length || blocked} onClick={exchange}>
+            <Button variant="outline" disabled={sending || !picked.length || blocked} onClick={() => void exchange()}>
               Đổi hàng
             </Button>
             <Button disabled={sending || !picked.length || blocked} onClick={() => void submit()}>
