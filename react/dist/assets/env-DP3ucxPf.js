@@ -1,0 +1,1 @@
+var e=`hybrid`,t=`posModule,qrGateway,einvoice,wpCustomer,wpBackoffice,corePolicies,coreMaxRequests`.split(`,`).map(e=>e.trim()).filter(Boolean),n=!t.includes(`posModule`)&&!t.includes(`orders`);export{n,t as r,e as t};

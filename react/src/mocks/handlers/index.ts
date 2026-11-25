@@ -16,6 +16,7 @@ import { wpKhoTonXuatHandlers } from './group-b/wpKhoTonXuat'
 import { wpThietLapHandlers } from './group-b/wpThietLap'
 import { wpDeNghiHandlers } from './group-b/wpDeNghi' // [2026-11-25 Võ Hoàng] form tạo / sửa đề nghị chuyển kho
 import { wpEinvoiceThaoTacHandlers } from './group-b/wpEinvoiceThaoTac'
+import { coreMaxRequestHandlers } from './group-b/coreMaxRequests' // [2026-11-25 Võ Hoàng] phiếu đăng ký tồn max MH17
 
 // Nhóm endpoint giả. Chế độ hybrid: nhóm nào có tên trong VITE_API_REAL thì không giả,
 // request đi thẳng API thật (docs 13 §1, §5).
@@ -38,6 +39,8 @@ const groups = {
   wpBackoffice: [...wpBackofficeHandlers, ...wpPaymentsHandlers, ...wpDeNghiHandlers, ...wpKhoChuyenHandlers, ...wpQuyHandlers, ...wpKhoTonXuatHandlers, ...wpThietLapHandlers, ...wpEinvoiceThaoTacHandlers],
   /** Màn Chính sách bán hàng: GET /policies của Core kế toán. */
   corePolicies: corePolicyHandlers,
+  /** 2 màn Đăng ký max: phiếu đăng ký tồn max MH17 của Core kế toán (/stock/max-requests, /stock/hierarchy). */
+  coreMaxRequests: coreMaxRequestHandlers,
 } satisfies Record<string, RequestHandler[]>
 
 /**
