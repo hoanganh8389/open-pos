@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysSince, isReturnLate, requiredGiftReturns, returnDeadline, sameTaxCode, type GiftRuleLine } from './returns'
+import { daysSince, isReturnLate, policyMainSkus, requiredGiftReturns, returnDeadline, sameTaxCode, type GiftRuleLine } from './returns'
 
 describe('luật hoàn / đổi hàng (#22)', () => {
   it('hạn đổi trả: 3 ngày tính theo ngày bán', () => {
@@ -39,5 +39,32 @@ describe('luật hoàn / đổi hàng (#22)', () => {
   it('lần hoàn trước đã trả 1 B: lần này trả thêm 2 A (giữ 1 A → 0 suất) → trả nốt 1 B', () => {
     const prev = [{ ...lines[0]!, returnedQty: 1 }, { ...lines[1]!, returnedQty: 1 }]
     expect(requiredGiftReturns(prev, new Map([['a', 2]]), skus).get('b')).toBe(1)
+  })
+})
+
+// NT-BH-038: quà khuyến mại Core (policyKey, không promotionId) trả theo hàng chính — cùng luật máy chủ (module pos).
+describe('NT-BH-038 — quà khuyến mại Core', () => {
+  const lines = [
+    { lineId: 'l1', sku: 'SUA', isGift: false, soldQty: 2, returnedQty: 0 },
+    { lineId: 'l2', sku: 'TA', isGift: false, soldQty: 1, returnedQty: 0 },
+    { lineId: 'g1', sku: 'SUA', isGift: true, policyKey: 'KM-THU-QUA-CN02', soldQty: 1, returnedQty: 0 },
+  ]
+  const mains = (k: string) => (k === 'KM-THU-QUA-CN02' ? ['SUA'] : null)
+
+  it('trả hết hàng chính → tự điền quà; trả hàng ngoài chương trình → không', () => {
+    expect([...requiredGiftReturns(lines, new Map([['l1', 2]]), () => null, mains)]).toEqual([['g1', 1]])
+    expect([...requiredGiftReturns(lines, new Map([['l2', 1]]), () => null, mains)]).toEqual([])
+  })
+
+  it('chưa đọc được chương trình → mọi dòng không phải quà là hàng chính (như máy chủ)', () => {
+    expect([...requiredGiftReturns(lines, new Map([['l2', 1]]), () => null)]).toEqual([['g1', 1]])
+  })
+
+  it('policyMainSkus theo khuôn', () => {
+    expect(policyMainSkus({ ruleContract: 'sale.promo.buy_x_get_y@1', params: { buy: { sku: 'SUA', qty: 2 } } })).toEqual(['SUA'])
+    expect(policyMainSkus({ ruleContract: 'sale.program.gift@1', params: { sku: 'SUA', buyQty: 2 } })).toEqual(['SUA'])
+    expect(policyMainSkus({ ruleContract: 'sale.promo.order_gift@1', params: { skus: [] } })).toBeNull()
+    expect(policyMainSkus({ ruleContract: 'sale.promo.tiered@1', params: { skus: ['SUA'] } })).toBeNull()
+    expect(policyMainSkus(undefined)).toBeNull()
   })
 })

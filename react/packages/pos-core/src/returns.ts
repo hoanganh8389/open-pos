@@ -36,6 +36,8 @@ export type GiftRuleLine = {
   sku: string
   isGift: boolean
   promotionId?: number
+  /** Quà của khuyến mại Core (BH18 / BH12): mã chương trình khi không có promotionId (NT-BH-038). */
+  policyKey?: string
   /** Đã bán (ĐVT bán của dòng). */
   soldQty: number
   /** Đã hoàn ở các phiếu trước. */
@@ -50,16 +52,23 @@ export type GiftRuleLine = {
  *
  * Trả về lineId quà → số lượng TỐI THIỂU phải trả ở phiếu này.
  */
-export function requiredGiftReturns(lines: readonly GiftRuleLine[], qty: ReadonlyMap<string, number>, promoSkus: (promotionId: number) => readonly string[] | null): Map<string, number> {
+export function requiredGiftReturns(
+  lines: readonly GiftRuleLine[],
+  qty: ReadonlyMap<string, number>,
+  promoSkus: (promotionId: number) => readonly string[] | null,
+  policySkus: (policyKey: string) => readonly string[] | null = () => null,
+): Map<string, number> {
   const out = new Map<string, number>()
-  const promoIds = [...new Set(lines.filter((l) => l.isGift && l.promotionId).map((l) => l.promotionId!))]
-  for (const id of promoIds) {
-    const skus = promoSkus(id)
+  // NT-BH-038: quà khuyến mại website nhóm theo promotionId; quà khuyến mại Core (không promotionId) nhóm theo mã chương trình.
+  const groupOf = (l: GiftRuleLine): string | null => (!l.isGift ? null : l.promotionId ? `p:${l.promotionId}` : l.policyKey ? `k:${l.policyKey}` : null)
+  const groups = [...new Set(lines.map(groupOf).filter((g): g is string => g !== null))]
+  for (const group of groups) {
+    const skus = group.startsWith('p:') ? promoSkus(Number(group.slice(2))) : policySkus(group.slice(2))
     const mains = lines.filter((l) => !l.isGift && (!skus || skus.length === 0 || skus.includes(l.sku)))
     const sold = mains.reduce((t, l) => t + l.soldQty, 0)
     if (sold <= 0) continue
     const kept = mains.reduce((t, l) => t + l.soldQty - l.returnedQty - (qty.get(l.lineId) ?? 0), 0)
-    const gifts = lines.filter((l) => l.isGift && l.promotionId === id)
+    const gifts = lines.filter((l) => groupOf(l) === group)
     const giftSold = gifts.reduce((t, l) => t + l.soldQty, 0)
     const entitled = Math.floor((giftSold * Math.max(0, kept)) / sold)
     let excess = gifts.reduce((t, l) => t + l.soldQty - l.returnedQty - (qty.get(l.lineId) ?? 0), 0) - entitled
@@ -73,4 +82,21 @@ export function requiredGiftReturns(lines: readonly GiftRuleLine[], qty: Readonl
     }
   }
   return out
+}
+
+/**
+ * Mã hàng chính của một chương trình Core theo nội dung (`GET /api/v1/policies`, NT-BH-038 Q1) — cùng luật với máy chủ (module pos):
+ * mua X tặng Y → mã hàng mua; chương trình bán BH12 tặng quà → `sku`; quà theo tổng đơn → `skus` (trống = cả đơn). Khác → null.
+ */
+export function policyMainSkus(item: { ruleContract: string; params: unknown } | undefined): string[] | null {
+  if (!item || !item.params || typeof item.params !== 'object') return null
+  const p = item.params as { buy?: { sku?: unknown }; sku?: unknown; skus?: unknown }
+  const one = (v: unknown) => (typeof v === 'string' && v ? [v] : null)
+  if (item.ruleContract.startsWith('sale.promo.buy_x_get_y@')) return one(p.buy?.sku)
+  if (item.ruleContract.startsWith('sale.program.gift@')) return one(p.sku)
+  if (item.ruleContract.startsWith('sale.promo.order_gift@')) {
+    const skus = Array.isArray(p.skus) ? p.skus.filter((s): s is string => typeof s === 'string' && s !== '') : []
+    return skus.length ? skus : null
+  }
+  return null
 }

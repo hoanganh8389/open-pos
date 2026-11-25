@@ -1785,6 +1785,7 @@ components:
         unitRatio: { type: number }
         isGift: { type: boolean }
         promotionId: { type: integer }
+        policyKey: { type: string, description: "NT-BH-038: mã chương trình Core của dòng quà (không có promotionId) — ghép hàng chính theo nội dung chương trình" }
         soldQty: { type: number }
         returnedQty: { type: number }
         returnableQty: { type: number }
