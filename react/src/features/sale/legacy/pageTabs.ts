@@ -16,11 +16,25 @@ export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
   'pos-return-history': 'returns',
   'pos-customer-lookup': 'customer-lookup',
   'pos-dashboard': 'overview',
+  'pos-sales-report': 'sales-report',
+  'pos-sales-summary': 'sales-summary',
+  'pos-sales-collection-report': 'sales-collection',
+  'pos-category-sales-report': 'category-sales',
+  'pos-daily-sales-report': 'daily-sales',
+  // [2026-11-25 Võ Hoàng] chính sách bán hàng (Core), sổ CSKH, nhật ký, cài đặt, giao diện bán hàng, đào tạo
+  'pos-selling-policies': 'selling-policies',
+  'pos-cskh-log': 'cskh-log',
+  'pos-activity-log': 'activity-log',
+  'pos-settings': 'settings',
+  'pos-shop-theme': 'shop-theme',
+  'pos-training': 'training',
   'pos-vietinbank-transactions': 'payments', // [2026-11-25 Võ Hoàng] tab ghim Quản lý giao dịch thanh toán
   'pos-viettel-tax': 'einvoice-status', // [2026-11-25 Võ Hoàng] Kiểm tra gửi thuế
 }
 export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' | 'overview' | 'shift'
-  | 'payments' | 'einvoice-status' | 'qr-config' // [2026-11-25 Võ Hoàng]
+  | 'sales-report' | 'sales-summary' | 'sales-collection' | 'category-sales' | 'daily-sales'
+  | 'selling-policies' | 'cskh-log' | 'activity-log' | 'settings' | 'shop-theme' | 'training'
+  | 'payments' | 'einvoice-status' | 'qr-config'
 
 /** Mục menu không phải trang (url là `#…`) nhưng có màn React — vd "Cấu hình QR và bill bán hàng" (#tgs-qr-config, modal màn cũ). */
 export const REACT_ROUTE_BY_HASH: Record<string, ReactRoute> = {

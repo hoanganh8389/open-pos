@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { resetWpBackofficeMock } from '@/mocks/handlers/group-b/wpBackoffice'
+import { resetWpPaymentsMock } from '@/mocks/handlers/group-b/wpPayments'
 import { server } from '@/mocks/node'
 import { backofficeWp } from './backofficeWp'
 import { ApiError } from './client'
@@ -10,7 +10,7 @@ import { wpRestUrl } from './wpRest'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
-beforeEach(() => resetWpBackofficeMock())
+beforeEach(() => resetWpPaymentsMock())
 afterEach(() => server.resetHandlers())
 
 describe('REST WP màn sau bán', () => {

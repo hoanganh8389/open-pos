@@ -1,148 +1,140 @@
-// [2026-11-25 Võ Hoàng] Giả REST WP của ba màn thay trang cũ: giao dịch thanh toán, kiểm tra gửi thuế, cấu hình QR và bill (đóng góp)
+// [2026-11-25 Võ Hoàng] Giả các đường của màn thay trang phụ: chính sách (Core), Sổ CSKH, nhật ký, cài đặt, giao diện, đào tạo (đóng góp)
 import { HttpResponse, http } from 'msw'
-import type { EinvoiceStatusRow, PaymentTransaction, QrBank, QrConfig } from '@/api/backofficeWp'
+import { CORE_BASE, apiUrl } from '@/api/client'
+import type {
+  ActivityLogReport, CorePolicy, CorePolicyList, CskhReport, CskhRow, ShopThemeList, StoreSettings, TrainingList,
+} from '@/api/types'
 import { wpRestUrl } from '@/api/wpRest'
+import { localBusinessDate } from '@/features/checkout/checkout'
+import { guard, ok } from '../../respond'
 
-// 🧪 Máy thật: tgs_pos REST tgs-pos/v1 (TGS_POS_Payment_Transactions_Gateway, TGS_POS_Einvoice_Rest, TGS_POS_Qr_Config_Gateway).
-// Khuôn REST của WP: thành công trả thẳng đối tượng; lỗi { code, message, data: { status, details } }. Chạy WP thật thì để
-// `wpBackoffice` trong VITE_API_REAL.
+// 🧪 Máy thật: chính sách đọc Core kế toán (GET /api/v1/policies, khuôn { ok, data }); các đường còn lại là REST tgs-pos/v1 của website
+// (TGS_POS_Backoffice_Rest — khuôn REST của WP, không bọc ok / data). Chạy WP thật thì để `wpBackoffice` trong VITE_API_REAL; Core thật
+// thì để `corePolicies`.
 
-const wpError = (status: number, code: string, message: string, details?: unknown) =>
-  HttpResponse.json({ code, message, data: { status, ...(details === undefined ? {} : { details }) } }, { status })
+const FAKE_POLICIES: CorePolicy[] = [
+  {
+    policyKey: 'CTKM-SUA-TANG-BINH', policyId: '01JD0000000000000000000001', version: 2, ruleContract: 'sale.program.gift@1', ownerModule: 'ban-hang',
+    store: 'module', scope: { branchCodes: [], channels: ['pos'] }, effectiveFrom: '2026-11-01', effectiveTo: '2026-12-31', contentHash: 'sha256:fake-gift-2',
+    params: { sku: 'SUA-001', buyQty: 2, giftSku: 'BINH-01', giftQty: 1, repeat: true, validFrom: '2026-11-01', validTo: '2026-12-31' },
+  },
+  {
+    policyKey: 'KM-GIO-VANG', policyId: '01JD0000000000000000000002', version: 1, ruleContract: 'sale.promo.order_discount@1', ownerModule: 'ban-hang',
+    store: 'inline', scope: { branchCodes: ['CN01'] }, effectiveFrom: '2026-11-15', effectiveTo: null, contentHash: 'sha256:fake-gold-1',
+    params: { priority: 0, exclusive: true, legalCapPct: 50, tiers: [{ minOrder: 500000, pct: 10, maxDiscount: 100000 }], conditions: { timeFrom: '17:00', timeTo: '19:00', weekdays: [6, 7], minOrderAmount: 500000 } },
+  },
+  {
+    policyKey: 'COMBO-BIM-SUA', policyId: '01JD0000000000000000000003', version: 1, ruleContract: 'sale.promo.combo@1', ownerModule: 'ban-hang',
+    store: 'inline', scope: {}, effectiveFrom: null, effectiveTo: null, contentHash: 'sha256:fake-combo-1',
+    params: { priority: 0, exclusive: false, legalCapPct: 50, items: [{ sku: 'SUA-001', qty: 1 }, { sku: 'BIM-02', qty: 1 }], comboPrice: 450000 },
+  },
+]
 
-// ── Giao dịch VietinBank: 57 giao dịch giả mỗi khoảng ngày, mới nhất trước ─────────────────────────────────────────────
-const TXN_COUNT = 57
+const cskhRows = (day: string): CskhRow[] => [
+  { sale_ledger_id: 101, pbh: 'BT-CN01-10001', ma_htsoft: '', ngay: `${day} 09:15:00`, sku: 'SUA-001', ten: 'Sữa bột Optimum Gold 3 800g', qty: 2, dvt: 'Hộp', kh_ma: '0901234567', kh_ten: 'Nguyễn Thị Lan', kh_dt: '0901234567', kh_dchi: '12 Lê Lợi, Q1', kh_ns: '2024-05-02', ghi_chu: '' },
+  { sale_ledger_id: 101, pbh: 'BT-CN01-10001', ma_htsoft: '', ngay: `${day} 09:15:00`, sku: 'BIM-02', ten: 'Bỉm quần size L 54 miếng', qty: 1, dvt: 'Bịch', kh_ma: '0901234567', kh_ten: 'Nguyễn Thị Lan', kh_dt: '0901234567', kh_dchi: '12 Lê Lợi, Q1', kh_ns: '2024-05-02', ghi_chu: 'Giao chiều' },
+  { sale_ledger_id: 102, pbh: 'BT-CN01-10002', ma_htsoft: '', ngay: `${day} 14:40:00`, sku: 'SUA-002', ten: 'Sữa tươi ít đường 180ml', qty: 12, dvt: 'Hộp', kh_ma: '0987654321', kh_ten: 'Trần Văn Minh', kh_dt: '0987654321', kh_dchi: '', kh_ns: '', ghi_chu: '' },
+]
 
-function fakeTransaction(day: string, n: number): PaymentTransaction {
-  const [y, m, d] = day.split('-')
-  const minutes = 21 * 60 - n * 9
-  const hh = String(Math.floor(minutes / 60)).padStart(2, '0')
-  const mm = String(minutes % 60).padStart(2, '0')
+function activityLog(from: string, to: string, act: string): ActivityLogReport {
+  const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, events: h >= 8 && h <= 20 ? 10 + ((h * 7) % 13) : 0, orders: h >= 8 && h <= 20 ? h % 4 : 0 }))
+  const entries = [
+    { time: `${to} 15:02:11`, user: 'Thu ngân 1', action: 'order_create', actionLabel: 'Tạo đơn hàng', device: 'Máy tính', detail: 'order_code: BT-CN01-10002' },
+    { time: `${to} 08:01:40`, user: 'Thu ngân 1', action: 'login', actionLabel: 'Đăng nhập', device: 'Máy tính', detail: '' },
+  ].filter((e) => !act || e.action === act)
+  const shop = (blogId: number, siteCode: string, name: string, minutes: number, events: number, mine = false) => ({ blogId, siteCode, name, minutes, hours: Math.round(minutes / 6) / 10, events, mine })
   return {
-    id: `TXN${y}${m}${d}${String(n).padStart(4, '0')}`,
-    tranTime: `${d}/${m}/${y} ${hh}:${mm}:00`,
-    amount: String(50_000 + ((n * 37_000) % 900_000)),
-    transactionNumber: `FT${y}${m}${d}${String(9000 + n)}`,
-    reqCardName: n % 4 === 0 ? 'NGUYEN VAN A' : 'TRAN THI B',
-    reqCardNo: `9704******${String(1000 + n).slice(-4)}`,
-    virtualAccount: `TGS${String(n).padStart(6, '0')}`,
-    branchInfoName: 'CN Hà Nội',
-    terminalInfoName: 'Thế Giới Sữa (giả)',
-    methodInfoName: 'VietQR',
-    transactionDescription: `TT QR 26002BT${String(10000 + n)} TGSSHOP2`,
-    status: n % 13 === 5 ? '68' : '00',
+    from, to, today: localBusinessDate(), logStart: '2026-08-23', announceFrom: '2026-08-23', maxDays: 31, shift: { start: 7, end: 21 },
+    actionTypes: [{ key: 'login', label: 'Đăng nhập' }, { key: 'order_create', label: 'Tạo đơn hàng' }],
+    band: { key: 'mid', label: 'Đều đặn', hint: 'Shop dùng phần mềm mới tương đương mặt bằng chung' },
+    summary: {
+      orders: 31, events: 182, lastOrderAt: `${to} 15:02:11`, peakHour: 15, minutes: 510, hours: 8.5, shiftHoursCovered: 11, shiftHoursTotal: 15, shiftPercent: 73,
+      byHour: hours,
+      byDay: [
+        { date: to, orders: 31, events: 182, firstAt: '08:01', lastAt: '20:12', minutes: 510, hoursActive: 11 },
+        ...(from < to ? [{ date: from, orders: 0, events: 0, firstAt: '', lastAt: '', minutes: 0, hoursActive: 0 }] : []),
+      ],
+    },
+    goal: { today: 31, yesterday: 40, remaining: 9, reached: false, percent: 78 },
+    board: {
+      shopCount: 3, builtAt: `${to} 15:10:00`,
+      rows: [shop(3, 'CN02', 'Shop Cầu Giấy', 640, 240), shop(2, 'CN01', 'Shop Hoàn Kiếm', 510, 182, true), shop(4, 'CN03', 'Shop Hà Đông', 120, 40)],
+      me: shop(2, 'CN01', 'Shop Hoàn Kiếm', 510, 182, true),
+    },
+    log: { total: entries.length, counts: [{ action: 'order_create', label: 'Tạo đơn hàng', count: 31 }, { action: 'login', label: 'Đăng nhập', count: 2 }], rows: entries },
   }
 }
 
-// ── Danh sách gửi thuế: vài chứng từ đủ trạng thái ─────────────────────────────────────────────────────────────────────
-function taxRows(day: string): EinvoiceStatusRow[] {
-  const at = (h: string) => `${day} ${h}`
-  const base = { document_type: 'sale' as const, document_type_label: 'Hóa đơn bán', contains_under24_main_item: 0, is_promo_only: 0, is_promo_split_ticket: 0, has_promo_item: 0, promo_skus: [] as string[], promo_split_code: '', error_message: '', invoice_no: '', replaced_from_no: '', total_before_tax: 0, total_tax_amount: 0, total_after_tax: 0 }
-  return [
-    { ...base, row_key: 'sale:9101', sale_ledger_id: 9101, local_ledger_code: '26002BT10101', sale_code: '26002BT10101', invoice_state: 'done', invoice_no: 'C26MPT00123', total_before_tax: 185185, total_tax_amount: 14815, total_after_tax: 200000, updated_at: at('09:12:00'), created_at: at('09:10:00') },
-    { ...base, row_key: 'sale:9102', sale_ledger_id: 9102, local_ledger_code: '26002BT10102', sale_code: '26002BT10102', invoice_state: 'done', invoice_no: 'C26MPT00124', promo_split_code: '26002BT10102Z', contains_under24_main_item: 1, updated_at: at('10:01:00'), created_at: at('10:00:00') },
-    { ...base, row_key: 'sale:9103', sale_ledger_id: 9103, local_ledger_code: '26002BT10103', sale_code: '26002BT10103', invoice_state: 'unsent', updated_at: at('11:30:00'), created_at: at('11:30:00') },
-    { ...base, row_key: 'sale:9104', sale_ledger_id: 9104, local_ledger_code: '26002BT10104', sale_code: '26002BT10104', invoice_state: 'cqt_error', invoice_no: 'C26MPT00125', error_message: 'Đã phát hành nhưng gửi cơ quan thuế lỗi — cần gửi lại.', updated_at: at('13:05:00'), created_at: at('13:04:00') },
-    { ...base, row_key: 'sale:9105', sale_ledger_id: 9105, local_ledger_code: '26002BT10105', sale_code: '26002BT10105', invoice_state: 'issue_error', error_message: 'cURL error 28: Operation timed out', updated_at: at('14:20:00'), created_at: at('14:19:00') },
-    { ...base, row_key: 'return:77', sale_ledger_id: 9101, local_ledger_code: 'PHH-85075817', sale_code: '26002BT10101', document_type: 'return_adjustment', document_type_label: 'Điều chỉnh giảm', invoice_state: 'blocked', updated_at: at('15:00:00'), created_at: at('15:00:00') },
-  ]
+const SETTINGS_DEFAULT: StoreSettings = { storeName: '', siteName: 'Shop Hoàn Kiếm', storePhone: '1900636605', storeHours: '7h - 21h30', storeWebsite: 'www.thegioisua.com', storeLogo: '/logo.webp' }
+const THEMES_DEFAULT: ShopThemeList = {
+  saved: 'mac_dinh', defaultKey: 'mac_dinh', siteName: 'Shop Hoàn Kiếm',
+  themes: [
+    { key: 'mac_dinh', label: 'Mặc định', note: 'Nền trắng xanh nguyên bản, không ảnh nền.', previewUrl: '', previewBg: '' },
+    { key: 'trung_thu', label: 'Trung Thu', note: 'Ảnh nền trăng rằm làm chìm, tông tím sen.', previewUrl: '', previewBg: 'linear-gradient(135deg, rebeccapurple, gold)' },
+    { key: 'meo_than_tai', label: 'Mèo Thần Tài', note: 'Tông đỏ vàng may mắn.', previewUrl: '', previewBg: 'linear-gradient(135deg, firebrick, goldenrod)' },
+  ],
+}
+let settings: StoreSettings = { ...SETTINGS_DEFAULT }
+let themes: ShopThemeList = { ...THEMES_DEFAULT }
+
+/** Chỉ cho test: về dữ liệu giả ban đầu. */
+export function resetWpBackoffice() {
+  settings = { ...SETTINGS_DEFAULT }
+  themes = { ...THEMES_DEFAULT }
 }
 
-/** Gửi email đa địa chỉ đã nhận (test đọc). */
-export const sentPortalEmails: { saleLedgerId: number; emails: string[] }[] = []
+const TRAINING: TrainingList = {
+  items: [
+    {
+      id: 1, title: 'Bán hàng tại quầy', type: 'Máy bán', tabs: [
+        {
+          title: 'Thao tác cơ bản', lessons: [
+            { title: 'Tạo hoá đơn và thanh toán', youtubeId: '', description: 'Quét mã vạch hoặc tìm tên hàng, chọn khách, bấm Thanh toán.', faqs: [{ question: 'Khách đổi ý bỏ một món?', answer: 'Bấm biểu tượng thùng rác ở dòng hàng.' }], resources: [{ title: 'Hướng dẫn in bill', type: 'PDF', url: 'https://example.com/huong-dan.pdf' }] },
+          ],
+        },
+      ],
+    },
+    { id: 2, title: 'Trả hàng, đổi hàng', type: 'Máy bán', tabs: [] },
+  ],
+}
 
-// ── Cấu hình QR ────────────────────────────────────────────────────────────────────────────────────────────────────────
-const BANKS: QrBank[] = [
-  { bin: '970415', code: 'ICB', name: 'VietinBank' },
-  { bin: '970436', code: 'VCB', name: 'Vietcombank' },
-  { bin: '970418', code: 'BIDV', name: 'BIDV' },
+export const corePolicyHandlers = [
+  http.get(apiUrl('/policies', CORE_BASE), async ({ request }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    const q = new URL(request.url).searchParams
+    const at = q.get('at') ?? localBusinessDate()
+    const branch = q.get('branch')
+    const items = FAKE_POLICIES.filter((p) => !branch || !p.scope.branchCodes?.length || p.scope.branchCodes.includes(branch))
+    return ok<CorePolicyList>({ asOf: at, etag: `fake-${items.length}`, items })
+  }),
 ]
-const EMPTY_QR: QrConfig = {
-  qr_image_url: '', bill_image_url: '', bill_shop_name: '', bill_address: '', bill_phone: '', bank_bin: '', bank_code: '', bank_name: '',
-  account_number: '', account_holder: '', submitter_name: '', submitter_role: '', contact_phone: '', shop_note: '', submitted_by_name: '',
-  submitted_at: '', submit_count: 0,
-}
-let qr: QrConfig = { ...EMPTY_QR }
-
-export function resetWpBackofficeMock() {
-  qr = { ...EMPTY_QR }
-  sentPortalEmails.length = 0
-}
-
-function qrMissing(c: QrConfig): Record<string, string> {
-  const m: Record<string, string> = {}
-  if (!c.qr_image_url) m.qr_image = 'Ảnh mã QR'
-  if (!c.bill_image_url) m.bill_image = 'Ảnh phiếu bán hàng'
-  if (!c.submitter_name) m.submitter_name = 'Họ tên người điền'
-  if (!c.contact_phone) m.contact_phone = 'Số điện thoại người điền'
-  if (!c.submitter_role) m.submitter_role = 'Chức vụ tại cửa hàng'
-  return m
-}
-
-const qrState = () => {
-  const missing = qrMissing(qr)
-  return { config: qr, missing, configured: Object.keys(missing).length === 0, canEdit: true, banks: BANKS, shopName: 'Shop thử (giả)' }
-}
-
-const str = (fd: FormData, k: string) => (typeof fd.get(k) === 'string' ? String(fd.get(k)).trim() : '')
 
 export const wpBackofficeHandlers = [
-  http.get(wpRestUrl('/payments/transactions'), ({ request }) => {
-    const u = new URL(request.url)
-    const from = u.searchParams.get('from') ?? ''
-    const to = u.searchParams.get('to') ?? ''
-    const page = Number(u.searchParams.get('page') ?? 0)
-    const size = Number(u.searchParams.get('size') ?? 50)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return wpError(422, 'invalid_date', 'Ngày phải theo định dạng dd/MM/yyyy hoặc yyyy-MM-dd.')
-    if (from > to) return wpError(422, 'invalid_range', '"Từ ngày" phải nhỏ hơn hoặc bằng "Đến ngày".')
-    if (size > 100 || size < 1) return wpError(400, 'rest_invalid_param', 'Tham số không hợp lệ: size')
-    const all = Array.from({ length: TXN_COUNT }, (_, n) => fakeTransaction(to, n))
-    return HttpResponse.json({ rows: all.slice(page * size, page * size + size), total: TXN_COUNT, page, size })
+  http.get(wpRestUrl('/cskh'), ({ request }) => {
+    const q = new URL(request.url).searchParams
+    const from = q.get('from') || localBusinessDate()
+    const to = q.get('to') || from
+    return HttpResponse.json<CskhReport>({ from, to, rows: cskhRows(to) })
   }),
-
-  http.get(wpRestUrl('/einvoice/statuses'), ({ request }) => {
-    const u = new URL(request.url)
-    const to = u.searchParams.get('to') || new Date().toISOString().slice(0, 10)
-    const items = taxRows(to)
-    return HttpResponse.json({ items, age_counts: { all: items.length, under24: 1, over24: items.length - 1 }, status_counts: { all: items.length } })
+  http.get(wpRestUrl('/activity-log'), ({ request }) => {
+    const q = new URL(request.url).searchParams
+    const to = q.get('to') || localBusinessDate()
+    return HttpResponse.json(activityLog(q.get('from') || to, to, q.get('act') ?? ''))
   }),
-
-  http.get(wpRestUrl('/einvoice/:id/pdf'), ({ params }) => {
-    const row = taxRows('2026-01-01').find((r) => r.sale_ledger_id === Number(params.id) && r.document_type === 'sale')
-    if (!row) return wpError(404, 'einvoice_failed', 'Không tìm thấy hóa đơn Viettel của đơn này.', { message: 'Không tìm thấy hóa đơn Viettel của đơn này.' })
-    if (row.invoice_state !== 'done') return wpError(400, 'einvoice_failed', 'Chỉ xem PDF cho hóa đơn đã gửi CQT thành công.', { message: 'Chỉ xem PDF cho hóa đơn đã gửi CQT thành công.' })
-    return HttpResponse.json({ message: 'Đã lấy file PDF hóa đơn thành công.', sale_ledger_id: row.sale_ledger_id, invoice_no: row.invoice_no, file_name: `0101234567-${row.invoice_no}.pdf`, mime_type: 'application/pdf', file_bytes_base64: btoa('%PDF-1.4\n% gia\n') })
+  http.get(wpRestUrl('/settings'), () => HttpResponse.json(settings)),
+  http.post(wpRestUrl('/settings'), async ({ request }) => {
+    const b = ((await request.json().catch(() => null)) ?? {}) as Partial<StoreSettings>
+    if ((b.storeName ?? '').length > 200) return HttpResponse.json({ code: 'invalid', message: 'Thông tin cửa hàng dài quá.', data: { status: 422 } }, { status: 422 })
+    settings = { ...settings, ...Object.fromEntries(Object.entries(b).filter(([k]) => k !== 'siteName' && k in settings)) }
+    return HttpResponse.json(settings)
   }),
-
-  http.post(wpRestUrl('/einvoice/:id/email-portal'), async ({ request, params }) => {
-    const b = (await request.json().catch(() => null)) as { emails?: string[] } | null
-    const emails = (b?.emails ?? []).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
-    if (!emails.length) return wpError(422, 'invalid', 'Nhập ít nhất 1 email hợp lệ.', { field: 'emails' })
-    sentPortalEmails.push({ saleLedgerId: Number(params.id), emails })
-    return HttpResponse.json({ message: `Đã gửi hóa đơn tới ${emails.join(', ')}.` })
+  http.get(wpRestUrl('/shop-theme'), () => HttpResponse.json(themes)),
+  http.post(wpRestUrl('/shop-theme'), async ({ request }) => {
+    const b = ((await request.json().catch(() => null)) ?? {}) as { theme?: string }
+    const found = themes.themes.find((t) => t.key === b.theme)
+    themes = { ...themes, saved: found ? found.key : themes.defaultKey }
+    return HttpResponse.json({ ...themes, label: (found ?? themes.themes[0])?.label ?? '' })
   }),
-
-  http.get(wpRestUrl('/qr-config'), () => HttpResponse.json(qrState())),
-
-  http.post(wpRestUrl('/qr-config'), async ({ request }) => {
-    const fd = await request.formData()
-    const next: QrConfig = { ...qr }
-    for (const k of ['submitter_name', 'contact_phone', 'submitter_role', 'bill_shop_name', 'bill_address', 'bill_phone', 'account_number', 'account_holder', 'shop_note'] as const) next[k] = str(fd, k)
-    const bank = BANKS.find((x) => x.bin === str(fd, 'bank_pick'))
-    next.bank_bin = bank?.bin ?? ''
-    next.bank_code = bank?.code ?? ''
-    next.bank_name = bank?.name ?? ''
-    for (const [field, key] of [['qr_image', 'qr_image_url'], ['bill_image', 'bill_image_url']] as const) {
-      const f = fd.get(field)
-      if (f && typeof f !== 'string') next[key] = `https://example.invalid/uploads/${encodeURIComponent(f.name)}`
-    }
-    const missing = Object.values(qrMissing(next)).map((s) => s.toLowerCase())
-    if (missing.length) return wpError(422, 'missing', `Còn thiếu: ${missing.join(', ')}.`)
-    if (str(fd, 'confirm') !== '1') return wpError(422, 'not_confirmed', 'Vui lòng tích vào ô cam kết các thông tin trên là đúng.')
-    next.submitted_by_name = 'Nhân viên giả'
-    next.submitted_at = '2026-11-25 09:00:00'
-    next.submit_count = (qr.submit_count ?? 0) + 1
-    qr = next
-    return HttpResponse.json({ message: 'Đã gửi đủ thông tin. Cảm ơn cửa hàng!', qr_image_url: qr.qr_image_url, bill_image_url: qr.bill_image_url, submitted_by: qr.submitter_name, submitted_at: '09:00 25/11/2026', ...qrState() })
-  }),
+  http.get(wpRestUrl('/training'), () => HttpResponse.json(TRAINING)),
 ]

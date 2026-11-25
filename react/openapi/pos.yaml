@@ -24,6 +24,8 @@ tags:
   - name: Ca bán
   - name: Báo cáo
     description: Đọc từ dữ liệu POS (PG), không phải sổ kế toán
+  - name: Website (WP REST)
+    description: REST tgs-pos/v1 của website (cookie + nonce wp_rest) và đường đọc chính sách của Core
   - name: Máy chủ ↔ máy chủ
     description: WP gọi module pos, ký HMAC; máy bán không gọi
 
@@ -786,6 +788,125 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  # [2026-11-25 Võ Hoàng] Màn React thay trang phụ: chính sách bán hàng (Core), Sổ CSKH, nhật ký, cài đặt, giao diện, đào tạo (đóng góp)
+  # Chính sách đang hiệu lực đọc thẳng Core kế toán (core.policy.list, quyền catalog:read) — gốc /api/v1 của Core, không qua module pos.
+  /policies:
+    servers: [{ url: /api/v1, description: Core kế toán (CORE_BASE) }]
+    get:
+      tags: [Website (WP REST)]
+      summary: 'Chính sách đang hiệu lực tại ngày at (mặc định hôm nay), lọc branch / channel / domain — màn Chính sách bán hàng'
+      parameters:
+        - { name: at, in: query, schema: { type: string, format: date } }
+        - { name: branch, in: query, schema: { type: string } }
+        - { name: channel, in: query, schema: { type: string } }
+        - { name: domain, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Danh sách chính sách
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/CorePolicyList' }
+  # Các đường dưới đây là REST của website (tgs_pos TGS_POS_Backoffice_Rest): cookie đăng nhập + nonce wp_rest, quyền dùng POS ở
+  # site đang mở. Phản hồi theo khuôn REST của WP (không bọc ok / data); lỗi là WpError.
+  /tgs-pos/v1/cskh:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [Website (WP REST)]
+      summary: Sổ chăm sóc khách hàng — dòng hàng của phiếu bán đã duyệt trong khoảng ngày (như AJAX tgs_pos_cskh_report)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Các dòng
+          content: { application/json: { schema: { $ref: '#/components/schemas/CskhReport' } } }
+        '403': { $ref: '#/components/responses/WpError' }
+        '503': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/activity-log:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [Website (WP REST)]
+      summary: Nhật ký hoạt động của shop + mức tương tác + các shop khác (như trang pos-activity-log.php)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: act, in: query, schema: { type: string }, description: Lọc một loại thao tác }
+      responses:
+        '200':
+          description: Nhật ký
+          content: { application/json: { schema: { $ref: '#/components/schemas/ActivityLogReport' } } }
+        '403': { $ref: '#/components/responses/WpError' }
+        '503': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/settings:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [Website (WP REST)]
+      summary: Thông tin cửa hàng in lên phiếu (option tgs_shop_*)
+      security: [{ wpCookie: [] }]
+      responses:
+        '200':
+          description: Cấu hình
+          content: { application/json: { schema: { $ref: '#/components/schemas/StoreSettings' } } }
+        '403': { $ref: '#/components/responses/WpError' }
+    post:
+      tags: [Website (WP REST)]
+      summary: Lưu thông tin cửa hàng (đúng 5 option của AJAX tgs_pos_save_receipt_settings; trường không gửi thì giữ nguyên)
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/StoreSettingsDraft' } } }
+      responses:
+        '200':
+          description: Cấu hình sau khi lưu
+          content: { application/json: { schema: { $ref: '#/components/schemas/StoreSettings' } } }
+        '403': { $ref: '#/components/responses/WpError' }
+        '422': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/shop-theme:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [Website (WP REST)]
+      summary: Giao diện màn bán chọn được + giao diện đã lưu của site (TGS_POS_Shop_Theme)
+      security: [{ wpCookie: [] }]
+      responses:
+        '200':
+          description: Danh sách giao diện
+          content: { application/json: { schema: { $ref: '#/components/schemas/ShopThemeList' } } }
+        '403': { $ref: '#/components/responses/WpError' }
+        '503': { $ref: '#/components/responses/WpError' }
+    post:
+      tags: [Website (WP REST)]
+      summary: Lưu giao diện (như AJAX tgs_pos_save_shop_theme; khoá lạ → mặc định)
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [theme], properties: { theme: { type: string } } }
+      responses:
+        '200':
+          description: Đã lưu
+          content: { application/json: { schema: { $ref: '#/components/schemas/ShopThemeSaved' } } }
+        '403': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/training:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [Website (WP REST)]
+      summary: Bài đào tạo nhân viên (bảng chung wp_global_training_content)
+      security: [{ wpCookie: [] }]
+      responses:
+        '200':
+          description: Bài đào tạo
+          content: { application/json: { schema: { $ref: '#/components/schemas/TrainingList' } } }
+        '403': { $ref: '#/components/responses/WpError' }
+
   # [2026-11-25 Võ Hoàng] REST của WP (tgs_pos, namespace tgs-pos/v1) cho ba màn React thay trang cũ. Gốc /wp-json, cookie đăng
   # nhập + nonce `wp_rest` (X-WP-Nonce), khuôn REST của WP: thành công trả thẳng đối tượng, lỗi { code, message, data: { status, details } }.
   /tgs-pos/v1/payments/transactions:
@@ -894,8 +1015,8 @@ paths:
 
 components:
   securitySchemes:
+    wpCookie: { type: apiKey, in: header, name: X-WP-Nonce, description: 'Cookie đăng nhập WP + nonce wp_rest' }
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
-    wpCookie: { type: apiKey, in: header, name: X-WP-Nonce, description: 'Cookie đăng nhập WP + nonce wp_rest (REST của tgs_pos)' }
     hmac: { type: apiKey, in: header, name: X-TGS-Signature, description: 'hex(hmac-sha256("<X-TGS-Timestamp>.<body>", TGS_POS_MIRROR_SECRET))' }
 
   parameters:
@@ -913,10 +1034,16 @@ components:
 
   responses:
     WpError:
-      description: Lỗi REST của WP (tgs-pos/v1)
+      description: Lỗi theo khuôn REST của WP
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/WpErrorBody' }
+          schema:
+            type: object
+            required: [code, message]
+            properties:
+              code: { type: string }
+              message: { type: string }
+              data: { type: object }
     Error:
       description: Lỗi nghiệp vụ / hệ thống
       content:
@@ -2128,6 +2255,242 @@ components:
       properties:
         ok: { const: true }
         data: { $ref: '#/components/schemas/CreateOrderResult' }
+
+    # [2026-11-25 Võ Hoàng] Màn React thay trang phụ (chính sách, Sổ CSKH, nhật ký, cài đặt, giao diện, đào tạo) — khuôn dữ liệu (đóng góp)
+    CorePolicy:
+      type: object
+      description: Một bản chính sách đang hiệu lực (core.policy.list của Core kế toán)
+      required: [policyKey, policyId, version, ruleContract, scope, effectiveFrom, effectiveTo, contentHash]
+      properties:
+        policyKey: { type: string }
+        policyId: { type: string }
+        version: { type: integer }
+        ruleContract: { type: string, description: 'Khuôn luật, vd sale.promo.combo@1' }
+        ownerModule: { type: string }
+        store: { type: string, description: 'inline | module | settings' }
+        scope:
+          type: object
+          properties:
+            branchCodes: { type: array, items: { type: string } }
+            channels: { type: array, items: { type: string } }
+        effectiveFrom: { type: [string, 'null'] }
+        effectiveTo: { type: [string, 'null'] }
+        contentHash: { type: string }
+        params: { description: Tham số theo khuôn luật; null khi không đọc được nội dung }
+        problem: { type: string }
+    CorePolicyList:
+      type: object
+      required: [asOf, etag, items]
+      properties:
+        asOf: { type: string, format: date }
+        etag: { type: string }
+        items: { type: array, items: { $ref: '#/components/schemas/CorePolicy' } }
+
+    CskhRow:
+      type: object
+      required: [sale_ledger_id, pbh, ngay, sku, ten, qty, dvt, kh_ten, kh_dt, kh_dchi, kh_ns, ghi_chu]
+      properties:
+        sale_ledger_id: { type: integer }
+        pbh: { type: string, description: Mã phiếu bán }
+        ma_htsoft: { type: string }
+        ngay: { type: string, description: 'YYYY-MM-DD HH:MM:SS' }
+        sku: { type: string }
+        ten: { type: string }
+        qty: { type: number }
+        dvt: { type: string }
+        kh_ma: { type: string }
+        kh_ten: { type: string }
+        kh_dt: { type: string }
+        kh_dchi: { type: string }
+        kh_ns: { type: string, description: Ngày sinh (của bé) }
+        ghi_chu: { type: string }
+    CskhReport:
+      type: object
+      required: [from, to, rows]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        rows: { type: array, items: { $ref: '#/components/schemas/CskhRow' } }
+
+    ActivityShop:
+      type: object
+      required: [blogId, siteCode, name, minutes, hours, events, mine]
+      properties:
+        blogId: { type: integer }
+        siteCode: { type: string }
+        name: { type: string }
+        minutes: { type: integer }
+        hours: { type: number }
+        events: { type: integer }
+        mine: { type: boolean }
+    ActivityHour:
+      type: object
+      required: [hour, events, orders]
+      properties: { hour: { type: integer }, events: { type: integer }, orders: { type: integer } }
+    ActivityDay:
+      type: object
+      required: [date, orders, events, firstAt, lastAt, minutes, hoursActive]
+      properties:
+        date: { type: string, format: date }
+        orders: { type: integer }
+        events: { type: integer }
+        firstAt: { type: string }
+        lastAt: { type: string }
+        minutes: { type: integer }
+        hoursActive: { type: integer }
+    ActivityEntry:
+      type: object
+      required: [time, user, action, actionLabel, device, detail]
+      properties:
+        time: { type: string }
+        user: { type: string }
+        action: { type: string }
+        actionLabel: { type: string }
+        device: { type: string }
+        detail: { type: string }
+    ActivityLogReport:
+      type: object
+      required: [from, to, today, logStart, announceFrom, maxDays, shift, actionTypes, band, summary, goal, board, log]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        today: { type: string, format: date }
+        logStart: { type: string, format: date }
+        announceFrom: { type: string, format: date }
+        maxDays: { type: integer, description: Số ngày quét tối đa một lần }
+        shift:
+          type: object
+          required: [start, end]
+          properties: { start: { type: integer }, end: { type: integer } }
+        actionTypes:
+          type: array
+          items: { type: object, required: [key, label], properties: { key: { type: string }, label: { type: string } } }
+        band:
+          type: object
+          required: [key, label, hint]
+          properties:
+            key: { type: string, enum: [none, low, mid, high] }
+            label: { type: string }
+            hint: { type: string }
+        summary:
+          type: object
+          required: [orders, events, lastOrderAt, peakHour, minutes, hours, shiftHoursCovered, shiftHoursTotal, shiftPercent, byHour, byDay]
+          properties:
+            orders: { type: integer }
+            events: { type: integer }
+            lastOrderAt: { type: string }
+            peakHour: { type: [integer, 'null'] }
+            minutes: { type: integer }
+            hours: { type: number }
+            shiftHoursCovered: { type: integer }
+            shiftHoursTotal: { type: integer }
+            shiftPercent: { type: integer }
+            byHour: { type: array, items: { $ref: '#/components/schemas/ActivityHour' } }
+            byDay: { type: array, description: Mới nhất trước, items: { $ref: '#/components/schemas/ActivityDay' } }
+        goal:
+          type: object
+          required: [today, yesterday, remaining, reached, percent]
+          properties:
+            today: { type: integer }
+            yesterday: { type: integer }
+            remaining: { type: integer }
+            reached: { type: boolean }
+            percent: { type: integer }
+        board:
+          type: object
+          required: [shopCount, builtAt, rows, me]
+          properties:
+            shopCount: { type: integer }
+            builtAt: { type: string }
+            rows: { type: array, items: { $ref: '#/components/schemas/ActivityShop' } }
+            me: { oneOf: [{ $ref: '#/components/schemas/ActivityShop' }, { type: 'null' }] }
+        log:
+          type: object
+          required: [total, counts, rows]
+          properties:
+            total: { type: integer }
+            counts:
+              type: array
+              items: { type: object, required: [action, label, count], properties: { action: { type: string }, label: { type: string }, count: { type: integer } } }
+            rows: { type: array, items: { $ref: '#/components/schemas/ActivityEntry' } }
+
+    StoreSettings:
+      type: object
+      required: [storeName, siteName, storePhone, storeHours, storeWebsite, storeLogo]
+      properties:
+        storeName: { type: string, description: Trống = dùng tên WordPress (siteName) }
+        siteName: { type: string }
+        storePhone: { type: string }
+        storeHours: { type: string }
+        storeWebsite: { type: string }
+        storeLogo: { type: string }
+    StoreSettingsDraft:
+      type: object
+      properties:
+        storeName: { type: string, maxLength: 200 }
+        storePhone: { type: string, maxLength: 50 }
+        storeHours: { type: string, maxLength: 100 }
+        storeWebsite: { type: string, maxLength: 200 }
+        storeLogo: { type: string }
+
+    ShopTheme:
+      type: object
+      required: [key, label, note, previewUrl, previewBg]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        note: { type: string }
+        previewUrl: { type: string, description: Ảnh xem trước (rỗng nếu không có) }
+        previewBg: { type: string, description: Nền CSS xem trước khi không có ảnh }
+    ShopThemeList:
+      type: object
+      required: [themes, saved, defaultKey, siteName]
+      properties:
+        themes: { type: array, items: { $ref: '#/components/schemas/ShopTheme' } }
+        saved: { type: string }
+        defaultKey: { type: string }
+        siteName: { type: string }
+    ShopThemeSaved:
+      allOf:
+        - $ref: '#/components/schemas/ShopThemeList'
+        - { type: object, required: [label], properties: { label: { type: string } } }
+
+    TrainingFaq:
+      type: object
+      required: [question, answer]
+      properties: { question: { type: string }, answer: { type: string } }
+    TrainingResource:
+      type: object
+      required: [title, type, url]
+      properties: { title: { type: string }, type: { type: string }, url: { type: string } }
+    TrainingLesson:
+      type: object
+      required: [title, youtubeId, description, faqs, resources]
+      properties:
+        title: { type: string }
+        youtubeId: { type: string }
+        description: { type: string }
+        faqs: { type: array, items: { $ref: '#/components/schemas/TrainingFaq' } }
+        resources: { type: array, items: { $ref: '#/components/schemas/TrainingResource' } }
+    TrainingTab:
+      type: object
+      required: [title, lessons]
+      properties:
+        title: { type: string }
+        lessons: { type: array, items: { $ref: '#/components/schemas/TrainingLesson' } }
+    TrainingItem:
+      type: object
+      required: [id, title, type, tabs]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        type: { type: string }
+        tabs: { type: array, items: { $ref: '#/components/schemas/TrainingTab' } }
+    TrainingList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/TrainingItem' } }
 
     # [2026-11-25 Võ Hoàng] REST của WP (tgs-pos/v1) — xem các đường /tgs-pos/v1/* ở trên.
     WpErrorBody:

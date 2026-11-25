@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { backofficeWp } from '@/api/backofficeWp'
-import { resetWpBackofficeMock } from '@/mocks/handlers/group-b/wpBackoffice'
+import { resetWpPaymentsMock } from '@/mocks/handlers/group-b/wpPayments'
 import { server } from '@/mocks/node'
 import QrConfigPage from './QrConfigPage'
 
@@ -11,7 +11,7 @@ import QrConfigPage from './QrConfigPage'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
-beforeEach(() => resetWpBackofficeMock())
+beforeEach(() => resetWpPaymentsMock())
 afterEach(() => {
   server.resetHandlers()
   vi.restoreAllMocks()

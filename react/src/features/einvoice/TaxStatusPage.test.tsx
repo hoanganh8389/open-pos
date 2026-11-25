@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { sentPortalEmails, resetWpBackofficeMock } from '@/mocks/handlers/group-b/wpBackoffice'
+import { sentPortalEmails, resetWpPaymentsMock } from '@/mocks/handlers/group-b/wpPayments'
 import { server } from '@/mocks/node'
 import { pageTabs } from '@/features/sale/legacy/pageTabs'
 import TaxStatusPage from './TaxStatusPage'
@@ -11,7 +11,7 @@ import TaxStatusPage from './TaxStatusPage'
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
 beforeEach(() => {
-  resetWpBackofficeMock()
+  resetWpPaymentsMock()
   pageTabs.reset()
 })
 afterEach(() => server.resetHandlers())

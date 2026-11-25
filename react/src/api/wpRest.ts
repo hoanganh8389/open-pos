@@ -51,3 +51,7 @@ export async function wpRest<T>(path: string, o: WpRestOptions = {}): Promise<T>
   if (json === null) throw new ApiError(res.status, { code: 'GATEWAY_ERROR', message: `Website trả lời không đọc được (HTTP ${res.status})` })
   return json as T
 }
+
+/** Viết gọn cho GET / POST JSON (các màn Sổ CSKH, nhật ký, cài đặt, giao diện, đào tạo). */
+wpRest.get = <T>(path: string, query?: WpRestOptions['query'], signal?: AbortSignal): Promise<T> => wpRest<T>(path, { query, signal })
+wpRest.post = <T>(path: string, body: unknown): Promise<T> => wpRest<T>(path, { method: 'POST', body })
