@@ -4,7 +4,6 @@ import path from 'path';
 
 const inputFilePath = path.resolve('duanpos (1).csv');
 
-let parserLine = 0;
 let phase = 'scanning';
 let ledgerHeader = [];
 let itemHeader = [];
@@ -21,7 +20,6 @@ fs.createReadStream(inputFilePath, { encoding: 'utf8' })
     skip_empty_lines: true
   }))
   .on('data', (row) => {
-    parserLine++;
     
     if (row[0] === 'local_ledger_id' && row.includes('local_ledger_approver_status')) {
       phase = 'ledger';

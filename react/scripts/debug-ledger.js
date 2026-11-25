@@ -45,7 +45,6 @@ fs.createReadStream(inputFilePath, { encoding: 'utf8' })
         phase = 'scanning';
       } else {
         const id = row[0];
-        const status = row[4]; // In DB, status is often col 4, need to verify
         // Let's just store the whole row by ID
         ledgers[id] = row;
       }
