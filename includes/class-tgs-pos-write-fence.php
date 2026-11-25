@@ -73,6 +73,23 @@ final class TGS_POS_Write_Fence
         return '';
     }
 
+    /** Ô của dòng hàng chỉ để rà thuế — sửa được cả ở shop POS React (không phải dữ liệu chứng từ bán). */
+    const ITEM_REVIEW_COLUMNS = ['local_ledger_item_is_under24_promo_danger'];
+
+    /** Tên các cột ở vế SET của câu UPDATE (null nếu không đọc được). */
+    public static function set_columns($q)
+    {
+        if (!preg_match('/\sSET\s(.+?)\sWHERE\s/is', $q, $m)) return null;
+        $parts = self::split_values($m[1]);
+        if ($parts === null) return null;
+        $cols = [];
+        foreach ($parts as $part) {
+            if (!preg_match('/^\s*`?([A-Za-z0-9_]+)`?\s*=/', $part, $c)) return null;
+            $cols[] = $c[1];
+        }
+        return $cols ?: null;
+    }
+
     /** 'block' | 'allow' | 'unknown' */
     private static function decide($verb, $table, $q)
     {
@@ -93,6 +110,13 @@ final class TGS_POS_Write_Fence
                 if (self::is_sales_ledger((int) $r->local_ledger_type, (int) $r->local_ledger_parent_id)) return 'block';
             }
             return $wpdb->last_error ? 'unknown' : 'allow';
+        }
+
+        // [2026-11-25 Võ Hoàng] Ô đánh dấu rà thuế (không phải số liệu chứng từ) trên dòng hàng: plugin Viettel bật / tắt "cờ dòng"
+        // (hàng < 24 tháng nguy hiểm) ở màn Gửi thuế — cho qua khi câu UPDATE CHỈ đổi các ô này. Mọi ô khác vẫn theo luật chặn.
+        if ($verb === 'UPDATE' && $table === $base . '_item') {
+            $set = self::set_columns($q);
+            if ($set && !array_diff($set, self::ITEM_REVIEW_COLUMNS)) return 'allow';
         }
 
         // Dòng hàng: theo phiếu chứa nó.
