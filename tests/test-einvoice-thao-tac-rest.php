@@ -35,6 +35,9 @@ foreach ([
     if (!class_exists($cls)) require_once $PLUGIN . '/' . $file;
 }
 
+// Kiểm đường AJAX (cầu nối, handler giả): tắt đường gọi thẳng hàm dịch vụ của plugin Viettel bản mới — không thì lõi THẬT chạy.
+// Đường hàm dịch vụ: tests/test-viettel-dich-vu.php (chặn HTTP, so với đường AJAX).
+add_filter('tgs_pos_einvoice_use_service', '__return_false');
 rest_get_server();
 function req($method, $path, $body = null) {
     $r = new WP_REST_Request($method, '/tgs-pos/v1' . $path);

@@ -113,6 +113,9 @@ try {
         check('email: sai khuôn → 422 (không gọi plugin)', $st === 422, (string) $st);
 
         // Phát hành / gửi lại: gỡ handler THẬT, thay handler giả ghi lại trường nhận được.
+        // Kiểm đường AJAX (cầu nối): tắt đường gọi thẳng hàm dịch vụ của plugin Viettel bản mới — không thì phiếu 123 chạy lõi THẬT.
+        // Đường hàm dịch vụ: tests/test-viettel-dich-vu.php (chặn HTTP, so với đường AJAX).
+        add_filter('tgs_pos_einvoice_use_service', '__return_false');
         remove_all_actions('wp_ajax_tgs_viettel_send_from_sale');
         remove_all_actions('wp_ajax_tgs_viettel_pos_retry_invoice');
         $GLOBALS['seen'] = [];

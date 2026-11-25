@@ -4,9 +4,11 @@
  * REST các thao tác của màn "Kiểm tra gửi thuế" (namespace tgs-pos/v1) mà trước đây chỉ làm được ở trang cũ
  * templates/front/pos-viettel-tax.php + assets/js/pos-viettel-tax.js / pos-return-tax-preview.js.
  *
- * KHÔNG viết lại luật nào: mỗi endpoint chạy ĐÚNG handler AJAX mà trang cũ gọi, ngay trong yêu cầu REST (TGS_POS_Ajax_Bridge),
- * cùng tên trường, cùng loại nonce handler kiểm — nên kiểm quyền, mật khẩu xác nhận, khoá chống phát hành trùng, khoá sổ, nhật ký...
- * giữ nguyên. Không sửa plugin tgs-viettel-invoice.
+ * KHÔNG viết lại luật nào. [2026-11-25] Plugin Viettel bản mới có hàm dịch vụ TGS_Viettel_Invoice_Pos_Service (cùng lõi với handler
+ * AJAX) → các endpoint của plugin Viettel gọi THẲNG hàm đó (TGS_POS_Einvoice_Rest::service_ready / call_service). Bản cũ chưa có →
+ * chạy ĐÚNG handler AJAX mà trang cũ gọi, ngay trong yêu cầu REST (TGS_POS_Ajax_Bridge), cùng tên trường, cùng loại nonce. Hai đường
+ * cùng lõi: kiểm quyền, mật khẩu xác nhận, khoá chống phát hành trùng, khoá sổ, nhật ký... giữ nguyên, phản hồi REST y hệt.
+ * Xem bill / chi tiết phiếu hoàn là handler của chính tgs_pos → vẫn qua AJAX.
  *
  *   POST /einvoice/{saleLedgerId}/resend      { customer, excludedItemIds } ← tgs_viettel_pos_retry_invoice   (Gửi lại, sau màn xem dòng)
  *   POST /einvoice/{saleLedgerId}/danger-flags { flags[{item_id,danger_flag}] } ← tgs_viettel_pos_update_danger_flags (trang cũ gọi trước khi gửi lại)
@@ -110,6 +112,15 @@ final class TGS_POS_Einvoice_Thao_Tac_Rest
         return TGS_POS_Ajax_Bridge::to_rest(TGS_POS_Ajax_Bridge::call($action, $fields, $nonce), 'einvoice_failed');
     }
 
+    /** Có hàm dịch vụ $method của plugin Viettel → gọi thẳng; null = không có (dùng đường AJAX). */
+    private static function service($method, array $args)
+    {
+        if (!class_exists('TGS_POS_Einvoice_Rest') || !TGS_POS_Einvoice_Rest::service_ready($method)) {
+            return null;
+        }
+        return TGS_POS_Einvoice_Rest::call_service($method, $args);
+    }
+
     /** Ô người mua → customer_override, chỉ khi có ô nào điền (trang cũ không gửi trường này khi trống). */
     private static function customer_json($raw)
     {
@@ -130,6 +141,10 @@ final class TGS_POS_Einvoice_Thao_Tac_Rest
         $fields = ['sale_ledger_id' => (int) $r['saleLedgerId'], 'excluded_item_ids' => wp_json_encode($excluded)];
         $customer = self::customer_json($r['customer']);
         if ($customer !== '') $fields['customer_override'] = $customer;
+        $options = ['excluded_item_ids' => $excluded];
+        if ($customer !== '') $options['customer_override'] = $customer;
+        $via = self::service('retry', [(int) $r['saleLedgerId'], $options]);
+        if ($via !== null) return $via;
         return self::run('tgs_viettel_pos_retry_invoice', $fields);
     }
 
@@ -141,6 +156,8 @@ final class TGS_POS_Einvoice_Thao_Tac_Rest
             if (!is_array($f)) continue;
             $flags[] = ['item_id' => (int) ($f['item_id'] ?? 0), 'danger_flag' => !empty($f['danger_flag']) ? 1 : 0];
         }
+        $via = self::service('update_danger_flags', [(int) $r['saleLedgerId'], $flags]);
+        if ($via !== null) return $via;
         return self::run('tgs_viettel_pos_update_danger_flags', ['sale_ledger_id' => (int) $r['saleLedgerId'], 'item_flags' => wp_json_encode($flags)]);
     }
 
@@ -151,12 +168,16 @@ final class TGS_POS_Einvoice_Thao_Tac_Rest
         $manual = trim((string) $r['manualInvoiceNo']);
         if ($manual !== '') $fields['manual_invoice_no'] = $manual;
         if ($r['compensate']) $fields['compensate'] = '1';
+        $via = self::service('recover_invoice_no', [(int) $r['saleLedgerId'], ['manual_invoice_no' => $manual, 'compensate' => (bool) $r['compensate']]]);
+        if ($via !== null) return $via;
         return self::run('tgs_viettel_pos_recover_invoice_no', $fields);
     }
 
     /** @param WP_REST_Request $r */
     public static function replacement($r)
     {
+        $via = self::service('import_replacement', [(int) $r['saleLedgerId'], trim((string) $r['replacementInvoiceNo']), (string) $r['password']]);
+        if ($via !== null) return $via;
         return self::run('tgs_viettel_pos_import_replacement', [
             'sale_ledger_id' => (int) $r['saleLedgerId'],
             'replacement_invoice_no' => trim((string) $r['replacementInvoiceNo']),
@@ -167,6 +188,8 @@ final class TGS_POS_Einvoice_Thao_Tac_Rest
     /** @param WP_REST_Request $r */
     public static function invoice_date($r)
     {
+        $via = self::service('update_invoice_date', [(int) $r['saleLedgerId'], trim((string) $r['invoiceDate']), (string) $r['password']]);
+        if ($via !== null) return $via;
         return self::run('tgs_viettel_pos_update_invoice_date', [
             'sale_ledger_id' => (int) $r['saleLedgerId'],
             'invoice_date' => trim((string) $r['invoiceDate']),
@@ -177,6 +200,8 @@ final class TGS_POS_Einvoice_Thao_Tac_Rest
     /** @param WP_REST_Request $r */
     public static function logs($r)
     {
+        $via = self::service('sale_debug_log', [(int) $r['saleLedgerId'], 20]);
+        if ($via !== null) return $via;
         return self::run('tgs_viettel_get_sale_debug_log', ['sale_ledger_id' => (int) $r['saleLedgerId'], 'limit' => '20']);
     }
 
@@ -195,18 +220,24 @@ final class TGS_POS_Einvoice_Thao_Tac_Rest
     /** @param WP_REST_Request $r */
     public static function adjustment_pdf($r)
     {
+        $via = self::service('adjustment_pdf', [(int) $r['returnLedgerId']]);
+        if ($via !== null) return $via;
         return self::run('tgs_viettel_pos_preview_adjustment_pdf', ['return_ledger_id' => (int) $r['returnLedgerId']]);
     }
 
     /** @param WP_REST_Request $r */
     public static function adjustment_preview($r)
     {
+        $via = self::service('preview_return_adjustment', [(int) $r['queueId']]);
+        if ($via !== null) return $via;
         return self::run('tgs_viettel_preview_return_adjustment', ['queue_id' => (int) $r['queueId']]);
     }
 
     /** @param WP_REST_Request $r */
     public static function adjustment_confirm($r)
     {
+        $via = self::service('confirm_return_adjustment', [(int) $r['queueId']]);
+        if ($via !== null) return $via;
         return self::run('tgs_viettel_confirm_return_adjustment', ['queue_id' => (int) $r['queueId']]);
     }
 
