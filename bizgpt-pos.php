@@ -337,6 +337,8 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-payment-transactions-gateway.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-einvoice-rest.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-qr-config-gateway.php';
+    // [2026-11-25 Võ Hoàng] Màn React thay trang quỹ: Quản lý quỹ (sổ quỹ két), Phiếu chuyển tiền — REST gọi đúng lõi của AJAX cũ (đóng góp)
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-quy-rest.php';
     // Bản sao sổ từ kế toán: app Core tgs-wp gửi sự kiện máy bán (webhook ký HMAC) → local_ledger của shop (D17).
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ketoan-events.php';
     // Tích điểm (NT-BH-020): đẩy chính sách tgs_loyalty_points từng cửa hàng sang sổ điểm của kế toán (module loyalty).

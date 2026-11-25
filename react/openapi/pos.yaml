@@ -1013,6 +1013,139 @@ paths:
               schema: { $ref: '#/components/schemas/WpQrConfigSaveResult' }
         '422': { $ref: '#/components/responses/WpError' }
 
+  # [2026-11-25 Võ Hoàng] Màn quỹ (TGS_POS_Quy_Rest): sổ quỹ két + phiếu chuyển tiền — gọi đúng lõi của AJAX cũ.
+  /tgs-pos/v1/cash-fund:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — quỹ]
+      summary: Số liệu sổ quỹ két trong khoảng ngày (TGS_POS_Cash_Fund_Service::get_state — như AJAX tgs_pos_cash_fund_state)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Sổ quỹ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WpCashFundState' }
+        '403': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/cash-fund/entries:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — quỹ]
+      summary: Ghi sổ tay (Service::add_entry — như AJAX tgs_pos_cash_fund_add_entry)
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WpCashFundEntryInput' }
+      responses:
+        '200':
+          description: Đã ghi; kèm state mới của khoảng from–to
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WpCashFundEntryResult' }
+        '422': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/cash-fund/entries/{id}:
+    servers: [{ url: /wp-json }]
+    delete:
+      tags: [WP — quỹ]
+      summary: Xoá mềm bút toán tay (Service::delete_entry — như AJAX tgs_pos_cash_fund_delete_entry)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Đã xoá; state mới
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WpCashFundStateResult' }
+        '422': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/cash-fund/settings:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — quỹ]
+      summary: Ngày mở sổ + mốc nhắc (như AJAX tgs_pos_cash_fund_save_settings)
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WpCashFundSettingsInput' }
+      responses:
+        '200':
+          description: Đã lưu; state mới
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WpCashFundStateResult' }
+        '422': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/cash-transfers:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — quỹ]
+      summary: Phiếu chuyển tiền của chi nhánh, 500 phiếu mới nhất (TGS_POS_Cash_Transfer_Service::list_transfers)
+      security: [{ wpCookie: [] }]
+      responses:
+        '200':
+          description: Danh sách
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WpCashTransferList' }
+    post:
+      tags: [WP — quỹ]
+      summary: Lập phiếu chuyển tiền (Service::save_transfer — như AJAX tgs_pos_ct_save)
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WpCashTransferInput' }
+      responses:
+        '200':
+          description: Đã lưu (Chờ kế toán xác nhận)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WpCashTransferSaveResult' }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/cash-transfers/form:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — quỹ]
+      summary: Mặc định + danh mục kế toán cho form tạo / sửa (Service::bootstrap, get_editable_transfer)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: edit_ct_id, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Form
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WpCashTransferForm' }
+  /tgs-pos/v1/cash-transfers/{id}:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — quỹ]
+      summary: Sửa phiếu còn được sửa (Service::update_transfer — như AJAX tgs_pos_ct_update)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WpCashTransferInput' }
+      responses:
+        '200':
+          description: Đã cập nhật
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WpCashTransferSaveResult' }
+        '400': { $ref: '#/components/responses/WpError' }
+
 components:
   securitySchemes:
     wpCookie: { type: apiKey, in: header, name: X-WP-Nonce, description: 'Cookie đăng nhập WP + nonce wp_rest' }
@@ -2647,3 +2780,243 @@ components:
             bill_image_url: { type: string }
             submitted_by: { type: string }
             submitted_at: { type: string }
+
+    # [2026-11-25 Võ Hoàng] Màn quỹ — sổ quỹ két (TGS_POS_Cash_Fund_Service::get_state) + phiếu chuyển tiền (TGS_POS_Cash_Transfer_Service).
+    WpCashFundEntryType:
+      type: object
+      required: [label, direction]
+      properties:
+        label: { type: string }
+        direction: { type: integer, description: '1 = vào quỹ, 2 = ra quỹ' }
+        hint: { type: string }
+
+    WpCashFundEntry:
+      type: object
+      required: [entry_id, entry_code, entry_type, type_label, direction, amount, entry_date, note, user_name]
+      properties:
+        entry_id: { type: integer }
+        entry_code: { type: string }
+        entry_type: { type: string }
+        type_label: { type: string }
+        direction: { type: integer }
+        amount: { type: number }
+        entry_date: { type: string }
+        note: { type: string }
+        ref_code: { type: string }
+        user_name: { type: string }
+        created_at: { type: string }
+        is_auto: { type: integer }
+
+    WpCashFundBookRow:
+      type: object
+      required: [date, opening, cash_sale, manual_in, cash_refund, deposit, manual_out, closing]
+      properties:
+        date: { type: string }
+        opening: { type: number }
+        cash_sale: { type: number }
+        manual_in: { type: number }
+        cash_refund: { type: number }
+        deposit: { type: number }
+        manual_out: { type: number }
+        closing: { type: number }
+
+    WpCashFundVoucher:
+      type: object
+      required: [voucher_id, code, amount, date, status, note]
+      properties:
+        voucher_id: { type: integer }
+        code: { type: string }
+        amount: { type: number }
+        date: { type: string }
+        status: { type: integer }
+        note: { type: string }
+
+    WpCashFundState:
+      type: object
+      required: [from, to, today, open_date, balance, status, settings, entry_types, summary, book, entries, entries_before, opening_balance, before_open, vouchers]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        today: { type: string }
+        open_date: { type: string }
+        balance: { type: number }
+        status:
+          type: object
+          required: [code, label, note, tone]
+          properties:
+            code: { type: string }
+            label: { type: string }
+            note: { type: string }
+            tone: { type: string, enum: [good, warning, danger] }
+        settings:
+          type: object
+          required: [alert_amount, alert_days]
+          properties:
+            alert_amount: { type: number }
+            alert_days: { type: integer }
+        entry_types: { type: object, additionalProperties: { $ref: '#/components/schemas/WpCashFundEntryType' } }
+        summary:
+          type: object
+          required: [cash_sale_today, cash_sale_range, refund_range, deposit_range, manual_in, manual_out, company_float]
+          properties:
+            cash_sale_today: { type: number }
+            cash_sale_range: { type: number }
+            refund_range: { type: number }
+            deposit_range: { type: number }
+            manual_in: { type: number }
+            manual_out: { type: number }
+            company_float: { type: number }
+        book: { type: array, items: { $ref: '#/components/schemas/WpCashFundBookRow' } }
+        entries: { type: array, items: { $ref: '#/components/schemas/WpCashFundEntry' } }
+        entries_before: { type: array, items: { $ref: '#/components/schemas/WpCashFundEntry' } }
+        opening_balance: { type: number }
+        before_open: { type: integer }
+        vouchers: { type: array, items: { $ref: '#/components/schemas/WpCashFundVoucher' } }
+        create_voucher_url: { type: string }
+        voucher_list_url: { type: string }
+        shop_name: { type: string, description: Tên site (chỉ REST có) }
+
+    WpCashFundStateResult:
+      type: object
+      required: [state]
+      properties:
+        state: { $ref: '#/components/schemas/WpCashFundState' }
+
+    WpCashFundEntryResult:
+      type: object
+      required: [entry, state]
+      properties:
+        entry: { type: object, additionalProperties: true }
+        state: { $ref: '#/components/schemas/WpCashFundState' }
+
+    WpCashFundEntryInput:
+      type: object
+      required: [entry_type, amount]
+      properties:
+        entry_type: { type: string }
+        amount: { type: string, description: Số trơn (không dấu chấm nghìn) như trang cũ }
+        entry_date: { type: string }
+        note: { type: string }
+        from: { type: string }
+        to: { type: string }
+
+    WpCashFundSettingsInput:
+      type: object
+      properties:
+        open_date: { type: string }
+        alert_amount: { type: string }
+        alert_days: { type: string }
+        from: { type: string }
+        to: { type: string }
+
+    WpCashTransferRow:
+      type: object
+      additionalProperties: true
+      required: [ct_id, ct_code, from_label, to_label, from_bank_label, to_bank_label, amount_fmt, status_label, transfer_date, can_edit]
+      properties:
+        ct_id: { type: [string, integer] }
+        ct_code: { type: string }
+        from_label: { type: string }
+        to_label: { type: string }
+        from_bank_label: { type: string }
+        to_bank_label: { type: string }
+        amount: { type: [string, number] }
+        amount_fmt: { type: string }
+        status: { type: [string, integer] }
+        status_label: { type: string }
+        status_class: { type: string }
+        transfer_date: { type: string }
+        shift_code: { type: [string, 'null'] }
+        reason_code: { type: [string, 'null'] }
+        recv_reason_code: { type: [string, 'null'] }
+        description: { type: [string, 'null'] }
+        nv_name: { type: [string, 'null'] }
+        can_edit: { type: boolean }
+        approved_by: { type: string }
+        approved_date: { type: string }
+
+    WpCashTransferList:
+      type: object
+      required: [rows, total, branch_code, accounting_ready]
+      properties:
+        rows: { type: array, items: { $ref: '#/components/schemas/WpCashTransferRow' } }
+        total: { type: integer }
+        branch_code: { type: string, description: 'Mã chi nhánh của site (rỗng = chưa khai, đang hiện phiếu mọi chi nhánh)' }
+        accounting_ready: { type: boolean }
+
+    WpCashTransferBranch:
+      type: object
+      required: [code, srid, name]
+      properties:
+        code: { type: string }
+        srid: { type: string }
+        name: { type: string }
+
+    WpCashTransferBank:
+      type: object
+      required: [code, id, name]
+      properties:
+        code: { type: string }
+        id: { type: string }
+        name: { type: string }
+
+    WpCashTransferReason:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+
+    WpCashTransferForm:
+      type: object
+      required: [branches, banks, reasons_chi, reasons_thu, shifts, accounting_ready, form, edit_ct_id, edit_denied]
+      properties:
+        branches: { type: array, items: { $ref: '#/components/schemas/WpCashTransferBranch' } }
+        banks: { type: array, items: { $ref: '#/components/schemas/WpCashTransferBank' } }
+        reasons_chi: { type: array, items: { $ref: '#/components/schemas/WpCashTransferReason' } }
+        reasons_thu: { type: array, items: { $ref: '#/components/schemas/WpCashTransferReason' } }
+        shifts: { type: array, items: { type: string } }
+        accounting_ready: { type: boolean }
+        form:
+          type: object
+          required: [from_code, reason_code, recv_reason_code, shift, date, description, code_preview]
+          properties:
+            from_srid: { type: string }
+            from_code: { type: string }
+            from_bank_code: { type: string }
+            to_code: { type: string }
+            recv_bank_code: { type: string }
+            amount: { type: number }
+            reason_code: { type: string }
+            recv_reason_code: { type: string }
+            shift: { type: string }
+            date: { type: string }
+            description: { type: string }
+            code_preview: { type: string }
+        edit_ct_id: { type: integer }
+        edit_denied: { type: boolean }
+
+    WpCashTransferInput:
+      type: object
+      properties:
+        from_srid: { type: string }
+        from_code: { type: string }
+        to_srid: { type: string }
+        to_code: { type: string }
+        from_bank_id: { type: string }
+        to_bank_id: { type: string }
+        reason_code: { type: string }
+        recv_reason_code: { type: string }
+        amount: { type: string }
+        transfer_date: { type: string }
+        shift: { type: string }
+        description: { type: string }
+
+    WpCashTransferSaveResult:
+      type: object
+      required: [ok, ct_id, message]
+      properties:
+        ok: { type: boolean }
+        ct_id: { type: integer }
+        code: { type: string }
+        message: { type: string }

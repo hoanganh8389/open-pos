@@ -51,24 +51,39 @@ class TGS_POS_Ajax_Cash_Transfer
         wp_send_json_success(TGS_POS_Cash_Transfer_Service::bootstrap());
     }
 
+    /**
+     * [2026-11-25 Võ Hoàng] Dữ liệu form phiếu chuyển tiền đưa vào TGS_POS_Cash_Transfer_Service::save_transfer() /
+     * update_transfer() — dùng chung cho AJAX này và REST tgs-pos/v1/cash-transfers của màn React (TGS_POS_Quy_Rest).
+     * $src là dữ liệu đã bỏ gạch chéo (AJAX truyền wp_unslash($_POST); REST truyền tham số yêu cầu). Phiếu sửa không nhận ngày.
+     */
+    public static function payload(array $src, bool $with_date = true): array
+    {
+        $text = static function ($key) use ($src) {
+            return sanitize_text_field((string) ($src[$key] ?? ''));
+        };
+        $payload = [
+            'from_srid'        => $text('from_srid'),
+            'from_code'        => $text('from_code'),
+            'to_srid'          => $text('to_srid'),
+            'to_code'          => $text('to_code'),
+            'from_bank_id'     => $text('from_bank_id'),
+            'to_bank_id'       => $text('to_bank_id'),
+            'reason_code'      => $text('reason_code'),
+            'recv_reason_code' => $text('recv_reason_code'),
+            'amount'           => (float) ($src['amount'] ?? 0),
+        ];
+        if ($with_date) {
+            $payload['transfer_date'] = $text('transfer_date');
+        }
+        $payload['shift'] = $text('shift');
+        $payload['description'] = $text('description');
+        return $payload;
+    }
+
     public static function save()
     {
         self::check();
-        $payload = [
-            'from_srid'        => sanitize_text_field(wp_unslash($_POST['from_srid'] ?? '')),
-            'from_code'        => sanitize_text_field(wp_unslash($_POST['from_code'] ?? '')),
-            'to_srid'          => sanitize_text_field(wp_unslash($_POST['to_srid'] ?? '')),
-            'to_code'          => sanitize_text_field(wp_unslash($_POST['to_code'] ?? '')),
-            'from_bank_id'     => sanitize_text_field(wp_unslash($_POST['from_bank_id'] ?? '')),
-            'to_bank_id'       => sanitize_text_field(wp_unslash($_POST['to_bank_id'] ?? '')),
-            'reason_code'      => sanitize_text_field(wp_unslash($_POST['reason_code'] ?? '')),
-            'recv_reason_code' => sanitize_text_field(wp_unslash($_POST['recv_reason_code'] ?? '')),
-            'amount'           => (float) ($_POST['amount'] ?? 0),
-            'transfer_date'    => sanitize_text_field(wp_unslash($_POST['transfer_date'] ?? '')),
-            'shift'            => sanitize_text_field(wp_unslash($_POST['shift'] ?? '')),
-            'description'      => sanitize_text_field(wp_unslash($_POST['description'] ?? '')),
-        ];
-        $res = TGS_POS_Cash_Transfer_Service::save_transfer($payload);
+        $res = TGS_POS_Cash_Transfer_Service::save_transfer(self::payload(wp_unslash($_POST)));
         if (empty($res['ok'])) {
             wp_send_json_error(['message' => $res['message'] ?? 'Lưu thất bại.'], 400);
         }
@@ -82,20 +97,7 @@ class TGS_POS_Ajax_Cash_Transfer
         if ($ct_id <= 0) {
             wp_send_json_error(['message' => 'Thiếu mã phiếu cần sửa.'], 400);
         }
-        $payload = [
-            'from_srid' => sanitize_text_field(wp_unslash($_POST['from_srid'] ?? '')),
-            'from_code' => sanitize_text_field(wp_unslash($_POST['from_code'] ?? '')),
-            'to_srid' => sanitize_text_field(wp_unslash($_POST['to_srid'] ?? '')),
-            'to_code' => sanitize_text_field(wp_unslash($_POST['to_code'] ?? '')),
-            'from_bank_id' => sanitize_text_field(wp_unslash($_POST['from_bank_id'] ?? '')),
-            'to_bank_id' => sanitize_text_field(wp_unslash($_POST['to_bank_id'] ?? '')),
-            'reason_code' => sanitize_text_field(wp_unslash($_POST['reason_code'] ?? '')),
-            'recv_reason_code' => sanitize_text_field(wp_unslash($_POST['recv_reason_code'] ?? '')),
-            'amount' => (float) ($_POST['amount'] ?? 0),
-            'shift' => sanitize_text_field(wp_unslash($_POST['shift'] ?? '')),
-            'description' => sanitize_text_field(wp_unslash($_POST['description'] ?? '')),
-        ];
-        $res = TGS_POS_Cash_Transfer_Service::update_transfer($ct_id, $payload);
+        $res = TGS_POS_Cash_Transfer_Service::update_transfer($ct_id, self::payload(wp_unslash($_POST), false));
         if (empty($res['ok'])) {
             wp_send_json_error(['message' => $res['message'] ?? 'Cập nhật thất bại.'], 400);
         }

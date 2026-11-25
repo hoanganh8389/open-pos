@@ -30,6 +30,10 @@ const TrainingPage = lazy(() => import('@/features/backoffice/TrainingPage'))
 const PaymentTransactionsPage = lazy(() => import('@/features/payments/PaymentTransactionsPage'))
 const TaxStatusPage = lazy(() => import('@/features/einvoice/TaxStatusPage'))
 const QrConfigPage = lazy(() => import('@/features/qrConfig/QrConfigPage'))
+// [2026-11-25 Võ Hoàng] quỹ: sổ quỹ két, phiếu chuyển tiền (danh sách + tạo / sửa)
+const CashFundPage = lazy(() => import('@/features/quy/CashFundPage'))
+const MoneyTransferPage = lazy(() => import('@/features/quy/MoneyTransferPage'))
+const MoneyTransferCreatePage = lazy(() => import('@/features/quy/MoneyTransferCreatePage'))
 
 export const router = createBrowserRouter(
   [
@@ -60,6 +64,9 @@ export const router = createBrowserRouter(
         { path: 'payments', element: <PaymentTransactionsPage /> },
         { path: 'einvoice-status', element: <TaxStatusPage /> },
         { path: 'qr-config', element: <QrConfigPage /> },
+        { path: 'cash-fund', element: <CashFundPage /> },
+        { path: 'money-transfer', element: <MoneyTransferPage /> },
+        { path: 'money-transfer-create', element: <MoneyTransferCreatePage /> },
         { path: 'dev/api', element: <ApiCheckPage /> },
         { path: '*', element: <NotFound /> },
       ],
