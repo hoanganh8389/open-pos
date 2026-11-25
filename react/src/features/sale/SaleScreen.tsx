@@ -274,8 +274,14 @@ export default function SaleScreen() {
   // NT-BH-034 (như POS cũ openPaidReceiptWithViettelReview): shop có plugin Viettel → thanh toán xong tự mở màn "Khách xuất hoá đơn".
   const afterPayEinvoice = afterPayEinvoiceOrder(checkout.result?.order, hasEinvoice(), einvoiceHandled)
 
-  const reasons = BOOT?.exportReasons?.length ? BOOT.exportReasons : [{ code: 'XBA', label: 'Xuất bán tại Cửa hàng' }]
-  const reasonCode = tab.exportReason ?? reasons[0]!.code
+  // [2026-11-25 Võ Hoàng] Lý do xuất lấy từ kế toán (bootstrap module pos) khi đã nối kế toán — mọi cài đặt ở open-ketoan; trước đây lấy
+  // danh sách của website (XBB, XCKho, XCK151…) mà kế toán không có, chứng từ vẫn ghi XBA. Chưa nối kế toán thì dùng danh sách website.
+  const coreReasons = (boot.data as { exportReasons?: { code: string; name: string }[] } | undefined)?.exportReasons
+  const reasons = coreReasons?.length
+    ? coreReasons.map((r) => ({ code: r.code, label: r.name }))
+    : BOOT?.exportReasons?.length ? BOOT.exportReasons : [{ code: 'XBA', label: 'Xuất bán tại Cửa hàng' }]
+  // Lý do đã chọn ở giỏ cũ mà kế toán không có thì về lý do đầu tiên của kế toán.
+  const reasonCode = tab.exportReason && reasons.some((r) => r.code === tab.exportReason) ? tab.exportReason : reasons[0]!.code
   // Khung tiền như màn cũ: Tiền hàng = giá gồm thuế × SL (trước giảm), Chiết khấu = khuyến mại + chiết khấu tay, Tổng = phải trả.
   const grossTotal = Math.round(tab.lines.reduce((s, l) => s + l.unitPrice * l.qty, 0))
   const discountTotal = Math.max(0, grossTotal - totals.total)
