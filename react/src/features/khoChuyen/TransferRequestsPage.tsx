@@ -11,27 +11,32 @@ import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } f
 import { cn } from '@/lib/utils'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { pageTabs } from '@/features/sale/legacy/pageTabs'
+import { ROUTER_BASENAME } from '@/app/boot'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, DateRange, EmptyRow, PageShell, Select } from '@/shared/ui/page'
 import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import {
-  REQUEST_STATUSES, dmy, dmyTime, num, receiveLabel, requestFormUrl, requestItemSheetRows, requestSheetRows, requestStatus, senderLabel,
+  REQUEST_STATUSES, dmy, dmyTime, num, receiveLabel, requestFormPath, requestItemSheetRows, requestSheetRows, requestStatus, senderLabel,
 } from './khoChuyen'
 import { AskDialog, Pager, StateBadge } from './parts'
+import { requestFormTarget } from './requestForm'
 
 // Như trang cũ: lọc ngày tạo (mặc định hôm nay) + trạng thái + mã phiếu / shop gửi / shop nhận (lọc cột của lưới cũ), máy chủ
 // phân trang 50 phiếu; bấm phiếu → hộp chi tiết (thông tin phiếu, dòng hàng, Xuất Excel, Sửa phiếu khi còn sửa được); Xuất Excel
-// toàn bộ phiếu khớp lọc; "Xóa toàn bộ (làm sạch)" cần mật khẩu (máy chủ kiểm). Tạo / sửa phiếu vẫn là trang cũ
-// pos-transfer-request-create (form chọn hàng, tồn, khách HTsoft) — mở thành tab của máy bán.
+// toàn bộ phiếu khớp lọc; "Xóa toàn bộ (làm sạch)" cần mật khẩu (máy chủ kiểm). Tạo / sửa phiếu: màn React
+// TransferRequestFormPage (thay trang cũ pos-transfer-request-create) — mở thành tab của máy bán.
 
 const COLS = 8
 
-/** Mở trang cũ tạo / sửa phiếu: trong máy bán thì thành tab, ngoài máy bán thì chuyển trang. */
-function openForm(label: string, editId?: number | string) {
-  const url = requestFormUrl(editId)
-  if (typeof document !== 'undefined' && document.getElementById('pos-page-tab-host') && pageTabs.open(label, url)) return
-  window.location.href = url
+/**
+ * Mở form tạo / sửa phiếu: trong máy bán thì thành tab (một tab form; phiếu cần sửa đi qua requestFormTarget vì tab khoá theo
+ * route), ngoài máy bán thì chuyển trang /pos/transfer-request-form?edit_po_id=….
+ */
+function openForm(editId?: number | string) {
+  requestFormTarget.set(Number(editId) || 0)
+  if (typeof document !== 'undefined' && document.getElementById('pos-page-tab-host') && pageTabs.open('Tạo / sửa đề nghị chuyển kho', { route: 'transfer-request-form' })) return
+  window.location.assign(requestFormPath(ROUTER_BASENAME, editId))
 }
 
 export default function TransferRequestsPage() {
@@ -85,7 +90,7 @@ export default function TransferRequestsPage() {
       note="Theo dõi và tạo đề nghị điều chuyển hàng giữa các shop."
       actions={
         <>
-          <Button size="sm" onClick={() => openForm('Tạo đề nghị chuyển kho')}>
+          <Button size="sm" onClick={() => openForm()}>
             <Plus /> Tạo phiếu mới
           </Button>
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
@@ -161,7 +166,7 @@ export default function TransferRequestsPage() {
                         variant="outline"
                         onClick={(e) => {
                           e.stopPropagation()
-                          openForm(`Sửa đề nghị ${r.po_code ?? ''}`, r.po_id)
+                          openForm(r.po_id)
                         }}
                       >
                         <Pencil /> Sửa
@@ -258,7 +263,7 @@ function RequestDetailDialog({ id, onClose }: { id: number | null; onClose: () =
                 title={h.editable ? 'Sửa phiếu' : 'Phiếu đã hết thời hạn hoặc không còn ở trạng thái cho phép sửa.'}
                 onClick={() => {
                   onClose()
-                  openForm(`Sửa đề nghị ${h.po_code ?? ''}`, h.po_id)
+                  openForm(h.po_id)
                 }}
               >
                 <Pencil /> Sửa phiếu

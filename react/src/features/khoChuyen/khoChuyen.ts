@@ -91,9 +91,10 @@ export function receiveLabel(row: Pick<TransferRequestRow, 'htsoft_branch_to_cod
 export const senderLabel = (row: Pick<TransferRequestRow, 'transfer_blog_name' | 'request_blog_name'>) =>
   String(row.transfer_blog_name || row.request_blog_name || '')
 
-/** Trang tạo / sửa phiếu đề nghị (trang cũ, chưa làm lại React) — mở trong tab của máy bán. */
-export function requestFormUrl(editId?: number | string): string {
-  return editId ? `/pos-transfer-request-create/?edit_po_id=${encodeURIComponent(String(editId))}` : '/pos-transfer-request-create/'
+/** Đường màn React tạo / sửa phiếu đề nghị (mở thẳng, ngoài máy bán): /pos/transfer-request-form[?edit_po_id=…]. */
+export function requestFormPath(basename: string, editId?: number | string): string {
+  const path = `${basename.replace(/\/$/, '')}/transfer-request-form/`
+  return editId ? `${path}?edit_po_id=${encodeURIComponent(String(editId))}` : path
 }
 
 // ── Nhật ký thay đổi ──────────────────────────────────────────────────────────────────────────────────────────────────

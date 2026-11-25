@@ -44,6 +44,8 @@ const StockReportPage = lazy(() => import('@/features/khoTonXuat/StockReportPage
 const StockLedgerPage = lazy(() => import('@/features/khoTonXuat/StockLedgerPage'))
 const StockCardPage = lazy(() => import('@/features/khoTonXuat/StockCardPage'))
 const AdjustmentExportPage = lazy(() => import('@/features/khoTonXuat/AdjustmentExportPage'))
+// [2026-11-25 Võ Hoàng] Kho: tạo / sửa đề nghị chuyển kho (?edit_po_id=) (đóng góp)
+const TransferRequestFormPage = lazy(() => import('@/features/khoChuyen/TransferRequestFormPage'))
 
 export const router = createBrowserRouter(
   [
@@ -85,6 +87,7 @@ export const router = createBrowserRouter(
         { path: 'stock-ledger', element: <StockLedgerPage /> },
         { path: 'stock-card', element: <StockCardPage /> },
         { path: 'adjustment-export', element: <AdjustmentExportPage /> },
+        { path: 'transfer-request-form', element: <TransferRequestFormPage /> },
         { path: 'dev/api', element: <ApiCheckPage /> },
         { path: '*', element: <NotFound /> },
       ],

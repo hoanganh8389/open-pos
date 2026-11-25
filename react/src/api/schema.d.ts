@@ -2335,7 +2335,32 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /** Tạo phiếu đề nghị điều chuyển (AJAX tgs_pos_poa_create_request — kiểm chi nhánh / khách / dòng / hạn dùng / tồn) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WpTransferRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Đã tạo */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpTransferRequestSaved"];
+                    };
+                };
+                422: components["responses"]["WpError"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2372,6 +2397,151 @@ export interface paths {
                 };
                 403: components["responses"]["WpError"];
                 422: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        /** Sửa phiếu đề nghị trong ngày, còn chờ duyệt (AJAX tgs_pos_poa_update_request) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WpTransferRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Đã cập nhật */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpTransferRequestSaved"];
+                    };
+                };
+                403: components["responses"]["WpError"];
+                422: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/transfer-requests/form-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dữ liệu form đề nghị — chi nhánh nguồn, nhân viên, chi nhánh nhận, lý do xuất (AJAX tgs_pos_poa_get_destinations) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Dữ liệu form */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpTransferRequestOptions"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/transfer-requests/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tìm hàng + tồn của shop cho form đề nghị (AJAX tgs_pos_poa_search_products) */
+        get: {
+            parameters: {
+                query?: {
+                    query?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Hàng khớp */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            rows: components["schemas"]["WpTransferRequestProduct"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/transfer-requests/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tìm khách (danh bạ toàn quốc) cho form đề nghị (AJAX tgs_pos_poa_search_customer, từ 2 ký tự) */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Khách khớp */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            rows: components["schemas"]["WpTransferRequestCustomer"][];
+                        };
+                    };
+                };
             };
         };
         put?: never;
@@ -4899,6 +5069,67 @@ export interface components {
         WpTransferRequestDetail: {
             header: components["schemas"]["WpTransferRequestHeader"];
             items: components["schemas"]["WpTransferRequestItem"][];
+        };
+        WpTransferRequestOptions: {
+            current_blog_id?: number;
+            current_shop_name?: string;
+            source_branch?: string;
+            source_kho?: string;
+            nv_mapped?: boolean;
+            nv_name?: string;
+            branches?: {
+                srid: string;
+                code: string;
+                name: string;
+            }[];
+            reasons?: {
+                code: string;
+                label: string;
+            }[];
+        };
+        WpTransferRequestProduct: {
+            product_id?: number;
+            sku: string;
+            barcode_main?: string;
+            name: string;
+            unit?: string;
+            unit_price?: number;
+            qty: number;
+            is_tracking?: number;
+        };
+        WpTransferRequestCustomer: {
+            code: string;
+            name: string;
+            phone?: string;
+        };
+        WpTransferRequestLine: {
+            sku: string;
+            name?: string;
+            unit?: string;
+            unit_price?: number;
+            amount?: number;
+            quantity: number;
+            note?: string;
+            lot_no?: string;
+            /** @description yyyy-mm-dd hoặc dd/mm/yyyy; trống = không có */
+            exp_date?: string;
+        };
+        WpTransferRequestInput: {
+            htsoft_srid_to: string;
+            htsoft_branch_to_code?: string;
+            htsoft_branch_to_name?: string;
+            htsoft_kh_code: string;
+            htsoft_kh_name?: string;
+            htsoft_reason_code?: string;
+            note?: string;
+            items: components["schemas"]["WpTransferRequestLine"][];
+        };
+        WpTransferRequestSaved: {
+            message: string;
+            po_id?: number;
+            po_code?: string;
+            list_url?: string;
+            detail_url?: string;
         };
         WpCashFundEntryType: {
             label: string;

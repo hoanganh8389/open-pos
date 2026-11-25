@@ -42,6 +42,7 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   'stock-ledger': lazy(() => import('@/features/khoTonXuat/StockLedgerPage')),
   'stock-card': lazy(() => import('@/features/khoTonXuat/StockCardPage')),
   'adjustment-export': lazy(() => import('@/features/khoTonXuat/AdjustmentExportPage')),
+  'transfer-request-form': lazy(() => import('@/features/khoChuyen/TransferRequestFormPage')), // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho
 }
 
 /** Nhóm dữ liệu của trang con — làm mới khi mở lại tab (không đụng danh mục / bảng giá của màn bán). */
