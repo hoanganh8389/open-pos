@@ -28,10 +28,15 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   payments: lazy(() => import('@/features/payments/PaymentTransactionsPage')),
   'einvoice-status': lazy(() => import('@/features/einvoice/TaxStatusPage')),
   'qr-config': lazy(() => import('@/features/qrConfig/QrConfigPage')),
+  // [2026-11-25 Võ Hoàng] kho: phiếu chuyển kho, nhật ký thay đổi, đề nghị chuyển kho, báo cáo chuyển kho nội bộ
+  'internal-transfers': lazy(() => import('@/features/khoChuyen/InternalTransfersPage')),
+  'transfer-log': lazy(() => import('@/features/khoChuyen/TransferLogPage')),
+  'transfer-requests': lazy(() => import('@/features/khoChuyen/TransferRequestsPage')),
+  'internal-transfer-report': lazy(() => import('@/features/khoChuyen/InternalTransferReportPage')),
 }
 
 /** Nhóm dữ liệu của trang con — làm mới khi mở lại tab (không đụng danh mục / bảng giá của màn bán). */
-const TAB_DATA = new Set(['orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'activity-log', 'payments', 'einvoiceStatus'])
+const TAB_DATA = new Set(['orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'activity-log', 'payments', 'einvoiceStatus', 'khoChuyen'])
 
 function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
   const [loaded, setLoaded] = useState(false)
