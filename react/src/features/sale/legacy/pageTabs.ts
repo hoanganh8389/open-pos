@@ -30,15 +30,22 @@ export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
   'pos-training': 'training',
   'pos-vietinbank-transactions': 'payments', // [2026-11-25 Võ Hoàng] tab ghim Quản lý giao dịch thanh toán
   'pos-viettel-tax': 'einvoice-status', // [2026-11-25 Võ Hoàng] Kiểm tra gửi thuế
+  // [2026-11-25 Võ Hoàng] kho: phiếu chuyển kho, đề nghị chuyển kho, báo cáo chuyển kho nội bộ
+  'pos-internal-transfers': 'internal-transfers',
+  'pos-transfer-request': 'transfer-requests',
+  'pos-internal-transfer-report': 'internal-transfer-report',
 }
 export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' | 'overview' | 'shift'
   | 'sales-report' | 'sales-summary' | 'sales-collection' | 'category-sales' | 'daily-sales'
   | 'selling-policies' | 'cskh-log' | 'activity-log' | 'settings' | 'shop-theme' | 'training'
   | 'payments' | 'einvoice-status' | 'qr-config'
+  | 'internal-transfers' | 'transfer-log' | 'transfer-requests' | 'internal-transfer-report' // [2026-11-25 Võ Hoàng] kho
 
 /** Mục menu không phải trang (url là `#…`) nhưng có màn React — vd "Cấu hình QR và bill bán hàng" (#tgs-qr-config, modal màn cũ). */
 export const REACT_ROUTE_BY_HASH: Record<string, ReactRoute> = {
   '#tgs-qr-config': 'qr-config', // [2026-11-25 Võ Hoàng]
+  // [2026-11-25 Võ Hoàng] Trang + `#…` (khoá `<slug>#<hash>`): mục menu "Nhật ký thay đổi" = pos-internal-transfers#nhat-ky.
+  'pos-internal-transfers#nhat-ky': 'transfer-log',
 }
 
 export type PageTab = {
@@ -62,7 +69,7 @@ export function tabTarget(rawUrl: string, origin = 'http://localhost'): { route:
     return null
   }
   const slug = u.pathname.replace(/\/+$/, '').split('/').pop() ?? ''
-  const route = REACT_ROUTE_BY_SLUG[slug]
+  const route = REACT_ROUTE_BY_HASH[`${slug}${u.hash}`] ?? REACT_ROUTE_BY_SLUG[slug]
   if (route) return { route }
   u.searchParams.set('compact_embed', '1')
   return { url: u.origin === origin ? `${u.pathname}${u.search}${u.hash}` : u.toString() }
