@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { createContext, useContext, useSyncExternalStore } from 'react'
 
 // Thanh tab trang con trên màn bán (16/11/2026, câu H1 — làm theo đề xuất): như màn POS cũ (pos-layout-tailwind.php, "THANH
 // TAB"), nhân viên ở MỘT màn — mở trang con từ menu thành tab ngay trong lưới màn bán, giỏ hàng nằm sẵn phía sau không dỡ.
@@ -70,16 +70,32 @@ export const REACT_ROUTE_BY_HASH: Record<string, ReactRoute> = {
 export type PageTab = {
   id: string
   label: string
-  /** Khoá chống mở trùng: route React (`react:orders`) hoặc URL trang cũ. */
+  /** Khoá chống mở trùng: route React (`react:orders`, có tham số thì `react:<route>:<tham số>`) hoặc URL trang cũ. */
   key: string
   route?: ReactRoute
+  /** [2026-11-25 Võ Hoàng] Tham số riêng của tab màn React (vd phiếu đang sửa) — mỗi tham số một tab. */
+  param?: string
   url?: string
   pinned: boolean
 }
 export type TabsState = { tabs: PageTab[]; active: string }
+export type TabTarget = { route: ReactRoute; param?: string } | { url: string }
+
+const tabKey = (t: TabTarget) => ('route' in t ? `react:${t.route}${t.param ? `:${t.param}` : ''}` : t.url)
+
+/**
+ * [2026-11-25 Võ Hoàng] Màn React mở nhiều tab theo tham số lấy từ URL trang cũ. Form đề nghị chuyển kho: mỗi phiếu sửa một tab
+ * (?edit_po_id=…), phiếu mới chung một tab "new".
+ */
+const ROUTE_PARAM: Partial<Record<ReactRoute, (u: URL) => string>> = {
+  'transfer-request-form': (u) => {
+    const n = Number(u.searchParams.get('edit_po_id'))
+    return Number.isFinite(n) && n > 0 ? String(Math.floor(n)) : 'new'
+  },
+}
 
 /** Trang cũ → tab: slug có màn React thì mở màn React, không thì iframe trang cũ (thêm compact_embed=1). */
-export function tabTarget(rawUrl: string, origin = 'http://localhost'): { route: ReactRoute } | { url: string } | null {
+export function tabTarget(rawUrl: string, origin = 'http://localhost'): TabTarget | null {
   if (!rawUrl || rawUrl === '#' || rawUrl.startsWith('#')) return null
   let u: URL
   try {
@@ -89,7 +105,10 @@ export function tabTarget(rawUrl: string, origin = 'http://localhost'): { route:
   }
   const slug = u.pathname.replace(/\/+$/, '').split('/').pop() ?? ''
   const route = REACT_ROUTE_BY_HASH[`${slug}${u.hash}`] ?? REACT_ROUTE_BY_SLUG[slug]
-  if (route) return { route }
+  if (route) {
+    const param = ROUTE_PARAM[route]?.(u)
+    return param ? { route, param } : { route }
+  }
   u.searchParams.set('compact_embed', '1')
   return { url: u.origin === origin ? `${u.pathname}${u.search}${u.hash}` : u.toString() }
 }
@@ -98,8 +117,8 @@ let seq = 0
 const newId = () => `tab${Date.now().toString(36)}${(++seq).toString(36)}`
 const pinnedCount = (tabs: readonly PageTab[]) => tabs.filter((t) => t.pinned).length
 
-export function addPinned(s: TabsState, label: string, target: { route: ReactRoute } | { url: string }): TabsState {
-  const key = 'route' in target ? `react:${target.route}` : target.url
+export function addPinned(s: TabsState, label: string, target: TabTarget): TabsState {
+  const key = tabKey(target)
   if (s.tabs.some((t) => t.key === key)) return s
   const tab: PageTab = { id: newId(), label, key, pinned: true, ...target }
   const tabs = [...s.tabs]
@@ -107,13 +126,14 @@ export function addPinned(s: TabsState, label: string, target: { route: ReactRou
   return { ...s, tabs }
 }
 
-export function openTab(s: TabsState, label: string, target: { route: ReactRoute } | { url: string }): TabsState {
-  const key = 'route' in target ? `react:${target.route}` : target.url
+/** `keep`: tab không được tự bỏ khi chạm trần (vd form còn thay đổi chưa lưu). */
+export function openTab(s: TabsState, label: string, target: TabTarget, keep: (id: string) => boolean = () => false): TabsState {
+  const key = tabKey(target)
   const found = s.tabs.find((t) => t.key === key)
   if (found) return { ...s, active: found.id }
   let tabs = s.tabs
   if (tabs.length >= TAB_MAX) {
-    const victim = tabs.find((t) => !t.pinned && t.id !== s.active)
+    const victim = tabs.find((t) => !t.pinned && t.id !== s.active && !keep(t.id))
     if (victim) tabs = tabs.filter((t) => t !== victim)
   }
   const tab: PageTab = { id: newId(), label, key, pinned: false, ...target }
@@ -154,6 +174,11 @@ export function moveTab(s: TabsState, dragId: string, dropId: string): TabsState
 // ── Kho trạng thái dùng chung (thanh tab ở đầu trang + khung nội dung ở lưới màn bán) ──
 let state: TabsState = { tabs: [], active: SALES_TAB }
 const listeners = new Set<() => void>()
+/** [2026-11-25 Võ Hoàng] Tab có thay đổi chưa lưu (trang con tự báo): đóng thì hỏi lại, chạm trần không tự bỏ. */
+const dirtyTabs = new Set<string>()
+const forgetClosed = () => {
+  for (const id of dirtyTabs) if (!state.tabs.some((t) => t.id === id)) dirtyTabs.delete(id)
+}
 
 function syncBody() {
   if (typeof document === 'undefined') return
@@ -173,22 +198,37 @@ export const pageTabs = {
     listeners.add(l)
     return () => listeners.delete(l)
   },
-  open: (label: string, rawUrlOrRoute: string | { route: ReactRoute }) => {
+  open: (label: string, rawUrlOrRoute: string | { route: ReactRoute; param?: string }) => {
     const target = typeof rawUrlOrRoute === 'string' ? tabTarget(rawUrlOrRoute, typeof location === 'undefined' ? undefined : location.origin) : rawUrlOrRoute
-    if (target) pageTabs.set(openTab(state, label, target))
+    if (target) pageTabs.set(openTab(state, label, target, (id) => dirtyTabs.has(id)))
     return target !== null
   },
   activate: (id: string) => pageTabs.set({ ...state, active: id }),
-  close: (id: string) => pageTabs.set(closeTab(state, id)),
-  closeAll: () => pageTabs.set(closeAll(state)),
+  close: (id: string) => {
+    pageTabs.set(closeTab(state, id))
+    forgetClosed()
+  },
+  closeAll: () => {
+    pageTabs.set(closeAll(state))
+    forgetClosed()
+  },
+  isDirty: (id: string) => dirtyTabs.has(id),
+  setDirty: (id: string, dirty: boolean) => void (dirty ? dirtyTabs.add(id) : dirtyTabs.delete(id)),
   move: (dragId: string, dropId: string) => pageTabs.set(moveTab(state, dragId, dropId)),
   pin: (label: string, rawUrl: string) => {
     const target = tabTarget(rawUrl, typeof location === 'undefined' ? undefined : location.origin)
     if (target) pageTabs.set(addPinned(state, label, target))
   },
   /** Chỉ cho test. */
-  reset: () => pageTabs.set({ tabs: [], active: SALES_TAB }),
+  reset: () => {
+    dirtyTabs.clear()
+    pageTabs.set({ tabs: [], active: SALES_TAB })
+  },
 }
+
+/** [2026-11-25 Võ Hoàng] Tab đang chứa trang con (null khi trang mở thẳng ngoài máy bán) — trang đọc `param` của tab mình. */
+export const PageTabContext = createContext<PageTab | null>(null)
+export const useCurrentPageTab = () => useContext(PageTabContext)
 
 export function usePageTabs(): TabsState {
   return useSyncExternalStore(pageTabs.subscribe, pageTabs.get, pageTabs.get)

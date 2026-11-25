@@ -1,17 +1,19 @@
 // [2026-11-25 Võ Hoàng] Kiểm màn "Tạo / sửa đề nghị chuyển kho" trên REST giả tgs-pos/v1 (wpDeNghi + wpKhoChuyen) (đóng góp)
 import type { ReactNode } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as XLSX from 'xlsx'
 import { wpRestUrl } from '@/api/wpRest'
-import { pageTabs } from '@/features/sale/legacy/pageTabs'
+import { LegacyPageTabs } from '@/features/sale/legacy/LegacyHeader'
+import { PageTabHost } from '@/features/sale/legacy/PageTabHost'
+import { PageTabContext, pageTabs, type PageTab } from '@/features/sale/legacy/pageTabs'
 import { resetKhoChuyenFake } from '@/mocks/handlers/group-b/wpKhoChuyen'
 import { resetWpDeNghiFake, savedRequests } from '@/mocks/handlers/group-b/wpDeNghi'
 import { server } from '@/mocks/node'
 import {
-  importDate, importNumber, newLine, parseImportSheet, pickProduct, requestFormTarget, resolveImport, setQty, submitProblem, type FormHeader,
+  importDate, importNumber, newLine, openFormTab, parseImportSheet, pickProduct, resolveImport, setQty, submitProblem, type FormHeader,
 } from './requestForm'
 import TransferRequestFormPage from './TransferRequestFormPage'
 import TransferRequestsPage from './TransferRequestsPage'
@@ -24,13 +26,12 @@ afterAll(() => server.close())
 beforeEach(() => {
   resetKhoChuyenFake()
   resetWpDeNghiFake()
-  requestFormTarget.reset()
   pageTabs.reset()
 })
 afterEach(() => {
   server.resetHandlers()
   vi.clearAllMocks()
-  document.getElementById('pos-page-tab-host')?.remove()
+  document.querySelector('div#pos-page-tab-host')?.remove() // chỉ khung giả; khung thật (section) do React gỡ
 })
 
 const wrap = (ui: ReactNode) =>
@@ -41,6 +42,19 @@ function inTabHost() {
   const host = document.createElement('div')
   host.id = 'pos-page-tab-host'
   document.body.appendChild(host)
+}
+
+/** Mở tab form của phiếu (0 = phiếu mới) rồi vẽ màn trong tab đó (như PageTabHost). */
+function formInTab(editId: number, code?: string) {
+  inTabHost()
+  openFormTab(editId, code)
+  const tab = pageTabs.get().tabs.find((t) => t.key === `react:transfer-request-form:${editId || 'new'}`) as PageTab
+  wrap(
+    <PageTabContext.Provider value={tab}>
+      <TransferRequestFormPage />
+    </PageTabContext.Provider>,
+  )
+  return tab
 }
 
 const P = (sku: string, qty: number, extra: Record<string, unknown> = {}) => ({ sku, name: `Hàng ${sku}`, unit: 'Hộp', unit_price: 1000, qty, ...extra })
@@ -147,9 +161,8 @@ describe('màn tạo phiếu', () => {
   })
 
   it('lưu: gửi đúng thân phiếu như trang cũ, báo "Đã tạo phiếu …", đóng tab form và mở tab danh sách', async () => {
-    inTabHost()
-    pageTabs.open('Tạo / sửa đề nghị chuyển kho', { route: 'transfer-request-form' })
-    wrap(<TransferRequestFormPage />)
+    pageTabs.open('Đơn hàng', { route: 'orders' })
+    formInTab(0)
     fireEvent.change(await screen.findByLabelText('Gửi tới chi nhánh *'), { target: { value: 'CNTEST - Chi nhánh thử' } })
     await chooseCustomer()
     fireEvent.change(screen.getByLabelText('Ghi chú phiếu'), { target: { value: ' Gấp ' } })
@@ -165,9 +178,10 @@ describe('màn tạo phiếu', () => {
       htsoft_reason_code: 'XCKho', note: 'Gấp',
       items: [{ sku: '100021002', name: 'Sữa nước B 180ml', unit: 'Hộp', unit_price: 9000, amount: 108000, quantity: 12, note: '', lot_no: 'L9', exp_date: '2027-01-31' }],
     })
+    // Chỉ đóng tab form của chính nó; tab khác giữ nguyên.
     const tabs = pageTabs.get().tabs
-    expect(tabs.map((t) => t.route)).toEqual(['transfer-requests'])
-    expect(pageTabs.get().active).toBe(tabs[0]!.id)
+    expect(tabs.map((t) => t.route)).toEqual(['orders', 'transfer-requests'])
+    expect(pageTabs.get().active).toBe(tabs[1]!.id)
   })
 
   it('máy chủ từ chối (kiểm lại tồn) → hiện đúng câu của handler, không rời form', async () => {
@@ -203,8 +217,7 @@ describe('màn tạo phiếu', () => {
 
 describe('màn sửa phiếu', () => {
   it('nạp phiếu 71 (đầu phiếu + dòng, tồn hiện tại), lưu thay đổi → POST /transfer-requests/71', async () => {
-    requestFormTarget.set(71)
-    wrap(<TransferRequestFormPage />)
+    formInTab(71, 'DN2611-0001')
     expect(await screen.findByText('Sửa phiếu đề nghị điều chuyển')).toBeTruthy()
     expect(await screen.findByText('Sữa nước B 180ml')).toBeTruthy()
     expect((screen.getByLabelText('Số lượng dòng 2') as HTMLInputElement).value).toBe('20')
@@ -226,48 +239,114 @@ describe('màn sửa phiếu', () => {
   })
 
   it('phiếu không còn sửa được → báo lỗi, khoá nút lưu', async () => {
-    requestFormTarget.set(72)
-    wrap(<TransferRequestFormPage />)
+    formInTab(72)
     expect(await screen.findByText('Phiếu không còn đủ điều kiện để sửa.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled()
   })
 })
 
 describe('danh sách đề nghị mở form React', () => {
-  it('"Tạo phiếu mới" / "Sửa" mở tab màn React transfer-request-form, phiếu sửa qua requestFormTarget', async () => {
+  it('"Tạo phiếu mới" → tab "Phiếu mới"; "Sửa" → tab "Sửa phiếu <mã>"; bấm lại thì chuyển sang tab đã có', async () => {
     inTabHost()
     wrap(<TransferRequestsPage />)
     fireEvent.click(await screen.findByRole('button', { name: /Tạo phiếu mới/ }))
-    expect(pageTabs.get().tabs.map((t) => t.route)).toEqual(['transfer-request-form'])
-    expect(requestFormTarget.get().editId).toBe(0)
+    expect(pageTabs.get().tabs.map((t) => [t.key, t.label, t.param])).toEqual([['react:transfer-request-form:new', 'Phiếu mới', 'new']])
     fireEvent.click(await screen.findByRole('button', { name: /Sửa/ }))
-    expect(requestFormTarget.get().editId).toBe(71)
-    expect(pageTabs.get().tabs).toHaveLength(1)
+    expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Phiếu mới', 'Sửa phiếu DN2611-0001'])
+    expect(pageTabs.get().tabs[1]!.param).toBe('71')
+    fireEvent.click(screen.getByRole('button', { name: /Tạo phiếu mới/ }))
+    expect(pageTabs.get().tabs).toHaveLength(2)
+    expect(pageTabs.get().active).toBe(pageTabs.get().tabs[0]!.id)
+  })
+
+  it('mở thẳng /pos/transfer-request-form?edit_po_id=71 (ngoài máy bán) → nạp phiếu 71', async () => {
+    window.history.pushState({}, '', '/pos/transfer-request-form/?edit_po_id=71')
+    try {
+      wrap(<TransferRequestFormPage />)
+      expect(await screen.findByText('Sửa phiếu đề nghị điều chuyển')).toBeTruthy()
+      expect(await screen.findByText('Sữa nước B 180ml')).toBeTruthy()
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
   })
 })
 
-// Một tab form dùng chung: form có thay đổi chưa lưu thì danh sách hỏi lại trước khi mở phiếu khác.
-describe('cờ form chưa lưu', () => {
-  it('mở form chưa sửa gì → không bật cờ; thêm hàng → bật cờ; đóng form → tắt cờ', async () => {
-    const { unmount } = wrap(<TransferRequestFormPage />)
-    const search = await screen.findByLabelText('Ô tìm sản phẩm')
-    expect(requestFormTarget.isDirty()).toBe(false)
-    fireEvent.change(search, { target: { value: '8930001' } })
-    await waitFor(() => expect(screen.getByText('Sữa bột A 800g')).toBeTruthy())
-    await waitFor(() => expect(requestFormTarget.isDirty()).toBe(true))
-    unmount()
-    expect(requestFormTarget.isDirty()).toBe(false)
+// Mỗi phiếu một tab trong máy bán: phần đang soạn của từng tab tách riêng; đóng tab còn thay đổi thì hỏi lại.
+describe('form nhiều tab', () => {
+  const editable72 = () =>
+    server.use(
+      http.get(wpRestUrl('/transfer-requests/72'), () =>
+        HttpResponse.json({
+          header: { po_id: 72, po_code: 'DN2611-0002', status: 'pending', editable: true, htsoft_kh_code: 'KH001', htsoft_kh_name: 'Khách nội bộ', htsoft_reason_code: 'XCKho' },
+          items: [{ item_id: 9, product_sku: '100021013', product_name: 'Sữa bột A 400g', unit: 'Hộp', quantity: 3, current_stock: 50, note: '', lot_no: '', exp_date: null }],
+        }),
+      ),
+    )
+  const shell = () =>
+    wrap(
+      <>
+        <LegacyPageTabs />
+        <PageTabHost />
+      </>,
+    )
+  const tabEl = (label: string) => screen.getByRole('tab', { name: new RegExp(label) })
+  const activePanel = () => document.querySelector('.pos-page-tab-host__react.is-active') as HTMLElement
+
+  it('hai phiếu sửa ở hai tab giữ riêng phần đang sửa khi chuyển qua lại', async () => {
+    editable72()
+    shell()
+    act(() => void openFormTab(71, 'DN2611-0001'))
+    const qty71 = await within(activePanel()).findByLabelText('Số lượng dòng 1', {}, { timeout: 3000 })
+    fireEvent.change(qty71, { target: { value: '7' } })
+    act(() => void openFormTab(72, 'DN2611-0002'))
+    await waitFor(() => expect(within(activePanel()).getByText('Sữa bột A 400g')).toBeTruthy())
+    fireEvent.change(within(activePanel()).getByLabelText('Số lượng dòng 1'), { target: { value: '2' } })
+    fireEvent.click(tabEl('Sửa phiếu DN2611-0001'))
+    expect((within(activePanel()).getByLabelText('Số lượng dòng 1') as HTMLInputElement).value).toBe('7')
+    fireEvent.click(tabEl('Sửa phiếu DN2611-0002'))
+    expect((within(activePanel()).getByLabelText('Số lượng dòng 1') as HTMLInputElement).value).toBe('2')
+    const [t71, t72] = pageTabs.get().tabs
+    expect(pageTabs.isDirty(t71!.id)).toBe(true)
+    expect(pageTabs.isDirty(t72!.id)).toBe(true)
   })
 
-  it('danh sách: form đang dở → bấm "Tạo phiếu mới" hỏi lại, đồng ý mới mở', async () => {
-    inTabHost()
-    requestFormTarget.setDirty(true)
-    wrap(<TransferRequestsPage />)
-    fireEvent.click(await screen.findByRole('button', { name: /Tạo phiếu mới/ }))
-    const ask = await screen.findByRole('alertdialog', { name: 'Bỏ phiếu đang soạn?' })
-    expect(pageTabs.get().tabs.some((t) => t.key === 'react:transfer-request-form')).toBe(false)
-    fireEvent.click(within(ask).getByRole('button', { name: 'Bỏ và mở phiếu khác' }))
-    await waitFor(() => expect(pageTabs.get().tabs.some((t) => t.key === 'react:transfer-request-form')).toBe(true))
-    expect(requestFormTarget.isDirty()).toBe(false)
+  it('lưu ở một tab chỉ đóng tab đó, tab phiếu kia còn nguyên; danh sách mở ra', async () => {
+    editable72()
+    shell()
+    act(() => void openFormTab(72, 'DN2611-0002'))
+    await waitFor(() => expect(within(activePanel()).getByText('Sữa bột A 400g')).toBeTruthy(), { timeout: 3000 })
+    fireEvent.change(within(activePanel()).getByLabelText('Số lượng dòng 1'), { target: { value: '4' } })
+    act(() => void openFormTab(71, 'DN2611-0001'))
+    await within(activePanel()).findByText('Sữa nước B 180ml')
+    fireEvent.change(within(activePanel()).getByLabelText('Gửi tới chi nhánh *'), { target: { value: 'HOTGS - Kho tổng' } })
+    fireEvent.click(within(activePanel()).getByRole('button', { name: 'Lưu thay đổi' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã cập nhật phiếu.'))
+    expect(savedRequests.map((r) => r.id)).toEqual([71])
+    await waitFor(() => expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Sửa phiếu DN2611-0002', 'Đề nghị chuyển kho']))
+    fireEvent.click(tabEl('Sửa phiếu DN2611-0002'))
+    expect((within(activePanel()).getByLabelText('Số lượng dòng 1') as HTMLInputElement).value).toBe('4')
+  })
+
+  it('đóng tab chưa sửa gì → đóng luôn; đóng tab còn thay đổi → hỏi lại, Huỷ thì giữ, đồng ý mới đóng', async () => {
+    shell()
+    act(() => void openFormTab(0))
+    const search = await within(activePanel()).findByLabelText('Ô tìm sản phẩm', {}, { timeout: 3000 })
+    act(() => void openFormTab(71, 'DN2611-0001'))
+    await within(activePanel()).findByText('Sữa nước B 180ml')
+    fireEvent.click(screen.getByTitle('Đóng Sửa phiếu DN2611-0001'))
+    expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Phiếu mới'])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    fireEvent.change(search, { target: { value: '8930001' } })
+    await waitFor(() => expect(within(activePanel()).getByText('Sữa bột A 800g')).toBeTruthy())
+    await waitFor(() => expect(pageTabs.isDirty(pageTabs.get().tabs[0]!.id)).toBe(true))
+    fireEvent.click(screen.getByTitle('Đóng Phiếu mới'))
+    let ask = await screen.findByRole('alertdialog', { name: 'Đóng Phiếu mới?' })
+    fireEvent.click(within(ask).getByRole('button', { name: 'Huỷ' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(pageTabs.get().tabs).toHaveLength(1)
+    fireEvent.click(screen.getByTitle('Đóng Phiếu mới'))
+    ask = await screen.findByRole('alertdialog', { name: 'Đóng Phiếu mới?' })
+    fireEvent.click(within(ask).getByRole('button', { name: 'Đóng, bỏ thay đổi' }))
+    await waitFor(() => expect(pageTabs.get().tabs).toHaveLength(0))
   })
 })

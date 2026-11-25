@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { SALES_TAB, usePageTabs, type PageTab, type ReactRoute } from './pageTabs'
+import { PageTabContext, SALES_TAB, usePageTabs, type PageTab, type ReactRoute } from './pageTabs'
 
 // Khung nội dung tab (ô lưới của màn bán, như #pos-page-tab-host màn cũ): khi xem một tab, CSS .pos-tab-viewing ẩn bảng hàng +
 // chân và hiện khung này. Mỗi tab dựng lần đầu khi được xem rồi GIỮ (chỉ ẩn / hiện) để bộ lọc, trang đang xem dở không mất.
@@ -69,9 +69,12 @@ function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
     const Page = PAGES[tab.route]
     return (
       <div className={`pos-page-tab-host__react${visible ? ' is-active' : ''}`}>
-        <Suspense fallback={<div className="pos-page-tab-host__loading">Đang tải...</div>}>
-          <Page />
-        </Suspense>
+        {/* [2026-11-25 Võ Hoàng] trang con đọc tab của mình (tham số, báo thay đổi chưa lưu) qua PageTabContext */}
+        <PageTabContext.Provider value={tab}>
+          <Suspense fallback={<div className="pos-page-tab-host__loading">Đang tải...</div>}>
+            <Page />
+          </Suspense>
+        </PageTabContext.Provider>
       </div>
     )
   }

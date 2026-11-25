@@ -16,9 +16,10 @@ import { cn } from '@/lib/utils'
 import { DataTable, EmptyRow, PageShell, Section, Select } from '@/shared/ui/page'
 import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { num } from './khoChuyen'
+import { pageTabs, useCurrentPageTab } from '@/features/sale/legacy/pageTabs'
 import {
-  backToList, branchLabel, headerFromDetail, isExactCode, maxQty, newLine, pickProduct, qtyOf, requestInput, resolveBranch, setQty, sortByStock, stockOf,
-  requestFormTarget, submitProblem, useRequestFormTarget, type FormHeader, type FormLine,
+  FORM_ROUTE, backToList, branchLabel, editIdFromParam, editIdFromUrl, headerFromDetail, isExactCode, maxQty, newLine, openList, pickProduct, qtyOf,
+  requestInput, resolveBranch, setQty, sortByStock, stockOf, submitProblem, type FormHeader, type FormLine,
 } from './requestForm'
 import { TransferRequestImportDialog } from './TransferRequestImportDialog'
 
@@ -27,23 +28,25 @@ import { TransferRequestImportDialog } from './TransferRequestImportDialog'
 // tên, quét mã khớp duy nhất thì thêm ngay, ↑↓ Enter Esc), "Cho phép trùng mã hàng" (nhiều lô / HSD), nhập Excel; lưới dòng hàng
 // (SL không vượt tồn trừ các dòng cùng mã, ghi chú, số lô, hạn dùng). Lưu qua REST tgs-pos/v1/transfer-requests — đúng AJAX cũ
 // tgs_pos_poa_create_request / _update_request (máy chủ kiểm lại tồn). Lưu xong về danh sách (đã làm mới).
-// Sửa: danh sách bấm "Sửa" → kho requestFormTarget (tab khoá theo route); mở thẳng /pos/transfer-request-form?edit_po_id=… cũng được.
+// Mỗi phiếu một tab (tham số tab = po_id hoặc "new"): chuyển tab không mất phần đang soạn; lưu xong đóng đúng tab này. Tab còn thay
+// đổi chưa lưu thì thanh tab hỏi lại khi đóng. Mở thẳng /pos/transfer-request-form?edit_po_id=… (ngoài máy bán) vẫn được.
 
 export default function TransferRequestFormPage() {
-  const target = useRequestFormTarget()
+  const tab = useCurrentPageTab()
+  const inTab = tab?.route === FORM_ROUTE
+  const editId = inTab ? editIdFromParam(tab.param) : editIdFromUrl()
   const options = useRequestFormOptions()
-  const editing = target.editId > 0
   return (
     <PageShell
-      title={editing ? 'Sửa phiếu đề nghị điều chuyển' : 'Tạo phiếu đề nghị điều chuyển'}
+      title={editId > 0 ? 'Sửa phiếu đề nghị điều chuyển' : 'Tạo phiếu đề nghị điều chuyển'}
       actions={
-        <Button size="sm" variant="outline" onClick={backToList}>
+        <Button size="sm" variant="outline" onClick={openList}>
           <List /> Danh sách phiếu
         </Button>
       }
     >
       <PageState ready={!!options.data} error={options.error} errorTitle="Không thể tải dữ liệu chi nhánh." onRetry={() => void options.refetch()}>
-        {options.data && <RequestForm key={`${target.editId}-${target.seq}`} editId={target.editId} options={options.data} />}
+        {options.data && <RequestForm key={editId} editId={editId} tabId={inTab ? tab.id : undefined} options={options.data} />}
       </PageState>
     </PageShell>
   )
@@ -80,7 +83,7 @@ async function loadEdit(editId: number, options: RequestFormOptions, signal?: Ab
   return { header: headerFromDetail(d, options.branches ?? []), lines }
 }
 
-function RequestForm({ editId, options }: { editId: number; options: RequestFormOptions }) {
+function RequestForm({ editId, tabId, options }: { editId: number; tabId?: string; options: RequestFormOptions }) {
   const edit = useQuery({
     queryKey: ['deNghi', 'edit', editId],
     queryFn: ({ signal }) => loadEdit(editId, options, signal),
@@ -88,17 +91,17 @@ function RequestForm({ editId, options }: { editId: number; options: RequestForm
     gcTime: 0,
     retry: false,
   })
-  if (editId <= 0) return <FormBody editId={0} options={options} initial={{ header: emptyHeader, lines: [] }} />
+  if (editId <= 0) return <FormBody editId={0} tabId={tabId} options={options} initial={{ header: emptyHeader, lines: [] }} />
   if (edit.isPending) return <LoadingState>Đang tải phiếu…</LoadingState>
   return (
     <>
       {edit.error && <ErrorState title="Không thể tải phiếu." error={edit.error} onRetry={() => void edit.refetch()} />}
-      <FormBody editId={editId} options={options} initial={edit.data ?? { header: emptyHeader, lines: [] }} blocked={!!edit.error} />
+      <FormBody editId={editId} tabId={tabId} options={options} initial={edit.data ?? { header: emptyHeader, lines: [] }} blocked={!!edit.error} />
     </>
   )
 }
 
-function FormBody({ editId, options, initial, blocked }: { editId: number; options: RequestFormOptions; initial: Initial; blocked?: boolean }) {
+function FormBody({ editId, tabId, options, initial, blocked }: { editId: number; tabId?: string; options: RequestFormOptions; initial: Initial; blocked?: boolean }) {
   const uid = useId()
   const branches = options.branches ?? []
   const reasons = options.reasons ?? []
@@ -109,13 +112,13 @@ function FormBody({ editId, options, initial, blocked }: { editId: number; optio
   const [importOpen, setImportOpen] = useState(false)
   const [saved, setSaved] = useState(false)
   const qtyRefs = useRef(new Map<number, HTMLInputElement>())
-  // Báo danh sách khi form có thay đổi chưa lưu (bấm "Sửa" phiếu khác sẽ hỏi lại thay vì thay luôn); lưu xong / đóng form thì xoá cờ.
+  // Báo thanh tab khi form có thay đổi chưa lưu (đóng tab sẽ hỏi lại, chạm trần 10 tab không tự bỏ); lưu xong / gỡ form thì xoá cờ.
   // So với trạng thái lúc form mở (initial có thể là đối tượng mới mỗi lần vẽ — không so trực tiếp).
   const [opened] = useState(() => ({ head, lines }))
   useEffect(() => {
-    requestFormTarget.setDirty(!saved && (head !== opened.head || lines !== opened.lines))
-  }, [head, lines, saved, opened])
-  useEffect(() => () => requestFormTarget.setDirty(false), [])
+    if (tabId) pageTabs.setDirty(tabId, !saved && (head !== opened.head || lines !== opened.lines))
+  }, [tabId, head, lines, saved, opened])
+  useEffect(() => () => void (tabId && pageTabs.setDirty(tabId, false)), [tabId])
 
   const source = String(options.source_branch || options.current_shop_name || '') + (options.source_kho ? ` — kho ${options.source_kho}` : '')
   const staff = !options.nv_mapped ? '⚠ Chưa gán nhân viên cho tài khoản này' : String(options.nv_name || '') || '(đã gán — không đọc được tên)'
@@ -150,7 +153,7 @@ function FormBody({ editId, options, initial, blocked }: { editId: number; optio
       const res = await save.mutateAsync(requestInput(h, lines))
       setSaved(true)
       toast.success(editId > 0 ? res.message || 'Đã cập nhật phiếu.' : `Đã tạo phiếu ${res.po_code ?? ''}`.trim())
-      backToList()
+      backToList(tabId)
     } catch (e) {
       toast.error(e instanceof Error && e.message ? e.message : 'Có lỗi xảy ra.')
     }

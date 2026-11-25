@@ -13,7 +13,7 @@ describe('thanh tab trang con trên màn bán (H1)', () => {
     // [2026-11-25 Võ Hoàng] Báo cáo tồn kho, Sắp xếp kệ kiểm kho đã có màn React; ví dụ trang chưa làm lại đổi sang Tạo đề nghị chuyển kho.
     expect(tabTarget(`${O}/pos-stock-report`, O)).toEqual({ route: 'stock-report' })
     expect(tabTarget(`${O}/pos-shelf-layout`, O)).toEqual({ route: 'shelf-layout' })
-    expect(tabTarget(`${O}/pos-transfer-request-create`, O)).toEqual({ route: 'transfer-request-form' })
+    expect(tabTarget(`${O}/pos-transfer-request-create`, O)).toEqual({ route: 'transfer-request-form', param: 'new' })
     // Mọi trang trong menu đã có màn React (25/11) — nhánh iframe kiểm bằng đường giả.
     expect(tabTarget(`${O}/pos-trang-chua-lam`, O)).toEqual({ url: '/pos-trang-chua-lam?compact_embed=1' })
     expect(tabTarget('#tgs-qr-config', O)).toBeNull()
@@ -51,5 +51,20 @@ describe('thanh tab trang con trên màn bán (H1)', () => {
     expect(moveTab(s, b!.id, a!.id).tabs.map((t) => t.label)).toEqual(['P', 'B', 'A'])
     expect(moveTab(s, b!.id, SALES_TAB).tabs.map((t) => t.label)).toEqual(['P', 'B', 'A'])
     expect(moveTab(s, p!.id, b!.id)).toBe(s)
+  })
+
+  // [2026-11-25 Võ Hoàng] Tab màn React có tham số: mỗi tham số một tab; tab còn thay đổi chưa lưu không bị tự bỏ khi chạm trần.
+  it('tham số tab: khoá riêng theo tham số; chạm trần bỏ tab cũ nhất KHÔNG còn thay đổi chưa lưu', () => {
+    let s = openTab(empty, 'Phiếu mới', { route: 'transfer-request-form', param: 'new' })
+    s = openTab(s, 'Sửa phiếu A', { route: 'transfer-request-form', param: '71' })
+    expect(s.tabs.map((t) => [t.key, t.param])).toEqual([['react:transfer-request-form:new', 'new'], ['react:transfer-request-form:71', '71']])
+    expect(openTab(s, 'Sửa phiếu A', { route: 'transfer-request-form', param: '71' }).tabs).toHaveLength(2)
+    expect(openTab(s, 'Đơn hàng', { route: 'orders' }).tabs[2]!.key).toBe('react:orders')
+    const dirty = s.tabs[0]!.id
+    for (let i = 0; i < TAB_MAX - 2; i++) s = openTab(s, `T${i}`, { url: `/t${i}` })
+    s = openTab(s, 'Thêm', { url: '/them' }, (id) => id === dirty)
+    expect(s.tabs).toHaveLength(TAB_MAX)
+    expect(s.tabs.some((t) => t.id === dirty)).toBe(true)
+    expect(s.tabs.some((t) => t.label === 'Sửa phiếu A')).toBe(false)
   })
 })
