@@ -16,8 +16,14 @@ export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
   'pos-return-history': 'returns',
   'pos-customer-lookup': 'customer-lookup',
   'pos-dashboard': 'overview',
+  'pos-sales-report': 'sales-report',
+  'pos-sales-summary': 'sales-summary',
+  'pos-sales-collection-report': 'sales-collection',
+  'pos-category-sales-report': 'category-sales',
+  'pos-daily-sales-report': 'daily-sales',
 }
 export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' | 'overview' | 'shift'
+  | 'sales-report' | 'sales-summary' | 'sales-collection' | 'category-sales' | 'daily-sales'
 
 export type PageTab = {
   id: string

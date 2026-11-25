@@ -16,6 +16,12 @@ const CustomersPage = lazy(() => import('@/features/customers/CustomersPage'))
 const CustomerLookupPage = lazy(() => import('@/features/customers/CustomerLookupPage'))
 const OverviewPage = lazy(() => import('@/features/overview/OverviewPage'))
 const ShiftPage = lazy(() => import('@/features/shift/ShiftPage'))
+// Báo cáo bán hàng (thay 5 trang báo cáo cũ ở menu, số liệu từ module pos kế toán).
+const SalesReportPage = lazy(() => import('@/features/reports/SalesReportPage'))
+const SalesSummaryPage = lazy(() => import('@/features/reports/SalesSummaryPage'))
+const SalesCollectionPage = lazy(() => import('@/features/reports/SalesCollectionPage'))
+const CategorySalesPage = lazy(() => import('@/features/reports/CategorySalesPage'))
+const DailySalesPage = lazy(() => import('@/features/reports/DailySalesPage'))
 
 export const router = createBrowserRouter(
   [
@@ -34,6 +40,11 @@ export const router = createBrowserRouter(
         { path: 'customer-lookup', element: <CustomerLookupPage /> },
         { path: 'overview', element: <OverviewPage /> },
         { path: 'shift', element: <ShiftPage /> },
+        { path: 'sales-report', element: <SalesReportPage /> },
+        { path: 'sales-summary', element: <SalesSummaryPage /> },
+        { path: 'sales-collection', element: <SalesCollectionPage /> },
+        { path: 'category-sales', element: <CategorySalesPage /> },
+        { path: 'daily-sales', element: <DailySalesPage /> },
         { path: 'dev/api', element: <ApiCheckPage /> },
         { path: '*', element: <NotFound /> },
       ],

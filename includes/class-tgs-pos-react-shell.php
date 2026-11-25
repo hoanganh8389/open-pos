@@ -114,6 +114,12 @@ final class TGS_POS_React_Shell
         'pos-return-history.php'  => 'returns',
         'pos-customer-lookup.php' => 'customer-lookup',
         'pos-dashboard.php'       => 'overview',
+        // Báo cáo bán hàng (React, số liệu module pos kế toán).
+        'pos-sales-report.php'            => 'sales-report',
+        'pos-sales-summary.php'           => 'sales-summary',
+        'pos-sales-collection-report.php' => 'sales-collection',
+        'pos-category-sales-report.php'   => 'category-sales',
+        'pos-daily-sales-report.php'      => 'daily-sales',
     ];
 
     public static function legacy_route($template)
