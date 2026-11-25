@@ -16,6 +16,13 @@ const CustomersPage = lazy(() => import('@/features/customers/CustomersPage'))
 const CustomerLookupPage = lazy(() => import('@/features/customers/CustomerLookupPage'))
 const OverviewPage = lazy(() => import('@/features/overview/OverviewPage'))
 const ShiftPage = lazy(() => import('@/features/shift/ShiftPage'))
+// [2026-11-25 Võ Hoàng] trang phụ: chính sách bán hàng (Core), sổ CSKH, nhật ký, cài đặt, giao diện bán hàng, đào tạo
+const SellingPoliciesPage = lazy(() => import('@/features/backoffice/SellingPoliciesPage'))
+const CskhLogPage = lazy(() => import('@/features/backoffice/CskhLogPage'))
+const ActivityLogPage = lazy(() => import('@/features/backoffice/ActivityLogPage'))
+const SettingsPage = lazy(() => import('@/features/backoffice/SettingsPage'))
+const ShopThemePage = lazy(() => import('@/features/backoffice/ShopThemePage'))
+const TrainingPage = lazy(() => import('@/features/backoffice/TrainingPage'))
 // Báo cáo bán hàng (thay 5 trang báo cáo cũ ở menu, số liệu từ module pos kế toán).
 const SalesReportPage = lazy(() => import('@/features/reports/SalesReportPage'))
 const SalesSummaryPage = lazy(() => import('@/features/reports/SalesSummaryPage'))
@@ -40,6 +47,12 @@ export const router = createBrowserRouter(
         { path: 'customer-lookup', element: <CustomerLookupPage /> },
         { path: 'overview', element: <OverviewPage /> },
         { path: 'shift', element: <ShiftPage /> },
+        { path: 'selling-policies', element: <SellingPoliciesPage /> },
+        { path: 'cskh-log', element: <CskhLogPage /> },
+        { path: 'activity-log', element: <ActivityLogPage /> },
+        { path: 'settings', element: <SettingsPage /> },
+        { path: 'shop-theme', element: <ShopThemePage /> },
+        { path: 'training', element: <TrainingPage /> },
         { path: 'sales-report', element: <SalesReportPage /> },
         { path: 'sales-summary', element: <SalesSummaryPage /> },
         { path: 'sales-collection', element: <SalesCollectionPage /> },

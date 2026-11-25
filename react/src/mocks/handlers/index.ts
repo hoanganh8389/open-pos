@@ -8,6 +8,7 @@ import { orderHandlers } from './group-b/orders'
 import { qrGatewayHandlers } from './group-b/qrGateway'
 import { einvoiceHandlers } from './group-b/einvoice'
 import { wpCustomerHandlers } from './group-b/wpCustomer'
+import { corePolicyHandlers, wpBackofficeHandlers } from './group-b/wpBackoffice'
 
 // Nhóm endpoint giả. Chế độ hybrid: nhóm nào có tên trong VITE_API_REAL thì không giả,
 // request đi thẳng API thật (docs 13 §1, §5).
@@ -24,6 +25,10 @@ const groups = {
   einvoice: einvoiceHandlers,
   /** NT-BH-035: thêm khách không cần đơn qua WP (tgs_pos → cầu nối → kế toán). Chạy WP thật thì để `wpCustomer` trong VITE_API_REAL. */
   wpCustomer: wpCustomerHandlers,
+  /** Màn thay trang phụ (Sổ CSKH, nhật ký, cài đặt, giao diện, đào tạo) — REST tgs-pos/v1 của WP. Chạy WP thật thì để `wpBackoffice` trong VITE_API_REAL. */
+  wpBackoffice: wpBackofficeHandlers,
+  /** Màn Chính sách bán hàng: GET /policies của Core kế toán. */
+  corePolicies: corePolicyHandlers,
 } satisfies Record<string, RequestHandler[]>
 
 /**
