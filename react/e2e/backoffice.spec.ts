@@ -40,7 +40,7 @@ test.describe('màn sau bán', () => {
     await expect(ret).toContainText('Trả khách: 325.000đ')
     await ret.getByRole('textbox', { name: 'Lý do hoàn' }).fill('Móp hộp')
     await ret.getByRole('button', { name: 'Xác nhận hoàn' }).click()
-    await expect(page.getByText(/Đã hoàn \d{5}HT\d+: trả khách 325\.000đ/)).toBeVisible()
+    await expect(page.getByText(/Đã hoàn \d{5}\.B\d+: trả khách 325\.000đ/)).toBeVisible()
     // Hoàn xong quay lại chi tiết đơn, thấy ngay số đã hoàn
     await expect(detail).toContainText('Đã hoàn−325.000')
     await detail.getByRole('button', { name: 'Đóng' }).first().click()
