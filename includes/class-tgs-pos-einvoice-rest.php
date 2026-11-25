@@ -1,21 +1,23 @@
 <?php
 // [2026-11-25 Võ Hoàng] Màn React "Kiểm tra gửi thuế" + đưa máy bán React khỏi admin-ajax của plugin hoá đơn Viettel (đóng góp)
 /**
- * REST hoá đơn điện tử Viettel cho POS React (namespace tgs-pos/v1). Plugin tgs-viettel-invoice KHÔNG có hàm dịch vụ công khai
- * cho các việc dưới — chỉ có handler AJAX. Không sửa plugin: mỗi endpoint gọi ĐÚNG handler AJAX mà POS cũ đang gọi, ngay trong
- * yêu cầu REST (TGS_POS_Ajax_Bridge), nên luật, khoá chống phát hành trùng, nhật ký... giữ nguyên như POS cũ.
+ * REST hoá đơn điện tử Viettel cho POS React (namespace tgs-pos/v1).
+ * [2026-11-25] Plugin tgs-viettel-invoice bản mới có hàm dịch vụ công khai TGS_Viettel_Invoice_Pos_Service (cùng lõi với handler
+ * AJAX): mỗi endpoint gọi THẲNG hàm dịch vụ đó. Plugin bản cũ chưa có (class_exists / method_exists) → gọi ĐÚNG handler AJAX mà
+ * POS cũ đang gọi, ngay trong yêu cầu REST (TGS_POS_Ajax_Bridge). Hai đường chạy cùng một lõi nên luật, khoá chống phát hành
+ * trùng, nhật ký... như POS cũ, và phản hồi REST y hệt nhau (filter `tgs_pos_einvoice_use_service` = false ép đi đường AJAX).
  *
- *   GET  /einvoice/statuses?from&to&status&age&documentType  ← tgs_viettel_pos_list_statuses          (danh sách gửi thuế)
- *   GET  /einvoice/{saleLedgerId}/review                     ← tgs_viettel_pos_get_items_for_review   (dòng hàng, khách)
- *   GET  /einvoice/{saleLedgerId}/pdf                        ← tgs_viettel_pos_preview_invoice_pdf    (PDF base64)
- *   POST /einvoice/{saleLedgerId}/email        { email }     ← tgs_viettel_pos_send_invoice_email
- *   POST /einvoice/{saleLedgerId}/email-portal { emails[] }  ← tgs_viettel_pos_send_invoice_email_portal
- *   POST /einvoice/{saleLedgerId}/issue  { customer, excludedItemIds, forceUnder24 } ← tgs_viettel_send_from_sale
- *   POST /einvoice/{saleLedgerId}/retry  { customer }        ← tgs_viettel_pos_retry_invoice
+ *   GET  /einvoice/statuses?from&to&status&age&documentType  ← list_statuses     / tgs_viettel_pos_list_statuses        (danh sách gửi thuế)
+ *   GET  /einvoice/{saleLedgerId}/review                     ← items_for_review  / tgs_viettel_pos_get_items_for_review (dòng hàng, khách)
+ *   GET  /einvoice/{saleLedgerId}/pdf                        ← invoice_pdf       / tgs_viettel_pos_preview_invoice_pdf  (PDF base64)
+ *   POST /einvoice/{saleLedgerId}/email        { email }     ← send_email        / tgs_viettel_pos_send_invoice_email
+ *   POST /einvoice/{saleLedgerId}/email-portal { emails[] }  ← send_email_portal / tgs_viettel_pos_send_invoice_email_portal
+ *   POST /einvoice/{saleLedgerId}/issue  { customer, excludedItemIds, forceUnder24 } ← issue / tgs_viettel_send_from_sale
+ *   POST /einvoice/{saleLedgerId}/retry  { customer }        ← retry             / tgs_viettel_pos_retry_invoice
  *
  * Thành công: 200 + đúng `data` của AJAX (khoá snake_case như cũ). Thất bại: lỗi REST `einvoice_failed`, HTTP theo handler
  * (không đặt → 422), `data.details` = nguyên `data` của AJAX (message, step, need_confirm, under24_skus, requires_retry...).
- * Quyền: đã đăng nhập + được dùng máy bán (TGS_POS_Permission); handler của plugin kiểm lại quyền của nó.
+ * Quyền: đã đăng nhập + được dùng máy bán (TGS_POS_Permission); lõi của plugin kiểm lại quyền của nó.
  * Plugin Viettel tắt → 503 `einvoice_unavailable`, không lỗi PHP. AJAX cũ vẫn mở cho POS cũ.
  */
 
@@ -101,6 +103,40 @@ final class TGS_POS_Einvoice_Rest
         return TGS_POS_Ajax_Bridge::to_rest(TGS_POS_Ajax_Bridge::call($action, $fields, self::NONCE), 'einvoice_failed');
     }
 
+    /**
+     * Plugin Viettel có hàm dịch vụ $method (bản mới) và không bị tắt bằng filter → gọi thẳng; không → đường AJAX cũ.
+     * Dùng chung cho TGS_POS_Einvoice_Thao_Tac_Rest.
+     */
+    public static function service_ready($method)
+    {
+        return class_exists('TGS_Viettel_Invoice_Pos_Service')
+            && method_exists('TGS_Viettel_Invoice_Pos_Service', $method)
+            && apply_filters('tgs_pos_einvoice_use_service', true, $method);
+    }
+
+    /**
+     * Gọi hàm dịch vụ rồi đổi kết quả → phản hồi REST Y HỆT đường AJAX (TGS_POS_Ajax_Bridge::to_rest): thành công 200 + `data`;
+     * lỗi `einvoice_failed`, HTTP theo lõi (không đặt → 422), `data.details` = nguyên `data` lỗi. Dữ liệu đi qua JSON một lượt
+     * như câu trả lời AJAX, để kiểu / khoá ra giống hệt.
+     */
+    public static function call_service($method, array $args)
+    {
+        $res = call_user_func_array(['TGS_Viettel_Invoice_Pos_Service', $method], $args);
+        if (is_wp_error($res)) {
+            if ($res->get_error_code() !== 'tgs_viettel_invoice_failed') {
+                return $res; // plugin chưa sẵn sàng (503)...
+            }
+            $err = (array) $res->get_error_data();
+            $data = json_decode((string) wp_json_encode($err['details'] ?? []), true);
+            $data = is_array($data) ? $data : [];
+            $http = (int) ($err['http_status'] ?? 0);
+            $message = (string) ($data['message'] ?? 'Thao tác không thành công.');
+            return new WP_Error('einvoice_failed', $message, ['status' => $http >= 400 ? $http : 422, 'details' => (object) $data]);
+        }
+        $data = json_decode((string) wp_json_encode($res), true);
+        return rest_ensure_response($data ?? (object) []);
+    }
+
     private static function date_or_empty($v)
     {
         $v = (string) $v;
@@ -124,25 +160,35 @@ final class TGS_POS_Einvoice_Rest
     /** @param WP_REST_Request $r */
     public static function statuses($r)
     {
-        return self::run('tgs_viettel_pos_list_statuses', [
+        $filters = [
             'date_from' => self::date_or_empty($r['from']),
             'date_to' => self::date_or_empty($r['to']),
             'status' => (string) $r['status'],
             'age_filter' => (string) $r['age'],
             'document_type' => (string) $r['documentType'],
             'limit' => '500',
-        ]);
+        ];
+        if (self::service_ready('list_statuses')) {
+            return self::call_service('list_statuses', [$filters]);
+        }
+        return self::run('tgs_viettel_pos_list_statuses', $filters);
     }
 
     /** @param WP_REST_Request $r */
     public static function review($r)
     {
+        if (self::service_ready('items_for_review')) {
+            return self::call_service('items_for_review', [(int) $r['saleLedgerId']]);
+        }
         return self::run('tgs_viettel_pos_get_items_for_review', ['sale_ledger_id' => (int) $r['saleLedgerId']]);
     }
 
     /** @param WP_REST_Request $r */
     public static function pdf($r)
     {
+        if (self::service_ready('invoice_pdf')) {
+            return self::call_service('invoice_pdf', [(int) $r['saleLedgerId']]);
+        }
         return self::run('tgs_viettel_pos_preview_invoice_pdf', ['sale_ledger_id' => (int) $r['saleLedgerId']]);
     }
 
@@ -153,7 +199,10 @@ final class TGS_POS_Einvoice_Rest
         if ($to === '' || !is_email($to)) {
             return new WP_Error('invalid', 'Email không hợp lệ.', ['status' => 422, 'details' => ['field' => 'email']]);
         }
-        return self::run('tgs_viettel_pos_send_invoice_email', ['sale_ledger_id' => (int) $r['saleLedgerId'], 'to_email' => $to]);
+        if (self::service_ready('send_email')) {
+            return self::call_service('send_email', [(int) $r['saleLedgerId'], $to]);
+        }
+        return self::run('tgs_viettel_pos_send_invoice_email',['sale_ledger_id' => (int) $r['saleLedgerId'], 'to_email' => $to]);
     }
 
     /** @param WP_REST_Request $r */
@@ -167,13 +216,23 @@ final class TGS_POS_Einvoice_Rest
         if (!$emails) {
             return new WP_Error('invalid', 'Nhập ít nhất 1 email hợp lệ.', ['status' => 422, 'details' => ['field' => 'emails']]);
         }
-        return self::run('tgs_viettel_pos_send_invoice_email_portal', ['sale_ledger_id' => (int) $r['saleLedgerId'], 'to_emails' => implode(';', $emails)]);
+        if (self::service_ready('send_email_portal')) {
+            return self::call_service('send_email_portal', [(int) $r['saleLedgerId'], $emails]);
+        }
+        return self::run('tgs_viettel_pos_send_invoice_email_portal',['sale_ledger_id' => (int) $r['saleLedgerId'], 'to_emails' => implode(';', $emails)]);
     }
 
     /** @param WP_REST_Request $r */
     public static function issue($r)
     {
         $excluded = array_values(array_filter(array_map('intval', (array) $r['excludedItemIds'])));
+        if (self::service_ready('issue')) {
+            return self::call_service('issue', [(int) $r['saleLedgerId'], [
+                'customer_override' => self::customer_override($r['customer']),
+                'excluded_item_ids' => $excluded,
+                'force_under24' => (bool) $r['forceUnder24'],
+            ]]);
+        }
         return self::run('tgs_viettel_send_from_sale', [
             'sale_ledger_id' => (int) $r['saleLedgerId'],
             'customer_override' => self::customer_override($r['customer']),
@@ -185,6 +244,9 @@ final class TGS_POS_Einvoice_Rest
     /** @param WP_REST_Request $r */
     public static function retry($r)
     {
+        if (self::service_ready('retry')) {
+            return self::call_service('retry', [(int) $r['saleLedgerId'], ['customer_override' => self::customer_override($r['customer'])]]);
+        }
         return self::run('tgs_viettel_pos_retry_invoice', [
             'sale_ledger_id' => (int) $r['saleLedgerId'],
             'customer_override' => self::customer_override($r['customer']),
