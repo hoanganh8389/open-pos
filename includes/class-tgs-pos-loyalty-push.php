@@ -7,6 +7,7 @@
  *
  * Khi nào đẩy: mỗi giờ (mọi site đã bật POS React và đã nối chi nhánh), và ~15 giây sau khi lưu / xoá / nhân bản chính sách hoặc
  * lưu cài đặt tích điểm ở site đó. Không chặn màn quản trị khi kế toán không trả lời — lần chạy sau đẩy lại.
+ * TỪ 25/11/2026 (S-CD-5): mặc định THÔI đẩy, shop POS React khoá màn khai — xem push_enabled() / admin_locked().
  */
 
 if (!defined('ABSPATH')) {
@@ -19,14 +20,47 @@ class TGS_POS_Loyalty_Push
     const HOOK_ONE = 'tgs_pos_loyalty_push_blog';
     const PATH = '/api/v1/m/loyalty/program';
 
+    /**
+     * [2026-11-25 Võ Hoàng] S-CD-5 (kế hoạch docs123/docs/module-pos/80, chốt Q-CD-1 "cắt ngay"): chính sách tích điểm chuyển hẳn sang
+     * phần mềm kế toán — website THÔI đẩy (filter `tgs_pos_loyalty_push_enabled` = true để bật lại khi cần), và shop đã bật POS React
+     * KHOÁ màn khai tích điểm trên website (chỉ xem): sổ điểm của shop đó ở kế toán, sửa ở website sẽ lệch. Shop POS cũ không đổi.
+     */
+    const LOCKED_ACTIONS = ['policy_save', 'policy_delete', 'policy_clone', 'settings_save', 'member_adjust'];
+
+    public static function push_enabled()
+    {
+        return (bool) apply_filters('tgs_pos_loyalty_push_enabled', false);
+    }
+
+    /** Shop đang xem đã bật POS React → màn khai tích điểm website chỉ xem. */
+    public static function admin_locked($locked = false)
+    {
+        return $locked || (class_exists('TGS_POS_React_Shell') && TGS_POS_React_Shell::is_react());
+    }
+
+    public static function block_write()
+    {
+        if (self::admin_locked()) {
+            wp_send_json_error(['message' => 'Shop đã chạy POS React: chính sách tích điểm, cài đặt và điều chỉnh điểm nay làm ở phần mềm kế toán. Màn tích điểm trên website chỉ còn để xem.'], 409);
+        }
+    }
+
     public static function init()
     {
-        add_action(self::HOOK, [__CLASS__, 'push_all']);
-        add_action(self::HOOK_ONE, [__CLASS__, 'push_blog']);
-        add_action('init', [__CLASS__, 'schedule']);
-        // Lưu chính sách / cài đặt ở tgs_loyalty_points (admin-ajax): đẩy lại site này ngay sau đó (chạy nền, không chặn màn).
-        foreach (['policy_save', 'policy_delete', 'policy_clone', 'settings_save'] as $a) {
-            add_action('wp_ajax_tgs_loyalty_' . $a, [__CLASS__, 'soon'], 1);
+        add_filter('tgs_loyalty_admin_locked', [__CLASS__, 'admin_locked']);
+        foreach (self::LOCKED_ACTIONS as $a) {
+            add_action('wp_ajax_tgs_loyalty_' . $a, [__CLASS__, 'block_write'], 0);
+        }
+        if (self::push_enabled()) {
+            add_action(self::HOOK, [__CLASS__, 'push_all']);
+            add_action(self::HOOK_ONE, [__CLASS__, 'push_blog']);
+            add_action('init', [__CLASS__, 'schedule']);
+            // Lưu chính sách / cài đặt ở tgs_loyalty_points (admin-ajax): đẩy lại site này ngay sau đó (chạy nền, không chặn màn).
+            foreach (['policy_save', 'policy_delete', 'policy_clone', 'settings_save'] as $a) {
+                add_action('wp_ajax_tgs_loyalty_' . $a, [__CLASS__, 'soon'], 1);
+            }
+        } else {
+            add_action('init', [__CLASS__, 'unschedule']);
         }
         // Số dư điểm cũ (NT-BH-020 bước 3): nạp một lần khi cửa hàng đầu tiên bật máy bán React; chạy tay:
         // wp tgs-pos loyalty-opening --url=<site có bật plugin tích điểm> [--as-of=YYYY-MM-DD] [--days=730 | --days=0] [--force]
@@ -35,6 +69,10 @@ class TGS_POS_Loyalty_Push
         add_action('add_option_' . $engine, [__CLASS__, 'opening_soon'], 10, 2);
         add_action('update_option_' . $engine, [__CLASS__, 'opening_soon'], 10, 2);
         if (defined('WP_CLI') && WP_CLI) {
+            // Đẩy tay chính sách của một site sang kế toán (đã cắt đẩy tự động — dùng khi shop mới bật React trước khi kế toán có màn khai).
+            WP_CLI::add_command('tgs-pos loyalty-push', static function ($args, $assoc) {
+                WP_CLI::line(wp_json_encode(self::push_blog(get_current_blog_id()), JSON_UNESCAPED_UNICODE));
+            });
             WP_CLI::add_command('tgs-pos loyalty-opening', static function ($args, $assoc) {
                 $days = isset($assoc['days']) && is_numeric($assoc['days']) ? (int) $assoc['days'] : null;
                 $r = self::push_opening($assoc['as-of'] ?? '', !empty($assoc['force']), $days);
@@ -140,6 +178,14 @@ class TGS_POS_Loyalty_Push
             }
         }
         return $seen ? min(3650, $days) : 365;
+    }
+
+    /** Đã cắt đẩy: bỏ lịch chạy hằng giờ còn sót. */
+    public static function unschedule()
+    {
+        if (wp_next_scheduled(self::HOOK)) {
+            wp_clear_scheduled_hook(self::HOOK);
+        }
     }
 
     public static function schedule()
