@@ -42,7 +42,7 @@ const HEADER: PosHeaderData = {
     {
       key: 'settings', label: 'Thiết lập', icon: 'settings', highlight: false, mega: false, cols: 0,
       sections: [{ title: 'Thiết lập', items: [
-        item('stock_max_new', 'Đăng ký max hàng mới', 'http://localhost/pos-stock-max-new', 1),
+        item('trang_chua_lam', 'Trang chưa làm lại', 'http://localhost/pos-trang-chua-lam', 1),
         item('qr_config', 'Cấu hình QR và bill bán hàng', '#tgs-qr-config', 2),
         item('touch_mode', 'Bật bán có hình ảnh', 'http://localhost/pos?touch=1', 3, { navigate: true }),
       ] }],
@@ -127,9 +127,9 @@ describe('PosHeader — dựng từ JSON', () => {
     expect(s.tabs.at(-1)).toMatchObject({ label: 'Đơn hàng', route: 'orders' })
     expect(s.active).toBe(s.tabs.at(-1)!.id)
 
-    fireEvent.click(screen.getByText('Đăng ký max hàng mới'))
+    fireEvent.click(screen.getByText('Trang chưa làm lại'))
     s = pageTabs.get()
-    expect(s.tabs.at(-1)).toMatchObject({ label: 'Đăng ký max hàng mới', url: expect.stringContaining('/pos-stock-max-new?compact_embed=1') })
+    expect(s.tabs.at(-1)).toMatchObject({ label: 'Trang chưa làm lại', url: expect.stringContaining('/pos-trang-chua-lam?compact_embed=1') })
 
     fireEvent.click(screen.getByText('Cấu hình QR và bill bán hàng'))
     expect(pageTabs.get().tabs.at(-1)).toMatchObject({ route: 'qr-config' })
