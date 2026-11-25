@@ -114,7 +114,7 @@ for (const tuple of policies) {
         try {
           return JSON.parse(str.replace(/\\\\"/g, '"').replace(/\\"/g, '"').replace(/\\\\/g, '\\'));
         } catch (e) {
-          console.error("Failed to parse JSON:", str);
+          console.error("Failed to parse JSON:", str, e.message);
           return null;
         }
       };
