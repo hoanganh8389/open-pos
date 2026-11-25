@@ -907,6 +907,112 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/TrainingList' } } }
         '403': { $ref: '#/components/responses/WpError' }
 
+  # [2026-11-25 Võ Hoàng] REST của WP (tgs_pos, namespace tgs-pos/v1) cho ba màn React thay trang cũ. Gốc /wp-json, cookie đăng
+  # nhập + nonce `wp_rest` (X-WP-Nonce), khuôn REST của WP: thành công trả thẳng đối tượng, lỗi { code, message, data: { status, details } }.
+  /tgs-pos/v1/payments/transactions:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — màn sau bán]
+      summary: Giao dịch VietinBank (QR / chuyển khoản) theo khoảng ngày — màn Quản lý giao dịch thanh toán
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 }, description: 'Trang, đếm từ 0' }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: Một trang giao dịch
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WpPaymentTransactionsPage' }
+        '422': { $ref: '#/components/responses/WpError' }
+        '503': { $ref: '#/components/responses/WpError' }
+
+  /tgs-pos/v1/einvoice/statuses:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — màn sau bán]
+      summary: Danh sách gửi hoá đơn điện tử Viettel (gọi AJAX tgs_viettel_pos_list_statuses trong cùng yêu cầu)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: status, in: query, schema: { type: string, enum: [all, success, failed, pending, unsent], default: all } }
+        - { name: age, in: query, schema: { type: string, enum: [all, under24, over24], default: all } }
+        - { name: documentType, in: query, schema: { type: string, enum: [all, sale, return_adjustment], default: all } }
+      responses:
+        '200':
+          description: Chứng từ + bộ đếm (khoá snake_case như AJAX cũ)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WpEinvoiceStatusList' }
+        '503': { $ref: '#/components/responses/WpError' }
+
+  /tgs-pos/v1/einvoice/{saleLedgerId}/pdf:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — màn sau bán]
+      summary: PDF hoá đơn đã gửi CQT (base64)
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: saleLedgerId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200':
+          description: Tệp PDF
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WpEinvoicePdf' }
+        '404': { $ref: '#/components/responses/WpError' }
+
+  /tgs-pos/v1/einvoice/{saleLedgerId}/email-portal:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — màn sau bán]
+      summary: Gửi hoá đơn tới một hoặc nhiều email qua portal Viettel
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: saleLedgerId, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [emails], properties: { emails: { type: array, items: { type: string, format: email } } } }
+      responses:
+        '200':
+          description: Đã gửi
+          content:
+            application/json:
+              schema: { type: object, properties: { message: { type: string }, invoice_no: { type: string } } }
+        '422': { $ref: '#/components/responses/WpError' }
+
+  /tgs-pos/v1/qr-config:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — màn sau bán]
+      summary: Cấu hình ảnh QR + phiếu bán hàng của cửa hàng
+      security: [{ wpCookie: [] }]
+      responses:
+        '200':
+          description: Cấu hình đang lưu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WpQrConfigState' }
+    post:
+      tags: [WP — màn sau bán]
+      summary: Gửi cấu hình (multipart, cùng tên ô như modal cũ; lõi TGS_POS_QR_Config::save_config)
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/WpQrConfigForm' }
+      responses:
+        '200':
+          description: Đã lưu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WpQrConfigSaveResult' }
+        '422': { $ref: '#/components/responses/WpError' }
+
 components:
   securitySchemes:
     wpCookie: { type: apiKey, in: header, name: X-WP-Nonce, description: 'Cookie đăng nhập WP + nonce wp_rest' }
@@ -2385,3 +2491,159 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/TrainingItem' } }
+
+    # [2026-11-25 Võ Hoàng] REST của WP (tgs-pos/v1) — xem các đường /tgs-pos/v1/* ở trên.
+    WpErrorBody:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        data:
+          type: object
+          properties:
+            status: { type: integer }
+            details: { type: object, additionalProperties: true, description: 'Nguyên `data` của AJAX cũ (message, step, need_confirm...)' }
+
+    WpPaymentTransaction:
+      type: object
+      description: Giao dịch nguyên khuôn VietinBank (MAP). Chỉ liệt kê các trường màn hình dùng.
+      additionalProperties: true
+      properties:
+        id: { type: [string, number] }
+        tranTime: { type: string }
+        amount: { type: [string, number] }
+        transactionNumber: { type: string }
+        reqCardName: { type: string }
+        reqCardNo: { type: string }
+        virtualAccount: { type: string }
+        branchInfoName: { type: string }
+        terminalInfoName: { type: string }
+        methodInfoName: { type: string }
+        transactionDescription: { type: string }
+        status: { type: string, description: '"00" = thành công, mã khác = mã lỗi' }
+
+    WpPaymentTransactionsPage:
+      type: object
+      required: [rows, total, page, size]
+      properties:
+        rows: { type: array, items: { $ref: '#/components/schemas/WpPaymentTransaction' } }
+        total: { type: integer }
+        page: { type: integer }
+        size: { type: integer }
+
+    WpEinvoiceStatusRow:
+      type: object
+      additionalProperties: true
+      required: [row_key, document_type, invoice_state]
+      properties:
+        row_key: { type: string }
+        sale_ledger_id: { type: integer }
+        local_ledger_code: { type: string }
+        document_type: { type: string, enum: [sale, return_adjustment] }
+        document_type_label: { type: string }
+        invoice_state: { type: string, description: 'done · issued · pending · processing · blocked · unsent · skipped · issue_error · cqt_error · validate_error · error' }
+        invoice_no: { type: string }
+        error_message: { type: [string, 'null'] }
+        contains_under24_main_item: { type: [integer, string] }
+        is_promo_only: { type: [integer, string] }
+        is_promo_split_ticket: { type: [integer, string] }
+        has_promo_item: { type: [integer, string] }
+        promo_skus: { type: array, items: { type: string } }
+        promo_split_code: { type: string }
+        sale_code: { type: string }
+        replaced_from_no: { type: [string, 'null'] }
+        total_before_tax: { type: number }
+        total_tax_amount: { type: number }
+        total_after_tax: { type: number }
+        updated_at: { type: [string, 'null'] }
+        created_at: { type: [string, 'null'] }
+
+    WpEinvoiceStatusList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/WpEinvoiceStatusRow' } }
+        age_counts: { type: object, additionalProperties: { type: integer } }
+        status_counts: { type: object, additionalProperties: { type: integer } }
+
+    WpEinvoicePdf:
+      type: object
+      required: [file_name, file_bytes_base64]
+      properties:
+        message: { type: string }
+        sale_ledger_id: { type: integer }
+        invoice_no: { type: string }
+        file_name: { type: string }
+        mime_type: { type: string }
+        file_bytes_base64: { type: string }
+
+    WpQrConfig:
+      type: object
+      required: [qr_image_url, bill_image_url, submitter_name, submitter_role, contact_phone]
+      properties:
+        qr_image_url: { type: string }
+        bill_image_url: { type: string }
+        bill_shop_name: { type: string }
+        bill_address: { type: string }
+        bill_phone: { type: string }
+        bank_bin: { type: string }
+        bank_code: { type: string }
+        bank_name: { type: string }
+        account_number: { type: string }
+        account_holder: { type: string }
+        submitter_name: { type: string }
+        submitter_role: { type: string }
+        contact_phone: { type: string }
+        shop_note: { type: string }
+        submitted_by_name: { type: string }
+        submitted_at: { type: string }
+        submit_count: { type: integer }
+
+    WpQrBank:
+      type: object
+      required: [bin, code, name]
+      properties:
+        bin: { type: string }
+        code: { type: string }
+        name: { type: string }
+
+    WpQrConfigState:
+      type: object
+      required: [config, missing, configured, canEdit, banks, shopName]
+      properties:
+        config: { $ref: '#/components/schemas/WpQrConfig' }
+        missing: { type: object, additionalProperties: { type: string }, description: 'Khoá → nhãn thứ còn thiếu (rỗng = đã đủ)' }
+        configured: { type: boolean }
+        canEdit: { type: boolean }
+        banks: { type: array, items: { $ref: '#/components/schemas/WpQrBank' } }
+        shopName: { type: string }
+
+    WpQrConfigForm:
+      type: object
+      properties:
+        qr_image: { type: string, format: binary }
+        bill_image: { type: string, format: binary }
+        submitter_name: { type: string }
+        contact_phone: { type: string }
+        submitter_role: { type: string }
+        bill_shop_name: { type: string }
+        bill_address: { type: string }
+        bill_phone: { type: string }
+        bank_pick: { type: string, description: BIN ngân hàng }
+        account_number: { type: string }
+        account_holder: { type: string }
+        shop_note: { type: string }
+        confirm: { type: string, enum: ['1'] }
+
+    WpQrConfigSaveResult:
+      allOf:
+        - $ref: '#/components/schemas/WpQrConfigState'
+        - type: object
+          required: [message]
+          properties:
+            message: { type: string }
+            qr_image_url: { type: string }
+            bill_image_url: { type: string }
+            submitted_by: { type: string }
+            submitted_at: { type: string }

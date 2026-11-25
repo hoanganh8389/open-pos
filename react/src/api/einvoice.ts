@@ -2,16 +2,19 @@ import { taxDigits, taxFormatError, validEmail } from '@tgs/pos-core'
 import { BOOT } from '@/app/boot'
 import { ApiError } from './client'
 import { WP_REST } from './qrGateway'
+import { wpRest } from './wpRest'
 
-// Hoá đơn điện tử (C5; docs 10 Q3 = A sửa lại). Phát hành do plugin tgs-viettel-invoice ở WP, gọi ĐÚNG các AJAX mà
-// POS cũ đang gọi (không sửa plugin):
-//   tgs_viettel_pos_get_items_for_review  — dòng hàng, quà, cờ dưới 24 tháng, khách của phiếu bán
-//   tgs_viettel_send_from_sale            — phát hành + gửi CQT (khoá theo phiếu, không phát hành trùng)
-//   tgs_viettel_pos_retry_invoice          — gửi lại khi lần trước dở dang
-//   tgs_viettel_pos_send_invoice_email     — gửi PDF hoá đơn vào email khách (NT-BH-034)
-// và AJAX của tgs_pos (nonce tmd_pos_nonce): tgs_pos_lookup_tax_code / tgs_pos_cache_tax_code (tra MST + bộ nhớ đệm),
-// tgs_pos_sale_bill_zalo_notify (báo bill vào nhóm Zalo kế toán).
-// Các AJAX cần id phiếu bán trong local_ledger: tra qua `GET tgs-pos/v1/einvoice/sale/{orderId}` (tgs_pos), vì phiếu
+// Hoá đơn điện tử (C5; docs 10 Q3 = A sửa lại). Phát hành do plugin tgs-viettel-invoice ở WP. [2026-11-25 Võ Hoàng] Máy bán gọi
+// REST của tgs_pos (`tgs-pos/v1/einvoice/{saleLedgerId}/…`, class-tgs-pos-einvoice-rest.php) thay cho admin-ajax; mỗi endpoint
+// chạy ĐÚNG handler AJAX mà POS cũ gọi (không sửa plugin), trả nguyên `data` của handler:
+//   GET  …/review        ← tgs_viettel_pos_get_items_for_review — dòng hàng, quà, cờ dưới 24 tháng, khách của phiếu bán
+//   POST …/issue         ← tgs_viettel_send_from_sale           — phát hành + gửi CQT (khoá theo phiếu, không phát hành trùng)
+//   POST …/retry         ← tgs_viettel_pos_retry_invoice         — gửi lại khi lần trước dở dang
+//   POST …/email         ← tgs_viettel_pos_send_invoice_email    — gửi PDF hoá đơn vào email khách (NT-BH-034)
+// Lỗi của handler → lỗi REST, `data.details` = nguyên `data` (step, need_confirm, under24_skus, requires_retry…).
+// AJAX của chính tgs_pos (nonce tmd_pos_nonce) vẫn qua admin-ajax: tgs_pos_lookup_tax_code / tgs_pos_cache_tax_code (tra MST + bộ
+// nhớ đệm), tgs_pos_sale_bill_zalo_notify (báo bill vào nhóm Zalo kế toán).
+// Các lời gọi cần id phiếu bán trong local_ledger: tra qua `GET tgs-pos/v1/einvoice/sale/{orderId}` (tgs_pos), vì phiếu
 // bán là bản sao của đơn PG. Dev / test: fake trong src/mocks/handlers/group-b/einvoice.ts.
 
 export type EinvoiceSale = { orderId: string; saleLedgerId: number | null; zSaleLedgerId: number | null; mirrored: boolean; fallback?: boolean }
@@ -73,7 +76,7 @@ export function einvoiceSaleUrl(orderId = ':orderId'): string {
 
 export const AJAX_ENDPOINT = abs(AJAX_URL)
 
-type WpAjax<T> = { success: true; data: T } | { success: false; data?: { message?: string; step?: string; need_confirm?: boolean; under24_skus?: string[]; requires_retry?: boolean } }
+type WpAjax<T> = { success: true; data: T } | { success: false; data?: FailData }
 
 /** Shop có plugin hoá đơn Viettel (trang vỏ WP báo `einvoice`) — máy bán tự mở màn "Khách xuất hoá đơn" sau khi thanh toán. */
 export function hasEinvoice(): boolean {
@@ -98,7 +101,10 @@ async function ajax<T>(action: string, fields: Record<string, string | number | 
   return json
 }
 
-function toResult(r: WpAjax<{ message?: string; invoice_no?: string; transaction_uuid?: string; already_sent?: boolean; nothing_to_send?: boolean }>): EinvoiceIssueResult {
+type IssueData = { message?: string; invoice_no?: string; transaction_uuid?: string; already_sent?: boolean; nothing_to_send?: boolean }
+type FailData = { message?: string; step?: string; need_confirm?: boolean; under24_skus?: string[]; requires_retry?: boolean }
+
+function toResult(r: WpAjax<IssueData>): EinvoiceIssueResult {
   if (r.success) {
     const d = r.data ?? {}
     return {
@@ -120,6 +126,21 @@ function toResult(r: WpAjax<{ message?: string; invoice_no?: string; transaction
   }
 }
 
+/**
+ * Gọi REST rồi đổi về khuôn `{ success, data }` của AJAX cũ: lỗi có câu trả lời của website (handler từ chối, thiếu quyền,
+ * chưa bật plugin) → `success: false` + `data` của handler; mất mạng / website trả lời không đọc được → ném ApiError như trước.
+ */
+async function viaRest<T>(path: string, body?: unknown): Promise<WpAjax<T>> {
+  try {
+    const data = await wpRest<T>(path, body === undefined ? {} : { method: 'POST', body })
+    return { success: true, data }
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.status === 0 || e.code === 'GATEWAY_ERROR') throw e
+    const details = (e.details && typeof e.details === 'object' ? e.details : {}) as FailData
+    return { success: false, data: { ...details, message: details.message ?? e.message } }
+  }
+}
+
 export const einvoice = {
   async sale(orderId: string): Promise<EinvoiceSale> {
     let res: Response
@@ -136,24 +157,23 @@ export const einvoice = {
   },
 
   async review(saleLedgerId: number): Promise<EinvoiceReview> {
-    const r = await ajax<EinvoiceReview>('tgs_viettel_pos_get_items_for_review', { sale_ledger_id: saleLedgerId })
+    const r = await viaRest<EinvoiceReview>(`/einvoice/${saleLedgerId}/review`)
     if (!r.success) throw new ApiError(422, { code: 'EINVOICE_REVIEW', message: r.data?.message ?? 'Không đọc được đơn để lập hoá đơn' })
     return r.data
   },
 
   async issue(o: { saleLedgerId: number; customer: EinvoiceCustomerOverride; excludedItemIds: number[]; forceUnder24: boolean }): Promise<EinvoiceIssueResult> {
     return toResult(
-      await ajax('tgs_viettel_send_from_sale', {
-        sale_ledger_id: o.saleLedgerId,
-        customer_override: JSON.stringify(o.customer),
-        excluded_item_ids: JSON.stringify(o.excludedItemIds),
-        force_under24: o.forceUnder24,
+      await viaRest<IssueData>(`/einvoice/${o.saleLedgerId}/issue`, {
+        customer: o.customer,
+        excludedItemIds: o.excludedItemIds,
+        forceUnder24: o.forceUnder24,
       }),
     )
   },
 
   async retry(saleLedgerId: number, customer: EinvoiceCustomerOverride): Promise<EinvoiceIssueResult> {
-    return toResult(await ajax('tgs_viettel_pos_retry_invoice', { sale_ledger_id: saleLedgerId, customer_override: JSON.stringify(customer) }))
+    return toResult(await viaRest<IssueData>(`/einvoice/${saleLedgerId}/retry`, { customer }))
   },
 }
 
@@ -245,7 +265,7 @@ export async function sendInvoiceEmail(saleLedgerId: number, email: string): Pro
   const to = email.trim()
   if (!to || !validEmail(to)) return null
   try {
-    const r = await ajax<{ message?: string }>('tgs_viettel_pos_send_invoice_email', { sale_ledger_id: saleLedgerId, to_email: to })
+    const r = await viaRest<{ message?: string }>(`/einvoice/${saleLedgerId}/email`, { email: to })
     return r.success ? { ok: true, message: `Đã gửi hoá đơn tới ${to}` } : { ok: false, message: r.data?.message || 'lỗi không rõ' }
   } catch {
     return { ok: false, message: `không gửi được tới ${to}` }

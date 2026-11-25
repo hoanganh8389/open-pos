@@ -114,6 +114,12 @@ final class TGS_POS_React_Shell
         'pos-return-history.php'  => 'returns',
         'pos-customer-lookup.php' => 'customer-lookup',
         'pos-dashboard.php'       => 'overview',
+        // Báo cáo bán hàng (React, số liệu module pos kế toán).
+        'pos-sales-report.php'            => 'sales-report',
+        'pos-sales-summary.php'           => 'sales-summary',
+        'pos-sales-collection-report.php' => 'sales-collection',
+        'pos-category-sales-report.php'   => 'category-sales',
+        'pos-daily-sales-report.php'      => 'daily-sales',
         // [2026-11-25 Võ Hoàng] chính sách bán hàng (Core), sổ CSKH, nhật ký, cài đặt, giao diện bán hàng, đào tạo (đóng góp)
         'pos-selling-policies.php' => 'selling-policies',
         'pos-cskh-log.php'         => 'cskh-log',
@@ -121,12 +127,8 @@ final class TGS_POS_React_Shell
         'pos-settings.php'         => 'settings',
         'pos-shop-theme.php'       => 'shop-theme',
         'pos-training.php'         => 'training',
-        // Báo cáo bán hàng (React, số liệu module pos kế toán).
-        'pos-sales-report.php'            => 'sales-report',
-        'pos-sales-summary.php'           => 'sales-summary',
-        'pos-sales-collection-report.php' => 'sales-collection',
-        'pos-category-sales-report.php'   => 'category-sales',
-        'pos-daily-sales-report.php'      => 'daily-sales',
+        'pos-vietinbank-transactions.php' => 'payments', // [2026-11-25 Võ Hoàng] giao dịch thanh toán (tab ghim)
+        'pos-viettel-tax.php'     => 'einvoice-status', // [2026-11-25 Võ Hoàng] kiểm tra gửi thuế
     ];
 
     public static function legacy_route($template)

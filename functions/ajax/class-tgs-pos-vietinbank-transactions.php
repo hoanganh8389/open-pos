@@ -36,30 +36,51 @@ final class TGS_POS_VietinBank_Transactions
         $page  = isset($_POST['page']) ? max(0, intval($_POST['page'])) : 0;
         $size  = isset($_POST['size']) ? max(1, min(100, intval($_POST['size']))) : 50;
 
+        $result = self::search($start, $end, $page, $size);
+        if (is_wp_error($result)) {
+            wp_send_json_error(['message' => $result->get_error_message()]);
+        }
+
+        wp_send_json_success(array_merge(['message' => 'Lấy danh sách giao dịch thành công.'], $result));
+    }
+
+    /**
+     * Tra GD VietinBank theo khoảng ngày — lõi dùng chung cho AJAX cũ và REST `GET tgs-pos/v1/payments/transactions`
+     * (class-tgs-pos-payment-transactions-gateway.php, màn React). [2026-11-25 Võ Hoàng] tách từ list_transactions(), giữ nguyên luật.
+     *
+     * @param string $start dd/MM/yyyy hoặc yyyy-MM-dd
+     * @param string $end   dd/MM/yyyy hoặc yyyy-MM-dd
+     * @return array|WP_Error ['rows', 'total', 'page', 'size']
+     */
+    public static function search($start, $end, $page = 0, $size = 50)
+    {
+        $page = max(0, intval($page));
+        $size = max(1, min(100, intval($size)));
+
         // Chuẩn hoá ngày: chấp nhận cả dd/MM/yyyy lẫn yyyy-MM-dd (HTML5 date).
         $start = self::normalize_date($start);
         $end   = self::normalize_date($end);
         if ($start === '' || $end === '') {
-            wp_send_json_error(['message' => 'Ngày phải theo định dạng dd/MM/yyyy hoặc yyyy-MM-dd.']);
+            return new WP_Error('invalid_date', 'Ngày phải theo định dạng dd/MM/yyyy hoặc yyyy-MM-dd.');
         }
-        if (strtotime($start) > strtotime($end)) {
-            wp_send_json_error(['message' => '"Từ ngày" phải nhỏ hơn hoặc bằng "Đến ngày".']);
+        if (self::date_key($start) > self::date_key($end)) {
+            return new WP_Error('invalid_range', '"Từ ngày" phải nhỏ hơn hoặc bằng "Đến ngày".');
         }
 
-        if (!class_exists('TTCK_VietinBank_API')) {
-            wp_send_json_error(['message' => 'Plugin thanh toán QR chưa sẵn sàng.']);
+        if (!class_exists('TTCK_VietinBank_API') || !class_exists('TTCKPayment')) {
+            return new WP_Error('ttck_missing', 'Plugin thanh toán QR chưa sẵn sàng.');
         }
 
         $settings = TTCKPayment::get_settings();
         foreach (['vietinbank_client_id', 'vietinbank_signature', 'vietinbank_password_hash', 'vietinbank_merchant_id'] as $required) {
             if (empty($settings[$required])) {
-                wp_send_json_error(['message' => 'Chưa cấu hình VietinBank.']);
+                return new WP_Error('vtb_not_configured', 'Chưa cấu hình VietinBank.');
             }
         }
 
         $token = TTCK_VietinBank_API::get_token($settings);
         if (is_wp_error($token)) {
-            wp_send_json_error(['message' => $token->get_error_message()]);
+            return $token;
         }
 
         $api  = new TTCK_VietinBank_API();
@@ -86,7 +107,7 @@ final class TGS_POS_VietinBank_Transactions
         }
 
         if (!$resp['ok']) {
-            wp_send_json_error(['message' => 'VietinBank search fail: ' . ($resp['error'] ?? 'unknown')]);
+            return new WP_Error('vtb_search_failed', 'VietinBank search fail: ' . ($resp['error'] ?? 'unknown'));
         }
 
         $response_data = $resp['data'] ?? [];
@@ -103,13 +124,19 @@ final class TGS_POS_VietinBank_Transactions
             : (isset($pagination['totalElements']) ? intval($pagination['totalElements']) : count($list));
         $current_page = isset($pagination['pageIndex']) ? max(0, intval($pagination['pageIndex'])) : $page;
 
-        wp_send_json_success([
-            'message' => 'Lấy danh sách giao dịch thành công.',
-            'rows'    => $list,
-            'total'   => $total,
-            'page'    => $current_page,
-            'size'    => $size,
-        ]);
+        return [
+            'rows'  => $list,
+            'total' => $total,
+            'page'  => $current_page,
+            'size'  => $size,
+        ];
+    }
+
+    /** dd/MM/yyyy → yyyyMMdd để so sánh (strtotime đọc dd/MM/yyyy thành MM/dd/yyyy nên không dùng được). */
+    private static function date_key($dmy)
+    {
+        $p = explode('/', (string) $dmy);
+        return count($p) === 3 ? $p[2] . $p[1] . $p[0] : '';
     }
 
     /**

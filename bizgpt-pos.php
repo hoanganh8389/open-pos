@@ -332,6 +332,11 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-customer-gateway.php';
     // [2026-11-25 Võ Hoàng] REST cho màn React thay trang phụ: Sổ CSKH, Nhật ký hoạt động, Cài đặt, Giao diện bán hàng, Đào tạo (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-backoffice-rest.php';
+    // [2026-11-25 Võ Hoàng] Màn React thay trang cũ: giao dịch thanh toán, kiểm tra gửi thuế (+ hoá đơn Viettel qua REST), cấu hình QR (đóng góp)
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ajax-bridge.php';
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-payment-transactions-gateway.php';
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-einvoice-rest.php';
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-qr-config-gateway.php';
     // Bản sao sổ từ kế toán: app Core tgs-wp gửi sự kiện máy bán (webhook ký HMAC) → local_ledger của shop (D17).
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ketoan-events.php';
     // Tích điểm (NT-BH-020): đẩy chính sách tgs_loyalty_points từng cửa hàng sang sổ điểm của kế toán (module loyalty).

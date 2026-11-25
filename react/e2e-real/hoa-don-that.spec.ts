@@ -63,12 +63,27 @@ test.beforeEach(async ({ context }) => {
       if (!action && input instanceof Request && input.method === 'POST' && /admin-ajax/.test(input.url)) {
         action = new URLSearchParams(await input.clone().text()).get('action') ?? ''
       }
+      // [2026-11-25 Võ Hoàng] Máy bán gọi plugin Viettel qua REST tgs-pos/v1/einvoice/{id}/… (chạy đúng handler AJAX cũ): ghi theo tên
+      // action AJAX tương ứng để các bước chờ / __fakeSend bên dưới giữ nguyên.
+      if (!action) {
+        const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+        const m = /\/tgs-pos\/v1\/einvoice\/\d+\/(review|issue|retry|email)(?:[?#]|$)/.exec(u)
+        const REST_ACTION: Record<string, string> = {
+          review: 'tgs_viettel_pos_get_items_for_review', issue: 'tgs_viettel_send_from_sale', retry: 'tgs_viettel_pos_retry_invoice', email: 'tgs_viettel_pos_send_invoice_email',
+        }
+        if (m) action = REST_ACTION[m[1]!] ?? ''
+      }
       if (!action) return orig(input, init)
       const e: Ajax = { t: Date.now(), action, status: 0, body: '', done: 0 }
       w.__ajax.push(e)
       if (action === 'tgs_viettel_send_from_sale' && w.__fakeSend) {
-        Object.assign(e, { status: 200, body: JSON.stringify(w.__fakeSend), done: Date.now(), fake: true })
-        return new Response(e.body, { status: 200, headers: { 'content-type': 'application/json' } })
+        // __fakeSend viết theo khuôn AJAX { success, data }; lời gọi REST thì đổi sang khuôn REST WP (lỗi → 422 + data.details).
+        const fake = w.__fakeSend as { success?: boolean; data?: { message?: string } }
+        const rest = /\/tgs-pos\/v1\//.test(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+        const status = rest && !fake.success ? 422 : 200
+        const body = !rest ? fake : fake.success ? fake.data ?? {} : { code: 'einvoice_failed', message: fake.data?.message ?? '', data: { status, details: fake.data ?? {} } }
+        Object.assign(e, { status, body: JSON.stringify(body), done: Date.now(), fake: true })
+        return new Response(e.body, { status, headers: { 'content-type': 'application/json' } })
       }
       try {
         const res = await orig(input, init)

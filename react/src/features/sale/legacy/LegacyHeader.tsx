@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { BOOT } from '@/app/boot'
 import { legacyHeaderHtml } from './legacyHeaderHtml'
-import { SALES_TAB, pageTabs, usePageTabs } from './pageTabs'
+import { REACT_ROUTE_BY_HASH, SALES_TAB, pageTabs, usePageTabs } from './pageTabs'
 
 // Khối đầu trang giống màn POS cũ (15/11/2026): logo, tên shop, menu chức năng, thẻ nhân viên — HTML do vỏ WP dựng bằng CHÍNH
 // partial của màn cũ (tgs_pos/includes/class-tgs-pos-react-shell.php::legacy_chrome, <template id="pos-legacy-header">), nên menu
@@ -42,6 +42,12 @@ export function LegacyHeader() {
         e.preventDefault()
         closeAll()
         const label = page.dataset.modalTitle || page.textContent?.trim() || 'Trang'
+        // [2026-11-25 Võ Hoàng] Mục menu mở modal ở màn cũ (#tgs-qr-config) → màn React tương ứng.
+        const hashRoute = REACT_ROUTE_BY_HASH[page.dataset.modalUrl]
+        if (hashRoute) {
+          pageTabs.open(label, { route: hashRoute })
+          return
+        }
         if (!pageTabs.open(label, page.dataset.modalUrl)) window.location.href = page.dataset.modalUrl
         return
       }

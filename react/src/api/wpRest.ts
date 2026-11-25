@@ -1,44 +1,57 @@
-// [2026-11-25 Võ Hoàng] Gọi REST tgs-pos/v1 của website cho các màn thay trang phụ (Sổ CSKH, nhật ký, cài đặt, giao diện, đào tạo) (đóng góp)
+// [2026-11-25 Võ Hoàng] Lời gọi REST WP (tgs-pos/v1) dùng chung cho các màn sau bán thay trang cũ (đóng góp)
 import { BOOT } from '@/app/boot'
-import { ApiError, type Query } from './client'
+import { ApiError } from './client'
+import type { components } from './schema'
 
-// REST của website (tgs_pos TGS_POS_Backoffice_Rest): cookie đăng nhập + nonce `wp_rest` (như cổng thêm khách, cổng QR). Phản hồi theo
-// khuôn REST của WP — thành công là dữ liệu trần, lỗi là { code, message, data: { status } } → đổi về ApiError. Dev / test: MSW giả
-// đúng các URL này (src/mocks/handlers/group-b/wpBackoffice.ts).
+// REST của WP (namespace tgs-pos/v1): cookie đăng nhập + nonce `wp_rest` (trang vỏ truyền qua __POS_BOOT__), như cổng QR /
+// thêm khách. Khuôn REST của WP: thành công trả thẳng đối tượng; lỗi { code, message, data: { status, details } } → ApiError
+// (details = nguyên `data` của AJAX cũ khi endpoint gọi lại handler AJAX). Dev / test: fake trong src/mocks.
+
+export type WpErrorBody = components['schemas']['WpErrorBody']
 
 const WP_REST: string = BOOT?.wpRest ?? '/wp-json/'
 
-/** URL tuyệt đối của một đường tgs-pos/v1 (MSW dùng chung hàm này để khớp đúng URL). */
+/** URL tuyệt đối của `tgs-pos/v1<path>`. Fake API (MSW) dùng chung hàm này để khớp đúng URL. */
 export function wpRestUrl(path: string): string {
   return new URL(`${WP_REST.replace(/\/?$/, '/')}tgs-pos/v1${path}`, globalThis.location?.origin ?? 'http://localhost').href
 }
 
-async function send<T>(method: 'GET' | 'POST', path: string, opts: { query?: Query; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
-  const qs = new URLSearchParams()
-  for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined && v !== '') qs.set(k, String(v))
-  const s = qs.toString()
+export type WpRestOptions = {
+  method?: 'GET' | 'POST' | 'DELETE'
+  query?: Record<string, string | number | undefined>
+  /** Thân JSON. */
+  body?: unknown
+  /** Thân multipart (tải ảnh). */
+  form?: FormData
+  signal?: AbortSignal
+}
+
+export async function wpRest<T>(path: string, o: WpRestOptions = {}): Promise<T> {
+  const u = new URL(wpRestUrl(path))
+  for (const [k, v] of Object.entries(o.query ?? {})) if (v !== undefined && v !== '') u.searchParams.set(k, String(v))
+  const headers: Record<string, string> = BOOT?.wpNonce ? { 'X-WP-Nonce': BOOT.wpNonce } : {}
+  let body: BodyInit | undefined
+  if (o.form) body = o.form
+  else if (o.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    body = JSON.stringify(o.body)
+  }
   let res: Response
   try {
-    res = await fetch(`${wpRestUrl(path)}${s ? `?${s}` : ''}`, {
-      method,
-      credentials: 'same-origin',
-      signal: opts.signal,
-      headers: { ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(BOOT?.wpNonce ? { 'X-WP-Nonce': BOOT.wpNonce } : {}) },
-      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-    })
+    res = await fetch(u.href, { method: o.method ?? (body ? 'POST' : 'GET'), credentials: 'same-origin', headers, body, signal: o.signal })
   } catch (e) {
-    if ((e as Error)?.name === 'AbortError') throw e
+    if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new ApiError(0, { code: 'NETWORK_ERROR', message: 'Không kết nối được website' })
   }
   const json = (await res.json().catch(() => null)) as unknown
   if (!res.ok) {
-    const e = (json ?? {}) as { code?: string; message?: string }
-    throw new ApiError(res.status, { code: e.code ?? 'WP_ERROR', message: e.message ?? `Website trả lỗi (HTTP ${res.status})` })
+    const e = (json ?? {}) as Partial<WpErrorBody>
+    throw new ApiError(res.status, { code: e.code ?? 'GATEWAY_ERROR', message: e.message ?? `Website từ chối (HTTP ${res.status})`, details: e.data?.details })
   }
+  if (json === null) throw new ApiError(res.status, { code: 'GATEWAY_ERROR', message: `Website trả lời không đọc được (HTTP ${res.status})` })
   return json as T
 }
 
-export const wpRest = {
-  get: <T>(path: string, query?: Query, signal?: AbortSignal) => send<T>('GET', path, { query, signal }),
-  post: <T>(path: string, body: unknown) => send<T>('POST', path, { body }),
-}
+/** Viết gọn cho GET / POST JSON (các màn Sổ CSKH, nhật ký, cài đặt, giao diện, đào tạo). */
+wpRest.get = <T>(path: string, query?: WpRestOptions['query'], signal?: AbortSignal): Promise<T> => wpRest<T>(path, { query, signal })
+wpRest.post = <T>(path: string, body: unknown): Promise<T> => wpRest<T>(path, { method: 'POST', body })
