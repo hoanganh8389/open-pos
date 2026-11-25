@@ -30,11 +30,18 @@ export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
   'pos-training': 'training',
   'pos-vietinbank-transactions': 'payments', // [2026-11-25 Võ Hoàng] tab ghim Quản lý giao dịch thanh toán
   'pos-viettel-tax': 'einvoice-status', // [2026-11-25 Võ Hoàng] Kiểm tra gửi thuế
+  // [2026-11-25 Võ Hoàng] kho: báo cáo tồn kho, sổ kho theo mặt hàng, thẻ kho chi tiết, phiếu xuất điều chỉnh
+  'pos-stock-report': 'stock-report',
+  'pos-stock-ledger': 'stock-ledger',
+  'pos-stock-card': 'stock-card',
+  'pos-adjustment-export': 'adjustment-export',
+  'pos-adjustment-export-create': 'adjustment-export',
 }
 export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' | 'overview' | 'shift'
   | 'sales-report' | 'sales-summary' | 'sales-collection' | 'category-sales' | 'daily-sales'
   | 'selling-policies' | 'cskh-log' | 'activity-log' | 'settings' | 'shop-theme' | 'training'
   | 'payments' | 'einvoice-status' | 'qr-config'
+  | 'stock-report' | 'stock-ledger' | 'stock-card' | 'adjustment-export'
 
 /** Mục menu không phải trang (url là `#…`) nhưng có màn React — vd "Cấu hình QR và bill bán hàng" (#tgs-qr-config, modal màn cũ). */
 export const REACT_ROUTE_BY_HASH: Record<string, ReactRoute> = {

@@ -129,6 +129,12 @@ final class TGS_POS_React_Shell
         'pos-training.php'         => 'training',
         'pos-vietinbank-transactions.php' => 'payments', // [2026-11-25 Võ Hoàng] giao dịch thanh toán (tab ghim)
         'pos-viettel-tax.php'     => 'einvoice-status', // [2026-11-25 Võ Hoàng] kiểm tra gửi thuế
+        // [2026-11-25 Võ Hoàng] kho: báo cáo tồn kho, sổ kho theo mặt hàng, thẻ kho chi tiết (?sku=), phiếu xuất điều chỉnh
+        'pos-stock-report.php'             => 'stock-report',
+        'pos-stock-ledger.php'             => 'stock-ledger',
+        'pos-stock-card.php'               => 'stock-card',
+        'pos-adjustment-export-list.php'   => 'adjustment-export',
+        'pos-adjustment-export.php'        => 'adjustment-export',
     ];
 
     public static function legacy_route($template)

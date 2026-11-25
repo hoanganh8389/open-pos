@@ -1,0 +1,366 @@
+// [2026-11-25 Võ Hoàng] Màn Phiếu xuất điều chỉnh (thay pos-adjustment-export-list.php; tạo phiếu chạy đúng handler AJAX cũ) (đóng góp)
+import { useMemo, useState } from 'react'
+import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { khoTonXuat, type AdjListQuery, type AdjRow, type AdjUnit } from '@/api/khoTonXuat'
+import { useAdjContext, useAdjCreate, useAdjDetail, useAdjList, useAdjProducts } from '@/api/hooks/khoTonXuat'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Textarea } from '@/components/ui/textarea'
+import { downloadXlsx, fileStamp } from '@/shared/excel'
+import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
+import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { DataTable, EmptyRow, PageShell, Select } from '@/shared/ui/page'
+import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
+import { adjDateTime, adjDetailSheetRows, adjListSheetRows, adjStatus, num } from './khoRows'
+import { useDebounced } from './useDebounced'
+
+// Như trang cũ (pos-adjustment-export-list.php + AJAX tgs_pos_adj_export_*): danh sách phiếu của cửa hàng (mã, lý do, trạng thái,
+// SL dòng, tổng SL, ngày tạo; lọc từng cột ở máy chủ; 50 phiếu / trang; Xuất Excel lấy MỌI trang), bấm phiếu → chi tiết (Xuất
+// Excel), "+ Tạo phiếu mới": mã phiếu xem trước, lý do xuất (danh sách của máy chủ, mặc định XSD1), ghi chú, tìm mã được xuất điều
+// chỉnh, SL + ĐVT (nhiều ĐVT thì chọn), xoá dòng, tổng. Tạo phiếu = ĐÚNG handler AJAX cũ (phiếu đã duyệt, trừ tồn ngay, máy chủ
+// tự quy đổi ĐVT và kiểm tồn) — trang cũ không có duyệt / huỷ phiếu nên màn này cũng không có.
+
+type FilterKey = 'code' | 'reason' | 'status' | 'items' | 'quantity' | 'created'
+
+export default function AdjustmentExportPage() {
+  const [page, setPage] = useState(1)
+  const [filters, setFilters] = useState<Partial<Record<FilterKey, string>>>({})
+  const debounced = useDebounced(filters, 300)
+  const query: AdjListQuery = useMemo(() => ({ page, ...debounced }), [page, debounced])
+  const list = useAdjList(query)
+  const [detailId, setDetailId] = useState<number | null>(null)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const pag = list.data?.pagination
+  const rows = list.data?.rows ?? []
+  const setFilter = (key: FilterKey) => (value: string) => {
+    setFilters((f) => ({ ...f, [key]: value }))
+    setPage(1)
+  }
+
+  async function exportAll() {
+    setExporting(true)
+    try {
+      const all: AdjRow[] = []
+      for (let p = 1, last = 1; p <= last; p++) {
+        const res = await khoTonXuat.adjList({ ...debounced, page: p })
+        all.push(...res.rows)
+        last = Math.max(1, res.pagination.total_pages)
+      }
+      if (!all.length) return toast.info('Không có phiếu nào để xuất.')
+      await downloadXlsx(`danh-sach-xuat-dieu-chinh-${fileStamp()}.xlsx`, 'Xuất điều chỉnh', adjListSheetRows(all), [6, 26, 40, 14, 10, 10, 22])
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Không lấy được danh sách xuất điều chỉnh.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  return (
+    <PageShell
+      title="Phiếu xuất điều chỉnh"
+      note="Theo dõi hàng xuất sử dụng, marketing và các lý do điều chỉnh khác."
+      actions={
+        <>
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <Plus /> Tạo phiếu mới
+          </Button>
+          <ExportButton busy={exporting} onClick={() => void exportAll()} />
+          <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
+        </>
+      }
+    >
+      <PageState ready={!!list.data} error={list.error} errorTitle="Không tải được danh sách phiếu" onRetry={() => void list.refetch()}>
+        <DataTable>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Mã phiếu</TableHead>
+              <TableHead>Lý do xuất</TableHead>
+              <TableHead>Trạng thái</TableHead>
+              <TableHead className="text-right">SL dòng</TableHead>
+              <TableHead className="text-right">Tổng SL</TableHead>
+              <TableHead>Ngày tạo</TableHead>
+            </TableRow>
+            <TableRow className="hover:bg-transparent">
+              <TableHead><ColumnFilterInput label="Lọc mã phiếu" value={filters.code} onChange={setFilter('code')} /></TableHead>
+              <TableHead><ColumnFilterInput label="Lọc lý do xuất" value={filters.reason} onChange={setFilter('reason')} /></TableHead>
+              <TableHead><ColumnFilterInput label="Lọc trạng thái" value={filters.status} onChange={setFilter('status')} /></TableHead>
+              <TableHead><ColumnFilterInput label="Lọc SL dòng" value={filters.items} onChange={setFilter('items')} /></TableHead>
+              <TableHead><ColumnFilterInput label="Lọc tổng SL" value={filters.quantity} onChange={setFilter('quantity')} /></TableHead>
+              <TableHead><ColumnFilterInput label="Lọc ngày tạo" placeholder="dd/mm/yyyy" value={filters.created} onChange={setFilter('created')} /></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.length === 0 && <EmptyRow colSpan={6}>Chưa có phiếu xuất điều chỉnh.</EmptyRow>}
+            {rows.map((r) => {
+              const st = adjStatus(r.status)
+              return (
+                <TableRow key={String(r.po_id)} className="cursor-pointer" tabIndex={0} title="Bấm để xem chi tiết phiếu"
+                  onClick={() => setDetailId(Number(r.po_id))}
+                  onKeyDown={(e) => e.key === 'Enter' && setDetailId(Number(r.po_id))}>
+                  <TableCell className="font-medium">{r.po_code}</TableCell>
+                  <TableCell>{r.export_reason_label}</TableCell>
+                  <TableCell><Badge variant={st.tone}>{st.label}</Badge></TableCell>
+                  <TableCell className="text-right">{num(r.total_items)}</TableCell>
+                  <TableCell className="text-right">{num(r.total_quantity)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{adjDateTime(r.created_at)}</TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </DataTable>
+        {pag && (
+          <nav aria-label="Phân trang" className="flex items-center justify-end gap-2 text-sm">
+            <span className="text-muted-foreground">{num(pag.total)} phiếu · Trang {pag.page} / {pag.total_pages}</span>
+            <Button size="icon-xs" variant="outline" aria-label="Trang trước" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+              <ChevronLeft />
+            </Button>
+            <Button size="icon-xs" variant="outline" aria-label="Trang sau" disabled={page >= pag.total_pages} onClick={() => setPage((p) => p + 1)}>
+              <ChevronRight />
+            </Button>
+          </nav>
+        )}
+      </PageState>
+
+      <DetailDialog poId={detailId} onClose={() => setDetailId(null)} />
+      {createOpen && <CreateDialog onClose={() => setCreateOpen(false)} />}
+    </PageShell>
+  )
+}
+
+function DetailDialog({ poId, onClose }: { poId: number | null; onClose: () => void }) {
+  const detail = useAdjDetail(poId)
+  const d = detail.data
+  const totalQty = d ? d.items.reduce((s, it) => s + (Number(it.quantity) || 0), 0) : 0
+
+  async function exportExcel() {
+    if (!d) return
+    try {
+      await downloadXlsx(`${d.header.po_code || 'chi-tiet-xuat-dieu-chinh'}.xlsx`, 'Chi tiết', adjDetailSheetRows(d), [10, 16, 44, 10, 10])
+    } catch {
+      toast.error('Không xuất được Excel.')
+    }
+  }
+
+  return (
+    <Dialog open={poId !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-4xl">
+        <DialogHeader>
+          <DialogTitle>{d ? `Chi tiết phiếu ${d.header.po_code}` : 'Chi tiết phiếu'}</DialogTitle>
+          <DialogDescription>{d ? `PO ID: ${d.header.po_id}` : ''}</DialogDescription>
+        </DialogHeader>
+        {detail.isLoading && <LoadingState>Đang tải...</LoadingState>}
+        {detail.error && <ErrorState title="Không tải được chi tiết phiếu." error={detail.error} />}
+        {d && (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-1 gap-1 text-sm md:grid-cols-2">
+              <div><span className="font-semibold">Mã phiếu:</span> {d.header.po_code}</div>
+              <div><span className="font-semibold">Trạng thái:</span> <Badge variant={adjStatus(d.header.status).tone}>{adjStatus(d.header.status).label}</Badge></div>
+              <div><span className="font-semibold">Lý do xuất:</span> {d.header.export_reason_label}</div>
+              <div><span className="font-semibold">Ngày tạo:</span> {adjDateTime(d.header.created_at)}</div>
+              <div className="md:col-span-2"><span className="font-semibold">Ghi chú:</span> {d.header.note || '-'}</div>
+            </div>
+            <div className="flex justify-end">
+              <ExportButton onClick={() => void exportExcel()} />
+            </div>
+            <DataTable>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>STT</TableHead>
+                  <TableHead>Mã hàng</TableHead>
+                  <TableHead>Tên hàng</TableHead>
+                  <TableHead className="text-right">SL</TableHead>
+                  <TableHead>ĐVT</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {d.items.length === 0 && <EmptyRow colSpan={5}>Không có dòng sản phẩm.</EmptyRow>}
+                {d.items.map((it, i) => (
+                  <TableRow key={`${String(it.item_id)}-${i}`}>
+                    <TableCell className="text-muted-foreground">{i + 1}</TableCell>
+                    <TableCell>{it.product_sku}</TableCell>
+                    <TableCell>{it.product_name}</TableCell>
+                    <TableCell className="text-right">{num(it.quantity)}</TableCell>
+                    <TableCell>{it.unit}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              <TableFooter>
+                <TableRow>
+                  <TableCell colSpan={3}>Tổng: {d.items.length} dòng</TableCell>
+                  <TableCell className="text-right">{num(totalQty)}</TableCell>
+                  <TableCell />
+                </TableRow>
+              </TableFooter>
+            </DataTable>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+type DraftLine = { sku: string; name: string; units: AdjUnit[]; unit: string; qty: string }
+
+/** Ratio của ĐVT đang chọn (máy chủ vẫn tự tra lại theo bảng ĐVT — không tin số gửi lên). */
+const ratioOf = (l: DraftLine) => Number(l.units.find((u) => u.unit === l.unit)?.ratio) || 1
+
+function CreateDialog({ onClose }: { onClose: () => void }) {
+  const ctx = useAdjContext()
+  const create = useAdjCreate()
+  const reasons = useMemo(() => Object.entries(ctx.data?.reason_options ?? {}), [ctx.data])
+  const [reason, setReason] = useState('')
+  const [note, setNote] = useState('')
+  const [lines, setLines] = useState<DraftLine[]>([])
+  const [text, setText] = useState('')
+  const query = useDebounced(text.trim(), 220)
+  const products = useAdjProducts(query)
+  // Lý do mặc định: XSD1 (xuất sử dụng) nếu có, không thì dòng đầu — như trang cũ.
+  const reasonKey = reason || (ctx.data?.reason_options?.XSD1 !== undefined ? 'XSD1' : (reasons[0]?.[0] ?? 'XSD1'))
+  const totalQty = lines.reduce((s, l) => s + (parseFloat(l.qty) || 0), 0)
+
+  function addProduct(p: { sku: string; name: string; unit: string; units: AdjUnit[] }) {
+    setLines((ls) => {
+      const i = ls.findIndex((l) => l.sku === p.sku)
+      if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, qty: String((parseFloat(l.qty) || 0) + 1) } : l))
+      const units = p.units.length ? p.units : [{ unit: p.unit, ratio: 1, is_default: 1 }]
+      const def = units.find((u) => Number(u.is_default) === 1) ?? units[0]!
+      return [...ls, { sku: p.sku, name: p.name, units, unit: def.unit, qty: '1' }]
+    })
+    setText('')
+  }
+  const patch = (i: number, p: Partial<DraftLine>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)))
+
+  function submit() {
+    const items = lines
+      .map((l) => ({ sku: l.sku, name: l.name, unit: l.unit, unit_ratio: ratioOf(l), quantity: parseFloat(l.qty) || 0 }))
+      .filter((it) => it.sku && it.quantity > 0)
+    if (!items.length) {
+      toast.error('Vui lòng thêm ít nhất 1 sản phẩm hợp lệ.')
+      return
+    }
+    create.mutate(
+      { reason_key: reasonKey, note: note.trim(), items },
+      {
+        onSuccess: (res) => {
+          toast.success(`Đã tạo phiếu ${res.po_code ?? ''}`.trim())
+          onClose()
+        },
+        onError: (e) => toast.error(e instanceof Error && e.message ? e.message : 'Không thể tạo phiếu xuất điều chỉnh.'),
+      },
+    )
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && !create.isPending && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-5xl">
+        <DialogHeader>
+          <DialogTitle>Tạo phiếu xuất điều chỉnh mới</DialogTitle>
+          <DialogDescription>Xuất các hàng shop sử dụng nhưng không bán. Phiếu được duyệt và trừ tồn ngay khi tạo.</DialogDescription>
+        </DialogHeader>
+        {ctx.error && <ErrorState title="Không thể tải thông tin shop." error={ctx.error} />}
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:col-span-2">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="adj-code">Mã phiếu</Label>
+              <Input id="adj-code" readOnly value={ctx.data?.code_preview ?? ''} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="adj-reason">Lý do xuất</Label>
+              <Select id="adj-reason" value={reasonKey} onChange={(e) => setReason(e.target.value)}>
+                {reasons.map(([code, label]) => (
+                  <option key={code} value={code}>{label ? `${code} - ${label}` : code}</option>
+                ))}
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1 md:col-span-2">
+              <Label htmlFor="adj-note">Ghi chú</Label>
+              <Textarea id="adj-note" rows={2} placeholder="Diễn giải lý do xuất..." value={note} onChange={(e) => setNote(e.target.value)} />
+            </div>
+          </div>
+          <div className="relative flex flex-col gap-1">
+            <Label htmlFor="adj-search">Tìm sản phẩm</Label>
+            <Input id="adj-search" type="search" autoComplete="off" placeholder="Nhập mã hàng hoặc tên sản phẩm..." value={text}
+              onChange={(e) => setText(e.target.value)} />
+            {query && (
+              <div role="listbox" aria-label="Kết quả tìm sản phẩm" className="absolute top-full z-30 mt-1 max-h-72 w-full overflow-auto rounded-lg border bg-popover shadow-lg">
+                {products.isLoading && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Đang tìm...</p>}
+                {products.error && <p className="px-3 py-2 text-sm text-destructive">Không thể tìm kiếm, vui lòng thử lại</p>}
+                {products.data && products.data.rows.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">Không tìm thấy sản phẩm phù hợp</p>}
+                {products.data?.rows.map((p) => (
+                  <Button key={p.sku} role="option" aria-selected={false} variant="ghost"
+                    className="h-auto w-full flex-col items-start rounded-none border-b px-2 py-1 text-left last:border-0"
+                    onClick={() => addProduct(p)}>
+                    <span className="text-sm font-medium">{p.name}</span>
+                    <span className="text-xs text-muted-foreground">Mã hàng: {p.sku} | ĐVT: {p.unit || '-'} | Tồn: {num(p.qty)}</span>
+                  </Button>
+                ))}
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">{[ctx.data?.current_shop_name, ctx.data?.current_shop_address].filter(Boolean).join(' - ')}</p>
+          </div>
+        </div>
+
+        <DataTable className="max-h-[50vh]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-12">STT</TableHead>
+              <TableHead>Mã hàng</TableHead>
+              <TableHead>Tên hàng</TableHead>
+              <TableHead className="w-28 text-right">SL</TableHead>
+              <TableHead className="w-28">ĐVT</TableHead>
+              <TableHead className="w-12" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {lines.length === 0 && <EmptyRow colSpan={6}>Chưa có sản phẩm. Hãy tìm sản phẩm ở ô tìm kiếm phía trên.</EmptyRow>}
+            {lines.map((l, i) => (
+              <TableRow key={l.sku}>
+                <TableCell className="text-muted-foreground">{i + 1}</TableCell>
+                <TableCell>{l.sku}</TableCell>
+                <TableCell>{l.name}</TableCell>
+                <TableCell>
+                  <Input type="number" min={0} step={1} aria-label={`Số lượng ${l.sku}`} className="h-7 text-right" value={l.qty} placeholder="0"
+                    onChange={(e) => patch(i, { qty: e.target.value })} />
+                </TableCell>
+                <TableCell>
+                  {l.units.length > 1 ? (
+                    <Select aria-label={`ĐVT ${l.sku}`} className="h-7 w-full" value={l.unit} onChange={(e) => patch(i, { unit: e.target.value })}>
+                      {l.units.map((u) => (
+                        <option key={u.unit} value={u.unit}>{u.unit}</option>
+                      ))}
+                    </Select>
+                  ) : (
+                    l.unit
+                  )}
+                </TableCell>
+                <TableCell>
+                  <Button size="icon-xs" variant="ghost" aria-label={`Xóa ${l.sku}`} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>
+                    <Trash2 />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell colSpan={3}>{lines.length} dòng</TableCell>
+              <TableCell className="text-right">{num(totalQty)}</TableCell>
+              <TableCell colSpan={2} />
+            </TableRow>
+          </TableFooter>
+        </DataTable>
+
+        <DialogFooter className="items-center sm:justify-between">
+          <span className="text-sm text-muted-foreground">Tổng số dòng SKU: <b>{lines.length}</b></span>
+          <Button onClick={submit} disabled={create.isPending}>{create.isPending ? 'Đang tạo phiếu…' : 'Tạo phiếu xuất điều chỉnh'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

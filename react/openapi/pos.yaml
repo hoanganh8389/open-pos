@@ -1013,6 +1013,162 @@ paths:
               schema: { $ref: '#/components/schemas/WpQrConfigSaveResult' }
         '422': { $ref: '#/components/responses/WpError' }
 
+  # [2026-11-25 Võ Hoàng] Màn kho React (TGS_POS_Kho_Ton_Xuat_Rest): báo cáo tồn kho, sổ kho theo mặt hàng, thẻ kho chi tiết,
+  # phiếu xuất điều chỉnh. Số liệu sổ kho của website (local_ledger đã duyệt + chuyển kho global) — cùng nguồn trang cũ.
+  /tgs-pos/v1/stock-report:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Báo cáo tồn kho — mọi mã có dòng sổ kho (TGS_POS_Stock_Report_Service::get_rows, như AJAX tgs_pos_stock_report)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Tồn từng mã
+          content: { application/json: { schema: { $ref: '#/components/schemas/KhoStockReport' } } }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+        '503': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-report/moved:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Kiểm đặc biệt — mã có phát sinh ở sổ kho trong kỳ (TGS_POS_BCTK_Sales_Service::moved_skus)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Mã có phát sinh
+          content: { application/json: { schema: { $ref: '#/components/schemas/KhoMovedSkus' } } }
+        '400': { $ref: '#/components/responses/WpError' }
+        '503': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-ledger:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Sổ kho theo mặt hàng (TGS_POS_BCTK_Sales_Service::ledger, như AJAX tgs_pos_stock_ledger_report)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Nhập / xuất từng mã trong kỳ
+          content: { application/json: { schema: { $ref: '#/components/schemas/KhoLedgerReport' } } }
+        '400': { $ref: '#/components/responses/WpError' }
+        '503': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-card:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Thẻ kho chi tiết một mã (TGS_POS_BCTK_Sales_Service::stock_card, như AJAX tgs_pos_stock_card_report)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: sku, in: query, required: true, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Giao dịch + tồn lũy kế
+          content: { application/json: { schema: { $ref: '#/components/schemas/KhoStockCard' } } }
+        '422': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-card/doc/{ledgerId}:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Chi tiết phiếu (cha) từ một dòng thẻ kho (TGS_POS_BCTK_Sales_Service::doc_detail)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: ledgerId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Phiếu
+          content: { application/json: { schema: { $ref: '#/components/schemas/KhoStockDoc' } } }
+        '404': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-card/search:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Tìm mã cho thẻ kho (handler AJAX tgs_pos_stock_card_search — không giới hạn vật tư / bán lẻ)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: query, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Tối đa 15 mã
+          content: { application/json: { schema: { $ref: '#/components/schemas/KhoSkuSearch' } } }
+  /tgs-pos/v1/adjustment-export/context:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Mã phiếu xem trước, lý do xuất, cửa hàng (handler AJAX tgs_pos_adj_export_get_context)
+      security: [{ wpCookie: [] }]
+      responses:
+        '200':
+          description: Ngữ cảnh tạo phiếu
+          content: { application/json: { schema: { $ref: '#/components/schemas/AdjExportContext' } } }
+  /tgs-pos/v1/adjustment-export/products:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Mã được xuất điều chỉnh (HTsoft MHTID=5 hoặc BIT1=1) + ĐVT quy đổi (handler AJAX tgs_pos_adj_export_search_products)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: query, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Mã hàng
+          content: { application/json: { schema: { $ref: '#/components/schemas/AdjExportProducts' } } }
+  /tgs-pos/v1/adjustment-export:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Danh sách phiếu xuất điều chỉnh của cửa hàng, 50 phiếu / trang, lọc cột ở máy chủ (handler AJAX tgs_pos_adj_export_list_requests)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: code, in: query, schema: { type: string } }
+        - { name: reason, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: items, in: query, schema: { type: string } }
+        - { name: quantity, in: query, schema: { type: string } }
+        - { name: created, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Một trang phiếu
+          content: { application/json: { schema: { $ref: '#/components/schemas/AdjExportList' } } }
+    post:
+      tags: [WP — kho]
+      summary: Tạo phiếu xuất điều chỉnh (đã duyệt, trừ tồn ngay) — chạy đúng handler AJAX tgs_pos_adj_export_create_request
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AdjExportDraft' } } }
+      responses:
+        '200':
+          description: Đã tạo
+          content: { application/json: { schema: { $ref: '#/components/schemas/AdjExportCreated' } } }
+        '422': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/adjustment-export/{poId}:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Chi tiết phiếu xuất điều chỉnh (handler AJAX tgs_pos_adj_export_get_request_detail)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: poId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Phiếu + dòng hàng
+          content: { application/json: { schema: { $ref: '#/components/schemas/AdjExportDetail' } } }
+        '403': { $ref: '#/components/responses/WpError' }
+        '422': { $ref: '#/components/responses/WpError' }
+
 components:
   securitySchemes:
     wpCookie: { type: apiKey, in: header, name: X-WP-Nonce, description: 'Cookie đăng nhập WP + nonce wp_rest' }
@@ -2647,3 +2803,251 @@ components:
             bill_image_url: { type: string }
             submitted_by: { type: string }
             submitted_at: { type: string }
+
+    # [2026-11-25 Võ Hoàng] Màn kho React — khoá snake_case như dữ liệu AJAX cũ. Số đọc thẳng từ DB (wpdb) có thể là chuỗi.
+    KhoSaleQtyParts:
+      type: object
+      properties:
+        n: { type: string }
+        u: { type: string }
+        r: { type: string }
+        ru: { type: string }
+        neg: { type: boolean }
+    KhoStockRow:
+      type: object
+      required: [sku, name, qty, unit]
+      properties:
+        sku: { type: string }
+        name: { type: string }
+        alias: { type: string }
+        qty: { type: number, description: Tồn theo ĐVT nhỏ nhất }
+        price: { type: number }
+        amount: { type: number }
+        in_transit: { type: number }
+        max: { type: [number, 'null'] }
+        min: { type: [number, 'null'] }
+        need: { type: [number, 'null'] }
+        unit: { type: string }
+        sale_unit: { type: string }
+        sale_unit_ratio: { type: number }
+        sale_qty_parts: { $ref: '#/components/schemas/KhoSaleQtyParts' }
+        sale_qty_text: { type: string }
+        strategic_groups: { type: array, items: { type: string } }
+        strategic_group_path: { type: string }
+        strategic_sort_order: { type: integer }
+    KhoStockReport:
+      type: object
+      required: [rows]
+      properties:
+        rows: { type: array, items: { $ref: '#/components/schemas/KhoStockRow' } }
+        shop: { type: string }
+    KhoMovedItem:
+      type: object
+      required: [lines, summary]
+      properties:
+        lines: { type: integer }
+        summary: { type: string }
+        ton_dau: { type: number }
+        ton_cuoi: { type: number }
+    KhoMovedSkus:
+      type: object
+      required: [from, to, items]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        items: { type: object, additionalProperties: { $ref: '#/components/schemas/KhoMovedItem' } }
+    KhoLedgerRow:
+      type: object
+      required: [sku, ten, ton_dau, nhap, nhap_lai, nhap_nb, xuat_nb, xuat_ban, xuat_tra, xuat_dc, dc_signed, khac, ton_cuoi, dvt]
+      properties:
+        sku: { type: string }
+        ten: { type: string }
+        ton_dau: { type: number }
+        nhap: { type: number }
+        nhap_lai: { type: number }
+        nhap_nb: { type: number }
+        xuat_nb: { type: number }
+        xuat_ban: { type: number }
+        xuat_tra: { type: number }
+        xuat_dc: { type: number }
+        dc_signed: { type: number }
+        khac: { type: number }
+        ton_cuoi: { type: number }
+        dvt: { type: string }
+    KhoLedgerReport:
+      type: object
+      required: [from, to, rows]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        shop: { type: string }
+        rows: { type: array, items: { $ref: '#/components/schemas/KhoLedgerRow' } }
+    KhoStockCardRow:
+      type: object
+      required: [ngay, phieu, phieu_id, dien_giai, nhap, xuat, don_gia, ton_luy_ke]
+      properties:
+        ngay: { type: string }
+        phieu: { type: string }
+        phieu_id: { type: integer }
+        code_source: { type: string }
+        dien_giai: { type: string }
+        nhap: { type: number }
+        xuat: { type: number }
+        don_gia: { type: number }
+        ton_luy_ke: { type: number }
+    KhoStockCard:
+      type: object
+      required: [ton_dau, ton_cuoi, rows]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        ton_dau: { type: number }
+        ton_cuoi: { type: number }
+        rows: { type: array, items: { $ref: '#/components/schemas/KhoStockCardRow' } }
+        product:
+          type: [object, 'null']
+          properties:
+            sku: { type: string }
+            ten: { type: string }
+            dvt: { type: string }
+    KhoStockDocItem:
+      type: object
+      required: [sku, qty]
+      properties:
+        sku: { type: string }
+        ten: { type: string }
+        dvt: { type: [string, 'null'] }
+        qty: { type: number }
+        price: { type: number }
+        item_type: { type: [string, integer] }
+    KhoStockDoc:
+      type: object
+      required: [code, type_label, items]
+      properties:
+        code: { type: string }
+        type_label: { type: string }
+        ngay: { type: string }
+        code_source: { type: string }
+        note: { type: string }
+        total: { type: number }
+        khach:
+          type: object
+          properties:
+            ma: { type: string }
+            ten: { type: string }
+            dt: { type: string }
+        items: { type: array, items: { $ref: '#/components/schemas/KhoStockDocItem' } }
+    KhoSkuSearch:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [sku, name]
+            properties:
+              sku: { type: string }
+              name: { type: string }
+              unit: { type: string }
+              qty: { type: number }
+    AdjExportContext:
+      type: object
+      required: [code_preview, reason_options]
+      properties:
+        current_blog_id: { type: integer }
+        current_shop_name: { type: string }
+        current_shop_address: { type: string }
+        shop_code: { type: string }
+        code_preview: { type: string }
+        reason_options: { type: object, additionalProperties: { type: string }, description: 'Mã lý do → tên (XSD1, XMKT1, XDC…)' }
+    AdjExportUnit:
+      type: object
+      required: [unit, ratio]
+      properties:
+        unit: { type: string }
+        ratio: { type: number, description: Số ĐVT gốc trong 1 ĐVT này }
+        is_default: { type: integer }
+    AdjExportProduct:
+      type: object
+      required: [sku, name, unit, units, qty]
+      properties:
+        product_id: { type: integer }
+        sku: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        units: { type: array, items: { $ref: '#/components/schemas/AdjExportUnit' } }
+        qty: { type: number }
+    AdjExportProducts:
+      type: object
+      required: [rows]
+      properties:
+        rows: { type: array, items: { $ref: '#/components/schemas/AdjExportProduct' } }
+    AdjExportRow:
+      type: object
+      required: [po_id, po_code, status]
+      properties:
+        po_id: { type: [string, integer] }
+        po_code: { type: string }
+        status: { type: string }
+        export_reason_key: { type: string }
+        export_reason_label: { type: string }
+        note: { type: string }
+        total_items: { type: [string, number] }
+        total_quantity: { type: [string, number] }
+        created_at: { type: string }
+    AdjExportList:
+      type: object
+      required: [rows, pagination]
+      properties:
+        rows: { type: array, items: { $ref: '#/components/schemas/AdjExportRow' } }
+        pagination:
+          type: object
+          required: [page, total, total_pages]
+          properties:
+            page: { type: integer }
+            per_page: { type: integer }
+            total: { type: integer }
+            total_pages: { type: integer }
+    AdjExportDetailItem:
+      type: object
+      required: [product_sku, product_name, quantity]
+      properties:
+        item_id: { type: [string, integer] }
+        product_sku: { type: string }
+        product_name: { type: string }
+        quantity: { type: [string, number] }
+        current_stock: { type: [string, number] }
+        note: { type: string }
+        unit: { type: string }
+    AdjExportDetail:
+      type: object
+      required: [header, items]
+      properties:
+        header: { $ref: '#/components/schemas/AdjExportRow' }
+        items: { type: array, items: { $ref: '#/components/schemas/AdjExportDetailItem' } }
+    AdjExportDraftItem:
+      type: object
+      required: [sku, quantity]
+      properties:
+        sku: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        unit_ratio: { type: number }
+        quantity: { type: number, description: Số lượng theo ĐVT đã chọn (máy chủ quy về ĐVT gốc theo bảng ĐVT) }
+    AdjExportDraft:
+      type: object
+      required: [reason_key, items]
+      properties:
+        reason_key: { type: string }
+        note: { type: string }
+        items: { type: array, items: { $ref: '#/components/schemas/AdjExportDraftItem' } }
+    AdjExportCreated:
+      type: object
+      required: [po_id, po_code, message]
+      properties:
+        po_id: { type: integer }
+        po_code: { type: string }
+        export_ledger_id: { type: integer }
+        message: { type: string }
+        list_url: { type: string }

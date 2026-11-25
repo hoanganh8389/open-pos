@@ -1,0 +1,259 @@
+// [2026-11-25 Võ Hoàng] Màn Báo cáo tồn kho (thay pos-stock-report.php, số liệu sổ kho website như trang cũ) (đóng góp)
+import { useMemo, useState } from 'react'
+import { ClipboardCheck, ListChecks } from 'lucide-react'
+import { toast } from 'sonner'
+import { khoTonXuat, type MovedItem } from '@/api/khoTonXuat'
+import { useStockReport } from '@/api/hooks/khoTonXuat'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { localBusinessDate } from '@/features/checkout/checkout'
+import { downloadXlsx, fileStamp } from '@/shared/excel'
+import { filterByColumns, type ColumnFilters } from '@/shared/table/columnFilter'
+import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
+import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { DataTable, DateRange, EmptyRow, PageShell, Section } from '@/shared/ui/page'
+import { PageState } from '@/shared/ui/states'
+import { cn } from '@/lib/utils'
+import {
+  STOCK_FILTER_COLUMNS, filterStock, groupOptions, matchText, money, num, optNum, rangeLabel, specialFileName, specialSheetRows,
+  stockSheetRows, stockTotals,
+} from './khoRows'
+
+// Như trang cũ (pos-stock-report.php + assets/js/pos-stock-report.js): tồn từng mã theo sổ kho của website (12 cột, chân bảng
+// cộng), lọc theo nhóm hàng chiến lược (chọn nhiều, tìm tên nhóm, chọn tất cả), "Kiểm tổng cửa hàng" (lấy tồn mới nhất toàn bộ mã),
+// "Kiểm đặc biệt" (khoảng ngày, mặc định hôm nay: LẤY LẠI tồn mới nhất + chỉ giữ mã có phát sinh ở sổ kho, tự tải Excel danh sách
+// kiểm), "Xuất đầy đủ" (mọi cột). Thêm: lọc từng cột ngay trên máy (như các màn React khác). Cây nhóm nhiều cấp của trang cũ hiện
+// thành danh sách phẳng (đường dẫn nhóm ghi kèm), ô "SL theo ĐVT bán" giữ cách tách số / ĐVT / phần lẻ.
+
+type Special = { items: Record<string, MovedItem>; from: string; to: string }
+
+export default function StockReportPage() {
+  const today = localBusinessDate()
+  const report = useStockReport()
+  const [groups, setGroups] = useState<string[]>([])
+  const [groupSearch, setGroupSearch] = useState('')
+  const [range, setRange] = useState({ from: today, to: today })
+  const [special, setSpecial] = useState<Special | null>(null)
+  const [busy, setBusy] = useState<'special' | 'stocktake' | null>(null)
+  const [cols, setCols] = useState<ColumnFilters>({})
+
+  const all = useMemo(() => report.data?.rows ?? [], [report.data])
+  const options = useMemo(() => groupOptions(all), [all])
+  const chosen = useMemo(() => groups.filter((g) => options.some((o) => o.name === g)), [groups, options])
+  const rows = useMemo(
+    () => filterByColumns(filterStock(all, chosen, special?.items ?? null), STOCK_FILTER_COLUMNS, cols),
+    [all, chosen, special, cols],
+  )
+  const totals = useMemo(() => stockTotals(rows), [rows])
+  const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
+  const toggleGroup = (name: string, on: boolean) => setGroups((g) => (on ? [...new Set([...g, name])] : g.filter((x) => x !== name)))
+  const allChecked = options.length > 0 && chosen.length === options.length
+
+  /** Kiểm tổng: tải lại đầy đủ tồn mới nhất, bỏ chế độ Kiểm đặc biệt (không tạo Excel — như trang cũ). */
+  async function stocktake() {
+    setSpecial(null)
+    setBusy('stocktake')
+    const res = await report.refetch()
+    setBusy(null)
+    if (res.isError) toast.error('Không tải được tồn kho mới nhất.')
+  }
+
+  /** Kiểm đặc biệt: LUÔN lấy mới cả tồn kho lẫn mã phát sinh (song song), rồi lọc bảng + tải Excel danh sách kiểm. */
+  async function runSpecial() {
+    const from = range.from || today
+    const to = range.to || from
+    setSpecial(null)
+    setBusy('special')
+    try {
+      const [fresh, moved] = await Promise.all([report.refetch(), khoTonXuat.movedSkus({ from, to })])
+      if (fresh.isError || !fresh.data) throw new Error('Không tải được tồn kho mới nhất — chưa xuất danh sách kiểm.')
+      const items = moved.items ?? {}
+      const label = rangeLabel(moved.from || from, moved.to || to)
+      if (!Object.keys(items).length) {
+        toast.info(`Không có mã hàng nào phát sinh ở sổ kho ${label} — không cần kiểm đặc biệt.`)
+        return
+      }
+      const next = { items, from: moved.from || from, to: moved.to || to }
+      setSpecial(next)
+      const shown = filterStock(fresh.data.rows, chosen, items)
+      if (!shown.length) {
+        toast.info('Không có mã nào để xuất (kiểm tra lại bộ lọc nhóm hàng).')
+        return
+      }
+      await downloadXlsx(specialFileName(next.from, next.to), 'Kiểm đặc biệt', specialSheetRows(shown, items, next.from, next.to), [6, 14, 44, 16, 26, 36, 16])
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Không lấy được mã phát sinh.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function exportFull() {
+    if (!rows.length) return toast.info('Không có dòng nào để xuất.')
+    try {
+      await downloadXlsx(`bao-cao-ton-kho-${fileStamp()}.xlsx`, 'Tồn kho', stockSheetRows(rows), [6, 14, 40, 16, 12, 24, 12, 14, 10, 10, 10, 8])
+    } catch {
+      toast.error('Không xuất được Excel.')
+    }
+  }
+
+  return (
+    <PageShell
+      title="Báo cáo tồn kho"
+      note={report.data?.shop ? `Kho đang xem: ${report.data.shop}` : 'Tồn theo sổ kho của cửa hàng (phiếu đã duyệt).'}
+      actions={
+        <>
+          <Button size="sm" onClick={() => void stocktake()} disabled={busy !== null}
+            title="Danh sách kiểm TOÀN BỘ mã của cửa hàng: lấy tồn mới nhất">
+            <ListChecks /> {busy === 'stocktake' ? 'Đang lấy tồn mới nhất…' : 'Kiểm tổng cửa hàng'}
+          </Button>
+          <ExportButton onClick={() => void exportFull()}>Xuất đầy đủ</ExportButton>
+          <RefreshButton fetching={report.isFetching} onClick={() => void report.refetch()} />
+        </>
+      }
+      filters={
+        <>
+          <span className="text-sm font-medium">Kiểm đặc biệt</span>
+          <DateRange from={range.from} to={range.to} today={today} onChange={(from, to) => setRange({ from, to })} />
+          <Button size="sm" variant="outline" onClick={() => void runSpecial()} disabled={busy !== null}
+            title="Lọc bảng + xuất Excel danh sách kiểm: chỉ các mã có nhập / xuất / điều chỉnh trong kỳ">
+            <ClipboardCheck /> {busy === 'special' ? 'Đang lấy tồn mới nhất…' : 'Kiểm đặc biệt'}
+          </Button>
+          <Badge variant="secondary" className="ml-auto">
+            {report.isError && !report.data ? 'Lỗi tải dữ liệu' : `${rows.length.toLocaleString('vi-VN')} mặt hàng`}
+          </Badge>
+        </>
+      }
+    >
+      <Section
+        title="Nhóm hàng"
+        actions={
+          <>
+            <span className="text-xs text-muted-foreground">{chosen.length ? `${num(chosen.length)} mục đã chọn` : 'Chưa chọn'}</span>
+            <Checkbox aria-label="Chọn hoặc bỏ chọn tất cả nhóm hàng" checked={allChecked ? true : chosen.length ? 'indeterminate' : false}
+              disabled={!options.length} onCheckedChange={(v) => setGroups(v === true ? options.map((o) => o.name) : [])} />
+          </>
+        }
+      >
+        {options.length === 0 ? (
+          <p className="text-xs text-muted-foreground">Chưa có dữ liệu nhóm hàng.</p>
+        ) : (
+          <>
+            <Input type="search" aria-label="Tìm tên nhóm hàng" placeholder="Tìm tên nhóm hàng..." className="h-7 max-w-xs" value={groupSearch}
+              onChange={(e) => setGroupSearch(e.target.value)} />
+            <div className="flex max-h-28 flex-wrap gap-x-4 gap-y-1 overflow-auto">
+              {options.filter((o) => matchText(`${o.path} ${o.name}`, groupSearch)).map((o) => (
+                <label key={o.name} className="flex items-center gap-1.5 text-sm" title={o.path || o.name}>
+                  <Checkbox aria-label={`Chọn nhóm ${o.name}`} checked={chosen.includes(o.name)} onCheckedChange={(v) => toggleGroup(o.name, v === true)} />
+                  {o.name} <span className="text-xs text-muted-foreground">({num(o.count)})</span>
+                </label>
+              ))}
+            </div>
+          </>
+        )}
+      </Section>
+
+      {special && (
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
+          <span className="min-w-0 flex-1">
+            <b>Kiểm đặc biệt</b> — {num(rows.length)} mã có phát sinh ở sổ kho {rangeLabel(special.from, special.to)}
+            {chosen.length ? ' (trong nhóm hàng đang chọn)' : ''}. Mã không có trong danh sách: kỳ này không cần kiểm.
+          </span>
+          <Button size="xs" variant="outline" disabled={busy !== null} onClick={() => void runSpecial()}>Lấy mới &amp; tải lại Excel</Button>
+          <Button size="xs" variant="outline" onClick={() => setSpecial(null)}>Xem tất cả mã</Button>
+        </div>
+      )}
+
+      <PageState
+        ready={!!report.data}
+        error={report.error}
+        errorTitle="Không thể tải báo cáo"
+        onRetry={() => void report.refetch()}
+        loadingText="Đang tải dữ liệu..."
+        empty={all.length === 0}
+        emptyText="Không có dữ liệu tồn kho."
+      >
+        <DataTable>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-12 text-right">STT</TableHead>
+              <TableHead>Mã hàng</TableHead>
+              <TableHead>Tên hàng</TableHead>
+              <TableHead>Alias</TableHead>
+              <TableHead className="text-right" title="Tồn tính theo đơn vị NHỎ NHẤT (hộp, lon, gói…) — cùng đơn vị với cột ĐVT CB">Số lượng (ĐVT nhỏ nhất)</TableHead>
+              <TableHead title="Tồn quy ra đơn vị BÁN chính — phần không đủ 1 đơn vị bán ghi là lẻ theo đơn vị nhỏ nhất">SL theo ĐVT bán</TableHead>
+              <TableHead className="text-right">ĐG CB</TableHead>
+              <TableHead className="text-right">Thành tiền</TableHead>
+              <TableHead className="text-right">SL đi đường</TableHead>
+              <TableHead className="text-right">Tồn max</TableHead>
+              <TableHead className="text-right">SL cần nhập</TableHead>
+              <TableHead>ĐVT CB</TableHead>
+            </TableRow>
+            <TableRow className="hover:bg-transparent">
+              <TableHead />
+              <TableHead><ColumnFilterInput label="Lọc mã hàng" value={cols.sku} onChange={setCol('sku')} /></TableHead>
+              <TableHead><ColumnFilterInput label="Lọc tên hàng" value={cols.name} onChange={setCol('name')} /></TableHead>
+              <TableHead><ColumnFilterInput label="Lọc alias" value={cols.alias} onChange={setCol('alias')} /></TableHead>
+              <TableHead colSpan={7} />
+              <TableHead><ColumnFilterInput label="Lọc ĐVT" value={cols.unit} onChange={setCol('unit')} /></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.length === 0 && <EmptyRow colSpan={12}>Không có dữ liệu tồn kho.</EmptyRow>}
+            {rows.map((r, i) => (
+              <TableRow key={r.sku}>
+                <TableCell className="text-right text-muted-foreground">{i + 1}</TableCell>
+                <TableCell className="font-medium">{r.sku}</TableCell>
+                <TableCell>{r.name}</TableCell>
+                <TableCell className="text-muted-foreground">{r.alias}</TableCell>
+                <TableCell className="text-right font-semibold">{num(r.qty)}</TableCell>
+                <TableCell title={r.sale_qty_text}><SaleQty row={r} /></TableCell>
+                <TableCell className="text-right">{money(r.price)}</TableCell>
+                <TableCell className="text-right">{money(r.amount)}</TableCell>
+                <TableCell className="text-right">{num(r.in_transit)}</TableCell>
+                <TableCell className="text-right">{optNum(r.max)}</TableCell>
+                <TableCell className={cn('text-right', (Number(r.need) || 0) < 0 && 'text-destructive')}>{optNum(r.need)}</TableCell>
+                <TableCell>{r.unit}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+          {rows.length > 0 && (
+            <TableFooter>
+              <TableRow>
+                <TableCell colSpan={4}>Tổng cộng</TableCell>
+                <TableCell className="text-right">{num(totals.qty)}</TableCell>
+                <TableCell colSpan={2} />
+                <TableCell className="text-right">{money(totals.amount)}</TableCell>
+                <TableCell className="text-right">{num(totals.transit)}</TableCell>
+                <TableCell className="text-right">{num(totals.max)}</TableCell>
+                <TableCell className="text-right">{num(totals.need)}</TableCell>
+                <TableCell />
+              </TableRow>
+            </TableFooter>
+          )}
+        </DataTable>
+      </PageState>
+    </PageShell>
+  )
+}
+
+/** Ô "SL theo ĐVT bán": tách SỐ / ĐƠN VỊ / PHẦN LẺ bằng màu + dấu "-" để đi kiểm không đọc nhầm (vd "16 - Lốc_6 (+4 Hộp lẻ)"). */
+function SaleQty({ row }: { row: { sale_qty_parts?: { n?: string; u?: string; r?: string; ru?: string; neg?: boolean }; sale_qty_text?: string } }) {
+  const p = row.sale_qty_parts
+  if (!p || p.n === undefined) return <>{row.sale_qty_text}</>
+  return (
+    <span className="whitespace-nowrap">
+      <span className={cn('font-semibold', p.neg && 'text-destructive')}>{p.n}</span>
+      {p.u && (
+        <>
+          <span className="text-muted-foreground">{p.neg ? ' ' : ' - '}</span>
+          <span className="text-primary">{p.u}</span>
+        </>
+      )}
+      {p.r && <span className="text-xs text-muted-foreground"> (+{p.r}{p.ru ? ` ${p.ru}` : ''} lẻ)</span>}
+    </span>
+  )
+}

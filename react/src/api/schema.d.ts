@@ -2087,6 +2087,432 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tgs-pos/v1/stock-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Báo cáo tồn kho — mọi mã có dòng sổ kho (TGS_POS_Stock_Report_Service::get_rows, như AJAX tgs_pos_stock_report) */
+        get: {
+            parameters: {
+                query?: {
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Tồn từng mã */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KhoStockReport"];
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+                503: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-report/moved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kiểm đặc biệt — mã có phát sinh ở sổ kho trong kỳ (TGS_POS_BCTK_Sales_Service::moved_skus) */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Mã có phát sinh */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KhoMovedSkus"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+                503: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sổ kho theo mặt hàng (TGS_POS_BCTK_Sales_Service::ledger, như AJAX tgs_pos_stock_ledger_report) */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Nhập / xuất từng mã trong kỳ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KhoLedgerReport"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+                503: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Thẻ kho chi tiết một mã (TGS_POS_BCTK_Sales_Service::stock_card, như AJAX tgs_pos_stock_card_report) */
+        get: {
+            parameters: {
+                query: {
+                    sku: string;
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Giao dịch + tồn lũy kế */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KhoStockCard"];
+                    };
+                };
+                422: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-card/doc/{ledgerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết phiếu (cha) từ một dòng thẻ kho (TGS_POS_BCTK_Sales_Service::doc_detail) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ledgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Phiếu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KhoStockDoc"];
+                    };
+                };
+                404: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/stock-card/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tìm mã cho thẻ kho (handler AJAX tgs_pos_stock_card_search — không giới hạn vật tư / bán lẻ) */
+        get: {
+            parameters: {
+                query?: {
+                    query?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Tối đa 15 mã */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KhoSkuSearch"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/adjustment-export/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mã phiếu xem trước, lý do xuất, cửa hàng (handler AJAX tgs_pos_adj_export_get_context) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ngữ cảnh tạo phiếu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdjExportContext"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/adjustment-export/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mã được xuất điều chỉnh (HTsoft MHTID=5 hoặc BIT1=1) + ĐVT quy đổi (handler AJAX tgs_pos_adj_export_search_products) */
+        get: {
+            parameters: {
+                query?: {
+                    query?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Mã hàng */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdjExportProducts"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/adjustment-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách phiếu xuất điều chỉnh của cửa hàng, 50 phiếu / trang, lọc cột ở máy chủ (handler AJAX tgs_pos_adj_export_list_requests) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    code?: string;
+                    reason?: string;
+                    status?: string;
+                    items?: string;
+                    quantity?: string;
+                    created?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Một trang phiếu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdjExportList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Tạo phiếu xuất điều chỉnh (đã duyệt, trừ tồn ngay) — chạy đúng handler AJAX tgs_pos_adj_export_create_request */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdjExportDraft"];
+                };
+            };
+            responses: {
+                /** @description Đã tạo */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdjExportCreated"];
+                    };
+                };
+                422: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/adjustment-export/{poId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết phiếu xuất điều chỉnh (handler AJAX tgs_pos_adj_export_get_request_detail) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    poId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Phiếu + dòng hàng */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdjExportDetail"];
+                    };
+                };
+                403: components["responses"]["WpError"];
+                422: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3451,6 +3877,207 @@ export interface components {
             bill_image_url?: string;
             submitted_by?: string;
             submitted_at?: string;
+        };
+        KhoSaleQtyParts: {
+            n?: string;
+            u?: string;
+            r?: string;
+            ru?: string;
+            neg?: boolean;
+        };
+        KhoStockRow: {
+            sku: string;
+            name: string;
+            alias?: string;
+            /** @description Tồn theo ĐVT nhỏ nhất */
+            qty: number;
+            price?: number;
+            amount?: number;
+            in_transit?: number;
+            max?: number | null;
+            min?: number | null;
+            need?: number | null;
+            unit: string;
+            sale_unit?: string;
+            sale_unit_ratio?: number;
+            sale_qty_parts?: components["schemas"]["KhoSaleQtyParts"];
+            sale_qty_text?: string;
+            strategic_groups?: string[];
+            strategic_group_path?: string;
+            strategic_sort_order?: number;
+        };
+        KhoStockReport: {
+            rows: components["schemas"]["KhoStockRow"][];
+            shop?: string;
+        };
+        KhoMovedItem: {
+            lines: number;
+            summary: string;
+            ton_dau?: number;
+            ton_cuoi?: number;
+        };
+        KhoMovedSkus: {
+            from: string;
+            to: string;
+            items: {
+                [key: string]: components["schemas"]["KhoMovedItem"];
+            };
+        };
+        KhoLedgerRow: {
+            sku: string;
+            ten: string;
+            ton_dau: number;
+            nhap: number;
+            nhap_lai: number;
+            nhap_nb: number;
+            xuat_nb: number;
+            xuat_ban: number;
+            xuat_tra: number;
+            xuat_dc: number;
+            dc_signed: number;
+            khac: number;
+            ton_cuoi: number;
+            dvt: string;
+        };
+        KhoLedgerReport: {
+            from: string;
+            to: string;
+            shop?: string;
+            rows: components["schemas"]["KhoLedgerRow"][];
+        };
+        KhoStockCardRow: {
+            ngay: string;
+            phieu: string;
+            phieu_id: number;
+            code_source?: string;
+            dien_giai: string;
+            nhap: number;
+            xuat: number;
+            don_gia: number;
+            ton_luy_ke: number;
+        };
+        KhoStockCard: {
+            from?: string;
+            to?: string;
+            ton_dau: number;
+            ton_cuoi: number;
+            rows: components["schemas"]["KhoStockCardRow"][];
+            product?: {
+                sku?: string;
+                ten?: string;
+                dvt?: string;
+            } | null;
+        };
+        KhoStockDocItem: {
+            sku: string;
+            ten?: string;
+            dvt?: string | null;
+            qty: number;
+            price?: number;
+            item_type?: string | number;
+        };
+        KhoStockDoc: {
+            code: string;
+            type_label: string;
+            ngay?: string;
+            code_source?: string;
+            note?: string;
+            total?: number;
+            khach?: {
+                ma?: string;
+                ten?: string;
+                dt?: string;
+            };
+            items: components["schemas"]["KhoStockDocItem"][];
+        };
+        KhoSkuSearch: {
+            rows: {
+                sku: string;
+                name: string;
+                unit?: string;
+                qty?: number;
+            }[];
+        };
+        AdjExportContext: {
+            current_blog_id?: number;
+            current_shop_name?: string;
+            current_shop_address?: string;
+            shop_code?: string;
+            code_preview: string;
+            /** @description Mã lý do → tên (XSD1, XMKT1, XDC…) */
+            reason_options: {
+                [key: string]: string;
+            };
+        };
+        AdjExportUnit: {
+            unit: string;
+            /** @description Số ĐVT gốc trong 1 ĐVT này */
+            ratio: number;
+            is_default?: number;
+        };
+        AdjExportProduct: {
+            product_id?: number;
+            sku: string;
+            name: string;
+            unit: string;
+            units: components["schemas"]["AdjExportUnit"][];
+            qty: number;
+        };
+        AdjExportProducts: {
+            rows: components["schemas"]["AdjExportProduct"][];
+        };
+        AdjExportRow: {
+            po_id: string | number;
+            po_code: string;
+            status: string;
+            export_reason_key?: string;
+            export_reason_label?: string;
+            note?: string;
+            total_items?: string | number;
+            total_quantity?: string | number;
+            created_at?: string;
+        };
+        AdjExportList: {
+            rows: components["schemas"]["AdjExportRow"][];
+            pagination: {
+                page: number;
+                per_page?: number;
+                total: number;
+                total_pages: number;
+            };
+        };
+        AdjExportDetailItem: {
+            item_id?: string | number;
+            product_sku: string;
+            product_name: string;
+            quantity: string | number;
+            current_stock?: string | number;
+            note?: string;
+            unit?: string;
+        };
+        AdjExportDetail: {
+            header: components["schemas"]["AdjExportRow"];
+            items: components["schemas"]["AdjExportDetailItem"][];
+        };
+        AdjExportDraftItem: {
+            sku: string;
+            name?: string;
+            unit?: string;
+            unit_ratio?: number;
+            /** @description Số lượng theo ĐVT đã chọn (máy chủ quy về ĐVT gốc theo bảng ĐVT) */
+            quantity: number;
+        };
+        AdjExportDraft: {
+            reason_key: string;
+            note?: string;
+            items: components["schemas"]["AdjExportDraftItem"][];
+        };
+        AdjExportCreated: {
+            po_id: number;
+            po_code: string;
+            export_ledger_id?: number;
+            message: string;
+            list_url?: string;
         };
     };
     responses: {

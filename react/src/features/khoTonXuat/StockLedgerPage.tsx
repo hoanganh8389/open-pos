@@ -1,0 +1,139 @@
+// [2026-11-25 Võ Hoàng] Màn Sổ kho theo mặt hàng (thay pos-stock-ledger.php, số liệu sổ kho website như trang cũ) (đóng góp)
+import { useMemo, useState } from 'react'
+import { useMatch, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
+import { useLedger } from '@/api/hooks/khoTonXuat'
+import { Badge } from '@/components/ui/badge'
+import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { localBusinessDate } from '@/features/checkout/checkout'
+import { pageTabs } from '@/features/sale/legacy/pageTabs'
+import { downloadXlsx, fileStamp } from '@/shared/excel'
+import { filterByColumns, type ColumnFilters } from '@/shared/table/columnFilter'
+import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
+import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { DataTable, DateRange, EmptyRow, PageShell } from '@/shared/ui/page'
+import { PageState } from '@/shared/ui/states'
+import { LEDGER_COLUMNS, LEDGER_FILTER_COLUMNS, ledgerSheetRows, ledgerTotals, num, sortBySku } from './khoRows'
+import { stockCardTarget } from './stockCardTarget'
+
+// Như trang cũ (partials/pos-bctk-sales-report.php loại ledger + pos-bctk-reports.js): khoảng ngày (mặc định hôm nay, nút Hôm nay),
+// mỗi mã một dòng — tồn đầu, nhập / nhập lại / nhập nội bộ, xuất nội bộ / bán / trả / điều chỉnh, SL điều chỉnh ±, khác, tồn cuối,
+// chân bảng cộng, "Kho đang xem", xếp theo mã hàng, Xuất Excel. Bấm một dòng → mở Thẻ kho chi tiết đã chọn sẵn mã (tab mới trong
+// máy bán, như trang cũ). Ô tìm của trang cũ (mã, tên, ĐVT) thay bằng lọc từng cột ngay trên máy.
+
+export default function StockLedgerPage() {
+  const today = localBusinessDate()
+  const [range, setRange] = useState({ from: today, to: today })
+  const [cols, setCols] = useState<ColumnFilters>({})
+  const ledger = useLedger(range)
+  const navigate = useNavigate()
+  // Trong máy bán (trang chính /pos/) các màn mở thành tab; mở thẳng /pos/stock-ledger thì chuyển trang.
+  const inSaleScreen = useMatch({ path: '/', end: true }) !== null
+  const all = useMemo(() => sortBySku(ledger.data?.rows ?? []), [ledger.data])
+  const rows = useMemo(() => filterByColumns(all, LEDGER_FILTER_COLUMNS, cols), [all, cols])
+  const totals = useMemo(() => ledgerTotals(rows), [rows])
+  const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
+
+  function openCard(sku: string) {
+    stockCardTarget.set(sku)
+    if (inSaleScreen) pageTabs.open('Thẻ kho chi tiết', { route: 'stock-card' })
+    else navigate(`/stock-card?sku=${encodeURIComponent(sku)}`)
+  }
+
+  async function exportExcel() {
+    if (!rows.length) return toast.info('Không có dòng nào để xuất.')
+    try {
+      await downloadXlsx(`so-kho-theo-mat-hang-${range.from}-${range.to}-${fileStamp()}.xlsx`, 'Sổ kho', ledgerSheetRows(rows),
+        [6, 14, 40, ...LEDGER_COLUMNS.map(() => 11), 8])
+    } catch {
+      toast.error('Không xuất được Excel.')
+    }
+  }
+
+  return (
+    <PageShell
+      title="Sổ kho theo mặt hàng"
+      note="Bấm một dòng để xem thẻ kho chi tiết của mã hàng."
+      actions={
+        <>
+          <RefreshButton fetching={ledger.isFetching} onClick={() => void ledger.refetch()} />
+          <ExportButton onClick={() => void exportExcel()} />
+        </>
+      }
+      filters={
+        <>
+          <DateRange from={range.from} to={range.to} today={today} onChange={(from, to) => setRange({ from, to })} />
+          {ledger.data?.shop && (
+            <span className="text-sm">
+              Kho đang xem <b>{ledger.data.shop}</b>
+            </span>
+          )}
+          <Badge variant="secondary" className="ml-auto">{rows.length.toLocaleString('vi-VN')} mặt hàng</Badge>
+        </>
+      }
+    >
+      <PageState
+        ready={!!ledger.data}
+        error={ledger.error}
+        errorTitle="Không tải được sổ kho"
+        onRetry={() => void ledger.refetch()}
+        loadingText="Đang tải dữ liệu…"
+        empty={all.length === 0}
+        emptyText="Không có dữ liệu."
+      >
+        <DataTable>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-12 text-right">STT</TableHead>
+              <TableHead>Mã hàng</TableHead>
+              <TableHead>Tên hàng</TableHead>
+              {LEDGER_COLUMNS.map((c) => (
+                <TableHead key={c.key} className="text-right">{c.label}</TableHead>
+              ))}
+              <TableHead>ĐVT CB</TableHead>
+            </TableRow>
+            <TableRow className="hover:bg-transparent">
+              <TableHead />
+              <TableHead><ColumnFilterInput label="Lọc mã hàng" value={cols.sku} onChange={setCol('sku')} /></TableHead>
+              <TableHead><ColumnFilterInput label="Lọc tên hàng" value={cols.ten} onChange={setCol('ten')} /></TableHead>
+              <TableHead colSpan={LEDGER_COLUMNS.length} />
+              <TableHead><ColumnFilterInput label="Lọc ĐVT" value={cols.dvt} onChange={setCol('dvt')} /></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.length === 0 && <EmptyRow colSpan={LEDGER_COLUMNS.length + 4}>Không có dòng khớp bộ lọc cột.</EmptyRow>}
+            {rows.map((r, i) => (
+              <TableRow key={r.sku} className="cursor-pointer" tabIndex={0} title="Bấm để xem thẻ kho chi tiết"
+                onClick={() => openCard(r.sku)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    openCard(r.sku)
+                  }
+                }}>
+                <TableCell className="text-right text-muted-foreground">{i + 1}</TableCell>
+                <TableCell className="font-medium">{r.sku}</TableCell>
+                <TableCell>{r.ten}</TableCell>
+                {LEDGER_COLUMNS.map((c) => (
+                  <TableCell key={c.key} className="text-right">{num(r[c.key])}</TableCell>
+                ))}
+                <TableCell>{r.dvt}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+          {rows.length > 0 && (
+            <TableFooter>
+              <TableRow>
+                <TableCell colSpan={3}>Tổng cộng</TableCell>
+                {LEDGER_COLUMNS.map((c) => (
+                  <TableCell key={c.key} className="text-right">{num(totals[c.key])}</TableCell>
+                ))}
+                <TableCell />
+              </TableRow>
+            </TableFooter>
+          )}
+        </DataTable>
+      </PageState>
+    </PageShell>
+  )
+}

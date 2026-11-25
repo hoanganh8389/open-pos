@@ -30,6 +30,11 @@ const TrainingPage = lazy(() => import('@/features/backoffice/TrainingPage'))
 const PaymentTransactionsPage = lazy(() => import('@/features/payments/PaymentTransactionsPage'))
 const TaxStatusPage = lazy(() => import('@/features/einvoice/TaxStatusPage'))
 const QrConfigPage = lazy(() => import('@/features/qrConfig/QrConfigPage'))
+// [2026-11-25 Võ Hoàng] Kho: báo cáo tồn kho, sổ kho theo mặt hàng, thẻ kho chi tiết, phiếu xuất điều chỉnh (đóng góp)
+const StockReportPage = lazy(() => import('@/features/khoTonXuat/StockReportPage'))
+const StockLedgerPage = lazy(() => import('@/features/khoTonXuat/StockLedgerPage'))
+const StockCardPage = lazy(() => import('@/features/khoTonXuat/StockCardPage'))
+const AdjustmentExportPage = lazy(() => import('@/features/khoTonXuat/AdjustmentExportPage'))
 
 export const router = createBrowserRouter(
   [
@@ -60,6 +65,10 @@ export const router = createBrowserRouter(
         { path: 'payments', element: <PaymentTransactionsPage /> },
         { path: 'einvoice-status', element: <TaxStatusPage /> },
         { path: 'qr-config', element: <QrConfigPage /> },
+        { path: 'stock-report', element: <StockReportPage /> },
+        { path: 'stock-ledger', element: <StockLedgerPage /> },
+        { path: 'stock-card', element: <StockCardPage /> },
+        { path: 'adjustment-export', element: <AdjustmentExportPage /> },
         { path: 'dev/api', element: <ApiCheckPage /> },
         { path: '*', element: <NotFound /> },
       ],
