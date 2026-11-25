@@ -9,10 +9,11 @@ describe('thanh tab trang con trên màn bán (H1)', () => {
     expect(tabTarget(`${O}/pos-orders/`, O)).toEqual({ route: 'orders' })
     expect(tabTarget('/pos-dashboard', O)).toEqual({ route: 'overview' })
     expect(tabTarget(`${O}/pos-internal-transfers#nhat-ky`, O)).toEqual({ route: 'transfer-log' })
-    expect(tabTarget(`${O}/pos-shelf-layout#ke-1`, O)).toEqual({ url: '/pos-shelf-layout?compact_embed=1#ke-1' })
-    // [2026-11-25 Võ Hoàng] Báo cáo tồn kho đã có màn React; ví dụ trang chưa làm lại đổi sang Sơ đồ kệ hàng.
+    expect(tabTarget(`${O}/pos-transfer-request-create#ke-1`, O)).toEqual({ url: '/pos-transfer-request-create?compact_embed=1#ke-1' })
+    // [2026-11-25 Võ Hoàng] Báo cáo tồn kho, Sắp xếp kệ kiểm kho đã có màn React; ví dụ trang chưa làm lại đổi sang Tạo đề nghị chuyển kho.
     expect(tabTarget(`${O}/pos-stock-report`, O)).toEqual({ route: 'stock-report' })
-    expect(tabTarget(`${O}/pos-shelf-layout`, O)).toEqual({ url: '/pos-shelf-layout?compact_embed=1' })
+    expect(tabTarget(`${O}/pos-shelf-layout`, O)).toEqual({ route: 'shelf-layout' })
+    expect(tabTarget(`${O}/pos-transfer-request-create`, O)).toEqual({ url: '/pos-transfer-request-create?compact_embed=1' })
     expect(tabTarget('#tgs-qr-config', O)).toBeNull()
   })
 

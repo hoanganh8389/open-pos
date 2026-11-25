@@ -1439,6 +1439,340 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/AdjExportDetail' } } }
         '403': { $ref: '#/components/responses/WpError' }
         '422': { $ref: '#/components/responses/WpError' }
+  # [2026-11-25 Võ Hoàng] Màn Thiết lập React (TGS_POS_Thiet_Lap_Rest): đăng ký max hàng có sẵn / hàng mới, sắp xếp kệ kiểm kho.
+  # Mỗi đường (trừ /stock-max/context) chạy đúng handler AJAX cũ qua cầu AJAX. Không đẩy sang kế toán.
+  /tgs-pos/v1/stock-max/context:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — thiết lập]
+      summary: Site đang mở là kho hay shop + tên (TGS_POS_Stock_Max_Helper — như template cũ)
+      security: [{ wpCookie: [] }]
+      responses:
+        '200':
+          description: Bối cảnh
+          content: { application/json: { schema: { $ref: '#/components/schemas/SmrContext' } } }
+  /tgs-pos/v1/stock-max/existing:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — thiết lập]
+      summary: Danh sách phiếu đăng ký max hàng có sẵn (AJAX tgs_pos_smr_existing_list_requests; kho thấy phiếu shop con)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Phiếu
+          content: { application/json: { schema: { $ref: '#/components/schemas/SmrExList' } } }
+    post:
+      tags: [WP — thiết lập]
+      summary: Shop tạo phiếu đăng ký max (AJAX tgs_pos_smr_existing_create_request)
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SmrExDraft' } } }
+      responses:
+        '200':
+          description: Đã tạo
+          content: { application/json: { schema: { $ref: '#/components/schemas/SmrCreated' } } }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-max/existing/products:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — thiết lập]
+      summary: Sản phẩm + max hiện tại của shop (AJAX tgs_pos_smr_existing_products; all=1 lấy toàn bộ, tối đa 20.000)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: all, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: Sản phẩm
+          content: { application/json: { schema: { $ref: '#/components/schemas/SmrExProducts' } } }
+  /tgs-pos/v1/stock-max/sell-speed:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — thiết lập]
+      summary: Tốc độ bán của nhiều mã (AJAX tgs_pos_smr_sell_speed)
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { skus: { type: array, items: { type: string } } } }
+      responses:
+        '200':
+          description: Tốc độ bán theo mã (chỉ mã có bán / có số ngày đo riêng)
+          content: { application/json: { schema: { $ref: '#/components/schemas/SmrSellSpeed' } } }
+  /tgs-pos/v1/stock-max/sell-speed/detail:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — thiết lập]
+      summary: Bán theo ngày của một mã (AJAX tgs_pos_smr_sell_speed_detail)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: sku, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Bán theo ngày
+          content: { application/json: { schema: { $ref: '#/components/schemas/SmrSellSpeedDetail' } } }
+  /tgs-pos/v1/stock-max/existing/{id}:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — thiết lập]
+      summary: Chi tiết phiếu + quyền thao tác (AJAX tgs_pos_smr_existing_get_request)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Phiếu
+          content: { application/json: { schema: { $ref: '#/components/schemas/SmrExDetail' } } }
+        '404': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-max/existing/{id}/save:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — thiết lập]
+      summary: Shop sửa phiếu chờ duyệt (AJAX tgs_pos_smr_existing_save_request)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SmrExDraft' } } }
+      responses:
+        '200': { description: Đã lưu, content: { application/json: { schema: { $ref: '#/components/schemas/SmrSaved' } } } }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-max/existing/{id}/review:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — thiết lập]
+      summary: Kho lưu max chốt + ghi chú (AJAX tgs_pos_smr_existing_save_warehouse_review)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SmrExReview' } } }
+      responses:
+        '200': { description: Đã lưu, content: { application/json: { schema: { $ref: '#/components/schemas/SmrSaved' } } } }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-max/existing/{id}/status:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — thiết lập]
+      summary: Kho duyệt / huỷ phiếu (AJAX tgs_pos_smr_existing_update_status)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SmrStatusBody' } } }
+      responses:
+        '200': { description: Đã đổi, content: { application/json: { schema: { $ref: '#/components/schemas/SmrSaved' } } } }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-max/existing/{id}/apply:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — thiết lập]
+      summary: Kho cập nhật max cho shop (AJAX tgs_pos_smr_existing_apply_request — ghi wp_global_sku_stock_config)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Đã áp dụng, content: { application/json: { schema: { $ref: '#/components/schemas/SmrApplied' } } } }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-max/new:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — thiết lập]
+      summary: Danh sách phiếu đăng ký max hàng mới (AJAX tgs_pos_smr_list_requests)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Phiếu
+          content: { application/json: { schema: { $ref: '#/components/schemas/SmrNwList' } } }
+    post:
+      tags: [WP — thiết lập]
+      summary: Kho tạo phiếu cho shop con (AJAX tgs_pos_smr_create_request)
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SmrNwDraft' } } }
+      responses:
+        '200':
+          description: Đã tạo
+          content: { application/json: { schema: { $ref: '#/components/schemas/SmrCreated' } } }
+        '400': { $ref: '#/components/responses/WpError' }
+        '500': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-max/new/shops:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — thiết lập]
+      summary: Shop con thật để chọn (AJAX tgs_pos_smr_payload_shops)
+      security: [{ wpCookie: [] }]
+      responses:
+        '200':
+          description: Shop
+          content: { application/json: { schema: { $ref: '#/components/schemas/SmrShops' } } }
+        '500': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-max/new/global-products:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — thiết lập]
+      summary: Tìm sản phẩm global (AJAX tgs_pos_smr_search_global_products)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: keyword, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Sản phẩm
+          content: { application/json: { schema: { $ref: '#/components/schemas/SmrGlobalProducts' } } }
+  /tgs-pos/v1/stock-max/new/{id}:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — thiết lập]
+      summary: Ma trận phiếu (AJAX tgs_pos_smr_get_request; shop chỉ thấy cột của mình)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Phiếu
+          content: { application/json: { schema: { $ref: '#/components/schemas/SmrNwDetail' } } }
+        '404': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-max/new/{id}/cell:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — thiết lập]
+      summary: Lưu một ô max của shop (AJAX tgs_pos_smr_save_cell)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SmrNwCell' } } }
+      responses:
+        '200': { description: Đã lưu, content: { application/json: { schema: { $ref: '#/components/schemas/SmrSaved' } } } }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-max/new/{id}/item-sku:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — thiết lập]
+      summary: Kho gắn SKU global cho dòng (AJAX tgs_pos_smr_save_item_sku)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [request_item_id, product_sku], properties: { request_item_id: { type: integer }, product_sku: { type: string } } }
+      responses:
+        '200': { description: Đã lưu, content: { application/json: { schema: { $ref: '#/components/schemas/SmrNwItemSku' } } } }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-max/new/{id}/item-name:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — thiết lập]
+      summary: Kho sửa tên hàng (AJAX tgs_pos_smr_save_item_name)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [request_item_id, product_name], properties: { request_item_id: { type: integer }, product_name: { type: string } } }
+      responses:
+        '200': { description: Đã lưu, content: { application/json: { schema: { $ref: '#/components/schemas/SmrNwItemName' } } } }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-max/new/{id}/items/{itemId}:
+    servers: [{ url: /wp-json }]
+    delete:
+      tags: [WP — thiết lập]
+      summary: Kho xoá dòng sản phẩm (AJAX tgs_pos_smr_delete_item)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: itemId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Đã xoá, content: { application/json: { schema: { type: object, properties: { deleted: { type: boolean } } } } } }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-max/new/{id}/status:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — thiết lập]
+      summary: Kho duyệt / huỷ phiếu (AJAX tgs_pos_smr_update_status)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SmrStatusBody' } } }
+      responses:
+        '200': { description: Đã đổi, content: { application/json: { schema: { type: object, properties: { status: { type: string } } } } } }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/stock-max/new/{id}/apply:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — thiết lập]
+      summary: Kho áp dụng max vào cấu hình shop thật (AJAX tgs_pos_smr_apply_request)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Đã áp dụng, content: { application/json: { schema: { $ref: '#/components/schemas/SmrApplied' } } } }
+        '400': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/shelf-layout:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — thiết lập]
+      summary: Cấu hình kệ kiểm kho của shop (AJAX tgs_pos_shelf_layout_get)
+      security: [{ wpCookie: [] }]
+      responses:
+        '200':
+          description: Kệ
+          content: { application/json: { schema: { $ref: '#/components/schemas/ShelfLayout' } } }
+    post:
+      tags: [WP — thiết lập]
+      summary: Lưu cấu hình kệ; mảng rỗng = xoá (AJAX tgs_pos_shelf_layout_save)
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [shelves], properties: { shelves: { type: array, items: { $ref: '#/components/schemas/Shelf' } } } }
+      responses:
+        '200':
+          description: Đã lưu
+          content: { application/json: { schema: { $ref: '#/components/schemas/ShelfLayout' } } }
+  /tgs-pos/v1/shelf-layout/sources:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — thiết lập]
+      summary: Shop khác đã có cấu hình kệ để tham khảo (AJAX tgs_pos_shelf_layout_sources)
+      security: [{ wpCookie: [] }]
+      responses:
+        '200':
+          description: Shop
+          content: { application/json: { schema: { $ref: '#/components/schemas/ShelfSources' } } }
+  /tgs-pos/v1/shelf-layout/from/{blogId}:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — thiết lập]
+      summary: Lấy mẫu kệ của shop khác về trình sửa (AJAX tgs_pos_shelf_layout_from; chưa lưu)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: blogId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Kệ của shop kia
+          content: { application/json: { schema: { $ref: '#/components/schemas/ShelfLayout' } } }
+        '422': { $ref: '#/components/responses/WpError' }
 components:
   securitySchemes:
     wpCookie: { type: apiKey, in: header, name: X-WP-Nonce, description: 'Cookie đăng nhập WP + nonce wp_rest' }
@@ -3784,3 +4118,328 @@ components:
         export_ledger_id: { type: integer }
         message: { type: string }
         list_url: { type: string }
+    # [2026-11-25 Võ Hoàng] Thiết lập (TGS_POS_Thiet_Lap_Rest): dữ liệu y như AJAX cũ — dòng DB nên số / id có thể là chuỗi.
+    SmrId: { type: [integer, string] }
+    SmrNum: { type: [number, string, 'null'] }
+    SmrContext:
+      type: object
+      required: [blog_id, blog_name, is_warehouse]
+      properties:
+        blog_id: { type: integer }
+        blog_name: { type: string }
+        is_warehouse: { type: boolean }
+    SmrExRow:
+      type: object
+      required: [request_id, request_code, status]
+      properties:
+        request_id: { $ref: '#/components/schemas/SmrId' }
+        request_code: { type: string }
+        request_title: { type: [string, 'null'] }
+        status: { type: string }
+        status_label: { type: string }
+        shop_blog_name_cache: { type: [string, 'null'] }
+        item_count: { $ref: '#/components/schemas/SmrNum' }
+        changed_count: { $ref: '#/components/schemas/SmrNum' }
+        note: { type: [string, 'null'] }
+        warehouse_note: { type: [string, 'null'] }
+        summary: { type: [string, 'null'] }
+        created_at: { type: [string, 'null'] }
+        updated_at: { type: [string, 'null'] }
+    SmrExList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SmrExRow' } }
+    SmrExProduct:
+      type: object
+      required: [product_sku, product_name, current_max_qty]
+      properties:
+        product_sku: { type: string }
+        product_name: { type: string }
+        current_max_qty: { type: string }
+    SmrExProducts:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SmrExProduct' } }
+        total_loaded: { type: integer }
+        is_truncated: { type: boolean }
+    SmrSellSpeedItem:
+      type: object
+      properties:
+        avg: { type: number }
+        window_days: { type: integer }
+        total: { type: number }
+        days_with_sales: { type: integer }
+        has_sales: { type: boolean }
+    SmrSellSpeed:
+      type: object
+      required: [sell_speed]
+      properties:
+        sell_speed: { type: [object, array], additionalProperties: { $ref: '#/components/schemas/SmrSellSpeedItem' } }
+        default_window_days: { type: integer }
+    SmrSellSpeedDay:
+      type: object
+      required: [date, qty]
+      properties:
+        date: { type: string }
+        qty: { type: number }
+    SmrSellSpeedDetail:
+      type: object
+      required: [days]
+      properties:
+        days: { type: array, items: { $ref: '#/components/schemas/SmrSellSpeedDay' } }
+        total: { type: number }
+        avg: { type: number }
+        window_days: { type: integer }
+        sku: { type: string }
+    SmrExItem:
+      type: object
+      required: [item_id, product_sku]
+      properties:
+        item_id: { $ref: '#/components/schemas/SmrId' }
+        product_sku: { type: string }
+        product_name: { type: [string, 'null'] }
+        current_max_qty: { $ref: '#/components/schemas/SmrNum' }
+        current_max_qty_display: { type: string }
+        latest_max_qty: { type: string }
+        proposed_max_qty: { $ref: '#/components/schemas/SmrNum' }
+        proposed_max_qty_display: { type: string }
+        warehouse_max_qty: { $ref: '#/components/schemas/SmrNum' }
+        warehouse_max_qty_display: { type: string }
+        shop_note: { type: [string, 'null'] }
+        warehouse_note: { type: [string, 'null'] }
+        snapshot_changed: { type: boolean }
+    SmrLog:
+      type: object
+      properties:
+        action: { type: [string, 'null'] }
+        created_at: { type: [string, 'null'] }
+        actor_user_id: { $ref: '#/components/schemas/SmrNum' }
+        actor_blog_id: { $ref: '#/components/schemas/SmrNum' }
+        note: { type: [string, 'null'] }
+        new_value: { type: [string, 'null'] }
+    SmrExStats:
+      type: object
+      properties:
+        item_count: { type: integer }
+        snapshot_changed: { type: integer }
+    SmrExDetail:
+      type: object
+      required: [request, items, logs]
+      properties:
+        request: { $ref: '#/components/schemas/SmrExRow' }
+        items: { type: array, items: { $ref: '#/components/schemas/SmrExItem' } }
+        logs: { type: array, items: { $ref: '#/components/schemas/SmrLog' } }
+        stats: { $ref: '#/components/schemas/SmrExStats' }
+        can_shop_edit: { type: boolean }
+        can_warehouse_review: { type: boolean }
+        can_apply: { type: boolean }
+        export_url: { type: string }
+    SmrExDraftItem:
+      type: object
+      required: [product_sku]
+      properties:
+        product_sku: { type: string }
+        proposed_max_qty: { type: [number, string] }
+        shop_note: { type: string }
+    SmrExDraft:
+      type: object
+      required: [items]
+      properties:
+        request_title: { type: string }
+        note: { type: string }
+        items: { type: array, items: { $ref: '#/components/schemas/SmrExDraftItem' } }
+    SmrExReviewItem:
+      type: object
+      required: [item_id]
+      properties:
+        item_id: { $ref: '#/components/schemas/SmrId' }
+        warehouse_max_qty: { type: string }
+        warehouse_note: { type: string }
+    SmrExReview:
+      type: object
+      required: [items]
+      properties:
+        warehouse_note: { type: string }
+        items: { type: array, items: { $ref: '#/components/schemas/SmrExReviewItem' } }
+    SmrStatusBody:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [approved, cancelled] }
+    SmrCreated:
+      type: object
+      required: [request_id]
+      properties:
+        request_id: { type: integer }
+        export_url: { type: string }
+    SmrSaved:
+      type: object
+      properties:
+        saved: { type: boolean }
+    SmrApplied:
+      type: object
+      required: [applied_count]
+      properties:
+        applied_count: { type: integer }
+    SmrNwRow:
+      type: object
+      required: [request_id, request_code, status]
+      properties:
+        request_id: { $ref: '#/components/schemas/SmrId' }
+        request_code: { type: string }
+        request_title: { type: [string, 'null'] }
+        status: { type: string }
+        status_label: { type: string }
+        item_count: { $ref: '#/components/schemas/SmrNum' }
+        shop_count: { $ref: '#/components/schemas/SmrNum' }
+        real_shop_count: { $ref: '#/components/schemas/SmrNum' }
+        filled_cells: { $ref: '#/components/schemas/SmrNum' }
+    SmrNwList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SmrNwRow' } }
+    SmrShop:
+      type: object
+      required: [blog_id, name]
+      properties:
+        blog_id: { $ref: '#/components/schemas/SmrId' }
+        name: { type: string }
+        code: { type: [string, 'null'] }
+        site_url: { type: [string, 'null'] }
+    SmrShops:
+      type: object
+      required: [real_shops]
+      properties:
+        real_shops: { type: array, items: { $ref: '#/components/schemas/SmrShop' } }
+        is_warehouse: { type: boolean }
+    SmrGlobalProduct:
+      type: object
+      required: [global_product_name_id, global_product_sku, global_product_name]
+      properties:
+        global_product_name_id: { type: integer }
+        global_product_sku: { type: string }
+        global_product_name: { type: string }
+        global_product_thumbnail: { type: string }
+        global_product_barcode_main: { type: string }
+        global_product_price_after_tax: { type: number }
+    SmrGlobalProducts:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SmrGlobalProduct' } }
+    SmrNwItem:
+      type: object
+      required: [request_item_id]
+      properties:
+        request_item_id: { $ref: '#/components/schemas/SmrId' }
+        global_product_name_id: { $ref: '#/components/schemas/SmrNum' }
+        product_sku: { type: [string, 'null'] }
+        product_name: { type: [string, 'null'] }
+        thumbnail_url: { type: [string, 'null'] }
+        suggested_price: { $ref: '#/components/schemas/SmrNum' }
+    SmrNwShop:
+      type: object
+      required: [request_shop_id, target_blog_id]
+      properties:
+        request_shop_id: { $ref: '#/components/schemas/SmrId' }
+        target_blog_id: { $ref: '#/components/schemas/SmrId' }
+        target_blog_code_cache: { type: [string, 'null'] }
+        target_blog_name_cache: { type: [string, 'null'] }
+    SmrNwValue:
+      type: object
+      properties:
+        max_qty: { $ref: '#/components/schemas/SmrNum' }
+        note: { type: [string, 'null'] }
+    SmrNwRequest:
+      type: object
+      required: [request_id, status]
+      properties:
+        request_id: { $ref: '#/components/schemas/SmrId' }
+        request_code: { type: string }
+        request_title: { type: [string, 'null'] }
+        status: { type: string }
+        status_label: { type: string }
+        source_blog_id: { $ref: '#/components/schemas/SmrId' }
+        source_blog_name_cache: { type: [string, 'null'] }
+    SmrNwDetail:
+      type: object
+      required: [request, items, shops, values, logs]
+      properties:
+        request: { $ref: '#/components/schemas/SmrNwRequest' }
+        items: { type: array, items: { $ref: '#/components/schemas/SmrNwItem' } }
+        shops: { type: array, items: { $ref: '#/components/schemas/SmrNwShop' } }
+        values:
+          description: values[request_item_id][request_shop_id] (PHP trả [] khi rỗng)
+          type: [object, array]
+          additionalProperties: { type: object, additionalProperties: { $ref: '#/components/schemas/SmrNwValue' } }
+        logs: { type: array, items: { $ref: '#/components/schemas/SmrLog' } }
+        export_url: { type: string }
+    SmrNwProduct:
+      type: object
+      required: [product_name, thumbnail_url]
+      properties:
+        global_product_name_id: { type: [integer, string] }
+        product_name: { type: string }
+        thumbnail_url: { type: string }
+        suggested_price: { type: [number, string] }
+        supplier_barcode: { type: string }
+        product_description: { type: string }
+    SmrNwDraft:
+      type: object
+      required: [products, shop_ids]
+      properties:
+        request_title: { type: string }
+        note: { type: string }
+        products: { type: array, items: { $ref: '#/components/schemas/SmrNwProduct' } }
+        shop_ids: { type: array, items: { type: integer } }
+    SmrNwCell:
+      type: object
+      required: [request_item_id, request_shop_id, max_qty]
+      properties:
+        request_item_id: { type: integer }
+        request_shop_id: { type: integer }
+        max_qty: { type: string }
+        note: { type: string }
+        source: { type: string, enum: [warehouse, shop] }
+    SmrNwItemSku:
+      type: object
+      properties:
+        saved: { type: boolean }
+        product_sku: { type: string }
+        global_product_name_id: { type: [integer, string] }
+    SmrNwItemName:
+      type: object
+      properties:
+        saved: { type: boolean }
+        product_name: { type: string }
+    Shelf:
+      type: object
+      required: [name, skus]
+      properties:
+        name: { type: string }
+        skus: { type: array, items: { type: string } }
+    ShelfLayout:
+      type: object
+      required: [shelves]
+      properties:
+        shelves: { type: array, items: { $ref: '#/components/schemas/Shelf' } }
+        updated_at: { type: string }
+        message: { type: string }
+        shop: { type: string }
+    ShelfSource:
+      type: object
+      required: [blog_id, name, count, shelves]
+      properties:
+        blog_id: { type: integer }
+        name: { type: string }
+        count: { type: integer }
+        shelves: { type: integer }
+        updated_at: { type: string }
+    ShelfSources:
+      type: object
+      required: [sources]
+      properties:
+        sources: { type: array, items: { $ref: '#/components/schemas/ShelfSource' } }
