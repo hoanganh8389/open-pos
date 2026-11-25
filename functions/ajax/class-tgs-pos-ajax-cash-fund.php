@@ -59,6 +59,44 @@ class TGS_POS_Ajax_Cash_Fund
         }
     }
 
+    /**
+     * [2026-11-25 Võ Hoàng] Dữ liệu đưa vào TGS_POS_Cash_Fund_Service::add_entry() từ ô gửi lên — dùng chung cho AJAX này và REST
+     * tgs-pos/v1/cash-fund/entries của màn React (TGS_POS_Quy_Rest), để hai đường kiểm và ghi y hệt nhau.
+     */
+    public static function entry_input(array $src)
+    {
+        return [
+            'entry_type' => (string) ($src['entry_type'] ?? ''),
+            'amount'     => (float) preg_replace('/[^0-9.]/', '', (string) ($src['amount'] ?? '0')),
+            'entry_date' => (string) ($src['entry_date'] ?? ''),
+            'note'       => (string) ($src['note'] ?? ''),
+        ];
+    }
+
+    /**
+     * [2026-11-25 Võ Hoàng] Lưu cài đặt sổ quỹ (ngày mở sổ, mốc nhắc) — dùng chung cho AJAX này và REST
+     * tgs-pos/v1/cash-fund/settings. Ngày mở sổ sai thì trả WP_Error và KHÔNG lưu mốc nhắc (như trước).
+     *
+     * @return true|WP_Error
+     */
+    public static function apply_settings(array $src)
+    {
+        $open_date = sanitize_text_field((string) ($src['open_date'] ?? ''));
+        if ($open_date !== '') {
+            $saved = TGS_POS_Cash_Fund_Service::set_open_date($open_date);
+            if (is_wp_error($saved)) {
+                return $saved;
+            }
+        }
+
+        TGS_POS_Cash_Fund_Service::save_settings(
+            (float) preg_replace('/[^0-9.]/', '', (string) ($src['alert_amount'] ?? '0')),
+            (int) ($src['alert_days'] ?? 0)
+        );
+
+        return true;
+    }
+
     public static function state()
     {
         self::guard();
@@ -73,12 +111,7 @@ class TGS_POS_Ajax_Cash_Fund
     {
         self::guard();
 
-        $result = TGS_POS_Cash_Fund_Service::add_entry([
-            'entry_type' => (string) ($_POST['entry_type'] ?? ''),
-            'amount'     => (float) preg_replace('/[^0-9.]/', '', (string) ($_POST['amount'] ?? '0')),
-            'entry_date' => (string) ($_POST['entry_date'] ?? ''),
-            'note'       => (string) ($_POST['note'] ?? ''),
-        ]);
+        $result = TGS_POS_Cash_Fund_Service::add_entry(self::entry_input($_POST));
 
         if (is_wp_error($result)) {
             wp_send_json_error(['message' => $result->get_error_message()]);
@@ -116,18 +149,10 @@ class TGS_POS_Ajax_Cash_Fund
     {
         self::guard();
 
-        $open_date = sanitize_text_field((string) ($_POST['open_date'] ?? ''));
-        if ($open_date !== '') {
-            $saved = TGS_POS_Cash_Fund_Service::set_open_date($open_date);
-            if (is_wp_error($saved)) {
-                wp_send_json_error(['message' => $saved->get_error_message()]);
-            }
+        $saved = self::apply_settings($_POST);
+        if (is_wp_error($saved)) {
+            wp_send_json_error(['message' => $saved->get_error_message()]);
         }
-
-        TGS_POS_Cash_Fund_Service::save_settings(
-            (float) preg_replace('/[^0-9.]/', '', (string) ($_POST['alert_amount'] ?? '0')),
-            (int) ($_POST['alert_days'] ?? 0)
-        );
 
         wp_send_json_success([
             'state' => TGS_POS_Cash_Fund_Service::get_state(
