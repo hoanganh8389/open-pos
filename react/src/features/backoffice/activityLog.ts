@@ -1,17 +1,8 @@
 // [2026-11-25 Võ Hoàng] Màn Nhật ký hoạt động (thay pos-activity-log.php): định dạng số liệu, thanh tỉ lệ (đóng góp)
 import type { ActivityHour, ActivityLogReport } from '@/api/types'
 
-// Thanh tỉ lệ không dùng style nội tuyến: làm tròn về bậc 5 % và lấy lớp Tailwind viết sẵn (JIT chỉ sinh lớp có trong mã nguồn).
-const W = ['w-0', 'w-[5%]', 'w-[10%]', 'w-[15%]', 'w-[20%]', 'w-[25%]', 'w-[30%]', 'w-[35%]', 'w-[40%]', 'w-[45%]', 'w-[50%]', 'w-[55%]', 'w-[60%]', 'w-[65%]', 'w-[70%]', 'w-[75%]', 'w-[80%]', 'w-[85%]', 'w-[90%]', 'w-[95%]', 'w-full'] as const
-const H = ['h-0', 'h-[5%]', 'h-[10%]', 'h-[15%]', 'h-[20%]', 'h-[25%]', 'h-[30%]', 'h-[35%]', 'h-[40%]', 'h-[45%]', 'h-[50%]', 'h-[55%]', 'h-[60%]', 'h-[65%]', 'h-[70%]', 'h-[75%]', 'h-[80%]', 'h-[85%]', 'h-[90%]', 'h-[95%]', 'h-full'] as const
-
-/** Bậc 0…20 (mỗi bậc 5 %); có giá trị > 0 thì ít nhất bậc 1 để còn thấy vạch. */
-export function step(percent: number): number {
-  if (!Number.isFinite(percent) || percent <= 0) return 0
-  return Math.max(1, Math.min(20, Math.round(percent / 5)))
-}
-export const widthClass = (percent: number) => W[step(percent)]!
-export const heightClass = (percent: number) => H[step(percent)]!
+// Thanh tỉ lệ (bậc 5 %, lớp Tailwind viết sẵn) chuyển sang shared/ui/bars để màn Thống kê dùng chung.
+export { heightClass, step, widthClass } from '@/shared/ui/bars'
 
 /** Màu theo tỉ lệ phủ ca: ≥ 80 % xanh, ≥ 50 % vàng, dưới thì đỏ (như trang cũ). */
 export const coverTone = (percent: number) => (percent >= 80 ? 'bg-success' : percent >= 50 ? 'bg-warning' : 'bg-destructive')

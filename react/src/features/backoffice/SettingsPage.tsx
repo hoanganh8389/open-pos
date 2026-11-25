@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Empty, PageShell } from '@/shared/ui/page'
+import { PageShell } from '@/shared/ui/page'
+import { PageState } from '@/shared/ui/states'
 
 // Như trang cũ: tên cửa hàng (trống = tên WordPress), số điện thoại, giờ mở cửa — in lên phiếu bán và hoá đơn; website / logo giữ nguyên
 // giá trị đang có. Lưu xong trang cũ tải lại màn bán để đầu trang nhận tên mới — ở đây hỏi qua nút "Tải lại" (giỏ đang làm vẫn giữ).
@@ -20,13 +21,9 @@ export default function SettingsPage() {
   const q = useStoreSettings()
   return (
     <PageShell title="Cài đặt">
-      {q.isError ? (
-        <Empty>Không tải được cấu hình: {(q.error as Error).message}</Empty>
-      ) : !q.data ? (
-        <Empty>Đang tải cấu hình...</Empty>
-      ) : (
-        <StoreForm key={JSON.stringify(q.data)} data={q.data} />
-      )}
+      <PageState ready={!!q.data} error={q.error} errorTitle="Không tải được cấu hình" onRetry={() => void q.refetch()} loadingText="Đang tải cấu hình…">
+        {q.data && <StoreForm key={JSON.stringify(q.data)} data={q.data} />}
+      </PageState>
     </PageShell>
   )
 }

@@ -97,5 +97,6 @@ describe('paymentText theo loại', () => {
     expect(paymentText({ payment: { mode: 'cash', cashGiven: 1 } } as unknown as Parameters<typeof paymentText>[0], methods)).toBe('Tiền mặt')
     expect(paymentText({ payment: { mode: 'qr' } } as unknown as Parameters<typeof paymentText>[0], methods)).toBe('Chuyển khoản')
     expect(paymentText({ payment: { mode: 'credit' } } as unknown as Parameters<typeof paymentText>[0], methods)).toBe('Ghi nợ')
+    expect(paymentText({ payment: { mode: 'split', parts: [{ method: 'doi_tru', amount: 1 }] } } as unknown as Parameters<typeof paymentText>[0], methods)).toBe('Đối trừ (đổi hàng)')
   })
 })

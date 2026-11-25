@@ -29,20 +29,30 @@ export default function SalesSummaryPage() {
     <PageShell
       title="Tổng hợp bán hàng"
       actions={
+        <ReportActions
+          fetching={src.fetching}
+          onRefresh={src.refetch}
+          onExport={() => void exportGrid(`tong-hop-ban-hang-${range.from}-${range.to}`, 'Tổng hợp bán hàng', SUMMARY_COLUMNS, grid.shown, 'phiếu')}
+        />
+      }
+      filters={
         <>
           <DateRange from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
           <KindSelect value={kind} onChange={setKind} />
           <BranchTag label={branchLabel} />
-          <ReportActions
-            fetching={src.fetching}
-            onRefresh={src.refetch}
-            onExport={() => void exportGrid(`tong-hop-ban-hang-${range.from}-${range.to}`, 'Tổng hợp bán hàng', SUMMARY_COLUMNS, grid.shown, 'phiếu')}
-          />
         </>
       }
     >
-      <ReportBody ready={src.ready} error={src.error} truncated={src.truncated}>
-        <ReportGrid columns={SUMMARY_COLUMNS} rows={grid.shown} total={all.length} filters={grid.filters} onFilter={grid.setFilter} countLabel="phiếu" onRowClick={(r) => setOpen(r.orderId)} />
+      <ReportBody ready={src.ready} error={src.error} truncated={src.truncated} onRetry={src.refetch}>
+        <ReportGrid
+          columns={SUMMARY_COLUMNS}
+          rows={grid.shown}
+          total={all.length}
+          filters={grid.filters}
+          onFilter={grid.setFilter}
+          countLabel="phiếu"
+          onRowClick={(r) => setOpen(r.orderId)}
+        />
       </ReportBody>
       <OrderDetailDialog orderId={open} onClose={() => setOpen(null)} />
     </PageShell>

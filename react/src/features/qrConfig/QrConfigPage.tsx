@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Empty, PageShell, Select } from '@/shared/ui/page'
+import { PageState } from '@/shared/ui/states'
 import { buildQrForm, formFromConfig, imageProblem, qrFormProblem, ROLE_SUGGESTIONS, type QrFiles, type QrFormValues } from './qrConfig'
 
 // Như modal cũ (templates/front/partials/pos-qr-modal.php): hai ảnh bắt buộc (mã QR khách quét + phiếu bán hàng), người điền
@@ -23,17 +24,14 @@ export default function QrConfigPage() {
   const q = useQrConfig()
   return (
     <PageShell title="Cấu hình QR và bill bán hàng">
-      {q.error ? (
-        <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-          {q.error instanceof ApiError ? q.error.message : 'Không tải được cấu hình QR.'}
-        </p>
-      ) : !q.data ? (
-        <Empty>Đang tải…</Empty>
-      ) : !q.data.canEdit ? (
-        <Empty>Phiên đăng nhập đã hết hạn. Vui lòng tải lại trang rồi gửi lại.</Empty>
-      ) : (
-        <QrConfigForm key={q.data.config.submitted_at || 'new'} state={q.data} />
-      )}
+      <PageState ready={!!q.data} error={q.error} errorTitle="Không tải được cấu hình QR" onRetry={() => void q.refetch()} loadingText="Đang tải cấu hình QR…">
+        {q.data &&
+          (q.data.canEdit ? (
+            <QrConfigForm key={q.data.config.submitted_at || 'new'} state={q.data} />
+          ) : (
+            <Empty>Phiên đăng nhập đã hết hạn. Vui lòng tải lại trang rồi gửi lại.</Empty>
+          ))}
+      </PageState>
     </PageShell>
   )
 }
@@ -87,8 +85,20 @@ function QrConfigForm({ state }: { state: QrConfigState }) {
       )}
 
       <div className="grid gap-3 md:grid-cols-2">
-        <ImagePick title="1. Ảnh mã QR" placeholder="Mã QR khách quét" current={config.qr_image_url} file={files.qr_image} onPick={(f) => setFiles((x) => ({ ...x, qr_image: f }))} />
-        <ImagePick title="2. Ảnh phiếu bán hàng" placeholder="Phiếu in ở quầy" current={config.bill_image_url} file={files.bill_image} onPick={(f) => setFiles((x) => ({ ...x, bill_image: f }))} />
+        <ImagePick
+          title="1. Ảnh mã QR"
+          placeholder="Mã QR khách quét"
+          current={config.qr_image_url}
+          file={files.qr_image}
+          onPick={(f) => setFiles((x) => ({ ...x, qr_image: f }))}
+        />
+        <ImagePick
+          title="2. Ảnh phiếu bán hàng"
+          placeholder="Phiếu in ở quầy"
+          current={config.bill_image_url}
+          file={files.bill_image}
+          onPick={(f) => setFiles((x) => ({ ...x, bill_image: f }))}
+        />
       </div>
 
       <Card size="sm">
@@ -104,7 +114,14 @@ function QrConfigForm({ state }: { state: QrConfigState }) {
             <Input id={`${uid}-contact_phone`} value={v.contact_phone} onChange={set('contact_phone')} inputMode="tel" autoComplete="off" />
           </Field>
           <Field id={`${uid}-submitter_role`} label="Chức vụ tại cửa hàng" required>
-            <Input id={`${uid}-submitter_role`} value={v.submitter_role} onChange={set('submitter_role')} list={roleList} placeholder="VD: Cửa hàng trưởng" autoComplete="off" />
+            <Input
+              id={`${uid}-submitter_role`}
+              value={v.submitter_role}
+              onChange={set('submitter_role')}
+              list={roleList}
+              placeholder="VD: Cửa hàng trưởng"
+              autoComplete="off"
+            />
             <datalist id={roleList}>
               {ROLE_SUGGESTIONS.map((r) => (
                 <option key={r} value={r} />
@@ -154,7 +171,13 @@ function QrConfigForm({ state }: { state: QrConfigState }) {
           <CardDescription>Không bắt buộc.</CardDescription>
         </CardHeader>
         <CardContent>
-          <Textarea aria-label="Ghi chú" rows={3} value={v.shop_note} onChange={set('shop_note')} placeholder="Cửa hàng có góp ý, thắc mắc hay mong muốn gì về phần mềm mới thì viết ở đây..." />
+          <Textarea
+            aria-label="Ghi chú"
+            rows={3}
+            value={v.shop_note}
+            onChange={set('shop_note')}
+            placeholder="Cửa hàng có góp ý, thắc mắc hay mong muốn gì về phần mềm mới thì viết ở đây..."
+          />
         </CardContent>
       </Card>
 
@@ -190,10 +213,27 @@ function Field({ id, label, required, wide, children }: { id: string; label: str
   )
 }
 
-function ImagePick({ title, placeholder, current, file, onPick }: { title: string; placeholder: string; current: string; file?: File | null; onPick: (f: File | null) => void }) {
+function ImagePick({
+  title,
+  placeholder,
+  current,
+  file,
+  onPick,
+}: {
+  title: string
+  placeholder: string
+  current: string
+  file?: File | null
+  onPick: (f: File | null) => void
+}) {
   const id = useId()
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : ''), [file])
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview)
+    },
+    [preview],
+  )
   const src = preview || current
   return (
     <Card size="sm">
@@ -207,7 +247,11 @@ function ImagePick({ title, placeholder, current, file, onPick }: { title: strin
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
         <div className="flex h-48 items-center justify-center overflow-hidden rounded-lg border bg-muted/40">
-          {src ? <img src={src} alt={title} className="max-h-full max-w-full object-contain" /> : <span className="text-sm text-muted-foreground">{placeholder}</span>}
+          {src ? (
+            <img src={src} alt={title} className="max-h-full max-w-full object-contain" />
+          ) : (
+            <span className="text-sm text-muted-foreground">{placeholder}</span>
+          )}
         </div>
         <Label htmlFor={id} className="font-normal text-muted-foreground">
           <ImageUp className="size-4" /> {current || file ? 'Chọn ảnh khác' : 'Chọn ảnh'}

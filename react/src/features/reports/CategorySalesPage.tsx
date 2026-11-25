@@ -28,13 +28,23 @@ export default function CategorySalesPage() {
     () => categoryRows(lineRows(src.orders ?? [], src.returns ?? [], 'all', ctx).filter(inGroups(selected))),
     [src.orders, src.returns, ctx, selected],
   )
-  const columns = useMemo(() => CATEGORY_COLUMNS.filter((c) => (display === 'qty' ? c.key !== 'revenue' : display === 'revenue' ? c.key !== 'qty' : true)), [display])
+  const columns = useMemo(
+    () => CATEGORY_COLUMNS.filter((c) => (display === 'qty' ? c.key !== 'revenue' : display === 'revenue' ? c.key !== 'qty' : true)),
+    [display],
+  )
   const grid = useGridFilter(all, columns)
 
   return (
     <PageShell
       title="Bán hàng theo danh mục"
       actions={
+        <ReportActions
+          fetching={src.fetching}
+          onRefresh={src.refetch}
+          onExport={() => void exportGrid(`bao-cao-ban-hang-theo-danh-muc-${range.from}-${range.to}`, 'Theo danh mục', columns, grid.shown, 'mặt hàng')}
+        />
+      }
+      filters={
         <>
           <DateRange from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
           <Select aria-label="Kiểu hiển thị" value={display} onChange={(e) => setDisplay(e.target.value as Display)}>
@@ -45,16 +55,11 @@ export default function CategorySalesPage() {
             ))}
           </Select>
           <BranchTag label={branchLabel} />
-          <ReportActions
-            fetching={src.fetching}
-            onRefresh={src.refetch}
-            onExport={() => void exportGrid(`bao-cao-ban-hang-theo-danh-muc-${range.from}-${range.to}`, 'Theo danh mục', columns, grid.shown, 'mặt hàng')}
-          />
         </>
       }
     >
       <GroupPicker groups={groups} selected={selected} onChange={setSelected} />
-      <ReportBody ready={src.ready} error={src.error} truncated={src.truncated}>
+      <ReportBody ready={src.ready} error={src.error} truncated={src.truncated} onRetry={src.refetch}>
         <ReportGrid columns={columns} rows={grid.shown} total={all.length} filters={grid.filters} onFilter={grid.setFilter} countLabel="mặt hàng" />
       </ReportBody>
     </PageShell>
