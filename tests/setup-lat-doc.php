@@ -119,7 +119,7 @@ $url = rtrim((string) getenv('OKT_URL'), '/');
 $key = (string) getenv('OKT_KEY_A');
 foreach ($shops as $k => $s) {
     $b = $s['id'];
-    update_blog_option($b, 'tgs_pos_engine', 'legacy'); // POS cũ (D002-1)
+    // [2026-11-26 Võ Hoàng] Bỏ đặt cờ tgs_pos_engine = legacy (D002-1): từ 26/11 mọi shop chỉ chạy POS React, cờ không còn tác dụng.
     delete_blog_option($b, 'tgs_acc_paused');
     if ($k === 'A') {
         update_blog_option($b, 'tgs_acc_sale_source', 'pos');   // nguồn phiếu = sổ POS (S002-4)

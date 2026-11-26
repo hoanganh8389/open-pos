@@ -129,7 +129,8 @@ try {
     [$s, $d3] = post_fallback($order, $ctx);
     check('dự phòng gửi muộn sau bản chính thức → bỏ qua, không đè bản chính thức', $s === 200 && $d3['skipped'] === true);
 } finally {
-    update_blog_option($BLOG, 'tgs_pos_engine', 'legacy');
+    // [2026-11-26 Võ Hoàng] Cờ React / POS cũ đã bỏ: đi qua hàng rào ghi bằng hằng của script dọn (thay cho đặt cờ legacy).
+    if (!defined('TGS_POS_FENCE_BYPASS')) define('TGS_POS_FENCE_BYPASS', true);
     $all = $wpdb->get_col("SELECT local_ledger_id FROM {$L} WHERE local_ledger_source_id = 'pg:{$PG}'");
     if ($all) {
         $in = implode(',', array_map('intval', $all));

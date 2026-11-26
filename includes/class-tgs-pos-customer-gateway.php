@@ -7,7 +7,7 @@
  *   → 200 { customer: { id, name, phone, address, taxCode, email, orderCount, lastOrderAt }, existed, source, message, localSaved }
  *
  * Cookie đăng nhập + nonce REST (như fallback-orders, cổng QR). Máy bán không giữ khoá API: website gọi kế toán bằng khoá
- * của tgs_accounting_bridge (cần catalog:read + catalog:write).
+ * của Cổng kế toán cho đúng blog (TGS_Acc_Api_Client::for_blog — khoá riêng / khoá cài đặt + X-OKT-Blog; cần catalog:read + catalog:write).
  *
  * 1. Kiểm: tên bắt buộc; SĐT dạng Việt Nam (10 số, bắt đầu 0; +84 / 84 tự đổi về 0); MST nếu có: 10, 12, 13 số hoặc 10-3.
  * 2. Trùng SĐT bên kế toán (mã = SĐT hoặc SĐT trùng) → KHÔNG tạo, trả khách đó (`existed = true`, `source = ketoan`).
@@ -49,9 +49,7 @@ final class TGS_POS_Customer_Gateway
         if (class_exists('TGS_POS_Permission') && !TGS_POS_Permission::current_user_can_use_pos()) {
             return new WP_Error('rest_forbidden', 'Tài khoản không được dùng máy bán ở cửa hàng này.', ['status' => 403]);
         }
-        if (!class_exists('TGS_POS_React_Shell') || !TGS_POS_React_Shell::is_react()) {
-            return new WP_Error('not_react', 'Shop chưa bật POS React.', ['status' => 409]);
-        }
+        // [2026-11-26 Võ Hoàng] Mọi shop đã chạy POS React (không còn cờ React / POS cũ) — không kiểm cờ nữa.
         return true;
     }
 
@@ -90,11 +88,11 @@ final class TGS_POS_Customer_Gateway
         if (is_wp_error($in)) return $in;
         $phone = $in['phone'];
 
-        if (!class_exists('TGS_Acc_Api_Client') || !method_exists('TGS_Acc_Api_Client', 'upsert_partner')) {
-            return self::err(503, 'ketoan_not_ready', 'Chưa bật plugin cầu nối kế toán (tgs_accounting_bridge).');
+        if (!class_exists('TGS_Acc_Api_Client') || !method_exists('TGS_Acc_Api_Client', 'find_partner_by_phone')) {
+            return self::err(503, 'ketoan_not_ready', 'Chưa bật Cổng kế toán (plugin cầu nối phần mềm kế toán).');
         }
-        $client = new TGS_Acc_Api_Client();
-        if (!$client->ready()) return self::err(503, 'ketoan_not_ready', 'Chưa cấu hình kết nối phần mềm kế toán (địa chỉ + khoá API).');
+        $client = self::client();
+        if (!$client->ready()) return self::err(503, 'ketoan_not_ready', 'Cửa hàng chưa nối phần mềm kế toán (Cổng kế toán: địa chỉ + khoá API).');
 
         // 1. Trùng SĐT bên kế toán → dùng khách cũ.
         $found = $client->find_partner_by_phone($phone);
@@ -119,7 +117,7 @@ final class TGS_POS_Customer_Gateway
         ] : ['name' => $in['name'], 'address' => $in['address'], 'taxCode' => $in['taxCode'], 'email' => ''];
 
         // 3. Tạo đối tượng khách bên kế toán, mã = SĐT (như khách tạo kèm đơn, NT-BH-019 / 029).
-        $res = $client->upsert_partner(['code' => $phone, 'name' => $data['name'], 'kind' => 'customer', 'phone' => $phone,
+        $res = self::upsert_partner($client, ['code' => $phone, 'name' => $data['name'], 'kind' => 'customer', 'phone' => $phone,
             'address' => $data['address'], 'taxCode' => $data['taxCode'], 'email' => $data['email'],
             // Tên tài khoản website đang thao tác → bên kế toán ghi "Tạo bởi <tài khoản> · <khoá API>".
             'createdBy' => (string) (wp_get_current_user()->user_login ?? '')]);
@@ -143,6 +141,36 @@ final class TGS_POS_Customer_Gateway
             ? sprintf('Khách đã có ở cửa hàng: %s (%s) — đã đưa sang kế toán và chọn khách này', $c['name'], $phone)
             : sprintf('Đã thêm khách %s (%s)', $c['name'], $phone);
         return rest_ensure_response(['customer' => $c, 'existed' => $existed, 'source' => $existed ? 'shop' : 'new', 'localSaved' => $saved, 'message' => $msg]);
+    }
+
+    /** Client kế toán của blog đang mở (cổng mới: for_blog; cổng cũ không có thì client mặc định). */
+    private static function client()
+    {
+        if (method_exists('TGS_Acc_Api_Client', 'for_blog')) {
+            return TGS_Acc_Api_Client::for_blog(get_current_blog_id());
+        }
+        return new TGS_Acc_Api_Client();
+    }
+
+    /**
+     * Tạo / cập nhật đối tượng (POST /api/v1/partners/upsert = core.partner.upsert) KÈM createdBy.
+     * [2026-11-26 Võ Hoàng] upsert_partner() của Cổng kế toán mới (open-ketoan-bridge) không gửi createdBy (bản cổng cũ 25/11 có) —
+     * không sửa cầu nối, website tự dựng đúng thân lệnh đó qua post_json để kế toán ghi "Tạo bởi <tài khoản website> · <khoá API>".
+     * Thiếu post_json thì lùi về upsert_partner (mất createdBy nhưng vẫn tạo được khách).
+     */
+    public static function upsert_partner($client, array $p)
+    {
+        $body = ['code' => (string) ($p['code'] ?? ''), 'name' => (string) ($p['name'] ?? ''), 'kind' => (string) ($p['kind'] ?? 'customer')];
+        foreach (['phone', 'address', 'taxCode', 'email', 'createdBy'] as $k) {
+            $v = trim((string) ($p[$k] ?? ''));
+            if ($v !== '') {
+                $body[$k] = $k === 'createdBy' ? mb_substr($v, 0, 120) : $v;
+            }
+        }
+        if (method_exists($client, 'post_json')) {
+            return $client->post_json('/api/v1/partners/upsert', $body);
+        }
+        return $client->upsert_partner($p);
     }
 
     /** Khách của website theo SĐT (blog hiện tại, chưa xoá) — mọi loại khách (POS cũ ghi loại 0, bản sao ghi loại 2). */
@@ -171,7 +199,7 @@ final class TGS_POS_Customer_Gateway
         $status = is_array($data) && isset($data['status']) ? (int) $data['status'] : 0;
         $keep = in_array($status, [403, 409, 422], true);
         $msg = $status === 403
-            ? 'Khoá API cầu nối kế toán chưa có quyền danh mục (catalog:read, catalog:write) — nhờ quản trị cấp quyền.'
+            ? 'Khoá API của Cổng kế toán chưa có quyền danh mục (catalog:read, catalog:write) — nhờ quản trị cấp quyền.'
             : 'Phần mềm kế toán báo: ' . $e->get_error_message();
         return self::err($keep ? $status : 502, 'ketoan_' . ($e->get_error_code() ?: 'error'), $msg);
     }

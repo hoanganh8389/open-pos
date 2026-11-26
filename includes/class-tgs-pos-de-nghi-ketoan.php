@@ -14,7 +14,7 @@
  * (POST {core}/auth/wp-sso); vé mang quyền pos:sell + catalog:read. Mỗi yêu cầu đổi vé một lần.
  *
  * Chỉ áp dụng khi active(): shop chạy POS React (TGS_POS_React_Shell::engine = 'react'), gốc API là module pos của kế toán
- * (TGS_POS_API_BASE …/api/v1/m) và cầu nối kế toán đã khai (tgs_accounting_bridge). Còn lại (POS cũ, tắt cầu nối, API giả) người gọi
+ * (TGS_POS_API_BASE …/api/v1/m) và Cổng kế toán đã khai cho shop. Còn lại (POS cũ, tắt cầu nối, API giả) người gọi
  * dùng đường cũ: tồn website + danh mục chi nhánh wp_htsoft_chinhanh. Không phụ thuộc cứng tsm / bridge (LUAT-TOI-THUONG): mọi lời gọi
  * đều qua class_exists / method_exists. Đổi bằng filter `tgs_pos_de_nghi_use_ketoan` (bool, blog_id).
  */
@@ -56,6 +56,10 @@ final class TGS_POS_De_Nghi_Ketoan
     {
         if (method_exists('TGS_POS_React_Shell', 'accounting_ready') && TGS_POS_React_Shell::accounting_ready($blog_id)) {
             return true;
+        }
+        // [2026-11-26 Võ Hoàng] Cổng mới: hỏi đúng blog (ready_for); cổng cũ chỉ có ready() của mạng.
+        if (class_exists('TGS_Acc_Config') && method_exists('TGS_Acc_Config', 'ready_for')) {
+            return (bool) TGS_Acc_Config::ready_for((int) $blog_id);
         }
         return class_exists('TGS_Acc_Config') && method_exists('TGS_Acc_Config', 'ready') && (bool) TGS_Acc_Config::ready();
     }

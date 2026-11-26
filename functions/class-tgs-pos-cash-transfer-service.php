@@ -4,7 +4,7 @@
  * Độc lập với hệ quỹ két cũ (global_money_voucher).
  *
  * Bảng: wp_global_cash_transfer (migration 2026_09_19_000500).
- * Danh mục lấy từ PHẦN MỀM KẾ TOÁN (Docker, qua cầu nối tgs_accounting_bridge — TGS_Acc_Api_Client):
+ * Danh mục lấy từ PHẦN MỀM KẾ TOÁN (Docker, qua Cổng kế toán — TGS_Acc_Api_Client của đúng blog):
  *   - chi nhánh  : GET /api/v1/branches       (mã chi nhánh = mã gửi sang kế toán, = wp_blogs.tgs_site_code của shop);
  *   - ngân hàng  : GET /api/v1/bank-accounts  (mã tài khoản ngân hàng → tài khoản 112 chi tiết bên kế toán);
  *   - lý do chi / thu: GET /api/v1/posting/reasons (kind payment / receipt).
@@ -61,33 +61,58 @@ class TGS_POS_Cash_Transfer_Service
         return self::current_branch_code();
     }
 
-    /** Đã nối phần mềm kế toán (cầu nối có địa chỉ + khoá API). */
-    public static function accounting_ready(): bool
+    /**
+     * Client kế toán của blog đang mở.
+     * [2026-11-26 Võ Hoàng] Cổng kế toán mới nối mỗi blog một tenant (khoá riêng / khoá cài đặt + X-OKT-Blog) → for_blog(); cổng cũ
+     * không có for_blog thì client mặc định như trước. null = chưa có cổng.
+     */
+    private static function client()
     {
-        return class_exists('TGS_Acc_Api_Client') && class_exists('TGS_Acc_Config') && TGS_Acc_Config::ready();
+        if (!class_exists('TGS_Acc_Api_Client')) {
+            return null;
+        }
+        return method_exists('TGS_Acc_Api_Client', 'for_blog') ? TGS_Acc_Api_Client::for_blog(get_current_blog_id()) : new TGS_Acc_Api_Client();
     }
 
-    /** Đọc một danh mục bên kế toán, giữ đệm CATALOG_TTL giây (lỗi thì không đệm, trả []). */
+    /** Đã nối phần mềm kế toán (Cổng kế toán có địa chỉ + khoá API cho blog này). */
+    public static function accounting_ready(): bool
+    {
+        $c = self::client();
+        if ($c && method_exists($c, 'ready')) {
+            return (bool) $c->ready();
+        }
+        return class_exists('TGS_Acc_Config') && TGS_Acc_Config::ready();
+    }
+
+    /**
+     * Đọc một danh mục bên kế toán, giữ đệm CATALOG_TTL giây (lỗi thì không đệm, trả []).
+     * [2026-11-26 Võ Hoàng] Khoá đệm theo kết nối của BLOG (identity(): URL + khoá + X-OKT-Blog — không lộ khoá), trước là
+     * md5(URL) dùng chung mọi blog → shop này đọc nhầm chi nhánh / ngân hàng / lý do của tenant shop khác.
+     */
     private static function erp_catalog(string $path): array
     {
         static $mem = [];
-        if (isset($mem[$path])) {
-            return $mem[$path];
+        $blog = (int) get_current_blog_id();
+        if (isset($mem[$blog][$path])) {
+            return $mem[$blog][$path];
         }
         if (!self::accounting_ready()) {
             return [];
         }
-        $key = 'tgs_pos_ct_erp_' . md5(TGS_Acc_Config::url() . $path);
+        $client = self::client();
+        $conn = method_exists($client, 'identity') ? (string) $client->identity()
+            : (class_exists('TGS_Acc_Config') ? (string) TGS_Acc_Config::url() : '') . '|blog:' . $blog;
+        $key = 'tgs_pos_ct_erp_' . md5($conn . '|' . $path);
         $rows = get_site_transient($key);
         if (!is_array($rows)) {
-            $res = (new TGS_Acc_Api_Client())->quick_get($path);
+            $res = $client->quick_get($path);
             if (is_wp_error($res)) {
                 return [];
             }
             $rows = (array) $res['data'];
             set_site_transient($key, $rows, self::CATALOG_TTL);
         }
-        return $mem[$path] = $rows;
+        return $mem[$blog][$path] = $rows;
     }
 
     /** Danh mục tài khoản ngân hàng bên kế toán (đang dùng). id = code (mã ngân hàng bên kế toán). */
@@ -271,7 +296,7 @@ class TGS_POS_Cash_Transfer_Service
 
     /**
      * Xác nhận nhận tiền của KẾ TOÁN (phần mềm kế toán, ACC14) cho các phiếu chuyển tiền: nhân viên cửa hàng không xác
-     * nhận, kế toán đối chiếu quỹ / sao kê rồi xác nhận bên kế toán. Đọc qua cầu nối tgs_accounting_bridge (khoá chứng từ
+     * nhận, kế toán đối chiếu quỹ / sao kê rồi xác nhận bên kế toán. Đọc qua Cổng kế toán (khoá chứng từ
      * btsoft:{blog lập}:cash_transfer:{ct_id}); chưa nối / kế toán không trả lời → coi như chưa xác nhận. Chỉ lấy xác
      * nhận còn khớp nội dung (valid).
      * @return array [ct_id => ['confirmedBy', 'confirmedAt', …]]
@@ -285,7 +310,7 @@ class TGS_POS_Cash_Transfer_Service
         foreach ($rows as $r) {
             $keys['btsoft:' . (int) ($r['issuer_blog_id'] ?? 0) . ':cash_transfer:' . (int) $r['ct_id']] = (int) $r['ct_id'];
         }
-        $res = (new TGS_Acc_Api_Client())->receipt_confirmations(array_keys($keys));
+        $res = self::client()->receipt_confirmations(array_keys($keys));
         if (is_wp_error($res)) {
             return [];
         }

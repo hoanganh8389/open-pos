@@ -309,16 +309,15 @@ if (file_exists($pwa_file)) {
 }
 
 /*
- * POS React — shop bật cờ tgs_pos_engine = react thì /pos/* trả vỏ React thay cho
- * màn cũ. Shop chưa bật không đổi gì. Xem docs/ke-hoach-react-api/04 §3.
+ * POS React — từ 26/11/2026 mọi shop: /pos/* trả vỏ React, màn bán PHP cũ không mở được nữa.
+ * Xem docs/ke-hoach-react-api/04 §3.
  */
 // [2026-11-25 Võ Hoàng] Mô hình thanh menu màn bán — partial POS cũ và máy bán React dùng chung.
 require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-header-menu.php';
 $react_shell_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-react-shell.php';
 if (file_exists($react_shell_file)) {
     require_once $react_shell_file;
-    // [2026-11-21 10:00 PM Johnny Chu - Chu Hoàng Anh] S002-14 — admin của shop tự chuyển máy bán React ↔ POS cũ (POS → Máy bán), có nhật ký.
-    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-engine-switch.php';
+    // [2026-11-26 Võ Hoàng] Bỏ màn "POS → Máy bán" (đổi React ↔ POS cũ, S002-14): anh Hoàng chốt chỉ còn React, không đổi qua lại.
     // Shop đã bật React: bản sao chứng từ từ PG (ledger-mirror) + hàng rào chặn ghi chứng từ bán ngoài bản sao.
     // Xem docs/ke-hoach-react-api/08 §3, §6.
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ledger-mirror.php';
