@@ -16,10 +16,15 @@ const OPTIONS: RequestFormOptions = {
   source_kho: 'K02',
   nv_mapped: true,
   nv_name: 'Nguyễn Văn A',
+  // [2026-11-26 Võ Hoàng] Như shop POS React: chi nhánh cấp trên + chi nhánh cùng cấp trên theo cơ cấu kế toán; blog_id = website nhận (đóng góp)
   branches: [
-    { srid: 'SR01', code: 'HOTGS', name: 'Kho tổng' },
-    { srid: 'SR02', code: 'CNTEST', name: 'Chi nhánh thử' },
+    { srid: 'SR01', code: 'HOTGS', name: 'Kho tổng', blog_id: 0, is_parent: true },
+    { srid: 'SR02', code: 'CNTEST', name: 'Chi nhánh thử', blog_id: 0, is_parent: false },
+    { srid: 'SR03', code: 'CN03', name: 'Cửa hàng Đống Đa', blog_id: 3, is_parent: false },
   ],
+  branches_source: 'ketoan',
+  branches_note: '',
+  stock_source: 'ketoan',
   reasons: [{ code: 'XCKho', label: 'Xuất chuyển kho' }],
 }
 
@@ -44,10 +49,9 @@ export function resetWpDeNghiFake() {
   nextId = 900
 }
 
-/** Kiểm như handler AJAX, cùng thứ tự (tạo: chi nhánh → khách → dòng → tồn; sửa: dòng → tồn → chi nhánh + khách). */
+/** Kiểm như handler AJAX, cùng thứ tự (tạo: chi nhánh → dòng → tồn; sửa: dòng → tồn → chi nhánh). Khách không bắt buộc (26/11). */
 function problem(b: RequestInput, update: boolean): string | null {
   if (!update && !b.htsoft_srid_to) return 'Vui lòng chọn chi nhánh nhận.'
-  if (!update && !b.htsoft_kh_code) return 'Vui lòng chọn Khách hàng.'
   const items = (b.items ?? []).filter((i) => String(i.sku ?? '').trim() && Number(i.quantity) > 0)
   if (!items.length) return 'Phiếu chưa có dòng sản phẩm hợp lệ.'
   const want: Record<string, number> = {}
@@ -56,7 +60,7 @@ function problem(b: RequestInput, update: boolean): string | null {
     const stock = PRODUCTS.find((p) => p.sku === sku)?.qty ?? 0
     if (qty > stock) return update ? `${sku} chỉ còn ${stock}, không thể điều chuyển ${qty}.` : `Sản phẩm ${sku} chỉ còn ${stock}, không thể điều chuyển ${qty}.`
   }
-  if (update && (!b.htsoft_srid_to || !b.htsoft_kh_code)) return 'Vui lòng chọn chi nhánh nhận và khách hàng.'
+  if (update && !b.htsoft_srid_to) return 'Vui lòng chọn chi nhánh nhận.'
   return null
 }
 

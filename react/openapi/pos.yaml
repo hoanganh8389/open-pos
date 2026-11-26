@@ -4154,9 +4154,22 @@ components:
         source_kho: { type: string }
         nv_mapped: { type: boolean }
         nv_name: { type: string }
+        # [2026-11-26 Võ Hoàng] Chi nhánh nhận: shop POS React = cơ cấu kế toán (cùng cha + chi nhánh cha), còn lại / kế toán không trả lời =
+        # danh mục chi nhánh multisite. blog_id = website của chi nhánh (0 = không phải website). Tồn: stock_source.
         branches:
           type: array
-          items: { type: object, required: [srid, code, name], properties: { srid: { type: string }, code: { type: string }, name: { type: string } } }
+          items:
+            type: object
+            required: [srid, code, name]
+            properties:
+              srid: { type: string }
+              code: { type: string }
+              name: { type: string }
+              blog_id: { type: integer, description: 'Website của chi nhánh nhận; 0 = không phải website' }
+              is_parent: { type: boolean, description: 'Chi nhánh cha của shop (chỉ khi lấy từ kế toán)' }
+        branches_source: { type: string, enum: [ketoan, website], description: 'Nguồn danh sách chi nhánh nhận' }
+        branches_note: { type: string, description: 'Câu báo khi kế toán không trả lời và đang dùng danh mục website' }
+        stock_source: { type: string, enum: [ketoan, website], description: 'Nguồn cột Tồn + kiểm lại tồn khi lưu' }
         reasons:
           type: array
           items: { type: object, required: [code, label], properties: { code: { type: string }, label: { type: string } } }
@@ -4198,9 +4211,10 @@ components:
 
     WpTransferRequestInput:
       type: object
-      required: [htsoft_srid_to, htsoft_kh_code, items]
+      required: [htsoft_srid_to, items]
       properties:
         htsoft_srid_to: { type: string }
+        receive_blog_id: { type: integer, minimum: 0, description: 'Website của chi nhánh nhận (0 = không phải website)' }
         htsoft_branch_to_code: { type: string }
         htsoft_branch_to_name: { type: string }
         htsoft_kh_code: { type: string }
