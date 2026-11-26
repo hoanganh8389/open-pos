@@ -6,7 +6,7 @@ import type { PricedLine, PricedTab } from '@/features/promotions/pricing'
 // - voucher TGS = chiết khấu chia vào dòng (dòng CK trên bill; giảm doanh thu + thuế bên kế toán);
 // - voucher hãng = một dòng thanh toán theo hình thức kế toán khai (doanh thu đủ); khách trả phần còn lại.
 // Máy chủ (module pos) kiểm lại mã (của khách, đã dùng, hạn, đơn tối thiểu, giỏ có sản phẩm / nhãn) và tính lại đúng cách này.
-// [2026-11-27 Võ Hoàng] NT-BH-050: voucher giảm % có trần (tính trên tiền áp dụng TRƯỚC voucher, làm tròn xuống đồng — cùng cách module voucher
+// [2026-11-27 Võ Hoàng] NT-BH-050: voucher giảm % có trần (tính trên tiền áp dụng TRƯỚC voucher, làm tròn đồng nửa lên — roundMoney, cùng cách module voucher
 // tính ở máy chủ), mã lô không gắn SĐT (nhập mã), giới hạn mỗi khách / cửa hàng do máy chủ báo `usable: false`.
 
 /** Một voucher của khách (GET /api/v1/m/voucher/customer — máy gọi /pos/vouchers/customer, client.ts đổi đường). */
@@ -60,13 +60,13 @@ export function allocate(amount: Vnd, weights: readonly number[]): Vnd[] {
  * đa mệnh giá, tối đa phần còn phải trả; mã không còn gì để trừ / không dùng được → `errors[mã]`, không áp.
  */
 /**
- * Tiền tối đa một voucher trừ trên đơn: mệnh giá, hoặc % × tiền áp dụng (cả đơn / dòng áp dụng, tính trên hoá đơn TRƯỚC voucher TGS / hãng — sau khuyến mại và voucher đổi điểm), làm tròn xuống
+ * Tiền tối đa một voucher trừ trên đơn: mệnh giá, hoặc % × tiền áp dụng (cả đơn / dòng áp dụng, tính trên hoá đơn TRƯỚC voucher TGS / hãng — sau khuyến mại và voucher đổi điểm), làm tròn
  * đồng, tối đa trần — đúng cách module voucher tính (`voucherValue`), để số máy hiện khớp số máy chủ nhận.
  */
 export function voucherFace(v: Pick<ShopVoucher, 'faceValue' | 'discountType' | 'discountPercent' | 'maxDiscount' | 'applicableSkus'>, lines: readonly PricedLine[]): Vnd {
   if (v.discountType !== 'percent') return v.faceValue
   const base = lines.filter((l) => !v.applicableSkus || v.applicableSkus.includes(l.sku)).reduce((t, l) => t + lineGross(l), 0)
-  const raw = Math.floor((base * (v.discountPercent ?? 0)) / 100)
+  const raw = Math.floor((base * (v.discountPercent ?? 0)) / 100 + 0.5)
   return v.maxDiscount ? Math.min(raw, v.maxDiscount) : raw
 }
 

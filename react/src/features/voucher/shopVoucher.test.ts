@@ -44,14 +44,14 @@ describe('tính voucher trên máy', () => {
     expect(voucherCodes(full)).toEqual(['B1'])
   })
   // [2026-11-27 Võ Hoàng] NT-BH-050: voucher giảm % có trần — cùng cách module voucher tính ở máy chủ.
-  it('voucher % : 10% đơn 300K tối đa 20K → trừ 20K; đơn 100K → 10K; lần mua sau tính trên dòng áp dụng; làm tròn xuống đồng', () => {
+  it('voucher % : 10% đơn 300K tối đa 20K → trừ 20K; đơn 100K → 10K; lần mua sau tính trên dòng áp dụng; làm tròn đồng nửa lên', () => {
     const pct = v({ code: 'P', faceValue: 0, discountType: 'percent', discountPercent: 10, maxDiscount: 20_000 })
     expect(applyShopVouchers(priced([line('A', 100_000, 3)]), [pct]).uses[0]!.amount).toBe(20_000)
     expect(applyShopVouchers(priced([line('A', 100_000)]), [pct]).uses[0]!.amount).toBe(10_000)
     const np = v({ code: 'Q', faceValue: 0, discountType: 'percent', discountPercent: 10, maxDiscount: null, applicableSkus: ['BIOMIL'] })
     const r = applyShopVouchers(priced([line('BIOMIL', 300_000), line('SP', 100_000)]), [np])
     expect(r.priced.lines.map((l) => l.voucherDiscount ?? 0)).toEqual([30_000, 0])
-    expect(applyShopVouchers(priced([line('A', 99_999)]), [v({ code: 'R', faceValue: 0, discountType: 'percent', discountPercent: 7.5, maxDiscount: null })]).uses[0]!.amount).toBe(7_499)
+    expect(applyShopVouchers(priced([line('A', 99_999)]), [v({ code: 'R', faceValue: 0, discountType: 'percent', discountPercent: 7.5, maxDiscount: null })]).uses[0]!.amount).toBe(7_500)
   })
   it('chia tiền không lệch đồng', () => {
     expect(allocate(100, [1, 1, 1])).toEqual([34, 33, 33])
