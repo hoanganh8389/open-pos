@@ -5,11 +5,15 @@ import { MemoryRouter } from 'react-router-dom'
 import type { Order, OrderLine, ReturnOrder } from '@/api/types'
 import { db } from '@/mocks/db'
 
-// 🧪 Đơn / phiếu hoàn mẫu cho test các báo cáo bán hàng (ghi thẳng vào kho giả của MSW). Mã hàng lấy từ danh mục giả:
-// 100021001 (nhóm 184, Lon, thuế 8%), 100031001 (nhóm 185, Lon, thuế 8%).
+// 🧪 Đơn / phiếu hoàn mẫu cho test các báo cáo bán hàng (ghi thẳng vào kho giả của MSW — API giả 5 báo cáo ở
+// mocks/handlers/group-b/reports.ts gom từ kho này như máy chủ). Mã hàng lấy từ danh mục giả: 100021001 (nhóm 184, Lon, thuế 8%),
+// 100031001 (nhóm 185, Lon, thuế 8%); cây nhóm giả: "Ngành 1xx (giả)" là cha của "Nhóm 184", "Nhóm 185".
 
 export const SKU_A = '100021001'
 export const SKU_B = '100031001'
+export const GROUP_PARENT = 'Ngành 1xx (giả)'
+export const GROUP_A = `${GROUP_PARENT} / Nhóm 184`
+export const GROUP_B = `${GROUP_PARENT} / Nhóm 185`
 
 type LineSeed = { sku: string; name?: string; qty: number; price: number; unit?: string; ratio?: number; discount?: number; taxRate?: number }
 

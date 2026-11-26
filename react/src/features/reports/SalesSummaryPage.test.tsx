@@ -39,11 +39,14 @@ describe('SalesSummaryPage', () => {
     await waitFor(() => expect(t.getByText('2 phiếu')).toBeInTheDocument())
     expect(t.getByText('S1BT00001')).toBeInTheDocument()
     expect(t.getByText('Tiền mặt + Ghi (thu sau)')).toBeInTheDocument()
+    // Nhân viên / Mã NV = thu ngân lập phiếu (NT-BH-043).
+    expect(t.getAllByText('Thu ngân (giả)')).toHaveLength(2)
+    expect(t.getAllByText('u-fake-1')).toHaveLength(2)
     expect(screen.getByTestId('tong-total')).toHaveTextContent('350.000')
     expect(screen.getByTestId('tong-paid')).toHaveTextContent('310.000')
     expect(screen.getByTestId('tong-debt')).toHaveTextContent('40.000')
     fireEvent.change(screen.getByLabelText('Lọc khách hàng'), { target: { value: 'lan' } })
-    await waitFor(() => expect(t.getByText('1 phiếu')).toBeInTheDocument())
+    await waitFor(() => expect(t.getByText('1 phiếu khớp lọc cột (trang này)')).toBeInTheDocument())
     expect(screen.getByTestId('tong-debt')).toHaveTextContent('0')
   })
 
@@ -57,5 +60,17 @@ describe('SalesSummaryPage', () => {
     expect(screen.getByTestId('tong-total')).toHaveTextContent('250.000')
     expect(screen.getByTestId('tong-revenue')).toHaveTextContent('250.000')
     expect(screen.getByTestId('tong-debt')).toHaveTextContent('40.000')
+    // Phiếu trả: Ghi chú = lý do trả.
+    expect(t.getByText('Khách đổi ý')).toBeInTheDocument()
+  })
+
+  it('ô tìm gửi máy chủ (tìm trên cả khoảng lọc)', async () => {
+    renderPage(<SalesSummaryPage />)
+    const t = within(await screen.findByRole('table'))
+    await waitFor(() => expect(t.getByText('2 phiếu')).toBeInTheDocument())
+    fireEvent.change(screen.getByLabelText('Tìm trong báo cáo'), { target: { value: '0912345678' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm' }))
+    await waitFor(() => expect(t.getByText('1 phiếu')).toBeInTheDocument())
+    expect(screen.getByTestId('tong-total')).toHaveTextContent('250.000')
   })
 })

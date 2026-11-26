@@ -7,7 +7,7 @@ import { resetDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
 import DailySalesPage from './DailySalesPage'
-import { SKU_A, SKU_B, line, order, renderPage, ret, seed } from './testFixtures'
+import { GROUP_B, SKU_A, SKU_B, line, order, renderPage, ret, seed } from './testFixtures'
 
 // Doanh số theo ngày: mỗi ngày của tháng một dòng (tháng này tới hôm nay), tỉ trọng, lọc nhóm hàng, đổi tháng.
 
@@ -41,7 +41,7 @@ describe('DailySalesPage', () => {
     expect(screen.getByTestId('tong-revenue')).toHaveTextContent('300.000')
     expect(screen.getByTestId('tong-ratio')).toHaveTextContent('100,00%')
     if (dayOfMonth > 1) expect(t.getByText('66,67%')).toBeInTheDocument()
-    fireEvent.click(await screen.findByRole('button', { name: 'Nhóm 185' }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: GROUP_B }))
     await waitFor(() => expect(screen.getByTestId('tong-revenue')).toHaveTextContent('100.000'))
     expect(screen.getByTestId('tong-qty')).toHaveTextContent('1')
   })

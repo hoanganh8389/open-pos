@@ -2,6 +2,7 @@ import type { RequestHandler } from 'msw'
 import { catalogHandlers } from './group-a/catalog'
 import { authHandlers } from './group-b/auth'
 import { backofficeHandlers } from './group-b/backoffice'
+import { reportHandlers } from './group-b/reports' // [2026-11-26 Võ Hoàng] NT-BH-043: 5 báo cáo bán hàng gom ở máy chủ
 import { bootstrapHandlers } from './group-b/bootstrap'
 import { customerHandlers } from './group-b/customers'
 import { orderHandlers } from './group-b/orders'
@@ -27,7 +28,7 @@ const groups = {
   bootstrap: bootstrapHandlers,
   customers: customerHandlers,
   orders: orderHandlers,
-  backoffice: backofficeHandlers,
+  backoffice: [...backofficeHandlers, ...reportHandlers],
   /** Cổng QR của WP (không phải module pos): chạy WP thật thì để `qrGateway` trong VITE_API_REAL. */
   qrGateway: qrGatewayHandlers,
   /** Hoá đơn điện tử: tra phiếu ở tgs_pos + AJAX của plugin Viettel (WP), invoice-buyer (PG). */
@@ -79,6 +80,12 @@ export const POS_MODULE_ROUTES = [
   ['POST', '/pos/shifts/close'],
   ['GET', '/pos/reports/orders'],
   ['GET', '/pos/reports/dashboard'],
+  // [2026-11-26 Võ Hoàng] NT-BH-043: 5 báo cáo bán hàng gom ở máy chủ (dòng hàng, phiếu, thu tiền, theo danh mục, theo ngày).
+  ['GET', '/pos/reports/sales-lines'],
+  ['GET', '/pos/reports/sales-summary'],
+  ['GET', '/pos/reports/collections'],
+  ['GET', '/pos/reports/by-category'],
+  ['GET', '/pos/reports/daily'],
   // NT-BH-009 / 010 / 011: QR (xác nhận do máy bán chuyển tiếp, gia hạn), người mua hoá đơn điện tử, tồn cả cửa hàng.
   ['POST', '/pos/orders/:id/qr/confirm'],
   ['POST', '/pos/orders/:id/qr/renew'],

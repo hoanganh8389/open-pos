@@ -7,7 +7,7 @@ import { resetDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
 import CategorySalesPage from './CategorySalesPage'
-import { SKU_A, SKU_B, line, order, renderPage, ret, seed } from './testFixtures'
+import { GROUP_A, GROUP_B, GROUP_PARENT, SKU_A, SKU_B, line, order, renderPage, ret, seed } from './testFixtures'
 
 // Bán hàng theo danh mục: gom theo mã hàng (trả trừ số lượng, doanh thu âm), lọc nhóm hàng, kiểu hiển thị.
 
@@ -36,14 +36,38 @@ describe('CategorySalesPage', () => {
     await waitFor(() => expect(t.getByText('2 mặt hàng')).toBeInTheDocument())
     expect(screen.getByTestId('tong-qty')).toHaveTextContent('3')
     expect(screen.getByTestId('tong-revenue')).toHaveTextContent('250.000')
-    // Danh mục (mã nhóm) từ danh mục hàng lưu trên máy.
-    fireEvent.click(await screen.findByRole('button', { name: 'Nhóm 185' }))
+    // Cột Nhóm = đường cây nhóm hàng.
+    expect(t.getByText(GROUP_A)).toBeInTheDocument()
+    // Chọn nhóm con (Nhóm 185) — máy chủ lọc.
+    fireEvent.click(await screen.findByRole('checkbox', { name: GROUP_B }))
     await waitFor(() => expect(t.getByText('1 mặt hàng')).toBeInTheDocument())
     expect(t.getByText(SKU_B)).toBeInTheDocument()
-    expect(screen.getByText('1 mục đã chọn')).toBeInTheDocument()
+    expect(screen.getByText('1 nhóm đã chọn (gồm cả nhóm con: 1)')).toBeInTheDocument()
     expect(screen.getByTestId('tong-revenue')).toHaveTextContent('50.000')
     fireEvent.change(screen.getByLabelText('Kiểu hiển thị'), { target: { value: 'qty' } })
     await waitFor(() => expect(screen.queryByTestId('tong-revenue')).toBeNull())
     expect(screen.getByTestId('tong-qty')).toHaveTextContent('1')
+  })
+
+  it('chọn nhóm cha lấy cả nhóm con', async () => {
+    renderPage(<CategorySalesPage />)
+    const t = within(await screen.findByRole('table'))
+    await waitFor(() => expect(t.getByText('2 mặt hàng')).toBeInTheDocument())
+    fireEvent.click(await screen.findByRole('checkbox', { name: GROUP_B }))
+    await waitFor(() => expect(t.getByText('1 mặt hàng')).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('checkbox', { name: GROUP_B }))
+    fireEvent.click(screen.getByRole('checkbox', { name: GROUP_PARENT }))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: GROUP_A })).toBeDisabled())
+    expect(screen.getByRole('checkbox', { name: GROUP_A })).toBeChecked()
+    await waitFor(() => expect(t.getByText('2 mặt hàng')).toBeInTheDocument())
+    expect(screen.getByTestId('tong-revenue')).toHaveTextContent('250.000')
+  })
+
+  it('khoảng ngày quá 92 ngày: báo ở thanh lọc, không hiện bảng', async () => {
+    renderPage(<CategorySalesPage />)
+    await within(await screen.findByRole('table')).findByText('2 mặt hàng')
+    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2020-01-01' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Khoảng ngày tối đa 92 ngày')
+    expect(screen.queryByRole('table')).toBeNull()
   })
 })

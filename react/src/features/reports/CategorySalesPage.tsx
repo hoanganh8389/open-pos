@@ -1,18 +1,19 @@
 import { useMemo, useState } from 'react'
-import { useSalesReportSource } from '@/api/hooks/reports'
+import { useCategorySales } from '@/api/hooks/reports'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { DateRange, PageShell, Select } from '@/shared/ui/page'
 import { CATEGORY_COLUMNS } from './columns'
-import { BranchTag, GroupPicker } from './filters'
+import { BranchTag, GroupPicker, RangeHint } from './filters'
 import { exportGrid, useGridFilter } from './grid'
 import { ReportActions, ReportBody, ReportGrid } from './ReportGrid'
-import { categoryRows, inGroups, lineRows } from './salesFacts'
+import { groupsParam, rangeProblem } from './salesFacts'
 import { useReportCtx } from './useReportCtx'
 
 // Bán hàng theo danh mục giống POS cũ (pos-category-sales-report.php + class-tgs-pos-category-sales-service.php): gom theo mã hàng
-// các dòng bán và trả (trả trừ số lượng, doanh thu âm) trong khoảng ngày, thuộc các danh mục đã chọn (chưa chọn = tất cả); Kiểu
-// hiển thị: tất cả / số lượng / doanh thu; lọc từng cột; Xuất Excel. Danh mục theo mã nhóm hàng (Product.groupCode) — module pos
-// chưa có tên / cây danh mục. Thêm cột Nhóm để biết mặt hàng thuộc nhóm nào.
+// các dòng bán và trả (trả trừ số lượng, doanh thu âm) trong khoảng ngày (tối đa 92 ngày), thuộc các danh mục đã chọn (chưa chọn =
+// tất cả); Kiểu hiển thị: tất cả / số lượng / doanh thu; lọc từng cột; Xuất Excel. NT-BH-043: máy chủ gom (pos.report.by-category,
+// không chia trang — số dòng = số mã hàng); danh mục là cây nhóm hàng của kế toán, chọn nhóm cha lấy cả nhóm con; cột Nhóm hiện đường
+// cây "Sữa / Sữa bột".
 
 type Display = 'all' | 'qty' | 'revenue'
 const DISPLAY_LABEL: Record<Display, string> = { all: 'Hiển thị tất cả', qty: 'Hiển thị số lượng', revenue: 'Hiển thị doanh thu' }
@@ -22,31 +23,33 @@ export default function CategorySalesPage() {
   const [range, setRange] = useState({ from: today, to: today })
   const [display, setDisplay] = useState<Display>('all')
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const { ctx, groups, branchLabel } = useReportCtx()
-  const src = useSalesReportSource(range)
-  const all = useMemo(
-    () => categoryRows(lineRows(src.orders ?? [], src.returns ?? [], 'all', ctx).filter(inGroups(selected))),
-    [src.orders, src.returns, ctx, selected],
-  )
+  const { branchLabel } = useReportCtx()
+  const problem = rangeProblem(range.from, range.to)
+  // Kiểu hiển thị chỉ ẩn cột (máy chủ trả số như nhau) nên không gửi `view`, đổi kiểu không gọi lại.
+  const src = useCategorySales({ ...range, groups: groupsParam(selected) }, !problem)
+  const rows = useMemo(() => src.data?.items ?? [], [src.data])
+  const meta = src.data?.meta
   const columns = useMemo(
     () => CATEGORY_COLUMNS.filter((c) => (display === 'qty' ? c.key !== 'revenue' : display === 'revenue' ? c.key !== 'qty' : true)),
     [display],
   )
-  const grid = useGridFilter(all, columns)
+  const grid = useGridFilter(rows, columns)
 
   return (
     <PageShell
       title="Bán hàng theo danh mục"
       actions={
         <ReportActions
-          fetching={src.fetching}
-          onRefresh={src.refetch}
+          fetching={src.isFetching}
+          onRefresh={() => void src.refetch()}
+          // Không chia trang: các dòng đã có đủ trên máy (đã lọc cột) — xuất thẳng.
           onExport={() => void exportGrid(`bao-cao-ban-hang-theo-danh-muc-${range.from}-${range.to}`, 'Theo danh mục', columns, grid.shown, 'mặt hàng')}
         />
       }
       filters={
         <>
           <DateRange from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
+          <RangeHint message={problem} />
           <Select aria-label="Kiểu hiển thị" value={display} onChange={(e) => setDisplay(e.target.value as Display)}>
             {(Object.keys(DISPLAY_LABEL) as Display[]).map((k) => (
               <option key={k} value={k}>
@@ -58,9 +61,19 @@ export default function CategorySalesPage() {
         </>
       }
     >
-      <GroupPicker groups={groups} selected={selected} onChange={setSelected} />
-      <ReportBody ready={src.ready} error={src.error} truncated={src.truncated} onRetry={src.refetch}>
-        <ReportGrid columns={columns} rows={grid.shown} total={all.length} filters={grid.filters} onFilter={grid.setFilter} countLabel="mặt hàng" />
+      <GroupPicker groups={meta?.groups ?? []} loading={!src.data} selected={selected} onChange={setSelected} />
+      <ReportBody ready={!!src.data} error={src.error} rangeError={problem} onRetry={() => void src.refetch()}>
+        <ReportGrid
+          columns={columns}
+          rows={grid.shown}
+          pageRows={rows.length}
+          total={meta?.total ?? rows.length}
+          sums={meta?.sums}
+          filtering={grid.filtering}
+          filters={grid.filters}
+          onFilter={grid.setFilter}
+          countLabel="mặt hàng"
+        />
       </ReportBody>
     </PageShell>
   )

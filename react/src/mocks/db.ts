@@ -172,6 +172,8 @@ function createDb() {
     issuedCodes: new Map<string, Set<string>>(),
     /** Người và chi nhánh của phiên; vé từ trang vỏ WP thì lấy theo vé (auth.ts). */
     session: { user: FAKE_USER as SessionUser, branch: { code: BRANCH.code, name: BRANCH.name } as BranchRef },
+    /** 🧪 Người xem báo cáo có quyền pos:report (kế toán / quản lý) → báo cáo bán hàng trả cột giá vốn (NT-BH-043 Q3). Mặc định thu ngân. */
+    reportCanCost: false,
   }
 }
 
