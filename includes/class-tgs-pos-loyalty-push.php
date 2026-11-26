@@ -32,7 +32,7 @@ class TGS_POS_Loyalty_Push
         return (bool) apply_filters('tgs_pos_loyalty_push_enabled', false);
     }
 
-    /** Shop đang xem đã bật POS React → màn khai tích điểm website chỉ xem. */
+    /** Shop đang xem chạy POS React (từ 26/11 mọi shop) → màn khai tích điểm website chỉ xem. */
     public static function admin_locked($locked = false)
     {
         return $locked || (class_exists('TGS_POS_React_Shell') && TGS_POS_React_Shell::is_react());
@@ -62,122 +62,25 @@ class TGS_POS_Loyalty_Push
         } else {
             add_action('init', [__CLASS__, 'unschedule']);
         }
-        // Số dư điểm cũ (NT-BH-020 bước 3): nạp một lần khi cửa hàng đầu tiên bật máy bán React; chạy tay:
-        // wp tgs-pos loyalty-opening --url=<site có bật plugin tích điểm> [--as-of=YYYY-MM-DD] [--days=730 | --days=0] [--force]
-        add_action(self::HOOK_OPENING, [__CLASS__, 'push_opening']);
-        $engine = class_exists('TGS_POS_React_Shell') ? TGS_POS_React_Shell::OPTION : 'tgs_pos_engine';
-        add_action('add_option_' . $engine, [__CLASS__, 'opening_soon'], 10, 2);
-        add_action('update_option_' . $engine, [__CLASS__, 'opening_soon'], 10, 2);
+        // [2026-11-26 Võ Hoàng] Bỏ nạp số dư điểm cũ (NT-BH-020 bước 3, lệnh wp tgs-pos loyalty-opening): anh Hoàng chốt "tất cả bắt
+        // đầu từ 0" — không có số dư điểm cũ nào chuyển sang sổ điểm kế toán. Không còn móc theo cờ tgs_pos_engine (cờ đã bỏ).
+        add_action('init', [__CLASS__, 'unschedule_opening']);
         if (defined('WP_CLI') && WP_CLI) {
             // Đẩy tay chính sách của một site sang kế toán (đã cắt đẩy tự động — dùng khi shop mới bật React trước khi kế toán có màn khai).
             WP_CLI::add_command('tgs-pos loyalty-push', static function ($args, $assoc) {
                 WP_CLI::line(wp_json_encode(self::push_blog(get_current_blog_id()), JSON_UNESCAPED_UNICODE));
             });
-            WP_CLI::add_command('tgs-pos loyalty-opening', static function ($args, $assoc) {
-                $days = isset($assoc['days']) && is_numeric($assoc['days']) ? (int) $assoc['days'] : null;
-                $r = self::push_opening($assoc['as-of'] ?? '', !empty($assoc['force']), $days);
-                WP_CLI::line(wp_json_encode($r, JSON_UNESCAPED_UNICODE));
-            });
         }
     }
 
+    /** Lịch nạp số dư cũ còn sót từ bản trước (đã bỏ 26/11). */
     const HOOK_OPENING = 'tgs_pos_loyalty_opening';
-    const OPENING_OPTION = 'tgs_pos_loyalty_opening';
-    const OPENING_PATH = '/api/v1/m/loyalty/opening';
 
-    /** Site vừa bật React (tgs_pos_engine = react) mà toàn mạng chưa nạp số dư cũ → nạp nền sau 30 giây. */
-    public static function opening_soon($a = null, $b = null)
+    public static function unschedule_opening()
     {
-        $value = is_string($b) ? $b : (is_string($a) ? $a : '');
-        if ($value !== 'react' || get_site_option(self::OPENING_OPTION)) {
-            return;
+        if (wp_next_scheduled(self::HOOK_OPENING)) {
+            wp_clear_scheduled_hook(self::HOOK_OPENING);
         }
-        if (!wp_next_scheduled(self::HOOK_OPENING)) {
-            wp_schedule_single_event(time() + 30, self::HOOK_OPENING);
-        }
-    }
-
-    /**
-     * Nạp số dư điểm cũ (ví điểm toàn mạng `{base_prefix}wallet` của tgs_loyalty_points) sang sổ điểm kế toán — một lần
-     * (ghi site option; kế toán cũng tự bỏ qua khách đã nạp). Mã khách = tên đăng nhập WP (SĐT 10 số, cách tgs_shop_management tạo
-     * khách); người dùng không phải SĐT bỏ qua. Ngày chốt mặc định hôm nay (giờ Việt Nam). Hạn lô tính từ ngày chốt: truyền
-     * `$days` (WP-CLI `--days=730`, 0 = không hạn) hoặc mặc định theo chính sách tích hiện hành (opening_days). Gửi từng 1.000 khách.
-     * @return array{ok:bool, message:string, created?:int, skipped?:int, errors?:int, ignored?:int}
-     */
-    public static function push_opening($as_of = '', $force = false, $days = null)
-    {
-        if (!$force && get_site_option(self::OPENING_OPTION)) {
-            return ['ok' => true, 'message' => 'Đã nạp số dư cũ trước đó: ' . wp_json_encode(get_site_option(self::OPENING_OPTION))];
-        }
-        if (!class_exists('TGS_Acc_Api_Client')) {
-            return ['ok' => false, 'message' => 'Chưa bật Cổng kế toán (tgs_accounting_bridge)'];
-        }
-        global $wpdb;
-        $W = $wpdb->base_prefix . 'wallet';
-        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $W)) !== $W) {
-            return ['ok' => false, 'message' => 'Chưa có ví điểm (bảng ' . $W . ')'];
-        }
-        $as_of = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $as_of) ? $as_of : wp_date('Y-m-d', null, new DateTimeZone('Asia/Ho_Chi_Minh'));
-        $rows = $wpdb->get_results("SELECT u.user_login AS code, w.balance, w.total_earned FROM {$W} w JOIN {$wpdb->users} u ON u.ID = w.user_id
-                                     WHERE (w.balance > 0 OR w.total_earned > 0)");
-        $list = [];
-        $ignored = 0;
-        foreach ((array) $rows as $r) {
-            $code = preg_replace('/\D/', '', (string) $r->code);
-            if (!preg_match('/^0\d{9}$/', $code)) { $ignored++; continue; }
-            $balance = max(0, (float) $r->balance);
-            $list[] = ['customerCode' => $code, 'totalEarned' => max($balance, (float) $r->total_earned), 'balance' => $balance];
-        }
-        $days = $days === null ? self::opening_days() : max(0, min(3650, (int) $days));
-        $client = new TGS_Acc_Api_Client();
-        $sum = ['created' => 0, 'skipped' => 0, 'errors' => 0];
-        foreach (array_chunk($list, 1000) as $chunk) {
-            $res = $client->post_json(self::OPENING_PATH, ['asOf' => $as_of, 'expiresInDays' => $days, 'rows' => $chunk]);
-            if (is_wp_error($res)) {
-                error_log('[TGS POS] Nạp số dư điểm cũ lỗi: ' . $res->get_error_message());
-                return ['ok' => false, 'message' => $res->get_error_message()] + $sum + ['ignored' => $ignored];
-            }
-            $sum['created'] += (int) ($res['created'] ?? 0);
-            $sum['skipped'] += (int) ($res['skipped'] ?? 0);
-            $sum['errors'] += count((array) ($res['errors'] ?? []));
-        }
-        update_site_option(self::OPENING_OPTION, ['asOf' => $as_of, 'days' => $days, 'at' => time()] + $sum + ['ignored' => $ignored]);
-        $han = $days > 0 ? "hạn {$days} ngày" : 'không hạn';
-        return ['ok' => true, 'message' => "Đã nạp số dư cũ ngày {$as_of} ({$han}): " . count($list) . ' khách', 'days' => $days] + $sum + ['ignored' => $ignored];
-    }
-
-    /**
-     * Hạn số dư cũ theo chính sách tích (loại 1–4, `rules.point_expiry_days`) của các cửa hàng đã bật máy bán React — cùng luật kế
-     * toán tính hạn lô khi tích (expiryDaysOf): có chính sách tích không hạn (0) thì số dư cũ cũng không hạn; không thì lấy số ngày dài
-     * nhất. Chưa đọc được chính sách nào → 365 ngày.
-     */
-    public static function opening_days()
-    {
-        $ids = is_multisite() ? TGS_POS_Site::sites(['fields' => 'ids', 'number' => 0]) : [get_current_blog_id()];
-        $days = 0;
-        $seen = false;
-        foreach ($ids as $id) {
-            if (class_exists('TGS_POS_React_Shell') && !TGS_POS_React_Shell::is_react((int) $id)) {
-                continue;
-            }
-            $program = self::program_of((int) $id);
-            if (is_wp_error($program)) {
-                continue;
-            }
-            foreach ((array) ($program['policies'] ?? []) as $p) {
-                if (!in_array((int) ($p['type'] ?? 0), [1, 2, 3, 4], true)) {
-                    continue;
-                }
-                $rules = (array) ($p['rules'] ?? []);
-                $v = (int) ($rules['point_expiry_days'] ?? 0);
-                if ($v <= 0) {
-                    return 0;
-                }
-                $seen = true;
-                $days = max($days, $v);
-            }
-        }
-        return $seen ? min(3650, $days) : 365;
     }
 
     /** Đã cắt đẩy: bỏ lịch chạy hằng giờ còn sót. */
@@ -222,7 +125,7 @@ class TGS_POS_Loyalty_Push
     {
         $blog_id = (int) $blog_id;
         if (!class_exists('TGS_Acc_Api_Client') || !class_exists('TGS_Acc_Source')) {
-            return ['ok' => false, 'message' => 'Chưa bật Cổng kế toán (tgs_accounting_bridge)'];
+            return ['ok' => false, 'message' => 'Chưa bật Cổng kế toán'];
         }
         $branch = TGS_Acc_Source::branch_of_blog($blog_id);
         if ($branch === '') {
@@ -232,7 +135,13 @@ class TGS_POS_Loyalty_Push
         if (is_wp_error($program)) {
             return ['ok' => false, 'message' => $program->get_error_message()];
         }
-        $res = (new TGS_Acc_Api_Client())->post_json(self::PATH, ['branchCode' => $branch, 'storeId' => $blog_id, 'program' => $program]);
+        // [2026-11-26 Võ Hoàng] Gọi bằng khoá của ĐÚNG blog (cổng mới: for_blog — khoá riêng / khoá cài đặt + X-OKT-Blog); chạy nền ở
+        // site chính mà dùng client mặc định thì đi nhầm tenant. Cổng cũ không có for_blog → client mặc định như trước.
+        $client = method_exists('TGS_Acc_Api_Client', 'for_blog') ? TGS_Acc_Api_Client::for_blog($blog_id) : new TGS_Acc_Api_Client();
+        if (!$client->ready()) {
+            return ['ok' => false, 'message' => "Site {$blog_id} chưa nối phần mềm kế toán (địa chỉ + khoá API)"];
+        }
+        $res = $client->post_json(self::PATH, ['branchCode' => $branch, 'storeId' => $blog_id, 'program' => $program]);
         if (is_wp_error($res)) {
             error_log("[TGS POS] Đẩy chính sách tích điểm site {$blog_id} ({$branch}) lỗi: " . $res->get_error_message());
             return ['ok' => false, 'message' => $res->get_error_message()];

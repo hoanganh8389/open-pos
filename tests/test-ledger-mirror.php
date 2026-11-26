@@ -140,13 +140,11 @@ try {
     [$s2, $dg2] = call(array_merge($g, ['version' => 2]));
     check('khách lẻ → một dòng CUS-GUEST dùng chung', $s === 200 && $dg['person_id'] > 0 && $dg2['person_id'] === $dg['person_id'] && (!$GUEST_BEFORE || $dg['person_id'] === $GUEST_BEFORE), wp_json_encode([$dg, $GUEST_BEFORE]));
 
-    // Shop chưa bật React: không nhận bản sao
-    update_blog_option($BLOG, 'tgs_pos_engine', 'legacy');
-    [$s] = call(doc(5));
-    check('shop chưa bật React → 409', $s === 409);
+    // [2026-11-26 Võ Hoàng] Bỏ ca "shop chưa bật React → 409": từ 26/11 mọi shop chạy POS React (không còn cờ tgs_pos_engine).
+    check('mọi shop là React (không còn cờ POS cũ)', TGS_POS_React_Shell::is_react($BLOG) === true);
 } finally {
-    // Tắt React trong lúc dọn (hàng rào chặn cả câu dọn), dọn xong mới trả cờ cũ.
-    update_blog_option($BLOG, 'tgs_pos_engine', 'legacy');
+    // Hàng rào ghi chặn cả câu dọn: trước tắt React bằng cờ, nay cờ đã bỏ (26/11) → đi qua hàng rào bằng hằng của script dọn.
+    if (!defined('TGS_POS_FENCE_BYPASS')) define('TGS_POS_FENCE_BYPASS', true);
     switch_to_blog($BLOG);
     $L = $wpdb->prefix . 'local_ledger';
     $ids_all = $wpdb->get_col($wpdb->prepare("SELECT local_ledger_id FROM $L WHERE local_ledger_source_id IN (%s, %s, 'fence-test')", 'pg:' . $PG, 'pg:' . $PG2));

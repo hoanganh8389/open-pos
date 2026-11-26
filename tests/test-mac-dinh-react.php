@@ -1,7 +1,11 @@
 <?php
 /**
- * Mặc định POS React (25/11/2026): shop chưa đặt cờ tgs_pos_engine chạy React khi kế toán đã nối, chưa nối thì POS cũ;
- * shop đã đặt cờ giữ nguyên. Chạy trên máy dev, blog 3 (dọn cờ về như cũ sau khi chạy).
+ * Chỉ còn POS React (anh Hoàng chốt 26/11/2026: "Chỉ dùng React thôi, không có đổi qua lại giữa màn mới cũ nữa").
+ * - Mọi shop là React, kể cả shop còn cờ tgs_pos_engine = legacy cũ trong DB, kể cả shop chưa nối kế toán.
+ * - Bỏ màn "POS → Máy bán" (TGS_POS_Engine_Switch) và ô chọn React / POS cũ ở màn mạng.
+ * - Shop chưa nối kế toán: /pos/ báo cách nối (render_not_connected), không quay về màn bán PHP cũ.
+ * - Màn bán PHP cũ (pos-layout-tailwind.php) không mở được: chuyển về /pos/.
+ * Chạy trên máy dev, blog 3 (dọn cờ về như cũ sau khi chạy).
  *   php.exe -c <php.ini của site> wp-content/plugins/tgs_pos/tests/test-mac-dinh-react.php
  */
 if (php_sapi_name() !== 'cli') exit;
@@ -21,18 +25,37 @@ try {
     delete_blog_option($BLOG, 'tgs_pos_engine');
     $set_ready(true);
     check('chưa đặt cờ + kế toán đã nối → React', TGS_POS_React_Shell::engine($BLOG) === 'react' && TGS_POS_React_Shell::is_react($BLOG));
-    check('trang Máy bán của shop cũng thấy React', TGS_POS_Engine_Switch::engine($BLOG) === 'react');
     $set_ready(false);
-    check('chưa đặt cờ + chưa nối kế toán → POS cũ (không dừng bán)', TGS_POS_React_Shell::engine($BLOG) === 'legacy');
-    $set_ready(true);
+    check('chưa nối kế toán → vẫn React (không quay về POS cũ)', TGS_POS_React_Shell::engine($BLOG) === 'react');
     add_filter('tgs_pos_default_engine', $f = function () { return 'legacy'; });
-    check('filter tgs_pos_default_engine = legacy → POS cũ', TGS_POS_React_Shell::engine($BLOG) === 'legacy');
+    check('filter tgs_pos_default_engine = legacy không còn tác dụng', TGS_POS_React_Shell::engine($BLOG) === 'react' && TGS_POS_React_Shell::default_engine($BLOG) === 'react');
     remove_filter('tgs_pos_default_engine', $f);
     update_blog_option($BLOG, 'tgs_pos_engine', 'legacy');
-    check('đã đặt cờ legacy → giữ POS cũ dù kế toán đã nối', TGS_POS_React_Shell::engine($BLOG) === 'legacy');
-    $set_ready(false);
-    update_blog_option($BLOG, 'tgs_pos_engine', 'react');
-    check('đã đặt cờ react → React (theo cờ, không xét kế toán)', TGS_POS_React_Shell::engine($BLOG) === 'react');
+    check('cờ legacy còn sót trong DB → vẫn React', TGS_POS_React_Shell::is_react($BLOG) === true);
+    check('shop đang mở cũng React', TGS_POS_React_Shell::is_react() === true);
+    check('bỏ màn "POS → Máy bán" (TGS_POS_Engine_Switch)', !class_exists('TGS_POS_Engine_Switch'));
+    check('màn mạng chỉ xem — bỏ lưu cờ', !method_exists('TGS_POS_React_Shell', 'save_network') && has_action('network_admin_edit_tgs_pos_engine') === false);
+    check('có màn báo chưa nối kế toán', method_exists('TGS_POS_React_Shell', 'render_not_connected'));
+
+    // Màn báo chưa nối: tiếng Việt, có cách nối, không có vỏ React
+    ob_start();
+    TGS_POS_React_Shell::render_not_connected(true);
+    $html = (string) ob_get_clean();
+    check('màn báo chưa nối có tiêu đề + cách nối', strpos($html, 'Cửa hàng chưa nối phần mềm kế toán') !== false && strpos($html, 'Cổng kế toán') !== false);
+    check('màn báo chưa nối không nạp máy bán / màn cũ', strpos($html, 'id="root"') === false && strpos($html, '__POS_BOOT__') === false);
+
+    // Màn bán PHP cũ: template_include đổi hướng về /pos/ (bắt wp_redirect để không exit)
+    $to = null;
+    add_filter('wp_redirect', $rf = function ($loc) use (&$to) { $to = $loc; throw new RuntimeException('redirect'); }, 1);
+    try {
+        TGS_POS_React_Shell::redirect_legacy_page(TMDPOS_PLUGIN_PATH . 'templates/front/' . TGS_POS_React_Shell::LEGACY_SALE_TEMPLATE);
+    } catch (RuntimeException $e) {
+    }
+    remove_filter('wp_redirect', $rf, 1);
+    check('màn bán PHP cũ (slug khác pos) → chuyển về /pos/', is_string($to) && preg_match('#/pos/$#', $to), (string) $to);
+    $tpl = TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php';
+    check('trang phụ chưa có màn React giữ nguyên', TGS_POS_React_Shell::redirect_legacy_page($tpl) === $tpl);
+
     $bridge = class_exists('TGS_Acc_Api_Client');
     $cache->setValue(null, []);
     check('kế toán thật của blog đọc được (không lỗi)', is_bool(TGS_POS_React_Shell::accounting_ready($BLOG)), $bridge ? '' : 'không có cầu nối');

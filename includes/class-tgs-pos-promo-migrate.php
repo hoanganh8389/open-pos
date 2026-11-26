@@ -7,7 +7,7 @@
  *
  * Nguồn: bảng toàn mạng `wp_global_selling_policy` (cùng tên bảng engine tgs_selling_policy đọc) — dòng `is_deleted = 0`,
  * `selling_policy_status = 1`, chưa hết hạn (`selling_policy_end_date` trống hoặc ≥ bây giờ; gồm cả chương trình chưa tới ngày).
- * Đích: `POST /api/v1/m/pos/promo/drafts/import` (địa chỉ + khoá API của Cổng kế toán tgs_accounting_bridge, header Idempotency-Key),
+ * Đích: `POST /api/v1/m/pos/promo/drafts/import` (client Cổng kế toán của site chạy lệnh — `--url=<site>`, header Idempotency-Key),
  * từng lô ≤ 200 mục; chạy lại an toàn (kế toán bỏ qua sourceRef đã chuyển).
  *
  * Ánh xạ (map_policy — hàm thuần, không gọi WP, test ở tests/test-promo-migrate.php) bám đúng cách engine cũ tính:
@@ -116,8 +116,8 @@ class TGS_POS_Promo_Migrate
         $skipped = 0;
         $errors = 0;
         if (!$dry && $items) {
-            if (!class_exists('TGS_Acc_Config')) {
-                WP_CLI::error('Chưa bật Cổng kế toán (tgs_accounting_bridge)');
+            if (!class_exists('TGS_Acc_Api_Client')) {
+                WP_CLI::error('Chưa bật Cổng kế toán');
             }
             foreach (array_chunk($items, self::BATCH) as $i => $chunk) {
                 $res = self::send($chunk);
@@ -172,17 +172,37 @@ class TGS_POS_Promo_Migrate
     }
 
     /**
-     * Gửi một lô sang kế toán. Địa chỉ + khoá API lấy từ Cổng kế toán (TGS_Acc_Config, như TGS_Acc_Api_Client); gọi thẳng
-     * wp_remote_request vì lớp chung chưa cho thêm header Idempotency-Key. @return array|WP_Error `data` của phản hồi
+     * Gửi một lô sang kế toán. @return array|WP_Error `data` của phản hồi
+     * [2026-11-26 Võ Hoàng] Cổng kế toán mới: blog nối bằng khoá cài đặt chung (chain) cần header X-OKT-Blog để kế toán biết tenant —
+     * gọi thẳng wp_remote_request với Config::url()/key() sẽ thiếu header đó. Nay đi client của blog đang chạy lệnh
+     * (for_blog()->with_headers(Idempotency-Key)->post_json). Cổng cũ không có for_blog / with_headers → gọi thẳng như trước.
      */
     private static function send(array $items)
     {
+        $payload = ['source' => self::SOURCE, 'items' => array_values($items)];
+        $idem = 'promo-migrate-' . substr(hash('sha256', wp_json_encode($payload, JSON_UNESCAPED_UNICODE)), 0, 40);
+        if (method_exists('TGS_Acc_Api_Client', 'for_blog') && method_exists('TGS_Acc_Api_Client', 'with_headers')) {
+            $client = TGS_Acc_Api_Client::for_blog(get_current_blog_id());
+            if (!$client->ready()) {
+                return new WP_Error('ketoan_not_configured', 'Site chưa nối phần mềm kế toán (Quản trị → Cổng kế toán → Cài đặt)');
+            }
+            return $client->with_headers(['Idempotency-Key' => $idem])->post_json(self::PATH, $payload);
+        }
+        return self::send_raw($payload, $idem);
+    }
+
+    /** Đường lùi cho cổng cũ (không có for_blog / with_headers): địa chỉ + khoá của TGS_Acc_Config, gọi thẳng. */
+    private static function send_raw(array $payload, $idem)
+    {
+        if (!class_exists('TGS_Acc_Config')) {
+            return new WP_Error('ketoan_not_configured', 'Chưa bật Cổng kế toán');
+        }
         $base = rtrim((string) TGS_Acc_Config::url(), '/');
         $key = (string) TGS_Acc_Config::key();
         if ($base === '' || $key === '') {
             return new WP_Error('ketoan_not_configured', 'Chưa khai địa chỉ / khoá API kế toán (Quản trị → Cổng kế toán → Cài đặt)');
         }
-        $body = wp_json_encode(['source' => self::SOURCE, 'items' => array_values($items)], JSON_UNESCAPED_UNICODE);
+        $body = wp_json_encode($payload, JSON_UNESCAPED_UNICODE);
         $resp = wp_remote_request($base . self::PATH, [
             'method' => 'POST',
             'timeout' => max(60, (int) TGS_Acc_Config::get('timeout')),
@@ -190,7 +210,7 @@ class TGS_POS_Promo_Migrate
                 'X-Api-Key' => $key,
                 'Accept' => 'application/json',
                 'Content-Type' => 'application/json',
-                'Idempotency-Key' => 'promo-migrate-' . substr(hash('sha256', $body), 0, 40),
+                'Idempotency-Key' => $idem,
             ],
             'body' => $body,
         ]);

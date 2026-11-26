@@ -2,15 +2,15 @@
 /**
  * Vỏ WordPress cho POS React (docs/ke-hoach-react-api/04 §3).
  *
- * - Cờ theo site `tgs_pos_engine` = legacy | react, bật / tắt ở Quản trị mạng → Cài đặt → POS React.
- *   Shop chưa đặt cờ: mặc định POS React khi kế toán đã nối (cầu nối có địa chỉ + khoá), không thì POS cũ (25/11/2026).
- * - Shop đã bật: /pos/ và mọi /pos/* trả cùng một trang vỏ (React tự định tuyến), nạp bundle
+ * - Từ 26/11/2026 mọi shop chạy POS React (anh Hoàng chốt: không còn đổi qua lại màn mới / cũ). Màn bán PHP cũ không mở được
+ *   nữa (chuyển về /pos/). Shop chưa nối kế toán: /pos/ báo cách nối (Quản trị mạng → Cài đặt → POS React xem tình trạng).
+ * - /pos/ và mọi /pos/* trả cùng một trang vỏ (React tự định tuyến), nạp bundle
  *   ở tgs_pos/react/dist qua manifest Vite.
  * - Vé SSO HMAC-SHA256 sống 60 giây, React đổi lấy phiên API (`POST /pos/auth/exchange`).
  *
  * Cấu hình (wp-config.php, đều không bắt buộc khi chạy local với fake API):
  * - TGS_POS_SSO_SECRET     khoá chung với server POS. Thiếu thì lấy khoá đăng nhập của Cổng kế toán
- *                          (tgs_accounting_bridge, = WP_SSO_SECRET bên kế toán); không có nữa thì ký bằng wp_salt
+ *                          (Cổng kế toán, = WP_SSO_SECRET bên kế toán); không có nữa thì ký bằng wp_salt
  *                          (server thật sẽ từ chối).
  * - TGS_POS_API_BASE       gốc API, mặc định /api/v1 (fake API trong bundle bắt đường này). Module pos của phần mềm
  *                          kế toán: <địa chỉ kế toán>/api/v1/m (S-MP-8) — React đổi vé ở <địa chỉ kế toán>/api/v1/auth/wp-sso;
@@ -41,8 +41,8 @@ final class TGS_POS_React_Shell
         add_action('template_redirect', [__CLASS__, 'maybe_render'], 5);
         // Sau khi POS cũ chọn template (page_template ưu tiên 10): trang cũ đã có màn React thì chuyển sang (A5).
         add_filter('template_include', [__CLASS__, 'redirect_legacy_page'], 99);
+        // [2026-11-26 Võ Hoàng] Màn mạng "POS React" chỉ còn xem tình trạng nối kế toán từng shop (bỏ ô chọn React / POS cũ).
         add_action('network_admin_menu', [__CLASS__, 'network_menu']);
-        add_action('network_admin_edit_tgs_pos_engine', [__CLASS__, 'save_network']);
     }
 
     public static function is_react($blog_id = null)
@@ -54,29 +54,22 @@ final class TGS_POS_React_Shell
     private static $ready_cache = [];
 
     /**
-     * Chế độ máy bán của một shop: 'react' | 'legacy'.
-     *
-     * - Shop đã đặt cờ `tgs_pos_engine` (Quản trị mạng / admin shop) → theo cờ.
-     * - Shop CHƯA đặt cờ → mặc định POS React (chốt 25/11/2026), trừ khi shop chưa nối kế toán (cầu nối thiếu
-     *   hoặc chưa có địa chỉ + khoá API): khi đó vẫn POS cũ, vì POS React cần kế toán để đăng nhập và ghi đơn —
-     *   không được để shop dừng bán. Đổi mặc định bằng filter `tgs_pos_default_engine`.
+     * Chế độ máy bán của một shop — luôn 'react'.
+     * [2026-11-26 Võ Hoàng] Anh Hoàng chốt 26/11: "Chỉ dùng React thôi, không có đổi qua lại giữa màn mới cũ nữa". Bỏ cờ chọn
+     * React / POS cũ theo shop (option `tgs_pos_engine` không còn được đọc), bỏ filter `tgs_pos_default_engine`. Shop chưa nối kế
+     * toán vẫn mở /pos/ bằng React nhưng thấy lời báo cách nối (render_not_connected), không quay về màn bán PHP cũ. Mọi chỗ đọc
+     * is_react() (hàng rào ghi, bản sao sổ, đề nghị chuyển kho, khoá màn tích điểm) nay coi mọi shop là React.
+     * Chế độ dự phòng khi kế toán gián đoạn (A7) là của chính máy bán React — không đổi.
      */
     public static function engine($blog_id = null)
     {
-        $blog_id = $blog_id ? (int) $blog_id : get_current_blog_id();
-        $value = $blog_id !== get_current_blog_id() ? TGS_POS_Site::opt($blog_id, self::OPTION, '') : get_option(self::OPTION, '');
-        if ($value === 'react' || $value === 'legacy') {
-            return $value;
-        }
-        return self::default_engine($blog_id);
+        return 'react';
     }
 
-    /** Chế độ của shop chưa đặt cờ: React nếu kế toán đã nối, không thì POS cũ. */
+    /** Giữ tên hàm cũ cho nơi gọi bên ngoài: luôn 'react' (26/11). */
     public static function default_engine($blog_id = null)
     {
-        $blog_id = $blog_id ? (int) $blog_id : get_current_blog_id();
-        $default = apply_filters('tgs_pos_default_engine', 'react', $blog_id) === 'legacy' ? 'legacy' : 'react';
-        return $default === 'react' && self::accounting_ready($blog_id) ? 'react' : 'legacy';
+        return 'react';
     }
 
     /** Shop có cầu nối kế toán với địa chỉ + khoá API chưa. Không có cầu nối → false. */
@@ -103,12 +96,9 @@ final class TGS_POS_React_Shell
 
     public static function add_rewrite()
     {
-        $react = self::is_react();
-        if ($react) {
-            add_rewrite_rule('^pos/(.+?)/?$', 'index.php?pagename=pos&' . self::QUERY_VAR . '=$matches[1]', 'top');
-        }
-        // Luật rewrite lưu theo site: flush một lần khi đổi phiên bản luật hoặc đổi cờ.
-        $stamp = self::REWRITE_VERSION . ':' . ($react ? 'react' : 'legacy');
+        add_rewrite_rule('^pos/(.+?)/?$', 'index.php?pagename=pos&' . self::QUERY_VAR . '=$matches[1]', 'top');
+        // Luật rewrite lưu theo site: flush một lần khi đổi phiên bản luật (shop từng chạy POS cũ có dấu ':legacy' → flush lại).
+        $stamp = self::REWRITE_VERSION . ':react';
         if (get_option('tgs_pos_react_rewrite') !== $stamp) {
             flush_rewrite_rules(false);
             update_option('tgs_pos_react_rewrite', $stamp, true);
@@ -145,8 +135,67 @@ final class TGS_POS_React_Shell
             exit;
         }
         nocache_headers();
+        // [2026-11-26 Võ Hoàng] Chỉ còn React: shop chưa nối kế toán thì báo cách nối, không quay về màn bán PHP cũ.
+        // API giả (TGS_POS_API_BASE không trỏ module pos của kế toán — máy dev) thì không cần kế toán.
+        if (self::uses_accounting() && !self::accounting_ready(get_current_blog_id())) {
+            self::render_not_connected();
+            exit;
+        }
         self::render_shell();
         exit;
+    }
+
+    /** Máy bán gọi module pos của phần mềm kế toán thật (TGS_POS_API_BASE = …/api/v1/m), không phải API giả. */
+    public static function uses_accounting()
+    {
+        return defined('TGS_POS_API_BASE') && preg_match('#/m/?$#', (string) TGS_POS_API_BASE);
+    }
+
+    /** Màn báo shop chưa nối phần mềm kế toán (thay cho màn bán PHP cũ đã bỏ 26/11). */
+    public static function render_not_connected($embedded = false)
+    {
+        status_header(503);
+        header('Content-Type: text/html; charset=utf-8');
+        $bridge = class_exists('TGS_Acc_Api_Client');
+        $admin = current_user_can('manage_options');
+        ?>
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?php echo esc_html('POS · ' . get_bloginfo('name')); ?></title>
+<style>
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f5f7fa; color: #1f2937; }
+.box { max-width: 640px; margin: 48px auto; padding: 24px 28px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; }
+h1 { font-size: 20px; margin: 0 0 12px; }
+ol { padding-left: 20px; line-height: 1.6; }
+.note { color: #6b7280; font-size: 13px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="box" id="tgs-pos-chua-noi-ke-toan">
+    <h1>Cửa hàng chưa nối phần mềm kế toán</h1>
+    <p>Máy bán hàng nay chỉ chạy bằng màn bán mới (React). Màn bán cần phần mềm kế toán để đăng nhập, lấy tồn kho và ghi đơn,
+       nên cửa hàng <b><?php echo esc_html(get_bloginfo('name')); ?></b> chưa bán được cho tới khi nối xong.</p>
+    <p>Cách nối (quản trị viên làm):</p>
+    <ol>
+        <?php if (!$bridge) : ?>
+        <li>Bật plugin <b>Cổng kế toán</b> (open-ketoan-bridge) cho mạng.</li>
+        <?php endif; ?>
+        <li>Vào <b>Quản trị → Cổng kế toán → Cài đặt</b> của cửa hàng này, khai địa chỉ phần mềm kế toán và dán khoá API của cửa hàng
+            (hoặc dùng khoá cài đặt chung của mạng).</li>
+        <li>Bấm <b>Kiểm tra kết nối</b> cho tới khi báo đã nối, rồi tải lại trang này.</li>
+    </ol>
+    <?php if ($admin && !$embedded) : ?>
+    <p><a href="<?php echo esc_url(admin_url()); ?>">Mở trang quản trị</a></p>
+    <?php endif; ?>
+    <p class="note">Nhân viên bán hàng: báo quản trị viên hoặc kế toán của công ty. Khi kế toán chỉ tạm gián đoạn (đã nối từ trước),
+       màn bán vẫn mở và tự chuyển sang chế độ dự phòng.</p>
+</div>
+</body>
+</html>
+        <?php
     }
 
     /**
@@ -202,10 +251,32 @@ final class TGS_POS_React_Shell
         return self::LEGACY_ROUTES[$file] ?? null;
     }
 
+    /** Tệp template màn bán PHP cũ (trang "Pos" — POS cũ tìm theo tiêu đề nên slug có thể khác 'pos'). */
+    const LEGACY_SALE_TEMPLATE = 'pos-layout-tailwind.php';
+
     public static function redirect_legacy_page($template)
     {
-        if (!self::is_react() || get_query_var(self::QUERY_VAR) !== '') {
+        if (get_query_var(self::QUERY_VAR) !== '') {
             return $template;
+        }
+        // [2026-11-26 Võ Hoàng] Chỉ còn React: màn bán PHP cũ không mở được nữa, kể cả trong khung tab — trang "Pos" có slug khác
+        // 'pos' thì chuyển sang /pos/ (React); mở trong khung (iframe) thì báo, không lồng máy bán trong máy bán.
+        if (basename((string) $template) === self::LEGACY_SALE_TEMPLATE) {
+            $embedded = isset($_GET['compact_embed']) || (isset($_SERVER['HTTP_SEC_FETCH_DEST']) && $_SERVER['HTTP_SEC_FETCH_DEST'] === 'iframe');
+            if ($embedded || is_page('pos')) {
+                nocache_headers();
+                if (self::uses_accounting() && !self::accounting_ready(get_current_blog_id())) {
+                    self::render_not_connected($embedded);
+                } else {
+                    status_header(410);
+                    header('Content-Type: text/html; charset=utf-8');
+                    echo '<!doctype html><meta charset="utf-8"><p style="font-family:sans-serif;padding:24px">Màn bán cũ đã bỏ (26/11/2026) — '
+                        . 'bán hàng ở <a href="' . esc_url(home_url('/pos/')) . '" target="_top">màn bán mới</a>.</p>';
+                }
+                exit;
+            }
+            wp_safe_redirect(home_url('/pos/'), 302);
+            exit;
         }
         // Trang cũ mở trong tab của máy bán React (khung iframe, ?compact_embed=1 — 16/11/2026, H1): giữ trang cũ, không chuyển
         // sang /pos/<màn> (sẽ thành máy bán lồng trong máy bán). Màn đã có bản React thì máy bán tự mở component, không qua đây.
@@ -491,7 +562,46 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
      */
     const GIFT_TRANSFER_PERMS = ['kho:chuyen-kho-xem', 'kho:chuyen-kho-lap'];
 
-    /** Cùng khuôn vé của tgs_accounting_bridge: base64url(JSON) . base64url(HMAC-SHA256). */
+    /**
+     * Mã tenant kế toán của blog cho vé SSO.
+     * [2026-11-26 Võ Hoàng] Cổng kế toán mới (open-ketoan-bridge) nối MỖI blog một tenant (khoá riêng / khoá cài đặt + X-OKT-Blog):
+     * tenant = điều kế toán báo cho blog (tgs_tenant_of_blog của tsm, hoặc tgs_okt_connection của cầu nối — đọc đệm trước, chưa có đệm
+     * thì hỏi một lần, tối đa 3 giây, đệm 60 giây). Không có hai hàm đó / kế toán không báo → tenant chung của mạng (sso_tenant) như cũ.
+     */
+    public static function sso_tenant($blog_id = null)
+    {
+        $blog_id = $blog_id ? (int) $blog_id : (int) get_current_blog_id();
+        $tenant = '';
+        try {
+            if (function_exists('tgs_tenant_of_blog')) {
+                $tenant = (string) tgs_tenant_of_blog($blog_id, true);
+                if ($tenant === '') {
+                    $tenant = (string) tgs_tenant_of_blog($blog_id);
+                }
+            } elseif (function_exists('tgs_okt_connection')) {
+                foreach ([true, false] as $cached_only) {
+                    $c = tgs_okt_connection($blog_id, $cached_only);
+                    $tenant = is_array($c) ? (string) ($c['tenant'] ?? '') : '';
+                    if ($tenant !== '') {
+                        break;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            $tenant = '';
+        }
+        if ($tenant === '' && class_exists('TGS_Acc_Config') && method_exists('TGS_Acc_Config', 'sso_tenant')) {
+            $tenant = (string) TGS_Acc_Config::sso_tenant();
+        }
+        return $tenant;
+    }
+
+    /**
+     * Cùng khuôn vé của Cổng kế toán: base64url(JSON) . base64url(HMAC-SHA256).
+     * [2026-11-26 Võ Hoàng] Theo bizcity_identity@1 (cổng mới, TGS_Acc_Embed::ticket): thêm `sub` = wp:<ID người dùng> (kế toán khớp
+     * người dùng theo sub trước email) và `aud` = TGS_Acc_Config::sso_aud() (kế toán từ chối vé có aud sai — cổng cũ không có hàm
+     * này thì không gửi aud, kế toán vẫn nhận vé thiếu aud).
+     */
     public static function ticket()
     {
         $u = wp_get_current_user();
@@ -500,8 +610,10 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
         }
         $secret = self::sso_secret();
         $now = time();
-        $tenant = class_exists('TGS_Acc_Config') && method_exists('TGS_Acc_Config', 'sso_tenant') ? (string) TGS_Acc_Config::sso_tenant() : '';
-        $body = self::b64url(wp_json_encode([
+        $tenant = self::sso_tenant();
+        $aud = class_exists('TGS_Acc_Config') && method_exists('TGS_Acc_Config', 'sso_aud') ? (string) TGS_Acc_Config::sso_aud() : '';
+        $claims = [
+            'sub'         => 'wp:' . (int) $u->ID,
             'email'       => strtolower((string) $u->user_email),
             'wp_user_id'  => (int) $u->ID,
             'name'        => (string) ($u->display_name ?: $u->user_login),
@@ -514,12 +626,16 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
             'iat'         => $now,
             'exp'         => $now + self::TICKET_TTL,
             'nonce'       => wp_generate_password(16, false),
-        ]));
+        ];
+        if ($aud !== '') {
+            $claims['aud'] = $aud;
+        }
+        $body = self::b64url(wp_json_encode($claims));
         return $body . '.' . self::b64url(hash_hmac('sha256', $body, $secret, true));
     }
 
     /* ------------------------------------------------------------------ */
-    /* Quản trị mạng: bật / tắt theo shop                                  */
+    /* Quản trị mạng: tình trạng nối kế toán (chỉ xem)                     */
     /* ------------------------------------------------------------------ */
 
     public static function network_menu()
@@ -527,57 +643,29 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
         add_submenu_page('settings.php', 'POS React', 'POS React', 'manage_network_options', 'tgs-pos-engine', [__CLASS__, 'render_network']);
     }
 
+    /** [2026-11-26 Võ Hoàng] Mọi shop chạy POS React — màn này chỉ còn xem shop nào đã nối kế toán (chưa nối thì /pos/ báo cách nối). */
     public static function render_network()
     {
         $sites = TGS_POS_Site::sites(['number' => 1000, 'orderby' => 'domain']);
         ?>
 <div class="wrap">
     <h1>POS React</h1>
-    <p>Shop được chọn mở <code>/pos/</code> bằng giao diện React mới. Shop không chọn dùng POS cũ.
-       Shop <b>chưa đặt</b> chạy theo mặc định: POS React nếu đã nối kế toán, chưa nối thì POS cũ (để không dừng bán).</p>
-    <?php if (isset($_GET['updated'])) : ?>
-        <div class="notice notice-success is-dismissible"><p>Đã lưu.</p></div>
-    <?php endif; ?>
-    <form method="post" action="<?php echo esc_url(network_admin_url('edit.php?action=tgs_pos_engine')); ?>">
-        <?php wp_nonce_field('tgs_pos_engine'); ?>
-        <table class="widefat striped" style="max-width:720px">
-            <thead><tr><th style="width:60px">React</th><th>Shop</th><th>Tên miền</th><th>Cờ</th></tr></thead>
-            <tbody>
-            <?php foreach ($sites as $site) : $id = (int) $site->blog_id; ?>
-                <tr>
-                    <td><input type="checkbox" name="react[]" value="<?php echo $id; ?>" <?php checked(self::is_react($id)); ?>></td>
-                    <td><?php echo esc_html(TGS_POS_Site::opt($id, 'blogname')); ?></td>
-                    <td><a href="<?php echo esc_url(get_home_url($id, '/pos/')); ?>" target="_blank"><?php echo esc_html($site->domain . $site->path); ?></a></td>
-                    <td><?php
-                        $flag = TGS_POS_Site::opt($id, self::OPTION, '');
-                        echo esc_html($flag === 'react' || $flag === 'legacy' ? 'đã đặt' : ('mặc định' . (self::accounting_ready($id) ? '' : ' — chưa nối kế toán')));
-                    ?></td>
-                </tr>
-            <?php endforeach; ?>
-            </tbody>
-        </table>
-        <?php submit_button('Lưu'); ?>
-    </form>
+    <p>Từ 26/11/2026 mọi cửa hàng bán bằng POS React, không còn chọn POS cũ. Cửa hàng <b>chưa nối kế toán</b> mở <code>/pos/</code>
+       sẽ thấy lời báo cách nối (Quản trị của shop → Cổng kế toán → Cài đặt).</p>
+    <table class="widefat striped" style="max-width:720px">
+        <thead><tr><th>Shop</th><th>Tên miền</th><th>Kế toán</th></tr></thead>
+        <tbody>
+        <?php foreach ($sites as $site) : $id = (int) $site->blog_id; ?>
+            <tr>
+                <td><?php echo esc_html(TGS_POS_Site::opt($id, 'blogname')); ?></td>
+                <td><a href="<?php echo esc_url(get_home_url($id, '/pos/')); ?>" target="_blank"><?php echo esc_html($site->domain . $site->path); ?></a></td>
+                <td><?php echo esc_html(self::accounting_ready($id) ? 'đã nối' : 'chưa nối — /pos/ báo cách nối'); ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
 </div>
         <?php
-    }
-
-    public static function save_network()
-    {
-        check_admin_referer('tgs_pos_engine');
-        if (!current_user_can('manage_network_options')) {
-            wp_die('Không có quyền.');
-        }
-        $react = array_map('intval', (array) ($_POST['react'] ?? []));
-        foreach (TGS_POS_Site::sites(['number' => 1000, 'fields' => 'ids']) as $id) {
-            $want = in_array((int) $id, $react, true) ? 'react' : 'legacy';
-            // Chỉ ghi khi khác chế độ đang chạy: shop chưa đặt cờ vẫn theo mặc định cho tới khi có người đổi.
-            if (self::engine($id) !== $want) {
-                TGS_POS_Site::set($id, self::OPTION, $want);
-            }
-        }
-        wp_safe_redirect(add_query_arg(['page' => 'tgs-pos-engine', 'updated' => 1], network_admin_url('settings.php')));
-        exit;
     }
 }
 
