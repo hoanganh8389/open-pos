@@ -1,12 +1,13 @@
-import { useState, type Ref } from 'react'
+import { type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import { KETOAN_MODULE } from '@/api/client'
 import type { Bootstrap, Product } from '@/api/types'
-import { PosButton, PosField, PosInput, PosSelect } from '@/shared/ui/pos'
+import { PosField, PosInput, PosSelect } from '@/shared/ui/pos'
 import { useOpenPage } from '../header/openPage'
 import { LegacyProductSearch } from '../legacy/LegacyProductSearch'
 
-// Hàng ô ở đầu màn bán (như màn cũ): Lý do xuất · Tìm sản phẩm | Số phiếu xuất · Ngày xuất · Ca làm việc · Hình thức TT · Nguồn bán,
+// [2026-11-26 Võ Hoàng] Bỏ ô Lý do xuất: anh Hoàng chốt bán lẻ dùng tài khoản ngầm định, không chọn lý do xuất.
+// Hàng ô ở đầu màn bán: Tìm sản phẩm | Số phiếu xuất · Ngày xuất · Ca làm việc · Hình thức TT · Nguồn bán,
 // và dải cảnh báo mất kết nối / danh mục cũ. Chỉ hiển thị: mọi thay đổi đi ra qua các hàm on… của màn bán.
 
 // Như màn cũ (pos-tailwind.js getCurrentInvoiceMeta): trước 12 giờ là ca Sáng, từ 12 giờ là ca Chiều.
@@ -14,16 +15,12 @@ const shiftOfHour = (h: number) => (h < 12 ? 'Sáng' : 'Chiều')
 const dateLabel = (d: Date) =>
   `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 
-export type ExportReason = { code: string; label: string }
 export type PayOption = { value: string; label: string; kind: string; off: boolean }
 
 type SaleToolbarProps = {
   boot: Bootstrap | undefined
   bootError: boolean
   locked: boolean
-  reasons: readonly ExportReason[]
-  reasonCode: string
-  onExportReasonChange: (code: string) => void
   searchRef: Ref<HTMLInputElement>
   onSelectProduct: (product: Product) => void
   onProductNotFound: (code: string) => void
@@ -38,57 +35,16 @@ type SaleToolbarProps = {
 }
 
 export function SaleToolbar(props: SaleToolbarProps) {
-  const { locked, reasons, reasonCode, onExportReasonChange, searchRef, onSelectProduct, onProductNotFound } = props
+  const { searchRef, onSelectProduct, onProductNotFound } = props
   return (
     <div className="pos-compact-toolbar-row">
       <div className="pos-compact-toolbar">
-        <ExportReasonField reasons={reasons} value={reasonCode} disabled={locked} onChange={onExportReasonChange} />
         <PosField label="Tìm sản phẩm" modifier="search">
           <LegacyProductSearch ref={searchRef} onSelect={onSelectProduct} onNotFound={onProductNotFound} />
         </PosField>
       </div>
       <SaleMetaFields {...props} />
     </div>
-  )
-}
-
-/** Ô "Lý do xuất": nút trông như ô nhập, bấm mở danh sách mã lý do (như menu màn cũ). */
-function ExportReasonField({ reasons, value, disabled, onChange }: { reasons: readonly ExportReason[]; value: string; disabled: boolean; onChange: (code: string) => void }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <PosField label="Lý do xuất" modifier="export-reason">
-      <div className="pos-export-reason">
-        <PosButton
-          variant="select-trigger"
-          aria-label="Lý do xuất"
-          aria-expanded={open}
-          disabled={disabled}
-          title={reasons.find((r) => r.code === value)?.label}
-          onClick={() => setOpen((o) => !o)}
-          onBlur={() => setOpen(false)}
-        >
-          {value}
-        </PosButton>
-        {open && (
-          <div className="pos-export-reason__list" onMouseDown={(e) => e.preventDefault()}>
-            {reasons.map((r) => (
-              <PosButton
-                key={r.code}
-                variant="list-item"
-                active={r.code === value}
-                onClick={() => {
-                  onChange(r.code)
-                  setOpen(false)
-                }}
-              >
-                <span className="pos-export-reason__item-code">{r.code}</span>
-                <span className="pos-export-reason__item-label">{r.label}</span>
-              </PosButton>
-            ))}
-          </div>
-        )}
-      </div>
-    </PosField>
   )
 }
 

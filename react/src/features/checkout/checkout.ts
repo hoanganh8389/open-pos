@@ -58,7 +58,8 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
     ...(ctx.reservedCode ? { reservedCode: ctx.reservedCode } : {}),
     businessDate: ctx.businessDate,
     shiftId: ctx.shiftId,
-    exportReasonCode: tab.exportReason ?? 'XBA',
+    // Không còn chọn lý do xuất (tài khoản ngầm định); vẫn gửi XBA vì khuôn đơn của module pos còn đòi trường này.
+    exportReasonCode: 'XBA',
     ...((tab.saleSource ?? ctx.saleSource) ? { saleSource: tab.saleSource ?? ctx.saleSource } : {}),
     customer: tab.customer?.id
       ? { partnerId: tab.customer.id, ...customerInvoiceInfo(tab.customer) }

@@ -194,7 +194,7 @@ describe('Màn bán — nút tra cứu / mở ca mở tab trang', () => {
   const toolbar = () => (
     <SaleToolbar
       boot={{ reservedCodes: { sale: [] }, openShift: null, saleSources: [] } as unknown as Bootstrap}
-      bootError={false} locked={false} reasons={[{ code: 'XBA', label: 'Xuất bán' }]} reasonCode="XBA" onExportReasonChange={() => {}}
+      bootError={false} locked={false}
       searchRef={null} onSelectProduct={() => {}} onProductNotFound={() => {}} now={new Date(2026, 10, 25, 9, 0)}
       payOptions={[{ value: 'cash', label: 'Tiền mặt', kind: 'cash', off: false }]} payMethod="cash" onPayMethodChange={() => {}}
       qrOff={null} saleSource={undefined} onSaleSourceChange={() => {}}
