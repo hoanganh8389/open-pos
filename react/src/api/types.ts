@@ -90,3 +90,134 @@ export type ShopThemeSaved = S['ShopThemeSaved']
 export type TrainingItem = S['TrainingItem']
 export type TrainingLesson = S['TrainingLesson']
 export type TrainingList = S['TrainingList']
+
+// [2026-11-26 Võ Hoàng] NGHIEM-THU — NT-BH-043: 5 báo cáo bán hàng gom ở máy chủ (module pos: /pos/reports/sales-lines, sales-summary,
+// collections, by-category, daily). Khuôn theo modules/pos/api/sales-report.ts của kế toán; chưa có trong openapi/pos.yaml nên khai tay.
+
+/** Nhóm hàng (khung nhìn bizcity_read.item_groups) — cây qua `parentCode`. */
+export type ItemGroup = { code: string; name: string; fullName: string; parentCode: string | null; isActive: boolean }
+
+/** Lô đã xuất của dòng (khung nhìn bizcity_read.document_lots). */
+export type ReportLot = { lotNo: string; expDate: string | null; qty: number }
+
+/** Báo cáo bán hàng: một dòng một mặt hàng của phiếu bán (XBA) / phiếu trả (NTH1). */
+export type SalesLineRow = {
+  key: string
+  orderId: string
+  returnId?: string
+  sku: string
+  name: string
+  groupCode: string
+  groupName: string
+  /** Đường nhóm từ gốc: "Sữa / Sữa bột". */
+  group: string
+  businessDate: string
+  createdAt: string
+  doc: string
+  reason: string
+  isReturn: boolean
+  returnText: string
+  baseQty: number
+  baseUnit: string
+  basePrice: number
+  unitPrice: number
+  discount: number
+  amount: number
+  /** Dòng trả ghi âm. */
+  revenue: number
+  tax: number
+  beforeTax: number
+  customerName: string
+  phone: string
+  saleUnit: string
+  saleQty: number
+  payment: string
+  channel: string
+  note: string
+  /** Thu ngân lập phiếu (phiếu cũ trước khi module ghi tên thì trống). */
+  cashier: string
+  /** Định danh người lập phiếu (Mã NV). */
+  cashierId: string
+  lots: ReportLot[]
+  /** Chỉ có khi người xem có quyền pos:report. */
+  unitCost?: number | null
+  costAmount?: number | null
+  costStatus?: 'ok' | 'not_run' | 'no_cost'
+  costNote?: string
+}
+
+/** Tổng hợp bán hàng: một dòng một phiếu. */
+export type SalesSummaryRow = {
+  key: string
+  orderId: string
+  returnId?: string
+  doc: string
+  businessDate: string
+  createdAt: string
+  reason: string
+  isReturn: boolean
+  returnText: string
+  customerName: string
+  phone: string
+  cashier: string
+  cashierId: string
+  payment: string
+  total: number
+  revenue: number
+  paid: number
+  debt: number
+  channel: string
+  /** Ghi chú phiếu (phiếu trả: lý do trả). */
+  note: string
+  /** Có dòng quà thêm tay (không theo chương trình). */
+  manualGift: boolean
+}
+
+/** Thu tiền bán hàng: một dòng một khoản thu như bút toán thu tiền của sổ. */
+export type CollectionRow = {
+  key: string
+  orderId: string
+  /** Mã tham chiếu thanh toán, không có thì số đơn (như sổ). */
+  receiptNo: string
+  receiptDate: string
+  saleCode: string
+  saleDate: string
+  businessDate: string
+  saleTotal: number
+  paid: number
+  customerCode: string
+  customerName: string
+  branch: string
+  method: string
+  payment: string
+  /** Tài khoản ngân hàng khai ở hình thức thanh toán. */
+  bank: string
+  paymentRef?: string
+  reason: string
+  note: string
+  type: string
+  /** Người thu = thu ngân lập đơn. */
+  createdBy: string
+  createdById: string
+}
+
+/** Bán hàng theo danh mục: gom theo mã hàng. */
+export type CategorySalesRow = { key: string; sku: string; name: string; groupCode: string; groupName: string; group: string; qty: number; revenue: number }
+
+/** Doanh số theo ngày: mỗi ngày một dòng (`date` yyyy-mm-dd; `key` = `date`, máy bán gắn khi nhận). */
+export type DailySalesRow = { key: string; date: string; qty: number; revenue: number; ratio: number }
+
+/** meta của các báo cáo: tổng của CẢ khoảng lọc (không chỉ trang đang xem). */
+export type ReportMeta = {
+  page?: number
+  pageSize?: number
+  total?: number
+  sums?: Record<string, unknown>
+  /** Có trả cột giá vốn (người xem có pos:report). */
+  cost?: boolean
+  branch?: string
+  /** Cây nhóm hàng cho bộ chọn (by-category). */
+  groups?: ItemGroup[]
+  from?: string
+  to?: string
+}

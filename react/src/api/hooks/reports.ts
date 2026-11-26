@@ -1,25 +1,99 @@
-import { useAllOrders, useAllReturns } from './backoffice'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { request, type Query } from '../client'
+import type { CategorySalesRow, CollectionRow, DailySalesRow, ItemGroup, ReportMeta, SalesLineRow, SalesSummaryRow } from '../types'
 
-// Nguồn số liệu của các báo cáo bán hàng (Báo cáo bán hàng, Tổng hợp bán hàng, Thu tiền bán hàng, Theo danh mục, Doanh số theo
-// ngày): đơn đã hoàn tất của chi nhánh (GET /pos/reports/orders?status=completed) + phiếu hoàn (GET /pos/returns) trong khoảng
-// ngày, tải hết các trang rồi gom trên máy. Module pos của kế toán chưa có endpoint báo cáo theo dòng hàng nên chưa gom ở máy chủ.
+// [2026-11-26 Võ Hoàng] NGHIEM-THU — NT-BH-043: 5 báo cáo bán hàng đọc số đã gom ở máy chủ (module pos của kế toán) (đóng góp)
+// Nguồn số của Báo cáo bán hàng, Tổng hợp bán hàng, Thu tiền bán hàng, Theo danh mục, Doanh số theo ngày: action đọc của module `pos`
+// (pos.report.sales-lines / sales-summary / collections / by-category / daily). Máy chủ gom, chia trang (500 dòng / trang) và tính
+// tổng của CẢ khoảng lọc ở meta.sums — máy bán không tải hết đơn, không còn trần 5.000 đơn. Chi nhánh: client.ts gửi `branch` = chi
+// nhánh đang mở; xem chi nhánh khác cần pos:report (máy chủ trả 403). Cột giá vốn chỉ có khi người xem có pos:report (meta.cost).
 
-export type ReportRange = { from: string; to: string }
+/** Số dòng mỗi trang (máy chủ nhận tối đa 500). */
+export const REPORT_PAGE_SIZE = 500
+/** Xuất Excel lấy theo lô tới 20.000 dòng (phiếu NT-BH-043 Q7); quá thì báo thu hẹp khoảng ngày. */
+export const REPORT_EXPORT_MAX = 20_000
 
-export function useSalesReportSource(range: ReportRange) {
-  const orders = useAllOrders({ ...range, status: 'completed' })
-  const returns = useAllReturns(range)
-  return {
-    orders: orders.data?.orders,
-    returns: returns.data?.items,
-    ready: !!orders.data && !!returns.data,
-    error: orders.error ?? returns.error,
-    /** Khoảng ngày có quá nhiều đơn / phiếu, chưa tải hết (mỗi loại tối đa 25 trang × 200). */
-    truncated: !!orders.data?.truncated || !!returns.data?.truncated,
-    fetching: orders.isFetching || returns.isFetching,
-    refetch: () => {
-      void orders.refetch()
-      void returns.refetch()
+export type ReportKind = 'sale' | 'return' | 'all'
+export type ReportPage<T> = { items: T[]; meta: ReportMeta }
+
+const clean = (q: Query): Query => Object.fromEntries(Object.entries(q).filter(([, v]) => v !== undefined && v !== ''))
+
+async function fetchPage<T>(path: string, q: Query, signal?: AbortSignal): Promise<ReportPage<T>> {
+  const r = await request<T[]>(path, { query: q, signal })
+  return { items: r.data, meta: (r.meta ?? {}) as ReportMeta }
+}
+
+function useReport<T>(path: string, query: Query, enabled: boolean, select?: (p: ReportPage<T>) => ReportPage<T>) {
+  const q = clean(query)
+  return useQuery({
+    queryKey: ['reports', path, q],
+    queryFn: async ({ signal }) => {
+      const p = await fetchPage<T>(path, q, signal)
+      return select ? select(p) : p
     },
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+}
+
+/**
+ * Tải mọi trang của một báo cáo cho Xuất Excel (500 dòng / lần). Quá `max` dòng thì không tải, trả `tooMany` để màn báo thu hẹp
+ * khoảng ngày (không xuất thiếu dòng).
+ */
+export async function fetchReportAll<T>(path: string, query: Query, max = REPORT_EXPORT_MAX): Promise<{ items: T[]; total: number; tooMany: boolean }> {
+  const q = clean({ ...query, pageSize: REPORT_PAGE_SIZE })
+  const first = await fetchPage<T>(path, { ...q, page: 1 })
+  const total = first.meta.total ?? first.items.length
+  if (total > max) return { items: [], total, tooMany: true }
+  const items = [...first.items]
+  for (let page = 2; items.length < total; page++) {
+    const r = await fetchPage<T>(path, { ...q, page })
+    if (!r.items.length) break
+    items.push(...r.items)
   }
+  return { items, total, tooMany: false }
+}
+
+export type LinesFilter = { from: string; to: string; kind: ReportKind; q?: string; groups?: string; page: number }
+export type SummaryFilter = { from: string; to: string; kind: ReportKind; q?: string; page: number }
+export type CollectionsFilter = { from: string; to: string; method?: string; page: number }
+export type CategoryFilter = { from: string; to: string; groups?: string; view?: 'all' | 'qty' | 'revenue' }
+export type DailyFilter = { year: number; month: number; groups?: string }
+
+export const REPORT_PATHS = {
+  lines: '/pos/reports/sales-lines',
+  summary: '/pos/reports/sales-summary',
+  collections: '/pos/reports/collections',
+  category: '/pos/reports/by-category',
+  daily: '/pos/reports/daily',
+} as const
+
+/** Báo cáo bán hàng (dòng hàng) — `enabled = false` khi khoảng ngày sai (màn báo ở ô ngày, không gọi). */
+export const useSalesLines = (f: LinesFilter, enabled = true) =>
+  useReport<SalesLineRow>(REPORT_PATHS.lines, { ...f, pageSize: REPORT_PAGE_SIZE }, enabled)
+
+export const useSalesSummary = (f: SummaryFilter, enabled = true) =>
+  useReport<SalesSummaryRow>(REPORT_PATHS.summary, { ...f, pageSize: REPORT_PAGE_SIZE }, enabled)
+
+export const useCollections = (f: CollectionsFilter, enabled = true) =>
+  useReport<CollectionRow>(REPORT_PATHS.collections, { ...f, pageSize: REPORT_PAGE_SIZE }, enabled)
+
+/** Theo danh mục: không chia trang (số dòng = số mã hàng); meta.groups = cây nhóm hàng cho bộ chọn. */
+export const useCategorySales = (f: CategoryFilter, enabled = true) => useReport<CategorySalesRow>(REPORT_PATHS.category, f, enabled)
+
+const withDayKey = (p: ReportPage<DailySalesRow>) => ({ ...p, items: p.items.map((r) => ({ ...r, key: r.date })) })
+
+/** Doanh số theo ngày của một tháng (máy chủ: tháng đang chạy tới hôm nay, tháng chưa tới rỗng). */
+export const useDailySales = (f: DailyFilter, enabled = true) => useReport<DailySalesRow>(REPORT_PATHS.daily, f, enabled, withDayKey)
+
+/**
+ * Cây nhóm hàng cho bộ chọn danh mục. Module pos chưa có đường riêng cho nhóm hàng: đọc meta.groups của Theo danh mục một ngày
+ * (`day`), giữ 10 phút.
+ */
+export function useItemGroups(day: string) {
+  return useQuery({
+    queryKey: ['reports', 'item-groups'],
+    queryFn: async ({ signal }): Promise<ItemGroup[]> => (await fetchPage<CategorySalesRow>(REPORT_PATHS.category, { from: day, to: day }, signal)).meta.groups ?? [],
+    staleTime: 10 * 60_000,
+  })
 }
