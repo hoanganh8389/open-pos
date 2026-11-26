@@ -6679,7 +6679,23 @@ export interface components {
                 srid: string;
                 code: string;
                 name: string;
+                /** @description Website của chi nhánh nhận; 0 = không phải website */
+                blog_id?: number;
+                /** @description Chi nhánh cha của shop (chỉ khi lấy từ kế toán) */
+                is_parent?: boolean;
             }[];
+            /**
+             * @description Nguồn danh sách chi nhánh nhận
+             * @enum {string}
+             */
+            branches_source?: "ketoan" | "website";
+            /** @description Câu báo khi kế toán không trả lời và đang dùng danh mục website */
+            branches_note?: string;
+            /**
+             * @description Nguồn cột Tồn + kiểm lại tồn khi lưu
+             * @enum {string}
+             */
+            stock_source?: "ketoan" | "website";
             reasons?: {
                 code: string;
                 label: string;
@@ -6714,9 +6730,11 @@ export interface components {
         };
         WpTransferRequestInput: {
             htsoft_srid_to: string;
+            /** @description Website của chi nhánh nhận (0 = không phải website) */
+            receive_blog_id?: number;
             htsoft_branch_to_code?: string;
             htsoft_branch_to_name?: string;
-            htsoft_kh_code: string;
+            htsoft_kh_code?: string;
             htsoft_kh_name?: string;
             htsoft_reason_code?: string;
             note?: string;

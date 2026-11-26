@@ -173,6 +173,24 @@ class TGS_POS_Ajax_PO_Request
             ? (string) TGS_Staff_Data::get_htsoft_nvid(get_current_user_id()) : '';
         $nv_name = self::staff_name($nvid);
 
+        // [2026-11-26 Võ Hoàng] Chi nhánh nhận: shop POS React lấy theo cơ cấu kế toán (cùng cha + chi nhánh cha); kế toán không trả
+        // lời / POS cũ → danh mục chi nhánh multisite như cũ. branches_source = 'ketoan' | 'website' (đóng góp)
+        $branches_source = 'website';
+        $branches_note = '';
+        $branches = null;
+        if (class_exists('TGS_POS_De_Nghi_Ketoan') && TGS_POS_De_Nghi_Ketoan::active($current_blog_id)) {
+            $acc = TGS_POS_De_Nghi_Ketoan::branches();
+            if (is_wp_error($acc)) {
+                $branches_note = 'Không đọc được cơ cấu chi nhánh bên kế toán (' . $acc->get_error_message() . ') — đang dùng danh mục chi nhánh của website.';
+            } else {
+                $branches = $acc;
+                $branches_source = 'ketoan';
+            }
+        }
+        if ($branches === null) {
+            $branches = self::branches();
+        }
+
         wp_send_json_success([
             'current_blog_id'   => $current_blog_id,
             'current_shop_name' => self::get_blog_name_safe($current_blog_id),
@@ -180,7 +198,10 @@ class TGS_POS_Ajax_PO_Request
             'source_kho'        => trim($source_kho),
             'nv_mapped'         => $nvid !== '',
             'nv_name'           => $nv_name,
-            'branches'          => self::branches(),
+            'branches'          => $branches,
+            'branches_source'   => $branches_source,
+            'branches_note'     => $branches_note,
+            'stock_source'      => (class_exists('TGS_POS_De_Nghi_Ketoan') && TGS_POS_De_Nghi_Ketoan::active($current_blog_id)) ? 'ketoan' : 'website',
             'reasons'           => self::reasons(),
         ]);
     }
@@ -217,8 +238,9 @@ class TGS_POS_Ajax_PO_Request
 
     /**
      * Danh mục CHI NHÁNH đã lưu trong multisite (wp_htsoft_chinhanh) để chọn "Gửi tới chi nhánh".
-     * TEN = mã chi nhánh (HOTGS/CNTEST/26001Plus…), GHICHU = tên. Trả [{srid, code, name}].
+     * TEN = mã chi nhánh (HOTGS/CNTEST/26001Plus…), GHICHU = tên. Trả [{srid, code, name, blog_id}].
      * Loại chi nhánh của CHÍNH shop đang tạo (không tự gửi cho mình).
+     * [2026-11-26 Võ Hoàng] blog_id = website nối chi nhánh đó ở Cấu hình phân cấp multisite (0 = không phải website) (đóng góp)
      */
     private static function branches(): array
     {
@@ -227,24 +249,60 @@ class TGS_POS_Ajax_PO_Request
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $t)) !== $t) {
             return [];
         }
+        $current = (int) get_current_blog_id();
         $self_srid = '';
         if (class_exists('TGS_DM_Site') && method_exists('TGS_DM_Site', 'htsoft_srid')) {
-            $self_srid = strtoupper((string) TGS_DM_Site::htsoft_srid(get_current_blog_id()));
+            $self_srid = strtoupper((string) TGS_DM_Site::htsoft_srid($current));
         }
-        $rows = $wpdb->get_results("SELECT SRID, TEN, GHICHU FROM {$t} ORDER BY TEN", ARRAY_A);
+        $blogs = class_exists('TGS_POS_De_Nghi_Ketoan') ? TGS_POS_De_Nghi_Ketoan::blog_by_srid() : [];
+        // Bảng chi nhánh tạo tay (máy thử) có thể thiếu cột GHICHU: khi đó tên để trống.
+        $name_col = $wpdb->get_var("SHOW COLUMNS FROM {$t} LIKE 'GHICHU'") ? 'GHICHU' : "'' AS GHICHU";
+        $rows = $wpdb->get_results("SELECT SRID, TEN, {$name_col} FROM {$t} ORDER BY TEN", ARRAY_A);
         $out = [];
         foreach ((array) $rows as $r) {
             $srid = (string) ($r['SRID'] ?? '');
             if ($srid === '' || ($self_srid !== '' && strtoupper($srid) === $self_srid)) {
                 continue;
             }
+            $blog_id = (int) ($blogs[strtoupper($srid)] ?? 0);
             $out[] = [
                 'srid' => $srid,
                 'code' => (string) ($r['TEN'] ?? ''),
                 'name' => (string) ($r['GHICHU'] ?? ''),
+                'blog_id' => $blog_id !== $current ? $blog_id : 0,
             ];
         }
         return $out;
+    }
+
+    /**
+     * [2026-11-26 Võ Hoàng] Tồn dùng để KIỂM LẠI khi tạo / sửa phiếu (đóng góp): shop POS React (TGS_POS_De_Nghi_Ketoan::active) = tồn kế
+     * toán của kho bán (như màn bán); kế toán không trả lời → WP_Error (người gọi báo lỗi, không lưu — không lùi về tồn website).
+     * POS cũ = tồn website như trước.
+     * @return array<string,float>|WP_Error
+     */
+    private static function stock_for_save($request_blog_id, $skus)
+    {
+        if (class_exists('TGS_POS_De_Nghi_Ketoan') && TGS_POS_De_Nghi_Ketoan::active((int) $request_blog_id)) {
+            return TGS_POS_De_Nghi_Ketoan::stock_map((array) $skus);
+        }
+        return self::get_current_stock_map($request_blog_id, $skus);
+    }
+
+    /** Câu lỗi khi không đọc được tồn kế toán (tạo / sửa / tìm hàng). */
+    private static function ketoan_stock_error(WP_Error $e)
+    {
+        wp_send_json_error(['message' => 'Không đọc được tồn kho bên kế toán, chưa lưu phiếu. ' . $e->get_error_message()], 503);
+    }
+
+    /** Website nhận (blog_id) gửi lên: phải là site khác shop đang lập và còn tồn tại; không thì 0. */
+    private static function receive_blog($raw, $request_blog_id)
+    {
+        $id = (int) $raw;
+        if ($id <= 0 || $id === (int) $request_blog_id) {
+            return 0;
+        }
+        return TGS_POS_Site::details($id) ? $id : 0;
     }
 
     public static function search_products()
@@ -289,6 +347,18 @@ class TGS_POS_Ajax_PO_Request
                 'qty' => TGS_POS_Global_Products::normalize_quantity($row['stock_qty'] ?? 0),
                 'is_tracking' => !empty($row['is_tracking']) ? 1 : 0,
             ];
+        }
+
+        // [2026-11-26 Võ Hoàng] Shop POS React: cột Tồn = tồn kế toán kho bán (như màn bán), không dùng tồn website (đóng góp)
+        if ($out && class_exists('TGS_POS_De_Nghi_Ketoan') && TGS_POS_De_Nghi_Ketoan::active($blog_id)) {
+            $stocks = TGS_POS_De_Nghi_Ketoan::stock_map(array_column($out, 'sku'));
+            if (is_wp_error($stocks)) {
+                wp_send_json_error(['message' => 'Không đọc được tồn kho bên kế toán. ' . $stocks->get_error_message()], 503);
+            }
+            foreach ($out as &$o) {
+                $o['qty'] = TGS_POS_Global_Products::normalize_quantity($stocks[$o['sku']] ?? 0);
+            }
+            unset($o);
         }
 
         wp_send_json_success(['rows' => $out]);
@@ -370,7 +440,7 @@ class TGS_POS_Ajax_PO_Request
         }
 
         $request_blog_id = (int) get_current_blog_id();
-        $receive_blog_id = isset($_POST['receive_blog_id']) ? (int) $_POST['receive_blog_id'] : 0;
+        $receive_blog_id = self::receive_blog($_POST['receive_blog_id'] ?? 0, $request_blog_id);
         $note = isset($_POST['note']) ? sanitize_textarea_field(wp_unslash($_POST['note'])) : '';
         $items_raw = isset($_POST['items']) ? wp_unslash($_POST['items']) : '';
 
@@ -391,9 +461,7 @@ class TGS_POS_Ajax_PO_Request
         if ($htsoft_srid_to === '') {
             wp_send_json_error(['message' => 'Vui lòng chọn chi nhánh nhận.']);
         }
-        if ($kh_code === '') {
-            wp_send_json_error(['message' => 'Vui lòng chọn Khách hàng.']);
-        }
+        // [2026-11-26 Võ Hoàng] Khách hàng không bắt buộc (chốt 26/11) — có chọn thì vẫn lưu (đóng góp)
 
         $items = is_string($items_raw) ? json_decode($items_raw, true) : (array) $items_raw;
         $items = is_array($items) ? $items : [];
@@ -428,7 +496,10 @@ class TGS_POS_Ajax_PO_Request
         $skus = array_values(array_unique(array_map(static function ($row) {
             return (string) ($row['sku'] ?? '');
         }, $items)));
-        $stock_map = self::get_current_stock_map($request_blog_id, $skus);
+        $stock_map = self::stock_for_save($request_blog_id, $skus);
+        if (is_wp_error($stock_map)) {
+            self::ketoan_stock_error($stock_map);
+        }
         $config_map = self::get_stock_config_map($request_blog_id);
 
         // Re-check on the server because the stock may change after the search response.
@@ -810,7 +881,10 @@ class TGS_POS_Ajax_PO_Request
             $items[$index]['name'] = sanitize_text_field((string) ($item['name'] ?? ''));
         }
         $blog_id = (int) get_current_blog_id();
-        $stock_map = self::get_current_stock_map($blog_id, array_unique(array_column($items, 'sku')));
+        $stock_map = self::stock_for_save($blog_id, array_unique(array_column($items, 'sku')));
+        if (is_wp_error($stock_map)) {
+            self::ketoan_stock_error($stock_map);
+        }
         $requested = [];
         foreach ($items as $item) $requested[$item['sku']] = ($requested[$item['sku']] ?? 0) + (float) $item['quantity'];
         foreach ($requested as $sku => $qty) {
@@ -826,7 +900,15 @@ class TGS_POS_Ajax_PO_Request
         $updated['htsoft_kh_name'] = sanitize_text_field((string) ($_POST['htsoft_kh_name'] ?? ''));
         $updated['htsoft_reason_code'] = sanitize_text_field((string) ($_POST['htsoft_reason_code'] ?? '')) ?: 'XCKho';
         $updated['note'] = sanitize_textarea_field((string) ($_POST['note'] ?? ''));
-        if ($updated['htsoft_srid_to'] === '' || $updated['htsoft_kh_code'] === '') wp_send_json_error(['message' => 'Vui lòng chọn chi nhánh nhận và khách hàng.']);
+        // [2026-11-26 Võ Hoàng] Khách hàng không bắt buộc (chốt 26/11); website nhận đổi theo chi nhánh nhận mới (đóng góp)
+        if ($updated['htsoft_srid_to'] === '') wp_send_json_error(['message' => 'Vui lòng chọn chi nhánh nhận.']);
+        // Trang cũ không gửi receive_blog_id → giữ website nhận đang lưu.
+        $receive_blog_id = isset($_POST['receive_blog_id'])
+            ? self::receive_blog($_POST['receive_blog_id'], $blog_id)
+            : (int) ($header['receive_blog_id'] ?? 0);
+        $receive_blog_name = $receive_blog_id > 0
+            ? self::get_blog_name_safe($receive_blog_id)
+            : trim($updated['htsoft_branch_to_code'] . ' - ' . $updated['htsoft_branch_to_name'], ' -');
         $now = current_time('mysql');
         $total_qty = array_sum(array_map(static function ($item) { return (float) $item['quantity']; }, $items));
         $config_map = self::get_stock_config_map($blog_id);
@@ -837,6 +919,7 @@ class TGS_POS_Ajax_PO_Request
                 'htsoft_branch_to_name' => $updated['htsoft_branch_to_name'], 'htsoft_kh_code' => $updated['htsoft_kh_code'],
                 'htsoft_kh_name' => $updated['htsoft_kh_name'], 'htsoft_reason_code' => $updated['htsoft_reason_code'],
                 'note' => $updated['note'], 'total_items' => count($items), 'total_quantity' => $total_qty,
+                'receive_blog_id' => $receive_blog_id, 'receive_blog_name' => $receive_blog_name,
                 'updated_at' => $now,
             ];
             $ok = $wpdb->update($table_header, $header_data, ['po_id' => $po_id]);

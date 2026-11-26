@@ -13,7 +13,8 @@ import { resetKhoChuyenFake } from '@/mocks/handlers/group-b/wpKhoChuyen'
 import { resetWpDeNghiFake, savedRequests } from '@/mocks/handlers/group-b/wpDeNghi'
 import { server } from '@/mocks/node'
 import {
-  importDate, importNumber, newLine, openFormTab, parseImportSheet, pickProduct, resolveImport, setQty, submitProblem, type FormHeader,
+  filterBranches, headerFromDetail, importDate, importNumber, newLine, openFormTab, parseImportSheet, pickProduct, requestInput, resolveBranch, resolveImport,
+  setQty, submitProblem, type FormHeader,
 } from './requestForm'
 import TransferRequestFormPage from './TransferRequestFormPage'
 import TransferRequestsPage from './TransferRequestsPage'
@@ -88,10 +89,26 @@ describe('hàm thuần (như trang cũ)', () => {
     const line = newLine({ ...P('A', 5), quantity: 1 })
     expect(submitProblem(H({ branch: null, branchText: 'xyz' }), [line])).toBe('Chi nhánh không hợp lệ — chọn lại từ gợi ý.')
     expect(submitProblem(H({ branch: null, branchText: '' }), [line])).toBe('Vui lòng chọn chi nhánh nhận.')
-    expect(submitProblem(H({ khCode: '' }), [line])).toBe('Vui lòng chọn Khách hàng cho phiếu.')
+    expect(submitProblem(H({ khCode: '', khName: '' }), [line])).toBeNull() // khách không bắt buộc (26/11)
     expect(submitProblem(H(), [{ ...line, quantity: '0' }])).toBe('Vui lòng thêm ít nhất 1 sản phẩm hợp lệ.')
     expect(submitProblem(H(), [{ ...line, quantity: '6' }])).toBe('Số lượng điều chuyển không được vượt quá tồn hiện tại.')
     expect(submitProblem(H(), [line])).toBeNull()
+  })
+
+  it('chi nhánh nhận: khớp nhãn hoặc đúng mã, lọc không dấu theo tên / mã, phiếu sửa khớp theo mã khi tên đổi, gửi website nhận', () => {
+    const list = [
+      { srid: 'SR01', code: 'CN01', name: 'Chi nhánh 01', blog_id: 0, is_parent: true },
+      { srid: 'TEST-CN03', code: 'CN03', name: 'Shop Đống Đa', blog_id: 3 },
+    ]
+    expect(resolveBranch(list, 'CN03 - Shop Đống Đa')?.srid).toBe('TEST-CN03')
+    expect(resolveBranch(list, ' cn03 ')?.srid).toBe('TEST-CN03')
+    expect(resolveBranch(list, 'CN0')).toBeNull()
+    expect(filterBranches(list, 'dong').map((b) => b.code)).toEqual(['CN03'])
+    expect(filterBranches(list, 'chi 01').map((b) => b.code)).toEqual(['CN01'])
+    expect(filterBranches(list, '')).toHaveLength(2)
+    const h = headerFromDetail({ header: { htsoft_branch_to_code: 'CN03', htsoft_branch_to_name: 'Tên cũ', htsoft_kh_code: '' }, items: [] } as never, list)
+    expect([h.branchText, h.branch?.srid]).toEqual(['CN03 - Shop Đống Đa', 'TEST-CN03'])
+    expect(requestInput(h, [newLine({ ...P('A', 5), quantity: 1 })])).toMatchObject({ htsoft_srid_to: 'TEST-CN03', receive_blog_id: 3, htsoft_kh_code: '' })
   })
 
   it('Excel: số / ngày kiểu Việt, thiếu cột bắt buộc, dòng lỗi, gộp dòng trùng mã, vượt tồn', async () => {
@@ -114,13 +131,13 @@ describe('hàm thuần (như trang cũ)', () => {
 })
 
 async function chooseCustomer() {
-  fireEvent.change(screen.getByLabelText('Khách hàng *'), { target: { value: 'KH0' } })
+  fireEvent.change(screen.getByLabelText('Khách hàng'), { target: { value: 'KH0' } })
   fireEvent.click(await screen.findByRole('option', { name: /KH001/ }))
   expect(screen.getByText('KH001 — Khách nội bộ', { selector: 'span' })).toBeTruthy()
 }
 
 describe('màn tạo phiếu', () => {
-  it('nạp chi nhánh nguồn + nhân viên; chặn khi chưa chọn chi nhánh / chi nhánh gõ sai / chưa có khách / chưa có hàng', async () => {
+  it('nạp chi nhánh nguồn + nhân viên; chặn khi chưa chọn chi nhánh / chi nhánh gõ sai / chưa có hàng (khách không bắt buộc)', async () => {
     wrap(<TransferRequestFormPage />)
     expect(await screen.findByDisplayValue('CN Shop thử — kho K02')).toBeTruthy()
     expect(screen.getByDisplayValue('Nguyễn Văn A')).toBeTruthy()
@@ -133,9 +150,6 @@ describe('màn tạo phiếu', () => {
     expect(toast.error).toHaveBeenLastCalledWith('Chi nhánh không hợp lệ — chọn lại từ gợi ý.')
     fireEvent.change(screen.getByLabelText('Gửi tới chi nhánh *'), { target: { value: 'HOTGS - Kho tổng' } })
     expect(screen.getByText('Kho tổng — mã "HOTGS" (sẽ hiện ở "Gửi đến")')).toBeTruthy()
-    fireEvent.click(save)
-    expect(toast.error).toHaveBeenLastCalledWith('Vui lòng chọn Khách hàng cho phiếu.')
-    await chooseCustomer()
     fireEvent.click(save)
     expect(toast.error).toHaveBeenLastCalledWith('Vui lòng thêm ít nhất 1 sản phẩm hợp lệ.')
     expect(savedRequests).toHaveLength(0)
@@ -175,7 +189,7 @@ describe('màn tạo phiếu', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã tạo phiếu PCSH-261125-T900'))
     expect(savedRequests[0]!.body).toEqual({
       htsoft_srid_to: 'SR02', htsoft_branch_to_code: 'CNTEST', htsoft_branch_to_name: 'Chi nhánh thử', htsoft_kh_code: 'KH001', htsoft_kh_name: 'Khách nội bộ',
-      htsoft_reason_code: 'XCKho', note: 'Gấp',
+      htsoft_reason_code: 'XCKho', note: 'Gấp', receive_blog_id: 0,
       items: [{ sku: '100021002', name: 'Sữa nước B 180ml', unit: 'Hộp', unit_price: 9000, amount: 108000, quantity: 12, note: '', lot_no: 'L9', exp_date: '2027-01-31' }],
     })
     // Chỉ đóng tab form của chính nó; tab khác giữ nguyên.
@@ -194,6 +208,62 @@ describe('màn tạo phiếu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tạo phiếu đề nghị điều chuyển' }))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Sản phẩm 100021001 chỉ còn 0, không thể điều chuyển 1.'))
     expect(screen.getByRole('button', { name: 'Tạo phiếu đề nghị điều chuyển' })).not.toBeDisabled()
+  })
+
+  // [2026-11-26 Võ Hoàng] Chốt 26/11: hộp chọn chi nhánh có tìm, khách không bắt buộc, tồn kế toán không đọc được thì báo lỗi (đóng góp)
+  it('"Gửi tới chi nhánh": bấm mở danh sách (tên + mã), gõ không dấu để lọc, ↑↓ Enter chọn, Esc đóng; lưu không cần khách, gửi website nhận', async () => {
+    wrap(<TransferRequestFormPage />)
+    const box = await screen.findByRole('combobox', { name: 'Gửi tới chi nhánh *' })
+    expect(screen.getByText(/Theo cơ cấu tổ chức bên kế toán/)).toBeTruthy()
+    fireEvent.click(box)
+    let list = screen.getByRole('listbox', { name: 'Danh sách chi nhánh nhận' })
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['Kho tổng(cấp trên)HOTGS', 'Chi nhánh thửCNTEST', 'Cửa hàng Đống ĐaCN03'])
+    fireEvent.keyDown(box, { key: 'Escape' })
+    expect(screen.queryByRole('listbox', { name: 'Danh sách chi nhánh nhận' })).toBeNull()
+    fireEvent.change(box, { target: { value: 'dong da' } })
+    list = screen.getByRole('listbox', { name: 'Danh sách chi nhánh nhận' })
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['Cửa hàng Đống ĐaCN03'])
+    fireEvent.change(box, { target: { value: 'cn' } })
+    expect(within(screen.getByRole('listbox', { name: 'Danh sách chi nhánh nhận' })).getAllByRole('option')).toHaveLength(2)
+    fireEvent.keyDown(box, { key: 'ArrowDown' })
+    expect(within(screen.getByRole('listbox', { name: 'Danh sách chi nhánh nhận' })).getByRole('option', { selected: true }).textContent).toContain('CN03')
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect((box as HTMLInputElement).value).toBe('CN03 - Cửa hàng Đống Đa')
+    expect(screen.queryByRole('listbox', { name: 'Danh sách chi nhánh nhận' })).toBeNull()
+    expect(screen.getByText('Cửa hàng Đống Đa — mã "CN03" (sẽ hiện ở "Gửi đến")')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Ô tìm sản phẩm'), { target: { value: '100021013' } })
+    await screen.findByText('Sữa bột A 400g')
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo phiếu đề nghị điều chuyển' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã tạo phiếu PCSH-261125-T900'))
+    expect(savedRequests[0]!.body).toMatchObject({ htsoft_srid_to: 'SR03', htsoft_branch_to_code: 'CN03', htsoft_branch_to_name: 'Cửa hàng Đống Đa', receive_blog_id: 3, htsoft_kh_code: '', htsoft_kh_name: '' })
+  })
+
+  it('bấm chuột chọn chi nhánh; kế toán không trả lời cơ cấu → máy chủ trả danh mục website kèm câu báo', async () => {
+    server.use(
+      http.get(wpRestUrl('/transfer-requests/form-options'), () =>
+        HttpResponse.json({
+          current_blog_id: 2, current_shop_name: 'Shop thử', source_branch: 'CN Shop thử', source_kho: 'K02', nv_mapped: true, nv_name: 'Nguyễn Văn A',
+          branches: [{ srid: 'SR09', code: '2001', name: 'CN Vĩnh Tường', blog_id: 0 }], branches_source: 'website',
+          branches_note: 'Không đọc được cơ cấu chi nhánh bên kế toán (hết giờ chờ) — đang dùng danh mục chi nhánh của website.', stock_source: 'ketoan',
+          reasons: [{ code: 'XCKho', label: 'Xuất chuyển kho' }],
+        }),
+      ),
+    )
+    wrap(<TransferRequestFormPage />)
+    const box = await screen.findByRole('combobox', { name: 'Gửi tới chi nhánh *' })
+    expect(screen.getByText(/đang dùng danh mục chi nhánh của website/)).toBeTruthy()
+    expect(screen.queryByText(/Theo cơ cấu tổ chức bên kế toán/)).toBeNull()
+    fireEvent.click(box)
+    fireEvent.click(screen.getByRole('option', { name: /CN Vĩnh Tường/ }))
+    expect((box as HTMLInputElement).value).toBe('2001 - CN Vĩnh Tường')
+  })
+
+  it('tồn kế toán không đọc được → ô tìm hàng báo rõ lỗi, không thêm dòng', async () => {
+    server.use(http.get(wpRestUrl('/transfer-requests/products'), () => HttpResponse.json({ code: 'transfer_request_products_failed', message: 'Không đọc được tồn kho bên kế toán. Không kết nối được phần mềm kế toán: hết giờ chờ', data: { status: 503 } }, { status: 503 })))
+    wrap(<TransferRequestFormPage />)
+    fireEvent.change(await screen.findByLabelText('Ô tìm sản phẩm'), { target: { value: '100021001' } })
+    expect((await screen.findByRole('alert')).textContent).toBe('Không đọc được tồn kho bên kế toán. Không kết nối được phần mềm kế toán: hết giờ chờ')
+    expect(screen.getByText('Tổng số dòng:').textContent).toContain('0')
   })
 
   it('nhập Excel: đọc file, xem trước, đồng ý nhập → thêm dòng theo danh mục', async () => {
@@ -236,6 +306,13 @@ describe('màn sửa phiếu', () => {
       ['100021001', 5, 'L01', '2027-06-30'],
       ['100021002', 20, '', ''],
     ])
+  })
+
+  it('sửa phiếu: không đọc được tồn (kế toán) → không mở form sửa, khoá nút lưu', async () => {
+    server.use(http.get(wpRestUrl('/transfer-requests/products'), () => HttpResponse.json({ code: 'transfer_request_products_failed', message: 'Không đọc được tồn kho bên kế toán.', data: { status: 503 } }, { status: 503 })))
+    formInTab(71, 'DN2611-0001')
+    expect(await screen.findByText('Không đọc được tồn kho bên kế toán.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled()
   })
 
   it('phiếu không còn sửa được → báo lỗi, khoá nút lưu', async () => {
@@ -315,7 +392,7 @@ describe('form nhiều tab', () => {
     shell()
     act(() => void openFormTab(72, 'DN2611-0002'))
     await waitFor(() => expect(within(activePanel()).getByText('Sữa bột A 400g')).toBeTruthy(), { timeout: 3000 })
-    fireEvent.change(within(activePanel()).getByLabelText('Số lượng dòng 1'), { target: { value: '4' } })
+    fireEvent.change(within(activePanel()).getByLabelText('Số lượng dòng 1'), { target: { value: '3' } })
     act(() => void openFormTab(71, 'DN2611-0001'))
     await within(activePanel()).findByText('Sữa nước B 180ml')
     fireEvent.change(within(activePanel()).getByLabelText('Gửi tới chi nhánh *'), { target: { value: 'HOTGS - Kho tổng' } })
@@ -324,7 +401,7 @@ describe('form nhiều tab', () => {
     expect(savedRequests.map((r) => r.id)).toEqual([71])
     await waitFor(() => expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Sửa phiếu DN2611-0002', 'Đề nghị chuyển kho']))
     fireEvent.click(tabEl('Sửa phiếu DN2611-0002'))
-    expect((within(activePanel()).getByLabelText('Số lượng dòng 1') as HTMLInputElement).value).toBe('4')
+    expect((within(activePanel()).getByLabelText('Số lượng dòng 1') as HTMLInputElement).value).toBe('3')
   })
 
   it('đóng tab chưa sửa gì → đóng luôn; đóng tab còn thay đổi → hỏi lại, Huỷ thì giữ, đồng ý mới đóng', async () => {

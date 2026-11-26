@@ -156,8 +156,32 @@ export function collectItems(lines: readonly FormLine[]): RequestLine[] {
 }
 
 // ── Chi nhánh nhận ──────────────────────────────────────────────────────────────────────────────────────────────────────
+// [2026-11-26 Võ Hoàng] Ô "Gửi tới chi nhánh" là hộp chọn có tìm (gõ lọc theo tên / mã, không phân biệt dấu). Danh sách do máy chủ
+// trả: shop POS React = các chi nhánh cùng cha với shop + chi nhánh cha (cơ cấu kế toán MH15); còn lại = danh mục chi nhánh website.
 export const branchLabel = (b: RequestBranch) => b.code + (b.name ? ` - ${b.name}` : '')
-export const resolveBranch = (branches: readonly RequestBranch[], raw: string) => branches.find((b) => branchLabel(b) === raw.trim()) ?? null
+
+/** Chữ thường, bỏ dấu (đ → d) để lọc. */
+export const fold = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase().trim()
+
+/** Khớp chữ đã gõ với một chi nhánh: đúng nhãn "mã - tên", hoặc đúng mã (không phân biệt hoa thường). */
+export function resolveBranch(branches: readonly RequestBranch[], raw: string): RequestBranch | null {
+  const t = raw.trim()
+  if (!t) return null
+  const byLabel = branches.find((b) => branchLabel(b) === t)
+  if (byLabel) return byLabel
+  const byCode = branches.filter((b) => b.code.trim().toUpperCase() === t.toUpperCase())
+  return byCode.length === 1 ? byCode[0]! : null
+}
+
+/** Lọc danh sách theo chữ gõ (mỗi từ phải có trong tên hoặc mã); trống = cả danh sách. */
+export function filterBranches(branches: readonly RequestBranch[], text: string): RequestBranch[] {
+  const words = fold(text).split(/\s+/).filter(Boolean)
+  if (!words.length) return [...branches]
+  return branches.filter((b) => {
+    const hay = fold(`${b.code} ${b.name}`)
+    return words.every((w) => hay.includes(w))
+  })
+}
 
 // ── Lưu ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type FormHeader = {
@@ -174,7 +198,7 @@ export function submitProblem(h: FormHeader, lines: readonly FormLine[]): string
   if (lines.some((l) => qtyOf(l) > maxQty(lines, l))) return 'Số lượng điều chuyển không được vượt quá tồn hiện tại.'
   if (h.branchText.trim() && !h.branch) return 'Chi nhánh không hợp lệ — chọn lại từ gợi ý.'
   if (!h.branch?.srid) return 'Vui lòng chọn chi nhánh nhận.'
-  if (!h.khCode.trim()) return 'Vui lòng chọn Khách hàng cho phiếu.'
+  // [2026-11-26 Võ Hoàng] Khách hàng không bắt buộc (chốt 26/11).
   if (!collectItems(lines).length) return 'Vui lòng thêm ít nhất 1 sản phẩm hợp lệ.'
   return null
 }
@@ -184,6 +208,8 @@ export function requestInput(h: FormHeader, lines: readonly FormLine[]): Request
     htsoft_srid_to: h.branch?.srid ?? '',
     htsoft_branch_to_code: h.branch?.code ?? '',
     htsoft_branch_to_name: h.branch?.name ?? '',
+    // Website của chi nhánh nhận (0 = chi nhánh không phải website): shop nhận thấy phiếu trong danh sách của mình.
+    receive_blog_id: Number(h.branch?.blog_id ?? 0) || 0,
     htsoft_kh_code: h.khCode.trim(),
     htsoft_kh_name: h.khName.trim(),
     htsoft_reason_code: h.reason.trim() || 'XCKho',
@@ -193,15 +219,16 @@ export function requestInput(h: FormHeader, lines: readonly FormLine[]): Request
 }
 
 /**
- * Phiếu đang sửa → đầu form. Như trang cũ: ô chi nhánh nhận điền "mã - tên" đã lưu rồi khớp lại với danh mục (không còn trong
- * danh mục thì báo chưa khớp, phải chọn lại).
+ * Phiếu đang sửa → đầu form. Như trang cũ: ô chi nhánh nhận điền "mã - tên" đã lưu rồi khớp lại với danh mục (khớp nhãn, hoặc khớp
+ * mã khi tên đổi; không còn trong danh mục thì báo chưa khớp, phải chọn lại).
  */
 export function headerFromDetail(d: TransferRequestDetail, branches: readonly RequestBranch[]): FormHeader {
   const h = d.header
-  const branchText = [h.htsoft_branch_to_code, h.htsoft_branch_to_name].map((v) => String(v ?? '')).filter(Boolean).join(' - ')
+  const saved = [h.htsoft_branch_to_code, h.htsoft_branch_to_name].map((v) => String(v ?? '')).filter(Boolean).join(' - ')
+  const branch = resolveBranch(branches, saved) ?? resolveBranch(branches, String(h.htsoft_branch_to_code ?? ''))
   return {
-    branchText,
-    branch: resolveBranch(branches, branchText),
+    branchText: branch ? branchLabel(branch) : saved,
+    branch,
     khCode: String(h.htsoft_kh_code ?? ''),
     khName: String(h.htsoft_kh_name ?? ''),
     reason: String(h.htsoft_reason_code ?? '') || 'XCKho',

@@ -3,7 +3,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState 
 import { useQuery } from '@tanstack/react-query'
 import { FileUp, List, Loader2, Save, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { deNghi, type RequestCustomer, type RequestFormOptions, type RequestProduct } from '@/api/deNghi'
+import { deNghi, type RequestBranch, type RequestCustomer, type RequestFormOptions, type RequestProduct } from '@/api/deNghi'
 import { useRequestFormOptions, useSaveTransferRequest } from '@/api/hooks/deNghi'
 import { khoChuyen } from '@/api/khoChuyen'
 import { Button } from '@/components/ui/button'
@@ -18,8 +18,8 @@ import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { num } from './khoChuyen'
 import { pageTabs, useCurrentPageTab } from '@/features/sale/legacy/pageTabs'
 import {
-  FORM_ROUTE, backToList, branchLabel, editIdFromParam, editIdFromUrl, headerFromDetail, isExactCode, maxQty, newLine, openList, pickProduct, qtyOf,
-  requestInput, resolveBranch, setQty, sortByStock, stockOf, submitProblem, type FormHeader, type FormLine,
+  FORM_ROUTE, backToList, branchLabel, editIdFromParam, editIdFromUrl, filterBranches, headerFromDetail, isExactCode, maxQty, newLine, openList, pickProduct,
+  qtyOf, requestInput, resolveBranch, setQty, sortByStock, stockOf, submitProblem, type FormHeader, type FormLine,
 } from './requestForm'
 import { TransferRequestImportDialog } from './TransferRequestImportDialog'
 
@@ -30,6 +30,10 @@ import { TransferRequestImportDialog } from './TransferRequestImportDialog'
 // tgs_pos_poa_create_request / _update_request (máy chủ kiểm lại tồn). Lưu xong về danh sách (đã làm mới).
 // Mỗi phiếu một tab (tham số tab = po_id hoặc "new"): chuyển tab không mất phần đang soạn; lưu xong đóng đúng tab này. Tab còn thay
 // đổi chưa lưu thì thanh tab hỏi lại khi đóng. Mở thẳng /pos/transfer-request-form?edit_po_id=… (ngoài máy bán) vẫn được.
+// [2026-11-26 Võ Hoàng] Chốt 26/11 (đóng góp): (1) shop POS React: cột Tồn + kiểm lại tồn khi lưu = tồn kế toán kho bán (như màn bán),
+// kế toán không trả lời thì báo lỗi, không lưu; (2) "Gửi tới chi nhánh" là hộp chọn có tìm (tên / mã, ↑↓ Enter Esc), danh sách = chi
+// nhánh cùng cha + chi nhánh cha theo cơ cấu kế toán (kế toán không trả lời / POS cũ: danh mục chi nhánh website); (3) khách hàng
+// không bắt buộc.
 
 export default function TransferRequestFormPage() {
   const tab = useCurrentPageTab()
@@ -63,16 +67,14 @@ async function loadEdit(editId: number, options: RequestFormOptions, signal?: Ab
   const lines: FormLine[] = []
   for (const item of d.items ?? []) {
     const sku = String(item.product_sku ?? '')
-    const product = await deNghi.products(sku, signal).then(
-      (rows) => rows.find((r) => isExactCode(r, sku)) ?? null,
-      () => null,
-    )
+    // Tồn hiện tại lấy lại qua ô tìm hàng (cùng nguồn với cột Tồn: kế toán ở shop POS React). Lỗi đọc tồn → không mở form sửa.
+    const product = (await deNghi.products(sku, signal)).find((r) => isExactCode(r, sku)) ?? null
     lines.push(
       newLine({
         ...(product ?? {}),
         sku,
         name: String(item.product_name || product?.name || ''),
-        stock: Math.max(0, Number(item.current_stock || product?.qty || 0) || 0),
+        stock: product ? stockOf(product) : 0,
         quantity: Number(item.quantity || 0),
         note: String(item.note ?? ''),
         lot_no: String(item.lot_no ?? ''),
@@ -144,7 +146,7 @@ function FormBody({ editId, tabId, options, initial, blocked }: { editId: number
   }
 
   async function submit() {
-    const branch = resolveBranch(branches, head.branchText)
+    const branch = head.branch ?? resolveBranch(branches, head.branchText)
     const h = { ...head, branch }
     setHead(h)
     const bad = submitProblem(h, lines)
@@ -160,7 +162,7 @@ function FormBody({ editId, tabId, options, initial, blocked }: { editId: number
   }
 
   const branchPicked = head.branch
-    ? { text: `${head.branch.name} — mã "${head.branch.code}" (sẽ hiện ở "Gửi đến")`, cls: 'text-success' }
+    ? { text: `${head.branch.name || head.branch.code} — mã "${head.branch.code}" (sẽ hiện ở "Gửi đến")`, cls: 'text-success' }
     : head.branchText.trim()
       ? { text: '⚠ chưa khớp chi nhánh — chọn từ gợi ý', cls: 'text-destructive' }
       : { text: '— chưa chọn —', cls: '' }
@@ -177,19 +179,24 @@ function FormBody({ editId, tabId, options, initial, blocked }: { editId: number
             <Field id={`${uid}-nv`} label="Nhân viên">
               <Input id={`${uid}-nv`} value={staff} readOnly placeholder="—" className="bg-muted" />
             </Field>
-            <Field id={`${uid}-branch`} label="Gửi tới chi nhánh *" hint={<>Đã chọn: <span className={cn('font-medium', branchPicked.cls)}>{branchPicked.text}</span></>}>
-              <Input
+            <Field
+              id={`${uid}-branch`}
+              label="Gửi tới chi nhánh *"
+              hint={
+                <>
+                  Đã chọn: <span className={cn('font-medium', branchPicked.cls)}>{branchPicked.text}</span>
+                  {options.branches_source === 'ketoan' && <span className="block">Theo cơ cấu tổ chức bên kế toán: chi nhánh cùng cấp trên và chi nhánh cấp trên.</span>}
+                  {options.branches_note && <span className="block text-warning">{options.branches_note}</span>}
+                </>
+              }
+            >
+              <BranchCombobox
                 id={`${uid}-branch`}
-                list={`${uid}-branches`}
-                value={head.branchText}
-                placeholder="Gõ mã/tên chi nhánh (vd HOTGS, CNTEST, 26001Plus)..."
-                onChange={(e) => set({ branchText: e.target.value, branch: resolveBranch(branches, e.target.value) })}
+                branches={branches}
+                text={head.branchText}
+                onText={(branchText) => set({ branchText, branch: resolveBranch(branches, branchText) })}
+                onPick={(b) => set({ branchText: branchLabel(b), branch: b })}
               />
-              <datalist id={`${uid}-branches`}>
-                {branches.map((b) => (
-                  <option key={b.srid} value={branchLabel(b)} />
-                ))}
-              </datalist>
             </Field>
             <CustomerPicker id={`${uid}-kh`} code={head.khCode} name={head.khName} onPick={(khCode, khName) => set({ khCode, khName })} />
             <Field id={`${uid}-reason`} label="Lý do xuất">
@@ -327,7 +334,94 @@ function Field({ id, label, hint, className, children }: { id: string; label: st
   )
 }
 
-/** Ô "Khách hàng": gõ từ 2 ký tự → tìm danh bạ khách (trễ 300 ms), bấm một dòng để chọn; gõ lại thì bỏ lựa chọn cũ. */
+/**
+ * Ô "Gửi tới chi nhánh": hộp chọn có tìm (như select2). Bấm / gõ mở danh sách, gõ lọc theo tên hoặc mã (không phân biệt dấu); ↑ ↓ chọn
+ * dòng, Enter lấy, Esc đóng. Mỗi dòng hiện tên + mã. Gõ đúng nhãn "mã - tên" hoặc đúng mã cũng khớp.
+ */
+function BranchCombobox({ id, branches, text, onText, onPick }: { id: string; branches: readonly RequestBranch[]; text: string; onText: (v: string) => void; onPick: (b: RequestBranch) => void }) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [index, setIndex] = useState(0)
+  const listId = `${id}-list`
+  const rows = filterBranches(branches, query)
+
+  function show(q: string) {
+    setQuery(q)
+    setIndex(0)
+    setOpen(true)
+  }
+
+  function choose(b: RequestBranch) {
+    onPick(b)
+    setOpen(false)
+  }
+
+  function keys(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (!open) return show('')
+      if (!rows.length) return
+      const d = e.key === 'ArrowDown' ? 1 : -1
+      setIndex((i) => (i + d + rows.length) % rows.length)
+    } else if (e.key === 'Enter' && open && rows[index]) {
+      e.preventDefault()
+      choose(rows[index])
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault()
+      setOpen(false)
+    }
+  }
+
+  return (
+    <div className="relative">
+      <Input
+        id={id}
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={open && rows[index] ? `${listId}-${index}` : undefined}
+        autoComplete="off"
+        value={text}
+        placeholder={branches.length ? 'Chọn hoặc gõ tên / mã chi nhánh...' : 'Không có chi nhánh để chọn'}
+        onChange={(e) => {
+          onText(e.target.value)
+          show(e.target.value)
+        }}
+        onClick={() => !open && show('')}
+        onKeyDown={keys}
+        onBlur={() => setOpen(false)}
+      />
+      {open && (
+        <div id={listId} role="listbox" aria-label="Danh sách chi nhánh nhận" className="absolute inset-x-0 top-full z-40 mt-1 max-h-64 overflow-y-auto rounded-lg border bg-popover text-sm shadow-lg">
+          {rows.length === 0 && <p className="px-3 py-2 text-muted-foreground">Không có chi nhánh khớp.</p>}
+          {rows.map((b, i) => (
+            <Button
+              key={`${b.srid}-${b.code}`}
+              id={`${listId}-${i}`}
+              type="button"
+              role="option"
+              aria-selected={i === index}
+              variant="ghost"
+              className={cn('h-auto w-full justify-between gap-2 rounded-none border-b px-3 py-2 text-left font-normal whitespace-normal last:border-b-0', i === index && 'bg-accent')}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setIndex(i)}
+              onClick={() => choose(b)}
+            >
+              <span className="font-medium">
+                {b.name || b.code}
+                {b.is_parent && <span className="ml-1 text-xs text-muted-foreground">(cấp trên)</span>}
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground">{b.code}</span>
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Ô "Khách hàng" (không bắt buộc): gõ từ 2 ký tự → tìm danh bạ khách (trễ 300 ms), bấm một dòng để chọn; gõ lại thì bỏ lựa chọn cũ. */
 function CustomerPicker({ id, code, name, onPick }: { id: string; code: string; name: string; onPick: (code: string, name: string) => void }) {
   const [text, setText] = useState(() => [code, name].filter(Boolean).join(' — '))
   const [box, setBox] = useState<{ state: 'loading' | 'error' | 'done'; rows: RequestCustomer[] } | null>(null)
@@ -354,7 +448,7 @@ function CustomerPicker({ id, code, name, onPick }: { id: string; code: string; 
   }
 
   return (
-    <Field id={id} label="Khách hàng *" hint={<>Đang chọn: <span className="font-medium text-foreground">{code ? code + (name ? ` — ${name}` : '') : '— chưa chọn —'}</span></>}>
+    <Field id={id} label="Khách hàng" hint={<>Đang chọn: <span className="font-medium text-foreground">{code ? code + (name ? ` — ${name}` : '') : '— chưa chọn —'}</span></>}>
       <div className="relative">
         <Input id={id} value={text} placeholder="Tìm khách theo tên / SĐT / mã..." onChange={(e) => change(e.target.value)} onBlur={() => setBox(null)} />
         {box && (
@@ -396,12 +490,14 @@ function ProductSearch({ onPick }: { onPick: (row: RequestProduct) => boolean })
   const [rows, setRows] = useState<RequestProduct[] | null>(null)
   const [index, setIndex] = useState(-1)
   const [loading, setLoading] = useState(false)
+  const [failure, setFailure] = useState('')
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const req = useRef(0)
 
   function close() {
     setRows(null)
     setIndex(-1)
+    setFailure('')
   }
 
   function choose(row: RequestProduct) {
@@ -436,10 +532,12 @@ function ProductSearch({ onPick }: { onPick: (row: RequestProduct) => boolean })
           setRows(sorted.length ? sorted : null)
           setIndex(sorted.length ? 0 : -1)
         },
-        () => {
+        (e: unknown) => {
           if (my !== req.current) return
           setLoading(false)
           close()
+          // Shop POS React: kế toán không trả lời tồn → báo rõ, không hiện tồn website thay thế.
+          setFailure(e instanceof Error && e.message ? e.message : 'Không tìm được sản phẩm, thử lại.')
         },
       )
     }, 220)
@@ -469,6 +567,11 @@ function ProductSearch({ onPick }: { onPick: (row: RequestProduct) => boolean })
         onKeyDown={keys}
         onBlur={close}
       />
+      {failure && !loading && (
+        <p role="alert" className="mt-1 text-xs text-destructive">
+          {failure}
+        </p>
+      )}
       {(loading || rows) && (
         <div role="listbox" aria-label="Kết quả tìm sản phẩm" className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-lg border bg-popover shadow-lg">
           {loading && (

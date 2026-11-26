@@ -7,19 +7,21 @@
  *   GET  /transfer-requests/products?query=&limit=         AJAX tgs_pos_poa_search_products (tìm hàng + tồn của shop)
  *   GET  /transfer-requests/customers?q=                   AJAX tgs_pos_poa_search_customer (danh bạ khách toàn quốc)
  *   POST /transfer-requests       { htsoft_srid_to, htsoft_branch_to_code, htsoft_branch_to_name, htsoft_kh_code, htsoft_kh_name,
- *                                   htsoft_reason_code, note, items: [{sku, name, unit, unit_price, amount, quantity, note, lot_no, exp_date}] }
+ *                                   htsoft_reason_code, note, receive_blog_id?, items: [{sku, name, unit, unit_price, amount, quantity, note, lot_no, exp_date}] }
  *                                                          AJAX tgs_pos_poa_create_request
  *   POST /transfer-requests/{id}  (cùng thân)              AJAX tgs_pos_poa_update_request (po_id = {id})
  *
  * (Chi tiết phiếu để nạp form sửa: GET /transfer-requests/{id} của TGS_POS_Kho_Chuyen_Rest.)
  *
  * KHÔNG viết lại nghiệp vụ: mỗi endpoint chạy ĐÚNG handler AJAX cũ (TGS_POS_Ajax_PO_Request) trong cùng yêu cầu qua
- * TGS_POS_Ajax_Bridge, nonce tmd_pos_nonce như trang cũ. Handler giữ mọi kiểm tra (đăng nhập, nonce, bắt buộc chi nhánh nhận /
- * khách, dòng hợp lệ, hạn dùng, KIỂM LẠI TỒN phía máy chủ, chỉ sửa phiếu của shop lập hôm nay còn chờ duyệt) và ghi cùng bảng
+ * TGS_POS_Ajax_Bridge, nonce tmd_pos_nonce như trang cũ. Handler giữ mọi kiểm tra (đăng nhập, nonce, bắt buộc chi nhánh nhận
+ * (khách hàng không bắt buộc từ 26/11), dòng hợp lệ, hạn dùng, KIỂM LẠI TỒN phía máy chủ, chỉ sửa phiếu của shop lập hôm nay còn chờ duyệt) và ghi cùng bảng
  * wp_global_po_adjustment / _item. AJAX cũ chạy như trước.
  *
  * Quyền: cookie đăng nhập + nonce `wp_rest`, tài khoản được dùng POS ở site này (TGS_POS_Permission::current_user_can_use_pos;
  * thiếu lớp đó thì đã đăng nhập + quyền read) — như các màn React kho khác.
+ * [2026-11-26 Võ Hoàng] Shop POS React: tồn (tìm hàng + kiểm lại khi lưu) và danh sách chi nhánh nhận lấy từ kế toán — xem
+ * TGS_POS_De_Nghi_Ketoan. `receive_blog_id` (website của chi nhánh nhận, 0 = không phải website) chỉ gửi xuống AJAX khi có trong thân. (đóng góp)
  * Thành công: trả nguyên `data` của AJAX. Lỗi: WP_Error, HTTP theo handler (không đặt thì 422), message = câu của handler.
  */
 
@@ -44,7 +46,7 @@ final class TGS_POS_De_Nghi_Rest
     public static function routes()
     {
         $text = ['type' => 'string'];
-        $body = ['items' => ['type' => 'array', 'default' => []]];
+        $body = ['items' => ['type' => 'array', 'default' => []], 'receive_blog_id' => ['type' => 'integer', 'minimum' => 0]];
         foreach (self::HEADER_FIELDS as $field) {
             $body[$field] = $text;
         }
@@ -100,6 +102,9 @@ final class TGS_POS_De_Nghi_Rest
         foreach (self::HEADER_FIELDS as $field) {
             $value = $r->get_param($field);
             $fields[$field] = is_scalar($value) ? (string) $value : '';
+        }
+        if ($r->get_param('receive_blog_id') !== null) {
+            $fields['receive_blog_id'] = (string) (int) $r->get_param('receive_blog_id');
         }
         $items = $r->get_param('items');
         $fields['items'] = wp_json_encode(array_values(is_array($items) ? $items : []));

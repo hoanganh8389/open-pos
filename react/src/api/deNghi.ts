@@ -3,8 +3,9 @@ import type { components } from './schema'
 import { wpRest } from './wpRest'
 
 // REST tgs_pos (namespace tgs-pos/v1, TGS_POS_De_Nghi_Rest) — mỗi đường chạy ĐÚNG handler AJAX cũ tgs_pos_poa_* của trang cũ (cùng
-// kiểm tra: chi nhánh nhận, khách, dòng hợp lệ, hạn dùng, kiểm lại tồn; chỉ sửa phiếu của shop lập hôm nay còn chờ duyệt), trả
+// kiểm tra: chi nhánh nhận, dòng hợp lệ, hạn dùng, kiểm lại tồn; chỉ sửa phiếu của shop lập hôm nay còn chờ duyệt), trả
 // nguyên `data` của AJAX. Chi tiết phiếu để nạp form sửa: khoChuyen.request (GET /transfer-requests/{id}).
+// [2026-11-26 Võ Hoàng] Khách không bắt buộc; shop POS React: tồn + danh sách chi nhánh nhận từ kế toán (TGS_POS_De_Nghi_Ketoan) (đóng góp)
 
 type S = components['schemas']
 export type RequestFormOptions = S['WpTransferRequestOptions']
