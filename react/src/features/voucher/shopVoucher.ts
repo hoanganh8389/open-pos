@@ -6,6 +6,8 @@ import type { PricedLine, PricedTab } from '@/features/promotions/pricing'
 // - voucher TGS = chiết khấu chia vào dòng (dòng CK trên bill; giảm doanh thu + thuế bên kế toán);
 // - voucher hãng = một dòng thanh toán theo hình thức kế toán khai (doanh thu đủ); khách trả phần còn lại.
 // Máy chủ (module pos) kiểm lại mã (của khách, đã dùng, hạn, đơn tối thiểu, giỏ có sản phẩm / nhãn) và tính lại đúng cách này.
+// [2026-11-27 Võ Hoàng] NT-BH-050: voucher giảm % có trần (tính trên tiền áp dụng TRƯỚC voucher, làm tròn xuống đồng — cùng cách module voucher
+// tính ở máy chủ), mã lô không gắn SĐT (nhập mã), giới hạn mỗi khách / cửa hàng do máy chủ báo `usable: false`.
 
 /** Một voucher của khách (GET /api/v1/m/voucher/customer — máy gọi /pos/vouchers/customer, client.ts đổi đường). */
 export type ShopVoucher = {
@@ -15,6 +17,12 @@ export type ShopVoucher = {
   issuer: 'tgs' | 'brand'
   paymentMethodCode: string | null
   faceValue: Vnd
+  /** NT-BH-050: 'percent' = giảm `discountPercent`% tiền áp dụng, tối đa `maxDiscount` (null = không trần). Thiếu = mệnh giá tiền. */
+  discountType?: 'amount' | 'percent'
+  discountPercent?: number | null
+  maxDiscount?: Vnd | null
+  /** "50.000đ" / "Giảm 10%, tối đa 50.000đ" — máy chủ dựng. */
+  valueLabel?: string
   minOrder: Vnd
   expiresOn: string | null
   usable: boolean
@@ -51,15 +59,27 @@ export function allocate(amount: Vnd, weights: readonly number[]): Vnd[] {
  * Áp các voucher đã chọn lên hoá đơn đã tính khuyến mại. TGS trước (chiết khấu vào dòng áp dụng), hãng sau (dòng thanh toán). Mỗi mã tối
  * đa mệnh giá, tối đa phần còn phải trả; mã không còn gì để trừ / không dùng được → `errors[mã]`, không áp.
  */
+/**
+ * Tiền tối đa một voucher trừ trên đơn: mệnh giá, hoặc % × tiền áp dụng (cả đơn / dòng áp dụng, tính trên hoá đơn TRƯỚC voucher TGS / hãng — sau khuyến mại và voucher đổi điểm), làm tròn xuống
+ * đồng, tối đa trần — đúng cách module voucher tính (`voucherValue`), để số máy hiện khớp số máy chủ nhận.
+ */
+export function voucherFace(v: Pick<ShopVoucher, 'faceValue' | 'discountType' | 'discountPercent' | 'maxDiscount' | 'applicableSkus'>, lines: readonly PricedLine[]): Vnd {
+  if (v.discountType !== 'percent') return v.faceValue
+  const base = lines.filter((l) => !v.applicableSkus || v.applicableSkus.includes(l.sku)).reduce((t, l) => t + lineGross(l), 0)
+  const raw = Math.floor((base * (v.discountPercent ?? 0)) / 100)
+  return v.maxDiscount ? Math.min(raw, v.maxDiscount) : raw
+}
+
 export function applyShopVouchers(priced: PricedTab, vouchers: readonly ShopVoucher[]): ShopVoucherResult {
   const errors: Record<string, string> = {}
+  const before = priced.lines
   const uses: VoucherUse[] = []
   let lines = priced.lines
   for (const v of vouchers.filter((x) => x.issuer === 'tgs')) {
     if (!v.usable) { errors[v.code] = v.message ?? 'Voucher không dùng được cho đơn này'; continue }
     const idx = lines.map((_, i) => i).filter((i) => lineGross(lines[i]!) > 0 && (!v.applicableSkus || v.applicableSkus.includes(lines[i]!.sku)))
     const room = idx.reduce((t, i) => t + lineGross(lines[i]!), 0)
-    const amount = Math.min(v.faceValue, room)
+    const amount = Math.min(voucherFace(v, before), room)
     if (amount <= 0) { errors[v.code] = 'Đơn không còn tiền để trừ — bỏ bớt voucher'; continue }
     const parts = allocate(amount, idx.map((i) => lineGross(lines[i]!)))
     lines = lines.map((l, i) => {
@@ -83,7 +103,7 @@ export function applyShopVouchers(priced: PricedTab, vouchers: readonly ShopVouc
     if (!v.usable) { errors[v.code] = v.message ?? 'Voucher không dùng được cho đơn này'; continue }
     if (!v.paymentMethodCode) { errors[v.code] = 'Voucher hãng chưa có hình thức thanh toán — báo kế toán'; continue }
     const scope = v.applicableSkus ? after.lines.filter((l) => v.applicableSkus!.includes(l.sku)).reduce((t, l) => t + lineGross(l), 0) : due
-    const amount = Math.min(v.faceValue, due, scope)
+    const amount = Math.min(voucherFace(v, before), due, scope)
     if (amount <= 0) { errors[v.code] = 'Đơn không còn tiền phải trả để trừ — bỏ bớt voucher'; continue }
     due -= amount
     payments.push({ methodCode: v.paymentMethodCode, amount })
