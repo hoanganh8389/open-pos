@@ -935,13 +935,8 @@
 
     .pos-compact-toolbar {
         display: grid;
-        /*
-         * Lý do xuất: đa số chỉ cần liếc MÃ (XBA, XKK…), phần nhãn dài phía
-         * sau bị cắt bớt (text-overflow) là chấp nhận được — nên để hẹp vừa
-         * đủ, nhường phần rộng còn lại cho ô tìm sản phẩm (gõ/quét thường
-         * xuyên hơn nhiều).
-         */
-        grid-template-columns: minmax(96px, 0.55fr) minmax(260px, 1.6fr);
+        /* 26/11: bỏ ô Lý do xuất (bán lẻ dùng tài khoản ngầm định) — ô tìm sản phẩm chiếm cả hàng. */
+        grid-template-columns: minmax(260px, 1fr);
         gap: 10px;
         align-items: start;
         overflow: visible;
@@ -4463,7 +4458,7 @@
         }
 
         .pos-compact-toolbar {
-            grid-template-columns: minmax(90px, 0.55fr) minmax(0, 1.6fr);
+            grid-template-columns: minmax(0, 1fr);
             gap: 8px;
         }
 
@@ -4576,7 +4571,7 @@
         }
 
         .pos-compact-toolbar {
-            grid-template-columns: minmax(90px, 0.55fr) minmax(0, 1.6fr);
+            grid-template-columns: minmax(0, 1fr);
             align-items: end;
         }
 
