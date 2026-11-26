@@ -46,7 +46,7 @@ export function PromoQuickDialog({ open, onOpenChange, tab, loyalty, vouchers, p
         <div className="space-y-3">
           <LoyaltyPanel tab={tab} loyalty={loyalty} />
           <VoucherPanel tab={tab} applied={vouchers} />
-          <PromotionPanel tab={tab} outcome={promos.outcome} loading={promos.loading} coreApplied={promos.coreApplied} onOpenTable={onOpenTable} />
+          <PromotionPanel tab={tab} outcome={promos.outcome} loading={promos.loading} coreApplied={promos.coreApplied} pendingChoices={promos.core?.current?.pendingChoices} onOpenTable={onOpenTable} />
         </div>
       </DialogContent>
     </Dialog>

@@ -60,6 +60,8 @@ export type TabPromotions = {
   vouchers?: LoyaltyVoucherDto[]
   /** Máy nối kế toán: chương trình Core thu ngân bỏ tick ở hộp Khuyến mãi (evaluate chỉ gửi các chương trình còn tick). */
   coreExcluded?: string[]
+  /** Máy nối kế toán: quà khách chọn cho chương trình quà lựa chọn (khuôn @2, NT-BH-049) — theo mã chương trình. */
+  coreGiftChoice?: Record<string, string[]>
 }
 
 export type InvoiceTab = {
@@ -168,7 +170,8 @@ export function setPromotions(state: CartState, tabId: string, promo: TabPromoti
     tab.promo.coupons.join('|') === promo.coupons.join('|') &&
     (tab.promo.vouchers ?? []).map((v) => v.code).join('|') === (promo.vouchers ?? []).map((v) => v.code).join('|') &&
     Object.keys(tab.promo.selected).sort().join('|') === Object.keys(promo.selected).sort().join('|') &&
-    (tab.promo.coreExcluded ?? []).join('|') === (promo.coreExcluded ?? []).join('|')
+    (tab.promo.coreExcluded ?? []).join('|') === (promo.coreExcluded ?? []).join('|') &&
+    JSON.stringify(tab.promo.coreGiftChoice ?? {}) === JSON.stringify(promo.coreGiftChoice ?? {})
   if (same) return state
   return updateTab(state, tabId, now, (t) => ({ ...t, promo }))
 }
