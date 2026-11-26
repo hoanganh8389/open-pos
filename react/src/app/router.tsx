@@ -2,6 +2,7 @@ import { lazy } from 'react'
 import { Navigate, createBrowserRouter } from 'react-router-dom'
 import { ROUTER_BASENAME as basename } from './boot'
 import { NotFound, RootLayout } from './shell/RootLayout'
+import { RouteError } from './shell/RouteError'
 
 const ApiCheckPage = lazy(() => import('@/features/dev/ApiCheckPage'))
 // Màn bán hàng (nối kế toán) — trang chính /pos/.
@@ -55,6 +56,8 @@ export const router = createBrowserRouter(
   [
     {
       element: <RootLayout />,
+      // [2026-11-26 Võ Hoàng] Lỗi khi mở màn (kể cả tệp màn cũ sau khi cập nhật bản) → màn lỗi tiếng Việt / tự tải lại (đóng góp)
+      errorElement: <RouteError />,
       children: [
         // Màn bán ở trang chính /pos/ của shop (15/11/2026). /pos/sale (đường cũ) chuyển về /pos/ để liên kết cũ vẫn chạy.
         // [2026-11-25 Võ Hoàng] Bỏ màn prototype cũ /pos/prototype (chỉ có ở bản dữ liệu giả, không nối WP lẫn kế toán).

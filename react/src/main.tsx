@@ -7,6 +7,7 @@ import { BOOT } from '@/app/boot'
 import { API_MODE, REAL_GROUPS } from '@/app/env'
 import { Providers } from '@/app/providers'
 import { router } from '@/app/router'
+import { installStaleChunkReload } from '@/app/staleChunk'
 import './index.css'
 import './assets/css/pos-tailwind-utilities.css'
 import './assets/css/pos-tailwind.css'
@@ -14,6 +15,8 @@ import './assets/css/pos-inline.css'
 import './assets/css/pos-react-legacy.css'
 
 async function start() {
+  // [2026-11-26 Võ Hoàng] Vừa cập nhật bản POS mà tab còn mở: tệp màn cũ không còn → tự tải lại lấy bản mới (đóng góp)
+  installStaleChunkReload()
   // Viết thẳng import.meta.env (không qua hằng ở module khác) để Vite thay giá trị lúc build
   // và bỏ hẳn nhánh này: bản build `real` không chứa MSW (docs 13 §5).
   if (import.meta.env.VITE_API_MODE !== 'real') {
