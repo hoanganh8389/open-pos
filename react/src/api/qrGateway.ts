@@ -20,7 +20,7 @@ export type QrSession = {
   accountName: string
   expiresAt: string
   /** Báo module pos: done; pending = lỗi mạng, WP tự báo lại; rejected = module pos từ chối (xem message). */
-  notify?: 'done' | 'pending' | 'rejected'
+  notify?: 'done' | 'pending' | 'rejected' | 'relay'
   message?: string
 }
 
@@ -58,7 +58,9 @@ export const qrGateway = {
   /** Tạo (hoặc lấy lại) mã QR cho đơn chờ chuyển khoản; hạn theo hạn giữ tồn của module pos. */
   open: (o: { orderId: string; code: string; amount: number; expiresAt: string }) => call<QrSession>('POST', '', o),
   status: (orderId: string) => call<QrSession>('GET', `/${encodeURIComponent(orderId)}`),
-  confirm: (orderId: string, note: string) => call<QrSession>('POST', `/${encodeURIComponent(orderId)}/confirm`, { note }),
+  /** relayed: máy bán đã xác nhận với kế toán (POST /pos/orders/:id/qr/confirm) — website chỉ ghi đã trả ở cổng. */
+  confirm: (orderId: string, note: string, relayed = false) =>
+    call<QrSession>('POST', `/${encodeURIComponent(orderId)}/confirm`, relayed ? { note, relayed: true } : { note }),
   regenerate: (orderId: string, expiresAt: string) => call<QrSession>('POST', `/${encodeURIComponent(orderId)}/regenerate`, { expiresAt }),
   cancel: (orderId: string) => call<QrSession>('DELETE', `/${encodeURIComponent(orderId)}`),
 }

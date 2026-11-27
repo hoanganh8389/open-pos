@@ -17,7 +17,11 @@ export type CoreEvaluate = {
   policyRefs: { key: string; version: number; hash: string; policyId: string }[]
   gifts: { sku: string; itemId?: string; qty: number; policyRef: { key: string; version: number; line: 'gift' } }[]
   discounts: { lineKey: string; sku: string; qty: number; amount: Vnd; policyRef: { key: string; version: number; line: 'discount' } }[]
+  /** Chương trình quà lựa chọn chờ khách chọn quà (khuôn @2, NT-BH-049): chọn đủ `choose` món trong `options`. */
+  pendingChoices?: CorePendingChoice[]
 }
+
+export type CorePendingChoice = { key: string; version: number; choose: number; times: number; options: { sku: string; qty: number }[]; problem?: string }
 
 /** Chương trình của từng dòng giảm (theo lineId) và từng suất quà (theo khoá quà). */
 export type CoreRefs = { lines: Record<string, LinePolicyRef>; gifts: Record<string, LinePolicyRef>; policyRefs: PolicyRef[] }
@@ -41,6 +45,9 @@ export function coreEvaluateBody(tab: InvoiceTab, branchCode: string, docDate: s
     at,
     ...(c?.birthday || c?.memberLevel ? { customer: { ...(c.birthday ? { birthday: c.birthday } : {}), ...(c.memberLevel ? { memberLevel: c.memberLevel } : {}) } } : {}),
     ...(coupons.length ? { coupons } : {}),
+    // NT-BH-049: máy bán là đơn bán lẻ; quà khách đã chọn cho chương trình quà lựa chọn.
+    orderType: 'retail' as const,
+    ...(tab.promo?.coreGiftChoice && Object.keys(tab.promo.coreGiftChoice).length ? { giftChoice: tab.promo.coreGiftChoice } : {}),
     // Thu ngân bỏ tick chương trình ở hộp Khuyến mãi: chỉ tính các chương trình còn tick (không gửi = Core tính mọi chương trình).
     ...(policies ? { policies: policies.map((key) => ({ key })) } : {}),
     lines: tab.lines
