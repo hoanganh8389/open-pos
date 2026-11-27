@@ -64,10 +64,36 @@ final class TGS_POS_Qr_Config_Gateway
             'config' => $public,
             'missing' => (object) $missing,
             'configured' => count($missing) === 0,
+            'bankAccounts' => self::bank_accounts(),
             'canEdit' => (bool) TGS_POS_QR_Config::can_submit(),
             'banks' => array_values(TGS_POS_QR_Config::banks()),
             'shopName' => get_bloginfo('name'),
         ];
+    }
+
+    // [2026-11-28 08:50 PM Võ Hoàng] Thử giao diện 28/11: màn báo "Đã gửi đủ thông tin" dù QR không chạy vì shop chưa có tài khoản ngân
+    // hàng trong tệp của plugin Thanh toán chuyển khoản (TTCK). Báo riêng phần đó; không lộ đường dẫn tệp trên máy chủ (đóng góp)
+    /** Tài khoản ngân hàng nhận QR của shop (plugin TTCK): {ok, count, message}. Không có plugin TTCK → ok = null (không kiểm). */
+    public static function bank_accounts()
+    {
+        if (!class_exists('TTCK_Account_File')) {
+            return ['ok' => null, 'count' => 0, 'message' => ''];
+        }
+        $accounts = array_filter((array) TTCK_Account_File::accounts_for_blog(get_current_blog_id()), static function ($a) {
+            return !is_array($a) || !array_key_exists('enabled', $a) || !empty($a['enabled']);
+        });
+        if ($accounts) {
+            return ['ok' => true, 'count' => count($accounts), 'message' => ''];
+        }
+        $path = TTCK_Account_File::path();
+        if (!file_exists($path)) {
+            $why = 'Máy chủ chưa có tệp tài khoản ngân hàng.';
+        } elseif (TTCK_Account_File::read() === null) {
+            $why = 'Tệp tài khoản ngân hàng hỏng hoặc không đọc được.';
+        } else {
+            $why = 'Cửa hàng này chưa có trong tệp tài khoản ngân hàng.';
+        }
+        return ['ok' => false, 'count' => 0, 'message' => $why . ' Quản trị vào Thanh toán QR → Xuất cấu hình (plugin Thanh toán chuyển khoản) rồi tải lại trang. Chưa xong thì khách quét QR không báo có tiền về.'];
     }
 
     public static function read()

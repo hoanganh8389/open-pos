@@ -60,8 +60,16 @@ function QrConfigForm({ state }: { state: QrConfigState }) {
     }
   }
 
+  const bank = state.bankAccounts
   return (
     <div className="flex max-w-4xl flex-col gap-3">
+      {/* [2026-11-28 08:50 PM Võ Hoàng] Thiếu tài khoản ngân hàng (tệp plugin TTCK) thì QR không chạy dù form đã gửi đủ (đóng góp) */}
+      {bank?.ok === false && (
+        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          <p className="font-medium">Chưa có tài khoản ngân hàng nhận QR</p>
+          <p className="mt-0.5">{bank.message}</p>
+        </div>
+      )}
       {missing.length > 0 ? (
         <div className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
           <p className="font-medium">Cửa hàng còn thiếu:</p>
@@ -77,7 +85,7 @@ function QrConfigForm({ state }: { state: QrConfigState }) {
         <div className="flex items-center gap-2 rounded-lg border border-success/40 bg-success/10 p-3 text-sm">
           <CheckCircle2 className="size-4 text-success" />
           <span>
-            Đã gửi đủ thông tin
+            {bank?.ok === false ? 'Cửa hàng đã gửi đủ thông tin' : 'Đã gửi đủ thông tin'}
             {(config.submitter_name || config.submitted_by_name) && ` — ${config.submitter_name || config.submitted_by_name}`}
             {config.submitted_at && ` · ${config.submitted_at}`}. Cần đổi thì sửa rồi bấm Gửi lại.
           </span>

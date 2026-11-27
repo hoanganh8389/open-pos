@@ -8,12 +8,20 @@ import { LegacyCustomerSearch } from '../legacy/LegacyCustomerSearch'
 // (Mã KH / Tên KH / Địa chỉ / MST / Email — sửa ở màn Khách hàng).
 // [2026-11-25 Võ Hoàng] 3 nút tra cứu mở trang thành TAB trên màn bán như mục menu (không rời màn bán); ngoài vỏ WP thì chuyển route.
 
+// [2026-11-28 09:25 PM Võ Hoàng] Thử giao diện 28/11: chọn khách thành viên chỉ thấy điểm / hạng trong hộp Khuyến mãi → hiện ngay ở
+// khối Khách hàng (hạng · điểm đang có · điểm đơn này sẽ tích) (đóng góp)
+/** Điểm thành viên của khách đang chọn (từ useTabLoyalty); không truyền / khách không có hồ sơ điểm → không hiện. */
+export type CustomerPoints = { tierName: string; available: number; earn: number; label: string }
+
 type Props = {
   customerRef: Ref<HTMLInputElement>
   customer: CartCustomer | undefined
+  points?: CustomerPoints | null
 }
 
-export function SaleCustomerBlock({ customerRef, customer: c }: Props) {
+const fmtPts = (n: number) => (Math.round(n * 100) / 100).toLocaleString('vi-VN')
+
+export function SaleCustomerBlock({ customerRef, customer: c, points }: Props) {
   const openPage = useOpenPage()
   return (
     <div className="pos-compact-customer">
@@ -35,6 +43,12 @@ export function SaleCustomerBlock({ customerRef, customer: c }: Props) {
               Lịch sử toàn quốc
             </PosButton>
           </div>
+          {points && c?.id && (
+            <p className="pos-compact-customer__points" aria-label="Điểm thành viên">
+              <b>{points.tierName}</b> · có <b>{fmtPts(points.available)}</b> {points.label}
+              {points.earn > 0 && <> · đơn này +{fmtPts(points.earn)}</>}
+            </p>
+          )}
         </div>
         <div className="pos-compact-customer__details pos-compact-customer__details--roomy">
           {(

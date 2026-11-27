@@ -2460,6 +2460,13 @@
         align-items: stretch;
     }
 
+    /* [2026-11-28 09:25 PM Võ Hoàng] Dòng điểm thành viên dưới 3 nút tra cứu (đóng góp) */
+    .pos-compact-customer__points {
+        margin: 6px 0 0;
+        font-size: 13px;
+        color: #7A4E00;
+    }
+
     .pos-compact-customer-action {
         min-height: 40px;
         justify-content: center;

@@ -28,9 +28,14 @@ type Ctx = { methods: readonly PaymentMethod[]; sources: readonly CodeName[] }
 /** Nhãn của loại thanh toán khi danh mục hình thức không có dòng cùng loại. */
 const MODE_LABEL: Record<string, string> = { cash: 'Tiền mặt', qr: 'Quét mã QR', card: 'Quẹt thẻ', transfer: 'Chuyển khoản', credit: 'Ghi nợ', voucher: 'Voucher', doi_tru: 'Đối trừ (đổi hàng)' }
 
+// [2026-11-28 09:15 PM Võ Hoàng] Dùng chung cho hộp xem lại đơn (trước đây hiện "cash" thay "Tiền mặt" — thử giao diện 28/11) (đóng góp)
+/** Tên hình thức thanh toán: `payment.mode` là loại (cash, qr…), `parts[].method` là mã (TM, CK…) — tra theo mã, rồi theo loại, rồi nhãn sẵn. */
+export function methodLabel(code: string, methods: readonly PaymentMethod[]): string {
+  return methods.find((m) => m.code === code)?.name ?? methods.find((m) => m.kind === code)?.name ?? MODE_LABEL[code] ?? code
+}
+
 export function paymentText(o: Order, methods: readonly PaymentMethod[]): string {
-  // `payment.mode` là loại (cash, qr…), `parts[].method` là mã hình thức (TM, CK…): tra theo mã trước, rồi theo loại.
-  const name = (code: string) => methods.find((m) => m.code === code)?.name ?? methods.find((m) => m.kind === code)?.name ?? MODE_LABEL[code] ?? code
+  const name = (code: string) => methodLabel(code, methods)
   const p = o.payment
   if (p.mode === 'split') return p.parts.map((x) => name(x.method)).join(' + ')
   return name(p.mode)

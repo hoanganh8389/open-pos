@@ -59,6 +59,13 @@ describe('Phiếu chuyển kho ở KHO01 kế toán', () => {
     expect(pending.items.map((t) => t.code)).toEqual(['CK2600004'])
   })
 
+  // [2026-11-28 09:30 PM Võ Hoàng] Chi nhánh chưa có tên trong phiên: không hiện lặp "CN01 CN01" (đóng góp)
+  it('nơi đối ứng: chi nhánh chưa có tên trong phiên → hiện mã một lần, không gắn nhãn mã', async () => {
+    reply = () => [phieu({ fromBranchCode: 'CN01' })]
+    const l = await ktTransfers(q)
+    expect(l.items[0]).toMatchObject({ partner_name: 'CN01', partner_code: '' })
+  })
+
   it('chi tiết: dòng hàng (lô / HSD), thực nhận khi đã nhận thiếu; không có giá', async () => {
     reply = () => phieu({ status: 'received', short: true, totalReceived: 4, lines: [{ lineKey: 'L1', sku: 'SUA01', name: 'Sữa 01', unit: 'Hộp', qty: 3, receivedQty: 2, lotNo: 'LO1', expDate: '2027-06-30' }] })
     const d = await ktTransfer(12)

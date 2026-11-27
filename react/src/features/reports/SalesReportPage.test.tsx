@@ -76,13 +76,14 @@ describe('SalesReportPage', () => {
     expect(t.getByText('4.000')).toBeInTheDocument()
   })
 
-  it('kế toán (pos:report): có cột Giá vốn, tổng giá vốn của cả khoảng', async () => {
+  // [2026-11-28 09:10 PM Võ Hoàng] Hoàng chốt 28/11: POS không hiện giá vốn với ai — máy chủ trả giá vốn (quản trị) màn vẫn không hiện (đóng góp)
+  it('quản trị (pos:report, máy chủ có trả giá vốn): màn vẫn KHÔNG có cột Giá vốn', async () => {
     db.reportCanCost = true
     renderPage(<SalesReportPage />)
     const t = await table()
     await waitFor(() => expect(t.getByText('3 dòng hàng')).toBeInTheDocument())
-    expect(screen.getByRole('columnheader', { name: 'Giá vốn' })).toBeInTheDocument()
-    expect(screen.getByTestId('tong-cost')).not.toHaveTextContent(/^$/)
+    expect(screen.queryByRole('columnheader', { name: 'Giá vốn' })).toBeNull()
+    expect(screen.queryByTestId('tong-cost')).toBeNull()
   })
 
   it('chân bảng lấy meta.sums của máy chủ (cả khoảng lọc), không cộng trang; có phân trang', async () => {

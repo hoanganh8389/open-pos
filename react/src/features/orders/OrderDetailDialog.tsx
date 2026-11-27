@@ -16,6 +16,7 @@ import { buildReceipt, buildZReceipt } from '@/core/receipt'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { shortTime } from '@/shared/ui/time'
 import { STATUS_LABEL } from './status'
+import { methodLabel } from './orderRows'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { ReturnDialog } from '@/features/returns/ReturnDialog'
 import { QrDialog } from '@/features/checkout/QrDialog'
@@ -39,7 +40,7 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
   const promoName = (id: number) => o?.promotions.find((p) => p.promotionId === id)?.name ?? `CTKM ${id}`
   // NT-BH-031: tên kênh lúc bán (đơn cũ vẫn hiện tên khi kênh đã ngừng — kênh ngừng không còn ở bootstrap).
   const sourceName = (o: { saleSource?: string; saleSourceName?: string }) => o.saleSourceName ?? boot.data?.saleSources.find((s) => s.code === o.saleSource)?.name ?? boot.data?.saleSources[0]?.name ?? ''
-  const methodName = (code: string) => boot.data?.paymentMethods.find((m) => m.code === code)?.name ?? code
+  const methodName = (code: string) => methodLabel(code, boot.data?.paymentMethods ?? [])
 
   function print() {
     if (!o || !boot.data) return

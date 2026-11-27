@@ -10,7 +10,7 @@ import { useActiveTab, useCart } from '@/features/cart/store'
 // Bảng hàng giống màn POS cũ (#pos-compact-cart-table, 13 cột: STT · Mã hàng · Tên hàng · SL · ĐVT · Đơn giá · SL tồn · Thuế(%) ·
 // CK(%) · CK(VNĐ) · Thành tiền · HSD · Ghi chú) + dòng Tổng hợp ở chân (#pos-compact-cart-footer-table). Thao tác trên
 // dòng: sửa SL (− / gõ / +), đổi ĐVT, chiết khấu % hoặc tiền, xoá dòng; tiền giảm khuyến mại (Core) ghi "KM −x" trước tên,
-// quà ghi "TẶNG". Cột thuế để trống khi mã đã khai thuế (giá POS đã gồm VAT) — chỉ hiện "chưa khai" như màn cũ.
+// quà ghi "TẶNG". Cột thuế hiện thuế suất đã khai (giá POS đã gồm VAT); mã chưa khai thuế ghi "chưa khai".
 
 const n = (v: number) => formatVnd(v)
 const COLS = ['stt', 'sku', 'name', 'qty', 'unit', 'price', 'stock', 'tax', 'discount_percent', 'discount_value', 'total', 'expiry', 'note'] as const
@@ -138,11 +138,14 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
           {canSell === undefined ? <span>…</span> : <span className={l.qty > canSell ? 'text-red-600 font-semibold' : undefined}>{canSell}</span>}
           {otherBase > 0 && <span className="pos-stock-held">(−{otherBase})</span>}
         </td>
+        {/* [2026-11-28 09:20 PM Võ Hoàng] Hiện thuế suất đã khai (giá đã gồm thuế) — thử giao diện 28/11 thấy cột trống khó đối chiếu (đóng góp) */}
         <td data-cell-key="tax">
-          {l.product.taxRate === null && (
+          {l.product.taxRate === null ? (
             <span className="pos-cart-tax-missing" title="Mã hàng này chưa khai thuế suất trong danh mục — không ra đơn được">
               chưa khai
             </span>
+          ) : (
+            <span title="Thuế suất GTGT — giá bán đã gồm thuế">{l.product.taxRate}%</span>
           )}
         </td>
         {/* NT-BH-022 (17/11/2026): thu ngân không giảm tay — hai ô chỉ hiện giảm theo chương trình khuyến mại. */}
