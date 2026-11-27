@@ -1,6 +1,7 @@
 // [2026-11-25 Võ Hoàng] API WP của các màn kho: phiếu chuyển kho, nhật ký thay đổi, đề nghị chuyển kho, báo cáo chuyển kho nội bộ (đóng góp)
 import type { components } from './schema'
 import { wpRest } from './wpRest'
+import { deNghiReady, dnDetail, dnList } from './deNghiKetoan'
 
 // REST tgs_pos (namespace tgs-pos/v1, TGS_POS_Kho_Chuyen_Rest) — mỗi đường chạy ĐÚNG handler AJAX cũ của trang (cùng kiểm tra, mật
 // khẩu, lớp dịch vụ, bảng), trả nguyên `data` của AJAX (khoá snake_case). Kiểu sinh từ openapi/pos.yaml (`npm run gen:api`).
@@ -59,8 +60,13 @@ export const khoChuyen = {
   transferReport: (q: Omit<TransferQuery, 'per_page'> & { per_page?: number }, signal?: AbortSignal) =>
     wpRest<TransferReport>('/internal-transfers/report', { query: q, signal }),
 
-  requests: (q: TransferRequestQuery, signal?: AbortSignal) => wpRest<TransferRequestList>('/transfer-requests', { query: q, signal }),
-  request: (id: number, signal?: AbortSignal) => wpRest<TransferRequestDetail>(`/transfer-requests/${id}`, { signal }),
+  // [2026-11-28 Võ Hoàng] NT-BH-056: nối kế toán thì danh sách / chi tiết đề nghị đọc KHO04 của kế toán; "xoá toàn bộ" không có ở kế toán (đóng góp)
+  requests: (q: TransferRequestQuery, signal?: AbortSignal) =>
+    deNghiReady() ? dnList(q, signal) : wpRest<TransferRequestList>('/transfer-requests', { query: q, signal }),
+  request: (id: number, signal?: AbortSignal) =>
+    deNghiReady() ? dnDetail(id, signal) : wpRest<TransferRequestDetail>(`/transfer-requests/${id}`, { signal }),
   deleteAllRequests: (password: string) =>
-    wpRest<{ message: string; deleted_headers?: number; deleted_items?: number }>('/transfer-requests/delete-all', { method: 'POST', body: { password } }),
+    deNghiReady()
+      ? Promise.reject(new Error('Đề nghị ở kế toán không xoá hàng loạt — huỷ từng đề nghị đang chờ (KHO04).'))
+      : wpRest<{ message: string; deleted_headers?: number; deleted_items?: number }>('/transfer-requests/delete-all', { method: 'POST', body: { password } }),
 }
