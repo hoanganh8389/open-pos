@@ -17,7 +17,7 @@ import { useStockCardTarget } from './stockCardTarget'
 import { useDebounced } from './useDebounced'
 
 // Như trang cũ (pos-stock-card.php): chọn MỘT mã (ô tìm mã / tên — không giới hạn vật tư, bán lẻ), khoảng ngày (mặc định hôm nay,
-// nút Hôm nay) → mã, tên, ĐVT, tồn đầu / cuối kỳ; bảng từng giao dịch (ngày, phiếu, diễn giải, nhập, xuất, ĐG CB, tồn lũy kế) có
+// nút Hôm nay) → mã, tên, ĐVT, tồn đầu / cuối kỳ; bảng từng giao dịch (ngày, phiếu, diễn giải, nhập, xuất, tồn lũy kế) có
 // dòng "Tồn đầu kỳ"; bấm một dòng → xem phiếu (loại, ngày, khách, mã HTsoft, ghi chú, dòng hàng); Xuất Excel. Mở từ Sổ kho theo
 // mặt hàng (hoặc /pos/stock-card?sku=) thì chọn sẵn mã và tải ngay.
 
@@ -130,17 +130,17 @@ export default function StockCardPage() {
                     <TableHead>Diễn giải</TableHead>
                     <TableHead className="text-right">Nhập</TableHead>
                     <TableHead className="text-right">Xuất</TableHead>
-                    <TableHead className="text-right">ĐG CB</TableHead>
+                    {/* [2026-11-28 Võ Hoàng] POS chỉ hiện tồn và giá bán — bỏ Thành tiền (tồn × giá) và mọi đơn giá giao dịch (có thể là giá nhập) (đóng góp) */}
                     <TableHead className="text-right">Tồn lũy kế</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {rows.length === 0 ? (
-                    <EmptyRow colSpan={8}>Không có giao dịch trong kỳ.</EmptyRow>
+                    <EmptyRow colSpan={7}>Không có giao dịch trong kỳ.</EmptyRow>
                   ) : (
                     <TableRow className="bg-muted/50 text-muted-foreground hover:bg-muted/50">
                       <TableCell />
-                      <TableCell colSpan={6} className="italic">Tồn đầu kỳ</TableCell>
+                      <TableCell colSpan={5} className="italic">Tồn đầu kỳ</TableCell>
                       <TableCell className="text-right font-semibold">{num(data.ton_dau)}</TableCell>
                     </TableRow>
                   )}
@@ -154,7 +154,6 @@ export default function StockCardPage() {
                       <TableCell>{r.dien_giai}</TableCell>
                       <TableCell className="text-right text-success">{r.nhap > 0 ? num(r.nhap) : ''}</TableCell>
                       <TableCell className="text-right text-destructive">{r.xuat > 0 ? num(r.xuat) : ''}</TableCell>
-                      <TableCell className="text-right">{r.don_gia > 0 ? num(r.don_gia) : ''}</TableCell>
                       <TableCell className="text-right font-semibold">{num(r.ton_luy_ke)}</TableCell>
                     </TableRow>
                   ))}
@@ -194,11 +193,10 @@ export default function StockCardPage() {
                     <TableHead>Tên hàng</TableHead>
                     <TableHead className="text-right">SL</TableHead>
                     <TableHead>ĐVT CB</TableHead>
-                    <TableHead className="text-right">ĐG CB</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {doc.data.items.length === 0 && <EmptyRow colSpan={6}>Không có dòng hàng.</EmptyRow>}
+                  {doc.data.items.length === 0 && <EmptyRow colSpan={5}>Không có dòng hàng.</EmptyRow>}
                   {doc.data.items.map((it, i) => (
                     <TableRow key={`${it.sku}-${i}`}>
                       <TableCell className="text-muted-foreground">{i + 1}</TableCell>
@@ -206,7 +204,6 @@ export default function StockCardPage() {
                       <TableCell>{it.ten}</TableCell>
                       <TableCell className="text-right">{num(it.qty)}</TableCell>
                       <TableCell>{it.dvt}</TableCell>
-                      <TableCell className="text-right">{Number(it.price) > 0 ? num(it.price) : ''}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
