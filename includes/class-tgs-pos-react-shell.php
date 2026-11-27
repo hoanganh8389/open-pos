@@ -547,7 +547,7 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
     private static function default_perms()
     {
         $base = defined('TGS_POS_API_BASE') ? (string) TGS_POS_API_BASE : '';
-        return preg_match('#/m/?$#', $base) ? array_merge(['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read', 'voucher:use'] /* voucher:use: xem / kiểm voucher của khách khi bán (module voucher yêu cầu cho vé thu ngân) */, self::MAX_REQUEST_PERMS, self::GIFT_TRANSFER_PERMS, self::STOCK_LEDGER_PERMS, self::XDC_QUY_PERMS, self::DE_NGHI_PERMS) : [];
+        return preg_match('#/m/?$#', $base) ? array_merge(['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read', 'voucher:use'] /* voucher:use: xem / kiểm voucher của khách khi bán (module voucher yêu cầu cho vé thu ngân) */, self::MAX_REQUEST_PERMS, self::GIFT_TRANSFER_PERMS, self::STOCK_LEDGER_PERMS, self::XDC_QUY_PERMS, self::DE_NGHI_PERMS, self::TRANSFER_RECEIVE_PERMS) : [];
     }
 
     /**
@@ -561,6 +561,13 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
      * kho bán sang kho quà (KKM) khi quà báo "HẾT TỒN". Cùng chi nhánh nên lập là nhận luôn. Phân hệ Kho tắt thì Core tự bỏ hai quyền này.
      */
     const GIFT_TRANSFER_PERMS = ['kho:chuyen-kho-xem', 'kho:chuyen-kho-lap'];
+
+    /**
+     * [2026-11-28 Võ Hoàng] Quyền KHO01 nhận / từ chối phiếu chuyển kho — màn "Phiếu chuyển kho" của máy bán đọc phiếu KHO01 (đề nghị KHO04
+     * được kế toán duyệt thành phiếu đã xuất) và cho shop nhận bấm Duyệt nhận hàng (số thực nhận) hoặc Từ chối. Không có quyền sửa phiếu,
+     * không đọc giá vốn (KHO01 không có đơn giá). Phân hệ Kho tắt thì Core tự bỏ hai quyền này (đóng góp)
+     */
+    const TRANSFER_RECEIVE_PERMS = ['kho:chuyen-kho-nhan', 'kho:chuyen-kho-huy'];
 
     /**
      * [2026-11-28 Võ Hoàng] Quyền XEM báo cáo MH24 "Sổ kho theo mặt hàng" (phân hệ Mua hàng của kế toán) — màn Sổ kho theo mặt hàng của
