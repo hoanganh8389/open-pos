@@ -2,6 +2,7 @@
 import type { components } from './schema'
 import { wpRest } from './wpRest'
 import { ketoanLedger, ketoanLedgerReady } from './soKhoKetoan'
+import { ketoanMovedSkus, ketoanSearchSku, ketoanStockCard, ketoanStockReport } from './khoKetoan'
 import { xdcContext, xdcCreate, xdcDetail, xdcList, xdcProducts, xdcReady } from './xdcKetoan'
 
 // REST tgs_pos (namespace tgs-pos/v1, TGS_POS_Kho_Ton_Xuat_Rest), kiểu sinh từ openapi/pos.yaml (`npm run gen:api`):
@@ -36,15 +37,21 @@ export type Range = { from: string; to: string }
 export type AdjListQuery = { page: number; code?: string; reason?: string; status?: string; items?: string; quantity?: string; created?: string }
 
 export const khoTonXuat = {
-  stockReport: (signal?: AbortSignal) => wpRest.get<StockReport>('/stock-report', undefined, signal),
-  movedSkus: (r: Range, signal?: AbortSignal) => wpRest.get<MovedSkus>('/stock-report/moved', r, signal),
+  // [2026-11-28 Võ Hoàng] NT-BH-053: nối kế toán thì Báo cáo tồn kho / Kiểm đặc biệt / Thẻ kho đọc sổ kho kế toán (MH24 + danh mục bán +
+  // thẻ kho module pos) — chỉ số lượng và giá bán; máy chưa nối kế toán (API giả / POS cũ) vẫn đọc sổ website (đóng góp)
+  stockReport: (signal?: AbortSignal) =>
+    ketoanLedgerReady() ? ketoanStockReport(signal) : wpRest.get<StockReport>('/stock-report', undefined, signal),
+  movedSkus: (r: Range, signal?: AbortSignal) =>
+    ketoanLedgerReady() ? ketoanMovedSkus(r, signal) : wpRest.get<MovedSkus>('/stock-report/moved', r, signal),
   // [2026-11-28 Võ Hoàng] Sổ kho theo mặt hàng: nối kế toán thì đọc MH24 của kế toán (sổ kho website thiếu nghiệp vụ lập ở kế toán);
   // máy chưa nối kế toán (API giả / POS cũ) vẫn đọc sổ website như trước (đóng góp)
   ledger: (r: Range, signal?: AbortSignal) =>
     ketoanLedgerReady() ? ketoanLedger(r, signal) : wpRest.get<LedgerReport>('/stock-ledger', r, signal),
-  stockCard: (q: Range & { sku: string }, signal?: AbortSignal) => wpRest.get<StockCard>('/stock-card', q, signal),
+  stockCard: async (q: Range & { sku: string }, signal?: AbortSignal) =>
+    (ketoanLedgerReady() ? await ketoanStockCard(q, signal) : null) ?? wpRest.get<StockCard>('/stock-card', q, signal),
   stockDoc: (ledgerId: number, signal?: AbortSignal) => wpRest.get<StockDoc>(`/stock-card/doc/${ledgerId}`, undefined, signal),
-  searchSku: (query: string, signal?: AbortSignal) => wpRest.get<SkuSearch>('/stock-card/search', { query }, signal),
+  searchSku: (query: string, signal?: AbortSignal) =>
+    ketoanLedgerReady() ? ketoanSearchSku(query, signal) : wpRest.get<SkuSearch>('/stock-card/search', { query }, signal),
 
   // [2026-11-28 Võ Hoàng] NT-BH-054: nối kế toán thì phiếu xuất điều chỉnh là phiếu BH06 của kế toán (xdcKetoan); chưa nối vẫn gọi website (đóng góp)
   adjContext: (signal?: AbortSignal) =>

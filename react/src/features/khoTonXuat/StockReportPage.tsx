@@ -17,6 +17,7 @@ import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, DateRange, EmptyRow, PageShell, Section } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
+import { ketoanLedgerReady } from '@/api/soKhoKetoan'
 import {
   STOCK_FILTER_COLUMNS, filterStock, groupOptions, matchText, money, num, optNum, rangeLabel, specialFileName, specialSheetRows,
   stockSheetRows, stockTotals,
@@ -103,7 +104,10 @@ export default function StockReportPage() {
   return (
     <PageShell
       title="Báo cáo tồn kho"
-      note={report.data?.shop ? `Kho đang xem: ${report.data.shop}` : 'Tồn theo sổ kho của cửa hàng (phiếu đã duyệt).'}
+      // [2026-11-28 Võ Hoàng] NT-BH-053: nối kế toán — tồn theo sổ kho kế toán (MH24), giá bán theo bảng giá đang áp (đóng góp)
+      note={ketoanLedgerReady()
+        ? `Tồn theo sổ kho kế toán tới hôm nay (như MH24)${report.data?.shop ? ` — chi nhánh ${report.data.shop}` : ''}; giá bán theo bảng giá cửa hàng.`
+        : report.data?.shop ? `Kho đang xem: ${report.data.shop}` : 'Tồn theo sổ kho của cửa hàng (phiếu đã duyệt).'}
       actions={
         <>
           <Button size="sm" onClick={() => void stocktake()} disabled={busy !== null}
@@ -212,7 +216,7 @@ export default function StockReportPage() {
                 <TableCell className="text-right font-semibold">{num(r.qty)}</TableCell>
                 <TableCell title={r.sale_qty_text}><SaleQty row={r} /></TableCell>
                 <TableCell className="text-right">{money(r.price)}</TableCell>
-                <TableCell className="text-right">{num(r.in_transit)}</TableCell>
+                <TableCell className="text-right">{r.in_transit === undefined ? '-' : num(r.in_transit)}</TableCell>
                 <TableCell className="text-right">{optNum(r.max)}</TableCell>
                 <TableCell className={cn('text-right', (Number(r.need) || 0) < 0 && 'text-destructive')}>{optNum(r.need)}</TableCell>
                 <TableCell>{r.unit}</TableCell>
