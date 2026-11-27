@@ -185,8 +185,8 @@ export default function StockReportPage() {
               <TableHead>Alias</TableHead>
               <TableHead className="text-right" title="Tồn tính theo đơn vị NHỎ NHẤT (hộp, lon, gói…) — cùng đơn vị với cột ĐVT CB">Số lượng (ĐVT nhỏ nhất)</TableHead>
               <TableHead title="Tồn quy ra đơn vị BÁN chính — phần không đủ 1 đơn vị bán ghi là lẻ theo đơn vị nhỏ nhất">SL theo ĐVT bán</TableHead>
-              <TableHead className="text-right">ĐG CB</TableHead>
-              <TableHead className="text-right">Thành tiền</TableHead>
+              {/* [2026-11-28 Võ Hoàng] POS chỉ hiện tồn và giá bán — bỏ Thành tiền (tồn × giá) và mọi đơn giá giao dịch (có thể là giá nhập) (đóng góp) */}
+              <TableHead className="text-right" title="Giá bán theo bảng giá của cửa hàng, tính cho 1 ĐVT nhỏ nhất">Giá bán</TableHead>
               <TableHead className="text-right">SL đi đường</TableHead>
               <TableHead className="text-right">Tồn max</TableHead>
               <TableHead className="text-right">SL cần nhập</TableHead>
@@ -197,12 +197,12 @@ export default function StockReportPage() {
               <TableHead><ColumnFilterInput label="Lọc mã hàng" value={cols.sku} onChange={setCol('sku')} /></TableHead>
               <TableHead><ColumnFilterInput label="Lọc tên hàng" value={cols.name} onChange={setCol('name')} /></TableHead>
               <TableHead><ColumnFilterInput label="Lọc alias" value={cols.alias} onChange={setCol('alias')} /></TableHead>
-              <TableHead colSpan={7} />
+              <TableHead colSpan={6} />
               <TableHead><ColumnFilterInput label="Lọc ĐVT" value={cols.unit} onChange={setCol('unit')} /></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.length === 0 && <EmptyRow colSpan={12}>Không có dữ liệu tồn kho.</EmptyRow>}
+            {rows.length === 0 && <EmptyRow colSpan={11}>Không có dữ liệu tồn kho.</EmptyRow>}
             {rows.map((r, i) => (
               <TableRow key={r.sku}>
                 <TableCell className="text-right text-muted-foreground">{i + 1}</TableCell>
@@ -212,7 +212,6 @@ export default function StockReportPage() {
                 <TableCell className="text-right font-semibold">{num(r.qty)}</TableCell>
                 <TableCell title={r.sale_qty_text}><SaleQty row={r} /></TableCell>
                 <TableCell className="text-right">{money(r.price)}</TableCell>
-                <TableCell className="text-right">{money(r.amount)}</TableCell>
                 <TableCell className="text-right">{num(r.in_transit)}</TableCell>
                 <TableCell className="text-right">{optNum(r.max)}</TableCell>
                 <TableCell className={cn('text-right', (Number(r.need) || 0) < 0 && 'text-destructive')}>{optNum(r.need)}</TableCell>
@@ -226,7 +225,6 @@ export default function StockReportPage() {
                 <TableCell colSpan={4}>Tổng cộng</TableCell>
                 <TableCell className="text-right">{num(totals.qty)}</TableCell>
                 <TableCell colSpan={2} />
-                <TableCell className="text-right">{money(totals.amount)}</TableCell>
                 <TableCell className="text-right">{num(totals.transit)}</TableCell>
                 <TableCell className="text-right">{num(totals.max)}</TableCell>
                 <TableCell className="text-right">{num(totals.need)}</TableCell>
