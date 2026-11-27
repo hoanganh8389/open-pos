@@ -17,7 +17,19 @@ import { wpRest } from './wpRest'
 // Các lời gọi cần id phiếu bán trong local_ledger: tra qua `GET tgs-pos/v1/einvoice/sale/{orderId}` (tgs_pos), vì phiếu
 // bán là bản sao của đơn PG. Dev / test: fake trong src/mocks/handlers/group-b/einvoice.ts.
 
-export type EinvoiceSale = { orderId: string; saleLedgerId: number | null; zSaleLedgerId: number | null; mirrored: boolean; fallback?: boolean }
+/** Hoá đơn mới nhất của phiếu bán (tgs_pos einvoice/sale): state của tgs-viettel-invoice (done = đã lên thuế), issued = đã có số. */
+export type SaleInvoice = { id: number; state: string; invoiceNo: string; issued: boolean }
+export type EinvoiceSale = { orderId: string; saleLedgerId: number | null; zSaleLedgerId: number | null; mirrored: boolean; fallback?: boolean; invoice?: SaleInvoice | null }
+/** Phiếu điều chỉnh hoá đơn của phiếu hoàn: status pending (chờ xác nhận gửi) · blocked (chờ HĐ gốc) · error · done · skipped (không cần). */
+export type ReturnAdjustmentState = { queueId: number; status: string; invoiceNo: string; message: string }
+export type EinvoiceReturn = {
+  returnId: string
+  returnLedgerId: number | null
+  saleLedgerId: number | null
+  mirrored: boolean
+  saleInvoice: SaleInvoice | null
+  adjustment: ReturnAdjustmentState | null
+}
 
 export type EinvoiceItem = {
   item_id: number
@@ -141,7 +153,27 @@ async function viaRest<T>(path: string, body?: unknown): Promise<WpAjax<T>> {
   }
 }
 
+export function einvoiceReturnUrl(returnId = ':returnId'): string {
+  return abs(`${WP_REST.replace(/\/?$/, '/')}tgs-pos/v1/einvoice/return-status/${returnId}`)
+}
+
+async function getJson<T>(url: string): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(url, { credentials: 'same-origin', headers: BOOT?.wpNonce ? { 'X-WP-Nonce': BOOT.wpNonce } : {} })
+  } catch {
+    throw new ApiError(0, { code: 'NETWORK_ERROR', message: 'Không kết nối được WP' })
+  }
+  if (!res.ok) throw new ApiError(res.status, { code: 'GATEWAY_ERROR', message: `WP từ chối (HTTP ${res.status})` })
+  return (await res.json()) as T
+}
+
 export const einvoice = {
+  /** Phiếu hoàn PG → bản sao WP + phiếu điều chỉnh hoá đơn (hộp xem lại phiếu hoàn đổi nút theo trạng thái). */
+  returnStatus(returnId: string): Promise<EinvoiceReturn> {
+    return getJson<EinvoiceReturn>(einvoiceReturnUrl(encodeURIComponent(returnId)))
+  },
+
   async sale(orderId: string): Promise<EinvoiceSale> {
     let res: Response
     try {
