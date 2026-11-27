@@ -30,6 +30,13 @@ const messages: Partial<Record<ErrorCode | ClientCode, string>> = {
   SOURCE_A_UNAVAILABLE: 'Không lấy được dữ liệu hàng hoá mới nhất. Đang dùng dữ liệu đã lưu.',
 }
 
+// [2026-11-28 10:45 AM Võ Hoàng] NT-BH-055: FORBIDDEN có câu riêng của máy chủ (vd "Tài khoản này chỉ xem được số của chi nhánh …")
+// thì hiện câu đó — câu chung "Bạn không có quyền…" không cho biết vì sao / phải làm gì (đóng góp)
+/** Mã lỗi có câu máy chủ nói rõ hơn câu chung: dùng câu máy chủ nếu có (bỏ câu tiếng Anh chung kiểu "Forbidden"). */
+const PREFER_SERVER = new Set(['FORBIDDEN'])
+
 export function messageFor(code: string, serverMessage?: string): string {
+  const server = serverMessage?.trim()
+  if (server && PREFER_SERVER.has(code) && !/^forbidden\.?$/i.test(server)) return server
   return messages[code as keyof typeof messages] ?? serverMessage ?? 'Đã có lỗi xảy ra.'
 }
