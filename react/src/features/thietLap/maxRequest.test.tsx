@@ -14,7 +14,7 @@ import type { SheetSpec } from '@/shared/excel'
 import StockMaxExistingPage from './StockMaxExistingPage'
 import StockMaxNewPage from './StockMaxNewPage'
 import {
-  EXISTING_DETAIL_HEADERS, EXISTING_TEMPLATE_HEADERS, MH17_LIST_HEADERS, NEW_TEMPLATE_HEADERS, existingPayload, isOwnDraft, mh17DetailSheet, newPayload, parseExistingSheet, parseNewSheet,
+  EXISTING_DETAIL_HEADERS, EXISTING_TEMPLATE_HEADERS, MH17_LIST_HEADERS, NEW_TEMPLATE_HEADERS, dropdownRows, existingPayload, isOwnDraft, mh17DetailSheet, newPayload, parseExistingSheet, parseNewSheet, upsertTyped,
   type ExistingRow, type NewRow,
 } from './maxRequest'
 
@@ -228,5 +228,54 @@ describe('Đăng ký max hàng mới (MH17)', () => {
     expect(await screen.findByText('Hàng Meiji mới')).toBeTruthy()
     expect(await screen.findByRole('button', { name: /Tạo phiếu/ })).toBeTruthy()
     expect(maxRequestCalls.some((c) => c.path.includes('/stock/hierarchy'))).toBe(false)
+  })
+})
+
+// [2026-11-27 Võ Hoàng] Bảng xổ xuống khi tìm mã như POS cũ: đủ cột, gõ Max mới thẳng, dòng vào phiếu (đóng góp)
+describe('bảng xổ xuống tìm mã (như POS cũ)', () => {
+  const sug = [
+    { key: 'B', sku: 'B', name: 'Hàng B', unit: 'Lon', currentMax: 10, suggestedMax: 12, avgPerDay: 0.5, windowDays: 30, proposedMax: 12 },
+    { key: 'C', sku: 'C', name: 'Hàng C', unit: 'Lon', currentMax: 4, suggestedMax: 6, avgPerDay: 2, windowDays: 30, proposedMax: 6 },
+  ]
+  const found = [{ sku: 'A', name: 'Hàng A' }, { sku: 'B', name: 'Hàng B' }, { sku: 'C', name: 'Hàng C' }, { sku: 'D', name: 'Hàng D' }]
+
+  it('thứ tự: dòng đã gõ → có bán (bán / ngày nhiều trước) → chưa bán; mã không có gợi ý: max 0, đo theo số ngày của shop', () => {
+    const typed: ExistingRow[] = [{ key: 'D', sku: 'D', name: 'Hàng D', unit: '', raw: '5', note: '' }]
+    const v = dropdownRows(found, sug, typed)
+    expect(v.map((r) => r.sku)).toEqual(['D', 'C', 'B', 'A'])
+    expect(v[3]).toMatchObject({ sku: 'A', currentMax: 0, avgPerDay: 0, windowDays: 30 })
+    expect(dropdownRows([{ sku: 'A', name: 'A' }], undefined, [])[0]!.windowDays).toBe(7)
+  })
+
+  it('gõ thêm / sửa dòng; xoá trắng thì bỏ dòng, trừ dòng tải từ gợi ý', () => {
+    const r: ExistingRow = { key: 'A', sku: 'A', name: 'A', unit: '', currentMax: 0, raw: '9', note: '' }
+    let cur = upsertTyped([], r, false)
+    expect(cur).toHaveLength(1)
+    cur = upsertTyped(cur, { ...r, raw: '', note: '' }, false)
+    expect(cur).toHaveLength(0)
+    expect(upsertTyped([{ ...r, raw: '3' }], { ...r, raw: '' }, true)).toEqual([{ ...r, raw: '' }])
+  })
+
+  it('màn: gõ ô Tìm mã xổ bảng đủ cột, gõ Max mới vào bảng → dòng vào phiếu và gửi được', async () => {
+    page(<StockMaxExistingPage />)
+    fireEvent.click(await screen.findByRole('button', { name: /Tạo phiếu/ }))
+    const form = screen.getByRole('region', { name: 'Soạn phiếu' })
+    fireEvent.change(within(form).getByLabelText('Tìm mã hàng để thêm'), { target: { value: '1000210' } })
+    const box = await within(form).findByRole('dialog', { name: 'Kết quả tìm mã hàng' })
+    for (const h of ['STT', 'Mã hàng', 'Tên hàng', 'Max hiện tại', 'Đang đo (ngày)', 'Tốc bán / ngày', 'Max mới', 'Ghi chú dòng', 'Cảnh báo']) {
+      expect(within(box).getByRole('columnheader', { name: h })).toBeTruthy()
+    }
+    const max = await within(box).findByLabelText('Max mới 100021001')
+    await waitFor(() => expect(within(box).getAllByText('30').length).toBeGreaterThan(0)) // max hiện tại từ gợi ý của shop
+    fireEvent.change(max, { target: { value: '50' } })
+    fireEvent.change(within(box).getByLabelText('Ghi chú 100021001'), { target: { value: 'Tết' } })
+    expect(within(box).getByText('Sẽ đề nghị: 30 → 50')).toBeTruthy()
+    // Dòng đã vào bảng phiếu bên dưới.
+    expect((within(form).getByLabelText('Max đề nghị 100021001') as HTMLInputElement).value).toBe('50')
+    fireEvent.keyDown(within(form).getByLabelText('Tìm mã hàng để thêm'), { key: 'Escape' })
+    expect(within(form).queryByRole('dialog', { name: 'Kết quả tìm mã hàng' })).toBeNull()
+    fireEvent.click(within(form).getByRole('button', { name: /Gửi duyệt/ }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã gửi phiếu cho kế toán duyệt.'))
+    expect(writes()[0]!.body).toMatchObject({ items: [{ sku: '100021001', proposedMax: 50, note: 'Tết' }] })
   })
 })

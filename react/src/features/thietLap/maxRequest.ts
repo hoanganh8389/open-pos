@@ -65,6 +65,47 @@ export function mergeRows(cur: ExistingRow[], add: ExistingRow[]): ExistingRow[]
   return out
 }
 
+/* ── Bảng xổ xuống khi tìm mã (như màn POS cũ) ───────────────────────────────────────────────────────────────────────── */
+
+/** Số ngày đo mặc định khi mã chưa có trong gợi ý (POS cũ: 7). */
+export const DEFAULT_WINDOW_DAYS = 7
+
+/**
+ * Dòng của bảng xổ xuống: thông tin tìm được (mã, tên, ĐVT) + gợi ý của shop (max hiện tại, bán / ngày, số ngày đo) + số đang gõ.
+ * Mã không có trong gợi ý = chưa có max, chưa bán (max hiện tại 0, như POS cũ). Thứ tự như POS cũ: dòng đã gõ trước, rồi mã có bán
+ * (bán / ngày nhiều trước), rồi mã chưa bán theo thứ tự tìm.
+ */
+export function dropdownRows(
+  found: readonly { sku: string; name: string; unitName?: string | null }[],
+  suggest: readonly MaxSuggestRow[] | undefined,
+  typed: readonly ExistingRow[],
+): ExistingRow[] {
+  const bySku = new Map((suggest ?? []).map((s) => [s.sku, s]))
+  const typedBy = new Map(typed.map((r) => [r.sku, r]))
+  const window = suggest?.find((s) => s.windowDays)?.windowDays ?? DEFAULT_WINDOW_DAYS
+  const seen = new Set<string>()
+  const rows: { r: ExistingRow; i: number }[] = []
+  found.forEach((p, i) => {
+    if (!p.sku || seen.has(p.sku)) return
+    seen.add(p.sku)
+    const t = typedBy.get(p.sku)
+    const s = bySku.get(p.sku)
+    const base: ExistingRow = s ? rowFromSuggest(s) : { key: p.sku, sku: p.sku, name: p.name, unit: p.unitName ?? '', currentMax: 0, avgPerDay: 0, windowDays: window, raw: '', note: '' }
+    rows.push({ r: t ? { ...base, ...t, name: t.name || base.name, currentMax: t.currentMax ?? base.currentMax, avgPerDay: t.avgPerDay ?? base.avgPerDay, windowDays: t.windowDays ?? base.windowDays } : base, i })
+  })
+  const rank = (x: ExistingRow) => (x.raw.trim() || x.note.trim() ? 0 : (x.avgPerDay ?? 0) > 0 ? 1 : 2)
+  return rows.sort((a, b) => rank(a.r) - rank(b.r) || (rank(a.r) === 1 ? (b.r.avgPerDay ?? 0) - (a.r.avgPerDay ?? 0) : 0) || a.i - b.i).map((x) => x.r)
+}
+
+/** Gõ ở bảng xổ xuống: thêm / sửa dòng của phiếu; xoá trắng cả max lẫn ghi chú thì bỏ dòng (trừ dòng tải từ gợi ý của shop). */
+export function upsertTyped(cur: ExistingRow[], row: ExistingRow, keepEmpty: boolean): ExistingRow[] {
+  const empty = !row.raw.trim() && !row.note.trim()
+  const i = cur.findIndex((r) => r.sku === row.sku)
+  if (i < 0) return empty ? cur : [...cur, row]
+  if (empty && !keepEmpty) return cur.filter((_, j) => j !== i)
+  return cur.map((r, j) => (j === i ? { ...r, raw: row.raw, note: row.note } : r))
+}
+
 export type RowHint = { text: string; tone: 'muted' | 'danger' | 'success'; send: boolean }
 
 /** Gợi ý một dòng: trống → bỏ qua; sai → lỗi; bằng max hiện tại → bỏ qua; còn lại → sẽ gửi. */
