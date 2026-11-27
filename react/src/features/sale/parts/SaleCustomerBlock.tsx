@@ -3,6 +3,7 @@ import type { CartCustomer } from '@/features/cart/cartLogic'
 import { PosButton, PosField, PosInput } from '@/shared/ui/pos'
 import { useOpenPage } from '../header/openPage'
 import { LegacyCustomerSearch } from '../legacy/LegacyCustomerSearch'
+import { formatPoints } from '@/features/loyalty/formatPoints'
 
 // Khối khách hàng ở chân màn bán (như màn cũ): ô tìm khách (F4) + 3 nút tra cứu, bên phải 5 ô thông tin khách chỉ đọc
 // (Mã KH / Tên KH / Địa chỉ / MST / Email — sửa ở màn Khách hàng).
@@ -19,7 +20,7 @@ type Props = {
   points?: CustomerPoints | null
 }
 
-const fmtPts = (n: number) => (Math.round(n * 100) / 100).toLocaleString('vi-VN')
+const fmtPts = formatPoints
 
 export function SaleCustomerBlock({ customerRef, customer: c, points }: Props) {
   const openPage = useOpenPage()

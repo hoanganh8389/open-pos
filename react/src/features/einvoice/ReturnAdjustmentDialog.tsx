@@ -35,7 +35,10 @@ export function ReturnAdjustmentDialog({ item, onClose, onDone }: { item: Einvoi
   const queueId = Number(item.queue_id ?? 0)
   const [adj, setAdj] = useState<ReturnAdjustment | null>(null)
   const [loadError, setLoadError] = useState<unknown>(queueId ? null : new Error('Không xác định được yêu cầu điều chỉnh.'))
-  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null)
+  // [2026-11-28 10:30 PM Võ Hoàng] Thử lại 28/11: mở lại phiếu đã gửi lỗi thì hiện ngay lỗi lần trước + nút "Gửi lại"; khung báo đặt trên
+  // bản xem trước (trước nằm dưới, phải cuộn mới thấy) (đóng góp)
+  const lastError = item.invoice_state === 'error' ? s(item.error_message) : ''
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(lastError ? { ok: false, text: `Lần gửi trước lỗi: ${lastError}` } : null)
   const [sent, setSent] = useState(false)
   const confirm = useEinvoiceAction(() => einvoiceThaoTac.adjustmentConfirm(queueId))
 
@@ -85,6 +88,11 @@ export function ReturnAdjustmentDialog({ item, onClose, onDone }: { item: Einvoi
           </DialogDescription>
         </DialogHeader>
         <div className="max-h-[70vh] overflow-y-auto">
+          {feedback && (
+            <p role={feedback.ok ? 'status' : 'alert'} className={cn('mb-3 rounded-md p-2 text-sm', feedback.ok ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive')}>
+              {feedback.text}
+            </p>
+          )}
           {loadError ? (
             <ErrorState title="Không xem được hóa đơn điều chỉnh" error={loadError} />
           ) : !adj ? (
@@ -97,11 +105,6 @@ export function ReturnAdjustmentDialog({ item, onClose, onDone }: { item: Einvoi
             <StatusBox adj={adj} />
           )}
           {confirm.isPending && <p className="mt-3 rounded-md bg-primary/10 p-2 text-sm text-primary">Không đóng cửa sổ cho tới khi nhận được kết quả từ Viettel.</p>}
-          {feedback && (
-            <p role={feedback.ok ? 'status' : 'alert'} className={cn('mt-3 rounded-md p-2 text-sm', feedback.ok ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive')}>
-              {feedback.text}
-            </p>
-          )}
         </div>
         <DialogFooter>
           <Button size="sm" variant={sent ? 'default' : 'outline'} onClick={close} disabled={confirm.isPending}>

@@ -9,11 +9,12 @@ import { useCart } from '@/features/cart/store'
 import { addCouponCode } from '@/features/promotions/coupons'
 import { cn } from '@/lib/utils'
 import type { TabLoyalty } from './useTabLoyalty'
+import { formatPoints } from './formatPoints'
 
 // Điểm thành viên trên màn bán hàng: số dư + hạng + điểm sắp hết hạn, điểm đơn này sẽ tích, nút Đổi điểm (POS cũ có hộp
 // đổi điểm nhưng không có nút mở). Chỉ hiện khi khách đã có hồ sơ.
 
-const pts = (n: number) => formatVnd(Math.round(n * 100) / 100)
+const pts = formatPoints // số dư điểm: cùng cách hiện với khối Khách hàng ở màn bán
 
 export function LoyaltyPanel({ tab, loyalty }: { tab: InvoiceTab; loyalty: TabLoyalty }) {
   const [open, setOpen] = useState(false)
