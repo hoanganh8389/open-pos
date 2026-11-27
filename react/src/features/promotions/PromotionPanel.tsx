@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CoreApplied } from './corePromotions'
+import type { CoreApplied, CorePendingChoice } from './corePromotions'
 import { fetchLoyaltyVoucher } from '@/api/hooks'
 import type { LoyaltyVoucherDto } from '@/api/types'
 import { Gift, Tag, X } from 'lucide-react'
@@ -31,7 +31,7 @@ function rowDetail(r: SelectionRow): string {
 }
 
 /** onOpenTable: mở hộp "Chọn quà tặng / giá khuyến mãi" (bảng đầy đủ như POS cũ); khung này giữ làm thông tin nhanh + ô nhập mã. */
-export function PromotionPanel({ tab, outcome, loading, coreApplied, onOpenTable }: { tab: InvoiceTab; outcome: PromoOutcome | null; loading: boolean; coreApplied?: CoreApplied[]; onOpenTable?: () => void }) {
+export function PromotionPanel({ tab, outcome, loading, coreApplied, pendingChoices, onOpenTable }: { tab: InvoiceTab; outcome: PromoOutcome | null; loading: boolean; coreApplied?: CoreApplied[]; pendingChoices?: CorePendingChoice[]; onOpenTable?: () => void }) {
   const setPromotions = useCart((s) => s.setPromotions)
   const [code, setCode] = useState('')
   const locked = isLocked(tab)
@@ -63,6 +63,13 @@ export function PromotionPanel({ tab, outcome, loading, coreApplied, onOpenTable
     addCouponCode(tab, c, voucher, setPromotions)
   }
 
+  // NT-BH-049: chương trình quà lựa chọn — thu ngân chọn quà theo ý khách; đủ số món thì Core tính lại và thêm dòng quà.
+  function chooseGift(pc: CorePendingChoice, sku: string) {
+    const cur = promo.coreGiftChoice?.[pc.key] ?? []
+    const next = cur.includes(sku) ? cur.filter((x) => x !== sku) : pc.choose === 1 ? [sku] : [...cur, sku].slice(-pc.choose)
+    setPromotions(tab.id, { ...promo, coreGiftChoice: { ...(promo.coreGiftChoice ?? {}), [pc.key]: next } })
+  }
+
   const removeCoupon = (c: string) =>
     setPromotions(tab.id, { ...promo, coupons: promo.coupons.filter((x) => x !== c), vouchers: (promo.vouchers ?? []).filter((v) => v.code !== c) })
 
@@ -78,6 +85,24 @@ export function PromotionPanel({ tab, outcome, loading, coreApplied, onOpenTable
         )}
       </h2>
 
+      {(pendingChoices ?? []).map((pc) => {
+        const cur = promo.coreGiftChoice?.[pc.key] ?? []
+        return (
+          <div key={pc.key} role="group" aria-label={`Chọn quà ${pc.key}`} className="space-y-1 rounded-md border border-amber-500/60 bg-amber-50 p-2 dark:bg-amber-950/30">
+            <span className="flex items-center gap-1 font-medium">
+              <Gift className="size-3.5 text-primary" /> {pc.key}: khách chọn {pc.choose} quà
+            </span>
+            {pc.problem && <span className="block text-destructive">{pc.problem}</span>}
+            <div className="flex flex-wrap gap-1">
+              {pc.options.map((o) => (
+                <Button key={o.sku} size="xs" variant={cur.includes(o.sku) ? 'default' : 'outline'} disabled={locked} onClick={() => chooseGift(pc, o.sku)}>
+                  {o.qty} × {o.sku}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )
+      })}
       {loading ? (
         <p className="text-muted-foreground">Đang tải chương trình…</p>
       ) : coreApplied && coreApplied.length > 0 ? (

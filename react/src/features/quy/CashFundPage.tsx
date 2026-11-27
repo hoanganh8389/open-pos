@@ -27,6 +27,7 @@ import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, DateRange, EmptyRow, PageShell, Section, Stat } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import type { CashFundEntry, CashFundState, FundRange } from './api'
+import { quyReady } from './ketoanQuy'
 import { openQuyScreen } from './nav'
 import { AMOUNT_PRESETS, entryHint, entryProblem, fixRange, fmtMoney, formatAmountInput, fundSheetRows, isOut, parseAmount, quickRange, vnDate } from './quy'
 
@@ -71,19 +72,29 @@ export default function CashFundPage() {
       title="Quản lý quỹ két"
       note={
         <>
-          Sổ tiền mặt của {s?.shop_name || 'cửa hàng'} — không quản tiền chuyển khoản. Mở sổ từ <strong>{s ? vnDate(s.open_date) : '—'}</strong>.
+          Sổ tiền mặt của {s?.shop_name || 'cửa hàng'} — không quản tiền chuyển khoản.{' '}
+          {quyReady() ? (
+            <>Số liệu lấy từ sổ cái kế toán (TK 111 của cửa hàng); thu / chi tiền mặt khác lập phiếu ở kế toán.</>
+          ) : (
+            <>Mở sổ từ <strong>{s ? vnDate(s.open_date) : '—'}</strong>.</>
+          )}
         </>
       }
       actions={
         <>
           <RefreshButton fetching={q.isFetching} onClick={() => void q.refetch()} />
-          <Button size="sm" onClick={() => setEntryOpen(true)} disabled={!s}>
-            <Plus /> Ghi sổ quỹ
-          </Button>
+          {/* [2026-11-28 Võ Hoàng] NT-BH-054: nối kế toán thì sổ quỹ chỉ xem (thu / chi khác lập phiếu ở kế toán) — ẩn Ghi sổ / Cài đặt / Xoá (đóng góp) */}
+          {!quyReady() && (
+            <Button size="sm" onClick={() => setEntryOpen(true)} disabled={!s}>
+              <Plus /> Ghi sổ quỹ
+            </Button>
+          )}
           <ExportButton onClick={() => void exportExcel()} />
-          <Button size="sm" variant="outline" onClick={() => setSettingsOpen(true)} disabled={!s}>
-            <Settings /> Cài đặt
-          </Button>
+          {!quyReady() && (
+            <Button size="sm" variant="outline" onClick={() => setSettingsOpen(true)} disabled={!s}>
+              <Settings /> Cài đặt
+            </Button>
+          )}
         </>
       }
       filters={
@@ -279,9 +290,11 @@ function EntriesSection({ s, range, shown }: { s: CashFundState; range: FundRang
               {isOut(e.direction) ? '-' : '+'}
               {fmtMoney(e.amount)}đ
             </span>
-            <Button size="icon-xs" variant="ghost" aria-label={`Xoá khoản ${e.entry_code}`} title="Xoá khoản này" onClick={() => setPending(e)}>
-              <Trash2 />
-            </Button>
+            {!quyReady() && (
+              <Button size="icon-xs" variant="ghost" aria-label={`Xoá khoản ${e.entry_code}`} title="Xoá khoản này" onClick={() => setPending(e)}>
+                <Trash2 />
+              </Button>
+            )}
           </div>
         </Row>
       ))}

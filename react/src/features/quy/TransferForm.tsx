@@ -16,7 +16,7 @@ import { defaultDescription, formatAmountInput, optionLabel, parseAmount, resolv
 // Lưu qua REST tgs-pos/v1/cash-transfers — đúng TGS_POS_Cash_Transfer_Service::save_transfer / update_transfer của AJAX cũ.
 
 /** `editId` > 0: sửa phiếu (máy chủ chỉ cho phiếu lập hôm nay, đang chờ, kế toán chưa xác nhận). */
-export function TransferForm({ editId = 0, onSaved, footer }: { editId?: number; onSaved: (res: CashTransferSaveResult) => void; footer?: ReactNode }) {
+export function TransferForm({ editId = 0, onSaved, footer }: { editId?: number | string; onSaved: (res: CashTransferSaveResult) => void; footer?: ReactNode }) {
   const q = useCashTransferForm(editId)
   return (
     <PageState ready={!!q.data} error={q.error} errorTitle="Không tải được form phiếu chuyển tiền" onRetry={() => void q.refetch()}>
@@ -25,9 +25,10 @@ export function TransferForm({ editId = 0, onSaved, footer }: { editId?: number;
   )
 }
 
-function TransferFormBody({ data, editId, onSaved, footer }: { data: CashTransferForm; editId: number; onSaved: (r: CashTransferSaveResult) => void; footer?: ReactNode }) {
+function TransferFormBody({ data, editId, onSaved, footer }: { data: CashTransferForm; editId: number | string; onSaved: (r: CashTransferSaveResult) => void; footer?: ReactNode }) {
   const f = data.form
-  const editing = data.edit_ct_id > 0
+  // [2026-11-28 Võ Hoàng] NT-BH-054: phiếu ở kế toán có mã dạng chuỗi (uuid) — khác 0 / rỗng là đang sửa (đóng góp)
+  const editing = !!data.edit_ct_id && String(data.edit_ct_id) !== '0'
   const uid = useId()
   const save = useSaveCashTransfer(editing ? data.edit_ct_id : 0)
   const [from, setFrom] = useState(f.from_code ?? '')
@@ -89,7 +90,7 @@ function TransferFormBody({ data, editId, onSaved, footer }: { data: CashTransfe
         void submit()
       }}
     >
-      {data.edit_denied && editId > 0 && (
+      {data.edit_denied && !!editId && (
         <p role="alert" className="rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-sm">
           Phiếu này không còn sửa được (chỉ sửa được phiếu lập hôm nay, đang chờ và kế toán chưa xác nhận nhận tiền). Form dưới đây lập phiếu mới.
         </p>

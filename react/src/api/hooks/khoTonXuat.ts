@@ -72,7 +72,7 @@ export function useAdjList(q: AdjListQuery) {
   })
 }
 
-export function useAdjDetail(poId: number | null) {
+export function useAdjDetail(poId: number | string | null) {
   return useQuery({
     queryKey: ['kho', 'adj-detail', poId],
     queryFn: ({ signal }) => khoTonXuat.adjDetail(poId!, signal),
