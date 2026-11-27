@@ -317,18 +317,21 @@ class TGS_POS_Ajax_PO_Request
         $query = isset($_POST['query']) ? sanitize_text_field(wp_unslash($_POST['query'])) : '';
         $limit = isset($_POST['limit']) ? (int) $_POST['limit'] : 30;
         $limit = max(1, min(100, $limit));
+        // [2026-11-27 Võ Hoàng] Ưu tiên hàng còn tồn: lấy rộng tới 100 mã khớp, gắn tồn, xếp còn tồn lên trước rồi mới cắt theo limit —
+        // trước đây cắt 20 mã đầu theo tên rồi mới gắn tồn, hàng có tồn nằm sau vị trí 20 không bao giờ hiện (đóng góp)
+        $fetch = 100;
 
         if (trim($query) === '') {
             $result = TGS_POS_Global_Products::query_products([
                 'parent_only' => true,
-                'per_page' => $limit,
+                'per_page' => $fetch,
                 'blog_id' => $blog_id,
                 'order_by' => 'global_product_name_id',
                 'order_dir' => 'DESC',
             ]);
             $products = $result['items'];
         } else {
-            $products = TGS_POS_Global_Products::search_products($query, $limit, [
+            $products = TGS_POS_Global_Products::search_products($query, $fetch, [
                 'parent_only' => true,
                 'blog_id' => $blog_id,
             ]);
@@ -361,7 +364,39 @@ class TGS_POS_Ajax_PO_Request
             unset($o);
         }
 
-        wp_send_json_success(['rows' => $out]);
+        wp_send_json_success(['rows' => self::stock_first($out, $limit)]);
+    }
+
+    /**
+     * Hàng còn tồn lên trước (tồn nhiều trước), hàng hết tồn giữ thứ tự khớp tìm kiếm ở sau; cắt còn $limit dòng.
+     * @param array<int, array{qty: mixed}> $rows
+     */
+    public static function stock_first(array $rows, $limit)
+    {
+        $i = 0;
+        foreach ($rows as &$r) {
+            $r['__i'] = $i++;
+        }
+        unset($r);
+        usort($rows, static function ($a, $b) {
+            $qa = (float) $a['qty'];
+            $qb = (float) $b['qty'];
+            $ha = $qa > 0 ? 1 : 0;
+            $hb = $qb > 0 ? 1 : 0;
+            if ($ha !== $hb) {
+                return $hb - $ha;
+            }
+            if ($ha && $qa !== $qb) {
+                return $qb <=> $qa;
+            }
+            return $a['__i'] <=> $b['__i'];
+        });
+        $rows = array_slice($rows, 0, max(1, (int) $limit));
+        foreach ($rows as &$r) {
+            unset($r['__i']);
+        }
+        unset($r);
+        return $rows;
     }
 
     private static function gen_po_code($intent)
