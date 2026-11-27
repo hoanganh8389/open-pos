@@ -6,8 +6,8 @@
  * - mã QR: plugin thanh-toan-chuyen-khoan (VietQR động theo tài khoản của shop, nội dung "TT QR <mã phiếu> TGS<SHOP>");
  * - kiểm tiền: sao kê trang merchant VietinBank (TGS_POS_VietinBank_Check::search_today), khớp ĐÚNG mã phiếu + đúng tiền.
  *   Mỗi shop hỏi ngân hàng tối đa một lần / 3 giây, kết quả dùng chung cho mọi máy đang chờ QR của shop;
- * - CHÍNH WP báo module `pos` đã nhận tiền (POST {TGS_POS_API_URL}/pos/payments/qr/notify, ký HMAC như ledger-mirror).
- *   Máy bán không tự báo.
+ * - Báo kế toán đã nhận tiền: máy bán gọi POST /pos/orders/:id/qr/confirm (NT-BH-009). Chỉ khi khai TGS_POS_API_URL thì WP
+ *   tự báo thêm (POST {TGS_POS_API_URL}/pos/payments/qr/notify, ký HMAC như ledger-mirror).
  *
  * Bấm "Đã thanh toán" (thu ngân tự xem tài khoản merchant): báo module pos TRƯỚC (kèm người bấm, giờ, đã chờ bao lâu,
  * ngân hàng đã thấy tiền chưa, ghi chú); module pos nhận thì mới đánh dấu đã trả ở TTCK + phát sự kiện
@@ -19,7 +19,7 @@
  * Routes (tgs-pos/v1):
  *   POST   /qr                      {orderId, code, amount, expiresAt}  tạo / lấy lại mã
  *   GET    /qr/{orderId}            trạng thái (+ kiểm ngân hàng)
- *   POST   /qr/{orderId}/confirm    {note}
+ *   POST   /qr/{orderId}/confirm    {note, relayed?}  relayed = máy bán đã xác nhận với kế toán
  *   POST   /qr/{orderId}/regenerate {expiresAt}
  *   DELETE /qr/{orderId}
  * Trả về QrSession (tgs_pos_react/src/api/qrGateway.ts).
@@ -158,6 +158,9 @@ final class TGS_POS_Qr_Gateway
         if (($p['status'] ?? '') === 'cancelled') return self::err(409, 'cancelled', 'Mã QR đã huỷ. Mở lại mã của đơn rồi bấm lại.');
 
         $note = sanitize_textarea_field((string) $r->get_param('note'));
+        // [2026-11-28 Võ Hoàng] máy bán đã xác nhận với kế toán (POST /pos/orders/:id/qr/confirm, NT-BH-009) rồi mới gọi đây:
+        // website chỉ ghi đã trả ở TTCK + người bấm, không báo lại module pos (đóng góp)
+        $relayed = rest_sanitize_boolean($r->get_param('relayed'));
         $paid_before = self::bank_match($p)['state'] === 'match';
         $user = wp_get_current_user();
         $created = strtotime((string) ($p['created_at'] ?? '')) ?: self::local_ts(time());
@@ -169,12 +172,12 @@ final class TGS_POS_Qr_Gateway
             'note' => $note !== '' ? $note : null,
         ], static function ($v) { return $v !== null; });
 
-        $res = self::notify($p, null, $manual);
+        $res = $relayed ? ['state' => 'relay', 'message' => ''] : self::notify($p, null, $manual);
         if ($res['state'] === 'rejected') return self::err(409, 'rejected', $res['message']);
-        if ($res['state'] !== 'done') return self::err(503, 'pos_unreachable', 'Không báo được máy chủ bán hàng: ' . $res['message'] . '. Thử lại.');
+        if ($res['state'] !== 'done' && $res['state'] !== 'relay') return self::err(503, 'pos_unreachable', 'Không báo được máy chủ bán hàng: ' . $res['message'] . '. Thử lại.');
 
         TTCK_API::mark_paid_manually((int) $p['id'], trim('POS React — ' . $manual['by']['name'] . ($note !== '' ? ': ' . $note : '')));
-        self::store($p, 'done', '');
+        self::store($p, $res['state'], '');
         if (class_exists('TGS_POS_QR_Manual_Confirm')) {
             TGS_POS_QR_Manual_Confirm::fire(['source' => 'sale', 'payment_id' => (int) $p['id'], 'paid_before' => $paid_before, 'order_id' => 0, 'amount' => (float) $p['amount']]);
         }
@@ -256,7 +259,8 @@ final class TGS_POS_Qr_Gateway
 
     /**
      * POST {TGS_POS_API_URL}/pos/payments/qr/notify, ký HMAC "<timestamp>.<body>" bằng secret của ledger-mirror.
-     * @return array{state: string, message: string} done | rejected (module pos trả 4xx) | pending (mạng / 5xx / chưa cấu hình)
+     * @return array{state: string, message: string} done | rejected (module pos trả 4xx) | pending (mạng / 5xx)
+     *         | relay (chưa khai TGS_POS_API_URL — máy bán chuyển tiếp xác nhận sang kế toán)
      */
     public static function notify(array $p, $txn, $manual)
     {
@@ -278,7 +282,9 @@ final class TGS_POS_Qr_Gateway
         if (is_array($pre)) return $pre;
 
         $base = defined('TGS_POS_API_URL') ? rtrim((string) TGS_POS_API_URL, '/') : '';
-        if ($base === '') return ['state' => 'pending', 'message' => 'Chưa cấu hình TGS_POS_API_URL'];
+        // [2026-11-28 Võ Hoàng] module pos ở kế toán không có cửa nhận từ website (khoá app chỉ có quyền Core, NT-BH-009):
+        // không khai TGS_POS_API_URL = máy bán chuyển tiếp xác nhận (relay) — không treo hàng đợi, không báo lỗi thu ngân (đóng góp)
+        if ($base === '') return ['state' => 'relay', 'message' => ''];
         $json = wp_json_encode($body, JSON_UNESCAPED_UNICODE);
         $ts = (string) time();
         $res = wp_remote_post($base . '/pos/payments/qr/notify', [
