@@ -1,8 +1,7 @@
 // [2026-11-25 Võ Hoàng] Khung chung 2 màn Đăng ký max trên POS React: phiếu MH17 của kế toán (lập, sửa nháp, gửi, huỷ nháp, xem) (đóng góp)
 import { useMemo, useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Eye, FileUp, Pencil, Plus, Search, Send, Sparkles, Trash2, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Eye, FileUp, Pencil, Plus, Send, Sparkles, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { useCatalogSearch } from '@/api/hooks'
 import { useMaxRequest, useMaxRequestList, useRefreshMaxRequests } from '@/api/hooks/maxRequests'
 import { maxRequests, type MaxRequest, type MaxRequestInput, type MaxRequestKind } from '@/api/maxRequests'
 import { useSession } from '@/api/session'
@@ -19,6 +18,7 @@ import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { useDebounced } from '@/features/khoTonXuat/useDebounced'
 import { StatusBadge, TabBar } from './parts'
 import { StockMaxImportDialog } from './StockMaxImportDialog'
+import { MaxSearchDropdown } from './MaxSearchDropdown'
 import {
   emptyNewRow, existingHint, existingPayload, existingRowsFromImport, existingTemplate, isOwnDraft, matchesRequest, mergeRows, mh17DetailSheet, mh17ListSheet,
   newPayload, newRowErrors, newRowFromItem, newRowsFromImport, newTemplate, parseExistingSheet, parseNewSheet, rowFromItem, rowFromSuggest, statusLabel, touchesShop, when,
@@ -389,9 +389,8 @@ function ExistingEditor({ shop, initial, onSaved }: { shop: string; initial: Max
   const [page, setPage] = useState(1)
   const [suggesting, setSuggesting] = useState(false)
   const [suggestError, setSuggestError] = useState<unknown>(null)
-  const [search, setSearch] = useState('')
-  const term = useDebounced(search, 300)
-  const found = useCatalogSearch(term)
+  /** Mã đã tải từ "Tải gợi ý của shop" — xoá trắng ở bảng xổ không bỏ dòng. */
+  const [suggested, setSuggested] = useState<ReadonlySet<string>>(() => new Set())
   const [importOpen, setImportOpen] = useState(false)
   const { busy, save } = useSave(initial, onSaved)
   const willSend = rows.filter((r) => existingHint(r).send).length
@@ -402,6 +401,7 @@ function ExistingEditor({ shop, initial, onSaved }: { shop: string; initial: Max
     try {
       const s = await maxRequests.suggest(shop)
       setRows((cur) => mergeRows(cur, s.map(rowFromSuggest)))
+      setSuggested((cur) => new Set([...cur, ...s.map((x) => x.sku)]))
       if (!s.length) toast.info('Kế toán chưa có dòng gợi ý cho chi nhánh này.')
     } catch (e) {
       setSuggestError(e)
@@ -433,34 +433,8 @@ function ExistingEditor({ shop, initial, onSaved }: { shop: string; initial: Max
     >
       <HeadFields title={title} note={note} onTitle={setTitle} onNote={setNote} />
       {suggestError ? <ErrorState title="Không tải được gợi ý của kế toán — vẫn thêm mã bằng ô tìm hoặc Excel" error={suggestError} /> : null}
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Search className="size-4 text-muted-foreground" />
-          <Input type="search" aria-label="Tìm mã hàng để thêm" className="max-w-md flex-1" placeholder="Tìm mã, tên hàng, barcode để thêm dòng..." value={search} onChange={(e) => setSearch(e.target.value)} />
-          <span className="text-sm text-muted-foreground">{total} mã{willSend > 0 ? ` · sẽ gửi ${willSend}` : ''}</span>
-        </div>
-        {term.trim() && (
-          <ul aria-label="Kết quả tìm mã hàng" className="flex flex-wrap gap-1">
-            {found.isFetching && !found.data && <li className="text-sm text-muted-foreground">Đang tìm…</li>}
-            {found.data?.length === 0 && <li className="text-sm text-muted-foreground">Không thấy mã hàng.</li>}
-            {found.data?.slice(0, 12).map((p) => (
-              <li key={p.sku}>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  aria-label={`Thêm ${p.sku}`}
-                  onClick={() => {
-                    setRows((cur) => mergeRows(cur, [{ key: p.sku, sku: p.sku, name: p.name, unit: p.unitName, raw: '', note: '' }]))
-                    setSearch('')
-                  }}
-                >
-                  <Plus /> {p.sku} · {p.name}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <MaxSearchDropdown shop={shop} rows={rows} onRows={setRows} suggested={suggested} />
+      <p className="text-sm text-muted-foreground">Phiếu có {total} mã{willSend > 0 ? ` · sẽ gửi ${willSend}` : ''}</p>
       <DataTable framed className="max-h-[60vh]">
         <TableHeader>
           <TableRow>
