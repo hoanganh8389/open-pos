@@ -12,6 +12,11 @@
  * Viettel. Không bắn lại cả hook `tgs_pos_return_committed`: hook đó còn có
  * TGS_POS_Return_Payment nghe để lập phiếu chi hoàn tiền — với React, phiếu chi đã
  * có ở open-ketoan, bắn lại sẽ chi tiền hai lần.
+ *
+ * Phiếu hoàn React hiện về WP qua cầu nối open-ketoan-bridge (sự kiện
+ * pos.return.recorded → TGS_Acc_Ledger_Mirror), cầu nối bắn `tgs_acc_ledger_mirrored`
+ * (đang ở đúng site, sau COMMIT) chứ không bắn `tgs_pos_ledger_mirrored` — nên nghe cả
+ * hai. Mỗi phiếu hoàn chỉ đi một đường; bộ xử lý Viettel tự chống trùng theo phiếu hoàn.
  */
 
 if (!defined('ABSPATH')) {
@@ -23,6 +28,8 @@ class TGS_POS_Mirror_Tax_Adjust
     public static function init()
     {
         add_action('tgs_pos_ledger_mirrored', [__CLASS__, 'on_mirrored'], 10, 3);
+        // Cầu nối: ($entity, $ledger_ids, $pg_id, $blog_id) — site đã được chuyển sẵn.
+        add_action('tgs_acc_ledger_mirrored', [__CLASS__, 'on_mirrored'], 10, 3);
     }
 
     /**

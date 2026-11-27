@@ -4,16 +4,18 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { ReturnRow } from './returnRows'
 import { CONDITION_LABEL } from './returnErrors'
+import { ReturnTaxButtons } from '@/features/einvoice/TaxButtons'
 
 // Chi tiết phiếu hoàn (POS cũ #return-detail-modal ở pos-return-history.php): mã + giờ, đơn gốc, khách, SĐT, hàng hoàn
 // (mã, số lượng, tiền), số món, tổng tiền, lý do. Dữ liệu có sẵn trên dòng danh sách nên không gọi API. Thu ngân: phiếu
 // của module không ghi nên bỏ; thay bằng "Hoàn bằng" và shop bán đơn gốc (đơn shop khác cùng MST, #22).
+// [2026-11-27 05:30 PM Võ Hoàng] Nút thuế theo trạng thái phiếu điều chỉnh (ReturnTaxButtons): đã lên thuế → dấu + PDF, chờ gửi → gửi (đóng góp)
 
 export function ReturnDetailDialog({ row, onClose, onOpenOrder }: { row: ReturnRow | null; onClose: () => void; onOpenOrder: (orderId: string) => void }) {
   const r = row?.ret
   return (
     <Dialog open={!!row} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-2xl">
         {row && r && (
           <>
             <DialogHeader>
@@ -68,7 +70,8 @@ export function ReturnDetailDialog({ row, onClose, onOpenOrder }: { row: ReturnR
                 </div>
               )}
             </div>
-            <DialogFooter>
+            <DialogFooter className="flex-wrap gap-2">
+              <ReturnTaxButtons returnId={r.id} returnCode={row.code} />
               <Button variant="outline" onClick={() => onOpenOrder(row.orderId)}>
                 Xem đơn gốc
               </Button>

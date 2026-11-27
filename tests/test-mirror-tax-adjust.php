@@ -16,6 +16,7 @@ function check($name, $ok, $extra = '') { global $pass, $fail; if ($ok) { $pass+
 
 switch_to_blog(2);
 check('hook mirrored có người nghe', has_action('tgs_pos_ledger_mirrored', ['TGS_POS_Mirror_Tax_Adjust', 'on_mirrored']) !== false);
+check('hook của cầu nối (phiếu hoàn React qua bridge) có người nghe', has_action('tgs_acc_ledger_mirrored', ['TGS_POS_Mirror_Tax_Adjust', 'on_mirrored']) !== false);
 check('chứng từ không phải hoàn → bỏ qua', TGS_POS_Mirror_Tax_Adjust::on_mirrored('order', ['sale' => 1]) === null);
 check('thiếu id phiếu hoàn → bỏ qua', TGS_POS_Mirror_Tax_Adjust::on_mirrored('return', ['refund' => 5]) === null);
 check('phiếu hoàn không có trong sổ → bỏ qua', TGS_POS_Mirror_Tax_Adjust::on_mirrored('return', ['return' => 999999999]) === null);

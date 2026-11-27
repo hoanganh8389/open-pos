@@ -20,6 +20,7 @@ import { printReceipt } from '@/features/receipt/printReceipt'
 import { ReturnDialog } from '@/features/returns/ReturnDialog'
 import { QrDialog } from '@/features/checkout/QrDialog'
 import { EinvoiceDialog } from '@/features/einvoice/EinvoiceDialog'
+import { SaleTaxButtons } from '@/features/einvoice/TaxButtons'
 
 // Chi tiết đơn (POS cũ: get_order_detail): dòng hàng kèm tiền giảm từng CTKM, bill Z, thanh toán; in lại; hoàn hàng;
 // chuyển dòng 0đ sang bill Z (một chiều, như POS cũ).
@@ -171,7 +172,7 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
               </div>
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="flex-wrap gap-2">
             <Button variant="outline" disabled={!o} onClick={print}>
               <Printer /> In lại
             </Button>
@@ -180,9 +181,14 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
                 <QrCode /> Mở QR
               </Button>
             )}
-            <Button variant="outline" disabled={o?.status !== 'completed'} onClick={() => setEinvoiceOpen(true)}>
-              Hoá đơn điện tử
-            </Button>
+            {/* [2026-11-27 05:30 PM Võ Hoàng] Đã lên thuế → dấu "Đã lên thuế · số" + PDF; chưa → gửi / gửi lại (đóng góp) */}
+            {o ? (
+              <SaleTaxButtons orderId={o.id} enabled={o.status === 'completed'} onSend={() => setEinvoiceOpen(true)} />
+            ) : (
+              <Button variant="outline" disabled>
+                Hoá đơn điện tử
+              </Button>
+            )}
             <Button variant="outline" disabled={o?.status !== 'completed'} onClick={() => o && setReturning(o.id)}>
               <Undo2 /> Hoàn hàng
             </Button>
@@ -204,6 +210,7 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
           setEinvoiceOpen(false)
           setEinvoiceMsg(undefined)
           void queryClient.invalidateQueries({ queryKey: ['orders', 'detail', o?.id] })
+          void queryClient.invalidateQueries({ queryKey: ['einvoiceSale', o?.id] })
         }}
       />
       <QrDialog
