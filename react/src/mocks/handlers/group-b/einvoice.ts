@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import { taxBuyerRequirement, uuidv7 } from '@tgs/pos-core'
-import { AJAX_ENDPOINT, einvoiceSaleUrl, validTaxCode, type EinvoiceItem, type EinvoiceReview } from '@/api/einvoice'
+import { AJAX_ENDPOINT, einvoiceReturnUrl, einvoiceSaleUrl, validTaxCode, type EinvoiceItem, type EinvoiceReview } from '@/api/einvoice'
 import { wpRestUrl } from '@/api/wpRest'
 import { fallbackUrl } from '@/features/fallback/store'
 import type { InvoiceBuyer, Order, OrderLine } from '@/api/types'
@@ -78,6 +78,10 @@ const restErr = (data: Record<string, unknown>, status = 422) =>
 
 export const einvoiceHandlers = [
   // tgs_pos: đơn PG → phiếu bán bản sao
+  // Phiếu hoàn: bản giả chưa dựng hàng chờ điều chỉnh → báo đã đồng bộ, chưa có phiếu điều chỉnh.
+  http.get(einvoiceReturnUrl(), ({ params }) =>
+    HttpResponse.json({ returnId: String(params.returnId), returnLedgerId: null, saleLedgerId: null, mirrored: false, saleInvoice: null, adjustment: null }),
+  ),
   http.get(einvoiceSaleUrl(), ({ params }) => {
     // Bản sao chính thức, hoặc bản dự phòng WP đã ghi (D4): hoá đơn phát hành được trong ngày.
     const order = db.orders.get(String(params.orderId)) ?? db.fallbackOrders.get(String(params.orderId))
