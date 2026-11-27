@@ -34,9 +34,15 @@ const res: CoreEvaluate = {
 describe('Khuyến mại do Core tính (NT-BH-003)', () => {
   it('thân gọi evaluate: quy về đơn vị nhỏ nhất, bỏ dòng giảm tay, kèm chi nhánh + kênh', () => {
     expect(coreEvaluateBody(tab, 'CN01', '2026-11-12', { time: '19:00', weekday: 5 })).toEqual({
-      docDate: '2026-11-12', branchCode: 'CN01', channel: 'pos', at: { time: '19:00', weekday: 5 },
+      docDate: '2026-11-12', branchCode: 'CN01', channel: 'pos', at: { time: '19:00', weekday: 5 }, orderType: 'retail',
       lines: [{ lineKey: 'l1', sku: 'SUA330', qty: 4, price: 330_000 }, { lineKey: 'l2', sku: 'SUA900', qty: 2, price: 900_000 }],
     })
+  })
+
+  // NT-BH-049: quà lựa chọn — quà thu ngân đã chọn theo chương trình đi kèm thân evaluate.
+  it('thân gọi evaluate kèm giftChoice khi đã chọn quà', () => {
+    const t = { ...tab, promo: { selected: {}, coupons: [], cartSig: '', coreGiftChoice: { 'KM-QUA': ['Q2'] } } } as unknown as InvoiceTab
+    expect(coreEvaluateBody(t, 'CN01', '2026-11-12', { time: '19:00', weekday: 5 })).toMatchObject({ orderType: 'retail', giftChoice: { 'KM-QUA': ['Q2'] } })
   })
 
   it('kết quả Core → dòng quà 0đ + tiền giảm; dòng đơn mang policyRef, đơn mang policyRefs của chương trình có dòng', () => {
