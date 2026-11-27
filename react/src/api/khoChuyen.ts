@@ -2,6 +2,7 @@
 import type { components } from './schema'
 import { wpRest } from './wpRest'
 import { deNghiReady, dnDetail, dnList } from './deNghiKetoan'
+import { ktTransfer, ktTransferAction, ktTransfers, transferReady } from './khoChuyenKetoan'
 
 // REST tgs_pos (namespace tgs-pos/v1, TGS_POS_Kho_Chuyen_Rest) — mỗi đường chạy ĐÚNG handler AJAX cũ của trang (cùng kiểm tra, mật
 // khẩu, lớp dịch vụ, bảng), trả nguyên `data` của AJAX (khoá snake_case). Kiểu sinh từ openapi/pos.yaml (`npm run gen:api`).
@@ -45,18 +46,26 @@ export type TransferRequestQuery = {
 
 /** Thao tác trên một phiếu chuyển kho (đường POST /internal-transfers/{id}/{op}). */
 export type TransferOp =
-  | { op: 'approve'; note?: string }
+  | { op: 'approve'; note?: string; /** Chỉ phiếu kế toán: số thực nhận theo item_id (thiếu = nhận đủ). */ received?: Record<string, number> }
   | { op: 'reject'; password: string; reason?: string }
   | { op: 'restore'; password: string }
   | { op: 'unapprove'; password: string }
   | { op: 'notes'; note: string; item_notes: Record<string, string> }
 
 export const khoChuyen = {
-  transfers: (q: TransferQuery, signal?: AbortSignal) => wpRest<TransferList>('/internal-transfers', { query: q, signal }),
-  transfer: (id: number, signal?: AbortSignal) => wpRest<TransferDetail>(`/internal-transfers/${id}`, { signal }),
-  transferAction: (id: number, { op, ...body }: TransferOp) =>
-    wpRest<TransferActionResult>(`/internal-transfers/${id}/${op}`, { method: 'POST', body }),
-  transferLog: (signal?: AbortSignal) => wpRest<TransferLog>('/internal-transfers/log', { query: { limit: 300 }, signal }),
+  // [2026-11-28 Võ Hoàng] nối kế toán thì danh sách / chi tiết / nhận / từ chối là phiếu KHO01 của kế toán; nhật ký website không áp dụng (đóng góp)
+  transfers: (q: TransferQuery, signal?: AbortSignal) =>
+    transferReady() ? ktTransfers(q, signal) : wpRest<TransferList>('/internal-transfers', { query: q, signal }),
+  transfer: (id: number, signal?: AbortSignal) =>
+    transferReady() ? ktTransfer(id, signal) : wpRest<TransferDetail>(`/internal-transfers/${id}`, { signal }),
+  transferAction: (id: number, action: TransferOp) => {
+    if (transferReady()) return ktTransferAction(id, action)
+    const { op, ...body } = action
+    if (op === 'approve') delete (body as { received?: unknown }).received
+    return wpRest<TransferActionResult>(`/internal-transfers/${id}/${op}`, { method: 'POST', body })
+  },
+  transferLog: (signal?: AbortSignal) =>
+    transferReady() ? Promise.resolve<TransferLog>({ rows: [], count: 0 }) : wpRest<TransferLog>('/internal-transfers/log', { query: { limit: 300 }, signal }),
   transferReport: (q: Omit<TransferQuery, 'per_page'> & { per_page?: number }, signal?: AbortSignal) =>
     wpRest<TransferReport>('/internal-transfers/report', { query: q, signal }),
 

@@ -4,6 +4,7 @@ import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, BookOpen, Filter } from 'l
 import { toast } from 'sonner'
 import type { TransferItem, TransferOp, TransferQuery, TransferTicket } from '@/api/khoChuyen'
 import { useTransferAction, useTransferDetail, useTransfers } from '@/api/hooks/khoChuyen'
+import { transferReady } from '@/api/khoChuyenKetoan'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -24,6 +25,8 @@ import { TransferLogPanel } from './TransferLogPage'
 // ngày quanh hôm nay, nút Hôm nay), máy chủ phân trang 50 phiếu; bấm phiếu → màn chi tiết thay danh sách: thông tin phiếu, ghi
 // chú chung + ghi chú từng dòng (Lưu ghi chú), nút Duyệt xuất / Duyệt nhận, Hủy phiếu, Khôi phục, Quay lại chờ duyệt theo quyền
 // máy chủ trả (can_*). Hủy / khôi phục / quay lại cần mật khẩu (máy chủ kiểm). Nút "Nhật ký thay đổi" mở nhật ký 10 ngày.
+// [2026-11-28 Võ Hoàng] Nối kế toán (api/khoChuyenKetoan.ts): phiếu là KHO01 — phiếu về shop đang chuyển thì nhập số thực nhận từng dòng rồi
+// Duyệt nhận hàng, hoặc Từ chối (lý do, không mật khẩu — kế toán gác bằng quyền); không có nhật ký website, không có giá trị (đóng góp)
 
 const PER_PAGE = 50
 const COLS = 10
@@ -35,7 +38,8 @@ export default function InternalTransfersPage() {
   const [draft, setDraft] = useState({ from: isoOffset(-3), to: isoOffset(3) })
   const [q, setQ] = useState<TransferQuery>({ direction: 'all', status: 'all', date_from: draft.from, date_to: draft.to, page: 1, per_page: PER_PAGE })
   const [openId, setOpenId] = useState<number | null>(null)
-  const [logOpen, setLogOpen] = useState(() => typeof location !== 'undefined' && location.hash === '#nhat-ky')
+  const kt = transferReady()
+  const [logOpen, setLogOpen] = useState(() => !kt && typeof location !== 'undefined' && location.hash === '#nhat-ky')
   const list = useTransfers(q)
   const items = list.data?.items ?? []
   const summary = list.data?.summary
@@ -78,13 +82,19 @@ export default function InternalTransfersPage() {
   return (
     <PageShell
       title="Phiếu chuyển kho"
-      note="Phiếu chuyển kho nội bộ giữa các shop: duyệt xuất trừ tồn bên đi, duyệt nhận cộng tồn bên đến."
+      note={
+        kt
+          ? 'Phiếu chuyển kho (KHO01) của kế toán: đề nghị được duyệt thì hàng xuất đi, shop nhận kiểm hàng rồi bấm Duyệt nhận hàng để cộng tồn.'
+          : 'Phiếu chuyển kho nội bộ giữa các shop: duyệt xuất trừ tồn bên đi, duyệt nhận cộng tồn bên đến.'
+      }
       actions={
         <>
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
-          <Button size="sm" variant="outline" onClick={() => setLogOpen(true)} title="Xem nhật ký đồng bộ & thay đổi (10 ngày gần nhất)">
-            <BookOpen /> Nhật ký thay đổi
-          </Button>
+          {!kt && (
+            <Button size="sm" variant="outline" onClick={() => setLogOpen(true)} title="Xem nhật ký đồng bộ & thay đổi (10 ngày gần nhất)">
+              <BookOpen /> Nhật ký thay đổi
+            </Button>
+          )}
         </>
       }
       filters={
@@ -246,6 +256,14 @@ function DetailBody({ ticket: t, items, onDone }: { ticket: TransferTicket; item
   const [note, setNote] = useState(t.note ?? '')
   const [lineNotes, setLineNotes] = useState<Record<string, string>>(() => Object.fromEntries(items.map((it) => [String(it.item_id), it.note ?? ''])))
   const [ask, setAsk] = useState<Pending | null>(null)
+  const kt = t.code_source === 'KHO01' && transferReady()
+  // Số thực nhận (chỉ phiếu kế toán đang chờ shop nhận): mặc định nhận đủ.
+  const receiving = kt && !!t.can_approve
+  const [got, setGot] = useState<Record<string, string>>(() => Object.fromEntries(items.map((it) => [String(it.item_id), String(it.quantity)])))
+  const gotOf = (it: TransferItem) => Number(got[String(it.item_id)])
+  const badGot = receiving
+    ? items.filter((it) => (got[String(it.item_id)] ?? '') === '' || !Number.isFinite(gotOf(it)) || gotOf(it) < 0 || gotOf(it) > it.quantity)
+    : []
   const canEdit = !!t.can_edit_note
   const isOut = t.direction === 'out'
   const line = `${t.code} · ${t.flow ?? ''}: ${t.partner_name ?? ''}`
@@ -273,7 +291,23 @@ function DetailBody({ ticket: t, items, onDone }: { ticket: TransferTicket; item
   }
 
   const buttons: { key: string; label: string; variant: 'default' | 'outline' | 'destructive'; pending: Pending }[] = []
-  if (t.can_reject)
+  if (t.can_reject && kt)
+    buttons.push({
+      key: 'reject',
+      label: 'Từ chối nhận',
+      variant: 'destructive',
+      pending: {
+        options: {
+          title: 'Từ chối nhận phiếu này?',
+          message: `${line}\n\nHàng không vào tồn shop, trả về tồn shop gửi. Ghi lý do để kế toán và shop gửi biết.`,
+          confirmLabel: 'Từ chối nhận',
+          danger: true,
+          reasonLabel: 'Lý do từ chối',
+        },
+        run: (a) => ({ op: 'reject', password: '', reason: a.reason }),
+      },
+    })
+  else if (t.can_reject)
     buttons.push({
       key: 'reject',
       label: 'Hủy phiếu',
@@ -319,7 +353,27 @@ function DetailBody({ ticket: t, items, onDone }: { ticket: TransferTicket; item
         run: (a) => ({ op: 'unapprove', password: a.password }),
       },
     })
-  if (t.can_approve)
+  const short = receiving ? items.filter((it) => gotOf(it) < it.quantity) : []
+  if (t.can_approve && kt)
+    buttons.push({
+      key: 'approve',
+      label: 'Duyệt nhận hàng',
+      variant: 'default',
+      pending: {
+        options: {
+          title: 'Duyệt nhận hàng?',
+          message: `${line}\n\n${
+            short.length
+              ? `Nhận THIẾU ${short.length} dòng: ${short.map((it) => `${it.sku} ${num(gotOf(it))}/${num(it.quantity)}`).join(', ')}. Phần thiếu kế toán xử lý.`
+              : 'Nhận đủ số lượng trên phiếu.'
+          } Sau khi duyệt, hàng được cộng vào tồn kho của shop.`,
+          confirmLabel: 'Duyệt nhận hàng',
+          reasonLabel: 'Ghi chú nhận hàng',
+        },
+        run: (a) => ({ op: 'approve', note: a.reason, received: Object.fromEntries(items.map((it) => [String(it.item_id), gotOf(it)])) }),
+      },
+    })
+  else if (t.can_approve)
     buttons.push({
       key: 'approve',
       label: t.action_label || (isOut ? 'Duyệt xuất hàng' : 'Duyệt nhận hàng'),
@@ -343,7 +397,14 @@ function DetailBody({ ticket: t, items, onDone }: { ticket: TransferTicket; item
           </Button>
         )}
         {buttons.map((b) => (
-          <Button key={b.key} size="sm" variant={b.variant} onClick={() => setAsk(b.pending)} disabled={action.isPending}>
+          <Button
+            key={b.key}
+            size="sm"
+            variant={b.variant}
+            onClick={() => setAsk(b.pending)}
+            disabled={action.isPending || (b.key === 'approve' && badGot.length > 0)}
+            title={b.key === 'approve' && badGot.length > 0 ? 'Số thực nhận phải từ 0 đến số trên phiếu' : undefined}
+          >
             {b.label}
           </Button>
         ))}
@@ -363,7 +424,7 @@ function DetailBody({ ticket: t, items, onDone }: { ticket: TransferTicket; item
           </Info>
           <Info label="Số dòng hàng">{num(t.line_count)}</Info>
           <Info label="Tổng số lượng">{num(t.total_quantity)}</Info>
-          <Info label="Giá trị">{money(t.total_amount)}</Info>
+          {t.total_amount != null && <Info label="Giá trị">{money(t.total_amount)}</Info>}
           <Info label="Chứng từ">{t.code_source || '—'}</Info>
         </dl>
         {t.state_hint && <p className="text-xs text-muted-foreground">{t.state_hint}</p>}
@@ -390,12 +451,13 @@ function DetailBody({ ticket: t, items, onDone }: { ticket: TransferTicket; item
               <TableHead>Tên hàng</TableHead>
               <TableHead>ĐVT</TableHead>
               <TableHead className="text-right">Số lượng</TableHead>
+              {kt && <TableHead className="w-28 text-right">Thực nhận</TableHead>}
               <TableHead>HSD</TableHead>
               <TableHead className="w-60">Ghi chú dòng</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {items.length === 0 && <EmptyRow colSpan={7}>Phiếu chưa có dòng hàng nào.</EmptyRow>}
+            {items.length === 0 && <EmptyRow colSpan={kt ? 8 : 7}>Phiếu chưa có dòng hàng nào.</EmptyRow>}
             {items.map((it, i) => (
               <TableRow key={it.item_id}>
                 <TableCell className="text-center">{i + 1}</TableCell>
@@ -410,6 +472,27 @@ function DetailBody({ ticket: t, items, onDone }: { ticket: TransferTicket; item
                 </TableCell>
                 <TableCell>{it.unit}</TableCell>
                 <TableCell className="text-right">{num(it.quantity)}</TableCell>
+                {kt && (
+                  <TableCell className="text-right">
+                    {receiving ? (
+                      <Input
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        max={it.quantity}
+                        aria-label={`Thực nhận dòng ${i + 1}`}
+                        aria-invalid={badGot.includes(it) || undefined}
+                        className="h-7 text-right"
+                        value={got[String(it.item_id)] ?? ''}
+                        onChange={(e) => setGot((x) => ({ ...x, [String(it.item_id)]: e.target.value }))}
+                      />
+                    ) : it.received_qty == null ? (
+                      '—'
+                    ) : (
+                      <span className={cn(it.received_qty < it.quantity && 'font-semibold text-warning')}>{num(it.received_qty)}</span>
+                    )}
+                  </TableCell>
+                )}
                 <TableCell>{it.exp_date ? `HSD ${it.exp_date}` : '—'}</TableCell>
                 <TableCell>
                   {canEdit ? (
@@ -431,7 +514,7 @@ function DetailBody({ ticket: t, items, onDone }: { ticket: TransferTicket; item
               <TableCell className="text-center">{num(items.length)}</TableCell>
               <TableCell colSpan={3} />
               <TableCell className="text-right">{num(t.total_quantity)}</TableCell>
-              <TableCell colSpan={2} />
+              <TableCell colSpan={kt ? 3 : 2} />
             </TableRow>
           </TableFooter>
         </DataTable>
