@@ -610,6 +610,26 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
     }
 
     /**
+     * [2026-11-28 10:45 AM Võ Hoàng] NT-BH-055 — phân quyền theo tài khoản: quản trị (mặc định quản trị mạng WordPress, mở rộng bằng bộ
+     * lọc `tgs_pos_ticket_is_admin`) nhận thêm `pos:report` → báo cáo máy bán xem mọi chi nhánh; nhân viên chỉ `pos:sell` → kế toán giới
+     * hạn theo chi nhánh của tài khoản (đã mở ca / đã bán / gán ở Phân quyền). Vé vẫn mang `branch_code` của shop (đóng góp)
+     */
+    public static function is_admin_ticket($u)
+    {
+        $admin = function_exists('is_super_admin') && is_super_admin((int) $u->ID);
+        return (bool) apply_filters('tgs_pos_ticket_is_admin', $admin, $u);
+    }
+
+    private static function ticket_perms($u)
+    {
+        $perms = self::default_perms();
+        if ($perms && self::is_admin_ticket($u)) {
+            $perms[] = 'pos:report';
+        }
+        return array_values(array_unique($perms));
+    }
+
+    /**
      * Cùng khuôn vé của Cổng kế toán: base64url(JSON) . base64url(HMAC-SHA256).
      * [2026-11-26 Võ Hoàng] Theo bizcity_identity@1 (cổng mới, TGS_Acc_Embed::ticket): thêm `sub` = wp:<ID người dùng> (kế toán khớp
      * người dùng theo sub trước email) và `aud` = TGS_Acc_Config::sso_aud() (kế toán từ chối vé có aud sai — cổng cũ không có hàm
@@ -634,7 +654,7 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
             'branch_code' => self::branch_code(),
             'branch_name' => (string) get_bloginfo('name'),
             'login'       => (string) $u->user_login,
-            'perms'       => array_values((array) apply_filters('tgs_pos_react_ticket_perms', self::default_perms(), $u)),
+            'perms'       => array_values((array) apply_filters('tgs_pos_react_ticket_perms', self::ticket_perms($u), $u)),
             'tenant'      => $tenant !== '' ? $tenant : null,
             'iat'         => $now,
             'exp'         => $now + self::TICKET_TTL,
