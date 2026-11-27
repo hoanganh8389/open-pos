@@ -6,10 +6,11 @@ import { api } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { isLocked, type InvoiceTab } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
-import { voucherLabel, type ShopVoucher, type ShopVoucherResult } from './shopVoucher'
+import { voucherFace, voucherLabel, type ShopVoucher, type ShopVoucherResult } from './shopVoucher'
 
 // Voucher TGS / hãng của khách (kế toán NT-BH-026): nhập mã hoặc chọn trong danh sách voucher còn hạn của khách. Voucher gắn SĐT khách
 // nên chỉ hiện khi đã chọn khách. Máy chủ kiểm lại khi nhận đơn.
+// NT-BH-050: voucher % hiện "Giảm 10%, tối đa 50.000đ"; mã lô không gắn SĐT nhập ở ô mã (vẫn cần chọn khách — đếm giới hạn mỗi khách).
 
 const fetchVouchers = (q: { phone?: string; customer?: string; code?: string; skus: string; total: number }) =>
   api.get<ShopVoucher[]>('/pos/vouchers/customer', { ...q })
@@ -69,7 +70,7 @@ export function VoucherPanel({ tab, applied }: { tab: InvoiceTab; applied: ShopV
           <div key={v.code} className="flex items-center gap-2 rounded-md border border-primary/50 bg-primary/5 px-2 py-1">
             <span className="flex-1">
               {use ? voucherLabel(use) : `Voucher ${v.code} (${v.campaignName})`}
-              {v.faceValue > (use?.amount ?? 0) && use && <span className="text-muted-foreground"> · phần dư {formatVnd(v.faceValue - use.amount)} mất</span>}
+              {use && voucherFace(v, applied.priced.lines) > use.amount && v.discountType !== 'percent' && <span className="text-muted-foreground"> · phần dư {formatVnd(v.faceValue - use.amount)} mất</span>}
               {err && <span className="block text-destructive">{err}</span>}
             </span>
             <Button size="xs" variant="outline" disabled={locked} aria-label={`Bỏ voucher ${v.code}`} onClick={() => toggle(v)}>Bỏ</Button>
@@ -79,7 +80,7 @@ export function VoucherPanel({ tab, applied }: { tab: InvoiceTab; applied: ShopV
       {available.map((v) => (
         <div key={v.code} className="flex items-center gap-2 rounded-md border px-2 py-1">
           <span className="flex-1 truncate">
-            <span className="font-mono">{v.code}</span> · {v.campaignName} · {formatVnd(v.faceValue)} · {v.issuer === 'brand' ? 'hãng' : 'TGS'}
+            <span className="font-mono">{v.code}</span> · {v.campaignName} · {v.valueLabel ?? formatVnd(v.faceValue)} · {v.issuer === 'brand' ? 'hãng' : 'TGS'}
             {v.expiresOn && <span className="text-muted-foreground"> · HSD {v.expiresOn}</span>}
             {!v.usable && <span className="block text-muted-foreground">{v.message}</span>}
           </span>
