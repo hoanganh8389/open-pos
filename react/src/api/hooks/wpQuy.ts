@@ -47,7 +47,7 @@ export function useCashTransfers() {
 }
 
 /** Form tạo / sửa: không đệm (mã phiếu xem trước, ca theo giờ, ngày hôm nay phải mới mỗi lần mở). */
-export function useCashTransferForm(editId: number, enabled = true) {
+export function useCashTransferForm(editId: number | string, enabled = true) {
   return useQuery({
     queryKey: ['cashTransfers', 'form', editId],
     queryFn: ({ signal }) => quyApi.transferForm(editId, signal),
@@ -60,7 +60,7 @@ export function useCashTransferForm(editId: number, enabled = true) {
   })
 }
 
-export function useSaveCashTransfer(editId: number) {
+export function useSaveCashTransfer(editId: number | string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (input: CashTransferInput) => quyApi.saveTransfer(input, editId),

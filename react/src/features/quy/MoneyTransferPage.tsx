@@ -26,7 +26,7 @@ export default function MoneyTransferPage() {
   const rows = q.data?.rows ?? []
   const [view, setView] = useState<CashTransferRow | null>(null)
   // null = đóng; 0 = tạo mới; > 0 = sửa phiếu.
-  const [formId, setFormId] = useState<number | null>(null)
+  const [formId, setFormId] = useState<number | string | null>(null)
 
   return (
     <PageShell
@@ -89,7 +89,7 @@ export default function MoneyTransferPage() {
                       variant="outline"
                       onClick={(e) => {
                         e.stopPropagation()
-                        setFormId(Number(r.ct_id))
+                        setFormId(typeof r.ct_id === 'number' || /^\d+$/.test(String(r.ct_id)) ? Number(r.ct_id) : String(r.ct_id))
                       }}
                     >
                       <Pencil /> Sửa
