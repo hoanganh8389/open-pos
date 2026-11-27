@@ -1,6 +1,7 @@
 // [2026-11-25 Võ Hoàng] API WP của 4 màn kho: báo cáo tồn kho, sổ kho theo mặt hàng, thẻ kho chi tiết, phiếu xuất điều chỉnh (đóng góp)
 import type { components } from './schema'
 import { wpRest } from './wpRest'
+import { ketoanLedger, ketoanLedgerReady } from './soKhoKetoan'
 
 // REST tgs_pos (namespace tgs-pos/v1, TGS_POS_Kho_Ton_Xuat_Rest), kiểu sinh từ openapi/pos.yaml (`npm run gen:api`):
 //   GET  /stock-report · /stock-report/moved · /stock-ledger · /stock-card · /stock-card/doc/{id} — gọi thẳng hàm dịch vụ mà AJAX cũ gọi
@@ -36,7 +37,10 @@ export type AdjListQuery = { page: number; code?: string; reason?: string; statu
 export const khoTonXuat = {
   stockReport: (signal?: AbortSignal) => wpRest.get<StockReport>('/stock-report', undefined, signal),
   movedSkus: (r: Range, signal?: AbortSignal) => wpRest.get<MovedSkus>('/stock-report/moved', r, signal),
-  ledger: (r: Range, signal?: AbortSignal) => wpRest.get<LedgerReport>('/stock-ledger', r, signal),
+  // [2026-11-28 Võ Hoàng] Sổ kho theo mặt hàng: nối kế toán thì đọc MH24 của kế toán (sổ kho website thiếu nghiệp vụ lập ở kế toán);
+  // máy chưa nối kế toán (API giả / POS cũ) vẫn đọc sổ website như trước (đóng góp)
+  ledger: (r: Range, signal?: AbortSignal) =>
+    ketoanLedgerReady() ? ketoanLedger(r, signal) : wpRest.get<LedgerReport>('/stock-ledger', r, signal),
   stockCard: (q: Range & { sku: string }, signal?: AbortSignal) => wpRest.get<StockCard>('/stock-card', q, signal),
   stockDoc: (ledgerId: number, signal?: AbortSignal) => wpRest.get<StockDoc>(`/stock-card/doc/${ledgerId}`, undefined, signal),
   searchSku: (query: string, signal?: AbortSignal) => wpRest.get<SkuSearch>('/stock-card/search', { query }, signal),

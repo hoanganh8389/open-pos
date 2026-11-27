@@ -79,9 +79,9 @@ export function stockTotals(rows: readonly StockRow[]) {
 /** "Xuất đầy đủ": mọi cột của bảng đang hiện. */
 export function stockSheetRows(rows: readonly StockRow[]): SheetCell[][] {
   return [
-    ['STT', 'Mã hàng', 'Tên hàng', 'Alias', 'Số lượng (ĐVT nhỏ nhất)', 'SL theo ĐVT bán', 'ĐG CB', 'Thành tiền', 'SL đi đường', 'Tồn max', 'SL cần nhập', 'ĐVT CB'],
+    ['STT', 'Mã hàng', 'Tên hàng', 'Alias', 'Số lượng (ĐVT nhỏ nhất)', 'SL theo ĐVT bán', 'Giá bán', 'SL đi đường', 'Tồn max', 'SL cần nhập', 'ĐVT CB'],
     ...rows.map((r, i) => [
-      i + 1, String(r.sku), r.name, r.alias ?? '', Number(r.qty) || 0, r.sale_qty_text ?? '', Number(r.price) || 0, Number(r.amount) || 0,
+      i + 1, String(r.sku), r.name, r.alias ?? '', Number(r.qty) || 0, r.sale_qty_text ?? '', Number(r.price) || 0,
       Number(r.in_transit) || 0, r.max ?? '', r.need ?? '', r.unit,
     ]),
   ]
@@ -143,11 +143,11 @@ export function ledgerSheetRows(rows: readonly LedgerRow[]): SheetCell[][] {
 
 export function stockCardSheetRows(card: StockCard): SheetCell[][] {
   return [
-    ['STT', 'Ngày', 'Phiếu', 'Diễn giải', 'Nhập', 'Xuất', 'ĐG CB', 'Tồn lũy kế'],
-    ['', '', '', 'Tồn đầu kỳ', '', '', '', Number(card.ton_dau) || 0],
+    ['STT', 'Ngày', 'Phiếu', 'Diễn giải', 'Nhập', 'Xuất', 'Tồn lũy kế'],
+    ['', '', '', 'Tồn đầu kỳ', '', '', Number(card.ton_dau) || 0],
     ...card.rows.map((r, i) => [
       i + 1, viDateTime(r.ngay), r.phieu, r.dien_giai, Number(r.nhap) > 0 ? Number(r.nhap) : '', Number(r.xuat) > 0 ? Number(r.xuat) : '',
-      Number(r.don_gia) > 0 ? Number(r.don_gia) : '', Number(r.ton_luy_ke) || 0,
+      Number(r.ton_luy_ke) || 0,
     ]),
   ]
 }
