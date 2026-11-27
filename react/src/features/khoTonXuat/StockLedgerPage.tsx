@@ -1,8 +1,10 @@
 // [2026-11-25 Võ Hoàng] Màn Sổ kho theo mặt hàng (thay pos-stock-ledger.php, số liệu sổ kho website như trang cũ) (đóng góp)
+// [2026-11-28 Võ Hoàng] Nối kế toán: số liệu lấy MH24 của kế toán (api/soKhoKetoan.ts), không lấy sổ kho website nữa (đóng góp)
 import { useMemo, useState } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useLedger } from '@/api/hooks/khoTonXuat'
+import { ketoanLedgerReady } from '@/api/soKhoKetoan'
 import { Badge } from '@/components/ui/badge'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { localBusinessDate } from '@/features/checkout/checkout'
@@ -53,7 +55,7 @@ export default function StockLedgerPage() {
   return (
     <PageShell
       title="Sổ kho theo mặt hàng"
-      note="Bấm một dòng để xem thẻ kho chi tiết của mã hàng."
+      note={ketoanLedgerReady() ? 'Số liệu sổ kho của kế toán (như MH24). Bấm một dòng để xem thẻ kho chi tiết của mã hàng.' : 'Bấm một dòng để xem thẻ kho chi tiết của mã hàng.'}
       actions={
         <>
           <RefreshButton fetching={ledger.isFetching} onClick={() => void ledger.refetch()} />
