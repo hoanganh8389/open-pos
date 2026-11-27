@@ -1,18 +1,58 @@
+import { useState } from 'react'
+import { Loader2, ReceiptText } from 'lucide-react'
+import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
+import { ApiError } from '@/api/client'
+import { backofficeWp, type EinvoiceStatusRow } from '@/api/backofficeWp'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { ReturnRow } from './returnRows'
 import { CONDITION_LABEL } from './returnErrors'
+import { localBusinessDate } from '@/features/checkout/checkout'
+import { TaxStatusDetailDialog } from '@/features/einvoice/TaxStatusDetailDialog'
 
 // Chi tiết phiếu hoàn (POS cũ #return-detail-modal ở pos-return-history.php): mã + giờ, đơn gốc, khách, SĐT, hàng hoàn
 // (mã, số lượng, tiền), số món, tổng tiền, lý do. Dữ liệu có sẵn trên dòng danh sách nên không gọi API. Thu ngân: phiếu
 // của module không ghi nên bỏ; thay bằng "Hoàn bằng" và shop bán đơn gốc (đơn shop khác cùng MST, #22).
+// [2026-11-27 04:30 PM Võ Hoàng] Nút "Hoá đơn điều chỉnh" như nút "Hoá đơn điện tử" của phiếu bán: tìm dòng điều chỉnh của phiếu
+// hoàn ở danh sách gửi thuế (từ ngày hoàn đến hôm nay) rồi mở đúng hộp chi tiết của màn Gửi thuế (xem trước, gửi, PDF) (đóng góp)
+
+/** Dòng "Điều chỉnh giảm" của phiếu hoàn trong danh sách gửi thuế; null nếu website chưa lập phiếu điều chỉnh. */
+export async function findAdjustmentRow(code: string, createdAt: string): Promise<EinvoiceStatusRow | null> {
+  const d = new Date(createdAt)
+  const today = localBusinessDate()
+  // Danh sách lọc theo ngày lập phiếu điều chỉnh (luôn từ ngày hoàn trở đi; máy chủ có thể lưu giờ UTC nên lùi thêm một ngày).
+  const from = Number.isNaN(d.getTime()) ? today : localBusinessDate(new Date(d.getTime() - 86_400_000))
+  const list = await backofficeWp.einvoiceStatuses({ from: from > today ? today : from, to: today })
+  return list.items.find((i) => i.document_type === 'return_adjustment' && i.local_ledger_code === code) ?? null
+}
 
 export function ReturnDetailDialog({ row, onClose, onOpenOrder }: { row: ReturnRow | null; onClose: () => void; onOpenOrder: (orderId: string) => void }) {
   const r = row?.ret
+  const [tax, setTax] = useState<EinvoiceStatusRow | null>(null)
+  const [finding, setFinding] = useState(false)
+
+  async function openTax() {
+    if (!row || !r) return
+    setFinding(true)
+    try {
+      const found = await findAdjustmentRow(row.code, r.createdAt)
+      if (found) setTax(found)
+      else
+        toast.info(
+          `Phiếu hoàn ${row.code} chưa có phiếu điều chỉnh hoá đơn: website chưa nhận phiếu hoàn từ kế toán, hoặc đơn gốc không xuất hoá đơn thuế.`,
+        )
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Không tải được trạng thái gửi thuế.')
+    } finally {
+      setFinding(false)
+    }
+  }
+
   return (
-    <Dialog open={!!row} onOpenChange={(o) => !o && onClose()}>
+    <>
+    <Dialog open={!!row && !tax} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
         {row && r && (
           <>
@@ -72,12 +112,17 @@ export function ReturnDetailDialog({ row, onClose, onOpenOrder }: { row: ReturnR
               <Button variant="outline" onClick={() => onOpenOrder(row.orderId)}>
                 Xem đơn gốc
               </Button>
+              <Button variant="outline" disabled={finding} onClick={() => void openTax()}>
+                {finding ? <Loader2 className="animate-spin" /> : <ReceiptText />} Hoá đơn điều chỉnh
+              </Button>
               <Button onClick={onClose}>Đóng</Button>
             </DialogFooter>
           </>
         )}
       </DialogContent>
     </Dialog>
+    <TaxStatusDetailDialog item={tax} onClose={() => setTax(null)} />
+    </>
   )
 }
 
