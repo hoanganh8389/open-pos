@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Eraser, Filter, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { khoChuyen, type TransferRequestRow } from '@/api/khoChuyen'
+import { deNghiReady } from '@/api/deNghiKetoan'
 import { useDeleteAllTransferRequests, useTransferRequestDetail, useTransferRequests } from '@/api/hooks/khoChuyen'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -93,9 +94,12 @@ export default function TransferRequestsPage() {
           </Button>
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
           <ExportButton busy={exporting} onClick={() => void exportAll()} />
-          <Button size="sm" variant="destructive" title="Xóa vĩnh viễn toàn bộ phiếu đề nghị của shop này" onClick={() => setCleanup(true)}>
-            <Trash2 /> Xóa toàn bộ (làm sạch)
-          </Button>
+          {/* [2026-11-28 Võ Hoàng] NT-BH-056: đề nghị ở kế toán không xoá hàng loạt — ẩn nút khi máy bán nối kế toán (đóng góp) */}
+          {!deNghiReady() && (
+            <Button size="sm" variant="destructive" title="Xóa vĩnh viễn toàn bộ phiếu đề nghị của shop này" onClick={() => setCleanup(true)}>
+              <Trash2 /> Xóa toàn bộ (làm sạch)
+            </Button>
+          )}
         </>
       }
       filters={

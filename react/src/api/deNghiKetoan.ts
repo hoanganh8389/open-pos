@@ -1,0 +1,114 @@
+// [2026-11-28 Võ Hoàng] NT-BH-056: đề nghị điều chuyển của máy bán lập / xem ở KHO04 (module `de-nghi-dieu-chuyen`) của kế toán, thay bảng wp_global_po_adjustment (đóng góp)
+import { uuidv7 } from '@tgs/pos-core'
+import { localBusinessDate } from '@/features/checkout/checkout'
+import { KETOAN_MODULE, request } from './client'
+import { useSession } from './session'
+import type { Product } from './types'
+import type { RequestFormOptions, RequestInput, RequestProduct, RequestSaved } from './deNghi'
+import type { TransferRequestDetail, TransferRequestList, TransferRequestQuery, TransferRequestRow } from './khoChuyen'
+
+// Shop chạy POS React nối kế toán: đề nghị điều chuyển là phiếu KHO04 của kế toán (người duyệt ở kế toán bấm Duyệt → phiếu chuyển kho
+// KHO01). Vé máy bán mang de-nghi-dieu-chuyen:xem / :lap (không duyệt). Kết quả đổi sang khuôn cũ của màn (WpTransferRequest*) để giữ
+// form, bảng, lọc, Excel. Không có giá vốn: đơn giá dòng là giá bán của danh mục máy bán (tham khảo). Máy chưa nối kế toán vẫn gọi website.
+
+const M = '/de-nghi-dieu-chuyen'
+const PAGE = 50
+
+type Line = { lineKey: string; sku: string; name: string; unit: string; qty: number; stock: number; unitPrice: number | null; note: string; lotNo: string; expDate: string | null }
+type Phieu = {
+  id: string; docNo: string; docDate: string; branchCode: string; warehouseCode: string; toBranchCode: string; toBranchName: string
+  partner: { code: string; name: string } | null; reasonCode: string | null; staffName: string; note: string; lines: Line[]
+  totalItems: number; totalQty: number; status: string; statusLabel: string; version: number; transfer: { id: string; docNo: string } | null
+  createdByName: string; createdAt: string
+}
+type DanhMuc = { branchCode: string; branchName: string; warehouseCode: string; receiveBranches: { code: string; name: string; isParent: boolean }[] }
+type Hang = { sku: string; name: string; unit: string; active: boolean; stock: number }
+
+export const deNghiReady = () => KETOAN_MODULE && !!useSession.getState().branchCode
+const branch = () => useSession.getState().branchCode ?? ''
+const branchName = (code: string) => useSession.getState().branches?.find((b) => b.code === code)?.name ?? code
+
+const REASONS = [{ code: 'XCKho', label: 'Xuất chuyển kho' }]
+
+export async function dnOptions(signal?: AbortSignal): Promise<RequestFormOptions> {
+  const d = (await request<DanhMuc>(`${M}/danh-muc`, { query: { branchCode: branch() }, signal })).data
+  const nv = useSession.getState().user?.name ?? ''
+  return {
+    current_shop_name: d.branchName || branchName(d.branchCode), source_branch: d.branchCode, source_kho: d.warehouseCode,
+    nv_mapped: !!nv, nv_name: nv,
+    // srid = mã chi nhánh kế toán (form cũ bắt buộc srid; ở kế toán mã chi nhánh là khoá).
+    branches: d.receiveBranches.map((b) => ({ srid: b.code, code: b.code, name: b.name, is_parent: b.isParent })),
+    branches_source: 'ketoan', stock_source: 'ketoan', reasons: REASONS,
+  }
+}
+
+/** Tìm hàng: danh mục của máy bán, rồi tồn kho xuất (kho mặc định của chi nhánh) ở kế toán. Mã ngừng dùng bỏ ra. */
+export async function dnProducts(query: string, signal?: AbortSignal): Promise<RequestProduct[]> {
+  const found = (await request<Product[]>('/pos/catalog/search', { query: { q: query }, signal })).data.slice(0, 20)
+  if (!found.length) return []
+  const items = (await request<{ items: Hang[] }>(`${M}/hang`, { query: { branchCode: branch(), skus: found.map((p) => p.sku).join(',') }, signal })).data.items
+  const by = new Map(items.map((h) => [h.sku, h]))
+  return found.flatMap((p) => {
+    const h = by.get(p.sku)
+    if (h && !h.active) return []
+    return [{ sku: p.sku, barcode_main: p.barcode, name: h?.name || p.name, unit: h?.unit || p.unitName, unit_price: Number(p.price) || 0, qty: h?.stock ?? 0 }]
+  })
+}
+
+const editable = (p: Phieu) => p.status === 'pending' && p.branchCode === branch() && p.docDate === localBusinessDate()
+
+const toRow = (p: Phieu): TransferRequestRow => ({
+  po_id: Number(p.id), po_code: p.docNo, status: p.status,
+  request_blog_name: branchName(p.branchCode), transfer_blog_name: branchName(p.branchCode), receive_blog_name: p.toBranchName,
+  htsoft_branch_to_code: p.toBranchCode, htsoft_branch_to_name: p.toBranchName, total_items: p.totalItems, total_quantity: p.totalQty,
+  note: p.note, created_at: p.createdAt, editable: editable(p), transfer_code: p.transfer?.docNo ?? '',
+})
+
+const has = (v: unknown, needle?: string) => !needle?.trim() || String(v ?? '').toLowerCase().includes(needle.trim().toLowerCase())
+
+/** Đề nghị shop là bên gửi hoặc bên nhận (như máy bán cũ); lọc cột + chia trang 50 ở máy. */
+export async function dnList(q: TransferRequestQuery, signal?: AbortSignal): Promise<TransferRequestList> {
+  const query = { branchCodes: branch(), side: 'both', from: q.created_from || undefined, to: q.created_to || undefined, status: q.status || undefined }
+  const res = await request<{ items: Phieu[] }>(`${M}/phieu`, { query, signal })
+  const rows = res.data.items.map(toRow).filter((r) =>
+    has(r.po_code, q.code) && has(`${r.request_blog_name}`, q.from_shop) && has(`${r.htsoft_branch_to_code} ${r.htsoft_branch_to_name}`, q.to_shop))
+  const total = rows.length
+  const pages = Math.max(1, Math.ceil(total / PAGE))
+  const page = Math.min(Math.max(1, q.page), pages)
+  return { rows: rows.slice((page - 1) * PAGE, page * PAGE), pagination: { page, per_page: PAGE, total, total_pages: pages } as never }
+}
+
+async function getPhieu(id: number | string, signal?: AbortSignal): Promise<Phieu> {
+  return (await request<Phieu>(`${M}/phieu/${encodeURIComponent(String(id))}`, { query: { branchCode: branch() }, signal })).data
+}
+
+export async function dnDetail(id: number, signal?: AbortSignal): Promise<TransferRequestDetail> {
+  const p = await getPhieu(id, signal)
+  return {
+    header: {
+      ...toRow(p), created_by_name: p.createdByName, htsoft_staff_name: p.staffName, htsoft_kh_code: p.partner?.code ?? '',
+      htsoft_kh_name: p.partner?.name ?? '', htsoft_reason_code: p.reasonCode ?? '', htsoft_reason_label: REASONS.find((r) => r.code === p.reasonCode)?.label ?? p.reasonCode ?? '',
+    },
+    items: p.lines.map((l, i) => ({
+      item_id: i + 1, product_sku: l.sku, product_name: l.name, unit: l.unit, quantity: l.qty, current_stock: l.stock, note: l.note,
+      lot_no: l.lotNo, exp_date: l.expDate ?? '',
+    })),
+  }
+}
+
+/** Lưu: tạo (editId 0) hoặc sửa (gửi kèm phiên bản hiện tại — người khác vừa sửa thì kế toán báo xung đột). Máy chủ kiểm lại tồn. */
+export async function dnSave(editId: number, body: RequestInput): Promise<RequestSaved> {
+  const version = editId > 0 ? (await getPhieu(editId)).version : undefined
+  const input = {
+    ...(editId > 0 ? { id: String(editId), version } : {}),
+    branchCode: branch(), toBranchCode: body.htsoft_branch_to_code || body.htsoft_srid_to, partnerCode: body.htsoft_kh_code || undefined,
+    partnerName: body.htsoft_kh_name || undefined, reasonCode: body.htsoft_reason_code || undefined, staffName: useSession.getState().user?.name ?? '',
+    note: body.note ?? '', source: 'pos',
+    lines: body.items.map((l) => ({
+      sku: l.sku, name: l.name, unit: l.unit, qty: Number(l.quantity), unitPrice: l.unit_price, note: l.note || undefined,
+      lotNo: l.lot_no || undefined, expDate: l.exp_date || undefined,
+    })),
+  }
+  const p = (await request<Phieu>(`${M}/phieu`, { method: 'POST', body: input, idempotencyKey: uuidv7() })).data
+  return { po_id: Number(p.id), po_code: p.docNo, message: editId > 0 ? `Đã lưu đề nghị ${p.docNo}` : `Đã lập đề nghị ${p.docNo} — chờ kế toán duyệt` }
+}

@@ -547,7 +547,7 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
     private static function default_perms()
     {
         $base = defined('TGS_POS_API_BASE') ? (string) TGS_POS_API_BASE : '';
-        return preg_match('#/m/?$#', $base) ? array_merge(['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read', 'voucher:use'] /* voucher:use: xem / kiểm voucher của khách khi bán (module voucher yêu cầu cho vé thu ngân) */, self::MAX_REQUEST_PERMS, self::GIFT_TRANSFER_PERMS, self::STOCK_LEDGER_PERMS, self::XDC_QUY_PERMS) : [];
+        return preg_match('#/m/?$#', $base) ? array_merge(['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read', 'voucher:use'] /* voucher:use: xem / kiểm voucher của khách khi bán (module voucher yêu cầu cho vé thu ngân) */, self::MAX_REQUEST_PERMS, self::GIFT_TRANSFER_PERMS, self::STOCK_LEDGER_PERMS, self::XDC_QUY_PERMS, self::DE_NGHI_PERMS) : [];
     }
 
     /**
@@ -574,6 +574,12 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
      * /api/v1/cash-fund bằng pos:sell. Không có quyền đọc giá vốn (đóng góp)
      */
     const XDC_QUY_PERMS = ['xuat-dieu-chinh:phieu-xem', 'xuat-dieu-chinh:phieu-lap', 'quy:chuyen-tien-xem', 'quy:chuyen-tien-lap'];
+
+    /**
+     * [2026-11-28 Võ Hoàng] NT-BH-056: đề nghị điều chuyển lập / xem ở KHO04 của kế toán (module `de-nghi-dieu-chuyen`) — không có quyền
+     * duyệt (duyệt ở kế toán, sinh phiếu chuyển kho KHO01) (đóng góp)
+     */
+    const DE_NGHI_PERMS = ['de-nghi-dieu-chuyen:xem', 'de-nghi-dieu-chuyen:lap'];
 
     /**
      * Mã tenant kế toán của blog cho vé SSO.
