@@ -547,7 +547,7 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
     private static function default_perms()
     {
         $base = defined('TGS_POS_API_BASE') ? (string) TGS_POS_API_BASE : '';
-        return preg_match('#/m/?$#', $base) ? array_merge(['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read', 'voucher:use'] /* voucher:use: xem / kiểm voucher của khách khi bán (module voucher yêu cầu cho vé thu ngân) */, self::MAX_REQUEST_PERMS, self::GIFT_TRANSFER_PERMS, self::STOCK_LEDGER_PERMS) : [];
+        return preg_match('#/m/?$#', $base) ? array_merge(['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read', 'voucher:use'] /* voucher:use: xem / kiểm voucher của khách khi bán (module voucher yêu cầu cho vé thu ngân) */, self::MAX_REQUEST_PERMS, self::GIFT_TRANSFER_PERMS, self::STOCK_LEDGER_PERMS, self::XDC_QUY_PERMS) : [];
     }
 
     /**
@@ -567,6 +567,13 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
      * máy bán đọc thẳng sổ kho kế toán (chỉ số lượng, không giá vốn). Phân hệ Mua hàng tắt thì Core tự bỏ quyền này (đóng góp)
      */
     const STOCK_LEDGER_PERMS = ['mua-hang:so-kho-xem'];
+
+    /**
+     * [2026-11-28 Võ Hoàng] NT-BH-054: phiếu xuất điều chỉnh (module BH06 `xuat-dieu-chinh`: xem + lập / ghi sổ — module bỏ giá vốn cho người
+     * không có documents:write) và phiếu chuyển tiền (chứng từ cash_transfer: xem + lập; kế toán xác nhận nhận tiền). Quỹ két đọc
+     * /api/v1/cash-fund bằng pos:sell. Không có quyền đọc giá vốn (đóng góp)
+     */
+    const XDC_QUY_PERMS = ['xuat-dieu-chinh:phieu-xem', 'xuat-dieu-chinh:phieu-lap', 'quy:chuyen-tien-xem', 'quy:chuyen-tien-lap'];
 
     /**
      * Mã tenant kế toán của blog cho vé SSO.

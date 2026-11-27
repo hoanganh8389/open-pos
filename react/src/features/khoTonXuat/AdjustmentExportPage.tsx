@@ -33,7 +33,7 @@ export default function AdjustmentExportPage() {
   const debounced = useDebounced(filters, 300)
   const query: AdjListQuery = useMemo(() => ({ page, ...debounced }), [page, debounced])
   const list = useAdjList(query)
-  const [detailId, setDetailId] = useState<number | null>(null)
+  const [detailId, setDetailId] = useState<number | string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
   const pag = list.data?.pagination
@@ -101,8 +101,8 @@ export default function AdjustmentExportPage() {
               const st = adjStatus(r.status)
               return (
                 <TableRow key={String(r.po_id)} className="cursor-pointer" tabIndex={0} title="Bấm để xem chi tiết phiếu"
-                  onClick={() => setDetailId(Number(r.po_id))}
-                  onKeyDown={(e) => e.key === 'Enter' && setDetailId(Number(r.po_id))}>
+                  onClick={() => setDetailId(r.po_id)}
+                  onKeyDown={(e) => e.key === 'Enter' && setDetailId(r.po_id)}>
                   <TableCell className="font-medium">{r.po_code}</TableCell>
                   <TableCell>{r.export_reason_label}</TableCell>
                   <TableCell><Badge variant={st.tone}>{st.label}</Badge></TableCell>
@@ -133,7 +133,7 @@ export default function AdjustmentExportPage() {
   )
 }
 
-function DetailDialog({ poId, onClose }: { poId: number | null; onClose: () => void }) {
+function DetailDialog({ poId, onClose }: { poId: number | string | null; onClose: () => void }) {
   const detail = useAdjDetail(poId)
   const d = detail.data
   const totalQty = d ? d.items.reduce((s, it) => s + (Number(it.quantity) || 0), 0) : 0

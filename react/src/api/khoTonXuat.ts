@@ -2,6 +2,7 @@
 import type { components } from './schema'
 import { wpRest } from './wpRest'
 import { ketoanLedger, ketoanLedgerReady } from './soKhoKetoan'
+import { xdcContext, xdcCreate, xdcDetail, xdcList, xdcProducts, xdcReady } from './xdcKetoan'
 
 // REST tgs_pos (namespace tgs-pos/v1, TGS_POS_Kho_Ton_Xuat_Rest), kiểu sinh từ openapi/pos.yaml (`npm run gen:api`):
 //   GET  /stock-report · /stock-report/moved · /stock-ledger · /stock-card · /stock-card/doc/{id} — gọi thẳng hàm dịch vụ mà AJAX cũ gọi
@@ -45,9 +46,13 @@ export const khoTonXuat = {
   stockDoc: (ledgerId: number, signal?: AbortSignal) => wpRest.get<StockDoc>(`/stock-card/doc/${ledgerId}`, undefined, signal),
   searchSku: (query: string, signal?: AbortSignal) => wpRest.get<SkuSearch>('/stock-card/search', { query }, signal),
 
-  adjContext: (signal?: AbortSignal) => wpRest.get<AdjContext>('/adjustment-export/context', undefined, signal),
-  adjProducts: (query: string, signal?: AbortSignal) => wpRest.get<AdjProducts>('/adjustment-export/products', { query, limit: 20 }, signal),
-  adjList: (q: AdjListQuery, signal?: AbortSignal) => wpRest.get<AdjList>('/adjustment-export', q, signal),
-  adjDetail: (poId: number, signal?: AbortSignal) => wpRest.get<AdjDetail>(`/adjustment-export/${poId}`, undefined, signal),
-  adjCreate: (draft: AdjDraft) => wpRest.post<AdjCreated>('/adjustment-export', draft),
+  // [2026-11-28 Võ Hoàng] NT-BH-054: nối kế toán thì phiếu xuất điều chỉnh là phiếu BH06 của kế toán (xdcKetoan); chưa nối vẫn gọi website (đóng góp)
+  adjContext: (signal?: AbortSignal) =>
+    xdcReady() ? xdcContext(signal) : wpRest.get<AdjContext>('/adjustment-export/context', undefined, signal),
+  adjProducts: (query: string, signal?: AbortSignal) =>
+    xdcReady() ? xdcProducts(query, signal) : wpRest.get<AdjProducts>('/adjustment-export/products', { query, limit: 20 }, signal),
+  adjList: (q: AdjListQuery, signal?: AbortSignal) => (xdcReady() ? xdcList(q, signal) : wpRest.get<AdjList>('/adjustment-export', q, signal)),
+  adjDetail: (poId: number | string, signal?: AbortSignal) =>
+    xdcReady() ? xdcDetail(poId, signal) : wpRest.get<AdjDetail>(`/adjustment-export/${poId}`, undefined, signal),
+  adjCreate: (draft: AdjDraft) => (xdcReady() ? xdcCreate(draft) : wpRest.post<AdjCreated>('/adjustment-export', draft)),
 }
