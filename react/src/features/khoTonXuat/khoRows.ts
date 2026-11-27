@@ -82,7 +82,7 @@ export function stockSheetRows(rows: readonly StockRow[]): SheetCell[][] {
     ['STT', 'Mã hàng', 'Tên hàng', 'Alias', 'Số lượng (ĐVT nhỏ nhất)', 'SL theo ĐVT bán', 'Giá bán', 'SL đi đường', 'Tồn max', 'SL cần nhập', 'ĐVT CB'],
     ...rows.map((r, i) => [
       i + 1, String(r.sku), r.name, r.alias ?? '', Number(r.qty) || 0, r.sale_qty_text ?? '', Number(r.price) || 0,
-      Number(r.in_transit) || 0, r.max ?? '', r.need ?? '', r.unit,
+      r.in_transit === undefined ? '' : Number(r.in_transit) || 0, r.max ?? '', r.need ?? '', r.unit,
     ]),
   ]
 }

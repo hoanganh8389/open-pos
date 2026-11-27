@@ -15,6 +15,7 @@ import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { num, stockCardSheetRows, viDateTime } from './khoRows'
 import { useStockCardTarget } from './stockCardTarget'
 import { useDebounced } from './useDebounced'
+import { ketoanLedgerReady } from '@/api/soKhoKetoan'
 
 // Như trang cũ (pos-stock-card.php): chọn MỘT mã (ô tìm mã / tên — không giới hạn vật tư, bán lẻ), khoảng ngày (mặc định hôm nay,
 // nút Hôm nay) → mã, tên, ĐVT, tồn đầu / cuối kỳ; bảng từng giao dịch (ngày, phiếu, diễn giải, nhập, xuất, tồn lũy kế) có
@@ -65,7 +66,10 @@ export default function StockCardPage() {
   return (
     <PageShell
       title="Thẻ kho chi tiết"
-      note="Lịch sử nhập / xuất từng phiếu của một mã hàng + tồn lũy kế. Bấm một dòng để xem phiếu."
+      // [2026-11-28 Võ Hoàng] NT-BH-053: nối kế toán — thẻ kho đọc sổ kho kế toán, chỉ số lượng (đóng góp)
+      note={ketoanLedgerReady()
+        ? 'Lịch sử nhập / xuất từng chứng từ của một mã hàng + tồn lũy kế, theo sổ kho kế toán (mọi kho của cửa hàng, như MH24).'
+        : 'Lịch sử nhập / xuất từng phiếu của một mã hàng + tồn lũy kế. Bấm một dòng để xem phiếu.'}
       actions={
         <>
           <RefreshButton fetching={card.isFetching} onClick={() => sku && void card.refetch()} />
@@ -95,7 +99,7 @@ export default function StockCardPage() {
                     className="h-auto w-full flex-col items-start rounded-none border-b px-3 py-2 text-left last:border-0"
                     onClick={() => pick(r.sku, r.name)}>
                     <span className="text-sm font-medium">{r.name}</span>
-                    <span className="text-xs text-muted-foreground">Mã: {r.sku} · ĐVT: {r.unit || '-'} · Tồn: {num(r.qty)}</span>
+                    <span className="text-xs text-muted-foreground">Mã: {r.sku} · ĐVT: {r.unit || '-'}{r.qty === undefined ? '' : ` · Tồn: ${num(r.qty)}`}</span>
                   </Button>
                 ))}
               </div>
