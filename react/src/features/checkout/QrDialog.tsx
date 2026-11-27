@@ -87,7 +87,7 @@ function QrPanel({ order: initial, onPaid, onCancelled, onClose }: Omit<Props, '
   const session = status.data?.paymentId === opened?.paymentId ? (status.data ?? opened) : opened
 
   // NT-BH-009: website chưa tự gọi module được (khoá app chỉ xin quyền Core) → máy bán chuyển tiếp xác nhận, ghi nguồn.
-  async function finishPaid(source: 'bank' | 'manual', note?: string) {
+  async function confirmKetoan(source: 'bank' | 'manual', note?: string) {
     const { data: fresh } = await api.post<Order>(
       `/pos/orders/${order.id}/qr/confirm`,
       { source, amount: qr.amount, ...(session?.paymentId ? { paymentRef: session.paymentId } : {}), ...(note ? { note } : {}) },
@@ -95,7 +95,11 @@ function QrPanel({ order: initial, onPaid, onCancelled, onClose }: Omit<Props, '
     )
     void qc.invalidateQueries({ queryKey: ['orders'] })
     void qc.invalidateQueries({ queryKey: ['stock'] })
-    onPaid(fresh)
+    return fresh
+  }
+
+  async function finishPaid(source: 'bank' | 'manual', note?: string) {
+    onPaid(await confirmKetoan(source, note))
   }
 
   useEffect(() => {
@@ -103,11 +107,17 @@ function QrPanel({ order: initial, onPaid, onCancelled, onClose }: Omit<Props, '
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chạy khi trạng thái đổi sang đã trả
   }, [session?.status, session?.notify])
 
+  // [2026-11-28 Võ Hoàng] Bấm "Xác nhận đã nhận tiền": kế toán xác nhận TRƯỚC (ghi người bấm, giờ, ghi chú; kế toán từ chối —
+  // vd quá ngày bán — thì dừng, cổng QR không bị đánh dấu đã trả). Xong mới ghi đã trả ở cổng QR website (relayed: không báo
+  // lại kế toán). Trước đây gọi cổng trước, cổng báo "Chưa cấu hình TGS_POS_API_URL" nên không bao giờ tới kế toán.
   async function confirmPaid() {
     setBusy('confirm')
     try {
-      const s = await qrGateway.confirm(order.id, note)
-      if (s.status === 'paid') await finishPaid('manual', note)
+      const fresh = await confirmKetoan('manual', note)
+      await qrGateway.confirm(order.id, note, true).catch((e) =>
+        toast.warning(`Đơn đã hoàn tất ở kế toán, nhưng cổng QR website chưa ghi đã trả: ${errorText(e)}`),
+      )
+      onPaid(fresh)
     } catch (e) {
       toast.error(errorText(e))
     } finally {
