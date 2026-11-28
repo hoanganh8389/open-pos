@@ -260,7 +260,7 @@ class TGS_POS_Promo_Migrate
 
         if (!in_array($type, [1, 2, 5, 10, 13, 15], true)) {
             $why = [
-                4 => 'giá theo lô hàng — khuôn mới không lọc theo lô',
+                4 => 'giá theo lô hàng (lô của website) — khai lại ở BH18 loại "Theo lô hàng" bằng số lô của kế toán (NT-BH-064)',
                 7 => 'chính sách VIP cũ — đã chuyển sang tích điểm, engine cũ không còn tự áp',
                 14 => 'quà theo tổng đơn — chương trình cũ nhân quà theo bội số ngưỡng / cho chọn quà, khuôn order_gift chỉ tặng một bộ cố định',
             ];
@@ -464,6 +464,7 @@ class TGS_POS_Promo_Migrate
     private static function build_own($type, array $rules, $voucher_rule)
     {
         $T = 'sale.promo.tiered@1';
+        $lf = []; // NT-BH-064: lọc HSD theo mã (hsd_filter cũ) → lotFilter của price_lines@2
         switch ($type) {
             case 1: { // Giá cố định: mỗi rule một mã; đủ min_qty thì cả dòng về giá mới.
                 $by = [];
@@ -483,8 +484,11 @@ class TGS_POS_Promo_Migrate
                         return "mã {$sku} có nhiều dòng giá cố định (engine cũ cộng dồn) — không ánh xạ chắc chắn";
                     }
                     $by[$sku] = [['min' => max(1, (int) ($r['min_qty'] ?? 1)), 'unitPrice' => $price]];
+                    if (is_string($w = self::lot_of($r, $sku, $lf))) {
+                        return $w;
+                    }
                 }
-                return self::per_sku($by, $T);
+                return self::per_sku($by, $T, $lf);
             }
             case 5: { // Giảm % / tiền: mỗi mã chọn bậc min_qty lớn nhất đã đạt.
                 $best = [];
@@ -507,6 +511,9 @@ class TGS_POS_Promo_Migrate
                     if ($fix <= 0 && $pct > 100) {
                         return "mã {$sku}: giảm {$pct}% > 100%";
                     }
+                    if (is_string($w = self::lot_of($r, $sku, $lf))) {
+                        return $w;
+                    }
                     $min = max(1, (int) ($r['min_qty'] ?? 1));
                     $val = $fix > 0 ? $fix : $pct;
                     if (!isset($best[$sku][$min]) || $val > $best[$sku][$min]['v']) {
@@ -520,7 +527,7 @@ class TGS_POS_Promo_Migrate
                         return $x['t'];
                     }, $tiers));
                 }
-                return self::per_sku($by, $T);
+                return self::per_sku($by, $T, $lf);
             }
             case 13: { // Combo nhóm: chỉ nhận khi không có % combo — còn lại là bậc số lượng theo từng mã.
                 $by = [];
@@ -707,7 +714,7 @@ class TGS_POS_Promo_Migrate
     }
 
     /** Mỗi mã một mục tiered (bậc số lượng): khuôn tiered cộng số lượng cả nhóm, còn engine cũ tính riêng từng mã. */
-    private static function per_sku(array $by, $contract)
+    private static function per_sku(array $by, $contract, array $lf = [])
     {
         if (!$by) {
             return 'không có luật hợp lệ';
@@ -721,9 +728,42 @@ class TGS_POS_Promo_Migrate
             if (count($tiers) > 20) {
                 return "mã {$sku} có quá 20 bậc";
             }
+            // [2026-11-29 02:30 AM Võ Hoàng] NGHIEM-THU — NT-BH-064: mã có lọc HSD (hsd_filter cũ) → price_lines@2 + lotFilter (khuôn tiered không lọc lô);
+            // trước đây lọc HSD bị bỏ qua — chương trình cận date chuyển sang thành áp mọi lô (đóng góp)
+            if (isset($lf[$sku])) {
+                $out[] = [[$sku], 'sale.promo.price_lines@2', ['basis' => 'qty', 'lines' => [['sku' => $sku, 'tiers' => array_values($tiers), 'lotFilter' => $lf[$sku]]]], $sku];
+                continue;
+            }
             $out[] = [[$sku], $contract, ['skus' => [$sku], 'basis' => 'qty', 'tiers' => array_values($tiers)], $sku];
         }
         return $out;
+    }
+
+    /**
+     * NT-BH-064: hsd_filter của một luật → lotFilter (year → expYear, month_year → expMonth; all / trống → không lọc), ghi vào $lf[$sku].
+     * Các luật của cùng một mã phải cùng bộ lọc (engine cũ lọc theo từng luật — khuôn mới lọc theo mã). Trả chuỗi lỗi nếu không ánh xạ chắc chắn.
+     */
+    private static function lot_of(array $r, $sku, array &$lf)
+    {
+        $h = is_array($r['hsd_filter'] ?? null) ? $r['hsd_filter'] : [];
+        $mode = (string) ($h['mode'] ?? '');
+        $f = null;
+        if ($mode === 'year' && (int) ($h['year'] ?? 0) > 0) {
+            $f = ['expYear' => sprintf('%04d', (int) $h['year'])];
+        } elseif ($mode === 'month_year' && (int) ($h['year'] ?? 0) > 0 && (int) ($h['month'] ?? 0) >= 1 && (int) ($h['month'] ?? 0) <= 12) {
+            $f = ['expMonth' => sprintf('%04d-%02d', (int) $h['year'], (int) $h['month'])];
+        } elseif ($mode !== '' && $mode !== 'all') {
+            return "mã {$sku}: lọc hạn sử dụng kiểu '{$mode}' chưa ánh xạ được";
+        }
+        $key = json_encode($f);
+        if (isset($lf["__seen__"][$sku]) && $lf["__seen__"][$sku] !== $key) {
+            return "mã {$sku}: các luật lọc hạn sử dụng khác nhau — khuôn mới lọc theo mã";
+        }
+        $lf["__seen__"][$sku] = $key;
+        if ($f !== null) {
+            $lf[$sku] = $f;
+        }
+        return null;
     }
 
     /** ĐVT quy đổi khác 1 (hoặc có tên ĐVT mà không ghi tỉ lệ — engine cũ tra bảng ĐVT) → không đổi chắc chắn sang đơn vị nhỏ nhất. */

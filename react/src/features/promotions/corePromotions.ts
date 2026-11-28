@@ -16,15 +16,23 @@ export type CoreEvaluate = {
   skipped: { key: string; version?: number; reason: string }[]
   policyRefs: { key: string; version: number; hash: string; policyId: string }[]
   gifts: { sku: string; itemId?: string; qty: number; policyRef: { key: string; version: number; line: 'gift' } }[]
-  discounts: { lineKey: string; sku: string; qty: number; amount: Vnd; policyRef: { key: string; version: number; line: 'discount' } }[]
+  // [2026-11-29 02:30 AM Võ Hoàng] NGHIEM-THU — NT-BH-064: dòng giảm theo lô / HSD — Core trả lô được giảm (lots) và lô dự kiến cả dòng (plan) (đóng góp)
+  discounts: { lineKey: string; sku: string; qty: number; amount: Vnd; lots?: LotPart[]; plan?: LotPart[]; policyRef: { key: string; version: number; line: 'discount' } }[]
   /** Chương trình quà lựa chọn chờ khách chọn quà (khuôn @2, NT-BH-049): chọn đủ `choose` món trong `options`. */
   pendingChoices?: CorePendingChoice[]
 }
 
+/** Một phần số lượng của dòng thuộc một lô (đơn vị nhỏ nhất); lô trống = phần thiếu tồn lô. */
+export type LotPart = { lotNo: string; expDate: string | null; qty: number }
+
 export type CorePendingChoice = { key: string; version: number; choose: number; times: number; options: { sku: string; qty: number }[]; problem?: string }
 
 /** Chương trình của từng dòng giảm (theo lineId) và từng suất quà (theo khoá quà). */
-export type CoreRefs = { lines: Record<string, LinePolicyRef>; gifts: Record<string, LinePolicyRef>; policyRefs: PolicyRef[] }
+export type CoreRefs = {
+  lines: Record<string, LinePolicyRef>; gifts: Record<string, LinePolicyRef>; policyRefs: PolicyRef[]
+  /** NT-BH-064: dòng giảm theo lô — lô được giảm + lô dự kiến cả dòng, gửi nguyên lên máy chủ (ghi lô trên phiếu bán). */
+  lots?: Record<string, { promoLots: LotPart[]; lotPlan: LotPart[] }>
+}
 
 /** Giờ / thứ của máy (thứ Hai = 1 … Chủ nhật = 7) — điều kiện khung giờ, thứ trong tuần của chương trình (NT-BH-012). */
 export function promoClock(now = new Date()) {
@@ -64,6 +72,7 @@ export type CoreApplied = { key: string; explain: string }
 export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Product | undefined): { outcome: PromoOutcome; refs: CoreRefs; applied: CoreApplied[] } {
   const lineDiscounts: Record<string, Vnd> = {}
   const lines: Record<string, LinePolicyRef> = {}
+  const lots: NonNullable<CoreRefs['lots']> = {}
   // Một dòng nhiều chương trình: cộng tiền giảm; phiếu bán ghi chương trình giảm nhiều nhất ở dòng (chữ chốt PHASE-031 · 00 §18 mục 6).
   const best: Record<string, Vnd> = {}
   for (const d of r.discounts) {
@@ -71,6 +80,9 @@ export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Prod
     if (d.amount > (best[d.lineKey] ?? -1)) {
       best[d.lineKey] = d.amount
       lines[d.lineKey] = { key: d.policyRef.key, version: d.policyRef.version, line: 'discount' }
+      // Lô theo chương trình ghi trên dòng (chương trình giảm nhiều nhất).
+      if (d.lots?.length && d.plan?.length) lots[d.lineKey] = { promoLots: d.lots, lotPlan: d.plan }
+      else delete lots[d.lineKey]
     }
   }
   const giftRefs: Record<string, LinePolicyRef> = {}
@@ -92,7 +104,7 @@ export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Prod
   const used = new Set([...Object.values(lines), ...Object.values(giftRefs)].map((x) => x.key))
   const policyRefs = r.policyRefs.filter((p) => used.has(p.key)).map(({ key, version, hash }) => ({ key, version, hash }))
   const applied = r.applied.filter((a) => used.has(a.policyRef.key)).map((a) => ({ key: a.policyRef.key, explain: a.explain }))
-  return { outcome, refs: { lines, gifts: giftRefs, policyRefs }, applied }
+  return { outcome, refs: { lines, gifts: giftRefs, policyRefs, ...(Object.keys(lots).length ? { lots } : {}) }, applied }
 }
 
 /** Core nhận tối đa 50 chương trình trong `policies`. */

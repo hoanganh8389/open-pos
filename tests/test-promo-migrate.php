@@ -90,5 +90,15 @@ $check('site chưa nối chi nhánh → để trống cửa hàng + cảnh báo'
 $r = $map(['selling_rules' => '[{"type":"fixed_price","sku":"A","price":1}]', 'auto_apply' => 0, 'selling_policy_code' => 'MA1']);
 $check('không tự áp → điều kiện mã', $r['items'][0]['params']['conditions'], ['couponCodes' => ['MA1']]);
 
+// [2026-11-29 02:30 AM Võ Hoàng] NGHIEM-THU — NT-BH-064: lọc HSD cũ (hsd_filter) → price_lines@2 + lotFilter (trước bị bỏ qua) (đóng góp)
+echo "Lọc HSD (NT-BH-064)\n";
+$r = $map(['selling_rules' => json_encode([['type' => 'fixed_price', 'sku' => 'A', 'price' => 80000, 'hsd_filter' => ['mode' => 'month_year', 'year' => 2027, 'month' => 6]]])]);
+$check('giá cố định lọc tháng HSD → price_lines@2 + expMonth', [$r['reason'], $r['items'][0]['ruleContract'], $r['items'][0]['params']['lines']], [null, 'sale.promo.price_lines@2', [['sku' => 'A', 'tiers' => [['min' => 1, 'unitPrice' => 80000.0]], 'lotFilter' => ['expMonth' => '2027-06']]]]);
+$r = $map(['selling_policy_type' => 5, 'selling_rules' => json_encode([['type' => 'percent_discount', 'sku' => 'B', 'discount_percent' => 10, 'hsd_filter' => ['mode' => 'year', 'year' => 2027]], ['type' => 'percent_discount', 'sku' => 'C', 'discount_percent' => 5]])]);
+$check('giảm % lọc năm HSD: mã B price_lines@2 expYear, mã C vẫn tiered', array_map(function ($i) { return [$i['ruleContract'], $i['params']['lines'][0]['lotFilter'] ?? null]; }, $r['items']), [['sale.promo.price_lines@2', ['expYear' => '2027']], ['sale.promo.tiered@1', null]]);
+$r = $map(['selling_policy_type' => 5, 'selling_rules' => json_encode([['type' => 'percent_discount', 'sku' => 'B', 'discount_percent' => 10, 'min_qty' => 1, 'hsd_filter' => ['mode' => 'year', 'year' => 2027]], ['type' => 'percent_discount', 'sku' => 'B', 'discount_percent' => 20, 'min_qty' => 3]])]);
+$check('cùng mã, luật lọc HSD khác nhau → không chuyển, nói rõ', strpos((string) $r['reason'], 'lọc hạn sử dụng khác nhau') !== false, true);
+$check('giá theo lô (4) → hướng dẫn khai lại ở BH18', strpos((string) $map(['selling_policy_type' => 4, 'selling_rules' => '[{"type":"batch_price"}]'])['reason'], 'Theo lô hàng') !== false, true);
+
 echo $failed ? "\n{$failed} ca FAIL\n" : "\nTất cả PASS\n";
 exit($failed ? 1 : 0);

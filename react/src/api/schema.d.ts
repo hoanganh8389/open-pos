@@ -5248,6 +5248,18 @@ export interface components {
             };
             /** @description Tiền giảm theo chương trình (gồm thuế) của cả dòng — đúng discounts[].amount Core trả; cần policyRef line discount */
             promoDiscount?: components["schemas"]["Vnd"];
+            /** @description NT-BH-064: lô được giảm (đơn vị nhỏ nhất) — đúng discounts[].lots Core trả; máy chủ ghi lô lên phiếu bán. Thu ngân không chọn lô. */
+            promoLots?: components["schemas"]["LotPart"][];
+            /** @description NT-BH-064: lô dự kiến xuất của cả dòng (hạn gần trước) — đúng discounts[].plan Core trả. */
+            lotPlan?: components["schemas"]["LotPart"][];
+        };
+        LotPart: {
+            /** @description Số lô; trống = phần thiếu tồn lô */
+            lotNo: string;
+            /** Format: date */
+            expDate: string | null;
+            /** @description Số lượng (đơn vị nhỏ nhất) */
+            qty: number;
         };
         PaymentDraft: {
             /** @constant */
