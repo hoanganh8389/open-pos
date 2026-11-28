@@ -3,7 +3,7 @@ import type { ManualDiscount, OrderLineDraft, Product, PromotionSelection } from
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { promoId } from './promoLookups'
 import { sendsTax } from '@/features/catalog/productUnits'
-import type { CoreRefs } from './corePromotions'
+import type { CoreRefs, LotPart } from './corePromotions'
 
 // Hoá đơn sau khuyến mãi: dòng bán (tiền giảm KM, phần quà "món rẻ nhất" tách ra) + dòng quà giá 0. Màn hình, kiểm
 // trước khi thanh toán và dựng đơn gửi server đọc từ đây, để tổng máy thấy = tổng gửi = tổng server tính lại.
@@ -26,6 +26,8 @@ export type PricedLine = {
   promoDiscount: Vnd
   /** Chương trình bán (Core, NT-BH-003) của dòng quà / dòng được giảm — module pos đòi căn cứ này. */
   policyRef?: LinePolicyRef
+  /** NT-BH-064: lô được giảm + lô dự kiến cả dòng (Core) — máy chủ ghi lô lên phiếu bán. */
+  lots?: { promoLots: LotPart[]; lotPlan: LotPart[] }
   /** Tiền giảm của voucher đổi điểm chia vào dòng (gồm thuế, máy nối kế toán — NT-BH-020). Không gửi lên: máy chủ tự chia theo mã voucher. */
   voucherDiscount?: Vnd
   /** promotionId = 0: quà đổi điểm (giftKey lp:…). */
@@ -95,6 +97,7 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
       ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
       promoDiscount: l.manualDiscount ? 0 : (outcome?.lineDiscounts[l.lineId] ?? 0),
       ...(!l.manualDiscount && core?.lines[l.lineId] ? { policyRef: core.lines[l.lineId] } : {}),
+      ...(!l.manualDiscount && core?.lots?.[l.lineId] ? { lots: core.lots[l.lineId] } : {}),
     })
   }
   for (const g of gifts) {
@@ -207,6 +210,8 @@ export function draftLines(priced: PricedTab, giftWarehouse?: string | null): Or
     // Khuyến mại do Core tính: dòng mang chương trình + tiền giảm (module pos ghi đúng số này, cửa nạp kiểm lại).
     ...(l.policyRef ? { policyRef: l.policyRef } : {}),
     ...(l.policyRef && l.promoDiscount > 0 ? { promoDiscount: l.promoDiscount } : {}),
+    // [2026-11-29 02:30 AM Võ Hoàng] NGHIEM-THU — NT-BH-064: dòng giảm theo lô gửi kèm lô Core đã tính (thu ngân không chọn lô) (đóng góp)
+    ...(l.policyRef && l.promoDiscount > 0 && l.lots ? { promoLots: l.lots.promoLots, lotPlan: l.lots.lotPlan } : {}),
     ...(l.gift
       ? {
           isGift: true,
