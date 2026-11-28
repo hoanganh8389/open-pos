@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Product } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
-import { coreEvaluateBody, coreGiftKey, coreOutcome, promoClock, type CoreEvaluate } from './corePromotions'
+import { coreEvaluateBody, coreGiftKey, coreOutcome, promoChannel, promoClock, type CoreEvaluate } from './corePromotions'
 import { draftLines, priceTab } from './pricing'
 
 // NT-BH-003: khuyến mại do Core tính → dòng quà 0đ + tiền giảm theo dòng, mỗi dòng mang chương trình; đơn mang policyRefs (kèm băm).
@@ -37,6 +37,19 @@ describe('Khuyến mại do Core tính (NT-BH-003)', () => {
       docDate: '2026-11-12', branchCode: 'CN01', channel: 'pos', at: { time: '19:00', weekday: 5 }, orderType: 'retail',
       lines: [{ lineKey: 'l1', sku: 'SUA330', qty: 4, price: 330_000 }, { lineKey: 'l2', sku: 'SUA900', qty: 2, price: 900_000 }],
     })
+  })
+
+  // [2026-11-29 01:30 AM Võ Hoàng] NGHIEM-THU — NT-BH-065: kênh bán + loại kênh trong thân evaluate; đổi kênh → thân đổi (tính lại) (đóng góp)
+  it('kênh bán: chưa chọn = kênh đầu danh sách kèm loại; đã chọn kênh online → gửi kênh + online; đổi kênh thì thân đổi', () => {
+    const sources = [{ code: 'GAN_SHOP', kind: 'offline' as const }, { code: 'ZALO', kind: 'online' as const }]
+    const at = { time: '19:00', weekday: 5 }
+    const off = coreEvaluateBody(tab, 'CN01', '2026-11-12', at, undefined, sources)
+    expect(off).toMatchObject({ channel: 'GAN_SHOP', channelKind: 'offline' })
+    const on = coreEvaluateBody({ ...tab, saleSource: 'ZALO' } as InvoiceTab, 'CN01', '2026-11-12', at, undefined, sources)
+    expect(on).toMatchObject({ channel: 'ZALO', channelKind: 'online' })
+    expect(JSON.stringify(on)).not.toBe(JSON.stringify(off))
+    expect(promoChannel({ saleSource: 'KENH_LA' }, sources)).toEqual({ channel: 'KENH_LA' })
+    expect(promoChannel({}, undefined)).toEqual({ channel: 'pos' })
   })
 
   // NT-BH-049: quà lựa chọn — quà thu ngân đã chọn theo chương trình đi kèm thân evaluate.

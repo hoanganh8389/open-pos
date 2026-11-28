@@ -38,11 +38,12 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
   // Máy chạy module kế toán thật: khuyến mại do Core tính theo Chương trình bán BH12 (NT-BH-003), không dùng luật chép của website.
   const boot = useBootstrap()
   const bySkuCore = useMemo(() => new Map((products ?? []).map((p) => [p.sku, p])), [products])
-  const full = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE)
+  // NT-BH-065: kênh bán + loại kênh (bootstrap) cho điều kiện kênh của chương trình; đổi kênh trên hoá đơn → tính lại.
+  const full = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE, undefined, boot.data?.saleSources)
   // Thu ngân bỏ tick chương trình ở hộp Khuyến mãi → gọi lại Core chỉ với chương trình còn tick (Core vẫn là bên tính tiền).
   const excluded = useMemo(() => tab.promo?.coreExcluded ?? [], [tab.promo?.coreExcluded])
   const keys = coreKeysToSend(full.data, excluded)
-  const filtered = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE && !!keys?.length, keys ?? undefined)
+  const filtered = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE && !!keys?.length, keys ?? undefined, boot.data?.saleSources)
   const current = keys === null ? full.data : keys.length ? filtered.data : NO_PROMOTIONS
   const corePriced = useMemo(() => {
     if (!KETOAN_MODULE) return null
