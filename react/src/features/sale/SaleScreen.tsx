@@ -356,7 +356,15 @@ export default function SaleScreen() {
           </main>
 
           <section className="pos-compact-panel pos-compact-panel--footer">
-            <SaleCustomerBlock customerRef={customerRef} customer={tab.customer} />
+            <SaleCustomerBlock
+              customerRef={customerRef}
+              customer={tab.customer}
+              points={
+                loyalty.account
+                  ? { tierName: loyalty.account.tierName, available: loyalty.account.available, earn: loyalty.earn?.totalPoints ?? 0, label: loyalty.program?.settings.pointLabel ?? 'điểm' }
+                  : null
+              }
+            />
             <SalePaymentSummary
               note={tab.note}
               locked={locked}

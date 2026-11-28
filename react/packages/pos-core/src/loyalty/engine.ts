@@ -189,6 +189,8 @@ function evaluatePolicy(p: LoyaltyPolicy, total: number, items: EarnContext['ite
     }
   }
   if (points > 0 && multiplier > 1 && p.type !== 3) points = phpRound(points * multiplier, 2)
+  // [2026-11-28 09:00 PM Võ Hoàng] Khớp máy chủ (open-ketoan modules/loyalty engine, NT-BH-059): điểm từng chương trình làm tròn XUỐNG rồi mới cộng — trước đây máy bán báo +58, máy chủ cộng 57 (thử giao diện 28/11) (đóng góp)
+  points = Math.floor(points + 1e-9)
   const max = intval(cfg.max_points_per_order)
   if (max > 0 && points > max) points = max
   return points > 0 ? { points, description: desc } : null

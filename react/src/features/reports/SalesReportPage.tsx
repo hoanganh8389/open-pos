@@ -15,7 +15,7 @@ import { useReportCtx } from './useReportCtx'
 // mặt hàng của phiếu bán / phiếu trả; lọc ngày (tối đa 92 ngày) + Loại báo cáo + ô tìm (phiếu, mã / tên hàng, khách), chi nhánh đang
 // mở; lọc từng cột trên trang đang xem; chân bảng = tổng cả khoảng lọc; Xuất Excel tải đủ các trang; bấm dòng xem chi tiết đơn.
 // NT-BH-043: số gom ở máy chủ (pos.report.sales-lines, 500 dòng / trang). Có Nhân viên / Mã NV (thu ngân lập phiếu), Số lô, Hạn
-// dùng, nhóm theo cây; Giá vốn chỉ hiện khi máy chủ trả (người xem có pos:report). Còn thiếu so với POS cũ: Mã KH (máy chủ chưa trả),
+// dùng, nhóm theo cây; không hiện Giá vốn (POS không hiện giá vốn với ai). Còn thiếu so với POS cũ: Mã KH (máy chủ chưa trả),
 // nút "Trợ giúp đối soát" HTsoft.
 
 export default function SalesReportPage() {
@@ -31,15 +31,14 @@ export default function SalesReportPage() {
   const src = useSalesLines(filter, !problem)
   const rows = useMemo(() => src.data?.items ?? [], [src.data])
   const meta = src.data?.meta
-  const columns = useMemo(() => salesColumns(!!meta?.cost), [meta?.cost])
+  // [2026-11-28 09:10 PM Võ Hoàng] Hoàng chốt 28/11: POS không bao giờ hiện giá vốn, kể cả quản trị (xem ở kế toán) — bỏ cột dù máy chủ trả (đóng góp)
+  const columns = useMemo(() => salesColumns(false), [])
   const grid = useGridFilter(rows, columns)
   const exporter = useReportExport()
-  const missingCost = Number(meta?.sums?.costMissingLines ?? 0)
 
   return (
     <PageShell
       title="Báo cáo bán hàng"
-      note={meta?.cost && missingCost > 0 ? `${missingCost.toLocaleString('vi-VN')} dòng chưa có giá vốn (tháng chưa tính giá vốn hoặc mã chưa có đơn giá) — tổng Giá vốn chỉ cộng dòng đã có.` : undefined}
       actions={
         <ReportActions
           fetching={src.isFetching}

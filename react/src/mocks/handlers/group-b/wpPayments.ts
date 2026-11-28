@@ -81,7 +81,7 @@ function qrMissing(c: QrConfig): Record<string, string> {
 
 const qrState = () => {
   const missing = qrMissing(qr)
-  return { config: qr, missing, configured: Object.keys(missing).length === 0, canEdit: true, banks: BANKS, shopName: 'Shop thử (giả)' }
+  return { config: qr, missing, configured: Object.keys(missing).length === 0, bankAccounts: { ok: true, count: 1, message: '' }, canEdit: true, banks: BANKS, shopName: 'Shop thử (giả)' }
 }
 
 const str = (fd: FormData, k: string) => (typeof fd.get(k) === 'string' ? String(fd.get(k)).trim() : '')

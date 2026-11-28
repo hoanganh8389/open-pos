@@ -152,6 +152,7 @@ export function ReturnTaxButtons({ returnId, returnCode }: { returnId: string; r
           sale_ledger_id: d.saleLedgerId ?? 0,
           local_ledger_code: returnCode,
           invoice_no: d.adjustment.invoiceNo,
+          error_message: d.adjustment.message,
         }
       : null
   const refresh = () => void qc.invalidateQueries({ queryKey: ['einvoiceReturn', returnId] })

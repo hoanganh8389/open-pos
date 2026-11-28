@@ -251,15 +251,37 @@ final class TGS_POS_Ledger_Mirror
             }
             $by_role[$role][] = $it;
         }
+        // [2026-11-28 08:30 PM Võ Hoàng] Ghi lại đơn (kế toán tăng version — vd lưu người mua, xuất hoá đơn) GIỮ id dòng hàng: ghép
+        // dòng mới với dòng cũ cùng sản phẩm theo thứ tự, sửa tại chỗ, chỉ thêm / xoá phần dư (như cầu nối 7208de1). Xoá - chèn làm
+        // đổi id → bản chụp dòng của hoá đơn Viettel và dòng hoàn trỏ dòng đã mất, phiếu hoàn bị bỏ qua điều chỉnh (thử 28/11) (đóng góp)
         foreach ($ids as $role => $ledger_id) {
-            $wpdb->delete($item_t, ['local_ledger_id' => $ledger_id]);
+            $pool = [];
+            foreach ((array) $wpdb->get_results($wpdb->prepare(
+                "SELECT local_ledger_item_id, local_product_name_id FROM {$item_t} WHERE local_ledger_id = %d ORDER BY local_ledger_item_id",
+                $ledger_id
+            )) as $old) {
+                $pool[(int) $old->local_product_name_id][] = (int) $old->local_ledger_item_id;
+            }
             foreach ($by_role[$role] ?? [] as $it) {
                 $row = self::encode_json(array_intersect_key($it, array_flip($item_cols)));
                 $row['local_ledger_id'] = $ledger_id;
-                $row['created_at'] = $row['created_at'] ?? $now;
                 $row['updated_at'] = $now;
-                if (!$wpdb->insert($item_t, $row)) return self::db_error("Ghi dòng hàng phiếu {$role}");
-                $item_ids[$role][] = (int) $wpdb->insert_id;
+                $product = (int) ($row['local_product_name_id'] ?? 0);
+                $reuse = !empty($pool[$product]) ? array_shift($pool[$product]) : 0;
+                if ($reuse) {
+                    unset($row['created_at']);
+                    if ($wpdb->update($item_t, $row, ['local_ledger_item_id' => $reuse]) === false) return self::db_error("Sửa dòng hàng phiếu {$role}");
+                    $item_ids[$role][] = $reuse;
+                } else {
+                    $row['created_at'] = $row['created_at'] ?? $now;
+                    if (!$wpdb->insert($item_t, $row)) return self::db_error("Ghi dòng hàng phiếu {$role}");
+                    $item_ids[$role][] = (int) $wpdb->insert_id;
+                }
+            }
+            foreach ($pool as $left) {
+                foreach ($left as $gone) {
+                    $wpdb->delete($item_t, ['local_ledger_item_id' => $gone]);
+                }
             }
         }
         foreach ($ledgers as $l) {
@@ -398,7 +420,8 @@ final class TGS_POS_Ledger_Mirror
 
         foreach ($read(array_map('intval', $return_item_ids)) as $r) {
             $m = $meta_of($r);
-            if (!empty($m['source_ledger_item_id'])) continue;
+            // [2026-11-28 08:30 PM Võ Hoàng] Khoá trỏ dòng còn sống của đơn gốc thì giữ; trỏ dòng đã mất (bản cũ xoá - chèn) thì gắn lại (đóng góp)
+            if (!empty($m['source_ledger_item_id']) && in_array((int) $m['source_ledger_item_id'], $sale_ids, true)) continue;
             $qty = (float) $r['quantity'];
             $best = null;
             foreach ($sales as $k => $s) {

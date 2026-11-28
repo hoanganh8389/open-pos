@@ -51,10 +51,13 @@ export function toTicket(p: Phieu): TransferTicket {
   const same = p.fromBranchCode === p.toBranchCode
   const other = inbound ? p.fromBranchCode : p.toBranchCode
   const act = inbound && p.status === 'shipped'
+  // [2026-11-28 09:30 PM Võ Hoàng] Thử giao diện 28/11: chi nhánh chưa có tên trong phiên → tên rơi về mã, cột hiện lặp "CN01 CN01";
+  // tên trùng mã thì không gắn thêm nhãn mã (đóng góp)
+  const otherName = same ? `Kho ${inbound ? p.fromWarehouse : p.toWarehouse}` : branchName(other)
   return {
     ledger_id: Number(p.id), code: p.docNo || `#${p.id}`, code_source: 'KHO01', direction: inbound ? 'in' : 'out',
     flow: inbound ? 'Nhận từ' : 'Chuyển đến',
-    partner_name: same ? `Kho ${inbound ? p.fromWarehouse : p.toWarehouse}` : branchName(other), partner_code: same ? '' : other,
+    partner_name: otherName, partner_code: same || otherName === other ? '' : other,
     partner_role: same ? 'Cùng shop' : inbound ? 'Shop gửi' : 'Shop nhận',
     ticket_date: p.docDate, note: p.note, line_count: p.lines.length, total_quantity: p.totalQty,
     ...state(p, inbound),

@@ -6264,6 +6264,12 @@ export interface components {
                 [key: string]: string;
             };
             configured: boolean;
+            /** @description Tài khoản ngân hàng nhận QR của shop trong tệp plugin Thanh toán chuyển khoản (ok = null: không có plugin, không kiểm) */
+            bankAccounts?: {
+                ok: boolean | null;
+                count: number;
+                message: string;
+            };
             canEdit: boolean;
             banks: components["schemas"]["WpQrBank"][];
             shopName: string;

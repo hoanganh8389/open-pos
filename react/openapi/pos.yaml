@@ -3666,6 +3666,14 @@ components:
         config: { $ref: '#/components/schemas/WpQrConfig' }
         missing: { type: object, additionalProperties: { type: string }, description: 'Khoá → nhãn thứ còn thiếu (rỗng = đã đủ)' }
         configured: { type: boolean }
+        bankAccounts:
+          type: object
+          description: 'Tài khoản ngân hàng nhận QR của shop trong tệp plugin Thanh toán chuyển khoản (ok = null: không có plugin, không kiểm)'
+          required: [ok, count, message]
+          properties:
+            ok: { type: boolean, nullable: true }
+            count: { type: integer }
+            message: { type: string }
         canEdit: { type: boolean }
         banks: { type: array, items: { $ref: '#/components/schemas/WpQrBank' } }
         shopName: { type: string }

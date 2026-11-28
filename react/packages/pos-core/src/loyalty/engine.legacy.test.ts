@@ -29,7 +29,11 @@ describe('engine điểm khớp engine PHP (400 đơn)', () => {
         { settings: { ...data.settings, enableTierMultiplier: c.enableTierMultiplier }, tiers: data.tiers, policies: data.policies },
         { storeId: c.storeId, now: NOW, orderTotal: c.orderTotal, tierKey: c.tierKey, items: c.items },
       )
-      const p = php.get(c.id)!.earn
+      // [2026-11-28 09:00 PM Võ Hoàng] NT-BH-059: điểm từng chương trình làm tròn XUỐNG (PHP cũ giữ số lẻ) — quy kết quả PHP theo
+      // quy tắc mới rồi so; chương trình chỉ ra số lẻ < 1 điểm thì không còn trong danh sách (đóng góp)
+      const raw = php.get(c.id)!.earn
+      const floored = raw.details.map((d) => ({ ...d, points: Math.floor(Number(d.points) + 1e-9) })).filter((d) => d.points > 0)
+      const p = { ...raw, total_points: floored.reduce((t, d) => t + d.points, 0), details: floored }
       const mine = {
         total_points: r.totalPoints,
         ...(p.multiplier !== undefined ? { multiplier: r.multiplier } : {}),
