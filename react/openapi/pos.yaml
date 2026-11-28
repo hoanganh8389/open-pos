@@ -2545,6 +2545,24 @@ components:
             version: { type: integer, minimum: 1 }
             line: { type: string, enum: [gift, discount] }
         promoDiscount: { $ref: '#/components/schemas/Vnd', description: 'Tiền giảm theo chương trình (gồm thuế) của cả dòng — đúng discounts[].amount Core trả; cần policyRef line discount' }
+        promoLots:
+          type: array
+          maxItems: 50
+          description: 'NT-BH-064: lô được giảm (đơn vị nhỏ nhất) — đúng discounts[].lots Core trả; máy chủ ghi lô lên phiếu bán. Thu ngân không chọn lô.'
+          items: { $ref: '#/components/schemas/LotPart' }
+        lotPlan:
+          type: array
+          maxItems: 50
+          description: 'NT-BH-064: lô dự kiến xuất của cả dòng (hạn gần trước) — đúng discounts[].plan Core trả.'
+          items: { $ref: '#/components/schemas/LotPart' }
+
+    LotPart:
+      type: object
+      required: [lotNo, expDate, qty]
+      properties:
+        lotNo: { type: string, maxLength: 64, description: 'Số lô; trống = phần thiếu tồn lô' }
+        expDate: { type: string, format: date, nullable: true }
+        qty: { type: number, exclusiveMinimum: 0, description: 'Số lượng (đơn vị nhỏ nhất)' }
 
     PaymentDraft:
       oneOf:
