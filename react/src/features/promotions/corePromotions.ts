@@ -40,8 +40,20 @@ export function promoClock(now = new Date()) {
   return { time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, weekday: d === 0 ? 7 : d }
 }
 
+// [2026-11-29 01:30 AM Võ Hoàng] NGHIEM-THU — NT-BH-065: gửi kênh bán đang chọn trên hoá đơn + loại kênh (online / offline) cho điều kiện kênh
+// của chương trình; đổi kênh → thân đổi → khoá truy vấn đổi → tính lại (đóng góp)
+export type SaleSourceKind = { code: string; kind?: 'online' | 'offline' }
+
+/** Kênh bán của hoá đơn: kênh đã chọn, chưa chọn = kênh đầu danh sách (Gần shop); kèm loại kênh nếu bootstrap có. Không có danh sách → 'pos'. */
+export function promoChannel(tab: Pick<InvoiceTab, 'saleSource'>, saleSources?: readonly SaleSourceKind[]): { channel: string; channelKind?: 'online' | 'offline' } {
+  const code = tab.saleSource || saleSources?.[0]?.code
+  if (!code) return { channel: 'pos' }
+  const kind = saleSources?.find((s) => s.code === code)?.kind
+  return kind ? { channel: code, channelKind: kind } : { channel: code }
+}
+
 /** Thân gọi evaluate: số lượng và đơn giá quy về đơn vị nhỏ nhất (khuôn chương trình bán khai theo đơn vị nhỏ nhất). */
-export function coreEvaluateBody(tab: InvoiceTab, branchCode: string, docDate: string, at: { time: string; weekday: number } = promoClock(), policies?: readonly string[]) {
+export function coreEvaluateBody(tab: InvoiceTab, branchCode: string, docDate: string, at: { time: string; weekday: number } = promoClock(), policies?: readonly string[], saleSources?: readonly SaleSourceKind[]) {
   const c = tab.customer
   // Voucher đổi điểm không phải mã của Core (module loyalty kiểm, NT-BH-020): không gửi sang evaluate.
   const vouchers = new Set((tab.promo?.vouchers ?? []).map((v) => v.code))
@@ -49,7 +61,7 @@ export function coreEvaluateBody(tab: InvoiceTab, branchCode: string, docDate: s
   return {
     docDate,
     branchCode,
-    channel: 'pos',
+    ...promoChannel(tab, saleSources),
     at,
     ...(c?.birthday || c?.memberLevel ? { customer: { ...(c.birthday ? { birthday: c.birthday } : {}), ...(c.memberLevel ? { memberLevel: c.memberLevel } : {}) } } : {}),
     ...(coupons.length ? { coupons } : {}),
@@ -123,10 +135,10 @@ export function coreKeysToSend(full: Pick<CoreEvaluate, 'applied' | 'skipped'> |
 }
 
 /** Gọi Core khi giỏ đổi (khoá theo nội dung giỏ). Lỗi / mất mạng → không khuyến mại (bán giá thường), không chặn bán. */
-export function useCoreEvaluate(tab: InvoiceTab, branchCode: string | undefined, docDate: string, enabled: boolean, policies?: readonly string[]) {
+export function useCoreEvaluate(tab: InvoiceTab, branchCode: string | undefined, docDate: string, enabled: boolean, policies?: readonly string[], saleSources?: readonly SaleSourceKind[]) {
   // Khoá theo phút: đổi phút là tính lại (chương trình theo khung giờ).
   const at = promoClock()
-  const body = branchCode ? coreEvaluateBody(tab, branchCode, docDate, at, policies) : null
+  const body = branchCode ? coreEvaluateBody(tab, branchCode, docDate, at, policies, saleSources) : null
   return useQuery({
     queryKey: ['core-promotions', body],
     enabled: enabled && !!body && body.lines.length > 0,
