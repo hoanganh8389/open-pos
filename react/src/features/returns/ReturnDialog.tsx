@@ -29,10 +29,15 @@ import { CONDITION_LABEL, returnErrorMessage, taxInvoiceNotice, type ReturnCondi
 // NT-BH-030: đơn của shop cùng MST chi nhánh hoàn được ở shop này. Quá hạn: không gõ tên người duyệt nữa — bấm "Gửi yêu cầu trả
 // quá hạn" (đủ dòng, SL, tình trạng, lý do), kế toán trưởng duyệt / từ chối ở màn kế toán (BH14); hộp hiện trạng thái chờ / đã
 // duyệt / bị từ chối (lý do). Đã duyệt: dòng điền sẵn theo yêu cầu, khoá sửa, phiếu gửi kèm approvalId.
+// NT-BH-070 (H2, chốt 29/11): shop này không nhận trả / đổi hàng shop khác (công tắc ở Cài đặt bán hàng BH17) → máy chủ gửi `crossShop.needApproval`;
+// thu ngân bấm "Gửi yêu cầu trả / đổi khác shop" (cùng luồng duyệt trả quá hạn), kế toán trưởng duyệt xong thì trả / đổi được đúng đơn đó, một lần.
 // NT-BH-038: quà của khuyến mại Core (dòng quà có policyKey, không promotionId) cũng trả theo hàng chính — hàng chính đọc từ nội dung
 // chương trình (GET /api/v1/policies tại ngày bán, shop bán; cùng luật máy chủ). Không đọc được → mọi dòng không phải quà (như máy chủ).
 
 type PolicyItem = { policyKey: string; version: number; ruleContract: string; params: unknown }
+/** NT-BH-070: trường mới của máy chủ (chưa có trong hợp đồng sinh tự động). */
+type CrossShopInfo = { crossShop?: { needApproval: boolean; orderBranchCode: string; orderBranchName?: string } | null }
+type ApprovalKind = ReturnApprovalRequest & { kind?: 'cross_shop' | 'late' }
 
 type Props = { orderId: string | null; onClose: () => void; onDone?: (r: ReturnOrder) => void }
 
@@ -71,10 +76,14 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
       (await request<{ items: PolicyItem[] }>('/policies', { base: CORE_BASE, signal, query: { at: orderDate!, branch: orderBranch, channel: 'pos', domain: 'sale' } })).data.items,
   })
   const late = !!info.data?.late
-  // Yêu cầu trả quá hạn gần nhất chưa dùng ở shop này (server xếp mới nhất trước).
-  const pendingReq: ReturnApprovalRequest | null = (info.data?.approvals ?? []).find((a) => a.status !== 'used') ?? null
+  // NT-BH-070: shop này đang không nhận trả / đổi hàng shop khác → cần yêu cầu trả / đổi khác shop được duyệt.
+  const crossNeed = (info.data as (typeof info.data & CrossShopInfo) | undefined)?.crossShop?.needApproval === true
+  const needApproval = late || crossNeed
+  // Yêu cầu gần nhất chưa dùng ở shop này (server xếp mới nhất trước) — đúng loại: khác shop khi bị công tắc chặn, còn lại trả quá hạn.
+  const pendingReq: ReturnApprovalRequest | null =
+    (info.data?.approvals ?? []).find((a) => a.status !== 'used' && ((a as ApprovalKind).kind === 'cross_shop') === crossNeed) ?? null
   // Đã duyệt: dòng / SL / tình trạng / lý do lấy đúng theo yêu cầu (phiếu phải khớp nội dung đã duyệt), không sửa được.
-  const approved = late && pendingReq?.status === 'approved' ? pendingReq : null
+  const approved = needApproval && pendingReq?.status === 'approved' ? pendingReq : null
   const approvedLine = (lineId: string) => approved?.lines.find((l) => l.lineId === lineId)
   // Quà phải trả kèm theo số hàng chính đang chọn (cùng hàm với server).
   const need = useMemo(
@@ -95,14 +104,17 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
   // Mặc định hoàn tiền mặt như POS cũ (danh mục kế toán có thể xếp chuyển khoản lên trước).
   const refundMethod = method || methods.find((m) => m.kind === 'cash')?.code || methods[0]?.code || ''
   const taxInvoice = info.data?.taxInvoice ?? null
-  const blockers = info.data?.blockers ?? []
+  // NT-BH-070: chặn vì công tắc khác shop không còn là chặn cứng — thay bằng yêu cầu duyệt (câu máy chủ vẫn hiện khi chưa duyệt).
+  const blockers = (info.data?.blockers ?? []).filter((b) => !(crossNeed && b.code === 'OTHER_SHOP'))
+  const crossNotice = crossNeed && !approved ? (info.data?.blockers ?? []).find((b) => b.code === 'OTHER_SHOP')?.message ?? null : null
   // Câu MST hiện riêng (ngắn, chỉ việc cho thu ngân); vẫn tính là lý do chặn.
   const shownBlockers = taxInvoice ? blockers.filter((b) => b.code !== 'TAX_INVOICE') : blockers
   const blocked = blockers.length > 0 || taxInvoice !== null
   // Server báo null = cửa hàng chưa khai kho hàng trả lại (máy chủ cũ không gửi trường này → không khoá).
   const noBadWarehouse = info.data?.badWarehouse === null
-  const approvalOk = !late || approved !== null
-  const canRequest = late && !blocked && (!pendingReq || pendingReq.status === 'rejected')
+  const approvalOk = !needApproval || approved !== null
+  const canRequest = needApproval && !blocked && (!pendingReq || pendingReq.status === 'rejected')
+  const reqLabel = crossNeed ? 'trả / đổi khác shop' : 'trả quá hạn'
   const [requesting, setRequesting] = useState(false)
 
   const pickedLines = () => picked.map((l) => ({ lineId: l.lineId, qty: effQty(l.lineId), condition: condOf(l.lineId) }))
@@ -129,7 +141,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
         id: uuidv7(), orderId, lines: pickedLines(), refundMethod, reason: reason.trim(), ...(note.trim() ? { note: note.trim() } : {}),
       }
       await request<ReturnApprovalRequest>('/pos/return-approvals', { method: 'POST', body, idempotencyKey: uuidv7() })
-      toast.success('Đã gửi yêu cầu trả quá hạn — chờ kế toán trưởng duyệt.')
+      toast.success(`Đã gửi yêu cầu ${reqLabel} — chờ kế toán trưởng duyệt.`)
       await info.refetch()
     } catch (e) {
       toast.error(e instanceof ApiError ? (returnErrorMessage(e.code, e.details) ?? e.message) : 'Không gửi được yêu cầu, thử lại.')
@@ -142,7 +154,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
     if (blocked) return
     if (!picked.length) return toast.error('Chọn hàng khách trả.')
     if (!reasonText) return toast.error('Nhập lý do đổi.')
-    if (!approvalOk) return toast.error('Quá hạn đổi trả: gửi yêu cầu trả quá hạn, chờ kế toán trưởng duyệt.')
+    if (!approvalOk) return toast.error(`Cần duyệt: gửi yêu cầu ${reqLabel}, chờ kế toán trưởng duyệt.`)
     // Giỏ phải nạp xong trước khi mở hoá đơn đổi hàng — không thì giỏ đã lưu nạp sau đè mất hoá đơn này.
     await hydrateCart()
     useCart.getState().startExchange({ returnDraft: draftFor('doi_tru'), credit: total, orderCode: info.data?.order.code ?? '' })
@@ -156,7 +168,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
     if (blocked) return
     if (!picked.length) return toast.error('Chọn số lượng cần hoàn.')
     if (!reasonText) return toast.error('Nhập lý do hoàn.')
-    if (!approvalOk) return toast.error('Quá hạn đổi trả: gửi yêu cầu trả quá hạn, chờ kế toán trưởng duyệt.')
+    if (!approvalOk) return toast.error(`Cần duyệt: gửi yêu cầu ${reqLabel}, chờ kế toán trưởng duyệt.`)
     setSending(true)
     try {
       const body = draftFor(refundMethod)
@@ -193,7 +205,12 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
           {b.message}
         </p>
       ))}
-      {late && !blocked && <ApprovalStatus request={pendingReq} approved={approved} onRefresh={() => void info.refetch()} />}
+      {crossNotice && (
+        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {crossNotice}
+        </p>
+      )}
+      {needApproval && !blocked && <ApprovalStatus request={pendingReq} approved={approved} label={reqLabel} onRefresh={() => void info.refetch()} />}
       {info.data?.warnings.map((w) => (
         <p key={w} role="note" className="rounded-md bg-warning/20 px-3 py-2 text-sm">
           {w}
@@ -294,10 +311,10 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
         <Button variant="outline" onClick={onClose}>
           Đóng
         </Button>
-        {late && !approvalOk ? (
+        {needApproval && !approvalOk ? (
           canRequest && (
             <Button disabled={requesting || !picked.length} onClick={() => void sendRequest()}>
-              {requesting && <Loader2 className="animate-spin" />} Gửi yêu cầu trả quá hạn
+              {requesting && <Loader2 className="animate-spin" />} Gửi yêu cầu {reqLabel}
             </Button>
           )
         ) : (
@@ -315,19 +332,19 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
   )
 }
 
-/** Trạng thái yêu cầu trả quá hạn (NT-BH-030): chưa gửi / chờ duyệt / đã duyệt / bị từ chối kèm lý do. */
-function ApprovalStatus({ request, approved, onRefresh }: { request: ReturnApprovalRequest | null; approved: ReturnApprovalRequest | null; onRefresh: () => void }) {
+/** Trạng thái yêu cầu trả quá hạn (NT-BH-030) / trả, đổi khác shop (NT-BH-070): chưa gửi / chờ duyệt / đã duyệt / bị từ chối kèm lý do. */
+function ApprovalStatus({ request, approved, label, onRefresh }: { request: ReturnApprovalRequest | null; approved: ReturnApprovalRequest | null; label: string; onRefresh: () => void }) {
   if (approved) {
     return (
       <p role="status" className="rounded-md bg-success/15 px-3 py-2 text-sm">
-        Đã duyệt trả quá hạn{approved.decidedByName ? ` — ${approved.decidedByName}` : ''}{approved.decisionNote ? ` (${approved.decisionNote})` : ''}. Hoàn tất phiếu đúng các dòng đã duyệt.
+        Đã duyệt {label}{approved.decidedByName ? ` — ${approved.decidedByName}` : ''}{approved.decisionNote ? ` (${approved.decisionNote})` : ''}. Hoàn tất phiếu đúng các dòng đã duyệt.
       </p>
     )
   }
   if (request?.status === 'pending') {
     return (
       <div role="status" className="flex items-center gap-2 rounded-md bg-warning/20 px-3 py-2 text-sm">
-        <span className="mr-auto">Đã gửi yêu cầu trả quá hạn — chờ kế toán trưởng duyệt. Chưa duyệt thì không hoàn tất được phiếu.</span>
+        <span className="mr-auto">Đã gửi yêu cầu {label} — chờ kế toán trưởng duyệt. Chưa duyệt thì không hoàn tất được phiếu.</span>
         <Button size="sm" variant="outline" onClick={onRefresh}>
           Kiểm tra lại
         </Button>
@@ -338,10 +355,13 @@ function ApprovalStatus({ request, approved, onRefresh }: { request: ReturnAppro
     <div className="grid gap-1 rounded-md bg-warning/20 px-3 py-2 text-sm">
       {request?.status === 'rejected' && (
         <p role="alert" className="font-medium text-destructive">
-          Yêu cầu trả quá hạn bị từ chối{request.rejectReason ? `: ${request.rejectReason}` : ''}{request.decidedByName ? ` (${request.decidedByName})` : ''}.
+          Yêu cầu {label} bị từ chối{request.rejectReason ? `: ${request.rejectReason}` : ''}{request.decidedByName ? ` (${request.decidedByName})` : ''}.
         </p>
       )}
-      <p>Quá hạn đổi trả: chọn hàng, ghi lý do rồi bấm "Gửi yêu cầu trả quá hạn" — kế toán trưởng duyệt xong mới hoàn được.</p>
+      <p>
+        {label === 'trả quá hạn' ? 'Quá hạn đổi trả' : 'Shop này không nhận trả / đổi hàng shop khác'}: chọn hàng, ghi lý do rồi bấm "Gửi yêu cầu {label}" — kế toán
+        trưởng duyệt xong mới hoàn / đổi được.
+      </p>
     </div>
   )
 }

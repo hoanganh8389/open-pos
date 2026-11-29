@@ -99,7 +99,7 @@ function returnedOf(orderId: string) {
   return { qty, money }
 }
 
-export function returnableOf(order: Order, today = localBusinessDate()): Returnable {
+export function returnableOf(order: Order, today = localBusinessDate()): Returnable & { crossShop?: { needApproval: boolean; orderBranchCode: string; orderBranchName?: string } | null } {
   const done = returnedOf(order.id)
   const lines: ReturnableLine[] = [...order.lines, ...(order.zBill?.lines ?? [])].map((l) => {
     const returnedQty = done.qty.get(l.lineId) ?? 0
@@ -126,9 +126,12 @@ export function returnableOf(order: Order, today = localBusinessDate()): Returna
   if (order.loyalty && (order.loyalty.earned > 0 || order.loyalty.redeemed > 0)) warnings.push('Đơn có tích / đổi điểm: chưa trừ lại điểm khi hoàn (chờ Q5-KT câu 3).')
   const here = currentBranch()
   const blockers: Returnable['blockers'] = []
+  // NT-BH-070 H2: chặn vì công tắc → máy bán gửi yêu cầu trả / đổi khác shop (như máy chủ: `crossShop.needApproval`).
+  const crossOff = !!order.branch && order.branch.code !== here.code && RETURN_POLICY.crossShop === 'same_shop'
   // NT-BH-030 Q1 (như module pos kế toán): shop khác chỉ hoàn được khi cùng MST chi nhánh; khác MST / chưa khai → OTHER_SHOP.
   if (order.branch && order.branch.code !== here.code) {
-    if (RETURN_POLICY.crossShop === 'same_shop') blockers.push({ code: 'OTHER_SHOP', message: `Đơn bán ở ${order.branch.name}: chỉ hoàn ở shop đã bán` })
+    // NT-BH-070: shop không nhận trả / đổi hàng shop khác (công tắc BH17) → cùng câu với máy chủ.
+    if (RETURN_POLICY.crossShop === 'same_shop') blockers.push({ code: 'OTHER_SHOP', message: `Đơn mua ở ${order.branch.code} — cửa hàng này không nhận trả / đổi hàng của cửa hàng khác, mời khách ra ${order.branch.code} hoặc bấm "Gửi yêu cầu trả / đổi khác shop" chờ kế toán trưởng duyệt` })
     else if (!order.branch.taxCode?.trim() || !here.taxCode?.trim()) blockers.push({ code: 'OTHER_SHOP', message: `Đơn của cửa hàng ${order.branch.code}: chưa khai MST chi nhánh — chỉ trả khác cửa hàng khi hai cửa hàng cùng mã số thuế` })
     else if (!sameTaxCode(order.branch.taxCode, here.taxCode)) blockers.push({ code: 'OTHER_SHOP', message: `Đơn của cửa hàng ${order.branch.code} khác mã số thuế với cửa hàng ${here.code} — mang về trả ở cửa hàng cùng MST` })
   }
@@ -145,6 +148,7 @@ export function returnableOf(order: Order, today = localBusinessDate()): Returna
     days: RETURN_POLICY.days,
     orderBranchCode: order.branch?.code ?? here.code,
     approvals: [...db.returnApprovals.values()].filter((a) => a.orderId === order.id && a.branchCode === here.code).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
+    crossShop: crossOff ? { needApproval: true, orderBranchCode: order.branch!.code, orderBranchName: order.branch!.name } : null,
   }
 }
 
@@ -171,8 +175,10 @@ export function createApproval(d: ReturnApprovalDraft): Err {
   if (!order) return errOf('NOT_FOUND', 404, 'Không tìm thấy đơn')
   if (!d.reason?.trim()) return errOf('VALIDATION_ERROR', 422, 'Thiếu lý do trả hàng', { field: 'reason' })
   const info = returnableOf(order)
-  if (info.blockers.length) return errOf('CONFLICT', 409, info.blockers.map((b) => b.message).join('; '), { blockers: info.blockers })
-  if (!info.late) return errOf('RETURN_APPROVAL_STATE', 409, `Đơn ${order.code} còn trong hạn trả (hạn cuối ${info.deadline}) — lập phiếu trả luôn, không cần duyệt`, { status: 'not_late', deadline: info.deadline })
+  const crossShop = info.crossShop?.needApproval === true
+  const hard = info.blockers.filter((b) => !(crossShop && b.code === 'OTHER_SHOP'))
+  if (hard.length) return errOf('CONFLICT', 409, hard.map((b) => b.message).join('; '), { blockers: hard })
+  if (!info.late && !crossShop) return errOf('RETURN_APPROVAL_STATE', 409, `Đơn ${order.code} còn trong hạn trả (hạn cuối ${info.deadline}) — lập phiếu trả luôn, không cần duyệt`, { status: 'not_late', deadline: info.deadline })
   const open = info.approvals?.find((a) => a.status === 'pending' || a.status === 'approved')
   if (open) return errOf('RETURN_APPROVAL_STATE', 409, `Đơn ${order.code} đã có yêu cầu trả quá hạn ${STATUS_TEXT[open.status]}`, { status: open.status, approvalId: open.id })
   const lines: ReturnApprovalRequest['lines'] = []
@@ -181,7 +187,8 @@ export function createApproval(d: ReturnApprovalDraft): Err {
     if (!l || !(x.qty > 0) || x.qty > l.returnableQty) return errOf('VALIDATION_ERROR', 422, `Dòng ${x.lineId}: số lượng không hợp lệ`, { lineId: x.lineId })
     lines.push({ lineId: l.lineId, sku: l.sku, name: l.name, unitName: l.unitName, qty: x.qty, condition: x.condition ?? 'good', refund: refundFor(l, x.qty) })
   }
-  const a: ReturnApprovalRequest = {
+  const a: ReturnApprovalRequest & { kind: 'cross_shop' | 'late'; crossShop: boolean; late: boolean } = {
+    kind: crossShop ? 'cross_shop' : 'late', crossShop, late: info.late,
     id: d.id, orderId: order.id, orderCode: order.code, orderBranchCode: order.branch?.code ?? currentBranch().code, orderDate: order.businessDate,
     branchCode: currentBranch().code, status: 'pending', statusText: STATUS_TEXT.pending, lines, refundMethod: d.refundMethod,
     refundTotal: lines.reduce((t, l) => t + l.refund, 0), reason: d.reason.trim(), note: d.note ?? '', deadline: info.deadline,
@@ -216,10 +223,15 @@ export function createReturn(d: ReturnDraft, opts: { exchange?: boolean } = {}):
   const info = returnableOf(order)
   if (info.taxInvoice) return err('RETURN_TAX_INVOICE', 409, info.blockers.find((b) => b.code === 'TAX_INVOICE')!.message, { taxCode: info.taxInvoice.taxCode })
   const other = info.blockers.find((b) => b.code === 'OTHER_SHOP')
-  if (other) return err('RETURN_OTHER_SHOP', 409, other.message, { orderBranch: order.branch?.code })
-  if (info.blockers.length) return err('CONFLICT', 409, info.blockers.map((b) => b.message).join('; '), { blockers: info.blockers })
+  // NT-BH-070 H2: bị công tắc chặn mà kèm yêu cầu trả / đổi khác shop (kiểm trạng thái / dòng như trả quá hạn ở dưới) → cho lập.
+  const crossReq = info.crossShop?.needApproval && d.approvalId ? (db.returnApprovals.get(d.approvalId) as (ReturnApprovalRequest & { kind?: string }) | undefined) : undefined
+  if (other && !(crossReq?.kind === 'cross_shop')) {
+    return err('RETURN_OTHER_SHOP', 409, other.message, { orderBranch: order.branch?.code, ...(RETURN_POLICY.crossShop === 'same_shop' ? { cause: 'CROSS_SHOP_OFF', approvable: true } : {}) })
+  }
+  const rest = info.blockers.filter((b) => !(crossReq && b.code === 'OTHER_SHOP'))
+  if (rest.length) return err('CONFLICT', 409, rest.map((b) => b.message).join('; '), { blockers: rest })
   // NT-BH-030 Q2: quá hạn → phiếu phải kèm approvalId của yêu cầu đã duyệt, đúng dòng đã duyệt.
-  const approval = info.late && d.approvalId ? db.returnApprovals.get(d.approvalId) : undefined
+  const approval = crossReq ?? (info.late && d.approvalId ? db.returnApprovals.get(d.approvalId) : undefined)
   if (info.late && !approval) {
     return err('RETURN_EXPIRED', 422, `Quá hạn trả (hạn cuối ${info.deadline}): gửi yêu cầu trả quá hạn, chờ kế toán trưởng duyệt rồi mới lập phiếu`, { deadline: info.deadline })
   }
