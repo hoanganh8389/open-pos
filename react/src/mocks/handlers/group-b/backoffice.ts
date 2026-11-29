@@ -128,7 +128,8 @@ export function returnableOf(order: Order, today = localBusinessDate()): Returna
   const blockers: Returnable['blockers'] = []
   // NT-BH-030 Q1 (như module pos kế toán): shop khác chỉ hoàn được khi cùng MST chi nhánh; khác MST / chưa khai → OTHER_SHOP.
   if (order.branch && order.branch.code !== here.code) {
-    if (RETURN_POLICY.crossShop === 'same_shop') blockers.push({ code: 'OTHER_SHOP', message: `Đơn bán ở ${order.branch.name}: chỉ hoàn ở shop đã bán` })
+    // NT-BH-070: shop không nhận trả / đổi hàng shop khác (công tắc BH17) → cùng câu với máy chủ.
+    if (RETURN_POLICY.crossShop === 'same_shop') blockers.push({ code: 'OTHER_SHOP', message: `Đơn mua ở ${order.branch.code} — cửa hàng này không nhận trả / đổi hàng của cửa hàng khác, mời khách ra ${order.branch.code}` })
     else if (!order.branch.taxCode?.trim() || !here.taxCode?.trim()) blockers.push({ code: 'OTHER_SHOP', message: `Đơn của cửa hàng ${order.branch.code}: chưa khai MST chi nhánh — chỉ trả khác cửa hàng khi hai cửa hàng cùng mã số thuế` })
     else if (!sameTaxCode(order.branch.taxCode, here.taxCode)) blockers.push({ code: 'OTHER_SHOP', message: `Đơn của cửa hàng ${order.branch.code} khác mã số thuế với cửa hàng ${here.code} — mang về trả ở cửa hàng cùng MST` })
   }
@@ -216,7 +217,7 @@ export function createReturn(d: ReturnDraft, opts: { exchange?: boolean } = {}):
   const info = returnableOf(order)
   if (info.taxInvoice) return err('RETURN_TAX_INVOICE', 409, info.blockers.find((b) => b.code === 'TAX_INVOICE')!.message, { taxCode: info.taxInvoice.taxCode })
   const other = info.blockers.find((b) => b.code === 'OTHER_SHOP')
-  if (other) return err('RETURN_OTHER_SHOP', 409, other.message, { orderBranch: order.branch?.code })
+  if (other) return err('RETURN_OTHER_SHOP', 409, other.message, { orderBranch: order.branch?.code, ...(RETURN_POLICY.crossShop === 'same_shop' ? { cause: 'CROSS_SHOP_OFF' } : {}) })
   if (info.blockers.length) return err('CONFLICT', 409, info.blockers.map((b) => b.message).join('; '), { blockers: info.blockers })
   // NT-BH-030 Q2: quá hạn → phiếu phải kèm approvalId của yêu cầu đã duyệt, đúng dòng đã duyệt.
   const approval = info.late && d.approvalId ? db.returnApprovals.get(d.approvalId) : undefined

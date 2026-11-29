@@ -117,6 +117,8 @@ export type SalesLineRow = {
   reason: string
   isReturn: boolean
   returnText: string
+  /** NT-BH-070: shop bán của đơn gốc (dòng trả hàng mua ở shop khác). */
+  orderBranchCode?: string
   baseQty: number
   baseUnit: string
   basePrice: number
@@ -157,6 +159,8 @@ export type SalesSummaryRow = {
   reason: string
   isReturn: boolean
   returnText: string
+  /** NT-BH-070: shop bán của đơn gốc (phiếu trả hàng mua ở shop khác). */
+  orderBranchCode?: string
   customerName: string
   phone: string
   cashier: string

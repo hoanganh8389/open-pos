@@ -106,3 +106,13 @@ describe('câu báo lỗi trả hàng đợt 3', () => {
     expect(returnErrorMessage('RETURN_APPROVAL_MISMATCH', { approvalId: 'x' })).toContain('đúng nội dung đã duyệt')
   })
 })
+
+// NT-BH-070: công tắc trả / đổi hàng khác shop (BH17) — máy chủ trả cause CROSS_SHOP_OFF, câu nêu shop bán gốc.
+describe('câu báo trả / đổi khác shop bị tắt (NT-BH-070)', () => {
+  it('CROSS_SHOP_OFF → "Đơn mua ở CN01 — … mời khách ra CN01"; thiếu mã shop vẫn có câu', () => {
+    expect(returnErrorMessage('RETURN_OTHER_SHOP', { orderBranch: 'CN01', cause: 'CROSS_SHOP_OFF' }))
+      .toBe('Đơn mua ở CN01 — cửa hàng này không nhận trả / đổi hàng của cửa hàng khác, mời khách ra CN01.')
+    expect(returnErrorMessage('RETURN_OTHER_SHOP', { cause: 'CROSS_SHOP_OFF' })).toContain('mời khách ra cửa hàng đã bán')
+    expect(returnErrorMessage('RETURN_OTHER_SHOP', { orderBranch: 'CN01', cause: 'TAX_CODE_DIFFERENT' })).toContain('khác mã số thuế')
+  })
+})
