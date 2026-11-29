@@ -8,8 +8,8 @@ import { api } from '@/api/client'
 import { submitOrder } from '@/api/orders'
 import type { Bootstrap, Order } from '@/api/types'
 import { localBusinessDate } from '@/features/checkout/checkout'
-import { db, resetDb } from '@/mocks/db'
-import { decideApproval } from '@/mocks/handlers/group-b/backoffice'
+import { RETURN_POLICY, db, resetDb } from '@/mocks/db'
+import { decideApproval, seedRemoteOrders } from '@/mocks/handlers/group-b/backoffice'
 import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
 import { ReturnDialog } from './ReturnDialog'
@@ -76,5 +76,33 @@ describe('ReturnDialog — trả quá hạn', () => {
     open(o.id)
     expect(await screen.findByText(/bị từ chối: Hàng đã mở/)).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: /Gửi yêu cầu trả quá hạn/ })).toBeInTheDocument())
+  })
+})
+
+// NT-BH-070 H2 (chốt 29/11): shop không nhận trả / đổi hàng shop khác → gửi yêu cầu trả / đổi khác shop, kế toán trưởng duyệt rồi mới hoàn.
+describe('ReturnDialog — trả / đổi khác shop cần duyệt', () => {
+  afterEach(() => { RETURN_POLICY.crossShop = 'same_tax_code' })
+  it('bị công tắc chặn: hiện câu shop bán gốc + nút gửi yêu cầu; duyệt xong hoàn / đổi được', async () => {
+    RETURN_POLICY.crossShop = 'same_shop'
+    seedRemoteOrders()
+    const o = [...db.remoteOrders.values()].find((x) => x.code === '26002BT10001')!
+    open(o.id)
+    expect(await screen.findByText(/Đơn mua ở shop2 — cửa hàng này không nhận trả \/ đổi hàng/)).toBeInTheDocument()
+    const send = await screen.findByRole('button', { name: /Gửi yêu cầu trả \/ đổi khác shop/ })
+    expect(screen.queryByRole('button', { name: /Xác nhận hoàn/ })).toBeNull()
+    fireEvent.change(screen.getByLabelText(`Hoàn ${o.lines[0]!.sku}`), { target: { value: '1' } })
+    fireEvent.blur(screen.getByLabelText(`Hoàn ${o.lines[0]!.sku}`))
+    fireEvent.change(screen.getByLabelText('Lý do hoàn'), { target: { value: 'Khách ở gần shop này' } })
+    fireEvent.click(send)
+    expect(await screen.findByText(/Đã gửi yêu cầu trả \/ đổi khác shop — chờ kế toán trưởng duyệt/)).toBeInTheDocument()
+    const id = [...db.returnApprovals.keys()][0]!
+    decideApproval(id, 'approve', 'Đồng ý')
+    fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra lại' }))
+    expect(await screen.findByText(/Đã duyệt trả \/ đổi khác shop — Kế toán trưởng/)).toBeInTheDocument()
+    expect(screen.queryByText(/cửa hàng này không nhận trả/)).toBeNull()
+    expect(screen.getByRole('button', { name: /Xác nhận hoàn/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Đổi hàng' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận hoàn/ }))
+    await waitFor(() => expect(db.returnApprovals.get(id)!.status).toBe('used'))
   })
 })

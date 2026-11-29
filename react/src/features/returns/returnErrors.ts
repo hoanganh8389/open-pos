@@ -9,10 +9,10 @@ export const CONDITION_LABEL: Record<ReturnCondition, string> = { good: 'Nguyên
 export const taxInvoiceNotice = (taxCode: string) => `Đơn đã xuất hoá đơn MST ${taxCode} — chuyển kế toán lập phiếu trả.`
 
 /** NT-BH-070: câu khi cửa hàng này không nhận trả / đổi hàng của shop khác (cùng câu với máy chủ). */
-export const crossShopOffNotice = (orderBranch?: string) =>
-  orderBranch
-    ? `Đơn mua ở ${orderBranch} — cửa hàng này không nhận trả / đổi hàng của cửa hàng khác, mời khách ra ${orderBranch}.`
-    : 'Đơn mua ở cửa hàng khác — cửa hàng này không nhận trả / đổi hàng của cửa hàng khác, mời khách ra cửa hàng đã bán.'
+export const crossShopOffNotice = (orderBranch?: string, orderBranchName?: string) => {
+  const shop = orderBranch ? (orderBranchName && orderBranchName !== orderBranch ? `${orderBranch} (${orderBranchName})` : orderBranch) : 'cửa hàng khác'
+  return `Đơn mua ở ${shop} — cửa hàng này không nhận trả / đổi hàng của cửa hàng khác, mời khách ra ${orderBranch ?? 'cửa hàng đã bán'} hoặc bấm "Gửi yêu cầu trả / đổi khác shop" chờ kế toán trưởng duyệt.`
+}
 
 const field = (details: unknown, key: string): string | undefined => {
   const v = details && typeof details === 'object' && !Array.isArray(details) ? (details as Record<string, unknown>)[key] : undefined
@@ -38,7 +38,7 @@ export function returnErrorMessage(code: string, details: unknown, nameOf: (sku:
     // NT-BH-070: công tắc trả / đổi khác shop ở Cài đặt bán hàng (BH17) — shop này không nhận → nêu shop bán gốc.
     case 'RETURN_OTHER_SHOP': {
       const cause = field(details, 'cause')
-      if (cause === 'CROSS_SHOP_OFF') return crossShopOffNotice(field(details, 'orderBranch'))
+      if (cause === 'CROSS_SHOP_OFF') return crossShopOffNotice(field(details, 'orderBranch'), field(details, 'orderBranchName'))
       return cause === 'TAX_CODE_MISSING'
         ? 'Đơn của shop khác mà chưa khai MST chi nhánh — chỉ hoàn khác shop khi hai shop cùng mã số thuế.'
         : 'Đơn của shop khác mã số thuế — khách mang về hoàn ở shop cùng MST.'

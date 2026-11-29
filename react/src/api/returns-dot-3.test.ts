@@ -111,7 +111,8 @@ describe('câu báo lỗi trả hàng đợt 3', () => {
 describe('câu báo trả / đổi khác shop bị tắt (NT-BH-070)', () => {
   it('CROSS_SHOP_OFF → "Đơn mua ở CN01 — … mời khách ra CN01"; thiếu mã shop vẫn có câu', () => {
     expect(returnErrorMessage('RETURN_OTHER_SHOP', { orderBranch: 'CN01', cause: 'CROSS_SHOP_OFF' }))
-      .toBe('Đơn mua ở CN01 — cửa hàng này không nhận trả / đổi hàng của cửa hàng khác, mời khách ra CN01.')
+      .toBe('Đơn mua ở CN01 — cửa hàng này không nhận trả / đổi hàng của cửa hàng khác, mời khách ra CN01 hoặc bấm "Gửi yêu cầu trả / đổi khác shop" chờ kế toán trưởng duyệt.')
+    expect(returnErrorMessage('RETURN_OTHER_SHOP', { orderBranch: 'CN01', orderBranchName: 'Cầu Giấy', cause: 'CROSS_SHOP_OFF' })).toContain('Đơn mua ở CN01 (Cầu Giấy) —')
     expect(returnErrorMessage('RETURN_OTHER_SHOP', { cause: 'CROSS_SHOP_OFF' })).toContain('mời khách ra cửa hàng đã bán')
     expect(returnErrorMessage('RETURN_OTHER_SHOP', { orderBranch: 'CN01', cause: 'TAX_CODE_DIFFERENT' })).toContain('khác mã số thuế')
   })
