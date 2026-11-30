@@ -5786,6 +5786,10 @@ export interface components {
                 name: string;
                 orders: number;
                 total: components["schemas"]["Vnd"];
+                /** @description NT-BH-075 T6 — tiền hoàn của phiếu trả trong kỳ (ngày trả), theo kênh của đơn gốc; máy chủ cũ không có */
+                returns?: components["schemas"]["Vnd"];
+                /** @description total − returns (thuần theo kênh) */
+                net?: components["schemas"]["Vnd"];
             }[];
             byPromotion: {
                 promotionId: number;

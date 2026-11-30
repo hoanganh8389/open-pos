@@ -79,25 +79,28 @@ describe('NT-BH-075 — Tổng quan shop: theo kênh + so kỳ', () => {
     expect(pctChange(5, 0)).toBeNull()
   })
 
-  it('dòng theo kênh: đơn TB, tỷ trọng, so kỳ; kênh chỉ có ở kỳ so hiện ↓ 100 %; xếp doanh thu giảm dần', () => {
+  // [2026-11-30 03:50 PM Võ Hoàng] NT-BH-075 T6: thuần theo kênh = doanh thu − trả hàng (đóng góp)
+  it('dòng theo kênh: Zalo bán 650.000 trả 325.000 → thuần 325.000; tỷ trọng + so kỳ theo thuần; kênh chỉ có ở kỳ so ↓ 100 %; xếp thuần giảm dần', () => {
     const cur: Dashboard = {
       ...d,
       bySaleSource: [
-        { code: 'GAN_SHOP', name: 'Gần shop', orders: 1, total: 432000 },
-        { code: 'TMDT_SHOPEE', name: 'TMĐT-Shopee', orders: 2, total: 432001 },
+        { code: 'GAN_SHOP', name: 'Gần shop', orders: 1, total: 432000, returns: 216000, net: 216000 },
+        { code: 'TMDT_SHOPEE', name: 'TMĐT-Shopee', orders: 2, total: 432000, returns: 0, net: 432000 },
+        { code: 'ZALO', name: 'Zalo', orders: 2, total: 650000, returns: 325000, net: 325000 },
       ],
     }
     const prev: Dashboard = {
       ...d,
       bySaleSource: [
         { code: 'GAN_SHOP', name: 'Gần shop', orders: 1, total: 216000 },
-        { code: 'ZALO', name: 'Zalo', orders: 1, total: 100000 },
+        { code: 'HOTLINE', name: 'Hotline', orders: 1, total: 100000, returns: 0, net: 100000 },
       ],
     }
     expect(channelRows(cur, prev)).toEqual([
-      { code: 'TMDT_SHOPEE', name: 'TMĐT-Shopee', orders: 2, total: 432001, avg: 216001, share: 50, prevOrders: 0, prevTotal: 0, change: null },
-      { code: 'GAN_SHOP', name: 'Gần shop', orders: 1, total: 432000, avg: 432000, share: 50, prevOrders: 1, prevTotal: 216000, change: 100 },
-      { code: 'ZALO', name: 'Zalo', orders: 0, total: 0, avg: null, share: 0, prevOrders: 1, prevTotal: 100000, change: -100 },
+      { code: 'TMDT_SHOPEE', name: 'TMĐT-Shopee', orders: 2, total: 432000, returns: 0, net: 432000, avg: 216000, share: 44.4, prevOrders: 0, prevNet: 0, change: null },
+      { code: 'ZALO', name: 'Zalo', orders: 2, total: 650000, returns: 325000, net: 325000, avg: 325000, share: 33.4, prevOrders: 0, prevNet: 0, change: null },
+      { code: 'GAN_SHOP', name: 'Gần shop', orders: 1, total: 432000, returns: 216000, net: 216000, avg: 432000, share: 22.2, prevOrders: 1, prevNet: 216000, change: 0 },
+      { code: 'HOTLINE', name: 'Hotline', orders: 0, total: 0, returns: 0, net: 0, avg: null, share: 0, prevOrders: 1, prevNet: 100000, change: -100 },
     ])
     expect(channelRows({ ...d, bySaleSource: [] }, null)).toEqual([])
   })

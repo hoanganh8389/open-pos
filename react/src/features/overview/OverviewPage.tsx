@@ -102,11 +102,12 @@ function HourlyChart({ bars }: { bars: HourBar[] }) {
   )
 }
 
+// [2026-11-30 03:50 PM Võ Hoàng] NT-BH-075 T6: số chính là thuần (đã trừ trả hàng theo kênh) — Hoàng chốt 30/11 (đóng góp)
 // [2026-11-30 03:07 PM Võ Hoàng] NT-BH-075: khối "Theo kênh" thay "Theo nguồn bán" — doanh thu, số đơn, đơn TB, tỷ trọng, so kỳ; chỉ shop đang đăng nhập, không giá vốn (đóng góp)
 const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`
 
 function Change({ row }: { row: ChannelRow }) {
-  if (row.change === null) return <span className="text-xs text-muted-foreground">{row.prevTotal ? '' : 'mới'}</span>
+  if (row.change === null) return <span className="text-xs text-muted-foreground">{row.prevNet || !row.net ? '' : 'mới'}</span>
   const up = row.change > 0
   const down = row.change < 0
   return (
@@ -116,13 +117,13 @@ function Change({ row }: { row: ChannelRow }) {
   )
 }
 
-/** Theo kênh của shop: thanh tỷ trọng doanh thu, số đơn, đơn TB; dòng dưới = kỳ so + mũi tên. Không giá vốn / lãi gộp (máy bán). */
+/** Theo kênh của shop: thuần (doanh thu − trả hàng, như BH16) + thanh tỷ trọng, số đơn, đơn TB, trả hàng; dòng dưới = thuần kỳ so + mũi tên. Không giá vốn / lãi gộp (máy bán). */
 function ChannelBlock({ rows, mode, onMode, prev }: { rows: ChannelRow[]; mode: CompareMode; onMode: (m: CompareMode) => void; prev: { from: string; to: string } }) {
-  const max = Math.max(0, ...rows.map((r) => r.total))
+  const max = Math.max(0, ...rows.map((r) => r.net))
   return (
     <Section
       title="Theo kênh"
-      description={`Doanh thu (gồm thuế, chưa trừ trả hàng) theo kênh bán. So ${COMPARE_LABEL[mode].toLowerCase()} ${dm(prev.from)}–${dm(prev.to)}.`}
+      description={`Thuần theo kênh bán = doanh thu (gồm thuế) − trả hàng (theo kênh của đơn gốc), như BH16. So ${COMPARE_LABEL[mode].toLowerCase()} ${dm(prev.from)}–${dm(prev.to)}.`}
       actions={
         <select
           aria-label="So với"
@@ -141,22 +142,23 @@ function ChannelBlock({ rows, mode, onMode, prev }: { rows: ChannelRow[]; mode: 
       {rows.length ? (
         <div className="divide-y text-sm">
           {rows.map((x) => (
-            <div key={x.code} className="py-1.5" title={`${x.name}: ${formatVnd(x.total)} · ${x.orders} đơn · kỳ so ${formatVnd(x.prevTotal)} (${x.prevOrders} đơn)`}>
+            <div key={x.code} className="py-1.5" title={`${x.name}: doanh thu ${formatVnd(x.total)} − trả hàng ${formatVnd(x.returns)} = thuần ${formatVnd(x.net)} · ${x.orders} đơn · thuần kỳ so ${formatVnd(x.prevNet)} (${x.prevOrders} đơn)`}>
               <div className="flex justify-between gap-2">
                 <span className="truncate">{x.name}</span>
                 <span className="whitespace-nowrap">
-                  {formatVnd(x.total)} <span className="text-muted-foreground">· {x.share === null ? '' : `${x.share.toLocaleString('vi-VN')} %`}</span>
+                  {formatVnd(x.net)} <span className="text-muted-foreground">· {x.share === null ? '' : `${x.share.toLocaleString('vi-VN')} %`}</span>
                 </span>
               </div>
               <div className="my-1 h-2 w-full rounded bg-muted/60">
-                <div className={cn('h-2 rounded bg-primary', widthClass(max ? (x.total / max) * 100 : 0))} />
+                <div className={cn('h-2 rounded bg-primary', widthClass(max ? Math.max(0, x.net / max) * 100 : 0))} />
               </div>
               <div className="flex justify-between gap-2 text-xs text-muted-foreground">
                 <span>
                   {x.orders} đơn · TB {x.avg === null ? '—' : formatVnd(x.avg)}
+                  {x.returns ? ` · trả ${formatVnd(x.returns)}` : ''}
                 </span>
                 <span className="whitespace-nowrap">
-                  kỳ so {formatVnd(x.prevTotal)} <Change row={x} />
+                  kỳ so {formatVnd(x.prevNet)} <Change row={x} />
                 </span>
               </div>
             </div>

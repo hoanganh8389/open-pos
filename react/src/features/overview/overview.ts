@@ -110,26 +110,38 @@ export function compareRange(from: string, to: string, mode: CompareMode): { fro
 /** % thay đổi so kỳ so, 1 số lẻ; kỳ so = 0 → null (mới). */
 export const pctChange = (cur: number, prev: number): number | null => (prev ? Math.round(((cur - prev) / Math.abs(prev)) * 1000) / 10 : null)
 
+// [2026-11-30 03:50 PM Võ Hoàng] NT-BH-075 T6 (Hoàng chốt 30/11): khối "Theo kênh" hiện thuần = doanh thu − trả hàng theo kênh của đơn gốc, khớp BH16 (đóng góp)
 export type ChannelRow = {
   code: string
   name: string
   orders: number
+  /** Doanh thu (gồm thuế, sau khuyến mại) của đơn hoàn tất trong kỳ. */
   total: number
+  /** Tiền hoàn của phiếu trả trong kỳ, theo kênh của đơn gốc. */
+  returns: number
+  /** Thuần = doanh thu − trả hàng (số hiện chính, như BH16). */
+  net: number
   /** Doanh thu ÷ số đơn; không đơn → null. */
   avg: number | null
-  /** % doanh thu của kênh trong tổng doanh thu kỳ. */
+  /** % thuần của kênh trong tổng thuần kỳ. */
   share: number | null
   prevOrders: number
-  prevTotal: number
+  /** Thuần của kênh ở kỳ so. */
+  prevNet: number
+  /** % thay đổi thuần so kỳ so. */
   change: number | null
 }
 
+type SourceRow = Dashboard['bySaleSource'][number]
+/** Thuần của một dòng kênh; máy chủ cũ chưa trả `net` / `returns` → doanh thu − 0. */
+const netOf = (x: SourceRow | undefined) => (x ? (x.net ?? toVnd(x.total - (x.returns ?? 0))) : 0)
+
 /**
- * Dòng theo kênh: số máy chủ trả (`bySaleSource` — doanh thu đơn hoàn tất gồm thuế, chưa trừ trả hàng) của kỳ xem và kỳ so; kênh chỉ có ở
- * kỳ so vẫn hiện (doanh thu 0, ↓ 100 %). Xếp doanh thu giảm dần.
+ * Dòng theo kênh: số máy chủ trả (`bySaleSource` — doanh thu đơn hoàn tất gồm thuế, trả hàng theo kênh của đơn gốc, thuần) của kỳ xem và
+ * kỳ so; kênh chỉ có ở kỳ so vẫn hiện (thuần 0, ↓ 100 %). Xếp thuần giảm dần.
  */
 export function channelRows(cur: Dashboard, prev?: Dashboard | null): ChannelRow[] {
-  const sum = cur.bySaleSource.reduce((s, x) => s + x.total, 0)
+  const sum = cur.bySaleSource.reduce((s, x) => s + netOf(x), 0)
   const prevBy = new Map((prev?.bySaleSource ?? []).map((x) => [x.code, x]))
   const codes = [...new Set([...cur.bySaleSource.map((x) => x.code), ...prevBy.keys()])]
   return codes
@@ -138,17 +150,21 @@ export function channelRows(cur: Dashboard, prev?: Dashboard | null): ChannelRow
       const p = prevBy.get(code)
       const total = c?.total ?? 0
       const orders = c?.orders ?? 0
+      const net = netOf(c)
+      const prevNet = netOf(p)
       return {
         code,
         name: c?.name ?? p?.name ?? code,
         orders,
         total,
+        returns: c?.returns ?? 0,
+        net,
         avg: orders ? toVnd(total / orders) : null,
-        share: sum ? Math.round((total / sum) * 1000) / 10 : null,
+        share: sum ? Math.round((net / sum) * 1000) / 10 : null,
         prevOrders: p?.orders ?? 0,
-        prevTotal: p?.total ?? 0,
-        change: pctChange(total, p?.total ?? 0),
+        prevNet,
+        change: pctChange(net, prevNet),
       }
     })
-    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'vi'))
+    .sort((a, b) => b.net - a.net || a.name.localeCompare(b.name, 'vi'))
 }
