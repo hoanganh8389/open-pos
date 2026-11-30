@@ -1,6 +1,6 @@
 // [2026-11-28 Võ Hoàng] NT-BH-053: test Báo cáo tồn kho / Thẻ kho đọc kế toán — chỉ số lượng và giá bán (đóng góp)
 import { describe, expect, it } from 'vitest'
-import { buildStockRows, cardFromKetoan, movedFromMh24, pricing, saleQty } from './khoKetoan'
+import { buildStockRows, cardFromKetoan, groupLabels, movedFromMh24, pricing, saleQty } from './khoKetoan'
 import type { Mh24Row } from './soKhoKetoan'
 import type { Product } from './types'
 
@@ -29,6 +29,21 @@ describe('NT-BH-053 Báo cáo tồn kho từ kế toán', () => {
     }
   })
 
+  // [2026-11-30 Võ Hoàng] Bộ lọc Nhóm hàng hiện tên nhóm (không hiện mã số "26 (2)") (đóng góp)
+  it('nhóm hàng: mã nhóm của danh mục bán → tên nhóm kế toán; trùng tên kèm mã; mã lạ / không tải được cây thì giữ mã', () => {
+    const g = (code: string, name: string, fullName = name) => ({ code, name, fullName, parentCode: null, isActive: true })
+    const groups = [g('26', 'Sữa bột', 'Sữa / Sữa bột'), g('29', 'Khác'), g('32', 'Khác')]
+    expect(groupLabels(groups).get('26')).toEqual({ name: 'Sữa bột', path: 'Sữa / Sữa bột' })
+    expect(groupLabels(groups).get('29')?.name).toBe('Khác (29)')
+    const rows = buildStockRows(
+      [m({ closeQty: 5 }), m({ sku: 'B', closeQty: 1 }), m({ sku: 'C', closeQty: 1 })],
+      [prod({ groupCode: '26' }), prod({ sku: 'B', groupCode: '99' }), prod({ sku: 'C', groupCode: '32' })], [], groups,
+    )
+    expect(rows.map((r) => r.strategic_groups)).toEqual([['Sữa bột'], ['99'], ['Khác (32)']])
+    expect(rows[0]!.strategic_group_path).toBe('Sữa / Sữa bột')
+    expect(buildStockRows([m({ closeQty: 5 })], [prod({ groupCode: '26' })], [])[0]!.strategic_groups).toEqual(['26'])
+  })
+
   it('giá bán: không ĐVT tỉ lệ 1 thì chia giá ĐVT bán cho tỉ lệ; không ĐVT nào thì giá mặt hàng', () => {
     expect(pricing(prod({ units: [{ unit: 'Thùng', ratio: 24, price: 720_000, isDefault: true }] }))).toMatchObject({ price: 30_000, saleUnit: 'Thùng', ratio: 24 })
     expect(pricing(prod({ units: [] }))).toMatchObject({ price: 30_000, ratio: 1 })
@@ -45,6 +60,7 @@ describe('NT-BH-053 Báo cáo tồn kho từ kế toán', () => {
     const r = movedFromMh24([m({ openQty: 10, inQty: 5, saleQty: 3, closeQty: 12 }), m({ sku: 'B', openQty: 7, closeQty: 7 })], { from: '2026-11-01', to: '2026-11-28' })
     expect(Object.keys(r.items)).toEqual(['A'])
     expect(r.items.A).toEqual({ lines: 2, summary: 'Nhập 5 · Xuất bán 3', ton_dau: 10, ton_cuoi: 12 })
+    expect(movedFromMh24([m({ inReturnQty: 2, closeQty: 2 })], { from: '2026-11-01', to: '2026-11-28' }).items.A?.summary).toBe('Khách trả 2')
   })
 
   it('Thẻ kho kế toán → dạng màn: không đơn giá, không mở phiếu website', () => {

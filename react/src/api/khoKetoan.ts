@@ -2,7 +2,7 @@
 import { api, ApiError, CORE_BASE, request } from './client'
 import { useSession } from './session'
 import { maxRequests, type MaxSuggestRow } from './maxRequests'
-import type { CatalogSnapshot, Product } from './types'
+import type { CatalogSnapshot, ItemGroup, Product } from './types'
 import type { Mh24Report, Mh24Row } from './soKhoKetoan'
 import type { MovedSkus, Range, SkuSearch, StockCard, StockReport, StockRow } from './khoTonXuat'
 
@@ -13,6 +13,8 @@ import type { MovedSkus, Range, SkuSearch, StockCard, StockReport, StockRow } fr
 //   Kiểm đặc biệt   : mã có phát sinh trong khoảng ngày theo MH24 cùng khoảng.
 //   Thẻ kho         : GET /pos/reports/stock-card (module pos, action pos.report.stock-card — khung nhìn đọc 0187, không cột tiền).
 // "SL đi đường" và "nhóm hàng chiến lược" của trang cũ không có ở kế toán: bỏ đi đường, lọc nhóm theo nhóm hàng của danh mục kế toán.
+// [2026-11-30 Võ Hoàng] Danh mục bán chỉ mang MÃ nhóm (groupCode, vd "26") — bộ lọc hiện số. Tên nhóm lấy cây nhóm hàng kế toán
+//   (meta.groups của GET /pos/reports/by-category, như bộ chọn nhóm của báo cáo bán hàng); không tải được thì vẫn hiện mã (đóng góp)
 
 const r4 = (v: number) => Math.round(v * 10000) / 10000
 const branchOf = () => useSession.getState().branchCode ?? ''
@@ -50,9 +52,17 @@ export function saleQty(qty: number, ratio: number, saleUnit: string, baseUnit: 
   }
 }
 
-/** Dựng dòng Báo cáo tồn kho từ MH24 + danh mục bán + max MH17 (hàm thuần, có test). */
-export function buildStockRows(ledger: readonly Mh24Row[], products: readonly Product[], suggest: readonly MaxSuggestRow[]): StockRow[] {
+/** Mã nhóm → nhãn hiện ở bộ lọc: tên nhóm; hai nhóm trùng tên thì kèm mã cho khỏi gộp nhầm; mã không có trong cây → giữ mã. */
+export function groupLabels(groups: readonly ItemGroup[]): Map<string, { name: string; path: string }> {
+  const count = new Map<string, number>()
+  for (const g of groups) if (g.name) count.set(g.name, (count.get(g.name) ?? 0) + 1)
+  return new Map(groups.filter((g) => g.name).map((g) => [g.code, { name: (count.get(g.name) ?? 0) > 1 ? `${g.name} (${g.code})` : g.name, path: g.fullName || g.name }]))
+}
+
+/** Dựng dòng Báo cáo tồn kho từ MH24 + danh mục bán + max MH17 (+ cây nhóm hàng để ra tên nhóm) — hàm thuần, có test. */
+export function buildStockRows(ledger: readonly Mh24Row[], products: readonly Product[], suggest: readonly MaxSuggestRow[], groups: readonly ItemGroup[] = []): StockRow[] {
   const bySku = new Map(products.map((p) => [p.sku, p]))
+  const label = groupLabels(groups)
   const maxOf = new Map(suggest.map((s) => [s.sku, s.currentMax]))
   return ledger
     .filter((m) => r4(m.closeQty) !== 0 || (maxOf.get(m.sku) ?? 0) > 0)
@@ -74,24 +84,36 @@ export function buildStockRows(ledger: readonly Mh24Row[], products: readonly Pr
         sale_unit: pr?.saleUnit || unit,
         sale_unit_ratio: pr?.ratio ?? 1,
         ...saleQty(qty, pr?.ratio ?? 1, pr?.saleUnit ?? '', unit),
-        strategic_groups: p?.groupCode ? [p.groupCode] : [],
+        strategic_groups: p?.groupCode ? [label.get(p.groupCode)?.name ?? p.groupCode] : [],
+        ...(p?.groupCode && label.has(p.groupCode) ? { strategic_group_path: label.get(p.groupCode)!.path } : {}),
       }
     })
+}
+
+/** Cây nhóm hàng kế toán (module pos chưa có đường riêng: meta.groups của Bán hàng theo danh mục một ngày). Lỗi → rỗng. */
+async function itemGroups(day: string, signal?: AbortSignal): Promise<ItemGroup[]> {
+  try {
+    const r = await request<unknown[]>('/pos/reports/by-category', { signal, query: { from: day, to: day } })
+    return ((r.meta ?? {}) as { groups?: ItemGroup[] }).groups ?? []
+  } catch {
+    return []
+  }
 }
 
 export async function ketoanStockReport(signal?: AbortSignal): Promise<StockReport> {
   const today = localDay()
   const branch = branchOf()
-  const [ledger, snap, suggest] = await Promise.all([
+  const [ledger, snap, suggest, groups] = await Promise.all([
     mh24({ from: today, to: today }, signal),
     api.get<CatalogSnapshot>('/pos/catalog/snapshot', undefined, signal).catch(() => ({ items: [] as Product[] }) as unknown as CatalogSnapshot),
     maxRequests.suggest(branch, signal).catch(() => [] as MaxSuggestRow[]),
+    itemGroups(today, signal),
   ])
-  return { shop: branch, rows: buildStockRows(ledger, snap.items ?? [], suggest) }
+  return { shop: branch, rows: buildStockRows(ledger, snap.items ?? [], suggest, groups) }
 }
 
 const MOVE_COLS: [keyof Mh24Row, string][] = [
-  ['inQty', 'Nhập'], ['inReturnQty', 'Nhập lại'], ['inTransferQty', 'Nhập NB'], ['outTransferQty', 'Xuất NB'], ['saleQty', 'Xuất bán'],
+  ['inQty', 'Nhập'], ['inReturnQty', 'Khách trả'], ['inTransferQty', 'Nhập NB'], ['outTransferQty', 'Xuất NB'], ['saleQty', 'Xuất bán'],
   ['returnQty', 'Xuất trả'], ['outAdjustQty', 'Xuất ĐC'], ['adjustQty', 'ĐC ±'], ['otherQty', 'Khác'],
 ]
 

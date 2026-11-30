@@ -101,19 +101,21 @@ export const specialFileName = (from: string, to: string) =>
 
 /* ── Sổ kho theo mặt hàng ─────────────────────────────────────────────────────────────────────────────────────────────── */
 
+// [2026-11-30 Võ Hoàng] "Nhập lại" = hàng khách trả nhập lại kho (MH24 nhap_lai = sổ kho loại sale_return, phiếu hoàn hàng POS).
+//   Không gộp ở cột nào khác (Xuất bán là số bán gộp, chưa trừ trả) nên giữ cột, đổi tên cho rõ + chú thích khi rê chuột (đóng góp)
 export const LEDGER_COLUMNS = [
   { key: 'ton_dau', label: 'Tồn đầu' },
   { key: 'nhap', label: 'Nhập' },
-  { key: 'nhap_lai', label: 'Nhập lại' },
+  { key: 'nhap_lai', label: 'Nhập khách trả', hint: 'Hàng khách trả lại (phiếu hoàn hàng) nhập lại kho. Xuất bán là số bán chưa trừ hàng trả.' },
   { key: 'nhap_nb', label: 'Nhập nội bộ' },
   { key: 'xuat_nb', label: 'Xuất nội bộ' },
   { key: 'xuat_ban', label: 'Xuất bán' },
-  { key: 'xuat_tra', label: 'Xuất trả' },
+  { key: 'xuat_tra', label: 'Xuất trả', hint: 'Xuất trả hàng cho nhà cung cấp.' },
   { key: 'xuat_dc', label: 'Xuất điều chỉnh' },
   { key: 'dc_signed', label: 'SL điều chỉnh (±)' },
   { key: 'khac', label: 'Khác' },
   { key: 'ton_cuoi', label: 'Tồn cuối' },
-] as const satisfies readonly { key: keyof LedgerRow; label: string }[]
+] as const satisfies readonly { key: keyof LedgerRow; label: string; hint?: string }[]
 export type LedgerNumKey = (typeof LEDGER_COLUMNS)[number]['key']
 
 export const LEDGER_FILTER_COLUMNS: FilterColumn<LedgerRow>[] = [

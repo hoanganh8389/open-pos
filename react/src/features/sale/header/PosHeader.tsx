@@ -3,6 +3,7 @@ import { PosButton } from '@/shared/ui/pos'
 import { pageTabs } from '../legacy/pageTabs'
 import { MenuIcon } from './MenuIcon'
 import { openMenuItem } from './openPage'
+import { useKeepInViewport } from './keepInViewport'
 import type { HeaderMenuGroup, HeaderMenuItem, PosHeaderData } from './headerData'
 
 // [2026-11-25 Võ Hoàng] Khối đầu trang màn bán dựng bằng React (thay HTML partial màn cũ chèn nguyên khối): logo, tên shop, thanh
@@ -49,6 +50,7 @@ type GroupProps = { open: boolean; onToggle: () => void; onDone: () => void }
 
 function MenuGroup({ group, open, onToggle, onDone }: GroupProps & { group: HeaderMenuGroup }) {
   const panelId = `pos-menu-${group.key}`
+  const panelRef = useKeepInViewport(open)
   const sections = group.sections.map((s, i) => (
     <MenuSection key={`${s.title}-${i}`} title={s.title} items={s.items} onDone={onDone} />
   ))
@@ -59,7 +61,11 @@ function MenuGroup({ group, open, onToggle, onDone }: GroupProps & { group: Head
         <span>{group.label}</span>
       </PosButton>
       {group.mega ? (
-        <div id={panelId} className="pos-compact-menu__group-items pos-compact-menu__group-items--mega" ref={cssVar('--mega-cols', group.cols)}>
+        <div id={panelId} className="pos-compact-menu__group-items pos-compact-menu__group-items--mega"
+          ref={(el) => {
+            panelRef.current = el
+            cssVar('--mega-cols', group.cols)(el)
+          }}>
           {group.sections.map((s, i) => (
             <div key={`${s.title}-${i}`} className="pos-compact-menu__col">
               <MenuSection title={s.title} items={s.items} onDone={onDone} />
@@ -67,7 +73,7 @@ function MenuGroup({ group, open, onToggle, onDone }: GroupProps & { group: Head
           ))}
         </div>
       ) : (
-        <div id={panelId} className="pos-compact-menu__group-items">{sections}</div>
+        <div id={panelId} className="pos-compact-menu__group-items" ref={panelRef}>{sections}</div>
       )}
     </div>
   )
@@ -84,6 +90,7 @@ function MenuSection({ title, items, onDone }: { title: string; items: HeaderMen
 
 /** Thẻ nhân viên: Chốt ca cuối ngày (tab Chốt ca), Đổi mật khẩu (hồ sơ WP), Đăng xuất. */
 function AccountGroup({ data, open, onToggle, onDone }: GroupProps & { data: PosHeaderData }) {
+  const panelRef = useKeepInViewport(open)
   return (
     <div className={`pos-compact-menu__group pos-compact-menu__group--account${open ? ' is-open' : ''}`} data-compact-menu-group="account">
       <PosButton variant="menu-toggle" className="pos-compact-account" aria-expanded={open} aria-haspopup="true" aria-controls="pos-menu-account"
@@ -96,7 +103,7 @@ function AccountGroup({ data, open, onToggle, onDone }: GroupProps & { data: Pos
           <span className="pos-compact-account__name">{data.cashierName}</span>
         </span>
       </PosButton>
-      <div id="pos-menu-account" className="pos-compact-menu__group-items">
+      <div id="pos-menu-account" className="pos-compact-menu__group-items" ref={panelRef}>
         <PosButton variant="menu-child" className="pos-shift-close"
           title="Chốt ca cuối ngày: tải tồn kho mới nhất và xuất Excel (STT, Mã hàng, ĐVT nhỏ nhất, Số lượng)"
           onClick={() => {
