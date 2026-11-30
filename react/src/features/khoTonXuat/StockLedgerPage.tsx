@@ -19,7 +19,7 @@ import { LEDGER_COLUMNS, LEDGER_FILTER_COLUMNS, ledgerSheetRows, ledgerTotals, n
 import { stockCardTarget } from './stockCardTarget'
 
 // Như trang cũ (partials/pos-bctk-sales-report.php loại ledger + pos-bctk-reports.js): khoảng ngày (mặc định hôm nay, nút Hôm nay),
-// mỗi mã một dòng — tồn đầu, nhập / nhập lại / nhập nội bộ, xuất nội bộ / bán / trả / điều chỉnh, SL điều chỉnh ±, khác, tồn cuối,
+// mỗi mã một dòng — tồn đầu, nhập / nhập khách trả / nhập nội bộ, xuất nội bộ / bán / trả / điều chỉnh, SL điều chỉnh ±, khác, tồn cuối,
 // chân bảng cộng, "Kho đang xem", xếp theo mã hàng, Xuất Excel. Bấm một dòng → mở Thẻ kho chi tiết đã chọn sẵn mã (tab mới trong
 // máy bán, như trang cũ). Ô tìm của trang cũ (mã, tên, ĐVT) thay bằng lọc từng cột ngay trên máy.
 
@@ -90,7 +90,7 @@ export default function StockLedgerPage() {
               <TableHead>Mã hàng</TableHead>
               <TableHead>Tên hàng</TableHead>
               {LEDGER_COLUMNS.map((c) => (
-                <TableHead key={c.key} className="text-right">{c.label}</TableHead>
+                <TableHead key={c.key} className="text-right" title={'hint' in c ? c.hint : undefined}>{c.label}</TableHead>
               ))}
               <TableHead>ĐVT CB</TableHead>
             </TableRow>
