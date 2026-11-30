@@ -45,13 +45,15 @@ import { bootDelivery, deliveryFee } from '@/features/delivery/delivery'
 //          thanh toán" + hàng Lý do xuất · Tìm sản phẩm · Số phiếu xuất · Ngày xuất · Ca làm việc · Hình thức TT · Nguồn bán;
 //   giữa = tab hoá đơn (Toàn cảnh, Thêm quà ghi log kế toán, Xóa giỏ) + bảng 13 cột + dòng Tổng hợp;
 //   chân = khách hàng (3 nút tra cứu, Mã KH / Tên KH / Địa chỉ / MST / Email) + ghi chú tổng + khung thanh toán (Khuyến mãi,
-//          Thanh toán, Ghi (thu sau)). CSS là CSS của màn cũ (src/assets/css/pos-*.css), giao diện shop (Mèo Thần Tài…) theo vỏ WP.
+//          Thanh toán). CSS là CSS của màn cũ (src/assets/css/pos-*.css), giao diện shop (Mèo Thần Tài…) theo vỏ WP.
 // Logic giữ nguyên màn mới (nối module pos của kế toán): kiểm giỏ, khuyến mại Core, điểm, đổi hàng, QR, bán dự phòng.
 // Phím: F2 về ô tìm hàng, F4 tìm khách, F7 QR chuyển khoản, F8 nhiều hình thức, F9 tiền mặt (như màn mới).
 // Phần giao diện tách ở parts/ (hàng ô đầu màn, dải báo, khối khách, khung thanh toán, hộp thoại) — chỉ nhận dữ liệu và trả sự kiện;
 // trạng thái và logic bán (kiểm giỏ, khuyến mãi, thanh toán) nằm hết ở đây. Nút / ô / bảng dùng khối dựng chung shared/ui/pos.
 
-type PayMode = 'cash' | 'split' | 'qr' | 'credit'
+// [2026-11-30 09:50 AM Võ Hoàng] NGHIEM-THU — NT-BH-072: bỏ hình thức "Ghi (thu sau)" (credit) — POS không có nợ, không giữ tiền dư, thu đủ
+// tiền mỗi đơn (chốt 29/11); máy chủ vẫn chặn credit (POS_NOT_SUPPORTED_YET). Công nợ khách xử lý ở kế toán (CN01 / BT03) (đóng góp)
+type PayMode = 'cash' | 'split' | 'qr'
 
 export default function SaleScreen() {
   const boot = useBootstrap()
@@ -169,7 +171,6 @@ export default function SaleScreen() {
     if (reason) return toast.error(reason)
     // Không tạo đơn chờ chuyển khoản khi cổng QR chưa dùng được (đơn sẽ treo).
     if (mode === 'qr' && qrOff) return toast.error(`${qrOff} Chọn hình thức khác hoặc vào "Cấu hình QR và bill bán hàng".`)
-    if (mode === 'credit' && !current.customer) return toast.error('Ghi (thu sau) là bán nợ: chọn khách hàng trước.')
 
     // Cổng kiểm giỏ: tồn mới nhất + ĐVT / giá / thuế theo danh mục. Có gì đổi thì tự sửa, báo, chờ bấm lại.
     setVerifying(true)
@@ -212,8 +213,6 @@ export default function SaleScreen() {
       if (activeTab(useCart.getState()).exchange) return toast.error('Đổi hàng: thanh toán phần chênh bằng tiền mặt hoặc nhiều hình thức.')
       return checkout.pay(activeTab(useCart.getState()), { mode: 'qr' }, priced, usedVoucherCodes)
     }
-    // Ghi (thu sau): bán nợ, không phiếu thu — thu sau ở lịch sử thanh toán (như nút cũ).
-    if (mode === 'credit') return checkout.pay(activeTab(useCart.getState()), { mode: 'credit' }, priced, usedVoucherCodes)
     const ex = activeTab(useCart.getState()).exchange
     if (ex && totals.total < ex.credit) return toast.error('Đổi hàng phải bằng hoặc cao hơn giá trị hàng trả.')
     setPayOpen(mode)
@@ -244,7 +243,7 @@ export default function SaleScreen() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // Chia tiền dùng mọi hình thức của chi nhánh trừ ghi thu sau (công nợ, không phải tiền thu). Có phần QR thì đơn chờ
+  // Chia tiền dùng mọi hình thức của chi nhánh trừ ghi nợ (máy bán không bán nợ). Có phần QR thì đơn chờ
   // chuyển khoản, hộp QR mở cho phần đó (như POS cũ).
   const splitMethods = useMemo(
     () => (boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'credit' && m.kind !== 'offset' && !(qrOff && m.kind === 'qr')),
@@ -397,7 +396,6 @@ export default function SaleScreen() {
                 setPromoOpen(true)
               }}
               onPay={payByMethod}
-              onCredit={() => void openPayment('credit')}
             />
           </section>
         </div>

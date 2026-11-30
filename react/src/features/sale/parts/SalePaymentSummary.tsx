@@ -4,7 +4,8 @@ import { voucherLabel, type VoucherUse } from '@/features/voucher/shopVoucher'
 import { PosButton, PosLabel, PosTextarea } from '@/shared/ui/pos'
 
 // Khung thanh toán bên phải chân màn bán (như màn cũ): ghi chú tổng, Tiền hàng / Chiết khấu / Tổng, dòng voucher, phiếu hoàn khi
-// đổi hàng, nút Khuyến mãi · Thanh toán · Ghi (thu sau). Số tiền và điều kiện bấm do màn bán tính sẵn và truyền vào.
+// đổi hàng, nút Khuyến mãi · Thanh toán. Số tiền và điều kiện bấm do màn bán tính sẵn và truyền vào.
+// [2026-11-30 09:50 AM Võ Hoàng] NGHIEM-THU — NT-BH-072: bỏ nút "Ghi (thu sau)" — POS không bán nợ, thu đủ tiền mỗi đơn (chốt 29/11); công nợ ở kế toán CN01 / BT03 (đóng góp)
 
 const EXPAND_ICON = 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'
 const COLLAPSE_ICON = 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7'
@@ -37,7 +38,6 @@ type Props = {
   verifying: boolean
   onOpenPromo: () => void
   onPay: () => void
-  onCredit: () => void
 }
 
 export function SalePaymentSummary(p: Props) {
@@ -131,14 +131,6 @@ export function SalePaymentSummary(p: Props) {
         )}
         <PosButton variant="submit" disabled={!p.canPay} title={p.payBlocked || undefined} onClick={p.onPay}>
           {p.verifying ? 'Đang kiểm tra tồn…' : 'Thanh toán'}
-        </PosButton>
-        <PosButton
-          variant="menu-light"
-          disabled={!p.canPay || !!p.exchange}
-          title={p.payBlocked || (p.exchange ? 'Đổi hàng không ghi nợ' : 'Ghi phiếu bán nợ — thu tiền của khách sau (không sinh phiếu thu)')}
-          onClick={p.onCredit}
-        >
-          Ghi (thu sau)
         </PosButton>
       </div>
     </aside>
