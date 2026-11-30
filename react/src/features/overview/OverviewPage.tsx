@@ -10,11 +10,14 @@ import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { filterByColumns, type ColumnFilters } from '@/shared/table/columnFilter'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
-import { heightClass } from '@/shared/ui/bars'
+import { heightClass, widthClass } from '@/shared/ui/bars'
 import { DataTable, DateRange, EmptyRow, PageShell, Section, Stat } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import {
+  COMPARE_LABEL,
   PRODUCT_FILTER_COLUMNS,
+  channelRows,
+  compareRange,
   hourLabel,
   hours24,
   paymentRows,
@@ -22,6 +25,8 @@ import {
   productRows,
   productSheetRows,
   salesRows,
+  type ChannelRow,
+  type CompareMode,
   type HourBar,
   type MoneyRow,
 } from './overview'
@@ -97,12 +102,85 @@ function HourlyChart({ bars }: { bars: HourBar[] }) {
   )
 }
 
+// [2026-11-30 03:50 PM Võ Hoàng] NT-BH-075 T6: số chính là thuần (đã trừ trả hàng theo kênh) — Hoàng chốt 30/11 (đóng góp)
+// [2026-11-30 03:07 PM Võ Hoàng] NT-BH-075: khối "Theo kênh" thay "Theo nguồn bán" — doanh thu, số đơn, đơn TB, tỷ trọng, so kỳ; chỉ shop đang đăng nhập, không giá vốn (đóng góp)
+const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`
+
+function Change({ row }: { row: ChannelRow }) {
+  if (row.change === null) return <span className="text-xs text-muted-foreground">{row.prevNet || !row.net ? '' : 'mới'}</span>
+  const up = row.change > 0
+  const down = row.change < 0
+  return (
+    <span className={cn('text-xs font-semibold', up && 'text-success', down && 'text-destructive', !up && !down && 'text-muted-foreground')}>
+      {up ? '↑' : down ? '↓' : '→'} {Math.abs(row.change).toLocaleString('vi-VN')} %
+    </span>
+  )
+}
+
+/** Theo kênh của shop: thuần (doanh thu − trả hàng, như BH16) + thanh tỷ trọng, số đơn, đơn TB, trả hàng; dòng dưới = thuần kỳ so + mũi tên. Không giá vốn / lãi gộp (máy bán). */
+function ChannelBlock({ rows, mode, onMode, prev }: { rows: ChannelRow[]; mode: CompareMode; onMode: (m: CompareMode) => void; prev: { from: string; to: string } }) {
+  const max = Math.max(0, ...rows.map((r) => r.net))
+  return (
+    <Section
+      title="Theo kênh"
+      description={`Thuần theo kênh bán = doanh thu (gồm thuế) − trả hàng (theo kênh của đơn gốc), như BH16. So ${COMPARE_LABEL[mode].toLowerCase()} ${dm(prev.from)}–${dm(prev.to)}.`}
+      actions={
+        <select
+          aria-label="So với"
+          className="h-8 rounded-md border bg-background px-2 text-sm"
+          value={mode}
+          onChange={(e) => onMode(e.target.value as CompareMode)}
+        >
+          {(Object.keys(COMPARE_LABEL) as CompareMode[]).map((m) => (
+            <option key={m} value={m}>
+              {COMPARE_LABEL[m]}
+            </option>
+          ))}
+        </select>
+      }
+    >
+      {rows.length ? (
+        <div className="divide-y text-sm">
+          {rows.map((x) => (
+            <div key={x.code} className="py-1.5" title={`${x.name}: doanh thu ${formatVnd(x.total)} − trả hàng ${formatVnd(x.returns)} = thuần ${formatVnd(x.net)} · ${x.orders} đơn · thuần kỳ so ${formatVnd(x.prevNet)} (${x.prevOrders} đơn)`}>
+              <div className="flex justify-between gap-2">
+                <span className="truncate">{x.name}</span>
+                <span className="whitespace-nowrap">
+                  {formatVnd(x.net)} <span className="text-muted-foreground">· {x.share === null ? '' : `${x.share.toLocaleString('vi-VN')} %`}</span>
+                </span>
+              </div>
+              <div className="my-1 h-2 w-full rounded bg-muted/60">
+                <div className={cn('h-2 rounded bg-primary', widthClass(max ? Math.max(0, x.net / max) * 100 : 0))} />
+              </div>
+              <div className="flex justify-between gap-2 text-xs text-muted-foreground">
+                <span>
+                  {x.orders} đơn · TB {x.avg === null ? '—' : formatVnd(x.avg)}
+                  {x.returns ? ` · trả ${formatVnd(x.returns)}` : ''}
+                </span>
+                <span className="whitespace-nowrap">
+                  kỳ so {formatVnd(x.prevNet)} <Change row={x} />
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">Chưa có số liệu.</p>
+      )}
+    </Section>
+  )
+}
+
 export default function OverviewPage() {
   const today = localBusinessDate()
   const [range, setRange] = useState({ from: today, to: today })
   const [cols, setCols] = useState<ColumnFilters>({})
   const dash = useDashboard(range.from, range.to)
   const d = dash.data
+  const [mode, setMode] = useState<CompareMode>('month')
+  const prevRange = useMemo(() => compareRange(range.from, range.to, mode), [range, mode])
+  const prevDash = useDashboard(prevRange.from, prevRange.to)
+  const channels = useMemo(() => (d ? channelRows(d, prevDash.data) : []), [d, prevDash.data])
   const boot = useBootstrap()
   const methods = useMemo(() => boot.data?.paymentMethods ?? [], [boot.data])
   const bars = useMemo(() => (d ? hours24(d.byHour) : []), [d])
@@ -123,7 +201,15 @@ export default function OverviewPage() {
   return (
     <PageShell
       title="Thống kê bán hàng"
-      actions={<RefreshButton fetching={dash.isFetching} onClick={() => void dash.refetch()} />}
+      actions={
+        <RefreshButton
+          fetching={dash.isFetching}
+          onClick={() => {
+            void dash.refetch()
+            void prevDash.refetch()
+          }}
+        />
+      }
       filters={<DateRange from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />}
     >
       <PageState ready={!!d} error={dash.error} errorTitle="Không tải được số liệu thống kê" onRetry={() => void dash.refetch()}>
@@ -212,22 +298,7 @@ export default function OverviewPage() {
                 </DataTable>
               </Section>
               <div className="flex flex-col gap-3">
-                <Section title="Theo nguồn bán">
-                  {d.bySaleSource.length ? (
-                    <div className="divide-y text-sm">
-                      {d.bySaleSource.map((x) => (
-                        <div key={x.code} className="flex justify-between gap-2 py-1.5">
-                          <span>{x.name}</span>
-                          <span className="whitespace-nowrap">
-                            {formatVnd(x.total)} <span className="text-muted-foreground">· {x.orders} đơn</span>
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">Chưa có số liệu.</p>
-                  )}
-                </Section>
+                <ChannelBlock rows={channels} mode={mode} onMode={setMode} prev={prevRange} />
                 <Section title="Chương trình khuyến mãi">
                   {d.byPromotion.length ? (
                     <DataTable framed={false}>

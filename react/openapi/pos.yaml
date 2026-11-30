@@ -3146,6 +3146,12 @@ components:
               name: { type: string }
               orders: { type: integer }
               total: { $ref: '#/components/schemas/Vnd' }
+              returns:
+                description: NT-BH-075 T6 — tiền hoàn của phiếu trả trong kỳ (ngày trả), theo kênh của đơn gốc; máy chủ cũ không có
+                $ref: '#/components/schemas/Vnd'
+              net:
+                description: total − returns (thuần theo kênh)
+                $ref: '#/components/schemas/Vnd'
         byPromotion:
           type: array
           items:
