@@ -103,7 +103,7 @@ function HourlyChart({ bars }: { bars: HourBar[] }) {
 }
 
 // [2026-11-30 03:07 PM Võ Hoàng] NT-BH-075: khối "Theo kênh" thay "Theo nguồn bán" — doanh thu, số đơn, đơn TB, tỷ trọng, so kỳ; chỉ shop đang đăng nhập, không giá vốn (đóng góp)
-const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
+const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`
 
 function Change({ row }: { row: ChannelRow }) {
   if (row.change === null) return <span className="text-xs text-muted-foreground">{row.prevTotal ? '' : 'mới'}</span>
