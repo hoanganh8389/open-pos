@@ -192,7 +192,10 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
         <DialogDescription>
           {info.data ? `${info.data.order.customer.id ? info.data.order.customer.name : 'Khách lẻ'} · đã trả ${formatVnd(info.data.order.total)}đ` : 'Đang tải…'}
           {info.data?.order.branch && info.data.order.branch.code !== boot.data?.branch.code ? ` · đơn bán ở ${info.data.order.branch.name}` : ''}
-          {info.data ? ` · hạn đổi trả ${info.data.deadline.split('-').reverse().join('/')}` : ''}
+          {/* [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao Không thành — trả hàng không tính hạn trả (máy chủ báo delivery.noDeadline). */}
+          {info.data && (info.data as { delivery?: { noDeadline?: boolean } | null }).delivery?.noDeadline
+            ? ' · giao không thành — trả không tính hạn'
+            : info.data ? ` · hạn đổi trả ${info.data.deadline.split('-').reverse().join('/')}` : ''}
         </DialogDescription>
       </DialogHeader>
       {taxInvoice && (

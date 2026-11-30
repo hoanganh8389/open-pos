@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 const ITEMS = [
   { to: '/', label: 'Bán hàng', end: true },
   { to: '/orders', label: 'Đơn hàng' },
+  { to: '/deliveries', label: 'Đơn giao' }, // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073
   { to: '/returns', label: 'Hoàn hàng' },
   { to: '/customers', label: 'Khách hàng' },
   { to: '/customer-lookup', label: 'Tra cứu khách' },
