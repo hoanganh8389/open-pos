@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Dashboard, PaymentMethod } from '@/api/types'
 import { filterByColumns } from '@/shared/table/columnFilter'
-import { PRODUCT_FILTER_COLUMNS, hourLabel, hours24, paymentRows, peakHour, productRows, productSheetRows, salesRows } from './overview'
+import { PRODUCT_FILTER_COLUMNS, channelRows, compareRange, hourLabel, hours24, paymentRows, peakHour, pctChange, productRows, productSheetRows, salesRows } from './overview'
 
 const methods: PaymentMethod[] = [
   { code: 'cash', name: 'Tiền mặt', kind: 'cash', accountingCode: 'TM' },
@@ -63,5 +63,42 @@ describe('Thống kê bán hàng như POS cũ', () => {
     const rows = productRows(d)
     expect(filterByColumns(rows, PRODUCT_FILTER_COLUMNS, { name: 'kun' }).map((r) => r.sku)).toEqual(['KUN'])
     expect(productSheetRows(rows).at(-1)).toEqual(['', 'Tổng 2 mặt hàng', '', 5, 1000000])
+  })
+})
+
+// [2026-11-30 03:07 PM Võ Hoàng] NT-BH-075: khối "Theo kênh" — kỳ so, % thay đổi, dòng theo kênh (đóng góp)
+describe('NT-BH-075 — Tổng quan shop: theo kênh + so kỳ', () => {
+  it('kỳ so: cùng kỳ tháng trước (cuối tháng → cuối tháng), kỳ liền trước cùng số ngày, cùng kỳ năm trước', () => {
+    expect(compareRange('2026-11-01', '2026-11-28', 'month')).toEqual({ from: '2026-10-01', to: '2026-10-28' })
+    expect(compareRange('2026-11-01', '2026-11-30', 'month')).toEqual({ from: '2026-10-01', to: '2026-10-31' })
+    expect(compareRange('2026-03-31', '2026-03-31', 'month')).toEqual({ from: '2026-02-28', to: '2026-02-28' })
+    expect(compareRange('2026-01-10', '2026-01-10', 'month')).toEqual({ from: '2025-12-10', to: '2025-12-10' })
+    expect(compareRange('2026-11-01', '2026-11-28', 'prev')).toEqual({ from: '2026-10-04', to: '2026-10-31' })
+    expect(compareRange('2026-11-30', '2026-11-30', 'year')).toEqual({ from: '2025-11-30', to: '2025-11-30' })
+    expect(pctChange(820, 760)).toBe(7.9)
+    expect(pctChange(5, 0)).toBeNull()
+  })
+
+  it('dòng theo kênh: đơn TB, tỷ trọng, so kỳ; kênh chỉ có ở kỳ so hiện ↓ 100 %; xếp doanh thu giảm dần', () => {
+    const cur: Dashboard = {
+      ...d,
+      bySaleSource: [
+        { code: 'GAN_SHOP', name: 'Gần shop', orders: 1, total: 432000 },
+        { code: 'TMDT_SHOPEE', name: 'TMĐT-Shopee', orders: 2, total: 432001 },
+      ],
+    }
+    const prev: Dashboard = {
+      ...d,
+      bySaleSource: [
+        { code: 'GAN_SHOP', name: 'Gần shop', orders: 1, total: 216000 },
+        { code: 'ZALO', name: 'Zalo', orders: 1, total: 100000 },
+      ],
+    }
+    expect(channelRows(cur, prev)).toEqual([
+      { code: 'TMDT_SHOPEE', name: 'TMĐT-Shopee', orders: 2, total: 432001, avg: 216001, share: 50, prevOrders: 0, prevTotal: 0, change: null },
+      { code: 'GAN_SHOP', name: 'Gần shop', orders: 1, total: 432000, avg: 432000, share: 50, prevOrders: 1, prevTotal: 216000, change: 100 },
+      { code: 'ZALO', name: 'Zalo', orders: 0, total: 0, avg: null, share: 0, prevOrders: 1, prevTotal: 100000, change: -100 },
+    ])
+    expect(channelRows({ ...d, bySaleSource: [] }, null)).toEqual([])
   })
 })
