@@ -40,6 +40,8 @@ final class TGS_POS_Header_Menu
         'training' => 'overview',
         // Gộp 3 mục của "Bán hàng" (Đơn hàng/Khách hàng/Hoàn hàng) vào "Tổng quan" — nhóm "Bán hàng" đã bỏ khỏi thanh menu.
         'orders' => 'overview',
+        // [2026-11-30 10:26 AM Võ Hoàng] NGHIEM-THU — NT-BH-073: mục "Đơn giao" (chỉ có màn React) vào nhóm Tổng quan, cạnh Đơn hàng (đóng góp)
+        'delivery_orders' => 'overview',
         'customers' => 'overview',
         'return_history' => 'overview',
         'internal_transfers' => 'warehouse',

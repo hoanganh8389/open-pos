@@ -32,6 +32,8 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     ['key' => 'activity_log', 'label' => 'Nhật ký hoạt động', 'url' => home_url('pos-activity-log'), 'icon' => 'chart'],
                     ['key' => 'training', 'label' => 'Đào tạo', 'url' => home_url('pos-training'), 'icon' => 'book-open'],
                     ['key' => 'orders', 'label' => 'Đơn hàng', 'url' => home_url('pos-orders'), 'icon' => 'receipt'],
+                    // [2026-11-30 10:26 AM Võ Hoàng] NGHIEM-THU — NT-BH-073: đơn giao (trả trước) của shop — chỉ có màn React (mở thành tab trên màn bán), không có trang cũ.
+                    ['key' => 'delivery_orders', 'label' => 'Đơn giao', 'url' => '#tgs-don-giao', 'icon' => 'receipt'],
                     ['key' => 'customers', 'label' => 'Khách hàng', 'url' => home_url('pos-customers'), 'icon' => 'users'],
                     ['key' => 'return_history', 'label' => 'Hoàn hàng', 'url' => home_url('pos-return-history'), 'icon' => 'rotate-left'],
                 ],
