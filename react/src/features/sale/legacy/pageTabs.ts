@@ -54,7 +54,7 @@ export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' 
   | 'sales-report' | 'sales-summary' | 'sales-collection' | 'category-sales' | 'daily-sales'
   | 'selling-policies' | 'cskh-log' | 'activity-log' | 'settings' | 'shop-theme' | 'training'
   | 'payments' | 'einvoice-status' | 'qr-config'
-  | 'internal-transfers' | 'transfer-log' | 'transfer-requests' | 'internal-transfer-report' // [2026-11-25 Võ Hoàng] kho
+  | 'internal-transfers' | 'transfer-requests' | 'internal-transfer-report' // [2026-11-25 Võ Hoàng] kho
   | 'cash-fund' | 'money-transfer' | 'money-transfer-create' // [2026-11-25 Võ Hoàng] quỹ
   | 'stock-report' | 'stock-ledger' | 'stock-card' | 'adjustment-export'
   | 'stock-max-existing' | 'stock-max-new' | 'shelf-layout' // [2026-11-25 Võ Hoàng] thiết lập
@@ -65,7 +65,6 @@ export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' 
 export const REACT_ROUTE_BY_HASH: Record<string, ReactRoute> = {
   '#tgs-qr-config': 'qr-config', // [2026-11-25 Võ Hoàng]
   // [2026-11-25 Võ Hoàng] Trang + `#…` (khoá `<slug>#<hash>`): mục menu "Nhật ký thay đổi" = pos-internal-transfers#nhat-ky.
-  'pos-internal-transfers#nhat-ky': 'transfer-log',
   // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: mục menu "Đơn giao" (không có trang cũ) mở màn React Đơn giao.
   '#tgs-don-giao': 'deliveries',
 }

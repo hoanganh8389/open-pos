@@ -43,7 +43,6 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                 'items' => [
                     ['key' => 'expiring', 'label' => 'Tồn kho', 'url' => home_url('pos-expiring'), 'icon' => 'calendar-alert'],
                     ['key' => 'internal_transfers', 'label' => 'Phiếu nội bộ', 'url' => home_url('pos-internal-transfers'), 'icon' => 'swap'],
-                    ['key' => 'transfer_log', 'label' => 'Nhật ký chuyển kho', 'url' => home_url('pos-internal-transfers') . '#nhat-ky', 'icon' => 'chart'],
                     ['key' => 'transfer_request', 'label' => 'Đề nghị điều chuyển', 'url' => home_url('pos-transfer-request'), 'icon' => 'swap'],
                     ['key' => 'adjustment_export', 'label' => 'Xuất điều chỉnh', 'url' => home_url('pos-adjustment-export'), 'icon' => 'arrow-up-box'],
                 ],

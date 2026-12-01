@@ -8,7 +8,6 @@ describe('thanh tab trang con trên màn bán (H1)', () => {
   it('trang cũ có màn React → mở component; trang chưa làm lại → iframe ?compact_embed=1; "#..." không mở', () => {
     expect(tabTarget(`${O}/pos-orders/`, O)).toEqual({ route: 'orders' })
     expect(tabTarget('/pos-dashboard', O)).toEqual({ route: 'overview' })
-    expect(tabTarget(`${O}/pos-internal-transfers#nhat-ky`, O)).toEqual({ route: 'transfer-log' })
     expect(tabTarget(`${O}/pos-trang-chua-lam#ke-1`, O)).toEqual({ url: '/pos-trang-chua-lam?compact_embed=1#ke-1' })
     // [2026-11-25 Võ Hoàng] Báo cáo tồn kho, Sắp xếp kệ kiểm kho đã có màn React; ví dụ trang chưa làm lại đổi sang Tạo đề nghị chuyển kho.
     expect(tabTarget(`${O}/pos-stock-report`, O)).toEqual({ route: 'stock-report' })

@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { DataTable, EmptyRow, PageShell, Section, Select } from '@/shared/ui/page'
+import { DataTable, EmptyRow, PageShell, Section } from '@/shared/ui/page'
 import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { num } from './khoChuyen'
 import { pageTabs, useCurrentPageTab } from '@/features/sale/legacy/pageTabs'
@@ -106,7 +106,6 @@ function RequestForm({ editId, tabId, options }: { editId: number; tabId?: strin
 function FormBody({ editId, tabId, options, initial, blocked }: { editId: number; tabId?: string; options: RequestFormOptions; initial: Initial; blocked?: boolean }) {
   const uid = useId()
   const branches = options.branches ?? []
-  const reasons = options.reasons ?? []
   const save = useSaveTransferRequest(editId)
   const [head, setHead] = useState<FormHeader>(initial.header)
   const [lines, setLines] = useState<FormLine[]>(initial.lines)
@@ -199,15 +198,6 @@ function FormBody({ editId, tabId, options, initial, blocked }: { editId: number
               />
             </Field>
             <CustomerPicker id={`${uid}-kh`} code={head.khCode} name={head.khName} onPick={(khCode, khName) => set({ khCode, khName })} />
-            <Field id={`${uid}-reason`} label="Lý do xuất">
-              <Select id={`${uid}-reason`} className="w-full" value={head.reason} onChange={(e) => set({ reason: e.target.value })}>
-                {(reasons.length ? reasons : [{ code: 'XCKho', label: 'Xuất chuyển kho' }]).map((r) => (
-                  <option key={r.code} value={r.code}>
-                    {r.code + (r.label ? ` — ${r.label}` : '')}
-                  </option>
-                ))}
-              </Select>
-            </Field>
             <Field id={`${uid}-note`} label="Ghi chú phiếu" className="md:col-span-2 xl:col-span-3">
               <Textarea id={`${uid}-note`} rows={1} value={head.note} placeholder="Ghi chú bổ sung (nếu có)" onChange={(e) => set({ note: e.target.value })} />
             </Field>

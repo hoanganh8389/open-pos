@@ -1,16 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { http, HttpResponse } from 'msw'
 import type { ReactNode } from 'react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { wpRestUrl } from '@/api/wpRest'
 import { tabTarget } from '@/features/sale/legacy/pageTabs'
 import { FAKE_KHO_PASSWORD, resetKhoChuyenFake } from '@/mocks/handlers/group-b/wpKhoChuyen'
 import { server } from '@/mocks/node'
 import InternalTransferReportPage from './InternalTransferReportPage'
 import InternalTransfersPage from './InternalTransfersPage'
 import { diffValues, logMatches, receiveLabel, requestStatus } from './khoChuyen'
-import TransferLogPage from './TransferLogPage'
 import TransferRequestsPage from './TransferRequestsPage'
 
 // Các màn kho trên REST giả tgs-pos/v1 (wpKhoChuyen): phiếu chuyển kho (60 phiếu, ±3 ngày), nhật ký, đề nghị, báo cáo.
@@ -24,9 +21,8 @@ const wrap = (ui: ReactNode) =>
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>)
 
 describe('hàm thuần', () => {
-  it('menu "Nhật ký thay đổi" (pos-internal-transfers#nhat-ky) mở màn React riêng; các trang kho có route', () => {
+  it('các trang kho có route (bản ot-chuong: không còn màn Nhật ký thay đổi)', () => {
     const O = 'http://localhost'
-    expect(tabTarget(`${O}/pos-internal-transfers/#nhat-ky`, O)).toEqual({ route: 'transfer-log' })
     expect(tabTarget(`${O}/pos-internal-transfers/`, O)).toEqual({ route: 'internal-transfers' })
     expect(tabTarget(`${O}/pos-transfer-request/`, O)).toEqual({ route: 'transfer-requests' })
     expect(tabTarget(`${O}/pos-internal-transfer-report`, O)).toEqual({ route: 'internal-transfer-report' })
@@ -111,23 +107,6 @@ describe('màn phiếu chuyển kho', () => {
   })
 })
 
-describe('màn nhật ký thay đổi', () => {
-  it('lọc "Cần chú ý", mở chi tiết thay đổi trước → sau', async () => {
-    wrap(<TransferLogPage />)
-    expect(await screen.findByText('Kéo về phiếu chuyển kho mới từ HTsoft')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Cần chú ý' }))
-    expect(screen.queryByText('Kéo về phiếu chuyển kho mới từ HTsoft')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Chi tiết/ }))
-    expect(screen.getByText('Đổi số lượng')).toBeTruthy()
-    expect(screen.getByText('Bản ghi gốc (JSONL)')).toBeTruthy()
-  })
-
-  it('website lỗi → hiện câu báo', async () => {
-    server.use(http.get(wpRestUrl('/internal-transfers/log'), () => HttpResponse.json({ code: 'ajax_unavailable', message: 'Chưa có chức năng này trên website.', data: { status: 503 } }, { status: 503 })))
-    wrap(<TransferLogPage />)
-    expect(await screen.findByText('Chưa có chức năng này trên website.')).toBeTruthy()
-  })
-})
 
 describe('màn đề nghị chuyển kho', () => {
   it('mở là lọc ngày tạo hôm nay; bấm phiếu → chi tiết; Xóa lọc ngày thấy cả phiếu cũ', async () => {

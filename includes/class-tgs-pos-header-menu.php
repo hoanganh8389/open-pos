@@ -45,7 +45,6 @@ final class TGS_POS_Header_Menu
         'customers' => 'overview',
         'return_history' => 'overview',
         'internal_transfers' => 'warehouse',
-        'transfer_log' => 'warehouse',
         'transfer_request' => 'warehouse',
         'cash_fund' => 'fund',
         'money_transfer' => 'fund',
@@ -115,7 +114,6 @@ final class TGS_POS_Header_Menu
     /** Tên HIỂN THỊ riêng trong menu gọn POS (tên gốc ở sidebar giữ nguyên). */
     const LABEL_OVERRIDES = [
         'internal_transfers' => 'Phiếu chuyển kho',
-        'transfer_log' => 'Nhật ký thay đổi',
         'transfer_request' => 'Đề nghị chuyển kho',
         'adjustment_export' => 'Phiếu xuất điều chỉnh',
     ];

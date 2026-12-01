@@ -1,13 +1,12 @@
 // [2026-11-25 Võ Hoàng] Màn "Phiếu chuyển kho" thay trang pos-internal-transfers (đóng góp)
 import { useState, type ReactNode } from 'react'
-import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, BookOpen, Filter } from 'lucide-react'
+import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, Filter } from 'lucide-react'
 import { toast } from 'sonner'
 import type { TransferItem, TransferOp, TransferQuery, TransferTicket } from '@/api/khoChuyen'
 import { useTransferAction, useTransferDetail, useTransfers } from '@/api/hooks/khoChuyen'
 import { transferReady } from '@/api/khoChuyenKetoan'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -19,7 +18,6 @@ import { DataTable, DateRange, EmptyRow, PageShell, Section } from '@/shared/ui/
 import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { dmy, isoOffset, money, num, pageTotals, partnerText } from './khoChuyen'
 import { AskDialog, Pager, StateBadge, type AskAnswer, type AskOptions } from './parts'
-import { TransferLogPanel } from './TransferLogPage'
 
 // Như trang cũ: ba ô tổng hợp (Hàng về shop / Hàng xuất đi / Chờ duyệt — bấm để lọc, bấm lại để bỏ), lọc khoảng ngày (mặc định ±3
 // ngày quanh hôm nay, nút Hôm nay), máy chủ phân trang 50 phiếu; bấm phiếu → màn chi tiết thay danh sách: thông tin phiếu, ghi
@@ -39,7 +37,6 @@ export default function InternalTransfersPage() {
   const [q, setQ] = useState<TransferQuery>({ direction: 'all', status: 'all', date_from: draft.from, date_to: draft.to, page: 1, per_page: PER_PAGE })
   const [openId, setOpenId] = useState<number | null>(null)
   const kt = transferReady()
-  const [logOpen, setLogOpen] = useState(() => !kt && typeof location !== 'undefined' && location.hash === '#nhat-ky')
   const list = useTransfers(q)
   const items = list.data?.items ?? []
   const summary = list.data?.summary
@@ -58,23 +55,11 @@ export default function InternalTransfersPage() {
     setQ((x) => ({ ...x, ...(on ? { direction: 'all', status: 'all' } : next), page: 1 }))
   }
 
-  const logDialog = (
-    <Dialog open={logOpen} onOpenChange={setLogOpen}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
-        <DialogHeader>
-          <DialogTitle>Nhật ký thay đổi chuyển kho</DialogTitle>
-          <DialogDescription>Ghi lại việc đồng bộ & can thiệp từ HTsoft và thao tác của shop. Tự lưu tối đa 10 ngày gần nhất.</DialogDescription>
-        </DialogHeader>
-        <TransferLogPanel />
-      </DialogContent>
-    </Dialog>
-  )
 
   if (openId !== null) {
     return (
       <>
         <TransferDetailView id={openId} onBack={() => setOpenId(null)} />
-        {logDialog}
       </>
     )
   }
@@ -90,11 +75,6 @@ export default function InternalTransfersPage() {
       actions={
         <>
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
-          {!kt && (
-            <Button size="sm" variant="outline" onClick={() => setLogOpen(true)} title="Xem nhật ký đồng bộ & thay đổi (10 ngày gần nhất)">
-              <BookOpen /> Nhật ký thay đổi
-            </Button>
-          )}
         </>
       }
       filters={
@@ -194,7 +174,6 @@ export default function InternalTransfersPage() {
           <Pager page={pager?.page ?? 1} pages={pager?.pages ?? 1} disabled={list.isFetching} onPage={(page) => setQ((x) => ({ ...x, page }))} />
         </div>
       </PageState>
-      {logDialog}
     </PageShell>
   )
 }

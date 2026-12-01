@@ -103,7 +103,6 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
         </div>
         <div class="pos-report-sidebar-actions">
             <button type="button" id="pit-refresh" class="pos-btn pos-btn-secondary">Làm mới</button>
-            <button type="button" id="pit-log-open" class="pos-btn pos-btn-secondary" title="Xem nhật ký đồng bộ &amp; thay đổi (10 ngày gần nhất)">📓 Nhật ký thay đổi</button>
         </div>
     </aside>
 

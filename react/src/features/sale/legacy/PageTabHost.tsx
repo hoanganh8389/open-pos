@@ -30,7 +30,6 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   'qr-config': lazy(() => import('@/features/qrConfig/QrConfigPage')),
   // [2026-11-25 Võ Hoàng] kho: phiếu chuyển kho, nhật ký thay đổi, đề nghị chuyển kho, báo cáo chuyển kho nội bộ
   'internal-transfers': lazy(() => import('@/features/khoChuyen/InternalTransfersPage')),
-  'transfer-log': lazy(() => import('@/features/khoChuyen/TransferLogPage')),
   'transfer-requests': lazy(() => import('@/features/khoChuyen/TransferRequestsPage')),
   'internal-transfer-report': lazy(() => import('@/features/khoChuyen/InternalTransferReportPage')),
   // [2026-11-25 Võ Hoàng] quỹ: sổ quỹ két, phiếu chuyển tiền
