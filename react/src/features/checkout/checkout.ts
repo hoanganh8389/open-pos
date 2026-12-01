@@ -91,6 +91,8 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
     coreVersion: CORE_VERSION,
     promotionsVersion: ctx.promotionsVersion,
     ...(vouchers.length ? { vouchers: [...vouchers] } : {}),
+    // [2026-12-01 01:00 PM Võ Hoàng] NT-BH-077 (L3): khuyến mại lấy từ kết quả lưu lúc mất mạng / không tính được — ghi vào đơn (đóng băng).
+    ...(priced?.offlinePromo && priced.offlinePromo.source !== 'core' ? { offlinePromo: priced.offlinePromo } : {}),
   } as OrderDraft
 }
 

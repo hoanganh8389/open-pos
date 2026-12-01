@@ -9,31 +9,41 @@ import { giftTaxOffenders } from '@/core/giftTax'
 // sống lại, đơn gốc (draft + offlineCreatedAt, cùng id) được gửi lên; server tính lại và bản sao chính thức thay bản
 // tạm. Khuyến mãi tách theo từng chương trình không dựng lại ở đây (tiền giảm vẫn đúng từng dòng).
 
-export function buildLocalOrder(draft: OrderDraft, priced: PricedTab, now = new Date()): Order {
-  const lines: OrderLine[] = priced.lines
-    .filter((l) => l.qty > 0)
-    .map((l) => {
-      const discount: ManualDiscount | undefined = l.manualDiscount ?? (l.promoDiscount > 0 ? { kind: 'amount', value: l.promoDiscount } : undefined)
-      const gift = !!l.gift
-      const a = gift ? { net: 0, tax: 0, gross: 0 } : lineAmounts({ unitPrice: l.unitPrice, qty: l.qty, ...(discount ? { manualDiscount: discount } : {}), taxRate: l.taxRate })
+// [2026-12-01 01:10 PM Võ Hoàng] NT-BH-077 (L2): đơn tạm dựng TỪ ĐƠN ĐÃ GỬI (đóng băng) — giá, số lượng, tiền giảm, dòng quà lấy ở
+// `draft.lines`; bảng tính (`priced`, nên là bản lưu lúc bấm thanh toán) chỉ cho tên / thuế suất / Gửi lên thuế. Trước: tiền lấy từ bảng tính
+// hiện tại → khuyến mại đã mất lúc mất mạng thì bill / sổ website / hoá đơn khác tiền đã thu (báo cáo 109 L2). `customer`: khách đang chọn
+// ở ô khách — bill in tên / SĐT khách thành viên (đơn chỉ mang mã khách).
+export function buildLocalOrder(draft: OrderDraft, priced: PricedTab, now = new Date(), customer?: { name: string; phone: string }): Order {
+  const meta = new Map(priced.lines.map((l) => [l.lineId, l]))
+  const bySku = new Map(priced.lines.map((l) => [l.sku, l]))
+  const lines: OrderLine[] = draft.lines
+    .filter((d) => d.unitQty > 0)
+    .map((d) => {
+      const m = meta.get(d.lineId) ?? bySku.get(d.sku)
+      const gift = !!d.isGift
+      const promo = d.manualDiscount ? 0 : (d.promoDiscount ?? 0)
+      const discount: ManualDiscount | undefined = d.manualDiscount ?? (promo > 0 ? { kind: 'amount', value: promo } : undefined)
+      const taxRate = m?.taxRate ?? 0
+      const a = gift ? { net: 0, tax: 0, gross: 0 } : lineAmounts({ unitPrice: d.clientUnitPrice, qty: d.unitQty, ...(discount ? { manualDiscount: discount } : {}), taxRate })
       return {
-        lineId: l.lineId,
-        productId: l.productId,
-        sku: l.sku,
-        unitName: l.unitName,
-        unitQty: l.qty,
-        clientUnitPrice: gift ? 0 : l.unitPrice,
-        ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
-        ...(gift ? { isGift: true, giftKey: l.gift!.key, ...(l.gift!.promotionId ? { promotionId: l.gift!.promotionId } : {}) } : {}),
-        name: l.name,
-        unitRatio: l.unitRatio,
-        unitPrice: gift ? 0 : l.unitPrice,
-        taxRate: l.taxRate ?? 0,
+        lineId: d.lineId,
+        productId: d.productId || m?.productId || '',
+        sku: d.sku,
+        unitName: d.unitName,
+        unitQty: d.unitQty,
+        clientUnitPrice: gift ? 0 : d.clientUnitPrice,
+        ...(d.manualDiscount ? { manualDiscount: d.manualDiscount } : {}),
+        ...(gift ? { isGift: true, ...(d.giftKey ? { giftKey: d.giftKey } : {}), ...(d.promotionId ? { promotionId: d.promotionId } : {}) } : {}),
+        ...(d.policyRef ? { policyRef: d.policyRef } : {}),
+        name: m?.name ?? d.sku,
+        unitRatio: (d as { unitRatio?: number }).unitRatio ?? m?.unitRatio ?? 1,
+        unitPrice: gift ? 0 : d.clientUnitPrice,
+        taxRate,
         amount: a.net,
         taxAmount: a.tax,
-        promoDiscount: l.manualDiscount ? 0 : l.promoDiscount,
+        promoDiscount: promo,
         promotions: [],
-        sendTax: l.sendTax,
+        sendTax: m?.sendTax ?? true,
       }
     })
   // Bill Z theo ô Gửi lên thuế, cùng luật với server (core/zBill.ts).
@@ -51,7 +61,7 @@ export function buildLocalOrder(draft: OrderDraft, priced: PricedTab, now = new 
     status: 'completed',
     businessDate: draft.businessDate,
     createdAt: now.toISOString(),
-    customer: 'partnerId' in draft.customer ? { id: draft.customer.partnerId, name: '', phone: '' } : 'phone' in draft.customer ? { id: '', name: draft.customer.name ?? '', phone: draft.customer.phone } : { id: '', name: 'Khách lẻ', phone: '' },
+    customer: 'partnerId' in draft.customer ? { id: draft.customer.partnerId, name: customer?.name ?? '', phone: customer?.phone ?? '' } : 'phone' in draft.customer ? { id: '', name: draft.customer.name ?? '', phone: draft.customer.phone } : { id: '', name: 'Khách lẻ', phone: '' },
     lines: main,
     ...(zLines.length ? { zBill: { code: zBillCode(code), lines: zLines } } : {}),
     subtotal,

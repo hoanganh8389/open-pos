@@ -5,6 +5,7 @@ import { posDb } from '@/core/db'
 import * as cart from './cartLogic'
 import type { ShopVoucher } from '@/features/voucher/shopVoucher'
 import type { TabDelivery } from '@/features/delivery/delivery'
+import type { PricedTab } from '@/features/promotions/pricing'
 import { autoSave, loadCart, type AutoSave } from './cartPersistence'
 
 // Store giỏ hàng: bọc các hàm thuần trong cartLogic, thời gian lấy lúc gọi.
@@ -36,7 +37,7 @@ type CartStore = cart.CartState & {
   switchTab: (tabId: string) => void
   closeTab: (tabId: string) => void
   resetTab: (tabId: string) => void
-  startCheckout: (tabId: string, idempotencyKey: string, draft: OrderDraft) => void
+  startCheckout: (tabId: string, idempotencyKey: string, draft: OrderDraft, priced?: PricedTab) => void
   endCheckoutAttempt: (tabId: string) => void
   /** Áp danh mục mới vào giỏ; trả về các SKU đã đổi giá. */
   syncCatalog: (bySku: ReadonlyMap<string, Product>) => string[]
@@ -69,7 +70,7 @@ export const useCart = create<CartStore>((set) => {
     switchTab: (id) => apply((s) => cart.switchTab(s, id)),
     closeTab: (id) => apply((s, now) => cart.closeTab(s, id, now)),
     resetTab: (id) => apply((s, now) => cart.resetTab(s, id, now)),
-    startCheckout: (id, key, draft) => apply((s, now) => cart.startCheckout(s, id, key, draft, now)),
+    startCheckout: (id, key, draft, priced) => apply((s, now) => cart.startCheckout(s, id, key, draft, now, priced)),
     endCheckoutAttempt: (id) => apply((s, now) => cart.endCheckoutAttempt(s, id, now)),
     syncCatalog: (bySku) => {
       let repriced: string[] = []

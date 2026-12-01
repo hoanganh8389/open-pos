@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router-dom'
 import { exchangeTicket } from '@/api/auth'
 import { KETOAN_MODULE } from '@/api/client'
+import { useSession } from '@/api/session'
 import { BOOT } from '@/app/boot'
 import { API_MODE, REAL_GROUPS } from '@/app/env'
 import { Providers } from '@/app/providers'
@@ -29,7 +30,12 @@ async function start() {
   const fakeAuth = API_MODE !== 'real' && !REAL_GROUPS.includes('auth') && !KETOAN_MODULE
   const ticket = BOOT?.ticket ?? (fakeAuth ? 'dev-ticket' : null)
   if (ticket) {
-    await exchangeTicket(ticket).catch((err: unknown) => console.warn('Đăng nhập thất bại:', err))
+    await exchangeTicket(ticket).catch((err: unknown) => {
+      console.warn('Đăng nhập thất bại:', err)
+      // [2026-12-01 01:40 PM Võ Hoàng] NT-BH-077 (L1/L6): kế toán mất lúc mở trang — vẫn giữ cửa hàng của trang vỏ (bản ca bán lưu trên máy,
+      // gửi bù đúng chi nhánh); có mạng lại thì máy tự xin vé mới (api/auth.ts renewKetoanSession).
+      if (BOOT?.branchCode) useSession.setState({ branchCode: BOOT.branchCode, branches: [{ code: BOOT.branchCode, name: BOOT.branchCode }] })
+    })
   }
 
   createRoot(document.getElementById('root')!).render(

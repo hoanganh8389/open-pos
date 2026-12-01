@@ -12,6 +12,7 @@ import { markCatalogOutdated } from '@/features/catalog/useCatalog'
 import type { PricedTab } from '@/features/promotions/pricing'
 import { buildLocalOrder } from '@/features/fallback/localOrder'
 import { saveToWp, useFallback } from '@/features/fallback/store'
+import { POOL_WARN, useCodePool } from '@/features/fallback/codePool'
 import { buildDraft, classifyFailure, localBusinessDate, precheck, type CheckoutFailure } from './checkout'
 import { bootDelivery } from '@/features/delivery/delivery'
 
@@ -59,6 +60,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
             onRetry: (attempt) => toast.message(`Mạng chập chờn, đang gửi lại lần ${attempt + 1}…`),
           })
       useFallback.getState().noteSuccess()
+      // NT-BH-077 (L4): số đầu dải đã dùng (máy chủ nhận đúng số máy gửi) → bỏ khỏi dải giữ sẵn.
+      void useCodePool.getState().consume(res.order.code)
       resetTab(tabId)
       queryClient.setQueryData<Bootstrap>(['bootstrap'], (b) =>
         b && { ...b, reservedCodes: { sale: [...b.reservedCodes.sale.filter((c) => c !== res.order.code), ...res.nextReservedCodes] } },
@@ -95,9 +98,13 @@ export function useCheckout(nameOf: (sku: string) => string) {
     if (reason || !data?.openShift) return toast.error(reason)
     const due = (priced?.totals ?? tabTotals(tab)).total
     const fallback = useFallback.getState().active
-    if (fallback && tab.exchange) return toast.error('Chế độ dự phòng: đổi / hoàn hàng chờ kế toán sống lại (docs 16 §3.2).')
+    if (fallback && tab.exchange) return toast.error('Chế độ dự phòng: đổi / hoàn hàng chờ kế toán kết nối lại.')
     if (fallback && rawPayment.mode !== 'cash' && rawPayment.mode !== 'split') return toast.error('Chế độ dự phòng: thu tiền mặt hoặc nhiều hình thức.')
     if (fallback && vouchers.length) return toast.error('Chế độ dự phòng: không dùng voucher được (máy chủ phải kiểm mã) — bỏ voucher rồi thanh toán.')
+    // [2026-12-01 01:35 PM Võ Hoàng] NT-BH-077 (chốt câu 3): lúc mất mạng không đổi điểm / không dùng voucher đổi điểm.
+    if (fallback && (tab.loyaltyRedeem?.length || tab.promo?.vouchers?.some((v) => tab.promo?.coupons.includes(v.code)))) {
+      return toast.error('Chế độ dự phòng: không đổi điểm / dùng voucher được (máy chủ phải kiểm) — bỏ ra rồi thanh toán.')
+    }
     // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao thu đủ trước — không ghi nợ, không bán dự phòng, không kèm đổi hàng.
     if (tab.delivery && fallback) return toast.error('Chế độ dự phòng: đơn giao cần máy chủ kiểm phí ship — chờ kế toán sống lại hoặc bỏ Giao hàng.')
     if (tab.delivery && rawPayment.mode === 'credit') return toast.error('Đơn giao phải thu đủ tiền trước (tiền mặt / QR / nhiều hình thức) — không ghi nợ.')
@@ -109,7 +116,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
       tab,
       {
         shiftId: data.openShift.id,
-        reservedCode: data.reservedCodes.sale[0],
+        // NT-BH-077 (L4): số thật từ dải giữ sẵn trên máy; hết dải → số bootstrap (nếu có); không có → máy chủ cấp / mã DP lúc dự phòng.
+        reservedCode: useCodePool.getState().peek() ?? data.reservedCodes.sale[0],
         promotionsVersion: data.promotionsVersion,
         minTotal: data.minTotal,
         businessDate: localBusinessDate(),
@@ -121,8 +129,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
       priced,
       vouchers,
     )
-    if (fallback && priced) return void sellFallback(tab.id, key, draft, priced)
-    startCheckout(tab.id, key, draft)
+    if (fallback && priced) return void sellFallback(tab.id, key, draft, priced, tab.customer)
+    startCheckout(tab.id, key, draft, priced)
     void send(tab.id, key, draft)
   }
 
@@ -130,9 +138,14 @@ export function useCheckout(nameOf: (sku: string) => string) {
    * Bán ở chế độ dự phòng: dựng đơn trên máy, ghi hàng đợi (IndexedDB) + WP (local_ledger tạm), in bill như thường.
    * Đơn được phát lại lên API kế toán khi sống lại (cùng id, cùng key → không trùng).
    */
-  async function sellFallback(tabId: string, key: string, draft: OrderDraft, priced: PricedTab) {
+  async function sellFallback(tabId: string, key: string, draft: OrderDraft, priced: PricedTab, customer?: { name: string; phone: string }) {
     const data = queryClient.getQueryData<Bootstrap>(['bootstrap']) ?? boot.data
-    const order = buildLocalOrder(draft, priced)
+    // NT-BH-077 (L2): đơn tạm dựng từ đơn đã gửi (đóng băng) — bill / sổ website / hoá đơn = đúng tiền đã thu.
+    const order = buildLocalOrder(draft, priced, new Date(), customer)
+    await useCodePool.getState().consume(order.code)
+    const left = useCodePool.getState().pool?.codes.length ?? 0
+    if (order.code.startsWith('DP')) toast.warning(`Hết số phiếu dự trữ: bill in mã tạm ${order.code} (đổi thành số thật khi gửi bù).`)
+    else if (left <= POOL_WARN) toast.warning(`Còn ${left} số phiếu dự trữ trên máy.`)
     const queued = { ...draft, offlineCreatedAt: new Date().toISOString() }
     await useFallback.getState().enqueue({ key, draft: queued, order, wpSaved: false, tries: 0, queuedAt: new Date().toISOString() })
     const saleSourceName = data?.saleSources.find((x) => x.code === draft.saleSource)?.name ?? data?.saleSources[0]?.name
@@ -152,7 +165,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
     const attempt = tab.checkoutAttempt
     if (!attempt) return
     useFallback.getState().setActive(true)
-    void sellFallback(tab.id, attempt.idempotencyKey, attempt.draft, priced)
+    // NT-BH-077 (L2): bảng tính lưu lúc bấm thanh toán (không phải bảng tính hiện tại — khuyến mại có thể đã mất vì mất mạng).
+    void sellFallback(tab.id, attempt.idempotencyKey, attempt.draft, attempt.priced ?? priced, tab.customer)
   }
 
   function resend(tab: InvoiceTab) {
