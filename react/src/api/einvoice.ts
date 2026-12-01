@@ -95,6 +95,13 @@ export function hasEinvoice(): boolean {
   return typeof window !== 'undefined' && window.__POS_BOOT__?.einvoice === true
 }
 
+/** NT-BH-078: trang xem hoá đơn của website shop để in QR trên bill; shop không có plugin Viettel / trang → undefined. */
+export function einvoiceLookupUrl(): string | undefined {
+  if (!hasEinvoice()) return undefined
+  const u = window.__POS_BOOT__?.einvoiceLookupUrl
+  return typeof u === 'string' && /^https?:\/\//.test(u) ? u : undefined
+}
+
 /** Nonce `tmd_pos_nonce` (AJAX tra MST, Zalo của tgs_pos); thiếu thì dùng nonce POS. */
 const tmdNonce = (): string => BOOT?.tmdNonce ?? BOOT?.posNonce ?? ''
 
