@@ -116,7 +116,12 @@ if (isset($sources['partial bản plugin đang bật (gốc)'])) {
 $labels = [];
 foreach ($menu['groups'] as $g) foreach ($g['sections'] as $s) foreach ($s['items'] as $it) $labels[$it['key']] = $it['label'];
 check('Không có mục Bán hàng / Tồn kho (đã lọc)', !isset($labels['pos']) && !isset($labels['expiring']));
-check('Nhãn đổi riêng menu gọn', ($labels['internal_transfers'] ?? '') === 'Chuyển kho' && !isset($labels['transfer_request']));
+check('Nhãn đổi riêng menu gọn', ($labels['internal_transfers'] ?? '') === 'Phiếu chuyển kho' && !isset($labels['transfer_request']));
+// [2026-12-02 Võ Hoàng] Nhóm CHUYỂN KHO bản Ớt Chuông (không có Nhật ký thay đổi): Phiếu chuyển kho → Phiếu xuất điều chỉnh (đóng góp)
+$wh = [];
+foreach ($menu['groups'] as $g) if ($g['key'] === 'warehouse') foreach ($g['sections'] as $s) foreach ($s['items'] as $it) $wh[] = $it['label'];
+$wh_want = ['Phiếu chuyển kho', 'Phiếu xuất điều chỉnh'];
+check('Thứ tự nhóm Chuyển kho', $wh === $wh_want, implode(' | ', $wh));
 check('Quỹ theo công tắc', isset($labels['money_transfer']) === tgs_pos_money_section_enabled());
 
 // Vỏ React gửi header trong BOOT.
