@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { request, type Query } from '../client'
+import { dailyInRange, monthsOf } from '@/features/reports/salesFacts'
 import type { CategorySalesRow, CollectionRow, DailySalesRow, ItemGroup, ReportMeta, SalesLineRow, SalesSummaryRow } from '../types'
 
 // [2026-11-26 Võ Hoàng] NGHIEM-THU — NT-BH-043: 5 báo cáo bán hàng đọc số đã gom ở máy chủ (module pos của kế toán) (đóng góp)
@@ -58,7 +59,6 @@ export type LinesFilter = { from: string; to: string; kind: ReportKind; q?: stri
 export type SummaryFilter = { from: string; to: string; kind: ReportKind; q?: string; page: number }
 export type CollectionsFilter = { from: string; to: string; method?: string; page: number }
 export type CategoryFilter = { from: string; to: string; groups?: string; view?: 'all' | 'qty' | 'revenue' }
-export type DailyFilter = { year: number; month: number; groups?: string }
 
 export const REPORT_PATHS = {
   lines: '/pos/reports/sales-lines',
@@ -81,10 +81,26 @@ export const useCollections = (f: CollectionsFilter, enabled = true) =>
 /** Theo danh mục: không chia trang (số dòng = số mã hàng); meta.groups = cây nhóm hàng cho bộ chọn. */
 export const useCategorySales = (f: CategoryFilter, enabled = true) => useReport<CategorySalesRow>(REPORT_PATHS.category, f, enabled)
 
-const withDayKey = (p: ReportPage<DailySalesRow>) => ({ ...p, items: p.items.map((r) => ({ ...r, key: r.date })) })
+export type DailyRangeFilter = { from: string; to: string; groups?: string }
 
-/** Doanh số theo ngày của một tháng (máy chủ: tháng đang chạy tới hôm nay, tháng chưa tới rỗng). */
-export const useDailySales = (f: DailyFilter, enabled = true) => useReport<DailySalesRow>(REPORT_PATHS.daily, f, enabled, withDayKey)
+/**
+ * Doanh số theo ngày của khoảng Từ – Đến: máy chủ (pos.report.daily) chỉ nhận year / month, nên gọi từng tháng mà khoảng đi qua
+ * (≤ 4 tháng với trần 92 ngày) rồi ghép: giữ ngày trong khoảng, tỉ trọng tính lại trên cả khoảng, meta.sums = tổng cả khoảng.
+ * Không đổi API máy chủ.
+ */
+export function useDailySalesRange(f: DailyRangeFilter, enabled = true) {
+  const q = clean(f)
+  return useQuery({
+    queryKey: ['reports', REPORT_PATHS.daily, 'range', q],
+    queryFn: async ({ signal }): Promise<ReportPage<DailySalesRow>> => {
+      const pages = await Promise.all(monthsOf(f.from, f.to).map((m) => fetchPage<DailySalesRow>(REPORT_PATHS.daily, clean({ ...m, groups: f.groups }), signal)))
+      const r = dailyInRange(pages.flatMap((p) => p.items), f.from, f.to)
+      return { items: r.items, meta: { ...pages[0]?.meta, from: f.from, to: f.to, total: r.items.length, sums: r.sums } }
+    },
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+}
 
 /**
  * Cây nhóm hàng cho bộ chọn danh mục. Module pos chưa có đường riêng cho nhóm hàng: đọc meta.groups của Theo danh mục một ngày

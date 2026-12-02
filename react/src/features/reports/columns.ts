@@ -1,7 +1,7 @@
 import type { CategorySalesRow, CollectionRow, DailySalesRow, SalesLineRow, SalesSummaryRow } from '@/api/types'
 import { dateTime } from '@/shared/ui/time'
 import type { GridColumn } from './grid'
-import { expText, lotText, viDate } from './salesFacts'
+import { expText, lotText, viDate, type ReportKind } from './salesFacts'
 
 // Cột các báo cáo bán hàng, đúng thứ tự / tên cột POS cũ (partials/pos-bctk-sales-report.php, pos-sales-collection-report.php…).
 // NT-BH-043: số do máy chủ trả; `sumKey` = khoá tổng ở meta.sums. Cột POS cũ máy chủ chưa trả thì bỏ (ghi ở từng màn).
@@ -15,25 +15,25 @@ export const COST_COLUMN: GridColumn<SalesLineRow> = {
   total: true,
 }
 
+// Báo cáo bán hàng gọn (Hoàng 02/12): bỏ Lý do, Trả lại, Shop bán gốc, Thuế, Trước thuế; chỉ MỘT cột SL + MỘT cột ĐVT theo ĐVT bán ra
+// (đơn vị lúc bán — Lốc / Thùng / Hộp…; máy chủ: saleUnit = unit_name, saleQty = unit_qty), bỏ SL / ĐVT / ĐG theo ĐVT cơ bản. Đơn giá =
+// giá một ĐVT bán ra. Cột SL không cộng ở chân bảng (Hoàng chốt 02/12: các dòng khác ĐVT — Lon + Thùng — cộng chung không có
+// nghĩa). Cột "Trả lại" chỉ hiện khi Loại báo cáo = Tất cả (Hoàng chốt 02/12); Bán hàng / Trả hàng thì không có cột này.
+const RETURNED_COLUMN: GridColumn<SalesLineRow> = { key: 'returned', label: 'Trả lại', value: (r) => r.returnText }
+
 const BEFORE_COST: GridColumn<SalesLineRow>[] = [
   { key: 'sku', label: 'Mã hàng', value: (r) => r.sku, mono: true },
   { key: 'name', label: 'Tên hàng', value: (r) => r.name },
   { key: 'group', label: 'Nhóm', value: (r) => r.group },
   { key: 'date', label: 'Ngày', value: (r) => dateTime(r.createdAt) },
   { key: 'doc', label: 'Phiếu', value: (r) => r.doc, mono: true },
-  { key: 'reason', label: 'Lý do', value: (r) => r.reason },
-  { key: 'returned', label: 'Trả lại', value: (r) => r.returnText },
-  // NT-BH-070: dòng trả — shop bán của đơn gốc (khác shop đang xem = trả hàng mua ở shop khác).
-  { key: 'orderBranch', label: 'Shop bán gốc', value: (r) => (r.isReturn ? (r.orderBranchCode ?? '') : ''), mono: true },
-  { key: 'baseQty', label: 'SL ĐVT CB', value: (r) => r.baseQty, kind: 'number', total: true, sumKey: 'qty' },
-  { key: 'baseUnit', label: 'ĐVT CB', value: (r) => r.baseUnit },
-  { key: 'basePrice', label: 'ĐG CB', value: (r) => r.basePrice, kind: 'money' },
-  { key: 'unitPrice', label: 'ĐG MR', value: (r) => r.unitPrice, kind: 'money' },
+  RETURNED_COLUMN,
+  { key: 'saleQty', label: 'SL', value: (r) => r.saleQty, kind: 'number' },
+  { key: 'saleUnit', label: 'ĐVT', value: (r) => r.saleUnit },
+  { key: 'unitPrice', label: 'Đơn giá', value: (r) => r.unitPrice, kind: 'money' },
   { key: 'discount', label: 'Chiết khấu', value: (r) => r.discount, kind: 'money' },
   { key: 'amount', label: 'Thành tiền', value: (r) => r.amount, kind: 'money', total: true },
   { key: 'revenue', label: 'Doanh thu', value: (r) => r.revenue, kind: 'money', total: true },
-  { key: 'tax', label: 'Thuế', value: (r) => r.tax, kind: 'money', total: true },
-  { key: 'beforeTax', label: 'Trước thuế', value: (r) => r.beforeTax, kind: 'money', total: true },
 ]
 
 const AFTER_COST: GridColumn<SalesLineRow>[] = [
@@ -41,8 +41,6 @@ const AFTER_COST: GridColumn<SalesLineRow>[] = [
   { key: 'cashierId', label: 'Mã NV', value: (r) => r.cashierId, mono: true },
   { key: 'customer', label: 'Khách hàng', value: (r) => r.customerName },
   { key: 'phone', label: 'Điện thoại', value: (r) => r.phone, mono: true },
-  { key: 'saleUnit', label: 'ĐVT MR', value: (r) => r.saleUnit },
-  { key: 'saleQty', label: 'SL ĐVT MR', value: (r) => r.saleQty, kind: 'number' },
   { key: 'payment', label: 'Thanh toán', value: (r) => r.payment },
   { key: 'lot', label: 'Số lô', value: (r) => lotText(r.lots), mono: true },
   { key: 'exp', label: 'Hạn dùng', value: (r) => expText(r.lots) },
@@ -50,8 +48,12 @@ const AFTER_COST: GridColumn<SalesLineRow>[] = [
   { key: 'note', label: 'Ghi chú', value: (r) => r.note },
 ]
 
-/** Báo cáo bán hàng (partials/pos-bctk-sales-report.php, 'sales'); `withCost` = máy chủ có trả giá vốn. */
-export const salesColumns = (withCost: boolean): GridColumn<SalesLineRow>[] => [...BEFORE_COST, ...(withCost ? [COST_COLUMN] : []), ...AFTER_COST]
+/**
+ * Báo cáo bán hàng (partials/pos-bctk-sales-report.php, 'sales'); `withCost` = máy chủ có trả giá vốn; `kind` = Loại báo cáo (cột
+ * Trả lại chỉ có ở 'all').
+ */
+export const salesColumns = (withCost: boolean, kind: ReportKind = 'all'): GridColumn<SalesLineRow>[] =>
+  [...BEFORE_COST, ...(withCost ? [COST_COLUMN] : []), ...AFTER_COST].filter((c) => c !== RETURNED_COLUMN || kind === 'all')
 
 /** Tổng hợp bán hàng (partials/pos-bctk-sales-report.php, 'sales_summary'). */
 export const SUMMARY_COLUMNS: GridColumn<SalesSummaryRow>[] = [

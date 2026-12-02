@@ -49,6 +49,19 @@ describe('CategorySalesPage', () => {
     expect(screen.getByTestId('tong-qty')).toHaveTextContent('1')
   })
 
+  it('bố cục: danh mục ở cột trái (luôn hiện, không nút mở), bảng ở cột phải', async () => {
+    renderPage(<CategorySalesPage />)
+    const t = await screen.findByRole('table')
+    await within(t).findByText('2 mặt hàng')
+    const split = screen.getByTestId('report-split')
+    const side = within(split).getByRole('complementary', { name: 'Danh mục' })
+    expect(split.firstElementChild).toBe(side)
+    expect(side.nextElementSibling).toContainElement(t)
+    expect(within(side).getByRole('list', { name: 'Cây danh mục' })).toBeVisible()
+    expect(within(side).getByRole('button', { name: 'Chọn tất cả' })).toBeInTheDocument()
+    expect(within(side).getByLabelText('Tìm danh mục')).toBeInTheDocument()
+  })
+
   it('chọn nhóm cha lấy cả nhóm con', async () => {
     renderPage(<CategorySalesPage />)
     const t = within(await screen.findByRole('table'))
@@ -61,7 +74,7 @@ describe('CategorySalesPage', () => {
     expect(screen.getByRole('checkbox', { name: GROUP_A })).toBeChecked()
     await waitFor(() => expect(t.getByText('2 mặt hàng')).toBeInTheDocument())
     expect(screen.getByTestId('tong-revenue')).toHaveTextContent('250.000')
-  })
+  }, 15_000) // nhiều vòng gọi máy chủ giả: chạy cả bộ test máy bận có lúc quá 5 giây mặc định
 
   it('khoảng ngày quá 92 ngày: báo ở thanh lọc, không hiện bảng', async () => {
     renderPage(<CategorySalesPage />)

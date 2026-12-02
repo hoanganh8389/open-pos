@@ -32,7 +32,8 @@ export default function SalesReportPage() {
   const rows = useMemo(() => src.data?.items ?? [], [src.data])
   const meta = src.data?.meta
   // [2026-11-28 09:10 PM Võ Hoàng] Hoàng chốt 28/11: POS không bao giờ hiện giá vốn, kể cả quản trị (xem ở kế toán) — bỏ cột dù máy chủ trả (đóng góp)
-  const columns = useMemo(() => salesColumns(false), [])
+  // Hoàng chốt 02/12: cột Trả lại chỉ khi Loại báo cáo = Tất cả; Xuất Excel theo đúng cột đang hiện.
+  const columns = useMemo(() => salesColumns(false, kind), [kind])
   const grid = useGridFilter(rows, columns)
   const exporter = useReportExport()
 
