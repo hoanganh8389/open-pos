@@ -76,26 +76,27 @@ try {
     check('cầu: trả lại $_POST / wp_doing_ajax', empty($_POST['action']) && !wp_doing_ajax());
 
     // ── Giao dịch thanh toán ───────────────────────────────────────────────────────────────────────────────────────────
-    [$st, $d] = req('GET', '/payments/transactions', null, ['from' => '2026-11-05', 'to' => '2026-11-01']);
-    if (method_exists('TGS_POS_VietinBank_Transactions', 'search')) {
-        check('giao dịch: từ ngày > đến ngày → 422', $st === 422, $st . ' ' . wp_json_encode($d));
-        [$st, $d] = req('GET', '/payments/transactions', null, ['from' => 'abc', 'to' => '2026-11-01']);
-        check('giao dịch: ngày sai khuôn → 422', $st === 422, (string) $st);
-        [$st, $d] = req('GET', '/payments/transactions', null, ['from' => wp_date('Y-m-d'), 'to' => wp_date('Y-m-d'), 'size' => 10]);
-        check('giao dịch: hôm nay → 200 (rows) hoặc 502 / 503 khi chưa cấu hình VietinBank', ($st === 200 && is_array($d['rows'] ?? null)) || in_array($st, [502, 503], true), $st . ' ' . substr(wp_json_encode($d), 0, 200));
+    // [2026-12-02 Võ Hoàng] ot-chuong: màn bị chặn hẳn — REST 410 pos_payments_disabled, trang cũ 302 về /pos/ (đóng góp)
+    [$st, $d] = req('GET', '/payments/transactions', null, ['from' => wp_date('Y-m-d'), 'to' => wp_date('Y-m-d')]);
+    check('giao dịch (ot-chuong): 410 pos_payments_disabled', $st === 410 && ($d['code'] ?? '') === 'pos_payments_disabled'
+        && ($d['message'] ?? '') === 'Màn Quản lý giao dịch thanh toán không dùng ở bản này', $st . ' ' . wp_json_encode($d));
+    if (class_exists('Tmdpos_Init') && method_exists('Tmdpos_Init', 'tgs_pos_vietinbank_transactions_redirect_url')) {
+        $vtb = get_page_by_path('pos-vietinbank-transactions');
+        if ($vtb) {
+            $GLOBALS['wp_query'] = new WP_Query(['page_id' => $vtb->ID]);
+            $GLOBALS['wp_the_query'] = $GLOBALS['wp_query'];
+            check('trang pos-vietinbank-transactions → chuyển về /pos/', Tmdpos_Init::tgs_pos_vietinbank_transactions_redirect_url() === home_url('/pos/'));
+            $GLOBALS['wp_query'] = new WP_Query(['pagename' => 'pos']);
+            $GLOBALS['wp_the_query'] = $GLOBALS['wp_query'];
+            check('trang khác không bị chuyển', Tmdpos_Init::tgs_pos_vietinbank_transactions_redirect_url() === '');
+        } else {
+            echo "SKIP chuyển hướng: site chưa có trang pos-vietinbank-transactions
+";
+        }
     } else {
-        check('giao dịch: bản plugin đang bật chưa có search() → 503', $st === 503, (string) $st);
+        echo "SKIP chuyển hướng: bản plugin đang nạp chưa có hàm chặn
+";
     }
-    // Lõi search() của tệp ĐANG KIỂM (bản plugin đang bật có thể là bản cũ): nạp bản sao đổi tên lớp để kiểm luật ngày.
-    $src = (string) file_get_contents($PLUGIN . '/functions/ajax/class-tgs-pos-vietinbank-transactions.php');
-    $src = str_replace(['final class TGS_POS_VietinBank_Transactions', 'TGS_POS_VietinBank_Transactions::init();'], ['final class TGS_POS_VTB_Copy_Test', ''], $src);
-    eval('?>' . $src);
-    $e = TGS_POS_VTB_Copy_Test::search('05/11/2026', '01/11/2026');
-    check('search(): từ ngày > đến ngày (dd/MM/yyyy) → invalid_range', is_wp_error($e) && $e->get_error_code() === 'invalid_range');
-    $e = TGS_POS_VTB_Copy_Test::search('2026-11-30', '2026-12-01');
-    check('search(): 30/11 → 01/12 hợp lệ (không so nhầm tháng / ngày)', !is_wp_error($e) || !in_array($e->get_error_code(), ['invalid_range', 'invalid_date'], true), is_wp_error($e) ? $e->get_error_code() : 'ok');
-    $e = TGS_POS_VTB_Copy_Test::search('31/02/2026', '2026-03-01');
-    check('search(): ngày không có thật → invalid_date', is_wp_error($e) && $e->get_error_code() === 'invalid_date');
     [$st] = req('GET', '/payments/transactions', null, ['from' => '2026-11-01', 'to' => '2026-11-02', 'size' => 500]);
     check('giao dịch: size > 100 → 400', $st === 400, (string) $st);
 

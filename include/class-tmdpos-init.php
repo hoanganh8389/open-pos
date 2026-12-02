@@ -76,6 +76,9 @@ if (!class_exists('Tmdpos_Init')) {
             // Redirect POS admin page to frontend POS
             add_action('admin_init', array($this, 'tmdpos_redirect_pos_admin_page'));
 
+            // [2026-12-02 Võ Hoàng] ot-chuong: trang pos-vietinbank-transactions gõ thẳng → về /pos/ (đóng góp)
+            add_action('template_redirect', array($this, 'tgs_pos_block_vietinbank_transactions'), 1);
+
             // add pos template to poss menu
             add_filter('page_template', array($this, 'tmdpos_screen_template'));
 
@@ -149,12 +152,9 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-vietinbank-check.php';
             }
             /*
-             * Tab Quản lý giao dịch thanh toán trong POS — — liệt kê GD VietinBank
-             * theo khoảng ngày + phân trang. Tái sử dụng TTCK_VietinBank_API.
+             * [2026-12-02 Võ Hoàng] ot-chuong: bỏ hẳn tab "Quản lý giao dịch thanh toán" — không nạp AJAX cũ
+             * (functions/ajax/class-tgs-pos-vietinbank-transactions.php); trang gõ thẳng chuyển về /pos/ (đóng góp).
              */
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-vietinbank-transactions.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-vietinbank-transactions.php';
-            }
 
             /*
              * Quà tặng ngoài chờ kế toán duyệt — cổng option theo mã phiếu +
@@ -442,6 +442,24 @@ if (!class_exists('Tmdpos_Init')) {
          * Redirect from admin POS page to frontend POS
          * This runs on admin_init to intercept before page renders
          */
+        /**
+         * [2026-12-02 Võ Hoàng] ot-chuong: chặn hẳn màn "Quản lý giao dịch thanh toán" (đóng góp).
+         * Trang WP pos-vietinbank-transactions (còn sót ở site đã tạo trước) gõ thẳng thì 302 về /pos/ — chạy trước
+         * page_template / enqueue nên không nạp CSS / JS của trang.
+         */
+        public static function tgs_pos_vietinbank_transactions_redirect_url()
+        {
+            return is_page('pos-vietinbank-transactions') ? home_url('/pos/') : '';
+        }
+
+        public function tgs_pos_block_vietinbank_transactions()
+        {
+            $to = self::tgs_pos_vietinbank_transactions_redirect_url();
+            if ($to === '') return;
+            wp_safe_redirect($to, 302);
+            exit;
+        }
+
         public function tmdpos_redirect_pos_admin_page()
         {
             if (isset($_GET['page']) && $_GET['page'] === 'bizgpt-tmd-pos') {
@@ -584,7 +602,6 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-training',
                 'pos-activity-log',
                 'pos-customer-lookup',
-                'pos-vietinbank-transactions',
             );
 
             if (is_page($pos_pages)) {
@@ -666,10 +683,6 @@ if (!class_exists('Tmdpos_Init')) {
             if (is_page('pos-daily-sales-report')) {
                 wp_enqueue_style('tmdpos-category-sales-report-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-category-sales-report.css', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-category-sales-report.css'));
                 wp_enqueue_script('tmdpos-daily-sales-report-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-daily-sales-report.js', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-daily-sales-report.js'), true);
-            }
-            if (is_page('pos-vietinbank-transactions')) {
-                wp_enqueue_style('tmdpos-vtb-transactions-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-vietinbank-transactions.css', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-vietinbank-transactions.css'));
-                wp_enqueue_script('tmdpos-vtb-transactions-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-vietinbank-transactions.js', array('jquery'), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-vietinbank-transactions.js'), true);
             }
         }
 
@@ -993,7 +1006,6 @@ $can_tao = array(
                 'pos-shop-theme' => 'Pos Giao diện bán hàng',
                 // Tra khách xuyên shop — xem docs/lich-su-mua-hang-toan-he-thong.md
                 'pos-customer-lookup' => 'Pos Tra cứu lịch sử toàn quốc',
-                'pos-vietinbank-transactions' => 'Pos Quản lý giao dịch thanh toán',
             ) as $slug => $title) {
                 $page = self::tmdpos_find_page_by_slug($slug);
                 if (!$page) $page = self::tmdpos_find_page($title);
@@ -1330,7 +1342,7 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
             }
 
             if (!$is_pos_page) {
-                foreach (array('pos-stock-ledger', 'pos-stock-card', 'pos-internal-transfer-report', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-sales-collection-report', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-customer-lookup', 'pos-vietinbank-transactions', 'pos-shelf-layout') as $pos_report_slug) {
+                foreach (array('pos-stock-ledger', 'pos-stock-card', 'pos-internal-transfer-report', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-sales-collection-report', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-customer-lookup', 'pos-shelf-layout') as $pos_report_slug) {
                     $pos_report_page = self::tmdpos_find_page_by_slug($pos_report_slug);
                     if ($pos_report_page && (int) $pos_report_page->ID === (int) $current_page_id) {
                         $is_pos_page = true;
@@ -1477,7 +1489,6 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
                 'pos-shop-theme' => array('Pos Giao diện bán hàng', 'pos-shop-theme.php'),
                 'pos-shelf-layout' => array('Pos Sắp xếp kệ kiểm kho', 'pos-shelf-layout.php'),
                 'pos-customer-lookup' => array('Pos Tra cứu lịch sử toàn quốc', 'pos-customer-lookup.php'),
-                'pos-vietinbank-transactions' => array('Pos Quản lý giao dịch thanh toán', 'pos-vietinbank-transactions.php'),
             ) as $slug => $report) {
                 $page = self::tmdpos_find_page_by_slug($slug);
                 if (!$page) $page = self::tmdpos_find_page($report[0]);

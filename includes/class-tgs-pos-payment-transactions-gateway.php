@@ -39,6 +39,15 @@ final class TGS_POS_Payment_Transactions_Gateway
         ]);
     }
 
+    /** [2026-12-02 Võ Hoàng] ot-chuong: màn Quản lý giao dịch thanh toán không dùng ở bản này (đóng góp) */
+    const DISABLED_MESSAGE = 'Màn Quản lý giao dịch thanh toán không dùng ở bản này';
+
+    /** Bản ot-chuong luôn chặn; để hàm riêng cho test và nơi khác (chuyển hướng trang cũ) cùng hỏi một chỗ. */
+    public static function disabled()
+    {
+        return true;
+    }
+
     /** Đã đăng nhập + được dùng máy bán ở cửa hàng này. */
     public static function can_use()
     {
@@ -52,6 +61,10 @@ final class TGS_POS_Payment_Transactions_Gateway
     /** @param WP_REST_Request $r */
     public static function list_transactions($r)
     {
+        // [2026-12-02 Võ Hoàng] ot-chuong: chặn hẳn màn "Quản lý giao dịch thanh toán" — REST trả 410 (đóng góp)
+        if (self::disabled()) {
+            return new WP_Error('pos_payments_disabled', self::DISABLED_MESSAGE, ['status' => 410]);
+        }
         if (!class_exists('TGS_POS_VietinBank_Transactions') || !method_exists('TGS_POS_VietinBank_Transactions', 'search')) {
             return new WP_Error('unavailable', 'Chức năng tra giao dịch chưa nạp.', ['status' => 503]);
         }
