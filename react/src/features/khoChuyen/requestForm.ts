@@ -2,6 +2,7 @@
 import { ROUTER_BASENAME } from '@/app/boot'
 import type { RequestBranch, RequestInput, RequestLine, RequestProduct } from '@/api/deNghi'
 import type { TransferRequestDetail } from '@/api/khoChuyen'
+import { requestFormPath } from './khoChuyen'
 import { pageTabs } from '@/features/sale/legacy/pageTabs'
 
 // Giữ đúng hành vi trang cũ templates/front/pos-transfer-request.php (poaPickProduct, poaValidateQty, poaCollectItems, poaSubmit,
@@ -39,13 +40,24 @@ export function openFormTab(editId: number, code?: string | null): boolean {
   return pageTabs.open(formTabLabel(editId, code), { route: FORM_ROUTE, param: editId > 0 ? String(editId) : 'new' })
 }
 
+/** [2026-12-02 Võ Hoàng] (chuyển từ màn Đề nghị chuyển kho cũ sang đây — màn Chuyển kho gộp và chi tiết đề nghị cùng dùng) */
+/**
+ * Mở form tạo / sửa phiếu: trong máy bán thì mỗi phiếu một tab ("Phiếu mới" / "Sửa phiếu <mã>", mở lại thì chuyển sang tab đã
+ * có — phần đang soạn còn nguyên), ngoài máy bán thì chuyển trang /pos/transfer-request-form?edit_po_id=….
+ */
+export function openRequestForm(editId?: number | string, code?: string | null) {
+  if (openFormTab(Number(editId) || 0, code)) return
+  window.location.assign(requestFormPath(ROUTER_BASENAME, editId))
+}
+
 /** Nút "Danh sách phiếu": trong máy bán chỉ chuyển sang tab danh sách (form vẫn giữ); ngoài máy bán thì chuyển trang. */
 export function openList() {
   if (inTabHost()) {
-    pageTabs.open('Đề nghị chuyển kho', { route: 'transfer-requests' })
+    // [2026-12-02 Võ Hoàng] danh sách là màn "Chuyển kho" (gộp) (đóng góp)
+    pageTabs.open('Chuyển kho', { route: 'internal-transfers' })
     return
   }
-  window.location.assign(`${ROUTER_BASENAME.replace(/\/$/, '')}/transfer-requests/`)
+  window.location.assign(`${ROUTER_BASENAME.replace(/\/$/, '')}/internal-transfers/`)
 }
 
 /** Lưu xong: trong máy bán thì đóng ĐÚNG tab form này rồi mở (hoặc chuyển sang, đã làm mới) tab danh sách. */

@@ -8,10 +8,9 @@ import { tabTarget } from '@/features/sale/legacy/pageTabs'
 import { FAKE_KHO_PASSWORD, resetKhoChuyenFake } from '@/mocks/handlers/group-b/wpKhoChuyen'
 import { server } from '@/mocks/node'
 import InternalTransferReportPage from './InternalTransferReportPage'
-import InternalTransfersPage from './InternalTransfersPage'
+import ChuyenKhoPage from './ChuyenKhoPage'
 import { diffValues, logMatches, receiveLabel, requestStatus } from './khoChuyen'
 import TransferLogPage from './TransferLogPage'
-import TransferRequestsPage from './TransferRequestsPage'
 
 // Các màn kho trên REST giả tgs-pos/v1 (wpKhoChuyen): phiếu chuyển kho (60 phiếu, ±3 ngày), nhật ký, đề nghị, báo cáo.
 
@@ -28,7 +27,8 @@ describe('hàm thuần', () => {
     const O = 'http://localhost'
     expect(tabTarget(`${O}/pos-internal-transfers/#nhat-ky`, O)).toEqual({ route: 'transfer-log' })
     expect(tabTarget(`${O}/pos-internal-transfers/`, O)).toEqual({ route: 'internal-transfers' })
-    expect(tabTarget(`${O}/pos-transfer-request/`, O)).toEqual({ route: 'transfer-requests' })
+    // [2026-12-02 Võ Hoàng] màn gộp "Chuyển kho": link cũ Đề nghị chuyển kho mở cùng tab với Phiếu chuyển kho
+    expect(tabTarget(`${O}/pos-transfer-request/`, O)).toEqual({ route: 'internal-transfers' })
     expect(tabTarget(`${O}/pos-internal-transfer-report`, O)).toEqual({ route: 'internal-transfer-report' })
     // Trang tạo / sửa phiếu đề nghị: màn React, mỗi phiếu một tab (tham số tab = phiếu sửa, phiếu mới = "new").
     expect(tabTarget(`${O}/pos-transfer-request-create/?edit_po_id=7`, O)).toEqual({ route: 'transfer-request-form', param: '7' })
@@ -54,38 +54,62 @@ describe('hàm thuần', () => {
   })
 })
 
-describe('màn phiếu chuyển kho', () => {
-  it('mở là tải ±3 ngày, ô tổng hợp, phân trang 50; bấm "Chờ duyệt" lọc, bấm lại bỏ lọc', async () => {
-    wrap(<InternalTransfersPage />)
-    expect(await screen.findByText('CK2611-0001')).toBeTruthy()
-    expect(screen.getByText(/Hiển thị 1–50 \/ 60 phiếu/)).toBeTruthy()
-    expect(screen.getByText('Tổng trang: 50 phiếu')).toBeTruthy()
-    const pending = screen.getByRole('button', { name: /Chờ duyệt/ })
-    expect(within(pending).getByText('2')).toBeTruthy()
-    fireEvent.click(pending)
-    await waitFor(() => expect(screen.getByText('Tổng trang: 2 phiếu')).toBeTruthy())
-    expect(pending.getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(pending)
-    await waitFor(() => expect(screen.getByText('Tổng trang: 50 phiếu')).toBeTruthy())
+// [2026-12-02 Võ Hoàng] Màn "Chuyển kho" (gộp, theo luồng) trên sổ website giả: shop chưa nối kế toán — đề nghị và phiếu là hai loại
+// dòng riêng (sổ website không có khoá nối), thao tác như hai màn cũ.
+describe('màn Chuyển kho (shop chưa nối kế toán)', () => {
+  const row = async (code: string) => (await screen.findByText(code)).closest('tr')!
+
+  it('một danh sách: đề nghị (Phiếu CK = —) + phiếu (Đề nghị = —), ±3 ngày; thẻ lọc nhanh đếm và lọc', async () => {
+    wrap(<ChuyenKhoPage />)
+    expect(await screen.findByText('Chuyển kho', { selector: 'h1' })).toBeTruthy()
+    const dn = await row('DN2611-0001')
+    expect(within(dn).getAllByText('—')).toHaveLength(1)
+    expect(within(dn).getByText('Chờ duyệt')).toBeTruthy()
+    expect(within(dn).getByText('2001 - CN Vĩnh Tường')).toBeTruthy()
+    const ck = await row('CK2611-0002')
+    expect(within(ck).getByText('—')).toBeTruthy()
+    expect(within(ck).getByText('Chờ nhận')).toBeTruthy()
+    expect(screen.queryByText('DN2610-0009')).toBeNull() // đề nghị 5 ngày trước, ngoài khoảng
+    expect(screen.getByText('Tổng: 62 lần chuyển')).toBeTruthy()
+    const nhan = screen.getByRole('button', { name: /Chờ nhận/ })
+    expect(within(nhan).getByText('1')).toBeTruthy()
+    fireEvent.click(nhan)
+    await waitFor(() => expect(screen.getByText('Tổng: 1 lần chuyển')).toBeTruthy())
+    expect(screen.getByText('CK2611-0002')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Chờ duyệt/ }))
+    await waitFor(() => expect(screen.getByText('Tổng: 2 lần chuyển')).toBeTruthy())
+    expect(screen.getByText('DN2611-0001')).toBeTruthy()
+    expect(screen.getByText('CK2611-0001')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Đã xong/ }))
+    await waitFor(() => expect(screen.getByText('Tổng: 57 lần chuyển')).toBeTruthy())
+    // [2026-12-02 Võ Hoàng] thẻ riêng "Từ chối / Huỷ": phiếu nhận CK2611-0003 bị từ chối
+    const huy = screen.getByRole('button', { name: /Từ chối \/ Huỷ/ })
+    expect(within(huy).getByText('1')).toBeTruthy()
+    fireEvent.click(huy)
+    await waitFor(() => expect(screen.getByText('Tổng: 1 lần chuyển')).toBeTruthy())
+    expect(screen.getByText('CK2611-0003')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Đã xong/ }))
+    await waitFor(() => expect(screen.getByText('Tổng: 57 lần chuyển')).toBeTruthy())
+    fireEvent.change(screen.getByLabelText('Tìm số phiếu / shop'), { target: { value: 'ck2611-0004' } })
+    await waitFor(() => expect(screen.getByText('Tổng: 1 lần chuyển')).toBeTruthy())
   })
 
-  it('chi tiết → Duyệt xuất hàng (xác nhận) → về danh sách, phiếu thành "Đã xuất · chờ nhận"', async () => {
-    wrap(<InternalTransfersPage />)
+  it('mở phiếu → Duyệt xuất hàng (xác nhận) → về danh sách, dòng thành "Đã xuất · chờ nhận"', async () => {
+    wrap(<ChuyenKhoPage />)
     fireEvent.click(await screen.findByText('CK2611-0001'))
-    expect(await screen.findByText('Phiếu xuất hàng CK2611-0001')).toBeTruthy()
+    expect(await screen.findByText(/Phiếu xuất hàng CK2611-0001/)).toBeTruthy()
     expect(screen.getByText('Sữa bột A 800g')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Ghi chú dòng 1'), { target: { value: 'Thiếu 1 hộp' } })
     fireEvent.click(screen.getByRole('button', { name: 'Duyệt xuất hàng' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/hàng bị trừ khỏi tồn kho/)).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Duyệt xuất hàng' }))
-    expect(await screen.findByText('Phiếu chuyển kho', { selector: 'h1' })).toBeTruthy()
-    const row = (await screen.findByText('CK2611-0001')).closest('tr')!
-    await waitFor(() => expect(within(row).getByText('Đã xuất · chờ nhận')).toBeTruthy())
+    expect(await screen.findByText('Chuyển kho', { selector: 'h1' })).toBeTruthy()
+    await waitFor(async () => expect(within(await row('CK2611-0001')).getByText('Đã xuất · chờ nhận')).toBeTruthy())
   })
 
   it('Hủy phiếu: thiếu / sai mật khẩu báo ngay trong hộp, đúng mật khẩu mới hủy', async () => {
-    wrap(<InternalTransfersPage />)
+    wrap(<ChuyenKhoPage />)
     fireEvent.click(await screen.findByText('CK2611-0002'))
     fireEvent.click(await screen.findByRole('button', { name: 'Hủy phiếu' }))
     const dialog = await screen.findByRole('dialog')
@@ -97,17 +121,43 @@ describe('màn phiếu chuyển kho', () => {
     expect(await within(dialog).findByText('Sai mật khẩu hủy phiếu. Nhập đúng mật khẩu để hủy.')).toBeTruthy()
     fireEvent.change(within(dialog).getByLabelText('Mật khẩu hủy phiếu'), { target: { value: FAKE_KHO_PASSWORD } })
     fireEvent.click(ok)
-    const row = (await screen.findByText('CK2611-0002')).closest('tr')!
-    await waitFor(() => expect(within(row).getByText('Đã từ chối')).toBeTruthy())
+    await waitFor(async () => expect(within(await row('CK2611-0002')).getByText('Đã từ chối')).toBeTruthy())
+  })
+
+  it('mở đề nghị → phần đề nghị (dòng hàng, lý do, Sửa phiếu) + báo chưa có phiếu ghép', async () => {
+    wrap(<ChuyenKhoPage />)
+    fireEvent.click(await screen.findByText('DN2611-0001'))
+    const part = await screen.findByRole('region', { name: 'Đề nghị điều chuyển' })
+    expect(await within(part).findByText('Sữa bột A 800g')).toBeTruthy()
+    expect(within(part).getByText('XCKho — Xuất chuyển kho')).toBeTruthy()
+    expect((within(part).getByRole('button', { name: /Sửa phiếu/ }) as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.getByText(/phiếu chuyển kho \(HTsoft\) hiện thành dòng riêng/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Danh sách chuyển kho/ }))
+    expect(await screen.findByText('Chuyển kho', { selector: 'h1' })).toBeTruthy()
   })
 
   it('"Từ ngày" > "Đến ngày" → báo lỗi, khoá nút lọc', async () => {
-    wrap(<InternalTransfersPage />)
+    wrap(<ChuyenKhoPage />)
     await screen.findByText('CK2611-0001')
     fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2030-01-02' } })
     fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2030-01-01' } })
     expect(screen.getByText(/"Từ ngày" phải nhỏ hơn hoặc bằng "Đến ngày"/)).toBeTruthy()
     expect((screen.getByRole('button', { name: /Lọc theo ngày/ }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('Xóa toàn bộ đề nghị: sai mật khẩu → "Mật khẩu không đúng.", đúng → đề nghị biến khỏi danh sách', async () => {
+    wrap(<ChuyenKhoPage />)
+    await screen.findByText('DN2611-0001')
+    fireEvent.click(screen.getByRole('button', { name: /Xóa toàn bộ đề nghị/ }))
+    const dialog = await screen.findByRole('dialog')
+    const pass = within(dialog).getByLabelText('Mật khẩu làm sạch')
+    fireEvent.change(pass, { target: { value: 'sai' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xóa vĩnh viễn' }))
+    expect(await within(dialog).findByText('Mật khẩu không đúng.')).toBeTruthy()
+    fireEvent.change(pass, { target: { value: FAKE_KHO_PASSWORD } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xóa vĩnh viễn' }))
+    await waitFor(() => expect(screen.queryByText('DN2611-0001')).toBeNull())
+    expect(screen.getByText('Tổng: 60 lần chuyển')).toBeTruthy()
   })
 })
 
@@ -126,46 +176,6 @@ describe('màn nhật ký thay đổi', () => {
     server.use(http.get(wpRestUrl('/internal-transfers/log'), () => HttpResponse.json({ code: 'ajax_unavailable', message: 'Chưa có chức năng này trên website.', data: { status: 503 } }, { status: 503 })))
     wrap(<TransferLogPage />)
     expect(await screen.findByText('Chưa có chức năng này trên website.')).toBeTruthy()
-  })
-})
-
-describe('màn đề nghị chuyển kho', () => {
-  it('mở là lọc ngày tạo hôm nay; bấm phiếu → chi tiết; Xóa lọc ngày thấy cả phiếu cũ', async () => {
-    wrap(<TransferRequestsPage />)
-    expect(await screen.findByText('DN2611-0001')).toBeTruthy()
-    expect(screen.queryByText('DN2610-0009')).toBeNull()
-    expect(screen.getByText('2001 - CN Vĩnh Tường')).toBeTruthy()
-    fireEvent.click(screen.getByText('DN2611-0001'))
-    const dialog = await screen.findByRole('dialog')
-    expect(await within(dialog).findByText('Sữa bột A 800g')).toBeTruthy()
-    expect(within(dialog).getByText('XCKho — Xuất chuyển kho')).toBeTruthy()
-    expect((within(dialog).getByRole('button', { name: /Sửa phiếu/ }) as HTMLButtonElement).disabled).toBe(false)
-    fireEvent.keyDown(dialog, { key: 'Escape' })
-    fireEvent.click(screen.getByRole('button', { name: /Xóa lọc ngày/ }))
-    expect(await screen.findByText('DN2610-0009')).toBeTruthy()
-  })
-
-  it('lọc trạng thái gửi lên máy chủ', async () => {
-    wrap(<TransferRequestsPage />)
-    await screen.findByText('DN2611-0001')
-    fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'approved' } })
-    fireEvent.click(screen.getByRole('button', { name: /^Lọc$/ }))
-    await waitFor(() => expect(screen.queryByText('DN2611-0001')).toBeNull())
-    expect(screen.getByText('DN2611-0002')).toBeTruthy()
-  })
-
-  it('Xóa toàn bộ: sai mật khẩu → "Mật khẩu không đúng.", đúng → danh sách trống', async () => {
-    wrap(<TransferRequestsPage />)
-    await screen.findByText('DN2611-0001')
-    fireEvent.click(screen.getByRole('button', { name: /Xóa toàn bộ/ }))
-    const dialog = await screen.findByRole('dialog')
-    const pass = within(dialog).getByLabelText('Mật khẩu làm sạch')
-    fireEvent.change(pass, { target: { value: 'sai' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Xóa vĩnh viễn' }))
-    expect(await within(dialog).findByText('Mật khẩu không đúng.')).toBeTruthy()
-    fireEvent.change(pass, { target: { value: FAKE_KHO_PASSWORD } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Xóa vĩnh viễn' }))
-    expect(await screen.findByText('Chưa có phiếu chuyển hàng.')).toBeTruthy()
   })
 })
 

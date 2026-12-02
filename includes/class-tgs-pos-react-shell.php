@@ -226,7 +226,7 @@ ol { padding-left: 20px; line-height: 1.6; }
         'pos-viettel-tax.php'     => 'einvoice-status', // [2026-11-25 Võ Hoàng] kiểm tra gửi thuế
         // [2026-11-25 Võ Hoàng] kho: phiếu chuyển kho (+ #nhat-ky), đề nghị chuyển kho, báo cáo chuyển kho nội bộ
         'pos-internal-transfers.php'         => 'internal-transfers',
-        'pos-transfer-request-list.php'      => 'transfer-requests',
+        'pos-transfer-request-list.php'      => 'internal-transfers', // [2026-12-02 Võ Hoàng] gộp vào màn "Chuyển kho"
         'pos-internal-transfer-report.php'   => 'internal-transfer-report',
         // [2026-11-25 Võ Hoàng] quỹ: sổ quỹ két, phiếu chuyển tiền (danh sách + tạo / sửa)
         'pos-cash-fund.php'           => 'cash-fund',
