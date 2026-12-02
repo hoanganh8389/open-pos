@@ -68,6 +68,22 @@ describe('Báo cáo tồn kho', () => {
     expect(screen.queryByText('Mì DD Thịt Nướng 53gx24')).toBeNull()
   })
 
+  it('bố cục: nhóm hàng ở cột trái (component chung với báo cáo bán hàng), bảng ở cột phải; tìm + chọn tất cả', async () => {
+    page(<StockReportPage />)
+    await screen.findByText('Biomil Plus 1 400g')
+    const split = screen.getByTestId('report-split')
+    const side = within(split).getByRole('complementary', { name: 'Nhóm hàng' })
+    expect(split.firstElementChild).toBe(side)
+    expect(within(split.lastElementChild as HTMLElement).getByText('Tổng cộng')).toBeTruthy()
+    fireEvent.change(within(side).getByLabelText('Tìm tên nhóm hàng'), { target: { value: 'sua bot' } })
+    expect(within(side).getByRole('checkbox', { name: 'Chọn nhóm Sữa bột' })).toBeTruthy()
+    expect(within(side).getAllByRole('checkbox')).toHaveLength(1)
+    fireEvent.change(within(side).getByLabelText('Tìm tên nhóm hàng'), { target: { value: '' } })
+    fireEvent.click(within(side).getByRole('button', { name: 'Chọn tất cả' }))
+    expect(within(side).getByRole('button', { name: 'Bỏ chọn tất cả' })).toBeTruthy()
+    expect(within(side).getByText(/mục đã chọn/)).toBeTruthy()
+  })
+
   it('Kiểm đặc biệt: lấy mới, chỉ giữ mã có phát sinh, tự tải Excel danh sách kiểm', async () => {
     page(<StockReportPage />)
     await screen.findByText('Biomil Plus 1 400g')
