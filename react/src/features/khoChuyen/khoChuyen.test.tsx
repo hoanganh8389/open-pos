@@ -7,7 +7,7 @@ import { FAKE_KHO_PASSWORD, resetKhoChuyenFake } from '@/mocks/handlers/group-b/
 import { server } from '@/mocks/node'
 import InternalTransferReportPage from './InternalTransferReportPage'
 import ChuyenKhoPage from './ChuyenKhoPage'
-import { diffValues, logMatches, receiveLabel, requestStatus } from './khoChuyen'
+import { receiveLabel, requestStatus } from './khoChuyen'
 
 // Các màn kho trên REST giả tgs-pos/v1 (wpKhoChuyen): phiếu chuyển kho (60 phiếu, ±3 ngày), nhật ký, đề nghị, báo cáo.
 
@@ -29,17 +29,6 @@ describe('hàm thuần', () => {
     // Trang tạo / sửa phiếu đề nghị: màn React, mỗi phiếu một tab (tham số tab = phiếu sửa, phiếu mới = "new").
     expect(tabTarget(`${O}/pos-transfer-request-create/?edit_po_id=7`, O)).toEqual({ route: 'transfer-request-form', param: '7' })
     expect(tabTarget(`${O}/pos-transfer-request-create/`, O)).toEqual({ route: 'transfer-request-form', param: 'new' })
-  })
-
-  it('nhật ký: thay đổi trước → sau như trang cũ, lọc theo nguồn', () => {
-    expect(diffValues({ k: 'qty', from: 3, to: 2.5 })).toEqual(['3', '2,5'])
-    expect(diffValues({ k: 'add', from: 1, to: 4 })).toEqual(['—', '4'])
-    expect(diffValues({ k: 'remove', from: 4, to: null })).toEqual(['4', '0 (bỏ)'])
-    expect(diffValues({ k: 'note', from: '', to: 'x' })).toEqual(['(trống)', 'x'])
-    const row = { icon: '', tone: 'amber', title: '', actor: 'shop' }
-    expect(logMatches(row, 'shop')).toBe(true)
-    expect(logMatches(row, 'htsoft')).toBe(false)
-    expect(logMatches(row, 'alert')).toBe(true)
   })
 
   it('đề nghị: nhãn trạng thái, nơi nhận ưu tiên chi nhánh HTsoft', () => {

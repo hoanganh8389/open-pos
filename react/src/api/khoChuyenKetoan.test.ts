@@ -90,10 +90,9 @@ describe('Phiếu chuyển kho ở KHO01 kế toán', () => {
     await expect(ktTransferAction(12, { op: 'unapprove', password: 'x' })).rejects.toThrow(/kế toán/)
   })
 
-  it('khoChuyen chuyển sang kế toán khi nối; nhật ký website trả rỗng', async () => {
+  it('khoChuyen chuyển sang kế toán khi nối', async () => {
     reply = () => []
     await khoChuyen.transfers(q)
     expect(calls[0]?.path).toBe('/kho/transfers')
-    expect(await khoChuyen.transferLog()).toEqual({ rows: [], count: 0 })
   })
 })

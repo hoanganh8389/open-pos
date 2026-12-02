@@ -56,7 +56,7 @@ $GLOBALS['ran'] = [];
 foreach ([
     'tgs_pos_internal_transfer_list', 'tgs_pos_internal_transfer_detail', 'tgs_pos_internal_transfer_approve',
     'tgs_pos_internal_transfer_reject', 'tgs_pos_internal_transfer_restore', 'tgs_pos_internal_transfer_unapprove',
-    'tgs_pos_internal_transfer_save_notes', 'tgs_pos_transfer_log', 'tgs_pos_internal_transfer_report',
+    'tgs_pos_internal_transfer_save_notes', 'tgs_pos_internal_transfer_report',
     'tgs_pos_poa_list_requests', 'tgs_pos_poa_get_request_detail', 'tgs_pos_poa_delete_all_requests',
 ] as $a) {
     add_action('wp_ajax_' . $a, static function () use ($a) { $GLOBALS['ran'][] = [$a, wp_unslash($_POST)]; }, 1);
@@ -69,7 +69,7 @@ $po_id = 0;
 try {
     // ── Quyền ──────────────────────────────────────────────────────────────────────────────────────────────────────────
     wp_set_current_user(0);
-    foreach (['/internal-transfers', '/internal-transfers/log', '/internal-transfers/report', '/transfer-requests'] as $p) {
+    foreach (['/internal-transfers', '/internal-transfers/report', '/transfer-requests'] as $p) {
         [$st] = req('GET', $p);
         check("chưa đăng nhập: GET $p → 401", $st === 401, (string) $st);
     }
@@ -143,9 +143,9 @@ try {
     check('hủy: đúng mật khẩu → xoá mềm phiếu (is_deleted = 1)', $st === 200 && (int) $row()['is_deleted'] === 1 && $GLOBALS['changed'] === 3, $st . ' ' . wp_json_encode($d));
     check('hủy: lý do trống → AJAX tự đặt như trang cũ', (ran('tgs_pos_internal_transfer_reject')['reason'] ?? null) === '');
 
-    // ── Nhật ký thay đổi ──────────────────────────────────────────────────────────────────────────────────────────────
-    [$st, $d] = req('GET', '/internal-transfers/log', null, ['limit' => 50]);
-    check('nhật ký: 200 (rows), AJAX tgs_pos_transfer_log nhận limit', $st === 200 && is_array($d['rows'] ?? null) && (ran('tgs_pos_transfer_log')['limit'] ?? '') === '50', $st . ' ' . substr(wp_json_encode($d), 0, 200));
+    // ── [2026-12-02 Võ Hoàng] ot-chuong: đã bỏ nhật ký thay đổi chuyển kho — route và AJAX không còn (đóng góp) ──
+    check('nhật ký: không còn route GET /internal-transfers/log', !isset(rest_get_server()->get_routes()['/tgs-pos/v1/internal-transfers/log']));
+    check('nhật ký: không còn AJAX tgs_pos_transfer_log', !has_action('wp_ajax_tgs_pos_transfer_log'));
 
     // ── Đề nghị chuyển kho ────────────────────────────────────────────────────────────────────────────────────────────
     $H = $wpdb->base_prefix . 'global_po_adjustment';

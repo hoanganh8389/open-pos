@@ -1206,18 +1206,6 @@ paths:
         '400': { $ref: '#/components/responses/WpError' }
         '403': { $ref: '#/components/responses/WpError' }
 
-  /tgs-pos/v1/internal-transfers/log:
-    servers: [{ url: /wp-json }]
-    get:
-      tags: [WP — kho]
-      summary: Nhật ký thay đổi chuyển kho, 10 ngày gần nhất (AJAX tgs_pos_transfer_log)
-      security: [{ wpCookie: [] }]
-      parameters: [{ name: limit, in: query, schema: { type: integer, minimum: 20, maximum: 500, default: 300 } }]
-      responses:
-        '200':
-          description: Dòng nhật ký đã định dạng (mới nhất trước)
-          content: { application/json: { schema: { $ref: '#/components/schemas/WpTransferLog' } } }
-
   /tgs-pos/v1/internal-transfers/report:
     servers: [{ url: /wp-json }]
     get:
@@ -3830,50 +3818,6 @@ components:
       properties:
         message: { type: string }
         warnings: { type: array, items: { type: string } }
-
-    WpTransferLogRow:
-      type: object
-      required: [icon, tone, title]
-      properties:
-        icon: { type: string }
-        tone: { type: string, description: 'blue · amber · red · green · gray' }
-        title: { type: string }
-        actor: { type: string }
-        actor_label: { type: string }
-        pckcode: { type: string }
-        code: { type: string }
-        partner: { type: string }
-        direction: { type: string }
-        direction_label: { type: string }
-        when: { type: string }
-        when_full: { type: string }
-        detail: { type: string }
-        diff:
-          type: array
-          items:
-            type: object
-            additionalProperties: true
-            properties:
-              k: { type: string }
-              sku: { type: string }
-              name: { type: string }
-              from: { type: [string, number, 'null'] }
-              to: { type: [string, number, 'null'] }
-        items:
-          type: array
-          items: { type: object, additionalProperties: true, properties: { sku: { type: string }, name: { type: string }, qty: { type: [number, string] } } }
-        items_total: { type: integer }
-        ht: { type: object, additionalProperties: true }
-        ledger_id: { type: integer }
-        raw: { type: object, additionalProperties: true }
-
-    WpTransferLog:
-      type: object
-      required: [rows]
-      properties:
-        rows: { type: array, items: { $ref: '#/components/schemas/WpTransferLogRow' } }
-        count: { type: integer }
-        retention_days: { type: integer }
 
     WpTransferReportRow:
       type: object

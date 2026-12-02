@@ -1,6 +1,6 @@
 // [2026-11-25 Võ Hoàng] Giả REST WP của các màn kho: phiếu chuyển kho, nhật ký thay đổi, đề nghị chuyển kho, báo cáo chuyển kho nội bộ (đóng góp)
 import { HttpResponse, http } from 'msw'
-import type { TransferItem, TransferLogRow, TransferRequestRow, TransferTicket } from '@/api/khoChuyen'
+import type { TransferItem, TransferRequestRow, TransferTicket } from '@/api/khoChuyen'
 import { wpRestUrl } from '@/api/wpRest'
 
 // 🧪 Máy thật: tgs_pos REST tgs-pos/v1 (TGS_POS_Kho_Chuyen_Rest → đúng handler AJAX cũ). Khuôn REST của WP: thành công trả thẳng
@@ -77,12 +77,6 @@ function paginate<T>(rows: T[], url: URL, def = 50) {
   return { slice: rows.slice(off, off + per), pagination: { page, per_page: per, total, pages, from: total ? off + 1 : 0, to: Math.min(off + per, total) } }
 }
 
-const LOG: TransferLogRow[] = [
-  { icon: '📥', tone: 'blue', title: 'Kéo về phiếu chuyển kho mới từ HTsoft', actor: 'htsoft', actor_label: 'HTsoft', pckcode: 'PCK0001', code: 'CK2611-0002', partner: 'Kho tổng', direction: 'in', direction_label: 'Nhận về', when: '5 phút trước', when_full: '2026-11-25 09:00:00', detail: '1 dòng hàng', diff: [], items: [{ sku: '100021003', name: 'Bỉm C size M', qty: 10 }], items_total: 1, ht: { ngay: '25/11/2026', submited_by: 'KT01' }, ledger_id: 502, raw: { event: 'created' } },
-  { icon: '⚠️', tone: 'red', title: 'Kế toán HTsoft SỬA phiếu SAU khi shop đã duyệt — đã đồng bộ & điều chỉnh tồn', actor: 'htsoft', actor_label: 'HTsoft', pckcode: 'PCK0002', code: 'CK2611-0004', partner: 'Shop Yên Lạc', direction: 'out', direction_label: 'Xuất đi', when: '1 giờ trước', when_full: '2026-11-25 08:00:00', detail: 'Đổi SL 1 dòng', diff: [{ k: 'qty', sku: '100021001', name: 'Sữa bột A 800g', from: 3, to: 2 }], items: [], items_total: 1, ht: {}, ledger_id: 504, raw: { event: 'edited_after_approve' } },
-  { icon: '✅', tone: 'green', title: 'Shop duyệt phiếu trên BTsoft (đẩy duyệt lên HTsoft)', actor: 'shop', actor_label: 'Shop (BTsoft)', code: 'CK2611-0004', partner: 'Shop Yên Lạc', direction: 'out', direction_label: 'Xuất đi', when: '2 giờ trước', when_full: '2026-11-25 07:00:00', detail: 'Người thao tác: Thu ngân 1', diff: [], items: [], items_total: 0, ht: {}, ledger_id: 504, raw: { event: 'shop_approved' } },
-]
-
 // ── Đề nghị chuyển kho ────────────────────────────────────────────────────────────────────────────────────────────────
 function seedRequests(): TransferRequestRow[] {
   const today = `${iso(0)} 09:05:01`
@@ -122,7 +116,6 @@ export const wpKhoChuyenHandlers = [
     })
   }),
 
-  http.get(wpRestUrl('/internal-transfers/log'), () => HttpResponse.json({ rows: LOG, count: LOG.length, retention_days: 10 })),
 
   http.get(wpRestUrl('/internal-transfers/report'), ({ request }) => {
     const url = new URL(request.url)

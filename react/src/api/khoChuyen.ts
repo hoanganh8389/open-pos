@@ -14,8 +14,6 @@ export type TransferList = S['WpTransferList']
 export type TransferItem = S['WpTransferItem']
 export type TransferDetail = S['WpTransferDetail']
 export type TransferActionResult = S['WpTransferActionResult']
-export type TransferLog = S['WpTransferLog']
-export type TransferLogRow = S['WpTransferLogRow']
 export type TransferReport = S['WpTransferReport']
 export type TransferReportRow = S['WpTransferReportRow']
 export type TransferRequestRow = S['WpTransferRequestRow']
@@ -64,8 +62,6 @@ export const khoChuyen = {
     if (op === 'approve') delete (body as { received?: unknown }).received
     return wpRest<TransferActionResult>(`/internal-transfers/${id}/${op}`, { method: 'POST', body })
   },
-  transferLog: (signal?: AbortSignal) =>
-    transferReady() ? Promise.resolve<TransferLog>({ rows: [], count: 0 }) : wpRest<TransferLog>('/internal-transfers/log', { query: { limit: 300 }, signal }),
   transferReport: (q: Omit<TransferQuery, 'per_page'> & { per_page?: number }, signal?: AbortSignal) =>
     wpRest<TransferReport>('/internal-transfers/report', { query: q, signal }),
 

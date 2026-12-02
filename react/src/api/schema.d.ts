@@ -2717,44 +2717,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/tgs-pos/v1/internal-transfers/log": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Nhật ký thay đổi chuyển kho, 10 ngày gần nhất (AJAX tgs_pos_transfer_log) */
-        get: {
-            parameters: {
-                query?: {
-                    limit?: number;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Dòng nhật ký đã định dạng (mới nhất trước) */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WpTransferLog"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/tgs-pos/v1/internal-transfers/report": {
         parameters: {
             query?: never;
@@ -6401,51 +6363,6 @@ export interface components {
         WpTransferActionResult: {
             message: string;
             warnings?: string[];
-        };
-        WpTransferLogRow: {
-            icon: string;
-            /** @description blue · amber · red · green · gray */
-            tone: string;
-            title: string;
-            actor?: string;
-            actor_label?: string;
-            pckcode?: string;
-            code?: string;
-            partner?: string;
-            direction?: string;
-            direction_label?: string;
-            when?: string;
-            when_full?: string;
-            detail?: string;
-            diff?: ({
-                k?: string;
-                sku?: string;
-                name?: string;
-                from?: string | number | null;
-                to?: string | number | null;
-            } & {
-                [key: string]: unknown;
-            })[];
-            items?: ({
-                sku?: string;
-                name?: string;
-                qty?: number | string;
-            } & {
-                [key: string]: unknown;
-            })[];
-            items_total?: number;
-            ht?: {
-                [key: string]: unknown;
-            };
-            ledger_id?: number;
-            raw?: {
-                [key: string]: unknown;
-            };
-        };
-        WpTransferLog: {
-            rows: components["schemas"]["WpTransferLogRow"][];
-            count?: number;
-            retention_days?: number;
         };
         WpTransferReportRow: {
             ticket_date?: string;

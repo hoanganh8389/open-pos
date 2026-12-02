@@ -1,6 +1,6 @@
 // [2026-11-25 Võ Hoàng] Hàm thuần dùng chung các màn kho: định dạng số / ngày, nhãn trạng thái, lọc nhật ký, dòng Excel (đóng góp)
 import type { SheetCell } from '@/shared/excel'
-import type { TransferLogRow, TransferReportRow, TransferRequestItem, TransferRequestRow, TransferTicket } from '@/api/khoChuyen'
+import type { TransferReportRow, TransferRequestItem, TransferRequestRow, TransferTicket } from '@/api/khoChuyen'
 
 /** Số lượng (DECIMAL 15,3 ở máy chủ): bỏ phần .000 như trang cũ. */
 export function num(value: unknown): string {
@@ -95,56 +95,6 @@ export const senderLabel = (row: Pick<TransferRequestRow, 'transfer_blog_name' |
 export function requestFormPath(basename: string, editId?: number | string): string {
   const path = `${basename.replace(/\/$/, '')}/transfer-request-form/`
   return editId ? `${path}?edit_po_id=${encodeURIComponent(String(editId))}` : path
-}
-
-// ── Nhật ký thay đổi ──────────────────────────────────────────────────────────────────────────────────────────────────
-
-export type LogFilter = 'all' | 'htsoft' | 'shop' | 'alert'
-export const LOG_FILTERS: { value: LogFilter; label: string }[] = [
-  { value: 'all', label: 'Tất cả' },
-  { value: 'htsoft', label: 'Từ HTsoft' },
-  { value: 'shop', label: 'Từ Shop' },
-  { value: 'alert', label: 'Cần chú ý' },
-]
-
-export function logMatches(row: TransferLogRow, filter: LogFilter): boolean {
-  if (filter === 'htsoft') return row.actor === 'htsoft'
-  if (filter === 'shop') return row.actor === 'shop'
-  if (filter === 'alert') return row.tone === 'red' || row.tone === 'amber'
-  return true
-}
-
-export const DIFF_LABEL: Record<string, string> = {
-  qty: 'Đổi số lượng',
-  add: 'Thêm dòng',
-  remove: 'Bỏ dòng',
-  price: 'Đổi đơn giá',
-  line_note: 'Đổi ghi chú dòng',
-  note: 'Đổi ghi chú phiếu',
-  date: 'Đổi ngày chứng từ',
-}
-
-/** Một dòng "thay đổi" của nhật ký: [trước, sau] đã định dạng như trang cũ. */
-export function diffValues(d: { k?: string; from?: unknown; to?: unknown }): [string, string] {
-  const isNum = d.k === 'qty' || d.k === 'price' || d.k === 'add' || d.k === 'remove'
-  const fmt = (v: unknown) => (v == null ? '—' : isNum ? num(v) : String(v) || '(trống)')
-  return [d.k === 'add' ? '—' : fmt(d.from), d.k === 'remove' ? '0 (bỏ)' : fmt(d.to)]
-}
-
-/** Dấu vết HTsoft (nguyên nhân) — chỉ các cặp có giá trị. */
-export function traceRows(ht: Record<string, unknown> | undefined): [string, string][] {
-  const h = ht ?? {}
-  const pairs: [string, unknown][] = [
-    ['Ngày chứng từ', h.ngay],
-    ['Lần lưu/sửa gần nhất (HTsoft)', h.submited],
-    ['Người lưu/sửa (HTsoft)', h.submited_by],
-    ['Trạng thái HTsoft', h.approved ? 'Đã duyệt' : h.ngay ? 'Chưa duyệt' : ''],
-    ['Duyệt lúc', h.approved_at],
-    ['Người duyệt', h.approved_by],
-    ['Mốc thay đổi dùng để đồng bộ', h.lastchange],
-    ['UPDATEDDATE (HTsoft)', h.updated],
-  ]
-  return pairs.filter(([, v]) => !!v).map(([k, v]) => [k, String(v)])
 }
 
 // ── Excel ─────────────────────────────────────────────────────────────────────────────────────────────────────────────

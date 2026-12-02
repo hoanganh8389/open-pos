@@ -31,15 +31,6 @@ export function useTransferAction() {
   })
 }
 
-export function useTransferLog(enabled = true) {
-  return useQuery({
-    queryKey: ['khoChuyen', 'log'],
-    queryFn: ({ signal }) => khoChuyen.transferLog(signal),
-    enabled,
-    retry: false,
-  })
-}
-
 export function useTransferReport(q: Omit<TransferQuery, 'per_page'>) {
   return useQuery({
     queryKey: ['khoChuyen', 'report', q],

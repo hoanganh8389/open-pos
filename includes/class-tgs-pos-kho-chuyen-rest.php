@@ -10,7 +10,6 @@
  *   POST /internal-transfers/{id}/restore    { password }                              AJAX tgs_pos_internal_transfer_restore
  *   POST /internal-transfers/{id}/unapprove  { password }                              AJAX tgs_pos_internal_transfer_unapprove
  *   POST /internal-transfers/{id}/notes      { note, item_notes: {item_id: ghi chú} }  AJAX tgs_pos_internal_transfer_save_notes
- *   GET  /internal-transfers/log?limit=                                                AJAX tgs_pos_transfer_log (nhật ký JSONL 10 ngày)
  *   GET  /internal-transfers/report?direction=&status=&date_from=&date_to=&page=&per_page=  AJAX tgs_pos_internal_transfer_report
  *   GET  /transfer-requests?page=&created_from=&created_to=&status=&code=&from_shop=&to_shop=  AJAX tgs_pos_poa_list_requests
  *   GET  /transfer-requests/{id}                                                       AJAX tgs_pos_poa_get_request_detail
@@ -57,7 +56,7 @@ final class TGS_POS_Kho_Chuyen_Rest
         ];
 
         self::route('/internal-transfers', 'GET', 'transfers', $filters);
-        self::route('/internal-transfers/log', 'GET', 'transfer_log', ['limit' => $int]);
+        // [2026-12-02 Võ Hoàng] ot-chuong: bỏ GET /internal-transfers/log (nhật ký thay đổi chuyển kho) (đóng góp)
         self::route('/internal-transfers/report', 'GET', 'transfer_report', $filters);
         self::route('/internal-transfers/(?P<id>\d+)', 'GET', 'transfer_detail');
         self::route('/internal-transfers/(?P<id>\d+)/approve', 'POST', 'transfer_approve', ['note' => ['type' => 'string']]);
@@ -189,16 +188,6 @@ final class TGS_POS_Kho_Chuyen_Rest
         }
         $fields['item_notes'] = $notes ? wp_json_encode($notes) : '';
         return self::ajax('tgs_pos_internal_transfer_save_notes', $fields, 'transfer_notes_failed');
-    }
-
-    /* ------------------------------------------------------------------ */
-    /* Nhật ký thay đổi (pos-internal-transfers#nhat-ky)                    */
-    /* ------------------------------------------------------------------ */
-
-    /** @param WP_REST_Request $r */
-    public static function transfer_log($r)
-    {
-        return self::ajax('tgs_pos_transfer_log', ['limit' => (int) ($r->get_param('limit') ?: 300)], 'transfer_log_failed');
     }
 
     /* ------------------------------------------------------------------ */
