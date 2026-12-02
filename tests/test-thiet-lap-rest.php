@@ -1,7 +1,7 @@
 <?php
 // [2026-11-25 Võ Hoàng] Kiểm REST màn Thiết lập React (TGS_POS_Thiet_Lap_Rest) khớp AJAX cũ trên DB local (đóng góp)
 /**
- * Kiểm REST tgs-pos/v1: stock-max/* (đăng ký max hàng có sẵn + hàng mới) và shelf-layout/* (sắp xếp kệ kiểm kho).
+ * Kiểm REST tgs-pos/v1: stock-max/* (đăng ký max hàng có sẵn + hàng mới) (ot-chuong: đã bỏ shelf-layout/* — sắp xếp kệ kiểm kho; chỉ còn AJAX đọc tgs_pos_shelf_layout_get).
  *
  * Cách kiểm "giống AJAX cũ": cùng tham số, gọi REST và gọi handler AJAX cũ (do_action('wp_ajax_…') qua TGS_POS_Ajax_Bridge — đúng
  * hàm trang cũ gọi) rồi so nguyên dữ liệu. Phần ghi: chạy cùng một chuỗi thao tác (tạo → shop sửa → kho rà soát → duyệt → áp dụng)
@@ -65,7 +65,6 @@ function tl_cleanup() {
 }
 
 $cfg_backup = null; $cfg_skus = [];
-$shelf_backup = null;
 try {
     // ── Quyền ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
     wp_set_current_user(0);
@@ -73,8 +72,6 @@ try {
     check('chưa đăng nhập → 401 (danh sách phiếu max)', $st === 401, (string) $st);
     [$st] = req('POST', '/stock-max/existing', ['items' => [['product_sku' => 'X', 'proposed_max_qty' => 1]]]);
     check('chưa đăng nhập → 401 (tạo phiếu, không ghi)', $st === 401, (string) $st);
-    [$st] = req('POST', '/shelf-layout', ['shelves' => []]);
-    check('chưa đăng nhập → 401 (lưu kệ, không ghi)', $st === 401, (string) $st);
     wp_set_current_user(1);
 
     // ── Bối cảnh ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -282,46 +279,12 @@ try {
     $a = ajax('tgs_pos_smr_apply_request', ['request_id' => '999999999']);
     check('new áp dụng phiếu không có → cùng câu AJAX', $st === 400 && !$a['ok'] && msg($e) === $a['data']['message'], msg($e));
 
-    // ── Kệ kiểm kho ──────────────────────────────────────────────────────────────────────────────────────────────────────
-    [$st, $d] = req('GET', '/shelf-layout');
+    // ── [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn Sắp xếp kệ kiểm kho (đóng góp) ──
+    $routes = rest_get_server()->get_routes();
+    check('không còn REST /shelf-layout*', !isset($routes['/tgs-pos/v1/shelf-layout']) && !isset($routes['/tgs-pos/v1/shelf-layout/sources']));
+    check('không còn AJAX lưu / lấy mẫu kệ', !has_action('wp_ajax_tgs_pos_shelf_layout_save') && !has_action('wp_ajax_tgs_pos_shelf_layout_sources') && !has_action('wp_ajax_tgs_pos_shelf_layout_from'));
     $a = ajax('tgs_pos_shelf_layout_get');
-    check('shelf-layout get = AJAX cũ', $st === 200 && $a['ok'] && $d === $a['data'], $st);
-    [$st, $d] = req('GET', '/shelf-layout/sources');
-    $a = ajax('tgs_pos_shelf_layout_sources');
-    check('shelf-layout sources = AJAX cũ', $st === 200 && $a['ok'] && $d === $a['data'], $st);
-    [$st, $e] = req('GET', '/shelf-layout/from/999999');
-    $a = ajax('tgs_pos_shelf_layout_from', ['blog_id' => '999999']);
-    check('shelf-layout from shop không có → cùng câu AJAX', $st >= 400 && !$a['ok'] && msg($e) === $a['data']['message'], msg($e));
-    foreach (get_sites(['number' => 20]) as $site) {
-        if ((int) $site->blog_id === get_current_blog_id()) continue;
-        [$st, $d] = req('GET', '/shelf-layout/from/' . $site->blog_id);
-        $a = ajax('tgs_pos_shelf_layout_from', ['blog_id' => (string) $site->blog_id]);
-        check('shelf-layout from shop ' . $site->blog_id . ' = AJAX cũ', $st === 200 ? ($a['ok'] && $d === $a['data']) : (!$a['ok'] && msg($d) === $a['data']['message']), $st . ' ' . msg($d));
-        break;
-    }
-
-    if (getenv('TL_NO_WRITE')) {
-        echo "SKIP lưu kệ: TL_NO_WRITE=1\n";
-    } else {
-        $shelf_backup = ['option' => get_option('tgs_pos_shelf_layout', null), 'index' => get_site_option('tgs_pos_shelf_layout_index', null)];
-        $layout = [
-            ['name' => '  Kệ sữa bột <b>A</b>  ', 'skus' => ['SKU-A1', 'SKU-A2', 'SKU-A1', '']],
-            ['name' => '', 'skus' => ['SKU-B1']],
-            ['name' => 'Kệ rỗng', 'skus' => []],
-        ];
-        $a = ajax('tgs_pos_shelf_layout_save', ['shelves' => wp_json_encode($layout)]);
-        $opt_ajax = get_option('tgs_pos_shelf_layout');
-        $idx_ajax = (get_site_option('tgs_pos_shelf_layout_index') ?: [])[get_current_blog_id()] ?? null;
-        [$st, $d] = req('POST', '/shelf-layout', ['shelves' => $layout]);
-        $opt_rest = get_option('tgs_pos_shelf_layout');
-        $idx_rest = (get_site_option('tgs_pos_shelf_layout_index') ?: [])[get_current_blog_id()] ?? null;
-        $no_time = static function ($v) { if (is_array($v)) unset($v['updated_at']); return $v; };
-        check('lưu kệ REST 200 + câu báo = AJAX', $st === 200 && $a['ok'] && $d['message'] === $a['data']['message'] && $d['shelves'] === $a['data']['shelves'], wp_json_encode([$d, $a]));
-        check('option tgs_pos_shelf_layout REST = AJAX (chuẩn hoá tên, bỏ trùng, bỏ kệ rỗng)', $no_time($opt_rest) === $no_time($opt_ajax) && count($opt_rest['shelves']) === 2 && $opt_rest['shelves'][0]['name'] === 'Kệ sữa bột A' && $opt_rest['shelves'][1]['name'] === 'Kệ 2', wp_json_encode([$opt_rest, $opt_ajax]));
-        check('chỉ mục shop tham khảo REST = AJAX', $no_time($idx_rest) === $no_time($idx_ajax) && (int) $idx_rest['count'] === 3, wp_json_encode([$idx_rest, $idx_ajax]));
-        [$st, $d] = req('POST', '/shelf-layout', ['shelves' => []]);
-        check('lưu rỗng = xoá cấu hình (như AJAX cũ)', $st === 200 && $d['message'] === 'Đã xoá cấu hình kệ.' && get_option('tgs_pos_shelf_layout', null) === null, wp_json_encode($d));
-    }
+    check('vẫn đọc kệ đã lưu cho Kiểm hàng điện thoại (AJAX tgs_pos_shelf_layout_get)', $a['ok'] && isset($a['data']['shelves']), wp_json_encode($a));
 } catch (Throwable $t) {
     check('không ném lỗi', false, get_class($t) . ': ' . $t->getMessage() . ' @' . $t->getFile() . ':' . $t->getLine());
 } finally {
@@ -333,11 +296,6 @@ try {
             foreach ($cfg_skus as $sku) $wpdb->delete($CFG, ['blog_id' => get_current_blog_id(), 'product_sku' => $sku]);
             foreach ((array) $cfg_backup as $row) $wpdb->insert($CFG, $row);
             echo '  (đã trả cấu hình max của ' . count($cfg_skus) . " mã về như cũ)\n";
-        }
-        if ($shelf_backup !== null) {
-            if ($shelf_backup['option'] === null) delete_option('tgs_pos_shelf_layout'); else update_option('tgs_pos_shelf_layout', $shelf_backup['option'], false);
-            if ($shelf_backup['index'] === null) delete_site_option('tgs_pos_shelf_layout_index'); else update_site_option('tgs_pos_shelf_layout_index', $shelf_backup['index']);
-            echo "  (đã trả cấu hình kệ về như cũ)\n";
         }
     }
 }

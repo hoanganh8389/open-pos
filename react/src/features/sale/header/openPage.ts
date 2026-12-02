@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { REACT_ROUTE_BY_HASH, SALES_TAB, pageTabs, type ReactRoute } from '../legacy/pageTabs'
+import { REACT_ROUTE_BY_HASH, SALES_TAB, isRemovedPage, pageTabs, type ReactRoute } from '../legacy/pageTabs'
 import { headerData } from './headerData'
 
 // [2026-11-25 Võ Hoàng] Mở trang con từ màn bán như mục menu: trong vỏ WP (có thanh tab trang) thì thành TAB ngay trên màn bán,
@@ -46,5 +46,7 @@ export function openMenuItem(label: string, url: string) {
     pageTabs.open(label, { route: hashRoute })
     return
   }
+  // [2026-12-02 Võ Hoàng] ot-chuong: mục menu cũ trỏ tới màn đã bỏ → không làm gì (không chuyển trang) (đóng góp)
+  if (isRemovedPage(url, typeof location === 'undefined' ? undefined : location.origin)) return
   if (!pageTabs.open(label, url)) window.location.href = url
 }

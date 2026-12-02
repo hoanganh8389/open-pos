@@ -202,20 +202,7 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-tax-lookup.php';
             }
 
-            // Đọc nhật ký + dựng bảng xếp hạng cho màn shop tự xem
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-stats.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-stats.php';
-            }
-
-            // Ghi vet da xem huong dan lan dau (option cua shop)
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-onboarding.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-onboarding.php';
-            }
-
-            // Nhận lô sự kiện trình duyệt gửi lên (tìm hàng, mở lại đơn cũ)
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-activity-beacon.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-activity-beacon.php';
-            }
+            // [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn "Nhật ký hoạt động" (đóng góp): bỏ Activity Stats, hướng dẫn lần đầu (chỉ trỏ vào màn này) và nhận sự kiện beacon.
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-htsoft.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-htsoft.php';
                 TGS_POS_Ajax_HTSoft::register();
@@ -407,16 +394,6 @@ if (!class_exists('Tmdpos_Init')) {
                 54
             );
 
-            // Submenu: Activities Log
-            add_submenu_page(
-                'bizgpt-tmd-pos',
-                'Nhật ký hoạt động',
-                'Nhật ký hoạt động',
-                'read',
-                'tgs-pos-activities',
-                array($this, 'tmdpos_activities_log_page')
-            );
-
             // Submenu: Đào tạo
             add_submenu_page(
                 'bizgpt-tmd-pos',
@@ -476,11 +453,6 @@ if (!class_exists('Tmdpos_Init')) {
         public function tmdpos_expiring_products()
         {
             include_once TMDPOS_PLUGIN_PATH . 'templates/pos-report/expiring-products.php';
-        }
-
-        public function tmdpos_activities_log_page()
-        {
-            include_once TMDPOS_PLUGIN_PATH . 'templates/pos-user/activities-log.php';
         }
 
         public function tmdpos_training_page()
@@ -575,7 +547,6 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-selling-policies',
                 'pos-settings',
                 'pos-shop-theme',
-                'pos-shelf-layout',
                 'pos-viettel-tax',
                 'pos-transfer-request',
                 'pos-transfer-request-create',
@@ -600,7 +571,6 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-stock-max-new',
                 'pos-expiring',
                 'pos-training',
-                'pos-activity-log',
                 'pos-customer-lookup',
             );
 
@@ -953,9 +923,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
 $can_tao = array(
-                'pos-activity-log' => 'Pos Activity Log',
                 'pos-internal-transfer-report' => 'Pos Báo cáo chuyển kho nội bộ',
-                'pos-shelf-layout' => 'Pos Sắp xếp kệ kiểm kho',
             );
 
             foreach ($can_tao as $slug => $tieu_de) {
@@ -1230,18 +1198,6 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
                 ));
             }
 
-            $page = self::tmdpos_find_page('Pos Activity Log');
-            if (!$page) {
-                wp_insert_post(array(
-                    'post_type' => 'page',
-                    'post_title' => 'Pos Activity Log',
-                    'post_name' => 'pos-activity-log',
-                    'post_content' => '',
-                    'post_status' => 'publish',
-                    'post_author' => 1,
-                ));
-            }
-
             $page = self::tmdpos_find_page_by_slug('pos-money-transfer');
             if (!$page) {
                 $page = self::tmdpos_find_page('Pos Money Transfer');
@@ -1342,7 +1298,7 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
             }
 
             if (!$is_pos_page) {
-                foreach (array('pos-stock-ledger', 'pos-stock-card', 'pos-internal-transfer-report', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-sales-collection-report', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-customer-lookup', 'pos-shelf-layout') as $pos_report_slug) {
+                foreach (array('pos-stock-ledger', 'pos-stock-card', 'pos-internal-transfer-report', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-sales-collection-report', 'pos-category-sales-report', 'pos-daily-sales-report', 'pos-cash-fund', 'pos-customer-lookup') as $pos_report_slug) {
                     $pos_report_page = self::tmdpos_find_page_by_slug($pos_report_slug);
                     if ($pos_report_page && (int) $pos_report_page->ID === (int) $current_page_id) {
                         $is_pos_page = true;
@@ -1446,11 +1402,6 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-internal-transfers.php';
             }
 
-            $page = self::tmdpos_find_page('Pos Activity Log');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-activity-log.php';
-            }
-
             $page = self::tmdpos_find_page_by_slug('pos-money-transfer');
             if (!$page) {
                 $page = self::tmdpos_find_page('Pos Money Transfer');
@@ -1487,7 +1438,6 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
                 'pos-daily-sales-report' => array('Pos Báo cáo doanh số theo ngày', 'pos-daily-sales-report.php'),
                 'pos-cash-fund' => array('Pos Quản lý quỹ', 'pos-cash-fund.php'),
                 'pos-shop-theme' => array('Pos Giao diện bán hàng', 'pos-shop-theme.php'),
-                'pos-shelf-layout' => array('Pos Sắp xếp kệ kiểm kho', 'pos-shelf-layout.php'),
                 'pos-customer-lookup' => array('Pos Tra cứu lịch sử toàn quốc', 'pos-customer-lookup.php'),
             ) as $slug => $report) {
                 $page = self::tmdpos_find_page_by_slug($slug);

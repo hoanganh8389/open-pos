@@ -829,22 +829,6 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/CskhReport' } } }
         '403': { $ref: '#/components/responses/WpError' }
         '503': { $ref: '#/components/responses/WpError' }
-  /tgs-pos/v1/activity-log:
-    servers: [{ url: /wp-json }]
-    get:
-      tags: [Website (WP REST)]
-      summary: Nhật ký hoạt động của shop + mức tương tác + các shop khác (như trang pos-activity-log.php)
-      security: [{ wpCookie: [] }]
-      parameters:
-        - { name: from, in: query, schema: { type: string, format: date } }
-        - { name: to, in: query, schema: { type: string, format: date } }
-        - { name: act, in: query, schema: { type: string }, description: Lọc một loại thao tác }
-      responses:
-        '200':
-          description: Nhật ký
-          content: { application/json: { schema: { $ref: '#/components/schemas/ActivityLogReport' } } }
-        '403': { $ref: '#/components/responses/WpError' }
-        '503': { $ref: '#/components/responses/WpError' }
   /tgs-pos/v1/settings:
     servers: [{ url: /wp-json }]
     get:
@@ -1632,7 +1616,7 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/AdjExportDetail' } } }
         '403': { $ref: '#/components/responses/WpError' }
         '422': { $ref: '#/components/responses/WpError' }
-  # [2026-11-25 Võ Hoàng] Màn Thiết lập React (TGS_POS_Thiet_Lap_Rest): đăng ký max hàng có sẵn / hàng mới, sắp xếp kệ kiểm kho.
+  # [2026-11-25 Võ Hoàng] Màn Thiết lập React (TGS_POS_Thiet_Lap_Rest): đăng ký max hàng có sẵn / hàng mới (ot-chuong bỏ sắp xếp kệ kiểm kho).
   # Mỗi đường (trừ /stock-max/context) chạy đúng handler AJAX cũ qua cầu AJAX. Không đẩy sang kế toán.
   /tgs-pos/v1/stock-max/context:
     servers: [{ url: /wp-json }]
@@ -1920,52 +1904,6 @@ paths:
       responses:
         '200': { description: Đã áp dụng, content: { application/json: { schema: { $ref: '#/components/schemas/SmrApplied' } } } }
         '400': { $ref: '#/components/responses/WpError' }
-  /tgs-pos/v1/shelf-layout:
-    servers: [{ url: /wp-json }]
-    get:
-      tags: [WP — thiết lập]
-      summary: Cấu hình kệ kiểm kho của shop (AJAX tgs_pos_shelf_layout_get)
-      security: [{ wpCookie: [] }]
-      responses:
-        '200':
-          description: Kệ
-          content: { application/json: { schema: { $ref: '#/components/schemas/ShelfLayout' } } }
-    post:
-      tags: [WP — thiết lập]
-      summary: Lưu cấu hình kệ; mảng rỗng = xoá (AJAX tgs_pos_shelf_layout_save)
-      security: [{ wpCookie: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { type: object, required: [shelves], properties: { shelves: { type: array, items: { $ref: '#/components/schemas/Shelf' } } } }
-      responses:
-        '200':
-          description: Đã lưu
-          content: { application/json: { schema: { $ref: '#/components/schemas/ShelfLayout' } } }
-  /tgs-pos/v1/shelf-layout/sources:
-    servers: [{ url: /wp-json }]
-    get:
-      tags: [WP — thiết lập]
-      summary: Shop khác đã có cấu hình kệ để tham khảo (AJAX tgs_pos_shelf_layout_sources)
-      security: [{ wpCookie: [] }]
-      responses:
-        '200':
-          description: Shop
-          content: { application/json: { schema: { $ref: '#/components/schemas/ShelfSources' } } }
-  /tgs-pos/v1/shelf-layout/from/{blogId}:
-    servers: [{ url: /wp-json }]
-    get:
-      tags: [WP — thiết lập]
-      summary: Lấy mẫu kệ của shop khác về trình sửa (AJAX tgs_pos_shelf_layout_from; chưa lưu)
-      security: [{ wpCookie: [] }]
-      parameters:
-        - { name: blogId, in: path, required: true, schema: { type: integer } }
-      responses:
-        '200':
-          description: Kệ của shop kia
-          content: { application/json: { schema: { $ref: '#/components/schemas/ShelfLayout' } } }
-        '422': { $ref: '#/components/responses/WpError' }
 components:
   securitySchemes:
     wpCookie: { type: apiKey, in: header, name: X-WP-Nonce, description: 'Cookie đăng nhập WP + nonce wp_rest' }
@@ -3288,108 +3226,6 @@ components:
         from: { type: string, format: date }
         to: { type: string, format: date }
         rows: { type: array, items: { $ref: '#/components/schemas/CskhRow' } }
-
-    ActivityShop:
-      type: object
-      required: [blogId, siteCode, name, minutes, hours, events, mine]
-      properties:
-        blogId: { type: integer }
-        siteCode: { type: string }
-        name: { type: string }
-        minutes: { type: integer }
-        hours: { type: number }
-        events: { type: integer }
-        mine: { type: boolean }
-    ActivityHour:
-      type: object
-      required: [hour, events, orders]
-      properties: { hour: { type: integer }, events: { type: integer }, orders: { type: integer } }
-    ActivityDay:
-      type: object
-      required: [date, orders, events, firstAt, lastAt, minutes, hoursActive]
-      properties:
-        date: { type: string, format: date }
-        orders: { type: integer }
-        events: { type: integer }
-        firstAt: { type: string }
-        lastAt: { type: string }
-        minutes: { type: integer }
-        hoursActive: { type: integer }
-    ActivityEntry:
-      type: object
-      required: [time, user, action, actionLabel, device, detail]
-      properties:
-        time: { type: string }
-        user: { type: string }
-        action: { type: string }
-        actionLabel: { type: string }
-        device: { type: string }
-        detail: { type: string }
-    ActivityLogReport:
-      type: object
-      required: [from, to, today, logStart, announceFrom, maxDays, shift, actionTypes, band, summary, goal, board, log]
-      properties:
-        from: { type: string, format: date }
-        to: { type: string, format: date }
-        today: { type: string, format: date }
-        logStart: { type: string, format: date }
-        announceFrom: { type: string, format: date }
-        maxDays: { type: integer, description: Số ngày quét tối đa một lần }
-        shift:
-          type: object
-          required: [start, end]
-          properties: { start: { type: integer }, end: { type: integer } }
-        actionTypes:
-          type: array
-          items: { type: object, required: [key, label], properties: { key: { type: string }, label: { type: string } } }
-        band:
-          type: object
-          required: [key, label, hint]
-          properties:
-            key: { type: string, enum: [none, low, mid, high] }
-            label: { type: string }
-            hint: { type: string }
-        summary:
-          type: object
-          required: [orders, events, lastOrderAt, peakHour, minutes, hours, shiftHoursCovered, shiftHoursTotal, shiftPercent, byHour, byDay]
-          properties:
-            orders: { type: integer }
-            events: { type: integer }
-            lastOrderAt: { type: string }
-            peakHour: { type: [integer, 'null'] }
-            minutes: { type: integer }
-            hours: { type: number }
-            shiftHoursCovered: { type: integer }
-            shiftHoursTotal: { type: integer }
-            shiftPercent: { type: integer }
-            byHour: { type: array, items: { $ref: '#/components/schemas/ActivityHour' } }
-            byDay: { type: array, description: Mới nhất trước, items: { $ref: '#/components/schemas/ActivityDay' } }
-        goal:
-          type: object
-          required: [today, yesterday, remaining, reached, percent]
-          properties:
-            today: { type: integer }
-            yesterday: { type: integer }
-            remaining: { type: integer }
-            reached: { type: boolean }
-            percent: { type: integer }
-        board:
-          type: object
-          required: [shopCount, builtAt, rows, me]
-          properties:
-            shopCount: { type: integer }
-            builtAt: { type: string }
-            rows: { type: array, items: { $ref: '#/components/schemas/ActivityShop' } }
-            me: { oneOf: [{ $ref: '#/components/schemas/ActivityShop' }, { type: 'null' }] }
-        log:
-          type: object
-          required: [total, counts, rows]
-          properties:
-            total: { type: integer }
-            counts:
-              type: array
-              items: { type: object, required: [action, label, count], properties: { action: { type: string }, label: { type: string }, count: { type: integer } } }
-            rows: { type: array, items: { $ref: '#/components/schemas/ActivityEntry' } }
 
     StoreSettings:
       type: object
@@ -4770,31 +4606,3 @@ components:
       properties:
         saved: { type: boolean }
         product_name: { type: string }
-    Shelf:
-      type: object
-      required: [name, skus]
-      properties:
-        name: { type: string }
-        skus: { type: array, items: { type: string } }
-    ShelfLayout:
-      type: object
-      required: [shelves]
-      properties:
-        shelves: { type: array, items: { $ref: '#/components/schemas/Shelf' } }
-        updated_at: { type: string }
-        message: { type: string }
-        shop: { type: string }
-    ShelfSource:
-      type: object
-      required: [blog_id, name, count, shelves]
-      properties:
-        blog_id: { type: integer }
-        name: { type: string }
-        count: { type: integer }
-        shelves: { type: integer }
-        updated_at: { type: string }
-    ShelfSources:
-      type: object
-      required: [sources]
-      properties:
-        sources: { type: array, items: { $ref: '#/components/schemas/ShelfSource' } }

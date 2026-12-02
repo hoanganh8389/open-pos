@@ -20,7 +20,6 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   'daily-sales': lazy(() => import('@/features/reports/DailySalesPage')),
   'selling-policies': lazy(() => import('@/features/backoffice/SellingPoliciesPage')),
   'cskh-log': lazy(() => import('@/features/backoffice/CskhLogPage')),
-  'activity-log': lazy(() => import('@/features/backoffice/ActivityLogPage')),
   settings: lazy(() => import('@/features/backoffice/SettingsPage')),
   'shop-theme': lazy(() => import('@/features/backoffice/ShopThemePage')),
   training: lazy(() => import('@/features/backoffice/TrainingPage')),
@@ -41,16 +40,15 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   'stock-ledger': lazy(() => import('@/features/khoTonXuat/StockLedgerPage')),
   'stock-card': lazy(() => import('@/features/khoTonXuat/StockCardPage')),
   'adjustment-export': lazy(() => import('@/features/khoTonXuat/AdjustmentExportPage')),
-  // [2026-11-25 Võ Hoàng] thiết lập: đăng ký max hàng có sẵn / hàng mới, sắp xếp kệ kiểm kho
+  // [2026-11-25 Võ Hoàng] thiết lập: đăng ký max hàng có sẵn / hàng mới
   'stock-max-existing': lazy(() => import('@/features/thietLap/StockMaxExistingPage')),
   'stock-max-new': lazy(() => import('@/features/thietLap/StockMaxNewPage')),
-  'shelf-layout': lazy(() => import('@/features/thietLap/ShelfLayoutPage')),
   'transfer-request-form': lazy(() => import('@/features/khoChuyen/TransferRequestFormPage')), // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho
   deliveries: lazy(() => import('@/features/delivery/DeliveriesPage')), // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073 đơn giao
 }
 
 /** Nhóm dữ liệu của trang con — làm mới khi mở lại tab (không đụng danh mục / bảng giá của màn bán). */
-const TAB_DATA = new Set(['deliveries', 'orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'activity-log', 'einvoiceStatus', 'khoChuyen', 'cashFund', 'cashTransfers', 'kho', 'thietLap'])
+const TAB_DATA = new Set(['deliveries', 'orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'einvoiceStatus', 'khoChuyen', 'cashFund', 'cashTransfers', 'kho', 'thietLap'])
 
 function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
   const [loaded, setLoaded] = useState(false)

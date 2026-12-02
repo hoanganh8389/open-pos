@@ -24,7 +24,6 @@ export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
   // [2026-11-25 Võ Hoàng] chính sách bán hàng (Core), sổ CSKH, nhật ký, cài đặt, giao diện bán hàng, đào tạo
   'pos-selling-policies': 'selling-policies',
   'pos-cskh-log': 'cskh-log',
-  'pos-activity-log': 'activity-log',
   'pos-settings': 'settings',
   'pos-shop-theme': 'shop-theme',
   'pos-training': 'training',
@@ -43,20 +42,19 @@ export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
   'pos-stock-card': 'stock-card',
   'pos-adjustment-export': 'adjustment-export',
   'pos-adjustment-export-create': 'adjustment-export',
-  // [2026-11-25 Võ Hoàng] thiết lập: đăng ký max hàng có sẵn / hàng mới, sắp xếp kệ kiểm kho
+  // [2026-11-25 Võ Hoàng] thiết lập: đăng ký max hàng có sẵn / hàng mới
   'pos-stock-max-existing': 'stock-max-existing',
   'pos-stock-max-new': 'stock-max-new',
-  'pos-shelf-layout': 'shelf-layout',
   'pos-transfer-request-create': 'transfer-request-form', // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho
 }
 export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' | 'overview' | 'shift'
   | 'sales-report' | 'sales-summary' | 'sales-collection' | 'category-sales' | 'daily-sales'
-  | 'selling-policies' | 'cskh-log' | 'activity-log' | 'settings' | 'shop-theme' | 'training'
+  | 'selling-policies' | 'cskh-log' | 'settings' | 'shop-theme' | 'training'
   | 'einvoice-status' | 'qr-config'
   | 'internal-transfers' | 'transfer-requests' | 'internal-transfer-report' // [2026-11-25 Võ Hoàng] kho
   | 'cash-fund' | 'money-transfer' | 'money-transfer-create' // [2026-11-25 Võ Hoàng] quỹ
   | 'stock-report' | 'stock-ledger' | 'stock-card' | 'adjustment-export'
-  | 'stock-max-existing' | 'stock-max-new' | 'shelf-layout' // [2026-11-25 Võ Hoàng] thiết lập
+  | 'stock-max-existing' | 'stock-max-new' // [2026-11-25 Võ Hoàng] thiết lập
   | 'transfer-request-form' // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho
   | 'deliveries' // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073 đơn giao
 
@@ -95,7 +93,22 @@ const ROUTE_PARAM: Partial<Record<ReactRoute, (u: URL) => string>> = {
   },
 }
 
-/** Trang cũ → tab: slug có màn React thì mở màn React, không thì iframe trang cũ (thêm compact_embed=1). */
+/**
+ * [2026-12-02 Võ Hoàng] ot-chuong: các màn đã bỏ hẳn — không mở thành tab (kể cả mục menu / link / tab ghim cũ còn sót trên máy),
+ * không rơi xuống iframe trang cũ (đóng góp).
+ */
+export const REMOVED_SLUGS: ReadonlySet<string> = new Set(['pos-vietinbank-transactions', 'pos-activity-log', 'pos-shelf-layout'])
+
+/** Đường dẫn tới một màn đã bỏ (ot-chuong) — mục menu cũ còn sót thì không mở, không chuyển trang. */
+export function isRemovedPage(rawUrl: string, origin = 'http://localhost'): boolean {
+  try {
+    return REMOVED_SLUGS.has(new URL(rawUrl, origin).pathname.replace(/\/+$/, '').split('/').pop() ?? '')
+  } catch {
+    return false
+  }
+}
+
+/** Trang cũ → tab: slug có màn React thì mở màn React, không thì iframe trang cũ (thêm compact_embed=1). Màn đã bỏ → null. */
 export function tabTarget(rawUrl: string, origin = 'http://localhost'): TabTarget | null {
   if (!rawUrl || rawUrl === '#' || rawUrl.startsWith('#')) return null
   let u: URL
@@ -105,6 +118,7 @@ export function tabTarget(rawUrl: string, origin = 'http://localhost'): TabTarge
     return null
   }
   const slug = u.pathname.replace(/\/+$/, '').split('/').pop() ?? ''
+  if (REMOVED_SLUGS.has(slug)) return null
   const route = REACT_ROUTE_BY_HASH[`${slug}${u.hash}`] ?? REACT_ROUTE_BY_SLUG[slug]
   if (route) {
     const param = ROUTE_PARAM[route]?.(u)

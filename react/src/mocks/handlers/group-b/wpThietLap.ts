@@ -1,11 +1,11 @@
-// [2026-11-25 Võ Hoàng] Giả REST WP của 3 màn Thiết lập: đăng ký max hàng có sẵn / hàng mới, sắp xếp kệ kiểm kho (đóng góp)
+// [2026-11-25 Võ Hoàng] Giả REST WP của 3 màn Thiết lập: đăng ký max hàng có sẵn / hàng mới (đóng góp) — ot-chuong bỏ sắp xếp kệ kiểm kho
 import { HttpResponse, http } from 'msw'
-import type { ExDetail, ExDraft, ExItem, ExReview, ExRow, NwCell, NwDetail, NwDraft, NwRow, Shelf, SmrLog } from '@/api/thietLap'
+import type { ExDetail, ExDraft, ExItem, ExReview, ExRow, NwCell, NwDetail, NwDraft, NwRow, SmrLog } from '@/api/thietLap'
 import { wpRestUrl } from '@/api/wpRest'
 
-// 🧪 Máy thật: tgs_pos REST tgs-pos/v1 (TGS_POS_Thiet_Lap_Rest) — chạy đúng handler AJAX cũ tgs_pos_smr_* / tgs_pos_shelf_layout_*.
+// 🧪 Máy thật: tgs_pos REST tgs-pos/v1 (TGS_POS_Thiet_Lap_Rest) — chạy đúng handler AJAX cũ tgs_pos_smr_*.
 // Khuôn REST của WP: thành công trả thẳng đối tượng; lỗi { code, message, data: { status, details } }. Chạy WP thật thì để
-// `wpBackoffice` trong VITE_API_REAL (nhóm đã có sẵn trong .env.hybrid). Danh mục + tồn của màn kệ: /stock-report (wpKhoTonXuat).
+// `wpBackoffice` trong VITE_API_REAL (nhóm đã có sẵn trong .env.hybrid).
 
 const wpError = (status: number, message: string) =>
   HttpResponse.json({ code: 'thiet_lap_failed', message, data: { status, details: { message } } }, { status })
@@ -31,8 +31,6 @@ let role: 'shop' | 'warehouse' = 'shop'
 let exSeq = 0
 let ex: ExState[] = []
 let nw: NwState[] = []
-let shelves: Shelf[] = []
-let shelfAt = ''
 /** Thân yêu cầu ghi đã nhận (test đọc). */
 export const thietLapCalls: { path: string; body: unknown }[] = []
 
@@ -74,8 +72,6 @@ function seed() {
       export_url: '',
     },
   ]
-  shelves = [{ name: 'Kệ sữa bột', skus: ['100021001', 'X-KHONG-CO'] }]
-  shelfAt = '2026-11-24 18:00:00'
   thietLapCalls.length = 0
 }
 seed()
@@ -326,33 +322,5 @@ export const wpThietLapHandlers = [
     if (s.items.some((i) => !i.product_sku)) return wpError(400, 'Không thể áp dụng max vì còn dòng chưa có mã SKU.')
     s.request.status = 'applied'
     return HttpResponse.json({ applied_count: 2 })
-  }),
-
-  // ── Kệ kiểm kho ──
-  http.get(wpRestUrl('/shelf-layout/sources'), () =>
-    HttpResponse.json({ sources: [{ blog_id: 3, name: 'Shop Cầu Giấy (giả)', count: 2, shelves: 1, updated_at: '2026-11-20 10:00:00' }] })),
-  http.get(wpRestUrl('/shelf-layout/from/:blogId'), ({ params }) =>
-    Number(params.blogId) === 3
-      ? HttpResponse.json({ shelves: [{ name: 'Kệ A', skus: ['160219002', '100045001Z'] }], updated_at: '2026-11-20 10:00:00', shop: 'Shop Cầu Giấy (giả)' })
-      : wpError(422, 'Shop không hợp lệ.')),
-  http.get(wpRestUrl('/shelf-layout'), () => HttpResponse.json({ shelves, updated_at: shelves.length ? shelfAt : '' })),
-  http.post(wpRestUrl('/shelf-layout'), async ({ request }) => {
-    const b = (await request.json()) as { shelves: Shelf[] }
-    thietLapCalls.push({ path: '/shelf-layout', body: b })
-    // Chuẩn hoá như handler cũ: tên trống → "Kệ n", bỏ mã trùng, bỏ kệ rỗng; rỗng = xoá cấu hình.
-    const seen = new Set<string>()
-    const out: Shelf[] = []
-    for (const sh of b.shelves ?? []) {
-      const skus = sh.skus.map((k) => k.trim()).filter((k) => k && !seen.has(k) && (seen.add(k), true))
-      if (skus.length) out.push({ name: sh.name.trim().slice(0, 60) || `Kệ ${out.length + 1}`, skus })
-    }
-    shelves = out
-    if (!out.length) {
-      shelfAt = ''
-      return HttpResponse.json({ shelves: [], updated_at: '', message: 'Đã xoá cấu hình kệ.' })
-    }
-    shelfAt = NOW
-    const count = out.reduce((s, x) => s + x.skus.length, 0)
-    return HttpResponse.json({ shelves: out, updated_at: NOW, message: `Đã lưu ${count} mã / ${out.length} kệ.` })
   }),
 ]
