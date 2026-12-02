@@ -1,13 +1,14 @@
 // [2026-11-25 Võ Hoàng] Màn "Tạo / sửa đề nghị chuyển kho" thay trang pos-transfer-request-create (đóng góp)
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useIsMutating, useQuery } from '@tanstack/react-query'
 import { FileUp, List, Loader2, Save, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { deNghi, type RequestBranch, type RequestCustomer, type RequestFormOptions, type RequestProduct } from '@/api/deNghi'
-import { useRequestFormOptions, useSaveTransferRequest } from '@/api/hooks/deNghi'
+import { SAVE_TRANSFER_REQUEST_KEY, useRequestFormOptions, useSaveTransferRequest } from '@/api/hooks/deNghi'
 import { khoChuyen } from '@/api/khoChuyen'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -56,6 +57,37 @@ export default function TransferRequestFormPage() {
   )
 }
 
+/**
+ * [2026-12-02 Võ Hoàng] Form tạo / sửa đề nghị trong MODAL — cùng khuôn hộp thoại "Tạo phiếu xuất điều chỉnh mới" (AdjustmentExportPage
+ * CreateDialog): Dialog + tiêu đề + mô tả, thân form dùng lại nguyên RequestForm. Màn "Phiếu chuyển kho" mở hộp này thay cho tab form;
+ * lưu xong đóng hộp, danh sách tự làm mới (lưu làm mới mọi truy vấn 'khoChuyen'). Đang lưu thì không đóng được. Bấm ra ngoài hay Esc
+ * trong ô nhập (đóng gợi ý chi nhánh / sản phẩm) không đóng hộp — tránh mất phần đang soạn; đóng bằng nút X. Tab / đường dẫn cũ
+ * transfer-request-form vẫn mở form dạng trang như trước (đóng góp)
+ */
+export function TransferRequestFormDialog({ editId = 0, code, onClose }: { editId?: number; code?: string | null; onClose: () => void }) {
+  const options = useRequestFormOptions()
+  const saving = useIsMutating({ mutationKey: SAVE_TRANSFER_REQUEST_KEY }) > 0
+  return (
+    <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
+      <DialogContent
+        className="max-h-[90vh] overflow-auto sm:max-w-6xl"
+        onInteractOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => {
+          if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) e.preventDefault()
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>{editId > 0 ? `Sửa phiếu đề nghị điều chuyển ${code ?? ''}`.trim() : 'Tạo phiếu đề nghị điều chuyển'}</DialogTitle>
+          <DialogDescription>Đề nghị chuyển hàng từ shop này tới chi nhánh khác — lưu xong phiếu hiện trong danh sách phiếu chuyển kho.</DialogDescription>
+        </DialogHeader>
+        <PageState ready={!!options.data} error={options.error} errorTitle="Không thể tải dữ liệu chi nhánh." onRetry={() => void options.refetch()}>
+          {options.data && <RequestForm key={editId} editId={editId} options={options.data} onSaved={onClose} />}
+        </PageState>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 type Initial = { header: FormHeader; lines: FormLine[] }
 
 const emptyHeader: FormHeader = { branchText: '', branch: null, khCode: '', khName: '', reason: 'XCKho', note: '' }
@@ -85,7 +117,7 @@ async function loadEdit(editId: number, options: RequestFormOptions, signal?: Ab
   return { header: headerFromDetail(d, options.branches ?? []), lines }
 }
 
-function RequestForm({ editId, tabId, options }: { editId: number; tabId?: string; options: RequestFormOptions }) {
+function RequestForm({ editId, tabId, options, onSaved }: { editId: number; tabId?: string; options: RequestFormOptions; onSaved?: () => void }) {
   const edit = useQuery({
     queryKey: ['deNghi', 'edit', editId],
     queryFn: ({ signal }) => loadEdit(editId, options, signal),
@@ -93,17 +125,17 @@ function RequestForm({ editId, tabId, options }: { editId: number; tabId?: strin
     gcTime: 0,
     retry: false,
   })
-  if (editId <= 0) return <FormBody editId={0} tabId={tabId} options={options} initial={{ header: emptyHeader, lines: [] }} />
+  if (editId <= 0) return <FormBody editId={0} tabId={tabId} options={options} initial={{ header: emptyHeader, lines: [] }} onSaved={onSaved} />
   if (edit.isPending) return <LoadingState>Đang tải phiếu…</LoadingState>
   return (
     <>
       {edit.error && <ErrorState title="Không thể tải phiếu." error={edit.error} onRetry={() => void edit.refetch()} />}
-      <FormBody editId={editId} tabId={tabId} options={options} initial={edit.data ?? { header: emptyHeader, lines: [] }} blocked={!!edit.error} />
+      <FormBody editId={editId} tabId={tabId} options={options} initial={edit.data ?? { header: emptyHeader, lines: [] }} blocked={!!edit.error} onSaved={onSaved} />
     </>
   )
 }
 
-function FormBody({ editId, tabId, options, initial, blocked }: { editId: number; tabId?: string; options: RequestFormOptions; initial: Initial; blocked?: boolean }) {
+function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editId: number; tabId?: string; options: RequestFormOptions; initial: Initial; blocked?: boolean; onSaved?: () => void }) {
   const uid = useId()
   const branches = options.branches ?? []
   const save = useSaveTransferRequest(editId)
@@ -154,7 +186,9 @@ function FormBody({ editId, tabId, options, initial, blocked }: { editId: number
       const res = await save.mutateAsync(requestInput(h, lines))
       setSaved(true)
       toast.success(editId > 0 ? res.message || 'Đã cập nhật phiếu.' : `Đã tạo phiếu ${res.po_code ?? ''}`.trim())
-      backToList(tabId)
+      // [2026-12-02 Võ Hoàng] trong modal: đóng hộp (danh sách đã làm mới); trong tab / trang: về danh sách như cũ (đóng góp)
+      if (onSaved) onSaved()
+      else backToList(tabId)
     } catch (e) {
       toast.error(e instanceof Error && e.message ? e.message : 'Có lỗi xảy ra.')
     }
