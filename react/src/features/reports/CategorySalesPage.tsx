@@ -3,7 +3,7 @@ import { useCategorySales } from '@/api/hooks/reports'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { DateRange, PageShell, Select } from '@/shared/ui/page'
 import { CATEGORY_COLUMNS } from './columns'
-import { BranchTag, GroupPicker, RangeHint } from './filters'
+import { BranchTag, CategorySidebar, RangeHint, ReportSplitLayout } from './filters'
 import { exportGrid, useGridFilter } from './grid'
 import { ReportActions, ReportBody, ReportGrid } from './ReportGrid'
 import { groupsParam, rangeProblem } from './salesFacts'
@@ -13,7 +13,7 @@ import { useReportCtx } from './useReportCtx'
 // các dòng bán và trả (trả trừ số lượng, doanh thu âm) trong khoảng ngày (tối đa 92 ngày), thuộc các danh mục đã chọn (chưa chọn =
 // tất cả); Kiểu hiển thị: tất cả / số lượng / doanh thu; lọc từng cột; Xuất Excel. NT-BH-043: máy chủ gom (pos.report.by-category,
 // không chia trang — số dòng = số mã hàng); danh mục là cây nhóm hàng của kế toán, chọn nhóm cha lấy cả nhóm con; cột Nhóm hiện đường
-// cây "Sữa / Sữa bột".
+// cây "Sữa / Sữa bột". Danh mục ở cột trái (ReportSplitLayout), bảng cột phải.
 
 type Display = 'all' | 'qty' | 'revenue'
 const DISPLAY_LABEL: Record<Display, string> = { all: 'Hiển thị tất cả', qty: 'Hiển thị số lượng', revenue: 'Hiển thị doanh thu' }
@@ -61,20 +61,21 @@ export default function CategorySalesPage() {
         </>
       }
     >
-      <GroupPicker groups={meta?.groups ?? []} loading={!src.data} selected={selected} onChange={setSelected} />
-      <ReportBody ready={!!src.data} error={src.error} rangeError={problem} onRetry={() => void src.refetch()}>
-        <ReportGrid
-          columns={columns}
-          rows={grid.shown}
-          pageRows={rows.length}
-          total={meta?.total ?? rows.length}
-          sums={meta?.sums}
-          filtering={grid.filtering}
-          filters={grid.filters}
-          onFilter={grid.setFilter}
-          countLabel="mặt hàng"
-        />
-      </ReportBody>
+      <ReportSplitLayout sidebar={<CategorySidebar groups={meta?.groups ?? []} loading={!src.data} selected={selected} onChange={setSelected} />}>
+        <ReportBody ready={!!src.data} error={src.error} rangeError={problem} onRetry={() => void src.refetch()}>
+          <ReportGrid
+            columns={columns}
+            rows={grid.shown}
+            pageRows={rows.length}
+            total={meta?.total ?? rows.length}
+            sums={meta?.sums}
+            filtering={grid.filtering}
+            filters={grid.filters}
+            onFilter={grid.setFilter}
+            countLabel="mặt hàng"
+          />
+        </ReportBody>
+      </ReportSplitLayout>
     </PageShell>
   )
 }

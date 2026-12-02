@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Order } from '@/api/types'
 import { buildReceipt, buildZReceipt, maskPhone, renderReceiptHtml } from './receipt'
+import { einvoiceLookupCode, einvoiceLookupLink } from './receiptQr'
 
 const order: Order = {
   id: 'o1',
@@ -86,5 +87,51 @@ describe('bill Z', () => {
     expect(z.meta.slice(0, 2)).toEqual([{ label: 'Số HĐ', value: '26001BT10000Z' }, { label: 'Kèm phiếu bán', value: '26001BT10000' }])
     expect(z.items).toEqual([expect.objectContaining({ sku: '100045001Z', total: '0' })])
     expect(z.payment).toEqual([{ label: 'Hàng tặng kèm', value: 'Không thu tiền' }])
+  })
+})
+
+// [2026-12-01 Võ Hoàng] NT-BH-078 — QR xem / tải hoá đơn điện tử trên bill
+describe('QR xem hoá đơn (NT-BH-078)', () => {
+  const id = '01a22f84-64e9-7eae-8a14-c8c1795daf18'
+  const page = 'https://shop2.example.vn/hoa-don/'
+  const ctx = { store: { name: 'Shop 1' }, cashier: 'Thu ngân A', einvoiceLookupUrl: page }
+  const real = { ...order, id }
+
+  it('mã tra = mã đơn bỏ gạch (32 ký tự); mã không phải UUID → không có link', () => {
+    expect(einvoiceLookupCode(id)).toBe('01a22f8464e97eae8a14c8c1795daf18')
+    expect(einvoiceLookupLink(page, id)).toBe(`${page}?d=01a22f8464e97eae8a14c8c1795daf18`)
+    expect(einvoiceLookupLink(`${page}?lang=vi`, id)).toBe(`${page}?lang=vi&d=01a22f8464e97eae8a14c8c1795daf18`)
+    expect(einvoiceLookupLink(page, 'o1')).toBeNull()
+    expect(einvoiceLookupLink(undefined, id)).toBeNull()
+  })
+
+  it('bill chính có dòng gửi thuế: in QR (SVG) + câu hướng dẫn, link đúng mã đơn', () => {
+    const m = buildReceipt(real, ctx)
+    expect(m.einvoiceQr?.url).toBe(`${page}?d=01a22f8464e97eae8a14c8c1795daf18`)
+    expect(m.einvoiceQr?.svg).toMatch(/^<svg [^>]*viewBox="0 0 \d+ \d+"/)
+    const html = renderReceiptHtml(m)
+    expect(html).toContain('class="r-qr"')
+    expect(html).toContain('Quét mã để xem / tải hoá đơn điện tử')
+  })
+
+  it('không in QR: shop không có trang hoá đơn, bill thử, mọi dòng không lên thuế, đơn chưa hoàn tất', () => {
+    expect(buildReceipt(real, { ...ctx, einvoiceLookupUrl: undefined }).einvoiceQr).toBeUndefined()
+    expect(buildReceipt(real, { ...ctx, test: true }).einvoiceQr).toBeUndefined()
+    const noTax = { ...real, lines: real.lines.map((l) => ({ ...l, sendTax: false })) }
+    expect(buildReceipt(noTax, ctx).einvoiceQr).toBeUndefined()
+    expect(buildReceipt({ ...real, status: 'awaiting_payment' }, ctx).einvoiceQr).toBeUndefined()
+    expect(renderReceiptHtml(buildReceipt(noTax, ctx))).not.toContain('r-qr')
+    // Có ít nhất một dòng lên thuế (dòng kia không gửi thuế mà thu tiền, ở lại bill chính) → vẫn in.
+    const mixed = { ...real, lines: [real.lines[0]!, { ...real.lines[1]!, sendTax: false }] }
+    expect(buildReceipt(mixed, ctx).einvoiceQr).toBeDefined()
+  })
+
+  it('bill Z (quà mã Z, không lên thuế) không bao giờ in QR, bill chính đi kèm vẫn in', () => {
+    const gift = { ...order.lines[1]!, lineId: 'z1', sku: '100045001Z', unitPrice: 0, amount: 0, taxAmount: 0, sendTax: false }
+    const withZ = { ...real, zBill: { code: '26001BT10000Z', lines: [gift] } }
+    expect(buildReceipt(withZ, ctx).einvoiceQr).toBeDefined()
+    const z = buildZReceipt(withZ, ctx)!
+    expect(z.einvoiceQr).toBeUndefined()
+    expect(renderReceiptHtml(z)).not.toContain('r-qr')
   })
 })

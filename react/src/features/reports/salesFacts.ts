@@ -35,6 +35,56 @@ export function monthRange(year: number, month: number, today: string): { from: 
   return { from, to: last > today ? today : last }
 }
 
+/** Các tháng (năm, tháng) mà khoảng ngày đi qua — Doanh số theo ngày gọi máy chủ theo từng tháng (pos.report.daily nhận year / month). */
+export function monthsOf(from: string, to: string): { year: number; month: number }[] {
+  const out: { year: number; month: number }[] = []
+  let y = Number(from.slice(0, 4))
+  let m = Number(from.slice(5, 7))
+  const endY = Number(to.slice(0, 4))
+  const endM = Number(to.slice(5, 7))
+  while (y < endY || (y === endY && m <= endM)) {
+    out.push({ year: y, month: m })
+    if (++m > 12) {
+      m = 1
+      y++
+    }
+  }
+  return out
+}
+
+/**
+ * Doanh số theo ngày của khoảng Từ – Đến ghép từ các tháng máy chủ trả: giữ ngày trong khoảng, xếp theo ngày, tính lại tỉ trọng trên
+ * tổng doanh thu CẢ khoảng (như máy chủ tính trên cả tháng) và tổng chân bảng.
+ */
+export function dailyInRange(
+  rows: readonly { date: string; qty: number; revenue: number }[],
+  from: string,
+  to: string,
+): { items: { key: string; date: string; qty: number; revenue: number; ratio: number }[]; sums: { qty: number; revenue: number } } {
+  const picked = rows.filter((r) => r.date >= from && r.date <= to).sort((a, b) => a.date.localeCompare(b.date))
+  const qty = picked.reduce((s, r) => s + r.qty, 0)
+  const revenue = picked.reduce((s, r) => s + r.revenue, 0)
+  const items = picked.map((r) => ({ key: r.date, date: r.date, qty: r.qty, revenue: r.revenue, ratio: revenue ? (r.revenue * 100) / revenue : 0 }))
+  return { items, sums: { qty, revenue } }
+}
+
+const isoOf = (n: number) => new Date(n * 86_400_000).toISOString().slice(0, 10)
+
+export type QuickRange = 'today' | '7d' | 'thisMonth' | 'lastMonth'
+export const QUICK_RANGE_LABEL: Record<QuickRange, string> = { today: 'Hôm nay', '7d': '7 ngày', thisMonth: 'Tháng này', lastMonth: 'Tháng trước' }
+
+/** Khoảng ngày của nút chọn nhanh: Hôm nay; 7 ngày (tính cả hôm nay); Tháng này (đầu tháng → hôm nay); Tháng trước (trọn tháng). */
+export function quickRange(kind: QuickRange, today: string): { from: string; to: string } {
+  const y = Number(today.slice(0, 4))
+  const m = Number(today.slice(5, 7))
+  if (kind === 'today') return { from: today, to: today }
+  if (kind === '7d') return { from: isoOf(dayNo(today) - 6), to: today }
+  if (kind === 'thisMonth') return { from: `${today.slice(0, 8)}01`, to: today }
+  const py = m === 1 ? y - 1 : y
+  const pm = m === 1 ? 12 : m - 1
+  return { from: `${py}-${String(pm).padStart(2, '0')}-01`, to: new Date(Date.UTC(py, pm, 0)).toISOString().slice(0, 10) }
+}
+
 export const percent = (n: number) => `${n.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 
 /** Số lô của dòng: "L2511" hoặc "L2511 (2), L2512 (1)" khi dòng xuất nhiều lô. */
