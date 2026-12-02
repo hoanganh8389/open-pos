@@ -28,8 +28,9 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   'einvoice-status': lazy(() => import('@/features/einvoice/TaxStatusPage')),
   'qr-config': lazy(() => import('@/features/qrConfig/QrConfigPage')),
   // [2026-11-25 Võ Hoàng] kho: phiếu chuyển kho, nhật ký thay đổi, đề nghị chuyển kho, báo cáo chuyển kho nội bộ
-  'internal-transfers': lazy(() => import('@/features/khoChuyen/InternalTransfersPage')),
-  'transfer-requests': lazy(() => import('@/features/khoChuyen/TransferRequestsPage')),
+  // [2026-12-02 Võ Hoàng] gộp thành màn "Chuyển kho"; tab 'transfer-requests' đã lưu từ trước vẫn mở màn gộp (đóng góp)
+  'internal-transfers': lazy(() => import('@/features/khoChuyen/ChuyenKhoPage')),
+  'transfer-requests': lazy(() => import('@/features/khoChuyen/ChuyenKhoPage')),
   'internal-transfer-report': lazy(() => import('@/features/khoChuyen/InternalTransferReportPage')),
   // [2026-11-25 Võ Hoàng] quỹ: sổ quỹ két, phiếu chuyển tiền
   'cash-fund': lazy(() => import('@/features/quy/CashFundPage')),

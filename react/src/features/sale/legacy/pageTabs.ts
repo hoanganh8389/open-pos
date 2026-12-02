@@ -31,7 +31,7 @@ export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
   'pos-viettel-tax': 'einvoice-status', // [2026-11-25 Võ Hoàng] Kiểm tra gửi thuế
   // [2026-11-25 Võ Hoàng] kho: phiếu chuyển kho, đề nghị chuyển kho, báo cáo chuyển kho nội bộ
   'pos-internal-transfers': 'internal-transfers',
-  'pos-transfer-request': 'transfer-requests',
+  'pos-transfer-request': 'internal-transfers', // [2026-12-02 Võ Hoàng] gộp vào màn "Chuyển kho" — cùng một tab với pos-internal-transfers
   'pos-internal-transfer-report': 'internal-transfer-report',
   // [2026-11-25 Võ Hoàng] quỹ: sổ quỹ két, phiếu chuyển tiền (danh sách + tạo / sửa)
   'pos-cash-fund': 'cash-fund',

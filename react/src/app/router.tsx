@@ -31,8 +31,8 @@ const TrainingPage = lazy(() => import('@/features/backoffice/TrainingPage'))
 const TaxStatusPage = lazy(() => import('@/features/einvoice/TaxStatusPage'))
 const QrConfigPage = lazy(() => import('@/features/qrConfig/QrConfigPage'))
 // [2026-11-25 Võ Hoàng] kho: phiếu chuyển kho, nhật ký thay đổi, đề nghị chuyển kho, báo cáo chuyển kho nội bộ
-const InternalTransfersPage = lazy(() => import('@/features/khoChuyen/InternalTransfersPage'))
-const TransferRequestsPage = lazy(() => import('@/features/khoChuyen/TransferRequestsPage'))
+// [2026-12-02 Võ Hoàng] "Phiếu chuyển kho" + "Đề nghị chuyển kho" gộp thành màn "Chuyển kho" (theo luồng); hai đường cũ mở màn gộp (đóng góp)
+const ChuyenKhoPage = lazy(() => import('@/features/khoChuyen/ChuyenKhoPage'))
 const InternalTransferReportPage = lazy(() => import('@/features/khoChuyen/InternalTransferReportPage'))
 // [2026-11-25 Võ Hoàng] quỹ: sổ quỹ két, phiếu chuyển tiền (danh sách + tạo / sửa)
 const CashFundPage = lazy(() => import('@/features/quy/CashFundPage'))
@@ -82,8 +82,8 @@ export const router = createBrowserRouter(
         { path: 'training', element: <TrainingPage /> },
         { path: 'einvoice-status', element: <TaxStatusPage /> },
         { path: 'qr-config', element: <QrConfigPage /> },
-        { path: 'internal-transfers', element: <InternalTransfersPage /> },
-        { path: 'transfer-requests', element: <TransferRequestsPage /> },
+        { path: 'internal-transfers', element: <ChuyenKhoPage /> },
+        { path: 'transfer-requests', element: <ChuyenKhoPage /> },
         { path: 'internal-transfer-report', element: <InternalTransferReportPage /> },
         { path: 'cash-fund', element: <CashFundPage /> },
         { path: 'money-transfer', element: <MoneyTransferPage /> },

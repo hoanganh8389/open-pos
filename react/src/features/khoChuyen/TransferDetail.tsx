@@ -1,9 +1,11 @@
-// [2026-11-25 Võ Hoàng] Màn "Phiếu chuyển kho" thay trang pos-internal-transfers (đóng góp)
+// [2026-11-25 Võ Hoàng] Chi tiết phiếu chuyển kho (trước là màn "Phiếu chuyển kho" thay trang pos-internal-transfers) (đóng góp)
+// [2026-12-02 Võ Hoàng] Gộp 2 màn thành màn "Chuyển kho" (ChuyenKhoPage, theo luồng): danh sách ở màn gộp, tệp này giữ phần chi tiết
+// phiếu — thông tin phiếu, ghi chú chung + ghi chú từng dòng (Lưu ghi chú), nút Duyệt xuất / Duyệt nhận, Hủy phiếu, Khôi phục, Quay lại
+// chờ duyệt theo quyền máy chủ trả (can_*). Hủy / khôi phục / quay lại cần mật khẩu (máy chủ kiểm) (đóng góp)
 import { useState, type ReactNode } from 'react'
-import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, Filter } from 'lucide-react'
 import { toast } from 'sonner'
-import type { TransferItem, TransferOp, TransferQuery, TransferTicket } from '@/api/khoChuyen'
-import { useTransferAction, useTransferDetail, useTransfers } from '@/api/hooks/khoChuyen'
+import type { TransferItem, TransferOp, TransferTicket } from '@/api/khoChuyen'
+import { useTransferAction, useTransferDetail } from '@/api/hooks/khoChuyen'
 import { transferReady } from '@/api/khoChuyenKetoan'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,221 +14,35 @@ import { Label } from '@/components/ui/label'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { localBusinessDate } from '@/features/checkout/checkout'
-import { RefreshButton } from '@/shared/ui/actions'
-import { DataTable, DateRange, EmptyRow, PageShell, Section } from '@/shared/ui/page'
-import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
-import { dmy, isoOffset, money, num, pageTotals, partnerText } from './khoChuyen'
-import { AskDialog, Pager, StateBadge, type AskAnswer, type AskOptions } from './parts'
+import { DataTable, EmptyRow, Section } from '@/shared/ui/page'
+import { ErrorState, LoadingState } from '@/shared/ui/states'
+import { dmy, money, num, partnerText } from './khoChuyen'
+import { AskDialog, StateBadge, type AskAnswer, type AskOptions } from './parts'
 
-// Như trang cũ: ba ô tổng hợp (Hàng về shop / Hàng xuất đi / Chờ duyệt — bấm để lọc, bấm lại để bỏ), lọc khoảng ngày (mặc định ±3
-// ngày quanh hôm nay, nút Hôm nay), máy chủ phân trang 50 phiếu; bấm phiếu → màn chi tiết thay danh sách: thông tin phiếu, ghi
-// chú chung + ghi chú từng dòng (Lưu ghi chú), nút Duyệt xuất / Duyệt nhận, Hủy phiếu, Khôi phục, Quay lại chờ duyệt theo quyền
-// máy chủ trả (can_*). Hủy / khôi phục / quay lại cần mật khẩu (máy chủ kiểm). Nút "Nhật ký thay đổi" mở nhật ký 10 ngày.
 // [2026-11-28 Võ Hoàng] Nối kế toán (api/khoChuyenKetoan.ts): phiếu là KHO01 — phiếu về shop đang chuyển thì nhập số thực nhận từng dòng rồi
 // Duyệt nhận hàng, hoặc Từ chối (lý do, không mật khẩu — kế toán gác bằng quyền); không có nhật ký website, không có giá trị (đóng góp)
-
-const PER_PAGE = 50
-const COLS = 10
-
-type Quick = { direction: TransferQuery['direction']; status: TransferQuery['status'] }
-
-export default function InternalTransfersPage() {
-  const today = localBusinessDate()
-  const [draft, setDraft] = useState({ from: isoOffset(-3), to: isoOffset(3) })
-  const [q, setQ] = useState<TransferQuery>({ direction: 'all', status: 'all', date_from: draft.from, date_to: draft.to, page: 1, per_page: PER_PAGE })
-  const [openId, setOpenId] = useState<number | null>(null)
-  const kt = transferReady()
-  const list = useTransfers(q)
-  const items = list.data?.items ?? []
-  const summary = list.data?.summary
-  const pager = list.data?.pagination
-  const badRange = !!draft.from && !!draft.to && draft.from > draft.to
-  const totals = pageTotals(items)
-  const pending = (summary?.in_pending ?? 0) + (summary?.out_pending ?? 0)
-
-  function apply(from = draft.from, to = draft.to) {
-    if (from && to && from > to) return
-    setQ((x) => ({ ...x, date_from: from, date_to: to, page: 1 }))
-  }
-
-  function quick(next: Quick) {
-    const on = q.direction === next.direction && q.status === next.status
-    setQ((x) => ({ ...x, ...(on ? { direction: 'all', status: 'all' } : next), page: 1 }))
-  }
-
-
-  if (openId !== null) {
-    return (
-      <>
-        <TransferDetailView id={openId} onBack={() => setOpenId(null)} />
-      </>
-    )
-  }
-
-  return (
-    <PageShell
-      title="Phiếu chuyển kho"
-      note={
-        kt
-          ? 'Phiếu chuyển kho (KHO01) của kế toán: đề nghị được duyệt thì hàng xuất đi, shop nhận kiểm hàng rồi bấm Duyệt nhận hàng để cộng tồn.'
-          : 'Phiếu chuyển kho nội bộ giữa các shop: duyệt xuất trừ tồn bên đi, duyệt nhận cộng tồn bên đến.'
-      }
-      actions={
-        <>
-          <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
-        </>
-      }
-      filters={
-        <>
-          <DateRange from={draft.from} to={draft.to} today={today} onChange={(from, to) => {
-            setDraft({ from, to })
-            if (from === today && to === today) apply(from, to)
-          }} />
-          <Button size="sm" onClick={() => apply()} disabled={badRange}>
-            <Filter /> Lọc theo ngày
-          </Button>
-          {badRange && <span className="text-sm text-destructive">"Từ ngày" phải nhỏ hơn hoặc bằng "Đến ngày".</span>}
-        </>
-      }
-    >
-      <div role="group" aria-label="Lọc nhanh phiếu" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <QuickCard label="Hàng về shop" value={summary?.in_total} active={q.direction === 'in' && q.status === 'all'} onClick={() => quick({ direction: 'in', status: 'all' })} />
-        <QuickCard label="Hàng xuất đi" value={summary?.out_total} active={q.direction === 'out' && q.status === 'all'} onClick={() => quick({ direction: 'out', status: 'all' })} />
-        <QuickCard label="Chờ duyệt" value={summary ? pending : undefined} alert={pending > 0} active={q.direction === 'all' && q.status === 'pending'} onClick={() => quick({ direction: 'all', status: 'pending' })} />
-      </div>
-
-      <PageState
-        ready={!!list.data}
-        error={list.error}
-        errorTitle="Không tải được danh sách phiếu"
-        onRetry={() => void list.refetch()}
-        loadingText="Đang tải phiếu…"
-      >
-        <DataTable className={cn(list.isFetching && 'opacity-60')}>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-12 text-center">STT</TableHead>
-              <TableHead>Hướng</TableHead>
-              <TableHead>Mã phiếu</TableHead>
-              <TableHead>Nơi đối ứng</TableHead>
-              <TableHead>Ngày</TableHead>
-              <TableHead className="text-right">Mặt hàng</TableHead>
-              <TableHead className="text-right">Tổng SL</TableHead>
-              <TableHead>Chứng từ</TableHead>
-              <TableHead>Trạng thái</TableHead>
-              <TableHead>Ghi chú</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.length === 0 && <EmptyRow colSpan={COLS}>Không có phiếu phù hợp bộ lọc.</EmptyRow>}
-            {items.map((t, i) => (
-              <TableRow
-                key={t.ledger_id}
-                tabIndex={0}
-                className="cursor-pointer"
-                title="Bấm để xem chi tiết phiếu"
-                onClick={() => setOpenId(t.ledger_id)}
-                onKeyDown={(e) => e.key === 'Enter' && setOpenId(t.ledger_id)}
-              >
-                <TableCell className="text-center">{((pager?.page ?? 1) - 1) * (pager?.per_page ?? PER_PAGE) + i + 1}</TableCell>
-                <TableCell>
-                  <Direction dir={t.direction} />
-                </TableCell>
-                <TableCell className="font-mono text-xs font-semibold">{t.code}</TableCell>
-                <TableCell title={`${t.flow ?? ''}: ${t.partner_name ?? ''}`}>
-                  <div>
-                    {t.partner_name}
-                    {t.partner_code && <Badge variant="outline" className="ml-1">{t.partner_code}</Badge>}
-                  </div>
-                  {t.partner_role && <div className="text-xs text-muted-foreground">{t.partner_role}</div>}
-                </TableCell>
-                <TableCell className="whitespace-nowrap">{t.ticket_date || '—'}</TableCell>
-                <TableCell className="text-right">{num(t.line_count)}</TableCell>
-                <TableCell className="text-right">{num(t.total_quantity)}</TableCell>
-                <TableCell title={t.code_source}>{t.code_source || '—'}</TableCell>
-                <TableCell>
-                  <StateBadge tone={t.state_tone} title={t.state_hint}>
-                    {t.state_label}
-                  </StateBadge>
-                </TableCell>
-                <TableCell className="max-w-48 truncate" title={t.note}>
-                  {t.note || '—'}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-          <TableFooter>
-            <TableRow>
-              <TableCell colSpan={5}>Tổng trang: {num(items.length)} phiếu</TableCell>
-              <TableCell className="text-right">{num(totals.lines)}</TableCell>
-              <TableCell className="text-right">{num(totals.quantity)}</TableCell>
-              <TableCell colSpan={3} />
-            </TableRow>
-          </TableFooter>
-        </DataTable>
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          {pager && pager.total > 0 && (
-            <span>
-              Hiển thị {num(pager.from)}–{num(pager.to)} / {num(pager.total)} phiếu
-            </span>
-          )}
-          <Pager page={pager?.page ?? 1} pages={pager?.pages ?? 1} disabled={list.isFetching} onPage={(page) => setQ((x) => ({ ...x, page }))} />
-        </div>
-      </PageState>
-    </PageShell>
-  )
-}
-
-function QuickCard({ label, value, active, alert, onClick }: { label: string; value?: number; active: boolean; alert?: boolean; onClick: () => void }) {
-  return (
-    <Button
-      variant={active ? 'secondary' : 'outline'}
-      aria-pressed={active}
-      className={cn('h-auto flex-col items-start gap-0 px-3 py-2', alert && 'border-warning/60')}
-      onClick={onClick}
-    >
-      <span className="text-xs font-normal text-muted-foreground">{label}</span>
-      <span className={cn('text-xl font-semibold', alert && 'text-warning')}>{value === undefined ? '–' : num(value)}</span>
-    </Button>
-  )
-}
-
-function Direction({ dir }: { dir: string }) {
-  const isIn = dir === 'in'
-  return (
-    <span className={cn('inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap', isIn ? 'text-success' : 'text-primary')}>
-      {isIn ? <ArrowDownToLine className="size-3.5" /> : <ArrowUpFromLine className="size-3.5" />}
-      {isIn ? 'Nhận về' : 'Xuất đi'}
-    </span>
-  )
-}
 
 // ── Chi tiết phiếu ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 type Pending = { options: AskOptions; run: (a: AskAnswer) => TransferOp }
 
-function TransferDetailView({ id, onBack }: { id: number; onBack: () => void }) {
+/**
+ * [2026-12-02 Võ Hoàng] Phần "Phiếu chuyển kho" trong chi tiết một lần chuyển của màn Chuyển kho (gộp 2 màn 02/12): tải phiếu theo
+ * id (KHO01 kế toán / sổ website), hiện thông tin + dòng hàng + nút thao tác như màn Phiếu chuyển kho cũ. Thao tác xong → `onDone`.
+ */
+export function TransferPart({ id, onDone }: { id: number; onDone: () => void }) {
   const detail = useTransferDetail(id)
   const t = detail.data?.ticket
+  if (detail.error) return <ErrorState title="Không mở được phiếu chuyển kho" error={detail.error} onRetry={() => void detail.refetch()} />
+  if (!detail.data || !t) return <LoadingState>Đang tải phiếu chuyển kho…</LoadingState>
   return (
-    <PageShell
-      title={t ? `${t.direction === 'in' ? 'Phiếu nhận hàng' : 'Phiếu xuất hàng'} ${t.code}` : detail.error ? 'Không mở được phiếu' : 'Đang mở phiếu…'}
-      note={t ? `${t.flow ?? ''}: ${partnerText(t)}` : undefined}
-      actions={
-        <Button size="sm" variant="outline" onClick={onBack}>
-          <ArrowLeft /> Danh sách phiếu
-        </Button>
-      }
-    >
-      {detail.error ? (
-        <ErrorState title="Không mở được phiếu" error={detail.error} onRetry={() => void detail.refetch()} />
-      ) : !detail.data || !t ? (
-        <LoadingState>Đang tải chi tiết…</LoadingState>
-      ) : (
-        <DetailBody key={`${t.ledger_id}-${t.note ?? ''}`} ticket={t} items={detail.data.items} onDone={onBack} />
-      )}
-    </PageShell>
+    <>
+      <h2 className="text-base font-semibold">
+        {t.direction === 'in' ? 'Phiếu nhận hàng' : 'Phiếu xuất hàng'} {t.code}
+        <span className="ml-2 text-sm font-normal text-muted-foreground">{`${t.flow ?? ''}: ${partnerText(t)}`}</span>
+      </h2>
+      <DetailBody key={`${t.ledger_id}-${t.note ?? ''}`} ticket={t} items={detail.data.items} onDone={onDone} />
+    </>
   )
 }
 

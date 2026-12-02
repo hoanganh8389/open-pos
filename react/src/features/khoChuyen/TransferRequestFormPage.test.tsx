@@ -17,7 +17,7 @@ import {
   setQty, submitProblem, type FormHeader,
 } from './requestForm'
 import TransferRequestFormPage from './TransferRequestFormPage'
-import TransferRequestsPage from './TransferRequestsPage'
+import ChuyenKhoPage from './ChuyenKhoPage'
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
@@ -194,7 +194,7 @@ describe('màn tạo phiếu', () => {
     })
     // Chỉ đóng tab form của chính nó; tab khác giữ nguyên.
     const tabs = pageTabs.get().tabs
-    expect(tabs.map((t) => t.route)).toEqual(['orders', 'transfer-requests'])
+    expect(tabs.map((t) => t.route)).toEqual(['orders', 'internal-transfers'])
     expect(pageTabs.get().active).toBe(tabs[1]!.id)
   })
 
@@ -322,16 +322,16 @@ describe('màn sửa phiếu', () => {
   })
 })
 
-describe('danh sách đề nghị mở form React', () => {
-  it('"Tạo phiếu mới" → tab "Phiếu mới"; "Sửa" → tab "Sửa phiếu <mã>"; bấm lại thì chuyển sang tab đã có', async () => {
+describe('màn Chuyển kho mở form đề nghị React', () => {
+  it('"Tạo đề nghị" → tab "Phiếu mới"; "Sửa" → tab "Sửa phiếu <mã>"; bấm lại thì chuyển sang tab đã có', async () => {
     inTabHost()
-    wrap(<TransferRequestsPage />)
-    fireEvent.click(await screen.findByRole('button', { name: /Tạo phiếu mới/ }))
+    wrap(<ChuyenKhoPage />)
+    fireEvent.click(await screen.findByRole('button', { name: /Tạo đề nghị/ }))
     expect(pageTabs.get().tabs.map((t) => [t.key, t.label, t.param])).toEqual([['react:transfer-request-form:new', 'Phiếu mới', 'new']])
-    fireEvent.click(await screen.findByRole('button', { name: /Sửa/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Sửa$/ }))
     expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Phiếu mới', 'Sửa phiếu DN2611-0001'])
     expect(pageTabs.get().tabs[1]!.param).toBe('71')
-    fireEvent.click(screen.getByRole('button', { name: /Tạo phiếu mới/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Tạo đề nghị/ }))
     expect(pageTabs.get().tabs).toHaveLength(2)
     expect(pageTabs.get().active).toBe(pageTabs.get().tabs[0]!.id)
   })
@@ -399,7 +399,7 @@ describe('form nhiều tab', () => {
     fireEvent.click(within(activePanel()).getByRole('button', { name: 'Lưu thay đổi' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã cập nhật phiếu.'))
     expect(savedRequests.map((r) => r.id)).toEqual([71])
-    await waitFor(() => expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Sửa phiếu DN2611-0002', 'Đề nghị chuyển kho']))
+    await waitFor(() => expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Sửa phiếu DN2611-0002', 'Chuyển kho']))
     fireEvent.click(tabEl('Sửa phiếu DN2611-0002'))
     expect((within(activePanel()).getByLabelText('Số lượng dòng 1') as HTMLInputElement).value).toBe('3')
   })

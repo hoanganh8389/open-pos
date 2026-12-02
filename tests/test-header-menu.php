@@ -116,7 +116,7 @@ if (isset($sources['partial bản plugin đang bật (gốc)'])) {
 $labels = [];
 foreach ($menu['groups'] as $g) foreach ($g['sections'] as $s) foreach ($s['items'] as $it) $labels[$it['key']] = $it['label'];
 check('Không có mục Bán hàng / Tồn kho (đã lọc)', !isset($labels['pos']) && !isset($labels['expiring']));
-check('Nhãn đổi riêng menu gọn', ($labels['internal_transfers'] ?? '') === 'Phiếu chuyển kho');
+check('Nhãn đổi riêng menu gọn', ($labels['internal_transfers'] ?? '') === 'Chuyển kho' && !isset($labels['transfer_request']));
 check('Quỹ theo công tắc', isset($labels['money_transfer']) === tgs_pos_money_section_enabled());
 
 // Vỏ React gửi header trong BOOT.

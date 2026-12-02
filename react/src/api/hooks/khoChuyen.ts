@@ -1,6 +1,6 @@
 // [2026-11-25 Võ Hoàng] Hook dữ liệu các màn kho: phiếu chuyển kho, nhật ký thay đổi, đề nghị chuyển kho, báo cáo chuyển kho nội bộ (đóng góp)
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { khoChuyen, type TransferOp, type TransferQuery, type TransferRequestQuery } from '../khoChuyen'
+import { khoChuyen, type TransferOp, type TransferQuery, type TransferRequestQuery, type TransferRequestRow, type TransferTicket } from '../khoChuyen'
 
 // Khoá gốc 'khoChuyen': mở lại tab thì làm mới (PageTabHost TAB_DATA). Thao tác ghi xong làm mới cả danh sách lẫn báo cáo.
 
@@ -72,6 +72,53 @@ export function useDeleteAllTransferRequests() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (password: string) => khoChuyen.deleteAllRequests(password),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['khoChuyen', 'requests'] }),
+    // [2026-12-02 Võ Hoàng] làm mới cả màn Chuyển kho (gộp) (đóng góp)
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['khoChuyen'] }),
+  })
+}
+
+// [2026-12-02 Võ Hoàng] Màn "Chuyển kho" (gộp, theo luồng): tải hết đề nghị + phiếu chuyển kho trong khoảng ngày (mỗi bên tối đa 20
+// trang × 50) để ghép ở máy. Đề nghị lùi sớm hơn REQUEST_LOOKBACK ngày: phiếu trong khoảng của đề nghị lập hôm trước vẫn ghép được (đóng góp)
+const FLOW_MAX_PAGES = 20
+export const REQUEST_LOOKBACK = 30
+
+const shiftIso = (iso: string, days: number) => {
+  const d = new Date(`${iso}T00:00:00`)
+  if (Number.isNaN(d.getTime())) return iso
+  d.setDate(d.getDate() + days)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+export async function loadTransferFlow(from: string, to: string, signal?: AbortSignal) {
+  const requests: TransferRequestRow[] = []
+  const tickets: TransferTicket[] = []
+  const reqFrom = from ? shiftIso(from, -REQUEST_LOOKBACK) : ''
+  await Promise.all([
+    (async () => {
+      for (let page = 1, pages = 1; page <= pages && page <= FLOW_MAX_PAGES; page++) {
+        const r = await khoChuyen.requests({ page, created_from: reqFrom, created_to: to, status: '' }, signal)
+        requests.push(...r.rows)
+        pages = Number(r.pagination?.total_pages) || 1
+      }
+    })(),
+    (async () => {
+      for (let page = 1, pages = 1; page <= pages && page <= FLOW_MAX_PAGES; page++) {
+        const r = await khoChuyen.transfers({ direction: 'all', status: 'all', date_from: from, date_to: to, page, per_page: 50 }, signal)
+        tickets.push(...r.items)
+        pages = Number(r.pagination?.pages) || 1
+      }
+    })(),
+  ])
+  return { requests, tickets }
+}
+
+export function useTransferFlow(from: string, to: string) {
+  return useQuery({
+    queryKey: ['khoChuyen', 'flow', from, to],
+    queryFn: ({ signal }) => loadTransferFlow(from, to, signal),
+    enabled: !from || !to || from <= to,
+    placeholderData: keepPreviousData,
+    retry: false,
   })
 }
