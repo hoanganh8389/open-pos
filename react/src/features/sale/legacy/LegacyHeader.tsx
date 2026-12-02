@@ -1,5 +1,4 @@
-import { useEffect, useState, type DragEvent } from 'react'
-import { BOOT } from '@/app/boot'
+import { useState, type DragEvent } from 'react'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { PosButton, PosIconButton } from '@/shared/ui/pos'
 import { SALES_TAB, pageTabs, usePageTabs, type PageTab } from './pageTabs'
@@ -7,7 +6,7 @@ import { SALES_TAB, pageTabs, usePageTabs, type PageTab } from './pageTabs'
 // Khối đầu trang (logo, menu, thẻ nhân viên) nay là component React: features/sale/header/PosHeader.tsx (25/11/2026).
 
 /**
- * Thanh tab dưới menu như màn cũ: "Bán hàng" (gốc, luôn có) + tab ghim "Quản lý giao dịch thanh toán" + trang đã mở. Bấm để
+ * Thanh tab dưới menu như màn cũ: "Bán hàng" (gốc, luôn có) + trang đã mở (ot-chuong: không có tab ghim "Quản lý giao dịch thanh toán"). Bấm để
  * chuyển, × để đóng, kéo thả đổi chỗ (tab ghim đứng yên), nút "Đóng tất cả" giữ lại Bán hàng và tab ghim.
  */
 export function LegacyPageTabs() {
@@ -21,10 +20,6 @@ export function LegacyPageTabs() {
     if (dirty) setPendingClose({ all: dirty })
     else pageTabs.closeAll()
   }
-  const payments = BOOT?.legacyUrls?.payments
-  useEffect(() => {
-    if (payments) pageTabs.pin('Quản lý giao dịch thanh toán', payments)
-  }, [payments])
   const closable = tabs.some((t) => !t.pinned)
   const dropProps = (id: string) => ({
     onDragOver: (e: DragEvent) => { if (drag) e.preventDefault() },
@@ -54,7 +49,7 @@ export function LegacyPageTabs() {
       </div>
       {closable && (
         <PosButton variant="page-tabs-action" id="pos-page-tabs-close-all"
-          title="Đóng mọi trang, giữ lại Bán hàng và Quản lý giao dịch thanh toán" onClick={askCloseAll}>
+          title="Đóng mọi trang, giữ lại Bán hàng" onClick={askCloseAll}>
           Đóng tất cả
         </PosButton>
       )}

@@ -5727,13 +5727,12 @@ if (
                         trang đang xem. Nội dung do JS vẽ; màn chạm không bật
                         (body không có class .pos-has-page-tabs).
                     -->
-                    <div id="pos-page-tabs" class="pos-page-tabs"
-                        data-pinned-label="Quản lý giao dịch thanh toán"
-                        data-pinned-url="<?php echo esc_url(home_url('pos-vietinbank-transactions')); ?>">
+                    <?php /* [2026-12-02 Võ Hoàng] ot-chuong: bỏ tab ghim "Quản lý giao dịch thanh toán" (đóng góp) */ ?>
+                    <div id="pos-page-tabs" class="pos-page-tabs">
                         <?php /* Chỉ dải này cuộn ngang; nút bên phải đứng yên. */ ?>
                         <div id="pos-page-tabs-strip" class="pos-page-tabs__strip"></div>
                         <button type="button" id="pos-page-tabs-close-all" class="pos-page-tabs__action"
-                            title="Đóng mọi trang, giữ lại Bán hàng và Quản lý giao dịch thanh toán"
+                            title="Đóng mọi trang, giữ lại Bán hàng"
                             style="display:none;">Đóng hết</button>
                     </div>
 

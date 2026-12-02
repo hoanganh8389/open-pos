@@ -222,7 +222,6 @@ ol { padding-left: 20px; line-height: 1.6; }
         'pos-settings.php'         => 'settings',
         'pos-shop-theme.php'       => 'shop-theme',
         'pos-training.php'         => 'training',
-        'pos-vietinbank-transactions.php' => 'payments', // [2026-11-25 Võ Hoàng] giao dịch thanh toán (tab ghim)
         'pos-viettel-tax.php'     => 'einvoice-status', // [2026-11-25 Võ Hoàng] kiểm tra gửi thuế
         // [2026-11-25 Võ Hoàng] kho: phiếu chuyển kho (+ #nhat-ky), đề nghị chuyển kho, báo cáo chuyển kho nội bộ
         'pos-internal-transfers.php'         => 'internal-transfers',
@@ -409,9 +408,8 @@ ol { padding-left: 20px; line-height: 1.6; }
             'header'      => $chrome['header'],
             // Ô "Lý do xuất": cùng danh sách màn cũ (TGS_POS_Export_Reason::options — mã + tên).
             'exportReasons' => class_exists('TGS_POS_Export_Reason') ? array_values(TGS_POS_Export_Reason::options()) : [],
-            'legacyUrls'  => [
-                'payments' => wp_make_link_relative(home_url('pos-vietinbank-transactions')),
-            ],
+            // [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn "Quản lý giao dịch thanh toán" — không còn tab ghim (đóng góp)
+            'legacyUrls'  => new stdClass(),
             // [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-027: website tự báo số cuối bộ đếm 'bt' (bán / hoàn) của shop (đóng góp)
             // Máy bán gửi kèm bootstrap / xin dải số; module pos kế toán chỉ NÂNG bộ đếm lên ≥ số này → số đầu trên React nối tiếp website.
             'codeSeq'     => self::code_seq(),

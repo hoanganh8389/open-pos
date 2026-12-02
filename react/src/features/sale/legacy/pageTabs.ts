@@ -2,7 +2,7 @@ import { createContext, useContext, useSyncExternalStore } from 'react'
 
 // Thanh tab trang con trên màn bán (16/11/2026, câu H1 — làm theo đề xuất): như màn POS cũ (pos-layout-tailwind.php, "THANH
 // TAB"), nhân viên ở MỘT màn — mở trang con từ menu thành tab ngay trong lưới màn bán, giỏ hàng nằm sẵn phía sau không dỡ.
-// "Bán hàng" là tab gốc, luôn có, không phải khung. Tab ghim (Quản lý giao dịch thanh toán) đứng đầu, không đóng được. Tối đa
+// "Bán hàng" là tab gốc, luôn có, không phải khung. Tab ghim (nếu có; ot-chuong đã bỏ tab Quản lý giao dịch thanh toán) đứng đầu, không đóng được. Tối đa
 // 10 tab; chạm trần thì bỏ tab cũ nhất không ghim và không đang xem. Trang đã có màn React mở thẳng component (route); trang
 // chưa làm lại mở trang cũ trong iframe (?compact_embed=1). Tab đã mở giữ nguyên (ẩn / hiện), bộ lọc đang đặt không mất.
 
@@ -28,7 +28,6 @@ export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
   'pos-settings': 'settings',
   'pos-shop-theme': 'shop-theme',
   'pos-training': 'training',
-  'pos-vietinbank-transactions': 'payments', // [2026-11-25 Võ Hoàng] tab ghim Quản lý giao dịch thanh toán
   'pos-viettel-tax': 'einvoice-status', // [2026-11-25 Võ Hoàng] Kiểm tra gửi thuế
   // [2026-11-25 Võ Hoàng] kho: phiếu chuyển kho, đề nghị chuyển kho, báo cáo chuyển kho nội bộ
   'pos-internal-transfers': 'internal-transfers',
@@ -53,7 +52,7 @@ export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
 export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' | 'overview' | 'shift'
   | 'sales-report' | 'sales-summary' | 'sales-collection' | 'category-sales' | 'daily-sales'
   | 'selling-policies' | 'cskh-log' | 'activity-log' | 'settings' | 'shop-theme' | 'training'
-  | 'payments' | 'einvoice-status' | 'qr-config'
+  | 'einvoice-status' | 'qr-config'
   | 'internal-transfers' | 'transfer-requests' | 'internal-transfer-report' // [2026-11-25 Võ Hoàng] kho
   | 'cash-fund' | 'money-transfer' | 'money-transfer-create' // [2026-11-25 Võ Hoàng] quỹ
   | 'stock-report' | 'stock-ledger' | 'stock-card' | 'adjustment-export'

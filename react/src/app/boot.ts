@@ -34,7 +34,7 @@ export type PosBoot = {
   header?: PosHeaderData
   /** Ô "Lý do xuất" — danh sách màn cũ (TGS_POS_Export_Reason::options). */
   exportReasons?: { code: string; label: string }[]
-  /** Trang cũ của WP mở từ màn bán (Quản lý giao dịch thanh toán…). */
+  /** Trang cũ của WP mở từ màn bán (ot-chuong: rỗng — đã bỏ màn Quản lý giao dịch thanh toán). */
   legacyUrls?: { payments?: string }
   /**
    * NT-BH-027 (18/11/2026): số cuối bộ đếm chế độ 'bt' của shop ở website (TGS_POS_Sale_Code::bt_last_numbers) — mã shop, số phiếu

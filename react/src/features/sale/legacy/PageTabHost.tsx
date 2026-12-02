@@ -25,7 +25,6 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   'shop-theme': lazy(() => import('@/features/backoffice/ShopThemePage')),
   training: lazy(() => import('@/features/backoffice/TrainingPage')),
   // [2026-11-25 Võ Hoàng] giao dịch thanh toán (tab ghim), kiểm tra gửi thuế, cấu hình QR và bill
-  payments: lazy(() => import('@/features/payments/PaymentTransactionsPage')),
   'einvoice-status': lazy(() => import('@/features/einvoice/TaxStatusPage')),
   'qr-config': lazy(() => import('@/features/qrConfig/QrConfigPage')),
   // [2026-11-25 Võ Hoàng] kho: phiếu chuyển kho, nhật ký thay đổi, đề nghị chuyển kho, báo cáo chuyển kho nội bộ
@@ -50,7 +49,7 @@ const PAGES: Record<ReactRoute, ComponentType> = {
 }
 
 /** Nhóm dữ liệu của trang con — làm mới khi mở lại tab (không đụng danh mục / bảng giá của màn bán). */
-const TAB_DATA = new Set(['deliveries', 'orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'activity-log', 'payments', 'einvoiceStatus', 'khoChuyen', 'cashFund', 'cashTransfers', 'kho', 'thietLap'])
+const TAB_DATA = new Set(['deliveries', 'orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'activity-log', 'einvoiceStatus', 'khoChuyen', 'cashFund', 'cashTransfers', 'kho', 'thietLap'])
 
 function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
   const [loaded, setLoaded] = useState(false)

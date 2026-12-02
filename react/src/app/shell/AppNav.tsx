@@ -11,7 +11,6 @@ const ITEMS = [
   { to: '/customers', label: 'Khách hàng' },
   { to: '/customer-lookup', label: 'Tra cứu khách' },
   { to: '/overview', label: 'Tổng quan' },
-  { to: '/payments', label: 'Giao dịch thanh toán' },
   { to: '/einvoice-status', label: 'Kiểm tra gửi thuế' },
   { to: '/qr-config', label: 'Cấu hình QR' },
   { to: '/shift', label: 'Chốt ca' },
