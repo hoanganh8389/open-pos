@@ -1,14 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { foldVietnamese } from '@tgs/pos-core'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { ItemGroup } from '@/api/types'
 import { cn } from '@/lib/utils'
-import { Section, Select } from '@/shared/ui/page'
-import { KIND_LABEL, flattenGroups, withDescendants, type ReportKind } from './salesFacts'
+import { Select } from '@/shared/ui/page'
+import { KIND_LABEL, QUICK_RANGE_LABEL, flattenGroups, quickRange, withDescendants, type QuickRange, type ReportKind } from './salesFacts'
 
-// Ô lọc riêng của các báo cáo bán hàng: Loại báo cáo, chi nhánh đang xem, chọn danh mục (nhóm hàng), chọn tháng / năm.
+// Ô lọc riêng của các báo cáo bán hàng: Loại báo cáo, chi nhánh đang xem, cột trái danh mục (nhóm hàng), nút chọn nhanh khoảng ngày.
 
 export function KindSelect({ value, onChange }: { value: ReportKind; onChange: (v: ReportKind) => void }) {
   return (
@@ -38,8 +38,9 @@ export function BranchTag({ label }: { label: string }) {
 /**
  * Chọn danh mục dạng cây như POS cũ (ô "Danh mục", chọn tất cả, tìm tên): chưa chọn nhóm nào = mọi nhóm. Cây nhóm hàng của kế toán
  * (khung nhìn item_groups, NT-BH-043); chọn nhóm cha lấy cả nhóm con (con hiện "đã gồm", máy chủ cũng mở rộng như vậy).
+ * Đặt ở cột trái của ReportSplitLayout: rộng cố định, cây cuộn riêng (bảng bên phải không bị đẩy xuống).
  */
-export function GroupPicker({
+export function CategorySidebar({
   groups,
   selected,
   onChange,
@@ -66,19 +67,18 @@ export function GroupPicker({
     onChange(next)
   }
   return (
-    <Section
-      title="Danh mục"
-      description={selected.size ? `${selected.size.toLocaleString('vi-VN')} nhóm đã chọn (gồm cả nhóm con: ${covered.size.toLocaleString('vi-VN')})` : 'Chưa chọn (tất cả)'}
-      actions={
-        <>
-          <Input aria-label="Tìm danh mục" placeholder="Tìm tên danh mục..." className="h-7 w-48 text-xs" value={q} onChange={(e) => setQ(e.target.value)} />
-          <Button size="xs" variant="outline" aria-pressed={allOn} onClick={() => onChange(allOn ? new Set() : new Set(roots))}>
-            {allOn ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
-          </Button>
-        </>
-      }
-    >
-      <ul aria-label="Cây danh mục" className="flex max-h-48 flex-col overflow-auto text-sm">
+    <aside aria-label="Danh mục" className="flex min-h-0 flex-col gap-2 rounded-lg border bg-card p-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-7rem)]">
+      <div className="flex items-center gap-2">
+        <h2 className="text-base font-semibold">Danh mục</h2>
+        <Button size="xs" variant="outline" className="ml-auto" aria-pressed={allOn} onClick={() => onChange(allOn ? new Set() : new Set(roots))}>
+          {allOn ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {selected.size ? `${selected.size.toLocaleString('vi-VN')} nhóm đã chọn (gồm cả nhóm con: ${covered.size.toLocaleString('vi-VN')})` : 'Chưa chọn (tất cả)'}
+      </p>
+      <Input aria-label="Tìm danh mục" placeholder="Tìm tên danh mục..." className="h-8 text-xs" value={q} onChange={(e) => setQ(e.target.value)} />
+      <ul aria-label="Cây danh mục" className="flex max-h-72 min-h-0 flex-1 flex-col overflow-auto text-sm lg:max-h-none">
         {shown.length === 0 && (
           <li className="text-muted-foreground">{loading ? 'Đang tải danh mục...' : nodes.length ? 'Không có danh mục khớp.' : 'Chưa có nhóm hàng.'}</li>
         )}
@@ -86,18 +86,35 @@ export function GroupPicker({
           const on = selected.has(n.group.code)
           const implied = !on && covered.has(n.group.code)
           return (
-            <li key={n.group.code} style={{ paddingLeft: `${n.depth * 1.25}rem` }}>
-              <label className={cn('flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 hover:bg-muted', implied && 'text-muted-foreground')}>
-                <input type="checkbox" checked={on || implied} disabled={implied} onChange={() => toggle(n.group.code)} aria-label={n.path} />
-                <span>{n.group.name}</span>
-                <span className="font-mono text-xs text-muted-foreground">{n.group.code}</span>
-                {implied && <span className="text-xs">(đã gồm theo nhóm cha)</span>}
+            <li key={n.group.code} style={{ paddingLeft: `${n.depth * 1}rem` }}>
+              <label
+                title={implied ? `${n.path} (đã gồm theo nhóm cha)` : n.path}
+                className={cn('flex cursor-pointer items-start gap-2 rounded px-1 py-0.5 hover:bg-muted', implied && 'text-muted-foreground')}
+              >
+                <input type="checkbox" className="mt-1" checked={on || implied} disabled={implied} onChange={() => toggle(n.group.code)} aria-label={n.path} />
+                <span className="min-w-0 break-words">
+                  {n.group.name} <span className="font-mono text-xs text-muted-foreground">{n.group.code}</span>
+                  {implied && <span className="text-xs"> (đã gồm)</span>}
+                </span>
               </label>
             </li>
           )
         })}
       </ul>
-    </Section>
+    </aside>
+  )
+}
+
+/**
+ * Bố cục báo cáo có lọc danh mục (Doanh số theo ngày, Bán hàng theo danh mục): danh mục ở cột trái rộng cố định, bảng ở cột phải
+ * chiếm phần còn lại. Màn hẹp (< 1024px) thì danh mục nằm trên bảng.
+ */
+export function ReportSplitLayout({ sidebar, children }: { sidebar: ReactNode; children: ReactNode }) {
+  return (
+    <div data-testid="report-split" className="grid items-start gap-3 lg:grid-cols-[17rem_minmax(0,1fr)] 2xl:grid-cols-[19rem_minmax(0,1fr)]">
+      {sidebar}
+      <div className="min-w-0">{children}</div>
+    </div>
   )
 }
 
@@ -107,35 +124,20 @@ export function RangeHint({ message }: { message: string | null }) {
   return <span className="text-xs text-destructive">{message}</span>
 }
 
-/** Chọn tháng + năm (năm nay và hai năm trước, như POS cũ). */
-export function MonthYearSelect({
-  month,
-  year,
-  thisYear,
-  onChange,
-}: {
-  month: number
-  year: number
-  thisYear: number
-  onChange: (month: number, year: number) => void
-}) {
+/** Nút chọn nhanh khoảng ngày (Hôm nay / 7 ngày / Tháng này / Tháng trước); nút đang khớp khoảng đã chọn ở trạng thái bấm. */
+export function QuickRangeButtons({ from, to, today, onChange }: { from: string; to: string; today: string; onChange: (from: string, to: string) => void }) {
   return (
-    <>
-      <Select aria-label="Chọn tháng" value={month} onChange={(e) => onChange(Number(e.target.value), year)}>
-        {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-          <option key={m} value={m}>
-            Tháng {m}
-          </option>
-        ))}
-      </Select>
-      <Select aria-label="Chọn năm" value={year} onChange={(e) => onChange(month, Number(e.target.value))}>
-        {[thisYear - 2, thisYear - 1, thisYear].map((y) => (
-          <option key={y} value={y}>
-            {y}
-          </option>
-        ))}
-      </Select>
-    </>
+    <div role="group" aria-label="Chọn nhanh khoảng ngày" className="flex flex-wrap items-center gap-1">
+      {(Object.keys(QUICK_RANGE_LABEL) as QuickRange[]).map((k) => {
+        const r = quickRange(k, today)
+        const on = r.from === from && r.to === to
+        return (
+          <Button key={k} size="sm" variant={on ? 'secondary' : 'outline'} aria-pressed={on} onClick={() => onChange(r.from, r.to)}>
+            {QUICK_RANGE_LABEL[k]}
+          </Button>
+        )
+      })}
+    </div>
   )
 }
 

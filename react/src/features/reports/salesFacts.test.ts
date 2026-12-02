@@ -7,9 +7,9 @@ import { localBusinessDate } from '@/features/checkout/checkout'
 import { resetDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
-import { COST_COLUMN, DAILY_COLUMNS } from './columns'
+import { COST_COLUMN, DAILY_COLUMNS, salesColumns } from './columns'
 import { footerValue, gridSheet } from './grid'
-import { expText, flattenGroups, groupsParam, lotText, monthRange, rangeProblem, withDescendants } from './salesFacts'
+import { dailyInRange, expText, flattenGroups, groupsParam, lotText, monthRange, monthsOf, quickRange, rangeProblem, withDescendants } from './salesFacts'
 import { SKU_A, line, order, seed } from './testFixtures'
 
 const G = (code: string, name: string, parentCode: string | null = null): ItemGroup => ({ code, name, fullName: '', parentCode, isActive: true })
@@ -27,6 +27,42 @@ describe('salesFacts', () => {
     expect(monthRange(2026, 11, '2026-11-25')).toEqual({ from: '2026-11-01', to: '2026-11-25' })
     expect(monthRange(2026, 2, '2026-11-25')).toEqual({ from: '2026-02-01', to: '2026-02-28' })
     expect(monthRange(2026, 12, '2026-11-25')).toBeNull()
+  })
+
+  it('khoảng ngày → các tháng cần gọi; ghép ngày trong khoảng, tỉ trọng tính lại trên cả khoảng', () => {
+    expect(monthsOf('2026-11-28', '2027-01-03')).toEqual([{ year: 2026, month: 11 }, { year: 2026, month: 12 }, { year: 2027, month: 1 }])
+    expect(monthsOf('2026-12-01', '2026-12-02')).toEqual([{ year: 2026, month: 12 }])
+    const r = dailyInRange(
+      [
+        { date: '2026-12-02', qty: 1, revenue: 300 },
+        { date: '2026-11-29', qty: 9, revenue: 900 }, // ngoài khoảng
+        { date: '2026-11-30', qty: 2, revenue: 100 },
+        { date: '2026-12-01', qty: 0, revenue: 0 },
+      ],
+      '2026-11-30',
+      '2026-12-02',
+    )
+    expect(r.items.map((x) => [x.date, x.ratio])).toEqual([['2026-11-30', 25], ['2026-12-01', 0], ['2026-12-02', 75]])
+    expect(r.sums).toEqual({ qty: 3, revenue: 400 })
+  })
+
+  it('nút nhanh: Hôm nay, 7 ngày (gồm hôm nay), Tháng này, Tháng trước (trọn tháng, qua năm)', () => {
+    expect(quickRange('today', '2026-12-02')).toEqual({ from: '2026-12-02', to: '2026-12-02' })
+    expect(quickRange('7d', '2026-12-02')).toEqual({ from: '2026-11-26', to: '2026-12-02' })
+    expect(quickRange('thisMonth', '2026-12-02')).toEqual({ from: '2026-12-01', to: '2026-12-02' })
+    expect(quickRange('lastMonth', '2026-12-02')).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+    expect(quickRange('lastMonth', '2027-01-15')).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+    expect(quickRange('lastMonth', '2026-03-10')).toEqual({ from: '2026-02-01', to: '2026-02-28' })
+  })
+
+  it('cột Báo cáo bán hàng: Trả lại chỉ khi Loại = Tất cả; bảng Excel theo đúng cột đang hiện', () => {
+    const keys = (k: 'sale' | 'return' | 'all') => salesColumns(false, k).map((c) => c.key)
+    expect(keys('sale')).not.toContain('returned')
+    expect(keys('return')).not.toContain('returned')
+    expect(keys('all')).toContain('returned')
+    for (const k of ['sale', 'return', 'all'] as const) for (const gone of ['reason', 'orderBranch', 'tax', 'beforeTax', 'baseQty', 'baseUnit']) expect(keys(k)).not.toContain(gone)
+    expect(gridSheet(salesColumns(false, 'all'), [], 'dòng')[0]).toContain('Trả lại')
+    expect(gridSheet(salesColumns(false, 'sale'), [], 'dòng')[0]).not.toContain('Trả lại')
   })
 
   it('cây nhóm: cha trước con, đường "Sữa / Sữa bột"; chọn cha gồm cả con cháu; tham số groups', () => {

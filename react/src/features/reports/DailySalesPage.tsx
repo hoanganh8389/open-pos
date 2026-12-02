@@ -1,33 +1,32 @@
 import { useMemo, useState } from 'react'
-import { useDailySales, useItemGroups } from '@/api/hooks/reports'
+import { useDailySalesRange, useItemGroups } from '@/api/hooks/reports'
 import { localBusinessDate } from '@/features/checkout/checkout'
-import { Empty, PageShell } from '@/shared/ui/page'
+import { DateRange, PageShell } from '@/shared/ui/page'
 import { DAILY_COLUMNS } from './columns'
-import { BranchTag, GroupPicker, MonthYearSelect } from './filters'
+import { BranchTag, CategorySidebar, QuickRangeButtons, RangeHint, ReportSplitLayout } from './filters'
 import { exportGrid, useGridFilter } from './grid'
 import { ReportActions, ReportBody, ReportGrid } from './ReportGrid'
-import { groupsParam, monthRange } from './salesFacts'
+import { groupsParam, quickRange, rangeProblem } from './salesFacts'
 import { useReportCtx } from './useReportCtx'
 
-// Doanh số theo ngày giống POS cũ (pos-daily-sales-report.php + TGS_POS_Category_Sales_Service::daily_report): chọn tháng / năm,
-// mỗi ngày của tháng một dòng (tháng đang chạy tới hôm nay) — số lượng (trả trừ), doanh thu (trả âm), tỉ trọng doanh thu ngày trên
-// cả tháng; lọc danh mục (cây nhóm hàng, chọn cha lấy cả con; chưa chọn = tất cả); lọc từng cột; Xuất Excel. NT-BH-043: máy chủ gom
-// cả tháng (pos.report.daily) — tháng đông đơn không còn bị cắt ở 5.000 đơn. Theo tháng nên không có trần 92 ngày.
+// Doanh số theo ngày (pos-daily-sales-report.php + TGS_POS_Category_Sales_Service::daily_report): lọc khoảng Từ ngày – Đến ngày
+// (mặc định đầu tháng này → hôm nay, tối đa 92 ngày) + nút nhanh Hôm nay / 7 ngày / Tháng này / Tháng trước; mỗi ngày trong khoảng
+// một dòng (tới hôm nay) — số lượng (trả trừ), doanh thu (trả âm), tỉ trọng doanh thu ngày trên cả khoảng; danh mục ở cột trái (cây
+// nhóm hàng, chọn cha lấy cả con; chưa chọn = tất cả); lọc từng cột; Xuất Excel. NT-BH-043: máy chủ gom theo tháng
+// (pos.report.daily) — màn gọi từng tháng mà khoảng đi qua rồi ghép (api/hooks/reports.ts useDailySalesRange).
 
 export default function DailySalesPage() {
   const today = localBusinessDate()
-  const thisYear = Number(today.slice(0, 4))
-  const [period, setPeriod] = useState({ month: Number(today.slice(5, 7)), year: thisYear })
+  const [range, setRange] = useState(() => quickRange('thisMonth', today))
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const { branchLabel } = useReportCtx()
-  // Tháng chưa tới: không có ngày nào, không gọi máy chủ.
-  const future = !monthRange(period.year, period.month, today)
-  const src = useDailySales({ ...period, groups: groupsParam(selected) }, !future)
+  const problem = rangeProblem(range.from, range.to)
+  const src = useDailySalesRange({ ...range, groups: groupsParam(selected) }, !problem)
   const groups = useItemGroups(today)
   const rows = useMemo(() => src.data?.items ?? [], [src.data])
   const meta = src.data?.meta
   const grid = useGridFilter(rows, DAILY_COLUMNS)
-  const stamp = `${period.year}-${String(period.month).padStart(2, '0')}`
+  const setDates = (from: string, to: string) => setRange({ from, to })
 
   return (
     <PageShell
@@ -36,21 +35,20 @@ export default function DailySalesPage() {
         <ReportActions
           fetching={src.isFetching}
           onRefresh={() => void src.refetch()}
-          onExport={() => void exportGrid(`bao-cao-doanh-so-theo-ngay-${stamp}`, 'Doanh số theo ngày', DAILY_COLUMNS, grid.shown, 'ngày')}
+          onExport={() => void exportGrid(`bao-cao-doanh-so-theo-ngay-${range.from}-${range.to}`, 'Doanh số theo ngày', DAILY_COLUMNS, grid.shown, 'ngày')}
         />
       }
       filters={
         <>
-          <MonthYearSelect month={period.month} year={period.year} thisYear={thisYear} onChange={(month, year) => setPeriod({ month, year })} />
+          <DateRange from={range.from} to={range.to} onChange={setDates} />
+          <QuickRangeButtons from={range.from} to={range.to} today={today} onChange={setDates} />
+          <RangeHint message={problem} />
           <BranchTag label={branchLabel} />
         </>
       }
     >
-      <GroupPicker groups={groups.data ?? []} loading={groups.isLoading} selected={selected} onChange={setSelected} />
-      {future ? (
-        <Empty>Tháng chưa tới, chưa có số liệu.</Empty>
-      ) : (
-        <ReportBody ready={!!src.data} error={src.error} onRetry={() => void src.refetch()}>
+      <ReportSplitLayout sidebar={<CategorySidebar groups={groups.data ?? []} loading={groups.isLoading} selected={selected} onChange={setSelected} />}>
+        <ReportBody ready={!!src.data} error={src.error} rangeError={problem} onRetry={() => void src.refetch()}>
           <ReportGrid
             columns={DAILY_COLUMNS}
             rows={grid.shown}
@@ -63,7 +61,7 @@ export default function DailySalesPage() {
             countLabel="ngày"
           />
         </ReportBody>
-      )}
+      </ReportSplitLayout>
     </PageShell>
   )
 }
