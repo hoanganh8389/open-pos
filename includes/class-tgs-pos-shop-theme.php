@@ -280,8 +280,69 @@ class TGS_POS_Shop_Theme
                                  . 'radial-gradient(120% 100% at 100% 0%, #DCEFD6 0%, transparent 62%), #F5FAF3',
             ],
 
+            /*
+             * [2026-12-02 Võ Hoàng] BA GIAO DIỆN THEO DỊP (đóng góp): Ngày Văn hoá Việt Nam (24/11), Noel, Tết Âm lịch.
+             * Hoạ tiết TỰ VẼ bằng SVG (assets/images/shop-theme/, vài KB — không ảnh nặng, không hình có bản quyền);
+             * CSS cùng một công thức (partials/shop-theme/dip-le-chung.php), mỗi tệp chỉ khai màu + hoạ tiết.
+             * 'preview' = ảnh SVG mô phỏng màn bán hàng của giao diện đó (ô xem trước ở màn chọn).
+             */
+            'van_hoa_viet_nam' => [
+                'label'       => 'Ngày Văn hoá Việt Nam',
+                'note'        => 'Dịp 24/11: tông đồng trên nền kem, hoạ tiết trống đồng chìm sau bảng hàng, hoa sen ở góc.',
+                'shell_class' => 'pos-shop-theme--van-hoa',
+                'file'        => 'theme-van-hoa.php',
+                'preview'     => 'shop-theme/van-hoa-xem-truoc.svg',
+                'mv2'         => [
+                    'primary'      => '#8A5A14',
+                    'primary_dark' => '#6B450F',
+                    'primary_weak' => '#FBF3E4',
+                    'primary_line' => '#E8D3AE',
+                    'card'         => '#FFFCF6',
+                    'canvas'       => '#F5EAD4',
+                    'strip'        => ['#8A5A14', '#D9668A'],
+                    'grand'        => 'linear-gradient(135deg, #5C3A0C 0%, #8A5A14 55%, #A9782A 100%)',
+                ],
+            ],
+
+            'noel' => [
+                'label'       => 'Noel',
+                'note'        => 'Tông xanh thông – đỏ Noel, nền rắc bông tuyết, cây thông góc dưới.',
+                'shell_class' => 'pos-shop-theme--noel',
+                'file'        => 'theme-noel.php',
+                'preview'     => 'shop-theme/noel-xem-truoc.svg',
+                'mv2'         => [
+                    'primary'      => '#1E6B3A',
+                    'primary_dark' => '#155230',
+                    'primary_weak' => '#EEF7F1',
+                    'primary_line' => '#C5E1CF',
+                    'card'         => '#FBFEFC',
+                    'canvas'       => '#E4F0E8',
+                    'strip'        => ['#B71C1C', '#FFFFFF'],
+                    'grand'        => 'linear-gradient(135deg, #0F3F24 0%, #1E6B3A 55%, #2E8B57 100%)',
+                ],
+            ],
+
+            'tet_am_lich' => [
+                'label'       => 'Tết Âm lịch',
+                'note'        => 'Tông đỏ – vàng kim, cành mai vàng xen hoa đào, bao lì xì ở góc.',
+                'shell_class' => 'pos-shop-theme--tet',
+                'file'        => 'theme-tet.php',
+                'preview'     => 'shop-theme/tet-xem-truoc.svg',
+                'mv2'         => [
+                    'primary'      => '#B3141B',
+                    'primary_dark' => '#8E0F15',
+                    'primary_weak' => '#FFF4EC',
+                    'primary_line' => '#F4C7B8',
+                    'card'         => '#FFFAF5',
+                    'canvas'       => '#FCE9DC',
+                    'strip'        => ['#B3141B', '#E0A83A'],
+                    'grand'        => 'linear-gradient(135deg, #7A0C12 0%, #B3141B 55%, #D9452B 100%)',
+                ],
+            ],
+
             'co_dien' => [
-                'label'       => 'Cổ điển — HTsoft',
+                // [2026-12-02 Võ Hoàng] Bỏ chữ "HTsoft" khỏi tên; GIỮ khoá 'co_dien' để máy đang dùng không đổi giao diện (đóng góp)
+                'label'       => 'Cổ điển',
                 'note'        => 'Nền xanh thép, khung vuông, bảng kẻ ô như phần mềm cũ.',
                 'shell_class' => 'pos-shop-theme--co-dien',
                 'file'        => 'theme-co-dien.php',

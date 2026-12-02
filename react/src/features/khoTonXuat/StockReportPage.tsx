@@ -6,20 +6,19 @@ import { khoTonXuat, type MovedItem } from '@/api/khoTonXuat'
 import { useStockReport } from '@/api/hooks/khoTonXuat'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { filterByColumns, type ColumnFilters } from '@/shared/table/columnFilter'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
-import { DataTable, DateRange, EmptyRow, PageShell, Section } from '@/shared/ui/page'
+import { DataTable, DateRange, EmptyRow, PageShell } from '@/shared/ui/page'
+import { GroupSidebar, ReportSplitLayout } from '@/shared/ui/reportLayout'
 import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
 import { ketoanLedgerReady } from '@/api/soKhoKetoan'
 import {
-  STOCK_FILTER_COLUMNS, filterStock, groupOptions, matchText, money, num, optNum, rangeLabel, specialFileName, specialSheetRows,
+  STOCK_FILTER_COLUMNS, filterStock, groupOptions, money, num, optNum, rangeLabel, specialFileName, specialSheetRows,
   stockSheetRows, stockTotals,
 } from './khoRows'
 
@@ -35,7 +34,6 @@ export default function StockReportPage() {
   const today = localBusinessDate()
   const report = useStockReport()
   const [groups, setGroups] = useState<string[]>([])
-  const [groupSearch, setGroupSearch] = useState('')
   const [range, setRange] = useState({ from: today, to: today })
   const [special, setSpecial] = useState<Special | null>(null)
   const [busy, setBusy] = useState<'special' | 'stocktake' | null>(null)
@@ -50,8 +48,11 @@ export default function StockReportPage() {
   )
   const totals = useMemo(() => stockTotals(rows), [rows])
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
-  const toggleGroup = (name: string, on: boolean) => setGroups((g) => (on ? [...new Set([...g, name])] : g.filter((x) => x !== name)))
-  const allChecked = options.length > 0 && chosen.length === options.length
+  const chosenSet = useMemo(() => new Set(chosen), [chosen])
+  const groupItems = useMemo(
+    () => options.map((o) => ({ key: o.name, label: o.name, count: o.count, path: o.path || o.name, ariaLabel: `Chọn nhóm ${o.name}` })),
+    [options],
+  )
 
   /** Kiểm tổng: tải lại đầy đủ tồn mới nhất, bỏ chế độ Kiểm đặc biệt (không tạo Excel — như trang cũ). */
   async function stocktake() {
@@ -132,112 +133,102 @@ export default function StockReportPage() {
         </>
       }
     >
-      <Section
-        title="Nhóm hàng"
-        actions={
-          <>
-            <span className="text-xs text-muted-foreground">{chosen.length ? `${num(chosen.length)} mục đã chọn` : 'Chưa chọn'}</span>
-            <Checkbox aria-label="Chọn hoặc bỏ chọn tất cả nhóm hàng" checked={allChecked ? true : chosen.length ? 'indeterminate' : false}
-              disabled={!options.length} onCheckedChange={(v) => setGroups(v === true ? options.map((o) => o.name) : [])} />
-          </>
+      {/* [2026-12-02 Võ Hoàng] Nhóm hàng ở cột trái, bảng bên phải — cùng bố cục / component với các báo cáo bán hàng (đóng góp) */}
+      <ReportSplitLayout
+        sidebar={
+          <GroupSidebar
+            title="Nhóm hàng"
+            items={groupItems}
+            selected={chosenSet}
+            onChange={(next) => setGroups([...next])}
+            summary={chosen.length ? `${num(chosen.length)} mục đã chọn` : 'Chưa chọn (tất cả)'}
+            searchLabel="Tìm tên nhóm hàng"
+            searchPlaceholder="Tìm tên nhóm hàng..."
+            listLabel="Danh sách nhóm hàng"
+            emptyText="Chưa có dữ liệu nhóm hàng."
+            loading={!report.data}
+          />
         }
       >
-        {options.length === 0 ? (
-          <p className="text-xs text-muted-foreground">Chưa có dữ liệu nhóm hàng.</p>
-        ) : (
-          <>
-            <Input type="search" aria-label="Tìm tên nhóm hàng" placeholder="Tìm tên nhóm hàng..." className="h-7 max-w-xs" value={groupSearch}
-              onChange={(e) => setGroupSearch(e.target.value)} />
-            <div className="flex max-h-28 flex-wrap gap-x-4 gap-y-1 overflow-auto">
-              {options.filter((o) => matchText(`${o.path} ${o.name}`, groupSearch)).map((o) => (
-                <label key={o.name} className="flex items-center gap-1.5 text-sm" title={o.path || o.name}>
-                  <Checkbox aria-label={`Chọn nhóm ${o.name}`} checked={chosen.includes(o.name)} onCheckedChange={(v) => toggleGroup(o.name, v === true)} />
-                  {o.name} <span className="text-xs text-muted-foreground">({num(o.count)})</span>
-                </label>
-              ))}
-            </div>
-          </>
+        {special && (
+          <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
+            <span className="min-w-0 flex-1">
+              <b>Kiểm đặc biệt</b> — {num(rows.length)} mã có phát sinh ở sổ kho {rangeLabel(special.from, special.to)}
+              {chosen.length ? ' (trong nhóm hàng đang chọn)' : ''}. Mã không có trong danh sách: kỳ này không cần kiểm.
+            </span>
+            <Button size="xs" variant="outline" disabled={busy !== null} onClick={() => void runSpecial()}>Lấy mới &amp; tải lại Excel</Button>
+            <Button size="xs" variant="outline" onClick={() => setSpecial(null)}>Xem tất cả mã</Button>
+          </div>
         )}
-      </Section>
 
-      {special && (
-        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
-          <span className="min-w-0 flex-1">
-            <b>Kiểm đặc biệt</b> — {num(rows.length)} mã có phát sinh ở sổ kho {rangeLabel(special.from, special.to)}
-            {chosen.length ? ' (trong nhóm hàng đang chọn)' : ''}. Mã không có trong danh sách: kỳ này không cần kiểm.
-          </span>
-          <Button size="xs" variant="outline" disabled={busy !== null} onClick={() => void runSpecial()}>Lấy mới &amp; tải lại Excel</Button>
-          <Button size="xs" variant="outline" onClick={() => setSpecial(null)}>Xem tất cả mã</Button>
-        </div>
-      )}
-
-      <PageState
-        ready={!!report.data}
-        error={report.error}
-        errorTitle="Không thể tải báo cáo"
-        onRetry={() => void report.refetch()}
-        loadingText="Đang tải dữ liệu..."
-        empty={all.length === 0}
-        emptyText="Không có dữ liệu tồn kho."
-      >
-        <DataTable>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-12 text-right">STT</TableHead>
-              <TableHead>Mã hàng</TableHead>
-              <TableHead>Tên hàng</TableHead>
-              <TableHead>Alias</TableHead>
-              <TableHead className="text-right" title="Tồn tính theo đơn vị NHỎ NHẤT (hộp, lon, gói…) — cùng đơn vị với cột ĐVT CB">Số lượng (ĐVT nhỏ nhất)</TableHead>
-              <TableHead title="Tồn quy ra đơn vị BÁN chính — phần không đủ 1 đơn vị bán ghi là lẻ theo đơn vị nhỏ nhất">SL theo ĐVT bán</TableHead>
-              {/* [2026-11-28 Võ Hoàng] POS chỉ hiện tồn và giá bán — bỏ Thành tiền (tồn × giá) và mọi đơn giá giao dịch (có thể là giá nhập) (đóng góp) */}
-              <TableHead className="text-right" title="Giá bán theo bảng giá của cửa hàng, tính cho 1 ĐVT nhỏ nhất">Giá bán</TableHead>
-              <TableHead className="text-right">SL đi đường</TableHead>
-              <TableHead className="text-right">Tồn max</TableHead>
-              <TableHead className="text-right">SL cần nhập</TableHead>
-              <TableHead>ĐVT CB</TableHead>
-            </TableRow>
-            <TableRow className="hover:bg-transparent">
-              <TableHead />
-              <TableHead><ColumnFilterInput label="Lọc mã hàng" value={cols.sku} onChange={setCol('sku')} /></TableHead>
-              <TableHead><ColumnFilterInput label="Lọc tên hàng" value={cols.name} onChange={setCol('name')} /></TableHead>
-              <TableHead><ColumnFilterInput label="Lọc alias" value={cols.alias} onChange={setCol('alias')} /></TableHead>
-              <TableHead colSpan={6} />
-              <TableHead><ColumnFilterInput label="Lọc ĐVT" value={cols.unit} onChange={setCol('unit')} /></TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.length === 0 && <EmptyRow colSpan={11}>Không có dữ liệu tồn kho.</EmptyRow>}
-            {rows.map((r, i) => (
-              <TableRow key={r.sku}>
-                <TableCell className="text-right text-muted-foreground">{i + 1}</TableCell>
-                <TableCell className="font-medium">{r.sku}</TableCell>
-                <TableCell>{r.name}</TableCell>
-                <TableCell className="text-muted-foreground">{r.alias}</TableCell>
-                <TableCell className="text-right font-semibold">{num(r.qty)}</TableCell>
-                <TableCell title={r.sale_qty_text}><SaleQty row={r} /></TableCell>
-                <TableCell className="text-right">{money(r.price)}</TableCell>
-                <TableCell className="text-right">{r.in_transit === undefined ? '-' : num(r.in_transit)}</TableCell>
-                <TableCell className="text-right">{optNum(r.max)}</TableCell>
-                <TableCell className={cn('text-right', (Number(r.need) || 0) < 0 && 'text-destructive')}>{optNum(r.need)}</TableCell>
-                <TableCell>{r.unit}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-          {rows.length > 0 && (
-            <TableFooter>
+        <PageState
+          ready={!!report.data}
+          error={report.error}
+          errorTitle="Không thể tải báo cáo"
+          onRetry={() => void report.refetch()}
+          loadingText="Đang tải dữ liệu..."
+          empty={all.length === 0}
+          emptyText="Không có dữ liệu tồn kho."
+        >
+          <DataTable>
+            <TableHeader>
               <TableRow>
-                <TableCell colSpan={4}>Tổng cộng</TableCell>
-                <TableCell className="text-right">{num(totals.qty)}</TableCell>
-                <TableCell colSpan={2} />
-                <TableCell className="text-right">{num(totals.transit)}</TableCell>
-                <TableCell className="text-right">{num(totals.max)}</TableCell>
-                <TableCell className="text-right">{num(totals.need)}</TableCell>
-                <TableCell />
+                <TableHead className="w-12 text-right">STT</TableHead>
+                <TableHead>Mã hàng</TableHead>
+                <TableHead>Tên hàng</TableHead>
+                <TableHead>Alias</TableHead>
+                <TableHead className="text-right" title="Tồn tính theo đơn vị NHỎ NHẤT (hộp, lon, gói…) — cùng đơn vị với cột ĐVT CB">Số lượng (ĐVT nhỏ nhất)</TableHead>
+                <TableHead title="Tồn quy ra đơn vị BÁN chính — phần không đủ 1 đơn vị bán ghi là lẻ theo đơn vị nhỏ nhất">SL theo ĐVT bán</TableHead>
+                {/* [2026-11-28 Võ Hoàng] POS chỉ hiện tồn và giá bán — bỏ Thành tiền (tồn × giá) và mọi đơn giá giao dịch (có thể là giá nhập) (đóng góp) */}
+                <TableHead className="text-right" title="Giá bán theo bảng giá của cửa hàng, tính cho 1 ĐVT nhỏ nhất">Giá bán</TableHead>
+                <TableHead className="text-right">SL đi đường</TableHead>
+                <TableHead className="text-right">Tồn max</TableHead>
+                <TableHead className="text-right">SL cần nhập</TableHead>
+                <TableHead>ĐVT CB</TableHead>
               </TableRow>
-            </TableFooter>
-          )}
-        </DataTable>
-      </PageState>
+              <TableRow className="hover:bg-transparent">
+                <TableHead />
+                <TableHead><ColumnFilterInput label="Lọc mã hàng" value={cols.sku} onChange={setCol('sku')} /></TableHead>
+                <TableHead><ColumnFilterInput label="Lọc tên hàng" value={cols.name} onChange={setCol('name')} /></TableHead>
+                <TableHead><ColumnFilterInput label="Lọc alias" value={cols.alias} onChange={setCol('alias')} /></TableHead>
+                <TableHead colSpan={6} />
+                <TableHead><ColumnFilterInput label="Lọc ĐVT" value={cols.unit} onChange={setCol('unit')} /></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.length === 0 && <EmptyRow colSpan={11}>Không có dữ liệu tồn kho.</EmptyRow>}
+              {rows.map((r, i) => (
+                <TableRow key={r.sku}>
+                  <TableCell className="text-right text-muted-foreground">{i + 1}</TableCell>
+                  <TableCell className="font-medium">{r.sku}</TableCell>
+                  <TableCell>{r.name}</TableCell>
+                  <TableCell className="text-muted-foreground">{r.alias}</TableCell>
+                  <TableCell className="text-right font-semibold">{num(r.qty)}</TableCell>
+                  <TableCell title={r.sale_qty_text}><SaleQty row={r} /></TableCell>
+                  <TableCell className="text-right">{money(r.price)}</TableCell>
+                  <TableCell className="text-right">{r.in_transit === undefined ? '-' : num(r.in_transit)}</TableCell>
+                  <TableCell className="text-right">{optNum(r.max)}</TableCell>
+                  <TableCell className={cn('text-right', (Number(r.need) || 0) < 0 && 'text-destructive')}>{optNum(r.need)}</TableCell>
+                  <TableCell>{r.unit}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+            {rows.length > 0 && (
+              <TableFooter>
+                <TableRow>
+                  <TableCell colSpan={4}>Tổng cộng</TableCell>
+                  <TableCell className="text-right">{num(totals.qty)}</TableCell>
+                  <TableCell colSpan={2} />
+                  <TableCell className="text-right">{num(totals.transit)}</TableCell>
+                  <TableCell className="text-right">{num(totals.max)}</TableCell>
+                  <TableCell className="text-right">{num(totals.need)}</TableCell>
+                  <TableCell />
+                </TableRow>
+              </TableFooter>
+            )}
+          </DataTable>
+        </PageState>
+      </ReportSplitLayout>
     </PageShell>
   )
 }
