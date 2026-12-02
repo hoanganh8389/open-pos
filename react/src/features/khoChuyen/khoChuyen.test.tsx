@@ -61,7 +61,7 @@ describe('màn Chuyển kho (shop chưa nối kế toán)', () => {
 
   it('một danh sách: đề nghị (Phiếu CK = —) + phiếu (Đề nghị = —), ±3 ngày; thẻ lọc nhanh đếm và lọc', async () => {
     wrap(<ChuyenKhoPage />)
-    expect(await screen.findByText('Chuyển kho', { selector: 'h1' })).toBeTruthy()
+    expect(await screen.findByText('Phiếu chuyển kho', { selector: 'h1' })).toBeTruthy()
     const dn = await row('DN2611-0001')
     expect(within(dn).getAllByText('—')).toHaveLength(1)
     expect(within(dn).getByText('Chờ duyệt')).toBeTruthy()
@@ -104,7 +104,7 @@ describe('màn Chuyển kho (shop chưa nối kế toán)', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/hàng bị trừ khỏi tồn kho/)).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Duyệt xuất hàng' }))
-    expect(await screen.findByText('Chuyển kho', { selector: 'h1' })).toBeTruthy()
+    expect(await screen.findByText('Phiếu chuyển kho', { selector: 'h1' })).toBeTruthy()
     await waitFor(async () => expect(within(await row('CK2611-0001')).getByText('Đã xuất · chờ nhận')).toBeTruthy())
   })
 
@@ -132,8 +132,14 @@ describe('màn Chuyển kho (shop chưa nối kế toán)', () => {
     expect(within(part).getByText('XCKho — Xuất chuyển kho')).toBeTruthy()
     expect((within(part).getByRole('button', { name: /Sửa phiếu/ }) as HTMLButtonElement).disabled).toBe(false)
     expect(screen.getByText(/phiếu chuyển kho \(HTsoft\) hiện thành dòng riêng/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /Danh sách chuyển kho/ }))
-    expect(await screen.findByText('Chuyển kho', { selector: 'h1' })).toBeTruthy()
+    // [2026-12-02 Võ Hoàng] Sửa phiếu ở chi tiết → form sửa trong modal (không rời màn chi tiết); X đóng modal (đóng góp)
+    fireEvent.click(within(part).getByRole('button', { name: /Sửa phiếu/ }))
+    const dlg = await screen.findByRole('dialog', { name: 'Sửa phiếu đề nghị điều chuyển DN2611-0001' })
+    expect(await within(dlg).findByRole('button', { name: 'Lưu thay đổi' })).toBeTruthy()
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: /Danh sách phiếu chuyển kho/ }))
+    expect(await screen.findByText('Phiếu chuyển kho', { selector: 'h1' })).toBeTruthy()
   })
 
   it('"Từ ngày" > "Đến ngày" → báo lỗi, khoá nút lọc', async () => {

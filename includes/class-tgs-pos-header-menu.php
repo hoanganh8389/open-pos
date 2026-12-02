@@ -113,9 +113,10 @@ final class TGS_POS_Header_Menu
 
     /** Tên HIỂN THỊ riêng trong menu gọn POS (tên gốc ở sidebar giữ nguyên). */
     const LABEL_OVERRIDES = [
-        'internal_transfers' => 'Chuyển kho', // [2026-12-02 Võ Hoàng] gộp Phiếu chuyển kho + Đề nghị chuyển kho (đóng góp)
-        'transfer_log' => 'Nhật ký thay đổi',
+        // [2026-12-02 Võ Hoàng] gộp Phiếu chuyển kho + Đề nghị chuyển kho; đổi tên "Chuyển kho" → "Phiếu chuyển kho" (đóng góp)
+        'internal_transfers' => 'Phiếu chuyển kho',
         'adjustment_export' => 'Phiếu xuất điều chỉnh',
+        'transfer_log' => 'Nhật ký thay đổi',
     ];
 
     /**

@@ -124,6 +124,6 @@ describe('màn Chuyển kho nối kế toán', () => {
     expect(within(dialog).getByText(/Nhận THIẾU 1 dòng/)).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Duyệt nhận hàng' }))
     await waitFor(() => expect(received).toEqual({ lines: [{ lineKey: 'L1', receivedQty: 2 }], note: '' }))
-    expect(await screen.findByText('Chuyển kho', { selector: 'h1' })).toBeTruthy()
+    expect(await screen.findByText('Phiếu chuyển kho', { selector: 'h1' })).toBeTruthy()
   })
 })

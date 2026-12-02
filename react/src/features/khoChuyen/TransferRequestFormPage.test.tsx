@@ -322,18 +322,58 @@ describe('màn sửa phiếu', () => {
   })
 })
 
-describe('màn Chuyển kho mở form đề nghị React', () => {
-  it('"Tạo đề nghị" → tab "Phiếu mới"; "Sửa" → tab "Sửa phiếu <mã>"; bấm lại thì chuyển sang tab đã có', async () => {
+// [2026-12-02 Võ Hoàng] Màn "Phiếu chuyển kho": "Tạo đề nghị" / "Sửa" mở form trong MODAL (như "Tạo phiếu xuất điều chỉnh mới"), không mở
+// tab form; lưu xong đóng modal, danh sách làm mới. Tab / đường dẫn transfer-request-form cũ vẫn chạy (các test ở trên) (đóng góp)
+describe('màn Phiếu chuyển kho mở form đề nghị trong modal', () => {
+  it('"Tạo đề nghị" → modal "Tạo phiếu đề nghị điều chuyển" (không mở tab); nút X đóng modal', async () => {
     inTabHost()
     wrap(<ChuyenKhoPage />)
     fireEvent.click(await screen.findByRole('button', { name: /Tạo đề nghị/ }))
-    expect(pageTabs.get().tabs.map((t) => [t.key, t.label, t.param])).toEqual([['react:transfer-request-form:new', 'Phiếu mới', 'new']])
+    const dlg = await screen.findByRole('dialog', { name: 'Tạo phiếu đề nghị điều chuyển' })
+    expect(await within(dlg).findByDisplayValue('CN Shop thử — kho K02')).toBeTruthy()
+    expect(pageTabs.get().tabs).toHaveLength(0)
+    // Esc trong ô nhập (đóng gợi ý) không đóng modal — không mất phần đang soạn.
+    fireEvent.keyDown(within(dlg).getByLabelText('Ô tìm sản phẩm'), { key: 'Escape' })
+    expect(screen.getByRole('dialog', { name: 'Tạo phiếu đề nghị điều chuyển' })).toBeTruthy()
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(savedRequests).toHaveLength(0)
+  })
+
+  it('lưu trong modal → báo "Đã tạo phiếu …", đóng modal, danh sách tải lại; không mở tab nào', async () => {
+    inTabHost()
+    let lists = 0
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'GET' && /\/transfer-requests(\?|$)/.test(request.url)) lists++
+    })
+    wrap(<ChuyenKhoPage />)
+    fireEvent.click(await screen.findByRole('button', { name: /Tạo đề nghị/ }))
+    const dlg = await screen.findByRole('dialog', { name: 'Tạo phiếu đề nghị điều chuyển' })
+    fireEvent.change(await within(dlg).findByLabelText('Gửi tới chi nhánh *'), { target: { value: 'HOTGS - Kho tổng' } })
+    fireEvent.change(within(dlg).getByLabelText('Ô tìm sản phẩm'), { target: { value: '100021002' } })
+    await within(dlg).findByText('Sữa nước B 180ml')
+    const before = lists
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Tạo phiếu đề nghị điều chuyển' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã tạo phiếu PCSH-261125-T900'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(savedRequests).toHaveLength(1)
+    await waitFor(() => expect(lists).toBeGreaterThan(before))
+    expect(pageTabs.get().tabs).toHaveLength(0)
+    server.events.removeAllListeners()
+  })
+
+  it('"Sửa" ở dòng đề nghị → modal sửa phiếu đã nạp sẵn; lưu thay đổi → POST /transfer-requests/71, đóng modal', async () => {
+    inTabHost()
+    wrap(<ChuyenKhoPage />)
     fireEvent.click(await screen.findByRole('button', { name: /^Sửa$/ }))
-    expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Phiếu mới', 'Sửa phiếu DN2611-0001'])
-    expect(pageTabs.get().tabs[1]!.param).toBe('71')
-    fireEvent.click(screen.getByRole('button', { name: /Tạo đề nghị/ }))
-    expect(pageTabs.get().tabs).toHaveLength(2)
-    expect(pageTabs.get().active).toBe(pageTabs.get().tabs[0]!.id)
+    const dlg = await screen.findByRole('dialog', { name: 'Sửa phiếu đề nghị điều chuyển DN2611-0001' })
+    expect(await within(dlg).findByText('Sữa nước B 180ml')).toBeTruthy()
+    fireEvent.change(within(dlg).getByLabelText('Gửi tới chi nhánh *'), { target: { value: 'HOTGS - Kho tổng' } })
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu thay đổi' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã cập nhật phiếu.'))
+    expect(savedRequests[0]!.id).toBe(71)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(pageTabs.get().tabs).toHaveLength(0)
   })
 
   it('mở thẳng /pos/transfer-request-form?edit_po_id=71 (ngoài máy bán) → nạp phiếu 71', async () => {
@@ -399,7 +439,7 @@ describe('form nhiều tab', () => {
     fireEvent.click(within(activePanel()).getByRole('button', { name: 'Lưu thay đổi' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã cập nhật phiếu.'))
     expect(savedRequests.map((r) => r.id)).toEqual([71])
-    await waitFor(() => expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Sửa phiếu DN2611-0002', 'Chuyển kho']))
+    await waitFor(() => expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Sửa phiếu DN2611-0002', 'Phiếu chuyển kho']))
     fireEvent.click(tabEl('Sửa phiếu DN2611-0002'))
     expect((within(activePanel()).getByLabelText('Số lượng dòng 1') as HTMLInputElement).value).toBe('3')
   })

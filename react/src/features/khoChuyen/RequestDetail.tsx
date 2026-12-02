@@ -17,7 +17,8 @@ import { StateBadge } from './parts'
 import { openRequestForm } from './requestForm'
 
 /** Phần "Đề nghị" trong chi tiết một lần chuyển của màn Chuyển kho: thông tin đề nghị, Sửa phiếu (khi còn sửa được), Xuất Excel, dòng hàng. */
-export function RequestPart({ id }: { id: number }) {
+// [2026-12-02 Võ Hoàng] onEdit: màn Phiếu chuyển kho mở form sửa trong modal; không truyền thì mở tab form như cũ (đóng góp)
+export function RequestPart({ id, onEdit }: { id: number; onEdit?: (editId: number, code?: string | null) => void }) {
   const detail = useTransferRequestDetail(id)
   const h = detail.data?.header
   const items = detail.data?.items ?? []
@@ -65,7 +66,7 @@ export function RequestPart({ id }: { id: number }) {
                 variant="outline"
                 disabled={!h.editable}
                 title={h.editable ? 'Sửa phiếu' : 'Phiếu đã hết thời hạn hoặc không còn ở trạng thái cho phép sửa.'}
-                onClick={() => openRequestForm(h.po_id, h.po_code)}
+                onClick={() => (onEdit ? onEdit(Number(h.po_id) || 0, h.po_code) : openRequestForm(h.po_id, h.po_code))}
               >
                 <Pencil /> Sửa phiếu
               </Button>
