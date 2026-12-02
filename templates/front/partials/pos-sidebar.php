@@ -29,7 +29,7 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                 'items' => [
                     ['key' => 'pos', 'label' => 'Bán hàng', 'url' => home_url('pos'), 'icon' => 'shopping-bag'],
                     ['key' => 'dashboard', 'label' => 'Tổng quan', 'url' => home_url('pos-dashboard'), 'icon' => 'chart'],
-                    ['key' => 'activity_log', 'label' => 'Nhật ký hoạt động', 'url' => home_url('pos-activity-log'), 'icon' => 'chart'],
+                    // [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn "Nhật ký hoạt động" (đóng góp)
                     ['key' => 'training', 'label' => 'Đào tạo', 'url' => home_url('pos-training'), 'icon' => 'book-open'],
                     ['key' => 'orders', 'label' => 'Đơn hàng', 'url' => home_url('pos-orders'), 'icon' => 'receipt'],
                     // [2026-11-30 10:26 AM Võ Hoàng] NGHIEM-THU — NT-BH-073: đơn giao (trả trước) của shop — chỉ có màn React (mở thành tab trên màn bán), không có trang cũ.
@@ -96,7 +96,7 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     ['key' => 'stock_max_existing', 'label' => 'Đăng ký max hàng có sẵn', 'url' => home_url('pos-stock-max-existing'), 'icon' => 'layers'],
                     ['key' => 'stock_max_new', 'label' => 'Đăng ký max hàng mới', 'url' => home_url('pos-stock-max-new'), 'icon' => 'spark-box'],
                     // Thứ tự mã + tên kệ riêng của shop -> màn Kiểm hàng điện thoại xếp theo đường đi kiểm
-                    ['key' => 'shelf_layout', 'label' => 'Sắp xếp kệ kiểm kho', 'url' => home_url('pos-shelf-layout'), 'icon' => 'layers'],
+                    // [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn "Sắp xếp kệ kiểm kho" (đóng góp)
                     ['key' => 'selling_policies', 'label' => 'Chính sách bán hàng', 'url' => home_url('pos-selling-policies'), 'icon' => 'shield-doc'],
                     /*
                      * Ở layout gọn, mục này được ĐẨY RA làm menu riêng trên

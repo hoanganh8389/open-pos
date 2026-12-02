@@ -1,4 +1,4 @@
-// [2026-11-25 Võ Hoàng] Hook của 3 màn Thiết lập: phiếu cũ (website) của 2 màn đăng ký max — chỉ xem, sắp xếp kệ kiểm kho (đóng góp)
+// [2026-11-25 Võ Hoàng] Hook của 3 màn Thiết lập: phiếu cũ (website) của 2 màn đăng ký max — chỉ xem (đóng góp; ot-chuong bỏ sắp xếp kệ kiểm kho)
 // Phiếu mới của 2 màn đăng ký max đi MH17 kế toán: hooks/maxRequests.ts.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { thietLap, type ListQuery } from '../thietLap'
@@ -19,12 +19,4 @@ export function useNwList(q: ListQuery) {
 
 export function useNwDetail(id: number | null) {
   return useQuery({ queryKey: ['thietLap', 'nw-detail', id], queryFn: ({ signal }) => thietLap.nwGet(id!, signal), enabled: !!id, retry: false })
-}
-
-export function useShelfLayout() {
-  return useQuery({ queryKey: ['thietLap', 'shelf'], queryFn: ({ signal }) => thietLap.shelfGet(signal), staleTime: 0, retry: false })
-}
-
-export function useShelfSources() {
-  return useQuery({ queryKey: ['thietLap', 'shelf-sources'], queryFn: ({ signal }) => thietLap.shelfSources(signal), retry: false })
 }

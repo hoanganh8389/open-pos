@@ -1,4 +1,4 @@
-// [2026-11-25 Võ Hoàng] Kiểm các màn thay trang phụ: chính sách (Core), Sổ CSKH, nhật ký, cài đặt, giao diện, đào tạo (đóng góp)
+// [2026-11-25 Võ Hoàng] Kiểm các màn thay trang phụ: chính sách (Core), Sổ CSKH, cài đặt, giao diện, đào tạo (đóng góp)
 import { HttpResponse, http } from 'msw'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { ApiError, CORE_BASE, request } from '@/api/client'
@@ -9,7 +9,6 @@ import { tabTarget } from '@/features/sale/legacy/pageTabs'
 import { db, resetDb } from '@/mocks/db'
 import { resetWpBackoffice } from '@/mocks/handlers/group-b/wpBackoffice'
 import { server } from '@/mocks/node'
-import { boardView, dayLabel, heightClass, hourBars, lastOrderText, minutesText, step, widthClass } from './activityLog'
 import { birthday, cskhSheetRows, customerCount, totalQty, viDateTime } from './cskhRows'
 import { contractTitle, describePolicy, policyRow, policySheetRows, policySkus, searchPolicies } from './policyRows'
 
@@ -105,47 +104,6 @@ describe('sổ chăm sóc khách hàng', () => {
   })
 })
 
-describe('nhật ký hoạt động', () => {
-  it('thanh tỉ lệ làm tròn bậc 5 %, có giá trị thì ít nhất một vạch', () => {
-    expect(step(0)).toBe(0)
-    expect(step(1)).toBe(1)
-    expect(step(52)).toBe(10)
-    expect(step(250)).toBe(20)
-    expect(widthClass(100)).toBe('w-full')
-    expect(heightClass(50)).toBe('h-[50%]')
-  })
-
-  it('định dạng thời lượng, ngày, đơn gần nhất', () => {
-    expect(minutesText(0)).toBe('—')
-    expect(minutesText(45)).toBe('45 phút')
-    expect(minutesText(65)).toBe('1h05')
-    expect(dayLabel('2026-11-24')).toBe('24/11 T3')
-    expect(lastOrderText('2026-11-24 15:30:00')).toBe('24/11 15:30')
-    expect(lastOrderText('')).toBe('Chưa có')
-  })
-
-  it('cột khung giờ 6h–23h, cao theo giờ đông nhất', () => {
-    const bars = hourBars([{ hour: 5, events: 99, orders: 0 }, { hour: 8, events: 10, orders: 2 }, { hour: 9, events: 5, orders: 0 }])
-    expect(bars.map((b) => b.hour)).toEqual([8, 9])
-    expect(bars[0]).toMatchObject({ eventsPct: 100, ordersPct: 20 })
-  })
-
-  it('các shop khác: 15 dòng đầu, ghim shop mình nếu nằm ngoài', () => {
-    const shop = (i: number, mine = false) => ({ blogId: i, siteCode: `CN${i}`, name: `S${i}`, minutes: 100 - i, hours: 1, events: 1, mine })
-    const rows = Array.from({ length: 20 }, (_, i) => shop(i, i === 18))
-    const v = boardView({ shopCount: 20, builtAt: '', rows, me: rows[18]! }, false)
-    expect(v.rows).toHaveLength(15)
-    expect(v.hidden).toBe(5)
-    expect(v.pinned?.blogId).toBe(18)
-    expect(boardView({ shopCount: 20, builtAt: '', rows, me: rows[18]! }, true).pinned).toBeNull()
-  })
-
-  it('GET tgs-pos/v1/activity-log (giả) lọc loại thao tác', async () => {
-    const r = await wpRest.get<{ log: { rows: { action: string }[] } }>('/activity-log', { to: '2026-11-25', act: 'login' })
-    expect(r.log.rows.map((x) => x.action)).toEqual(['login'])
-  })
-})
-
 describe('cài đặt, giao diện, đào tạo (REST website)', () => {
   it('lưu thông tin cửa hàng rồi đọc lại', async () => {
     const saved = await wpRest.post<{ storeName: string; storePhone: string; siteName: string }>('/settings', { storeName: 'TGS Hoàn Kiếm', storePhone: '0243' })
@@ -175,7 +133,6 @@ describe('menu máy bán mở màn React thay trang cũ', () => {
   it.each([
     ['pos-selling-policies', 'selling-policies'],
     ['pos-cskh-log', 'cskh-log'],
-    ['pos-activity-log', 'activity-log'],
     ['pos-settings', 'settings'],
     ['pos-shop-theme', 'shop-theme'],
     ['pos-training', 'training'],

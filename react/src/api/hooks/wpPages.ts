@@ -2,7 +2,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CORE_BASE, request } from '../client'
 import type {
-  ActivityLogReport, CorePolicyList, CskhReport, ShopThemeList, ShopThemeSaved, StoreSettings, StoreSettingsDraft, TrainingList,
+  CorePolicyList, CskhReport, ShopThemeList, ShopThemeSaved, StoreSettings, StoreSettingsDraft, TrainingList,
 } from '../types'
 import { wpRest } from '../wpRest'
 
@@ -24,15 +24,6 @@ export function useCskhLog(f: { from: string; to: string }) {
   return useQuery({
     queryKey: ['cskh', f],
     queryFn: ({ signal }) => wpRest.get<CskhReport>('/cskh', f, signal),
-    placeholderData: keepPreviousData,
-  })
-}
-
-/** Nhật ký hoạt động của shop (website, GET tgs-pos/v1/activity-log). Ngày trống: máy chủ tự chọn khoảng gần nhất. */
-export function useActivityLog(f: { from?: string; to?: string; act?: string }) {
-  return useQuery({
-    queryKey: ['activity-log', f],
-    queryFn: ({ signal }) => wpRest.get<ActivityLogReport>('/activity-log', f, signal),
     placeholderData: keepPreviousData,
   })
 }

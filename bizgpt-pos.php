@@ -247,17 +247,7 @@ if (file_exists($qr_config_file)) {
     }
 }
 
-// Load Activity Logger (JSONL logging system)
-$activity_logger_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-logger.php';
-if (file_exists($activity_logger_file)) {
-    require_once $activity_logger_file;
-}
-
-// Load Activity Hook (hook vào các AJAX endpoints)
-$activity_hook_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-hook.php';
-if (file_exists($activity_hook_file)) {
-    require_once $activity_hook_file;
-}
+// [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn "Nhật ký hoạt động" (đóng góp): không nạp Activity Logger / Activity Hook (chỉ phục vụ màn này).
 
 // Load Realtime Inventory (query tồn kho từ wp_global_daily_rollup)
 $realtime_inventory_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-realtime-inventory.php';
@@ -332,7 +322,7 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-fallback.php';
     // [2026-11-21 Võ Hoàng] NT-BH-035 §3.6 — thêm khách trên máy bán không cần đơn: website gọi kế toán qua cầu nối (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-customer-gateway.php';
-    // [2026-11-25 Võ Hoàng] REST cho màn React thay trang phụ: Sổ CSKH, Nhật ký hoạt động, Cài đặt, Giao diện bán hàng, Đào tạo (đóng góp)
+    // [2026-11-25 Võ Hoàng] REST cho màn React thay trang phụ: Sổ CSKH, Cài đặt, Giao diện bán hàng, Đào tạo (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-backoffice-rest.php';
     // [2026-11-25 Võ Hoàng] Màn React thay trang cũ: giao dịch thanh toán, kiểm tra gửi thuế (+ hoá đơn Viettel qua REST), cấu hình QR (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ajax-bridge.php';
@@ -347,7 +337,7 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-quy-rest.php';
     // [2026-11-25 Võ Hoàng] Màn React kho: báo cáo tồn kho, sổ kho theo mặt hàng, thẻ kho chi tiết, phiếu xuất điều chỉnh (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-kho-ton-xuat-rest.php';
-    // [2026-11-25 Võ Hoàng] Màn React Thiết lập: đăng ký max hàng có sẵn / hàng mới, sắp xếp kệ kiểm kho — REST chạy đúng handler AJAX cũ (đóng góp)
+    // [2026-11-25 Võ Hoàng] Màn React Thiết lập: đăng ký max hàng có sẵn / hàng mới — REST chạy đúng handler AJAX cũ (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-thiet-lap-rest.php';
     // [2026-11-25 Võ Hoàng] Màn React tạo / sửa đề nghị chuyển kho — REST chạy đúng AJAX cũ tgs_pos_poa_* (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-de-nghi-rest.php';

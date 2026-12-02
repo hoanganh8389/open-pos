@@ -1,10 +1,9 @@
 <?php
-// [2026-11-25 Võ Hoàng] React hoá 6 trang phụ của POS: Sổ CSKH, Nhật ký hoạt động, Cài đặt, Giao diện bán hàng, Đào tạo (đóng góp)
+// [2026-11-25 Võ Hoàng] React hoá 6 trang phụ của POS: Sổ CSKH, Cài đặt, Giao diện bán hàng, Đào tạo (đóng góp)
 /**
  * REST cho các màn React thay trang cũ (mở từ menu đầu máy bán React, tab trong lưới màn bán):
  *
  *   GET  /wp-json/tgs-pos/v1/cskh?from=&to=&search=      Sổ chăm sóc khách hàng (TGS_POS_BCTK_Sales_Service::cskh — như AJAX tgs_pos_cskh_report)
- *   GET  /wp-json/tgs-pos/v1/activity-log?from=&to=&act=  Nhật ký hoạt động của shop (TGS_POS_Activity_Stats — như pos-activity-log.php)
  *   GET  /wp-json/tgs-pos/v1/settings                     Thông tin cửa hàng in lên phiếu (option tgs_shop_*)
  *   POST /wp-json/tgs-pos/v1/settings                     Lưu đúng 5 option như AJAX tgs_pos_save_receipt_settings
  *   GET  /wp-json/tgs-pos/v1/shop-theme                   Giao diện màn bán chọn được + giao diện đã lưu (TGS_POS_Shop_Theme)
@@ -44,16 +43,7 @@ final class TGS_POS_Backoffice_Rest
                 'search' => ['type' => 'string', 'sanitize_callback' => 'sanitize_text_field'],
             ],
         ]);
-        register_rest_route(self::NS, '/activity-log', [
-            'methods' => 'GET',
-            'callback' => [__CLASS__, 'activity_log'],
-            'permission_callback' => [__CLASS__, 'can_use'],
-            'args' => [
-                'from' => $date,
-                'to' => $date,
-                'act' => ['type' => 'string', 'sanitize_callback' => 'sanitize_key'],
-            ],
-        ]);
+        // [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn "Nhật ký hoạt động" (đóng góp): bỏ GET /activity-log.
         register_rest_route(self::NS, '/settings', [
             [
                 'methods' => 'GET',
@@ -124,122 +114,6 @@ final class TGS_POS_Backoffice_Rest
     }
 
     /* ------------------------------------------------------------------ */
-    /* Nhật ký hoạt động                                                   */
-    /* ------------------------------------------------------------------ */
-
-    /**
-     * Mặc định: tới hôm nay, lùi đủ số ngày quét tối đa (MAX_DAYS) nhưng không trước mốc bắt đầu ghi. Trang cũ mặc định từ
-     * đúng mốc bắt đầu ghi — nay đã quá MAX_DAYS ngày nên chỉ còn thấy tháng đầu; màn React lấy khoảng gần nhất.
-     */
-    public static function default_from($to)
-    {
-        $start = class_exists('TGS_POS_Activity_Stats') ? TGS_POS_Activity_Stats::LOG_START : $to;
-        $days = class_exists('TGS_POS_Activity_Stats') ? max(1, (int) TGS_POS_Activity_Stats::MAX_DAYS) : 31;
-        $ts = strtotime($to . ' 00:00:00 UTC');
-        $back = $ts ? gmdate('Y-m-d', $ts - ($days - 1) * DAY_IN_SECONDS) : $to;
-        return max($start, $back);
-    }
-
-    /** @param WP_REST_Request $r */
-    public static function activity_log($r)
-    {
-        if (!class_exists('TGS_POS_Activity_Stats')) {
-            return self::err(503, 'not_ready', 'Chưa nạp thống kê nhật ký hoạt động của POS.');
-        }
-        $S = 'TGS_POS_Activity_Stats';
-        $today = current_time('Y-m-d');
-        $to = (string) ($r->get_param('to') ?: $today);
-        $from = (string) ($r->get_param('from') ?: self::default_from($to));
-        $act = (string) $r->get_param('act');
-        $blog_id = get_current_blog_id();
-
-        $board = $S::leaderboard($from, $to);
-        $me = $S::my_row($board, $blog_id);
-        $band = $S::activity_band($board, $blog_id);
-        $sum = $S::my_summary($from, $to);
-        $goal = $S::today_goal();
-        $log = $S::my_log(['from' => $from, 'to' => $to, 'action' => $act]);
-        $labels = class_exists('TGS_POS_Activity_Logger') ? (array) TGS_POS_Activity_Logger::get_action_types() : [];
-
-        $hours = [];
-        foreach ((array) $sum['by_hour'] as $h => $v) {
-            $hours[] = ['hour' => (int) $h, 'events' => (int) $v['events'], 'orders' => (int) $v['orders']];
-        }
-        $days = [];
-        foreach (array_reverse((array) $sum['by_day'], true) as $ymd => $d) {
-            $days[] = [
-                'date' => (string) $ymd, 'orders' => (int) $d['orders'], 'events' => (int) $d['events'],
-                'firstAt' => (string) ($d['first_at'] ?? ''), 'lastAt' => (string) ($d['last_at'] ?? ''),
-                'minutes' => (int) ($d['minutes'] ?? 0), 'hoursActive' => (int) ($d['hours_active'] ?? 0),
-            ];
-        }
-        $shop = static function ($row) use ($blog_id) {
-            return [
-                'blogId' => (int) $row['blog_id'], 'siteCode' => (string) $row['site_code'], 'name' => (string) $row['name'],
-                'minutes' => (int) $row['minutes'], 'hours' => (float) $row['hours'], 'events' => (int) $row['events'],
-                'mine' => (int) $row['blog_id'] === (int) $blog_id,
-            ];
-        };
-        $entries = [];
-        foreach ((array) $log['rows'] as $row) {
-            $bits = [];
-            foreach ((array) ($row['data'] ?? []) as $k => $v) {
-                if (is_scalar($v) && (string) $v !== '' && (string) $v !== '0') $bits[] = $k . ': ' . $v;
-            }
-            $entries[] = [
-                'time' => (string) ($row['timestamp'] ?? ''),
-                'user' => (string) ($row['display_name'] ?? ($row['user_login'] ?? '')),
-                'action' => (string) ($row['action'] ?? ''),
-                'actionLabel' => (string) ($row['action_label'] ?? ($labels[$row['action'] ?? ''] ?? ($row['action'] ?? ''))),
-                'device' => (string) ($row['device_label'] ?? ''),
-                'detail' => implode(' · ', $bits),
-            ];
-        }
-        $counts = [];
-        foreach ((array) $log['counts'] as $key => $n) {
-            $counts[] = ['action' => (string) $key, 'label' => (string) ($labels[$key] ?? $key), 'count' => (int) $n];
-        }
-        $action_types = [];
-        foreach ($labels as $key => $label) $action_types[] = ['key' => (string) $key, 'label' => (string) $label];
-
-        return rest_ensure_response([
-            'from' => $from,
-            'to' => $to,
-            'today' => $today,
-            'logStart' => (string) $S::LOG_START,
-            'announceFrom' => (string) $S::ANNOUNCE_FROM,
-            'maxDays' => (int) $S::MAX_DAYS,
-            'shift' => ['start' => (int) $S::SHIFT_START, 'end' => (int) $S::SHIFT_END],
-            'actionTypes' => $action_types,
-            'band' => ['key' => (string) $band['key'], 'label' => (string) $band['label'], 'hint' => (string) $band['hint']],
-            'summary' => [
-                'orders' => (int) $sum['total']['orders'],
-                'events' => (int) $sum['total']['events'],
-                'lastOrderAt' => (string) $sum['last_order_at'],
-                'peakHour' => $sum['peak_hour'] === null ? null : (int) $sum['peak_hour'],
-                'minutes' => (int) $sum['minutes'],
-                'hours' => (float) $sum['hours'],
-                'shiftHoursCovered' => (int) $sum['shift_hours_covered'],
-                'shiftHoursTotal' => (int) $sum['shift_hours_total'],
-                'shiftPercent' => (int) $sum['shift_percent'],
-                'byHour' => $hours,
-                'byDay' => $days,
-            ],
-            'goal' => [
-                'today' => (int) $goal['today'], 'yesterday' => (int) $goal['yesterday'], 'remaining' => (int) $goal['remaining'],
-                'reached' => (bool) $goal['reached'], 'percent' => (int) $goal['percent'],
-            ],
-            'board' => [
-                'shopCount' => (int) $board['shop_count'],
-                'builtAt' => (string) $board['built_at'],
-                'rows' => array_map($shop, (array) $board['rows']),
-                'me' => $me ? $shop($me) : null,
-            ],
-            'log' => ['total' => (int) $log['total'], 'counts' => $counts, 'rows' => $entries],
-        ]);
-    }
-
-    /* ------------------------------------------------------------------ */
     /* Cài đặt — thông tin cửa hàng in lên phiếu                           */
     /* ------------------------------------------------------------------ */
 
@@ -287,10 +161,6 @@ final class TGS_POS_Backoffice_Rest
         update_option('tgs_shop_website', $website);
         update_option('tgs_shop_hours', $hours);
         update_option('tgs_shop_logo', $logo);
-        // Cùng dòng nhật ký với trang cũ (TGS_POS_Activity_Hook::log_receipt_settings).
-        if (class_exists('TGS_POS_Activity_Logger')) {
-            TGS_POS_Activity_Logger::instance()->log('receipt_settings_update', []);
-        }
         return rest_ensure_response(self::settings_payload());
     }
 

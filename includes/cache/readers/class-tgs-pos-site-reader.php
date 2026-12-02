@@ -3,7 +3,7 @@
  * Đọc danh sách shop + mã shop (wp_blogs.tgs_site_code) — nhóm `global.site`.
  *
  * Trước đây 3 chỗ tự query riêng mỗi lần mở POS (Sale_Code::site_prefix,
- * template shiftClose, Activity_Stats::shops), kèm 2 lần SHOW COLUMNS.
+ * template shiftClose), kèm 2 lần SHOW COLUMNS.
  * Nay một loader, một key, nạp cả mạng (~100 dòng) một lần.
  *
  * Làm mới: tự động qua hook WordPress `clean_site_cache` / `wp_update_site` /

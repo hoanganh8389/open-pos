@@ -6,7 +6,7 @@
  *   GET /wp-json/tgs-pos/v1/payments/transactions?from=yyyy-mm-dd&to=yyyy-mm-dd&page=0&size=50
  *   → 200 { rows: [...giao dịch nguyên khuôn VietinBank...], total, page, size }
  *
- * Cùng lõi với AJAX cũ `tgs_pos_vtb_list_transactions` (TGS_POS_VietinBank_Transactions::search — trang cũ vẫn chạy).
+ * [ot-chuong: lõi AJAX cũ đã xoá — luôn trả 410] Cùng lõi với AJAX cũ `tgs_pos_vtb_list_transactions` (TGS_POS_VietinBank_Transactions::search — trang cũ vẫn chạy).
  * Quyền: đã đăng nhập (cookie + nonce `wp_rest`) và được dùng máy bán ở cửa hàng này (TGS_POS_Permission, có thì kiểm).
  * Plugin thanh-toan-chuyen-khoan tắt → 503, không lỗi PHP.
  */

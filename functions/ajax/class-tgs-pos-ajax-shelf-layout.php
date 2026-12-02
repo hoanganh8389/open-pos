@@ -5,26 +5,21 @@ defined('ABSPATH') || exit;
 /**
  * SẮP XẾP KỆ KIỂM KHO — thứ tự mã hàng + tên kệ RIÊNG của từng shop, để đi kiểm đúng đường đi.
  *
- * Cấu hình ở máy tính (Thiết lập → Sắp xếp kệ kiểm kho, templates/front/pos-shelf-layout.php),
- * màn Kiểm hàng điện thoại (pos-mobile-stock-check.js) xếp theo đó. Chưa cấu hình = như cũ.
+ * [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn cấu hình (trang, REST, AJAX lưu / lấy mẫu) (đóng góp). CHỈ GIỮ đường ĐỌC
+ * tgs_pos_shelf_layout_get: màn Kiểm hàng điện thoại (pos-mobile-stock-check.js) vẫn xếp theo kệ đã lưu trước đây.
+ * Chưa cấu hình = như cũ.
  *
  * Lưu: option CỦA SHOP (không thêm bảng DB, không autoload)
  *   tgs_pos_shelf_layout = { shelves: [ {name, skus:[...]} ], updated_at }
- * Chỉ mục toàn hệ thống (để shop khác TỰ CHỌN tham khảo ở trang cấu hình máy tính):
- *   site option tgs_pos_shelf_layout_index = { blog_id: {name, count, shelves, updated_at} }
  */
 final class TGS_POS_Ajax_Shelf_Layout
 {
     const OPTION = 'tgs_pos_shelf_layout';
-    const INDEX = 'tgs_pos_shelf_layout_index';
     const MAX_SKUS = 20000;
 
     public static function init()
     {
         add_action('wp_ajax_tgs_pos_shelf_layout_get', [__CLASS__, 'ajax_get']);
-        add_action('wp_ajax_tgs_pos_shelf_layout_save', [__CLASS__, 'ajax_save']);
-        add_action('wp_ajax_tgs_pos_shelf_layout_sources', [__CLASS__, 'ajax_sources']);
-        add_action('wp_ajax_tgs_pos_shelf_layout_from', [__CLASS__, 'ajax_from']);
     }
 
     private static function guard()
@@ -84,85 +79,6 @@ final class TGS_POS_Ajax_Shelf_Layout
     {
         self::guard();
         wp_send_json_success(self::get_layout());
-    }
-
-    public static function ajax_save()
-    {
-        self::guard();
-        $data = json_decode(wp_unslash($_POST['shelves'] ?? '[]'), true);
-        $shelves = self::clean_shelves(is_array($data) ? $data : []);
-        $blog_id = get_current_blog_id();
-        $index = get_site_option(self::INDEX, []);
-        $index = is_array($index) ? $index : [];
-
-        if (!$shelves) {
-            // Lưu rỗng = XOÁ cấu hình -> điện thoại quay về thứ tự như cũ.
-            delete_option(self::OPTION);
-            unset($index[$blog_id]);
-            update_site_option(self::INDEX, $index);
-            wp_send_json_success(['shelves' => [], 'updated_at' => '', 'message' => 'Đã xoá cấu hình kệ.']);
-        }
-
-        $now = current_time('mysql');
-        $layout = ['shelves' => $shelves, 'updated_at' => $now];
-        // autoload = no: vài nghìn mã, không nạp vào mọi trang.
-        if (get_option(self::OPTION, null) === null) {
-            add_option(self::OPTION, $layout, '', 'no');
-        } else {
-            update_option(self::OPTION, $layout, false);
-        }
-        $count = 0;
-        foreach ($shelves as $sh) {
-            $count += count($sh['skus']);
-        }
-        $index[$blog_id] = [
-            'name' => get_bloginfo('name'),
-            'count' => $count,
-            'shelves' => count($shelves),
-            'updated_at' => $now,
-        ];
-        update_site_option(self::INDEX, $index);
-        wp_send_json_success(['shelves' => $shelves, 'updated_at' => $now, 'message' => 'Đã lưu ' . $count . ' mã / ' . count($shelves) . ' kệ.']);
-    }
-
-    /** Các shop KHÁC đã có cấu hình — để chọn tham khảo. */
-    public static function ajax_sources()
-    {
-        self::guard();
-        $index = get_site_option(self::INDEX, []);
-        $me = get_current_blog_id();
-        $list = [];
-        foreach ((is_array($index) ? $index : []) as $bid => $it) {
-            if ((int) $bid === $me || !get_site((int) $bid)) {
-                continue;
-            }
-            $list[] = [
-                'blog_id' => (int) $bid,
-                'name' => (string) ($it['name'] ?? ('Shop ' . $bid)),
-                'count' => (int) ($it['count'] ?? 0),
-                'shelves' => (int) ($it['shelves'] ?? 0),
-                'updated_at' => (string) ($it['updated_at'] ?? ''),
-            ];
-        }
-        usort($list, function ($a, $b) {
-            return strcmp($b['updated_at'], $a['updated_at']);
-        });
-        wp_send_json_success(['sources' => $list]);
-    }
-
-    /** Lấy cấu hình của shop khác về TRÌNH SỬA (chưa lưu — shop xem lại rồi tự bấm Lưu). */
-    public static function ajax_from()
-    {
-        self::guard();
-        $bid = (int) ($_POST['blog_id'] ?? 0);
-        if ($bid <= 0 || !get_site($bid)) {
-            wp_send_json_error(['message' => 'Shop không hợp lệ.']);
-        }
-        $layout = self::get_layout($bid);
-        if (!$layout['shelves']) {
-            wp_send_json_error(['message' => 'Shop này chưa có cấu hình kệ.']);
-        }
-        wp_send_json_success($layout + ['shop' => TGS_POS_Site::opt($bid, 'blogname')]);
     }
 }
 

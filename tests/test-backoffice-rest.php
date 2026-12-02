@@ -1,7 +1,7 @@
 <?php
 // [2026-11-25 Võ Hoàng] Kiểm REST cho màn React thay trang phụ (TGS_POS_Backoffice_Rest) trên DB thật của site WP (đóng góp)
 /**
- * Kiểm REST tgs-pos/v1: cskh, activity-log, settings, shop-theme, training — quyền, khuôn JSON, ghi đúng option như AJAX cũ.
+ * Kiểm REST tgs-pos/v1: cskh, settings, shop-theme, training — quyền, khuôn JSON, ghi đúng option như AJAX cũ.
  * Dữ liệu ghi (option tgs_shop_*, tgs_pos_shop_theme) được trả lại giá trị cũ sau khi chạy.
  *
  * LocalWP: php.exe -c %APPDATA%/Local/run/<site>/conf/php/php.ini wp-content/plugins/tgs_pos/tests/test-backoffice-rest.php
@@ -80,8 +80,8 @@ $today = current_time('Y-m-d');
 check('GET cskh', ($st === 200 && is_array($d['rows'] ?? null)) || $st === 503, $st . ' ' . wp_json_encode($d));
 [$st] = req('GET', '/cskh', null, ['from' => '20-11-2026']);
 check('ngày sai khuôn → 400', $st === 400, (string) $st);
-[$st, $d] = req('GET', '/activity-log');
-check('GET activity-log', ($st === 200 && isset($d['summary']['byDay'], $d['board']['rows'], $d['log']['rows']) && $d['from'] <= $d['to']) || $st === 503, $st . ' ' . substr(wp_json_encode($d), 0, 300));
+// [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn Nhật ký hoạt động (đóng góp)
+check('không còn REST /activity-log', !isset(rest_get_server()->get_routes()['/tgs-pos/v1/activity-log']));
 [$st, $d] = req('GET', '/training');
 check('GET training', $st === 200 && is_array($d['items'] ?? null), wp_json_encode($d));
 check('mã YouTube', TGS_POS_Backoffice_Rest::youtube_id('https://www.youtube.com/watch?v=abcDEF12345&t=1') === 'abcDEF12345' && TGS_POS_Backoffice_Rest::youtube_id('https://youtu.be/abcDEF12345?si=x') === 'abcDEF12345' && TGS_POS_Backoffice_Rest::youtube_id('x') === '');

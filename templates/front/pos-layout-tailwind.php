@@ -297,14 +297,7 @@ if (
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-gift-lots.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
-    <!--
-        Gom sự kiện rồi gửi theo lô. Nạp TRƯỚC pos-barcode.js vì hàm tìm hàng
-        gọi tới window.tgsPosActivity. Bản thân nó không chặn gì: chỉ khai
-        vài hàm rồi thôi.
-    -->
-    <script
-        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-activity-beacon.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
-    </script>
+    <?php /* [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn "Nhật ký hoạt động" (đóng góp): bỏ gom sự kiện (beacon); các chỗ gọi window.tgsPosActivity đều có kiểm tồn tại nên thành không làm gì. */ ?>
 
     <!-- Simple Search - học từ trang Đơn hàng (load TRƯỚC pos-barcode.js) -->
     <script
@@ -7024,9 +7017,7 @@ if (
          * Bỏ HẲN chứ không ẩn bằng CSS: file này còn hỏi thống kê hoạt động,
          * ẩn đi thì vẫn tốn truy vấn cho một khối không ai thấy.
          */
-        if (!class_exists('TGS_POS_Mobile_V2') || !TGS_POS_Mobile_V2::is_active()) {
-            include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-onboarding-tour.php';
-        }
+        // [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn "Nhật ký hoạt động" (đóng góp): bỏ dải tóm tắt + hướng dẫn lần đầu (chỉ trỏ vào màn Nhật ký hoạt động).
         ?>
 
         <div id="pos-compact-page-modal" class="fixed inset-0 items-center justify-center pos-compact-page-modal pos-compact-page-modal--responsive"
@@ -13174,7 +13165,7 @@ if (
             /*
              * Kéo thả đổi chỗ tab.
              *
-             * Tab GHIM (Bán hàng, Quản lý giao dịch thanh toán) đứng yên ở đầu:
+             * Tab GHIM (Bán hàng) đứng yên ở đầu:
              * đó là hai chỗ bấm nhiều nhất, vị trí phải cố định để bấm theo trí
              * nhớ chứ không phải nhìn tìm.
              */

@@ -1,5 +1,5 @@
 <?php
-// [2026-11-25 Võ Hoàng] REST cho 3 màn React nhóm "Thiết lập": Đăng ký max hàng có sẵn, Đăng ký max hàng mới, Sắp xếp kệ kiểm kho (đóng góp)
+// [2026-11-25 Võ Hoàng] REST cho 3 màn React nhóm "Thiết lập": Đăng ký max hàng có sẵn, Đăng ký max hàng mới (đóng góp)
 /**
  * REST `tgs-pos/v1` cho các màn Thiết lập mở từ menu đầu máy bán React. Không viết lại cách ghi: mọi endpoint ghi đều chạy CHÍNH
  * handler AJAX cũ qua TGS_POS_Ajax_Bridge (giữ kiểm nonce, kiểm quyền xem màn `stock-max-registration` của TGS_Permission, kiểm dữ
@@ -33,14 +33,10 @@
  *   POST /stock-max/new/{id}/status { status }     ← tgs_pos_smr_update_status
  *   POST /stock-max/new/{id}/apply                 ← tgs_pos_smr_apply_request                     (ghi wp_global_sku_stock_config)
  *
- * Sắp xếp kệ kiểm kho (pos-shelf-layout.php, AJAX tgs_pos_shelf_layout_*; danh mục + tồn lấy ở GET /stock-report có sẵn):
- *   GET  /shelf-layout                             ← tgs_pos_shelf_layout_get
- *   POST /shelf-layout { shelves }                 ← tgs_pos_shelf_layout_save    (mảng rỗng = xoá cấu hình, như trang cũ)
- *   GET  /shelf-layout/sources                     ← tgs_pos_shelf_layout_sources
- *   GET  /shelf-layout/from/{blogId}               ← tgs_pos_shelf_layout_from
+ * [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn "Sắp xếp kệ kiểm kho" (đóng góp): bỏ REST /shelf-layout*. Kiểm hàng điện thoại vẫn đọc kệ đã lưu qua AJAX tgs_pos_shelf_layout_get.
  *
  * Không có chứng từ kế toán: phiếu đăng ký max nằm ở bảng wp_global_stock_max_*, áp dụng thì ghi wp_global_sku_stock_config (max tồn
- * của shop); kệ là option của shop. Không đẩy gì sang kế toán, không đổi nguồn dữ liệu (không dùng /stock/max-requests của kế toán).
+ * của shop). Không đẩy gì sang kế toán, không đổi nguồn dữ liệu (không dùng /stock/max-requests của kế toán).
  * Quyền: đã đăng nhập + được dùng máy bán ở cửa hàng này (TGS_POS_Permission), như các REST tgs-pos/v1 khác; phần còn lại handler cũ
  * tự kiểm. Thiếu cầu / lớp → 503, không lỗi PHP. AJAX cũ giữ nguyên.
  */
@@ -131,18 +127,7 @@ final class TGS_POS_Thiet_Lap_Rest
         $route("/stock-max/new/{$id}/status", 'POST', 'nw_status', ['status' => $any]);
         $route("/stock-max/new/{$id}/apply", 'POST', 'nw_apply');
 
-        // ── Kệ kiểm kho ──
-        register_rest_route(self::NS, '/shelf-layout', [
-            ['methods' => 'GET', 'callback' => [__CLASS__, 'shelf_get'], 'permission_callback' => $perm],
-            [
-                'methods' => 'POST',
-                'callback' => [__CLASS__, 'shelf_save'],
-                'permission_callback' => $perm,
-                'args' => ['shelves' => ['type' => 'array', 'default' => [], 'items' => ['type' => 'object']]],
-            ],
-        ]);
-        $route('/shelf-layout/sources', 'GET', 'shelf_sources');
-        $route('/shelf-layout/from/(?P<blogId>\d{1,12})', 'GET', 'shelf_from');
+        // [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn "Sắp xếp kệ kiểm kho" (đóng góp): bỏ REST /shelf-layout*.
     }
 
     /** Đã đăng nhập + được dùng máy bán ở cửa hàng này (thiếu lớp quyền thì đã đăng nhập là đủ, như handler AJAX cũ). */
@@ -352,41 +337,6 @@ final class TGS_POS_Thiet_Lap_Rest
     public static function nw_apply($r)
     {
         return self::bridge('tgs_pos_smr_apply_request', ['request_id' => (string) (int) $r['id']]);
-    }
-
-    /* ------------------------------------------------------------------ */
-    /* Sắp xếp kệ kiểm kho                                                 */
-    /* ------------------------------------------------------------------ */
-
-    public static function shelf_get($r)
-    {
-        return self::bridge('tgs_pos_shelf_layout_get', []);
-    }
-
-    /** Trang cũ gửi `shelves` là chuỗi JSON [{name, skus}]; handler tự chuẩn hoá (tên ≤ 60, bỏ mã trùng, bỏ kệ rỗng). */
-    public static function shelf_save($r)
-    {
-        $shelves = [];
-        foreach ((array) $r->get_param('shelves') as $sh) {
-            if (!is_array($sh)) {
-                continue;
-            }
-            $shelves[] = [
-                'name' => (string) ($sh['name'] ?? ''),
-                'skus' => array_values(array_map('strval', array_filter((array) ($sh['skus'] ?? []), 'is_scalar'))),
-            ];
-        }
-        return self::bridge('tgs_pos_shelf_layout_save', ['shelves' => wp_json_encode($shelves)]);
-    }
-
-    public static function shelf_sources($r)
-    {
-        return self::bridge('tgs_pos_shelf_layout_sources', []);
-    }
-
-    public static function shelf_from($r)
-    {
-        return self::bridge('tgs_pos_shelf_layout_from', ['blog_id' => (string) (int) $r['blogId']]);
     }
 
     /* ------------------------------------------------------------------ */

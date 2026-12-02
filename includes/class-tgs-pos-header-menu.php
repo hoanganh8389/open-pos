@@ -34,8 +34,7 @@ final class TGS_POS_Header_Menu
      */
     const GROUP_OF = [
         'dashboard' => 'overview',
-        // "Nhật ký hoạt động" + "Giao diện bán hàng" chuyển vào Thiết lập (trước là nút riêng ngoài thanh menu).
-        'activity_log' => 'settings',
+        // "Giao diện bán hàng" chuyển vào Thiết lập (trước là nút riêng ngoài thanh menu). [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn "Nhật ký hoạt động" (đóng góp).
         'shop_theme' => 'settings',
         'training' => 'overview',
         // Gộp 3 mục của "Bán hàng" (Đơn hàng/Khách hàng/Hoàn hàng) vào "Tổng quan" — nhóm "Bán hàng" đã bỏ khỏi thanh menu.
@@ -61,7 +60,6 @@ final class TGS_POS_Header_Menu
         'daily_sales_report' => 'reports',
         'stock_max_existing' => 'settings',
         'stock_max_new' => 'settings',
-        'shelf_layout' => 'settings',
         // "Chính sách bán hàng" + "Kiểm tra gửi thuế" chuyển sang menu Báo cáo.
         'selling_policies' => 'reports',
         'qr_config' => 'settings',
@@ -104,7 +102,7 @@ final class TGS_POS_Header_Menu
 
     /**
      * Đẩy thẳng ra thanh trên cùng, không nằm trong menu con — chỉ cho thứ cần người dùng NHÌN THẤY LÀ CÓ. Hiện không còn mục
-     * nào ("Giao diện bán hàng", "Nhật ký hoạt động" đã vào dropdown Thiết lập).
+     * nào ("Giao diện bán hàng" đã vào dropdown Thiết lập).
      */
     const PROMOTED_KEYS = [];
 

@@ -218,7 +218,6 @@ ol { padding-left: 20px; line-height: 1.6; }
         // [2026-11-25 Võ Hoàng] chính sách bán hàng (Core), sổ CSKH, nhật ký, cài đặt, giao diện bán hàng, đào tạo (đóng góp)
         'pos-selling-policies.php' => 'selling-policies',
         'pos-cskh-log.php'         => 'cskh-log',
-        'pos-activity-log.php'     => 'activity-log',
         'pos-settings.php'         => 'settings',
         'pos-shop-theme.php'       => 'shop-theme',
         'pos-training.php'         => 'training',
@@ -237,10 +236,9 @@ ol { padding-left: 20px; line-height: 1.6; }
         'pos-stock-card.php'               => 'stock-card',
         'pos-adjustment-export-list.php'   => 'adjustment-export',
         'pos-adjustment-export.php'        => 'adjustment-export',
-        // [2026-11-25 Võ Hoàng] thiết lập: đăng ký max hàng có sẵn, đăng ký max hàng mới, sắp xếp kệ kiểm kho
+        // [2026-11-25 Võ Hoàng] thiết lập: đăng ký max hàng có sẵn, đăng ký max hàng mới (ot-chuong bỏ sắp xếp kệ kiểm kho)
         'pos-stock-max-existing.php'       => 'stock-max-existing',
         'pos-stock-max-new.php'            => 'stock-max-new',
-        'pos-shelf-layout.php'             => 'shelf-layout',
         'pos-transfer-request.php'         => 'transfer-request-form', // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho (?edit_po_id=)
     ];
 

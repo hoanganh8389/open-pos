@@ -95,7 +95,7 @@
     mscDate: "",
     mscRows: [],
     mscAllRows: [],         // tồn TOÀN cửa hàng (Kiểm đặc biệt: để gõ tìm gợi ý cả mã ngoài danh sách)
-    mscHasLayout: false,    // shop đã cấu hình "Sắp xếp kệ kiểm kho" -> tiêu đề nhóm = tên kệ
+    mscHasLayout: false,    // shop đã có cấu hình kệ (lưu từ trước) -> tiêu đề nhóm = tên kệ
     mscMoved: {},
     mscMarks: {},
     mscLoading: false,
@@ -209,7 +209,7 @@
           ? post("tgs_pos_stock_moved_skus", { from: date, to: date })
           : Promise.resolve(null),
         post("tgs_pos_stock_check_marks", { date }),
-        // Thứ tự kệ riêng của shop (Thiết lập → Sắp xếp kệ kiểm kho trên máy tính). Lỗi/chưa có = xếp như cũ.
+        // Thứ tự kệ riêng của shop (cấu hình đã lưu; ot-chuong bỏ màn cấu hình). Lỗi/chưa có = xếp như cũ.
         post("tgs_pos_shelf_layout_get", {}).catch(() => null),
       ];
       Promise.all(reqs)

@@ -2,7 +2,7 @@
 import { HttpResponse, http } from 'msw'
 import { CORE_BASE, apiUrl } from '@/api/client'
 import type {
-  ActivityLogReport, CorePolicy, CorePolicyList, CskhReport, CskhRow, ShopThemeList, StoreSettings, TrainingList,
+  CorePolicy, CorePolicyList, CskhReport, CskhRow, ShopThemeList, StoreSettings, TrainingList,
 } from '@/api/types'
 import { wpRestUrl } from '@/api/wpRest'
 import { localBusinessDate } from '@/features/checkout/checkout'
@@ -35,35 +35,6 @@ const cskhRows = (day: string): CskhRow[] => [
   { sale_ledger_id: 101, pbh: 'BT-CN01-10001', ma_htsoft: '', ngay: `${day} 09:15:00`, sku: 'BIM-02', ten: 'Bỉm quần size L 54 miếng', qty: 1, dvt: 'Bịch', kh_ma: '0901234567', kh_ten: 'Nguyễn Thị Lan', kh_dt: '0901234567', kh_dchi: '12 Lê Lợi, Q1', kh_ns: '2024-05-02', ghi_chu: 'Giao chiều' },
   { sale_ledger_id: 102, pbh: 'BT-CN01-10002', ma_htsoft: '', ngay: `${day} 14:40:00`, sku: 'SUA-002', ten: 'Sữa tươi ít đường 180ml', qty: 12, dvt: 'Hộp', kh_ma: '0987654321', kh_ten: 'Trần Văn Minh', kh_dt: '0987654321', kh_dchi: '', kh_ns: '', ghi_chu: '' },
 ]
-
-function activityLog(from: string, to: string, act: string): ActivityLogReport {
-  const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, events: h >= 8 && h <= 20 ? 10 + ((h * 7) % 13) : 0, orders: h >= 8 && h <= 20 ? h % 4 : 0 }))
-  const entries = [
-    { time: `${to} 15:02:11`, user: 'Thu ngân 1', action: 'order_create', actionLabel: 'Tạo đơn hàng', device: 'Máy tính', detail: 'order_code: BT-CN01-10002' },
-    { time: `${to} 08:01:40`, user: 'Thu ngân 1', action: 'login', actionLabel: 'Đăng nhập', device: 'Máy tính', detail: '' },
-  ].filter((e) => !act || e.action === act)
-  const shop = (blogId: number, siteCode: string, name: string, minutes: number, events: number, mine = false) => ({ blogId, siteCode, name, minutes, hours: Math.round(minutes / 6) / 10, events, mine })
-  return {
-    from, to, today: localBusinessDate(), logStart: '2026-08-23', announceFrom: '2026-08-23', maxDays: 31, shift: { start: 7, end: 21 },
-    actionTypes: [{ key: 'login', label: 'Đăng nhập' }, { key: 'order_create', label: 'Tạo đơn hàng' }],
-    band: { key: 'mid', label: 'Đều đặn', hint: 'Shop dùng phần mềm mới tương đương mặt bằng chung' },
-    summary: {
-      orders: 31, events: 182, lastOrderAt: `${to} 15:02:11`, peakHour: 15, minutes: 510, hours: 8.5, shiftHoursCovered: 11, shiftHoursTotal: 15, shiftPercent: 73,
-      byHour: hours,
-      byDay: [
-        { date: to, orders: 31, events: 182, firstAt: '08:01', lastAt: '20:12', minutes: 510, hoursActive: 11 },
-        ...(from < to ? [{ date: from, orders: 0, events: 0, firstAt: '', lastAt: '', minutes: 0, hoursActive: 0 }] : []),
-      ],
-    },
-    goal: { today: 31, yesterday: 40, remaining: 9, reached: false, percent: 78 },
-    board: {
-      shopCount: 3, builtAt: `${to} 15:10:00`,
-      rows: [shop(3, 'CN02', 'Shop Cầu Giấy', 640, 240), shop(2, 'CN01', 'Shop Hoàn Kiếm', 510, 182, true), shop(4, 'CN03', 'Shop Hà Đông', 120, 40)],
-      me: shop(2, 'CN01', 'Shop Hoàn Kiếm', 510, 182, true),
-    },
-    log: { total: entries.length, counts: [{ action: 'order_create', label: 'Tạo đơn hàng', count: 31 }, { action: 'login', label: 'Đăng nhập', count: 2 }], rows: entries },
-  }
-}
 
 const SETTINGS_DEFAULT: StoreSettings = { storeName: '', siteName: 'Shop Hoàn Kiếm', storePhone: '1900636605', storeHours: '7h - 21h30', storeWebsite: 'www.thegioisua.com', storeLogo: '/logo.webp' }
 const THEMES_DEFAULT: ShopThemeList = {
@@ -116,11 +87,6 @@ export const wpBackofficeHandlers = [
     const from = q.get('from') || localBusinessDate()
     const to = q.get('to') || from
     return HttpResponse.json<CskhReport>({ from, to, rows: cskhRows(to) })
-  }),
-  http.get(wpRestUrl('/activity-log'), ({ request }) => {
-    const q = new URL(request.url).searchParams
-    const to = q.get('to') || localBusinessDate()
-    return HttpResponse.json(activityLog(q.get('from') || to, to, q.get('act') ?? ''))
   }),
   http.get(wpRestUrl('/settings'), () => HttpResponse.json(settings)),
   http.post(wpRestUrl('/settings'), async ({ request }) => {

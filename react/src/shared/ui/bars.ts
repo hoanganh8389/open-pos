@@ -1,5 +1,5 @@
 // Thanh / cột tỉ lệ không dùng style nội tuyến: làm tròn về bậc 5 % và lấy lớp Tailwind viết sẵn (JIT chỉ sinh lớp có trong mã nguồn).
-// Dùng chung cho biểu đồ cột của màn Thống kê và Nhật ký hoạt động.
+// Dùng chung cho biểu đồ cột của màn Thống kê.
 
 const W = [
   'w-0',

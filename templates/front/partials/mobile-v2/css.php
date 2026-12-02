@@ -4917,7 +4917,7 @@ body.pos-theme-mobile-v2 {
 /*
  * ─── HAI NÚT MENU PHỤ VÀ CÁC MỤC TRONG DANH SÁCH XỔ ──────────────────────
  *
- * "Nhật ký hoạt động", "Giao diện bán hàng" và mọi mục con trong menu xổ xuống
+ * "Giao diện bán hàng" và mọi mục con trong menu xổ xuống
  * tô bằng mã màu XANH GHI THẲNG trong pos-layout-tailwind.php, không qua token
  * nào — nên đổi --pos-c-primary ở trên không với tới chúng. Sáu nút nhóm đã đỏ
  * mà hai nút này còn xanh thì hàng menu nhìn như vá.

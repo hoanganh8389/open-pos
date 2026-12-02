@@ -23,7 +23,6 @@ const DailySalesPage = lazy(() => import('@/features/reports/DailySalesPage'))
 // [2026-11-25 Võ Hoàng] trang phụ: chính sách bán hàng (Core), sổ CSKH, nhật ký, cài đặt, giao diện bán hàng, đào tạo
 const SellingPoliciesPage = lazy(() => import('@/features/backoffice/SellingPoliciesPage'))
 const CskhLogPage = lazy(() => import('@/features/backoffice/CskhLogPage'))
-const ActivityLogPage = lazy(() => import('@/features/backoffice/ActivityLogPage'))
 const SettingsPage = lazy(() => import('@/features/backoffice/SettingsPage'))
 const ShopThemePage = lazy(() => import('@/features/backoffice/ShopThemePage'))
 const TrainingPage = lazy(() => import('@/features/backoffice/TrainingPage'))
@@ -43,10 +42,9 @@ const StockReportPage = lazy(() => import('@/features/khoTonXuat/StockReportPage
 const StockLedgerPage = lazy(() => import('@/features/khoTonXuat/StockLedgerPage'))
 const StockCardPage = lazy(() => import('@/features/khoTonXuat/StockCardPage'))
 const AdjustmentExportPage = lazy(() => import('@/features/khoTonXuat/AdjustmentExportPage'))
-// [2026-11-25 Võ Hoàng] Thiết lập: đăng ký max hàng có sẵn / hàng mới, sắp xếp kệ kiểm kho (đóng góp)
+// [2026-11-25 Võ Hoàng] Thiết lập: đăng ký max hàng có sẵn / hàng mới (đóng góp) — ot-chuong bỏ sắp xếp kệ kiểm kho
 const StockMaxExistingPage = lazy(() => import('@/features/thietLap/StockMaxExistingPage'))
 const StockMaxNewPage = lazy(() => import('@/features/thietLap/StockMaxNewPage'))
-const ShelfLayoutPage = lazy(() => import('@/features/thietLap/ShelfLayoutPage'))
 // [2026-11-25 Võ Hoàng] Kho: tạo / sửa đề nghị chuyển kho (?edit_po_id=) (đóng góp)
 const TransferRequestFormPage = lazy(() => import('@/features/khoChuyen/TransferRequestFormPage'))
 // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: màn Đơn giao của shop (đóng góp)
@@ -76,7 +74,6 @@ export const router = createBrowserRouter(
         { path: 'daily-sales', element: <DailySalesPage /> },
         { path: 'selling-policies', element: <SellingPoliciesPage /> },
         { path: 'cskh-log', element: <CskhLogPage /> },
-        { path: 'activity-log', element: <ActivityLogPage /> },
         { path: 'settings', element: <SettingsPage /> },
         { path: 'shop-theme', element: <ShopThemePage /> },
         { path: 'training', element: <TrainingPage /> },
@@ -94,7 +91,6 @@ export const router = createBrowserRouter(
         { path: 'adjustment-export', element: <AdjustmentExportPage /> },
         { path: 'stock-max-existing', element: <StockMaxExistingPage /> },
         { path: 'stock-max-new', element: <StockMaxNewPage /> },
-        { path: 'shelf-layout', element: <ShelfLayoutPage /> },
         { path: 'transfer-request-form', element: <TransferRequestFormPage /> },
         { path: 'deliveries', element: <DeliveriesPage /> },
         { path: 'dev/api', element: <ApiCheckPage /> },

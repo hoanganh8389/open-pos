@@ -1,9 +1,9 @@
-// [2026-11-25 Võ Hoàng] API WP của 3 màn Thiết lập: đăng ký max hàng có sẵn, đăng ký max hàng mới, sắp xếp kệ kiểm kho (đóng góp)
+// [2026-11-25 Võ Hoàng] API WP của 3 màn Thiết lập: đăng ký max hàng có sẵn, đăng ký max hàng mới (đóng góp; ot-chuong bỏ sắp xếp kệ kiểm kho)
 import type { components } from './schema'
 import { wpRest } from './wpRest'
 
 // REST tgs_pos (namespace tgs-pos/v1, TGS_POS_Thiet_Lap_Rest), kiểu sinh từ openapi/pos.yaml (`npm run gen:api`). Mọi đường (trừ
-// /stock-max/context) chạy đúng handler AJAX cũ (tgs_pos_smr_* / tgs_pos_shelf_layout_*) qua cầu AJAX — dữ liệu, câu lỗi y trang cũ.
+// /stock-max/context) chạy đúng handler AJAX cũ (tgs_pos_smr_*) qua cầu AJAX — dữ liệu, câu lỗi y trang cũ.
 // Không có chứng từ kế toán: phiếu max ở bảng wp_global_stock_max_*, áp dụng ghi wp_global_sku_stock_config; kệ là option của shop.
 
 type S = components['schemas']
@@ -38,10 +38,6 @@ export type NwProduct = S['SmrNwProduct']
 export type NwCell = S['SmrNwCell']
 export type NwItemSku = S['SmrNwItemSku']
 export type NwItemName = S['SmrNwItemName']
-export type Shelf = S['Shelf']
-export type ShelfLayout = S['ShelfLayout']
-export type ShelfSources = S['ShelfSources']
-export type ShelfSource = S['ShelfSource']
 
 export type ListQuery = { status: string; search: string }
 export type SmrStatus = 'approved' | 'cancelled'
@@ -75,8 +71,4 @@ export const thietLap = {
   nwStatus: (id: number, status: SmrStatus) => wpRest.post<{ status?: string }>(`/stock-max/new/${id}/status`, { status }),
   nwApply: (id: number) => wpRest.post<SmrApplied>(`/stock-max/new/${id}/apply`, {}),
 
-  shelfGet: (signal?: AbortSignal) => wpRest.get<ShelfLayout>('/shelf-layout', undefined, signal),
-  shelfSave: (shelves: Shelf[]) => wpRest.post<ShelfLayout>('/shelf-layout', { shelves }),
-  shelfSources: (signal?: AbortSignal) => wpRest.get<ShelfSources>('/shelf-layout/sources', undefined, signal),
-  shelfFrom: (blogId: number) => wpRest.get<ShelfLayout>(`/shelf-layout/from/${blogId}`),
 }
