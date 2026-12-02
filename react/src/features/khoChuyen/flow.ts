@@ -8,8 +8,11 @@ import { dmy, num, receiveLabel, requestStatus, senderLabel, type Tone } from '.
 // ra `transfer_id` / `transfer_code`). Ghép theo id phiếu, thiếu id thì theo số phiếu. Sổ website (shop chưa nối kế toán) không có
 // khoá nối → đề nghị và phiếu là hai loại dòng riêng trong cùng danh sách (như hai màn cũ).
 
-/** Bước của một lần chuyển — thẻ lọc nhanh. "Chờ nhận" = phiếu về shop mình đang chờ bấm Duyệt nhận hàng. */
-export type FlowStage = 'cho-duyet' | 'dang-chuyen' | 'cho-nhan' | 'xong'
+/**
+ * Bước của một lần chuyển — thẻ lọc nhanh. "Chờ nhận" = phiếu về shop mình đang chờ bấm Duyệt nhận hàng. [2026-12-02 Võ Hoàng] Hoàng
+ * chốt: "Đã xong" chỉ còn Đã nhận; thẻ riêng "Từ chối / Huỷ" (phiếu / đề nghị bị từ chối hoặc huỷ, kể cả đề nghị chưa từng có phiếu).
+ */
+export type FlowStage = 'cho-duyet' | 'dang-chuyen' | 'cho-nhan' | 'xong' | 'huy'
 export type FlowFilter = 'all' | FlowStage
 
 export const FLOW_FILTERS: { value: FlowFilter; label: string }[] = [
@@ -18,6 +21,7 @@ export const FLOW_FILTERS: { value: FlowFilter; label: string }[] = [
   { value: 'dang-chuyen', label: 'Đang chuyển' },
   { value: 'cho-nhan', label: 'Chờ nhận' },
   { value: 'xong', label: 'Đã xong' },
+  { value: 'huy', label: 'Từ chối / Huỷ' },
 ]
 
 export type FlowRow = {
@@ -53,7 +57,8 @@ const str = (v: unknown) => (v == null ? '' : String(v).trim())
 
 /** Bước của phiếu chuyển kho (sổ website: xuất 0 = chưa duyệt xuất; nhận 0 chưa nhận / 1 đã nhận / 2 từ chối — KHO01 đổi về cùng khuôn). */
 export function ticketStage(t: TransferTicket): FlowStage {
-  if (t.state === 'rejected' || (t.import_status ?? 0) > 0) return 'xong'
+  if (t.state === 'rejected' || t.import_status === 2) return 'huy'
+  if (t.import_status === 1) return 'xong'
   if (t.export_status === 0) return 'cho-duyet'
   if (t.direction === 'in' && t.can_approve) return 'cho-nhan'
   if (t.state === 'pending' || t.import_status === 0) return 'dang-chuyen'
@@ -65,7 +70,7 @@ export function requestStage(status: unknown): FlowStage {
   const s = String(status ?? '').toLowerCase()
   if (s === 'pending' || s === 'draft') return 'cho-duyet'
   if (s === 'approved' || s === 'converted') return 'dang-chuyen'
-  return 'xong'
+  return 'huy' // rejected / cancelled
 }
 
 /** Đi → Về của phiếu: phiếu xuất thì shop mình → nơi đối ứng, phiếu nhận thì ngược lại. */
@@ -150,7 +155,7 @@ export function buildFlow(
 }
 
 export function flowCounts(rows: readonly FlowRow[]): Record<FlowFilter, number> {
-  const c: Record<FlowFilter, number> = { all: rows.length, 'cho-duyet': 0, 'dang-chuyen': 0, 'cho-nhan': 0, xong: 0 }
+  const c: Record<FlowFilter, number> = { all: rows.length, 'cho-duyet': 0, 'dang-chuyen': 0, 'cho-nhan': 0, xong: 0, huy: 0 }
   for (const r of rows) c[r.stage]++
   return c
 }

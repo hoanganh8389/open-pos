@@ -130,7 +130,7 @@ export default function ChuyenKhoPage() {
         </>
       }
     >
-      <div role="group" aria-label="Lọc nhanh" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div role="group" aria-label="Lọc nhanh" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {FLOW_FILTERS.map((f) => {
           const alert = f.value === 'cho-nhan' && counts['cho-nhan'] > 0
           const active = filter === f.value

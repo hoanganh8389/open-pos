@@ -20,7 +20,7 @@ vi.mock('@/api/client', async (orig) => ({
 }))
 
 const { useSession } = await import('@/api/session')
-const { buildFlow, filterFlow, flowCounts, isoDay, ticketStage } = await import('./flow')
+const { buildFlow, filterFlow, flowCounts, isoDay, requestStage, ticketStage } = await import('./flow')
 const { default: ChuyenKhoPage } = await import('./ChuyenKhoPage')
 
 const ticket = (over: Partial<TransferTicket> = {}): TransferTicket => ({
@@ -55,16 +55,24 @@ describe('ghép đề nghị ↔ phiếu', () => {
     expect(far[0]).toMatchObject({ transferCode: 'CK2600099', transferId: 99, label: 'Đã duyệt · phiếu CK2600099', stage: 'dang-chuyen' })
   })
 
-  it('bước của phiếu: nháp → chờ duyệt; về shop chờ bấm nhận → chờ nhận; đã nhận / từ chối → xong; ngày sổ website dd/mm/yyyy', () => {
+  it('bước của phiếu: nháp → chờ duyệt; về shop chờ bấm nhận → chờ nhận; đã nhận → xong; từ chối / huỷ → thẻ riêng; ngày sổ website dd/mm/yyyy', () => {
     expect(ticketStage(ticket({ export_status: 0, can_approve: false, direction: 'out' }))).toBe('cho-duyet')
     expect(ticketStage(ticket())).toBe('cho-nhan')
     expect(ticketStage(ticket({ state: 'approved', import_status: 1 }))).toBe('xong')
-    expect(ticketStage(ticket({ state: 'rejected', import_status: 2 }))).toBe('xong')
+    expect(ticketStage(ticket({ state: 'rejected', import_status: 2 }))).toBe('huy')
+    expect(requestStage('rejected')).toBe('huy')
+    expect(requestStage('cancelled')).toBe('huy')
     expect(ticketStage(ticket({ state: 'approved', direction: 'out', can_approve: false, import_status: 0 }))).toBe('dang-chuyen')
     expect(isoDay('25/11/2026')).toBe('2026-11-25')
-    const rows = buildFlow([], [ticket(), ticket({ ledger_id: 2, code: 'B', state: 'approved', import_status: 1 })], { me: 'X' })
-    expect(flowCounts(rows)).toEqual({ all: 2, 'cho-duyet': 0, 'dang-chuyen': 0, 'cho-nhan': 1, xong: 1 })
+    const rows = buildFlow(
+      // Đề nghị bị từ chối chưa từng có phiếu cũng vào "Từ chối / Huỷ".
+      [req({ po_id: 5, po_code: 'DN5', status: 'rejected', transfer_id: 0, transfer_code: '' })],
+      [ticket(), ticket({ ledger_id: 2, code: 'B', state: 'approved', import_status: 1 }), ticket({ ledger_id: 3, code: 'C', state: 'rejected', import_status: 2 })],
+      { me: 'X' },
+    )
+    expect(flowCounts(rows)).toEqual({ all: 4, 'cho-duyet': 0, 'dang-chuyen': 0, 'cho-nhan': 1, xong: 1, huy: 2 })
     expect(filterFlow(rows, 'xong').map((r) => r.transferCode)).toEqual(['B'])
+    expect(filterFlow(rows, 'huy').map((r) => r.requestCode || r.transferCode).sort()).toEqual(['C', 'DN5'])
   })
 })
 
