@@ -50,6 +50,25 @@ if (class_exists('TGS_POS_Shop_Theme')) {
     check('GET shop-theme', $st === 200 && !empty($d['themes']) && isset($d['saved'], $d['defaultKey']), wp_json_encode($d));
     [$st, $d] = req('POST', '/shop-theme', ['theme' => 'khong-co-that']);
     check('khoá lạ → mặc định', $st === 200 && $d['saved'] === TGS_POS_Shop_Theme::DEFAULT_KEY, wp_json_encode($d));
+    // [2026-12-02 Võ Hoàng] Tên "Cổ điển" (bỏ HTsoft, giữ khoá co_dien) + 3 giao diện dịp lễ có tệp CSS và ảnh xem trước (đóng góp)
+    $by = [];
+    foreach ($d['themes'] as $t) $by[$t['key']] = $t;
+    check('co_dien giữ khoá, tên "Cổ điển"', ($by['co_dien']['label'] ?? '') === 'Cổ điển', wp_json_encode($by['co_dien'] ?? null));
+    $all = TGS_POS_Shop_Theme::themes();
+    $base = dirname(__DIR__);
+    foreach (['van_hoa_viet_nam' => 'Ngày Văn hoá Việt Nam', 'noel' => 'Noel', 'tet_am_lich' => 'Tết Âm lịch'] as $k => $label) {
+        $t = $all[$k] ?? [];
+        check("giao diện $k", ($by[$k]['label'] ?? '') === $label && is_file($base . '/templates/front/partials/shop-theme/' . ($t['file'] ?? '-'))
+            && is_file($base . '/assets/images/' . ($t['preview'] ?? '-')) && str_ends_with((string) ($by[$k]['previewUrl'] ?? ''), (string) $t['preview']), wp_json_encode($by[$k] ?? null));
+        [$st, $d3] = req('POST', '/shop-theme', ['theme' => $k]);
+        check("lưu $k", $st === 200 && $d3['saved'] === $k && get_option(TGS_POS_Shop_Theme::OPTION) === $k, wp_json_encode($d3));
+        ob_start();
+        $_GET['shop_theme'] = $k;
+        TGS_POS_Shop_Theme::render();
+        unset($_GET['shop_theme']);
+        $css = (string) ob_get_clean();
+        check("CSS $k nằm dưới class giao diện", str_contains($css, '.' . $t['shell_class'] . '::before') && !preg_match('/^\s*\.pos-compact-/m', $css), substr($css, 0, 200));
+    }
     if ($old_theme === null) delete_option(TGS_POS_Shop_Theme::OPTION); else update_option(TGS_POS_Shop_Theme::OPTION, $old_theme, false);
 } else {
     echo "SKIP shop-theme: thiếu TGS_POS_Shop_Theme\n";
