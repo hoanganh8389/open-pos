@@ -3,6 +3,8 @@
 // là dòng riêng (Đề nghị = —), đề nghị chưa có phiếu thì Phiếu CK = —. Đường dẫn cũ pos-internal-transfers / pos-transfer-request mở màn
 // này. Mở một dòng: chi tiết đề nghị + chi tiết phiếu, thao tác giữ như hai màn cũ (Sửa đề nghị; nhập thực nhận + Duyệt nhận hàng / Từ
 // chối; shop chưa nối kế toán: Duyệt xuất, Hủy phiếu, Khôi phục… như sổ website) (đóng góp)
+// [2026-12-02 Võ Hoàng] Đổi tên màn thành "Phiếu chuyển kho"; "Tạo đề nghị" / "Sửa" mở form đề nghị trong MODAL (cùng khuôn "Tạo phiếu
+// xuất điều chỉnh mới") thay cho tab form — lưu xong đóng modal, danh sách tự làm mới (đóng góp)
 import { useMemo, useState } from 'react'
 import { ArrowLeft, Filter, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -23,12 +25,17 @@ import { FLOW_FILTERS, buildFlow, filterFlow, flowCounts, flowSheetRows, qtyText
 import { dmy, isoOffset, num } from './khoChuyen'
 import { AskDialog, Pager, StateBadge } from './parts'
 import { RequestPart } from './RequestDetail'
-import { openRequestForm } from './requestForm'
 import { TransferPart } from './TransferDetail'
 import { TransferLogButton } from './TransferLogButton'
+import { TransferRequestFormDialog } from './TransferRequestFormPage'
 
 const PER_PAGE = 50
 const COLS = 7
+/** [2026-12-02 Võ Hoàng] Tên màn / tab / mục menu (đóng góp) */
+const CHUYEN_KHO_TITLE = 'Phiếu chuyển kho'
+
+/** Đề nghị đang mở trong modal form: editId 0 = tạo mới. */
+type FormTarget = { editId: number; code?: string | null }
 
 /** Tên shop đang đăng nhập (chi nhánh kế toán) cho cột Đi → Về của phiếu; sổ website không có thì "Shop này". */
 function useMyShop(): string {
@@ -46,6 +53,7 @@ export default function ChuyenKhoPage() {
   const [page, setPage] = useState(1)
   const [open, setOpen] = useState<FlowRow | null>(null)
   const [cleanup, setCleanup] = useState(false)
+  const [form, setForm] = useState<FormTarget | null>(null)
   const me = useMyShop()
   const kt = transferReady()
   const list = useTransferFlow(range.from, range.to)
@@ -76,11 +84,19 @@ export default function ChuyenKhoPage() {
     }
   }
 
-  if (open) return <FlowDetail row={open} onBack={() => setOpen(null)} />
+  const formDialog = form && <TransferRequestFormDialog key={form.editId} editId={form.editId} code={form.code} onClose={() => setForm(null)} />
+
+  if (open)
+    return (
+      <>
+        <FlowDetail row={open} onBack={() => setOpen(null)} onEdit={(editId, code) => setForm({ editId, code })} />
+        {formDialog}
+      </>
+    )
 
   return (
     <PageShell
-      title="Chuyển kho"
+      title={CHUYEN_KHO_TITLE}
       note={
         kt
           ? 'Mỗi dòng là một lần chuyển: đề nghị điều chuyển → kế toán duyệt thành phiếu chuyển kho (KHO01) → shop nhận kiểm hàng, bấm Duyệt nhận hàng.'
@@ -88,7 +104,7 @@ export default function ChuyenKhoPage() {
       }
       actions={
         <>
-          <Button size="sm" onClick={() => openRequestForm()}>
+          <Button size="sm" onClick={() => setForm({ editId: 0 })}>
             <Plus /> Tạo đề nghị
           </Button>
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
@@ -198,7 +214,7 @@ export default function ChuyenKhoPage() {
                       variant="outline"
                       onClick={(e) => {
                         e.stopPropagation()
-                        openRequestForm(r.request!.po_id, r.request!.po_code)
+                        setForm({ editId: Number(r.request!.po_id) || 0, code: r.request!.po_code })
                       }}
                     >
                       <Pencil /> Sửa
@@ -239,16 +255,17 @@ export default function ChuyenKhoPage() {
           toast.success(r.message || 'Đã xóa dữ liệu.')
         }}
       />
+      {formDialog}
     </PageShell>
   )
 }
 
 /** Chi tiết một lần chuyển: phần đề nghị (nếu có) rồi phần phiếu chuyển kho (nếu đã có phiếu). Thao tác phiếu xong → về danh sách. */
-function FlowDetail({ row, onBack }: { row: FlowRow; onBack: () => void }) {
+function FlowDetail({ row, onBack, onEdit }: { row: FlowRow; onBack: () => void; onEdit: (editId: number, code?: string | null) => void }) {
   const title = [row.requestCode && `Đề nghị ${row.requestCode}`, row.transferCode && `Phiếu ${row.transferCode}`].filter(Boolean).join(' · ')
   return (
     <PageShell
-      title={`Chuyển kho · ${title}`}
+      title={`${CHUYEN_KHO_TITLE} · ${title}`}
       note={
         <>
           {row.from} → {row.to} ·{' '}
@@ -259,11 +276,11 @@ function FlowDetail({ row, onBack }: { row: FlowRow; onBack: () => void }) {
       }
       actions={
         <Button size="sm" variant="outline" onClick={onBack}>
-          <ArrowLeft /> Danh sách chuyển kho
+          <ArrowLeft /> Danh sách phiếu chuyển kho
         </Button>
       }
     >
-      {row.request && <RequestPart id={Number(row.request.po_id)} />}
+      {row.request && <RequestPart id={Number(row.request.po_id)} onEdit={onEdit} />}
       {row.transferId > 0 ? (
         <TransferPart id={row.transferId} onDone={onBack} />
       ) : (

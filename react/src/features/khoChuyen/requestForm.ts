@@ -53,8 +53,8 @@ export function openRequestForm(editId?: number | string, code?: string | null) 
 /** Nút "Danh sách phiếu": trong máy bán chỉ chuyển sang tab danh sách (form vẫn giữ); ngoài máy bán thì chuyển trang. */
 export function openList() {
   if (inTabHost()) {
-    // [2026-12-02 Võ Hoàng] danh sách là màn "Chuyển kho" (gộp) (đóng góp)
-    pageTabs.open('Chuyển kho', { route: 'internal-transfers' })
+    // [2026-12-02 Võ Hoàng] danh sách là màn "Phiếu chuyển kho" (gộp) — cùng tên với mục menu (đóng góp)
+    pageTabs.open('Phiếu chuyển kho', { route: 'internal-transfers' })
     return
   }
   window.location.assign(`${ROUTER_BASENAME.replace(/\/$/, '')}/internal-transfers/`)
