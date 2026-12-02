@@ -47,9 +47,10 @@ describe('SalesReportPage', () => {
     // 200.000 + 50.000 + 100.000; thuế 8% tách ngược từng dòng.
     expect(screen.getByTestId('tong-amount')).toHaveTextContent('350.000')
     expect(screen.getByTestId('tong-revenue')).toHaveTextContent('350.000')
-    expect(screen.getByTestId('tong-baseQty')).toHaveTextContent('4')
-    expect(screen.getByTestId('tong-tax')).toHaveTextContent('25.926')
-    expect(screen.getByTestId('tong-beforeTax')).toHaveTextContent('324.074')
+    // Cột SL theo ĐVT bán ra không cộng ở chân bảng (khác ĐVT cộng chung không có nghĩa); không còn cột Thuế / Trước thuế.
+    expect(screen.getByTestId('tong-saleQty')).toHaveTextContent(/^$/)
+    expect(screen.queryByTestId('tong-tax')).toBeNull()
+    expect(screen.queryByTestId('tong-beforeTax')).toBeNull()
     expect(t.getAllByText('Chị Lan')).toHaveLength(2)
     expect(t.getAllByText(GROUP_A)).toHaveLength(2)
     expect(t.getByText(GROUP_B)).toBeInTheDocument()
@@ -65,10 +66,17 @@ describe('SalesReportPage', () => {
     fireEvent.change(screen.getByLabelText('Loại báo cáo'), { target: { value: 'return' } })
     const t = await table()
     await waitFor(() => expect(t.getByText('S1.B00001')).toBeInTheDocument())
-    expect(t.getByText('NTH1')).toBeInTheDocument()
+    // Không còn cột Lý do (NTH1); Loại Trả hàng không có cột Trả lại.
+    expect(t.queryByText('NTH1')).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'Trả lại' })).toBeNull()
     expect(screen.getByTestId('tong-revenue')).toHaveTextContent('-100.000')
     fireEvent.change(screen.getByLabelText('Loại báo cáo'), { target: { value: 'all' } })
     await waitFor(() => expect(t.getByText('4 dòng hàng')).toBeInTheDocument())
+    // Tất cả: có cột Trả lại (ngay sau Phiếu), dòng phiếu hoàn ghi "Có".
+    const heads = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim()).filter(Boolean)
+    expect(heads.indexOf('Trả lại')).toBe(heads.indexOf('Phiếu') + 1)
+    const retRow = t.getByText('S1.B00001').closest('tr')!
+    expect(within(retRow).getAllByRole('cell')[heads.indexOf('Trả lại')]).toHaveTextContent('Có')
     expect(screen.getByTestId('tong-revenue')).toHaveTextContent('250.000')
     fireEvent.change(screen.getByLabelText('Lọc mã hàng'), { target: { value: SKU_B } })
     await waitFor(() => expect(t.getByText('1 dòng hàng khớp lọc cột (trang này)')).toBeInTheDocument())
@@ -107,6 +115,25 @@ describe('SalesReportPage', () => {
     // STT nối tiếp qua trang.
     await waitFor(() => expect(t.getByText('501')).toBeInTheDocument())
     expect(pages).toContain('2')
+  })
+
+  // [2026-12-02 Võ Hoàng] Báo cáo bán hàng gọn: bỏ Lý do / Trả lại / Shop bán gốc / Thuế / Trước thuế; 1 cột SL + 1 cột ĐVT theo ĐVT bán ra (đóng góp)
+  it('cột gọn: đúng 1 cột SL + 1 cột ĐVT theo ĐVT bán ra (Thùng), bỏ Lý do / Trả lại / Shop bán gốc / Thuế / Trước thuế', async () => {
+    seed([order('o3', { code: 'S1BT00003', date: today, lines: [line('l4', { sku: SKU_B, qty: 2, price: 1_200_000, unit: 'Thùng', ratio: 24 })] })])
+    renderPage(<SalesReportPage />)
+    const t = await table()
+    await waitFor(() => expect(t.getByText('S1BT00003')).toBeInTheDocument())
+    const heads = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim()).filter(Boolean)
+    expect(heads).toEqual(['STT', 'Mã hàng', 'Tên hàng', 'Nhóm', 'Ngày', 'Phiếu', 'SL', 'ĐVT', 'Đơn giá', 'Chiết khấu', 'Thành tiền', 'Doanh thu', 'Nhân viên', 'Mã NV', 'Khách hàng', 'Điện thoại', 'Thanh toán', 'Số lô', 'Hạn dùng', 'Kênh', 'Ghi chú'])
+    // Mặc định Loại = Bán hàng: không có cột Trả lại.
+    for (const gone of ['Lý do', 'Trả lại', 'Shop bán gốc', 'Thuế', 'Trước thuế', 'SL ĐVT CB', 'ĐVT CB', 'ĐVT MR', 'SL ĐVT MR']) expect(heads).not.toContain(gone)
+    // Dòng bán 2 Thùng (quy đổi 48 Lon): SL = 2, ĐVT = Thùng, Đơn giá = giá một Thùng.
+    const row = t.getByText('S1BT00003').closest('tr')!
+    const cells = within(row).getAllByRole('cell').map((c) => c.textContent)
+    expect(cells[heads.indexOf('SL')]).toBe('2')
+    expect(cells[heads.indexOf('ĐVT')]).toBe('Thùng')
+    expect(cells[heads.indexOf('Đơn giá')]).toBe('1.200.000')
+    expect(screen.getByTestId('tong-amount')).toHaveTextContent('2.750.000')
   })
 
   it('khoảng ngày quá 92 ngày: báo ở thanh lọc, không gọi máy chủ', async () => {
