@@ -42,9 +42,10 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                 'section' => 'Kho vận',
                 'items' => [
                     ['key' => 'expiring', 'label' => 'Tồn kho', 'url' => home_url('pos-expiring'), 'icon' => 'calendar-alert'],
-                    ['key' => 'internal_transfers', 'label' => 'Phiếu nội bộ', 'url' => home_url('pos-internal-transfers'), 'icon' => 'swap'],
+                    // [2026-12-02 Võ Hoàng] "Phiếu nội bộ" + "Đề nghị điều chuyển" gộp thành một mục "Chuyển kho" (màn React theo luồng); trang
+                    // pos-transfer-request vẫn mở được (máy bán chuyển sang màn gộp) (đóng góp)
+                    ['key' => 'internal_transfers', 'label' => 'Chuyển kho', 'url' => home_url('pos-internal-transfers'), 'icon' => 'swap'],
                     ['key' => 'transfer_log', 'label' => 'Nhật ký chuyển kho', 'url' => home_url('pos-internal-transfers') . '#nhat-ky', 'icon' => 'chart'],
-                    ['key' => 'transfer_request', 'label' => 'Đề nghị điều chuyển', 'url' => home_url('pos-transfer-request'), 'icon' => 'swap'],
                     ['key' => 'adjustment_export', 'label' => 'Xuất điều chỉnh', 'url' => home_url('pos-adjustment-export'), 'icon' => 'arrow-up-box'],
                 ],
             ],

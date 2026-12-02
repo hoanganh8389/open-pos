@@ -60,6 +60,10 @@ export function toTicket(p: Phieu): TransferTicket {
     partner_name: otherName, partner_code: same || otherName === other ? '' : other,
     partner_role: same ? 'Cùng shop' : inbound ? 'Shop gửi' : 'Shop nhận',
     ticket_date: p.docDate, note: p.note, line_count: p.lines.length, total_quantity: p.totalQty,
+    // [2026-12-02 Võ Hoàng] Màn Chuyển kho (gộp) xếp bước như sổ website: xuất 0 = chưa xuất (nháp → "Chờ duyệt"); nhận 0 = chưa nhận,
+    // 1 = đã nhận, 2 = từ chối / huỷ (đóng góp)
+    export_status: p.status === 'draft' ? 0 : 1,
+    import_status: p.status === 'received' ? 1 : p.status === 'rejected' || p.status === 'cancelled' ? 2 : 0,
     ...state(p, inbound),
     can_approve: act, can_reject: act, can_restore: false, can_unapprove: false, can_edit_note: false,
     action_label: act ? 'Duyệt nhận hàng' : undefined,

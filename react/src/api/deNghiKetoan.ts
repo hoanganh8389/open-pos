@@ -62,6 +62,8 @@ const toRow = (p: Phieu): TransferRequestRow => ({
   request_blog_name: branchName(p.branchCode), transfer_blog_name: branchName(p.branchCode), receive_blog_name: p.toBranchName,
   htsoft_branch_to_code: p.toBranchCode, htsoft_branch_to_name: p.toBranchName, total_items: p.totalItems, total_quantity: p.totalQty,
   note: p.note, created_at: p.createdAt, editable: editable(p), transfer_code: p.transfer?.docNo ?? '',
+  // [2026-12-02 Võ Hoàng] Khoá nối đề nghị ↔ phiếu chuyển kho của màn Chuyển kho (gộp): `transfer.id` = id phiếu KHO01 kế toán ghi lúc duyệt (đóng góp)
+  transfer_id: p.transfer?.id ? Number(p.transfer.id) : 0,
 })
 
 const has = (v: unknown, needle?: string) => !needle?.trim() || String(v ?? '').toLowerCase().includes(needle.trim().toLowerCase())
