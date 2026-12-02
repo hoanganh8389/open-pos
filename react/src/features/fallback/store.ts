@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { ApiError } from '@/api/client'
+import { ApiError, api } from '@/api/client'
 import { submitOrder } from '@/api/orders'
 import type { Order, OrderDraft } from '@/api/types'
 import { BOOT } from '@/app/boot'
@@ -16,8 +16,13 @@ const QUEUE_KEY = 'fallbackQueue'
 
 export type QueuedOrder = { key: string; draft: OrderDraft; order: Order; wpSaved: boolean; tries: number; queuedAt: string }
 
+/** [2026-12-01 01:50 PM Võ Hoàng] NT-BH-077: kết quả một lượt gửi bù — số đơn gửi được, còn lại, số đơn máy chủ nhận nhưng chờ quản lý duyệt (biên nhận). */
+export type ReplayResult = { sent: number; left: number; pending: number; reasons: string[] }
+
 type FallbackState = {
   active: boolean
+  /** NT-BH-077 (L6): gửi bù bị 401 mà không xin lại được phiên → dải báo "tải lại trang (F5)". */
+  authExpired: boolean
   manual: boolean
   failures: number
   queue: QueuedOrder[]
@@ -26,7 +31,7 @@ type FallbackState = {
   noteSuccess: () => void
   setActive: (on: boolean, manual?: boolean) => void
   enqueue: (q: QueuedOrder) => Promise<void>
-  replay: () => Promise<{ sent: number; left: number }>
+  replay: () => Promise<ReplayResult>
   load: () => Promise<void>
 }
 
@@ -59,6 +64,7 @@ export async function saveToWp(order: Order, context: { saleSourceName?: string;
 
 export const useFallback = create<FallbackState>((set, get) => ({
   active: false,
+  authExpired: false,
   manual: false,
   failures: 0,
   queue: [],
@@ -80,18 +86,42 @@ export const useFallback = create<FallbackState>((set, get) => ({
   },
 
   replay: async () => {
-    if (get().replaying) return { sent: 0, left: get().queue.length }
+    if (get().replaying) return { sent: 0, left: get().queue.length, pending: 0, reasons: [] }
     set({ replaying: true })
     let sent = 0
+    let pending = 0
+    const reasons: string[] = []
+    const drop = async (id: string) => {
+      sent++
+      const queue = get().queue.filter((x) => x.draft.id !== id)
+      set({ queue, authExpired: false })
+      await persist(queue)
+    }
     try {
       for (const q of [...get().queue]) {
         try {
-          await submitOrder(q.draft, q.key, { retryDelaysMs: [] })
-          sent++
-          const queue = get().queue.filter((x) => x.draft.id !== q.draft.id)
-          set({ queue })
-          await persist(queue)
+          const r = await submitOrder(q.draft, q.key, { retryDelaysMs: [] })
+          // NT-BH-077: biên nhận nghiệp vụ — máy chủ nhận đơn nhưng lệch (khuyến mại bản cũ, tính lại khác…) → chờ quản lý duyệt.
+          const rv = (r.order as { offlineReview?: { outcome?: string; reasons?: { message?: string }[] } }).offlineReview
+          if (rv?.outcome === 'pending_approval') {
+            pending++
+            reasons.push(...(rv.reasons ?? []).map((x) => x.message ?? '').filter(Boolean))
+          }
+          await drop(q.draft.id)
         } catch (e) {
+          // NT-BH-077 (L6): hết phiên, xin vé mới không được → dừng, báo tải lại trang (không tăng số lần thử từng đơn).
+          if (e instanceof ApiError && e.status === 401) {
+            set({ authExpired: true })
+            break
+          }
+          // Cùng mã đơn đã có ở kế toán (lần gửi trước khi bật dự phòng đã tới nơi; nội dung khác vì thêm giờ bán mất mạng) → coi như đã gửi.
+          if (e instanceof ApiError && (e.code === 'ORDER_ID_REUSED' || e.code === 'IDEMPOTENCY_MISMATCH')) {
+            const found = await api.get(`/pos/orders/${q.draft.id}`).then(() => true, () => false)
+            if (found) {
+              await drop(q.draft.id)
+              continue
+            }
+          }
           // Kế toán vẫn chết → dừng, lần sau thử lại. Bị từ chối hẳn (lỗi dữ liệu) → giữ lại để xử lý tay.
           set({ queue: get().queue.map((x) => (x.draft.id === q.draft.id ? { ...x, tries: x.tries + 1 } : x)) })
           if (!(e instanceof ApiError) || e.retryable) break
@@ -102,7 +132,7 @@ export const useFallback = create<FallbackState>((set, get) => ({
     }
     const left = get().queue.length
     if (sent > 0 && left === 0 && !get().manual) set({ active: false, failures: 0 })
-    return { sent, left }
+    return { sent, left, pending, reasons }
   },
 
   load: async () => {

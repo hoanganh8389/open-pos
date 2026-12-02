@@ -9,6 +9,7 @@ import { AddCustomerDialog } from '@/features/customer/AddCustomerDialog'
 import { isLocked } from '@/features/cart/cartLogic'
 import { useActiveTab, useCart } from '@/features/cart/store'
 import { PosButton, PosField, PosIconButton, PosInput, PosLabel } from '@/shared/ui/pos'
+import { useFallback } from '@/features/fallback/store'
 import { useOpenPage } from '../header/openPage'
 
 // Ô "Khách hàng" giống màn POS cũ (.pos-compact-customer-search + .pos-compact-customer-dropdown): gõ SĐT / tên → danh sách;
@@ -36,6 +37,11 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
   const results = search.data ?? []
   const phone = normalizePhone(q)
   const notFound = !search.isFetching && search.data !== undefined && results.length === 0
+  // [2026-12-01 02:00 PM Võ Hoàng] NT-BH-077 (L7, chốt câu 3): không tra được khách (mất mạng / dự phòng) → ghi khách theo SĐT kèm đơn;
+  // gửi bù máy chủ khớp khách theo SĐT và tích điểm. Lúc mất mạng không đổi điểm / voucher (useCheckout chặn).
+  const fallback = useFallback((s) => s.active)
+  const [offlineName, setOfflineName] = useState('')
+  const offline = !tab.customer && (fallback || !!search.error) && isFullPhone(phone)
 
   function choose(c: Customer) {
     setCustomer({ id: c.id, name: c.name, phone: c.phone, ...(c.taxCode ? { taxCode: c.taxCode } : {}), birthday: c.birthday ?? null, memberLevel: c.memberLevel ?? null })
@@ -72,7 +78,7 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
   }
 
   const c = tab.customer
-  const shown = c ? `${c.name}${c.phone ? ` · ${c.phone}` : ''}${!c.id ? ' (khách mới)' : ''}` : q
+  const shown = c ? `${c.name || 'Khách'}${c.phone ? ` · ${c.phone}` : ''}${!c.id ? (c.name ? ' (khách mới)' : ' (ghi theo SĐT)') : ''}` : q
   return (
     <PosField className="customer-search-container">
       <div className="pos-compact-customer-label-row">
@@ -207,6 +213,25 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
         )}
       </div>
       {search.error && <p className="pos-cart-tax-missing">{search.error.message}</p>}
+      {offline && !locked && (
+        <form
+          className="pos-compact-customer-dropdown__create"
+          aria-label="Ghi khách theo SĐT khi mất mạng"
+          onSubmit={(e) => {
+            e.preventDefault()
+            setCustomer({ name: offlineName.trim(), phone })
+            setOfflineName('')
+            reset()
+            setNotice(`Mất mạng: đơn ghi SĐT ${phone} — kế toán khớp khách và tích điểm khi gửi bù. Không đổi điểm / voucher lúc này.`)
+          }}
+        >
+          <PosLabel htmlFor="pos-offline-customer-name">Mất mạng: ghi khách theo SĐT {phone}</PosLabel>
+          <PosInput id="pos-offline-customer-name" placeholder="Tên khách (không bắt buộc)" value={offlineName} onChange={(e) => setOfflineName(e.target.value)} />
+          <PosButton type="submit" variant="dropdown-action-primary">
+            Ghi khách theo SĐT
+          </PosButton>
+        </form>
+      )}
       {notice && <p className="pos-cart-tax-missing" role="status">{notice}</p>}
       {adding && <AddCustomerDialog open initial={q} onClose={() => setAdding(false)} onDone={onAdded} />}
     </PosField>

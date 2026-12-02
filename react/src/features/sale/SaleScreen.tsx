@@ -38,6 +38,9 @@ import { SalePaymentSummary } from './parts/SalePaymentSummary'
 import { ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
 // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao trả trước — nút Giao hàng, phí ship cộng vào tổng phải trả (đóng góp)
 import { DeliveryDialog } from '@/features/delivery/DeliveryDialog'
+import { localBusinessDate } from '@/features/checkout/checkout'
+import { useCodePoolKeeper } from '@/features/fallback/codePool'
+import { useFallback } from '@/features/fallback/store'
 import { bootDelivery, deliveryFee } from '@/features/delivery/delivery'
 
 // Màn bán hàng — GIAO DIỆN GIỐNG MÀN POS CŨ (15/11/2026, tgs_pos templates/front/pos-layout-tailwind.php, bố cục "compact"):
@@ -57,6 +60,9 @@ type PayMode = 'cash' | 'split' | 'qr'
 
 export default function SaleScreen() {
   const boot = useBootstrap()
+  // [2026-12-01 02:05 PM Võ Hoàng] NT-BH-077 (L4): giữ sẵn dải số phiếu thật khi có mạng + ca đang mở (bill dự phòng in số thật).
+  const fallbackOn = useFallback((s) => s.active)
+  useCodePoolKeeper(boot.data?.branch.code, !!boot.data?.openShift, !fallbackOn && !boot.isError, localBusinessDate())
   const searchRef = useRef<HTMLInputElement>(null)
   const customerRef = useRef<HTMLInputElement>(null)
   const ready = useCart((s) => s.ready)
@@ -354,6 +360,12 @@ export default function SaleScreen() {
                     onFallbackSell={() => checkout.sellAttemptInFallback(tab, priced)}
                     onResend={() => checkout.resend(tab)}
                   />
+                )}
+                {/* NT-BH-077 (L3): khuyến mại theo kết quả lưu lúc mất mạng / không tính được — báo rõ trên giỏ. */}
+                {promos.offlineNote && (
+                  <p role="status" className="pos-cart-tax-missing" data-testid="offline-promo-note">
+                    {promos.offlineNote}
+                  </p>
                 )}
                 <LegacyCartTable priced={priced} />
               </>

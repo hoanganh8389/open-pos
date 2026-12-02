@@ -3,6 +3,7 @@ import type { LoyaltyVoucherDto, ManualDiscount, OrderDraft, Product, ReturnDraf
 import { productUnits } from '@/features/catalog/productUnits'
 import type { ShopVoucher } from '@/features/voucher/shopVoucher'
 import type { TabDelivery } from '@/features/delivery/delivery'
+import type { PricedTab } from '@/features/promotions/pricing'
 
 // Giỏ hàng nhiều tab hoá đơn (docs 07 §3). Toàn hàm thuần: nhận state, trả state mới — store và test dùng chung.
 // - Mỗi tab mang một id = id đơn (UUID v7) gửi lên server, cố định cho tới khi thanh toán xong hoặc xoá giỏ.
@@ -88,7 +89,8 @@ export type InvoiceTab = {
    * Lần bấm thanh toán đang dở: giữ cả key và nguyên đơn đã gửi, để mở lại trình duyệt vẫn gửi lại
    * ĐÚNG request cũ (khác một byte là server trả IDEMPOTENCY_MISMATCH).
    */
-  checkoutAttempt?: { idempotencyKey: string; draft: OrderDraft; startedAt: number }
+  // [2026-12-01 01:30 PM Võ Hoàng] NT-BH-077 (L2): giữ bảng tính lúc bấm thanh toán — bán dự phòng từ lần thử này dựng đơn tạm đúng tiền đã thu.
+  checkoutAttempt?: { idempotencyKey: string; draft: OrderDraft; startedAt: number; priced?: PricedTab }
   /** Đổi hàng (#22): phiếu hoàn đi cùng đơn này; `credit` = tiền hàng trả, trừ vào tổng khi thanh toán (đối trừ). */
   exchange?: TabExchange
   /** [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao trả trước — người nhận, SĐT, địa chỉ, phí ship (thu đủ trước, không nợ). */
@@ -335,8 +337,8 @@ export function resetTab(state: CartState, tabId: string, now: number): CartStat
   }
 }
 
-export function startCheckout(state: CartState, tabId: string, idempotencyKey: string, draft: OrderDraft, now: number): CartState {
-  return updateTab(state, tabId, now, (t) => ({ ...t, checkoutAttempt: { idempotencyKey, draft, startedAt: now } }))
+export function startCheckout(state: CartState, tabId: string, idempotencyKey: string, draft: OrderDraft, now: number, priced?: PricedTab): CartState {
+  return updateTab(state, tabId, now, (t) => ({ ...t, checkoutAttempt: { idempotencyKey, draft, startedAt: now, ...(priced ? { priced } : {}) } }))
 }
 
 export function endCheckoutAttempt(state: CartState, tabId: string, now: number): CartState {

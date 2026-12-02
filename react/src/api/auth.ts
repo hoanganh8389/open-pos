@@ -1,5 +1,6 @@
 import { BOOT } from '@/app/boot'
-import { CORE_BASE, KETOAN_MODULE, api } from './client'
+import { CORE_BASE, KETOAN_MODULE, api, setReauth } from './client'
+import { WP_REST } from './qrGateway'
 import { useSession } from './session'
 import type { AuthTokens } from './types'
 
@@ -24,6 +25,31 @@ export async function exchangeTicket(ticket: string): Promise<void> {
   const { data } = await api.post<KetoanLogin>('/auth/wp-sso', { ticket }, { anonymous: true, base: CORE_BASE })
   useSession.getState().signIn(fromKetoanLogin(data, BOOT?.branchCode ?? null))
 }
+
+/**
+ * [2026-12-01 01:40 PM Võ Hoàng] NT-BH-077 (L6): vé SSO mới của người đang đăng nhập website (`GET /wp-json/tgs-pos/v1/ticket`, cookie + nonce).
+ * Vé trong trang vỏ chỉ sống 60 giây: F5 lúc kế toán mất thì đổi vé hỏng, kế toán sống lại phải xin vé mới thay vì bắt F5.
+ */
+export async function fetchWpTicket(): Promise<string | null> {
+  try {
+    const url = new URL(`${WP_REST.replace(/\/?$/, '/')}tgs-pos/v1/ticket`, globalThis.location?.origin ?? 'http://localhost').href
+    const res = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json', ...(BOOT?.wpNonce ? { 'X-WP-Nonce': BOOT.wpNonce } : {}) } })
+    if (!res.ok) return null
+    const body = (await res.json()) as { ticket?: unknown }
+    return typeof body.ticket === 'string' && body.ticket ? body.ticket : null
+  } catch {
+    return null // nuot-loi: website không trả lời
+  }
+}
+
+/** Đổi phiên Core bằng vé mới của website (dùng khi gặp 401). */
+export async function renewKetoanSession(): Promise<boolean> {
+  const ticket = await fetchWpTicket()
+  if (!ticket) return false
+  await exchangeTicket(ticket)
+  return true
+}
+if (KETOAN_MODULE) setReauth(renewKetoanSession)
 
 export function fromKetoanLogin(data: KetoanLogin, branchCode: string | null): AuthTokens {
   return {

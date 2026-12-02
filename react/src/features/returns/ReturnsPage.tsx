@@ -20,6 +20,7 @@ import { PageState } from '@/shared/ui/states'
 import { ReturnDetailDialog } from './ReturnDetailDialog'
 import { ReturnDialog } from './ReturnDialog'
 import { RETURN_FILTER_COLUMNS, returnRow, returnSheetRows, returnSums, type ReturnRow } from './returnRows'
+import { OFFLINE_RETURN, returnErrorMessage } from './returnErrors'
 
 // Lịch sử hoàn hàng giống POS cũ (pos-return-history.php): lọc ngày lấy hết phiếu trong khoảng, rồi lọc từng cột ở hàng dưới
 // tiêu đề ngay trên máy; chân bảng cộng các dòng đang lọc; Xuất Excel đúng các dòng đang lọc; bấm dòng xem chi tiết phiếu.
@@ -50,7 +51,7 @@ export default function ReturnsPage() {
       const o = await api.get<Order>('/pos/orders/lookup', { code: code.trim() })
       setReturning(o.id)
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Không tìm được đơn')
+      toast.error(e instanceof ApiError ? (returnErrorMessage(e.code, e.details) ?? e.message) : 'Không tìm được đơn')
     }
   }
 
@@ -103,7 +104,7 @@ export default function ReturnsPage() {
       <PageState
         ready={!!list.data}
         error={list.error}
-        errorTitle="Không tải được lịch sử hoàn hàng"
+        errorTitle={list.error instanceof ApiError && list.error.code === 'NETWORK_ERROR' ? OFFLINE_RETURN : 'Không tải được lịch sử hoàn hàng'}
         onRetry={() => void list.refetch()}
         loadingText="Đang tải phiếu hoàn…"
         empty={all.length === 0}
