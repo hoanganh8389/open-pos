@@ -1,5 +1,5 @@
 // [2026-11-25 Võ Hoàng] Màn "Tạo / sửa đề nghị chuyển kho" thay trang pos-transfer-request-create (đóng góp)
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { useIsMutating, useQuery } from '@tanstack/react-query'
 import { FileUp, List, Loader2, Save, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -15,6 +15,9 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/compon
 import { LineHeadCells, UnitCell } from '@/shared/ui/LineUnitCells'
 import { stockInUnit } from '@/shared/ui/lineUnits'
 import { Textarea } from '@/components/ui/textarea'
+// [2026-12-03 Võ Hoàng] form chung hai phiếu: bố cục 2 block, ô chỉ đọc xám, mở hộp không tự focus ô đầu (đóng góp)
+import { DocField as Field, DocFormLayout, ReadOnlyInput } from '@/shared/ui/DocFormLayout'
+import { keepDialogFocus } from '@/shared/ui/docForm'
 import { cn } from '@/lib/utils'
 import { DataTable, EmptyRow, PageShell, Section } from '@/shared/ui/page'
 import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
@@ -75,6 +78,8 @@ export function TransferRequestFormDialog({ editId = 0, code, onClose }: { editI
         className="max-h-[90vh] overflow-auto sm:max-w-6xl"
         aria-describedby={undefined}
         onInteractOutside={(e) => e.preventDefault()}
+        // [2026-12-03 Võ Hoàng] mở hộp không tự đặt con trỏ vào ô đầu (ô chỉ đọc) (đóng góp)
+        onOpenAutoFocus={keepDialogFocus}
         onEscapeKeyDown={(e) => {
           if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) e.preventDefault()
         }}
@@ -206,14 +211,15 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
   return (
     // Không dùng <form>: như trang cũ, Enter ở các ô (quét mã, chọn khách) không lưu phiếu.
     <div className="flex flex-col gap-3">
-      <div className="grid gap-3 lg:grid-cols-5">
-        <Section title="Thông tin phiếu" className="lg:col-span-3">
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+      {/* [2026-12-03 Võ Hoàng] bố cục chung DocFormLayout (cùng form Tạo phiếu xuất điều chỉnh); ô chỉ đọc nền xám (đóng góp) */}
+      <DocFormLayout
+        info={
+          <>
             <Field id={`${uid}-src`} label="Chi nhánh gửi (nguồn)">
-              <Input id={`${uid}-src`} value={source} readOnly className="bg-muted" />
+              <ReadOnlyInput id={`${uid}-src`} value={source} />
             </Field>
             <Field id={`${uid}-nv`} label="Nhân viên">
-              <Input id={`${uid}-nv`} value={staff} readOnly placeholder="—" className="bg-muted" />
+              <ReadOnlyInput id={`${uid}-nv`} value={staff} placeholder="—" />
             </Field>
             <Field
               id={`${uid}-branch`}
@@ -238,28 +244,26 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
               />
             </Field>
             <CustomerPicker id={`${uid}-kh`} code={head.khCode} name={head.khName} onPick={(khCode, khName) => set({ khCode, khName })} />
-            <Field id={`${uid}-note`} label="Ghi chú phiếu" className="md:col-span-2 xl:col-span-3">
+            <Field id={`${uid}-note`} label="Ghi chú phiếu" className="md:col-span-2">
               <Textarea id={`${uid}-note`} rows={1} value={head.note} placeholder="Ghi chú bổ sung (nếu có)" onChange={(e) => set({ note: e.target.value })} />
             </Field>
-          </div>
-        </Section>
-
-        <Section
-          title="Tìm sản phẩm"
-          className="self-start lg:col-span-2"
-          actions={
-            <Button type="button" size="sm" variant="outline" onClick={() => setImportOpen(true)}>
-              <FileUp /> Nhập Excel
-            </Button>
-          }
-        >
-          <ProductSearch inputRef={searchRef} onPick={pick} />
-          <Label className="font-normal">
-            <Checkbox checked={allowDup} onCheckedChange={(v) => setAllowDup(v === true)} /> Cho phép trùng mã hàng{' '}
-            <span className="text-xs text-muted-foreground">(dùng cho nhiều lô/HSD)</span>
-          </Label>
-        </Section>
-      </div>
+          </>
+        }
+        searchActions={
+          <Button type="button" size="sm" variant="outline" onClick={() => setImportOpen(true)}>
+            <FileUp /> Nhập Excel
+          </Button>
+        }
+        search={
+          <>
+            <ProductSearch inputRef={searchRef} onPick={pick} />
+            <Label className="font-normal">
+              <Checkbox checked={allowDup} onCheckedChange={(v) => setAllowDup(v === true)} /> Cho phép trùng mã hàng{' '}
+              <span className="text-xs text-muted-foreground">(dùng cho nhiều lô/HSD)</span>
+            </Label>
+          </>
+        }
+      />
 
       <Section label="Dòng hàng">
         <DataTable framed={false} className="max-h-[62vh]">
@@ -341,18 +345,6 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
         search={(sku) => deNghi.products(sku)}
         onImport={(added) => setLines((ls) => [...ls, ...added])}
       />
-    </div>
-  )
-}
-
-function Field({ id, label, hint, className, children }: { id: string; label: string; hint?: ReactNode; className?: string; children: ReactNode }) {
-  return (
-    <div className={cn('flex flex-col gap-1', className)}>
-      <Label htmlFor={id} className="text-xs text-muted-foreground">
-        {label}
-      </Label>
-      {children}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   )
 }
