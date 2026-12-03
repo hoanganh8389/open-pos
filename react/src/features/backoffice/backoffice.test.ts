@@ -11,7 +11,7 @@ import { resetWpBackoffice } from '@/mocks/handlers/group-b/wpBackoffice'
 import { server } from '@/mocks/node'
 import { boardView, dayLabel, heightClass, hourBars, lastOrderText, minutesText, step, widthClass } from './activityLog'
 import { birthday, cskhSheetRows, customerCount, totalQty, viDateTime } from './cskhRows'
-import { contractTitle, describePolicy, policyRow, policySheetRows, policySkus, searchPolicies } from './policyRows'
+import { contractTitle, describePolicy, policyNames, policyRow, policySheetRows, policySkus, runningAt, searchPolicies, splitReason } from './policyRows'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
@@ -71,7 +71,55 @@ describe('chính sách bán hàng (Core) → dòng bảng', () => {
     expect(searchPolicies(rows, '  ')).toHaveLength(2)
     const sheet = policySheetRows(rows)
     expect(sheet[0]![1]).toBe('Mã chính sách')
-    expect(sheet[1]).toEqual([1, 'CTKM-SUA', 1, 'Chương trình bán — tặng hàng', 'Mua 1 SUA-001 tặng 1 SUA-001', '', 'x', '', '', '', 0, 'Mọi chi nhánh', 'Không hạn'])
+    expect(sheet[0]).toEqual(['STT', 'Mã chính sách', 'Tên chương trình', 'Mô tả', 'Điều kiện', 'Áp dụng đồng thời', 'Theo ngày', 'Theo giờ', 'Theo thứ', 'Hoá đơn từ', 'Phạm vi', 'Hiệu lực', 'Bản'])
+    expect(sheet[1]).toEqual([1, 'CTKM-SUA', '', '', '', 'x', '', '', '', 0, 'Mọi chi nhánh', 'Không hạn', 1])
+  })
+
+  // [2026-12-03 Võ Hoàng] Chốt 03/12: tên + mô tả BH18, chỉ chương trình đang chạy, câu tả khuôn bản 2 (trước ra "Mua null tặng null") (đóng góp)
+  it('khuôn bản 2: Mua X tặng Y nhiều mã / nhiều combo / quà lựa chọn, giá riêng từng mã, combo bộ sản phẩm', () => {
+    expect(contractTitle('sale.promo.price_lines@2')).toBe('Giá riêng từng mã')
+    expect(describePolicy('sale.promo.buy_x_get_y@2', {
+      buy: { mode: 'each', items: [{ qty: 2, sku: 'R1B' }] }, get: { choose: 1, options: [{ qty: 1, sku: 'R1Q' }] },
+      combos: [
+        { buy: { mode: 'each', items: [{ qty: 2, sku: 'R1B' }] }, get: { choose: 1, options: [{ qty: 1, sku: 'R1Q' }] } },
+        { buy: { mode: 'each', items: [{ qty: 1, sku: 'R1C' }] }, get: { choose: 1, options: [{ qty: 1, sku: 'R1Q2' }] } },
+      ],
+    })).toBe('Mua 2 R1B tặng 1 R1Q; Mua 1 R1C tặng 1 R1Q2')
+    expect(describePolicy('sale.promo.buy_x_get_y@2', {
+      buy: { qty: 3, mode: 'any', items: [{ sku: 'A' }, { sku: 'B' }] }, get: { choose: 1, options: [{ qty: 1, sku: 'G1' }, { qty: 1, sku: 'G2' }] },
+    })).toBe('Mua 3 sp bất kỳ trong A, B tặng chọn 1 trong 1 G1 / 1 G2')
+    expect(describePolicy('sale.promo.price_lines@2', { basis: 'qty', lines: [{ pct: 10, sku: 'R1A' }, { sku: 'R1B', unitPrice: 9000, unit: { name: 'Thùng', ratio: 48 } }] }))
+      .toMatch(/^R1A: giảm 10%; R1B \(Thùng\): giá 9\.000/)
+    expect(describePolicy('sale.promo.pool_combo@2', { skus: ['A', 'B', 'C'], combo: { minDistinct: 2, pct: 5 } })).toBe('3 mã trong bộ: đủ 2 mã khác nhau giảm 5%')
+    expect(policySkus({ buy: { items: [{ sku: 'A' }] }, get: { options: [{ sku: 'G' }] }, combos: [{ buy: { items: [{ sku: 'C' }] }, get: { options: [{ sku: 'H' }] } }], lines: [{ sku: 'L' }] }))
+      .toEqual(['L', 'A', 'G', 'C', 'H'])
+  })
+
+  it('tên + mô tả: lý do phát hành "tên — mô tả"; bản ngừng / bản không lý do lấy của bản trước', () => {
+    expect(splitReason('Mua 2 tặng 1 — Áp mọi chi nhánh')).toEqual({ name: 'Mua 2 tặng 1', note: 'Áp mọi chi nhánh' })
+    expect(splitReason('Chỉ có tên')).toEqual({ name: 'Chỉ có tên', note: '' })
+    const names = policyNames([
+      { policyId: 'p1', policyKey: 'K1', versions: [{ version: 1, reason: 'Tên A — Mô tả A' }, { version: 2, reason: 'Ngừng khuyến mại từ 2026-11-27' }, { version: 3, reason: null }] },
+      { policyId: 'p2', policyKey: 'K2', versions: [{ version: 1, reason: null }] },
+    ])
+    expect(names.get('p1@1')).toEqual({ name: 'Tên A', note: 'Mô tả A' })
+    expect(names.get('p1@2')).toEqual({ name: 'Tên A', note: 'Mô tả A' })
+    expect(names.get('p1@3')).toEqual({ name: 'Tên A', note: 'Mô tả A' })
+    expect(names.has('p2@1')).toBe(false)
+    const row = policyRow(policy({ policyId: 'p1', version: 2, policyKey: 'K1' }), names)
+    expect(row).toMatchObject({ name: 'Tên A', note: 'Mô tả A' })
+    expect(searchPolicies([row], 'mo ta a')).toHaveLength(1)
+  })
+
+  it('chỉ chương trình đang chạy tại ngày chọn: chưa tới ngày bắt đầu / đã hết hạn / đã ngừng (validTo hôm trước) thì ẩn', () => {
+    const at = '2026-12-03'
+    expect(runningAt(policy({ effectiveFrom: '2026-11-28', params: {} }), at)).toBe(true)
+    expect(runningAt(policy({ effectiveFrom: '2026-12-04', params: {} }), at)).toBe(false)
+    expect(runningAt(policy({ effectiveTo: '2026-12-02', params: {} }), at)).toBe(false)
+    expect(runningAt(policy({ params: { validFrom: '2026-12-05' } }), at)).toBe(false)
+    expect(runningAt(policy({ params: { validFrom: '2026-11-27', validTo: '2026-11-26' } }), at)).toBe(false)
+    expect(runningAt(policy({ params: { validTo: '2026-12-03' } }), at)).toBe(true)
+    expect(runningAt(policy({ params: null, problem: 'x' }), at)).toBe(true)
   })
 
   it('GET /policies của Core (giả): lọc chi nhánh, chương trình không giới hạn chi nhánh luôn có', async () => {

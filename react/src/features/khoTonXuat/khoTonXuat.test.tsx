@@ -164,7 +164,13 @@ describe('Phiếu xuất điều chỉnh', () => {
 
     fireEvent.change(within(dlg).getByLabelText('Tìm sản phẩm'), { target: { value: 'túi' } })
     fireEvent.click(await within(dlg).findByRole('option', { name: /Túi nilon lớn/ }))
+    // [2026-12-03 Võ Hoàng] cùng cột với màn tạo đề nghị điều chuyển; tồn theo ĐVT đang chọn; bỏ mô tả + dòng tổng (chốt 03/12) (đóng góp)
+    expect(within(dlg).getAllByRole('columnheader').map((h) => h.textContent).slice(0, 6)).toEqual(['STT', 'SKU', 'Tên sản phẩm', 'SL', 'ĐVT', 'Tồn'])
+    const row = within(dlg).getByRole('row', { name: /VT-TUI01/ })
+    expect(within(row).getByText('500')).toBeTruthy()
+    expect(within(dlg).queryByText(/Tổng số dòng/)).toBeNull()
     fireEvent.change(within(dlg).getByLabelText('ĐVT VT-TUI01'), { target: { value: 'Bó_100' } })
+    expect(within(row).getByText('5')).toBeTruthy()
     fireEvent.change(within(dlg).getByLabelText('Số lượng VT-TUI01'), { target: { value: '2' } })
     fireEvent.change(within(dlg).getByLabelText('Lý do xuất'), { target: { value: 'XMKT1' } })
     fireEvent.change(within(dlg).getByLabelText('Ghi chú'), { target: { value: ' Phát mẫu ' } })

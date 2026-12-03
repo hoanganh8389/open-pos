@@ -42,11 +42,15 @@ describe('NT-BH-056 — đề nghị điều chuyển ở kế toán', () => {
 
   it('tìm hàng: tồn ở kế toán, bỏ mã ngừng; không có giá vốn', async () => {
     reply = (path) => (path === '/pos/catalog/search'
-      ? [{ sku: 'SUA01', name: 'Sữa', unitName: 'Hộp', price: 12000, barcode: '893' }, { sku: 'NGUNG', name: 'Ngừng', unitName: 'Cái', price: 1, barcode: '' }]
+      ? [{ sku: 'SUA01', name: 'Sữa', unitName: 'Hộp', price: 12000, barcode: '893', units: [{ unit: 'Hộp', ratio: 1, price: 12000, isDefault: true }, { unit: 'Lốc_4', ratio: 4, price: null, isDefault: false }] }, { sku: 'NGUNG', name: 'Ngừng', unitName: 'Cái', price: 1, barcode: '' }]
       : { items: [{ sku: 'SUA01', name: 'Sữa 01', unit: 'Hộp', active: true, stock: 10 }, { sku: 'NGUNG', name: 'Ngừng', unit: 'Cái', active: false, stock: 5 }] })
     const rows = await dnProducts('sua')
     expect(calls[1]).toMatchObject({ path: '/de-nghi-dieu-chuyen/hang', opts: { query: { branchCode: 'CH02', skus: 'SUA01,NGUNG' } } })
-    expect(rows).toEqual([{ sku: 'SUA01', barcode_main: '893', name: 'Sữa 01', unit: 'Hộp', unit_price: 12000, qty: 10 }])
+    // [2026-12-03 Võ Hoàng] kèm ĐVT quy đổi của danh mục máy bán (chọn ĐVT trên dòng như bảng bán) (đóng góp)
+    expect(rows).toEqual([{
+      sku: 'SUA01', barcode_main: '893', name: 'Sữa 01', unit: 'Hộp', unit_price: 12000, qty: 10,
+      units: [{ unit: 'Hộp', ratio: 1, price: 12000 }, { unit: 'Lốc_4', ratio: 4, price: null }],
+    }])
     expect(JSON.stringify(rows)).not.toMatch(/cost|giaVon/i)
   })
 
