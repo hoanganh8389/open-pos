@@ -1,5 +1,5 @@
 // [2026-11-25 Võ Hoàng] Màn "Tạo / sửa đề nghị chuyển kho" thay trang pos-transfer-request-create (đóng góp)
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { useIsMutating, useQuery } from '@tanstack/react-query'
 import { FileUp, List, Loader2, Save, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -8,10 +8,12 @@ import { SAVE_TRANSFER_REQUEST_KEY, useRequestFormOptions, useSaveTransferReques
 import { khoChuyen } from '@/api/khoChuyen'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { LineHeadCells, UnitCell } from '@/shared/ui/LineUnitCells'
+import { stockInUnit } from '@/shared/ui/lineUnits'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { DataTable, EmptyRow, PageShell, Section } from '@/shared/ui/page'
@@ -19,8 +21,8 @@ import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { num } from './khoChuyen'
 import { pageTabs, useCurrentPageTab } from '@/features/sale/legacy/pageTabs'
 import {
-  FORM_ROUTE, backToList, branchLabel, editIdFromParam, editIdFromUrl, filterBranches, headerFromDetail, isExactCode, maxQty, newLine, openList, pickProduct,
-  qtyOf, requestInput, resolveBranch, setQty, sortByStock, stockOf, submitProblem, type FormHeader, type FormLine,
+  FORM_ROUTE, backToList, branchLabel, editIdFromParam, editIdFromUrl, filterBranches, headerFromDetail, isExactCode, linePrice, maxQty, newLine, openList,
+  pickProduct, qtyOf, requestInput, resolveBranch, setQty, setUnit, sortByStock, stockOf, submitProblem, type FormHeader, type FormLine,
 } from './requestForm'
 import { TransferRequestImportDialog } from './TransferRequestImportDialog'
 
@@ -71,6 +73,7 @@ export function TransferRequestFormDialog({ editId = 0, code, onClose }: { editI
     <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
       <DialogContent
         className="max-h-[90vh] overflow-auto sm:max-w-6xl"
+        aria-describedby={undefined}
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => {
           if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) e.preventDefault()
@@ -78,7 +81,6 @@ export function TransferRequestFormDialog({ editId = 0, code, onClose }: { editI
       >
         <DialogHeader>
           <DialogTitle>{editId > 0 ? `Sửa phiếu đề nghị điều chuyển ${code ?? ''}`.trim() : 'Tạo phiếu đề nghị điều chuyển'}</DialogTitle>
-          <DialogDescription>Đề nghị chuyển hàng từ shop này tới chi nhánh khác — lưu xong phiếu hiện trong danh sách phiếu chuyển kho.</DialogDescription>
         </DialogHeader>
         <PageState ready={!!options.data} error={options.error} errorTitle="Không thể tải dữ liệu chi nhánh." onRetry={() => void options.refetch()}>
           {options.data && <RequestForm key={editId} editId={editId} options={options.data} onSaved={onClose} />}
@@ -145,6 +147,7 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
   const [importOpen, setImportOpen] = useState(false)
   const [saved, setSaved] = useState(false)
   const qtyRefs = useRef(new Map<number, HTMLInputElement>())
+  const searchRef = useRef<HTMLInputElement>(null)
   // Báo thanh tab khi form có thay đổi chưa lưu (đóng tab sẽ hỏi lại, chạm trần 10 tab không tự bỏ); lưu xong / gỡ form thì xoá cờ.
   // So với trạng thái lúc form mở (initial có thể là đối tượng mới mỗi lần vẽ — không so trực tiếp).
   const [opened] = useState(() => ({ head, lines }))
@@ -195,7 +198,7 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
   }
 
   const branchPicked = head.branch
-    ? { text: `${head.branch.name || head.branch.code} — mã "${head.branch.code}" (sẽ hiện ở "Gửi đến")`, cls: 'text-success' }
+    ? { text: `${head.branch.name || head.branch.code} — mã "${head.branch.code}"`, cls: 'text-success' }
     : head.branchText.trim()
       ? { text: '⚠ chưa khớp chi nhánh — chọn từ gợi ý', cls: 'text-destructive' }
       : { text: '— chưa chọn —', cls: '' }
@@ -218,7 +221,6 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
               hint={
                 <>
                   Đã chọn: <span className={cn('font-medium', branchPicked.cls)}>{branchPicked.text}</span>
-                  {options.branches_source === 'ketoan' && <span className="block">Theo cơ cấu tổ chức bên kế toán: chi nhánh cùng cấp trên và chi nhánh cấp trên.</span>}
                   {options.branches_note && <span className="block text-warning">{options.branches_note}</span>}
                 </>
               }
@@ -228,7 +230,11 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
                 branches={branches}
                 text={head.branchText}
                 onText={(branchText) => set({ branchText, branch: resolveBranch(branches, branchText) })}
-                onPick={(b) => set({ branchText: branchLabel(b), branch: b })}
+                onPick={(b) => {
+                  set({ branchText: branchLabel(b), branch: b })
+                  // [2026-12-03 Võ Hoàng] chọn xong chi nhánh nhận → con trỏ sang ô tìm sản phẩm (đóng góp)
+                  setTimeout(() => searchRef.current?.focus())
+                }}
               />
             </Field>
             <CustomerPicker id={`${uid}-kh`} code={head.khCode} name={head.khName} onPick={(khCode, khName) => set({ khCode, khName })} />
@@ -247,12 +253,11 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
             </Button>
           }
         >
-          <ProductSearch onPick={pick} />
+          <ProductSearch inputRef={searchRef} onPick={pick} />
           <Label className="font-normal">
             <Checkbox checked={allowDup} onCheckedChange={(v) => setAllowDup(v === true)} /> Cho phép trùng mã hàng{' '}
             <span className="text-xs text-muted-foreground">(dùng cho nhiều lô/HSD)</span>
           </Label>
-          <p className="text-xs text-muted-foreground">Quét SKU/barcode khớp duy nhất để thêm nhanh.</p>
         </Section>
       </div>
 
@@ -260,13 +265,8 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
         <DataTable framed={false} className="max-h-[62vh]">
           <TableHeader className="sticky top-0 z-10 bg-card">
             <TableRow>
-              <TableHead className="w-12">#</TableHead>
-              <TableHead>SKU</TableHead>
-              <TableHead className="min-w-64">Tên sản phẩm</TableHead>
-              <TableHead>ĐVT CB</TableHead>
-              <TableHead className="text-right">Tồn</TableHead>
-              <TableHead className="w-24">SL ĐVT CB</TableHead>
-              <TableHead className="text-right">ĐG CB</TableHead>
+              <LineHeadCells />
+              <TableHead className="text-right">Đơn giá</TableHead>
               <TableHead className="text-right">Thành tiền</TableHead>
               <TableHead className="min-w-36">Ghi chú</TableHead>
               <TableHead className="w-28">Số lô</TableHead>
@@ -283,8 +283,6 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
                   <TableCell className="text-muted-foreground">{i + 1}</TableCell>
                   <TableCell>{l.sku}</TableCell>
                   <TableCell>{l.name}</TableCell>
-                  <TableCell>{l.unit}</TableCell>
-                  <TableCell className={cn('text-right font-bold', l.stock <= 0 && 'text-destructive')}>{num(l.stock)}</TableCell>
                   <TableCell>
                     <Input
                       ref={(el) => {
@@ -302,8 +300,12 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
                       onChange={(e) => setLines((ls) => setQty(ls, l.key, e.target.value))}
                     />
                   </TableCell>
-                  <TableCell className="text-right">{num(l.unit_price)}</TableCell>
-                  <TableCell className="text-right font-semibold">{num(qtyOf(l) * l.unit_price)}</TableCell>
+                  <TableCell>
+                    <UnitCell units={l.units} value={l.unit} label={`ĐVT dòng ${i + 1}`} onChange={(u) => setLines((ls) => setUnit(ls, l.key, u))} />
+                  </TableCell>
+                  <TableCell className={cn('text-right font-bold', stockInUnit(l.stock, l.ratio) <= 0 && 'text-destructive')}>{num(stockInUnit(l.stock, l.ratio))}</TableCell>
+                  <TableCell className="text-right">{num(linePrice(l))}</TableCell>
+                  <TableCell className="text-right font-semibold">{num(qtyOf(l) * linePrice(l))}</TableCell>
                   <TableCell>
                     <Input aria-label={`Ghi chú dòng ${i + 1}`} placeholder="Ghi chú" value={l.note} onChange={(e) => patch({ note: e.target.value })} />
                   </TableCell>
@@ -323,10 +325,7 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
             })}
           </TableBody>
         </DataTable>
-        <div className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="text-sm text-muted-foreground">
-            Tổng số dòng: <strong>{lines.length}</strong>
-          </div>
+        <div className="flex justify-end border-t pt-3">
           <Button type="button" disabled={blocked || save.isPending || saved} onClick={() => void submit()}>
             {save.isPending ? <Loader2 className="animate-spin" /> : <Save />} {editId > 0 ? 'Lưu thay đổi' : 'Tạo phiếu đề nghị điều chuyển'}
           </Button>
@@ -357,6 +356,12 @@ function Field({ id, label, hint, className, children }: { id: string; label: st
     </div>
   )
 }
+
+/**
+ * [2026-12-03 Võ Hoàng] Dòng trong hộp gợi ý không nhích xuống khi bấm (nút mặc định dịch 1px lúc nhấn): nhích làm danh sách tràn, hiện
+ * thanh cuộn, chữ "(cấp trên)" xuống dòng và dòng bị đẩy khỏi chỗ chuột — khó bấm (đóng góp)
+ */
+const OPTION_STILL = 'active:not-aria-[haspopup]:translate-y-0'
 
 /**
  * Ô "Gửi tới chi nhánh": hộp chọn có tìm (như select2). Bấm / gõ mở danh sách, gõ lọc theo tên hoặc mã (không phân biệt dấu); ↑ ↓ chọn
@@ -417,7 +422,7 @@ function BranchCombobox({ id, branches, text, onText, onPick }: { id: string; br
         onBlur={() => setOpen(false)}
       />
       {open && (
-        <div id={listId} role="listbox" aria-label="Danh sách chi nhánh nhận" className="absolute inset-x-0 top-full z-40 mt-1 max-h-64 overflow-y-auto rounded-lg border bg-popover text-sm shadow-lg">
+        <div id={listId} role="listbox" aria-label="Danh sách chi nhánh nhận" className="absolute inset-x-0 top-full z-40 mt-1 max-h-64 overflow-x-hidden overflow-y-auto rounded-lg border bg-popover text-sm shadow-lg">
           {rows.length === 0 && <p className="px-3 py-2 text-muted-foreground">Không có chi nhánh khớp.</p>}
           {rows.map((b, i) => (
             <Button
@@ -427,7 +432,7 @@ function BranchCombobox({ id, branches, text, onText, onPick }: { id: string; br
               role="option"
               aria-selected={i === index}
               variant="ghost"
-              className={cn('h-auto w-full justify-between gap-2 rounded-none border-b px-3 py-2 text-left font-normal whitespace-normal last:border-b-0', i === index && 'bg-accent')}
+              className={cn('h-auto w-full justify-between gap-2 rounded-none border-b px-3 py-2 text-left font-normal whitespace-normal last:border-b-0', OPTION_STILL, i === index && 'bg-accent')}
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setIndex(i)}
               onClick={() => choose(b)}
@@ -487,7 +492,7 @@ function CustomerPicker({ id, code, name, onPick }: { id: string; code: string; 
                 role="option"
                 aria-selected={false}
                 variant="ghost"
-                className="h-auto w-full justify-start rounded-none border-b px-3 py-2 text-left font-normal whitespace-normal last:border-b-0"
+                className={cn('h-auto w-full justify-start rounded-none border-b px-3 py-2 text-left font-normal whitespace-normal last:border-b-0', OPTION_STILL)}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   onPick(r.code, r.name)
@@ -509,7 +514,7 @@ function CustomerPicker({ id, code, name, onPick }: { id: string; code: string; 
 }
 
 /** Ô tìm sản phẩm: trễ 220 ms, kết quả xếp tồn giảm dần; mã SKU / mã vạch khớp đúng MỘT hàng thì thêm ngay; ↑ ↓ Enter Esc. */
-function ProductSearch({ onPick }: { onPick: (row: RequestProduct) => boolean }) {
+function ProductSearch({ inputRef, onPick }: { inputRef?: RefObject<HTMLInputElement | null>; onPick: (row: RequestProduct) => boolean }) {
   const [text, setText] = useState('')
   const [rows, setRows] = useState<RequestProduct[] | null>(null)
   const [index, setIndex] = useState(-1)
@@ -584,6 +589,7 @@ function ProductSearch({ onPick }: { onPick: (row: RequestProduct) => boolean })
   return (
     <div className="relative">
       <Input
+        ref={inputRef}
         aria-label="Ô tìm sản phẩm"
         placeholder="Nhập SKU hoặc tên sản phẩm..."
         value={text}
@@ -612,7 +618,7 @@ function ProductSearch({ onPick }: { onPick: (row: RequestProduct) => boolean })
                 role="option"
                 aria-selected={i === index}
                 variant="ghost"
-                className={cn('h-auto w-full flex-col items-start gap-0 rounded-none border-b px-3 py-2 text-left font-normal whitespace-normal last:border-b-0', i === index && 'bg-accent')}
+                className={cn('h-auto w-full flex-col items-start gap-0 rounded-none border-b px-3 py-2 text-left font-normal whitespace-normal last:border-b-0', OPTION_STILL, i === index && 'bg-accent')}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => choose(r)}
               >

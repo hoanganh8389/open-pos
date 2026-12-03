@@ -51,7 +51,9 @@ export async function dnProducts(query: string, signal?: AbortSignal): Promise<R
   return found.flatMap((p) => {
     const h = by.get(p.sku)
     if (h && !h.active) return []
-    return [{ sku: p.sku, barcode_main: p.barcode, name: h?.name || p.name, unit: h?.unit || p.unitName, unit_price: Number(p.price) || 0, qty: h?.stock ?? 0 }]
+    return [{ sku: p.sku, barcode_main: p.barcode, name: h?.name || p.name, unit: h?.unit || p.unitName, unit_price: Number(p.price) || 0, qty: h?.stock ?? 0,
+      // [2026-12-03 Võ Hoàng] ĐVT quy đổi + giá trọn ĐVT của danh mục máy bán (như bảng bán) — form quy SL về đơn vị nhỏ nhất khi lưu (đóng góp)
+      units: (p.units ?? []).map((u) => ({ unit: u.unit, ratio: u.ratio, price: u.price === null ? null : Number(u.price) })) }]
   })
 }
 

@@ -12,6 +12,8 @@ import { Label } from '@/components/ui/label'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
+import { LineHeadCells, UnitCell } from '@/shared/ui/LineUnitCells'
+import { lineUnits, stockInUnit, unitRatio, type LineUnit } from '@/shared/ui/lineUnits'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, EmptyRow, PageShell, Select } from '@/shared/ui/page'
@@ -205,10 +207,19 @@ function DetailDialog({ poId, onClose }: { poId: number | string | null; onClose
   )
 }
 
-type DraftLine = { sku: string; name: string; units: AdjUnit[]; unit: string; qty: string }
+// [2026-12-03 Võ Hoàng] Bảng dòng cùng khuôn màn Tạo đề nghị điều chuyển (chốt 03/12): STT · SKU · Tên sản phẩm · SL · ĐVT · Tồn; tồn theo
+// ĐVT đang chọn. Bỏ dòng mô tả, địa chỉ shop dưới ô tìm, dòng tổng (SL nhiều ĐVT cộng lẫn không có nghĩa) (đóng góp)
+type DraftLine = { sku: string; name: string; units: LineUnit[]; unit: string; qty: string; /** Tồn theo đơn vị nhỏ nhất. */ stock: number }
 
 /** Ratio của ĐVT đang chọn (máy chủ vẫn tự tra lại theo bảng ĐVT — không tin số gửi lên). */
-const ratioOf = (l: DraftLine) => Number(l.units.find((u) => u.unit === l.unit)?.ratio) || 1
+const ratioOf = (l: DraftLine) => unitRatio(l.units, l.unit)
+
+/** ĐVT của hàng tìm được: đơn vị nhỏ nhất đứng đầu; chọn sẵn ĐVT mặc định của máy chủ (không có thì đơn vị nhỏ nhất). */
+function draftUnits(p: { unit: string; units: AdjUnit[] }): { units: LineUnit[]; unit: string } {
+  const units = lineUnits(p.unit, p.units.map((u) => ({ unit: u.unit, ratio: Number(u.ratio) || 1 })))
+  const def = p.units.find((u) => Number(u.is_default) === 1)?.unit
+  return { units, unit: units.find((u) => u.unit === def)?.unit ?? units[0]!.unit }
+}
 
 function CreateDialog({ onClose }: { onClose: () => void }) {
   const ctx = useAdjContext()
@@ -222,15 +233,12 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   const products = useAdjProducts(query)
   // Lý do mặc định: XSD1 (xuất sử dụng) nếu có, không thì dòng đầu — như trang cũ.
   const reasonKey = reason || (ctx.data?.reason_options?.XSD1 !== undefined ? 'XSD1' : (reasons[0]?.[0] ?? 'XSD1'))
-  const totalQty = lines.reduce((s, l) => s + (parseFloat(l.qty) || 0), 0)
 
-  function addProduct(p: { sku: string; name: string; unit: string; units: AdjUnit[] }) {
+  function addProduct(p: { sku: string; name: string; unit: string; units: AdjUnit[]; qty?: number }) {
     setLines((ls) => {
       const i = ls.findIndex((l) => l.sku === p.sku)
       if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, qty: String((parseFloat(l.qty) || 0) + 1) } : l))
-      const units = p.units.length ? p.units : [{ unit: p.unit, ratio: 1, is_default: 1 }]
-      const def = units.find((u) => Number(u.is_default) === 1) ?? units[0]!
-      return [...ls, { sku: p.sku, name: p.name, units, unit: def.unit, qty: '1' }]
+      return [...ls, { sku: p.sku, name: p.name, ...draftUnits(p), qty: '1', stock: Number(p.qty) || 0 }]
     })
     setText('')
   }
@@ -258,10 +266,9 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && !create.isPending && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-5xl">
+      <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-5xl" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>Tạo phiếu xuất điều chỉnh mới</DialogTitle>
-          <DialogDescription>Xuất các hàng shop sử dụng nhưng không bán. Phiếu được duyệt và trừ tồn ngay khi tạo.</DialogDescription>
         </DialogHeader>
         {ctx.error && <ErrorState title="Không thể tải thông tin shop." error={ctx.error} />}
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
@@ -294,7 +301,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
                 {products.data && products.data.rows.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">Không tìm thấy sản phẩm phù hợp</p>}
                 {products.data?.rows.map((p) => (
                   <Button key={p.sku} role="option" aria-selected={false} variant="ghost"
-                    className="h-auto w-full flex-col items-start rounded-none border-b px-2 py-1 text-left last:border-0"
+                    className="h-auto w-full flex-col items-start rounded-none border-b px-2 py-1 text-left last:border-0 active:not-aria-[haspopup]:translate-y-0"
                     onClick={() => addProduct(p)}>
                     <span className="text-sm font-medium">{p.name}</span>
                     <span className="text-xs text-muted-foreground">Mã hàng: {p.sku} | ĐVT: {p.unit || '-'} | Tồn: {num(p.qty)}</span>
@@ -302,43 +309,31 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
                 ))}
               </div>
             )}
-            <p className="text-xs text-muted-foreground">{[ctx.data?.current_shop_name, ctx.data?.current_shop_address].filter(Boolean).join(' - ')}</p>
           </div>
         </div>
 
         <DataTable className="max-h-[50vh]">
           <TableHeader>
             <TableRow>
-              <TableHead className="w-12">STT</TableHead>
-              <TableHead>Mã hàng</TableHead>
-              <TableHead>Tên hàng</TableHead>
-              <TableHead className="w-28 text-right">SL</TableHead>
-              <TableHead className="w-28">ĐVT</TableHead>
+              <LineHeadCells />
               <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {lines.length === 0 && <EmptyRow colSpan={6}>Chưa có sản phẩm. Hãy tìm sản phẩm ở ô tìm kiếm phía trên.</EmptyRow>}
+            {lines.length === 0 && <EmptyRow colSpan={7}>Chưa có sản phẩm. Hãy tìm sản phẩm ở ô tìm kiếm phía trên.</EmptyRow>}
             {lines.map((l, i) => (
               <TableRow key={l.sku}>
                 <TableCell className="text-muted-foreground">{i + 1}</TableCell>
                 <TableCell>{l.sku}</TableCell>
                 <TableCell>{l.name}</TableCell>
                 <TableCell>
-                  <Input type="number" min={0} step={1} aria-label={`Số lượng ${l.sku}`} className="h-7 text-right" value={l.qty} placeholder="0"
+                  <Input type="number" min={0} step={1} aria-label={`Số lượng ${l.sku}`} className="text-right" value={l.qty} placeholder="0"
                     onChange={(e) => patch(i, { qty: e.target.value })} />
                 </TableCell>
                 <TableCell>
-                  {l.units.length > 1 ? (
-                    <Select aria-label={`ĐVT ${l.sku}`} className="h-7 w-full" value={l.unit} onChange={(e) => patch(i, { unit: e.target.value })}>
-                      {l.units.map((u) => (
-                        <option key={u.unit} value={u.unit}>{u.unit}</option>
-                      ))}
-                    </Select>
-                  ) : (
-                    l.unit
-                  )}
+                  <UnitCell units={l.units} value={l.unit} label={`ĐVT ${l.sku}`} onChange={(unit) => patch(i, { unit })} />
                 </TableCell>
+                <TableCell className={`text-right font-bold ${stockInUnit(l.stock, ratioOf(l)) <= 0 ? 'text-destructive' : ''}`}>{num(stockInUnit(l.stock, ratioOf(l)))}</TableCell>
                 <TableCell>
                   <Button size="icon-xs" variant="ghost" aria-label={`Xóa ${l.sku}`} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>
                     <Trash2 />
@@ -347,17 +342,9 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
               </TableRow>
             ))}
           </TableBody>
-          <TableFooter>
-            <TableRow>
-              <TableCell colSpan={3}>{lines.length} dòng</TableCell>
-              <TableCell className="text-right">{num(totalQty)}</TableCell>
-              <TableCell colSpan={2} />
-            </TableRow>
-          </TableFooter>
         </DataTable>
 
-        <DialogFooter className="items-center sm:justify-between">
-          <span className="text-sm text-muted-foreground">Tổng số dòng SKU: <b>{lines.length}</b></span>
+        <DialogFooter>
           <Button onClick={submit} disabled={create.isPending}>{create.isPending ? 'Đang tạo phiếu…' : 'Tạo phiếu xuất điều chỉnh'}</Button>
         </DialogFooter>
       </DialogContent>

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
-import { useCorePolicies } from '@/api/hooks/wpPages'
+import { useCorePolicies, usePolicyRegistry } from '@/api/hooks/wpPages'
 import { useSession } from '@/api/session'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -14,10 +14,12 @@ import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, PageShell } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
-import { policyRow, policySheetRows, searchPolicies, type PolicyRow } from './policyRows'
+import { policyNames, policyRow, policySheetRows, runningAt, searchPolicies, type PolicyRow } from './policyRows'
 
 // Như trang cũ: ô tìm (mã, nội dung, SKU, chi nhánh…), số chương trình, bảng các cột đánh dấu, bấm dòng xem chi tiết, Xuất Excel.
-// Khác: nguồn là Core kế toán (bản đang hiệu lực tại ngày chọn, chi nhánh của máy, kênh POS) — thêm cột khuôn luật, bản, hiệu lực.
+// Khác: nguồn là Core kế toán (bản đang hiệu lực tại ngày chọn, chi nhánh của máy, kênh POS) — thêm cột bản, hiệu lực.
+// [2026-12-03 Võ Hoàng] Chốt 03/12: cột Tên chương trình + Mô tả (BH18) thay Khuôn luật + Nội dung; chỉ hiện chương trình đang chạy tại
+// ngày chọn, còn lại ẩn. Khuôn luật + nội dung vẫn xem ở hộp chi tiết (bấm dòng) (đóng góp)
 
 function Tick({ on }: { on: boolean }) {
   return on ? <Check className="mx-auto size-4 text-primary" aria-label="Có" /> : <span className="sr-only">Không</span>
@@ -29,13 +31,15 @@ export default function SellingPoliciesPage() {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<PolicyRow | null>(null)
   const list = useCorePolicies(at, branch)
-  const all = useMemo(() => (list.data?.items ?? []).map(policyRow), [list.data])
+  const registry = usePolicyRegistry()
+  const names = useMemo(() => policyNames(registry.data ?? []), [registry.data])
+  const all = useMemo(() => (list.data?.items ?? []).filter((p) => runningAt(p, at)).map((p) => policyRow(p, names)), [list.data, names, at])
   const rows = useMemo(() => searchPolicies(all, q), [all, q])
 
   async function exportExcel() {
     if (!rows.length) return toast.info('Không có chính sách nào để xuất.')
     try {
-      await downloadXlsx(`chinh-sach-ban-hang-${at}-${fileStamp()}.xlsx`, 'Chính sách', policySheetRows(rows), [5, 18, 5, 26, 50, 30, 9, 9, 9, 9, 13, 22, 22])
+      await downloadXlsx(`chinh-sach-ban-hang-${at}-${fileStamp()}.xlsx`, 'Chính sách', policySheetRows(rows), [5, 18, 36, 44, 30, 9, 9, 9, 9, 13, 22, 22, 5])
     } catch {
       toast.error('Không xuất được Excel.')
     }
@@ -46,13 +50,13 @@ export default function SellingPoliciesPage() {
       title="Chính sách bán hàng"
       note={
         <>
-          Chương trình bán do phần mềm kế toán phát hành, đang hiệu lực ngày {at.split('-').reverse().join('/')}
+          Chương trình bán do phần mềm kế toán phát hành, đang chạy ngày {at.split('-').reverse().join('/')}
           {branch ? ` ở chi nhánh ${branch}` : ''}, kênh bán tại quầy.
         </>
       }
       actions={
         <>
-          <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
+          <RefreshButton fetching={list.isFetching || registry.isFetching} onClick={() => void Promise.all([list.refetch(), registry.refetch()])} />
           <ExportButton onClick={() => void exportExcel()} />
         </>
       }
@@ -63,7 +67,7 @@ export default function SellingPoliciesPage() {
             type="search"
             aria-label="Tìm chính sách"
             className="w-72"
-            placeholder="Mã, nội dung, SKU, chi nhánh..."
+            placeholder="Mã, tên, mô tả, SKU, chi nhánh..."
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -80,15 +84,15 @@ export default function SellingPoliciesPage() {
         onRetry={() => void list.refetch()}
         loadingText="Đang tải danh sách chính sách…"
         empty={rows.length === 0}
-        emptyText="Không có chính sách phù hợp."
+        emptyText="Không có chương trình đang chạy phù hợp."
       >
         <DataTable>
           <TableHeader>
             <TableRow>
               <TableHead className="w-12 text-center">STT</TableHead>
               <TableHead>Mã chính sách</TableHead>
-              <TableHead>Khuôn luật</TableHead>
-              <TableHead>Nội dung</TableHead>
+              <TableHead>Tên chương trình</TableHead>
+              <TableHead>Mô tả</TableHead>
               <TableHead className="text-center">Áp dụng đồng thời</TableHead>
               <TableHead className="text-center">Theo ngày</TableHead>
               <TableHead className="text-center">Theo giờ</TableHead>
@@ -104,9 +108,9 @@ export default function SellingPoliciesPage() {
               <TableRow key={r.key} className="cursor-pointer" onClick={() => setOpen(r)}>
                 <TableCell className="text-center text-muted-foreground">{i + 1}</TableCell>
                 <TableCell className="font-medium text-primary">{r.policy.policyKey}</TableCell>
-                <TableCell>{r.contract}</TableCell>
+                <TableCell className="max-w-xs whitespace-normal">{r.name || '—'}</TableCell>
                 <TableCell className="max-w-md whitespace-normal">
-                  {r.description || '—'}
+                  {r.note || '—'}
                   {r.conditions && <div className="text-muted-foreground">{r.conditions}</div>}
                 </TableCell>
                 <TableCell className="text-center">
@@ -144,7 +148,10 @@ function PolicyDetail({ row, onClose }: { row: PolicyRow | null; onClose: () => 
         {row && (
           <>
             <DialogHeader>
-              <DialogTitle>{row.policy.policyKey}</DialogTitle>
+              <DialogTitle>
+                {row.policy.policyKey}
+                {row.name ? ` — ${row.name}` : ''}
+              </DialogTitle>
               <DialogDescription>
                 {row.contract} · bản {row.policy.version}
               </DialogDescription>
@@ -156,6 +163,8 @@ function PolicyDetail({ row, onClose }: { row: PolicyRow | null; onClose: () => 
               <Badge variant="outline">{row.stackable ? 'Áp dụng đồng thời' : 'Áp riêng'}</Badge>
             </div>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              <dt className="text-muted-foreground">Mô tả</dt>
+              <dd>{row.note || '—'}</dd>
               <dt className="text-muted-foreground">Nội dung</dt>
               <dd>{row.description || '—'}</dd>
               <dt className="text-muted-foreground">Điều kiện</dt>

@@ -14,7 +14,7 @@ import { resetWpDeNghiFake, savedRequests } from '@/mocks/handlers/group-b/wpDeN
 import { server } from '@/mocks/node'
 import {
   filterBranches, headerFromDetail, importDate, importNumber, newLine, openFormTab, parseImportSheet, pickProduct, requestInput, resolveBranch, resolveImport,
-  setQty, submitProblem, type FormHeader,
+  collectItems, linePrice, maxQty, setQty, setUnit, submitProblem, type FormHeader,
 } from './requestForm'
 import TransferRequestFormPage from './TransferRequestFormPage'
 import ChuyenKhoPage from './ChuyenKhoPage'
@@ -85,6 +85,31 @@ describe('hàm thuần (như trang cũ)', () => {
     expect(setQty([a, b], b.key, '5')[1]!.quantity).toBe('5')
   })
 
+  // [2026-12-03 Võ Hoàng] Chọn ĐVT như bảng bán (chốt 03/12): SL theo ĐVT đang chọn, tồn / giới hạn quy đổi, gửi máy chủ theo đơn vị nhỏ nhất (đóng góp)
+  it('ĐVT: đơn vị nhỏ nhất đứng đầu; đổi sang Lốc thì tối đa = tồn / tỉ lệ; giá trọn ĐVT; lưu quy SL về đơn vị nhỏ nhất', () => {
+    const units = [{ unit: 'Thùng', ratio: 48, price: 1_000_000 }, { unit: 'Lốc', ratio: 4, price: null }, { unit: 'Hộp', ratio: 1, price: 25_000 }]
+    const line = newLine({ sku: 'S1', name: 'Sữa', unit: 'Hộp', unit_price: 25_000, qty: 30, units, quantity: 1 })
+    expect(line.units.map((u) => u.unit)).toEqual(['Hộp', 'Lốc', 'Thùng'])
+    expect(line).toMatchObject({ unit: 'Hộp', ratio: 1, baseUnit: 'Hộp' })
+    let ls = setUnit([line], line.key, 'Lốc')
+    expect(ls[0]).toMatchObject({ unit: 'Lốc', ratio: 4, quantity: '1' })
+    expect(maxQty(ls, ls[0]!)).toBe(7)
+    expect(linePrice(ls[0]!)).toBe(100_000)
+    ls = setQty(ls, line.key, '9')
+    expect(ls[0]!.quantity).toBe('7')
+    expect(collectItems(ls)).toEqual([expect.objectContaining({ sku: 'S1', unit: 'Hộp', quantity: 28, unit_price: 25_000, amount: 700_000 })])
+    // Đổi sang Thùng (48 > tồn 30): SL kéo về 0
+    ls = setUnit(ls, line.key, 'Thùng')
+    expect(ls[0]).toMatchObject({ ratio: 48, quantity: '0' })
+    expect(linePrice(ls[0]!)).toBe(1_000_000)
+    // Dòng thứ hai cùng mã: giới hạn trừ phần dòng đầu đã lấy (theo đơn vị nhỏ nhất)
+    const a = setQty(setUnit([line], line.key, 'Lốc'), line.key, '5')[0]!
+    const b = newLine({ sku: 'S1', unit: 'Hộp', qty: 30, units })
+    expect(maxQty([a, b], b)).toBe(10)
+    // Không có ĐVT trong danh mục (POS cũ / website) → chỉ một ĐVT
+    expect(newLine({ sku: 'S2', unit: 'Gói', qty: 3 }).units).toEqual([{ unit: 'Gói', ratio: 1, price: null }])
+  })
+
   it('kiểm trước khi lưu: đúng thứ tự và câu của trang cũ', () => {
     const line = newLine({ ...P('A', 5), quantity: 1 })
     expect(submitProblem(H({ branch: null, branchText: 'xyz' }), [line])).toBe('Chi nhánh không hợp lệ — chọn lại từ gợi ý.')
@@ -149,7 +174,7 @@ describe('màn tạo phiếu', () => {
     fireEvent.click(save)
     expect(toast.error).toHaveBeenLastCalledWith('Chi nhánh không hợp lệ — chọn lại từ gợi ý.')
     fireEvent.change(screen.getByLabelText('Gửi tới chi nhánh *'), { target: { value: 'HOTGS - Kho tổng' } })
-    expect(screen.getByText('Kho tổng — mã "HOTGS" (sẽ hiện ở "Gửi đến")')).toBeTruthy()
+    expect(screen.getByText('Kho tổng — mã "HOTGS"')).toBeTruthy()
     fireEvent.click(save)
     expect(toast.error).toHaveBeenLastCalledWith('Vui lòng thêm ít nhất 1 sản phẩm hợp lệ.')
     expect(savedRequests).toHaveLength(0)
@@ -160,7 +185,7 @@ describe('màn tạo phiếu', () => {
     const search = await screen.findByLabelText('Ô tìm sản phẩm')
     fireEvent.change(search, { target: { value: '8930001' } })
     await waitFor(() => expect(screen.getByText('Sữa bột A 800g')).toBeTruthy())
-    expect(screen.getByText('Tổng số dòng:').textContent).toContain('1')
+    expect(screen.getAllByLabelText(/^Số lượng dòng/)).toHaveLength(1)
     expect((screen.getByLabelText('Số lượng dòng 1') as HTMLInputElement).value).toBe('1')
     fireEvent.change(screen.getByLabelText('Số lượng dòng 1'), { target: { value: '99' } })
     expect((screen.getByLabelText('Số lượng dòng 1') as HTMLInputElement).value).toBe('25')
@@ -214,7 +239,8 @@ describe('màn tạo phiếu', () => {
   it('"Gửi tới chi nhánh": bấm mở danh sách (tên + mã), gõ không dấu để lọc, ↑↓ Enter chọn, Esc đóng; lưu không cần khách, gửi website nhận', async () => {
     wrap(<TransferRequestFormPage />)
     const box = await screen.findByRole('combobox', { name: 'Gửi tới chi nhánh *' })
-    expect(screen.getByText(/Theo cơ cấu tổ chức bên kế toán/)).toBeTruthy()
+    // [2026-12-03 Võ Hoàng] bỏ câu giải thích cơ cấu dưới ô (chốt 03/12) (đóng góp)
+    expect(screen.queryByText(/Theo cơ cấu tổ chức bên kế toán/)).toBeNull()
     fireEvent.click(box)
     let list = screen.getByRole('listbox', { name: 'Danh sách chi nhánh nhận' })
     expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['Kho tổng(cấp trên)HOTGS', 'Chi nhánh thửCNTEST', 'Cửa hàng Đống ĐaCN03'])
@@ -230,7 +256,9 @@ describe('màn tạo phiếu', () => {
     fireEvent.keyDown(box, { key: 'Enter' })
     expect((box as HTMLInputElement).value).toBe('CN03 - Cửa hàng Đống Đa')
     expect(screen.queryByRole('listbox', { name: 'Danh sách chi nhánh nhận' })).toBeNull()
-    expect(screen.getByText('Cửa hàng Đống Đa — mã "CN03" (sẽ hiện ở "Gửi đến")')).toBeTruthy()
+    // [2026-12-03 Võ Hoàng] chọn xong chi nhánh → con trỏ sang ô tìm sản phẩm (đóng góp)
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Ô tìm sản phẩm')))
+    expect(screen.getByText('Cửa hàng Đống Đa — mã "CN03"')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Ô tìm sản phẩm'), { target: { value: '100021013' } })
     await screen.findByText('Sữa bột A 400g')
     fireEvent.click(screen.getByRole('button', { name: 'Tạo phiếu đề nghị điều chuyển' }))
@@ -263,7 +291,7 @@ describe('màn tạo phiếu', () => {
     wrap(<TransferRequestFormPage />)
     fireEvent.change(await screen.findByLabelText('Ô tìm sản phẩm'), { target: { value: '100021001' } })
     expect((await screen.findByRole('alert')).textContent).toBe('Không đọc được tồn kho bên kế toán. Không kết nối được phần mềm kế toán: hết giờ chờ')
-    expect(screen.getByText('Tổng số dòng:').textContent).toContain('0')
+    expect(screen.queryAllByLabelText(/^Số lượng dòng/)).toHaveLength(0)
   })
 
   it('nhập Excel: đọc file, xem trước, đồng ý nhập → thêm dòng theo danh mục', async () => {
