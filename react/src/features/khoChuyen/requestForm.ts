@@ -4,6 +4,7 @@ import type { RequestBranch, RequestInput, RequestLine, RequestProduct } from '@
 import type { TransferRequestDetail } from '@/api/khoChuyen'
 import { requestFormPath } from './khoChuyen'
 import { pageTabs } from '@/features/sale/legacy/pageTabs'
+import { lineUnits, unitPrice, unitRatio, type LineUnit } from '@/shared/ui/lineUnits'
 
 // Giữ đúng hành vi trang cũ templates/front/pos-transfer-request.php (poaPickProduct, poaValidateQty, poaCollectItems, poaSubmit,
 // poaReadImportSheet, poaImportRowsToGrid). Máy chủ (AJAX tgs_pos_poa_*) vẫn kiểm lại mọi thứ, kể cả tồn.
@@ -70,15 +71,25 @@ export function backToList(tabId?: string) {
 }
 
 // ── Dòng hàng ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+// [2026-12-03 Võ Hoàng] Chọn ĐVT như bảng bán (chốt 03/12): dòng giữ danh sách ĐVT + ĐVT đang chọn; SL nhập theo ĐVT đó; tồn, đơn giá
+// lưu theo đơn vị nhỏ nhất. Gửi máy chủ vẫn theo đơn vị nhỏ nhất (SL × tỉ lệ) — đề nghị KHO04 / sổ website không đổi khuôn (đóng góp)
 export type FormLine = {
   key: number
   sku: string
   name: string
+  /** ĐVT đang chọn. */
   unit: string
+  /** 1 ĐVT đang chọn = ratio × đơn vị nhỏ nhất. */
+  ratio: number
+  /** Đơn vị nhỏ nhất (gửi máy chủ). */
+  baseUnit: string
+  /** Các ĐVT chọn được (đơn vị nhỏ nhất đứng đầu). */
+  units: LineUnit[]
+  /** Đơn giá theo đơn vị nhỏ nhất. */
   unit_price: number
-  /** Tồn hiện tại (giới hạn số lượng). */
+  /** Tồn hiện tại theo đơn vị nhỏ nhất (giới hạn số lượng). */
   stock: number
-  /** Chuỗi ô nhập ('' = chưa nhập). */
+  /** Chuỗi ô nhập theo ĐVT đang chọn ('' = chưa nhập). */
   quantity: string
   note: string
   lot_no: string
@@ -89,11 +100,16 @@ let lineSeq = 0
 export const stockOf = (p: { qty?: unknown }) => Math.max(0, Number(p.qty ?? 0) || 0)
 
 export function newLine(p: Partial<RequestProduct> & { quantity?: number | string; note?: string; lot_no?: string; exp_date?: string; stock?: number }): FormLine {
+  const baseUnit = String(p.unit ?? '')
+  const units = lineUnits(baseUnit, p.units)
   return {
     key: ++lineSeq,
     sku: String(p.sku ?? ''),
     name: String(p.name ?? ''),
-    unit: String(p.unit ?? ''),
+    unit: units[0]!.unit,
+    ratio: 1,
+    baseUnit: units[0]!.unit,
+    units,
     unit_price: Number(p.unit_price ?? 0) || 0,
     stock: p.stock ?? stockOf(p),
     quantity: p.quantity == null ? '' : String(p.quantity),
@@ -104,11 +120,22 @@ export function newLine(p: Partial<RequestProduct> & { quantity?: number | strin
 }
 
 export const qtyOf = (l: Pick<FormLine, 'quantity'>) => Number(l.quantity || 0) || 0
+/** Số lượng theo đơn vị nhỏ nhất (SL × tỉ lệ ĐVT đang chọn). */
+export const baseQtyOf = (l: Pick<FormLine, 'quantity' | 'ratio'>) => qtyOf(l) * (l.ratio || 1)
+/** Đơn giá 1 ĐVT đang chọn (giá khai của ĐVT, thiếu thì giá đơn vị nhỏ nhất × tỉ lệ). */
+export const linePrice = (l: Pick<FormLine, 'units' | 'unit' | 'unit_price'>) => unitPrice(l.units.find((u) => u.unit === l.unit), l.unit_price)
 
-/** Số lượng tối đa của một dòng = tồn − tổng các dòng khác cùng mã (trang cũ poaValidateQty). */
+/** Số lượng tối đa của một dòng (theo ĐVT đang chọn) = (tồn − tổng các dòng khác cùng mã) / tỉ lệ, làm tròn xuống (trang cũ poaValidateQty). */
 export function maxQty(lines: readonly FormLine[], line: FormLine): number {
-  const others = lines.filter((l) => l.key !== line.key && l.sku.trim() === line.sku.trim()).reduce((s, l) => s + qtyOf(l), 0)
-  return Math.max(0, line.stock - others)
+  const others = lines.filter((l) => l.key !== line.key && l.sku.trim() === line.sku.trim()).reduce((s, l) => s + baseQtyOf(l), 0)
+  return Math.max(0, Math.floor((line.stock - others) / (line.ratio || 1)))
+}
+
+/** Đổi ĐVT của dòng: giữ số đã gõ, kéo về mức tối đa theo ĐVT mới nếu vượt tồn. */
+export function setUnit(lines: readonly FormLine[], key: number, unit: string): FormLine[] {
+  const next = lines.map((l) => (l.key === key ? { ...l, unit, ratio: unitRatio(l.units, unit) } : l))
+  const line = next.find((l) => l.key === key)
+  return line ? setQty(next, key, line.quantity) : next
 }
 
 /** Gõ số lượng: vượt mức tối đa thì kéo về mức tối đa (như trang cũ), không thì giữ nguyên chữ đã gõ. */
@@ -139,11 +166,13 @@ export function pickProduct(lines: readonly FormLine[], row: RequestProduct, all
   if (!sku) return null
   if (stock <= 0) return { error: 'Sản phẩm này hiện đã hết tồn, không thể điều chuyển.' }
   const same = lines.filter((l) => l.sku.trim() === sku)
-  const used = same.reduce((s, l) => s + qtyOf(l), 0)
-  if (used + 1 > stock) return { error: 'Tổng số lượng của các dòng cùng mã hàng đã đạt mức tồn hiện tại.' }
+  const used = same.reduce((s, l) => s + baseQtyOf(l), 0)
+  // Cộng vào dòng đã có thì thêm 1 ĐVT của dòng đó; dòng mới thêm 1 đơn vị nhỏ nhất.
+  const step = same.length && !allowDuplicate ? same[0]!.ratio || 1 : 1
+  if (used + step > stock) return { error: 'Tổng số lượng của các dòng cùng mã hàng đã đạt mức tồn hiện tại.' }
   if (same.length && !allowDuplicate) {
     const first = same[0]!
-    const updated = { ...first, name: String(row.name ?? ''), unit: String(row.unit ?? ''), unit_price: Number(row.unit_price ?? 0) || 0, stock, quantity: String(qtyOf(first) + 1) }
+    const updated = { ...first, name: String(row.name ?? ''), unit_price: Number(row.unit_price ?? 0) || 0, stock, quantity: String(qtyOf(first) + 1) }
     const next = lines.map((l) => (l.key === first.key ? updated : l))
     return { lines: setQty(next, first.key, updated.quantity), focus: first.key }
   }
@@ -157,10 +186,10 @@ export function collectItems(lines: readonly FormLine[]): RequestLine[] {
     .map((l) => ({
       sku: l.sku.trim(),
       name: l.name.trim(),
-      unit: l.unit.trim(),
+      unit: l.baseUnit.trim(),
       unit_price: l.unit_price,
-      amount: qtyOf(l) * l.unit_price,
-      quantity: qtyOf(l),
+      amount: baseQtyOf(l) * l.unit_price,
+      quantity: baseQtyOf(l),
       note: l.note.trim(),
       lot_no: l.lot_no.trim(),
       exp_date: l.exp_date.trim(),
@@ -337,7 +366,7 @@ export async function resolveImport(
     resolved.push({ item: { ...item }, product })
   }
   const requested: Record<string, number> = {}
-  for (const l of lines) requested[l.sku.trim()] = (requested[l.sku.trim()] ?? 0) + qtyOf(l)
+  for (const l of lines) requested[l.sku.trim()] = (requested[l.sku.trim()] ?? 0) + baseQtyOf(l)
   for (const { item, product } of resolved) requested[product.sku] = (requested[product.sku] ?? 0) + item.quantity
   const stockFailures = [...new Map(resolved.map(({ product }) => [product.sku, product])).values()]
     .filter((p) => (requested[p.sku] ?? 0) > stockOf(p))

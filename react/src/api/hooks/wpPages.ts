@@ -19,6 +19,20 @@ export function useCorePolicies(at: string, branch: string | null | undefined) {
   })
 }
 
+/**
+ * [2026-12-03 Võ Hoàng] Tên + mô tả chương trình (BH18 "Thông tin chung" — lý do phát hành của từng bản) theo `policyId@version`: Core
+ * GET /api/v1/policy-registry (cùng quyền catalog:read với /policies). Không đọc được thì bảng để trống hai cột, vẫn hiện chương trình (đóng góp)
+ */
+export type CoreRegistryPolicy = { policyId: string; policyKey: string; versions: { version: number; reason: string | null }[] }
+
+export function usePolicyRegistry() {
+  return useQuery({
+    queryKey: ['policies', 'registry'],
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => (await request<{ items: CoreRegistryPolicy[] }>('/policy-registry', { base: CORE_BASE, signal, query: { status: 'published' } })).data.items,
+  })
+}
+
 /** Sổ chăm sóc khách hàng (website, GET tgs-pos/v1/cskh). */
 export function useCskhLog(f: { from: string; to: string }) {
   return useQuery({
