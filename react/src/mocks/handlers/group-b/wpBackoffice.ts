@@ -30,6 +30,11 @@ const FAKE_POLICIES: CorePolicy[] = [
   },
 ]
 
+const FAKE_REASONS: Record<string, string> = {
+  'CTKM-SUA-TANG-BINH': 'Mua 2 hộp sữa tặng 1 bình — Áp dụng mọi chi nhánh tới hết năm',
+  'KM-GIO-VANG': 'Giờ vàng cuối tuần',
+}
+
 const cskhRows = (day: string): CskhRow[] => [
   { sale_ledger_id: 101, pbh: 'BT-CN01-10001', ma_htsoft: '', ngay: `${day} 09:15:00`, sku: 'SUA-001', ten: 'Sữa bột Optimum Gold 3 800g', qty: 2, dvt: 'Hộp', kh_ma: '0901234567', kh_ten: 'Nguyễn Thị Lan', kh_dt: '0901234567', kh_dchi: '12 Lê Lợi, Q1', kh_ns: '2024-05-02', ghi_chu: '' },
   { sale_ledger_id: 101, pbh: 'BT-CN01-10001', ma_htsoft: '', ngay: `${day} 09:15:00`, sku: 'BIM-02', ten: 'Bỉm quần size L 54 miếng', qty: 1, dvt: 'Bịch', kh_ma: '0901234567', kh_ten: 'Nguyễn Thị Lan', kh_dt: '0901234567', kh_dchi: '12 Lê Lợi, Q1', kh_ns: '2024-05-02', ghi_chu: 'Giao chiều' },
@@ -107,6 +112,12 @@ export const corePolicyHandlers = [
     const branch = q.get('branch')
     const items = FAKE_POLICIES.filter((p) => !branch || !p.scope.branchCodes?.length || p.scope.branchCodes.includes(branch))
     return ok<CorePolicyList>({ asOf: at, etag: `fake-${items.length}`, items })
+  }),
+  // [2026-12-03 Võ Hoàng] Sổ đăng ký (tên + mô tả chương trình ở lý do phát hành, BH18 nối "tên — mô tả") (đóng góp)
+  http.get(apiUrl('/policy-registry', CORE_BASE), async ({ request }) => {
+    const blocked = await guard(request)
+    if (blocked) return blocked
+    return ok({ items: FAKE_POLICIES.map((p) => ({ policyId: p.policyId, policyKey: p.policyKey, versions: [{ version: p.version, reason: FAKE_REASONS[p.policyKey] ?? null }] })) })
   }),
 ]
 

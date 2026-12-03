@@ -11,7 +11,8 @@ import { deNghiReady, dnOptions, dnProducts, dnSave } from './deNghiKetoan'
 type S = components['schemas']
 export type RequestFormOptions = S['WpTransferRequestOptions']
 export type RequestBranch = NonNullable<RequestFormOptions['branches']>[number]
-export type RequestProduct = S['WpTransferRequestProduct']
+/** [2026-12-03 Võ Hoàng] `units`: các ĐVT của danh mục máy bán (nối kế toán) để chọn ĐVT trên dòng; không có = chỉ đơn vị nhỏ nhất (đóng góp) */
+export type RequestProduct = S['WpTransferRequestProduct'] & { units?: { unit: string; ratio: number; price?: number | null }[] }
 export type RequestCustomer = S['WpTransferRequestCustomer']
 export type RequestLine = S['WpTransferRequestLine']
 export type RequestInput = S['WpTransferRequestInput']
