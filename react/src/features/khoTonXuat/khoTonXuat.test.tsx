@@ -162,7 +162,7 @@ describe('Phiếu xuất điều chỉnh', () => {
     expect(toast.error).toHaveBeenCalledWith('Vui lòng thêm ít nhất 1 sản phẩm hợp lệ.')
     expect(createdAdjDrafts).toHaveLength(0)
 
-    fireEvent.change(within(dlg).getByLabelText('Tìm sản phẩm'), { target: { value: 'túi' } })
+    fireEvent.change(within(dlg).getByLabelText('Ô tìm sản phẩm'), { target: { value: 'túi' } })
     fireEvent.click(await within(dlg).findByRole('option', { name: /Túi nilon lớn/ }))
     // [2026-12-03 Võ Hoàng] cùng cột với màn tạo đề nghị điều chuyển; tồn theo ĐVT đang chọn; bỏ mô tả + dòng tổng (chốt 03/12) (đóng góp)
     expect(within(dlg).getAllByRole('columnheader').map((h) => h.textContent).slice(0, 6)).toEqual(['STT', 'SKU', 'Tên sản phẩm', 'SL', 'ĐVT', 'Tồn'])
@@ -183,12 +183,31 @@ describe('Phiếu xuất điều chỉnh', () => {
     expect(await screen.findByText(/-N13$/)).toBeTruthy()
   })
 
+  // [2026-12-03 Võ Hoàng] form chung với Tạo phiếu đề nghị điều chuyển: 2 block, ô chỉ đọc xám, mở hộp không focus ô đầu (đóng góp)
+  it('hộp tạo phiếu: block "Thông tin phiếu" + block "Tìm sản phẩm"; Mã phiếu chỉ đọc nền xám; mở hộp không đặt con trỏ vào ô nào', async () => {
+    page(<AdjustmentExportPage />)
+    await screen.findByText(/AB12C$/)
+    fireEvent.click(screen.getByRole('button', { name: /Tạo phiếu mới/ }))
+    const dlg = await screen.findByRole('dialog')
+    const info = within(dlg).getByRole('region', { name: 'Thông tin phiếu' })
+    const search = within(dlg).getByRole('region', { name: 'Tìm sản phẩm' })
+    expect(within(info).getByLabelText('Lý do xuất')).toBeTruthy()
+    expect(within(search).getByLabelText('Ô tìm sản phẩm')).toBeTruthy()
+    const code = within(info).getByLabelText('Mã phiếu') as HTMLInputElement
+    expect(code.readOnly).toBe(true)
+    expect(code.className).toContain('bg-muted')
+    expect(within(info).getByLabelText('Lý do xuất').className).not.toContain('bg-muted')
+    await waitFor(() => expect(code.value).toMatch(/PREVW$/))
+    expect(document.activeElement).toBe(dlg)
+    expect(['INPUT', 'SELECT', 'TEXTAREA']).not.toContain(document.activeElement?.tagName)
+  })
+
   it('website từ chối (vượt tồn) → hiện câu báo của máy chủ, giữ hộp tạo phiếu', async () => {
     page(<AdjustmentExportPage />)
     await screen.findByText(/AB12C$/)
     fireEvent.click(screen.getByRole('button', { name: /Tạo phiếu mới/ }))
     const dlg = await screen.findByRole('dialog')
-    fireEvent.change(within(dlg).getByLabelText('Tìm sản phẩm'), { target: { value: 'giấy' } })
+    fireEvent.change(within(dlg).getByLabelText('Ô tìm sản phẩm'), { target: { value: 'giấy' } })
     fireEvent.click(await within(dlg).findByRole('option', { name: /Giấy in bill K80/ }))
     fireEvent.change(within(dlg).getByLabelText('Số lượng VT-GIAY01'), { target: { value: '5' } })
     fireEvent.click(within(dlg).getByRole('button', { name: 'Tạo phiếu xuất điều chỉnh' }))

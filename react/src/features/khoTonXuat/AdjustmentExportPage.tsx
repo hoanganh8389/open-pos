@@ -8,11 +8,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { LineHeadCells, UnitCell } from '@/shared/ui/LineUnitCells'
+// [2026-12-03 Võ Hoàng] form chung với Tạo phiếu đề nghị điều chuyển (đóng góp)
+import { DocField, DocFormLayout, ReadOnlyInput } from '@/shared/ui/DocFormLayout'
+import { keepDialogFocus } from '@/shared/ui/docForm'
 import { lineUnits, stockInUnit, unitRatio, type LineUnit } from '@/shared/ui/lineUnits'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
@@ -266,51 +268,54 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && !create.isPending && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-5xl" aria-describedby={undefined}>
+      {/* [2026-12-03 Võ Hoàng] mở hộp không tự đặt con trỏ vào ô đầu (ô Mã phiếu chỉ đọc) — như form đề nghị điều chuyển (đóng góp) */}
+      <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-6xl" aria-describedby={undefined} onOpenAutoFocus={keepDialogFocus}>
         <DialogHeader>
           <DialogTitle>Tạo phiếu xuất điều chỉnh mới</DialogTitle>
         </DialogHeader>
         {ctx.error && <ErrorState title="Không thể tải thông tin shop." error={ctx.error} />}
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:col-span-2">
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="adj-code">Mã phiếu</Label>
-              <Input id="adj-code" readOnly value={ctx.data?.code_preview ?? ''} />
+        {/* [2026-12-03 Võ Hoàng] cùng bố cục form Tạo phiếu đề nghị điều chuyển (DocFormLayout): block "Thông tin phiếu" | block
+            "Tìm sản phẩm"; ô Mã phiếu chỉ đọc nền xám (đóng góp) */}
+        <DocFormLayout
+          info={
+            <>
+              <DocField id="adj-code" label="Mã phiếu">
+                <ReadOnlyInput id="adj-code" value={ctx.data?.code_preview ?? ''} placeholder="—" />
+              </DocField>
+              <DocField id="adj-reason" label="Lý do xuất">
+                <Select id="adj-reason" className="w-full" value={reasonKey} onChange={(e) => setReason(e.target.value)}>
+                  {reasons.map(([code, label]) => (
+                    <option key={code} value={code}>{label ? `${code} - ${label}` : code}</option>
+                  ))}
+                </Select>
+              </DocField>
+              <DocField id="adj-note" label="Ghi chú" className="md:col-span-2">
+                <Textarea id="adj-note" rows={2} placeholder="Diễn giải lý do xuất..." value={note} onChange={(e) => setNote(e.target.value)} />
+              </DocField>
+            </>
+          }
+          search={
+            <div className="relative">
+              <Input id="adj-search" type="search" autoComplete="off" aria-label="Ô tìm sản phẩm" placeholder="Nhập SKU hoặc tên sản phẩm..." value={text}
+                onChange={(e) => setText(e.target.value)} />
+              {query && (
+                <div role="listbox" aria-label="Kết quả tìm sản phẩm" className="absolute top-full z-30 mt-1 max-h-72 w-full overflow-auto rounded-lg border bg-popover shadow-lg">
+                  {products.isLoading && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Đang tìm...</p>}
+                  {products.error && <p className="px-3 py-2 text-sm text-destructive">Không thể tìm kiếm, vui lòng thử lại</p>}
+                  {products.data && products.data.rows.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">Không tìm thấy sản phẩm phù hợp</p>}
+                  {products.data?.rows.map((p) => (
+                    <Button key={p.sku} role="option" aria-selected={false} variant="ghost"
+                      className="h-auto w-full flex-col items-start rounded-none border-b px-2 py-1 text-left last:border-0 active:not-aria-[haspopup]:translate-y-0"
+                      onClick={() => addProduct(p)}>
+                      <span className="text-sm font-medium">{p.name}</span>
+                      <span className="text-xs text-muted-foreground">Mã hàng: {p.sku} | ĐVT: {p.unit || '-'} | Tồn: {num(p.qty)}</span>
+                    </Button>
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="adj-reason">Lý do xuất</Label>
-              <Select id="adj-reason" value={reasonKey} onChange={(e) => setReason(e.target.value)}>
-                {reasons.map(([code, label]) => (
-                  <option key={code} value={code}>{label ? `${code} - ${label}` : code}</option>
-                ))}
-              </Select>
-            </div>
-            <div className="flex flex-col gap-1 md:col-span-2">
-              <Label htmlFor="adj-note">Ghi chú</Label>
-              <Textarea id="adj-note" rows={2} placeholder="Diễn giải lý do xuất..." value={note} onChange={(e) => setNote(e.target.value)} />
-            </div>
-          </div>
-          <div className="relative flex flex-col gap-1">
-            <Label htmlFor="adj-search">Tìm sản phẩm</Label>
-            <Input id="adj-search" type="search" autoComplete="off" placeholder="Nhập mã hàng hoặc tên sản phẩm..." value={text}
-              onChange={(e) => setText(e.target.value)} />
-            {query && (
-              <div role="listbox" aria-label="Kết quả tìm sản phẩm" className="absolute top-full z-30 mt-1 max-h-72 w-full overflow-auto rounded-lg border bg-popover shadow-lg">
-                {products.isLoading && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Đang tìm...</p>}
-                {products.error && <p className="px-3 py-2 text-sm text-destructive">Không thể tìm kiếm, vui lòng thử lại</p>}
-                {products.data && products.data.rows.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">Không tìm thấy sản phẩm phù hợp</p>}
-                {products.data?.rows.map((p) => (
-                  <Button key={p.sku} role="option" aria-selected={false} variant="ghost"
-                    className="h-auto w-full flex-col items-start rounded-none border-b px-2 py-1 text-left last:border-0 active:not-aria-[haspopup]:translate-y-0"
-                    onClick={() => addProduct(p)}>
-                    <span className="text-sm font-medium">{p.name}</span>
-                    <span className="text-xs text-muted-foreground">Mã hàng: {p.sku} | ĐVT: {p.unit || '-'} | Tồn: {num(p.qty)}</span>
-                  </Button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+          }
+        />
 
         <DataTable className="max-h-[50vh]">
           <TableHeader>

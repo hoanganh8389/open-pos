@@ -368,6 +368,31 @@ describe('màn Phiếu chuyển kho mở form đề nghị trong modal', () => {
     expect(savedRequests).toHaveLength(0)
   })
 
+  // [2026-12-03 Võ Hoàng] form chung với Tạo phiếu xuất điều chỉnh: 2 block, ô chỉ đọc xám, mở hộp không focus ô đầu (đóng góp)
+  it('modal tạo đề nghị: 2 block "Thông tin phiếu" | "Tìm sản phẩm"; ô chỉ đọc nền xám; mở không đặt con trỏ vào ô nào; chọn chi nhánh → con trỏ sang ô tìm', async () => {
+    inTabHost()
+    wrap(<ChuyenKhoPage />)
+    fireEvent.click(await screen.findByRole('button', { name: /Tạo đề nghị/ }))
+    const dlg = await screen.findByRole('dialog', { name: 'Tạo phiếu đề nghị điều chuyển' })
+    const src = (await within(dlg).findByDisplayValue('CN Shop thử — kho K02')) as HTMLInputElement
+    const info = within(dlg).getByRole('region', { name: 'Thông tin phiếu' })
+    const search = within(dlg).getByRole('region', { name: 'Tìm sản phẩm' })
+    expect(within(search).getByLabelText('Ô tìm sản phẩm')).toBeTruthy()
+    expect(within(search).getByRole('button', { name: /Nhập Excel/ })).toBeTruthy()
+    expect(within(search).getByText(/Cho phép trùng mã hàng/)).toBeTruthy()
+    for (const label of ['Chi nhánh gửi (nguồn)', 'Nhân viên']) {
+      const el = within(info).getByLabelText(label) as HTMLInputElement
+      expect(el.readOnly).toBe(true)
+      expect(el.className).toContain('bg-muted')
+    }
+    expect(within(info).getByLabelText('Gửi tới chi nhánh *').className).not.toContain('bg-muted')
+    expect(document.activeElement).toBe(dlg)
+    expect(document.activeElement).not.toBe(src)
+    fireEvent.click(within(info).getByLabelText('Gửi tới chi nhánh *'))
+    fireEvent.click(await within(dlg).findByRole('option', { name: /Kho tổng/ }))
+    await waitFor(() => expect(document.activeElement).toBe(within(search).getByLabelText('Ô tìm sản phẩm')))
+  })
+
   it('lưu trong modal → báo "Đã tạo phiếu …", đóng modal, danh sách tải lại; không mở tab nào', async () => {
     inTabHost()
     let lists = 0
