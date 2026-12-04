@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import type { CoreApplied } from './corePromotions'
 import { computePromotions, policyRefsOf, type PromoOutcome } from '@tgs/pos-core'
-import { useBootstrap, usePromotionCatalog, useStock } from '@/api/hooks'
+import { useBootstrap, usePromoLimits, usePromotionCatalog, useStock } from '@/api/hooks'
 import type { Product, PromotionCatalog } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
@@ -11,6 +11,7 @@ import { KETOAN_MODULE } from '@/api/client'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { coreKeysToSend, coreOutcome, useCoreEvaluate, type CoreEvaluate } from './corePromotions'
 import { offlinePromoNote, usePolicySnapshot, type EvaluatedPromo } from './offlinePromo'
+import { applyPromoLimits, promoLimitNote } from './promoLimits'
 
 // Khuyến mãi của hoá đơn đang mở: tính lại mỗi khi giỏ / khách / lựa chọn đổi (engine chạy ngay trên máy, D14).
 // Giỏ đổi → máy tự tick chương trình đổi giá như POS cũ, rồi lưu lựa chọn vào tab (gửi kèm đơn để server tính lại).
@@ -32,7 +33,8 @@ function giftSkus(catalog: PromotionCatalog | undefined): string[] {
 /** core: máy nối kế toán — lần tính đầy đủ (mọi chương trình), lần tính đang dùng (sau khi bỏ tick) và các chương trình bị bỏ tick (hộp Khuyến mãi). */
 export type CoreState = { full?: CoreEvaluate; current?: CoreEvaluate; excluded: string[] }
 /** offlineNote (NT-BH-077): câu báo trên giỏ khi khuyến mại lấy từ kết quả lưu lúc mất mạng / không tính được. */
-export type TabPromotionState = { outcome: PromoOutcome | null; priced: PricedTab; loading: boolean; coreApplied?: CoreApplied[]; core?: CoreState; offlineNote?: string | null }
+/** [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088: limitNote — câu báo chương trình hết hạn mức số lượng (còn tặng / còn giảm bao nhiêu) (đóng góp). */
+export type TabPromotionState = { outcome: PromoOutcome | null; priced: PricedTab; loading: boolean; coreApplied?: CoreApplied[]; core?: CoreState; offlineNote?: string | null; limitNote?: string | null }
 
 const NO_PROMOTIONS: CoreEvaluate = { applied: [], skipped: [], policyRefs: [], gifts: [], discounts: [] }
 
@@ -49,10 +51,15 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
   const keys = coreKeysToSend(full.data, excluded)
   const filtered = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE && !!keys?.length, keys ?? undefined, boot.data?.saleSources)
   const current: EvaluatedPromo | undefined = keys === null ? full.data : keys.length ? filtered.data : NO_PROMOTIONS
+  // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D5 / D6 / D8): phần còn lại của hạn mức SL quà / hàng được giảm; mất mạng dùng số đã biết (đóng góp).
+  const limits = usePromoLimits(boot.data?.branch.code, KETOAN_MODULE).data
   const corePriced = useMemo(() => {
     if (!KETOAN_MODULE) return null
     const c = current ? coreOutcome(current, (sku) => bySkuCore.get(sku)) : null
     let priced = priceTab(tab, c?.outcome ?? null, (sku) => bySkuCore.get(sku), c?.refs)
+    // NT-BH-088: kẹp theo hạn mức số lượng sau khi Core tính (trước voucher đổi điểm — voucher chia theo tiền sau khuyến mại).
+    const limited = applyPromoLimits(priced, limits)
+    priced = limited.priced
     // NT-BH-077: nguồn khuyến mại (kết quả lưu / không tính được lúc mất mạng) đi theo đơn.
     if (current?.offline) priced = { ...priced, offlinePromo: current.offline }
     // Voucher đổi điểm (NT-BH-020 bước 2): Core không biết mã này — máy trừ sau khuyến mại Core, máy chủ kiểm và chia lại.
@@ -64,8 +71,9 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
       if (r.error) voucherError = { [v.code]: r.error }
     }
     const outcome = c?.outcome ? { ...c.outcome, couponErrors: { ...c.outcome.couponErrors, ...voucherError } } : null
-    return { outcome, priced, coreApplied: c?.applied ?? [], offlineNote: offlinePromoNote(current?.offline) }
-  }, [current, tab, bySkuCore])
+    const coreApplied = (c?.applied ?? []).filter((a) => !limited.dropped.includes(a.key))
+    return { outcome, priced, coreApplied, offlineNote: offlinePromoNote(current?.offline), limitNote: promoLimitNote(limited.notes) }
+  }, [current, tab, bySkuCore, limits])
   const legacy = useLegacyTabPromotions(tab, products, !KETOAN_MODULE)
   if (corePriced) {
     const loading = full.isFetching || (!!keys?.length && filtered.isFetching)

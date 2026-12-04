@@ -9,6 +9,7 @@ import { uuidv7, type LedgerEntry } from '@tgs/pos-core'
 import productsFixture from './fixtures/products.json'
 import stockFixture from './fixtures/stock.json'
 import { resetShopVouchers } from './fakeShopVouchers'
+import type { PromoLimit } from '@/features/promotions/promoLimits'
 
 export const BRANCH = { code: 'shop1', name: 'Shop 1 (dữ liệu giả)', no: '001' }
 export const FAKE_USER = { id: 'u-fake-1', name: 'Thu ngân (giả)', roles: ['cashier'] }
@@ -148,6 +149,8 @@ function createDb() {
     giftTaxMode: 'warn' as 'warn' | 'block',
     /** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: người đăng nhập (giả) có trong danh sách được tặng quà / giảm ngoài CTKM — test tắt để thử thu ngân thường (đóng góp). */
     manualPromo: true,
+    /** [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088: hạn mức SL quà / hàng được giảm còn lại theo chương trình (đơn vị gốc) — mặc định không có, test tự khai (đóng góp). */
+    promoLimits: [] as PromoLimit[],
     /** Phiếu hoàn theo id. */
     returns: new Map<string, ReturnOrder>(),
     nextReturnNo: 1,

@@ -3,13 +3,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { uuidv7 } from '@tgs/pos-core'
 import { useBootstrap } from '@/api/hooks'
-import { api } from '@/api/client'
+import { ApiError, api } from '@/api/client'
 import { submitOrder, type SubmitOrderResult } from '@/api/orders'
 import type { Bootstrap, CreateOrderResult, Order, OrderDraft, PaymentDraft, ReturnOrder } from '@/api/types'
 import { tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
 import { flushCart, useCart } from '@/features/cart/store'
 import { markCatalogOutdated } from '@/features/catalog/useCatalog'
 import type { PricedTab } from '@/features/promotions/pricing'
+import { isPromoLimitError } from '@/features/promotions/promoLimits'
 import { buildLocalOrder } from '@/features/fallback/localOrder'
 import { saveToWp, useFallback } from '@/features/fallback/store'
 import { POOL_WARN, useCodePool } from '@/features/fallback/codePool'
@@ -67,6 +68,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
         b && { ...b, reservedCodes: { sale: [...b.reservedCodes.sale.filter((c) => c !== res.order.code), ...res.nextReservedCodes] } },
       )
       void queryClient.invalidateQueries({ queryKey: ['stock'] })
+      // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088: đơn vừa bán dùng hạn mức số lượng quà / hàng được giảm → tải lại phần còn lại (đóng góp).
+      void queryClient.invalidateQueries({ queryKey: ['promo-limits'] })
       // Điểm của khách vừa đổi (tích / đổi điểm) → tải lại.
       void queryClient.invalidateQueries({ queryKey: ['loyalty', 'customer'] })
       // Đơn có mã giảm giá: lượt đã dùng của chương trình đổi → tải lại để quầy này cũng thấy mã hết lượt.
@@ -81,6 +84,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
       }
       if (f.kind === 'rejected') {
         endCheckoutAttempt(tabId)
+        // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D5): máy chủ chặn vì hết hạn mức → tải lại hạn mức, giỏ tự tính lại khuyến mại (đóng góp).
+        if (isPromoLimitError(f.code, err instanceof ApiError ? err.details : undefined)) void queryClient.invalidateQueries({ queryKey: ['promo-limits'] })
         if (f.code === 'PRICE_CHANGED') void markCatalogOutdated().then(() => queryClient.invalidateQueries({ queryKey: ['catalog'] }))
       }
       setFailure(f)

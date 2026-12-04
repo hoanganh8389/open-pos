@@ -100,6 +100,8 @@ export const POS_MODULE_ROUTES = [
   ['GET', '/pos/loyalty/vouchers/:code'],
   // NT-BH-025: lượt còn của chương trình khuyến mại có hạn mức ở cửa hàng (báo trước khi thanh toán).
   ['GET', '/pos/promo/quota'],
+  // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088: hạn mức số lượng quà / hàng được giảm còn lại (đóng góp).
+  ['GET', '/pos/promo/limits'],
   // NT-BH-026: voucher TGS / hãng của khách ở module voucher (client.ts moduleRoute đổi đường).
   ['GET', '/pos/vouchers/customer'],
 ] as const
