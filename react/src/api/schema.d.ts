@@ -276,6 +276,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pos/promo/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * NT-BH-088: phần còn lại của hạn mức SL quà / SL hàng được giảm theo chương trình ở cửa hàng
+         * @description Chỉ liệt kê chương trình có hạn mức số lượng. remaining = min(còn lại của mức tổng, còn lại của mức cửa hàng), theo đơn vị gốc; null = không giới hạn. Máy tải cùng khuyến mại, làm mới vài phút một lần, sau mỗi đơn bán / phiếu hoàn và khi bị chặn POS_PROMO_QUOTA; mất mạng dùng số lưu gần nhất. Máy chủ cũ chưa có đường (404) → máy coi như không hạn mức. Không trả ngân sách / giá vốn.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Mã cửa hàng */
+                    branch?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Hạn mức còn lại */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: {
+                                items: components["schemas"]["PromoLimit"][];
+                            };
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/catalog/search": {
         parameters: {
             query?: never;
@@ -5252,10 +5301,24 @@ export interface components {
             };
             /** @description Tiền giảm theo chương trình (gồm thuế) của cả dòng — đúng discounts[].amount Core trả; cần policyRef line discount */
             promoDiscount?: components["schemas"]["Vnd"];
+            /** @description NT-BH-088: chương trình hết hạn mức SL hàng được giảm — số đơn vị gốc của dòng còn được giảm (promoDiscount đã chia theo tỷ lệ); chỉ gửi khi bị kẹp, không có = cả dòng */
+            promoQty?: number;
             /** @description NT-BH-064: lô được giảm (đơn vị nhỏ nhất) — đúng discounts[].lots Core trả; máy chủ ghi lô lên phiếu bán. Thu ngân không chọn lô. */
             promoLots?: components["schemas"]["LotPart"][];
             /** @description NT-BH-064: lô dự kiến xuất của cả dòng (hạn gần trước) — đúng discounts[].plan Core trả. */
             lotPlan?: components["schemas"]["LotPart"][];
+        };
+        PromoLimit: {
+            /** @description Mã chương trình bán (BH18) */
+            policyKey: string;
+            gift: {
+                /** @description SL quà còn được tặng (đơn vị gốc); null = không giới hạn */
+                remaining: number | null;
+            };
+            discountQty: {
+                /** @description SL hàng còn được giảm (đơn vị gốc); null = không giới hạn */
+                remaining: number | null;
+            };
         };
         LotPart: {
             /** @description Số lô; trống = phần thiếu tồn lô */

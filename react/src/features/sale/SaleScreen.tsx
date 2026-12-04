@@ -377,6 +377,12 @@ export default function SaleScreen() {
                     {promos.offlineNote}
                   </p>
                 )}
+                {/* [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D6): chương trình hết hạn mức số lượng — còn tặng / còn giảm bao nhiêu (đóng góp). */}
+                {promos.limitNote && (
+                  <p role="status" className="pos-cart-tax-missing" data-testid="promo-limit-note">
+                    {promos.limitNote}
+                  </p>
+                )}
                 <LegacyCartTable priced={priced} />
               </>
             ) : (

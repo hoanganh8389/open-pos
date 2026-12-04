@@ -196,6 +196,28 @@ describe('hợp đồng đơn bán', () => {
   })
 })
 
+// [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (đóng góp): hạn mức số lượng quà / hàng được giảm — phản hồi khớp schema; đơn online vượt mức bị chặn
+// POS_PROMO_QUOTA { policyKey, kind, remaining }; đơn mất mạng gửi bù vẫn nhận.
+describe('hợp đồng hạn mức số lượng (NT-BH-088)', () => {
+  it('GET /pos/promo/limits khớp schema; đơn online vượt mức → POS_PROMO_QUOTA; đơn mất mạng → nhận', async () => {
+    db.promoLimits = [{ policyKey: 'KM-SL', gift: { remaining: null }, discountQty: { remaining: 1 } }]
+    const limits = await call('GET', '/pos/promo/limits', '/pos/promo/limits?branch=CN01')
+    expect(limits.errors).toBe('No errors')
+    expect((limits.json.data as unknown as { items: unknown[] }).items).toHaveLength(1)
+    const base = draft()
+    const line = { ...base.lines[0]!, unitQty: 2, policyRef: { key: 'KM-SL', version: 1, line: 'discount' as const }, promoDiscount: 1000 }
+    const over = await call('POST', '/pos/orders', '/pos/orders', { ...base, lines: [line] }, { 'Idempotency-Key': uuidv7() })
+    expect(over.status).toBe(422)
+    expect(over.errors).toBe('No errors')
+    expect((over.json.error as unknown as { details: unknown }).details).toMatchObject({ reason: 'POS_PROMO_QUOTA', policyKey: 'KM-SL', kind: 'discountQty', remaining: 1 })
+    expect(schemaValidator('OrderDraft')({ ...base, lines: [{ ...line, promoQty: 1 }] })).toBe(true)
+    const off = draft({ offlineCreatedAt: new Date().toISOString() } as Partial<OrderDraft>)
+    const offline = await call('POST', '/pos/orders', '/pos/orders', { ...off, payment: { mode: 'cash', cashGiven: 10_000_000 }, lines: [{ ...line, lineId: uuidv7() }] }, { 'Idempotency-Key': uuidv7() })
+    expect(offline.status).toBe(201)
+    expect(db.promoLimits[0]!.discountQty.remaining).toBe(0)
+  })
+})
+
 describe('hợp đồng màn sau bán', () => {
   it('đơn hàng, hoàn hàng, khách, tổng quan, ca bán khớp schema (cả phản hồi lỗi)', async () => {
     const d = draft()

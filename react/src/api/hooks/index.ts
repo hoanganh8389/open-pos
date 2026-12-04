@@ -6,6 +6,7 @@ import { BOOT } from '@/app/boot'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { loadBootSnapshot, saveBootSnapshot } from '@/features/fallback/bootSnapshot'
 import { useFallback } from '@/features/fallback/store'
+import { normalizeLimits, type PromoLimit } from '@/features/promotions/promoLimits'
 import type { Bootstrap, Customer, CustomerLoyalty, LoyaltyProgramDto, LoyaltyVoucherDto, OrderDraft, Product, PromotionCatalog, StockLevel } from '../types'
 
 // Màn hình chỉ lấy dữ liệu qua các hook này, không import JSON hay gọi fetch trực tiếp (docs 07).
@@ -89,6 +90,56 @@ export function usePromotionCatalog(version: string | undefined, enabled = true)
     queryFn: ({ signal }) => api.get<PromotionCatalog>('/pos/promotions', undefined, signal),
     enabled: enabled && version !== undefined,
     staleTime: Infinity,
+  })
+}
+
+// [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D5 / D8, đóng góp): phần còn lại của hạn mức SL quà / hàng được giảm theo chương trình ở cửa hàng.
+const LIMITS_STORE = 'tgs-pos:promo-limits:'
+
+function saveLimits(branch: string, items: PromoLimit[]) {
+  try {
+    localStorage.setItem(LIMITS_STORE + branch, JSON.stringify(items))
+  } catch {
+    // nuot-loi: máy không cho ghi bộ nhớ — vẫn dùng số vừa tải, chỉ mất bản lưu dùng lúc mất mạng
+  }
+}
+
+function loadLimits(branch: string): PromoLimit[] | null {
+  try {
+    const raw = localStorage.getItem(LIMITS_STORE + branch)
+    return raw ? normalizeLimits(JSON.parse(raw)) : null
+  } catch {
+    return null // nuot-loi: bản lưu hỏng — coi như chưa có
+  }
+}
+
+/**
+ * Tải hạn mức: máy chủ cũ chưa có đường (404) → không hạn mức. Mất mạng / lỗi máy chủ → số lưu gần nhất của cửa hàng (D8: kẹp theo số
+ * đã biết, máy chủ nhận đơn gửi bù vượt mức); chưa lưu lần nào thì báo lỗi (TanStack giữ số đang có).
+ */
+export async function fetchPromoLimits(branch: string, signal?: AbortSignal): Promise<PromoLimit[]> {
+  try {
+    const data = await api.get<{ items?: unknown }>('/pos/promo/limits', { branch }, signal)
+    const items = normalizeLimits(data?.items)
+    saveLimits(branch, items)
+    return items
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return []
+    const saved = signal?.aborted ? null : loadLimits(branch)
+    if (saved) return saved
+    throw e
+  }
+}
+
+/** Tải cùng khuyến mại; làm mới vài phút một lần, sau mỗi đơn bán / phiếu hoàn và khi máy chủ chặn POS_PROMO_QUOTA (xoá khoá 'promo-limits'). */
+export function usePromoLimits(branch: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['promo-limits', branch],
+    queryFn: ({ signal }) => fetchPromoLimits(branch as string, signal),
+    enabled: enabled && !!branch,
+    staleTime: 60_000,
+    refetchInterval: 3 * 60_000,
+    retry: false,
   })
 }
 

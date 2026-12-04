@@ -5,6 +5,7 @@ import { cleanReason, MANUAL_REASON_MAX, tabTotals, type InvoiceTab } from '@/fe
 import { draftLines, isManualGiftKey, selectionsOf, type PricedLine, type PricedTab } from '@/features/promotions/pricing'
 import { returnErrorMessage } from '@/features/returns/returnErrors'
 import { promoQuotaMessage } from './promoQuota'
+import { LIMIT_REASON, promoLimitErrorMessage } from '@/features/promotions/promoLimits'
 import { voucherErrorMessage } from '@/features/voucher/shopVoucher'
 import { withDelivery, type BootDelivery } from '@/features/delivery/delivery'
 
@@ -49,6 +50,8 @@ export function precheck(tab: InvoiceTab, ctx: Pick<CheckoutContext, 'minTotal'>
 export function isLoweredGift(l: PricedLine): boolean {
   const g = l.gift
   if (!g || g.key.startsWith('lp:') || isManualGiftKey(g.key) || g.sourceLineId) return false
+  // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D6): quà bị hạ vì hết hạn mức chương trình — máy tự ghi lý do, thu ngân không phải nhập (đóng góp).
+  if (g.limitCut) return false
   return g.manual !== undefined && g.manual < g.entitled && l.qty < g.entitled
 }
 
@@ -67,6 +70,8 @@ export function missingReason(tab: InvoiceTab, priced?: PricedTab): string | nul
 function shortfallReason(l: PricedLine, reasons: Readonly<Record<string, string>> | undefined): string | undefined {
   const typed = cleanReason(reasons?.[l.gift!.key])
   if (typed) return typed
+  // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D6): chương trình hết hạn mức số lượng quà (đóng góp).
+  if (l.gift!.limitCut) return LIMIT_REASON
   if (l.gift!.cut === 'stock') return 'Tồn quà không đủ'
   if (l.gift!.cut === 'pool') return 'Kho quà chung không đủ'
   return undefined
@@ -188,6 +193,8 @@ export function classifyFailure(err: unknown, nameOf: (sku: string) => string = 
   if (err.code === 'PROMO_QUOTA' && Array.isArray(err.details) && err.details.length) {
     message = promoQuotaMessage(err.details as { key: string; quota: number; used: number }[])
   }
+  // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D5): cùng mã POS_PROMO_QUOTA, details { policyKey, kind, remaining } — hết hạn mức SL quà / hàng được giảm (đóng góp).
+  message = promoLimitErrorMessage(err.code, err.details) ?? message
   // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (đóng góp): người không có trong danh sách được tặng quà / giảm ngoài CTKM (POS_MANUAL_DISCOUNT); thiếu lý do.
   message = manualPromoErrorMessage(err.code, err.details) ?? message
   // Voucher bị kế toán từ chối (NT-BH-026): không thuộc khách, đã dùng ở đơn …, hết hạn, chưa đủ đơn tối thiểu…
