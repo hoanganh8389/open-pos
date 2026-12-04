@@ -36,6 +36,9 @@ if (!function_exists('tgs_pos_render_dip_le_theme')) {
      *   strip      — hai màu dải cờ chạy ở mép trên
      *   grand      — nền khối TỔNG THANH TOÁN
      *   foot       — nền hàng tổng của bảng hàng
+     *   dong       — [2026-12-04 Võ Hoàng] (đóng góp) loại lớp hiệu ứng động 'noel' | 'tet' | 'van-hoa' (hieu-ung-dip-le.php);
+     *                bỏ trống = giao diện không có hiệu ứng, không hiện nút bật / tắt
+     *   decor_dong — hoạ tiết TĨNH dùng khi đang bật hiệu ứng (bỏ những hình đã chuyển sang lớp động để không vẽ trùng)
      */
     function tgs_pos_render_dip_le_theme($cls, array $c)
     {
@@ -51,6 +54,18 @@ if (!function_exists('tgs_pos_render_dip_le_theme')) {
             $pos[] = $d[1];
             $size[] = $d[2];
             $rep[] = $d[3] ?? 'no-repeat';
+        }
+        // [2026-12-04 Võ Hoàng] Hoạ tiết tĩnh khi bật hiệu ứng động (đóng góp)
+        $dong = (string) ($c['dong'] ?? '');
+        $dongLayers = [];
+        $dongPos = [];
+        $dongSize = [];
+        $dongRep = [];
+        foreach ($dong !== '' ? ($c['decor_dong'] ?? []) : [] as $d) {
+            $dongLayers[] = "url('" . esc_url($img . $d[0]) . "')";
+            $dongPos[] = $d[1];
+            $dongSize[] = $d[2];
+            $dongRep[] = $d[3] ?? 'no-repeat';
         }
         $e = static function ($v) {
             return esc_html((string) $v);
@@ -80,6 +95,16 @@ if (!function_exists('tgs_pos_render_dip_le_theme')) {
         position: relative;
         z-index: 1;
     }
+<?php if ($dong !== '') : ?>
+
+    /* [2026-12-04 Võ Hoàng] Đang bật hiệu ứng động: lớp nền tĩnh bỏ những hình đã chuyển sang lớp động (đóng góp) */
+    <?php echo $s; ?>.has-hieu-ung::before {
+        background-image: <?php echo implode(', ', array_merge($dongLayers, [$e($c['canvas'])])); ?>;
+        background-position: <?php echo $e(implode(', ', array_merge($dongPos, ['0 0']))); ?>;
+        background-size: <?php echo $e(implode(', ', array_merge($dongSize, ['cover']))); ?>;
+        background-repeat: <?php echo $e(implode(', ', array_merge($dongRep, ['no-repeat']))); ?>;
+    }
+<?php endif; ?>
 
     /* Dải cờ mép trên: hai màu dịp lễ, chạy chậm (tắt khi máy bật giảm hiệu ứng) */
     <?php echo $s; ?>::after {
@@ -235,5 +260,9 @@ if (!function_exists('tgs_pos_render_dip_le_theme')) {
     }
 </style>
         <?php
+        if ($dong !== '') {
+            require_once __DIR__ . '/hieu-ung-dip-le.php';
+            tgs_pos_render_hieu_ung_dip_le($dong);
+        }
     }
 }

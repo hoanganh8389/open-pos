@@ -1,0 +1,365 @@
+/*
+ * HIỆU ỨNG ĐỘNG CỦA GIAO DIỆN THEO DỊP — Noel, Tết Âm lịch, Ngày Văn hoá Việt Nam.
+ *
+ * [2026-12-04 Võ Hoàng] (đóng góp) Phần tử do templates/front/partials/shop-theme/hieu-ung-dip-le.php dựng, máy bán React chép
+ * vào khung .pos-compact-shell khi người dùng để BẬT (nút "Hiệu ứng" ở thanh tab hoá đơn).
+ *
+ * Luật giữ:
+ *   1. Mọi selector nằm dưới class giao diện (.pos-shop-theme--noel / --tet / --van-hoa).
+ *   2. Lớp động nằm SAU mọi panel (z-index 0, panel z-index 1), không nhận chuột / chạm — không che số tiền, mã hàng, nút.
+ *   3. Chỉ chạy transform / opacity (máy dùng card đồ hoạ, không vẽ lại cả màn) — máy quầy yếu không giật.
+ *   4. Vị trí, cỡ của hình chuyển từ nền tĩnh sang lớp động giữ ĐÚNG như nền tĩnh: bật / tắt không nhảy chỗ.
+ */
+
+/* ── Khung lớp động ─────────────────────────────────────────────────────── */
+.pos-shop-theme--noel > .tgs-dl-dong,
+.pos-shop-theme--tet > .tgs-dl-dong,
+.pos-shop-theme--van-hoa > .tgs-dl-dong {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+}
+
+.pos-shop-theme--noel > .tgs-dl-dong img,
+.pos-shop-theme--tet > .tgs-dl-dong img,
+.pos-shop-theme--van-hoa > .tgs-dl-dong img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.pos-shop-theme--noel > .tgs-dl-dong svg,
+.pos-shop-theme--tet > .tgs-dl-dong svg,
+.pos-shop-theme--van-hoa > .tgs-dl-dong svg {
+    display: block;
+    overflow: visible;
+}
+
+/* Màn hẹp: nền tĩnh đã bỏ hoạ tiết (dip-le-chung.php) — lớp động cũng không chạy */
+@media (max-width: 767px) {
+    .pos-shop-theme--noel > .tgs-dl-dong,
+    .pos-shop-theme--tet > .tgs-dl-dong,
+    .pos-shop-theme--van-hoa > .tgs-dl-dong {
+        display: none;
+    }
+}
+
+/* ══ NOEL ═══════════════════════════════════════════════════════════════════ */
+
+/* Tuyết rơi: lớp cao hơn màn đúng một ô hoạ tiết, dịch xuống đúng một ô rồi lặp → liền mạch */
+.pos-shop-theme--noel .tgs-dl-tuyet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    background-image: url('../images/shop-theme/noel-tuyet.svg');
+    background-repeat: repeat;
+    will-change: transform;
+    animation: tgs-dl-tuyet-roi linear infinite;
+}
+
+.pos-shop-theme--noel .tgs-dl-tuyet--to {
+    --o: 320px;
+    top: -320px;
+    height: calc(100% + 320px);
+    background-size: 320px 320px;
+    animation-duration: 16s;
+}
+
+.pos-shop-theme--noel .tgs-dl-tuyet--vua {
+    --o: 220px;
+    top: -220px;
+    height: calc(100% + 220px);
+    background-size: 220px 220px;
+    background-position: 70px 40px;
+    opacity: 0.8;
+    animation-duration: 20s;
+}
+
+.pos-shop-theme--noel .tgs-dl-tuyet--nho {
+    --o: 150px;
+    top: -150px;
+    height: calc(100% + 150px);
+    background-size: 150px 150px;
+    background-position: 30px 90px;
+    opacity: 0.6;
+    animation-duration: 26s;
+}
+
+@keyframes tgs-dl-tuyet-roi {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(0, var(--o), 0); }
+}
+
+/* Cây thông lớn góc dưới trái (cùng chỗ hình tĩnh: left 1% bottom 0, rộng 340px) + đèn nhấp nháy */
+.pos-shop-theme--noel .tgs-dl-cay-thong {
+    position: absolute;
+    left: calc((100% - 340px) * 0.01);
+    bottom: 0;
+    width: 340px;
+}
+
+.pos-shop-theme--noel .tgs-dl-cay-thong svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.pos-shop-theme--noel .tgs-dl-den {
+    animation: tgs-dl-nhap-nhay 1.8s ease-in-out infinite;
+}
+
+.pos-shop-theme--noel .tgs-dl-den--2 { animation-delay: -0.6s; }
+.pos-shop-theme--noel .tgs-dl-den--3 { animation-delay: -1.2s; }
+
+@keyframes tgs-dl-nhap-nhay {
+    0%, 100% { opacity: 0.25; }
+    50% { opacity: 1; }
+}
+
+/* Tuần lộc kéo xe: chạy ngang trời ~17 giây, nghỉ ~9 giây ngoài màn rồi chạy lại */
+.pos-shop-theme--noel .tgs-dl-xe {
+    position: absolute;
+    top: 24%;
+    left: 0;
+    width: 320px;
+    opacity: 0.9;
+    will-change: transform;
+    animation: tgs-dl-xe-chay 26s linear infinite;
+}
+
+.pos-shop-theme--noel .tgs-dl-xe svg {
+    animation: tgs-dl-nhun 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes tgs-dl-xe-chay {
+    0% { transform: translate3d(-340px, 30px, 0); }
+    65% { transform: translate3d(calc(100vw + 20px), -10px, 0); }
+    100% { transform: translate3d(calc(100vw + 20px), -10px, 0); }
+}
+
+@keyframes tgs-dl-nhun {
+    from { transform: translateY(-3px); }
+    to { transform: translateY(3px); }
+}
+
+/* Chân tuần lộc phi: hai cặp chân đánh ngược nhau */
+.pos-shop-theme--noel .tgs-dl-chan {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+    animation: tgs-dl-phi 0.35s ease-in-out infinite alternate;
+}
+
+.pos-shop-theme--noel .tgs-dl-chan--b {
+    animation-direction: alternate-reverse;
+}
+
+@keyframes tgs-dl-phi {
+    from { transform: rotate(-16deg); }
+    to { transform: rotate(16deg); }
+}
+
+/* Người tuyết: vẫy tay phải, nghiêng đầu */
+.pos-shop-theme--noel .tgs-dl-nguoi-tuyet {
+    position: absolute;
+    left: calc((100% - 340px) * 0.01 + 330px);
+    bottom: 0;
+    width: 140px;
+    opacity: 0.85;
+}
+
+.pos-shop-theme--noel .tgs-dl-nguoi-tuyet__tay {
+    transform-box: fill-box;
+    transform-origin: 0 100%;
+    animation: tgs-dl-vay-tay 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes tgs-dl-vay-tay {
+    from { transform: rotate(-22deg); }
+    to { transform: rotate(14deg); }
+}
+
+.pos-shop-theme--noel .tgs-dl-nguoi-tuyet__dau {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: tgs-dl-nghieng-dau 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes tgs-dl-nghieng-dau {
+    from { transform: rotate(-7deg); }
+    to { transform: rotate(7deg); }
+}
+
+/* ══ NGÀY VĂN HOÁ VIỆT NAM ═══════════════════════════════════════════════════ */
+
+/* Mặt trống đồng xoay chậm (cùng chỗ hình tĩnh: left 46% top 62%, 520 × 520) */
+.pos-shop-theme--van-hoa .tgs-dl-trong {
+    position: absolute;
+    left: calc((100% - 520px) * 0.46);
+    top: calc((100% - 520px) * 0.62);
+    width: 520px;
+    height: 520px;
+}
+
+.pos-shop-theme--van-hoa .tgs-dl-trong img {
+    width: 520px;
+    height: 520px;
+    will-change: transform;
+    animation: tgs-dl-xoay 120s linear infinite;
+}
+
+@keyframes tgs-dl-xoay {
+    to { transform: rotate(360deg); }
+}
+
+/* Đàn chim lạc bay ngang trời (từ trái sang phải), mỗi con nhấp nhô + vỗ cánh lệch nhịp */
+.pos-shop-theme--van-hoa .tgs-dl-dan-chim {
+    position: absolute;
+    top: 22%;
+    left: 0;
+    width: 360px;
+    opacity: 0.75;
+    will-change: transform;
+    animation: tgs-dl-chim-bay 34s linear infinite;
+}
+
+@keyframes tgs-dl-chim-bay {
+    0% { transform: translate3d(-380px, 20px, 0); }
+    70% { transform: translate3d(calc(100vw + 20px), -20px, 0); }
+    100% { transform: translate3d(calc(100vw + 20px), -20px, 0); }
+}
+
+.pos-shop-theme--van-hoa .tgs-dl-chim {
+    animation: tgs-dl-nhun 1.6s ease-in-out infinite alternate;
+}
+
+.pos-shop-theme--van-hoa .tgs-dl-chim__canh {
+    transform-box: fill-box;
+    transform-origin: 80% 100%;
+    animation: tgs-dl-vo-canh 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes tgs-dl-vo-canh {
+    from { transform: scaleY(1); }
+    to { transform: scaleY(-0.45); }
+}
+
+/* Sen đung đưa (cùng chỗ hình tĩnh: trái left 1% bottom 0 rộng 300px; phải right 22% bottom -10px rộng 220px) */
+.pos-shop-theme--van-hoa .tgs-dl-sen {
+    position: absolute;
+    transform-origin: 50% 100%;
+    animation: tgs-dl-dung-dua 5s ease-in-out infinite alternate;
+}
+
+.pos-shop-theme--van-hoa .tgs-dl-sen--trai {
+    left: calc((100% - 300px) * 0.01);
+    bottom: 0;
+    width: 300px;
+}
+
+.pos-shop-theme--van-hoa .tgs-dl-sen--phai {
+    right: calc((100% - 220px) * 0.22);
+    bottom: -10px;
+    width: 220px;
+    animation-duration: 6.5s;
+    animation-delay: -2s;
+}
+
+@keyframes tgs-dl-dung-dua {
+    from { transform: rotate(-2.5deg); }
+    to { transform: rotate(2.5deg); }
+}
+
+/* ══ TẾT ÂM LỊCH ════════════════════════════════════════════════════════════ */
+
+/* Cánh mai (vàng) / đào (hồng) rơi chéo, xoay */
+.pos-shop-theme--tet .tgs-dl-canh {
+    position: absolute;
+    top: -30px;
+    width: 14px;
+    height: 10px;
+    border-radius: 60% 0 60% 0;
+    opacity: 0.9;
+    will-change: transform;
+    animation-name: tgs-dl-canh-roi;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+}
+
+.pos-shop-theme--tet .tgs-dl-canh--mai { background: #F2C230; }
+.pos-shop-theme--tet .tgs-dl-canh--dao { background: #F48FB1; }
+
+.pos-shop-theme--tet .tgs-dl-canh--lon {
+    width: 19px;
+    height: 14px;
+}
+
+@keyframes tgs-dl-canh-roi {
+    0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+    25% { transform: translate3d(40px, 27vh, 0) rotate(140deg); }
+    50% { transform: translate3d(-10px, 54vh, 0) rotate(280deg); }
+    75% { transform: translate3d(50px, 81vh, 0) rotate(420deg); }
+    100% { transform: translate3d(20px, 108vh, 0) rotate(540deg); }
+}
+
+/* Đèn lồng treo mép trên, đung đưa; ruột đèn sáng mờ theo nhịp */
+.pos-shop-theme--tet .tgs-dl-den-long {
+    position: absolute;
+    top: 96px;
+    width: 60px;
+    opacity: 0.9;
+    transform-origin: 50% 0;
+    animation: tgs-dl-dua-den 4s ease-in-out infinite alternate;
+}
+
+.pos-shop-theme--tet .tgs-dl-den-long--1 { left: 40%; }
+
+.pos-shop-theme--tet .tgs-dl-den-long--2 {
+    left: 54%;
+    top: 80px;
+    animation-duration: 5s;
+    animation-delay: -1.5s;
+}
+
+@keyframes tgs-dl-dua-den {
+    from { transform: rotate(-6deg); }
+    to { transform: rotate(6deg); }
+}
+
+.pos-shop-theme--tet .tgs-dl-den-long__sang {
+    animation: tgs-dl-nhap-nhay 2.4s ease-in-out infinite;
+}
+
+/* Bao lì xì (cùng chỗ hình tĩnh: right 30% bottom 6px, rộng 200px) lắc nhẹ */
+.pos-shop-theme--tet .tgs-dl-li-xi {
+    position: absolute;
+    right: calc((100% - 200px) * 0.3);
+    bottom: 6px;
+    width: 200px;
+    transform-origin: 50% 100%;
+    animation: tgs-dl-dung-dua 3s ease-in-out infinite alternate;
+}
+
+/* Pháo hoa nhẹ: nở, mờ dần, nghỉ — ba chùm lệch nhịp */
+.pos-shop-theme--tet .tgs-dl-phao {
+    position: absolute;
+    width: 120px;
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: tgs-dl-phao-no 8s ease-out infinite;
+}
+
+.pos-shop-theme--tet .tgs-dl-phao--1 { left: 24%; top: 24%; }
+.pos-shop-theme--tet .tgs-dl-phao--2 { left: 48%; top: 18%; animation-delay: -2.7s; }
+.pos-shop-theme--tet .tgs-dl-phao--3 { left: 66%; top: 32%; animation-delay: -5.3s; }
+
+@keyframes tgs-dl-phao-no {
+    0% { transform: scale(0.2); opacity: 0; }
+    6% { opacity: 0.85; }
+    22% { transform: scale(1); opacity: 0.55; }
+    34% { transform: scale(1.1); opacity: 0; }
+    100% { transform: scale(1.1); opacity: 0; }
+}

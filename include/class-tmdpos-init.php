@@ -164,8 +164,6 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-tax-lookup.php';
             }
 
-            }
-
             // TGS POS Transfer Request -> ghi phiếu vào bảng PO Adjustment
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-po-request.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-po-request.php';
