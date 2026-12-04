@@ -22,6 +22,10 @@ export type PricedLine = {
   /** Ô Gửi lên thuế của mặt hàng (false = không lên hoá đơn thuế; dòng 0đ sang bill Z). */
   sendTax: boolean
   manualDiscount?: ManualDiscount
+  /** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: lý do dòng giảm tay / quà tay (gõ tự do) — gửi `manualReason` (đóng góp). */
+  manualReason?: string
+  /** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: quà tay — giá niêm yết 1 ĐVT, gửi `clientUnitPrice` để kế toán xem (tiền quà vẫn 0) (đóng góp). */
+  listPrice?: Vnd
   /** Tiền giảm do khuyến mãi (gồm thuế). */
   promoDiscount: Vnd
   /** Chương trình bán (Core, NT-BH-003) của dòng quà / dòng được giảm — module pos đòi căn cứ này. */
@@ -60,6 +64,11 @@ export function giftLineId(tabId: string, giftKey: string): string {
   return id.length <= LINE_ID_MAX ? id : `${tabId}:g:${shortHash(giftKey)}`
 }
 
+/** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: khoá suất quà của quà ngoài CTKM (đóng góp). */
+export const MANUAL_GIFT_PREFIX = 'tay:'
+export const manualGiftKey = (lineId: string) => `${MANUAL_GIFT_PREFIX}${lineId}`
+export const isManualGiftKey = (key: string | undefined | null) => !!key?.startsWith(MANUAL_GIFT_PREFIX)
+
 /** Dòng giỏ đưa vào engine (đủ số lượng, kể cả phần sẽ tách làm quà). */
 export function promoCartLines(tab: InvoiceTab): PromoCartLine[] {
   return tab.lines.map((l) => ({
@@ -78,7 +87,12 @@ export function promoCartLines(tab: InvoiceTab): PromoCartLine[] {
 export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productBySku: (sku: string) => Product | undefined, core?: CoreRefs): PricedTab {
   // Suất thu ngân hạ về 0 hoặc bị kho quà chung cắt hết vẫn giữ dòng (SL 0) để thấy và chỉnh lại được; dòng SL 0 không
   // gửi lên server. Hết tồn quà thì không hiện dòng (bảng khuyến mãi đã báo hết).
-  const gifts = (outcome?.gifts ?? []).filter((g) => g.qty > 0 || g.manual !== undefined || g.cut === 'pool')
+  // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (C6): quà chương trình Core (khoá core:…) — số thu ngân hạ (tab.giftQty) áp ở đây, không vượt mức Core cho (đóng góp).
+  const coreQty = (g: PromoGift): PromoGift => {
+    const m = core && g.key.startsWith('core:') ? tab.giftQty?.[g.key] : undefined
+    return m === undefined ? g : { ...g, manual: m, qty: Math.max(0, Math.min(m, g.qty)) }
+  }
+  const gifts = (outcome?.gifts ?? []).map(coreQty).filter((g) => g.qty > 0 || g.manual !== undefined || g.cut === 'pool')
   const carved = (lineId: string) => gifts.filter((g) => g.sourceLineKey === lineId).reduce((t, g) => t + g.qty, 0)
   const lines: PricedLine[] = []
   for (const l of tab.lines) {
@@ -95,7 +109,7 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
       qty,
       taxRate: l.product.taxRate,
       sendTax: sendsTax(l.product),
-      ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
+      ...(l.manualDiscount ? { manualDiscount: l.manualDiscount, ...(l.manualReason ? { manualReason: l.manualReason } : {}) } : {}),
       promoDiscount: l.manualDiscount ? 0 : (outcome?.lineDiscounts[l.lineId] ?? 0),
       ...(!l.manualDiscount && core?.lines[l.lineId] ? { policyRef: core.lines[l.lineId] } : {}),
       ...(!l.manualDiscount && core?.lots?.[l.lineId] ? { lots: core.lots[l.lineId] } : {}),
@@ -127,6 +141,25 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
         ...(g.cut ? { cut: g.cut } : {}),
         ...(g.manual !== undefined ? { manual: g.manual } : {}),
       },
+    })
+  }
+  // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: quà ngoài CTKM — dòng quà 0đ, không chương trình, kèm lý do (đóng góp).
+  for (const m of tab.manualGifts ?? []) {
+    lines.push({
+      lineId: m.lineId,
+      productId: m.product.id,
+      sku: m.product.sku,
+      name: m.product.name,
+      unitName: m.unit,
+      unitRatio: m.ratio,
+      unitPrice: 0,
+      listPrice: m.listPrice,
+      qty: m.qty,
+      taxRate: m.product.taxRate ?? 0,
+      sendTax: sendsTax(m.product),
+      promoDiscount: 0,
+      manualReason: m.reason,
+      gift: { key: manualGiftKey(m.lineId), promotionId: 0, promoName: 'Quà ngoài CTKM', entitled: m.qty },
     })
   }
   const totals = cartTotals(
@@ -206,8 +239,10 @@ export function draftLines(priced: PricedTab, giftWarehouse?: string | null): Or
     sku: l.sku,
     unitName: l.unitName,
     unitQty: l.qty,
-    clientUnitPrice: l.unitPrice,
+    // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: quà tay gửi giá niêm yết (chỉ để xem, tiền quà 0) + lý do; dòng giảm tay gửi lý do (đóng góp).
+    clientUnitPrice: l.gift && l.listPrice !== undefined ? l.listPrice : l.unitPrice,
     ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
+    ...((l.manualDiscount || isManualGiftKey(l.gift?.key)) && l.manualReason ? { manualReason: l.manualReason } : {}),
     // Khuyến mại do Core tính: dòng mang chương trình + tiền giảm (module pos ghi đúng số này, cửa nạp kiểm lại).
     ...(l.policyRef ? { policyRef: l.policyRef } : {}),
     ...(l.policyRef && l.promoDiscount > 0 ? { promoDiscount: l.promoDiscount } : {}),
@@ -229,6 +264,7 @@ export function selectionsOf(tab: InvoiceTab): PromotionSelection[] {
   return [
     ...Object.keys(tab.promo?.selected ?? {}).map((rowKey) => ({ kind: 'row' as const, rowKey })),
     ...(tab.promo?.coupons ?? []).map((code) => ({ kind: 'coupon' as const, code })),
-    ...Object.entries(tab.giftQty ?? {}).map(([giftKey, qty]) => ({ kind: 'giftQty' as const, giftKey, qty })),
+    // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: số hạ của quà Core (core:…) đi theo dòng quà + giftEntitlements, không gửi ở đây (giữ khuôn cũ) (đóng góp).
+    ...Object.entries(tab.giftQty ?? {}).filter(([giftKey]) => !giftKey.startsWith('core:')).map(([giftKey, qty]) => ({ kind: 'giftQty' as const, giftKey, qty })),
   ]
 }

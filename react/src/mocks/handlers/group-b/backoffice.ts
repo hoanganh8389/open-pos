@@ -113,6 +113,8 @@ export function returnableOf(order: Order, today = localBusinessDate()): Returna
       unitRatio: l.unitRatio,
       isGift: !!l.isGift,
       ...(l.promotionId ? { promotionId: l.promotionId } : {}),
+      // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: khoá suất quà — quà tay (tay:…) trả kèm khi trả hết hàng mua (đóng góp).
+      ...(l.isGift && l.giftKey ? { giftKey: l.giftKey } : {}),
       soldQty: l.unitQty,
       returnedQty,
       returnableQty: loyaltyGift ? 0 : Math.max(0, l.unitQty - returnedQty),
@@ -244,7 +246,7 @@ export function createReturn(d: ReturnDraft, opts: { exchange?: boolean } = {}):
   }
   // Quà trả theo hàng chính (họp 04/11): thiếu quà phải trả kèm → báo đúng số cần trả.
   const qtyMap = new Map(d.lines.map((x) => [x.lineId, x.qty]))
-  const need = requiredGiftReturns(info.lines.map((l) => ({ lineId: l.lineId, sku: l.sku, isGift: l.isGift, ...(l.promotionId ? { promotionId: l.promotionId } : {}), soldQty: l.soldQty, returnedQty: l.returnedQty })), qtyMap, (id) => info.promoSkus?.[String(id)] ?? null)
+  const need = requiredGiftReturns(info.lines.map((l) => ({ lineId: l.lineId, sku: l.sku, isGift: l.isGift, ...(l.promotionId ? { promotionId: l.promotionId } : {}), ...(l.giftKey ? { giftKey: l.giftKey } : {}), soldQty: l.soldQty, returnedQty: l.returnedQty })), qtyMap, (id) => info.promoSkus?.[String(id)] ?? null)
   const short = [...need].filter(([lineId, q]) => (qtyMap.get(lineId) ?? 0) < q)
   if (short.length) {
     const names = short.map(([lineId, q]) => `${info.lines.find((l) => l.lineId === lineId)?.name ?? lineId} × ${q}`).join(', ')

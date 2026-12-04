@@ -40,6 +40,8 @@ export const bootstrapHandlers = [
       promotionsVersion: FAKE_PROMOTIONS_VERSION,
       loyaltyVersion: FAKE_LOYALTY.version,
       giftTaxMode: db.giftTaxMode,
+      // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: quyền tặng quà / giảm ngoài CTKM của người đăng nhập (đóng góp).
+      manualPromo: db.manualPromo,
       // NT-BH-027 / 028: máy giả chưa khai kho quà; số bill dạng shop (mặc định từ 18/11/2026).
       warehouses: { sale: 'KHO01', gift: null, giftIssue: null },
       codeFormat: 'shop',

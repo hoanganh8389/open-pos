@@ -1,8 +1,8 @@
 import { CORE_VERSION, formatVnd, type Vnd } from '@tgs/pos-core'
 import { ApiError } from '@/api/client'
 import type { OrderDraft, PaymentDraft } from '@/api/types'
-import { tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
-import { draftLines, selectionsOf, type PricedTab } from '@/features/promotions/pricing'
+import { cleanReason, MANUAL_REASON_MAX, tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
+import { draftLines, isManualGiftKey, selectionsOf, type PricedLine, type PricedTab } from '@/features/promotions/pricing'
 import { returnErrorMessage } from '@/features/returns/returnErrors'
 import { promoQuotaMessage } from './promoQuota'
 import { voucherErrorMessage } from '@/features/voucher/shopVoucher'
@@ -41,7 +41,35 @@ export function precheck(tab: InvoiceTab, ctx: Pick<CheckoutContext, 'minTotal'>
   const noPrice = tab.lines.filter((l) => l.unitPrice <= 0 && l.product.variant !== 'internal' && l.product.sendTax !== false)
   if (noPrice.length > 0) return `${noPrice.map((l) => `${l.product.name} (${l.unit})`).join(', ')} chưa có giá ở cửa hàng — báo kế toán khai giá.`
   if (totals.total < ctx.minTotal) return `Tổng đơn phải từ ${formatVnd(ctx.minTotal)}đ.`
+  return missingReason(tab, priced)
+}
+
+// [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (C5 / C6) — lý do bắt buộc (đóng góp): dòng giảm tay, quà ngoài CTKM, quà chương trình thu ngân hạ dưới mức.
+/** Quà chương trình thu ngân tự hạ dưới mức được hưởng (không tính quà đổi điểm / quà tay / phần tồn quà tự cắt). */
+export function isLoweredGift(l: PricedLine): boolean {
+  const g = l.gift
+  if (!g || g.key.startsWith('lp:') || isManualGiftKey(g.key) || g.sourceLineId) return false
+  return g.manual !== undefined && g.manual < g.entitled && l.qty < g.entitled
+}
+
+/** Câu báo khi còn dòng thiếu lý do (null = đủ). Máy chủ cũng kiểm (thiếu → lỗi kiểm dữ liệu khi online). */
+export function missingReason(tab: InvoiceTab, priced?: PricedTab): string | null {
+  const noDiscReason = tab.lines.filter((l) => l.manualDiscount && !cleanReason(l.manualReason))
+  if (noDiscReason.length) return `Dòng giảm tay chưa có lý do: ${noDiscReason.map((l) => l.product.name).join(', ')}. Bỏ giảm hoặc nhập lại kèm lý do.`
+  const noGiftReason = (tab.manualGifts ?? []).filter((g) => !cleanReason(g.reason))
+  if (noGiftReason.length) return `Quà ngoài CTKM chưa có lý do: ${noGiftReason.map((g) => g.product.name).join(', ')}.`
+  const lowered = (priced?.lines ?? []).filter((l) => isLoweredGift(l) && !cleanReason(tab.giftReason?.[l.gift!.key]))
+  if (lowered.length) return `Đã hạ quà chương trình mà chưa nhập lý do: ${lowered.map((l) => `${l.name} (${l.qty}/${l.gift!.entitled})`).join(', ')}. Sửa lại số quà để nhập lý do.`
   return null
+}
+
+/** Lý do tặng thiếu của một dòng quà: thu ngân gõ, hoặc máy tự ghi khi tồn quà / kho quà chung không đủ. */
+function shortfallReason(l: PricedLine, reasons: Readonly<Record<string, string>> | undefined): string | undefined {
+  const typed = cleanReason(reasons?.[l.gift!.key])
+  if (typed) return typed
+  if (l.gift!.cut === 'stock') return 'Tồn quà không đủ'
+  if (l.gift!.cut === 'pool') return 'Kho quà chung không đủ'
+  return undefined
 }
 
 /** NT-BH-034: MST / email / địa chỉ / tên công ty thu ngân sửa ở ô khách — gửi kèm đơn (chỉ ô có chữ; máy chủ cũ bỏ qua trường lạ). */
@@ -56,19 +84,29 @@ export function customerInvoiceInfo(c: { taxCode?: string; email?: string; addre
 
 // [2026-12-04 Võ Hoàng] NT-BH-085 K7 (đóng góp): quà chương trình cho và số thực tặng — kế toán (BH18 thẻ Kiểm soát) báo đơn tặng thiếu.
 // Chỉ mô tả: không đổi dòng, tiền, khuyến mại; máy chủ cũ không biết trường này thì bỏ qua.
-/** Quà theo chương trình của đơn: mỗi chương trình × mã quà một dòng — `entitled` (máy tính theo chương trình), `given` (thực tặng, hạ về 0 vẫn có). Bỏ quà đổi điểm. */
-export function giftEntitlementsOf(priced?: PricedTab): { policyKey: string; sku: string; entitled: number; given: number }[] {
-  const m = new Map<string, { policyKey: string; sku: string; entitled: number; given: number }>()
+/**
+ * Quà theo chương trình của đơn: mỗi chương trình × mã quà một dòng — `entitled` (máy tính theo chương trình), `given` (thực tặng, hạ về 0 vẫn
+ * có). Bỏ quà đổi điểm. [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (C6, đóng góp): `given < entitled` thì kèm `reason` — lý do thu ngân gõ khi hạ quà
+ * (`reasons` = tab.giftReason theo khoá suất quà), hoặc câu máy tự ghi khi tồn quà không đủ.
+ */
+export type GiftEntitlement = { policyKey: string; sku: string; entitled: number; given: number; reason?: string }
+export function giftEntitlementsOf(priced?: PricedTab, reasons?: Readonly<Record<string, string>>): GiftEntitlement[] {
+  const m = new Map<string, GiftEntitlement & { why: string[] }>()
   for (const l of priced?.lines ?? []) {
     const key = l.policyRef?.key
-    if (!l.gift || !key || l.gift.key.startsWith('lp:')) continue
+    if (!l.gift || !key || l.gift.key.startsWith('lp:') || isManualGiftKey(l.gift.key)) continue
     const id = `${key}|${l.sku}`
-    const e = m.get(id) ?? { policyKey: key, sku: l.sku, entitled: 0, given: 0 }
+    const e = m.get(id) ?? { policyKey: key, sku: l.sku, entitled: 0, given: 0, why: [] }
     e.entitled += l.gift.entitled
     e.given += l.qty
+    const why = l.qty < l.gift.entitled ? shortfallReason(l, reasons) : undefined
+    if (why && !e.why.includes(why)) e.why.push(why)
     m.set(id, e)
   }
-  return [...m.values()]
+  return [...m.values()].map(({ why, ...e }) => {
+    const reason = e.given < e.entitled ? why.join('; ').slice(0, MANUAL_REASON_MAX) : ''
+    return reason ? { ...e, reason } : e
+  })
 }
 
 /** `vouchers`: mã voucher TGS / hãng đã áp (NT-BH-026) — máy chủ kiểm và tính lại; `priced` đã gồm chiết khấu voucher TGS. */
@@ -97,11 +135,11 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
       unitName: l.unit,
       unitQty: l.qty,
       clientUnitPrice: l.unitPrice,
-      ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}),
+      ...(l.manualDiscount ? { manualDiscount: l.manualDiscount, ...(l.manualReason ? { manualReason: l.manualReason } : {}) } : {}),
     })),
     promotionSelections: priced ? selectionsOf(tab) : [],
     ...(priced?.policyRefs?.length ? { policyRefs: priced.policyRefs } : {}),
-    ...(giftEntitlementsOf(priced).length ? { giftEntitlements: giftEntitlementsOf(priced) } : {}),
+    ...(giftEntitlementsOf(priced, tab.giftReason).length ? { giftEntitlements: giftEntitlementsOf(priced, tab.giftReason) } : {}),
     ...(tab.loyaltyRedeem?.length && tab.customer?.id ? { loyalty: { redeem: tab.loyaltyRedeem } } : {}),
     payment,
     ...(tab.note ? { note: tab.note } : {}),
@@ -150,6 +188,8 @@ export function classifyFailure(err: unknown, nameOf: (sku: string) => string = 
   if (err.code === 'PROMO_QUOTA' && Array.isArray(err.details) && err.details.length) {
     message = promoQuotaMessage(err.details as { key: string; quota: number; used: number }[])
   }
+  // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (đóng góp): người không có trong danh sách được tặng quà / giảm ngoài CTKM (POS_MANUAL_DISCOUNT); thiếu lý do.
+  message = manualPromoErrorMessage(err.code, err.details) ?? message
   // Voucher bị kế toán từ chối (NT-BH-026): không thuộc khách, đã dùng ở đơn …, hết hạn, chưa đủ đơn tối thiểu…
   message = voucherErrorMessage(err.code, message) ?? message
   // Đổi hàng bị kế toán chặn (NT-BH-024): đơn có MST, quà đổi điểm, chưa có kho hàng lỗi — câu dễ hiểu.
@@ -160,4 +200,18 @@ export function classifyFailure(err: unknown, nameOf: (sku: string) => string = 
     if (names.length) message = `${err.message} ${names.join('; ')}.`
   }
   return { kind: 'rejected', code: err.code, message }
+}
+
+// [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 — câu tiếng Việt cho lỗi giảm tay / quà tay của máy chủ (đóng góp).
+export function manualPromoErrorMessage(code: string, details: unknown): string | null {
+  if (code === 'MANUAL_DISCOUNT') {
+    return 'Tài khoản này chưa được kế toán chọn tặng quà / giảm ngoài chương trình khuyến mại (BH18 thẻ Kiểm soát). Bỏ dòng giảm tay / quà ngoài CTKM rồi thanh toán lại, hoặc nhờ người được chọn.'
+  }
+  if (code === 'GIFT_WITHOUT_POLICY') return 'Có dòng quà không theo chương trình khuyến mại mà máy chủ không nhận. Bỏ dòng quà đó rồi thanh toán lại.'
+  if (code === 'VALIDATION_ERROR' && details && typeof details === 'object') {
+    const text = JSON.stringify(details)
+    if (/manualReason/.test(text)) return 'Dòng giảm tay / quà ngoài CTKM thiếu lý do (1–200 ký tự). Nhập lại lý do rồi thanh toán.'
+    if (/giftEntitlements/.test(text)) return 'Đã hạ quà chương trình mà thiếu lý do. Sửa lại số quà để nhập lý do rồi thanh toán.'
+  }
+  return null
 }

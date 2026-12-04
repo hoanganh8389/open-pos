@@ -18,13 +18,19 @@ type CartStore = cart.CartState & {
   setUnit: (lineId: string, unitName: string) => void
   /** Áp kết quả cổng kiểm giỏ trước khi thanh toán. */
   applyVerify: (tabId: string, results: ReadonlyMap<string, VerifyLineResult>) => void
-  setDiscount: (lineId: string, discount: ManualDiscount | undefined) => void
+  /** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: giảm tay kèm lý do (người được kế toán chọn) (đóng góp). */
+  setDiscount: (lineId: string, discount: ManualDiscount | undefined, reason?: string) => void
   removeLine: (lineId: string) => void
   setCustomer: (customer: cart.CartCustomer | undefined) => void
   setPromotions: (tabId: string, promo: cart.TabPromotions) => void
   setLoyaltyRedeem: (tabId: string, redeem: string[]) => void
   setShopVouchers: (tabId: string, vouchers: ShopVoucher[]) => void
-  setGiftQty: (tabId: string, key: string, qty: number | undefined) => void
+  /** NT-BH-087: `reason` = lý do hạ quà; null = bỏ lý do (nâng lại đủ mức). */
+  setGiftQty: (tabId: string, key: string, qty: number | undefined, reason?: string | null) => void
+  /** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: quà ngoài CTKM (đóng góp). */
+  addManualGift: (tabId: string, product: cart.CartProduct, unitName: string | undefined, qty: number, reason: string) => void
+  setManualGiftQty: (tabId: string, lineId: string, qty: number) => void
+  removeManualGift: (tabId: string, lineId: string) => void
   setSaleSource: (tabId: string, code: string | undefined) => void
   setExportReason: (tabId: string, code: string | undefined) => void
   setNote: (tabId: string, note: string) => void
@@ -53,13 +59,16 @@ export const useCart = create<CartStore>((set) => {
     setQty: (id, qty) => apply((s, now) => cart.setQty(s, id, qty, now)),
     setUnit: (id, unitName) => apply((s, now) => cart.setUnit(s, id, unitName, now)),
     applyVerify: (tabId, results) => apply((s, now) => cart.applyVerify(s, tabId, results, now)),
-    setDiscount: (id, d) => apply((s, now) => cart.setDiscount(s, id, d, now)),
+    setDiscount: (id, d, reason) => apply((s, now) => cart.setDiscount(s, id, d, now, reason)),
     removeLine: (id) => apply((s, now) => cart.removeLine(s, id, now)),
     setCustomer: (c) => apply((s, now) => cart.setCustomer(s, c, now)),
     setPromotions: (id, promo) => apply((s, now) => cart.setPromotions(s, id, promo, now)),
     setLoyaltyRedeem: (id, redeem) => apply((s, now) => cart.setLoyaltyRedeem(s, id, redeem, now)),
     setShopVouchers: (id, vouchers) => apply((s, now) => cart.setShopVouchers(s, id, vouchers, now)),
-    setGiftQty: (id, key, qty) => apply((s, now) => cart.setGiftQty(s, id, key, qty, now)),
+    setGiftQty: (id, key, qty, reason) => apply((s, now) => cart.setGiftQty(s, id, key, qty, now, reason)),
+    addManualGift: (id, p, unit, qty, reason) => apply((s, now) => cart.addManualGift(s, id, p, unit, qty, reason, now)),
+    setManualGiftQty: (id, lineId, qty) => apply((s, now) => cart.setManualGiftQty(s, id, lineId, qty, now)),
+    removeManualGift: (id, lineId) => apply((s, now) => cart.removeManualGift(s, id, lineId, now)),
     setSaleSource: (id, code) => apply((s, now) => cart.setSaleSource(s, id, code, now)),
     setExportReason: (id, code) => apply((s, now) => cart.setExportReason(s, id, code, now)),
     setNote: (id, note) => apply((s, now) => cart.setNote(s, id, note, now)),
