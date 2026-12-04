@@ -33,4 +33,10 @@ tgs_pos_render_dip_le_theme('pos-shop-theme--noel', [
     // Ba sắc xanh kề nhau
     'grand'        => 'linear-gradient(135deg, #0F3F24 0%, #1E6B3A 55%, #2E8B57 100%)',
     'foot'         => 'rgba(226, 241, 231, 0.92)',
+    // [2026-12-04 Võ Hoàng] Hiệu ứng động (hieu-ung-dip-le.php): tuyết rơi, tuần lộc kéo xe, người tuyết vẫy tay, đèn thông nhấp nháy.
+    // Khi bật: cây thông lớn và lớp tuyết tĩnh chuyển sang lớp động, nền tĩnh chỉ giữ cây thông nhỏ (đóng góp)
+    'dong'         => 'noel',
+    'decor_dong'   => [
+        ['noel-thong.svg', 'right 24% bottom 0', '220px auto'],
+    ],
 ]);
