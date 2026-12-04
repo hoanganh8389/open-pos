@@ -24,6 +24,11 @@ export type PosBoot = {
   blogId?: number
   /** NT-BH-034: shop có plugin hoá đơn Viettel → tự mở màn "Khách xuất hoá đơn" sau khi thanh toán (như POS cũ). */
   einvoice?: boolean
+  /**
+   * NT-BH-078: trang xem / tải hoá đơn điện tử của website shop (plugin Viettel, vd https://shop/hoa-don/). Có → bill chính in QR
+   * `<trang>?d=<mã đơn>`; không có (plugin chưa có trang) → không in QR.
+   */
+  einvoiceLookupUrl?: string | null
   /** Service worker của fake API, phải nằm dưới `basename` để điều khiển được trang. */
   mockWorker?: string
   /** Khung giống màn POS cũ (15/11/2026): lớp giao diện shop (Mèo Thần Tài…), tên shop / nhân viên. */

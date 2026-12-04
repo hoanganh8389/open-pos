@@ -50,18 +50,14 @@ $wpdb->insert($LOC, ['global_product_name_id' => $idL, 'global_product_sku' => $
 $cat_id = (int) $wpdb->get_var("SELECT COALESCE(MAX(global_product_cat_id), 0) FROM `{$LCAT}`") + 9000;
 $wpdb->insert($LCAT, ['global_product_cat_id' => $cat_id, 'global_product_cat_code' => $tag, 'global_product_cat_name' => 'Nhóm riêng ' . $tag, 'global_product_cat_path' => 'Nhóm riêng ' . $tag,
     'global_product_cat_status' => 1, 'is_deleted' => 0, 'user_id' => 1, 'created_at' => $now, 'updated_at' => $now]);
-$cat_names = function () { return array_map(function ($c) { return (string) ($c['name'] ?? ''); }, (array) TGS_POS_Category_Sales_Service::categories()); };
-$flat = function ($tree) use (&$flat) { $o = []; foreach ((array) $tree as $n) { $o[] = (string) ($n['name'] ?? ''); if (!empty($n['children'])) { $o = array_merge($o, $flat($n['children'])); } } return $o; };
 
 $check('cờ global: stock-max đọc bảng mạng', TGS_POS_Stock_Max_Helper::global_product_table() === $NET);
 $check('cờ global: tra mã ở báo cáo tồn không thấy mã riêng của shop', TGS_POS_Stock_Report_Service::lookup_code($tag . 'L', $B) === null);
-$check('cờ global: cây nhóm của báo cáo bán theo nhóm không có nhóm riêng', !in_array('Nhóm riêng ' . $tag, $flat(TGS_POS_Category_Sales_Service::categories()), true));
 
 TGS_Catalog_Store::set_store($B, 'local', true);
 $check('cờ local: stock-max đọc bảng của blog', TGS_POS_Stock_Max_Helper::global_product_table() === $LOC);
 $lk = TGS_POS_Stock_Report_Service::lookup_code($tag . 'L', $B);
 $check('cờ local: tra mã ở báo cáo tồn thấy mã riêng của shop', is_array($lk) && (string) ($lk['sku'] ?? '') === $tag . 'L');
-$check('cờ local: cây nhóm của báo cáo bán theo nhóm có nhóm riêng', in_array('Nhóm riêng ' . $tag, $flat(TGS_POS_Category_Sales_Service::categories()), true));
 
 // 3. huỷ đệm theo tgs_catalog_changed
 $key = TGS_POS_Catalog_Table::list_cache_key($B);

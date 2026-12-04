@@ -3,6 +3,8 @@ import type { LinePolicyRef, PolicyRef, PromoGift, PromoOutcome, Vnd } from '@tg
 import { CORE_BASE, request } from '@/api/client'
 import type { Product } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
+import { useFallback } from '@/features/fallback/store'
+import { isOfflineError, noPromo, recallPromo, rememberPromo, type EvaluatedPromo } from './offlinePromo'
 
 // Khuyến mại do Core kế toán tính (NT-BH-003, PHASE-031 · 00 §17): máy bán chạy module kế toán thật thì không dùng luật chép của
 // plugin website nữa — gửi giỏ lên POST /api/v1/policies/evaluate (chương trình bán BH12, lọc hạn mức của cửa hàng), nhận quà / tiền
@@ -134,7 +136,10 @@ export function coreKeysToSend(full: Pick<CoreEvaluate, 'applied' | 'skipped'> |
   return keys.filter((k) => !off.has(k)).slice(0, MAX_POLICIES)
 }
 
-/** Gọi Core khi giỏ đổi (khoá theo nội dung giỏ). Lỗi / mất mạng → không khuyến mại (bán giá thường), không chặn bán. */
+/**
+ * Gọi Core khi giỏ đổi (khoá theo nội dung giỏ). [2026-12-01 01:00 PM Võ Hoàng] NT-BH-077 (L3): kết quả lưu theo giỏ; mất mạng / đang dự
+ * phòng → kết quả gần nhất của đúng giỏ (offlinePromo.ts), không có thì không khuyến mại kèm `offline.source = 'none'` để giỏ báo rõ.
+ */
 export function useCoreEvaluate(tab: InvoiceTab, branchCode: string | undefined, docDate: string, enabled: boolean, policies?: readonly string[], saleSources?: readonly SaleSourceKind[]) {
   // Khoá theo phút: đổi phút là tính lại (chương trình theo khung giờ).
   const at = promoClock()
@@ -144,6 +149,17 @@ export function useCoreEvaluate(tab: InvoiceTab, branchCode: string | undefined,
     enabled: enabled && !!body && body.lines.length > 0,
     staleTime: 30_000,
     retry: false,
-    queryFn: async ({ signal }) => (await request<CoreEvaluate>('/policies/evaluate', { method: 'POST', body, base: CORE_BASE, signal })).data,
+    queryFn: async ({ signal }): Promise<EvaluatedPromo> => {
+      const b = body as Record<string, unknown>
+      if (useFallback.getState().active) return (await recallPromo(b)) ?? noPromo()
+      try {
+        const data = (await request<CoreEvaluate>('/policies/evaluate', { method: 'POST', body, base: CORE_BASE, signal })).data
+        void rememberPromo(b, data)
+        return data
+      } catch (e) {
+        if (!isOfflineError(e) || signal.aborted) throw e
+        return (await recallPromo(b)) ?? noPromo()
+      }
+    },
   })
 }

@@ -2,6 +2,10 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { ApiError, KETOAN_MODULE, api } from '../client'
 import { submitOrder } from '../orders'
 import { useSession } from '../session'
+import { BOOT } from '@/app/boot'
+import { localBusinessDate } from '@/features/checkout/checkout'
+import { loadBootSnapshot, saveBootSnapshot } from '@/features/fallback/bootSnapshot'
+import { useFallback } from '@/features/fallback/store'
 import type { Bootstrap, Customer, CustomerLoyalty, LoyaltyProgramDto, LoyaltyVoucherDto, OrderDraft, Product, PromotionCatalog, StockLevel } from '../types'
 
 // Màn hình chỉ lấy dữ liệu qua các hook này, không import JSON hay gọi fetch trực tiếp (docs 07).
@@ -10,7 +14,22 @@ export function useBootstrap() {
   return useQuery({
     queryKey: ['bootstrap'],
     // branch: module pos của kế toán chưa đọc được header X-Branch (D-MP-8) nên gửi thêm ở query; API giả bỏ qua.
-    queryFn: ({ signal }) => api.get<Bootstrap>('/pos/bootstrap', { branch: useSession.getState().branchCode ?? undefined }, signal),
+    // [2026-12-01 01:25 PM Võ Hoàng] NT-BH-077 (L1): tải được thì lưu bản xuống máy; lỗi mạng / hết phiên → bản cùng ngày + bật dự phòng.
+    queryFn: async ({ signal }) => {
+      const branch = useSession.getState().branchCode ?? BOOT?.branchCode ?? null
+      const day = localBusinessDate()
+      try {
+        const data = await api.get<Bootstrap>('/pos/bootstrap', { branch: branch ?? undefined }, signal)
+        void saveBootSnapshot(data, day)
+        return data
+      } catch (e) {
+        if (signal.aborted || (e instanceof ApiError && !e.retryable && e.status !== 401)) throw e
+        const saved = await loadBootSnapshot(branch, day)
+        if (!saved) throw e
+        useFallback.getState().setActive(true)
+        return saved
+      }
+    },
     staleTime: Infinity,
   })
 }

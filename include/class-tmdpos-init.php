@@ -110,9 +110,6 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-money.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-money.php';
             }
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-stock-report.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-stock-report.php';
-            }
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-bctk-sales-service.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-bctk-sales-service.php';
             }
@@ -122,18 +119,6 @@ if (!class_exists('Tmdpos_Init')) {
             // Trả lại tiền cho khách (phiếu hoàn không đổi trả) — mirror "Trả tiền nhà cung cấp" HTsoft.
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-payment.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-payment.php';
-            }
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-sales-collection-service.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-sales-collection-service.php';
-            }
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-sales-collection.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-sales-collection.php';
-            }
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-category-sales-service.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-category-sales-service.php';
-            }
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-category-sales.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-category-sales.php';
             }
 
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-product.php')) {
@@ -156,23 +141,6 @@ if (!class_exists('Tmdpos_Init')) {
              * (functions/ajax/class-tgs-pos-vietinbank-transactions.php); trang gõ thẳng chuyển về /pos/ (đóng góp).
              */
 
-            /*
-             * Quà tặng ngoài chờ kế toán duyệt — cổng option theo mã phiếu +
-             * chốt server-side + AJAX gửi/duyệt. Nạp gate TRƯỚC ajax handler
-             * vì handler gọi thẳng class đó (không qua include_once riêng).
-             * Xem docs/quà-tặng-ngoài-cho-ke-toan-duyet.md (nếu có) hoặc
-             * class-tgs-pos-accountant-gate.php ở đầu file.
-             */
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-accountant-gate.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-accountant-gate.php';
-            }
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-gift-order-gate.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-gift-order-gate.php';
-            }
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-gift-approval.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-gift-approval.php';
-            }
-
             // Gửi bill bán hàng vào nhóm Zalo sau màn review gửi thuế — cấu hình
             // theo shop nằm ở tgs_audit_log (menu Quản trị → Gửi Zalo theo sự kiện).
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-sale-bill-zalo.php')) {
@@ -191,24 +159,11 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-qr-manual-confirm.php';
             }
 
-            // Tra khách xuyên shop khi tìm trong shop không ra — xem
-            // tgs_shop_management/docs/lich-su-mua-hang-toan-he-thong.md
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-global-customer.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-global-customer.php';
-            }
-
             // Tra tên công ty + địa chỉ theo mã số thuế (màn gửi hoá đơn thuế)
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-tax-lookup.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-tax-lookup.php';
             }
 
-            // [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn "Nhật ký hoạt động" (đóng góp): bỏ Activity Stats, hướng dẫn lần đầu (chỉ trỏ vào màn này) và nhận sự kiện beacon.
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-htsoft.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-htsoft.php';
-                TGS_POS_Ajax_HTSoft::register();
-            }
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-policy-stats.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-policy-stats.php';
             }
 
             // TGS POS Transfer Request -> ghi phiếu vào bảng PO Adjustment
@@ -217,12 +172,6 @@ if (!class_exists('Tmdpos_Init')) {
             }
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-adjustment-export.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-adjustment-export.php';
-            }
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-money-transfer-service.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-money-transfer-service.php';
-            }
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-money-transfer.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-money-transfer.php';
             }
 
             // CHUYỂN QUỸ đồng bộ HTsoft (CHUYENTIENSHOWROOM) — bảng global riêng, độc lập quỹ két cũ
@@ -247,11 +196,6 @@ if (!class_exists('Tmdpos_Init')) {
             add_filter('tgs_pos_money_section_enabled', '__return_true');
             add_filter('tgs_pos_cash_fund_enabled', '__return_true');
 
-            // Fake tồn kho cho người test — có mật khẩu chặn, xem đầu file
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-fake-stock.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-fake-stock.php';
-            }
-
             // CÔNG CỤ TẠM (giai đoạn thử nghiệm): sửa hình thức thanh toán của
             // một phiếu thu, có mật khẩu chặn. Cách gỡ ghi ở đầu file đó.
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-receipt-method.php')) {
@@ -266,14 +210,6 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shelf-layout.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shelf-layout.php';
             }
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-dup-sale-guard.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-dup-sale-guard.php';
-            }
-
-            // Chốt ca cuối ngày: "Cố chốt vì không gửi thuế được" → phát sự kiện cho Zalo nhóm của shop.
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shift-close.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-shift-close.php';
-            }
 
             // Quà phải là mã không gửi thuế: cảnh báo / chặn lúc chốt đơn (tgs_shop_management/docs/ma-hang-so-va-bien-the.md).
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-gift-tax-guard.php')) {
@@ -285,22 +221,13 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-promo-split-service.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-promo-split-service.php';
             }
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-promo-split.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-promo-split.php';
-            }
 
             // TGS POS Return Order (hoàn hàng)
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php';
             }
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-exchange-return-service.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-exchange-return-service.php';
-            }
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-return.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-return.php';
-            }
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-exchange-return.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-exchange-return.php';
             }
 
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-internal-transfer.php')) {
@@ -393,16 +320,6 @@ if (!class_exists('Tmdpos_Init')) {
                 'dashicons-store',
                 54
             );
-
-            // Submenu: Đào tạo
-            add_submenu_page(
-                'bizgpt-tmd-pos',
-                'Đào tạo',
-                'Đào tạo',
-                'read',
-                'tgs-pos-training',
-                array($this, 'tmdpos_training_page')
-            );
         }
 
 
@@ -443,21 +360,6 @@ if (!class_exists('Tmdpos_Init')) {
                 wp_redirect(home_url('pos'));
                 exit;
             }
-        }
-
-        public function tmdpos_sale_report()
-        {
-            include_once TMDPOS_PLUGIN_PATH . 'templates/pos-report/sale-report.php';
-        }
-
-        public function tmdpos_expiring_products()
-        {
-            include_once TMDPOS_PLUGIN_PATH . 'templates/pos-report/expiring-products.php';
-        }
-
-        public function tmdpos_training_page()
-        {
-            include_once TMDPOS_PLUGIN_PATH . 'templates/pos-user/training-page.php';
         }
 
         /**

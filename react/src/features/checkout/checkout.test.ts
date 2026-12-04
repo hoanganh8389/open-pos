@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/client'
 import { addProduct, activeTab, initialCart, setCustomer, setDiscount, type CartProduct } from '@/features/cart/cartLogic'
-import { buildDraft, classifyFailure, localBusinessDate, precheck, quickCashAmounts } from './checkout'
+import { buildDraft, classifyFailure, giftEntitlementsOf, localBusinessDate, precheck, quickCashAmounts } from './checkout'
+import type { PricedTab } from '@/features/promotions/pricing'
 
 const NOW = Date.UTC(2026, 9, 31, 2, 0, 0)
 const biomil: CartProduct = { id: '237', sku: '100021001', name: 'Biomil Plus 1 400g', unitName: 'Lon', price: 325000, taxRate: 8, units: [{ unit: 'Lon', ratio: 1, price: 325000, isDefault: true }] }
@@ -86,5 +87,25 @@ describe('phân loại lỗi', () => {
     expect(classifyFailure(new ApiError(503, { code: 'SOURCE_A_UNAVAILABLE', message: '' })).kind).toBe('uncertain')
     expect(classifyFailure(new ApiError(409, { code: 'IN_PROGRESS', message: '' })).kind).toBe('uncertain')
     expect(classifyFailure(new Error('?')).kind).toBe('uncertain')
+  })
+})
+
+// [2026-12-04 Võ Hoàng] NT-BH-085 K7 (đóng góp)
+describe('giftEntitlementsOf — quà chương trình cho và thực tặng', () => {
+  const line = (sku: string, qty: number, entitled: number, key = 'KM-A', giftKey = 'g1') => ({
+    lineId: `${giftKey}-${sku}`, productId: sku, sku, name: sku, unitName: 'Hộp', unitPrice: 0, qty, taxRate: 0, sendTax: true, promoDiscount: 0,
+    policyRef: { key, version: 1 }, gift: { key: giftKey, promotionId: 1, promoName: key, entitled },
+  })
+  it('CT cho 10, thu ngân hạ còn 8; hạ về 0 vẫn gửi; quà đổi điểm bỏ; gộp theo chương trình × mã', () => {
+    const priced = { lines: [
+      line('QUA1', 8, 10), line('QUA2', 0, 2, 'KM-A', 'g2'), line('QUA1', 1, 1, 'KM-A', 'g3'),
+      { ...line('DIEM', 1, 1, 'KM-A', 'lp:R1') },
+      { lineId: 'x', productId: 'S', sku: 'S', name: 'S', unitName: 'Hộp', unitPrice: 1000, qty: 1, taxRate: 0, sendTax: true, promoDiscount: 0 },
+    ], totals: { total: 0 }, promoDiscount: 0 } as unknown as PricedTab
+    expect(giftEntitlementsOf(priced)).toEqual([
+      { policyKey: 'KM-A', sku: 'QUA1', entitled: 11, given: 9 },
+      { policyKey: 'KM-A', sku: 'QUA2', entitled: 2, given: 0 },
+    ])
+    expect(giftEntitlementsOf(undefined)).toEqual([])
   })
 })

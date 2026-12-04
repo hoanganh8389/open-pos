@@ -20,8 +20,14 @@ const field = (details: unknown, key: string): string | undefined => {
 }
 
 /** Câu cho mã lỗi trả hàng; mã khác → null (giữ câu sẵn có). `nameOf` đổi mã hàng ra tên. */
+/** NT-BH-077: câu báo đổi / hoàn hàng lúc mất kết nối kế toán. */
+export const OFFLINE_RETURN = 'Mất kết nối kế toán: đổi / hoàn hàng chờ kế toán kết nối lại (chế độ dự phòng không lập phiếu hoàn).'
+
 export function returnErrorMessage(code: string, details: unknown, nameOf: (sku: string) => string = (s) => s): string | null {
   switch (code) {
+    // [2026-12-01 02:00 PM Võ Hoàng] NT-BH-077: mất kết nối kế toán — đổi / hoàn hàng không lập ở chế độ dự phòng (đóng góp)
+    case 'NETWORK_ERROR':
+      return OFFLINE_RETURN
     case 'RETURN_TAX_INVOICE': {
       const tax = field(details, 'taxCode')
       return tax ? taxInvoiceNotice(tax) : 'Đơn đã xuất hoá đơn có MST — chuyển kế toán lập phiếu trả.'

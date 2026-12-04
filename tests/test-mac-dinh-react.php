@@ -55,6 +55,15 @@ try {
     check('màn bán PHP cũ (slug khác pos) → chuyển về /pos/', is_string($to) && preg_match('#/pos/$#', $to), (string) $to);
     $tpl = TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php';
     check('trang phụ chưa có màn React giữ nguyên', TGS_POS_React_Shell::redirect_legacy_page($tpl) === $tpl);
+    // [2026-12-04 Võ Hoàng] Gỡ mã POS PHP cũ: template đã xoá → màn React tương ứng, không nạp tệp mất
+    $to = null;
+    add_filter('wp_redirect', $rf = function ($loc) use (&$to) { $to = $loc; throw new RuntimeException('redirect'); }, 1);
+    try {
+        TGS_POS_React_Shell::redirect_legacy_page(TMDPOS_PLUGIN_PATH . 'templates/front/pos-orders.php');
+    } catch (RuntimeException $e) {
+    }
+    remove_filter('wp_redirect', $rf, 1);
+    check('template cũ đã xoá (pos-orders.php) → /pos/orders/', !is_file(TMDPOS_PLUGIN_PATH . 'templates/front/pos-orders.php') && is_string($to) && preg_match('#/pos/orders/$#', $to), (string) $to);
 
     $bridge = class_exists('TGS_Acc_Api_Client');
     $cache->setValue(null, []);

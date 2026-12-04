@@ -36,10 +36,11 @@ function sample(): { draft: OrderDraft; priced: PricedTab } {
     ...(i === 1 ? { manualDiscount: { kind: 'amount' as const, value: 5000 } } : {}), promoDiscount: 0,
   }))
   const priced = { lines, totals: { subtotal: 0, tax: 0, total: 0, untaxedSkus: [] }, promoDiscount: 0 } as unknown as PricedTab
-  const order = buildLocalOrder({ id: uuidv7(), businessDate: localBusinessDate(), payment: { mode: 'cash', cashGiven: 0 }, customer: { retail: true } } as unknown as OrderDraft, priced)
+  const draftLines = lines.map((l) => ({ lineId: l.lineId, productId: l.productId, sku: l.sku, unitName: l.unitName, unitQty: l.qty, clientUnitPrice: l.unitPrice, ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}) }))
+  const order = buildLocalOrder({ id: uuidv7(), businessDate: localBusinessDate(), payment: { mode: 'cash', cashGiven: 0 }, customer: { retail: true }, lines: draftLines } as unknown as OrderDraft, priced)
   const draft: OrderDraft = {
     id: uuidv7(), reservedCode: boot.reservedCodes.sale[0], businessDate: localBusinessDate(), shiftId: boot.openShift!.id, exportReasonCode: 'XBA', customer: { retail: true },
-    lines: lines.map((l) => ({ lineId: l.lineId, productId: l.productId, sku: l.sku, unitName: l.unitName, unitQty: l.qty, clientUnitPrice: l.unitPrice, ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}) })),
+    lines: draftLines,
     promotionSelections: [], payment: { mode: 'cash', cashGiven: order.total + 3000 }, clientTotal: order.total, coreVersion: CORE_VERSION, promotionsVersion: boot.promotionsVersion,
   }
   return { draft, priced }
@@ -75,11 +76,11 @@ describe('chế độ dự phòng', () => {
     const sale = await einvoice.sale(order.id)
     expect(sale.mirrored).toBe(true)
     expect(await einvoice.issue({ saleLedgerId: sale.saleLedgerId!, customer: {}, excludedItemIds: [], forceUnder24: false })).toMatchObject({ ok: true })
-    expect(await useFallback.getState().replay()).toEqual({ sent: 0, left: 1 })
+    expect(await useFallback.getState().replay()).toMatchObject({ sent: 0, left: 1, pending: 0 })
 
     setScenarios([])
     useFallback.setState({ active: true })
-    expect(await useFallback.getState().replay()).toEqual({ sent: 1, left: 0 })
+    expect(await useFallback.getState().replay()).toMatchObject({ sent: 1, left: 0, pending: 0 })
     expect(useFallback.getState().active).toBe(false)
     expect(db.orders.get(draft.id)).toMatchObject({ code: order.code, total: order.total, status: 'completed' })
     // Phát lại lần nữa (máy khác / mạng chập chờn) không sinh đơn thứ hai.
@@ -87,5 +88,40 @@ describe('chế độ dự phòng', () => {
     expect([...db.orders.values()].filter((o) => o.code === order.code)).toHaveLength(1)
     // Phiếu bán bản sao giữ nguyên id (hoá đơn đã phát hành vẫn gắn đúng phiếu).
     expect((await einvoice.sale(order.id)).saleLedgerId).toBe(sale.saleLedgerId)
+  })
+
+  // [2026-12-01 02:10 PM Võ Hoàng] NT-BH-077 (L2): đơn tạm dựng từ đơn đã gửi (đóng băng), không từ bảng tính hiện tại (đóng góp)
+  it('NT-BH-077 L2: đơn đã gửi có giảm 10.000 + quà, bảng tính hiện tại mất khuyến mại → đơn tạm vẫn = tiền đã thu, có dòng quà, in tên khách', () => {
+    const p = db.products.find((x) => x.sendTax && x.taxRate !== null && x.price >= 50000)!
+    const q = db.products.find((x) => x.sku !== p.sku && x.taxRate !== null)!
+    const draft = {
+      id: uuidv7(), reservedCode: 'CN02BT10200', businessDate: localBusinessDate(), payment: { mode: 'cash', cashGiven: 200_000 }, customer: { partnerId: 'KH1' }, clientTotal: 2 * p.price - 10_000,
+      lines: [
+        { lineId: 'l1', productId: p.id, sku: p.sku, unitName: p.unitName, unitQty: 2, clientUnitPrice: p.price, promoDiscount: 10_000, policyRef: { key: 'KM1', version: 1, line: 'discount' } },
+        { lineId: 'g1', productId: q.id, sku: q.sku, unitName: q.unitName, unitQty: 1, clientUnitPrice: 0, isGift: true, giftKey: 'core:KM2:' + q.sku, policyRef: { key: 'KM2', version: 1, line: 'gift' } },
+      ],
+    } as unknown as OrderDraft
+    // Bảng tính hiện tại (khuyến mại đã mất vì mất mạng): chỉ dòng bán, không giảm, không quà.
+    const now = { lines: [{ lineId: 'l1', productId: p.id, sku: p.sku, name: p.name, unitName: p.unitName, unitRatio: 1, unitPrice: p.price, qty: 2, taxRate: p.taxRate, promoDiscount: 0, sendTax: true }], totals: {}, promoDiscount: 0 } as unknown as PricedTab
+    const o = buildLocalOrder(draft, now, new Date(), { name: 'Chị Hoa', phone: '0909071072' })
+    expect(o.total).toBe(2 * p.price - 10_000)
+    expect(o.code).toBe('CN02BT10200')
+    expect(o.lines.find((l) => l.lineId === 'l1')).toMatchObject({ promoDiscount: 10_000, name: p.name })
+    expect([...o.lines, ...(o.zBill?.lines ?? [])].find((l) => l.lineId === 'g1')).toMatchObject({ isGift: true, amount: 0 })
+    expect(o.customer).toMatchObject({ id: 'KH1', name: 'Chị Hoa', phone: '0909071072' })
+  })
+
+  it('NT-BH-077: hết phiên (401) khi gửi bù → dừng, báo tải lại trang; không tăng số lần thử', async () => {
+    const { draft, priced } = sample()
+    const order = buildLocalOrder(draft, priced)
+    await useFallback.getState().enqueue({ key: uuidv7(), draft: { ...draft, offlineCreatedAt: new Date().toISOString() }, order, wpSaved: true, tries: 0, queuedAt: new Date().toISOString() })
+    const { useSession } = await import('@/api/session')
+    useSession.setState({ accessToken: 'het-han', refreshToken: null })
+    setScenarios(['session_expired'])
+    const r = await useFallback.getState().replay()
+    setScenarios([])
+    expect(r).toMatchObject({ sent: 0, left: 1 })
+    expect(useFallback.getState().authExpired).toBe(true)
+    expect(useFallback.getState().queue[0]!.tries).toBe(0)
   })
 })
