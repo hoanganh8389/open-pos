@@ -28,6 +28,8 @@ export type PricedLine = {
   listPrice?: Vnd
   /** Tiền giảm do khuyến mãi (gồm thuế). */
   promoDiscount: Vnd
+  /** [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D6): chương trình hết hạn mức SL hàng được giảm — số đơn vị gốc còn được giảm; chỉ có khi bị kẹp (đóng góp). */
+  promoQty?: number
   /** Chương trình bán (Core, NT-BH-003) của dòng quà / dòng được giảm — module pos đòi căn cứ này. */
   policyRef?: LinePolicyRef
   /** NT-BH-064: lô được giảm + lô dự kiến cả dòng (Core) — máy chủ ghi lô lên phiếu bán. */
@@ -35,7 +37,8 @@ export type PricedLine = {
   /** Tiền giảm của voucher đổi điểm chia vào dòng (gồm thuế, máy nối kế toán — NT-BH-020). Không gửi lên: máy chủ tự chia theo mã voucher. */
   voucherDiscount?: Vnd
   /** promotionId = 0: quà đổi điểm (giftKey lp:…). */
-  gift?: { key: string; promotionId: number; promoName: string; sourceLineId?: string; cut?: PromoGift['cut']; entitled: number; manual?: number }
+  /** [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D6): limitCut = quà bị hạ vì chương trình hết hạn mức số lượng quà (đóng góp). */
+  gift?: { key: string; promotionId: number; promoName: string; sourceLineId?: string; cut?: PromoGift['cut']; entitled: number; manual?: number; limitCut?: boolean }
 }
 
 /** policyRefs: bản chính sách máy đã dùng để tính (PHASE-031), gửi kèm đơn. */
@@ -162,7 +165,13 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
       gift: { key: manualGiftKey(m.lineId), promotionId: 0, promoName: 'Quà ngoài CTKM', entitled: m.qty },
     })
   }
-  const totals = cartTotals(
+  const totals = pricedTotals(lines)
+  return { lines, totals, promoDiscount: lines.reduce((t, l) => t + l.promoDiscount, 0), ...(core?.policyRefs.length ? { policyRefs: core.policyRefs } : {}) }
+}
+
+/** Tổng hoá đơn từ các dòng đã tính khuyến mãi. [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088: tách ra để tính lại sau khi kẹp hạn mức (đóng góp). */
+export function pricedTotals(lines: readonly PricedLine[]): CartTotals {
+  return cartTotals(
     lines.map((l) => ({
       sku: l.sku,
       unitPrice: l.unitPrice,
@@ -171,7 +180,6 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
       ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : l.promoDiscount > 0 ? { manualDiscount: { kind: 'amount' as const, value: l.promoDiscount } } : {}),
     })),
   )
-  return { lines, totals, promoDiscount: lines.reduce((t, l) => t + l.promoDiscount, 0), ...(core?.policyRefs.length ? { policyRefs: core.policyRefs } : {}) }
 }
 
 /**
@@ -246,6 +254,8 @@ export function draftLines(priced: PricedTab, giftWarehouse?: string | null): Or
     // Khuyến mại do Core tính: dòng mang chương trình + tiền giảm (module pos ghi đúng số này, cửa nạp kiểm lại).
     ...(l.policyRef ? { policyRef: l.policyRef } : {}),
     ...(l.policyRef && l.promoDiscount > 0 ? { promoDiscount: l.promoDiscount } : {}),
+    // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D6): hết hạn mức SL hàng được giảm — chỉ `promoQty` đơn vị gốc được giảm (chỉ gửi khi bị kẹp) (đóng góp).
+    ...(l.policyRef && l.promoDiscount > 0 && l.promoQty !== undefined ? { promoQty: l.promoQty } : {}),
     // [2026-11-29 02:30 AM Võ Hoàng] NGHIEM-THU — NT-BH-064: dòng giảm theo lô gửi kèm lô Core đã tính (thu ngân không chọn lô) (đóng góp)
     ...(l.policyRef && l.promoDiscount > 0 && l.lots ? { promoLots: l.lots.promoLots, lotPlan: l.lots.lotPlan } : {}),
     ...(l.gift

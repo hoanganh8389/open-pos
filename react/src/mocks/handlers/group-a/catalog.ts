@@ -63,6 +63,13 @@ export const catalogHandlers = [
     return ok({ branch: 'CN01', items })
   }),
 
+  // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088: phần còn lại của hạn mức số lượng (db.promoLimits; mặc định rỗng = không hạn mức) (đóng góp).
+  http.get(url('/pos/promo/limits'), async ({ request }) => {
+    const blocked = await guardA(request)
+    if (blocked) return blocked
+    return ok({ items: db.promoLimits })
+  }),
+
   http.get(url('/pos/stock'), async ({ request }) => {
     const blocked = await guardA(request)
     if (blocked) return blocked
