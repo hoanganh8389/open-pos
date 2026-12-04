@@ -70,10 +70,8 @@ if ($client->ready()) {
     echo "(blog {$B} chưa nối kế toán — bỏ qua phần gửi)\n";
 }
 
-echo "== 3. Đẩy chính sách tích điểm / bỏ số dư cũ\n";
-check('bỏ push_opening', !method_exists('TGS_POS_Loyalty_Push', 'push_opening'));
-$src = (string) file_get_contents(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-loyalty-push.php');
-check('push_blog dùng for_blog (có đường lùi)', strpos($src, "TGS_Acc_Api_Client::for_blog(\$blog_id)") !== false && strpos($src, "method_exists('TGS_Acc_Api_Client', 'for_blog')") !== false);
+echo "== 3. Tích điểm chỉ ở kế toán (gỡ đẩy chính sách tgs_loyalty_points — 04/12/2026)\n";
+check('không còn lớp đẩy chính sách tích điểm', !class_exists('TGS_POS_Loyalty_Push') && !is_file(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-loyalty-push.php'));
 
 echo "== 4. Chuyển khuyến mại cũ\n";
 $calls = [];
