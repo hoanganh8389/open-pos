@@ -7,6 +7,7 @@
  *
  *   POST /wp-json/tgs-pos/v1/fallback-orders   { order: Order, context: { saleSourceName?, paymentNames? } }
  *   GET  /wp-json/tgs-pos/v1/fallback-orders?pending=1   đơn dự phòng chưa được bản sao chính thức ghi đè
+ *   GET  /wp-json/tgs-pos/v1/ticket            vé SSO mới của người đang đăng nhập (NT-BH-077 L6: hết phiên khi gửi bù → máy tự đổi phiên)
  *
  * Cookie đăng nhập + nonce REST (máy bán không giữ bí mật HMAC). Gửi lại cùng đơn → ghi đè đúng dòng đó (không trùng).
  * Khi kế toán sống lại: máy phát lại hàng đợi lên POST /pos/orders (offlineCreatedAt); bản sao chính thức (entity
@@ -39,6 +40,10 @@ final class TGS_POS_Fallback
             ['methods' => 'POST', 'callback' => [__CLASS__, 'receive'], 'permission_callback' => $perm],
             ['methods' => 'GET', 'callback' => [__CLASS__, 'pending'], 'permission_callback' => $perm],
         ]);
+        // [2026-12-01 01:45 PM Võ Hoàng] NT-BH-077 (L6): vé SSO mới (sống 60 giây) cho máy bán đổi lại phiên kế toán khi gặp 401 lúc gửi bù (đóng góp)
+        register_rest_route(self::NS, '/ticket', [
+            ['methods' => 'GET', 'callback' => [__CLASS__, 'ticket'], 'permission_callback' => $perm],
+        ]);
     }
 
     /** @param WP_REST_Request $r */
@@ -61,6 +66,16 @@ final class TGS_POS_Fallback
         if (is_wp_error($res)) return $res;
         do_action('tgs_pos_fallback_order_received', (string) $order['id'], $res['ledger_ids']);
         return rest_ensure_response(['orderId' => (string) $order['id'], 'ledgerIds' => $res['ledger_ids'], 'skipped' => $res['skipped']]);
+    }
+
+    /** Vé SSO mới của người đang đăng nhập (cùng khuôn vé trang vỏ /pos/ đưa cho máy bán). */
+    public static function ticket()
+    {
+        $t = TGS_POS_React_Shell::ticket();
+        if (!$t) return new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
+        $res = rest_ensure_response(['ticket' => $t]);
+        $res->header('Cache-Control', 'no-store');
+        return $res;
     }
 
     /** Đơn dự phòng còn chờ (chưa có bản sao chính thức): cho job phát lại / đối soát (quá 24 giờ thì báo). */

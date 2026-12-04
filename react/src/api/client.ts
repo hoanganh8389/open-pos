@@ -220,9 +220,23 @@ export function toApiErrorBody(e: ApiErrorBody): ApiErrorBody {
 
 let refreshing: Promise<boolean> | null = null
 
+// [2026-12-01 01:40 PM Võ Hoàng] NT-BH-077 (L6): máy nối kế toán không có refresh token — hết phiên thì xin vé SSO mới của website rồi đổi
+// phiên Core (auth.ts đăng ký hàm này). Không được → false (máy báo "tải lại trang"), không xoá phiên (giữ cửa hàng).
+let reauth: (() => Promise<boolean>) | null = null
+export function setReauth(fn: (() => Promise<boolean>) | null) {
+  reauth = fn
+}
+
 // Nhiều request cùng gặp 401 thì chỉ refresh một lần.
 function refreshOnce(): Promise<boolean> {
   refreshing ??= (async () => {
+    if (KETOAN_MODULE) {
+      try {
+        return reauth ? await reauth() : false
+      } catch {
+        return false // nuot-loi: website / kế toán chưa trả lời — người gọi báo hết phiên
+      }
+    }
     const { refreshToken, setTokens, signOut } = useSession.getState()
     if (!refreshToken) return false
     try {

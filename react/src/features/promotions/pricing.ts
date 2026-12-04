@@ -35,7 +35,8 @@ export type PricedLine = {
 }
 
 /** policyRefs: bản chính sách máy đã dùng để tính (PHASE-031), gửi kèm đơn. */
-export type PricedTab = { lines: PricedLine[]; totals: CartTotals; promoDiscount: Vnd; policyRefs?: PolicyRef[] }
+/** offlinePromo (NT-BH-077): khuyến mại lấy từ kết quả lưu lúc mất mạng (`cache`) / không tính được (`none`) — ghi vào đơn. */
+export type PricedTab = { lines: PricedLine[]; totals: CartTotals; promoDiscount: Vnd; policyRefs?: PolicyRef[]; offlinePromo?: { source: 'core' | 'cache' | 'none'; evaluatedAt?: string; policiesEtag?: string } }
 
 /** Máy chủ (module pos) nhận lineId tối đa 64 ký tự. */
 const LINE_ID_MAX = 64

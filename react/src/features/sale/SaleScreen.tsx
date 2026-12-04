@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
-import { hasEinvoice } from '@/api/einvoice'
+import { einvoiceLookupUrl, hasEinvoice } from '@/api/einvoice'
 import { useBootstrap } from '@/api/hooks'
 import type { Order, Product, StockLevel } from '@/api/types'
 import { BOOT } from '@/app/boot'
@@ -30,6 +30,8 @@ import { LegacyPageTabs } from './legacy/LegacyHeader'
 import { headerData } from './header/headerData'
 import { PosHeader } from './header/PosHeader'
 import { LegacyInvoiceTabs } from './legacy/LegacyInvoiceTabs'
+import { DipLeHieuUng } from './DipLeHieuUng'
+import { mauHieuUng, useHieuUng } from './hieuUng'
 import { PageTabHost } from './legacy/PageTabHost'
 import { ExchangeBanner, PendingOrderBanner } from './parts/SaleBanners'
 import { SaleCustomerBlock } from './parts/SaleCustomerBlock'
@@ -38,6 +40,9 @@ import { SalePaymentSummary } from './parts/SalePaymentSummary'
 import { ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
 // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao trả trước — nút Giao hàng, phí ship cộng vào tổng phải trả (đóng góp)
 import { DeliveryDialog } from '@/features/delivery/DeliveryDialog'
+import { localBusinessDate } from '@/features/checkout/checkout'
+import { useCodePoolKeeper } from '@/features/fallback/codePool'
+import { useFallback } from '@/features/fallback/store'
 import { bootDelivery, deliveryFee } from '@/features/delivery/delivery'
 
 // Màn bán hàng — GIAO DIỆN GIỐNG MÀN POS CŨ (15/11/2026, tgs_pos templates/front/pos-layout-tailwind.php, bố cục "compact"):
@@ -57,6 +62,9 @@ type PayMode = 'cash' | 'split' | 'qr'
 
 export default function SaleScreen() {
   const boot = useBootstrap()
+  // [2026-12-01 02:05 PM Võ Hoàng] NT-BH-077 (L4): giữ sẵn dải số phiếu thật khi có mạng + ca đang mở (bill dự phòng in số thật).
+  const fallbackOn = useFallback((s) => s.active)
+  useCodePoolKeeper(boot.data?.branch.code, !!boot.data?.openShift, !fallbackOn && !boot.isError, localBusinessDate())
   const searchRef = useRef<HTMLInputElement>(null)
   const customerRef = useRef<HTMLInputElement>(null)
   const ready = useCart((s) => s.ready)
@@ -86,6 +94,10 @@ export default function SaleScreen() {
   const [issues, setIssues] = useState<{ changes: CartIssue[]; blockers: CartIssue[] }>({ changes: [], blockers: [] })
   // Khung màn cũ: Toàn cảnh, hộp Khuyến mãi, ghi chú mở rộng, hình thức TT của nút Thanh toán.
   const [focus, setFocus] = useState(false)
+  // [2026-12-04 Võ Hoàng] Hiệu ứng động của giao diện theo dịp: lớp nền sau panel, bật / tắt ở thanh tab hoá đơn (đóng góp)
+  const [hieuUngHtml] = useState(mauHieuUng)
+  const hieuUngBat = useHieuUng((s) => s.bat)
+  const coLopDong = hieuUngHtml !== null && hieuUngBat
   const [promoOpen, setPromoOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
   const [payMethod, setPayMethod] = useState<string>('')
@@ -271,6 +283,7 @@ export default function SaleScreen() {
     cashier: boot.data.user.name,
     test: ORDERS_ARE_FAKE,
     methodName: (code: string) => boot.data?.paymentMethods.find((m) => m.code === code)?.name ?? code,
+    einvoiceLookupUrl: einvoiceLookupUrl(),
   }
   const receipt = checkout.result && receiptCtx ? buildReceipt(checkout.result.order, receiptCtx) : null
   // Bill Z in liền sau bill chính, cùng một lượt in (POS cũ).
@@ -299,7 +312,8 @@ export default function SaleScreen() {
 
   return (
     <div id="pos-tailwind-app" className="hide-print flex h-full antialiased text-blue-gray-800">
-      <div className={`pos-compact-shell flex-1 min-w-0 h-full${BOOT?.shellClass ? ` ${BOOT.shellClass}` : ''}${focus ? ' is-focus-mode' : ''}`}>
+      <div className={`pos-compact-shell flex-1 min-w-0 h-full${BOOT?.shellClass ? ` ${BOOT.shellClass}` : ''}${focus ? ' is-focus-mode' : ''}${coLopDong ? ' has-hieu-ung' : ''}`}>
+        {coLopDong && <DipLeHieuUng html={hieuUngHtml} />}
         <div className="pos-compact-shell__grid">
           <section className="pos-compact-panel pos-compact-panel--header">
             {header ? (
@@ -353,6 +367,12 @@ export default function SaleScreen() {
                     onFallbackSell={() => checkout.sellAttemptInFallback(tab, priced)}
                     onResend={() => checkout.resend(tab)}
                   />
+                )}
+                {/* NT-BH-077 (L3): khuyến mại theo kết quả lưu lúc mất mạng / không tính được — báo rõ trên giỏ. */}
+                {promos.offlineNote && (
+                  <p role="status" className="pos-cart-tax-missing" data-testid="offline-promo-note">
+                    {promos.offlineNote}
+                  </p>
                 )}
                 <LegacyCartTable priced={priced} />
               </>

@@ -31,4 +31,11 @@ tgs_pos_render_dip_le_theme('pos-shop-theme--tet', [
     // Đỏ sẫm → đỏ → đỏ cam: các sắc kề nhau, không qua vùng đục
     'grand'        => 'linear-gradient(135deg, #7A0C12 0%, #B3141B 55%, #D9452B 100%)',
     'foot'         => 'rgba(253, 230, 214, 0.92)',
+    // [2026-12-04 Võ Hoàng] Hiệu ứng động (hieu-ung-dip-le.php): cánh mai / đào rơi, đèn lồng + lì xì đung đưa, pháo hoa nhẹ.
+    // Khi bật: bao lì xì chuyển sang lớp động, nền tĩnh giữ hai cành mai đào (đóng góp)
+    'dong'         => 'tet',
+    'decor_dong'   => [
+        ['tet-mai-dao.svg', 'left 0 top 34%', '560px auto'],
+        ['tet-mai-dao.svg', 'left 30% bottom -60px', '360px auto'],
+    ],
 ]);

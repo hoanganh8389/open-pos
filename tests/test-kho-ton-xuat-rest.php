@@ -80,15 +80,17 @@ try {
     $today = current_time('Y-m-d');
     $from = gmdate('Y-m-d', strtotime($today) - 30 * DAY_IN_SECONDS);
 
-    // ── Báo cáo tồn kho: REST = AJAX tgs_pos_stock_report = dịch vụ ──────────────────────────────────────────────────────
+    // ── Báo cáo tồn kho: REST = dịch vụ ──────────────────────────────────────────────────────────────────────────────────
+    // [2026-12-04 Võ Hoàng] AJAX cũ tgs_pos_stock_report / tgs_pos_stock_moved_skus đã gỡ cùng màn PHP cũ — so thẳng với dịch vụ
+    // mà AJAX cũ gọi (TGS_POS_Stock_Report_Service::get_rows, TGS_POS_BCTK_Sales_Service::moved_skus) (đóng góp)
     [$st, $d] = req('GET', '/stock-report');
-    $a = ajax('tgs_pos_stock_report');
     check('stock-report 200', $st === 200 && is_array($d['rows'] ?? null), $st . ' ' . wp_json_encode($d));
-    check('stock-report = AJAX cũ (mọi dòng, mọi cột)', $a['ok'] && $d === $a['data'], 'rest ' . count($d['rows'] ?? []) . ' / ajax ' . count($a['data']['rows'] ?? []));
+    $svc = norm(array_values((array) TGS_POS_Stock_Report_Service::get_rows(get_current_blog_id(), '')));
+    check('stock-report = dịch vụ (mọi dòng, mọi cột)', ($d['rows'] ?? null) === $svc, 'rest ' . count($d['rows'] ?? []) . ' / dịch vụ ' . count($svc));
     echo '  (tồn kho: ' . count($d['rows'] ?? []) . " mã)\n";
     [$st, $d] = req('GET', '/stock-report/moved', null, ['from' => $from, 'to' => $today]);
-    $a = ajax('tgs_pos_stock_moved_skus', ['from' => $from, 'to' => $today]);
-    check('stock-report/moved = AJAX cũ', $st === 200 && $a['ok'] && $d === $a['data'], wp_json_encode([$d, $a]));
+    $svc = (array) TGS_POS_BCTK_Sales_Service::moved_skus($from, $today);
+    check('stock-report/moved = dịch vụ', $st === 200 && (array) ($d['items'] ?? []) == $svc, wp_json_encode([$d, $svc]));
 
     // ── Sổ kho theo mặt hàng ────────────────────────────────────────────────────────────────────────────────────────────
     [$st, $d] = req('GET', '/stock-ledger', null, ['from' => $from, 'to' => $today]);
