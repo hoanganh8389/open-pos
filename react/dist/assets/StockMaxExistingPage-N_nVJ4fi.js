@@ -1,0 +1,1 @@
+import{n as e,t}from"./MaxRequestScreen-B531cM64.js";import{F as n}from"./index-C_n-4LQW.js";var r=n();function i(){return(0,r.jsx)(t,{kind:`existing`,title:`Đăng ký Max cho sản phẩm đã có mã hàng`,legacy:(0,r.jsx)(e,{})})}export{i as default};
