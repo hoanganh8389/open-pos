@@ -4948,6 +4948,8 @@ export interface components {
              * @enum {string}
              */
             giftTaxMode?: "warn" | "block";
+            /** @description NT-BH-087: người đang đăng nhập có trong danh sách nhân viên được tặng quà / giảm ngoài CTKM (BH18 thẻ Kiểm soát). Không có = false (ẩn nút / ô). Máy nhớ cùng bản lưu bootstrap để dùng lúc mất mạng */
+            manualPromo?: boolean;
         };
         BootstrapEnvelope: {
             /** @constant */
@@ -5229,10 +5231,12 @@ export interface components {
             /** @description Giá gồm thuế của 1 ĐVT bán client đang dùng; server so lệch → PRICE_CHANGED */
             clientUnitPrice: components["schemas"]["Vnd"];
             manualDiscount?: components["schemas"]["ManualDiscount"];
+            /** @description NT-BH-087: lý do gõ tự do của dòng giảm tay (manualDiscount) / quà tay (giftKey tay:<lineId>) — bắt buộc với hai loại dòng này */
+            manualReason?: string;
             note?: string;
             /** @description Dòng quà khuyến mãi: giá 0, số lượng ≤ suất được hưởng */
             isGift?: boolean;
-            /** @description Khoá suất quà (PromoGift.key) */
+            /** @description Khoá suất quà (PromoGift.key). NT-BH-087: tay:<lineId> = quà ngoài CTKM (không policyRef / promotionId, kèm manualReason; clientUnitPrice = giá niêm yết chỉ để xem, tiền quà 0) */
             giftKey?: string;
             /** @description Quà "món rẻ nhất": tách từ dòng bán này (dòng bán đã trừ phần quà) */
             giftSourceLineId?: string;
@@ -5283,6 +5287,14 @@ export interface components {
             mode: "credit";
         };
         OrderDraft: {
+            /** @description NT-BH-085 K7 / NT-BH-087 C6: quà chương trình cho (entitled) và thực tặng (given) theo chương trình × mã quà; given < entitled thì kèm lý do hạ quà (reason, gõ tự do) */
+            giftEntitlements?: {
+                policyKey: string;
+                sku: string;
+                entitled: number;
+                given: number;
+                reason?: string;
+            }[];
             /** @description Bản chính sách máy đã dùng để tính (từ /pos/promotions). Server so với bản hiệu lực → Order.policyFindings */
             policyRefs?: components["schemas"]["PolicyRef"][];
             /** @description UUID v7 do client sinh */
@@ -5651,6 +5663,8 @@ export interface components {
             promotionId?: number;
             /** @description NT-BH-038: mã chương trình Core của dòng quà (không có promotionId) — ghép hàng chính theo nội dung chương trình */
             policyKey?: string;
+            /** @description NT-BH-087: khoá suất quà của dòng; tay:<lineId> = quà ngoài CTKM — trả hết hàng mua của đơn thì phải trả kèm (pos-core requiredGiftReturns) */
+            giftKey?: string;
             soldQty: number;
             returnedQty: number;
             returnableQty: number;

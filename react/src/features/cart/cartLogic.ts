@@ -33,6 +33,28 @@ export type CartLine = {
   /** Số lượng theo ĐVT bán. */
   qty: number
   manualDiscount?: ManualDiscount
+  /** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: lý do giảm tay (gõ tự do, 1–200 ký tự) — chỉ có khi có `manualDiscount` (đóng góp). */
+  manualReason?: string
+}
+
+// [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 — quà ngoài CTKM ("quà tay") của người được kế toán chọn (đóng góp): dòng 0đ, kho quà KKM, bắt lý do.
+// Giữ riêng khỏi `lines` (hàng bán): không vào khuyến mại, không cộng dồn với dòng bán, không tính tiền.
+/** Lý do gõ tự do của dòng giảm tay / quà tay / hạ quà: 1–200 ký tự sau khi bỏ khoảng trắng hai đầu. */
+export const MANUAL_REASON_MAX = 200
+export function cleanReason(reason: string | undefined | null): string | null {
+  const r = (reason ?? '').trim()
+  return r.length >= 1 && r.length <= MANUAL_REASON_MAX ? r : null
+}
+
+export type ManualGiftLine = {
+  lineId: string
+  product: CartProduct
+  unit: string
+  ratio: number
+  /** Giá niêm yết 1 ĐVT (chỉ để xem / gửi clientUnitPrice); tiền quà luôn 0. */
+  listPrice: Vnd
+  qty: number
+  reason: string
 }
 
 /** Khách của hoá đơn. Không có = khách lẻ. Có id = khách đã có; chỉ SĐT + tên = khách mới, tạo khi chốt đơn. */
@@ -80,6 +102,10 @@ export type InvoiceTab = {
   shopVouchers?: ShopVoucher[]
   /** Số quà khuyến mãi thu ngân sửa tay, theo khoá suất quà (PromoGift.key). */
   giftQty?: Record<string, number>
+  /** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: lý do thu ngân hạ quà chương trình dưới mức được hưởng, theo khoá suất quà (đóng góp). */
+  giftReason?: Record<string, string>
+  /** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: quà ngoài CTKM (đóng góp). */
+  manualGifts?: ManualGiftLine[]
   /** Nguồn bán (Bootstrap.saleSources.code); chưa chọn = mục đầu danh sách (POS cũ: "Gần shop"). */
   saleSource?: string
   /** Lý do xuất (POS cũ: ô "Lý do xuất", mặc định XBA — xuất bán tại cửa hàng). */
@@ -208,17 +234,56 @@ export function setLoyaltyRedeem(state: CartState, tabId: string, redeem: string
  * Sửa tay số quà một suất (quầy không đủ hàng lành thì hạ; 0 = không tặng). `qty` undefined = bỏ sửa tay, về mức máy
  * tính. Trần (mức chương trình) do khuyến mãi kẹp khi tính, ở đây chỉ chặn số âm / lẻ.
  */
-export function setGiftQty(state: CartState, tabId: string, key: string, qty: number | undefined, now: number): CartState {
+export function setGiftQty(state: CartState, tabId: string, key: string, qty: number | undefined, now: number, reason?: string | null): CartState {
   const tab = state.tabs.find((t) => t.id === tabId)
   if (!tab || isLocked(tab)) return state
   const next = { ...(tab.giftQty ?? {}) }
   if (qty === undefined) delete next[key]
   else next[key] = Math.max(0, Math.floor(qty))
-  if (JSON.stringify(next) === JSON.stringify(tab.giftQty ?? {})) return state
+  // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: `reason` = lý do hạ quà (chuỗi) / bỏ lý do (null — nâng lại đủ mức); không truyền = giữ như cũ (đóng góp).
+  const reasons = { ...(tab.giftReason ?? {}) }
+  const r = reason === undefined || reason === null ? null : cleanReason(reason)
+  if (reason === null || qty === undefined) delete reasons[key]
+  else if (r) reasons[key] = r
+  if (JSON.stringify(next) === JSON.stringify(tab.giftQty ?? {}) && JSON.stringify(reasons) === JSON.stringify(tab.giftReason ?? {})) return state
   return updateTab(state, tabId, now, (t) => {
     const out = { ...t }
     if (Object.keys(next).length) out.giftQty = next
     else delete out.giftQty
+    if (Object.keys(reasons).length) out.giftReason = reasons
+    else delete out.giftReason
+    return out
+  })
+}
+
+/** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: thêm quà ngoài CTKM vào hoá đơn — bắt lý do; dòng riêng, không gộp với dòng bán hay quà khác (đóng góp). */
+export function addManualGift(state: CartState, tabId: string, product: CartProduct, unitName: string | undefined, qty: number, reason: string, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  const r = cleanReason(reason)
+  const unit = (unitName ? findSaleUnit(product.units, unitName) : null) ?? preferredSaleUnit(product.units)
+  const n = Math.floor(qty)
+  if (!tab || isLocked(tab) || tab.exchange || !r || !unit || !Number.isFinite(n) || n <= 0) return state
+  const line: ManualGiftLine = { lineId: uuidv7(now), product, unit: unit.unit, ratio: unit.ratio, listPrice: unit.price ?? 0, qty: n, reason: r }
+  return updateTab(state, tabId, now, (t) => ({ ...t, manualGifts: [...(t.manualGifts ?? []), line] }))
+}
+
+/** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: sửa số lượng quà tay (> 0; muốn bỏ thì removeManualGift) (đóng góp). */
+export function setManualGiftQty(state: CartState, tabId: string, lineId: string, qty: number, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  const n = Math.floor(qty)
+  if (!tab || isLocked(tab) || !Number.isFinite(n) || n <= 0 || !tab.manualGifts?.some((g) => g.lineId === lineId)) return state
+  return updateTab(state, tabId, now, (t) => ({ ...t, manualGifts: (t.manualGifts ?? []).map((g) => (g.lineId === lineId ? { ...g, qty: n } : g)) }))
+}
+
+/** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: bỏ một dòng quà tay (đóng góp). */
+export function removeManualGift(state: CartState, tabId: string, lineId: string, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab) || !tab.manualGifts?.some((g) => g.lineId === lineId)) return state
+  return updateTab(state, tabId, now, (t) => {
+    const out = { ...t }
+    const rest = (t.manualGifts ?? []).filter((g) => g.lineId !== lineId)
+    if (rest.length) out.manualGifts = rest
+    else delete out.manualGifts
     return out
   })
 }
@@ -311,12 +376,31 @@ export function setQty(state: CartState, lineId: string, qty: number, now: numbe
   return updateLines(state, now, (lines) => lines.map((l) => (l.lineId === lineId ? { ...l, qty } : l)))
 }
 
-/** NT-BH-022 (17/11/2026): thu ngân không giảm tay — chỉ còn bỏ giảm (đặt undefined); đặt giảm mới không có tác dụng. */
-export function setDiscount(state: CartState, lineId: string, discount: ManualDiscount | undefined, now: number): CartState {
-  if (discount) return state
-  return updateLines(state, now, (lines) =>
-    lines.map((l) => (l.lineId === lineId ? { ...l, manualDiscount: discount } : l)),
-  )
+/**
+ * NT-BH-022 (17/11/2026): thu ngân không giảm tay. [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (đóng góp): người được kế toán chọn (bootstrap `manualPromo`,
+ * màn bán kiểm; máy chủ kiểm lại) giảm tay được, BẮT lý do 1–200 ký tự; thiếu lý do / giá trị sai thì không đổi. `undefined` = bỏ giảm
+ * (và lý do). Không trần (C4): chỉ chặn % ngoài (0, 100] và tiền ≤ 0 / vượt tiền dòng.
+ */
+export function setDiscount(state: CartState, lineId: string, discount: ManualDiscount | undefined, now: number, reason?: string): CartState {
+  const line = activeTab(state).lines.find((l) => l.lineId === lineId)
+  if (!line) return state
+  if (!discount) {
+    if (!line.manualDiscount && !line.manualReason) return state
+    return updateLines(state, now, (lines) =>
+      lines.map((l) => {
+        if (l.lineId !== lineId) return l
+        const out = { ...l }
+        delete out.manualDiscount
+        delete out.manualReason
+        return out
+      }),
+    )
+  }
+  const r = cleanReason(reason)
+  const v = discount.value
+  const ok = Number.isFinite(v) && (discount.kind === 'percent' ? v > 0 && v <= 100 : v > 0 && v <= line.unitPrice * line.qty)
+  if (!r || !ok) return state
+  return updateLines(state, now, (lines) => lines.map((l) => (l.lineId === lineId ? { ...l, manualDiscount: discount, manualReason: r } : l)))
 }
 
 export function removeLine(state: CartState, lineId: string, now: number): CartState {
@@ -436,9 +520,13 @@ export type StoredCartLine = Omit<CartLine, 'unit' | 'ratio' | 'unitPrice' | 'pr
 /** Nạp giỏ từ IndexedDB: dòng cũ coi như bán theo ĐVT gốc với giá niêm yết. */
 export function upgradeLine(l: StoredCartLine): CartLine {
   const product = { ...l.product, units: l.product.units ?? productUnits(l.product) }
-  // NT-BH-022 (17/11/2026): thu ngân không giảm tay — giỏ lưu từ trước còn giảm tay thì bỏ (máy chủ từ chối POS_MANUAL_DISCOUNT).
+  // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (đóng góp): giữ giảm tay + lý do (người được chọn giảm tay — máy chủ kiểm lại quyền). Giảm tay không có lý do
+  // (giỏ lưu từ trước NT-BH-022) thì bỏ: máy chủ từ chối dòng giảm tay thiếu lý do.
   const rest: StoredCartLine = { ...l }
-  delete rest.manualDiscount
+  if (!rest.manualDiscount || !cleanReason(rest.manualReason)) {
+    delete rest.manualDiscount
+    delete rest.manualReason
+  }
   return { ...rest, product, unit: l.unit ?? product.unitName, ratio: l.ratio ?? 1, unitPrice: l.unitPrice ?? product.price }
 }
 

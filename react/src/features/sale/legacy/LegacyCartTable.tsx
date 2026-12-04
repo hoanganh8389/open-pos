@@ -1,11 +1,14 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { formatVnd, lineAmounts } from '@tgs/pos-core'
-import { useStock } from '@/api/hooks'
+import { useManualPromo, useStock } from '@/api/hooks'
+import type { ManualDiscount } from '@/api/types'
 import { NumberCell } from '@/shared/ui/NumberCell'
 import { PosIconButton, PosSelect, PosTable, PosTableEmptyCell, PosTableWrap } from '@/shared/ui/pos'
-import type { PricedTab } from '@/features/promotions/pricing'
-import { heldQtyBySku, isLocked } from '@/features/cart/cartLogic'
+import { isManualGiftKey, type PricedTab } from '@/features/promotions/pricing'
+import { heldQtyBySku, isLocked, type CartLine } from '@/features/cart/cartLogic'
 import { useActiveTab, useCart } from '@/features/cart/store'
+import { ReasonDialog } from './ReasonDialog'
 
 // Bảng hàng giống màn POS cũ (#pos-compact-cart-table, 13 cột: STT · Mã hàng · Tên hàng · SL · ĐVT · Đơn giá · SL tồn · Thuế(%) ·
 // CK(%) · CK(VNĐ) · Thành tiền · HSD · Ghi chú) + dòng Tổng hợp ở chân (#pos-compact-cart-footer-table). Thao tác trên
@@ -13,11 +16,21 @@ import { useActiveTab, useCart } from '@/features/cart/store'
 // quà ghi "TẶNG". Cột thuế hiện thuế suất đã khai (giá POS đã gồm VAT); mã chưa khai thuế ghi "chưa khai".
 
 const n = (v: number) => formatVnd(v)
+
+// [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (đóng góp): người kế toán chọn (bootstrap manualPromo) gõ được CK(%) / CK(VNĐ) — mỗi lần giảm bắt lý do; người khác thấy
+// ô chỉ đọc kèm chú thích. Hạ quà chương trình dưới mức bắt lý do (không cần quyền); nâng lại đủ mức thì bỏ lý do. Quà ngoài CTKM: dòng 0đ
+// có nhãn QUÀ TAY + lý do, sửa SL / xoá được.
+const NO_MANUAL_TITLE = 'Tài khoản này chưa được kế toán chọn giảm tay (BH18 thẻ Kiểm soát) — chỉ giảm theo chương trình khuyến mại'
+type PendingDiscount = { line: CartLine; discount: ManualDiscount }
+type PendingGift = { key: string; name: string; qty: number; entitled: number; reason?: string }
 const COLS = ['stt', 'sku', 'name', 'qty', 'unit', 'price', 'stock', 'tax', 'discount_percent', 'discount_value', 'total', 'expiry', 'note'] as const
 
 export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
   const tab = useActiveTab()
-  const { setQty, setUnit, removeLine, setGiftQty } = useCart()
+  const { setQty, setUnit, removeLine, setGiftQty, setDiscount, setManualGiftQty, removeManualGift } = useCart()
+  const manualPromo = useManualPromo()
+  const [pendingDiscount, setPendingDiscount] = useState<PendingDiscount | null>(null)
+  const [pendingGift, setPendingGift] = useState<PendingGift | null>(null)
   const tabs = useCart((s) => s.tabs)
   const held = useMemo(() => heldQtyBySku({ tabs, activeId: tab.id }, tab.id), [tabs, tab.id])
   const stock = useStock([...new Set(tab.lines.map((l) => l.product.sku))])
@@ -69,8 +82,8 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
             </span>
           )}
           {lineDiscount > 0 && (
-            <span className="pos-cart-tag pos-cart-tag--sale" title={`Đang giảm ${n(lineDiscount)} cho dòng này`}>
-              KM −{n(lineDiscount)}
+            <span className="pos-cart-tag pos-cart-tag--sale" title={l.manualDiscount ? `Giảm tay ${n(lineDiscount)} — lý do: ${l.manualReason ?? ''}` : `Đang giảm ${n(lineDiscount)} cho dòng này`}>
+              {l.manualDiscount ? 'GIẢM TAY' : 'KM'} −{n(lineDiscount)}
             </span>
           )}
           <span>{l.product.name}</span>
@@ -148,13 +161,42 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
             <span title="Thuế suất GTGT — giá bán đã gồm thuế">{l.product.taxRate}%</span>
           )}
         </td>
-        {/* NT-BH-022 (17/11/2026): thu ngân không giảm tay — hai ô chỉ hiện giảm theo chương trình khuyến mại. */}
-        <td data-cell-key="discount_percent" title="Chỉ giảm theo chương trình khuyến mại (thu ngân không giảm tay)">
-          {lineDiscount > 0 && a.gross + lineDiscount > 0 ? <span>{Math.round((lineDiscount / (a.gross + lineDiscount)) * 1000) / 10}%</span> : null}
-        </td>
-        <td data-cell-key="discount_value" title="Chỉ giảm theo chương trình khuyến mại (thu ngân không giảm tay)">
-          {lineDiscount > 0 ? <span aria-label={`Chiết khấu tiền ${l.product.sku}`}>{n(lineDiscount)}</span> : null}
-        </td>
+        {/* NT-BH-022 (17/11/2026): thu ngân không giảm tay. NT-BH-087: người được kế toán chọn gõ được, bắt lý do. */}
+        {manualPromo && !locked ? (
+          <>
+            <td data-cell-key="discount_percent" title={l.manualReason ? `Giảm tay — lý do: ${l.manualReason}` : 'Giảm tay theo % (bắt nhập lý do); để trống = bỏ giảm tay'}>
+              <NumberCell
+                plain
+                format="percent"
+                className="pos-compact-qty-display"
+                aria-label={`Chiết khấu % ${l.product.sku}`}
+                value={l.manualDiscount?.kind === 'percent' ? l.manualDiscount.value : undefined}
+                placeholder={!l.manualDiscount && lineDiscount > 0 && a.gross + lineDiscount > 0 ? `${Math.round((lineDiscount / (a.gross + lineDiscount)) * 1000) / 10}%` : ''}
+                onCommit={(v) => askDiscount(l, v === undefined || v <= 0 ? undefined : { kind: 'percent', value: v })}
+              />
+            </td>
+            <td data-cell-key="discount_value" title={l.manualReason ? `Giảm tay — lý do: ${l.manualReason}` : 'Giảm tay theo tiền (bắt nhập lý do); để trống = bỏ giảm tay'}>
+              <NumberCell
+                plain
+                format="money"
+                className="pos-compact-qty-display"
+                aria-label={`Chiết khấu tiền ${l.product.sku}`}
+                value={l.manualDiscount ? lineDiscount : undefined}
+                placeholder={!l.manualDiscount && lineDiscount > 0 ? n(lineDiscount) : ''}
+                onCommit={(v) => askDiscount(l, v === undefined || v <= 0 ? undefined : { kind: 'amount', value: v })}
+              />
+            </td>
+          </>
+        ) : (
+          <>
+            <td data-cell-key="discount_percent" title={NO_MANUAL_TITLE}>
+              {lineDiscount > 0 && a.gross + lineDiscount > 0 ? <span>{Math.round((lineDiscount / (a.gross + lineDiscount)) * 1000) / 10}%</span> : null}
+            </td>
+            <td data-cell-key="discount_value" title={NO_MANUAL_TITLE}>
+              {lineDiscount > 0 ? <span aria-label={`Chiết khấu tiền ${l.product.sku}`}>{n(lineDiscount)}</span> : null}
+            </td>
+          </>
+        )}
         <td data-cell-key="total">
           <span>{n(a.gross)}</span>
         </td>
@@ -180,8 +222,12 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
 
   const gifts = giftLines.map((g) => {
     const gift = g.gift!
+    if (isManualGiftKey(gift.key)) return manualGiftRow(g)
+    const lowerReason = tab.giftReason?.[gift.key]
     const note =
-      gift.cut === 'stock'
+      g.qty < gift.entitled && lowerReason
+        ? `Đã hạ ${g.qty}/${gift.entitled} — ${lowerReason}`
+        : gift.cut === 'stock'
         ? `Tồn quà chỉ đủ ${g.qty}/${gift.entitled}`
         : gift.cut === 'pool'
           ? `Kho quà chung còn ${g.qty}/${gift.entitled}`
@@ -201,8 +247,9 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
           <span>{g.name}</span>
         </td>
         <td data-cell-key="qty" className="pos-compact-qty-cell">
-          {/* Quà khuyến mãi (không phải quà "món rẻ nhất" / quà đổi điểm) hạ được số lượng; không vượt mức chương trình. */}
-          {gift.promotionId > 0 && !gift.sourceLineId ? (
+          {/* Quà khuyến mãi (không phải quà "món rẻ nhất" / quà đổi điểm) hạ được số lượng; không vượt mức chương trình.
+              NT-BH-087: cả quà chương trình Core (core:…); hạ dưới mức thì bắt lý do. */}
+          {(gift.promotionId > 0 || gift.key.startsWith('core:')) && !gift.sourceLineId ? (
             <div className="pos-compact-qty-control">
               <NumberCell
                 plain
@@ -210,7 +257,7 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
                 disabled={locked}
                 aria-label={`Số lượng quà ${g.sku}`}
                 value={g.qty}
-                onCommit={(v) => setGiftQty(tab.id, gift.key, Math.min(Math.max(0, v ?? 0), gift.entitled))}
+                onCommit={(v) => askGiftQty(gift.key, g.name, Math.min(Math.max(0, v ?? 0), gift.entitled), gift.entitled)}
               />
             </div>
           ) : (
@@ -237,9 +284,101 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
     )
   })
 
+  function askDiscount(l: CartLine, discount: ManualDiscount | undefined) {
+    if (!discount) return l.manualDiscount ? setDiscount(l.lineId, undefined) : undefined
+    if (discount.kind === 'percent' && discount.value > 100) return void toast.error('Chiết khấu % tối đa 100.')
+    if (discount.kind === 'amount' && discount.value > l.unitPrice * l.qty) return void toast.error(`Chiết khấu không vượt tiền dòng (${n(l.unitPrice * l.qty)}).`)
+    setPendingDiscount({ line: l, discount })
+  }
+  function askGiftQty(key: string, name: string, qty: number, entitled: number) {
+    // Nâng lại đủ mức chương trình: bỏ lý do. Hạ dưới mức: hỏi lý do trước rồi mới đổi số.
+    if (qty >= entitled) return setGiftQty(tab.id, key, entitled, null)
+    setPendingGift({ key, name, qty, entitled, ...(tab.giftReason?.[key] ? { reason: tab.giftReason[key] } : {}) })
+  }
+  function manualGiftRow(g: NonNullable<PricedTab['lines'][number]>) {
+    const lineId = g.lineId
+    return (
+      <tr key={g.lineId} className="pos-line-gift">
+        <td data-cell-key="stt" />
+        <td data-cell-key="sku">
+          <span>{g.sku}</span>
+        </td>
+        <td data-cell-key="name" className="text-left">
+          <span className="pos-cart-tag pos-cart-tag--gift" title={`Quà ngoài CTKM — lý do: ${g.manualReason ?? ''}`}>
+            QUÀ TAY
+          </span>
+          <span>{g.name}</span>
+        </td>
+        <td data-cell-key="qty" className="pos-compact-qty-cell">
+          <div className="pos-compact-qty-control">
+            <NumberCell
+              plain
+              className="pos-compact-qty-display"
+              disabled={locked}
+              aria-label={`Số lượng quà ngoài CTKM ${g.sku}`}
+              value={g.qty}
+              onCommit={(v) => v !== undefined && v > 0 && setManualGiftQty(tab.id, lineId, v)}
+            />
+          </div>
+        </td>
+        <td data-cell-key="unit">{g.unitName}</td>
+        <td data-cell-key="price" title={g.listPrice ? `Giá niêm yết ${n(g.listPrice)} — quà tặng 0đ` : 'Quà tặng 0đ'}>
+          <span className="pos-cart-free">0</span>
+        </td>
+        <td data-cell-key="stock" />
+        <td data-cell-key="tax" />
+        <td data-cell-key="discount_percent" />
+        <td data-cell-key="discount_value" />
+        <td data-cell-key="total">0</td>
+        <td data-cell-key="expiry">—</td>
+        <td data-cell-key="note" className="text-left">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate" title={`Lý do: ${g.manualReason ?? ''}`}>
+              Lý do: {g.manualReason}
+            </span>
+            {!locked && (
+              <PosIconButton variant="row-remove" aria-label={`Xoá quà ngoài CTKM ${g.sku}`} title="Xóa quà" onClick={() => removeManualGift(tab.id, lineId)}>
+                ×
+              </PosIconButton>
+            )}
+          </div>
+        </td>
+      </tr>
+    )
+  }
+
   const total = priced?.totals.total ?? 0
   return (
     <>
+      <ReasonDialog
+        open={pendingDiscount !== null}
+        title={pendingDiscount ? `Giảm tay: ${pendingDiscount.line.product.name}` : ''}
+        description={
+          pendingDiscount &&
+          (pendingDiscount.discount.kind === 'percent'
+            ? `Giảm ${pendingDiscount.discount.value}% ngoài chương trình khuyến mại.`
+            : `Giảm ${n(pendingDiscount.discount.value)}đ ngoài chương trình khuyến mại.`)
+        }
+        confirmLabel="Giảm"
+        {...(pendingDiscount?.line.manualReason ? { initial: pendingDiscount.line.manualReason } : {})}
+        onCancel={() => setPendingDiscount(null)}
+        onConfirm={(reason) => {
+          if (pendingDiscount) setDiscount(pendingDiscount.line.lineId, pendingDiscount.discount, reason)
+          setPendingDiscount(null)
+        }}
+      />
+      <ReasonDialog
+        open={pendingGift !== null}
+        title={pendingGift ? `Hạ quà: ${pendingGift.name}` : ''}
+        description={pendingGift && `Tặng ${pendingGift.qty}/${pendingGift.entitled} (chương trình cho ${pendingGift.entitled}). Kế toán thấy đơn tặng thiếu kèm lý do này.`}
+        confirmLabel="Hạ quà"
+        {...(pendingGift?.reason ? { initial: pendingGift.reason } : {})}
+        onCancel={() => setPendingGift(null)}
+        onConfirm={(reason) => {
+          if (pendingGift) setGiftQty(tab.id, pendingGift.key, pendingGift.qty, reason)
+          setPendingGift(null)
+        }}
+      />
       <PosTableWrap>
         <PosTable id="pos-compact-cart-table">
           <thead>
@@ -256,7 +395,7 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
             {gifts}
           </tbody>
           {/* Dòng "chưa có hàng" ở tfoot: tbody chỉ chứa dòng hàng (đếm dòng = đếm hàng). */}
-          {tab.lines.length === 0 && (
+          {tab.lines.length === 0 && !tab.manualGifts?.length && (
             <tfoot>
               <tr className="pos-compact-table__empty-row">
                 <PosTableEmptyCell colSpan={13}>Chưa có sản phẩm trong hóa đơn.</PosTableEmptyCell>

@@ -185,6 +185,17 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
 
   const offline = Boolean(draft.offlineCreatedAt)
   if (!draft.lines?.length) return error('VALIDATION_ERROR', 422, { field: 'lines' }, 'Giỏ hàng trống')
+  // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (C1 / C5 / C6 / C10, như module pos — đóng góp): dòng giảm tay / quà tay bắt lý do 1–200 ký tự; người không được chọn
+  // → POS_MANUAL_DISCOUNT (đơn mất mạng gửi bù vẫn nhận); hạ quà chương trình thiếu lý do → lỗi kiểm dữ liệu.
+  const manualLines = draft.lines.filter((x) => x.manualDiscount || x.giftKey?.startsWith('tay:'))
+  const badReason = (r: string | undefined) => !r || r.trim().length < 1 || r.trim().length > 200
+  if (!offline) {
+    const noReason = manualLines.find((x) => badReason(x.manualReason))
+    if (noReason) return error('VALIDATION_ERROR', 422, { field: 'manualReason', lineId: noReason.lineId }, 'Dòng giảm tay / quà ngoài CTKM phải có lý do (1–200 ký tự)')
+    if (manualLines.length && !db.manualPromo) return error('VALIDATION_ERROR', 422, { reason: 'POS_MANUAL_DISCOUNT', items: manualLines.map((x) => ({ sku: x.sku })) }, 'Người bán chưa được chọn tặng quà / giảm ngoài CTKM')
+    const short = (draft.giftEntitlements ?? []).find((e) => e.given < e.entitled && badReason(e.reason))
+    if (short) return error('VALIDATION_ERROR', 422, { field: 'giftEntitlements', policyKey: short.policyKey, sku: short.sku }, 'Hạ quà chương trình phải có lý do')
+  }
   // Chưa mở ca (đã chốt ca cũ) → không nhận đơn mới. Đơn mang mã ca cũ mà đang có ca mở (gửi lại sau khi tải trang /
   // đổi ca) thì vẫn nhận, tính vào ca đang mở: đơn đó khách đã trả tiền. Đơn offline luôn nhận.
   if (!offline && !db.shift) return error('CONFLICT', 409, { field: 'shiftId' }, 'Ca bán đã chốt, mở ca mới để bán tiếp')
@@ -208,7 +219,8 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
 
   // Khuyến mãi: tính lại bằng CÙNG code với máy (D14), đúng lựa chọn máy gửi (không tự tick thêm).
   // Quà khuyến mãi (giftKey của chương trình) và quà đổi điểm (giftKey lp:…) kiểm riêng.
-  const giftDrafts = draft.lines.filter((x) => x.isGift && !x.giftKey?.startsWith('lp:'))
+  const giftDrafts = draft.lines.filter((x) => x.isGift && !x.giftKey?.startsWith('lp:') && !x.giftKey?.startsWith('tay:'))
+  const manualGiftDrafts = draft.lines.filter((x) => x.isGift && x.giftKey?.startsWith('tay:'))
   const rewardDrafts = draft.lines.filter((x) => x.isGift && x.giftKey?.startsWith('lp:'))
   const carved = (lineId: string) => giftDrafts.filter((g) => g.giftSourceLineId === lineId).reduce((t, g) => t + g.unitQty, 0)
   const promoLines: PromoCartLine[] = sale.map((p) => ({
@@ -271,6 +283,13 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
       continue
     }
     lines.push({ ...g, name: product.name, unitRatio: entitled.unitRatio, unitPrice: 0, taxRate: product.taxRate ?? 0, amount: 0, taxAmount: 0, promoDiscount: 0, promotions: [], promotionId: entitled.promoId })
+  }
+  // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: quà ngoài CTKM — dòng 0đ, ĐVT bán của mã, kho quà (đóng góp).
+  for (const g of manualGiftDrafts) {
+    const product = db.productsBySku.get(g.sku)
+    if (!product) return error('VALIDATION_ERROR', 422, { sku: g.sku }, `Không có mã ${g.sku}`)
+    const unit = findSaleUnit(productUnits(product), g.unitName)
+    lines.push({ ...g, name: product.name, unitRatio: unit?.ratio ?? 1, unitPrice: 0, clientUnitPrice: 0, taxRate: product.taxRate ?? 0, amount: 0, taxAmount: 0, promoDiscount: 0, promotions: [] })
   }
   // Quà đổi điểm: giá 0, ĐVT gốc; đủ điểm / đúng quà kiểm ở settleLoyalty.
   for (const g of rewardDrafts) {

@@ -34,6 +34,15 @@ export function useBootstrap() {
   })
 }
 
+/**
+ * [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (C3 / C10, đóng góp): người đang đăng nhập được tặng quà / giảm ngoài CTKM (danh sách nhân viên
+ * kế toán chọn ở BH18 thẻ Kiểm soát). Máy chủ cũ không gửi → false (ẩn / xám nút, ô). Mất mạng: bootstrap lấy từ bản lưu cùng ngày, cùng
+ * cửa hàng (bootSnapshot) nên quyền đã nhớ lúc còn mạng vẫn dùng được. Máy chủ kiểm lại khi nhận đơn.
+ */
+export function useManualPromo(): boolean {
+  return useBootstrap().data?.manualPromo === true
+}
+
 // Danh mục đầy đủ (lưu trên máy): features/catalog/useCatalog.ts.
 
 /**

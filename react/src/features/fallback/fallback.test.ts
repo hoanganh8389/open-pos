@@ -36,7 +36,7 @@ function sample(): { draft: OrderDraft; priced: PricedTab } {
     ...(i === 1 ? { manualDiscount: { kind: 'amount' as const, value: 5000 } } : {}), promoDiscount: 0,
   }))
   const priced = { lines, totals: { subtotal: 0, tax: 0, total: 0, untaxedSkus: [] }, promoDiscount: 0 } as unknown as PricedTab
-  const draftLines = lines.map((l) => ({ lineId: l.lineId, productId: l.productId, sku: l.sku, unitName: l.unitName, unitQty: l.qty, clientUnitPrice: l.unitPrice, ...(l.manualDiscount ? { manualDiscount: l.manualDiscount } : {}) }))
+  const draftLines = lines.map((l) => ({ lineId: l.lineId, productId: l.productId, sku: l.sku, unitName: l.unitName, unitQty: l.qty, clientUnitPrice: l.unitPrice, ...(l.manualDiscount ? { manualDiscount: l.manualDiscount, manualReason: 'khách VIP' } : {}) }))
   const order = buildLocalOrder({ id: uuidv7(), businessDate: localBusinessDate(), payment: { mode: 'cash', cashGiven: 0 }, customer: { retail: true }, lines: draftLines } as unknown as OrderDraft, priced)
   const draft: OrderDraft = {
     id: uuidv7(), reservedCode: boot.reservedCodes.sale[0], businessDate: localBusinessDate(), shiftId: boot.openShift!.id, exportReasonCode: 'XBA', customer: { retail: true },
