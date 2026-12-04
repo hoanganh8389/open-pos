@@ -271,11 +271,13 @@ function RequestDetail({ id, shop, userName, onEdit, onChanged }: { id: string; 
               <TableHead className="text-right">Max gợi ý</TableHead>
               <TableHead className="text-right">Bán / ngày</TableHead>
               <TableHead className="text-right">Max đề nghị</TableHead>
+              <TableHead className="text-right">Min hiện tại</TableHead>
+              <TableHead className="text-right">Min đề nghị</TableHead>
               <TableHead>Ghi chú</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {r.items.length === 0 && <EmptyRow colSpan={7}>Phiếu chưa có dòng.</EmptyRow>}
+            {r.items.length === 0 && <EmptyRow colSpan={9}>Phiếu chưa có dòng.</EmptyRow>}
             {r.items.map((i) => (
               <TableRow key={i.key}>
                 <TableCell className="font-semibold whitespace-nowrap">{i.sku}</TableCell>
@@ -283,7 +285,9 @@ function RequestDetail({ id, shop, userName, onEdit, onChanged }: { id: string; 
                 <TableCell className="text-right text-muted-foreground">{qty(i.currentMax) || '-'}</TableCell>
                 <TableCell className="text-right text-muted-foreground">{qty(i.suggestedMax) || '-'}</TableCell>
                 <TableCell className="text-right text-muted-foreground">{qty(i.avgPerDay) || '-'}</TableCell>
-                <TableCell className="text-right font-semibold text-primary">{qty(i.proposedMax)}</TableCell>
+                <TableCell className="text-right font-semibold text-primary">{i.proposedMax === undefined ? <span className="font-normal text-muted-foreground">giữ</span> : qty(i.proposedMax)}</TableCell>
+                <TableCell className="text-right text-muted-foreground">{qty(i.currentMin) || '-'}</TableCell>
+                <TableCell className="text-right font-semibold text-primary">{i.proposedMin === undefined ? <span className="font-normal text-muted-foreground">giữ</span> : qty(i.proposedMin)}</TableCell>
                 <TableCell className="text-muted-foreground">{i.note || '-'}</TableCell>
               </TableRow>
             ))}
@@ -298,12 +302,13 @@ function RequestDetail({ id, shop, userName, onEdit, onChanged }: { id: string; 
               <TableHead>ĐVT</TableHead>
               <TableHead className="text-right">Quy cách</TableHead>
               <TableHead className="text-right">Max {shop}</TableHead>
+              <TableHead className="text-right">Min {shop}</TableHead>
               <TableHead>Mã hàng (kế toán gắn)</TableHead>
               <TableHead>Ghi chú</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {r.items.length === 0 && <EmptyRow colSpan={7}>Phiếu chưa có dòng.</EmptyRow>}
+            {r.items.length === 0 && <EmptyRow colSpan={8}>Phiếu chưa có dòng.</EmptyRow>}
             {r.items.map((i) => (
               <TableRow key={i.key}>
                 <TableCell className="max-w-xs font-medium whitespace-normal">{i.name}</TableCell>
@@ -311,6 +316,7 @@ function RequestDetail({ id, shop, userName, onEdit, onChanged }: { id: string; 
                 <TableCell>{i.unit || '-'}</TableCell>
                 <TableCell className="text-right">{qty(i.pack) || '-'}</TableCell>
                 <TableCell className="text-right font-semibold text-primary">{qty(i.maxByShop?.[shop]) || '-'}</TableCell>
+                <TableCell className="text-right">{i.minByShop?.[shop] === undefined ? '-' : qty(i.minByShop[shop])}</TableCell>
                 <TableCell className={cn(!i.sku && 'text-muted-foreground italic')}>{i.sku || 'Chờ gắn mã'}</TableCell>
                 <TableCell className="text-muted-foreground">{i.note || '-'}</TableCell>
               </TableRow>
@@ -418,7 +424,7 @@ function ExistingEditor({ shop, initial, onSaved }: { shop: string; initial: Max
     <Section
       label="Soạn phiếu"
       title={initial ? `Sửa nháp ${initial.code}` : 'Tạo phiếu đăng ký max hàng có sẵn'}
-      description="Tải gợi ý của kế toán (bán / ngày, max gợi ý, max hiện tại) hoặc tìm mã hàng để thêm. Dòng trống hoặc Max đề nghị bằng Max hiện tại tự bỏ qua."
+      description="Tải gợi ý của kế toán (bán / ngày, max gợi ý, max hiện tại) hoặc tìm mã hàng để thêm. Min đề nghị để trống = giữ min hiện tại. Dòng trống hoặc không đổi max / min tự bỏ qua."
       actions={
         <>
           <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
@@ -444,13 +450,15 @@ function ExistingEditor({ shop, initial, onSaved }: { shop: string; initial: Max
             <TableHead className="text-right">Max gợi ý</TableHead>
             <TableHead className="text-center">Bán / ngày</TableHead>
             <TableHead>Max đề nghị</TableHead>
+            <TableHead className="text-right">Min hiện tại</TableHead>
+            <TableHead>Min đề nghị</TableHead>
             <TableHead>Ghi chú dòng</TableHead>
             <TableHead>Cảnh báo</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>
         <TableBody>
-          {total === 0 && <EmptyRow colSpan={9}>Bấm "Tải gợi ý của shop", tìm mã hàng hoặc nhập Excel để bắt đầu.</EmptyRow>}
+          {total === 0 && <EmptyRow colSpan={11}>Bấm "Tải gợi ý của shop", tìm mã hàng hoặc nhập Excel để bắt đầu.</EmptyRow>}
           {view.map((r) => {
             const h = existingHint(r)
             return (
@@ -463,6 +471,11 @@ function ExistingEditor({ shop, initial, onSaved }: { shop: string; initial: Max
                 <TableCell>
                   <Input type="number" min={0} step={1} className="h-7 w-24" placeholder={r.suggestedMax ? qty(r.suggestedMax) : 'Max'} aria-label={`Max đề nghị ${r.sku}`}
                     value={r.raw} onChange={(e) => patch(r.sku, { raw: e.target.value })} />
+                </TableCell>
+                <TableCell className="text-right text-muted-foreground">{r.currentMin === undefined ? '-' : qty(r.currentMin)}</TableCell>
+                <TableCell>
+                  <Input type="number" min={0} step={1} className="h-7 w-20" placeholder="Giữ" title="Để trống = giữ min hiện tại; min không lớn hơn max" aria-label={`Min đề nghị ${r.sku}`}
+                    value={r.rawMin ?? ''} onChange={(e) => patch(r.sku, { rawMin: e.target.value })} />
                 </TableCell>
                 <TableCell>
                   <Input className="h-7 w-40" maxLength={300} placeholder="Ghi chú dòng" aria-label={`Ghi chú ${r.sku}`} value={r.note} onChange={(e) => patch(r.sku, { note: e.target.value })} />
@@ -492,7 +505,7 @@ function ExistingEditor({ shop, initial, onSaved }: { shop: string; initial: Max
       <StockMaxImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}
-        description='Cột "Mã hàng" và "Max đề nghị" bắt buộc; "Tên hàng", "Ghi chú" không bắt buộc. Mã đã có trên bảng thì giữ số đang gõ. Kế toán kiểm mã khi lưu phiếu.'
+        description='Cột "Mã hàng" và "Max đề nghị" bắt buộc; "Tên hàng", "Ghi chú", "Min đề nghị" không bắt buộc (dòng chỉ ghi min thì giữ max hiện tại). Mã đã có trên bảng thì giữ số đang gõ. Kế toán kiểm mã khi lưu phiếu.'
         templateName="mau-dang-ky-max-hang-co-san.xlsx"
         template={existingTemplate}
         parse={parseExistingSheet}
@@ -516,7 +529,7 @@ function NewEditor({ shop, initial, onSaved }: { shop: string; initial: MaxReque
     <Section
       label="Soạn phiếu"
       title={initial ? `Sửa nháp ${initial.code}` : 'Tạo phiếu đăng ký max hàng mới'}
-      description={`Hàng chưa có mã: ghi tên, mã NCC / barcode, ĐVT, quy cách và max cho shop ${shop}. Kế toán tự đưa phiếu lên chi nhánh cha của shop và gắn mã hàng khi duyệt.`}
+      description={`Hàng chưa có mã: ghi tên, mã NCC / barcode, ĐVT, quy cách, max và min (không bắt buộc) cho shop ${shop}. Kế toán tự đưa phiếu lên chi nhánh cha của shop và gắn mã hàng khi duyệt.`}
       actions={
         <>
           <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
@@ -542,6 +555,7 @@ function NewEditor({ shop, initial, onSaved }: { shop: string; initial: MaxReque
               <TableHead>ĐVT</TableHead>
               <TableHead>Quy cách</TableHead>
               <TableHead>Max {shop} *</TableHead>
+              <TableHead>Min {shop}</TableHead>
               <TableHead>Ghi chú</TableHead>
               <TableHead>Kiểm tra</TableHead>
               <TableHead />
@@ -570,6 +584,9 @@ function NewEditor({ shop, initial, onSaved }: { shop: string; initial: MaxReque
                     <Input type="number" min={0} step={1} className="h-7 w-20" aria-label={`Max dòng ${n}`} value={r.raw} onChange={(ev) => patch(r.key, { raw: ev.target.value })} />
                   </TableCell>
                   <TableCell>
+                    <Input type="number" min={0} step={1} className="h-7 w-20" placeholder="Giữ" aria-label={`Min dòng ${n}`} value={r.rawMin ?? ''} onChange={(ev) => patch(r.key, { rawMin: ev.target.value })} />
+                  </TableCell>
+                  <TableCell>
                     <Input className="h-7 w-40" maxLength={300} aria-label={`Ghi chú dòng ${n}`} value={r.note} onChange={(ev) => patch(r.key, { note: ev.target.value })} />
                   </TableCell>
                   <TableCell className={cn('text-xs', e.length ? 'text-destructive' : 'text-muted-foreground')}>{e.length ? e.join(', ') : r.base?.sku ? `Mã ${r.base.sku}` : '-'}</TableCell>
@@ -587,7 +604,7 @@ function NewEditor({ shop, initial, onSaved }: { shop: string; initial: MaxReque
       <StockMaxImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}
-        description={`Cột "Tên hàng" và "Max shop" bắt buộc; "Mã hàng NCC / barcode", "ĐVT", "Quy cách", "Ghi chú" không bắt buộc. Max là của shop ${shop}.`}
+        description={`Cột "Tên hàng" và "Max shop" bắt buộc; "Mã hàng NCC / barcode", "ĐVT", "Quy cách", "Ghi chú", "Min shop" không bắt buộc. Max / min là của shop ${shop}.`}
         templateName="mau-dang-ky-max-hang-moi.xlsx"
         template={newTemplate}
         parse={parseNewSheet}

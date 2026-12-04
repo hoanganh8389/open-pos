@@ -14,7 +14,7 @@ import type { SheetSpec } from '@/shared/excel'
 import StockMaxExistingPage from './StockMaxExistingPage'
 import StockMaxNewPage from './StockMaxNewPage'
 import {
-  EXISTING_DETAIL_HEADERS, EXISTING_TEMPLATE_HEADERS, MH17_LIST_HEADERS, NEW_TEMPLATE_HEADERS, dropdownRows, existingPayload, isOwnDraft, mh17DetailSheet, newPayload, parseExistingSheet, parseNewSheet, upsertTyped,
+  EXISTING_DETAIL_HEADERS, EXISTING_TEMPLATE_HEADERS, MH17_LIST_HEADERS, NEW_TEMPLATE_HEADERS, dropdownRows, existingHint, existingPayload, isOwnDraft, mh17DetailSheet, newPayload, parseExistingSheet, parseNewSheet, upsertTyped,
   type ExistingRow, type NewRow,
 } from './maxRequest'
 
@@ -55,7 +55,7 @@ describe('hàm thuần phiếu MH17', () => {
   const row = (sku: string, raw: string, currentMax?: number): ExistingRow => ({ key: sku, sku, name: sku, unit: '', currentMax, raw, note: '' })
 
   it('hàng có sẵn: bỏ dòng trống / không đổi, chặn số sai, thân đúng khuôn maxRequestSchema', () => {
-    expect(existingPayload([row('A', '')], { branchCode: 'CN02', title: '', note: '' }, true)).toEqual({ errors: ['Chưa có dòng nào có Max đề nghị khác Max hiện tại.'] })
+    expect(existingPayload([row('A', '')], { branchCode: 'CN02', title: '', note: '' }, true)).toEqual({ errors: ['Chưa có dòng nào có Max / Min đề nghị khác hiện tại.'] })
     expect(existingPayload([row('A', '-3')], { branchCode: 'CN02', title: '', note: '' }, true).errors).toEqual(['Mã A: max đề nghị không hợp lệ.'])
     const res = existingPayload([row('A', '30', 30), row('B', '12', 5), { ...row('C', '7'), note: ' Tết ' }], { branchCode: 'CN02', title: ' Max 12 ', note: '' }, false)
     expect(res.body).toEqual({
@@ -79,7 +79,25 @@ describe('hàm thuần phiếu MH17', () => {
     // Xuất chi tiết phiếu hàng mới: cột "Max shop" là max của shop đang xem.
     const sheet = mh17DetailSheet({ id: '9', code: 'DKM-9', kind: 'new_item', branchCode: 'CN01', branchName: '', parentCode: 'CN01', status: 'draft', title: 'T', note: '', source: 'pos',
       items: [{ ...base, nccSku: '893', maxByShop: { CN02: 3, CN03: 4 } }], itemCount: 1, unlinked: 0, pendingApply: 0, createdBy: 'A', approvedBy: '', approvedAt: null, createdAt: '', updatedAt: '' }, 'CN02')
-    expect(sheet.rows[4]).toEqual(['Cũ', '893', '', '', 3, 'SM-01', '', ''])
+    expect(sheet.rows[4]).toEqual(['Cũ', '893', '', '', 3, '', 'SM-01', '', ''])
+  })
+
+  // [2026-12-04 kiennt] NT-MH-049 — min đề nghị (đóng góp)
+  it('min đề nghị: trống = giữ min; chỉ gõ min thì không gửi max; min > max chặn; hàng mới mang min của shop', () => {
+    const r = (raw: string, rawMin: string, cur = 10, curMin = 2): ExistingRow => ({ key: 'A', sku: 'A', name: 'A', unit: '', currentMax: cur, currentMin: curMin, raw, rawMin, note: '' })
+    const head = { branchCode: 'CN02', title: '', note: '' }
+    expect(existingPayload([r('12', '')], head, true).body?.items).toEqual([{ key: 'A', sku: 'A', name: 'A', proposedMax: 12 }])
+    expect(existingPayload([r('', '4')], head, true).body?.items).toEqual([{ key: 'A', sku: 'A', name: 'A', proposedMin: 4 }])
+    expect(existingHint(r('', '4')).text).toBe('Sẽ đề nghị: min 2 → 4')
+    expect(existingHint(r('12', '4')).text).toBe('Sẽ đề nghị: max 10 → 12, min 2 → 4')
+    expect(existingHint(r('10', '2')).send).toBe(false)
+    expect(existingPayload([r('', '11')], head, true).errors).toEqual(['Mã A: min 11 lớn hơn max 10.'])
+    expect(existingPayload([r('5', '-1')], head, true).errors).toEqual(['Mã A: min đề nghị không hợp lệ.'])
+    const n: NewRow = { key: 'k1', name: 'Sữa mới', nccSku: '', unit: '', pack: '', raw: '6', rawMin: '2', note: '' }
+    expect(newPayload([n], { shop: 'CN02', title: '', note: '' }, true).body?.items).toEqual([{ key: 'k1', sku: '', name: 'Sữa mới', maxByShop: { CN02: 6 }, proposedMax: 6, minByShop: { CN02: 2 } }])
+    expect(newPayload([{ ...n, rawMin: '9' }], { shop: 'CN02', title: '', note: '' }, true).errors).toEqual(['Dòng 1 (Sữa mới): min lớn hơn max.'])
+    const ex = parseExistingSheet([EXISTING_TEMPLATE_HEADERS, ['A', '', '', '', '3'], ['B', '', '2', '', '5']])
+    expect(ex.rows.map((x) => x.errors)).toEqual([[], ['Min đề nghị lớn hơn max']])
   })
 
   it('quyền nút: chỉ nháp do chính người này lập từ máy bán', () => {
@@ -108,7 +126,7 @@ describe('Đăng ký max hàng có sẵn (MH17)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Tạo phiếu/ }))
     const form = screen.getByRole('region', { name: 'Soạn phiếu' })
     fireEvent.click(within(form).getByRole('button', { name: /Gửi duyệt/ }))
-    expect(toast.error).toHaveBeenCalledWith('Chưa có dòng nào có Max đề nghị khác Max hiện tại.')
+    expect(toast.error).toHaveBeenCalledWith('Chưa có dòng nào có Max / Min đề nghị khác hiện tại.')
     expect(maxRequestCalls).toHaveLength(0)
 
     fireEvent.click(within(form).getByRole('button', { name: /Tải gợi ý của shop/ }))

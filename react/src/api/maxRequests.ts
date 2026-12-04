@@ -25,6 +25,11 @@ export type MaxRequestItem = {
   proposedMax?: number
   /** Phiếu hàng mới: max theo từng shop (mã chi nhánh → max). */
   maxByShop?: Record<string, number>
+  // [2026-12-04 kiennt] NT-MH-049 — tồn min: kế toán ghi min hiện tại; min đề nghị trống = giữ min đang có (đóng góp)
+  currentMin?: number
+  proposedMin?: number
+  /** Phiếu hàng mới: min theo từng shop. */
+  minByShop?: Record<string, number>
   note?: string
   applied?: boolean
 }
@@ -70,6 +75,8 @@ export type MaxSuggestRow = {
   unit: string
   pack?: number
   currentMax: number
+  /** Min đang có (kế toán NT-MH-049; bản cũ không trả). */
+  currentMin?: number
   suggestedMax: number
   avgPerDay: number
   windowDays: number
