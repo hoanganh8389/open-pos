@@ -79,7 +79,7 @@ describe('hàm thuần phiếu MH17', () => {
     // Xuất chi tiết phiếu hàng mới: cột "Max shop" là max của shop đang xem.
     const sheet = mh17DetailSheet({ id: '9', code: 'DKM-9', kind: 'new_item', branchCode: 'CN01', branchName: '', parentCode: 'CN01', status: 'draft', title: 'T', note: '', source: 'pos',
       items: [{ ...base, nccSku: '893', maxByShop: { CN02: 3, CN03: 4 } }], itemCount: 1, unlinked: 0, pendingApply: 0, createdBy: 'A', approvedBy: '', approvedAt: null, createdAt: '', updatedAt: '' }, 'CN02')
-    expect(sheet.rows[4]).toEqual(['Cũ', '893', '', '', 3, '', 'SM-01', '', ''])
+    expect(sheet.rows[4]).toEqual(['Cũ', '893', '', '', '', 3, 'SM-01', '', ''])
   })
 
   // [2026-12-04 kiennt] NT-MH-049 — min đề nghị (đóng góp)
@@ -96,7 +96,7 @@ describe('hàm thuần phiếu MH17', () => {
     const n: NewRow = { key: 'k1', name: 'Sữa mới', nccSku: '', unit: '', pack: '', raw: '6', rawMin: '2', note: '' }
     expect(newPayload([n], { shop: 'CN02', title: '', note: '' }, true).body?.items).toEqual([{ key: 'k1', sku: '', name: 'Sữa mới', maxByShop: { CN02: 6 }, proposedMax: 6, minByShop: { CN02: 2 } }])
     expect(newPayload([{ ...n, rawMin: '9' }], { shop: 'CN02', title: '', note: '' }, true).errors).toEqual(['Dòng 1 (Sữa mới): min lớn hơn max.'])
-    const ex = parseExistingSheet([EXISTING_TEMPLATE_HEADERS, ['A', '', '', '', '3'], ['B', '', '2', '', '5']])
+    const ex = parseExistingSheet([EXISTING_TEMPLATE_HEADERS, ['A', '', '3', '', ''], ['B', '', '5', '2', '']])
     expect(ex.rows.map((x) => x.errors)).toEqual([[], ['Min đề nghị lớn hơn max']])
   })
 
@@ -109,9 +109,9 @@ describe('hàm thuần phiếu MH17', () => {
 
   it('đọc file Excel: thiếu cột, mã trùng, số sai', () => {
     expect(parseExistingSheet([['Tên hàng'], ['x']]).error).toMatch(/Thiếu cột bắt buộc: "Mã hàng", "Max đề nghị"/)
-    const ex = parseExistingSheet([EXISTING_TEMPLATE_HEADERS, ['A', '', '5', ''], ['A', '', '6', ''], ['B', '', 'x', ''], ['', '', '', '']])
+    const ex = parseExistingSheet([EXISTING_TEMPLATE_HEADERS, ['A', '', '', '5', ''], ['A', '', '', '6', ''], ['B', '', '', 'x', ''], ['', '', '', '', '']])
     expect(ex.rows.map((r) => r.errors)).toEqual([[], ['Mã A trùng dòng trên'], ['Max đề nghị không hợp lệ']])
-    const nw = parseNewSheet([NEW_TEMPLATE_HEADERS, ['Sữa A', '', 'Hộp', '0', '3', ''], ['', '', '', '', '2', '']])
+    const nw = parseNewSheet([NEW_TEMPLATE_HEADERS, ['Sữa A', '', 'Hộp', '0', '', '3', ''], ['', '', '', '', '', '2', '']])
     expect(nw.rows.map((r) => r.errors)).toEqual([['Quy cách phải là số > 0'], ['Thiếu tên hàng']])
   })
 })
@@ -168,7 +168,7 @@ describe('Đăng ký max hàng có sẵn (MH17)', () => {
     const form = screen.getByRole('region', { name: 'Soạn phiếu' })
     fireEvent.click(within(form).getByRole('button', { name: /Nhập Excel/ }))
     const dlg = await screen.findByRole('dialog')
-    fireEvent.change(within(dlg).getByLabelText('Chọn file Excel'), { target: { files: [xlsxFile([EXISTING_TEMPLATE_HEADERS, ['KHONG-CO', '', '5', '']])] } })
+    fireEvent.change(within(dlg).getByLabelText('Chọn file Excel'), { target: { files: [xlsxFile([EXISTING_TEMPLATE_HEADERS, ['KHONG-CO', '', '', '5', '']])] } })
     expect(await within(dlg).findByText('1/1 dòng hợp lệ, có thể nhập vào phiếu.')).toBeTruthy()
     fireEvent.click(within(dlg).getByRole('button', { name: 'Đồng ý nhập' }))
     expect(within(form).getByLabelText('Max đề nghị KHONG-CO')).toHaveProperty('value', '5')

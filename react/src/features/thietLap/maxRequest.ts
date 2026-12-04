@@ -258,8 +258,8 @@ export function mh17ListSheet(rows: readonly MaxRequest[]): SheetSpec {
   }
 }
 
-export const EXISTING_DETAIL_HEADERS = ['Mã hàng', 'Tên hàng', 'ĐVT', 'Max hiện tại', 'Max gợi ý', 'Bán / ngày', 'Số ngày đo', 'Max đề nghị', 'Min hiện tại', 'Min đề nghị', 'Ghi chú', 'Đã ghi tồn max']
-export const NEW_DETAIL_HEADERS = ['Tên hàng', 'Mã hàng NCC / barcode', 'ĐVT', 'Quy cách', 'Max shop', 'Min shop', 'Mã hàng (kế toán gắn)', 'Ghi chú', 'Đã ghi tồn max']
+export const EXISTING_DETAIL_HEADERS = ['Mã hàng', 'Tên hàng', 'ĐVT', 'Min hiện tại', 'Min đề nghị', 'Max hiện tại', 'Max gợi ý', 'Bán / ngày', 'Số ngày đo', 'Max đề nghị', 'Ghi chú', 'Đã ghi tồn max']
+export const NEW_DETAIL_HEADERS = ['Tên hàng', 'Mã hàng NCC / barcode', 'ĐVT', 'Quy cách', 'Min shop', 'Max shop', 'Mã hàng (kế toán gắn)', 'Ghi chú', 'Đã ghi tồn max']
 
 /** Chi tiết một phiếu: 2 dòng đầu phiếu, dòng 4 tiêu đề cột. Phiếu hàng mới: cột "Max shop" là max của `shop`. */
 export function mh17DetailSheet(r: MaxRequest, shop: string): SheetSpec {
@@ -271,27 +271,27 @@ export function mh17DetailSheet(r: MaxRequest, shop: string): SheetSpec {
   if (r.kind === 'existing') {
     return {
       name: 'Chi tiết',
-      rows: [...head, EXISTING_DETAIL_HEADERS, ...r.items.map((i) => [i.sku, i.name, i.unit ?? '', n(i.currentMax), n(i.suggestedMax), n(i.avgPerDay), n(i.windowDays), n(i.proposedMax), n(i.currentMin), n(i.proposedMin), i.note ?? '', i.applied ? 'x' : ''])],
+      rows: [...head, EXISTING_DETAIL_HEADERS, ...r.items.map((i) => [i.sku, i.name, i.unit ?? '', n(i.currentMin), n(i.proposedMin), n(i.currentMax), n(i.suggestedMax), n(i.avgPerDay), n(i.windowDays), n(i.proposedMax), i.note ?? '', i.applied ? 'x' : ''])],
       widths: [16, 44, 8, 12, 12, 10, 10, 12, 12, 12, 30, 12],
     }
   }
   return {
     name: 'Chi tiết',
-    rows: [...head, NEW_DETAIL_HEADERS, ...r.items.map((i) => [i.name, i.nccSku ?? '', i.unit ?? '', n(i.pack), n(i.maxByShop?.[shop]), n(i.minByShop?.[shop]), i.sku, i.note ?? '', i.applied ? 'x' : ''])],
+    rows: [...head, NEW_DETAIL_HEADERS, ...r.items.map((i) => [i.name, i.nccSku ?? '', i.unit ?? '', n(i.pack), n(i.minByShop?.[shop]), n(i.maxByShop?.[shop]), i.sku, i.note ?? '', i.applied ? 'x' : ''])],
     widths: [44, 20, 8, 10, 10, 10, 18, 30, 12],
   }
 }
 
 /* ── Mẫu + đọc file nhập ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
-export const EXISTING_TEMPLATE_HEADERS = ['Mã hàng *', 'Tên hàng', 'Max đề nghị *', 'Ghi chú', 'Min đề nghị']
-export const NEW_TEMPLATE_HEADERS = ['Tên hàng *', 'Mã hàng NCC / barcode', 'ĐVT', 'Quy cách', 'Max shop *', 'Ghi chú', 'Min shop']
+export const EXISTING_TEMPLATE_HEADERS = ['Mã hàng *', 'Tên hàng', 'Min đề nghị', 'Max đề nghị *', 'Ghi chú']
+export const NEW_TEMPLATE_HEADERS = ['Tên hàng *', 'Mã hàng NCC / barcode', 'ĐVT', 'Quy cách', 'Min shop', 'Max shop *', 'Ghi chú']
 
 export const existingTemplate = (): SheetSpec[] => [
-  { name: 'Dang ky max', rows: [EXISTING_TEMPLATE_HEADERS, ['100021001', 'Biomil Plus 1 400g (chỉ để đọc, không bắt buộc)', 45, 'Tết', 5]], widths: [16, 44, 14, 30, 14] },
+  { name: 'Dang ky max', rows: [EXISTING_TEMPLATE_HEADERS, ['100021001', 'Biomil Plus 1 400g (chỉ để đọc, không bắt buộc)', 5, 45, 'Tết']], widths: [16, 44, 14, 14, 30] },
 ]
 export const newTemplate = (): SheetSpec[] => [
-  { name: 'Hang moi', rows: [NEW_TEMPLATE_HEADERS, ['Sữa demo A 400g', '8930000000012', 'Hộp', 24, 12, 'Hàng mới về', 3], ['Sữa demo B 800g', '', 'Hộp', '', 6, '', '']], widths: [40, 20, 8, 10, 10, 30, 10] },
+  { name: 'Hang moi', rows: [NEW_TEMPLATE_HEADERS, ['Sữa demo A 400g', '8930000000012', 'Hộp', 24, 3, 12, 'Hàng mới về'], ['Sữa demo B 800g', '', 'Hộp', '', '', 6, '']], widths: [40, 20, 8, 10, 10, 10, 30] },
 ]
 
 export type ImportRow = { row_number: number; cells: string[]; errors: string[] }
@@ -329,7 +329,7 @@ const EX_COLS = { sku: ['ma hang', 'ma sku', 'sku'], name: ['ten hang', 'ten'], 
 
 /** Đọc file hàng có sẵn: cột "Mã hàng" + "Max đề nghị" bắt buộc ("Min đề nghị" tuỳ chọn, trống = giữ min); mã trùng / số sai báo lỗi dòng. */
 export function parseExistingSheet(m: unknown[][]): ImportResult {
-  const headers = ['Mã hàng', 'Tên hàng', 'Max đề nghị', 'Ghi chú', 'Min đề nghị']
+  const headers = ['Mã hàng', 'Tên hàng', 'Min đề nghị', 'Max đề nghị', 'Ghi chú']
   const res = readRows<keyof typeof EX_COLS>(m, EX_COLS, ['sku', 'max'], { sku: 'Mã hàng', max: 'Max đề nghị' })
   if ('error' in res) return { headers, rows: [], error: res.error }
   const seen = new Set<string>()
@@ -344,7 +344,7 @@ export function parseExistingSheet(m: unknown[][]): ImportResult {
     else if (x === false || (x !== null && x < 0)) errors.push('Max đề nghị không hợp lệ')
     if (mn === false || (mn !== null && mn < 0)) errors.push('Min đề nghị không hợp lệ')
     else if (mn !== null && typeof x === 'number' && x > 0 && mn > x) errors.push('Min đề nghị lớn hơn max')
-    return { row_number, cells: [v.sku, v.name, v.max, v.note, v.min], errors }
+    return { row_number, cells: [v.sku, v.name, v.min, v.max, v.note], errors }
   })
   return rows.length ? { headers, rows } : { headers, rows, error: 'File không có dòng nào.' }
 }
@@ -356,11 +356,11 @@ const NW_COLS = {
 
 /** Đọc file hàng mới: cột "Tên hàng" + "Max shop" bắt buộc. */
 export function parseNewSheet(m: unknown[][]): ImportResult {
-  const headers = ['Tên hàng', 'Mã NCC / barcode', 'ĐVT', 'Quy cách', 'Max shop', 'Ghi chú', 'Min shop']
+  const headers = ['Tên hàng', 'Mã NCC / barcode', 'ĐVT', 'Quy cách', 'Min shop', 'Max shop', 'Ghi chú']
   const res = readRows<keyof typeof NW_COLS>(m, NW_COLS, ['name', 'max'], { name: 'Tên hàng', max: 'Max shop' })
   if ('error' in res) return { headers, rows: [], error: res.error }
   const rows = res.rows.map(({ row_number, v }) => {
-    const cells = [v.name, v.ncc, v.unit, v.pack, v.max, v.note, v.min]
+    const cells = [v.name, v.ncc, v.unit, v.pack, v.min, v.max, v.note]
     const r: NewRow = { key: '', name: v.name, nccSku: v.ncc, unit: v.unit, pack: v.pack, raw: v.max, rawMin: v.min, note: v.note }
     return { row_number, cells, errors: newRowErrors(r).map((e) => e[0]!.toUpperCase() + e.slice(1)) }
   })
@@ -369,6 +369,6 @@ export function parseNewSheet(m: unknown[][]): ImportResult {
 
 /** Dòng file đã kiểm → dòng soạn. */
 export const existingRowsFromImport = (rows: ImportRow[]): ExistingRow[] =>
-  rows.map((r) => ({ key: r.cells[0]!, sku: r.cells[0]!, name: r.cells[1]!, unit: '', raw: r.cells[2]!, note: r.cells[3]!, ...(r.cells[4] ? { rawMin: r.cells[4] } : {}) }))
+  rows.map((r) => ({ key: r.cells[0]!, sku: r.cells[0]!, name: r.cells[1]!, unit: '', raw: r.cells[3]!, note: r.cells[4]!, ...(r.cells[2] ? { rawMin: r.cells[2] } : {}) }))
 export const newRowsFromImport = (rows: ImportRow[]): NewRow[] =>
-  rows.map((r) => ({ key: newKey(), name: r.cells[0]!, nccSku: r.cells[1]!, unit: r.cells[2]!, pack: r.cells[3]!, raw: r.cells[4]!, note: r.cells[5]!, ...(r.cells[6] ? { rawMin: r.cells[6] } : {}) }))
+  rows.map((r) => ({ key: newKey(), name: r.cells[0]!, nccSku: r.cells[1]!, unit: r.cells[2]!, pack: r.cells[3]!, raw: r.cells[5]!, note: r.cells[6]!, ...(r.cells[4] ? { rawMin: r.cells[4] } : {}) }))
