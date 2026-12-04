@@ -191,16 +191,16 @@ export function requestSheetRows(rows: readonly TransferRequestRow[]): SheetCell
   ]
 }
 
+// [2026-12-04 04:56 PM Võ Hoàng] Excel chi tiết đề nghị bỏ cột "Tồn lúc tạo" (tồn shop gửi) — shop nhận tải về cũng không thấy tồn shop khác (đóng góp)
 export function requestItemSheetRows(items: readonly TransferRequestItem[]): SheetCell[][] {
   return [
-    ['#', 'SKU', 'Tên sản phẩm', 'ĐVT CB', 'SL ĐVT CB', 'Tồn lúc tạo', 'Ghi chú', 'Số lô', 'Hạn dùng'],
+    ['#', 'SKU', 'Tên sản phẩm', 'ĐVT CB', 'SL ĐVT CB', 'Ghi chú', 'Số lô', 'Hạn dùng'],
     ...items.map((it, i) => [
       i + 1,
       it.product_sku ?? '',
       it.product_name ?? '',
       it.unit ?? '',
       Number(it.quantity ?? 0),
-      Number(it.current_stock ?? 0),
       it.note ?? '',
       it.lot_no ?? '',
       it.exp_date ? dmy(it.exp_date) : '',

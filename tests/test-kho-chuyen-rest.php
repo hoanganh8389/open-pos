@@ -165,6 +165,20 @@ try {
         check('đề nghị: từ ngày > đến ngày → 400 "Khoảng ngày tạo không hợp lệ."', $st === 400 && ($d['message'] ?? '') === 'Khoảng ngày tạo không hợp lệ.', $st . ' ' . wp_json_encode($d));
         [$st, $d] = req('GET', "/transfer-requests/$po_id");
         check('đề nghị: chi tiết 200 (header + items, ĐVT)', $st === 200 && (int) $d['header']['po_id'] === $po_id && count($d['items']) === 1 && array_key_exists('unit', $d['items'][0]), $st . ' ' . substr(wp_json_encode($d), 0, 300));
+        // [2026-12-04 04:58 PM Võ Hoàng] Mỗi shop chỉ thấy tồn của mình: shop gửi (blog lập) còn cột tồn; shop nhận mở cùng phiếu thì
+        // dòng không mang current_stock. Chỉ kiểm khi bản AJAX đang nạp là bản của thư mục này (chạy từ worktree thì bỏ qua) (đóng góp)
+        $po_file = class_exists('TGS_POS_Ajax_PO_Request') ? (string) (new ReflectionClass('TGS_POS_Ajax_PO_Request'))->getFileName() : '';
+        if (wp_normalize_path(dirname($po_file, 3)) === wp_normalize_path($PLUGIN)) {
+            check('đề nghị: shop gửi xem chi tiết → dòng có tồn của mình', array_key_exists('current_stock', $d['items'][0] ?? []), substr(wp_json_encode($d), 0, 300));
+            if (is_multisite()) switch_to_blog($TO_BLOG);
+            [$st, $d2] = req('GET', "/transfer-requests/$po_id");
+            if (is_multisite()) restore_current_blog();
+            $leak = array_filter($d2['items'] ?? [], static function ($it) { return array_key_exists('current_stock', $it); });
+            check('đề nghị: shop nhận xem chi tiết → 200, KHÔNG có tồn shop gửi (current_stock)', $st === 200 && count($d2['items'] ?? []) === 1 && !$leak, $st . ' ' . substr(wp_json_encode($d2), 0, 300));
+        } else {
+            echo "SKIP đề nghị: tồn shop gửi ẩn với shop nhận (AJAX đang nạp từ $po_file)
+";
+        }
         [$st, $d] = req('GET', '/transfer-requests/999999999');
         check('đề nghị: chi tiết không có → 422 "Không tìm thấy phiếu."', $st === 422 && ($d['message'] ?? '') === 'Không tìm thấy phiếu.', $st . ' ' . wp_json_encode($d));
         [$st, $d] = req('POST', '/transfer-requests/delete-all', ['password' => 'sai']);
