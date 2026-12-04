@@ -1,0 +1,1 @@
+import{n as e,t}from"./MaxRequestScreen-CmVdekzU.js";import{F as n}from"./index-_3ZHtbyi.js";var r=n();function i(){return(0,r.jsx)(t,{kind:`existing`,title:`Đăng ký Max cho sản phẩm đã có mã hàng`,legacy:(0,r.jsx)(e,{})})}export{i as default};
