@@ -68,3 +68,23 @@ describe('NT-BH-038 — quà khuyến mại Core', () => {
     expect(policyMainSkus(undefined)).toBeNull()
   })
 })
+
+// [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (C11): quà ngoài CTKM (giftKey tay:…) — trả hết hàng mua của đơn thì trả kèm hết quà tay (đóng góp).
+describe('quà tay trả kèm (NT-BH-087)', () => {
+  const lines: GiftRuleLine[] = [
+    { lineId: 'a', sku: 'A', isGift: false, soldQty: 1, returnedQty: 0 },
+    { lineId: 'c', sku: 'C', isGift: false, soldQty: 2, returnedQty: 0 },
+    { lineId: 'm1', sku: 'Q', isGift: true, giftKey: 'tay:m1', soldQty: 1, returnedQty: 0 },
+    { lineId: 'm2', sku: 'R', isGift: true, giftKey: 'tay:m2', soldQty: 2, returnedQty: 0 },
+    { lineId: 'p', sku: 'B', isGift: true, promotionId: 7, soldQty: 1, returnedQty: 0 },
+  ]
+  it('còn giữ hàng mua nào thì không đòi quà tay; trả hết mọi dòng mua thì đòi hết quà tay', () => {
+    expect(requiredGiftReturns(lines, new Map([['a', 1], ['c', 1]]), () => ['A']).has('m1')).toBe(false)
+    const all = requiredGiftReturns(lines, new Map([['a', 1], ['c', 2]]), () => ['A'])
+    expect([all.get('m1'), all.get('m2'), all.get('p')]).toEqual([1, 2, 1])
+  })
+  it('quà tay đã trả một phần ở phiếu trước: chỉ đòi phần còn giữ', () => {
+    const prev = lines.map((l) => (l.lineId === 'm2' ? { ...l, returnedQty: 1 } : l))
+    expect(requiredGiftReturns(prev, new Map([['a', 1], ['c', 2]]), () => null).get('m2')).toBe(1)
+  })
+})

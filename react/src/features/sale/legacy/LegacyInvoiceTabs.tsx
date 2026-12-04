@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
-import { isLocked, MAX_TABS, type InvoiceTab } from '@/features/cart/cartLogic'
+import { useManualPromo } from '@/api/hooks'
+import { isLocked, MAX_TABS, toCartProduct, type InvoiceTab } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
 import { PosButton } from '@/shared/ui/pos'
 import { mauHieuUng, useHieuUng } from '../hieuUng'
+import { ManualGiftDialog } from './ManualGiftDialog'
 
-// Thanh tab hoá đơn giống màn POS cũ (.pos-compact-tabs): Hóa đơn 1, 2… · "+" · bên phải: Toàn cảnh, Thêm quà ghi log kế toán, Xóa giỏ.
+// Thanh tab hoá đơn giống màn POS cũ (.pos-compact-tabs): Hóa đơn 1, 2… · "+" · bên phải: Toàn cảnh, Thêm quà ngoài CTKM, Xóa giỏ.
 // Đóng tab / xoá giỏ còn hàng thì hỏi lại (như màn mới).
 
 type Pending = { kind: 'close' | 'clear'; tab: InvoiceTab } | null
@@ -19,6 +21,10 @@ export function LegacyInvoiceTabs({ focus, onToggleFocus }: { focus: boolean; on
   // [2026-12-04 Võ Hoàng] Nút bật / tắt hiệu ứng động — chỉ hiện khi giao diện đang chọn có hiệu ứng (đóng góp)
   const [coHieuUng] = useState(() => mauHieuUng() !== null)
   const { bat: hieuUngBat, doi: doiHieuUng } = useHieuUng()
+  // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (C1): chỉ người kế toán chọn (bootstrap manualPromo) mới tặng quà ngoài CTKM; người khác thấy nút xám (đóng góp).
+  const manualPromo = useManualPromo()
+  const addManualGift = useCart((s) => s.addManualGift)
+  const [giftOpen, setGiftOpen] = useState(false)
 
   function askOrRun(kind: 'close' | 'clear', tab: InvoiceTab) {
     if (tab.lines.length === 0) return kind === 'close' ? closeTab(tab.id) : undefined
@@ -104,10 +110,17 @@ export function LegacyInvoiceTabs({ focus, onToggleFocus }: { focus: boolean; on
           {!active?.exchange && (
             <PosButton
               variant="menu-light"
-              title="Thêm một dòng quà tặng ngoài chương trình khuyến mãi — cần kế toán duyệt (chưa có ở máy bán nối kế toán)"
-              onClick={() => toast.info('Quà tặng ngoài chờ kế toán duyệt chưa có ở máy bán nối kế toán — dùng chương trình khuyến mại (BH18) hoặc bán ở màn cũ.')}
+              disabled={!manualPromo || !active || activeLocked}
+              title={
+                !manualPromo
+                  ? 'Tài khoản này chưa được kế toán chọn tặng quà ngoài CTKM (BH18 thẻ Kiểm soát)'
+                  : activeLocked
+                    ? 'Hoá đơn đang chờ máy chủ xác nhận'
+                    : 'Thêm một dòng quà 0đ ngoài chương trình khuyến mại — bắt nhập lý do, kế toán hậu kiểm'
+              }
+              onClick={() => setGiftOpen(true)}
             >
-              Thêm quà ghi log kế toán
+              Thêm quà ngoài CTKM
             </PosButton>
           )}
           <PosButton
@@ -122,6 +135,15 @@ export function LegacyInvoiceTabs({ focus, onToggleFocus }: { focus: boolean; on
         </div>
       </div>
 
+      <ManualGiftDialog
+        open={giftOpen}
+        onOpenChange={setGiftOpen}
+        onAdd={(g) => {
+          if (!active) return
+          addManualGift(active.id, toCartProduct(g.product), g.unitName, g.qty, g.reason)
+          toast.success(`Đã thêm quà ngoài CTKM: ${g.product.name} × ${g.qty}`)
+        }}
+      />
       <ConfirmDialog
         open={pending !== null}
         onOpenChange={(open) => !open && setPending(null)}

@@ -173,7 +173,7 @@ export const reportHandlers = [
           key: o.id, orderId: o.id, doc: o.code, businessDate: o.businessDate, createdAt: o.createdAt, reason: 'XBA', isReturn: false, returnText: '',
           customerName: customerName(o.customer), phone: o.customer.phone ?? '', cashier: FAKE_USER.name, cashierId: FAKE_USER.id, payment: paymentText(o, PAYMENT_METHODS),
           total: o.total, revenue: o.total, paid, debt: o.total - paid, channel: o.saleSourceName ?? o.saleSource ?? '',
-          note: (o as Order & { note?: string }).note ?? '', manualGift: lines.some((l) => l.isGift && !l.policyRef),
+          note: (o as Order & { note?: string }).note ?? '', manualGift: lines.some((l) => l.isGift && !!l.giftKey?.startsWith('tay:')),
         })
       }
     }

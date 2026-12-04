@@ -40,7 +40,7 @@ import { SalePaymentSummary } from './parts/SalePaymentSummary'
 import { ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
 // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao trả trước — nút Giao hàng, phí ship cộng vào tổng phải trả (đóng góp)
 import { DeliveryDialog } from '@/features/delivery/DeliveryDialog'
-import { localBusinessDate } from '@/features/checkout/checkout'
+import { localBusinessDate, missingReason } from '@/features/checkout/checkout'
 import { useCodePoolKeeper } from '@/features/fallback/codePool'
 import { useFallback } from '@/features/fallback/store'
 import { bootDelivery, deliveryFee } from '@/features/delivery/delivery'
@@ -181,6 +181,9 @@ export default function SaleScreen() {
     setPromoOpen(false)
     const reason = checkout.check(current)
     if (reason) return toast.error(reason)
+    // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: dòng giảm tay / quà ngoài CTKM / hạ quà chương trình thiếu lý do → không cho thanh toán (đóng góp).
+    const why = missingReason(current, priced)
+    if (why) return toast.error(why)
     // Không tạo đơn chờ chuyển khoản khi cổng QR chưa dùng được (đơn sẽ treo).
     if (mode === 'qr' && qrOff) return toast.error(`${qrOff} Chọn hình thức khác hoặc vào "Cấu hình QR và bill bán hàng".`)
 

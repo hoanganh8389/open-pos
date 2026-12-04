@@ -38,6 +38,8 @@ export type GiftRuleLine = {
   promotionId?: number
   /** Quà của khuyến mại Core (BH18 / BH12): mã chương trình khi không có promotionId (NT-BH-038). */
   policyKey?: string
+  /** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: khoá suất quà; `tay:<lineId>` = quà ngoài CTKM (đóng góp). */
+  giftKey?: string
   /** Đã bán (ĐVT bán của dòng). */
   soldQty: number
   /** Đã hoàn ở các phiếu trước. */
@@ -60,17 +62,21 @@ export function requiredGiftReturns(
 ): Map<string, number> {
   const out = new Map<string, number>()
   // NT-BH-038: quà khuyến mại website nhóm theo promotionId; quà khuyến mại Core (không promotionId) nhóm theo mã chương trình.
-  const groupOf = (l: GiftRuleLine): string | null => (!l.isGift ? null : l.promotionId ? `p:${l.promotionId}` : l.policyKey ? `k:${l.policyKey}` : null)
+  // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (C11, đóng góp): quà ngoài CTKM (giftKey tay:…) một nhóm cho cả đơn — hàng chính = mọi dòng không phải quà; còn giữ hàng
+  // mua nào thì giữ được hết quà tay, trả hết hàng mua thì phải trả kèm hết quà tay (không chia theo tỉ lệ: quà tay không có luật suất).
+  const groupOf = (l: GiftRuleLine): string | null =>
+    !l.isGift ? null : l.giftKey?.startsWith('tay:') ? 't:' : l.promotionId ? `p:${l.promotionId}` : l.policyKey ? `k:${l.policyKey}` : null
   const groups = [...new Set(lines.map(groupOf).filter((g): g is string => g !== null))]
   for (const group of groups) {
-    const skus = group.startsWith('p:') ? promoSkus(Number(group.slice(2))) : policySkus(group.slice(2))
+    const manual = group === 't:'
+    const skus = manual ? null : group.startsWith('p:') ? promoSkus(Number(group.slice(2))) : policySkus(group.slice(2))
     const mains = lines.filter((l) => !l.isGift && (!skus || skus.length === 0 || skus.includes(l.sku)))
     const sold = mains.reduce((t, l) => t + l.soldQty, 0)
     if (sold <= 0) continue
     const kept = mains.reduce((t, l) => t + l.soldQty - l.returnedQty - (qty.get(l.lineId) ?? 0), 0)
     const gifts = lines.filter((l) => groupOf(l) === group)
     const giftSold = gifts.reduce((t, l) => t + l.soldQty, 0)
-    const entitled = Math.floor((giftSold * Math.max(0, kept)) / sold)
+    const entitled = manual ? (kept > 0 ? giftSold : 0) : Math.floor((giftSold * Math.max(0, kept)) / sold)
     let excess = gifts.reduce((t, l) => t + l.soldQty - l.returnedQty - (qty.get(l.lineId) ?? 0), 0) - entitled
     // Phần vượt dồn vào các dòng quà theo thứ tự (dòng đầu trước), không vượt số còn giữ của dòng.
     for (const g of gifts) {

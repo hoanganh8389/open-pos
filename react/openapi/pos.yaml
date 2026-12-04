@@ -2112,6 +2112,10 @@ components:
           type: string
           enum: [warn, block]
           description: 'Luật quà phải là mã không gửi thuế (site option tgs_pos_gift_tax_mode): warn = vẫn bán và báo; block = chặn chốt đơn. Không có = warn'
+        # [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 quà tay / giảm tay: quyền của người đăng nhập máy bán (đóng góp)
+        manualPromo:
+          type: boolean
+          description: 'NT-BH-087: người đang đăng nhập có trong danh sách nhân viên được tặng quà / giảm ngoài CTKM (BH18 thẻ Kiểm soát). Không có = false (ẩn nút / ô). Máy nhớ cùng bản lưu bootstrap để dùng lúc mất mạng'
 
     BootstrapEnvelope:
       type: object
@@ -2454,9 +2458,11 @@ components:
         unitQty: { type: number, exclusiveMinimum: 0, description: Số lượng theo ĐVT bán }
         clientUnitPrice: { $ref: '#/components/schemas/Vnd', description: Giá gồm thuế của 1 ĐVT bán client đang dùng; server so lệch → PRICE_CHANGED }
         manualDiscount: { $ref: '#/components/schemas/ManualDiscount' }
+        # [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 quà tay / giảm tay: lý do dòng giảm tay / quà tay (đóng góp)
+        manualReason: { type: string, minLength: 1, maxLength: 200, description: 'NT-BH-087: lý do gõ tự do của dòng giảm tay (manualDiscount) / quà tay (giftKey tay:<lineId>) — bắt buộc với hai loại dòng này' }
         note: { type: string }
         isGift: { type: boolean, description: 'Dòng quà khuyến mãi: giá 0, số lượng ≤ suất được hưởng' }
-        giftKey: { type: string, description: Khoá suất quà (PromoGift.key) }
+        giftKey: { type: string, description: 'Khoá suất quà (PromoGift.key). NT-BH-087: tay:<lineId> = quà ngoài CTKM (không policyRef / promotionId, kèm manualReason; clientUnitPrice = giá niêm yết chỉ để xem, tiền quà 0)' }
         giftSourceLineId: { type: string, description: 'Quà "món rẻ nhất": tách từ dòng bán này (dòng bán đã trừ phần quà)' }
         promotionId: { type: integer }
         warehouseCode: { type: string, description: 'NT-BH-028: kho của dòng — dòng quà gửi kho quà (bootstrap.warehouses.gift); máy chủ quyết lại theo cài đặt' }
@@ -2528,6 +2534,19 @@ components:
       type: object
       required: [id, businessDate, shiftId, exportReasonCode, customer, lines, promotionSelections, payment, clientTotal, coreVersion, promotionsVersion]
       properties:
+        # [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 quà tay / giảm tay: lý do hạ quà chương trình (đóng góp)
+        giftEntitlements:
+          type: array
+          description: 'NT-BH-085 K7 / NT-BH-087 C6: quà chương trình cho (entitled) và thực tặng (given) theo chương trình × mã quà; given < entitled thì kèm lý do hạ quà (reason, gõ tự do)'
+          items:
+            type: object
+            required: [policyKey, sku, entitled, given]
+            properties:
+              policyKey: { type: string }
+              sku: { type: string }
+              entitled: { type: number }
+              given: { type: number }
+              reason: { type: string, minLength: 1, maxLength: 200 }
         policyRefs:
           type: array
           description: Bản chính sách máy đã dùng để tính (từ /pos/promotions). Server so với bản hiệu lực → Order.policyFindings
@@ -2934,6 +2953,7 @@ components:
         isGift: { type: boolean }
         promotionId: { type: integer }
         policyKey: { type: string, description: "NT-BH-038: mã chương trình Core của dòng quà (không có promotionId) — ghép hàng chính theo nội dung chương trình" }
+        giftKey: { type: string, description: 'NT-BH-087: khoá suất quà của dòng; tay:<lineId> = quà ngoài CTKM — trả hết hàng mua của đơn thì phải trả kèm (pos-core requiredGiftReturns)' }
         soldQty: { type: number }
         returnedQty: { type: number }
         returnableQty: { type: number }
