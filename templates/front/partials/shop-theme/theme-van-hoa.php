@@ -32,4 +32,8 @@ tgs_pos_render_dip_le_theme('pos-shop-theme--van-hoa', [
     // Ba sắc đồng kề nhau — số tiền trắng nổi rõ ở mọi đoạn
     'grand'        => 'linear-gradient(135deg, #5C3A0C 0%, #8A5A14 55%, #A9782A 100%)',
     'foot'         => 'rgba(248, 234, 208, 0.9)',
+    // [2026-12-04 Võ Hoàng] Hiệu ứng động (hieu-ung-dip-le.php): trống đồng xoay chậm, chim lạc bay, sen đung đưa.
+    // Khi bật: trống đồng và hai cụm sen chuyển sang lớp động (cùng chỗ, cùng cỡ), nền tĩnh chỉ còn màu nền (đóng góp)
+    'dong'         => 'van-hoa',
+    'decor_dong'   => [],
 ]);

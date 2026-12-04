@@ -4,6 +4,7 @@ import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { isLocked, MAX_TABS, type InvoiceTab } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
 import { PosButton } from '@/shared/ui/pos'
+import { mauHieuUng, useHieuUng } from '../hieuUng'
 
 // Thanh tab hoá đơn giống màn POS cũ (.pos-compact-tabs): Hóa đơn 1, 2… · "+" · bên phải: Toàn cảnh, Thêm quà ghi log kế toán, Xóa giỏ.
 // Đóng tab / xoá giỏ còn hàng thì hỏi lại (như màn mới).
@@ -15,6 +16,9 @@ export function LegacyInvoiceTabs({ focus, onToggleFocus }: { focus: boolean; on
   const [pending, setPending] = useState<Pending>(null)
   const active = tabs.find((t) => t.id === activeId)
   const activeLocked = active ? isLocked(active) : false
+  // [2026-12-04 Võ Hoàng] Nút bật / tắt hiệu ứng động — chỉ hiện khi giao diện đang chọn có hiệu ứng (đóng góp)
+  const [coHieuUng] = useState(() => mauHieuUng() !== null)
+  const { bat: hieuUngBat, doi: doiHieuUng } = useHieuUng()
 
   function askOrRun(kind: 'close' | 'clear', tab: InvoiceTab) {
     if (tab.lines.length === 0) return kind === 'close' ? closeTab(tab.id) : undefined
@@ -83,6 +87,20 @@ export function LegacyInvoiceTabs({ focus, onToggleFocus }: { focus: boolean; on
             <span>{focus ? 'Thoát toàn cảnh' : 'Toàn cảnh'}</span>
             {!focus && <span className="pos-compact-focus-btn__tag">Mới</span>}
           </PosButton>
+          {coHieuUng && (
+            <PosButton
+              variant="focus"
+              active={hieuUngBat}
+              aria-pressed={hieuUngBat}
+              title={hieuUngBat ? 'Tắt hiệu ứng động (giữ hình nền tĩnh) — máy này nhớ lựa chọn' : 'Bật hiệu ứng động của giao diện (tuyết rơi, trống đồng xoay…)'}
+              onClick={doiHieuUng}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
+              </svg>
+              <span>{hieuUngBat ? 'Hiệu ứng: Bật' : 'Hiệu ứng: Tắt'}</span>
+            </PosButton>
+          )}
           {!active?.exchange && (
             <PosButton
               variant="menu-light"

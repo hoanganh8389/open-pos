@@ -30,6 +30,8 @@ import { LegacyPageTabs } from './legacy/LegacyHeader'
 import { headerData } from './header/headerData'
 import { PosHeader } from './header/PosHeader'
 import { LegacyInvoiceTabs } from './legacy/LegacyInvoiceTabs'
+import { DipLeHieuUng } from './DipLeHieuUng'
+import { mauHieuUng, useHieuUng } from './hieuUng'
 import { PageTabHost } from './legacy/PageTabHost'
 import { ExchangeBanner, PendingOrderBanner } from './parts/SaleBanners'
 import { SaleCustomerBlock } from './parts/SaleCustomerBlock'
@@ -92,6 +94,10 @@ export default function SaleScreen() {
   const [issues, setIssues] = useState<{ changes: CartIssue[]; blockers: CartIssue[] }>({ changes: [], blockers: [] })
   // Khung màn cũ: Toàn cảnh, hộp Khuyến mãi, ghi chú mở rộng, hình thức TT của nút Thanh toán.
   const [focus, setFocus] = useState(false)
+  // [2026-12-04 Võ Hoàng] Hiệu ứng động của giao diện theo dịp: lớp nền sau panel, bật / tắt ở thanh tab hoá đơn (đóng góp)
+  const [hieuUngHtml] = useState(mauHieuUng)
+  const hieuUngBat = useHieuUng((s) => s.bat)
+  const coLopDong = hieuUngHtml !== null && hieuUngBat
   const [promoOpen, setPromoOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
   const [payMethod, setPayMethod] = useState<string>('')
@@ -306,7 +312,8 @@ export default function SaleScreen() {
 
   return (
     <div id="pos-tailwind-app" className="hide-print flex h-full antialiased text-blue-gray-800">
-      <div className={`pos-compact-shell flex-1 min-w-0 h-full${BOOT?.shellClass ? ` ${BOOT.shellClass}` : ''}${focus ? ' is-focus-mode' : ''}`}>
+      <div className={`pos-compact-shell flex-1 min-w-0 h-full${BOOT?.shellClass ? ` ${BOOT.shellClass}` : ''}${focus ? ' is-focus-mode' : ''}${coLopDong ? ' has-hieu-ung' : ''}`}>
+        {coLopDong && <DipLeHieuUng html={hieuUngHtml} />}
         <div className="pos-compact-shell__grid">
           <section className="pos-compact-panel pos-compact-panel--header">
             {header ? (
