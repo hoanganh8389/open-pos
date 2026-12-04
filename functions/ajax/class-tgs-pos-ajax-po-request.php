@@ -850,16 +850,26 @@ class TGS_POS_Ajax_PO_Request
             return (string) ($item['product_sku'] ?? '');
         }, $items))));
 
+        // [2026-12-04 04:56 PM Võ Hoàng] Mỗi shop chỉ thấy tồn của chính mình: shop nhận (hoặc shop khác) xem phiếu thì không gửi tồn shop gửi
+        // (cả tồn ghi lúc tạo lẫn tồn hiện tại); chỉ shop giữ hàng (bên xuất) nhận cột tồn (đóng góp)
+        $stock_blog_id = (int) ($header['transfer_blog_id'] ?? $blog_id);
+        $own_stock = ($stock_blog_id > 0 ? $stock_blog_id : $blog_id) === $blog_id;
+        if (!$own_stock) {
+            foreach ($items as &$item) {
+                unset($item['current_stock']);
+            }
+            unset($item);
+        }
+
         if (!empty($skus)) {
-            $stock_blog_id = (int) ($header['transfer_blog_id'] ?? $blog_id);
-            $stock_map = self::get_current_stock_map($stock_blog_id > 0 ? $stock_blog_id : $blog_id, $skus);
+            $stock_map = $own_stock ? self::get_current_stock_map($blog_id, $skus) : [];
             $product_map = TGS_POS_Global_Products::get_products_by_skus(
                 $skus,
                 $stock_blog_id > 0 ? $stock_blog_id : $blog_id
             );
             foreach ($items as &$item) {
                 $sku = (string) ($item['product_sku'] ?? '');
-                if ($sku !== '' && array_key_exists($sku, $stock_map)) {
+                if ($own_stock && $sku !== '' && array_key_exists($sku, $stock_map)) {
                     $item['current_stock'] = $stock_map[$sku];
                 }
                 // ĐVT nhỏ nhất theo Bảng gốc (tồn tính theo đơn vị này)

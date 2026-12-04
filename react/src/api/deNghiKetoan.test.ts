@@ -64,12 +64,17 @@ describe('NT-BH-056 — đề nghị điều chuyển ở kế toán', () => {
     expect(f.rows.map((r) => r.po_id)).toEqual([8])
   })
 
-  it('chi tiết: dòng mang tồn lúc lập, lô, hạn dùng', async () => {
+  // [2026-12-04 04:56 PM Võ Hoàng] Chi tiết không mang tồn shop gửi (l.stock) — shop nhận mở phiếu không thấy tồn shop khác (đóng góp)
+  it('chi tiết: dòng mang lô, hạn dùng; KHÔNG mang tồn lúc lập (tồn shop gửi)', async () => {
     reply = () => phieu()
     const d = await dnDetail(7)
     expect(calls[0]).toMatchObject({ path: '/de-nghi-dieu-chuyen/phieu/7', opts: { query: { branchCode: 'CH02' } } })
     expect(d.header).toMatchObject({ po_code: 'DNDC-CH02-2611-0001', editable: true, htsoft_branch_to_code: 'CN01' })
-    expect(d.items[0]).toMatchObject({ product_sku: 'SUA01', quantity: 4, current_stock: 10, lot_no: 'L01', exp_date: '2027-06-30' })
+    expect(d.items[0]).toMatchObject({ product_sku: 'SUA01', quantity: 4, lot_no: 'L01', exp_date: '2027-06-30' })
+    expect(d.items[0]).not.toHaveProperty('current_stock')
+    // shop nhận (CN01) mở đề nghị của CH02: cũng không có tồn
+    reply = () => phieu({ branchCode: 'CN01', toBranchCode: 'CH02' })
+    expect((await dnDetail(7)).items.every((it) => !('current_stock' in it))).toBe(true)
   })
 
   it('lưu: tạo nguồn pos; sửa gửi kèm phiên bản hiện tại; khoá chống gửi lặp', async () => {
