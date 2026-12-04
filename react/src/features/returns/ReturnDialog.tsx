@@ -89,7 +89,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
   const need = useMemo(
     () =>
       requiredGiftReturns(
-        lines.filter((l) => !l.loyaltyGift).map((l) => ({ lineId: l.lineId, sku: l.sku, isGift: l.isGift, ...(l.promotionId ? { promotionId: l.promotionId } : {}), ...(l.policyKey ? { policyKey: l.policyKey } : {}), soldQty: l.soldQty, returnedQty: l.returnedQty })),
+        lines.filter((l) => !l.loyaltyGift).map((l) => ({ lineId: l.lineId, sku: l.sku, isGift: l.isGift, ...(l.promotionId ? { promotionId: l.promotionId } : {}), ...(l.policyKey ? { policyKey: l.policyKey } : {}), ...(l.giftKey ? { giftKey: l.giftKey } : {}), soldQty: l.soldQty, returnedQty: l.returnedQty })),
         new Map(Object.entries(qty)),
         (id) => info.data?.promoSkus?.[String(id)] ?? null,
         (key) => policyMainSkus(policies.data?.find((p) => p.policyKey === key)),

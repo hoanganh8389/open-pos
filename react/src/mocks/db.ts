@@ -146,6 +146,8 @@ function createDb() {
     under24Skus: new Set<string>(),
     /** Luật quà phải là mã không gửi thuế (site option tgs_pos_gift_tax_mode): mặc định cảnh báo. */
     giftTaxMode: 'warn' as 'warn' | 'block',
+    /** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: người đăng nhập (giả) có trong danh sách được tặng quà / giảm ngoài CTKM — test tắt để thử thu ngân thường (đóng góp). */
+    manualPromo: true,
     /** Phiếu hoàn theo id. */
     returns: new Map<string, ReturnOrder>(),
     nextReturnNo: 1,

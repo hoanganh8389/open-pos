@@ -62,6 +62,7 @@ export const SUMMARY_COLUMNS: GridColumn<SalesSummaryRow>[] = [
   { key: 'reason', label: 'Lý do', value: (r) => r.reason },
   { key: 'returned', label: 'Trả lại', value: (r) => r.returnText },
   { key: 'orderBranch', label: 'Shop bán gốc', value: (r) => (r.isReturn ? (r.orderBranchCode ?? '') : ''), mono: true },
+  // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: cột "Thêm quà thủ công" = đơn có quà ngoài CTKM (giftKey tay:…) — chỉ Có / trống, không giá vốn (đóng góp).
   { key: 'manualGift', label: 'Thêm quà thủ công', value: (r) => (r.manualGift ? 'Có' : '') },
   { key: 'customer', label: 'Khách hàng', value: (r) => r.customerName },
   { key: 'phone', label: 'Điện thoại', value: (r) => r.phone, mono: true },
