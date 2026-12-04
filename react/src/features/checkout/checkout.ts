@@ -54,6 +54,23 @@ export function customerInvoiceInfo(c: { taxCode?: string; email?: string; addre
   return out
 }
 
+// [2026-12-04 Võ Hoàng] NT-BH-085 K7 (đóng góp): quà chương trình cho và số thực tặng — kế toán (BH18 thẻ Kiểm soát) báo đơn tặng thiếu.
+// Chỉ mô tả: không đổi dòng, tiền, khuyến mại; máy chủ cũ không biết trường này thì bỏ qua.
+/** Quà theo chương trình của đơn: mỗi chương trình × mã quà một dòng — `entitled` (máy tính theo chương trình), `given` (thực tặng, hạ về 0 vẫn có). Bỏ quà đổi điểm. */
+export function giftEntitlementsOf(priced?: PricedTab): { policyKey: string; sku: string; entitled: number; given: number }[] {
+  const m = new Map<string, { policyKey: string; sku: string; entitled: number; given: number }>()
+  for (const l of priced?.lines ?? []) {
+    const key = l.policyRef?.key
+    if (!l.gift || !key || l.gift.key.startsWith('lp:')) continue
+    const id = `${key}|${l.sku}`
+    const e = m.get(id) ?? { policyKey: key, sku: l.sku, entitled: 0, given: 0 }
+    e.entitled += l.gift.entitled
+    e.given += l.qty
+    m.set(id, e)
+  }
+  return [...m.values()]
+}
+
 /** `vouchers`: mã voucher TGS / hãng đã áp (NT-BH-026) — máy chủ kiểm và tính lại; `priced` đã gồm chiết khấu voucher TGS. */
 export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: PaymentDraft, priced?: PricedTab, vouchers: readonly string[] = []): OrderDraft {
   // NT-BH-073: đơn giao — thêm thông tin giao + dòng phí ship, tổng gồm phí ship (khách trả trước đủ).
@@ -84,6 +101,7 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
     })),
     promotionSelections: priced ? selectionsOf(tab) : [],
     ...(priced?.policyRefs?.length ? { policyRefs: priced.policyRefs } : {}),
+    ...(giftEntitlementsOf(priced).length ? { giftEntitlements: giftEntitlementsOf(priced) } : {}),
     ...(tab.loyaltyRedeem?.length && tab.customer?.id ? { loyalty: { redeem: tab.loyaltyRedeem } } : {}),
     payment,
     ...(tab.note ? { note: tab.note } : {}),
