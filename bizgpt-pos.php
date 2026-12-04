@@ -58,12 +58,6 @@ require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-money.php';
  */
 require_once TMDPOS_PLUGIN_PATH . 'includes/cache/bootstrap.php';
 
-// Module dự phòng tạm thời, mặc định tắt và tự cô lập toàn bộ logic trong features/.
-$manual_promotion_fallback = TMDPOS_PLUGIN_PATH . 'features/manual-promotion-fallback/bootstrap.php';
-if (file_exists($manual_promotion_fallback)) {
-    require_once $manual_promotion_fallback;
-}
-
 /*
  * Tự vá dữ liệu cũ của từng site, mỗi site đúng một lần, ngay lần đầu có người
  * mở trang. Không phải chạy tay 650 shop.
@@ -81,8 +75,6 @@ require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-jsonl-log.php';
  * tgs-transfer-management. Xem docs/phieu-noi-bo.md.
  */
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-internal-transfer-service.php';
-// Tìm / tạo khách theo SĐT. Endpoint tgs_pos_customer_resolve/_create.
-require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-customer-resolve.php';
 // Chi nhánh HTsoft của site (đọc danh mục local) + dữ liệu HTsoft CHỈ ĐỌC (giá/tên/thuế tại quầy, gom phiếu cho nút SO).
 // Không còn đẩy gì sang HTsoft (bỏ 20/10/2026).
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-htsoft-sale-code.php';
@@ -132,12 +124,6 @@ if (class_exists('Tmdpos_Init') && empty($GLOBALS['tmdpos_init_instance'])) {
 $payment_method_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-payment-method.php';
 if (file_exists($payment_method_file)) {
     require_once $payment_method_file;
-}
-
-// Load Sync Integration (hook vào tgs-pos-sync)
-$sync_integration_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-sync-integration.php';
-if (file_exists($sync_integration_file)) {
-    require_once $sync_integration_file;
 }
 
 // Giao diện màn bán hàng — mỗi site tự chọn, lưu bằng option
@@ -355,8 +341,6 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-de-nghi-ketoan.php';
     // Bản sao sổ từ kế toán: app Core tgs-wp gửi sự kiện máy bán (webhook ký HMAC) → local_ledger của shop (D17).
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ketoan-events.php';
-    // Tích điểm (NT-BH-020): đẩy chính sách tgs_loyalty_points từng cửa hàng sang sổ điểm của kế toán (module loyalty).
-    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-loyalty-push.php';
     // Khuyến mại (NT-BH-025): chuyển chương trình còn hiệu lực của tgs_selling_policy sang bản nháp khuyến mại kế toán —
     // chạy tay một lần: wp tgs-pos promo-migrate [--dry-run]
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-promo-migrate.php';

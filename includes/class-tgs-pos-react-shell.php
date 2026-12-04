@@ -278,6 +278,25 @@ ol { padding-left: 20px; line-height: 1.6; }
             wp_safe_redirect(home_url('/pos/'), 302);
             exit;
         }
+        // [2026-12-04 Võ Hoàng] Đã gỡ mã POS PHP cũ (mọi shop chạy React): template cũ không còn tệp thì không bao giờ nạp —
+        // chuyển sang màn React tương ứng (không có thì /pos/); mở trong khung (iframe) thì báo + link mở ở cửa sổ chính (đóng góp)
+        if (is_string($template) && $template !== '' && !is_file($template)
+            && strpos(wp_normalize_path($template), wp_normalize_path(TMDPOS_PLUGIN_PATH . 'templates/')) === 0) {
+            $route  = self::legacy_route($template);
+            $target = home_url('/pos/' . ($route !== null ? $route . '/' : ''));
+            $embedded = isset($_GET['compact_embed']) || (isset($_SERVER['HTTP_SEC_FETCH_DEST']) && $_SERVER['HTTP_SEC_FETCH_DEST'] === 'iframe');
+            nocache_headers();
+            if ($embedded) {
+                status_header(410);
+                header('Content-Type: text/html; charset=utf-8');
+                echo '<!doctype html><meta charset="utf-8"><p style="font-family:sans-serif;padding:24px">Màn cũ đã bỏ — '
+                    . '<a href="' . esc_url($target) . '" target="_top">mở màn mới</a>.</p>';
+                exit;
+            }
+            $query = isset($_SERVER['QUERY_STRING']) ? (string) $_SERVER['QUERY_STRING'] : '';
+            wp_safe_redirect($target . ($query !== '' ? '?' . $query : ''), 302);
+            exit;
+        }
         // Trang cũ mở trong tab của máy bán React (khung iframe, ?compact_embed=1 — 16/11/2026, H1): giữ trang cũ, không chuyển
         // sang /pos/<màn> (sẽ thành máy bán lồng trong máy bán). Màn đã có bản React thì máy bán tự mở component, không qua đây.
         if (isset($_GET['compact_embed'])) {
