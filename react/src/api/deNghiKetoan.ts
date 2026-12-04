@@ -93,8 +93,10 @@ export async function dnDetail(id: number, signal?: AbortSignal): Promise<Transf
       ...toRow(p), created_by_name: p.createdByName, htsoft_staff_name: p.staffName, htsoft_kh_code: p.partner?.code ?? '',
       htsoft_kh_name: p.partner?.name ?? '', htsoft_reason_code: p.reasonCode ?? '', htsoft_reason_label: REASONS.find((r) => r.code === p.reasonCode)?.label ?? p.reasonCode ?? '',
     },
+    // [2026-12-04 04:56 PM Võ Hoàng] Không đưa tồn của dòng (l.stock = tồn kho xuất của shop gửi lúc lập) ra màn: shop nhận mở phiếu không được thấy
+    // tồn shop khác; shop gửi cần tồn thì lấy tồn hiện tại của chính mình qua ô tìm hàng khi sửa (đóng góp)
     items: p.lines.map((l, i) => ({
-      item_id: i + 1, product_sku: l.sku, product_name: l.name, unit: l.unit, quantity: l.qty, current_stock: l.stock, note: l.note,
+      item_id: i + 1, product_sku: l.sku, product_name: l.name, unit: l.unit, quantity: l.qty, note: l.note,
       lot_no: l.lotNo, exp_date: l.expDate ?? '',
     })),
   }

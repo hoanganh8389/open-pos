@@ -7,7 +7,7 @@ import { FAKE_KHO_PASSWORD, resetKhoChuyenFake } from '@/mocks/handlers/group-b/
 import { server } from '@/mocks/node'
 import InternalTransferReportPage from './InternalTransferReportPage'
 import ChuyenKhoPage from './ChuyenKhoPage'
-import { receiveLabel, requestStatus } from './khoChuyen'
+import { receiveLabel, requestItemSheetRows, requestStatus } from './khoChuyen'
 
 // Các màn kho trên REST giả tgs-pos/v1 (wpKhoChuyen): phiếu chuyển kho (60 phiếu, ±3 ngày), nhật ký, đề nghị, báo cáo.
 
@@ -36,6 +36,14 @@ describe('hàm thuần', () => {
     expect(requestStatus('xyz').label).toBe('xyz')
     expect(receiveLabel({ htsoft_branch_to_code: '2001', htsoft_branch_to_name: 'CN A', receive_blog_name: 'Shop' })).toBe('2001 - CN A')
     expect(receiveLabel({ htsoft_branch_to_code: null, htsoft_branch_to_name: '', receive_blog_name: 'Shop' })).toBe('Shop')
+  })
+
+  // [2026-12-04 04:56 PM Võ Hoàng] Excel chi tiết đề nghị không có cột / số tồn (tồn shop gửi) — kể cả khi dữ liệu cũ còn mang (đóng góp)
+  it('Excel chi tiết đề nghị: không cột "Tồn lúc tạo", không số tồn', () => {
+    const rows = requestItemSheetRows([{ item_id: 1, product_sku: 'A1', product_name: 'Sữa A', unit: 'Hộp', quantity: 3, current_stock: 373, note: '', lot_no: '', exp_date: null }])
+    expect(rows[0]).toEqual(['#', 'SKU', 'Tên sản phẩm', 'ĐVT CB', 'SL ĐVT CB', 'Ghi chú', 'Số lô', 'Hạn dùng'])
+    expect(rows[1]).toEqual([1, 'A1', 'Sữa A', 'Hộp', 3, '', '', ''])
+    expect(rows.flat()).not.toContain(373)
   })
 })
 
@@ -115,6 +123,10 @@ describe('màn Chuyển kho (shop chưa nối kế toán)', () => {
     const part = await screen.findByRole('region', { name: 'Đề nghị điều chuyển' })
     expect(await within(part).findByText('Sữa bột A 800g')).toBeTruthy()
     expect(within(part).getByText('XCKho — Xuất chuyển kho')).toBeTruthy()
+    // [2026-12-04 04:56 PM Võ Hoàng] Không cột "Tồn lúc tạo" / số tồn shop gửi (giả: 25, 120, tổng 145) ở phần đề nghị (đóng góp)
+    expect(within(part).queryByText('Tồn lúc tạo')).toBeNull()
+    expect(within(part).queryByText('25')).toBeNull()
+    expect(within(part).queryByText('145')).toBeNull()
     expect((within(part).getByRole('button', { name: /Sửa phiếu/ }) as HTMLButtonElement).disabled).toBe(false)
     expect(screen.getByText(/phiếu chuyển kho \(HTsoft\) hiện thành dòng riêng/)).toBeTruthy()
     // [2026-12-02 Võ Hoàng] Sửa phiếu ở chi tiết → form sửa trong modal (không rời màn chi tiết); X đóng modal (đóng góp)

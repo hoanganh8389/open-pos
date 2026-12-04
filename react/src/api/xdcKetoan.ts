@@ -2,7 +2,7 @@
 import { uuidv7 } from '@tgs/pos-core'
 import { CORE_BASE, KETOAN_MODULE, request } from './client'
 import { useSession } from './session'
-import type { Product } from './types'
+import type { Product, StockLevel } from './types'
 import type { AdjContext, AdjCreated, AdjDetail, AdjDraft, AdjList, AdjListQuery, AdjProducts, AdjRow } from './khoTonXuat'
 
 // Shop chạy POS React nối kế toán: phiếu xuất điều chỉnh là phiếu BH06 của module `xuat-dieu-chinh` (cùng phiếu kế toán thấy, ghi sổ trừ kho
@@ -48,21 +48,28 @@ export async function xdcContext(signal?: AbortSignal): Promise<AdjContext> {
   return { shop_code: branch(), code_preview: 'Tự cấp khi lưu', reason_options: r.options }
 }
 
-/** Tìm hàng: danh mục của máy bán, rồi ĐVT quy đổi + tồn ở kho mặc định của chi nhánh (module BH06, không giá vốn). */
+/** Tìm hàng: danh mục của máy bán, rồi ĐVT quy đổi ở module BH06 (không giá vốn) + tồn kho bán của chính shop như màn bán (GET /pos/stock). */
+// [2026-12-04 04:56 PM Võ Hoàng] Cột "Tồn" của ô tìm lấy cùng nguồn với màn bán (module pos `/pos/stock` = tồn kế toán ở kho bán, GỒM dòng thẻ kho cũ
+// không ghi kho). Trước đây lấy `stock` của `/xuat-dieu-chinh/hang` — chỉ cộng đúng mã kho (vd CN02-K1 = 164) nên lệch màn bán / MH25
+// (170 = 164 ở CN02-K1 + 6 ở dòng không ghi kho). Đọc tồn lỗi → dùng tồn của BH06 như cũ (đóng góp)
 export async function xdcProducts(query: string, signal?: AbortSignal): Promise<AdjProducts> {
   const found = (await request<Product[]>('/pos/catalog/search', { query: { q: query }, signal })).data.slice(0, 20)
   if (!found.length) return { rows: [] }
+  const skus = found.map((p) => p.sku).join(',')
   const dm = await danhMuc(signal)
-  const hang = (await request<{ items: Hang[] }>(`${M}/hang`, {
-    query: { branchCode: branch(), warehouseCode: dm.defaultWarehouse ?? '', skus: found.map((p) => p.sku).join(',') }, signal,
-  })).data.items
+  const [hang, sale] = await Promise.all([
+    request<{ items: Hang[] }>(`${M}/hang`, { query: { branchCode: branch(), warehouseCode: dm.defaultWarehouse ?? '', skus }, signal }).then((r) => r.data.items),
+    request<StockLevel[]>('/pos/stock', { query: { skus }, signal }).then((r) => r.data).catch(() => null),
+  ])
   const by = new Map(hang.map((h) => [h.sku, h]))
+  const saleBy = sale ? new Map(sale.map((x) => [x.sku, Number(x.available) || 0])) : null
   return {
     rows: found.flatMap((p) => {
       const h = by.get(p.sku)
       if (h && !h.active) return []
       const units = (h?.units ?? [{ unit: p.unitName, ratio: 1 }]).map((u) => ({ unit: u.unit, ratio: u.ratio, is_default: u.ratio === 1 ? 1 : 0 }))
-      return [{ sku: p.sku, name: h?.name || p.name, unit: h?.baseUnit || p.unitName, units, qty: h?.stock ?? 0 }]
+      const qty = saleBy ? (saleBy.get(p.sku) ?? 0) : (h?.stock ?? 0)
+      return [{ sku: p.sku, name: h?.name || p.name, unit: h?.baseUnit || p.unitName, units, qty }]
     }),
   }
 }

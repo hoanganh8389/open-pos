@@ -23,7 +23,6 @@ export function RequestPart({ id, onEdit }: { id: number; onEdit?: (editId: numb
   const h = detail.data?.header
   const items = detail.data?.items ?? []
   const totalQty = items.reduce((s, it) => s + (Number(it.quantity) || 0), 0)
-  const totalStock = items.reduce((s, it) => s + (Number(it.current_stock) || 0), 0)
   const staffName = String(h?.htsoft_staff_name || h?.created_by_name || '').trim()
   const staffId = String(h?.htsoft_staff_id || '').trim()
   const st = requestStatus(h?.status)
@@ -31,7 +30,7 @@ export function RequestPart({ id, onEdit }: { id: number; onEdit?: (editId: numb
   async function exportItems() {
     if (!h) return
     try {
-      await downloadXlsx(`${h.po_code || 'chi-tiet-phieu-chuyen-hang'}.xlsx`, 'Chi tiết', requestItemSheetRows(items), [5, 14, 36, 8, 10, 10, 24, 12, 12])
+      await downloadXlsx(`${h.po_code || 'chi-tiet-phieu-chuyen-hang'}.xlsx`, 'Chi tiết', requestItemSheetRows(items), [5, 14, 36, 8, 10, 24, 12, 12])
     } catch {
       toast.error('Không xuất được Excel.')
     }
@@ -80,14 +79,14 @@ export function RequestPart({ id, onEdit }: { id: number; onEdit?: (editId: numb
                   <TableHead>Tên sản phẩm</TableHead>
                   <TableHead>ĐVT CB</TableHead>
                   <TableHead className="text-right">SL ĐVT CB</TableHead>
-                  <TableHead className="text-right">Tồn lúc tạo</TableHead>
+                  {/* [2026-12-04 04:56 PM Võ Hoàng] Bỏ cột "Tồn lúc tạo": đó là tồn shop gửi — shop nhận không được thấy tồn shop khác (đóng góp) */}
                   <TableHead>Ghi chú</TableHead>
                   <TableHead>Số lô</TableHead>
                   <TableHead>Hạn dùng</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.length === 0 && <EmptyRow colSpan={9}>Không có dòng sản phẩm.</EmptyRow>}
+                {items.length === 0 && <EmptyRow colSpan={8}>Không có dòng sản phẩm.</EmptyRow>}
                 {items.map((it, i) => (
                   <TableRow key={String(it.item_id ?? i)}>
                     <TableCell className="text-muted-foreground">{i + 1}</TableCell>
@@ -95,7 +94,6 @@ export function RequestPart({ id, onEdit }: { id: number; onEdit?: (editId: numb
                     <TableCell>{it.product_name}</TableCell>
                     <TableCell>{it.unit}</TableCell>
                     <TableCell className="text-right">{num(it.quantity)}</TableCell>
-                    <TableCell className="text-right">{num(it.current_stock)}</TableCell>
                     <TableCell>{it.note}</TableCell>
                     <TableCell>{it.lot_no}</TableCell>
                     <TableCell>{it.exp_date ? dmy(it.exp_date) : ''}</TableCell>
@@ -107,7 +105,6 @@ export function RequestPart({ id, onEdit }: { id: number; onEdit?: (editId: numb
                   <TableCell>{items.length}</TableCell>
                   <TableCell colSpan={3} />
                   <TableCell className="text-right">{num(totalQty)}</TableCell>
-                  <TableCell className="text-right">{num(totalStock)}</TableCell>
                   <TableCell colSpan={3} />
                 </TableRow>
               </TableFooter>
