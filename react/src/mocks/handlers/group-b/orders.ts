@@ -178,6 +178,19 @@ function error(code: ErrorCode, status: number, details?: unknown, message?: str
   return { status, body: { ok: false, error: { code, message: message ?? messageFor(code), details } } }
 }
 
+// [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (đóng góp): số quà / hàng được giảm theo chương trình có hạn mức của đơn (fake: số lượng theo ĐVT gửi lên).
+function promoLimitUse(draft: OrderDraft): { policyKey: string; kind: 'gift' | 'discountQty'; qty: number; remaining: number | null }[] {
+  const out: { policyKey: string; kind: 'gift' | 'discountQty'; qty: number; remaining: number | null }[] = []
+  for (const lim of db.promoLimits) {
+    const own = draft.lines.filter((l) => l.policyRef?.key === lim.policyKey)
+    const gift = own.filter((l) => l.isGift && l.policyRef?.line === 'gift').reduce((t, l) => t + l.unitQty, 0)
+    const disc = own.filter((l) => !l.isGift && l.policyRef?.line === 'discount' && (l.promoDiscount ?? 0) > 0).reduce((t, l) => t + (l.promoQty ?? l.unitQty), 0)
+    if (gift > 0) out.push({ policyKey: lim.policyKey, kind: 'gift', qty: gift, remaining: lim.gift.remaining })
+    if (disc > 0) out.push({ policyKey: lim.policyKey, kind: 'discountQty', qty: disc, remaining: lim.discountQty.remaining })
+  }
+  return out
+}
+
 /** `offset`: đổi hàng — đơn phải có phần thanh toán doi_tru đúng bằng số này (tiền hàng trả lại). */
 function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: number } = {}): Outcome {
   const existing = db.orders.get(draft.id)
@@ -195,6 +208,13 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
     if (manualLines.length && !db.manualPromo) return error('VALIDATION_ERROR', 422, { reason: 'POS_MANUAL_DISCOUNT', items: manualLines.map((x) => ({ sku: x.sku })) }, 'Người bán chưa được chọn tặng quà / giảm ngoài CTKM')
     const short = (draft.giftEntitlements ?? []).find((e) => e.given < e.entitled && badReason(e.reason))
     if (short) return error('VALIDATION_ERROR', 422, { field: 'giftEntitlements', policyKey: short.policyKey, sku: short.sku }, 'Hạ quà chương trình phải có lý do')
+  }
+  // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D5 / D8, như module pos — đóng góp): đơn online vượt phần còn lại của hạn mức SL quà / hàng được giảm
+  // → POS_PROMO_QUOTA { policyKey, kind, remaining }; đơn mất mạng gửi bù vẫn nhận. Đơn nhận thì trừ phần còn lại.
+  const limitUse = promoLimitUse(draft)
+  if (!offline) {
+    const over = limitUse.find((u) => u.remaining !== null && u.qty > u.remaining)
+    if (over) return error('VALIDATION_ERROR', 422, { reason: 'POS_PROMO_QUOTA', policyKey: over.policyKey, kind: over.kind, remaining: over.remaining }, 'Chương trình đã hết hạn mức số lượng')
   }
   // Chưa mở ca (đã chốt ca cũ) → không nhận đơn mới. Đơn mang mã ca cũ mà đang có ca mở (gửi lại sau khi tải trang /
   // đổi ca) thì vẫn nhận, tính vào ca đang mở: đơn đó khách đã trả tiền. Đơn offline luôn nhận.
@@ -409,6 +429,12 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
   for (const l of lines) {
     const ref = linePolicyRef(l, promotions)
     if (ref) l.policyRef = ref
+  }
+  // NT-BH-088: trừ phần còn lại của hạn mức số lượng (không xuống dưới 0).
+  for (const u of limitUse) {
+    const lim = db.promoLimits.find((x) => x.policyKey === u.policyKey)
+    const slot = lim?.[u.kind]
+    if (slot && slot.remaining !== null) slot.remaining = Math.max(0, slot.remaining - u.qty)
   }
   // Lượt dùng mã CTKM ghi cùng lúc với đơn (POS cũ: record_voucher_usage sau khi lưu phiếu).
   recordPromotionUsage(promotions.filter((x) => x.viaCoupon).map((x) => x.promotionId), customer?.id)

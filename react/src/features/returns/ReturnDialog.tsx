@@ -174,7 +174,8 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
       const body = draftFor(refundMethod)
       const { data } = await request<ReturnOrder>('/pos/returns', { method: 'POST', body, idempotencyKey: ids.key })
       toast.success(`Đã hoàn ${data.code}: trả khách ${formatVnd(data.refundTotal)}đ`)
-      for (const key of [['orders'], ['returns'], ['stock'], ['shift'], ['dashboard']]) void queryClient.invalidateQueries({ queryKey: key })
+      // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D10): hàng trả trả lại vào hạn mức số lượng → tải lại 'promo-limits' (đóng góp).
+      for (const key of [['orders'], ['returns'], ['stock'], ['shift'], ['dashboard'], ['promo-limits']]) void queryClient.invalidateQueries({ queryKey: key })
       onDone?.(data)
       onClose()
     } catch (e) {

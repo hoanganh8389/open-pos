@@ -227,7 +227,10 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
     const note =
       g.qty < gift.entitled && lowerReason
         ? `Đã hạ ${g.qty}/${gift.entitled} — ${lowerReason}`
-        : gift.cut === 'stock'
+        : // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D6): hết hạn mức chương trình, máy tự hạ quà (đóng góp).
+          gift.limitCut
+          ? `Hết hạn mức chương trình, còn tặng ${g.qty}/${gift.entitled}`
+          : gift.cut === 'stock'
         ? `Tồn quà chỉ đủ ${g.qty}/${gift.entitled}`
         : gift.cut === 'pool'
           ? `Kho quà chung còn ${g.qty}/${gift.entitled}`

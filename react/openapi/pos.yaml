@@ -191,6 +191,36 @@ paths:
                   data: { $ref: '#/components/schemas/PromotionCatalog' }
         '503': { $ref: '#/components/responses/Error' }
 
+  # [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 hạn mức số lượng quà / hàng được giảm (đóng góp)
+  /pos/promo/limits:
+    get:
+      tags: [Danh mục Ⓐ]
+      summary: 'NT-BH-088: phần còn lại của hạn mức SL quà / SL hàng được giảm theo chương trình ở cửa hàng'
+      description: >-
+        Chỉ liệt kê chương trình có hạn mức số lượng. remaining = min(còn lại của mức tổng, còn lại của mức cửa hàng), theo đơn vị gốc;
+        null = không giới hạn. Máy tải cùng khuyến mại, làm mới vài phút một lần, sau mỗi đơn bán / phiếu hoàn và khi bị chặn POS_PROMO_QUOTA;
+        mất mạng dùng số lưu gần nhất. Máy chủ cũ chưa có đường (404) → máy coi như không hạn mức. Không trả ngân sách / giá vốn.
+      parameters:
+        - { name: branch, in: query, description: Mã cửa hàng, schema: { type: string } }
+      responses:
+        '200':
+          description: Hạn mức còn lại
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data:
+                    type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/PromoLimit' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /pos/catalog/search:
     get:
       tags: [Danh mục Ⓐ]
@@ -2477,6 +2507,8 @@ components:
             version: { type: integer, minimum: 1 }
             line: { type: string, enum: [gift, discount] }
         promoDiscount: { $ref: '#/components/schemas/Vnd', description: 'Tiền giảm theo chương trình (gồm thuế) của cả dòng — đúng discounts[].amount Core trả; cần policyRef line discount' }
+        # [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 hạn mức SL hàng được giảm (đóng góp)
+        promoQty: { type: number, minimum: 0, description: 'NT-BH-088: chương trình hết hạn mức SL hàng được giảm — số đơn vị gốc của dòng còn được giảm (promoDiscount đã chia theo tỷ lệ); chỉ gửi khi bị kẹp, không có = cả dòng' }
         promoLots:
           type: array
           maxItems: 50
@@ -2487,6 +2519,23 @@ components:
           maxItems: 50
           description: 'NT-BH-064: lô dự kiến xuất của cả dòng (hạn gần trước) — đúng discounts[].plan Core trả.'
           items: { $ref: '#/components/schemas/LotPart' }
+
+    # [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 hạn mức số lượng quà / hàng được giảm (đóng góp)
+    PromoLimit:
+      type: object
+      required: [policyKey, gift, discountQty]
+      properties:
+        policyKey: { type: string, description: Mã chương trình bán (BH18) }
+        gift:
+          type: object
+          required: [remaining]
+          properties:
+            remaining: { type: [number, 'null'], minimum: 0, description: 'SL quà còn được tặng (đơn vị gốc); null = không giới hạn' }
+        discountQty:
+          type: object
+          required: [remaining]
+          properties:
+            remaining: { type: [number, 'null'], minimum: 0, description: 'SL hàng còn được giảm (đơn vị gốc); null = không giới hạn' }
 
     LotPart:
       type: object
