@@ -3,9 +3,9 @@
 /**
  * GỬI BILL BÁN HÀNG VÀO NHÓM ZALO — sau màn "Kiểm tra hàng trước khi gửi thuế".
  *
- * Màn review có ba lối ra, lối nào cũng gọi vào đây đúng một lần:
+ * Màn review có hai lối ra, lối nào cũng gọi vào đây đúng một lần:
  *
- *   deferred  — bấm "Hủy gửi thuế" (Esc): hoãn, gửi thuế sau
+ * [2026-12-05 08:40 AM Võ Hoàng] Bỏ 'deferred' (hoãn gửi thuế): chốt 01/12 hoá đơn phát hành ngay tại quầy, không hoãn (đóng góp)
  *   no_tax    — đơn không còn dòng nào phải khai (toàn bill Z / bỏ tích hết)
  *   sent      — đã bấm gửi thuế; thành công hay lỗi thì ĐỌC LẠI TỪ SỔ, không
  *               tin trình duyệt
@@ -37,7 +37,7 @@ class TGS_POS_Ajax_Sale_Bill_Zalo
     const NONCE = 'tmd_pos_nonce';
 
     /** Trạng thái thuế client được phép báo lên */
-    const STATES = ['deferred', 'no_tax', 'sent', 'no_review'];
+    const STATES = ['no_tax', 'sent', 'no_review'];
 
     public static function init()
     {
@@ -234,7 +234,7 @@ class TGS_POS_Ajax_Sale_Bill_Zalo
         $out = ['state' => $state, 'invoice_no' => '', 'error' => ''];
 
         $has_tax_lines = !empty($main['items']);
-        if ($state === 'no_tax' || (!$has_tax_lines && $state !== 'deferred')) {
+        if ($state === 'no_tax' || !$has_tax_lines) {
             $out['state'] = 'no_tax';
             return $out;
         }

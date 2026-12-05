@@ -34,8 +34,9 @@ function itemOf(l: OrderLine, i: number): EinvoiceItem {
     sku: l.sku,
     unit_name: l.unitName,
     quantity: l.unitQty,
-    price: l.unitPrice,
-    discount_amount: l.promoDiscount,
+    // [2026-12-05 08:40 AM Võ Hoàng] Như plugin thật: giá review là giá CHƯA VAT sau giảm (amount), thuế để riêng ở tax_amount (đóng góp)
+    price: l.unitQty > 0 ? l.amount / l.unitQty : 0,
+    discount_amount: 0,
     tax_percent: l.taxRate ?? 0,
     is_kct: 0,
     tax_amount: l.taxAmount,
@@ -159,12 +160,17 @@ export const einvoiceHandlers = [
     return HttpResponse.json({ message: 'Phát hành và gửi CQT thành công!', invoice_no: invoiceNo, transaction_uuid: uuidv7() })
   }),
 
-  http.post(wpRestUrl('/einvoice/:id/retry'), ({ params }) => {
+  http.post(wpRestUrl('/einvoice/:id/retry'), async ({ request, params }) => {
     const ledgerId = Number(params.id)
     if (!orderOfLedger(ledgerId)) return restErr({ message: 'Không tìm thấy đơn bán hàng.' })
     const st = db.einvoices.get(ledgerId)
     if (!st) return restErr({ message: 'Đơn chưa phát hành lần nào.' })
+    // [2026-12-05 08:40 AM Võ Hoàng] Như plugin: chưa phát hành xong thì chạy lại cả luồng với dòng loại trừ + người mua gửi kèm (đóng góp)
+    const b = ((await request.json().catch(() => ({}))) ?? {}) as { customer?: Record<string, string>; excludedItemIds?: number[] }
+    db.einvoiceRetries.push({ saleLedgerId: ledgerId, excluded: b.excludedItemIds ?? null })
     if (st.state !== 'done') {
+      if (Array.isArray(b.excludedItemIds)) st.excluded = b.excludedItemIds
+      if (b.customer && Object.keys(b.customer).length) st.buyer = b.customer
       st.state = 'done'
       st.invoiceNo = String(db.nextInvoiceNo++)
     }
