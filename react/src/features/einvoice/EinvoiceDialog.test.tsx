@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CORE_VERSION, cartTotals, uuidv7 } from '@tgs/pos-core'
+import { HttpResponse, http } from 'msw'
+import { CORE_VERSION, cartTotals, formatVnd, uuidv7 } from '@tgs/pos-core'
 import { exchangeTicket } from '@/api/auth'
 import { api } from '@/api/client'
-import { lookupTaxCode, validTaxCode } from '@/api/einvoice'
+import { einvoice, einvoiceSaleUrl, lookupTaxCode, validTaxCode } from '@/api/einvoice'
 import { submitOrder } from '@/api/orders'
 import type { Bootstrap, Order, OrderDraft } from '@/api/types'
 import { buildDraft, customerInvoiceInfo, localBusinessDate } from '@/features/checkout/checkout'
@@ -13,9 +14,10 @@ import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
 import { afterPayEinvoiceOrder } from './autoOpen'
 import { EinvoiceDialog } from './EinvoiceDialog'
+import { sendTaxInBackground } from './sendInBackground'
 
 // NT-BH-034: màn "Khách xuất hoá đơn" làm y POS cũ — tự mở sau thanh toán, điền sẵn khách, tra MST, luật bắt buộc, in bill
-// trước + phát hành ngầm (email PDF, Zalo), huỷ gửi thuế, dưới 24 tháng bấm 2 lần, Viettel từ chối MST → mở lại form.
+// trước + phát hành ngầm (email PDF, Zalo), không hoãn (chốt 01/12), dưới 24 tháng bấm 2 lần, Viettel từ chối MST → mở lại form.
 
 let boot: Bootstrap
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -161,17 +163,76 @@ describe('Gửi thuế & in bill — in trước, phát hành ngầm', () => {
     expect(db.einvoiceEmails).toEqual([])
   })
 
-  it('"Hủy gửi thuế" (Esc): bill in, không phát hành, báo Zalo hoãn — đơn chờ gửi sau', async () => {
+  // [2026-12-05 08:40 AM Võ Hoàng] Chốt 01/12: phát hành ngay tại quầy — không còn "Hủy gửi thuế"; Esc / bấm ngoài không hoãn (đóng góp)
+  it('sau thanh toán: không có nút "Hủy gửi thuế", Esc / bấm ra ngoài KHÔNG đóng, không in, không báo Zalo hoãn', async () => {
     const o = await sell()
     const onPrint = vi.fn()
     const onClose = vi.fn()
     open(o, { onPrint, onClose })
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: /Hủy gửi thuế/ }))
+    expect(screen.queryByRole('button', { name: /Hủy gửi thuế/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /lỗi kỹ thuật/ })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(onPrint).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(db.zaloNotifies).toEqual([])
+    expect(db.einvoices.size).toBe(0)
+    // Người mua để trống → Enter phát hành "Khách lẻ".
+    fireEvent.click(screen.getByRole('button', { name: /Gửi thuế & in bill/ }))
+    expect(onPrint).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(db.einvoices.get(ledgerOf(o))?.state).toBe('done'))
+    expect(db.einvoices.get(ledgerOf(o))!.buyer).toEqual({})
+  })
+
+  it('mở tay (từ màn Đơn hàng): Esc / nút Đóng vẫn đóng được, không in', async () => {
+    const o = await sell()
+    const onClose = vi.fn()
+    open(o, { onClose })
+    await ready(/^Gửi thuế$/)
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }))
+    expect(onClose).toHaveBeenCalledTimes(2)
+    expect(db.einvoices.size).toBe(0)
+  })
+
+  it('lỗi kỹ thuật (không đọc được đơn): chỉ khi đó mới có "In bill & đóng" — in bill, đóng, không báo Zalo', async () => {
+    const o = await sell()
+    server.use(http.get(einvoiceSaleUrl(), () => HttpResponse.json({ message: 'x' }, { status: 500 })))
+    const onPrint = vi.fn()
+    const onClose = vi.fn()
+    open(o, { onPrint, onClose })
+    const btn = await screen.findByRole('button', { name: /In bill & đóng \(lỗi kỹ thuật\)/ })
+    fireEvent.click(btn)
     expect(onPrint).toHaveBeenCalledTimes(1)
     expect(onClose).toHaveBeenCalledTimes(1)
-    await waitFor(() => expect(db.zaloNotifies).toEqual([expect.objectContaining({ saleLedgerId: ledgerOf(o), taxState: 'deferred' })]))
-    expect(db.einvoices.size).toBe(0)
+    expect(db.zaloNotifies).toEqual([])
+  })
+
+  it('"Tổng thanh toán (gồm VAT)" = tiền hàng chưa VAT + thuế GTGT = số khách trả', async () => {
+    const o = await sell()
+    open(o, { onPrint: () => {} })
+    await ready()
+    const net = o.lines.reduce((t, l) => t + l.amount, 0)
+    const vat = o.lines.reduce((t, l) => t + l.taxAmount, 0)
+    expect(vat).toBeGreaterThan(0)
+    expect(screen.getByText('Tổng thanh toán (gồm VAT)')).toBeInTheDocument()
+    expect(screen.getByTestId('einvoice-total')).toHaveTextContent(formatVnd(net + vat))
+    expect(screen.getByTestId('einvoice-total')).toHaveTextContent(formatVnd(o.total))
+    expect(screen.getByText('Tiền hàng chưa VAT').nextSibling).toHaveTextContent(formatVnd(net))
+  })
+
+  it('tự gửi lại (lần trước dở dang) mang đúng dòng đã bỏ chọn như lần đầu', async () => {
+    const o = await sell()
+    const id = (await einvoice.sale(o.id)).saleLedgerId!
+    db.einvoices.set(id, { state: 'cqt_error', buyer: {}, excluded: [] })
+    const r = await sendTaxInBackground({ order: o, saleLedgerId: id, buyer: {}, customer: { customer_name: 'An' }, excludedItemIds: [90001, 90002] })
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
+    expect(db.einvoiceRetries).toEqual([{ saleLedgerId: id, excluded: [90001, 90002] }])
+    expect(db.einvoices.get(id)).toMatchObject({ state: 'done', excluded: [90001, 90002], buyer: { customer_name: 'An' } })
   })
 
   it('hàng chính dưới 24 tháng: bấm lần 1 cảnh báo, lần 2 mới gửi', async () => {

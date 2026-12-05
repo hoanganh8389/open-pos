@@ -31,13 +31,17 @@ async function openRealSale(page: Page) {
   await expect(page.getByText(/chưa nối API/)).toHaveCount(0)
 }
 
-/** NT-BH-034: shop có plugin Viettel tự mở màn "Khách xuất hoá đơn" sau thanh toán — bài này không xét hoá đơn: Hủy gửi thuế (Esc). */
+/**
+ * NT-BH-034: shop có plugin Viettel tự mở màn "Khách xuất hoá đơn" sau thanh toán — bài này không xét hoá đơn.
+ * [2026-12-05 08:40 AM Võ Hoàng] Chốt 01/12: không còn "Hủy gửi thuế (Esc)" — để trống người mua, bấm "Gửi thuế & in bill" (Khách lẻ) (đóng góp)
+ */
 async function skipEinvoice(page: Page) {
   const einvoice = page.getByRole('dialog').filter({ hasText: 'Khách xuất hoá đơn' })
   const result = page.getByRole('dialog').filter({ hasText: 'Đã chốt đơn' })
   await expect(einvoice.or(result).first()).toBeVisible({ timeout: 20_000 })
   if (await einvoice.isVisible()) {
-    await page.keyboard.press('Escape')
+    await expect(einvoice.getByText(/^Dòng gửi thuế \(\d+\/\d+\)$/)).toBeVisible({ timeout: 20_000 })
+    await einvoice.getByRole('button', { name: 'Gửi thuế & in bill (Enter)' }).click()
     await expect(einvoice).toBeHidden()
   }
 }

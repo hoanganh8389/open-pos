@@ -211,8 +211,10 @@ export const einvoice = {
     )
   },
 
-  async retry(saleLedgerId: number, customer: EinvoiceCustomerOverride): Promise<EinvoiceIssueResult> {
-    return toResult(await viaRest<IssueData>(`/einvoice/${saleLedgerId}/retry`, { customer }))
+  // [2026-12-05 08:40 AM Võ Hoàng] Gửi lại mang ĐÚNG danh sách dòng thu ngân đã bỏ chọn như lần phát hành đầu — trước đây thiếu nên
+  // lần tự gửi lại đưa cả quà đã bỏ lên hoá đơn / bị chặn cả đơn (kiểm 04/12, lỗi 1) (đóng góp)
+  async retry(saleLedgerId: number, customer: EinvoiceCustomerOverride, excludedItemIds: number[]): Promise<EinvoiceIssueResult> {
+    return toResult(await viaRest<IssueData>(`/einvoice/${saleLedgerId}/retry`, { customer, excludedItemIds }))
   },
 }
 
@@ -311,7 +313,8 @@ export async function sendInvoiceEmail(saleLedgerId: number, email: string): Pro
   }
 }
 
-export type ZaloTaxState = 'sent' | 'deferred' | 'no_tax' | 'no_review'
+// [2026-12-05 08:40 AM Võ Hoàng] Bỏ 'deferred' (hoãn gửi thuế) — không còn đường hoãn phát hành (chốt 01/12) (đóng góp)
+export type ZaloTaxState = 'sent' | 'no_tax' | 'no_review'
 
 /** Báo bill của đơn vào nhóm Zalo kế toán (tgs_audit_log). Chạy nền, nuốt lỗi — không bao giờ chặn in bill. */
 export function notifySaleBillZalo(saleLedgerId: number | null | undefined, taxState: ZaloTaxState, clientError = ''): Promise<void> {

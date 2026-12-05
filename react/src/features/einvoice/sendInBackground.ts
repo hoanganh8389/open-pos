@@ -32,7 +32,8 @@ export async function sendTaxInBackground(s: BackgroundSend): Promise<EinvoiceIs
   let r: EinvoiceIssueResult
   try {
     r = await einvoice.issue({ saleLedgerId: s.saleLedgerId, customer: s.customer, excludedItemIds: s.excludedItemIds, forceUnder24: true })
-    if (!r.ok && r.requiresRetry) r = await einvoice.retry(s.saleLedgerId, s.customer)
+    // [2026-12-05 08:40 AM Võ Hoàng] Gửi lại kèm dòng đã bỏ chọn — hoá đơn chỉ gồm đúng các dòng thu ngân tích (lỗi 1, kiểm 04/12) (đóng góp)
+    if (!r.ok && r.requiresRetry) r = await einvoice.retry(s.saleLedgerId, s.customer, s.excludedItemIds)
   } catch (e) {
     r = { ok: false, message: e instanceof ApiError ? e.message : 'Không thể gửi dữ liệu lên cục thuế.' }
   }
@@ -49,7 +50,7 @@ export async function sendTaxInBackground(s: BackgroundSend): Promise<EinvoiceIs
     toast.error(`${label}: cơ quan thuế từ chối thông tin người mua — ${r.message}`)
     s.onBuyerError(reopen, `Cơ quan thuế từ chối thông tin người mua: ${r.message} Sửa lại rồi gửi tiếp.`)
   } else {
-    toast.error(`${label}: gửi thuế CHƯA thành công — ${r.message} Cứ bán tiếp, gửi lại sau ở màn Đơn hàng (mở đơn → nút Hoá đơn điện tử).`)
+    toast.error(`${label}: gửi thuế CHƯA thành công — ${r.message} Cứ bán tiếp, gửi lại ở màn Danh sách gửi hóa đơn thuế hoặc màn Đơn hàng (mở đơn → nút Hoá đơn điện tử).`)
   }
   await notifySaleBillZalo(s.saleLedgerId, 'sent', r.ok ? '' : r.message)
   return r
