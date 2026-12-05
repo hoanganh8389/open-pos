@@ -136,6 +136,8 @@ function createDb() {
     nextInvoiceNo: 1001,
     /** 🧪 NT-BH-034: email PDF hoá đơn đã gửi, tin Zalo kế toán, tra MST (mã → doanh nghiệp; không có = không tồn tại), lỗi người mua giả. */
     einvoiceEmails: [] as { saleLedgerId: number; to: string }[],
+    // [2026-12-05 08:40 AM Võ Hoàng] Lần gửi lại hoá đơn (REST retry) và danh sách dòng loại trừ kèm theo (null = không gửi) (đóng góp)
+    einvoiceRetries: [] as { saleLedgerId: number; excluded: number[] | null }[],
     zaloNotifies: [] as { saleLedgerId: number; taxState: string; clientError: string }[],
     taxRegistry: new Map<string, { company_name: string; address: string; status: string }>([
       ['0101234567', { company_name: 'CÔNG TY TNHH THỬ NGHIỆM', address: '1 Phố Thử, Hà Nội', status: 'Đang hoạt động' }],

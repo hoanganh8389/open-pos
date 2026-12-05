@@ -86,7 +86,8 @@ describe('hoá đơn điện tử', () => {
     expect(await einvoice.issue({ saleLedgerId: s.saleLedgerId!, customer: {}, excludedItemIds: [], forceUnder24: false })).toMatchObject({ ok: false, step: 'send_cqt' })
     setScenarios([])
     expect(await einvoice.issue({ saleLedgerId: s.saleLedgerId!, customer: {}, excludedItemIds: [], forceUnder24: false })).toMatchObject({ ok: false, requiresRetry: true })
-    expect(await einvoice.retry(s.saleLedgerId!, {})).toMatchObject({ ok: true, invoiceNo: '1001' })
+    expect(await einvoice.retry(s.saleLedgerId!, {}, [])).toMatchObject({ ok: true, invoiceNo: '1001' })
+    expect(db.einvoiceRetries).toEqual([{ saleLedgerId: s.saleLedgerId, excluded: [] }])
   })
 
   it('MST: 10 số, 10 số + 3 số chi nhánh; trống được', () => {
