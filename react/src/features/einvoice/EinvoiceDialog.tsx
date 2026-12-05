@@ -18,7 +18,9 @@ import { sendTaxInBackground } from './sendInBackground'
 // • Thanh toán xong ở shop có plugin Viettel: máy bán tự mở màn này (`onPrint` có), điền sẵn khách của đơn.
 //   "Gửi thuế & in bill" (Enter): kiểm luật người mua → hàng chính dưới 24 tháng thì bấm lần hai → in bill NGAY, đóng màn,
 //   phát hành chạy ngầm (sendInBackground: lưu người mua ở đơn PG, phát hành + gửi CQT, email PDF, Zalo).
-//   "Hủy gửi thuế" (Esc): in bill, đơn chờ gửi sau (màn Đơn hàng → Hoá đơn điện tử), báo Zalo "hoãn".
+// [2026-12-05 08:40 AM Võ Hoàng] Bỏ "Hủy gửi thuế" (chốt 01/12: phát hành ngay tại quầy, không hoãn). Sau thanh toán Esc / bấm ra
+//   ngoài KHÔNG làm gì; để trống người mua thì Enter phát hành "Khách lẻ". Chỉ khi lỗi kỹ thuật (không đọc được đơn) mới có nút
+//   "In bill & đóng" — đơn gửi lại ở màn Danh sách gửi hóa đơn thuế / Đơn hàng. Không báo Zalo "hoãn" (đóng góp)
 // • Mở tay từ màn kết quả / Đơn hàng (không có `onPrint`): cùng màn, nút "Gửi thuế", Esc = đóng.
 // • Viettel từ chối người mua / MST: `onBuyerError` mở lại màn với câu báo, sửa rồi gửi tiếp.
 // Tra MST: nút "Tra cứu" + tự tra khi rời ô (đường tra + bộ nhớ đệm của website); tự điền, khoá Tên công ty / Địa chỉ.
@@ -26,7 +28,7 @@ import { sendTaxInBackground } from './sendInBackground'
 type Props = {
   order: Order | null
   onClose: () => void
-  /** Có = mở sau thanh toán: in bill trước khi gửi thuế / khi huỷ gửi thuế. */
+  /** Có = mở sau thanh toán: in bill trước khi gửi thuế (không có đường hoãn). */
   onPrint?: () => void
   /** Câu báo khi mở lại để sửa người mua (Viettel từ chối). */
   message?: string
@@ -34,12 +36,15 @@ type Props = {
 }
 
 export function EinvoiceDialog({ order, onClose, onPrint, message, onBuyerError }: Props) {
-  // Esc / bấm ra ngoài: ở luồng sau thanh toán = "Hủy gửi thuế" (vẫn in bill); mở tay = đóng.
-  const cancelRef = useRef<() => void>(onClose)
+  // [2026-12-05 08:40 AM Võ Hoàng] Esc / bấm ra ngoài / nút X: mở tay = đóng; sau thanh toán = KHÔNG làm gì (không hoãn phát hành) (đóng góp)
+  const afterPay = !!onPrint
+  const keep = (e: Event) => {
+    if (afterPay) e.preventDefault()
+  }
   return (
-    <Dialog open={order !== null} onOpenChange={(o) => !o && cancelRef.current()}>
-      <DialogContent className="sm:max-w-3xl">
-        {order && <Panel key={order.id} order={order} onClose={onClose} onPrint={onPrint} message={message} onBuyerError={onBuyerError} cancelRef={cancelRef} />}
+    <Dialog open={order !== null} onOpenChange={(o) => !o && !afterPay && onClose()}>
+      <DialogContent className="sm:max-w-3xl" showCloseButton={!afterPay} onEscapeKeyDown={keep} onInteractOutside={keep}>
+        {order && <Panel key={order.id} order={order} onClose={onClose} onPrint={onPrint} message={message} onBuyerError={onBuyerError} />}
       </DialogContent>
     </Dialog>
   )
@@ -47,6 +52,8 @@ export function EinvoiceDialog({ order, onClose, onPrint, message, onBuyerError 
 
 const MAX_WAIT = 5
 type Line = EinvoiceItem & ItemClass
+/** Tiền hàng chưa VAT sau chiết khấu của một dòng (giá review là giá chưa VAT). */
+const lineNet = (l: Pick<EinvoiceItem, 'price' | 'quantity' | 'discount_amount'>) => Math.max(0, l.price * l.quantity - l.discount_amount)
 
 function initialForm(o: Order): BuyerForm {
   const b = o.invoiceBuyer ?? {}
@@ -62,7 +69,7 @@ function initialForm(o: Order): BuyerForm {
   }
 }
 
-function Panel({ order, onClose, onPrint, message, onBuyerError, cancelRef }: Required<Pick<Props, 'onClose'>> & Omit<Props, 'order' | 'onClose'> & { order: Order; cancelRef: { current: () => void } }) {
+function Panel({ order, onClose, onPrint, message, onBuyerError }: Required<Pick<Props, 'onClose'>> & Omit<Props, 'order' | 'onClose'> & { order: Order }) {
   const [sale, setSale] = useState<EinvoiceSale | null>(null)
   const [review, setReview] = useState<EinvoiceReview | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -124,7 +131,10 @@ function Panel({ order, onClose, onPrint, message, onBuyerError, cancelRef }: Re
     address: !!(lookup?.found && lookup.info?.address.trim()),
   }
   const toSend = lines.filter((l) => !l.excluded)
-  const sendTotal = toSend.reduce((t, l) => t + Math.max(0, l.price * l.quantity - l.discount_amount), 0)
+  // [2026-12-05 08:40 AM Võ Hoàng] Tổng hoá đơn = tiền hàng chưa VAT + thuế GTGT của dòng gửi = số khách trả (trước chỉ hiện tiền chưa VAT) (đóng góp)
+  const netTotal = toSend.reduce((t, l) => t + lineNet(l), 0)
+  const vatTotal = toSend.reduce((t, l) => t + Math.max(0, Number(l.tax_amount) || 0), 0)
+  const sendTotal = netTotal + vatTotal
   const hasUnder24 = !!review?.has_under24_main
 
   function set(k: keyof BuyerForm, v: string) {
@@ -160,18 +170,14 @@ function Panel({ order, onClose, onPrint, message, onBuyerError, cancelRef }: Re
     onPrint?.()
   }
 
-  function cancel() {
-    if (afterPay) {
-      printBill()
-      void notifySaleBillZalo(sale?.saleLedgerId, 'deferred')
-      toast.info('Đã hoãn gửi thuế. Đơn vẫn lưu đầy đủ — vào màn Đơn hàng (mở đơn → nút Hoá đơn điện tử) để gửi lại khi cần.')
-    }
+  // [2026-12-05 08:40 AM Võ Hoàng] Lối ra duy nhất không phát hành ở luồng sau thanh toán: LỖI KỸ THUẬT (không đọc được đơn / bản sao
+  // chưa về sau MAX_WAIT lần). In bill, đóng; đơn nằm ở màn Danh sách gửi hóa đơn thuế / Đơn hàng để gửi lại. Không báo Zalo (đóng góp)
+  const techFail = !!loadError || (!!sale && !sale.mirrored && tries >= MAX_WAIT)
+  function closeOnTechFail() {
+    printBill()
+    toast.warning(`Đơn ${order.code}: chưa phát hành được hoá đơn do lỗi kỹ thuật. Bill đã in — gửi lại ở màn Danh sách gửi hóa đơn thuế hoặc màn Đơn hàng.`)
     onClose()
   }
-  // Esc / bấm ra ngoài hộp gọi đúng "Hủy gửi thuế" của màn đang mở.
-  useEffect(() => {
-    cancelRef.current = cancel
-  })
 
   function send(e?: FormEvent) {
     e?.preventDefault()
@@ -302,7 +308,7 @@ function Panel({ order, onClose, onPrint, message, onBuyerError, cancelRef }: Re
                           {l.lockReason && l.lockReason !== 'paid' && <span className="ml-2 text-xs text-muted-foreground">{LOCK_LABEL[l.lockReason]}</span>}
                         </span>
                       </label>
-                      <span>{formatVnd(Math.max(0, l.price * l.quantity - l.discount_amount))}</span>
+                      <span>{formatVnd(lineNet(l))}</span>
                     </li>
                   ))}
                 </ul>
@@ -323,18 +329,22 @@ function Panel({ order, onClose, onPrint, message, onBuyerError, cancelRef }: Re
             {form.phone?.trim() && <p>SĐT: {form.phone}</p>}
             {form.email?.trim() && <p>Email: {form.email}</p>}
             <ul className="mt-2 space-y-0.5 border-t pt-1">
-              {toSend.map((l) => <li key={l.item_id} className="flex justify-between gap-2"><span className="truncate">{l.name} × {l.quantity}</span><span>{formatVnd(Math.max(0, l.price * l.quantity - l.discount_amount))}</span></li>)}
+              {toSend.map((l) => <li key={l.item_id} className="flex justify-between gap-2"><span className="truncate">{l.name} × {l.quantity}</span><span>{formatVnd(lineNet(l))}</span></li>)}
             </ul>
-            <p className="flex justify-between border-t pt-1 font-medium"><span>Tổng</span><span>{formatVnd(sendTotal)}</span></p>
+            <p className="flex justify-between border-t pt-1"><span>Tiền hàng chưa VAT</span><span>{formatVnd(netTotal)}</span></p>
+            <p className="flex justify-between"><span>Thuế GTGT</span><span>{formatVnd(vatTotal)}</span></p>
+            <p className="flex justify-between font-medium"><span>Tổng thanh toán (gồm VAT)</span><span data-testid="einvoice-total">{formatVnd(sendTotal)}</span></p>
             {!form.name?.trim() && !form.taxCode?.trim() && <p className="text-muted-foreground">Không có tên người mua → hoá đơn ghi "{RETAIL_BUYER_LABEL}".</p>}
           </aside>
         </div>
       )}
 
       <DialogFooter className="mt-3 gap-2">
-        <Button type="button" variant="outline" onClick={cancel}>
-          {afterPay ? 'Hủy gửi thuế (Esc)' : 'Đóng'}
-        </Button>
+        {!afterPay ? (
+          <Button type="button" variant="outline" onClick={onClose}>Đóng</Button>
+        ) : techFail ? (
+          <Button type="button" variant="outline" onClick={closeOnTechFail}>In bill &amp; đóng (lỗi kỹ thuật)</Button>
+        ) : null}
         <Button type="submit" disabled={!review || !sale?.saleLedgerId || looking}>
           {afterPay ? 'Gửi thuế & in bill (Enter)' : 'Gửi thuế'}
         </Button>

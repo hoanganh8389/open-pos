@@ -13,7 +13,7 @@
  *   POST /einvoice/{saleLedgerId}/email        { email }     ← send_email        / tgs_viettel_pos_send_invoice_email
  *   POST /einvoice/{saleLedgerId}/email-portal { emails[] }  ← send_email_portal / tgs_viettel_pos_send_invoice_email_portal
  *   POST /einvoice/{saleLedgerId}/issue  { customer, excludedItemIds, forceUnder24 } ← issue / tgs_viettel_send_from_sale
- *   POST /einvoice/{saleLedgerId}/retry  { customer }        ← retry             / tgs_viettel_pos_retry_invoice
+ *   POST /einvoice/{saleLedgerId}/retry  { customer, excludedItemIds } ← retry   / tgs_viettel_pos_retry_invoice
  *
  * Thành công: 200 + đúng `data` của AJAX (khoá snake_case như cũ). Thất bại: lỗi REST `einvoice_failed`, HTTP theo handler
  * (không đặt → 422), `data.details` = nguyên `data` của AJAX (message, step, need_confirm, under24_skus, requires_retry...).
@@ -81,7 +81,12 @@ final class TGS_POS_Einvoice_Rest
             'methods' => 'POST',
             'callback' => [__CLASS__, 'retry'],
             'permission_callback' => $perm,
-            'args' => ['customer' => ['type' => 'object', 'default' => []]],
+            // [2026-12-05 08:40 AM Võ Hoàng] Gửi lại nhận cùng danh sách dòng loại trừ như lần phát hành đầu (lỗi 1, kiểm 04/12).
+            // Không gửi khoá này (máy bán cũ) → plugin tự lấy lại danh sách đã dùng ở lần phát hành trước (đóng góp)
+            'args' => [
+                'customer' => ['type' => 'object', 'default' => []],
+                'excludedItemIds' => ['type' => 'array', 'items' => ['type' => 'integer']],
+            ],
         ]);
     }
 
@@ -244,13 +249,18 @@ final class TGS_POS_Einvoice_Rest
     /** @param WP_REST_Request $r */
     public static function retry($r)
     {
-        if (self::service_ready('retry')) {
-            return self::call_service('retry', [(int) $r['saleLedgerId'], ['customer_override' => self::customer_override($r['customer'])]]);
+        $options = ['customer_override' => self::customer_override($r['customer'])];
+        $fields = ['sale_ledger_id' => (int) $r['saleLedgerId'], 'customer_override' => $options['customer_override']];
+        // [2026-12-05 08:40 AM Võ Hoàng] Chuyển tiếp dòng thu ngân đã bỏ chọn (kể cả danh sách rỗng) — chỉ bỏ khoá khi máy bán không gửi (đóng góp)
+        if ($r->has_param('excludedItemIds')) {
+            $excluded = array_values(array_filter(array_map('intval', (array) $r['excludedItemIds'])));
+            $options['excluded_item_ids'] = $excluded;
+            $fields['excluded_item_ids'] = wp_json_encode($excluded);
         }
-        return self::run('tgs_viettel_pos_retry_invoice', [
-            'sale_ledger_id' => (int) $r['saleLedgerId'],
-            'customer_override' => self::customer_override($r['customer']),
-        ]);
+        if (self::service_ready('retry')) {
+            return self::call_service('retry', [(int) $r['saleLedgerId'], $options]);
+        }
+        return self::run('tgs_viettel_pos_retry_invoice', $fields);
     }
 }
 

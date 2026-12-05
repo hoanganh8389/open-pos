@@ -188,23 +188,23 @@ test.describe.serial('hoá đơn điện tử tại quầy — thật (NT-BH-034
     expect(pr[0]!, 'bill in trước khi website trả lời phát hành').toBeLessThanOrEqual(iss.done)
   })
 
-  test('Hủy gửi thuế (Esc): bill in, đơn chờ gửi sau', async ({ page }) => {
+  // [2026-12-05 08:40 AM Võ Hoàng] Chốt 01/12: không hoãn phát hành — Esc không đóng màn, không có nút "Hủy gửi thuế". Đơn chưa phát
+  // hành do gián đoạn (rời màn / mất kết nối) vẫn gửi lại được ở màn Đơn hàng (bài sau) (đóng góp)
+  test('Esc sau thanh toán KHÔNG hoãn: màn vẫn mở, không phát hành, không báo Zalo', async ({ page }) => {
     await openRealSale(page)
     const { order, dialog } = await sellAndAutoOpen(page, SKU.kun)
+    await expect(dialog.getByRole('button', { name: /Hủy gửi thuế/ })).toHaveCount(0)
     await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
-    await expect(page.getByText(/Đã hoãn gửi thuế/)).toBeVisible()
-    const z = await waitAjax(page, 'tgs_pos_sale_bill_zalo_notify', 1, 30_000)
-    const pr = await prints(page)
-    expect(pr.length, 'bill phải in khi hoãn').toBeGreaterThan(0)
+    await page.waitForTimeout(500)
+    await expect(dialog).toBeVisible()
     const log = await ajaxLog(page)
-    expect(log.filter((a) => a.action === 'tgs_viettel_send_from_sale')).toHaveLength(0)
-    dump('order-B-esc', { order, prints: pr, zalo: z, ajax: log })
-    deferred = order
+    expect(log.filter((a) => a.action === 'tgs_viettel_send_from_sale' || a.action === 'tgs_pos_sale_bill_zalo_notify')).toHaveLength(0)
+    dump('order-B-esc', { order, ajax: log })
+    deferred = order // gián đoạn (rời màn) — đơn chưa phát hành, mở lại ở màn Đơn hàng
   })
 
-  test('mở lại đơn hoãn từ Đơn hàng · CCCD cần email · Viettel từ chối người mua → form mở lại · gửi được', async ({ page }) => {
-    test.skip(!deferred, 'bài hoãn không chạy được')
+  test('mở lại đơn chưa phát hành từ Đơn hàng · CCCD cần email · Viettel từ chối người mua → form mở lại · gửi được', async ({ page }) => {
+    test.skip(!deferred, 'bài Esc không chạy được')
     await page.goto('./orders')
     const row = page.getByRole('row').filter({ hasText: deferred!.code })
     await expect(row).toBeVisible({ timeout: 30_000 })

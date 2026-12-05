@@ -230,6 +230,9 @@ final class TGS_POS_Order_Mapper
             'promotion_type' => null,
         ];
         if (!empty($l['policyRef'])) $meta['policy_ref'] = $l['policyRef'];
+        // [2026-12-05 08:40 AM Võ Hoàng] Ô "Gửi lên thuế" CHỤP LÚC BÁN (OrderLine.sendTax của Core) — hoá đơn đọc ô này trước, không
+        // đọc danh mục hiện tại (lỗi 7, kiểm 04/12). Đơn cũ không có thì để trống: plugin hoá đơn mới đọc danh mục (đóng góp)
+        if (array_key_exists('sendTax', $l) && $l['sendTax'] !== null) $meta['send_tax'] = !empty($l['sendTax']) ? 1 : 0;
         return [
             'ledger_role' => $role,
             'local_product_name_id' => (int) $cat->global_product_name_id,
