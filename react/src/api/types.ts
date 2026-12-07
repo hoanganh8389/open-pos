@@ -77,6 +77,8 @@ export type CorePolicy = S['CorePolicy']
 export type CorePolicyList = S['CorePolicyList']
 export type CskhRow = S['CskhRow']
 export type CskhReport = S['CskhReport']
+// [2026-12-07 05:30 PM Võ Hoàng] phiếu BH10 kế toán lập trên màn Đơn hàng (đóng góp)
+export type WpKetoanOrder = S['WpKetoanOrder']
 export type StoreSettings = S['StoreSettings']
 export type StoreSettingsDraft = S['StoreSettingsDraft']
 export type ShopTheme = S['ShopTheme']
