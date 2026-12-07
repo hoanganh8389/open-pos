@@ -107,7 +107,7 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
             </DialogTitle>
             <DialogDescription>
               {o
-                ? `${shortTime(o.createdAt)} · ${o.customer.id ? `${o.customer.name} · ${o.customer.phone}` : 'Khách lẻ'} · Nguồn: ${sourceName(o)}`
+                ? `${shortTime(o.createdAt)} · ${o.customer.id || o.customer.phone ? `${o.customer.name || o.customer.phone} · ${o.customer.phone}` : 'Khách lẻ'} · Nguồn: ${sourceName(o)}`
                 : 'Đang tải…'}
             </DialogDescription>
           </DialogHeader>
