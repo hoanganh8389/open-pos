@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ApiError, api, request, type Query } from '../client'
 import type { Customer, Dashboard, Order, PageMeta, Returnable, ReturnOrder, ShiftSummary } from '../types'
+import { KETOAN_SOURCE, fetchKetoanOrders, mergeOrders, wantsKetoan, wantsPos } from '../ketoanOrders'
 
 // Hook dữ liệu của các màn sau bán (Đơn hàng, Hoàn hàng, Khách hàng, Tổng quan, Chốt ca).
 
@@ -36,14 +37,21 @@ async function fetchAllPages<T>(path: string, q: Query, signal: AbortSignal) {
   return { items, meta, truncated: items.length < (meta?.total ?? 0) }
 }
 
-/** Mọi đơn trong khoảng lọc (màn Đơn hàng lọc theo cột trên máy). */
+/**
+ * Mọi đơn trong khoảng lọc (màn Đơn hàng lọc theo cột trên máy). [2026-12-07 05:30 PM Võ Hoàng] Gộp thêm phiếu BH10 Bán lẻ kế toán lập
+ * của shop (REST website, nguồn "Kế toán", chỉ xem, không cộng chân bảng); website lỗi → chỉ đơn máy bán (đóng góp)
+ */
 export function useAllOrders(f: Omit<OrderFilters, 'page' | 'q'>) {
   const q = clean({ ...f, pageSize: 200 })
   return useQuery({
     queryKey: ['orders', 'all', q],
     queryFn: async ({ signal }) => {
-      const { items, meta, truncated } = await fetchAllPages<Order>('/pos/reports/orders', q, signal)
-      return { orders: items, meta, truncated }
+      const posQ = clean({ ...q, saleSource: f.saleSource === KETOAN_SOURCE ? undefined : f.saleSource })
+      const [pos, ketoan] = await Promise.all([
+        wantsPos(f) ? fetchAllPages<Order>('/pos/reports/orders', posQ, signal) : Promise.resolve({ items: [] as Order[], meta: undefined as PageMeta | undefined, truncated: false }),
+        wantsKetoan(f) ? fetchKetoanOrders({ from: f.from, to: f.to }, signal) : Promise.resolve([] as Order[]),
+      ])
+      return { orders: mergeOrders(pos.items, ketoan, f), meta: pos.meta, truncated: pos.truncated }
     },
     placeholderData: keepPreviousData,
   })

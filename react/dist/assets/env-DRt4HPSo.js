@@ -1,0 +1,1 @@
+var e=`mock`,t=``.split(`,`).map(e=>e.trim()).filter(Boolean);export{t as n,e as t};

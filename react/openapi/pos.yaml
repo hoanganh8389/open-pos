@@ -937,6 +937,27 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/TrainingList' } } }
         '403': { $ref: '#/components/responses/WpError' }
 
+  # [2026-12-07 05:30 PM Võ Hoàng] Màn Đơn hàng: phiếu BH10 Bán lẻ kế toán lập, đã duyệt (bản sao cầu nối ghi ở local_ledger) — chỉ xem (đóng góp)
+  /tgs-pos/v1/ketoan-orders:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — màn sau bán]
+      summary: Phiếu bán kế toán lập (BH10 Bán lẻ, đã duyệt) của shop theo ngày phiếu — gộp vào màn Đơn hàng, nguồn Kế toán, không cộng chân bảng
+      description: >-
+        TGS_POS_Ketoan_Orders_Rest đọc bản sao local_ledger mà cầu nối ghi khi nhận phieu-ban.doc.recorded (bỏ duyệt → xoá mềm, duyệt
+        lại → ghi đè). Bán buôn, phiếu trả BH11, đơn máy bán không có ở đây. Không có bảng / bản sao → mảng rỗng.
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date }, description: Mặc định hôm nay }
+        - { name: to, in: query, schema: { type: string, format: date }, description: 'Mặc định = from; tối đa 92 ngày' }
+      responses:
+        '200':
+          description: Các phiếu, mới nhất trước
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/WpKetoanOrder' } } } }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+        '422': { $ref: '#/components/responses/WpError' }
+
   # [2026-11-25 Võ Hoàng] REST của WP (tgs_pos, namespace tgs-pos/v1) cho ba màn React thay trang cũ. Gốc /wp-json, cookie đăng
   # nhập + nonce `wp_rest` (X-WP-Nonce), khuôn REST của WP: thành công trả thẳng đối tượng, lỗi { code, message, data: { status, details } }.
   /tgs-pos/v1/payments/transactions:
@@ -3562,6 +3583,57 @@ components:
           properties:
             status: { type: integer }
             details: { type: object, additionalProperties: true, description: 'Nguyên `data` của AJAX cũ (message, step, need_confirm...)' }
+
+    WpKetoanOrderLine:
+      type: object
+      required: [lineId, productId, sku, name, unitName, unitQty, unitRatio, unitPrice, taxRate, amount, taxAmount, isGift]
+      properties:
+        lineId: { type: string }
+        productId: { type: string }
+        sku: { type: string }
+        name: { type: string }
+        unitName: { type: string }
+        unitQty: { type: number }
+        unitRatio: { type: number }
+        unitPrice: { $ref: '#/components/schemas/Vnd', description: Giá gồm thuế một ĐVT bán }
+        taxRate: { type: number }
+        amount: { $ref: '#/components/schemas/Vnd', description: Tiền chưa thuế sau giảm }
+        taxAmount: { $ref: '#/components/schemas/Vnd' }
+        isGift: { type: boolean }
+
+    WpKetoanOrder:
+      type: object
+      description: Phiếu BH10 kế toán lập (bản sao website) — máy bán chỉ xem
+      required: [id, docId, code, businessDate, createdAt, customer, lines, subtotal, taxTotal, total, paid, payments, note, source, sourceName]
+      properties:
+        id: { type: string, description: 'kt:<id phiếu kế toán>' }
+        docId: { type: string }
+        code: { type: string, description: Số phiếu kế toán (BH…) }
+        businessDate: { type: string, format: date }
+        createdAt: { type: string, format: date-time }
+        customer:
+          type: object
+          required: [name, phone]
+          properties:
+            name: { type: string }
+            phone: { type: string, description: Trống = khách lẻ }
+        lines: { type: array, items: { $ref: '#/components/schemas/WpKetoanOrderLine' } }
+        subtotal: { $ref: '#/components/schemas/Vnd' }
+        taxTotal: { $ref: '#/components/schemas/Vnd' }
+        total: { $ref: '#/components/schemas/Vnd' }
+        paid: { $ref: '#/components/schemas/Vnd', description: Tổng các phiếu thu của phiếu (không vượt tổng) }
+        payments:
+          type: array
+          items:
+            type: object
+            required: [method, label, amount]
+            properties:
+              method: { type: string, description: 'cash, transfer, card, qr hoặc mã kế toán' }
+              label: { type: string }
+              amount: { $ref: '#/components/schemas/Vnd' }
+        note: { type: string }
+        source: { const: ke-toan }
+        sourceName: { type: string }
 
     WpPaymentTransaction:
       type: object

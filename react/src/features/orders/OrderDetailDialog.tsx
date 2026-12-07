@@ -17,7 +17,7 @@ import { buildReceipt, buildZReceipt } from '@/core/receipt'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { shortTime } from '@/shared/ui/time'
 import { STATUS_LABEL } from './status'
-import { methodLabel } from './orderRows'
+import { methodLabel, orderActions, paidAmount } from './orderRows'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { ReturnDialog } from '@/features/returns/ReturnDialog'
 import { QrDialog } from '@/features/checkout/QrDialog'
@@ -26,9 +26,11 @@ import { SaleTaxButtons } from '@/features/einvoice/TaxButtons'
 
 // Chi tiết đơn (POS cũ: get_order_detail): dòng hàng kèm tiền giảm từng CTKM, bill Z, thanh toán; in lại; hoàn hàng;
 // chuyển dòng 0đ sang bill Z (một chiều, như POS cũ).
+// [2026-12-07 05:30 PM Võ Hoàng] Phiếu kế toán lập (`preset`, nguồn "Kế toán"): chỉ xem dòng, tiền, đã thu — không in lại, hoá đơn, hoàn,
+// sang bill Z; trả hàng làm ở kế toán (BH11) (đóng góp)
 
-export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null; onClose: () => void }) {
-  const order = useOrder(orderId ?? undefined)
+export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: string | null; preset?: Order; onClose: () => void }) {
+  const order = useOrder(preset ? undefined : (orderId ?? undefined))
   const boot = useBootstrap()
   const queryClient = useQueryClient()
   const [returning, setReturning] = useState<string | null>(null)
@@ -37,7 +39,8 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
   const [einvoiceOpen, setEinvoiceOpen] = useState(false)
   // NT-BH-034: Viettel từ chối người mua / MST → mở lại màn hoá đơn kèm câu báo để sửa rồi gửi tiếp.
   const [einvoiceMsg, setEinvoiceMsg] = useState<string | undefined>(undefined)
-  const o = order.data
+  const o = preset ?? order.data
+  const can = o ? orderActions(o) : null
   const promoName = (id: number) => o?.promotions.find((p) => p.promotionId === id)?.name ?? `CTKM ${id}`
   // NT-BH-031: tên kênh lúc bán (đơn cũ vẫn hiện tên khi kênh đã ngừng — kênh ngừng không còn ở bootstrap).
   const sourceName = (o: { saleSource?: string; saleSourceName?: string }) => o.saleSourceName ?? boot.data?.saleSources.find((s) => s.code === o.saleSource)?.name ?? boot.data?.saleSources[0]?.name ?? ''
@@ -85,7 +88,7 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
         <TableCell className="text-right">{formatVnd(l.unitPrice * l.unitQty - l.amount - l.taxAmount)}</TableCell>
         <TableCell className="text-right">{formatVnd(l.amount + l.taxAmount)}</TableCell>
         <TableCell className="w-28 text-right">
-          {!z && o?.status === 'completed' && l.amount + l.taxAmount === 0 && (
+          {!z && can?.moveToZ && l.amount + l.taxAmount === 0 && (
             <Button size="xs" variant="ghost" onClick={() => setMoving(l)}>
               Sang bill Z
             </Button>
@@ -164,6 +167,12 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
                       <dd>{formatVnd(p.amount)}</dd>
                     </div>
                   ))}
+                  {can?.viewOnly && (
+                    <div className="flex justify-between font-medium">
+                      <dt>Đã thu</dt>
+                      <dd>{formatVnd(paidAmount(o, boot.data?.paymentMethods ?? []))}</dd>
+                    </div>
+                  )}
                   {!!o.returnedAmount && (
                     <div className="flex justify-between text-destructive">
                       <dt>Đã hoàn</dt>
@@ -174,26 +183,35 @@ export function OrderDetailDialog({ orderId, onClose }: { orderId: string | null
               </div>
             </div>
           )}
+          {can?.viewOnly && (
+            <p className="text-sm text-muted-foreground">
+              Phiếu bán kế toán lập — chỉ xem ở quầy, không tính vào ca / két / báo cáo máy bán. Trả hàng, sửa, huỷ làm ở phần mềm kế toán (BH10 / BH11).
+            </p>
+          )}
           <DialogFooter className="flex-wrap gap-2">
-            <Button variant="outline" disabled={!o} onClick={print}>
-              <Printer /> In lại
-            </Button>
-            {o?.status === 'awaiting_payment' && o.qr && (
-              <Button variant="outline" onClick={() => setQrOpen(true)}>
-                <QrCode /> Mở QR
-              </Button>
+            {can?.viewOnly ? null : (
+              <>
+                <Button variant="outline" disabled={!o} onClick={print}>
+                  <Printer /> In lại
+                </Button>
+                {can?.qr && o?.qr && (
+                  <Button variant="outline" onClick={() => setQrOpen(true)}>
+                    <QrCode /> Mở QR
+                  </Button>
+                )}
+                {/* [2026-11-27 05:30 PM Võ Hoàng] Đã lên thuế → dấu "Đã lên thuế · số" + PDF; chưa → gửi / gửi lại (đóng góp) */}
+                {o ? (
+                  <SaleTaxButtons orderId={o.id} enabled={o.status === 'completed'} onSend={() => setEinvoiceOpen(true)} />
+                ) : (
+                  <Button variant="outline" disabled>
+                    Hoá đơn điện tử
+                  </Button>
+                )}
+                <Button variant="outline" disabled={!can?.returnOrder} onClick={() => o && setReturning(o.id)}>
+                  <Undo2 /> Hoàn hàng
+                </Button>
+              </>
             )}
-            {/* [2026-11-27 05:30 PM Võ Hoàng] Đã lên thuế → dấu "Đã lên thuế · số" + PDF; chưa → gửi / gửi lại (đóng góp) */}
-            {o ? (
-              <SaleTaxButtons orderId={o.id} enabled={o.status === 'completed'} onSend={() => setEinvoiceOpen(true)} />
-            ) : (
-              <Button variant="outline" disabled>
-                Hoá đơn điện tử
-              </Button>
-            )}
-            <Button variant="outline" disabled={o?.status !== 'completed'} onClick={() => o && setReturning(o.id)}>
-              <Undo2 /> Hoàn hàng
-            </Button>
             <Button onClick={onClose}>Đóng</Button>
           </DialogFooter>
         </DialogContent>

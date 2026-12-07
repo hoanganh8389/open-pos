@@ -16,12 +16,14 @@ import { DataTable, DateRange, EmptyRow, PageShell, Select } from '@/shared/ui/p
 import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
 import { OrderDetailDialog } from './OrderDetailDialog'
-import { ORDER_FILTER_COLUMNS, orderRow, orderSheetRows, orderSums, type OrderRow } from './orderRows'
+import { ORDER_FILTER_COLUMNS, orderRow, orderSheetRows, orderSums, sumsLabel, type OrderRow } from './orderRows'
+import { KETOAN_SOURCE, KETOAN_SOURCE_NAME } from '@/api/ketoanOrders'
 import { STATUS_LABEL } from './status'
 
 // Màn Đơn hàng giống POS cũ (pos-orders.php): lọc ngày (+ trạng thái, nguồn bán) lấy hết đơn trong khoảng, rồi lọc theo
 // từng cột ở hàng dưới tiêu đề ngay trên máy; chân bảng cộng các dòng đang lọc; Xuất Excel đúng các dòng đang lọc; bấm dòng
 // xem chi tiết; cột "Bán tiếp" (đơn có SĐT) gắn khách vào hoá đơn đang mở rồi về tab Bán hàng.
+// [2026-12-07 05:30 PM Võ Hoàng] Thêm phiếu BH10 Bán lẻ kế toán lập của shop (nguồn "Kế toán"): chỉ xem, không cộng chân bảng (đóng góp)
 
 function debtText(debt: number) {
   const d = Math.round(debt)
@@ -82,6 +84,7 @@ export default function OrdersPage() {
                 {s.name}
               </option>
             ))}
+            <option value={KETOAN_SOURCE}>{KETOAN_SOURCE_NAME}</option>
           </Select>
         </>
       }
@@ -162,7 +165,9 @@ export default function OrdersPage() {
           <TableFooter>
             <TableRow>
               <TableCell />
-              <TableCell colSpan={4}>{rows.length} đơn</TableCell>
+              <TableCell colSpan={4} title={sums.ketoan ? 'Phiếu kế toán lập không cộng vào tổng: không phải tiền quầy thu' : undefined}>
+                {sumsLabel(sums)}
+              </TableCell>
               <TableCell className="text-right">{formatVnd(sums.total)}</TableCell>
               <TableCell className="text-right">{formatVnd(sums.paid)}</TableCell>
               <TableCell className={cn('text-right', debtClass(sums.debt))}>{debtText(sums.debt)}</TableCell>
@@ -172,7 +177,7 @@ export default function OrdersPage() {
           </TableFooter>
         </DataTable>
       </PageState>
-      <OrderDetailDialog orderId={open} onClose={() => setOpen(null)} />
+      <OrderDetailDialog orderId={open} preset={all.find((r) => r.id === open && r.ketoan)?.order} onClose={() => setOpen(null)} />
     </PageShell>
   )
 }
@@ -180,7 +185,7 @@ export default function OrdersPage() {
 function OrderTableRow({ row: r, index, onOpen, onSellNext }: { row: OrderRow; index: number; onOpen: () => void; onSellNext: () => void }) {
   const status = r.order.status
   return (
-    <TableRow className="cursor-pointer" onClick={onOpen}>
+    <TableRow className={cn('cursor-pointer', r.ketoan && 'text-muted-foreground')} onClick={onOpen} title={r.ketoan ? 'Phiếu bán kế toán lập — chỉ xem, không cộng vào tổng' : undefined}>
       <TableCell className="text-center">{index + 1}</TableCell>
       <TableCell className="font-mono">
         {r.code}

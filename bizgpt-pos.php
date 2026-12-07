@@ -320,6 +320,8 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-customer-gateway.php';
     // [2026-11-25 Võ Hoàng] REST cho màn React thay trang phụ: Sổ CSKH, Nhật ký hoạt động, Cài đặt, Giao diện bán hàng, Đào tạo (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-backoffice-rest.php';
+    // [2026-12-07 05:30 PM Võ Hoàng] Màn Đơn hàng: phiếu BH10 Bán lẻ kế toán lập (bản sao cầu nối ghi) — chỉ xem, không cộng (đóng góp)
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ketoan-orders-rest.php';
     // [2026-11-25 Võ Hoàng] Màn React thay trang cũ: giao dịch thanh toán, kiểm tra gửi thuế (+ hoá đơn Viettel qua REST), cấu hình QR (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ajax-bridge.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-payment-transactions-gateway.php';

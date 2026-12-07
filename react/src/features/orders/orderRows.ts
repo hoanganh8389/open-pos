@@ -1,4 +1,5 @@
 import type { CodeName, Order, PaymentMethod } from '@/api/types'
+import { isKetoanOrder } from '@/api/ketoanOrders'
 import type { FilterColumn } from '@/shared/table/columnFilter'
 import type { SheetCell } from '@/shared/excel'
 import { dateTime } from '@/shared/ui/time'
@@ -20,6 +21,8 @@ export type OrderRow = {
   items: number
   created: string
   source: string
+  /** [2026-12-07 05:30 PM Võ Hoàng] Phiếu BH10 kế toán lập: chỉ xem, không cộng chân bảng / Excel (đóng góp) */
+  ketoan: boolean
   order: Order
 }
 
@@ -68,6 +71,7 @@ export function orderRow(o: Order, { methods, sources }: Ctx): OrderRow {
     created: dateTime(o.createdAt),
     // NT-BH-031: tên kênh lúc bán (kênh đã ngừng không còn trong bootstrap).
     source: o.saleSourceName ?? sources.find((s) => s.code === o.saleSource)?.name ?? sources[0]?.name ?? '',
+    ketoan: isKetoanOrder(o),
     order: o,
   }
 }
@@ -83,11 +87,22 @@ export const ORDER_FILTER_COLUMNS: FilterColumn<OrderRow>[] = [
   { key: 'source', value: (r) => r.source },
 ]
 
+/**
+ * Cộng chân bảng: chỉ đơn máy bán. Phiếu kế toán lập (nguồn "Kế toán") không cộng vào Tổng tiền / Đã thu / Nợ / Số món — nhân viên đọc
+ * chân bảng là tiền quầy đã thu (chốt 07/12/2026); `orders` = số đơn được cộng, `ketoan` = số phiếu kế toán đang hiện.
+ */
 export function orderSums(rows: readonly OrderRow[]) {
   return rows.reduce(
-    (a, r) => ({ total: a.total + r.total, paid: a.paid + r.paid, debt: a.debt + r.debt, items: a.items + r.items }),
-    { total: 0, paid: 0, debt: 0, items: 0 },
+    (a, r) => (r.ketoan
+      ? { ...a, ketoan: a.ketoan + 1 }
+      : { ...a, orders: a.orders + 1, total: a.total + r.total, paid: a.paid + r.paid, debt: a.debt + r.debt, items: a.items + r.items }),
+    { orders: 0, ketoan: 0, total: 0, paid: 0, debt: 0, items: 0 },
   )
+}
+
+/** Chữ đếm ở chân bảng / dòng tổng Excel. */
+export function sumsLabel(s: ReturnType<typeof orderSums>): string {
+  return s.ketoan ? `${s.orders} đơn · ${s.ketoan} phiếu kế toán (không cộng)` : `${s.orders} đơn`
 }
 
 export function orderSheetRows(rows: readonly OrderRow[]): SheetCell[][] {
@@ -95,6 +110,19 @@ export function orderSheetRows(rows: readonly OrderRow[]): SheetCell[][] {
   return [
     ['STT', 'Mã đơn', 'Khách hàng', 'SĐT', 'Thanh toán', 'Tổng tiền', 'Đã thu', 'Nợ', 'Số món', 'Ngày tạo', 'Nguồn bán'],
     ...rows.map((r, i) => [i + 1, r.code, r.customerName, r.phone, r.payment, r.total, r.paid, r.debt, r.items, r.created, r.source]),
-    ['', `Tổng ${rows.length} đơn`, '', '', '', s.total, s.paid, s.debt, s.items, '', ''],
+    ['', `Tổng ${sumsLabel(s)}`, '', '', '', s.total, s.paid, s.debt, s.items, '', ''],
   ]
+}
+
+/** Thao tác ở hộp chi tiết đơn: phiếu kế toán chỉ xem (không in lại, hoá đơn, QR, hoàn, sang bill Z). */
+export function orderActions(o: Order) {
+  const kt = isKetoanOrder(o)
+  return {
+    viewOnly: kt,
+    print: !kt,
+    qr: !kt && o.status === 'awaiting_payment' && !!o.qr,
+    einvoice: !kt,
+    returnOrder: !kt && o.status === 'completed',
+    moveToZ: !kt && o.status === 'completed',
+  }
 }
