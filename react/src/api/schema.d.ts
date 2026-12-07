@@ -1858,6 +1858,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tgs-pos/v1/ketoan-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Phiếu bán kế toán lập (BH10 Bán lẻ, đã duyệt) của shop theo ngày phiếu — gộp vào màn Đơn hàng, nguồn Kế toán, không cộng chân bảng
+         * @description TGS_POS_Ketoan_Orders_Rest đọc bản sao local_ledger mà cầu nối ghi khi nhận phieu-ban.doc.recorded (bỏ duyệt → xoá mềm, duyệt lại → ghi đè). Bán buôn, phiếu trả BH11, đơn máy bán không có ở đây. Không có bảng / bản sao → mảng rỗng.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Mặc định hôm nay */
+                    from?: string;
+                    /** @description Mặc định = from; tối đa 92 ngày */
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Các phiếu, mới nhất trước */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpKetoanOrder"][];
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+                422: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tgs-pos/v1/payments/transactions": {
         parameters: {
             query?: never;
@@ -5849,6 +5896,55 @@ export interface components {
                     [key: string]: unknown;
                 };
             };
+        };
+        WpKetoanOrderLine: {
+            lineId: string;
+            productId: string;
+            sku: string;
+            name: string;
+            unitName: string;
+            unitQty: number;
+            unitRatio: number;
+            /** @description Giá gồm thuế một ĐVT bán */
+            unitPrice: components["schemas"]["Vnd"];
+            taxRate: number;
+            /** @description Tiền chưa thuế sau giảm */
+            amount: components["schemas"]["Vnd"];
+            taxAmount: components["schemas"]["Vnd"];
+            isGift: boolean;
+        };
+        /** @description Phiếu BH10 kế toán lập (bản sao website) — máy bán chỉ xem */
+        WpKetoanOrder: {
+            /** @description kt:<id phiếu kế toán> */
+            id: string;
+            docId: string;
+            /** @description Số phiếu kế toán (BH…) */
+            code: string;
+            /** Format: date */
+            businessDate: string;
+            /** Format: date-time */
+            createdAt: string;
+            customer: {
+                name: string;
+                /** @description Trống = khách lẻ */
+                phone: string;
+            };
+            lines: components["schemas"]["WpKetoanOrderLine"][];
+            subtotal: components["schemas"]["Vnd"];
+            taxTotal: components["schemas"]["Vnd"];
+            total: components["schemas"]["Vnd"];
+            /** @description Tổng các phiếu thu của phiếu (không vượt tổng) */
+            paid: components["schemas"]["Vnd"];
+            payments: {
+                /** @description cash, transfer, card, qr hoặc mã kế toán */
+                method: string;
+                label: string;
+                amount: components["schemas"]["Vnd"];
+            }[];
+            note: string;
+            /** @constant */
+            source: "ke-toan";
+            sourceName: string;
         };
         /** @description Giao dịch nguyên khuôn VietinBank (MAP). Chỉ liệt kê các trường màn hình dùng. */
         WpPaymentTransaction: {

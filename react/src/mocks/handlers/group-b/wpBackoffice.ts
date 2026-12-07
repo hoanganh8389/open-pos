@@ -2,7 +2,7 @@
 import { HttpResponse, http } from 'msw'
 import { CORE_BASE, apiUrl } from '@/api/client'
 import type {
-  CorePolicy, CorePolicyList, CskhReport, CskhRow, ShopThemeList, StoreSettings, TrainingList,
+  CorePolicy, CorePolicyList, CskhReport, CskhRow, ShopThemeList, StoreSettings, TrainingList, WpKetoanOrder,
 } from '@/api/types'
 import { wpRestUrl } from '@/api/wpRest'
 import { localBusinessDate } from '@/features/checkout/checkout'
@@ -93,6 +93,18 @@ export const corePolicyHandlers = [
 ]
 
 export const wpBackofficeHandlers = [
+  // [2026-12-07 05:30 PM Võ Hoàng] Phiếu BH10 Bán lẻ kế toán lập của shop (TGS_POS_Ketoan_Orders_Rest) — một phiếu mẫu ngày đầu khoảng lọc (đóng góp)
+  http.get(wpRestUrl('/ketoan-orders'), ({ request }) => {
+    const from = new URL(request.url).searchParams.get('from') || localBusinessDate()
+    const row: WpKetoanOrder = {
+      id: 'kt:fake-bh10-1', docId: 'fake-bh10-1', code: 'BH2612000001', businessDate: from, createdAt: `${from}T08:30:00+07:00`,
+      customer: { name: 'Khách kế toán', phone: '0900000010' },
+      lines: [{ lineId: 'kt1', productId: '1', sku: 'SUA-001', name: 'Sữa (phiếu kế toán)', unitName: 'Hộp', unitQty: 1, unitRatio: 1, unitPrice: 108000, taxRate: 8, amount: 100000, taxAmount: 8000, isGift: false }],
+      subtotal: 100000, taxTotal: 8000, total: 108000, paid: 108000, payments: [{ method: 'cash', label: 'Tiền mặt', amount: 108000 }],
+      note: '', source: 'ke-toan', sourceName: 'Kế toán',
+    }
+    return HttpResponse.json([row])
+  }),
   http.get(wpRestUrl('/cskh'), ({ request }) => {
     const q = new URL(request.url).searchParams
     const from = q.get('from') || localBusinessDate()
