@@ -2167,6 +2167,14 @@ components:
         manualPromo:
           type: boolean
           description: 'NT-BH-087: người đang đăng nhập có trong danh sách nhân viên được tặng quà / giảm ngoài CTKM (BH18 thẻ Kiểm soát). Không có = false (ẩn nút / ô). Máy nhớ cùng bản lưu bootstrap để dùng lúc mất mạng'
+        # [2026-12-08 09:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-106: tính năng máy bán bật / tắt ở BH17 (đóng góp)
+        features:
+          type: object
+          required: [customerEdit, stockOthers]
+          description: 'NT-BH-106: tính năng máy bán bật ở BH17 Cài đặt bán hàng (mặc định tắt). Không có = tắt hết'
+          properties:
+            customerEdit: { type: boolean, description: 'Thu ngân sửa được thông tin khách (không đổi SĐT)' }
+            stockOthers: { type: boolean, description: 'Xem tồn các cửa hàng cùng chi nhánh / vùng (GET /pos/stock/others)' }
 
     BootstrapEnvelope:
       type: object

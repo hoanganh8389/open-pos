@@ -44,6 +44,12 @@ export function useManualPromo(): boolean {
   return useBootstrap().data?.manualPromo === true
 }
 
+// [2026-12-08 09:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-106: tính năng máy bán bật ở BH17 (bootstrap không có = tắt hết) (đóng góp)
+export function useFeatures(): { customerEdit: boolean; stockOthers: boolean } {
+  const f = useBootstrap().data?.features
+  return { customerEdit: f?.customerEdit === true, stockOthers: f?.stockOthers === true }
+}
+
 // Danh mục đầy đủ (lưu trên máy): features/catalog/useCatalog.ts.
 
 /**

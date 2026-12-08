@@ -4828,6 +4828,13 @@ export interface components {
             giftTaxMode?: "warn" | "block";
             /** @description NT-BH-087: người đang đăng nhập có trong danh sách nhân viên được tặng quà / giảm ngoài CTKM (BH18 thẻ Kiểm soát). Không có = false (ẩn nút / ô). Máy nhớ cùng bản lưu bootstrap để dùng lúc mất mạng */
             manualPromo?: boolean;
+            /** @description NT-BH-106: tính năng máy bán bật ở BH17 Cài đặt bán hàng (mặc định tắt). Không có = tắt hết */
+            features?: {
+                /** @description Thu ngân sửa được thông tin khách (không đổi SĐT) */
+                customerEdit: boolean;
+                /** @description Xem tồn các cửa hàng cùng chi nhánh / vùng (GET /pos/stock/others) */
+                stockOthers: boolean;
+            };
         };
         BootstrapEnvelope: {
             /** @constant */
