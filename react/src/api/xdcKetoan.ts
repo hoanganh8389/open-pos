@@ -2,6 +2,7 @@
 import { uuidv7 } from '@tgs/pos-core'
 import { CORE_BASE, KETOAN_MODULE, request } from './client'
 import { useSession } from './session'
+import { localBusinessDate } from '@/features/checkout/checkout'
 import type { Product, StockLevel } from './types'
 import type { AdjContext, AdjCreated, AdjDetail, AdjDraft, AdjList, AdjListQuery, AdjProducts, AdjRow } from './khoTonXuat'
 
@@ -109,10 +110,12 @@ export async function xdcDetail(id: string | number, signal?: AbortSignal): Prom
 }
 
 /** Lưu = ghi sổ ngay (trừ kho kho mặc định của chi nhánh), như trang cũ; phiếu 0 đ. */
+// [2026-12-08 Võ Hoàng] Gửi kèm ngày phiếu = ngày bán của máy: BH06 bắt buộc docDate (thu ngân chỉ lập ngày hôm nay) — thiếu thì báo
+// "Phiếu chưa lưu được: Chưa nhập ngày phiếu" (đóng góp)
 export async function xdcCreate(draft: AdjDraft): Promise<AdjCreated> {
   const dm = await danhMuc()
   const body = {
-    mode: 'post', branchCode: branch(), warehouseCode: dm.defaultWarehouse ?? '', reasonCode: draft.reason_key, priced: false,
+    mode: 'post', branchCode: branch(), warehouseCode: dm.defaultWarehouse ?? '', docDate: localBusinessDate(), reasonCode: draft.reason_key, priced: false,
     description: draft.note ?? '', lines: draft.items.map((it) => ({ sku: it.sku, unit: it.unit, unitQty: Number(it.quantity) })),
   }
   const p = (await request<Phieu>(`${M}/phieu`, { method: 'POST', body, idempotencyKey: uuidv7() })).data

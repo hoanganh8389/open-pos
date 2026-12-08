@@ -15,7 +15,8 @@ vi.mock('@/api/client', () => ({
 }))
 
 const { useSession } = await import('@/api/session')
-const { xdcProducts } = await import('./xdcKetoan')
+const { xdcProducts, xdcCreate } = await import('./xdcKetoan')
+const { localBusinessDate } = await import('@/features/checkout/checkout')
 
 const catalog = [{ sku: '100021001', name: 'Biomil Plus 1 400g', unitName: 'Hộp', price: 300000, barcode: '893' }]
 const danhMuc = { defaultReason: 'XDC', excludedReasons: [], purposeOfReason: {}, defaultWarehouse: 'CN02-K1' }
@@ -50,5 +51,25 @@ describe('xuất điều chỉnh — tồn ô tìm hàng', () => {
     // Không đọc được tồn màn bán → giữ tồn BH06 như trước (không chặn tìm hàng)
     saleFails = true
     expect((await xdcProducts('100021001')).rows[0]?.qty).toBe(164)
+  })
+})
+
+// [2026-12-08 Võ Hoàng] Lưu phiếu phải gửi ngày phiếu (BH06 bắt buộc docDate, thu ngân chỉ lập ngày hôm nay) — thiếu thì
+// "Phiếu chưa lưu được: Chưa nhập ngày phiếu" (đóng góp)
+describe('xuất điều chỉnh — lưu phiếu', () => {
+  it('gửi docDate = ngày bán của máy, kho mặc định, lý do, dòng hàng', async () => {
+    reply = (path) => {
+      if (path === '/xuat-dieu-chinh/danh-muc') return danhMuc
+      if (path === '/xuat-dieu-chinh/phieu') return { id: 'p1', docNo: 'XDC-CN02-2612-0001' }
+      return {}
+    }
+    const r = await xdcCreate({ reason_key: 'XDC', note: 'hỏng', items: [{ sku: '100021001', unit: 'Hộp', quantity: 2 }] } as never)
+    const post = calls.find((c) => c.path === '/xuat-dieu-chinh/phieu')
+    const body = post?.opts.body as Record<string, unknown>
+    expect(post?.opts.method).toBe('POST')
+    expect(body.docDate).toBe(localBusinessDate())
+    expect(body.docDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(body).toMatchObject({ mode: 'post', branchCode: 'CN02', warehouseCode: 'CN02-K1', reasonCode: 'XDC', priced: false })
+    expect(r.po_code).toBe('XDC-CN02-2612-0001')
   })
 })
