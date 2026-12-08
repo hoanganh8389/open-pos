@@ -1,7 +1,7 @@
 // [2026-11-21 Võ Hoàng] NT-BH-035 §3.6 — thêm khách trên máy bán không cần đơn, qua website + khoá API cầu nối (đóng góp)
 import { normalizePhone } from '@tgs/pos-core'
 import { BOOT } from '@/app/boot'
-import { ApiError } from './client'
+import { api, ApiError } from './client'
 import { validTaxCode } from './einvoice'
 import type { Customer } from './types'
 
@@ -126,4 +126,11 @@ export async function editCustomer(code: string, input: EditCustomerInput): Prom
     throw new ApiError(res.status, { code: e.code ?? 'GATEWAY_ERROR', message: e.message ?? `Không sửa được khách (HTTP ${res.status})`, details: e.data?.details })
   }
   return json as EditCustomerResult
+}
+
+// [2026-12-09 Võ Hoàng] Hộp "Thêm khách" tra khách đúng SĐT lúc gõ đủ số (chốt 09/12 mục 2) (đóng góp)
+/** Tra khách đúng SĐT `phone` (đã chuẩn hoá 0xxxxxxxxx) qua ô tìm khách của máy bán; không có → null. */
+export async function findCustomerByPhone(phone: string): Promise<Customer | null> {
+  const list = await api.get<Customer[]>('/pos/customers', { q: phone })
+  return list.find((c) => normalizePhone(c.phone) === phone) ?? null
 }
