@@ -34,9 +34,8 @@ import { DipLeHieuUng } from './DipLeHieuUng'
 import { mauHieuUng, useHieuUng } from './hieuUng'
 import { PageTabHost } from './legacy/PageTabHost'
 import { ExchangeBanner, PendingOrderBanner } from './parts/SaleBanners'
-import { SaleCustomerBlock } from './parts/SaleCustomerBlock'
+import { SaleFooterCompact } from './parts/SaleFooterCompact'
 import { CheckoutDialogs, NoteDialog, PromoQuickDialog } from './parts/SaleDialogs'
-import { SalePaymentSummary } from './parts/SalePaymentSummary'
 import { ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
 // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao trả trước — nút Giao hàng, phí ship cộng vào tổng phải trả (đóng góp)
 import { DeliveryDialog } from '@/features/delivery/DeliveryDialog'
@@ -264,16 +263,19 @@ export default function SaleScreen() {
     () => (boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'credit' && m.kind !== 'offset' && !(qrOff && m.kind === 'qr')),
     [boot.data, qrOff],
   )
-  // Ô "Hình thức TT" như màn cũ: các hình thức thu tiền của chi nhánh + "Nhiều hình thức". Nút Thanh toán đi theo ô này.
-  const payOptions = useMemo(
-    () => [
-      ...(boot.data?.paymentMethods ?? [])
-        .filter((m) => m.kind !== 'credit' && m.kind !== 'offset')
-        .map((m) => ({ value: m.code, label: m.name, kind: m.kind, off: !!qrOff && usesQrGateway(m.kind) })),
-      { value: '__split', label: 'Nhiều hình thức', kind: 'split', off: false },
-    ],
-    [boot.data, qrOff],
-  )
+  // Ô "Hình thức TT": nút Thanh toán đi theo ô này.
+  // [2026-12-09 Võ Hoàng] Ớt Chuông (chốt 09/12 mục 4): chỉ 3 lựa chọn — Tiền mặt · Chuyển khoản (hình thức chuyển khoản của chi nhánh,
+  // không có thì QR) · Đa hình thức. Chuyển khoản vẫn bấm "Xác nhận đã nhận tiền" như nay (đóng góp)
+  const payOptions = useMemo(() => {
+    const methods = boot.data?.paymentMethods ?? []
+    const cash = methods.find((m) => m.kind === 'cash')
+    const transfer = methods.find((m) => m.kind === 'transfer') ?? methods.find((m) => m.kind === 'qr')
+    return [
+      ...(cash ? [{ value: cash.code, label: 'Tiền mặt', kind: cash.kind, off: false }] : []),
+      ...(transfer ? [{ value: transfer.code, label: 'Chuyển khoản', kind: transfer.kind, off: !!qrOff && usesQrGateway(transfer.kind) }] : []),
+      { value: '__split', label: 'Đa hình thức', kind: 'split', off: false },
+    ]
+  }, [boot.data, qrOff])
   // Mặc định Tiền mặt như màn cũ (danh sách của kế toán có thể xếp Chuyển khoản lên đầu).
   const defaultPay = payOptions.find((o) => o.kind === 'cash')?.value ?? payOptions.find((o) => !o.off)?.value ?? ''
   // Hình thức đã chọn bị khoá (cổng QR vừa báo chưa dùng được) → về mặc định.
@@ -390,8 +392,8 @@ export default function SaleScreen() {
             )}
           </main>
 
-          <section className="pos-compact-panel pos-compact-panel--footer">
-            <SaleCustomerBlock
+          <section className="pos-compact-panel pos-compact-panel--footer pos-oc-footer">
+            <SaleFooterCompact
               customerRef={customerRef}
               customer={tab.customer}
               points={
@@ -399,8 +401,7 @@ export default function SaleScreen() {
                   ? { tierName: loyalty.account.tierName, available: loyalty.account.available, earn: loyalty.earn?.totalPoints ?? 0, label: loyalty.program?.settings.pointLabel ?? 'điểm' }
                   : null
               }
-            />
-            <SalePaymentSummary
+
               note={tab.note}
               locked={locked}
               onNoteChange={(note) => setNote(tab.id, note)}

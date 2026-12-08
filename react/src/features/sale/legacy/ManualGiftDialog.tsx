@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { cleanReason, MANUAL_REASON_MAX, toCartProduct } from '@/features/cart/cartLogic'
+import { QuickReasons } from './QuickReasons'
 import { PosSelect } from '@/shared/ui/pos'
 import { preferredSaleUnit } from '@tgs/pos-core'
 import { LegacyProductSearch } from './LegacyProductSearch'
@@ -92,6 +93,8 @@ function ManualGiftForm({ onOpenChange, onAdd }: Props) {
         </div>
         <div className="grid gap-1">
           <Label htmlFor="pos-manual-gift-reason">Lý do tặng (bắt buộc)</Label>
+          {/* Ớt Chuông 09/12 mục 8: bấm lý do có sẵn điền vào ô */}
+          <QuickReasons onPick={setReasonText} />
           <Textarea
             id="pos-manual-gift-reason"
             rows={2}

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { formatVnd, lineAmounts } from '@tgs/pos-core'
 import { useFeatures, useManualPromo, useStock } from '@/api/hooks'
-import { StockOthersDialog, type StockOthersTarget } from '@/features/stock/StockOthersDialog'
+import { StockHint } from '@/features/stock/StockHint'
 import type { ManualDiscount } from '@/api/types'
 import { NumberCell } from '@/shared/ui/NumberCell'
 import { PosIconButton, PosSelect, PosTable, PosTableEmptyCell, PosTableWrap } from '@/shared/ui/pos'
@@ -24,15 +24,15 @@ const n = (v: number) => formatVnd(v)
 const NO_MANUAL_TITLE = 'Tài khoản này chưa được kế toán chọn giảm tay (BH18 thẻ Kiểm soát) — chỉ giảm theo chương trình khuyến mại'
 type PendingDiscount = { line: CartLine; discount: ManualDiscount }
 type PendingGift = { key: string; name: string; qty: number; entitled: number; reason?: string }
-const COLS = ['stt', 'sku', 'name', 'qty', 'unit', 'price', 'stock', 'tax', 'discount_percent', 'discount_value', 'total', 'expiry', 'note'] as const
+// [2026-12-09 Võ Hoàng] Ớt Chuông (chốt 09/12 mục 3): bỏ cột SL tồn và Thuế(%) — tồn xem ở dấu ⓘ cạnh tên hàng; mã chưa khai thuế báo ngay ở tên (đóng góp)
+const COLS = ['stt', 'sku', 'name', 'qty', 'unit', 'price', 'discount_percent', 'discount_value', 'total', 'expiry', 'note'] as const
 
 export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
   const tab = useActiveTab()
   const { setQty, setUnit, removeLine, setGiftQty, setDiscount, setManualGiftQty, removeManualGift } = useCart()
   const manualPromo = useManualPromo()
-  // NT-BH-106: BH17 bật "Xem tồn cửa hàng cùng chi nhánh / vùng" → bấm SL tồn mở hộp tồn các cửa hàng cùng vùng.
+  // NT-BH-106: BH17 bật "Xem tồn cửa hàng cùng chi nhánh / vùng" → tooltip ⓘ có thêm tồn các cửa hàng cùng vùng.
   const { stockOthers } = useFeatures()
-  const [othersOf, setOthersOf] = useState<StockOthersTarget | null>(null)
   const [pendingDiscount, setPendingDiscount] = useState<PendingDiscount | null>(null)
   const [pendingGift, setPendingGift] = useState<PendingGift | null>(null)
   const tabs = useCart((s) => s.tabs)
@@ -90,7 +90,13 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
               {l.manualDiscount ? 'GIẢM TAY' : 'KM'} −{n(lineDiscount)}
             </span>
           )}
+          {l.product.taxRate === null && (
+            <span className="pos-cart-tax-missing" title="Mã hàng này chưa khai thuế suất trong danh mục — không ra đơn được">
+              chưa khai thuế
+            </span>
+          )}
           <span>{l.product.name}</span>
+          <StockHint sku={l.product.sku} baseUnit={l.product.unitName} canSell={canSell} lineUnit={l.unit} held={otherBase} over={canSell !== undefined && l.qty > canSell} others={stockOthers} />
         </td>
         <td data-cell-key="qty" className="pos-compact-qty-cell">
           <div className="pos-compact-qty-control">
@@ -149,23 +155,6 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
             <span className="pos-cart-tax-missing" title="ĐVT này chưa khai giá trong bảng giá — đang bán giá 0">
               0 · chưa khai giá
             </span>
-          )}
-        </td>
-        <td data-cell-key="stock" title={otherBase > 0 ? `Các hoá đơn khác đang giữ ${otherBase} ${l.product.unitName}` : undefined}>
-          {canSell === undefined ? <span>…</span> : stockOthers ? (
-            <button type="button" className={`underline decoration-dotted ${l.qty > canSell ? 'text-red-600 font-semibold' : ''}`} title="Xem tồn cửa hàng cùng vùng"
-              onClick={() => setOthersOf({ sku: l.product.sku, name: l.product.name, unit: l.product.unitName })}>{canSell}</button>
-          ) : <span className={l.qty > canSell ? 'text-red-600 font-semibold' : undefined}>{canSell}</span>}
-          {otherBase > 0 && <span className="pos-stock-held">(−{otherBase})</span>}
-        </td>
-        {/* [2026-11-28 09:20 PM Võ Hoàng] Hiện thuế suất đã khai (giá đã gồm thuế) — thử giao diện 28/11 thấy cột trống khó đối chiếu (đóng góp) */}
-        <td data-cell-key="tax">
-          {l.product.taxRate === null ? (
-            <span className="pos-cart-tax-missing" title="Mã hàng này chưa khai thuế suất trong danh mục — không ra đơn được">
-              chưa khai
-            </span>
-          ) : (
-            <span title="Thuế suất GTGT — giá bán đã gồm thuế">{l.product.taxRate}%</span>
           )}
         </td>
         {/* NT-BH-022 (17/11/2026): thu ngân không giảm tay. NT-BH-087: người được kế toán chọn gõ được, bắt lý do. */}
@@ -279,8 +268,6 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
         <td data-cell-key="price">
           <span className="pos-cart-free">0</span>
         </td>
-        <td data-cell-key="stock" />
-        <td data-cell-key="tax" />
         <td data-cell-key="discount_percent" />
         <td data-cell-key="discount_value" />
         <td data-cell-key="total">0</td>
@@ -335,8 +322,6 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
         <td data-cell-key="price" title={g.listPrice ? `Giá niêm yết ${n(g.listPrice)} — quà tặng 0đ` : 'Quà tặng 0đ'}>
           <span className="pos-cart-free">0</span>
         </td>
-        <td data-cell-key="stock" />
-        <td data-cell-key="tax" />
         <td data-cell-key="discount_percent" />
         <td data-cell-key="discount_value" />
         <td data-cell-key="total">0</td>
@@ -360,7 +345,6 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
   const total = priced?.totals.total ?? 0
   return (
     <>
-      <StockOthersDialog target={othersOf} onClose={() => setOthersOf(null)} />
       <ReasonDialog
         open={pendingDiscount !== null}
         title={pendingDiscount ? `Giảm tay: ${pendingDiscount.line.product.name}` : ''}
@@ -394,7 +378,7 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
         <PosTable id="pos-compact-cart-table">
           <thead>
             <tr>
-              {['STT', 'Mã hàng', 'Tên hàng', 'SL', 'ĐVT', 'Đơn giá', 'SL tồn', 'Thuế(%)', 'CK(%)', 'CK(VNĐ)', 'Thành tiền', 'HSD', 'Ghi chú'].map((h, i) => (
+              {['STT', 'Mã hàng', 'Tên hàng', 'SL', 'ĐVT', 'Đơn giá', 'CK(%)', 'CK(VNĐ)', 'Thành tiền', 'HSD', 'Ghi chú'].map((h, i) => (
                 <th key={h} data-column-key={COLS[i]}>
                   {h}
                 </th>
@@ -409,7 +393,7 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
           {tab.lines.length === 0 && !tab.manualGifts?.length && (
             <tfoot>
               <tr className="pos-compact-table__empty-row">
-                <PosTableEmptyCell colSpan={13}>Chưa có sản phẩm trong hóa đơn.</PosTableEmptyCell>
+                <PosTableEmptyCell colSpan={11}>Chưa có sản phẩm trong hóa đơn.</PosTableEmptyCell>
               </tr>
             </tfoot>
           )}
@@ -433,8 +417,6 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
               <td className="pos-compact-footer-summary">
                 <span className="font-semibold">{qtyTotal}</span>
               </td>
-              <td />
-              <td />
               <td />
               <td />
               <td />
