@@ -5548,6 +5548,10 @@ export interface components {
             saleSource?: string;
             /** @description Tên kênh lúc bán (NT-BH-031) — vẫn hiện khi kênh đã ngừng dùng; bản sao website ghi tên này vào ô nguồn bán */
             saleSourceName?: string;
+            /** @description Tên thu ngân lập đơn (danh sách đơn của máy bán, NT-BH-105); đơn cũ chưa ghi tên thì trống */
+            cashier?: string;
+            /** @description Định danh tài khoản lập đơn (user:…) — Mã NV ở chứng từ kế toán (NT-BH-105) */
+            cashierId?: string;
             /** @description Chương trình đã áp ở đơn (bản chụp lúc bán). Quà đổi điểm không nằm ở đây (xem loyalty) */
             promotions: components["schemas"]["OrderPromotion"][];
             loyalty?: components["schemas"]["OrderLoyalty"];

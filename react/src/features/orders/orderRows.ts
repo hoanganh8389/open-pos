@@ -5,7 +5,7 @@ import type { SheetCell } from '@/shared/excel'
 import { dateTime } from '@/shared/ui/time'
 
 // Dòng bảng màn Đơn hàng giống POS cũ (pos-orders.php): STT, Mã đơn, Khách hàng, SĐT, Thanh toán, Tổng tiền, Đã thu, Nợ,
-// Số món, Ngày tạo, Nguồn bán. Module pos của kế toán không trả "đã thu / nợ" riêng nên tính từ hình thức thanh toán của đơn:
+// Số món, Ngày tạo, Nhân viên, Nguồn bán. Module pos của kế toán không trả "đã thu / nợ" riêng nên tính từ hình thức thanh toán của đơn:
 // Ghi (thu sau) = chưa thu; phần QR còn chờ báo có = chưa thu; đơn huỷ = 0. Cột "Ghi chú" của POS cũ bỏ: đơn không có ghi chú.
 
 export type OrderRow = {
@@ -20,6 +20,8 @@ export type OrderRow = {
   debt: number
   items: number
   created: string
+  /** [2026-12-08 08:28 PM Võ Hoàng] NGHIEM-THU — NT-BH-105 (Ớt Chuông mục 11): thu ngân lập đơn; phiếu kế toán / đơn cũ trống (đóng góp) */
+  staff: string
   source: string
   /** [2026-12-07 05:30 PM Võ Hoàng] Phiếu BH10 kế toán lập: chỉ xem, không cộng chân bảng / Excel (đóng góp) */
   ketoan: boolean
@@ -69,6 +71,7 @@ export function orderRow(o: Order, { methods, sources }: Ctx): OrderRow {
     debt: o.status === 'cancelled' ? 0 : o.total - paid,
     items: o.lines.reduce((s, l) => s + l.unitQty, 0),
     created: dateTime(o.createdAt),
+    staff: o.cashier ?? '',
     // NT-BH-031: tên kênh lúc bán (kênh đã ngừng không còn trong bootstrap).
     source: o.saleSourceName ?? sources.find((s) => s.code === o.saleSource)?.name ?? sources[0]?.name ?? '',
     ketoan: isKetoanOrder(o),
@@ -84,6 +87,7 @@ export const ORDER_FILTER_COLUMNS: FilterColumn<OrderRow>[] = [
   { key: 'total', value: (r) => r.total, kind: 'number' },
   { key: 'items', value: (r) => r.items, kind: 'number' },
   { key: 'created', value: (r) => r.created },
+  { key: 'staff', value: (r) => r.staff },
   { key: 'source', value: (r) => r.source },
 ]
 
@@ -108,9 +112,9 @@ export function sumsLabel(s: ReturnType<typeof orderSums>): string {
 export function orderSheetRows(rows: readonly OrderRow[]): SheetCell[][] {
   const s = orderSums(rows)
   return [
-    ['STT', 'Mã đơn', 'Khách hàng', 'SĐT', 'Thanh toán', 'Tổng tiền', 'Đã thu', 'Nợ', 'Số món', 'Ngày tạo', 'Nguồn bán'],
-    ...rows.map((r, i) => [i + 1, r.code, r.customerName, r.phone, r.payment, r.total, r.paid, r.debt, r.items, r.created, r.source]),
-    ['', `Tổng ${sumsLabel(s)}`, '', '', '', s.total, s.paid, s.debt, s.items, '', ''],
+    ['STT', 'Mã đơn', 'Khách hàng', 'SĐT', 'Thanh toán', 'Tổng tiền', 'Đã thu', 'Nợ', 'Số món', 'Ngày tạo', 'Nhân viên', 'Nguồn bán'],
+    ...rows.map((r, i) => [i + 1, r.code, r.customerName, r.phone, r.payment, r.total, r.paid, r.debt, r.items, r.created, r.staff, r.source]),
+    ['', `Tổng ${sumsLabel(s)}`, '', '', '', s.total, s.paid, s.debt, s.items, '', '', ''],
   ]
 }
 
