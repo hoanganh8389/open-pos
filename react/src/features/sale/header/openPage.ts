@@ -17,9 +17,10 @@ export function useOpenPage() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   return useCallback(
-    (label: string, route: ReactRoute, path = `/${route}`) => {
+    // [2026-12-09 Võ Hoàng] `param`: tham số riêng của tab (vd SĐT khách để màn Khách hàng chọn sẵn) — mỗi tham số một tab (đóng góp)
+    (label: string, route: ReactRoute, path = `/${route}`, param?: string) => {
       if (inTabbedSaleScreen(pathname)) {
-        pageTabs.open(label, { route })
+        pageTabs.open(label, param ? { route, param } : { route })
         return true
       }
       void navigate(path)

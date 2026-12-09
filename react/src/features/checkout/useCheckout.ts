@@ -14,7 +14,7 @@ import { isPromoLimitError } from '@/features/promotions/promoLimits'
 import { buildLocalOrder } from '@/features/fallback/localOrder'
 import { saveToWp, useFallback } from '@/features/fallback/store'
 import { POOL_WARN, useCodePool } from '@/features/fallback/codePool'
-import { buildDraft, classifyFailure, localBusinessDate, precheck, type CheckoutFailure } from './checkout'
+import { buildDraft, classifyFailure, defaultSaleSource, localBusinessDate, precheck, type CheckoutFailure } from './checkout'
 import { bootDelivery } from '@/features/delivery/delivery'
 
 // Điều phối chốt đơn trên màn bán hàng:
@@ -127,7 +127,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
         minTotal: data.minTotal,
         businessDate: localBusinessDate(),
         giftWarehouse: data.warehouses?.gift ?? null,
-        ...(data.saleSources[0] ? { saleSource: data.saleSources[0].code } : {}),
+        ...(defaultSaleSource(data.saleSources) ? { saleSource: defaultSaleSource(data.saleSources)!.code } : {}),
         delivery: bootDelivery(data),
       },
       payment,
@@ -153,7 +153,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
     else if (left <= POOL_WARN) toast.warning(`Còn ${left} số phiếu dự trữ trên máy.`)
     const queued = { ...draft, offlineCreatedAt: new Date().toISOString() }
     await useFallback.getState().enqueue({ key, draft: queued, order, wpSaved: false, tries: 0, queuedAt: new Date().toISOString() })
-    const saleSourceName = data?.saleSources.find((x) => x.code === draft.saleSource)?.name ?? data?.saleSources[0]?.name
+    const saleSourceName = data?.saleSources.find((x) => x.code === draft.saleSource)?.name ?? defaultSaleSource(data?.saleSources ?? [])?.name
     const paymentNames = Object.fromEntries((data?.paymentMethods ?? []).map((m) => [m.code, m.name]))
     const wpSaved = await saveToWp(order, { ...(saleSourceName ? { saleSourceName } : {}), paymentNames })
     if (wpSaved) await useFallback.getState().enqueue({ key, draft: queued, order, wpSaved: true, tries: 0, queuedAt: new Date().toISOString() })

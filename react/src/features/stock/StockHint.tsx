@@ -43,7 +43,7 @@ export function StockHint({ sku, baseUnit, canSell, lineUnit, held, over, others
         createPortal(
           <div role="tooltip" className="pos-stock-hint__tip" style={{ left: at.x, top: at.y }}>
             <div className="pos-stock-hint__row is-mine">
-              <span>Shop này</span>
+              <span>Tồn tại shop</span>
               <b>
                 {canSell === undefined ? '…' : `${canSell.toLocaleString('vi-VN')} ${lineUnit}`}
                 {held > 0 && <small> (hoá đơn khác giữ {held} {baseUnit})</small>}
@@ -65,15 +65,17 @@ function OtherShops({ sku, unit }: { sku: string; unit: string }) {
     .map((s) => ({ code: s.branch, name: s.branchName, qty: s.stock.find((x) => x.sku === sku)?.available ?? 0 }))
     .sort((a, b) => b.qty - a.qty || a.code.localeCompare(b.code))
   if (!rows.length) return <div className="pos-stock-hint__note">Không có cửa hàng khác cùng vùng</div>
+  // [2026-12-09 Võ Hoàng] chốt 09/12 đợt 2 mục 7: mỗi dòng "tên shop - mã shop", bên phải tồn + ĐVT; bỏ chữ thừa (đóng góp)
   return (
     <>
-      <div className="pos-stock-hint__head">Cửa hàng cùng vùng{q.data?.region ? ` (${q.data.region})` : ''} · {unit}</div>
       {rows.map((r) => (
         <div key={r.code} className={`pos-stock-hint__row${r.qty > 0 ? '' : ' is-empty'}`}>
           <span>
-            {r.code} {r.name}
+            {r.name} - {r.code}
           </span>
-          <b>{r.qty.toLocaleString('vi-VN')}</b>
+          <span>
+            {r.qty.toLocaleString('vi-VN')} {unit}
+          </span>
         </div>
       ))}
     </>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useCustomerList } from '@/api/hooks/backoffice'
 import type { Customer } from '@/api/types'
@@ -12,6 +12,7 @@ import { DataTable, EmptyRow, PageShell } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { dateTime } from '@/shared/ui/time'
 import { CustomerOrders } from './CustomerOrders'
+import { useCurrentPageTab } from '@/features/sale/legacy/pageTabs'
 
 // Màn Khách hàng giống POS cũ (pos-customers.php): bảng khách có ô lọc từng cột, Xuất Excel; bấm khách xem lịch sử đơn
 // (Hoàn hàng từng đơn, Bán tiếp). Ô tìm gửi server (SĐT / tên không dấu); không gõ gì = khách mua gần nhất.
@@ -29,12 +30,24 @@ const CUSTOMER_FILTER_COLUMNS: FilterColumn<Customer>[] = [
 ]
 
 export default function CustomersPage() {
-  const [q, setQ] = useState('')
+  // [2026-12-09 Võ Hoàng] Ớt Chuông (chốt 09/12 đợt 2 mục 9): nút "Lịch sử" ở chân màn bán mở tab có SĐT khách → tìm sẵn, chọn sẵn khách đó
+  // và cuộn xuống lịch sử đơn, nhân viên không phải tìm tay (đóng góp)
+  const tab = useCurrentPageTab()
+  const preset = tab?.route === 'customers' ? tab.param : undefined
+  const [q, setQ] = useState(preset ?? '')
   const [cols, setCols] = useState<ColumnFilters>({})
   const [picked, setPicked] = useState<string | null>(null)
   const list = useCustomerList(q)
   const rows = useMemo(() => filterByColumns(list.data ?? [], CUSTOMER_FILTER_COLUMNS, cols), [list.data, cols])
-  const customer = list.data?.find((c) => c.id === picked)
+  const pickedId = picked ?? (preset ? (list.data?.find((c) => c.phone === preset)?.id ?? null) : null)
+  const customer = list.data?.find((c) => c.id === pickedId)
+  const historyRef = useRef<HTMLDivElement>(null)
+  const scrolledFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (!preset || !customer || scrolledFor.current === customer.id) return
+    scrolledFor.current = customer.id
+    historyRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }, [preset, customer])
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
 
   async function exportExcel() {
@@ -108,7 +121,7 @@ export default function CustomersPage() {
           <TableBody>
             {rows.length === 0 && <EmptyRow colSpan={7}>Không có khách khớp bộ lọc cột.</EmptyRow>}
             {rows.map((c) => (
-              <TableRow key={c.id} className="cursor-pointer" data-state={c.id === picked ? 'selected' : undefined} onClick={() => setPicked(c.id)}>
+              <TableRow key={c.id} className="cursor-pointer" data-state={c.id === pickedId ? 'selected' : undefined} onClick={() => setPicked(c.id)}>
                 <TableCell>{c.name}</TableCell>
                 <TableCell className="font-mono">{c.phone}</TableCell>
                 <TableCell>{c.memberLevel ?? ''}</TableCell>
@@ -123,7 +136,11 @@ export default function CustomersPage() {
           </TableBody>
         </DataTable>
       </PageState>
-      {customer && <CustomerOrders customer={customer} />}
+      {customer && (
+        <div ref={historyRef}>
+          <CustomerOrders customer={customer} />
+        </div>
+      )}
     </PageShell>
   )
 }

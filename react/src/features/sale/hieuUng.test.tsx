@@ -57,13 +57,13 @@ describe('hiệu ứng động giao diện theo dịp', () => {
   })
 
   it('thanh tab hoá đơn: giao diện không có hiệu ứng thì không có nút', () => {
-    render(<LegacyInvoiceTabs focus={false} onToggleFocus={() => {}} />, { wrapper: qc })
+    render(<LegacyInvoiceTabs />, { wrapper: qc })
     expect(screen.queryByText(/Hiệu ứng:/)).toBeNull()
   })
 
   it('thanh tab hoá đơn: có hiệu ứng thì có nút Bật / Tắt, bấm đổi trạng thái', () => {
     datTemplate('<div class="tgs-dl-tuyet"></div>')
-    render(<LegacyInvoiceTabs focus={false} onToggleFocus={() => {}} />, { wrapper: qc })
+    render(<LegacyInvoiceTabs />, { wrapper: qc })
     const nut = screen.getByText('Hiệu ứng: Bật').closest('button')!
     expect(nut.getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(nut)

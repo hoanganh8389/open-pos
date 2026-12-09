@@ -10,7 +10,7 @@ describe('Ớt Chuông — giao diện máy bán 09/12', () => {
     const icon = screen.getByRole('button', { name: 'Tồn kho TOM1' })
     expect(screen.queryByRole('tooltip')).toBeNull()
     fireEvent.mouseEnter(icon)
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Shop này3 Kg (hoá đơn khác giữ 2 Con)')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Tồn tại shop3 Kg (hoá đơn khác giữ 2 Con)')
     fireEvent.mouseLeave(icon)
     expect(screen.queryByRole('tooltip')).toBeNull()
   })

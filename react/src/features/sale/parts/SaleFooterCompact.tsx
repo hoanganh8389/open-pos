@@ -51,13 +51,9 @@ export function SaleFooterCompact({ customerRef, ...p }: Props) {
   const setCustomer = useCart((s) => s.setCustomer)
   const qc = useQueryClient()
   const [editing, setEditing] = useState(false)
-  const sub = [
-    p.grossTotal !== p.payAmount && `Tiền hàng ${formatVnd(p.grossTotal)}`,
-    p.discountTotal > 0 && `CK −${formatVnd(p.discountTotal)}`,
-    p.delivery && `Ship ${formatVnd(p.delivery.fee)}`,
-  ].filter(Boolean)
   return (
     <>
+      {/* [2026-12-09 Võ Hoàng] chốt 09/12 đợt 2 mục 9: nút Sửa / Lịch sử nổi bật; Lịch sử mở thẳng lịch sử khách; điểm nổi bật, bỏ điểm dự kiến (đóng góp) */}
       <div className="pos-oc-foot__cell pos-oc-foot__customer">
         <LegacyCustomerSearch ref={customerRef} />
         <div className="pos-oc-foot__who">
@@ -66,30 +62,34 @@ export function SaleFooterCompact({ customerRef, ...p }: Props) {
               <>
                 <b>{c.name || 'Khách'}</b>
                 {c.phone && <> · {c.phone}</>}
-                {p.points && c.id && (
-                  <>
-                    {' '}· {p.points.tierName} · {formatPoints(p.points.available)} {p.points.label}
-                    {p.points.earn > 0 && <> · +{formatPoints(p.points.earn)}</>}
-                  </>
-                )}
                 {!c.id && <> · {c.name ? 'khách mới' : 'ghi theo SĐT'}</>}
               </>
             ) : (
               <span className="text-muted">Khách lẻ · bán cho người tiêu dùng</span>
             )}
           </span>
-          {c?.id && customerEdit && (
-            <PosButton variant="label-link" disabled={p.locked} onClick={() => setEditing(true)}>
-              Sửa
-            </PosButton>
+          {p.points && c?.id && (
+            <span className="pos-oc-foot__points" aria-label="Điểm thành viên" title={`Hạng ${p.points.tierName}`}>
+              {p.points.tierName} · <b>{formatPoints(p.points.available)}</b> {p.points.label}
+            </span>
           )}
-          <PosButton
-            variant="label-link"
+          {c?.id && customerEdit && (
+            <button type="button" className="pos-oc-foot__btn" disabled={p.locked} onClick={() => setEditing(true)}>
+              Sửa
+            </button>
+          )}
+          <button
+            type="button"
+            className="pos-oc-foot__btn"
             title={c?.phone ? 'Lịch sử mua của khách đang chọn tại shop này' : 'Khách mua hôm nay tại shop này'}
-            onClick={() => (c?.phone ? openPage('Khách hàng', 'customers', `/customers?q=${encodeURIComponent(c.phone)}`) : openPage('Đơn hàng', 'orders'))}
+            onClick={() =>
+              c?.phone
+                ? openPage(`Lịch sử · ${c.name || c.phone}`, 'customers', `/customers?q=${encodeURIComponent(c.phone)}`, c.phone)
+                : openPage('Đơn hàng', 'orders')
+            }
           >
             Lịch sử
-          </PosButton>
+          </button>
         </div>
       </div>
 
@@ -100,52 +100,67 @@ export function SaleFooterCompact({ customerRef, ...p }: Props) {
         </button>
       </div>
 
-      <div className="pos-oc-foot__cell pos-oc-foot__tools">
-        <PosButton
-          variant={p.promoCount > 0 ? 'menu-promo' : 'menu-light'}
-          disabled={!p.hasLines}
-          title={!p.hasLines ? 'Thêm hàng vào giỏ trước' : 'Xem khuyến mãi, quà, điểm thành viên của hoá đơn'}
-          onClick={p.onOpenPromo}
-        >
-          Khuyến mãi
-          {p.promoCount > 0 && <span className="ml-1 rounded-full bg-white/80 px-1.5 py-0.5 text-xs">{p.promoCount}</span>}
-        </PosButton>
-        {p.onDelivery && (
-          <PosButton
-            variant={p.delivery ? 'menu-promo' : 'menu-light'}
-            disabled={!p.hasLines || !!p.exchange}
-            title={p.exchange ? 'Đổi hàng không kèm giao hàng' : p.delivery ? `Đơn giao: ${p.delivery.summary} — bấm để sửa / bỏ` : 'Giao hàng: nhập người nhận, địa chỉ, phí ship'}
-            onClick={p.onDelivery}
-            data-testid="delivery-button"
-          >
-            {p.delivery ? 'Đơn giao ✓' : 'Giao hàng'}
-          </PosButton>
-        )}
-      </div>
-
+      {/* [2026-12-09 Võ Hoàng] chốt 09/12 đợt 2 mục 4: cột trái Tiền hàng · Chiết khấu · Tiền ship · Tổng; cột phải Khuyến mãi + Giao hàng, dưới là Thanh toán (đóng góp) */}
       <div className="pos-oc-foot__cell pos-oc-foot__pay" aria-label="Thanh toán">
-        <div className="pos-oc-foot__total">
-          <span>{p.customerPays ? 'Khách phải trả' : 'Tổng thanh toán'}</span>
-          <strong data-testid="pay-total">{formatVnd(p.payAmount)} đ</strong>
+        <div className="pos-oc-foot__lines">
+          <div className="pos-oc-foot__line">
+            <span>Tiền hàng</span>
+            <b>{formatVnd(p.grossTotal)}</b>
+          </div>
+          <div className="pos-oc-foot__line">
+            <span>Chiết khấu</span>
+            <b>{p.discountTotal > 0 ? `−${formatVnd(p.discountTotal)}` : '0'}</b>
+          </div>
+          <div className="pos-oc-foot__line">
+            <label htmlFor="pos-oc-ship">Tiền ship</label>
+            {/* Thu hộ hãng giao hàng (chốt 09/12): hạch toán phải trả hãng, không lên hoá đơn — nối kế toán ở đợt sau */}
+            <input id="pos-oc-ship" className="pos-oc-foot__ship" inputMode="numeric" placeholder="0" readOnly value={p.delivery?.fee ? formatVnd(p.delivery.fee) : ''} title="Đang làm: ô tự điền tiền ship thu hộ hãng giao hàng — nối kế toán ở đợt sau. Hiện là phí ship nhập ở Giao hàng" />
+          </div>
+          {p.voucherUses.map((u) => (
+            <div key={u.code} className="pos-oc-foot__line is-note" data-testid="voucher-lines">
+              <span>{voucherLabel(u)}</span>
+            </div>
+          ))}
+          {p.exchange && (
+            <div className="pos-oc-foot__line">
+              <span>Hoàn {p.exchange.orderCode}</span>
+              <b>−{formatVnd(p.exchange.credit)}</b>
+            </div>
+          )}
+          <div className="pos-oc-foot__line is-total">
+            <span>{p.customerPays ? 'Khách phải trả' : 'Tổng thanh toán'}</span>
+            <strong data-testid="pay-total">{formatVnd(p.payAmount)} đ</strong>
+          </div>
+          {p.exchange && p.saleTotal < p.exchange.credit && <p className="pos-oc-foot__warn">Hàng bán mới chưa đủ bù phiếu hoàn.</p>}
+          {p.untaxedCount > 0 && <p className="pos-oc-foot__warn">Có {p.untaxedCount} mã chưa khai thuế, chưa bán được.</p>}
         </div>
-        {(sub.length > 0 || p.voucherUses.length > 0 || p.exchange) && (
-          <div className="pos-oc-foot__sub" data-testid={p.voucherUses.length ? 'voucher-lines' : undefined}>
-            {sub.join(' · ')}
-            {p.voucherUses.map((u) => (
-              <span key={u.code}> · {voucherLabel(u)}</span>
-            ))}
-            {p.exchange && (
-              <span>
-                {' '}· Hoàn {p.exchange.orderCode} −{formatVnd(p.exchange.credit)}
-              </span>
+        <div className="pos-oc-foot__actions">
+          <div className="pos-oc-foot__actions-row">
+            <PosButton
+              variant={p.promoCount > 0 ? 'menu-promo' : 'menu-light'}
+              disabled={!p.hasLines}
+              title={!p.hasLines ? 'Thêm hàng vào giỏ trước' : 'Xem khuyến mãi, quà, điểm thành viên của hoá đơn'}
+              onClick={p.onOpenPromo}
+            >
+              Khuyến mãi
+              {p.promoCount > 0 && <span className="ml-1 rounded-full bg-white/80 px-1.5 py-0.5 text-xs">{p.promoCount}</span>}
+            </PosButton>
+            {p.onDelivery && (
+              <PosButton
+                variant={p.delivery ? 'menu-promo' : 'menu-light'}
+                disabled={!p.hasLines || !!p.exchange}
+                title={p.exchange ? 'Đổi hàng không kèm giao hàng' : p.delivery ? `Đơn giao: ${p.delivery.summary} — bấm để sửa / bỏ` : 'Giao hàng: nhập người nhận, địa chỉ'}
+                onClick={p.onDelivery}
+                data-testid="delivery-button"
+              >
+                {p.delivery ? 'Đơn giao ✓' : 'Giao hàng'}
+              </PosButton>
             )}
           </div>
-        )}
-        {p.exchange && p.saleTotal < p.exchange.credit && <p className="pos-oc-foot__warn">Hàng bán mới chưa đủ bù phiếu hoàn.</p>}
-        {p.untaxedCount > 0 && <p className="pos-oc-foot__warn">Có {p.untaxedCount} mã chưa khai thuế, chưa bán được.</p>}
-        <PosButton variant="submit" disabled={!p.canPay} title={p.payBlocked || undefined} onClick={p.onPay}>
-          {p.verifying ? 'Đang kiểm tra tồn…' : 'Thanh toán'}
-        </PosButton>
+          <PosButton variant="submit" disabled={!p.canPay} title={p.payBlocked || undefined} onClick={p.onPay}>
+            {p.verifying ? 'Đang kiểm tra tồn…' : 'Thanh toán'}
+          </PosButton>
+        </div>
       </div>
 
       {editing && c?.id && (

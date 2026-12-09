@@ -42,7 +42,7 @@ const tab = () => activeTab(useCart.getState())
 describe('nút "Thêm quà ngoài CTKM"', () => {
   it('máy chủ cũ (không gửi manualPromo) / người không được chọn: nút xám, có chú thích', () => {
     for (const flag of [undefined, false]) {
-      const { unmount } = render(<LegacyInvoiceTabs focus={false} onToggleFocus={() => {}} />, { wrapper: wrapper(flag) })
+      const { unmount } = render(<LegacyInvoiceTabs />, { wrapper: wrapper(flag) })
       const btn = screen.getByRole('button', { name: 'Thêm quà ngoài CTKM' })
       expect(btn).toBeDisabled()
       expect(btn).toHaveAttribute('title', expect.stringMatching(/chưa được kế toán chọn/))
@@ -52,7 +52,7 @@ describe('nút "Thêm quà ngoài CTKM"', () => {
   })
 
   it('người được chọn: mở hộp, chọn hàng, bắt lý do rồi mới thêm dòng quà', () => {
-    render(<LegacyInvoiceTabs focus={false} onToggleFocus={() => {}} />, { wrapper: wrapper(true) })
+    render(<LegacyInvoiceTabs />, { wrapper: wrapper(true) })
     fireEvent.click(screen.getByRole('button', { name: 'Thêm quà ngoài CTKM' }))
     const dialog = screen.getByRole('dialog')
     const add = within(dialog).getByRole('button', { name: 'Thêm quà' })

@@ -27,6 +27,13 @@ export type CheckoutContext = {
 }
 
 /** Ngày bán theo giờ máy (yyyy-mm-dd), không theo UTC: bán 23h30 vẫn là ngày hôm đó. */
+// [2026-12-09 Võ Hoàng] Ớt Chuông (chốt 09/12 đợt 2 mục 2): nguồn bán không cho chọn, mặc định "Tại shop" (nguồn có tên "Tại shop" / "Tại quầy"
+// trong danh sách kế toán; không có thì dòng đầu); đơn từ bot mang nguồn của bot (đóng góp)
+export function defaultSaleSource<T extends { code: string; name: string }>(list: readonly T[]): T | undefined {
+  const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/gi, 'd').toLowerCase().trim()
+  return list.find((x) => ['tai shop', 'tai quay'].includes(fold(x.name))) ?? list[0]
+}
+
 export function localBusinessDate(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`

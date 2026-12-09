@@ -174,27 +174,38 @@ a.pos-compact-input.pos-compact-input--attention {
 }
 .pos-stock-hint__row { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.12rem 0; }
 .pos-stock-hint__row b { font-variant-numeric: tabular-nums; }
-.pos-stock-hint__row.is-mine { padding-bottom: 0.35rem; margin-bottom: 0.3rem; border-bottom: 1px dashed #e5e7eb; }
+.pos-stock-hint__row.is-mine { padding-bottom: 0.35rem; margin-bottom: 0.3rem; border-bottom: 1px solid #e5e7eb; font-weight: 700; }
+.pos-stock-hint__row span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pos-stock-hint__row.is-mine small { font-weight: 400; color: #6b7280; }
 .pos-stock-hint__row.is-empty { color: #9ca3af; }
 .pos-stock-hint__head { color: #6b7280; font-size: 0.74rem; margin-bottom: 0.15rem; }
 .pos-stock-hint__note { color: #6b7280; font-size: 0.78rem; }
 
 
-/* [2026-12-09 Võ Hoàng] Ớt Chuông (chốt 09/12 mục 6, kiểu A, thấp): chân màn bán một dải 4 ô, không thẻ thanh toán nổi, không Mở rộng / Thu gọn (đóng góp) */
+/* [2026-12-09 Võ Hoàng] Ớt Chuông (chốt 09/12 mục 6, đợt 2 mục 4, 9): chân màn bán — Khách | Ghi chú | Thanh toán (cột số tiền + cột nút);
+   không thẻ thanh toán nổi, không Mở rộng / Thu gọn (đóng góp) */
 .pos-compact-panel--footer.pos-oc-footer {
   display: grid;
-  grid-template-columns: minmax(260px, 1.35fr) minmax(160px, 1fr) minmax(118px, 150px) minmax(230px, 280px);
+  grid-template-columns: minmax(280px, 1.25fr) minmax(150px, 0.8fr) minmax(470px, 1.45fr);
   gap: 10px;
   padding: 8px 10px;
   align-items: stretch;
 }
 .pos-oc-foot__cell { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .pos-oc-foot__customer .pos-compact-field { margin: 0; gap: 2px; }
-.pos-oc-foot__customer .pos-compact-customer-label-row { min-height: 0; }
-.pos-oc-foot__who { display: flex; align-items: center; gap: 8px; font-size: 12.5px; line-height: 1.3; min-height: 18px; }
+.pos-oc-foot__who { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1.3; min-height: 26px; }
 .pos-oc-foot__who-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pos-c-text); }
 .pos-oc-foot__who-text .text-muted { color: var(--pos-c-text-muted); }
+.pos-oc-foot__points {
+  flex: none; padding: 2px 8px; border-radius: 9999px; background: #fef3c7; color: #92400e; font-size: 12px; white-space: nowrap;
+}
+.pos-oc-foot__points b { font-size: 14px; }
+.pos-oc-foot__btn {
+  flex: none; padding: 3px 12px; border-radius: 8px; border: 1px solid var(--pos-c-primary); color: var(--pos-c-primary);
+  background: #fff; font-size: 12.5px; font-weight: 700; line-height: 1.4;
+}
+.pos-oc-foot__btn:hover:not(:disabled) { background: var(--pos-c-primary); color: #fff; }
+.pos-oc-foot__btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .pos-oc-foot__note { position: relative; }
 .pos-oc-foot__note textarea { flex: 1; min-height: 0; height: 100%; resize: none; padding-right: 26px; }
 .pos-oc-foot__note-expand {
@@ -202,12 +213,27 @@ a.pos-compact-input.pos-compact-input--attention {
   color: var(--pos-c-text-muted); font-size: 14px; line-height: 20px; text-align: center;
 }
 .pos-oc-foot__note-expand:hover { color: var(--pos-c-primary); background: rgba(0, 0, 0, 0.04); }
-.pos-oc-foot__tools { justify-content: center; }
-.pos-oc-foot__tools > button { min-height: 34px; width: 100%; }
-.pos-oc-foot__pay { justify-content: center; gap: 3px; }
-.pos-oc-foot__total { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.pos-oc-foot__total span { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--pos-c-text-muted); }
-.pos-oc-foot__total strong { font-size: 22px; line-height: 1.1; color: var(--pos-c-primary-dark, var(--pos-c-primary)); font-variant-numeric: tabular-nums; }
-.pos-oc-foot__sub { font-size: 11.5px; color: var(--pos-c-text-muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pos-oc-foot__pay { flex-direction: row; gap: 12px; align-items: stretch; }
+.pos-oc-foot__lines { flex: 1 1 52%; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.pos-oc-foot__line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--pos-c-text-muted); }
+.pos-oc-foot__line b { color: var(--pos-c-text); font-variant-numeric: tabular-nums; }
+.pos-oc-foot__line.is-note { font-size: 11.5px; }
+.pos-oc-foot__ship {
+  width: 7.5rem; height: 22px; padding: 0 6px; text-align: right; border: 1px solid var(--pos-c-border); border-radius: 6px;
+  background: #fff; color: var(--pos-c-text); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.pos-oc-foot__line.is-total { margin-top: 2px; padding-top: 3px; border-top: 1px solid var(--pos-c-border); }
+.pos-oc-foot__line.is-total span { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.pos-oc-foot__line.is-total strong { font-size: 22px; line-height: 1.1; color: var(--pos-c-primary-dark, var(--pos-c-primary)); font-variant-numeric: tabular-nums; }
 .pos-oc-foot__warn { margin: 0; font-size: 11.5px; color: var(--pos-c-danger, #dc2626); text-align: right; }
-.pos-oc-foot__pay > button { min-height: 40px; width: 100%; }
+.pos-oc-foot__actions { flex: 1 1 48%; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.pos-oc-foot__actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pos-oc-foot__actions-row > button { min-height: 34px; width: 100%; }
+.pos-oc-foot__actions > button { min-height: 42px; width: 100%; }
+
+/* [2026-12-09 Võ Hoàng] Khung giỏ hàng xếp dọc: chỉ bảng hàng co giãn. Trước đây lưới 3 hàng cố định — có dòng báo (mất mạng / hạn mức KM)
+   thì dòng báo rơi vào hàng co giãn và phình to giữa giỏ (chốt 09/12 đợt 2 mục 1) (đóng góp) */
+main.pos-compact-panel--table { display: flex; flex-direction: column; }
+main.pos-compact-panel--table > * { flex: none; }
+main.pos-compact-panel--table > .pos-compact-table-wrap { flex: 1 1 auto; min-height: 0; }
+main.pos-compact-panel--table > p[role='status'] { margin: 4px 12px 0; }

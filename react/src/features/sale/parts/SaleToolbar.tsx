@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { KETOAN_MODULE } from '@/api/client'
 import type { Bootstrap, Product } from '@/api/types'
 import { PosField, PosInput, PosSelect } from '@/shared/ui/pos'
+import { defaultSaleSource } from '@/features/checkout/checkout'
 import { useOpenPage } from '../header/openPage'
 import { LegacyProductSearch } from '../legacy/LegacyProductSearch'
 
@@ -48,7 +49,7 @@ export function SaleToolbar(props: SaleToolbarProps) {
   )
 }
 
-function SaleMetaFields({ boot, bootError, now, payOptions, payMethod, onPayMethodChange, qrOff }: SaleToolbarProps) {
+function SaleMetaFields({ boot, bootError, now, payOptions, payMethod, onPayMethodChange, qrOff, saleSource }: SaleToolbarProps) {
   const nextCode = boot?.reservedCodes.sale[0]
   const openPage = useOpenPage()
   return (
@@ -90,7 +91,18 @@ function SaleMetaFields({ boot, bootError, now, payOptions, payMethod, onPayMeth
           ))}
         </PosSelect>
       </PosField>
-      {/* [2026-12-09 Võ Hoàng] Ớt Chuông (chốt 09/12 mục 5): bỏ ô Nguồn bán — đơn ghi nguồn mặc định (dòng đầu danh sách của kế toán) (đóng góp) */}
+      {/* [2026-12-09 Võ Hoàng] Ớt Chuông (chốt 09/12 đợt 2 mục 2): Nguồn bán chỉ đọc — mặc định "Tại shop", đơn từ bot hiện nguồn của bot (đóng góp) */}
+      {boot && boot.saleSources.length > 0 && (
+        <PosField label="Nguồn bán" htmlFor="sale-source" modifier="sale-source">
+          <PosInput
+            id="sale-source"
+            type="text"
+            readOnly
+            title="Nguồn bán tự ghi theo nơi lên đơn, không chọn tay"
+            value={boot.saleSources.find((x) => x.code === saleSource)?.name ?? defaultSaleSource(boot.saleSources)?.name ?? ''}
+          />
+        </PosField>
+      )}
     </div>
   )
 }

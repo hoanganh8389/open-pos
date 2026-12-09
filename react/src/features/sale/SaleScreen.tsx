@@ -92,7 +92,8 @@ export default function SaleScreen() {
   const [verifying, setVerifying] = useState(false)
   const [issues, setIssues] = useState<{ changes: CartIssue[]; blockers: CartIssue[] }>({ changes: [], blockers: [] })
   // Khung màn cũ: Toàn cảnh, hộp Khuyến mãi, ghi chú mở rộng, hình thức TT của nút Thanh toán.
-  const [focus, setFocus] = useState(false)
+  // Ớt Chuông 09/12 đợt 2 mục 6: bỏ chế độ Toàn cảnh
+  const focus = false
   // [2026-12-04 Võ Hoàng] Hiệu ứng động của giao diện theo dịp: lớp nền sau panel, bật / tắt ở thanh tab hoá đơn (đóng góp)
   const [hieuUngHtml] = useState(mauHieuUng)
   const hieuUngBat = useHieuUng((s) => s.bat)
@@ -363,7 +364,7 @@ export default function SaleScreen() {
           <main className="pos-compact-panel pos-compact-panel--table">
             {ready ? (
               <>
-                <LegacyInvoiceTabs focus={focus} onToggleFocus={() => setFocus((f) => !f)} />
+                <LegacyInvoiceTabs />
                 {tab.exchange && <ExchangeBanner orderCode={tab.exchange.orderCode} credit={credit} onDrop={() => useCart.getState().cancelExchange(tab.id)} />}
                 {locked && (
                   <PendingOrderBanner
