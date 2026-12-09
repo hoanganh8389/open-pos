@@ -1,5 +1,6 @@
 // [2026-11-25 Võ Hoàng] Hook dữ liệu các màn kho: phiếu chuyển kho, nhật ký thay đổi, đề nghị chuyển kho, báo cáo chuyển kho nội bộ (đóng góp)
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { dnApproveReceive, dnCanApproveReceive, dnRejectReceive, deNghiReady } from '../deNghiKetoan'
 import { khoChuyen, type TransferOp, type TransferQuery, type TransferRequestQuery, type TransferRequestRow, type TransferTicket } from '../khoChuyen'
 
 // Khoá gốc 'khoChuyen': mở lại tab thì làm mới (PageTabHost TAB_DATA). Thao tác ghi xong làm mới cả danh sách lẫn báo cáo.
@@ -56,6 +57,26 @@ export function useTransferRequestDetail(id: number | null) {
     queryFn: ({ signal }) => khoChuyen.request(id!, signal),
     enabled: id !== null && id > 0,
     retry: false,
+  })
+}
+
+// [2026-12-09 11:45 PM Võ Hoàng] NGHIEM-THU — NT-BH-107: shop nhận duyệt / từ chối đề nghị chuyển về mình (đóng góp)
+export function useCanApproveReceive(enabled: boolean) {
+  return useQuery({
+    queryKey: ['khoChuyen', 'canApproveReceive'],
+    queryFn: ({ signal }) => dnCanApproveReceive(signal),
+    enabled: enabled && deNghiReady(),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+}
+
+export function useRequestReceiveDecision() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { id: number; op: 'approve'; note?: string } | { id: number; op: 'reject'; reason: string }) =>
+      v.op === 'approve' ? dnApproveReceive(v.id, v.note) : dnRejectReceive(v.id, v.reason),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['khoChuyen'] }),
   })
 }
 

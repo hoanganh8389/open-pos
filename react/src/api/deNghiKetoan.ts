@@ -1,7 +1,7 @@
 // [2026-11-28 Võ Hoàng] NT-BH-056: đề nghị điều chuyển của máy bán lập / xem ở KHO04 (module `de-nghi-dieu-chuyen`) của kế toán, thay bảng wp_global_po_adjustment (đóng góp)
 import { uuidv7 } from '@tgs/pos-core'
 import { localBusinessDate } from '@/features/checkout/checkout'
-import { KETOAN_MODULE, request } from './client'
+import { CORE_BASE, KETOAN_MODULE, request } from './client'
 import { useSession } from './session'
 import type { Product } from './types'
 import type { RequestFormOptions, RequestInput, RequestProduct, RequestSaved } from './deNghi'
@@ -21,7 +21,10 @@ type Phieu = {
   totalItems: number; totalQty: number; status: string; statusLabel: string; version: number; transfer: { id: string; docNo: string } | null
   createdByName: string; createdAt: string
 }
-type DanhMuc = { branchCode: string; branchName: string; warehouseCode: string; receiveBranches: { code: string; name: string; isParent: boolean }[] }
+type DanhMuc = {
+  branchCode: string; branchName: string; warehouseCode: string; receiveBranches: { code: string; name: string; isParent: boolean }[]
+  /** NT-BH-107: kế toán cũ chưa có thì thiếu trường → coi như không. */ canApproveReceive?: boolean; canCreateTransfer?: boolean
+}
 type Hang = { sku: string; name: string; unit: string; active: boolean; stock: number }
 
 export const deNghiReady = () => KETOAN_MODULE && !!useSession.getState().branchCode
@@ -117,4 +120,42 @@ export async function dnSave(editId: number, body: RequestInput): Promise<Reques
   }
   const p = (await request<Phieu>(`${M}/phieu`, { method: 'POST', body: input, idempotencyKey: uuidv7() })).data
   return { po_id: Number(p.id), po_code: p.docNo, message: editId > 0 ? `Đã lưu đề nghị ${p.docNo}` : `Đã lập đề nghị ${p.docNo} — chờ kế toán duyệt` }
+}
+
+// [2026-12-09 11:45 PM Võ Hoàng] NGHIEM-THU — NT-BH-107: shop NHẬN duyệt / từ chối đề nghị chuyển về mình ngay trên máy bán (quyền
+// de-nghi-dieu-chuyen:duyet-nhan của vé, kế toán gác theo chi nhánh nhận). Duyệt ba bước như màn KHO04: chuẩn bị → lập KHO01 (xuất luôn,
+// phiên người duyệt, cần kho:chuyen-kho-lap) → ghi phiếu vào đề nghị; KHO01 lỗi thì bỏ chuẩn bị (đề nghị về Chờ duyệt) (đóng góp)
+
+/** Vé có quyền duyệt đề nghị chuyển về shop (và lập được KHO01)? Kế toán cũ không trả trường → không. */
+export async function dnCanApproveReceive(signal?: AbortSignal): Promise<boolean> {
+  const d = (await request<DanhMuc>(`${M}/danh-muc`, { query: { branchCode: branch() }, signal })).data
+  return !!d.canApproveReceive && d.canCreateTransfer !== false
+}
+
+/** Đề nghị đang Chờ duyệt, chuyển về đúng shop đang bán. */
+export const isReceiveDecidable = (row: Pick<TransferRequestRow, 'status' | 'htsoft_branch_to_code'>) =>
+  deNghiReady() && row.status === 'pending' && row.htsoft_branch_to_code === branch()
+
+type Prepared = { phieu: Phieu; payload: Record<string, unknown> }
+type KhoDoc = { id: string | number; docNo: string; status?: string }
+
+export async function dnApproveReceive(id: number | string, note = ''): Promise<string> {
+  const url = `${M}/phieu/${encodeURIComponent(String(id))}/duyet-nhan`
+  const body = { branchCode: branch() }
+  const prep = (await request<Prepared>(url, { method: 'POST', body: { ...body, step: 'prepare', ...(note ? { note } : {}) }, idempotencyKey: uuidv7() })).data
+  let t: KhoDoc
+  try {
+    t = (await request<KhoDoc>('/kho/transfers', { base: CORE_BASE, method: 'POST', body: prep.payload, idempotencyKey: uuidv7() })).data
+  } catch (e) {
+    // nuot-loi: bỏ chuẩn bị chỉ là dọn dẹp (chỗ "đang lập" tự hết hạn sau 2 phút) — lỗi thật của KHO01 ném tiếp
+    await request(url, { method: 'POST', body: { ...body, step: 'abort' }, idempotencyKey: uuidv7() }).catch(() => undefined)
+    throw e
+  }
+  await request<Phieu>(url, { method: 'POST', body: { ...body, step: 'record', transfer: { id: String(t.id), docNo: t.docNo, ...(t.status ? { status: t.status } : {}) } }, idempotencyKey: uuidv7() })
+  return `Đã duyệt ${prep.phieu.docNo} — lập phiếu chuyển kho ${t.docNo}. Hàng tới thì bấm Duyệt nhận hàng ở phiếu chuyển kho.`
+}
+
+export async function dnRejectReceive(id: number | string, reason: string): Promise<string> {
+  const p = (await request<Phieu>(`${M}/phieu/${encodeURIComponent(String(id))}/tu-choi-nhan`, { method: 'POST', body: { branchCode: branch(), reason }, idempotencyKey: uuidv7() })).data
+  return `Đã từ chối đề nghị ${p.docNo}.`
 }
