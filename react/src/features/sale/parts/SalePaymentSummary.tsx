@@ -11,6 +11,8 @@ const EXPAND_ICON = 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'
 const COLLAPSE_ICON = 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7'
 
 type Props = {
+  /** NT-BH-108: cho đổi hàng kèm giao (công tắc bán ghi nợ bật). */
+  exchangeDelivery?: boolean
   note: string
   locked: boolean
   onNoteChange: (note: string) => void
@@ -41,6 +43,8 @@ type Props = {
 }
 
 export function SalePaymentSummary(p: Props) {
+  // NT-BH-108 (chốt 10/12): bật bán ghi nợ thì đổi hàng được kèm giao.
+  const sellOnCredit = !!p.exchangeDelivery
   // Nút Thu gọn của màn cũ: chỉ giữ tổng và các nút.
   const [mini, setMini] = useState(false)
   return (
@@ -121,8 +125,8 @@ export function SalePaymentSummary(p: Props) {
         {p.onDelivery && (
           <PosButton
             variant={p.delivery ? 'menu-promo' : 'menu-light'}
-            disabled={!p.hasLines || !!p.exchange}
-            title={p.exchange ? 'Đổi hàng không kèm giao hàng' : p.delivery ? `Đơn giao: ${p.delivery.summary} — bấm để sửa / bỏ` : 'Giao hàng: nhập người nhận, địa chỉ, phí ship — khách trả trước đủ tiền'}
+            disabled={!p.hasLines || (!!p.exchange && !sellOnCredit)}
+            title={p.exchange && !sellOnCredit ? 'Đổi hàng không kèm giao hàng' : p.delivery ? `Đơn giao: ${p.delivery.summary} — bấm để sửa / bỏ` : 'Giao hàng: nhập người nhận, địa chỉ, phí ship — khách trả trước đủ tiền'}
             onClick={p.onDelivery}
             data-testid="delivery-button"
           >

@@ -457,7 +457,7 @@ export default function SaleScreen() {
         boot={bootDlv}
         existing={!!tab.delivery}
         initial={tab.delivery ?? { receiver: tab.customer?.name ?? '', phone: tab.customer?.phone ?? '', address: tab.customer?.address ?? '', fee: 0 }}
-        onSave={(d) => useCart.getState().setDelivery(tab.id, d)}
+        onSave={(d) => useCart.getState().setDelivery(tab.id, d, features.sellOnCredit)}
         onRemove={() => useCart.getState().setDelivery(tab.id, undefined)}
       />
       <NoteDialog open={noteOpen} onOpenChange={setNoteOpen} note={tab.note} locked={locked} onNoteChange={(note) => setNote(tab.id, note)} />

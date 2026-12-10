@@ -311,9 +311,10 @@ export function setExportReason(state: CartState, tabId: string, code: string | 
 }
 
 /** [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: gắn / bỏ thông tin giao của hoá đơn (đơn giao trả trước). Đổi hàng không kèm giao. */
-export function setDelivery(state: CartState, tabId: string, delivery: TabDelivery | undefined, now: number): CartState {
+// [2026-12-10 Võ Hoàng] NT-BH-108 (chốt 10/12): `allowExchange` — bật bán ghi nợ (Ớt Chuông) thì đổi hàng được kèm giao.
+export function setDelivery(state: CartState, tabId: string, delivery: TabDelivery | undefined, now: number, allowExchange = false): CartState {
   const tab = state.tabs.find((t) => t.id === tabId)
-  if (!tab || isLocked(tab) || (delivery && tab.exchange)) return state
+  if (!tab || isLocked(tab) || (delivery && tab.exchange && !allowExchange)) return state
   return updateTab(state, tabId, now, (t) => {
     const next = { ...t }
     if (delivery) next.delivery = delivery

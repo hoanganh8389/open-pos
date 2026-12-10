@@ -159,8 +159,8 @@ export function SaleFooterCompact({ customerRef, ...p }: Props) {
             {p.onDelivery && (
               <PosButton
                 variant={p.delivery ? 'menu-promo' : 'menu-light'}
-                disabled={!p.hasLines || !!p.exchange}
-                title={p.exchange ? 'Đổi hàng không kèm giao hàng' : p.delivery ? `Đơn giao: ${p.delivery.summary} — bấm để sửa / bỏ` : 'Giao hàng: nhập người nhận, địa chỉ'}
+                disabled={!p.hasLines || (!!p.exchange && !sellOnCredit)}
+                title={p.exchange && !sellOnCredit ? 'Đổi hàng không kèm giao hàng' : p.delivery ? `Đơn giao: ${p.delivery.summary} — bấm để sửa / bỏ` : 'Giao hàng: nhập người nhận, địa chỉ'}
                 onClick={p.onDelivery}
                 data-testid="delivery-button"
               >

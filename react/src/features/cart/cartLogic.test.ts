@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { OrderDraft } from '@/api/types'
 import { verifyLine } from '@tgs/pos-core'
 import {
+  setDelivery,
+  startExchange,
   activeTab,
   addProduct,
   applyVerify,
@@ -265,5 +267,17 @@ describe('ĐVT bán', () => {
     )
     s = applyVerify(s, s.activeId, new Map([[line.lineId, r]]), NOW)
     expect(activeTab(s).lines[0]).toMatchObject({ unit: 'Lốc_4', ratio: 4, qty: 1, unitPrice: 35000 })
+  })
+})
+
+// [2026-12-10 Võ Hoàng] NT-BH-108 (chốt 10/12): bật bán ghi nợ (Ớt Chuông) thì đổi hàng được kèm giao; tắt thì giữ luật NT-BH-073
+describe('đổi hàng kèm giao (NT-BH-108)', () => {
+  const dlv = { receiver: 'Chị Lan', phone: '0912345678', address: '1 Lê Lợi', fee: 0 }
+  const ex = { returnDraft: {} as never, credit: 300000, orderCode: 'CN01BT10001' }
+  it('công tắc tắt: không gắn giao vào hoá đơn đổi; bật: gắn được', () => {
+    const s = startExchange(initialCart(NOW), ex, NOW)
+    const id = s.tabs.find((t) => t.exchange)!.id
+    expect(setDelivery(s, id, dlv, NOW).tabs.find((t) => t.id === id)!.delivery).toBeUndefined()
+    expect(setDelivery(s, id, dlv, NOW, true).tabs.find((t) => t.id === id)!.delivery).toEqual(dlv)
   })
 })
