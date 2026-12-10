@@ -106,7 +106,13 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
   const payment: ReceiptRow[] = []
   for (const u of brand) payment.push({ label: `Voucher ${u.code} (${u.campaignName})`, value: formatVnd(u.amount) })
   const p = order.payment
-  if (p.mode === 'cash') {
+  // [2026-12-10 Võ Hoàng] NT-BH-108: đơn ghi nợ — in phần khách đã trả + "Còn nợ", không in tiền thối.
+  const debt = (order as { debt?: { amount: number } }).debt?.amount ?? 0
+  if (p.mode === 'cash' && debt > 0) {
+    payment.push({ label: 'Tiền mặt', value: formatVnd(due - debt) })
+    payment.push({ label: 'Khách thanh toán', value: formatVnd(p.cashGiven) })
+    payment.push({ label: 'Còn nợ', value: formatVnd(debt) })
+  } else if (p.mode === 'cash') {
     payment.push({ label: 'Tiền mặt', value: formatVnd(due) })
     payment.push({ label: 'Khách thanh toán', value: formatVnd(p.cashGiven) })
     payment.push({ label: 'Tiền trả lại khách', value: formatVnd(p.change ?? p.cashGiven - due) })
@@ -121,6 +127,7 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
       payment.push({ label: part.voucherCount ? `${name} (${part.voucherCount} tờ)` : name, value: formatVnd(part.amount) })
     }
     payment.push({ label: 'Khách thanh toán', value: formatVnd(p.parts.reduce((sum, x) => sum + x.amount, 0)) })
+    if (debt > 0) payment.push({ label: 'Còn nợ', value: formatVnd(debt) })
   }
 
   const einvoiceQr = einvoiceQrFor(order, ctx)

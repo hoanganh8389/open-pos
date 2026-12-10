@@ -78,6 +78,9 @@ type CheckoutDialogsProps = {
   payTotal: number
   splitMethods: ComponentProps<typeof SplitDialog>['methods']
   onPayCash: ComponentProps<typeof CashDialog>['onConfirm']
+  /** NT-BH-108: cho ghi nợ ở hộp tiền mặt + khách đang gắn. */
+  debtAllowed?: boolean
+  payCustomer?: { name: string; phone: string } | undefined
   onPaySplit: ComponentProps<typeof SplitDialog>['onConfirm']
   /** Đơn vừa thanh toán cần mở màn "Khách xuất hoá đơn" (NT-BH-034), null nếu không. */
   afterPayEinvoice: Order | null
@@ -103,6 +106,8 @@ export function CheckoutDialogs(p: CheckoutDialogsProps) {
         total={p.payTotal}
         onSwitchToSplit={() => p.onPayOpenChange('split')}
         onConfirm={p.onPayCash}
+        debtAllowed={!!p.debtAllowed}
+        customer={p.payCustomer}
       />
       <SplitDialog
         open={p.payOpen === 'split'}

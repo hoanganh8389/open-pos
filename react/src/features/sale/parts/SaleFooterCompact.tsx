@@ -9,6 +9,8 @@ import { useFeatures } from '@/api/hooks'
 import { toCartCustomer } from '@/api/customerGateway'
 import type { CartCustomer } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
+import { useCustomerDebt } from '@/api/hooks/debt'
+import { CollectDebtDialog } from '@/features/customer/CollectDebtDialog'
 import { EditCustomerDialog } from '@/features/customer/EditCustomerDialog'
 import { formatPoints } from '@/features/loyalty/formatPoints'
 import { voucherLabel, type VoucherUse } from '@/features/voucher/shopVoucher'
@@ -47,7 +49,11 @@ type Props = {
 export function SaleFooterCompact({ customerRef, ...p }: Props) {
   const c = p.customer
   const openPage = useOpenPage()
-  const { customerEdit } = useFeatures()
+  const { customerEdit, sellOnCredit } = useFeatures()
+  // [2026-12-10 Võ Hoàng] NT-BH-108: khách đang nợ → chip "Đang nợ" + nút Thu nợ (công tắc bán ghi nợ bật).
+  const debt = useCustomerDebt(c?.id, sellOnCredit)
+  const owed = debt.data && debt.data.balance > 0 ? debt.data : null
+  const [collecting, setCollecting] = useState(false)
   const setCustomer = useCart((s) => s.setCustomer)
   const qc = useQueryClient()
   const [editing, setEditing] = useState(false)
@@ -72,6 +78,11 @@ export function SaleFooterCompact({ customerRef, ...p }: Props) {
             <span className="pos-oc-foot__points" aria-label="Điểm thành viên" title={`Hạng ${p.points.tierName}`}>
               {p.points.tierName} · <b>{formatPoints(p.points.available)}</b> {p.points.label}
             </span>
+          )}
+          {owed && c?.id && (
+            <button type="button" className="pos-oc-foot__btn pos-oc-foot__debt" title="Khách đang nợ — bấm để thu nợ" onClick={() => setCollecting(true)}>
+              Đang nợ <b>{formatVnd(owed.balance)}</b> · Thu nợ
+            </button>
           )}
           {c?.id && customerEdit && (
             <button type="button" className="pos-oc-foot__btn" disabled={p.locked} onClick={() => setEditing(true)}>
@@ -163,6 +174,9 @@ export function SaleFooterCompact({ customerRef, ...p }: Props) {
         </div>
       </div>
 
+      {collecting && owed && c?.id && (
+        <CollectDebtDialog customer={{ id: c.id, name: c.name ?? '', phone: c.phone ?? '' }} debt={owed} onClose={() => setCollecting(false)} />
+      )}
       {editing && c?.id && (
         <EditCustomerDialog
           key={c.id}

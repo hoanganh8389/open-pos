@@ -9,33 +9,56 @@ import { quickCashAmounts } from './checkout'
 
 // Hộp thanh toán tiền mặt: nhập tiền khách đưa (hoặc bấm mệnh giá gợi ý), thấy ngay tiền thối.
 // Enter = xác nhận; thiếu tiền thì không cho xác nhận.
+// [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-108: công tắc bán ghi nợ bật → thiếu tiền được "Ghi nợ phần còn thiếu" (khách phải có tên + SĐT).
 
 type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
   total: Vnd
-  onConfirm: (cashGiven: Vnd) => void
+  onConfirm: (cashGiven: Vnd, debt?: { amount: Vnd; customer?: { name: string; phone: string } }) => void
+  /** NT-BH-108: cho ghi nợ phần thiếu (công tắc bật, không phải đơn giao / đổi hàng / dự phòng). */
+  debtAllowed?: boolean
+  /** Khách đang gắn vào hoá đơn (ghi nợ cần tên + SĐT; khách lẻ nhập ngay trong hộp). */
+  customer?: { name: string; phone: string } | undefined
   /** Khách trả bằng nhiều hình thức: chuyển sang hộp chia tiền (F8). */
   onSwitchToSplit?: () => void
 }
 
-export function CashDialog({ open, onOpenChange, total, onConfirm, onSwitchToSplit }: Props) {
+export function CashDialog({ open, onOpenChange, total, onConfirm, onSwitchToSplit, debtAllowed, customer }: Props) {
   const [text, setText] = useState('')
+  const [debtMode, setDebtMode] = useState(false)
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
   const given = text.trim() === '' ? total : (parseVnd(text) ?? 0)
   const change = given - total
   const enough = change >= 0
+  const hasCustomer = !!(customer?.name.trim() && customer.phone.trim())
+  const phoneOk = /^0\d{9,10}$/.test(phone.trim())
+  const debtReady = debtMode && !enough && given >= 0 && (hasCustomer || (name.trim().length > 0 && phoneOk))
+
+  function reset() {
+    setText('')
+    setDebtMode(false)
+    setName('')
+    setPhone('')
+  }
 
   function confirm() {
+    if (debtReady) {
+      onConfirm(given, { amount: total - given, ...(hasCustomer ? {} : { customer: { name: name.trim(), phone: phone.trim() } }) })
+      reset()
+      return
+    }
     if (!enough) return
     onConfirm(given)
-    setText('')
+    reset()
   }
 
   return (
     <Dialog
       open={open}
       onOpenChange={(o) => {
-        if (!o) setText('')
+        if (!o) reset()
         onOpenChange(o)
       }}
     >
@@ -81,6 +104,37 @@ export function CashDialog({ open, onOpenChange, total, onConfirm, onSwitchToSpl
             <span>{enough ? 'Tiền thối' : 'Còn thiếu'}</span>
             <span>{formatVnd(Math.abs(change))}</span>
           </div>
+          {!enough && debtAllowed && !debtMode && (
+            <Button type="button" variant="secondary" className="w-full" onClick={() => setDebtMode(true)}>
+              Ghi nợ phần còn thiếu {formatVnd(total - given)}
+            </Button>
+          )}
+          {!enough && debtAllowed && debtMode && (
+            <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:bg-amber-950/30">
+              <div className="flex justify-between font-semibold">
+                <span>Ghi nợ</span>
+                <span>{formatVnd(total - given)}</span>
+              </div>
+              {hasCustomer ? (
+                <p>
+                  Khách nợ: <b>{customer!.name}</b> · {customer!.phone}
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="debt-name">Tên khách</Label>
+                    <Input id="debt-name" value={name} onChange={(e) => setName(e.target.value)} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="debt-phone">Số điện thoại</Label>
+                    <Input id="debt-phone" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                  </div>
+                  {!phoneOk && phone.trim() !== '' && <p className="col-span-2 text-destructive">SĐT phải 10–11 số, bắt đầu bằng 0.</p>}
+                </div>
+              )}
+              <p className="text-muted-foreground">Thu {formatVnd(given)} tiền mặt, phần còn lại ghi vào công nợ của khách.</p>
+            </div>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Huỷ (Esc)
@@ -90,8 +144,8 @@ export function CashDialog({ open, onOpenChange, total, onConfirm, onSwitchToSpl
                 Nhiều hình thức (F8)
               </Button>
             )}
-            <Button type="submit" disabled={!enough}>
-              Xác nhận (Enter)
+            <Button type="submit" disabled={!enough && !debtReady}>
+              {debtReady ? 'Xác nhận ghi nợ (Enter)' : 'Xác nhận (Enter)'}
             </Button>
           </DialogFooter>
         </form>
