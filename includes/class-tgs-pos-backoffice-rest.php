@@ -122,9 +122,10 @@ final class TGS_POS_Backoffice_Rest
         return [
             'storeName' => (string) get_option('tgs_shop_name', ''),
             'siteName' => (string) get_bloginfo('name'),
-            'storePhone' => (string) get_option('tgs_shop_phone', '1900636605'),
+            // [2026-12-10 Võ Hoàng] NT-BH-113: bỏ SĐT / website mặc định cố định — shop chưa khai thì bill không in (đóng góp)
+            'storePhone' => (string) get_option('tgs_shop_phone', ''),
             'storeHours' => (string) get_option('tgs_shop_hours', '7h - 21h30'),
-            'storeWebsite' => (string) get_option('tgs_shop_website', 'www.thegioisua.com'),
+            'storeWebsite' => (string) get_option('tgs_shop_website', ''),
             'storeLogo' => (string) get_option('tgs_shop_logo', TMDPOS_PLUGIN_URL . 'assets/images/logo.webp'),
         ];
     }

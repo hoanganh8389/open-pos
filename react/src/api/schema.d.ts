@@ -4941,6 +4941,11 @@ export interface components {
                 /** @description NT-BH-108: bán ghi nợ — khách trả một phần, nợ phần còn lại (bắt tên + SĐT); thu nợ GET/POST /pos/customers/{id}/debt */
                 sellOnCredit?: boolean;
             };
+            /** @description NT-BH-113: in trên bill, chung cả công ty (khai ở BH17). Trống = không in. Tên shop + SĐT: màn Cài đặt của máy bán (mỗi shop) */
+            receipt?: {
+                logoUrl: string;
+                website: string;
+            };
         };
         BootstrapEnvelope: {
             /** @constant */

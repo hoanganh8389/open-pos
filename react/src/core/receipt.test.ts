@@ -38,22 +38,33 @@ describe('bill bán hàng', () => {
     expect(m.items[1]).toMatchObject({ discount: '0', total: '14.000' })
   })
 
-  it('tổng: số lượng, tiền hàng, giảm giá, tổng thanh toán, thuế; tiền mặt + tiền thối', () => {
+  // NT-BH-113: bỏ "Số lượng mặt hàng"; "Thuế GTGT" đứng trên TỔNG THANH TOÁN
+  it('tổng: tiền hàng, giảm giá, thuế GTGT, tổng thanh toán; tiền mặt + tiền thối', () => {
     expect(m.summary.map((r) => [r.label, r.value])).toEqual([
-      ['Số lượng mặt hàng', '3'],
       ['Tổng tiền hàng', '664.000'],
       ['Tổng giảm giá', '-2.000'],
+      ['Thuế GTGT', '49.037'],
       ['TỔNG THANH TOÁN', '662.000'],
-      ['Trong đó thuế GTGT', '49.037'],
     ])
     expect(m.payment.map((r) => r.value)).toEqual(['662.000', '700.000', '38.000'])
   })
 
-  it('khách lẻ không in dòng khách; dùng hotline mặc định', () => {
+  it('khách lẻ không in dòng khách; shop chưa khai SĐT / website thì không in số cố định', () => {
     const r = buildReceipt({ ...order, customer: { id: '', name: 'Khách lẻ', phone: '' } }, { store: { name: 'Shop 1' }, cashier: 'A' })
     expect(r.meta.map((x) => x.label)).toEqual(['Số HĐ', 'Ngày', 'Thu ngân'])
-    expect(r.store.lines[0]).toBe('1900 636605  |  thegioisua.com')
+    expect(r.store.lines).toEqual([])
+    expect(r.footer.flat().join(' ')).not.toMatch(/Hotline|Đặt hàng trực tuyến|1900/)
     expect(r.testMark).toBeUndefined()
+  })
+
+  // [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-113: logo + website (BH17), tên shop + SĐT (màn Cài đặt máy bán) trên đầu bill
+  it('đầu bill: logo trên cùng, tên shop, "SĐT | website", không lặp ở cuối bill', () => {
+    const r = buildReceipt(order, { store: { name: 'Ớt Chuông Q1', phone: '0281234567', website: 'fb.com/otchuong', logoUrl: 'https://cdn.example.vn/logo.png' }, cashier: 'A' })
+    expect(r.store).toMatchObject({ name: 'Ớt Chuông Q1', lines: ['0281234567  |  fb.com/otchuong'], logoUrl: 'https://cdn.example.vn/logo.png' })
+    expect(r.footer.flat().join(' ')).not.toContain('fb.com/otchuong')
+    const html = renderReceiptHtml(r)
+    expect(html.indexOf('class="r-logo"')).toBeLessThan(html.indexOf('Ớt Chuông Q1'))
+    expect(buildReceipt(order, { store: { name: 'S', phone: '0281234567' }, cashier: 'A' }).store.lines).toEqual(['0281234567'])
   })
 
   it('HTML: có dấu BẢN THỬ, thoát ký tự đặc biệt', () => {
@@ -91,12 +102,10 @@ describe('bill Z', () => {
   })
 })
 
-// [2026-12-01 Võ Hoàng] NT-BH-078 — QR xem / tải hoá đơn điện tử trên bill
-describe('QR xem hoá đơn (NT-BH-078)', () => {
+// [2026-12-01 Võ Hoàng] NT-BH-078 — mã tra hoá đơn (link vẫn dùng ở màn hoá đơn). NT-BH-113 (10/12): bill không in QR hoá đơn nữa.
+describe('mã tra hoá đơn (NT-BH-078) — bill không in QR (NT-BH-113)', () => {
   const id = '01a22f84-64e9-7eae-8a14-c8c1795daf18'
   const page = 'https://shop2.example.vn/hoa-don/'
-  const ctx = { store: { name: 'Shop 1' }, cashier: 'Thu ngân A', einvoiceLookupUrl: page }
-  const real = { ...order, id }
 
   it('mã tra = mã đơn bỏ gạch (32 ký tự); mã không phải UUID → không có link', () => {
     expect(einvoiceLookupCode(id)).toBe('01a22f8464e97eae8a14c8c1795daf18')
@@ -106,34 +115,10 @@ describe('QR xem hoá đơn (NT-BH-078)', () => {
     expect(einvoiceLookupLink(undefined, id)).toBeNull()
   })
 
-  it('bill chính có dòng gửi thuế: in QR (SVG) + câu hướng dẫn, link đúng mã đơn', () => {
-    const m = buildReceipt(real, ctx)
-    expect(m.einvoiceQr?.url).toBe(`${page}?d=01a22f8464e97eae8a14c8c1795daf18`)
-    expect(m.einvoiceQr?.svg).toMatch(/^<svg [^>]*viewBox="0 0 \d+ \d+"/)
-    const html = renderReceiptHtml(m)
-    expect(html).toContain('class="r-qr"')
-    expect(html).toContain('Quét mã để xem / tải hoá đơn điện tử')
-  })
-
-  it('không in QR: shop không có trang hoá đơn, bill thử, mọi dòng không lên thuế, đơn chưa hoàn tất', () => {
-    expect(buildReceipt(real, { ...ctx, einvoiceLookupUrl: undefined }).einvoiceQr).toBeUndefined()
-    expect(buildReceipt(real, { ...ctx, test: true }).einvoiceQr).toBeUndefined()
-    const noTax = { ...real, lines: real.lines.map((l) => ({ ...l, sendTax: false })) }
-    expect(buildReceipt(noTax, ctx).einvoiceQr).toBeUndefined()
-    expect(buildReceipt({ ...real, status: 'awaiting_payment' }, ctx).einvoiceQr).toBeUndefined()
-    expect(renderReceiptHtml(buildReceipt(noTax, ctx))).not.toContain('r-qr')
-    // Có ít nhất một dòng lên thuế (dòng kia không gửi thuế mà thu tiền, ở lại bill chính) → vẫn in.
-    const mixed = { ...real, lines: [real.lines[0]!, { ...real.lines[1]!, sendTax: false }] }
-    expect(buildReceipt(mixed, ctx).einvoiceQr).toBeDefined()
-  })
-
-  it('bill Z (quà mã Z, không lên thuế) không bao giờ in QR, bill chính đi kèm vẫn in', () => {
-    const gift = { ...order.lines[1]!, lineId: 'z1', sku: '100045001Z', unitPrice: 0, amount: 0, taxAmount: 0, sendTax: false }
-    const withZ = { ...real, zBill: { code: '26001BT10000Z', lines: [gift] } }
-    expect(buildReceipt(withZ, ctx).einvoiceQr).toBeDefined()
-    const z = buildZReceipt(withZ, ctx)!
-    expect(z.einvoiceQr).toBeUndefined()
-    expect(renderReceiptHtml(z)).not.toContain('r-qr')
+  it('bill chính và bill Z không in QR / câu hướng dẫn tra hoá đơn', () => {
+    const html = renderReceiptHtml(buildReceipt({ ...order, id }, { store: { name: 'Shop 1' }, cashier: 'A' }))
+    expect(html).not.toContain('r-qr')
+    expect(html).not.toContain('Quét mã')
   })
 })
 

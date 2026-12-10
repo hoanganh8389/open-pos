@@ -2,7 +2,8 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
-import { einvoiceLookupUrl, hasEinvoice } from '@/api/einvoice'
+import { hasEinvoice } from '@/api/einvoice'
+import { useReceiptStore } from '@/features/receipt/receiptStore'
 import { useBootstrap, useFeatures } from '@/api/hooks'
 import type { Order, Product, StockLevel } from '@/api/types'
 import { BOOT } from '@/app/boot'
@@ -285,12 +286,13 @@ export default function SaleScreen() {
   const payKind = payOptions.find((o) => o.value === chosenPay)?.kind ?? 'cash'
   const payByMethod = () => void openPayment(payKind === 'cash' ? 'cash' : payKind === 'qr' || payKind === 'transfer' ? 'qr' : 'split')
 
-  const receiptCtx = boot.data && {
-    store: { name: boot.data.branch.name, address: boot.data.branch.address },
+  // NT-BH-113: tên shop + SĐT (màn Cài đặt máy bán), logo + website (BH17); bill không in QR hoá đơn.
+  const receiptShop = useReceiptStore()
+  const receiptCtx = boot.data && receiptShop && {
+    store: receiptShop,
     cashier: boot.data.user.name,
     test: ORDERS_ARE_FAKE,
     methodName: (code: string) => boot.data?.paymentMethods.find((m) => m.code === code)?.name ?? code,
-    einvoiceLookupUrl: einvoiceLookupUrl(),
   }
   const receipt = checkout.result && receiptCtx ? buildReceipt(checkout.result.order, receiptCtx) : null
   // Bill Z in liền sau bill chính, cùng một lượt in (POS cũ).

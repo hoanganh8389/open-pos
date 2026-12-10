@@ -2235,6 +2235,14 @@ components:
             stockOthers: { type: boolean, description: 'Xem tồn các cửa hàng cùng chi nhánh / vùng (GET /pos/stock/others)' }
             # [2026-12-10 Võ Hoàng] NT-BH-108 bán ghi nợ tại máy bán (đóng góp)
             sellOnCredit: { type: boolean, description: 'NT-BH-108: bán ghi nợ — khách trả một phần, nợ phần còn lại (bắt tên + SĐT); thu nợ GET/POST /pos/customers/{id}/debt' }
+        # [2026-12-10 Võ Hoàng] NT-BH-113 bill máy bán: logo + website / Facebook chung (BH17) (đóng góp)
+        receipt:
+          type: object
+          required: [logoUrl, website]
+          description: 'NT-BH-113: in trên bill, chung cả công ty (khai ở BH17). Trống = không in. Tên shop + SĐT: màn Cài đặt của máy bán (mỗi shop)'
+          properties:
+            logoUrl: { type: string }
+            website: { type: string }
 
     BootstrapEnvelope:
       type: object
