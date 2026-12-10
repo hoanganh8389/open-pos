@@ -1,30 +1,46 @@
-// [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-109: đơn online chờ ở máy bán — danh sách (số trong ngoặc ở tab), lập tay, huỷ khách bom (đóng góp)
+// [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-109: đơn online ở máy bán — danh sách, chi tiết (hội thoại, khiếu nại, yêu cầu), xác nhận / giao / huỷ theo loại, báo bot, lập tay (đóng góp)
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { uuidv7 } from '@tgs/pos-core'
 import { api, request } from '../client'
 
 export type OnlineLine = { sku: string; name: string; unitName: string; qty: number; price: number }
-export type OnlineStatus = 'new' | 'done' | 'cancelled'
+export type OnlineStatus = 'new' | 'confirmed' | 'shipping' | 'done' | 'cancelled'
+export type CancelKind = 'customer' | 'bom' | 'shop'
+export type PaymentNotice = { amount?: number; transactionRef?: string; method?: string; note?: string; fileId?: string; at?: string }
 export type OnlineOrder = {
   id: string; code: string; branchCode: string; source: string; externalRef: string | null
   customerName: string; phone: string; address: string; note: string; shipFee: number
-  lines: OnlineLine[]; status: OnlineStatus
-  orderId: string | null; orderCode: string | null; cancelReason: string | null; cancelledAt: string | null
+  lines: OnlineLine[]; status: OnlineStatus; statusLabel?: string; statusAt?: string
+  cancelKind?: CancelKind | null; cancelReason: string | null; cancelledAt: string | null
+  orderId: string | null; orderCode: string | null
+  paymentNotice?: PaymentNotice | null
   createdBy: string; createdByName: string | null; createdAt: string
-  /** Số lần SĐT này đã bom hàng (đơn khác đã huỷ). */
+  /** Số lần SĐT này đã bom hàng (đơn khác, huỷ loại khách bom). */
   bomCount: number
+  /** Yêu cầu bot gửi lúc đang giao chưa duyệt / khiếu nại chưa xong. */
+  openRequests?: number; openComplaints?: number
 }
-export type OnlineFilter = OnlineStatus | 'any'
+export type OnlineFile = { id: string; fileName: string | null; contentType: string | null; stored: boolean; sourceUrl: string | null }
+export type OnlineMessage = { id: string; at: string; sender: 'customer' | 'bot' | 'staff' | string; text: string; file?: OnlineFile }
+export type OnlineEvent = { id: number; kind: string; side: 'bot' | 'shop'; data: Record<string, unknown>; actorName: string | null; at: string }
+export type OnlineComplaint = { id: string; kind: string; content: string; fileIds: string[]; status: 'new' | 'processing' | 'resolved'; result: string | null; createdAt: string; updatedAt: string }
+export type OnlineRequest = { id: string; kind: 'update' | 'cancel'; payload: Record<string, unknown>; status: 'open' | 'accepted' | 'rejected'; note: string | null; createdAt: string; resolvedAt: string | null }
+export type OnlineDetail = OnlineOrder & { messages: OnlineMessage[]; events: OnlineEvent[]; complaints: OnlineComplaint[]; requests: OnlineRequest[] }
+export type OnlineFilter = OnlineStatus | 'open' | 'attention' | 'any'
+export type OnlineCounts = { new: number; confirmed: number; shipping: number; requests: number; complaints: number }
 export type OnlineManual = { branch: string; customerName: string; phone: string; address: string; note: string; shipFee: number; lines: { sku: string; name: string; unitName: string; qty: number; price: number }[] }
 
 export const ONLINE_MANUAL_SOURCE = 'tay'
+const ZERO: OnlineCounts = { new: 0, confirmed: 0, shipping: 0, requests: 0, complaints: 0 }
+const enc = encodeURIComponent
 
 export function useOnlineOrders(status: OnlineFilter, q = '', enabled = true) {
   return useQuery({
     queryKey: ['online', 'list', status, q],
     queryFn: async ({ signal }) => {
       const r = await request<OnlineOrder[]>('/pos/online-orders', { query: { status, ...(q.trim() ? { q: q.trim() } : {}) }, signal })
-      return { rows: r.data, newCount: Number((r.meta as { newCount?: number } | undefined)?.newCount ?? 0) }
+      const meta = (r.meta ?? {}) as { newCount?: number; counts?: Partial<OnlineCounts> }
+      return { rows: r.data, newCount: Number(meta.newCount ?? 0), counts: { ...ZERO, ...meta.counts } }
     },
     enabled,
     refetchInterval: 30_000,
@@ -32,27 +48,45 @@ export function useOnlineOrders(status: OnlineFilter, q = '', enabled = true) {
   })
 }
 
-/** Số đơn online đang chờ của shop — số trong ngoặc ở tab ghim, có số thì tab nhấp nháy. */
+/** Số việc chờ shop (đơn Mới + yêu cầu chưa duyệt + khiếu nại chưa xong) — số trong ngoặc ở tab ghim, có số thì tab nhấp nháy. */
 export function useOnlineBadge(enabled: boolean) {
-  return useOnlineOrders('new', '', enabled).data?.newCount ?? 0
+  return useOnlineOrders('open', '', enabled).data?.newCount ?? 0
 }
 
-export function useCreateOnline() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (v: OnlineManual) => api.post<OnlineOrder>('/pos/online-orders', { id: uuidv7(), ...v }, { idempotencyKey: uuidv7() }).then((r) => r.data),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['online'] }),
+export function useOnlineDetail(id: string | null) {
+  return useQuery({
+    queryKey: ['online', 'detail', id],
+    queryFn: ({ signal }) => api.get<OnlineDetail>(`/pos/online-orders/${enc(id!)}`, undefined, signal),
+    enabled: !!id,
+    refetchInterval: 30_000,
   })
 }
 
-export function useCancelOnline() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (v: { id: string; reason: string }) =>
-      api.post<OnlineOrder>(`/pos/online-orders/${encodeURIComponent(v.id)}/cancel`, { reason: v.reason }, { idempotencyKey: uuidv7() }).then((r) => r.data),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['online'] }),
+/** Ảnh / tệp đính kèm (hội thoại, chuyển khoản, khiếu nại) — dữ liệu base64. */
+export function useOnlineFile(onlineId: string, fileId: string | null) {
+  return useQuery({
+    queryKey: ['online', 'file', onlineId, fileId],
+    queryFn: ({ signal }) => api.get<{ fileName: string; contentType: string; dataBase64: string | null; sourceUrl: string | null }>(
+      `/pos/online-orders/${enc(onlineId)}/files/${enc(fileId!)}`, undefined, signal),
+    enabled: !!fileId,
+    staleTime: Infinity,
   })
 }
 
-/** Báo đơn online vừa ra đơn xong (thanh toán) — làm mới số ở tab. */
+function useOnlineWrite<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: fn, onSuccess: () => void qc.invalidateQueries({ queryKey: ['online'] }) })
+}
+const post = (path: string, body: unknown) => api.post<OnlineDetail>(path, body, { idempotencyKey: uuidv7() }).then((r) => r.data)
+
+export const useCreateOnline = () => useOnlineWrite((v: OnlineManual) => api.post<OnlineOrder>('/pos/online-orders', { id: uuidv7(), ...v }, { idempotencyKey: uuidv7() }).then((r) => r.data))
+export const useOnlineStatus = () => useOnlineWrite((v: { id: string; to: 'confirmed' | 'shipping' }) => post(`/pos/online-orders/${enc(v.id)}/status`, { to: v.to }))
+export const useCancelOnline = () => useOnlineWrite((v: { id: string; kind: CancelKind; reason: string }) => post(`/pos/online-orders/${enc(v.id)}/cancel`, { kind: v.kind, reason: v.reason }))
+export const useOnlineNotice = () => useOnlineWrite((v: { id: string; text: string; topic: 'info' | 'out_of_stock' | 'delay' }) => post(`/pos/online-orders/${enc(v.id)}/notice`, { text: v.text, topic: v.topic }))
+export const useOnlineComplaint = () => useOnlineWrite((v: { complaintId: string; status: OnlineComplaint['status']; result?: string }) =>
+  post(`/pos/online-complaints/${enc(v.complaintId)}`, { status: v.status, ...(v.result ? { result: v.result } : {}) }))
+export const useOnlineRequest = () => useOnlineWrite((v: { requestId: string; accept: boolean; note?: string }) =>
+  post(`/pos/online-requests/${enc(v.requestId)}`, { accept: v.accept, ...(v.note ? { note: v.note } : {}) }))
+
+/** Báo đơn online vừa Hoàn tất (thanh toán) — làm mới số ở tab. */
 export const refreshOnline = (qc: ReturnType<typeof useQueryClient>) => void qc.invalidateQueries({ queryKey: ['online'] })

@@ -4,7 +4,7 @@ import type { Bootstrap, Product } from '@/api/types'
 import type { OnlineOrder } from '@/api/hooks/online'
 import * as cart from '@/features/cart/cartLogic'
 import { buildDraft } from '@/features/checkout/checkout'
-import { onlineFill, onlineSubtotal } from './online'
+import { cancelKinds, eventText, onlineFill, onlineSubtotal, requestText, shopActions } from './online'
 
 const sua = { id: 'SUA400', sku: 'SUA400', name: 'Sữa bột 400g', unitName: 'Hộp', price: 324_000, taxRate: 8, groupCode: '', barcode: '', variant: 'normal', sendTax: true,
   units: [{ unit: 'Hộp', ratio: 1, price: 324_000, isDefault: true }, { unit: 'Thùng', ratio: 12, price: 3_800_000, isDefault: false }] } as unknown as Product
@@ -21,7 +21,7 @@ describe('onlineFill', () => {
     expect(r.missing).toEqual(['KHONGCO'])
     expect(r.fill).toMatchObject({
       onlineOrderId: 'ol-1', customer: { name: 'Chị Hoa', phone: '0912345678' }, saleSource: 'FB',
-      note: 'Đơn online OL2612100001 · Giờ hành chính',
+      note: 'Đơn online OL2612100001 · Giao: 5 Trần Phú · Giờ hành chính',
     })
     expect(r.fill.lines).toEqual([expect.objectContaining({ unitName: 'Thùng', qty: 1 })])
     expect(onlineSubtotal(order())).toBe(3_820_000)
@@ -31,6 +31,23 @@ describe('onlineFill', () => {
     const r = onlineFill(order({ address: '', source: 'tay', customerName: '' }), [sua], boot('PHISHIP'))
     expect(r.fill.saleSource).toBeUndefined()
     expect(r.fill.customer).toEqual({ name: 'Khách online', phone: '0912345678' })
+  })
+})
+
+describe('vòng đời', () => {
+  it('nút theo trạng thái; loại huỷ: Mới không ghi bom, Đang giao không ghi khách huỷ', () => {
+    expect(shopActions('new')).toEqual(['confirm', 'ship', 'complete', 'cancel'])
+    expect(shopActions('shipping')).toEqual(['complete', 'cancel'])
+    expect(shopActions('done')).toEqual([])
+    expect(cancelKinds('new')).toEqual(['customer', 'shop'])
+    expect(cancelKinds('confirmed')).toEqual(['customer', 'bom', 'shop'])
+    expect(cancelKinds('shipping')).toEqual(['bom', 'shop'])
+  })
+  it('mô tả yêu cầu và nhật ký', () => {
+    expect(requestText({ kind: 'update', payload: { address: '9 Hàng Bài' } })).toBe('Sửa địa chỉ: 9 Hàng Bài')
+    expect(requestText({ kind: 'cancel', payload: { reason: 'Không nhận' } })).toBe('Huỷ đơn — Không nhận (duyệt = khách bom)')
+    expect(eventText({ kind: 'cancelled', side: 'shop', actorName: 'Lan', data: { kindLabel: 'Khách bom hàng', reason: 'Không nghe máy' } })).toBe('Lan: Huỷ (Khách bom hàng) — Không nghe máy')
+    expect(eventText({ kind: 'request_resolved', side: 'shop', actorName: null, data: { accepted: false } })).toBe('Shop: Từ chối yêu cầu')
   })
 })
 

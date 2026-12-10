@@ -1,11 +1,14 @@
-// [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-109: màn "Đơn online" (tab ghim) — đơn bot / lập tay chờ ở shop: Ra đơn, Huỷ (khách bom), lập tay, khách bom (đóng góp)
+// [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-109: màn "Đơn online" (tab ghim) — vòng đời Mới → Đã xác nhận → Đang giao → Hoàn tất | Huỷ theo loại; chi tiết: hội thoại, nhật ký, khiếu nại, yêu cầu của bot; lập tay; khách bom (đóng góp)
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
 import { ApiError, api } from '@/api/client'
 import { useBootstrap } from '@/api/hooks'
-import { ONLINE_MANUAL_SOURCE, useCancelOnline, useCreateOnline, useOnlineOrders, type OnlineFilter, type OnlineOrder } from '@/api/hooks/online'
+import {
+  ONLINE_MANUAL_SOURCE, useCancelOnline, useCreateOnline, useOnlineComplaint, useOnlineDetail, useOnlineFile, useOnlineNotice, useOnlineOrders, useOnlineRequest,
+  useOnlineStatus, type CancelKind, type OnlineComplaint, type OnlineDetail, type OnlineFilter, type OnlineOrder, type OnlineStatus,
+} from '@/api/hooks/online'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -18,63 +21,108 @@ import { RefreshButton } from '@/shared/ui/actions'
 import { DataTable, EmptyRow, PageShell, Select } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
-import { ONLINE_STATUS_LABEL, onlineFill, onlineSubtotal } from './online'
+import {
+  CANCEL_KIND_LABEL, COMPLAINT_KIND_LABEL, COMPLAINT_STATUS_LABEL, ONLINE_STATUS_LABEL, SENDER_LABEL, cancelKinds, eventText, onlineFill, onlineSubtotal,
+  requestText, shopActions,
+} from './online'
 
 const FILTERS: { value: OnlineFilter; label: string }[] = [
-  { value: 'new', label: 'Đang chờ' },
-  { value: 'done', label: 'Đã ra đơn' },
-  { value: 'cancelled', label: 'Đã huỷ (khách bom)' },
+  { value: 'open', label: 'Đang mở (Mới / Đã xác nhận / Đang giao)' },
+  { value: 'attention', label: 'Cần xử lý (yêu cầu / khiếu nại)' },
+  { value: 'new', label: 'Mới' },
+  { value: 'confirmed', label: 'Đã xác nhận' },
+  { value: 'shipping', label: 'Đang giao' },
+  { value: 'done', label: 'Hoàn tất' },
+  { value: 'cancelled', label: 'Đã huỷ' },
   { value: 'any', label: 'Tất cả' },
 ]
-const STATUS_TONE = { new: 'bg-amber-100 text-amber-800', done: 'bg-emerald-100 text-emerald-800', cancelled: 'bg-red-100 text-red-800' } as const
+const STATUS_TONE: Record<OnlineStatus, string> = {
+  new: 'bg-amber-100 text-amber-800', confirmed: 'bg-sky-100 text-sky-800', shipping: 'bg-indigo-100 text-indigo-800',
+  done: 'bg-emerald-100 text-emerald-800', cancelled: 'bg-red-100 text-red-800',
+}
 const hm = (iso: string) => new Date(iso).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
 const sourceLabel = (s: string) => (s === ONLINE_MANUAL_SOURCE ? 'Lập tay' : s)
+const errText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
 export function BomTag({ count }: { count: number }) {
   if (count <= 0) return null
   return (
-    <span className="ml-1 rounded bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white" title="Số lần khách (theo SĐT) đã huỷ đơn online — bom hàng">
+    <span className="ml-1 rounded bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white" title="Số lần khách (theo SĐT) không nhận đơn online đang giao — bom hàng">
       Đã bom {count} lần
     </span>
   )
 }
 
+function StatusTag({ o }: { o: OnlineOrder }) {
+  return (
+    <>
+      <span className={cn('rounded px-1.5 py-0.5 text-xs', STATUS_TONE[o.status])}>
+        {ONLINE_STATUS_LABEL[o.status]}{o.status === 'cancelled' && o.cancelKind ? ` · ${CANCEL_KIND_LABEL[o.cancelKind]}` : ''}
+      </span>
+      {o.orderCode && <div className="text-xs text-muted-foreground">{o.orderCode}</div>}
+      {(o.openRequests ?? 0) > 0 && <div className="text-xs font-semibold text-amber-700">{o.openRequests} yêu cầu chờ duyệt</div>}
+      {(o.openComplaints ?? 0) > 0 && <div className="text-xs font-semibold text-red-700">{o.openComplaints} khiếu nại</div>}
+    </>
+  )
+}
+
+/** Hoàn tất = mở hoá đơn điền sẵn trên màn bán; thanh toán xong mới ghi sổ và đơn online thành Hoàn tất. */
+function useComplete() {
+  const boot = useBootstrap().data
+  const catalog = useCatalog()
+  const openOnline = useCart((s) => s.openOnline)
+  return {
+    pending: catalog.isPending,
+    run(o: OnlineOrder) {
+      const r = onlineFill(o, catalog.data?.items ?? [], boot)
+      if (!r.fill.lines.length) {
+        toast.error(`Đơn ${o.code}: không mã hàng nào có trong danh mục máy bán (${r.missing.join(', ')}).`)
+        return false
+      }
+      if (!openOnline(r.fill)) {
+        toast.error('Đã mở đủ 10 hoá đơn — đóng bớt hoá đơn rồi Hoàn tất.')
+        return false
+      }
+      pageTabs.activate(SALES_TAB)
+      if (r.missing.length) toast.warning(`Không có trong danh mục máy bán, chưa đưa vào hoá đơn: ${r.missing.join(', ')}.`)
+      if (o.paymentNotice?.amount) toast.info(`Khách báo đã chuyển khoản ${formatVnd(o.paymentNotice.amount)}${o.paymentNotice.transactionRef ? ` (mã ${o.paymentNotice.transactionRef})` : ''} — đối chiếu trước khi thu.`)
+      toast.success(`Đã đưa đơn ${o.code} ra màn bán — kiểm hàng, khuyến mại rồi thanh toán để hoàn tất.`)
+      return true
+    },
+  }
+}
+
 export default function OnlineOrdersPage() {
-  const [filter, setFilter] = useState<OnlineFilter>('new')
+  const [filter, setFilter] = useState<OnlineFilter>('open')
   const [q, setQ] = useState('')
+  const [openId, setOpenId] = useState<string | null>(null)
   const [cancelling, setCancelling] = useState<OnlineOrder | null>(null)
   const [creating, setCreating] = useState(false)
   const [bomOpen, setBomOpen] = useState(false)
   const list = useOnlineOrders(filter, q)
   const boot = useBootstrap().data
-  const catalog = useCatalog()
-  const openOnline = useCart((s) => s.openOnline)
+  const complete = useComplete()
+  const status = useOnlineStatus()
   const rows = list.data?.rows ?? []
+  const c = list.data?.counts
 
-  function raDon(o: OnlineOrder) {
-    const r = onlineFill(o, catalog.data?.items ?? [], boot)
-    if (!r.fill.lines.length) {
-      toast.error(`Đơn ${o.code}: không mã hàng nào có trong danh mục máy bán (${r.missing.join(', ')}).`)
-      return
+  async function step(o: OnlineOrder, to: 'confirmed' | 'shipping') {
+    try {
+      await status.mutateAsync({ id: o.id, to })
+      toast.success(`Đơn ${o.code}: ${ONLINE_STATUS_LABEL[to]}.`)
+    } catch (e) {
+      toast.error(errText(e, 'Không đổi được trạng thái.'))
     }
-    if (!openOnline(r.fill)) {
-      toast.error('Đã mở đủ 10 hoá đơn — đóng bớt hoá đơn rồi Ra đơn.')
-      return
-    }
-    pageTabs.activate(SALES_TAB)
-    if (r.missing.length) toast.warning(`Không có trong danh mục máy bán, chưa đưa vào hoá đơn: ${r.missing.join(', ')}.`)
-    if (o.bomCount > 0) toast.warning(`Khách ${o.phone} đã bom hàng ${o.bomCount} lần — xác nhận kỹ trước khi giao.`)
-    else toast.success(`Đã đưa đơn ${o.code} ra màn bán — kiểm hàng, khuyến mại rồi thanh toán.`)
   }
 
   return (
     <PageShell
       title="Đơn online"
-      note="Đơn bot Facebook / nhân viên lập chờ ở shop. Ra đơn: đưa hàng, khách, giao ra màn bán (giá theo bảng giá cửa hàng, khuyến mại tính lại). Khách không nhận: Huỷ (khách bom) — không lên sổ."
+      note="Đơn bot chốt với khách / nhân viên lập. Xác nhận → Giao đi (đặt ship ngoài) → Hoàn tất (mở màn bán, thanh toán — lúc này mới ghi sổ). Đang giao mà khách không nhận: Huỷ loại khách bom."
       actions={
         <>
           <Button variant="outline" onClick={() => setBomOpen(true)}>Khách bom hàng</Button>
-          <Button onClick={() => setCreating(true)}>Lập đơn chờ</Button>
+          <Button onClick={() => setCreating(true)}>Lập đơn tay</Button>
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
         </>
       }
@@ -86,6 +134,13 @@ export default function OnlineOrdersPage() {
             ))}
           </Select>
           <Input aria-label="Tìm" className="w-64" placeholder="Mã đơn, SĐT, tên khách" value={q} onChange={(e) => setQ(e.target.value)} />
+          {c && (
+            <span className="text-sm text-muted-foreground">
+              Mới {c.new} · Đã xác nhận {c.confirmed} · Đang giao {c.shipping}
+              {c.requests > 0 && <b className="text-amber-700"> · {c.requests} yêu cầu</b>}
+              {c.complaints > 0 && <b className="text-red-700"> · {c.complaints} khiếu nại</b>}
+            </span>
+          )}
         </>
       }
     >
@@ -100,45 +155,45 @@ export default function OnlineOrdersPage() {
               <TableHead>Địa chỉ giao</TableHead>
               <TableHead>Hàng</TableHead>
               <TableHead className="text-right" title="Theo giá bot báo — bán theo bảng giá cửa hàng">Tạm tính</TableHead>
-              <TableHead className="text-right">Phí ship</TableHead>
               <TableHead>Trạng thái</TableHead>
               <TableHead className="text-center">Thao tác</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.length === 0 && <EmptyRow colSpan={10}>Không có đơn online nào.</EmptyRow>}
-            {rows.map((o) => (
-              <TableRow key={o.id} data-testid={`online-${o.code}`}>
-                <TableCell className="font-medium">{o.code}</TableCell>
-                <TableCell>{hm(o.createdAt)}</TableCell>
-                <TableCell>{sourceLabel(o.source)}</TableCell>
-                <TableCell>
-                  {o.customerName || '—'}<BomTag count={o.bomCount} />
-                  <div className="text-xs text-muted-foreground">{o.phone}</div>
-                </TableCell>
-                <TableCell className="max-w-56 whitespace-normal" title={o.note ? `Ghi chú: ${o.note}` : undefined}>{o.address || 'Khách đến lấy'}</TableCell>
-                <TableCell className="max-w-72 whitespace-normal text-sm">
-                  {o.lines.map((l) => `${l.name || l.sku} × ${l.qty}${l.unitName ? ` ${l.unitName}` : ''}`).join('; ')}
-                </TableCell>
-                <TableCell className="text-right">{formatVnd(onlineSubtotal(o))}</TableCell>
-                <TableCell className="text-right">{formatVnd(o.shipFee)}</TableCell>
-                <TableCell title={o.cancelReason ? `Lý do: ${o.cancelReason}` : undefined}>
-                  <span className={cn('rounded px-1.5 py-0.5 text-xs', STATUS_TONE[o.status])}>{ONLINE_STATUS_LABEL[o.status]}</span>
-                  {o.orderCode && <div className="text-xs text-muted-foreground">{o.orderCode}</div>}
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-center">
-                  {o.status === 'new' && (
-                    <>
-                      <Button size="sm" className="mr-1" disabled={catalog.isPending} onClick={() => raDon(o)}>Ra đơn</Button>
-                      <Button size="sm" variant="outline" onClick={() => setCancelling(o)}>Huỷ (khách bom)</Button>
-                    </>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
+            {rows.length === 0 && <EmptyRow colSpan={9}>Không có đơn online nào.</EmptyRow>}
+            {rows.map((o) => {
+              const acts = shopActions(o.status)
+              return (
+                <TableRow key={o.id} data-testid={`online-${o.code}`}>
+                  <TableCell className="font-medium">
+                    <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => setOpenId(o.id)}>{o.code}</button>
+                  </TableCell>
+                  <TableCell>{hm(o.createdAt)}</TableCell>
+                  <TableCell>{sourceLabel(o.source)}</TableCell>
+                  <TableCell>
+                    {o.customerName || '—'}<BomTag count={o.bomCount} />
+                    <div className="text-xs text-muted-foreground">{o.phone}</div>
+                  </TableCell>
+                  <TableCell className="max-w-56 whitespace-normal" title={o.note ? `Ghi chú: ${o.note}` : undefined}>{o.address || 'Khách đến lấy'}</TableCell>
+                  <TableCell className="max-w-72 whitespace-normal text-sm">
+                    {o.lines.map((l) => `${l.name || l.sku} × ${l.qty}${l.unitName ? ` ${l.unitName}` : ''}`).join('; ')}
+                  </TableCell>
+                  <TableCell className="text-right">{formatVnd(onlineSubtotal(o))}</TableCell>
+                  <TableCell title={o.cancelReason ? `Lý do: ${o.cancelReason}` : undefined}><StatusTag o={o} /></TableCell>
+                  <TableCell className="whitespace-nowrap text-center">
+                    <Button size="sm" variant="ghost" className="mr-1" onClick={() => setOpenId(o.id)}>Chi tiết</Button>
+                    {acts.includes('confirm') && <Button size="sm" variant="secondary" className="mr-1" disabled={status.isPending} onClick={() => void step(o, 'confirmed')}>Xác nhận</Button>}
+                    {acts.includes('ship') && <Button size="sm" variant="secondary" className="mr-1" disabled={status.isPending} onClick={() => void step(o, 'shipping')}>Giao đi</Button>}
+                    {acts.includes('complete') && <Button size="sm" className="mr-1" disabled={complete.pending} onClick={() => complete.run(o)}>Hoàn tất</Button>}
+                    {acts.includes('cancel') && <Button size="sm" variant="outline" onClick={() => setCancelling(o)}>Huỷ</Button>}
+                  </TableCell>
+                </TableRow>
+              )
+            })}
           </TableBody>
         </DataTable>
       </PageState>
+      {openId && <DetailDialog id={openId} onClose={() => setOpenId(null)} onCancel={(o) => setCancelling(o)} onComplete={(o) => { if (complete.run(o)) setOpenId(null) }} />}
       {cancelling && <CancelDialog order={cancelling} onClose={() => setCancelling(null)} />}
       {creating && <CreateDialog branch={boot?.branch.code ?? ''} onClose={() => setCreating(false)} />}
       {bomOpen && <BomDialog onClose={() => setBomOpen(false)} />}
@@ -146,34 +201,242 @@ export default function OnlineOrdersPage() {
   )
 }
 
-const QUICK_REASONS = ['Khách không nghe máy', 'Khách từ chối nhận hàng', 'Khách đặt nhầm / đổi ý', 'Sai địa chỉ, không liên lạc được']
+// ── Chi tiết ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+function FileView({ onlineId, fileId, label }: { onlineId: string; fileId: string; label?: string }) {
+  const [show, setShow] = useState(false)
+  const f = useOnlineFile(onlineId, show ? fileId : null)
+  if (!show) return <Button size="sm" variant="link" className="h-auto p-0" onClick={() => setShow(true)}>{label ?? 'Xem tệp'}</Button>
+  if (!f.data) return <span className="text-xs text-muted-foreground">{f.error ? 'Không tải được tệp' : 'Đang tải…'}</span>
+  if (!f.data.dataBase64) return f.data.sourceUrl ? <a className="text-primary underline" href={f.data.sourceUrl} target="_blank" rel="noreferrer">{f.data.fileName || 'Mở tệp'}</a> : <span>—</span>
+  const src = `data:${f.data.contentType};base64,${f.data.dataBase64}`
+  return f.data.contentType.startsWith('image/')
+    ? <a href={src} target="_blank" rel="noreferrer"><img src={src} alt={f.data.fileName} className="max-h-48 max-w-full rounded border" /></a>
+    : <a className="text-primary underline" href={src} download={f.data.fileName}>{f.data.fileName}</a>
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-1.5">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      {children}
+    </section>
+  )
+}
+
+function DetailDialog({ id, onClose, onCancel, onComplete }: { id: string; onClose: () => void; onCancel: (o: OnlineOrder) => void; onComplete: (o: OnlineOrder) => void }) {
+  const d = useOnlineDetail(id)
+  const status = useOnlineStatus()
+  const o = d.data
+  async function step(to: 'confirmed' | 'shipping') {
+    if (!o) return
+    try { await status.mutateAsync({ id: o.id, to }); toast.success(`Đơn ${o.code}: ${ONLINE_STATUS_LABEL[to]}.`) } catch (e) { toast.error(errText(e, 'Không đổi được trạng thái.')) }
+  }
+  const acts = o ? shopActions(o.status) : []
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl [&>*]:min-w-0">
+        <DialogHeader>
+          <DialogTitle>Đơn online {o?.code ?? ''}</DialogTitle>
+          {o && (
+            <DialogDescription>
+              {sourceLabel(o.source)}{o.externalRef ? ` · mã bot ${o.externalRef}` : ''} · đặt {hm(o.createdAt)}
+            </DialogDescription>
+          )}
+        </DialogHeader>
+        <PageState ready={!!o} error={d.error} errorTitle="Không tải được đơn" onRetry={() => void d.refetch()} loadingText="Đang tải…" empty={false}>
+          {o && <DetailBody o={o} />}
+        </PageState>
+        <DialogFooter className="sm:flex-wrap">
+          <Button variant="outline" onClick={onClose}>Đóng</Button>
+          {o && acts.includes('confirm') && <Button variant="secondary" disabled={status.isPending} onClick={() => void step('confirmed')}>Xác nhận</Button>}
+          {o && acts.includes('ship') && <Button variant="secondary" disabled={status.isPending} onClick={() => void step('shipping')}>Giao đi</Button>}
+          {o && acts.includes('cancel') && <Button variant="outline" onClick={() => onCancel(o)}>Huỷ</Button>}
+          {o && acts.includes('complete') && <Button onClick={() => onComplete(o)}>Hoàn tất</Button>}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function DetailBody({ o }: { o: OnlineDetail }) {
+  const pay = o.paymentNotice
+  const openReq = o.requests.filter((r) => r.status === 'open')
+  return (
+    <div className="grid gap-4">
+      <div className="grid gap-1 text-sm sm:grid-cols-2">
+        <div><span className="text-muted-foreground">Khách:</span> {o.customerName || '—'} · {o.phone}<BomTag count={o.bomCount} /></div>
+        <div><span className="text-muted-foreground">Trạng thái:</span> <StatusTag o={o} /></div>
+        <div className="sm:col-span-2"><span className="text-muted-foreground">Giao:</span> {o.address || 'Khách đến lấy'}{o.shipFee ? ` · phí ship ${formatVnd(o.shipFee)}` : ''}</div>
+        {o.note && <div className="sm:col-span-2"><span className="text-muted-foreground">Ghi chú:</span> {o.note}</div>}
+        {o.cancelReason && <div className="sm:col-span-2 text-destructive">Lý do huỷ: {o.cancelReason}</div>}
+      </div>
+
+      <Section title="Hàng (giá bot báo — bán theo bảng giá cửa hàng)">
+        <ul className="text-sm">
+          {o.lines.map((l, i) => <li key={i}>{l.name || l.sku} × {l.qty}{l.unitName ? ` ${l.unitName}` : ''} — {formatVnd(l.qty * l.price)}</li>)}
+        </ul>
+        <div className="text-sm font-medium">Tạm tính {formatVnd(onlineSubtotal(o))}</div>
+      </Section>
+
+      {pay && (
+        <Section title="Khách báo đã chuyển khoản (đối chiếu lúc Hoàn tất)">
+          <div className="text-sm">
+            {pay.amount ? formatVnd(pay.amount) : ''}{pay.transactionRef ? ` · mã GD ${pay.transactionRef}` : ''}{pay.note ? ` · ${pay.note}` : ''}
+          </div>
+          {pay.fileId && <FileView onlineId={o.id} fileId={pay.fileId} label="Xem ảnh chuyển khoản" />}
+        </Section>
+      )}
+
+      {openReq.length > 0 && (
+        <Section title="Yêu cầu của khách khi đơn đang giao — chờ duyệt">
+          {openReq.map((r) => <RequestRow key={r.id} id={r.id} text={requestText(r)} at={r.createdAt} />)}
+        </Section>
+      )}
+
+      <Section title={`Hội thoại với khách (${o.messages.length})`}>
+        {o.messages.length === 0 && <p className="text-sm text-muted-foreground">Bot chưa gửi đoạn hội thoại.</p>}
+        <div className="grid max-h-80 gap-1.5 overflow-y-auto rounded border p-2">
+          {o.messages.map((m) => (
+            <div key={m.id} className={cn('max-w-[85%] rounded px-2 py-1 text-sm', m.sender === 'customer' ? 'justify-self-start bg-muted' : 'justify-self-end bg-sky-50')}>
+              <div className="text-xs text-muted-foreground">{SENDER_LABEL[m.sender] ?? m.sender} · {hm(m.at)}</div>
+              {m.text && <div className="whitespace-pre-wrap">{m.text}</div>}
+              {m.file && <FileView onlineId={o.id} fileId={m.file.id} label={`Xem ${m.file.fileName ?? 'ảnh'}`} />}
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {o.complaints.length > 0 && (
+        <Section title="Khiếu nại">
+          {o.complaints.map((c) => <ComplaintRow key={c.id} onlineId={o.id} c={c} />)}
+        </Section>
+      )}
+
+      {o.status !== 'done' && o.status !== 'cancelled' && <NoticeBox id={o.id} />}
+
+      <Section title="Nhật ký">
+        <ul className="text-xs text-muted-foreground">
+          {o.events.map((e) => <li key={e.id}>{hm(e.at)} · {eventText(e)}</li>)}
+        </ul>
+      </Section>
+    </div>
+  )
+}
+
+function RequestRow({ id, text, at }: { id: string; text: string; at: string }) {
+  const resolve = useOnlineRequest()
+  async function act(accept: boolean) {
+    try { await resolve.mutateAsync({ requestId: id, accept }); toast.success(accept ? 'Đã duyệt yêu cầu.' : 'Đã từ chối yêu cầu.') } catch (e) { toast.error(errText(e, 'Không xử lý được yêu cầu.')) }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded border border-amber-300 bg-amber-50 p-2 text-sm">
+      <span className="flex-1">{hm(at)} · {text}</span>
+      <Button size="sm" disabled={resolve.isPending} onClick={() => void act(true)}>Duyệt</Button>
+      <Button size="sm" variant="outline" disabled={resolve.isPending} onClick={() => void act(false)}>Từ chối</Button>
+    </div>
+  )
+}
+
+function ComplaintRow({ onlineId, c }: { onlineId: string; c: OnlineComplaint }) {
+  const [result, setResult] = useState(c.result ?? '')
+  const upd = useOnlineComplaint()
+  async function set(status: OnlineComplaint['status']) {
+    if (status === 'resolved' && result.trim().length < 3) { toast.error('Ghi kết quả xử lý trước khi chốt xong.'); return }
+    try { await upd.mutateAsync({ complaintId: c.id, status, result: result.trim() || undefined }); toast.success('Đã cập nhật khiếu nại.') } catch (e) { toast.error(errText(e, 'Không cập nhật được khiếu nại.')) }
+  }
+  return (
+    <div className={cn('grid gap-1 rounded border p-2 text-sm', c.status === 'resolved' ? 'bg-muted/40' : 'border-red-300 bg-red-50')}>
+      <div><b>{COMPLAINT_KIND_LABEL[c.kind] ?? c.kind}</b> · {hm(c.createdAt)} · {COMPLAINT_STATUS_LABEL[c.status]}</div>
+      <div className="whitespace-pre-wrap">{c.content}</div>
+      <div className="flex flex-wrap gap-2">{c.fileIds.map((f, i) => <FileView key={f} onlineId={onlineId} fileId={f} label={`Ảnh ${i + 1}`} />)}</div>
+      {c.status === 'resolved' ? <div className="text-emerald-700">Kết quả: {c.result}</div> : (
+        <div className="flex flex-wrap items-center gap-2">
+          <Input aria-label="Kết quả xử lý" className="min-w-56 flex-1" placeholder="Kết quả (đổi / trả hàng làm ở màn Trả hàng)" value={result} onChange={(e) => setResult(e.target.value)} />
+          {c.status === 'new' && <Button size="sm" variant="secondary" disabled={upd.isPending} onClick={() => void set('processing')}>Đang xử lý</Button>}
+          <Button size="sm" disabled={upd.isPending} onClick={() => void set('resolved')}>Xong</Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const NOTICE_TOPICS = [
+  { value: 'info', label: 'Thông tin' },
+  { value: 'out_of_stock', label: 'Hết hàng' },
+  { value: 'delay', label: 'Giao trễ' },
+] as const
+
+/** Shop nhắn lại cho bot (bot báo khách): hết hàng, trễ, thông tin khác. */
+function NoticeBox({ id }: { id: string }) {
+  const [text, setText] = useState('')
+  const [topic, setTopic] = useState<(typeof NOTICE_TOPICS)[number]['value']>('info')
+  const notice = useOnlineNotice()
+  async function send() {
+    try { await notice.mutateAsync({ id, text: text.trim(), topic }); setText(''); toast.success('Đã gửi — bot sẽ báo khách.') } catch (e) { toast.error(errText(e, 'Không gửi được.')) }
+  }
+  return (
+    <Section title="Báo bot / khách">
+      <div className="flex flex-wrap gap-2">
+        <Select aria-label="Loại báo" value={topic} onChange={(e) => setTopic(e.target.value as typeof topic)}>
+          {NOTICE_TOPICS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+        </Select>
+        <Input aria-label="Nội dung báo" className="min-w-56 flex-1" placeholder="Hết hộp 400g, đổi 800g được không ạ?" value={text} onChange={(e) => setText(e.target.value)} />
+        <Button size="sm" disabled={notice.isPending || !text.trim()} onClick={() => void send()}>Gửi</Button>
+      </div>
+    </Section>
+  )
+}
+
+// ── Huỷ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const QUICK_REASONS: Record<CancelKind, string[]> = {
+  customer: ['Khách đổi ý', 'Khách đặt nhầm', 'Khách mua chỗ khác'],
+  bom: ['Khách không nghe máy', 'Khách từ chối nhận hàng', 'Sai địa chỉ, không liên lạc được'],
+  shop: ['Hết hàng', 'Không giao được khu vực này'],
+}
+const KIND_NOTE: Record<CancelKind, string> = {
+  customer: 'Khách huỷ trước khi giao — không tính bom.',
+  bom: 'Khách không nhận hàng — SĐT này bị tính thêm 1 lần bom.',
+  shop: 'Shop không bán được đơn này — không tính bom.',
+}
 
 function CancelDialog({ order, onClose }: { order: OnlineOrder; onClose: () => void }) {
+  const kinds = cancelKinds(order.status)
+  const [kind, setKind] = useState<CancelKind>(kinds[0] ?? 'shop')
   const [reason, setReason] = useState('')
   const cancel = useCancelOnline()
   const block = reason.trim().length < 3 ? 'Nhập lý do huỷ (ít nhất 3 ký tự).' : null
   async function submit() {
     if (block) return
     try {
-      await cancel.mutateAsync({ id: order.id, reason: reason.trim() })
-      toast.success(`Đã huỷ đơn online ${order.code} — tính 1 lần bom cho SĐT ${order.phone}.`)
+      await cancel.mutateAsync({ id: order.id, kind, reason: reason.trim() })
+      toast.success(`Đã huỷ đơn online ${order.code} (${CANCEL_KIND_LABEL[kind]}).`)
       onClose()
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Không huỷ được đơn online.')
+      toast.error(errText(e, 'Không huỷ được đơn online.'))
     }
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent className="sm:max-w-md [&>*]:min-w-0">
         <DialogHeader>
-          <DialogTitle>Huỷ đơn {order.code} (khách bom hàng)</DialogTitle>
-          <DialogDescription>{order.customerName || 'Khách'} · {order.phone}. Không lên sổ; SĐT này bị tính thêm 1 lần bom.</DialogDescription>
+          <DialogTitle>Huỷ đơn {order.code}</DialogTitle>
+          <DialogDescription>{order.customerName || 'Khách'} · {order.phone} · {ONLINE_STATUS_LABEL[order.status]}. Không lên sổ.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-2">
+          <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Loại huỷ">
+            {kinds.map((k) => (
+              <Button key={k} type="button" size="sm" role="radio" aria-checked={kind === k} variant={kind === k ? 'default' : 'outline'} onClick={() => setKind(k)}>
+                {CANCEL_KIND_LABEL[k]}
+              </Button>
+            ))}
+          </div>
+          <p className={cn('text-sm', kind === 'bom' ? 'text-destructive' : 'text-muted-foreground')}>{KIND_NOTE[kind]}</p>
           <Label htmlFor="online-cancel-reason">Lý do huỷ</Label>
-          <Input id="online-cancel-reason" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Khách không nhận hàng…" />
+          <Input id="online-cancel-reason" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className="flex flex-wrap gap-1">
-            {QUICK_REASONS.map((r) => (
+            {QUICK_REASONS[kind].map((r) => (
               <Button key={r} type="button" size="sm" variant="secondary" onClick={() => setReason(r)}>{r}</Button>
             ))}
           </div>
@@ -188,6 +451,8 @@ function CancelDialog({ order, onClose }: { order: OnlineOrder; onClose: () => v
   )
 }
 
+// ── Lập tay ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
 type DraftLine = { sku: string; qty: number }
 
 function CreateDialog({ branch, onClose }: { branch: string; onClose: () => void }) {
@@ -197,7 +462,6 @@ function CreateDialog({ branch, onClose }: { branch: string; onClose: () => void
   const [phone, setPhone] = useState('')
   const [address, setAddress] = useState('')
   const [note, setNote] = useState('')
-  const [fee, setFee] = useState('')
   const [lines, setLines] = useState<DraftLine[]>([{ sku: '', qty: 1 }])
   const bySku = useMemo(() => new Map((catalog.data?.items ?? []).map((p) => [p.sku, p])), [catalog.data])
   const cleanPhone = phone.replace(/[\s.-]/g, '')
@@ -211,14 +475,14 @@ function CreateDialog({ branch, onClose }: { branch: string; onClose: () => void
     if (block) return
     try {
       const o = await create.mutateAsync({
-        branch, customerName: name.trim(), phone: cleanPhone, address: address.trim(), note: note.trim(), shipFee: Math.max(0, Math.round(Number(fee) || 0)),
+        branch, customerName: name.trim(), phone: cleanPhone, address: address.trim(), note: note.trim(), shipFee: 0,
         lines: filled.map((l) => { const p = bySku.get(l.sku.trim())!; return { sku: p.sku, name: p.name, unitName: p.unitName, qty: l.qty, price: p.price } }),
       })
-      toast.success(`Đã lập đơn chờ ${o.code}.`)
+      toast.success(`Đã lập đơn online ${o.code}.`)
       if (o.bomCount > 0) toast.warning(`SĐT ${o.phone} đã bom hàng ${o.bomCount} lần.`)
       onClose()
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Không lập được đơn chờ.')
+      toast.error(errText(e, 'Không lập được đơn.'))
     }
   }
   const setLine = (i: number, patch: Partial<DraftLine>) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, ...patch } : l)))
@@ -226,8 +490,8 @@ function CreateDialog({ branch, onClose }: { branch: string; onClose: () => void
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent className="sm:max-w-lg [&>*]:min-w-0">
         <DialogHeader>
-          <DialogTitle>Lập đơn online chờ</DialogTitle>
-          <DialogDescription>Nhập tay đơn khách đặt (dùng thử khi bot chưa nối). Không giữ tồn, không ghi sổ.</DialogDescription>
+          <DialogTitle>Lập đơn online tay</DialogTitle>
+          <DialogDescription>Nhập tay đơn khách đặt (dùng khi bot chưa nối). Không giữ tồn, không ghi sổ — ghi sổ lúc Hoàn tất.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">
@@ -235,10 +499,7 @@ function CreateDialog({ branch, onClose }: { branch: string; onClose: () => void
             <div className="grid gap-1"><Label htmlFor="ol-phone">SĐT</Label><Input id="ol-phone" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
           </div>
           <div className="grid gap-1"><Label htmlFor="ol-address">Địa chỉ giao (trống = khách đến lấy)</Label><Input id="ol-address" value={address} onChange={(e) => setAddress(e.target.value)} /></div>
-          <div className="grid grid-cols-[1fr_8rem] gap-3">
-            <div className="grid gap-1"><Label htmlFor="ol-note">Ghi chú</Label><Input id="ol-note" value={note} onChange={(e) => setNote(e.target.value)} /></div>
-            <div className="grid gap-1"><Label htmlFor="ol-fee">Phí ship</Label><Input id="ol-fee" inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value.replace(/\D/g, ''))} /></div>
-          </div>
+          <div className="grid gap-1"><Label htmlFor="ol-note">Ghi chú</Label><Input id="ol-note" value={note} onChange={(e) => setNote(e.target.value)} /></div>
           <div className="grid gap-1">
             <Label>Hàng</Label>
             <datalist id="ol-skus">
@@ -258,12 +519,14 @@ function CreateDialog({ branch, onClose }: { branch: string; onClose: () => void
         </div>
         <DialogFooter className="sm:flex-wrap">
           <Button variant="outline" onClick={onClose}>Đóng</Button>
-          <Button disabled={create.isPending || !!block} onClick={() => void submit()}>Lập đơn chờ</Button>
+          <Button disabled={create.isPending || !!block} onClick={() => void submit()}>Lập đơn</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   )
 }
+
+// ── Khách bom ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 type BomRow = { phone: string; customerName: string; count: number; lastAt: string; lastReason: string; lastCode: string }
 
@@ -274,7 +537,7 @@ function BomDialog({ onClose }: { onClose: () => void }) {
       <DialogContent className="sm:max-w-2xl [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle>Khách bom hàng</DialogTitle>
-          <DialogDescription>Đơn online đã huỷ, gom theo SĐT — nhiều lần trước.</DialogDescription>
+          <DialogDescription>Đơn online huỷ loại "khách bom hàng" (đang giao mà không nhận), gom theo SĐT — nhiều lần trước.</DialogDescription>
         </DialogHeader>
         <PageState ready={!!bom.data} error={bom.error} errorTitle="Không tải được" onRetry={() => void bom.refetch()} loadingText="Đang tải…" empty={false}>
           <DataTable>
