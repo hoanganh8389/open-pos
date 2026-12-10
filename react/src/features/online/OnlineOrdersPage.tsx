@@ -63,7 +63,6 @@ export default function OnlineOrdersPage() {
     }
     pageTabs.activate(SALES_TAB)
     if (r.missing.length) toast.warning(`Không có trong danh mục máy bán, chưa đưa vào hoá đơn: ${r.missing.join(', ')}.`)
-    if (r.feeDropped) toast.warning(`Kế toán chưa khai mã dịch vụ phí ship (BH17) — phí ship ${formatVnd(o.shipFee)} chưa đưa vào đơn.`)
     if (o.bomCount > 0) toast.warning(`Khách ${o.phone} đã bom hàng ${o.bomCount} lần — xác nhận kỹ trước khi giao.`)
     else toast.success(`Đã đưa đơn ${o.code} ra màn bán — kiểm hàng, khuyến mại rồi thanh toán.`)
   }

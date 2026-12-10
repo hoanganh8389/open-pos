@@ -47,8 +47,6 @@ const StockMaxExistingPage = lazy(() => import('@/features/thietLap/StockMaxExis
 const StockMaxNewPage = lazy(() => import('@/features/thietLap/StockMaxNewPage'))
 // [2026-11-25 Võ Hoàng] Kho: tạo / sửa đề nghị chuyển kho (?edit_po_id=) (đóng góp)
 const TransferRequestFormPage = lazy(() => import('@/features/khoChuyen/TransferRequestFormPage'))
-// [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: màn Đơn giao của shop (đóng góp)
-const DeliveriesPage = lazy(() => import('@/features/delivery/DeliveriesPage'))
 
 export const router = createBrowserRouter(
   [
@@ -92,7 +90,6 @@ export const router = createBrowserRouter(
         { path: 'stock-max-existing', element: <StockMaxExistingPage /> },
         { path: 'stock-max-new', element: <StockMaxNewPage /> },
         { path: 'transfer-request-form', element: <TransferRequestFormPage /> },
-        { path: 'deliveries', element: <DeliveriesPage /> },
         { path: 'dev/api', element: <ApiCheckPage /> },
         { path: '*', element: <NotFound /> },
       ],

@@ -56,15 +56,12 @@ export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' 
   | 'stock-report' | 'stock-ledger' | 'stock-card' | 'adjustment-export'
   | 'stock-max-existing' | 'stock-max-new' // [2026-11-25 Võ Hoàng] thiết lập
   | 'transfer-request-form' // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho
-  | 'deliveries' // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073 đơn giao
   | 'online-orders' // [2026-12-10 Võ Hoàng] NT-BH-109 đơn online chờ (tab ghim)
 
 /** Mục menu không phải trang (url là `#…`) nhưng có màn React — vd "Cấu hình QR và bill bán hàng" (#tgs-qr-config, modal màn cũ). */
 export const REACT_ROUTE_BY_HASH: Record<string, ReactRoute> = {
   '#tgs-qr-config': 'qr-config', // [2026-11-25 Võ Hoàng]
   // [2026-11-25 Võ Hoàng] Trang + `#…` (khoá `<slug>#<hash>`): mục menu "Nhật ký thay đổi" = pos-internal-transfers#nhat-ky.
-  // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: mục menu "Đơn giao" (không có trang cũ) mở màn React Đơn giao.
-  '#tgs-don-giao': 'deliveries',
 }
 
 export type PageTab = {

@@ -39,11 +39,9 @@ import { SaleFooterCompact } from './parts/SaleFooterCompact'
 import { CheckoutDialogs, NoteDialog, PromoQuickDialog } from './parts/SaleDialogs'
 import { ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
 // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao trả trước — nút Giao hàng, phí ship cộng vào tổng phải trả (đóng góp)
-import { DeliveryDialog } from '@/features/delivery/DeliveryDialog'
 import { localBusinessDate, missingReason } from '@/features/checkout/checkout'
 import { useCodePoolKeeper } from '@/features/fallback/codePool'
 import { useFallback } from '@/features/fallback/store'
-import { bootDelivery, deliveryFee } from '@/features/delivery/delivery'
 
 // Màn bán hàng — GIAO DIỆN GIỐNG MÀN POS CŨ (15/11/2026, tgs_pos templates/front/pos-layout-tailwind.php, bố cục "compact"):
 //   đầu  = logo · tên shop · menu chức năng · thẻ nhân viên (vỏ WP dựng bằng partial cũ) + thanh tab "Bán hàng | Quản lý giao dịch
@@ -155,10 +153,7 @@ export default function SaleScreen() {
   // Đổi hàng (#22): tiền hàng trả trừ vào đơn; khách trả phần chênh.
   const credit = tab.exchange?.credit ?? 0
   // NT-BH-073: đơn giao — phí ship (dòng dịch vụ trên đơn) cộng vào số khách phải trả.
-  const shipFee = deliveryFee(tab.delivery)
-  const payTotal = Math.max(0, totals.total + shipFee - credit - brandPaid)
-  const [deliveryOpen, setDeliveryOpen] = useState(false)
-  const bootDlv = bootDelivery(boot.data)
+  const payTotal = Math.max(0, totals.total - credit - brandPaid)
   useEffect(() => {
     if (!ready || !catalog.data) return
     const repriced = syncCatalog(catalogBySku)
@@ -413,9 +408,7 @@ export default function SaleScreen() {
               grossTotal={grossTotal}
               discountTotal={discountTotal}
               customerPays={!!(tab.exchange || brandPaid)}
-              payAmount={tab.exchange || brandPaid ? payTotal : totals.total + shipFee}
-              delivery={tab.delivery && { fee: tab.delivery.fee, summary: `${tab.delivery.receiver} · ${tab.delivery.phone} · ${tab.delivery.address}` }}
-              onDelivery={() => setDeliveryOpen(true)}
+              payAmount={tab.exchange || brandPaid ? payTotal : totals.total}
               voucherUses={vouchersApplied.uses}
               exchange={tab.exchange && { orderCode: tab.exchange.orderCode, credit }}
               saleTotal={totals.total}
@@ -450,15 +443,6 @@ export default function SaleScreen() {
           promoSeen.current.set(tab.id, rowsSignature(promoNow.current.rows))
           void openPayment(promoNext.current)
         }}
-      />
-      <DeliveryDialog
-        open={deliveryOpen}
-        onOpenChange={setDeliveryOpen}
-        boot={bootDlv}
-        existing={!!tab.delivery}
-        initial={tab.delivery ?? { receiver: tab.customer?.name ?? '', phone: tab.customer?.phone ?? '', address: tab.customer?.address ?? '', fee: 0 }}
-        onSave={(d) => useCart.getState().setDelivery(tab.id, d, features.sellOnCredit)}
-        onRemove={() => useCart.getState().setDelivery(tab.id, undefined)}
       />
       <NoteDialog open={noteOpen} onOpenChange={setNoteOpen} note={tab.note} locked={locked} onNoteChange={(note) => setNote(tab.id, note)} />
       <CheckoutDialogs

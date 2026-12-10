@@ -32,8 +32,7 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     // [2026-12-02 Võ Hoàng] ot-chuong: bỏ màn "Nhật ký hoạt động" (đóng góp)
                     ['key' => 'training', 'label' => 'Đào tạo', 'url' => home_url('pos-training'), 'icon' => 'book-open'],
                     ['key' => 'orders', 'label' => 'Đơn hàng', 'url' => home_url('pos-orders'), 'icon' => 'receipt'],
-                    // [2026-11-30 10:26 AM Võ Hoàng] NGHIEM-THU — NT-BH-073: đơn giao (trả trước) của shop — chỉ có màn React (mở thành tab trên màn bán), không có trang cũ.
-                    ['key' => 'delivery_orders', 'label' => 'Đơn giao', 'url' => '#tgs-don-giao', 'icon' => 'receipt'],
+                    // [2026-12-10 Võ Hoàng] chốt 10/12 (04-CHOT): bỏ tính năng giao hàng NT-BH-073 — bỏ mục "Đơn giao" (đóng góp)
                     ['key' => 'customers', 'label' => 'Khách hàng', 'url' => home_url('pos-customers'), 'icon' => 'users'],
                     ['key' => 'return_history', 'label' => 'Hoàn hàng', 'url' => home_url('pos-return-history'), 'icon' => 'rotate-left'],
                 ],

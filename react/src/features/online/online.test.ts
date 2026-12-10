@@ -1,4 +1,4 @@
-// [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-109: Ra đơn từ đơn online chờ — điền hàng / khách / giao / kênh vào hoá đơn (đóng góp)
+// [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-109: Ra đơn từ đơn online chờ — điền hàng / khách / kênh vào hoá đơn (đóng góp)
 import { describe, expect, it } from 'vitest'
 import type { Bootstrap, Product } from '@/api/types'
 import type { OnlineOrder } from '@/api/hooks/online'
@@ -16,23 +16,19 @@ const order = (over: Partial<OnlineOrder> = {}): OnlineOrder => ({
 })
 
 describe('onlineFill', () => {
-  it('hàng theo danh mục máy bán (mã lạ → missing), khách, giao kèm phí ship, kênh theo nguồn', () => {
+  it('hàng theo danh mục máy bán (mã lạ → missing), khách, kênh theo nguồn', () => {
     const r = onlineFill(order(), [sua], boot('PHISHIP'))
     expect(r.missing).toEqual(['KHONGCO'])
-    expect(r.feeDropped).toBe(false)
     expect(r.fill).toMatchObject({
       onlineOrderId: 'ol-1', customer: { name: 'Chị Hoa', phone: '0912345678' }, saleSource: 'FB',
-      delivery: { receiver: 'Chị Hoa', phone: '0912345678', address: '5 Trần Phú', fee: 25_000, note: 'Giờ hành chính' },
       note: 'Đơn online OL2612100001 · Giờ hành chính',
     })
     expect(r.fill.lines).toEqual([expect.objectContaining({ unitName: 'Thùng', qty: 1 })])
     expect(onlineSubtotal(order())).toBe(3_820_000)
   })
 
-  it('chưa khai mã phí ship → phí 0, báo feeDropped; không địa chỉ → không giao; nguồn tay → kênh mặc định', () => {
-    expect(onlineFill(order(), [sua], boot(null))).toMatchObject({ feeDropped: true, fill: { delivery: { fee: 0 } } })
+  it('nguồn tay → kênh mặc định; khách không tên → Khách online', () => {
     const r = onlineFill(order({ address: '', source: 'tay', customerName: '' }), [sua], boot('PHISHIP'))
-    expect(r.fill.delivery).toBeUndefined()
     expect(r.fill.saleSource).toBeUndefined()
     expect(r.fill.customer).toEqual({ name: 'Khách online', phone: '0912345678' })
   })
@@ -63,7 +59,7 @@ describe('cart.openOnline', () => {
 
   it('đơn gửi máy chủ mang onlineOrderId', () => {
     const t = cart.activeTab(cart.openOnline(cart.initialCart(1), fill, 2))
-    const draft = buildDraft({ ...t, delivery: undefined }, { businessDate: '2026-12-10', shiftId: 's' } as never, { mode: 'cash', cashGiven: 4_000_000 } as never)
+    const draft = buildDraft(t, { businessDate: '2026-12-10', shiftId: 's' } as never, { mode: 'cash', cashGiven: 4_000_000 } as never)
     expect(draft).toMatchObject({ onlineOrderId: 'ol-1', saleSource: 'FB' })
   })
 })

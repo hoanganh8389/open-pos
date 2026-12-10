@@ -31,8 +31,6 @@ type Props = {
   discountTotal: number
   customerPays: boolean
   payAmount: number
-  delivery?: { fee: number; summary: string } | undefined
-  onDelivery?: () => void
   voucherUses: readonly VoucherUse[]
   exchange: { orderCode: string; credit: number } | undefined
   saleTotal: number
@@ -125,7 +123,7 @@ export function SaleFooterCompact({ customerRef, ...p }: Props) {
           <div className="pos-oc-foot__line">
             <label htmlFor="pos-oc-ship">Tiền ship</label>
             {/* Thu hộ hãng giao hàng (chốt 09/12): hạch toán phải trả hãng, không lên hoá đơn — nối kế toán ở đợt sau */}
-            <input id="pos-oc-ship" className="pos-oc-foot__ship" inputMode="numeric" placeholder="0" readOnly value={p.delivery?.fee ? formatVnd(p.delivery.fee) : ''} title="Đang làm: ô tự điền tiền ship thu hộ hãng giao hàng — nối kế toán ở đợt sau. Hiện là phí ship nhập ở Giao hàng" />
+            <input id="pos-oc-ship" className="pos-oc-foot__ship" inputMode="numeric" placeholder="0" readOnly value="" title="Đang làm: ô tự điền tiền ship thu hộ hãng giao hàng — nối kế toán ở đợt sau" />
           </div>
           {p.voucherUses.map((u) => (
             <div key={u.code} className="pos-oc-foot__line is-note" data-testid="voucher-lines">
@@ -156,17 +154,6 @@ export function SaleFooterCompact({ customerRef, ...p }: Props) {
               Khuyến mãi
               {p.promoCount > 0 && <span className="ml-1 rounded-full bg-white/80 px-1.5 py-0.5 text-xs">{p.promoCount}</span>}
             </PosButton>
-            {p.onDelivery && (
-              <PosButton
-                variant={p.delivery ? 'menu-promo' : 'menu-light'}
-                disabled={!p.hasLines || (!!p.exchange && !sellOnCredit)}
-                title={p.exchange && !sellOnCredit ? 'Đổi hàng không kèm giao hàng' : p.delivery ? `Đơn giao: ${p.delivery.summary} — bấm để sửa / bỏ` : 'Giao hàng: nhập người nhận, địa chỉ'}
-                onClick={p.onDelivery}
-                data-testid="delivery-button"
-              >
-                {p.delivery ? 'Đơn giao ✓' : 'Giao hàng'}
-              </PosButton>
-            )}
           </div>
           <PosButton variant="submit" disabled={!p.canPay} title={p.payBlocked || undefined} onClick={p.onPay}>
             {p.verifying ? 'Đang kiểm tra tồn…' : 'Thanh toán'}
