@@ -1,6 +1,6 @@
 // [2026-11-25 Võ Hoàng] Hook dữ liệu các màn kho: phiếu chuyển kho, nhật ký thay đổi, đề nghị chuyển kho, báo cáo chuyển kho nội bộ (đóng góp)
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { dnApproveReceive, dnCanApproveReceive, dnRejectReceive, deNghiReady } from '../deNghiKetoan'
+import { dnApproveReceive, dnCanApproveReceive, dnRejectReceive, deNghiReady, isReceiveDecidable } from '../deNghiKetoan'
 import { khoChuyen, type TransferOp, type TransferQuery, type TransferRequestQuery, type TransferRequestRow, type TransferTicket } from '../khoChuyen'
 
 // Khoá gốc 'khoChuyen': mở lại tab thì làm mới (PageTabHost TAB_DATA). Thao tác ghi xong làm mới cả danh sách lẫn báo cáo.
@@ -133,4 +133,29 @@ export function useTransferFlow(from: string, to: string) {
     placeholderData: keepPreviousData,
     retry: false,
   })
+}
+
+/**
+ * [2026-12-10 Võ Hoàng] chốt 09/12 đợt 2 mục 3: số trên tab ghim "Phiếu chuyển kho" = phiếu chuyển đến shop đang chờ nhận + đề nghị
+ * chuyển về shop đang chờ shop duyệt (khi vé có quyền duyệt nhận). Hỏi lại mỗi phút (đóng góp)
+ */
+export function useTransferBadge(enabled: boolean) {
+  const canDecide = useCanApproveReceive(enabled).data === true
+  const inbound = useQuery({
+    queryKey: ['khoChuyen', 'badge', 'in'],
+    queryFn: ({ signal }) => khoChuyen.transfers({ direction: 'in', status: 'pending', date_from: '', date_to: '', page: 1, per_page: 1 }, signal),
+    enabled,
+    refetchInterval: 60_000,
+    retry: false,
+  })
+  const requests = useQuery({
+    queryKey: ['khoChuyen', 'badge', 'requests'],
+    queryFn: ({ signal }) => khoChuyen.requests({ page: 1, created_from: '', created_to: '', status: 'pending' }, signal),
+    enabled: enabled && canDecide,
+    refetchInterval: 60_000,
+    retry: false,
+  })
+  const receipts = inbound.data?.summary.in_pending ?? 0
+  const approvals = canDecide ? (requests.data?.rows ?? []).filter(isReceiveDecidable).length : 0
+  return { receipts, approvals, total: receipts + approvals }
 }
