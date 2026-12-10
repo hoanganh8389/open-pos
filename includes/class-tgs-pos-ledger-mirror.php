@@ -39,6 +39,8 @@ final class TGS_POS_Ledger_Mirror
 {
     const ROUTE_NS = 'tgs-pos/v1';
     const MAX_SKEW = 300;
+    /** Số lần chạy một chứng từ khi đụng deadlock / chờ khoá quá hạn. */
+    const MAX_TRIES = 3;
     /** fallback_order: đơn ghi ở chế độ dự phòng (D4, class-tgs-pos-fallback.php) — bản sao chính thức `order` ghi đè. */
     const ENTITIES = ['order', 'return', 'payment', 'cash_entry', 'stock_doc', 'fallback_order'];
 
@@ -146,13 +148,31 @@ final class TGS_POS_Ledger_Mirror
         global $wpdb;
         $bridge = self::detach_bridge();
         self::$mirroring = true;
-        $wpdb->query('START TRANSACTION');
+        // [2026-12-10 Võ Hoàng] Mất đơn khi nhiều bản sao về cùng lúc: MySQL chọn giao dịch này làm nạn nhân deadlock (1213) thì
+        // HUỶ CẢ giao dịch và các câu sau chạy tự commit — trước đây các câu không kiểm lỗi (ghi bảng trạng thái…) vẫn ghi, COMMIT
+        // không làm gì, endpoint báo 200: phiếu mất, bảng trạng thái trỏ phiếu không có (gặp CN01BT10000). Nay mọi câu kiểm lỗi,
+        // lỗi đầu tiên dừng ngay + ROLLBACK + trả 500 (bên gửi gửi lại); deadlock / chờ khoá quá hạn thì tự chạy lại cả chứng từ.
+        // CREATE TABLE ngầm commit nên dựng bảng trạng thái TRƯỚC khi mở giao dịch.
         try {
-            $result = self::write($pg_id, $entity, $version, !empty($doc['deleted']), $ledgers, (array) ($doc['rows']['items'] ?? []), $doc['rows']['person'] ?? null);
-            if (is_wp_error($result)) {
-                $wpdb->query('ROLLBACK');
-            } else {
-                $wpdb->query('COMMIT');
+            self::ensure_state_table();
+            for ($attempt = 1; ; $attempt++) {
+                try {
+                    self::must($wpdb->query('START TRANSACTION'), 'Mở giao dịch');
+                    $result = self::write($pg_id, $entity, $version, !empty($doc['deleted']), $ledgers, (array) ($doc['rows']['items'] ?? []), $doc['rows']['person'] ?? null);
+                    if (is_wp_error($result)) {
+                        $wpdb->query('ROLLBACK');
+                    } else {
+                        self::must($wpdb->query('COMMIT'), 'Chốt giao dịch');
+                    }
+                } catch (TGS_POS_Mirror_DB_Exception $e) {
+                    $wpdb->query('ROLLBACK');
+                    $result = new WP_Error('tgs_mirror_db', $e->getMessage(), ['status' => 500, 'lock_conflict' => $e->lock_conflict]);
+                }
+                if ($attempt < self::MAX_TRIES && is_wp_error($result) && !empty($result->get_error_data()['lock_conflict'])) {
+                    usleep(random_int(50, 250) * 1000 * $attempt);
+                    continue;
+                }
+                break;
             }
         } catch (Throwable $e) {
             $wpdb->query('ROLLBACK');
@@ -171,12 +191,11 @@ final class TGS_POS_Ledger_Mirror
     private static function write($pg_id, $entity, $version, $deleted, array $ledgers, array $items, $person)
     {
         global $wpdb;
-        self::ensure_state_table();
         $state = $wpdb->prefix . 'tgs_pos_mirror';
         $known = [];
         $stored_version = 0;
         $stored_fallback = false;
-        foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT role, ledger_id, version, entity FROM {$state} WHERE pg_id = %s FOR UPDATE", $pg_id)) as $r) {
+        foreach ((array) self::must($wpdb->get_results($wpdb->prepare("SELECT role, ledger_id, version, entity FROM {$state} WHERE pg_id = %s FOR UPDATE", $pg_id)), 'Đọc bảng trạng thái') as $r) {
             $known[$r->role] = (int) $r->ledger_id;
             $stored_version = max($stored_version, (int) $r->version);
             if ((string) $r->entity === 'fallback_order') $stored_fallback = true;
@@ -222,13 +241,13 @@ final class TGS_POS_Ledger_Mirror
             $row['updated_at'] = $now;
             $existing = $known[$role] ?? 0;
             if (array_key_exists('meta', $l)) {
-                $meta_id = $existing ? (int) $wpdb->get_var($wpdb->prepare("SELECT local_ledger_meta_id FROM {$ledger_t} WHERE local_ledger_id = %d", $existing)) : 0;
+                $meta_id = $existing ? (int) self::must($wpdb->get_var($wpdb->prepare("SELECT local_ledger_meta_id FROM {$ledger_t} WHERE local_ledger_id = %d", $existing)), "Đọc meta phiếu {$role}") : 0;
                 $meta_id = self::upsert_meta($meta_id, $l['meta'], $now, $row['user_id'] ?? null);
                 if (is_wp_error($meta_id)) return $meta_id;
                 $row['local_ledger_meta_id'] = $meta_id;
             }
             $row = self::encode_json($row);
-            if ($existing && $wpdb->get_var($wpdb->prepare("SELECT 1 FROM {$ledger_t} WHERE local_ledger_id = %d", $existing))) {
+            if ($existing && self::must($wpdb->get_var($wpdb->prepare("SELECT 1 FROM {$ledger_t} WHERE local_ledger_id = %d", $existing)), "Đọc phiếu {$role}")) {
                 if ($wpdb->update($ledger_t, $row, ['local_ledger_id' => $existing]) === false) {
                     return self::db_error("Sửa phiếu {$role}");
                 }
@@ -256,10 +275,10 @@ final class TGS_POS_Ledger_Mirror
         // đổi id → bản chụp dòng của hoá đơn Viettel và dòng hoàn trỏ dòng đã mất, phiếu hoàn bị bỏ qua điều chỉnh (thử 28/11) (đóng góp)
         foreach ($ids as $role => $ledger_id) {
             $pool = [];
-            foreach ((array) $wpdb->get_results($wpdb->prepare(
+            foreach ((array) self::must($wpdb->get_results($wpdb->prepare(
                 "SELECT local_ledger_item_id, local_product_name_id FROM {$item_t} WHERE local_ledger_id = %d ORDER BY local_ledger_item_id",
                 $ledger_id
-            )) as $old) {
+            )), "Đọc dòng hàng phiếu {$role}") as $old) {
                 $pool[(int) $old->local_product_name_id][] = (int) $old->local_ledger_item_id;
             }
             foreach ($by_role[$role] ?? [] as $it) {
@@ -280,14 +299,14 @@ final class TGS_POS_Ledger_Mirror
             }
             foreach ($pool as $left) {
                 foreach ($left as $gone) {
-                    $wpdb->delete($item_t, ['local_ledger_item_id' => $gone]);
+                    self::must($wpdb->delete($item_t, ['local_ledger_item_id' => $gone]), "Xoá dòng thừa phiếu {$role}");
                 }
             }
         }
         foreach ($ledgers as $l) {
             $role = (string) $l['role'];
             $list = $item_ids[$role] ?? (!empty($l['item_ids_from']) ? ($item_ids[$l['item_ids_from']] ?? []) : []);
-            $wpdb->update($ledger_t, ['local_ledger_item_id' => wp_json_encode($list)], ['local_ledger_id' => $ids[$role]]);
+            self::must($wpdb->update($ledger_t, ['local_ledger_item_id' => wp_json_encode($list)], ['local_ledger_id' => $ids[$role]]), "Gắn id dòng phiếu {$role}");
         }
         if ($entity === 'return' && !$deleted && !empty($ids['return']) && !empty($item_ids['return'])) {
             self::link_return_sources((int) $ids['return'], $item_ids['return']);
@@ -295,12 +314,12 @@ final class TGS_POS_Ledger_Mirror
 
         // Vai trò lần trước có, lần này không: xoá mềm phiếu, xoá dòng.
         foreach (array_diff_key($known, $ids) as $role => $ledger_id) {
-            $wpdb->update($ledger_t, ['is_deleted' => 1, 'deleted_at' => $now, 'updated_at' => $now], ['local_ledger_id' => $ledger_id]);
-            $wpdb->delete($item_t, ['local_ledger_id' => $ledger_id]);
-            $wpdb->delete($state, ['pg_id' => $pg_id, 'role' => $role]);
+            self::must($wpdb->update($ledger_t, ['is_deleted' => 1, 'deleted_at' => $now, 'updated_at' => $now], ['local_ledger_id' => $ledger_id]), "Xoá mềm phiếu {$role}");
+            self::must($wpdb->delete($item_t, ['local_ledger_id' => $ledger_id]), "Xoá dòng phiếu {$role}");
+            self::must($wpdb->delete($state, ['pg_id' => $pg_id, 'role' => $role]), 'Xoá trạng thái');
         }
         foreach ($ids as $role => $ledger_id) {
-            $wpdb->replace($state, ['pg_id' => $pg_id, 'role' => $role, 'ledger_id' => $ledger_id, 'entity' => $entity, 'version' => $version, 'updated_at' => $now]);
+            self::must($wpdb->replace($state, ['pg_id' => $pg_id, 'role' => $role, 'ledger_id' => $ledger_id, 'entity' => $entity, 'version' => $version, 'updated_at' => $now]), 'Ghi bảng trạng thái');
         }
         return ['id' => $pg_id, 'version' => $version, 'skipped' => false, 'ledger_ids' => $ids, 'person_id' => $person_id];
     }
@@ -335,7 +354,7 @@ final class TGS_POS_Ledger_Mirror
         global $wpdb;
         $t = $wpdb->prefix . 'local_ledger_person';
         if (!empty($person['guest'])) {
-            $id = (int) $wpdb->get_var("SELECT local_ledger_person_id FROM {$t} WHERE local_ledger_person_code = 'CUS-GUEST' AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY local_ledger_person_id LIMIT 1");
+            $id = (int) self::must($wpdb->get_var("SELECT local_ledger_person_id FROM {$t} WHERE local_ledger_person_code = 'CUS-GUEST' AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY local_ledger_person_id LIMIT 1"), 'Đọc khách lẻ');
             if ($id) return $id;
             $guest = ['local_ledger_person_code' => 'CUS-GUEST', 'local_ledger_person_name' => 'Khách lẻ', 'local_ledger_person_phone' => '',
                 'local_ledger_person_type' => 2, 'local_ledger_person_status' => 1, 'user_id' => (int) ($person['user_id'] ?? 0),
@@ -352,7 +371,7 @@ final class TGS_POS_Ledger_Mirror
         }
         $row['local_ledger_person_phone'] = $phone;
         $row['updated_at'] = $now;
-        $id = (int) $wpdb->get_var($wpdb->prepare("SELECT local_ledger_person_id FROM {$t} WHERE local_ledger_person_phone = %s AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY local_ledger_person_id LIMIT 1", $phone));
+        $id = (int) self::must($wpdb->get_var($wpdb->prepare("SELECT local_ledger_person_id FROM {$t} WHERE local_ledger_person_phone = %s AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY local_ledger_person_id LIMIT 1", $phone)), 'Đọc khách');
         if ($id) {
             if ($wpdb->update($t, $row, ['local_ledger_person_id' => $id]) === false) return self::db_error('Sửa khách');
             return $id;
@@ -368,8 +387,8 @@ final class TGS_POS_Ledger_Mirror
         global $wpdb;
         $t = $wpdb->prefix . 'local_ledger_meta';
         $json = wp_json_encode($value, JSON_UNESCAPED_UNICODE);
-        if ($meta_id > 0 && $wpdb->get_var($wpdb->prepare("SELECT 1 FROM {$t} WHERE local_ledger_meta_id = %d", $meta_id))) {
-            $wpdb->update($t, ['local_ledger_meta_value' => $json, 'updated_at' => $now], ['local_ledger_meta_id' => $meta_id]);
+        if ($meta_id > 0 && self::must($wpdb->get_var($wpdb->prepare("SELECT 1 FROM {$t} WHERE local_ledger_meta_id = %d", $meta_id)), 'Đọc meta')) {
+            self::must($wpdb->update($t, ['local_ledger_meta_value' => $json, 'updated_at' => $now], ['local_ledger_meta_id' => $meta_id]), 'Sửa meta');
             return $meta_id;
         }
         $row = ['local_ledger_meta_value' => $json, 'is_deleted' => 0, 'created_at' => $now, 'updated_at' => $now];
@@ -394,18 +413,18 @@ final class TGS_POS_Ledger_Mirror
         global $wpdb;
         $ledger_t = $wpdb->prefix . 'local_ledger';
         $item_t = $wpdb->prefix . 'local_ledger_item';
-        $parent = (int) $wpdb->get_var($wpdb->prepare("SELECT local_ledger_parent_id FROM {$ledger_t} WHERE local_ledger_id = %d", $return_id));
+        $parent = (int) self::must($wpdb->get_var($wpdb->prepare("SELECT local_ledger_parent_id FROM {$ledger_t} WHERE local_ledger_id = %d", $return_id)), 'Đọc phiếu gốc của phiếu hoàn');
         if ($parent <= 0) return;
-        $sale_ids = json_decode((string) $wpdb->get_var($wpdb->prepare("SELECT local_ledger_item_id FROM {$ledger_t} WHERE local_ledger_id = %d", $parent)), true);
+        $sale_ids = json_decode((string) self::must($wpdb->get_var($wpdb->prepare("SELECT local_ledger_item_id FROM {$ledger_t} WHERE local_ledger_id = %d", $parent)), 'Đọc dòng đơn gốc'), true);
         $sale_ids = is_array($sale_ids) ? array_values(array_filter(array_map('intval', $sale_ids))) : [];
         if (!$sale_ids) return;
 
         $read = function (array $ids) use ($wpdb, $item_t) {
             $ph = implode(',', array_fill(0, count($ids), '%d'));
-            return (array) $wpdb->get_results($wpdb->prepare(
+            return (array) self::must($wpdb->get_results($wpdb->prepare(
                 "SELECT local_ledger_item_id, local_product_name_id, quantity, price, local_ledger_item_meta FROM {$item_t} WHERE local_ledger_item_id IN ({$ph}) ORDER BY local_ledger_item_id",
                 ...$ids
-            ), ARRAY_A);
+            ), ARRAY_A), 'Đọc dòng hàng');
         };
         $meta_of = function ($row) {
             $m = json_decode((string) ($row['local_ledger_item_meta'] ?? ''), true);
@@ -435,7 +454,7 @@ final class TGS_POS_Ledger_Mirror
             $sales[$k]['left'] -= $qty;
             $m['source_ledger_item_id'] = $sales[$k]['id'];
             $m['source_export_ledger_id'] = $parent;
-            $wpdb->update($item_t, ['local_ledger_item_meta' => wp_json_encode($m, JSON_UNESCAPED_UNICODE)], ['local_ledger_item_id' => (int) $r['local_ledger_item_id']]);
+            self::must($wpdb->update($item_t, ['local_ledger_item_meta' => wp_json_encode($m, JSON_UNESCAPED_UNICODE)], ['local_ledger_item_id' => (int) $r['local_ledger_item_id']]), 'Gắn dòng hoàn với dòng gốc');
         }
     }
 
@@ -453,7 +472,9 @@ final class TGS_POS_Ledger_Mirror
         static $cache = [];
         if (!isset($cache[$table])) {
             global $wpdb;
-            $cache[$table] = (array) $wpdb->get_col("SHOW COLUMNS FROM {$table}");
+            $cols = (array) self::must($wpdb->get_col("SHOW COLUMNS FROM {$table}"), "Đọc cột {$table}");
+            if (!$cols) throw new TGS_POS_Mirror_DB_Exception("Đọc cột {$table}: bảng không có cột");
+            $cache[$table] = $cols;
         }
         return array_values(array_diff($cache[$table], $except));
     }
@@ -479,10 +500,23 @@ final class TGS_POS_Ledger_Mirror
         update_option('tgs_pos_mirror_table', '1', true);
     }
 
+    /** Câu ghi / đọc trả lỗi: ném lỗi để apply() ROLLBACK (không chạy tiếp câu nào sau lỗi). */
     private static function db_error($what)
     {
+        throw TGS_POS_Mirror_DB_Exception::from_wpdb($what);
+    }
+
+    /**
+     * Kiểm câu vừa chạy: $wpdb báo lỗi (last_error) hoặc trả false thì ném lỗi, không thì trả lại kết quả.
+     * get_var / get_results lỗi chỉ trả null / [] — không kiểm last_error thì "lỗi" bị hiểu thành "không có dòng".
+     */
+    private static function must($result, $what)
+    {
         global $wpdb;
-        return new WP_Error('tgs_mirror_db', $what . ': ' . ($wpdb->last_error ?: 'lỗi DB'), ['status' => 500]);
+        if ($result === false || (string) $wpdb->last_error !== '') {
+            throw TGS_POS_Mirror_DB_Exception::from_wpdb($what);
+        }
+        return $result;
     }
 
     /**
@@ -508,6 +542,22 @@ final class TGS_POS_Ledger_Mirror
         if ($priority !== null && $priority !== false) {
             add_filter('query', ['TGS_Acc_Events', 'on_query'], $priority);
         }
+    }
+}
+
+/** Lỗi CSDL khi ghi bản sao; lock_conflict = deadlock (1213) / chờ khoá quá hạn (1205): chạy lại cả chứng từ được. */
+final class TGS_POS_Mirror_DB_Exception extends RuntimeException
+{
+    public $lock_conflict = false;
+
+    public static function from_wpdb($what)
+    {
+        global $wpdb;
+        $msg = (string) ($wpdb->last_error ?: 'lỗi DB');
+        $errno = (isset($wpdb->dbh) && $wpdb->dbh instanceof mysqli) ? (int) mysqli_errno($wpdb->dbh) : 0;
+        $e = new self($what . ': ' . $msg);
+        $e->lock_conflict = in_array($errno, [1205, 1213], true) || preg_match('/deadlock|lock wait timeout/i', $msg) === 1;
+        return $e;
     }
 }
 
