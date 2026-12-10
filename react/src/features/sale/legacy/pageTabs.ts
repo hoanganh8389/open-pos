@@ -230,6 +230,13 @@ export const pageTabs = {
   move: (dragId: string, dropId: string) => pageTabs.set(moveTab(state, dragId, dropId)),
   /** [2026-12-10 Võ Hoàng] chốt 09/12 đợt 2 mục 3: ghim thẳng một màn React (vd "Phiếu chuyển kho"). */
   pinRoute: (label: string, route: ReactRoute) => pageTabs.set(addPinned(state, label, { route })),
+  /** [2026-12-10 Võ Hoàng] NT-BH-109: bỏ tab ghim của một màn React (công tắc BH17 tắt) — đang mở tab đó thì về Bán hàng. */
+  unpinRoute: (route: ReactRoute) => {
+    const gone = state.tabs.filter((t) => t.pinned && t.route === route)
+    if (!gone.length) return
+    const ids = new Set(gone.map((t) => t.id))
+    pageTabs.set({ tabs: state.tabs.filter((t) => !ids.has(t.id)), active: ids.has(state.active) ? SALES_TAB : state.active })
+  },
   pin: (label: string, rawUrl: string) => {
     const target = tabTarget(rawUrl, typeof location === 'undefined' ? undefined : location.origin)
     if (target) pageTabs.set(addPinned(state, label, target))

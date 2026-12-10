@@ -495,7 +495,7 @@ describe('form nhiều tab', () => {
     fireEvent.click(within(activePanel()).getByRole('button', { name: 'Lưu thay đổi' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã cập nhật phiếu.'))
     expect(savedRequests.map((r) => r.id)).toEqual([71])
-    await waitFor(() => expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Phiếu chuyển kho', 'Đơn online', 'Sửa phiếu DN2611-0002']))
+    await waitFor(() => expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Phiếu chuyển kho', 'Sửa phiếu DN2611-0002']))
     fireEvent.click(tabEl('Sửa phiếu DN2611-0002'))
     expect((within(activePanel()).getByLabelText('Số lượng dòng 1') as HTMLInputElement).value).toBe('3')
   })

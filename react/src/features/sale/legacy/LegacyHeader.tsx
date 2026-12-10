@@ -1,5 +1,6 @@
 import { useEffect, useState, type DragEvent } from 'react'
 import { useTransferBadge } from '@/api/hooks/khoChuyen'
+import { useFeatures } from '@/api/hooks'
 import { useOnlineBadge } from '@/api/hooks/online'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { PosButton, PosIconButton } from '@/shared/ui/pos'
@@ -17,8 +18,10 @@ export function LegacyPageTabs() {
   useEffect(() => pageTabs.pinRoute('Phiếu chuyển kho', 'internal-transfers'), [])
   const badge = useTransferBadge(true)
   // [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-109: tab ghim "Đơn online" — số đơn bot / lập tay đang chờ, có số thì nhấp nháy như Phiếu chuyển kho (đóng góp)
-  useEffect(() => pageTabs.pinRoute('Đơn online', 'online-orders'), [])
-  const online = useOnlineBadge(true)
+  // Công tắc BH17 "Đơn online" tắt (đơn vị không dùng) → không ghim, không hỏi số.
+  const { onlineOrders } = useFeatures()
+  useEffect(() => (onlineOrders ? pageTabs.pinRoute('Đơn online', 'online-orders') : pageTabs.unpinRoute('online-orders')), [onlineOrders])
+  const online = useOnlineBadge(onlineOrders)
   const alertOf = (t: PageTab) => (!t.pinned ? 0 : t.route === 'internal-transfers' ? badge.total : t.route === 'online-orders' ? online : 0)
   const [drag, setDrag] = useState<string | null>(null)
   // [2026-11-25 Võ Hoàng] Đóng tab còn thay đổi chưa lưu (vd form đề nghị chuyển kho) thì hỏi lại — như đóng hoá đơn còn hàng.
