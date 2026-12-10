@@ -62,7 +62,7 @@ export function CashDialog({ open, onOpenChange, total, onConfirm, onSwitchToSpl
         onOpenChange(o)
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle>Thanh toán tiền mặt</DialogTitle>
           <DialogDescription>Để trống ô tiền khách đưa = khách đưa đúng số tiền.</DialogDescription>
@@ -135,7 +135,8 @@ export function CashDialog({ open, onOpenChange, total, onConfirm, onSwitchToSpl
               <p className="text-muted-foreground">Thu {formatVnd(given)} tiền mặt, phần còn lại ghi vào công nợ của khách.</p>
             </div>
           )}
-          <DialogFooter>
+          {/* chốt 10/12 mục 3: hàng nút được xuống dòng — nút dài không đẩy nội dung tràn khung */}
+          <DialogFooter className="sm:flex-wrap">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Huỷ (Esc)
             </Button>
@@ -145,7 +146,7 @@ export function CashDialog({ open, onOpenChange, total, onConfirm, onSwitchToSpl
               </Button>
             )}
             <Button type="submit" disabled={!enough && !debtReady}>
-              {debtReady ? 'Xác nhận ghi nợ (Enter)' : 'Xác nhận (Enter)'}
+              {debtReady ? 'Ghi nợ (Enter)' : 'Xác nhận (Enter)'}
             </Button>
           </DialogFooter>
         </form>

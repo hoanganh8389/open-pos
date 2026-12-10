@@ -54,6 +54,8 @@ export function paidAmount(o: Order, methods: readonly PaymentMethod[]): number 
   if (p.mode === 'credit') unpaid = o.total
   else if (p.mode === 'split') unpaid = p.parts.filter((x) => isCredit(x.method)).reduce((s, x) => s + x.amount, 0)
   if (o.status === 'awaiting_payment') unpaid += o.qr && o.qr.status !== 'paid' ? o.qr.amount : p.mode === 'qr' ? o.total : 0
+  // [2026-12-10 Võ Hoàng] NT-BH-108 (chốt 10/12 mục 5): đơn ghi nợ — máy chủ trả nợ còn lại của đơn (nợ lúc bán − thu nợ tại quầy đã đối trừ).
+  if (o.debt) unpaid += o.debt.remaining ?? o.debt.amount
   return Math.max(0, o.total - unpaid)
 }
 

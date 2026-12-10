@@ -468,7 +468,7 @@ export default function SaleScreen() {
         onPayOpenChange={setPayOpen}
         payTotal={payTotal}
         splitMethods={splitMethods}
-        debtAllowed={features.sellOnCredit && !tab.delivery && !tab.exchange && !fallbackOn}
+        debtAllowed={features.sellOnCredit && !fallbackOn}
         payCustomer={tab.customer}
         onPayCash={(cashGiven, debt) => {
           setPayOpen(null)

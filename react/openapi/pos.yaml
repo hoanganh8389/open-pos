@@ -2855,6 +2855,8 @@ components:
           description: Phần khách nợ lại (công nợ 131 của phiếu bán còn mở)
           properties:
             amount: { $ref: '#/components/schemas/Vnd' }
+            collected: { $ref: '#/components/schemas/Vnd', description: 'Đã thu nợ tại quầy, đối trừ vào đơn (danh sách / chi tiết đơn)' }
+            remaining: { $ref: '#/components/schemas/Vnd', description: 'Còn nợ = amount − collected (màn Đơn hàng: cột Nợ)' }
         invoiceBuyer: { $ref: '#/components/schemas/InvoiceBuyer' }
         branch: { $ref: '#/components/schemas/OrderBranch' }
         policyRefs:

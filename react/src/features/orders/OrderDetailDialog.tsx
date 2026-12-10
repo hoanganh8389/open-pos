@@ -17,6 +17,7 @@ import { buildReceipt, buildZReceipt } from '@/core/receipt'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { shortTime } from '@/shared/ui/time'
 import { STATUS_LABEL } from './status'
+import { cn } from '@/lib/utils'
 import { methodLabel, orderActions, paidAmount } from './orderRows'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { ReturnDialog } from '@/features/returns/ReturnDialog'
@@ -161,12 +162,31 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
                     <dt>Tổng</dt>
                     <dd>{formatVnd(o.total)}</dd>
                   </div>
-                  {(o.payment.mode === 'split' ? o.payment.parts : [{ method: o.payment.mode, amount: o.total }]).map((p) => (
+                  {(o.payment.mode === 'split' ? o.payment.parts : [{ method: o.payment.mode, amount: o.total - (o.debt?.amount ?? 0) }]).map((p) => (
                     <div key={p.method} className="flex justify-between text-muted-foreground">
                       <dt>{methodName(p.method)}</dt>
                       <dd>{formatVnd(p.amount)}</dd>
                     </div>
                   ))}
+                  {/* [2026-12-10 Võ Hoàng] NT-BH-108: đơn ghi nợ — nợ lúc bán, đã thu nợ, còn nợ (máy chủ tính) */}
+                  {o.debt && o.debt.amount > 0 && (
+                    <>
+                      <div className="flex justify-between text-muted-foreground">
+                        <dt>Ghi nợ</dt>
+                        <dd>{formatVnd(o.debt.amount)}</dd>
+                      </div>
+                      {!!o.debt.collected && (
+                        <div className="flex justify-between text-muted-foreground">
+                          <dt>Đã thu nợ</dt>
+                          <dd>{formatVnd(o.debt.collected)}</dd>
+                        </div>
+                      )}
+                      <div className={cn('flex justify-between font-medium', (o.debt.remaining ?? o.debt.amount) > 0 && 'text-destructive')}>
+                        <dt>Còn nợ</dt>
+                        <dd>{formatVnd(o.debt.remaining ?? o.debt.amount)}</dd>
+                      </div>
+                    </>
+                  )}
                   {can?.viewOnly && (
                     <div className="flex justify-between font-medium">
                       <dt>Đã thu</dt>

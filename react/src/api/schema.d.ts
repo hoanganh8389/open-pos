@@ -5459,6 +5459,10 @@ export interface components {
             /** @description Phần khách nợ lại (công nợ 131 của phiếu bán còn mở) */
             debt?: {
                 amount: components["schemas"]["Vnd"];
+                /** @description Đã thu nợ tại quầy, đối trừ vào đơn (danh sách / chi tiết đơn) */
+                collected?: components["schemas"]["Vnd"];
+                /** @description Còn nợ = amount − collected (màn Đơn hàng: cột Nợ) */
+                remaining?: components["schemas"]["Vnd"];
             };
             invoiceBuyer?: components["schemas"]["InvoiceBuyer"];
             branch?: components["schemas"]["OrderBranch"];
