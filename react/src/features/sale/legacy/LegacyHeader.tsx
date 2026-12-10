@@ -47,7 +47,7 @@ export function LegacyPageTabs() {
             {t.pinned && t.route === 'internal-transfers' && badge.total > 0 && (
               <span className="pos-page-tab__badge" aria-label={`${badge.receipts} phiếu chờ nhận, ${badge.approvals} đề nghị chờ duyệt`}
                 title={`${badge.receipts} phiếu chờ nhận · ${badge.approvals} đề nghị chờ duyệt`}>
-                {badge.total}
+                ({badge.total})
               </span>
             )}
             {!t.pinned && (

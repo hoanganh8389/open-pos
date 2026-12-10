@@ -20,11 +20,11 @@ describe('tab ghim Phiếu chuyển kho', () => {
     expect(pageTabs.get().tabs[0]).toMatchObject({ route: 'internal-transfers', pinned: true })
   })
 
-  it('2 phiếu chờ nhận + 1 đề nghị chờ duyệt → số 3, nhấp nháy', () => {
+  it('2 phiếu chờ nhận + 1 đề nghị chờ duyệt → (3), nhấp nháy', () => {
     Object.assign(badge, { receipts: 2, approvals: 1, total: 3 })
     render(<LegacyPageTabs />)
     const tab = screen.getByRole('tab', { name: /Phiếu chuyển kho/ })
     expect(tab.className).toContain('is-alert')
-    expect(screen.getByLabelText('2 phiếu chờ nhận, 1 đề nghị chờ duyệt')).toHaveTextContent('3')
+    expect(screen.getByLabelText('2 phiếu chờ nhận, 1 đề nghị chờ duyệt')).toHaveTextContent('(3)')
   })
 })

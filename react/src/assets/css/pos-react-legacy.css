@@ -242,10 +242,7 @@ main.pos-compact-panel--table > .pos-compact-table-wrap { flex: 1 1 auto; min-he
 main.pos-compact-panel--table > p[role='status'] { margin: 4px 12px 0; }
 
 /* [2026-12-10 Võ Hoàng] chốt 09/12 đợt 2 mục 3: số trên tab ghim Phiếu chuyển kho + nhấp nháy khi có việc */
-.pos-page-tab__badge {
-  margin-left: 6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9999px; background: #dc2626; color: #fff;
-  font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
-}
+.pos-page-tab__badge { margin-left: 4px; color: #dc2626; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pos-page-tab.is-alert:not(.is-active) { animation: pos-tab-alert 1.2s ease-in-out infinite; }
 @keyframes pos-tab-alert { 0%, 100% { background-color: inherit; } 50% { background-color: #fee2e2; } }
 @media (prefers-reduced-motion: reduce) { .pos-page-tab.is-alert:not(.is-active) { animation: none; background-color: #fee2e2; } }
