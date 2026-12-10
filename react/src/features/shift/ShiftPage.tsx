@@ -65,8 +65,22 @@ function Summary({ s }: { s: ShiftSummary }) {
         <Stat label="Tiền đầu ca" value={s.openingCash} />
         <Stat label="Tiền mặt bán" value={s.cashSales} />
         <Stat label={`Tiền mặt hoàn (${s.returnCount} phiếu)`} value={s.cashRefunds} />
+        {/* [2026-12-10 Võ Hoàng] NT-BH-108: bán ghi nợ / thu nợ trong ca (thu nợ tiền mặt đã cộng vào két phải có) */}
+        {(s.debtSales ?? 0) > 0 && <Stat label={`Ghi nợ (${s.debtOrderCount ?? 0} đơn)`} value={s.debtSales ?? 0} />}
+        {(s.cashDebtCollected ?? 0) > 0 && <Stat label="Thu nợ tiền mặt" value={s.cashDebtCollected ?? 0} />}
         <Stat label="Két phải có" value={s.expectedCash} />
       </div>
+      {(s.debtCollected?.length ?? 0) > 0 && (
+        <ul className="rounded-lg border bg-card p-3 text-sm">
+          <li className="font-medium">Thu nợ trong ca</li>
+          {s.debtCollected!.map((m) => (
+            <li key={m.method} className="flex justify-between">
+              <span>{m.name}</span>
+              <span>{formatVnd(m.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <ul className="rounded-lg border bg-card p-3 text-sm">
         {s.byPayment.map((m) => (
           <li key={m.method} className="flex justify-between">

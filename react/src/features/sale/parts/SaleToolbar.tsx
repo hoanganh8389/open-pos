@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom'
 import { KETOAN_MODULE } from '@/api/client'
 import type { Bootstrap, Product } from '@/api/types'
 import { PosField, PosInput, PosSelect } from '@/shared/ui/pos'
+import { defaultSaleSource } from '@/features/checkout/checkout'
 import { useOpenPage } from '../header/openPage'
 import { LegacyProductSearch } from '../legacy/LegacyProductSearch'
 
 // [2026-11-26 Võ Hoàng] Bỏ ô Lý do xuất: anh Hoàng chốt bán lẻ dùng tài khoản ngầm định, không chọn lý do xuất.
-// Hàng ô ở đầu màn bán: Tìm sản phẩm | Số phiếu xuất · Ngày xuất · Ca làm việc · Hình thức TT · Nguồn bán,
+// Hàng ô ở đầu màn bán: Tìm sản phẩm | Số phiếu xuất · Ngày xuất · Ca làm việc · Hình thức TT (Ớt Chuông bỏ Nguồn bán),
 // và dải cảnh báo mất kết nối / danh mục cũ. Chỉ hiển thị: mọi thay đổi đi ra qua các hàm on… của màn bán.
 
 // Như màn cũ (pos-tailwind.js getCurrentInvoiceMeta): trước 12 giờ là ca Sáng, từ 12 giờ là ca Chiều.
@@ -48,7 +49,7 @@ export function SaleToolbar(props: SaleToolbarProps) {
   )
 }
 
-function SaleMetaFields({ boot, bootError, locked, now, payOptions, payMethod, onPayMethodChange, qrOff, saleSource, onSaleSourceChange }: SaleToolbarProps) {
+function SaleMetaFields({ boot, bootError, now, payOptions, payMethod, onPayMethodChange, qrOff, saleSource }: SaleToolbarProps) {
   const nextCode = boot?.reservedCodes.sale[0]
   const openPage = useOpenPage()
   return (
@@ -90,20 +91,16 @@ function SaleMetaFields({ boot, bootError, locked, now, payOptions, payMethod, o
           ))}
         </PosSelect>
       </PosField>
+      {/* [2026-12-09 Võ Hoàng] Ớt Chuông (chốt 09/12 đợt 2 mục 2): Nguồn bán chỉ đọc — mặc định "Tại shop", đơn từ bot hiện nguồn của bot (đóng góp) */}
       {boot && boot.saleSources.length > 0 && (
         <PosField label="Nguồn bán" htmlFor="sale-source" modifier="sale-source">
-          <PosSelect
+          <PosInput
             id="sale-source"
-            disabled={locked}
-            value={saleSource ?? boot.saleSources[0]!.code}
-            onChange={(e) => onSaleSourceChange(e.target.value === boot?.saleSources[0]?.code ? undefined : e.target.value)}
-          >
-            {boot.saleSources.map((x) => (
-              <option key={x.code} value={x.code}>
-                {x.name}
-              </option>
-            ))}
-          </PosSelect>
+            type="text"
+            readOnly
+            title="Nguồn bán tự ghi theo nơi lên đơn, không chọn tay"
+            value={boot.saleSources.find((x) => x.code === saleSource)?.name ?? defaultSaleSource(boot.saleSources)?.name ?? ''}
+          />
         </PosField>
       )}
     </div>

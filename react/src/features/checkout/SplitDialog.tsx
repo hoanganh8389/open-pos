@@ -37,14 +37,34 @@ export function SplitDialog({ open, onOpenChange, total, methods, onConfirm }: P
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
-        {/* Mở lại là dựng lại từ đầu (key theo tổng): đóng giữa chừng không để lại số cũ của đơn khác. */}
-        {open && <SplitForm key={total} total={total} methods={methods} onCancel={() => onOpenChange(false)} onConfirm={onConfirm} />}
+        {/* Mở lại là dựng lại từ đầu: đóng giữa chừng không để lại số cũ của đơn khác. */}
+        {open && <SplitSession total={total} methods={methods} onCancel={() => onOpenChange(false)} onConfirm={onConfirm} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function SplitForm({ total, methods, onCancel, onConfirm }: Omit<Props, 'open' | 'onOpenChange'> & { onCancel: () => void }) {
+// [2026-12-09 Võ Hoàng] Máy bán tải lại giá / CTKM / tồn định kỳ làm tổng tiền nháy → hộp dựng lại, mất số đã nhập (chốt 09/12 mục 11).
+// Giữ tổng + hình thức lúc mở hộp; tổng thật sự đổi thì báo và để thu ngân bấm "Làm lại theo tổng mới" (đóng góp)
+function SplitSession({ total, methods, onCancel, onConfirm }: Omit<Props, 'open' | 'onOpenChange'> & { onCancel: () => void }) {
+  const [snap, setSnap] = useState(() => ({ total, methods, round: 0 }))
+  const changed = snap.total !== total
+  return (
+    <>
+      {changed && (
+        <div role="alert" className="flex items-center justify-between gap-2 rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <span>Tổng tiền vừa cập nhật thành {formatVnd(total)} (giá / khuyến mại mới).</span>
+          <Button type="button" size="sm" variant="outline" onClick={() => setSnap((s) => ({ total, methods, round: s.round + 1 }))}>
+            Làm lại theo tổng mới
+          </Button>
+        </div>
+      )}
+      <SplitForm key={snap.round} total={snap.total} methods={snap.methods} stale={changed} onCancel={onCancel} onConfirm={onConfirm} />
+    </>
+  )
+}
+
+function SplitForm({ total, methods, stale = false, onCancel, onConfirm }: Omit<Props, 'open' | 'onOpenChange'> & { onCancel: () => void; stale?: boolean }) {
   const [rows, setRows] = useState<SplitRow[]>(() => initialSplit(methods, total))
   const [asking, setAsking] = useState<number | null>(null)
   const error = splitError(rows, methods, total)
@@ -58,7 +78,7 @@ function SplitForm({ total, methods, onCancel, onConfirm }: Omit<Props, 'open' |
   }
 
   function confirm() {
-    if (!error) onConfirm(splitParts(rows, methods))
+    if (!error && !stale) onConfirm(splitParts(rows, methods))
   }
 
   return (
@@ -127,7 +147,7 @@ function SplitForm({ total, methods, onCancel, onConfirm }: Omit<Props, 'open' |
           <Button type="button" variant="outline" onClick={onCancel}>
             Huỷ (Esc)
           </Button>
-          <Button type="submit" disabled={error !== null}>
+          <Button type="submit" disabled={error !== null || stale}>
             Xác nhận (Enter)
           </Button>
         </DialogFooter>

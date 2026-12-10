@@ -2,8 +2,9 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
-import { einvoiceLookupUrl, hasEinvoice } from '@/api/einvoice'
-import { useBootstrap } from '@/api/hooks'
+import { hasEinvoice } from '@/api/einvoice'
+import { useReceiptStore } from '@/features/receipt/receiptStore'
+import { useBootstrap, useFeatures } from '@/api/hooks'
 import type { Order, Product, StockLevel } from '@/api/types'
 import { BOOT } from '@/app/boot'
 import { ORDERS_ARE_FAKE } from '@/app/env'
@@ -34,16 +35,13 @@ import { DipLeHieuUng } from './DipLeHieuUng'
 import { mauHieuUng, useHieuUng } from './hieuUng'
 import { PageTabHost } from './legacy/PageTabHost'
 import { ExchangeBanner, PendingOrderBanner } from './parts/SaleBanners'
-import { SaleCustomerBlock } from './parts/SaleCustomerBlock'
+import { SaleFooterCompact } from './parts/SaleFooterCompact'
 import { CheckoutDialogs, NoteDialog, PromoQuickDialog } from './parts/SaleDialogs'
-import { SalePaymentSummary } from './parts/SalePaymentSummary'
 import { ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
 // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao trả trước — nút Giao hàng, phí ship cộng vào tổng phải trả (đóng góp)
-import { DeliveryDialog } from '@/features/delivery/DeliveryDialog'
 import { localBusinessDate, missingReason } from '@/features/checkout/checkout'
 import { useCodePoolKeeper } from '@/features/fallback/codePool'
 import { useFallback } from '@/features/fallback/store'
-import { bootDelivery, deliveryFee } from '@/features/delivery/delivery'
 
 // Màn bán hàng — GIAO DIỆN GIỐNG MÀN POS CŨ (15/11/2026, tgs_pos templates/front/pos-layout-tailwind.php, bố cục "compact"):
 //   đầu  = logo · tên shop · menu chức năng · thẻ nhân viên (vỏ WP dựng bằng partial cũ) + thanh tab "Bán hàng | Quản lý giao dịch
@@ -64,6 +62,7 @@ export default function SaleScreen() {
   const boot = useBootstrap()
   // [2026-12-01 02:05 PM Võ Hoàng] NT-BH-077 (L4): giữ sẵn dải số phiếu thật khi có mạng + ca đang mở (bill dự phòng in số thật).
   const fallbackOn = useFallback((s) => s.active)
+  const features = useFeatures()
   useCodePoolKeeper(boot.data?.branch.code, !!boot.data?.openShift, !fallbackOn && !boot.isError, localBusinessDate())
   const searchRef = useRef<HTMLInputElement>(null)
   const customerRef = useRef<HTMLInputElement>(null)
@@ -93,7 +92,8 @@ export default function SaleScreen() {
   const [verifying, setVerifying] = useState(false)
   const [issues, setIssues] = useState<{ changes: CartIssue[]; blockers: CartIssue[] }>({ changes: [], blockers: [] })
   // Khung màn cũ: Toàn cảnh, hộp Khuyến mãi, ghi chú mở rộng, hình thức TT của nút Thanh toán.
-  const [focus, setFocus] = useState(false)
+  // Ớt Chuông 09/12 đợt 2 mục 6: bỏ chế độ Toàn cảnh
+  const focus = false
   // [2026-12-04 Võ Hoàng] Hiệu ứng động của giao diện theo dịp: lớp nền sau panel, bật / tắt ở thanh tab hoá đơn (đóng góp)
   const [hieuUngHtml] = useState(mauHieuUng)
   const hieuUngBat = useHieuUng((s) => s.bat)
@@ -153,10 +153,7 @@ export default function SaleScreen() {
   // Đổi hàng (#22): tiền hàng trả trừ vào đơn; khách trả phần chênh.
   const credit = tab.exchange?.credit ?? 0
   // NT-BH-073: đơn giao — phí ship (dòng dịch vụ trên đơn) cộng vào số khách phải trả.
-  const shipFee = deliveryFee(tab.delivery)
-  const payTotal = Math.max(0, totals.total + shipFee - credit - brandPaid)
-  const [deliveryOpen, setDeliveryOpen] = useState(false)
-  const bootDlv = bootDelivery(boot.data)
+  const payTotal = Math.max(0, totals.total - credit - brandPaid)
   useEffect(() => {
     if (!ready || !catalog.data) return
     const repriced = syncCatalog(catalogBySku)
@@ -264,16 +261,19 @@ export default function SaleScreen() {
     () => (boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'credit' && m.kind !== 'offset' && !(qrOff && m.kind === 'qr')),
     [boot.data, qrOff],
   )
-  // Ô "Hình thức TT" như màn cũ: các hình thức thu tiền của chi nhánh + "Nhiều hình thức". Nút Thanh toán đi theo ô này.
-  const payOptions = useMemo(
-    () => [
-      ...(boot.data?.paymentMethods ?? [])
-        .filter((m) => m.kind !== 'credit' && m.kind !== 'offset')
-        .map((m) => ({ value: m.code, label: m.name, kind: m.kind, off: !!qrOff && usesQrGateway(m.kind) })),
-      { value: '__split', label: 'Nhiều hình thức', kind: 'split', off: false },
-    ],
-    [boot.data, qrOff],
-  )
+  // Ô "Hình thức TT": nút Thanh toán đi theo ô này.
+  // [2026-12-09 Võ Hoàng] Ớt Chuông (chốt 09/12 mục 4): chỉ 3 lựa chọn — Tiền mặt · Chuyển khoản (hình thức chuyển khoản của chi nhánh,
+  // không có thì QR) · Đa hình thức. Chuyển khoản vẫn bấm "Xác nhận đã nhận tiền" như nay (đóng góp)
+  const payOptions = useMemo(() => {
+    const methods = boot.data?.paymentMethods ?? []
+    const cash = methods.find((m) => m.kind === 'cash')
+    const transfer = methods.find((m) => m.kind === 'transfer') ?? methods.find((m) => m.kind === 'qr')
+    return [
+      ...(cash ? [{ value: cash.code, label: 'Tiền mặt', kind: cash.kind, off: false }] : []),
+      ...(transfer ? [{ value: transfer.code, label: 'Chuyển khoản', kind: transfer.kind, off: !!qrOff && usesQrGateway(transfer.kind) }] : []),
+      { value: '__split', label: 'Đa hình thức', kind: 'split', off: false },
+    ]
+  }, [boot.data, qrOff])
   // Mặc định Tiền mặt như màn cũ (danh sách của kế toán có thể xếp Chuyển khoản lên đầu).
   const defaultPay = payOptions.find((o) => o.kind === 'cash')?.value ?? payOptions.find((o) => !o.off)?.value ?? ''
   // Hình thức đã chọn bị khoá (cổng QR vừa báo chưa dùng được) → về mặc định.
@@ -281,12 +281,13 @@ export default function SaleScreen() {
   const payKind = payOptions.find((o) => o.value === chosenPay)?.kind ?? 'cash'
   const payByMethod = () => void openPayment(payKind === 'cash' ? 'cash' : payKind === 'qr' || payKind === 'transfer' ? 'qr' : 'split')
 
-  const receiptCtx = boot.data && {
-    store: { name: boot.data.branch.name, address: boot.data.branch.address },
+  // NT-BH-113: tên shop + SĐT (màn Cài đặt máy bán), logo + website (BH17); bill không in QR hoá đơn.
+  const receiptShop = useReceiptStore()
+  const receiptCtx = boot.data && receiptShop && {
+    store: receiptShop,
     cashier: boot.data.user.name,
     test: ORDERS_ARE_FAKE,
     methodName: (code: string) => boot.data?.paymentMethods.find((m) => m.code === code)?.name ?? code,
-    einvoiceLookupUrl: einvoiceLookupUrl(),
   }
   const receipt = checkout.result && receiptCtx ? buildReceipt(checkout.result.order, receiptCtx) : null
   // Bill Z in liền sau bill chính, cùng một lượt in (POS cũ).
@@ -361,7 +362,7 @@ export default function SaleScreen() {
           <main className="pos-compact-panel pos-compact-panel--table">
             {ready ? (
               <>
-                <LegacyInvoiceTabs focus={focus} onToggleFocus={() => setFocus((f) => !f)} />
+                <LegacyInvoiceTabs />
                 {tab.exchange && <ExchangeBanner orderCode={tab.exchange.orderCode} credit={credit} onDrop={() => useCart.getState().cancelExchange(tab.id)} />}
                 {locked && (
                   <PendingOrderBanner
@@ -390,8 +391,8 @@ export default function SaleScreen() {
             )}
           </main>
 
-          <section className="pos-compact-panel pos-compact-panel--footer">
-            <SaleCustomerBlock
+          <section className="pos-compact-panel pos-compact-panel--footer pos-oc-footer">
+            <SaleFooterCompact
               customerRef={customerRef}
               customer={tab.customer}
               points={
@@ -399,8 +400,7 @@ export default function SaleScreen() {
                   ? { tierName: loyalty.account.tierName, available: loyalty.account.available, earn: loyalty.earn?.totalPoints ?? 0, label: loyalty.program?.settings.pointLabel ?? 'điểm' }
                   : null
               }
-            />
-            <SalePaymentSummary
+
               note={tab.note}
               locked={locked}
               onNoteChange={(note) => setNote(tab.id, note)}
@@ -408,9 +408,7 @@ export default function SaleScreen() {
               grossTotal={grossTotal}
               discountTotal={discountTotal}
               customerPays={!!(tab.exchange || brandPaid)}
-              payAmount={tab.exchange || brandPaid ? payTotal : totals.total + shipFee}
-              delivery={tab.delivery && { fee: tab.delivery.fee, summary: `${tab.delivery.receiver} · ${tab.delivery.phone} · ${tab.delivery.address}` }}
-              onDelivery={() => setDeliveryOpen(true)}
+              payAmount={tab.exchange || brandPaid ? payTotal : totals.total}
               voucherUses={vouchersApplied.uses}
               exchange={tab.exchange && { orderCode: tab.exchange.orderCode, credit }}
               saleTotal={totals.total}
@@ -446,15 +444,6 @@ export default function SaleScreen() {
           void openPayment(promoNext.current)
         }}
       />
-      <DeliveryDialog
-        open={deliveryOpen}
-        onOpenChange={setDeliveryOpen}
-        boot={bootDlv}
-        existing={!!tab.delivery}
-        initial={tab.delivery ?? { receiver: tab.customer?.name ?? '', phone: tab.customer?.phone ?? '', address: tab.customer?.address ?? '', fee: 0 }}
-        onSave={(d) => useCart.getState().setDelivery(tab.id, d)}
-        onRemove={() => useCart.getState().setDelivery(tab.id, undefined)}
-      />
       <NoteDialog open={noteOpen} onOpenChange={setNoteOpen} note={tab.note} locked={locked} onNoteChange={(note) => setNote(tab.id, note)} />
       <CheckoutDialogs
         checkout={checkout}
@@ -465,9 +454,14 @@ export default function SaleScreen() {
         onPayOpenChange={setPayOpen}
         payTotal={payTotal}
         splitMethods={splitMethods}
-        onPayCash={(cashGiven) => {
+        debtAllowed={features.sellOnCredit && !fallbackOn}
+        payCustomer={tab.customer}
+        onPayCash={(cashGiven, debt) => {
           setPayOpen(null)
-          checkout.pay(tab, { mode: 'cash', cashGiven }, priced, usedVoucherCodes)
+          // NT-BH-108: khách lẻ ghi nợ → gắn tên + SĐT vừa nhập vào hoá đơn (máy chủ tạo / tìm khách theo SĐT).
+          const payTab = debt?.customer ? { ...tab, customer: { ...debt.customer } } : tab
+          if (debt?.customer) useCart.getState().setCustomer(debt.customer)
+          checkout.pay(payTab, { mode: 'cash', cashGiven, ...(debt ? { debt: debt.amount } : {}) }, priced, usedVoucherCodes)
         }}
         onPaySplit={(parts) => {
           setPayOpen(null)

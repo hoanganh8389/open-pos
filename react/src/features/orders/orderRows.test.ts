@@ -56,11 +56,20 @@ describe('dòng bảng Đơn hàng như POS cũ', () => {
     expect(row({ customer: { id: '', name: '', phone: '' } })).toMatchObject({ customerName: 'Khách lẻ', phone: '' })
   })
 
+  // [2026-12-08 08:28 PM Võ Hoàng] NGHIEM-THU — NT-BH-105 (Ớt Chuông mục 11): cột Nhân viên = thu ngân lập đơn (đóng góp)
+  it('Nhân viên: tên thu ngân máy chủ trả; đơn cũ không có thì trống; lọc được, có trong Excel', () => {
+    expect(row({ cashier: 'Nguyễn Thu Ngân', cashierId: 'user:7' }).staff).toBe('Nguyễn Thu Ngân')
+    expect(row({}).staff).toBe('')
+    const rows = [row({ cashier: 'Nguyễn Thu Ngân' }), row({ id: 'o2', cashier: 'Lê Bán' })]
+    expect(filterByColumns(rows, ORDER_FILTER_COLUMNS, { staff: 'thu ngan' }).map((r) => r.id)).toEqual(['o1'])
+    expect(orderSheetRows(rows)[2]![10]).toBe('Lê Bán')
+  })
+
   it('xuất Excel: tiêu đề + từng dòng + dòng tổng', () => {
     const sheet = orderSheetRows([row({}), row({ id: 'o2', payment: { mode: 'credit' } })])
-    expect(sheet[0]).toEqual(['STT', 'Mã đơn', 'Khách hàng', 'SĐT', 'Thanh toán', 'Tổng tiền', 'Đã thu', 'Nợ', 'Số món', 'Ngày tạo', 'Nguồn bán'])
+    expect(sheet[0]).toEqual(['STT', 'Mã đơn', 'Khách hàng', 'SĐT', 'Thanh toán', 'Tổng tiền', 'Đã thu', 'Nợ', 'Số món', 'Ngày tạo', 'Nhân viên', 'Nguồn bán'])
     expect(sheet[2]![0]).toBe(2)
-    expect(sheet[3]).toEqual(['', 'Tổng 2 đơn', '', '', '', 500000, 250000, 250000, 6, '', ''])
+    expect(sheet[3]).toEqual(['', 'Tổng 2 đơn', '', '', '', 500000, 250000, 250000, 6, '', '', ''])
   })
 })
 
@@ -98,5 +107,13 @@ describe('paymentText theo loại', () => {
     expect(paymentText({ payment: { mode: 'qr' } } as unknown as Parameters<typeof paymentText>[0], methods)).toBe('Chuyển khoản')
     expect(paymentText({ payment: { mode: 'credit' } } as unknown as Parameters<typeof paymentText>[0], methods)).toBe('Ghi nợ')
     expect(paymentText({ payment: { mode: 'split', parts: [{ method: 'doi_tru', amount: 1 }] } } as unknown as Parameters<typeof paymentText>[0], methods)).toBe('Đối trừ (đổi hàng)')
+  })
+})
+
+// [2026-12-10 Võ Hoàng] NT-BH-108 (chốt 10/12 mục 5): Đã thu / Nợ của đơn ghi nợ đọc nợ còn lại máy chủ trả, không suy từ hình thức
+describe('đơn ghi nợ (NT-BH-108)', () => {
+  it('bán 250k trả 90k nợ 160k: đã thu 90k, nợ 160k; thu nợ 100k → đã thu 190k, nợ 60k', () => {
+    expect(row({ payment: { mode: 'cash', cashGiven: 90000, debt: 160000 }, debt: { amount: 160000, collected: 0, remaining: 160000 } })).toMatchObject({ paid: 90000, debt: 160000 })
+    expect(row({ payment: { mode: 'cash', cashGiven: 90000, debt: 160000 }, debt: { amount: 160000, collected: 100000, remaining: 60000 } })).toMatchObject({ paid: 190000, debt: 60000 })
   })
 })

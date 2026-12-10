@@ -442,6 +442,9 @@ describe('màn Phiếu chuyển kho mở form đề nghị trong modal', () => {
 })
 
 // Mỗi phiếu một tab trong máy bán: phần đang soạn của từng tab tách riêng; đóng tab còn thay đổi thì hỏi lại.
+// [2026-12-10 Võ Hoàng] thanh tab có tab ghim "Phiếu chuyển kho" (chốt 09/12 đợt 2 mục 3) — đếm tab trang con bỏ qua tab ghim
+const unpinned = () => pageTabs.get().tabs.filter((t) => !t.pinned)
+
 describe('form nhiều tab', () => {
   const editable72 = () =>
     server.use(
@@ -475,7 +478,7 @@ describe('form nhiều tab', () => {
     expect((within(activePanel()).getByLabelText('Số lượng dòng 1') as HTMLInputElement).value).toBe('7')
     fireEvent.click(tabEl('Sửa phiếu DN2611-0002'))
     expect((within(activePanel()).getByLabelText('Số lượng dòng 1') as HTMLInputElement).value).toBe('2')
-    const [t71, t72] = pageTabs.get().tabs
+    const [t71, t72] = unpinned()
     expect(pageTabs.isDirty(t71!.id)).toBe(true)
     expect(pageTabs.isDirty(t72!.id)).toBe(true)
   })
@@ -492,7 +495,7 @@ describe('form nhiều tab', () => {
     fireEvent.click(within(activePanel()).getByRole('button', { name: 'Lưu thay đổi' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã cập nhật phiếu.'))
     expect(savedRequests.map((r) => r.id)).toEqual([71])
-    await waitFor(() => expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Sửa phiếu DN2611-0002', 'Phiếu chuyển kho']))
+    await waitFor(() => expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Phiếu chuyển kho', 'Sửa phiếu DN2611-0002']))
     fireEvent.click(tabEl('Sửa phiếu DN2611-0002'))
     expect((within(activePanel()).getByLabelText('Số lượng dòng 1') as HTMLInputElement).value).toBe('3')
   })
@@ -504,19 +507,19 @@ describe('form nhiều tab', () => {
     act(() => void openFormTab(71, 'DN2611-0001'))
     await within(activePanel()).findByText('Sữa nước B 180ml')
     fireEvent.click(screen.getByTitle('Đóng Sửa phiếu DN2611-0001'))
-    expect(pageTabs.get().tabs.map((t) => t.label)).toEqual(['Phiếu mới'])
+    expect(unpinned().map((t) => t.label)).toEqual(['Phiếu mới'])
     expect(screen.queryByRole('alertdialog')).toBeNull()
     fireEvent.change(search, { target: { value: '8930001' } })
     await waitFor(() => expect(within(activePanel()).getByText('Sữa bột A 800g')).toBeTruthy())
-    await waitFor(() => expect(pageTabs.isDirty(pageTabs.get().tabs[0]!.id)).toBe(true))
+    await waitFor(() => expect(pageTabs.isDirty(unpinned()[0]!.id)).toBe(true))
     fireEvent.click(screen.getByTitle('Đóng Phiếu mới'))
     let ask = await screen.findByRole('alertdialog', { name: 'Đóng Phiếu mới?' })
     fireEvent.click(within(ask).getByRole('button', { name: 'Huỷ' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
-    expect(pageTabs.get().tabs).toHaveLength(1)
+    expect(unpinned()).toHaveLength(1)
     fireEvent.click(screen.getByTitle('Đóng Phiếu mới'))
     ask = await screen.findByRole('alertdialog', { name: 'Đóng Phiếu mới?' })
     fireEvent.click(within(ask).getByRole('button', { name: 'Đóng, bỏ thay đổi' }))
-    await waitFor(() => expect(pageTabs.get().tabs).toHaveLength(0))
+    await waitFor(() => expect(unpinned()).toHaveLength(0))
   })
 })

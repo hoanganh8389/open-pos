@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { cleanReason, MANUAL_REASON_MAX } from '@/features/cart/cartLogic'
+import { QuickReasons } from './QuickReasons'
 
 type Props = {
   open: boolean
@@ -42,6 +43,8 @@ function ReasonForm({ title, description, confirmLabel = 'Lưu', initial, onConf
         {description ? <DialogDescription>{description}</DialogDescription> : <DialogDescription className="sr-only">Nhập lý do</DialogDescription>}
       </DialogHeader>
       <div className="grid gap-1">
+        {/* Ớt Chuông 09/12 mục 8: bấm lý do có sẵn là lưu luôn */}
+        <QuickReasons onPick={onConfirm} />
         <Label htmlFor="pos-manual-reason">Lý do (bắt buộc)</Label>
         <Textarea
           id="pos-manual-reason"

@@ -102,12 +102,10 @@ a.pos-compact-input.pos-compact-input--attention {
 }
 #pos-compact-cart-table th[data-column-key='stt'], #pos-compact-cart-footer-table col[data-footer-col='stt'] { width: 3.6%; }
 #pos-compact-cart-table th[data-column-key='sku'], #pos-compact-cart-footer-table col[data-footer-col='sku'] { width: 8.6%; }
-#pos-compact-cart-table th[data-column-key='name'], #pos-compact-cart-footer-table col[data-footer-col='name'] { width: 19.7%; }
+#pos-compact-cart-table th[data-column-key='name'], #pos-compact-cart-footer-table col[data-footer-col='name'] { width: 30.2%; } /* Ớt Chuông 09/12: nhận phần của SL tồn + Thuế đã bỏ */
 #pos-compact-cart-table th[data-column-key='qty'], #pos-compact-cart-footer-table col[data-footer-col='qty'] { width: 6.9%; }
 #pos-compact-cart-table th[data-column-key='unit'], #pos-compact-cart-footer-table col[data-footer-col='unit'] { width: 6.6%; }
 #pos-compact-cart-table th[data-column-key='price'], #pos-compact-cart-footer-table col[data-footer-col='price'] { width: 8.9%; }
-#pos-compact-cart-table th[data-column-key='stock'], #pos-compact-cart-footer-table col[data-footer-col='stock'] { width: 6%; }
-#pos-compact-cart-table th[data-column-key='tax'], #pos-compact-cart-footer-table col[data-footer-col='tax'] { width: 4.5%; }
 #pos-compact-cart-table th[data-column-key='discount_percent'], #pos-compact-cart-footer-table col[data-footer-col='discount_percent'] { width: 5.3%; }
 #pos-compact-cart-table th[data-column-key='discount_value'], #pos-compact-cart-footer-table col[data-footer-col='discount_value'] { width: 7.6%; }
 #pos-compact-cart-table th[data-column-key='total'], #pos-compact-cart-footer-table col[data-footer-col='total'] { width: 9.3%; }
@@ -159,3 +157,98 @@ a.pos-compact-input.pos-compact-input--attention {
 .pos-page-tab-host__react.is-active {
   display: block;
 }
+
+/* [2026-12-09 Võ Hoàng] Ớt Chuông (chốt 09/12 mục 3): dấu ⓘ cạnh tên hàng, rê chuột hiện tồn shop mình + cửa hàng cùng vùng (đóng góp) */
+.pos-stock-hint {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.05rem; height: 1.05rem; margin-left: 0.35rem; border-radius: 9999px;
+  border: 1.5px solid currentColor; color: #64748b; font: italic 700 0.68rem/1 Georgia, serif;
+  cursor: help; vertical-align: middle; flex: none;
+}
+.pos-stock-hint:hover, .pos-stock-hint:focus-visible { color: #0f766e; outline: none; }
+.pos-stock-hint.is-over { color: #dc2626; }
+.pos-stock-hint__tip {
+  position: fixed; z-index: 1000; min-width: 15rem; max-width: 22rem; padding: 0.5rem 0.65rem;
+  border-radius: 0.6rem; background: #fff; color: #1f2937; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+  border: 1px solid #e5e7eb; font-size: 0.82rem; line-height: 1.35; pointer-events: none;
+}
+.pos-stock-hint__row { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.12rem 0; }
+.pos-stock-hint__row b { font-variant-numeric: tabular-nums; }
+.pos-stock-hint__row.is-mine { padding-bottom: 0.35rem; margin-bottom: 0.3rem; border-bottom: 1px solid #e5e7eb; font-weight: 700; }
+.pos-stock-hint__row span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pos-stock-hint__row.is-mine small { font-weight: 400; color: #6b7280; }
+.pos-stock-hint__row.is-empty { color: #9ca3af; }
+.pos-stock-hint__head { color: #6b7280; font-size: 0.74rem; margin-bottom: 0.15rem; }
+.pos-stock-hint__note { color: #6b7280; font-size: 0.78rem; }
+
+
+/* [2026-12-09 Võ Hoàng] Ớt Chuông (chốt 09/12 mục 6, đợt 2 mục 4, 9): chân màn bán — Khách | Ghi chú | Thanh toán (cột số tiền + cột nút);
+   không thẻ thanh toán nổi, không Mở rộng / Thu gọn (đóng góp) */
+.pos-compact-panel--footer.pos-oc-footer {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.25fr) minmax(150px, 0.8fr) minmax(470px, 1.45fr);
+  gap: 10px;
+  padding: 8px 10px;
+  align-items: stretch;
+}
+.pos-oc-foot__cell { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pos-oc-foot__customer .pos-compact-field { margin: 0; gap: 2px; }
+.pos-oc-foot__who { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1.3; min-height: 26px; }
+.pos-oc-foot__who-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pos-c-text); }
+.pos-oc-foot__who-text .text-muted { color: var(--pos-c-text-muted); }
+.pos-oc-foot__points {
+  flex: none; padding: 2px 8px; border-radius: 9999px; background: #fef3c7; color: #92400e; font-size: 12px; white-space: nowrap;
+}
+.pos-oc-foot__points b { font-size: 14px; }
+.pos-oc-foot__btn {
+  flex: none; padding: 3px 12px; border-radius: 8px; border: 1px solid var(--pos-c-primary); color: var(--pos-c-primary);
+  background: #fff; font-size: 12.5px; font-weight: 700; line-height: 1.4;
+}
+.pos-oc-foot__btn:hover:not(:disabled) { background: var(--pos-c-primary); color: #fff; }
+.pos-oc-foot__btn:disabled { opacity: 0.5; cursor: not-allowed; }
+/* NT-BH-108: chip khách đang nợ */
+.pos-oc-foot__btn.pos-oc-foot__debt { border-color: #b45309; color: #b45309; background: #fffbeb; }
+.pos-oc-foot__btn.pos-oc-foot__debt:hover { background: #b45309; color: #fff; }
+.pos-oc-foot__note { position: relative; }
+.pos-oc-foot__note textarea { flex: 1; min-height: 0; height: 100%; resize: none; padding-right: 26px; }
+.pos-oc-foot__note-expand {
+  position: absolute; top: 4px; right: 6px; width: 20px; height: 20px; border-radius: 6px;
+  color: var(--pos-c-text-muted); font-size: 14px; line-height: 20px; text-align: center;
+}
+.pos-oc-foot__note-expand:hover { color: var(--pos-c-primary); background: rgba(0, 0, 0, 0.04); }
+.pos-oc-foot__pay { flex-direction: row; gap: 12px; align-items: stretch; }
+.pos-oc-foot__lines { flex: 1 1 52%; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.pos-oc-foot__line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--pos-c-text-muted); }
+.pos-oc-foot__line b { color: var(--pos-c-text); font-variant-numeric: tabular-nums; }
+.pos-oc-foot__line.is-note { font-size: 11.5px; }
+.pos-oc-foot__ship {
+  width: 7.5rem; height: 22px; padding: 0 6px; text-align: right; border: 1px solid var(--pos-c-border); border-radius: 6px;
+  background: #fff; color: var(--pos-c-text); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.pos-oc-foot__line.is-total { margin-top: 2px; padding-top: 3px; border-top: 1px solid var(--pos-c-border); }
+.pos-oc-foot__line.is-total span { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.pos-oc-foot__line.is-total strong { font-size: 22px; line-height: 1.1; color: var(--pos-c-primary-dark, var(--pos-c-primary)); font-variant-numeric: tabular-nums; }
+.pos-oc-foot__warn { margin: 0; font-size: 11.5px; color: var(--pos-c-danger, #dc2626); text-align: right; }
+.pos-oc-foot__actions { flex: 1 1 48%; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.pos-oc-foot__actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pos-oc-foot__actions-row > button { min-height: 34px; width: 100%; }
+.pos-oc-foot__actions > button { min-height: 42px; width: 100%; }
+
+/* [2026-12-09 Võ Hoàng] Khung giỏ hàng xếp dọc: chỉ bảng hàng co giãn. Trước đây lưới 3 hàng cố định — có dòng báo (mất mạng / hạn mức KM)
+   thì dòng báo rơi vào hàng co giãn và phình to giữa giỏ (chốt 09/12 đợt 2 mục 1) (đóng góp) */
+main.pos-compact-panel--table { display: flex; flex-direction: column; }
+main.pos-compact-panel--table > * { flex: none; }
+main.pos-compact-panel--table > .pos-compact-table-wrap { flex: 1 1 auto; min-height: 0; }
+main.pos-compact-panel--table > p[role='status'] { margin: 4px 12px 0; }
+
+/* [2026-12-10 Võ Hoàng] chốt 09/12 đợt 2 mục 3: số trên tab ghim Phiếu chuyển kho + nhấp nháy khi có việc */
+.pos-page-tab__badge { margin-left: 4px; color: inherit; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* chốt 10/12 mục 6: có việc → nháy viền 3 cạnh (không viền dưới) + nền đỏ đặc, chữ trắng (kể cả khi đang mở tab) */
+.pos-page-tab.is-alert { border: 2px solid #dc2626 !important; border-bottom: 0 !important; animation: pos-tab-alert 1s steps(1, end) infinite; }
+.pos-page-tab.is-alert .pos-page-tab__label::before { display: none; }
+@keyframes pos-tab-alert {
+  0% { background: #dc2626; color: #fff; border-color: #dc2626; }
+  50% { background: #fff; color: #dc2626; border-color: #dc2626; }
+}
+.pos-page-tab.is-alert .pos-page-tab__label { color: inherit !important; }
+@media (prefers-reduced-motion: reduce) { .pos-page-tab.is-alert { animation: none; background: #dc2626; color: #fff; } }

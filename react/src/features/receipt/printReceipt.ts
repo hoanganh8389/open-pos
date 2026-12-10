@@ -53,6 +53,9 @@ export function printReceipt(model: ReceiptModel | ReceiptModel[]): Promise<void
     doc.write(receiptDocumentHtml(models))
     doc.close()
     const win = frame.contentWindow!
+    // [2026-12-10 Võ Hoàng] NT-BH-113: bill có logo → chờ ảnh tải xong (tối đa 3 giây) rồi mới đo chiều cao và in; ảnh lỗi thì ẩn.
+    void waitImages(doc).then(() => measureAndPrint())
+    function measureAndPrint() {
     // Mỗi bill một trang: lấy bill cao nhất làm khổ chung.
     const pages = Array.from(doc.querySelectorAll<HTMLElement>('.receipt-page'))
     const tallest = pages.length ? Math.max(...pages.map((p) => p.scrollHeight)) : doc.body.scrollHeight
@@ -68,5 +71,19 @@ export function printReceipt(model: ReceiptModel | ReceiptModel[]): Promise<void
     setTimeout(cleanup, 60_000)
     win.focus()
     win.print()
+    }
   })
+}
+
+/** Chờ mọi ảnh trong trang in tải xong (hoặc lỗi → ẩn), tối đa `ms`. */
+export function waitImages(doc: Document, ms = 3000): Promise<void> {
+  const imgs = Array.from(doc.images)
+  const one = (img: HTMLImageElement) =>
+    img.complete
+      ? Promise.resolve()
+      : new Promise<void>((done) => {
+          img.addEventListener('load', () => done(), { once: true })
+          img.addEventListener('error', () => { img.style.display = 'none'; done() }, { once: true })
+        })
+  return Promise.race([Promise.all(imgs.map(one)).then(() => undefined), new Promise<void>((done) => setTimeout(done, ms))])
 }

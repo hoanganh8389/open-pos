@@ -116,6 +116,7 @@ export default function OrdersPage() {
               <TableHead className="text-right">Nợ</TableHead>
               <TableHead className="text-right">Số món</TableHead>
               <TableHead>Ngày tạo</TableHead>
+              <TableHead>Nhân viên</TableHead>
               <TableHead>Nguồn bán</TableHead>
               <TableHead className="sticky right-0 bg-card text-center">Bán tiếp</TableHead>
             </TableRow>
@@ -145,13 +146,16 @@ export default function OrdersPage() {
                 <ColumnFilterInput label="Lọc ngày tạo" placeholder="dd/mm/yyyy" value={cols.created} onChange={setCol('created')} />
               </TableHead>
               <TableHead>
+                <ColumnFilterInput label="Lọc nhân viên" value={cols.staff} onChange={setCol('staff')} />
+              </TableHead>
+              <TableHead>
                 <ColumnFilterInput label="Lọc nguồn bán" value={cols.source} onChange={setCol('source')} />
               </TableHead>
               <TableHead className="sticky right-0 bg-card" />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.length === 0 && <EmptyRow colSpan={12}>Không có đơn khớp bộ lọc cột.</EmptyRow>}
+            {rows.length === 0 && <EmptyRow colSpan={13}>Không có đơn khớp bộ lọc cột.</EmptyRow>}
             {rows.map((r, i) => (
               <OrderTableRow
                 key={r.id}
@@ -172,7 +176,7 @@ export default function OrdersPage() {
               <TableCell className="text-right">{formatVnd(sums.paid)}</TableCell>
               <TableCell className={cn('text-right', debtClass(sums.debt))}>{debtText(sums.debt)}</TableCell>
               <TableCell className="text-right">{sums.items.toLocaleString('vi-VN')}</TableCell>
-              <TableCell colSpan={3} />
+              <TableCell colSpan={4} />
             </TableRow>
           </TableFooter>
         </DataTable>
@@ -200,6 +204,7 @@ function OrderTableRow({ row: r, index, onOpen, onSellNext }: { row: OrderRow; i
       <TableCell className={cn('text-right', debtClass(r.debt))}>{debtText(r.debt)}</TableCell>
       <TableCell className="text-right">{r.items}</TableCell>
       <TableCell>{r.created}</TableCell>
+      <TableCell>{r.staff || '-'}</TableCell>
       <TableCell>{r.source}</TableCell>
       <TableCell className="sticky right-0 bg-card text-center">
         {r.phone ? (

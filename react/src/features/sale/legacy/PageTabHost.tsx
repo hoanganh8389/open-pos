@@ -44,11 +44,11 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   'stock-max-existing': lazy(() => import('@/features/thietLap/StockMaxExistingPage')),
   'stock-max-new': lazy(() => import('@/features/thietLap/StockMaxNewPage')),
   'transfer-request-form': lazy(() => import('@/features/khoChuyen/TransferRequestFormPage')), // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho
-  deliveries: lazy(() => import('@/features/delivery/DeliveriesPage')), // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073 đơn giao
+  'online-orders': lazy(() => import('@/features/online/OnlineOrdersPage')), // [2026-12-10 Võ Hoàng] NT-BH-109 đơn online chờ
 }
 
 /** Nhóm dữ liệu của trang con — làm mới khi mở lại tab (không đụng danh mục / bảng giá của màn bán). */
-const TAB_DATA = new Set(['deliveries', 'orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'einvoiceStatus', 'khoChuyen', 'cashFund', 'cashTransfers', 'kho', 'thietLap'])
+const TAB_DATA = new Set(['online', 'orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'einvoiceStatus', 'khoChuyen', 'cashFund', 'cashTransfers', 'kho', 'thietLap'])
 
 function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
   const [loaded, setLoaded] = useState(false)

@@ -13,7 +13,7 @@ import { ManualGiftDialog } from './ManualGiftDialog'
 
 type Pending = { kind: 'close' | 'clear'; tab: InvoiceTab } | null
 
-export function LegacyInvoiceTabs({ focus, onToggleFocus }: { focus: boolean; onToggleFocus: () => void }) {
+export function LegacyInvoiceTabs() {
   const { tabs, activeId, switchTab, newTab, closeTab, resetTab } = useCart()
   const [pending, setPending] = useState<Pending>(null)
   const active = tabs.find((t) => t.id === activeId)
@@ -75,24 +75,7 @@ export function LegacyInvoiceTabs({ focus, onToggleFocus }: { focus: boolean; on
           </PosButton>
         </div>
         <div className="pos-compact-tabs__actions">
-          <PosButton
-            variant="focus"
-            active={focus}
-            title={focus ? 'Thoát toàn cảnh' : 'Toàn cảnh: thu gọn phần đầu và giữ khu vực thanh toán'}
-            onClick={onToggleFocus}
-          >
-            {focus ? (
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 8h4V4M20 8h-4V4M4 16h4v4M20 16h-4v4" />
-              </svg>
-            ) : (
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3" />
-              </svg>
-            )}
-            <span>{focus ? 'Thoát toàn cảnh' : 'Toàn cảnh'}</span>
-            {!focus && <span className="pos-compact-focus-btn__tag">Mới</span>}
-          </PosButton>
+          {/* [2026-12-09 Võ Hoàng] Ớt Chuông (chốt 09/12 đợt 2 mục 6): bỏ nút Toàn cảnh (đóng góp) */}
           {coHieuUng && (
             <PosButton
               variant="focus"

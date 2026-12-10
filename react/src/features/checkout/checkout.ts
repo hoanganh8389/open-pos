@@ -7,7 +7,6 @@ import { returnErrorMessage } from '@/features/returns/returnErrors'
 import { promoQuotaMessage } from './promoQuota'
 import { LIMIT_REASON, promoLimitErrorMessage } from '@/features/promotions/promoLimits'
 import { voucherErrorMessage } from '@/features/voucher/shopVoucher'
-import { withDelivery, type BootDelivery } from '@/features/delivery/delivery'
 
 // Luồng chốt đơn (docs 07 §4), phần không dính giao diện:
 // kiểm trước khi gửi → dựng OrderDraft → gửi (src/api/orders.ts tự gửi lại cùng key) → phân loại kết quả.
@@ -22,11 +21,16 @@ export type CheckoutContext = {
   giftWarehouse?: string | null
   /** NT-BH-031: kênh mặc định trên máy = bootstrap.saleSources[0].code — đơn chưa chọn kênh gửi kênh này (kế toán có thể xếp kênh khác lên đầu). */
   saleSource?: string
-  /** [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: cài đặt đơn giao (bootstrap.delivery) — mã / ĐVT dòng phí ship. */
-  delivery?: BootDelivery
 }
 
 /** Ngày bán theo giờ máy (yyyy-mm-dd), không theo UTC: bán 23h30 vẫn là ngày hôm đó. */
+// [2026-12-09 Võ Hoàng] Ớt Chuông (chốt 09/12 đợt 2 mục 2): nguồn bán không cho chọn, mặc định "Tại shop" (nguồn có tên "Tại shop" / "Tại quầy"
+// trong danh sách kế toán; không có thì dòng đầu); đơn từ bot mang nguồn của bot (đóng góp)
+export function defaultSaleSource<T extends { code: string; name: string }>(list: readonly T[]): T | undefined {
+  const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/gi, 'd').toLowerCase().trim()
+  return list.find((x) => ['tai shop', 'tai quay'].includes(fold(x.name))) ?? list[0]
+}
+
 export function localBusinessDate(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
@@ -116,8 +120,6 @@ export function giftEntitlementsOf(priced?: PricedTab, reasons?: Readonly<Record
 
 /** `vouchers`: mã voucher TGS / hãng đã áp (NT-BH-026) — máy chủ kiểm và tính lại; `priced` đã gồm chiết khấu voucher TGS. */
 export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: PaymentDraft, priced?: PricedTab, vouchers: readonly string[] = []): OrderDraft {
-  // NT-BH-073: đơn giao — thêm thông tin giao + dòng phí ship, tổng gồm phí ship (khách trả trước đủ).
-  if (tab.delivery && ctx.delivery) return withDelivery(buildDraft({ ...tab, delivery: undefined }, ctx, payment, priced, vouchers), tab.delivery, ctx.delivery)
   return {
     id: tab.id,
     ...(ctx.reservedCode ? { reservedCode: ctx.reservedCode } : {}),
@@ -126,6 +128,8 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
     // Không còn chọn lý do xuất (tài khoản ngầm định); vẫn gửi XBA vì khuôn đơn của module pos còn đòi trường này.
     exportReasonCode: 'XBA',
     ...((tab.saleSource ?? ctx.saleSource) ? { saleSource: tab.saleSource ?? ctx.saleSource } : {}),
+    // [2026-12-10 Võ Hoàng] NT-BH-109: hoá đơn ra từ đơn online chờ — máy chủ đóng đơn chờ cùng giao dịch ghi đơn.
+    ...(tab.onlineOrderId ? { onlineOrderId: tab.onlineOrderId } : {}),
     customer: tab.customer?.id
       ? { partnerId: tab.customer.id, ...customerInvoiceInfo(tab.customer) }
       : tab.customer

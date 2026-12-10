@@ -54,17 +54,18 @@ function StoreForm({ data }: { data: StoreSettings }) {
       <Card>
         <CardHeader>
           <CardTitle>Thông tin cửa hàng</CardTitle>
-          <CardDescription>Tên / số điện thoại / giờ mở cửa hiển thị trên phiếu bán hàng và hoá đơn.</CardDescription>
+          {/* [2026-12-10 Võ Hoàng] NT-BH-113: tên + SĐT mỗi shop in trên bill; logo + website / Facebook chung khai ở BH17 kế toán (đóng góp) */}
+          <CardDescription>Tên / số điện thoại / giờ mở cửa in trên đầu bill của shop này. Logo và website / Facebook chung cả công ty khai ở Cài đặt bán hàng (BH17) bên kế toán.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="store-name">Tên cửa hàng</Label>
             <Input id="store-name" maxLength={200} placeholder={data.siteName} value={d.storeName} onChange={set('storeName')} />
-            <p className="text-xs text-muted-foreground">Để trống để dùng tên WordPress hiện tại.</p>
+            <p className="text-xs text-muted-foreground">Để trống thì bill in tên chi nhánh.</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="store-phone">Số điện thoại cửa hàng</Label>
-            <Input id="store-phone" maxLength={50} placeholder="VD: 1900636605" value={d.storePhone} onChange={set('storePhone')} />
+            <Input id="store-phone" maxLength={50} placeholder="VD: 0281234567 — trống thì bill không in" value={d.storePhone} onChange={set('storePhone')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="store-hours">Giờ mở cửa</Label>

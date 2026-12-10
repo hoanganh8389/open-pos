@@ -267,3 +267,4 @@ describe('ĐVT bán', () => {
     expect(activeTab(s).lines[0]).toMatchObject({ unit: 'Lốc_4', ratio: 4, qty: 1, unitPrice: 35000 })
   })
 })
+

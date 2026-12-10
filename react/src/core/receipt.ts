@@ -1,17 +1,17 @@
 import { formatVnd } from '@tgs/pos-core'
 import type { Order } from '@/api/types'
 import { issuedVoucherLines, type IssuedVoucher, type VoucherUse } from '@/features/voucher/shopVoucher'
-import { einvoiceLookupLink, qrSvg } from './receiptQr'
 
 // Bill bán hàng (docs 07 §2 core/receipt.ts): MỘT nguồn dựng nội dung cho cả xem trước lẫn in, nên hai bản
 // luôn giống nhau. Bố cục và câu chữ theo bill POS cũ (tgs_pos/assets/js/pos-receipt-template.js), khổ 80mm.
 
-export type ReceiptStore = { name: string; address?: string; phone?: string; website?: string; hours?: string }
+// [2026-12-10 Võ Hoàng] NT-BH-113: logo + website / Facebook chung (BH17), tên shop + SĐT mỗi shop (màn Cài đặt máy bán); bỏ số / web cố định (đóng góp)
+export type ReceiptStore = { name: string; address?: string; phone?: string; website?: string; hours?: string; logoUrl?: string }
 
 export type ReceiptRow = { label: string; value: string; strong?: boolean }
 
 export type ReceiptModel = {
-  store: { name: string; lines: string[] }
+  store: { name: string; lines: string[]; logoUrl?: string }
   title: string
   meta: ReceiptRow[]
   /** `unit`: ĐVT lúc bán — SL và đơn giá in theo ĐVT này (POS cũ GIA_VA_DON_VI_TINH.md §6b). */
@@ -23,12 +23,7 @@ export type ReceiptModel = {
   footer: string[][]
   /** Có = bản in thử từ dữ liệu giả, in đậm trên đầu và cuối bill. */
   testMark?: string
-  /** NT-BH-078: QR xem / tải hoá đơn điện tử (chỉ bill chính có dòng gửi thuế). Không có = không in. */
-  einvoiceQr?: { url: string; svg: string }
 }
-
-const DEFAULT_HOTLINE = '1900 636605'
-const DEFAULT_WEBSITE = 'thegioisua.com'
 
 /** Che SĐT khách như bill cũ: chỉ hiện 4 số cuối. */
 export function maskPhone(phone: string): string {
@@ -48,31 +43,15 @@ export type ReceiptCtx = {
   test?: boolean
   /** Tên hình thức thanh toán theo mã (bootstrap.paymentMethods). */
   methodName?: (code: string) => string
-  /** NT-BH-078: trang xem hoá đơn của website shop (boot `einvoiceLookupUrl`, plugin Viettel). Không có = không in QR. */
-  einvoiceLookupUrl?: string
-}
-
-/**
- * NT-BH-078: bill chính có in QR xem hoá đơn không. Không in: bill thử (dữ liệu giả), shop chưa có trang xem hoá đơn, đơn chưa hoàn
- * tất, đơn không có dòng nào lên thuế (mọi dòng ô Gửi lên thuế = không). Bill Z không bao giờ in (buildZReceipt bỏ QR).
- */
-export function einvoiceQrFor(order: Order, ctx: ReceiptCtx): ReceiptModel['einvoiceQr'] {
-  if (ctx.test || !ctx.einvoiceLookupUrl) return undefined
-  if (order.status && order.status !== 'completed') return undefined
-  if (!order.lines.some((l) => l.sendTax !== false)) return undefined
-  const url = einvoiceLookupLink(ctx.einvoiceLookupUrl, order.id)
-  return url ? { url, svg: qrSvg(url) } : undefined
 }
 
 export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
-  const hotline = ctx.store.phone || DEFAULT_HOTLINE
-  const website = ctx.store.website || DEFAULT_WEBSITE
-  let totalQty = 0
+  const phone = ctx.store.phone?.trim() ?? ''
+  const website = ctx.store.website?.trim() ?? ''
   let gross = 0
   const items = order.lines.map((l) => {
     const lineGross = l.unitPrice * l.unitQty
     const lineTotal = l.amount + l.taxAmount
-    totalQty += l.unitQty
     gross += lineGross
     return {
       name: l.name,
@@ -106,7 +85,13 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
   const payment: ReceiptRow[] = []
   for (const u of brand) payment.push({ label: `Voucher ${u.code} (${u.campaignName})`, value: formatVnd(u.amount) })
   const p = order.payment
-  if (p.mode === 'cash') {
+  // [2026-12-10 Võ Hoàng] NT-BH-108: đơn ghi nợ — in phần khách đã trả + "Còn nợ", không in tiền thối.
+  const debt = (order as { debt?: { amount: number } }).debt?.amount ?? 0
+  if (p.mode === 'cash' && debt > 0) {
+    payment.push({ label: 'Tiền mặt', value: formatVnd(due - debt) })
+    payment.push({ label: 'Khách thanh toán', value: formatVnd(p.cashGiven) })
+    payment.push({ label: 'Còn nợ', value: formatVnd(debt) })
+  } else if (p.mode === 'cash') {
     payment.push({ label: 'Tiền mặt', value: formatVnd(due) })
     payment.push({ label: 'Khách thanh toán', value: formatVnd(p.cashGiven) })
     payment.push({ label: 'Tiền trả lại khách', value: formatVnd(p.change ?? p.cashGiven - due) })
@@ -121,13 +106,16 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
       payment.push({ label: part.voucherCount ? `${name} (${part.voucherCount} tờ)` : name, value: formatVnd(part.amount) })
     }
     payment.push({ label: 'Khách thanh toán', value: formatVnd(p.parts.reduce((sum, x) => sum + x.amount, 0)) })
+    if (debt > 0) payment.push({ label: 'Còn nợ', value: formatVnd(debt) })
   }
 
-  const einvoiceQr = einvoiceQrFor(order, ctx)
+  // NT-BH-113: đầu bill = logo (BH17) + tên shop + "SĐT | website" (dòng nào trống thì bỏ) + địa chỉ + giờ mở cửa; cuối bill không lặp lại.
+  const contact = [phone, website].filter(Boolean).join('  |  ')
   return {
     store: {
       name: ctx.store.name,
-      lines: [`${hotline}  |  ${website}`, ...(ctx.store.address ? [ctx.store.address] : []), ...(ctx.store.hours ? [`Giờ mở cửa: ${ctx.store.hours}`] : [])],
+      lines: [...(contact ? [contact] : []), ...(ctx.store.address ? [ctx.store.address] : []), ...(ctx.store.hours ? [`Giờ mở cửa: ${ctx.store.hours}`] : [])],
+      ...(ctx.store.logoUrl ? { logoUrl: ctx.store.logoUrl } : {}),
     },
     title: 'PHIẾU BÁN HÀNG',
     meta: [
@@ -139,21 +127,18 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
     ],
     items,
     summary: [
-      { label: 'Số lượng mặt hàng', value: formatVnd(totalQty) },
       { label: 'Tổng tiền hàng', value: formatVnd(gross) },
       ...(discount > 0 ? [{ label: 'Tổng giảm giá', value: `-${formatVnd(discount)}` }] : []),
+      { label: 'Thuế GTGT', value: formatVnd(order.taxTotal) },
       { label: 'TỔNG THANH TOÁN', value: formatVnd(order.total), strong: true },
-      { label: 'Trong đó thuế GTGT', value: formatVnd(order.taxTotal) },
     ],
     payment,
     loyalty,
     footer: [
       ['Giá trên đã bao gồm thuế GTGT', 'Phiếu bán hàng có giá trị xuất hóa đơn trong ngày.'],
       ['Quý khách vui lòng không đổi / trả.', 'Cảm ơn Quý khách và Hẹn gặp lại!'],
-      [`Hotline: ${hotline}`, `Đặt hàng trực tuyến: ${website}`],
     ],
     ...(ctx.test ? { testMark: 'BẢN THỬ — DỮ LIỆU GIẢ, KHÔNG CÓ GIÁ TRỊ' } : {}),
-    ...(einvoiceQr ? { einvoiceQr } : {}),
   }
 }
 
@@ -164,7 +149,7 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
 export function buildZReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel | null {
   const z = order.zBill
   if (!z?.lines.length) return null
-  const main = buildReceipt({ ...order, code: z.code, lines: z.lines, subtotal: 0, taxTotal: 0, total: 0, payment: { mode: 'credit' }, usedVouchers: [] }, { ...ctx, einvoiceLookupUrl: undefined })
+  const main = buildReceipt({ ...order, code: z.code, lines: z.lines, subtotal: 0, taxTotal: 0, total: 0, payment: { mode: 'credit' }, usedVouchers: [] }, ctx)
   return {
     ...main,
     loyalty: [],
@@ -201,8 +186,7 @@ export const RECEIPT_CSS = `
 .receipt .r-foot { text-align: center; font-size: 10px; margin-top: 4px; }
 .receipt .r-foot div + div { margin-top: 1px; }
 .receipt .r-foot > div { margin-bottom: 4px; }
-.receipt .r-qr { text-align: center; margin: 6px 0 2px; font-size: 10px; }
-.receipt .r-qr svg { width: 30mm; height: 30mm; display: block; margin: 0 auto 2px; }
+.receipt .r-logo { display: block; max-width: 48mm; max-height: 18mm; margin: 0 auto 3px; object-fit: contain; }
 `
 
 export function renderReceiptHtml(m: ReceiptModel): string {
@@ -215,7 +199,7 @@ export function renderReceiptHtml(m: ReceiptModel): string {
     .join('')
   return `<div class="receipt">
 ${test}
-<div class="r-center"><div class="r-store">${esc(m.store.name)}</div>${m.store.lines.map((l) => `<div>${esc(l)}</div>`).join('')}
+<div class="r-center">${m.store.logoUrl ? `<img class="r-logo" src="${esc(m.store.logoUrl)}" alt="">` : ''}<div class="r-store">${esc(m.store.name)}</div>${m.store.lines.map((l) => `<div>${esc(l)}</div>`).join('')}
 <div class="r-title">${esc(m.title)}</div></div>
 ${m.meta.map(row).join('')}
 <div class="r-div"></div>
@@ -227,7 +211,6 @@ ${m.payment.map(row).join('')}
 <div class="r-div"></div>
 ${m.loyalty.length ? `${m.loyalty.map(row).join('')}<div class="r-div"></div>` : ''}
 <div class="r-foot">${m.footer.map((g) => `<div>${g.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`).join('')}</div>
-${m.einvoiceQr ? `<div class="r-qr">${m.einvoiceQr.svg}<div><b>Quét mã để xem / tải hoá đơn điện tử</b></div><div>Nhập TỔNG THANH TOÁN của bill để mở</div></div>` : ''}
 ${test}
 </div>`
 }

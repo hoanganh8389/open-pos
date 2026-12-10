@@ -604,8 +604,11 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
     /**
      * [2026-11-28 Võ Hoàng] NT-BH-056: đề nghị điều chuyển lập / xem ở KHO04 của kế toán (module `de-nghi-dieu-chuyen`) — không có quyền
      * duyệt (duyệt ở kế toán, sinh phiếu chuyển kho KHO01) (đóng góp)
+     * [2026-12-09 11:50 PM Võ Hoàng] NGHIEM-THU — NT-BH-107: thêm de-nghi-dieu-chuyen:duyet-nhan — shop NHẬN duyệt / từ chối đề nghị chuyển
+     * về mình ngay trên máy bán (kế toán gác theo chi nhánh nhận; lập KHO01 dùng kho:chuyen-kho-lap đã có). Kế toán chưa có quyền này thì
+     * Core tự bỏ, máy bán ẩn nút (đóng góp)
      */
-    const DE_NGHI_PERMS = ['de-nghi-dieu-chuyen:xem', 'de-nghi-dieu-chuyen:lap'];
+    const DE_NGHI_PERMS = ['de-nghi-dieu-chuyen:xem', 'de-nghi-dieu-chuyen:lap', 'de-nghi-dieu-chuyen:duyet-nhan'];
 
     /**
      * Mã tenant kế toán của blog cho vé SSO.
