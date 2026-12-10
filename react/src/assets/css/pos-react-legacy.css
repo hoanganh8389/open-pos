@@ -243,8 +243,8 @@ main.pos-compact-panel--table > p[role='status'] { margin: 4px 12px 0; }
 
 /* [2026-12-10 Võ Hoàng] chốt 09/12 đợt 2 mục 3: số trên tab ghim Phiếu chuyển kho + nhấp nháy khi có việc */
 .pos-page-tab__badge { margin-left: 4px; color: inherit; font-weight: 700; font-variant-numeric: tabular-nums; }
-/* chốt 10/12 mục 6: có việc → nháy cả viền + nền đỏ đặc, chữ trắng (kể cả khi đang mở tab) */
-.pos-page-tab.is-alert { border: 2px solid #dc2626 !important; animation: pos-tab-alert 1s steps(1, end) infinite; }
+/* chốt 10/12 mục 6: có việc → nháy viền 3 cạnh (không viền dưới) + nền đỏ đặc, chữ trắng (kể cả khi đang mở tab) */
+.pos-page-tab.is-alert { border: 2px solid #dc2626 !important; border-bottom: 0 !important; animation: pos-tab-alert 1s steps(1, end) infinite; }
 .pos-page-tab.is-alert .pos-page-tab__label::before { display: none; }
 @keyframes pos-tab-alert {
   0% { background: #dc2626; color: #fff; border-color: #dc2626; }
