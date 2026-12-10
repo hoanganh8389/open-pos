@@ -67,6 +67,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
       queryClient.setQueryData<Bootstrap>(['bootstrap'], (b) =>
         b && { ...b, reservedCodes: { sale: [...b.reservedCodes.sale.filter((c) => c !== res.order.code), ...res.nextReservedCodes] } },
       )
+      // [2026-12-10 Võ Hoàng] NT-BH-109: đơn ra từ đơn online → đơn chờ đã đóng, tải lại số ở tab Đơn online.
+      void queryClient.invalidateQueries({ queryKey: ['online'] })
       void queryClient.invalidateQueries({ queryKey: ['stock'] })
       // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088: đơn vừa bán dùng hạn mức số lượng quà / hàng được giảm → tải lại phần còn lại (đóng góp).
       void queryClient.invalidateQueries({ queryKey: ['promo-limits'] })

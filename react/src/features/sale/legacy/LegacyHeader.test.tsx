@@ -6,6 +6,9 @@ import { pageTabs } from './pageTabs'
 
 const badge = { receipts: 0, approvals: 0, total: 0 }
 vi.mock('@/api/hooks/khoChuyen', () => ({ useTransferBadge: () => badge }))
+// [2026-12-10 Võ Hoàng] NT-BH-109: tab ghim Đơn online
+const online = { count: 0 }
+vi.mock('@/api/hooks/online', () => ({ useOnlineBadge: () => online.count }))
 
 afterEach(() => act(() => pageTabs.reset()))
 
@@ -26,5 +29,23 @@ describe('tab ghim Phiếu chuyển kho', () => {
     const tab = screen.getByRole('tab', { name: /Phiếu chuyển kho/ })
     expect(tab.className).toContain('is-alert')
     expect(screen.getByLabelText('2 phiếu chờ nhận, 1 đề nghị chờ duyệt')).toHaveTextContent('(3)')
+  })
+})
+
+// [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-109: tab ghim "Đơn online (n)" nhấp nháy khi có đơn chờ (đóng góp)
+describe('tab ghim Đơn online', () => {
+  it('không có đơn chờ → không số, không nháy; có 2 đơn → (2), nháy', () => {
+    Object.assign(badge, { receipts: 0, approvals: 0, total: 0 })
+    online.count = 0
+    const { rerender } = render(<LegacyPageTabs />)
+    const tab = () => screen.getByRole('tab', { name: /Đơn online/ })
+    expect(tab().className).toContain('pos-page-tab--pinned')
+    expect(tab().className).not.toContain('is-alert')
+    expect(screen.queryByTitle('Đóng Đơn online')).toBeNull()
+    online.count = 2
+    rerender(<LegacyPageTabs />)
+    expect(tab().className).toContain('is-alert')
+    expect(screen.getByLabelText('2 đơn online đang chờ')).toHaveTextContent('(2)')
+    expect(screen.getByRole('tab', { name: /Phiếu chuyển kho/ }).className).not.toContain('is-alert')
   })
 })
