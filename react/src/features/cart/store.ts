@@ -4,7 +4,6 @@ import type { ManualDiscount, OrderDraft, Product } from '@/api/types'
 import { posDb } from '@/core/db'
 import * as cart from './cartLogic'
 import type { ShopVoucher } from '@/features/voucher/shopVoucher'
-import type { TabDelivery } from '@/features/delivery/delivery'
 import type { PricedTab } from '@/features/promotions/pricing'
 import { autoSave, loadCart, type AutoSave } from './cartPersistence'
 
@@ -34,8 +33,6 @@ type CartStore = cart.CartState & {
   setSaleSource: (tabId: string, code: string | undefined) => void
   setExportReason: (tabId: string, code: string | undefined) => void
   setNote: (tabId: string, note: string) => void
-  /** NT-BH-073: thông tin giao của hoá đơn (undefined = bỏ giao). */
-  setDelivery: (tabId: string, delivery: TabDelivery | undefined) => void
   newTab: () => void
   /** Đổi hàng (#22): hoá đơn mới mang phiếu hoàn + tiền đối trừ. */
   startExchange: (exchange: cart.TabExchange) => void
@@ -72,7 +69,6 @@ export const useCart = create<CartStore>((set) => {
     setSaleSource: (id, code) => apply((s, now) => cart.setSaleSource(s, id, code, now)),
     setExportReason: (id, code) => apply((s, now) => cart.setExportReason(s, id, code, now)),
     setNote: (id, note) => apply((s, now) => cart.setNote(s, id, note, now)),
-    setDelivery: (id, d) => apply((s, now) => cart.setDelivery(s, id, d, now)),
     newTab: () => apply((s, now) => cart.newTab(s, now)),
     startExchange: (exchange) => apply((s, now) => cart.startExchange(s, exchange, now)),
     cancelExchange: (tabId) => apply((s, now) => cart.cancelExchange(s, tabId, now)),

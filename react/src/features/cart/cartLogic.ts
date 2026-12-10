@@ -2,7 +2,6 @@ import { cartTotals, findSaleUnit, preferredSaleUnit, sameUnit, uuidv7, type Car
 import type { LoyaltyVoucherDto, ManualDiscount, OrderDraft, Product, ReturnDraft } from '@/api/types'
 import { productUnits } from '@/features/catalog/productUnits'
 import type { ShopVoucher } from '@/features/voucher/shopVoucher'
-import type { TabDelivery } from '@/features/delivery/delivery'
 import type { PricedTab } from '@/features/promotions/pricing'
 
 // Giỏ hàng nhiều tab hoá đơn (docs 07 §3). Toàn hàm thuần: nhận state, trả state mới — store và test dùng chung.
@@ -119,8 +118,6 @@ export type InvoiceTab = {
   checkoutAttempt?: { idempotencyKey: string; draft: OrderDraft; startedAt: number; priced?: PricedTab }
   /** Đổi hàng (#22): phiếu hoàn đi cùng đơn này; `credit` = tiền hàng trả, trừ vào tổng khi thanh toán (đối trừ). */
   exchange?: TabExchange
-  /** [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao trả trước — người nhận, SĐT, địa chỉ, phí ship (thu đủ trước, không nợ). */
-  delivery?: TabDelivery
   updatedAt: number
 }
 
@@ -306,18 +303,6 @@ export function setExportReason(state: CartState, tabId: string, code: string | 
     const next = { ...t }
     if (code) next.exportReason = code
     else delete next.exportReason
-    return next
-  })
-}
-
-/** [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: gắn / bỏ thông tin giao của hoá đơn (đơn giao trả trước). Đổi hàng không kèm giao. */
-export function setDelivery(state: CartState, tabId: string, delivery: TabDelivery | undefined, now: number): CartState {
-  const tab = state.tabs.find((t) => t.id === tabId)
-  if (!tab || isLocked(tab) || (delivery && tab.exchange)) return state
-  return updateTab(state, tabId, now, (t) => {
-    const next = { ...t }
-    if (delivery) next.delivery = delivery
-    else delete next.delivery
     return next
   })
 }
