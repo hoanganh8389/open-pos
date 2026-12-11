@@ -19,6 +19,8 @@ export type OnlineOrder = {
   bomCount: number
   /** Yêu cầu bot gửi lúc đang giao chưa duyệt / khiếu nại chưa xong. */
   openRequests?: number; openComplaints?: number
+  /** [2026-12-11 02:37 PM Võ Hoàng] NGHIEM-THU — NT-BH-114: giờ hẹn lại + ghi chú (đơn Mới / Đã xác nhận, giữ trạng thái) (đóng góp) */
+  appointmentAt?: string | null; appointmentNote?: string | null
 }
 export type OnlineFile = { id: string; fileName: string | null; contentType: string | null; stored: boolean; sourceUrl: string | null }
 export type OnlineMessage = { id: string; at: string; sender: 'customer' | 'bot' | 'staff' | string; text: string; file?: OnlineFile }
@@ -82,6 +84,8 @@ const post = (path: string, body: unknown) => api.post<OnlineDetail>(path, body,
 export const useCreateOnline = () => useOnlineWrite((v: OnlineManual) => api.post<OnlineOrder>('/pos/online-orders', { id: uuidv7(), ...v }, { idempotencyKey: uuidv7() }).then((r) => r.data))
 export const useOnlineStatus = () => useOnlineWrite((v: { id: string; to: 'confirmed' | 'shipping' }) => post(`/pos/online-orders/${enc(v.id)}/status`, { to: v.to }))
 export const useCancelOnline = () => useOnlineWrite((v: { id: string; kind: CancelKind; reason: string }) => post(`/pos/online-orders/${enc(v.id)}/cancel`, { kind: v.kind, reason: v.reason }))
+// [2026-12-11 02:37 PM Võ Hoàng] NGHIEM-THU — NT-BH-114: Hẹn lại — POST /online-orders/:id/reschedule { at: ISO có múi giờ, note } (đóng góp)
+export const useRescheduleOnline = () => useOnlineWrite((v: { id: string; at: string; note: string }) => post(`/pos/online-orders/${enc(v.id)}/reschedule`, { at: v.at, note: v.note }))
 export const useOnlineNotice = () => useOnlineWrite((v: { id: string; text: string; topic: 'info' | 'out_of_stock' | 'delay' }) => post(`/pos/online-orders/${enc(v.id)}/notice`, { text: v.text, topic: v.topic }))
 export const useOnlineComplaint = () => useOnlineWrite((v: { complaintId: string; status: OnlineComplaint['status']; result?: string }) =>
   post(`/pos/online-complaints/${enc(v.complaintId)}`, { status: v.status, ...(v.result ? { result: v.result } : {}) }))

@@ -6,5 +6,7 @@ import type { Order } from '@/api/types'
  */
 export function afterPayEinvoiceOrder(paid: Order | null | undefined, einvoiceEnabled: boolean, handledOrderId: string | null): Order | null {
   if (!paid || !einvoiceEnabled || paid.status !== 'completed' || handledOrderId === paid.id) return null
+  // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110: đơn chờ kế toán phát hành hoá đơn — máy bán không mở màn phát hành (đóng góp)
+  if (paid.einvoiceHold) return null
   return paid
 }

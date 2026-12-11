@@ -4,7 +4,7 @@ import type { Bootstrap, Product } from '@/api/types'
 import type { OnlineOrder } from '@/api/hooks/online'
 import * as cart from '@/features/cart/cartLogic'
 import { buildDraft } from '@/features/checkout/checkout'
-import { cancelKinds, eventText, onlineFill, onlineSubtotal, requestText, shopActions } from './online'
+import { appointmentIso, appointmentText, canReschedule, cancelKinds, eventText, onlineFill, onlineSubtotal, requestText, shopActions } from './online'
 
 const sua = { id: 'SUA400', sku: 'SUA400', name: 'Sữa bột 400g', unitName: 'Hộp', price: 324_000, taxRate: 8, groupCode: '', barcode: '', variant: 'normal', sendTax: true,
   units: [{ unit: 'Hộp', ratio: 1, price: 324_000, isDefault: true }, { unit: 'Thùng', ratio: 12, price: 3_800_000, isDefault: false }] } as unknown as Product
@@ -78,5 +78,34 @@ describe('cart.openOnline', () => {
     const t = cart.activeTab(cart.openOnline(cart.initialCart(1), fill, 2))
     const draft = buildDraft(t, { businessDate: '2026-12-10', shiftId: 's' } as never, { mode: 'cash', cashGiven: 4_000_000 } as never)
     expect(draft).toMatchObject({ onlineOrderId: 'ol-1', saleSource: 'FB' })
+  })
+})
+
+// [2026-12-11 02:38 PM Võ Hoàng] NGHIEM-THU — NT-BH-114: Hẹn lại đơn online (đóng góp)
+describe('hẹn lại', () => {
+  it('chỉ đơn Mới / Đã xác nhận', () => {
+    expect(canReschedule('new')).toBe(true)
+    expect(canReschedule('confirmed')).toBe(true)
+    expect(canReschedule('shipping')).toBe(false)
+    expect(canReschedule('done')).toBe(false)
+    expect(canReschedule('cancelled')).toBe(false)
+  })
+
+  it('giờ hẹn: bắt buộc, hợp lệ, sau lúc này → ISO có múi giờ', () => {
+    const now = new Date(2026, 11, 11, 14, 0)
+    expect(appointmentIso('', now)).toEqual({ error: 'Chọn giờ hẹn.' })
+    expect(appointmentIso('không phải giờ', now)).toEqual({ error: 'Giờ hẹn không hợp lệ.' })
+    expect(appointmentIso('2026-12-11T13:59', now)).toEqual({ error: 'Giờ hẹn phải sau lúc này.' })
+    expect(appointmentIso('2026-12-11T14:00', now)).toEqual({ error: 'Giờ hẹn phải sau lúc này.' })
+    const ok = appointmentIso('2026-12-11T16:30', now)
+    expect(ok).toEqual({ iso: new Date(2026, 11, 11, 16, 30).toISOString() })
+  })
+
+  it('dòng giờ hẹn + nhật ký "rescheduled"', () => {
+    const at = new Date(2026, 11, 12, 9, 5).toISOString()
+    expect(appointmentText(null)).toBe('')
+    expect(appointmentText(at, '  gọi lại  ')).toMatch(/^Hẹn 09:05 12[/-]12 — gọi lại$/)
+    expect(appointmentText(at, '')).toMatch(/^Hẹn 09:05 12[/-]12$/)
+    expect(eventText({ kind: 'rescheduled', side: 'shop', actorName: 'Lan', data: { at, note: 'khách bận' } })).toMatch(/^Lan: Hẹn 09:05 12[/-]12 — khách bận$/)
   })
 })

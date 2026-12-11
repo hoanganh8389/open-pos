@@ -22,6 +22,25 @@ export function shopActions(status: OnlineStatus): ShopAction[] {
   return []
 }
 
+// [2026-12-11 02:37 PM Võ Hoàng] NGHIEM-THU — NT-BH-114: Hẹn lại — chỉ đơn Mới / Đã xác nhận (máy chủ chặn 409 trạng thái khác); giờ hẹn phải sau lúc này (đóng góp)
+export const canReschedule = (status: OnlineStatus) => status === 'new' || status === 'confirmed'
+
+/** Giá trị ô datetime-local (giờ máy) → ISO có múi giờ để gửi máy chủ; trả lỗi nếu trống / sai / không sau `now`. */
+export function appointmentIso(local: string, now: Date = new Date()): { iso: string } | { error: string } {
+  if (!local.trim()) return { error: 'Chọn giờ hẹn.' }
+  const d = new Date(local)
+  if (Number.isNaN(d.getTime())) return { error: 'Giờ hẹn không hợp lệ.' }
+  if (d.getTime() <= now.getTime()) return { error: 'Giờ hẹn phải sau lúc này.' }
+  return { iso: d.toISOString() }
+}
+
+/** Một dòng giờ hẹn: "Hẹn 14:30 12/12 — gọi lại". */
+export function appointmentText(at: string | null | undefined, note?: string | null): string {
+  if (!at) return ''
+  const t = new Date(at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+  return `Hẹn ${t}${note?.trim() ? ` — ${note.trim()}` : ''}`
+}
+
 /**
  * Loại huỷ được chọn (chốt 10/12): khách huỷ trước khi giao không tính bom; đang giao mà khách không nhận = khách bom;
  * đơn còn Mới thì không ghi bom.
@@ -47,6 +66,7 @@ const EVENT_LABEL: Record<string, string> = {
   created: 'Lập đơn', confirmed: 'Xác nhận', shipping: 'Giao đi', done: 'Hoàn tất', cancelled: 'Huỷ', updated: 'Sửa thông tin', lines_changed: 'Sửa hàng',
   request: 'Gửi yêu cầu (đơn đang giao)', request_resolved: 'Xử lý yêu cầu', note: 'Ghi chú', shop_notice: 'Shop báo khách',
   messages: 'Thêm tin nhắn', payment_notice: 'Báo chuyển khoản', complaint: 'Khiếu nại', complaint_updated: 'Xử lý khiếu nại',
+  rescheduled: 'Hẹn lại', /* [2026-12-11 02:37 PM Võ Hoàng] NGHIEM-THU — NT-BH-114: nhật ký hẹn lại (đóng góp) */
 }
 /** Nhật ký đơn: ai (bot / shop) làm gì. */
 export function eventText(e: Pick<OnlineEvent, 'kind' | 'side' | 'data' | 'actorName'>): string {
@@ -55,6 +75,7 @@ export function eventText(e: Pick<OnlineEvent, 'kind' | 'side' | 'data' | 'actor
   const extra = typeof d.reason === 'string' ? d.reason : typeof d.text === 'string' ? d.text : typeof d.note === 'string' ? d.note : ''
   const head = typeof d.kindLabel === 'string' ? `${EVENT_LABEL[e.kind] ?? e.kind} (${d.kindLabel})`
     : e.kind === 'request_resolved' ? (d.accepted ? 'Duyệt yêu cầu' : 'Từ chối yêu cầu') : (EVENT_LABEL[e.kind] ?? e.kind)
+  if (e.kind === 'rescheduled' && typeof d.at === 'string') return `${who}: ${appointmentText(d.at, typeof d.note === 'string' ? d.note : '')}`
   return `${who}: ${head}${extra ? ` — ${extra}` : ''}`
 }
 

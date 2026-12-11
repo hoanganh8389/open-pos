@@ -149,11 +149,16 @@ export function CheckoutDialogs(p: CheckoutDialogsProps) {
         receipt={p.receipt}
         zReceipt={p.zReceipt}
         onPrint={p.onPrint}
-        onEinvoice={() => {
-          const o = checkout.result?.order
-          checkout.clearResult()
-          if (o) p.onEinvoiceOrderChange({ order: o })
-        }}
+        // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110: đơn chờ kế toán phát hành hoá đơn → không có nút Hoá đơn VAT (đóng góp)
+        {...(checkout.result?.order.einvoiceHold
+          ? {}
+          : {
+              onEinvoice: () => {
+                const o = checkout.result?.order
+                checkout.clearResult()
+                if (o) p.onEinvoiceOrderChange({ order: o })
+              },
+            })}
         onClose={() => {
           checkout.clearResult()
           p.onResultClosed()

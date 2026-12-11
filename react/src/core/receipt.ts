@@ -87,14 +87,16 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
   const p = order.payment
   // [2026-12-10 Võ Hoàng] NT-BH-108: đơn ghi nợ — in phần khách đã trả + "Còn nợ", không in tiền thối.
   const debt = (order as { debt?: { amount: number } }).debt?.amount ?? 0
+  // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: tiền ship thu hộ in dòng riêng, không nằm trong tổng tiền hàng; phần thu gồm cả ship (đóng góp)
+  const ship = order.shipCollect?.amount ?? 0
   if (p.mode === 'cash' && debt > 0) {
-    payment.push({ label: 'Tiền mặt', value: formatVnd(due - debt) })
+    payment.push({ label: 'Tiền mặt', value: formatVnd(due + ship - debt) })
     payment.push({ label: 'Khách thanh toán', value: formatVnd(p.cashGiven) })
     payment.push({ label: 'Còn nợ', value: formatVnd(debt) })
   } else if (p.mode === 'cash') {
-    payment.push({ label: 'Tiền mặt', value: formatVnd(due) })
+    payment.push({ label: 'Tiền mặt', value: formatVnd(due + ship) })
     payment.push({ label: 'Khách thanh toán', value: formatVnd(p.cashGiven) })
-    payment.push({ label: 'Tiền trả lại khách', value: formatVnd(p.change ?? p.cashGiven - due) })
+    payment.push({ label: 'Tiền trả lại khách', value: formatVnd(p.change ?? p.cashGiven - due - ship) })
   } else if (p.mode === 'credit') {
     payment.push({ label: 'Chưa thanh toán', value: formatVnd(order.total) })
   } else if (p.mode === 'qr') {
@@ -131,12 +133,15 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
       ...(discount > 0 ? [{ label: 'Tổng giảm giá', value: `-${formatVnd(discount)}` }] : []),
       { label: 'Thuế GTGT', value: formatVnd(order.taxTotal) },
       { label: 'TỔNG THANH TOÁN', value: formatVnd(order.total), strong: true },
+      ...(ship > 0 ? [{ label: 'Tiền ship thu hộ', value: formatVnd(ship) }, { label: 'Khách trả (gồm ship)', value: formatVnd(order.total + ship) }] : []),
     ],
     payment,
     loyalty,
     footer: [
       ['Giá trên đã bao gồm thuế GTGT', 'Phiếu bán hàng có giá trị xuất hóa đơn trong ngày.'],
       ['Quý khách vui lòng không đổi / trả.', 'Cảm ơn Quý khách và Hẹn gặp lại!'],
+      // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110: đơn chờ kế toán phát hành hoá đơn — bill báo, không có mã tra hoá đơn (đóng góp)
+      ...(order.einvoiceHold ? [['Hoá đơn: kế toán phát hành sau']] : []),
     ],
     ...(ctx.test ? { testMark: 'BẢN THỬ — DỮ LIỆU GIẢ, KHÔNG CÓ GIÁ TRỊ' } : {}),
   }

@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
 import { useFeatures } from '@/api/hooks'
 import { toCartCustomer } from '@/api/customerGateway'
-import type { CartCustomer } from '@/features/cart/cartLogic'
+import type { CartCustomer, TabShip } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
 import { useCustomerDebt } from '@/api/hooks/debt'
 import { CollectDebtDialog } from '@/features/customer/CollectDebtDialog'
@@ -42,7 +42,12 @@ type Props = {
   verifying: boolean
   onOpenPromo: () => void
   onPay: () => void
+  /** [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: ô Tiền ship + ai trả (công tắc shipCollect); null = ô chờ như cũ (đóng góp). */
+  ship?: (TabShip & { disabled: boolean; onChange: (ship: TabShip | undefined) => void }) | null
 }
+
+/** Ô số tiền: chỉ giữ chữ số (gõ "30.000" hay "30000" đều ra 30000). */
+const digits = (v: string) => Number(v.replace(/\D/g, '').slice(0, 10)) || 0
 
 export function SaleFooterCompact({ customerRef, ...p }: Props) {
   const c = p.customer
@@ -120,11 +125,43 @@ export function SaleFooterCompact({ customerRef, ...p }: Props) {
             <span>Chiết khấu</span>
             <b>{p.discountTotal > 0 ? `−${formatVnd(p.discountTotal)}` : '0'}</b>
           </div>
-          <div className="pos-oc-foot__line">
-            <label htmlFor="pos-oc-ship">Tiền ship</label>
-            {/* Thu hộ hãng giao hàng (chốt 09/12): hạch toán phải trả hãng, không lên hoá đơn — nối kế toán ở đợt sau */}
-            <input id="pos-oc-ship" className="pos-oc-foot__ship" inputMode="numeric" placeholder="0" readOnly value="" title="Đang làm: ô tự điền tiền ship thu hộ hãng giao hàng — nối kế toán ở đợt sau" />
-          </div>
+          {p.ship ? (
+            // NT-BH-111: khách trả ship → cộng vào số phải thu (tiền thu hộ, không vào tổng đơn / hoá đơn); shop trả ship → không thu, kế toán ghi chi phí.
+            <div className="pos-oc-foot__line" data-testid="ship-collect">
+              <label htmlFor="pos-oc-ship">Tiền ship</label>
+              <span className="pos-oc-foot__ship-row">
+                <select
+                  aria-label="Ai trả tiền ship"
+                  className="pos-oc-foot__ship-payer"
+                  disabled={p.ship.disabled}
+                  value={p.ship.payer}
+                  onChange={(e) => p.ship?.onChange({ payer: e.target.value === 'shop' ? 'shop' : 'customer', amount: p.ship.amount })}
+                >
+                  <option value="customer">Khách trả ship</option>
+                  <option value="shop">Shop trả ship</option>
+                </select>
+                <input
+                  id="pos-oc-ship"
+                  className="pos-oc-foot__ship"
+                  inputMode="numeric"
+                  placeholder="0"
+                  disabled={p.ship.disabled || p.ship.payer === 'shop'}
+                  title={p.exchange ? 'Đổi hàng không thu tiền ship' : p.ship.payer === 'shop' ? 'Shop trả ship: máy bán không thu, kế toán ghi chi phí' : 'Tiền ship khách trả, thu cùng đơn (không vào tổng đơn / hoá đơn)'}
+                  value={p.ship.payer === 'shop' || !p.ship.amount ? '' : formatVnd(p.ship.amount)}
+                  onChange={(e) => {
+                    const amount = digits(e.target.value)
+                    p.ship?.onChange(amount > 0 ? { payer: 'customer', amount } : undefined)
+                  }}
+                />
+              </span>
+            </div>
+          ) : (
+            <div className="pos-oc-foot__line">
+              <label htmlFor="pos-oc-ship">Tiền ship</label>
+              {/* Thu hộ hãng giao hàng (chốt 09/12): hạch toán phải trả hãng, không lên hoá đơn — nối kế toán ở đợt sau */}
+              <input id="pos-oc-ship" className="pos-oc-foot__ship" inputMode="numeric" placeholder="0" readOnly value="" title="Đang làm: ô tự điền tiền ship thu hộ hãng giao hàng — nối kế toán ở đợt sau" />
+            </div>
+          )}
           {p.voucherUses.map((u) => (
             <div key={u.code} className="pos-oc-foot__line is-note" data-testid="voucher-lines">
               <span>{voucherLabel(u)}</span>

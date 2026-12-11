@@ -45,10 +45,18 @@ export function useManualPromo(): boolean {
 }
 
 // [2026-12-08 09:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-106: tính năng máy bán bật ở BH17 (bootstrap không có = tắt hết) (đóng góp)
-export function useFeatures(): { customerEdit: boolean; stockOthers: boolean; sellOnCredit: boolean; onlineOrders: boolean } {
+export function useFeatures(): { customerEdit: boolean; stockOthers: boolean; sellOnCredit: boolean; onlineOrders: boolean; invoiceHold: boolean; shipCollect: boolean } {
   const f = useBootstrap().data?.features
   // [2026-12-10 Võ Hoàng] NT-BH-109: công tắc BH17 "Đơn online" — tắt thì ẩn tab Đơn online (open-ketoan một nhánh cho mọi đơn vị)
-  return { customerEdit: f?.customerEdit === true, stockOthers: f?.stockOthers === true, sellOnCredit: f?.sellOnCredit === true, onlineOrders: f?.onlineOrders === true }
+  // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110 hoá đơn kế toán phát hành sau, NT-BH-111 tiền ship thu hộ (đóng góp)
+  return {
+    customerEdit: f?.customerEdit === true,
+    stockOthers: f?.stockOthers === true,
+    sellOnCredit: f?.sellOnCredit === true,
+    onlineOrders: f?.onlineOrders === true,
+    invoiceHold: f?.invoiceHold === true,
+    shipCollect: f?.shipCollect === true,
+  }
 }
 
 // Danh mục đầy đủ (lưu trên máy): features/catalog/useCatalog.ts.

@@ -7,7 +7,7 @@ import { ApiError, api } from '@/api/client'
 import { useBootstrap } from '@/api/hooks'
 import {
   ONLINE_MANUAL_SOURCE, useCancelOnline, useCreateOnline, useOnlineComplaint, useOnlineDetail, useOnlineFile, useOnlineNotice, useOnlineOrders, useOnlineRequest,
-  useOnlineStatus, type CancelKind, type OnlineComplaint, type OnlineDetail, type OnlineFilter, type OnlineOrder, type OnlineStatus,
+  useOnlineStatus, useRescheduleOnline, type CancelKind, type OnlineComplaint, type OnlineDetail, type OnlineFilter, type OnlineOrder, type OnlineStatus,
 } from '@/api/hooks/online'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -23,7 +23,7 @@ import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
 import {
   CANCEL_KIND_LABEL, COMPLAINT_KIND_LABEL, COMPLAINT_STATUS_LABEL, ONLINE_STATUS_LABEL, SENDER_LABEL, cancelKinds, eventText, onlineFill, onlineSubtotal,
-  requestText, shopActions,
+  appointmentIso, appointmentText, canReschedule, requestText, shopActions,
 } from './online'
 
 const FILTERS: { value: OnlineFilter; label: string }[] = [
@@ -97,6 +97,7 @@ export default function OnlineOrdersPage() {
   const [q, setQ] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
   const [cancelling, setCancelling] = useState<OnlineOrder | null>(null)
+  const [rescheduling, setRescheduling] = useState<OnlineOrder | null>(null) // [2026-12-11 02:38 PM Võ Hoàng] NGHIEM-THU — NT-BH-114: Hẹn lại (đóng góp)
   const [creating, setCreating] = useState(false)
   const [bomOpen, setBomOpen] = useState(false)
   const list = useOnlineOrders(filter, q)
@@ -179,12 +180,16 @@ export default function OnlineOrdersPage() {
                     {o.lines.map((l) => `${l.name || l.sku} × ${l.qty}${l.unitName ? ` ${l.unitName}` : ''}`).join('; ')}
                   </TableCell>
                   <TableCell className="text-right">{formatVnd(onlineSubtotal(o))}</TableCell>
-                  <TableCell title={o.cancelReason ? `Lý do: ${o.cancelReason}` : undefined}><StatusTag o={o} /></TableCell>
+                  <TableCell title={o.cancelReason ? `Lý do: ${o.cancelReason}` : undefined}>
+                    <StatusTag o={o} />
+                    {o.appointmentAt && canReschedule(o.status) && <div className="text-xs text-amber-700">{appointmentText(o.appointmentAt, o.appointmentNote)}</div>}
+                  </TableCell>
                   <TableCell className="whitespace-nowrap text-center">
                     <Button size="sm" variant="ghost" className="mr-1" onClick={() => setOpenId(o.id)}>Chi tiết</Button>
                     {acts.includes('confirm') && <Button size="sm" variant="secondary" className="mr-1" disabled={status.isPending} onClick={() => void step(o, 'confirmed')}>Xác nhận</Button>}
                     {acts.includes('ship') && <Button size="sm" variant="secondary" className="mr-1" disabled={status.isPending} onClick={() => void step(o, 'shipping')}>Giao đi</Button>}
                     {acts.includes('complete') && <Button size="sm" className="mr-1" disabled={complete.pending} onClick={() => complete.run(o)}>Hoàn tất</Button>}
+                    {canReschedule(o.status) && <Button size="sm" variant="outline" className="mr-1" onClick={() => setRescheduling(o)}>Hẹn lại</Button>}
                     {acts.includes('cancel') && <Button size="sm" variant="outline" onClick={() => setCancelling(o)}>Huỷ</Button>}
                   </TableCell>
                 </TableRow>
@@ -193,8 +198,9 @@ export default function OnlineOrdersPage() {
           </TableBody>
         </DataTable>
       </PageState>
-      {openId && <DetailDialog id={openId} onClose={() => setOpenId(null)} onCancel={(o) => setCancelling(o)} onComplete={(o) => { if (complete.run(o)) setOpenId(null) }} />}
+      {openId && <DetailDialog id={openId} onClose={() => setOpenId(null)} onCancel={(o) => setCancelling(o)} onReschedule={(o) => setRescheduling(o)} onComplete={(o) => { if (complete.run(o)) setOpenId(null) }} />}
       {cancelling && <CancelDialog order={cancelling} onClose={() => setCancelling(null)} />}
+      {rescheduling && <RescheduleDialog order={rescheduling} onClose={() => setRescheduling(null)} />}
       {creating && <CreateDialog branch={boot?.branch.code ?? ''} onClose={() => setCreating(false)} />}
       {bomOpen && <BomDialog onClose={() => setBomOpen(false)} />}
     </PageShell>
@@ -224,7 +230,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-function DetailDialog({ id, onClose, onCancel, onComplete }: { id: string; onClose: () => void; onCancel: (o: OnlineOrder) => void; onComplete: (o: OnlineOrder) => void }) {
+function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
+  id: string; onClose: () => void; onCancel: (o: OnlineOrder) => void; onReschedule: (o: OnlineOrder) => void; onComplete: (o: OnlineOrder) => void
+}) {
   const d = useOnlineDetail(id)
   const status = useOnlineStatus()
   const o = d.data
@@ -251,6 +259,7 @@ function DetailDialog({ id, onClose, onCancel, onComplete }: { id: string; onClo
           <Button variant="outline" onClick={onClose}>Đóng</Button>
           {o && acts.includes('confirm') && <Button variant="secondary" disabled={status.isPending} onClick={() => void step('confirmed')}>Xác nhận</Button>}
           {o && acts.includes('ship') && <Button variant="secondary" disabled={status.isPending} onClick={() => void step('shipping')}>Giao đi</Button>}
+          {o && canReschedule(o.status) && <Button variant="outline" onClick={() => onReschedule(o)}>Hẹn lại</Button>}
           {o && acts.includes('cancel') && <Button variant="outline" onClick={() => onCancel(o)}>Huỷ</Button>}
           {o && acts.includes('complete') && <Button onClick={() => onComplete(o)}>Hoàn tất</Button>}
         </DialogFooter>
@@ -270,6 +279,7 @@ function DetailBody({ o }: { o: OnlineDetail }) {
         <div className="sm:col-span-2"><span className="text-muted-foreground">Giao:</span> {o.address || 'Khách đến lấy'}{o.shipFee ? ` · phí ship ${formatVnd(o.shipFee)}` : ''}</div>
         {o.note && <div className="sm:col-span-2"><span className="text-muted-foreground">Ghi chú:</span> {o.note}</div>}
         {o.cancelReason && <div className="sm:col-span-2 text-destructive">Lý do huỷ: {o.cancelReason}</div>}
+        {o.appointmentAt && <div className="sm:col-span-2 text-amber-700">{appointmentText(o.appointmentAt, o.appointmentNote)}</div>}
       </div>
 
       <Section title="Hàng (giá bot báo — bán theo bảng giá cửa hàng)">
@@ -399,6 +409,54 @@ const KIND_NOTE: Record<CancelKind, string> = {
   customer: 'Khách huỷ trước khi giao — không tính bom.',
   bom: 'Khách không nhận hàng — SĐT này bị tính thêm 1 lần bom.',
   shop: 'Shop không bán được đơn này — không tính bom.',
+}
+
+// [2026-12-11 02:38 PM Võ Hoàng] NGHIEM-THU — NT-BH-114: Hẹn lại — giờ hẹn (sau lúc này) + ghi chú; đơn giữ trạng thái, bot nhận sự kiện để nhắn khách; không tính bom (đóng góp)
+const pad = (n: number) => String(n).padStart(2, '0')
+/** Date → giá trị ô datetime-local theo giờ máy. */
+const localInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+
+function RescheduleDialog({ order, onClose }: { order: OnlineOrder; onClose: () => void }) {
+  const prev = order.appointmentAt ? new Date(order.appointmentAt) : null
+  const [at, setAt] = useState(() => localInput(prev && prev.getTime() > Date.now() ? prev : new Date(Date.now() + 60 * 60_000)))
+  const [note, setNote] = useState(order.appointmentNote ?? '')
+  const reschedule = useRescheduleOnline()
+  const parsed = appointmentIso(at)
+  const block = 'error' in parsed ? parsed.error : null
+  async function submit() {
+    if ('error' in parsed) return
+    try {
+      await reschedule.mutateAsync({ id: order.id, at: parsed.iso, note: note.trim() })
+      toast.success(`Đơn ${order.code}: ${appointmentText(parsed.iso)} — bot sẽ báo khách.`)
+      onClose()
+    } catch (e) {
+      toast.error(errText(e, 'Không hẹn lại được đơn online.'))
+    }
+  }
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
+      <DialogContent className="sm:max-w-md [&>*]:min-w-0">
+        <DialogHeader>
+          <DialogTitle>Hẹn lại đơn {order.code}</DialogTitle>
+          <DialogDescription>
+            {order.customerName || 'Khách'} · {order.phone} · {ONLINE_STATUS_LABEL[order.status]}. Đơn giữ trạng thái; bot nhận giờ hẹn để nhắn khách.
+            {prev && <> Hẹn trước: {appointmentText(order.appointmentAt, order.appointmentNote)}.</>}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-2">
+          <Label htmlFor="online-reschedule-at">Giờ hẹn</Label>
+          <Input id="online-reschedule-at" type="datetime-local" autoFocus value={at} onChange={(e) => setAt(e.target.value)} />
+          <Label htmlFor="online-reschedule-note">Ghi chú</Label>
+          <Input id="online-reschedule-note" maxLength={500} placeholder="Vd: khách bận, gọi lại chiều" value={note} onChange={(e) => setNote(e.target.value)} />
+          {block && <p className="text-sm text-destructive" role="alert">{block}</p>}
+        </div>
+        <DialogFooter className="sm:flex-wrap">
+          <Button variant="outline" onClick={onClose}>Đóng</Button>
+          <Button disabled={reschedule.isPending || !!block} onClick={() => void submit()}>Hẹn lại</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
 }
 
 function CancelDialog({ order, onClose }: { order: OnlineOrder; onClose: () => void }) {
