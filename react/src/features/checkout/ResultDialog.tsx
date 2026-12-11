@@ -37,6 +37,11 @@ export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose, onEi
             e.preventDefault()
             onPrint()
           }
+          // [2026-12-11 Võ Hoàng] Enter = Bán đơn mới dù con trỏ chưa nằm ở nút đó (nút In bill vừa khoá / mở lại khi đang in) (đóng góp)
+          else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+            e.preventDefault()
+            onClose()
+          }
         }}
       >
         <DialogHeader>

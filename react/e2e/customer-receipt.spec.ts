@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { SKU, openSale, payCash, scan } from './helpers'
+import { SKU, openSale, payCash, rows, scan } from './helpers'
 
 test.describe('khách hàng', () => {
   test('khách mới theo SĐT: tạo khi chốt đơn, tìm lại thấy kèm số đơn; mỗi tab một khách', async ({ page }) => {
@@ -34,26 +34,7 @@ test.describe('khách hàng', () => {
 
 test.describe('bill', () => {
   test('xem trước đúng số liệu; bấm P in khổ 80mm, cùng nội dung', async ({ page }) => {
-    // Không có máy in khi chạy ngầm: giữ lại HTML trang in thay vì mở hộp in.
-    await page.addInitScript(() => {
-      const w = window as unknown as { __printed: string[] }
-      w.__printed = []
-      const desc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow')!
-      Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
-        get() {
-          const fw = desc.get!.call(this) as (Window & { __patched?: boolean }) | null
-          if (fw && !fw.__patched) {
-            fw.__patched = true
-            fw.print = () => {
-              w.__printed.push(fw.document.documentElement.outerHTML)
-              fw.dispatchEvent(new Event('afterprint'))
-            }
-          }
-          return fw
-        },
-      })
-    })
-    await openSale(page)
+    await openSale(page) // hộp in giả báo lỗi → màn kết quả ở lại, bấm P in lại
     await scan(page, SKU.biomil400)
     await scan(page, SKU.biomil400)
     // NT-BH-022: không giảm tay — 2 × 325.000.
@@ -63,12 +44,27 @@ test.describe('bill', () => {
     await expect(preview).toContainText('Biomil Plus 1 400g')
     await expect(preview).toContainText('TỔNG THANH TOÁN650.000')
     await expect(preview).toContainText('Tiền trả lại khách50.000')
+    await expect(page.getByTestId('auto-print-status')).toContainText('Bấm In bill để thử lại')
     await page.keyboard.press('p')
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __printed: string[] }).__printed.length)).toBe(1)
-    const printed = await page.evaluate(() => (window as unknown as { __printed: string[] }).__printed[0]!)
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __printed: string[] }).__printed.length)).toBe(2)
+    const printed = await page.evaluate(() => (window as unknown as { __printed: string[] }).__printed[1]!)
     expect(printed).toContain('size: 80mm')
     expect(printed).toContain('PHIẾU BÁN HÀNG')
     expect(printed).toContain('650.000')
+  })
+
+  // [2026-12-11 Võ Hoàng] Ớt Chuông: thanh toán xong tự in, gọi được hộp in là đóng màn kết quả, về đơn mới (đóng góp)
+  test('thanh toán xong tự in bill rồi về đơn mới — không bấm In bill / Bán đơn mới', async ({ page }) => {
+    await openSale(page, '', { print: 'ok' })
+    await scan(page, SKU.biomil400)
+    await payCash(page, '500.000')
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __printed: string[] }).__printed.length)).toBe(1)
+    const printed = await page.evaluate(() => (window as unknown as { __printed: string[] }).__printed[0]!)
+    expect(printed).toContain('PHIẾU BÁN HÀNG')
+    expect(printed).toContain('325.000')
+    await expect(page.getByRole('dialog').filter({ hasText: 'Đã chốt đơn' })).toBeHidden()
+    await expect(rows(page)).toHaveCount(0)
+    await expect(page.getByLabel('Hình thức TT')).toHaveValue('') // đơn mới: chưa chọn hình thức
   })
 })
 

@@ -2,8 +2,38 @@ import { expect, type Page } from '@playwright/test'
 
 // Thao tác dùng chung cho các bài kiểm màn bán hàng.
 
+/**
+ * [2026-12-11 Võ Hoàng] Hộp in giả: không có máy in khi chạy ngầm. Giữ HTML trang in (window.__printed). `print`:
+ * - 'fail' (mặc định): print() ném lỗi như máy không gọi được hộp in → màn kết quả Ở LẠI (bài kiểm cũ đọc được màn kết quả);
+ * - 'ok': print() chạy bình thường → máy bán tự in rồi đóng màn kết quả, về đơn mới (luồng thật, Ớt Chuông). (đóng góp)
+ */
+export async function stubPrint(page: Page, mode: 'fail' | 'ok') {
+  await page.addInitScript((m) => {
+    const w = window as unknown as { __printed?: string[]; __printMode?: string }
+    w.__printMode = m
+    if (w.__printed) return
+    w.__printed = []
+    const desc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow')!
+    Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+      get() {
+        const fw = desc.get!.call(this) as (Window & { __patched?: boolean }) | null
+        if (fw && !fw.__patched) {
+          fw.__patched = true
+          fw.print = () => {
+            w.__printed!.push(fw.document.documentElement.outerHTML)
+            if (w.__printMode === 'fail') throw new Error('e2e: không có máy in')
+            fw.dispatchEvent(new Event('afterprint'))
+          }
+        }
+        return fw
+      },
+    })
+  }, mode)
+}
+
 /** Mở màn bán hàng (kèm ?scenario=… nếu cần) và chờ danh mục sẵn sàng. */
-export async function openSale(page: Page, query = '') {
+export async function openSale(page: Page, query = '', opts: { print?: 'fail' | 'ok' } = {}) {
+  await stubPrint(page, opts.print ?? 'fail')
   await page.goto(`./${query}`)
   await expect(page.getByRole('combobox', { name: 'Tìm sản phẩm' })).toBeEnabled({ timeout: 30_000 })
   await expect(page.getByRole('tab').first()).toBeVisible()
