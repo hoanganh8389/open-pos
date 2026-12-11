@@ -107,6 +107,11 @@ export type InvoiceTab = {
   manualGifts?: ManualGiftLine[]
   /** Nguồn bán (Bootstrap.saleSources.code); chưa chọn = mục đầu danh sách (POS cũ: "Gần shop"). */
   saleSource?: string
+  /**
+   * [2026-12-11 Võ Hoàng] Hình thức thanh toán thu ngân chọn ở ô "Hình thức TT" (mã hình thức, hoặc '__split' = Đa hình thức). Không có =
+   * chưa chọn: hoá đơn mới (tab mới, đơn kế tiếp) luôn bắt đầu trống, không mặc định Tiền mặt — phải chọn mới thanh toán. (đóng góp)
+   */
+  payMethod?: string
   /** Lý do xuất (POS cũ: ô "Lý do xuất", mặc định XBA — xuất bán tại cửa hàng). */
   exportReason?: string
   note: string
@@ -355,6 +360,18 @@ export function setSaleSource(state: CartState, tabId: string, code: string | un
     const next = { ...t }
     if (code) next.saleSource = code
     else delete next.saleSource
+    return next
+  })
+}
+
+/** Hình thức thanh toán của hoá đơn (ô "Hình thức TT"); undefined / rỗng = chưa chọn. Tab đang dở thanh toán thì không đổi. */
+export function setPayMethod(state: CartState, tabId: string, code: string | undefined, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab) || (tab.payMethod ?? '') === (code ?? '')) return state
+  return updateTab(state, tabId, now, (t) => {
+    const next = { ...t }
+    if (code) next.payMethod = code
+    else delete next.payMethod
     return next
   })
 }

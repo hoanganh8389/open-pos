@@ -31,6 +31,8 @@ type CartStore = cart.CartState & {
   setManualGiftQty: (tabId: string, lineId: string, qty: number) => void
   removeManualGift: (tabId: string, lineId: string) => void
   setSaleSource: (tabId: string, code: string | undefined) => void
+  /** Hình thức thanh toán của hoá đơn (undefined = chưa chọn). */
+  setPayMethod: (tabId: string, code: string | undefined) => void
   setExportReason: (tabId: string, code: string | undefined) => void
   setNote: (tabId: string, note: string) => void
   /** NT-BH-111: tiền ship của hoá đơn (undefined = bỏ). */
@@ -73,6 +75,7 @@ export const useCart = create<CartStore>((set) => {
     setManualGiftQty: (id, lineId, qty) => apply((s, now) => cart.setManualGiftQty(s, id, lineId, qty, now)),
     removeManualGift: (id, lineId) => apply((s, now) => cart.removeManualGift(s, id, lineId, now)),
     setSaleSource: (id, code) => apply((s, now) => cart.setSaleSource(s, id, code, now)),
+    setPayMethod: (id, code) => apply((s, now) => cart.setPayMethod(s, id, code, now)),
     setExportReason: (id, code) => apply((s, now) => cart.setExportReason(s, id, code, now)),
     setNote: (id, note) => apply((s, now) => cart.setNote(s, id, note, now)),
     setShip: (id, ship) => apply((s, now) => cart.setShip(s, id, ship, now)),

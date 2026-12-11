@@ -26,6 +26,7 @@ import { usePromoTableRows } from '@/features/promotions/usePromoTableRows'
 import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { useAutoPrint } from '@/features/checkout/autoPrint'
+import { PAY_METHOD_REQUIRED, chosenPayOption, payModeOf, payOptionForKey, type PayMode } from './payMethod'
 import { applyShopVouchers, voucherCodes } from '@/features/voucher/shopVoucher'
 import { LegacyCartTable } from './legacy/LegacyCartTable'
 import { LegacyPageTabs } from './legacy/LegacyHeader'
@@ -57,7 +58,6 @@ import { useFallback } from '@/features/fallback/store'
 
 // [2026-11-30 09:50 AM Võ Hoàng] NGHIEM-THU — NT-BH-072: bỏ hình thức "Ghi (thu sau)" (credit) — POS không có nợ, không giữ tiền dư, thu đủ
 // tiền mỗi đơn (chốt 29/11); máy chủ vẫn chặn credit (POS_NOT_SUPPORTED_YET). Công nợ khách xử lý ở kế toán (CN01 / BT03) (đóng góp)
-type PayMode = 'cash' | 'split' | 'qr'
 
 export default function SaleScreen() {
   const boot = useBootstrap()
@@ -103,7 +103,11 @@ export default function SaleScreen() {
   const coLopDong = hieuUngHtml !== null && hieuUngBat
   const [promoOpen, setPromoOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
-  const [payMethod, setPayMethod] = useState<string>('')
+  // [2026-12-11 Võ Hoàng] Hình thức TT theo từng hoá đơn (tab.payMethod), mặc định trống. Bấm Thanh toán khi chưa chọn → ô nháy đỏ,
+  // con trỏ vào ô, báo "Chọn hình thức thanh toán"; chọn rồi thì hết đỏ. (đóng góp)
+  const setTabPayMethod = useCart((s) => s.setPayMethod)
+  const [payFlag, setPayFlag] = useState<{ tabId: string; n: number } | null>(null)
+  const payMethodRef = useRef<HTMLSelectElement>(null)
   // Cổng QR chưa dùng được (shop chưa khai tài khoản nhận): bỏ dòng QR khỏi chia tiền, khoá Chuyển khoản / QR ở ô Hình thức TT.
   const qrOff = useQrUnavailable()
   const [now, setNow] = useState(() => new Date())
@@ -245,7 +249,14 @@ export default function SaleScreen() {
   }
 
   // Phím tắt luôn dùng bản mới nhất của openPayment (tab, trạng thái gửi đổi liên tục) mà không phải gắn lại listener.
-  const onPayKey = useEffectEvent(openPayment)
+  const onPayKey = useEffectEvent((key: 'F9' | 'F8' | 'F7') => {
+    // F9 / F7 / F8 = chọn thẳng hình thức (ô Hình thức TT đổi theo) rồi thanh toán; hình thức đó không dùng được → nhắc chọn.
+    const o = payOptionForKey(payOptions, key)
+    if (!o) return requirePayMethod()
+    setTabPayMethod(activeTab(useCart.getState()).id, o.value)
+    setPayFlag(null)
+    void openPayment(payModeOf(o.kind))
+  })
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'F2') {
@@ -256,7 +267,7 @@ export default function SaleScreen() {
         customerRef.current?.focus()
       } else if (e.key === 'F9' || e.key === 'F8' || e.key === 'F7') {
         e.preventDefault()
-        void onPayKey(e.key === 'F8' ? 'split' : e.key === 'F7' ? 'qr' : 'cash')
+        onPayKey(e.key)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -282,12 +293,19 @@ export default function SaleScreen() {
       { value: '__split', label: 'Đa hình thức', kind: 'split', off: false },
     ]
   }, [boot.data, qrOff])
-  // Mặc định Tiền mặt như màn cũ (danh sách của kế toán có thể xếp Chuyển khoản lên đầu).
-  const defaultPay = payOptions.find((o) => o.kind === 'cash')?.value ?? payOptions.find((o) => !o.off)?.value ?? ''
-  // Hình thức đã chọn bị khoá (cổng QR vừa báo chưa dùng được) → về mặc định.
-  const chosenPay = payOptions.find((o) => o.value === payMethod && !o.off) ? payMethod : defaultPay
-  const payKind = payOptions.find((o) => o.value === chosenPay)?.kind ?? 'cash'
-  const payByMethod = () => void openPayment(payKind === 'cash' ? 'cash' : payKind === 'qr' || payKind === 'transfer' ? 'qr' : 'split')
+  // [2026-12-11 Võ Hoàng] Không mặc định Tiền mặt nữa: hình thức bị khoá (cổng QR vừa báo chưa dùng được) cũng về trống, không tự chọn. (đóng góp)
+  const chosen = chosenPayOption(payOptions, tab.payMethod)
+  const chosenPay = chosen?.value ?? ''
+  const payMissing = payFlag?.tabId === tab.id && !chosen
+  function requirePayMethod() {
+    setPayFlag((f) => ({ tabId: activeTab(useCart.getState()).id, n: (f?.n ?? 0) + 1 }))
+    toast.error(PAY_METHOD_REQUIRED, { id: 'pay-method-required' })
+  }
+  // Ô vừa dựng lại (để nháy lại) → đưa con trỏ vào sau khi vẽ.
+  useEffect(() => {
+    if (payFlag) payMethodRef.current?.focus()
+  }, [payFlag])
+  const payByMethod = () => (chosen ? void openPayment(payModeOf(chosen.kind)) : requirePayMethod())
 
   // NT-BH-113: tên shop + SĐT (màn Cài đặt máy bán), logo + website (BH17); bill không in QR hoá đơn.
   const receiptShop = useReceiptStore()
@@ -369,7 +387,12 @@ export default function SaleScreen() {
                 now={now}
                 payOptions={payOptions}
                 payMethod={chosenPay}
-                onPayMethodChange={setPayMethod}
+                onPayMethodChange={(v) => {
+                  setTabPayMethod(tab.id, v || undefined)
+                  if (v) setPayFlag(null)
+                }}
+                payMethodRef={payMethodRef}
+                payMissing={payMissing ? payFlag!.n : 0}
                 qrOff={qrOff}
                 saleSource={tab.saleSource}
                 onSaleSourceChange={(code) => setSaleSource(tab.id, code)}
