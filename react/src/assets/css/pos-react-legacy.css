@@ -260,3 +260,10 @@ main.pos-compact-panel--table > p[role='status'] { margin: 4px 12px 0; }
 }
 .pos-page-tab.is-alert .pos-page-tab__label { color: inherit !important; }
 @media (prefers-reduced-motion: reduce) { .pos-page-tab.is-alert { animation: none; background: #dc2626; color: #fff; } }
+
+/* [2026-12-11 Võ Hoàng] Màn bán ở màn nhỏ (768–1439px, khung cao theo nội dung): lưới lấp đầy chiều cao khung — bảng hàng nhận phần còn
+   lại, chân (khách / thanh toán) nằm sát đáy màn hình, không còn khoảng trống bên dưới. Nội dung cao hơn màn thì vẫn cuộn như cũ. (đóng góp) */
+@media (min-width: 768px) and (max-width: 1439px) {
+  .pos-compact-shell { display: flex; flex-direction: column; }
+  .pos-compact-shell > .pos-compact-shell__grid { flex: 1 0 auto; }
+}
