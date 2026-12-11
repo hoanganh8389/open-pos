@@ -1,7 +1,8 @@
 // [2026-12-11 Võ Hoàng] Ớt Chuông — bán nhanh như POS cũ: thanh toán xong (tiền mặt / chuyển khoản đã xác nhận / QR đã trả; công tắc
-// kế toán phát hành TẮT thì sau bước "Khách xuất hoá đơn") → TỰ IN bill (kèm bill Z nếu có, cùng một lượt như trước); in xong thì
-// màn kết quả tự đóng, máy bán sẵn sàng đơn mới. In lỗi / quá giờ → giữ màn kết quả để bấm In bill lại. In lại đơn cũ: màn Đơn hàng.
-// Bước "Khách xuất hoá đơn" tự in bill khi xong (onPrint) — lượt in đó cũng được tính, không in lần hai. (đóng góp)
+// kế toán phát hành TẮT thì sau bước "Khách xuất hoá đơn") → TỰ IN bill (kèm bill Z nếu có, cùng một lượt như trước). Gọi được hộp in của
+// trình duyệt là đóng màn kết quả ngay, về đơn mới — thu ngân bấm In hay Huỷ đều vậy (không in thì in lại ở màn Đơn hàng). Chỉ khi gọi
+// in lỗi ngay mới giữ màn kết quả để bấm In bill lại. Bước "Khách xuất hoá đơn" tự in bill khi xong (onPrint) — lượt in đó cũng được tính,
+// không in lần hai. (đóng góp)
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type PrintStatus = 'printing' | 'done' | 'failed'
@@ -19,9 +20,9 @@ type Options = {
   orderId: string | undefined
   /** Tới lượt màn kết quả: có bill để in và không còn bước hoá đơn nào đang mở. */
   ready: boolean
-  /** In bill của đơn đó; null = chưa có bill. true = in xong. */
+  /** In bill của đơn đó; null = chưa có bill. true = đã mở được hộp in, false = lỗi. */
   print: () => Promise<boolean> | null
-  /** In xong → đóng màn kết quả, về đơn mới. */
+  /** Đã mở hộp in → đóng màn kết quả, về đơn mới. */
   onDone: () => void
 }
 

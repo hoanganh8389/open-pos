@@ -433,7 +433,7 @@ export default function SaleScreen() {
               payAmount={tab.exchange || brandPaid || ship ? payTotal : totals.total}
               ship={
                 features.shipCollect
-                  ? { payer: tab.ship?.payer ?? 'customer', amount: tab.ship?.amount ?? 0, disabled: locked || !!tab.exchange, onChange: (v) => setShip(tab.id, v) }
+                  ? { value: tab.ship, disabled: locked || !!tab.exchange, onChange: (v) => setShip(tab.id, v) }
                   : null
               }
               // NT-BH-118: kế toán phát hành hoá đơn → nút "Hoá đơn" ghi thông tin nháp, gửi kèm đơn

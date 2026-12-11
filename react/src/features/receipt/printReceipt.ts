@@ -35,9 +35,9 @@ ${RECEIPT_CSS}
 
 /**
  * Nhiều bill (bill chính + bill Z) thì in một lượt, mỗi bill một trang.
- * [2026-12-11 Võ Hoàng] Ớt Chuông — in tự động sau thanh toán: trả `true` khi hộp in của trình duyệt đã đóng (afterprint), `false` khi
- * lỗi (không dựng được khung in, print() ném lỗi) hoặc quá 60 giây không thấy afterprint — bên gọi giữ màn kết quả để in lại. Trình
- * duyệt không cho biết thu ngân bấm In hay Huỷ trong hộp in: cả hai đều là afterprint. (đóng góp)
+ * [2026-12-11 Võ Hoàng] Ớt Chuông — in tự động sau thanh toán: trả `true` ngay khi đã gọi được hộp in của trình duyệt (window.print()
+ * không lỗi) — không chờ thu ngân bấm In / Huỷ, không chờ afterprint; `false` khi lỗi ngay (không dựng được khung in, print() ném lỗi).
+ * Khung in ẩn được dọn khi afterprint, hoặc sau 60 giây. (Chrome: print() giữ trang tới khi hộp in đóng, nên kết quả về lúc hộp in đóng.) (đóng góp)
  */
 export function printReceipt(model: ReceiptModel | ReceiptModel[]): Promise<boolean> {
   const models = Array.isArray(model) ? model : [model]
@@ -47,8 +47,11 @@ export function printReceipt(model: ReceiptModel | ReceiptModel[]): Promise<bool
     const finish = (ok: boolean) => {
       if (settled) return
       settled = true
-      frame?.remove()
       resolve(ok)
+    }
+    const fail = () => {
+      frame?.remove()
+      finish(false)
     }
     try {
       frame = document.createElement('iframe')
@@ -64,14 +67,14 @@ export function printReceipt(model: ReceiptModel | ReceiptModel[]): Promise<bool
       document.body.appendChild(frame)
       const doc = frame.contentDocument
       const win = frame.contentWindow
-      if (!doc || !win) return finish(false)
+      if (!doc || !win) return fail()
       doc.open()
       doc.write(receiptDocumentHtml(models))
       doc.close()
       // [2026-12-10 Võ Hoàng] NT-BH-113: bill có logo → chờ ảnh tải xong (tối đa 3 giây) rồi mới đo chiều cao và in; ảnh lỗi thì ẩn.
       void waitImages(doc).then(() => measureAndPrint(doc, win))
     } catch {
-      finish(false)
+      fail()
     }
     function measureAndPrint(doc: Document, win: Window) {
       try {
@@ -81,13 +84,15 @@ export function printReceipt(model: ReceiptModel | ReceiptModel[]): Promise<bool
         const sizeTag = doc.getElementById('receipt-page-size')
         // + lề trên / dưới của body (2mm + 4mm ≈ 23px).
         if (sizeTag) sizeTag.textContent = receiptPageCss(tallest + 23)
-        win.addEventListener('afterprint', () => finish(true), { once: true })
-        // Một số trình duyệt không bắn afterprint (vd khi huỷ hộp in): dọn sau 60 giây, coi như chưa in.
-        setTimeout(() => finish(false), 60_000)
+        const cleanup = () => frame?.remove()
+        win.addEventListener('afterprint', cleanup, { once: true })
+        // Một số trình duyệt không bắn afterprint (vd khi huỷ hộp in): dọn sau 60 giây.
+        setTimeout(cleanup, 60_000)
         win.focus()
         win.print()
+        finish(true)
       } catch {
-        finish(false)
+        fail()
       }
     }
   })

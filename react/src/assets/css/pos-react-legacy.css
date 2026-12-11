@@ -232,13 +232,25 @@ a.pos-compact-input.pos-compact-input--attention {
 .pos-oc-foot__ship-payer {
   height: 22px; padding: 0 4px; border: 1px solid var(--pos-c-border); border-radius: 6px; background: #fff; color: var(--pos-c-text); font-size: 11.5px;
 }
+/* [2026-12-11 Võ Hoàng] Ớt Chuông: nút chọn Không ship / Khách trả / Shop trả + menu chọn */
+.pos-oc-foot__ship-pick { position: relative; display: inline-flex; }
+.pos-oc-foot__ship-payer { cursor: pointer; font-weight: 600; }
+.pos-oc-foot__ship-payer.is-set { border-color: var(--pos-c-primary); color: var(--pos-c-primary); }
+.pos-oc-foot__ship-menu {
+  position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column; min-width: 9.5rem; padding: 4px;
+  background: #fff; border: 1px solid var(--pos-c-border); border-radius: 8px; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+}
+.pos-oc-foot__ship-menu > button { text-align: left; padding: 5px 8px; border-radius: 6px; font-size: 12.5px; color: var(--pos-c-text); }
+.pos-oc-foot__ship-menu > button:hover { background: var(--pos-c-hover); }
+.pos-oc-foot__ship-menu > button[aria-checked='true'] { font-weight: 700; color: var(--pos-c-primary); }
 .pos-oc-foot__ship:disabled, .pos-oc-foot__ship-payer:disabled { background: rgba(0, 0, 0, 0.04); color: var(--pos-c-text-muted); }
 .pos-oc-foot__line.is-total { margin-top: 2px; padding-top: 3px; border-top: 1px solid var(--pos-c-border); }
 .pos-oc-foot__line.is-total span { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .pos-oc-foot__line.is-total strong { font-size: 22px; line-height: 1.1; color: var(--pos-c-primary-dark, var(--pos-c-primary)); font-variant-numeric: tabular-nums; }
 .pos-oc-foot__warn { margin: 0; font-size: 11.5px; color: var(--pos-c-danger, #dc2626); text-align: right; }
 .pos-oc-foot__actions { flex: 1 1 48%; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
-.pos-oc-foot__actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+/* [2026-12-11 Võ Hoàng] Ớt Chuông: Khuyến mãi rộng hết cột như Thanh toán (một nút thì một cột) */
+.pos-oc-foot__actions-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
 .pos-oc-foot__actions-row > button { min-height: 34px; width: 100%; }
 .pos-oc-foot__actions > button { min-height: 42px; width: 100%; }
 

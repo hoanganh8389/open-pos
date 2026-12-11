@@ -21,7 +21,7 @@ type Props = {
   onClose: () => void
   /** Mở hộp hoá đơn điện tử (C5). */
   onEinvoice?: () => void
-  /** Ớt Chuông: in tự động — đang in (in xong tự đóng) / in lỗi (bấm In bill lại). */
+  /** Ớt Chuông: in tự động — đang mở hộp in / lỗi gọi in (bấm In bill lại). */
   printStatus?: PrintStatus | null
 }
 
@@ -124,12 +124,12 @@ export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose, onEi
         {/* [2026-12-11 Võ Hoàng] Ớt Chuông — in tự động sau thanh toán (đóng góp) */}
         {printStatus === 'printing' && (
           <p className="text-sm text-muted-foreground" data-testid="auto-print-status">
-            Đang in bill… in xong màn này tự đóng.
+            Đang mở hộp in bill…
           </p>
         )}
         {printStatus === 'failed' && (
           <p role="alert" className="rounded-md bg-warning/10 p-2 text-sm" data-testid="auto-print-status">
-            Chưa in được bill (máy in / hộp in không phản hồi). Bấm In bill để in lại.
+            Không mở được hộp in bill. Bấm In bill để thử lại.
           </p>
         )}
         <DialogFooter>
