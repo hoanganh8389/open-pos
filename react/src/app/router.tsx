@@ -27,7 +27,7 @@ const SettingsPage = lazy(() => import('@/features/backoffice/SettingsPage'))
 const ShopThemePage = lazy(() => import('@/features/backoffice/ShopThemePage'))
 const TrainingPage = lazy(() => import('@/features/backoffice/TrainingPage'))
 // [2026-11-25 Võ Hoàng] Kiểm tra gửi thuế, cấu hình QR và bill (đóng góp) — ot-chuong bỏ màn Giao dịch thanh toán
-const TaxStatusPage = lazy(() => import('@/features/einvoice/TaxStatusPage'))
+const TaxStatusPage = lazy(() => import('@/features/einvoice/TaxStatusRoute')) // NT-BH-118: ẩn khi kế toán phát hành
 const QrConfigPage = lazy(() => import('@/features/qrConfig/QrConfigPage'))
 // [2026-11-25 Võ Hoàng] kho: phiếu chuyển kho, nhật ký thay đổi, đề nghị chuyển kho, báo cáo chuyển kho nội bộ
 // [2026-12-02 Võ Hoàng] "Phiếu chuyển kho" + "Đề nghị chuyển kho" gộp thành màn "Chuyển kho" (theo luồng); hai đường cũ mở màn gộp (đóng góp)

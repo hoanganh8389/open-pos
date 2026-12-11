@@ -209,6 +209,8 @@ a.pos-compact-input.pos-compact-input--attention {
 /* NT-BH-108: chip khách đang nợ */
 .pos-oc-foot__btn.pos-oc-foot__debt { border-color: #b45309; color: #b45309; background: #fffbeb; }
 .pos-oc-foot__btn.pos-oc-foot__debt:hover { background: #b45309; color: #fff; }
+/* [2026-12-11 Võ Hoàng] NT-BH-118: nút "Hoá đơn ✓" — đã có thông tin hoá đơn nháp */
+.pos-oc-foot__btn.is-active { border-color: var(--pos-c-primary); background: var(--pos-c-primary); color: #fff; }
 .pos-oc-foot__note { position: relative; }
 .pos-oc-foot__note textarea { flex: 1; min-height: 0; height: 100%; resize: none; padding-right: 26px; }
 .pos-oc-foot__note-expand {

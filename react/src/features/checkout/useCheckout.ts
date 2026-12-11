@@ -130,6 +130,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
         giftWarehouse: data.warehouses?.gift ?? null,
         ...(defaultSaleSource(data.saleSources) ? { saleSource: defaultSaleSource(data.saleSources)!.code } : {}),
         shipCollect: data.features?.shipCollect === true,
+        invoiceHold: data.features?.invoiceHold === true,
       },
       payment,
       priced,

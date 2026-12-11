@@ -28,7 +28,7 @@ import { printReceipt } from '@/features/receipt/printReceipt'
 import { applyShopVouchers, voucherCodes } from '@/features/voucher/shopVoucher'
 import { LegacyCartTable } from './legacy/LegacyCartTable'
 import { LegacyPageTabs } from './legacy/LegacyHeader'
-import { headerData } from './header/headerData'
+import { headerData, withoutTaxMenu } from './header/headerData'
 import { PosHeader } from './header/PosHeader'
 import { LegacyInvoiceTabs } from './legacy/LegacyInvoiceTabs'
 import { DipLeHieuUng } from './DipLeHieuUng'
@@ -71,6 +71,7 @@ export default function SaleScreen() {
   const setSaleSource = useCart((s) => s.setSaleSource)
   const setNote = useCart((s) => s.setNote)
   const setShip = useCart((s) => s.setShip)
+  const setInvoiceDraft = useCart((s) => s.setInvoiceDraft)
   const queryClient = useQueryClient()
   // Tồn mới nhất máy đã biết (ô tìm / bảng hàng tải về, làm mới 30 giây): kiểm thêm vượt tồn không phải hỏi mạng.
   const cachedAvailable = (sku: string) => {
@@ -309,7 +310,9 @@ export default function SaleScreen() {
   const promoCount = (promos.coreApplied?.length ?? 0) || (promos.outcome?.rows.length ?? 0)
   const canPay = ready && !locked && tab.lines.length > 0 && !verifying
   const payBlocked = !ready ? 'Đang tải giỏ hàng' : locked ? 'Hoá đơn đang chờ máy chủ xác nhận' : tab.lines.length === 0 ? 'Giỏ hàng trống' : verifying ? 'Đang kiểm tra tồn…' : ''
-  const header = headerData()
+  // [2026-12-11 Võ Hoàng] NGHIEM-THU — NT-BH-118: kế toán phát hành hoá đơn → menu không có "Kiểm tra gửi thuế" (đóng góp)
+  const rawHeader = headerData()
+  const header = rawHeader && features.invoiceHold ? withoutTaxMenu(rawHeader) : rawHeader
   const hasLegacyHeader = header !== null
 
   // Chọn hàng ở ô tìm (bấm dòng gợi ý / quét mã): hoá đơn đang chờ máy chủ thì không thêm; vượt tồn thì báo, không thêm.
@@ -421,6 +424,8 @@ export default function SaleScreen() {
                   ? { payer: tab.ship?.payer ?? 'customer', amount: tab.ship?.amount ?? 0, disabled: locked || !!tab.exchange, onChange: (v) => setShip(tab.id, v) }
                   : null
               }
+              // NT-BH-118: kế toán phát hành hoá đơn → nút "Hoá đơn" ghi thông tin nháp, gửi kèm đơn
+              invoiceDraft={features.invoiceHold ? { value: tab.einvoiceDraft, onChange: (d) => setInvoiceDraft(tab.id, d) } : null}
               voucherUses={vouchersApplied.uses}
               exchange={tab.exchange && { orderCode: tab.exchange.orderCode, credit }}
               saleTotal={totals.total}

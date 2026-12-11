@@ -122,7 +122,24 @@ export type InvoiceTab = {
   onlineOrderId?: string
   /** [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: tiền ship của hoá đơn (công tắc shipCollect); đơn xong thì tab mới không còn (đóng góp). */
   ship?: TabShip
+  /** [2026-12-11 Võ Hoàng] NGHIEM-THU — NT-BH-118: thông tin hoá đơn NHÁP khách muốn nhận (công tắc invoiceHold) — gửi kèm đơn, kế toán chốt ở BH27; đổi khách thì bỏ (đóng góp). */
+  einvoiceDraft?: TabInvoiceDraft
   updatedAt: number
+}
+
+/** NT-BH-118: người mua nháp — không ô nào bắt buộc, không kiểm MST / địa chỉ ở máy bán (kế toán kiểm lúc phát hành). */
+export type TabInvoiceDraft = { taxCode?: string; companyName?: string; name?: string; address?: string; email?: string }
+const INVOICE_DRAFT_MAX: Record<keyof TabInvoiceDraft, number> = { taxCode: 20, companyName: 300, name: 255, address: 500, email: 255 }
+
+/** Chỉ giữ ô có chữ (cắt khoảng trắng, cắt độ dài như máy chủ); không còn ô nào → undefined. */
+export function cleanInvoiceDraft(d: TabInvoiceDraft | undefined): TabInvoiceDraft | undefined {
+  if (!d) return undefined
+  const out: TabInvoiceDraft = {}
+  for (const k of Object.keys(INVOICE_DRAFT_MAX) as (keyof TabInvoiceDraft)[]) {
+    const v = d[k]?.trim().slice(0, INVOICE_DRAFT_MAX[k])
+    if (v) out[k] = v
+  }
+  return Object.keys(out).length ? out : undefined
 }
 
 /** NT-BH-111: ai trả ship — khách trả thì thu cùng đơn (tiền thu hộ, không vào tổng đơn); shop trả thì máy bán không gửi gì. */
@@ -365,6 +382,19 @@ export function setShip(state: CartState, tabId: string, ship: TabShip | undefin
   })
 }
 
+/** NT-BH-118: thông tin hoá đơn nháp của hoá đơn; rỗng / undefined = bỏ. Tab đang dở thanh toán thì không đổi. */
+export function setInvoiceDraft(state: CartState, tabId: string, draft: TabInvoiceDraft | undefined, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  const clean = cleanInvoiceDraft(draft)
+  return updateTab(state, tabId, now, (t) => {
+    const next = { ...t }
+    if (clean) next.einvoiceDraft = clean
+    else delete next.einvoiceDraft
+    return next
+  })
+}
+
 /** Ghi chú tổng của hoá đơn (POS cũ: ô "Ghi chú tổng"), gửi kèm đơn. */
 export function setNote(state: CartState, tabId: string, note: string, now: number): CartState {
   const tab = state.tabs.find((t) => t.id === tabId)
@@ -380,7 +410,11 @@ export function setCustomer(state: CartState, customer: CartCustomer | undefined
     // Điểm thuộc về khách: đổi khách thì bỏ phần đổi điểm đã chọn.
     if (customer?.id !== t.customer?.id) delete next.loyaltyRedeem
     // Voucher gắn SĐT khách (NT-BH-026): đổi khách thì bỏ voucher đã chọn.
-    if (customer?.phone !== t.customer?.phone || customer?.id !== t.customer?.id) delete next.shopVouchers
+    if (customer?.phone !== t.customer?.phone || customer?.id !== t.customer?.id) {
+      delete next.shopVouchers
+      // NT-BH-118: hoá đơn nháp là của khách vừa bỏ chọn.
+      delete next.einvoiceDraft
+    }
     if (customer) next.customer = customer
     else delete next.customer
     return next
