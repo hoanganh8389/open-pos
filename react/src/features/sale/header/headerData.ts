@@ -63,5 +63,15 @@ export function withoutTaxMenu(d: PosHeaderData): PosHeaderData {
   const groups = d.groups
     .map((g) => ({ ...g, sections: g.sections.map((s) => ({ ...s, items: s.items.filter((i) => !isTaxItem(i)) })).filter((s) => s.items.length > 0) }))
     .filter((g) => g.sections.length > 0)
+    // Cột thuế bỏ đi thì số cột mega-menu cũng bớt (bảng thu về đúng các cột còn lại, không chừa khoảng trống bên phải).
+    .map((g) => (g.mega ? { ...g, cols: g.sections.length } : g))
   return { ...d, groups, promoted: d.promoted.filter((i) => !isTaxItem(i)) }
+}
+
+/**
+ * [2026-12-11 Võ Hoàng] Số cột thật của bảng mega-menu (biến CSS --mega-cols quyết định bề rộng bảng): theo số khối đang có — cột bị ẩn
+ * (vd Thuế khi kế toán phát hành hoá đơn) không chừa chỗ. Menu đủ cột (công tắc tắt) thì bằng đúng `cols` PHP gửi. (đóng góp)
+ */
+export function megaCols(g: HeaderMenuGroup): number {
+  return Math.max(1, Math.min(g.cols || g.sections.length, g.sections.length))
 }

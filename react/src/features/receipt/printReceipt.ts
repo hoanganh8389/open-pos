@@ -33,44 +33,62 @@ ${RECEIPT_CSS}
 </head><body>${models.map((m) => `<div class="receipt-page">${renderReceiptHtml(m)}</div>`).join('')}</body></html>`
 }
 
-/** Nhiều bill (bill chính + bill Z) thì in một lượt, mỗi bill một trang. */
-export function printReceipt(model: ReceiptModel | ReceiptModel[]): Promise<void> {
+/**
+ * Nhiều bill (bill chính + bill Z) thì in một lượt, mỗi bill một trang.
+ * [2026-12-11 Võ Hoàng] Ớt Chuông — in tự động sau thanh toán: trả `true` khi hộp in của trình duyệt đã đóng (afterprint), `false` khi
+ * lỗi (không dựng được khung in, print() ném lỗi) hoặc quá 60 giây không thấy afterprint — bên gọi giữ màn kết quả để in lại. Trình
+ * duyệt không cho biết thu ngân bấm In hay Huỷ trong hộp in: cả hai đều là afterprint. (đóng góp)
+ */
+export function printReceipt(model: ReceiptModel | ReceiptModel[]): Promise<boolean> {
   const models = Array.isArray(model) ? model : [model]
   return new Promise((resolve) => {
-    const frame = document.createElement('iframe')
-    frame.setAttribute('aria-hidden', 'true')
-    frame.style.position = 'fixed'
-    frame.style.right = '0'
-    frame.style.bottom = '0'
-    // Khung phải rộng đúng khổ giấy để đo chiều cao bill đúng như lúc in (khung rộng 0 thì chữ gãy từng ký tự).
-    frame.style.width = `${RECEIPT_PAPER_MM}mm`
-    frame.style.height = '0'
-    frame.style.border = '0'
-    frame.style.visibility = 'hidden'
-    document.body.appendChild(frame)
-    const doc = frame.contentDocument!
-    doc.open()
-    doc.write(receiptDocumentHtml(models))
-    doc.close()
-    const win = frame.contentWindow!
-    // [2026-12-10 Võ Hoàng] NT-BH-113: bill có logo → chờ ảnh tải xong (tối đa 3 giây) rồi mới đo chiều cao và in; ảnh lỗi thì ẩn.
-    void waitImages(doc).then(() => measureAndPrint())
-    function measureAndPrint() {
-    // Mỗi bill một trang: lấy bill cao nhất làm khổ chung.
-    const pages = Array.from(doc.querySelectorAll<HTMLElement>('.receipt-page'))
-    const tallest = pages.length ? Math.max(...pages.map((p) => p.scrollHeight)) : doc.body.scrollHeight
-    const sizeTag = doc.getElementById('receipt-page-size')
-    // + lề trên / dưới của body (2mm + 4mm ≈ 23px).
-    if (sizeTag) sizeTag.textContent = receiptPageCss(tallest + 23)
-    const cleanup = () => {
-      frame.remove()
-      resolve()
+    let frame: HTMLIFrameElement | null = null
+    let settled = false
+    const finish = (ok: boolean) => {
+      if (settled) return
+      settled = true
+      frame?.remove()
+      resolve(ok)
     }
-    win.addEventListener('afterprint', cleanup, { once: true })
-    // Một số trình duyệt không bắn afterprint khi huỷ hộp in: dọn sau 60 giây.
-    setTimeout(cleanup, 60_000)
-    win.focus()
-    win.print()
+    try {
+      frame = document.createElement('iframe')
+      frame.setAttribute('aria-hidden', 'true')
+      frame.style.position = 'fixed'
+      frame.style.right = '0'
+      frame.style.bottom = '0'
+      // Khung phải rộng đúng khổ giấy để đo chiều cao bill đúng như lúc in (khung rộng 0 thì chữ gãy từng ký tự).
+      frame.style.width = `${RECEIPT_PAPER_MM}mm`
+      frame.style.height = '0'
+      frame.style.border = '0'
+      frame.style.visibility = 'hidden'
+      document.body.appendChild(frame)
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      if (!doc || !win) return finish(false)
+      doc.open()
+      doc.write(receiptDocumentHtml(models))
+      doc.close()
+      // [2026-12-10 Võ Hoàng] NT-BH-113: bill có logo → chờ ảnh tải xong (tối đa 3 giây) rồi mới đo chiều cao và in; ảnh lỗi thì ẩn.
+      void waitImages(doc).then(() => measureAndPrint(doc, win))
+    } catch {
+      finish(false)
+    }
+    function measureAndPrint(doc: Document, win: Window) {
+      try {
+        // Mỗi bill một trang: lấy bill cao nhất làm khổ chung.
+        const pages = Array.from(doc.querySelectorAll<HTMLElement>('.receipt-page'))
+        const tallest = pages.length ? Math.max(...pages.map((p) => p.scrollHeight)) : doc.body.scrollHeight
+        const sizeTag = doc.getElementById('receipt-page-size')
+        // + lề trên / dưới của body (2mm + 4mm ≈ 23px).
+        if (sizeTag) sizeTag.textContent = receiptPageCss(tallest + 23)
+        win.addEventListener('afterprint', () => finish(true), { once: true })
+        // Một số trình duyệt không bắn afterprint (vd khi huỷ hộp in): dọn sau 60 giây, coi như chưa in.
+        setTimeout(() => finish(false), 60_000)
+        win.focus()
+        win.print()
+      } catch {
+        finish(false)
+      }
     }
   })
 }

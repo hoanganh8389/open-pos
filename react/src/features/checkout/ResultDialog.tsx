@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ReceiptPreview } from '@/features/receipt/ReceiptPreview'
 import { giftTaxMessage } from '@/core/giftTax'
+import type { PrintStatus } from './autoPrint'
 
 // Báo chốt đơn xong: số phiếu, khách, tiền hàng / thuế / tổng, tiền thối, kèm xem trước bill.
 // Phím: P = in bill, Enter = bán đơn mới.
@@ -20,9 +21,11 @@ type Props = {
   onClose: () => void
   /** Mở hộp hoá đơn điện tử (C5). */
   onEinvoice?: () => void
+  /** Ớt Chuông: in tự động — đang in (in xong tự đóng) / in lỗi (bấm In bill lại). */
+  printStatus?: PrintStatus | null
 }
 
-export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose, onEinvoice }: Props) {
+export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose, onEinvoice, printStatus }: Props) {
   const order = result?.order
   const cashGiven = order?.payment.mode === 'cash' ? order.payment.cashGiven : undefined
   return (
@@ -118,8 +121,19 @@ export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose, onEi
             </div>
           )}
         </div>
+        {/* [2026-12-11 Võ Hoàng] Ớt Chuông — in tự động sau thanh toán (đóng góp) */}
+        {printStatus === 'printing' && (
+          <p className="text-sm text-muted-foreground" data-testid="auto-print-status">
+            Đang in bill… in xong màn này tự đóng.
+          </p>
+        )}
+        {printStatus === 'failed' && (
+          <p role="alert" className="rounded-md bg-warning/10 p-2 text-sm" data-testid="auto-print-status">
+            Chưa in được bill (máy in / hộp in không phản hồi). Bấm In bill để in lại.
+          </p>
+        )}
         <DialogFooter>
-          <Button variant="outline" onClick={onPrint} disabled={!receipt}>
+          <Button variant="outline" onClick={onPrint} disabled={!receipt || printStatus === 'printing'}>
             <Printer /> In bill (P)
           </Button>
           {onEinvoice && (

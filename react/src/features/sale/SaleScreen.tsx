@@ -25,6 +25,7 @@ import { needsPromoReview, rowsSignature } from '@/features/promotions/promoTabl
 import { usePromoTableRows } from '@/features/promotions/usePromoTableRows'
 import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { printReceipt } from '@/features/receipt/printReceipt'
+import { useAutoPrint } from '@/features/checkout/autoPrint'
 import { applyShopVouchers, voucherCodes } from '@/features/voucher/shopVoucher'
 import { LegacyCartTable } from './legacy/LegacyCartTable'
 import { LegacyPageTabs } from './legacy/LegacyHeader'
@@ -299,10 +300,21 @@ export default function SaleScreen() {
   const receipt = checkout.result && receiptCtx ? buildReceipt(checkout.result.order, receiptCtx) : null
   // Bill Z in liền sau bill chính, cùng một lượt in (POS cũ).
   const zReceipt = checkout.result && receiptCtx ? buildZReceipt(checkout.result.order, receiptCtx) : null
-  const printBill = () => receipt && void printReceipt(zReceipt ? [receipt, zReceipt] : receipt)
+  const printBill = () => (receipt ? printReceipt(zReceipt ? [receipt, zReceipt] : receipt) : null)
   // NT-BH-034 (như POS cũ openPaidReceiptWithViettelReview): shop có plugin Viettel → thanh toán xong tự mở màn "Khách xuất hoá đơn".
   // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110: công tắc "kế toán phát hành hoá đơn" bật → không mở màn phát hành sau thanh toán (đóng góp)
   const afterPayEinvoice = afterPayEinvoiceOrder(checkout.result?.order, hasEinvoice() && !features.invoiceHold, einvoiceHandled)
+  // [2026-12-11 Võ Hoàng] Ớt Chuông — bán nhanh: tới màn kết quả (không còn bước hoá đơn) thì tự in bill; in xong tự đóng, về đơn mới.
+  // In lỗi / quá giờ → màn kết quả ở lại để bấm In bill. (đóng góp)
+  const autoPrint = useAutoPrint({
+    orderId: checkout.result?.order.id,
+    ready: !!checkout.result && !afterPayEinvoice && !!receipt,
+    print: printBill,
+    onDone: () => {
+      checkout.clearResult()
+      searchRef.current?.focus()
+    },
+  })
 
   // Khung tiền như màn cũ: Tiền hàng = giá gồm thuế × SL (trước giảm), Chiết khấu = khuyến mại + chiết khấu tay, Tổng = phải trả.
   const grossTotal = Math.round(tab.lines.reduce((s, l) => s + l.unitPrice * l.qty, 0))
@@ -490,7 +502,8 @@ export default function SaleScreen() {
         onEinvoiceHandled={setEinvoiceHandled}
         receipt={receipt}
         zReceipt={zReceipt}
-        onPrint={printBill}
+        onPrint={autoPrint.print}
+        printStatus={autoPrint.status}
         onResultClosed={() => searchRef.current?.focus()}
       />
     </div>
