@@ -173,7 +173,7 @@ final class TGS_POS_Ketoan_Events
      * data: { orderId, code, branchCode, version, buyer?: { name?, taxCode?, address?, email?, noInvoice? }, requestedBy }.
      * - Bản sao đơn (bảng tgs_pos_mirror) chưa có / bản số < data.version / còn là bản dự phòng → 409 (Core phát lại sau).
      * - GET_LOCK theo shop + đơn: hai yêu cầu cùng đơn không phát hành song song; đơn đã có hoá đơn → báo lại số cũ, không phát hành lại.
-     * - Báo kết quả lỗi mạng → 503 (Core phát lại; phát hành lại an toàn vì đã có hoá đơn thì chỉ báo số). 409 POS_EINVOICE_STALE
+     * - Báo kết quả lỗi mạng → 503 (Core phát lại; phát hành lại an toàn vì đã có hoá đơn thì chỉ báo số). 409 details.stale
      *   (kế toán đã gửi yêu cầu mới hơn) → bỏ qua.
      *
      * @return array|WP_Error
@@ -330,7 +330,7 @@ final class TGS_POS_Ketoan_Events
     }
 
     /**
-     * Báo kết quả về open-ketoan. Lỗi mạng / máy chủ → WP_Error 503 (Core phát lại sự kiện). 409 POS_EINVOICE_STALE → bỏ qua
+     * Báo kết quả về open-ketoan. Lỗi mạng / máy chủ → WP_Error 503 (Core phát lại sự kiện). 409 details.stale → bỏ qua
      * (đã có yêu cầu mới hơn, kết quả này không còn giá trị).
      *
      * @return array|WP_Error
@@ -350,7 +350,8 @@ final class TGS_POS_Ketoan_Events
         $what = !empty($result['ok']) ? 'đã phát hành số ' . $body['invoiceNo'] : 'lỗi phát hành: ' . $body['message'];
         if (is_wp_error($res)) {
             $err = (array) $res->get_error_data();
-            if ((int) ($err['status'] ?? 0) === 409 && (string) ($err['reason'] ?? '') === 'POS_EINVOICE_STALE') {
+            // Máy chủ báo yêu cầu cũ bằng details.stale = true (client cầu nối ghép details vào câu lỗi dạng JSON).
+            if ((int) ($err['status'] ?? 0) === 409 && strpos($res->get_error_message(), '"stale":true') !== false) {
                 error_log('[tgs_pos] NT-BH-110 bỏ kết quả cũ đơn ' . $order_id . ' bản ' . $version . ': ' . $res->get_error_message());
                 return ['status' => 'skipped', 'reason' => 'Kế toán đã có yêu cầu phát hành mới hơn — bỏ kết quả bản ' . $version . ' (' . $what . ')'];
             }
