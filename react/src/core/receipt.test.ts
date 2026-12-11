@@ -133,3 +133,32 @@ describe('bill đơn ghi nợ (NT-BH-108)', () => {
     ])
   })
 })
+
+// [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110 hoá đơn kế toán phát hành sau, NT-BH-111 tiền ship thu hộ (đóng góp)
+describe('bill: tiền ship thu hộ + hoá đơn chờ kế toán', () => {
+  it('ship in dòng riêng ngoài tổng tiền hàng; tiền mặt + tiền thối tính cả ship', () => {
+    const r = buildReceipt(
+      { ...order, payment: { mode: 'cash', cashGiven: 700000 }, shipCollect: { amount: 30000, payments: [{ methodCode: 'TM', amount: 30000 }] } },
+      { store: { name: 'Shop 1' }, cashier: 'A' },
+    )
+    expect(r.summary.map((x) => [x.label, x.value])).toEqual([
+      ['Tổng tiền hàng', '664.000'],
+      ['Tổng giảm giá', '-2.000'],
+      ['Thuế GTGT', '49.037'],
+      ['TỔNG THANH TOÁN', '662.000'],
+      ['Tiền ship thu hộ', '30.000'],
+      ['Khách trả (gồm ship)', '692.000'],
+    ])
+    expect(r.payment.map((x) => x.value)).toEqual(['692.000', '700.000', '8.000'])
+  })
+
+  it('đơn chờ kế toán phát hành: cuối bill ghi "Hoá đơn: kế toán phát hành sau"; đơn thường không có', () => {
+    const r = buildReceipt({ ...order, einvoiceHold: { status: 'waiting' } }, { store: { name: 'Shop 1' }, cashier: 'A' })
+    expect(r.footer.flat()).toContain('Hoá đơn: kế toán phát hành sau')
+    expect(m0().footer.flat()).not.toContain('Hoá đơn: kế toán phát hành sau')
+  })
+})
+
+function m0() {
+  return buildReceipt(order, { store: { name: 'Shop 1' }, cashier: 'A' })
+}

@@ -120,7 +120,18 @@ export type InvoiceTab = {
   exchange?: TabExchange
   /** [2026-12-10 Võ Hoàng] NT-BH-109: hoá đơn ra từ đơn online chờ — gửi kèm đơn, máy chủ đóng đơn chờ khi nhận đơn. */
   onlineOrderId?: string
+  /** [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: tiền ship của hoá đơn (công tắc shipCollect); đơn xong thì tab mới không còn (đóng góp). */
+  ship?: TabShip
   updatedAt: number
+}
+
+/** NT-BH-111: ai trả ship — khách trả thì thu cùng đơn (tiền thu hộ, không vào tổng đơn); shop trả thì máy bán không gửi gì. */
+export type TabShip = { payer: 'customer' | 'shop'; amount: number }
+
+/** NT-BH-111: tiền ship khách trả gửi kèm đơn (0 = không gửi): công tắc bật, khách trả, không phải đổi hàng. */
+export function shipCollectAmount(tab: Pick<InvoiceTab, 'ship' | 'exchange'>, enabled: boolean): number {
+  if (!enabled || tab.exchange || tab.ship?.payer !== 'customer') return 0
+  return Math.max(0, Math.round(tab.ship.amount || 0))
 }
 
 export type TabExchange = { returnDraft: ReturnDraft; credit: number; orderCode: string }
@@ -338,6 +349,18 @@ export function setExportReason(state: CartState, tabId: string, code: string | 
     const next = { ...t }
     if (code) next.exportReason = code
     else delete next.exportReason
+    return next
+  })
+}
+
+/** NT-BH-111: tiền ship + ai trả của hoá đơn; undefined = bỏ. Tab đang dở thanh toán thì không đổi. */
+export function setShip(state: CartState, tabId: string, ship: TabShip | undefined, now: number): CartState {
+  const tab = state.tabs.find((t) => t.id === tabId)
+  if (!tab || isLocked(tab)) return state
+  return updateTab(state, tabId, now, (t) => {
+    const next = { ...t }
+    if (ship) next.ship = { payer: ship.payer, amount: Math.max(0, Math.round(ship.amount || 0)) }
+    else delete next.ship
     return next
   })
 }
