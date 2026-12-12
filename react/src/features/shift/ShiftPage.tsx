@@ -45,7 +45,7 @@ export default function ShiftPage() {
 
 function useRefreshAfterShift() {
   const queryClient = useQueryClient()
-  // Thông tin ca của màn bán (bootstrap) tải lại NGAY, kể cả khi màn bán chưa mở: sang màn bán bấm F9 liền thì đã
+  // Thông tin ca của màn bán (bootstrap) tải lại NGAY, kể cả khi màn bán chưa mở: sang màn bán bấm F7 liền thì đã
   // thấy ca mới (chỉ đánh dấu cũ thì màn bán còn đọc bản "chưa mở ca" tới khi tải xong).
   return async () => {
     for (const key of [['shift'], ['dashboard']]) void queryClient.invalidateQueries({ queryKey: key })

@@ -21,7 +21,7 @@ const qrDialog = (page: Page) => page.getByRole('dialog').filter({ hasText: 'Chu
 async function sellByQr(page: Page) {
   await openSale(page)
   await scan(page, SKU.biomil400) // 325.000
-  await page.keyboard.press('F7')
+  await page.keyboard.press('F8')
   const dialog = qrDialog(page)
   await expect(dialog).toBeVisible()
   await expect(dialog.getByTestId('qr-amount')).toHaveText('325.000đ')
@@ -31,7 +31,7 @@ async function sellByQr(page: Page) {
 }
 
 test.describe('QR chuyển khoản', () => {
-  test('F7: hiện mã, đếm ngược; tiền về đúng mã + đúng tiền thì đơn tự chốt', async ({ page }) => {
+  test('F8: hiện mã, đếm ngược; tiền về đúng mã + đúng tiền thì đơn tự chốt', async ({ page }) => {
     const { dialog, content } = await sellByQr(page)
     await expect(dialog.getByTestId('qr-status')).toContainText('Đang chờ tiền về… còn 4:')
     await bankCredit(page, `CT ${content} 123456`, 325000)
@@ -72,7 +72,7 @@ test.describe('QR chuyển khoản', () => {
   test('chia tiền có phần QR: tiền mặt thu ngay, hộp QR cho phần còn lại', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.biomil400)
-    await page.keyboard.press('F8')
+    await page.keyboard.press('F9')
     const split = page.getByRole('dialog', { name: 'Thanh toán nhiều hình thức' })
     await split.getByRole('textbox', { name: 'Số tiền Tiền mặt' }).fill('100000')
     await expect(split.getByRole('textbox', { name: 'Số tiền QR VTB CT' })).toHaveValue('225.000')

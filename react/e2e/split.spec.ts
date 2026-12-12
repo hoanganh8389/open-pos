@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { SKU, openSale, scan } from './helpers'
 
-// Thanh toán nhiều hình thức (F8), luật POS cũ pos-split-payment.js.
+// Thanh toán nhiều hình thức (F9), luật POS cũ pos-split-payment.js.
 
 test.describe('thanh toán nhiều hình thức', () => {
   test('tiền mặt + voucher 20K + thẻ: phần chênh tự dồn, voucher đếm tờ, khớp mới cho xác nhận, bill ghi từng hình thức', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.biomil400) // 325.000
-    await page.keyboard.press('F8')
+    await page.keyboard.press('F9')
     const dialog = page.getByRole('dialog', { name: 'Thanh toán nhiều hình thức' })
     await expect(dialog).toBeVisible()
     const amount = (name: string) => dialog.getByRole('textbox', { name: `Số tiền ${name}` })
@@ -39,7 +39,7 @@ test.describe('thanh toán nhiều hình thức', () => {
   test('voucher lẻ mệnh giá: báo ngay dưới dòng, không cho xác nhận', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.biomil400)
-    await page.keyboard.press('F8')
+    await page.keyboard.press('F9')
     const dialog = page.getByRole('dialog', { name: 'Thanh toán nhiều hình thức' })
     await dialog.getByRole('textbox', { name: 'Số tiền Voucher 20K - TGS Dokma' }).fill('45000')
     await expect(dialog).toContainText('Phải là bội số của 20.000đ — gần nhất: 40.000đ')
@@ -49,7 +49,7 @@ test.describe('thanh toán nhiều hình thức', () => {
   test('chuyển khoản phải hỏi lại (tiền về tài khoản công ty tổng); Huỷ thì không chọn', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.biomil400)
-    await page.keyboard.press('F8')
+    await page.keyboard.press('F9')
     const dialog = page.getByRole('dialog', { name: 'Thanh toán nhiều hình thức' })
     const transfer = dialog.getByRole('checkbox', { name: 'Chuyển khoản' })
     await transfer.click()
@@ -65,8 +65,8 @@ test.describe('thanh toán nhiều hình thức', () => {
   test('đang ở hộp tiền mặt thì chuyển sang nhiều hình thức được', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.biomil400)
-    await page.keyboard.press('F9')
-    await page.getByRole('dialog', { name: 'Thanh toán tiền mặt' }).getByRole('button', { name: 'Nhiều hình thức (F8)' }).click()
+    await page.keyboard.press('F7')
+    await page.getByRole('dialog', { name: 'Thanh toán tiền mặt' }).getByRole('button', { name: 'Nhiều hình thức (F9)' }).click()
     await expect(page.getByRole('dialog', { name: 'Thanh toán nhiều hình thức' })).toBeVisible()
   })
 })

@@ -5,6 +5,7 @@ import type { Bootstrap, Product } from '@/api/types'
 import { PosField, PosInput, PosSelect } from '@/shared/ui/pos'
 import { useOpenPage } from '../header/openPage'
 import { LegacyProductSearch } from '../legacy/LegacyProductSearch'
+import { payKeyOf } from '../payMethod'
 
 // [2026-11-26 Võ Hoàng] Bỏ ô Lý do xuất: anh Hoàng chốt bán lẻ dùng tài khoản ngầm định, không chọn lý do xuất.
 // Hàng ô ở đầu màn bán: Tìm sản phẩm | Số phiếu xuất · Ngày xuất · Ca làm việc · Hình thức TT · Nguồn bán,
@@ -50,6 +51,12 @@ export function SaleToolbar(props: SaleToolbarProps) {
       <SaleMetaFields {...props} />
     </div>
   )
+}
+
+// [2026-12-11 Võ Hoàng] Ghi phím tắt cạnh hình thức: "Tiền mặt (F7)" (đóng góp)
+function withPayKey(options: readonly PayOption[], o: PayOption): string {
+  const key = payKeyOf(options, o)
+  return key ? `${o.label} (${key})` : o.label
 }
 
 function SaleMetaFields({ boot, bootError, locked, now, payOptions, payMethod, onPayMethodChange, payMethodRef, payMissing = 0, qrOff, saleSource, onSaleSourceChange }: SaleToolbarProps) {
@@ -103,7 +110,7 @@ function SaleMetaFields({ boot, bootError, locked, now, payOptions, payMethod, o
           </option>
           {payOptions.map((o) => (
             <option key={o.value} value={o.value} disabled={o.off}>
-              {o.off ? `${o.label} (chưa khai tài khoản QR)` : o.label}
+              {o.off ? `${o.label} (chưa khai tài khoản QR)` : withPayKey(payOptions, o)}
             </option>
           ))}
         </PosSelect>
