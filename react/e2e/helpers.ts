@@ -12,7 +12,7 @@ export async function openSale(page: Page, query = '') {
 
 /**
  * Chờ thông tin ca bán (bootstrap). Danh mục có thể nạp ngay từ IndexedDB nên ô tìm sẵn sàng trước;
- * bấm F9 lúc này thì màn báo đúng "Chưa tải xong thông tin ca bán" — bài kiểm phải chờ như thu ngân chờ.
+ * bấm F7 lúc này thì màn báo đúng "Chưa tải xong thông tin ca bán" — bài kiểm phải chờ như thu ngân chờ.
  */
 export async function waitShift(page: Page) {
   // Kịch bản mất mạng: bootstrap không bao giờ về, màn báo lỗi kết nối thay cho thông tin ca.
@@ -27,9 +27,9 @@ export async function scan(page: Page, code: string) {
   await search.press('Enter')
 }
 
-/** F9 → (bấm mệnh giá nếu có) → Xác nhận. Trả về hộp kết quả nếu chốt được. */
+/** F7 → (bấm mệnh giá nếu có) → Xác nhận. Trả về hộp kết quả nếu chốt được. */
 export async function payCash(page: Page, amountButton?: string) {
-  await page.keyboard.press('F9')
+  await page.keyboard.press('F7')
   const dialog = page.getByRole('dialog', { name: 'Thanh toán tiền mặt' })
   // Giỏ có khuyến mãi mà chưa mở xem: bấm Thanh toán tự mở hộp chọn khuyến mãi trước (như POS cũ) → tiến hành thanh toán.
   const promoTable = page.getByRole('dialog', { name: 'Chọn quà tặng / giá khuyến mãi' })

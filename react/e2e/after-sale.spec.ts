@@ -57,7 +57,7 @@ test.describe('sau bán', () => {
     await openSale(page)
     await setScenarios(page, ['pg_down'])
     await scan(page, SKU.kun)
-    await page.keyboard.press('F9')
+    await page.keyboard.press('F7')
     const cash = page.getByRole('dialog', { name: 'Thanh toán tiền mặt' })
     await cash.getByRole('button', { name: 'Xác nhận (Enter)' }).click()
     await page.getByRole('button', { name: 'Bán dự phòng' }).click({ timeout: 20_000 })

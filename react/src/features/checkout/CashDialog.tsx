@@ -15,7 +15,7 @@ type Props = {
   onOpenChange: (open: boolean) => void
   total: Vnd
   onConfirm: (cashGiven: Vnd) => void
-  /** Khách trả bằng nhiều hình thức: chuyển sang hộp chia tiền (F8). */
+  /** Khách trả bằng nhiều hình thức: chuyển sang hộp chia tiền (F9). */
   onSwitchToSplit?: () => void
 }
 
@@ -87,7 +87,7 @@ export function CashDialog({ open, onOpenChange, total, onConfirm, onSwitchToSpl
             </Button>
             {onSwitchToSplit && (
               <Button type="button" variant="outline" onClick={onSwitchToSplit}>
-                Nhiều hình thức (F8)
+                Nhiều hình thức (F9)
               </Button>
             )}
             <Button type="submit" disabled={!enough}>

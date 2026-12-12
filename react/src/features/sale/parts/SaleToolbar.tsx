@@ -5,6 +5,7 @@ import type { Bootstrap, Product } from '@/api/types'
 import { PosField, PosInput, PosSelect } from '@/shared/ui/pos'
 import { useOpenPage } from '../header/openPage'
 import { LegacyProductSearch } from '../legacy/LegacyProductSearch'
+import { payKeyOf } from '../payMethod'
 
 // [2026-11-26 Võ Hoàng] Bỏ ô Lý do xuất: anh Hoàng chốt bán lẻ dùng tài khoản ngầm định, không chọn lý do xuất.
 // Hàng ô ở đầu màn bán: Tìm sản phẩm | Số phiếu xuất · Ngày xuất · Ca làm việc · Hình thức TT · Nguồn bán,
@@ -28,6 +29,10 @@ type SaleToolbarProps = {
   payOptions: readonly PayOption[]
   payMethod: string
   onPayMethodChange: (value: string) => void
+  /** [2026-12-11 Võ Hoàng] Ô Hình thức TT (để màn bán đưa con trỏ vào khi chưa chọn). */
+  payMethodRef?: Ref<HTMLSelectElement>
+  /** > 0 = bấm Thanh toán khi chưa chọn hình thức: ô viền đỏ + nháy (số lần bấm, để nháy lại mỗi lần). 0 = bình thường. */
+  payMissing?: number
   qrOff: string | null
   saleSource: string | undefined
   /** undefined = nguồn mặc định (dòng đầu danh sách). */
@@ -48,7 +53,13 @@ export function SaleToolbar(props: SaleToolbarProps) {
   )
 }
 
-function SaleMetaFields({ boot, bootError, locked, now, payOptions, payMethod, onPayMethodChange, qrOff, saleSource, onSaleSourceChange }: SaleToolbarProps) {
+// [2026-12-11 Võ Hoàng] Ghi phím tắt cạnh hình thức: "Tiền mặt (F7)" (đóng góp)
+function withPayKey(options: readonly PayOption[], o: PayOption): string {
+  const key = payKeyOf(options, o)
+  return key ? `${o.label} (${key})` : o.label
+}
+
+function SaleMetaFields({ boot, bootError, locked, now, payOptions, payMethod, onPayMethodChange, payMethodRef, payMissing = 0, qrOff, saleSource, onSaleSourceChange }: SaleToolbarProps) {
   const nextCode = boot?.reservedCodes.sale[0]
   const openPage = useOpenPage()
   return (
@@ -82,13 +93,32 @@ function SaleMetaFields({ boot, bootError, locked, now, payOptions, payMethod, o
         )}
       </PosField>
       <PosField label="Hình thức TT" htmlFor="pos-legacy-pay-method" modifier="payment">
-        <PosSelect id="pos-legacy-pay-method" value={payMethod} onChange={(e) => onPayMethodChange(e.target.value)} title={qrOff ?? undefined}>
+        {/* [2026-12-11 Võ Hoàng] Mặc định trống "Chọn hình thức"; chưa chọn mà bấm Thanh toán → viền đỏ + nháy (key đổi để nháy lại) (đóng góp) */}
+        <PosSelect
+          key={payMissing > 0 ? `need-${payMissing}` : 'ok'}
+          id="pos-legacy-pay-method"
+          ref={payMethodRef}
+          className={payMissing > 0 ? 'is-pay-missing' : undefined}
+          aria-invalid={payMissing > 0 || undefined}
+          aria-describedby={payMissing > 0 ? 'pos-pay-method-msg' : undefined}
+          value={payMethod}
+          onChange={(e) => onPayMethodChange(e.target.value)}
+          title={qrOff ?? undefined}
+        >
+          <option value="" disabled>
+            Chọn hình thức
+          </option>
           {payOptions.map((o) => (
             <option key={o.value} value={o.value} disabled={o.off}>
-              {o.off ? `${o.label} (chưa khai tài khoản QR)` : o.label}
+              {o.off ? `${o.label} (chưa khai tài khoản QR)` : withPayKey(payOptions, o)}
             </option>
           ))}
         </PosSelect>
+        {payMissing > 0 && (
+          <span id="pos-pay-method-msg" role="alert" className="pos-pay-method-msg">
+            Chọn hình thức thanh toán
+          </span>
+        )}
       </PosField>
       {boot && boot.saleSources.length > 0 && (
         <PosField label="Nguồn bán" htmlFor="sale-source" modifier="sale-source">
