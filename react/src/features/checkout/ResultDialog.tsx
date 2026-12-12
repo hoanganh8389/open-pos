@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ReceiptPreview } from '@/features/receipt/ReceiptPreview'
 import { giftTaxMessage } from '@/core/giftTax'
+import type { PrintStatus } from './autoPrint'
 
 // Báo chốt đơn xong: số phiếu, khách, tiền hàng / thuế / tổng, tiền thối, kèm xem trước bill.
 // Phím: P = in bill, Enter = bán đơn mới.
@@ -20,9 +21,11 @@ type Props = {
   onClose: () => void
   /** Mở hộp hoá đơn điện tử (C5). */
   onEinvoice?: () => void
+  /** Ớt Chuông: in tự động — đang mở hộp in / lỗi gọi in (bấm In bill lại). */
+  printStatus?: PrintStatus | null
 }
 
-export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose, onEinvoice }: Props) {
+export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose, onEinvoice, printStatus }: Props) {
   const order = result?.order
   const cashGiven = order?.payment.mode === 'cash' ? order.payment.cashGiven : undefined
   return (
@@ -33,6 +36,11 @@ export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose, onEi
           if (e.key.toLowerCase() === 'p' && !e.ctrlKey && !e.metaKey) {
             e.preventDefault()
             onPrint()
+          }
+          // [2026-12-11 Võ Hoàng] Enter = Bán đơn mới dù con trỏ chưa nằm ở nút đó (nút In bill vừa khoá / mở lại khi đang in) (đóng góp)
+          else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+            e.preventDefault()
+            onClose()
           }
         }}
       >
@@ -118,8 +126,19 @@ export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose, onEi
             </div>
           )}
         </div>
+        {/* [2026-12-11 Võ Hoàng] Ớt Chuông — in tự động sau thanh toán (đóng góp) */}
+        {printStatus === 'printing' && (
+          <p className="text-sm text-muted-foreground" data-testid="auto-print-status">
+            Đang mở hộp in bill…
+          </p>
+        )}
+        {printStatus === 'failed' && (
+          <p role="alert" className="rounded-md bg-warning/10 p-2 text-sm" data-testid="auto-print-status">
+            Không mở được hộp in bill. Bấm In bill để thử lại.
+          </p>
+        )}
         <DialogFooter>
-          <Button variant="outline" onClick={onPrint} disabled={!receipt}>
+          <Button variant="outline" onClick={onPrint} disabled={!receipt || printStatus === 'printing'}>
             <Printer /> In bill (P)
           </Button>
           {onEinvoice && (

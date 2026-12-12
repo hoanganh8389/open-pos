@@ -25,10 +25,12 @@ import { needsPromoReview, rowsSignature } from '@/features/promotions/promoTabl
 import { usePromoTableRows } from '@/features/promotions/usePromoTableRows'
 import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { printReceipt } from '@/features/receipt/printReceipt'
+import { useAutoPrint } from '@/features/checkout/autoPrint'
+import { PAY_METHOD_REQUIRED, chosenPayOption, isPayKey, payModeOf, payOptionForKey, type PayKey, type PayMode } from './payMethod'
 import { applyShopVouchers, voucherCodes } from '@/features/voucher/shopVoucher'
 import { LegacyCartTable } from './legacy/LegacyCartTable'
 import { LegacyPageTabs } from './legacy/LegacyHeader'
-import { headerData } from './header/headerData'
+import { headerData, withoutTaxMenu } from './header/headerData'
 import { PosHeader } from './header/PosHeader'
 import { LegacyInvoiceTabs } from './legacy/LegacyInvoiceTabs'
 import { DipLeHieuUng } from './DipLeHieuUng'
@@ -50,13 +52,12 @@ import { useFallback } from '@/features/fallback/store'
 //   chân = khách hàng (3 nút tra cứu, Mã KH / Tên KH / Địa chỉ / MST / Email) + ghi chú tổng + khung thanh toán (Khuyến mãi,
 //          Thanh toán). CSS là CSS của màn cũ (src/assets/css/pos-*.css), giao diện shop (Mèo Thần Tài…) theo vỏ WP.
 // Logic giữ nguyên màn mới (nối module pos của kế toán): kiểm giỏ, khuyến mại Core, điểm, đổi hàng, QR, bán dự phòng.
-// Phím: F2 về ô tìm hàng, F4 tìm khách, F7 QR chuyển khoản, F8 nhiều hình thức, F9 tiền mặt (như màn mới).
+// Phím: F2 về ô tìm hàng, F4 tìm khách; F7 tiền mặt, F8 chuyển khoản / QR, F9 nhiều hình thức (theo thứ tự ô Hình thức TT).
 // Phần giao diện tách ở parts/ (hàng ô đầu màn, dải báo, khối khách, khung thanh toán, hộp thoại) — chỉ nhận dữ liệu và trả sự kiện;
 // trạng thái và logic bán (kiểm giỏ, khuyến mãi, thanh toán) nằm hết ở đây. Nút / ô / bảng dùng khối dựng chung shared/ui/pos.
 
 // [2026-11-30 09:50 AM Võ Hoàng] NGHIEM-THU — NT-BH-072: bỏ hình thức "Ghi (thu sau)" (credit) — POS không có nợ, không giữ tiền dư, thu đủ
 // tiền mỗi đơn (chốt 29/11); máy chủ vẫn chặn credit (POS_NOT_SUPPORTED_YET). Công nợ khách xử lý ở kế toán (CN01 / BT03) (đóng góp)
-type PayMode = 'cash' | 'split' | 'qr'
 
 export default function SaleScreen() {
   const boot = useBootstrap()
@@ -71,6 +72,7 @@ export default function SaleScreen() {
   const setSaleSource = useCart((s) => s.setSaleSource)
   const setNote = useCart((s) => s.setNote)
   const setShip = useCart((s) => s.setShip)
+  const setInvoiceDraft = useCart((s) => s.setInvoiceDraft)
   const queryClient = useQueryClient()
   // Tồn mới nhất máy đã biết (ô tìm / bảng hàng tải về, làm mới 30 giây): kiểm thêm vượt tồn không phải hỏi mạng.
   const cachedAvailable = (sku: string) => {
@@ -101,7 +103,11 @@ export default function SaleScreen() {
   const coLopDong = hieuUngHtml !== null && hieuUngBat
   const [promoOpen, setPromoOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
-  const [payMethod, setPayMethod] = useState<string>('')
+  // [2026-12-11 Võ Hoàng] Hình thức TT theo từng hoá đơn (tab.payMethod), mặc định trống. Bấm Thanh toán khi chưa chọn → ô nháy đỏ,
+  // con trỏ vào ô, báo "Chọn hình thức thanh toán"; chọn rồi thì hết đỏ. (đóng góp)
+  const setTabPayMethod = useCart((s) => s.setPayMethod)
+  const [payFlag, setPayFlag] = useState<{ tabId: string; n: number } | null>(null)
+  const payMethodRef = useRef<HTMLSelectElement>(null)
   // Cổng QR chưa dùng được (shop chưa khai tài khoản nhận): bỏ dòng QR khỏi chia tiền, khoá Chuyển khoản / QR ở ô Hình thức TT.
   const qrOff = useQrUnavailable()
   const [now, setNow] = useState(() => new Date())
@@ -173,7 +179,7 @@ export default function SaleScreen() {
   }, [checkout])
 
   async function openPayment(mode: PayMode = 'cash') {
-    // Đọc giỏ ngay trong store, không lấy theo lần vẽ gần nhất: quét mã rồi bấm F9 liền thì React có thể
+    // Đọc giỏ ngay trong store, không lấy theo lần vẽ gần nhất: quét mã rồi bấm F7 liền thì React có thể
     // chưa kịp vẽ lại, giỏ "cũ" còn trống → báo nhầm "Giỏ hàng trống" (bắt được khi chạy e2e 30/10).
     const current = activeTab(useCart.getState())
     if (isLocked(current) || checkout.sending || verifying) return
@@ -243,7 +249,14 @@ export default function SaleScreen() {
   }
 
   // Phím tắt luôn dùng bản mới nhất của openPayment (tab, trạng thái gửi đổi liên tục) mà không phải gắn lại listener.
-  const onPayKey = useEffectEvent(openPayment)
+  const onPayKey = useEffectEvent((key: PayKey) => {
+    // F7 / F8 / F9 = chọn thẳng hình thức (ô Hình thức TT đổi theo) rồi thanh toán; hình thức đó không dùng được → nhắc chọn.
+    const o = payOptionForKey(payOptions, key)
+    if (!o) return requirePayMethod()
+    setTabPayMethod(activeTab(useCart.getState()).id, o.value)
+    setPayFlag(null)
+    void openPayment(payModeOf(o.kind))
+  })
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'F2') {
@@ -252,9 +265,9 @@ export default function SaleScreen() {
       } else if (e.key === 'F4') {
         e.preventDefault()
         customerRef.current?.focus()
-      } else if (e.key === 'F9' || e.key === 'F8' || e.key === 'F7') {
+      } else if (isPayKey(e.key)) {
         e.preventDefault()
-        void onPayKey(e.key === 'F8' ? 'split' : e.key === 'F7' ? 'qr' : 'cash')
+        onPayKey(e.key)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -280,12 +293,19 @@ export default function SaleScreen() {
       { value: '__split', label: 'Đa hình thức', kind: 'split', off: false },
     ]
   }, [boot.data, qrOff])
-  // Mặc định Tiền mặt như màn cũ (danh sách của kế toán có thể xếp Chuyển khoản lên đầu).
-  const defaultPay = payOptions.find((o) => o.kind === 'cash')?.value ?? payOptions.find((o) => !o.off)?.value ?? ''
-  // Hình thức đã chọn bị khoá (cổng QR vừa báo chưa dùng được) → về mặc định.
-  const chosenPay = payOptions.find((o) => o.value === payMethod && !o.off) ? payMethod : defaultPay
-  const payKind = payOptions.find((o) => o.value === chosenPay)?.kind ?? 'cash'
-  const payByMethod = () => void openPayment(payKind === 'cash' ? 'cash' : payKind === 'qr' || payKind === 'transfer' ? 'qr' : 'split')
+  // [2026-12-11 Võ Hoàng] Không mặc định Tiền mặt nữa: hình thức bị khoá (cổng QR vừa báo chưa dùng được) cũng về trống, không tự chọn. (đóng góp)
+  const chosen = chosenPayOption(payOptions, tab.payMethod)
+  const chosenPay = chosen?.value ?? ''
+  const payMissing = payFlag?.tabId === tab.id && !chosen
+  function requirePayMethod() {
+    setPayFlag((f) => ({ tabId: activeTab(useCart.getState()).id, n: (f?.n ?? 0) + 1 }))
+    toast.error(PAY_METHOD_REQUIRED, { id: 'pay-method-required' })
+  }
+  // Ô vừa dựng lại (để nháy lại) → đưa con trỏ vào sau khi vẽ.
+  useEffect(() => {
+    if (payFlag) payMethodRef.current?.focus()
+  }, [payFlag])
+  const payByMethod = () => (chosen ? void openPayment(payModeOf(chosen.kind)) : requirePayMethod())
 
   // NT-BH-113: tên shop + SĐT (màn Cài đặt máy bán), logo + website (BH17); bill không in QR hoá đơn.
   const receiptShop = useReceiptStore()
@@ -298,10 +318,21 @@ export default function SaleScreen() {
   const receipt = checkout.result && receiptCtx ? buildReceipt(checkout.result.order, receiptCtx) : null
   // Bill Z in liền sau bill chính, cùng một lượt in (POS cũ).
   const zReceipt = checkout.result && receiptCtx ? buildZReceipt(checkout.result.order, receiptCtx) : null
-  const printBill = () => receipt && void printReceipt(zReceipt ? [receipt, zReceipt] : receipt)
+  const printBill = () => (receipt ? printReceipt(zReceipt ? [receipt, zReceipt] : receipt) : null)
   // NT-BH-034 (như POS cũ openPaidReceiptWithViettelReview): shop có plugin Viettel → thanh toán xong tự mở màn "Khách xuất hoá đơn".
   // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110: công tắc "kế toán phát hành hoá đơn" bật → không mở màn phát hành sau thanh toán (đóng góp)
   const afterPayEinvoice = afterPayEinvoiceOrder(checkout.result?.order, hasEinvoice() && !features.invoiceHold, einvoiceHandled)
+  // [2026-12-11 Võ Hoàng] Ớt Chuông — bán nhanh: tới màn kết quả (không còn bước hoá đơn) thì tự in bill; in xong tự đóng, về đơn mới.
+  // In lỗi / quá giờ → màn kết quả ở lại để bấm In bill. (đóng góp)
+  const autoPrint = useAutoPrint({
+    orderId: checkout.result?.order.id,
+    ready: !!checkout.result && !afterPayEinvoice && !!receipt,
+    print: printBill,
+    onDone: () => {
+      checkout.clearResult()
+      searchRef.current?.focus()
+    },
+  })
 
   // Khung tiền như màn cũ: Tiền hàng = giá gồm thuế × SL (trước giảm), Chiết khấu = khuyến mại + chiết khấu tay, Tổng = phải trả.
   const grossTotal = Math.round(tab.lines.reduce((s, l) => s + l.unitPrice * l.qty, 0))
@@ -309,7 +340,9 @@ export default function SaleScreen() {
   const promoCount = (promos.coreApplied?.length ?? 0) || (promos.outcome?.rows.length ?? 0)
   const canPay = ready && !locked && tab.lines.length > 0 && !verifying
   const payBlocked = !ready ? 'Đang tải giỏ hàng' : locked ? 'Hoá đơn đang chờ máy chủ xác nhận' : tab.lines.length === 0 ? 'Giỏ hàng trống' : verifying ? 'Đang kiểm tra tồn…' : ''
-  const header = headerData()
+  // [2026-12-11 Võ Hoàng] NGHIEM-THU — NT-BH-118: kế toán phát hành hoá đơn → menu không có "Kiểm tra gửi thuế" (đóng góp)
+  const rawHeader = headerData()
+  const header = rawHeader && features.invoiceHold ? withoutTaxMenu(rawHeader) : rawHeader
   const hasLegacyHeader = header !== null
 
   // Chọn hàng ở ô tìm (bấm dòng gợi ý / quét mã): hoá đơn đang chờ máy chủ thì không thêm; vượt tồn thì báo, không thêm.
@@ -354,7 +387,12 @@ export default function SaleScreen() {
                 now={now}
                 payOptions={payOptions}
                 payMethod={chosenPay}
-                onPayMethodChange={setPayMethod}
+                onPayMethodChange={(v) => {
+                  setTabPayMethod(tab.id, v || undefined)
+                  if (v) setPayFlag(null)
+                }}
+                payMethodRef={payMethodRef}
+                payMissing={payMissing ? payFlag!.n : 0}
                 qrOff={qrOff}
                 saleSource={tab.saleSource}
                 onSaleSourceChange={(code) => setSaleSource(tab.id, code)}
@@ -418,9 +456,11 @@ export default function SaleScreen() {
               payAmount={tab.exchange || brandPaid || ship ? payTotal : totals.total}
               ship={
                 features.shipCollect
-                  ? { payer: tab.ship?.payer ?? 'customer', amount: tab.ship?.amount ?? 0, disabled: locked || !!tab.exchange, onChange: (v) => setShip(tab.id, v) }
+                  ? { value: tab.ship, disabled: locked || !!tab.exchange, onChange: (v) => setShip(tab.id, v) }
                   : null
               }
+              // NT-BH-118: kế toán phát hành hoá đơn → nút "Hoá đơn" ghi thông tin nháp, gửi kèm đơn
+              invoiceDraft={features.invoiceHold ? { value: tab.einvoiceDraft, onChange: (d) => setInvoiceDraft(tab.id, d) } : null}
               voucherUses={vouchersApplied.uses}
               exchange={tab.exchange && { orderCode: tab.exchange.orderCode, credit }}
               saleTotal={totals.total}
@@ -485,7 +525,8 @@ export default function SaleScreen() {
         onEinvoiceHandled={setEinvoiceHandled}
         receipt={receipt}
         zReceipt={zReceipt}
-        onPrint={printBill}
+        onPrint={autoPrint.print}
+        printStatus={autoPrint.status}
         onResultClosed={() => searchRef.current?.focus()}
       />
     </div>

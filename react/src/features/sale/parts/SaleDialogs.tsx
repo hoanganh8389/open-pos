@@ -8,6 +8,7 @@ import { QrDialog } from '@/features/checkout/QrDialog'
 import { ResultDialog } from '@/features/checkout/ResultDialog'
 import { SplitDialog } from '@/features/checkout/SplitDialog'
 import type { useCheckout } from '@/features/checkout/useCheckout'
+import type { PrintStatus } from '@/features/checkout/autoPrint'
 import { VerifyDialog } from '@/features/checkout/VerifyDialog'
 import type { CartIssue } from '@/features/checkout/verifyCart'
 import { EinvoiceDialog } from '@/features/einvoice/EinvoiceDialog'
@@ -90,6 +91,8 @@ type CheckoutDialogsProps = {
   receipt: ComponentProps<typeof ResultDialog>['receipt']
   zReceipt: ComponentProps<typeof ResultDialog>['zReceipt']
   onPrint: () => void
+  /** Ớt Chuông: trạng thái in tự động của đơn ở màn kết quả (đang in / in lỗi). */
+  printStatus?: PrintStatus | null
   /** Đóng màn kết quả (giỏ đã dọn): đưa con trỏ về ô tìm hàng. */
   onResultClosed: () => void
 }
@@ -149,6 +152,7 @@ export function CheckoutDialogs(p: CheckoutDialogsProps) {
         receipt={p.receipt}
         zReceipt={p.zReceipt}
         onPrint={p.onPrint}
+        printStatus={p.printStatus ?? null}
         // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110: đơn chờ kế toán phát hành hoá đơn → không có nút Hoá đơn VAT (đóng góp)
         {...(checkout.result?.order.einvoiceHold
           ? {}

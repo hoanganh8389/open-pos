@@ -4,7 +4,7 @@ import { pageTabs } from '../legacy/pageTabs'
 import { MenuIcon } from './MenuIcon'
 import { openMenuItem } from './openPage'
 import { useKeepInViewport } from './keepInViewport'
-import type { HeaderMenuGroup, HeaderMenuItem, PosHeaderData } from './headerData'
+import { megaCols, type HeaderMenuGroup, type HeaderMenuItem, type PosHeaderData } from './headerData'
 
 // [2026-11-25 Võ Hoàng] Khối đầu trang màn bán dựng bằng React (thay HTML partial màn cũ chèn nguyên khối): logo, tên shop, thanh
 // menu chức năng, thẻ nhân viên. Dữ liệu từ vỏ WP (BOOT.header — cùng hàm dựng menu của POS cũ); DOM + lớp CSS y màn cũ
@@ -64,7 +64,7 @@ function MenuGroup({ group, open, onToggle, onDone }: GroupProps & { group: Head
         <div id={panelId} className="pos-compact-menu__group-items pos-compact-menu__group-items--mega"
           ref={(el) => {
             panelRef.current = el
-            cssVar('--mega-cols', group.cols)(el)
+            cssVar('--mega-cols', megaCols(group))(el)
           }}>
           {group.sections.map((s, i) => (
             <div key={`${s.title}-${i}`} className="pos-compact-menu__col">

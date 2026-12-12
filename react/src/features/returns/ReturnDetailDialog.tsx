@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import type { ReturnRow } from './returnRows'
 import { CONDITION_LABEL } from './returnErrors'
 import { ReturnTaxButtons } from '@/features/einvoice/TaxButtons'
+import { useFeatures } from '@/api/hooks'
 
 // Chi tiết phiếu hoàn (POS cũ #return-detail-modal ở pos-return-history.php): mã + giờ, đơn gốc, khách, SĐT, hàng hoàn
 // (mã, số lượng, tiền), số món, tổng tiền, lý do. Dữ liệu có sẵn trên dòng danh sách nên không gọi API. Thu ngân: phiếu
@@ -13,6 +14,7 @@ import { ReturnTaxButtons } from '@/features/einvoice/TaxButtons'
 
 export function ReturnDetailDialog({ row, onClose, onOpenOrder }: { row: ReturnRow | null; onClose: () => void; onOpenOrder: (orderId: string) => void }) {
   const r = row?.ret
+  const { invoiceHold } = useFeatures()
   return (
     <Dialog open={!!row} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-2xl">
@@ -71,7 +73,8 @@ export function ReturnDetailDialog({ row, onClose, onOpenOrder }: { row: ReturnR
               )}
             </div>
             <DialogFooter className="flex-wrap gap-2">
-              <ReturnTaxButtons returnId={r.id} returnCode={row.code} />
+              {/* [2026-12-11 Võ Hoàng] NGHIEM-THU — NT-BH-118: kế toán phát hành hoá đơn (BH17) → không nút điều chỉnh / gửi thuế (đóng góp) */}
+              {!invoiceHold && <ReturnTaxButtons returnId={r.id} returnCode={row.code} />}
               <Button variant="outline" onClick={() => onOpenOrder(row.orderId)}>
                 Xem đơn gốc
               </Button>

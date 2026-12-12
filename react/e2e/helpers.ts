@@ -2,8 +2,38 @@ import { expect, type Page } from '@playwright/test'
 
 // Thao tác dùng chung cho các bài kiểm màn bán hàng.
 
+/**
+ * [2026-12-11 Võ Hoàng] Hộp in giả: không có máy in khi chạy ngầm. Giữ HTML trang in (window.__printed). `print`:
+ * - 'fail' (mặc định): print() ném lỗi như máy không gọi được hộp in → màn kết quả Ở LẠI (bài kiểm cũ đọc được màn kết quả);
+ * - 'ok': print() chạy bình thường → máy bán tự in rồi đóng màn kết quả, về đơn mới (luồng thật, Ớt Chuông). (đóng góp)
+ */
+export async function stubPrint(page: Page, mode: 'fail' | 'ok') {
+  await page.addInitScript((m) => {
+    const w = window as unknown as { __printed?: string[]; __printMode?: string }
+    w.__printMode = m
+    if (w.__printed) return
+    w.__printed = []
+    const desc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow')!
+    Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+      get() {
+        const fw = desc.get!.call(this) as (Window & { __patched?: boolean }) | null
+        if (fw && !fw.__patched) {
+          fw.__patched = true
+          fw.print = () => {
+            w.__printed!.push(fw.document.documentElement.outerHTML)
+            if (w.__printMode === 'fail') throw new Error('e2e: không có máy in')
+            fw.dispatchEvent(new Event('afterprint'))
+          }
+        }
+        return fw
+      },
+    })
+  }, mode)
+}
+
 /** Mở màn bán hàng (kèm ?scenario=… nếu cần) và chờ danh mục sẵn sàng. */
-export async function openSale(page: Page, query = '') {
+export async function openSale(page: Page, query = '', opts: { print?: 'fail' | 'ok' } = {}) {
+  await stubPrint(page, opts.print ?? 'fail')
   await page.goto(`./${query}`)
   await expect(page.getByRole('combobox', { name: 'Tìm sản phẩm' })).toBeEnabled({ timeout: 30_000 })
   await expect(page.getByRole('tab').first()).toBeVisible()
@@ -12,7 +42,7 @@ export async function openSale(page: Page, query = '') {
 
 /**
  * Chờ thông tin ca bán (bootstrap). Danh mục có thể nạp ngay từ IndexedDB nên ô tìm sẵn sàng trước;
- * bấm F9 lúc này thì màn báo đúng "Chưa tải xong thông tin ca bán" — bài kiểm phải chờ như thu ngân chờ.
+ * bấm F7 lúc này thì màn báo đúng "Chưa tải xong thông tin ca bán" — bài kiểm phải chờ như thu ngân chờ.
  */
 export async function waitShift(page: Page) {
   // Kịch bản mất mạng: bootstrap không bao giờ về, màn báo lỗi kết nối thay cho thông tin ca.
@@ -27,9 +57,9 @@ export async function scan(page: Page, code: string) {
   await search.press('Enter')
 }
 
-/** F9 → (bấm mệnh giá nếu có) → Xác nhận. Trả về hộp kết quả nếu chốt được. */
+/** F7 → (bấm mệnh giá nếu có) → Xác nhận. Trả về hộp kết quả nếu chốt được. */
 export async function payCash(page: Page, amountButton?: string) {
-  await page.keyboard.press('F9')
+  await page.keyboard.press('F7')
   const dialog = page.getByRole('dialog', { name: 'Thanh toán tiền mặt' })
   // Giỏ có khuyến mãi mà chưa mở xem: bấm Thanh toán tự mở hộp chọn khuyến mãi trước (như POS cũ) → tiến hành thanh toán.
   const promoTable = page.getByRole('dialog', { name: 'Chọn quà tặng / giá khuyến mãi' })

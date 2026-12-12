@@ -767,6 +767,7 @@ paths:
                 name: { type: string }
                 amount: { $ref: '#/components/schemas/Vnd' }
                 method: { type: string, description: 'PaymentMethod.code (tiền mặt / chuyển khoản / thẻ)' }
+                orderId: { type: string, description: 'NT-BH-119: chỉ thu nợ đơn này (tối đa số đơn còn nợ); bỏ trống = chia đơn cũ trước' }
       responses:
         '200':
           description: Đã thu

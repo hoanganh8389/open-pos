@@ -209,6 +209,8 @@ a.pos-compact-input.pos-compact-input--attention {
 /* NT-BH-108: chip khách đang nợ */
 .pos-oc-foot__btn.pos-oc-foot__debt { border-color: #b45309; color: #b45309; background: #fffbeb; }
 .pos-oc-foot__btn.pos-oc-foot__debt:hover { background: #b45309; color: #fff; }
+/* [2026-12-11 Võ Hoàng] NT-BH-118: nút "Hoá đơn ✓" — đã có thông tin hoá đơn nháp */
+.pos-oc-foot__btn.is-active { border-color: var(--pos-c-primary); background: var(--pos-c-primary); color: #fff; }
 .pos-oc-foot__note { position: relative; }
 .pos-oc-foot__note textarea { flex: 1; min-height: 0; height: 100%; resize: none; padding-right: 26px; }
 .pos-oc-foot__note-expand {
@@ -230,13 +232,25 @@ a.pos-compact-input.pos-compact-input--attention {
 .pos-oc-foot__ship-payer {
   height: 22px; padding: 0 4px; border: 1px solid var(--pos-c-border); border-radius: 6px; background: #fff; color: var(--pos-c-text); font-size: 11.5px;
 }
+/* [2026-12-11 Võ Hoàng] Ớt Chuông: nút chọn Không ship / Khách trả / Shop trả + menu chọn */
+.pos-oc-foot__ship-pick { position: relative; display: inline-flex; }
+.pos-oc-foot__ship-payer { cursor: pointer; font-weight: 600; }
+.pos-oc-foot__ship-payer.is-set { border-color: var(--pos-c-primary); color: var(--pos-c-primary); }
+.pos-oc-foot__ship-menu {
+  position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column; min-width: 9.5rem; padding: 4px;
+  background: #fff; border: 1px solid var(--pos-c-border); border-radius: 8px; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+}
+.pos-oc-foot__ship-menu > button { text-align: left; padding: 5px 8px; border-radius: 6px; font-size: 12.5px; color: var(--pos-c-text); }
+.pos-oc-foot__ship-menu > button:hover { background: var(--pos-c-hover); }
+.pos-oc-foot__ship-menu > button[aria-checked='true'] { font-weight: 700; color: var(--pos-c-primary); }
 .pos-oc-foot__ship:disabled, .pos-oc-foot__ship-payer:disabled { background: rgba(0, 0, 0, 0.04); color: var(--pos-c-text-muted); }
 .pos-oc-foot__line.is-total { margin-top: 2px; padding-top: 3px; border-top: 1px solid var(--pos-c-border); }
 .pos-oc-foot__line.is-total span { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .pos-oc-foot__line.is-total strong { font-size: 22px; line-height: 1.1; color: var(--pos-c-primary-dark, var(--pos-c-primary)); font-variant-numeric: tabular-nums; }
 .pos-oc-foot__warn { margin: 0; font-size: 11.5px; color: var(--pos-c-danger, #dc2626); text-align: right; }
 .pos-oc-foot__actions { flex: 1 1 48%; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
-.pos-oc-foot__actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+/* [2026-12-11 Võ Hoàng] Ớt Chuông: Khuyến mãi rộng hết cột như Thanh toán (một nút thì một cột) */
+.pos-oc-foot__actions-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
 .pos-oc-foot__actions-row > button { min-height: 34px; width: 100%; }
 .pos-oc-foot__actions > button { min-height: 42px; width: 100%; }
 
@@ -258,3 +272,28 @@ main.pos-compact-panel--table > p[role='status'] { margin: 4px 12px 0; }
 }
 .pos-page-tab.is-alert .pos-page-tab__label { color: inherit !important; }
 @media (prefers-reduced-motion: reduce) { .pos-page-tab.is-alert { animation: none; background: #dc2626; color: #fff; } }
+
+/* [2026-12-11 Võ Hoàng] Màn bán ở màn nhỏ (768–1439px, khung cao theo nội dung): lưới lấp đầy chiều cao khung — bảng hàng nhận phần còn
+   lại, chân (khách / thanh toán) nằm sát đáy màn hình, không còn khoảng trống bên dưới. Nội dung cao hơn màn thì vẫn cuộn như cũ. (đóng góp) */
+@media (min-width: 768px) and (max-width: 1439px) {
+  .pos-compact-shell { display: flex; flex-direction: column; }
+  .pos-compact-shell > .pos-compact-shell__grid { flex: 1 0 auto; }
+}
+
+/* [2026-12-11 Võ Hoàng] Ô "Hình thức TT" chưa chọn mà bấm Thanh toán: viền đỏ + rung ngắn, dòng nhắc dưới ô; chọn rồi thì hết (đóng góp) */
+.pos-compact-field--payment .pos-compact-input.is-pay-missing,
+.pos-compact-field--payment .pos-compact-input.is-pay-missing:focus {
+  border-color: #dc2626; background-color: #fef2f2; color: #991b1b; box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.22);
+  animation: pos-pay-missing-shake 0.45s ease-in-out 1, pos-pay-missing-pulse 0.9s ease-in-out 2;
+}
+.pos-compact-field--payment { position: relative; }
+.pos-pay-method-msg {
+  position: absolute; left: 0; top: calc(100% + 2px); z-index: 20; white-space: nowrap; padding: 1px 6px; border-radius: 6px;
+  background: #fef2f2; border: 1px solid #fecaca; font-size: 11.5px; font-weight: 600; color: #dc2626;
+}
+@keyframes pos-pay-missing-shake {
+  0%, 100% { transform: translateX(0); } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); } 80% { transform: translateX(3px); }
+}
+@keyframes pos-pay-missing-pulse { 0%, 100% { box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.22); } 50% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0.35); } }
+@media (prefers-reduced-motion: reduce) { .pos-compact-field--payment .pos-compact-input.is-pay-missing { animation: none; } }

@@ -24,7 +24,7 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   'shop-theme': lazy(() => import('@/features/backoffice/ShopThemePage')),
   training: lazy(() => import('@/features/backoffice/TrainingPage')),
   // [2026-11-25 Võ Hoàng] giao dịch thanh toán (tab ghim), kiểm tra gửi thuế, cấu hình QR và bill
-  'einvoice-status': lazy(() => import('@/features/einvoice/TaxStatusPage')),
+  'einvoice-status': lazy(() => import('@/features/einvoice/TaxStatusRoute')), // NT-BH-118: tự đóng khi kế toán phát hành
   'qr-config': lazy(() => import('@/features/qrConfig/QrConfigPage')),
   // [2026-11-25 Võ Hoàng] kho: phiếu chuyển kho, nhật ký thay đổi, đề nghị chuyển kho, báo cáo chuyển kho nội bộ
   // [2026-12-02 Võ Hoàng] gộp thành màn "Chuyển kho"; tab 'transfer-requests' đã lưu từ trước vẫn mở màn gộp (đóng góp)

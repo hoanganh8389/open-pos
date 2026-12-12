@@ -31,10 +31,14 @@ type CartStore = cart.CartState & {
   setManualGiftQty: (tabId: string, lineId: string, qty: number) => void
   removeManualGift: (tabId: string, lineId: string) => void
   setSaleSource: (tabId: string, code: string | undefined) => void
+  /** Hình thức thanh toán của hoá đơn (undefined = chưa chọn). */
+  setPayMethod: (tabId: string, code: string | undefined) => void
   setExportReason: (tabId: string, code: string | undefined) => void
   setNote: (tabId: string, note: string) => void
   /** NT-BH-111: tiền ship của hoá đơn (undefined = bỏ). */
   setShip: (tabId: string, ship: cart.TabShip | undefined) => void
+  /** NT-BH-118: thông tin hoá đơn nháp (undefined / rỗng = bỏ). */
+  setInvoiceDraft: (tabId: string, draft: cart.TabInvoiceDraft | undefined) => void
   newTab: () => void
   /** [2026-12-10 Võ Hoàng] NT-BH-109: Ra đơn từ đơn online chờ — trả false khi đã đủ 10 hoá đơn. */
   openOnline: (fill: cart.OnlineFill) => boolean
@@ -71,9 +75,11 @@ export const useCart = create<CartStore>((set) => {
     setManualGiftQty: (id, lineId, qty) => apply((s, now) => cart.setManualGiftQty(s, id, lineId, qty, now)),
     removeManualGift: (id, lineId) => apply((s, now) => cart.removeManualGift(s, id, lineId, now)),
     setSaleSource: (id, code) => apply((s, now) => cart.setSaleSource(s, id, code, now)),
+    setPayMethod: (id, code) => apply((s, now) => cart.setPayMethod(s, id, code, now)),
     setExportReason: (id, code) => apply((s, now) => cart.setExportReason(s, id, code, now)),
     setNote: (id, note) => apply((s, now) => cart.setNote(s, id, note, now)),
     setShip: (id, ship) => apply((s, now) => cart.setShip(s, id, ship, now)),
+    setInvoiceDraft: (id, draft) => apply((s, now) => cart.setInvoiceDraft(s, id, draft, now)),
     newTab: () => apply((s, now) => cart.newTab(s, now)),
     openOnline: (fill) => {
       let ok = false

@@ -32,6 +32,14 @@ describe('danh mục lưu trên máy', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  it('cùng phiên bản: ghi lại giờ đồng bộ (lần cuối khớp máy chủ), mất mạng thì giữ giờ đó', async () => {
+    await loadCatalog(db, 'v1', () => Promise.resolve(snap('v1', ['A'])), () => 1000)
+    const r = await loadCatalog(db, 'v1', offline, () => 5000)
+    expect(r.savedAt).toBe(5000)
+    expect((await readCatalog(db))?.savedAt).toBe(5000)
+    expect((await loadCatalog(db, undefined, offline, () => 9000)).savedAt).toBe(5000)
+  })
+
   it('bản lưu trước khi có ô Gửi lên thuế: tải lại dù cùng phiên bản; mất mạng thì dùng tạm', async () => {
     const old = { ...snap('v1', ['A']), items: [{ id: 'A', sku: 'A', name: 'A', unitName: 'Hộp', price: 1000, taxRate: 8, groupCode: '', barcode: 'A' }] }
     await db.kv.put({ key: 'catalog.snapshot', value: { ...old, savedAt: 1 } })
