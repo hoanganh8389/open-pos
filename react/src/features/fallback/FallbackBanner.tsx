@@ -67,6 +67,8 @@ export function FallbackBanner() {
       <strong>{active ? 'Đang bán chế độ dự phòng' : 'Còn đơn dự phòng chưa gửi'}</strong>
       <span>
         {authExpired ? EXPIRED : 'API kế toán không phản hồi — đơn lưu trên máy và ở WP.'} {queue.length} đơn chờ gửi kế toán.
+        {/* [2026-12-09 11:43 PM Võ Hoàng] NGHIEM-THU — NT-BH-112 (W-11): đơn chỉ còn trên máy này tới khi gửi xong (đóng góp) */}
+        {queue.length > 0 && <> Không xoá dữ liệu trình duyệt, không đổi máy cho tới khi gửi xong.</>}
         {reserve !== null && active && <> Còn {reserve} số phiếu dự trữ{reserve <= POOL_WARN ? ' (sắp hết)' : ''}.</>}
       </span>
       <span className="ml-auto flex gap-1">
