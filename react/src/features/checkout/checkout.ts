@@ -42,7 +42,15 @@ export function precheck(tab: InvoiceTab, ctx: Pick<CheckoutContext, 'minTotal'>
   const noPrice = tab.lines.filter((l) => l.unitPrice <= 0 && l.product.variant !== 'internal' && l.product.sendTax !== false)
   if (noPrice.length > 0) return `${noPrice.map((l) => `${l.product.name} (${l.unit})`).join(', ')} chưa có giá ở cửa hàng — báo kế toán khai giá.`
   if (totals.total < ctx.minTotal) return `Tổng đơn phải từ ${formatVnd(ctx.minTotal)}đ.`
+  // [2026-12-12 Võ Hoàng] NT-BH-121: quà Z luôn đi kèm hàng khách mua ở bill chính (máy chủ chặn POS_BILLZ_NEED_MAIN) — báo sớm (đóng góp)
+  if (onlyZGifts(priced)) return 'Thêm hàng khách mua trước khi tặng quà Z.'
   return missingReason(tab, priced)
+}
+
+/** NT-BH-121: đơn có quà Z mà không có dòng hàng mua nào (đơn chỉ toàn quà / hàng 0đ). */
+export function onlyZGifts(priced?: PricedTab): boolean {
+  const lines = (priced?.lines ?? []).filter((l) => l.qty > 0)
+  return lines.some((l) => l.zBill) && !lines.some((l) => !l.gift && l.unitPrice > 0)
 }
 
 // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (C5 / C6) — lý do bắt buộc (đóng góp): dòng giảm tay, quà ngoài CTKM, quà chương trình thu ngân hạ dưới mức.

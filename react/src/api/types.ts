@@ -37,7 +37,8 @@ export type OrderCustomer = S['OrderCustomer']
 
 // Đơn bán
 export type ManualDiscount = S['ManualDiscount']
-export type OrderLineDraft = S['OrderLineDraft']
+// [2026-12-12 Võ Hoàng] NT-BH-121: `zBill` — dòng quà tách sang bill Z (module pos nhận từ 11/12, tài liệu 54); hợp đồng sinh chưa có trường này (đóng góp)
+export type OrderLineDraft = S['OrderLineDraft'] & { zBill?: boolean }
 export type PaymentDraft = S['PaymentDraft']
 export type OrderDraft = S['OrderDraft']
 export type OrderLine = S['OrderLine']
