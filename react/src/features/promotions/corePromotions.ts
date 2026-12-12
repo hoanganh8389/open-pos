@@ -121,6 +121,8 @@ export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Prod
   return { outcome, refs: { lines, gifts: giftRefs, policyRefs, ...(Object.keys(lots).length ? { lots } : {}) }, applied }
 }
 
+const OFFLINE_RETRY_MS = 15_000
+
 /** Core nhận tối đa 50 chương trình trong `policies`. */
 const MAX_POLICIES = 50
 
@@ -144,11 +146,14 @@ export function useCoreEvaluate(tab: InvoiceTab, branchCode: string | undefined,
   // Khoá theo phút: đổi phút là tính lại (chương trình theo khung giờ).
   const at = promoClock()
   const body = branchCode ? coreEvaluateBody(tab, branchCode, docDate, at, policies, saleSources) : null
-  return useQuery({
+  return useQuery<EvaluatedPromo>({
     queryKey: ['core-promotions', body],
     enabled: enabled && !!body && body.lines.length > 0,
     staleTime: 30_000,
     retry: false,
+    // [2026-12-12 Võ Hoàng] Kết quả lấy từ bản lưu lúc mất mạng → thử lại định kỳ; có mạng lại là Core tính lại, câu báo "mất mạng" tự tắt (đóng góp)
+    refetchInterval: (q) => (q.state.data?.offline ? OFFLINE_RETRY_MS : false),
+    refetchOnReconnect: 'always',
     queryFn: async ({ signal }): Promise<EvaluatedPromo> => {
       const b = body as Record<string, unknown>
       if (useFallback.getState().active) return (await recallPromo(b)) ?? noPromo()

@@ -147,9 +147,9 @@ export function ConnectionWarning({ bootError, catalog }: { bootError: boolean; 
     <div role="alert" className="pos-gift-approval-banner is-warning">
       {bootError
         ? catalog
-          ? `Không kết nối được máy chủ — đang dùng danh mục lưu trên máy (lưu lúc ${new Date(catalog.savedAt).toLocaleString('vi-VN')})`
+          ? `Không kết nối được máy chủ — đang dùng danh mục lưu trên máy (đồng bộ lần cuối lúc ${new Date(catalog.savedAt).toLocaleString('vi-VN')})`
           : 'Không kết nối được máy chủ — máy chưa có danh mục, cần có mạng ở lần mở đầu tiên'
-        : `Không tải được danh mục mới — đang bán theo bản lưu lúc ${new Date(catalog!.savedAt).toLocaleString('vi-VN')}`}
+        : `Không tải được danh mục mới — đang bán theo bản đồng bộ lần cuối lúc ${new Date(catalog!.savedAt).toLocaleString('vi-VN')}`}
     </div>
   )
 }

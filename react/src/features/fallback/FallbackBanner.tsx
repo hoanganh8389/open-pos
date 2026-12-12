@@ -9,6 +9,8 @@ import { POOL_WARN, useCodePool } from './codePool'
 // API kế toán; gửi được hết thì tự tắt chế độ dự phòng.
 
 const REPLAY_MS = 20_000
+/** Dự phòng tự bật, không còn đơn chờ: chu kỳ thử nối lại máy chủ (tải lại bootstrap; được là tắt dự phòng). */
+const PROBE_MS = 15_000
 const EXPIRED = 'Phiên đăng nhập hết hạn — tải lại trang (F5) để gửi đơn dự phòng.'
 
 export function FallbackBanner() {
@@ -20,6 +22,25 @@ export function FallbackBanner() {
   useEffect(() => {
     void load()
   }, [load])
+
+  // [2026-12-12 Võ Hoàng] Dự phòng tự bật mà không còn đơn chờ gửi: trước đây chỉ tắt khi bán được một đơn qua API hoặc tải lại
+  // trang → dải treo sau khi có mạng lại. Giờ thử nối máy chủ định kỳ + ngay khi trình duyệt báo có mạng (đóng góp)
+  const probing = active && !manual && !queue.length
+  useEffect(() => {
+    if (!probing) return
+    const probe = () => void qc.refetchQueries({ queryKey: ['bootstrap'] })
+    const t = setInterval(probe, PROBE_MS)
+    window.addEventListener('online', probe)
+    return () => {
+      clearInterval(t)
+      window.removeEventListener('online', probe)
+    }
+  }, [probing, qc])
+
+  // Tắt dự phòng → khuyến mại tính lại bằng Core (bỏ kết quả lưu lúc mất mạng và câu báo "kế toán kiểm lại khi gửi bù").
+  useEffect(() => {
+    if (!active) void qc.invalidateQueries({ queryKey: ['core-promotions'] })
+  }, [active, qc])
 
   useEffect(() => {
     if (!queue.length) return

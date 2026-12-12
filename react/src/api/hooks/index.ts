@@ -22,6 +22,8 @@ export function useBootstrap() {
       try {
         const data = await api.get<Bootstrap>('/pos/bootstrap', { branch: branch ?? undefined }, signal)
         void saveBootSnapshot(data, day)
+        // [2026-12-12 Võ Hoàng] Nối lại được máy chủ → tắt chế độ dự phòng tự bật (bật tay thì giữ; còn đơn chờ gửi thì vòng gửi bù tắt) (đóng góp)
+        useFallback.getState().noteSuccess()
         return data
       } catch (e) {
         if (signal.aborted || (e instanceof ApiError && !e.retryable && e.status !== 401)) throw e
@@ -32,8 +34,14 @@ export function useBootstrap() {
       }
     },
     staleTime: Infinity,
+    // [2026-12-12 Võ Hoàng] Không nối được máy chủ: tự thử lại định kỳ và ngay khi có mạng lại → nối được là dòng báo
+    // "Không kết nối được máy chủ" tự tắt, danh mục kiểm lại phiên bản (trước đây thử 2 lần rồi thôi, treo tới khi tải lại trang) (đóng góp)
+    refetchInterval: (q) => (q.state.status === 'error' || useFallback.getState().active ? BOOT_RETRY_MS : false),
+    refetchOnReconnect: 'always',
   })
 }
+
+const BOOT_RETRY_MS = 15_000
 
 /**
  * [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (C3 / C10, đóng góp): người đang đăng nhập được tặng quà / giảm ngoài CTKM (danh sách nhân viên
