@@ -1492,6 +1492,8 @@ export interface paths {
                         amount: components["schemas"]["Vnd"];
                         /** @description PaymentMethod.code (tiền mặt / chuyển khoản / thẻ) */
                         method: string;
+                        /** @description NT-BH-119: chỉ thu nợ đơn này (tối đa số đơn còn nợ); bỏ trống = chia đơn cũ trước */
+                        orderId?: string;
                     };
                 };
             };

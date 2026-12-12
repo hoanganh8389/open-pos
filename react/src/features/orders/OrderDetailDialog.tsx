@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Printer, QrCode, Undo2 } from 'lucide-react'
+import { HandCoins, Printer, QrCode, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatVnd, uuidv7 } from '@tgs/pos-core'
 import { ApiError, request } from '@/api/client'
@@ -24,6 +24,8 @@ import { ReturnDialog } from '@/features/returns/ReturnDialog'
 import { QrDialog } from '@/features/checkout/QrDialog'
 import { EinvoiceDialog } from '@/features/einvoice/EinvoiceDialog'
 import { SaleTaxButtons } from '@/features/einvoice/TaxButtons'
+import { CollectOrderDebtDialog } from './CollectOrderDebtDialog'
+import { debtCustomerId, orderDebtRemaining } from './orderDebt'
 
 // Chi tiết đơn (POS cũ: get_order_detail): dòng hàng kèm tiền giảm từng CTKM, bill Z, thanh toán; in lại; hoàn hàng;
 // chuyển dòng 0đ sang bill Z (một chiều, như POS cũ).
@@ -39,6 +41,7 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
   const [moving, setMoving] = useState<OrderLine | null>(null)
   const [qrOpen, setQrOpen] = useState(false)
   const [einvoiceOpen, setEinvoiceOpen] = useState(false)
+  const [collecting, setCollecting] = useState(false)
   // NT-BH-034: Viettel từ chối người mua / MST → mở lại màn hoá đơn kèm câu báo để sửa rồi gửi tiếp.
   const [einvoiceMsg, setEinvoiceMsg] = useState<string | undefined>(undefined)
   const o = preset ?? order.data
@@ -234,6 +237,12 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
                 <Button variant="outline" disabled={!can?.returnOrder} onClick={() => o && setReturning(o.id)}>
                   <Undo2 /> Hoàn hàng
                 </Button>
+                {/* [2026-12-11 Võ Hoàng] NGHIEM-THU — NT-BH-119: đơn còn nợ → thu nợ riêng đơn này (đóng góp) */}
+                {o && o.status === 'completed' && orderDebtRemaining(o) > 0 && debtCustomerId(o) && (
+                  <Button variant="outline" onClick={() => setCollecting(true)}>
+                    <HandCoins /> Thu nợ đơn này
+                  </Button>
+                )}
               </>
             )}
             <Button onClick={onClose}>Đóng</Button>
@@ -241,6 +250,7 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
         </DialogContent>
       </Dialog>
       <ReturnDialog orderId={returning} onClose={() => setReturning(null)} />
+      {collecting && o && <CollectOrderDebtDialog order={o} onClose={() => setCollecting(false)} />}
       <EinvoiceDialog
         order={einvoiceOpen && o && !invoiceHold ? o : null}
         {...(einvoiceMsg ? { message: einvoiceMsg } : {})}
