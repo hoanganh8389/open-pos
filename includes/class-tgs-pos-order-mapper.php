@@ -43,10 +43,13 @@ final class TGS_POS_Order_Mapper
             TGS_POS_Sale_Code::raise_bt_from_code($code);
         }
 
-        $catalog = self::catalog(array_map(static function ($l) { return (string) $l['sku']; }, array_merge($order['lines'] ?? [], $order['zBill']['lines'] ?? [])));
+        // [2026-12-12 Võ Hoàng] F2 — khớp mặt hàng theo item_id (định danh bất biến, STD-DATA-6), không có mới theo mã như cũ (đóng góp)
+        // Đổi mã hàng ở kế toán sau khi bán thì bản sao vẫn trỏ đúng mặt hàng; đơn / shop chưa có item_id chạy y như trước.
+        $all_lines = array_merge($order['lines'] ?? [], $order['zBill']['lines'] ?? []);
+        $catalog = self::catalog($all_lines);
         $missing = [];
-        foreach (array_merge($order['lines'] ?? [], $order['zBill']['lines'] ?? []) as $l) {
-            if (!isset($catalog[(string) $l['sku']])) $missing[] = (string) $l['sku'];
+        foreach ($all_lines as $l) {
+            if (!self::cat_of($l, $catalog)) $missing[] = (string) $l['sku'];
         }
         if ($missing) {
             // Như tiền kiểm L3 (IN-ITEM-*): mã lạ không tự tạo mặt hàng, trả lỗi để còn sửa.
@@ -128,7 +131,7 @@ final class TGS_POS_Order_Mapper
             'parent_role' => 'sale',
         ];
         $items = [];
-        foreach ($order['lines'] ?? [] as $l) $items[] = self::item($l, 'export', $catalog[(string) $l['sku']], $user_id);
+        foreach ($order['lines'] ?? [] as $l) $items[] = self::item($l, 'export', self::cat_of($l, $catalog), $user_id);
 
         if (!empty($order['zBill']['lines'])) {
             $zcode = (string) ($order['zBill']['code'] ?? $code . 'Z');
@@ -164,7 +167,7 @@ final class TGS_POS_Order_Mapper
                 'local_ledger_total_amount' => 0,
                 'parent_role' => 'zsale',
             ];
-            foreach ($order['zBill']['lines'] as $l) $items[] = self::item($l + ['isGift' => true], 'zexport', $catalog[(string) $l['sku']], $user_id);
+            foreach ($order['zBill']['lines'] as $l) $items[] = self::item($l + ['isGift' => true], 'zexport', self::cat_of($l, $catalog), $user_id);
         }
 
         $person = self::person_row($customer, $user_id);
@@ -366,19 +369,67 @@ final class TGS_POS_Order_Mapper
         ];
     }
 
-    /** Danh mục WP theo mã (local_product_name_id = global_product_name_id như POS cũ). */
-    private static function catalog(array $skus)
+    /**
+     * Danh mục WP cho các dòng đơn (local_product_name_id = global_product_name_id như POS cũ).
+     * Trả ['item' => item_id → dòng, 'sku' => mã → dòng]. Tra item_id chỉ khi website đã có cột (migration 2026_11_09_000100
+     * của tgs_shop_management); một item_id nhiều dòng (mã con HSD…) thì lấy mã gốc (không có mã cha), id nhỏ nhất.
+     */
+    private static function catalog(array $lines)
     {
         global $wpdb;
-        $skus = array_values(array_unique(array_filter($skus)));
-        if (!$skus) return [];
+        $out = ['item' => [], 'sku' => []];
+        $skus = array_values(array_unique(array_filter(array_map(static function ($l) { return (string) ($l['sku'] ?? ''); }, $lines))));
+        $ids = array_values(array_unique(array_filter(array_map(static function ($l) { return (string) ($l['itemId'] ?? ''); }, $lines))));
         // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] SW1-10 — D002-7: chỉ đổi tên bảng qua tgs_catalog_table() (cờ global = bảng mạng như cũ; chủ chốt 23/11 sửa đường thanh toán).
         $t = defined('TGS_TABLE_GLOBAL_PRODUCT_NAME') ? tgs_catalog_table('product') : tgs_catalog_table('product');
-        $ph = implode(',', array_fill(0, count($skus), '%s'));
-        $rows = $wpdb->get_results($wpdb->prepare("SELECT global_product_name_id, global_product_sku, global_product_is_tracking, global_product_is_kct FROM {$t} WHERE global_product_sku IN ({$ph})", $skus));
-        $out = [];
-        foreach ((array) $rows as $r) $out[(string) $r->global_product_sku] = $r;
+        $has_item = $ids && self::has_item_id_column($t);
+        $cols = 'global_product_name_id, global_product_sku, global_product_is_tracking, global_product_is_kct' . ($has_item ? ', global_product_item_id' : '');
+        if ($skus) {
+            $ph = implode(',', array_fill(0, count($skus), '%s'));
+            foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT {$cols} FROM {$t} WHERE global_product_sku IN ({$ph})", $skus)) as $r) {
+                $out['sku'][(string) $r->global_product_sku] = $r;
+            }
+        }
+        if ($has_item) {
+            $ph = implode(',', array_fill(0, count($ids), '%s'));
+            $order_by = self::has_column($t, 'global_product_parent_sku')
+                ? "(global_product_parent_sku IS NULL OR global_product_parent_sku = '') DESC, global_product_name_id"
+                : 'global_product_name_id';
+            foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT {$cols} FROM {$t} WHERE global_product_item_id IN ({$ph}) ORDER BY {$order_by}", $ids)) as $r) {
+                $k = (string) $r->global_product_item_id;
+                if (!isset($out['item'][$k])) $out['item'][$k] = $r;
+            }
+        }
         return $out;
+    }
+
+    /** Dòng danh mục của một dòng đơn: theo item_id trước (mã cùng item_id thì giữ đúng dòng mã), không có thì theo mã. */
+    private static function cat_of(array $l, array $catalog)
+    {
+        $sku = (string) ($l['sku'] ?? '');
+        $id = (string) ($l['itemId'] ?? '');
+        $by_sku = $catalog['sku'][$sku] ?? null;
+        if ($id !== '') {
+            if ($by_sku && (string) ($by_sku->global_product_item_id ?? '') === $id) return $by_sku;
+            if (isset($catalog['item'][$id])) return $catalog['item'][$id];
+        }
+        return $by_sku;
+    }
+
+    private static function has_item_id_column($t)
+    {
+        return self::has_column($t, 'global_product_item_id');
+    }
+
+    private static function has_column($t, $col)
+    {
+        static $seen = [];
+        $k = $t . '.' . $col;
+        if (!isset($seen[$k])) {
+            global $wpdb;
+            $seen[$k] = !empty($wpdb->get_results($wpdb->prepare("SHOW COLUMNS FROM `{$t}` LIKE %s", $col)));
+        }
+        return $seen[$k];
     }
 
     /** Mã phiếu thu cố định theo id đơn (BTT + 8 số, chèn một chữ — 12 ký tự như POS cũ): gửi lại không đổi mã. */
