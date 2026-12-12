@@ -17,7 +17,8 @@ export type CoreEvaluate = {
   applied: { policyRef: { key: string; version: number; hash: string }; explain: string; quota?: { remaining: number } }[]
   skipped: { key: string; version?: number; reason: string }[]
   policyRefs: { key: string; version: number; hash: string; policyId: string }[]
-  gifts: { sku: string; itemId?: string; qty: number; policyRef: { key: string; version: number; line: 'gift' } }[]
+  /** NT-BH-121: `z` = quà mã đã tích Z ở chương trình BH18 → tách sang bill Z (không lên hoá đơn). */
+  gifts: { sku: string; itemId?: string; qty: number; z?: true; policyRef: { key: string; version: number; line: 'gift' } }[]
   // [2026-11-29 02:30 AM Võ Hoàng] NGHIEM-THU — NT-BH-064: dòng giảm theo lô / HSD — Core trả lô được giảm (lots) và lô dự kiến cả dòng (plan) (đóng góp)
   discounts: { lineKey: string; sku: string; qty: number; amount: Vnd; lots?: LotPart[]; plan?: LotPart[]; policyRef: { key: string; version: number; line: 'discount' } }[]
   /** Chương trình quà lựa chọn chờ khách chọn quà (khuôn @2, NT-BH-049): chọn đủ `choose` món trong `options`. */
@@ -32,6 +33,8 @@ export type CorePendingChoice = { key: string; version: number; choose: number; 
 /** Chương trình của từng dòng giảm (theo lineId) và từng suất quà (theo khoá quà). */
 export type CoreRefs = {
   lines: Record<string, LinePolicyRef>; gifts: Record<string, LinePolicyRef>; policyRefs: PolicyRef[]
+  /** NT-BH-121: suất quà (khoá quà) tách sang bill Z theo chương trình. */
+  zGifts?: Record<string, true>
   /** NT-BH-064: dòng giảm theo lô — lô được giảm + lô dự kiến cả dòng, gửi nguyên lên máy chủ (ghi lô trên phiếu bán). */
   lots?: Record<string, { promoLots: LotPart[]; lotPlan: LotPart[] }>
 }
@@ -99,11 +102,14 @@ export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Prod
       else delete lots[d.lineKey]
     }
   }
+// [2026-12-12 Võ Hoàng] NT-BH-121: quà Z theo chương trình BH18 — chỉ quà, thu ngân không thao tác (đóng góp)
+  const zGifts: Record<string, true> = {}
   const giftRefs: Record<string, LinePolicyRef> = {}
   const gifts: PromoGift[] = r.gifts.map((g) => {
     const p = productBySku(g.sku)
     const key = coreGiftKey(g.policyRef.key, g.sku)
     giftRefs[key] = { key: g.policyRef.key, version: g.policyRef.version, line: 'gift' }
+    if (g.z) zGifts[key] = true
     const why = r.applied.find((a) => a.policyRef.key === g.policyRef.key)?.explain
     return {
       key, promoId: 0, promoName: why ?? g.policyRef.key, productId: 0, sku: g.sku, name: p?.name ?? g.sku,
@@ -118,7 +124,7 @@ export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Prod
   const used = new Set([...Object.values(lines), ...Object.values(giftRefs)].map((x) => x.key))
   const policyRefs = r.policyRefs.filter((p) => used.has(p.key)).map(({ key, version, hash }) => ({ key, version, hash }))
   const applied = r.applied.filter((a) => used.has(a.policyRef.key)).map((a) => ({ key: a.policyRef.key, explain: a.explain }))
-  return { outcome, refs: { lines, gifts: giftRefs, policyRefs, ...(Object.keys(lots).length ? { lots } : {}) }, applied }
+  return { outcome, refs: { lines, gifts: giftRefs, policyRefs, ...(Object.keys(lots).length ? { lots } : {}), ...(Object.keys(zGifts).length ? { zGifts } : {}) }, applied }
 }
 
 const OFFLINE_RETRY_MS = 15_000

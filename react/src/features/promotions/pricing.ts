@@ -39,6 +39,8 @@ export type PricedLine = {
   /** promotionId = 0: quà đổi điểm (giftKey lp:…). */
   /** [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D6): limitCut = quà bị hạ vì chương trình hết hạn mức số lượng quà (đóng góp). */
   gift?: { key: string; promotionId: number; promoName: string; sourceLineId?: string; cut?: PromoGift['cut']; entitled: number; manual?: number; limitCut?: boolean }
+  /** [2026-12-12 Võ Hoàng] NT-BH-121: quà của chương trình có mã tích Z → tách sang bill Z, không lên hoá đơn (gửi `zBill`) (đóng góp). */
+  zBill?: boolean
 }
 
 /** policyRefs: bản chính sách máy đã dùng để tính (PHASE-031), gửi kèm đơn. */
@@ -135,6 +137,7 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
       sendTax: sendsTax(product),
       promoDiscount: 0,
       ...(core?.gifts[g.key] ? { policyRef: core.gifts[g.key] } : {}),
+      ...(core?.zGifts?.[g.key] ? { zBill: true } : {}),
       gift: {
         key: g.key,
         promotionId: g.promoId,
@@ -265,6 +268,8 @@ export function draftLines(priced: PricedTab, giftWarehouse?: string | null): Or
           ...(l.gift.promotionId ? { promotionId: l.gift.promotionId } : {}),
           ...(l.gift.sourceLineId ? { giftSourceLineId: l.gift.sourceLineId } : {}),
           ...(giftWarehouse ? { warehouseCode: giftWarehouse } : {}),
+          // NT-BH-121: quà Z theo chương trình — máy chủ tách sang bill Z (mã đơn + Z), dòng sổ kho cờ không hoá đơn.
+          ...(l.zBill ? { zBill: true } : {}),
         }
       : {}),
   }))

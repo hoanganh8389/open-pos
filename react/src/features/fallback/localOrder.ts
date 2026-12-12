@@ -43,7 +43,8 @@ export function buildLocalOrder(draft: OrderDraft, priced: PricedTab, now = new 
         taxAmount: a.tax,
         promoDiscount: promo,
         promotions: [],
-        sendTax: m?.sendTax ?? true,
+        // [2026-12-12 Võ Hoàng] NT-BH-121: quà Z theo chương trình không lên hoá đơn → tách sang bill Z như máy chủ (đóng góp)
+        sendTax: (d as { zBill?: boolean }).zBill ? false : (m?.sendTax ?? true),
       }
     })
   // Bill Z theo ô Gửi lên thuế, cùng luật với server (core/zBill.ts).
