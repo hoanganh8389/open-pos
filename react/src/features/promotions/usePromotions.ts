@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import type { CoreApplied } from './corePromotions'
 import { computePromotions, policyRefsOf, type PromoOutcome } from '@tgs/pos-core'
-import { useBootstrap, usePromoLimits, usePromotionCatalog, useStock } from '@/api/hooks'
+import { useBootstrap, useGiftZ, usePromoLimits, usePromotionCatalog, useStock } from '@/api/hooks'
 import type { Product, PromotionCatalog } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
@@ -52,10 +52,13 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
   const filtered = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE && !!keys?.length, keys ?? undefined, boot.data?.saleSources)
   const current: EvaluatedPromo | undefined = keys === null ? full.data : keys.length ? filtered.data : NO_PROMOTIONS
   // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D5 / D6 / D8): phần còn lại của hạn mức SL quà / hàng được giảm; mất mạng dùng số đã biết (đóng góp).
+  const giftZ = useGiftZ()
   const limits = usePromoLimits(boot.data?.branch.code, KETOAN_MODULE).data
   const corePriced = useMemo(() => {
     if (!KETOAN_MODULE) return null
     const c = current ? coreOutcome(current, (sku) => bySkuCore.get(sku)) : null
+    // [2026-12-12 Võ Hoàng] NT-BH-121: công tắc tắt (Ớt Chuông) → không tách quà Z dù chương trình có mã Z (đóng góp)
+    if (c && !giftZ) delete c.refs.zGifts
     let priced = priceTab(tab, c?.outcome ?? null, (sku) => bySkuCore.get(sku), c?.refs)
     // NT-BH-088: kẹp theo hạn mức số lượng sau khi Core tính (trước voucher đổi điểm — voucher chia theo tiền sau khuyến mại).
     const limited = applyPromoLimits(priced, limits)
@@ -73,7 +76,7 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
     const outcome = c?.outcome ? { ...c.outcome, couponErrors: { ...c.outcome.couponErrors, ...voucherError } } : null
     const coreApplied = (c?.applied ?? []).filter((a) => !limited.dropped.includes(a.key))
     return { outcome, priced, coreApplied, offlineNote: offlinePromoNote(current?.offline), limitNote: promoLimitNote(limited.notes) }
-  }, [current, tab, bySkuCore, limits])
+  }, [current, tab, bySkuCore, limits, giftZ])
   const legacy = useLegacyTabPromotions(tab, products, !KETOAN_MODULE)
   if (corePriced) {
     const loading = full.isFetching || (!!keys?.length && filtered.isFetching)

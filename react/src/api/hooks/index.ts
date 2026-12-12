@@ -67,6 +67,11 @@ export function useFeatures(): { customerEdit: boolean; stockOthers: boolean; se
   }
 }
 
+// [2026-12-12 Võ Hoàng] NT-BH-121: công tắc BH17 "Tách quà Z theo chương trình" (bootstrap features.giftZ; máy chủ cũ không gửi = tắt) (đóng góp)
+export function useGiftZ(): boolean {
+  return (useBootstrap().data as { features?: { giftZ?: boolean } } | undefined)?.features?.giftZ === true
+}
+
 // Danh mục đầy đủ (lưu trên máy): features/catalog/useCatalog.ts.
 
 /**
