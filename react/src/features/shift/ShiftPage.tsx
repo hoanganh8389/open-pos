@@ -16,6 +16,7 @@ import { PageShell, Stat } from '@/shared/ui/page'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 import { shortTime } from '@/shared/ui/time'
 import { printReceipt } from '@/features/receipt/printReceipt'
+import { fallbackCloseNote, pendingFallback, useFallback } from '@/features/fallback/store'
 import { buildShiftReceipt } from './shiftReceipt'
 import { exportShiftStock } from './stockExport'
 
@@ -103,14 +104,30 @@ function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport
   const [busy, setBusy] = useState(false)
   const refresh = useRefreshAfterShift()
   const force = s.blockers.length > 0
+  // [2026-12-09 11:43 PM Võ Hoàng] NGHIEM-THU — NT-BH-112 (W-11): máy còn đơn bán lúc mất mạng chưa gửi về kế toán → chặn như
+  // việc dở: hiện số đơn + tổng tiền, bắt gửi bù trước; vẫn chốt thì phải ghi lý do (ghép vào ghi chú ca). (đóng góp)
+  const queue = useFallback((x) => x.queue)
+  const replaying = useFallback((x) => x.replaying)
+  const authExpired = useFallback((x) => x.authExpired)
+  const pending = pendingFallback(queue)
+  const mustReason = force || pending.count > 0
   const diff = counted === undefined ? undefined : counted - s.expectedCash
+
+  async function sendPending() {
+    const r = await useFallback.getState().replay()
+    if (r.sent) toast.success(`Đã gửi ${r.sent} đơn mất mạng về kế toán${r.left ? `, còn ${r.left}` : ''}.`)
+    else if (r.left) toast.error(useFallback.getState().authExpired ? 'Phiên đăng nhập hết hạn — tải lại trang (F5) rồi gửi lại.' : 'Chưa gửi được, kế toán vẫn chưa phản hồi.')
+    // Đơn vừa gửi vào ca đang mở (máy chủ xếp theo giờ nhận) → tải lại số liệu ca.
+    if (r.sent) await refresh()
+  }
 
   async function close() {
     if (counted === undefined) return toast.error('Nhập số tiền mặt đếm được trong két.')
-    if (force && !note.trim()) return toast.error('Còn việc dở trong ca: ghi lý do vẫn chốt.')
+    if (mustReason && !note.trim()) return toast.error(force ? 'Còn việc dở trong ca: ghi lý do vẫn chốt.' : 'Còn đơn mất mạng chưa gửi: gửi bù trước, hoặc ghi lý do vẫn chốt.')
     setBusy(true)
     try {
-      const body = { shiftId: s.id, countedCash: counted, ...(force ? { force: true } : {}), ...(note.trim() ? { note: note.trim() } : {}) }
+      const text = pending.count ? fallbackCloseNote(pending, note, formatVnd) : note.trim()
+      const body = { shiftId: s.id, countedCash: counted, ...(force ? { force: true } : {}), ...(text ? { note: text } : {}) }
       const { data } = await request<ShiftReport>('/pos/shifts/close', { method: 'POST', body, idempotencyKey: key })
       await refresh()
       onClosed(data)
@@ -135,6 +152,21 @@ function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport
           <p>Nên xử lý xong rồi mới chốt. Vẫn chốt thì ghi lý do bên dưới.</p>
         </div>
       )}
+      {pending.count > 0 && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive bg-destructive/10 p-3 text-sm" data-testid="shift-fallback-pending">
+          <p className="w-full font-medium">
+            Còn {pending.count} đơn bán lúc mất mạng chưa gửi về kế toán (tổng {formatVnd(pending.total)}).
+          </p>
+          <p className="w-full">
+            Ca này chưa tính các đơn đó — chốt bây giờ thì két dư đúng số tiền mặt của chúng, đơn sẽ vào ca sau. Gửi bù trước
+            rồi mới chốt; vẫn chốt thì ghi lý do bên dưới. Không xoá dữ liệu trình duyệt, không đổi máy cho tới khi gửi xong.
+            {authExpired && ' Phiên đăng nhập hết hạn — tải lại trang (F5) rồi gửi lại.'}
+          </p>
+          <Button size="sm" variant="outline" disabled={replaying} onClick={() => void sendPending()}>
+            {replaying ? 'Đang gửi…' : 'Gửi bù ngay'}
+          </Button>
+        </div>
+      )}
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
         <label className="text-sm">
           Tiền mặt đếm được
@@ -146,11 +178,11 @@ function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport
           </span>
         )}
         <label className="min-w-64 flex-1 text-sm">
-          {force ? 'Lý do vẫn chốt (bắt buộc)' : 'Ghi chú'}
+          {mustReason ? 'Lý do vẫn chốt (bắt buộc)' : 'Ghi chú'}
           <Input aria-label="Ghi chú chốt ca" className="mt-1" value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
-        <Button variant={force ? 'destructive' : 'default'} disabled={busy} onClick={() => void close()}>
-          {busy && <Loader2 className="animate-spin" />} {force ? 'Vẫn chốt ca' : 'Chốt ca'}
+        <Button variant={mustReason ? 'destructive' : 'default'} disabled={busy} onClick={() => void close()}>
+          {busy && <Loader2 className="animate-spin" />} {mustReason ? 'Vẫn chốt ca' : 'Chốt ca'}
         </Button>
         <StockExportButton by={s.cashier} />
       </div>
@@ -193,7 +225,7 @@ function ReportView({ report, onDone }: { report: ShiftReport; onDone: () => voi
               ? `Két thiếu ${formatVnd(-report.difference)}.`
               : `Két thừa ${formatVnd(report.difference)}.`}
         </strong>
-        {report.forced && ` Chốt khi còn việc dở: ${report.note}`}
+        {report.forced ? ` Chốt khi còn việc dở: ${report.note}` : report.note ? ` Ghi chú: ${report.note}` : ''}
       </div>
       <Summary s={report} />
       <div className="flex gap-2">
