@@ -19,6 +19,20 @@ export type QueuedOrder = { key: string; draft: OrderDraft; order: Order; wpSave
 /** [2026-12-01 01:50 PM Võ Hoàng] NT-BH-077: kết quả một lượt gửi bù — số đơn gửi được, còn lại, số đơn máy chủ nhận nhưng chờ quản lý duyệt (biên nhận). */
 export type ReplayResult = { sent: number; left: number; pending: number; reasons: string[] }
 
+/**
+ * [2026-12-09 11:43 PM Võ Hoàng] NGHIEM-THU — NT-BH-112 (W-11): đơn dự phòng còn trên máy, chưa gửi về kế toán — số đơn + tổng
+ * tiền. Máy chủ xếp đơn vào ca theo giờ NHẬN (ca đang mở lúc gửi bù), nên chốt ca khi còn đơn này thì ca thiếu đơn, két dư
+ * đúng số tiền mặt của chúng (trái luật "POS không nợ, không dư") → màn Chốt ca chặn, dải dự phòng nhắc giữ máy. (đóng góp)
+ */
+export function pendingFallback(queue: QueuedOrder[]): { count: number; total: number } {
+  return { count: queue.length, total: queue.reduce((t, q) => t + (Number(q.order?.total) || 0), 0) }
+}
+
+/** NT-BH-112: lý do chốt ca khi còn đơn dự phòng — ghép số đơn / tổng tiền vào ghi chú ca (máy chủ nhận tối đa 500 ký tự). */
+export function fallbackCloseNote(p: { count: number; total: number }, reason: string, money: (n: number) => string): string {
+  return `Còn ${p.count} đơn mất mạng chưa gửi kế toán (${money(p.total)}): ${reason.trim()}`.slice(0, 500)
+}
+
 type FallbackState = {
   active: boolean
   /** NT-BH-077 (L6): gửi bù bị 401 mà không xin lại được phiên → dải báo "tải lại trang (F5)". */
