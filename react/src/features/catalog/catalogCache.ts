@@ -36,8 +36,13 @@ export async function loadCatalog(
   // Bản lưu trước khi có ô Biến thể / Gửi lên thuế (mã số cha – con, 10/11) thì tải lại dù cùng phiên bản: thiếu ô thì
   // hàng Nội bộ bị tính giá thường và bill Z tách sai. Tải không được thì vẫn dùng tạm (stale).
   const shapeOk = !cached || cached.items.length === 0 || 'sendTax' in cached.items[0]!
-  if (cached && shapeOk && (knownVersion === undefined || cached.version === knownVersion)) {
-    return { ...cached, source: 'cache' }
+  if (cached && shapeOk && knownVersion === undefined) return { ...cached, source: 'cache' }
+  if (cached && shapeOk && cached.version === knownVersion) {
+    // [2026-12-12 Võ Hoàng] Máy chủ vừa xác nhận bản lưu còn đúng phiên bản → ghi giờ đồng bộ (savedAt = lần cuối khớp máy chủ),
+    // để dòng báo mất mạng hiện giờ đồng bộ gần nhất chứ không phải ngày danh mục đổi lần cuối (đóng góp)
+    const synced: Stored = { ...cached, savedAt: now() }
+    await db.kv.put({ key: KEY, value: synced }).catch(() => undefined)
+    return { ...synced, source: 'cache' }
   }
   try {
     const fresh = await fetchSnapshot()
