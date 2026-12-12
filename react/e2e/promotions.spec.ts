@@ -141,7 +141,7 @@ test.describe('khuyến mãi', () => {
     await openSale(page)
     await scan(page, SKU.biomil400)
     await setQty(page, SKU.biomil400, 2)
-    await page.keyboard.press('F9')
+    await page.keyboard.press('F7')
     const table = page.getByRole('dialog', { name: 'Chọn quà tặng / giá khuyến mãi' })
     await expect(table).toBeVisible()
     await expect(table).toContainText('dòng khuyến mãi')
