@@ -177,3 +177,9 @@ a.pos-compact-input.pos-compact-input--attention {
 }
 @keyframes pos-pay-missing-pulse { 0%, 100% { box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.22); } 50% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0.35); } }
 @media (prefers-reduced-motion: reduce) { .pos-compact-field--payment .pos-compact-input.is-pay-missing { animation: none; } }
+/* [2026-12-11 Võ Hoàng] Màn bán ở màn nhỏ (768–1439px, khung cao theo nội dung): lưới lấp đầy chiều cao khung — bảng hàng nhận phần còn
+   lại, chân (khách / thanh toán) nằm sát đáy màn hình, không còn khoảng trống bên dưới. Nội dung cao hơn màn thì vẫn cuộn như cũ. (đóng góp) */
+@media (min-width: 768px) and (max-width: 1439px) {
+  .pos-compact-shell { display: flex; flex-direction: column; }
+  .pos-compact-shell > .pos-compact-shell__grid { flex: 1 0 auto; }
+}
