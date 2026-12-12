@@ -26,7 +26,7 @@ import { usePromoTableRows } from '@/features/promotions/usePromoTableRows'
 import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { useAutoPrint } from '@/features/checkout/autoPrint'
-import { PAY_METHOD_REQUIRED, chosenPayOption, payModeOf, payOptionForKey, type PayMode } from './payMethod'
+import { PAY_METHOD_REQUIRED, chosenPayOption, isPayKey, payModeOf, payOptionForKey, type PayKey, type PayMode } from './payMethod'
 import { applyShopVouchers, voucherCodes } from '@/features/voucher/shopVoucher'
 import { LegacyCartTable } from './legacy/LegacyCartTable'
 import { LegacyPageTabs } from './legacy/LegacyHeader'
@@ -52,7 +52,7 @@ import { useFallback } from '@/features/fallback/store'
 //   chân = khách hàng (3 nút tra cứu, Mã KH / Tên KH / Địa chỉ / MST / Email) + ghi chú tổng + khung thanh toán (Khuyến mãi,
 //          Thanh toán). CSS là CSS của màn cũ (src/assets/css/pos-*.css), giao diện shop (Mèo Thần Tài…) theo vỏ WP.
 // Logic giữ nguyên màn mới (nối module pos của kế toán): kiểm giỏ, khuyến mại Core, điểm, đổi hàng, QR, bán dự phòng.
-// Phím: F2 về ô tìm hàng, F4 tìm khách, F7 QR chuyển khoản, F8 nhiều hình thức, F9 tiền mặt (như màn mới).
+// Phím: F2 về ô tìm hàng, F4 tìm khách; F7 tiền mặt, F8 chuyển khoản / QR, F9 nhiều hình thức (theo thứ tự ô Hình thức TT).
 // Phần giao diện tách ở parts/ (hàng ô đầu màn, dải báo, khối khách, khung thanh toán, hộp thoại) — chỉ nhận dữ liệu và trả sự kiện;
 // trạng thái và logic bán (kiểm giỏ, khuyến mãi, thanh toán) nằm hết ở đây. Nút / ô / bảng dùng khối dựng chung shared/ui/pos.
 
@@ -179,7 +179,7 @@ export default function SaleScreen() {
   }, [checkout])
 
   async function openPayment(mode: PayMode = 'cash') {
-    // Đọc giỏ ngay trong store, không lấy theo lần vẽ gần nhất: quét mã rồi bấm F9 liền thì React có thể
+    // Đọc giỏ ngay trong store, không lấy theo lần vẽ gần nhất: quét mã rồi bấm F7 liền thì React có thể
     // chưa kịp vẽ lại, giỏ "cũ" còn trống → báo nhầm "Giỏ hàng trống" (bắt được khi chạy e2e 30/10).
     const current = activeTab(useCart.getState())
     if (isLocked(current) || checkout.sending || verifying) return
@@ -249,8 +249,8 @@ export default function SaleScreen() {
   }
 
   // Phím tắt luôn dùng bản mới nhất của openPayment (tab, trạng thái gửi đổi liên tục) mà không phải gắn lại listener.
-  const onPayKey = useEffectEvent((key: 'F9' | 'F8' | 'F7') => {
-    // F9 / F7 / F8 = chọn thẳng hình thức (ô Hình thức TT đổi theo) rồi thanh toán; hình thức đó không dùng được → nhắc chọn.
+  const onPayKey = useEffectEvent((key: PayKey) => {
+    // F7 / F8 / F9 = chọn thẳng hình thức (ô Hình thức TT đổi theo) rồi thanh toán; hình thức đó không dùng được → nhắc chọn.
     const o = payOptionForKey(payOptions, key)
     if (!o) return requirePayMethod()
     setTabPayMethod(activeTab(useCart.getState()).id, o.value)
@@ -265,7 +265,7 @@ export default function SaleScreen() {
       } else if (e.key === 'F4') {
         e.preventDefault()
         customerRef.current?.focus()
-      } else if (e.key === 'F9' || e.key === 'F8' || e.key === 'F7') {
+      } else if (isPayKey(e.key)) {
         e.preventDefault()
         onPayKey(e.key)
       }

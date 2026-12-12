@@ -21,7 +21,7 @@ export function VerifyDialog({ changes, blockers, onClose, onRemoveBlocked }: Pr
         <DialogHeader>
           <DialogTitle>{blockers.length ? 'Có hàng không bán được' : 'Giỏ vừa được cập nhật theo tồn & giá mới nhất'}</DialogTitle>
           <DialogDescription>
-            {blockers.length ? 'Bỏ các dòng dưới đây rồi thanh toán lại.' : 'Kiểm tra lại rồi bấm thanh toán (F9) lần nữa.'}
+            {blockers.length ? 'Bỏ các dòng dưới đây rồi thanh toán lại.' : 'Kiểm tra lại rồi bấm thanh toán (F7 / F8 / F9) lần nữa.'}
           </DialogDescription>
         </DialogHeader>
 

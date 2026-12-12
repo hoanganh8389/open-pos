@@ -20,7 +20,7 @@ type Props = {
   debtAllowed?: boolean
   /** Khách đang gắn vào hoá đơn (ghi nợ cần tên + SĐT; khách lẻ nhập ngay trong hộp). */
   customer?: { name: string; phone: string } | undefined
-  /** Khách trả bằng nhiều hình thức: chuyển sang hộp chia tiền (F8). */
+  /** Khách trả bằng nhiều hình thức: chuyển sang hộp chia tiền (F9). */
   onSwitchToSplit?: () => void
 }
 
@@ -142,7 +142,7 @@ export function CashDialog({ open, onOpenChange, total, onConfirm, onSwitchToSpl
             </Button>
             {onSwitchToSplit && (
               <Button type="button" variant="outline" onClick={onSwitchToSplit}>
-                Nhiều hình thức (F8)
+                Nhiều hình thức (F9)
               </Button>
             )}
             <Button type="submit" disabled={!enough && !debtReady}>
