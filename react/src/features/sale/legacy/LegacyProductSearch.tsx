@@ -4,6 +4,7 @@ import { useStock } from '@/api/hooks'
 import type { Product } from '@/api/types'
 import { buildCatalogIndex, findExact, searchCatalog } from '@/features/catalog/searchCatalog'
 import { useCatalog } from '@/features/catalog/useCatalog'
+import { zSuffix } from '@/features/cart/stockZ'
 import { PosButton, PosInput, PosTable, PosTableEmptyCell } from '@/shared/ui/pos'
 
 // Ô "Tìm sản phẩm" giống màn POS cũ (pos-compact-searchbox + bảng gợi ý pos-compact-search-dropdown): bảng 7 cột STT / Mã hàng /
@@ -23,6 +24,7 @@ export function LegacyProductSearch({ onSelect, onNotFound, disabled, ref }: Pro
   const results = useMemo(() => searchCatalog(index, deferredQ), [index, deferredQ])
   const stock = useStock(open ? results.map((p) => p.sku) : [])
   const available = (sku: string) => stock.data?.find((s) => s.sku === sku)?.available
+  const levelOf = (sku: string) => stock.data?.find((s) => s.sku === sku)
 
   function close() {
     setQ('')
@@ -143,6 +145,8 @@ export function LegacyProductSearch({ onSelect, onNotFound, disabled, ref }: Pro
                     <td data-search-key="unit">{p.unitName}</td>
                     <td data-search-key="stock" className={qty !== undefined && qty <= 0 ? 'text-red-600 font-semibold' : ''}>
                       {qty === undefined ? '…' : qty}
+                      {/* NT-BH-122: phần không hoá đơn */}
+                      {zSuffix(levelOf(p.sku)) && <small className="pos-stock-z" title="Tồn không hoá đơn — chỉ dùng cho quà Z">{zSuffix(levelOf(p.sku))}</small>}
                     </td>
                     <td data-search-key="price" className="text-right">
                       {formatVnd(p.price)}

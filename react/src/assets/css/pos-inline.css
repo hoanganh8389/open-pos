@@ -4797,3 +4797,6 @@
             max-width: calc(100vw - 10px);
         }
     }
+
+/* NT-BH-122: phần tồn không hoá đơn (Z) cạnh số tồn có hoá đơn — "4 (+6 Z)" */
+.pos-stock-z { margin-left: 2px; font-size: 0.8em; color: #64748b; white-space: nowrap; }

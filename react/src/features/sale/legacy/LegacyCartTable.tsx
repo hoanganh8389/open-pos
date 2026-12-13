@@ -8,6 +8,7 @@ import { PosIconButton, PosSelect, PosTable, PosTableEmptyCell, PosTableWrap } f
 import { isManualGiftKey, type PricedTab } from '@/features/promotions/pricing'
 import { heldQtyBySku, isLocked, type CartLine } from '@/features/cart/cartLogic'
 import { useActiveTab, useCart } from '@/features/cart/store'
+import { zSuffix, zUnits } from '@/features/cart/stockZ'
 import { ReasonDialog } from './ReasonDialog'
 
 // Bảng hàng giống màn POS cũ (#pos-compact-cart-table, 13 cột: STT · Mã hàng · Tên hàng · SL · ĐVT · Đơn giá · SL tồn · Thuế(%) ·
@@ -34,7 +35,8 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
   const tabs = useCart((s) => s.tabs)
   const held = useMemo(() => heldQtyBySku({ tabs, activeId: tab.id }, tab.id), [tabs, tab.id])
   const stock = useStock([...new Set(tab.lines.map((l) => l.product.sku))])
-  const availableOf = (sku: string) => stock.data?.find((s) => s.sku === sku)?.available
+  const levelOf = (sku: string) => stock.data?.find((s) => s.sku === sku)
+  const availableOf = (sku: string) => levelOf(sku)?.available
   const locked = isLocked(tab)
 
   // Tiền từng dòng (đã áp khuyến mãi) tính trước, để dòng tổng hợp cộng được trước khi vẽ.
@@ -149,6 +151,8 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
         </td>
         <td data-cell-key="stock" title={otherBase > 0 ? `Các hoá đơn khác đang giữ ${otherBase} ${l.product.unitName}` : undefined}>
           {canSell === undefined ? <span>…</span> : <span className={l.qty > canSell ? 'text-red-600 font-semibold' : undefined}>{canSell}</span>}
+          {/* NT-BH-122: tồn trên là tồn có hoá đơn; phần không hoá đơn hiện nhỏ bên cạnh */}
+          {zUnits(levelOf(l.product.sku), l.ratio) > 0 && <small className="pos-stock-z" title="Tồn không hoá đơn — chỉ dùng cho quà Z, hàng bán phải có hoá đơn đầu vào">{zSuffix(levelOf(l.product.sku), l.ratio)}</small>}
           {otherBase > 0 && <span className="pos-stock-held">(−{otherBase})</span>}
         </td>
         {/* [2026-11-28 09:20 PM Võ Hoàng] Hiện thuế suất đã khai (giá đã gồm thuế) — thử giao diện 28/11 thấy cột trống khó đối chiếu (đóng góp) */}
