@@ -28,7 +28,8 @@ export type LoyaltyVoucherDto = S['LoyaltyVoucher']
 export type PromotionPolicy = S['PromotionPolicy']
 export type PromotionSelection = S['PromotionSelection']
 export type CatalogSnapshot = S['CatalogSnapshot']
-export type StockLevel = S['StockLevel']
+// NT-BH-122: available = tồn có hoá đơn (bán được cho dòng hàng bán); total = tồn tổng; z = phần không hoá đơn. Máy chủ cũ không trả total / z.
+export type StockLevel = S['StockLevel'] & { total?: number; z?: number }
 
 // Khách hàng
 export type Customer = S['Customer']
