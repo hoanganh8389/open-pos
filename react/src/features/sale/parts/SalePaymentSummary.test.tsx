@@ -59,3 +59,16 @@ describe('NT-BH-111 — ô Tiền ship theo công tắc', () => {
     expect(screen.getByLabelText('Tiền ship')).toBeDisabled()
   })
 })
+
+// [2026-12-14 Võ Hoàng] NT-BH-118 trên main: công tắc BH17 invoiceHold tắt (TGS) → không có nút "Hoá đơn" nháp (đóng góp)
+describe('NT-BH-118 — nút Hoá đơn (nháp) theo công tắc', () => {
+  it('công tắc tắt: không có nút', () => {
+    render(<SalePaymentSummary {...props({ invoiceDraft: null })} />)
+    expect(screen.queryByTestId('invoice-draft-btn')).toBeNull()
+  })
+
+  it('công tắc bật: có nút; đã có nháp thì ghi "Hoá đơn ✓"', () => {
+    render(<SalePaymentSummary {...props({ invoiceDraft: { value: { taxCode: '0101234567' }, customer: undefined, onChange: vi.fn() } })} />)
+    expect(screen.getByTestId('invoice-draft-btn')).toHaveTextContent('Hoá đơn ✓')
+  })
+})

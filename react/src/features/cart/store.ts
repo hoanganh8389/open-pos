@@ -37,6 +37,8 @@ type CartStore = cart.CartState & {
   setNote: (tabId: string, note: string) => void
   /** NT-BH-111: tiền ship của hoá đơn (undefined = bỏ). */
   setShip: (tabId: string, ship: cart.TabShip | undefined) => void
+  /** NT-BH-118: thông tin hoá đơn nháp (undefined / rỗng = bỏ). */
+  setInvoiceDraft: (tabId: string, draft: cart.TabInvoiceDraft | undefined) => void
   newTab: () => void
   /** [2026-12-10 Võ Hoàng] NT-BH-109: Ra đơn từ đơn online chờ — trả false khi đã đủ 10 hoá đơn. */
   openOnline: (fill: cart.OnlineFill) => boolean
@@ -77,6 +79,7 @@ export const useCart = create<CartStore>((set) => {
     setExportReason: (id, code) => apply((s, now) => cart.setExportReason(s, id, code, now)),
     setNote: (id, note) => apply((s, now) => cart.setNote(s, id, note, now)),
     setShip: (id, ship) => apply((s, now) => cart.setShip(s, id, ship, now)),
+    setInvoiceDraft: (id, draft) => apply((s, now) => cart.setInvoiceDraft(s, id, draft, now)),
     newTab: () => apply((s, now) => cart.newTab(s, now)),
     openOnline: (fill) => {
       let ok = false

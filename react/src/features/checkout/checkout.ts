@@ -1,7 +1,7 @@
 import { CORE_VERSION, formatVnd, type Vnd } from '@tgs/pos-core'
 import { ApiError } from '@/api/client'
 import type { OrderDraft, PaymentDraft } from '@/api/types'
-import { cleanReason, MANUAL_REASON_MAX, shipCollectAmount, tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
+import { cleanInvoiceDraft, cleanReason, MANUAL_REASON_MAX, shipCollectAmount, tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
 import { draftLines, isManualGiftKey, selectionsOf, type PricedLine, type PricedTab } from '@/features/promotions/pricing'
 import { returnErrorMessage } from '@/features/returns/returnErrors'
 import { promoQuotaMessage } from './promoQuota'
@@ -23,6 +23,8 @@ export type CheckoutContext = {
   saleSource?: string
   /** [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: công tắc tiền ship thu hộ (bootstrap.features.shipCollect) (đóng góp). */
   shipCollect?: boolean
+  /** [2026-12-11 Võ Hoàng] NGHIEM-THU — NT-BH-118: công tắc kế toán phát hành hoá đơn (bootstrap.features.invoiceHold) — bật thì gửi kèm hoá đơn nháp (đóng góp). */
+  invoiceHold?: boolean
 }
 
 /** Ngày bán theo giờ máy (yyyy-mm-dd), không theo UTC: bán 23h30 vẫn là ngày hôm đó. */
@@ -158,6 +160,8 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
     ...(tab.note ? { note: tab.note } : {}),
     // NT-BH-111: khách trả ship → gửi kèm (không vào clientTotal); shop trả ship / đổi hàng / công tắc tắt → không gửi.
     ...(ship > 0 ? { shipCollect: { amount: ship } } : {}),
+    // NT-BH-118: thông tin hoá đơn nháp khách muốn nhận — kế toán chốt + phát hành ở BH27; công tắc tắt thì không gửi.
+    ...(ctx.invoiceHold && cleanInvoiceDraft(tab.einvoiceDraft) ? { einvoiceDraft: cleanInvoiceDraft(tab.einvoiceDraft) } : {}),
     clientTotal: (priced?.totals ?? tabTotals(tab)).total,
     coreVersion: CORE_VERSION,
     promotionsVersion: ctx.promotionsVersion,

@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { formatVnd, uuidv7 } from '@tgs/pos-core'
 import { ApiError, request } from '@/api/client'
 import { einvoiceLookupUrl } from '@/api/einvoice'
-import { useBootstrap } from '@/api/hooks'
+import { useBootstrap, useFeatures } from '@/api/hooks'
 import { useOrder } from '@/api/hooks/backoffice'
 import type { Order, OrderLine } from '@/api/types'
 import { ORDERS_ARE_FAKE } from '@/app/env'
@@ -35,6 +35,7 @@ import { debtCustomerId, orderDebtRemaining } from './orderDebt'
 export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: string | null; preset?: Order; onClose: () => void }) {
   const order = useOrder(preset ? undefined : (orderId ?? undefined))
   const boot = useBootstrap()
+  const { invoiceHold } = useFeatures()
   const queryClient = useQueryClient()
   const [returning, setReturning] = useState<string | null>(null)
   const [moving, setMoving] = useState<OrderLine | null>(null)
@@ -223,7 +224,8 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
                   </Button>
                 )}
                 {/* [2026-11-27 05:30 PM Võ Hoàng] Đã lên thuế → dấu "Đã lên thuế · số" + PDF; chưa → gửi / gửi lại (đóng góp) */}
-                {o ? (
+                {/* [2026-12-11 Võ Hoàng] NGHIEM-THU — NT-BH-118: kế toán phát hành hoá đơn (BH17) → không nút gửi thuế (đóng góp) */}
+                {invoiceHold ? null : o ? (
                   <SaleTaxButtons orderId={o.id} enabled={o.status === 'completed'} onSend={() => setEinvoiceOpen(true)} />
                 ) : (
                   <Button variant="outline" disabled>
@@ -248,7 +250,7 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
       <ReturnDialog orderId={returning} onClose={() => setReturning(null)} />
       {collecting && o && <CollectOrderDebtDialog order={o} onClose={() => setCollecting(false)} />}
       <EinvoiceDialog
-        order={einvoiceOpen && o ? o : null}
+        order={einvoiceOpen && o && !invoiceHold ? o : null}
         {...(einvoiceMsg ? { message: einvoiceMsg } : {})}
         onBuyerError={(fixed, m) => {
           // Đơn kèm người mua vừa gõ (sendInBackground): form mở lại còn nguyên để sửa, không phải gõ lại từ đầu.

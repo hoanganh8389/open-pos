@@ -5522,6 +5522,15 @@ export interface components {
             mode: "credit";
         };
         OrderDraft: {
+            /** @description NT-BH-118 (công tắc invoiceHold): thông tin hoá đơn NHÁP khách muốn nhận — không ô nào bắt buộc, máy chủ không kiểm lúc bán; lưu vào hàng chờ BH27, kế toán kiểm luật người mua và phát hành */
+            einvoiceDraft?: {
+                name?: string;
+                companyName?: string;
+                taxCode?: string;
+                address?: string;
+                email?: string;
+                phone?: string;
+            };
             /** @description NT-BH-111 (công tắc shipCollect): tiền ship thu hộ khách trả — không vào tổng đơn / hoá đơn / khuyến mại / điểm; phần thu (cashGiven hoặc tổng các phần) phải gồm cả khoản này, thu ngay (không nợ, không QR chờ). Shop trả ship thì không gửi. Đổi hàng không có */
             shipCollect?: {
                 amount: components["schemas"]["Vnd"];
