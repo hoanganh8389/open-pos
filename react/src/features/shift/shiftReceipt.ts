@@ -29,6 +29,10 @@ export function buildShiftReceipt(r: ShiftReport, ctx: { store: { name: string }
       { label: 'Tiền đầu ca', value: formatVnd(r.openingCash) },
       { label: 'Tiền mặt bán', value: formatVnd(r.cashSales) },
       ...((r.cashDebtCollected ?? 0) > 0 ? [{ label: 'Thu nợ tiền mặt', value: formatVnd(r.cashDebtCollected ?? 0) }] : []),
+      // NT-BH-123: phiếu chuyển tiền trong ca (âm = tiền mặt đã mang đi nộp) — đã trừ ở Két phải có
+      ...((r.cashTransferIn ?? 0) - (r.cashTransferOut ?? 0) !== 0
+        ? [{ label: `Chuyển tiền (${r.cashTransfers?.length ?? 0} phiếu)`, value: formatVnd((r.cashTransferIn ?? 0) - (r.cashTransferOut ?? 0)) }]
+        : []),
       { label: 'Két phải có', value: formatVnd(r.expectedCash), strong: true },
       { label: 'Đếm được', value: formatVnd(r.countedCash), strong: true },
       { label: 'Chênh lệch', value: formatVnd(r.difference) },

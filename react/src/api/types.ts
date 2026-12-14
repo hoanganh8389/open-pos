@@ -68,9 +68,11 @@ export type ReturnApprovalRequest = S['ReturnApprovalRequest']
 
 // Ca bán, báo cáo
 export type ShiftRef = S['ShiftRef']
-export type ShiftSummary = S['ShiftSummary']
+// [2026-12-14 09:55 AM Võ Hoàng] NT-BH-123: két phải có trừ tiền mặt mang đi bằng phiếu chuyển tiền trong ca (kế toán trả thêm; bản cũ không có) (đóng góp)
+type ShiftTransfers = { cashTransferOut?: number; cashTransferIn?: number; cashTransfers?: { docNo: string; amount: number }[] }
+export type ShiftSummary = S['ShiftSummary'] & ShiftTransfers
 export type ShiftCloseDraft = S['ShiftCloseDraft']
-export type ShiftReport = S['ShiftReport']
+export type ShiftReport = S['ShiftReport'] & ShiftTransfers
 export type Dashboard = S['Dashboard']
 export type MethodAmount = S['MethodAmount']
 
