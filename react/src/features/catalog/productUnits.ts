@@ -23,7 +23,7 @@ export function isInternal(p: { variant?: Product['variant'] }): boolean {
  * Dòng của mặt hàng có lên hoá đơn thuế không: ô Gửi lên thuế VÀ ô Khai thuế (NT-DM-026); thiếu ô (dữ liệu cũ) = có, Nội bộ luôn không.
  * Chỉ quyết định cờ `sendTax` của DÒNG (hoá đơn, bill Z). Quà / không cần giá vẫn xét `product.sendTax` (mã Z), không xét ô Khai thuế.
  */
-// [2026-12-14 11:50 PM Võ Hoàng] NT-DM-026: mặt hàng Không khai thuế — dòng không lên hoá đơn, cùng luật máy chủ (lenHoaDon) (đóng góp)
+// [2026-12-14 11:26 PM Võ Hoàng] NT-DM-026: mặt hàng Không khai thuế — dòng không lên hoá đơn, cùng luật máy chủ (lenHoaDon) (đóng góp)
 export function sendsTax(p: { variant?: Product['variant']; sendTax?: boolean; declareTax?: boolean } | undefined): boolean {
   if (!p) return true
   return p.sendTax !== false && p.declareTax !== false && !isInternal(p)

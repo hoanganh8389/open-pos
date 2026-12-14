@@ -1,4 +1,4 @@
-// [2026-12-14 11:50 PM Võ Hoàng] NT-DM-026: ô Khai thuế — dòng không lên hoá đơn, cùng luật máy chủ (đóng góp)
+// [2026-12-14 11:26 PM Võ Hoàng] NT-DM-026: ô Khai thuế — dòng không lên hoá đơn, cùng luật máy chủ (đóng góp)
 import { describe, expect, it } from 'vitest'
 import type { OrderDraft } from '@/api/types'
 import { buildLocalOrder } from '@/features/fallback/localOrder'
