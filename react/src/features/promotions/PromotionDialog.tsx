@@ -85,7 +85,10 @@ function PromotionTable({
   // Enter vừa dùng để mở hộp không được bấm luôn "Tiến hành thanh toán" (blockEnterFor của POS cũ).
   const [openedAt] = useState(() => Date.now())
   const rows = usePromoTableRows(tab, promos, products)
-  const visible = filterRows(rows, keyword)
+  // [2026-12-09 Võ Hoàng] chốt 09/12 đợt 2 mục 10 (TGS + Ớt Chuông): mặc định ẩn chương trình KHÔNG ÁP, chỉ hiện chương trình áp được
+  // cho hoá đơn; bấm "Xem N chương trình không áp" để tra vì sao không áp (đóng góp)
+  const [showSkipped, setShowSkipped] = useState(false)
+  const visible = filterRows(showSkipped ? rows : rows.filter((r) => r.kind !== 'skipped'), keyword)
   const pending = pendingCount(rows)
   const real = rows.filter((r) => r.kind !== 'skipped')
   const skippedCount = rows.length - real.length
@@ -157,7 +160,11 @@ function PromotionTable({
               <strong>{pending}</strong> mục chưa hoàn tất
             </Badge>
           )}
-          {skippedCount > 0 && <Badge variant="secondary">{skippedCount} chương trình không áp</Badge>}
+          {skippedCount > 0 && (
+            <Button size="xs" variant="outline" onClick={() => setShowSkipped((v) => !v)} aria-pressed={showSkipped}>
+              {showSkipped ? `Ẩn ${skippedCount} chương trình không áp` : `Xem ${skippedCount} chương trình không áp`}
+            </Button>
+          )}
           {keyword.trim() && (
             <Badge variant="secondary">
               Đang lọc: <strong>{visible.length}</strong> dòng
@@ -275,7 +282,7 @@ function PromotionTable({
                   </TableRow>
                 )
               })}
-              {rows.length === 0 && (
+              {real.length === 0 && !showSkipped && (
                 <TableRow>
                   <TableCell colSpan={10} className="py-6 text-center text-muted-foreground">
                     {promos.loading ? 'Đang tải chương trình…' : 'Không có lựa chọn khuyến mãi cần xác nhận.'}
@@ -283,7 +290,7 @@ function PromotionTable({
                 </TableRow>
               )}
               {/* Có khuyến mãi nhưng lọc không khớp: báo khác hẳn trường hợp trên, kẻo tưởng đơn hết khuyến mãi. */}
-              {rows.length > 0 && visible.length === 0 && (
+              {(showSkipped ? rows : real).length > 0 && visible.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={10} className="py-6 text-center text-muted-foreground">
                     Không có dòng nào khớp "<strong>{keyword}</strong>".{' '}
