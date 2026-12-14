@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { buildReceipt, buildZReceipt } from '@/core/receipt'
+import { buildReceipt, buildZReceipt, orderNote } from '@/core/receipt'
 import { receiptStore } from '@/features/receipt/receiptStore'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { shortTime } from '@/shared/ui/time'
@@ -119,6 +119,11 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
           </DialogHeader>
           {o && (
             <div className="max-h-[60vh] space-y-3 overflow-auto">
+              {orderNote(o) && (
+                <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                  <span className="font-medium">Ghi chú hoá đơn:</span> {orderNote(o)}
+                </p>
+              )}
               <Table className="text-dense">
                 <TableHeader>
                   <TableRow>

@@ -9,6 +9,9 @@ import { einvoiceLookupLink, qrSvg } from './receiptQr'
 // [2026-12-14 Võ Hoàng] NT-BH-113 (main): logo + website chung khai ở BH17 — trống thì bill như cũ (hotline / website mặc định, QR hoá đơn) (đóng góp)
 export type ReceiptStore = { name: string; address?: string; phone?: string; website?: string; hours?: string; logoUrl?: string }
 
+/** Ghi chú hoá đơn thu ngân gõ lúc bán (module trả `note` từ 14/12; đơn không ghi chú → ''). [2026-12-14 10:50 AM Võ Hoàng] (đóng góp) */
+export const orderNote = (o: object): string => String((o as { note?: unknown }).note ?? '').trim()
+
 export type ReceiptRow = { label: string; value: string; strong?: boolean }
 
 export type ReceiptModel = {
@@ -147,6 +150,7 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
       { label: 'Thu ngân', value: ctx.cashier },
       ...(c.id ? [{ label: 'Khách hàng', value: c.name }] : []),
       ...(c.phone ? [{ label: 'Số điện thoại', value: maskPhone(c.phone) }] : []),
+      ...(orderNote(order) ? [{ label: 'Ghi chú', value: orderNote(order) }] : []),
     ],
     items,
     summary: [
