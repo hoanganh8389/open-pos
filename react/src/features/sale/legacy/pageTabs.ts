@@ -218,6 +218,8 @@ export const pageTabs = {
   isDirty: (id: string) => dirtyTabs.has(id),
   setDirty: (id: string, dirty: boolean) => void (dirty ? dirtyTabs.add(id) : dirtyTabs.delete(id)),
   move: (dragId: string, dropId: string) => pageTabs.set(moveTab(state, dragId, dropId)),
+  /** [2026-12-10 Võ Hoàng] chốt 09/12 đợt 2 mục 3: ghim thẳng một màn React (vd "Phiếu chuyển kho"). */
+  pinRoute: (label: string, route: ReactRoute) => pageTabs.set(addPinned(state, label, { route })),
   pin: (label: string, rawUrl: string) => {
     const target = tabTarget(rawUrl, typeof location === 'undefined' ? undefined : location.origin)
     if (target) pageTabs.set(addPinned(state, label, target))

@@ -1,4 +1,5 @@
 import { useEffect, useState, type DragEvent } from 'react'
+import { useTransferBadge } from '@/api/hooks/khoChuyen'
 import { BOOT } from '@/app/boot'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { PosButton, PosIconButton } from '@/shared/ui/pos'
@@ -12,6 +13,9 @@ import { SALES_TAB, pageTabs, usePageTabs, type PageTab } from './pageTabs'
  */
 export function LegacyPageTabs() {
   const { tabs, active } = usePageTabs()
+  // [2026-12-10 Võ Hoàng] chốt 09/12 đợt 2 mục 3: tab ghim "Phiếu chuyển kho" — số phiếu chờ nhận + đề nghị chờ shop duyệt, có số thì nhấp nháy.
+  useEffect(() => pageTabs.pinRoute('Phiếu chuyển kho', 'internal-transfers'), [])
+  const badge = useTransferBadge(true)
   const [drag, setDrag] = useState<string | null>(null)
   // [2026-11-25 Võ Hoàng] Đóng tab còn thay đổi chưa lưu (vd form đề nghị chuyển kho) thì hỏi lại — như đóng hoá đơn còn hàng.
   const [pendingClose, setPendingClose] = useState<{ tab: PageTab } | { all: number } | null>(null)
@@ -40,11 +44,17 @@ export function LegacyPageTabs() {
         </div>
         {tabs.map((t) => (
           <div key={t.id} role="tab" tabIndex={0} aria-selected={active === t.id} data-tab-id={t.id}
-            className={`pos-page-tab${active === t.id ? ' is-active' : ''}${t.pinned ? ' pos-page-tab--pinned' : ''}`}
+            className={`pos-page-tab${active === t.id ? ' is-active' : ''}${t.pinned ? ' pos-page-tab--pinned' : ''}${t.pinned && t.route === 'internal-transfers' && badge.total > 0 ? ' is-alert' : ''}`}
             title={t.pinned ? `${t.label} (tab cố định)` : `${t.label} — kéo để đổi chỗ`}
             draggable={!t.pinned} onDragStart={() => setDrag(t.id)} onDragEnd={() => setDrag(null)} {...dropProps(t.id)}
             onClick={() => pageTabs.activate(t.id)} onKeyDown={(e) => { if (e.key === 'Enter') pageTabs.activate(t.id) }}>
             <span className="pos-page-tab__label">{t.label}</span>
+            {t.pinned && t.route === 'internal-transfers' && badge.total > 0 && (
+              <span className="pos-page-tab__badge" aria-label={`${badge.receipts} phiếu chờ nhận, ${badge.approvals} đề nghị chờ duyệt`}
+                title={`${badge.receipts} phiếu chờ nhận · ${badge.approvals} đề nghị chờ duyệt`}>
+                ({badge.total})
+              </span>
+            )}
             {!t.pinned && (
               <PosIconButton variant="page-tab-close" title={`Đóng ${t.label}`}
                 onClick={(e) => { e.stopPropagation(); askClose(t) }}>×</PosIconButton>

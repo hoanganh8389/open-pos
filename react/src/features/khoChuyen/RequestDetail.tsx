@@ -1,10 +1,11 @@
 // [2026-11-25 Võ Hoàng] Chi tiết đề nghị chuyển kho (trước là màn "Đề nghị chuyển kho" thay trang pos-transfer-request) (đóng góp)
 // [2026-12-02 Võ Hoàng] Gộp 2 màn thành màn "Chuyển kho" (ChuyenKhoPage, theo luồng): danh sách ở màn gộp, tệp này giữ phần chi tiết
 // đề nghị (thông tin phiếu, dòng hàng, Xuất Excel, Sửa phiếu khi còn sửa được) (đóng góp)
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Pencil } from 'lucide-react'
 import { toast } from 'sonner'
-import { useTransferRequestDetail } from '@/api/hooks/khoChuyen'
+import { isReceiveDecidable } from '@/api/deNghiKetoan'
+import { useCanApproveReceive, useRequestReceiveDecision, useTransferRequestDetail } from '@/api/hooks/khoChuyen'
 import { Button } from '@/components/ui/button'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
@@ -13,7 +14,7 @@ import { ExportButton } from '@/shared/ui/actions'
 import { DataTable, EmptyRow, Section } from '@/shared/ui/page'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 import { dmy, dmyTime, num, receiveLabel, requestItemSheetRows, requestStatus, senderLabel } from './khoChuyen'
-import { StateBadge } from './parts'
+import { AskDialog, StateBadge, type AskAnswer, type AskOptions } from './parts'
 import { openRequestForm } from './requestForm'
 
 /** Phần "Đề nghị" trong chi tiết một lần chuyển của màn Chuyển kho: thông tin đề nghị, Sửa phiếu (khi còn sửa được), Xuất Excel, dòng hàng. */
@@ -26,6 +27,20 @@ export function RequestPart({ id, onEdit }: { id: number; onEdit?: (editId: numb
   const staffName = String(h?.htsoft_staff_name || h?.created_by_name || '').trim()
   const staffId = String(h?.htsoft_staff_id || '').trim()
   const st = requestStatus(h?.status)
+  // [2026-12-09 11:45 PM Võ Hoàng] NGHIEM-THU — NT-BH-107: đề nghị Chờ duyệt chuyển về shop này + vé có quyền duyet-nhan → nút Duyệt / Từ chối
+  // ngay tại máy bán (trước chỉ kế toán duyệt ở KHO04) (đóng góp)
+  const decidable = !!h && isReceiveDecidable(h)
+  const canDecide = useCanApproveReceive(decidable).data === true
+  const decide = useRequestReceiveDecision()
+  const [ask, setAsk] = useState<{ op: 'approve' | 'reject'; options: AskOptions } | null>(null)
+
+  async function onDecide(op: 'approve' | 'reject', a: AskAnswer) {
+    if (!h) return
+    if (op === 'reject' && a.reason.length < 5) throw new Error('Nhập lý do từ chối (ít nhất 5 ký tự).')
+    const msg = await decide.mutateAsync(op === 'approve' ? { id: Number(h.po_id), op, note: a.reason } : { id: Number(h.po_id), op, reason: a.reason })
+    toast.success(msg)
+  }
+  const line = h ? `${h.po_code} · ${senderLabel(h) || ''} → ${receiveLabel(h) || ''}` : ''
 
   async function exportItems() {
     if (!h) return
@@ -60,6 +75,45 @@ export function RequestPart({ id, onEdit }: { id: number; onEdit?: (editId: numb
               </Info>
             </dl>
             <div className="flex justify-end gap-2">
+              {decidable && canDecide && (
+                <>
+                  <Button
+                    size="sm"
+                    disabled={decide.isPending}
+                    title="Đồng ý nhận: lập phiếu chuyển kho (shop gửi xuất hàng), hàng tới thì Duyệt nhận hàng ở phiếu chuyển kho"
+                    onClick={() =>
+                      setAsk({
+                        op: 'approve',
+                        options: {
+                          title: 'Duyệt đề nghị chuyển về shop?',
+                          message: `${line}
+
+Duyệt sẽ lập phiếu chuyển kho: trừ tồn shop gửi, hàng đi đường về shop mình. Hàng tới thì kiểm rồi bấm Duyệt nhận hàng.`,
+                          confirmLabel: 'Duyệt',
+                          reasonLabel: 'Ghi chú (không bắt buộc)',
+                        },
+                      })
+                    }
+                  >
+                    Duyệt
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    disabled={decide.isPending}
+                    onClick={() =>
+                      setAsk({
+                        op: 'reject',
+                        options: { title: 'Từ chối đề nghị này?', message: `${line}
+
+Ghi lý do (ít nhất 5 ký tự) để shop gửi biết.`, confirmLabel: 'Từ chối', danger: true, reasonLabel: 'Lý do từ chối' },
+                      })
+                    }
+                  >
+                    Từ chối
+                  </Button>
+                </>
+              )}
               <Button
                 size="sm"
                 variant="outline"
@@ -111,6 +165,7 @@ export function RequestPart({ id, onEdit }: { id: number; onEdit?: (editId: numb
             </DataTable>
           </div>
         )}
+      <AskDialog options={ask?.options ?? null} onClose={() => setAsk(null)} onConfirm={(a) => (ask ? onDecide(ask.op, a) : Promise.resolve())} />
     </Section>
   )
 }
