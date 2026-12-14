@@ -5046,6 +5046,13 @@ export interface components {
             giftTaxMode?: "warn" | "block";
             /** @description NT-BH-087: người đang đăng nhập có trong danh sách nhân viên được tặng quà / giảm ngoài CTKM (BH18 thẻ Kiểm soát). Không có = false (ẩn nút / ô). Máy nhớ cùng bản lưu bootstrap để dùng lúc mất mạng */
             manualPromo?: boolean;
+            /** @description NT-BH-106: tính năng máy bán bật ở BH17 Cài đặt bán hàng (mặc định tắt). Không có = tắt hết */
+            features?: {
+                /** @description Thu ngân sửa được thông tin khách (không đổi SĐT) */
+                customerEdit: boolean;
+                /** @description Xem tồn các cửa hàng cùng chi nhánh / vùng (GET /pos/stock/others) */
+                stockOthers: boolean;
+            };
         };
         BootstrapEnvelope: {
             /** @constant */
@@ -5548,6 +5555,10 @@ export interface components {
             saleSource?: string;
             /** @description Tên kênh lúc bán (NT-BH-031) — vẫn hiện khi kênh đã ngừng dùng; bản sao website ghi tên này vào ô nguồn bán */
             saleSourceName?: string;
+            /** @description Tên thu ngân lập đơn (danh sách đơn của máy bán, NT-BH-105); đơn cũ chưa ghi tên thì trống */
+            cashier?: string;
+            /** @description Định danh tài khoản lập đơn (user:…) — Mã NV ở chứng từ kế toán (NT-BH-105) */
+            cashierId?: string;
             /** @description Chương trình đã áp ở đơn (bản chụp lúc bán). Quà đổi điểm không nằm ở đây (xem loyalty) */
             promotions: components["schemas"]["OrderPromotion"][];
             loyalty?: components["schemas"]["OrderLoyalty"];

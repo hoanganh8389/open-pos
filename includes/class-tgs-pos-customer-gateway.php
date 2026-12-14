@@ -18,6 +18,13 @@
  *    rồi ghi bản sao ở website đúng như khách kèm đơn (TGS_POS_Order_Mapper::person_row + TGS_POS_Ledger_Mirror::save_person).
  *
  * `customer.id` = mã đối tượng bên kế toán — máy bán chọn ngay vào đơn (customer_code của module pos).
+ *
+ * [2026-12-08 09:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-106: sửa thông tin khách (đóng góp)
+ *   PUT /wp-json/tgs-pos/v1/customers/<mã khách>   { name, address?, taxCode?, email? }
+ *   → 200 { customer, message }
+ *   Chỉ khi BH17 bên kế toán bật "Sửa thông tin khách tại máy bán" (khoá bizcity.pos.feature_customer_edit, đọc lại mỗi lần sửa).
+ *   KHÔNG đổi SĐT (mã khách = SĐT, điểm tra theo SĐT). Ô để trống = giữ giá trị cũ (core.partner.upsert không xoá trường).
+ *   Bản sao khách ở website (local_ledger_person cùng SĐT) cập nhật theo nếu có.
  */
 
 if (!defined('ABSPATH')) {
@@ -38,6 +45,11 @@ final class TGS_POS_Customer_Gateway
         register_rest_route(self::NS, '/customers', [
             'methods' => 'POST',
             'callback' => [__CLASS__, 'create'],
+            'permission_callback' => [__CLASS__, 'can_use'],
+        ]);
+        register_rest_route(self::NS, '/customers/(?P<code>[^/]{1,64})', [
+            'methods' => 'PUT',
+            'callback' => [__CLASS__, 'update'],
             'permission_callback' => [__CLASS__, 'can_use'],
         ]);
     }
@@ -141,6 +153,83 @@ final class TGS_POS_Customer_Gateway
             ? sprintf('Khách đã có ở cửa hàng: %s (%s) — đã đưa sang kế toán và chọn khách này', $c['name'], $phone)
             : sprintf('Đã thêm khách %s (%s)', $c['name'], $phone);
         return rest_ensure_response(['customer' => $c, 'existed' => $existed, 'source' => $existed ? 'shop' : 'new', 'localSaved' => $saved, 'message' => $msg]);
+    }
+
+    const FEATURE_EDIT = 'bizcity.pos.feature_customer_edit';
+
+    /** NT-BH-106: kiểm form sửa khách. @return array|WP_Error ['name', 'address', 'taxCode', 'email'] */
+    public static function validate_edit(array $in)
+    {
+        $name = trim(sanitize_text_field((string) ($in['name'] ?? '')));
+        $address = trim(sanitize_text_field((string) ($in['address'] ?? '')));
+        $tax = trim(sanitize_text_field((string) ($in['taxCode'] ?? '')));
+        $email = trim(sanitize_email((string) ($in['email'] ?? '')));
+        if ($name === '') return self::err(422, 'invalid', 'Thiếu tên khách', 'name');
+        if (mb_strlen($name) > 200) return self::err(422, 'invalid', 'Tên khách dài quá 200 ký tự', 'name');
+        if (mb_strlen($address) > 500) return self::err(422, 'invalid', 'Địa chỉ dài quá 500 ký tự', 'address');
+        if ($tax !== '' && !preg_match('/^(\d{10}|\d{12}|\d{13}|\d{10}-\d{3})$/', $tax)) {
+            return self::err(422, 'invalid', 'Mã số thuế phải có 10 số, 12 số nếu là căn cước công dân, hoặc 13 số nếu là chi nhánh', 'taxCode');
+        }
+        if (trim((string) ($in['email'] ?? '')) !== '' && !is_email($email)) return self::err(422, 'invalid', 'Email chưa đúng dạng', 'email');
+        return ['name' => $name, 'address' => $address, 'taxCode' => $tax, 'email' => $email];
+    }
+
+    /** @param WP_REST_Request $r NT-BH-106: sửa thông tin khách (không đổi SĐT). */
+    public static function update($r)
+    {
+        $code = trim(sanitize_text_field((string) $r->get_param('code')));
+        $body = json_decode((string) $r->get_body(), true);
+        $in = self::validate_edit(is_array($body) ? $body : (array) $r->get_params());
+        if (is_wp_error($in)) return $in;
+        if (!class_exists('TGS_Acc_Api_Client')) return self::err(503, 'ketoan_not_ready', 'Chưa bật Cổng kế toán (plugin cầu nối phần mềm kế toán).');
+        $client = self::client();
+        if (!$client->ready()) return self::err(503, 'ketoan_not_ready', 'Cửa hàng chưa nối phần mềm kế toán (Cổng kế toán: địa chỉ + khoá API).');
+
+        // Công tắc ở BH17 bên kế toán — đọc lại mỗi lần (máy bán chỉ ẩn nút, website là chỗ chặn).
+        $on = $client->get('/api/v1/settings/values/' . self::FEATURE_EDIT);
+        if (is_wp_error($on)) return self::upstream($on);
+        if (($on['data']['value'] ?? false) !== true) {
+            return self::err(403, 'feature_off', 'Tính năng sửa thông tin khách tại máy bán đang tắt (BH17 Cài đặt bán hàng bên kế toán).');
+        }
+
+        // Khách phải có bên kế toán, đang dùng, là khách hàng.
+        $list = $client->get('/api/v1/partners', ['search' => $code, 'page' => 1, 'pageSize' => 20]);
+        if (is_wp_error($list)) return self::upstream($list);
+        $found = null;
+        foreach ((array) $list['data'] as $p) {
+            $p = (array) $p;
+            if ((string) ($p['code'] ?? '') === $code) { $found = $p; break; }
+        }
+        if (!$found) return self::err(404, 'not_found', sprintf('Không có khách mã %s bên kế toán.', $code));
+        if (!TGS_Acc_Api_Client::is_active_customer($found)) {
+            return self::err(409, 'partner_unusable', sprintf('Đối tượng %s đang khoá hoặc không phải khách hàng — nhờ kế toán sửa ở danh mục khách hàng.', $code));
+        }
+
+        // Không gửi phone: SĐT giữ nguyên. Ô trống core.partner.upsert giữ giá trị cũ.
+        $res = self::upsert_partner($client, ['code' => $code, 'name' => $in['name'], 'kind' => in_array((string) ($found['kind'] ?? ''), ['customer', 'supplier', 'other'], true) ? (string) $found['kind'] : 'customer',
+            'address' => $in['address'], 'taxCode' => $in['taxCode'], 'email' => $in['email']]);
+        if (is_wp_error($res)) return self::upstream($res);
+
+        // Bản sao ở website (cùng SĐT) theo tên / địa chỉ / MST / email mới.
+        $tel = TGS_Acc_Api_Client::phone_digits(($found['mobile'] ?? '') ?: ($found['phone'] ?? '')) ?: $code;
+        self::update_local_person($tel, $in);
+
+        $c = self::from_partner(array_merge($found, array_filter(['name' => $in['name'], 'address' => $in['address'], 'taxCode' => $in['taxCode'], 'email' => $in['email']], 'strlen')), $tel);
+        return rest_ensure_response(['customer' => $c, 'message' => sprintf('Đã sửa khách %s (%s)', $c['name'], $c['phone'])]);
+    }
+
+    /** NT-BH-106: cập nhật bản sao khách của website theo SĐT (bỏ qua khi chưa có bảng / chưa có dòng). */
+    private static function update_local_person($phone, array $in)
+    {
+        global $wpdb;
+        $t = $wpdb->prefix . 'local_ledger_person';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $t)) !== $t) return;
+        $set = ['local_ledger_person_name' => $in['name']];
+        if ($in['address'] !== '') $set['local_ledger_person_address'] = $in['address'];
+        if ($in['taxCode'] !== '') $set['local_ledger_person_tax_code'] = $in['taxCode'];
+        if ($in['email'] !== '') $set['local_ledger_person_email'] = $in['email'];
+        $ok = $wpdb->update($t, $set, ['local_ledger_person_phone' => $phone]);
+        if ($ok === false) error_log('[tgs_pos] NT-BH-106 sửa khách: cập nhật bản sao website lỗi — ' . $wpdb->last_error);
     }
 
     /** Client kế toán của blog đang mở (cổng mới: for_blog; cổng cũ không có thì client mặc định). */

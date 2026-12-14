@@ -80,8 +80,9 @@ describe('chân bảng không cộng phiếu kế toán (nhân viên đọc là 
     const sheet = orderSheetRows(rows)
     expect(sheet).toHaveLength(4)
     expect(sheet[2]!.slice(1, 2)).toEqual(['BH2612000003'])
-    expect(sheet[2]![10]).toBe('Kế toán')
-    expect(sheet[3]).toEqual(['', 'Tổng 1 đơn · 1 phiếu kế toán (không cộng)', '', '', '', 200000, 200000, 0, 2, '', ''])
+    expect(sheet[2]![11]).toBe('Kế toán')
+    expect(sheet[2]![10]).toBe('') // NT-BH-105: phiếu kế toán không có thu ngân
+    expect(sheet[3]).toEqual(['', 'Tổng 1 đơn · 1 phiếu kế toán (không cộng)', '', '', '', 200000, 200000, 0, 2, '', '', ''])
   })
 })
 

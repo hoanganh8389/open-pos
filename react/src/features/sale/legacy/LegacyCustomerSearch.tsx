@@ -1,7 +1,7 @@
 import { useDeferredValue, useState, type KeyboardEvent, type Ref } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { isFullPhone, normalizePhone } from '@tgs/pos-core'
-import { useCustomerSearch } from '@/api/hooks'
+import { useCustomerSearch, useFeatures } from '@/api/hooks'
 import { checkNewCustomer } from '@/api/hooks/backoffice'
 import type { Customer } from '@/api/types'
 import { toCartCustomer, type AddCustomerResult } from '@/api/customerGateway'
@@ -32,6 +32,7 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
   // [2026-11-21 Võ Hoàng] NT-BH-035 §3.6 — nút "Thêm khách": tạo khách ngay (website → kế toán), không cần đơn (đóng góp)
   const [adding, setAdding] = useState(false)
   const queryClient = useQueryClient()
+  const { customerEdit } = useFeatures()
   const deferredQ = useDeferredValue(q)
   const search = useCustomerSearch(deferredQ)
   const results = search.data ?? []
@@ -100,6 +101,8 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
           id="pos-legacy-customer"
           ref={ref}
           type="text"
+          // [2026-12-09 Võ Hoàng] Tắt gợi ý tự nhớ của trình duyệt (khung "tên · SĐT" cũ xổ ra khi bấm ô) — chốt 09/12 mục 1 (đóng góp)
+          autoComplete="off"
           role="combobox"
           aria-label="Tìm khách"
           aria-expanded={open && q.trim().length >= 2}
@@ -233,7 +236,16 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
         </form>
       )}
       {notice && <p className="pos-cart-tax-missing" role="status">{notice}</p>}
-      {adding && <AddCustomerDialog open initial={q} onClose={() => setAdding(false)} onDone={onAdded} />}
+      {adding && (
+        <AddCustomerDialog
+          open
+          initial={q}
+          existing={isFullPhone(phone) ? (results.find((x) => normalizePhone(x.phone) === phone) ?? null) : null}
+          canEdit={customerEdit}
+          onClose={() => setAdding(false)}
+          onDone={onAdded}
+        />
+      )}
     </PosField>
   )
 }

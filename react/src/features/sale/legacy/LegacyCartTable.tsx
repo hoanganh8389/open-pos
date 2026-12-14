@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { formatVnd, lineAmounts } from '@tgs/pos-core'
-import { useManualPromo, useStock } from '@/api/hooks'
+import { useFeatures, useManualPromo, useStock } from '@/api/hooks'
+import { StockOthersDialog, type StockOthersTarget } from '@/features/stock/StockOthersDialog'
 import type { ManualDiscount } from '@/api/types'
 import { NumberCell } from '@/shared/ui/NumberCell'
 import { PosIconButton, PosSelect, PosTable, PosTableEmptyCell, PosTableWrap } from '@/shared/ui/pos'
@@ -30,6 +31,9 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
   const tab = useActiveTab()
   const { setQty, setUnit, removeLine, setGiftQty, setDiscount, setManualGiftQty, removeManualGift } = useCart()
   const manualPromo = useManualPromo()
+  // NT-BH-106: BH17 bật "Xem tồn cửa hàng cùng chi nhánh / vùng" → bấm SL tồn mở hộp tồn các cửa hàng cùng vùng.
+  const { stockOthers } = useFeatures()
+  const [othersOf, setOthersOf] = useState<StockOthersTarget | null>(null)
   const [pendingDiscount, setPendingDiscount] = useState<PendingDiscount | null>(null)
   const [pendingGift, setPendingGift] = useState<PendingGift | null>(null)
   const tabs = useCart((s) => s.tabs)
@@ -150,7 +154,10 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
           )}
         </td>
         <td data-cell-key="stock" title={otherBase > 0 ? `Các hoá đơn khác đang giữ ${otherBase} ${l.product.unitName}` : undefined}>
-          {canSell === undefined ? <span>…</span> : <span className={l.qty > canSell ? 'text-red-600 font-semibold' : undefined}>{canSell}</span>}
+          {canSell === undefined ? <span>…</span> : stockOthers ? (
+            <button type="button" className={`underline decoration-dotted ${l.qty > canSell ? 'text-red-600 font-semibold' : ''}`} title="Xem tồn cửa hàng cùng vùng"
+              onClick={() => setOthersOf({ sku: l.product.sku, name: l.product.name, unit: l.product.unitName })}>{canSell}</button>
+          ) : <span className={l.qty > canSell ? 'text-red-600 font-semibold' : undefined}>{canSell}</span>}
           {/* NT-BH-122: tồn trên là tồn có hoá đơn; phần không hoá đơn hiện nhỏ bên cạnh */}
           {zUnits(levelOf(l.product.sku), l.ratio) > 0 && <small className="pos-stock-z" title="Tồn không hoá đơn — chỉ dùng cho quà Z, hàng bán phải có hoá đơn đầu vào">{zSuffix(levelOf(l.product.sku), l.ratio)}</small>}
           {otherBase > 0 && <span className="pos-stock-held">(−{otherBase})</span>}
@@ -357,6 +364,7 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
   const total = priced?.totals.total ?? 0
   return (
     <>
+      <StockOthersDialog target={othersOf} onClose={() => setOthersOf(null)} />
       <ReasonDialog
         open={pendingDiscount !== null}
         title={pendingDiscount ? `Giảm tay: ${pendingDiscount.line.product.name}` : ''}
