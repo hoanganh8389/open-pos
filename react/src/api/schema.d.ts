@@ -1421,6 +1421,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pos/customers/{id}/debt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Khách còn nợ (số dư 131 trên sổ) + đơn máy bán còn nợ */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Nợ của khách */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["CustomerDebt"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/customers/{id}/debt/collect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Thu nợ tại quầy — một phiếu thu đối trừ đơn còn nợ (cũ trước); không thu quá số nợ */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        collectionId: string;
+                        branchCode: string;
+                        name?: string;
+                        amount: components["schemas"]["Vnd"];
+                        /** @description PaymentMethod.code (tiền mặt / chuyển khoản / thẻ) */
+                        method: string;
+                        /** @description NT-BH-119: chỉ thu nợ đơn này (tối đa số đơn còn nợ); bỏ trống = chia đơn cũ trước */
+                        orderId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Đã thu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: {
+                                id: string;
+                                amount: components["schemas"]["Vnd"];
+                                /** @description Còn nợ sau khi thu */
+                                balance: components["schemas"]["Vnd"];
+                                replayed?: boolean;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/reports/dashboard": {
         parameters: {
             query?: never;
@@ -5052,6 +5158,8 @@ export interface components {
                 customerEdit: boolean;
                 /** @description Xem tồn các cửa hàng cùng chi nhánh / vùng (GET /pos/stock/others) */
                 stockOthers: boolean;
+                /** @description NT-BH-108: bán ghi nợ — khách trả một phần, nợ phần còn lại (bắt tên + SĐT); thu nợ GET/POST /pos/customers/{id}/debt */
+                sellOnCredit?: boolean;
             };
         };
         BootstrapEnvelope: {
@@ -5386,6 +5494,8 @@ export interface components {
             /** @constant */
             mode: "cash";
             cashGiven: components["schemas"]["Vnd"];
+            /** @description NT-BH-108: phần khách nợ lại (công tắc sellOnCredit); cashGiven + debt = phải trả */
+            debt?: components["schemas"]["Vnd"];
         } | {
             /** @constant */
             mode: "qr";
@@ -5399,6 +5509,8 @@ export interface components {
                 amount: components["schemas"]["Vnd"];
                 voucherCount?: number;
             }[];
+            /** @description NT-BH-108: phần khách nợ lại; tổng các phần + debt = phải trả */
+            debt?: components["schemas"]["Vnd"];
         } | {
             /** @constant */
             mode: "credit";
@@ -5564,6 +5676,14 @@ export interface components {
             loyalty?: components["schemas"]["OrderLoyalty"];
             zBill?: components["schemas"]["ZBill"];
             qr?: components["schemas"]["OrderQr"];
+            /** @description Phần khách nợ lại (công nợ 131 của phiếu bán còn mở) */
+            debt?: {
+                amount: components["schemas"]["Vnd"];
+                /** @description Đã thu nợ tại quầy, đối trừ vào đơn (danh sách / chi tiết đơn) */
+                collected?: components["schemas"]["Vnd"];
+                /** @description Còn nợ = amount − collected (màn Đơn hàng: cột Nợ) */
+                remaining?: components["schemas"]["Vnd"];
+            };
             invoiceBuyer?: components["schemas"]["InvoiceBuyer"];
             branch?: components["schemas"]["OrderBranch"];
             /** @description Bản chính sách server dùng khi tính lại đơn (đi tiếp vào sự việc gửi kế toán, truy vết chính sách@bản#băm) */
@@ -5966,8 +6086,15 @@ export interface components {
             returnCount: number;
             /** @description Tiền mặt chi hoàn hàng trong ca */
             cashRefunds: components["schemas"]["Vnd"];
-            /** @description openingCash + cashSales − cashRefunds */
+            /** @description openingCash + cashSales + cashDebtCollected − cashRefunds */
             expectedCash: components["schemas"]["Vnd"];
+            /** @description Ghi nợ: phần khách nợ của đơn trong ca (không vào két) */
+            debtSales?: components["schemas"]["Vnd"];
+            debtOrderCount?: number;
+            /** @description Thu nợ tại quầy trong ca theo hình thức */
+            debtCollected?: components["schemas"]["MethodAmount"][];
+            /** @description Thu nợ bằng tiền mặt (vào két) */
+            cashDebtCollected?: components["schemas"]["Vnd"];
             /** @description Việc còn dở chặn chốt ca thường (đơn chờ QR, hoá đơn chưa gửi thuế…); vẫn chốt được bằng force + lý do */
             blockers: {
                 /** @enum {string} */
@@ -5975,6 +6102,20 @@ export interface components {
                 /** @description Mã đơn */
                 ref: string;
                 message: string;
+            }[];
+        };
+        CustomerDebt: {
+            partnerCode: string;
+            /** @description Số dư Nợ 131 của khách trên sổ (kế toán thu cũng trừ) */
+            balance: components["schemas"]["Vnd"];
+            orders: {
+                orderId: string;
+                code: string;
+                /** Format: date */
+                businessDate: string;
+                debt: components["schemas"]["Vnd"];
+                collected?: components["schemas"]["Vnd"];
+                remaining: components["schemas"]["Vnd"];
             }[];
         };
         ShiftCloseDraft: {

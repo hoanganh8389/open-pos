@@ -53,9 +53,9 @@ export function useManualPromo(): boolean {
 }
 
 // [2026-12-08 09:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-106: tính năng máy bán bật ở BH17 (bootstrap không có = tắt hết) (đóng góp)
-export function useFeatures(): { customerEdit: boolean; stockOthers: boolean } {
+export function useFeatures(): { customerEdit: boolean; stockOthers: boolean; sellOnCredit: boolean } {
   const f = useBootstrap().data?.features
-  return { customerEdit: f?.customerEdit === true, stockOthers: f?.stockOthers === true }
+  return { customerEdit: f?.customerEdit === true, stockOthers: f?.stockOthers === true, sellOnCredit: f?.sellOnCredit === true }
 }
 
 // [2026-12-12 Võ Hoàng] NT-BH-121: công tắc BH17 "Tách quà Z theo chương trình" (bootstrap features.giftZ; máy chủ cũ không gửi = tắt) (đóng góp)

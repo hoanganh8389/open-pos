@@ -109,3 +109,11 @@ describe('paymentText theo loại', () => {
     expect(paymentText({ payment: { mode: 'split', parts: [{ method: 'doi_tru', amount: 1 }] } } as unknown as Parameters<typeof paymentText>[0], methods)).toBe('Đối trừ (đổi hàng)')
   })
 })
+
+// [2026-12-10 Võ Hoàng] NT-BH-108 (chốt 10/12 mục 5): Đã thu / Nợ của đơn ghi nợ đọc nợ còn lại máy chủ trả, không suy từ hình thức
+describe('đơn ghi nợ (NT-BH-108)', () => {
+  it('bán 250k trả 90k nợ 160k: đã thu 90k, nợ 160k; thu nợ 100k → đã thu 190k, nợ 60k', () => {
+    expect(row({ payment: { mode: 'cash', cashGiven: 90000, debt: 160000 }, debt: { amount: 160000, collected: 0, remaining: 160000 } })).toMatchObject({ paid: 90000, debt: 160000 })
+    expect(row({ payment: { mode: 'cash', cashGiven: 90000, debt: 160000 }, debt: { amount: 160000, collected: 100000, remaining: 60000 } })).toMatchObject({ paid: 190000, debt: 60000 })
+  })
+})
