@@ -55,6 +55,12 @@ export function LoyaltyPanel({ tab, loyalty }: { tab: InvoiceTab; loyalty: TabLo
     <section aria-label="Điểm thành viên" className="space-y-1 rounded-lg border bg-card p-3 text-sm">
       <h2 className="flex items-center gap-2 font-semibold">
         <Star className="size-4" /> Điểm thành viên <Badge variant="secondary">{a.tierName}</Badge>
+        {/* [2026-12-14 03:20 PM Võ Hoàng] nút Đổi điểm lên cùng dòng tiêu đề, bên phải — khung thấp hơn một dòng (đóng góp) */}
+        {loyalty.rewards.length > 0 && (
+          <Button size="sm" variant="outline" className="ml-auto font-normal" disabled={locked} onClick={() => setOpen(true)}>
+            <Gift /> Đổi điểm ({loyalty.rewards.filter((r) => r.points <= a.available).length} quà đủ điểm)
+          </Button>
+        )}
       </h2>
       <p>
         Có <span className="font-semibold">{pts(a.available)}</span> {label}
@@ -92,11 +98,6 @@ export function LoyaltyPanel({ tab, loyalty }: { tab: InvoiceTab; loyalty: TabLo
           </div>
         )
       })}
-      {loyalty.rewards.length > 0 && (
-        <Button size="sm" variant="outline" disabled={locked} onClick={() => setOpen(true)}>
-          <Gift /> Đổi điểm ({loyalty.rewards.filter((r) => r.points <= a.available).length} quà đủ điểm)
-        </Button>
-      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
