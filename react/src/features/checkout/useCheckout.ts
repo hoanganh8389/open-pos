@@ -67,6 +67,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
       queryClient.setQueryData<Bootstrap>(['bootstrap'], (b) =>
         b && { ...b, reservedCodes: { sale: [...b.reservedCodes.sale.filter((c) => c !== res.order.code), ...res.nextReservedCodes] } },
       )
+      // [2026-12-10 Võ Hoàng] NT-BH-109: đơn ra từ đơn online → đơn chờ đã đóng, tải lại số ở tab Đơn online.
+      void queryClient.invalidateQueries({ queryKey: ['online'] })
       void queryClient.invalidateQueries({ queryKey: ['stock'] })
       // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088: đơn vừa bán dùng hạn mức số lượng quà / hàng được giảm → tải lại phần còn lại (đóng góp).
       void queryClient.invalidateQueries({ queryKey: ['promo-limits'] })
@@ -105,6 +107,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
     const fallback = useFallback.getState().active
     if (fallback && tab.exchange) return toast.error('Chế độ dự phòng: đổi / hoàn hàng chờ kế toán kết nối lại.')
     if (fallback && rawPayment.mode !== 'cash' && rawPayment.mode !== 'split') return toast.error('Chế độ dự phòng: thu tiền mặt hoặc nhiều hình thức.')
+    // NT-BH-108: mất mạng không ghi nợ (máy chủ phải kiểm công tắc + khách; đơn gửi bù bị từ chối thì hàng đã đưa mà sổ không ghi nợ).
+    if (fallback && (rawPayment.mode === 'cash' || rawPayment.mode === 'split') && (rawPayment.debt ?? 0) > 0) return toast.error('Chế độ dự phòng: không ghi nợ được — khách trả đủ hoặc chờ có mạng.')
     if (fallback && vouchers.length) return toast.error('Chế độ dự phòng: không dùng voucher được (máy chủ phải kiểm mã) — bỏ voucher rồi thanh toán.')
     // [2026-12-01 01:35 PM Võ Hoàng] NT-BH-077 (chốt câu 3): lúc mất mạng không đổi điểm / không dùng voucher đổi điểm.
     if (fallback && (tab.loyaltyRedeem?.length || tab.promo?.vouchers?.some((v) => tab.promo?.coupons.includes(v.code)))) {
@@ -217,12 +221,14 @@ export function exchangeCodes(boot: Pick<Bootstrap, 'paymentMethods'> | undefine
 export function exchangePayment(credit: number, total: number, p: PaymentDraft, codes: ExchangeCodes = { cash: 'cash', offset: 'doi_tru' }): PaymentDraft | string {
   if (total < credit) return 'Đổi hàng phải bằng hoặc cao hơn giá trị hàng trả. Trường hợp đặc biệt: hoàn tiền rồi bán đơn mới.'
   const offset = { method: codes.offset, amount: credit }
+  // [2026-12-10 Võ Hoàng] NT-BH-108 (chốt 10/12): đổi hàng được ghi nợ phần chênh còn thiếu (công tắc bán ghi nợ bật).
+  const debt = p.mode === 'cash' || p.mode === 'split' ? (p.debt ?? 0) : 0
   if (p.mode === 'cash') {
     // Tiền khách đưa có thể dư (tiền thối); trên đơn chỉ ghi phần chênh là tiền mặt.
-    const cash = total - credit
+    const cash = total - credit - debt
     if (p.cashGiven < cash) return 'Khách đưa chưa đủ phần chênh.'
-    return { mode: 'split', parts: [offset, ...(cash > 0 ? [{ method: codes.cash, amount: cash }] : [])] }
+    return { mode: 'split', parts: [offset, ...(cash > 0 ? [{ method: codes.cash, amount: cash }] : [])], ...(debt > 0 ? { debt } : {}) }
   }
-  if (p.mode === 'split') return { mode: 'split', parts: [offset, ...p.parts] }
+  if (p.mode === 'split') return { mode: 'split', parts: [offset, ...p.parts], ...(debt > 0 ? { debt } : {}) }
   return 'Đổi hàng: thanh toán phần chênh bằng tiền mặt hoặc nhiều hình thức (không dùng QR / ghi nợ).'
 }

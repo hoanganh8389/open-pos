@@ -39,6 +39,8 @@ type CartStore = cart.CartState & {
   /** NT-BH-073: thông tin giao của hoá đơn (undefined = bỏ giao). */
   setDelivery: (tabId: string, delivery: TabDelivery | undefined) => void
   newTab: () => void
+  /** [2026-12-10 Võ Hoàng] NT-BH-109: Ra đơn từ đơn online chờ — trả false khi đã đủ 10 hoá đơn. */
+  openOnline: (fill: cart.OnlineFill) => boolean
   /** Đổi hàng (#22): hoá đơn mới mang phiếu hoàn + tiền đối trừ. */
   startExchange: (exchange: cart.TabExchange) => void
   cancelExchange: (tabId: string) => void
@@ -77,6 +79,15 @@ export const useCart = create<CartStore>((set) => {
     setNote: (id, note) => apply((s, now) => cart.setNote(s, id, note, now)),
     setDelivery: (id, d) => apply((s, now) => cart.setDelivery(s, id, d, now)),
     newTab: () => apply((s, now) => cart.newTab(s, now)),
+    openOnline: (fill) => {
+      let ok = false
+      apply((s, now) => {
+        const next = cart.openOnline(s, fill, now)
+        ok = next !== s
+        return next
+      })
+      return ok
+    },
     startExchange: (exchange) => apply((s, now) => cart.startExchange(s, exchange, now)),
     cancelExchange: (tabId) => apply((s, now) => cart.cancelExchange(s, tabId, now)),
     switchTab: (id) => apply((s) => cart.switchTab(s, id)),

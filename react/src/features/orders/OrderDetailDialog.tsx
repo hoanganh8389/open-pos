@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Printer, QrCode, Undo2 } from 'lucide-react'
+import { HandCoins, Printer, QrCode, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatVnd, uuidv7 } from '@tgs/pos-core'
 import { ApiError, request } from '@/api/client'
@@ -17,12 +17,15 @@ import { buildReceipt, buildZReceipt } from '@/core/receipt'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { shortTime } from '@/shared/ui/time'
 import { STATUS_LABEL } from './status'
+import { cn } from '@/lib/utils'
 import { methodLabel, orderActions, paidAmount } from './orderRows'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { ReturnDialog } from '@/features/returns/ReturnDialog'
 import { QrDialog } from '@/features/checkout/QrDialog'
 import { EinvoiceDialog } from '@/features/einvoice/EinvoiceDialog'
 import { SaleTaxButtons } from '@/features/einvoice/TaxButtons'
+import { CollectOrderDebtDialog } from './CollectOrderDebtDialog'
+import { debtCustomerId, orderDebtRemaining } from './orderDebt'
 
 // Chi tiết đơn (POS cũ: get_order_detail): dòng hàng kèm tiền giảm từng CTKM, bill Z, thanh toán; in lại; hoàn hàng;
 // chuyển dòng 0đ sang bill Z (một chiều, như POS cũ).
@@ -37,6 +40,7 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
   const [moving, setMoving] = useState<OrderLine | null>(null)
   const [qrOpen, setQrOpen] = useState(false)
   const [einvoiceOpen, setEinvoiceOpen] = useState(false)
+  const [collecting, setCollecting] = useState(false)
   // NT-BH-034: Viettel từ chối người mua / MST → mở lại màn hoá đơn kèm câu báo để sửa rồi gửi tiếp.
   const [einvoiceMsg, setEinvoiceMsg] = useState<string | undefined>(undefined)
   const o = preset ?? order.data
@@ -161,12 +165,31 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
                     <dt>Tổng</dt>
                     <dd>{formatVnd(o.total)}</dd>
                   </div>
-                  {(o.payment.mode === 'split' ? o.payment.parts : [{ method: o.payment.mode, amount: o.total }]).map((p) => (
+                  {(o.payment.mode === 'split' ? o.payment.parts : [{ method: o.payment.mode, amount: o.total - (o.debt?.amount ?? 0) }]).map((p) => (
                     <div key={p.method} className="flex justify-between text-muted-foreground">
                       <dt>{methodName(p.method)}</dt>
                       <dd>{formatVnd(p.amount)}</dd>
                     </div>
                   ))}
+                  {/* [2026-12-10 Võ Hoàng] NT-BH-108: đơn ghi nợ — nợ lúc bán, đã thu nợ, còn nợ (máy chủ tính) */}
+                  {o.debt && o.debt.amount > 0 && (
+                    <>
+                      <div className="flex justify-between text-muted-foreground">
+                        <dt>Ghi nợ</dt>
+                        <dd>{formatVnd(o.debt.amount)}</dd>
+                      </div>
+                      {!!o.debt.collected && (
+                        <div className="flex justify-between text-muted-foreground">
+                          <dt>Đã thu nợ</dt>
+                          <dd>{formatVnd(o.debt.collected)}</dd>
+                        </div>
+                      )}
+                      <div className={cn('flex justify-between font-medium', (o.debt.remaining ?? o.debt.amount) > 0 && 'text-destructive')}>
+                        <dt>Còn nợ</dt>
+                        <dd>{formatVnd(o.debt.remaining ?? o.debt.amount)}</dd>
+                      </div>
+                    </>
+                  )}
                   {can?.viewOnly && (
                     <div className="flex justify-between font-medium">
                       <dt>Đã thu</dt>
@@ -210,6 +233,12 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
                 <Button variant="outline" disabled={!can?.returnOrder} onClick={() => o && setReturning(o.id)}>
                   <Undo2 /> Hoàn hàng
                 </Button>
+                {/* [2026-12-11 Võ Hoàng] NGHIEM-THU — NT-BH-119: đơn còn nợ → thu nợ riêng đơn này (đóng góp) */}
+                {o && o.status === 'completed' && orderDebtRemaining(o) > 0 && debtCustomerId(o) && (
+                  <Button variant="outline" onClick={() => setCollecting(true)}>
+                    <HandCoins /> Thu nợ đơn này
+                  </Button>
+                )}
               </>
             )}
             <Button onClick={onClose}>Đóng</Button>
@@ -217,6 +246,7 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
         </DialogContent>
       </Dialog>
       <ReturnDialog orderId={returning} onClose={() => setReturning(null)} />
+      {collecting && o && <CollectOrderDebtDialog order={o} onClose={() => setCollecting(false)} />}
       <EinvoiceDialog
         order={einvoiceOpen && o ? o : null}
         {...(einvoiceMsg ? { message: einvoiceMsg } : {})}

@@ -730,6 +730,65 @@ paths:
                   meta: { $ref: '#/components/schemas/PageMeta' }
         '404': { $ref: '#/components/responses/Error' }
 
+  # [2026-12-10 Võ Hoàng] NT-BH-108 bán ghi nợ tại máy bán (đóng góp)
+  /pos/customers/{id}/debt:
+    get:
+      tags: [Khách hàng]
+      summary: Khách còn nợ (số dư 131 trên sổ) + đơn máy bán còn nợ
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Nợ của khách
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/CustomerDebt' }
+  /pos/customers/{id}/debt/collect:
+    post:
+      tags: [Khách hàng]
+      summary: Thu nợ tại quầy — một phiếu thu đối trừ đơn còn nợ (cũ trước); không thu quá số nợ
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [collectionId, branchCode, amount, method]
+              properties:
+                collectionId: { type: string, format: uuid }
+                branchCode: { type: string }
+                name: { type: string }
+                amount: { $ref: '#/components/schemas/Vnd' }
+                method: { type: string, description: 'PaymentMethod.code (tiền mặt / chuyển khoản / thẻ)' }
+                orderId: { type: string, description: 'NT-BH-119: chỉ thu nợ đơn này (tối đa số đơn còn nợ); bỏ trống = chia đơn cũ trước' }
+      responses:
+        '200':
+          description: Đã thu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data:
+                    type: object
+                    required: [id, amount, balance]
+                    properties:
+                      id: { type: string }
+                      amount: { $ref: '#/components/schemas/Vnd' }
+                      balance: { $ref: '#/components/schemas/Vnd', description: Còn nợ sau khi thu }
+                      replayed: { type: boolean }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
   /pos/reports/dashboard:
     get:
       tags: [Báo cáo]
@@ -2249,6 +2308,8 @@ components:
           properties:
             customerEdit: { type: boolean, description: 'Thu ngân sửa được thông tin khách (không đổi SĐT)' }
             stockOthers: { type: boolean, description: 'Xem tồn các cửa hàng cùng chi nhánh / vùng (GET /pos/stock/others)' }
+            # [2026-12-10 Võ Hoàng] NT-BH-108 bán ghi nợ tại máy bán (đóng góp)
+            sellOnCredit: { type: boolean, description: 'NT-BH-108: bán ghi nợ — khách trả một phần, nợ phần còn lại (bắt tên + SĐT); thu nợ GET/POST /pos/customers/{id}/debt' }
 
     BootstrapEnvelope:
       type: object
@@ -2655,6 +2716,7 @@ components:
           properties:
             mode: { const: cash }
             cashGiven: { $ref: '#/components/schemas/Vnd' }
+            debt: { $ref: '#/components/schemas/Vnd', description: 'NT-BH-108: phần khách nợ lại (công tắc sellOnCredit); cashGiven + debt = phải trả' }
         - type: object
           required: [mode]
           properties:
@@ -2677,6 +2739,7 @@ components:
                   method: { type: string, description: 'PaymentMethod.code' }
                   amount: { $ref: '#/components/schemas/Vnd' }
                   voucherCount: { type: integer }
+            debt: { $ref: '#/components/schemas/Vnd', description: 'NT-BH-108: phần khách nợ lại; tổng các phần + debt = phải trả' }
         - type: object
           required: [mode]
           properties:
@@ -2860,6 +2923,15 @@ components:
         loyalty: { $ref: '#/components/schemas/OrderLoyalty' }
         zBill: { $ref: '#/components/schemas/ZBill' }
         qr: { $ref: '#/components/schemas/OrderQr' }
+        # [2026-12-10 Võ Hoàng] NT-BH-108 bán ghi nợ tại máy bán (đóng góp)
+        debt:
+          type: object
+          required: [amount]
+          description: Phần khách nợ lại (công nợ 131 của phiếu bán còn mở)
+          properties:
+            amount: { $ref: '#/components/schemas/Vnd' }
+            collected: { $ref: '#/components/schemas/Vnd', description: 'Đã thu nợ tại quầy, đối trừ vào đơn (danh sách / chi tiết đơn)' }
+            remaining: { $ref: '#/components/schemas/Vnd', description: 'Còn nợ = amount − collected (màn Đơn hàng: cột Nợ)' }
         invoiceBuyer: { $ref: '#/components/schemas/InvoiceBuyer' }
         branch: { $ref: '#/components/schemas/OrderBranch' }
         policyRefs:
@@ -3306,7 +3378,12 @@ components:
         cashSales: { $ref: '#/components/schemas/Vnd', description: Tiền mặt thu từ đơn trong ca (đã trừ tiền thối) }
         returnCount: { type: integer }
         cashRefunds: { $ref: '#/components/schemas/Vnd', description: Tiền mặt chi hoàn hàng trong ca }
-        expectedCash: { $ref: '#/components/schemas/Vnd', description: openingCash + cashSales − cashRefunds }
+        expectedCash: { $ref: '#/components/schemas/Vnd', description: openingCash + cashSales + cashDebtCollected − cashRefunds }
+        # [2026-12-10 Võ Hoàng] NT-BH-108 bán ghi nợ tại máy bán (đóng góp)
+        debtSales: { $ref: '#/components/schemas/Vnd', description: 'Ghi nợ: phần khách nợ của đơn trong ca (không vào két)' }
+        debtOrderCount: { type: integer }
+        debtCollected: { type: array, items: { $ref: '#/components/schemas/MethodAmount' }, description: Thu nợ tại quầy trong ca theo hình thức }
+        cashDebtCollected: { $ref: '#/components/schemas/Vnd', description: Thu nợ bằng tiền mặt (vào két) }
         blockers:
           type: array
           description: 'Việc còn dở chặn chốt ca thường (đơn chờ QR, hoá đơn chưa gửi thuế…); vẫn chốt được bằng force + lý do'
@@ -3317,6 +3394,26 @@ components:
               kind: { type: string, enum: [awaiting_payment, einvoice_unsent] }
               ref: { type: string, description: Mã đơn }
               message: { type: string }
+
+    # [2026-12-10 Võ Hoàng] NT-BH-108 bán ghi nợ tại máy bán (đóng góp)
+    CustomerDebt:
+      type: object
+      required: [partnerCode, balance, orders]
+      properties:
+        partnerCode: { type: string }
+        balance: { $ref: '#/components/schemas/Vnd', description: Số dư Nợ 131 của khách trên sổ (kế toán thu cũng trừ) }
+        orders:
+          type: array
+          items:
+            type: object
+            required: [orderId, code, businessDate, debt, remaining]
+            properties:
+              orderId: { type: string }
+              code: { type: string }
+              businessDate: { type: string, format: date }
+              debt: { $ref: '#/components/schemas/Vnd' }
+              collected: { $ref: '#/components/schemas/Vnd' }
+              remaining: { $ref: '#/components/schemas/Vnd' }
 
     ShiftCloseDraft:
       type: object

@@ -1,3 +1,4 @@
+import { formatVnd } from '@tgs/pos-core'
 import { describe, expect, it } from 'vitest'
 import type { Order } from '@/api/types'
 import { buildReceipt, buildZReceipt, maskPhone, renderReceiptHtml } from './receipt'
@@ -133,5 +134,17 @@ describe('QR xem hoá đơn (NT-BH-078)', () => {
     const z = buildZReceipt(withZ, ctx)!
     expect(z.einvoiceQr).toBeUndefined()
     expect(renderReceiptHtml(z)).not.toContain('r-qr')
+  })
+})
+
+// [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-108: đơn ghi nợ in "Còn nợ", không in tiền thối
+describe('bill đơn ghi nợ (NT-BH-108)', () => {
+  it('tiền mặt một phần + còn nợ', () => {
+    const m = buildReceipt({ ...order, payment: { mode: 'cash', cashGiven: 200000 }, debt: { amount: 462000 } } as typeof order, { store: { name: 'Shop 1' }, cashier: 'A' })
+    expect(m.payment).toEqual([
+      { label: 'Tiền mặt', value: formatVnd(200000) },
+      { label: 'Khách thanh toán', value: formatVnd(200000) },
+      { label: 'Còn nợ', value: formatVnd(462000) },
+    ])
   })
 })
