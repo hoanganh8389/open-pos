@@ -35,12 +35,16 @@ export function useTabLoyalty(tab: InvoiceTab, priced: PricedTab): TabLoyalty {
   return useMemo(() => {
     const p = program.data
     const a = customerId ? account.data : undefined
-    if (!p || !a) {
-      return { program: p, account: a, earn: null, rewards: [], selected: [], selectedPoints: 0, remaining: 0, loading: !!customerId && (program.isPending || account.isPending) }
-    }
     const total = priced.totals.total
     const items = priced.lines.filter((l) => !l.gift).map((l) => ({ sku: l.sku, qty: l.qty * l.unitRatio }))
-    const earn = p.settings.enablePosEarn ? calculateEarnPoints(p, { storeId: 2, now: promoNow().unix, orderTotal: total, tierKey: a.tierKey, items }) : null
+    // [2026-12-14 02:10 PM Võ Hoàng] Điểm dự kiến cả khi chưa có khách (khách lẻ / khách mới chưa mã / chưa tải được điểm khách): tính theo hạng
+    // mặc định (tierKey rỗng → hạng thấp nhất) để thu ngân thấy và mời khách cho SĐT; điểm chỉ cộng khi đơn gắn khách có mã (đóng góp)
+    const earnFor = (tierKey: string) => (p?.settings.enablePosEarn ? calculateEarnPoints(p, { storeId: 2, now: promoNow().unix, orderTotal: total, tierKey, items }) : null)
+    if (!p || !a) {
+      const loading = !!customerId && (program.isPending || account.isPending)
+      return { program: p, account: a, earn: p && !loading ? earnFor('') : null, rewards: [], selected: [], selectedPoints: 0, remaining: 0, loading }
+    }
+    const earn = earnFor(a.tierKey)
     const rewards = p.settings.enablePosRedeem ? rewardsForCustomer(p, { storeId: 2, now: wallClock(), orderTotal: total, tierKey: a.tierKey, points: a.available }) : []
     const selected = (tab.loyaltyRedeem ?? []).map((i) => rewards.find((r) => r.index === i)).filter((r): r is LoyaltyReward => !!r)
     const selectedPoints = selected.reduce((t, r) => t + r.points, 0)

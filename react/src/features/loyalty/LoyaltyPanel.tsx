@@ -22,9 +22,29 @@ export function LoyaltyPanel({ tab, loyalty }: { tab: InvoiceTab; loyalty: TabLo
   const setPromotions = useCart((s) => s.setPromotions)
   const locked = isLocked(tab)
   const a = loyalty.account
-  if (!tab.customer?.id) return null
-  if (!a) return loyalty.loading ? <p className="text-sm text-muted-foreground">Đang tải điểm thành viên…</p> : null
   const label = loyalty.program?.settings.pointLabel ?? 'điểm'
+  if (loyalty.loading) return <p className="text-sm text-muted-foreground">Đang tải điểm thành viên…</p>
+  // Chưa có khách có mã (khách lẻ / khách mới chưa tạo mã) hoặc chưa tải được điểm của khách: vẫn báo điểm dự kiến của đơn (hạng mặc định).
+  if (!tab.customer?.id || !a) {
+    if (!loyalty.earn || loyalty.earn.totalPoints <= 0) return null
+    return (
+      <section aria-label="Điểm thành viên" className="space-y-1 rounded-lg border bg-card p-3 text-sm">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <Star className="size-4" /> Điểm thành viên
+        </h2>
+        <p className="text-success">
+          Đơn này dự kiến tích +{pts(loyalty.earn.totalPoints)} {label}
+        </p>
+        <p className="text-muted-foreground">
+          {!tab.customer
+            ? 'Chưa chọn khách — chọn khách hàng (SĐT) để được cộng điểm và đổi quà.'
+            : !tab.customer.id
+              ? 'Khách chưa có mã — bấm "Thêm khách" để tạo khách thì đơn mới được cộng điểm.'
+              : 'Chưa tải được điểm của khách — số dư, hạng và quà đổi điểm chưa hiện; thử chọn lại khách.'}
+        </p>
+      </section>
+    )
+  }
 
   function toggle(index: string) {
     const cur = tab.loyaltyRedeem ?? []
