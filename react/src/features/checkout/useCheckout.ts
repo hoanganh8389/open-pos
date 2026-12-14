@@ -6,7 +6,7 @@ import { useBootstrap } from '@/api/hooks'
 import { ApiError, api } from '@/api/client'
 import { submitOrder, type SubmitOrderResult } from '@/api/orders'
 import type { Bootstrap, CreateOrderResult, Order, OrderDraft, PaymentDraft, ReturnOrder } from '@/api/types'
-import { tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
+import { shipCollectAmount, tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
 import { flushCart, useCart } from '@/features/cart/store'
 import { markCatalogOutdated } from '@/features/catalog/useCatalog'
 import type { PricedTab } from '@/features/promotions/pricing'
@@ -108,6 +108,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
     if (fallback && rawPayment.mode !== 'cash' && rawPayment.mode !== 'split') return toast.error('Chế độ dự phòng: thu tiền mặt hoặc nhiều hình thức.')
     // NT-BH-108: mất mạng không ghi nợ (máy chủ phải kiểm công tắc + khách; đơn gửi bù bị từ chối thì hàng đã đưa mà sổ không ghi nợ).
     if (fallback && (rawPayment.mode === 'cash' || rawPayment.mode === 'split') && (rawPayment.debt ?? 0) > 0) return toast.error('Chế độ dự phòng: không ghi nợ được — khách trả đủ hoặc chờ có mạng.')
+    // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: mất mạng không thu ship thu hộ (máy chủ phải kiểm công tắc, tách phiếu thu riêng) (đóng góp)
+    if (fallback && shipCollectAmount(tab, data.features?.shipCollect === true) > 0) return toast.error('Chế độ dự phòng: không thu tiền ship thu hộ được — chọn "Shop trả ship" hoặc chờ có mạng.')
     if (fallback && vouchers.length) return toast.error('Chế độ dự phòng: không dùng voucher được (máy chủ phải kiểm mã) — bỏ voucher rồi thanh toán.')
     // [2026-12-01 01:35 PM Võ Hoàng] NT-BH-077 (chốt câu 3): lúc mất mạng không đổi điểm / không dùng voucher đổi điểm.
     if (fallback && (tab.loyaltyRedeem?.length || tab.promo?.vouchers?.some((v) => tab.promo?.coupons.includes(v.code)))) {
@@ -127,6 +129,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
         businessDate: localBusinessDate(),
         giftWarehouse: data.warehouses?.gift ?? null,
         ...(data.saleSources[0] ? { saleSource: data.saleSources[0].code } : {}),
+        shipCollect: data.features?.shipCollect === true,
       },
       payment,
       priced,

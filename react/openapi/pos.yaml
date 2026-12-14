@@ -2310,6 +2310,10 @@ components:
             stockOthers: { type: boolean, description: 'Xem tồn các cửa hàng cùng chi nhánh / vùng (GET /pos/stock/others)' }
             # [2026-12-10 Võ Hoàng] NT-BH-108 bán ghi nợ tại máy bán (đóng góp)
             sellOnCredit: { type: boolean, description: 'NT-BH-108: bán ghi nợ — khách trả một phần, nợ phần còn lại (bắt tên + SĐT); thu nợ GET/POST /pos/customers/{id}/debt' }
+            onlineOrders: { type: boolean, description: 'NT-BH-109: đơn online (bot / lập tay) chờ ở máy bán — tắt thì máy bán ẩn tab Đơn online' }
+            # [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110, NT-BH-111: hoá đơn chờ kế toán phát hành + tiền ship thu hộ (đóng góp)
+            invoiceHold: { type: boolean, description: 'NT-BH-110: hoá đơn điện tử do kế toán phát hành sau (open-ketoan) — máy bán không phát hành sau thanh toán' }
+            shipCollect: { type: boolean, description: 'NT-BH-111: tiền ship thu hộ — ô Tiền ship (Khách trả / Shop trả) ở máy bán; OrderDraft.shipCollect' }
 
     BootstrapEnvelope:
       type: object
@@ -2749,6 +2753,13 @@ components:
       type: object
       required: [id, businessDate, shiftId, exportReasonCode, customer, lines, promotionSelections, payment, clientTotal, coreVersion, promotionsVersion]
       properties:
+        # [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: tiền ship khách trả cùng đơn (đóng góp)
+        shipCollect:
+          type: object
+          required: [amount]
+          description: 'NT-BH-111 (công tắc shipCollect): tiền ship thu hộ khách trả — không vào tổng đơn / hoá đơn / khuyến mại / điểm; phần thu (cashGiven hoặc tổng các phần) phải gồm cả khoản này, thu ngay (không nợ, không QR chờ). Shop trả ship thì không gửi. Đổi hàng không có'
+          properties:
+            amount: { $ref: '#/components/schemas/Vnd' }
         # [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 quà tay / giảm tay: lý do hạ quà chương trình (đóng góp)
         giftEntitlements:
           type: array
@@ -2932,6 +2943,20 @@ components:
             amount: { $ref: '#/components/schemas/Vnd' }
             collected: { $ref: '#/components/schemas/Vnd', description: 'Đã thu nợ tại quầy, đối trừ vào đơn (danh sách / chi tiết đơn)' }
             remaining: { $ref: '#/components/schemas/Vnd', description: 'Còn nợ = amount − collected (màn Đơn hàng: cột Nợ)' }
+        # [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110, NT-BH-111: hoá đơn chờ kế toán + tiền ship thu hộ (đóng góp)
+        einvoiceHold:
+          type: object
+          required: [status]
+          description: 'NT-BH-110: hoá đơn điện tử của đơn chờ kế toán phát hành (công tắc invoiceHold) — máy bán không phát hành'
+          properties:
+            status: { type: string }
+        shipCollect:
+          type: object
+          required: [amount]
+          description: 'NT-BH-111: tiền ship thu hộ của đơn (không nằm trong total)'
+          properties:
+            amount: { $ref: '#/components/schemas/Vnd' }
+            payments: { type: array, items: { type: object, required: [methodCode, amount], properties: { methodCode: { type: string }, amount: { $ref: '#/components/schemas/Vnd' } } } }
         invoiceBuyer: { $ref: '#/components/schemas/InvoiceBuyer' }
         branch: { $ref: '#/components/schemas/OrderBranch' }
         policyRefs:
@@ -3384,6 +3409,8 @@ components:
         debtOrderCount: { type: integer }
         debtCollected: { type: array, items: { $ref: '#/components/schemas/MethodAmount' }, description: Thu nợ tại quầy trong ca theo hình thức }
         cashDebtCollected: { $ref: '#/components/schemas/Vnd', description: Thu nợ bằng tiền mặt (vào két) }
+        # [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111 (đóng góp)
+        shipCollected: { $ref: '#/components/schemas/Vnd', description: 'NT-BH-111: tiền ship thu hộ trong ca (đã nằm trong byPayment / két theo hình thức; không vào doanh thu)' }
         blockers:
           type: array
           description: 'Việc còn dở chặn chốt ca thường (đơn chờ QR, hoá đơn chưa gửi thuế…); vẫn chốt được bằng force + lý do'

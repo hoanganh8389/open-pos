@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatVnd } from '@tgs/pos-core'
+import type { TabShip } from '@/features/cart/cartLogic'
 import { voucherLabel, type VoucherUse } from '@/features/voucher/shopVoucher'
 import { PosButton, PosLabel, PosTextarea } from '@/shared/ui/pos'
 
@@ -35,7 +36,12 @@ type Props = {
   verifying: boolean
   onOpenPromo: () => void
   onPay: () => void
+  /** [2026-12-14 Võ Hoàng] NT-BH-111: ô Tiền ship + ai trả (công tắc BH17 shipCollect); null / không truyền = không có ô (TGS mặc định) (đóng góp). */
+  ship?: (TabShip & { disabled: boolean; onChange: (ship: TabShip | undefined) => void }) | null
 }
+
+/** Ô số tiền: chỉ giữ chữ số (gõ "30.000" hay "30000" đều ra 30000). */
+const digits = (v: string) => Number(v.replace(/\D/g, '').slice(0, 10)) || 0
 
 export function SalePaymentSummary(p: Props) {
   // Nút Thu gọn của màn cũ: chỉ giữ tổng và các nút.
@@ -71,6 +77,37 @@ export function SalePaymentSummary(p: Props) {
           <span>Chiết khấu</span>
           <strong>{formatVnd(p.discountTotal)}</strong>
         </div>
+        {p.ship && (
+          // NT-BH-111: khách trả ship → cộng vào số phải thu (tiền thu hộ, không vào tổng đơn / hoá đơn); shop trả ship → không thu, kế toán ghi chi phí.
+          <div className="pos-compact-summary__line pos-pay-detail" data-testid="ship-collect">
+            <label htmlFor="pos-ship">Tiền ship</label>
+            <span className="inline-flex items-center gap-1">
+              <select
+                aria-label="Ai trả tiền ship"
+                className="h-6 rounded-md border px-1 text-xs"
+                disabled={p.ship.disabled}
+                value={p.ship.payer}
+                onChange={(e) => p.ship?.onChange({ payer: e.target.value === 'shop' ? 'shop' : 'customer', amount: p.ship.amount })}
+              >
+                <option value="customer">Khách trả ship</option>
+                <option value="shop">Shop trả ship</option>
+              </select>
+              <input
+                id="pos-ship"
+                className="h-6 w-28 rounded-md border px-1.5 text-right font-bold tabular-nums"
+                inputMode="numeric"
+                placeholder="0"
+                disabled={p.ship.disabled || p.ship.payer === 'shop'}
+                title={p.exchange ? 'Đổi hàng không thu tiền ship' : p.ship.payer === 'shop' ? 'Shop trả ship: máy bán không thu, kế toán ghi chi phí' : 'Tiền ship khách trả, thu cùng đơn (không vào tổng đơn / hoá đơn)'}
+                value={p.ship.payer === 'shop' || !p.ship.amount ? '' : formatVnd(p.ship.amount)}
+                onChange={(e) => {
+                  const amount = digits(e.target.value)
+                  p.ship?.onChange(amount > 0 ? { payer: 'customer', amount } : undefined)
+                }}
+              />
+            </span>
+          </div>
+        )}
         <div className="pos-compact-summary__line pos-compact-summary__line--grand">
           <span>{p.customerPays ? 'Khách phải trả' : 'Tổng thanh toán'}</span>
           <strong data-testid="pay-total">{formatVnd(p.payAmount)} đ</strong>

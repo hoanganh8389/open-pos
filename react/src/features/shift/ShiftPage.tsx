@@ -69,6 +69,8 @@ function Summary({ s }: { s: ShiftSummary }) {
         {/* [2026-12-10 Võ Hoàng] NT-BH-108: bán ghi nợ / thu nợ trong ca (thu nợ tiền mặt đã cộng vào két phải có) */}
         {(s.debtSales ?? 0) > 0 && <Stat label={`Ghi nợ (${s.debtOrderCount ?? 0} đơn)`} value={s.debtSales ?? 0} />}
         {(s.cashDebtCollected ?? 0) > 0 && <Stat label="Thu nợ tiền mặt" value={s.cashDebtCollected ?? 0} />}
+        {/* [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: tiền ship thu hộ trong ca — dòng riêng, không vào doanh thu (đã tính vào két theo hình thức) (đóng góp) */}
+        {(s.shipCollected ?? 0) > 0 && <Stat label="Tiền ship thu hộ" value={s.shipCollected ?? 0} />}
         <Stat label="Két phải có" value={s.expectedCash} />
       </div>
       {(s.debtCollected?.length ?? 0) > 0 && (

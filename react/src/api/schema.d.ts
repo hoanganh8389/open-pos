@@ -5162,6 +5162,10 @@ export interface components {
                 sellOnCredit?: boolean;
                 /** @description NT-BH-109: đơn online (bot / lập tay) chờ ở máy bán — tắt thì máy bán ẩn tab Đơn online */
                 onlineOrders?: boolean;
+                /** @description NT-BH-110: hoá đơn điện tử do kế toán phát hành sau (open-ketoan) — máy bán không phát hành sau thanh toán */
+                invoiceHold?: boolean;
+                /** @description NT-BH-111: tiền ship thu hộ — ô Tiền ship (Khách trả / Shop trả) ở máy bán; OrderDraft.shipCollect */
+                shipCollect?: boolean;
             };
         };
         BootstrapEnvelope: {
@@ -5518,6 +5522,10 @@ export interface components {
             mode: "credit";
         };
         OrderDraft: {
+            /** @description NT-BH-111 (công tắc shipCollect): tiền ship thu hộ khách trả — không vào tổng đơn / hoá đơn / khuyến mại / điểm; phần thu (cashGiven hoặc tổng các phần) phải gồm cả khoản này, thu ngay (không nợ, không QR chờ). Shop trả ship thì không gửi. Đổi hàng không có */
+            shipCollect?: {
+                amount: components["schemas"]["Vnd"];
+            };
             /** @description NT-BH-085 K7 / NT-BH-087 C6: quà chương trình cho (entitled) và thực tặng (given) theo chương trình × mã quà; given < entitled thì kèm lý do hạ quà (reason, gõ tự do) */
             giftEntitlements?: {
                 policyKey: string;
@@ -5685,6 +5693,18 @@ export interface components {
                 collected?: components["schemas"]["Vnd"];
                 /** @description Còn nợ = amount − collected (màn Đơn hàng: cột Nợ) */
                 remaining?: components["schemas"]["Vnd"];
+            };
+            /** @description NT-BH-110: hoá đơn điện tử của đơn chờ kế toán phát hành (công tắc invoiceHold) — máy bán không phát hành */
+            einvoiceHold?: {
+                status: string;
+            };
+            /** @description NT-BH-111: tiền ship thu hộ của đơn (không nằm trong total) */
+            shipCollect?: {
+                amount: components["schemas"]["Vnd"];
+                payments?: {
+                    methodCode: string;
+                    amount: components["schemas"]["Vnd"];
+                }[];
             };
             invoiceBuyer?: components["schemas"]["InvoiceBuyer"];
             branch?: components["schemas"]["OrderBranch"];
@@ -6097,6 +6117,8 @@ export interface components {
             debtCollected?: components["schemas"]["MethodAmount"][];
             /** @description Thu nợ bằng tiền mặt (vào két) */
             cashDebtCollected?: components["schemas"]["Vnd"];
+            /** @description NT-BH-111: tiền ship thu hộ trong ca (đã nằm trong byPayment / két theo hình thức; không vào doanh thu) */
+            shipCollected?: components["schemas"]["Vnd"];
             /** @description Việc còn dở chặn chốt ca thường (đơn chờ QR, hoá đơn chưa gửi thuế…); vẫn chốt được bằng force + lý do */
             blockers: {
                 /** @enum {string} */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/client'
-import { addProduct, activeTab, initialCart, setCustomer, setDiscount, type CartProduct } from '@/features/cart/cartLogic'
+import { addProduct, activeTab, initialCart, setCustomer, setDiscount, setShip, shipCollectAmount, type CartProduct } from '@/features/cart/cartLogic'
 import { buildDraft, classifyFailure, giftEntitlementsOf, localBusinessDate, precheck, quickCashAmounts } from './checkout'
 import type { PricedTab } from '@/features/promotions/pricing'
 
@@ -107,5 +107,31 @@ describe('giftEntitlementsOf — quà chương trình cho và thực tặng', ()
       { policyKey: 'KM-A', sku: 'QUA2', entitled: 2, given: 0 },
     ])
     expect(giftEntitlementsOf(undefined)).toEqual([])
+  })
+})
+
+// [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: tiền ship thu hộ gửi kèm đơn (đóng góp)
+describe('tiền ship thu hộ (NT-BH-111)', () => {
+  const base = addProduct(initialCart(NOW), biomil, NOW)
+  const pay = { mode: 'cash', cashGiven: 400000 } as const
+  it('khách trả ship + công tắc bật → shipCollect, không đổi clientTotal', () => {
+    const s = setShip(base, activeTab(base).id, { payer: 'customer', amount: 30000 }, NOW)
+    const d = buildDraft(activeTab(s), { ...ctx, shipCollect: true }, pay)
+    expect(d.shipCollect).toEqual({ amount: 30000 })
+    expect(d.clientTotal).toBe(325000)
+  })
+  it('shop trả ship / công tắc tắt / đổi hàng / số 0 → không gửi', () => {
+    const shop = setShip(base, activeTab(base).id, { payer: 'shop', amount: 30000 }, NOW)
+    expect('shipCollect' in buildDraft(activeTab(shop), { ...ctx, shipCollect: true }, pay)).toBe(false)
+    const cust = setShip(base, activeTab(base).id, { payer: 'customer', amount: 30000 }, NOW)
+    expect('shipCollect' in buildDraft(activeTab(cust), ctx, pay)).toBe(false)
+    const ex = { ...activeTab(cust), exchange: { returnDraft: {} as never, credit: 1000, orderCode: 'X' } }
+    expect(shipCollectAmount(ex, true)).toBe(0)
+    const zero = setShip(base, activeTab(base).id, { payer: 'customer', amount: 0 }, NOW)
+    expect('shipCollect' in buildDraft(activeTab(zero), { ...ctx, shipCollect: true }, pay)).toBe(false)
+  })
+  it('bỏ ship (undefined) xoá khỏi tab', () => {
+    const s = setShip(base, activeTab(base).id, { payer: 'customer', amount: 30000 }, NOW)
+    expect(activeTab(setShip(s, activeTab(s).id, undefined, NOW)).ship).toBeUndefined()
   })
 })
