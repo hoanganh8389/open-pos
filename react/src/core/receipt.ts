@@ -6,12 +6,13 @@ import { einvoiceLookupLink, qrSvg } from './receiptQr'
 // Bill bán hàng (docs 07 §2 core/receipt.ts): MỘT nguồn dựng nội dung cho cả xem trước lẫn in, nên hai bản
 // luôn giống nhau. Bố cục và câu chữ theo bill POS cũ (tgs_pos/assets/js/pos-receipt-template.js), khổ 80mm.
 
-export type ReceiptStore = { name: string; address?: string; phone?: string; website?: string; hours?: string }
+// [2026-12-14 Võ Hoàng] NT-BH-113 (main): logo + website chung khai ở BH17 — trống thì bill như cũ (hotline / website mặc định, QR hoá đơn) (đóng góp)
+export type ReceiptStore = { name: string; address?: string; phone?: string; website?: string; hours?: string; logoUrl?: string }
 
 export type ReceiptRow = { label: string; value: string; strong?: boolean }
 
 export type ReceiptModel = {
-  store: { name: string; lines: string[] }
+  store: { name: string; lines: string[]; logoUrl?: string }
   title: string
   meta: ReceiptRow[]
   /** `unit`: ĐVT lúc bán — SL và đơn giá in theo ĐVT này (POS cũ GIA_VA_DON_VI_TINH.md §6b). */
@@ -137,6 +138,7 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
     store: {
       name: ctx.store.name,
       lines: [`${hotline}  |  ${website}`, ...(ctx.store.address ? [ctx.store.address] : []), ...(ctx.store.hours ? [`Giờ mở cửa: ${ctx.store.hours}`] : [])],
+      ...(ctx.store.logoUrl ? { logoUrl: ctx.store.logoUrl } : {}),
     },
     title: 'PHIẾU BÁN HÀNG',
     meta: [
@@ -197,6 +199,7 @@ const row = (r: ReceiptRow) =>
 export const RECEIPT_CSS = `
 .receipt { width: 72mm; margin: 0 auto; font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: black; line-height: 1.35; }
 .receipt .r-center { text-align: center; }
+.receipt .r-logo { display: block; max-width: 48mm; max-height: 18mm; margin: 0 auto 3px; object-fit: contain; }
 .receipt .r-store { font-weight: 700; font-size: 13px; text-transform: uppercase; }
 .receipt .r-title { font-weight: 700; font-size: 14px; margin: 6px 0 4px; }
 .receipt .r-test { border: 1.5px dashed black; font-weight: 700; padding: 2px; margin: 4px 0; text-align: center; }
@@ -227,7 +230,7 @@ export function renderReceiptHtml(m: ReceiptModel): string {
     .join('')
   return `<div class="receipt">
 ${test}
-<div class="r-center"><div class="r-store">${esc(m.store.name)}</div>${m.store.lines.map((l) => `<div>${esc(l)}</div>`).join('')}
+<div class="r-center">${m.store.logoUrl ? `<img class="r-logo" src="${esc(m.store.logoUrl)}" alt="">` : ''}<div class="r-store">${esc(m.store.name)}</div>${m.store.lines.map((l) => `<div>${esc(l)}</div>`).join('')}
 <div class="r-title">${esc(m.title)}</div></div>
 ${m.meta.map(row).join('')}
 <div class="r-div"></div>

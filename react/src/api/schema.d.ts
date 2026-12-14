@@ -5167,6 +5167,11 @@ export interface components {
                 /** @description NT-BH-111: tiền ship thu hộ — ô Tiền ship (Khách trả / Shop trả) ở máy bán; OrderDraft.shipCollect */
                 shipCollect?: boolean;
             };
+            /** @description NT-BH-113: in trên bill, chung cả công ty (khai ở BH17). Trống = không in logo / bill giữ website mặc định của máy bán (main TGS) */
+            receipt?: {
+                logoUrl: string;
+                website: string;
+            };
         };
         BootstrapEnvelope: {
             /** @constant */

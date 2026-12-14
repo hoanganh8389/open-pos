@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { buildReceipt, buildZReceipt } from '@/core/receipt'
+import { receiptStore } from '@/features/receipt/receiptStore'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { shortTime } from '@/shared/ui/time'
 import { STATUS_LABEL } from './status'
@@ -53,7 +54,7 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
 
   function print() {
     if (!o || !boot.data) return
-    const ctx = { store: { name: boot.data.branch.name, address: boot.data.branch.address }, cashier: boot.data.user.name, test: ORDERS_ARE_FAKE, methodName, einvoiceLookupUrl: einvoiceLookupUrl() }
+    const ctx = { store: receiptStore(boot.data), cashier: boot.data.user.name, test: ORDERS_ARE_FAKE, methodName, einvoiceLookupUrl: einvoiceLookupUrl() }
     const z = buildZReceipt(o, ctx)
     void printReceipt(z ? [buildReceipt(o, ctx), z] : buildReceipt(o, ctx))
   }

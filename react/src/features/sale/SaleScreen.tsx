@@ -24,6 +24,7 @@ import { needsPromoReview, rowsSignature } from '@/features/promotions/promoTabl
 import { usePromoTableRows } from '@/features/promotions/usePromoTableRows'
 import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { printReceipt } from '@/features/receipt/printReceipt'
+import { receiptStore } from '@/features/receipt/receiptStore'
 import { PAY_METHOD_REQUIRED, chosenPayOption, isPayKey, payModeOf, payOptionForKey, type PayKey, type PayMode } from './payMethod'
 import { applyShopVouchers, voucherCodes } from '@/features/voucher/shopVoucher'
 import { LegacyCartTable } from './legacy/LegacyCartTable'
@@ -301,7 +302,7 @@ export default function SaleScreen() {
   const payByMethod = () => (chosen ? void openPayment(payModeOf(chosen.kind)) : requirePayMethod())
 
   const receiptCtx = boot.data && {
-    store: { name: boot.data.branch.name, address: boot.data.branch.address },
+    store: receiptStore(boot.data), // NT-BH-113: logo + website BH17 khi đã điền
     cashier: boot.data.user.name,
     test: ORDERS_ARE_FAKE,
     methodName: (code: string) => boot.data?.paymentMethods.find((m) => m.code === code)?.name ?? code,
