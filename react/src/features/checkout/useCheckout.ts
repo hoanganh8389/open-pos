@@ -15,7 +15,6 @@ import { buildLocalOrder } from '@/features/fallback/localOrder'
 import { saveToWp, useFallback } from '@/features/fallback/store'
 import { POOL_WARN, useCodePool } from '@/features/fallback/codePool'
 import { buildDraft, classifyFailure, localBusinessDate, precheck, type CheckoutFailure } from './checkout'
-import { bootDelivery } from '@/features/delivery/delivery'
 
 // Điều phối chốt đơn trên màn bán hàng:
 //   pay()    : lần bấm mới → key mới, lưu key + đơn vào tab (khoá tab) rồi gửi.
@@ -114,10 +113,6 @@ export function useCheckout(nameOf: (sku: string) => string) {
     if (fallback && (tab.loyaltyRedeem?.length || tab.promo?.vouchers?.some((v) => tab.promo?.coupons.includes(v.code)))) {
       return toast.error('Chế độ dự phòng: không đổi điểm / dùng voucher được (máy chủ phải kiểm) — bỏ ra rồi thanh toán.')
     }
-    // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao thu đủ trước — không ghi nợ, không bán dự phòng, không kèm đổi hàng.
-    if (tab.delivery && fallback) return toast.error('Chế độ dự phòng: đơn giao cần máy chủ kiểm phí ship — chờ kế toán sống lại hoặc bỏ Giao hàng.')
-    if (tab.delivery && rawPayment.mode === 'credit') return toast.error('Đơn giao phải thu đủ tiền trước (tiền mặt / QR / nhiều hình thức) — không ghi nợ.')
-    if (tab.delivery && tab.exchange) return toast.error('Đổi hàng không kèm giao hàng — bỏ Giao hàng hoặc lập đơn giao riêng.')
     const payment = tab.exchange ? exchangePayment(tab.exchange.credit, due, rawPayment, exchangeCodes(data)) : rawPayment
     if (typeof payment === 'string') return toast.error(payment)
     const key = uuidv7()
@@ -132,7 +127,6 @@ export function useCheckout(nameOf: (sku: string) => string) {
         businessDate: localBusinessDate(),
         giftWarehouse: data.warehouses?.gift ?? null,
         ...(data.saleSources[0] ? { saleSource: data.saleSources[0].code } : {}),
-        delivery: bootDelivery(data),
       },
       payment,
       priced,
