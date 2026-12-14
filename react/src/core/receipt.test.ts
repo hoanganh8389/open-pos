@@ -162,3 +162,16 @@ describe('bill: tiền ship thu hộ + hoá đơn chờ kế toán', () => {
 function m0() {
   return buildReceipt(order, { store: { name: 'Shop 1' }, cashier: 'A' })
 }
+
+// [2026-12-14 10:50 AM Võ Hoàng] Tester 08/12: ghi chú hoá đơn thu ngân gõ phải in trên bill (đóng góp)
+describe('ghi chú hoá đơn trên bill', () => {
+  const ctx = { store: { name: 'Shop 1' }, cashier: 'A' }
+  it('đơn có ghi chú → dòng "Ghi chú" ở phần đầu bill và trong HTML in', () => {
+    const r = buildReceipt({ ...order, note: '  Gói quà, hẹn 17h ' } as Order, ctx)
+    expect(r.meta).toContainEqual({ label: 'Ghi chú', value: 'Gói quà, hẹn 17h' })
+    expect(renderReceiptHtml(r)).toContain('Gói quà, hẹn 17h')
+  })
+  it('đơn không ghi chú → không có dòng', () => {
+    expect(buildReceipt(order, ctx).meta.some((x) => x.label === 'Ghi chú')).toBe(false)
+  })
+})
