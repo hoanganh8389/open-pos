@@ -1,6 +1,6 @@
 {
   "schema": "bizcity_task_board@1",
-  "generated": "2026-11-25T06:55:02.833Z",
+  "generated": "2026-11-25T11:24:42.287Z",
   "phases": [
     {
       "name": "PHASE-001-POS-BANG-THEO-BLOG",
@@ -97,6 +97,48 @@
           "text": "Chạy ca golden G2–G4, G7, G9, G14 trên multisite thử (script của tsm S001-G6)",
           "file": "docs/phases/PHASE-001-POS-BANG-THEO-BLOG/40-MASTER-CHECKLIST.md",
           "line": 41
+        }
+      ]
+    },
+    {
+      "name": "PHASE-002-BAN-GIAO-VAN-CHUYEN-DON-CHO",
+      "path": "docs/phases/PHASE-002-BAN-GIAO-VAN-CHUYEN-DON-CHO",
+      "status": null,
+      "items": [
+        {
+          "id": "P002-0",
+          "group": "Xong",
+          "text": "README + checklist, đo main 450dab7",
+          "file": "docs/phases/PHASE-002-BAN-GIAO-VAN-CHUYEN-DON-CHO/40-MASTER-CHECKLIST.md",
+          "line": 11
+        },
+        {
+          "id": "P002-1",
+          "group": "Theo dõi ở repo khác",
+          "text": "danh sách đơn đã xác nhận (đọc hàng đơn chờ của open-pos-backend cùng site), soạn / đóng gói — mockup trước",
+          "file": "docs/phases/PHASE-002-BAN-GIAO-VAN-CHUYEN-DON-CHO/40-MASTER-CHECKLIST.md",
+          "line": 12
+        },
+        {
+          "id": "P002-2",
+          "group": "Theo dõi ở repo khác",
+          "text": "Bàn giao: nhập hãng (GHTK, GHN, VTP, SELF…), mã vận đơn, COD, hoặc lấy tại quầy ⇒ gọi đường tạo đơn hiện có (legacy / React)",
+          "file": "docs/phases/PHASE-002-BAN-GIAO-VAN-CHUYEN-DON-CHO/40-MASTER-CHECKLIST.md",
+          "line": 13
+        },
+        {
+          "id": "P002-3",
+          "group": "Theo dõi ở repo khác",
+          "text": "giao xong / hoàn ⇒ trả hàng qua đường có sẵn",
+          "file": "docs/phases/PHASE-002-BAN-GIAO-VAN-CHUYEN-DON-CHO/40-MASTER-CHECKLIST.md",
+          "line": 14
+        },
+        {
+          "id": "P002-4",
+          "group": "Theo dõi ở repo khác",
+          "text": "trạng thái giao + sự kiện shipped / delivered / returned",
+          "file": "docs/phases/PHASE-002-BAN-GIAO-VAN-CHUYEN-DON-CHO/40-MASTER-CHECKLIST.md",
+          "line": 15
         }
       ]
     }
