@@ -2,7 +2,6 @@ import { cartTotals, findSaleUnit, preferredSaleUnit, sameUnit, uuidv7, type Car
 import type { LoyaltyVoucherDto, ManualDiscount, OrderDraft, Product, ReturnDraft } from '@/api/types'
 import { productUnits } from '@/features/catalog/productUnits'
 import type { ShopVoucher } from '@/features/voucher/shopVoucher'
-import type { TabDelivery } from '@/features/delivery/delivery'
 import type { PricedTab } from '@/features/promotions/pricing'
 
 // Giỏ hàng nhiều tab hoá đơn (docs 07 §3). Toàn hàm thuần: nhận state, trả state mới — store và test dùng chung.
@@ -124,8 +123,6 @@ export type InvoiceTab = {
   checkoutAttempt?: { idempotencyKey: string; draft: OrderDraft; startedAt: number; priced?: PricedTab }
   /** Đổi hàng (#22): phiếu hoàn đi cùng đơn này; `credit` = tiền hàng trả, trừ vào tổng khi thanh toán (đối trừ). */
   exchange?: TabExchange
-  /** [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao trả trước — người nhận, SĐT, địa chỉ, phí ship (thu đủ trước, không nợ). */
-  delivery?: TabDelivery
   /** [2026-12-10 Võ Hoàng] NT-BH-109: hoá đơn ra từ đơn online chờ — gửi kèm đơn, máy chủ đóng đơn chờ khi nhận đơn. */
   onlineOrderId?: string
   updatedAt: number
@@ -191,7 +188,6 @@ export type OnlineFill = {
   onlineOrderId: string
   lines: { product: CartProduct; unitName?: string; qty: number }[]
   customer?: CartCustomer
-  delivery?: TabDelivery
   saleSource?: string
   note?: string
 }
@@ -204,7 +200,7 @@ export function openOnline(state: CartState, fill: OnlineFill, now: number): Car
   const open = state.tabs.find((t) => t.onlineOrderId === fill.onlineOrderId)
   if (open) return { ...state, activeId: open.id }
   const cur = activeTab(state)
-  const blank = !isLocked(cur) && !cur.lines.length && !cur.customer && !cur.exchange && !cur.delivery && !cur.onlineOrderId
+  const blank = !isLocked(cur) && !cur.lines.length && !cur.customer && !cur.exchange && !cur.onlineOrderId
   const base = blank ? state : newTab(state, now)
   if (base === state && !blank) return state
   const tabId = base.activeId
@@ -215,7 +211,6 @@ export function openOnline(state: CartState, fill: OnlineFill, now: number): Car
   return updateTab(base, tabId, now, (t) => ({
     ...t, lines, onlineOrderId: fill.onlineOrderId,
     ...(fill.customer ? { customer: fill.customer } : {}),
-    ...(fill.delivery ? { delivery: fill.delivery } : {}),
     ...(fill.saleSource ? { saleSource: fill.saleSource } : {}),
     ...(fill.note ? { note: fill.note } : {}),
   }))
@@ -360,18 +355,6 @@ export function setExportReason(state: CartState, tabId: string, code: string | 
     const next = { ...t }
     if (code) next.exportReason = code
     else delete next.exportReason
-    return next
-  })
-}
-
-/** [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: gắn / bỏ thông tin giao của hoá đơn (đơn giao trả trước). Đổi hàng không kèm giao. */
-export function setDelivery(state: CartState, tabId: string, delivery: TabDelivery | undefined, now: number): CartState {
-  const tab = state.tabs.find((t) => t.id === tabId)
-  if (!tab || isLocked(tab) || (delivery && tab.exchange)) return state
-  return updateTab(state, tabId, now, (t) => {
-    const next = { ...t }
-    if (delivery) next.delivery = delivery
-    else delete next.delivery
     return next
   })
 }

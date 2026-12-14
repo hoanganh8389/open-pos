@@ -7,7 +7,6 @@ import { returnErrorMessage } from '@/features/returns/returnErrors'
 import { promoQuotaMessage } from './promoQuota'
 import { LIMIT_REASON, promoLimitErrorMessage } from '@/features/promotions/promoLimits'
 import { voucherErrorMessage } from '@/features/voucher/shopVoucher'
-import { withDelivery, type BootDelivery } from '@/features/delivery/delivery'
 
 // Luồng chốt đơn (docs 07 §4), phần không dính giao diện:
 // kiểm trước khi gửi → dựng OrderDraft → gửi (src/api/orders.ts tự gửi lại cùng key) → phân loại kết quả.
@@ -22,8 +21,6 @@ export type CheckoutContext = {
   giftWarehouse?: string | null
   /** NT-BH-031: kênh mặc định trên máy = bootstrap.saleSources[0].code — đơn chưa chọn kênh gửi kênh này (kế toán có thể xếp kênh khác lên đầu). */
   saleSource?: string
-  /** [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: cài đặt đơn giao (bootstrap.delivery) — mã / ĐVT dòng phí ship. */
-  delivery?: BootDelivery
 }
 
 /** Ngày bán theo giờ máy (yyyy-mm-dd), không theo UTC: bán 23h30 vẫn là ngày hôm đó. */
@@ -124,8 +121,6 @@ export function giftEntitlementsOf(priced?: PricedTab, reasons?: Readonly<Record
 
 /** `vouchers`: mã voucher TGS / hãng đã áp (NT-BH-026) — máy chủ kiểm và tính lại; `priced` đã gồm chiết khấu voucher TGS. */
 export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: PaymentDraft, priced?: PricedTab, vouchers: readonly string[] = []): OrderDraft {
-  // NT-BH-073: đơn giao — thêm thông tin giao + dòng phí ship, tổng gồm phí ship (khách trả trước đủ).
-  if (tab.delivery && ctx.delivery) return withDelivery(buildDraft({ ...tab, delivery: undefined }, ctx, payment, priced, vouchers), tab.delivery, ctx.delivery)
   return {
     id: tab.id,
     ...(ctx.reservedCode ? { reservedCode: ctx.reservedCode } : {}),

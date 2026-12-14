@@ -4,7 +4,6 @@ import type { ManualDiscount, OrderDraft, Product } from '@/api/types'
 import { posDb } from '@/core/db'
 import * as cart from './cartLogic'
 import type { ShopVoucher } from '@/features/voucher/shopVoucher'
-import type { TabDelivery } from '@/features/delivery/delivery'
 import type { PricedTab } from '@/features/promotions/pricing'
 import { autoSave, loadCart, type AutoSave } from './cartPersistence'
 
@@ -36,8 +35,6 @@ type CartStore = cart.CartState & {
   setPayMethod: (tabId: string, code: string | undefined) => void
   setExportReason: (tabId: string, code: string | undefined) => void
   setNote: (tabId: string, note: string) => void
-  /** NT-BH-073: thông tin giao của hoá đơn (undefined = bỏ giao). */
-  setDelivery: (tabId: string, delivery: TabDelivery | undefined) => void
   newTab: () => void
   /** [2026-12-10 Võ Hoàng] NT-BH-109: Ra đơn từ đơn online chờ — trả false khi đã đủ 10 hoá đơn. */
   openOnline: (fill: cart.OnlineFill) => boolean
@@ -77,7 +74,6 @@ export const useCart = create<CartStore>((set) => {
     setPayMethod: (id, code) => apply((s, now) => cart.setPayMethod(s, id, code, now)),
     setExportReason: (id, code) => apply((s, now) => cart.setExportReason(s, id, code, now)),
     setNote: (id, note) => apply((s, now) => cart.setNote(s, id, note, now)),
-    setDelivery: (id, d) => apply((s, now) => cart.setDelivery(s, id, d, now)),
     newTab: () => apply((s, now) => cart.newTab(s, now)),
     openOnline: (fill) => {
       let ok = false
