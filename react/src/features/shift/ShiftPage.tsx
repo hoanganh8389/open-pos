@@ -54,6 +54,9 @@ function useRefreshAfterShift() {
   }
 }
 
+/** NT-BH-123: tiền mặt vào két − ra khỏi két bằng phiếu chuyển tiền trong ca (0 khi kế toán chưa trả số này). */
+const transferNet = (s: Pick<ShiftSummary, 'cashTransferIn' | 'cashTransferOut'>) => (s.cashTransferIn ?? 0) - (s.cashTransferOut ?? 0)
+
 function Summary({ s }: { s: ShiftSummary }) {
   return (
     <>
@@ -71,6 +74,8 @@ function Summary({ s }: { s: ShiftSummary }) {
         {(s.cashDebtCollected ?? 0) > 0 && <Stat label="Thu nợ tiền mặt" value={s.cashDebtCollected ?? 0} />}
         {/* [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: tiền ship thu hộ trong ca — dòng riêng, không vào doanh thu (đã tính vào két theo hình thức) (đóng góp) */}
         {(s.shipCollected ?? 0) > 0 && <Stat label="Tiền ship thu hộ" value={s.shipCollected ?? 0} />}
+        {/* NT-BH-123: phiếu chuyển tiền lập trong ca (nộp ngân hàng / chuyển chi nhánh) — âm = tiền mặt đã mang ra khỏi két, đã trừ ở Két phải có */}
+        {transferNet(s) !== 0 && <Stat label={`Chuyển tiền (${s.cashTransfers?.length ?? 0} phiếu)`} value={transferNet(s)} />}
         <Stat label="Két phải có" value={s.expectedCash} />
       </div>
       {(s.debtCollected?.length ?? 0) > 0 && (
