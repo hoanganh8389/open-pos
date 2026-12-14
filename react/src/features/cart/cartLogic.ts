@@ -126,6 +126,8 @@ export type InvoiceTab = {
   exchange?: TabExchange
   /** [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao trả trước — người nhận, SĐT, địa chỉ, phí ship (thu đủ trước, không nợ). */
   delivery?: TabDelivery
+  /** [2026-12-10 Võ Hoàng] NT-BH-109: hoá đơn ra từ đơn online chờ — gửi kèm đơn, máy chủ đóng đơn chờ khi nhận đơn. */
+  onlineOrderId?: string
   updatedAt: number
 }
 
@@ -182,6 +184,41 @@ export function newTab(state: CartState, now: number): CartState {
   while (used.has(no)) no++
   const tab = emptyTab(no, now)
   return { tabs: [...state.tabs, tab].sort((a, b) => a.no - b.no), activeId: tab.id }
+}
+
+// [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-109: Ra đơn từ đơn online chờ (đóng góp)
+export type OnlineFill = {
+  onlineOrderId: string
+  lines: { product: CartProduct; unitName?: string; qty: number }[]
+  customer?: CartCustomer
+  delivery?: TabDelivery
+  saleSource?: string
+  note?: string
+}
+
+/**
+ * Ra đơn (NT-BH-109): đơn online đã mở ở một hoá đơn thì chuyển sang hoá đơn đó; không thì dùng hoá đơn đang mở nếu còn trống, hết thì
+ * mở hoá đơn mới — điền hàng (giá theo danh mục máy bán), khách, giao, kênh, ghi chú. Đủ 10 hoá đơn thì trả nguyên trạng thái.
+ */
+export function openOnline(state: CartState, fill: OnlineFill, now: number): CartState {
+  const open = state.tabs.find((t) => t.onlineOrderId === fill.onlineOrderId)
+  if (open) return { ...state, activeId: open.id }
+  const cur = activeTab(state)
+  const blank = !isLocked(cur) && !cur.lines.length && !cur.customer && !cur.exchange && !cur.delivery && !cur.onlineOrderId
+  const base = blank ? state : newTab(state, now)
+  if (base === state && !blank) return state
+  const tabId = base.activeId
+  const lines: CartLine[] = fill.lines.flatMap((l) => {
+    const unit = (l.unitName ? findSaleUnit(l.product.units, l.unitName) : null) ?? preferredSaleUnit(l.product.units)
+    return unit && l.qty > 0 ? [{ lineId: uuidv7(now), product: l.product, ...unitFields(unit), qty: l.qty }] : []
+  })
+  return updateTab(base, tabId, now, (t) => ({
+    ...t, lines, onlineOrderId: fill.onlineOrderId,
+    ...(fill.customer ? { customer: fill.customer } : {}),
+    ...(fill.delivery ? { delivery: fill.delivery } : {}),
+    ...(fill.saleSource ? { saleSource: fill.saleSource } : {}),
+    ...(fill.note ? { note: fill.note } : {}),
+  }))
 }
 
 export function switchTab(state: CartState, tabId: string): CartState {

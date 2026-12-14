@@ -5160,6 +5160,8 @@ export interface components {
                 stockOthers: boolean;
                 /** @description NT-BH-108: bán ghi nợ — khách trả một phần, nợ phần còn lại (bắt tên + SĐT); thu nợ GET/POST /pos/customers/{id}/debt */
                 sellOnCredit?: boolean;
+                /** @description NT-BH-109: đơn online (bot / lập tay) chờ ở máy bán — tắt thì máy bán ẩn tab Đơn online */
+                onlineOrders?: boolean;
             };
         };
         BootstrapEnvelope: {

@@ -134,6 +134,8 @@ export function buildDraft(tab: InvoiceTab, ctx: CheckoutContext, payment: Payme
     // Không còn chọn lý do xuất (tài khoản ngầm định); vẫn gửi XBA vì khuôn đơn của module pos còn đòi trường này.
     exportReasonCode: 'XBA',
     ...((tab.saleSource ?? ctx.saleSource) ? { saleSource: tab.saleSource ?? ctx.saleSource } : {}),
+    // [2026-12-10 Võ Hoàng] NT-BH-109: hoá đơn ra từ đơn online chờ — máy chủ đóng đơn chờ cùng giao dịch ghi đơn.
+    ...(tab.onlineOrderId ? { onlineOrderId: tab.onlineOrderId } : {}),
     customer: tab.customer?.id
       ? { partnerId: tab.customer.id, ...customerInvoiceInfo(tab.customer) }
       : tab.customer

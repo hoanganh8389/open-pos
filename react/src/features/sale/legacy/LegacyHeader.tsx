@@ -1,5 +1,7 @@
 import { useEffect, useState, type DragEvent } from 'react'
 import { useTransferBadge } from '@/api/hooks/khoChuyen'
+import { useFeatures } from '@/api/hooks'
+import { useOnlineBadge } from '@/api/hooks/online'
 import { BOOT } from '@/app/boot'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { PosButton, PosIconButton } from '@/shared/ui/pos'
@@ -16,6 +18,12 @@ export function LegacyPageTabs() {
   // [2026-12-10 Võ Hoàng] chốt 09/12 đợt 2 mục 3: tab ghim "Phiếu chuyển kho" — số phiếu chờ nhận + đề nghị chờ shop duyệt, có số thì nhấp nháy.
   useEffect(() => pageTabs.pinRoute('Phiếu chuyển kho', 'internal-transfers'), [])
   const badge = useTransferBadge(true)
+  // [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-109: tab ghim "Đơn online" — số đơn bot / lập tay đang chờ, có số thì nhấp nháy như Phiếu chuyển kho (đóng góp)
+  // Công tắc BH17 "Đơn online" tắt (đơn vị không dùng) → không ghim, không hỏi số.
+  const { onlineOrders } = useFeatures()
+  useEffect(() => (onlineOrders ? pageTabs.pinRoute('Đơn online', 'online-orders') : pageTabs.unpinRoute('online-orders')), [onlineOrders])
+  const online = useOnlineBadge(onlineOrders)
+  const alertOf = (t: PageTab) => (!t.pinned ? 0 : t.route === 'internal-transfers' ? badge.total : t.route === 'online-orders' ? online : 0)
   const [drag, setDrag] = useState<string | null>(null)
   // [2026-11-25 Võ Hoàng] Đóng tab còn thay đổi chưa lưu (vd form đề nghị chuyển kho) thì hỏi lại — như đóng hoá đơn còn hàng.
   const [pendingClose, setPendingClose] = useState<{ tab: PageTab } | { all: number } | null>(null)
@@ -44,7 +52,7 @@ export function LegacyPageTabs() {
         </div>
         {tabs.map((t) => (
           <div key={t.id} role="tab" tabIndex={0} aria-selected={active === t.id} data-tab-id={t.id}
-            className={`pos-page-tab${active === t.id ? ' is-active' : ''}${t.pinned ? ' pos-page-tab--pinned' : ''}${t.pinned && t.route === 'internal-transfers' && badge.total > 0 ? ' is-alert' : ''}`}
+            className={`pos-page-tab${active === t.id ? ' is-active' : ''}${t.pinned ? ' pos-page-tab--pinned' : ''}${alertOf(t) > 0 ? ' is-alert' : ''}`}
             title={t.pinned ? `${t.label} (tab cố định)` : `${t.label} — kéo để đổi chỗ`}
             draggable={!t.pinned} onDragStart={() => setDrag(t.id)} onDragEnd={() => setDrag(null)} {...dropProps(t.id)}
             onClick={() => pageTabs.activate(t.id)} onKeyDown={(e) => { if (e.key === 'Enter') pageTabs.activate(t.id) }}>
@@ -54,6 +62,9 @@ export function LegacyPageTabs() {
                 title={`${badge.receipts} phiếu chờ nhận · ${badge.approvals} đề nghị chờ duyệt`}>
                 ({badge.total})
               </span>
+            )}
+            {t.pinned && t.route === 'online-orders' && online > 0 && (
+              <span className="pos-page-tab__badge" aria-label={`${online} đơn online đang chờ`} title={`${online} đơn online đang chờ`}>({online})</span>
             )}
             {!t.pinned && (
               <PosIconButton variant="page-tab-close" title={`Đóng ${t.label}`}
