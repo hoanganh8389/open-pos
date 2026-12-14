@@ -2241,6 +2241,14 @@ components:
         manualPromo:
           type: boolean
           description: 'NT-BH-087: người đang đăng nhập có trong danh sách nhân viên được tặng quà / giảm ngoài CTKM (BH18 thẻ Kiểm soát). Không có = false (ẩn nút / ô). Máy nhớ cùng bản lưu bootstrap để dùng lúc mất mạng'
+        # [2026-12-08 09:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-106: tính năng máy bán bật / tắt ở BH17 (đóng góp)
+        features:
+          type: object
+          required: [customerEdit, stockOthers]
+          description: 'NT-BH-106: tính năng máy bán bật ở BH17 Cài đặt bán hàng (mặc định tắt). Không có = tắt hết'
+          properties:
+            customerEdit: { type: boolean, description: 'Thu ngân sửa được thông tin khách (không đổi SĐT)' }
+            stockOthers: { type: boolean, description: 'Xem tồn các cửa hàng cùng chi nhánh / vùng (GET /pos/stock/others)' }
 
     BootstrapEnvelope:
       type: object
@@ -2842,6 +2850,9 @@ components:
             promoMismatch: { type: boolean }
         saleSource: { type: string, description: 'Mã kênh bán (Bootstrap.saleSources.code); không có = kênh mặc định Gần shop (NT-BH-031)' }
         saleSourceName: { type: string, description: 'Tên kênh lúc bán (NT-BH-031) — vẫn hiện khi kênh đã ngừng dùng; bản sao website ghi tên này vào ô nguồn bán' }
+        # [2026-12-08 08:28 PM Võ Hoàng] NGHIEM-THU — NT-BH-105 (Ớt Chuông mục 11): thu ngân lập đơn, chỉ có ở danh sách đơn (GET /pos/reports/orders) (đóng góp)
+        cashier: { type: string, description: 'Tên thu ngân lập đơn (danh sách đơn của máy bán, NT-BH-105); đơn cũ chưa ghi tên thì trống' }
+        cashierId: { type: string, description: 'Định danh tài khoản lập đơn (user:…) — Mã NV ở chứng từ kế toán (NT-BH-105)' }
         promotions:
           type: array
           description: Chương trình đã áp ở đơn (bản chụp lúc bán). Quà đổi điểm không nằm ở đây (xem loyalty)

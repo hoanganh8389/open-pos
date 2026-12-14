@@ -56,11 +56,20 @@ describe('dòng bảng Đơn hàng như POS cũ', () => {
     expect(row({ customer: { id: '', name: '', phone: '' } })).toMatchObject({ customerName: 'Khách lẻ', phone: '' })
   })
 
+  // [2026-12-08 08:28 PM Võ Hoàng] NGHIEM-THU — NT-BH-105 (Ớt Chuông mục 11): cột Nhân viên = thu ngân lập đơn (đóng góp)
+  it('Nhân viên: tên thu ngân máy chủ trả; đơn cũ không có thì trống; lọc được, có trong Excel', () => {
+    expect(row({ cashier: 'Nguyễn Thu Ngân', cashierId: 'user:7' }).staff).toBe('Nguyễn Thu Ngân')
+    expect(row({}).staff).toBe('')
+    const rows = [row({ cashier: 'Nguyễn Thu Ngân' }), row({ id: 'o2', cashier: 'Lê Bán' })]
+    expect(filterByColumns(rows, ORDER_FILTER_COLUMNS, { staff: 'thu ngan' }).map((r) => r.id)).toEqual(['o1'])
+    expect(orderSheetRows(rows)[2]![10]).toBe('Lê Bán')
+  })
+
   it('xuất Excel: tiêu đề + từng dòng + dòng tổng', () => {
     const sheet = orderSheetRows([row({}), row({ id: 'o2', payment: { mode: 'credit' } })])
-    expect(sheet[0]).toEqual(['STT', 'Mã đơn', 'Khách hàng', 'SĐT', 'Thanh toán', 'Tổng tiền', 'Đã thu', 'Nợ', 'Số món', 'Ngày tạo', 'Nguồn bán'])
+    expect(sheet[0]).toEqual(['STT', 'Mã đơn', 'Khách hàng', 'SĐT', 'Thanh toán', 'Tổng tiền', 'Đã thu', 'Nợ', 'Số món', 'Ngày tạo', 'Nhân viên', 'Nguồn bán'])
     expect(sheet[2]![0]).toBe(2)
-    expect(sheet[3]).toEqual(['', 'Tổng 2 đơn', '', '', '', 500000, 250000, 250000, 6, '', ''])
+    expect(sheet[3]).toEqual(['', 'Tổng 2 đơn', '', '', '', 500000, 250000, 250000, 6, '', '', ''])
   })
 })
 

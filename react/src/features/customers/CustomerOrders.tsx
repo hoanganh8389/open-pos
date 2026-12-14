@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { ArrowRight, Undo2 } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { ArrowRight, Pencil, Undo2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
-import { useCustomerLoyalty } from '@/api/hooks'
+import { useCustomerLoyalty, useFeatures } from '@/api/hooks'
 import { useCustomerOrders } from '@/api/hooks/backoffice'
 import type { Customer } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
@@ -11,6 +13,7 @@ import { OrderDetailDialog } from '@/features/orders/OrderDetailDialog'
 import { STATUS_LABEL } from '@/features/orders/status'
 import { ReturnDialog } from '@/features/returns/ReturnDialog'
 import { useSellNext } from '@/features/sale/useSellNext'
+import { EditCustomerDialog } from '@/features/customer/EditCustomerDialog'
 import { DataTable, Section, Stat } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { dateTime } from '@/shared/ui/time'
@@ -19,7 +22,13 @@ import { dateTime } from '@/shared/ui/time'
 // Tổng tiền; bấm đơn xem chi tiết; Hoàn hàng / Hoàn tiếp). Thêm "Bán tiếp" như màn Đơn hàng. Màn Khách hàng và Tra cứu khách
 // dùng chung. Hạn đổi trả không chặn ở đây: hộp hoàn hàng tự hỏi người duyệt khi quá hạn.
 
-export function CustomerOrders({ customer }: { customer: Customer }) {
+export function CustomerOrders({ customer: picked }: { customer: Customer }) {
+  // [2026-12-08 09:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-106: nút "Sửa" khi BH17 bật "Sửa thông tin khách tại máy bán"; sửa xong hiện ngay (đóng góp)
+  const [edited, setEdited] = useState<Customer | null>(null)
+  const customer = edited && edited.id === picked.id ? { ...picked, ...edited, phone: picked.phone } : picked
+  const { customerEdit } = useFeatures()
+  const [editing, setEditing] = useState(false)
+  const qc = useQueryClient()
   const orders = useCustomerOrders(customer.id)
   const loyalty = useCustomerLoyalty(customer.id)
   const sellNext = useSellNext()
@@ -38,11 +47,18 @@ export function CustomerOrders({ customer }: { customer: Customer }) {
         </div>
       }
       actions={
-        customer.phone && (
-          <Button size="sm" title="Chọn khách này rồi quay lại màn bán hàng" onClick={() => void sellNext(customer)}>
-            <ArrowRight /> Bán tiếp
-          </Button>
-        )
+        <>
+          {customerEdit && customer.id && (
+            <Button size="sm" variant="outline" title="Sửa tên, email, địa chỉ, MST của khách (không đổi SĐT)" onClick={() => setEditing(true)}>
+              <Pencil /> Sửa
+            </Button>
+          )}
+          {customer.phone && (
+            <Button size="sm" title="Chọn khách này rồi quay lại màn bán hàng" onClick={() => void sellNext(customer)}>
+              <ArrowRight /> Bán tiếp
+            </Button>
+          )}
+        </>
       }
       className="gap-3"
     >
@@ -104,6 +120,17 @@ export function CustomerOrders({ customer }: { customer: Customer }) {
       </PageState>
       <OrderDetailDialog orderId={open} onClose={() => setOpen(null)} />
       <ReturnDialog orderId={returning} onClose={() => setReturning(null)} />
+      {editing && <EditCustomerDialog
+        key={customer.id}
+        customer={customer}
+        onClose={() => setEditing(false)}
+        onDone={(r) => {
+          setEditing(false)
+          setEdited({ ...customer, ...r.customer, orderCount: customer.orderCount, lastOrderAt: customer.lastOrderAt })
+          void qc.invalidateQueries({ queryKey: ['customers'] })
+          toast.success(r.message)
+        }}
+      />}
     </Section>
   )
 }
