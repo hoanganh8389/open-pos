@@ -5208,6 +5208,8 @@ export interface components {
             variant: "normal" | "internal" | "clip" | "expiry" | "program" | "share" | "promo" | "legacy";
             /** @description Ô Gửi lên thuế: căn cứ DUY NHẤT để tách khỏi thuế. false = không lên hoá đơn thuế (dòng 0đ sang bill Z, dòng có tiền ở lại bill chính nhưng bị loại khỏi hoá đơn). Nội bộ luôn false. */
             sendTax: boolean;
+            /** @description Ô Khai thuế của mặt hàng (kế toán DM10, NT-DM-026). false = Không khai thuế: dòng bán vẫn thu tiền, doanh thu, giá vốn, tồn như thường nhưng KHÔNG lên hoá đơn thuế (dòng có cờ sendTax = false; ở lại bill chính). Khác sendTax: không làm mặt hàng thành quà / bill Z 0đ, vẫn phải có giá. Không có (bản cũ) = true. Mã Z / Nội bộ luôn false. */
+            declareTax?: boolean;
             /** @description Các ĐVT bán được (Hộp, Lốc_4, Thùng_48…) kèm giá trọn 1 ĐVT theo bảng giá của chi nhánh, thiếu thì bảng giá công ty (docs GIA_VA_DON_VI_TINH.md). Không có = chỉ bán theo `unitName` với giá `price`. */
             units?: components["schemas"]["SaleUnit"][];
         };
