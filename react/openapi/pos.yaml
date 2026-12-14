@@ -2296,6 +2296,12 @@ components:
           description: >-
             Ô Gửi lên thuế: căn cứ DUY NHẤT để tách khỏi thuế. false = không lên hoá đơn thuế (dòng 0đ sang bill Z,
             dòng có tiền ở lại bill chính nhưng bị loại khỏi hoá đơn). Nội bộ luôn false.
+        declareTax:
+          type: boolean
+          description: >-
+            Ô Khai thuế của mặt hàng (kế toán DM10, NT-DM-026). false = Không khai thuế: dòng bán vẫn thu tiền, doanh thu, giá vốn,
+            tồn như thường nhưng KHÔNG lên hoá đơn thuế (dòng có cờ sendTax = false; ở lại bill chính). Khác sendTax: không làm
+            mặt hàng thành quà / bill Z 0đ, vẫn phải có giá. Không có (bản cũ) = true. Mã Z / Nội bộ luôn false.
         units:
           type: array
           description: >-
