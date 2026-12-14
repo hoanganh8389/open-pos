@@ -53,20 +53,38 @@ export function printReceipt(model: ReceiptModel | ReceiptModel[]): Promise<void
     doc.write(receiptDocumentHtml(models))
     doc.close()
     const win = frame.contentWindow!
-    // Mỗi bill một trang: lấy bill cao nhất làm khổ chung.
-    const pages = Array.from(doc.querySelectorAll<HTMLElement>('.receipt-page'))
-    const tallest = pages.length ? Math.max(...pages.map((p) => p.scrollHeight)) : doc.body.scrollHeight
-    const sizeTag = doc.getElementById('receipt-page-size')
-    // + lề trên / dưới của body (2mm + 4mm ≈ 23px).
-    if (sizeTag) sizeTag.textContent = receiptPageCss(tallest + 23)
-    const cleanup = () => {
-      frame.remove()
-      resolve()
+    // [2026-12-14 Võ Hoàng] NT-BH-113: bill có logo (BH17) → chờ ảnh tải xong (tối đa 3 giây) rồi mới đo và in; không có ảnh thì in ngay như cũ.
+    if (doc.images.length) void waitImages(doc).then(measureAndPrint)
+    else measureAndPrint()
+    function measureAndPrint() {
+      // Mỗi bill một trang: lấy bill cao nhất làm khổ chung.
+      const pages = Array.from(doc.querySelectorAll<HTMLElement>('.receipt-page'))
+      const tallest = pages.length ? Math.max(...pages.map((p) => p.scrollHeight)) : doc.body.scrollHeight
+      const sizeTag = doc.getElementById('receipt-page-size')
+      // + lề trên / dưới của body (2mm + 4mm ≈ 23px).
+      if (sizeTag) sizeTag.textContent = receiptPageCss(tallest + 23)
+      const cleanup = () => {
+        frame.remove()
+        resolve()
+      }
+      win.addEventListener('afterprint', cleanup, { once: true })
+      // Một số trình duyệt không bắn afterprint khi huỷ hộp in: dọn sau 60 giây.
+      setTimeout(cleanup, 60_000)
+      win.focus()
+      win.print()
     }
-    win.addEventListener('afterprint', cleanup, { once: true })
-    // Một số trình duyệt không bắn afterprint khi huỷ hộp in: dọn sau 60 giây.
-    setTimeout(cleanup, 60_000)
-    win.focus()
-    win.print()
   })
+}
+
+/** Chờ mọi ảnh trong trang in tải xong (hoặc lỗi → ẩn), tối đa `ms`. */
+export function waitImages(doc: Document, ms = 3000): Promise<void> {
+  const imgs = Array.from(doc.images)
+  const one = (img: HTMLImageElement) =>
+    img.complete
+      ? Promise.resolve()
+      : new Promise<void>((done) => {
+          img.addEventListener('load', () => done(), { once: true })
+          img.addEventListener('error', () => { img.style.display = 'none'; done() }, { once: true })
+        })
+  return Promise.race([Promise.all(imgs.map(one)).then(() => undefined), new Promise<void>((done) => setTimeout(done, ms))])
 }

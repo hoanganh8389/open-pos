@@ -81,6 +81,18 @@ export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose, onEi
                   </div>
                 </>
               )}
+              {/* [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111 tiền ship thu hộ, NT-BH-110 hoá đơn kế toán phát hành sau (đóng góp) */}
+              {order.shipCollect && order.shipCollect.amount > 0 && (
+                <div className="flex justify-between" data-testid="result-ship">
+                  <dt>Tiền ship thu hộ (ngoài tổng)</dt>
+                  <dd>{formatVnd(order.shipCollect.amount)}</dd>
+                </div>
+              )}
+              {order.einvoiceHold && (
+                <p className="rounded-md bg-muted p-2 text-sm" data-testid="einvoice-hold-note">
+                  Hoá đơn: kế toán phát hành sau
+                </p>
+              )}
               {order.zBill && (
                 <div className="flex justify-between">
                   <dt>Bill Z (hàng tặng, không khai thuế)</dt>

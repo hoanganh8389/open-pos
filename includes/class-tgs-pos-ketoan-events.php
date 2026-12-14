@@ -15,6 +15,8 @@
  *     đơn đổi sau khi lập — xác nhận QR, người mua hoá đơn — phát lại với số lớn hơn, ghi đè cùng local_ledger_id).
  *   - pos.order.cancelled → cùng đơn, bản số = data.version, `deleted: true` (xoá mềm các phiếu đã ghi); đơn chưa có bản sao thì bỏ qua.
  *   - pos.return.recorded → chưa có bộ ánh xạ phiếu trả: lưu hàng chờ (trạng thái `queued`) để ghi sau.
+ *   - pos.einvoice.requested → NT-BH-110: kế toán bấm Phát hành hoá đơn của đơn chờ (công tắc BH17 invoiceHold) → phát hành Viettel
+ *     từ bản sao đơn (phải đã ghi bản số ≥ data.version) rồi báo kết quả POST /api/v1/m/pos/einvoice-holds/{orderId}/result.
  * Shop nhận: shop bật POS React có mã chi nhánh (TGS_POS_React_Shell::branch_code) = data.branchCode.
  *
  * Mọi sự kiện ghi vào bảng {base_prefix}tgs_pos_ketoan_inbox (id sự kiện, loại, shop, trạng thái, lỗi) để tra và đối soát.
@@ -29,7 +31,7 @@ final class TGS_POS_Ketoan_Events
 {
     const ROUTE_NS = 'tgs-pos/v1';
     const MAX_SKEW = 300;
-    const TYPES = ['pos.order.recorded', 'pos.order.cancelled', 'pos.return.recorded'];
+    const TYPES = ['pos.order.recorded', 'pos.order.cancelled', 'pos.return.recorded', 'pos.einvoice.requested'];
     /** Mã phương thức thanh toán của kế toán → mã POS WP (mapper, phiếu thu). Mã khác giữ nguyên. */
     const METHODS = ['TM' => 'cash', 'CK' => 'transfer', 'THE' => 'card'];
     const METHOD_NAMES = ['cash' => 'Tiền mặt', 'transfer' => 'Chuyển khoản', 'card' => 'Thẻ'];
@@ -127,6 +129,9 @@ final class TGS_POS_Ketoan_Events
             self::raise_bt_code($blog_id, (string) ($data['code'] ?? ''));
             return ['status' => 'queued', 'blog_id' => $blog_id, 'reason' => 'Phiếu trả chưa có bộ ánh xạ bản sao — chờ ghi sau'];
         }
+        if ($type === 'pos.einvoice.requested') {
+            return self::einvoice_requested($data, $blog_id);
+        }
         $order = is_array($data['order'] ?? null) ? $data['order'] : null;
         if (!$order) {
             return new WP_Error('tgs_ketoan_bad_body', 'Sự kiện thiếu bản chụp đơn', ['status' => 422]);
@@ -158,6 +163,201 @@ final class TGS_POS_Ketoan_Events
         $res = TGS_POS_Ledger_Mirror::apply($doc);
         if (is_wp_error($res)) return $res;
         return ['status' => $res['skipped'] ? 'skipped' : 'applied', 'blog_id' => $blog_id, 'ledgerIds' => $res['ledger_ids']];
+    }
+
+    /* ---------------- NT-BH-110: hoá đơn đơn chờ kế toán phát hành ---------------- */
+
+    // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110: kế toán bấm Phát hành ở open-ketoan → website phát hành Viettel từ bản sao đơn
+    // rồi báo kết quả về; bản sao chưa tới đúng bản số thì trả lỗi để Core phát lại, không phát hành từ bản cũ (đóng góp)
+    /**
+     * data: { orderId, code, branchCode, version, buyer?: { name?, taxCode?, address?, email?, noInvoice? }, requestedBy }.
+     * - Bản sao đơn (bảng tgs_pos_mirror) chưa có / bản số < data.version / còn là bản dự phòng → 409 (Core phát lại sau).
+     * - GET_LOCK theo shop + đơn: hai yêu cầu cùng đơn không phát hành song song; đơn đã có hoá đơn → báo lại số cũ, không phát hành lại.
+     * - Báo kết quả lỗi mạng → 503 (Core phát lại; phát hành lại an toàn vì đã có hoá đơn thì chỉ báo số). 409 details.stale
+     *   (kế toán đã gửi yêu cầu mới hơn) → bỏ qua.
+     *
+     * @return array|WP_Error
+     */
+    private static function einvoice_requested(array $data, $blog_id)
+    {
+        $order_id = (string) ($data['orderId'] ?? '');
+        $version = (int) ($data['version'] ?? 0);
+        if (!preg_match('/^[0-9a-f-]{8,64}$/i', $order_id) || $version <= 0) {
+            return new WP_Error('tgs_ketoan_bad_body', 'Sự kiện phát hành hoá đơn thiếu orderId / version', ['status' => 422]);
+        }
+        global $wpdb;
+        $switched = is_multisite() && get_current_blog_id() !== (int) $blog_id;
+        if ($switched) switch_to_blog((int) $blog_id);
+        $lock = 'tgs_pos_einv_hold_' . md5($blog_id . ':' . $order_id);
+        try {
+            if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, 10)) !== 1) {
+                return new WP_Error('tgs_ketoan_einvoice_busy', 'Đơn đang được phát hành ở một yêu cầu khác — phát lại sau', ['status' => 409]);
+            }
+            try {
+                $res = self::einvoice_issue_locked($order_id, $version, $data);
+            } finally {
+                $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+            }
+        } finally {
+            if ($switched) restore_current_blog();
+        }
+        if (is_wp_error($res)) return $res;
+        return $res + ['blog_id' => (int) $blog_id];
+    }
+
+    /** Chạy trong blog của shop, đã giữ khoá đơn. @return array|WP_Error */
+    private static function einvoice_issue_locked($order_id, $version, array $data)
+    {
+        global $wpdb;
+        $state = $wpdb->prefix . 'tgs_pos_mirror';
+        $rows = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $state)) === $state
+            ? (array) $wpdb->get_results($wpdb->prepare("SELECT role, ledger_id, version, entity FROM {$state} WHERE pg_id = %s", $order_id))
+            : [];
+        $sale = 0;
+        $mirror_version = 0;
+        $fallback = false;
+        foreach ($rows as $r) {
+            if ((string) $r->role === 'sale') $sale = (int) $r->ledger_id;
+            $mirror_version = max($mirror_version, (int) $r->version);
+            if ((string) $r->entity === 'fallback_order') $fallback = true;
+        }
+        if ($sale <= 0 || $fallback || $mirror_version < $version) {
+            return new WP_Error('tgs_ketoan_mirror_not_ready', sprintf(
+                'Bản sao đơn %s chưa tới bản số %d (website đang có %s) — chờ pos.order.recorded rồi phát lại',
+                (string) ($data['code'] ?? $order_id), $version, $sale > 0 ? ($fallback ? 'bản dự phòng' : 'bản ' . $mirror_version) : 'chưa có'
+            ), ['status' => 409]);
+        }
+        $deleted = (int) $wpdb->get_var($wpdb->prepare("SELECT is_deleted FROM {$wpdb->prefix}local_ledger WHERE local_ledger_id = %d", $sale));
+        if ($deleted) {
+            return self::einvoice_report($order_id, $version, ['ok' => false, 'message' => 'Đơn đã huỷ ở website — không phát hành hoá đơn.']);
+        }
+
+        // Đã phát hành (lần trước báo kết quả hụt, hoặc thu ngân đã phát hành tay) → chỉ báo lại số.
+        $issued = self::einvoice_issued_no($sale);
+        if ($issued !== '') {
+            return self::einvoice_report($order_id, $version, ['ok' => true, 'invoiceNo' => $issued, 'lookupCode' => self::einvoice_lookup_code($order_id)]);
+        }
+        if (!class_exists('TGS_Viettel_Invoice_Pos_Service') || !method_exists('TGS_Viettel_Invoice_Pos_Service', 'issue')) {
+            return self::einvoice_report($order_id, $version, ['ok' => false, 'message' => 'Website chưa bật plugin hoá đơn điện tử Viettel (tgs-viettel-invoice) — chưa phát hành được.']);
+        }
+
+        // Lõi Viettel đòi người dùng máy bán (current_user_can_use_pos): chạy dưới tên thu ngân của phiếu, không có thì quản trị shop.
+        $prev_user = get_current_user_id();
+        $actor = self::einvoice_actor($sale);
+        if ($actor <= 0) {
+            return self::einvoice_report($order_id, $version, ['ok' => false, 'message' => 'Website không có người dùng nào của cửa hàng để phát hành hoá đơn.']);
+        }
+        wp_set_current_user($actor);
+        try {
+            $opts = ['customer_override' => self::einvoice_buyer((array) ($data['buyer'] ?? [])), 'excluded_item_ids' => [], 'force_under24' => true];
+            $res = TGS_Viettel_Invoice_Pos_Service::issue($sale, $opts);
+            // Lần trước dở dang (lỗi giữa chừng) → gửi lại như máy bán (không tạo hoá đơn trùng).
+            if (is_wp_error($res) && !empty(((array) $res->get_error_data())['details']['requires_retry']) && method_exists('TGS_Viettel_Invoice_Pos_Service', 'retry')) {
+                $res = TGS_Viettel_Invoice_Pos_Service::retry($sale, ['customer_override' => $opts['customer_override'], 'excluded_item_ids' => []]);
+            }
+            if (!is_wp_error($res) && self::einvoice_issued_no($sale) === '' && method_exists('TGS_Viettel_Invoice_Pos_Service', 'recover_invoice_no')) {
+                TGS_Viettel_Invoice_Pos_Service::recover_invoice_no($sale); // Viettel cấp số chậm: tra lại theo transactionUuid
+            }
+        } finally {
+            wp_set_current_user($prev_user);
+        }
+        if (is_wp_error($res)) {
+            if ($res->get_error_code() !== 'tgs_viettel_invoice_failed') {
+                return new WP_Error($res->get_error_code(), $res->get_error_message(), ['status' => 503]); // plugin chưa sẵn sàng → phát lại
+            }
+            return self::einvoice_report($order_id, $version, ['ok' => false, 'message' => $res->get_error_message()]);
+        }
+        if (!empty($res['nothing_to_send'])) {
+            return self::einvoice_report($order_id, $version, ['ok' => false, 'message' => (string) ($res['message'] ?? 'Đơn không có dòng nào phải gửi thuế — không phát hành hoá đơn.')]);
+        }
+        $no = self::einvoice_issued_no($sale) ?: (string) ($res['invoice_no'] ?? '');
+        if ($no === '') {
+            // Đã phát hành nhưng chưa có số: lần phát lại sau chỉ đọc số (không phát hành lại).
+            return new WP_Error('tgs_ketoan_einvoice_no_number', 'Đã phát hành nhưng Viettel chưa trả số hoá đơn — phát lại sau để báo số', ['status' => 503]);
+        }
+        return self::einvoice_report($order_id, $version, ['ok' => true, 'invoiceNo' => $no, 'lookupCode' => self::einvoice_lookup_code($order_id)]);
+    }
+
+    /** Số hoá đơn đã phát hành của phiếu bán ('' = chưa). */
+    private static function einvoice_issued_no($sale_ledger_id)
+    {
+        if (!class_exists('TGS_POS_Einvoice_Gateway')) return '';
+        $inv = TGS_POS_Einvoice_Gateway::sale_invoice((int) $sale_ledger_id);
+        return $inv && $inv['invoiceNo'] !== '' && ($inv['issued'] || $inv['state'] === 'done') ? (string) $inv['invoiceNo'] : '';
+    }
+
+    /** Mã tra hoá đơn của khách (trang /hoa-don/?d=<mã> của plugin Viettel): id đơn bỏ gạch, chữ thường — như QR trên bill. */
+    private static function einvoice_lookup_code($order_id)
+    {
+        return strtolower(str_replace('-', '', (string) $order_id));
+    }
+
+    /** Người mua kế toán khai → customer_override của plugin (rỗng = như đơn khách lẻ ở quầy). */
+    private static function einvoice_buyer(array $b)
+    {
+        if (!empty($b['noInvoice'])) {
+            return ['customer_name' => 'Người mua không lấy hoá đơn'];
+        }
+        $out = [];
+        $name = trim((string) ($b['name'] ?? ''));
+        $tax = trim((string) ($b['taxCode'] ?? ''));
+        if ($name !== '') $out['customer_name'] = $name;
+        if ($tax !== '') {
+            $out['customer_tax_code'] = $tax;
+            if ($name !== '') $out['customer_company_name'] = $name; // có MST: tên là tên đơn vị mua
+        }
+        if (trim((string) ($b['address'] ?? '')) !== '') $out['customer_address'] = trim((string) $b['address']);
+        if (trim((string) ($b['email'] ?? '')) !== '') $out['customer_email'] = trim((string) $b['email']);
+        return $out;
+    }
+
+    /** Người dùng chạy lõi Viettel: thu ngân của phiếu (còn thuộc shop), không thì quản trị shop, không nữa thì quản trị mạng. */
+    private static function einvoice_actor($sale_ledger_id)
+    {
+        global $wpdb;
+        $blog = get_current_blog_id();
+        $uid = (int) $wpdb->get_var($wpdb->prepare("SELECT user_id FROM {$wpdb->prefix}local_ledger WHERE local_ledger_id = %d", (int) $sale_ledger_id));
+        if ($uid > 0 && get_userdata($uid) && (!is_multisite() || is_user_member_of_blog($uid, $blog))) return $uid;
+        $admins = get_users(['blog_id' => $blog, 'role' => 'administrator', 'fields' => 'ID', 'number' => 1, 'orderby' => 'ID']);
+        if ($admins) return (int) $admins[0];
+        if (is_multisite()) {
+            foreach (get_super_admins() as $login) {
+                $u = get_user_by('login', $login);
+                if ($u) return (int) $u->ID;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Báo kết quả về open-ketoan. Lỗi mạng / máy chủ → WP_Error 503 (Core phát lại sự kiện). 409 details.stale → bỏ qua
+     * (đã có yêu cầu mới hơn, kết quả này không còn giá trị).
+     *
+     * @return array|WP_Error
+     */
+    private static function einvoice_report($order_id, $version, array $result)
+    {
+        if (!class_exists('TGS_Acc_Api_Client')) {
+            return new WP_Error('tgs_ketoan_no_bridge', 'Chưa bật Cổng kế toán (open-ketoan-bridge) — không báo được kết quả phát hành', ['status' => 503]);
+        }
+        $client = method_exists('TGS_Acc_Api_Client', 'for_blog') ? TGS_Acc_Api_Client::for_blog(get_current_blog_id()) : new TGS_Acc_Api_Client();
+        $body = ['version' => (int) $version, 'ok' => !empty($result['ok'])];
+        foreach (['invoiceNo', 'lookupCode'] as $k) {
+            if (!empty($result['ok']) && isset($result[$k]) && $result[$k] !== '') $body[$k] = substr((string) $result[$k], 0, $k === 'invoiceNo' ? 64 : 128);
+        }
+        if (empty($result['ok'])) $body['message'] = mb_substr((string) ($result['message'] ?? 'Website báo lỗi phát hành'), 0, 1000);
+        $res = $client->post_json('/api/v1/m/pos/einvoice-holds/' . rawurlencode($order_id) . '/result', $body);
+        $what = !empty($result['ok']) ? 'đã phát hành số ' . $body['invoiceNo'] : 'lỗi phát hành: ' . $body['message'];
+        if (is_wp_error($res)) {
+            $err = (array) $res->get_error_data();
+            // Máy chủ báo yêu cầu cũ bằng details.stale = true (client cầu nối ghép details vào câu lỗi dạng JSON).
+            if ((int) ($err['status'] ?? 0) === 409 && strpos($res->get_error_message(), '"stale":true') !== false) {
+                error_log('[tgs_pos] NT-BH-110 bỏ kết quả cũ đơn ' . $order_id . ' bản ' . $version . ': ' . $res->get_error_message());
+                return ['status' => 'skipped', 'reason' => 'Kế toán đã có yêu cầu phát hành mới hơn — bỏ kết quả bản ' . $version . ' (' . $what . ')'];
+            }
+            return new WP_Error('tgs_ketoan_einvoice_report', 'Chưa báo được kết quả phát hành (' . $what . ') về phần mềm kế toán: ' . $res->get_error_message(), ['status' => 503]);
+        }
+        return ['status' => 'applied', 'reason' => 'Đơn ' . $order_id . ' ' . $what];
     }
 
     /** Nâng bộ đếm 'bt' của shop lên ≥ số của mã phiếu React (NT-BH-027) — chỉ nâng, mã khác dãy bỏ qua. */
