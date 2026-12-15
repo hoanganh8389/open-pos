@@ -1,15 +1,15 @@
-# Hợp đồng API · bdbb5f0f4f839371629b68193061d1946c77da9c
+# Hợp đồng API · 00bf994b5c5cb3447c64c27d738fc408bdf4cecf
 
-Nguồn schema và trường bắt buộc nằm trong react/openapi/pos.yaml tại paths → URL → phương thức. Mã phản hồi không thay thế mã lỗi nghiệp vụ. URL cơ sở /api/v1, xem moduleRoute trong react/src/api/client.ts khi kết nối module /m.
-Bearer theo security, X-Device-Id và X-Branch khi có. Kiểm tra quyền và tác dụng ghi tại máy chủ theo từng action. Không suy ra quyền từ UI. Lệnh ghi tài chính cần xác minh Idempotency-Key. Chưa có timeout chung, client nhận AbortSignal. 401 thử refresh một lần. Gửi đơn dùng cùng khóa với khoảng chờ 500/1000/2000 ms.
+Nguồn schema và trường bắt buộc nằm trong react/openapi/pos.yaml tại paths → URL → phương thức. Mã phản hồi không thay thế mã lỗi nghiệp vụ. Nhóm /tgs-pos/v1 dùng WordPress REST (cookie và nonce). API POS có URL cơ sở /api/v1, xem moduleRoute trong react/src/api/client.ts khi kết nối module /m.
+Riêng API POS dùng Bearer theo security, X-Device-Id và X-Branch khi có. Kiểm tra quyền và tác dụng ghi tại máy chủ theo từng action. Không suy ra quyền từ UI. Lệnh ghi tài chính cần xác minh Idempotency-Key. Chưa có timeout chung, client nhận AbortSignal. 401 thử refresh một lần. Gửi đơn dùng cùng khóa với khoảng chờ 500/1000/2000 ms.
 Chưa xác minh end-to-end với Open-Kế Toán. Các tham chiếu là ứng viên theo chuỗi URL trong mã nguồn, có thể gồm chú thích và bỏ sót URL động.
 
 | ID | Phương thức và URL | Xác thực | Tham số và payload | Phản hồi | Vị trí gọi |
 |---|---|---|---|---|---|
 | POST /pos/auth/exchange | POST /pos/auth/exchange | Không khai báo | inline | 200 AuthTokens, 422 Error | react/src/api/auth.ts:15, react/src/api/auth.ts:21, react/src/app/boot.ts:10 |
-| POST /pos/auth/refresh | POST /pos/auth/refresh | Không khai báo | inline | 200 inline, 401 Error | react/src/api/client.ts:243, react/src/mocks/handlers/group-b/auth.ts:49 |
-| GET /pos/bootstrap | GET /pos/bootstrap | bearer | branch, lastSale, lastReturn | 200 BootstrapEnvelope, 401 Error | react/src/api/client.ts:121, react/src/api/client.ts:128, react/src/api/hooks/index.ts:23 |
-| POST /pos/sequences/reserve | POST /pos/sequences/reserve | bearer | IdempotencyKey, inline | 200 inline, 422 Error | react/src/api/client.ts:121, react/src/api/client.ts:130, react/src/api/client.ts:138 |
+| POST /pos/auth/refresh | POST /pos/auth/refresh | Không khai báo | inline | 200 inline, 401 Error | react/src/api/client.ts:253, react/src/mocks/handlers/group-b/auth.ts:49 |
+| GET /pos/bootstrap | GET /pos/bootstrap | bearer | branch, lastSale, lastReturn | 200 BootstrapEnvelope, 401 Error | react/src/api/client.ts:127, react/src/api/client.ts:134, react/src/api/hooks/index.ts:23 |
+| POST /pos/sequences/reserve | POST /pos/sequences/reserve | bearer | IdempotencyKey, inline | 200 inline, 422 Error | react/src/api/client.ts:127, react/src/api/client.ts:136, react/src/api/client.ts:144 |
 | GET /pos/catalog/snapshot | GET /pos/catalog/snapshot | bearer | — | 200 inline, 503 Error | react/src/api/khoKetoan.ts:11, react/src/api/khoKetoan.ts:108, react/src/features/catalog/useCatalog.ts:16 |
 | GET /pos/promotions | GET /pos/promotions | bearer | — | 200 inline, 503 Error | react/src/api/hooks/index.ts:113, react/src/api/hooks/index.ts:118, react/src/mocks/handlers/group-a/catalog.ts:24 |
 | GET /pos/promo/limits | GET /pos/promo/limits | bearer | branch | 200 inline, 404 Error | react/src/api/hooks/index.ts:150, react/src/features/promotions/promoLimits.ts:6, react/src/mocks/handlers/group-a/catalog.ts:67 |
@@ -20,14 +20,14 @@ Chưa xác minh end-to-end với Open-Kế Toán. Các tham chiếu là ứng vi
 | POST /pos/customers | POST /pos/customers | bearer | IdempotencyKey, CustomerDraft | 201 Customer, 409 Error, 422 Error | react/src/api/customerGateway.ts:134, react/src/api/hooks/backoffice.ts:74, react/src/api/hooks/backoffice.ts:79 |
 | GET /pos/customers/check | GET /pos/customers/check | bearer | phone, name | 200 inline, 400 Error | react/src/api/hooks/backoffice.ts:140, react/src/api/hooks/backoffice.ts:146, react/src/mocks/handlers/group-b/customers.ts:89 |
 | GET /pos/customers/lookup | GET /pos/customers/lookup | bearer | phone | 200 Customer, 404 Error | react/src/api/hooks/backoffice.ts:133, react/src/mocks/handlers/group-b/customers.ts:81, react/src/mocks/handlers/index.ts:70 |
-| GET /pos/loyalty/program | GET /pos/loyalty/program | bearer | — | 200 inline | react/src/api/client.ts:156, react/src/api/hooks/index.ts:84, react/src/mocks/handlers/group-b/customers.ts:48 |
+| GET /pos/loyalty/program | GET /pos/loyalty/program | bearer | — | 200 inline | react/src/api/client.ts:162, react/src/api/hooks/index.ts:84, react/src/mocks/handlers/group-b/customers.ts:48 |
 | GET /pos/customers/{id}/loyalty | GET /pos/customers/{id}/loyalty | bearer | id | 200 inline, 404 Error | Cần truy vết |
 | GET /pos/loyalty/vouchers/{code} | GET /pos/loyalty/vouchers/{code} | bearer | code | 200 inline, 404 Error | react/src/api/hooks/index.ts:103 |
-| POST /pos/orders | POST /pos/orders | bearer | IdempotencyKey, OrderDraft | 200 CreateOrderEnvelope, 201 CreateOrderEnvelope, 409 Error, 422 Error | react/src/api/hooks/backoffice.ts:92, react/src/api/hooks/backoffice.ts:100, react/src/api/orders.ts:27 |
+| POST /pos/orders | POST /pos/orders | bearer | IdempotencyKey, OrderDraft | 200 CreateOrderEnvelope, 201 CreateOrderEnvelope, 409 Error, 422 Error | react/src/api/hooks/backoffice.ts:92, react/src/api/hooks/backoffice.ts:100, react/src/api/orders.ts:29 |
 | GET /pos/orders/{id} | GET /pos/orders/{id} | bearer | OrderId | 200 Order, 404 Error | react/src/api/hooks/backoffice.ts:92, react/src/api/hooks/backoffice.ts:100, react/src/features/checkout/QrDialog.tsx:92 |
 | POST /pos/orders/{id}/cancel | POST /pos/orders/{id}/cancel | bearer | OrderId, IdempotencyKey | 200 Order, 404 Error, 409 Error | Cần truy vết |
 | GET /pos/orders/lookup | GET /pos/orders/lookup | bearer | code | 200 Order, 404 Error | react/src/features/returns/ReturnsPage.tsx:51, react/src/mocks/handlers/group-b/orders.ts:34, react/src/mocks/handlers/index.ts:60 |
-| POST /pos/exchanges | POST /pos/exchanges | bearer | IdempotencyKey, inline | 201 inline, 409 Error, 422 Error | react/src/api/client.ts:96, react/src/api/client.ts:98, react/src/features/checkout/useCheckout.ts:53 |
+| POST /pos/exchanges | POST /pos/exchanges | bearer | IdempotencyKey, inline | 201 inline, 409 Error, 422 Error | react/src/api/client.ts:102, react/src/api/client.ts:104, react/src/features/checkout/useCheckout.ts:53 |
 | POST /pos/orders/{id}/invoice-buyer | POST /pos/orders/{id}/invoice-buyer | bearer | OrderId, IdempotencyKey, InvoiceBuyer | 200 Order, 404 Error, 422 Error | Cần truy vết |
 | POST /pos/orders/{id}/qr/renew | POST /pos/orders/{id}/qr/renew | bearer | OrderId, IdempotencyKey | 200 Order, 404 Error, 409 Error | Cần truy vết |
 | POST /pos/payments/qr/notify | POST /pos/payments/qr/notify | hmac | QrNotify | 200 Order, 401 Error, 404 Error, 409 Error | react/src/mocks/handlers/group-b/orders.ts:165, react/src/mocks/handlers/group-b/qrGateway.ts:60 |

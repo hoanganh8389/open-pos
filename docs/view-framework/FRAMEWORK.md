@@ -1,0 +1,32 @@
+# Kiến trúc và thư viện giao diện
+
+## ADR 01 · Phụ thuộc và điểm vào
+
+WordPress nạp bizgpt-pos.php. Giữ installer, phân quyền, cấu hình bí mật, nonce, hook, proxy, lịch chạy và dữ liệu ở server. Shell đọc manifest Vite. Trong react/src, main.tsx khởi tạo phiên và app/router.tsx chọn tính năng. Các màn gọi hook, api/client.ts hoặc adapter WP tương ứng. Domain nằm trong packages/pos-core và các module nghiệp vụ. Không đưa luật tính tiền vào component dùng chung.
+
+Đặt hàm ngày bán trong core/businessDate.ts, giữ đường xuất cũ ở features/checkout/checkout.ts. Dùng ngày theo đồng hồ cửa hàng, không cắt chuỗi UTC. hooks/index.ts, deNghiKetoan.ts và xdcKetoan.ts dùng thẳng core. Hiện hooks vẫn phụ thuộc features/fallback và features/promotions. Cần tách cổng lưu trữ và chuẩn hóa hạn mức trước khi áp quy tắc một chiều toàn bộ.
+
+Chạy npm run architecture trong react. Trình kiểm tra dùng trình phân giải TypeScript để kiểm tra import tĩnh, re-export và import động có chuỗi cố định trong src. Chặn shared và components/ui phụ thuộc features, mocks, api, app. Chặn api phụ thuộc trực tiếp module checkout cũ. Đồ thị bỏ qua import type. Phạm vi không bao gồm PHP, JS nạp động theo cấu hình, thư viện hoặc mã tạo khi chạy.
+
+## ADR 02 · Dùng lại thành phần hiện có
+
+| Nhu cầu | Tệp trong react/src | Hợp đồng và bằng chứng |
+|---|---|---|
+| Nút, input, thông báo và dialog | components/ui, index.css | Dùng primitive sẵn có, giữ nhãn và focus. Không chép DataGrid từ Open-Kế Toán |
+| Danh sách và trạng thái | shared/ui/page.tsx, states.tsx | PageShell, FilterBar, DataTable, EmptyRow, PageState. Khi có dữ liệu cũ và refresh lỗi, vẫn cho đọc và thử lại |
+| Lọc và báo cáo | shared/table/ColumnFilterInput.tsx, columnFilter.ts, shared/ui/reportLayout.tsx | Tách giá trị lọc khỏi render. Cần kiểm chứng tổng sau lọc và cấu hình cột từng màn |
+| Biểu mẫu chứng từ | shared/ui/DocFormLayout.tsx, LineUnitCells.tsx, NumberCell.tsx | Enter chỉ commit một lần, không chuyển ký tự xuống dòng sang dialog. Esc khôi phục giá trị cũ |
+| Tạo và sửa khách | shared/ui/FormActions.tsx, useSubmitGuard.ts | AddCustomerDialog và EditCustomerDialog đã dùng chung. Hai màn đã kiểm tra trong phạm vi này, chưa có mẫu số toàn hệ thống |
+| Xác nhận | shared/overlay/ConfirmDialog.tsx | Xác nhận trước thao tác nghiệp vụ cần phê duyệt, giữ logic quyền tại server |
+| POS | shared/ui/pos, features/sale, features/customer, features/checkout | Dùng PosButton, PosInput, PosTable. Barcode, giỏ, thanh toán, in và chọn khách giữ trong feature tới khi chứng minh hành vi giống nhau |
+| Hóa đơn | features/einvoice/pdfBlobUrl.ts, taxView.ts | Hai dialog dùng cùng bộ giải mã PDF. Trạng thái thuế có kiểm thử độc lập |
+
+## Vòng đời
+
+Form chịu trách nhiệm kiểm tra dữ liệu trước khi ghi, giữ lỗi cạnh trường nhập và chỉ gọi onDone sau khi server trả về. useSubmitGuard dùng ref chặn hai lần submit trong cùng lượt render. Trong khi ghi, khóa Huỷ, đóng qua Escape và các nút lưu. Khi thất bại cho sửa và thử lại. Đối chiếu bằng AddCustomerDialog.test.tsx, EditCustomerDialog.test.tsx và useSubmitGuard.test.tsx.
+
+Giữ riêng xóa dòng nháp, hoàn hàng, hủy giao dịch và đảo sổ. Nếu thiếu xác nhận bán, giữ trạng thái cần đối soát. Không tự tạo khóa mới để gửi lại giao dịch chưa rõ kết quả. Cần kiểm tra mất phiên trên nhiều máy, cảnh báo đóng khi còn thay đổi, xung đột phiên bản, Sheet lồng nhau, giao diện nhỏ và máy in thật.
+
+## Đo mức dùng chung
+
+Mỗi dòng kiểm kê cần màn, thao tác, component, hành vi bàn phím, lỗi, quyền, test và ngoại lệ đã duyệt. Đối chiếu với video hoặc ca chạy thực tế. Đếm các màn đã xác minh trên tổng màn áp dụng. Không dùng số import, số tệp trong shared hoặc số module thay cho số màn.

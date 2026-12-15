@@ -38,7 +38,7 @@ const groups = [
   ['JS nén cần đối chiếu nguồn', /^assets\/js\/.*\.min\.js$/],
   ['JS giao diện cần truy vết', /^assets\/js\/(?!.*\.min\.js$).*\.js$/],
   ['Service worker', /^(assets\/pwa\/)?pos-sw\.js$/],
-  ['JS công cụ, cấu hình và giả lập', /^(tools\/|react\/(?!dist\/)).*\.[cm]?js$/],
+  ['JS công cụ, cấu hình và giả lập', /^(tools\/|docs\/view-framework\/|react\/(?!dist\/)).*\.[cm]?js$/],
   ['View và tiện ích dùng chung', /^react\/src\/(shared|components\/ui)\//],
   ['API gồm cả hooks và test', /^react\/src\/api\//],
 ]

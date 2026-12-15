@@ -1,6 +1,6 @@
-# Kiểm kê tĩnh · bdbb5f0f4f839371629b68193061d1946c77da9c
+# Kiểm kê tĩnh · 00bf994b5c5cb3447c64c27d738fc408bdf4cecf
 
-Tạo bằng node docs/view-framework/audit.mjs bdbb5f0f4f839371629b68193061d1946c77da9c. Chưa xác nhận hoạt động, trùng lặp hay đủ điều kiện xóa.
+Tạo bằng node docs/view-framework/audit.mjs 00bf994b5c5cb3447c64c27d738fc408bdf4cecf. Chưa xác nhận hoạt động, trùng lặp hay đủ điều kiện xóa.
 
 112 đường dẫn OpenAPI, 533 tham chiếu nội bộ phân giải được. Cần kiểm tra với máy chủ.
 
@@ -212,131 +212,137 @@ Tạo bằng node docs/view-framework/audit.mjs bdbb5f0f4f839371629b68193061d194
 - `tools/kiem-tra-ma-phieu.php`
 - `tools/lap-so-khuyet.php`
 
-## JS phân phối Vite (125)
+## JS phân phối Vite (131)
 
-- `react/dist/assets/ActivityLogPage-uQLJoytm.js`
-- `react/dist/assets/AdjustmentExportPage-CizitTLB.js`
-- `react/dist/assets/ApiCheckPage-CuFzRGyN.js`
-- `react/dist/assets/CashFundPage-CNh4nUSa.js`
-- `react/dist/assets/CategorySalesPage-N9Libxfa.js`
-- `react/dist/assets/ChuyenKhoPage-DyXdd9-f.js`
-- `react/dist/assets/ColumnFilterInput-CbocP7GX.js`
-- `react/dist/assets/ConfirmDialog-CcmxmfMX.js`
-- `react/dist/assets/CskhLogPage-D6cvAHkV.js`
-- `react/dist/assets/CustomerLookupPage-CuEU8bon.js`
-- `react/dist/assets/CustomersPage-8C04P4ax.js`
-- `react/dist/assets/DailySalesPage-DsyoHHmZ.js`
-- `react/dist/assets/DocFormLayout-A_YslVp0.js`
-- `react/dist/assets/EditCustomerDialog-CQ69m8ko.js`
-- `react/dist/assets/InternalTransferReportPage-BWoRVaXI.js`
-- `react/dist/assets/MaxRequestScreen-DR5HGJws.js`
-- `react/dist/assets/MoneyTransferCreatePage-BPIA_8Tx.js`
-- `react/dist/assets/MoneyTransferPage-CX-HuEOr.js`
-- `react/dist/assets/NumberCell-Cxdr6WeF.js`
-- `react/dist/assets/OnlineOrdersPage-DbcPIM2c.js`
-- `react/dist/assets/OrderDetailDialog-DgJC74Bi.js`
-- `react/dist/assets/OrdersPage-o7TII-_e.js`
-- `react/dist/assets/OverviewPage-HKSJ66Px.js`
-- `react/dist/assets/PaymentTransactionsPage-iC9HWgWj.js`
-- `react/dist/assets/QrConfigPage-BnQYM-xK.js`
-- `react/dist/assets/ReturnAdjustmentDialog-CvkR_8fF.js`
-- `react/dist/assets/ReturnsPage-B8up7Tgb.js`
-- `react/dist/assets/SaleScreen-DkyU-zOd.js`
-- `react/dist/assets/SalesCollectionPage-Snu_w-Ff.js`
-- `react/dist/assets/SalesReportPage-BUWd2kH8.js`
-- `react/dist/assets/SalesSummaryPage-B2BFGafC.js`
-- `react/dist/assets/SellingPoliciesPage-CBhIclVB.js`
-- `react/dist/assets/SettingsPage-rspy3_hu.js`
-- `react/dist/assets/ShelfLayoutPage-CXEMPLvk.js`
-- `react/dist/assets/ShiftPage-C8nz7B9a.js`
-- `react/dist/assets/ShopThemePage-Dstib77C.js`
-- `react/dist/assets/StockCardPage-B8Jy-1M8.js`
-- `react/dist/assets/StockLedgerPage-BdN4G-KH.js`
-- `react/dist/assets/StockMaxExistingPage-CT_VQVZP.js`
-- `react/dist/assets/StockMaxNewPage-BUXrDi4Q.js`
-- `react/dist/assets/StockReportPage-ClsOnHtl.js`
-- `react/dist/assets/TaxStatusRoute-CHyMJQ_G.js`
-- `react/dist/assets/TrainingPage-C2oAdxUn.js`
-- `react/dist/assets/TransferForm-DRt8YKQQ.js`
-- `react/dist/assets/TransferLogPage-bZNstgQ3.js`
-- `react/dist/assets/TransferRequestFormPage-DUUxZW_n.js`
-- `react/dist/assets/actions-WOBSDhOv.js`
-- `react/dist/assets/alert-dialog-DazamEr1.js`
-- `react/dist/assets/backoffice-DRDOGG4S.js`
-- `react/dist/assets/backofficeWp-OyAHxmKm.js`
-- `react/dist/assets/badge-BuTqMgDC.js`
+- `react/dist/assets/ActivityLogPage-BRGIK63T.js`
+- `react/dist/assets/AdjustmentExportPage-DEUgGPji.js`
+- `react/dist/assets/ApiCheckPage-B4X1HEl1.js`
+- `react/dist/assets/CashFundPage-2R1Ye0b5.js`
+- `react/dist/assets/CategorySalesPage-Cy4oRhTU.js`
+- `react/dist/assets/ChuyenKhoPage-DjqwAwkL.js`
+- `react/dist/assets/ColumnFilterInput-CXjDWghN.js`
+- `react/dist/assets/ConfirmDialog-DRviR3-i.js`
+- `react/dist/assets/CskhLogPage-B7maSUD9.js`
+- `react/dist/assets/CustomerLookupPage-uSfj_TqN.js`
+- `react/dist/assets/CustomersPage-CTIt0HYN.js`
+- `react/dist/assets/DailySalesPage-Bk9f4Fko.js`
+- `react/dist/assets/DocFormLayout-Dtb4jIlQ.js`
+- `react/dist/assets/EditCustomerDialog-DiCVl1iC.js`
+- `react/dist/assets/InternalTransferReportPage-C672USr3.js`
+- `react/dist/assets/MaxRequestScreen-Bz2AdbX1.js`
+- `react/dist/assets/MoneyTransferCreatePage-DYlSeMPj.js`
+- `react/dist/assets/MoneyTransferPage-CH1n8not.js`
+- `react/dist/assets/NumberCell-lu1lpe5e.js`
+- `react/dist/assets/OnlineOrdersPage-Bc8I9mqV.js`
+- `react/dist/assets/OrderDetailDialog-BW1npsGz.js`
+- `react/dist/assets/OrdersPage-B8jkwKJi.js`
+- `react/dist/assets/OverviewPage-DppuFqnf.js`
+- `react/dist/assets/PaymentTransactionsPage-C4bEC0lD.js`
+- `react/dist/assets/QrConfigPage-CViGzYvf.js`
+- `react/dist/assets/ReturnAdjustmentDialog-Cp-3UsY6.js`
+- `react/dist/assets/ReturnsPage-DYUY7538.js`
+- `react/dist/assets/SaleScreen-C9QlCYLT.js`
+- `react/dist/assets/SalesCollectionPage-CmyvZ24B.js`
+- `react/dist/assets/SalesReportPage-DBB5ZRsK.js`
+- `react/dist/assets/SalesSummaryPage-Dt9zyptq.js`
+- `react/dist/assets/SellingPoliciesPage-QPg9v9_W.js`
+- `react/dist/assets/SettingsPage-B4E2xPj5.js`
+- `react/dist/assets/ShelfLayoutPage-BMj84gUC.js`
+- `react/dist/assets/ShiftPage-Bsw-dyen.js`
+- `react/dist/assets/ShopThemePage-BtshRPDQ.js`
+- `react/dist/assets/StockCardPage-DRwn1bMY.js`
+- `react/dist/assets/StockLedgerPage-BDiE6oEj.js`
+- `react/dist/assets/StockMaxExistingPage-DP7Jdwr8.js`
+- `react/dist/assets/StockMaxNewPage-B-pd1Hvs.js`
+- `react/dist/assets/StockReportPage-BQnFcxvA.js`
+- `react/dist/assets/TaxStatusRoute-BI7kER4k.js`
+- `react/dist/assets/TrainingPage-xHwTSZq3.js`
+- `react/dist/assets/TransferForm-CTg_f4by.js`
+- `react/dist/assets/TransferLogPage-BwSqhvrR.js`
+- `react/dist/assets/TransferRequestFormPage-BEJco59-.js`
+- `react/dist/assets/actions-CpeEPDHX.js`
+- `react/dist/assets/alert-dialog-mJ4LYtkX.js`
+- `react/dist/assets/backoffice-Czr34ee4.js`
+- `react/dist/assets/backofficeWp-bPy81Frh.js`
+- `react/dist/assets/badge-QsIWZy4H.js`
 - `react/dist/assets/bars-30HBEnlZ.js`
-- `react/dist/assets/book-open-88Ab6rUi.js`
-- `react/dist/assets/browser-BDnFTPMA.js`
-- `react/dist/assets/button-CzSTzjfF.js`
-- `react/dist/assets/card-BgpR8TDq.js`
-- `react/dist/assets/check-DncIH_-M.js`
-- `react/dist/assets/checkbox-zX8bnHhT.js`
-- `react/dist/assets/checkout-D5GuTbT8.js`
-- `react/dist/assets/chevron-down-CcB7VCBm.js`
-- `react/dist/assets/chevron-right-De-DMnkq.js`
-- `react/dist/assets/chevron-up-D2jLCiJc.js`
-- `react/dist/assets/client-D5C7sOzS.js`
-- `react/dist/assets/columnFilter-zCgy1gHI.js`
-- `react/dist/assets/customerGateway-CHp636qi.js`
-- `react/dist/assets/dialog-kmhJZkD-.js`
-- `react/dist/assets/dist-B2uqef4k.js`
-- `react/dist/assets/dist-Bv8ff0Ho.js`
-- `react/dist/assets/dist-Y3JNuaiP.js`
-- `react/dist/assets/download-B-mjR5O2.js`
-- `react/dist/assets/einvoice-DixElG-6.js`
+- `react/dist/assets/book-open-CRf_MyJ_.js`
+- `react/dist/assets/browser-Da6Muo82.js`
+- `react/dist/assets/businessDate-ChrvV5I7.js`
+- `react/dist/assets/button-Dl2cHYTd.js`
+- `react/dist/assets/card-CnvEoGaR.js`
+- `react/dist/assets/cartLogic-B2hPu7dP.js`
+- `react/dist/assets/check-D4Z-d2kr.js`
+- `react/dist/assets/checkbox-DgLplwkZ.js`
+- `react/dist/assets/checkout-C6HYxTsp.js`
+- `react/dist/assets/chevron-down-BzRa9oYR.js`
+- `react/dist/assets/chevron-right-B5MKqzzx.js`
+- `react/dist/assets/chevron-up-Ft7S9dv0.js`
+- `react/dist/assets/client-DFdMbiQB.js`
+- `react/dist/assets/columnFilter-C7ZGyIW9.js`
+- `react/dist/assets/customerGateway-snpp5H59.js`
+- `react/dist/assets/dialog-Cp7XPJJ8.js`
+- `react/dist/assets/dist-BColczj2.js`
+- `react/dist/assets/dist-BWwF8CmB.js`
+- `react/dist/assets/dist-CS6kaPOw.js`
+- `react/dist/assets/download-D4OJ0rH7.js`
+- `react/dist/assets/einvoice-u4z9iWmb.js`
 - `react/dist/assets/env-C9AZRNna.js`
 - `react/dist/assets/excel-DrD291LM.js`
-- `react/dist/assets/external-link-DHfzVnKb.js`
-- `react/dist/assets/fakeUsage-CHJGV-qx.js`
-- `react/dist/assets/file-up-D4GU2-MR.js`
-- `react/dist/assets/giftTax-CLizxTkA.js`
-- `react/dist/assets/index-C8-uqQK7.js`
-- `react/dist/assets/input-C8s-GkT1.js`
-- `react/dist/assets/ketoanOrders-4fewQCH4.js`
-- `react/dist/assets/khoChuyen-DIJseRA7.js`
+- `react/dist/assets/external-link-CsZueuK1.js`
+- `react/dist/assets/fakeUsage-JohuWCss.js`
+- `react/dist/assets/file-up-7iCxTr4x.js`
+- `react/dist/assets/giftTax-CUaOKSce.js`
+- `react/dist/assets/index-CJx4_Uzm.js`
+- `react/dist/assets/input-C5ct32Qj.js`
+- `react/dist/assets/ketoanOrders-w1f7Egxd.js`
+- `react/dist/assets/khoChuyen-C61rDF0Z.js`
+- `react/dist/assets/khoChuyen-CqB8SHlP.js`
 - `react/dist/assets/khoChuyen-DPYwWcT4.js`
-- `react/dist/assets/khoChuyen-DQbEin82.js`
-- `react/dist/assets/khoRows-CvPgtGQM.js`
-- `react/dist/assets/khoTonXuat-DXXqbyai.js`
-- `react/dist/assets/label-BrJejfig.js`
-- `react/dist/assets/list-XhiHbsgg.js`
-- `react/dist/assets/loader-circle-BSUbPt22.js`
-- `react/dist/assets/lock-BrDpisTa.js`
-- `react/dist/assets/maxRequests-Ds9jQdqC.js`
-- `react/dist/assets/nav-D-ap1OoO.js`
-- `react/dist/assets/pageTabs-DCwYsFfb.js`
-- `react/dist/assets/parts-DJEV6Y2_.js`
-- `react/dist/assets/payMethod-DOtISptv.js`
-- `react/dist/assets/pencil-CzRCs5s7.js`
-- `react/dist/assets/plus-VgfK07tU.js`
-- `react/dist/assets/policyRows-dU0PyVDJ.js`
+- `react/dist/assets/khoRows-Dy1m2MPm.js`
+- `react/dist/assets/khoTonXuat-BIxHOt4s.js`
+- `react/dist/assets/label-DmqPsqFO.js`
+- `react/dist/assets/list-DRGLoaZ1.js`
+- `react/dist/assets/loader-circle-CcnSPImB.js`
+- `react/dist/assets/lock-D2VyYKWq.js`
+- `react/dist/assets/maxRequests-XhJww1Sn.js`
+- `react/dist/assets/nav-DqwH5P62.js`
+- `react/dist/assets/pageTabs-Cpg7sZoa.js`
+- `react/dist/assets/parts-kQOFuJRN.js`
+- `react/dist/assets/payMethod-Bd0LZ7eI.js`
+- `react/dist/assets/pencil-B6siuscP.js`
+- `react/dist/assets/plus-CptZKCrK.js`
+- `react/dist/assets/policyRows-C1CabCfv.js`
 - `react/dist/assets/preload-helper-HclGiUj8.js`
-- `react/dist/assets/refresh-cw-DLmNaE4h.js`
-- `react/dist/assets/refund-CK1ghaaP.js`
-- `react/dist/assets/reportLayout-D0T13qL4.js`
+- `react/dist/assets/promoLimits-a6NK_9yd.js`
+- `react/dist/assets/refresh-cw-QP2XPtL8.js`
+- `react/dist/assets/refund-UuY3GsTb.js`
+- `react/dist/assets/reportLayout-B3tcin2T.js`
+- `react/dist/assets/returnErrors-B1oVvSEL.js`
 - `react/dist/assets/rolldown-runtime-QTnfLwEv.js`
 - `react/dist/assets/salesFacts-CkAtx3ob.js`
-- `react/dist/assets/save-BswraP6_.js`
-- `react/dist/assets/scenarios-BscZIM8U.js`
-- `react/dist/assets/search-C_IS_QZK.js`
-- `react/dist/assets/send-BWpniPJI.js`
-- `react/dist/assets/states-D2anal31.js`
-- `react/dist/assets/stockCardTarget-DmnEy-rx.js`
-- `react/dist/assets/store-BBXwvWkt.js`
+- `react/dist/assets/save-B0XSWkdr.js`
+- `react/dist/assets/scenarios-BuZbLPgT.js`
+- `react/dist/assets/search-CMSowiYR.js`
+- `react/dist/assets/send-FnSDiIYF.js`
+- `react/dist/assets/shopVoucher-DOfWRRey.js`
+- `react/dist/assets/states-BI-abb6s.js`
+- `react/dist/assets/stockCardTarget-DUDmNPpU.js`
+- `react/dist/assets/store-tl8hKXg2.js`
 - `react/dist/assets/text-D3VAwpRZ.js`
-- `react/dist/assets/textarea-BEHqj9UA.js`
-- `react/dist/assets/thietLap--Poztzif.js`
+- `react/dist/assets/textarea-DAbB6Val.js`
+- `react/dist/assets/thietLap-D9oNFZ8Z.js`
 - `react/dist/assets/time-Dn2Nspis.js`
-- `react/dist/assets/trash-2-C448u4os.js`
-- `react/dist/assets/useCatalog-QcUwojJ2.js`
-- `react/dist/assets/useDebounced-BS2oY6nK.js`
-- `react/dist/assets/useReportCtx-DPl6aTdG.js`
-- `react/dist/assets/useSellNext-CFV2Oo6E.js`
-- `react/dist/assets/wpBackoffice-BQBC24PZ.js`
-- `react/dist/assets/wpPages-Cqqs1u8b.js`
-- `react/dist/assets/wpQuy-DlKIV6qd.js`
-- `react/dist/assets/wpRest-apeUhX65.js`
+- `react/dist/assets/trash-2-DpBpIN_v.js`
+- `react/dist/assets/useCatalog-Ct6Ep1Jp.js`
+- `react/dist/assets/useDebounced-CK7nkfcI.js`
+- `react/dist/assets/useReportCtx-NhnceTec.js`
+- `react/dist/assets/useSellNext-C5dlhf42.js`
+- `react/dist/assets/version-Da9u0LSQ.js`
+- `react/dist/assets/wpBackoffice-C1xe6mMW.js`
+- `react/dist/assets/wpPages-oFgdZAPP.js`
+- `react/dist/assets/wpQuy-CNBZ8-NF.js`
+- `react/dist/assets/wpRest-CSrgaYNQ.js`
 - `react/dist/assets/xlsx-C8WN43MN.js`
 - `react/dist/mockServiceWorker.js`
 
@@ -429,11 +435,15 @@ Tạo bằng node docs/view-framework/audit.mjs bdbb5f0f4f839371629b68193061d194
 - `assets/pwa/pos-sw.js`
 - `pos-sw.js`
 
-## JS công cụ, cấu hình và giả lập (20)
+## JS công cụ, cấu hình và giả lập (24)
 
+- `docs/view-framework/audit.mjs`
+- `docs/view-framework/registry.mjs`
+- `docs/view-framework/report.mjs`
 - `react/eslint.config.js`
 - `react/public/mockServiceWorker.js`
 - `react/scripts/calc-stock.js`
+- `react/scripts/check-architecture.mjs`
 - `react/scripts/check-error.js`
 - `react/scripts/debug-csv.js`
 - `react/scripts/debug-ledger.js`
@@ -452,7 +462,7 @@ Tạo bằng node docs/view-framework/audit.mjs bdbb5f0f4f839371629b68193061d194
 - `tools/audit-doc.js`
 - `tools/check-inline-js.js`
 
-## View và tiện ích dùng chung (34)
+## View và tiện ích dùng chung (37)
 
 - `react/src/components/ui/alert-dialog.tsx`
 - `react/src/components/ui/badge.tsx`
@@ -471,6 +481,7 @@ Tạo bằng node docs/view-framework/audit.mjs bdbb5f0f4f839371629b68193061d194
 - `react/src/shared/table/ColumnFilterInput.tsx`
 - `react/src/shared/table/columnFilter.ts`
 - `react/src/shared/ui/DocFormLayout.tsx`
+- `react/src/shared/ui/FormActions.tsx`
 - `react/src/shared/ui/LineUnitCells.tsx`
 - `react/src/shared/ui/NumberCell.test.tsx`
 - `react/src/shared/ui/NumberCell.tsx`
@@ -488,8 +499,10 @@ Tạo bằng node docs/view-framework/audit.mjs bdbb5f0f4f839371629b68193061d194
 - `react/src/shared/ui/reportLayout.tsx`
 - `react/src/shared/ui/states.tsx`
 - `react/src/shared/ui/time.ts`
+- `react/src/shared/ui/useSubmitGuard.test.tsx`
+- `react/src/shared/ui/useSubmitGuard.ts`
 
-## API gồm cả hooks và test (62)
+## API gồm cả hooks và test (63)
 
 - `react/src/api/auth.test.ts`
 - `react/src/api/auth.ts`
@@ -540,6 +553,7 @@ Tạo bằng node docs/view-framework/audit.mjs bdbb5f0f4f839371629b68193061d194
 - `react/src/api/promotions.test.ts`
 - `react/src/api/qr.test.ts`
 - `react/src/api/qrGateway.ts`
+- `react/src/api/response.test.ts`
 - `react/src/api/returns-dot-2.test.ts`
 - `react/src/api/returns-dot-3.test.ts`
 - `react/src/api/schema.d.ts`

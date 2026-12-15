@@ -1,0 +1,57 @@
+# Phiếu kiểm tra cục bộ · 15/12/2026
+
+Mốc mã nguồn a7ff57bc7b743e8763930c32e57675a164b1f2ca, artifact hybrid 00bf994b5c5cb3447c64c27d738fc408bdf4cecf. Các lệnh chạy trong bản sao ngoài thư mục plugin. Đối chiếu 502 tệp React, package và test với mã đã commit, không có chênh lệch nội dung sau chuẩn hóa xuống dòng. Bản ZIP lấy từ workspace, không gồm workbook Excel đã thiếu từ đầu phiên. Không triển khai sản xuất.
+
+## React, kiến trúc và gói
+
+| Lệnh | Kết quả |
+|---|---|
+| npm ci --no-audit --no-fund --prefer-offline | Node 24.20.0, 545 gói, cùng lockfile Phase 0 |
+| npm run check | TypeScript, ESLint, architecture và Vitest đều đạt. 140 tệp và 1236 ca. jsdom cảnh báo điều hướng |
+| npm run architecture | 302 module, 0 đường vòng phát hiện, 124 thao tác API baseline vẫn có. Không xác nhận schema máy chủ |
+| npm run e2e -- --workers=4 | Edge, mock API, 51/51 |
+| npm run e2e:wp | Vite và vỏ WP giả, 1/1 |
+| npm run build:hybrid | Đạt, Vite cảnh báo dung lượng chunk. 143 tệp, 4.673.702 byte so với 137 tệp và 4.668.265 byte trước. Tất cả tham chiếu file và CSS của 130 mục manifest tồn tại |
+| ./build-release.ps1 và tar -tf tgs_pos-release.zip | 679 mục, có bootstrap và manifest, không có dashboard, docs/view-framework, node_modules, .git, .github hay react/src |
+| node docs/view-framework/audit.mjs 00bf994b và node docs/view-framework/registry.mjs 00bf994b | 202 PHP và 235 JS, 124 thao tác, 533 tham chiếu schema nội bộ phân giải được |
+| php -n tests/test-price-rules.php | Tất cả ca giá theo đơn vị đạt |
+
+SHA-256 ZIP hybrid thử nghiệm B09B5F4F73170ABA04AA6B063DC0E3B718FEB3A1C6E011CFBA7657DFBDE9F673. Đây là hash của bản thử tại thời điểm đóng gói, không bảo đảm ZIP tạo lại có cùng dấu thời gian.
+
+Lần chạy check đầu sau khi chuyển hàm ngày đạt 1234/1236. Hai ca điều chuyển giả lập ngày sai module. Sửa mock và chạy lại toàn bộ, giữ nguyên kỳ vọng. Không tính lại các lần chạy trùng vào tỷ lệ.
+
+## WordPress thật trong môi trường tách biệt
+
+PHP 8.2.29, MariaDB 10.11.18 trên loopback với cơ sở dữ liệu riêng, WP_HTTP_BLOCK_EXTERNAL bật, cron tắt. Cài WordPress trống, kích hoạt POS, chạy tests/test-thiet-lap-rest.php ở single site đạt 31 kiểm tra sau khi sửa get_site và get_sites. Bản single site ban đầu không đủ bảng điều chuyển, kho và plugin quản lý. Chuyển bản thử sang multisite gồm ba site, kích hoạt tgs_shop_management b68b588d và tgs_pos toàn mạng. Chạy installer trong ngữ cảnh riêng từng site. Tạo mã TEST02/TEST03 và ba SKU giả, 50 đơn vị TEST002 trong sổ shop 2. Đặt TGS_POS_API_BASE thành https://accounting.invalid/api/v1/m để test pre_http_request tự trả dữ liệu SSO, chi nhánh và tồn. Không đổi cài đặt máy bán.
+
+Giải nén ZIP hybrid vào bản thử. Chạy từ thư mục plugin bằng php với mysqli, mbstring, openssl, WP_HOST=localhost. Không chạy các test ghi này trên dữ liệu thật.
+
+| Lệnh | Đạt |
+|---|---:|
+| php tests/test-react-backoffice-rest.php | 18 |
+| php tests/test-ketoan-orders-rest.php | 21 |
+| php tests/test-backoffice-rest.php | 23 |
+| php tests/test-de-nghi-rest.php | 51 |
+| php tests/test-einvoice-thao-tac-rest.php | 2 |
+| php tests/test-kho-chuyen-rest.php | 34 |
+| php tests/test-quy-rest.php | 46 |
+| php tests/test-kho-ton-xuat-rest.php | 32 |
+| php tests/test-thiet-lap-rest.php | 41 |
+| Tổng các kiểm tra multisite | 268 |
+
+Không còn FAIL hoặc SKIP trong chín bản ghi cuối. Đã gọi deactivate_plugins và activate_plugin toàn mạng trên ZIP. Xác nhận is_plugin_active_for_network, mã TEST02 và TEST03, số dòng tồn tương ứng 1 và 0. Chỉ thử 401 và 503 khi thiếu Viettel, chưa phát hành hóa đơn thật. Môi trường WP tối giản có notice thiếu theme khi cài. Lần dựng mạng đầu thiếu khởi tạo ms_global. Sau khi khởi tạo theo wp-admin/network.php đã kiểm tra đủ ba site.
+
+## Giới hạn tích hợp
+
+GET http://127.0.0.1:8088/api/v1/system/health và /health/ready cùng trả HTTP 200 với ok=true. Đối chiếu ../bizcity-open-ketoan tại f8705405f, modules/pos/api/actions/order-create.ts khai báo quyền pos:sell, POST /orders, idempotency required, documents và ledger. domain/order.ts giữ draft.id. Chưa ghi giao dịch vào hệ thống đó. Các test WordPress dùng DB thử và phản hồi kế toán mô phỏng. Không suy ra tỷ lệ tương thích từ trạng thái health.
+
+## Rollback
+
+1. Ghi lại SHA và ZIP đang chạy, cấu hình, dữ liệu và hàng đợi chưa xác nhận. Ngừng nhận giao dịch mới trong cửa sổ thay đổi. Đối soát đơn có trạng thái bất định trước khi gửi lại.
+2. Đổi nguyên thư mục plugin sang bản đã kiểm tra, giữ cùng phiên bản manifest và assets. Nếu có lỗi, khôi phục nguyên thư mục trước đó. Không phục hồi đè sổ bán hàng. Đợt này không thay đổi schema.
+3. Xác nhận kích hoạt trên mạng, thử mở máy bán, chạy test đọc REST và đối chiếu số dư, tồn, khóa đơn ở từng chi nhánh trước mở lại. Nếu chưa xác định trạng thái giao dịch, giữ nguyên hàng đợi để đối soát.
+4. Đã diễn tập trong WordPress tạm. Đổi về thư mục nguồn bdbb5f0f kèm bản vá single-site và kiểm thử PHP, chạy php tests/test-react-backoffice-rest.php đạt 18/18, trả về ZIP hybrid và đạt lại 18/18. Chưa diễn tập khôi phục trên sản xuất.
+
+## Nội dung PR đề xuất
+
+Nhánh codex/pos-view-framework dựa trên bdbb5f0f. Xem lần lượt 75922eeb (kiểm thử và hóa đơn), 44f0697d (hợp đồng và đơn hàng), 3a994804 (biểu mẫu), ec25a1c8 (WP), a7ff57bc (CI và kiểm kê), 00bf994b (artifact). Chỉ merge sau khi kiểm tra CI từ xa, quyền staging, đồng bộ sổ, gói cài và điều kiện nghiệm thu. Chưa mở PR hoặc push.

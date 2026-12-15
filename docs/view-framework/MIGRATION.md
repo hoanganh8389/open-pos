@@ -1,4 +1,4 @@
-# Ma trận PHP và JS · bdbb5f0f4f839371629b68193061d1946c77da9c
+# Ma trận PHP và JS · 00bf994b5c5cb3447c64c27d738fc408bdf4cecf
 
 KEEP giữ nguyên tích hợp, công cụ hoặc thư viện. MIGRATE là ứng viên cần kiểm tra tương đương. GENERATED là đầu ra build. UNKNOWN cần truy vết. Không có mục REMOVE đã xác minh.
 Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú thích. Cần kiểm tra loader động, hook, lịch chạy, người dùng bên ngoài và rollback trước khi xóa.
@@ -85,6 +85,9 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/tgs-retail-buyer.js | UNKNOWN | Chưa xác định | 7 · assets/js/pos-order.js:2022, assets/js/pos-order.js:2049, assets/js/pos-receipt-template.js:344 |
 | assets/pwa/pos-sw.js | KEEP | Thư viện nén hoặc service worker | 2 · includes/class-tgs-pos-pwa.php:23, includes/class-tgs-pos-pwa.php:51 |
 | bizgpt-pos.php | KEEP | WordPress | 9 · includes/class-tgs-pos-pwa.php:35, tests/setup-lat-doc.php:68, tests/setup-localwp.php:20 |
+| docs/view-framework/audit.mjs | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| docs/view-framework/registry.mjs | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| docs/view-framework/report.mjs | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
 | functions/ajax/class-tgs-pos-ajax-adjustment-export.php | KEEP | add_action, wp_ajax_ | 2 · include/class-tmdpos-init.php:176, include/class-tmdpos-init.php:177 |
 | functions/ajax/class-tgs-pos-ajax-bctk-sales.php | KEEP | add_action, wp_ajax_ | 2 · include/class-tmdpos-init.php:113, include/class-tmdpos-init.php:114 |
 | functions/ajax/class-tgs-pos-ajax-cash-fund.php | KEEP | wp_ajax_, add_action | 5 · include/class-tmdpos-init.php:192, include/class-tmdpos-init.php:193, includes/class-tgs-pos-quy-rest.php:123 |
@@ -193,134 +196,141 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | includes/tsm-fallback/class-tgs-item-variant.php | UNKNOWN | Chưa xác định | 3 · includes/class-tgs-pos-tsm-fallback.php:13, includes/class-tgs-pos-tsm-fallback.php:38, tests/test-tat-tsm-wp.php:82 |
 | index.php | KEEP | WordPress | 3 · includes/class-tgs-pos-activity-logger.php:137, includes/class-tgs-pos-activity-logger.php:138, includes/class-tgs-pos-react-shell.php:99 |
 | pos-sw.js | KEEP | Thư viện nén hoặc service worker | 2 · includes/class-tgs-pos-pwa.php:23, includes/class-tgs-pos-pwa.php:51 |
-| react/dist/assets/ActivityLogPage-uQLJoytm.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/AdjustmentExportPage-CizitTLB.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/ApiCheckPage-CuFzRGyN.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/CashFundPage-CNh4nUSa.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/CategorySalesPage-N9Libxfa.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/ChuyenKhoPage-DyXdd9-f.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/ColumnFilterInput-CbocP7GX.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/ConfirmDialog-CcmxmfMX.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/CskhLogPage-D6cvAHkV.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/CustomerLookupPage-CuEU8bon.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/CustomersPage-8C04P4ax.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/DailySalesPage-DsyoHHmZ.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/DocFormLayout-A_YslVp0.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/EditCustomerDialog-CQ69m8ko.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/InternalTransferReportPage-BWoRVaXI.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/MaxRequestScreen-DR5HGJws.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/MoneyTransferCreatePage-BPIA_8Tx.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/MoneyTransferPage-CX-HuEOr.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/NumberCell-Cxdr6WeF.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/OnlineOrdersPage-DbcPIM2c.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/OrderDetailDialog-DgJC74Bi.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/OrdersPage-o7TII-_e.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/OverviewPage-HKSJ66Px.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/PaymentTransactionsPage-iC9HWgWj.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/QrConfigPage-BnQYM-xK.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/ReturnAdjustmentDialog-CvkR_8fF.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/ReturnsPage-B8up7Tgb.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/SaleScreen-DkyU-zOd.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/SalesCollectionPage-Snu_w-Ff.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/SalesReportPage-BUWd2kH8.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/SalesSummaryPage-B2BFGafC.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/SellingPoliciesPage-CBhIclVB.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/SettingsPage-rspy3_hu.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/ShelfLayoutPage-CXEMPLvk.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/ShiftPage-C8nz7B9a.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/ShopThemePage-Dstib77C.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/StockCardPage-B8Jy-1M8.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/StockLedgerPage-BdN4G-KH.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/StockMaxExistingPage-CT_VQVZP.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/StockMaxNewPage-BUXrDi4Q.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/StockReportPage-ClsOnHtl.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/TaxStatusRoute-CHyMJQ_G.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/TrainingPage-C2oAdxUn.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/TransferForm-DRt8YKQQ.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/TransferLogPage-bZNstgQ3.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/TransferRequestFormPage-DUUxZW_n.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/actions-WOBSDhOv.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/alert-dialog-DazamEr1.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/backoffice-DRDOGG4S.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/backofficeWp-OyAHxmKm.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/badge-BuTqMgDC.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ActivityLogPage-BRGIK63T.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/AdjustmentExportPage-DEUgGPji.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ApiCheckPage-B4X1HEl1.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/CashFundPage-2R1Ye0b5.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/CategorySalesPage-Cy4oRhTU.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ChuyenKhoPage-DjqwAwkL.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ColumnFilterInput-CXjDWghN.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ConfirmDialog-DRviR3-i.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/CskhLogPage-B7maSUD9.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/CustomerLookupPage-uSfj_TqN.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/CustomersPage-CTIt0HYN.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/DailySalesPage-Bk9f4Fko.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/DocFormLayout-Dtb4jIlQ.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/EditCustomerDialog-DiCVl1iC.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/InternalTransferReportPage-C672USr3.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/MaxRequestScreen-Bz2AdbX1.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/MoneyTransferCreatePage-DYlSeMPj.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/MoneyTransferPage-CH1n8not.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/NumberCell-lu1lpe5e.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/OnlineOrdersPage-Bc8I9mqV.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/OrderDetailDialog-BW1npsGz.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/OrdersPage-B8jkwKJi.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/OverviewPage-DppuFqnf.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/PaymentTransactionsPage-C4bEC0lD.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/QrConfigPage-CViGzYvf.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ReturnAdjustmentDialog-Cp-3UsY6.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ReturnsPage-DYUY7538.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/SaleScreen-C9QlCYLT.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/SalesCollectionPage-CmyvZ24B.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/SalesReportPage-DBB5ZRsK.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/SalesSummaryPage-Dt9zyptq.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/SellingPoliciesPage-QPg9v9_W.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/SettingsPage-B4E2xPj5.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ShelfLayoutPage-BMj84gUC.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ShiftPage-Bsw-dyen.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ShopThemePage-BtshRPDQ.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/StockCardPage-DRwn1bMY.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/StockLedgerPage-BDiE6oEj.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/StockMaxExistingPage-DP7Jdwr8.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/StockMaxNewPage-B-pd1Hvs.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/StockReportPage-BQnFcxvA.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/TaxStatusRoute-BI7kER4k.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/TrainingPage-xHwTSZq3.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/TransferForm-CTg_f4by.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/TransferLogPage-BwSqhvrR.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/TransferRequestFormPage-BEJco59-.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/actions-CpeEPDHX.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/alert-dialog-mJ4LYtkX.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/backoffice-Czr34ee4.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/backofficeWp-bPy81Frh.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/badge-QsIWZy4H.js | GENERATED | Vite hoặc MSW | — |
 | react/dist/assets/bars-30HBEnlZ.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/book-open-88Ab6rUi.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/browser-BDnFTPMA.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/button-CzSTzjfF.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/card-BgpR8TDq.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/check-DncIH_-M.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/checkbox-zX8bnHhT.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/checkout-D5GuTbT8.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/chevron-down-CcB7VCBm.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/chevron-right-De-DMnkq.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/chevron-up-D2jLCiJc.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/client-D5C7sOzS.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/columnFilter-zCgy1gHI.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/customerGateway-CHp636qi.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/dialog-kmhJZkD-.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/dist-B2uqef4k.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/dist-Bv8ff0Ho.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/dist-Y3JNuaiP.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/download-B-mjR5O2.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/einvoice-DixElG-6.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/book-open-CRf_MyJ_.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/browser-Da6Muo82.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/businessDate-ChrvV5I7.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/button-Dl2cHYTd.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/card-CnvEoGaR.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/cartLogic-B2hPu7dP.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/check-D4Z-d2kr.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/checkbox-DgLplwkZ.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/checkout-C6HYxTsp.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/chevron-down-BzRa9oYR.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/chevron-right-B5MKqzzx.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/chevron-up-Ft7S9dv0.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/client-DFdMbiQB.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/columnFilter-C7ZGyIW9.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/customerGateway-snpp5H59.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/dialog-Cp7XPJJ8.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/dist-BColczj2.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/dist-BWwF8CmB.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/dist-CS6kaPOw.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/download-D4OJ0rH7.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/einvoice-u4z9iWmb.js | GENERATED | Vite hoặc MSW | — |
 | react/dist/assets/env-C9AZRNna.js | GENERATED | Vite hoặc MSW | — |
 | react/dist/assets/excel-DrD291LM.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/external-link-DHfzVnKb.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/fakeUsage-CHJGV-qx.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/file-up-D4GU2-MR.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/giftTax-CLizxTkA.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/index-C8-uqQK7.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/input-C8s-GkT1.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/ketoanOrders-4fewQCH4.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/khoChuyen-DIJseRA7.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/external-link-CsZueuK1.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/fakeUsage-JohuWCss.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/file-up-7iCxTr4x.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/giftTax-CUaOKSce.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/index-CJx4_Uzm.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/input-C5ct32Qj.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ketoanOrders-w1f7Egxd.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/khoChuyen-C61rDF0Z.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/khoChuyen-CqB8SHlP.js | GENERATED | Vite hoặc MSW | — |
 | react/dist/assets/khoChuyen-DPYwWcT4.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/khoChuyen-DQbEin82.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/khoRows-CvPgtGQM.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/khoTonXuat-DXXqbyai.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/label-BrJejfig.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/list-XhiHbsgg.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/loader-circle-BSUbPt22.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/lock-BrDpisTa.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/maxRequests-Ds9jQdqC.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/nav-D-ap1OoO.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/pageTabs-DCwYsFfb.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/parts-DJEV6Y2_.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/payMethod-DOtISptv.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/pencil-CzRCs5s7.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/plus-VgfK07tU.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/policyRows-dU0PyVDJ.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/khoRows-Dy1m2MPm.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/khoTonXuat-BIxHOt4s.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/label-DmqPsqFO.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/list-DRGLoaZ1.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/loader-circle-CcnSPImB.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/lock-D2VyYKWq.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/maxRequests-XhJww1Sn.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/nav-DqwH5P62.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/pageTabs-Cpg7sZoa.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/parts-kQOFuJRN.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/payMethod-Bd0LZ7eI.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/pencil-B6siuscP.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/plus-CptZKCrK.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/policyRows-C1CabCfv.js | GENERATED | Vite hoặc MSW | — |
 | react/dist/assets/preload-helper-HclGiUj8.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/refresh-cw-DLmNaE4h.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/refund-CK1ghaaP.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/reportLayout-D0T13qL4.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/promoLimits-a6NK_9yd.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/refresh-cw-QP2XPtL8.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/refund-UuY3GsTb.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/reportLayout-B3tcin2T.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/returnErrors-B1oVvSEL.js | GENERATED | Vite hoặc MSW | — |
 | react/dist/assets/rolldown-runtime-QTnfLwEv.js | GENERATED | Vite hoặc MSW | — |
 | react/dist/assets/salesFacts-CkAtx3ob.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/save-BswraP6_.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/scenarios-BscZIM8U.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/search-C_IS_QZK.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/send-BWpniPJI.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/states-D2anal31.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/stockCardTarget-DmnEy-rx.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/store-BBXwvWkt.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/save-B0XSWkdr.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/scenarios-BuZbLPgT.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/search-CMSowiYR.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/send-FnSDiIYF.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/shopVoucher-DOfWRRey.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/states-BI-abb6s.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/stockCardTarget-DUDmNPpU.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/store-tl8hKXg2.js | GENERATED | Vite hoặc MSW | — |
 | react/dist/assets/text-D3VAwpRZ.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/textarea-BEHqj9UA.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/thietLap--Poztzif.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/textarea-DAbB6Val.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/thietLap-D9oNFZ8Z.js | GENERATED | Vite hoặc MSW | — |
 | react/dist/assets/time-Dn2Nspis.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/trash-2-C448u4os.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/useCatalog-QcUwojJ2.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/useDebounced-BS2oY6nK.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/useReportCtx-DPl6aTdG.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/useSellNext-CFV2Oo6E.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/wpBackoffice-BQBC24PZ.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/wpPages-Cqqs1u8b.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/wpQuy-DlKIV6qd.js | GENERATED | Vite hoặc MSW | — |
-| react/dist/assets/wpRest-apeUhX65.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/trash-2-DpBpIN_v.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/useCatalog-Ct6Ep1Jp.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/useDebounced-CK7nkfcI.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/useReportCtx-NhnceTec.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/useSellNext-C5dlhf42.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/version-Da9u0LSQ.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/wpBackoffice-C1xe6mMW.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/wpPages-oFgdZAPP.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/wpQuy-CNBZ8-NF.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/wpRest-CSrgaYNQ.js | GENERATED | Vite hoặc MSW | — |
 | react/dist/assets/xlsx-C8WN43MN.js | GENERATED | Vite hoặc MSW | — |
 | react/dist/mockServiceWorker.js | GENERATED | Vite hoặc MSW | 5 · includes/class-tgs-pos-react-shell.php:497, react/e2e-wp/wp-shell.spec.ts:46, react/eslint.config.js:23 |
 | react/eslint.config.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
 | react/public/mockServiceWorker.js | GENERATED | Vite hoặc MSW | 5 · includes/class-tgs-pos-react-shell.php:497, react/e2e-wp/wp-shell.spec.ts:46, react/eslint.config.js:23 |
 | react/scripts/calc-stock.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/scripts/check-architecture.mjs | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
 | react/scripts/check-error.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
 | react/scripts/debug-csv.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
 | react/scripts/debug-ledger.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |

@@ -31,7 +31,7 @@ const counts = {}
 for (const file of files.filter(f=>/\.(php|[cm]?js)$/.test(f))) {
   let kind='UNKNOWN', reason='Chưa xác định'
   if (/^react\/dist\//.test(file) || file==='react/public/mockServiceWorker.js') [kind,reason]=['GENERATED','Vite hoặc MSW']
-  else if (/^(tests|tools|react)\//.test(file)) [kind,reason]=['KEEP','Công cụ, cấu hình hoặc kiểm thử']
+  else if (/^(tests|tools|react|docs)\//.test(file)) [kind,reason]=['KEEP','Công cụ, cấu hình hoặc kiểm thử']
   else if (/\.min\.js$/.test(file) || /(^|\/)pos-sw\.js$/.test(file)) [kind,reason]=['KEEP','Thư viện nén hoặc service worker']
   else if (/^(bizgpt-pos|index|uninstall)\.php$/.test(file)) [kind,reason]=['KEEP','WordPress']
   else if (signals.has(file)) [kind,reason]=['KEEP',[...signals.get(file)].join(', ')]
@@ -44,8 +44,8 @@ write('MIGRATION',matrix)
 console.log(counts)
 const doc=require('yaml').parse(git('show',sha+':react/openapi/pos.yaml'))
 const registry=['# Hợp đồng API · '+sha,'',
-  'Nguồn schema và trường bắt buộc nằm trong react/openapi/pos.yaml tại paths → URL → phương thức. Mã phản hồi không thay thế mã lỗi nghiệp vụ. URL cơ sở /api/v1, xem moduleRoute trong react/src/api/client.ts khi kết nối module /m.',
-  'Bearer theo security, X-Device-Id và X-Branch khi có. Kiểm tra quyền và tác dụng ghi tại máy chủ theo từng action. Không suy ra quyền từ UI. Lệnh ghi tài chính cần xác minh Idempotency-Key. Chưa có timeout chung, client nhận AbortSignal. 401 thử refresh một lần. Gửi đơn dùng cùng khóa với khoảng chờ 500/1000/2000 ms.',
+  'Nguồn schema và trường bắt buộc nằm trong react/openapi/pos.yaml tại paths → URL → phương thức. Mã phản hồi không thay thế mã lỗi nghiệp vụ. Nhóm /tgs-pos/v1 dùng WordPress REST (cookie và nonce). API POS có URL cơ sở /api/v1, xem moduleRoute trong react/src/api/client.ts khi kết nối module /m.',
+  'Riêng API POS dùng Bearer theo security, X-Device-Id và X-Branch khi có. Kiểm tra quyền và tác dụng ghi tại máy chủ theo từng action. Không suy ra quyền từ UI. Lệnh ghi tài chính cần xác minh Idempotency-Key. Chưa có timeout chung, client nhận AbortSignal. 401 thử refresh một lần. Gửi đơn dùng cùng khóa với khoảng chờ 500/1000/2000 ms.',
   'Chưa xác minh end-to-end với Open-Kế Toán. Các tham chiếu là ứng viên theo chuỗi URL trong mã nguồn, có thể gồm chú thích và bỏ sót URL động.',
   '', '| ID | Phương thức và URL | Xác thực | Tham số và payload | Phản hồi | Vị trí gọi |','|---|---|---|---|---|---|']
 const code=sources.split('\n').filter(l=>l.startsWith(sha+':react/src/')&&!l.includes('.test.'))

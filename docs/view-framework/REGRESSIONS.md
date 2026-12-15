@@ -1,0 +1,17 @@
+# Sổ lỗi và hồi quy
+
+Dùng mã hiện có trong react/packages/pos-core/src/errors.ts và ApiError của react/src/api/client.ts. Bảng dưới diễn giải tình huống hỗ trợ. Giữ nguyên mã trả về của API. Mã yêu cầu lấy từ X-Request-Id hợp lệ khi có. Không tạo ID giả khi thiếu. Chưa có trace xuyên bridge được xác minh. Không ghi token, vé SSO, dữ liệu khách, nội dung phiếu hoặc thông tin thẻ vào log.
+
+| Mã | Thao tác và mức độ | Thông báo an toàn | Nguyên nhân, cách xử lý và kiểm thử |
+|---|---|---|---|
+| BAD_RESPONSE | API, nhận kết quả chốt đơn, P0 | Chưa xác nhận được đơn | Không có data, trạng thái HTTP trái nội dung, ID trả về khác hoặc thiếu mã. api/client.ts và orders.ts chặn thành công giả. Không thu lần hai. Tra cứu đơn bằng ID, mã chi nhánh và khóa đã dùng. src/api/response.test.ts |
+| BRANCH_CHANGED | API, làm mới phiên, P0 | Chi nhánh đã đổi, kiểm tra giao dịch | Không phát lại lệnh có khóa sau refresh sang chi nhánh khác. Đối soát ở chi nhánh ban đầu. Cần kiểm 401 liên chi nhánh với staging |
+| NETWORK_ERROR, IN_PROGRESS | POS, gửi đơn, P0 | Chưa rõ kết quả gửi đơn | Giữ một bản payload và khóa cho cùng lần thử, dừng khi đổi chi nhánh. src/api/orders.test.ts kiểm tra mất phản hồi, thay đổi giỏ và đổi chi nhánh. src/features/checkout/checkout.ts phân loại kết quả bất định |
+| IDEMPOTENCY_MISMATCH | POS, POST /pos/orders, P0 | Nội dung khác giao dịch trước | Không tự đổi khóa. So sánh đơn gốc, đối soát sổ và tồn. src/api/orders.test.ts |
+| POS-VIEW-01 | Giảm quà, P1 | Kiểm tra lý do hạ quà | NumberCell blur mở textarea rồi Enter chèn dòng mới. Chặn mặc định trước blur. NumberCell.test.tsx và e2e/promotions.spec.ts |
+| POS-VIEW-02 | Lưu khách, P1 | Đang lưu | State React chưa render kịp khi gửi liên tiếp. Khóa đồng bộ bằng ref, mở lại trong finally. shared/ui/useSubmitGuard.test.tsx |
+| POS-WP-01 | Kệ hàng, P1 | Shop không hợp lệ | get_site vắng trên single site. functions/ajax/class-tgs-pos-ajax-shelf-layout.php kiểm tra is_multisite trước. tests/test-thiet-lap-rest.php kiểm cả site đơn và mạng |
+| POS-TEST-01 | Xuất kho, P1 | Cần kiểm tra tồn trước mỗi phiếu | Hai lệnh liên tiếp làm tồn thay đổi 50 → 49 → 48. tests/test-kho-ton-xuat-rest.php đối chiếu từng current_stock với số trước từng lần và so toàn bộ cột còn lại |
+| POS-TEST-02 | Điều chuyển, P1 | Kiểm tra ngày bán | Sau tách hàm ngày, deNghiKetoan.test.ts mock sai đường dẫn làm hai ca editable thất bại. Mock core/businessDate, giữ ngày và kỳ vọng cũ |
+
+Khi gặp lại, đọc bảng này và AUDIT.md trước khi sửa. Chạy ca tái hiện, kiểm tra cả thành công và thất bại, ghi nguyên nhân và kết quả vào CHANGELOG.md. Log PHP dùng functions/class-tgs-pos-jsonl-log.php. Không cài thêm hệ thống thu thập log.
