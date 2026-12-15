@@ -1,0 +1,779 @@
+# Kiểm kê tĩnh · bdbb5f0f4f839371629b68193061d1946c77da9c
+
+Tạo bằng node docs/view-framework/audit.mjs bdbb5f0f4f839371629b68193061d1946c77da9c. Chưa xác nhận hoạt động, trùng lặp hay đủ điều kiện xóa.
+
+112 đường dẫn OpenAPI, 533 tham chiếu nội bộ phân giải được. Cần kiểm tra với máy chủ.
+
+## PHP plugin (156)
+
+- `bizgpt-pos.php`
+- `functions/ajax/class-tgs-pos-ajax-adjustment-export.php`
+- `functions/ajax/class-tgs-pos-ajax-bctk-sales.php`
+- `functions/ajax/class-tgs-pos-ajax-cash-fund.php`
+- `functions/ajax/class-tgs-pos-ajax-cash-transfer.php`
+- `functions/ajax/class-tgs-pos-ajax-internal-transfer.php`
+- `functions/ajax/class-tgs-pos-ajax-order.php`
+- `functions/ajax/class-tgs-pos-ajax-po-request.php`
+- `functions/ajax/class-tgs-pos-ajax-product.php`
+- `functions/ajax/class-tgs-pos-ajax-receipt-method.php`
+- `functions/ajax/class-tgs-pos-ajax-return.php`
+- `functions/ajax/class-tgs-pos-ajax-sale-bill-zalo.php`
+- `functions/ajax/class-tgs-pos-ajax-shelf-layout.php`
+- `functions/ajax/class-tgs-pos-ajax-tax-lookup.php`
+- `functions/ajax/class-tgs-pos-vietinbank-check.php`
+- `functions/ajax/class-tgs-pos-vietinbank-transactions.php`
+- `functions/class-tgs-pos-bctk-sales-service.php`
+- `functions/class-tgs-pos-cash-fund-service.php`
+- `functions/class-tgs-pos-cash-transfer-service.php`
+- `functions/class-tgs-pos-cron-api.php`
+- `functions/class-tgs-pos-data-migration.php`
+- `functions/class-tgs-pos-gift-tax-guard.php`
+- `functions/class-tgs-pos-global-products.php`
+- `functions/class-tgs-pos-htsoft-data.php`
+- `functions/class-tgs-pos-htsoft-sale-code.php`
+- `functions/class-tgs-pos-index-helper.php`
+- `functions/class-tgs-pos-internal-transfer-service.php`
+- `functions/class-tgs-pos-jsonl-log.php`
+- `functions/class-tgs-pos-material-policy.php`
+- `functions/class-tgs-pos-money.php`
+- `functions/class-tgs-pos-order-handler.php`
+- `functions/class-tgs-pos-price-list.php`
+- `functions/class-tgs-pos-promo-split-service.php`
+- `functions/class-tgs-pos-qr-manual-confirm.php`
+- `functions/class-tgs-pos-return-payment.php`
+- `functions/class-tgs-pos-return-service.php`
+- `functions/class-tgs-pos-stock-report-service.php`
+- `functions/class-tgs-pos-transfer-so-config.php`
+- `functions/class-tgs-pos-unit-normalizer.php`
+- `include/class-tgs-pos-expiring-products.php`
+- `include/class-tmdpos-init.php`
+- `includes/admin-views/qr-config-overview.php`
+- `includes/admin-views/qr-config-shop.php`
+- `includes/admin-views/site-pos-permissions.php`
+- `includes/cache/bootstrap.php`
+- `includes/cache/class-tgs-pos-cache.php`
+- `includes/cache/readers/class-tgs-pos-htsoft-reader.php`
+- `includes/cache/readers/class-tgs-pos-site-reader.php`
+- `includes/class-tgs-pos-activity-hook.php`
+- `includes/class-tgs-pos-activity-logger.php`
+- `includes/class-tgs-pos-activity-stats.php`
+- `includes/class-tgs-pos-ajax-bridge.php`
+- `includes/class-tgs-pos-backoffice-rest.php`
+- `includes/class-tgs-pos-catalog-table.php`
+- `includes/class-tgs-pos-customer-gateway.php`
+- `includes/class-tgs-pos-de-nghi-ketoan.php`
+- `includes/class-tgs-pos-de-nghi-rest.php`
+- `includes/class-tgs-pos-einvoice-gateway.php`
+- `includes/class-tgs-pos-einvoice-rest.php`
+- `includes/class-tgs-pos-einvoice-thao-tac-rest.php`
+- `includes/class-tgs-pos-export-reason.php`
+- `includes/class-tgs-pos-fallback.php`
+- `includes/class-tgs-pos-header-menu.php`
+- `includes/class-tgs-pos-ketoan-events.php`
+- `includes/class-tgs-pos-ketoan-orders-rest.php`
+- `includes/class-tgs-pos-kho-chuyen-rest.php`
+- `includes/class-tgs-pos-kho-ton-xuat-rest.php`
+- `includes/class-tgs-pos-ledger-mirror.php`
+- `includes/class-tgs-pos-mirror-tax-adjust.php`
+- `includes/class-tgs-pos-mobile-v2.php`
+- `includes/class-tgs-pos-order-mapper.php`
+- `includes/class-tgs-pos-payment-method.php`
+- `includes/class-tgs-pos-payment-transactions-gateway.php`
+- `includes/class-tgs-pos-pc-ux-choice.php`
+- `includes/class-tgs-pos-permission.php`
+- `includes/class-tgs-pos-promo-migrate.php`
+- `includes/class-tgs-pos-pwa.php`
+- `includes/class-tgs-pos-qr-config-gateway.php`
+- `includes/class-tgs-pos-qr-config.php`
+- `includes/class-tgs-pos-qr-frontend.php`
+- `includes/class-tgs-pos-qr-gateway.php`
+- `includes/class-tgs-pos-quy-rest.php`
+- `includes/class-tgs-pos-react-shell.php`
+- `includes/class-tgs-pos-realtime-inventory-ajax.php`
+- `includes/class-tgs-pos-realtime-inventory.php`
+- `includes/class-tgs-pos-recon-adjustment.php`
+- `includes/class-tgs-pos-recon-gate.php`
+- `includes/class-tgs-pos-return-permission.php`
+- `includes/class-tgs-pos-sale-code.php`
+- `includes/class-tgs-pos-sale-guard.php`
+- `includes/class-tgs-pos-sale-source.php`
+- `includes/class-tgs-pos-schema-guard.php`
+- `includes/class-tgs-pos-shop-theme-report.php`
+- `includes/class-tgs-pos-shop-theme.php`
+- `includes/class-tgs-pos-site-permission.php`
+- `includes/class-tgs-pos-site.php`
+- `includes/class-tgs-pos-thiet-lap-rest.php`
+- `includes/class-tgs-pos-tsm-fallback.php`
+- `includes/class-tgs-pos-write-fence.php`
+- `includes/stock-max/class-tgs-pos-stock-max-ajax.php`
+- `includes/stock-max/class-tgs-pos-stock-max-helper.php`
+- `includes/stock-max/class-tgs-pos-stock-max-new-repository.php`
+- `includes/stock-max/class-tgs-pos-stock-max-repository.php`
+- `includes/stock-max/class-tgs-pos-stock-max-sell-speed.php`
+- `includes/stock-max/class-tgs-pos-stock-max-xlsx-writer.php`
+- `includes/tgs-catalog-table-fallback.php`
+- `includes/tsm-fallback/class-tgs-item-variant.php`
+- `index.php`
+- `templates/front/partials/dat-ti-le-man.php`
+- `templates/front/partials/mobile-v2/css.php`
+- `templates/front/partials/mobile-v2/hop-hoi-kiem-hom-qua.php`
+- `templates/front/partials/mobile-v2/man-ban-hang-pc.php`
+- `templates/front/partials/mobile-v2/man-ban-hang.php`
+- `templates/front/partials/mobile-v2/man-chon-khach.php`
+- `templates/front/partials/mobile-v2/man-chon-san-pham.php`
+- `templates/front/partials/mobile-v2/man-gio-hang.php`
+- `templates/front/partials/mobile-v2/man-huong-dan-kiem-hang.php`
+- `templates/front/partials/mobile-v2/man-khuyen-mai.php`
+- `templates/front/partials/mobile-v2/man-kiem-hang-css.php`
+- `templates/front/partials/mobile-v2/man-kiem-hang.php`
+- `templates/front/partials/mobile-v2/man-menu-tac-vu.php`
+- `templates/front/partials/mobile-v2/man-thanh-toan.php`
+- `templates/front/partials/mobile-v2/man-tong-quan.php`
+- `templates/front/partials/mobile-v2/modal-chia-thanh-toan.php`
+- `templates/front/partials/mobile-v2/modal-khach-hang.php`
+- `templates/front/partials/mobile-v2/thanh-phan/dai-tien.php`
+- `templates/front/partials/mobile-v2/thanh-phan/dong-gio.php`
+- `templates/front/partials/mobile-v2/theme-meo-than-tai.php`
+- `templates/front/partials/mobile-v2/vo-man.php`
+- `templates/front/partials/pos-change-password-modal.php`
+- `templates/front/partials/pos-compact-account.php`
+- `templates/front/partials/pos-compact-menu.php`
+- `templates/front/partials/pos-layout-common.php`
+- `templates/front/partials/pos-qr-modal.php`
+- `templates/front/partials/pos-sidebar.php`
+- `templates/front/partials/pos-theme-accent.php`
+- `templates/front/partials/pos-ui-components.php`
+- `templates/front/partials/shop-theme/dip-le-chung.php`
+- `templates/front/partials/shop-theme/do-kho-man.php`
+- `templates/front/partials/shop-theme/hieu-ung-dip-le.php`
+- `templates/front/partials/shop-theme/theme-co-dien.php`
+- `templates/front/partials/shop-theme/theme-dien-thoai.php`
+- `templates/front/partials/shop-theme/theme-may-tinh-bang.php`
+- `templates/front/partials/shop-theme/theme-meo-than-tai.php`
+- `templates/front/partials/shop-theme/theme-noel.php`
+- `templates/front/partials/shop-theme/theme-quoc-khanh.php`
+- `templates/front/partials/shop-theme/theme-tet.php`
+- `templates/front/partials/shop-theme/theme-trung-thu.php`
+- `templates/front/partials/shop-theme/theme-van-hoa.php`
+- `templates/front/partials/shop-theme/theme-xanh-la.php`
+- `templates/front/partials/splash/splash-config.php`
+- `templates/front/partials/splash/theme-quoc-khanh.php`
+- `templates/front/partials/splash/theme-trung-thu.php`
+- `templates/front/pos-expiring.php`
+- `templates/front/pos-recon-gate.php`
+- `uninstall.php`
+
+## PHP kiểm thử và công cụ (46)
+
+- `react/scripts/doi-chieu-diem/run-php.php`
+- `react/scripts/doi-chieu-don-vi/sale-window.php`
+- `react/scripts/doi-chieu-khuyen-mai/run-php.php`
+- `react/scripts/spike-thue/run-php.php`
+- `tests/ms0-census-test.php`
+- `tests/pos-site-test.php`
+- `tests/setup-lat-doc.php`
+- `tests/setup-localwp.php`
+- `tests/test-backoffice-rest.php`
+- `tests/test-bridge-moi.php`
+- `tests/test-cache-gia-theo-blog-wp.php`
+- `tests/test-catalog-table-wp.php`
+- `tests/test-d002-7-ten-bang-wp.php`
+- `tests/test-de-nghi-rest.php`
+- `tests/test-de-nghi-uu-tien-ton.php`
+- `tests/test-einvoice-thao-tac-rest.php`
+- `tests/test-fallback-mapper.php`
+- `tests/test-hang-rao-co-dong.php`
+- `tests/test-header-menu.php`
+- `tests/test-hieu-ung-dip-le.php`
+- `tests/test-ketoan-orders-rest.php`
+- `tests/test-kho-chuyen-rest.php`
+- `tests/test-kho-qua-ticket.php`
+- `tests/test-kho-ton-xuat-rest.php`
+- `tests/test-khop-item-id.php`
+- `tests/test-ledger-mirror.php`
+- `tests/test-mac-dinh-react.php`
+- `tests/test-max-mh17-ticket.php`
+- `tests/test-mirror-giu-dong.php`
+- `tests/test-mirror-loi-giua-chung.php`
+- `tests/test-mirror-tax-adjust.php`
+- `tests/test-price-rules.php`
+- `tests/test-promo-migrate.php`
+- `tests/test-qr-gateway.php`
+- `tests/test-qr-relay.php`
+- `tests/test-quy-rest.php`
+- `tests/test-react-backoffice-rest.php`
+- `tests/test-real-target-sites.php`
+- `tests/test-sale-code-bt.php`
+- `tests/test-tat-tsm-wp.php`
+- `tests/test-thiet-lap-rest.php`
+- `tests/test-viettel-dich-vu.php`
+- `tools/doi-ma-phieu-ban.php`
+- `tools/fix-nhan-httt-don.php`
+- `tools/kiem-tra-ma-phieu.php`
+- `tools/lap-so-khuyet.php`
+
+## JS phân phối Vite (125)
+
+- `react/dist/assets/ActivityLogPage-uQLJoytm.js`
+- `react/dist/assets/AdjustmentExportPage-CizitTLB.js`
+- `react/dist/assets/ApiCheckPage-CuFzRGyN.js`
+- `react/dist/assets/CashFundPage-CNh4nUSa.js`
+- `react/dist/assets/CategorySalesPage-N9Libxfa.js`
+- `react/dist/assets/ChuyenKhoPage-DyXdd9-f.js`
+- `react/dist/assets/ColumnFilterInput-CbocP7GX.js`
+- `react/dist/assets/ConfirmDialog-CcmxmfMX.js`
+- `react/dist/assets/CskhLogPage-D6cvAHkV.js`
+- `react/dist/assets/CustomerLookupPage-CuEU8bon.js`
+- `react/dist/assets/CustomersPage-8C04P4ax.js`
+- `react/dist/assets/DailySalesPage-DsyoHHmZ.js`
+- `react/dist/assets/DocFormLayout-A_YslVp0.js`
+- `react/dist/assets/EditCustomerDialog-CQ69m8ko.js`
+- `react/dist/assets/InternalTransferReportPage-BWoRVaXI.js`
+- `react/dist/assets/MaxRequestScreen-DR5HGJws.js`
+- `react/dist/assets/MoneyTransferCreatePage-BPIA_8Tx.js`
+- `react/dist/assets/MoneyTransferPage-CX-HuEOr.js`
+- `react/dist/assets/NumberCell-Cxdr6WeF.js`
+- `react/dist/assets/OnlineOrdersPage-DbcPIM2c.js`
+- `react/dist/assets/OrderDetailDialog-DgJC74Bi.js`
+- `react/dist/assets/OrdersPage-o7TII-_e.js`
+- `react/dist/assets/OverviewPage-HKSJ66Px.js`
+- `react/dist/assets/PaymentTransactionsPage-iC9HWgWj.js`
+- `react/dist/assets/QrConfigPage-BnQYM-xK.js`
+- `react/dist/assets/ReturnAdjustmentDialog-CvkR_8fF.js`
+- `react/dist/assets/ReturnsPage-B8up7Tgb.js`
+- `react/dist/assets/SaleScreen-DkyU-zOd.js`
+- `react/dist/assets/SalesCollectionPage-Snu_w-Ff.js`
+- `react/dist/assets/SalesReportPage-BUWd2kH8.js`
+- `react/dist/assets/SalesSummaryPage-B2BFGafC.js`
+- `react/dist/assets/SellingPoliciesPage-CBhIclVB.js`
+- `react/dist/assets/SettingsPage-rspy3_hu.js`
+- `react/dist/assets/ShelfLayoutPage-CXEMPLvk.js`
+- `react/dist/assets/ShiftPage-C8nz7B9a.js`
+- `react/dist/assets/ShopThemePage-Dstib77C.js`
+- `react/dist/assets/StockCardPage-B8Jy-1M8.js`
+- `react/dist/assets/StockLedgerPage-BdN4G-KH.js`
+- `react/dist/assets/StockMaxExistingPage-CT_VQVZP.js`
+- `react/dist/assets/StockMaxNewPage-BUXrDi4Q.js`
+- `react/dist/assets/StockReportPage-ClsOnHtl.js`
+- `react/dist/assets/TaxStatusRoute-CHyMJQ_G.js`
+- `react/dist/assets/TrainingPage-C2oAdxUn.js`
+- `react/dist/assets/TransferForm-DRt8YKQQ.js`
+- `react/dist/assets/TransferLogPage-bZNstgQ3.js`
+- `react/dist/assets/TransferRequestFormPage-DUUxZW_n.js`
+- `react/dist/assets/actions-WOBSDhOv.js`
+- `react/dist/assets/alert-dialog-DazamEr1.js`
+- `react/dist/assets/backoffice-DRDOGG4S.js`
+- `react/dist/assets/backofficeWp-OyAHxmKm.js`
+- `react/dist/assets/badge-BuTqMgDC.js`
+- `react/dist/assets/bars-30HBEnlZ.js`
+- `react/dist/assets/book-open-88Ab6rUi.js`
+- `react/dist/assets/browser-BDnFTPMA.js`
+- `react/dist/assets/button-CzSTzjfF.js`
+- `react/dist/assets/card-BgpR8TDq.js`
+- `react/dist/assets/check-DncIH_-M.js`
+- `react/dist/assets/checkbox-zX8bnHhT.js`
+- `react/dist/assets/checkout-D5GuTbT8.js`
+- `react/dist/assets/chevron-down-CcB7VCBm.js`
+- `react/dist/assets/chevron-right-De-DMnkq.js`
+- `react/dist/assets/chevron-up-D2jLCiJc.js`
+- `react/dist/assets/client-D5C7sOzS.js`
+- `react/dist/assets/columnFilter-zCgy1gHI.js`
+- `react/dist/assets/customerGateway-CHp636qi.js`
+- `react/dist/assets/dialog-kmhJZkD-.js`
+- `react/dist/assets/dist-B2uqef4k.js`
+- `react/dist/assets/dist-Bv8ff0Ho.js`
+- `react/dist/assets/dist-Y3JNuaiP.js`
+- `react/dist/assets/download-B-mjR5O2.js`
+- `react/dist/assets/einvoice-DixElG-6.js`
+- `react/dist/assets/env-C9AZRNna.js`
+- `react/dist/assets/excel-DrD291LM.js`
+- `react/dist/assets/external-link-DHfzVnKb.js`
+- `react/dist/assets/fakeUsage-CHJGV-qx.js`
+- `react/dist/assets/file-up-D4GU2-MR.js`
+- `react/dist/assets/giftTax-CLizxTkA.js`
+- `react/dist/assets/index-C8-uqQK7.js`
+- `react/dist/assets/input-C8s-GkT1.js`
+- `react/dist/assets/ketoanOrders-4fewQCH4.js`
+- `react/dist/assets/khoChuyen-DIJseRA7.js`
+- `react/dist/assets/khoChuyen-DPYwWcT4.js`
+- `react/dist/assets/khoChuyen-DQbEin82.js`
+- `react/dist/assets/khoRows-CvPgtGQM.js`
+- `react/dist/assets/khoTonXuat-DXXqbyai.js`
+- `react/dist/assets/label-BrJejfig.js`
+- `react/dist/assets/list-XhiHbsgg.js`
+- `react/dist/assets/loader-circle-BSUbPt22.js`
+- `react/dist/assets/lock-BrDpisTa.js`
+- `react/dist/assets/maxRequests-Ds9jQdqC.js`
+- `react/dist/assets/nav-D-ap1OoO.js`
+- `react/dist/assets/pageTabs-DCwYsFfb.js`
+- `react/dist/assets/parts-DJEV6Y2_.js`
+- `react/dist/assets/payMethod-DOtISptv.js`
+- `react/dist/assets/pencil-CzRCs5s7.js`
+- `react/dist/assets/plus-VgfK07tU.js`
+- `react/dist/assets/policyRows-dU0PyVDJ.js`
+- `react/dist/assets/preload-helper-HclGiUj8.js`
+- `react/dist/assets/refresh-cw-DLmNaE4h.js`
+- `react/dist/assets/refund-CK1ghaaP.js`
+- `react/dist/assets/reportLayout-D0T13qL4.js`
+- `react/dist/assets/rolldown-runtime-QTnfLwEv.js`
+- `react/dist/assets/salesFacts-CkAtx3ob.js`
+- `react/dist/assets/save-BswraP6_.js`
+- `react/dist/assets/scenarios-BscZIM8U.js`
+- `react/dist/assets/search-C_IS_QZK.js`
+- `react/dist/assets/send-BWpniPJI.js`
+- `react/dist/assets/states-D2anal31.js`
+- `react/dist/assets/stockCardTarget-DmnEy-rx.js`
+- `react/dist/assets/store-BBXwvWkt.js`
+- `react/dist/assets/text-D3VAwpRZ.js`
+- `react/dist/assets/textarea-BEHqj9UA.js`
+- `react/dist/assets/thietLap--Poztzif.js`
+- `react/dist/assets/time-Dn2Nspis.js`
+- `react/dist/assets/trash-2-C448u4os.js`
+- `react/dist/assets/useCatalog-QcUwojJ2.js`
+- `react/dist/assets/useDebounced-BS2oY6nK.js`
+- `react/dist/assets/useReportCtx-DPl6aTdG.js`
+- `react/dist/assets/useSellNext-CFV2Oo6E.js`
+- `react/dist/assets/wpBackoffice-BQBC24PZ.js`
+- `react/dist/assets/wpPages-Cqqs1u8b.js`
+- `react/dist/assets/wpQuy-DlKIV6qd.js`
+- `react/dist/assets/wpRest-apeUhX65.js`
+- `react/dist/assets/xlsx-C8WN43MN.js`
+- `react/dist/mockServiceWorker.js`
+
+## JS nén cần đối chiếu nguồn (8)
+
+- `assets/js/alpine.min.js`
+- `assets/js/autocomplete.min.js`
+- `assets/js/data-table.min.js`
+- `assets/js/datatable-button.min.js`
+- `assets/js/datatable-print.min.js`
+- `assets/js/graph-canvas.min.js`
+- `assets/js/jsbarcode.min.js`
+- `assets/js/owl.carousel.min.js`
+
+## JS giao diện cần truy vết (70)
+
+- `assets/js/ajax.js`
+- `assets/js/datatable-datetime.js`
+- `assets/js/datatable-html5.js`
+- `assets/js/datatable-moment.js`
+- `assets/js/front-script.js`
+- `assets/js/gift-product-functions.js`
+- `assets/js/pos-activity-beacon.js`
+- `assets/js/pos-auto-reload.js`
+- `assets/js/pos-barcode.js`
+- `assets/js/pos-bctk-reports.js`
+- `assets/js/pos-cart-verify.js`
+- `assets/js/pos-cart.js`
+- `assets/js/pos-category-sales-report.js`
+- `assets/js/pos-category.js`
+- `assets/js/pos-column-resizer.js`
+- `assets/js/pos-customer-lookup.js`
+- `assets/js/pos-customer.js`
+- `assets/js/pos-daily-sales-report.js`
+- `assets/js/pos-dashboard.js`
+- `assets/js/pos-exchange-return.js`
+- `assets/js/pos-fake-stock.js`
+- `assets/js/pos-font-scale.js`
+- `assets/js/pos-gift-approval.js`
+- `assets/js/pos-gift-lots.js`
+- `assets/js/pos-global-customer.js`
+- `assets/js/pos-htsoft-import.js`
+- `assets/js/pos-internal-transfers.js`
+- `assets/js/pos-keyboard.js`
+- `assets/js/pos-mobile-flow.js`
+- `assets/js/pos-mobile-stock-check.js`
+- `assets/js/pos-mobile-subpage.js`
+- `assets/js/pos-notes.js`
+- `assets/js/pos-order-detail-modal.js`
+- `assets/js/pos-order-recon.js`
+- `assets/js/pos-order.js`
+- `assets/js/pos-pagination.js`
+- `assets/js/pos-payment.js`
+- `assets/js/pos-persistence.js`
+- `assets/js/pos-product-simple-search.js`
+- `assets/js/pos-promotion.js`
+- `assets/js/pos-receipt-template.js`
+- `assets/js/pos-return-modal.js`
+- `assets/js/pos-return-payment-modal.js`
+- `assets/js/pos-return-tax-preview.js`
+- `assets/js/pos-sales-collection-report.js`
+- `assets/js/pos-shelf-layout.js`
+- `assets/js/pos-shift-close.js`
+- `assets/js/pos-smart-grid.js`
+- `assets/js/pos-split-payment.js`
+- `assets/js/pos-stats-dashboard.js`
+- `assets/js/pos-stock-max-new.js`
+- `assets/js/pos-stock-max.js`
+- `assets/js/pos-stock-report.js`
+- `assets/js/pos-tab-sync.js`
+- `assets/js/pos-table-excel-tools.js`
+- `assets/js/pos-tailwind.js`
+- `assets/js/pos-tax-lookup.js`
+- `assets/js/pos-ui-system.js`
+- `assets/js/pos-ui.js`
+- `assets/js/pos-vietinbank-check.js`
+- `assets/js/pos-vietinbank-transactions.js`
+- `assets/js/pos-viettel-tax.js`
+- `assets/js/tgs-barcode-scanner.js`
+- `assets/js/tgs-pos-lot-handler.js`
+- `assets/js/tgs-pos-qr-config.js`
+- `assets/js/tgs-pos-qr-modal.js`
+- `assets/js/tgs-pos-qr-overview.js`
+- `assets/js/tgs-pos-realtime-inventory.js`
+- `assets/js/tgs-pos-search-cache.js`
+- `assets/js/tgs-retail-buyer.js`
+
+## Service worker (2)
+
+- `assets/pwa/pos-sw.js`
+- `pos-sw.js`
+
+## JS công cụ, cấu hình và giả lập (20)
+
+- `react/eslint.config.js`
+- `react/public/mockServiceWorker.js`
+- `react/scripts/calc-stock.js`
+- `react/scripts/check-error.js`
+- `react/scripts/debug-csv.js`
+- `react/scripts/debug-ledger.js`
+- `react/scripts/debug-promotions.js`
+- `react/scripts/debug-sql.js`
+- `react/scripts/doi-chieu-diem/gen-cases.mjs`
+- `react/scripts/doi-chieu-don-vi/gen-legacy.mjs`
+- `react/scripts/doi-chieu-kho-qua/run-legacy.mjs`
+- `react/scripts/doi-chieu-khuyen-mai/gen-cases.mjs`
+- `react/scripts/export-fixtures.mjs`
+- `react/scripts/extract-wp-products.mjs`
+- `react/scripts/parse-all-products.js`
+- `react/scripts/parse-csv.js`
+- `react/scripts/parse-products-sql.js`
+- `react/scripts/spike-thue/gen-cases.mjs`
+- `tools/audit-doc.js`
+- `tools/check-inline-js.js`
+
+## View và tiện ích dùng chung (34)
+
+- `react/src/components/ui/alert-dialog.tsx`
+- `react/src/components/ui/badge.tsx`
+- `react/src/components/ui/button.tsx`
+- `react/src/components/ui/card.tsx`
+- `react/src/components/ui/checkbox.tsx`
+- `react/src/components/ui/dialog.tsx`
+- `react/src/components/ui/input.tsx`
+- `react/src/components/ui/label.tsx`
+- `react/src/components/ui/skeleton.tsx`
+- `react/src/components/ui/sonner.tsx`
+- `react/src/components/ui/table.tsx`
+- `react/src/components/ui/textarea.tsx`
+- `react/src/shared/excel.ts`
+- `react/src/shared/overlay/ConfirmDialog.tsx`
+- `react/src/shared/table/ColumnFilterInput.tsx`
+- `react/src/shared/table/columnFilter.ts`
+- `react/src/shared/ui/DocFormLayout.tsx`
+- `react/src/shared/ui/LineUnitCells.tsx`
+- `react/src/shared/ui/NumberCell.test.tsx`
+- `react/src/shared/ui/NumberCell.tsx`
+- `react/src/shared/ui/actions.tsx`
+- `react/src/shared/ui/bars.ts`
+- `react/src/shared/ui/docForm.ts`
+- `react/src/shared/ui/lineUnits.ts`
+- `react/src/shared/ui/page.tsx`
+- `react/src/shared/ui/pos/PosButton.tsx`
+- `react/src/shared/ui/pos/PosField.tsx`
+- `react/src/shared/ui/pos/PosInput.tsx`
+- `react/src/shared/ui/pos/PosTable.tsx`
+- `react/src/shared/ui/pos/classes.ts`
+- `react/src/shared/ui/pos/index.ts`
+- `react/src/shared/ui/reportLayout.tsx`
+- `react/src/shared/ui/states.tsx`
+- `react/src/shared/ui/time.ts`
+
+## API gồm cả hooks và test (62)
+
+- `react/src/api/auth.test.ts`
+- `react/src/api/auth.ts`
+- `react/src/api/backoffice.test.ts`
+- `react/src/api/backofficeWp.test.ts`
+- `react/src/api/backofficeWp.ts`
+- `react/src/api/client.ts`
+- `react/src/api/contract.test.ts`
+- `react/src/api/customerCheck.test.ts`
+- `react/src/api/customerGateway.test.ts`
+- `react/src/api/customerGateway.ts`
+- `react/src/api/deNghi.ts`
+- `react/src/api/deNghiKetoan.test.ts`
+- `react/src/api/deNghiKetoan.ts`
+- `react/src/api/deNghiNhan.test.ts`
+- `react/src/api/deviceId.test.ts`
+- `react/src/api/einvoice.test.ts`
+- `react/src/api/einvoice.ts`
+- `react/src/api/einvoiceThaoTac.ts`
+- `react/src/api/exchange.test.ts`
+- `react/src/api/hooks/backoffice.ts`
+- `react/src/api/hooks/deNghi.ts`
+- `react/src/api/hooks/debt.ts`
+- `react/src/api/hooks/einvoiceThaoTac.ts`
+- `react/src/api/hooks/index.ts`
+- `react/src/api/hooks/khoChuyen.ts`
+- `react/src/api/hooks/khoTonXuat.ts`
+- `react/src/api/hooks/maxRequests.ts`
+- `react/src/api/hooks/online.ts`
+- `react/src/api/hooks/reports.ts`
+- `react/src/api/hooks/thietLap.ts`
+- `react/src/api/hooks/wpBackoffice.ts`
+- `react/src/api/hooks/wpPages.ts`
+- `react/src/api/hooks/wpQuy.ts`
+- `react/src/api/ketoanModule.test.ts`
+- `react/src/api/ketoanOrders.ts`
+- `react/src/api/khoChuyen.ts`
+- `react/src/api/khoChuyenKetoan.test.ts`
+- `react/src/api/khoChuyenKetoan.ts`
+- `react/src/api/khoKetoan.test.ts`
+- `react/src/api/khoKetoan.ts`
+- `react/src/api/khoTonXuat.ts`
+- `react/src/api/khoTransfer.ts`
+- `react/src/api/loyalty.test.ts`
+- `react/src/api/maxRequests.ts`
+- `react/src/api/orders.test.ts`
+- `react/src/api/orders.ts`
+- `react/src/api/promotions.test.ts`
+- `react/src/api/qr.test.ts`
+- `react/src/api/qrGateway.ts`
+- `react/src/api/returns-dot-2.test.ts`
+- `react/src/api/returns-dot-3.test.ts`
+- `react/src/api/schema.d.ts`
+- `react/src/api/session.ts`
+- `react/src/api/soKhoKetoan.test.ts`
+- `react/src/api/soKhoKetoan.ts`
+- `react/src/api/stockOthers.ts`
+- `react/src/api/thietLap.ts`
+- `react/src/api/types.ts`
+- `react/src/api/websiteLast.test.ts`
+- `react/src/api/wpRest.ts`
+- `react/src/api/xdcKetoan.test.ts`
+- `react/src/api/xdcKetoan.ts`
+
+## Module (27)
+
+- `backoffice`
+- `cart`
+- `catalog`
+- `checkout`
+- `customer`
+- `customers`
+- `dev`
+- `einvoice`
+- `fallback`
+- `khoChuyen`
+- `khoTonXuat`
+- `loyalty`
+- `online`
+- `orders`
+- `overview`
+- `payments`
+- `promotions`
+- `qrConfig`
+- `quy`
+- `receipt`
+- `reports`
+- `returns`
+- `sale`
+- `shift`
+- `stock`
+- `thietLap`
+- `voucher`
+
+## Điểm đăng ký REST trong PHP, có thể dùng đường dẫn động (64)
+
+- `functions/class-tgs-pos-cron-api.php:72`
+- `includes/class-tgs-pos-backoffice-rest.php:37`
+- `includes/class-tgs-pos-backoffice-rest.php:47`
+- `includes/class-tgs-pos-backoffice-rest.php:57`
+- `includes/class-tgs-pos-backoffice-rest.php:69`
+- `includes/class-tgs-pos-backoffice-rest.php:81`
+- `includes/class-tgs-pos-customer-gateway.php:45`
+- `includes/class-tgs-pos-customer-gateway.php:50`
+- `includes/class-tgs-pos-de-nghi-rest.php:67`
+- `includes/class-tgs-pos-einvoice-gateway.php:35`
+- `includes/class-tgs-pos-einvoice-gateway.php:42`
+- `includes/class-tgs-pos-einvoice-rest.php:44`
+- `includes/class-tgs-pos-einvoice-rest.php:56`
+- `includes/class-tgs-pos-einvoice-rest.php:57`
+- `includes/class-tgs-pos-einvoice-rest.php:58`
+- `includes/class-tgs-pos-einvoice-rest.php:64`
+- `includes/class-tgs-pos-einvoice-rest.php:70`
+- `includes/class-tgs-pos-einvoice-rest.php:80`
+- `includes/class-tgs-pos-einvoice-thao-tac-rest.php:58`
+- `includes/class-tgs-pos-einvoice-thao-tac-rest.php:67`
+- `includes/class-tgs-pos-einvoice-thao-tac-rest.php:73`
+- `includes/class-tgs-pos-einvoice-thao-tac-rest.php:79`
+- `includes/class-tgs-pos-einvoice-thao-tac-rest.php:85`
+- `includes/class-tgs-pos-einvoice-thao-tac-rest.php:91`
+- `includes/class-tgs-pos-einvoice-thao-tac-rest.php:92`
+- `includes/class-tgs-pos-einvoice-thao-tac-rest.php:93`
+- `includes/class-tgs-pos-einvoice-thao-tac-rest.php:94`
+- `includes/class-tgs-pos-einvoice-thao-tac-rest.php:95`
+- `includes/class-tgs-pos-einvoice-thao-tac-rest.php:96`
+- `includes/class-tgs-pos-einvoice-thao-tac-rest.php:97`
+- `includes/class-tgs-pos-fallback.php:39`
+- `includes/class-tgs-pos-fallback.php:44`
+- `includes/class-tgs-pos-ketoan-events.php:46`
+- `includes/class-tgs-pos-ketoan-orders-rest.php:48`
+- `includes/class-tgs-pos-kho-chuyen-rest.php:84`
+- `includes/class-tgs-pos-kho-ton-xuat-rest.php:50`
+- `includes/class-tgs-pos-kho-ton-xuat-rest.php:56`
+- `includes/class-tgs-pos-kho-ton-xuat-rest.php:62`
+- `includes/class-tgs-pos-kho-ton-xuat-rest.php:68`
+- `includes/class-tgs-pos-kho-ton-xuat-rest.php:74`
+- `includes/class-tgs-pos-kho-ton-xuat-rest.php:79`
+- `includes/class-tgs-pos-kho-ton-xuat-rest.php:86`
+- `includes/class-tgs-pos-kho-ton-xuat-rest.php:91`
+- `includes/class-tgs-pos-kho-ton-xuat-rest.php:97`
+- `includes/class-tgs-pos-kho-ton-xuat-rest.php:123`
+- `includes/class-tgs-pos-ledger-mirror.php:62`
+- `includes/class-tgs-pos-payment-transactions-gateway.php:29`
+- `includes/class-tgs-pos-qr-config-gateway.php:38`
+- `includes/class-tgs-pos-qr-gateway.php:51`
+- `includes/class-tgs-pos-qr-gateway.php:54`
+- `includes/class-tgs-pos-qr-gateway.php:55`
+- `includes/class-tgs-pos-qr-gateway.php:59`
+- `includes/class-tgs-pos-qr-gateway.php:60`
+- `includes/class-tgs-pos-quy-rest.php:41`
+- `includes/class-tgs-pos-quy-rest.php:47`
+- `includes/class-tgs-pos-quy-rest.php:52`
+- `includes/class-tgs-pos-quy-rest.php:58`
+- `includes/class-tgs-pos-quy-rest.php:64`
+- `includes/class-tgs-pos-quy-rest.php:76`
+- `includes/class-tgs-pos-quy-rest.php:82`
+- `includes/class-tgs-pos-thiet-lap-rest.php:70`
+- `includes/class-tgs-pos-thiet-lap-rest.php:81`
+- `includes/class-tgs-pos-thiet-lap-rest.php:104`
+- `includes/class-tgs-pos-thiet-lap-rest.php:135`
+
+## OpenAPI · phương thức, đường dẫn và mã phản hồi (124)
+
+- `POST /pos/auth/exchange · 200, 422`
+- `POST /pos/auth/refresh · 200, 401`
+- `GET /pos/bootstrap · 200, 401`
+- `POST /pos/sequences/reserve · 200, 422`
+- `GET /pos/catalog/snapshot · 200, 503`
+- `GET /pos/promotions · 200, 503`
+- `GET /pos/promo/limits · 200, 404`
+- `GET /pos/catalog/search · 200, 503`
+- `GET /pos/catalog/barcode/{code} · 200, 404`
+- `GET /pos/stock · 200`
+- `GET /pos/customers · 200, 422`
+- `POST /pos/customers · 201, 409, 422`
+- `GET /pos/customers/check · 200, 400`
+- `GET /pos/customers/lookup · 200, 404`
+- `GET /pos/loyalty/program · 200`
+- `GET /pos/customers/{id}/loyalty · 200, 404`
+- `GET /pos/loyalty/vouchers/{code} · 200, 404`
+- `POST /pos/orders · 200, 201, 409, 422`
+- `GET /pos/orders/{id} · 200, 404`
+- `POST /pos/orders/{id}/cancel · 200, 404, 409`
+- `GET /pos/orders/lookup · 200, 404`
+- `POST /pos/exchanges · 201, 409, 422`
+- `POST /pos/orders/{id}/invoice-buyer · 200, 404, 422`
+- `POST /pos/orders/{id}/qr/renew · 200, 404, 409`
+- `POST /pos/payments/qr/notify · 200, 401, 404, 409`
+- `GET /pos/reports/orders · 200`
+- `GET /pos/orders/{id}/returnable · 200, 404`
+- `POST /pos/orders/{id}/lines/{lineId}/move-to-z · 200, 404, 409`
+- `GET /pos/returns · 200`
+- `POST /pos/returns · 200, 201, 404, 409, 422`
+- `POST /pos/return-approvals · 201, 404, 409, 422`
+- `GET /pos/return-approvals/{id} · 200, 404`
+- `GET /pos/customers/{id}/orders · 200, 404`
+- `GET /pos/customers/{id}/debt · 200`
+- `POST /pos/customers/{id}/debt/collect · 200, 400, 409`
+- `GET /pos/reports/dashboard · 200`
+- `GET /pos/shifts/current · 200, 404`
+- `POST /pos/shifts/open · 201, 409`
+- `POST /pos/shifts/close · 200, 404, 409, 422`
+- `GET /policies · 200`
+- `GET /tgs-pos/v1/cskh · 200, 403, 503`
+- `GET /tgs-pos/v1/activity-log · 200, 403, 503`
+- `GET /tgs-pos/v1/settings · 200, 403`
+- `POST /tgs-pos/v1/settings · 200, 403, 422`
+- `GET /tgs-pos/v1/shop-theme · 200, 403, 503`
+- `POST /tgs-pos/v1/shop-theme · 200, 403`
+- `GET /tgs-pos/v1/training · 200, 403`
+- `GET /tgs-pos/v1/ketoan-orders · 200, 401, 403, 422`
+- `GET /tgs-pos/v1/payments/transactions · 200, 422, 503`
+- `GET /tgs-pos/v1/einvoice/statuses · 200, 503`
+- `GET /tgs-pos/v1/einvoice/{saleLedgerId}/pdf · 200, 404`
+- `POST /tgs-pos/v1/einvoice/{saleLedgerId}/email-portal · 200, 422`
+- `POST /tgs-pos/v1/einvoice/{saleLedgerId}/resend · 200, 400`
+- `POST /tgs-pos/v1/einvoice/{saleLedgerId}/danger-flags · 200`
+- `POST /tgs-pos/v1/einvoice/{saleLedgerId}/recover-no · 200, 400`
+- `POST /tgs-pos/v1/einvoice/{saleLedgerId}/replacement · 200, 403`
+- `POST /tgs-pos/v1/einvoice/{saleLedgerId}/invoice-date · 200, 403`
+- `GET /tgs-pos/v1/einvoice/{saleLedgerId}/logs · 200`
+- `GET /tgs-pos/v1/einvoice/{saleLedgerId}/bill · 200`
+- `GET /tgs-pos/v1/einvoice/return/{returnLedgerId}/bill · 200, 404`
+- `GET /tgs-pos/v1/einvoice/return/{returnLedgerId}/pdf · 200, 404`
+- `GET /tgs-pos/v1/einvoice/return-adjustment/{queueId} · 200, 404`
+- `POST /tgs-pos/v1/einvoice/return-adjustment/{queueId}/confirm · 200, 400`
+- `GET /tgs-pos/v1/einvoice/book-close · 200`
+- `GET /tgs-pos/v1/qr-config · 200`
+- `POST /tgs-pos/v1/qr-config · 200, 422`
+- `GET /tgs-pos/v1/internal-transfers · 200, 401`
+- `GET /tgs-pos/v1/internal-transfers/{id} · 200, 400`
+- `POST /tgs-pos/v1/internal-transfers/{id}/{op} · 200, 400, 403`
+- `GET /tgs-pos/v1/internal-transfers/log · 200`
+- `GET /tgs-pos/v1/internal-transfers/report · 200`
+- `GET /tgs-pos/v1/transfer-requests · 200, 400`
+- `POST /tgs-pos/v1/transfer-requests · 200, 422`
+- `GET /tgs-pos/v1/transfer-requests/{id} · 200, 403, 422`
+- `POST /tgs-pos/v1/transfer-requests/{id} · 200, 403, 422`
+- `GET /tgs-pos/v1/transfer-requests/form-options · 200`
+- `GET /tgs-pos/v1/transfer-requests/products · 200`
+- `GET /tgs-pos/v1/transfer-requests/customers · 200`
+- `POST /tgs-pos/v1/transfer-requests/delete-all · 200, 403`
+- `GET /tgs-pos/v1/cash-fund · 200, 403`
+- `POST /tgs-pos/v1/cash-fund/entries · 200, 422`
+- `DELETE /tgs-pos/v1/cash-fund/entries/{id} · 200, 422`
+- `POST /tgs-pos/v1/cash-fund/settings · 200, 422`
+- `GET /tgs-pos/v1/cash-transfers · 200`
+- `POST /tgs-pos/v1/cash-transfers · 200, 400`
+- `GET /tgs-pos/v1/cash-transfers/form · 200`
+- `POST /tgs-pos/v1/cash-transfers/{id} · 200, 400`
+- `GET /tgs-pos/v1/stock-report · 200, 401, 403, 503`
+- `GET /tgs-pos/v1/stock-report/moved · 200, 400, 503`
+- `GET /tgs-pos/v1/stock-ledger · 200, 400, 503`
+- `GET /tgs-pos/v1/stock-card · 200, 422`
+- `GET /tgs-pos/v1/stock-card/doc/{ledgerId} · 200, 404`
+- `GET /tgs-pos/v1/stock-card/search · 200`
+- `GET /tgs-pos/v1/adjustment-export/context · 200`
+- `GET /tgs-pos/v1/adjustment-export/products · 200`
+- `GET /tgs-pos/v1/adjustment-export · 200`
+- `POST /tgs-pos/v1/adjustment-export · 200, 422`
+- `GET /tgs-pos/v1/adjustment-export/{poId} · 200, 403, 422`
+- `GET /tgs-pos/v1/stock-max/context · 200`
+- `GET /tgs-pos/v1/stock-max/existing · 200`
+- `POST /tgs-pos/v1/stock-max/existing · 200, 400`
+- `GET /tgs-pos/v1/stock-max/existing/products · 200`
+- `POST /tgs-pos/v1/stock-max/sell-speed · 200`
+- `GET /tgs-pos/v1/stock-max/sell-speed/detail · 200`
+- `GET /tgs-pos/v1/stock-max/existing/{id} · 200, 404`
+- `POST /tgs-pos/v1/stock-max/existing/{id}/save · 200, 400`
+- `POST /tgs-pos/v1/stock-max/existing/{id}/review · 200, 400`
+- `POST /tgs-pos/v1/stock-max/existing/{id}/status · 200, 400`
+- `POST /tgs-pos/v1/stock-max/existing/{id}/apply · 200, 400`
+- `GET /tgs-pos/v1/stock-max/new · 200`
+- `POST /tgs-pos/v1/stock-max/new · 200, 400, 500`
+- `GET /tgs-pos/v1/stock-max/new/shops · 200, 500`
+- `GET /tgs-pos/v1/stock-max/new/global-products · 200`
+- `GET /tgs-pos/v1/stock-max/new/{id} · 200, 404`
+- `POST /tgs-pos/v1/stock-max/new/{id}/cell · 200, 400`
+- `POST /tgs-pos/v1/stock-max/new/{id}/item-sku · 200, 400`
+- `POST /tgs-pos/v1/stock-max/new/{id}/item-name · 200, 400`
+- `DELETE /tgs-pos/v1/stock-max/new/{id}/items/{itemId} · 200, 400`
+- `POST /tgs-pos/v1/stock-max/new/{id}/status · 200, 400`
+- `POST /tgs-pos/v1/stock-max/new/{id}/apply · 200, 400`
+- `GET /tgs-pos/v1/shelf-layout · 200`
+- `POST /tgs-pos/v1/shelf-layout · 200`
+- `GET /tgs-pos/v1/shelf-layout/sources · 200`
+- `GET /tgs-pos/v1/shelf-layout/from/{blogId} · 200, 422`

@@ -1,0 +1,434 @@
+# Ma trận PHP và JS · bdbb5f0f4f839371629b68193061d1946c77da9c
+
+KEEP giữ nguyên tích hợp, công cụ hoặc thư viện. MIGRATE là ứng viên cần kiểm tra tương đương. GENERATED là đầu ra build. UNKNOWN cần truy vết. Không có mục REMOVE đã xác minh.
+Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú thích. Cần kiểm tra loader động, hook, lịch chạy, người dùng bên ngoài và rollback trước khi xóa.
+
+| Tệp | Phân loại tạm | Hook hoặc lý do | Tham chiếu theo tên |
+|---|---|---|---|
+| assets/js/ajax.js | UNKNOWN | Chưa xác định | — |
+| assets/js/alpine.min.js | KEEP | Thư viện nén hoặc service worker | 1 · templates/front/partials/pos-layout-common.php:69 |
+| assets/js/autocomplete.min.js | KEEP | Thư viện nén hoặc service worker | — |
+| assets/js/data-table.min.js | KEEP | Thư viện nén hoặc service worker | 1 · include/class-tmdpos-init.php:411 |
+| assets/js/datatable-button.min.js | KEEP | Thư viện nén hoặc service worker | — |
+| assets/js/datatable-datetime.js | UNKNOWN | Chưa xác định | 1 · include/class-tmdpos-init.php:412 |
+| assets/js/datatable-html5.js | UNKNOWN | Chưa xác định | — |
+| assets/js/datatable-moment.js | UNKNOWN | Chưa xác định | 1 · include/class-tmdpos-init.php:413 |
+| assets/js/datatable-print.min.js | KEEP | Thư viện nén hoặc service worker | — |
+| assets/js/front-script.js | UNKNOWN | Chưa xác định | 1 · include/class-tmdpos-init.php:414 |
+| assets/js/gift-product-functions.js | UNKNOWN | Chưa xác định | 1 · assets/js/pos-mobile-flow.js:484 |
+| assets/js/graph-canvas.min.js | KEEP | Thư viện nén hoặc service worker | 1 · include/class-tmdpos-init.php:410 |
+| assets/js/jsbarcode.min.js | KEEP | Thư viện nén hoặc service worker | 1 · include/class-tmdpos-init.php:415 |
+| assets/js/owl.carousel.min.js | KEEP | Thư viện nén hoặc service worker | — |
+| assets/js/pos-activity-beacon.js | KEEP | wp_ajax_ | 3 · includes/class-tgs-pos-activity-hook.php:66, includes/class-tgs-pos-activity-logger.php:239, templates/front/partials/pos-layout-common.php:106 |
+| assets/js/pos-auto-reload.js | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:484, include/class-tmdpos-init.php:486 |
+| assets/js/pos-barcode.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-keyboard.js:195, assets/js/pos-keyboard.js:217, assets/js/pos-mobile-flow.js:416 |
+| assets/js/pos-bctk-reports.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-return-modal.js:101, include/class-tmdpos-init.php:530, react/src/features/khoTonXuat/StockLedgerPage.tsx:21 |
+| assets/js/pos-cart-verify.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-order.js:24, react/packages/pos-core/src/units.legacy.test.ts:7, react/packages/pos-core/src/verify.ts:5 |
+| assets/js/pos-cart.js | MIGRATE | Ứng viên giao diện | 8 · assets/js/pos-mobile-flow.js:13, assets/js/pos-order.js:775, assets/js/pos-tailwind.js:5 |
+| assets/js/pos-category-sales-report.js | MIGRATE | Ứng viên giao diện | 1 · include/class-tmdpos-init.php:541 |
+| assets/js/pos-category.js | MIGRATE | Ứng viên giao diện | 2 · assets/js/pos-mobile-flow.js:749, assets/js/pos-tailwind.js:5 |
+| assets/js/pos-column-resizer.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:77 |
+| assets/js/pos-customer-lookup.js | MIGRATE | Ứng viên giao diện | 1 · react/src/features/customers/lookup.ts:4 |
+| assets/js/pos-customer.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-global-customer.js:25, assets/js/pos-global-customer.js:143, assets/js/pos-htsoft-import.js:1413 |
+| assets/js/pos-daily-sales-report.js | MIGRATE | Ứng viên giao diện | 1 · include/class-tmdpos-init.php:545 |
+| assets/js/pos-dashboard.js | MIGRATE | Ứng viên giao diện | 1 · assets/js/pos-tailwind.js:8 |
+| assets/js/pos-exchange-return.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-tailwind.js:621, templates/front/partials/mobile-v2/thanh-phan/dai-tien.php:50, templates/front/partials/mobile-v2/thanh-phan/dai-tien.php:104 |
+| assets/js/pos-fake-stock.js | MIGRATE | Ứng viên giao diện | — |
+| assets/js/pos-font-scale.js | MIGRATE | Ứng viên giao diện | 3 · include/class-tmdpos-init.php:478, include/class-tmdpos-init.php:480, react/src/features/backoffice/SettingsPage.tsx:16 |
+| assets/js/pos-gift-approval.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-cart.js:1271, assets/js/pos-order.js:31, assets/js/pos-order.js:1145 |
+| assets/js/pos-gift-lots.js | MIGRATE | Ứng viên giao diện | 1 · assets/js/pos-tailwind.js:7 |
+| assets/js/pos-global-customer.js | MIGRATE | Ứng viên giao diện | 1 · assets/js/pos-tailwind.js:547 |
+| assets/js/pos-htsoft-import.js | MIGRATE | Ứng viên giao diện | — |
+| assets/js/pos-internal-transfers.js | MIGRATE | Ứng viên giao diện | — |
+| assets/js/pos-keyboard.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-mobile-flow.js:1480, assets/js/pos-tailwind.js:7, assets/js/pos-ui.js:420 |
+| assets/js/pos-mobile-flow.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-mobile-stock-check.js:18, assets/js/pos-tailwind.js:390, templates/front/partials/mobile-v2/css.php:91 |
+| assets/js/pos-mobile-stock-check.js | MIGRATE | Ứng viên giao diện | 4 · functions/ajax/class-tgs-pos-ajax-shelf-layout.php:9, templates/front/partials/mobile-v2/hop-hoi-kiem-hom-qua.php:6, templates/front/partials/mobile-v2/man-kiem-hang.php:13 |
+| assets/js/pos-mobile-subpage.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:91 |
+| assets/js/pos-notes.js | MIGRATE | Ứng viên giao diện | 2 · assets/js/pos-order.js:1517, assets/js/pos-tailwind.js:8 |
+| assets/js/pos-order-detail-modal.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:72 |
+| assets/js/pos-order-recon.js | MIGRATE | Ứng viên giao diện | — |
+| assets/js/pos-order.js | MIGRATE | Ứng viên giao diện | 11 · assets/js/pos-exchange-return.js:243, assets/js/pos-exchange-return.js:314, assets/js/pos-gift-approval.js:18 |
+| assets/js/pos-pagination.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:71 |
+| assets/js/pos-payment.js | MIGRATE | Ứng viên giao diện | 6 · assets/js/pos-tailwind.js:6, assets/js/pos-tailwind.js:602, assets/js/pos-tailwind.js:730 |
+| assets/js/pos-persistence.js | MIGRATE | Ứng viên giao diện | 4 · assets/js/pos-gift-approval.js:10, assets/js/pos-mobile-flow.js:313, assets/js/pos-tailwind.js:7 |
+| assets/js/pos-product-simple-search.js | MIGRATE | Ứng viên giao diện | — |
+| assets/js/pos-promotion.js | MIGRATE | Ứng viên giao diện | 8 · assets/js/pos-cart.js:969, assets/js/pos-mobile-flow.js:13, assets/js/pos-mobile-flow.js:484 |
+| assets/js/pos-receipt-template.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-order.js:2305, react/src/core/receipt.ts:7, react/src/features/receipt/printReceipt.ts:8 |
+| assets/js/pos-return-modal.js | MIGRATE | Ứng viên giao diện | 4 · assets/js/pos-bctk-reports.js:293, assets/js/pos-bctk-reports.js:296, assets/js/pos-bctk-reports.js:1119 |
+| assets/js/pos-return-payment-modal.js | MIGRATE | Ứng viên giao diện | 1 · include/class-tmdpos-init.php:529 |
+| assets/js/pos-return-tax-preview.js | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-einvoice-thao-tac-rest.php:5, templates/front/partials/pos-layout-common.php:107 |
+| assets/js/pos-sales-collection-report.js | MIGRATE | Ứng viên giao diện | 1 · include/class-tmdpos-init.php:537 |
+| assets/js/pos-shelf-layout.js | MIGRATE | Ứng viên giao diện | 2 · react/src/features/thietLap/ShelfLayoutPage.tsx:22, react/src/features/thietLap/thietLap.ts:2 |
+| assets/js/pos-shift-close.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-compact-account.php:37 |
+| assets/js/pos-smart-grid.js | MIGRATE | Ứng viên giao diện | 2 · templates/front/partials/pos-layout-common.php:78, templates/front/partials/pos-layout-common.php:84 |
+| assets/js/pos-split-payment.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-tailwind.js:8, react/e2e/split.spec.ts:4, react/packages/pos-core/src/split.test.ts:4 |
+| assets/js/pos-stats-dashboard.js | MIGRATE | Ứng viên giao diện | 1 · react/src/features/overview/overview.ts:6 |
+| assets/js/pos-stock-max-new.js | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:509, react/src/features/thietLap/thietLap.ts:2 |
+| assets/js/pos-stock-max.js | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:497, react/src/features/thietLap/thietLap.ts:2 |
+| assets/js/pos-stock-report.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-mobile-stock-check.js:5, include/class-tmdpos-init.php:519, react/src/features/khoTonXuat/StockReportPage.tsx:25 |
+| assets/js/pos-tab-sync.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:79 |
+| assets/js/pos-table-excel-tools.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:76 |
+| assets/js/pos-tailwind.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/gift-product-functions.js:2, assets/js/pos-htsoft-import.js:101, assets/js/pos-mobile-stock-check.js:19 |
+| assets/js/pos-tax-lookup.js | MIGRATE | Ứng viên giao diện | 7 · assets/js/pos-payment.js:1235, assets/js/pos-tailwind.js:737, assets/js/pos-viettel-tax.js:255 |
+| assets/js/pos-ui-system.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:70 |
+| assets/js/pos-ui.js | MIGRATE | Ứng viên giao diện | 4 · assets/js/pos-mobile-flow.js:1468, assets/js/pos-tailwind.js:6, functions/class-tgs-pos-stock-report-service.php:209 |
+| assets/js/pos-vietinbank-check.js | MIGRATE | Ứng viên giao diện | 1 · assets/js/pos-payment.js:735 |
+| assets/js/pos-vietinbank-transactions.js | MIGRATE | Ứng viên giao diện | 3 · include/class-tmdpos-init.php:549, react/src/features/payments/transactions.test.ts:4, react/src/features/payments/transactions.ts:1 |
+| assets/js/pos-viettel-tax.js | MIGRATE | Ứng viên giao diện | 5 · includes/class-tgs-pos-einvoice-thao-tac-rest.php:5, react/src/features/einvoice/TaxActionDialogs.tsx:16, react/src/features/einvoice/taxStatus.test.ts:5 |
+| assets/js/tgs-barcode-scanner.js | UNKNOWN | Chưa xác định | — |
+| assets/js/tgs-pos-lot-handler.js | UNKNOWN | Chưa xác định | — |
+| assets/js/tgs-pos-qr-config.js | UNKNOWN | Chưa xác định | 2 · includes/class-tgs-pos-qr-config.php:503, includes/class-tgs-pos-qr-config.php:506 |
+| assets/js/tgs-pos-qr-modal.js | UNKNOWN | Chưa xác định | 2 · includes/class-tgs-pos-qr-frontend.php:79, includes/class-tgs-pos-qr-frontend.php:90 |
+| assets/js/tgs-pos-qr-overview.js | UNKNOWN | Chưa xác định | 2 · includes/class-tgs-pos-qr-config.php:524, includes/class-tgs-pos-qr-config.php:527 |
+| assets/js/tgs-pos-realtime-inventory.js | UNKNOWN | Chưa xác định | 1 · bizgpt-pos.php:370 |
+| assets/js/tgs-pos-search-cache.js | UNKNOWN | Chưa xác định | 1 · bizgpt-pos.php:361 |
+| assets/js/tgs-retail-buyer.js | UNKNOWN | Chưa xác định | 7 · assets/js/pos-order.js:2022, assets/js/pos-order.js:2049, assets/js/pos-receipt-template.js:344 |
+| assets/pwa/pos-sw.js | KEEP | Thư viện nén hoặc service worker | 2 · includes/class-tgs-pos-pwa.php:23, includes/class-tgs-pos-pwa.php:51 |
+| bizgpt-pos.php | KEEP | WordPress | 9 · includes/class-tgs-pos-pwa.php:35, tests/setup-lat-doc.php:68, tests/setup-localwp.php:20 |
+| functions/ajax/class-tgs-pos-ajax-adjustment-export.php | KEEP | add_action, wp_ajax_ | 2 · include/class-tmdpos-init.php:176, include/class-tmdpos-init.php:177 |
+| functions/ajax/class-tgs-pos-ajax-bctk-sales.php | KEEP | add_action, wp_ajax_ | 2 · include/class-tmdpos-init.php:113, include/class-tmdpos-init.php:114 |
+| functions/ajax/class-tgs-pos-ajax-cash-fund.php | KEEP | wp_ajax_, add_action | 5 · include/class-tmdpos-init.php:192, include/class-tmdpos-init.php:193, includes/class-tgs-pos-quy-rest.php:123 |
+| functions/ajax/class-tgs-pos-ajax-cash-transfer.php | KEEP | add_action, wp_ajax_ | 5 · include/class-tmdpos-init.php:184, include/class-tmdpos-init.php:185, includes/class-tgs-pos-quy-rest.php:192 |
+| functions/ajax/class-tgs-pos-ajax-internal-transfer.php | KEEP | add_action, wp_ajax_ | 2 · include/class-tmdpos-init.php:236, include/class-tmdpos-init.php:237 |
+| functions/ajax/class-tgs-pos-ajax-order.php | KEEP | add_action, wp_ajax_ | 4 · assets/js/pos-exchange-return.js:356, functions/class-tgs-pos-qr-manual-confirm.php:11, include/class-tmdpos-init.php:125 |
+| functions/ajax/class-tgs-pos-ajax-po-request.php | KEEP | add_action, wp_ajax_ | 3 · include/class-tmdpos-init.php:173, include/class-tmdpos-init.php:174, tests/test-de-nghi-uu-tien-ton.php:13 |
+| functions/ajax/class-tgs-pos-ajax-product.php | KEEP | add_action, wp_ajax_ | 4 · assets/js/pos-mobile-flow.js:502, functions/ajax/class-tgs-pos-ajax-order.php:1953, include/class-tmdpos-init.php:121 |
+| functions/ajax/class-tgs-pos-ajax-receipt-method.php | KEEP | add_action, wp_ajax_ | 3 · include/class-tmdpos-init.php:204, include/class-tmdpos-init.php:205, tools/fix-nhan-httt-don.php:41 |
+| functions/ajax/class-tgs-pos-ajax-return.php | KEEP | add_action, wp_ajax_ | 3 · assets/js/pos-return-modal.js:112, include/class-tmdpos-init.php:232, include/class-tmdpos-init.php:233 |
+| functions/ajax/class-tgs-pos-ajax-sale-bill-zalo.php | KEEP | add_action, wp_ajax_ | 2 · include/class-tmdpos-init.php:146, include/class-tmdpos-init.php:147 |
+| functions/ajax/class-tgs-pos-ajax-shelf-layout.php | KEEP | add_action, wp_ajax_ | 2 · include/class-tmdpos-init.php:213, include/class-tmdpos-init.php:214 |
+| functions/ajax/class-tgs-pos-ajax-tax-lookup.php | KEEP | add_action, wp_ajax_ | 3 · assets/js/pos-tax-lookup.js:35, include/class-tmdpos-init.php:163, include/class-tmdpos-init.php:164 |
+| functions/ajax/class-tgs-pos-vietinbank-check.php | KEEP | add_action, wp_ajax_ | 3 · include/class-tmdpos-init.php:133, include/class-tmdpos-init.php:134, includes/class-tgs-pos-qr-gateway.php:246 |
+| functions/ajax/class-tgs-pos-vietinbank-transactions.php | KEEP | add_action, wp_ajax_ | 3 · include/class-tmdpos-init.php:140, include/class-tmdpos-init.php:141, tests/test-react-backoffice-rest.php:90 |
+| functions/class-tgs-pos-bctk-sales-service.php | UNKNOWN | Chưa xác định | 3 · include/class-tmdpos-init.php:110, include/class-tmdpos-init.php:111, react/src/features/reports/salesFacts.ts:5 |
+| functions/class-tgs-pos-cash-fund-service.php | KEEP | add_filter | 4 · include/class-tmdpos-init.php:189, include/class-tmdpos-init.php:190, includes/class-tgs-pos-quy-rest.php:122 |
+| functions/class-tgs-pos-cash-transfer-service.php | UNKNOWN | Chưa xác định | 6 · functions/ajax/class-tgs-pos-ajax-cash-transfer.php:14, include/class-tmdpos-init.php:181, include/class-tmdpos-init.php:182 |
+| functions/class-tgs-pos-cron-api.php | KEEP | add_filter, add_action, wp_ajax_, register_rest_route | 2 · include/class-tmdpos-init.php:210, include/class-tmdpos-init.php:211 |
+| functions/class-tgs-pos-data-migration.php | KEEP | add_action | 1 · bizgpt-pos.php:65 |
+| functions/class-tgs-pos-gift-tax-guard.php | UNKNOWN | Chưa xác định | 2 · include/class-tmdpos-init.php:218, include/class-tmdpos-init.php:219 |
+| functions/class-tgs-pos-global-products.php | UNKNOWN | Chưa xác định | 13 · functions/ajax/class-tgs-pos-ajax-adjustment-export.php:8, functions/ajax/class-tgs-pos-ajax-order.php:17, functions/ajax/class-tgs-pos-ajax-po-request.php:8 |
+| functions/class-tgs-pos-htsoft-data.php | UNKNOWN | Chưa xác định | 1 · bizgpt-pos.php:81 |
+| functions/class-tgs-pos-htsoft-sale-code.php | UNKNOWN | Chưa xác định | 1 · bizgpt-pos.php:80 |
+| functions/class-tgs-pos-index-helper.php | UNKNOWN | Chưa xác định | 1 · bizgpt-pos.php:261 |
+| functions/class-tgs-pos-internal-transfer-service.php | UNKNOWN | Chưa xác định | 1 · bizgpt-pos.php:77 |
+| functions/class-tgs-pos-jsonl-log.php | UNKNOWN | Chưa xác định | 2 · bizgpt-pos.php:69, bizgpt-pos.php:70 |
+| functions/class-tgs-pos-material-policy.php | KEEP | add_filter | 1 · functions/class-tgs-pos-global-products.php:7 |
+| functions/class-tgs-pos-money.php | UNKNOWN | Chưa xác định | 6 · bizgpt-pos.php:52, functions/ajax/class-tgs-pos-ajax-return.php:705, functions/class-tgs-pos-return-service.php:172 |
+| functions/class-tgs-pos-order-handler.php | UNKNOWN | Chưa xác định | 2 · assets/js/pos-order.js:1163, functions/ajax/class-tgs-pos-ajax-order.php:24 |
+| functions/class-tgs-pos-price-list.php | UNKNOWN | Chưa xác định | 4 · include/class-tmdpos-init.php:96, include/class-tmdpos-init.php:97, tests/test-d002-7-ten-bang-wp.php:4 |
+| functions/class-tgs-pos-promo-split-service.php | UNKNOWN | Chưa xác định | 2 · include/class-tmdpos-init.php:224, include/class-tmdpos-init.php:225 |
+| functions/class-tgs-pos-qr-manual-confirm.php | UNKNOWN | Chưa xác định | 2 · include/class-tmdpos-init.php:158, include/class-tmdpos-init.php:159 |
+| functions/class-tgs-pos-return-payment.php | KEEP | add_action, wp_ajax_ | 2 · include/class-tmdpos-init.php:117, include/class-tmdpos-init.php:118 |
+| functions/class-tgs-pos-return-service.php | KEEP | add_action | 4 · functions/ajax/class-tgs-pos-ajax-order.php:1300, functions/ajax/class-tgs-pos-ajax-return.php:804, include/class-tmdpos-init.php:229 |
+| functions/class-tgs-pos-stock-report-service.php | UNKNOWN | Chưa xác định | 2 · include/class-tmdpos-init.php:104, include/class-tmdpos-init.php:105 |
+| functions/class-tgs-pos-transfer-so-config.php | UNKNOWN | Chưa xác định | 1 · bizgpt-pos.php:84 |
+| functions/class-tgs-pos-unit-normalizer.php | UNKNOWN | Chưa xác định | 1 · bizgpt-pos.php:83 |
+| include/class-tgs-pos-expiring-products.php | KEEP | add_action, wp_ajax_ | 2 · include/class-tmdpos-init.php:241, include/class-tmdpos-init.php:242 |
+| include/class-tmdpos-init.php | KEEP | add_action, add_filter, wp_enqueue_, wp_ajax_ | 2 · bizgpt-pos.php:115, functions/ajax/class-tgs-pos-ajax-receipt-method.php:9 |
+| includes/admin-views/qr-config-overview.php | UNKNOWN | Chưa xác định | 1 · includes/class-tgs-pos-qr-config.php:479 |
+| includes/admin-views/qr-config-shop.php | UNKNOWN | Chưa xác định | 1 · includes/class-tgs-pos-qr-config.php:470 |
+| includes/admin-views/site-pos-permissions.php | UNKNOWN | Chưa xác định | 1 · includes/class-tgs-pos-site-permission.php:357 |
+| includes/cache/bootstrap.php | UNKNOWN | Chưa xác định | 2 · bizgpt-pos.php:57, bizgpt-pos.php:59 |
+| includes/cache/class-tgs-pos-cache.php | UNKNOWN | Chưa xác định | 1 · includes/cache/bootstrap.php:16 |
+| includes/cache/readers/class-tgs-pos-htsoft-reader.php | UNKNOWN | Chưa xác định | 1 · includes/cache/bootstrap.php:20 |
+| includes/cache/readers/class-tgs-pos-site-reader.php | UNKNOWN | Chưa xác định | 1 · includes/cache/bootstrap.php:19 |
+| includes/class-tgs-pos-activity-hook.php | KEEP | add_action, wp_ajax_ | 1 · bizgpt-pos.php:243 |
+| includes/class-tgs-pos-activity-logger.php | UNKNOWN | Chưa xác định | 1 · bizgpt-pos.php:237 |
+| includes/class-tgs-pos-activity-stats.php | UNKNOWN | Chưa xác định | 2 · include/class-tmdpos-init.php:168, include/class-tmdpos-init.php:169 |
+| includes/class-tgs-pos-ajax-bridge.php | KEEP | wp_ajax_, add_filter | 9 · bizgpt-pos.php:326, tests/test-de-nghi-rest.php:68, tests/test-einvoice-thao-tac-rest.php:31 |
+| includes/class-tgs-pos-backoffice-rest.php | KEEP | add_action, register_rest_route | 2 · bizgpt-pos.php:322, tests/test-backoffice-rest.php:22 |
+| includes/class-tgs-pos-catalog-table.php | KEEP | add_action | 3 · bizgpt-pos.php:43, includes/class-tgs-pos-tsm-fallback.php:16, tests/test-catalog-table-wp.php:34 |
+| includes/class-tgs-pos-customer-gateway.php | KEEP | add_action, register_rest_route | 2 · bizgpt-pos.php:320, includes/class-tgs-pos-order-mapper.php:188 |
+| includes/class-tgs-pos-de-nghi-ketoan.php | UNKNOWN | Chưa xác định | 1 · bizgpt-pos.php:343 |
+| includes/class-tgs-pos-de-nghi-rest.php | KEEP | add_action, register_rest_route | 2 · bizgpt-pos.php:341, tests/test-de-nghi-rest.php:69 |
+| includes/class-tgs-pos-einvoice-gateway.php | KEEP | add_action, register_rest_route | 1 · bizgpt-pos.php:315 |
+| includes/class-tgs-pos-einvoice-rest.php | KEEP | add_action, register_rest_route | 5 · bizgpt-pos.php:328, react/src/api/einvoice.ts:8, tests/test-einvoice-thao-tac-rest.php:32 |
+| includes/class-tgs-pos-einvoice-thao-tac-rest.php | KEEP | add_action, register_rest_route | 3 · bizgpt-pos.php:330, tests/test-einvoice-thao-tac-rest.php:33, tests/test-viettel-dich-vu.php:165 |
+| includes/class-tgs-pos-export-reason.php | KEEP | add_filter | 2 · bizgpt-pos.php:184, bizgpt-pos.php:185 |
+| includes/class-tgs-pos-fallback.php | KEEP | add_action, register_rest_route | 3 · bizgpt-pos.php:318, includes/class-tgs-pos-ledger-mirror.php:44, includes/class-tgs-pos-order-mapper.php:7 |
+| includes/class-tgs-pos-header-menu.php | UNKNOWN | Chưa xác định | 4 · bizgpt-pos.php:302, includes/class-tgs-pos-react-shell.php:371, templates/front/partials/pos-compact-menu.php:35 |
+| includes/class-tgs-pos-ketoan-events.php | KEEP | add_action, register_rest_route | 2 · bizgpt-pos.php:345, tests/ms0-census-test.php:19 |
+| includes/class-tgs-pos-ketoan-orders-rest.php | KEEP | add_action, register_rest_route | 2 · bizgpt-pos.php:324, tests/test-ketoan-orders-rest.php:22 |
+| includes/class-tgs-pos-kho-chuyen-rest.php | KEEP | add_action, register_rest_route | 2 · bizgpt-pos.php:333, tests/test-kho-chuyen-rest.php:37 |
+| includes/class-tgs-pos-kho-ton-xuat-rest.php | KEEP | add_action, register_rest_route | 2 · bizgpt-pos.php:337, tests/test-kho-ton-xuat-rest.php:33 |
+| includes/class-tgs-pos-ledger-mirror.php | KEEP | add_action, register_rest_route, add_filter | 2 · bizgpt-pos.php:309, tests/ms0-census-test.php:19 |
+| includes/class-tgs-pos-mirror-tax-adjust.php | KEEP | add_action | 1 · bizgpt-pos.php:310 |
+| includes/class-tgs-pos-mobile-v2.php | KEEP | add_filter, add_action | 2 · bizgpt-pos.php:149, bizgpt-pos.php:151 |
+| includes/class-tgs-pos-order-mapper.php | UNKNOWN | Chưa xác định | 1 · bizgpt-pos.php:317 |
+| includes/class-tgs-pos-payment-method.php | UNKNOWN | Chưa xác định | 5 · assets/js/pos-receipt-template.js:138, bizgpt-pos.php:122, bizgpt-pos.php:124 |
+| includes/class-tgs-pos-payment-transactions-gateway.php | KEEP | add_action, register_rest_route | 3 · bizgpt-pos.php:327, functions/ajax/class-tgs-pos-vietinbank-transactions.php:49, tests/test-react-backoffice-rest.php:33 |
+| includes/class-tgs-pos-pc-ux-choice.php | KEEP | add_action, add_filter | 1 · bizgpt-pos.php:164 |
+| includes/class-tgs-pos-permission.php | UNKNOWN | Chưa xác định | 1 · bizgpt-pos.php:191 |
+| includes/class-tgs-pos-promo-migrate.php | UNKNOWN | Chưa xác định | 2 · bizgpt-pos.php:348, tests/test-promo-migrate.php:12 |
+| includes/class-tgs-pos-pwa.php | UNKNOWN | Chưa xác định | 2 · bizgpt-pos.php:289, bizgpt-pos.php:291 |
+| includes/class-tgs-pos-qr-config-gateway.php | KEEP | add_action, register_rest_route | 2 · bizgpt-pos.php:331, tests/test-react-backoffice-rest.php:35 |
+| includes/class-tgs-pos-qr-config.php | KEEP | add_action, wp_ajax_, wp_enqueue_ | 1 · bizgpt-pos.php:223 |
+| includes/class-tgs-pos-qr-frontend.php | KEEP | add_action, wp_enqueue_, wp_ajax_ | 1 · bizgpt-pos.php:229 |
+| includes/class-tgs-pos-qr-gateway.php | KEEP | add_action, register_rest_route, wp_schedule_ | 2 · bizgpt-pos.php:313, tests/test-qr-relay.php:18 |
+| includes/class-tgs-pos-quy-rest.php | KEEP | wp_ajax_, add_action, register_rest_route | 2 · bizgpt-pos.php:335, tests/test-quy-rest.php:58 |
+| includes/class-tgs-pos-react-shell.php | KEEP | add_action, add_filter | 6 · bizgpt-pos.php:303, react/e2e-wp/wp-shell.spec.ts:8, react/src/api/auth.test.ts:11 |
+| includes/class-tgs-pos-realtime-inventory-ajax.php | KEEP | add_action, wp_ajax_ | 1 · bizgpt-pos.php:255 |
+| includes/class-tgs-pos-realtime-inventory.php | UNKNOWN | Chưa xác định | 2 · bizgpt-pos.php:249, includes/class-tgs-pos-realtime-inventory-ajax.php:12 |
+| includes/class-tgs-pos-recon-adjustment.php | UNKNOWN | Chưa xác định | 1 · includes/class-tgs-pos-recon-gate.php:731 |
+| includes/class-tgs-pos-recon-gate.php | KEEP | add_action, wp_ajax_ | 1 · bizgpt-pos.php:216 |
+| includes/class-tgs-pos-return-permission.php | KEEP | add_filter | 4 · assets/js/pos-return-modal.js:330, functions/ajax/class-tgs-pos-ajax-return.php:304, include/class-tmdpos-init.php:154 |
+| includes/class-tgs-pos-sale-code.php | UNKNOWN | Chưa xác định | 1 · bizgpt-pos.php:171 |
+| includes/class-tgs-pos-sale-guard.php | UNKNOWN | Chưa xác định | 5 · functions/ajax/class-tgs-pos-ajax-order.php:264, include/class-tmdpos-init.php:150, include/class-tmdpos-init.php:151 |
+| includes/class-tgs-pos-sale-source.php | KEEP | add_filter | 2 · bizgpt-pos.php:177, bizgpt-pos.php:178 |
+| includes/class-tgs-pos-schema-guard.php | KEEP | add_action | 1 · bizgpt-pos.php:209 |
+| includes/class-tgs-pos-shop-theme-report.php | KEEP | add_action | 1 · bizgpt-pos.php:137 |
+| includes/class-tgs-pos-shop-theme.php | KEEP | add_action, wp_ajax_ | 2 · bizgpt-pos.php:130, templates/front/partials/shop-theme/theme-meo-than-tai.php:8 |
+| includes/class-tgs-pos-site-permission.php | KEEP | add_action, wp_ajax_ | 1 · bizgpt-pos.php:202 |
+| includes/class-tgs-pos-site.php | UNKNOWN | Chưa xác định | 4 · bizgpt-pos.php:41, tests/ms0-census-test.php:4, tests/ms0-census-test.php:19 |
+| includes/class-tgs-pos-thiet-lap-rest.php | KEEP | add_action, register_rest_route | 2 · bizgpt-pos.php:339, tests/test-thiet-lap-rest.php:32 |
+| includes/class-tgs-pos-tsm-fallback.php | KEEP | add_action | 1 · bizgpt-pos.php:45 |
+| includes/class-tgs-pos-write-fence.php | KEEP | add_filter, add_action | 1 · bizgpt-pos.php:311 |
+| includes/stock-max/class-tgs-pos-stock-max-ajax.php | KEEP | add_action, wp_ajax_ | 2 · include/class-tmdpos-init.php:258, include/class-tmdpos-init.php:259 |
+| includes/stock-max/class-tgs-pos-stock-max-helper.php | UNKNOWN | Chưa xác định | 3 · include/class-tmdpos-init.php:246, include/class-tmdpos-init.php:247, tests/test-real-target-sites.php:19 |
+| includes/stock-max/class-tgs-pos-stock-max-new-repository.php | UNKNOWN | Chưa xác định | 2 · include/class-tmdpos-init.php:252, include/class-tmdpos-init.php:253 |
+| includes/stock-max/class-tgs-pos-stock-max-repository.php | UNKNOWN | Chưa xác định | 2 · include/class-tmdpos-init.php:249, include/class-tmdpos-init.php:250 |
+| includes/stock-max/class-tgs-pos-stock-max-sell-speed.php | KEEP | add_action, wp_ajax_ | 2 · include/class-tmdpos-init.php:262, include/class-tmdpos-init.php:263 |
+| includes/stock-max/class-tgs-pos-stock-max-xlsx-writer.php | UNKNOWN | Chưa xác định | 3 · include/class-tmdpos-init.php:255, include/class-tmdpos-init.php:256, react/src/features/thietLap/stockMaxExcel.ts:2 |
+| includes/tgs-catalog-table-fallback.php | UNKNOWN | Chưa xác định | 1 · includes/class-tgs-pos-catalog-table.php:47 |
+| includes/tsm-fallback/class-tgs-item-variant.php | UNKNOWN | Chưa xác định | 3 · includes/class-tgs-pos-tsm-fallback.php:13, includes/class-tgs-pos-tsm-fallback.php:38, tests/test-tat-tsm-wp.php:82 |
+| index.php | KEEP | WordPress | 3 · includes/class-tgs-pos-activity-logger.php:137, includes/class-tgs-pos-activity-logger.php:138, includes/class-tgs-pos-react-shell.php:99 |
+| pos-sw.js | KEEP | Thư viện nén hoặc service worker | 2 · includes/class-tgs-pos-pwa.php:23, includes/class-tgs-pos-pwa.php:51 |
+| react/dist/assets/ActivityLogPage-uQLJoytm.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/AdjustmentExportPage-CizitTLB.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ApiCheckPage-CuFzRGyN.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/CashFundPage-CNh4nUSa.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/CategorySalesPage-N9Libxfa.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ChuyenKhoPage-DyXdd9-f.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ColumnFilterInput-CbocP7GX.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ConfirmDialog-CcmxmfMX.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/CskhLogPage-D6cvAHkV.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/CustomerLookupPage-CuEU8bon.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/CustomersPage-8C04P4ax.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/DailySalesPage-DsyoHHmZ.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/DocFormLayout-A_YslVp0.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/EditCustomerDialog-CQ69m8ko.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/InternalTransferReportPage-BWoRVaXI.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/MaxRequestScreen-DR5HGJws.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/MoneyTransferCreatePage-BPIA_8Tx.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/MoneyTransferPage-CX-HuEOr.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/NumberCell-Cxdr6WeF.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/OnlineOrdersPage-DbcPIM2c.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/OrderDetailDialog-DgJC74Bi.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/OrdersPage-o7TII-_e.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/OverviewPage-HKSJ66Px.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/PaymentTransactionsPage-iC9HWgWj.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/QrConfigPage-BnQYM-xK.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ReturnAdjustmentDialog-CvkR_8fF.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ReturnsPage-B8up7Tgb.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/SaleScreen-DkyU-zOd.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/SalesCollectionPage-Snu_w-Ff.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/SalesReportPage-BUWd2kH8.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/SalesSummaryPage-B2BFGafC.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/SellingPoliciesPage-CBhIclVB.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/SettingsPage-rspy3_hu.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ShelfLayoutPage-CXEMPLvk.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ShiftPage-C8nz7B9a.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ShopThemePage-Dstib77C.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/StockCardPage-B8Jy-1M8.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/StockLedgerPage-BdN4G-KH.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/StockMaxExistingPage-CT_VQVZP.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/StockMaxNewPage-BUXrDi4Q.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/StockReportPage-ClsOnHtl.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/TaxStatusRoute-CHyMJQ_G.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/TrainingPage-C2oAdxUn.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/TransferForm-DRt8YKQQ.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/TransferLogPage-bZNstgQ3.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/TransferRequestFormPage-DUUxZW_n.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/actions-WOBSDhOv.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/alert-dialog-DazamEr1.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/backoffice-DRDOGG4S.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/backofficeWp-OyAHxmKm.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/badge-BuTqMgDC.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/bars-30HBEnlZ.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/book-open-88Ab6rUi.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/browser-BDnFTPMA.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/button-CzSTzjfF.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/card-BgpR8TDq.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/check-DncIH_-M.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/checkbox-zX8bnHhT.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/checkout-D5GuTbT8.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/chevron-down-CcB7VCBm.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/chevron-right-De-DMnkq.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/chevron-up-D2jLCiJc.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/client-D5C7sOzS.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/columnFilter-zCgy1gHI.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/customerGateway-CHp636qi.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/dialog-kmhJZkD-.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/dist-B2uqef4k.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/dist-Bv8ff0Ho.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/dist-Y3JNuaiP.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/download-B-mjR5O2.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/einvoice-DixElG-6.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/env-C9AZRNna.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/excel-DrD291LM.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/external-link-DHfzVnKb.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/fakeUsage-CHJGV-qx.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/file-up-D4GU2-MR.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/giftTax-CLizxTkA.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/index-C8-uqQK7.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/input-C8s-GkT1.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/ketoanOrders-4fewQCH4.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/khoChuyen-DIJseRA7.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/khoChuyen-DPYwWcT4.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/khoChuyen-DQbEin82.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/khoRows-CvPgtGQM.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/khoTonXuat-DXXqbyai.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/label-BrJejfig.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/list-XhiHbsgg.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/loader-circle-BSUbPt22.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/lock-BrDpisTa.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/maxRequests-Ds9jQdqC.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/nav-D-ap1OoO.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/pageTabs-DCwYsFfb.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/parts-DJEV6Y2_.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/payMethod-DOtISptv.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/pencil-CzRCs5s7.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/plus-VgfK07tU.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/policyRows-dU0PyVDJ.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/preload-helper-HclGiUj8.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/refresh-cw-DLmNaE4h.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/refund-CK1ghaaP.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/reportLayout-D0T13qL4.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/rolldown-runtime-QTnfLwEv.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/salesFacts-CkAtx3ob.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/save-BswraP6_.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/scenarios-BscZIM8U.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/search-C_IS_QZK.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/send-BWpniPJI.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/states-D2anal31.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/stockCardTarget-DmnEy-rx.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/store-BBXwvWkt.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/text-D3VAwpRZ.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/textarea-BEHqj9UA.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/thietLap--Poztzif.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/time-Dn2Nspis.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/trash-2-C448u4os.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/useCatalog-QcUwojJ2.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/useDebounced-BS2oY6nK.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/useReportCtx-DPl6aTdG.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/useSellNext-CFV2Oo6E.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/wpBackoffice-BQBC24PZ.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/wpPages-Cqqs1u8b.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/wpQuy-DlKIV6qd.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/wpRest-apeUhX65.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/assets/xlsx-C8WN43MN.js | GENERATED | Vite hoặc MSW | — |
+| react/dist/mockServiceWorker.js | GENERATED | Vite hoặc MSW | 5 · includes/class-tgs-pos-react-shell.php:497, react/e2e-wp/wp-shell.spec.ts:46, react/eslint.config.js:23 |
+| react/eslint.config.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/public/mockServiceWorker.js | GENERATED | Vite hoặc MSW | 5 · includes/class-tgs-pos-react-shell.php:497, react/e2e-wp/wp-shell.spec.ts:46, react/eslint.config.js:23 |
+| react/scripts/calc-stock.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/scripts/check-error.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/scripts/debug-csv.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/scripts/debug-ledger.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/scripts/debug-promotions.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/scripts/debug-sql.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/scripts/doi-chieu-diem/gen-cases.mjs | KEEP | Công cụ, cấu hình hoặc kiểm thử | 3 · react/packages/pos-core/src/tax.legacy.test.ts:7, react/scripts/doi-chieu-diem/run-php.php:4, react/scripts/doi-chieu-khuyen-mai/run-php.php:4 |
+| react/scripts/doi-chieu-diem/run-php.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | 1 · react/packages/pos-core/src/tax.legacy.test.ts:8 |
+| react/scripts/doi-chieu-don-vi/gen-legacy.mjs | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/scripts/doi-chieu-don-vi/sale-window.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/scripts/doi-chieu-kho-qua/run-legacy.mjs | KEEP | Công cụ, cấu hình hoặc kiểm thử | 1 · react/packages/pos-core/src/promo/apply.legacy.test.ts:8 |
+| react/scripts/doi-chieu-khuyen-mai/gen-cases.mjs | KEEP | Công cụ, cấu hình hoặc kiểm thử | 3 · react/packages/pos-core/src/tax.legacy.test.ts:7, react/scripts/doi-chieu-diem/run-php.php:4, react/scripts/doi-chieu-khuyen-mai/run-php.php:4 |
+| react/scripts/doi-chieu-khuyen-mai/run-php.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | 1 · react/packages/pos-core/src/tax.legacy.test.ts:8 |
+| react/scripts/export-fixtures.mjs | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/scripts/extract-wp-products.mjs | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/scripts/parse-all-products.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/scripts/parse-csv.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/scripts/parse-products-sql.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| react/scripts/spike-thue/gen-cases.mjs | KEEP | Công cụ, cấu hình hoặc kiểm thử | 3 · react/packages/pos-core/src/tax.legacy.test.ts:7, react/scripts/doi-chieu-diem/run-php.php:4, react/scripts/doi-chieu-khuyen-mai/run-php.php:4 |
+| react/scripts/spike-thue/run-php.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | 1 · react/packages/pos-core/src/tax.legacy.test.ts:8 |
+| templates/front/partials/dat-ti-le-man.php | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:48 |
+| templates/front/partials/mobile-v2/css.php | MIGRATE | Ứng viên giao diện | 5 · includes/class-tgs-pos-mobile-v2.php:264, templates/front/partials/mobile-v2/man-ban-hang-pc.php:687, templates/front/partials/mobile-v2/man-chon-san-pham.php:146 |
+| templates/front/partials/mobile-v2/hop-hoi-kiem-hom-qua.php | MIGRATE | Ứng viên giao diện | 1 · assets/js/pos-mobile-stock-check.js:111 |
+| templates/front/partials/mobile-v2/man-ban-hang-pc.php | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-mobile-flow.js:242, templates/front/partials/mobile-v2/css.php:3104, templates/front/partials/mobile-v2/man-chon-san-pham.php:109 |
+| templates/front/partials/mobile-v2/man-ban-hang.php | MIGRATE | Ứng viên giao diện | 2 · templates/front/partials/mobile-v2/css.php:1052, templates/front/partials/mobile-v2/man-gio-hang.php:31 |
+| templates/front/partials/mobile-v2/man-chon-khach.php | MIGRATE | Ứng viên giao diện | — |
+| templates/front/partials/mobile-v2/man-chon-san-pham.php | MIGRATE | Ứng viên giao diện | — |
+| templates/front/partials/mobile-v2/man-gio-hang.php | MIGRATE | Ứng viên giao diện | — |
+| templates/front/partials/mobile-v2/man-huong-dan-kiem-hang.php | MIGRATE | Ứng viên giao diện | — |
+| templates/front/partials/mobile-v2/man-khuyen-mai.php | MIGRATE | Ứng viên giao diện | — |
+| templates/front/partials/mobile-v2/man-kiem-hang-css.php | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/mobile-v2/man-kiem-hang.php:13 |
+| templates/front/partials/mobile-v2/man-kiem-hang.php | MIGRATE | Ứng viên giao diện | 2 · templates/front/partials/mobile-v2/man-huong-dan-kiem-hang.php:7, templates/front/partials/mobile-v2/man-tong-quan.php:105 |
+| templates/front/partials/mobile-v2/man-menu-tac-vu.php | MIGRATE | Ứng viên giao diện | — |
+| templates/front/partials/mobile-v2/man-thanh-toan.php | MIGRATE | Ứng viên giao diện | — |
+| templates/front/partials/mobile-v2/man-tong-quan.php | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/mobile-v2/css.php:2553 |
+| templates/front/partials/mobile-v2/modal-chia-thanh-toan.php | MIGRATE | Ứng viên giao diện | — |
+| templates/front/partials/mobile-v2/modal-khach-hang.php | MIGRATE | Ứng viên giao diện | — |
+| templates/front/partials/mobile-v2/thanh-phan/dai-tien.php | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/mobile-v2/man-ban-hang-pc.php:22 |
+| templates/front/partials/mobile-v2/thanh-phan/dong-gio.php | MIGRATE | Ứng viên giao diện | 6 · assets/js/pos-ui.js:1272, templates/front/partials/mobile-v2/css.php:1730, templates/front/partials/mobile-v2/css.php:3630 |
+| templates/front/partials/mobile-v2/theme-meo-than-tai.php | MIGRATE | Ứng viên giao diện | 1 · includes/class-tgs-pos-shop-theme.php:183 |
+| templates/front/partials/mobile-v2/vo-man.php | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-mobile-flow.js:36, templates/front/partials/mobile-v2/css.php:1175, templates/front/partials/mobile-v2/hop-hoi-kiem-hom-qua.php:5 |
+| templates/front/partials/pos-change-password-modal.php | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:330 |
+| templates/front/partials/pos-compact-account.php | MIGRATE | Ứng viên giao diện | 6 · assets/js/pos-shift-close.js:5, includes/class-tgs-pos-react-shell.php:391, react/src/features/sale/header/MenuIcon.tsx:23 |
+| templates/front/partials/pos-compact-menu.php | MIGRATE | Ứng viên giao diện | 10 · includes/class-tgs-pos-header-menu.php:7, includes/class-tgs-pos-header-menu.php:121, includes/class-tgs-pos-react-shell.php:360 |
+| templates/front/partials/pos-layout-common.php | KEEP | wp_enqueue_ | 1 · templates/front/pos-expiring.php:17 |
+| templates/front/partials/pos-qr-modal.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-qr-frontend.php:138, react/src/features/qrConfig/QrConfigPage.tsx:19 |
+| templates/front/partials/pos-sidebar.php | KEEP | add_filter | 7 · includes/class-tgs-pos-header-menu.php:6, includes/class-tgs-pos-header-menu.php:32, includes/class-tgs-pos-react-shell.php:369 |
+| templates/front/partials/pos-theme-accent.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-react-shell.php:368, templates/front/partials/pos-layout-common.php:5 |
+| templates/front/partials/pos-ui-components.php | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:6 |
+| templates/front/partials/shop-theme/dip-le-chung.php | MIGRATE | Ứng viên giao diện | 8 · includes/class-tgs-pos-shop-theme.php:286, templates/front/partials/shop-theme/hieu-ung-dip-le.php:6, templates/front/partials/shop-theme/theme-noel.php:7 |
+| templates/front/partials/shop-theme/do-kho-man.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:396, includes/class-tgs-pos-shop-theme.php:626 |
+| templates/front/partials/shop-theme/hieu-ung-dip-le.php | MIGRATE | Ứng viên giao diện | 7 · react/src/features/sale/DipLeHieuUng.tsx:5, react/src/features/sale/hieuUng.ts:3, templates/front/partials/shop-theme/dip-le-chung.php:39 |
+| templates/front/partials/shop-theme/theme-co-dien.php | MIGRATE | Ứng viên giao diện | 1 · includes/class-tgs-pos-shop-theme.php:348 |
+| templates/front/partials/shop-theme/theme-dien-thoai.php | MIGRATE | Ứng viên giao diện | 4 · includes/class-tgs-pos-mobile-v2.php:7, includes/class-tgs-pos-shop-theme.php:246, templates/front/partials/shop-theme/theme-may-tinh-bang.php:16 |
+| templates/front/partials/shop-theme/theme-may-tinh-bang.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:62, includes/class-tgs-pos-shop-theme.php:236 |
+| templates/front/partials/shop-theme/theme-meo-than-tai.php | MIGRATE | Ứng viên giao diện | 1 · includes/class-tgs-pos-shop-theme.php:183 |
+| templates/front/partials/shop-theme/theme-noel.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:311, tests/test-hieu-ung-dip-le.php:22 |
+| templates/front/partials/shop-theme/theme-quoc-khanh.php | MIGRATE | Ứng viên giao diện | 3 · includes/class-tgs-pos-shop-theme.php:154, templates/front/partials/mobile-v2/css.php:5167, templates/front/partials/splash/splash-config.php:125 |
+| templates/front/partials/shop-theme/theme-tet.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:329, tests/test-hieu-ung-dip-le.php:24 |
+| templates/front/partials/shop-theme/theme-trung-thu.php | MIGRATE | Ứng viên giao diện | 6 · includes/class-tgs-pos-shop-theme.php:18, includes/class-tgs-pos-shop-theme.php:118, templates/front/partials/shop-theme/theme-meo-than-tai.php:10 |
+| templates/front/partials/shop-theme/theme-van-hoa.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:293, tests/test-hieu-ung-dip-le.php:23 |
+| templates/front/partials/shop-theme/theme-xanh-la.php | MIGRATE | Ứng viên giao diện | 1 · includes/class-tgs-pos-shop-theme.php:256 |
+| templates/front/partials/splash/splash-config.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:7, templates/front/partials/splash/theme-trung-thu.php:18 |
+| templates/front/partials/splash/theme-quoc-khanh.php | MIGRATE | Ứng viên giao diện | 3 · includes/class-tgs-pos-shop-theme.php:154, templates/front/partials/mobile-v2/css.php:5167, templates/front/partials/splash/splash-config.php:125 |
+| templates/front/partials/splash/theme-trung-thu.php | MIGRATE | Ứng viên giao diện | 6 · includes/class-tgs-pos-shop-theme.php:18, includes/class-tgs-pos-shop-theme.php:118, templates/front/partials/shop-theme/theme-meo-than-tai.php:10 |
+| templates/front/pos-expiring.php | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:1247, tests/test-mac-dinh-react.php:56 |
+| templates/front/pos-recon-gate.php | MIGRATE | Ứng viên giao diện | 1 · includes/class-tgs-pos-recon-gate.php:623 |
+| tests/ms0-census-test.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | 2 · bizgpt-pos.php:40, includes/class-tgs-pos-site.php:7 |
+| tests/pos-site-test.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/setup-lat-doc.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/setup-localwp.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | 1 · tests/test-fallback-mapper.php:7 |
+| tests/test-backoffice-rest.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-bridge-moi.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-cache-gia-theo-blog-wp.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-catalog-table-wp.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-d002-7-ten-bang-wp.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-de-nghi-rest.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-de-nghi-uu-tien-ton.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-einvoice-thao-tac-rest.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-fallback-mapper.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-hang-rao-co-dong.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-header-menu.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-hieu-ung-dip-le.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-ketoan-orders-rest.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-kho-chuyen-rest.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-kho-qua-ticket.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-kho-ton-xuat-rest.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-khop-item-id.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-ledger-mirror.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-mac-dinh-react.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-max-mh17-ticket.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-mirror-giu-dong.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-mirror-loi-giua-chung.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-mirror-tax-adjust.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-price-rules.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-promo-migrate.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | 1 · includes/class-tgs-pos-promo-migrate.php:13 |
+| tests/test-qr-gateway.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-qr-relay.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-quy-rest.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-react-backoffice-rest.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-real-target-sites.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-sale-code-bt.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-tat-tsm-wp.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-thiet-lap-rest.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tests/test-viettel-dich-vu.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | 2 · tests/test-einvoice-thao-tac-rest.php:39, tests/test-react-backoffice-rest.php:117 |
+| tools/audit-doc.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tools/check-inline-js.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tools/doi-ma-phieu-ban.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tools/fix-nhan-httt-don.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | 1 · functions/ajax/class-tgs-pos-ajax-receipt-method.php:285 |
+| tools/kiem-tra-ma-phieu.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
+| tools/lap-so-khuyet.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | 1 · includes/class-tgs-pos-sale-code.php:632 |
+| uninstall.php | KEEP | WordPress | — |

@@ -1,0 +1,57 @@
+import ts from 'typescript'
+import { readFileSync } from 'node:fs'
+import { relative, resolve } from 'node:path'
+import { parse } from 'yaml'
+import assert from 'node:assert/strict'
+
+const source = ts.sys.readDirectory('src', ['.tsx', '.ts']).filter(f => !/\.(test|spec|d)\.tsx?$/.test(f))
+const graph = new Map()
+const local = f => relative(process.cwd(), f).replaceAll('\\', '/')
+const compiler = ts.parseJsonConfigFileContent(ts.readConfigFile('tsconfig.json', ts.sys.readFile).config, ts.sys, process.cwd()).options
+for (const file of source) {
+  const name = local(file)
+  const edges = new Set()
+  graph.set(name, edges)
+  const code = ts.createSourceFile(name, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest)
+  function scan(node) {
+    let spec
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) spec = node.moduleSpecifier
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) spec = node.arguments[0]
+    if (spec && ts.isStringLiteral(spec) && (spec.text.startsWith('.') || spec.text.startsWith('@/'))) {
+      const target = ts.resolveModuleName(spec.text, resolve(file), compiler, ts.sys).resolvedModule
+      if (target) {
+        const dest = local(target.resolvedFileName)
+        if (/^src\/(shared|components\/ui)\//.test(name)) {
+          assert(!/^src\/(features|mocks|api|app)\//.test(dest), name+' imports '+dest)
+        }
+        if (name.startsWith('src/api/')) assert(dest !== 'src/features/checkout/checkout.ts', name+' imports checkout')
+        if (!node.importClause?.isTypeOnly && !node.isTypeOnly && (node.importClause?.name || !node.importClause?.namedBindings?.elements?.every(e => e.isTypeOnly))) edges.add(dest)
+      }
+    }
+    ts.forEachChild(node, scan)
+  }
+  scan(code)
+}
+const done = new Set(), path = [], cycles = []
+function visit(name) {
+  if (!graph.has(name) || done.has(name)) return
+  const start = path.indexOf(name)
+  if (start !== -1) {
+    cycles.push(path.slice(start).concat(name).join(' -> '))
+    return
+  }
+  path.push(name)
+  for (const child of graph.get(name)) visit(child)
+  path.pop()
+  done.add(name)
+}
+for (const file of graph.keys()) visit(file)
+console.log(graph.size+' source modules, '+cycles.length+' cycle paths')
+for (const cycle of cycles) console.log(cycle)
+assert.equal(cycles.length, 0, 'Circular module dependency')
+const api = parse(readFileSync('openapi/pos.yaml','utf8'))
+const routes = Object.entries(api.paths).flatMap(([url, methods]) => Object.keys(methods)
+  .filter(m => /^(get|post|patch|put|delete|options|head|trace)$/.test(m)).map(m => m.toUpperCase()+' '+url))
+const baseline = readFileSync('scripts/api-routes.txt','utf8').trim().split(/\r?\n/)
+for (const route of baseline) assert(routes.includes(route), 'Missing API operation '+route)
+console.log(baseline.length+' baseline API operations present')

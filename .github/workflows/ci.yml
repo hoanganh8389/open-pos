@@ -1,0 +1,74 @@
+# Kiểm mỗi lần push / PR (F2): typecheck + lint + unit/contract test, rồi e2e trên fake API và e2e trong vỏ WP giả.
+name: CI
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: react
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: react/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: php -n ../tests/test-price-rules.php
+      - run: node ../docs/view-framework/report.mjs
+      # Máy CI có sẵn Chrome; trên máy dev mặc định dùng Edge (playwright.config.ts).
+      - run: npm run e2e
+        env:
+          E2E_CHANNEL: chrome
+      - run: npm run e2e:wp
+        env:
+          E2E_CHANNEL: chrome
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-results
+          path: react/test-results/
+          retention-days: 7
+
+  package:
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tgs_pos
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tgs_pos/react/package-lock.json
+      - run: npm ci
+        working-directory: tgs_pos/react
+      - run: npm run build:hybrid
+        working-directory: tgs_pos/react
+      - name: Verify release archive
+        shell: pwsh
+        run: |
+          ./tgs_pos/build-release.ps1
+          $files = tar -tf ./tgs_pos-release.zip
+          if ($LASTEXITCODE -ne 0 -or !($files -contains 'tgs_pos/bizgpt-pos.php') -or
+              !($files -match '^tgs_pos/react/dist/(\.vite/)?manifest\.json$') -or
+              ($files -match '^tgs_pos/(react/(src|node_modules)/|docs/view-framework/|\.git/)')) {
+            throw 'Invalid POS release archive'
+          }

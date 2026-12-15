@@ -4,12 +4,15 @@ $pluginRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $pluginName = Split-Path -Leaf $pluginRoot
 $parentDir = Split-Path -Parent $pluginRoot
 
-$stageRoot = Join-Path $parentDir '__release_stage'
+$stageRoot = Join-Path $parentDir ('__release_stage_' + [guid]::NewGuid().ToString('N'))
 $stageDir = Join-Path $stageRoot $pluginName
 $zipPath = Join-Path $parentDir ($pluginName + '-release.zip')
 
 $excludeDirs = @(
     '.git',
+    '.github',
+    'node_modules',
+    (Join-Path $pluginRoot 'docs\view-framework'),
     '.agents'
 )
 
@@ -18,10 +21,6 @@ $excludeFiles = @(
     'tgs_pos-wp.zip',
     'tgs_pos-release.zip'
 )
-
-if (Test-Path $stageRoot) {
-    Remove-Item -LiteralPath $stageRoot -Recurse -Force
-}
 
 New-Item -ItemType Directory -Path $stageDir | Out-Null
 
@@ -55,7 +54,7 @@ if (Test-Path $zipPath) {
 
 & tar.exe -a -cf $zipPath -C $stageRoot $pluginName
 
-if (!(Test-Path $zipPath)) {
+if ($LASTEXITCODE -ne 0 -or !(Test-Path $zipPath)) {
     throw 'Release zip was not created.'
 }
 
