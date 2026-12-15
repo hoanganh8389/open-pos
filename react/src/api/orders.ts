@@ -21,16 +21,24 @@ export async function submitOrder(
   idempotencyKey: string,
   opts: { retryDelaysMs?: readonly number[]; onRetry?: (attempt: number, err: ApiError) => void } = {},
 ): Promise<SubmitOrderResult> {
+  const payload = structuredClone(withBranch(draft))
+  const originalBranch = useSession.getState().branchCode
   const delays = opts.retryDelaysMs ?? RETRY_DELAYS_MS
   for (let attempt = 1; ; attempt++) {
     try {
-      const res = await api.post<CreateOrderResult>('/pos/orders', withBranch(draft), { idempotencyKey })
+      const res = await api.post<CreateOrderResult>('/pos/orders', payload, { idempotencyKey })
+      if (!res.data?.order || res.data.order.id !== payload.id || typeof res.data.order.code !== 'string' ||
+          !res.data.order.code.trim() || !Array.isArray(res.data.nextReservedCodes)) {
+        throw new ApiError(200, { code: 'BAD_RESPONSE', message: 'Chưa xác nhận được đơn, cần đối chiếu trước khi thu lại tiền.' })
+      }
       return { ...res.data, replayed: res.replayed, attempts: attempt }
     } catch (err) {
       const wait = delays[attempt - 1]
-      if (!(err instanceof ApiError) || !err.retryable || wait === undefined) throw err
+      if (!(err instanceof ApiError) || !err.retryable || err.code === 'BAD_RESPONSE' || wait === undefined) throw err
       opts.onRetry?.(attempt, err)
       await new Promise((r) => setTimeout(r, wait))
+      // Do not replay a financial request under the next branch's session.
+      if (useSession.getState().branchCode !== originalBranch) throw err
     }
   }
 }

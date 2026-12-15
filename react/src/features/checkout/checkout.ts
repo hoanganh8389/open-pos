@@ -27,11 +27,7 @@ export type CheckoutContext = {
   invoiceHold?: boolean
 }
 
-/** Ngày bán theo giờ máy (yyyy-mm-dd), không theo UTC: bán 23h30 vẫn là ngày hôm đó. */
-export function localBusinessDate(now = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
+export { localBusinessDate } from '@/core/businessDate'
 
 /** Lý do chưa cho thanh toán (null = được). Server vẫn kiểm lại; đây chỉ để báo sớm, đỡ một vòng mạng. */
 /** `priced`: hoá đơn sau khuyến mãi (features/promotions); không có = tính như không có khuyến mãi. */
@@ -187,7 +183,10 @@ export type CheckoutFailure = { kind: 'rejected' | 'uncertain'; code: string; me
 
 export function classifyFailure(err: unknown, nameOf: (sku: string) => string = (s) => s): CheckoutFailure {
   if (!(err instanceof ApiError)) return { kind: 'uncertain', code: 'UNKNOWN', message: 'Lỗi không xác định khi gửi đơn.' }
-  if (err.retryable) return { kind: 'uncertain', code: err.code, message: err.message }
+  if (err.retryable || err.code === 'BAD_RESPONSE' || err.code === 'BRANCH_CHANGED') {
+    const message = err.requestId ? `${err.message} (Mã yêu cầu: ${err.requestId})` : err.message
+    return { kind: 'uncertain', code: err.code, message }
+  }
   let message = err.message
   if (err.code === 'OUT_OF_STOCK' && Array.isArray(err.details)) {
     const parts = (err.details as { sku: string; available: number }[]).map((d) => `${nameOf(d.sku)} còn ${Math.max(d.available, 0)}`)

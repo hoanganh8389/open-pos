@@ -12,7 +12,7 @@ vi.mock('@/api/client', () => ({
     return { data: reply(path, opts), replayed: false }
   }),
 }))
-vi.mock('@/features/checkout/checkout', () => ({ localBusinessDate: () => '2026-11-28' }))
+vi.mock('@/core/businessDate', () => ({ localBusinessDate: () => '2026-11-28' }))
 
 const { useSession } = await import('@/api/session')
 const { deNghiReady, dnDetail, dnList, dnOptions, dnProducts, dnSave } = await import('./deNghiKetoan')

@@ -19,15 +19,17 @@ export const KETOAN_MODULE: boolean = /\/m\/?$/.test(API_BASE)
 export const CORE_BASE: string = API_BASE.replace(/\/m\/?$/, '')
 
 export class ApiError extends Error {
+  readonly requestId?: string
   readonly code: string
   readonly status: number
   readonly details: unknown
   /** [2026-11-25 Võ Hoàng] Câu lỗi nguyên văn của máy chủ (mã có câu cố định như FORBIDDEN thì `message` là câu cố định). */
   readonly serverMessage: string
 
-  constructor(status: number, body: ApiErrorBody) {
+  constructor(status: number, body: ApiErrorBody, requestId?: string | null) {
     super(messageFor(body.code, body.message))
     this.name = 'ApiError'
+    if (requestId && /^[A-Za-z0-9._:-]{1,96}$/.test(requestId)) this.requestId = requestId
     this.code = body.code
     this.status = status
     this.details = body.details
@@ -57,8 +59,12 @@ export type RequestOptions = {
 export type ApiResult<T> = { data: T; meta?: PageMeta; replayed: boolean }
 
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<ApiResult<T>> {
+  const branch = useSession.getState().branchCode
   const res = await send(path, opts)
   if (res.status === 401 && !opts.anonymous && (await refreshOnce())) {
+    if (opts.idempotencyKey && branch !== useSession.getState().branchCode) {
+      throw new ApiError(409, { code: 'BRANCH_CHANGED', message: 'Chi nhánh đã đổi. Kiểm tra lại giao dịch trước khi gửi tiếp.' })
+    }
     return parse<T>(await send(path, opts))
   }
   return parse<T>(res)
@@ -189,14 +195,18 @@ async function parse<T>(res: Response): Promise<ApiResult<T>> {
   } catch {
     // Không phải JSON (proxy lỗi, trang HTML…): xử lý như lỗi server bên dưới.
   }
-  if (body?.ok === true) {
+  const requestId = res.headers.get('X-Request-Id')
+  if (res.ok && body?.ok === true && Object.hasOwn(body, 'data')) {
     return { data: body.data, meta: body.meta, replayed: res.headers.get('Idempotent-Replayed') === 'true' }
   }
-  if (body?.ok === false) throw new ApiError(res.status, toApiErrorBody(body.error))
+  if (body?.ok === false && typeof body.error?.code === 'string' && body.error.code.trim() &&
+      (body.error.message === undefined || typeof body.error.message === 'string')) {
+    throw new ApiError(res.status, toApiErrorBody(body.error), requestId)
+  }
   throw new ApiError(res.status, {
     code: res.status >= 500 ? 'SERVER_ERROR' : 'BAD_RESPONSE',
     message: `HTTP ${res.status}`,
-  })
+  }, requestId)
 }
 
 /**

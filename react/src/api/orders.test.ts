@@ -237,3 +237,29 @@ describe('phiên', () => {
     expect(useSession.getState().accessToken).not.toBe(old)
   })
 })
+
+it('keeps the original draft on replay even if the caller edits the cart', async () => {
+  setScenarios(['lost_response'])
+  const draft = draftFor(productWithStock(5), 1)
+  const result = await submitOrder(draft, uuidv7(), {
+    retryDelaysMs: NO_WAIT,
+    onRetry: () => { draft.lines[0]!.unitQty = 2 },
+  })
+  expect(result.replayed).toBe(true)
+  expect(db.orders.size).toBe(1)
+})
+
+it('stops replay if the active branch changes while waiting', async () => {
+  setScenarios(['lost_response'])
+  const branchCode = useSession.getState().branchCode
+  try {
+    const request = submitOrder(draftFor(productWithStock(5), 1), uuidv7(), {
+      retryDelaysMs: NO_WAIT,
+      onRetry: () => useSession.setState({ branchCode: 'OTHER' }),
+    })
+    await expect(request).rejects.toBeInstanceOf(ApiError)
+    expect(db.orders.size).toBe(1)
+  } finally {
+    useSession.setState({ branchCode })
+  }
+})

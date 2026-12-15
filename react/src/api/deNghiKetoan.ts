@@ -1,6 +1,6 @@
 // [2026-11-28 Võ Hoàng] NT-BH-056: đề nghị điều chuyển của máy bán lập / xem ở KHO04 (module `de-nghi-dieu-chuyen`) của kế toán, thay bảng wp_global_po_adjustment (đóng góp)
 import { uuidv7 } from '@tgs/pos-core'
-import { localBusinessDate } from '@/features/checkout/checkout'
+import { localBusinessDate } from '@/core/businessDate'
 import { CORE_BASE, KETOAN_MODULE, request } from './client'
 import { useSession } from './session'
 import type { Product } from './types'

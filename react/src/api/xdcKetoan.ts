@@ -2,7 +2,7 @@
 import { uuidv7 } from '@tgs/pos-core'
 import { CORE_BASE, KETOAN_MODULE, request } from './client'
 import { useSession } from './session'
-import { localBusinessDate } from '@/features/checkout/checkout'
+import { localBusinessDate } from '@/core/businessDate'
 import type { Product, StockLevel } from './types'
 import type { AdjContext, AdjCreated, AdjDetail, AdjDraft, AdjList, AdjListQuery, AdjProducts, AdjRow } from './khoTonXuat'
 
