@@ -38,7 +38,7 @@ function score(items){
 const implemented=['IMPLEMENTED','VERIFIED']
 const blockers=active.filter(r=>r[3]==='P0'&&['BLOCKED','REGRESSION'].includes(r[7]))
 const metrics={'Triển khai':rate(active,implemented),'Nghiệm thu':rate(active),'Kiến trúc':score(group('ARCH')),'Điểm POS':score(group('POS')),'POS xác minh':rate(group('POS')),'Cổng bắt buộc':rate(group('GATE')),'Chặn P0':blockers.length ? blockers.length+' · '+blockers.map(r=>r[0]).join(', ') : '0'}
-for(const key of ['View dùng chung','Legacy đã bỏ','API đã xác minh','Vitest','E2E React','E2E WP giả lập','REST multisite']){
+for(const key of ['View dùng chung','Bảng báo cáo dùng chung','Legacy đã bỏ','API đã xác minh','Vitest','E2E React','E2E WP giả lập','REST multisite']){
   const v=settings[key]
   if(v==='?'){metrics[key]='Chưa đo';continue}
   const [n,d]=v.split('/').map(Number)

@@ -26,18 +26,18 @@ Dấu ? là chưa đánh giá. Cột SHA chỉ ghi lần xác minh thành công.
 | POS-20 | 4 | Transaction history | P1 | ? | 4 | 5 | IMPLEMENTED | react/src/features/orders | e2e/backoffice.spec.ts | — | Chưa nghiệm thu thực tế | Đối chiếu lịch sử server |
 | POS-21 | 6 | Return/refund/cancellation | P0 | ? | 3 | 5 | IN_PROGRESS | react/src/features/returns | e2e/after-sale.spec.ts và backoffice.spec.ts | — | Chưa đủ bằng chứng toàn luồng | Kiểm tra hủy và hoàn tiền |
 | POS-22 | 6 | Shift lifecycle | P0 | ? | 4 | 5 | IMPLEMENTED | react/src/features/shift | e2e/backoffice.spec.ts | — | Chưa nghiệm thu thực tế | Đối chiếu số dư két |
-| POS-23 | 4 | DataGrid filtering, sorting and totals | P1 | ? | 3 | 5 | IN_PROGRESS | react/src/shared/table | src/features/reports/DailySalesPage.test.tsx | — | Chưa đủ bằng chứng toàn luồng | Thử sort và tổng khi lọc |
+| POS-23 | 4 | DataGrid filtering, sorting and totals | P1 | ? | 5 | 5 | VERIFIED | react/src/shared/table | DataGrid.test.tsx, 5 báo cáo, e2e/report-grid.spec.ts | 1f5a077ebde980fe537ba39856f3c7be05db01fc | Sort trang hiện tại, Excel trên toàn bộ dữ liệu khớp | Giữ test hồi quy khi thêm bảng |
 | POS-24 | 5 | Form, Dialog and Sheet lifecycle | P1 | ? | 3 | 5 | IN_PROGRESS | react/src/shared/ui/DocFormLayout.tsx | src/features/checkout/CashDialog.test.tsx | — | Chưa đủ bằng chứng toàn luồng | Thử vòng đời Sheet và focus |
 | POS-25 | 5 | Loading, empty and error states | P1 | ? | 3 | 5 | IN_PROGRESS | react/src/shared/ui/states.tsx | src/shared/ui/states.tsx và e2e/customer-receipt.spec.ts | — | Chưa đủ bằng chứng toàn luồng | Lập ma trận theo màn hình |
 | POS-26 | 5 | Responsive and keyboard interactions | P1 | ? | 3 | 5 | IN_PROGRESS | react/src/shared/ui/pos | src/shared/ui/NumberCell.test.tsx và e2e/sale.spec.ts | — | Chưa đủ bằng chứng toàn luồng | Thử màn hình nhỏ |
 | POS-27 | 8 | Error codes and trace correlation | P1 | ? | 3 | 5 | IN_PROGRESS | react/src/api/client.ts | src/api/response.test.ts | — | Chưa có trace suốt bridge | Kiểm tra requestId phía kế toán |
 | POS-28 | 1 | Legacy PHP replacement compatibility | P0 | ? | 2 | 5 | IN_PROGRESS | includes/class-tgs-pos-react-shell.php | e2e-wp/wp-shell.spec.ts | — | Chưa đủ bằng chứng toàn luồng | So sánh kết quả với màn PHP |
 | POS-29 | 9 | Production build and plugin packaging | P0 | ? | 5 | 5 | VERIFIED | build-release.ps1 | VALIDATION.md · ZIP hybrid và manifest | 00bf994b5c5cb3447c64c27d738fc408bdf4cecf | Đã thử cục bộ | Lặp lại khi đổi phiên bản |
-| POS-30 | 9 | CI/CD and complete regression suite | P0 | 0 | 4 | 5 | BLOCKED | .github/workflows/ci.yml | VALIDATION.md · CI local | — | Chưa chạy CI từ xa | Kiểm workflow trên PR |
+| POS-30 | 9 | CI/CD and complete regression suite | P0 | 0 | 4 | 5 | BLOCKED | .github/workflows/ci.yml | VALIDATION.md · CI local | — | Chưa chạy CI từ xa | Kiểm workflow trên dev |
 | ARCH-1 | 3 | Architecture and layer separation | P0 | 5 | 6 | 10 | IN_PROGRESS | AUDIT.md #1 | VALIDATION.md · FRAMEWORK.md | — | API hooks còn phụ thuộc feature | Tách cổng fallback và promotion |
-| ARCH-2 | 4 | Shared View Framework | P0 | 7 | 8 | 15 | IN_PROGRESS | AUDIT.md #2 | VALIDATION.md · FRAMEWORK.md | — | Chưa có mẫu số toàn bộ màn | Kiểm hành vi grid và form từng màn |
+| ARCH-2 | 4 | Shared View Framework | P0 | 7 | 9 | 15 | IN_PROGRESS | AUDIT.md #2 | FRAMEWORK.md · 5/5 báo cáo và E2E Excel | — | Chưa có mẫu số toàn bộ màn | Kiểm hành vi grid và form từng màn |
 | ARCH-3 | 3 | TypeScript and code quality | P0 | 5 | 6 | 10 | IN_PROGRESS | AUDIT.md #3 | VALIDATION.md · FRAMEWORK.md | — | API hooks còn phụ thuộc feature | Tách cổng fallback và promotion |
-| ARCH-4 | 1 | Legacy PHP/JS elimination | P0 | 0 | 0 | 10 | IN_PROGRESS | AUDIT.md #4 | VALIDATION.md · MIGRATION.md | — | 58 tệp UNKNOWN, 100 ứng viên | Truy loader động và consumer theo shop |
+| ARCH-4 | 1 | Legacy PHP/JS elimination | P0 | 0 | 0 | 10 | IN_PROGRESS | AUDIT.md #4 | VALIDATION.md · MIGRATION.md | — | 4 JS UNKNOWN, 103 ứng viên | Đối chiếu loader ngoài plugin |
 | ARCH-5 | 2 | API contracts and integration | P0 | 6 | 8 | 15 | IN_PROGRESS | AUDIT.md #5 | VALIDATION.md · API-CONTRACTS.md | — | Chưa thử giao dịch thật trong sandbox | So sánh quyền, schema và side effect |
 | ARCH-6 | 6 | POS business integrity | P0 | 4 | 6 | 10 | IN_PROGRESS | AUDIT.md #6 | VALIDATION.md · VALIDATION.md | — | Thiếu môi trường kế toán được phép ghi giao dịch thử | Đối soát tiền, tồn và sổ trên sandbox |
 | ARCH-7 | 3 | State management and data flow | P0 | 2 | 2 | 5 | IN_PROGRESS | AUDIT.md #7 | VALIDATION.md · FRAMEWORK.md | — | API hooks còn phụ thuộc feature | Tách cổng fallback và promotion |
@@ -67,7 +67,7 @@ Dấu ? là chưa đánh giá. Cột SHA chỉ ghi lần xác minh thành công.
 | GATE-10 | 9 | Rollback is documented. | P0 | ? | 1 | 1 | VERIFIED | AUDIT.md · INVENTORY.md | VALIDATION.md · Rollback 18/18 hai lượt | 3fa5702fcb49e91d0ac9de67481fe122e3f0e3f1 | Diễn tập tạm | Đối soát khi phát hành |
 | GATE-11 | 9 | Final score is supported by reproducible evidence. | P0 | ? | ? | 1 | NOT_STARTED | AUDIT.md · INVENTORY.md | — | — | Chưa chạy nghiệm thu | Lập ca thử và đối chiếu kết quả |
 | PH-0 | 0 | REPOSITORY AUDIT | P0 | 0 | 1 | 1 | VERIFIED | AUDIT.md | VALIDATION.md · AUDIT.md | 3fa5702fcb49e91d0ac9de67481fe122e3f0e3f1 | Kiểm kê tĩnh và baseline | Cập nhật khi đổi kiến trúc |
-| PH-1 | 1 | PHP AND JAVASCRIPT CLASSIFICATION | P1 | ? | ? | 1 | IN_PROGRESS | MIGRATION.md | VALIDATION.md · MIGRATION.md | — | 58 tệp UNKNOWN, 100 ứng viên | Truy loader động và consumer theo shop |
+| PH-1 | 1 | PHP AND JAVASCRIPT CLASSIFICATION | P1 | ? | ? | 1 | IN_PROGRESS | MIGRATION.md | VALIDATION.md · MIGRATION.md | — | 4 JS UNKNOWN, 103 ứng viên | Đối chiếu loader ngoài plugin |
 | PH-2 | 2 | PROTECT EXISTING API CONTRACTS | P1 | ? | ? | 1 | IN_PROGRESS | API-CONTRACTS.md | VALIDATION.md · API-CONTRACTS.md | — | Chưa thử giao dịch thật trong sandbox | So sánh quyền, schema và side effect |
 | PH-3 | 3 | TARGET ARCHITECTURE | P1 | ? | ? | 1 | IN_PROGRESS | FRAMEWORK.md | VALIDATION.md · FRAMEWORK.md | — | API hooks còn phụ thuộc feature | Tách cổng fallback và promotion |
 | PH-4 | 4 | SHARED VIEW FRAMEWORK | P1 | ? | ? | 1 | IN_PROGRESS | FRAMEWORK.md | VALIDATION.md · FRAMEWORK.md | — | Chưa có mẫu số toàn bộ màn | Kiểm hành vi grid và form từng màn |

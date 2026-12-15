@@ -1,18 +1,19 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-15
-- Mốc: 00bf994b5c5cb3447c64c27d738fc408bdf4cecf
-- Pha: 9
+- Mốc: 1f5a077ebde980fe537ba39856f3c7be05db01fc
+- Pha: 4
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
+- Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: ?
 - API đã xác minh: ?
-- Vitest: 1236/1236
+- Vitest: 1240/1240
 - REST multisite: 268/268
-- E2E React: 51/51
+- E2E React: 52/52
 - E2E WP giả lập: 1/1
 - CI/CD: Check và E2E đạt · CI từ xa chưa xác nhận
-- Tiếp theo: Ưu tiên kiểm chứng giao dịch staging và CI trên PR. Song song truy vết 58 tệp UNKNOWN và đo tái sử dụng theo màn.
+- Tiếp theo: Đối soát giao dịch staging, kiểm CI trên dev và xác định consumer của 4 tệp JS còn lại. Kiểm tra tiếp bảng đơn hàng và báo cáo tồn kho.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

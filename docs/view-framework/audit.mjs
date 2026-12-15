@@ -32,8 +32,8 @@ verify(doc)
 const rest = git('grep','-nE','register_rest_route[[:space:]]*\\(',sha,'--','functions/*.php','includes/*.php','bizgpt-pos.php')
   .split('\n').map(s=>s.slice(sha.length+1).split(':').slice(0,2).join(':'))
 const groups = [
-  ['PHP plugin', /^(?!react\/|tests\/|tools\/).*\.php$/],
-  ['PHP kiểm thử và công cụ', /^(react|tests|tools)\/.*\.php$/],
+  ['PHP plugin', /^(?!react\/|tests\/|tools\/|docs\/).*\.php$/],
+  ['PHP kiểm thử và công cụ', /^(react|tests|tools|docs)\/.*\.php$/],
   ['JS phân phối Vite', /^react\/dist\/.*\.js$/],
   ['JS nén cần đối chiếu nguồn', /^assets\/js\/.*\.min\.js$/],
   ['JS giao diện cần truy vết', /^assets\/js\/(?!.*\.min\.js$).*\.js$/],

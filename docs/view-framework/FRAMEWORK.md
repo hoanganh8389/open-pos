@@ -30,3 +30,11 @@ Giữ riêng xóa dòng nháp, hoàn hàng, hủy giao dịch và đảo sổ. N
 ## Đo mức dùng chung
 
 Mỗi dòng kiểm kê cần màn, thao tác, component, hành vi bàn phím, lỗi, quyền, test và ngoại lệ đã duyệt. Đối chiếu với video hoặc ca chạy thực tế. Đếm các màn đã xác minh trên tổng màn áp dụng. Không dùng số import, số tệp trong shared hoặc số module thay cho số màn.
+
+## DataGrid dùng chung · 15/12/2026
+
+Tách từ ReportGrid đang có. Năm màn DailySalesPage, CategorySalesPage, SalesCollectionPage, SalesReportPage và SalesSummaryPage dùng shared/table/DataGrid.tsx và grid.ts. Phạm vi 5/5 chỉ tính năm bảng bán hàng thuộc features/reports. Chưa tính độ phủ mọi màn POS.
+
+GridColumn.value cung cấp giá trị hiển thị, sortValue tùy chọn dùng cho ngày nguồn. Nút tiêu đề cho phép nhấn Enter hoặc click để tăng, giảm rồi về thứ tự ban đầu. aria-sort biểu thị hướng. Giá trị số xếp theo số, chữ theo tiếng Việt. Các hàng đồng hạng giữ thứ tự. Khi máy chủ phân trang, chỉ sắp xếp trang đang xem. Tổng toàn kỳ lấy từ máy chủ, lọc theo cột thì tính lại trên các hàng khớp của trang. Excel tải các trang theo giới hạn cũ, dùng chung gridRows rồi xuất. useSubmitGuard ngăn gửi yêu cầu xuất lần nữa trong lúc chạy.
+
+ARCH-2 tăng 8 lên 9 vì đã tách bảng khỏi module báo cáo và kiểm tra lại cả năm màn. Chưa tăng điểm loại bỏ legacy.

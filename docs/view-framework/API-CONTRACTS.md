@@ -1,4 +1,4 @@
-# Hợp đồng API · 00bf994b5c5cb3447c64c27d738fc408bdf4cecf
+# Hợp đồng API · 1f5a077ebde980fe537ba39856f3c7be05db01fc
 
 Nguồn schema và trường bắt buộc nằm trong react/openapi/pos.yaml tại paths → URL → phương thức. Mã phản hồi không thay thế mã lỗi nghiệp vụ. Nhóm /tgs-pos/v1 dùng WordPress REST (cookie và nonce). API POS có URL cơ sở /api/v1, xem moduleRoute trong react/src/api/client.ts khi kết nối module /m.
 Riêng API POS dùng Bearer theo security, X-Device-Id và X-Branch khi có. Kiểm tra quyền và tác dụng ghi tại máy chủ theo từng action. Không suy ra quyền từ UI. Lệnh ghi tài chính cần xác minh Idempotency-Key. Chưa có timeout chung, client nhận AbortSignal. 401 thử refresh một lần. Gửi đơn dùng cùng khóa với khoảng chờ 500/1000/2000 ms.

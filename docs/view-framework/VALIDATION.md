@@ -55,3 +55,11 @@ GET http://127.0.0.1:8088/api/v1/system/health và /health/ready cùng trả HTT
 ## Nội dung PR đề xuất
 
 Nhánh codex/pos-view-framework dựa trên bdbb5f0f. Xem lần lượt 75922eeb (kiểm thử và hóa đơn), 44f0697d (hợp đồng và đơn hàng), 3a994804 (biểu mẫu), ec25a1c8 (WP), a7ff57bc (CI và kiểm kê), 00bf994b (artifact). Chỉ merge sau khi kiểm tra CI từ xa, quyền staging, đồng bộ sổ, gói cài và điều kiện nghiệm thu. Chưa mở PR hoặc push.
+
+## Bảng báo cáo và truy vết WordPress · 15/12/2026
+
+Mã d2eaab33094f4b70a51f86e10e1c9cafe02a7308, bản build 1f5a077ebde980fe537ba39856f3c7be05db01fc. Chạy trong react trên Node 24 và Edge. npm run check qua tsc, lint, architecture (304 module, 0 vòng phát hiện, 124 thao tác API), 1240/1240 Vitest trong 141 tệp. npm run e2e -- --workers=4 qua 51/51 ca đã có. npm run e2e -- report-grid.spec.ts qua thêm 1/1. Ca mới mở /daily-sales, dùng Enter để sắp xếp bảy ngày, lọc còn một ngày, đối chiếu tổng, bỏ lọc, đọc chính tệp XLSX tải xuống, so thứ tự và tổng số lượng, khôi phục thứ tự cũ. npm run e2e:wp đạt 1/1 trên vỏ giả lập. npm run build:hybrid đạt, còn cảnh báo chunk lớn. 268 kiểm tra REST là bằng chứng lượt trước, không chạy lại trong lượt này.
+
+Đặt POS_TRACE_DISPOSABLE=1 và chạy php docs/view-framework/trace.php <thư-mục-WordPress-thử> với PHP 8.2.29, mysqli, mbstring và openssl. Site thử localhost/shop2/ dùng MariaDB tạm, chặn HTTP ngoài và tắt cron trong wp-config. Lưu stdout UTF-8 không BOM vào runtime.json. Chạy node docs/view-framework/registry.mjs 1f5a077ebde980fe537ba39856f3c7be05db01fc. Bộ ghi chỉ lưu đường dẫn tương đối của plugin và SHA-256 chuẩn hóa xuống dòng. Kiểm tra lại blob trong Git trước khi dùng bằng chứng. Đã tắt DB tạm.
+
+100 tệp PHP nạp lúc khởi động, trong đó có 38 mục chưa rõ trước đây. Sáu PHP còn lại có loader theo điều kiện hoặc admin. Phân loại thêm 10 JS theo loader và thư viện. Còn assets/js/ajax.js, gift-product-functions.js, tgs-barcode-scanner.js, tgs-pos-lot-handler.js chưa có bằng chứng runtime. Một chú thích trong pos-mobile-flow.js không chứng minh gift-product-functions.js đang chạy. Không xóa tệp nào.
