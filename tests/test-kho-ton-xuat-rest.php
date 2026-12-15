@@ -239,7 +239,15 @@ try {
             $s1 = $snap($created[0]);
             $s2 = $snap($created[1]);
             check('phiếu PO adjustment REST = AJAX (mọi cột trừ id/mã/giờ)', $s1['header'] === $s2['header'] && $s1['header']['status'] === 'approved' && $s1['header']['intent'] === 'shop_adjustment_export', wp_json_encode([$s1['header'], $s2['header']]));
-            check('dòng PO adjustment REST = AJAX', $s1['header_items'] === $s2['header_items'] && count($s1['header_items']) === 1, wp_json_encode([$s1['header_items'], $s2['header_items']]));
+            // Hai phiếu xuất liên tiếp. Phiếu sau phải lưu tồn sau khi phiếu trước đã trừ một đơn vị.
+            $rest_items = $s1['header_items'];
+            $ajax_items = $s2['header_items'];
+            check('tồn trên mỗi phiếu khớp tồn ngay trước khi xuất',
+                is_numeric($rest_items[0]['current_stock'] ?? null) && is_numeric($ajax_items[0]['current_stock'] ?? null)
+                && abs((float) $rest_items[0]['current_stock'] - $qty0) < 0.0001
+                && abs((float) $ajax_items[0]['current_stock'] - $qty1) < 0.0001);
+            unset($rest_items[0]['current_stock'], $ajax_items[0]['current_stock']);
+            check('dòng PO adjustment REST = AJAX', $rest_items === $ajax_items && count($rest_items) === 1, wp_json_encode([$rest_items, $ajax_items]));
             check('phiếu xuất local_ledger REST = AJAX', $s1['ledger'] === $s2['ledger'] && (int) $s1['ledger']['local_ledger_approver_status'] === 1, wp_json_encode([$s1['ledger'], $s2['ledger']]));
             check('dòng xuất local_ledger_item REST = AJAX', $s1['ledger_items'] === $s2['ledger_items'] && count($s1['ledger_items']) === 1, wp_json_encode([$s1['ledger_items'], $s2['ledger_items']]));
             check('ghi chú giữ mã lý do XMKT1', strpos((string) $wpdb->get_var($wpdb->prepare("SELECT note FROM {$H} WHERE po_id = %d", $created[0]['po_id'])), '[TGS_POS_ADJUSTMENT_EXPORT_REASON:XMKT1]') === 0);

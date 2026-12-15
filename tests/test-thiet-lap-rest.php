@@ -292,7 +292,10 @@ try {
     [$st, $e] = req('GET', '/shelf-layout/from/999999');
     $a = ajax('tgs_pos_shelf_layout_from', ['blog_id' => '999999']);
     check('shelf-layout from shop không có → cùng câu AJAX', $st >= 400 && !$a['ok'] && msg($e) === $a['data']['message'], msg($e));
-    foreach (get_sites(['number' => 20]) as $site) {
+    if (!is_multisite()) {
+        check('single site rejects cross-shop shelf requests', $st >= 400 && msg($e) === 'Shop không hợp lệ.', $st);
+    }
+    foreach (is_multisite() ? get_sites(['number' => 20]) : [] as $site) {
         if ((int) $site->blog_id === get_current_blog_id()) continue;
         [$st, $d] = req('GET', '/shelf-layout/from/' . $site->blog_id);
         $a = ajax('tgs_pos_shelf_layout_from', ['blog_id' => (string) $site->blog_id]);

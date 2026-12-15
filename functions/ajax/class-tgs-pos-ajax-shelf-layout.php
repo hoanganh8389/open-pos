@@ -133,7 +133,7 @@ final class TGS_POS_Ajax_Shelf_Layout
         $me = get_current_blog_id();
         $list = [];
         foreach ((is_array($index) ? $index : []) as $bid => $it) {
-            if ((int) $bid === $me || !get_site((int) $bid)) {
+            if (!is_multisite() || (int) $bid === $me || !get_site((int) $bid)) {
                 continue;
             }
             $list[] = [
@@ -155,7 +155,7 @@ final class TGS_POS_Ajax_Shelf_Layout
     {
         self::guard();
         $bid = (int) ($_POST['blog_id'] ?? 0);
-        if ($bid <= 0 || !get_site($bid)) {
+        if ($bid <= 0 || !is_multisite() || !get_site($bid)) {
             wp_send_json_error(['message' => 'Shop không hợp lệ.']);
         }
         $layout = self::get_layout($bid);
