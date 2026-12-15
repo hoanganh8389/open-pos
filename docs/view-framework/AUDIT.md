@@ -72,3 +72,7 @@ Cùng mốc nguồn bdbb5f0f, gồm thay đổi chưa commit. Bản kiểm tra n
 Đường dẫn bằng chứng e2e, e2e-wp và src trong checklist tính từ react/. Điểm POS là đánh giá sơ bộ riêng từng mục. 0 là thiếu hoặc lỗi, 1 là khung, 2 là có một phần, 3 còn khoảng trống quan trọng, 4 đã có kiểm thử giới hạn, 5 cần nghiệm thu và SHA. Điểm không thay cho tỷ lệ VERIFIED. Điểm gốc chưa đo vẫn giữ dấu ?. Mốc trước và sau được ghi riêng trong CHANGELOG.md.
 
 Kết quả cuối khi chạy tuần tự trên bản sửa cục bộ ngày 15/12/2026 đạt 51/51 E2E React và 1/1 E2E WP giả lập, gồm build. Điểm ARCH-3 từ 5 lên 6 nhờ lint sạch và kiểm thử Enter. ARCH-9 từ 4 lên 6 nhờ tái hiện toàn bộ hai bộ E2E từ npm ci và chạy build. Tổng 41/100, chưa có xác minh CI từ xa. ZIP đã thử ở mốc trước, chưa đóng lại sau thay đổi NumberCell.
+
+## Điểm sau lượt Phase 1–9
+
+Xem VALIDATION.md cho lệnh và kết quả. Các điểm sau là điểm chuyên gia cục bộ, chưa đạt mục tiêu 95. ARCH-1 +1 nhờ tách ngày và cổng kiểm import. ARCH-2 +1 do tái sử dụng FormActions và useSubmitGuard trên hai màn. ARCH-5 +2 cho kiểm tra envelope, request ID và 124 thao tác. ARCH-6 +2 cho kiểm soát replay và thử tồn trước từng phiếu. ARCH-8 +2 nhờ bản vá single site cùng kiểm thử REST thực trên mạng thử. ARCH-9 +1 nhờ đặt CI ở gốc và thử ZIP. ARCH-10 +1 nhờ nối mã yêu cầu vào lỗi có thể đối soát và sổ hồi quy. Giữ điểm chất lượng TypeScript, state và loại bỏ legacy. Không có PHP nào bị xóa. Mốc cũ giữ nguyên trong nhật ký.

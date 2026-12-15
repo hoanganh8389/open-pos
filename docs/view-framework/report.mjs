@@ -38,7 +38,7 @@ function score(items){
 const implemented=['IMPLEMENTED','VERIFIED']
 const blockers=active.filter(r=>r[3]==='P0'&&['BLOCKED','REGRESSION'].includes(r[7]))
 const metrics={'Triển khai':rate(active,implemented),'Nghiệm thu':rate(active),'Kiến trúc':score(group('ARCH')),'Điểm POS':score(group('POS')),'POS xác minh':rate(group('POS')),'Cổng bắt buộc':rate(group('GATE')),'Chặn P0':blockers.length ? blockers.length+' · '+blockers.map(r=>r[0]).join(', ') : '0'}
-for(const key of ['View dùng chung','Legacy đã bỏ','API đã xác minh','Vitest','E2E React','E2E WP giả lập']){
+for(const key of ['View dùng chung','Legacy đã bỏ','API đã xác minh','Vitest','E2E React','E2E WP giả lập','REST multisite']){
   const v=settings[key]
   if(v==='?'){metrics[key]='Chưa đo';continue}
   const [n,d]=v.split('/').map(Number)
@@ -66,7 +66,7 @@ const html=`<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="vie
 <section>${Object.entries(metrics).map(([k,v])=>'<article>'+esc(k)+'<b>'+esc(v)+'</b></article>').join('')}</section>
 <p>${esc(note)}</p><p><strong>Ưu tiên tiếp theo</strong> · ${esc(next)}</p>
 <details><summary>Tiến độ 10 pha</summary>${phases.map(([p,t,a,v])=>'<p><strong>'+p+' · '+esc(t)+'</strong><br>Triển khai '+a+' / Xác minh '+v+'</p>').join('')}</details>
-${['AUDIT','CHANGELOG'].map(name=>'<details><summary>'+name+'</summary><pre>'+esc(read(name))+'</pre></details>').join('')}
+${['VALIDATION','FRAMEWORK','REGRESSIONS','AUDIT','CHANGELOG'].map(name=>'<details><summary>'+name+'</summary><pre>'+esc(read(name))+'</pre></details>').join('')}
 <h2>Checklist</h2><input type=search aria-label="Tìm kiếm" placeholder="Tìm ID, nội dung, tệp…"><select aria-label="Nhóm"><option value="">Mọi nhóm</option>${options([...new Set(rows.map(r=>r[0].split('-')[0]))])}</select><select aria-label="Pha"><option value="">Mọi pha</option>${options(phases.map(r=>r[0]))}</select><select aria-label="Trạng thái"><option value="">Mọi trạng thái</option>${options(statuses)}</select><output></output>
 <main>${rows.map(r=>'<details data-group="'+esc(r[0].split('-')[0])+'" data-phase="'+r[1]+'" data-state="'+r[7]+'"><summary><em class="'+r[7]+'">'+r[7]+'</em><strong>'+esc(r[0])+' · '+r[3].replace(/[^A-Z0-9]/g,'')+'</strong> &nbsp; '+esc(r[2])+' · '+esc(r[5])+'/'+esc(r[6])+'</summary><dl>'+head.map((h,i)=>'<dt>'+esc(h)+'</dt><dd>'+esc(r[i])+'</dd>').join('')+'</dl></details>').join('')}</main>
 <script>
