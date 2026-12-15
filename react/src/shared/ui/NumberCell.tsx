@@ -42,7 +42,11 @@ export function NumberCell({ value, onCommit, format = 'qty', placeholder, disab
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     // Enter chỉ rời ô, việc lưu để onBlur làm (gọi cả hai thì lưu hai lần vì state chưa kịp cập nhật).
-    if (e.key === 'Enter') e.currentTarget.blur()
+    if (e.key === 'Enter') {
+      // Blur can focus a dialog textarea before the browser inserts the newline.
+      e.preventDefault()
+      e.currentTarget.blur()
+    }
     else if (e.key === 'Escape') {
       skipCommit.current = true
       e.currentTarget.blur()

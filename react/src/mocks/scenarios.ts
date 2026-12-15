@@ -10,6 +10,7 @@ export const SCENARIOS = [
   'in_progress',
   'source_a_down',
   'offline',
+  'no_manual_promo',
   'slow',
   /** Plugin hoá đơn: lần phát hành đầu lỗi ở bước gửi CQT (thử nút Gửi lại). */
   'einvoice_fail',

@@ -70,9 +70,23 @@ test.describe('chốt đơn tiền mặt', () => {
   test('mở trang khi đã mất mạng: ứng dụng vẫn hiện, giỏ đã lưu còn nguyên', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.biomil400)
-    await page.waitForTimeout(500)
+    // Chờ IndexedDB ghi xong thay vì đoán thời gian debounce khi chạy song song.
+    await expect.poll(() => page.evaluate(() => new Promise<number>((resolve, reject) => {
+      const request = indexedDB.open('tgs-pos')
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const db = request.result
+        const tabs = db.transaction('cartTabs').objectStore('cartTabs').getAll()
+        tabs.onerror = () => reject(tabs.error)
+        tabs.onsuccess = () => resolve(tabs.result[0]?.lines.length ?? 0)
+        db.close()
+      }
+    }))).toBe(1)
     await openSale(page, '?scenario=offline')
     await expect(rows(page)).toHaveCount(1)
-    await expect(page.getByText(/Không kết nối được máy chủ — đang dùng danh mục lưu trên máy/)).toBeVisible({ timeout: 20_000 })
+    await expect(rows(page)).toContainText(SKU.biomil400)
+    await expect(page.getByText('Đang bán chế độ dự phòng')).toBeVisible()
+    await scan(page, SKU.kun)
+    await expect(rows(page)).toHaveCount(2)
   })
 })

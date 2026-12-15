@@ -6,14 +6,7 @@ import type { EinvoicePdf } from '@/api/backofficeWp'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
-
-/** PDF base64 của plugin → Blob URL (thu hồi khi đóng). */
-export function pdfBlobUrl(pdf: Pick<EinvoicePdf, 'file_bytes_base64' | 'mime_type'>): string {
-  const bin = atob(pdf.file_bytes_base64)
-  const bytes = new Uint8Array(bin.length)
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  return URL.createObjectURL(new Blob([bytes], { type: pdf.mime_type || 'application/pdf' }))
-}
+import { pdfBlobUrl } from './pdfBlobUrl'
 
 export function EinvoicePdfDialog({ title, fileName, load, onClose }: { title: string; fileName: string; load: () => Promise<EinvoicePdf>; onClose: () => void }) {
   const [pdf, setPdf] = useState<{ url: string; name: string } | null>(null)

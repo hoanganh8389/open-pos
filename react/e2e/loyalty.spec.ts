@@ -49,7 +49,7 @@ test.describe('điểm thành viên', () => {
     await expect(result).toContainText(/Voucher TGS50-[A-Z0-9]{8}50\.000/)
   })
 
-  test('đổi khách thì bỏ phần đổi điểm của khách cũ; khách lẻ không có khung điểm', async ({ page }) => {
+  test('đổi khách thì bỏ phần đổi điểm của khách cũ; khách lẻ chỉ thấy điểm dự kiến', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.biomil400)
     await pickCustomer(page, gold.phone)
@@ -58,7 +58,9 @@ test.describe('điểm thành viên', () => {
     await page.getByRole('dialog', { name: 'Đổi điểm' }).getByRole('button', { name: 'Xong' }).click()
     await expect(giftRows(page)).toHaveCount(1)
     await page.getByRole('button', { name: 'Bỏ chọn khách (về khách lẻ)' }).click()
-    await expect(panel(page)).toHaveCount(0)
+    await expect(panel(page)).toContainText('Đơn này dự kiến tích +')
+    await expect(panel(page)).toContainText('Chưa chọn khách')
+    await expect(panel(page).getByRole('button', { name: /Đổi điểm/ })).toHaveCount(0)
     await expect(giftRows(page)).toHaveCount(0)
   })
 

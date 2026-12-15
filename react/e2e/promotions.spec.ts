@@ -3,6 +3,18 @@ import { SKU, giftRows, openPromo, openSale, payCash, payable, rows, scan } from
 
 // Khuyến mãi trên màn bán hàng (chương trình mẫu: src/mocks/fakePromotions.ts). Luật chọn theo POS cũ.
 
+async function confirmGiftReduction(page: Page, previous = '') {
+  const dialog = page.getByRole('dialog', { name: /^Hạ quà:/ })
+  const save = dialog.getByRole('button', { name: 'Hạ quà' })
+  const reason = dialog.getByLabel('Lý do (bắt buộc)')
+  await expect(reason).toHaveValue(previous)
+  await reason.clear()
+  await expect(save).toBeDisabled()
+  await reason.fill('Quầy thiếu hàng lành')
+  await save.click()
+  await expect(dialog).toBeHidden()
+}
+
 const panel = (page: Page) => page.getByRole('region', { name: 'Khuyến mãi' })
 const promoBox = (page: Page, name: RegExp) => panel(page).getByRole('checkbox', { name })
 async function setQty(page: Page, sku: string, qty: number) {
@@ -64,9 +76,11 @@ test.describe('khuyến mãi', () => {
     await expect(qty).toHaveValue('3')
     await qty.fill('0')
     await qty.press('Enter')
+    await confirmGiftReduction(page)
     await expect(gift).toContainText('Đã hạ 0/3')
     await qty.fill('1')
     await qty.press('Enter')
+    await confirmGiftReduction(page, 'Quầy thiếu hàng lành')
     await expect(gift).toContainText('Đã hạ 1/3')
     const result = await payCash(page)
     await expect(result).toContainText('Đã chốt đơn')
@@ -88,6 +102,7 @@ test.describe('khuyến mãi', () => {
     await expect(rows(page).filter({ hasText: '100045001Z' })).toContainText('Kho quà chung còn 0/2')
     await hipp.fill('0')
     await hipp.press('Enter')
+    await confirmGiftReduction(page)
     await expect(menmil).toHaveValue('2')
     const result = await payCash(page)
     await expect(result).toContainText('Đã chốt đơn')

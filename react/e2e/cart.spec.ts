@@ -4,7 +4,7 @@ import { SKU, openSale, payable, rows, scan } from './helpers'
 test.describe('giỏ hàng nhiều tab', () => {
   // NT-BH-022 (17/11/2026): thu ngân không giảm tay — dòng hàng không còn ô nhập giảm.
   test('sửa SL, không có ô giảm tay, tổng gồm thuế đúng', async ({ page }) => {
-    await openSale(page)
+    await openSale(page, '?scenario=no_manual_promo')
     await scan(page, SKU.biomil400)
     await scan(page, SKU.kun)
     const qty = page.getByLabel(`Số lượng ${SKU.biomil400}`)

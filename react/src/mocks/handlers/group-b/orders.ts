@@ -205,7 +205,7 @@ function createOrder(draft: OrderDraft, deviceId: string, opts: { offset?: numbe
   if (!offline) {
     const noReason = manualLines.find((x) => badReason(x.manualReason))
     if (noReason) return error('VALIDATION_ERROR', 422, { field: 'manualReason', lineId: noReason.lineId }, 'Dòng giảm tay / quà ngoài CTKM phải có lý do (1–200 ký tự)')
-    if (manualLines.length && !db.manualPromo) return error('VALIDATION_ERROR', 422, { reason: 'POS_MANUAL_DISCOUNT', items: manualLines.map((x) => ({ sku: x.sku })) }, 'Người bán chưa được chọn tặng quà / giảm ngoài CTKM')
+    if (manualLines.length && (!db.manualPromo || isActive('no_manual_promo'))) return error('VALIDATION_ERROR', 422, { reason: 'POS_MANUAL_DISCOUNT', items: manualLines.map((x) => ({ sku: x.sku })) }, 'Người bán chưa được chọn tặng quà / giảm ngoài CTKM')
     const short = (draft.giftEntitlements ?? []).find((e) => e.given < e.entitled && badReason(e.reason))
     if (short) return error('VALIDATION_ERROR', 422, { field: 'giftEntitlements', policyKey: short.policyKey, sku: short.sku }, 'Hạ quà chương trình phải có lý do')
   }

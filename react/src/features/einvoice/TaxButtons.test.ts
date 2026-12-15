@@ -1,7 +1,7 @@
 // [2026-11-27 05:30 PM Võ Hoàng] Nút thuế theo trạng thái ở hộp xem lại đơn bán / phiếu hoàn (đóng góp)
 import { describe, expect, it } from 'vitest'
 import type { EinvoiceReturn, EinvoiceSale } from '@/api/einvoice'
-import { returnTaxView, saleTaxView } from './TaxButtons'
+import { returnTaxView, saleTaxView } from './taxView'
 
 const sale = (invoice: EinvoiceSale['invoice']): EinvoiceSale => ({ orderId: 'o', saleLedgerId: 607, zSaleLedgerId: null, mirrored: true, invoice })
 const ret = (p: Partial<EinvoiceReturn>): EinvoiceReturn => ({ returnId: 'r', returnLedgerId: 616, saleLedgerId: 607, mirrored: true, saleInvoice: null, adjustment: null, ...p })

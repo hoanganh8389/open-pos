@@ -4,13 +4,14 @@ import { CalendarClock, Download, FileText, History, Mail, Plus, Replace, Rotate
 import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
 import { ApiError } from '@/api/client'
-import { backofficeWp, type EinvoicePdf, type EinvoiceStatusRow } from '@/api/backofficeWp'
+import { backofficeWp, type EinvoiceStatusRow } from '@/api/backofficeWp'
 import { einvoiceThaoTac } from '@/api/einvoiceThaoTac'
 import { useEinvoiceEmailPortal } from '@/api/hooks/wpBackoffice'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { pdfBlobUrl } from './pdfBlobUrl'
 import { LedgerBillView } from './LedgerBillView'
 import { ResendReviewDialog } from './ResendReviewDialog'
 import { ReturnAdjustmentDialog } from './ReturnAdjustmentDialog'
@@ -23,14 +24,6 @@ import { cleanEmails, detailActions, friendlyError, isPromoOnlyRow, promoBlockMe
 // Mỗi thao tác mở hộp riêng; xong thì đóng chi tiết, danh sách tự tải lại.
 
 type Action = '' | 'email' | 'resend' | 'recover' | 'compensate' | 'replacement' | 'date' | 'logs' | 'adjust'
-
-/** PDF base64 của plugin → Blob URL (thu hồi khi đóng). */
-function pdfBlobUrl(pdf: Pick<EinvoicePdf, 'file_bytes_base64' | 'mime_type'>): string {
-  const bin = atob(pdf.file_bytes_base64)
-  const bytes = new Uint8Array(bin.length)
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  return URL.createObjectURL(new Blob([bytes], { type: pdf.mime_type || 'application/pdf' }))
-}
 
 export function TaxStatusDetailDialog({ item, onClose }: { item: EinvoiceStatusRow | null; onClose: () => void }) {
   const [pdf, setPdf] = useState<{ url: string; name: string } | null>(null)

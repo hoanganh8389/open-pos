@@ -14,7 +14,7 @@ describe('NumberCell', () => {
   it('gõ rồi Enter: lưu đúng một lần', () => {
     const { input, onCommit } = setup(1)
     fireEvent.change(input, { target: { value: '5' } })
-    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false)
     expect(onCommit).toHaveBeenCalledTimes(1)
     expect(onCommit).toHaveBeenCalledWith(5)
   })
