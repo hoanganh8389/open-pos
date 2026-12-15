@@ -33,7 +33,7 @@ Dấu ? là chưa đánh giá. Cột SHA chỉ ghi lần xác minh thành công.
 | POS-27 | 8 | Error codes and trace correlation | P1 | ? | 3 | 5 | IN_PROGRESS | react/src/api/client.ts | src/api/response.test.ts | — | Chưa có trace suốt bridge | Kiểm tra requestId phía kế toán |
 | POS-28 | 1 | Legacy PHP replacement compatibility | P0 | ? | 2 | 5 | IN_PROGRESS | includes/class-tgs-pos-react-shell.php | e2e-wp/wp-shell.spec.ts | — | Chưa đủ bằng chứng toàn luồng | So sánh kết quả với màn PHP |
 | POS-29 | 9 | Production build and plugin packaging | P0 | ? | 5 | 5 | VERIFIED | build-release.ps1 | VALIDATION.md · ZIP hybrid và manifest | 00bf994b5c5cb3447c64c27d738fc408bdf4cecf | Đã thử cục bộ | Lặp lại khi đổi phiên bản |
-| POS-30 | 9 | CI/CD and complete regression suite | P0 | 0 | 4 | 5 | BLOCKED | .github/workflows/ci.yml | VALIDATION.md · CI local | — | Chưa chạy CI từ xa | Kiểm workflow trên dev |
+| POS-30 | 9 | CI/CD and complete regression suite | P0 | 0 | 4 | 5 | BLOCKED | .github/workflows/ci.yml | VALIDATION.md · Actions 49501246451 | — | GitHub chặn runner do billing | Chủ tài khoản xử lý billing rồi chạy lại CI |
 | ARCH-1 | 3 | Architecture and layer separation | P0 | 5 | 6 | 10 | IN_PROGRESS | AUDIT.md #1 | VALIDATION.md · FRAMEWORK.md | — | API hooks còn phụ thuộc feature | Tách cổng fallback và promotion |
 | ARCH-2 | 4 | Shared View Framework | P0 | 7 | 9 | 15 | IN_PROGRESS | AUDIT.md #2 | FRAMEWORK.md · 5/5 báo cáo và E2E Excel | — | Chưa có mẫu số toàn bộ màn | Kiểm hành vi grid và form từng màn |
 | ARCH-3 | 3 | TypeScript and code quality | P0 | 5 | 6 | 10 | IN_PROGRESS | AUDIT.md #3 | VALIDATION.md · FRAMEWORK.md | — | API hooks còn phụ thuộc feature | Tách cổng fallback và promotion |
@@ -42,7 +42,7 @@ Dấu ? là chưa đánh giá. Cột SHA chỉ ghi lần xác minh thành công.
 | ARCH-6 | 6 | POS business integrity | P0 | 4 | 6 | 10 | IN_PROGRESS | AUDIT.md #6 | VALIDATION.md · VALIDATION.md | — | Thiếu môi trường kế toán được phép ghi giao dịch thử | Đối soát tiền, tồn và sổ trên sandbox |
 | ARCH-7 | 3 | State management and data flow | P0 | 2 | 2 | 5 | IN_PROGRESS | AUDIT.md #7 | VALIDATION.md · FRAMEWORK.md | — | API hooks còn phụ thuộc feature | Tách cổng fallback và promotion |
 | ARCH-8 | 7 | Security and WordPress integration | P0 | 3 | 5 | 10 | IN_PROGRESS | AUDIT.md #8 | VALIDATION.md · VALIDATION.md | — | Chưa đủ ma trận tenant và vai trò | Kiểm tra quyền trên staging |
-| ARCH-9 | 9 | Testing, CI/CD and regression safety | P0 | 4 | 7 | 10 | IN_PROGRESS | AUDIT.md #9 | VALIDATION.md · .github/workflows/ci.yml | — | Chưa có lượt GitHub Actions cho nhánh này | Chạy CI qua PR khi được phép |
+| ARCH-9 | 9 | Testing, CI/CD and regression safety | P0 | 4 | 7 | 10 | IN_PROGRESS | AUDIT.md #9 | VALIDATION.md · Actions 49501246451 | — | GitHub chặn runner do billing | Chủ tài khoản xử lý billing rồi chạy lại CI |
 | ARCH-10 | 8 | Observability, performance and documentation | P0 | 2 | 3 | 5 | IN_PROGRESS | AUDIT.md #10 | VALIDATION.md · REGRESSIONS.md | — | Chưa kiểm trace qua bridge | Đối chiếu mã yêu cầu và trace |
 | RULE-1 | 9 | One canonical source for each business rule. | P0 | ? | ? | 1 | NOT_STARTED | AUDIT.md · INVENTORY.md | — | — | Chưa chạy nghiệm thu | Lập ca thử và đối chiếu kết quả |
 | RULE-2 | 9 | One canonical public API client. | P0 | ? | ? | 1 | NOT_STARTED | AUDIT.md · INVENTORY.md | — | — | Chưa chạy nghiệm thu | Lập ca thử và đối chiếu kết quả |
@@ -75,4 +75,4 @@ Dấu ? là chưa đánh giá. Cột SHA chỉ ghi lần xác minh thành công.
 | PH-6 | 6 | POS BUSINESS INTEGRITY | P1 | ? | ? | 1 | BLOCKED | VALIDATION.md | VALIDATION.md · VALIDATION.md | — | Thiếu môi trường kế toán được phép ghi giao dịch thử | Đối soát tiền, tồn và sổ trên sandbox |
 | PH-7 | 7 | WORDPRESS SECURITY | P1 | ? | ? | 1 | IN_PROGRESS | VALIDATION.md | VALIDATION.md · VALIDATION.md | — | Chưa đủ ma trận tenant và vai trò | Kiểm tra quyền trên staging |
 | PH-8 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | P1 | ? | ? | 1 | IN_PROGRESS | REGRESSIONS.md | VALIDATION.md · REGRESSIONS.md | — | Chưa kiểm trace qua bridge | Đối chiếu mã yêu cầu và trace |
-| PH-9 | 9 | TESTING AND CI/CD | P1 | ? | ? | 1 | BLOCKED | .github/workflows/ci.yml | VALIDATION.md · .github/workflows/ci.yml | — | Chưa có lượt GitHub Actions cho nhánh này | Chạy CI qua PR khi được phép |
+| PH-9 | 9 | TESTING AND CI/CD | P1 | ? | ? | 1 | BLOCKED | .github/workflows/ci.yml | VALIDATION.md · Actions 49501246451 | — | GitHub chặn runner do billing | Chủ tài khoản xử lý billing rồi chạy lại CI |

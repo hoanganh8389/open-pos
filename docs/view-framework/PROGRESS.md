@@ -12,8 +12,8 @@
 - REST multisite: 268/268
 - E2E React: 52/52
 - E2E WP giả lập: 1/1
-- CI/CD: Check và E2E đạt · CI từ xa chưa xác nhận
-- Tiếp theo: Đối soát giao dịch staging, kiểm CI trên dev và xác định consumer của 4 tệp JS còn lại. Kiểm tra tiếp bảng đơn hàng và báo cáo tồn kho.
+- CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
+- Tiếp theo: Đối soát giao dịch staging, chạy lại CI trên dev sau khi chủ tài khoản xử lý billing và xác định consumer của 4 tệp JS còn lại. Kiểm tra tiếp bảng đơn hàng và báo cáo tồn kho.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

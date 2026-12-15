@@ -63,3 +63,9 @@ Mã d2eaab33094f4b70a51f86e10e1c9cafe02a7308, bản build 1f5a077ebde980fe537ba3
 Đặt POS_TRACE_DISPOSABLE=1 và chạy php docs/view-framework/trace.php <thư-mục-WordPress-thử> với PHP 8.2.29, mysqli, mbstring và openssl. Site thử localhost/shop2/ dùng MariaDB tạm, chặn HTTP ngoài và tắt cron trong wp-config. Lưu stdout UTF-8 không BOM vào runtime.json. Chạy node docs/view-framework/registry.mjs 1f5a077ebde980fe537ba39856f3c7be05db01fc. Bộ ghi chỉ lưu đường dẫn tương đối của plugin và SHA-256 chuẩn hóa xuống dòng. Kiểm tra lại blob trong Git trước khi dùng bằng chứng. Đã tắt DB tạm.
 
 100 tệp PHP nạp lúc khởi động, trong đó có 38 mục chưa rõ trước đây. Sáu PHP còn lại có loader theo điều kiện hoặc admin. Phân loại thêm 10 JS theo loader và thư viện. Còn assets/js/ajax.js, gift-product-functions.js, tgs-barcode-scanner.js, tgs-pos-lot-handler.js chưa có bằng chứng runtime. Một chú thích trong pos-mobile-flow.js không chứng minh gift-product-functions.js đang chạy. Không xóa tệp nào.
+
+## CI dev · 245f32c7d352bd183dbc967940f520d03fa1a9e1
+
+[GitHub Actions 49501246451](https://github.com/hoanganh8389/open-pos/actions/runs/49501246451) nhận push lên dev. Job check 152391984826 bị GitHub chặn trước bước đầu tiên vì tài khoản bị khóa do billing, package bị bỏ qua. Xác nhận bằng gh api repos/hoanganh8389/open-pos/check-runs/152391984826/annotations và actions/jobs/152391984826 (steps rỗng). Chờ chủ tài khoản xử lý thanh toán. Chưa nghiệm thu CI từ xa.
+
+Windows cục bộ chạy build-release.ps1 trên bản sao workspace kèm dist hybrid. tar -tf kiểm tra 680 mục, đủ bootstrap và manifest, không có dashboard, docs/view-framework, Git hoặc mã nguồn React. SHA-256 của bản ZIP thử 8FEB6109352F77200CB3189533008CAF26BC4BD49220762C23BF973EFEC1AF1B.

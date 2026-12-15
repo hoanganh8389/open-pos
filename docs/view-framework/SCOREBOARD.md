@@ -16,7 +16,7 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 - E2E React · 100.0% · 52/52
 - E2E WP giả lập · 100.0% · 1/1
 - REST multisite · 100.0% · 268/268
-- CI/CD · Check và E2E đạt · CI từ xa chưa xác nhận
+- CI/CD · Cục bộ đạt · GitHub Actions bị chặn do billing
 
 | Pha | Nội dung | Triển khai | Xác minh |
 |---|---|---|---|
@@ -31,4 +31,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Đối soát giao dịch staging, kiểm CI trên dev và xác định consumer của 4 tệp JS còn lại. Kiểm tra tiếp bảng đơn hàng và báo cáo tồn kho.
+Đối soát giao dịch staging, chạy lại CI trên dev sau khi chủ tài khoản xử lý billing và xác định consumer của 4 tệp JS còn lại. Kiểm tra tiếp bảng đơn hàng và báo cáo tồn kho.
