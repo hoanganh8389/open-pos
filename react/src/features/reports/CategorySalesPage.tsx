@@ -5,8 +5,10 @@ import { DateRange, PageShell, Select } from '@/shared/ui/page'
 import { CATEGORY_COLUMNS } from './columns'
 import { ReportSplitLayout } from '@/shared/ui/reportLayout'
 import { BranchTag, CategorySidebar, RangeHint } from './filters'
-import { exportGrid, useGridFilter } from './grid'
-import { ReportActions, ReportBody, ReportGrid } from './ReportGrid'
+import { DataGrid } from '@/shared/table/DataGrid'
+import { useGridFilter } from '@/shared/table/grid'
+import { exportGrid } from './grid'
+import { ReportActions, ReportBody } from './ReportGrid'
 import { groupsParam, rangeProblem } from './salesFacts'
 import { useReportCtx } from './useReportCtx'
 
@@ -64,7 +66,7 @@ export default function CategorySalesPage() {
     >
       <ReportSplitLayout sidebar={<CategorySidebar groups={meta?.groups ?? []} loading={!src.data} selected={selected} onChange={setSelected} />}>
         <ReportBody ready={!!src.data} error={src.error} rangeError={problem} onRetry={() => void src.refetch()}>
-          <ReportGrid
+          <DataGrid
             columns={columns}
             rows={grid.shown}
             pageRows={rows.length}
@@ -73,6 +75,8 @@ export default function CategorySalesPage() {
             filtering={grid.filtering}
             filters={grid.filters}
             onFilter={grid.setFilter}
+            sort={grid.sort}
+            onSort={grid.onSort}
             countLabel="mặt hàng"
           />
         </ReportBody>

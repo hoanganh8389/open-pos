@@ -6,8 +6,10 @@ import { OrderDetailDialog } from '@/features/orders/OrderDetailDialog'
 import { DateRange, PageShell } from '@/shared/ui/page'
 import { SUMMARY_COLUMNS } from './columns'
 import { BranchTag, KindSelect, RangeHint, SearchBox } from './filters'
-import { useGridFilter, useReportExport } from './grid'
-import { ReportActions, ReportBody, ReportGrid } from './ReportGrid'
+import { DataGrid } from '@/shared/table/DataGrid'
+import { useGridFilter } from '@/shared/table/grid'
+import { useReportExport } from './grid'
+import { ReportActions, ReportBody } from './ReportGrid'
 import { rangeProblem, type ReportKind } from './salesFacts'
 import { useReportCtx } from './useReportCtx'
 
@@ -47,6 +49,7 @@ export default function SalesSummaryPage() {
               sheetName: 'Tổng hợp bán hàng',
               columns: SUMMARY_COLUMNS,
               filters: grid.filters,
+              sort: grid.sort,
               countLabel: 'phiếu',
             })
           }
@@ -82,7 +85,7 @@ export default function SalesSummaryPage() {
       }
     >
       <ReportBody ready={!!src.data} error={src.error} rangeError={problem} onRetry={() => void src.refetch()}>
-        <ReportGrid
+        <DataGrid
           columns={SUMMARY_COLUMNS}
           rows={grid.shown}
           pageRows={rows.length}
@@ -95,6 +98,8 @@ export default function SalesSummaryPage() {
           fetching={src.isFetching}
           filters={grid.filters}
           onFilter={grid.setFilter}
+          sort={grid.sort}
+          onSort={grid.onSort}
           countLabel="phiếu"
           onRowClick={(r) => setOpen(r.orderId)}
         />

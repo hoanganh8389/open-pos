@@ -85,7 +85,6 @@ export function quickRange(kind: QuickRange, today: string): { from: string; to:
   return { from: `${py}-${String(pm).padStart(2, '0')}-01`, to: new Date(Date.UTC(py, pm, 0)).toISOString().slice(0, 10) }
 }
 
-export const percent = (n: number) => `${n.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 
 /** Số lô của dòng: "L2511" hoặc "L2511 (2), L2512 (1)" khi dòng xuất nhiều lô. */
 export function lotText(lots: readonly ReportLot[]): string {

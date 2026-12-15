@@ -8,8 +8,10 @@ import { OrderDetailDialog } from '@/features/orders/OrderDetailDialog'
 import { DateRange, PageShell } from '@/shared/ui/page'
 import { COLLECTION_COLUMNS } from './columns'
 import { BranchTag, RangeHint } from './filters'
-import { useGridFilter, useReportExport } from './grid'
-import { ReportActions, ReportBody, ReportGrid } from './ReportGrid'
+import { DataGrid } from '@/shared/table/DataGrid'
+import { useGridFilter } from '@/shared/table/grid'
+import { useReportExport } from './grid'
+import { ReportActions, ReportBody } from './ReportGrid'
 import { rangeProblem } from './salesFacts'
 import { useReportCtx } from './useReportCtx'
 
@@ -60,6 +62,7 @@ export default function SalesCollectionPage() {
               sheetName: 'Thu tiền bán hàng',
               columns: COLLECTION_COLUMNS,
               filters: grid.filters,
+              sort: grid.sort,
               countLabel: 'lần thu',
             })
           }
@@ -93,7 +96,7 @@ export default function SalesCollectionPage() {
         </div>
       )}
       <ReportBody ready={!!src.data} error={src.error} rangeError={problem} onRetry={() => void src.refetch()}>
-        <ReportGrid
+        <DataGrid
           columns={COLLECTION_COLUMNS}
           rows={grid.shown}
           pageRows={rows.length}
@@ -106,6 +109,8 @@ export default function SalesCollectionPage() {
           fetching={src.isFetching}
           filters={grid.filters}
           onFilter={grid.setFilter}
+          sort={grid.sort}
+          onSort={grid.onSort}
           countLabel="lần thu"
           onRowClick={(r) => setOpen(r.orderId)}
         />

@@ -1,6 +1,6 @@
 import type { CategorySalesRow, CollectionRow, DailySalesRow, SalesLineRow, SalesSummaryRow } from '@/api/types'
 import { dateTime } from '@/shared/ui/time'
-import type { GridColumn } from './grid'
+import type { GridColumn } from '@/shared/table/grid'
 import { expText, lotText, viDate, type ReportKind } from './salesFacts'
 
 // Cột các báo cáo bán hàng, đúng thứ tự / tên cột POS cũ (partials/pos-bctk-sales-report.php, pos-sales-collection-report.php…).
@@ -25,7 +25,7 @@ const BEFORE_COST: GridColumn<SalesLineRow>[] = [
   { key: 'sku', label: 'Mã hàng', value: (r) => r.sku, mono: true },
   { key: 'name', label: 'Tên hàng', value: (r) => r.name },
   { key: 'group', label: 'Nhóm', value: (r) => r.group },
-  { key: 'date', label: 'Ngày', value: (r) => dateTime(r.createdAt) },
+  { key: 'date', label: 'Ngày', value: (r) => dateTime(r.createdAt), sortValue: (r) => Date.parse(r.createdAt) },
   { key: 'doc', label: 'Phiếu', value: (r) => r.doc, mono: true },
   RETURNED_COLUMN,
   { key: 'saleQty', label: 'SL', value: (r) => r.saleQty, kind: 'number' },
@@ -58,7 +58,7 @@ export const salesColumns = (withCost: boolean, kind: ReportKind = 'all'): GridC
 /** Tổng hợp bán hàng (partials/pos-bctk-sales-report.php, 'sales_summary'). */
 export const SUMMARY_COLUMNS: GridColumn<SalesSummaryRow>[] = [
   { key: 'doc', label: 'Phiếu bán hàng', value: (r) => r.doc, mono: true },
-  { key: 'date', label: 'Ngày', value: (r) => dateTime(r.createdAt) },
+  { key: 'date', label: 'Ngày', value: (r) => dateTime(r.createdAt), sortValue: (r) => Date.parse(r.createdAt) },
   { key: 'reason', label: 'Lý do', value: (r) => r.reason },
   { key: 'returned', label: 'Trả lại', value: (r) => r.returnText },
   { key: 'orderBranch', label: 'Shop bán gốc', value: (r) => (r.isReturn ? (r.orderBranchCode ?? '') : ''), mono: true },
@@ -80,9 +80,9 @@ export const SUMMARY_COLUMNS: GridColumn<SalesSummaryRow>[] = [
 /** Báo cáo thu tiền bán hàng (pos-sales-collection-report.php). Bỏ "Mã HTsoft" (Q4). */
 export const COLLECTION_COLUMNS: GridColumn<CollectionRow>[] = [
   { key: 'receiptNo', label: 'Số phiếu thu tiền', value: (r) => r.receiptNo, mono: true },
-  { key: 'receiptDate', label: 'Ngày thu tiền', value: (r) => dateTime(r.receiptDate) },
+  { key: 'receiptDate', label: 'Ngày thu tiền', value: (r) => dateTime(r.receiptDate), sortValue: (r) => Date.parse(r.receiptDate) },
   { key: 'saleCode', label: 'Số phiếu bán hàng', value: (r) => r.saleCode, mono: true },
-  { key: 'saleDate', label: 'Ngày phiếu bán hàng', value: (r) => dateTime(r.saleDate) },
+  { key: 'saleDate', label: 'Ngày phiếu bán hàng', value: (r) => dateTime(r.saleDate), sortValue: (r) => Date.parse(r.saleDate) },
   { key: 'saleTotal', label: 'Tổng tiền', value: (r) => r.saleTotal, kind: 'money', total: true, sumKey: 'paid' },
   { key: 'paid', label: 'Số tiền đã thanh toán', value: (r) => r.paid, kind: 'money', total: true },
   { key: 'customerCode', label: 'Mã khách hàng', value: (r) => r.customerCode, mono: true },
@@ -108,7 +108,7 @@ export const CATEGORY_COLUMNS: GridColumn<CategorySalesRow>[] = [
 
 /** Doanh số theo ngày (pos-daily-sales-report.php). */
 export const DAILY_COLUMNS: GridColumn<DailySalesRow>[] = [
-  { key: 'date', label: 'Ngày', value: (r) => viDate(r.date) },
+  { key: 'date', label: 'Ngày', value: (r) => viDate(r.date), sortValue: (r) => r.date },
   { key: 'qty', label: 'Số lượng', value: (r) => r.qty, kind: 'number', total: true },
   { key: 'revenue', label: 'Doanh thu', value: (r) => r.revenue, kind: 'money', total: true },
   { key: 'ratio', label: 'Tỉ trọng', value: (r) => r.ratio, kind: 'percent', footer: (rows) => (rows.some((r) => r.revenue) ? '100,00%' : '0%') },

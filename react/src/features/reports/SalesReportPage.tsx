@@ -6,8 +6,10 @@ import { OrderDetailDialog } from '@/features/orders/OrderDetailDialog'
 import { DateRange, PageShell } from '@/shared/ui/page'
 import { BranchTag, KindSelect, RangeHint, SearchBox } from './filters'
 import { salesColumns } from './columns'
-import { useGridFilter, useReportExport } from './grid'
-import { ReportActions, ReportBody, ReportGrid } from './ReportGrid'
+import { DataGrid } from '@/shared/table/DataGrid'
+import { useGridFilter } from '@/shared/table/grid'
+import { useReportExport } from './grid'
+import { ReportActions, ReportBody } from './ReportGrid'
 import { rangeProblem, type ReportKind } from './salesFacts'
 import { useReportCtx } from './useReportCtx'
 
@@ -52,6 +54,7 @@ export default function SalesReportPage() {
               sheetName: 'Báo cáo bán hàng',
               columns,
               filters: grid.filters,
+              sort: grid.sort,
               countLabel: 'dòng hàng',
             })
           }
@@ -87,7 +90,7 @@ export default function SalesReportPage() {
       }
     >
       <ReportBody ready={!!src.data} error={src.error} rangeError={problem} onRetry={() => void src.refetch()}>
-        <ReportGrid
+        <DataGrid
           columns={columns}
           rows={grid.shown}
           pageRows={rows.length}
@@ -100,6 +103,8 @@ export default function SalesReportPage() {
           fetching={src.isFetching}
           filters={grid.filters}
           onFilter={grid.setFilter}
+          sort={grid.sort}
+          onSort={grid.onSort}
           countLabel="dòng hàng"
           onRowClick={(r) => setOpen(r.orderId)}
         />

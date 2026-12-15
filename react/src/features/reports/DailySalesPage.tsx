@@ -5,8 +5,10 @@ import { DateRange, PageShell } from '@/shared/ui/page'
 import { DAILY_COLUMNS } from './columns'
 import { ReportSplitLayout } from '@/shared/ui/reportLayout'
 import { BranchTag, CategorySidebar, QuickRangeButtons, RangeHint } from './filters'
-import { exportGrid, useGridFilter } from './grid'
-import { ReportActions, ReportBody, ReportGrid } from './ReportGrid'
+import { DataGrid } from '@/shared/table/DataGrid'
+import { useGridFilter } from '@/shared/table/grid'
+import { exportGrid } from './grid'
+import { ReportActions, ReportBody } from './ReportGrid'
 import { groupsParam, quickRange, rangeProblem } from './salesFacts'
 import { useReportCtx } from './useReportCtx'
 
@@ -50,7 +52,7 @@ export default function DailySalesPage() {
     >
       <ReportSplitLayout sidebar={<CategorySidebar groups={groups.data ?? []} loading={groups.isLoading} selected={selected} onChange={setSelected} />}>
         <ReportBody ready={!!src.data} error={src.error} rangeError={problem} onRetry={() => void src.refetch()}>
-          <ReportGrid
+          <DataGrid
             columns={DAILY_COLUMNS}
             rows={grid.shown}
             pageRows={rows.length}
@@ -59,6 +61,8 @@ export default function DailySalesPage() {
             filtering={grid.filtering}
             filters={grid.filters}
             onFilter={grid.setFilter}
+            sort={grid.sort}
+            onSort={grid.onSort}
             countLabel="ngày"
           />
         </ReportBody>
