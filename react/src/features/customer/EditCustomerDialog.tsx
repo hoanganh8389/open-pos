@@ -1,9 +1,10 @@
 // [2026-12-08 09:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-106: form "Sửa khách" trên máy bán, khi BH17 bật tính năng (đóng góp)
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { editCustomer, validateEditCustomer, type EditCustomerField, type EditCustomerResult } from '@/api/customerGateway'
 import type { Customer } from '@/api/types'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { FormActions } from '@/shared/ui/FormActions'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -30,32 +31,28 @@ const valuesOf = (c: Customer | null): Record<EditCustomerField, string> => ({ n
 export function EditCustomerDialog({ customer, onClose, onDone, submit = editCustomer }: Props) {
   const [values, setValues] = useState(() => valuesOf(customer))
   const [error, setError] = useState<{ field?: EditCustomerField; message: string } | null>(null)
-  const [busy, setBusy] = useState(false)
+  const { busy, run } = useSubmitGuard()
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (busy || !customer) return
+  async function save() {
+    if (!customer) return
     const check = validateEditCustomer(values)
     if (!check.ok) {
       setError({ field: check.field, message: check.message })
       return
     }
-    setBusy(true)
     setError(null)
     try {
       onDone(await submit(customer.id, check.value))
     } catch (err) {
       const details = (err as { details?: { field?: EditCustomerField } }).details
       setError({ field: details?.field, message: err instanceof Error ? err.message : String(err) })
-    } finally {
-      setBusy(false)
     }
   }
 
   return (
     <Dialog open={!!customer} onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="sm:max-w-md">
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-3" aria-label="Sửa khách">
+        <form onSubmit={(e) => { e.preventDefault(); void run(save) }} className="grid gap-3" aria-label="Sửa khách">
           <DialogHeader>
             <DialogTitle>Sửa khách</DialogTitle>
             <DialogDescription>
@@ -85,14 +82,7 @@ export function EditCustomerDialog({ customer, onClose, onDone, submit = editCus
               {error.message}
             </p>
           )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-              Huỷ
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? 'Đang lưu…' : 'Lưu'}
-            </Button>
-          </DialogFooter>
+          <FormActions busy={busy} onCancel={onClose} submitLabel="Lưu" />
         </form>
       </DialogContent>
     </Dialog>

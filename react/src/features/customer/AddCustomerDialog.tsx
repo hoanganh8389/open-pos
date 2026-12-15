@@ -1,7 +1,7 @@
 // [2026-11-21 Võ Hoàng] NT-BH-035 §3.6 — form "Thêm khách" trên máy bán, không cần đơn (đóng góp)
 // [2026-12-09 Võ Hoàng] Gõ SĐT đã có khách → hộp hiện sẵn thông tin khách đó; BH17 bật "Sửa thông tin khách tại máy bán" thì sửa + lưu ngay
 // trong hộp, tắt thì chỉ xem và "Chọn khách này" (chốt 09/12 mục 2, cả TGS và Ớt Chuông) (đóng góp)
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState } from 'react'
 import { normalizePhone } from '@tgs/pos-core'
 import {
   addCustomer, editCustomer, findCustomerByPhone, initialNewCustomer, validateEditCustomer, validateNewCustomer,
@@ -9,7 +9,9 @@ import {
 } from '@/api/customerGateway'
 import type { Customer } from '@/api/types'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { FormActions } from '@/shared/ui/FormActions'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -51,7 +53,7 @@ export function AddCustomerDialog({ open, initial, existing = null, canEdit = fa
   const [values, setValues] = useState<Record<Field, string>>(() => ({ ...initialNewCustomer(initial), email: '', ...(existing ? fromCustomer(existing) : {}) }))
   const [found, setFound] = useState<Customer | null>(existing)
   const [error, setError] = useState<{ field?: Field; message: string } | null>(null)
-  const [busy, setBusy] = useState(false)
+  const { busy, run } = useSubmitGuard()
   const readOnly = !!found && !canEdit
   // SĐT đang gõ mới nhất — kết quả tra về muộn của số cũ thì bỏ.
   const latest = useRef('')
@@ -80,14 +82,11 @@ export function AddCustomerDialog({ open, initial, existing = null, canEdit = fa
     onDone({ customer: c, existed: true, source: 'ketoan', localSaved: false, message: `Đã chọn khách ${c.name} (${c.phone})` })
   }
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (busy) return
+  async function save() {
     if (found && !canEdit) return pick(found)
     if (found) {
       const check = validateEditCustomer(values)
       if (!check.ok) return setError({ field: check.field, message: check.message })
-      setBusy(true)
       setError(null)
       try {
         const r = await submitEdit(found.id, check.value)
@@ -95,29 +94,24 @@ export function AddCustomerDialog({ open, initial, existing = null, canEdit = fa
       } catch (err) {
         const details = (err as { details?: { field?: EditCustomerField } }).details
         setError({ field: details?.field, message: err instanceof Error ? err.message : String(err) })
-      } finally {
-        setBusy(false)
       }
       return
     }
     const check = validateNewCustomer(values)
     if (!check.ok) return setError({ field: check.field, message: check.message })
-    setBusy(true)
     setError(null)
     try {
       onDone(await submit(check.value))
     } catch (err) {
       const details = (err as { details?: { field?: NewCustomerField } }).details
       setError({ field: details?.field, message: err instanceof Error ? err.message : String(err) })
-    } finally {
-      setBusy(false)
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="sm:max-w-md">
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-3" aria-label={found ? 'Khách đã có' : 'Thêm khách'}>
+        <form onSubmit={(e) => { e.preventDefault(); void run(save) }} className="grid gap-3" aria-label={found ? 'Khách đã có' : 'Thêm khách'}>
           <DialogHeader>
             <DialogTitle>{found ? 'Khách đã có' : 'Thêm khách'}</DialogTitle>
             <DialogDescription>
@@ -153,19 +147,13 @@ export function AddCustomerDialog({ open, initial, existing = null, canEdit = fa
               {error.message}
             </p>
           )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-              Huỷ
-            </Button>
+          <FormActions busy={busy} onCancel={onClose} submitLabel={found ? (canEdit ? 'Lưu và chọn' : 'Chọn khách này') : 'Lưu khách'}>
             {found && canEdit && (
               <Button type="button" variant="outline" onClick={() => pick(found)} disabled={busy}>
                 Chọn, không sửa
               </Button>
             )}
-            <Button type="submit" disabled={busy}>
-              {busy ? 'Đang lưu…' : found ? (canEdit ? 'Lưu và chọn' : 'Chọn khách này') : 'Lưu khách'}
-            </Button>
-          </DialogFooter>
+          </FormActions>
         </form>
       </DialogContent>
     </Dialog>
