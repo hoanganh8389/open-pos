@@ -10,7 +10,8 @@ export function LineHeadCells() {
       <TableHead className="w-12">STT</TableHead>
       <TableHead>SKU</TableHead>
       <TableHead className="min-w-64">Tên sản phẩm</TableHead>
-      <TableHead className="w-24 text-right">SL</TableHead>
+      {/* [2026-12-16 11:20 PM Võ Hoàng] Ô SL rộng cố định — mũi tên tăng / giảm không che số (góp ý 16/12) (đóng góp) */}
+      <TableHead className="w-32 min-w-32 text-right">SL</TableHead>
       <TableHead className="w-28">ĐVT</TableHead>
       <TableHead className="text-right">Tồn</TableHead>
     </>

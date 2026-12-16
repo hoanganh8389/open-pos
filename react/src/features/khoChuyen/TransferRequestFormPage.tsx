@@ -308,7 +308,7 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
                       step={1}
                       max={maxQty(lines, l)}
                       aria-label={`Số lượng dòng ${i + 1}`}
-                      className="text-right"
+                      className="w-28 min-w-28 pr-1 text-right"
                       placeholder="0"
                       value={l.quantity}
                       onChange={(e) => setLines((ls) => setQty(ls, l.key, e.target.value))}
