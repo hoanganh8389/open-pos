@@ -17,5 +17,5 @@ export function useSubmitGuard() {
     }
   }
 
-  return { busy, run }
+  return { busy, run, isPending: () => pending.current }
 }

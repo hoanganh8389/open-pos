@@ -1,3 +1,4 @@
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 // [2026-11-25 Võ Hoàng] Phần dùng chung các màn kho: phân trang, nhãn trạng thái, hộp xác nhận (mật khẩu / lý do) (đóng góp)
 import { useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
@@ -62,9 +63,7 @@ export function AskDialog({
   onConfirm: (answer: AskAnswer) => Promise<unknown>
 }) {
   return (
-    <Dialog open={!!options} onOpenChange={(open) => !open && onClose()}>
-      {options && <AskBody key={options.title} options={options} onClose={onClose} onConfirm={onConfirm} />}
-    </Dialog>
+    options && <AskBody key={options.title} options={options} onClose={onClose} onConfirm={onConfirm} />
   )
 }
 
@@ -72,64 +71,64 @@ function AskBody({ options, onClose, onConfirm }: { options: AskOptions; onClose
   const [password, setPassword] = useState('')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { busy, run, isPending } = useSubmitGuard()
+  const close = () => { if (!isPending()) onClose() }
 
   async function submit() {
     if (options.passwordLabel && !password) {
       setError('Nhập mật khẩu để xác nhận.')
       return
     }
-    setBusy(true)
     setError('')
     try {
       await onConfirm({ password, reason: reason.trim() })
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Thao tác không thành công.')
-    } finally {
-      setBusy(false)
     }
   }
 
   return (
-    <DialogContent className="sm:max-w-md">
-      <DialogHeader>
-        <DialogTitle>{options.title}</DialogTitle>
-        <DialogDescription className="whitespace-pre-line">{options.message}</DialogDescription>
-      </DialogHeader>
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void submit()
-        }}
-      >
-        {options.reasonLabel && (
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="kho-ask-reason">{options.reasonLabel}</Label>
-            <Textarea id="kho-ask-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
-          </div>
-        )}
-        {options.passwordLabel && (
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="kho-ask-pass">{options.passwordLabel}</Label>
-            <Input id="kho-ask-pass" type="password" autoComplete="off" autoFocus placeholder="Nhập mật khẩu…" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </div>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            Quay lại
-          </Button>
-          <Button type="submit" variant={options.danger ? 'destructive' : 'default'} disabled={busy}>
-            {busy && <Loader2 className="animate-spin" />} {options.confirmLabel}
-          </Button>
-        </DialogFooter>
-      </form>
-    </DialogContent>
+    <Dialog open onOpenChange={(open) => { if (!open) close() }}>
+      <DialogContent className="sm:max-w-md" showCloseButton={!busy}>
+        <DialogHeader>
+          <DialogTitle>{options.title}</DialogTitle>
+          <DialogDescription className="whitespace-pre-line">{options.message}</DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void run(submit)
+          }}
+        >
+          {options.reasonLabel && (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="kho-ask-reason">{options.reasonLabel}</Label>
+              <Textarea id="kho-ask-reason" rows={2} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </div>
+          )}
+          {options.passwordLabel && (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="kho-ask-pass">{options.passwordLabel}</Label>
+              <Input id="kho-ask-pass" type="password" autoComplete="off" autoFocus placeholder="Nhập mật khẩu…" disabled={busy} value={password} onChange={(e) => setPassword(e.target.value)} />
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={close} disabled={busy}>
+              Quay lại
+            </Button>
+            <Button type="submit" variant={options.danger ? 'destructive' : 'default'} disabled={busy}>
+              {busy && <Loader2 className="animate-spin" />} {options.confirmLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
