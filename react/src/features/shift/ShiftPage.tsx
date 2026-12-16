@@ -184,7 +184,7 @@ function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport
           {mustReason ? 'Lý do vẫn chốt (bắt buộc)' : 'Ghi chú'}
           <Input aria-label="Ghi chú chốt ca" className="mt-1" value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
-        <Button variant={mustReason ? 'destructive' : 'default'} disabled={busy} onClick={() => void submit(close)}>
+        <Button variant={mustReason ? 'destructive' : 'default'} disabled={busy} onClick={() => void submit(async () => { await close() })}>
           {busy && <Loader2 className="animate-spin" />} {mustReason ? 'Vẫn chốt ca' : 'Chốt ca'}
         </Button>
         <StockExportButton by={s.cashier} />
