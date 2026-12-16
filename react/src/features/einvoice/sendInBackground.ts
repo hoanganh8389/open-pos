@@ -20,11 +20,19 @@ export type BackgroundSend = {
 
 export async function sendTaxInBackground(s: BackgroundSend): Promise<EinvoiceIssueResult> {
   const label = `Đơn ${s.order.code}`
-  // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110: đơn chờ kế toán phát hành (công tắc BH17) — máy bán không phát hành hoá đơn (đóng góp)
+  // [2026-12-16 02:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-129 (chốt 16/12): đơn chờ kế toán phát hành (công tắc BH17) — máy bán KHÔNG phát hành, chỉ lưu ngầm người mua + dòng bỏ
+  //   vào đơn; máy chủ chép sang hoá đơn chờ BH27 để kế toán phát hành đúng thông tin thu ngân đã điền (đóng góp)
   if (s.order.einvoiceHold) {
-    const message = 'Hoá đơn: kế toán phát hành sau — máy bán không phát hành đơn này.'
-    toast.info(`${label}: ${message}`)
-    return { ok: false, message }
+    try {
+      await api.post<Order>(`/pos/orders/${s.order.id}/invoice-buyer`, s.buyer, { idempotencyKey: uuidv7() })
+      const message = 'Đã lưu thông tin hoá đơn — kế toán phát hành sau.'
+      toast.info(`${label}: ${message}`)
+      return { ok: true, message, nothingToSend: true }
+    } catch (e) {
+      const message = `chưa lưu được thông tin hoá đơn — ${e instanceof ApiError ? e.message : 'lỗi mạng'}. Kế toán sửa người mua ở BH27 trước khi phát hành.`
+      toast.warning(`${label}: ${message}`)
+      return { ok: false, message }
+    }
   }
   // Người mua + dòng không gửi thuế lưu ở đơn PG (đi theo bản sao). Lỗi lưu không chặn phát hành (máy đã kiểm cùng luật).
   // Mở lại form khi Viettel từ chối: dùng đơn KÈM người mua vừa gõ (thử thật 19/11: đơn cũ trong tay → form mở lại trống trơn).

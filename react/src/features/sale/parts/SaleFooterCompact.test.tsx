@@ -83,3 +83,14 @@ describe('ô khách', () => {
     expect(screen.queryByText('Thu nợ khách')).toBeNull()
   })
 })
+
+// [2026-12-16 07:00 PM Võ Hoàng] NGHIEM-THU — NT-BH-129 (Ớt Chuông): không còn nút Hoá đơn (nháp); Tiền ship giữ (đóng góp)
+describe('NT-BH-129 — chân màn Ớt Chuông', () => {
+  it('không có nút Hoá đơn, vẫn có Tiền ship và Thanh toán', () => {
+    renderFooter({ ship: { value: undefined, disabled: false, onChange: vi.fn() } })
+    expect(screen.queryByTestId('invoice-draft-btn')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Hoá đơn/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /Không ship/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Thanh toán/ })).toBeTruthy()
+  })
+})
