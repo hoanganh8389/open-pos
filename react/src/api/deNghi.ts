@@ -1,7 +1,7 @@
 // [2026-11-25 Võ Hoàng] API WP của form tạo / sửa đề nghị chuyển kho (thay trang pos-transfer-request-create) (đóng góp)
 import type { components } from './schema'
 import { wpRest } from './wpRest'
-import { deNghiReady, dnOptions, dnProducts, dnSave } from './deNghiKetoan'
+import { deNghiReady, dnLots, dnOptions, dnProducts, dnSave, type LoTon } from './deNghiKetoan'
 
 // REST tgs_pos (namespace tgs-pos/v1, TGS_POS_De_Nghi_Rest) — mỗi đường chạy ĐÚNG handler AJAX cũ tgs_pos_poa_* của trang cũ (cùng
 // kiểm tra: chi nhánh nhận, dòng hợp lệ, hạn dùng, kiểm lại tồn; chỉ sửa phiếu của shop lập hôm nay còn chờ duyệt), trả
@@ -28,6 +28,8 @@ export const deNghi = {
       : wpRest<{ rows: RequestProduct[] }>('/transfer-requests/products', { query: { query, limit: 20 }, signal }).then((r) => r.rows ?? []),
   customers: (q: string, signal?: AbortSignal) =>
     wpRest<{ rows: RequestCustomer[] }>('/transfer-requests/customers', { query: { q }, signal }).then((r) => r.rows ?? []),
+  /** NT-BH-131: lô còn tồn theo mã (nối kế toán); chưa nối kế toán → không có (chỉ Tự động). */
+  lots: (skus: readonly string[], signal?: AbortSignal): Promise<Map<string, LoTon[]>> => (deNghiReady() ? dnLots(skus, signal) : Promise.resolve(new Map())),
   /** `editId` > 0: sửa phiếu đó (POST /transfer-requests/{id}); 0: tạo phiếu mới. */
   save: (editId: number, body: RequestInput) =>
     deNghiReady() ? dnSave(editId, body) : wpRest<RequestSaved>(editId > 0 ? `/transfer-requests/${editId}` : '/transfer-requests', { method: 'POST', body }),
