@@ -28,6 +28,8 @@ import {
   pickProduct, qtyOf, requestInput, resolveBranch, setQty, setUnit, sortByStock, stockOf, submitProblem, type FormHeader, type FormLine,
 } from './requestForm'
 import { TransferRequestImportDialog } from './TransferRequestImportDialog'
+// [2026-12-17 10:00 AM Võ Hoàng] NGHIEM-THU — NT-BH-131: ô Lô (tự lấy hạn gần trước / Chọn lô), không gõ tay (đóng góp)
+import { LoCell } from './ChonLo'
 
 // Như trang cũ (templates/front/pos-transfer-request.php): chi nhánh gửi (nguồn) + nhân viên (chỉ đọc), gửi tới chi nhánh (gõ mã /
 // tên, chọn từ gợi ý), khách hàng (tìm danh bạ toàn quốc từ 2 ký tự), lý do xuất (mặc định XCKho), ghi chú; tìm sản phẩm (SKU /
@@ -148,6 +150,9 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
   const save = useSaveTransferRequest(editId)
   const [head, setHead] = useState<FormHeader>(initial.header)
   const [lines, setLines] = useState<FormLine[]>(initial.lines)
+  // NT-BH-131: lô còn tồn theo các mã trên phiếu (hạn gần trước).
+  const loSkus = [...new Set(lines.map((l) => l.sku.trim()).filter(Boolean))].sort()
+  const lots = useQuery({ queryKey: ['de-nghi-lots', loSkus.join(',')], queryFn: ({ signal }) => deNghi.lots(loSkus, signal), enabled: loSkus.length > 0, staleTime: 30_000 })
   const [allowDup, setAllowDup] = useState(true)
   const [importOpen, setImportOpen] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -273,13 +278,12 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
               <TableHead className="text-right">Đơn giá</TableHead>
               <TableHead className="text-right">Thành tiền</TableHead>
               <TableHead className="min-w-36">Ghi chú</TableHead>
-              <TableHead className="w-28">Số lô</TableHead>
-              <TableHead className="w-36">Hạn dùng</TableHead>
+              <TableHead className="min-w-72">Lô</TableHead>
               <TableHead className="w-16" />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {lines.length === 0 && <EmptyRow colSpan={12}>Chưa có sản phẩm. Hãy tìm sản phẩm ở ô tìm kiếm phía trên.</EmptyRow>}
+            {lines.length === 0 && <EmptyRow colSpan={11}>Chưa có sản phẩm. Hãy tìm sản phẩm ở ô tìm kiếm phía trên.</EmptyRow>}
             {lines.map((l, i) => {
               const patch = (p: Partial<FormLine>) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, ...p } : x)))
               return (
@@ -314,10 +318,7 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
                     <Input aria-label={`Ghi chú dòng ${i + 1}`} placeholder="Ghi chú" value={l.note} onChange={(e) => patch({ note: e.target.value })} />
                   </TableCell>
                   <TableCell>
-                    <Input aria-label={`Số lô dòng ${i + 1}`} placeholder="Số lô" maxLength={100} value={l.lot_no} onChange={(e) => patch({ lot_no: e.target.value })} />
-                  </TableCell>
-                  <TableCell>
-                    <Input aria-label={`Hạn dùng dòng ${i + 1}`} type="date" value={l.exp_date} onChange={(e) => patch({ exp_date: e.target.value })} />
+                    <LoCell sku={l.sku} name={l.name} lots={lots.data?.get(l.sku.trim())} value={{ lot_no: l.lot_no, exp_date: l.exp_date }} onChange={(v) => patch(v)} label={`Chọn lô dòng ${i + 1}`} />
                   </TableCell>
                   <TableCell className="text-center">
                     <Button type="button" size="xs" variant="ghost" className="text-destructive" aria-label={`Xóa dòng ${i + 1}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
