@@ -1,3 +1,4 @@
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2, Printer } from 'lucide-react'
@@ -106,7 +107,7 @@ function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport
   const [counted, setCounted] = useState<number | undefined>()
   const [note, setNote] = useState('')
   const [key] = useState(uuidv7)
-  const [busy, setBusy] = useState(false)
+  const { busy, run: submit } = useSubmitGuard()
   const refresh = useRefreshAfterShift()
   const force = s.blockers.length > 0
   // [2026-12-09 11:43 PM Võ Hoàng] NGHIEM-THU — NT-BH-112 (W-11): máy còn đơn bán lúc mất mạng chưa gửi về kế toán → chặn như
@@ -129,7 +130,6 @@ function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport
   async function close() {
     if (counted === undefined) return toast.error('Nhập số tiền mặt đếm được trong két.')
     if (mustReason && !note.trim()) return toast.error(force ? 'Còn việc dở trong ca: ghi lý do vẫn chốt.' : 'Còn đơn mất mạng chưa gửi: gửi bù trước, hoặc ghi lý do vẫn chốt.')
-    setBusy(true)
     try {
       const text = pending.count ? fallbackCloseNote(pending, note, formatVnd) : note.trim()
       const body = { shiftId: s.id, countedCash: counted, ...(force ? { force: true } : {}), ...(text ? { note: text } : {}) }
@@ -138,8 +138,6 @@ function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport
       onClosed(data)
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Không chốt được ca, thử lại.')
-    } finally {
-      setBusy(false)
     }
   }
 
@@ -186,7 +184,7 @@ function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport
           {mustReason ? 'Lý do vẫn chốt (bắt buộc)' : 'Ghi chú'}
           <Input aria-label="Ghi chú chốt ca" className="mt-1" value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
-        <Button variant={mustReason ? 'destructive' : 'default'} disabled={busy} onClick={() => void close()}>
+        <Button variant={mustReason ? 'destructive' : 'default'} disabled={busy} onClick={() => void submit(close)}>
           {busy && <Loader2 className="animate-spin" />} {mustReason ? 'Vẫn chốt ca' : 'Chốt ca'}
         </Button>
         <StockExportButton by={s.cashier} />
@@ -197,20 +195,17 @@ function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport
 
 /** NT-BH-011: Excel tồn kho cửa hàng — bấm lúc chốt ca (trước hoặc sau khi chốt). */
 function StockExportButton({ by }: { by: string }) {
-  const [busy, setBusy] = useState(false)
+  const { busy, run: submit } = useSubmitGuard()
   async function run() {
-    setBusy(true)
     try {
       const n = await exportShiftStock(by)
       toast.success(n ? `Đã xuất tồn kho ${n} mặt hàng.` : 'Cửa hàng không còn mặt hàng nào tồn.')
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Không xuất được tồn kho, thử lại.')
-    } finally {
-      setBusy(false)
     }
   }
   return (
-    <ExportButton size="default" busy={busy} onClick={() => void run()}>
+    <ExportButton size="default" busy={busy} onClick={() => void submit(run)}>
       Xuất tồn kho cuối ca
     </ExportButton>
   )
@@ -247,18 +242,15 @@ function ReportView({ report, onDone }: { report: ShiftReport; onDone: () => voi
 function OpenForm() {
   const [cash, setCash] = useState<number | undefined>(0)
   const [key] = useState(uuidv7)
-  const [busy, setBusy] = useState(false)
+  const { busy, run: submit } = useSubmitGuard()
   const refresh = useRefreshAfterShift()
   async function open() {
-    setBusy(true)
     try {
       await request('/pos/shifts/open', { method: 'POST', body: { openingCash: cash ?? 0 }, idempotencyKey: key })
       await refresh()
       toast.success('Đã mở ca mới.')
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Không mở được ca, thử lại.')
-    } finally {
-      setBusy(false)
     }
   }
   return (
@@ -268,7 +260,7 @@ function OpenForm() {
         Tiền đầu ca
         <NumberCell aria-label="Tiền đầu ca" format="money" className="mt-1 w-40" value={cash} onCommit={setCash} />
       </label>
-      <Button disabled={busy} onClick={() => void open()}>
+      <Button disabled={busy} onClick={() => void submit(open)}>
         Mở ca
       </Button>
     </div>
