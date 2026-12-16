@@ -69,3 +69,30 @@ Mã d2eaab33094f4b70a51f86e10e1c9cafe02a7308, bản build 1f5a077ebde980fe537ba3
 [GitHub Actions 49501246451](https://github.com/hoanganh8389/open-pos/actions/runs/49501246451) nhận push lên dev. Job check 152391984826 bị GitHub chặn trước bước đầu tiên vì tài khoản bị khóa do billing, package bị bỏ qua. Xác nhận bằng gh api repos/hoanganh8389/open-pos/check-runs/152391984826/annotations và actions/jobs/152391984826 (steps rỗng). Chờ chủ tài khoản xử lý thanh toán. Chưa nghiệm thu CI từ xa.
 
 Windows cục bộ chạy build-release.ps1 trên bản sao workspace kèm dist hybrid. tar -tf kiểm tra 680 mục, đủ bootstrap và manifest, không có dashboard, docs/view-framework, Git hoặc mã nguồn React. SHA-256 của bản ZIP thử 8FEB6109352F77200CB3189533008CAF26BC4BD49220762C23BF973EFEC1AF1B.
+
+## Đối soát POS-18 và cấu hình dev · 16/12/2026
+
+Ca trong react/src/api/orders.test.ts gửi hai request đồng thời với cùng ID đơn, khóa và payload. Kỳ vọng hai phản hồi cùng đơn, đúng một replay và tồn giảm một lần. Các ca cùng tệp tiếp tục bao phủ đổi payload, mất phản hồi sau ghi, IN_PROGRESS, đổi chi nhánh và hết phiên. Chạy trên MSW.
+
+Để nghiệm thu staging cần tenant thử được phép ghi, hai chi nhánh, một kho cho mỗi chi nhánh, một SKU thử có giá và thuế, người dùng bán hàng và người dùng đối soát chỉ đọc. Ghi lại ID đơn, khóa, mã yêu cầu, doc_ref, chi nhánh, kho, tổng tiền, giảm giá, thuế, đã thu và công nợ. So với chứng từ và ledger theo doc_ref, đối chiếu chênh lệch tồn trước và sau, kiểm tra số chứng từ và số bút toán sau replay. Thử hoàn và hủy trên cùng tập dữ liệu rồi đối chiếu bút toán đảo riêng. Giữ POS-18 BLOCKED đến khi có bằng chứng kết nối thật.
+
+GitHub API báo dev protected=false và không có rule áp dụng vào lúc kiểm tra. Lượt 49501478530 thất bại trước khi runner chạy. Khi billing được xử lý, đề xuất required checks check và package cho PR vào main và xác nhận job trên dev. Chỉ chủ repo quyết định áp dụng branch protection.
+
+## Truy vết bốn JS còn lại · 16/12/2026
+
+| Tệp | Bằng chứng | Việc còn thiếu |
+|---|---|---|
+| assets/js/ajax.js | Không tìm thấy đường dẫn tệp trong nguồn đã theo dõi | Kiểm tra enqueue ngoài plugin và trình duyệt trên màn cũ |
+| assets/js/gift-product-functions.js | Khai báo dạng đoạn phương thức để chèn vào pos-tailwind.js. Tìm thấy một chú thích trong pos-mobile-flow.js | Kiểm tra trình ghép file, bản phân phối và các trình tải bên ngoài |
+| assets/js/tgs-barcode-scanner.js | TGSBarcodeScanner chỉ xuất hiện trong chính tệp ở assets/js | Kiểm thử camera iPhone trên các trang WordPress còn dùng |
+| assets/js/tgs-pos-lot-handler.js | Không tìm thấy tải trực tiếp theo tên tệp trong mã đã theo dõi | Kiểm tra chọn lô ở trang POS cũ và plugin bên cạnh |
+
+Giữ bốn mục ở UNKNOWN trong khi chưa có bằng chứng ngoài mã nguồn.
+
+## Kiểm thử đợt đơn hàng và tồn kho
+
+Nguồn f625648998da34f2d56aa5b4c5511fa459898e83, build f572004a8adf7fafe16cbf168c58e439ed5d69b3. npm run check đạt 1241/1241 ca và kiểm tra 305 module. npm run e2e -- --workers=3 đạt 52/52, gồm sắp xếp đơn bằng bàn phím trước khi lọc và mở chi tiết hoàn hàng. npm run e2e:wp đạt 1/1. npm run build:hybrid đạt, 132 mục manifest có asset tương ứng. Vite vẫn cảnh báo chunk lớn. WordPress REST 268/268 là mốc trước.
+
+Ca sắp xếp tồn kiểm tra tăng, giảm, khôi phục thứ tự và tổng giữ nguyên. Ca gửi đơn đồng thời xác nhận một replay và trừ tồn một lần trên MSW. Chưa có kết quả staging cho POS-18. Không mở lại mục VERIFIED, không thay đổi điểm nghiệm thu.
+
+Đóng ZIP từ Git archive của f572004a cùng dashboard cục bộ để thử bỏ qua khi đóng gói. tar -tf xác nhận 640 mục, có bootstrap và manifest, loại tài liệu dashboard và mã nguồn React.

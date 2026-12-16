@@ -1,19 +1,19 @@
 # Theo dõi POS
 
-- Ngày: 2026-12-15
-- Mốc: 1f5a077ebde980fe537ba39856f3c7be05db01fc
+- Ngày: 2026-12-16
+- Mốc: f572004a8adf7fafe16cbf168c58e439ed5d69b3
 - Pha: 4
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: ?
 - API đã xác minh: ?
-- Vitest: 1240/1240
+- Vitest: 1241/1241
 - REST multisite: 268/268
 - E2E React: 52/52
 - E2E WP giả lập: 1/1
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Đối soát giao dịch staging, chạy lại CI trên dev sau khi chủ tài khoản xử lý billing và xác định consumer của 4 tệp JS còn lại. Kiểm tra tiếp bảng đơn hàng và báo cáo tồn kho.
+- Tiếp theo: Hoàn thiện kiểm kê dialog và sheet, chuyển cơ chế sắp xếp sang sổ kho và tiếp tục test đối soát staging khi có tenant thử.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

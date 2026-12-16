@@ -1,5 +1,5 @@
 # Scoreboard
-2026-12-15 · Phase 4 · 1f5a077ebde980fe537ba39856f3c7be05db01fc · hybrid · kiểm thử cục bộ
+2026-12-16 · Phase 4 · f572004a8adf7fafe16cbf168c58e439ed5d69b3 · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72
@@ -12,7 +12,7 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 - Bảng báo cáo dùng chung · 100.0% · 5/5
 - Legacy đã bỏ · Chưa đo
 - API đã xác minh · Chưa đo
-- Vitest · 100.0% · 1240/1240
+- Vitest · 100.0% · 1241/1241
 - E2E React · 100.0% · 52/52
 - E2E WP giả lập · 100.0% · 1/1
 - REST multisite · 100.0% · 268/268
@@ -31,4 +31,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Đối soát giao dịch staging, chạy lại CI trên dev sau khi chủ tài khoản xử lý billing và xác định consumer của 4 tệp JS còn lại. Kiểm tra tiếp bảng đơn hàng và báo cáo tồn kho.
+Hoàn thiện kiểm kê dialog và sheet, chuyển cơ chế sắp xếp sang sổ kho và tiếp tục test đối soát staging khi có tenant thử.

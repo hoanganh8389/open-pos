@@ -38,3 +38,7 @@ Tách từ ReportGrid đang có. Năm màn DailySalesPage, CategorySalesPage, Sa
 GridColumn.value cung cấp giá trị hiển thị, sortValue tùy chọn dùng cho ngày nguồn. Nút tiêu đề cho phép nhấn Enter hoặc click để tăng, giảm rồi về thứ tự ban đầu. aria-sort biểu thị hướng. Giá trị số xếp theo số, chữ theo tiếng Việt. Các hàng đồng hạng giữ thứ tự. Khi máy chủ phân trang, chỉ sắp xếp trang đang xem. Tổng toàn kỳ lấy từ máy chủ, lọc theo cột thì tính lại trên các hàng khớp của trang. Excel tải các trang theo giới hạn cũ, dùng chung gridRows rồi xuất. useSubmitGuard ngăn gửi yêu cầu xuất lần nữa trong lúc chạy.
 
 ARCH-2 tăng 8 lên 9 vì đã tách bảng khỏi module báo cáo và kiểm tra lại cả năm màn. Chưa tăng điểm loại bỏ legacy.
+
+### Đơn hàng và tồn kho · 16/12/2026
+
+OrdersPage và StockReportPage dùng chung GridSortHeader, useGridSort và sortRows với DataGrid. Phần thân, dữ liệu lọc và tổng nghiệp vụ vẫn thuộc từng màn. Đơn hàng giữ thanh toán dạng chọn chính xác, cột Bán tiếp, mở chi tiết và quy tắc loại đơn kế toán khỏi tổng. Tồn kho giữ tách đơn vị bán và phần lẻ. Cột này không hỗ trợ sắp xếp vì các hàng có thể khác quy cách. Bảng và Excel đầy đủ dùng cùng thứ tự đang xem. Danh sách route đầu tiên nằm trong VIEWS.md.
