@@ -10,6 +10,8 @@ import { localBusinessDate } from '@/features/checkout/checkout'
 import { useSellNext } from '@/features/sale/useSellNext'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { distinctValues, filterByColumns, type ColumnFilters } from '@/shared/table/columnFilter'
+import { GridSortHeader } from '@/shared/table/GridSortHeader'
+import { sortRows, useGridSort } from '@/shared/table/grid'
 import { ColumnFilterInput, ColumnFilterSelect } from '@/shared/table/ColumnFilterInput'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, DateRange, EmptyRow, PageShell, Select } from '@/shared/ui/page'
@@ -31,6 +33,20 @@ function debtText(debt: number) {
 }
 const debtClass = (debt: number) => (debt > 0 ? 'text-destructive font-medium' : debt < 0 ? 'text-success' : 'text-muted-foreground')
 
+const sortColumns = [
+  { key: 'code', value: (r: OrderRow) => r.code },
+  { key: 'customer', value: (r: OrderRow) => r.customerName },
+  { key: 'phone', value: (r: OrderRow) => r.phone },
+  { key: 'payment', value: (r: OrderRow) => r.payment },
+  { key: 'total', value: (r: OrderRow) => r.total },
+  { key: 'paid', value: (r: OrderRow) => r.paid },
+  { key: 'debt', value: (r: OrderRow) => r.debt },
+  { key: 'items', value: (r: OrderRow) => r.items },
+  { key: 'created', value: (r: OrderRow) => Date.parse(r.order.createdAt) },
+  { key: 'staff', value: (r: OrderRow) => r.staff },
+  { key: 'source', value: (r: OrderRow) => r.source },
+]
+
 export default function OrdersPage() {
   const today = localBusinessDate()
   const [f, setF] = useState<Omit<OrderFilters, 'page' | 'q'>>({ from: today, to: today })
@@ -42,8 +58,9 @@ export default function OrdersPage() {
   const sources = useMemo(() => boot.data?.saleSources ?? [], [boot.data])
   const methods = useMemo(() => boot.data?.paymentMethods ?? [], [boot.data])
 
+  const { sort, onSort } = useGridSort()
   const all = useMemo(() => (list.data?.orders ?? []).map((o) => orderRow(o, { methods, sources })), [list.data, methods, sources])
-  const rows = useMemo(() => filterByColumns(all, ORDER_FILTER_COLUMNS, cols), [all, cols])
+  const rows = useMemo(() => sortRows(filterByColumns(all, ORDER_FILTER_COLUMNS, cols), sortColumns, sort), [all, cols, sort])
   const payments = useMemo(() => distinctValues(all, (r) => r.payment), [all])
   const sums = orderSums(rows)
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
@@ -107,17 +124,17 @@ export default function OrdersPage() {
           <TableHeader>
             <TableRow>
               <TableHead className="w-12 text-center">STT</TableHead>
-              <TableHead>Mã đơn</TableHead>
-              <TableHead>Khách hàng</TableHead>
-              <TableHead>SĐT</TableHead>
-              <TableHead>Thanh toán</TableHead>
-              <TableHead className="text-right">Tổng tiền</TableHead>
-              <TableHead className="text-right">Đã thu</TableHead>
-              <TableHead className="text-right">Nợ</TableHead>
-              <TableHead className="text-right">Số món</TableHead>
-              <TableHead>Ngày tạo</TableHead>
-              <TableHead>Nhân viên</TableHead>
-              <TableHead>Nguồn bán</TableHead>
+              <GridSortHeader column="code" sort={sort} onSort={onSort}>Mã đơn</GridSortHeader>
+              <GridSortHeader column="customer" sort={sort} onSort={onSort}>Khách hàng</GridSortHeader>
+              <GridSortHeader column="phone" sort={sort} onSort={onSort}>SĐT</GridSortHeader>
+              <GridSortHeader column="payment" sort={sort} onSort={onSort}>Thanh toán</GridSortHeader>
+              <GridSortHeader column="total" sort={sort} onSort={onSort} className="text-right">Tổng tiền</GridSortHeader>
+              <GridSortHeader column="paid" sort={sort} onSort={onSort} className="text-right">Đã thu</GridSortHeader>
+              <GridSortHeader column="debt" sort={sort} onSort={onSort} className="text-right">Nợ</GridSortHeader>
+              <GridSortHeader column="items" sort={sort} onSort={onSort} className="text-right">Số món</GridSortHeader>
+              <GridSortHeader column="created" sort={sort} onSort={onSort}>Ngày tạo</GridSortHeader>
+              <GridSortHeader column="staff" sort={sort} onSort={onSort}>Nhân viên</GridSortHeader>
+              <GridSortHeader column="source" sort={sort} onSort={onSort}>Nguồn bán</GridSortHeader>
               <TableHead className="sticky right-0 bg-card text-center">Bán tiếp</TableHead>
             </TableRow>
             <TableRow className="hover:bg-transparent">

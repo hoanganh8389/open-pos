@@ -26,6 +26,10 @@ test.describe('màn sau bán', () => {
   test('đơn có quà: danh sách đơn → chi tiết có bill Z → hoàn 1 lon → lịch sử hoàn, tổng quan trừ tiền hoàn', async ({ page }) => {
     const code = await sellBiomilWithGift(page)
     await nav(page, 'Đơn hàng')
+    const sort = page.getByRole('button', { name: 'Tổng tiền', exact: true })
+    await sort.press('Enter')
+    await expect(page.getByRole('columnheader', { name: 'Tổng tiền' })).toHaveAttribute('aria-sort', 'ascending')
+    await page.getByLabel('Lọc mã đơn').fill(code)
     await page.getByRole('row').filter({ hasText: code }).click()
     const detail = page.getByRole('dialog', { name: `Đơn ${code}` })
     await expect(detail.getByRole('region', { name: 'Bill Z' })).toContainText(`${code}Z`)

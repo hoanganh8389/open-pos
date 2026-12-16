@@ -50,10 +50,17 @@ export function footerValue<T>(c: GridColumn<T>, rows: readonly T[], sums?: Read
 
 export type GridSort = { key: string; direction: 'ascending' | 'descending' } | null
 
+type SortColumn<T> = Pick<GridColumn<T>, 'key' | 'value' | 'sortValue'>
+
+export function useGridSort() {
+  const [sort, setSort] = useState<GridSort>(null)
+  return { sort, onSort: (key: string) => setSort(current => nextSort(current, key)) }
+}
+
 const collator = new Intl.Collator('vi', { numeric: true, sensitivity: 'accent' })
 
 /** Work on a copy. Equal values keep their original order in both directions. */
-export function sortRows<T>(rows: readonly T[], columns: readonly GridColumn<T>[], sort: GridSort) {
+export function sortRows<T>(rows: readonly T[], columns: readonly SortColumn<T>[], sort: GridSort) {
   const column = sort && columns.find(c => c.key === sort.key)
   if (!column || !sort) return rows
   const value = column.sortValue ?? column.value
@@ -83,7 +90,7 @@ export function gridRows<T>(rows: readonly T[], columns: readonly GridColumn<T>[
 /** Lọc theo cột trên các dòng của trang đang xem. */
 export function useGridFilter<T>(rows: readonly T[], columns: readonly GridColumn<T>[]) {
   const [filters, setFilters] = useState<ColumnFilters>({})
-  const [sort, setSort] = useState<GridSort>(null)
+  const { sort, onSort } = useGridSort()
   const shown = useMemo(
     () => gridRows(rows, columns, filters, sort),
     [rows, filters, columns, sort],
@@ -91,7 +98,7 @@ export function useGridFilter<T>(rows: readonly T[], columns: readonly GridColum
   const filtering = columns.some(c => filters[c.key]?.trim())
   return {
     shown, filters, filtering, sort,
-    onSort: (key: string) => setSort(current => nextSort(current, key)),
+    onSort,
     setFilter: (key: string, value: string) => setFilters((f) => ({ ...f, [key]: value })),
   }
 }

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
@@ -6,6 +6,7 @@ import type { ColumnFilters } from '@/shared/table/columnFilter'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
 import { DataTable, EmptyRow } from '@/shared/ui/page'
 import { cellText, fmt, footerValue, isNumeric, type GridColumn, type GridSort } from './grid'
+import { GridSortHeader } from './GridSortHeader'
 
 // Bảng lưới chung của các báo cáo bán hàng (POS cũ: pos-smart-grid): STT, hàng lọc dưới tiêu đề, chân bảng tổng.
 // NT-BH-043: máy chủ chia trang (500 dòng / trang) — STT nối tiếp qua các trang; chân bảng = tổng của CẢ khoảng lọc (meta.sums);
@@ -70,19 +71,11 @@ export function DataGrid<T extends { key: string }>({
           <TableRow>
             <TableHead className="w-12 text-center">STT</TableHead>
             {columns.map((c) => {
-              const direction = sort?.key === c.key ? sort.direction : undefined
-              const Icon = direction === 'ascending' ? ArrowUp : direction === 'descending' ? ArrowDown : ArrowUpDown
               return (
-                <TableHead key={c.key} scope="col" aria-sort={direction} className={cn('whitespace-nowrap', isNumeric(c) && 'text-right')}>
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 rounded hover:underline focus-visible:ring-2"
-                    onClick={() => onSort(c.key)}
-                  >
-                    {c.label}
-                    <Icon className="size-3.5" aria-hidden="true" />
-                  </button>
-                </TableHead>
+                <GridSortHeader key={c.key} column={c.key} sort={sort} onSort={onSort}
+                  className={cn('whitespace-nowrap', isNumeric(c) && 'text-right')}>
+                  {c.label}
+                </GridSortHeader>
               )
             })}
           </TableRow>

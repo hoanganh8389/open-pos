@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react'
 import { ClipboardCheck, ListChecks } from 'lucide-react'
 import { toast } from 'sonner'
-import { khoTonXuat, type MovedItem } from '@/api/khoTonXuat'
+import { khoTonXuat, type MovedItem, type StockRow } from '@/api/khoTonXuat'
 import { useStockReport } from '@/api/hooks/khoTonXuat'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,8 @@ import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } f
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { filterByColumns, type ColumnFilters } from '@/shared/table/columnFilter'
+import { GridSortHeader } from '@/shared/table/GridSortHeader'
+import { sortRows, useGridSort } from '@/shared/table/grid'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, DateRange, EmptyRow, PageShell } from '@/shared/ui/page'
@@ -28,6 +30,18 @@ import {
 // kiểm), "Xuất đầy đủ" (mọi cột). Thêm: lọc từng cột ngay trên máy (như các màn React khác). Cây nhóm nhiều cấp của trang cũ hiện
 // thành danh sách phẳng (đường dẫn nhóm ghi kèm), ô "SL theo ĐVT bán" giữ cách tách số / ĐVT / phần lẻ.
 
+const sortColumns = [
+  { key: 'sku', value: (r: StockRow) => r.sku },
+  { key: 'name', value: (r: StockRow) => r.name },
+  { key: 'alias', value: (r: StockRow) => r.alias ?? '' },
+  { key: 'qty', value: (r: StockRow) => Number(r.qty) },
+  { key: 'price', value: (r: StockRow) => r.price ?? '' },
+  { key: 'transit', value: (r: StockRow) => r.in_transit ?? '' },
+  { key: 'max', value: (r: StockRow) => r.max ?? '' },
+  { key: 'need', value: (r: StockRow) => r.need ?? '' },
+  { key: 'unit', value: (r: StockRow) => r.unit },
+]
+
 type Special = { items: Record<string, MovedItem>; from: string; to: string }
 
 export default function StockReportPage() {
@@ -39,12 +53,13 @@ export default function StockReportPage() {
   const [busy, setBusy] = useState<'special' | 'stocktake' | null>(null)
   const [cols, setCols] = useState<ColumnFilters>({})
 
+  const { sort, onSort } = useGridSort()
   const all = useMemo(() => report.data?.rows ?? [], [report.data])
   const options = useMemo(() => groupOptions(all), [all])
   const chosen = useMemo(() => groups.filter((g) => options.some((o) => o.name === g)), [groups, options])
   const rows = useMemo(
-    () => filterByColumns(filterStock(all, chosen, special?.items ?? null), STOCK_FILTER_COLUMNS, cols),
-    [all, chosen, special, cols],
+    () => sortRows(filterByColumns(filterStock(all, chosen, special?.items ?? null), STOCK_FILTER_COLUMNS, cols), sortColumns, sort),
+    [all, chosen, special, cols, sort],
   )
   const totals = useMemo(() => stockTotals(rows), [rows])
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
@@ -174,17 +189,17 @@ export default function StockReportPage() {
             <TableHeader>
               <TableRow>
                 <TableHead className="w-12 text-right">STT</TableHead>
-                <TableHead>Mã hàng</TableHead>
-                <TableHead>Tên hàng</TableHead>
-                <TableHead>Alias</TableHead>
-                <TableHead className="text-right" title="Tồn tính theo đơn vị NHỎ NHẤT (hộp, lon, gói…) — cùng đơn vị với cột ĐVT CB">Số lượng (ĐVT nhỏ nhất)</TableHead>
+                <GridSortHeader column="sku" sort={sort} onSort={onSort}>Mã hàng</GridSortHeader>
+                <GridSortHeader column="name" sort={sort} onSort={onSort}>Tên hàng</GridSortHeader>
+                <GridSortHeader column="alias" sort={sort} onSort={onSort}>Alias</GridSortHeader>
+                <GridSortHeader column="qty" sort={sort} onSort={onSort} className="text-right" title="Tồn tính theo đơn vị NHỎ NHẤT (hộp, lon, gói…) — cùng đơn vị với cột ĐVT CB">Số lượng (ĐVT nhỏ nhất)</GridSortHeader>
                 <TableHead title="Tồn quy ra đơn vị BÁN chính — phần không đủ 1 đơn vị bán ghi là lẻ theo đơn vị nhỏ nhất">SL theo ĐVT bán</TableHead>
                 {/* [2026-11-28 Võ Hoàng] POS chỉ hiện tồn và giá bán — bỏ Thành tiền (tồn × giá) và mọi đơn giá giao dịch (có thể là giá nhập) (đóng góp) */}
-                <TableHead className="text-right" title="Giá bán theo bảng giá của cửa hàng, tính cho 1 ĐVT nhỏ nhất">Giá bán</TableHead>
-                <TableHead className="text-right">SL đi đường</TableHead>
-                <TableHead className="text-right">Tồn max</TableHead>
-                <TableHead className="text-right">SL cần nhập</TableHead>
-                <TableHead>ĐVT CB</TableHead>
+                <GridSortHeader column="price" sort={sort} onSort={onSort} className="text-right" title="Giá bán theo bảng giá của cửa hàng, tính cho 1 ĐVT nhỏ nhất">Giá bán</GridSortHeader>
+                <GridSortHeader column="transit" sort={sort} onSort={onSort} className="text-right">SL đi đường</GridSortHeader>
+                <GridSortHeader column="max" sort={sort} onSort={onSort} className="text-right">Tồn max</GridSortHeader>
+                <GridSortHeader column="need" sort={sort} onSort={onSort} className="text-right">SL cần nhập</GridSortHeader>
+                <GridSortHeader column="unit" sort={sort} onSort={onSort}>ĐVT CB</GridSortHeader>
               </TableRow>
               <TableRow className="hover:bg-transparent">
                 <TableHead />

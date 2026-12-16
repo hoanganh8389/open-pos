@@ -60,7 +60,19 @@ describe('Báo cáo tồn kho', () => {
     page(<StockReportPage />)
     expect(await screen.findByText('Biomil Plus 1 400g')).toBeTruthy()
     expect(screen.getByText('3 mặt hàng')).toBeTruthy()
-    expect(screen.getByText('Tổng cộng')).toBeTruthy()
+    const header = screen.getByRole('button', { name: 'Số lượng (ĐVT nhỏ nhất)' })
+    const quantities = () => screen.getAllByRole('row').slice(2, -1).map(row =>
+      Number(within(row).getAllByRole('cell')[4]?.textContent?.replaceAll('.', '').replace(',', '.')),
+    )
+    const before = quantities()
+    const footer = screen.getByText('Tổng cộng').closest('tr')?.textContent
+    fireEvent.click(header)
+    expect(quantities()).toEqual([...before].sort((a, b) => a - b))
+    fireEvent.click(header)
+    expect(quantities()).toEqual([...before].sort((a, b) => b - a))
+    expect(screen.getByText('Tổng cộng').closest('tr')?.textContent).toBe(footer)
+    fireEvent.click(header)
+    expect(quantities()).toEqual(before)
     // ô SL theo ĐVT bán tách số / ĐVT
     expect(screen.getByTitle('25 - Lốc_4').textContent).toBe('25 - Lốc_4')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn nhóm Sữa bột' }))

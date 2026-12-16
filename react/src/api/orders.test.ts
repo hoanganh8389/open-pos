@@ -263,3 +263,18 @@ it('stops replay if the active branch changes while waiting', async () => {
     useSession.setState({ branchCode })
   }
 })
+
+it('reconciles two concurrent identical requests without reserving stock twice', async () => {
+  const product = productWithStock(5)
+  const before = (await stockOf(product.sku)).available
+  const draft = draftFor(product, 1)
+  const key = uuidv7()
+  const attempts = await Promise.all([
+    submitOrder(draft, key, { retryDelaysMs: NO_WAIT }),
+    submitOrder(draft, key, { retryDelaysMs: NO_WAIT }),
+  ])
+  expect(attempts.map(result => result.order.id)).toEqual([draft.id, draft.id])
+  expect(attempts.filter(result => result.replayed)).toHaveLength(1)
+  expect(db.orders.size).toBe(1)
+  expect((await stockOf(product.sku)).available).toBe(before - 1)
+})
