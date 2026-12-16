@@ -249,11 +249,13 @@ final class TGS_POS_Ketoan_Events
         }
         wp_set_current_user($actor);
         try {
-            $opts = ['customer_override' => self::einvoice_buyer((array) ($data['buyer'] ?? [])), 'excluded_item_ids' => [], 'force_under24' => true];
+            // [2026-12-16 03:00 PM Võ Hoàng] NGHIEM-THU — NT-BH-129: dòng thu ngân bỏ ở màn Khách xuất hoá đơn (máy bán gửi kèm excludedItemIds) — kế toán phát hành đúng dòng đó (đóng góp)
+            $excluded = array_values(array_filter(array_map('intval', (array) (((array) ($data['buyer'] ?? []))['excludedItemIds'] ?? []))));
+            $opts = ['customer_override' => self::einvoice_buyer((array) ($data['buyer'] ?? [])), 'excluded_item_ids' => $excluded, 'force_under24' => true];
             $res = TGS_Viettel_Invoice_Pos_Service::issue($sale, $opts);
             // Lần trước dở dang (lỗi giữa chừng) → gửi lại như máy bán (không tạo hoá đơn trùng).
             if (is_wp_error($res) && !empty(((array) $res->get_error_data())['details']['requires_retry']) && method_exists('TGS_Viettel_Invoice_Pos_Service', 'retry')) {
-                $res = TGS_Viettel_Invoice_Pos_Service::retry($sale, ['customer_override' => $opts['customer_override'], 'excluded_item_ids' => []]);
+                $res = TGS_Viettel_Invoice_Pos_Service::retry($sale, ['customer_override' => $opts['customer_override'], 'excluded_item_ids' => $excluded]);
             }
             if (!is_wp_error($res) && self::einvoice_issued_no($sale) === '' && method_exists('TGS_Viettel_Invoice_Pos_Service', 'recover_invoice_no')) {
                 TGS_Viettel_Invoice_Pos_Service::recover_invoice_no($sale); // Viettel cấp số chậm: tra lại theo transactionUuid
@@ -298,15 +300,22 @@ final class TGS_POS_Ketoan_Events
         if (!empty($b['noInvoice'])) {
             return ['customer_name' => 'Người mua không lấy hoá đơn'];
         }
+        // [2026-12-16 03:00 PM Võ Hoàng] NGHIEM-THU — NT-BH-129: giữ đúng TÊN CÔNG TY và SĐT thu ngân / kế toán điền (trước: có MST thì lấy tên người mua
+        //   làm tên đơn vị, bỏ tên công ty; bỏ SĐT) — cùng cách máy bán phát hành ngay (customerOverrideOf) (đóng góp)
         $out = [];
         $name = trim((string) ($b['name'] ?? ''));
+        $company = trim((string) ($b['companyName'] ?? ''));
         $tax = trim((string) ($b['taxCode'] ?? ''));
         if ($name !== '') $out['customer_name'] = $name;
         if ($tax !== '') {
             $out['customer_tax_code'] = $tax;
-            if ($name !== '') $out['customer_company_name'] = $name; // có MST: tên là tên đơn vị mua
+            $unit = $company !== '' ? $company : $name; // có MST: tên đơn vị mua = tên công ty, chưa điền thì tên người mua (như cũ)
+            if ($unit !== '') $out['customer_company_name'] = $unit;
+        } elseif ($company !== '') {
+            $out['customer_company_name'] = $company;
         }
         if (trim((string) ($b['address'] ?? '')) !== '') $out['customer_address'] = trim((string) $b['address']);
+        if (trim((string) ($b['phone'] ?? '')) !== '') $out['customer_phone'] = trim((string) $b['phone']);
         if (trim((string) ($b['email'] ?? '')) !== '') $out['customer_email'] = trim((string) $b['email']);
         return $out;
     }

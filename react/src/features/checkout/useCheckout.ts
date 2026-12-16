@@ -130,7 +130,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
         giftWarehouse: data.warehouses?.gift ?? null,
         ...(defaultSaleSource(data.saleSources) ? { saleSource: defaultSaleSource(data.saleSources)!.code } : {}),
         shipCollect: data.features?.shipCollect === true,
-        invoiceHold: data.features?.invoiceHold === true,
+        // [2026-12-16 07:00 PM Võ Hoàng] NGHIEM-THU — NT-BH-129 (Ớt Chuông, chốt 16/12): không còn nút Hoá đơn nháp — người mua điền ở màn Khách xuất hoá đơn sau thanh toán (giữ ship)
+        invoiceHold: false,
       },
       payment,
       priced,

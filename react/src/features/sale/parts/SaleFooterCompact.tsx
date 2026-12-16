@@ -7,12 +7,12 @@ import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
 import { useFeatures } from '@/api/hooks'
 import { toCartCustomer } from '@/api/customerGateway'
-import type { CartCustomer, TabInvoiceDraft, TabShip } from '@/features/cart/cartLogic'
+import type { CartCustomer, TabShip } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
 import { useCustomerDebt } from '@/api/hooks/debt'
 import { EditCustomerDialog } from '@/features/customer/EditCustomerDialog'
-import { InvoiceDraftDialog } from '@/features/einvoice/InvoiceDraftDialog'
-import { INVOICE_DRAFT_HINT, invoiceDraftSummary } from '@/features/einvoice/invoiceDraft'
+// [2026-12-16 07:00 PM Võ Hoàng] NGHIEM-THU — NT-BH-129 (Ớt Chuông, chốt 16/12): bỏ nút Hoá đơn (nháp) — người mua điền ở màn Khách xuất hoá đơn sau
+//   thanh toán (In bill, lưu ngầm cho kế toán); Tiền ship giữ nguyên (đóng góp)
 import { formatPoints } from '@/features/loyalty/formatPoints'
 import { voucherLabel, type VoucherUse } from '@/features/voucher/shopVoucher'
 import { PosButton, PosTextarea } from '@/shared/ui/pos'
@@ -46,8 +46,6 @@ type Props = {
   /** [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: ô Tiền ship + ai trả (công tắc shipCollect); null = ô chờ như cũ (đóng góp). */
   // [2026-12-11 Võ Hoàng] Ớt Chuông: mặc định Không ship (value undefined); bấm "Tiền ship" chọn Không ship / Khách trả / Shop trả (đóng góp)
   ship?: { value: TabShip | undefined; disabled: boolean; onChange: (ship: TabShip | undefined) => void } | null
-  /** [2026-12-11 Võ Hoàng] NGHIEM-THU — NT-BH-118: hoá đơn nháp (công tắc invoiceHold); null = không có nút (đóng góp). */
-  invoiceDraft?: { value: TabInvoiceDraft | undefined; onChange: (draft: TabInvoiceDraft | undefined) => void } | null
 }
 
 /** Ô số tiền: chỉ giữ chữ số (gõ "30.000" hay "30000" đều ra 30000). */
@@ -63,7 +61,6 @@ export function SaleFooterCompact({ customerRef, ...p }: Props) {
   const setCustomer = useCart((s) => s.setCustomer)
   const qc = useQueryClient()
   const [editing, setEditing] = useState(false)
-  const [drafting, setDrafting] = useState(false)
   const openHistory = () =>
     c?.phone
       ? openPage(`Lịch sử · ${c.name || c.phone}`, 'customers', `/customers?q=${encodeURIComponent(c.phone)}`, c.phone)
@@ -89,19 +86,6 @@ export function SaleFooterCompact({ customerRef, ...p }: Props) {
           {c?.id && customerEdit && (
             <button type="button" className="pos-oc-foot__btn" disabled={p.locked} onClick={() => setEditing(true)}>
               Sửa
-            </button>
-          )}
-          {/* NT-BH-118: thông tin hoá đơn khách muốn nhận — nháp, kế toán phát hành; không bắt buộc, không hộp nào sau thanh toán */}
-          {p.invoiceDraft && (
-            <button
-              type="button"
-              className={`pos-oc-foot__btn${p.invoiceDraft.value ? ' is-active' : ''}`}
-              data-testid="invoice-draft-btn"
-              disabled={p.locked}
-              title={p.invoiceDraft.value ? `${INVOICE_DRAFT_HINT}: ${invoiceDraftSummary(p.invoiceDraft.value)}` : INVOICE_DRAFT_HINT}
-              onClick={() => setDrafting(true)}
-            >
-              {p.invoiceDraft.value ? 'Hoá đơn ✓' : 'Hoá đơn'}
             </button>
           )}
           <button
@@ -179,17 +163,6 @@ export function SaleFooterCompact({ customerRef, ...p }: Props) {
         </div>
       </div>
 
-      {drafting && p.invoiceDraft && (
-        <InvoiceDraftDialog
-          draft={p.invoiceDraft.value}
-          customer={c}
-          onClose={() => setDrafting(false)}
-          onSave={(d) => {
-            p.invoiceDraft?.onChange(d)
-            setDrafting(false)
-          }}
-        />
-      )}
       {editing && c?.id && (
         <EditCustomerDialog
           key={c.id}

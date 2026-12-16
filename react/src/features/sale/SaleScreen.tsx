@@ -72,7 +72,6 @@ export default function SaleScreen() {
   const setSaleSource = useCart((s) => s.setSaleSource)
   const setNote = useCart((s) => s.setNote)
   const setShip = useCart((s) => s.setShip)
-  const setInvoiceDraft = useCart((s) => s.setInvoiceDraft)
   const queryClient = useQueryClient()
   // Tồn mới nhất máy đã biết (ô tìm / bảng hàng tải về, làm mới 30 giây): kiểm thêm vượt tồn không phải hỏi mạng.
   const cachedAvailable = (sku: string) => {
@@ -321,7 +320,7 @@ export default function SaleScreen() {
   const printBill = () => (receipt ? printReceipt(zReceipt ? [receipt, zReceipt] : receipt) : null)
   // NT-BH-034 (như POS cũ openPaidReceiptWithViettelReview): shop có plugin Viettel → thanh toán xong tự mở màn "Khách xuất hoá đơn".
   // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110: công tắc "kế toán phát hành hoá đơn" bật → không mở màn phát hành sau thanh toán (đóng góp)
-  const afterPayEinvoice = afterPayEinvoiceOrder(checkout.result?.order, hasEinvoice() && !features.invoiceHold, einvoiceHandled)
+  const afterPayEinvoice = afterPayEinvoiceOrder(checkout.result?.order, hasEinvoice(), einvoiceHandled) // NT-BH-129: cả đơn chờ kế toán phát hành
   // [2026-12-11 Võ Hoàng] Ớt Chuông — bán nhanh: tới màn kết quả (không còn bước hoá đơn) thì tự in bill; in xong tự đóng, về đơn mới.
   // In lỗi / quá giờ → màn kết quả ở lại để bấm In bill. (đóng góp)
   const autoPrint = useAutoPrint({
@@ -460,7 +459,6 @@ export default function SaleScreen() {
                   : null
               }
               // NT-BH-118: kế toán phát hành hoá đơn → nút "Hoá đơn" ghi thông tin nháp, gửi kèm đơn
-              invoiceDraft={features.invoiceHold ? { value: tab.einvoiceDraft, onChange: (d) => setInvoiceDraft(tab.id, d) } : null}
               voucherUses={vouchersApplied.uses}
               exchange={tab.exchange && { orderCode: tab.exchange.orderCode, credit }}
               saleTotal={totals.total}

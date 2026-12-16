@@ -209,6 +209,8 @@ function Panel({ order, onClose, onPrint, message, onBuyerError }: Required<Pick
       ...Object.fromEntries(Object.entries(form).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v)),
       excludedSkus: [...new Set(excluded.filter((l) => !l.is_no_tax).map((l) => l.sku))],
       ...(hasUnder24 ? { under24Confirmed: true } : {}),
+      // [2026-12-16 03:25 PM Võ Hoàng] NGHIEM-THU — NT-BH-129: đơn chờ kế toán phát hành — mang mã dòng bỏ để BH27 phát hành đúng các dòng còn lại (đóng góp)
+      ...(order.einvoiceHold && excluded.length ? { excludedItemIds: excluded.map((l) => l.item_id) } : {}),
     }
     // In bill NGAY, đóng màn; phát hành chạy ngầm (không await).
     printBill()
@@ -216,7 +218,7 @@ function Panel({ order, onClose, onPrint, message, onBuyerError }: Required<Pick
       order, saleLedgerId: sale.saleLedgerId, buyer, customer: customerOverrideOf(form), excludedItemIds: excluded.map((l) => l.item_id),
       ...(onBuyerError ? { onBuyerError } : {}),
     })
-    toast.message(`Đơn ${order.code}: đang gửi thuế ngầm…`)
+    if (!order.einvoiceHold) toast.message(`Đơn ${order.code}: đang gửi thuế ngầm…`)
     onClose()
   }
 
@@ -346,7 +348,8 @@ function Panel({ order, onClose, onPrint, message, onBuyerError }: Required<Pick
           <Button type="button" variant="outline" onClick={closeOnTechFail}>In bill &amp; đóng (lỗi kỹ thuật)</Button>
         ) : null}
         <Button type="submit" disabled={!review || !sale?.saleLedgerId || looking}>
-          {afterPay ? 'Gửi thuế & in bill (Enter)' : 'Gửi thuế'}
+          {/* NT-BH-129: thu ngân chỉ thấy "In bill" — phát hành ngay hay lưu cho kế toán chạy ngầm theo cài đặt shop */}
+          {afterPay ? 'In bill (Enter)' : 'Gửi thuế'}
         </Button>
       </DialogFooter>
     </form>
