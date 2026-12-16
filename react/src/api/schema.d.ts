@@ -5835,6 +5835,8 @@ export interface components {
             excludedSkus?: string[];
             /** @description Thu ngân đã xác nhận cảnh báo hàng chính dưới 24 tháng */
             under24Confirmed?: boolean;
+            /** @description NT-BH-129 — mã dòng hoá đơn (website) thu ngân bỏ ở màn Khách xuất hoá đơn; đơn chờ kế toán phát hành dùng khi BH27 phát hành */
+            excludedItemIds?: number[];
         };
         /** @description Phần trả bằng QR chuyển khoản (thanh toán QR, hoặc phần QR trong chia tiền) */
         OrderQr: {
