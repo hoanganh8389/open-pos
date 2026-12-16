@@ -332,7 +332,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
                 <TableCell>{l.sku}</TableCell>
                 <TableCell>{l.name}</TableCell>
                 <TableCell>
-                  <Input type="number" min={0} step={1} aria-label={`Số lượng ${l.sku}`} className="text-right" value={l.qty} placeholder="0"
+                  <Input type="number" min={0} step={1} aria-label={`Số lượng ${l.sku}`} className="w-28 min-w-28 pr-1 text-right" value={l.qty} placeholder="0"
                     onChange={(e) => patch(i, { qty: e.target.value })} />
                 </TableCell>
                 <TableCell>
