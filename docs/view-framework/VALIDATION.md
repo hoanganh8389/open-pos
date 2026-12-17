@@ -148,3 +148,7 @@ Mốc mã và build bad8cbef58f673cd80097c44d7c630625fe08326. Bootstrap owns fal
 ## Keep the request ID on mismatched checkout responses · 17/12/2026
 
 Mốc mã và build 212cb9442feb723b497653b0c251004f9fd6e4b1. A sanitized response Request ID survives the BAD_RESPONSE path without an additional submission. Local integration snapshot 6810ae08: TypeScript, ESLint, 312 modules, 1243 Vitest, 52 Playwright, WP E2E 1/1, WP REST 268/268, hybrid manifest and a 647-entry release ZIP verified.
+
+## Reuse sort controls in the customer list · 17/12/2026
+
+Mốc mã và build a1a83e36c92a183a3670ea4a5798d0f1d665401b. Customer list uses the shared sort header and displayed order flows into Excel. Playwright exercises keyboard sorting and customer details. Local integration snapshot 6810ae08: TypeScript, ESLint, 312 modules, 1243 Vitest, 52 Playwright, WP E2E 1/1, WP REST 268/268, hybrid manifest and a 647-entry release ZIP verified.
