@@ -166,3 +166,7 @@ Mốc mã và build 15f291ba40395284386e0e1cbacdb6b0bf7cab45. The hybrid assets 
 ### Đợt kiểm thử chất lượng · 17/12/2026
 
 Nguồn 14a71e52f1afe3f7295490dc8a1624240a1c2006. Old cash register bootstrap data is discarded when the branch or operator changes. Tests cover a late HTTP result, a late IndexedDB result and the current session. Local integration snapshot 047599cb: TypeScript, ESLint, architecture 312 modules, Vitest 1246, E2E React 53, WordPress shell E2E 1, WordPress REST 268, hybrid manifest and release ZIP passed. GitHub Actions runner remains blocked by account billing.
+
+### Đợt kiểm thử chất lượng · 17/12/2026
+
+Nguồn 7d76634b043d547d00d9c3ee870446819e01708d. Returns use shared sort controls and submit locks for lookup and Excel. The browser scenario scopes the assertion to the Returns table and continues through the original business flow. Local integration snapshot 047599cb: TypeScript, ESLint, architecture 312 modules, Vitest 1246, E2E React 53, WordPress shell E2E 1, WordPress REST 268, hybrid manifest and release ZIP passed. GitHub Actions runner remains blocked by account billing.

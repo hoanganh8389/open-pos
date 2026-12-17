@@ -14,6 +14,9 @@ import { OrderDetailDialog } from '@/features/orders/OrderDetailDialog'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { distinctValues, filterByColumns, type ColumnFilters } from '@/shared/table/columnFilter'
 import { ColumnFilterInput, ColumnFilterSelect } from '@/shared/table/ColumnFilterInput'
+import { GridSortHeader } from '@/shared/table/GridSortHeader'
+import { sortRows, useGridSort } from '@/shared/table/grid'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, DateRange, EmptyRow, PageShell } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
@@ -27,6 +30,10 @@ import { OFFLINE_RETURN, returnErrorMessage } from './returnErrors'
 // Hoàn / đổi mới: gõ mã đơn (đơn của shop khác cùng MST chi nhánh cũng được, #22 / NT-BH-030 — server tìm ở các shop cùng MST)
 // hoặc mở đơn ở màn Đơn hàng → "Hoàn hàng".
 
+const RETURN_SORT_COLUMNS = RETURN_FILTER_COLUMNS.map(column =>
+  column.key === 'created' ? { ...column, value: (row: ReturnRow) => Date.parse(row.ret.createdAt) } : column,
+)
+
 export default function ReturnsPage() {
   const today = localBusinessDate()
   const [range, setRange] = useState({ from: today, to: today })
@@ -35,12 +42,15 @@ export default function ReturnsPage() {
   const [openOrder, setOpenOrder] = useState<string | null>(null)
   const [code, setCode] = useState('')
   const [returning, setReturning] = useState<string | null>(null)
+  const { sort, onSort } = useGridSort()
+  const lookup = useSubmitGuard()
+  const exporting = useSubmitGuard()
   const boot = useBootstrap()
   const list = useAllReturns(range)
   const methods = useMemo(() => boot.data?.paymentMethods ?? [], [boot.data])
 
   const all = useMemo(() => (list.data?.items ?? []).map((r) => returnRow(r, methods)), [list.data, methods])
-  const rows = useMemo(() => filterByColumns(all, RETURN_FILTER_COLUMNS, cols), [all, cols])
+  const rows = useMemo(() => sortRows(filterByColumns(all, RETURN_FILTER_COLUMNS, cols), RETURN_SORT_COLUMNS, sort), [all, cols, sort])
   const refundMethods = useMemo(() => distinctValues(all, (r) => r.refundMethod), [all])
   const sums = returnSums(rows)
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
@@ -56,7 +66,7 @@ export default function ReturnsPage() {
   }
 
   async function exportExcel() {
-    if (!rows.length) return toast.info('Không có phiếu hoàn nào để xuất.')
+    if (!rows.length) return void toast.info('Không có phiếu hoàn nào để xuất.')
     try {
       await downloadXlsx(
         `hoan-hang-${range.from}-${range.to}-${fileStamp()}.xlsx`,
@@ -75,7 +85,7 @@ export default function ReturnsPage() {
       actions={
         <>
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
-          <ExportButton onClick={() => void exportExcel()} />
+          <ExportButton busy={exporting.busy} onClick={() => void exporting.run(exportExcel)} />
         </>
       }
       filters={
@@ -85,11 +95,11 @@ export default function ReturnsPage() {
             className="ml-auto flex gap-1"
             onSubmit={(e) => {
               e.preventDefault()
-              void findOrder()
+              void lookup.run(findOrder)
             }}
           >
-            <Input aria-label="Mã đơn cần hoàn" className="w-44" placeholder="Mã đơn (shop cùng MST)" value={code} onChange={(e) => setCode(e.target.value)} />
-            <Button type="submit" variant="outline">
+            <Input aria-label="Mã đơn cần hoàn" disabled={lookup.busy} className="w-44" placeholder="Mã đơn (shop cùng MST)" value={code} onChange={(e) => setCode(e.target.value)} />
+            <Button type="submit" variant="outline" disabled={lookup.busy}>
               Hoàn / đổi
             </Button>
           </form>
@@ -114,15 +124,15 @@ export default function ReturnsPage() {
           <TableHeader>
             <TableRow>
               <TableHead className="w-12 text-center">STT</TableHead>
-              <TableHead>Mã hoàn</TableHead>
-              <TableHead>Đơn gốc</TableHead>
-              <TableHead>Khách hàng</TableHead>
-              <TableHead>SĐT</TableHead>
-              <TableHead className="text-right">Tổng tiền</TableHead>
-              <TableHead className="text-right">Số món</TableHead>
-              <TableHead>Ngày tạo</TableHead>
-              <TableHead>Lý do</TableHead>
-              <TableHead>Hoàn bằng</TableHead>
+              <GridSortHeader column="code" sort={sort} onSort={onSort}>Mã hoàn</GridSortHeader>
+              <GridSortHeader column="orderCode" sort={sort} onSort={onSort}>Đơn gốc</GridSortHeader>
+              <GridSortHeader column="customer" sort={sort} onSort={onSort}>Khách hàng</GridSortHeader>
+              <GridSortHeader column="phone" sort={sort} onSort={onSort}>SĐT</GridSortHeader>
+              <GridSortHeader column="total" sort={sort} onSort={onSort} className="text-right">Tổng tiền</GridSortHeader>
+              <GridSortHeader column="items" sort={sort} onSort={onSort} className="text-right">Số món</GridSortHeader>
+              <GridSortHeader column="created" sort={sort} onSort={onSort}>Ngày tạo</GridSortHeader>
+              <GridSortHeader column="reason" sort={sort} onSort={onSort}>Lý do</GridSortHeader>
+              <GridSortHeader column="method" sort={sort} onSort={onSort}>Hoàn bằng</GridSortHeader>
             </TableRow>
             <TableRow className="hover:bg-transparent">
               <TableHead />
