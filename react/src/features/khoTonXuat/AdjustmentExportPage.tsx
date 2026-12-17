@@ -6,14 +6,14 @@ import { khoTonXuat, type AdjListQuery, type AdjRow, type AdjUnit } from '@/api/
 import { useAdjContext, useAdjCreate, useAdjDetail, useAdjList, useAdjProducts } from '@/api/hooks/khoTonXuat'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { LineHeadCells, UnitCell } from '@/shared/ui/LineUnitCells'
 // [2026-12-03 Võ Hoàng] form chung với Tạo phiếu đề nghị điều chuyển (đóng góp)
-import { DocField, DocFormLayout, ReadOnlyInput } from '@/shared/ui/DocFormLayout'
+import { DocField, DocFormFooter, DocFormLayout, DocLinesTable, ReadOnlyInput } from '@/shared/ui/DocFormLayout'
 import { keepDialogFocus } from '@/shared/ui/docForm'
 import { lineUnits, stockInUnit, unitRatio, type LineUnit } from '@/shared/ui/lineUnits'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
@@ -317,7 +317,8 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
           }
         />
 
-        <DataTable className="max-h-[50vh]">
+        {/* [2026-12-17 Võ Hoàng] bảng dòng hàng + chân form dùng chung với Tạo phiếu đề nghị điều chuyển (đóng góp) */}
+        <DocLinesTable>
           <TableHeader>
             <TableRow>
               <LineHeadCells />
@@ -347,11 +348,11 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
               </TableRow>
             ))}
           </TableBody>
-        </DataTable>
+        </DocLinesTable>
 
-        <DialogFooter>
+        <DocFormFooter inDialog>
           <Button onClick={submit} disabled={create.isPending}>{create.isPending ? 'Đang tạo phiếu…' : 'Tạo phiếu xuất điều chỉnh'}</Button>
-        </DialogFooter>
+        </DocFormFooter>
       </DialogContent>
     </Dialog>
   )
