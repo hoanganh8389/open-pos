@@ -63,7 +63,7 @@ Dấu ? là chưa đánh giá. Cột SHA chỉ ghi lần xác minh thành công.
 | GATE-6 | 9 | No unexplained CI failure. | P0 | ? | ? | 1 | NOT_STARTED | AUDIT.md · INVENTORY.md | — | — | Chưa chạy nghiệm thu | Lập ca thử và đối chiếu kết quả |
 | GATE-7 | 9 | No required WordPress functionality removed. | P0 | ? | ? | 1 | NOT_STARTED | AUDIT.md · INVENTORY.md | — | — | Chưa chạy nghiệm thu | Lập ca thử và đối chiếu kết quả |
 | GATE-8 | 9 | All applicable critical acceptance tests pass. | P0 | ? | ? | 1 | NOT_STARTED | AUDIT.md · INVENTORY.md | — | — | Chưa chạy nghiệm thu | Lập ca thử và đối chiếu kết quả |
-| GATE-9 | 9 | Production plugin package builds successfully. | P0 | ? | 1 | 1 | VERIFIED | AUDIT.md · INVENTORY.md | VALIDATION.md · Publish verified POS hybrid distribution | 00bf994b5c5cb3447c64c27d738fc408bdf4cecf | Đạt cục bộ | Lặp lại trên Windows CI |
+| GATE-9 | 9 | Production plugin package builds successfully. | P0 | ? | 1 | 1 | VERIFIED | AUDIT.md · INVENTORY.md | VALIDATION.md · Publish verified bootstrap and customer-grid hybrid bundle | 00bf994b5c5cb3447c64c27d738fc408bdf4cecf | Đạt cục bộ | Lặp lại trên Windows CI |
 | GATE-10 | 9 | Rollback is documented. | P0 | ? | 1 | 1 | VERIFIED | AUDIT.md · INVENTORY.md | VALIDATION.md · Rollback 18/18 hai lượt | 3fa5702fcb49e91d0ac9de67481fe122e3f0e3f1 | Diễn tập tạm | Đối soát khi phát hành |
 | GATE-11 | 9 | Final score is supported by reproducible evidence. | P0 | ? | ? | 1 | NOT_STARTED | AUDIT.md · INVENTORY.md | — | — | Chưa chạy nghiệm thu | Lập ca thử và đối chiếu kết quả |
 | PH-0 | 0 | REPOSITORY AUDIT | P0 | 0 | 1 | 1 | VERIFIED | AUDIT.md | VALIDATION.md · AUDIT.md | 3fa5702fcb49e91d0ac9de67481fe122e3f0e3f1 | Kiểm kê tĩnh và baseline | Cập nhật khi đổi kiến trúc |
