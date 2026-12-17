@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { activeTab, addProduct, initialCart, newTab, resetTab, setPayMethod, type CartProduct } from '@/features/cart/cartLogic'
-import { chosenPayOption, isPayKey, payKeyOf, payModeOf, payOptionForKey } from './payMethod'
+import { chosenPayOption, isPayKey, payKeyOf, payModeOf, payOptionForKey, salePayMethods } from './payMethod'
 import { SaleToolbar, type PayOption } from './parts/SaleToolbar'
 
 vi.mock('./legacy/LegacyProductSearch', () => ({ LegacyProductSearch: () => null }))
@@ -42,14 +42,14 @@ describe('hình thức thanh toán theo hoá đơn', () => {
     expect(['F2', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10'].filter(isPayKey)).toEqual(['F7', 'F8', 'F9'])
     expect([payModeOf('cash'), payModeOf('qr'), payModeOf('transfer'), payModeOf('split')]).toEqual(['cash', 'qr', 'qr', 'split'])
   })
-  it('ô kiểu TGS (mọi hình thức + Nhiều hình thức): F8 là dòng QR đầu tiên, F9 đúng dòng Nhiều hình thức (không phải thẻ / voucher)', () => {
+  it('ô kiểu TGS (mọi hình thức + Đa hình thức): F8 là dòng QR đầu tiên, F9 đúng dòng Đa hình thức (không phải thẻ / voucher)', () => {
     const tgs: PayOption[] = [
       { value: 'cash', label: 'Tiền mặt', kind: 'cash', off: false },
       { value: 'qr', label: 'QR VTB CT', kind: 'qr', off: false },
       { value: 'card', label: 'Quẹt thẻ VietinBank', kind: 'card', off: false },
       { value: 'transfer', label: 'Chuyển khoản', kind: 'transfer', off: false },
       { value: 'voucher', label: 'Voucher', kind: 'voucher', off: false },
-      { value: '__split', label: 'Nhiều hình thức', kind: 'split', off: false },
+      { value: '__split', label: 'Đa hình thức', kind: 'split', off: false },
     ]
     expect(tgs.map((o) => payKeyOf(tgs, o))).toEqual(['F7', 'F8', undefined, undefined, undefined, 'F9'])
     // Dòng QR bị khoá → F8 lấy dòng kế tiếp cùng luồng mã QR (Chuyển khoản).
@@ -78,5 +78,16 @@ describe('ô Hình thức TT', () => {
     expect(select.className).toContain('is-pay-missing')
     expect(select.getAttribute('aria-invalid')).toBe('true')
     expect(screen.getByRole('alert').textContent).toBe('Chọn hình thức thanh toán')
+  })
+})
+
+// [2026-12-17 Võ Hoàng] Màn bán chỉ giữ một dòng mở mã QR (đóng góp)
+describe('salePayMethods — Chuyển khoản và Quét mã QR', () => {
+  const m = (code: string, kind: string) => ({ code, kind })
+  it('có QR thì ẩn Chuyển khoản, giữ các dòng khác đúng thứ tự', () => {
+    expect(salePayMethods([m('TM', 'cash'), m('CK', 'transfer'), m('QR', 'qr'), m('POS', 'card')]).map((x) => x.code)).toEqual(['TM', 'QR', 'POS'])
+  })
+  it('không có QR thì giữ Chuyển khoản', () => {
+    expect(salePayMethods([m('TM', 'cash'), m('CK', 'transfer')]).map((x) => x.code)).toEqual(['TM', 'CK'])
   })
 })

@@ -25,7 +25,7 @@ import { usePromoTableRows } from '@/features/promotions/usePromoTableRows'
 import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { receiptStore } from '@/features/receipt/receiptStore'
-import { PAY_METHOD_REQUIRED, chosenPayOption, isPayKey, payModeOf, payOptionForKey, type PayKey, type PayMode } from './payMethod'
+import { PAY_METHOD_REQUIRED, chosenPayOption, isPayKey, payModeOf, payOptionForKey, salePayMethods, type PayKey, type PayMode } from './payMethod'
 import { applyShopVouchers, voucherCodes } from '@/features/voucher/shopVoucher'
 import { LegacyCartTable } from './legacy/LegacyCartTable'
 import { LegacyPageTabs } from './legacy/LegacyHeader'
@@ -273,16 +273,17 @@ export default function SaleScreen() {
   // Chia tiền dùng mọi hình thức của chi nhánh trừ ghi nợ (máy bán không bán nợ). Có phần QR thì đơn chờ
   // chuyển khoản, hộp QR mở cho phần đó (như POS cũ).
   const splitMethods = useMemo(
-    () => (boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'credit' && m.kind !== 'offset' && !(qrOff && m.kind === 'qr')),
+    () => salePayMethods(boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'credit' && m.kind !== 'offset' && !(qrOff && m.kind === 'qr')),
     [boot.data, qrOff],
   )
-  // Ô "Hình thức TT" như màn cũ: các hình thức thu tiền của chi nhánh + "Nhiều hình thức". Nút Thanh toán đi theo ô này.
+  // Ô "Hình thức TT" như màn cũ: các hình thức thu tiền của chi nhánh + "Đa hình thức". Nút Thanh toán đi theo ô này.
   const payOptions = useMemo(
     () => [
-      ...(boot.data?.paymentMethods ?? [])
+      ...salePayMethods(boot.data?.paymentMethods ?? [])
         .filter((m) => m.kind !== 'credit' && m.kind !== 'offset')
         .map((m) => ({ value: m.code, label: m.name, kind: m.kind, off: !!qrOff && usesQrGateway(m.kind) })),
-      { value: '__split', label: 'Nhiều hình thức', kind: 'split', off: false },
+      // [2026-12-17 Võ Hoàng] Đổi chữ "Nhiều hình thức" thành "Đa hình thức" theo góp ý (đóng góp)
+      { value: '__split', label: 'Đa hình thức', kind: 'split', off: false },
     ],
     [boot.data, qrOff],
   )
