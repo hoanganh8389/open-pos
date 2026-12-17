@@ -41,3 +41,11 @@ export function payOptionForKey(options: readonly PayOption[], key: PayKey): Pay
 export function payKeyOf(options: readonly PayOption[], option: PayOption): PayKey | undefined {
   return PAY_KEYS.find((k) => payOptionForKey(options, k) === option)
 }
+
+// [2026-12-17 Võ Hoàng] Màn bán: "Chuyển khoản" và "Quét mã QR" cùng mở một mã QR của cùng tài khoản nhận (cổng website) nhưng ghi
+// hai tài khoản 112 khác nhau ở kế toán → chi nhánh có hình thức QR thì ẩn dòng Chuyển khoản, chỉ giữ một dòng. Không có QR thì giữ
+// Chuyển khoản. Thu nợ / hoàn tiền không đổi (ở đó chuyển khoản là chuyển tay, không qua mã QR). (đóng góp)
+export function salePayMethods<T extends { kind: string }>(methods: readonly T[]): T[] {
+  const hasQr = methods.some((m) => m.kind === 'qr')
+  return methods.filter((m) => !(hasQr && m.kind === 'transfer'))
+}

@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { activeTab, addProduct, initialCart, newTab, resetTab, setPayMethod, type CartProduct } from '@/features/cart/cartLogic'
-import { chosenPayOption, isPayKey, payKeyOf, payModeOf, payOptionForKey } from './payMethod'
+import { chosenPayOption, isPayKey, payKeyOf, payModeOf, payOptionForKey, salePayMethods } from './payMethod'
 import { SaleToolbar, type PayOption } from './parts/SaleToolbar'
 
 vi.mock('./legacy/LegacyProductSearch', () => ({ LegacyProductSearch: () => null }))
@@ -78,5 +78,16 @@ describe('ô Hình thức TT', () => {
     expect(select.className).toContain('is-pay-missing')
     expect(select.getAttribute('aria-invalid')).toBe('true')
     expect(screen.getByRole('alert').textContent).toBe('Chọn hình thức thanh toán')
+  })
+})
+
+// [2026-12-17 Võ Hoàng] Màn bán chỉ giữ một dòng mở mã QR (đóng góp)
+describe('salePayMethods — Chuyển khoản và Quét mã QR', () => {
+  const m = (code: string, kind: string) => ({ code, kind })
+  it('có QR thì ẩn Chuyển khoản, giữ các dòng khác đúng thứ tự', () => {
+    expect(salePayMethods([m('TM', 'cash'), m('CK', 'transfer'), m('QR', 'qr'), m('POS', 'card')]).map((x) => x.code)).toEqual(['TM', 'QR', 'POS'])
+  })
+  it('không có QR thì giữ Chuyển khoản', () => {
+    expect(salePayMethods([m('TM', 'cash'), m('CK', 'transfer')]).map((x) => x.code)).toEqual(['TM', 'CK'])
   })
 })
