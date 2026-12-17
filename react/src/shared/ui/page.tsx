@@ -1,8 +1,5 @@
 import type { ReactNode, SelectHTMLAttributes } from 'react'
-import { CalendarCheck } from 'lucide-react'
 import { formatVnd } from '@tgs/pos-core'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Table, TableCell, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 
@@ -51,22 +48,8 @@ export function FilterBar({ children }: { children: ReactNode }) {
   )
 }
 
-/** Khoảng ngày Từ – Đến. Có `today` thì thêm nút "Hôm nay" (đang chọn hôm nay thì nút ở trạng thái bấm). */
-export function DateRange({ from, to, onChange, today }: { from: string; to: string; onChange: (from: string, to: string) => void; today?: string }) {
-  const isToday = !!today && from === today && to === today
-  return (
-    <div className="flex items-center gap-1 text-sm">
-      <Input type="date" aria-label="Từ ngày" className="w-36" value={from} max={to} onChange={(e) => onChange(e.target.value, to)} />
-      <span>–</span>
-      <Input type="date" aria-label="Đến ngày" className="w-36" value={to} min={from} onChange={(e) => onChange(from, e.target.value)} />
-      {today && (
-        <Button size="sm" variant={isToday ? 'secondary' : 'outline'} aria-pressed={isToday} className="ml-1" onClick={() => onChange(today, today)}>
-          <CalendarCheck /> Hôm nay
-        </Button>
-      )}
-    </div>
-  )
-}
+// [2026-12-17 Võ Hoàng] Khoảng ngày chuyển sang ô ngày dùng chung (./date.tsx): dd/mm/yyyy, kỳ nhanh + lịch như kế toán (đóng góp)
+export { DateRange } from './date'
 
 export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (

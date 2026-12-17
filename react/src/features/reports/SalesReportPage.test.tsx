@@ -139,7 +139,7 @@ describe('SalesReportPage', () => {
   it('khoảng ngày quá 92 ngày: báo ở thanh lọc, không gọi máy chủ', async () => {
     renderPage(<SalesReportPage />)
     await (await table()).findAllByText('S1BT00001')
-    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2020-01-01' } })
+    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '01/01/2020' } })
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Khoảng ngày tối đa 92 ngày')
     expect(screen.queryByRole('table')).toBeNull()

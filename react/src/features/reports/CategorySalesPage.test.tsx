@@ -79,7 +79,7 @@ describe('CategorySalesPage', () => {
   it('khoảng ngày quá 92 ngày: báo ở thanh lọc, không hiện bảng', async () => {
     renderPage(<CategorySalesPage />)
     await within(await screen.findByRole('table')).findByText('2 mặt hàng')
-    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2020-01-01' } })
+    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '01/01/2020' } })
     expect(await screen.findByRole('alert')).toHaveTextContent('Khoảng ngày tối đa 92 ngày')
     expect(screen.queryByRole('table')).toBeNull()
   })

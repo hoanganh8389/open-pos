@@ -9,6 +9,7 @@ import { Select } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import type { CashTransferForm, CashTransferSaveResult } from './api'
 import { defaultDescription, formatAmountInput, optionLabel, parseAmount, resolveOption, transferInput, transferProblem } from './quy'
+import { DateInput } from '@/shared/ui/date'
 
 // Như trang cũ (templates/front/pos-money-transfer.php): chiều gửi (chi nhánh gửi, ngân hàng rút — trống = rút tiền mặt két), chiều
 // nhận (chi nhánh nhận, ngân hàng nộp), số tiền, ngày chuyển (luôn hôm nay, khoá), ca, lý do chi / thu, số phiếu (tự cấp khi lưu),
@@ -142,7 +143,7 @@ function TransferFormBody({ data, editId, onSaved, footer }: { data: CashTransfe
           />
         </Field>
         <Field id={`${uid}-date`} label="Ngày chuyển">
-          <Input id={`${uid}-date`} type="date" value={f.date} disabled aria-label="Ngày chuyển là ngày hiện tại" />
+          <DateInput id={`${uid}-date`} className="w-full" value={f.date} disabled label="Ngày chuyển là ngày hiện tại" onChange={() => undefined} />
         </Field>
         <Field id={`${uid}-shift`} label="Ca làm việc">
           <Select id={`${uid}-shift`} className="w-full" value={shift} onChange={(e) => setShift(e.target.value)}>
