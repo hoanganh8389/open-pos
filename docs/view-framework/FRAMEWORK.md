@@ -70,3 +70,7 @@ Thẻ kho xuất mã hàng đã chọn, kỳ và tồn lũy kế. Sổ kho xuấ
 ## Vòng đời lưu phiếu kho · 17/12/2026
 
 Xuất điều chỉnh và Đề nghị chuyển kho dùng useSubmitGuard để khóa lưu đồng bộ và chặn đóng hộp trong lúc yêu cầu còn xử lý. Kiểm tra dữ liệu chạy trước khóa lưu. Mutation tiếp tục làm mới danh sách và chi tiết qua React Query. Lỗi giữ bản nháp để thử lại.
+
+## Vòng đời lưu phiếu chuyển tiền · 17/12/2026
+
+Phiếu chuyển tiền trên danh sách và trang tạo dùng chung TransferForm và useSubmitGuard. Hộp thoại chặn đóng trong lúc lưu. Lỗi giữ bản nháp. Lưu thành công làm mới danh sách và sổ quỹ.
