@@ -29,7 +29,7 @@ export async function submitOrder(
       const res = await api.post<CreateOrderResult>('/pos/orders', payload, { idempotencyKey })
       if (!res.data?.order || res.data.order.id !== payload.id || typeof res.data.order.code !== 'string' ||
           !res.data.order.code.trim() || !Array.isArray(res.data.nextReservedCodes)) {
-        throw new ApiError(200, { code: 'BAD_RESPONSE', message: 'Chưa xác nhận được đơn, cần đối chiếu trước khi thu lại tiền.' })
+        throw new ApiError(200, { code: 'BAD_RESPONSE', message: 'Chưa xác nhận được đơn, cần đối chiếu trước khi thu lại tiền.' }, res.requestId)
       }
       return { ...res.data, replayed: res.replayed, attempts: attempt }
     } catch (err) {

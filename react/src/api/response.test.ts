@@ -30,6 +30,11 @@ it('keeps the server request ID while normalizing accounting errors', async () =
 
 it('does not settle or repeat a payment on a mismatched order snapshot', async () => {
   const mock = respond({ ok: true, data: { order: { id: 'other', code: 'X' }, nextReservedCodes: [] } })
-  await expect(submitOrder({ id: 'expected' } as OrderDraft, 'key')).rejects.toMatchObject({ code: 'BAD_RESPONSE' })
+  await expect(submitOrder({ id: 'expected' } as OrderDraft, 'key')).rejects.toMatchObject({ code: 'BAD_RESPONSE', requestId: 'trace-123' })
   expect(mock).toHaveBeenCalledTimes(1)
+})
+
+it('drops a malformed request ID from a successful reply', async () => {
+  respond({ ok: true, data: {} }, 200, 'not a valid id')
+  await expect(request('/example')).resolves.not.toHaveProperty('requestId')
 })
