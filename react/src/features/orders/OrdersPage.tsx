@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
 import { useBootstrap } from '@/api/hooks'
 import { useAllOrders, type OrderFilters } from '@/api/hooks/backoffice'
@@ -13,7 +12,8 @@ import { distinctValues, filterByColumns, type ColumnFilters } from '@/shared/ta
 import { GridSortHeader } from '@/shared/table/GridSortHeader'
 import { sortRows, useGridSort } from '@/shared/table/grid'
 import { ColumnFilterInput, ColumnFilterSelect } from '@/shared/table/ColumnFilterInput'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, DateRange, EmptyRow, PageShell, Select } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
@@ -66,12 +66,7 @@ export default function OrdersPage() {
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
 
   async function exportExcel() {
-    if (!rows.length) return toast.info('Không có đơn nào để xuất.')
-    try {
-      await downloadXlsx(`don-hang-${f.from}-${f.to}-${fileStamp()}.xlsx`, 'Đơn hàng', orderSheetRows(rows), [6, 16, 22, 13, 22, 13, 13, 11, 8, 17, 16])
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(`don-hang-${f.from}-${f.to}-${fileStamp()}.xlsx`, 'Đơn hàng', orderSheetRows(rows), [6, 16, 22, 13, 22, 13, 13, 11, 8, 17, 16])
   }
 
   return (
@@ -80,7 +75,7 @@ export default function OrdersPage() {
       actions={
         <>
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
-          <ExportButton onClick={() => void exportExcel()} />
+          <ExcelExportButton hasRows={rows.length > 0} emptyMessage="Không có đơn nào để xuất." download={exportExcel} />
         </>
       }
       filters={
