@@ -1,7 +1,7 @@
 import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 // [2026-11-25 Võ Hoàng] Phần dùng chung các màn kho: phân trang, nhãn trạng thái, hộp xác nhận (mật khẩu / lý do) (đóng góp)
 import { useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -10,24 +10,6 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { toneClass } from './khoChuyen'
-
-/** Phân trang máy chủ (trang đếm từ 1): ‹ trang / tổng › như trang cũ. */
-export function Pager({ page, pages, disabled, onPage }: { page: number; pages: number; disabled?: boolean; onPage: (page: number) => void }) {
-  if (pages <= 1) return null
-  return (
-    <nav aria-label="Phân trang" className="ml-auto flex items-center gap-1 text-sm">
-      <Button size="icon-xs" variant="outline" aria-label="Trang trước" disabled={disabled || page <= 1} onClick={() => onPage(page - 1)}>
-        <ChevronLeft />
-      </Button>
-      <span className="px-1">
-        Trang <strong>{page}</strong> / {pages}
-      </span>
-      <Button size="icon-xs" variant="outline" aria-label="Trang sau" disabled={disabled || page >= pages} onClick={() => onPage(page + 1)}>
-        <ChevronRight />
-      </Button>
-    </nav>
-  )
-}
 
 export function StateBadge({ tone, children, title }: { tone?: string; children: ReactNode; title?: string }) {
   return (

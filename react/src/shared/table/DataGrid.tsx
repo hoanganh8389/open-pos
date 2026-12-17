@@ -1,5 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Pagination } from './Pagination'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import type { ColumnFilters } from '@/shared/table/columnFilter'
@@ -122,21 +121,12 @@ export function DataGrid<T extends { key: string }>({
           </TableRow>
         </TableFooter>
       </DataTable>
-      {pages > 1 && onPage && (
-        <nav aria-label="Phân trang" className="flex items-center justify-end gap-1 text-sm">
+      {onPage && (
+        <Pagination page={page} pages={pages} disabled={fetching} onPage={onPage}>
           <span className="mr-2 text-muted-foreground">
             Dòng {(offset + 1).toLocaleString('vi-VN')}–{Math.min(offset + pageRows, total).toLocaleString('vi-VN')} / {total.toLocaleString('vi-VN')}
           </span>
-          <Button size="icon-xs" variant="outline" aria-label="Trang trước" disabled={fetching || page <= 1} onClick={() => onPage(page - 1)}>
-            <ChevronLeft />
-          </Button>
-          <span className="px-1">
-            Trang <strong>{page}</strong> / {pages}
-          </span>
-          <Button size="icon-xs" variant="outline" aria-label="Trang sau" disabled={fetching || page >= pages} onClick={() => onPage(page + 1)}>
-            <ChevronRight />
-          </Button>
-        </nav>
+        </Pagination>
       )}
     </div>
   )

@@ -23,7 +23,8 @@ import { DataTable, DateRange, EmptyRow, PageShell, Section } from '@/shared/ui/
 import { PageState } from '@/shared/ui/states'
 import { FLOW_FILTERS, buildFlow, filterFlow, flowCounts, flowSheetRows, qtyText, type FlowFilter, type FlowRow } from './flow'
 import { dmy, isoOffset, num } from './khoChuyen'
-import { AskDialog, Pager, StateBadge } from './parts'
+import { AskDialog, StateBadge } from './parts'
+import { Pagination } from '@/shared/table/Pagination'
 import { RequestPart } from './RequestDetail'
 import { TransferPart } from './TransferDetail'
 import { TransferLogButton } from './TransferLogButton'
@@ -233,7 +234,7 @@ export default function ChuyenKhoPage() {
           </TableFooter>
         </DataTable>
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <Pager page={cur} pages={pages} disabled={list.isFetching} onPage={setPage} />
+          <Pagination page={cur} pages={pages} disabled={list.isFetching} onPage={setPage} />
         </div>
       </PageState>
 

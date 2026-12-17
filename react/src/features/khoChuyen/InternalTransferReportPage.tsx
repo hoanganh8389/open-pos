@@ -13,7 +13,8 @@ import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, DateRange, EmptyRow, PageShell, Select } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { money, num, reportLot, reportNote, reportSheetRows } from './khoChuyen'
-import { Pager, StateBadge } from './parts'
+import { StateBadge } from './parts'
+import { Pagination } from '@/shared/table/Pagination'
 
 // Như trang cũ: báo cáo DÒNG HÀNG chuyển kho (chỉ đọc dữ liệu BTSoft đã có ở POS), lọc khoảng ngày (mặc định hôm nay), hướng
 // (xuất / nhập), trạng thái; máy chủ phân trang 50 phiếu / trang (mỗi phiếu nhiều dòng hàng); chân bảng cộng dòng, số lượng,
@@ -153,7 +154,7 @@ export default function InternalTransferReportPage() {
               Hiển thị {num(pager.from)}–{num(pager.to)} / {num(pager.total)} phiếu
             </span>
           )}
-          <Pager page={pager?.page ?? 1} pages={pager?.pages ?? 1} disabled={report.isFetching} onPage={(page) => setQ((x) => ({ ...x, page }))} />
+          <Pagination page={pager?.page ?? 1} pages={pager?.pages ?? 1} disabled={report.isFetching} onPage={(page) => setQ((x) => ({ ...x, page }))} />
         </div>
       </PageState>
     </PageShell>
