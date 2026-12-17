@@ -21,7 +21,7 @@ Dấu ? là chưa đánh giá. Cột SHA chỉ ghi lần xác minh thành công.
 | POS-15 | 6 | Payment processing | P0 | ? | 4 | 5 | IMPLEMENTED | react/src/features/payments | e2e/qr.spec.ts và split.spec.ts | — | Chưa nghiệm thu thực tế | Đối soát thanh toán sandbox |
 | POS-16 | 6 | Duplicate transaction prevention | P0 | ? | 4 | 5 | IMPLEMENTED | react/src/api/orders.ts | src/api/orders.test.ts:91,195 | — | Chưa nghiệm thu thực tế | Thử replay trên bridge |
 | POS-17 | 2 | API timeout and network failure recovery | P0 | ? | 4 | 5 | IMPLEMENTED | react/src/api/client.ts | e2e/checkout.spec.ts và fallback.test.ts | — | Chưa nghiệm thu thực tế | Thử ngắt mạng thực và phát lại |
-| POS-18 | 2 | Accounting synchronization | P0 | ? | 3 | 5 | BLOCKED | react/src/api/ketoanOrders.ts | VALIDATION.md · REST và health | — | Thiếu giao dịch staging được phép ghi | Đối chiếu doc_ref và idempotency |
+| POS-18 | 2 | Accounting synchronization | P0 | ? | 3 | 5 | BLOCKED | react/src/api/ketoanOrders.ts | VALIDATION.md · Reconcile independent accounting exports offline | — | Thiếu giao dịch staging được phép ghi | Đối chiếu doc_ref và idempotency |
 | POS-19 | 6 | Receipt generation and printing | P1 | ? | 4 | 5 | IMPLEMENTED | react/src/features/receipt | e2e/customer-receipt.spec.ts | — | Chưa nghiệm thu thực tế | In thử khổ 80 mm trên máy thật |
 | POS-20 | 4 | Transaction history | P1 | ? | 4 | 5 | IMPLEMENTED | react/src/features/orders | e2e/backoffice.spec.ts | — | Chưa nghiệm thu thực tế | Đối chiếu lịch sử server |
 | POS-21 | 6 | Return/refund/cancellation | P0 | ? | 3 | 5 | IN_PROGRESS | react/src/features/returns | e2e/after-sale.spec.ts và backoffice.spec.ts | — | Chưa đủ bằng chứng toàn luồng | Kiểm tra hủy và hoàn tiền |
