@@ -8,7 +8,7 @@ Nguồn react/src/app/router.tsx. Bảng theo dõi màn cấp route. Dialog, She
 | sale | Navigate | react/src/app/router.tsx | — | Chuyển hướng |
 | orders | OrdersPage | react/src/features/orders/OrdersPage.tsx | GridSortHeader, lọc và tổng theo màn | Đang kiểm kê |
 | returns | ReturnsPage | react/src/features/returns/ReturnsPage.tsx | — | Đang kiểm kê |
-| customers | CustomersPage | react/src/features/customers/CustomersPage.tsx | — | Đang kiểm kê |
+| customers | CustomersPage | react/src/features/customers/CustomersPage.tsx | GridSortHeader và lọc từng cột | Đạt ca mở chi tiết sau sắp xếp |
 | customer-lookup | CustomerLookupPage | react/src/features/customers/CustomerLookupPage.tsx | — | Đang kiểm kê |
 | overview | OverviewPage | react/src/features/overview/OverviewPage.tsx | — | Đang kiểm kê |
 | shift | ShiftPage | react/src/features/shift/ShiftPage.tsx | — | Đang kiểm kê |
