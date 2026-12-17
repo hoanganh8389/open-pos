@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { posDb } from '@/core/db'
 import { POOL_LOW, POOL_SIZE, livePool, mergePool, needMore, useCodePool } from './codePool'
-import { loadBootSnapshot, saveBootSnapshot, usableBoot } from './bootSnapshot'
+import { loadBootSnapshot, saveBootSnapshot, usableBoot } from '@/infrastructure/bootSnapshot'
 import type { Bootstrap } from '@/api/types'
 
 // [2026-12-01 02:15 PM Võ Hoàng] NT-BH-077 (L4 dải số thật, L1 thông tin ca bán lưu máy) (đóng góp)
