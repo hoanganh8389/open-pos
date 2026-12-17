@@ -132,3 +132,7 @@ Mốc mã và build 941453172c1cba70ea5fc881419efe01898480ab. Node test covers e
 ## Gói tích hợp · 17/12/2026
 
 Nguồn kiểm thử 95a1e21a khớp phạm vi mã nguồn trên dev sau PR 174–181. npm run check qua 1242/1242 Vitest, npm run e2e qua 52/52, npm run e2e:wp qua 1/1. Công cụ Node qua 7/7. Cú pháp PHP 203/203 và toàn bộ quy tắc giá đạt. ZIP 646 mục, manifest 134 mục. Giải nén ZIP vào WordPress multisite tạm và chạy 9 nhóm REST, tổng 268/268. Khôi phục thư mục plugin thử trước đó và tắt DB tạm. SHA-256 ZIP 6BE9AA71523C5773C923B81D5EC3505C420C30709198D873AABA25350F6692BC. Vite còn cảnh báo chunk lớn. Bundle tự sinh giữ nguyên byte, gồm khoảng trắng do trình build tạo.
+
+## Publish verified POS hybrid distribution · 17/12/2026
+
+Mốc mã và build 98890d2a322a814e7973045556b3bbe5036bd35a. The verified hybrid bundle is copied byte for byte from the local integration snapshot. Source comparison against dev passed. The archive was installed in disposable WordPress multisite for REST checks. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.
