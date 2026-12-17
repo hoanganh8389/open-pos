@@ -112,3 +112,7 @@ Mốc mã và build 9c4d51bfe9b91c7b3908dcf144db1e374693cb12. Stock ledger tests
 ## Separate report and promotion logic from feature UI · 17/12/2026
 
 Mốc mã và build 75a301ee9d4a2f5f5d0ebb9862d0a2f5df18df6f. Architecture gate rejects reintroducing the report and promotion UI imports. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.
+
+## Move cash fund adapters to the API layer · 17/12/2026
+
+Mốc mã và build c65bedcddb9a4768fbba7e9b2ee4e754d6dc077f. Cash fund tests exercise WordPress and accounting adapters with existing contracts. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.

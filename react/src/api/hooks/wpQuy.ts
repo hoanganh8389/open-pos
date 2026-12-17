@@ -1,6 +1,6 @@
 // [2026-11-25 Võ Hoàng] Hook của hai màn quỹ: Quản lý quỹ (sổ quỹ két), Phiếu chuyển tiền (đóng góp)
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { quyApi, type CashFundEntryInput, type CashFundSettingsInput, type CashFundState, type CashTransferInput, type FundRange } from '@/features/quy/api'
+import { quyApi, type CashFundEntryInput, type CashFundSettingsInput, type CashFundState, type CashTransferInput, type FundRange } from '@/api/cashFund'
 
 // Khoá 'cashFund' / 'cashTransfers' nằm trong TAB_DATA của PageTabHost: mở lại tab là lấy số mới (như trang cũ tự làm mới).
 
