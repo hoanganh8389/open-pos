@@ -140,3 +140,7 @@ Mốc mã và build 98890d2a322a814e7973045556b3bbe5036bd35a. The verified hybri
 ## Move offline boot storage into infrastructure · 17/12/2026
 
 Mốc mã và build d018ca73d60addc3be58b57314cd4e208ffeef66. IndexedDB key, scope and fallback behavior are unchanged. Five targeted storage tests passed, and infrastructure can no longer import a feature. Local snapshot d018ca73: check 1242, Playwright 52, WP E2E 1, WP REST 268, hybrid manifest and ZIP passed. Vite produced a byte-identical tracked distribution.
+
+## Move bootstrap and fallback into application state · 17/12/2026
+
+Mốc mã và build bad8cbef58f673cd80097c44d7c630625fe08326. Bootstrap owns fallback state transitions at the application boundary. The architecture gate now rejects all API to feature imports. Local integration snapshot 6810ae08: TypeScript, ESLint, 312 modules, 1243 Vitest, 52 Playwright, WP E2E 1/1, WP REST 268/268, hybrid manifest and a 647-entry release ZIP verified.
