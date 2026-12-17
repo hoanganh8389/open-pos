@@ -6,9 +6,9 @@ Nguồn react/src/app/router.tsx. Bảng theo dõi màn cấp route. Dialog, She
 |---|---|---|---|---|
 | / | SaleScreen | react/src/features/sale/SaleScreen.tsx | — | Đang kiểm kê |
 | sale | Navigate | react/src/app/router.tsx | — | Chuyển hướng |
-| orders | OrdersPage | react/src/features/orders/OrdersPage.tsx | GridSortHeader, lọc và tổng theo màn | Đang kiểm kê |
+| orders | OrdersPage | react/src/features/orders/OrdersPage.tsx | GridSortHeader, lọc và tổng theo màn, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
 | returns | ReturnsPage | react/src/features/returns/ReturnsPage.tsx | — | Đang kiểm kê |
-| customers | CustomersPage | react/src/features/customers/CustomersPage.tsx | GridSortHeader và lọc từng cột | Đạt ca mở chi tiết sau sắp xếp |
+| customers | CustomersPage | react/src/features/customers/CustomersPage.tsx | GridSortHeader và lọc từng cột, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
 | customer-lookup | CustomerLookupPage | react/src/features/customers/CustomerLookupPage.tsx | — | Đang kiểm kê |
 | overview | OverviewPage | react/src/features/overview/OverviewPage.tsx | — | Đang kiểm kê |
 | shift | ShiftPage | react/src/features/shift/ShiftPage.tsx | — | Đang kiểm kê |
@@ -23,7 +23,7 @@ Nguồn react/src/app/router.tsx. Bảng theo dõi màn cấp route. Dialog, She
 | settings | SettingsPage | react/src/features/backoffice/SettingsPage.tsx | — | Đang kiểm kê |
 | shop-theme | ShopThemePage | react/src/features/backoffice/ShopThemePage.tsx | — | Đang kiểm kê |
 | training | TrainingPage | react/src/features/backoffice/TrainingPage.tsx | — | Đang kiểm kê |
-| payments | PaymentTransactionsPage | react/src/features/payments/PaymentTransactionsPage.tsx | Pagination | Đang kiểm kê |
+| payments | PaymentTransactionsPage | react/src/features/payments/PaymentTransactionsPage.tsx | Pagination, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
 | einvoice-status | TaxStatusPage | react/src/features/einvoice/TaxStatusRoute.tsx | — | Đang kiểm kê |
 | qr-config | QrConfigPage | react/src/features/qrConfig/QrConfigPage.tsx | — | Đang kiểm kê |
 | internal-transfers | ChuyenKhoPage | react/src/features/khoChuyen/ChuyenKhoPage.tsx | Pagination | Đang kiểm kê |

@@ -188,3 +188,7 @@ Baseline tái hiện trả bootstrap muộn ở 2 ca và gửi 2 POST chốt đ�
 ## Phân trang dùng chung · 17/12/2026
 
 Nguồn e85e22c32f294523077a146e40cb1aaa727e0aa6. 61 kiểm thử liên quan trước khi thêm 2 ca riêng cho Pagination. Toàn bộ TypeScript, ESLint, 313 module kiến trúc, kiểm tra 124 thao tác và fingerprint OpenAPI đạt. Vitest 1248/1248, E2E React 53/53, E2E vỏ WP 1/1, REST 268/268. Build hybrid và manifest 136 mục đạt. ZIP Windows 648 mục được cài trên WordPress cô lập và kiểm tra REST. ARCH-2 tăng một điểm cho việc thay ba nhóm điều khiển lặp bằng component chung. Các trạng thái nghiệm thu giữ nguyên.
+
+## Luồng tải Excel · 17/12/2026
+
+Nguồn 7295633dfa0c51d1245b58ef39af92a32d35b50c. Vitest 1250/1250 gồm khóa xuất lặp, thông báo dữ liệu rỗng và mở lại sau lỗi. Playwright React 56/56 gồm ba ca mở XLSX, đối chiếu đơn đã lọc và dòng tổng, số điện thoại ở dạng chữ, mã giao dịch và tổng tiền của trang đã chọn. TypeScript, ESLint, cổng kiến trúc, fingerprint OpenAPI, Playwright WP 1/1 và REST multisite 268/268 đạt. Build hybrid và manifest 137 mục đạt. ZIP 649 mục đã cài trong sandbox REST. ARCH-2 tăng 1 điểm cho luồng tải dùng chung đã kiểm chứng trên ba màn.
