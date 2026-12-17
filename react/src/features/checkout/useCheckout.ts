@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { uuidv7 } from '@tgs/pos-core'
@@ -25,7 +26,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
   const queryClient = useQueryClient()
   const boot = useBootstrap()
   const { startCheckout, endCheckoutAttempt, resetTab } = useCart()
-  const [sending, setSending] = useState(false)
+  const { busy: sending, run: runCheckout, isPending } = useSubmitGuard()
   const [failure, setFailure] = useState<CheckoutFailure | null>(null)
   const [result, setResult] = useState<SubmitOrderResult | null>(null)
   /** Đơn vừa tạo đang chờ chuyển khoản QR (hộp QR mở); tiền về thì thành `result`. */
@@ -40,12 +41,11 @@ export function useCheckout(nameOf: (sku: string) => string) {
   }
 
   async function send(tabId: string, key: string, draft: OrderDraft) {
-    setSending(true)
     setFailure(null)
     // Key + đơn phải nằm trong IndexedDB TRƯỚC khi request rời máy: tắt trình duyệt lúc đang gửi thì lần mở sau
     // vẫn có đúng key để hỏi lại server, không sinh đơn thứ hai.
-    await flushCart()
     try {
+      await flushCart()
       // Đổi hàng (#22): phiếu hoàn + đơn mới cùng một lần gửi; server ghi cả hai hoặc không ghi gì.
       const exchange = useCart.getState().tabs.find((t) => t.id === tabId)?.exchange
       const res: SubmitOrderResult = exchange
@@ -93,12 +93,12 @@ export function useCheckout(nameOf: (sku: string) => string) {
     } finally {
       // Ghi ngay kết quả (tab đã làm trống / đã mở khoá): tải lại trang ngay sau đó không thấy lại tab đang khoá.
       await flushCart()
-      setSending(false)
     }
   }
 
   /** `vouchers`: mã voucher TGS / hãng đã áp (NT-BH-026); `priced` đã trừ voucher TGS, khách trả phần còn lại sau voucher hãng. */
   function pay(tab: InvoiceTab, rawPayment: PaymentDraft, priced?: PricedTab, vouchers: readonly string[] = []) {
+    if (isPending() || useCart.getState().tabs.find(current => current.id === tab.id)?.checkoutAttempt) return
     const reason = check(tab, priced)
     const data = queryClient.getQueryData<Bootstrap>(['bootstrap']) ?? boot.data
     if (reason || !data?.openShift) return toast.error(reason)
@@ -136,9 +136,9 @@ export function useCheckout(nameOf: (sku: string) => string) {
       priced,
       vouchers,
     )
-    if (fallback && priced) return void sellFallback(tab.id, key, draft, priced, tab.customer)
+    if (fallback && priced) return void runCheckout(() => sellFallback(tab.id, key, draft, priced, tab.customer))
     startCheckout(tab.id, key, draft, priced)
-    void send(tab.id, key, draft)
+    void runCheckout(() => send(tab.id, key, draft))
   }
 
   /**
@@ -171,14 +171,15 @@ export function useCheckout(nameOf: (sku: string) => string) {
   function sellAttemptInFallback(tab: InvoiceTab, priced: PricedTab) {
     const attempt = tab.checkoutAttempt
     if (!attempt) return
+    if (isPending()) return
     useFallback.getState().setActive(true)
     // NT-BH-077 (L2): bảng tính lưu lúc bấm thanh toán (không phải bảng tính hiện tại — khuyến mại có thể đã mất vì mất mạng).
-    void sellFallback(tab.id, attempt.idempotencyKey, attempt.draft, attempt.priced ?? priced, tab.customer)
+    void runCheckout(() => sellFallback(tab.id, attempt.idempotencyKey, attempt.draft, attempt.priced ?? priced, tab.customer))
   }
 
   function resend(tab: InvoiceTab) {
     const attempt = tab.checkoutAttempt
-    if (attempt) void send(tab.id, attempt.idempotencyKey, attempt.draft)
+    if (attempt) void runCheckout(() => send(tab.id, attempt.idempotencyKey, attempt.draft))
   }
 
   return {

@@ -14,6 +14,27 @@ test.describe('chốt đơn tiền mặt', () => {
     await expect(page.getByTestId('invoice-code')).toHaveValue('26001BT10001')
   })
 
+  test('hai sự kiện xác nhận liên tiếp chỉ gửi một đơn', async ({ page }) => {
+    const orderRequests: string[] = []
+    page.on('request', req => {
+      if (req.method() === 'POST' && new URL(req.url()).pathname.endsWith('/pos/orders')) {
+        orderRequests.push(req.headers()['idempotency-key'] ?? '')
+      }
+    })
+    await openSale(page)
+    await scan(page, SKU.kun)
+    await page.keyboard.press('F7')
+    const dialog = page.getByRole('dialog', { name: 'Thanh toán tiền mặt' })
+    await dialog.getByRole('button', { name: '50.000', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Xác nhận (Enter)' }).evaluate(button => {
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    await expect(page.getByRole('dialog').filter({ hasText: 'Đã chốt đơn' })).toBeVisible()
+    expect(orderRequests).toHaveLength(1)
+    expect(orderRequests[0]).not.toBe('')
+  })
+
   test('quét rồi bấm F7 ngay: không báo nhầm "Giỏ hàng trống" (lỗi chập chờn 30/10)', async ({ page }) => {
     await openSale(page)
     for (let i = 0; i < 5; i++) {
