@@ -17,4 +17,6 @@ Dùng mã hiện có trong react/packages/pos-core/src/errors.ts và ApiError c�
 | POS-VIEW-03 | Mở và chốt ca | Hai lần bấm trong cùng lượt render | useSubmitGuard giữ một POST trong lúc chờ. e2e/backoffice.spec.ts |
 | POS-VIEW-04 | Hộp chuyển kho | Gửi hoặc đóng khi yêu cầu đang xử lý | Khóa đồng bộ và giữ lỗi để thử lại. react/src/features/khoChuyen/parts.test.tsx |
 
+| POS-TRACE-01 | Phản hồi đơn sai | BAD_RESPONSE cần mã yêu cầu | Giữ X-Request-Id hợp lệ xuyên bước kiểm tra đơn. Bỏ ID sai định dạng. src/api/response.test.ts |
+
 Khi gặp lại, đọc bảng này và AUDIT.md trước khi sửa. Chạy ca tái hiện, kiểm tra cả thành công và thất bại, ghi nguyên nhân và kết quả vào CHANGELOG.md. Log PHP dùng functions/class-tgs-pos-jsonl-log.php. Không cài thêm hệ thống thu thập log.

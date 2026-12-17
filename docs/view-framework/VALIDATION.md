@@ -152,3 +152,13 @@ Mốc mã và build 212cb9442feb723b497653b0c251004f9fd6e4b1. A sanitized respon
 ## Reuse sort controls in the customer list · 17/12/2026
 
 Mốc mã và build a1a83e36c92a183a3670ea4a5798d0f1d665401b. Customer list uses the shared sort header and displayed order flows into Excel. Playwright exercises keyboard sorting and customer details. Local integration snapshot 6810ae08: TypeScript, ESLint, 312 modules, 1243 Vitest, 52 Playwright, WP E2E 1/1, WP REST 268/268, hybrid manifest and a 647-entry release ZIP verified.
+
+## Hybrid sau tách bootstrap · 17/12/2026
+
+Bản kiểm thử 6810ae087ffde2ce391a999b0c3fc9bda5338a86 khớp mã dev sau PR 184–186. TypeScript và ESLint đạt. Architecture 312 module, 0 vòng và 124 thao tác API. Vitest 1243/1243, Playwright 52/52, WP E2E 1/1 và REST 268/268. Gói Windows 647 mục đã được cài thử. Kiểm tra manifest và tài sản đạt. SHA bundle e011203bbd05e0c65a0f97f15e55e4734360f68a. SHA-256 ZIP 28A3B115F312078264D57228248E4E7062A326F113D557B4B6F6CA1A2DCBEAC7.
+
+GitHub Actions run 49993491652 báo không bắt đầu runner vì billing. POS-30 và POS-18 tiếp tục BLOCKED. Tỷ lệ nghiệm thu chưa đổi. Không loại bất kỳ tệp UNKNOWN nào theo kết quả kiểm tra tĩnh.
+
+## Publish verified bootstrap and customer-grid hybrid bundle · 17/12/2026
+
+Mốc mã và build 15f291ba40395284386e0e1cbacdb6b0bf7cab45. The hybrid assets are from the verified integration snapshot. Source comparison against dev and ZIP contents passed. Local integration snapshot 6810ae08: TypeScript, ESLint, 312 modules, 1243 Vitest, 52 Playwright, WP E2E 1/1, WP REST 268/268, hybrid manifest and a 647-entry release ZIP verified.

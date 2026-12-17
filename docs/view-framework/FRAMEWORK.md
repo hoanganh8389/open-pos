@@ -46,3 +46,7 @@ OrdersPage và StockReportPage dùng chung GridSortHeader, useGridSort và sortR
 ## Tách phụ thuộc API · 17/12/2026
 
 Ba luồng báo cáo ngày, hạn mức khuyến mãi và quỹ đã chuyển phần logic dùng chung xuống core hoặc adapter lên lớp API. Các re-export giữ đường import cũ. Gate kiến trúc kiểm 310 module, 0 vòng lặp và 124 thao tác API. Điểm ARCH-1 tăng một.
+
+### Ranh giới bootstrap và danh sách khách · 17/12/2026
+
+Kho snapshot thuộc infrastructure. Application quản lý tải bootstrap và chế độ fallback. Đường import cũ qua re-export giữ một instance store. Architecture gate cấm API import bất kỳ feature nào, kể cả đường dẫn tương đối. Mở rộng sắp xếp dùng chung ở danh sách khách, bảo toàn lọc, chọn khách và Excel.
