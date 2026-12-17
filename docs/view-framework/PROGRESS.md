@@ -1,16 +1,16 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-17
-- Mốc: 15f291ba40395284386e0e1cbacdb6b0bf7cab45
+- Mốc: 02143c8af83f941fde24273209756b9d5bbb8176
 - Pha: 4
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: ?
 - API đã xác minh: ?
-- Vitest: 1243/1243
+- Vitest: 1246/1246
 - REST multisite: 268/268
-- E2E React: 52/52
+- E2E React: 53/53
 - E2E WP giả lập: 1/1
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
 - Tiếp theo: Đo lại mức dùng chung theo từng màn, đối soát POS-18 trên staging và chạy lại CI sau khi xử lý billing.

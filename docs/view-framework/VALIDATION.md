@@ -178,3 +178,9 @@ Nguồn 0e79ed6fe90f47f6c3691c205120a04e7517db07. The canonical OpenAPI fingerpr
 ### Đợt kiểm thử chất lượng · 17/12/2026
 
 Nguồn c563248cd6c9af7c273526fade2d31aa520a340f. Baseline browser test reproduces two POST requests with distinct keys. The fixed scenario sends one. Includes online payment, resend and fallback in the shared checkout lock. Local integration snapshot 047599cb: TypeScript, ESLint, architecture 312 modules, Vitest 1246, E2E React 53, WordPress shell E2E 1, WordPress REST 268, hybrid manifest and release ZIP passed. GitHub Actions runner remains blocked by account billing.
+
+## Đợt chất lượng · 17/12/2026
+
+Bản kiểm thử 047599cbd0d8c477c858ff3045c0eeeebf0cee22 khớp mã dev sau PR 191–194. Build hybrid 02143c8af83f941fde24273209756b9d5bbb8176. ZIP 647 mục, SHA-256 05B493A41A796463F19A8C5C2C3C2E357C3C83756C11329FE4A7736F0426EF30. npm run check gồm TypeScript, ESLint, 312 module, 124 thao tác API, fingerprint OpenAPI, Vitest 1246/1246. Playwright React 53/53, WP E2E 1/1, REST multisite 268/268 trên ZIP. 10 ca Node của schema, đối soát và truy vết đều đạt. PHP quy tắc giá đạt.
+
+Baseline tái hiện trả bootstrap muộn ở 2 ca và gửi 2 POST chốt đơn với hai khóa riêng. Bản sửa qua các ca tương ứng. Tăng ARCH-2, ARCH-5, ARCH-7, ARCH-9 mỗi mục một điểm. ARCH-6 tăng hai điểm nhờ chặn gửi mua mới khi đã có attempt và áp dụng khóa đồng bộ cho xác nhận, gửi lại và bán dự phòng. Chưa có bằng chứng mới để thay đổi điểm POS hoặc cổng nghiệm thu. Staging và billing còn chặn.
