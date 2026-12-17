@@ -16,6 +16,8 @@ import { Label } from '@/components/ui/label'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useCatalog } from '@/features/catalog/useCatalog'
 import { useCart } from '@/features/cart/store'
+import { activeTab, initialCart, openOnline, type InvoiceTab } from '@/features/cart/cartLogic'
+import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { SALES_TAB, pageTabs } from '@/features/sale/legacy/pageTabs'
 import { RefreshButton } from '@/shared/ui/actions'
 import { DataTable, EmptyRow, PageShell, Select } from '@/shared/ui/page'
@@ -268,6 +270,45 @@ function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
   )
 }
 
+// [2026-12-17 Võ Hoàng] NGHIEM-THU — đơn online: tạm tính bằng chính bảng giá + khuyến mại của màn bán (kênh như lúc Hoàn tất, cộng phí ship);
+//   giá bot báo chỉ để đối chiếu, lệch thì tô vàng. Trước đây chỉ cộng SL × giá bot gửi, không có khuyến mại (đóng góp)
+function OnlineEstimate({ o }: { o: OnlineDetail }) {
+  const boot = useBootstrap().data
+  const catalog = useCatalog()
+  const products = catalog.data?.items
+  const tab = useMemo(() => {
+    if (!products) return null
+    const fill = onlineFill(o, products, boot).fill
+    return activeTab(openOnline(initialCart(0), fill, 0))
+  }, [o, products, boot])
+  const botTotal = onlineSubtotal(o)
+  if (!tab) return <div className="text-sm font-medium">Giá bot báo {formatVnd(botTotal)}</div>
+  return <OnlineEstimateRows tab={tab} products={products} botTotal={botTotal} shipFee={o.shipFee} />
+}
+
+function OnlineEstimateRows({ tab, products, botTotal, shipFee }: { tab: InvoiceTab; products: Parameters<typeof useTabPromotions>[1]; botTotal: number; shipFee: number }) {
+  const promo = useTabPromotions(tab, products)
+  const gross = tab.lines.reduce((s, l) => s + l.unitPrice * l.qty, 0)
+  const total = promo.priced.totals.total
+  const ship = Math.max(0, Math.round(shipFee || 0))
+  const names = (promo.coreApplied ?? []).map((a) => a.key)
+  const differs = !promo.loading && botTotal !== total
+  return (
+    <div className="mt-1 grid max-w-sm gap-0.5 text-sm">
+      <div className="flex justify-between"><span className="text-muted-foreground">Tiền hàng (giá cửa hàng)</span><span>{formatVnd(gross)}</span></div>
+      <div className="flex justify-between">
+        <span className="text-muted-foreground">Khuyến mại{names.length ? ` (${names.join(', ')})` : ''}</span>
+        <span>{promo.loading ? '…' : gross - total > 0 ? `−${formatVnd(gross - total)}` : '0'}</span>
+      </div>
+      {ship > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Phí ship</span><span>{formatVnd(ship)}</span></div>}
+      <div className="flex justify-between font-medium"><span>Tạm tính</span><span>{promo.loading ? '…' : formatVnd(total + ship)}</span></div>
+      <div className={cn('flex justify-between text-xs', differs ? 'rounded bg-amber-100 px-1 text-amber-900' : 'text-muted-foreground')}>
+        <span>Giá bot báo (tiền hàng){differs ? ' — lệch với cửa hàng' : ''}</span><span>{formatVnd(botTotal)}</span>
+      </div>
+    </div>
+  )
+}
+
 function DetailBody({ o }: { o: OnlineDetail }) {
   const pay = o.paymentNotice
   const openReq = o.requests.filter((r) => r.status === 'open')
@@ -282,11 +323,11 @@ function DetailBody({ o }: { o: OnlineDetail }) {
         {o.appointmentAt && <div className="sm:col-span-2 text-amber-700">{appointmentText(o.appointmentAt, o.appointmentNote)}</div>}
       </div>
 
-      <Section title="Hàng (giá bot báo — bán theo bảng giá cửa hàng)">
+      <Section title="Hàng">
         <ul className="text-sm">
           {o.lines.map((l, i) => <li key={i}>{l.name || l.sku} × {l.qty}{l.unitName ? ` ${l.unitName}` : ''} — {formatVnd(l.qty * l.price)}</li>)}
         </ul>
-        <div className="text-sm font-medium">Tạm tính {formatVnd(onlineSubtotal(o))}</div>
+        <OnlineEstimate o={o} />
       </Section>
 
       {pay && (
