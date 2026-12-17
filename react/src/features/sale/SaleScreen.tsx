@@ -376,6 +376,7 @@ export default function SaleScreen() {
                 payMissing={payMissing ? payFlag!.n : 0}
                 qrOff={qrOff}
                 saleSource={tab.saleSource}
+                saleSourceLocked={!!tab.onlineOrderId}
                 onSaleSourceChange={(code) => setSaleSource(tab.id, code)}
               />
               <ConnectionWarning bootError={boot.isError} catalog={catalog.data} />

@@ -13,10 +13,11 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useCatalog } from '@/features/catalog/useCatalog'
 import { useCart } from '@/features/cart/store'
-import { activeTab, initialCart, openOnline, type InvoiceTab } from '@/features/cart/cartLogic'
+import { activeTab, initialCart, openOnline } from '@/features/cart/cartLogic'
 import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { SALES_TAB, pageTabs } from '@/features/sale/legacy/pageTabs'
 import { RefreshButton } from '@/shared/ui/actions'
@@ -157,7 +158,7 @@ export default function OnlineOrdersPage() {
               <TableHead>Khách</TableHead>
               <TableHead>Địa chỉ giao</TableHead>
               <TableHead>Hàng</TableHead>
-              <TableHead className="text-right" title="Theo giá bot báo — bán theo bảng giá cửa hàng">Tạm tính</TableHead>
+              <TableHead className="text-right" title="Giá cửa hàng − khuyến mại + phí ship (như chi tiết đơn)">Tạm tính</TableHead>
               <TableHead>Trạng thái</TableHead>
               <TableHead className="text-center">Thao tác</TableHead>
             </TableRow>
@@ -181,7 +182,7 @@ export default function OnlineOrdersPage() {
                   <TableCell className="max-w-72 whitespace-normal text-sm">
                     {o.lines.map((l) => `${l.name || l.sku} × ${l.qty}${l.unitName ? ` ${l.unitName}` : ''}`).join('; ')}
                   </TableCell>
-                  <TableCell className="text-right">{formatVnd(onlineSubtotal(o))}</TableCell>
+                  <TableCell className="text-right"><EstimateCell o={o} /></TableCell>
                   <TableCell title={o.cancelReason ? `Lý do: ${o.cancelReason}` : undefined}>
                     <StatusTag o={o} />
                     {o.appointmentAt && canReschedule(o.status) && <div className="text-xs text-amber-700">{appointmentText(o.appointmentAt, o.appointmentNote)}</div>}
@@ -296,48 +297,59 @@ function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
 //   giá bot báo chỉ để đối chiếu, lệch thì tô vàng. Trước đây chỉ cộng SL × giá bot gửi, không có khuyến mại (đóng góp)
 // [2026-12-17 Võ Hoàng] modal đơn online gọn lại (khách góp ý nhiều chữ, khó nhìn): việc cần chú ý lên đầu; trái = khách / giao / hàng / tiền,
 //   phải = hội thoại + báo bot; nhật ký thu gọn (đóng góp)
-function OnlineItems({ o }: { o: OnlineDetail }) {
+/** Tạm tính của một đơn online — dùng chung cho cột danh sách và chi tiết (cùng số): giá cửa hàng + khuyến mại máy bán + phí ship. */
+function useOnlineEstimate(o: OnlineOrder) {
   const boot = useBootstrap().data
   const catalog = useCatalog()
   const products = catalog.data?.items
   const built = useMemo(() => {
-    if (!products) return null
-    const r = onlineFill(o, products, boot)
-    return { tab: activeTab(openOnline(initialCart(0), r.fill, 0)), missing: r.missing }
+    const r = onlineFill(o, products ?? [], boot)
+    return { tab: activeTab(openOnline(initialCart(0), r.fill, 0)), missing: products ? r.missing : [] }
   }, [o, products, boot])
-  const botTotal = onlineSubtotal(o)
-  if (!built) {
-    return (
-      <Card title="Hàng">
-        {o.lines.map((l, i) => <ItemRow key={i} name={l.name || l.sku} qty={l.qty} unit={l.unitName} amount={l.qty * l.price} />)}
-        <MoneyRow label="Giá bot báo" value={formatVnd(botTotal)} strong />
-      </Card>
-    )
-  }
-  return <OnlineItemsPriced tab={built.tab} missing={built.missing} products={products} botTotal={botTotal} shipFee={o.shipFee} />
+  const promo = useTabPromotions(built.tab, products)
+  const sale = promo.priced.lines.filter((l) => !l.gift)
+  const gifts = promo.priced.lines.filter((l) => l.gift && l.qty > 0)
+  const gross = built.tab.lines.reduce((s, l) => s + l.unitPrice * l.qty, 0)
+  const total = promo.priced.totals.total
+  const ship = Math.max(0, Math.round(o.shipFee || 0))
+  return { ready: !!products && !promo.loading, tab: built.tab, missing: built.missing, sale, gifts, gross, discount: gross - total, total, ship, botTotal: onlineSubtotal(o) }
 }
 
-function OnlineItemsPriced({ tab, missing, products, botTotal, shipFee }: {
-  tab: InvoiceTab; missing: string[]; products: Parameters<typeof useTabPromotions>[1]; botTotal: number; shipFee: number
-}) {
-  const promo = useTabPromotions(tab, products)
-  const gross = tab.lines.reduce((s, l) => s + l.unitPrice * l.qty, 0)
-  const total = promo.priced.totals.total
-  const ship = Math.max(0, Math.round(shipFee || 0))
-  const discount = gross - total
-  const differs = !promo.loading && botTotal !== total
-  const wait = (v: number) => (promo.loading ? '…' : formatVnd(v))
+/** Cột Tạm tính ở danh sách: đúng số của chi tiết đơn. */
+function EstimateCell({ o }: { o: OnlineOrder }) {
+  const e = useOnlineEstimate(o)
+  if (!e.ready) return <span className="text-muted-foreground">…</span>
   return (
-    <Card title={`Hàng (${tab.lines.length})`}>
-      {tab.lines.map((l) => <ItemRow key={l.lineId} name={l.product.name || l.product.sku} qty={l.qty} unit={l.unit} amount={l.unitPrice * l.qty} />)}
-      {missing.length > 0 && <div className="rounded bg-red-50 px-2 py-1 text-xs text-red-700">Không có trong danh mục máy bán: {missing.join(', ')}</div>}
+    <span title={e.discount > 0 ? `Tiền hàng ${formatVnd(e.gross)} − khuyến mại ${formatVnd(e.discount)}${e.ship ? ` + ship ${formatVnd(e.ship)}` : ''}` : undefined}>
+      {formatVnd(e.total + e.ship)}
+    </span>
+  )
+}
+
+function OnlineItems({ o }: { o: OnlineDetail }) {
+  const e = useOnlineEstimate(o)
+  const differs = e.ready && e.botTotal !== e.total
+  const wait = (v: string) => (e.ready ? v : '…')
+  return (
+    <Card title={`Hàng (${e.tab.lines.length || o.lines.length})`}>
+      {e.tab.lines.length > 0
+        ? e.tab.lines.map((l) => <ItemRow key={l.lineId} name={l.product.name || l.product.sku} qty={l.qty} unit={l.unit} amount={l.unitPrice * l.qty} />)
+        : o.lines.map((l, i) => <ItemRow key={i} name={l.name || l.sku} qty={l.qty} unit={l.unitName} amount={l.qty * l.price} />)}
+      {e.gifts.map((g) => (
+        <div key={g.lineId} className="flex items-baseline gap-2 text-sm text-emerald-700">
+          <span className="min-w-0 flex-1 truncate" title={g.gift?.promoName}>🎁 Tặng: {g.name}</span>
+          <span className="shrink-0">{g.qty}{g.unitName ? ` ${g.unitName}` : ''}</span>
+          <span className="w-24 shrink-0 text-right">0</span>
+        </div>
+      ))}
+      {e.missing.length > 0 && <div className="rounded bg-red-50 px-2 py-1 text-xs text-red-700">Không có trong danh mục máy bán: {e.missing.join(', ')}</div>}
       <div className="mt-1 grid gap-0.5 border-t pt-2">
-        <MoneyRow label="Tiền hàng" value={formatVnd(gross)} />
-        {(promo.loading || discount > 0) && <MoneyRow label="Khuyến mại" value={promo.loading ? '…' : `−${formatVnd(discount)}`} tone="good" />}
-        {ship > 0 && <MoneyRow label="Phí ship" value={formatVnd(ship)} />}
-        <MoneyRow label="Tạm tính" value={wait(total + ship)} strong />
+        <MoneyRow label="Tiền hàng" value={formatVnd(e.gross)} />
+        {(!e.ready || e.discount > 0) && <MoneyRow label="Khuyến mại" value={wait(`−${formatVnd(e.discount)}`)} tone="good" />}
+        {e.ship > 0 && <MoneyRow label="Phí ship" value={formatVnd(e.ship)} />}
+        <MoneyRow label="Tạm tính" value={wait(formatVnd(e.total + e.ship))} strong />
         <div className={cn('mt-1 flex justify-between rounded px-2 py-1 text-xs', differs ? 'bg-amber-100 text-amber-900' : 'bg-muted/60 text-muted-foreground')}>
-          <span>{differs ? 'Bot báo khách khác giá cửa hàng' : 'Bot báo khách'} (tiền hàng)</span><span>{formatVnd(botTotal)}</span>
+          <span>{differs ? 'Bot báo khách khác giá cửa hàng' : 'Bot báo khách'} (tiền hàng)</span><span>{formatVnd(e.botTotal)}</span>
         </div>
       </div>
     </Card>
@@ -478,29 +490,48 @@ function ComplaintRow({ onlineId, c }: { onlineId: string; c: OnlineComplaint })
   )
 }
 
-const NOTICE_TOPICS = [
-  { value: 'info', label: 'Thông tin' },
-  { value: 'out_of_stock', label: 'Hết hàng' },
-  { value: 'delay', label: 'Giao trễ' },
+// [2026-12-17 Võ Hoàng] nhắn khách qua bot: chọn câu mẫu theo việc (hết hàng / giao trễ / thông tin), sửa được; bấm Gửi thì xem lại đúng câu
+//   khách sẽ nhận rồi mới gửi. Tin ghi tên người gửi trong nhật ký đơn — tránh nhân viên nhắn bừa (đóng góp)
+const NOTICE_TEMPLATES = [
+  { topic: 'info', label: 'Đang chuẩn bị hàng', text: 'Dạ shop đã nhận đơn và đang chuẩn bị hàng cho anh/chị ạ.' },
+  { topic: 'info', label: 'Hẹn gọi lại', text: 'Dạ shop gọi anh/chị chưa được, shop sẽ gọi lại sau ít phút ạ.' },
+  { topic: 'out_of_stock', label: 'Hết hàng – đổi mẫu khác', text: 'Dạ shop xin lỗi, sản phẩm … hiện tạm hết hàng. Anh/chị có muốn đổi sang … không ạ?' },
+  { topic: 'delay', label: 'Giao trễ', text: 'Dạ đơn của anh/chị sẽ giao chậm hơn dự kiến, shop xin lỗi và sẽ giao sớm nhất có thể ạ.' },
 ] as const
+type NoticeTopic = (typeof NOTICE_TEMPLATES)[number]['topic']
 
-/** Shop nhắn lại cho bot (bot báo khách): hết hàng, trễ, thông tin khác. */
+/** Shop nhắn khách qua bot: chọn câu mẫu → sửa nếu cần → xem lại → gửi. */
 function NoticeBox({ id }: { id: string }) {
   const [text, setText] = useState('')
-  const [topic, setTopic] = useState<(typeof NOTICE_TOPICS)[number]['value']>('info')
+  const [topic, setTopic] = useState<NoticeTopic>('info')
+  const [review, setReview] = useState(false)
   const notice = useOnlineNotice()
+  const hasBlank = text.includes('…')
   async function send() {
-    try { await notice.mutateAsync({ id, text: text.trim(), topic }); setText(''); toast.success('Đã gửi — bot sẽ báo khách.') } catch (e) { toast.error(errText(e, 'Không gửi được.')) }
+    try { await notice.mutateAsync({ id, text: text.trim(), topic }); setText(''); setReview(false); toast.success('Đã gửi — bot sẽ nhắn khách.') } catch (e) { toast.error(errText(e, 'Không gửi được.')) }
   }
   return (
     <Card title="Nhắn khách qua bot">
-      <div className="flex flex-wrap gap-2">
-        <Select aria-label="Loại báo" value={topic} onChange={(e) => setTopic(e.target.value as typeof topic)}>
-          {NOTICE_TOPICS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-        </Select>
-        <Input aria-label="Nội dung báo" className="min-w-56 flex-1" placeholder="Vd: Hết hộp 400g, đổi 800g được không ạ?" value={text} onChange={(e) => setText(e.target.value)} />
-        <Button size="sm" disabled={notice.isPending || !text.trim()} onClick={() => void send()}>Gửi</Button>
+      <div className="flex flex-wrap gap-1.5">
+        {NOTICE_TEMPLATES.map((t) => (
+          <Button key={t.label} size="sm" variant={text === t.text ? 'secondary' : 'outline'} onClick={() => { setText(t.text); setTopic(t.topic); setReview(false) }}>{t.label}</Button>
+        ))}
       </div>
+      <Textarea aria-label="Nội dung nhắn khách" rows={2} maxLength={300} placeholder="Chọn câu mẫu ở trên, hoặc gõ câu ngắn, lịch sự gửi khách"
+        value={text} onChange={(e) => { setText(e.target.value); setReview(false) }} />
+      {hasBlank && <div className="text-xs text-amber-700">Thay dấu … bằng tên sản phẩm trước khi gửi.</div>}
+      {!review ? (
+        <div className="flex justify-end"><Button size="sm" disabled={text.trim().length < 5 || hasBlank} onClick={() => setReview(true)}>Gửi…</Button></div>
+      ) : (
+        <div className="grid gap-2 rounded-lg border border-sky-300 bg-sky-50 p-2 text-sm">
+          <div>Khách sẽ nhận được đúng câu này:</div>
+          <div className="rounded bg-background px-2 py-1 italic">“{text.trim()}”</div>
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={() => setReview(false)}>Sửa lại</Button>
+            <Button size="sm" disabled={notice.isPending} onClick={() => void send()}>Gửi cho khách</Button>
+          </div>
+        </div>
+      )}
     </Card>
   )
 }

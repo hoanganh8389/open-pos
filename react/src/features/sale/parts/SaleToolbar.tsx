@@ -35,6 +35,8 @@ type SaleToolbarProps = {
   payMissing?: number
   qrOff: string | null
   saleSource: string | undefined
+  /** [2026-12-17 Võ Hoàng] hoá đơn từ đơn online: kênh lấy theo nguồn đơn, khoá không cho đổi (tránh chuyển sang kênh tại shop để tính KPI) (đóng góp). */
+  saleSourceLocked?: boolean
   /** undefined = nguồn mặc định (dòng đầu danh sách). */
   onSaleSourceChange: (code: string | undefined) => void
 }
@@ -59,7 +61,7 @@ function withPayKey(options: readonly PayOption[], o: PayOption): string {
   return key ? `${o.label} (${key})` : o.label
 }
 
-function SaleMetaFields({ boot, bootError, locked, now, payOptions, payMethod, onPayMethodChange, payMethodRef, payMissing = 0, qrOff, saleSource, onSaleSourceChange }: SaleToolbarProps) {
+function SaleMetaFields({ boot, bootError, locked, now, payOptions, payMethod, onPayMethodChange, payMethodRef, payMissing = 0, qrOff, saleSource, saleSourceLocked, onSaleSourceChange }: SaleToolbarProps) {
   const nextCode = boot?.reservedCodes.sale[0]
   const openPage = useOpenPage()
   return (
@@ -124,7 +126,8 @@ function SaleMetaFields({ boot, bootError, locked, now, payOptions, payMethod, o
         <PosField label="Nguồn bán" htmlFor="sale-source" modifier="sale-source">
           <PosSelect
             id="sale-source"
-            disabled={locked}
+            disabled={locked || saleSourceLocked}
+            title={saleSourceLocked ? 'Đơn online: nguồn bán lấy theo kênh khách đặt, không đổi được' : undefined}
             value={saleSource ?? boot.saleSources[0]!.code}
             onChange={(e) => onSaleSourceChange(e.target.value === boot?.saleSources[0]?.code ? undefined : e.target.value)}
           >

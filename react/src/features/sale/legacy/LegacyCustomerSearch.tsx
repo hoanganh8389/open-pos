@@ -79,7 +79,8 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
   }
 
   const c = tab.customer
-  const shown = c ? `${c.name || 'Khách'}${c.phone ? ` · ${c.phone}` : ''}${!c.id ? (c.name ? ' (khách mới)' : ' (ghi theo SĐT)') : ''}` : q
+  // [2026-12-17 Võ Hoàng] hoá đơn từ đơn online: ô khách chỉ hiện SĐT (tên bot ghi có thể kèm chữ thừa; tên vẫn gửi kèm đơn) (đóng góp)
+  const shown = c ? (tab.onlineOrderId && c.phone ? c.phone : `${c.name || 'Khách'}${c.phone ? ` · ${c.phone}` : ''}${!c.id ? (c.name ? ' (khách mới)' : ' (ghi theo SĐT)') : ''}`) : q
   return (
     <PosField className="customer-search-container">
       <div className="pos-compact-customer-label-row">
