@@ -10,6 +10,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/compon
 import { cn } from '@/lib/utils'
 import { RefreshButton } from '@/shared/ui/actions'
 import { DataTable, EmptyRow, PageShell } from '@/shared/ui/page'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { PageState } from '@/shared/ui/states'
 import type { CashTransferRow } from './api'
 import { TransferForm } from './TransferForm'
@@ -23,6 +24,7 @@ const COLS = 9
 
 export default function MoneyTransferPage() {
   const q = useCashTransfers()
+  const submitGuard = useSubmitGuard()
   const rows = q.data?.rows ?? []
   const [view, setView] = useState<CashTransferRow | null>(null)
   // null = đóng; 0 = tạo mới; > 0 = sửa phiếu.
@@ -112,7 +114,7 @@ export default function MoneyTransferPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={formId !== null} onOpenChange={(o) => !o && setFormId(null)}>
+      <Dialog open={formId !== null} onOpenChange={(o) => !o && !submitGuard.isPending() && setFormId(null)}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>{formId ? 'Sửa phiếu chuyển tiền' : 'Tạo phiếu chuyển tiền'}</DialogTitle>
@@ -120,6 +122,7 @@ export default function MoneyTransferPage() {
           {formId !== null && (
             <TransferForm
               editId={formId}
+              submitGuard={submitGuard}
               onSaved={(res) => {
                 toast.success(res.message || 'Đã lưu.')
                 setFormId(null)

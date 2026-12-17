@@ -200,3 +200,7 @@ Nguồn d8d2386511fe8b83ec09762c087285250bf0af65. Vitest 1250/1250. Playwright R
 ## Vòng đời lưu phiếu kho · 17/12/2026
 
 Nguồn 2a061e07ae20e0c2bde233b9a50c48c4708609c4. 39/39 ca kho liên quan và Vitest đầy đủ 1250/1250. Hai ca tích hợp gửi hai sự kiện liên tiếp, chặn nút đóng trong lúc lưu, xử lý 422, giữ bản nháp, thử lại thành công và xác minh danh sách được làm mới. Playwright React 59/59. TypeScript, ESLint, cổng kiến trúc, fingerprint OpenAPI, Playwright WP 1/1 và REST multisite 268/268 đạt. Build hybrid và manifest 137 mục đạt. ZIP 649 mục đã cài trong sandbox REST. ARCH-2 tăng 1 điểm cho khóa lưu dùng chung đã kiểm chứng trên hai luồng ghi phiếu.
+
+## Vòng đời lưu phiếu chuyển tiền · 17/12/2026
+
+Nguồn a40f60f7602efa5b159258e5742db81e7bd3caac. 20/20 ca quỹ liên quan và Vitest đầy đủ 1250/1250. Ca tích hợp kiểm hai sự kiện sinh một POST, chặn đóng, xử lý 422 mà vẫn giữ số tiền, chi nhánh và diễn giải, thử lại thành công và làm mới danh sách cùng sổ quỹ. Playwright React 59/59. TypeScript, ESLint, cổng kiến trúc, fingerprint OpenAPI, Playwright WP 1/1 và REST multisite 268/268 đạt. Build hybrid và manifest 137 mục đạt. ZIP 649 mục đã cài trong sandbox REST. ARCH-2 giữ điểm sau khi mở rộng phạm vi khóa lưu đã kiểm chứng. PH-5 còn các tình huống đóng form bẩn và xung đột phiên bản.

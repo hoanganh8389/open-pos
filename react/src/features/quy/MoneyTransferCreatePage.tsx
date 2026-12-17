@@ -4,6 +4,7 @@ import { List } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { PageShell } from '@/shared/ui/page'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { TransferForm } from './TransferForm'
 import { openQuyScreen } from './nav'
 
@@ -18,6 +19,7 @@ function editIdFromUrl(): number {
 
 export default function MoneyTransferCreatePage() {
   const [editId, setEditId] = useState(editIdFromUrl)
+  const submitGuard = useSubmitGuard()
   const [round, setRound] = useState(0)
   const toList = () => openQuyScreen('Phiếu chuyển tiền', 'money-transfer')
   return (
@@ -33,6 +35,7 @@ export default function MoneyTransferCreatePage() {
         <TransferForm
           key={`${editId}-${round}`}
           editId={editId}
+          submitGuard={submitGuard}
           onSaved={(res) => {
             toast.success(res.message || 'Đã lưu.')
             setEditId(0)
