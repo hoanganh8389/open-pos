@@ -129,7 +129,7 @@ describe('thao tác màn kiểm tra gửi thuế', () => {
     fireEvent.click(await within(d).findByRole('button', { name: /Cập nhật ngày HĐ/ }))
     fireEvent.click(within(top()).getByRole('button', { name: /Cập nhật ngày/ }))
     expect(await within(top()).findByText('Chưa nhập ngày hóa đơn.')).toBeTruthy()
-    fireEvent.change(within(top()).getByLabelText('Ngày hóa đơn mới'), { target: { value: '2026-11-26' } })
+    fireEvent.change(within(top()).getByLabelText('Ngày hóa đơn mới'), { target: { value: '26/11/2026' } })
     fireEvent.change(within(top()).getByLabelText('Mật khẩu xác nhận'), { target: { value: FAKE_CONFIRM_PASSWORD } })
     fireEvent.click(within(top()).getByRole('button', { name: /Cập nhật ngày/ }))
     await waitFor(() => expect(thaoTacCalls.invoiceDate).toEqual([{ id: 9101, invoiceDate: '2026-11-26' }]))

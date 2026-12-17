@@ -1,3 +1,4 @@
+import { dmyOf, parseDmy } from '@/shared/ui/dateUtils'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
@@ -30,8 +31,8 @@ describe('màn quản lý quỹ két', () => {
     expect(screen.getByText('Chị Hoa giao quỹ đầu tháng')).toBeTruthy()
     expect(screen.getByText('HÔM NAY')).toBeTruthy()
     const today = localBusinessDate()
-    expect((screen.getByLabelText('Đến ngày') as HTMLInputElement).value).toBe(today)
-    expect((screen.getByLabelText('Từ ngày') as HTMLInputElement).value < today).toBe(true)
+    expect((screen.getByLabelText('Đến ngày') as HTMLInputElement).value).toBe(dmyOf(today))
+    expect(parseDmy((screen.getByLabelText('Từ ngày') as HTMLInputElement).value)! < today).toBe(true)
   })
 
   it('đổi ngày là tự tải lại; "Hôm nay" chỉ còn ngày hôm nay', async () => {
@@ -39,7 +40,7 @@ describe('màn quản lý quỹ két', () => {
     await screen.findByTestId('quy-balance')
     fireEvent.click(screen.getByRole('button', { name: 'Hôm nay' }))
     const today = localBusinessDate()
-    await waitFor(() => expect((screen.getByLabelText('Từ ngày') as HTMLInputElement).value).toBe(today))
+    await waitFor(() => expect((screen.getByLabelText('Từ ngày') as HTMLInputElement).value).toBe(dmyOf(today)))
     // Bút toán ghi hôm kia giờ nằm ở phần "trước kỳ đang xem".
     expect(await screen.findByText(/Ghi cho ngày trước kỳ đang xem/)).toBeTruthy()
   })
@@ -55,11 +56,11 @@ describe('màn quản lý quỹ két', () => {
 
     // Ngày tương lai: máy chủ từ chối (câu của TGS_POS_Cash_Fund_Service::add_entry).
     fireEvent.change(within(dlg).getByLabelText('Số tiền'), { target: { value: '200000' } })
-    fireEvent.change(within(dlg).getByLabelText('Ngày ghi sổ'), { target: { value: '2099-01-01' } })
+    fireEvent.change(within(dlg).getByLabelText('Ngày ghi sổ'), { target: { value: '01/01/2099' } })
     fireEvent.click(within(dlg).getByRole('button', { name: 'Ghi vào sổ' }))
     expect((await within(dlg).findByRole('alert')).textContent).toBe('Không ghi sổ cho ngày ở tương lai.')
 
-    fireEvent.change(within(dlg).getByLabelText('Ngày ghi sổ'), { target: { value: localBusinessDate() } })
+    fireEvent.change(within(dlg).getByLabelText('Ngày ghi sổ'), { target: { value: dmyOf(localBusinessDate()) } })
     fireEvent.click(within(dlg).getByRole('radio', { name: /Thu khác/ }))
     fireEvent.click(within(dlg).getByRole('button', { name: '+100k' }))
     expect((within(dlg).getByLabelText('Số tiền') as HTMLInputElement).value).toBe('300.000')
@@ -83,7 +84,7 @@ describe('màn quản lý quỹ két', () => {
     await screen.findByTestId('quy-balance')
     fireEvent.click(screen.getByRole('button', { name: /Cài đặt/ }))
     const dlg = await screen.findByRole('dialog')
-    fireEvent.change(within(dlg).getByLabelText('Ngày mở sổ'), { target: { value: '2099-01-01' } })
+    fireEvent.change(within(dlg).getByLabelText('Ngày mở sổ'), { target: { value: '01/01/2099' } })
     fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }))
     expect((await within(dlg).findByRole('alert')).textContent).toBe('Ngày mở sổ không được ở tương lai.')
   })

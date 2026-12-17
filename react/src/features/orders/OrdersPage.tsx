@@ -68,7 +68,7 @@ export default function OrdersPage() {
       }
       filters={
         <>
-          <DateRange from={f.from ?? ''} to={f.to ?? ''} onChange={(from, to) => setF((x) => ({ ...x, from, to }))} />
+          <DateRange allowEmpty from={f.from ?? ''} to={f.to ?? ''} onChange={(from, to) => setF((x) => ({ ...x, from, to }))} />
           <Select aria-label="Trạng thái" value={f.status ?? ''} onChange={(e) => setF((x) => ({ ...x, status: e.target.value }))}>
             <option value="">Mọi trạng thái</option>
             {Object.entries(STATUS_LABEL).map(([k, v]) => (

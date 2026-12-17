@@ -30,6 +30,7 @@ import type { CashFundEntry, CashFundState, FundRange } from './api'
 import { quyReady } from './ketoanQuy'
 import { openQuyScreen } from './nav'
 import { AMOUNT_PRESETS, entryHint, entryProblem, fixRange, fmtMoney, formatAmountInput, fundSheetRows, isOut, parseAmount, quickRange, vnDate } from './quy'
+import { DateInput } from '@/shared/ui/date'
 
 // Như trang cũ (templates/front/pos-cash-fund.php): một con số lớn "tiền mặt đang giữ trong két" + tình trạng quỹ; bốn ô số của kỳ;
 // sổ theo ngày (đầu ngày → phát sinh → cuối ngày); lịch sử khoản ghi tay (xoá được) và phiếu chuyển quỹ đi ngân hàng (tự động, chỉ xem);
@@ -449,7 +450,7 @@ function EntryDialog({ open, onOpenChange, s, range, shown }: DialogProps) {
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="quy-entry-date">Ngày ghi sổ</Label>
-              <Input id="quy-entry-date" type="date" className="h-10" value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
+              <DateInput id="quy-entry-date" label="Ngày ghi sổ" className="h-10 w-full" value={date} max={s.today} today={s.today} onChange={setDate} />
             </div>
           </div>
           <div className="grid grid-cols-4 gap-1">
@@ -510,7 +511,7 @@ function SettingsDialog({ open, onOpenChange, s, range, shown }: DialogProps) {
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="quy-set-open-date">Ngày mở sổ</Label>
-            <Input id="quy-set-open-date" type="date" value={openDate} onChange={(e) => setOpenDate(e.target.value)} />
+            <DateInput id="quy-set-open-date" label="Ngày mở sổ" className="w-full" value={openDate} onChange={setOpenDate} />
             <p className="text-xs text-muted-foreground">
               Doanh thu tiền mặt chỉ được cộng tự động từ ngày này. Lùi ngày mở sổ về quá khứ sẽ kéo theo doanh thu của những ngày đó — chỉ làm khi
               tiền các ngày đó thật sự còn trong két.
