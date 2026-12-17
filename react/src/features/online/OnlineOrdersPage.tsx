@@ -25,7 +25,7 @@ import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
 import {
   CANCEL_KIND_LABEL, COMPLAINT_KIND_LABEL, COMPLAINT_STATUS_LABEL, ONLINE_STATUS_LABEL, SENDER_LABEL, cancelKinds, eventText, onlineFill, onlineSubtotal,
-  appointmentIso, appointmentText, canReschedule, requestText, shopActions,
+  appointmentIso, appointmentText, canReschedule, onlineStep, requestText, STEP_LABELS, type OnlineStep, type StepAction,
 } from './online'
 
 const FILTERS: { value: OnlineFilter; label: string }[] = [
@@ -121,7 +121,7 @@ export default function OnlineOrdersPage() {
   return (
     <PageShell
       title="Đơn online"
-      note="Đơn bot chốt với khách / nhân viên lập. Xác nhận → Giao đi (đặt ship ngoài) → Hoàn tất (mở màn bán, thanh toán — lúc này mới ghi sổ). Đang giao mà khách không nhận: Huỷ loại khách bom."
+      note="Làm lần lượt: Xác nhận đơn → Giao đi → Hoàn tất – Thu tiền (mở màn bán, thanh toán xong mới ghi sổ). Khách đến lấy thì bấm Khách lấy tại shop."
       actions={
         <>
           <Button variant="outline" onClick={() => setBomOpen(true)}>Khách bom hàng</Button>
@@ -165,7 +165,7 @@ export default function OnlineOrdersPage() {
           <TableBody>
             {rows.length === 0 && <EmptyRow colSpan={9}>Không có đơn online nào.</EmptyRow>}
             {rows.map((o) => {
-              const acts = shopActions(o.status)
+              const st = onlineStep(o)
               return (
                 <TableRow key={o.id} data-testid={`online-${o.code}`}>
                   <TableCell className="font-medium">
@@ -187,12 +187,14 @@ export default function OnlineOrdersPage() {
                     {o.appointmentAt && canReschedule(o.status) && <div className="text-xs text-amber-700">{appointmentText(o.appointmentAt, o.appointmentNote)}</div>}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-center">
-                    <Button size="sm" variant="ghost" className="mr-1" onClick={() => setOpenId(o.id)}>Chi tiết</Button>
-                    {acts.includes('confirm') && <Button size="sm" variant="secondary" className="mr-1" disabled={status.isPending} onClick={() => void step(o, 'confirmed')}>Xác nhận</Button>}
-                    {acts.includes('ship') && <Button size="sm" variant="secondary" className="mr-1" disabled={status.isPending} onClick={() => void step(o, 'shipping')}>Giao đi</Button>}
-                    {acts.includes('complete') && <Button size="sm" className="mr-1" disabled={complete.pending} onClick={() => complete.run(o)}>Hoàn tất</Button>}
-                    {canReschedule(o.status) && <Button size="sm" variant="outline" className="mr-1" onClick={() => setRescheduling(o)}>Hẹn lại</Button>}
-                    {acts.includes('cancel') && <Button size="sm" variant="outline" onClick={() => setCancelling(o)}>Huỷ</Button>}
+                    {/* [2026-12-17 Võ Hoàng] từng bước: chỉ nút bước tiếp theo; Hẹn lại / Huỷ ở trong Chi tiết (đóng góp) */}
+                    {st.primary && (
+                      <Button size="sm" className="mr-1" disabled={status.isPending || complete.pending}
+                        onClick={() => { const a = st.primary!.action; if (a === 'complete') complete.run(o); else void step(o, a === 'confirm' ? 'confirmed' : 'shipping') }}>
+                        {st.primary.label}
+                      </Button>
+                    )}
+                    <Button size="sm" variant="outline" onClick={() => setOpenId(o.id)}>Chi tiết</Button>
                   </TableCell>
                 </TableRow>
               )
@@ -223,6 +225,28 @@ function FileView({ onlineId, fileId, label }: { onlineId: string; fileId: strin
     : <a className="text-primary underline" href={src} download={f.data.fileName}>{f.data.fileName}</a>
 }
 
+/** Thanh bước Mới → Đã xác nhận → Đang giao → Hoàn tất + câu việc cần làm (đơn huỷ: chỉ dòng báo). */
+function StepBar({ st }: { st: OnlineStep }) {
+  if (st.index < 0) return <div className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-800">{st.hint}</div>
+  return (
+    <div className="grid gap-2 rounded-lg bg-muted/50 p-3">
+      <ol className="flex items-center gap-1 text-xs sm:text-sm">
+        {STEP_LABELS.map((label, i) => (
+          <li key={label} className="flex flex-1 items-center gap-1">
+            <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold',
+              i < st.index ? 'border-emerald-600 bg-emerald-600 text-white' : i === st.index ? 'border-primary bg-primary text-primary-foreground' : 'bg-background text-muted-foreground')}>
+              {i < st.index ? '✓' : i + 1}
+            </span>
+            <span className={cn('truncate', i === st.index ? 'font-semibold' : 'text-muted-foreground')}>{label}</span>
+            {i < STEP_LABELS.length - 1 && <span className={cn('h-px flex-1', i < st.index ? 'bg-emerald-600' : 'bg-border')} />}
+          </li>
+        ))}
+      </ol>
+      {st.primary && <div className="text-sm"><span className="font-semibold">Việc cần làm: </span>{st.hint}</div>}
+    </div>
+  )
+}
+
 function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
   id: string; onClose: () => void; onCancel: (o: OnlineOrder) => void; onReschedule: (o: OnlineOrder) => void; onComplete: (o: OnlineOrder) => void
 }) {
@@ -233,7 +257,8 @@ function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
     if (!o) return
     try { await status.mutateAsync({ id: o.id, to }); toast.success(`Đơn ${o.code}: ${ONLINE_STATUS_LABEL[to]}.`) } catch (e) { toast.error(errText(e, 'Không đổi được trạng thái.')) }
   }
-  const acts = o ? shopActions(o.status) : []
+  const st = o ? onlineStep(o) : null
+  const run = (a: StepAction) => { if (!o) return; if (a === 'complete') onComplete(o); else void step(a === 'confirm' ? 'confirmed' : 'shipping') }
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl [&>*]:min-w-0">
@@ -245,17 +270,23 @@ function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
             </DialogDescription>
           )}
         </DialogHeader>
+        {o && st && <StepBar st={st} />}
         <PageState ready={!!o} error={d.error} errorTitle="Không tải được đơn" onRetry={() => void d.refetch()} loadingText="Đang tải…" empty={false}>
           {o && <DetailBody o={o} />}
         </PageState>
-        <DialogFooter className="sm:flex-wrap">
-          <Button variant="outline" onClick={onClose}>Đóng</Button>
-          {o && acts.includes('confirm') && <Button variant="secondary" disabled={status.isPending} onClick={() => void step('confirmed')}>Xác nhận</Button>}
-          {o && acts.includes('ship') && <Button variant="secondary" disabled={status.isPending} onClick={() => void step('shipping')}>Giao đi</Button>}
-          {o && canReschedule(o.status) && <Button variant="outline" onClick={() => onReschedule(o)}>Hẹn lại</Button>}
-          {o && acts.includes('cancel') && <Button variant="outline" onClick={() => onCancel(o)}>Huỷ</Button>}
-          {o && acts.includes('complete') && <Button onClick={() => onComplete(o)}>Hoàn tất</Button>}
-        </DialogFooter>
+        {/* [2026-12-17 Võ Hoàng] từng bước: việc phụ (Hẹn lại, Huỷ) chữ nhỏ bên trái; bên phải MỘT nút chính của bước tiếp theo (đóng góp) */}
+        {o && st && (st.primary || st.cancelLabel) && (
+          <DialogFooter className="items-center gap-2 border-t pt-3 sm:justify-between">
+            <div className="flex flex-wrap gap-1">
+              {st.canReschedule && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => onReschedule(o)}>Hẹn lại</Button>}
+              {st.cancelLabel && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => onCancel(o)}>{st.cancelLabel}</Button>}
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              {st.alt && <Button variant="outline" size="lg" disabled={status.isPending} onClick={() => run(st.alt!.action)}>{st.alt.label}</Button>}
+              {st.primary && <Button size="lg" className="min-w-44" disabled={status.isPending} onClick={() => run(st.primary!.action)}>{st.primary.label}</Button>}
+            </div>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   )
