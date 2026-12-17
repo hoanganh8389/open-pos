@@ -1,9 +1,9 @@
 // [2026-11-25 Võ Hoàng] Hàm thuần của hai màn quỹ (sổ quỹ két, phiếu chuyển tiền) — giữ đúng luật của trang cũ (đóng góp)
+import { fmtMoney } from '@/core/cashFundFormat'
 import type { SheetCell } from '@/shared/excel'
 import type { CashFundEntry, CashFundState, CashTransferBank, CashTransferBranch } from './api'
 
-/** Số tiền kiểu trang cũ: làm tròn, chấm nghìn (12.000). */
-export const fmtMoney = (v: unknown) => Math.round(Number(v) || 0).toLocaleString('vi-VN')
+export { fmtMoney } from '@/core/cashFundFormat'
 
 /** Ô tiền gõ tay: bỏ mọi ký tự không phải số (như quyParseAmount / ct-amount của trang cũ). */
 export const parseAmount = (v: string) => Number(String(v || '').replace(/\D/g, '')) || 0

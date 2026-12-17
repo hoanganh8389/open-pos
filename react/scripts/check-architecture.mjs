@@ -25,6 +25,7 @@ for (const file of source) {
           assert(!/^src\/(features|mocks|api|app)\//.test(dest), name+' imports '+dest)
         }
         if (name.startsWith('src/api/')) assert(dest !== 'src/features/checkout/checkout.ts', name+' imports checkout')
+        if (name.startsWith('src/api/')) assert(!/^src\/features\/(reports|promotions)\//.test(dest), name+' imports feature code '+dest)
         if (!node.importClause?.isTypeOnly && !node.isTypeOnly && (node.importClause?.name || !node.importClause?.namedBindings?.elements?.every(e => e.isTypeOnly))) edges.add(dest)
       }
     }
