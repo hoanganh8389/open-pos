@@ -8,7 +8,7 @@
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: ?
 - API đã xác minh: ?
-- Vitest: 1241/1241
+- Vitest: 1242/1242
 - REST multisite: 268/268
 - E2E React: 52/52
 - E2E WP giả lập: 1/1
