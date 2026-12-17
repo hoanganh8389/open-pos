@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useCatalog } from '@/features/catalog/useCatalog'
 import { useCart } from '@/features/cart/store'
-import { activeTab, initialCart, openOnline, type InvoiceTab } from '@/features/cart/cartLogic'
+import { activeTab, initialCart, openOnline } from '@/features/cart/cartLogic'
 import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { SALES_TAB, pageTabs } from '@/features/sale/legacy/pageTabs'
 import { RefreshButton } from '@/shared/ui/actions'
@@ -25,7 +25,7 @@ import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
 import {
   CANCEL_KIND_LABEL, COMPLAINT_KIND_LABEL, COMPLAINT_STATUS_LABEL, ONLINE_STATUS_LABEL, SENDER_LABEL, cancelKinds, eventText, onlineFill, onlineSubtotal,
-  appointmentIso, appointmentText, canReschedule, requestText, shopActions,
+  appointmentIso, appointmentText, canReschedule, onlineStep, requestText, STEP_LABELS, type OnlineStep, type StepAction,
 } from './online'
 
 const FILTERS: { value: OnlineFilter; label: string }[] = [
@@ -121,7 +121,7 @@ export default function OnlineOrdersPage() {
   return (
     <PageShell
       title="Đơn online"
-      note="Đơn bot chốt với khách / nhân viên lập. Xác nhận → Giao đi (đặt ship ngoài) → Hoàn tất (mở màn bán, thanh toán — lúc này mới ghi sổ). Đang giao mà khách không nhận: Huỷ loại khách bom."
+      note="Làm lần lượt: Xác nhận đơn → Giao đi → Hoàn tất – Thu tiền (mở màn bán, thanh toán xong mới ghi sổ). Khách đến lấy thì bấm Khách lấy tại shop."
       actions={
         <>
           <Button variant="outline" onClick={() => setBomOpen(true)}>Khách bom hàng</Button>
@@ -157,7 +157,7 @@ export default function OnlineOrdersPage() {
               <TableHead>Khách</TableHead>
               <TableHead>Địa chỉ giao</TableHead>
               <TableHead>Hàng</TableHead>
-              <TableHead className="text-right" title="Theo giá bot báo — bán theo bảng giá cửa hàng">Tạm tính</TableHead>
+              <TableHead className="text-right" title="Giá cửa hàng − khuyến mại + phí ship (như chi tiết đơn)">Tạm tính</TableHead>
               <TableHead>Trạng thái</TableHead>
               <TableHead className="text-center">Thao tác</TableHead>
             </TableRow>
@@ -165,7 +165,7 @@ export default function OnlineOrdersPage() {
           <TableBody>
             {rows.length === 0 && <EmptyRow colSpan={9}>Không có đơn online nào.</EmptyRow>}
             {rows.map((o) => {
-              const acts = shopActions(o.status)
+              const st = onlineStep(o)
               return (
                 <TableRow key={o.id} data-testid={`online-${o.code}`}>
                   <TableCell className="font-medium">
@@ -181,18 +181,20 @@ export default function OnlineOrdersPage() {
                   <TableCell className="max-w-72 whitespace-normal text-sm">
                     {o.lines.map((l) => `${l.name || l.sku} × ${l.qty}${l.unitName ? ` ${l.unitName}` : ''}`).join('; ')}
                   </TableCell>
-                  <TableCell className="text-right">{formatVnd(onlineSubtotal(o))}</TableCell>
+                  <TableCell className="text-right"><EstimateCell o={o} /></TableCell>
                   <TableCell title={o.cancelReason ? `Lý do: ${o.cancelReason}` : undefined}>
                     <StatusTag o={o} />
                     {o.appointmentAt && canReschedule(o.status) && <div className="text-xs text-amber-700">{appointmentText(o.appointmentAt, o.appointmentNote)}</div>}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-center">
-                    <Button size="sm" variant="ghost" className="mr-1" onClick={() => setOpenId(o.id)}>Chi tiết</Button>
-                    {acts.includes('confirm') && <Button size="sm" variant="secondary" className="mr-1" disabled={status.isPending} onClick={() => void step(o, 'confirmed')}>Xác nhận</Button>}
-                    {acts.includes('ship') && <Button size="sm" variant="secondary" className="mr-1" disabled={status.isPending} onClick={() => void step(o, 'shipping')}>Giao đi</Button>}
-                    {acts.includes('complete') && <Button size="sm" className="mr-1" disabled={complete.pending} onClick={() => complete.run(o)}>Hoàn tất</Button>}
-                    {canReschedule(o.status) && <Button size="sm" variant="outline" className="mr-1" onClick={() => setRescheduling(o)}>Hẹn lại</Button>}
-                    {acts.includes('cancel') && <Button size="sm" variant="outline" onClick={() => setCancelling(o)}>Huỷ</Button>}
+                    {/* [2026-12-17 Võ Hoàng] từng bước: chỉ nút bước tiếp theo; Hẹn lại / Huỷ ở trong Chi tiết (đóng góp) */}
+                    {st.primary && (
+                      <Button size="sm" className="mr-1" disabled={status.isPending || complete.pending}
+                        onClick={() => { const a = st.primary!.action; if (a === 'complete') complete.run(o); else void step(o, a === 'confirm' ? 'confirmed' : 'shipping') }}>
+                        {st.primary.label}
+                      </Button>
+                    )}
+                    <Button size="sm" variant="outline" onClick={() => setOpenId(o.id)}>Chi tiết</Button>
                   </TableCell>
                 </TableRow>
               )
@@ -223,6 +225,28 @@ function FileView({ onlineId, fileId, label }: { onlineId: string; fileId: strin
     : <a className="text-primary underline" href={src} download={f.data.fileName}>{f.data.fileName}</a>
 }
 
+/** Thanh bước Mới → Đã xác nhận → Đang giao → Hoàn tất + câu việc cần làm (đơn huỷ: chỉ dòng báo). */
+function StepBar({ st }: { st: OnlineStep }) {
+  if (st.index < 0) return <div className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-800">{st.hint}</div>
+  return (
+    <div className="grid gap-2 rounded-lg bg-muted/50 p-3">
+      <ol className="flex items-center gap-1 text-xs sm:text-sm">
+        {STEP_LABELS.map((label, i) => (
+          <li key={label} className="flex flex-1 items-center gap-1">
+            <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold',
+              i < st.index ? 'border-emerald-600 bg-emerald-600 text-white' : i === st.index ? 'border-primary bg-primary text-primary-foreground' : 'bg-background text-muted-foreground')}>
+              {i < st.index ? '✓' : i + 1}
+            </span>
+            <span className={cn('truncate', i === st.index ? 'font-semibold' : 'text-muted-foreground')}>{label}</span>
+            {i < STEP_LABELS.length - 1 && <span className={cn('h-px flex-1', i < st.index ? 'bg-emerald-600' : 'bg-border')} />}
+          </li>
+        ))}
+      </ol>
+      {st.primary && <div className="text-sm"><span className="font-semibold">Việc cần làm: </span>{st.hint}</div>}
+    </div>
+  )
+}
+
 function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
   id: string; onClose: () => void; onCancel: (o: OnlineOrder) => void; onReschedule: (o: OnlineOrder) => void; onComplete: (o: OnlineOrder) => void
 }) {
@@ -233,7 +257,8 @@ function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
     if (!o) return
     try { await status.mutateAsync({ id: o.id, to }); toast.success(`Đơn ${o.code}: ${ONLINE_STATUS_LABEL[to]}.`) } catch (e) { toast.error(errText(e, 'Không đổi được trạng thái.')) }
   }
-  const acts = o ? shopActions(o.status) : []
+  const st = o ? onlineStep(o) : null
+  const run = (a: StepAction) => { if (!o) return; if (a === 'complete') onComplete(o); else void step(a === 'confirm' ? 'confirmed' : 'shipping') }
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl [&>*]:min-w-0">
@@ -245,17 +270,23 @@ function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
             </DialogDescription>
           )}
         </DialogHeader>
+        {o && st && <StepBar st={st} />}
         <PageState ready={!!o} error={d.error} errorTitle="Không tải được đơn" onRetry={() => void d.refetch()} loadingText="Đang tải…" empty={false}>
           {o && <DetailBody o={o} />}
         </PageState>
-        <DialogFooter className="sm:flex-wrap">
-          <Button variant="outline" onClick={onClose}>Đóng</Button>
-          {o && acts.includes('confirm') && <Button variant="secondary" disabled={status.isPending} onClick={() => void step('confirmed')}>Xác nhận</Button>}
-          {o && acts.includes('ship') && <Button variant="secondary" disabled={status.isPending} onClick={() => void step('shipping')}>Giao đi</Button>}
-          {o && canReschedule(o.status) && <Button variant="outline" onClick={() => onReschedule(o)}>Hẹn lại</Button>}
-          {o && acts.includes('cancel') && <Button variant="outline" onClick={() => onCancel(o)}>Huỷ</Button>}
-          {o && acts.includes('complete') && <Button onClick={() => onComplete(o)}>Hoàn tất</Button>}
-        </DialogFooter>
+        {/* [2026-12-17 Võ Hoàng] từng bước: việc phụ (Hẹn lại, Huỷ) chữ nhỏ bên trái; bên phải MỘT nút chính của bước tiếp theo (đóng góp) */}
+        {o && st && (st.primary || st.cancelLabel) && (
+          <DialogFooter className="items-center gap-2 border-t pt-3 sm:justify-between">
+            <div className="flex flex-wrap gap-1">
+              {st.canReschedule && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => onReschedule(o)}>Hẹn lại</Button>}
+              {st.cancelLabel && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => onCancel(o)}>{st.cancelLabel}</Button>}
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              {st.alt && <Button variant="outline" size="lg" disabled={status.isPending} onClick={() => run(st.alt!.action)}>{st.alt.label}</Button>}
+              {st.primary && <Button size="lg" className="min-w-44" disabled={status.isPending} onClick={() => run(st.primary!.action)}>{st.primary.label}</Button>}
+            </div>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   )
@@ -265,48 +296,59 @@ function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
 //   giá bot báo chỉ để đối chiếu, lệch thì tô vàng. Trước đây chỉ cộng SL × giá bot gửi, không có khuyến mại (đóng góp)
 // [2026-12-17 Võ Hoàng] modal đơn online gọn lại (khách góp ý nhiều chữ, khó nhìn): việc cần chú ý lên đầu; trái = khách / giao / hàng / tiền,
 //   phải = hội thoại + báo bot; nhật ký thu gọn (đóng góp)
-function OnlineItems({ o }: { o: OnlineDetail }) {
+/** Tạm tính của một đơn online — dùng chung cho cột danh sách và chi tiết (cùng số): giá cửa hàng + khuyến mại máy bán + phí ship. */
+function useOnlineEstimate(o: OnlineOrder) {
   const boot = useBootstrap().data
   const catalog = useCatalog()
   const products = catalog.data?.items
   const built = useMemo(() => {
-    if (!products) return null
-    const r = onlineFill(o, products, boot)
-    return { tab: activeTab(openOnline(initialCart(0), r.fill, 0)), missing: r.missing }
+    const r = onlineFill(o, products ?? [], boot)
+    return { tab: activeTab(openOnline(initialCart(0), r.fill, 0)), missing: products ? r.missing : [] }
   }, [o, products, boot])
-  const botTotal = onlineSubtotal(o)
-  if (!built) {
-    return (
-      <Card title="Hàng">
-        {o.lines.map((l, i) => <ItemRow key={i} name={l.name || l.sku} qty={l.qty} unit={l.unitName} amount={l.qty * l.price} />)}
-        <MoneyRow label="Giá bot báo" value={formatVnd(botTotal)} strong />
-      </Card>
-    )
-  }
-  return <OnlineItemsPriced tab={built.tab} missing={built.missing} products={products} botTotal={botTotal} shipFee={o.shipFee} />
+  const promo = useTabPromotions(built.tab, products)
+  const sale = promo.priced.lines.filter((l) => !l.gift)
+  const gifts = promo.priced.lines.filter((l) => l.gift && l.qty > 0)
+  const gross = built.tab.lines.reduce((s, l) => s + l.unitPrice * l.qty, 0)
+  const total = promo.priced.totals.total
+  const ship = Math.max(0, Math.round(o.shipFee || 0))
+  return { ready: !!products && !promo.loading, tab: built.tab, missing: built.missing, sale, gifts, gross, discount: gross - total, total, ship, botTotal: onlineSubtotal(o) }
 }
 
-function OnlineItemsPriced({ tab, missing, products, botTotal, shipFee }: {
-  tab: InvoiceTab; missing: string[]; products: Parameters<typeof useTabPromotions>[1]; botTotal: number; shipFee: number
-}) {
-  const promo = useTabPromotions(tab, products)
-  const gross = tab.lines.reduce((s, l) => s + l.unitPrice * l.qty, 0)
-  const total = promo.priced.totals.total
-  const ship = Math.max(0, Math.round(shipFee || 0))
-  const discount = gross - total
-  const differs = !promo.loading && botTotal !== total
-  const wait = (v: number) => (promo.loading ? '…' : formatVnd(v))
+/** Cột Tạm tính ở danh sách: đúng số của chi tiết đơn. */
+function EstimateCell({ o }: { o: OnlineOrder }) {
+  const e = useOnlineEstimate(o)
+  if (!e.ready) return <span className="text-muted-foreground">…</span>
   return (
-    <Card title={`Hàng (${tab.lines.length})`}>
-      {tab.lines.map((l) => <ItemRow key={l.lineId} name={l.product.name || l.product.sku} qty={l.qty} unit={l.unit} amount={l.unitPrice * l.qty} />)}
-      {missing.length > 0 && <div className="rounded bg-red-50 px-2 py-1 text-xs text-red-700">Không có trong danh mục máy bán: {missing.join(', ')}</div>}
+    <span title={e.discount > 0 ? `Tiền hàng ${formatVnd(e.gross)} − khuyến mại ${formatVnd(e.discount)}${e.ship ? ` + ship ${formatVnd(e.ship)}` : ''}` : undefined}>
+      {formatVnd(e.total + e.ship)}
+    </span>
+  )
+}
+
+function OnlineItems({ o }: { o: OnlineDetail }) {
+  const e = useOnlineEstimate(o)
+  const differs = e.ready && e.botTotal !== e.total
+  const wait = (v: string) => (e.ready ? v : '…')
+  return (
+    <Card title={`Hàng (${e.tab.lines.length || o.lines.length})`}>
+      {e.tab.lines.length > 0
+        ? e.tab.lines.map((l) => <ItemRow key={l.lineId} name={l.product.name || l.product.sku} qty={l.qty} unit={l.unit} amount={l.unitPrice * l.qty} />)
+        : o.lines.map((l, i) => <ItemRow key={i} name={l.name || l.sku} qty={l.qty} unit={l.unitName} amount={l.qty * l.price} />)}
+      {e.gifts.map((g) => (
+        <div key={g.lineId} className="flex items-baseline gap-2 text-sm text-emerald-700">
+          <span className="min-w-0 flex-1 truncate" title={g.gift?.promoName}>🎁 Tặng: {g.name}</span>
+          <span className="shrink-0">{g.qty}{g.unitName ? ` ${g.unitName}` : ''}</span>
+          <span className="w-24 shrink-0 text-right">0</span>
+        </div>
+      ))}
+      {e.missing.length > 0 && <div className="rounded bg-red-50 px-2 py-1 text-xs text-red-700">Không có trong danh mục máy bán: {e.missing.join(', ')}</div>}
       <div className="mt-1 grid gap-0.5 border-t pt-2">
-        <MoneyRow label="Tiền hàng" value={formatVnd(gross)} />
-        {(promo.loading || discount > 0) && <MoneyRow label="Khuyến mại" value={promo.loading ? '…' : `−${formatVnd(discount)}`} tone="good" />}
-        {ship > 0 && <MoneyRow label="Phí ship" value={formatVnd(ship)} />}
-        <MoneyRow label="Tạm tính" value={wait(total + ship)} strong />
+        <MoneyRow label="Tiền hàng" value={formatVnd(e.gross)} />
+        {(!e.ready || e.discount > 0) && <MoneyRow label="Khuyến mại" value={wait(`−${formatVnd(e.discount)}`)} tone="good" />}
+        {e.ship > 0 && <MoneyRow label="Phí ship" value={formatVnd(e.ship)} />}
+        <MoneyRow label="Tạm tính" value={wait(formatVnd(e.total + e.ship))} strong />
         <div className={cn('mt-1 flex justify-between rounded px-2 py-1 text-xs', differs ? 'bg-amber-100 text-amber-900' : 'bg-muted/60 text-muted-foreground')}>
-          <span>{differs ? 'Bot báo khách khác giá cửa hàng' : 'Bot báo khách'} (tiền hàng)</span><span>{formatVnd(botTotal)}</span>
+          <span>{differs ? 'Bot báo khách khác giá cửa hàng' : 'Bot báo khách'} (tiền hàng)</span><span>{formatVnd(e.botTotal)}</span>
         </div>
       </div>
     </Card>
@@ -396,7 +438,7 @@ function DetailBody({ o }: { o: OnlineDetail }) {
               </div>
             )}
           </Card>
-          {o.status !== 'done' && o.status !== 'cancelled' && <NoticeBox id={o.id} />}
+          {o.status !== 'done' && o.status !== 'cancelled' && <NoticeBox o={o} />}
           {doneComplaints.length > 0 && (
             <Card title="Khiếu nại đã xử lý">{doneComplaints.map((c) => <ComplaintRow key={c.id} onlineId={o.id} c={c} />)}</Card>
           )}
@@ -447,29 +489,52 @@ function ComplaintRow({ onlineId, c }: { onlineId: string; c: OnlineComplaint })
   )
 }
 
-const NOTICE_TOPICS = [
-  { value: 'info', label: 'Thông tin' },
-  { value: 'out_of_stock', label: 'Hết hàng' },
-  { value: 'delay', label: 'Giao trễ' },
-] as const
+// [2026-12-17 Võ Hoàng] nhắn khách qua bot: CHỈ chọn câu mẫu có sẵn (không gõ tự do — tránh nhân viên nhắn bừa); câu hết hàng chọn mặt hàng
+//   từ chính đơn; bấm Gửi thì xem lại đúng câu khách nhận rồi mới gửi. Tin ghi tên người gửi trong nhật ký đơn (đóng góp)
+type NoticeTopic = 'info' | 'out_of_stock' | 'delay'
+const NOTICE_TEMPLATES: { key: string; topic: NoticeTopic; label: string; text: (item: string) => string; needsItem?: boolean }[] = [
+  { key: 'prep', topic: 'info', label: 'Đang chuẩn bị hàng', text: () => 'Dạ shop đã nhận đơn và đang chuẩn bị hàng cho anh/chị ạ.' },
+  { key: 'call', topic: 'info', label: 'Gọi khách chưa được', text: () => 'Dạ shop gọi anh/chị chưa được, shop sẽ gọi lại sau ít phút ạ.' },
+  { key: 'oos', topic: 'out_of_stock', label: 'Hết một mặt hàng', needsItem: true, text: (item) => `Dạ shop xin lỗi, sản phẩm ${item} hiện tạm hết hàng. Anh/chị có muốn đổi sang sản phẩm khác hoặc bỏ sản phẩm này không ạ?` },
+  { key: 'late', topic: 'delay', label: 'Giao trễ', text: () => 'Dạ đơn của anh/chị sẽ giao chậm hơn dự kiến, shop xin lỗi và sẽ giao sớm nhất có thể ạ.' },
+]
 
-/** Shop nhắn lại cho bot (bot báo khách): hết hàng, trễ, thông tin khác. */
-function NoticeBox({ id }: { id: string }) {
-  const [text, setText] = useState('')
-  const [topic, setTopic] = useState<(typeof NOTICE_TOPICS)[number]['value']>('info')
+/** Shop nhắn khách qua bot: chọn câu mẫu (hết hàng thì chọn mặt hàng trong đơn) → xem lại → gửi. */
+function NoticeBox({ o }: { o: OnlineDetail }) {
+  const [key, setKey] = useState<string | null>(null)
+  const [item, setItem] = useState('')
   const notice = useOnlineNotice()
+  const tpl = NOTICE_TEMPLATES.find((t) => t.key === key) ?? null
+  const items = [...new Set(o.lines.map((l) => l.name || l.sku))]
+  const ready = !!tpl && (!tpl.needsItem || !!item)
+  const text = tpl && ready ? tpl.text(item) : ''
   async function send() {
-    try { await notice.mutateAsync({ id, text: text.trim(), topic }); setText(''); toast.success('Đã gửi — bot sẽ báo khách.') } catch (e) { toast.error(errText(e, 'Không gửi được.')) }
+    if (!tpl || !text) return
+    try { await notice.mutateAsync({ id: o.id, text, topic: tpl.topic }); setKey(null); setItem(''); toast.success('Đã gửi — bot sẽ nhắn khách.') } catch (e) { toast.error(errText(e, 'Không gửi được.')) }
   }
   return (
     <Card title="Nhắn khách qua bot">
-      <div className="flex flex-wrap gap-2">
-        <Select aria-label="Loại báo" value={topic} onChange={(e) => setTopic(e.target.value as typeof topic)}>
-          {NOTICE_TOPICS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-        </Select>
-        <Input aria-label="Nội dung báo" className="min-w-56 flex-1" placeholder="Vd: Hết hộp 400g, đổi 800g được không ạ?" value={text} onChange={(e) => setText(e.target.value)} />
-        <Button size="sm" disabled={notice.isPending || !text.trim()} onClick={() => void send()}>Gửi</Button>
+      <div className="flex flex-wrap gap-1.5">
+        {NOTICE_TEMPLATES.map((t) => (
+          <Button key={t.key} size="sm" variant={key === t.key ? 'default' : 'outline'} onClick={() => { setKey(key === t.key ? null : t.key); setItem('') }}>{t.label}</Button>
+        ))}
       </div>
+      {tpl?.needsItem && (
+        <Select aria-label="Mặt hàng hết" value={item} onChange={(e) => setItem(e.target.value)}>
+          <option value="">— Chọn mặt hàng hết —</option>
+          {items.map((x) => <option key={x} value={x}>{x}</option>)}
+        </Select>
+      )}
+      {ready && (
+        <div className="grid gap-2 rounded-lg border border-sky-300 bg-sky-50 p-2 text-sm">
+          <div>Khách sẽ nhận được đúng câu này:</div>
+          <div className="rounded bg-background px-2 py-1 italic">“{text}”</div>
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={() => { setKey(null); setItem('') }}>Thôi</Button>
+            <Button size="sm" disabled={notice.isPending} onClick={() => void send()}>Gửi cho khách</Button>
+          </div>
+        </div>
+      )}
     </Card>
   )
 }
