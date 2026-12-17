@@ -4,6 +4,7 @@ import { useSession } from './session'
 import { maxRequests, type MaxSuggestRow } from './maxRequests'
 import type { CatalogSnapshot, ItemGroup, Product } from './types'
 import type { Mh24Report, Mh24Row } from './soKhoKetoan'
+import { khoLabel, mh24ByWarehouse, type ShopWarehouse } from './khoTheoKho'
 import type { MovedSkus, Range, SkuSearch, StockCard, StockReport, StockRow } from './khoTonXuat'
 
 // Shop chạy POS React: kho thật ở kế toán. Máy bán chỉ thấy SỐ LƯỢNG và GIÁ BÁN — không giá vốn (quy định POS).
@@ -59,20 +60,26 @@ export function groupLabels(groups: readonly ItemGroup[]): Map<string, { name: s
   return new Map(groups.filter((g) => g.name).map((g) => [g.code, { name: (count.get(g.name) ?? 0) > 1 ? `${g.name} (${g.code})` : g.name, path: g.fullName || g.name }]))
 }
 
-/** Dựng dòng Báo cáo tồn kho từ MH24 + danh mục bán + max MH17 (+ cây nhóm hàng để ra tên nhóm) — hàm thuần, có test. */
-export function buildStockRows(ledger: readonly Mh24Row[], products: readonly Product[], suggest: readonly MaxSuggestRow[], groups: readonly ItemGroup[] = []): StockRow[] {
+/**
+ * Dựng dòng Báo cáo tồn kho từ MH24 + danh mục bán + max MH17 (+ cây nhóm hàng để ra tên nhóm) — hàm thuần, có test.
+ * [2026-12-17 Võ Hoàng] Dòng MH24 có `kho` (tách theo kho): tồn max / SL cần nhập (MH17 — max của kho bán) chỉ gắn dòng kho bán
+ * `saleKho`; dòng kho khác để trống hai cột đó (đóng góp)
+ */
+export function buildStockRows(ledger: readonly (Mh24Row & { kho?: string })[], products: readonly Product[], suggest: readonly MaxSuggestRow[], groups: readonly ItemGroup[] = [], saleKho?: string): StockRow[] {
   const bySku = new Map(products.map((p) => [p.sku, p]))
   const label = groupLabels(groups)
   const maxOf = new Map(suggest.map((s) => [s.sku, s.currentMax]))
+  const hasMax = (m: { sku: string; kho?: string }) => (!m.kho || m.kho === saleKho) && maxOf.has(m.sku)
   return ledger
-    .filter((m) => r4(m.closeQty) !== 0 || (maxOf.get(m.sku) ?? 0) > 0)
+    .filter((m) => r4(m.closeQty) !== 0 || (hasMax(m) && (maxOf.get(m.sku) ?? 0) > 0))
     .map((m) => {
       const p = bySku.get(m.sku)
       const pr = pricing(p)
       const qty = r4(m.closeQty)
       const unit = m.unit || pr?.base || ''
-      const max = maxOf.has(m.sku) ? Number(maxOf.get(m.sku)) : null
+      const max = hasMax(m) ? Number(maxOf.get(m.sku)) : null
       return {
+        ...(m.kho ? { kho: m.kho } : {}),
         sku: m.sku,
         name: m.name || p?.name || '',
         alias: '',
@@ -103,13 +110,18 @@ async function itemGroups(day: string, signal?: AbortSignal): Promise<ItemGroup[
 export async function ketoanStockReport(signal?: AbortSignal): Promise<StockReport> {
   const today = localDay()
   const branch = branchOf()
-  const [ledger, snap, suggest, groups] = await Promise.all([
-    mh24({ from: today, to: today }, signal),
+  // [2026-12-17 Võ Hoàng] Tách theo kho của cửa hàng; không đọc được danh sách kho → cả chi nhánh như trước (đóng góp)
+  const [byKho, snap, suggest, groups] = await Promise.all([
+    mh24ByWarehouse({ from: today, to: today }, signal),
     api.get<CatalogSnapshot>('/pos/catalog/snapshot', undefined, signal).catch(() => ({ items: [] as Product[] }) as unknown as CatalogSnapshot),
     maxRequests.suggest(branch, signal).catch(() => [] as MaxSuggestRow[]),
     itemGroups(today, signal),
   ])
-  return { shop: branch, rows: buildStockRows(ledger, snap.items ?? [], suggest, groups) }
+  const ledger = byKho?.rows ?? (await mh24({ from: today, to: today }, signal))
+  const khos: ShopWarehouse[] | undefined = byKho?.warehouses
+  const saleKho = khos?.find((w) => w.isDefault)?.code
+  const rows = buildStockRows(ledger, snap.items ?? [], suggest, groups, saleKho)
+  return { shop: branch, rows: khos ? rows.map((r) => ({ ...r, kho_ten: khoLabel(khos, r.kho) })) : rows, ...(khos ? { khos } : {}) }
 }
 
 const MOVE_COLS: [keyof Mh24Row, string][] = [
@@ -170,4 +182,18 @@ export async function ketoanStockCard(q: Range & { sku: string }, signal?: Abort
 export async function ketoanSearchSku(query: string, signal?: AbortSignal): Promise<SkuSearch> {
   const rows = await api.get<Product[]>('/pos/catalog/search', { q: query }, signal)
   return { rows: rows.map((p) => ({ sku: p.sku, name: p.name, unit: p.unitName })) }
+}
+
+// [2026-12-17 Võ Hoàng] Thẻ kho: tồn đầu / cuối kỳ của MỘT mã tách theo từng kho của cửa hàng (bảng phát sinh vẫn gộp mọi kho) (đóng góp)
+export type CardByKho = { kho: string; ten: string; ton_dau: number; ton_cuoi: number }
+
+/** null = không tách được theo kho (không đọc được danh sách kho) — màn chỉ hiện số gộp. Kho không có phát sinh / tồn → 0. */
+export async function ketoanCardByWarehouse(q: Range & { sku: string }, signal?: AbortSignal): Promise<{ khos: ShopWarehouse[]; rows: CardByKho[] } | null> {
+  const byKho = await mh24ByWarehouse({ from: q.from, to: q.to }, signal, q.sku)
+  if (!byKho) return null
+  const rows = byKho.warehouses.map((w) => {
+    const m = byKho.rows.filter((x) => x.kho === w.code)
+    return { kho: w.code, ten: w.name, ton_dau: r4(m.reduce((s, x) => s + (Number(x.openQty) || 0), 0)), ton_cuoi: r4(m.reduce((s, x) => s + (Number(x.closeQty) || 0), 0)) }
+  })
+  return { khos: byKho.warehouses, rows }
 }
