@@ -14,6 +14,7 @@ import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { LineHeadCells, UnitCell } from '@/shared/ui/LineUnitCells'
 // [2026-12-03 Võ Hoàng] form chung với Tạo phiếu đề nghị điều chuyển (đóng góp)
 import { DocField, DocFormLayout, ReadOnlyInput } from '@/shared/ui/DocFormLayout'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { keepDialogFocus } from '@/shared/ui/docForm'
 import { lineUnits, stockInUnit, unitRatio, type LineUnit } from '@/shared/ui/lineUnits'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
@@ -226,6 +227,7 @@ function draftUnits(p: { unit: string; units: AdjUnit[] }): { units: LineUnit[];
 function CreateDialog({ onClose }: { onClose: () => void }) {
   const ctx = useAdjContext()
   const create = useAdjCreate()
+  const { busy, run, isPending } = useSubmitGuard()
   const reasons = useMemo(() => Object.entries(ctx.data?.reason_options ?? {}), [ctx.data])
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
@@ -254,20 +256,19 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
       toast.error('Vui lòng thêm ít nhất 1 sản phẩm hợp lệ.')
       return
     }
-    create.mutate(
-      { reason_key: reasonKey, note: note.trim(), items },
-      {
-        onSuccess: (res) => {
-          toast.success(`Đã tạo phiếu ${res.po_code ?? ''}`.trim())
-          onClose()
-        },
-        onError: (e) => toast.error(e instanceof Error && e.message ? e.message : 'Không thể tạo phiếu xuất điều chỉnh.'),
-      },
-    )
+    void run(async () => {
+      try {
+        const res = await create.mutateAsync({ reason_key: reasonKey, note: note.trim(), items })
+        toast.success(`Đã tạo phiếu ${res.po_code ?? ''}`.trim())
+        onClose()
+      } catch (e) {
+        toast.error(e instanceof Error && e.message ? e.message : 'Không thể tạo phiếu xuất điều chỉnh.')
+      }
+    })
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && !create.isPending && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && !isPending() && onClose()}>
       {/* [2026-12-03 Võ Hoàng] mở hộp không tự đặt con trỏ vào ô đầu (ô Mã phiếu chỉ đọc) — như form đề nghị điều chuyển (đóng góp) */}
       <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-6xl" aria-describedby={undefined} onOpenAutoFocus={keepDialogFocus}>
         <DialogHeader>
@@ -350,7 +351,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         </DataTable>
 
         <DialogFooter>
-          <Button onClick={submit} disabled={create.isPending}>{create.isPending ? 'Đang tạo phiếu…' : 'Tạo phiếu xuất điều chỉnh'}</Button>
+          <Button onClick={submit} disabled={busy}>{busy ? 'Đang tạo phiếu…' : 'Tạo phiếu xuất điều chỉnh'}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

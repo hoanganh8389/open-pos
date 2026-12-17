@@ -23,13 +23,11 @@ export function useRequestCustomers(q: string) {
 }
 
 /** Lưu phiếu (tạo / sửa) xong làm mới danh sách + chi tiết đề nghị. */
-// [2026-12-02 Võ Hoàng] khoá để hộp thoại form đề nghị biết đang lưu (không cho đóng giữa chừng) (đóng góp)
-export const SAVE_TRANSFER_REQUEST_KEY = ['deNghi', 'save'] as const
 
 export function useSaveTransferRequest(editId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationKey: SAVE_TRANSFER_REQUEST_KEY,
+    mutationKey: ['deNghi', 'save'],
     mutationFn: (body: RequestInput) => deNghi.save(editId, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['khoChuyen'] }),
   })

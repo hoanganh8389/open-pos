@@ -405,8 +405,29 @@ describe('màn Phiếu chuyển kho mở form đề nghị trong modal', () => {
     fireEvent.change(await within(dlg).findByLabelText('Gửi tới chi nhánh *'), { target: { value: 'HOTGS - Kho tổng' } })
     fireEvent.change(within(dlg).getByLabelText('Ô tìm sản phẩm'), { target: { value: '100021002' } })
     await within(dlg).findByText('Sữa nước B 180ml')
+    fireEvent.change(within(dlg).getByLabelText('Ghi chú phiếu'), { target: { value: 'Giữ khi lưu lỗi' } })
     const before = lists
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Tạo phiếu đề nghị điều chuyển' }))
+    let failSave!: () => void
+    const pending = new Promise<void>(resolve => { failSave = resolve })
+    server.use(http.post(wpRestUrl('/transfer-requests'), async () => {
+      await pending
+      return HttpResponse.json({ code: 'invalid_stock', message: 'Dữ liệu tồn kho đã thay đổi.' }, { status: 422 })
+    }, { once: true }))
+    const submit = within(dlg).getByRole('button', { name: 'Tạo phiếu đề nghị điều chuyển' })
+    act(() => {
+      fireEvent.click(submit)
+      fireEvent.click(submit)
+    })
+    expect(submit).toBeDisabled()
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Close' }))
+    expect(dlg).toBeInTheDocument()
+    failSave()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Dữ liệu tồn kho đã thay đổi.'))
+    expect(submit).toBeEnabled()
+    expect(savedRequests).toHaveLength(0)
+    expect(within(dlg).getByLabelText('Ghi chú phiếu')).toHaveValue('Giữ khi lưu lỗi')
+    expect(within(dlg).getByText('Sữa nước B 180ml')).toBeInTheDocument()
+    fireEvent.click(submit)
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã tạo phiếu PCSH-261125-T900'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(savedRequests).toHaveLength(1)

@@ -1,7 +1,9 @@
 // [2026-11-25 Võ Hoàng] Kiểm 4 màn kho trên REST giả tgs-pos/v1 (wpKhoTonXuat): tồn kho, sổ kho, thẻ kho, phiếu xuất điều chỉnh (đóng góp)
 import type { ReactNode } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
+import { wpRestUrl } from '@/api/wpRest'
 import { MemoryRouter } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageTabs } from '@/features/sale/legacy/pageTabs'
@@ -196,7 +198,27 @@ describe('Phiếu xuất điều chỉnh', () => {
     fireEvent.change(within(dlg).getByLabelText('Số lượng VT-TUI01'), { target: { value: '2' } })
     fireEvent.change(within(dlg).getByLabelText('Lý do xuất'), { target: { value: 'XMKT1' } })
     fireEvent.change(within(dlg).getByLabelText('Ghi chú'), { target: { value: ' Phát mẫu ' } })
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Tạo phiếu xuất điều chỉnh' }))
+    let failSave!: () => void
+    const pending = new Promise<void>(resolve => { failSave = resolve })
+    server.use(http.post(wpRestUrl('/adjustment-export'), async () => {
+      await pending
+      return HttpResponse.json({ code: 'invalid_stock', message: 'Dữ liệu tồn kho đã thay đổi.' }, { status: 422 })
+    }, { once: true }))
+    const submit = within(dlg).getByRole('button', { name: 'Tạo phiếu xuất điều chỉnh' })
+    act(() => {
+      fireEvent.click(submit)
+      fireEvent.click(submit)
+    })
+    expect(submit).toBeDisabled()
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Close' }))
+    expect(dlg).toBeInTheDocument()
+    failSave()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Dữ liệu tồn kho đã thay đổi.'))
+    expect(submit).toBeEnabled()
+    expect(createdAdjDrafts).toHaveLength(0)
+    expect(within(dlg).getByLabelText('Ghi chú')).toHaveValue(' Phát mẫu ')
+    expect(within(dlg).getByLabelText('Số lượng VT-TUI01')).toHaveValue(2)
+    fireEvent.click(submit)
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Đã tạo phiếu DCSHOP2-/)))
     expect(createdAdjDrafts).toEqual([
       { reason_key: 'XMKT1', note: 'Phát mẫu', items: [{ sku: 'VT-TUI01', name: 'Túi nilon lớn', unit: 'Bó_100', unit_ratio: 100, quantity: 2 }] },
