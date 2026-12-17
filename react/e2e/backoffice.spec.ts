@@ -64,13 +64,22 @@ test.describe('màn sau bán', () => {
     await scan(page, SKU.kun)
     await (await payCash(page, '50.000')).getByRole('button', { name: /Bán đơn mới/ }).click()
 
+    const submits: string[] = []
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname
+      if (request.method() === 'POST' && /\/shifts\/(open|close)$/.test(path)) submits.push(path.split('/').at(-1)!)
+    })
+
     await nav(page, 'Chốt ca')
     await expect(page.getByText('Két phải có').locator('..')).toContainText('14.000')
     const counted = page.getByRole('textbox', { name: 'Tiền mặt đếm được' })
     await counted.fill('13000')
     await counted.press('Enter')
     await expect(page.getByText('Thiếu 1.000')).toBeVisible()
-    await page.getByRole('button', { name: 'Chốt ca', exact: true }).click()
+    await page.getByRole('button', { name: 'Chốt ca', exact: true }).evaluate(button => {
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
     await expect(page.getByRole('status').filter({ hasText: 'Đã chốt ca' })).toContainText('Két thiếu 1.000')
 
     await nav(page, 'Bán hàng')
@@ -79,8 +88,12 @@ test.describe('màn sau bán', () => {
     const cash = page.getByRole('textbox', { name: 'Tiền đầu ca' })
     await cash.fill('500000')
     await cash.press('Enter')
-    await page.getByRole('button', { name: 'Mở ca' }).click()
+    await page.getByRole('button', { name: 'Mở ca', exact: true }).evaluate(button => {
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
     await expect(page.getByText('Két phải có').locator('..')).toContainText('500.000')
+    expect(submits).toEqual(['close', 'open'])
 
     await nav(page, 'Bán hàng')
     await scan(page, SKU.kun)
