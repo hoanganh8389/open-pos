@@ -11,22 +11,12 @@ import { pricedTotals, type PricedLine, type PricedTab } from './pricing'
 // Chương trình không còn dòng nào trên đơn thì coi như không áp (bỏ khỏi policyRefs). Mất mạng: kẹp theo số lưu gần nhất; máy chủ nhận
 // đơn gửi bù vượt mức và đánh dấu "vượt khi mất mạng". Máy bán không hiện ngân sách / giá vốn.
 
-export type PromoLimit = { policyKey: string; gift: { remaining: number | null }; discountQty: { remaining: number | null } }
+import { asRemaining, type PromoLimit } from '@/api/promoLimits'
+
+export { normalizeLimits, type PromoLimit } from '@/api/promoLimits'
 
 /** Lý do hạ quà máy tự ghi khi chương trình hết hạn mức số lượng quà. */
 export const LIMIT_REASON = 'Hết hạn mức chương trình'
-
-const asRemaining = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : null)
-
-/** Đọc phản hồi máy chủ (bỏ dòng hỏng); thiếu ô = không giới hạn. */
-export function normalizeLimits(items: unknown): PromoLimit[] {
-  if (!Array.isArray(items)) return []
-  return items.flatMap((x) => {
-    const o = x as { policyKey?: unknown; gift?: { remaining?: unknown }; discountQty?: { remaining?: unknown } } | null
-    if (!o || typeof o.policyKey !== 'string' || !o.policyKey) return []
-    return [{ policyKey: o.policyKey, gift: { remaining: asRemaining(o.gift?.remaining) }, discountQty: { remaining: asRemaining(o.discountQty?.remaining) } }]
-  })
-}
 
 /** Lấy `qty` đơn vị đầu của danh sách lô được giảm (lô hạn gần trước như Core trả). */
 function trimLots(lots: readonly LotPart[], qty: number): LotPart[] {

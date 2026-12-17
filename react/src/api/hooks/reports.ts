@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { request, type Query } from '../client'
-import { dailyInRange, monthsOf } from '@/features/reports/salesFacts'
+import { dailyInRange, monthsOf } from '@/core/dailySales'
 import type { CategorySalesRow, CollectionRow, DailySalesRow, ItemGroup, ReportMeta, SalesLineRow, SalesSummaryRow } from '../types'
 
 // [2026-11-26 Võ Hoàng] NGHIEM-THU — NT-BH-043: 5 báo cáo bán hàng đọc số đã gom ở máy chủ (module pos của kế toán) (đóng góp)

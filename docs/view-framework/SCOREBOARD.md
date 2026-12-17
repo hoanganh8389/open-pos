@@ -1,5 +1,5 @@
 # Scoreboard
-2026-12-16 · Phase 4 · f572004a8adf7fafe16cbf168c58e439ed5d69b3 · hybrid · kiểm thử cục bộ
+2026-12-16 · Phase 4 · c65bedcddb9a4768fbba7e9b2ee4e754d6dc077f · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72
@@ -31,4 +31,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Hoàn thiện kiểm kê dialog và sheet, chuyển cơ chế sắp xếp sang sổ kho và tiếp tục test đối soát staging khi có tenant thử.
+Continue isolated PR delivery and verify remaining checklist items.
