@@ -104,3 +104,7 @@ Mốc mã và build 1f11ccfaa7ded07d217879a07f07e3401ebe8d22. Playwright waits f
 ## Guard repeated shift submissions · 17/12/2026
 
 Mốc mã và build 2843e72b2db11297e4dfc2366379b269623b590c. Playwright rapidly dispatches duplicate open and close clicks and checks one POST per operation. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.
+
+## Reuse shared sorting in the stock ledger · 17/12/2026
+
+Mốc mã và build 9c4d51bfe9b91c7b3908dcf144db1e374693cb12. Stock ledger tests check keyboard navigation, numeric order and totals. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.
