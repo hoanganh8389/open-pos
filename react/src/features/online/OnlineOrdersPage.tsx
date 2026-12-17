@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useCatalog } from '@/features/catalog/useCatalog'
 import { useCart } from '@/features/cart/store'
@@ -439,7 +438,7 @@ function DetailBody({ o }: { o: OnlineDetail }) {
               </div>
             )}
           </Card>
-          {o.status !== 'done' && o.status !== 'cancelled' && <NoticeBox id={o.id} />}
+          {o.status !== 'done' && o.status !== 'cancelled' && <NoticeBox o={o} />}
           {doneComplaints.length > 0 && (
             <Card title="Khiếu nại đã xử lý">{doneComplaints.map((c) => <ComplaintRow key={c.id} onlineId={o.id} c={c} />)}</Card>
           )}
@@ -490,44 +489,48 @@ function ComplaintRow({ onlineId, c }: { onlineId: string; c: OnlineComplaint })
   )
 }
 
-// [2026-12-17 Võ Hoàng] nhắn khách qua bot: chọn câu mẫu theo việc (hết hàng / giao trễ / thông tin), sửa được; bấm Gửi thì xem lại đúng câu
-//   khách sẽ nhận rồi mới gửi. Tin ghi tên người gửi trong nhật ký đơn — tránh nhân viên nhắn bừa (đóng góp)
-const NOTICE_TEMPLATES = [
-  { topic: 'info', label: 'Đang chuẩn bị hàng', text: 'Dạ shop đã nhận đơn và đang chuẩn bị hàng cho anh/chị ạ.' },
-  { topic: 'info', label: 'Hẹn gọi lại', text: 'Dạ shop gọi anh/chị chưa được, shop sẽ gọi lại sau ít phút ạ.' },
-  { topic: 'out_of_stock', label: 'Hết hàng – đổi mẫu khác', text: 'Dạ shop xin lỗi, sản phẩm … hiện tạm hết hàng. Anh/chị có muốn đổi sang … không ạ?' },
-  { topic: 'delay', label: 'Giao trễ', text: 'Dạ đơn của anh/chị sẽ giao chậm hơn dự kiến, shop xin lỗi và sẽ giao sớm nhất có thể ạ.' },
-] as const
-type NoticeTopic = (typeof NOTICE_TEMPLATES)[number]['topic']
+// [2026-12-17 Võ Hoàng] nhắn khách qua bot: CHỈ chọn câu mẫu có sẵn (không gõ tự do — tránh nhân viên nhắn bừa); câu hết hàng chọn mặt hàng
+//   từ chính đơn; bấm Gửi thì xem lại đúng câu khách nhận rồi mới gửi. Tin ghi tên người gửi trong nhật ký đơn (đóng góp)
+type NoticeTopic = 'info' | 'out_of_stock' | 'delay'
+const NOTICE_TEMPLATES: { key: string; topic: NoticeTopic; label: string; text: (item: string) => string; needsItem?: boolean }[] = [
+  { key: 'prep', topic: 'info', label: 'Đang chuẩn bị hàng', text: () => 'Dạ shop đã nhận đơn và đang chuẩn bị hàng cho anh/chị ạ.' },
+  { key: 'call', topic: 'info', label: 'Gọi khách chưa được', text: () => 'Dạ shop gọi anh/chị chưa được, shop sẽ gọi lại sau ít phút ạ.' },
+  { key: 'oos', topic: 'out_of_stock', label: 'Hết một mặt hàng', needsItem: true, text: (item) => `Dạ shop xin lỗi, sản phẩm ${item} hiện tạm hết hàng. Anh/chị có muốn đổi sang sản phẩm khác hoặc bỏ sản phẩm này không ạ?` },
+  { key: 'late', topic: 'delay', label: 'Giao trễ', text: () => 'Dạ đơn của anh/chị sẽ giao chậm hơn dự kiến, shop xin lỗi và sẽ giao sớm nhất có thể ạ.' },
+]
 
-/** Shop nhắn khách qua bot: chọn câu mẫu → sửa nếu cần → xem lại → gửi. */
-function NoticeBox({ id }: { id: string }) {
-  const [text, setText] = useState('')
-  const [topic, setTopic] = useState<NoticeTopic>('info')
-  const [review, setReview] = useState(false)
+/** Shop nhắn khách qua bot: chọn câu mẫu (hết hàng thì chọn mặt hàng trong đơn) → xem lại → gửi. */
+function NoticeBox({ o }: { o: OnlineDetail }) {
+  const [key, setKey] = useState<string | null>(null)
+  const [item, setItem] = useState('')
   const notice = useOnlineNotice()
-  const hasBlank = text.includes('…')
+  const tpl = NOTICE_TEMPLATES.find((t) => t.key === key) ?? null
+  const items = [...new Set(o.lines.map((l) => l.name || l.sku))]
+  const ready = !!tpl && (!tpl.needsItem || !!item)
+  const text = tpl && ready ? tpl.text(item) : ''
   async function send() {
-    try { await notice.mutateAsync({ id, text: text.trim(), topic }); setText(''); setReview(false); toast.success('Đã gửi — bot sẽ nhắn khách.') } catch (e) { toast.error(errText(e, 'Không gửi được.')) }
+    if (!tpl || !text) return
+    try { await notice.mutateAsync({ id: o.id, text, topic: tpl.topic }); setKey(null); setItem(''); toast.success('Đã gửi — bot sẽ nhắn khách.') } catch (e) { toast.error(errText(e, 'Không gửi được.')) }
   }
   return (
     <Card title="Nhắn khách qua bot">
       <div className="flex flex-wrap gap-1.5">
         {NOTICE_TEMPLATES.map((t) => (
-          <Button key={t.label} size="sm" variant={text === t.text ? 'secondary' : 'outline'} onClick={() => { setText(t.text); setTopic(t.topic); setReview(false) }}>{t.label}</Button>
+          <Button key={t.key} size="sm" variant={key === t.key ? 'default' : 'outline'} onClick={() => { setKey(key === t.key ? null : t.key); setItem('') }}>{t.label}</Button>
         ))}
       </div>
-      <Textarea aria-label="Nội dung nhắn khách" rows={2} maxLength={300} placeholder="Chọn câu mẫu ở trên, hoặc gõ câu ngắn, lịch sự gửi khách"
-        value={text} onChange={(e) => { setText(e.target.value); setReview(false) }} />
-      {hasBlank && <div className="text-xs text-amber-700">Thay dấu … bằng tên sản phẩm trước khi gửi.</div>}
-      {!review ? (
-        <div className="flex justify-end"><Button size="sm" disabled={text.trim().length < 5 || hasBlank} onClick={() => setReview(true)}>Gửi…</Button></div>
-      ) : (
+      {tpl?.needsItem && (
+        <Select aria-label="Mặt hàng hết" value={item} onChange={(e) => setItem(e.target.value)}>
+          <option value="">— Chọn mặt hàng hết —</option>
+          {items.map((x) => <option key={x} value={x}>{x}</option>)}
+        </Select>
+      )}
+      {ready && (
         <div className="grid gap-2 rounded-lg border border-sky-300 bg-sky-50 p-2 text-sm">
           <div>Khách sẽ nhận được đúng câu này:</div>
-          <div className="rounded bg-background px-2 py-1 italic">“{text.trim()}”</div>
+          <div className="rounded bg-background px-2 py-1 italic">“{text}”</div>
           <div className="flex justify-end gap-2">
-            <Button size="sm" variant="outline" onClick={() => setReview(false)}>Sửa lại</Button>
+            <Button size="sm" variant="outline" onClick={() => { setKey(null); setItem('') }}>Thôi</Button>
             <Button size="sm" disabled={notice.isPending} onClick={() => void send()}>Gửi cho khách</Button>
           </div>
         </div>

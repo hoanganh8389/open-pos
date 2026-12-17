@@ -79,8 +79,8 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
   }
 
   const c = tab.customer
-  // [2026-12-17 Võ Hoàng] hoá đơn từ đơn online: ô khách chỉ hiện SĐT (tên bot ghi có thể kèm chữ thừa; tên vẫn gửi kèm đơn) (đóng góp)
-  const shown = c ? (tab.onlineOrderId && c.phone ? c.phone : `${c.name || 'Khách'}${c.phone ? ` · ${c.phone}` : ''}${!c.id ? (c.name ? ' (khách mới)' : ' (ghi theo SĐT)') : ''}`) : q
+  // [2026-12-17 Võ Hoàng] ô khách đã chọn chỉ hiện SĐT (mọi hoá đơn — bỏ tên, "(khách mới)"…); tên vẫn đi kèm đơn, rê chuột xem tên (đóng góp)
+  const shown = c ? (c.phone || c.name || 'Khách') : q
   return (
     <PosField className="customer-search-container">
       <div className="pos-compact-customer-label-row">
@@ -111,6 +111,7 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
           placeholder="Gõ tên hoặc SĐT khách hàng... (F4)"
           disabled={locked}
           readOnly={!!c}
+          title={c?.name ? c.name : undefined}
           value={shown}
           onChange={(e) => {
             setQ(e.target.value)
