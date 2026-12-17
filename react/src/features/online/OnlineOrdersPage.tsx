@@ -223,15 +223,6 @@ function FileView({ onlineId, fileId, label }: { onlineId: string; fileId: strin
     : <a className="text-primary underline" href={src} download={f.data.fileName}>{f.data.fileName}</a>
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="grid gap-1.5">
-      <h3 className="text-sm font-semibold">{title}</h3>
-      {children}
-    </section>
-  )
-}
-
 function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
   id: string; onClose: () => void; onCancel: (o: OnlineOrder) => void; onReschedule: (o: OnlineOrder) => void; onComplete: (o: OnlineOrder) => void
 }) {
@@ -245,9 +236,9 @@ function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
   const acts = o ? shopActions(o.status) : []
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl [&>*]:min-w-0">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl [&>*]:min-w-0">
         <DialogHeader>
-          <DialogTitle>Đơn online {o?.code ?? ''}</DialogTitle>
+          <DialogTitle className="flex flex-wrap items-center gap-2">Đơn online {o?.code ?? ''}{o && <StatusTag o={o} />}</DialogTitle>
           {o && (
             <DialogDescription>
               {sourceLabel(o.source)}{o.externalRef ? ` · mã bot ${o.externalRef}` : ''} · đặt {hm(o.createdAt)}
@@ -272,39 +263,79 @@ function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
 
 // [2026-12-17 Võ Hoàng] NGHIEM-THU — đơn online: tạm tính bằng chính bảng giá + khuyến mại của màn bán (kênh như lúc Hoàn tất, cộng phí ship);
 //   giá bot báo chỉ để đối chiếu, lệch thì tô vàng. Trước đây chỉ cộng SL × giá bot gửi, không có khuyến mại (đóng góp)
-function OnlineEstimate({ o }: { o: OnlineDetail }) {
+// [2026-12-17 Võ Hoàng] modal đơn online gọn lại (khách góp ý nhiều chữ, khó nhìn): việc cần chú ý lên đầu; trái = khách / giao / hàng / tiền,
+//   phải = hội thoại + báo bot; nhật ký thu gọn (đóng góp)
+function OnlineItems({ o }: { o: OnlineDetail }) {
   const boot = useBootstrap().data
   const catalog = useCatalog()
   const products = catalog.data?.items
-  const tab = useMemo(() => {
+  const built = useMemo(() => {
     if (!products) return null
-    const fill = onlineFill(o, products, boot).fill
-    return activeTab(openOnline(initialCart(0), fill, 0))
+    const r = onlineFill(o, products, boot)
+    return { tab: activeTab(openOnline(initialCart(0), r.fill, 0)), missing: r.missing }
   }, [o, products, boot])
   const botTotal = onlineSubtotal(o)
-  if (!tab) return <div className="text-sm font-medium">Giá bot báo {formatVnd(botTotal)}</div>
-  return <OnlineEstimateRows tab={tab} products={products} botTotal={botTotal} shipFee={o.shipFee} />
+  if (!built) {
+    return (
+      <Card title="Hàng">
+        {o.lines.map((l, i) => <ItemRow key={i} name={l.name || l.sku} qty={l.qty} unit={l.unitName} amount={l.qty * l.price} />)}
+        <MoneyRow label="Giá bot báo" value={formatVnd(botTotal)} strong />
+      </Card>
+    )
+  }
+  return <OnlineItemsPriced tab={built.tab} missing={built.missing} products={products} botTotal={botTotal} shipFee={o.shipFee} />
 }
 
-function OnlineEstimateRows({ tab, products, botTotal, shipFee }: { tab: InvoiceTab; products: Parameters<typeof useTabPromotions>[1]; botTotal: number; shipFee: number }) {
+function OnlineItemsPriced({ tab, missing, products, botTotal, shipFee }: {
+  tab: InvoiceTab; missing: string[]; products: Parameters<typeof useTabPromotions>[1]; botTotal: number; shipFee: number
+}) {
   const promo = useTabPromotions(tab, products)
   const gross = tab.lines.reduce((s, l) => s + l.unitPrice * l.qty, 0)
   const total = promo.priced.totals.total
   const ship = Math.max(0, Math.round(shipFee || 0))
-  const names = (promo.coreApplied ?? []).map((a) => a.key)
+  const discount = gross - total
   const differs = !promo.loading && botTotal !== total
+  const wait = (v: number) => (promo.loading ? '…' : formatVnd(v))
   return (
-    <div className="mt-1 grid max-w-sm gap-0.5 text-sm">
-      <div className="flex justify-between"><span className="text-muted-foreground">Tiền hàng (giá cửa hàng)</span><span>{formatVnd(gross)}</span></div>
-      <div className="flex justify-between">
-        <span className="text-muted-foreground">Khuyến mại{names.length ? ` (${names.join(', ')})` : ''}</span>
-        <span>{promo.loading ? '…' : gross - total > 0 ? `−${formatVnd(gross - total)}` : '0'}</span>
+    <Card title={`Hàng (${tab.lines.length})`}>
+      {tab.lines.map((l) => <ItemRow key={l.lineId} name={l.product.name || l.product.sku} qty={l.qty} unit={l.unit} amount={l.unitPrice * l.qty} />)}
+      {missing.length > 0 && <div className="rounded bg-red-50 px-2 py-1 text-xs text-red-700">Không có trong danh mục máy bán: {missing.join(', ')}</div>}
+      <div className="mt-1 grid gap-0.5 border-t pt-2">
+        <MoneyRow label="Tiền hàng" value={formatVnd(gross)} />
+        {(promo.loading || discount > 0) && <MoneyRow label="Khuyến mại" value={promo.loading ? '…' : `−${formatVnd(discount)}`} tone="good" />}
+        {ship > 0 && <MoneyRow label="Phí ship" value={formatVnd(ship)} />}
+        <MoneyRow label="Tạm tính" value={wait(total + ship)} strong />
+        <div className={cn('mt-1 flex justify-between rounded px-2 py-1 text-xs', differs ? 'bg-amber-100 text-amber-900' : 'bg-muted/60 text-muted-foreground')}>
+          <span>{differs ? 'Bot báo khách khác giá cửa hàng' : 'Bot báo khách'} (tiền hàng)</span><span>{formatVnd(botTotal)}</span>
+        </div>
       </div>
-      {ship > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Phí ship</span><span>{formatVnd(ship)}</span></div>}
-      <div className="flex justify-between font-medium"><span>Tạm tính</span><span>{promo.loading ? '…' : formatVnd(total + ship)}</span></div>
-      <div className={cn('flex justify-between text-xs', differs ? 'rounded bg-amber-100 px-1 text-amber-900' : 'text-muted-foreground')}>
-        <span>Giá bot báo (tiền hàng){differs ? ' — lệch với cửa hàng' : ''}</span><span>{formatVnd(botTotal)}</span>
-      </div>
+    </Card>
+  )
+}
+
+function Card({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
+  return (
+    <section className={cn('grid gap-1.5 rounded-lg border p-3', className)}>
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+      {children}
+    </section>
+  )
+}
+
+function ItemRow({ name, qty, unit, amount }: { name: string; qty: number; unit?: string; amount: number }) {
+  return (
+    <div className="flex items-baseline gap-2 text-sm">
+      <span className="min-w-0 flex-1 truncate" title={name}>{name}</span>
+      <span className="shrink-0 text-muted-foreground">{qty}{unit ? ` ${unit}` : ''}</span>
+      <span className="w-24 shrink-0 text-right tabular-nums">{formatVnd(amount)}</span>
+    </div>
+  )
+}
+
+function MoneyRow({ label, value, strong, tone }: { label: string; value: string; strong?: boolean; tone?: 'good' }) {
+  return (
+    <div className={cn('flex justify-between tabular-nums', strong ? 'text-base font-semibold' : 'text-sm', tone === 'good' && 'text-emerald-700')}>
+      <span className={strong ? '' : 'text-muted-foreground'}>{label}</span><span>{value}</span>
     </div>
   )
 }
@@ -312,65 +343,69 @@ function OnlineEstimateRows({ tab, products, botTotal, shipFee }: { tab: Invoice
 function DetailBody({ o }: { o: OnlineDetail }) {
   const pay = o.paymentNotice
   const openReq = o.requests.filter((r) => r.status === 'open')
+  const openComplaints = o.complaints.filter((c) => c.status !== 'resolved')
+  const doneComplaints = o.complaints.filter((c) => c.status === 'resolved')
   return (
-    <div className="grid gap-4">
-      <div className="grid gap-1 text-sm sm:grid-cols-2">
-        <div><span className="text-muted-foreground">Khách:</span> {o.customerName || '—'} · {o.phone}<BomTag count={o.bomCount} /></div>
-        <div><span className="text-muted-foreground">Trạng thái:</span> <StatusTag o={o} /></div>
-        <div className="sm:col-span-2"><span className="text-muted-foreground">Giao:</span> {o.address || 'Khách đến lấy'}{o.shipFee ? ` · phí ship ${formatVnd(o.shipFee)}` : ''}</div>
-        {o.note && <div className="sm:col-span-2"><span className="text-muted-foreground">Ghi chú:</span> {o.note}</div>}
-        {o.cancelReason && <div className="sm:col-span-2 text-destructive">Lý do huỷ: {o.cancelReason}</div>}
-        {o.appointmentAt && <div className="sm:col-span-2 text-amber-700">{appointmentText(o.appointmentAt, o.appointmentNote)}</div>}
-      </div>
-
-      <Section title="Hàng">
-        <ul className="text-sm">
-          {o.lines.map((l, i) => <li key={i}>{l.name || l.sku} × {l.qty}{l.unitName ? ` ${l.unitName}` : ''} — {formatVnd(l.qty * l.price)}</li>)}
-        </ul>
-        <OnlineEstimate o={o} />
-      </Section>
-
-      {pay && (
-        <Section title="Khách báo đã chuyển khoản (đối chiếu lúc Hoàn tất)">
-          <div className="text-sm">
-            {pay.amount ? formatVnd(pay.amount) : ''}{pay.transactionRef ? ` · mã GD ${pay.transactionRef}` : ''}{pay.note ? ` · ${pay.note}` : ''}
-          </div>
-          {pay.fileId && <FileView onlineId={o.id} fileId={pay.fileId} label="Xem ảnh chuyển khoản" />}
-        </Section>
-      )}
-
+    <div className="grid gap-3">
+      {/* Việc cần chú ý */}
+      {o.cancelReason && <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">Lý do huỷ: {o.cancelReason}</div>}
+      {o.appointmentAt && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{appointmentText(o.appointmentAt, o.appointmentNote)}</div>}
       {openReq.length > 0 && (
-        <Section title="Yêu cầu của khách khi đơn đang giao — chờ duyệt">
+        <Card title="Khách xin sửa / huỷ — chờ duyệt" className="border-amber-300">
           {openReq.map((r) => <RequestRow key={r.id} id={r.id} text={requestText(r)} at={r.createdAt} />)}
-        </Section>
+        </Card>
+      )}
+      {openComplaints.length > 0 && (
+        <Card title="Khiếu nại" className="border-red-300">
+          {openComplaints.map((c) => <ComplaintRow key={c.id} onlineId={o.id} c={c} />)}
+        </Card>
       )}
 
-      <Section title={`Hội thoại với khách (${o.messages.length})`}>
-        {o.messages.length === 0 && <p className="text-sm text-muted-foreground">Bot chưa gửi đoạn hội thoại.</p>}
-        <div className="grid max-h-80 gap-1.5 overflow-y-auto rounded border p-2">
-          {o.messages.map((m) => (
-            <div key={m.id} className={cn('max-w-[85%] rounded px-2 py-1 text-sm', m.sender === 'customer' ? 'justify-self-start bg-muted' : 'justify-self-end bg-sky-50')}>
-              <div className="text-xs text-muted-foreground">{SENDER_LABEL[m.sender] ?? m.sender} · {hm(m.at)}</div>
-              {m.text && <div className="whitespace-pre-wrap">{m.text}</div>}
-              {m.file && <FileView onlineId={o.id} fileId={m.file.id} label={`Xem ${m.file.fileName ?? 'ảnh'}`} />}
-            </div>
-          ))}
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid content-start gap-3">
+          <Card title="Khách">
+            <div className="text-base font-semibold">{o.customerName || 'Khách online'}<BomTag count={o.bomCount} /></div>
+            <div className="text-sm tabular-nums">{o.phone}</div>
+            <div className="text-sm"><span className="text-muted-foreground">Giao: </span>{o.address || 'Khách đến lấy'}</div>
+            {o.note && <div className="whitespace-pre-wrap rounded bg-muted/60 px-2 py-1 text-sm">{o.note}</div>}
+          </Card>
+          <OnlineItems o={o} />
+          {pay && (
+            <Card title="Khách báo đã chuyển khoản" className="border-sky-300">
+              <div className="text-sm">
+                <b>{pay.amount ? formatVnd(pay.amount) : ''}</b>{pay.transactionRef ? ` · mã GD ${pay.transactionRef}` : ''}{pay.note ? ` · ${pay.note}` : ''}
+              </div>
+              <div className="text-xs text-muted-foreground">Đối chiếu trước khi thu lúc Hoàn tất.</div>
+              {pay.fileId && <FileView onlineId={o.id} fileId={pay.fileId} label="Xem ảnh chuyển khoản" />}
+            </Card>
+          )}
         </div>
-      </Section>
 
-      {o.complaints.length > 0 && (
-        <Section title="Khiếu nại">
-          {o.complaints.map((c) => <ComplaintRow key={c.id} onlineId={o.id} c={c} />)}
-        </Section>
-      )}
-
-      {o.status !== 'done' && o.status !== 'cancelled' && <NoticeBox id={o.id} />}
-
-      <Section title="Nhật ký">
-        <ul className="text-xs text-muted-foreground">
-          {o.events.map((e) => <li key={e.id}>{hm(e.at)} · {eventText(e)}</li>)}
-        </ul>
-      </Section>
+        <div className="grid content-start gap-3">
+          <Card title={`Hội thoại (${o.messages.length})`}>
+            {o.messages.length === 0 && <p className="text-sm text-muted-foreground">Bot chưa gửi đoạn hội thoại.</p>}
+            {o.messages.length > 0 && (
+              <div className="grid max-h-72 gap-1.5 overflow-y-auto">
+                {o.messages.map((m) => (
+                  <div key={m.id} className={cn('max-w-[90%] rounded-lg px-2 py-1 text-sm', m.sender === 'customer' ? 'justify-self-start bg-muted' : 'justify-self-end bg-sky-50')}>
+                    <div className="text-xs text-muted-foreground">{SENDER_LABEL[m.sender] ?? m.sender} · {hm(m.at)}</div>
+                    {m.text && <div className="whitespace-pre-wrap">{m.text}</div>}
+                    {m.file && <FileView onlineId={o.id} fileId={m.file.id} label={`Xem ${m.file.fileName ?? 'ảnh'}`} />}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+          {o.status !== 'done' && o.status !== 'cancelled' && <NoticeBox id={o.id} />}
+          {doneComplaints.length > 0 && (
+            <Card title="Khiếu nại đã xử lý">{doneComplaints.map((c) => <ComplaintRow key={c.id} onlineId={o.id} c={c} />)}</Card>
+          )}
+          <details className="rounded-lg border px-3 py-2 text-xs text-muted-foreground">
+            <summary className="cursor-pointer select-none font-semibold uppercase tracking-wide">Nhật ký ({o.events.length})</summary>
+            <ul className="mt-1 grid gap-0.5">{o.events.map((e) => <li key={e.id}>{hm(e.at)} · {eventText(e)}</li>)}</ul>
+          </details>
+        </div>
+      </div>
     </div>
   )
 }
@@ -427,15 +462,15 @@ function NoticeBox({ id }: { id: string }) {
     try { await notice.mutateAsync({ id, text: text.trim(), topic }); setText(''); toast.success('Đã gửi — bot sẽ báo khách.') } catch (e) { toast.error(errText(e, 'Không gửi được.')) }
   }
   return (
-    <Section title="Báo bot / khách">
+    <Card title="Nhắn khách qua bot">
       <div className="flex flex-wrap gap-2">
         <Select aria-label="Loại báo" value={topic} onChange={(e) => setTopic(e.target.value as typeof topic)}>
           {NOTICE_TOPICS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </Select>
-        <Input aria-label="Nội dung báo" className="min-w-56 flex-1" placeholder="Hết hộp 400g, đổi 800g được không ạ?" value={text} onChange={(e) => setText(e.target.value)} />
+        <Input aria-label="Nội dung báo" className="min-w-56 flex-1" placeholder="Vd: Hết hộp 400g, đổi 800g được không ạ?" value={text} onChange={(e) => setText(e.target.value)} />
         <Button size="sm" disabled={notice.isPending || !text.trim()} onClick={() => void send()}>Gửi</Button>
       </div>
-    </Section>
+    </Card>
   )
 }
 
