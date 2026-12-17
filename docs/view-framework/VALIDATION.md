@@ -124,3 +124,7 @@ Mốc mã và build 0de8a8ac3aebe5a58288b0984d54e6d5b7aaeb12. Transfer tests ver
 ## Reconcile independent accounting exports offline · 17/12/2026
 
 Mốc mã và build fed550db9a5cb4ddc0aa9a70e6c15be3e7695e8e. Node test covers duplicate documents and differences in tenant, warehouse, totals and inventory. Staging remains blocked. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.
+
+## Trace unresolved legacy scripts from local HAR captures · 17/12/2026
+
+Mốc mã và build 941453172c1cba70ea5fc881419efe01898480ab. Node test covers exact URLs and excludes unrelated plugin assets. UNKNOWN remains four. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.
