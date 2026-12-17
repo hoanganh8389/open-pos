@@ -1,7 +1,6 @@
 // [2026-11-25 Võ Hoàng] Màn Thẻ kho chi tiết (thay pos-stock-card.php, số liệu sổ kho website như trang cũ) (đóng góp)
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { toast } from 'sonner'
 import { useSkuSearch, useStockCard, useStockDoc } from '@/api/hooks/khoTonXuat'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -9,7 +8,8 @@ import { Input } from '@/components/ui/input'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, DateRange, Empty, EmptyRow, PageShell, Section } from '@/shared/ui/page'
 import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { num, stockCardSheetRows, viDateTime } from './khoRows'
@@ -55,12 +55,8 @@ export default function StockCardPage() {
   const rows = useMemo(() => data?.rows ?? [], [data])
 
   async function exportExcel() {
-    if (!data) return toast.info('Chưa có thẻ kho để xuất.')
-    try {
-      await downloadXlsx(`the-kho-chi-tiet-${sku}-${range.from}-${range.to}-${fileStamp()}.xlsx`, 'Thẻ kho', stockCardSheetRows(data), [6, 17, 18, 40, 10, 10, 12, 12])
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    if (!data) return
+    await downloadXlsx(`the-kho-chi-tiet-${sku}-${range.from}-${range.to}-${fileStamp()}.xlsx`, 'Thẻ kho', stockCardSheetRows(data), [6, 17, 18, 40, 10, 10, 12, 12])
   }
 
   return (
@@ -73,7 +69,7 @@ export default function StockCardPage() {
       actions={
         <>
           <RefreshButton fetching={card.isFetching} onClick={() => sku && void card.refetch()} />
-          <ExportButton onClick={() => void exportExcel()} />
+          <ExcelExportButton hasRows={!!data} emptyMessage="Chưa có thẻ kho để xuất." download={exportExcel} />
         </>
       }
       filters={
