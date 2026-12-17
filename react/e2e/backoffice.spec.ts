@@ -108,6 +108,10 @@ test.describe('màn sau bán', () => {
     await expect(page.getByText('Không có khách nào dùng SĐT 0000000000.')).toBeVisible()
 
     await nav(page, 'Khách hàng')
+    const customerTable = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Mua gần nhất' }) })
+    await customerTable.getByRole('button', { name: 'Mua gần nhất' }).press('Enter')
+    await expect(customerTable.getByRole('columnheader', { name: 'Mua gần nhất' })).toHaveAttribute('aria-sort', 'ascending')
+
     const first = page.getByRole('row').filter({ has: page.getByRole('cell') }).first()
     const phone = (await first.getByRole('cell').nth(1).textContent())!.trim()
     await first.click()

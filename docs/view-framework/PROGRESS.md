@@ -1,7 +1,7 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-16
-- Mốc: 212cb9442feb723b497653b0c251004f9fd6e4b1
+- Mốc: a1a83e36c92a183a3670ea4a5798d0f1d665401b
 - Pha: 4
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
