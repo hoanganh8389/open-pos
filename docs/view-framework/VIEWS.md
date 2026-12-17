@@ -12,9 +12,9 @@ Nguồn react/src/app/router.tsx. Bảng theo dõi màn cấp route. Dialog, She
 | customer-lookup | CustomerLookupPage | react/src/features/customers/CustomerLookupPage.tsx | — | Đang kiểm kê |
 | overview | OverviewPage | react/src/features/overview/OverviewPage.tsx | — | Đang kiểm kê |
 | shift | ShiftPage | react/src/features/shift/ShiftPage.tsx | — | Đang kiểm kê |
-| sales-report | SalesReportPage | react/src/features/reports/SalesReportPage.tsx | DataGrid, lọc, sắp xếp, tổng | Đã có bằng chứng |
-| sales-summary | SalesSummaryPage | react/src/features/reports/SalesSummaryPage.tsx | DataGrid, lọc, sắp xếp, tổng | Đã có bằng chứng |
-| sales-collection | SalesCollectionPage | react/src/features/reports/SalesCollectionPage.tsx | DataGrid, lọc, sắp xếp, tổng | Đã có bằng chứng |
+| sales-report | SalesReportPage | react/src/features/reports/SalesReportPage.tsx | DataGrid, lọc, sắp xếp, tổng, Pagination | Đã có bằng chứng |
+| sales-summary | SalesSummaryPage | react/src/features/reports/SalesSummaryPage.tsx | DataGrid, lọc, sắp xếp, tổng, Pagination | Đã có bằng chứng |
+| sales-collection | SalesCollectionPage | react/src/features/reports/SalesCollectionPage.tsx | DataGrid, lọc, sắp xếp, tổng, Pagination | Đã có bằng chứng |
 | category-sales | CategorySalesPage | react/src/features/reports/CategorySalesPage.tsx | DataGrid, lọc, sắp xếp, tổng | Đã có bằng chứng |
 | daily-sales | DailySalesPage | react/src/features/reports/DailySalesPage.tsx | DataGrid, lọc, sắp xếp, tổng | Đã có bằng chứng |
 | selling-policies | SellingPoliciesPage | react/src/features/backoffice/SellingPoliciesPage.tsx | — | Đang kiểm kê |
@@ -23,13 +23,13 @@ Nguồn react/src/app/router.tsx. Bảng theo dõi màn cấp route. Dialog, She
 | settings | SettingsPage | react/src/features/backoffice/SettingsPage.tsx | — | Đang kiểm kê |
 | shop-theme | ShopThemePage | react/src/features/backoffice/ShopThemePage.tsx | — | Đang kiểm kê |
 | training | TrainingPage | react/src/features/backoffice/TrainingPage.tsx | — | Đang kiểm kê |
-| payments | PaymentTransactionsPage | react/src/features/payments/PaymentTransactionsPage.tsx | — | Đang kiểm kê |
+| payments | PaymentTransactionsPage | react/src/features/payments/PaymentTransactionsPage.tsx | Pagination | Đang kiểm kê |
 | einvoice-status | TaxStatusPage | react/src/features/einvoice/TaxStatusRoute.tsx | — | Đang kiểm kê |
 | qr-config | QrConfigPage | react/src/features/qrConfig/QrConfigPage.tsx | — | Đang kiểm kê |
-| internal-transfers | ChuyenKhoPage | react/src/features/khoChuyen/ChuyenKhoPage.tsx | — | Đang kiểm kê |
+| internal-transfers | ChuyenKhoPage | react/src/features/khoChuyen/ChuyenKhoPage.tsx | Pagination | Đang kiểm kê |
 | transfer-log | TransferLogPage | react/src/features/khoChuyen/TransferLogPage.tsx | — | Đang kiểm kê |
-| transfer-requests | ChuyenKhoPage | react/src/features/khoChuyen/ChuyenKhoPage.tsx | — | Đang kiểm kê |
-| internal-transfer-report | InternalTransferReportPage | react/src/features/khoChuyen/InternalTransferReportPage.tsx | — | Đang kiểm kê |
+| transfer-requests | ChuyenKhoPage | react/src/features/khoChuyen/ChuyenKhoPage.tsx | Pagination | Đang kiểm kê |
+| internal-transfer-report | InternalTransferReportPage | react/src/features/khoChuyen/InternalTransferReportPage.tsx | Pagination | Đang kiểm kê |
 | cash-fund | CashFundPage | react/src/features/quy/CashFundPage.tsx | — | Đang kiểm kê |
 | money-transfer | MoneyTransferPage | react/src/features/quy/MoneyTransferPage.tsx | — | Đang kiểm kê |
 | money-transfer-create | MoneyTransferCreatePage | react/src/features/quy/MoneyTransferCreatePage.tsx | — | Đang kiểm kê |

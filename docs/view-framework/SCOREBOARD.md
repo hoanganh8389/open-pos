@@ -1,9 +1,9 @@
 # Scoreboard
-2026-12-17 · Phase 4 · 02143c8af83f941fde24273209756b9d5bbb8176 · hybrid · kiểm thử cục bộ
+2026-12-17 · Phase 4 · e85e22c32f294523077a146e40cb1aaa727e0aa6 · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72
-- Kiến trúc · 60/100
+- Kiến trúc · 61/100
 - Điểm POS · 110/150
 - POS xác minh · 10.0% · 3/30
 - Cổng bắt buộc · 18.2% · 2/11
@@ -12,7 +12,7 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 - Bảng báo cáo dùng chung · 100.0% · 5/5
 - Legacy đã bỏ · Chưa đo
 - API đã xác minh · Chưa đo
-- Vitest · 100.0% · 1246/1246
+- Vitest · 100.0% · 1248/1248
 - E2E React · 100.0% · 53/53
 - E2E WP giả lập · 100.0% · 1/1
 - REST multisite · 100.0% · 268/268
@@ -31,4 +31,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Đo lại mức dùng chung theo từng màn, đối soát POS-18 trên staging và chạy lại CI sau khi xử lý billing.
+Dùng chung thao tác xuất Excel cho Đơn hàng, Khách hàng và Giao dịch thanh toán. Kiểm tra khóa xuất lặp, lỗi tải và nội dung tệp.
