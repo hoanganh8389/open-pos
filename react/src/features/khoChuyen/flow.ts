@@ -154,6 +154,15 @@ export function buildFlow(
   return rows.sort((a, b) => day(b.date).localeCompare(day(a.date)) || b.date.localeCompare(a.date) || b.key.localeCompare(a.key))
 }
 
+/**
+ * [2026-12-17 Võ Hoàng] Dòng làm tab "Phiếu chuyển kho" nháy số (cùng cách đếm useTransferBadge): phiếu CHUYỂN VỀ shop đang chờ nhận,
+ * hoặc đề nghị chuyển về shop đang chờ shop duyệt (`decidable` — chỉ khi vé có quyền duyệt) (đóng góp)
+ */
+export function needsAction(r: FlowRow, decidable: (req: TransferRequestRow) => boolean): boolean {
+  if (r.ticket && r.ticket.direction === 'in' && r.ticket.state === 'pending') return true
+  return !!r.request && !r.ticket && decidable(r.request)
+}
+
 export function flowCounts(rows: readonly FlowRow[]): Record<FlowFilter, number> {
   const c: Record<FlowFilter, number> = { all: rows.length, 'cho-duyet': 0, 'dang-chuyen': 0, 'cho-nhan': 0, xong: 0, huy: 0 }
   for (const r of rows) c[r.stage]++

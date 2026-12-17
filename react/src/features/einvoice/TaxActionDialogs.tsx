@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 import { stateLabel, stateTone, TONE_CLASS } from './taxStatus'
+import { DateInput } from '@/shared/ui/date'
 
 // Cùng luồng với trang cũ (pos-viettel-tax.js), thay window.prompt bằng hộp nhập:
 //   • Tra số Viettel: tra theo mã giao dịch cũ (KHÔNG tạo hoá đơn mới). Tra hụt mà máy chủ cho nhập tay (allow_manual) → hiện ô
@@ -198,7 +199,10 @@ export function InvoiceDateDialog({ item, onClose, onDone }: Props) {
       onSubmit={() => void submit()}
       onClose={onClose}
     >
-      <TextField label="Ngày hóa đơn mới" type="date" value={date} onChange={setDate} />
+      <label className="grid gap-1 text-sm">
+        <span className="text-muted-foreground">Ngày hóa đơn mới</span>
+        <DateInput label="Ngày hóa đơn mới" className="w-full" value={date} onChange={setDate} />
+      </label>
       <TextField label="Mật khẩu xác nhận" type="password" value={pass} onChange={setPass} />
     </ActionDialog>
   )

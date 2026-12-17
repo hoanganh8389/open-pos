@@ -1,3 +1,4 @@
+import { dmyOf } from '@/shared/ui/dateUtils'
 import 'fake-indexeddb/auto'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -34,8 +35,8 @@ afterEach(() => server.resetHandlers())
 describe('DailySalesPage', () => {
   it('mặc định đầu tháng này → hôm nay: mỗi ngày một dòng; tổng số lượng, doanh thu, tỉ trọng 100%; chọn nhóm ở cột trái', async () => {
     renderPage(<DailySalesPage />)
-    expect(screen.getByLabelText('Từ ngày')).toHaveValue(firstDay)
-    expect(screen.getByLabelText('Đến ngày')).toHaveValue(today)
+    expect(screen.getByLabelText('Từ ngày')).toHaveValue(dmyOf(firstDay))
+    expect(screen.getByLabelText('Đến ngày')).toHaveValue(dmyOf(today))
     expect(screen.getByRole('button', { name: 'Tháng này' })).toHaveAttribute('aria-pressed', 'true')
     const t = within(await screen.findByRole('table'))
     await waitFor(() => expect(t.getByText(`${dayOfMonth} ngày`)).toBeInTheDocument())
@@ -66,12 +67,12 @@ describe('DailySalesPage', () => {
     await waitFor(() => expect(t.getByText(`${dayOfMonth} ngày`)).toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: 'Hôm nay' }))
     await waitFor(() => expect(within(screen.getByRole('table')).getByText('1 ngày')).toBeInTheDocument())
-    expect(screen.getByLabelText('Từ ngày')).toHaveValue(today)
+    expect(screen.getByLabelText('Từ ngày')).toHaveValue(dmyOf(today))
     // Hôm nay: bán 3 trả 1 → 200.000.
     expect(screen.getByTestId('tong-revenue')).toHaveTextContent('200.000')
     fireEvent.click(screen.getByRole('button', { name: 'Tháng trước' }))
     await waitFor(() => expect(within(screen.getByRole('table')).getByText(`${days} ngày`)).toBeInTheDocument())
-    expect(screen.getByLabelText('Từ ngày')).toHaveValue(`${prev.year}-${String(prev.month).padStart(2, '0')}-01`)
+    expect(screen.getByLabelText('Từ ngày')).toHaveValue(dmyOf(`${prev.year}-${String(prev.month).padStart(2, '0')}-01`))
     expect(screen.getByTestId('tong-revenue')).toHaveTextContent('0')
     expect(screen.getByTestId('tong-ratio')).toHaveTextContent('0%')
     fireEvent.click(screen.getByRole('button', { name: '7 ngày' }))
@@ -82,7 +83,7 @@ describe('DailySalesPage', () => {
   it('khoảng ngày quá 92 ngày: báo ở thanh lọc, không hiện bảng', async () => {
     renderPage(<DailySalesPage />)
     await within(await screen.findByRole('table')).findByText(`${dayOfMonth} ngày`)
-    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2020-01-01' } })
+    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '01/01/2020' } })
     expect(await screen.findByRole('alert')).toHaveTextContent('Khoảng ngày tối đa 92 ngày')
     expect(screen.queryByRole('table')).toBeNull()
   })
