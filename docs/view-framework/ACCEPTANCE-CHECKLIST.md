@@ -67,7 +67,7 @@ Dấu ? là chưa đánh giá. Cột SHA chỉ ghi lần xác minh thành công.
 | GATE-10 | 9 | Rollback is documented. | P0 | ? | 1 | 1 | VERIFIED | AUDIT.md · INVENTORY.md | VALIDATION.md · Rollback 18/18 hai lượt | 3fa5702fcb49e91d0ac9de67481fe122e3f0e3f1 | Diễn tập tạm | Đối soát khi phát hành |
 | GATE-11 | 9 | Final score is supported by reproducible evidence. | P0 | ? | ? | 1 | NOT_STARTED | AUDIT.md · INVENTORY.md | — | — | Chưa chạy nghiệm thu | Lập ca thử và đối chiếu kết quả |
 | PH-0 | 0 | REPOSITORY AUDIT | P0 | 0 | 1 | 1 | VERIFIED | AUDIT.md | VALIDATION.md · AUDIT.md | 3fa5702fcb49e91d0ac9de67481fe122e3f0e3f1 | Kiểm kê tĩnh và baseline | Cập nhật khi đổi kiến trúc |
-| PH-1 | 1 | PHP AND JAVASCRIPT CLASSIFICATION | P1 | ? | ? | 1 | IN_PROGRESS | MIGRATION.md | VALIDATION.md · MIGRATION.md | — | 4 JS UNKNOWN, 103 ứng viên | Đối chiếu loader ngoài plugin |
+| PH-1 | 1 | PHP AND JAVASCRIPT CLASSIFICATION | P1 | ? | ? | 1 | IN_PROGRESS | MIGRATION.md | VALIDATION.md · Trace unresolved legacy scripts from local HAR captures | — | 4 JS UNKNOWN, 103 ứng viên | Đối chiếu loader ngoài plugin |
 | PH-2 | 2 | PROTECT EXISTING API CONTRACTS | P1 | ? | ? | 1 | IN_PROGRESS | API-CONTRACTS.md | VALIDATION.md · API-CONTRACTS.md | — | Chưa thử giao dịch thật trong sandbox | So sánh quyền, schema và side effect |
 | PH-3 | 3 | TARGET ARCHITECTURE | P1 | ? | ? | 1 | IN_PROGRESS | FRAMEWORK.md | VALIDATION.md · FRAMEWORK.md | — | API hooks còn phụ thuộc feature | Tách cổng fallback và promotion |
 | PH-4 | 4 | SHARED VIEW FRAMEWORK | P1 | ? | ? | 1 | IN_PROGRESS | FRAMEWORK.md | VALIDATION.md · FRAMEWORK.md | — | Chưa có mẫu số toàn bộ màn | Kiểm hành vi grid và form từng màn |
