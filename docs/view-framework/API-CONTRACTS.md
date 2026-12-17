@@ -130,3 +130,7 @@ Chưa xác minh end-to-end với Open-Kế Toán. Các tham chiếu là ứng vi
 | POST /tgs-pos/v1/shelf-layout | POST /tgs-pos/v1/shelf-layout | wpCookie | inline | 200 ShelfLayout | Cần truy vết |
 | GET /tgs-pos/v1/shelf-layout/sources | GET /tgs-pos/v1/shelf-layout/sources | wpCookie | — | 200 ShelfSources | Cần truy vết |
 | GET /tgs-pos/v1/shelf-layout/from/{blogId} | GET /tgs-pos/v1/shelf-layout/from/{blogId} | wpCookie | blogId | 200 ShelfLayout, 422 WpError | Cần truy vết |
+
+## Kiểm tra thay đổi schema · 17/12/2026
+
+npm run check xác minh fingerprint của OpenAPI sau chuẩn hóa thứ tự khóa. Kiểm tra giữ cả schema tham chiếu và header bắt buộc. Nếu thay đổi hợp đồng có chủ đích, review diff OpenAPI rồi chạy node scripts/check-api-contract.mjs --update trong react và commit tệp khóa cùng thay đổi.

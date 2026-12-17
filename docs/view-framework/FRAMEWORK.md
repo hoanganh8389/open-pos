@@ -50,3 +50,7 @@ Ba luồng báo cáo ngày, hạn mức khuyến mãi và quỹ đã chuyển ph
 ### Ranh giới bootstrap và danh sách khách · 17/12/2026
 
 Kho snapshot thuộc infrastructure. Application quản lý tải bootstrap và chế độ fallback. Đường import cũ qua re-export giữ một instance store. Architecture gate cấm API import bất kỳ feature nào, kể cả đường dẫn tương đối. Mở rộng sắp xếp dùng chung ở danh sách khách, bảo toàn lọc, chọn khách và Excel.
+
+### Bảo vệ lần chốt đơn và lịch sử hoàn
+
+useCheckout dùng khóa submit chung cho xác nhận, gửi lại và bán dự phòng. Đơn đang có checkoutAttempt giữ dữ liệu và khóa hiện tại. ReturnsPage dùng GridSortHeader với đúng giá trị ngày nguồn, giữ các bộ lọc và tổng theo dòng hiện. Xuất Excel theo thứ tự đang xem.
