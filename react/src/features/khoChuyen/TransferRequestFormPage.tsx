@@ -76,8 +76,10 @@ export function TransferRequestFormDialog({ editId = 0, code, onClose }: { editI
   const saving = useIsMutating({ mutationKey: SAVE_TRANSFER_REQUEST_KEY }) > 0
   return (
     <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
+      {/* [2026-12-17 Võ Hoàng] Cột lưới của hộp co theo bề rộng hộp (minmax 0): bảng dòng hàng (cột Lô, Ghi chú rộng) cuộn ngang
+          trong khung bảng, không đẩy cả hộp rộng ra làm khối "Tìm sản phẩm" tràn mép và hộp phải cuộn ngang (đóng góp) */}
       <DialogContent
-        className="max-h-[90vh] overflow-auto sm:max-w-6xl"
+        className="max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-auto sm:max-w-6xl"
         aria-describedby={undefined}
         onInteractOutside={(e) => e.preventDefault()}
         // [2026-12-03 Võ Hoàng] mở hộp không tự đặt con trỏ vào ô đầu (ô chỉ đọc) (đóng góp)

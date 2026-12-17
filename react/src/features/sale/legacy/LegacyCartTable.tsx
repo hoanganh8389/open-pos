@@ -9,7 +9,7 @@ import { PosIconButton, PosSelect, PosTable, PosTableEmptyCell, PosTableWrap } f
 import { isManualGiftKey, type PricedTab } from '@/features/promotions/pricing'
 import { heldQtyBySku, isLocked, type CartLine } from '@/features/cart/cartLogic'
 import { useActiveTab, useCart } from '@/features/cart/store'
-import { zSuffix, zUnits } from '@/features/cart/stockZ'
+import { STOCK_HINT, zSuffix, zUnits } from '@/features/cart/stockZ'
 import { ReasonDialog } from './ReasonDialog'
 
 // Bảng hàng giống màn POS cũ (#pos-compact-cart-table, 13 cột: STT · Mã hàng · Tên hàng · SL · ĐVT · Đơn giá · SL tồn · Thuế(%) ·
@@ -398,8 +398,10 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
         <PosTable id="pos-compact-cart-table">
           <thead>
             <tr>
-              {['STT', 'Mã hàng', 'Tên hàng', 'SL', 'ĐVT', 'Đơn giá', 'SL tồn', 'Thuế(%)', 'CK(%)', 'CK(VNĐ)', 'Thành tiền', 'HSD', 'Ghi chú'].map((h, i) => (
-                <th key={h} data-column-key={COLS[i]}>
+              {/* [2026-12-17 Võ Hoàng] "SL tồn" → "Tồn kho bán": màn bán chỉ trừ / hiện tồn kho bán; Sổ kho, Báo cáo tồn kho hiện
+                  từng kho (kho bán + kho khuyến mại) nên tổng ở đó có thể lớn hơn — ghi rõ để thu ngân khỏi tưởng lệch (đóng góp) */}
+              {['STT', 'Mã hàng', 'Tên hàng', 'SL', 'ĐVT', 'Đơn giá', 'Tồn kho bán', 'Thuế(%)', 'CK(%)', 'CK(VNĐ)', 'Thành tiền', 'HSD', 'Ghi chú'].map((h, i) => (
+                <th key={h} data-column-key={COLS[i]} title={COLS[i] === 'stock' ? STOCK_HINT : undefined}>
                   {h}
                 </th>
               ))}

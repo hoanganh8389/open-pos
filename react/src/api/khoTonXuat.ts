@@ -1,5 +1,6 @@
 // [2026-11-25 Võ Hoàng] API WP của 4 màn kho: báo cáo tồn kho, sổ kho theo mặt hàng, thẻ kho chi tiết, phiếu xuất điều chỉnh (đóng góp)
 import type { components } from './schema'
+import type { KhoTag, ShopWarehouse } from './khoTheoKho'
 import { wpRest } from './wpRest'
 import { ketoanLedger, ketoanLedgerReady } from './soKhoKetoan'
 import { ketoanMovedSkus, ketoanSearchSku, ketoanStockCard, ketoanStockReport } from './khoKetoan'
@@ -11,12 +12,13 @@ import { xdcContext, xdcCreate, xdcDetail, xdcList, xdcProducts, xdcReady } from
 // Số liệu là sổ kho của website (local_ledger đã duyệt + chuyển kho global), cùng nguồn trang cũ. Khoá snake_case như AJAX cũ.
 
 type S = components['schemas']
-export type StockRow = S['KhoStockRow']
-export type StockReport = S['KhoStockReport']
+// [2026-12-17 Võ Hoàng] Dòng tồn / sổ kho có thể mang mã kho (tách theo kho); báo cáo mang danh sách kho của cửa hàng (đóng góp)
+export type StockRow = S['KhoStockRow'] & KhoTag
+export type StockReport = Omit<S['KhoStockReport'], 'rows'> & { rows: StockRow[]; khos?: ShopWarehouse[] }
 export type MovedSkus = S['KhoMovedSkus']
 export type MovedItem = S['KhoMovedItem']
-export type LedgerRow = S['KhoLedgerRow']
-export type LedgerReport = S['KhoLedgerReport']
+export type LedgerRow = S['KhoLedgerRow'] & KhoTag
+export type LedgerReport = Omit<S['KhoLedgerReport'], 'rows'> & { rows: LedgerRow[]; khos?: ShopWarehouse[] }
 export type StockCard = S['KhoStockCard']
 export type StockCardRow = S['KhoStockCardRow']
 export type StockDoc = S['KhoStockDoc']
