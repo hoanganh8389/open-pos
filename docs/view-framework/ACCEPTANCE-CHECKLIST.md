@@ -40,7 +40,7 @@ Dấu ? là chưa đánh giá. Cột SHA chỉ ghi lần xác minh thành công.
 | ARCH-4 | 1 | Legacy PHP/JS elimination | P0 | 0 | 0 | 10 | IN_PROGRESS | AUDIT.md #4 | VALIDATION.md · MIGRATION.md | — | 4 JS UNKNOWN, 103 ứng viên | Đối chiếu loader ngoài plugin |
 | ARCH-5 | 2 | API contracts and integration | P0 | 6 | 8 | 15 | IN_PROGRESS | AUDIT.md #5 | VALIDATION.md · API-CONTRACTS.md | — | Chưa thử giao dịch thật trong sandbox | So sánh quyền, schema và side effect |
 | ARCH-6 | 6 | POS business integrity | P0 | 4 | 6 | 10 | IN_PROGRESS | AUDIT.md #6 | VALIDATION.md · VALIDATION.md | — | Thiếu môi trường kế toán được phép ghi giao dịch thử | Đối soát tiền, tồn và sổ trên sandbox |
-| ARCH-7 | 3 | State management and data flow | P0 | 2 | 2 | 5 | IN_PROGRESS | AUDIT.md #7 | VALIDATION.md · FRAMEWORK.md | — | API hooks còn phụ thuộc feature | Tách cổng fallback và promotion |
+| ARCH-7 | 3 | State management and data flow | P0 | 2 | 2 | 5 | IN_PROGRESS | AUDIT.md #7 | VALIDATION.md · Đợt kiểm thử chất lượng 17/12/2026 | — | API hooks còn phụ thuộc feature | Tách cổng fallback và promotion |
 | ARCH-8 | 7 | Security and WordPress integration | P0 | 3 | 5 | 10 | IN_PROGRESS | AUDIT.md #8 | VALIDATION.md · VALIDATION.md | — | Chưa đủ ma trận tenant và vai trò | Kiểm tra quyền trên staging |
 | ARCH-9 | 9 | Testing, CI/CD and regression safety | P0 | 4 | 7 | 10 | IN_PROGRESS | AUDIT.md #9 | VALIDATION.md · Actions 49501246451 | — | GitHub chặn runner do billing | Chủ tài khoản xử lý billing rồi chạy lại CI |
 | ARCH-10 | 8 | Observability, performance and documentation | P0 | 2 | 3 | 5 | IN_PROGRESS | AUDIT.md #10 | VALIDATION.md · REGRESSIONS.md | — | Chưa kiểm trace qua bridge | Đối chiếu mã yêu cầu và trace |
