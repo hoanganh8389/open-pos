@@ -218,6 +218,8 @@ export type OnlineFill = {
   customer?: CartCustomer
   saleSource?: string
   note?: string
+  /** [2026-12-17 Võ Hoàng] phí ship của đơn online → Tiền ship khách trả (đóng góp). */
+  ship?: TabShip
 }
 
 /**
@@ -241,6 +243,7 @@ export function openOnline(state: CartState, fill: OnlineFill, now: number): Car
     ...(fill.customer ? { customer: fill.customer } : {}),
     ...(fill.saleSource ? { saleSource: fill.saleSource } : {}),
     ...(fill.note ? { note: fill.note } : {}),
+    ...(fill.ship ? { ship: fill.ship } : {}),
   }))
 }
 
