@@ -1,6 +1,6 @@
 // [2026-11-25 Võ Hoàng] Màn "Quản lý giao dịch thanh toán" thay trang pos-vietinbank-transactions (tab ghim của máy bán) (đóng góp)
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ExternalLink, Search } from 'lucide-react'
+import { ExternalLink, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
 import { usePaymentTransactions } from '@/api/hooks/wpBackoffice'
@@ -11,6 +11,7 @@ import { localBusinessDate } from '@/features/checkout/checkout'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, DateRange, PageShell, Select } from '@/shared/ui/page'
+import { Pagination } from '@/shared/table/Pagination'
 import { PageState } from '@/shared/ui/states'
 import { amountText, pageCount, pageTotal, pageWindow, PAGE_SIZES, transactionDetailUrl, transactionSheetRows, vtbStatus } from './transactions'
 
@@ -90,7 +91,9 @@ export default function PaymentTransactionsPage() {
             </span>
           )
         )}
-        <Pager current={current} total={total} size={size} disabled={list.isFetching} onPage={(page) => setQ((x) => ({ ...x, page }))} />
+        <Pagination page={current + 1} pages={pages} disabled={list.isFetching}
+          numberedPages={pageWindow(current, total, size).map(item => item === 'gap' ? item : item + 1)}
+          onPage={(page) => setQ((x) => ({ ...x, page: page - 1 }))} />
       </div>
 
       <PageState
@@ -173,57 +176,5 @@ export default function PaymentTransactionsPage() {
         </DataTable>
       </PageState>
     </PageShell>
-  )
-}
-
-function Pager({
-  current,
-  total,
-  size,
-  disabled,
-  onPage,
-}: {
-  current: number
-  total: number
-  size: number
-  disabled: boolean
-  onPage: (page: number) => void
-}) {
-  const items = pageWindow(current, total, size)
-  if (!items.length) return null
-  const last = pageCount(total, size) - 1
-  return (
-    <nav aria-label="Phân trang" className="ml-auto flex flex-wrap items-center gap-1">
-      <Button size="icon-xs" variant="outline" aria-label="Trang đầu" disabled={disabled || current === 0} onClick={() => onPage(0)}>
-        <ChevronsLeft />
-      </Button>
-      <Button size="icon-xs" variant="outline" aria-label="Trang trước" disabled={disabled || current === 0} onClick={() => onPage(current - 1)}>
-        <ChevronLeft />
-      </Button>
-      {items.map((p, i) =>
-        p === 'gap' ? (
-          <span key={`gap-${i}`} className="px-1 text-muted-foreground">
-            …
-          </span>
-        ) : (
-          <Button
-            key={p}
-            size="xs"
-            variant={p === current ? 'default' : 'outline'}
-            aria-current={p === current ? 'page' : undefined}
-            disabled={disabled}
-            onClick={() => p !== current && onPage(p)}
-          >
-            {p + 1}
-          </Button>
-        ),
-      )}
-      <Button size="icon-xs" variant="outline" aria-label="Trang sau" disabled={disabled || current >= last} onClick={() => onPage(current + 1)}>
-        <ChevronRight />
-      </Button>
-      <Button size="icon-xs" variant="outline" aria-label="Trang cuối" disabled={disabled || current >= last} onClick={() => onPage(last)}>
-        <ChevronsRight />
-      </Button>
-    </nav>
   )
 }

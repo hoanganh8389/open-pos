@@ -1,19 +1,19 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-17
-- Mốc: 02143c8af83f941fde24273209756b9d5bbb8176
+- Mốc: e85e22c32f294523077a146e40cb1aaa727e0aa6
 - Pha: 4
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: ?
 - API đã xác minh: ?
-- Vitest: 1246/1246
+- Vitest: 1248/1248
 - REST multisite: 268/268
 - E2E React: 53/53
 - E2E WP giả lập: 1/1
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Đo lại mức dùng chung theo từng màn, đối soát POS-18 trên staging và chạy lại CI sau khi xử lý billing.
+- Tiếp theo: Dùng chung thao tác xuất Excel cho Đơn hàng, Khách hàng và Giao dịch thanh toán. Kiểm tra khóa xuất lặp, lỗi tải và nội dung tệp.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

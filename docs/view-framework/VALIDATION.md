@@ -184,3 +184,7 @@ Nguồn c563248cd6c9af7c273526fade2d31aa520a340f. Baseline browser test reproduc
 Bản kiểm thử 047599cbd0d8c477c858ff3045c0eeeebf0cee22 khớp mã dev sau PR 191–194. Build hybrid 02143c8af83f941fde24273209756b9d5bbb8176. ZIP 647 mục, SHA-256 05B493A41A796463F19A8C5C2C3C2E357C3C83756C11329FE4A7736F0426EF30. npm run check gồm TypeScript, ESLint, 312 module, 124 thao tác API, fingerprint OpenAPI, Vitest 1246/1246. Playwright React 53/53, WP E2E 1/1, REST multisite 268/268 trên ZIP. 10 ca Node của schema, đối soát và truy vết đều đạt. PHP quy tắc giá đạt.
 
 Baseline tái hiện trả bootstrap muộn ở 2 ca và gửi 2 POST chốt đơn với hai khóa riêng. Bản sửa qua các ca tương ứng. Tăng ARCH-2, ARCH-5, ARCH-7, ARCH-9 mỗi mục một điểm. ARCH-6 tăng hai điểm nhờ chặn gửi mua mới khi đã có attempt và áp dụng khóa đồng bộ cho xác nhận, gửi lại và bán dự phòng. Chưa có bằng chứng mới để thay đổi điểm POS hoặc cổng nghiệm thu. Staging và billing còn chặn.
+
+## Phân trang dùng chung · 17/12/2026
+
+Nguồn e85e22c32f294523077a146e40cb1aaa727e0aa6. 61 kiểm thử liên quan trước khi thêm 2 ca riêng cho Pagination. Toàn bộ TypeScript, ESLint, 313 module kiến trúc, kiểm tra 124 thao tác và fingerprint OpenAPI đạt. Vitest 1248/1248, E2E React 53/53, E2E vỏ WP 1/1, REST 268/268. Build hybrid và manifest 136 mục đạt. ZIP Windows 648 mục được cài trên WordPress cô lập và kiểm tra REST. ARCH-2 tăng một điểm cho việc thay ba nhóm điều khiển lặp bằng component chung. Các trạng thái nghiệm thu giữ nguyên.

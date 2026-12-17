@@ -54,3 +54,7 @@ Kho snapshot thuộc infrastructure. Application quản lý tải bootstrap và 
 ### Bảo vệ lần chốt đơn và lịch sử hoàn
 
 useCheckout dùng khóa submit chung cho xác nhận, gửi lại và bán dự phòng. Đơn đang có checkoutAttempt giữ dữ liệu và khóa hiện tại. ReturnsPage dùng GridSortHeader với đúng giá trị ngày nguồn, giữ các bộ lọc và tổng theo dòng hiện. Xuất Excel theo thứ tự đang xem.
+
+## Phân trang dùng chung · 17/12/2026
+
+Pagination nhận số trang đếm từ 1. Giao dịch thanh toán giữ API đếm từ 0 và đổi chỉ số ở biên màn. Cửa sổ nút số của ngân hàng giữ nguyên. Báo cáo giữ số dòng và tổng kỳ. Chuyển kho giữ nút lùi và tiến. Có sáu component màn thực tế và bảy route, vì hai route chuyển kho cùng dùng một màn. Số này mô tả phạm vi phân trang.
