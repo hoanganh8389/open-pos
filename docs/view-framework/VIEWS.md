@@ -36,10 +36,10 @@ Nguồn react/src/app/router.tsx. Bảng theo dõi màn cấp route. Dialog, She
 | stock-report | StockReportPage | react/src/features/khoTonXuat/StockReportPage.tsx | GridSortHeader, lọc và tổng theo màn | Đang kiểm kê |
 | stock-ledger | StockLedgerPage | react/src/features/khoTonXuat/StockLedgerPage.tsx | —, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
 | stock-card | StockCardPage | react/src/features/khoTonXuat/StockCardPage.tsx | —, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
-| adjustment-export | AdjustmentExportPage | react/src/features/khoTonXuat/AdjustmentExportPage.tsx | — | Đang kiểm kê |
+| adjustment-export | AdjustmentExportPage | react/src/features/khoTonXuat/AdjustmentExportPage.tsx | useSubmitGuard | Khóa lưu, giữ phiếu khi lỗi và tải lại danh sách đã kiểm thử |
 | stock-max-existing | StockMaxExistingPage | react/src/features/thietLap/StockMaxExistingPage.tsx | — | Đang kiểm kê |
 | stock-max-new | StockMaxNewPage | react/src/features/thietLap/StockMaxNewPage.tsx | — | Đang kiểm kê |
 | shelf-layout | ShelfLayoutPage | react/src/features/thietLap/ShelfLayoutPage.tsx | — | Đang kiểm kê |
-| transfer-request-form | TransferRequestFormPage | react/src/features/khoChuyen/TransferRequestFormPage.tsx | — | Đang kiểm kê |
+| transfer-request-form | TransferRequestFormPage | react/src/features/khoChuyen/TransferRequestFormPage.tsx | useSubmitGuard | Khóa lưu, giữ phiếu khi lỗi và tải lại danh sách đã kiểm thử |
 | dev/api | ApiCheckPage | react/src/features/dev/ApiCheckPage.tsx | — | Đang kiểm kê |
 | * | NotFound | — | — | Đang kiểm kê |

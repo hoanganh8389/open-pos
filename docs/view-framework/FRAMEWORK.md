@@ -66,3 +66,7 @@ ExcelExportButton nhận điều kiện có dữ liệu, câu báo khi rỗng v�
 ## Xuất Excel màn kho · 17/12/2026
 
 Thẻ kho xuất mã hàng đã chọn, kỳ và tồn lũy kế. Sổ kho xuất các dòng sau lọc và sắp xếp. Báo cáo chuyển kho xuất các dòng của trang hiện tại theo bộ lọc đã áp dụng. Cả ba dùng ExcelExportButton để khóa xuất lặp và báo lỗi.
+
+## Vòng đời lưu phiếu kho · 17/12/2026
+
+Xuất điều chỉnh và Đề nghị chuyển kho dùng useSubmitGuard để khóa lưu đồng bộ và chặn đóng hộp trong lúc yêu cầu còn xử lý. Kiểm tra dữ liệu chạy trước khóa lưu. Mutation tiếp tục làm mới danh sách và chi tiết qua React Query. Lỗi giữ bản nháp để thử lại.

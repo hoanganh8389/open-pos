@@ -1,7 +1,7 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-17
-- Mốc: d8d2386511fe8b83ec09762c087285250bf0af65
+- Mốc: 2a061e07ae20e0c2bde233b9a50c48c4708609c4
 - Pha: 4
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
@@ -13,7 +13,7 @@
 - E2E React: 59/59
 - E2E WP giả lập: 1/1
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Chuẩn hóa vòng đời hộp thoại CRUD cho Điều chỉnh kho và Đề nghị chuyển kho. Kiểm tra khóa gửi lặp, giữ dữ liệu khi lỗi và cập nhật danh sách sau lưu.
+- Tiếp theo: Áp dụng khóa lưu đồng bộ cho phiếu Chuyển quỹ. Kiểm tra gửi lặp, giữ dữ liệu khi lỗi và làm mới số dư.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

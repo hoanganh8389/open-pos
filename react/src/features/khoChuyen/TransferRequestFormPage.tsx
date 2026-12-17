@@ -1,10 +1,11 @@
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 // [2026-11-25 Võ Hoàng] Màn "Tạo / sửa đề nghị chuyển kho" thay trang pos-transfer-request-create (đóng góp)
 import { type KeyboardEvent, type RefObject, useEffect, useId, useRef, useState } from 'react'
-import { useIsMutating, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { FileUp, List, Loader2, Save, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { deNghi, type RequestBranch, type RequestCustomer, type RequestFormOptions, type RequestProduct } from '@/api/deNghi'
-import { SAVE_TRANSFER_REQUEST_KEY, useRequestFormOptions, useSaveTransferRequest } from '@/api/hooks/deNghi'
+import { useRequestFormOptions, useSaveTransferRequest } from '@/api/hooks/deNghi'
 import { khoChuyen } from '@/api/khoChuyen'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -46,6 +47,7 @@ export default function TransferRequestFormPage() {
   const inTab = tab?.route === FORM_ROUTE
   const editId = inTab ? editIdFromParam(tab.param) : editIdFromUrl()
   const options = useRequestFormOptions()
+  const submitGuard = useSubmitGuard()
   return (
     <PageShell
       title={editId > 0 ? 'Sửa phiếu đề nghị điều chuyển' : 'Tạo phiếu đề nghị điều chuyển'}
@@ -56,7 +58,7 @@ export default function TransferRequestFormPage() {
       }
     >
       <PageState ready={!!options.data} error={options.error} errorTitle="Không thể tải dữ liệu chi nhánh." onRetry={() => void options.refetch()}>
-        {options.data && <RequestForm key={editId} editId={editId} tabId={inTab ? tab.id : undefined} options={options.data} />}
+        {options.data && <RequestForm key={editId} editId={editId} tabId={inTab ? tab.id : undefined} options={options.data} submitGuard={submitGuard} />}
       </PageState>
     </PageShell>
   )
@@ -71,9 +73,9 @@ export default function TransferRequestFormPage() {
  */
 export function TransferRequestFormDialog({ editId = 0, code, onClose }: { editId?: number; code?: string | null; onClose: () => void }) {
   const options = useRequestFormOptions()
-  const saving = useIsMutating({ mutationKey: SAVE_TRANSFER_REQUEST_KEY }) > 0
+  const submitGuard = useSubmitGuard()
   return (
-    <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && !submitGuard.isPending() && onClose()}>
       <DialogContent
         className="max-h-[90vh] overflow-auto sm:max-w-6xl"
         aria-describedby={undefined}
@@ -88,7 +90,7 @@ export function TransferRequestFormDialog({ editId = 0, code, onClose }: { editI
           <DialogTitle>{editId > 0 ? `Sửa phiếu đề nghị điều chuyển ${code ?? ''}`.trim() : 'Tạo phiếu đề nghị điều chuyển'}</DialogTitle>
         </DialogHeader>
         <PageState ready={!!options.data} error={options.error} errorTitle="Không thể tải dữ liệu chi nhánh." onRetry={() => void options.refetch()}>
-          {options.data && <RequestForm key={editId} editId={editId} options={options.data} onSaved={onClose} />}
+          {options.data && <RequestForm key={editId} editId={editId} options={options.data} submitGuard={submitGuard} onSaved={onClose} />}
         </PageState>
       </DialogContent>
     </Dialog>
@@ -124,7 +126,7 @@ async function loadEdit(editId: number, options: RequestFormOptions, signal?: Ab
   return { header: headerFromDetail(d, options.branches ?? []), lines }
 }
 
-function RequestForm({ editId, tabId, options, onSaved }: { editId: number; tabId?: string; options: RequestFormOptions; onSaved?: () => void }) {
+function RequestForm({ editId, tabId, options, onSaved, submitGuard }: { editId: number; tabId?: string; options: RequestFormOptions; onSaved?: () => void; submitGuard: ReturnType<typeof useSubmitGuard> }) {
   const edit = useQuery({
     queryKey: ['deNghi', 'edit', editId],
     queryFn: ({ signal }) => loadEdit(editId, options, signal),
@@ -132,17 +134,17 @@ function RequestForm({ editId, tabId, options, onSaved }: { editId: number; tabI
     gcTime: 0,
     retry: false,
   })
-  if (editId <= 0) return <FormBody editId={0} tabId={tabId} options={options} initial={{ header: emptyHeader, lines: [] }} onSaved={onSaved} />
+  if (editId <= 0) return <FormBody editId={0} tabId={tabId} options={options} initial={{ header: emptyHeader, lines: [] }} onSaved={onSaved} submitGuard={submitGuard} />
   if (edit.isPending) return <LoadingState>Đang tải phiếu…</LoadingState>
   return (
     <>
       {edit.error && <ErrorState title="Không thể tải phiếu." error={edit.error} onRetry={() => void edit.refetch()} />}
-      <FormBody editId={editId} tabId={tabId} options={options} initial={edit.data ?? { header: emptyHeader, lines: [] }} blocked={!!edit.error} onSaved={onSaved} />
+      <FormBody editId={editId} tabId={tabId} options={options} initial={edit.data ?? { header: emptyHeader, lines: [] }} blocked={!!edit.error} onSaved={onSaved} submitGuard={submitGuard} />
     </>
   )
 }
 
-function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editId: number; tabId?: string; options: RequestFormOptions; initial: Initial; blocked?: boolean; onSaved?: () => void }) {
+function FormBody({ editId, tabId, options, initial, blocked, onSaved, submitGuard }: { editId: number; tabId?: string; options: RequestFormOptions; initial: Initial; blocked?: boolean; onSaved?: () => void; submitGuard: ReturnType<typeof useSubmitGuard> }) {
   const uid = useId()
   const branches = options.branches ?? []
   const reasons = options.reasons ?? []
@@ -185,22 +187,24 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
     return true
   }
 
-  async function submit() {
+  function submit() {
     const branch = head.branch ?? resolveBranch(branches, head.branchText)
     const h = { ...head, branch }
     setHead(h)
     const bad = submitProblem(h, lines)
     if (bad) return void toast.error(bad)
-    try {
-      const res = await save.mutateAsync(requestInput(h, lines))
-      setSaved(true)
-      toast.success(editId > 0 ? res.message || 'Đã cập nhật phiếu.' : `Đã tạo phiếu ${res.po_code ?? ''}`.trim())
-      // [2026-12-02 Võ Hoàng] trong modal: đóng hộp (danh sách đã làm mới); trong tab / trang: về danh sách như cũ (đóng góp)
-      if (onSaved) onSaved()
-      else backToList(tabId)
-    } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : 'Có lỗi xảy ra.')
-    }
+    void submitGuard.run(async () => {
+      try {
+        const res = await save.mutateAsync(requestInput(h, lines))
+        setSaved(true)
+        toast.success(editId > 0 ? res.message || 'Đã cập nhật phiếu.' : `Đã tạo phiếu ${res.po_code ?? ''}`.trim())
+        // [2026-12-02 Võ Hoàng] trong modal: đóng hộp (danh sách đã làm mới); trong tab / trang: về danh sách như cũ (đóng góp)
+        if (onSaved) onSaved()
+        else backToList(tabId)
+      } catch (e) {
+        toast.error(e instanceof Error && e.message ? e.message : 'Có lỗi xảy ra.')
+      }
+    })
   }
 
   const branchPicked = head.branch
@@ -340,8 +344,8 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
           </TableBody>
         </DataTable>
         <div className="flex justify-end border-t pt-3">
-          <Button type="button" disabled={blocked || save.isPending || saved} onClick={() => void submit()}>
-            {save.isPending ? <Loader2 className="animate-spin" /> : <Save />} {editId > 0 ? 'Lưu thay đổi' : 'Tạo phiếu đề nghị điều chuyển'}
+          <Button type="button" disabled={blocked || submitGuard.busy || saved} onClick={submit}>
+            {submitGuard.busy ? <Loader2 className="animate-spin" /> : <Save />} {editId > 0 ? 'Lưu thay đổi' : 'Tạo phiếu đề nghị điều chuyển'}
           </Button>
         </div>
       </Section>

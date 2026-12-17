@@ -17,6 +17,7 @@ Dùng mã hiện có trong react/packages/pos-core/src/errors.ts và ApiError c�
 | POS-VIEW-03 | Mở và chốt ca | Hai lần bấm trong cùng lượt render | useSubmitGuard giữ một POST trong lúc chờ. e2e/backoffice.spec.ts |
 | POS-VIEW-04 | Hộp chuyển kho | Gửi hoặc đóng khi yêu cầu đang xử lý | Khóa đồng bộ và giữ lỗi để thử lại. react/src/features/khoChuyen/parts.test.tsx |
 | POS-VIEW-05 | Xuất Excel, P1 | Không xuất được Excel. | Hai lần bấm có thể cùng tạo tệp khi thao tác trước còn chờ. ExcelExportButton khóa đồng bộ và mở khi lỗi. ExcelExportButton.test.tsx và e2e/excel-export.spec.ts đối chiếu dữ liệu tải xuống.. Các ca màn kho kiểm thêm tồn lũy kế, kỳ và hướng chuyển. |
+| POS-VIEW-06 | Lưu phiếu kho, P1 | Lỗi nghiệp vụ của máy chủ | Hai sự kiện có thể gửi trùng trước khi nút bị khóa. useSubmitGuard khóa đồng bộ, chặn đóng khi lưu và giữ phiếu khi lỗi. TransferRequestFormPage.test.tsx và khoTonXuat.test.tsx. |
 
 | POS-TRACE-01 | Phản hồi đơn sai | BAD_RESPONSE cần mã yêu cầu | Giữ X-Request-Id hợp lệ xuyên bước kiểm tra đơn. Bỏ ID sai định dạng. src/api/response.test.ts |
 | POS-STATE-01 | Bootstrap | HTTP hoặc IndexedDB trả dữ liệu sau đổi phạm vi phiên | Kiểm tra lại chi nhánh và người dùng trước khi cập nhật. src/app/useBootstrap.test.tsx |
