@@ -1,5 +1,5 @@
 # Scoreboard
-2026-12-16 · Phase 4 · 98890d2a322a814e7973045556b3bbe5036bd35a · hybrid · kiểm thử cục bộ
+2026-12-16 · Phase 4 · 212cb9442feb723b497653b0c251004f9fd6e4b1 · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72

@@ -136,3 +136,15 @@ Nguồn kiểm thử 95a1e21a khớp phạm vi mã nguồn trên dev sau PR 174�
 ## Publish verified POS hybrid distribution · 17/12/2026
 
 Mốc mã và build 98890d2a322a814e7973045556b3bbe5036bd35a. The verified hybrid bundle is copied byte for byte from the local integration snapshot. Source comparison against dev passed. The archive was installed in disposable WordPress multisite for REST checks. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.
+
+## Move offline boot storage into infrastructure · 17/12/2026
+
+Mốc mã và build d018ca73d60addc3be58b57314cd4e208ffeef66. IndexedDB key, scope and fallback behavior are unchanged. Five targeted storage tests passed, and infrastructure can no longer import a feature. Local snapshot d018ca73: check 1242, Playwright 52, WP E2E 1, WP REST 268, hybrid manifest and ZIP passed. Vite produced a byte-identical tracked distribution.
+
+## Move bootstrap and fallback into application state · 17/12/2026
+
+Mốc mã và build bad8cbef58f673cd80097c44d7c630625fe08326. Bootstrap owns fallback state transitions at the application boundary. The architecture gate now rejects all API to feature imports. Local integration snapshot 6810ae08: TypeScript, ESLint, 312 modules, 1243 Vitest, 52 Playwright, WP E2E 1/1, WP REST 268/268, hybrid manifest and a 647-entry release ZIP verified.
+
+## Keep the request ID on mismatched checkout responses · 17/12/2026
+
+Mốc mã và build 212cb9442feb723b497653b0c251004f9fd6e4b1. A sanitized response Request ID survives the BAD_RESPONSE path without an additional submission. Local integration snapshot 6810ae08: TypeScript, ESLint, 312 modules, 1243 Vitest, 52 Playwright, WP E2E 1/1, WP REST 268/268, hybrid manifest and a 647-entry release ZIP verified.
