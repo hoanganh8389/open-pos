@@ -1,19 +1,19 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-17
-- Mốc: e85e22c32f294523077a146e40cb1aaa727e0aa6
+- Mốc: 7295633dfa0c51d1245b58ef39af92a32d35b50c
 - Pha: 4
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: ?
 - API đã xác minh: ?
-- Vitest: 1248/1248
+- Vitest: 1250/1250
 - REST multisite: 268/268
-- E2E React: 53/53
+- E2E React: 56/56
 - E2E WP giả lập: 1/1
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Dùng chung thao tác xuất Excel cho Đơn hàng, Khách hàng và Giao dịch thanh toán. Kiểm tra khóa xuất lặp, lỗi tải và nội dung tệp.
+- Tiếp theo: Áp dụng nút xuất chung cho Thẻ kho, Sổ kho và Báo cáo chuyển kho. Kiểm tra xuất theo bộ lọc và tổng.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

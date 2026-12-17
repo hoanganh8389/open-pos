@@ -58,3 +58,7 @@ useCheckout dùng khóa submit chung cho xác nhận, gửi lại và bán dự 
 ## Phân trang dùng chung · 17/12/2026
 
 Pagination nhận số trang đếm từ 1. Giao dịch thanh toán giữ API đếm từ 0 và đổi chỉ số ở biên màn. Cửa sổ nút số của ngân hàng giữ nguyên. Báo cáo giữ số dòng và tổng kỳ. Chuyển kho giữ nút lùi và tiến. Có sáu component màn thực tế và bảy route, vì hai route chuyển kho cùng dùng một màn. Số này mô tả phạm vi phân trang.
+
+## Nút xuất Excel · 17/12/2026
+
+ExcelExportButton nhận điều kiện có dữ liệu, câu báo khi rỗng và thao tác tạo tệp của màn. Nút dùng useSubmitGuard để khóa đồng bộ và mở lại khi lỗi. Đơn hàng và Khách hàng dùng các dòng sau lọc cột và sắp xếp. Giao dịch thanh toán dùng trang hiện tại và tổng tiền của trang.

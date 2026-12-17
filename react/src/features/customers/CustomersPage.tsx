@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { toast } from 'sonner'
 import { useCustomerList } from '@/api/hooks/backoffice'
 import type { Customer } from '@/api/types'
 import { Input } from '@/components/ui/input'
@@ -9,7 +8,8 @@ import { filterByColumns, type ColumnFilters, type FilterColumn } from '@/shared
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
 import { GridSortHeader } from '@/shared/table/GridSortHeader'
 import { sortRows, useGridSort } from '@/shared/table/grid'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, EmptyRow, PageShell } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { dateTime } from '@/shared/ui/time'
@@ -47,16 +47,11 @@ export default function CustomersPage() {
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
 
   async function exportExcel() {
-    if (!rows.length) return toast.info('Không có khách nào để xuất.')
     const sheet = [
       ['STT', 'Khách hàng', 'SĐT', 'Hạng', 'Số đơn', 'Mua gần nhất', 'Email', 'Địa chỉ'],
       ...rows.map((c, i) => [i + 1, c.name, c.phone, c.memberLevel ?? '', c.orderCount, c.lastOrderAt ? dateTime(c.lastOrderAt) : '', c.email, c.address]),
     ]
-    try {
-      await downloadXlsx(`khach-hang-${fileStamp()}.xlsx`, 'Khách hàng', sheet, [6, 26, 13, 10, 8, 17, 26, 40])
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(`khach-hang-${fileStamp()}.xlsx`, 'Khách hàng', sheet, [6, 26, 13, 10, 8, 17, 26, 40])
   }
 
   return (
@@ -65,7 +60,7 @@ export default function CustomersPage() {
       actions={
         <>
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
-          <ExportButton onClick={() => void exportExcel()} />
+          <ExcelExportButton hasRows={rows.length > 0} emptyMessage="Không có khách nào để xuất." download={exportExcel} />
         </>
       }
       filters={<Input aria-label="Tìm khách" className="w-72" placeholder="SĐT hoặc tên (không dấu)" value={q} onChange={(e) => setQ(e.target.value)} />}

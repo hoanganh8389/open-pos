@@ -1,7 +1,6 @@
 // [2026-11-25 Võ Hoàng] Màn "Quản lý giao dịch thanh toán" thay trang pos-vietinbank-transactions (tab ghim của máy bán) (đóng góp)
 import { useState } from 'react'
 import { ExternalLink, Search } from 'lucide-react'
-import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
 import { usePaymentTransactions } from '@/api/hooks/wpBackoffice'
 import { Badge } from '@/components/ui/badge'
@@ -9,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, DateRange, PageShell, Select } from '@/shared/ui/page'
 import { Pagination } from '@/shared/table/Pagination'
 import { PageState } from '@/shared/ui/states'
@@ -43,17 +43,12 @@ export default function PaymentTransactionsPage() {
   }
 
   async function exportExcel() {
-    if (!rows.length) return toast.info('Không có giao dịch nào để xuất.')
-    try {
-      await downloadXlsx(
-        `giao-dich-vietinbank-${q.from}-${q.to}-${fileStamp()}.xlsx`,
-        'Giao dịch',
-        transactionSheetRows(rows),
-        [6, 20, 13, 18, 24, 18, 18, 18, 16, 16, 40, 12],
-      )
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(
+      `giao-dich-vietinbank-${q.from}-${q.to}-${fileStamp()}.xlsx`,
+      'Giao dịch',
+      transactionSheetRows(rows),
+      [6, 20, 13, 18, 24, 18, 18, 18, 16, 16, 40, 12],
+    )
   }
 
   return (
@@ -62,7 +57,7 @@ export default function PaymentTransactionsPage() {
       actions={
         <>
           <RefreshButton fetching={list.isFetching} onClick={refresh} />
-          <ExportButton onClick={() => void exportExcel()} />
+          <ExcelExportButton hasRows={rows.length > 0} emptyMessage="Không có giao dịch nào để xuất." download={exportExcel} />
         </>
       }
       filters={
