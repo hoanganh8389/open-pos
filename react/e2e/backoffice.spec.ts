@@ -50,6 +50,10 @@ test.describe('màn sau bán', () => {
     await detail.getByRole('button', { name: 'Đóng' }).first().click()
 
     await nav(page, 'Hoàn hàng')
+    const returnTable = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Mã hoàn', exact: true }) })
+    await returnTable.getByRole('button', { name: 'Tổng tiền', exact: true }).press('Enter')
+    await expect(returnTable.getByRole('columnheader', { name: 'Tổng tiền' })).toHaveAttribute('aria-sort', 'ascending')
+
     const row = page.getByRole('row').filter({ hasText: code })
     await expect(row).toContainText('Móp hộp')
     await expect(row).toContainText('Chờ KT xem KM')

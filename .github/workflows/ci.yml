@@ -29,6 +29,7 @@ jobs:
           cache-dependency-path: react/package-lock.json
       - run: npm ci
       - run: npm run check
+      - run: node --test scripts/check-api-contract.test.mjs ../tools/reconcile-pos.test.mjs ../tools/trace-legacy-scripts.test.mjs
       - run: php -n ../tests/test-price-rules.php
       - run: node ../docs/view-framework/report.mjs
       # Máy CI có sẵn Chrome; trên máy dev mặc định dùng Edge (playwright.config.ts).
