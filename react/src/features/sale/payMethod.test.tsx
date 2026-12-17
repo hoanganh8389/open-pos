@@ -42,14 +42,14 @@ describe('hình thức thanh toán theo hoá đơn', () => {
     expect(['F2', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10'].filter(isPayKey)).toEqual(['F7', 'F8', 'F9'])
     expect([payModeOf('cash'), payModeOf('qr'), payModeOf('transfer'), payModeOf('split')]).toEqual(['cash', 'qr', 'qr', 'split'])
   })
-  it('ô kiểu TGS (mọi hình thức + Nhiều hình thức): F8 là dòng QR đầu tiên, F9 đúng dòng Nhiều hình thức (không phải thẻ / voucher)', () => {
+  it('ô kiểu TGS (mọi hình thức + Đa hình thức): F8 là dòng QR đầu tiên, F9 đúng dòng Đa hình thức (không phải thẻ / voucher)', () => {
     const tgs: PayOption[] = [
       { value: 'cash', label: 'Tiền mặt', kind: 'cash', off: false },
       { value: 'qr', label: 'QR VTB CT', kind: 'qr', off: false },
       { value: 'card', label: 'Quẹt thẻ VietinBank', kind: 'card', off: false },
       { value: 'transfer', label: 'Chuyển khoản', kind: 'transfer', off: false },
       { value: 'voucher', label: 'Voucher', kind: 'voucher', off: false },
-      { value: '__split', label: 'Nhiều hình thức', kind: 'split', off: false },
+      { value: '__split', label: 'Đa hình thức', kind: 'split', off: false },
     ]
     expect(tgs.map((o) => payKeyOf(tgs, o))).toEqual(['F7', 'F8', undefined, undefined, undefined, 'F9'])
     // Dòng QR bị khoá → F8 lấy dòng kế tiếp cùng luồng mã QR (Chuyển khoản).

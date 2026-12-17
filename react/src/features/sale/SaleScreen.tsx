@@ -276,13 +276,14 @@ export default function SaleScreen() {
     () => (boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'credit' && m.kind !== 'offset' && !(qrOff && m.kind === 'qr')),
     [boot.data, qrOff],
   )
-  // Ô "Hình thức TT" như màn cũ: các hình thức thu tiền của chi nhánh + "Nhiều hình thức". Nút Thanh toán đi theo ô này.
+  // Ô "Hình thức TT" như màn cũ: các hình thức thu tiền của chi nhánh + "Đa hình thức". Nút Thanh toán đi theo ô này.
   const payOptions = useMemo(
     () => [
       ...(boot.data?.paymentMethods ?? [])
         .filter((m) => m.kind !== 'credit' && m.kind !== 'offset')
         .map((m) => ({ value: m.code, label: m.name, kind: m.kind, off: !!qrOff && usesQrGateway(m.kind) })),
-      { value: '__split', label: 'Nhiều hình thức', kind: 'split', off: false },
+      // [2026-12-17 Võ Hoàng] Đổi chữ "Nhiều hình thức" thành "Đa hình thức" theo góp ý (đóng góp)
+      { value: '__split', label: 'Đa hình thức', kind: 'split', off: false },
     ],
     [boot.data, qrOff],
   )
