@@ -20,7 +20,22 @@ test.describe('giỏ hàng nhiều tab', () => {
     await scan(page, SKU.biomil400)
     await page.getByRole('button', { name: 'Thêm hoá đơn' }).click()
     await scan(page, SKU.kun)
-    await page.waitForTimeout(500) // quá khoảng gom ghi IndexedDB (300ms)
+    await expect.poll(() => page.evaluate(() => new Promise<boolean>((resolve, reject) => {
+      const open = indexedDB.open('tgs-pos')
+      open.onerror = () => reject(open.error)
+      open.onsuccess = () => {
+        const db = open.result
+        const tx = db.transaction(['cartTabs', 'kv'])
+        const tabs = tx.objectStore('cartTabs').getAll()
+        const active = tx.objectStore('kv').get('cart.activeId')
+        tx.onerror = () => reject(tx.error)
+        tx.oncomplete = () => {
+          const saved = tabs.result.sort((a, b) => a.no - b.no)
+          resolve(saved.length === 2 && saved.every(tab => tab.lines.length === 1) && saved[1].id === active.result?.value)
+        }
+        db.close()
+      }
+    }))).toBe(true)
     await openSale(page)
     await expect(page.getByRole('tab')).toHaveText([/^Hóa đơn 1 \(1\)/, /^Hóa đơn 2 \(1\)/])
     await expect(page.getByRole('tab', { selected: true })).toHaveText(/^Hóa đơn 2 \(1\)/)
