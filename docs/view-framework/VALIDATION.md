@@ -100,3 +100,7 @@ Ca sắp xếp tồn kiểm tra tăng, giảm, khôi phục thứ tự và tổn
 ## Wait for cart persistence before reload · 17/12/2026
 
 Mốc mã và build 1f11ccfaa7ded07d217879a07f07e3401ebe8d22. Playwright waits for two persisted cart records and the active ID before navigating. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.
+
+## Guard repeated shift submissions · 17/12/2026
+
+Mốc mã và build 2843e72b2db11297e4dfc2366379b269623b590c. Playwright rapidly dispatches duplicate open and close clicks and checks one POST per operation. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.
