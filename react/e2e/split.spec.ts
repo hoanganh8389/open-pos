@@ -66,7 +66,7 @@ test.describe('thanh toán nhiều hình thức', () => {
     await openSale(page)
     await scan(page, SKU.biomil400)
     await page.keyboard.press('F7')
-    await page.getByRole('dialog', { name: 'Thanh toán tiền mặt' }).getByRole('button', { name: 'Nhiều hình thức (F9)' }).click()
+    await page.getByRole('dialog', { name: 'Thanh toán tiền mặt' }).getByRole('button', { name: 'Đa hình thức (F9)' }).click()
     await expect(page.getByRole('dialog', { name: 'Thanh toán nhiều hình thức' })).toBeVisible()
   })
 })

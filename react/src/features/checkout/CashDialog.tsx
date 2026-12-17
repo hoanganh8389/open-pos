@@ -142,7 +142,7 @@ export function CashDialog({ open, onOpenChange, total, onConfirm, onSwitchToSpl
             </Button>
             {onSwitchToSplit && (
               <Button type="button" variant="outline" onClick={onSwitchToSplit}>
-                Nhiều hình thức (F9)
+                Đa hình thức (F9)
               </Button>
             )}
             <Button type="submit" disabled={!enough && !debtReady}>

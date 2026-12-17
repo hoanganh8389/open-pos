@@ -21,7 +21,7 @@ export function payModeOf(kind: string): PayMode {
 /** Phím tắt theo thứ tự ô Hình thức TT, trái → phải: F7 Tiền mặt, F8 Chuyển khoản / QR, F9 Đa hình thức. */
 export const PAY_KEYS = ['F7', 'F8', 'F9'] as const
 export type PayKey = (typeof PAY_KEYS)[number]
-// F9 chỉ là dòng "Đa / Nhiều hình thức" — thẻ, voucher cũng mở hộp chia tiền nhưng không phải dòng đó.
+// F9 chỉ là dòng "Đa hình thức" — thẻ, voucher cũng mở hộp chia tiền nhưng không phải dòng đó.
 const KEY_MATCH: Record<PayKey, (o: PayOption) => boolean> = {
   F7: (o) => payModeOf(o.kind) === 'cash',
   F8: (o) => payModeOf(o.kind) === 'qr',
