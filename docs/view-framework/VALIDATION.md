@@ -96,3 +96,27 @@ Nguồn f625648998da34f2d56aa5b4c5511fa459898e83, build f572004a8adf7fafe16cbf16
 Ca sắp xếp tồn kiểm tra tăng, giảm, khôi phục thứ tự và tổng giữ nguyên. Ca gửi đơn đồng thời xác nhận một replay và trừ tồn một lần trên MSW. Chưa có kết quả staging cho POS-18. Không mở lại mục VERIFIED, không thay đổi điểm nghiệm thu.
 
 Đóng ZIP từ Git archive của f572004a cùng dashboard cục bộ để thử bỏ qua khi đóng gói. tar -tf xác nhận 640 mục, có bootstrap và manifest, loại tài liệu dashboard và mã nguồn React.
+
+## Wait for cart persistence before reload · 17/12/2026
+
+Mốc mã và build 1f11ccfaa7ded07d217879a07f07e3401ebe8d22. Playwright waits for two persisted cart records and the active ID before navigating. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.
+
+## Guard repeated shift submissions · 17/12/2026
+
+Mốc mã và build 2843e72b2db11297e4dfc2366379b269623b590c. Playwright rapidly dispatches duplicate open and close clicks and checks one POST per operation. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.
+
+## Reuse shared sorting in the stock ledger · 17/12/2026
+
+Mốc mã và build 9c4d51bfe9b91c7b3908dcf144db1e374693cb12. Stock ledger tests check keyboard navigation, numeric order and totals. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.
+
+## Separate report and promotion logic from feature UI · 17/12/2026
+
+Mốc mã và build 75a301ee9d4a2f5f5d0ebb9862d0a2f5df18df6f. Architecture gate rejects reintroducing the report and promotion UI imports. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.
+
+## Move cash fund adapters to the API layer · 17/12/2026
+
+Mốc mã và build c65bedcddb9a4768fbba7e9b2ee4e754d6dc077f. Cash fund tests exercise WordPress and accounting adapters with existing contracts. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.
+
+## Guard pending warehouse transfer confirmations · 17/12/2026
+
+Mốc mã và build 0de8a8ac3aebe5a58288b0984d54e6d5b7aaeb12. Transfer tests verify one submit, Escape handling, recoverable errors and retry. Local integration snapshot 95a1e21a: TypeScript, ESLint, 310 modules, 1242 Vitest, 52 Playwright, 1 WP E2E, 268 WP REST, 203 PHP syntax checks, hybrid build and ZIP verified.

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import type { LedgerRow } from '@/api/khoTonXuat'
 import { useLedger } from '@/api/hooks/khoTonXuat'
 import { ketoanLedgerReady } from '@/api/soKhoKetoan'
 import { Badge } from '@/components/ui/badge'
@@ -11,6 +12,8 @@ import { localBusinessDate } from '@/features/checkout/checkout'
 import { pageTabs } from '@/features/sale/legacy/pageTabs'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { filterByColumns, type ColumnFilters } from '@/shared/table/columnFilter'
+import { GridSortHeader } from '@/shared/table/GridSortHeader'
+import { sortRows, useGridSort } from '@/shared/table/grid'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, DateRange, EmptyRow, PageShell } from '@/shared/ui/page'
@@ -23,6 +26,11 @@ import { stockCardTarget } from './stockCardTarget'
 // chân bảng cộng, "Kho đang xem", xếp theo mã hàng, Xuất Excel. Bấm một dòng → mở Thẻ kho chi tiết đã chọn sẵn mã (tab mới trong
 // máy bán, như trang cũ). Ô tìm của trang cũ (mã, tên, ĐVT) thay bằng lọc từng cột ngay trên máy.
 
+const sortColumns = [
+  ...LEDGER_FILTER_COLUMNS,
+  ...LEDGER_COLUMNS.map(({ key }) => ({ key, value: (row: LedgerRow) => Number(row[key]) || 0 })),
+]
+
 export default function StockLedgerPage() {
   const today = localBusinessDate()
   const [range, setRange] = useState({ from: today, to: today })
@@ -32,7 +40,8 @@ export default function StockLedgerPage() {
   // Trong máy bán (trang chính /pos/) các màn mở thành tab; mở thẳng /pos/stock-ledger thì chuyển trang.
   const inSaleScreen = useMatch({ path: '/', end: true }) !== null
   const all = useMemo(() => sortBySku(ledger.data?.rows ?? []), [ledger.data])
-  const rows = useMemo(() => filterByColumns(all, LEDGER_FILTER_COLUMNS, cols), [all, cols])
+  const { sort, onSort } = useGridSort()
+  const rows = useMemo(() => sortRows(filterByColumns(all, LEDGER_FILTER_COLUMNS, cols), sortColumns, sort), [all, cols, sort])
   const totals = useMemo(() => ledgerTotals(rows), [rows])
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
 
@@ -87,12 +96,12 @@ export default function StockLedgerPage() {
           <TableHeader>
             <TableRow>
               <TableHead className="w-12 text-right">STT</TableHead>
-              <TableHead>Mã hàng</TableHead>
-              <TableHead>Tên hàng</TableHead>
+              <GridSortHeader column="sku" sort={sort} onSort={onSort}>Mã hàng</GridSortHeader>
+              <GridSortHeader column="ten" sort={sort} onSort={onSort}>Tên hàng</GridSortHeader>
               {LEDGER_COLUMNS.map((c) => (
-                <TableHead key={c.key} className="text-right" title={'hint' in c ? c.hint : undefined}>{c.label}</TableHead>
+                <GridSortHeader key={c.key} column={c.key} sort={sort} onSort={onSort} className="text-right" title={'hint' in c ? c.hint : undefined}>{c.label}</GridSortHeader>
               ))}
-              <TableHead>ĐVT CB</TableHead>
+              <GridSortHeader column="dvt" sort={sort} onSort={onSort}>ĐVT CB</GridSortHeader>
             </TableRow>
             <TableRow className="hover:bg-transparent">
               <TableHead />

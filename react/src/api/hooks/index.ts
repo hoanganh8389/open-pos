@@ -6,7 +6,7 @@ import { BOOT } from '@/app/boot'
 import { localBusinessDate } from '@/core/businessDate'
 import { loadBootSnapshot, saveBootSnapshot } from '@/features/fallback/bootSnapshot'
 import { useFallback } from '@/features/fallback/store'
-import { normalizeLimits, type PromoLimit } from '@/features/promotions/promoLimits'
+import { normalizeLimits, type PromoLimit } from '@/api/promoLimits'
 import type { Bootstrap, Customer, CustomerLoyalty, LoyaltyProgramDto, LoyaltyVoucherDto, OrderDraft, Product, PromotionCatalog, StockLevel } from '../types'
 
 // Màn hình chỉ lấy dữ liệu qua các hook này, không import JSON hay gọi fetch trực tiếp (docs 07).
