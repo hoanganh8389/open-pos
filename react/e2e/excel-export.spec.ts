@@ -56,3 +56,50 @@ test('payments export only the selected page and include its numeric total', asy
   expect(transactions.map(row => row[3])).toEqual(await ids.allTextContents())
   expect(exported.at(-1)?.slice(1, 3)).toEqual(['Tổng', transactions.reduce((sum, row) => sum + Number(row[2]), 0)])
 })
+
+test('stock card exports the selected SKU, period and running stock quantities', async ({ page }) => {
+  await page.goto('./stock-card')
+  const sku = '100021001'
+  const from = '2026-11-24'
+  const to = '2026-11-25'
+  await page.getByLabel('Từ ngày').fill(from)
+  await page.getByLabel('Đến ngày').fill(to)
+  await page.getByLabel('Mã hàng', { exact: true }).fill(sku)
+  await page.getByRole('option', { name: new RegExp(sku) }).click()
+  await expect(page.getByRole('cell', { name: 'PN-0001', exact: true })).toBeVisible()
+  const exported = await exportRows(page, 'Thẻ kho', new RegExp('^the-kho-chi-tiet-' + sku + '-' + from + '-' + to + '-'))
+  expect(exported[1]?.slice(3)).toEqual(['Tồn đầu kỳ', '', '', 20])
+  expect(exported.slice(2).map(row => [row[2], row[4], row[5], row[6]])).toEqual([
+    ['PN-0001', 5, '', 25],
+    ['BT-CN01-10001', '', 2, 23],
+    ['DCSHOP2-261125-AB12C', '', 1, 22],
+  ])
+  expect(exported[2]?.[1]).toContain('25/11/2026')
+})
+
+test('stock ledger exports the filtered SKU with numeric stock balances', async ({ page }) => {
+  await page.goto('./stock-ledger')
+  await expect(page.locator('tbody tr')).toHaveCount(2)
+  await page.getByLabel('Lọc mã hàng').fill('100021001')
+  await expect(page.locator('tbody tr')).toHaveCount(1)
+  const [header, row, ...other] = await exportRows(page, 'Sổ kho', /^so-kho-theo-mat-hang-/)
+  expect(other).toEqual([])
+  expect(row?.slice(1, 3)).toEqual(['100021001', 'Biomil Plus 1 400g'])
+  expect(row?.[header!.indexOf('Tồn đầu')]).toBe(20)
+  expect(row?.[header!.indexOf('Tồn cuối')]).toBe(22)
+})
+
+test('transfer report exports only outbound rows for the selected period', async ({ page }) => {
+  await page.goto('./internal-transfer-report')
+  const today = await page.getByLabel('Đến ngày').inputValue()
+  await page.getByLabel('Từ ngày').fill(today)
+  await page.getByLabel('Hướng').selectOption('out')
+  await page.getByRole('button', { name: 'Lọc', exact: true }).click()
+  await expect(page.locator('tbody tr td:nth-child(4)')).toHaveText(['Xuất kho', 'Xuất kho'])
+  const exported = await exportRows(page, 'Chuyển kho', new RegExp('^bao-cao-chuyen-kho-noi-bo-' + today + '-' + today + '-'))
+  const rows = exported.slice(1)
+  expect(rows.map(row => [row[2], row[3], row[5], row[8]])).toEqual([
+    ['CK2611-0001', 'Xuất kho', '100021001', 6],
+    ['CK2611-0001', 'Xuất kho', '100021002', 48],
+  ])
+})

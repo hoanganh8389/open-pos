@@ -1,7 +1,6 @@
 // [2026-11-25 Võ Hoàng] Màn "Báo cáo chuyển kho nội bộ" thay trang pos-internal-transfer-report (đóng góp)
 import { useState } from 'react'
 import { Filter } from 'lucide-react'
-import { toast } from 'sonner'
 import type { TransferDirection, TransferStatus } from '@/api/khoChuyen'
 import { useTransferReport } from '@/api/hooks/khoChuyen'
 import { Button } from '@/components/ui/button'
@@ -9,7 +8,8 @@ import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } f
 import { cn } from '@/lib/utils'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, DateRange, EmptyRow, PageShell, Select } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { money, num, reportLot, reportNote, reportSheetRows } from './khoChuyen'
@@ -42,12 +42,7 @@ export default function InternalTransferReportPage() {
   }
 
   async function exportExcel() {
-    if (!rows.length) return toast.info('Không có dòng nào để xuất.')
-    try {
-      await downloadXlsx(`bao-cao-chuyen-kho-noi-bo-${q.from}-${q.to}-${fileStamp()}.xlsx`, 'Chuyển kho', reportSheetRows(rows, first), [6, 12, 16, 10, 28, 14, 36, 8, 10, 12, 14, 16, 16, 30, 14])
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(`bao-cao-chuyen-kho-noi-bo-${q.from}-${q.to}-${fileStamp()}.xlsx`, 'Chuyển kho', reportSheetRows(rows, first), [6, 12, 16, 10, 28, 14, 36, 8, 10, 12, 14, 16, 16, 30, 14])
   }
 
   return (
@@ -57,7 +52,7 @@ export default function InternalTransferReportPage() {
       actions={
         <>
           <RefreshButton fetching={report.isFetching} onClick={() => void report.refetch()} />
-          <ExportButton onClick={() => void exportExcel()} />
+          <ExcelExportButton hasRows={rows.length > 0} emptyMessage="Không có dòng nào để xuất." download={exportExcel} />
         </>
       }
       filters={

@@ -62,3 +62,7 @@ Pagination nhận số trang đếm từ 1. Giao dịch thanh toán giữ API đ
 ## Nút xuất Excel · 17/12/2026
 
 ExcelExportButton nhận điều kiện có dữ liệu, câu báo khi rỗng và thao tác tạo tệp của màn. Nút dùng useSubmitGuard để khóa đồng bộ và mở lại khi lỗi. Đơn hàng và Khách hàng dùng các dòng sau lọc cột và sắp xếp. Giao dịch thanh toán dùng trang hiện tại và tổng tiền của trang.
+
+## Xuất Excel màn kho · 17/12/2026
+
+Thẻ kho xuất mã hàng đã chọn, kỳ và tồn lũy kế. Sổ kho xuất các dòng sau lọc và sắp xếp. Báo cáo chuyển kho xuất các dòng của trang hiện tại theo bộ lọc đã áp dụng. Cả ba dùng ExcelExportButton để khóa xuất lặp và báo lỗi.

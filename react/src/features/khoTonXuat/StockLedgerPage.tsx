@@ -2,7 +2,6 @@
 // [2026-11-28 Võ Hoàng] Nối kế toán: số liệu lấy MH24 của kế toán (api/soKhoKetoan.ts), không lấy sổ kho website nữa (đóng góp)
 import { useMemo, useState } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
-import { toast } from 'sonner'
 import type { LedgerRow } from '@/api/khoTonXuat'
 import { useLedger } from '@/api/hooks/khoTonXuat'
 import { ketoanLedgerReady } from '@/api/soKhoKetoan'
@@ -15,7 +14,8 @@ import { filterByColumns, type ColumnFilters } from '@/shared/table/columnFilter
 import { GridSortHeader } from '@/shared/table/GridSortHeader'
 import { sortRows, useGridSort } from '@/shared/table/grid'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, DateRange, EmptyRow, PageShell } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { LEDGER_COLUMNS, LEDGER_FILTER_COLUMNS, ledgerSheetRows, ledgerTotals, num, sortBySku } from './khoRows'
@@ -52,13 +52,8 @@ export default function StockLedgerPage() {
   }
 
   async function exportExcel() {
-    if (!rows.length) return toast.info('Không có dòng nào để xuất.')
-    try {
-      await downloadXlsx(`so-kho-theo-mat-hang-${range.from}-${range.to}-${fileStamp()}.xlsx`, 'Sổ kho', ledgerSheetRows(rows),
-        [6, 14, 40, ...LEDGER_COLUMNS.map(() => 11), 8])
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(`so-kho-theo-mat-hang-${range.from}-${range.to}-${fileStamp()}.xlsx`, 'Sổ kho', ledgerSheetRows(rows),
+      [6, 14, 40, ...LEDGER_COLUMNS.map(() => 11), 8])
   }
 
   return (
@@ -68,7 +63,7 @@ export default function StockLedgerPage() {
       actions={
         <>
           <RefreshButton fetching={ledger.isFetching} onClick={() => void ledger.refetch()} />
-          <ExportButton onClick={() => void exportExcel()} />
+          <ExcelExportButton hasRows={rows.length > 0} emptyMessage="Không có dòng nào để xuất." download={exportExcel} />
         </>
       }
       filters={

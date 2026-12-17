@@ -29,13 +29,13 @@ Nguồn react/src/app/router.tsx. Bảng theo dõi màn cấp route. Dialog, She
 | internal-transfers | ChuyenKhoPage | react/src/features/khoChuyen/ChuyenKhoPage.tsx | Pagination | Đang kiểm kê |
 | transfer-log | TransferLogPage | react/src/features/khoChuyen/TransferLogPage.tsx | — | Đang kiểm kê |
 | transfer-requests | ChuyenKhoPage | react/src/features/khoChuyen/ChuyenKhoPage.tsx | Pagination | Đang kiểm kê |
-| internal-transfer-report | InternalTransferReportPage | react/src/features/khoChuyen/InternalTransferReportPage.tsx | Pagination | Đang kiểm kê |
+| internal-transfer-report | InternalTransferReportPage | react/src/features/khoChuyen/InternalTransferReportPage.tsx | Pagination, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
 | cash-fund | CashFundPage | react/src/features/quy/CashFundPage.tsx | — | Đang kiểm kê |
 | money-transfer | MoneyTransferPage | react/src/features/quy/MoneyTransferPage.tsx | — | Đang kiểm kê |
 | money-transfer-create | MoneyTransferCreatePage | react/src/features/quy/MoneyTransferCreatePage.tsx | — | Đang kiểm kê |
 | stock-report | StockReportPage | react/src/features/khoTonXuat/StockReportPage.tsx | GridSortHeader, lọc và tổng theo màn | Đang kiểm kê |
-| stock-ledger | StockLedgerPage | react/src/features/khoTonXuat/StockLedgerPage.tsx | — | Đang kiểm kê |
-| stock-card | StockCardPage | react/src/features/khoTonXuat/StockCardPage.tsx | — | Đang kiểm kê |
+| stock-ledger | StockLedgerPage | react/src/features/khoTonXuat/StockLedgerPage.tsx | —, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
+| stock-card | StockCardPage | react/src/features/khoTonXuat/StockCardPage.tsx | —, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
 | adjustment-export | AdjustmentExportPage | react/src/features/khoTonXuat/AdjustmentExportPage.tsx | — | Đang kiểm kê |
 | stock-max-existing | StockMaxExistingPage | react/src/features/thietLap/StockMaxExistingPage.tsx | — | Đang kiểm kê |
 | stock-max-new | StockMaxNewPage | react/src/features/thietLap/StockMaxNewPage.tsx | — | Đang kiểm kê |
