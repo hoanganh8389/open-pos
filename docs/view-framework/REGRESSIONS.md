@@ -19,5 +19,6 @@ Dùng mã hiện có trong react/packages/pos-core/src/errors.ts và ApiError c�
 
 | POS-TRACE-01 | Phản hồi đơn sai | BAD_RESPONSE cần mã yêu cầu | Giữ X-Request-Id hợp lệ xuyên bước kiểm tra đơn. Bỏ ID sai định dạng. src/api/response.test.ts |
 | POS-STATE-01 | Bootstrap | HTTP hoặc IndexedDB trả dữ liệu sau đổi phạm vi phiên | Kiểm tra lại chi nhánh và người dùng trước khi cập nhật. src/app/useBootstrap.test.tsx |
+| POS-CHK-01 | Xác nhận thanh toán | Hai sự kiện cùng lượt gửi hai POST với hai khóa trên baseline | Dùng khóa gửi đồng bộ và giữ attempt hiện tại. e2e/checkout.spec.ts |
 
 Khi gặp lại, đọc bảng này và AUDIT.md trước khi sửa. Chạy ca tái hiện, kiểm tra cả thành công và thất bại, ghi nguyên nhân và kết quả vào CHANGELOG.md. Log PHP dùng functions/class-tgs-pos-jsonl-log.php. Không cài thêm hệ thống thu thập log.

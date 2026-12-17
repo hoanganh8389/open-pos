@@ -174,3 +174,7 @@ Nguồn 7d76634b043d547d00d9c3ee870446819e01708d. Returns use shared sort contro
 ### Đợt kiểm thử chất lượng · 17/12/2026
 
 Nguồn 0e79ed6fe90f47f6c3691c205120a04e7517db07. The canonical OpenAPI fingerprint catches schema and header drift. Ten standalone Node tests pass and are wired into CI. Local integration snapshot 047599cb: TypeScript, ESLint, architecture 312 modules, Vitest 1246, E2E React 53, WordPress shell E2E 1, WordPress REST 268, hybrid manifest and release ZIP passed. GitHub Actions runner remains blocked by account billing.
+
+### Đợt kiểm thử chất lượng · 17/12/2026
+
+Nguồn c563248cd6c9af7c273526fade2d31aa520a340f. Baseline browser test reproduces two POST requests with distinct keys. The fixed scenario sends one. Includes online payment, resend and fallback in the shared checkout lock. Local integration snapshot 047599cb: TypeScript, ESLint, architecture 312 modules, Vitest 1246, E2E React 53, WordPress shell E2E 1, WordPress REST 268, hybrid manifest and release ZIP passed. GitHub Actions runner remains blocked by account billing.
