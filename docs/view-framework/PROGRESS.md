@@ -13,7 +13,7 @@
 - E2E React: 52/52
 - E2E WP giả lập: 1/1
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Continue isolated PR delivery and verify remaining checklist items.
+- Tiếp theo: Đo lại mức dùng chung theo từng màn, đối soát POS-18 trên staging và chạy lại CI sau khi xử lý billing.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

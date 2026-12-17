@@ -31,4 +31,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Continue isolated PR delivery and verify remaining checklist items.
+Đo lại mức dùng chung theo từng màn, đối soát POS-18 trên staging và chạy lại CI sau khi xử lý billing.
