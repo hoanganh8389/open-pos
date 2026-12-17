@@ -192,3 +192,7 @@ Nguồn e85e22c32f294523077a146e40cb1aaa727e0aa6. 61 kiểm thử liên quan tr�
 ## Luồng tải Excel · 17/12/2026
 
 Nguồn 7295633dfa0c51d1245b58ef39af92a32d35b50c. Vitest 1250/1250 gồm khóa xuất lặp, thông báo dữ liệu rỗng và mở lại sau lỗi. Playwright React 56/56 gồm ba ca mở XLSX, đối chiếu đơn đã lọc và dòng tổng, số điện thoại ở dạng chữ, mã giao dịch và tổng tiền của trang đã chọn. TypeScript, ESLint, cổng kiến trúc, fingerprint OpenAPI, Playwright WP 1/1 và REST multisite 268/268 đạt. Build hybrid và manifest 137 mục đạt. ZIP 649 mục đã cài trong sandbox REST. ARCH-2 tăng 1 điểm cho luồng tải dùng chung đã kiểm chứng trên ba màn.
+
+## Xuất Excel màn kho · 17/12/2026
+
+Nguồn d8d2386511fe8b83ec09762c087285250bf0af65. Vitest 1250/1250. Playwright React 59/59 gồm ba ca mới mở XLSX, đối chiếu kỳ và tồn lũy kế của thẻ kho, mã hàng và tồn đầu/cuối của sổ kho, số phiếu và số lượng theo hướng và kỳ chuyển kho. TypeScript, ESLint, cổng kiến trúc, fingerprint OpenAPI, Playwright WP 1/1 và REST multisite 268/268 đạt. Build hybrid và manifest 137 mục đạt. ZIP 649 mục đã cài trong sandbox REST. ARCH-2 tăng 1 điểm cho luồng tải dùng chung đã kiểm chứng trên ba màn kho.

@@ -1,9 +1,9 @@
 # Scoreboard
-2026-12-17 · Phase 4 · 7295633dfa0c51d1245b58ef39af92a32d35b50c · hybrid · kiểm thử cục bộ
+2026-12-17 · Phase 4 · d8d2386511fe8b83ec09762c087285250bf0af65 · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72
-- Kiến trúc · 62/100
+- Kiến trúc · 63/100
 - Điểm POS · 110/150
 - POS xác minh · 10.0% · 3/30
 - Cổng bắt buộc · 18.2% · 2/11
@@ -13,7 +13,7 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 - Legacy đã bỏ · Chưa đo
 - API đã xác minh · Chưa đo
 - Vitest · 100.0% · 1250/1250
-- E2E React · 100.0% · 56/56
+- E2E React · 100.0% · 59/59
 - E2E WP giả lập · 100.0% · 1/1
 - REST multisite · 100.0% · 268/268
 - CI/CD · Cục bộ đạt · GitHub Actions bị chặn do billing
@@ -31,4 +31,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Áp dụng nút xuất chung cho Thẻ kho, Sổ kho và Báo cáo chuyển kho. Kiểm tra xuất theo bộ lọc và tổng.
+Chuẩn hóa vòng đời hộp thoại CRUD cho Điều chỉnh kho và Đề nghị chuyển kho. Kiểm tra khóa gửi lặp, giữ dữ liệu khi lỗi và cập nhật danh sách sau lưu.
