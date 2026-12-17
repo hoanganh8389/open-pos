@@ -196,3 +196,7 @@ Nguồn 7295633dfa0c51d1245b58ef39af92a32d35b50c. Vitest 1250/1250 gồm khóa x
 ## Xuất Excel màn kho · 17/12/2026
 
 Nguồn d8d2386511fe8b83ec09762c087285250bf0af65. Vitest 1250/1250. Playwright React 59/59 gồm ba ca mới mở XLSX, đối chiếu kỳ và tồn lũy kế của thẻ kho, mã hàng và tồn đầu/cuối của sổ kho, số phiếu và số lượng theo hướng và kỳ chuyển kho. TypeScript, ESLint, cổng kiến trúc, fingerprint OpenAPI, Playwright WP 1/1 và REST multisite 268/268 đạt. Build hybrid và manifest 137 mục đạt. ZIP 649 mục đã cài trong sandbox REST. ARCH-2 tăng 1 điểm cho luồng tải dùng chung đã kiểm chứng trên ba màn kho.
+
+## Vòng đời lưu phiếu kho · 17/12/2026
+
+Nguồn 2a061e07ae20e0c2bde233b9a50c48c4708609c4. 39/39 ca kho liên quan và Vitest đầy đủ 1250/1250. Hai ca tích hợp gửi hai sự kiện liên tiếp, chặn nút đóng trong lúc lưu, xử lý 422, giữ bản nháp, thử lại thành công và xác minh danh sách được làm mới. Playwright React 59/59. TypeScript, ESLint, cổng kiến trúc, fingerprint OpenAPI, Playwright WP 1/1 và REST multisite 268/268 đạt. Build hybrid và manifest 137 mục đạt. ZIP 649 mục đã cài trong sandbox REST. ARCH-2 tăng 1 điểm cho khóa lưu dùng chung đã kiểm chứng trên hai luồng ghi phiếu.
