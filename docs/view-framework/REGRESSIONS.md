@@ -15,5 +15,6 @@ Dùng mã hiện có trong react/packages/pos-core/src/errors.ts và ApiError c�
 | POS-TEST-02 | Điều chuyển, P1 | Kiểm tra ngày bán | Sau tách hàm ngày, deNghiKetoan.test.ts mock sai đường dẫn làm hai ca editable thất bại. Mock core/businessDate, giữ ngày và kỳ vọng cũ |
 | POS-TEST-03 | Tải lại giỏ | Ghi IndexedDB có thể chậm hơn khoảng chờ cố định | Chờ giao dịch lưu đủ hai tab và ID đang chọn. e2e/cart.spec.ts |
 | POS-VIEW-03 | Mở và chốt ca | Hai lần bấm trong cùng lượt render | useSubmitGuard giữ một POST trong lúc chờ. e2e/backoffice.spec.ts |
+| POS-VIEW-04 | Hộp chuyển kho | Gửi hoặc đóng khi yêu cầu đang xử lý | Khóa đồng bộ và giữ lỗi để thử lại. react/src/features/khoChuyen/parts.test.tsx |
 
 Khi gặp lại, đọc bảng này và AUDIT.md trước khi sửa. Chạy ca tái hiện, kiểm tra cả thành công và thất bại, ghi nguyên nhân và kết quả vào CHANGELOG.md. Log PHP dùng functions/class-tgs-pos-jsonl-log.php. Không cài thêm hệ thống thu thập log.
