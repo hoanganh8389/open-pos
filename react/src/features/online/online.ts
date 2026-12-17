@@ -22,6 +22,43 @@ export function shopActions(status: OnlineStatus): ShopAction[] {
   return []
 }
 
+// [2026-12-17 Võ Hoàng] đơn online từng bước (nhân viên shop dễ rối khi nhiều nút): mỗi trạng thái MỘT nút chính + câu hướng dẫn;
+//   đơn Mới phải Xác nhận trước mới hiện bước sau. Máy chủ vẫn cho đi tắt — chỉ màn hình dẫn từng bước (đóng góp)
+export type StepAction = 'confirm' | 'ship' | 'complete'
+export type OnlineStep = {
+  /** Vị trí trên thanh bước: 0 Mới · 1 Đã xác nhận · 2 Đang giao · 3 Hoàn tất; -1 đã huỷ. */
+  index: number
+  primary: { action: StepAction; label: string } | null
+  /** Lựa chọn thứ hai ngang hàng nút chính (vd khách đến lấy tại shop). */
+  alt: { action: StepAction; label: string } | null
+  hint: string
+  canReschedule: boolean
+  cancelLabel: string | null
+}
+export const STEP_LABELS = ['Mới', 'Đã xác nhận', 'Đang giao', 'Hoàn tất'] as const
+
+export function onlineStep(o: Pick<OnlineOrder, 'status' | 'address'>): OnlineStep {
+  const pickup = !o.address.trim()
+  switch (o.status) {
+    case 'new':
+      return { index: 0, primary: { action: 'confirm', label: 'Xác nhận đơn' }, alt: null, canReschedule: true, cancelLabel: 'Huỷ đơn',
+        hint: 'Gọi khách xác nhận lại hàng và địa chỉ, rồi bấm Xác nhận đơn.' }
+    case 'confirmed':
+      return pickup
+        ? { index: 1, primary: { action: 'complete', label: 'Khách lấy hàng – Thu tiền' }, alt: null, canReschedule: true, cancelLabel: 'Huỷ đơn',
+          hint: 'Khách đến lấy tại shop: đưa hàng rồi bấm Khách lấy hàng – Thu tiền.' }
+        : { index: 1, primary: { action: 'ship', label: 'Giao đi' }, alt: { action: 'complete', label: 'Khách lấy tại shop' }, canReschedule: true, cancelLabel: 'Huỷ đơn',
+          hint: 'Soạn hàng, đưa cho người giao rồi bấm Giao đi.' }
+    case 'shipping':
+      return { index: 2, primary: { action: 'complete', label: 'Hoàn tất – Thu tiền' }, alt: null, canReschedule: false, cancelLabel: 'Khách không nhận / Huỷ',
+        hint: 'Giao xong thì bấm Hoàn tất – Thu tiền để mở màn bán thu tiền.' }
+    case 'done':
+      return { index: 3, primary: null, alt: null, canReschedule: false, cancelLabel: null, hint: 'Đơn đã hoàn tất.' }
+    default:
+      return { index: -1, primary: null, alt: null, canReschedule: false, cancelLabel: null, hint: 'Đơn đã huỷ.' }
+  }
+}
+
 // [2026-12-11 02:37 PM Võ Hoàng] NGHIEM-THU — NT-BH-114: Hẹn lại — chỉ đơn Mới / Đã xác nhận (máy chủ chặn 409 trạng thái khác); giờ hẹn phải sau lúc này (đóng góp)
 export const canReschedule = (status: OnlineStatus) => status === 'new' || status === 'confirmed'
 

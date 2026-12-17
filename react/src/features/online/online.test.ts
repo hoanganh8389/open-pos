@@ -4,7 +4,7 @@ import type { Bootstrap, Product } from '@/api/types'
 import type { OnlineOrder } from '@/api/hooks/online'
 import * as cart from '@/features/cart/cartLogic'
 import { buildDraft } from '@/features/checkout/checkout'
-import { appointmentIso, appointmentText, canReschedule, cancelKinds, eventText, onlineFill, onlineSaleSource, onlineSubtotal, requestText, shopActions } from './online'
+import { appointmentIso, appointmentText, canReschedule, cancelKinds, eventText, onlineFill, onlineSaleSource, onlineStep, onlineSubtotal, requestText, shopActions } from './online'
 
 const sua = { id: 'SUA400', sku: 'SUA400', name: 'Sữa bột 400g', unitName: 'Hộp', price: 324_000, taxRate: 8, groupCode: '', barcode: '', variant: 'normal', sendTax: true,
   units: [{ unit: 'Hộp', ratio: 1, price: 324_000, isDefault: true }, { unit: 'Thùng', ratio: 12, price: 3_800_000, isDefault: false }] } as unknown as Product
@@ -54,6 +54,18 @@ describe('kênh và phí ship khi Hoàn tất', () => {
     expect(t.ship).toEqual({ payer: 'customer', amount: 25_000 })
     expect(cart.shipCollectAmount(t, true)).toBe(25_000)
     expect(onlineFill(order({ shipFee: 0 }), [sua], boot('PHISHIP')).fill.ship).toBeUndefined()
+  })
+})
+
+describe('từng bước', () => {
+  const st = (status: OnlineOrder['status'], address = '5 Trần Phú') => onlineStep({ status, address })
+  it('đơn Mới chỉ có Xác nhận; sau xác nhận mới tới Giao đi / Khách lấy tại shop; đang giao chỉ còn Hoàn tất', () => {
+    expect(st('new')).toMatchObject({ index: 0, primary: { action: 'confirm' }, alt: null, canReschedule: true })
+    expect(st('confirmed')).toMatchObject({ index: 1, primary: { action: 'ship' }, alt: { action: 'complete' } })
+    expect(st('confirmed', '')).toMatchObject({ primary: { action: 'complete' }, alt: null })
+    expect(st('shipping')).toMatchObject({ index: 2, primary: { action: 'complete' }, canReschedule: false, cancelLabel: 'Khách không nhận / Huỷ' })
+    expect(st('done')).toMatchObject({ index: 3, primary: null, cancelLabel: null })
+    expect(st('cancelled')).toMatchObject({ index: -1, primary: null, cancelLabel: null })
   })
 })
 
