@@ -1,10 +1,13 @@
 // [2026-11-25 Võ Hoàng] Màn Sổ kho theo mặt hàng (thay pos-stock-ledger.php, số liệu sổ kho website như trang cũ) (đóng góp)
 // [2026-11-28 Võ Hoàng] Nối kế toán: số liệu lấy MH24 của kế toán (api/soKhoKetoan.ts), không lấy sổ kho website nữa (đóng góp)
+// [2026-12-17 Võ Hoàng] Tách theo kho (chốt 17/12, cách A): mỗi mã × kho một dòng, cột Kho + ô chọn kho (mặc định tất cả kho) — số
+//   dòng "Kho bán" khớp tồn màn bán; không đọc được danh sách kho thì như cũ (cả chi nhánh, không cột Kho) (đóng góp)
 import { useMemo, useState } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useLedger } from '@/api/hooks/khoTonXuat'
 import { ketoanLedgerReady } from '@/api/soKhoKetoan'
+import { sortBySkuKho } from '@/api/khoTheoKho'
 import { Badge } from '@/components/ui/badge'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { localBusinessDate } from '@/features/checkout/checkout'
@@ -13,9 +16,9 @@ import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { filterByColumns, type ColumnFilters } from '@/shared/table/columnFilter'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
-import { DataTable, DateRange, EmptyRow, PageShell } from '@/shared/ui/page'
+import { DataTable, DateRange, EmptyRow, PageShell, Select } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
-import { LEDGER_COLUMNS, LEDGER_FILTER_COLUMNS, ledgerSheetRows, ledgerTotals, num, sortBySku } from './khoRows'
+import { hasKho, khoText, LEDGER_COLUMNS, LEDGER_FILTER_COLUMNS, ledgerSheetRows, ledgerTotals, num } from './khoRows'
 import { stockCardTarget } from './stockCardTarget'
 
 // Như trang cũ (partials/pos-bctk-sales-report.php loại ledger + pos-bctk-reports.js): khoảng ngày (mặc định hôm nay, nút Hôm nay),
@@ -27,12 +30,16 @@ export default function StockLedgerPage() {
   const today = localBusinessDate()
   const [range, setRange] = useState({ from: today, to: today })
   const [cols, setCols] = useState<ColumnFilters>({})
+  const [kho, setKho] = useState('')
   const ledger = useLedger(range)
   const navigate = useNavigate()
   // Trong máy bán (trang chính /pos/) các màn mở thành tab; mở thẳng /pos/stock-ledger thì chuyển trang.
   const inSaleScreen = useMatch({ path: '/', end: true }) !== null
-  const all = useMemo(() => sortBySku(ledger.data?.rows ?? []), [ledger.data])
-  const rows = useMemo(() => filterByColumns(all, LEDGER_FILTER_COLUMNS, cols), [all, cols])
+  const khos = ledger.data?.khos ?? []
+  const all = useMemo(() => sortBySkuKho(ledger.data?.rows ?? [], ledger.data?.khos), [ledger.data])
+  const byKho = hasKho(all)
+  const rows = useMemo(() => filterByColumns(kho ? all.filter((r) => r.kho === kho) : all, LEDGER_FILTER_COLUMNS, cols), [all, kho, cols])
+  const extra = byKho ? 1 : 0
   const totals = useMemo(() => ledgerTotals(rows), [rows])
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
 
@@ -46,7 +53,7 @@ export default function StockLedgerPage() {
     if (!rows.length) return toast.info('Không có dòng nào để xuất.')
     try {
       await downloadXlsx(`so-kho-theo-mat-hang-${range.from}-${range.to}-${fileStamp()}.xlsx`, 'Sổ kho', ledgerSheetRows(rows),
-        [6, 14, 40, ...LEDGER_COLUMNS.map(() => 11), 8])
+        [6, 14, 40, ...(byKho ? [24] : []), ...LEDGER_COLUMNS.map(() => 11), 8])
     } catch {
       toast.error('Không xuất được Excel.')
     }
@@ -67,10 +74,21 @@ export default function StockLedgerPage() {
           <DateRange from={range.from} to={range.to} today={today} onChange={(from, to) => setRange({ from, to })} />
           {ledger.data?.shop && (
             <span className="text-sm">
-              Kho đang xem <b>{ledger.data.shop}</b>
+              {byKho ? 'Cửa hàng' : 'Kho đang xem'} <b>{ledger.data.shop}</b>
             </span>
           )}
-          <Badge variant="secondary" className="ml-auto">{rows.length.toLocaleString('vi-VN')} mặt hàng</Badge>
+          {byKho && (
+            <label className="flex items-center gap-2 text-sm">
+              Kho
+              <Select aria-label="Chọn kho" value={kho} onChange={(e) => setKho(e.target.value)}>
+                <option value="">Tất cả kho</option>
+                {khos.map((w) => (
+                  <option key={w.code} value={w.code}>{khoText({ kho: w.code, kho_ten: all.find((r) => r.kho === w.code)?.kho_ten ?? w.name })}</option>
+                ))}
+              </Select>
+            </label>
+          )}
+          <Badge variant="secondary" className="ml-auto">{new Set(rows.map((r) => r.sku)).size.toLocaleString('vi-VN')} mặt hàng</Badge>
         </>
       }
     >
@@ -89,6 +107,7 @@ export default function StockLedgerPage() {
               <TableHead className="w-12 text-right">STT</TableHead>
               <TableHead>Mã hàng</TableHead>
               <TableHead>Tên hàng</TableHead>
+              {byKho && <TableHead title="Kho bán = kho màn bán hàng trừ tồn; kho khuyến mại = hàng quà tặng">Kho</TableHead>}
               {LEDGER_COLUMNS.map((c) => (
                 <TableHead key={c.key} className="text-right" title={'hint' in c ? c.hint : undefined}>{c.label}</TableHead>
               ))}
@@ -98,14 +117,15 @@ export default function StockLedgerPage() {
               <TableHead />
               <TableHead><ColumnFilterInput label="Lọc mã hàng" value={cols.sku} onChange={setCol('sku')} /></TableHead>
               <TableHead><ColumnFilterInput label="Lọc tên hàng" value={cols.ten} onChange={setCol('ten')} /></TableHead>
+              {byKho && <TableHead><ColumnFilterInput label="Lọc kho" value={cols.kho} onChange={setCol('kho')} /></TableHead>}
               <TableHead colSpan={LEDGER_COLUMNS.length} />
               <TableHead><ColumnFilterInput label="Lọc ĐVT" value={cols.dvt} onChange={setCol('dvt')} /></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.length === 0 && <EmptyRow colSpan={LEDGER_COLUMNS.length + 4}>Không có dòng khớp bộ lọc cột.</EmptyRow>}
+            {rows.length === 0 && <EmptyRow colSpan={LEDGER_COLUMNS.length + 4 + extra}>Không có dòng khớp bộ lọc cột.</EmptyRow>}
             {rows.map((r, i) => (
-              <TableRow key={r.sku} className="cursor-pointer" tabIndex={0} title="Bấm để xem thẻ kho chi tiết"
+              <TableRow key={`${r.sku}|${r.kho ?? ''}`} className="cursor-pointer" tabIndex={0} title="Bấm để xem thẻ kho chi tiết"
                 onClick={() => openCard(r.sku)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -116,6 +136,7 @@ export default function StockLedgerPage() {
                 <TableCell className="text-right text-muted-foreground">{i + 1}</TableCell>
                 <TableCell className="font-medium">{r.sku}</TableCell>
                 <TableCell>{r.ten}</TableCell>
+                {byKho && <TableCell className="whitespace-nowrap">{khoText(r)}</TableCell>}
                 {LEDGER_COLUMNS.map((c) => (
                   <TableCell key={c.key} className="text-right">{num(r[c.key])}</TableCell>
                 ))}
@@ -126,7 +147,7 @@ export default function StockLedgerPage() {
           {rows.length > 0 && (
             <TableFooter>
               <TableRow>
-                <TableCell colSpan={3}>Tổng cộng</TableCell>
+                <TableCell colSpan={3 + extra}>{kho ? 'Tổng cộng (kho đang chọn)' : 'Tổng cộng'}</TableCell>
                 {LEDGER_COLUMNS.map((c) => (
                   <TableCell key={c.key} className="text-right">{num(totals[c.key])}</TableCell>
                 ))}
