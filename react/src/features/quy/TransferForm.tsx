@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/shared/ui/page'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { PageState } from '@/shared/ui/states'
 import type { CashTransferForm, CashTransferSaveResult } from './api'
 import { defaultDescription, formatAmountInput, optionLabel, parseAmount, resolveOption, transferInput, transferProblem } from './quy'
@@ -16,16 +17,16 @@ import { defaultDescription, formatAmountInput, optionLabel, parseAmount, resolv
 // Lưu qua REST tgs-pos/v1/cash-transfers — đúng TGS_POS_Cash_Transfer_Service::save_transfer / update_transfer của AJAX cũ.
 
 /** `editId` > 0: sửa phiếu (máy chủ chỉ cho phiếu lập hôm nay, đang chờ, kế toán chưa xác nhận). */
-export function TransferForm({ editId = 0, onSaved, footer }: { editId?: number | string; onSaved: (res: CashTransferSaveResult) => void; footer?: ReactNode }) {
+export function TransferForm({ editId = 0, onSaved, footer, submitGuard }: { editId?: number | string; onSaved: (res: CashTransferSaveResult) => void; footer?: ReactNode; submitGuard: ReturnType<typeof useSubmitGuard> }) {
   const q = useCashTransferForm(editId)
   return (
     <PageState ready={!!q.data} error={q.error} errorTitle="Không tải được form phiếu chuyển tiền" onRetry={() => void q.refetch()}>
-      {q.data && <TransferFormBody key={editId} data={q.data} editId={editId} onSaved={onSaved} footer={footer} />}
+      {q.data && <TransferFormBody key={editId} data={q.data} editId={editId} onSaved={onSaved} footer={footer} submitGuard={submitGuard} />}
     </PageState>
   )
 }
 
-function TransferFormBody({ data, editId, onSaved, footer }: { data: CashTransferForm; editId: number | string; onSaved: (r: CashTransferSaveResult) => void; footer?: ReactNode }) {
+function TransferFormBody({ data, editId, onSaved, footer, submitGuard }: { data: CashTransferForm; editId: number | string; onSaved: (r: CashTransferSaveResult) => void; footer?: ReactNode; submitGuard: ReturnType<typeof useSubmitGuard> }) {
   const f = data.form
   // [2026-11-28 Võ Hoàng] NT-BH-054: phiếu ở kế toán có mã dạng chuỗi (uuid) — khác 0 / rỗng là đang sửa (đóng góp)
   const editing = !!data.edit_ct_id && String(data.edit_ct_id) !== '0'
@@ -52,33 +53,36 @@ function TransferFormBody({ data, editId, onSaved, footer }: { data: CashTransfe
     if (autoDesc) setDesc(defaultDescription(resolveOption(data.branches, v), f.date))
   }
 
-  async function submit() {
+  function submit() {
+    if (msg?.ok || submitGuard.isPending()) return
     const fromB = resolveOption(data.branches, from)
     const toB = resolveOption(data.branches, to)
     const n = parseAmount(amount)
     const bad = transferProblem(fromB, toB, n)
     if (bad) return setMsg({ ok: false, text: bad })
-    setMsg(null)
-    try {
-      const res = await save.mutateAsync(
-        transferInput({
-          from: fromB!,
-          to: toB!,
-          fromBank: resolveOption(data.banks, fromBank),
-          toBank: resolveOption(data.banks, toBank),
-          reason,
-          recvReason,
-          amount: n,
-          date: f.date,
-          shift,
-          description: desc,
-        }),
-      )
-      setMsg({ ok: true, text: res.message || 'Đã lưu.' })
-      onSaved(res)
-    } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Lưu thất bại.' })
-    }
+    void submitGuard.run(async () => {
+      setMsg(null)
+      try {
+        const res = await save.mutateAsync(
+          transferInput({
+            from: fromB!,
+            to: toB!,
+            fromBank: resolveOption(data.banks, fromBank),
+            toBank: resolveOption(data.banks, toBank),
+            reason,
+            recvReason,
+            amount: n,
+            date: f.date,
+            shift,
+            description: desc,
+          }),
+        )
+        setMsg({ ok: true, text: res.message || 'Đã lưu.' })
+        onSaved(res)
+      } catch (e) {
+        setMsg({ ok: false, text: e instanceof Error ? e.message : 'Lưu thất bại.' })
+      }
+    })
   }
 
   return (
@@ -87,7 +91,7 @@ function TransferFormBody({ data, editId, onSaved, footer }: { data: CashTransfe
       autoComplete="off"
       onSubmit={(e) => {
         e.preventDefault()
-        void submit()
+        submit()
       }}
     >
       {data.edit_denied && !!editId && (
@@ -189,8 +193,8 @@ function TransferFormBody({ data, editId, onSaved, footer }: { data: CashTransfe
       </Field>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={save.isPending || !!msg?.ok}>
-          <Save /> {save.isPending ? 'Đang lưu...' : editing ? 'Cập nhật phiếu' : 'Lưu phiếu (Chờ kế toán xác nhận)'}
+        <Button type="submit" disabled={submitGuard.busy || !!msg?.ok}>
+          <Save /> {submitGuard.busy ? 'Đang lưu...' : editing ? 'Cập nhật phiếu' : 'Lưu phiếu (Chờ kế toán xác nhận)'}
         </Button>
         {footer}
         {msg && (
