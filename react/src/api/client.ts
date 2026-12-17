@@ -18,6 +18,10 @@ export const KETOAN_MODULE: boolean = /\/m\/?$/.test(API_BASE)
 /** Gốc API của Core kế toán (bỏ `/m`): đăng nhập, `/auth/me`. */
 export const CORE_BASE: string = API_BASE.replace(/\/m\/?$/, '')
 
+function validRequestId(value: string | null | undefined): string | undefined {
+  return value && /^[A-Za-z0-9._:-]{1,96}$/.test(value) ? value : undefined
+}
+
 export class ApiError extends Error {
   readonly requestId?: string
   readonly code: string
@@ -29,7 +33,7 @@ export class ApiError extends Error {
   constructor(status: number, body: ApiErrorBody, requestId?: string | null) {
     super(messageFor(body.code, body.message))
     this.name = 'ApiError'
-    if (requestId && /^[A-Za-z0-9._:-]{1,96}$/.test(requestId)) this.requestId = requestId
+    this.requestId = validRequestId(requestId)
     this.code = body.code
     this.status = status
     this.details = body.details
@@ -56,7 +60,7 @@ export type RequestOptions = {
   base?: string
 }
 
-export type ApiResult<T> = { data: T; meta?: PageMeta; replayed: boolean }
+export type ApiResult<T> = { data: T; meta?: PageMeta; replayed: boolean; requestId?: string }
 
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<ApiResult<T>> {
   const branch = useSession.getState().branchCode
@@ -195,9 +199,14 @@ async function parse<T>(res: Response): Promise<ApiResult<T>> {
   } catch {
     // Không phải JSON (proxy lỗi, trang HTML…): xử lý như lỗi server bên dưới.
   }
-  const requestId = res.headers.get('X-Request-Id')
+  const requestId = validRequestId(res.headers.get('X-Request-Id'))
   if (res.ok && body?.ok === true && Object.hasOwn(body, 'data')) {
-    return { data: body.data, meta: body.meta, replayed: res.headers.get('Idempotent-Replayed') === 'true' }
+    return {
+      data: body.data,
+      meta: body.meta,
+      replayed: res.headers.get('Idempotent-Replayed') === 'true',
+      ...(requestId ? { requestId } : {}),
+    }
   }
   if (body?.ok === false && typeof body.error?.code === 'string' && body.error.code.trim() &&
       (body.error.message === undefined || typeof body.error.message === 'string')) {
