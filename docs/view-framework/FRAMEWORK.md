@@ -42,3 +42,7 @@ ARCH-2 tăng 8 lên 9 vì đã tách bảng khỏi module báo cáo và kiểm t
 ### Đơn hàng và tồn kho · 16/12/2026
 
 OrdersPage và StockReportPage dùng chung GridSortHeader, useGridSort và sortRows với DataGrid. Phần thân, dữ liệu lọc và tổng nghiệp vụ vẫn thuộc từng màn. Đơn hàng giữ thanh toán dạng chọn chính xác, cột Bán tiếp, mở chi tiết và quy tắc loại đơn kế toán khỏi tổng. Tồn kho giữ tách đơn vị bán và phần lẻ. Cột này không hỗ trợ sắp xếp vì các hàng có thể khác quy cách. Bảng và Excel đầy đủ dùng cùng thứ tự đang xem. Danh sách route đầu tiên nằm trong VIEWS.md.
+
+## Tách phụ thuộc API · 17/12/2026
+
+Ba luồng báo cáo ngày, hạn mức khuyến mãi và quỹ đã chuyển phần logic dùng chung xuống core hoặc adapter lên lớp API. Các re-export giữ đường import cũ. Gate kiến trúc kiểm 310 module, 0 vòng lặp và 124 thao tác API. Điểm ARCH-1 tăng một.
