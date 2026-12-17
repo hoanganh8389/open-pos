@@ -2,7 +2,8 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { useSkuSearch, useStockCard, useStockDoc } from '@/api/hooks/khoTonXuat'
+import { useCardByWarehouse, useSkuSearch, useStockCard, useStockDoc } from '@/api/hooks/khoTonXuat'
+import { khoLabel } from '@/api/khoTheoKho'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -34,6 +35,8 @@ export default function StockCardPage() {
   const query = useDebounced(text.trim(), 250)
   const search = useSkuSearch(showResults ? query : '')
   const card = useStockCard({ sku, ...range })
+  // [2026-12-17 Võ Hoàng] Tồn đầu / cuối kỳ tách theo kho (chốt 17/12, cách A) — số "Kho bán" khớp tồn màn bán (đóng góp)
+  const cardKho = useCardByWarehouse({ sku, ...range })
   const doc = useStockDoc(docId)
 
   // Sổ kho bấm thêm mã khác khi tab Thẻ kho đang mở: nạp mã mới.
@@ -122,8 +125,21 @@ export default function StockCardPage() {
                   <span><span className="text-muted-foreground">Tên:</span> <b>{data.product?.ten}</b></span>
                   <span><span className="text-muted-foreground">ĐVT:</span> <b>{data.product?.dvt}</b></span>
                   <span className="ml-auto"><span className="text-muted-foreground">Tồn đầu kỳ:</span> <b>{num(data.ton_dau)}</b></span>
-                  <span><span className="text-muted-foreground">Tồn cuối kỳ:</span> <b className="text-primary">{num(data.ton_cuoi)}</b></span>
+                  <span><span className="text-muted-foreground">Tồn cuối kỳ{cardKho.data ? ' (mọi kho)' : ''}:</span> <b className="text-primary">{num(data.ton_cuoi)}</b></span>
                 </div>
+                {cardKho.data && (
+                  <div className="mt-2 border-t pt-2 text-sm">
+                    <p className="mb-1 text-muted-foreground">Tồn theo kho — bảng phát sinh bên dưới gồm mọi kho của cửa hàng:</p>
+                    <ul className="flex flex-wrap gap-x-6 gap-y-1" aria-label="Tồn theo kho">
+                      {cardKho.data.rows.map((k) => (
+                        <li key={k.kho}>
+                          <b>{khoLabel(cardKho.data!.khos, k.kho)}</b> <span className="text-muted-foreground">({k.kho})</span>: đầu kỳ {num(k.ton_dau)} · cuối kỳ{' '}
+                          <b className="text-primary">{num(k.ton_cuoi)}</b>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </Section>
               <DataTable>
                 <TableHeader>

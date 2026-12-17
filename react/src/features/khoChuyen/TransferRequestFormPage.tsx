@@ -16,10 +16,10 @@ import { LineHeadCells, UnitCell } from '@/shared/ui/LineUnitCells'
 import { stockInUnit } from '@/shared/ui/lineUnits'
 import { Textarea } from '@/components/ui/textarea'
 // [2026-12-03 Võ Hoàng] form chung hai phiếu: bố cục 2 block, ô chỉ đọc xám, mở hộp không tự focus ô đầu (đóng góp)
-import { DocField as Field, DocFormLayout, ReadOnlyInput } from '@/shared/ui/DocFormLayout'
+import { DocField as Field, DocFormFooter, DocFormLayout, DocLinesTable, ReadOnlyInput } from '@/shared/ui/DocFormLayout'
 import { keepDialogFocus } from '@/shared/ui/docForm'
 import { cn } from '@/lib/utils'
-import { DataTable, EmptyRow, PageShell, Section, Select } from '@/shared/ui/page'
+import { EmptyRow, PageShell, Select } from '@/shared/ui/page'
 import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { num } from './khoChuyen'
 import { pageTabs, useCurrentPageTab } from '@/features/sale/legacy/pageTabs'
@@ -76,8 +76,10 @@ export function TransferRequestFormDialog({ editId = 0, code, onClose }: { editI
   const saving = useIsMutating({ mutationKey: SAVE_TRANSFER_REQUEST_KEY }) > 0
   return (
     <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
+      {/* [2026-12-17 Võ Hoàng] Cột lưới của hộp co theo bề rộng hộp (minmax 0): bảng dòng hàng (cột Lô, Ghi chú rộng) cuộn ngang
+          trong khung bảng, không đẩy cả hộp rộng ra làm khối "Tìm sản phẩm" tràn mép và hộp phải cuộn ngang (đóng góp) */}
       <DialogContent
-        className="max-h-[90vh] overflow-auto sm:max-w-6xl"
+        className="max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-auto sm:max-w-6xl"
         aria-describedby={undefined}
         onInteractOutside={(e) => e.preventDefault()}
         // [2026-12-03 Võ Hoàng] mở hộp không tự đặt con trỏ vào ô đầu (ô chỉ đọc) (đóng góp)
@@ -280,72 +282,72 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved }: { editI
         }
       />
 
-      <Section label="Dòng hàng">
-        <DataTable framed={false} className="max-h-[62vh]">
-          <TableHeader className="sticky top-0 z-10 bg-card">
-            <TableRow>
-              <LineHeadCells />
-              <TableHead className="text-right">Đơn giá</TableHead>
-              <TableHead className="text-right">Thành tiền</TableHead>
-              <TableHead className="min-w-36">Ghi chú</TableHead>
-              <TableHead className="min-w-72">Lô</TableHead>
-              <TableHead className="w-16" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {lines.length === 0 && <EmptyRow colSpan={11}>Chưa có sản phẩm. Hãy tìm sản phẩm ở ô tìm kiếm phía trên.</EmptyRow>}
-            {lines.map((l, i) => {
-              const patch = (p: Partial<FormLine>) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, ...p } : x)))
-              return (
-                <TableRow key={l.key}>
-                  <TableCell className="text-muted-foreground">{i + 1}</TableCell>
-                  <TableCell>{l.sku}</TableCell>
-                  <TableCell>{l.name}</TableCell>
-                  <TableCell>
-                    <Input
-                      ref={(el) => {
-                        if (el) qtyRefs.current.set(l.key, el)
-                        else qtyRefs.current.delete(l.key)
-                      }}
-                      type="number"
-                      min={0}
-                      step={1}
-                      max={maxQty(lines, l)}
-                      aria-label={`Số lượng dòng ${i + 1}`}
-                      className="w-28 min-w-28 pr-1 text-right"
-                      placeholder="0"
-                      value={l.quantity}
-                      onChange={(e) => setLines((ls) => setQty(ls, l.key, e.target.value))}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <UnitCell units={l.units} value={l.unit} label={`ĐVT dòng ${i + 1}`} onChange={(u) => setLines((ls) => setUnit(ls, l.key, u))} />
-                  </TableCell>
-                  <TableCell className={cn('text-right font-bold', stockInUnit(l.stock, l.ratio) <= 0 && 'text-destructive')}>{num(stockInUnit(l.stock, l.ratio))}</TableCell>
-                  <TableCell className="text-right">{num(linePrice(l))}</TableCell>
-                  <TableCell className="text-right font-semibold">{num(qtyOf(l) * linePrice(l))}</TableCell>
-                  <TableCell>
-                    <Input aria-label={`Ghi chú dòng ${i + 1}`} placeholder="Ghi chú" value={l.note} onChange={(e) => patch({ note: e.target.value })} />
-                  </TableCell>
-                  <TableCell>
-                    <LoCell sku={l.sku} name={l.name} lots={lots.data?.get(l.sku.trim())} value={{ lot_no: l.lot_no, exp_date: l.exp_date }} onChange={(v) => patch(v)} label={`Chọn lô dòng ${i + 1}`} />
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <Button type="button" size="xs" variant="ghost" className="text-destructive" aria-label={`Xóa dòng ${i + 1}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
-                      <Trash2 /> Xóa
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </DataTable>
-        <div className="flex justify-end border-t pt-3">
-          <Button type="button" disabled={blocked || save.isPending || saved} onClick={() => void submit()}>
-            {save.isPending ? <Loader2 className="animate-spin" /> : <Save />} {editId > 0 ? 'Lưu thay đổi' : 'Tạo phiếu đề nghị điều chuyển'}
-          </Button>
-        </div>
-      </Section>
+      {/* [2026-12-17 Võ Hoàng] Bảng dòng hàng + nút lưu dùng chung với Tạo phiếu xuất điều chỉnh (DocLinesTable / DocFormFooter):
+          nút nằm ngoài khung bảng, trong hộp là dải chân hộp (đóng góp) */}
+      <DocLinesTable>
+        <TableHeader className="sticky top-0 z-10 bg-card">
+          <TableRow>
+            <LineHeadCells />
+            <TableHead className="text-right">Đơn giá</TableHead>
+            <TableHead className="text-right">Thành tiền</TableHead>
+            <TableHead className="min-w-36">Ghi chú</TableHead>
+            <TableHead className="min-w-72">Lô</TableHead>
+            <TableHead className="w-16" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {lines.length === 0 && <EmptyRow colSpan={11}>Chưa có sản phẩm. Hãy tìm sản phẩm ở ô tìm kiếm phía trên.</EmptyRow>}
+          {lines.map((l, i) => {
+            const patch = (p: Partial<FormLine>) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, ...p } : x)))
+            return (
+              <TableRow key={l.key}>
+                <TableCell className="text-muted-foreground">{i + 1}</TableCell>
+                <TableCell>{l.sku}</TableCell>
+                <TableCell>{l.name}</TableCell>
+                <TableCell>
+                  <Input
+                    ref={(el) => {
+                      if (el) qtyRefs.current.set(l.key, el)
+                      else qtyRefs.current.delete(l.key)
+                    }}
+                    type="number"
+                    min={0}
+                    step={1}
+                    max={maxQty(lines, l)}
+                    aria-label={`Số lượng dòng ${i + 1}`}
+                    className="w-28 min-w-28 pr-1 text-right"
+                    placeholder="0"
+                    value={l.quantity}
+                    onChange={(e) => setLines((ls) => setQty(ls, l.key, e.target.value))}
+                  />
+                </TableCell>
+                <TableCell>
+                  <UnitCell units={l.units} value={l.unit} label={`ĐVT dòng ${i + 1}`} onChange={(u) => setLines((ls) => setUnit(ls, l.key, u))} />
+                </TableCell>
+                <TableCell className={cn('text-right font-bold', stockInUnit(l.stock, l.ratio) <= 0 && 'text-destructive')}>{num(stockInUnit(l.stock, l.ratio))}</TableCell>
+                <TableCell className="text-right">{num(linePrice(l))}</TableCell>
+                <TableCell className="text-right font-semibold">{num(qtyOf(l) * linePrice(l))}</TableCell>
+                <TableCell>
+                  <Input aria-label={`Ghi chú dòng ${i + 1}`} placeholder="Ghi chú" value={l.note} onChange={(e) => patch({ note: e.target.value })} />
+                </TableCell>
+                <TableCell>
+                  <LoCell sku={l.sku} name={l.name} lots={lots.data?.get(l.sku.trim())} value={{ lot_no: l.lot_no, exp_date: l.exp_date }} onChange={(v) => patch(v)} label={`Chọn lô dòng ${i + 1}`} />
+                </TableCell>
+                <TableCell className="text-center">
+                  <Button type="button" size="xs" variant="ghost" className="text-destructive" aria-label={`Xóa dòng ${i + 1}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                    <Trash2 /> Xóa
+                  </Button>
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </DocLinesTable>
+      <DocFormFooter inDialog={!!onSaved}>
+        <Button type="button" disabled={blocked || save.isPending || saved} onClick={() => void submit()}>
+          {save.isPending ? <Loader2 className="animate-spin" /> : <Save />} {editId > 0 ? 'Lưu thay đổi' : 'Tạo phiếu đề nghị điều chuyển'}
+        </Button>
+      </DocFormFooter>
 
       <TransferRequestImportDialog
         open={importOpen}
