@@ -20,7 +20,7 @@ vi.mock('@/api/client', async (orig) => ({
 }))
 
 const { useSession } = await import('@/api/session')
-const { buildFlow, filterFlow, flowCounts, isoDay, requestStage, ticketStage } = await import('./flow')
+const { buildFlow, filterFlow, flowCounts, isoDay, needsAction, requestStage, ticketStage } = await import('./flow')
 const { default: ChuyenKhoPage } = await import('./ChuyenKhoPage')
 
 const ticket = (over: Partial<TransferTicket> = {}): TransferTicket => ({
@@ -30,6 +30,20 @@ const ticket = (over: Partial<TransferTicket> = {}): TransferTicket => ({
 const req = (over: Partial<TransferRequestRow> = {}): TransferRequestRow => ({
   po_id: 7, po_code: 'DN2600007', status: 'converted', request_blog_name: 'Shop 08028', transfer_blog_name: 'Shop 08028', htsoft_branch_to_code: '08004',
   htsoft_branch_to_name: 'Shop 08004', total_items: 2, total_quantity: 6, created_at: '2026-11-26T08:00:00Z', editable: false, transfer_code: 'CK2600004', transfer_id: 12, ...over,
+})
+
+// [2026-12-17 Võ Hoàng] Dòng làm tab "Phiếu chuyển kho" nháy số — cùng cách đếm useTransferBadge (đóng góp)
+describe('dòng cần xử lý (tab nháy)', () => {
+  it('phiếu về shop chờ nhận, hoặc đề nghị về shop chờ shop duyệt (khi có quyền); phiếu đi ra / đã nhận / đề nghị đã duyệt thì không', () => {
+    const rows = buildFlow(
+      [req({ po_id: 8, po_code: 'DN-CHO', status: 'pending', transfer_code: '', transfer_id: 0 }), req({ po_id: 9, po_code: 'DN-DUYET', status: 'approved', transfer_code: '', transfer_id: 0 })],
+      [ticket({ ledger_id: 1, code: 'CK-VE' }), ticket({ ledger_id: 2, code: 'CK-DI', direction: 'out', can_approve: false }), ticket({ ledger_id: 3, code: 'CK-XONG', state: 'approved', import_status: 1 })],
+      { me: 'X' },
+    )
+    const pick = (ok: boolean) => rows.filter((r) => needsAction(r, (q) => ok && q.status === 'pending')).map((r) => r.requestCode || r.transferCode).sort()
+    expect(pick(true)).toEqual(['CK-VE', 'DN-CHO'])
+    expect(pick(false)).toEqual(['CK-VE'])
+  })
 })
 
 describe('ghép đề nghị ↔ phiếu', () => {

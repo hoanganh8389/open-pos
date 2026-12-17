@@ -9,6 +9,7 @@ import { FAKE_KHO_PASSWORD, resetKhoChuyenFake } from '@/mocks/handlers/group-b/
 import { server } from '@/mocks/node'
 import InternalTransferReportPage from './InternalTransferReportPage'
 import ChuyenKhoPage from './ChuyenKhoPage'
+import { transferFocus } from './transferFocus'
 import { diffValues, logMatches, receiveLabel, requestItemSheetRows, requestStatus } from './khoChuyen'
 import TransferLogPage from './TransferLogPage'
 
@@ -154,11 +155,26 @@ describe('màn Chuyển kho (shop chưa nối kế toán)', () => {
     expect(await screen.findByText('Phiếu chuyển kho', { selector: 'h1' })).toBeTruthy()
   })
 
+  // [2026-12-17 Võ Hoàng] bấm tab đang nháy → chế độ "Cần xử lý": mọi ngày, chỉ phiếu về shop chờ nhận; "Xem tất cả" trở lại (đóng góp)
+  it('bấm tab đang nháy: chỉ hiện các dòng gây nháy (mọi ngày); "Xem tất cả" trở lại danh sách', async () => {
+    transferFocus.reset()
+    transferFocus.set()
+    wrap(<ChuyenKhoPage />)
+    expect(await screen.findByText(/Cần xử lý/)).toBeTruthy()
+    await screen.findByText('CK2611-0002')
+    expect(screen.queryByText('DN2611-0001')).toBeNull()
+    expect(screen.queryByText('CK2611-0001')).toBeNull()
+    expect(screen.getByLabelText('Từ ngày')).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tất cả' }))
+    expect(await screen.findByText('DN2611-0001')).toBeTruthy()
+    expect(screen.queryByText(/Cần xử lý/)).toBeNull()
+  })
+
   it('"Từ ngày" > "Đến ngày" → báo lỗi, khoá nút lọc', async () => {
     wrap(<ChuyenKhoPage />)
     await screen.findByText('CK2611-0001')
-    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2030-01-02' } })
-    fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2030-01-01' } })
+    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '02/01/2030' } })
+    fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '01/01/2030' } })
     expect(screen.getByText(/"Từ ngày" phải nhỏ hơn hoặc bằng "Đến ngày"/)).toBeTruthy()
     expect((screen.getByRole('button', { name: /Lọc theo ngày/ }) as HTMLButtonElement).disabled).toBe(true)
   })

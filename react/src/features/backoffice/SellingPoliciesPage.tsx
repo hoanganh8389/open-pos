@@ -15,6 +15,7 @@ import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, PageShell } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { policyNames, policyRow, policySheetRows, runningAt, searchPolicies, type PolicyRow } from './policyRows'
+import { DateInput } from '@/shared/ui/date'
 
 // Như trang cũ: ô tìm (mã, nội dung, SKU, chi nhánh…), số chương trình, bảng các cột đánh dấu, bấm dòng xem chi tiết, Xuất Excel.
 // Khác: nguồn là Core kế toán (bản đang hiệu lực tại ngày chọn, chi nhánh của máy, kênh POS) — thêm cột bản, hiệu lực.
@@ -62,7 +63,7 @@ export default function SellingPoliciesPage() {
       }
       filters={
         <>
-          <Input type="date" aria-label="Hiệu lực tại ngày" className="w-36" value={at} onChange={(e) => e.target.value && setAt(e.target.value)} />
+          <DateInput label="Hiệu lực tại ngày" className="w-40" value={at} onChange={(v) => v && setAt(v)} />
           <Input
             type="search"
             aria-label="Tìm chính sách"
