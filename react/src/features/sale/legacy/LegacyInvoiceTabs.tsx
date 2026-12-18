@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
-import { useManualPromo } from '@/api/hooks'
+import { useManualPromo } from '@/application/useBootstrap'
 import { isLocked, MAX_TABS, toCartProduct, type InvoiceTab } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
 import { PosButton } from '@/shared/ui/pos'

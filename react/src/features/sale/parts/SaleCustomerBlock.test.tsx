@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const features = { customerEdit: false, stockOthers: false, sellOnCredit: false, onlineOrders: false, invoiceHold: false, shipCollect: false }
-vi.mock('@/api/hooks', () => ({ useFeatures: () => features }))
+vi.mock('@/application/useBootstrap', () => ({ useFeatures: () => features }))
 const useCustomerDebt = vi.fn()
 vi.mock('@/api/hooks/debt', () => ({ useCustomerDebt: (id: string | undefined, enabled: boolean) => useCustomerDebt(id, enabled) }))
 vi.mock('../legacy/LegacyCustomerSearch', () => ({ LegacyCustomerSearch: () => null }))

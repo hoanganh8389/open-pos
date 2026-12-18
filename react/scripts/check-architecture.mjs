@@ -22,10 +22,10 @@ for (const file of source) {
       if (target) {
         const dest = local(target.resolvedFileName)
         if (/^src\/(shared|components\/ui)\//.test(name)) {
-          assert(!/^src\/(features|mocks|api|app)\//.test(dest), name+' imports '+dest)
+          assert(!/^src\/(features|mocks|api|application|app)\//.test(dest), name+' imports '+dest)
         }
-        if (name.startsWith('src/infrastructure/')) assert(!/^src\/features\//.test(dest), name+' imports feature code '+dest)
-        if (name.startsWith('src/api/')) assert(!/^src\/features\//.test(dest), name+' imports feature code '+dest)
+        if (/^src\/(api|infrastructure)\//.test(name)) assert(!/^src\/(application|app|features)\//.test(dest), name+' imports '+dest)
+        if (name.startsWith('src/application/')) assert(!/^src\/(app|features)\//.test(dest), name+' imports '+dest)
         if (!node.importClause?.isTypeOnly && !node.isTypeOnly && (node.importClause?.name || !node.importClause?.namedBindings?.elements?.every(e => e.isTypeOnly))) edges.add(dest)
       }
     }

@@ -1,6 +1,6 @@
 // [2026-12-08 09:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-106: tồn các cửa hàng cùng chi nhánh / vùng (BH17 bật "Xem tồn cửa hàng cùng chi nhánh / vùng") (đóng góp)
 import { useQuery } from '@tanstack/react-query'
-import { BOOT } from '@/app/boot'
+import { BOOT } from '@/infrastructure/posBoot'
 import { useSession } from '@/api/session'
 import { api } from './client'
 

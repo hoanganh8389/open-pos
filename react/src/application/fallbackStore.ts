@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { ApiError, api } from '@/api/client'
 import { submitOrder } from '@/api/orders'
 import type { Order, OrderDraft } from '@/api/types'
-import { BOOT } from '@/app/boot'
+import { BOOT } from '@/infrastructure/posBoot'
 import { WP_REST } from '@/api/qrGateway'
 import { posDb } from '@/core/db'
 

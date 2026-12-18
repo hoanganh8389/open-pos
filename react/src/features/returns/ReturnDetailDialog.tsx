@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import type { ReturnRow } from './returnRows'
 import { CONDITION_LABEL } from './returnErrors'
 import { ReturnTaxButtons } from '@/features/einvoice/TaxButtons'
-import { useFeatures } from '@/api/hooks'
+import { useFeatures } from '@/application/useBootstrap'
 
 // Chi tiết phiếu hoàn (POS cũ #return-detail-modal ở pos-return-history.php): mã + giờ, đơn gốc, khách, SĐT, hàng hoàn
 // (mã, số lượng, tiền), số món, tổng tiền, lý do. Dữ liệu có sẵn trên dòng danh sách nên không gọi API. Thu ngân: phiếu

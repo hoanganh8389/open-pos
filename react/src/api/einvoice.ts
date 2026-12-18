@@ -1,5 +1,5 @@
 import { taxDigits, taxFormatError, validEmail } from '@tgs/pos-core'
-import { BOOT } from '@/app/boot'
+import { BOOT } from '@/infrastructure/posBoot'
 import { ApiError } from './client'
 import { WP_REST } from './qrGateway'
 import { wpRest } from './wpRest'

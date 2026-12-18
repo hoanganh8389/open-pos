@@ -1,5 +1,5 @@
 import { setupWorker } from 'msw/browser'
-import { MOCK_WORKER_URL } from '@/app/boot'
+import { MOCK_WORKER_URL } from '@/infrastructure/posBoot'
 import { markFake } from '@/app/fakeUsage'
 import { handlersExcept } from './handlers'
 import { resetDb } from './db'

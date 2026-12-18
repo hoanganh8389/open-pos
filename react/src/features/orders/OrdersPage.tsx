@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { formatVnd } from '@tgs/pos-core'
-import { useBootstrap } from '@/api/hooks'
+import { useBootstrap } from '@/application/useBootstrap'
 import { useAllOrders, type OrderFilters } from '@/api/hooks/backoffice'
 import { Button } from '@/components/ui/button'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'

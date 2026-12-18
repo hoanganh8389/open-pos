@@ -3,7 +3,7 @@ import type { LinePolicyRef, PolicyRef, PromoGift, PromoOutcome, Vnd } from '@tg
 import { CORE_BASE, request } from '@/api/client'
 import type { Product } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
-import { useFallback } from '@/features/fallback/store'
+import { useFallback } from '@/application/fallbackStore'
 import { isOfflineError, noPromo, recallPromo, rememberPromo, type EvaluatedPromo } from './offlinePromo'
 
 // Khuyến mại do Core kế toán tính (NT-BH-003, PHASE-031 · 00 §17): máy bán chạy module kế toán thật thì không dùng luật chép của

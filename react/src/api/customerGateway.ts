@@ -1,6 +1,6 @@
 // [2026-11-21 Võ Hoàng] NT-BH-035 §3.6 — thêm khách trên máy bán không cần đơn, qua website + khoá API cầu nối (đóng góp)
 import { normalizePhone } from '@tgs/pos-core'
-import { BOOT } from '@/app/boot'
+import { BOOT } from '@/infrastructure/posBoot'
 import { api, ApiError } from './client'
 import { validTaxCode } from './einvoice'
 import type { Customer } from './types'

@@ -1,4 +1,4 @@
-import { BOOT } from '@/app/boot'
+import { BOOT } from '@/infrastructure/posBoot'
 import { ApiError } from './client'
 
 // Cổng thanh toán QR ở WP (tgs_pos `TGS_POS_Qr_Gateway`, docs 10 Q2 = B): tạo VietQR theo tài khoản của shop

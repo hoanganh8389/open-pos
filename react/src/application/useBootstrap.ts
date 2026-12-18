@@ -4,7 +4,7 @@ import { useSession } from '@/api/session'
 import type { Bootstrap } from '@/api/types'
 import { localBusinessDate } from '@/core/businessDate'
 import { loadBootSnapshot, saveBootSnapshot } from '@/infrastructure/bootSnapshot'
-import { BOOT } from './boot'
+import { BOOT } from '@/infrastructure/posBoot'
 import { useFallback } from './fallbackStore'
 
 async function fetchBootstrap(signal: AbortSignal) {
@@ -52,3 +52,32 @@ export function useBootstrap() {
 }
 
 const BOOT_RETRY_MS = 15_000
+
+/**
+ * [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 (C3 / C10, đóng góp): người đang đăng nhập được tặng quà / giảm ngoài CTKM (danh sách nhân viên
+ * kế toán chọn ở BH18 thẻ Kiểm soát). Máy chủ cũ không gửi → false (ẩn / xám nút, ô). Mất mạng: bootstrap lấy từ bản lưu cùng ngày, cùng
+ * cửa hàng (bootSnapshot) nên quyền đã nhớ lúc còn mạng vẫn dùng được. Máy chủ kiểm lại khi nhận đơn.
+ */
+export function useManualPromo(): boolean {
+  return useBootstrap().data?.manualPromo === true
+}
+
+// [2026-12-08 09:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-106: tính năng máy bán bật ở BH17 (bootstrap không có = tắt hết) (đóng góp)
+export function useFeatures(): { customerEdit: boolean; stockOthers: boolean; sellOnCredit: boolean; onlineOrders: boolean; invoiceHold: boolean; shipCollect: boolean } {
+  const f = useBootstrap().data?.features
+  // [2026-12-10 Võ Hoàng] NT-BH-109: công tắc BH17 "Đơn online" — tắt thì ẩn tab Đơn online (open-ketoan một nhánh cho mọi đơn vị)
+  // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110 hoá đơn kế toán phát hành sau, NT-BH-111 tiền ship thu hộ (đóng góp)
+  return {
+    customerEdit: f?.customerEdit === true,
+    stockOthers: f?.stockOthers === true,
+    sellOnCredit: f?.sellOnCredit === true,
+    onlineOrders: f?.onlineOrders === true,
+    invoiceHold: f?.invoiceHold === true,
+    shipCollect: f?.shipCollect === true,
+  }
+}
+
+// [2026-12-12 Võ Hoàng] NT-BH-121: công tắc BH17 "Tách quà Z theo chương trình" (bootstrap features.giftZ; máy chủ cũ không gửi = tắt) (đóng góp)
+export function useGiftZ(): boolean {
+  return (useBootstrap().data as { features?: { giftZ?: boolean } } | undefined)?.features?.giftZ === true
+}

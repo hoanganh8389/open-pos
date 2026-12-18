@@ -1,5 +1,5 @@
 // [2026-11-25 Võ Hoàng] Hàm thuần của form tạo / sửa đề nghị chuyển kho: chọn hàng, giới hạn theo tồn, kiểm trước khi lưu, nhập Excel (đóng góp)
-import { ROUTER_BASENAME } from '@/app/boot'
+import { ROUTER_BASENAME } from '@/infrastructure/posBoot'
 import type { RequestBranch, RequestInput, RequestLine, RequestProduct } from '@/api/deNghi'
 import type { TransferRequestDetail } from '@/api/khoChuyen'
 import { requestFormPath } from './khoChuyen'

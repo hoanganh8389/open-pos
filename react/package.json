@@ -8,7 +8,7 @@
     "build": "tsc && vite build --base ./",
     "build:demo": "tsc && vite build --base /",
     "typecheck": "tsc",
-    "lint": "eslint src/app src/api src/core src/infrastructure src/features src/shared src/mocks src/components/ui packages vite.config.ts",
+    "lint": "eslint src/app src/application src/api src/core src/infrastructure src/features src/shared src/mocks src/components/ui packages vite.config.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview",

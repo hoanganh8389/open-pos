@@ -5,7 +5,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { activeTab, addProduct, initialCart, setCustomer, setInvoiceDraft, type CartProduct } from '@/features/cart/cartLogic'
 import { buildDraft } from '@/features/checkout/checkout'
-import { withoutTaxMenu, type HeaderMenuItem, type PosHeaderData } from '@/features/sale/header/headerData'
+import { type HeaderMenuItem, type PosHeaderData } from '@/infrastructure/posHeader'
+import { withoutTaxMenu } from '@/features/sale/header/headerData'
 import { PageTabContext, SALES_TAB, pageTabs } from '@/features/sale/legacy/pageTabs'
 import { AppNav } from '@/app/shell/AppNav'
 import { InvoiceDraftDialog } from './InvoiceDraftDialog'
@@ -13,7 +14,7 @@ import { INVOICE_DRAFT_HINT, invoiceDraftValues } from './invoiceDraft'
 import TaxStatusRoute from './TaxStatusRoute'
 
 const features = { invoiceHold: true }
-vi.mock('@/api/hooks', () => ({ useFeatures: () => features }))
+vi.mock('@/application/useBootstrap', () => ({ useFeatures: () => features }))
 vi.mock('./TaxStatusPage', () => ({ default: () => <p>Màn kiểm tra gửi thuế</p> }))
 
 afterEach(() => {

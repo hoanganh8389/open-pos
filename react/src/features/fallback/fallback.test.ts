@@ -11,7 +11,7 @@ import { db, resetDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
 import { buildLocalOrder } from './localOrder'
-import { saveToWp, useFallback } from './store'
+import { saveToWp, useFallback } from '@/application/fallbackStore'
 
 // Chế độ dự phòng (D4; docs 16): API kế toán chết → đơn dựng trên máy, ghi hàng đợi + WP; sống lại → phát lại không trùng.
 

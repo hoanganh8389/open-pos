@@ -11,7 +11,7 @@ const online = { count: 0 }
 vi.mock('@/api/hooks/online', () => ({ useOnlineBadge: () => online.count }))
 // Công tắc BH17 "Đơn online" (bootstrap features.onlineOrders)
 const features = { onlineOrders: true }
-vi.mock('@/api/hooks', () => ({ useFeatures: () => features }))
+vi.mock('@/application/useBootstrap', () => ({ useFeatures: () => features }))
 
 afterEach(() => { act(() => pageTabs.reset()); features.onlineOrders = true })
 

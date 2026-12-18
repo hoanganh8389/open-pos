@@ -11,7 +11,7 @@ import { useSession } from './session'
 import type { Bootstrap, SequenceReservation } from './types'
 
 // Trang vỏ WP đưa số cuối bộ đếm 'bt' của shop (BOOT.codeSeq); mã shop trùng chi nhánh của phiên giả ('shop1').
-vi.mock('@/app/boot', () => ({
+vi.mock('@/infrastructure/posBoot', () => ({
   BOOT: { basename: '/pos', codeSeq: { shop: 'SHOP1', sale: 12_345, return: 268 } },
   ROUTER_BASENAME: '/pos',
   MOCK_WORKER_URL: '/pos/mockServiceWorker.js',

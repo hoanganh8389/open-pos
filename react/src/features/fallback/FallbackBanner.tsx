@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { useFallback } from './store'
+import { useFallback } from '@/application/fallbackStore'
 import { POOL_WARN, useCodePool } from './codePool'
 
 // Dải "Đang bán chế độ dự phòng" (docs 16 §3.1) + vòng phát lại: hàng đợi còn đơn thì REPLAY_MS một lần thử gửi lên

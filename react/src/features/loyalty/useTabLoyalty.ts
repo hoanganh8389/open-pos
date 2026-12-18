@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { calculateEarnPoints, rewardsForCustomer, type EarnResult, type LoyaltyReward } from '@tgs/pos-core'
-import { useBootstrap, useCustomerLoyalty, useLoyaltyProgram } from '@/api/hooks'
+import { useCustomerLoyalty, useLoyaltyProgram } from '@/api/hooks'
+import { useBootstrap } from '@/application/useBootstrap'
 import type { CustomerLoyalty, LoyaltyProgramDto } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import type { PricedTab } from '@/features/promotions/pricing'

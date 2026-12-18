@@ -1,5 +1,5 @@
 // [2026-11-25 Võ Hoàng] Mở màn quỹ khác từ màn quỹ (đóng góp)
-import { ROUTER_BASENAME } from '@/app/boot'
+import { ROUTER_BASENAME } from '@/infrastructure/posBoot'
 import { pageTabs, type ReactRoute } from '@/features/sale/legacy/pageTabs'
 
 /**

@@ -1,7 +1,7 @@
 // Thông tin trang vỏ WP truyền cho SPA (tgs_pos/includes/class-tgs-pos-react-shell.php, docs 04 §3).
 // Chạy bằng `npm run dev` / bản demo thì không có, dùng giá trị theo `base` của Vite.
 
-import type { PosHeaderData } from '@/features/sale/header/headerData'
+import type { PosHeaderData } from './posHeader'
 
 export type PosBoot = {
   /** Gốc đường dẫn của router, ví dụ /pos. */
