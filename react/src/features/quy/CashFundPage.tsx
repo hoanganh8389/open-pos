@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, DateRange, EmptyRow, PageShell, Section, Stat } from '@/shared/ui/page'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { PageState } from '@/shared/ui/states'
 import type { CashFundEntry, CashFundState, FundRange } from './api'
 import { quyReady } from './ketoanQuy'
@@ -39,6 +40,7 @@ import { AMOUNT_PRESETS, entryHint, entryProblem, fixRange, fmtMoney, formatAmou
 const BOOK_COLS = 8
 
 export default function CashFundPage() {
+  const write = useSubmitGuard()
   // Khoảng rỗng = để máy chủ chọn (30 ngày tới hôm nay) như lần mở trang cũ; ô ngày hiện khoảng máy chủ trả về.
   const [range, setRange] = useState<FundRange>({ from: '', to: '' })
   const q = useCashFund(range)
@@ -125,14 +127,14 @@ export default function CashFundPage() {
             </div>
             <BookSection s={s} />
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              <EntriesSection s={s} range={range} shown={shown} />
+              <EntriesSection s={s} range={range} shown={shown} write={write} />
               <VouchersSection s={s} />
             </div>
           </div>
         )}
       </PageState>
-      {s && <EntryDialog key={entryOpen ? 'open' : 'closed'} open={entryOpen} onOpenChange={setEntryOpen} s={s} range={range} shown={shown} />}
-      {s && <SettingsDialog key={settingsOpen ? 'open' : 'closed'} open={settingsOpen} onOpenChange={setSettingsOpen} s={s} range={range} shown={shown} />}
+      {s && <EntryDialog key={entryOpen ? 'open' : 'closed'} open={entryOpen} onOpenChange={setEntryOpen} s={s} range={range} shown={shown} write={write} />}
+      {s && <SettingsDialog key={settingsOpen ? 'open' : 'closed'} open={settingsOpen} onOpenChange={setSettingsOpen} s={s} range={range} shown={shown} write={write} />}
     </PageShell>
   )
 }
@@ -258,19 +260,20 @@ function Row({ children }: { children: ReactNode }) {
   return <li className="flex items-start justify-between gap-3 rounded-md border px-3 py-2">{children}</li>
 }
 
-function EntriesSection({ s, range, shown }: { s: CashFundState; range: FundRange; shown: FundRange }) {
+function EntriesSection({ s, range, shown, write }: { s: CashFundState; range: FundRange; shown: FundRange; write: ReturnType<typeof useSubmitGuard> }) {
   const del = useDeleteCashFundEntry(range, shown)
   const [pending, setPending] = useState<CashFundEntry | null>(null)
 
-  async function confirmDelete() {
+  function confirmDelete() {
     if (!pending) return
-    try {
-      await del.mutateAsync(pending.entry_id)
-      setPending(null)
-    } catch (e) {
-      setPending(null)
-      toast.error(e instanceof Error ? e.message : 'Không thực hiện được thao tác.')
-    }
+    void write.run(async () => {
+      try {
+        await del.mutateAsync(pending.entry_id)
+        setPending(null)
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Không thực hiện được thao tác.')
+      }
+    })
   }
 
   const rows = (list: CashFundEntry[]) => (
@@ -323,23 +326,23 @@ function EntriesSection({ s, range, shown }: { s: CashFundState; range: FundRang
           </>
         )}
       </div>
-      <AlertDialog open={pending !== null} onOpenChange={(o) => !o && !del.isPending && setPending(null)}>
+      <AlertDialog open={pending !== null} onOpenChange={(o) => !o && !write.isPending() && setPending(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Xoá khoản {pending?.entry_code}?</AlertDialogTitle>
             <AlertDialogDescription>Số dư quỹ sẽ được tính lại.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={del.isPending}>Hủy</AlertDialogCancel>
+            <AlertDialogCancel disabled={write.busy}>Hủy</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              disabled={del.isPending}
+              disabled={write.busy}
               onClick={(ev) => {
                 ev.preventDefault()
-                void confirmDelete()
+                confirmDelete()
               }}
             >
-              {del.isPending ? 'Đang xoá…' : 'Xoá'}
+              {write.busy ? 'Đang xoá…' : 'Xoá'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -381,9 +384,9 @@ function VouchersSection({ s }: { s: CashFundState }) {
   )
 }
 
-type DialogProps = { open: boolean; onOpenChange: (o: boolean) => void; s: CashFundState; range: FundRange; shown: FundRange }
+type DialogProps = { open: boolean; onOpenChange: (o: boolean) => void; s: CashFundState; range: FundRange; shown: FundRange; write: ReturnType<typeof useSubmitGuard> }
 
-function EntryDialog({ open, onOpenChange, s, range, shown }: DialogProps) {
+function EntryDialog({ open, onOpenChange, s, range, shown, write }: DialogProps) {
   const add = useAddCashFundEntry(range, shown)
   const [type, setType] = useState('company_float')
   const [amount, setAmount] = useState('')
@@ -392,22 +395,24 @@ function EntryDialog({ open, onOpenChange, s, range, shown }: DialogProps) {
   const [error, setError] = useState('')
   const hint = entryHint(type)
 
-  async function submit() {
+  function submit() {
     const n = parseAmount(amount)
     const bad = entryProblem(n)
     if (bad) return setError(bad)
     setError('')
-    try {
-      // Số trơn (không chấm nghìn) như trang cũ gửi — máy chủ lọc ký tự ngoài số / dấu chấm.
-      await add.mutateAsync({ entry_type: type, amount: String(n), entry_date: date, note })
-      onOpenChange(false)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không thực hiện được thao tác.')
-    }
+    void write.run(async () => {
+      try {
+        // Số trơn (không chấm nghìn) như trang cũ gửi — máy chủ lọc ký tự ngoài số / dấu chấm.
+        await add.mutateAsync({ entry_type: type, amount: String(n), entry_date: date, note })
+        onOpenChange(false)
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Không thực hiện được thao tác.')
+      }
+    })
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !add.isPending && onOpenChange(o)}>
+    <Dialog open={open} onOpenChange={(o) => !write.isPending() && onOpenChange(o)}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Ghi sổ quỹ</DialogTitle>
@@ -471,11 +476,11 @@ function EntryDialog({ open, onOpenChange, s, range, shown }: DialogProps) {
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={add.isPending}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={write.busy}>
             Hủy
           </Button>
-          <Button onClick={() => void submit()} disabled={add.isPending}>
-            {add.isPending ? 'Đang ghi...' : 'Ghi vào sổ'}
+          <Button onClick={submit} disabled={write.busy}>
+            {write.busy ? 'Đang ghi...' : 'Ghi vào sổ'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -483,25 +488,27 @@ function EntryDialog({ open, onOpenChange, s, range, shown }: DialogProps) {
   )
 }
 
-function SettingsDialog({ open, onOpenChange, s, range, shown }: DialogProps) {
+function SettingsDialog({ open, onOpenChange, s, range, shown, write }: DialogProps) {
   const save = useSaveCashFundSettings(range, shown)
   const [openDate, setOpenDate] = useState(s.open_date)
   const [alertAmount, setAlertAmount] = useState(() => Number(s.settings.alert_amount || 0).toLocaleString('vi-VN'))
   const [alertDays, setAlertDays] = useState(String(s.settings.alert_days || 3))
   const [error, setError] = useState('')
 
-  async function submit() {
+  function submit() {
     setError('')
-    try {
-      await save.mutateAsync({ open_date: openDate, alert_amount: String(parseAmount(alertAmount)), alert_days: String(alertDays || 3) })
-      onOpenChange(false)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không thực hiện được thao tác.')
-    }
+    void write.run(async () => {
+      try {
+        await save.mutateAsync({ open_date: openDate, alert_amount: String(parseAmount(alertAmount)), alert_days: String(alertDays || 3) })
+        onOpenChange(false)
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Không thực hiện được thao tác.')
+      }
+    })
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !save.isPending && onOpenChange(o)}>
+    <Dialog open={open} onOpenChange={(o) => !write.isPending() && onOpenChange(o)}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Cài đặt sổ quỹ</DialogTitle>
@@ -545,11 +552,11 @@ function SettingsDialog({ open, onOpenChange, s, range, shown }: DialogProps) {
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={save.isPending}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={write.busy}>
             Hủy
           </Button>
-          <Button onClick={() => void submit()} disabled={save.isPending}>
-            {save.isPending ? 'Đang lưu…' : 'Lưu'}
+          <Button onClick={submit} disabled={write.busy}>
+            {write.busy ? 'Đang lưu…' : 'Lưu'}
           </Button>
         </DialogFooter>
       </DialogContent>
