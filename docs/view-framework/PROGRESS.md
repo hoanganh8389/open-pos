@@ -1,8 +1,8 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-18
-- Mốc: 7e6323b0befbf1c7f3b74c4aab00a3f1ccb594df
-- Pha: 5
+- Mốc: 563eb8d16ebb931cfe430911a648b867c518fdb9
+- Pha: 3
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
@@ -13,7 +13,7 @@
 - E2E React: 59/59
 - E2E WP giả lập: 1/1
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Siết ranh giới API và Application State. Tách bootstrap và cấu hình phiên khỏi phụ thuộc API → app, rồi thêm cổng kiểm import và kiểm thử khởi động.
+- Tiếp theo: Kiểm kê 4 tệp legacy UNKNOWN theo loader và route WordPress. Bổ sung kiểm thử tương đương trước khi loại bỏ.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

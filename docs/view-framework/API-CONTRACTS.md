@@ -6,7 +6,7 @@ Chưa xác minh end-to-end với Open-Kế Toán. Các tham chiếu là ứng vi
 
 | ID | Phương thức và URL | Xác thực | Tham số và payload | Phản hồi | Vị trí gọi |
 |---|---|---|---|---|---|
-| POST /pos/auth/exchange | POST /pos/auth/exchange | Không khai báo | inline | 200 AuthTokens, 422 Error | react/src/api/auth.ts:15, react/src/api/auth.ts:21, react/src/app/boot.ts:10 |
+| POST /pos/auth/exchange | POST /pos/auth/exchange | Không khai báo | inline | 200 AuthTokens, 422 Error | react/src/api/auth.ts:15, react/src/api/auth.ts:21, react/src/infrastructure/posBoot.ts:10 |
 | POST /pos/auth/refresh | POST /pos/auth/refresh | Không khai báo | inline | 200 inline, 401 Error | react/src/api/client.ts:253, react/src/mocks/handlers/group-b/auth.ts:49 |
 | GET /pos/bootstrap | GET /pos/bootstrap | bearer | branch, lastSale, lastReturn | 200 BootstrapEnvelope, 401 Error | react/src/api/client.ts:127, react/src/api/client.ts:134, react/src/api/hooks/index.ts:23 |
 | POST /pos/sequences/reserve | POST /pos/sequences/reserve | bearer | IdempotencyKey, inline | 200 inline, 422 Error | react/src/api/client.ts:127, react/src/api/client.ts:136, react/src/api/client.ts:144 |

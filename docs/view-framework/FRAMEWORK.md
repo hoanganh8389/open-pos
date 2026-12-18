@@ -78,3 +78,7 @@ Phiếu chuyển tiền trên danh sách và trang tạo dùng chung TransferFor
 ## Ghi Sổ quỹ · 18/12/2026
 
 Sổ quỹ dùng một useSubmitGuard cho ghi thu chi, xóa bút toán và lưu cài đặt. Hộp thoại giữ bản nháp khi lỗi. Hộp xác nhận xóa giữ bút toán đã chọn để thử lại. React Query dùng dữ liệu trả về để cập nhật số dư của kỳ đang xem.
+
+## Bootstrap, cấu hình WordPress và bán dự phòng · 18/12/2026
+
+Application State chứa useBootstrap, các quyền đọc từ bootstrap và trạng thái bán dự phòng. Infrastructure sở hữu hợp đồng cấu hình và menu từ vỏ WordPress. API dùng cấu hình trực tiếp từ Infrastructure. Cổng kiểm từ chối đường import ngược từ API và Infrastructure tới Application State, app hoặc feature.

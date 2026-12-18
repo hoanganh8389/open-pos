@@ -22,7 +22,9 @@ Dùng mã hiện có trong react/packages/pos-core/src/errors.ts và ApiError c�
 | POS-VIEW-08 | Ghi Sổ quỹ, P1 | Giữ dữ liệu khi máy chủ từ chối | Khóa đồng bộ khi ghi thu chi, xóa bút toán và lưu cài đặt. CashFundPage.test.tsx kiểm số yêu cầu, thử lại và số dư. |
 
 | POS-TRACE-01 | Phản hồi đơn sai | BAD_RESPONSE cần mã yêu cầu | Giữ X-Request-Id hợp lệ xuyên bước kiểm tra đơn. Bỏ ID sai định dạng. src/api/response.test.ts |
-| POS-STATE-01 | Bootstrap | HTTP hoặc IndexedDB trả dữ liệu sau đổi phạm vi phiên | Kiểm tra lại chi nhánh và người dùng trước khi cập nhật. src/app/useBootstrap.test.tsx |
+| POS-STATE-01 | Bootstrap | HTTP hoặc IndexedDB trả dữ liệu sau đổi phạm vi phiên | Kiểm tra lại chi nhánh và người dùng trước khi cập nhật. src/application/useBootstrap.test.tsx |
 | POS-CHK-01 | Xác nhận thanh toán | Hai sự kiện cùng lượt gửi hai POST với hai khóa trên baseline | Dùng khóa gửi đồng bộ và giữ attempt hiện tại. e2e/checkout.spec.ts |
 
 Khi gặp lại, đọc bảng này và AUDIT.md trước khi sửa. Chạy ca tái hiện, kiểm tra cả thành công và thất bại, ghi nguyên nhân và kết quả vào CHANGELOG.md. Log PHP dùng functions/class-tgs-pos-jsonl-log.php. Không cài thêm hệ thống thu thập log.
+
+POS-ARCH-01 · Cổng import ngăn API và Infrastructure lấy trạng thái từ app hoặc feature. useBootstrap.test.tsx tiếp tục kiểm phiên đổi trong lúc tải, và wp-shell.spec.ts kiểm khởi tạo lại phiên từ vỏ WordPress.
