@@ -220,3 +220,7 @@ Nguồn 7809012d29e9b8c9fddb26567cf7f03a25f04754. Bộ nạp plugin trên WordPr
 ## Mạng trình duyệt khung hẹp · 18/12/2026
 
 Nguồn b267b3898f08019f41ecd005010c2a3350793756. Ca WordPress E2E mới chạy ở 390 × 844, chọn quà thành công, có script POS tải được và không yêu cầu bốn URL legacy. Ba ca Node xác minh biên origin, số liệu đối chứng và đầu ra chỉ chứa số đếm. Cổng local đạt TypeScript, ESLint, kiến trúc, OpenAPI, Vitest 1250/1250, Playwright 59/59, WordPress E2E 2/2, loader WordPress 5/5, REST multisite 268/268, build hybrid và ZIP. Trình duyệt dùng vỏ WP giả lập. Không xóa tệp hoặc tăng điểm legacy.
+
+## Xác minh gói phát hành và khôi phục · 18/12/2026
+
+Nguồn e59e84c71732d269b3a2f27592566bbae3d86d8c. Ba ca kiểm tra ZIP đạt, gồm từ chối asset và chunk bị thiếu. Giải nén bản trước, cài bản mới trong thư mục thử nghiệm, khôi phục và đối chiếu từng hàm băm. Vitest 1250/1250, Playwright React 59/59, WordPress E2E 2/2, kiểm tra loader 5/5, REST multisite 268/268, hybrid build, manifest, ZIP và khôi phục bản trước.
