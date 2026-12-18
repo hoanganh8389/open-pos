@@ -30,3 +30,5 @@ Khi gặp lại, đọc bảng này và AUDIT.md trước khi sửa. Chạy ca t
 POS-ARCH-01 · Cổng import ngăn API và Infrastructure lấy trạng thái từ app hoặc feature. useBootstrap.test.tsx tiếp tục kiểm phiên đổi trong lúc tải, và wp-shell.spec.ts kiểm khởi tạo lại phiên từ vỏ WordPress.
 
 POS-BUILD-01 · ZIP thiếu asset hoặc chunk được tham chiếu bị từ chối. Test-PosRelease.Tests.ps1 kiểm hai tình huống lỗi và khôi phục bản trước.
+
+POS-ROUTE-01 · Route iframe giữ tham số khi chuyển lên trang chính. SalesReportPage.test.tsx xác minh kỳ lọc được đưa vào truy vấn.
