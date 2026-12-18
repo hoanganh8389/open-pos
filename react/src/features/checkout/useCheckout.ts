@@ -9,6 +9,7 @@ import { submitOrder, type SubmitOrderResult } from '@/api/orders'
 import type { Bootstrap, CreateOrderResult, Order, OrderDraft, PaymentDraft, ReturnOrder } from '@/api/types'
 import { shipCollectAmount, tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
 import { flushCart, useCart } from '@/features/cart/store'
+import { posBranchScope } from '@/infrastructure/posBranchScope'
 import { markCatalogOutdated } from '@/features/catalog/useCatalog'
 import type { PricedTab } from '@/features/promotions/pricing'
 import { isPromoLimitError } from '@/features/promotions/promoLimits'
@@ -88,7 +89,10 @@ export function useCheckout(nameOf: (sku: string) => string) {
         endCheckoutAttempt(tabId)
         // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D5): máy chủ chặn vì hết hạn mức → tải lại hạn mức, giỏ tự tính lại khuyến mại (đóng góp).
         if (isPromoLimitError(f.code, err instanceof ApiError ? err.details : undefined)) void queryClient.invalidateQueries({ queryKey: ['promo-limits'] })
-        if (f.code === 'PRICE_CHANGED') void markCatalogOutdated().then(() => queryClient.invalidateQueries({ queryKey: ['catalog'] }))
+        if (f.code === 'PRICE_CHANGED') {
+          const catalog = posBranchScope(scope[1])
+          void markCatalogOutdated(catalog).then(() => queryClient.invalidateQueries({ queryKey: ['catalog', 'snapshot', catalog] }))
+        }
       }
       setFailure(f)
     } finally {

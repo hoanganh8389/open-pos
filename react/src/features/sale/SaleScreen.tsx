@@ -1,3 +1,5 @@
+import { useSession } from '@/api/session'
+import { posBranchScope } from '@/infrastructure/posBranchScope'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -76,8 +78,10 @@ export default function SaleScreen() {
   const queryClient = useQueryClient()
   // Tồn mới nhất máy đã biết (ô tìm / bảng hàng tải về, làm mới 30 giây): kiểm thêm vượt tồn không phải hỏi mạng.
   const cachedAvailable = (sku: string) => {
+    const branch = posBranchScope(useSession.getState().branchCode)
+    if (!branch) return undefined
     let best: { at: number; available: number } | undefined
-    for (const q of queryClient.getQueryCache().findAll({ queryKey: ['stock'] })) {
+    for (const q of queryClient.getQueryCache().findAll({ queryKey: ['stock', branch] })) {
       const hit = (q.state.data as StockLevel[] | undefined)?.find((x) => x.sku === sku)
       if (hit && (!best || q.state.dataUpdatedAt > best.at)) best = { at: q.state.dataUpdatedAt, available: hit.available }
     }

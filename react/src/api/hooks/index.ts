@@ -1,3 +1,5 @@
+import { useSession } from '@/api/session'
+import { posBranchScope } from '@/infrastructure/posBranchScope'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, KETOAN_MODULE, api } from '../client'
 import { submitOrder } from '../orders'
@@ -107,12 +109,13 @@ export function usePromoLimits(branch: string | undefined, enabled: boolean) {
 }
 
 export function useCatalogSearch(q: string) {
+  const branch = useSession(s => posBranchScope(s.branchCode))
   const term = q.trim()
   return useQuery({
-    queryKey: ['catalog', 'search', term],
+    queryKey: ['catalog', 'search', branch, term],
     queryFn: ({ signal }) => api.get<Product[]>('/pos/catalog/search', { q: term }, signal),
-    enabled: term.length > 0,
-    placeholderData: keepPreviousData,
+    enabled: branch !== null && term.length > 0,
+    placeholderData: (previous, query) => query?.queryKey[2] === branch ? previous : undefined,
     staleTime: 60_000,
   })
 }
@@ -133,13 +136,14 @@ export function useCustomerSearch(q: string) {
 
 // [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-028: scope 'gift' = tồn ở kho quà (KKM) của cửa hàng (máy chủ trả tồn kho bán khi chưa khai kho quà) (đóng góp)
 export function useStock(skus: readonly string[], scope: 'sale' | 'gift' = 'sale') {
+  const branch = useSession(s => posBranchScope(s.branchCode))
   const key = [...skus].sort().join(',')
   return useQuery({
-    queryKey: ['stock', key, scope],
+    queryKey: ['stock', branch, key, scope],
     queryFn: ({ signal }) => api.get<StockLevel[]>('/pos/stock', { skus: key, ...(scope === 'gift' ? { scope } : {}) }, signal),
-    enabled: skus.length > 0,
+    enabled: branch !== null && skus.length > 0,
     // Giỏ đổi → danh sách mã đổi → khoá query mới: giữ số cũ trong lúc tải, không nhảy về "chưa biết tồn".
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, query) => query?.queryKey[1] === branch ? previous : undefined,
     refetchInterval: 30_000,
   })
 }
