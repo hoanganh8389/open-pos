@@ -1,1 +1,0 @@
-import{j as e}from"./client-O0o0FJPA.js";import{i as t}from"./orders-D88sBq8U.js";function n(n){return n??e?.branchCode??(t?`shop1`:null)}function r(t){let r=n(t);return r?JSON.stringify([e?.blogId??null,r.toUpperCase()]):null}export{r as t};
