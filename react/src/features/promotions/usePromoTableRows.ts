@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { useBootstrap, useStock } from '@/api/hooks'
+import { useStock } from '@/api/hooks'
+import { useBootstrap } from '@/application/useBootstrap'
 import type { Product } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { coreRows, legacyRows, type PromoTableRow } from './promoTable'

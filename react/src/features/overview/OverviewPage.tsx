@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
-import { useBootstrap } from '@/api/hooks'
+import { useBootstrap } from '@/application/useBootstrap'
 import { useDashboard } from '@/api/hooks/backoffice'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { localBusinessDate } from '@/features/checkout/checkout'

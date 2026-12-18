@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { formatVnd, parseVnd, uuidv7 } from '@tgs/pos-core'
-import { useBootstrap } from '@/api/hooks'
+import { useBootstrap } from '@/application/useBootstrap'
 import { useCollectOrderDebt } from '@/api/hooks/debt'
 import { useSession } from '@/api/session'
 import type { Order } from '@/api/types'

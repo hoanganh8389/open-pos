@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Navigate } from 'react-router-dom'
-import { useFeatures } from '@/api/hooks'
+import { useFeatures } from '@/application/useBootstrap'
 import { pageTabs, useCurrentPageTab } from '@/features/sale/legacy/pageTabs'
 import TaxStatusPage from './TaxStatusPage'
 

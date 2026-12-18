@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/api/client'
-import { useBootstrap } from '@/api/hooks'
+import { useBootstrap } from '@/application/useBootstrap'
 import type { CatalogSnapshot } from '@/api/types'
 import { posDb } from '@/core/db'
 import { loadCatalog, readCatalog } from './catalogCache'

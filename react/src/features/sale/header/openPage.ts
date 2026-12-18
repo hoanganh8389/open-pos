@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { REACT_ROUTE_BY_HASH, SALES_TAB, pageTabs, type ReactRoute } from '../legacy/pageTabs'
-import { headerData } from './headerData'
+import { headerData } from '@/infrastructure/posHeader'
 
 // [2026-11-25 Võ Hoàng] Mở trang con từ màn bán như mục menu: trong vỏ WP (có thanh tab trang) thì thành TAB ngay trên màn bán,
 // giỏ hàng nằm sẵn phía sau; chạy ngoài vỏ WP (dev, e2e — không có thanh tab) hoặc đang mở riêng một màn (/pos/orders…) thì

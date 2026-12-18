@@ -1,5 +1,5 @@
 import type { ApiErrorBody } from '@tgs/pos-core'
-import { BOOT, type WebsiteCodeSeq } from '@/app/boot'
+import { BOOT, type WebsiteCodeSeq } from '@/infrastructure/posBoot'
 import { messageFor } from '@/core/messages/vi'
 import { getDeviceId, useSession } from './session'
 import type { ApiEnvelope, AuthTokens, PageMeta } from './types'

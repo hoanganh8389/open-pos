@@ -1,0 +1,65 @@
+// Thông tin trang vỏ WP truyền cho SPA (tgs_pos/includes/class-tgs-pos-react-shell.php, docs 04 §3).
+// Chạy bằng `npm run dev` / bản demo thì không có, dùng giá trị theo `base` của Vite.
+
+import type { PosHeaderData } from './posHeader'
+
+export type PosBoot = {
+  /** Gốc đường dẫn của router, ví dụ /pos. */
+  basename: string
+  apiBase?: string
+  /** Vé SSO HMAC sống 60 giây, đổi lấy phiên ở `POST /pos/auth/exchange`. */
+  ticket?: string | null
+  branchCode?: string | null
+  /** Gốc REST của WP (cổng thanh toán QR…), ví dụ /wp-json/. */
+  wpRest?: string
+  /** Nonce `wp_rest` cho REST WP gọi bằng cookie đăng nhập. */
+  wpNonce?: string
+  /** admin-ajax.php của WP (plugin hoá đơn Viettel dùng AJAX của POS cũ). */
+  ajaxUrl?: string
+  /** Nonce `tgs_pos_nonce` cho các AJAX đó. */
+  posNonce?: string
+  /** NT-BH-034: nonce `tmd_pos_nonce` (AJAX tra mã số thuế, báo bill Zalo của tgs_pos). */
+  tmdNonce?: string
+  /** NT-BH-034: blog hiện tại (multisite) — plugin Viettel nhảy đúng site trước khi tra hoá đơn. */
+  blogId?: number
+  /** NT-BH-034: shop có plugin hoá đơn Viettel → tự mở màn "Khách xuất hoá đơn" sau khi thanh toán (như POS cũ). */
+  einvoice?: boolean
+  /**
+   * NT-BH-078: trang xem / tải hoá đơn điện tử của website shop (plugin Viettel, vd https://shop/hoa-don/). Có → bill chính in QR
+   * `<trang>?d=<mã đơn>`; không có (plugin chưa có trang) → không in QR.
+   */
+  einvoiceLookupUrl?: string | null
+  /** Service worker của fake API, phải nằm dưới `basename` để điều khiển được trang. */
+  mockWorker?: string
+  /** Khung giống màn POS cũ (15/11/2026): lớp giao diện shop (Mèo Thần Tài…), tên shop / nhân viên. */
+  shellClass?: string
+  storeName?: string
+  cashierName?: string
+  /** [2026-11-25 Võ Hoàng] Khối đầu trang (logo, menu chức năng theo quyền / trang của shop, thẻ nhân viên) — React dựng (features/sale/header). */
+  header?: PosHeaderData
+  /** Ô "Lý do xuất" — danh sách màn cũ (TGS_POS_Export_Reason::options). */
+  exportReasons?: { code: string; label: string }[]
+  /** Trang cũ của WP mở từ màn bán (Quản lý giao dịch thanh toán…). */
+  legacyUrls?: { payments?: string }
+  /**
+   * NT-BH-027 (18/11/2026): số cuối bộ đếm chế độ 'bt' của shop ở website (TGS_POS_Sale_Code::bt_last_numbers) — mã shop, số phiếu
+   * bán cuối (shop mới 9999), số phiếu hoàn cuối (shop mới 0). Máy bán gửi kèm bootstrap / xin dải số (api/client.ts withWebsiteLast);
+   * kế toán chỉ nâng bộ đếm lên ≥ số này → số đầu trên React nối tiếp website. Không có / lỗi đọc: null.
+   */
+  codeSeq?: WebsiteCodeSeq | null
+}
+
+/** Số cuối bộ đếm 'bt' của shop ở website (trang vỏ WP đưa). */
+export type WebsiteCodeSeq = { shop: string; sale: number; return: number }
+
+declare global {
+  interface Window {
+    __POS_BOOT__?: PosBoot
+  }
+}
+
+export const BOOT: PosBoot | undefined = typeof window === 'undefined' ? undefined : window.__POS_BOOT__
+
+export const ROUTER_BASENAME: string = BOOT?.basename ?? (import.meta.env.BASE_URL.replace(/\/$/, '') || '/')
+
+export const MOCK_WORKER_URL: string = BOOT?.mockWorker ?? `${ROUTER_BASENAME.replace(/\/$/, '')}/mockServiceWorker.js`

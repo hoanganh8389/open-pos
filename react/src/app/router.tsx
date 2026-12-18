@@ -1,6 +1,6 @@
 import { lazy } from 'react'
 import { Navigate, createBrowserRouter } from 'react-router-dom'
-import { ROUTER_BASENAME as basename } from './boot'
+import { ROUTER_BASENAME as basename } from '@/infrastructure/posBoot'
 import { NotFound, RootLayout } from './shell/RootLayout'
 import { RouteError } from './shell/RouteError'
 

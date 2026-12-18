@@ -1,4 +1,4 @@
-import { BOOT } from '@/app/boot'
+import { BOOT } from '@/infrastructure/posBoot'
 import { CORE_BASE, KETOAN_MODULE, api, setReauth } from './client'
 import { WP_REST } from './qrGateway'
 import { useSession } from './session'

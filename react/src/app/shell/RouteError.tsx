@@ -2,7 +2,7 @@
 // Lỗi do vừa cập nhật bản POS (tệp màn cũ không còn) → báo "Đã có bản mới, đang tải lại…" và tự tải lại một lần.
 // Lỗi khác → câu tiếng Việt dễ hiểu + nút Tải lại / Về màn bán; chi tiết kỹ thuật thu gọn cho người hỗ trợ xem.
 import { useRouteError } from 'react-router-dom'
-import { ROUTER_BASENAME } from '@/app/boot'
+import { ROUTER_BASENAME } from '@/infrastructure/posBoot'
 import { isStaleChunkError, reloadForNewVersion } from '@/app/staleChunk'
 import { Button } from '@/components/ui/button'
 

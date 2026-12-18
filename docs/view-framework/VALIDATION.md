@@ -208,3 +208,7 @@ Nguồn a40f60f7602efa5b159258e5742db81e7bd3caac. 20/20 ca quỹ liên quan và 
 ## Ghi Sổ quỹ · 18/12/2026
 
 Nguồn 7e6323b0befbf1c7f3b74c4aab00a3f1ccb594df. Vitest 20/20 ca quỹ liên quan và 1250/1250 đầy đủ. Ba luồng ghi kiểm số yêu cầu khi nhấn liên tiếp. Ghi thu tăng 300.000 đồng, xóa khoản chi tăng 150.000 đồng, đổi ngưỡng cảnh báo giữ nguyên số dư. Ca lỗi giữ dữ liệu để thử lại. TypeScript, ESLint, kiến trúc, fingerprint OpenAPI, Playwright React 59/59, WordPress 1/1, REST multisite 268/268, build hybrid, manifest và ZIP đạt. ARCH-6 tăng một điểm dựa trên kiểm thử khóa ghi và số dư. Đối soát staging còn chờ.
+
+## Ranh giới bootstrap · 18/12/2026
+
+Nguồn 563eb8d16ebb931cfe430911a648b867c518fdb9. 30/30 ca liên quan, 314 module, 0 chu trình, 124 thao tác API gốc và fingerprint OpenAPI. Một import kiểm chứng tạm thời API → Application State bị cổng từ chối. TypeScript, ESLint, Vitest 1250/1250, Playwright React 59/59, WordPress 1/1, REST multisite 268/268, build hybrid, manifest và ZIP đạt. ARCH-1 tăng một điểm cho việc bỏ phụ thuộc API → app. ARCH-3 tăng một điểm cho cổng import được kiểm chứng và lint bao phủ Application State.

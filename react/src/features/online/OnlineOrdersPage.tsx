@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
 import { ApiError, api } from '@/api/client'
-import { useBootstrap } from '@/api/hooks'
+import { useBootstrap } from '@/application/useBootstrap'
 import {
   ONLINE_MANUAL_SOURCE, useCancelOnline, useCreateOnline, useOnlineComplaint, useOnlineDetail, useOnlineFile, useOnlineNotice, useOnlineOrders, useOnlineRequest,
   useOnlineStatus, useRescheduleOnline, type CancelKind, type OnlineComplaint, type OnlineDetail, type OnlineFilter, type OnlineOrder, type OnlineStatus,

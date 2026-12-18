@@ -1,5 +1,5 @@
 // [2026-11-25 Võ Hoàng] Lời gọi REST WP (tgs-pos/v1) dùng chung cho các màn sau bán thay trang cũ (đóng góp)
-import { BOOT } from '@/app/boot'
+import { BOOT } from '@/infrastructure/posBoot'
 import { ApiError } from './client'
 import type { components } from './schema'
 

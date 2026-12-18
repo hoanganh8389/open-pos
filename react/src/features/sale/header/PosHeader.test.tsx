@@ -8,7 +8,7 @@ import type { Bootstrap } from '@/api/types'
 import { SaleCustomerBlock } from '../parts/SaleCustomerBlock'
 import { SaleToolbar } from '../parts/SaleToolbar'
 import { SALES_TAB, pageTabs } from '../legacy/pageTabs'
-import type { PosHeaderData } from './headerData'
+import type { PosHeaderData } from '@/infrastructure/posHeader'
 import { PosHeader } from './PosHeader'
 import { useBackToSale } from './openPage'
 

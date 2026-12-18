@@ -6,7 +6,7 @@ import { CollectOrderDebtDialog } from './CollectOrderDebtDialog'
 import { debtCustomerId, orderDebtRemaining } from './orderDebt'
 
 const mutate = vi.fn()
-vi.mock('@/api/hooks', () => ({
+vi.mock('@/application/useBootstrap', () => ({
   useBootstrap: () => ({
     data: {
       paymentMethods: [

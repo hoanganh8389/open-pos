@@ -4,7 +4,7 @@ import { pageTabs } from '../legacy/pageTabs'
 import { MenuIcon } from './MenuIcon'
 import { openMenuItem } from './openPage'
 import { useKeepInViewport } from './keepInViewport'
-import type { HeaderMenuGroup, HeaderMenuItem, PosHeaderData } from './headerData'
+import type { HeaderMenuGroup, HeaderMenuItem, PosHeaderData } from '@/infrastructure/posHeader'
 
 // [2026-11-25 Võ Hoàng] Khối đầu trang màn bán dựng bằng React (thay HTML partial màn cũ chèn nguyên khối): logo, tên shop, thanh
 // menu chức năng, thẻ nhân viên. Dữ liệu từ vỏ WP (BOOT.header — cùng hàm dựng menu của POS cũ); DOM + lớp CSS y màn cũ

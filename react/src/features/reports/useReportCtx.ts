@@ -1,4 +1,4 @@
-import { useBootstrap } from '@/api/hooks'
+import { useBootstrap } from '@/application/useBootstrap'
 
 /**
  * Chi nhánh đang mở (bootstrap) — nhãn ở thanh lọc. Số liệu, tên nhóm hàng, hình thức thanh toán do máy chủ trả sẵn trong báo cáo

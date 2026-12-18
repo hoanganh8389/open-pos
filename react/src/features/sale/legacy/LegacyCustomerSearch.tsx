@@ -1,7 +1,8 @@
 import { useDeferredValue, useState, type KeyboardEvent, type Ref } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { isFullPhone, normalizePhone } from '@tgs/pos-core'
-import { useCustomerSearch, useFeatures } from '@/api/hooks'
+import { useCustomerSearch } from '@/api/hooks'
+import { useFeatures } from '@/application/useBootstrap'
 import { checkNewCustomer } from '@/api/hooks/backoffice'
 import type { Customer } from '@/api/types'
 import { toCartCustomer, type AddCustomerResult } from '@/api/customerGateway'
@@ -9,7 +10,7 @@ import { AddCustomerDialog } from '@/features/customer/AddCustomerDialog'
 import { isLocked } from '@/features/cart/cartLogic'
 import { useActiveTab, useCart } from '@/features/cart/store'
 import { PosButton, PosField, PosIconButton, PosInput, PosLabel } from '@/shared/ui/pos'
-import { useFallback } from '@/features/fallback/store'
+import { useFallback } from '@/application/fallbackStore'
 import { useOpenPage } from '../header/openPage'
 
 // Ô "Khách hàng" giống màn POS cũ (.pos-compact-customer-search + .pos-compact-customer-dropdown): gõ SĐT / tên → danh sách;

@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { useFeatures } from '@/api/hooks'
+import { useFeatures } from '@/application/useBootstrap'
 import { cn } from '@/lib/utils'
 
 // Menu các màn React. Thứ tự theo menu POS cũ (bán hàng trước, rồi tra cứu, cuối là chốt ca).
