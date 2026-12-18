@@ -17,3 +17,7 @@ Capture each applicable flow from initial navigation with the browser cache disa
 | tgs-pos-lot-handler.js | b610de15 enqueued it in include/class-tmdpos-init.php with dependencies jquery and tmdpos-ajax. The current loader no longer matches that filename. |
 
 All four retain UNKNOWN pending representative browser captures and confirmation of external consumers. No legacy assets were removed.
+
+## WordPress sandbox coverage · 18/12/2026
+
+Run `php tests/test-legacy-script-loader.php` from an installed plugin on disposable WordPress. On multisite, WP_BLOG selects the site (default 2). The harness ran five scenarios: POS, Stock Card, Stock Max Existing, Payment Transactions and POS Admin. Each scenario requires a known POS script to be present and checks the four exact script paths in the queue and resolved dependencies. All five passed. The local sibling scanner uses its own plugin URL and differs in SHA-256 from the POS copy. The gift fragment supplies object methods and is not a standalone browser script. External callbacks, inline loaders and browser/device flows still require representative HAR evidence.

@@ -212,3 +212,7 @@ Nguồn 7e6323b0befbf1c7f3b74c4aab00a3f1ccb594df. Vitest 20/20 ca quỹ liên qu
 ## Ranh giới bootstrap · 18/12/2026
 
 Nguồn 563eb8d16ebb931cfe430911a648b867c518fdb9. 30/30 ca liên quan, 314 module, 0 chu trình, 124 thao tác API gốc và fingerprint OpenAPI. Một import kiểm chứng tạm thời API → Application State bị cổng từ chối. TypeScript, ESLint, Vitest 1250/1250, Playwright React 59/59, WordPress 1/1, REST multisite 268/268, build hybrid, manifest và ZIP đạt. ARCH-1 tăng một điểm cho việc bỏ phụ thuộc API → app. ARCH-3 tăng một điểm cho cổng import được kiểm chứng và lint bao phủ Application State.
+
+## Hàng đợi script legacy · 18/12/2026
+
+Nguồn 7809012d29e9b8c9fddb26567cf7f03a25f04754. Bộ nạp plugin trên WordPress multisite chạy 5/5 ca có đối chứng dương. Không có bốn URL script POS cần truy vết trong hàng đợi của các ca. Hai ca bộ đọc HAR đạt. TypeScript, ESLint, kiến trúc, OpenAPI, Vitest 1250/1250, Playwright 59/59, WordPress E2E 1/1, REST multisite 268/268, hybrid build và ZIP đạt. Bốn tệp vẫn UNKNOWN vì phạm vi này chỉ kiểm callback enqueue của plugin và phụ thuộc WordPress. Không loại bỏ tệp.

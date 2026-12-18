@@ -1,8 +1,8 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-18
-- Mốc: 563eb8d16ebb931cfe430911a648b867c518fdb9
-- Pha: 3
+- Mốc: 7809012d29e9b8c9fddb26567cf7f03a25f04754
+- Pha: 1
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
@@ -13,7 +13,7 @@
 - E2E React: 59/59
 - E2E WP giả lập: 1/1
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Kiểm kê 4 tệp legacy UNKNOWN theo loader và route WordPress. Bổ sung kiểm thử tương đương trước khi loại bỏ.
+- Tiếp theo: Thu HAR đã loại dữ liệu nhạy cảm cho POS hẹp, camera, chọn lô, chọn quà và trang quản trị, rồi đối chiếu từng URL tệp.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 
