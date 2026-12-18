@@ -7,17 +7,19 @@ import { loadBootSnapshot, saveBootSnapshot } from '@/infrastructure/bootSnapsho
 import { BOOT } from '@/infrastructure/posBoot'
 import { useFallback } from './fallbackStore'
 
-async function fetchBootstrap(signal: AbortSignal) {
-  const session = useSession.getState()
-  const branch = session.branchCode ?? BOOT?.branchCode ?? null
-  const user = session.user?.id
+export function bootstrapKey(session = useSession.getState()) {
+  return ['bootstrap', session.branchCode ?? BOOT?.branchCode ?? null, session.user?.id ?? null] as const
+}
+
+async function fetchBootstrap([, branch, user]: ReturnType<typeof bootstrapKey>, signal: AbortSignal) {
   const assertScope = () => {
     signal.throwIfAborted()
     const current = useSession.getState()
-    if ((current.branchCode ?? BOOT?.branchCode ?? null) !== branch || current.user?.id !== user) {
+    if ((current.branchCode ?? BOOT?.branchCode ?? null) !== branch || (current.user?.id ?? null) !== user) {
       throw new DOMException('Bootstrap session changed', 'AbortError')
     }
   }
+  assertScope()
   const day = localBusinessDate()
   let data: Bootstrap
   try {
@@ -38,11 +40,14 @@ async function fetchBootstrap(signal: AbortSignal) {
 }
 
 export function useBootstrap() {
+  const branch = useSession((s) => s.branchCode)
+  const user = useSession((s) => s.user?.id)
+  const queryKey = ['bootstrap', branch ?? BOOT?.branchCode ?? null, user ?? null] as const
   return useQuery({
-    queryKey: ['bootstrap'],
+    queryKey,
     // branch: module pos của kế toán chưa đọc được header X-Branch (D-MP-8) nên gửi thêm ở query; API giả bỏ qua.
     // [2026-12-01 01:25 PM Võ Hoàng] NT-BH-077 (L1): tải được thì lưu bản xuống máy; lỗi mạng / hết phiên → bản cùng ngày + bật dự phòng.
-    queryFn: ({ signal }) => fetchBootstrap(signal),
+    queryFn: ({ queryKey, signal }) => fetchBootstrap(queryKey, signal),
     staleTime: Infinity,
     // [2026-12-12 Võ Hoàng] Không nối được máy chủ: tự thử lại định kỳ và ngay khi có mạng lại → nối được là dòng báo
     // "Không kết nối được máy chủ" tự tắt, danh mục kiểm lại phiên bản (trước đây thử 2 lần rồi thôi, treo tới khi tải lại trang) (đóng góp)

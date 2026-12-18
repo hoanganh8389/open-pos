@@ -1,3 +1,4 @@
+import { directPosCalls, undocumentedCalls } from './check-pos-call-sites.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fingerprint } from './check-api-contract.mjs'
@@ -28,4 +29,20 @@ test('detects a changed required header on an existing route', () => {
 })
 test('detects drift in a referenced response schema', () => {
   assert.notEqual(fingerprint(spec), fingerprint(spec.replace('type: string', 'type: number')))
+})
+
+test('matches direct POS calls by HTTP method and parameterized path', () => {
+  const calls = directPosCalls(`
+    api.get('/pos/stock/others', params)
+    api.post(\`/pos/orders/\${encodeURIComponent(order.id)}/qr/confirm\`, body)
+    api.get('/pos/orders')
+    api.get('/auth/wp-sso')
+    api.get(dynamicPath)
+  `, 'wrapper.ts')
+  assert.equal(calls.length, 3)
+  assert.deepEqual(undocumentedCalls(calls, {
+    '/pos/stock/others': { get: {} },
+    '/pos/orders/{orderId}/qr/confirm': { post: {} },
+    '/pos/orders': { post: {} },
+  }), [{ method: 'get', route: '/pos/orders' }])
 })

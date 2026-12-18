@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { fetchReportAll, REPORT_PATHS, useSalesLines } from '@/api/hooks/reports'
 import type { SalesLineRow } from '@/api/types'
 import { localBusinessDate } from '@/features/checkout/checkout'
@@ -22,7 +23,11 @@ import { useReportCtx } from './useReportCtx'
 
 export default function SalesReportPage() {
   const today = localBusinessDate()
-  const [range, setRange] = useState({ from: today, to: today })
+  const [params] = useSearchParams()
+  const [range, setRange] = useState(() => ({
+    from: params.get('from') ?? today,
+    to: params.get('to') ?? today,
+  }))
   const [kind, setKind] = useState<ReportKind>('sale')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)

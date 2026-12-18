@@ -1,3 +1,4 @@
+import { bootstrapKey } from '@/application/useBootstrap'
 // [2026-11-25 Võ Hoàng] Kiểm nút / hộp "Chuyển sang kho quà" trong hộp chọn quà (API giả coreKhoTransfer) (đóng góp)
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -67,7 +68,7 @@ const products = [
 
 function setup(gift: string | null = 'CN02-KKM') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  qc.setQueryData(['bootstrap'], { branch: { code: 'CN02', name: 'Shop 2' }, warehouses: { sale: 'CN02-K1', gift, giftIssue: null } })
+  qc.setQueryData(bootstrapKey(), { branch: { code: 'CN02', name: 'Shop 2' }, warehouses: { sale: 'CN02-K1', gift, giftIssue: null } })
   render(
     <QueryClientProvider client={qc}>
       <PromotionDialog open onOpenChange={() => {}} tab={tab} promos={promos} products={products} onProceed={() => {}} />

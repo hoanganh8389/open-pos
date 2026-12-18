@@ -28,7 +28,7 @@ export function FallbackBanner() {
   const probing = active && !manual && !queue.length
   useEffect(() => {
     if (!probing) return
-    const probe = () => void qc.refetchQueries({ queryKey: ['bootstrap'] })
+    const probe = () => void qc.refetchQueries({ queryKey: ['bootstrap'], type: 'active' })
     const t = setInterval(probe, PROBE_MS)
     window.addEventListener('online', probe)
     return () => {

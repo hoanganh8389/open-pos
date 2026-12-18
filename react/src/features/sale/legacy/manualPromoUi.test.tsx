@@ -1,3 +1,4 @@
+import { bootstrapKey } from '@/application/useBootstrap'
 // [2026-12-04 01:35 PM Võ Hoàng] NGHIEM-THU — NT-BH-087: giao diện quà tay / giảm tay / hạ quà — nút, ô xám theo quyền, hộp lý do bắt buộc (đóng góp)
 import type { ReactNode } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
@@ -30,7 +31,7 @@ const sua: CartProduct = { id: '237', sku: 'SUA500', name: 'Hộp sữa 500', un
 
 function wrapper(manualPromo: boolean | undefined) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  client.setQueryData(['bootstrap'], { minTotal: 0, ...(manualPromo === undefined ? {} : { manualPromo }) } as Partial<Bootstrap>)
+  client.setQueryData(bootstrapKey(), { minTotal: 0, ...(manualPromo === undefined ? {} : { manualPromo }) } as Partial<Bootstrap>)
   return ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
 }
 
