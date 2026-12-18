@@ -74,3 +74,7 @@ Xuất điều chỉnh và Đề nghị chuyển kho dùng useSubmitGuard để 
 ## Vòng đời lưu phiếu chuyển tiền · 17/12/2026
 
 Phiếu chuyển tiền trên danh sách và trang tạo dùng chung TransferForm và useSubmitGuard. Hộp thoại chặn đóng trong lúc lưu. Lỗi giữ bản nháp. Lưu thành công làm mới danh sách và sổ quỹ.
+
+## Ghi Sổ quỹ · 18/12/2026
+
+Sổ quỹ dùng một useSubmitGuard cho ghi thu chi, xóa bút toán và lưu cài đặt. Hộp thoại giữ bản nháp khi lỗi. Hộp xác nhận xóa giữ bút toán đã chọn để thử lại. React Query dùng dữ liệu trả về để cập nhật số dư của kỳ đang xem.

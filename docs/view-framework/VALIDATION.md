@@ -204,3 +204,7 @@ Nguồn 2a061e07ae20e0c2bde233b9a50c48c4708609c4. 39/39 ca kho liên quan và Vi
 ## Vòng đời lưu phiếu chuyển tiền · 17/12/2026
 
 Nguồn a40f60f7602efa5b159258e5742db81e7bd3caac. 20/20 ca quỹ liên quan và Vitest đầy đủ 1250/1250. Ca tích hợp kiểm hai sự kiện sinh một POST, chặn đóng, xử lý 422 mà vẫn giữ số tiền, chi nhánh và diễn giải, thử lại thành công và làm mới danh sách cùng sổ quỹ. Playwright React 59/59. TypeScript, ESLint, cổng kiến trúc, fingerprint OpenAPI, Playwright WP 1/1 và REST multisite 268/268 đạt. Build hybrid và manifest 137 mục đạt. ZIP 649 mục đã cài trong sandbox REST. ARCH-2 giữ điểm sau khi mở rộng phạm vi khóa lưu đã kiểm chứng. PH-5 còn các tình huống đóng form bẩn và xung đột phiên bản.
+
+## Ghi Sổ quỹ · 18/12/2026
+
+Nguồn 7e6323b0befbf1c7f3b74c4aab00a3f1ccb594df. Vitest 20/20 ca quỹ liên quan và 1250/1250 đầy đủ. Ba luồng ghi kiểm số yêu cầu khi nhấn liên tiếp. Ghi thu tăng 300.000 đồng, xóa khoản chi tăng 150.000 đồng, đổi ngưỡng cảnh báo giữ nguyên số dư. Ca lỗi giữ dữ liệu để thử lại. TypeScript, ESLint, kiến trúc, fingerprint OpenAPI, Playwright React 59/59, WordPress 1/1, REST multisite 268/268, build hybrid, manifest và ZIP đạt. ARCH-6 tăng một điểm dựa trên kiểm thử khóa ghi và số dư. Đối soát staging còn chờ.

@@ -30,7 +30,7 @@ Nguồn react/src/app/router.tsx. Bảng theo dõi màn cấp route. Dialog, She
 | transfer-log | TransferLogPage | react/src/features/khoChuyen/TransferLogPage.tsx | — | Đang kiểm kê |
 | transfer-requests | ChuyenKhoPage | react/src/features/khoChuyen/ChuyenKhoPage.tsx | Pagination | Đang kiểm kê |
 | internal-transfer-report | InternalTransferReportPage | react/src/features/khoChuyen/InternalTransferReportPage.tsx | Pagination, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
-| cash-fund | CashFundPage | react/src/features/quy/CashFundPage.tsx | — | Đang kiểm kê |
+| cash-fund | CashFundPage | react/src/features/quy/CashFundPage.tsx | useSubmitGuard | Ghi thu chi, xóa, cài đặt và đối chiếu số dư đã kiểm thử |
 | money-transfer | MoneyTransferPage | react/src/features/quy/MoneyTransferPage.tsx | useSubmitGuard | Form dùng chung. Luồng hộp thoại và làm mới sổ quỹ đã kiểm thử |
 | money-transfer-create | MoneyTransferCreatePage | react/src/features/quy/MoneyTransferCreatePage.tsx | useSubmitGuard | Form dùng chung. Luồng hộp thoại và làm mới sổ quỹ đã kiểm thử |
 | stock-report | StockReportPage | react/src/features/khoTonXuat/StockReportPage.tsx | GridSortHeader, lọc và tổng theo màn | Đang kiểm kê |
