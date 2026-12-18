@@ -1,5 +1,5 @@
 # Scoreboard
-2026-12-18 · Phase 1 · 7809012d29e9b8c9fddb26567cf7f03a25f04754 · hybrid · kiểm thử cục bộ
+2026-12-18 · Phase 1 · b267b3898f08019f41ecd005010c2a3350793756 · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72
@@ -14,7 +14,7 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 - API đã xác minh · Chưa đo
 - Vitest · 100.0% · 1250/1250
 - E2E React · 100.0% · 59/59
-- E2E WP giả lập · 100.0% · 1/1
+- E2E WP giả lập · 100.0% · 2/2
 - REST multisite · 100.0% · 268/268
 - CI/CD · Cục bộ đạt · GitHub Actions bị chặn do billing
 
@@ -31,4 +31,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Thu HAR đã loại dữ liệu nhạy cảm cho POS hẹp, camera, chọn lô, chọn quà và trang quản trị, rồi đối chiếu từng URL tệp.
+Thu bản tổng hợp từ thiết bị thật cho camera, chọn lô và chọn quà. Song song kiểm các ứng viên legacy có route React tương ứng.

@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test'
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
-import { SKU, payCash, rows, scan, waitShift } from '../e2e/helpers'
+import { summarizeLegacyCapture } from '../../tools/trace-legacy-scripts.mjs'
+import { SKU, giftRows, openPromo, payCash, rows, scan, waitShift } from '../e2e/helpers'
 
 // Bản build (`npm run build`) chạy trong vỏ WP: server nhỏ ở đây làm đúng việc của
 // tgs_pos/includes/class-tgs-pos-react-shell.php — mọi /pos/* trả cùng một trang vỏ có
@@ -11,7 +12,7 @@ import { SKU, payCash, rows, scan, waitShift } from '../e2e/helpers'
 
 const PORT = 5181
 const DIST = path.resolve('dist')
-const ASSET_BASE = '/wp-content/plugins/tgs_pos_react/dist/'
+const ASSET_BASE = '/wp-content/plugins/tgs_pos/react/dist/'
 const TYPES: Record<string, string> = { '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' }
 
 /** Vé cùng khuôn PHP ký: base64url(JSON) . base64url(HMAC). Fake không kiểm chữ ký. */
@@ -85,4 +86,28 @@ test('mở đường cũ /pos/sale trong vỏ WP: chuyển về màn bán /pos, 
   await expect(rows(page)).toHaveCount(1)
   await expect(await payCash(page)).toBeVisible()
   expect(errors).toEqual([])
+})
+
+test('narrow WordPress shell selects a gift without requesting unresolved POS scripts', async ({ page }) => {
+  const origin = 'http://localhost:' + PORT
+  const plugin = '/wp-content/plugins/tgs_pos/'
+  const entries: { request: { url: string }; response: { status: number } }[] = []
+  await page.setViewportSize({ width: 390, height: 844 })
+  page.on('response', (response) => {
+    const url = new URL(response.url())
+    if (url.origin !== origin || !url.pathname.startsWith(plugin)) return
+    entries.push({ request: { url: url.origin + url.pathname }, response: { status: response.status() } })
+  })
+
+  await page.goto(origin + '/pos/sale')
+  await expect(page.getByRole('combobox', { name: 'Tìm sản phẩm' })).toBeEnabled({ timeout: 30_000 })
+  await waitShift(page)
+  await scan(page, SKU.biomil800)
+  await openPromo(page)
+  await page.getByRole('region', { name: 'Khuyến mãi' }).getByRole('checkbox', { name: /Mua 2 Biomil 400g hoặc 1 Biomil 800g tặng/ }).check()
+  await expect(giftRows(page)).toContainText('100045001Z')
+
+  const report = summarizeLegacyCapture({ log: { entries } }, plugin, origin)
+  expect(report.loadedPluginScripts).toBeGreaterThan(0)
+  expect(report.assets.map((asset) => asset.statuses)).toEqual([{}, {}, {}, {}])
 })

@@ -1,7 +1,7 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-18
-- Mốc: 7809012d29e9b8c9fddb26567cf7f03a25f04754
+- Mốc: b267b3898f08019f41ecd005010c2a3350793756
 - Pha: 1
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
@@ -11,9 +11,9 @@
 - Vitest: 1250/1250
 - REST multisite: 268/268
 - E2E React: 59/59
-- E2E WP giả lập: 1/1
+- E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Thu HAR đã loại dữ liệu nhạy cảm cho POS hẹp, camera, chọn lô, chọn quà và trang quản trị, rồi đối chiếu từng URL tệp.
+- Tiếp theo: Thu bản tổng hợp từ thiết bị thật cho camera, chọn lô và chọn quà. Song song kiểm các ứng viên legacy có route React tương ứng.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

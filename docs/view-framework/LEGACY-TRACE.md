@@ -21,3 +21,11 @@ All four retain UNKNOWN pending representative browser captures and confirmation
 ## WordPress sandbox coverage · 18/12/2026
 
 Run `php tests/test-legacy-script-loader.php` from an installed plugin on disposable WordPress. On multisite, WP_BLOG selects the site (default 2). The harness ran five scenarios: POS, Stock Card, Stock Max Existing, Payment Transactions and POS Admin. Each scenario requires a known POS script to be present and checks the four exact script paths in the queue and resolved dependencies. All five passed. The local sibling scanner uses its own plugin URL and differs in SHA-256 from the POS copy. The gift fragment supplies object methods and is not a standalone browser script. External callbacks, inline loaders and browser/device flows still require representative HAR evidence.
+
+## Origin-scoped browser evidence · 18/12/2026
+
+Run the command below on the machine that captured a sanitized HAR. Keep the capture local and share only the aggregate JSON. The origin must match the site under test. Use a fresh capture with cache disabled for each flow and record the flow and device separately.
+
+    node tools/trace-legacy-scripts.mjs capture.har /wp-content/plugins/tgs_pos/ https://pos-sandbox.example
+
+A scoped report requires at least one plugin JavaScript response with status 200 or 304, then reports request statuses for the four exact target paths on that origin. A 404 still proves a request was attempted. A no-match result applies only to that capture. The narrow-shell Playwright run recorded successful gift selection and no matching requests. Real camera, lot selection, external plugin loaders and on-device routes remain pending.
