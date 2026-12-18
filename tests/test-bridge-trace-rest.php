@@ -11,7 +11,7 @@ if (!is_file($root . '/wp-load.php')) {
 }
 ob_start();
 require $root . '/wp-load.php';
-ob_end_clean();
+ob_clean();
 
 $server = rest_get_server();
 $server->register_route('tgs-pos/v1', '/tgs-pos/v1/trace-fixture', [[
@@ -61,3 +61,4 @@ $request->set_header('X-Request-Id', $id);
 $existing = new WP_REST_Response([], 200, ['x-request-id' => 'upstream-id']);
 verify_trace('existing response ID preserved', trace_header(apply_filters('rest_post_dispatch', $existing, $server, $request)) === 'upstream-id');
 echo "8 PASS, 0 FAIL\n";
+ob_end_flush();
