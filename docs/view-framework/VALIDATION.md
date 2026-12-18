@@ -216,3 +216,7 @@ Nguồn 563eb8d16ebb931cfe430911a648b867c518fdb9. 30/30 ca liên quan, 314 modul
 ## Hàng đợi script legacy · 18/12/2026
 
 Nguồn 7809012d29e9b8c9fddb26567cf7f03a25f04754. Bộ nạp plugin trên WordPress multisite chạy 5/5 ca có đối chứng dương. Không có bốn URL script POS cần truy vết trong hàng đợi của các ca. Hai ca bộ đọc HAR đạt. TypeScript, ESLint, kiến trúc, OpenAPI, Vitest 1250/1250, Playwright 59/59, WordPress E2E 1/1, REST multisite 268/268, hybrid build và ZIP đạt. Bốn tệp vẫn UNKNOWN vì phạm vi này chỉ kiểm callback enqueue của plugin và phụ thuộc WordPress. Không loại bỏ tệp.
+
+## Mạng trình duyệt khung hẹp · 18/12/2026
+
+Nguồn b267b3898f08019f41ecd005010c2a3350793756. Ca WordPress E2E mới chạy ở 390 × 844, chọn quà thành công, có script POS tải được và không yêu cầu bốn URL legacy. Ba ca Node xác minh biên origin, số liệu đối chứng và đầu ra chỉ chứa số đếm. Cổng local đạt TypeScript, ESLint, kiến trúc, OpenAPI, Vitest 1250/1250, Playwright 59/59, WordPress E2E 2/2, loader WordPress 5/5, REST multisite 268/268, build hybrid và ZIP. Trình duyệt dùng vỏ WP giả lập. Không xóa tệp hoặc tăng điểm legacy.
