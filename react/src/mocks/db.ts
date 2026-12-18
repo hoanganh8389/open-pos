@@ -1,6 +1,7 @@
 // Kho dữ liệu của fake API, giữ trong bộ nhớ. Tạo đơn xong thì tồn, danh sách đơn
 // đều thấy thay đổi. Tải lại trang là về dữ liệu ban đầu (chưa lưu IndexedDB, docs 13 §1).
 import type { BranchRef, LoyaltyVoucherDto, Order, PaymentMethod, Product, PromotionPolicy, ReturnApprovalRequest, ReturnOrder, SessionUser, ShiftReport } from '@/api/types'
+import { DEMO_BRANCH_CODE, DEMO_USER_ID } from '@/infrastructure/demoIdentity'
 import { fakeCustomers } from './fakeCustomers'
 import { seedLedgers, seedVouchers } from './fakeLoyalty'
 import { FAKE_PROMOTIONS } from './fakePromotions'
@@ -11,8 +12,8 @@ import stockFixture from './fixtures/stock.json'
 import { resetShopVouchers } from './fakeShopVouchers'
 import type { PromoLimit } from '@/features/promotions/promoLimits'
 
-export const BRANCH = { code: 'shop1', name: 'Shop 1 (dữ liệu giả)', no: '001' }
-export const FAKE_USER = { id: 'u-fake-1', name: 'Thu ngân (giả)', roles: ['cashier'] }
+export const BRANCH = { code: DEMO_BRANCH_CODE, name: 'Shop 1 (dữ liệu giả)', no: '001' }
+export const FAKE_USER = { id: DEMO_USER_ID, name: 'Thu ngân (giả)', roles: ['cashier'] }
 export const MIN_TOTAL = 1000
 
 /**

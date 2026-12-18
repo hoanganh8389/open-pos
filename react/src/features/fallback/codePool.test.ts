@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { posDb } from '@/core/db'
 import { POOL_LOW, POOL_SIZE, livePool, mergePool, needMore, useCodePool } from './codePool'
-import { loadBootSnapshot, saveBootSnapshot, usableBoot } from '@/infrastructure/bootSnapshot'
+import { loadBootSnapshot, saveBootSnapshot } from '@/infrastructure/bootSnapshot'
 import type { Bootstrap } from '@/api/types'
 
 // [2026-12-01 02:15 PM Võ Hoàng] NT-BH-077 (L4 dải số thật, L1 thông tin ca bán lưu máy) (đóng góp)
@@ -42,18 +42,24 @@ describe('NT-BH-077 L4 — dải số phiếu thật giữ trên máy', () => {
 
 describe('NT-BH-077 L1 — thông tin ca bán lưu máy', () => {
   const boot = { branch: { code: 'CN02', name: 'Shop 2' }, openShift: { id: 's1' } } as unknown as Bootstrap
-  it('chỉ dùng bản cùng ngày bán, cùng cửa hàng', () => {
-    const s = { branch: 'CN02', day: '2026-12-01', savedAt: 0, data: boot }
-    expect(usableBoot(s, 'CN02', '2026-12-01')).toBe(boot)
-    expect(usableBoot(s, 'cn02', '2026-12-01')).toBe(boot)
-    expect(usableBoot(s, null, '2026-12-01')).toBe(boot)
-    expect(usableBoot(s, 'CN02', '2026-12-02')).toBeNull()
-    expect(usableBoot(s, 'CN03', '2026-12-01')).toBeNull()
+  const scope = { branch: 'CN02', user: 'operator-a', wordpress: '2:5' }
+
+  it('restores the same WordPress operator after reload and isolates branches, users and sites', async () => {
+    await saveBootSnapshot(scope, boot, '2026-12-01')
+    expect(await loadBootSnapshot(scope, '2026-12-01')).toEqual(boot)
+    expect(await loadBootSnapshot({ ...scope, user: null }, '2026-12-01')).toEqual(boot)
+    expect(await loadBootSnapshot({ ...scope, branch: 'cn02' }, '2026-12-01')).toEqual(boot)
+    expect(await loadBootSnapshot({ ...scope, user: 'operator-b' }, '2026-12-01')).toBeNull()
+    expect(await loadBootSnapshot({ ...scope, branch: 'CN03' }, '2026-12-01')).toBeNull()
+    expect(await loadBootSnapshot({ ...scope, user: null, wordpress: '3:5' }, '2026-12-01')).toBeNull()
+    expect(await loadBootSnapshot({ ...scope, user: null, wordpress: '2:6' }, '2026-12-01')).toBeNull()
+    expect(await loadBootSnapshot(scope, '2026-12-02')).toBeNull()
   })
 
-  it('lưu rồi đọc lại (F5 lúc kế toán mất)', async () => {
-    await saveBootSnapshot(boot, '2026-12-01')
-    expect(await loadBootSnapshot('CN02', '2026-12-01')).toEqual(boot)
-    expect(await loadBootSnapshot('CN02', '2026-12-02')).toBeNull()
+  it('rejects ownerless snapshots and responses from another branch', async () => {
+    await saveBootSnapshot({ ...scope, branch: 'CN03' }, boot, '2026-12-01')
+    expect(await loadBootSnapshot({ ...scope, branch: 'CN03' }, '2026-12-01')).toBeNull()
+    await saveBootSnapshot({ ...scope, user: null, wordpress: null }, boot, '2026-12-01')
+    expect(await loadBootSnapshot({ ...scope, user: null, wordpress: null }, '2026-12-01')).toBeNull()
   })
 })

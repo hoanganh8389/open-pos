@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/api/client', () => ({ ApiError: class extends Error {}, api: { get: mocks.get } }))
+vi.mock('@/infrastructure/posBoot', () => ({ BOOT: { branchCode: 'SHOP-A', blogId: 12, wpUserId: 34 } }))
 vi.mock('@/infrastructure/bootSnapshot', () => ({ loadBootSnapshot: mocks.load, saveBootSnapshot: mocks.save }))
 vi.mock('./fallbackStore', () => ({
   useFallback: { getState: () => ({ active: false, setActive: mocks.setActive, noteSuccess: mocks.noteSuccess }) },
@@ -70,7 +71,7 @@ it('continues to publish and save the current branch response', async () => {
   mocks.get.mockResolvedValueOnce(current)
   const { result } = bootstrap()
   await waitFor(() => expect(result.current.data).toEqual(current))
-  expect(mocks.save).toHaveBeenCalledOnce()
+  expect(mocks.save).toHaveBeenCalledExactlyOnceWith({ branch: 'SHOP-A', user: 'cashier', wordpress: '12:34' }, current, expect.any(String))
   expect(mocks.noteSuccess).toHaveBeenCalledOnce()
 })
 
@@ -83,4 +84,15 @@ it('loads fresh permissions when another operator signs into the same branch', a
   expect(result.current.data).toBeUndefined()
   await act(async () => other.resolve({ manualPromo: false }))
   await waitFor(() => expect(result.current.data?.manualPromo).toBe(false))
+})
+
+it('recovers the WordPress operator snapshot before the accounting session is restored', async () => {
+  useSession.getState().signOut()
+  const current = { branch: { code: 'SHOP-A' } }
+  mocks.get.mockRejectedValueOnce(new Error('offline'))
+  mocks.load.mockResolvedValueOnce(current)
+  const { result } = bootstrap()
+  await waitFor(() => expect(result.current.data).toEqual(current))
+  expect(mocks.load).toHaveBeenCalledExactlyOnceWith({ branch: 'SHOP-A', user: null, wordpress: '12:34' }, expect.any(String))
+  expect(mocks.setActive).toHaveBeenCalledExactlyOnceWith(true)
 })

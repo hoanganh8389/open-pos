@@ -22,6 +22,7 @@ export type PosBoot = {
   tmdNonce?: string
   /** NT-BH-034: blog hiện tại (multisite) — plugin Viettel nhảy đúng site trước khi tra hoá đơn. */
   blogId?: number
+  wpUserId?: number
   /** NT-BH-034: shop có plugin hoá đơn Viettel → tự mở màn "Khách xuất hoá đơn" sau khi thanh toán (như POS cũ). */
   einvoice?: boolean
   /**

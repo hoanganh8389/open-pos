@@ -38,3 +38,5 @@ POS-STATE-02 · Bootstrap cache không dùng lại quyền của nhân viên tr�
 POS-CONTRACT-01 · Cổng OpenAPI từ chối lời gọi /pos trực tiếp thiếu method hoặc route tương ứng. Dự thảo hóa đơn là phần schema tùy chọn.
 
 POS-TRACE-02 · Bridge WordPress giữ X-Request-Id hợp lệ trên phản hồi POS. REST client giữ ID cùng mã lỗi và dữ liệu chi tiết.
+
+POS-STATE-03 · Snapshot bootstrap không chuyển sang site, chi nhánh hoặc người dùng khác. codePool.test.ts kiểm phạm vi trên IndexedDB và useBootstrap.test.tsx kiểm khôi phục trước khi có phiên kế toán. checkout.spec.ts kiểm bản demo khởi động khi mất mạng.
