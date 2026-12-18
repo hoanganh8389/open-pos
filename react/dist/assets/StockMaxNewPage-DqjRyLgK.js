@@ -1,1 +1,0 @@
-import{k as e}from"./button-BYVVyYNK.js";import{r as t,t as n}from"./MaxRequestScreen-Dlz-P5ga.js";var r=e();function i(){return(0,r.jsx)(n,{kind:`new_item`,title:`Đăng ký tồn max cho sản phẩm mới`,legacy:(0,r.jsx)(t,{})})}export{i as default};

@@ -4,7 +4,7 @@ import { useSession } from '@/api/session'
 import type { Bootstrap } from '@/api/types'
 import { localBusinessDate } from '@/core/businessDate'
 import { loadBootSnapshot, saveBootSnapshot } from '@/infrastructure/bootSnapshot'
-import { DEMO_BRANCH_CODE, DEMO_USER_ID } from '@/infrastructure/demoIdentity'
+import { DEMO_BRANCH_CODE, DEMO_USER_ID, IS_STANDALONE_DEMO } from '@/infrastructure/demoIdentity'
 import { BOOT } from '@/infrastructure/posBoot'
 import { useFallback } from './fallbackStore'
 
@@ -23,11 +23,9 @@ async function fetchBootstrap([, branch, user]: ReturnType<typeof bootstrapKey>,
   assertScope()
   const day = localBusinessDate()
   const wordpress = BOOT?.wpUserId && BOOT.blogId ? String(BOOT.blogId) + ':' + BOOT.wpUserId : null
-  const standaloneDemo = !BOOT && (import.meta.env.VITE_API_MODE ?? 'mock') === 'mock'
-    && !import.meta.env.VITE_API_REAL && !import.meta.env.VITE_API_BASE
   const scope = {
-    branch: branch ?? (standaloneDemo ? DEMO_BRANCH_CODE : null),
-    user: user ?? (standaloneDemo ? DEMO_USER_ID : null),
+    branch: branch ?? (IS_STANDALONE_DEMO ? DEMO_BRANCH_CODE : null),
+    user: user ?? (IS_STANDALONE_DEMO ? DEMO_USER_ID : null),
     wordpress,
   }
   let data: Bootstrap

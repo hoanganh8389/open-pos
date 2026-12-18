@@ -5,15 +5,15 @@ import type { PosDb } from '@/core/db'
 // tìm được hàng (chế độ dự phòng, docs 16 §3.3). Chỉ tải lại khi phiên bản bootstrap báo khác bản đang lưu.
 // TODO: khi API thật có /pos/catalog/changes thì kéo phần thay đổi thay vì tải lại cả danh mục.
 
-const KEY = 'catalog.snapshot'
+const storageKey = (scope: string) => 'catalog.snapshot:v2:' + scope
 
 type Stored = CatalogSnapshot & { savedAt: number }
 
 /** network: vừa tải từ server; cache: bản lưu đúng phiên bản; stale: bản lưu cũ vì không tải được. */
 export type CatalogResult = CatalogSnapshot & { source: 'network' | 'cache' | 'stale'; savedAt: number }
 
-export async function readCatalog(db: PosDb): Promise<Stored | null> {
-  const row = await db.kv.get(KEY)
+export async function readCatalog(db: PosDb, scope: string): Promise<Stored | null> {
+  const row = await db.kv.get(storageKey(scope))
   return (row?.value as Stored | undefined) ?? null
 }
 
@@ -23,34 +23,47 @@ export async function readCatalog(db: PosDb): Promise<Stored | null> {
  */
 export async function loadCatalog(
   db: PosDb,
+  scope: string,
   knownVersion: string | undefined,
   fetchSnapshot: () => Promise<CatalogSnapshot>,
   now: () => number = Date.now,
+  signal?: AbortSignal,
 ): Promise<CatalogResult> {
   let cached: Stored | null = null
   try {
-    cached = await readCatalog(db)
+    cached = await readCatalog(db, scope)
   } catch {
     // IndexedDB bị chặn: coi như chưa có bản lưu.
   }
   // Bản lưu trước khi có ô Biến thể / Gửi lên thuế (mã số cha – con, 10/11) thì tải lại dù cùng phiên bản: thiếu ô thì
   // hàng Nội bộ bị tính giá thường và bill Z tách sai. Tải không được thì vẫn dùng tạm (stale).
+  signal?.throwIfAborted()
+  const key = storageKey(scope)
   const shapeOk = !cached || cached.items.length === 0 || 'sendTax' in cached.items[0]!
   if (cached && shapeOk && knownVersion === undefined) return { ...cached, source: 'cache' }
   if (cached && shapeOk && cached.version === knownVersion) {
     // [2026-12-12 Võ Hoàng] Máy chủ vừa xác nhận bản lưu còn đúng phiên bản → ghi giờ đồng bộ (savedAt = lần cuối khớp máy chủ),
     // để dòng báo mất mạng hiện giờ đồng bộ gần nhất chứ không phải ngày danh mục đổi lần cuối (đóng góp)
     const synced: Stored = { ...cached, savedAt: now() }
-    await db.kv.put({ key: KEY, value: synced }).catch(() => undefined)
+    await db.kv.put({ key, value: synced }).catch(() => undefined)
     return { ...synced, source: 'cache' }
   }
   try {
     const fresh = await fetchSnapshot()
+    signal?.throwIfAborted()
     const stored: Stored = { ...fresh, savedAt: now() }
-    await db.kv.put({ key: KEY, value: stored }).catch(() => undefined)
+    await db.kv.put({ key, value: stored }).catch(() => undefined)
     return { ...stored, source: 'network' }
   } catch (err) {
+    signal?.throwIfAborted()
     if (cached) return { ...cached, source: 'stale' }
     throw err
   }
+}
+
+export async function invalidateStoredCatalog(db: PosDb, scope: string): Promise<void> {
+  await db.transaction('rw', db.kv, async () => {
+    const cached = await readCatalog(db, scope)
+    if (cached) await db.kv.put({ key: storageKey(scope), value: { ...cached, version: '' } })
+  }).catch(() => undefined)
 }
