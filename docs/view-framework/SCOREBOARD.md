@@ -1,5 +1,5 @@
 # Scoreboard
-2026-12-18 · Phase 3 · 563eb8d16ebb931cfe430911a648b867c518fdb9 · hybrid · kiểm thử cục bộ
+2026-12-18 · Phase 1 · 7809012d29e9b8c9fddb26567cf7f03a25f04754 · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72
@@ -31,4 +31,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Kiểm kê 4 tệp legacy UNKNOWN theo loader và route WordPress. Bổ sung kiểm thử tương đương trước khi loại bỏ.
+Thu HAR đã loại dữ liệu nhạy cảm cho POS hẹp, camera, chọn lô, chọn quà và trang quản trị, rồi đối chiếu từng URL tệp.
