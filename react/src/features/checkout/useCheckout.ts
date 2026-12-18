@@ -14,7 +14,7 @@ import { markCatalogOutdated } from '@/features/catalog/useCatalog'
 import type { PricedTab } from '@/features/promotions/pricing'
 import { isPromoLimitError } from '@/features/promotions/promoLimits'
 import { buildLocalOrder } from '@/features/fallback/localOrder'
-import { saveToWp, useFallback } from '@/application/fallbackStore'
+import { canMirrorFallback, currentFallbackScope, saveToWp, useFallback } from '@/application/fallbackStore'
 import { POOL_WARN, useCodePool } from '@/features/fallback/codePool'
 import { buildDraft, classifyFailure, localBusinessDate, precheck, type CheckoutFailure } from './checkout'
 
@@ -48,6 +48,10 @@ export function useCheckout(nameOf: (sku: string) => string) {
     // vẫn có đúng key để hỏi lại server, không sinh đơn thứ hai.
     try {
       await flushCart()
+      if (draft.branchCode && posBranchScope(draft.branchCode) !== currentFallbackScope()) {
+        toast.error('Đơn đang chờ thuộc chi nhánh khác. Hãy mở đúng chi nhánh để gửi lại.')
+        return
+      }
       // Đổi hàng (#22): phiếu hoàn + đơn mới cùng một lần gửi; server ghi cả hai hoặc không ghi gì.
       const exchange = useCart.getState().tabs.find((t) => t.id === tabId)?.exchange
       const res: SubmitOrderResult = exchange
@@ -141,9 +145,10 @@ export function useCheckout(nameOf: (sku: string) => string) {
       priced,
       vouchers,
     )
-    if (fallback && priced) return void runCheckout(() => sellFallback(tab.id, key, draft, priced, tab.customer))
-    startCheckout(tab.id, key, draft, priced)
-    void runCheckout(() => send(tab.id, key, draft))
+    const scopedDraft = { ...draft, branchCode: data.branch.code }
+    if (fallback && priced) return void runCheckout(() => sellFallback(tab.id, key, scopedDraft, priced, tab.customer))
+    startCheckout(tab.id, key, scopedDraft, priced)
+    void runCheckout(() => send(tab.id, key, scopedDraft))
   }
 
   /**
@@ -159,11 +164,12 @@ export function useCheckout(nameOf: (sku: string) => string) {
     if (order.code.startsWith('DP')) toast.warning(`Hết số phiếu dự trữ: bill in mã tạm ${order.code} (đổi thành số thật khi gửi bù).`)
     else if (left <= POOL_WARN) toast.warning(`Còn ${left} số phiếu dự trữ trên máy.`)
     const queued = { ...draft, offlineCreatedAt: new Date().toISOString() }
-    await useFallback.getState().enqueue({ key, draft: queued, order, wpSaved: false, tries: 0, queuedAt: new Date().toISOString() })
+    const queueScope = draft.branchCode ? posBranchScope(draft.branchCode) : null
+    await useFallback.getState().enqueue({ key, draft: queued, order, wpSaved: false, tries: 0, queuedAt: new Date().toISOString() }, queueScope)
     const saleSourceName = data?.saleSources.find((x) => x.code === draft.saleSource)?.name ?? data?.saleSources[0]?.name
     const paymentNames = Object.fromEntries((data?.paymentMethods ?? []).map((m) => [m.code, m.name]))
-    const wpSaved = await saveToWp(order, { ...(saleSourceName ? { saleSourceName } : {}), paymentNames })
-    if (wpSaved) await useFallback.getState().enqueue({ key, draft: queued, order, wpSaved: true, tries: 0, queuedAt: new Date().toISOString() })
+    const wpSaved = canMirrorFallback(queueScope) && await saveToWp(order, { ...(saleSourceName ? { saleSourceName } : {}), paymentNames })
+    if (wpSaved) await useFallback.getState().markWpSaved(draft.id, queueScope)
     else toast.warning('Không ghi được đơn dự phòng về WP; đơn vẫn nằm ở hàng đợi trên máy.')
     resetTab(tabId)
     queryClient.setQueryData<Bootstrap>(scope, (b) => b && { ...b, reservedCodes: { sale: b.reservedCodes.sale.filter((c) => c !== order.code) } })
@@ -176,6 +182,9 @@ export function useCheckout(nameOf: (sku: string) => string) {
   function sellAttemptInFallback(tab: InvoiceTab, priced: PricedTab) {
     const attempt = tab.checkoutAttempt
     if (!attempt) return
+    if (!attempt.draft.branchCode || posBranchScope(attempt.draft.branchCode) !== currentFallbackScope()) {
+      return toast.error('Cần đối soát chi nhánh của đơn đang chờ trước khi chuyển sang bán dự phòng.')
+    }
     if (isPending()) return
     useFallback.getState().setActive(true)
     // NT-BH-077 (L2): bảng tính lưu lúc bấm thanh toán (không phải bảng tính hiện tại — khuyến mại có thể đã mất vì mất mạng).

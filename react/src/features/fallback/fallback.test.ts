@@ -1,5 +1,8 @@
+import 'fake-indexeddb/auto'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { CORE_VERSION, uuidv7 } from '@tgs/pos-core'
+import { useSession } from '@/api/session'
+import { posDb } from '@/core/db'
 import { exchangeTicket } from '@/api/auth'
 import { ApiError, api } from '@/api/client'
 import { einvoice } from '@/api/einvoice'
@@ -19,6 +22,7 @@ let boot: Bootstrap
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
 beforeEach(async () => {
+  await posDb.kv.clear()
   resetDb()
   setScenarios([])
   setLatency(0)
@@ -26,7 +30,10 @@ beforeEach(async () => {
   await exchangeTicket('test-ticket')
   boot = await api.get<Bootstrap>('/pos/bootstrap')
 })
-afterEach(() => server.resetHandlers())
+afterEach(() => {
+  server.resetHandlers()
+  server.events.removeAllListeners()
+})
 
 /** Hoá đơn đã tính (như màn bán): 2 dòng, một dòng giảm tay 5.000đ. */
 function sample(): { draft: OrderDraft; priced: PricedTab } {
@@ -124,4 +131,62 @@ describe('chế độ dự phòng', () => {
     expect(useFallback.getState().authExpired).toBe(true)
     expect(useFallback.getState().queue[0]!.tries).toBe(0)
   })
+})
+
+it('restores only the original branch queue and replays with the same key', async () => {
+  const { draft, priced } = sample()
+  const original = useSession.getState().branchCode!
+  const queued = { ...draft, branchCode: original, offlineCreatedAt: new Date().toISOString() }
+  const key = uuidv7()
+  await useFallback.getState().enqueue({ key, draft: queued, order: buildLocalOrder(queued, priced), wpSaved: false, tries: 0, queuedAt: queued.offlineCreatedAt })
+  const posted: string[] = []
+  server.events.on('request:start', ({ request }) => {
+    if (request.method === 'POST' && new URL(request.url).pathname.endsWith('/pos/orders')) {
+      posted.push(request.headers.get('Idempotency-Key') ?? '')
+    }
+  })
+
+  useSession.setState({ branchCode: 'OTHER-SHOP' })
+  await useFallback.getState().load()
+  expect(useFallback.getState().queue).toEqual([])
+  expect(await useFallback.getState().replay()).toMatchObject({ sent: 0, left: 0 })
+  expect(posted).toEqual([])
+
+  useSession.setState({ branchCode: original })
+  await useFallback.getState().load()
+  expect(useFallback.getState().queue[0]?.draft).toEqual(queued)
+  expect(await useFallback.getState().replay()).toMatchObject({ sent: 1, left: 0 })
+  expect(posted).toEqual([key])
+})
+
+it('retains unscoped old orders without replaying them under an assumed branch', async () => {
+  const { draft, priced } = sample()
+  const entry = { key: 'old-key', draft, order: buildLocalOrder(draft, priced), wpSaved: false, tries: 0, queuedAt: new Date().toISOString() }
+  await posDb.kv.put({ key: 'fallbackQueue', value: [entry] })
+  await useFallback.getState().load()
+  expect(useFallback.getState().legacyCount).toBe(1)
+  expect(await useFallback.getState().replay()).toMatchObject({ sent: 0 })
+  expect((await posDb.kv.get('fallbackQueue'))?.value).toEqual([entry])
+})
+
+it('stops a replay after the active branch switches and leaves the other order queued', async () => {
+  const first = sample()
+  const second = sample()
+  const original = useSession.getState().branchCode!
+  for (const { draft, priced } of [first, second]) {
+    const queued = { ...draft, branchCode: original, offlineCreatedAt: new Date().toISOString() }
+    await useFallback.getState().enqueue({ key: uuidv7(), draft: queued, order: buildLocalOrder(queued, priced), wpSaved: false, tries: 0, queuedAt: queued.offlineCreatedAt })
+  }
+  let writes = 0
+  server.events.on('request:start', ({ request }) => {
+    if (request.method !== 'POST' || !new URL(request.url).pathname.endsWith('/pos/orders')) return
+    writes++
+    useSession.setState({ branchCode: 'OTHER-SHOP' })
+  })
+
+  expect(await useFallback.getState().replay()).toMatchObject({ sent: 1, left: 1 })
+  expect(writes).toBe(1)
+  useSession.setState({ branchCode: original })
+  await useFallback.getState().load()
+  expect(useFallback.getState().queue.map(q => q.draft.id)).toEqual([second.draft.id])
 })
