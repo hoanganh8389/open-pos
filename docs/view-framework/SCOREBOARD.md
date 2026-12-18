@@ -1,5 +1,5 @@
 # Scoreboard
-2026-12-19 · Phase 3 · 3b70f8f0731b5c4c2426c8edcfd974f099ea1dc0 · hybrid · kiểm thử cục bộ
+2026-12-19 · Phase 3 · 520074222078bcfddf2f04d7de2beab8bd8d28ce · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72
@@ -31,4 +31,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Chuẩn bị đối soát từng đơn dự phòng còn thiếu chi nhánh bằng chứng từ POS và kế toán trong sandbox.
+Chạy đối soát với ba tệp xuất độc lập trong sandbox có dữ liệu được phép. Giữ các đơn chưa đủ bằng chứng để kiểm tra thủ công.

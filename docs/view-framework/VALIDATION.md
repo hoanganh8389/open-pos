@@ -252,3 +252,7 @@ Nguồn dc7f580da5c1f5c5d859a4cb42d921cfd0e6590c. Cache danh mục IndexedDB ph�
 ## Hàng đợi bán dự phòng · 19/12/2026
 
 Nguồn 3b70f8f0731b5c4c2426c8edcfd974f099ea1dc0. Hàng đợi theo site và chi nhánh. Đơn mới gắn mã chi nhánh trước khi lưu và gửi. Khi đổi chi nhánh giữa một lượt gửi bù, đơn được xác nhận cập nhật vào hàng đợi gốc và lượt không gửi các đơn tiếp theo. Ca MSW xác minh khóa idempotency gốc, dữ liệu còn lại và hàng đợi cũ chưa có phạm vi được giữ để đối soát. 46 ca liên quan, Vitest 1263/1263, Playwright 59/59, WordPress E2E 2/2, REST multisite 268/268, build hybrid, ZIP và khôi phục đạt. ARCH-8 tăng 1 điểm do kiểm tra phạm vi gửi bù cục bộ.
+
+## Đối soát đơn dự phòng cũ · 19/12/2026
+
+Nguồn 520074222078bcfddf2f04d7de2beab8bd8d28ce. 5/5 ca CLI và hàm thuần kiểm đơn đã ghi sổ, chờ, thiếu, trùng và sai tenant, chi nhánh, ngày hoặc tiền. CLI chỉ đọc và không in thông tin khách, khóa idempotency hoặc ID đơn. Tổng bộ Node 17/17. Vitest 1263/1263, E2E React 59/59, WordPress 2/2, REST 268/268, build, ZIP và khôi phục đạt. Điểm giữ nguyên vì chưa đối soát chứng từ thật trên staging.

@@ -1,7 +1,7 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-19
-- Mốc: 3b70f8f0731b5c4c2426c8edcfd974f099ea1dc0
+- Mốc: 520074222078bcfddf2f04d7de2beab8bd8d28ce
 - Pha: 3
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
@@ -13,7 +13,7 @@
 - E2E React: 59/59
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Chuẩn bị đối soát từng đơn dự phòng còn thiếu chi nhánh bằng chứng từ POS và kế toán trong sandbox.
+- Tiếp theo: Chạy đối soát với ba tệp xuất độc lập trong sandbox có dữ liệu được phép. Giữ các đơn chưa đủ bằng chứng để kiểm tra thủ công.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 
