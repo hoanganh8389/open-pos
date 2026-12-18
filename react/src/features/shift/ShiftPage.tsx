@@ -51,7 +51,7 @@ function useRefreshAfterShift() {
   // thấy ca mới (chỉ đánh dấu cũ thì màn bán còn đọc bản "chưa mở ca" tới khi tải xong).
   return async () => {
     for (const key of [['shift'], ['dashboard']]) void queryClient.invalidateQueries({ queryKey: key })
-    await queryClient.refetchQueries({ queryKey: ['bootstrap'] })
+    await queryClient.refetchQueries({ queryKey: ['bootstrap'], type: 'active' })
   }
 }
 

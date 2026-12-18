@@ -19,6 +19,7 @@ async function fetchBootstrap([, branch, user]: ReturnType<typeof bootstrapKey>,
       throw new DOMException('Bootstrap session changed', 'AbortError')
     }
   }
+  assertScope()
   const day = localBusinessDate()
   let data: Bootstrap
   try {
