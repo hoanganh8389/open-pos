@@ -32,3 +32,5 @@ POS-ARCH-01 · Cổng import ngăn API và Infrastructure lấy trạng thái t�
 POS-BUILD-01 · ZIP thiếu asset hoặc chunk được tham chiếu bị từ chối. Test-PosRelease.Tests.ps1 kiểm hai tình huống lỗi và khôi phục bản trước.
 
 POS-ROUTE-01 · Route iframe giữ tham số khi chuyển lên trang chính. SalesReportPage.test.tsx xác minh kỳ lọc được đưa vào truy vấn.
+
+POS-STATE-02 · Bootstrap cache không dùng lại quyền của nhân viên trước hoặc dữ liệu của chi nhánh trước khi đổi phiên. Snapshot ngoại tuyến vẫn theo phạm vi tách riêng.
