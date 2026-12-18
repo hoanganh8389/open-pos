@@ -29,6 +29,20 @@ if (!class_exists('TGS_POS_Ajax_Bridge_Done')) {
 
 final class TGS_POS_Ajax_Bridge
 {
+    /** Keep the request correlation ID when REST wraps the AJAX result. */
+    public static function forward_request_id($response, $server, $request)
+    {
+        if (strpos($request->get_route(), '/tgs-pos/v1/') !== 0) {
+            return $response;
+        }
+        $id = $request->get_header('X-Request-Id');
+        if (is_string($id) && preg_match('/\A[A-Za-z0-9._:-]{1,96}\z/', $id)
+            && !isset(array_change_key_case($response->get_headers())['x-request-id'])) {
+            $response->header('X-Request-Id', $id);
+        }
+        return $response;
+    }
+
     /** @var int|null Mã HTTP handler đặt qua status_header() lần gọi đang chạy. */
     private static $status = null;
     /** @var string|null Nội dung đã in lúc handler gọi wp_die lần đầu. */

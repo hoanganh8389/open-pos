@@ -324,6 +324,7 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ketoan-orders-rest.php';
     // [2026-11-25 Võ Hoàng] Màn React thay trang cũ: giao dịch thanh toán, kiểm tra gửi thuế (+ hoá đơn Viettel qua REST), cấu hình QR (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ajax-bridge.php';
+    add_filter('rest_post_dispatch', ['TGS_POS_Ajax_Bridge', 'forward_request_id'], 10, 3);
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-payment-transactions-gateway.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-einvoice-rest.php';
     // [2026-11-25 Võ Hoàng] Màn React "Kiểm tra gửi thuế": gửi lại, tra số, đền bù, HĐ thay thế, ngày HĐ, điều chỉnh hoàn, nhật ký CQT (đóng góp)
