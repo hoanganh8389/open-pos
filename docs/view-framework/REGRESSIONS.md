@@ -36,3 +36,5 @@ POS-ROUTE-01 · Route iframe giữ tham số khi chuyển lên trang chính. Sal
 POS-STATE-02 · Bootstrap cache không dùng lại quyền của nhân viên trước hoặc dữ liệu của chi nhánh trước khi đổi phiên. Snapshot ngoại tuyến vẫn theo phạm vi tách riêng.
 
 POS-CONTRACT-01 · Cổng OpenAPI từ chối lời gọi /pos trực tiếp thiếu method hoặc route tương ứng. Dự thảo hóa đơn là phần schema tùy chọn.
+
+POS-TRACE-02 · Bridge WordPress giữ X-Request-Id hợp lệ trên phản hồi POS. REST client giữ ID cùng mã lỗi và dữ liệu chi tiết.
