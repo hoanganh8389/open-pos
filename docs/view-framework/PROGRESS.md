@@ -1,19 +1,19 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-18
-- Mốc: b267b3898f08019f41ecd005010c2a3350793756
+- Mốc: 4a1fc0cfdac50713ebb7c0b58d2cb5de5a59a486
 - Pha: 1
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: ?
 - API đã xác minh: ?
-- Vitest: 1250/1250
+- Vitest: 1251/1251
 - REST multisite: 268/268
 - E2E React: 59/59
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Thu bản tổng hợp từ thiết bị thật cho camera, chọn lô và chọn quà. Song song kiểm các ứng viên legacy có route React tương ứng.
+- Tiếp theo: Xác minh phân vùng dữ liệu bootstrap theo chi nhánh và nhân viên.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

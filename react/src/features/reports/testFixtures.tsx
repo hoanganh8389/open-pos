@@ -53,10 +53,10 @@ export function seed(orders: Order[], returns: ReturnOrder[] = []) {
   for (const r of returns) db.returns.set(r.id, r)
 }
 
-export function renderPage(node: ReactNode) {
+export function renderPage(node: ReactNode, path = '/') {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter>{node}</MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>
     </QueryClientProvider>,
   )
 }

@@ -284,17 +284,19 @@ ol { padding-left: 20px; line-height: 1.6; }
             && strpos(wp_normalize_path($template), wp_normalize_path(TMDPOS_PLUGIN_PATH . 'templates/')) === 0) {
             $route  = self::legacy_route($template);
             $target = home_url('/pos/' . ($route !== null ? $route . '/' : ''));
+            $query = isset($_SERVER['QUERY_STRING']) ? (string) $_SERVER['QUERY_STRING'] : '';
+            $target .= $query !== '' ? '?' . $query : '';
             $embedded = isset($_GET['compact_embed']) || (isset($_SERVER['HTTP_SEC_FETCH_DEST']) && $_SERVER['HTTP_SEC_FETCH_DEST'] === 'iframe');
             nocache_headers();
             if ($embedded) {
                 status_header(410);
                 header('Content-Type: text/html; charset=utf-8');
+                $target = remove_query_arg('compact_embed', $target);
                 echo '<!doctype html><meta charset="utf-8"><p style="font-family:sans-serif;padding:24px">Màn cũ đã bỏ — '
                     . '<a href="' . esc_url($target) . '" target="_top">mở màn mới</a>.</p>';
                 exit;
             }
-            $query = isset($_SERVER['QUERY_STRING']) ? (string) $_SERVER['QUERY_STRING'] : '';
-            wp_safe_redirect($target . ($query !== '' ? '?' . $query : ''), 302);
+            wp_safe_redirect($target, 302);
             exit;
         }
         // Trang cũ mở trong tab của máy bán React (khung iframe, ?compact_embed=1 — 16/11/2026, H1): giữ trang cũ, không chuyển
