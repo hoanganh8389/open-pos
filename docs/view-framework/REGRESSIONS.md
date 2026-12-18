@@ -44,3 +44,5 @@ POS-STATE-03 · Snapshot bootstrap không chuyển sang site, chi nhánh hoặc 
 POS-STATE-04 · Danh mục, tìm hàng và tồn kho phân vùng theo site và chi nhánh. catalogCache.test.ts và useCatalog.test.tsx kiểm không dùng giá hoặc tồn của chi nhánh trước.
 
 POS-STATE-05 · Hàng đợi bán dự phòng chỉ gửi theo site và chi nhánh hiện tại. Giữ nguyên khóa idempotency và ghi nhận kết quả vào hàng đợi gốc. Các đơn cũ thiếu phạm vi được giữ và báo đối soát.
+
+POS-RECON-01 · Đơn dự phòng cũ chỉ được đánh dấu đã ghi sổ trong báo cáo khi hai nguồn bằng chứng độc lập khớp. reconcile-fallback.test.mjs kiểm trường hợp thiếu, sai và trùng chứng từ.
