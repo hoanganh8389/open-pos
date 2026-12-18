@@ -66,10 +66,6 @@ jobs:
       - name: Verify release archive
         shell: pwsh
         run: |
+          ./tgs_pos/tools/Test-PosRelease.Tests.ps1
           ./tgs_pos/build-release.ps1
-          $files = tar -tf ./tgs_pos-release.zip
-          if ($LASTEXITCODE -ne 0 -or !($files -contains 'tgs_pos/bizgpt-pos.php') -or
-              !($files -match '^tgs_pos/react/dist/(\.vite/)?manifest\.json$') -or
-              ($files -match '^tgs_pos/(react/(src|node_modules)/|docs/view-framework/|\.git/)')) {
-            throw 'Invalid POS release archive'
-          }
+          ./tgs_pos/tools/Test-PosRelease.ps1 -Archive ./tgs_pos-release.zip
