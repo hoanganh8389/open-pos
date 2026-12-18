@@ -42,3 +42,5 @@ POS-TRACE-02 · Bridge WordPress giữ X-Request-Id hợp lệ trên phản hồ
 POS-STATE-03 · Snapshot bootstrap không chuyển sang site, chi nhánh hoặc người dùng khác. codePool.test.ts kiểm phạm vi trên IndexedDB và useBootstrap.test.tsx kiểm khôi phục trước khi có phiên kế toán. checkout.spec.ts kiểm bản demo khởi động khi mất mạng.
 
 POS-STATE-04 · Danh mục, tìm hàng và tồn kho phân vùng theo site và chi nhánh. catalogCache.test.ts và useCatalog.test.tsx kiểm không dùng giá hoặc tồn của chi nhánh trước.
+
+POS-STATE-05 · Hàng đợi bán dự phòng chỉ gửi theo site và chi nhánh hiện tại. Giữ nguyên khóa idempotency và ghi nhận kết quả vào hàng đợi gốc. Các đơn cũ thiếu phạm vi được giữ và báo đối soát.

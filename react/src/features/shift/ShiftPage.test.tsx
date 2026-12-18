@@ -7,7 +7,7 @@ import { formatVnd } from '@tgs/pos-core'
 import { exchangeTicket } from '@/api/auth'
 import type { Order, OrderDraft } from '@/api/types'
 import { FallbackBanner } from '@/features/fallback/FallbackBanner'
-import { fallbackCloseNote, pendingFallback, useFallback, type QueuedOrder } from '@/application/fallbackStore'
+import { currentFallbackScope, fallbackCloseNote, pendingFallback, useFallback, type QueuedOrder } from '@/application/fallbackStore'
 import { db, resetDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
@@ -32,6 +32,7 @@ beforeEach(async () => {
   setLatency(0)
   useFallback.setState({ active: false, manual: false, failures: 0, queue: [], replaying: false, authExpired: false })
   await exchangeTicket('test-ticket')
+  useFallback.setState({ scope: currentFallbackScope() })
 })
 afterEach(() => server.resetHandlers())
 

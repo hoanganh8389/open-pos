@@ -14,7 +14,7 @@ const PROBE_MS = 15_000
 const EXPIRED = 'Phiên đăng nhập hết hạn — tải lại trang (F5) để gửi đơn dự phòng.'
 
 export function FallbackBanner() {
-  const { active, manual, queue, replaying, replay, setActive, load, authExpired } = useFallback()
+  const { active, manual, queue, legacyCount, replaying, replay, setActive, load, authExpired } = useFallback()
   // NT-BH-077 (L4): số phiếu thật còn giữ trên máy (dự phòng in số này lên bill).
   const reserve = useCodePool((s) => s.pool?.codes.length ?? null)
   const qc = useQueryClient()
@@ -60,13 +60,18 @@ export function FallbackBanner() {
     } else if (loud && r.left) toast.message(useFallback.getState().authExpired ? EXPIRED : 'API kế toán vẫn chưa phản hồi.')
   }
 
-  if (!active && !queue.length) return null
+  if (!active && !queue.length) return legacyCount ? (
+    <div role="status" className="bg-warning px-3 py-1.5 text-sm text-warning-foreground">
+      {legacyCount} đơn dự phòng từ phiên bản cũ cần đối soát chi nhánh trước khi gửi.
+    </div>
+  ) : null
   return (
     // NT-BH-077 (L5): dải nổi trên lớp nền theme của vỏ WP (trước bị che trên màn bán).
     <div role="status" className="relative z-[60] flex flex-wrap items-center gap-2 bg-warning px-3 py-1.5 text-sm text-warning-foreground" data-testid="fallback-banner">
       <strong>{active ? 'Đang bán chế độ dự phòng' : 'Còn đơn dự phòng chưa gửi'}</strong>
       <span>
         {authExpired ? EXPIRED : 'API kế toán không phản hồi — đơn lưu trên máy và ở WP.'} {queue.length} đơn chờ gửi kế toán.
+        {legacyCount > 0 && <> {legacyCount} đơn từ phiên bản cũ cần đối soát chi nhánh.</>}
         {/* [2026-12-09 11:43 PM Võ Hoàng] NGHIEM-THU — NT-BH-112 (W-11): đơn chỉ còn trên máy này tới khi gửi xong (đóng góp) */}
         {queue.length > 0 && <> Không xoá dữ liệu trình duyệt, không đổi máy cho tới khi gửi xong.</>}
         {reserve !== null && active && <> Còn {reserve} số phiếu dự trữ{reserve <= POOL_WARN ? ' (sắp hết)' : ''}.</>}
