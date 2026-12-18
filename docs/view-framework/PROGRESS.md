@@ -1,8 +1,8 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-18
-- Mốc: 55fcb9bf52c5509163c27c8ba98b760f08f399d1
-- Pha: 3
+- Mốc: 7f53992f0fcae69de3f1e131a2e3df59399261da
+- Pha: 2
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
@@ -13,7 +13,7 @@
 - E2E React: 59/59
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Khớp các lời gọi API đang dùng với OpenAPI và mã TypeScript sinh ra.
+- Tiếp theo: Xác minh truyền mã yêu cầu qua bridge WordPress và REST client.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

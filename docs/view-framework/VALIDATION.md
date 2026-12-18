@@ -232,3 +232,7 @@ Nguồn 4a1fc0cfdac50713ebb7c0b58d2cb5de5a59a486. 13/13 ca PHP kiểm đủ 33 �
 ## Phân vùng dữ liệu bootstrap · 18/12/2026
 
 Nguồn 55fcb9bf52c5509163c27c8ba98b760f08f399d1. Khóa dữ liệu bootstrap trong bộ nhớ theo chi nhánh và người dùng. Checkout ghi dải số về đúng khóa phiên bắt đầu. Shift và Fallback làm mới truy vấn đang dùng. 59 ca liên quan kiểm quyền của người dùng cũ và mới cùng các luồng checkout, ca và bán dự phòng. Vitest 1252/1252, Playwright React 59/59, WordPress E2E 2/2, kiểm tra loader 5/5, REST multisite 268/268, hybrid build, manifest, ZIP và khôi phục bản trước.
+
+## Khớp OpenAPI với điểm gọi POS · 18/12/2026
+
+Nguồn 7f53992f0fcae69de3f1e131a2e3df59399261da. Thêm 10 thao tác theo caller, đồng bộ cấu trúc dự thảo hóa đơn và schema TypeScript. Cổng kiểm 42 điểm gọi trực tiếp, so phương thức và đường dẫn tham số. 4/4 ca Node hợp đồng và 53/53 ca chức năng liên quan đạt. Vitest 1252/1252, Playwright React 59/59, WordPress E2E 2/2, kiểm tra loader 5/5, REST multisite 268/268, hybrid build, manifest, ZIP và khôi phục bản trước.

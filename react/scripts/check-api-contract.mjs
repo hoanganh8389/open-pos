@@ -3,6 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
+import ts from 'typescript'
+import { directPosCalls, undocumentedCalls } from './check-pos-call-sites.mjs'
 
 // Keep the complete contract, including extensions and referenced schemas.
 function canonical(value) {
@@ -25,6 +27,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.error('OpenAPI content changed. Review the spec diff and update the fingerprint for an intentional change.')
     process.exitCode = 1
   } else {
-    console.log('OpenAPI contract fingerprint matches')
+    const paths = parse(readFileSync(spec, 'utf8')).paths
+    const root = fileURLToPath(new URL('../src/', import.meta.url))
+    const source = ts.sys.readDirectory(root, ['.ts', '.tsx']).filter(file => !/\.(test|spec|d)\.tsx?$/.test(file))
+    let count = 0
+    for (const file of source) {
+      const calls = directPosCalls(readFileSync(file, 'utf8'), file)
+      count += calls.length
+      for (const { method, route } of undocumentedCalls(calls, paths)) {
+        console.error(`Undocumented POS call: ${method.toUpperCase()} ${route} (${file.slice(root.length)})`)
+        process.exitCode = 1
+      }
+    }
+    if (!process.exitCode) console.log(`OpenAPI fingerprint matches and ${count} direct POS call sites are documented`)
   }
 }

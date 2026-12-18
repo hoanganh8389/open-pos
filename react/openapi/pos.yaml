@@ -2088,6 +2088,360 @@ paths:
           description: Kệ của shop kia
           content: { application/json: { schema: { $ref: '#/components/schemas/ShelfLayout' } } }
         '422': { $ref: '#/components/responses/WpError' }
+  /pos/reports/stock-card:
+    get:
+      summary: Read the stock ledger for a SKU
+      parameters:
+        - name: sku
+          in: query
+          schema: &a1
+            type: string
+        - name: from
+          in: query
+          schema: *a1
+        - name: to
+          in: query
+          schema: *a1
+      responses:
+        "200":
+          description: Successful POS response envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    const: true
+                  data: &a4
+                    type: object
+                required:
+                  - ok
+                  - data
+        default:
+          $ref: "#/components/responses/Error"
+  /pos/stock/others:
+    get:
+      summary: Read stock quantities in nearby shops
+      parameters:
+        - name: skus
+          in: query
+          schema: *a1
+        - name: branch
+          in: query
+          schema: *a1
+      responses:
+        "200":
+          description: Successful POS response envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      region: &a5
+                        type:
+                          - string
+                          - "null"
+                      shops:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            branch: *a1
+                            branchName: *a1
+                            stock:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  sku: *a1
+                                  available: &a3
+                                    type: number
+                required:
+                  - ok
+                  - data
+        default:
+          $ref: "#/components/responses/Error"
+  /pos/online-orders:
+    get:
+      summary: List online orders
+      parameters:
+        - name: status
+          in: query
+          schema: *a1
+        - name: q
+          in: query
+          schema: *a1
+      responses:
+        "200":
+          description: Successful POS response envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    const: true
+                  data:
+                    type: array
+                    items: &a2
+                      type: object
+                      properties:
+                        id: *a1
+                        code: *a1
+                        branchCode: *a1
+                        customerName: *a1
+                        phone: *a1
+                        status:
+                          enum:
+                            - new
+                            - confirmed
+                            - shipping
+                            - done
+                            - cancelled
+                required:
+                  - ok
+                  - data
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      summary: Create an online order
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Successful POS response envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    const: true
+                  data: *a2
+                required:
+                  - ok
+                  - data
+        default:
+          $ref: "#/components/responses/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id: *a1
+                branch: *a1
+                customerName: *a1
+                phone: *a1
+                address: *a1
+                note: *a1
+                shipFee: *a3
+                lines:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      sku: *a1
+                      name: *a1
+                      unitName: *a1
+                      qty: *a3
+                      price: *a3
+              required:
+                - id
+                - branch
+                - customerName
+                - phone
+                - address
+                - note
+                - shipFee
+                - lines
+  /pos/online-orders/{id}:
+    get:
+      summary: Read an online order and its activity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: *a1
+      responses:
+        "200":
+          description: Successful POS response envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    const: true
+                  data: *a4
+                required:
+                  - ok
+                  - data
+        default:
+          $ref: "#/components/responses/Error"
+  /pos/online-orders/{id}/files/{fileId}:
+    get:
+      summary: Read online order attachment metadata and content
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: *a1
+        - name: fileId
+          in: path
+          required: true
+          schema: *a1
+      responses:
+        "200":
+          description: Successful POS response envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      fileName: *a1
+                      contentType: *a1
+                      dataBase64: *a5
+                      sourceUrl: *a5
+                required:
+                  - ok
+                  - data
+        default:
+          $ref: "#/components/responses/Error"
+  /pos/online-orders/bom:
+    get:
+      summary: List customers with prior refused deliveries
+      responses:
+        "200":
+          description: Successful POS response envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        phone: *a1
+                        customerName: *a1
+                        count:
+                          type: integer
+                        lastAt: *a1
+                        lastReason: *a1
+                        lastCode: *a1
+                required:
+                  - ok
+                  - data
+        default:
+          $ref: "#/components/responses/Error"
+  /pos/orders/{id}/qr/confirm:
+    post:
+      summary: Confirm a QR payment at a POS terminal
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          $ref: "#/components/responses/Order"
+        default:
+          $ref: "#/components/responses/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                source:
+                  enum:
+                    - bank
+                    - manual
+                amount: *a3
+                paymentRef: *a1
+                note: *a1
+              required:
+                - source
+                - amount
+  /pos/promo/quota:
+    get:
+      summary: Read quota for promotions
+      parameters:
+        - name: keys
+          in: query
+          schema: *a1
+      responses:
+        "200":
+          description: Successful POS response envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items: *a4
+                required:
+                  - ok
+                  - data
+        default:
+          $ref: "#/components/responses/Error"
+  /pos/vouchers/customer:
+    get:
+      summary: Read shop vouchers available to a customer
+      parameters:
+        - name: phone
+          in: query
+          schema: *a1
+        - name: skus
+          in: query
+          schema: *a1
+        - name: total
+          in: query
+          schema: *a1
+        - name: code
+          in: query
+          schema: *a1
+      responses:
+        "200":
+          description: Successful POS response envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    const: true
+                  data:
+                    type: array
+                    items: *a4
+                required:
+                  - ok
+                  - data
+        default:
+          $ref: "#/components/responses/Error"
+      description: The accounting module adapter translates the logical POS path to
+        /voucher/customer.
+
 components:
   securitySchemes:
     wpCookie: { type: apiKey, in: header, name: X-WP-Nonce, description: 'Cookie đăng nhập WP + nonce wp_rest' }
@@ -2767,6 +3121,16 @@ components:
       type: object
       required: [id, businessDate, shiftId, exportReasonCode, customer, lines, promotionSelections, payment, clientTotal, coreVersion, promotionsVersion]
       properties:
+        einvoiceDraft:
+          type: object
+          description: Optional draft invoice contact information for accounting review.
+          properties:
+            name: { type: string }
+            companyName: { type: string }
+            taxCode: { type: string }
+            address: { type: string }
+            email: { type: string }
+            phone: { type: string }
         # [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: tiền ship khách trả cùng đơn (đóng góp)
         shipCollect:
           type: object
