@@ -1,8 +1,8 @@
 # Theo dõi POS
 
-- Ngày: 2026-12-17
-- Mốc: a40f60f7602efa5b159258e5742db81e7bd3caac
-- Pha: 4
+- Ngày: 2026-12-18
+- Mốc: 7e6323b0befbf1c7f3b74c4aab00a3f1ccb594df
+- Pha: 5
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
@@ -13,7 +13,7 @@
 - E2E React: 59/59
 - E2E WP giả lập: 1/1
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Chuẩn hóa ghi thu chi, xóa bút toán và lưu cài đặt tại Sổ quỹ. Kiểm thử một thao tác ghi mỗi lần và số dư sau cập nhật.
+- Tiếp theo: Siết ranh giới API và Application State. Tách bootstrap và cấu hình phiên khỏi phụ thuộc API → app, rồi thêm cổng kiểm import và kiểm thử khởi động.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 
