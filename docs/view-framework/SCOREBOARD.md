@@ -1,9 +1,9 @@
 # Scoreboard
-2026-12-18 · Phase 3 · b4bee9f1069adee80131813abc406aa7f412c89c · hybrid · kiểm thử cục bộ
+2026-12-19 · Phase 3 · dc7f580da5c1f5c5d859a4cb42d921cfd0e6590c · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72
-- Kiến trúc · 76/100
+- Kiến trúc · 77/100
 - Điểm POS · 110/150
 - POS xác minh · 10.0% · 3/30
 - Cổng bắt buộc · 18.2% · 2/11
@@ -12,7 +12,7 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 - Bảng báo cáo dùng chung · 100.0% · 5/5
 - Legacy đã bỏ · Chưa đo
 - API đã xác minh · Chưa đo
-- Vitest · 100.0% · 1255/1255
+- Vitest · 100.0% · 1260/1260
 - E2E React · 100.0% · 59/59
 - E2E WP giả lập · 100.0% · 2/2
 - REST multisite · 100.0% · 268/268
@@ -31,4 +31,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Phân vùng cache danh mục theo chi nhánh trước khi xử lý hàng đợi đơn dự phòng.
+Tách hàng đợi bán dự phòng theo site và chi nhánh. Kiểm tra gửi bù đúng nơi, giữ nguyên đơn đang chờ và khóa idempotency.

@@ -244,3 +244,7 @@ Nguồn 432574d726f81c5036e4189693e1e7284cceee70. 8 ca WordPress kiểm ID hợp
 ## Phân vùng bootstrap ngoại tuyến · 18/12/2026
 
 Nguồn b4bee9f1069adee80131813abc406aa7f412c89c. Snapshot dùng chi nhánh, tài khoản kế toán và người dùng WordPress theo từng site. Khi tải lại trước lúc kết nối được Core, chỉ dùng bản cùng ngày của người dùng WordPress hiện tại. Snapshot cũ thiếu chủ sở hữu cần được thay bằng lần bootstrap trực tuyến đầu tiên sau nâng cấp. Ca Playwright mở khi mất mạng kiểm cả giỏ và chế độ dự phòng trong bản mock độc lập. Vitest 1255/1255, Playwright React 59/59, WordPress E2E 2/2, kiểm tra loader 5/5, REST multisite 268/268, hybrid build, manifest, ZIP và khôi phục bản trước.
+
+## Phân vùng danh mục và tồn kho · 19/12/2026
+
+Nguồn dc7f580da5c1f5c5d859a4cb42d921cfd0e6590c. Cache danh mục IndexedDB phân vùng theo site và chi nhánh. Tìm hàng và tồn kho cũng có khóa theo phạm vi; màn bán chỉ đọc tồn của chi nhánh hiện tại. Năm ca mới kiểm giá của hai chi nhánh cùng phiên bản, vô hiệu hóa đúng cache, hủy yêu cầu cũ và đổi chi nhánh trong khi tải. Ca Playwright offline có và chưa có cache đều đạt. TypeScript, ESLint, kiến trúc, OpenAPI, Vitest 1260/1260, Playwright React 59/59, E2E WP 2/2, REST multisite 268/268, build hybrid, ZIP và khôi phục đều đạt. ARCH-8 tăng 1 điểm cho việc tách dữ liệu của site và chi nhánh. Các bản lưu danh mục trước đây thiếu phạm vi cần tải mới một lần.

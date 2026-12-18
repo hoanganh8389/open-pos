@@ -1,19 +1,19 @@
 # Theo dõi POS
 
-- Ngày: 2026-12-18
-- Mốc: b4bee9f1069adee80131813abc406aa7f412c89c
+- Ngày: 2026-12-19
+- Mốc: dc7f580da5c1f5c5d859a4cb42d921cfd0e6590c
 - Pha: 3
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: ?
 - API đã xác minh: ?
-- Vitest: 1255/1255
+- Vitest: 1260/1260
 - REST multisite: 268/268
 - E2E React: 59/59
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Phân vùng cache danh mục theo chi nhánh trước khi xử lý hàng đợi đơn dự phòng.
+- Tiếp theo: Tách hàng đợi bán dự phòng theo site và chi nhánh. Kiểm tra gửi bù đúng nơi, giữ nguyên đơn đang chờ và khóa idempotency.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

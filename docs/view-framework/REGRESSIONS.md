@@ -40,3 +40,5 @@ POS-CONTRACT-01 · Cổng OpenAPI từ chối lời gọi /pos trực tiếp thi
 POS-TRACE-02 · Bridge WordPress giữ X-Request-Id hợp lệ trên phản hồi POS. REST client giữ ID cùng mã lỗi và dữ liệu chi tiết.
 
 POS-STATE-03 · Snapshot bootstrap không chuyển sang site, chi nhánh hoặc người dùng khác. codePool.test.ts kiểm phạm vi trên IndexedDB và useBootstrap.test.tsx kiểm khôi phục trước khi có phiên kế toán. checkout.spec.ts kiểm bản demo khởi động khi mất mạng.
+
+POS-STATE-04 · Danh mục, tìm hàng và tồn kho phân vùng theo site và chi nhánh. catalogCache.test.ts và useCatalog.test.tsx kiểm không dùng giá hoặc tồn của chi nhánh trước.
