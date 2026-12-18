@@ -28,3 +28,9 @@ Dùng mã hiện có trong react/packages/pos-core/src/errors.ts và ApiError c�
 Khi gặp lại, đọc bảng này và AUDIT.md trước khi sửa. Chạy ca tái hiện, kiểm tra cả thành công và thất bại, ghi nguyên nhân và kết quả vào CHANGELOG.md. Log PHP dùng functions/class-tgs-pos-jsonl-log.php. Không cài thêm hệ thống thu thập log.
 
 POS-ARCH-01 · Cổng import ngăn API và Infrastructure lấy trạng thái từ app hoặc feature. useBootstrap.test.tsx tiếp tục kiểm phiên đổi trong lúc tải, và wp-shell.spec.ts kiểm khởi tạo lại phiên từ vỏ WordPress.
+
+POS-BUILD-01 · ZIP thiếu asset hoặc chunk được tham chiếu bị từ chối. Test-PosRelease.Tests.ps1 kiểm hai tình huống lỗi và khôi phục bản trước.
+
+POS-ROUTE-01 · Route iframe giữ tham số khi chuyển lên trang chính. SalesReportPage.test.tsx xác minh kỳ lọc được đưa vào truy vấn.
+
+POS-STATE-02 · Bootstrap cache không dùng lại quyền của nhân viên trước hoặc dữ liệu của chi nhánh trước khi đổi phiên. Snapshot ngoại tuyến vẫn theo phạm vi tách riêng.

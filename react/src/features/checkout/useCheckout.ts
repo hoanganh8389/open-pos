@@ -3,7 +3,7 @@ import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { uuidv7 } from '@tgs/pos-core'
-import { useBootstrap } from '@/application/useBootstrap'
+import { bootstrapKey, useBootstrap } from '@/application/useBootstrap'
 import { ApiError, api } from '@/api/client'
 import { submitOrder, type SubmitOrderResult } from '@/api/orders'
 import type { Bootstrap, CreateOrderResult, Order, OrderDraft, PaymentDraft, ReturnOrder } from '@/api/types'
@@ -25,6 +25,7 @@ import { buildDraft, classifyFailure, localBusinessDate, precheck, type Checkout
 export function useCheckout(nameOf: (sku: string) => string) {
   const queryClient = useQueryClient()
   const boot = useBootstrap()
+  const scope = bootstrapKey()
   const { startCheckout, endCheckoutAttempt, resetTab } = useCart()
   const { busy: sending, run: runCheckout, isPending } = useSubmitGuard()
   const [failure, setFailure] = useState<CheckoutFailure | null>(null)
@@ -34,7 +35,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
 
   function check(tab: InvoiceTab, priced?: PricedTab): string | null {
     // Đọc thẳng cache, không theo lần vẽ gần nhất: bootstrap vừa tải lại (mở / chốt ca) thì dùng ngay bản mới.
-    const data = queryClient.getQueryData<Bootstrap>(['bootstrap']) ?? boot.data
+    const data = queryClient.getQueryData<Bootstrap>(scope) ?? boot.data
     if (!data) return 'Chưa tải xong thông tin ca bán.'
     if (!data.openShift) return 'Chưa mở ca bán hàng.'
     return precheck(tab, { minTotal: data.minTotal }, priced)
@@ -63,7 +64,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
       // NT-BH-077 (L4): số đầu dải đã dùng (máy chủ nhận đúng số máy gửi) → bỏ khỏi dải giữ sẵn.
       void useCodePool.getState().consume(res.order.code)
       resetTab(tabId)
-      queryClient.setQueryData<Bootstrap>(['bootstrap'], (b) =>
+      queryClient.setQueryData<Bootstrap>(scope, (b) =>
         b && { ...b, reservedCodes: { sale: [...b.reservedCodes.sale.filter((c) => c !== res.order.code), ...res.nextReservedCodes] } },
       )
       // [2026-12-10 Võ Hoàng] NT-BH-109: đơn ra từ đơn online → đơn chờ đã đóng, tải lại số ở tab Đơn online.
@@ -100,7 +101,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
   function pay(tab: InvoiceTab, rawPayment: PaymentDraft, priced?: PricedTab, vouchers: readonly string[] = []) {
     if (isPending() || useCart.getState().tabs.find(current => current.id === tab.id)?.checkoutAttempt) return
     const reason = check(tab, priced)
-    const data = queryClient.getQueryData<Bootstrap>(['bootstrap']) ?? boot.data
+    const data = queryClient.getQueryData<Bootstrap>(scope) ?? boot.data
     if (reason || !data?.openShift) return toast.error(reason)
     const due = (priced?.totals ?? tabTotals(tab)).total
     const fallback = useFallback.getState().active
@@ -146,7 +147,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
    * Đơn được phát lại lên API kế toán khi sống lại (cùng id, cùng key → không trùng).
    */
   async function sellFallback(tabId: string, key: string, draft: OrderDraft, priced: PricedTab, customer?: { name: string; phone: string }) {
-    const data = queryClient.getQueryData<Bootstrap>(['bootstrap']) ?? boot.data
+    const data = queryClient.getQueryData<Bootstrap>(scope) ?? boot.data
     // NT-BH-077 (L2): đơn tạm dựng từ đơn đã gửi (đóng băng) — bill / sổ website / hoá đơn = đúng tiền đã thu.
     const order = buildLocalOrder(draft, priced, new Date(), customer)
     await useCodePool.getState().consume(order.code)
@@ -161,7 +162,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
     if (wpSaved) await useFallback.getState().enqueue({ key, draft: queued, order, wpSaved: true, tries: 0, queuedAt: new Date().toISOString() })
     else toast.warning('Không ghi được đơn dự phòng về WP; đơn vẫn nằm ở hàng đợi trên máy.')
     resetTab(tabId)
-    queryClient.setQueryData<Bootstrap>(['bootstrap'], (b) => b && { ...b, reservedCodes: { sale: b.reservedCodes.sale.filter((c) => c !== order.code) } })
+    queryClient.setQueryData<Bootstrap>(scope, (b) => b && { ...b, reservedCodes: { sale: b.reservedCodes.sale.filter((c) => c !== order.code) } })
     setFailure(null)
     setResult({ order, nextReservedCodes: [], einvoiceReview: { required: false, lines: [], warnings: [] }, replayed: false, attempts: 0, fallback: true })
     await flushCart()

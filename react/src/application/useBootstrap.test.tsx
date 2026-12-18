@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import type { PropsWithChildren } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { useSession } from '@/api/session'
@@ -40,12 +40,13 @@ beforeEach(() => {
 
 it('discards an in-flight response when the branch changes', async () => {
   const reply = deferred<object>()
-  mocks.get.mockReturnValueOnce(reply.promise)
+  mocks.get.mockReturnValueOnce(reply.promise).mockImplementation(() => new Promise(() => {}))
   const { result } = bootstrap()
   await waitFor(() => expect(mocks.get).toHaveBeenCalledOnce())
-  useSession.setState({ branchCode: 'SHOP-B' })
-  reply.resolve({ branch: { code: 'SHOP-A' } })
-  await waitFor(() => expect(result.current.error).toMatchObject({ name: 'AbortError' }))
+  act(() => useSession.setState({ branchCode: 'SHOP-B' }))
+  await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2))
+  await act(async () => reply.resolve({ branch: { code: 'SHOP-A' } }))
+  expect(result.current.data).toBeUndefined()
   expect(mocks.save).not.toHaveBeenCalled()
   expect(mocks.noteSuccess).not.toHaveBeenCalled()
   expect(mocks.load).not.toHaveBeenCalled()
@@ -53,13 +54,13 @@ it('discards an in-flight response when the branch changes', async () => {
 
 it('does not activate fallback when the operator signs out during the disk read', async () => {
   const snapshot = deferred<object>()
-  mocks.get.mockRejectedValueOnce(new Error('offline'))
+  mocks.get.mockRejectedValueOnce(new Error('offline')).mockImplementation(() => new Promise(() => {}))
   mocks.load.mockReturnValueOnce(snapshot.promise)
   const { result } = bootstrap()
   await waitFor(() => expect(mocks.load).toHaveBeenCalledOnce())
-  useSession.getState().signOut()
-  snapshot.resolve({ branch: { code: 'SHOP-A' } })
-  await waitFor(() => expect(result.current.error).toMatchObject({ name: 'AbortError' }))
+  act(() => useSession.getState().signOut())
+  await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2))
+  await act(async () => snapshot.resolve({ branch: { code: 'SHOP-A' } }))
   expect(mocks.setActive).not.toHaveBeenCalled()
   expect(result.current.data).toBeUndefined()
 })
@@ -71,4 +72,15 @@ it('continues to publish and save the current branch response', async () => {
   await waitFor(() => expect(result.current.data).toEqual(current))
   expect(mocks.save).toHaveBeenCalledOnce()
   expect(mocks.noteSuccess).toHaveBeenCalledOnce()
+})
+
+it('loads fresh permissions when another operator signs into the same branch', async () => {
+  const other = deferred<object>()
+  mocks.get.mockResolvedValueOnce({ manualPromo: true }).mockReturnValueOnce(other.promise)
+  const { result } = bootstrap()
+  await waitFor(() => expect(result.current.data?.manualPromo).toBe(true))
+  act(() => useSession.setState({ user: { id: 'next', name: 'Next', roles: [] } }))
+  expect(result.current.data).toBeUndefined()
+  await act(async () => other.resolve({ manualPromo: false }))
+  await waitFor(() => expect(result.current.data?.manualPromo).toBe(false))
 })

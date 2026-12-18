@@ -1,9 +1,9 @@
 # Scoreboard
-2026-12-18 · Phase 1 · b267b3898f08019f41ecd005010c2a3350793756 · hybrid · kiểm thử cục bộ
+2026-12-18 · Phase 3 · 55fcb9bf52c5509163c27c8ba98b760f08f399d1 · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72
-- Kiến trúc · 67/100
+- Kiến trúc · 71/100
 - Điểm POS · 110/150
 - POS xác minh · 10.0% · 3/30
 - Cổng bắt buộc · 18.2% · 2/11
@@ -12,7 +12,7 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 - Bảng báo cáo dùng chung · 100.0% · 5/5
 - Legacy đã bỏ · Chưa đo
 - API đã xác minh · Chưa đo
-- Vitest · 100.0% · 1250/1250
+- Vitest · 100.0% · 1252/1252
 - E2E React · 100.0% · 59/59
 - E2E WP giả lập · 100.0% · 2/2
 - REST multisite · 100.0% · 268/268
@@ -31,4 +31,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Thu bản tổng hợp từ thiết bị thật cho camera, chọn lô và chọn quà. Song song kiểm các ứng viên legacy có route React tương ứng.
+Khớp các lời gọi API đang dùng với OpenAPI và mã TypeScript sinh ra.

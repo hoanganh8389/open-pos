@@ -1,0 +1,69 @@
+<?php
+/** Run with php tests/test-legacy-route-parity.php in the repository. */
+if (PHP_SAPI !== 'cli') exit;
+
+define('ABSPATH', __DIR__);
+define('TMDPOS_PLUGIN_PATH', dirname(__DIR__) . '/');
+require TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-react-shell.php';
+
+function add_action(...$args) {}
+function add_filter(...$args) {}
+function get_query_var($key) { return ''; }
+function home_url($path) { return 'https://shop.example.test/branch' . $path; }
+function wp_normalize_path($path) { return str_replace('\\', '/', $path); }
+function nocache_headers() {}
+function status_header($status) { echo "status=$status\n"; }
+function esc_url($url) { return htmlspecialchars($url, ENT_QUOTES); }
+function wp_safe_redirect($url, $status) { echo "status=$status\n$url\n"; }
+function remove_query_arg($key, $url) {
+    $parts = explode('?', $url, 2);
+    parse_str($parts[1] ?? '', $query);
+    unset($query[$key]);
+    return $parts[0] . ($query ? '?' . http_build_query($query) : '');
+}
+
+if (($argv[1] ?? '') === '--request') {
+    $_SERVER['QUERY_STRING'] = $argv[3];
+    parse_str($_SERVER['QUERY_STRING'], $_GET);
+    if (($argv[4] ?? '') === 'iframe') $_SERVER['HTTP_SEC_FETCH_DEST'] = 'iframe';
+    TGS_POS_React_Shell::redirect_legacy_page(TMDPOS_PLUGIN_PATH . 'templates/front/' . $argv[2]);
+    exit;
+}
+
+function expect($ok, $label) {
+    if (!$ok) throw new RuntimeException($label);
+    echo "PASS $label\n";
+}
+
+function simulate($file, $query, $destination = '') {
+    $cmd = array_map('escapeshellarg', [PHP_BINARY, __FILE__, '--request', $file, $query, $destination]);
+    $process = proc_open(implode(' ', $cmd), [1 => ['pipe', 'w']], $pipes);
+    if (!is_resource($process)) throw new RuntimeException('Could not start redirect scenario');
+    $out = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    if (proc_close($process) !== 0) throw new RuntimeException('Redirect scenario failed');
+    return $out;
+}
+
+$routes = TGS_POS_React_Shell::LEGACY_ROUTES;
+$router = file_get_contents(TMDPOS_PLUGIN_PATH . 'react/src/app/router.tsx');
+preg_match_all("/path:\s*'([^']+)'/", $router, $paths);
+expect(array_diff(array_values($routes), $paths[1]) === [], count($routes) . ' template mappings target registered React routes');
+
+$base = 'https://shop.example.test/branch/pos/';
+foreach ([
+    ['pos-stock-card.php', 'sku=100021001', 'stock-card'],
+    ['pos-money-transfer.php', 'edit_ct_id=42', 'money-transfer-create'],
+    ['pos-transfer-request.php', 'edit_po_id=71', 'transfer-request-form'],
+    ['pos-sales-report.php', 'from=2026-12-01&to=2026-12-18', 'sales-report'],
+] as [$file, $params, $route]) {
+    $target = $base . $route . '/?' . $params;
+    expect(simulate($file, $params) === "status=302\n$target\n", "$route direct redirect preserves query");
+    foreach (['iframe', 'compact_embed'] as $mode) {
+        $out = $mode === 'iframe' ? simulate($file, $params, 'iframe') : simulate($file, $params . '&compact_embed=1');
+        expect(str_starts_with($out, "status=410\n")
+            && str_contains($out, 'href="' . esc_url($target) . '" target="_top"')
+            && !str_contains($out, 'compact_embed'), "$route $mode keeps query in top-level link");
+    }
+}
+echo "13 PASS, 0 FAIL\n";

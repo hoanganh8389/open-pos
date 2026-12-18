@@ -36,9 +36,20 @@ afterEach(() => server.resetHandlers())
 
 const table = async () => within(await screen.findByRole('table'))
 
+const openReport = (url = '/sales-report') =>
+  renderPage(<SalesReportPage />, url)
+
 describe('SalesReportPage', () => {
+  it('loads the period from a legacy report link', async () => {
+    openReport('/sales-report?from=2020-01-01&to=2020-01-02')
+    expect(screen.getByLabelText('Từ ngày')).toHaveValue('2020-01-01')
+    expect(screen.getByLabelText('Đến ngày')).toHaveValue('2020-01-02')
+    expect(await screen.findByText('S1BT00000')).toBeInTheDocument()
+    expect(screen.queryByText('S1BT00001')).not.toBeInTheDocument()
+  })
+
   it('Bán hàng: một dòng một mặt hàng của đơn trong ngày, chân bảng cộng thành tiền / thuế / trước thuế; nhóm theo cây, nhân viên, lô', async () => {
-    renderPage(<SalesReportPage />)
+    openReport()
     const t = await table()
     await waitFor(() => expect(t.getAllByText('S1BT00001')).toHaveLength(2))
     expect(t.getByText('S1BT00002')).toBeInTheDocument()
@@ -61,7 +72,7 @@ describe('SalesReportPage', () => {
   })
 
   it('Loại báo cáo Trả hàng: dòng phiếu hoàn NTH1, doanh thu âm; lọc cột mã hàng', async () => {
-    renderPage(<SalesReportPage />)
+    openReport()
     await (await table()).findAllByText('S1BT00001')
     fireEvent.change(screen.getByLabelText('Loại báo cáo'), { target: { value: 'return' } })
     const t = await table()
@@ -87,7 +98,7 @@ describe('SalesReportPage', () => {
   // [2026-11-28 09:10 PM Võ Hoàng] Hoàng chốt 28/11: POS không hiện giá vốn với ai — máy chủ trả giá vốn (quản trị) màn vẫn không hiện (đóng góp)
   it('quản trị (pos:report, máy chủ có trả giá vốn): màn vẫn KHÔNG có cột Giá vốn', async () => {
     db.reportCanCost = true
-    renderPage(<SalesReportPage />)
+    openReport()
     const t = await table()
     await waitFor(() => expect(t.getByText('3 dòng hàng')).toBeInTheDocument())
     expect(screen.queryByRole('columnheader', { name: 'Giá vốn' })).toBeNull()
@@ -104,7 +115,7 @@ describe('SalesReportPage', () => {
         return HttpResponse.json({ ok: true, data: [{ ...row, key: `k${p.get('page')}` }], meta: { page: Number(p.get('page')), pageSize: 500, total: 6200, sums: { qty: 6200, amount: 123_456_000, revenue: 120_000_000, tax: 1, beforeTax: 2 } } })
       }),
     )
-    renderPage(<SalesReportPage />)
+    openReport()
     const t = await table()
     await waitFor(() => expect(t.getByText('6.200 dòng hàng')).toBeInTheDocument())
     expect(screen.getByTestId('tong-amount')).toHaveTextContent('123.456.000')
@@ -120,7 +131,7 @@ describe('SalesReportPage', () => {
   // [2026-12-02 Võ Hoàng] Báo cáo bán hàng gọn: bỏ Lý do / Trả lại / Shop bán gốc / Thuế / Trước thuế; 1 cột SL + 1 cột ĐVT theo ĐVT bán ra (đóng góp)
   it('cột gọn: đúng 1 cột SL + 1 cột ĐVT theo ĐVT bán ra (Thùng), bỏ Lý do / Trả lại / Shop bán gốc / Thuế / Trước thuế', async () => {
     seed([order('o3', { code: 'S1BT00003', date: today, lines: [line('l4', { sku: SKU_B, qty: 2, price: 1_200_000, unit: 'Thùng', ratio: 24 })] })])
-    renderPage(<SalesReportPage />)
+    openReport()
     const t = await table()
     await waitFor(() => expect(t.getByText('S1BT00003')).toBeInTheDocument())
     const heads = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim()).filter(Boolean)
@@ -137,7 +148,7 @@ describe('SalesReportPage', () => {
   })
 
   it('khoảng ngày quá 92 ngày: báo ở thanh lọc, không gọi máy chủ', async () => {
-    renderPage(<SalesReportPage />)
+    openReport()
     await (await table()).findAllByText('S1BT00001')
     fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2020-01-01' } })
     const alert = await screen.findByRole('alert')
