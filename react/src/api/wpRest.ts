@@ -43,12 +43,13 @@ export async function wpRest<T>(path: string, o: WpRestOptions = {}): Promise<T>
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new ApiError(0, { code: 'NETWORK_ERROR', message: 'Không kết nối được website' })
   }
+  const requestId = res.headers.get('X-Request-Id')
   const json = (await res.json().catch(() => null)) as unknown
   if (!res.ok) {
     const e = (json ?? {}) as Partial<WpErrorBody>
-    throw new ApiError(res.status, { code: e.code ?? 'GATEWAY_ERROR', message: e.message ?? `Website từ chối (HTTP ${res.status})`, details: e.data?.details })
+    throw new ApiError(res.status, { code: e.code ?? 'GATEWAY_ERROR', message: e.message ?? `Website từ chối (HTTP ${res.status})`, details: e.data?.details }, requestId)
   }
-  if (json === null) throw new ApiError(res.status, { code: 'GATEWAY_ERROR', message: `Website trả lời không đọc được (HTTP ${res.status})` })
+  if (json === null) throw new ApiError(res.status, { code: 'GATEWAY_ERROR', message: `Website trả lời không đọc được (HTTP ${res.status})` }, requestId)
   return json as T
 }
 

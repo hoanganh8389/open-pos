@@ -236,3 +236,7 @@ Nguồn 55fcb9bf52c5509163c27c8ba98b760f08f399d1. Khóa dữ liệu bootstrap tr
 ## Khớp OpenAPI với điểm gọi POS · 18/12/2026
 
 Nguồn 7f53992f0fcae69de3f1e131a2e3df59399261da. Thêm 10 thao tác theo caller, đồng bộ cấu trúc dự thảo hóa đơn và schema TypeScript. Cổng kiểm 42 điểm gọi trực tiếp, so phương thức và đường dẫn tham số. 4/4 ca Node hợp đồng và 53/53 ca chức năng liên quan đạt. Vitest 1252/1252, Playwright React 59/59, WordPress E2E 2/2, kiểm tra loader 5/5, REST multisite 268/268, hybrid build, manifest, ZIP và khôi phục bản trước.
+
+## Mã yêu cầu xuyên REST WordPress · 18/12/2026
+
+Nguồn 432574d726f81c5036e4189693e1e7284cceee70. 8 ca WordPress kiểm ID hợp lệ, lỗi AJAX, namespace và header đã có. Hai ca client kiểm giữ mã trên lỗi WordPress, kể cả phản hồi không đọc được, và loại ID sai định dạng. Vitest 1254/1254, Playwright React 59/59, WordPress E2E 2/2, kiểm tra loader 5/5, REST multisite 268/268, hybrid build, manifest, ZIP và khôi phục bản trước.
