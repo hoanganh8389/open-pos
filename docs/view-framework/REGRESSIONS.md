@@ -34,3 +34,5 @@ POS-BUILD-01 · ZIP thiếu asset hoặc chunk được tham chiếu bị từ c
 POS-ROUTE-01 · Route iframe giữ tham số khi chuyển lên trang chính. SalesReportPage.test.tsx xác minh kỳ lọc được đưa vào truy vấn.
 
 POS-STATE-02 · Bootstrap cache không dùng lại quyền của nhân viên trước hoặc dữ liệu của chi nhánh trước khi đổi phiên. Snapshot ngoại tuyến vẫn theo phạm vi tách riêng.
+
+POS-CONTRACT-01 · Cổng OpenAPI từ chối lời gọi /pos trực tiếp thiếu method hoặc route tương ứng. Dự thảo hóa đơn là phần schema tùy chọn.
