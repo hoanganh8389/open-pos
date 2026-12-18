@@ -240,3 +240,7 @@ Nguồn 7f53992f0fcae69de3f1e131a2e3df59399261da. Thêm 10 thao tác theo caller
 ## Mã yêu cầu xuyên REST WordPress · 18/12/2026
 
 Nguồn 432574d726f81c5036e4189693e1e7284cceee70. 8 ca WordPress kiểm ID hợp lệ, lỗi AJAX, namespace và header đã có. Hai ca client kiểm giữ mã trên lỗi WordPress, kể cả phản hồi không đọc được, và loại ID sai định dạng. Vitest 1254/1254, Playwright React 59/59, WordPress E2E 2/2, kiểm tra loader 5/5, REST multisite 268/268, hybrid build, manifest, ZIP và khôi phục bản trước.
+
+## Phân vùng bootstrap ngoại tuyến · 18/12/2026
+
+Nguồn b4bee9f1069adee80131813abc406aa7f412c89c. Snapshot dùng chi nhánh, tài khoản kế toán và người dùng WordPress theo từng site. Khi tải lại trước lúc kết nối được Core, chỉ dùng bản cùng ngày của người dùng WordPress hiện tại. Snapshot cũ thiếu chủ sở hữu cần được thay bằng lần bootstrap trực tuyến đầu tiên sau nâng cấp. Ca Playwright mở khi mất mạng kiểm cả giỏ và chế độ dự phòng trong bản mock độc lập. Vitest 1255/1255, Playwright React 59/59, WordPress E2E 2/2, kiểm tra loader 5/5, REST multisite 268/268, hybrid build, manifest, ZIP và khôi phục bản trước.
