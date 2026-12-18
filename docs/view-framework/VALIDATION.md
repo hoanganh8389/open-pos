@@ -224,3 +224,7 @@ Nguồn b267b3898f08019f41ecd005010c2a3350793756. Ca WordPress E2E mới chạy 
 ## Xác minh gói phát hành và khôi phục · 18/12/2026
 
 Nguồn e59e84c71732d269b3a2f27592566bbae3d86d8c. Ba ca kiểm tra ZIP đạt, gồm từ chối asset và chunk bị thiếu. Giải nén bản trước, cài bản mới trong thư mục thử nghiệm, khôi phục và đối chiếu từng hàm băm. Vitest 1250/1250, Playwright React 59/59, WordPress E2E 2/2, kiểm tra loader 5/5, REST multisite 268/268, hybrid build, manifest, ZIP và khôi phục bản trước.
+
+## Tương thích route legacy · 18/12/2026
+
+Nguồn 4a1fc0cfdac50713ebb7c0b58d2cb5de5a59a486. 13/13 ca PHP kiểm đủ 33 ánh xạ route và 12 đường chuyển hướng. Màn báo cáo mở đúng kỳ từ URL legacy, dùng bộ lọc đó để lấy đơn cũ trong ca hồi quy. Vitest 1251/1251, Playwright React 59/59, WordPress E2E 2/2, kiểm tra loader 5/5, REST multisite 268/268, hybrid build, manifest, ZIP và khôi phục bản trước.
