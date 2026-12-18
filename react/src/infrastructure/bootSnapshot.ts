@@ -1,36 +1,43 @@
 import type { Bootstrap } from '@/api/types'
 import { posDb } from '@/core/db'
 
-// [2026-12-01 01:25 PM Võ Hoàng] NT-BH-077 (L1) — lưu thông tin ca bán (bootstrap) xuống máy (đóng góp):
-// mỗi lần tải GET /pos/bootstrap thành công thì lưu bản vào IndexedDB; tải lỗi mạng (kế toán mất, thu ngân lỡ F5) → dùng bản CÙNG
-// cửa hàng, CÙNG ngày bán và bật thẳng chế độ dự phòng (bán tiếp được ngay). Khác ngày / khác cửa hàng → không dùng (báo như cũ).
+type SnapshotScope = {
+  branch: string | null
+  user: string | null
+  wordpress: string | null
+}
 
-const KV = 'bootstrapSnapshot'
+type BootSnapshot = { day: string; data: Bootstrap }
 
-export type BootSnapshot = { branch: string; day: string; savedAt: number; data: Bootstrap }
+function snapshotKey(scope: SnapshotScope): string | null {
+  if (!scope.branch || (!scope.user && !scope.wordpress)) return null
+  return 'bootstrapSnapshot:v2:' + JSON.stringify([scope.branch.toUpperCase(), scope.wordpress, scope.user])
+}
 
-export async function saveBootSnapshot(data: Bootstrap, day: string, now = Date.now()): Promise<void> {
-  const branch = data.branch?.code
-  if (!branch) return
+export async function saveBootSnapshot(scope: SnapshotScope, data: Bootstrap, day: string): Promise<void> {
+  const key = snapshotKey(scope)
+  if (!key || !scope.user || scope.branch?.toUpperCase() !== data.branch?.code?.toUpperCase()) return
+  const snapshot = { day, data } satisfies BootSnapshot
   try {
-    await posDb.kv.put({ key: KV, value: { branch, day, savedAt: now, data } satisfies BootSnapshot })
+    // The WordPress shell can identify the same operator after F5 before accounting sign-in succeeds.
+    const shellKey = scope.wordpress ? snapshotKey({ ...scope, user: null }) : null
+    await posDb.transaction('rw', posDb.kv, () => posDb.kv.bulkPut([
+      { key, value: snapshot },
+      ...(shellKey ? [{ key: shellKey, value: snapshot }] : []),
+    ]))
   } catch {
-    /* nuot-loi: không có IndexedDB — F5 lúc mất mạng sẽ không bán tiếp được (như cũ) */
+    // IndexedDB can be unavailable. Keep the online response usable.
   }
 }
 
-/** Bản lưu dùng được: cùng ngày bán, cùng cửa hàng (không biết cửa hàng của phiên → chấp nhận bản cùng ngày). */
-export function usableBoot(s: BootSnapshot | null | undefined, branch: string | null | undefined, day: string): Bootstrap | null {
-  if (!s || s.day !== day) return null
-  if (branch && s.branch.toUpperCase() !== branch.toUpperCase()) return null
-  return s.data
-}
-
-export async function loadBootSnapshot(branch: string | null | undefined, day: string): Promise<Bootstrap | null> {
+export async function loadBootSnapshot(scope: SnapshotScope, day: string): Promise<Bootstrap | null> {
+  const key = snapshotKey(scope)
+  if (!key) return null
   try {
-    const row = await posDb.kv.get(KV)
-    return usableBoot(row?.value as BootSnapshot | undefined, branch, day)
+    const row = await posDb.kv.get(key)
+    const snapshot = row?.value as BootSnapshot | undefined
+    return snapshot?.day === day ? snapshot.data : null
   } catch {
-    return null // nuot-loi: không có IndexedDB
+    return null
   }
 }

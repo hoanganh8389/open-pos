@@ -21,20 +21,22 @@ async function fetchBootstrap([, branch, user]: ReturnType<typeof bootstrapKey>,
   }
   assertScope()
   const day = localBusinessDate()
+  const wordpress = BOOT?.wpUserId && BOOT.blogId ? String(BOOT.blogId) + ':' + BOOT.wpUserId : null
+  const scope = { branch, user, wordpress }
   let data: Bootstrap
   try {
     data = await api.get<Bootstrap>('/pos/bootstrap', { branch: branch ?? undefined }, signal)
   } catch (error) {
     assertScope()
     if (error instanceof ApiError && !error.retryable && error.status !== 401) throw error
-    const saved = await loadBootSnapshot(branch, day)
+    const saved = await loadBootSnapshot(scope, day)
     assertScope()
     if (!saved) throw error
     useFallback.getState().setActive(true)
     return saved
   }
   assertScope()
-  void saveBootSnapshot(data, day)
+  void saveBootSnapshot(scope, data, day)
   useFallback.getState().noteSuccess()
   return data
 }

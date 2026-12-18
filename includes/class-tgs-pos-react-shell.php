@@ -422,6 +422,7 @@ ol { padding-left: 20px; line-height: 1.6; }
             // hoá đơn Viettel (cùng điều kiện POS cũ hiện nút "Gửi lên cục thuế") → máy bán tự mở màn "Khách xuất hoá đơn".
             'tmdNonce'   => wp_create_nonce('tmd_pos_nonce'),
             'blogId'     => get_current_blog_id(),
+            'wpUserId'   => get_current_user_id(),
             'einvoice'   => class_exists('TGS_Viettel_Invoice_Flow_Service'),
             // [2026-12-01 Võ Hoàng] NT-BH-078: trang khách xem / tải PDF hoá đơn của website shop (plugin Viettel) → bill in QR.
             // Plugin chưa có trang → null → bill không in QR.
