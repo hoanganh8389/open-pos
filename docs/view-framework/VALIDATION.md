@@ -228,3 +228,7 @@ Nguồn e59e84c71732d269b3a2f27592566bbae3d86d8c. Ba ca kiểm tra ZIP đạt, g
 ## Tương thích route legacy · 18/12/2026
 
 Nguồn 4a1fc0cfdac50713ebb7c0b58d2cb5de5a59a486. 13/13 ca PHP kiểm đủ 33 ánh xạ route và 12 đường chuyển hướng. Màn báo cáo mở đúng kỳ từ URL legacy, dùng bộ lọc đó để lấy đơn cũ trong ca hồi quy. Vitest 1251/1251, Playwright React 59/59, WordPress E2E 2/2, kiểm tra loader 5/5, REST multisite 268/268, hybrid build, manifest, ZIP và khôi phục bản trước.
+
+## Phân vùng dữ liệu bootstrap · 18/12/2026
+
+Nguồn 55fcb9bf52c5509163c27c8ba98b760f08f399d1. Khóa dữ liệu bootstrap trong bộ nhớ theo chi nhánh và người dùng. Checkout ghi dải số về đúng khóa phiên bắt đầu. Shift và Fallback làm mới truy vấn đang dùng. 59 ca liên quan kiểm quyền của người dùng cũ và mới cùng các luồng checkout, ca và bán dự phòng. Vitest 1252/1252, Playwright React 59/59, WordPress E2E 2/2, kiểm tra loader 5/5, REST multisite 268/268, hybrid build, manifest, ZIP và khôi phục bản trước.

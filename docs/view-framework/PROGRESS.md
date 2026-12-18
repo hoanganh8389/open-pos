@@ -1,19 +1,19 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-18
-- Mốc: 4a1fc0cfdac50713ebb7c0b58d2cb5de5a59a486
-- Pha: 1
+- Mốc: 55fcb9bf52c5509163c27c8ba98b760f08f399d1
+- Pha: 3
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: ?
 - API đã xác minh: ?
-- Vitest: 1251/1251
+- Vitest: 1252/1252
 - REST multisite: 268/268
 - E2E React: 59/59
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Xác minh phân vùng dữ liệu bootstrap theo chi nhánh và nhân viên.
+- Tiếp theo: Khớp các lời gọi API đang dùng với OpenAPI và mã TypeScript sinh ra.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 
