@@ -208,7 +208,19 @@ class TGS_POS_Cash_Transfer_Service
         return substr($prefix . 'BT' . strtoupper(substr(md5(uniqid('', true)), 0, 8)), 0, 12);
     }
 
-    /** Danh sách phiếu LIÊN QUAN chi nhánh hiện tại (gửi hoặc nhận); site chưa có mã chi nhánh → mọi phiếu. */
+    /**
+     * Phiếu do cửa hàng đang mở lập. Chỉ nơi lập được sửa: shop gửi / nhận khác chỉ xem.
+     * [2026-12-20 Johnny Chu - Chu Hoàng Anh] Bảng phiếu dùng chung cả mạng; trước đây chỉ cần biết ct_id là sửa được phiếu shop khác.
+     */
+    private static function issued_here(array $row): bool
+    {
+        return (int) ($row['issuer_blog_id'] ?? 0) === (int) get_current_blog_id();
+    }
+
+    /**
+     * Danh sách phiếu của cửa hàng hiện tại: phiếu mình lập + phiếu có chi nhánh mình là bên gửi / nhận.
+     * Site chưa có mã chi nhánh → chỉ phiếu mình lập (trước 20/12/2026 trả về phiếu của cả mạng).
+     */
     public static function list_transfers(array $filters = [], int $limit = 200, int $offset = 0, &$total = null): array
     {
         global $wpdb;
@@ -220,15 +232,17 @@ class TGS_POS_Cash_Transfer_Service
 
         $code = self::current_branch_code();
         $where = ['is_deleted = 0'];
-        $args = [];
+        $args = [(int) get_current_blog_id()];
         if ($code) {
-            $where[] = '(branch_from_code = %s OR branch_to_code = %s)';
+            $where[] = '(issuer_blog_id = %d OR branch_from_code = %s OR branch_to_code = %s)';
             $args[] = $code;
             $args[] = $code;
+        } else {
+            $where[] = 'issuer_blog_id = %d';
         }
         $where_sql = implode(' AND ', $where);
         $sql = "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY transfer_date DESC, ct_id DESC";
-        $rows = $wpdb->get_results($args ? $wpdb->prepare($sql, $args) : $sql, ARRAY_A) ?: [];
+        $rows = $wpdb->get_results($wpdb->prepare($sql, $args), ARRAY_A) ?: [];
 
         $today = current_time('Y-m-d');
         $rows = array_map(static function ($r) use ($today) {
@@ -240,7 +254,8 @@ class TGS_POS_Cash_Transfer_Service
             $r['from_bank_label'] = trim((string) ($r['nh_code_from'] ? ($r['nh_code_from'] . ' - ' . $r['nh_name_from']) : ''));
             $r['to_bank_label'] = trim((string) ($r['nh_code_to'] ? ($r['nh_code_to'] . ' - ' . $r['nh_name_to']) : ''));
             $r['amount_fmt'] = number_format((float) ($r['amount'] ?? 0), 0, ',', '.') . 'đ';
-            $r['can_edit'] = $st === self::ST_PENDING
+            $r['can_edit'] = self::issued_here($r)
+                && $st === self::ST_PENDING
                 && (int) ($r['approved'] ?? 0) === 0
                 && (string) ($r['transfer_date'] ?? '') === $today;
             return $r;
@@ -323,7 +338,7 @@ class TGS_POS_Cash_Transfer_Service
         return $out;
     }
 
-    /** Chỉ phiếu lập hôm nay, đang chờ và kế toán chưa xác nhận nhận tiền mới được sửa. */
+    /** Chỉ phiếu do cửa hàng này lập hôm nay, đang chờ và kế toán chưa xác nhận nhận tiền mới được sửa. */
     public static function get_editable_transfer(int $ct_id): ?array
     {
         global $wpdb;
@@ -332,7 +347,7 @@ class TGS_POS_Cash_Transfer_Service
             "SELECT * FROM {$table} WHERE ct_id = %d AND is_deleted = 0 LIMIT 1",
             $ct_id
         ), ARRAY_A);
-        if (!$row) {
+        if (!$row || !self::issued_here($row)) {
             return null;
         }
 
@@ -517,7 +532,7 @@ class TGS_POS_Cash_Transfer_Service
         global $wpdb;
         $current = self::get_editable_transfer($ct_id);
         if (!$current) {
-            return ['ok' => false, 'message' => 'Chỉ sửa được phiếu lập hôm nay, đang chờ và kế toán chưa xác nhận nhận tiền.'];
+            return ['ok' => false, 'message' => 'Chỉ sửa được phiếu do cửa hàng này lập hôm nay, đang chờ và kế toán chưa xác nhận nhận tiền.'];
         }
         $data = self::normalize($payload);
         if (is_string($data)) {
