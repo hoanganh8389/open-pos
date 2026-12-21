@@ -288,3 +288,7 @@ Nguồn 836392f354bd7ee4fe774cd5b3f2e571fd5d4e9e. Link báo cáo khôi phục k�
 ## Loại tài nguyên báo cáo legacy · 21/12/2026
 
 Nguồn 88026e7025d10073d7774019a3ce40ad0fa0b679. Ba script ứng viên cùng CSS dùng chung được gỡ sau khi xác minh mẫu PHP cũ đã được thay bằng React và các enqueue là consumer duy nhất được theo dõi. Chuyển hướng và tham số vẫn hoạt động. PHP route 32/32, Vitest 1275/1275, React E2E 68/68, WordPress E2E 2/2, REST 268/268, ZIP và rollback đạt. ARCH-4 tăng 0.3/10 theo 3/103 ứng viên đã loại và xác minh, làm tròn một chữ số thập phân.
+
+## Ranh giới core và lớp lưu trữ · 21/12/2026
+
+Nguồn 7fea43bae7b75e144b9d797eefd67fdac623edc5. Bộ trình bày phiếu chuyển sang feature receipt, IndexedDB sang infrastructure giữ nguyên tên, schema và version. Cổng kiến trúc kiểm tra import runtime và type-only, xác nhận 318 module, 0 vòng và 124 thao tác API baseline. Canary import type sai layer thất bại đúng yêu cầu. Targeted 33 ca persistence và 30 ca receipt/voucher đạt. Vitest 1275, Playwright 68, WordPress E2E 2, REST 268, ZIP và rollback đạt. ARCH-1 tăng 9 lên 10 nhờ khép được ranh giới import tĩnh.
