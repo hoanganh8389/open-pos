@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { PosDb } from '@/core/db'
-import { addProduct, closeTab, initialCart, newTab, TAB_TTL_MS, type CartProduct, type CartState } from './cartLogic'
+import { PosDb } from '@/infrastructure/posDb'
+import { addProduct, closeTab, initialCart, newTab, TAB_TTL_MS, type CartProduct, type CartState, type InvoiceTab } from './cartLogic'
 import { autoSave, loadCart, saveCartDiff } from './cartPersistence'
 
 const NOW = Date.UTC(2026, 9, 30, 2, 0, 0)
@@ -35,7 +35,7 @@ describe('lưu giỏ xuống IndexedDB', () => {
     await saveCartDiff(db, null, a)
     const b = closeTab(a, a.tabs[0]!.id, NOW)
     await saveCartDiff(db, a, b)
-    expect((await db.cartTabs.toArray()).map((t) => t.no)).toEqual([2])
+    expect((await db.cartTable<InvoiceTab>().toArray()).map((t) => t.no)).toEqual([2])
   })
 
   it('tab quá 8 giờ bị bỏ khi nạp và xoá khỏi DB', async () => {
@@ -43,7 +43,7 @@ describe('lưu giỏ xuống IndexedDB', () => {
     await saveCartDiff(db, null, s)
     const loaded = await loadCart(db, NOW + TAB_TTL_MS + 1)
     expect(loaded.tabs.map((t) => t.no)).toEqual([2])
-    expect(await db.cartTabs.count()).toBe(1)
+    expect(await db.cartTable().count()).toBe(1)
   })
 
   it('flush ghi ngay, không đợi khoảng gom (bước thanh toán không được mất)', async () => {
