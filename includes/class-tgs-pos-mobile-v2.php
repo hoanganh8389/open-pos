@@ -279,8 +279,6 @@ class TGS_POS_Mobile_V2
             . (self::is_tablet() ? ' pos-theme-mobile-v2-tablet' : '')
             . (self::is_pc() ? ' pos-theme-mobile-v2-pc' : '');
     }
-
-
 }
 
 TGS_POS_Mobile_V2::init();
