@@ -272,3 +272,7 @@ Nguồn ce4e9dca137b573c54a8c09af6998b9d8382f49b. Sổ kho và Thẻ kho đọc 
 ## Liên kết phiếu chuyển tiền và đề nghị điều chuyển · 21/12/2026
 
 Nguồn 328d55633d7755c50c7207781cfd0e54832aa6b0. React đọc tham số mở phiếu qua router, từ chối mã sửa sai định dạng và hỗ trợ UUID ở bộ chuyển đổi Accounting Core. Kiểm thử adapter xác nhận UUID truy vấn đúng chứng từ. E2E trình duyệt mở đúng phiếu từ hai link số legacy. Vitest 1271/1271, E2E React 67/67, WordPress E2E 2/2, REST 268/268, ZIP và rollback đạt.
+
+## Bộ lọc từ liên kết mở trong tab POS · 21/12/2026
+
+Nguồn 814f8593793a99451d61b91f4ec4239aecece4d3. Tab giữ bộ lọc được hỗ trợ khi mở link legacy vào năm báo cáo, Sổ kho và Thẻ kho. Hai kỳ khác nhau mở tab riêng và cùng bộ lọc dùng lại tab. Ca tích hợp vào PageTabHost xác nhận Thẻ kho dùng đúng SKU, kỳ và chứng từ của URL tab ngay cả khi URL màn bán có bộ lọc khác. Vitest 1273/1273, React E2E 67/67, WordPress E2E 2/2, REST 268/268, ZIP và rollback đạt.
