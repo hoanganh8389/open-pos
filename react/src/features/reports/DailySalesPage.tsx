@@ -11,6 +11,7 @@ import { exportGrid } from './grid'
 import { ReportActions, ReportBody } from './ReportGrid'
 import { groupsParam, quickRange, rangeProblem } from './salesFacts'
 import { useReportCtx } from './useReportCtx'
+import { useReportRange } from './useReportRange'
 
 // Doanh số theo ngày (pos-daily-sales-report.php + TGS_POS_Category_Sales_Service::daily_report): lọc khoảng Từ ngày – Đến ngày
 // (mặc định đầu tháng này → hôm nay, tối đa 92 ngày) + nút nhanh Hôm nay / 7 ngày / Tháng này / Tháng trước; mỗi ngày trong khoảng
@@ -20,7 +21,7 @@ import { useReportCtx } from './useReportCtx'
 
 export default function DailySalesPage() {
   const today = localBusinessDate()
-  const [range, setRange] = useState(() => quickRange('thisMonth', today))
+  const [range, setRange] = useReportRange(quickRange('thisMonth', today))
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const { branchLabel } = useReportCtx()
   const problem = rangeProblem(range.from, range.to)

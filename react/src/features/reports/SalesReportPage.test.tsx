@@ -40,6 +40,13 @@ const openReport = (url = '/sales-report') =>
   renderPage(<SalesReportPage />, url)
 
 describe('SalesReportPage', () => {
+  it('restores a customer-history link and queries by phone', async () => {
+    openReport('/sales-report?phone=0912345678')
+    expect(screen.getByLabelText('Tìm trong báo cáo')).toHaveValue('0912345678')
+    expect(await screen.findAllByText('S1BT00001')).toHaveLength(2)
+    expect(screen.queryByText('S1BT00002')).not.toBeInTheDocument()
+  })
+
   it('loads the period from a legacy report link', async () => {
     openReport('/sales-report?from=2020-01-01&to=2020-01-02')
     expect(screen.getByLabelText('Từ ngày')).toHaveValue('2020-01-01')

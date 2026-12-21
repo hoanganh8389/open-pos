@@ -12,6 +12,7 @@ import { useReportExport } from './grid'
 import { ReportActions, ReportBody } from './ReportGrid'
 import { rangeProblem, type ReportKind } from './salesFacts'
 import { useReportCtx } from './useReportCtx'
+import { useReportRange } from './useReportRange'
 
 // Tổng hợp bán hàng giống POS cũ (pos-sales-summary.php → partials/pos-bctk-sales-report.php, report_type 'sales_summary'): một
 // dòng một phiếu bán / phiếu trả; lọc ngày (tối đa 92 ngày) + Loại báo cáo + ô tìm (phiếu, khách), chi nhánh đang mở; lọc từng cột
@@ -21,7 +22,7 @@ import { useReportCtx } from './useReportCtx'
 
 export default function SalesSummaryPage() {
   const today = localBusinessDate()
-  const [range, setRange] = useState({ from: today, to: today })
+  const [range, setRange] = useReportRange({ from: today, to: today })
   const [kind, setKind] = useState<ReportKind>('sale')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)

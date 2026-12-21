@@ -99,8 +99,8 @@ export function QuickRangeButtons({ from, to, today, onChange }: { from: string;
 }
 
 /** Ô tìm của báo cáo chia trang (máy chủ tìm trên cả khoảng lọc): gõ rồi Enter hoặc bấm Tìm. */
-export function SearchBox({ placeholder, onSearch }: { placeholder: string; onSearch: (q: string) => void }) {
-  const [text, setText] = useState('')
+export function SearchBox({ placeholder, onSearch, initialValue = '' }: { placeholder: string; onSearch: (q: string) => void; initialValue?: string }) {
+  const [text, setText] = useState(initialValue)
   return (
     <form
       role="search"
