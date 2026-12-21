@@ -47,9 +47,9 @@ export default function TransferRequestFormPage() {
   const tab = useCurrentPageTab()
   const inTab = tab?.route === FORM_ROUTE
   const [params] = useSearchParams()
-  const linkedId = inTab ? null : params.get('edit_po_id')
-  const editId = editIdFromParam(inTab ? tab.param : linkedId ?? undefined)
-  const invalidLink = !!linkedId && linkedId !== '0' && editId === 0
+  const linkedId = inTab ? tab.param : params.get('edit_po_id') ?? undefined
+  const editId = editIdFromParam(linkedId)
+  const invalidLink = !!linkedId && linkedId !== '0' && !(inTab && linkedId === 'new') && editId === 0
   const options = useRequestFormOptions()
   const submitGuard = useSubmitGuard()
   return (
