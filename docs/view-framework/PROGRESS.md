@@ -1,7 +1,7 @@
 # Theo dõi POS
 
-- Ngày: 2026-12-19
-- Mốc: 520074222078bcfddf2f04d7de2beab8bd8d28ce
+- Ngày: 2026-12-21
+- Mốc: 91698cfea4dabec8c48b842d8c89418f149c2c7c
 - Pha: 3
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
@@ -13,7 +13,7 @@
 - E2E React: 59/59
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Chạy đối soát với ba tệp xuất độc lập trong sandbox có dữ liệu được phép. Giữ các đơn chưa đủ bằng chứng để kiểm tra thủ công.
+- Tiếp theo: Chuẩn bị ba bản xuất độc lập từ sandbox được cấp phép để chạy đối soát thật. Trong lúc chờ, tiếp tục kiểm thử tương đương nhóm route legacy đã có màn React.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

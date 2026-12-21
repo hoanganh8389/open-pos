@@ -10,7 +10,9 @@ import { SKU, giftRows, openPromo, payCash, rows, scan, waitShift } from '../e2e
 // window.__POS_BOOT__ (kèm vé SSO), bundle nằm trong thư mục plugin, service worker của
 // fake API phục vụ ở /pos/mock-sw.
 
-const PORT = 5181
+const PORT = Number(process.env.E2E_WP_PORT ?? 5181)
+const HOST = '127.0.0.1'
+const ORIGIN = 'http://' + HOST + ':' + PORT
 const DIST = path.resolve('dist')
 const ASSET_BASE = '/wp-content/plugins/tgs_pos/react/dist/'
 const TYPES: Record<string, string> = { '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' }
@@ -60,7 +62,7 @@ test.beforeAll(async () => {
     res.writeHead(404)
     res.end()
   })
-  await new Promise<void>((resolve) => server.listen(PORT, resolve))
+  await new Promise<void>((resolve) => server.listen(PORT, HOST, resolve))
 })
 
 test.afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())))
@@ -70,7 +72,7 @@ test('mở đường cũ /pos/sale trong vỏ WP: chuyển về màn bán /pos, 
   page.on('pageerror', (e) => errors.push(e.message))
   const search = page.getByRole('combobox', { name: 'Tìm sản phẩm' })
 
-  await page.goto(`http://localhost:${PORT}/pos/sale`)
+  await page.goto(ORIGIN + '/pos/sale')
   await expect(search).toBeEnabled({ timeout: 30_000 })
   // Màn bán ở trang chính /pos/ (15/11/2026): đường cũ /pos/sale chuyển về.
   await expect(page).toHaveURL(/\/pos\/$/)
@@ -89,17 +91,16 @@ test('mở đường cũ /pos/sale trong vỏ WP: chuyển về màn bán /pos, 
 })
 
 test('narrow WordPress shell selects a gift without requesting unresolved POS scripts', async ({ page }) => {
-  const origin = 'http://localhost:' + PORT
   const plugin = '/wp-content/plugins/tgs_pos/'
   const entries: { request: { url: string }; response: { status: number } }[] = []
   await page.setViewportSize({ width: 390, height: 844 })
   page.on('response', (response) => {
     const url = new URL(response.url())
-    if (url.origin !== origin || !url.pathname.startsWith(plugin)) return
+    if (url.origin !== ORIGIN || !url.pathname.startsWith(plugin)) return
     entries.push({ request: { url: url.origin + url.pathname }, response: { status: response.status() } })
   })
 
-  await page.goto(origin + '/pos/sale')
+  await page.goto(ORIGIN + '/pos/sale')
   await expect(page.getByRole('combobox', { name: 'Tìm sản phẩm' })).toBeEnabled({ timeout: 30_000 })
   await waitShift(page)
   await scan(page, SKU.biomil800)
@@ -107,7 +108,7 @@ test('narrow WordPress shell selects a gift without requesting unresolved POS sc
   await page.getByRole('region', { name: 'Khuyến mãi' }).getByRole('checkbox', { name: /Mua 2 Biomil 400g hoặc 1 Biomil 800g tặng/ }).check()
   await expect(giftRows(page)).toContainText('100045001Z')
 
-  const report = summarizeLegacyCapture({ log: { entries } }, plugin, origin)
+  const report = summarizeLegacyCapture({ log: { entries } }, plugin, ORIGIN)
   expect(report.loadedPluginScripts).toBeGreaterThan(0)
   expect(report.assets.map((asset) => asset.statuses)).toEqual([{}, {}, {}, {}])
 })

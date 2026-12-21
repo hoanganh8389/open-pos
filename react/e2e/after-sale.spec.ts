@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
+import { reconcileFallback } from '../../tools/reconcile-fallback.mjs'
+import type { QueuedOrder } from '../src/application/fallbackStore'
+import type { CreateOrderResult, Order } from '../src/api/types'
 import { SKU, openSale, payCash, scan, setScenarios } from './helpers'
 
 // C5 hoá đơn điện tử, #22 đổi hàng, D4 chế độ dự phòng — trên fake API (WP + plugin Viettel giả).
@@ -60,14 +63,51 @@ test.describe('sau bán', () => {
     await page.keyboard.press('F7')
     const cash = page.getByRole('dialog', { name: 'Thanh toán tiền mặt' })
     await cash.getByRole('button', { name: 'Xác nhận (Enter)' }).click()
+    const posMirror = page.waitForResponse(response =>
+      response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/fallback-orders'))
     await page.getByRole('button', { name: 'Bán dự phòng' }).click({ timeout: 20_000 })
     const result = page.getByRole('dialog').filter({ hasText: 'Đã chốt đơn' })
     await expect(result).toContainText('Chế độ dự phòng')
     await expect(page.getByTestId('fallback-banner')).toContainText('1 đơn chờ gửi kế toán')
+    const mirrored = await posMirror
+    expect(mirrored.ok()).toBe(true)
+    const { order: receipt } = mirrored.request().postDataJSON() as { order: Order }
+    const queue = await page.evaluate(() => new Promise<QueuedOrder[]>((resolve, reject) => {
+      const open = indexedDB.open('tgs-pos')
+      open.onerror = () => reject(open.error)
+      open.onsuccess = () => {
+        const db = open.result
+        const rows = db.transaction('kv').objectStore('kv').getAll()
+        rows.onerror = () => reject(rows.error)
+        rows.onsuccess = () => resolve(rows.result
+          .filter(row => row.key.startsWith('fallbackQueue:v2:'))
+          .flatMap(row => row.value as QueuedOrder[]))
+        db.close()
+      }
+    }))
+    expect(queue).toHaveLength(1)
+    expect(queue[0]?.wpSaved).toBe(true)
+    const pos = [{
+      orderId: receipt.id, tenant: 'sandbox', branch: 'shop1', businessDate: receipt.businessDate, total: receipt.total,
+    }]
+    expect(reconcileFallback(queue, pos, []).results[0]?.status).toBe('missing-accounting-evidence')
     await result.getByRole('button', { name: /Bán đơn mới/ }).click()
 
     await setScenarios(page, [])
+    const posted = page.waitForResponse(response => response.ok()
+      && response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/pos/orders'))
     await page.getByTestId('fallback-banner').getByRole('button', { name: 'Gửi lại ngay' }).click()
+    const response = await posted
+    const { data: { order } } = await response.json() as { data: CreateOrderResult }
+    expect(response.request().headers()['idempotency-key']).toBe(queue[0]?.key)
+    expect(order.status).toBe('completed')
+    const accounting = [{
+      orderId: order.id, tenant: 'sandbox', branch: response.request().headers()['x-branch'],
+      businessDate: order.businessDate, total: order.total, status: 'posted',
+    }]
+    expect(reconcileFallback(queue, pos, accounting).results).toEqual([
+      { index: 0, tenant: 'sandbox', branch: 'shop1', status: 'posted' },
+    ])
     await expect(page.getByText('Đã gửi 1 đơn dự phòng lên kế toán.')).toBeVisible()
     await expect(page.getByTestId('fallback-banner')).toBeHidden()
   })
