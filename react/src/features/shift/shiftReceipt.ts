@@ -1,8 +1,8 @@
 import { formatVnd } from '@tgs/pos-core'
 import type { ShiftReport } from '@/api/types'
-import type { ReceiptModel } from '@/core/receipt'
+import type { ReceiptModel } from '@/features/receipt/receipt'
 
-// Phiếu chốt ca khổ 80mm, dùng chung khuôn bill (core/receipt.ts) để in cùng một đường.
+// Phiếu chốt ca khổ 80mm, dùng chung khuôn bill (features/receipt/receipt.ts) để in cùng một đường.
 
 const time = (iso: string) => new Date(iso).toLocaleString('vi-VN')
 
