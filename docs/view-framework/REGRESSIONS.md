@@ -58,3 +58,5 @@ POS-ROUTE-04 · Link sai định dạng bị chặn trước khi hiện form t�
 POS-ROUTE-05 · Link mở trong tab POS giữ kỳ, số điện thoại và SKU theo từng màn. pageTabs.test.ts kiểm tra khoá tab, khoTonXuat.test.tsx kiểm tra dữ liệu của link trong PageTabHost.
 
 POS-ROUTE-06 · Link tab sửa phiếu chuyển tiền giữ mã chứng từ và đóng đúng tab sau khi lưu. MoneyTransferCreatePage.test.tsx bảo vệ luồng UUID và giữ bản nháp ở tab tạo phiếu.
+
+POS-ROUTE-07 · Báo cáo điều chuyển đọc bộ lọc từ link. khoChuyen.test.tsx và report-grid.spec.ts kiểm tra chi nhánh đối ứng, trạng thái và thành tiền trong Excel.
