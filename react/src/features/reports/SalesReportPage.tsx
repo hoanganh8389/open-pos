@@ -13,7 +13,7 @@ import { useReportExport } from './grid'
 import { ReportActions, ReportBody } from './ReportGrid'
 import { rangeProblem, reportLookback, type ReportKind } from './salesFacts'
 import { useReportCtx } from './useReportCtx'
-import { useReportRange } from './useReportRange'
+import { useLinkedDateRange } from '@/shared/ui/useLinkedDateRange'
 
 // Báo cáo bán hàng giống POS cũ (pos-sales-report.php → partials/pos-bctk-sales-report.php, report_type 'sales'): một dòng một
 // mặt hàng của phiếu bán / phiếu trả; lọc ngày (tối đa 92 ngày) + Loại báo cáo + ô tìm (phiếu, mã / tên hàng, khách), chi nhánh đang
@@ -26,7 +26,7 @@ export default function SalesReportPage() {
   const today = localBusinessDate()
   const [params] = useSearchParams()
   const presetPhone = params.get('phone')?.trim() ?? ''
-  const [range, setRange] = useReportRange({ from: presetPhone ? reportLookback(today) : today, to: today })
+  const [range, setRange] = useLinkedDateRange({ from: presetPhone ? reportLookback(today) : today, to: today })
   const [kind, setKind] = useState<ReportKind>('sale')
   const [q, setQ] = useState(presetPhone)
   const [page, setPage] = useState(1)

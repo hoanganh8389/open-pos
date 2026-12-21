@@ -11,7 +11,7 @@ import { exportGrid } from './grid'
 import { ReportActions, ReportBody } from './ReportGrid'
 import { groupsParam, rangeProblem } from './salesFacts'
 import { useReportCtx } from './useReportCtx'
-import { useReportRange } from './useReportRange'
+import { useLinkedDateRange } from '@/shared/ui/useLinkedDateRange'
 
 // Bán hàng theo danh mục giống POS cũ (pos-category-sales-report.php + class-tgs-pos-category-sales-service.php): gom theo mã hàng
 // các dòng bán và trả (trả trừ số lượng, doanh thu âm) trong khoảng ngày (tối đa 92 ngày), thuộc các danh mục đã chọn (chưa chọn =
@@ -24,7 +24,7 @@ const DISPLAY_LABEL: Record<Display, string> = { all: 'Hiển thị tất cả',
 
 export default function CategorySalesPage() {
   const today = localBusinessDate()
-  const [range, setRange] = useReportRange({ from: today, to: today })
+  const [range, setRange] = useLinkedDateRange({ from: today, to: today })
   const [display, setDisplay] = useState<Display>('all')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const { branchLabel } = useReportCtx()

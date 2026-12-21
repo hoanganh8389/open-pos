@@ -52,7 +52,8 @@ expect(array_diff(array_values($routes), $paths[1]) === [], count($routes) . ' t
 
 $base = 'https://shop.example.test/branch/pos/';
 foreach ([
-    ['pos-stock-card.php', 'sku=100021001', 'stock-card'],
+    ['pos-stock-card.php', 'sku=100021001&from=2026-11-24&to=2026-11-25', 'stock-card'],
+    ['pos-stock-ledger.php', 'from=2026-11-24&to=2026-11-25', 'stock-ledger'],
     ['pos-money-transfer.php', 'edit_ct_id=42', 'money-transfer-create'],
     ['pos-transfer-request.php', 'edit_po_id=71', 'transfer-request-form'],
     ['pos-sales-report.php', 'from=2026-12-01&to=2026-12-18&phone=0912345678', 'sales-report'],
@@ -70,4 +71,4 @@ foreach ([
             && !str_contains($out, 'compact_embed'), "$route $mode keeps query in top-level link");
     }
 }
-echo "25 PASS, 0 FAIL\n";
+echo "28 PASS, 0 FAIL\n";

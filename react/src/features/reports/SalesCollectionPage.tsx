@@ -14,7 +14,7 @@ import { useReportExport } from './grid'
 import { ReportActions, ReportBody } from './ReportGrid'
 import { rangeProblem } from './salesFacts'
 import { useReportCtx } from './useReportCtx'
-import { useReportRange } from './useReportRange'
+import { useLinkedDateRange } from '@/shared/ui/useLinkedDateRange'
 
 // Báo cáo thu tiền bán hàng giống POS cũ (pos-sales-collection-report.php): một dòng một khoản thu tiền như bút toán thu tiền của sổ
 // (bỏ phần đối trừ của đổi hàng và phần ghi nợ); lọc ngày (tối đa 92 ngày), lọc hình thức (bấm ô tổng theo hình thức); lọc từng cột
@@ -26,7 +26,7 @@ type MethodSum = { method: string; name: string; amount: number }
 
 export default function SalesCollectionPage() {
   const today = localBusinessDate()
-  const [range, setRange] = useReportRange({ from: today, to: today })
+  const [range, setRange] = useLinkedDateRange({ from: today, to: today })
   const [method, setMethod] = useState('')
   const [page, setPage] = useState(1)
   const [open, setOpen] = useState<string | null>(null)

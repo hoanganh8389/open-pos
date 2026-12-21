@@ -1,7 +1,7 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-21
-- Mốc: 419e0c30f249df7f0945faf3014a114252631ea7
+- Mốc: ce4e9dca137b573c54a8c09af6998b9d8382f49b
 - Pha: 1
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
@@ -10,10 +10,10 @@
 - API đã xác minh: ?
 - Vitest: 1264/1264
 - REST multisite: 268/268
-- E2E React: 63/63
+- E2E React: 65/65
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Kiểm thử tương đương route legacy Thẻ kho, Sổ kho và các liên kết mở từ danh sách. Lấy dữ liệu staging được phép để nghiệm thu POS-18 khi có.
+- Tiếp theo: Xác minh link mở phiếu chuyển tiền và đề nghị điều chuyển, gồm UUID và mã phiếu sai định dạng.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 
