@@ -71,4 +71,15 @@ foreach ([
             && !str_contains($out, 'compact_embed'), "$route $mode keeps query in top-level link");
     }
 }
-echo "28 PASS, 0 FAIL\n";
+$loader = file_get_contents(TMDPOS_PLUGIN_PATH . 'include/class-tmdpos-init.php');
+$retired = [
+    'assets/js/pos-sales-collection-report.js',
+    'assets/js/pos-category-sales-report.js',
+    'assets/js/pos-daily-sales-report.js',
+    'assets/css/pos-category-sales-report.css',
+];
+foreach ($retired as $asset) {
+    expect(!str_contains($loader, $asset) && !is_file(TMDPOS_PLUGIN_PATH . $asset),
+        "retired report asset is absent from loader and release source: $asset");
+}
+echo "32 PASS, 0 FAIL\n";
