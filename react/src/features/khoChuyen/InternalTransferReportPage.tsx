@@ -11,6 +11,7 @@ import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { RefreshButton } from '@/shared/ui/actions'
 import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, DateRange, EmptyRow, PageShell, Select } from '@/shared/ui/page'
+import { useLinkedSearchParams } from '@/shared/ui/useLinkedSearchParams'
 import { PageState } from '@/shared/ui/states'
 import { money, num, reportLot, reportNote, reportSheetRows } from './khoChuyen'
 import { StateBadge } from './parts'
@@ -25,9 +26,27 @@ const STATE_TONE: Record<string, string> = { approved: 'success', pending: 'warn
 
 type Filters = { from: string; to: string; direction: TransferDirection; status: TransferStatus }
 
+function linkedFilters(params: URLSearchParams, today: string): Filters {
+  const date = (key: string) => {
+    const value = params.get(key)
+    return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : today
+  }
+  const from = date('from')
+  const to = date('to')
+  const direction = params.get('direction')
+  const status = params.get('status')
+  return {
+    from: from <= to ? from : today,
+    to: from <= to ? to : today,
+    direction: direction === 'in' || direction === 'out' ? direction : 'all',
+    status: status === 'pending' || status === 'approved' || status === 'rejected' ? status : 'all',
+  }
+}
+
 export default function InternalTransferReportPage() {
   const today = localBusinessDate()
-  const [draft, setDraft] = useState<Filters>({ from: today, to: today, direction: 'all', status: 'all' })
+  const params = useLinkedSearchParams()
+  const [draft, setDraft] = useState(() => linkedFilters(params, today))
   const [q, setQ] = useState({ ...draft, page: 1 })
   const report = useTransferReport({ direction: q.direction, status: q.status, date_from: q.from, date_to: q.to, page: q.page })
   const rows = report.data?.rows ?? []

@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
+import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { wpRestUrl } from '@/api/wpRest'
 import { tabTarget } from '@/features/sale/legacy/pageTabs'
 import { FAKE_KHO_PASSWORD, resetKhoChuyenFake } from '@/mocks/handlers/group-b/wpKhoChuyen'
@@ -14,13 +15,21 @@ import TransferLogPage from './TransferLogPage'
 
 // Các màn kho trên REST giả tgs-pos/v1 (wpKhoChuyen): phiếu chuyển kho (60 phiếu, ±3 ngày), nhật ký, đề nghị, báo cáo.
 
+const excel = vi.hoisted(() => ({ downloadXlsx: vi.fn(async () => {}), fileStamp: () => 'test' }))
+vi.mock('@/shared/excel', () => excel)
+
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
-afterEach(() => server.resetHandlers())
+afterEach(() => {
+  server.resetHandlers()
+  excel.downloadXlsx.mockClear()
+})
 beforeEach(() => resetKhoChuyenFake())
 
-const wrap = (ui: ReactNode) =>
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>)
+const wrap = (ui: ReactNode, path = '/') =>
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+  </QueryClientProvider>)
 
 describe('hàm thuần', () => {
   it('menu "Nhật ký thay đổi" (pos-internal-transfers#nhat-ky) mở màn React riêng; các trang kho có route', () => {
@@ -199,6 +208,26 @@ describe('màn nhật ký thay đổi', () => {
 })
 
 describe('màn báo cáo chuyển kho nội bộ', () => {
+  it('opens a linked report and exports the same counterparty and status it displays', async () => {
+    const year = new Date().getFullYear()
+    const from = year + '-01-01'
+    const to = year + '-12-31'
+    const search = '?from=' + from + '&to=' + to + '&direction=in&status=pending'
+    const route = '/pos-internal-transfer-report' + search
+    expect(tabTarget(route)).toEqual({ route: 'internal-transfer-report', search: search.slice(1) })
+    wrap(<InternalTransferReportPage />, route)
+    const row = (await screen.findByText('CK2611-0002')).closest('tr')!
+    expect(row).toHaveTextContent('Kho tổng')
+    expect(row).toHaveTextContent('Chờ nhận')
+    expect(screen.getByLabelText('Từ ngày')).toHaveValue(from)
+    expect(screen.getByLabelText('Đến ngày')).toHaveValue(to)
+    expect(screen.queryByText('CK2611-0001')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Xuất Excel' }))
+    expect(excel.downloadXlsx).toHaveBeenCalledWith(expect.any(String), 'Chuyển kho', [
+      expect.any(Array), expect.arrayContaining(['CK2611-0002', 'Kho tổng · Kho chính', 'Chờ nhận', 3200000]),
+    ], expect.any(Array))
+  })
+
   it('mở là hôm nay, dòng hàng + tổng; lọc hướng Nhập kho', async () => {
     wrap(<InternalTransferReportPage />)
     expect(await screen.findAllByText('CK2611-0001')).toHaveLength(2)
