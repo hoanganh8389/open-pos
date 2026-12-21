@@ -14,7 +14,8 @@ import { isOfflineError, noPromo, recallPromo, rememberPromo, type EvaluatedProm
 export type CoreEvaluate = {
   /** Tiền giảm bị kẹp trần NĐ81 (NT-BH-012). */
   capped?: { lineKey: string; key: string; before: Vnd; after: Vnd }[]
-  applied: { policyRef: { key: string; version: number; hash: string }; explain: string; quota?: { remaining: number } }[]
+  /** NT-BH-133: `requireCustomer` = trường khách chương trình bắt buộc (BH18) — máy bán chặn thanh toán khi khách thiếu. */
+  applied: { policyRef: { key: string; version: number; hash: string }; explain: string; quota?: { remaining: number }; requireCustomer?: string[] }[]
   skipped: { key: string; version?: number; reason: string }[]
   policyRefs: { key: string; version: number; hash: string; policyId: string }[]
   /** NT-BH-121: `z` = quà mã đã tích Z ở chương trình BH18 → tách sang bill Z (không lên hoá đơn). */
@@ -84,7 +85,7 @@ export function coreEvaluateBody(tab: InvoiceTab, branchCode: string, docDate: s
 export const coreGiftKey = (key: string, sku: string) => `core:${key}:${sku}`
 
 /** Chương trình Core đã áp lên giỏ (mã, giải thích) — khung Khuyến mãi hiện cho thu ngân (chỉ xem: Core tự áp, chứng từ ghi theo đúng kết quả này). */
-export type CoreApplied = { key: string; explain: string }
+export type CoreApplied = { key: string; explain: string; requireCustomer?: string[] }
 
 export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Product | undefined): { outcome: PromoOutcome; refs: CoreRefs; applied: CoreApplied[] } {
   const lineDiscounts: Record<string, Vnd> = {}
@@ -123,7 +124,7 @@ export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Prod
   // Chỉ gửi bản của chương trình thật sự có dòng trên đơn (khớp phiếu bán module dựng).
   const used = new Set([...Object.values(lines), ...Object.values(giftRefs)].map((x) => x.key))
   const policyRefs = r.policyRefs.filter((p) => used.has(p.key)).map(({ key, version, hash }) => ({ key, version, hash }))
-  const applied = r.applied.filter((a) => used.has(a.policyRef.key)).map((a) => ({ key: a.policyRef.key, explain: a.explain }))
+  const applied = r.applied.filter((a) => used.has(a.policyRef.key)).map((a) => ({ key: a.policyRef.key, explain: a.explain, ...(a.requireCustomer?.length ? { requireCustomer: a.requireCustomer } : {}) }))
   return { outcome, refs: { lines, gifts: giftRefs, policyRefs, ...(Object.keys(lots).length ? { lots } : {}), ...(Object.keys(zGifts).length ? { zGifts } : {}) }, applied }
 }
 
