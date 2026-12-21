@@ -1,3 +1,4 @@
+import { TabSearchContext } from '@/shared/ui/useLinkedSearchParams'
 import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { PageTabContext, SALES_TAB, usePageTabs, type PageTab, type ReactRoute } from './pageTabs'
@@ -73,9 +74,11 @@ function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
       <div className={`pos-page-tab-host__react${visible ? ' is-active' : ''}`}>
         {/* [2026-11-25 Võ Hoàng] trang con đọc tab của mình (tham số, báo thay đổi chưa lưu) qua PageTabContext */}
         <PageTabContext.Provider value={tab}>
-          <Suspense fallback={<div className="pos-page-tab-host__loading">Đang tải...</div>}>
-            <Page />
-          </Suspense>
+          <TabSearchContext.Provider value={tab.search ?? ''}>
+            <Suspense fallback={<div className="pos-page-tab-host__loading">Đang tải...</div>}>
+              <Page />
+            </Suspense>
+          </TabSearchContext.Provider>
         </PageTabContext.Provider>
       </div>
     )

@@ -6,6 +6,7 @@ import { http, HttpResponse } from 'msw'
 import { wpRestUrl } from '@/api/wpRest'
 import { MemoryRouter } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PageTabHost } from '@/features/sale/legacy/PageTabHost'
 import { pageTabs } from '@/features/sale/legacy/pageTabs'
 import { createdAdjDrafts, resetWpKhoTonXuatMock } from '@/mocks/handlers/group-b/wpKhoTonXuat'
 import { server } from '@/mocks/node'
@@ -55,6 +56,15 @@ describe('hàm dùng chung', () => {
     ])
     expect(g.map((x) => `${x.name}:${x.count}`)).toEqual(['A:1', 'B:2'])
   })
+})
+
+it('stock card opened from a legacy tab link reads its SKU and dates from that tab', async () => {
+  page(<PageTabHost />, '/?sku=100021001&from=2020-01-01&to=2020-01-02')
+  act(() => void pageTabs.open('Stock card', '/pos-stock-card?sku=160219002&from=2026-11-24&to=2026-11-25'))
+  expect(await screen.findByText('Đã chọn: 160219002')).toBeTruthy()
+  expect(screen.getByLabelText('Từ ngày')).toHaveValue('2026-11-24')
+  expect(screen.getByLabelText('Đến ngày')).toHaveValue('2026-11-25')
+  expect(await screen.findByText('BT-CN01-10001')).toBeTruthy()
 })
 
 describe('Báo cáo tồn kho', () => {
