@@ -54,7 +54,7 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/pos-persistence.js | MIGRATE | Ứng viên giao diện | 4 · assets/js/pos-gift-approval.js:10, assets/js/pos-mobile-flow.js:313, assets/js/pos-tailwind.js:7 |
 | assets/js/pos-product-simple-search.js | MIGRATE | Ứng viên giao diện | — |
 | assets/js/pos-promotion.js | MIGRATE | Ứng viên giao diện | 8 · assets/js/pos-cart.js:969, assets/js/pos-mobile-flow.js:13, assets/js/pos-mobile-flow.js:484 |
-| assets/js/pos-receipt-template.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-order.js:2305, react/src/core/receipt.ts:7, react/src/features/receipt/printReceipt.ts:8 |
+| assets/js/pos-receipt-template.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-order.js:2305, react/src/features/receipt/receipt.ts:7, react/src/features/receipt/printReceipt.ts:8 |
 | assets/js/pos-return-modal.js | MIGRATE | Ứng viên giao diện | 4 · assets/js/pos-bctk-reports.js:293, assets/js/pos-bctk-reports.js:296, assets/js/pos-bctk-reports.js:1119 |
 | assets/js/pos-return-payment-modal.js | MIGRATE | Ứng viên giao diện | 1 · include/class-tmdpos-init.php:529 |
 | assets/js/pos-return-tax-preview.js | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-einvoice-thao-tac-rest.php:5, templates/front/partials/pos-layout-common.php:107 |

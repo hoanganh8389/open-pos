@@ -3,7 +3,7 @@ import type { Order } from '@/api/types'
 import { issuedVoucherLines, type IssuedVoucher, type VoucherUse } from '@/features/voucher/shopVoucher'
 import { einvoiceLookupLink, qrSvg } from './receiptQr'
 
-// Bill bán hàng (docs 07 §2 core/receipt.ts): MỘT nguồn dựng nội dung cho cả xem trước lẫn in, nên hai bản
+// Bill bán hàng (docs 07 §2 features/receipt/receipt.ts): MỘT nguồn dựng nội dung cho cả xem trước lẫn in, nên hai bản
 // luôn giống nhau. Bố cục và câu chữ theo bill POS cũ (tgs_pos/assets/js/pos-receipt-template.js), khổ 80mm.
 
 // [2026-12-14 Võ Hoàng] NT-BH-113 (main): logo + website chung khai ở BH17 — trống thì bill như cũ (hotline / website mặc định, QR hoá đơn) (đóng góp)

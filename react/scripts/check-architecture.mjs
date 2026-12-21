@@ -26,7 +26,13 @@ for (const file of source) {
         }
         if (/^src\/(api|infrastructure)\//.test(name)) assert(!/^src\/(application|app|features)\//.test(dest), name+' imports '+dest)
         if (name.startsWith('src/application/')) assert(!/^src\/(app|features)\//.test(dest), name+' imports '+dest)
-        if (!node.importClause?.isTypeOnly && !node.isTypeOnly && (node.importClause?.name || !node.importClause?.namedBindings?.elements?.every(e => e.isTypeOnly))) edges.add(dest)
+        const bindings = node.importClause?.namedBindings ?? node.exportClause
+        const onlyTypes = node.importClause?.isTypeOnly || node.isTypeOnly ||
+          (!node.importClause?.name && bindings?.elements?.length > 0 && bindings.elements.every(e => e.isTypeOnly))
+        if (!onlyTypes) {
+          if (name.startsWith('src/core/')) assert(dest.startsWith('src/core/'), name+' imports '+dest)
+          edges.add(dest)
+        }
       }
     }
     ts.forEachChild(node, scan)
