@@ -56,3 +56,5 @@ POS-ROUTE-03 · Link tới Sổ kho và Thẻ kho giữ kỳ lọc và đúng SK
 POS-ROUTE-04 · Link sai định dạng bị chặn trước khi hiện form tạo mới. legacy-transfer-links.spec.ts kiểm tra hai link số, ketoanQuy.test.ts kiểm tra truy vấn UUID Accounting Core.
 
 POS-ROUTE-05 · Link mở trong tab POS giữ kỳ, số điện thoại và SKU theo từng màn. pageTabs.test.ts kiểm tra khoá tab, khoTonXuat.test.tsx kiểm tra dữ liệu của link trong PageTabHost.
+
+POS-ROUTE-06 · Link tab sửa phiếu chuyển tiền giữ mã chứng từ và đóng đúng tab sau khi lưu. MoneyTransferCreatePage.test.tsx bảo vệ luồng UUID và giữ bản nháp ở tab tạo phiếu.
