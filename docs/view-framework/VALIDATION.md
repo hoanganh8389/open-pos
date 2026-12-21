@@ -256,3 +256,7 @@ Nguồn 3b70f8f0731b5c4c2426c8edcfd974f099ea1dc0. Hàng đợi theo site và chi
 ## Đối soát đơn dự phòng cũ · 19/12/2026
 
 Nguồn 520074222078bcfddf2f04d7de2beab8bd8d28ce. 5/5 ca CLI và hàm thuần kiểm đơn đã ghi sổ, chờ, thiếu, trùng và sai tenant, chi nhánh, ngày hoặc tiền. CLI chỉ đọc và không in thông tin khách, khóa idempotency hoặc ID đơn. Tổng bộ Node 17/17. Vitest 1263/1263, E2E React 59/59, WordPress 2/2, REST 268/268, build, ZIP và khôi phục đạt. Điểm giữ nguyên vì chưa đối soát chứng từ thật trên staging.
+
+## Diễn tập đối soát bán dự phòng · 21/12/2026
+
+Nguồn 91698cfea4dabec8c48b842d8c89418f149c2c7c. Ca after-sale.spec.ts chạy đủ ba nguồn trong sandbox giả lập và so khóa idempotency của yêu cầu gửi bù với hàng đợi. Vitest 1263/1263, E2E React 59/59, WordPress E2E 2/2, REST 268/268, build hybrid, ZIP và khôi phục đạt. POS-18 vẫn BLOCKED do chưa có chứng từ thật. Điểm giữ 78.

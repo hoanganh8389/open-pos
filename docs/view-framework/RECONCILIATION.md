@@ -46,3 +46,7 @@ node tools/reconcile-fallback.mjs legacy-queue.json pos-receipts.json accounting
 Từ bản sao dữ liệu trình duyệt, lấy mảng giá trị của khóa fallbackQueue trong bảng kv của IndexedDB tgs-pos. Có thể lược bỏ các trường khác và chỉ giữ draft.id, draft.businessDate, draft.branchCode nếu có, order.id, order.businessDate và order.total. Hai tệp chứng từ lấy độc lập từ POS và sổ kế toán. Mỗi dòng cần orderId gốc của đơn POS, tenant, branch, businessDate theo YYYY-MM-DD và total là số nguyên VND. Phía kế toán cần thêm status. Chỉ chuẩn hóa thành posted khi chứng từ đã ghi sổ. Giữ nguyên các dòng trùng để phát hiện bằng chứng mơ hồ.
 
 Báo cáo dùng chỉ số phần tử bắt đầu từ 0 trong tệp hàng đợi. posted chỉ xuất hiện khi cả hai chứng từ khớp. missing-accounting-evidence nghĩa là bản xuất chưa có chứng từ tương ứng. Kiểm tra phạm vi bản xuất trước khi kết luận về đơn. Công cụ giữ nguyên dữ liệu đầu vào và hàng đợi trình duyệt. Mã thoát 0 khi tất cả đã ghi sổ, 1 khi còn dòng cần xem, 2 khi đầu vào sai. Giữ ba tệp và báo cáo thực tế ngoài Git.
+
+## Diễn tập Playwright · 21/12/2026
+
+Ca bán dự phòng lấy hàng đợi từ IndexedDB, phiếu từ yêu cầu ghi sang WordPress giả lập đã được chấp nhận, và sổ từ phản hồi gửi bù thành công của API kế toán giả lập. Kiểm báo cáo thiếu sổ khi chưa gửi, rồi ghi sổ sau gửi cùng khóa. Dùng E2E_PORT=5194 và E2E_WP_PORT=5195 khi hai cổng mặc định đang được dùng. Diễn tập dùng dữ liệu giả lập. POS-18 vẫn cần ba bản xuất thực tế độc lập và phiên thử được phép ghi trên staging.
