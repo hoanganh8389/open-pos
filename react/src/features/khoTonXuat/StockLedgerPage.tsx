@@ -1,5 +1,6 @@
 // [2026-11-25 Võ Hoàng] Màn Sổ kho theo mặt hàng (thay pos-stock-ledger.php, số liệu sổ kho website như trang cũ) (đóng góp)
 // [2026-11-28 Võ Hoàng] Nối kế toán: số liệu lấy MH24 của kế toán (api/soKhoKetoan.ts), không lấy sổ kho website nữa (đóng góp)
+import { useLinkedDateRange } from '@/shared/ui/useLinkedDateRange'
 import { useMemo, useState } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
 import type { LedgerRow } from '@/api/khoTonXuat'
@@ -33,7 +34,7 @@ const sortColumns = [
 
 export default function StockLedgerPage() {
   const today = localBusinessDate()
-  const [range, setRange] = useState({ from: today, to: today })
+  const [range, setRange] = useLinkedDateRange({ from: today, to: today })
   const [cols, setCols] = useState<ColumnFilters>({})
   const ledger = useLedger(range)
   const navigate = useNavigate()
@@ -46,9 +47,12 @@ export default function StockLedgerPage() {
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
 
   function openCard(sku: string) {
-    stockCardTarget.set(sku)
-    if (inSaleScreen) pageTabs.open('Thẻ kho chi tiết', { route: 'stock-card' })
-    else navigate(`/stock-card?sku=${encodeURIComponent(sku)}`)
+    if (inSaleScreen) {
+      stockCardTarget.set(sku, range)
+      pageTabs.open('Thẻ kho chi tiết', { route: 'stock-card' })
+    } else {
+      navigate('/stock-card?' + new URLSearchParams({ sku, ...range }))
+    }
   }
 
   async function exportExcel() {

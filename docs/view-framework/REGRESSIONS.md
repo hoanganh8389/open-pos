@@ -50,3 +50,5 @@ POS-RECON-01 · Đơn dự phòng cũ chỉ được đánh dấu đã ghi sổ 
 POS-RECON-02 · after-sale.spec.ts xác minh báo cáo thiếu sổ trước khi gửi bù và đã ghi sổ sau khi API kế toán giả lập chấp nhận cùng khóa.
 
 POS-ROUTE-02 · Các báo cáo khôi phục kỳ từ URL. Link lịch sử khách khôi phục số điện thoại và mặc định dùng kỳ tối đa mà API chấp nhận. Kiểm trong legacy-report-period.spec.ts và SalesReportPage.test.tsx.
+
+POS-ROUTE-03 · Link tới Sổ kho và Thẻ kho giữ kỳ lọc và đúng SKU. Ca legacy-stock-links.spec.ts đối chiếu truy vấn và dữ liệu hiển thị.
