@@ -280,3 +280,7 @@ Nguồn 814f8593793a99451d61b91f4ec4239aecece4d3. Tab giữ bộ lọc được 
 ## Vòng đời sửa phiếu chuyển tiền trong tab POS · 21/12/2026
 
 Nguồn 2b106dbb9c0dd0802c63bde999d9299edd6b880b. Link có edit_ct_id mở tab đúng chứng từ số hoặc UUID. Ca tích hợp xác nhận UUID trong tab ưu tiên tham số URL màn bán và khi lưu chỉ đóng tab đang sửa, giữ tab tạo mới và chuyển sang danh sách. Vitest 1274/1274, React E2E 67/67, WordPress E2E 2/2, REST 268/268, ZIP và rollback đạt.
+
+## Bộ lọc và tệp Excel báo cáo điều chuyển · 21/12/2026
+
+Nguồn 836392f354bd7ee4fe774cd5b3f2e571fd5d4e9e. Link báo cáo khôi phục kỳ, hướng và trạng thái trong URL màn độc lập và khi mở tab. Hai ca targeted xác nhận đúng phiếu, chi nhánh đối ứng, trạng thái và thành tiền. Playwright mở workbook tải về và kiểm tra dữ liệu khớp bảng. Vitest 1275/1275, React E2E 68/68, WordPress E2E 2/2, REST 268/268, ZIP và rollback đạt.
