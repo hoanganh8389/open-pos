@@ -54,3 +54,5 @@ POS-ROUTE-02 · Các báo cáo khôi phục kỳ từ URL. Link lịch sử khá
 POS-ROUTE-03 · Link tới Sổ kho và Thẻ kho giữ kỳ lọc và đúng SKU. Ca legacy-stock-links.spec.ts đối chiếu truy vấn và dữ liệu hiển thị.
 
 POS-ROUTE-04 · Link sai định dạng bị chặn trước khi hiện form tạo mới. legacy-transfer-links.spec.ts kiểm tra hai link số, ketoanQuy.test.ts kiểm tra truy vấn UUID Accounting Core.
+
+POS-ROUTE-05 · Link mở trong tab POS giữ kỳ, số điện thoại và SKU theo từng màn. pageTabs.test.ts kiểm tra khoá tab, khoTonXuat.test.tsx kiểm tra dữ liệu của link trong PageTabHost.

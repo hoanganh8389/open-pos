@@ -1,5 +1,5 @@
 # Scoreboard
-2026-12-21 · Phase 1 · 328d55633d7755c50c7207781cfd0e54832aa6b0 · hybrid · kiểm thử cục bộ
+2026-12-21 · Phase 1 · 814f8593793a99451d61b91f4ec4239aecece4d3 · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72
@@ -12,7 +12,7 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 - Bảng báo cáo dùng chung · 100.0% · 5/5
 - Legacy đã bỏ · Chưa đo
 - API đã xác minh · Chưa đo
-- Vitest · 100.0% · 1271/1271
+- Vitest · 100.0% · 1273/1273
 - E2E React · 100.0% · 67/67
 - E2E WP giả lập · 100.0% · 2/2
 - REST multisite · 100.0% · 268/268
@@ -31,4 +31,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Đối chiếu chi nhánh nhận và trạng thái chứng từ ở các link đề nghị điều chuyển còn lại.
+Kiểm thử bộ lọc và thanh công cụ báo cáo điều chuyển nội bộ trên dữ liệu chứng từ, chi nhánh nhận và trạng thái.

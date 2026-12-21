@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLinkedSearchParams } from '@/shared/ui/useLinkedSearchParams'
 import { fetchReportAll, REPORT_PATHS, useSalesLines } from '@/api/hooks/reports'
 import type { SalesLineRow } from '@/api/types'
 import { localBusinessDate } from '@/features/checkout/checkout'
@@ -24,7 +24,7 @@ import { useLinkedDateRange } from '@/shared/ui/useLinkedDateRange'
 
 export default function SalesReportPage() {
   const today = localBusinessDate()
-  const [params] = useSearchParams()
+  const params = useLinkedSearchParams()
   const presetPhone = params.get('phone')?.trim() ?? ''
   const [range, setRange] = useLinkedDateRange({ from: presetPhone ? reportLookback(today) : today, to: today })
   const [kind, setKind] = useState<ReportKind>('sale')

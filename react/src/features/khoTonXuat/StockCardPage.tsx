@@ -1,7 +1,7 @@
 // [2026-11-25 Võ Hoàng] Màn Thẻ kho chi tiết (thay pos-stock-card.php, số liệu sổ kho website như trang cũ) (đóng góp)
 import { useLinkedDateRange } from '@/shared/ui/useLinkedDateRange'
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLinkedSearchParams } from '@/shared/ui/useLinkedSearchParams'
 import { useSkuSearch, useStockCard, useStockDoc } from '@/api/hooks/khoTonXuat'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -25,7 +25,7 @@ import { ketoanLedgerReady } from '@/api/soKhoKetoan'
 
 export default function StockCardPage() {
   const today = localBusinessDate()
-  const [params] = useSearchParams()
+  const params = useLinkedSearchParams()
   const tabTarget = useStockCardTarget()
   const linkedSku = params.get('sku')
   const target = linkedSku === null ? tabTarget : null
