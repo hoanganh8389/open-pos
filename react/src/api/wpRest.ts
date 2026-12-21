@@ -43,7 +43,7 @@ export async function wpRest<T>(path: string, o: WpRestOptions = {}): Promise<T>
     res = await fetch(u.href, { method: o.method ?? (body ? 'POST' : 'GET'), credentials: 'same-origin', headers, body, signal: o.signal })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
-    throw new ApiError(0, { code: 'NETWORK_ERROR', message: 'Không kết nối được website' })
+    throw new ApiError(0, { code: 'NETWORK_ERROR', message: 'Không kết nối được website' }, sentRequestId)
   }
   const requestId = res.headers.get('X-Request-Id') ?? sentRequestId
   const json = (await res.json().catch(() => null)) as unknown

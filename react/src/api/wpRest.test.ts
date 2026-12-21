@@ -37,3 +37,19 @@ it('sends a distinct request ID per call and preserves it when the response has 
   expect(firstError).toMatchObject({ code: 'conflict', requestId: firstId })
   expect(secondError).toMatchObject({ code: 'conflict', requestId: secondId })
 })
+
+it('retains the outgoing request ID when transport fails', async () => {
+  const fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+  vi.stubGlobal('fetch', fetch)
+
+  const error = await wpRest('/fixture').catch(error => error)
+  const requestId = fetch.mock.calls[0]?.[1].headers['X-Request-Id']
+  expect(requestId).toMatch(/^[0-9a-f-]{36}$/)
+  expect(error).toMatchObject({ status: 0, code: 'NETWORK_ERROR', requestId })
+})
+
+it('preserves abort errors without converting them to network errors', async () => {
+  const abort = new DOMException('Aborted', 'AbortError')
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(abort))
+  await expect(wpRest('/fixture')).rejects.toBe(abort)
+})
