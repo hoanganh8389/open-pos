@@ -43,6 +43,7 @@ import { ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
 // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao trả trước — nút Giao hàng, phí ship cộng vào tổng phải trả (đóng góp)
 import { localBusinessDate, missingReason } from '@/features/checkout/checkout'
 import { useCodePoolKeeper } from '@/features/fallback/codePool'
+import { khachThieuCtkm, khachThieuMessage } from '@/features/promotions/khachBatBuoc'
 import { useFallback } from '@/features/fallback/store'
 
 // Màn bán hàng — GIAO DIỆN GIỐNG MÀN POS CŨ (15/11/2026, tgs_pos templates/front/pos-layout-tailwind.php, bố cục "compact"):
@@ -130,9 +131,9 @@ export default function SaleScreen() {
   const promoSeen = useRef(new Map<string, string>())
   const promoNext = useRef<PayMode>('cash')
   // Bản mới nhất cho openPayment đọc sau bước kiểm giỏ (await): lúc đó khuyến mãi của giỏ vừa quét đã tính xong.
-  const promoNow = useRef({ rows: promoRows, loading: promos.loading })
+  const promoNow = useRef({ rows: promoRows, loading: promos.loading, coreApplied: promos.coreApplied })
   useEffect(() => {
-    promoNow.current = { rows: promoRows, loading: promos.loading }
+    promoNow.current = { rows: promoRows, loading: promos.loading, coreApplied: promos.coreApplied }
   })
   const [promoTableOpen, setPromoTableOpen] = useState(false)
   const openPromoTable = () => {
@@ -222,6 +223,12 @@ export default function SaleScreen() {
         openPromoTable()
         return toast.info('Kiểm tra khuyến mãi trước khi thanh toán')
       }
+    }
+    // [2026-12-18 Võ Hoàng] NT-BH-133: chương trình đang áp bắt buộc thông tin khách mà khách thiếu / Khách lẻ → không mở thanh toán, đưa con trỏ về ô khách (đóng góp).
+    const thieuKhach = khachThieuCtkm(activeTab(useCart.getState()).customer, promoNow.current.coreApplied)
+    if (thieuKhach.length) {
+      customerRef.current?.focus()
+      return toast.error(khachThieuMessage(thieuKhach))
     }
     // Chương trình khuyến mại có hạn mức lượt ở cửa hàng (kế toán NT-BH-025): hết lượt thì báo trước, không mở thanh toán.
     // Mất mạng / không hỏi được thì cho đi tiếp — máy chủ kiểm lần cuối lúc nhận đơn.
