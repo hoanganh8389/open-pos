@@ -8,7 +8,10 @@
  * Phiếu kho (nhập mua, chuyển kho, điều chỉnh…) vẫn cho ghi: tgs_shop_management còn giữ kho ([W]).
  *
  * Bị chặn: câu SQL bị thay bằng chuỗi rỗng (wpdb trả false), ghi log `tgs_pos_write_fence` (option, 50 dòng gần nhất
- * + error_log). Câu không đọc được loại phiếu (SQL lạ) thì cho qua và ghi log "unknown" để rà.
+ * + error_log). Câu không đọc được loại phiếu (SQL lạ, câu kiểm chạy lỗi) thì cho qua và ghi log "unknown" để rà.
+ *
+ * [2026-12-20 Johnny Chu - Chu Hoàng Anh] Đọc đúng UPDATE … JOIN và UPDATE không WHERE; hỏi thẳng CSDL "có dòng nào thuộc phiếu bán
+ * không" thay vì xem 500 dòng đầu. Trước đây bước 2 của TGS_POS_Data_Migration lọt hàng rào và sửa giá / thuế trên bản sao phiếu bán.
  *
  * Kèm: chặn tăng số phiếu cũ (option tgs_pos_sale_seq* / tgs_pos_return_seq*), đóng các AJAX ghi của POS cũ
  * (trả moved_to_api). Script nhập / quay lui đặt TGS_POS_FENCE_BYPASS = true để đi qua.
@@ -103,13 +106,7 @@ final class TGS_POS_Write_Fence
                 if (!$vals || !isset($vals['local_ledger_type'])) return 'unknown';
                 return self::is_sales_ledger((int) $vals['local_ledger_type'], (int) ($vals['local_ledger_parent_id'] ?? 0)) ? 'block' : 'allow';
             }
-            $where = self::where_of($q);
-            if ($where === null) return 'unknown';
-            $rows = $wpdb->get_results("SELECT local_ledger_type, local_ledger_parent_id FROM `{$table}` WHERE {$where} LIMIT 500");
-            foreach ((array) $rows as $r) {
-                if (self::is_sales_ledger((int) $r->local_ledger_type, (int) $r->local_ledger_parent_id)) return 'block';
-            }
-            return $wpdb->last_error ? 'unknown' : 'allow';
+            return self::decide_by_rows($q);
         }
 
         // [2026-11-25 Võ Hoàng] Ô đánh dấu rà thuế (không phải số liệu chứng từ) trên dòng hàng: plugin Viettel bật / tắt "cờ dòng"
@@ -120,21 +117,90 @@ final class TGS_POS_Write_Fence
         }
 
         // Dòng hàng: theo phiếu chứa nó.
-        if ($verb === 'INSERT' || $verb === 'REPLACE') {
-            $vals = self::insert_values($q);
-            $ledger_ids = $vals && isset($vals['local_ledger_id']) ? [(int) $vals['local_ledger_id']] : null;
+        if ($verb !== 'INSERT' && $verb !== 'REPLACE') return self::decide_by_rows($q);
+        $vals = self::insert_values($q);
+        if (!$vals || !isset($vals['local_ledger_id'])) return 'unknown';
+        $id = (int) $vals['local_ledger_id'];
+        if (!$id) return 'allow';
+        $r = $wpdb->get_row("SELECT local_ledger_type, local_ledger_parent_id FROM `{$base}` WHERE local_ledger_id = {$id}");
+        if ($wpdb->last_error) return 'unknown';
+        return $r && self::is_sales_ledger((int) $r->local_ledger_type, (int) $r->local_ledger_parent_id) ? 'block' : 'allow';
+    }
+
+    /** UPDATE / DELETE: có dòng nào câu này chạm tới mà thuộc phiếu bán không. */
+    private static function decide_by_rows($q)
+    {
+        global $wpdb;
+        $base = $wpdb->prefix . 'local_ledger';
+        $t = self::target_rows($q);
+        if ($t === null) return 'unknown';
+        $sale = implode(',', self::SALE_TYPES);
+        $child = implode(',', self::CHILD_TYPES);
+        $hit = $wpdb->get_var(
+            "SELECT 1 FROM `{$base}` fence_l LEFT JOIN `{$base}` fence_p ON fence_p.local_ledger_id = fence_l.local_ledger_parent_id
+              WHERE fence_l.local_ledger_id IN (SELECT {$t['alias']}.local_ledger_id FROM {$t['from']} WHERE {$t['where']})
+                AND (fence_l.local_ledger_type IN ({$sale}) OR (fence_l.local_ledger_type IN ({$child}) AND fence_p.local_ledger_type IN (10, 11)))
+              LIMIT 1"
+        );
+        if ($wpdb->last_error) return 'unknown';
+        return $hit ? 'block' : 'allow';
+    }
+
+    /**
+     * Phần "FROM … WHERE …" của câu UPDATE / DELETE, kể cả UPDATE có JOIN; không có WHERE = mọi dòng. Từ khoá chỉ tính ở lớp ngoài
+     * cùng: chữ trong chuỗi, trong dấu ` và trong ngoặc (bảng con) được che đi trước khi tìm. ORDER BY / LIMIT bỏ qua (xét rộng hơn).
+     * @return array{alias: string, from: string, where: string}|null
+     */
+    public static function target_rows($q)
+    {
+        $q = rtrim((string) $q, "; \t\r\n");
+        $mask = self::mask_nested($q);
+        if ($mask === null) return null;
+        if (preg_match('/^\s*UPDATE\s/i', $mask, $m)) {
+            $start = strlen($m[0]);
+            if (!preg_match('/\sSET\s/i', $mask, $s, PREG_OFFSET_CAPTURE, $start - 1)) return null;
+            $end = $s[0][1];
+            $tail = $end + strlen($s[0][0]);
+        } elseif (preg_match('/^\s*DELETE\s+FROM\s/i', $mask, $m)) {
+            $start = strlen($m[0]);
+            $end = preg_match('/\s(?:WHERE|ORDER\s+BY|LIMIT)\s/i', $mask, $s, PREG_OFFSET_CAPTURE, $start) ? $s[0][1] : strlen($q);
+            $tail = $end;
         } else {
-            $where = self::where_of($q);
-            $ledger_ids = $where === null ? null : array_map('intval', (array) $wpdb->get_col("SELECT DISTINCT local_ledger_id FROM `{$table}` WHERE {$where} LIMIT 500"));
+            return null;
         }
-        if ($ledger_ids === null) return 'unknown';
-        $ledger_ids = array_filter($ledger_ids);
-        if (!$ledger_ids) return 'allow';
-        $rows = $wpdb->get_results("SELECT local_ledger_type, local_ledger_parent_id FROM `{$base}` WHERE local_ledger_id IN (" . implode(',', $ledger_ids) . ')');
-        foreach ((array) $rows as $r) {
-            if (self::is_sales_ledger((int) $r->local_ledger_type, (int) $r->local_ledger_parent_id)) return 'block';
+        $from = trim(substr($q, $start, $end - $start));
+        // Bảng đầu tiên và bí danh của nó.
+        if (!preg_match('/^(`?[A-Za-z0-9_]+`?)(?:\s+(?:AS\s+)?(?!(?:JOIN|INNER|LEFT|RIGHT|CROSS|NATURAL|STRAIGHT_JOIN|USE|FORCE|IGNORE|PARTITION|ON|USING)\b)(`?[A-Za-z0-9_]+`?))?/i', $from, $t)) return null;
+        $where = '1 = 1';
+        if (preg_match('/\sWHERE\s/i', $mask, $w, PREG_OFFSET_CAPTURE, max(0, $tail - 1))) {
+            $at = $w[0][1] + strlen($w[0][0]);
+            $stop = preg_match('/\s(?:ORDER\s+BY|LIMIT)\s/i', $mask, $o, PREG_OFFSET_CAPTURE, $at) ? $o[0][1] : strlen($q);
+            $where = '(' . substr($q, $at, $stop - $at) . ')';
         }
-        return 'allow';
+        return ['alias' => $t[2] ?? $t[1], 'from' => $from, 'where' => $where];
+    }
+
+    /** Che chuỗi, tên trong dấu ` và nội dung trong ngoặc bằng '_' (giữ nguyên độ dài). Ngoặc / nháy không khép → null. */
+    private static function mask_nested($q)
+    {
+        $depth = 0;
+        $quote = '';
+        $len = strlen($q);
+        $out = $q;
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $q[$i];
+            if ($quote !== '') {
+                $out[$i] = '_';
+                if ($ch === '\\' && $quote !== '`' && $i + 1 < $len) { $out[++$i] = '_'; continue; }
+                if ($ch === $quote) $quote = ''; // nháy đôi '' trong chuỗi: khép rồi mở lại ngay, kết quả như nhau
+                continue;
+            }
+            if ($ch === "'" || $ch === '"' || $ch === '`') { $quote = $ch; $out[$i] = '_'; continue; }
+            if ($ch === '(') { $depth++; $out[$i] = '_'; continue; }
+            if ($ch === ')') { if (--$depth < 0) return null; $out[$i] = '_'; continue; }
+            if ($depth > 0) $out[$i] = '_';
+        }
+        return $quote === '' && $depth === 0 ? $out : null;
     }
 
     private static function is_sales_ledger($type, $parent_id)
@@ -183,12 +249,6 @@ final class TGS_POS_Write_Fence
         if ($quoted) return null;
         $out[] = trim($cur);
         return $out;
-    }
-
-    private static function where_of($q)
-    {
-        if (!preg_match('/\sWHERE\s(.+)$/is', $q, $m)) return null;
-        return preg_replace('/\s(ORDER\s+BY|LIMIT)\s.*$/is', '', $m[1]);
     }
 
     /** Số phiếu do PG cấp: POS cũ không được tăng dãy số của shop đã chuyển. */
