@@ -64,9 +64,6 @@ class TGS_POS_Mobile_V2
     const KEY_PHONE  = 'dien_thoai_v2';
     const KEY_TABLET = 'may_tinh_bang_v2';
 
-    /** Thư mục chứa toàn bộ màn của bản này */
-    const DIR = 'templates/front/partials/mobile-v2/';
-
     public static function init()
     {
         add_filter('tgs_pos_shop_themes', [__CLASS__, 'register_themes']);
@@ -283,20 +280,7 @@ class TGS_POS_Mobile_V2
             . (self::is_pc() ? ' pos-theme-mobile-v2-pc' : '');
     }
 
-    /** Nạp một màn. Tên file không có đuôi. */
-    public static function screen($name)
-    {
-        $path = TMDPOS_PLUGIN_PATH . self::DIR . $name . '.php';
-        if (file_exists($path)) {
-            include $path;
-        }
-    }
 
-    /** Dựng cả vỏ + toàn bộ màn. Gọi trong khung POS, thay cho thân màn PC. */
-    public static function render()
-    {
-        self::screen('vo-man');
-    }
 }
 
 TGS_POS_Mobile_V2::init();
