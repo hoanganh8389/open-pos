@@ -48,3 +48,5 @@ POS-STATE-05 · Hàng đợi bán dự phòng chỉ gửi theo site và chi nhá
 POS-RECON-01 · Đơn dự phòng cũ chỉ được đánh dấu đã ghi sổ trong báo cáo khi hai nguồn bằng chứng độc lập khớp. reconcile-fallback.test.mjs kiểm trường hợp thiếu, sai và trùng chứng từ.
 
 POS-RECON-02 · after-sale.spec.ts xác minh báo cáo thiếu sổ trước khi gửi bù và đã ghi sổ sau khi API kế toán giả lập chấp nhận cùng khóa.
+
+POS-ROUTE-02 · Các báo cáo khôi phục kỳ từ URL. Link lịch sử khách khôi phục số điện thoại và mặc định dùng kỳ tối đa mà API chấp nhận. Kiểm trong legacy-report-period.spec.ts và SalesReportPage.test.tsx.
