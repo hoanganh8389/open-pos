@@ -488,6 +488,13 @@ describe('form nhiều tab', () => {
   const tabEl = (label: string) => screen.getByRole('tab', { name: new RegExp(label) })
   const activePanel = () => document.querySelector('.pos-page-tab-host__react.is-active') as HTMLElement
 
+  it('blocks malformed legacy edit links opened as POS tabs', async () => {
+    shell()
+    act(() => void pageTabs.open('Sửa phiếu', '/pos-transfer-request-create/?edit_po_id=71.2'))
+    expect(await within(activePanel()).findByRole('alert')).toHaveTextContent('Mã phiếu đề nghị điều chuyển không hợp lệ.')
+    expect(within(activePanel()).queryByRole('button', { name: 'Lưu thay đổi' })).toBeNull()
+  })
+
   it('hai phiếu sửa ở hai tab giữ riêng phần đang sửa khi chuyển qua lại', async () => {
     editable72()
     shell()
