@@ -30,6 +30,8 @@ export async function wpRest<T>(path: string, o: WpRestOptions = {}): Promise<T>
   const u = new URL(wpRestUrl(path))
   for (const [k, v] of Object.entries(o.query ?? {})) if (v !== undefined && v !== '') u.searchParams.set(k, String(v))
   const headers: Record<string, string> = BOOT?.wpNonce ? { 'X-WP-Nonce': BOOT.wpNonce } : {}
+  const sentRequestId = u.origin === globalThis.location?.origin ? globalThis.crypto?.randomUUID?.() : undefined
+  if (sentRequestId) headers['X-Request-Id'] = sentRequestId
   let body: BodyInit | undefined
   if (o.form) body = o.form
   else if (o.body !== undefined) {
@@ -43,7 +45,7 @@ export async function wpRest<T>(path: string, o: WpRestOptions = {}): Promise<T>
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new ApiError(0, { code: 'NETWORK_ERROR', message: 'Không kết nối được website' })
   }
-  const requestId = res.headers.get('X-Request-Id')
+  const requestId = res.headers.get('X-Request-Id') ?? sentRequestId
   const json = (await res.json().catch(() => null)) as unknown
   if (!res.ok) {
     const e = (json ?? {}) as Partial<WpErrorBody>

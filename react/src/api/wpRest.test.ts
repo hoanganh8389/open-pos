@@ -23,3 +23,17 @@ it('keeps the correlation ID on malformed responses and rejects invalid IDs', as
   await expect(wpRest('/fixture')).rejects.toMatchObject({ code: 'GATEWAY_ERROR', requestId: 'wp.valid-1' })
   await expect(wpRest('/fixture')).rejects.toMatchObject({ code: 'GATEWAY_ERROR', requestId: undefined })
 })
+
+it('sends a distinct request ID per call and preserves it when the response has no trace header', async () => {
+  const fetch = vi.fn().mockImplementation(async () => Response.json({ code: 'conflict' }, { status: 409 }))
+  vi.stubGlobal('fetch', fetch)
+  const first = wpRest('/fixture').catch(error => error)
+  const second = wpRest('/fixture').catch(error => error)
+  const [firstError, secondError] = await Promise.all([first, second])
+  const [firstId, secondId] = fetch.mock.calls.map(([, init]) => init.headers['X-Request-Id'])
+  expect(firstId).toMatch(/^[0-9a-f-]{36}$/)
+  expect(secondId).toMatch(/^[0-9a-f-]{36}$/)
+  expect(secondId).not.toBe(firstId)
+  expect(firstError).toMatchObject({ code: 'conflict', requestId: firstId })
+  expect(secondError).toMatchObject({ code: 'conflict', requestId: secondId })
+})
