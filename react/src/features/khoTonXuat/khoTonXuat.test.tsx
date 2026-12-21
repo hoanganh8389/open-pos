@@ -142,8 +142,10 @@ describe('Sổ kho theo mặt hàng', () => {
 
 describe('Thẻ kho chi tiết', () => {
   it('mở từ sổ kho: tải ngay mã đã chọn, bấm dòng xem phiếu', async () => {
-    stockCardTarget.set('100021001')
+    stockCardTarget.set('100021001', { from: '2026-11-24', to: '2026-11-25' })
     page(<StockCardPage />)
+    expect(screen.getByLabelText('Từ ngày')).toHaveValue('2026-11-24')
+    expect(screen.getByLabelText('Đến ngày')).toHaveValue('2026-11-25')
     expect(await screen.findByText('Tồn đầu kỳ')).toBeTruthy()
     expect(screen.getByText('Xuất điều chỉnh · XSD1')).toBeTruthy()
     fireEvent.click(screen.getByText('BT-CN01-10001'))
@@ -152,6 +154,7 @@ describe('Thẻ kho chi tiết', () => {
   })
 
   it('?sku= trên đường dẫn; tìm mã rồi chọn', async () => {
+    stockCardTarget.set('100021001')
     page(<StockCardPage />, '/stock-card?sku=160219002')
     expect(await screen.findByText('Đã chọn: 160219002')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Mã hàng'), { target: { value: 'Biomil' } })

@@ -1,4 +1,5 @@
 // [2026-11-25 Võ Hoàng] Màn Thẻ kho chi tiết (thay pos-stock-card.php, số liệu sổ kho website như trang cũ) (đóng góp)
+import { useLinkedDateRange } from '@/shared/ui/useLinkedDateRange'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useSkuSearch, useStockCard, useStockDoc } from '@/api/hooks/khoTonXuat'
@@ -25,11 +26,13 @@ import { ketoanLedgerReady } from '@/api/soKhoKetoan'
 export default function StockCardPage() {
   const today = localBusinessDate()
   const [params] = useSearchParams()
-  const target = useStockCardTarget()
-  const [sku, setSku] = useState(() => target?.sku ?? params.get('sku') ?? '')
+  const tabTarget = useStockCardTarget()
+  const linkedSku = params.get('sku')
+  const target = linkedSku === null ? tabTarget : null
+  const [sku, setSku] = useState(() => linkedSku ?? target?.sku ?? '')
   const [text, setText] = useState(sku)
   const [showResults, setShowResults] = useState(false)
-  const [range, setRange] = useState({ from: today, to: today })
+  const [range, setRange] = useLinkedDateRange(target?.range ?? { from: today, to: today })
   const [docId, setDocId] = useState<number | null>(null)
   const query = useDebounced(text.trim(), 250)
   const search = useSkuSearch(showResults ? query : '')
@@ -42,6 +45,8 @@ export default function StockCardPage() {
     setSeenSeq(target.seq)
     setSku(target.sku)
     setText(target.sku)
+    if (target.range) setRange(target.range)
+    setDocId(null)
     setShowResults(false)
   }
 
