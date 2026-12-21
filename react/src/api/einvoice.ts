@@ -1,3 +1,4 @@
+import type { components } from './schema'
 import { taxDigits, taxFormatError, validEmail } from '@tgs/pos-core'
 import { BOOT } from '@/infrastructure/posBoot'
 import { ApiError } from './client'
@@ -31,50 +32,17 @@ export type EinvoiceReturn = {
   adjustment: ReturnAdjustmentState | null
 }
 
-export type EinvoiceItem = {
-  item_id: number
-  name: string
-  sku: string
-  unit_name: string
-  quantity: number
-  price: number
-  discount_amount: number
-  tax_percent: number
-  is_kct: number
-  tax_amount: number
-  is_gift: boolean
-  is_under24_promo_danger: boolean
-  /** Mặt hàng không gửi lên thuế (TGS_Item_Variant::sends_tax = false): WP tự loại khỏi hoá đơn, khoá không cho tích lại. */
-  is_no_tax: boolean
-  /** NT-BH-034 — trường plugin trả để phân loại quà như POS cũ (pos-core classifyReviewItem). */
-  price_after_discount?: number
-  gift_scope?: string
-  gift_parent_sku?: string
-  gift_parent_product_id?: number
-  gift_parent_resolution?: string
-}
-
-export type EinvoiceCustomer = { name: string; phone: string; address: string; tax_code: string; company_name: string; email: string }
-
-export type EinvoiceReview = {
-  main_items: EinvoiceItem[]
-  gift_items: EinvoiceItem[]
-  all_items: EinvoiceItem[]
-  has_under24_main: boolean
-  under24_main_skus: string[]
-  under24_main_product_ids?: number[]
-  nothing_to_send: boolean
-  sale_code: string
-  sale_date: string
-  customer: EinvoiceCustomer
-}
+type WpInvoiceSchema = components['schemas']
+export type EinvoiceItem = WpInvoiceSchema['WpEinvoiceReviewItem']
+export type EinvoiceCustomer = WpInvoiceSchema['WpEinvoiceReviewCustomer']
+export type EinvoiceReview = WpInvoiceSchema['WpEinvoiceReview']
 
 /** Kết quả gửi. `step`: under24_warning (cần xác nhận) · already_processing · requires_retry · issue · send_cqt … */
 export type EinvoiceIssueResult =
   | { ok: true; message: string; invoiceNo?: string; transactionUuid?: string; alreadySent?: boolean; nothingToSend?: boolean }
   | { ok: false; message: string; step?: string; needConfirm?: boolean; under24Skus?: string[]; requiresRetry?: boolean }
 
-export type EinvoiceCustomerOverride = Partial<Record<'customer_name' | 'customer_company_name' | 'customer_tax_code' | 'customer_address' | 'customer_phone' | 'customer_email', string>>
+export type EinvoiceCustomerOverride = WpInvoiceSchema['WpEinvoiceCustomerOverride']
 
 export const AJAX_URL: string = BOOT?.ajaxUrl ?? '/wp-admin/admin-ajax.php'
 
@@ -120,7 +88,7 @@ async function ajax<T>(action: string, fields: Record<string, string | number | 
   return json
 }
 
-type IssueData = { message?: string; invoice_no?: string; transaction_uuid?: string; already_sent?: boolean; nothing_to_send?: boolean }
+type IssueData = WpInvoiceSchema['WpEinvoiceIssueResult']
 type FailData = { message?: string; step?: string; need_confirm?: boolean; under24_skus?: string[]; requires_retry?: boolean }
 
 function toResult(r: WpAjax<IssueData>): EinvoiceIssueResult {
@@ -306,7 +274,7 @@ export async function sendInvoiceEmail(saleLedgerId: number, email: string): Pro
   const to = email.trim()
   if (!to || !validEmail(to)) return null
   try {
-    const r = await viaRest<{ message?: string }>(`/einvoice/${saleLedgerId}/email`, { email: to })
+    const r = await viaRest<WpInvoiceSchema['WpEinvoiceEmailResult']>(`/einvoice/${saleLedgerId}/email`, { email: to })
     return r.success ? { ok: true, message: `Đã gửi hoá đơn tới ${to}` } : { ok: false, message: r.data?.message || 'lỗi không rõ' }
   } catch {
     return { ok: false, message: `không gửi được tới ${to}` }
