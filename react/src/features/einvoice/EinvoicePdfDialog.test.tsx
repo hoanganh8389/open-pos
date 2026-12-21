@@ -8,8 +8,8 @@ it('opens a PDF with the fallback MIME type and releases the URL on unmount', as
   const create = vi.fn(() => 'blob:invoice')
   const revoke = vi.fn()
   vi.stubGlobal('URL', class extends URL {
-    static createObjectURL = create
-    static revokeObjectURL = revoke
+    static override createObjectURL = create
+    static override revokeObjectURL = revoke
   })
   const load = async () => ({ file_name: 'bill.pdf', file_bytes_base64: btoa('%PDF-') })
   const view = render(<EinvoicePdfDialog title="Invoice" fileName="test.pdf" load={load} onClose={vi.fn()} />)

@@ -37,7 +37,7 @@ export default function SellingPoliciesPage() {
   const rows = useMemo(() => searchPolicies(all, q), [all, q])
 
   async function exportExcel() {
-    if (!rows.length) return toast.info('Không có chính sách nào để xuất.')
+    if (!rows.length) return void toast.info('Không có chính sách nào để xuất.')
     try {
       await downloadXlsx(`chinh-sach-ban-hang-${at}-${fileStamp()}.xlsx`, 'Chính sách', policySheetRows(rows), [5, 18, 36, 44, 30, 9, 9, 9, 9, 13, 22, 22, 5])
     } catch {
