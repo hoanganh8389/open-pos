@@ -60,3 +60,5 @@ POS-ROUTE-05 · Link mở trong tab POS giữ kỳ, số điện thoại và SKU
 POS-ROUTE-06 · Link tab sửa phiếu chuyển tiền giữ mã chứng từ và đóng đúng tab sau khi lưu. MoneyTransferCreatePage.test.tsx bảo vệ luồng UUID và giữ bản nháp ở tab tạo phiếu.
 
 POS-ROUTE-07 · Báo cáo điều chuyển đọc bộ lọc từ link. khoChuyen.test.tsx và report-grid.spec.ts kiểm tra chi nhánh đối ứng, trạng thái và thành tiền trong Excel.
+
+POS-ROUTE-08 · Ba báo cáo đã chuyển sang React giữ route cũ và không enqueue các script cùng CSS đã loại. test-legacy-route-parity.php kiểm tra cả hai hành vi.

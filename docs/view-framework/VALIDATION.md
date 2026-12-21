@@ -284,3 +284,7 @@ Nguồn 2b106dbb9c0dd0802c63bde999d9299edd6b880b. Link có edit_ct_id mở tab �
 ## Bộ lọc và tệp Excel báo cáo điều chuyển · 21/12/2026
 
 Nguồn 836392f354bd7ee4fe774cd5b3f2e571fd5d4e9e. Link báo cáo khôi phục kỳ, hướng và trạng thái trong URL màn độc lập và khi mở tab. Hai ca targeted xác nhận đúng phiếu, chi nhánh đối ứng, trạng thái và thành tiền. Playwright mở workbook tải về và kiểm tra dữ liệu khớp bảng. Vitest 1275/1275, React E2E 68/68, WordPress E2E 2/2, REST 268/268, ZIP và rollback đạt.
+
+## Loại tài nguyên báo cáo legacy · 21/12/2026
+
+Nguồn 88026e7025d10073d7774019a3ce40ad0fa0b679. Ba script ứng viên cùng CSS dùng chung được gỡ sau khi xác minh mẫu PHP cũ đã được thay bằng React và các enqueue là consumer duy nhất được theo dõi. Chuyển hướng và tham số vẫn hoạt động. PHP route 32/32, Vitest 1275/1275, React E2E 68/68, WordPress E2E 2/2, REST 268/268, ZIP và rollback đạt. ARCH-4 tăng 0.3/10 theo 3/103 ứng viên đã loại và xác minh, làm tròn một chữ số thập phân.
