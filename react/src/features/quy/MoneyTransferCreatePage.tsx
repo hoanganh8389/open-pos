@@ -1,5 +1,7 @@
 // [2026-11-25 Võ Hoàng] Màn "Tạo phiếu chuyển tiền" thay trang pos-money-transfer-create (mở từ nút "Tạo phiếu nộp ngân hàng") (đóng góp)
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { ErrorState } from '@/shared/ui/states'
 import { List } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -11,20 +13,24 @@ import { openQuyScreen } from './nav'
 // Trang cũ lưu xong thì sang danh sách; ở đây mở tab danh sách (đã làm mới) và dựng lại form trống cho phiếu kế tiếp.
 // Mở thẳng /pos/money-transfer-create?edit_ct_id=… (liên kết "Sửa" cũ) thì vào form sửa phiếu đó.
 
-function editIdFromUrl(): number {
-  if (typeof location === 'undefined') return 0
-  const n = Number(new URLSearchParams(location.search).get('edit_ct_id'))
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
+function parseEditId(value: string | null): number | string | null {
+  if (!value || value === '0') return 0
+  if (/^[0-9]+$/.test(value)) {
+    const id = Number(value)
+    return Number.isSafeInteger(id) && id > 0 ? id : null
+  }
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? value : null
 }
 
 export default function MoneyTransferCreatePage() {
-  const [editId, setEditId] = useState(editIdFromUrl)
+  const [params, setParams] = useSearchParams()
+  const editId = parseEditId(params.get('edit_ct_id'))
   const submitGuard = useSubmitGuard()
   const [round, setRound] = useState(0)
   const toList = () => openQuyScreen('Phiếu chuyển tiền', 'money-transfer')
   return (
     <PageShell
-      title={editId ? 'Sửa phiếu chuyển tiền' : 'Tạo phiếu chuyển tiền'}
+      title={editId === 0 ? 'Tạo phiếu chuyển tiền' : 'Sửa phiếu chuyển tiền'}
       actions={
         <Button size="sm" variant="outline" onClick={toList}>
           <List /> Danh sách
@@ -32,17 +38,21 @@ export default function MoneyTransferCreatePage() {
       }
     >
       <div className="max-w-5xl rounded-lg border bg-card p-4">
-        <TransferForm
+        {editId === null ? <ErrorState title="Mã phiếu chuyển tiền không hợp lệ." /> : <TransferForm
           key={`${editId}-${round}`}
           editId={editId}
           submitGuard={submitGuard}
           onSaved={(res) => {
             toast.success(res.message || 'Đã lưu.')
-            setEditId(0)
+            if (editId) {
+              const next = new URLSearchParams(params)
+              next.delete('edit_ct_id')
+              setParams(next, { replace: true })
+            }
             setRound((n) => n + 1)
             toList()
           }}
-        />
+        />}
       </div>
     </PageShell>
   )

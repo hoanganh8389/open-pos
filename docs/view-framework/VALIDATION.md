@@ -268,3 +268,7 @@ Nguồn 419e0c30f249df7f0945faf3014a114252631ea7. Năm màn dùng cùng cơ ch�
 ## Liên kết Sổ kho và Thẻ kho · 21/12/2026
 
 Nguồn ce4e9dca137b573c54a8c09af6998b9d8382f49b. Sổ kho và Thẻ kho đọc cùng tham số kỳ như nhóm báo cáo. Mở mã từ Sổ kho giữ kỳ trên trình duyệt và trong tab POS. URL trực tiếp ưu tiên SKU được chỉ định. Hai ca E2E đối chiếu truy vấn chi tiết, phiếu nhập xuất và tồn cuối. PHP 28/28, Vitest 1264/1264, E2E React 65/65, WordPress E2E 2/2, REST 268/268, ZIP và rollback đạt. Không bỏ tệp legacy.
+
+## Liên kết phiếu chuyển tiền và đề nghị điều chuyển · 21/12/2026
+
+Nguồn 328d55633d7755c50c7207781cfd0e54832aa6b0. React đọc tham số mở phiếu qua router, từ chối mã sửa sai định dạng và hỗ trợ UUID ở bộ chuyển đổi Accounting Core. Kiểm thử adapter xác nhận UUID truy vấn đúng chứng từ. E2E trình duyệt mở đúng phiếu từ hai link số legacy. Vitest 1271/1271, E2E React 67/67, WordPress E2E 2/2, REST 268/268, ZIP và rollback đạt.

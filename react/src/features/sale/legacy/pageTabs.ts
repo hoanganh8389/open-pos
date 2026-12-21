@@ -91,8 +91,9 @@ const tabKey = (t: TabTarget) => ('route' in t ? `react:${t.route}${t.param ? `:
  */
 const ROUTE_PARAM: Partial<Record<ReactRoute, (u: URL) => string>> = {
   'transfer-request-form': (u) => {
-    const n = Number(u.searchParams.get('edit_po_id'))
-    return Number.isFinite(n) && n > 0 ? String(Math.floor(n)) : 'new'
+    const id = u.searchParams.get('edit_po_id')
+    if (!id || id === '0') return 'new'
+    return id === 'new' ? 'invalid' : id
   },
 }
 

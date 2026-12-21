@@ -1,6 +1,7 @@
 import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 // [2026-11-25 Võ Hoàng] Màn "Tạo / sửa đề nghị chuyển kho" thay trang pos-transfer-request-create (đóng góp)
 import { type KeyboardEvent, type RefObject, useEffect, useId, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { FileUp, List, Loader2, Save, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -25,7 +26,7 @@ import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { num } from './khoChuyen'
 import { pageTabs, useCurrentPageTab } from '@/features/sale/legacy/pageTabs'
 import {
-  FORM_ROUTE, backToList, branchLabel, editIdFromParam, editIdFromUrl, filterBranches, headerFromDetail, isExactCode, linePrice, maxQty, newLine, openList,
+  FORM_ROUTE, backToList, branchLabel, editIdFromParam, filterBranches, headerFromDetail, isExactCode, linePrice, maxQty, newLine, openList,
   pickProduct, qtyOf, requestInput, resolveBranch, setQty, setUnit, sortByStock, stockOf, submitProblem, type FormHeader, type FormLine,
 } from './requestForm'
 import { TransferRequestImportDialog } from './TransferRequestImportDialog'
@@ -45,21 +46,24 @@ import { TransferRequestImportDialog } from './TransferRequestImportDialog'
 export default function TransferRequestFormPage() {
   const tab = useCurrentPageTab()
   const inTab = tab?.route === FORM_ROUTE
-  const editId = inTab ? editIdFromParam(tab.param) : editIdFromUrl()
+  const [params] = useSearchParams()
+  const linkedId = inTab ? tab.param : params.get('edit_po_id') ?? undefined
+  const editId = editIdFromParam(linkedId)
+  const invalidLink = !!linkedId && linkedId !== '0' && !(inTab && linkedId === 'new') && editId === 0
   const options = useRequestFormOptions()
   const submitGuard = useSubmitGuard()
   return (
     <PageShell
-      title={editId > 0 ? 'Sửa phiếu đề nghị điều chuyển' : 'Tạo phiếu đề nghị điều chuyển'}
+      title={editId > 0 || invalidLink ? 'Sửa phiếu đề nghị điều chuyển' : 'Tạo phiếu đề nghị điều chuyển'}
       actions={
         <Button size="sm" variant="outline" onClick={openList}>
           <List /> Danh sách phiếu
         </Button>
       }
     >
-      <PageState ready={!!options.data} error={options.error} errorTitle="Không thể tải dữ liệu chi nhánh." onRetry={() => void options.refetch()}>
+      {invalidLink ? <ErrorState title="Mã phiếu đề nghị điều chuyển không hợp lệ." /> : <PageState ready={!!options.data} error={options.error} errorTitle="Không thể tải dữ liệu chi nhánh." onRetry={() => void options.refetch()}>
         {options.data && <RequestForm key={editId} editId={editId} tabId={inTab ? tab.id : undefined} options={options.data} submitGuard={submitGuard} />}
-      </PageState>
+      </PageState>}
     </PageShell>
   )
 }
