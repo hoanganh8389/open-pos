@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { PageShell } from '@/shared/ui/page'
 import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
+import { pageTabs, useCurrentPageTab } from '@/features/sale/legacy/pageTabs'
 import { TransferForm } from './TransferForm'
 import { openQuyScreen } from './nav'
 
@@ -24,7 +25,8 @@ function parseEditId(value: string | null): number | string | null {
 
 export default function MoneyTransferCreatePage() {
   const [params, setParams] = useSearchParams()
-  const editId = parseEditId(params.get('edit_ct_id'))
+  const tab = useCurrentPageTab()
+  const editId = parseEditId(tab ? tab.param ?? null : params.get('edit_ct_id'))
   const submitGuard = useSubmitGuard()
   const [round, setRound] = useState(0)
   const toList = () => openQuyScreen('Phiếu chuyển tiền', 'money-transfer')
@@ -44,6 +46,11 @@ export default function MoneyTransferCreatePage() {
           submitGuard={submitGuard}
           onSaved={(res) => {
             toast.success(res.message || 'Đã lưu.')
+            if (tab && editId) {
+              pageTabs.close(tab.id)
+              toList()
+              return
+            }
             if (editId) {
               const next = new URLSearchParams(params)
               next.delete('edit_ct_id')
