@@ -1,14 +1,14 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-21
-- Mốc: 814f8593793a99451d61b91f4ec4239aecece4d3
+- Mốc: 2b106dbb9c0dd0802c63bde999d9299edd6b880b
 - Pha: 1
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: ?
 - API đã xác minh: ?
-- Vitest: 1273/1273
+- Vitest: 1274/1274
 - REST multisite: 268/268
 - E2E React: 67/67
 - E2E WP giả lập: 2/2

@@ -276,3 +276,7 @@ Nguồn 328d55633d7755c50c7207781cfd0e54832aa6b0. React đọc tham số mở ph
 ## Bộ lọc từ liên kết mở trong tab POS · 21/12/2026
 
 Nguồn 814f8593793a99451d61b91f4ec4239aecece4d3. Tab giữ bộ lọc được hỗ trợ khi mở link legacy vào năm báo cáo, Sổ kho và Thẻ kho. Hai kỳ khác nhau mở tab riêng và cùng bộ lọc dùng lại tab. Ca tích hợp vào PageTabHost xác nhận Thẻ kho dùng đúng SKU, kỳ và chứng từ của URL tab ngay cả khi URL màn bán có bộ lọc khác. Vitest 1273/1273, React E2E 67/67, WordPress E2E 2/2, REST 268/268, ZIP và rollback đạt.
+
+## Vòng đời sửa phiếu chuyển tiền trong tab POS · 21/12/2026
+
+Nguồn 2b106dbb9c0dd0802c63bde999d9299edd6b880b. Link có edit_ct_id mở tab đúng chứng từ số hoặc UUID. Ca tích hợp xác nhận UUID trong tab ưu tiên tham số URL màn bán và khi lưu chỉ đóng tab đang sửa, giữ tab tạo mới và chuyển sang danh sách. Vitest 1274/1274, React E2E 67/67, WordPress E2E 2/2, REST 268/268, ZIP và rollback đạt.

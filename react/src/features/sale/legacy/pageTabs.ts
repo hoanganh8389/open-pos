@@ -90,6 +90,7 @@ const tabKey = (t: TabTarget) => ('route' in t ? `react:${t.route}${t.param ? `:
  * (?edit_po_id=…), phiếu mới chung một tab "new".
  */
 const ROUTE_PARAM: Partial<Record<ReactRoute, (u: URL) => string>> = {
+  'money-transfer-create': (u) => u.searchParams.get('edit_ct_id') ?? '',
   'transfer-request-form': (u) => {
     const id = u.searchParams.get('edit_po_id')
     if (!id || id === '0') return 'new'
