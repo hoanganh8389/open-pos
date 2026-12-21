@@ -15,7 +15,7 @@ vi.mock('@/api/client', () => ({
 vi.mock('@/core/businessDate', () => ({ localBusinessDate: () => '2026-10-07' }))
 
 const { useSession } = await import('@/api/session')
-const { ketoanCashFund, ketoanSaveTransfer, quyReady } = await import('./ketoanQuy')
+const { ketoanCashFund, ketoanSaveTransfer, ketoanTransferForm, quyReady } = await import('./ketoanQuy')
 const { xdcCreate, xdcList } = await import('@/api/xdcKetoan')
 
 beforeEach(() => {
@@ -54,6 +54,20 @@ describe('quỹ két đọc sổ cái kế toán', () => {
 })
 
 describe('phiếu chuyển tiền là chứng từ cash_transfer của kế toán', () => {
+  it('loads a cash transfer from accounting by its UUID', async () => {
+    const id = '4e2ea75f-f614-4a24-a476-d9705330d391'
+    reply = path => path === '/documents/' + id ? {
+      docDate: '2026-10-07T08:00:00Z', docNo: 'CT0001',
+      payload: { branchCode: 'CN01', toBranchCode: 'CN02', totals: { total: 3500000 } },
+    } : []
+    const form = await ketoanTransferForm(id)
+    expect(calls.at(-1)).toMatchObject({ path: '/documents/' + id })
+    expect(form).toMatchObject({
+      edit_ct_id: id, edit_denied: false,
+      form: { amount: 3500000, from_code: 'CN01', to_code: 'CN02', code_preview: 'CT0001' },
+    })
+  })
+
   it('lưu mới: trạng thái đã gửi, TM → ngân hàng khi chọn ngân hàng nhận, ca ghi vào diễn giải', async () => {
     reply = () => ({ docKey: 'x', status: 'posted' })
     const r = await ketoanSaveTransfer({

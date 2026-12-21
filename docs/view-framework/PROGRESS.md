@@ -1,19 +1,19 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-21
-- Mốc: ce4e9dca137b573c54a8c09af6998b9d8382f49b
+- Mốc: 328d55633d7755c50c7207781cfd0e54832aa6b0
 - Pha: 1
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: ?
 - API đã xác minh: ?
-- Vitest: 1264/1264
+- Vitest: 1271/1271
 - REST multisite: 268/268
-- E2E React: 65/65
+- E2E React: 67/67
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Xác minh link mở phiếu chuyển tiền và đề nghị điều chuyển, gồm UUID và mã phiếu sai định dạng.
+- Tiếp theo: Đối chiếu chi nhánh nhận và trạng thái chứng từ ở các link đề nghị điều chuyển còn lại.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

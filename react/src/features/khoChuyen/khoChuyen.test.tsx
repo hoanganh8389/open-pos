@@ -32,6 +32,7 @@ describe('hàm thuần', () => {
     expect(tabTarget(`${O}/pos-internal-transfer-report`, O)).toEqual({ route: 'internal-transfer-report' })
     // Trang tạo / sửa phiếu đề nghị: màn React, mỗi phiếu một tab (tham số tab = phiếu sửa, phiếu mới = "new").
     expect(tabTarget(`${O}/pos-transfer-request-create/?edit_po_id=7`, O)).toEqual({ route: 'transfer-request-form', param: '7' })
+    expect(tabTarget(O + '/pos-transfer-request-create/?edit_po_id=7.2', O)).toEqual({ route: 'transfer-request-form', param: '7.2' })
     expect(tabTarget(`${O}/pos-transfer-request-create/`, O)).toEqual({ route: 'transfer-request-form', param: 'new' })
   })
 

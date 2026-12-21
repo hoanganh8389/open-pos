@@ -17,16 +17,10 @@ export const FORM_ROUTE = 'transfer-request-form' as const
 
 const inTabHost = () => typeof document !== 'undefined' && !!document.getElementById('pos-page-tab-host')
 
-export function editIdFromUrl(): number {
-  if (typeof location === 'undefined') return 0
-  const n = Number(new URLSearchParams(location.search).get('edit_po_id'))
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
-}
-
 /** Phiếu cần sửa theo tham số tab ('new' / trống = phiếu mới). */
 export function editIdFromParam(param: string | undefined): number {
   const n = Number(param)
-  return param && param !== 'new' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
+  return param && /^[0-9]+$/.test(param) && Number.isSafeInteger(n) && n > 0 ? n : 0
 }
 
 /** Nhãn tab: "Phiếu mới" / "Sửa phiếu <mã>". */
