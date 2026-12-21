@@ -39,6 +39,8 @@ export { dailyInRange, monthsOf } from '@/core/dailySales'
 
 const isoOf = (n: number) => new Date(n * 86_400_000).toISOString().slice(0, 10)
 
+export const reportLookback = (today: string) => isoOf(dayNo(today) - MAX_RANGE_DAYS + 1)
+
 export type QuickRange = 'today' | '7d' | 'thisMonth' | 'lastMonth'
 export const QUICK_RANGE_LABEL: Record<QuickRange, string> = { today: 'Hôm nay', '7d': '7 ngày', thisMonth: 'Tháng này', lastMonth: 'Tháng trước' }
 

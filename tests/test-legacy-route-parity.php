@@ -55,7 +55,11 @@ foreach ([
     ['pos-stock-card.php', 'sku=100021001', 'stock-card'],
     ['pos-money-transfer.php', 'edit_ct_id=42', 'money-transfer-create'],
     ['pos-transfer-request.php', 'edit_po_id=71', 'transfer-request-form'],
-    ['pos-sales-report.php', 'from=2026-12-01&to=2026-12-18', 'sales-report'],
+    ['pos-sales-report.php', 'from=2026-12-01&to=2026-12-18&phone=0912345678', 'sales-report'],
+    ['pos-sales-summary.php', 'from=2026-12-01&to=2026-12-18', 'sales-summary'],
+    ['pos-sales-collection-report.php', 'from=2026-12-01&to=2026-12-18', 'sales-collection'],
+    ['pos-category-sales-report.php', 'from=2026-12-01&to=2026-12-18', 'category-sales'],
+    ['pos-daily-sales-report.php', 'from=2026-12-01&to=2026-12-18', 'daily-sales'],
 ] as [$file, $params, $route]) {
     $target = $base . $route . '/?' . $params;
     expect(simulate($file, $params) === "status=302\n$target\n", "$route direct redirect preserves query");
@@ -66,4 +70,4 @@ foreach ([
             && !str_contains($out, 'compact_embed'), "$route $mode keeps query in top-level link");
     }
 }
-echo "13 PASS, 0 FAIL\n";
+echo "25 PASS, 0 FAIL\n";

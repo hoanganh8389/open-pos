@@ -260,3 +260,7 @@ Nguồn 520074222078bcfddf2f04d7de2beab8bd8d28ce. 5/5 ca CLI và hàm thuần ki
 ## Diễn tập đối soát bán dự phòng · 21/12/2026
 
 Nguồn 91698cfea4dabec8c48b842d8c89418f149c2c7c. Ca after-sale.spec.ts chạy đủ ba nguồn trong sandbox giả lập và so khóa idempotency của yêu cầu gửi bù với hàng đợi. Vitest 1263/1263, E2E React 59/59, WordPress E2E 2/2, REST 268/268, build hybrid, ZIP và khôi phục đạt. POS-18 vẫn BLOCKED do chưa có chứng từ thật. Điểm giữ 78.
+
+## Liên kết báo cáo legacy · 21/12/2026
+
+Nguồn 419e0c30f249df7f0945faf3014a114252631ea7. Năm màn dùng cùng cơ chế đọc kỳ từ URL. Bốn ca Playwright xác minh kỳ trên giao diện và kỳ truy vấn hoặc dòng theo ngày. Ca lịch sử khách xác minh lọc số điện thoại và kỳ mặc định 92 ngày theo hợp đồng API. PHP 25/25 kiểm ánh xạ và chuyển hướng. 36 ca báo cáo, Vitest 1264/1264, E2E React 63/63, WordPress E2E 2/2, REST 268/268, build, ZIP và rollback đạt. ARCH-3 tăng một điểm cho việc dùng chung xử lý route và bằng chứng hồi quy nhiều màn. Không bỏ tệp legacy.

@@ -11,8 +11,9 @@ import { DataGrid } from '@/shared/table/DataGrid'
 import { useGridFilter } from '@/shared/table/grid'
 import { useReportExport } from './grid'
 import { ReportActions, ReportBody } from './ReportGrid'
-import { rangeProblem, type ReportKind } from './salesFacts'
+import { rangeProblem, reportLookback, type ReportKind } from './salesFacts'
 import { useReportCtx } from './useReportCtx'
+import { useReportRange } from './useReportRange'
 
 // Báo cáo bán hàng giống POS cũ (pos-sales-report.php → partials/pos-bctk-sales-report.php, report_type 'sales'): một dòng một
 // mặt hàng của phiếu bán / phiếu trả; lọc ngày (tối đa 92 ngày) + Loại báo cáo + ô tìm (phiếu, mã / tên hàng, khách), chi nhánh đang
@@ -24,12 +25,10 @@ import { useReportCtx } from './useReportCtx'
 export default function SalesReportPage() {
   const today = localBusinessDate()
   const [params] = useSearchParams()
-  const [range, setRange] = useState(() => ({
-    from: params.get('from') ?? today,
-    to: params.get('to') ?? today,
-  }))
+  const presetPhone = params.get('phone')?.trim() ?? ''
+  const [range, setRange] = useReportRange({ from: presetPhone ? reportLookback(today) : today, to: today })
   const [kind, setKind] = useState<ReportKind>('sale')
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(presetPhone)
   const [page, setPage] = useState(1)
   const [open, setOpen] = useState<string | null>(null)
   const { branchLabel } = useReportCtx()
@@ -85,6 +84,7 @@ export default function SalesReportPage() {
           />
           <SearchBox
             placeholder="Phiếu, mã / tên hàng, khách..."
+            initialValue={presetPhone}
             onSearch={(text) => {
               setQ(text)
               setPage(1)

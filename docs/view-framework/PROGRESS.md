@@ -1,19 +1,19 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-21
-- Mốc: 91698cfea4dabec8c48b842d8c89418f149c2c7c
-- Pha: 3
+- Mốc: 419e0c30f249df7f0945faf3014a114252631ea7
+- Pha: 1
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: ?
 - API đã xác minh: ?
-- Vitest: 1263/1263
+- Vitest: 1264/1264
 - REST multisite: 268/268
-- E2E React: 59/59
+- E2E React: 63/63
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Chuẩn bị ba bản xuất độc lập từ sandbox được cấp phép để chạy đối soát thật. Trong lúc chờ, tiếp tục kiểm thử tương đương nhóm route legacy đã có màn React.
+- Tiếp theo: Kiểm thử tương đương route legacy Thẻ kho, Sổ kho và các liên kết mở từ danh sách. Lấy dữ liệu staging được phép để nghiệm thu POS-18 khi có.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 
