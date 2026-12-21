@@ -32,3 +32,24 @@ test('daily report: keyboard sort, filtered totals and the exported workbook agr
   await sort.press('Enter')
   await expect(dates).toHaveText(original)
 })
+
+
+test('linked internal transfer report exports the visible counterparty, status and amount', async ({ page }) => {
+  const year = new Date().getFullYear()
+  const params = new URLSearchParams({ from: year + '-01-01', to: year + '-12-31', direction: 'in', status: 'pending' })
+  await page.goto('./internal-transfer-report?' + params)
+  const grid = page.getByRole('table')
+  const ticket = grid.getByRole('row').filter({ hasText: 'CK2611-0002' })
+  await expect(ticket).toContainText('Kho tổng · Kho chính')
+  await expect(ticket).toContainText('Chờ nhận')
+  await expect(grid.getByText('CK2611-0001')).toHaveCount(0)
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Xuất Excel' }).click()
+  const workbook = read(await readFile(await (await download).path()), { type: 'buffer' })
+  const sheet = workbook.Sheets['Chuyển kho']!
+  const rows = utils.sheet_to_json<(number | string)[]>(sheet, { header: 1 })
+  expect(rows.slice(1).map(row => [row[2], row[4], row[10], row[14]])).toEqual([
+    ['CK2611-0002', 'Kho tổng · Kho chính', 3200000, 'Chờ nhận'],
+  ])
+})

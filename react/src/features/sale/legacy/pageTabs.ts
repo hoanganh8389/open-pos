@@ -105,6 +105,7 @@ const LINK_FILTERS: Partial<Record<ReactRoute, readonly string[]>> = {
   'sales-collection': DATE_FILTERS,
   'category-sales': DATE_FILTERS,
   'daily-sales': DATE_FILTERS,
+  'internal-transfer-report': [...DATE_FILTERS, 'direction', 'status'],
   'stock-ledger': DATE_FILTERS,
   'stock-card': [...DATE_FILTERS, 'sku'],
 }
