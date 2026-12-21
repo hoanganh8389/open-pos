@@ -445,3 +445,9 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | tools/kiem-tra-ma-phieu.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
 | tools/lap-so-khuyet.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | 1 · includes/class-tgs-pos-sale-code.php:632 |
 | uninstall.php | KEEP | WordPress | — |
+
+## Retired report assets · 2026-12-21
+
+The sales collection, category sales, and daily sales PHP templates were removed in 8c358923. At 996e697d the only tracked consumers of their three dedicated JavaScript files and the shared category/daily CSS file were report-specific WordPress enqueue registrations. The retirement removes those four files and the registrations together. Existing WordPress page templates and the React redirect map still resolve old bookmarks, including embedded links and date parameters.
+
+Verification covers PHP route parity and retired asset absence (32 cases), report component and route tests (14 cases), and Playwright (five cases) for date filters, requests, sorting, totals, and Excel output. The four UNKNOWN assets in LEGACY-TRACE.md need separate evidence. Roll back the registrations and files together if release verification finds a consumer.
