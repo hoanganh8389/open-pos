@@ -1,4 +1,5 @@
 // [2026-11-25 Võ Hoàng] Kiểm màn "Tạo / sửa đề nghị chuyển kho" trên REST giả tgs-pos/v1 (wpDeNghi + wpKhoChuyen) (đóng góp)
+import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -35,8 +36,8 @@ afterEach(() => {
   document.querySelector('div#pos-page-tab-host')?.remove() // chỉ khung giả; khung thật (section) do React gỡ
 })
 
-const wrap = (ui: ReactNode) =>
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>)
+const wrap = (ui: ReactNode, path = '/') =>
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter></QueryClientProvider>)
 
 /** Giả khung tab của máy bán (lưu xong thì đóng tab form, mở tab danh sách). */
 function inTabHost() {
@@ -451,14 +452,15 @@ describe('màn Phiếu chuyển kho mở form đề nghị trong modal', () => {
   })
 
   it('mở thẳng /pos/transfer-request-form?edit_po_id=71 (ngoài máy bán) → nạp phiếu 71', async () => {
-    window.history.pushState({}, '', '/pos/transfer-request-form/?edit_po_id=71')
-    try {
-      wrap(<TransferRequestFormPage />)
-      expect(await screen.findByText('Sửa phiếu đề nghị điều chuyển')).toBeTruthy()
-      expect(await screen.findByText('Sữa nước B 180ml')).toBeTruthy()
-    } finally {
-      window.history.pushState({}, '', '/')
-    }
+    wrap(<TransferRequestFormPage />, '/pos/transfer-request-form/?edit_po_id=71')
+    expect(await screen.findByText('Sửa phiếu đề nghị điều chuyển')).toBeTruthy()
+    expect(await screen.findByText('Sữa nước B 180ml')).toBeTruthy()
+  })
+
+  it('an invalid transfer edit link cannot open a new draft', async () => {
+    wrap(<TransferRequestFormPage />, '/pos/transfer-request-form/?edit_po_id=71.2')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Mã phiếu đề nghị điều chuyển không hợp lệ.')
+    expect(screen.queryByRole('button', { name: 'Tạo phiếu đề nghị điều chuyển' })).toBeNull()
   })
 })
 
