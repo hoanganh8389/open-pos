@@ -1,12 +1,20 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { posDb } from '@/core/db'
 import type { CoreEvaluate } from './corePromotions'
 import {
-  PROMO_CACHE_MAX_AGE_MS, cartPromoKey, noPromo, offlinePromoNote, recallPromo, rememberPromo, resetOfflinePromoMemory, usableEntry, type PolicySnapshot,
+  PROMO_CACHE_MAX_AGE_MS, cartPromoKey, noPromo, offlinePromoNote, recallPromo, refreshPolicySnapshot, rememberPromo, resetOfflinePromoMemory, usableEntry, type PolicySnapshot,
 } from './offlinePromo'
 
 // [2026-12-01 02:15 PM Võ Hoàng] NT-BH-077 (L3): khuyến mại khi mất mạng — kết quả Core lưu theo giỏ, bản chiếu chính sách có phiên bản (đóng góp)
+
+const { fakeBoot, policyRequest } = vi.hoisted(() => ({ fakeBoot: { blogId: 2 }, policyRequest: vi.fn() }))
+vi.mock('@/infrastructure/posBoot', async importOriginal => ({
+  ...await importOriginal<typeof import('@/infrastructure/posBoot')>(), BOOT: fakeBoot,
+}))
+vi.mock('@/api/client', async importOriginal => ({
+  ...await importOriginal<typeof import('@/api/client')>(), request: policyRequest,
+}))
 
 const DAY = '2026-12-01'
 const body = (time: string, qty = 2) => ({ docDate: DAY, branchCode: 'CN02', channel: 'GAN_SHOP', at: { time, weekday: 2 }, orderType: 'retail', lines: [{ lineKey: 'l1', sku: 'KUN', qty, price: 50_000 }] })
@@ -56,4 +64,28 @@ describe('NT-BH-077 L3 — khuyến mại khi mất mạng', () => {
     expect(offlinePromoNote({ source: 'core' })).toBeNull()
     expect(offlinePromoNote(undefined)).toBeNull()
   })
+  it('isolates results and snapshots by WordPress site and branch after reload', async () => {
+    const t = Date.now()
+    const cn02 = body('10:05')
+    const cn03 = { ...cn02, branchCode: 'CN03' }
+    const policy = (version: number) => ({
+      data: { etag: 'e' + version, items: [{ policyKey: 'KM1', version, contentHash: 'h' + version, effectiveFrom: DAY, effectiveTo: null }] },
+    })
+    policyRequest.mockResolvedValueOnce(policy(3)).mockResolvedValueOnce(policy(4)).mockRejectedValue(new Error('offline'))
+    await refreshPolicySnapshot('CN02', DAY, t)
+    await rememberPromo(cn02, result, t)
+    await refreshPolicySnapshot('CN03', DAY, t)
+    resetOfflinePromoMemory()
+    await expect(recallPromo(cn02, t + 1)).resolves.toMatchObject({ offline: { policiesEtag: 'e3' } })
+    await expect(recallPromo(cn03, t + 1)).resolves.toBeNull()
+    await expect(refreshPolicySnapshot('CN03', DAY, t + 1)).resolves.toMatchObject({ etag: 'e4' })
+    await expect(refreshPolicySnapshot('CN03', '2026-12-02', t + 1)).resolves.toBeNull()
+
+    fakeBoot.blogId = 3
+    await expect(recallPromo(cn02, t + 1)).resolves.toBeNull()
+    await expect(refreshPolicySnapshot('CN02', DAY, t + 1)).resolves.toBeNull()
+    fakeBoot.blogId = 2
+    await expect(recallPromo(cn02, t + 1)).resolves.toMatchObject({ offline: { policiesEtag: 'e3' } })
+  })
+
 })
