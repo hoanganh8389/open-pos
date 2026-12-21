@@ -264,3 +264,7 @@ Nguồn 91698cfea4dabec8c48b842d8c89418f149c2c7c. Ca after-sale.spec.ts chạy �
 ## Liên kết báo cáo legacy · 21/12/2026
 
 Nguồn 419e0c30f249df7f0945faf3014a114252631ea7. Năm màn dùng cùng cơ chế đọc kỳ từ URL. Bốn ca Playwright xác minh kỳ trên giao diện và kỳ truy vấn hoặc dòng theo ngày. Ca lịch sử khách xác minh lọc số điện thoại và kỳ mặc định 92 ngày theo hợp đồng API. PHP 25/25 kiểm ánh xạ và chuyển hướng. 36 ca báo cáo, Vitest 1264/1264, E2E React 63/63, WordPress E2E 2/2, REST 268/268, build, ZIP và rollback đạt. ARCH-3 tăng một điểm cho việc dùng chung xử lý route và bằng chứng hồi quy nhiều màn. Không bỏ tệp legacy.
+
+## Liên kết Sổ kho và Thẻ kho · 21/12/2026
+
+Nguồn ce4e9dca137b573c54a8c09af6998b9d8382f49b. Sổ kho và Thẻ kho đọc cùng tham số kỳ như nhóm báo cáo. Mở mã từ Sổ kho giữ kỳ trên trình duyệt và trong tab POS. URL trực tiếp ưu tiên SKU được chỉ định. Hai ca E2E đối chiếu truy vấn chi tiết, phiếu nhập xuất và tồn cuối. PHP 28/28, Vitest 1264/1264, E2E React 65/65, WordPress E2E 2/2, REST 268/268, ZIP và rollback đạt. Không bỏ tệp legacy.
