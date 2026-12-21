@@ -76,13 +76,14 @@ export type PageTab = {
   route?: ReactRoute
   /** [2026-11-25 Võ Hoàng] Tham số riêng của tab màn React (vd phiếu đang sửa) — mỗi tham số một tab. */
   param?: string
+  search?: string
   url?: string
   pinned: boolean
 }
 export type TabsState = { tabs: PageTab[]; active: string }
-export type TabTarget = { route: ReactRoute; param?: string } | { url: string }
+export type TabTarget = { route: ReactRoute; param?: string; search?: string } | { url: string }
 
-const tabKey = (t: TabTarget) => ('route' in t ? `react:${t.route}${t.param ? `:${t.param}` : ''}` : t.url)
+const tabKey = (t: TabTarget) => ('route' in t ? `react:${t.route}${t.param ? `:${t.param}` : ''}${t.search ? `?${t.search}` : ''}` : t.url)
 
 /**
  * [2026-11-25 Võ Hoàng] Màn React mở nhiều tab theo tham số lấy từ URL trang cũ. Form đề nghị chuyển kho: mỗi phiếu sửa một tab
@@ -94,6 +95,26 @@ const ROUTE_PARAM: Partial<Record<ReactRoute, (u: URL) => string>> = {
     if (!id || id === '0') return 'new'
     return id === 'new' ? 'invalid' : id
   },
+}
+
+const DATE_FILTERS = ['from', 'to']
+const LINK_FILTERS: Partial<Record<ReactRoute, readonly string[]>> = {
+  'sales-report': [...DATE_FILTERS, 'phone'],
+  'sales-summary': DATE_FILTERS,
+  'sales-collection': DATE_FILTERS,
+  'category-sales': DATE_FILTERS,
+  'daily-sales': DATE_FILTERS,
+  'stock-ledger': DATE_FILTERS,
+  'stock-card': [...DATE_FILTERS, 'sku'],
+}
+
+function tabSearch(route: ReactRoute, params: URLSearchParams) {
+  const search = new URLSearchParams()
+  for (const key of LINK_FILTERS[route] ?? []) {
+    const value = params.get(key)
+    if (value !== null) search.set(key, value)
+  }
+  return search.toString()
 }
 
 /** Trang cũ → tab: slug có màn React thì mở màn React, không thì iframe trang cũ (thêm compact_embed=1). */
@@ -109,7 +130,8 @@ export function tabTarget(rawUrl: string, origin = 'http://localhost'): TabTarge
   const route = REACT_ROUTE_BY_HASH[`${slug}${u.hash}`] ?? REACT_ROUTE_BY_SLUG[slug]
   if (route) {
     const param = ROUTE_PARAM[route]?.(u)
-    return param ? { route, param } : { route }
+    const search = tabSearch(route, u.searchParams)
+    return { route, ...(param && { param }), ...(search && { search }) }
   }
   u.searchParams.set('compact_embed', '1')
   return { url: u.origin === origin ? `${u.pathname}${u.search}${u.hash}` : u.toString() }
@@ -200,7 +222,7 @@ export const pageTabs = {
     listeners.add(l)
     return () => listeners.delete(l)
   },
-  open: (label: string, rawUrlOrRoute: string | { route: ReactRoute; param?: string }) => {
+  open: (label: string, rawUrlOrRoute: string | { route: ReactRoute; param?: string; search?: string }) => {
     const target = typeof rawUrlOrRoute === 'string' ? tabTarget(rawUrlOrRoute, typeof location === 'undefined' ? undefined : location.origin) : rawUrlOrRoute
     if (target) pageTabs.set(openTab(state, label, target, (id) => dirtyTabs.has(id)))
     return target !== null

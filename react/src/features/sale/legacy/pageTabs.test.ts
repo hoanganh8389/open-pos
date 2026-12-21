@@ -31,6 +31,16 @@ describe('thanh tab trang con trên màn bán (H1)', () => {
     expect(s).toEqual({ tabs: [], active: SALES_TAB })
   })
 
+  it('deduplicates the same linked filters and separates different periods', () => {
+    const first = tabTarget('/pos-daily-sales-report?to=2026-12-04&unused=1&from=2026-12-01', O)!
+    const same = tabTarget('/pos-daily-sales-report?from=2026-12-01&to=2026-12-04', O)!
+    const second = tabTarget('/pos-daily-sales-report?from=2026-12-02&to=2026-12-04', O)!
+    expect(first).toEqual({ route: 'daily-sales', search: 'from=2026-12-01&to=2026-12-04' })
+    const opened = openTab(openTab(empty, 'First', first), 'Same', same)
+    expect(opened.tabs).toHaveLength(1)
+    expect(openTab(opened, 'Second', second).tabs).toHaveLength(2)
+  })
+
   it('tab ghim đứng đầu, không đóng được, "Đóng tất cả" giữ lại; tối đa 10 tab bỏ tab cũ nhất không ghim', () => {
     let s = addPinned(empty, 'Quản lý giao dịch thanh toán', { url: '/pos-vietinbank-transactions?compact_embed=1' })
     s = openTab(s, 'A', { url: '/a' })
