@@ -21,7 +21,7 @@ Tệp: `react/scripts/gates/` (lib, php, php-gates, ts-gates, ts-graph, repo-gat
 
 ## Kết quả chạy thật (22/12, máy local, PHP 8.2.29, Node 24.20)
 
-- `npm run gates`: **18/18 PASS** so với baseline (221 mục ban đầu, còn 197 sau khi thêm test hoá đơn).
+- `npm run gates`: **18/18 PASS** so với baseline (221 mục ban đầu, còn 215 sau khi test hoá đơn phủ 6 điểm gọi).
 - `npm run gates:test`: **24/24 pass**.
 - `npm run gates -- --suite`: 19/20. GATE-8 đỏ vì Vitest timeout 5 s ở 1 đến 4 test báo cáo (`DailySalesPage`, `CategorySalesPage`, `PaymentTransactionsPage`) khi máy đang tải (10 tiến trình node của agent khác). Chạy riêng 3 tệp đó: 10/10 pass. Chạy đủ với `--testTimeout=20000`: **154 tệp, 1312/1312 pass**.
 - `npm run check`: typecheck, lint, architecture (324 module, 0 vòng), contract (43 call site) đều đạt. Bước test dính cùng timeout trên.
