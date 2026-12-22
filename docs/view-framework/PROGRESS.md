@@ -1,8 +1,8 @@
 # Theo dõi POS
 
-- Ngày: 2026-12-21
-- Mốc: 88026e7025d10073d7774019a3ce40ad0fa0b679
-- Pha: 1
+- Ngày: 2026-12-22
+- Mốc: c361619029e117878f31825e4324f2f0eb16bedb
+- Pha: 2
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
@@ -13,7 +13,7 @@
 - E2E React: 68/68
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Xác minh ranh giới phụ thuộc của core và tiếp tục chứng minh consumer của các tệp legacy.
+- Tiếp theo: Loại 20 mẫu PHP checkout cảm ứng sau khi kiểm thử tương đương trong vỏ WordPress.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 
