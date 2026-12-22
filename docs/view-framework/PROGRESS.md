@@ -1,19 +1,19 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-22
-- Mốc: f288c4875bdc3562ad738101dcc7fe6159c82252
+- Mốc: db73068f4c9161a3c42a969988322541beeb9045
 - Pha: 1
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
-- Legacy đã bỏ: 56/103
+- Legacy đã bỏ: 64/103
 - API đã xác minh: ?
 - Vitest: 1276/1276
 - REST multisite: 268/268
 - E2E React: 68/68
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Tái tạo 1.000 fixture từ nguồn Git cố định trước khi loại thêm script checkout.
+- Tiếp theo: Dừng khi đạt mốc 90/100 theo yêu cầu. Giữ các cổng staging và CI đang chặn trong checklist.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 
