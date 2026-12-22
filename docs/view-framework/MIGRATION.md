@@ -395,9 +395,9 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | templates/front/partials/shop-theme/theme-trung-thu.php | MIGRATE | Ứng viên giao diện | 6 · includes/class-tgs-pos-shop-theme.php:18, includes/class-tgs-pos-shop-theme.php:118, templates/front/partials/shop-theme/theme-meo-than-tai.php:10 |
 | templates/front/partials/shop-theme/theme-van-hoa.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:293, tests/test-hieu-ung-dip-le.php:23 |
 | templates/front/partials/shop-theme/theme-xanh-la.php | MIGRATE | Ứng viên giao diện | 1 · includes/class-tgs-pos-shop-theme.php:256 |
-| templates/front/partials/splash/splash-config.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:7, templates/front/partials/splash/theme-trung-thu.php:18 |
-| templates/front/partials/splash/theme-quoc-khanh.php | MIGRATE | Ứng viên giao diện | 3 · includes/class-tgs-pos-shop-theme.php:154, templates/front/partials/mobile-v2/css.php:5167, templates/front/partials/splash/splash-config.php:125 |
-| templates/front/partials/splash/theme-trung-thu.php | MIGRATE | Ứng viên giao diện | 6 · includes/class-tgs-pos-shop-theme.php:18, includes/class-tgs-pos-shop-theme.php:118, templates/front/partials/shop-theme/theme-meo-than-tai.php:10 |
+| templates/front/partials/splash/splash-config.php | REMOVE | Orphaned legacy checkout splash | Sole loader pos-layout-tailwind.php removed in 8c358923; independent shop themes retained |
+| templates/front/partials/splash/theme-quoc-khanh.php | REMOVE | Orphaned legacy checkout splash | Sole loader pos-layout-tailwind.php removed in 8c358923; independent shop themes retained |
+| templates/front/partials/splash/theme-trung-thu.php | REMOVE | Orphaned legacy checkout splash | Sole loader pos-layout-tailwind.php removed in 8c358923; independent shop themes retained |
 | templates/front/pos-expiring.php | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:1247, tests/test-mac-dinh-react.php:56 |
 | templates/front/pos-recon-gate.php | MIGRATE | Ứng viên giao diện | 1 · includes/class-tgs-pos-recon-gate.php:623 |
 | tests/ms0-census-test.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | 2 · bizgpt-pos.php:40, includes/class-tgs-pos-site.php:7 |
@@ -451,3 +451,7 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 The sales collection, category sales, and daily sales PHP templates were removed in 8c358923. At 996e697d the only tracked consumers of their three dedicated JavaScript files and the shared category/daily CSS file were report-specific WordPress enqueue registrations. The retirement removes those four files and the registrations together. Existing WordPress page templates and the React redirect map still resolve old bookmarks, including embedded links and date parameters.
 
 Verification covers PHP route parity and retired asset absence (32 cases), report component and route tests (14 cases), and Playwright (five cases) for date filters, requests, sorting, totals, and Excel output. The four UNKNOWN assets in LEGACY-TRACE.md need separate evidence. Roll back the registrations and files together if release verification finds a consumer.
+
+### Legacy checkout splash
+
+The old checkout layout was the only runtime caller of the splash configuration and renderer before 8c358923. The three templates are removed as a unit. The active shop themes under the separate shop-theme directory and React entry point remain in service. Roll back all three templates together if an external consumer is identified.
