@@ -129,7 +129,7 @@ Gốc 733c68b3 trước khi sửa: check xanh với 153 file / 1309 test. E2E 68
 |---|---|---|
 | ARCH-2 | Tăng, chưa đủ | 33 / 35 route đạt, có test. Còn MaxRequestScreen và màn bán (I-0) |
 | PH-4 | Đạt phần đo | Đã có bảng đo theo route, có bằng chứng |
-| PH-5 | Đạt ngoài luồng bán | Esc, giữ focus, trả focus, hỏi lại khi còn nháp, hộp lồng, khoá gửi, lỗi giữ nháp đều có test. 409 phiên bản ghi là không hỏi trợ |
+| PH-5 | Đạt ngoài luồng bán | Esc, giữ focus, trả focus, hỏi lại khi còn nháp, hộp lồng, khoá gửi, lỗi giữ nháp đều có test. 409 phiên bản ghi là không hỗ trợ |
 | POS-24 | Đạt có ngoại lệ | Ngoại lệ: hộp thu nợ, hộp luồng bán, không có xung đột phiên bản |
 | POS-25 | Đạt | Ma trận 4 trạng thái × 34 trang. Rỗng phủ 5 màn trong ma trận |
 | POS-26 | Đạt | 108 test khổ màn + 4 test bàn phím xanh |
