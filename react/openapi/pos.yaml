@@ -1059,6 +1059,63 @@ paths:
               schema: { $ref: '#/components/schemas/WpEinvoiceStatusList' }
         '503': { $ref: '#/components/responses/WpError' }
 
+  /tgs-pos/v1/einvoice/{saleLedgerId}/review:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — hóa đơn]
+      summary: Read invoice review items and customer information
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: saleLedgerId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpEinvoiceReview' } } } }
+        default: { $ref: '#/components/responses/WpError' }
+
+  /tgs-pos/v1/einvoice/{saleLedgerId}/email:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — hóa đơn]
+      summary: Send an issued invoice to one email address
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: saleLedgerId, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WpEinvoiceEmailInput' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpEinvoiceEmailResult' } } } }
+        default: { $ref: '#/components/responses/WpError' }
+
+  /tgs-pos/v1/einvoice/{saleLedgerId}/issue:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — hóa đơn]
+      summary: Issue an invoice and submit it for tax processing
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: saleLedgerId, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WpEinvoiceIssueInput' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpEinvoiceIssueResult' } } } }
+        default: { $ref: '#/components/responses/WpError' }
+
+  /tgs-pos/v1/einvoice/{saleLedgerId}/retry:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — hóa đơn]
+      summary: Retry an invoice using the previous item exclusions if omitted
+      security: [{ wpCookie: [] }]
+      parameters: [{ name: saleLedgerId, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WpEinvoiceRetryInput' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpEinvoiceIssueResult' } } } }
+        default: { $ref: '#/components/responses/WpError' }
+
   /tgs-pos/v1/einvoice/{saleLedgerId}/pdf:
     servers: [{ url: /wp-json }]
     get:
@@ -4174,6 +4231,93 @@ components:
         total: { type: integer }
         page: { type: integer }
         size: { type: integer }
+
+    WpEinvoiceEmailInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+    WpEinvoiceEmailResult:
+      type: object
+      properties:
+        message: { type: string }
+    WpEinvoiceCustomerOverride:
+      type: object
+      properties:
+        customer_name: { type: string }
+        customer_company_name: { type: string }
+        customer_tax_code: { type: string }
+        customer_address: { type: string }
+        customer_phone: { type: string }
+        customer_email: { type: string }
+    WpEinvoiceRetryInput:
+      type: object
+      properties:
+        customer: { $ref: '#/components/schemas/WpEinvoiceCustomerOverride' }
+        excludedItemIds:
+          type: array
+          items: { type: integer }
+          description: An empty array clears exclusions. Omitting this field reuses exclusions from the prior attempt.
+    WpEinvoiceIssueInput:
+      type: object
+      properties:
+        customer: { $ref: '#/components/schemas/WpEinvoiceCustomerOverride' }
+        excludedItemIds: { type: array, items: { type: integer } }
+        forceUnder24: { type: boolean }
+    WpEinvoiceIssueResult:
+      type: object
+      properties:
+        message: { type: string }
+        invoice_no: { type: string }
+        transaction_uuid: { type: string }
+        already_sent: { type: boolean }
+        nothing_to_send: { type: boolean }
+    WpEinvoiceReviewItem:
+      type: object
+      required: [item_id, name, sku, unit_name, quantity, price, discount_amount, tax_percent, is_kct, tax_amount, is_gift, is_under24_promo_danger, is_no_tax]
+      properties:
+        item_id: { type: integer }
+        name: { type: string }
+        sku: { type: string }
+        unit_name: { type: string }
+        quantity: { type: number }
+        price: { type: number }
+        discount_amount: { type: number }
+        tax_percent: { type: number }
+        is_kct: { type: integer }
+        tax_amount: { type: number }
+        is_gift: { type: boolean }
+        is_under24_promo_danger: { type: boolean }
+        is_no_tax: { type: boolean }
+        price_after_discount: { type: number }
+        gift_scope: { type: string }
+        gift_parent_sku: { type: string }
+        gift_parent_product_id: { type: integer }
+        gift_parent_resolution: { type: string }
+    WpEinvoiceReviewCustomer:
+      type: object
+      required: [name, phone, address, tax_code, company_name, email]
+      properties:
+        name: { type: string }
+        phone: { type: string }
+        address: { type: string }
+        tax_code: { type: string }
+        company_name: { type: string }
+        email: { type: string }
+    WpEinvoiceReview:
+      type: object
+      required: [main_items, gift_items, all_items, has_under24_main, under24_main_skus, nothing_to_send, sale_code, sale_date, customer]
+      properties:
+        main_items: { type: array, items: { $ref: '#/components/schemas/WpEinvoiceReviewItem' } }
+        gift_items: { type: array, items: { $ref: '#/components/schemas/WpEinvoiceReviewItem' } }
+        all_items: { type: array, items: { $ref: '#/components/schemas/WpEinvoiceReviewItem' } }
+        has_under24_main: { type: boolean }
+        under24_main_skus: { type: array, items: { type: string } }
+        under24_main_product_ids: { type: array, items: { type: integer } }
+        nothing_to_send: { type: boolean }
+        sale_code: { type: string }
+        sale_date: { type: string }
+        customer: { $ref: '#/components/schemas/WpEinvoiceReviewCustomer' }
 
     WpEinvoiceStatusRow:
       type: object

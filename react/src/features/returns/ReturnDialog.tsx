@@ -133,8 +133,8 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
 
   async function sendRequest() {
     if (!canRequest) return
-    if (!picked.length) return toast.error('Chọn hàng khách trả.')
-    if (!reason.trim()) return toast.error('Nhập lý do trả.')
+    if (!picked.length) return void toast.error('Chọn hàng khách trả.')
+    if (!reason.trim()) return void toast.error('Nhập lý do trả.')
     setRequesting(true)
     try {
       const body: ReturnApprovalDraft = {
@@ -152,9 +152,9 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
 
   async function exchange() {
     if (blocked) return
-    if (!picked.length) return toast.error('Chọn hàng khách trả.')
-    if (!reasonText) return toast.error('Nhập lý do đổi.')
-    if (!approvalOk) return toast.error(`Cần duyệt: gửi yêu cầu ${reqLabel}, chờ kế toán trưởng duyệt.`)
+    if (!picked.length) return void toast.error('Chọn hàng khách trả.')
+    if (!reasonText) return void toast.error('Nhập lý do đổi.')
+    if (!approvalOk) return void toast.error(`Cần duyệt: gửi yêu cầu ${reqLabel}, chờ kế toán trưởng duyệt.`)
     // Giỏ phải nạp xong trước khi mở hoá đơn đổi hàng — không thì giỏ đã lưu nạp sau đè mất hoá đơn này.
     await hydrateCart()
     useCart.getState().startExchange({ returnDraft: draftFor('doi_tru'), credit: total, orderCode: info.data?.order.code ?? '' })
@@ -166,9 +166,9 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
 
   async function submit() {
     if (blocked) return
-    if (!picked.length) return toast.error('Chọn số lượng cần hoàn.')
-    if (!reasonText) return toast.error('Nhập lý do hoàn.')
-    if (!approvalOk) return toast.error(`Cần duyệt: gửi yêu cầu ${reqLabel}, chờ kế toán trưởng duyệt.`)
+    if (!picked.length) return void toast.error('Chọn số lượng cần hoàn.')
+    if (!reasonText) return void toast.error('Nhập lý do hoàn.')
+    if (!approvalOk) return void toast.error(`Cần duyệt: gửi yêu cầu ${reqLabel}, chờ kế toán trưởng duyệt.`)
     setSending(true)
     try {
       const body = draftFor(refundMethod)

@@ -190,7 +190,7 @@ export default function OverviewPage() {
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
 
   async function exportExcel() {
-    if (!shownProducts.length) return toast.info('Không có mặt hàng nào để xuất.')
+    if (!shownProducts.length) return void toast.info('Không có mặt hàng nào để xuất.')
     try {
       await downloadXlsx(`thong-ke-san-pham-${range.from}-${range.to}-${fileStamp()}.xlsx`, 'Sản phẩm', productSheetRows(shownProducts), [5, 36, 16, 10, 14])
     } catch {

@@ -44,7 +44,7 @@ export function PromotionPanel({ tab, outcome, loading, coreApplied, pendingChoi
   function toggle(r: SelectionRow) {
     if (!outcome) return
     const res = toggleRow(r.rowKey, outcome.selected, outcome.rows)
-    if (res.blocked) return toast.warning(REASON[res.blocked])
+    if (res.blocked) return void toast.warning(REASON[res.blocked])
     // Giữ nguyên cartSig: thu ngân vừa bỏ tick thì máy không tự tick lại (như POS cũ).
     setPromotions(tab.id, { ...promo, selected: { ...res.selected } })
   }
