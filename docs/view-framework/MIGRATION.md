@@ -22,37 +22,37 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/owl.carousel.min.js | KEEP | Thư viện nén hoặc service worker | — |
 | assets/js/pos-activity-beacon.js | KEEP | wp_ajax_ | 3 · includes/class-tgs-pos-activity-hook.php:66, includes/class-tgs-pos-activity-logger.php:239, templates/front/partials/pos-layout-common.php:106 |
 | assets/js/pos-auto-reload.js | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:484, include/class-tmdpos-init.php:486 |
-| assets/js/pos-barcode.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-keyboard.js:195, assets/js/pos-keyboard.js:217, assets/js/pos-mobile-flow.js:416 |
+| assets/js/pos-barcode.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-bctk-reports.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
 | assets/js/pos-cart-verify.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-order.js:24, react/packages/pos-core/src/units.legacy.test.ts:7, react/packages/pos-core/src/verify.ts:5 |
 | assets/js/pos-cart.js | MIGRATE | Ứng viên giao diện | 8 · assets/js/pos-mobile-flow.js:13, assets/js/pos-order.js:775, assets/js/pos-tailwind.js:5 |
 | assets/js/pos-category-sales-report.js | REMOVE | React thay thế và route parity đạt | 88026e7025d10073d7774019a3ce40ad0fa0b679 |
-| assets/js/pos-category.js | MIGRATE | Ứng viên giao diện | 2 · assets/js/pos-mobile-flow.js:749, assets/js/pos-tailwind.js:5 |
+| assets/js/pos-category.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-column-resizer.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:77 |
 | assets/js/pos-customer-lookup.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
-| assets/js/pos-customer.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-global-customer.js:25, assets/js/pos-global-customer.js:143, assets/js/pos-htsoft-import.js:1413 |
+| assets/js/pos-customer.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-daily-sales-report.js | REMOVE | React thay thế và route parity đạt | 88026e7025d10073d7774019a3ce40ad0fa0b679 |
-| assets/js/pos-dashboard.js | MIGRATE | Ứng viên giao diện | 1 · assets/js/pos-tailwind.js:8 |
-| assets/js/pos-exchange-return.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-tailwind.js:621, templates/front/partials/mobile-v2/thanh-phan/dai-tien.php:50, templates/front/partials/mobile-v2/thanh-phan/dai-tien.php:104 |
-| assets/js/pos-fake-stock.js | MIGRATE | Ứng viên giao diện | — |
+| assets/js/pos-dashboard.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
+| assets/js/pos-exchange-return.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
+| assets/js/pos-fake-stock.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-font-scale.js | MIGRATE | Ứng viên giao diện | 3 · include/class-tmdpos-init.php:478, include/class-tmdpos-init.php:480, react/src/features/backoffice/SettingsPage.tsx:16 |
-| assets/js/pos-gift-approval.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-cart.js:1271, assets/js/pos-order.js:31, assets/js/pos-order.js:1145 |
+| assets/js/pos-gift-approval.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-gift-lots.js | MIGRATE | Ứng viên giao diện | 1 · assets/js/pos-tailwind.js:7 |
-| assets/js/pos-global-customer.js | MIGRATE | Ứng viên giao diện | 1 · assets/js/pos-tailwind.js:547 |
-| assets/js/pos-htsoft-import.js | MIGRATE | Ứng viên giao diện | — |
+| assets/js/pos-global-customer.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
+| assets/js/pos-htsoft-import.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-internal-transfers.js | REMOVE | React warehouse screen retained | Legacy loader and route verified |
-| assets/js/pos-keyboard.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-mobile-flow.js:1480, assets/js/pos-tailwind.js:7, assets/js/pos-ui.js:420 |
-| assets/js/pos-mobile-flow.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-mobile-stock-check.js:18, assets/js/pos-tailwind.js:390, templates/front/partials/mobile-v2/css.php:91 |
-| assets/js/pos-mobile-stock-check.js | MIGRATE | Ứng viên giao diện | 4 · functions/ajax/class-tgs-pos-ajax-shelf-layout.php:9, templates/front/partials/mobile-v2/hop-hoi-kiem-hom-qua.php:6, templates/front/partials/mobile-v2/man-kiem-hang.php:13 |
+| assets/js/pos-keyboard.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
+| assets/js/pos-mobile-flow.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
+| assets/js/pos-mobile-stock-check.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-mobile-subpage.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:91 |
-| assets/js/pos-notes.js | MIGRATE | Ứng viên giao diện | 2 · assets/js/pos-order.js:1517, assets/js/pos-tailwind.js:8 |
+| assets/js/pos-notes.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-order-detail-modal.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:72 |
 | assets/js/pos-order-recon.js | MIGRATE | Ứng viên giao diện | — |
-| assets/js/pos-order.js | MIGRATE | Ứng viên giao diện | 11 · assets/js/pos-exchange-return.js:243, assets/js/pos-exchange-return.js:314, assets/js/pos-gift-approval.js:18 |
+| assets/js/pos-order.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-pagination.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:71 |
-| assets/js/pos-payment.js | MIGRATE | Ứng viên giao diện | 6 · assets/js/pos-tailwind.js:6, assets/js/pos-tailwind.js:602, assets/js/pos-tailwind.js:730 |
-| assets/js/pos-persistence.js | MIGRATE | Ứng viên giao diện | 4 · assets/js/pos-gift-approval.js:10, assets/js/pos-mobile-flow.js:313, assets/js/pos-tailwind.js:7 |
-| assets/js/pos-product-simple-search.js | MIGRATE | Ứng viên giao diện | — |
+| assets/js/pos-payment.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
+| assets/js/pos-persistence.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
+| assets/js/pos-product-simple-search.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-promotion.js | MIGRATE | Ứng viên giao diện | 8 · assets/js/pos-cart.js:969, assets/js/pos-mobile-flow.js:13, assets/js/pos-mobile-flow.js:484 |
 | assets/js/pos-receipt-template.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-order.js:2305, react/src/features/receipt/receipt.ts:7, react/src/features/receipt/printReceipt.ts:8 |
 | assets/js/pos-return-modal.js | MIGRATE | Ứng viên giao diện | 4 · assets/js/pos-bctk-reports.js:293, assets/js/pos-bctk-reports.js:296, assets/js/pos-bctk-reports.js:1119 |
@@ -69,11 +69,11 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/pos-stock-report.js | REMOVE | React warehouse screen retained | Legacy loader and route verified |
 | assets/js/pos-tab-sync.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:79 |
 | assets/js/pos-table-excel-tools.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:76 |
-| assets/js/pos-tailwind.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/gift-product-functions.js:2, assets/js/pos-htsoft-import.js:101, assets/js/pos-mobile-stock-check.js:19 |
+| assets/js/pos-tailwind.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-tax-lookup.js | MIGRATE | Ứng viên giao diện | 7 · assets/js/pos-payment.js:1235, assets/js/pos-tailwind.js:737, assets/js/pos-viettel-tax.js:255 |
 | assets/js/pos-ui-system.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:70 |
 | assets/js/pos-ui.js | MIGRATE | Ứng viên giao diện | 4 · assets/js/pos-mobile-flow.js:1468, assets/js/pos-tailwind.js:6, functions/class-tgs-pos-stock-report-service.php:209 |
-| assets/js/pos-vietinbank-check.js | MIGRATE | Ứng viên giao diện | 1 · assets/js/pos-payment.js:735 |
+| assets/js/pos-vietinbank-check.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-vietinbank-transactions.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
 | assets/js/pos-viettel-tax.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
 | assets/js/tgs-barcode-scanner.js | UNKNOWN | Chưa xác định | — |
@@ -455,6 +455,10 @@ Verification covers PHP route parity and retired asset absence (32 cases), repor
 ## Removed PHP touch checkout renderer
 
 Git history identifies the old POS PHP layout as the sole caller of TGS_POS_Mobile_V2::render. That layout was removed by 8c358923. All remaining screen calls are inside the retired 20-template subtree. The local sibling plugin and theme PHP search found no calls to the render or screen methods. The remaining mobile class still registers themes, serves the PC touch preference toggle, and provides device detection for existing consumers. The React entry point and assets remain in place. Roll back the template subtree and renderer together if a downstream consumer is found.
+
+## Retired PHP checkout JavaScript
+
+Nineteen checkout scripts were removed. The former PHP checkout was their only tracked script loader. Surviving references in backend code, template comments, and local sibling-plugin diagnostic scripts document old behavior. React feature and API code, shared assets still loaded by the PHP shell, and executable legacy-fixture files were kept. The four UNKNOWN paths still need external consumer and device evidence.
 
 ## Retired warehouse assets
 
