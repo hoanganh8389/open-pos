@@ -30,7 +30,10 @@ if (($argv[1] ?? '') === '--request') {
     exit;
 }
 
+$passes = 0;
 function expect($ok, $label) {
+    global $passes;
+    $passes++;
     if (!$ok) throw new RuntimeException($label);
     echo "PASS $label\n";
 }
@@ -52,6 +55,7 @@ expect(array_diff(array_values($routes), $paths[1]) === [], count($routes) . ' t
 
 $base = 'https://shop.example.test/branch/pos/';
 foreach ([
+    ['pos-internal-transfers.php', 'status=pending', 'internal-transfers'],
     ['pos-stock-card.php', 'sku=100021001&from=2026-11-24&to=2026-11-25', 'stock-card'],
     ['pos-stock-ledger.php', 'from=2026-11-24&to=2026-11-25', 'stock-ledger'],
     ['pos-money-transfer.php', 'edit_ct_id=42', 'money-transfer-create'],
@@ -82,4 +86,4 @@ foreach ($retired as $asset) {
     expect(!str_contains($loader, $asset) && !is_file(TMDPOS_PLUGIN_PATH . $asset),
         "retired report asset is absent from loader and release source: $asset");
 }
-echo "32 PASS, 0 FAIL\n";
+echo "$passes PASS, 0 FAIL\n";

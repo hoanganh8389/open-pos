@@ -40,7 +40,7 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/pos-gift-lots.js | MIGRATE | Ứng viên giao diện | 1 · assets/js/pos-tailwind.js:7 |
 | assets/js/pos-global-customer.js | MIGRATE | Ứng viên giao diện | 1 · assets/js/pos-tailwind.js:547 |
 | assets/js/pos-htsoft-import.js | MIGRATE | Ứng viên giao diện | — |
-| assets/js/pos-internal-transfers.js | MIGRATE | Ứng viên giao diện | — |
+| assets/js/pos-internal-transfers.js | REMOVE | React warehouse screen retained | Legacy loader and route verified |
 | assets/js/pos-keyboard.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-mobile-flow.js:1480, assets/js/pos-tailwind.js:7, assets/js/pos-ui.js:420 |
 | assets/js/pos-mobile-flow.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-mobile-stock-check.js:18, assets/js/pos-tailwind.js:390, templates/front/partials/mobile-v2/css.php:91 |
 | assets/js/pos-mobile-stock-check.js | MIGRATE | Ứng viên giao diện | 4 · functions/ajax/class-tgs-pos-ajax-shelf-layout.php:9, templates/front/partials/mobile-v2/hop-hoi-kiem-hom-qua.php:6, templates/front/partials/mobile-v2/man-kiem-hang.php:13 |
@@ -64,9 +64,9 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/pos-smart-grid.js | MIGRATE | Ứng viên giao diện | 2 · templates/front/partials/pos-layout-common.php:78, templates/front/partials/pos-layout-common.php:84 |
 | assets/js/pos-split-payment.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-tailwind.js:8, react/e2e/split.spec.ts:4, react/packages/pos-core/src/split.test.ts:4 |
 | assets/js/pos-stats-dashboard.js | MIGRATE | Ứng viên giao diện | 1 · react/src/features/overview/overview.ts:6 |
-| assets/js/pos-stock-max-new.js | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:509, react/src/features/thietLap/thietLap.ts:2 |
-| assets/js/pos-stock-max.js | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:497, react/src/features/thietLap/thietLap.ts:2 |
-| assets/js/pos-stock-report.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-mobile-stock-check.js:5, include/class-tmdpos-init.php:519, react/src/features/khoTonXuat/StockReportPage.tsx:25 |
+| assets/js/pos-stock-max-new.js | REMOVE | React warehouse screen retained | Legacy loader and route verified |
+| assets/js/pos-stock-max.js | REMOVE | React warehouse screen retained | Legacy loader and route verified |
+| assets/js/pos-stock-report.js | REMOVE | React warehouse screen retained | Legacy loader and route verified |
 | assets/js/pos-tab-sync.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:79 |
 | assets/js/pos-table-excel-tools.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:76 |
 | assets/js/pos-tailwind.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/gift-product-functions.js:2, assets/js/pos-htsoft-import.js:101, assets/js/pos-mobile-stock-check.js:19 |
@@ -451,3 +451,7 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 The sales collection, category sales, and daily sales PHP templates were removed in 8c358923. At 996e697d the only tracked consumers of their three dedicated JavaScript files and the shared category/daily CSS file were report-specific WordPress enqueue registrations. The retirement removes those four files and the registrations together. Existing WordPress page templates and the React redirect map still resolve old bookmarks, including embedded links and date parameters.
 
 Verification covers PHP route parity and retired asset absence (32 cases), report component and route tests (14 cases), and Playwright (five cases) for date filters, requests, sorting, totals, and Excel output. The four UNKNOWN assets in LEGACY-TRACE.md need separate evidence. Roll back the registrations and files together if release verification finds a consumer.
+
+## Retired warehouse assets
+
+The removed assets served PHP stock report, stock max and internal-transfer views replaced by React. The remaining React routes and WordPress handlers are preserved. The PHP script loader tracks the shared stock-max resources and the route test verifies internal-transfer links.
