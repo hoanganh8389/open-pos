@@ -48,7 +48,7 @@ export default function TaxStatusPage() {
   const bookClose = useBookClose().data
 
   async function exportExcel() {
-    if (!rows.length) return toast.info('Không có chứng từ nào để xuất.')
+    if (!rows.length) return void toast.info('Không có chứng từ nào để xuất.')
     try {
       await downloadXlsx(
         `danh-sach-gui-thue-${range.from}-${range.to}-${fileStamp()}.xlsx`,

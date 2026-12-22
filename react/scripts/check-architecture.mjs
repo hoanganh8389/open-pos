@@ -16,6 +16,8 @@ for (const file of source) {
   function scan(node) {
     let spec
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) spec = node.moduleSpecifier
+    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) spec = node.argument.literal
+    if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) spec = node.moduleReference.expression
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) spec = node.arguments[0]
     if (spec && ts.isStringLiteral(spec) && (spec.text.startsWith('.') || spec.text.startsWith('@/'))) {
       const target = ts.resolveModuleName(spec.text, resolve(file), compiler, ts.sys).resolvedModule
@@ -26,7 +28,11 @@ for (const file of source) {
         }
         if (/^src\/(api|infrastructure)\//.test(name)) assert(!/^src\/(application|app|features)\//.test(dest), name+' imports '+dest)
         if (name.startsWith('src/application/')) assert(!/^src\/(app|features)\//.test(dest), name+' imports '+dest)
-        if (!node.importClause?.isTypeOnly && !node.isTypeOnly && (node.importClause?.name || !node.importClause?.namedBindings?.elements?.every(e => e.isTypeOnly))) edges.add(dest)
+        if (name.startsWith('src/core/')) assert(dest.startsWith('src/core/'), name+' imports '+dest)
+        const bindings = node.importClause?.namedBindings ?? node.exportClause
+        const onlyTypes = ts.isImportTypeNode(node) || node.importClause?.isTypeOnly || node.isTypeOnly ||
+          (!node.importClause?.name && bindings?.elements?.length > 0 && bindings.elements.every(e => e.isTypeOnly))
+        if (!onlyTypes) edges.add(dest)
       }
     }
     ts.forEachChild(node, scan)

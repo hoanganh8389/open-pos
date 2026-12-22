@@ -1,4 +1,4 @@
-import { RECEIPT_CSS, renderReceiptHtml, type ReceiptModel } from '@/core/receipt'
+import { RECEIPT_CSS, renderReceiptHtml, type ReceiptModel } from '@/features/receipt/receipt'
 
 // In bill qua khung ẩn (iframe) để trang in chỉ có bill, khổ 80mm như POS cũ.
 // Bản Capacitor sau này in qua platform/Printer (ESC/POS Bluetooth), dùng cùng ReceiptModel.

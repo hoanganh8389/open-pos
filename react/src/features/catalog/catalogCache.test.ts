@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CatalogSnapshot, Product } from '@/api/types'
-import { PosDb } from '@/core/db'
+import { PosDb } from '@/infrastructure/posDb'
 import { invalidateStoredCatalog, loadCatalog, readCatalog } from './catalogCache'
 
 const p = (sku: string): Product => ({ id: sku, sku, name: sku, unitName: 'Hộp', price: 1000, taxRate: 8, groupCode: '', barcode: sku, variant: 'normal' as const, sendTax: true })

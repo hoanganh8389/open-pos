@@ -6,7 +6,7 @@ import { BOOT } from '@/infrastructure/posBoot'
 import { WP_REST } from '@/api/qrGateway'
 import { useSession } from '@/api/session'
 import { posBranchScope } from '@/infrastructure/posBranchScope'
-import { posDb } from '@/core/db'
+import { posDb } from '@/infrastructure/posDb'
 
 // Chế độ dự phòng (D4; docs 16 §3): tự bật khi API kế toán lỗi liên tiếp FAIL_LIMIT lần; tự tắt khi phát lại được.
 // Mỗi đơn dự phòng ghi HAI nơi: hàng đợi trên máy (IndexedDB, bảng kv) và WP (`POST tgs-pos/v1/fallback-orders` →
