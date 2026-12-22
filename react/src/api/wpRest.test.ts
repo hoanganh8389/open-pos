@@ -21,5 +21,36 @@ it('keeps the correlation ID on malformed responses and rejects invalid IDs', as
   vi.stubGlobal('fetch', fetch)
 
   await expect(wpRest('/fixture')).rejects.toMatchObject({ code: 'GATEWAY_ERROR', requestId: 'wp.valid-1' })
-  await expect(wpRest('/fixture')).rejects.toMatchObject({ code: 'GATEWAY_ERROR', requestId: undefined })
+  const error = await wpRest('/fixture').catch(error => error)
+  expect(error).toMatchObject({ code: 'GATEWAY_ERROR', requestId: fetch.mock.calls[1]?.[1].headers['X-Request-Id'] })
+})
+
+it('sends a distinct request ID per call and preserves it when the response has no trace header', async () => {
+  const fetch = vi.fn().mockImplementation(async () => Response.json({ code: 'conflict' }, { status: 409 }))
+  vi.stubGlobal('fetch', fetch)
+  const first = wpRest('/fixture').catch(error => error)
+  const second = wpRest('/fixture').catch(error => error)
+  const [firstError, secondError] = await Promise.all([first, second])
+  const [firstId, secondId] = fetch.mock.calls.map(([, init]) => init.headers['X-Request-Id'])
+  expect(firstId).toMatch(/^[0-9a-f-]{36}$/)
+  expect(secondId).toMatch(/^[0-9a-f-]{36}$/)
+  expect(secondId).not.toBe(firstId)
+  expect(firstError).toMatchObject({ code: 'conflict', requestId: firstId })
+  expect(secondError).toMatchObject({ code: 'conflict', requestId: secondId })
+})
+
+it('retains the outgoing request ID when transport fails', async () => {
+  const fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+  vi.stubGlobal('fetch', fetch)
+
+  const error = await wpRest('/fixture').catch(error => error)
+  const requestId = fetch.mock.calls[0]?.[1].headers['X-Request-Id']
+  expect(requestId).toMatch(/^[0-9a-f-]{36}$/)
+  expect(error).toMatchObject({ status: 0, code: 'NETWORK_ERROR', requestId })
+})
+
+it('preserves abort errors without converting them to network errors', async () => {
+  const abort = new DOMException('Aborted', 'AbortError')
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(abort))
+  await expect(wpRest('/fixture')).rejects.toBe(abort)
 })

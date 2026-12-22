@@ -18,7 +18,7 @@ export const KETOAN_MODULE: boolean = /\/m\/?$/.test(API_BASE)
 /** Gốc API của Core kế toán (bỏ `/m`): đăng nhập, `/auth/me`. */
 export const CORE_BASE: string = API_BASE.replace(/\/m\/?$/, '')
 
-function validRequestId(value: string | null | undefined): string | undefined {
+export function validRequestId(value: string | null | undefined): string | undefined {
   return value && /^[A-Za-z0-9._:-]{1,96}$/.test(value) ? value : undefined
 }
 
