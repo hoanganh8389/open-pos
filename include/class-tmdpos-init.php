@@ -53,9 +53,10 @@ if (!class_exists('Tmdpos_Init')) {
             add_action('wp_ajax_tgs_pos_check_session', array($this, 'tgs_pos_check_session'));
             add_action('wp_ajax_nopriv_tgs_pos_check_session', array($this, 'tgs_pos_check_session'));
 
-            // Nhận báo cáo "vì sao vừa bị đá khỏi phiên" (xem tgs_pos_log_logout_reason)
+            // Nhận báo cáo "vì sao vừa bị đá khỏi phiên" (xem tgs_pos_log_logout_reason).
+            // [2026-12-22] SEC-05: bỏ bản nopriv — người ẩn danh từng ghi được vào tệp log công khai trong uploads.
             add_action('wp_ajax_tgs_pos_log_logout_reason', array($this, 'tgs_pos_log_logout_reason'));
-            add_action('wp_ajax_nopriv_tgs_pos_log_logout_reason', array($this, 'tgs_pos_log_logout_reason'));
+            add_action('admin_init', array($this, 'tgs_pos_remove_public_logout_log'));
 
             // add pos menu
             add_action('admin_init', array($this, 'tmdpos_add_pos_screen'));
@@ -610,81 +611,79 @@ if (!class_exists('Tmdpos_Init')) {
          *
          * Bộ gác phía JS chuyển thẳng người dùng sang trang đăng nhập, mà chuyển
          * trang là console sạch trơn — nên trước giờ không có cách nào biết request
-         * nào châm ngòi. Không thể bảo nhân viên bán hàng mở F12, vậy nên máy tự
-         * gửi về đây, người sửa đọc file log từ xa.
+         * nào châm ngòi. Máy tự gửi về đây, người sửa đọc nhật ký từ xa.
          *
          * CHỈ GHI NHẬN, KHÔNG CAN THIỆP: endpoint này không đổi hành vi của POS.
          *
-         * CỐ Ý không kiểm tra nonce và có cả bản nopriv: đúng lúc cần đo thì
-         * nonce/phiên có thể đã hỏng, bắt xác thực là mất luôn thứ cần đo.
-         * Bù lại phải tự phòng thủ: giới hạn độ dài từng trường và chặn file phình.
+         * [2026-12-22] SEC-05: trước đây CỐ Ý không nonce + có bản nopriv, ghi thẳng
+         * vào uploads/tgs-pos-logout.log (tải về được qua web, có URL + body + tên
+         * shop). Nay: chỉ người đã đăng nhập, nonce POS hợp lệ (tmd_pos_nonce hoặc
+         * tgs_pos_nonce ở trường nonce); ghi qua TGS_POS_Jsonl_Log (thư mục
+         * tgs-pos-logs có rào web, giữ 10 ngày, trần dung lượng); không ghi body,
+         * URL bỏ query string. Hiện không còn mã JS / React nào gọi endpoint này.
          */
         public function tgs_pos_log_logout_reason()
         {
-            $log_file = self::logout_log_path();
-
-            // Endpoint mở nên phải chặn file phình vô hạn (bài học từ debug.log 687MB)
-            if (file_exists($log_file) && filesize($log_file) > 1048576) {
-                @unlink($log_file);
+            if (!is_user_logged_in()) {
+                wp_send_json_error(['message' => 'Chưa đăng nhập.'], 401);
+            }
+            $nonce = isset($_POST['nonce']) ? sanitize_text_field(wp_unslash($_POST['nonce'])) : '';
+            if ($nonce === '' || (!wp_verify_nonce($nonce, 'tmd_pos_nonce') && !wp_verify_nonce($nonce, 'tgs_pos_nonce'))) {
+                wp_send_json_error(['message' => 'Phiên làm việc không hợp lệ.'], 403);
             }
 
-            // KHÔNG dùng sanitize_text_field ở đây: nó xoá sạch mọi ký tự %XX
-            // (xem "Remove percent-encoded characters" trong _sanitize_text_fields),
-            // khiến URL đã mã hoá trong body bị méo thành chuỗi vô nghĩa và tưởng
-            // nhầm là hệ thống lỗi. Ở đây chỉ cần chặn ký tự điều khiển để không ai
-            // chèn được dòng giả vào file log, còn nội dung phải giữ nguyên vẹn.
+            // KHÔNG dùng sanitize_text_field cho nội dung: nó xoá mọi ký tự %XX. Chỉ chặn
+            // ký tự điều khiển (không chèn được dòng giả) và giới hạn độ dài.
             $field = function ($key, $limit = 200) {
                 $raw = isset($_POST[$key]) ? (string) wp_unslash($_POST[$key]) : '';
                 $raw = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $raw);
                 return mb_substr(trim($raw), 0, $limit);
             };
+            $url = $field('url', 400);
+            $url = mb_substr((string) preg_replace('/[?#].*$/s', '', $url), 0, 200);
 
-            // Trình duyệt CÓ gửi cookie đăng nhập lên không? Đây là tín hiệu tách bạch
-            // hai nguyên nhân hoàn toàn khác nhau khi user=0:
-            //   khong-co-cookie → trình duyệt đã tự vứt (đồng hồ máy sai, dọn cookie,
-            //                     cài đặt riêng tư) → xử lý ở máy nhân viên
-            //   co-cookie       → cookie vẫn gửi lên mà server từ chối → phiên bị huỷ
-            //                     phía server → xử lý ở code
-            // CHỈ ghi CÓ hay KHÔNG, tuyệt đối không ghi giá trị cookie — đó là token
-            // đăng nhập, lọt vào file log là ai đọc được cũng chiếm được phiên.
-            $has_auth_cookie = false;
-            foreach (array_keys((array) $_COOKIE) as $cookie_name) {
-                if (strpos($cookie_name, 'wordpress_logged_in_') === 0) {
-                    $has_auth_cookie = true;
-                    break;
-                }
+            if (class_exists('TGS_POS_Jsonl_Log')) {
+                TGS_POS_Jsonl_Log::write('logout-reason', [
+                    'blog'       => get_current_blog_id(),
+                    'user'       => get_current_user_id(),
+                    'who'        => $field('who', 60),
+                    'pos_action' => $field('pos_action', 80),
+                    'status'     => $field('status', 10),
+                    'nguon'      => $field('nguon', 30),
+                    'url'        => $url,
+                    'ua'         => $field('ua', 150),
+                ]);
             }
-
-            $line = sprintf(
-                "[%s UTC] blog=%d user=%d who=%s cookie=%s shop=%s | action=%s status=%s nguon=%s | url=%s | body=%s | ua=%s\n",
-                gmdate('d-M-Y H:i:s'),
-                get_current_blog_id(),
-                get_current_user_id(),
-                $field('who', 60),
-                $has_auth_cookie ? 'co' : 'KHONG',
-                get_bloginfo('name'),
-                $field('pos_action', 80),
-                $field('status', 10),
-                $field('nguon', 30),
-                $field('url', 200),
-                $field('body', 300),
-                $field('ua', 150)
-            );
-
-            @file_put_contents($log_file, $line, FILE_APPEND | LOCK_EX);
 
             wp_send_json_success(['logged' => true]);
         }
 
         /**
-         * File log đặt trong uploads để chắc chắn có quyền ghi trên mọi host.
-         * Multisite: mỗi shop có thư mục uploads riêng nên log tách sẵn theo shop.
+         * [2026-12-22] SEC-05: xoá tệp log công khai cũ uploads/tgs-pos-logout.log (mỗi site một lần, khi quản trị
+         * mở wp-admin). Tệp từng ghi URL + body do người ẩn danh gửi và tải về được qua web.
          */
-        private static function logout_log_path()
+        public function tgs_pos_remove_public_logout_log()
         {
-            $uploads = wp_upload_dir();
-            $base = !empty($uploads['basedir']) ? $uploads['basedir'] : WP_CONTENT_DIR;
-            return trailingslashit($base) . 'tgs-pos-logout.log';
+            if (get_option('tgs_pos_public_logout_log_removed')) {
+                return;
+            }
+            $file = self::legacy_logout_log_path();
+            if ($file !== '' && is_file($file)) {
+                @unlink($file);
+            }
+            if ($file === '' || !is_file($file)) {
+                update_option('tgs_pos_public_logout_log_removed', 1, false);
+            }
+        }
+
+        /** Đường dẫn tệp log công khai cũ (trước 22/12) trong uploads của site hiện tại; '' nếu không xác định. */
+        public static function legacy_logout_log_path()
+        {
+            $uploads = wp_upload_dir(null, false);
+            if (empty($uploads['basedir'])) {
+                return '';
+            }
+            return trailingslashit($uploads['basedir']) . 'tgs-pos-logout.log';
         }
 
         /**

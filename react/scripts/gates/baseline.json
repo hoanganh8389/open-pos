@@ -709,49 +709,9 @@
         "finding": "GATE-4-F2",
         "note": "Legacy AJAX handlers verify nonce + login but no capability/shop permission."
       },
-      "ajax-no-nonce:tgs_pos_log_logout_reason": {
-        "finding": "GATE-4-F3",
-        "note": "tgs_pos_log_logout_reason writes a capped log without nonce (documented public diagnostics)."
-      },
       "ajax-no-capability:tgs_pos_log_logout_reason": {
         "finding": "GATE-4-F2",
         "note": "Legacy AJAX handlers verify nonce + login but no capability/shop permission."
-      },
-      "ajax-orphan-hook:tgs_pos_save_return": {
-        "finding": "GATE-4-F4",
-        "note": "Activity logger hooks AJAX actions whose handlers are no longer registered by this plugin."
-      },
-      "ajax-orphan-hook:tgs_pos_update_return": {
-        "finding": "GATE-4-F4",
-        "note": "Activity logger hooks AJAX actions whose handlers are no longer registered by this plugin."
-      },
-      "ajax-orphan-hook:tgs_pos_save_transfer": {
-        "finding": "GATE-4-F4",
-        "note": "Activity logger hooks AJAX actions whose handlers are no longer registered by this plugin."
-      },
-      "ajax-orphan-hook:tgs_pos_update_transfer": {
-        "finding": "GATE-4-F4",
-        "note": "Activity logger hooks AJAX actions whose handlers are no longer registered by this plugin."
-      },
-      "ajax-orphan-hook:tgs_pos_save_po_request": {
-        "finding": "GATE-4-F4",
-        "note": "Activity logger hooks AJAX actions whose handlers are no longer registered by this plugin."
-      },
-      "ajax-orphan-hook:tgs_pos_update_po_request": {
-        "finding": "GATE-4-F4",
-        "note": "Activity logger hooks AJAX actions whose handlers are no longer registered by this plugin."
-      },
-      "ajax-orphan-hook:tgs_pos_save_internal_transfer": {
-        "finding": "GATE-4-F4",
-        "note": "Activity logger hooks AJAX actions whose handlers are no longer registered by this plugin."
-      },
-      "ajax-orphan-hook:tgs_pos_update_internal_transfer": {
-        "finding": "GATE-4-F4",
-        "note": "Activity logger hooks AJAX actions whose handlers are no longer registered by this plugin."
-      },
-      "ajax-orphan-hook:tgs_pos_stock_max_export": {
-        "finding": "GATE-4-F4",
-        "note": "Activity logger hooks AJAX actions whose handlers are no longer registered by this plugin."
       },
       "ajax-no-capability:tgs_pos_qr_front_save": {
         "finding": "GATE-4-F2",
