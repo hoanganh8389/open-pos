@@ -44,6 +44,7 @@ final class TGS_POS_Qr_Config_Gateway
     public static function can_use()
     {
         if (!is_user_logged_in()) return new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
+        if (class_exists('TGS_POS_Rest_Guard') && ($denied = TGS_POS_Rest_Guard::site_denied())) return $denied;
         if (!class_exists('TGS_POS_QR_Config')) return new WP_Error('unavailable', 'Chức năng cấu hình QR chưa nạp.', ['status' => 503]);
         if (!TGS_POS_QR_Config::can_submit()) {
             return new WP_Error('rest_forbidden', 'Phiên đăng nhập đã hết hạn. Vui lòng tải lại trang rồi gửi lại.', ['status' => 403]);
