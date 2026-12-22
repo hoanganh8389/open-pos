@@ -1,5 +1,5 @@
 import type { Bootstrap } from '@/api/types'
-import { posDb } from '@/core/db'
+import { posDb } from '@/infrastructure/posDb'
 
 type SnapshotScope = {
   branch: string | null
