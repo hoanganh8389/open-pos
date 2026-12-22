@@ -320,3 +320,7 @@ Nguồn 10d93e63ff07ed66e7fe1b9deaaf8de77c586204. Remove 19 scripts whose only l
 ## Isolate offline promotion state by WordPress site and branch · 2026-12-22
 
 Nguồn c334a83484e50e02ea1969271b22b62f283ba6d7. Scope cached results and policy snapshots by site and branch in memory and IndexedDB. Tests cover reload, wrong dates and separate site and branch combinations. Real staging signoff is pending. Vitest 1276, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
+
+## Retire assets for migrated warehouse screens · 2026-12-22
+
+Nguồn fbf2d0ea6f6d9270c329142e5442f835e66183a9. Remove four superseded stock and internal transfer scripts and the Stock Max stylesheet. The React views, REST handlers and shared assets remain. PHP route and multisite loader checks cover the old links and the retired scripts. Vitest 1276, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.

@@ -1,17 +1,17 @@
 # Scoreboard
-2026-12-22 · Phase 3 · c334a83484e50e02ea1969271b22b62f283ba6d7 · hybrid · kiểm thử cục bộ
+2026-12-22 · Phase 1 · fbf2d0ea6f6d9270c329142e5442f835e66183a9 · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72
-- Kiến trúc · 88.1/100
+- Kiến trúc · 88.5/100
 - Điểm POS · 110/150
 - POS xác minh · 10.0% · 3/30
 - Cổng bắt buộc · 18.2% · 2/11
 - Chặn P0 · 2 · POS-18, POS-30
 - View dùng chung · Chưa đo
 - Bảng báo cáo dùng chung · 100.0% · 5/5
-- Legacy đã bỏ · 40.8% · 42/103
-- Legacy còn lại · 61
+- Legacy đã bỏ · 44.7% · 46/103
+- Legacy còn lại · 57
 - API đã xác minh · Chưa đo
 - Vitest · 100.0% · 1276/1276
 - E2E React · 100.0% · 68/68
@@ -32,4 +32,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Kiểm thử và gỡ các nhóm tài nguyên kho và báo cáo đã có React thay thế.
+Kiểm thử tài nguyên cũ của báo cáo, thanh toán và các màn quản trị.
