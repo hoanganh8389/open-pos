@@ -16,7 +16,7 @@ export const FINDING_GROUPS = [
   ['RULE-7', /^missing-include:/, 'RULE-7-F2', 'Network admin page includes admin-views/network-pos-permissions.php deleted in 8c358923 (PHP warning, empty page).'],
   ['RULE-7', /^missing-template:/, 'RULE-7-F3', 'page_template filter in include/class-tmdpos-init.php still returns 20 removed templates; React shell redirect at template_include:99 normally wins.'],
   ['RULE-7', /^dynamic-include:/, 'RULE-7-F4', 'Unresolved dynamic include.'],
-  ['RULE-8', /^legacy-js:/, 'RULE-8-F1', 'Handwritten legacy JS still shipped (14 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12).'],
+  ['RULE-8', /^legacy-js:/, 'RULE-8-F1', 'Handwritten legacy JS still shipped (4 UNKNOWN per MIGRATION.md; the 14 MIGRATE were retired 22/12).'],
   ['RULE-9', /^third-party:/, 'RULE-9-F1', 'Public unauthenticated third-party hosts (VietQR business lookup, VietinBank portal link, YouTube embed); no credentials sent.'],
   ['RULE-10', /^untested:/, 'RULE-10-F1', 'Financial mutation call sites without a unit or e2e test reference.'],
   ['GATE-1', /^p0-without-test:/, 'GATE-1-F1', 'BRANCH_CHANGED (client.ts refresh across branches) has no reproduction test; REGRESSIONS.md says staging is needed.'],

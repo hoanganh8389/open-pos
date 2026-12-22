@@ -8,13 +8,13 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 - POS xác minh · 10.0% · 3/30
 - Cổng bắt buộc · 18.2% · 2/11
 - Chặn P0 · 4 · POS-18, POS-30, RULE-11, GATE-6
-- View dùng chung · 94.3% · 33/35
+- View dùng chung · 94.4% · 34/36
 - Bảng báo cáo dùng chung · 100.0% · 5/5
-- Legacy đã bỏ · 72.5% · 66/91
-- Legacy còn lại · 25
+- Legacy đã bỏ · 90.1% · 82/91
+- Legacy còn lại · 9
 - API đã xác minh · Chưa đo
-- Vitest · 100.0% · 1490/1490
-- E2E React · 100.0% · 180/180
+- Vitest · 100.0% · 1513/1513
+- E2E React · 100.0% · 189/189
 - E2E WP giả lập · 100.0% · 3/3
 - REST multisite · 100.0% · 268/268
 - CI/CD · Cục bộ đạt · GitHub Actions bị chặn do billing

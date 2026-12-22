@@ -1,6 +1,6 @@
 # Ma trận PHP và JS · 1f5a077ebde980fe537ba39856f3c7be05db01fc
 
-KEEP giữ nguyên tích hợp, công cụ hoặc thư viện. MIGRATE là ứng viên cần kiểm tra tương đương. GENERATED là đầu ra build. UNKNOWN cần truy vết. REMOVE đã chứng minh tương đương và loại khỏi bản phát hành. Mẫu số legacy = REMOVE + MIGRATE + UNKNOWN. Trước 22/12 bảng ghi 103 (64 REMOVE + 39 MIGRATE) nhưng bỏ sót 4 UNKNOWN vẫn còn trong bản phát hành, nên PROGRESS báo còn 39 trong khi bảng còn 43. Chủ chốt 22/12: toàn bộ templates/front/partials/shop-theme/* (yêu cầu ghi 15 tệp, cây nguồn và bảng thực có 13) và 3 admin-views (qr-config-overview, qr-config-shop, site-pos-permissions) chuyển MIGRATE → KEEP vì đang phục vụ, ra khỏi mẫu số. Tổng 16 tệp ra khỏi mẫu số. Mẫu số mới 64 + 23 + 4 = 91; đã bỏ 64/91, còn 27 (23 MIGRATE + 4 UNKNOWN). Sau lô 22/12 (gỡ pos-order-recon.js, pos-shift-close.js): 66 + 21 + 4 = 91, còn 25.
+KEEP giữ nguyên tích hợp, công cụ hoặc thư viện. MIGRATE là ứng viên cần kiểm tra tương đương. GENERATED là đầu ra build. UNKNOWN cần truy vết. REMOVE đã chứng minh tương đương và loại khỏi bản phát hành. Mẫu số legacy = REMOVE + MIGRATE + UNKNOWN. Trước 22/12 bảng ghi 103 (64 REMOVE + 39 MIGRATE) nhưng bỏ sót 4 UNKNOWN vẫn còn trong bản phát hành, nên PROGRESS báo còn 39 trong khi bảng còn 43. Chủ chốt 22/12: toàn bộ templates/front/partials/shop-theme/* (yêu cầu ghi 15 tệp, cây nguồn và bảng thực có 13) và 3 admin-views (qr-config-overview, qr-config-shop, site-pos-permissions) chuyển MIGRATE → KEEP vì đang phục vụ, ra khỏi mẫu số. Tổng 16 tệp ra khỏi mẫu số. Mẫu số mới 64 + 23 + 4 = 91; đã bỏ 64/91, còn 27 (23 MIGRATE + 4 UNKNOWN). Sau lô 22/12 (gỡ pos-order-recon.js, pos-shift-close.js): 66 + 21 + 4 = 91, còn 25. Sau Theo dõi sản phẩm sang React (22/12, gỡ 16 tệp trong mẫu số): 82 + 5 + 4 = 91, còn 9.
 WordPress multisite thử nghiệm đã nạp 100 tệp PHP khớp SHA-256 sau chuẩn hóa CRLF. Xem trace.php và runtime.json. Nguồn nạp tĩnh chỉ chứng minh có đường dẫn trong mã.
 Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú thích. Cần kiểm tra loader động, hook, lịch chạy, người dùng bên ngoài và rollback trước khi xóa.
 
@@ -21,21 +21,21 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/jsbarcode.min.js | KEEP | Thư viện nén hoặc service worker | 1 · include/class-tmdpos-init.php:415 |
 | assets/js/owl.carousel.min.js | KEEP | Thư viện nén hoặc service worker | — |
 | assets/js/pos-activity-beacon.js | KEEP | wp_ajax_ | 3 · includes/class-tgs-pos-activity-hook.php:66, includes/class-tgs-pos-activity-logger.php:239, templates/front/partials/pos-layout-common.php:106 |
-| assets/js/pos-auto-reload.js | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:484, include/class-tmdpos-init.php:486 |
+| assets/js/pos-auto-reload.js | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 2 · include/class-tmdpos-init.php:484, include/class-tmdpos-init.php:486 |
 | assets/js/pos-barcode.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-bctk-reports.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
 | assets/js/pos-cart-verify.js | REMOVE | Orphaned checkout script | Checkout renderer and bundle removed; fixture generators read pinned Git source when applicable. |
 | assets/js/pos-cart.js | REMOVE | Orphaned checkout script | Checkout renderer and bundle removed; fixture generators read pinned Git source when applicable. |
 | assets/js/pos-category-sales-report.js | REMOVE | React thay thế và route parity đạt | 88026e7025d10073d7774019a3ce40ad0fa0b679 |
 | assets/js/pos-category.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
-| assets/js/pos-column-resizer.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:77 |
+| assets/js/pos-column-resizer.js | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 1 · templates/front/partials/pos-layout-common.php:77 |
 | assets/js/pos-customer-lookup.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
 | assets/js/pos-customer.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-daily-sales-report.js | REMOVE | React thay thế và route parity đạt | 88026e7025d10073d7774019a3ce40ad0fa0b679 |
 | assets/js/pos-dashboard.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-exchange-return.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-fake-stock.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
-| assets/js/pos-font-scale.js | MIGRATE | Ứng viên giao diện | 3 · include/class-tmdpos-init.php:478, include/class-tmdpos-init.php:480, react/src/features/backoffice/SettingsPage.tsx:16 |
+| assets/js/pos-font-scale.js | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 3 · include/class-tmdpos-init.php:478, include/class-tmdpos-init.php:480, react/src/features/backoffice/SettingsPage.tsx:16 |
 | assets/js/pos-gift-approval.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-gift-lots.js | REMOVE | Orphaned checkout script | Checkout renderer and bundle removed; fixture generators read pinned Git source when applicable. |
 | assets/js/pos-global-customer.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
@@ -44,34 +44,34 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/pos-keyboard.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-mobile-flow.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-mobile-stock-check.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
-| assets/js/pos-mobile-subpage.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:91 |
+| assets/js/pos-mobile-subpage.js | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 1 · templates/front/partials/pos-layout-common.php:91 |
 | assets/js/pos-notes.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
-| assets/js/pos-order-detail-modal.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:72 |
+| assets/js/pos-order-detail-modal.js | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 1 · templates/front/partials/pos-layout-common.php:72 |
 | assets/js/pos-order-recon.js | REMOVE | Loader cuối là pos-orders.php (xoá ở 8c358923); React OrdersPage giữ màn Đơn hàng | Không còn tham chiếu trong nguồn phát hành, plugin anh em, theme; test-legacy-route-parity, test-legacy-script-loader, e2e:wp (22/12) |
 | assets/js/pos-order.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
-| assets/js/pos-pagination.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:71 |
+| assets/js/pos-pagination.js | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 1 · templates/front/partials/pos-layout-common.php:71 |
 | assets/js/pos-payment.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-persistence.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-product-simple-search.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-promotion.js | REMOVE | Orphaned checkout script | Checkout renderer and bundle removed; fixture generators read pinned Git source when applicable. |
 | assets/js/pos-receipt-template.js | REMOVE | Orphaned checkout script | Checkout renderer and bundle removed; fixture generators read pinned Git source when applicable. |
-| assets/js/pos-return-modal.js | MIGRATE | Ứng viên giao diện | 4 · assets/js/pos-bctk-reports.js:293, assets/js/pos-bctk-reports.js:296, assets/js/pos-bctk-reports.js:1119 |
+| assets/js/pos-return-modal.js | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 4 · assets/js/pos-bctk-reports.js:293, assets/js/pos-bctk-reports.js:296, assets/js/pos-bctk-reports.js:1119 |
 | assets/js/pos-return-payment-modal.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
-| assets/js/pos-return-tax-preview.js | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-einvoice-thao-tac-rest.php:5, templates/front/partials/pos-layout-common.php:107 |
+| assets/js/pos-return-tax-preview.js | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 2 · includes/class-tgs-pos-einvoice-thao-tac-rest.php:5, templates/front/partials/pos-layout-common.php:107 |
 | assets/js/pos-sales-collection-report.js | REMOVE | React thay thế và route parity đạt | 88026e7025d10073d7774019a3ce40ad0fa0b679 |
 | assets/js/pos-shelf-layout.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
 | assets/js/pos-shift-close.js | REMOVE | Loader cuối là pos-layout-tailwind.php (xoá ở 8c358923); partial pos-compact-account.php không còn được nạp; React mở route shift | Không còn tham chiếu trong nguồn phát hành, plugin anh em, theme; test-legacy-route-parity, test-legacy-script-loader, e2e:wp (22/12) |
-| assets/js/pos-smart-grid.js | MIGRATE | Ứng viên giao diện | 2 · templates/front/partials/pos-layout-common.php:78, templates/front/partials/pos-layout-common.php:84 |
+| assets/js/pos-smart-grid.js | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 2 · templates/front/partials/pos-layout-common.php:78, templates/front/partials/pos-layout-common.php:84 |
 | assets/js/pos-split-payment.js | REMOVE | Orphaned checkout script | Checkout renderer and bundle removed; fixture generators read pinned Git source when applicable. |
 | assets/js/pos-stats-dashboard.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
 | assets/js/pos-stock-max-new.js | REMOVE | React warehouse screen retained | Legacy loader and route verified |
 | assets/js/pos-stock-max.js | REMOVE | React warehouse screen retained | Legacy loader and route verified |
 | assets/js/pos-stock-report.js | REMOVE | React warehouse screen retained | Legacy loader and route verified |
-| assets/js/pos-tab-sync.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:79 |
-| assets/js/pos-table-excel-tools.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:76 |
+| assets/js/pos-tab-sync.js | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 1 · templates/front/partials/pos-layout-common.php:79 |
+| assets/js/pos-table-excel-tools.js | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 1 · templates/front/partials/pos-layout-common.php:76 |
 | assets/js/pos-tailwind.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-tax-lookup.js | REMOVE | Orphaned checkout script | Checkout renderer and bundle removed; fixture generators read pinned Git source when applicable. |
-| assets/js/pos-ui-system.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:70 |
+| assets/js/pos-ui-system.js | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 1 · templates/front/partials/pos-layout-common.php:70 |
 | assets/js/pos-ui.js | REMOVE | Orphaned checkout script | Checkout renderer and bundle removed; fixture generators read pinned Git source when applicable. |
 | assets/js/pos-vietinbank-check.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-vietinbank-transactions.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
@@ -353,7 +353,7 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | react/scripts/parse-products-sql.js | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
 | react/scripts/spike-thue/gen-cases.mjs | KEEP | Công cụ, cấu hình hoặc kiểm thử | 3 · react/packages/pos-core/src/tax.legacy.test.ts:7, react/scripts/doi-chieu-diem/run-php.php:4, react/scripts/doi-chieu-khuyen-mai/run-php.php:4 |
 | react/scripts/spike-thue/run-php.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | 1 · react/packages/pos-core/src/tax.legacy.test.ts:8 |
-| templates/front/partials/dat-ti-le-man.php | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:48 |
+| templates/front/partials/dat-ti-le-man.php | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 1 · templates/front/partials/pos-layout-common.php:48 |
 | templates/front/partials/mobile-v2/css.php | REMOVE | Obsolete PHP touch checkout renderer | Sole renderer caller removed in 8c358923, React shell retained. |
 | templates/front/partials/mobile-v2/hop-hoi-kiem-hom-qua.php | REMOVE | Obsolete PHP touch checkout renderer | Sole renderer caller removed in 8c358923, React shell retained. |
 | templates/front/partials/mobile-v2/man-ban-hang-pc.php | REMOVE | Obsolete PHP touch checkout renderer | Sole renderer caller removed in 8c358923, React shell retained. |
@@ -374,14 +374,14 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | templates/front/partials/mobile-v2/thanh-phan/dong-gio.php | REMOVE | Obsolete PHP touch checkout renderer | Sole renderer caller removed in 8c358923, React shell retained. |
 | templates/front/partials/mobile-v2/theme-meo-than-tai.php | REMOVE | Obsolete PHP touch checkout renderer | Sole renderer caller removed in 8c358923, React shell retained. |
 | templates/front/partials/mobile-v2/vo-man.php | REMOVE | Obsolete PHP touch checkout renderer | Sole renderer caller removed in 8c358923, React shell retained. |
-| templates/front/partials/pos-change-password-modal.php | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:330 |
+| templates/front/partials/pos-change-password-modal.php | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 1 · templates/front/partials/pos-layout-common.php:330 |
 | templates/front/partials/pos-compact-account.php | MIGRATE | Ứng viên giao diện | 6 · assets/js/pos-shift-close.js:5, includes/class-tgs-pos-react-shell.php:391, react/src/features/sale/header/MenuIcon.tsx:23 |
 | templates/front/partials/pos-compact-menu.php | MIGRATE | Ứng viên giao diện | 10 · includes/class-tgs-pos-header-menu.php:7, includes/class-tgs-pos-header-menu.php:121, includes/class-tgs-pos-react-shell.php:360 |
-| templates/front/partials/pos-layout-common.php | KEEP | wp_enqueue_ | 1 · templates/front/pos-expiring.php:17 |
+| templates/front/partials/pos-layout-common.php | GỠ (ngoài mẫu số) | Trước là KEEP; gỡ 22/12 cùng pos-expiring.php (template cuối dùng nó) | trước khi gỡ: 1 · templates/front/pos-expiring.php:17 |
 | templates/front/partials/pos-qr-modal.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-qr-frontend.php:138, react/src/features/qrConfig/QrConfigPage.tsx:19 |
 | templates/front/partials/pos-sidebar.php | KEEP | add_filter | 7 · includes/class-tgs-pos-header-menu.php:6, includes/class-tgs-pos-header-menu.php:32, includes/class-tgs-pos-react-shell.php:369 |
 | templates/front/partials/pos-theme-accent.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-react-shell.php:368, templates/front/partials/pos-layout-common.php:5 |
-| templates/front/partials/pos-ui-components.php | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:6 |
+| templates/front/partials/pos-ui-components.php | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 1 · templates/front/partials/pos-layout-common.php:6 |
 | templates/front/partials/shop-theme/dip-le-chung.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 8 · includes/class-tgs-pos-shop-theme.php:286, templates/front/partials/shop-theme/hieu-ung-dip-le.php:6, templates/front/partials/shop-theme/theme-noel.php:7 |
 | templates/front/partials/shop-theme/do-kho-man.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:396, includes/class-tgs-pos-shop-theme.php:626 |
 | templates/front/partials/shop-theme/hieu-ung-dip-le.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 7 · react/src/features/sale/DipLeHieuUng.tsx:5, react/src/features/sale/hieuUng.ts:3, templates/front/partials/shop-theme/dip-le-chung.php:39 |
@@ -398,7 +398,7 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | templates/front/partials/splash/splash-config.php | REMOVE | Orphaned legacy checkout splash | Sole loader pos-layout-tailwind.php removed in 8c358923; independent shop themes retained |
 | templates/front/partials/splash/theme-quoc-khanh.php | REMOVE | Orphaned legacy checkout splash | Sole loader pos-layout-tailwind.php removed in 8c358923; independent shop themes retained |
 | templates/front/partials/splash/theme-trung-thu.php | REMOVE | Orphaned legacy checkout splash | Sole loader pos-layout-tailwind.php removed in 8c358923; independent shop themes retained |
-| templates/front/pos-expiring.php | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:1247, tests/test-mac-dinh-react.php:56 |
+| templates/front/pos-expiring.php | REMOVE | Đã gỡ 22/12: Theo dõi sản phẩm sang React (route expiring-products), hết loader | trước khi gỡ: 2 · include/class-tmdpos-init.php:1247, tests/test-mac-dinh-react.php:56 |
 | templates/front/pos-recon-gate.php | MIGRATE | Ứng viên giao diện | 1 · includes/class-tgs-pos-recon-gate.php:623 |
 | tests/ms0-census-test.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | 2 · bizgpt-pos.php:40, includes/class-tgs-pos-site.php:7 |
 | tests/pos-site-test.php | KEEP | Công cụ, cấu hình hoặc kiểm thử | — |
@@ -521,7 +521,7 @@ Màn hình
 | Dòng thông tin | "Cập nhật lúc HH:MM - dd/mm/yyyy"; chip Tổng SKU, Có theo dõi, Không theo dõi, Tổng hàng (tính trên dòng đang hiện); "N sản phẩm" hoặc "0 / Không có sản phẩm phù hợp". |
 | Bảng | 7 cột: #, SKU, Sản phẩm, Giá ("250.000 đ"), SL (tổng số lượng các dòng HSD + nút kính lúp mở chi tiết), Tồn max, HSD. |
 | Thứ tự mặc định | Có nhóm chiến lược trước, rồi thứ tự nhóm, rồi tên localeCompare 'vi' (trình duyệt xếp lại, không theo thứ tự strcasecmp của máy chủ). |
-| Ô HSD | Hiện ngày HSD sớm nhất; không có ngày thì chữ theo số ngày ("Chưa có date"). Màu: quá hạn hoặc ≤ 7 ngày đỏ, ≤ 15 ngày vàng, còn lại xanh; không HSD xám. |
+| Ô HSD | Hiện ngày HSD sớm nhất; không có ngày thì chữ theo số ngày ("Chưa có date"). Màu: quá hạn hoặc ≤ 7 ngày đỏ, ≤ 15 ngày vàng, còn lại và không HSD xanh (lớp tgs-days-normal, đã kiểm trên bản chạy thật). |
 | Lọc cột | 6 ô, gõ là lọc sau 120 ms, chứa chuỗi, không phân biệt hoa thường, CÓ phân biệt dấu ("bot" không khớp "Bột"). Giá / SL / Tồn max khớp trên chữ đã định dạng ("45.000", "7,5"). HSD khớp trên "dd/mm/yyyy Còn N ngày" (cả khi quá hạn ghi "Còn -3"); sản phẩm không ngày khớp "Không HSD". |
 | Sắp xếp | pos-smart-grid: bấm tiêu đề tăng → giảm → bỏ; Giá theo số; HSD theo ngày (dòng không ngày lên đầu khi tăng). |
 | Chân bảng | pos-smart-grid tự cộng: # = số dòng, Giá cộng đơn giá (không có nghĩa nghiệp vụ), SL, Tồn max. |
@@ -531,3 +531,42 @@ Màn hình
 | Chung của layout | pos-column-resizer / smart-grid (kéo rộng cột, đặt lại cột), pos-mobile-subpage (bảng thành thẻ dưới 700px), pos-font-scale (cỡ chữ theo máy), pos-auto-reload (tải lại sau 120 phút), pos-tab-sync, modal đổi mật khẩu, Esc trong iframe đóng tab ngoài. Không có thao tác ghi. |
 
 Hàm PHP không thấy dùng: renderTypeCell, các hàm khai trùng hai lần trong JS inline (bản sau đè bản trước).
+
+## Theo dõi sản phẩm sang React và gỡ cụm Pos Expiring · 22/12
+
+Route React expiring-products (features/khoTonXuat/ExpiringProductsPage.tsx) thay trang PHP "Pos Expiring". Dữ liệu qua REST mới GET /tgs-pos/v1/expiring-products (cùng hàm TGS_POS_Expiring_Products::build_date_monitor_payload với AJAX cũ, days=0), quyền can_use như các route kho. LEGACY_ROUTES thêm pos-expiring.php → expiring-products; Tmdpos_Init chọn trang theo tiêu đề "Pos Expiring" nay gọi TGS_POS_React_Shell::redirect_retired('pos-expiring.php') thay vì trả đường dẫn template.
+
+Đối chiếu từng chức năng (so trên cùng tệp mẫu, trang cũ chạy thật bằng Edge):
+
+| Chức năng | Trang PHP | React | Kết quả |
+|---|---|---|---|
+| Thứ tự mặc định, chữ từng ô 7 cột | nhóm chiến lược trước, thứ tự nhóm, tên 'vi' | displayOrder, cùng định dạng | Khớp (Vitest so legacy-capture) |
+| Màu số ngày | ≤ 7 đỏ, ≤ 15 vàng, còn lại / không HSD xanh | DaysBadge data-tone | Khớp |
+| Chip tổng + chân bảng | Tổng SKU / Có / Không theo dõi / Tổng hàng; chân cộng # , Giá, SL, Tồn max | cùng chip; chân # , SL, Tồn max | Khác có chủ đích: bỏ tổng đơn giá (không có nghĩa) |
+| Bộ lọc HSD Tất cả / Có HSD | gọi lại máy chủ | gọi lại REST hsd_filter | Khớp (Vitest đếm request all → has_hsd) |
+| Làm mới | tải lại trang / gọi lại | RefreshButton, giữ lọc cột | Khớp |
+| Lọc 6 cột | chứa chuỗi, không phân biệt hoa thường, phân biệt dấu | ColumnFilterInput, bỏ dấu; số so trên chữ số | Khớp trừ khác có chủ đích: "bot" nay ra "Bột" |
+| Nhóm chiến lược chọn nhiều | chip | GroupSidebar (checkbox "Chọn nhóm …") | Khớp số và kết quả lọc |
+| Xóa bộ lọc cột | xoá 6 ô + nhóm | như cũ | Khớp |
+| Sắp xếp tiêu đề | tăng → giảm → bỏ; HSD không ngày lên đầu khi tăng | GridSortHeader; không ngày luôn cuối | Khác có chủ đích ở HSD |
+| Xuất Excel | dòng đang hiện, SKU dạng chữ, thong-ke-san-pham-han-dung-dd-mm-yyyy.xlsx, sheet "Dữ liệu" | ExcelExportButton (khoá bấm đôi), cùng tên, sheet, kiểu ô | Khớp (e2e đọc tệp thật: B2 kiểu chữ giữ số 0 đầu); chân bỏ tổng đơn giá |
+| Hộp chi tiết HSD | cộng theo mốc ngày; mốc 0 ngày bị đẩy cuối (lỗi `0 \|\| 99999`) | Dialog restoreFocus, mốc 0 đúng chỗ | Sửa lỗi cũ |
+| Trạng thái | đang tải, lỗi AJAX, rỗng; không có 403 | PageState: đang tải, rỗng, lỗi máy chủ có Thử lại, 403, dữ liệu cũ khi làm mới lỗi | Hơn cũ |
+| Khổ màn | bảng thành thẻ dưới 700px (pos-mobile-subpage) | bảng cuộn ngang trong khung; 390 / 768 / 1366 không tràn trang | Khác có chủ đích |
+| Chung của layout | kéo rộng / đặt lại cột, cỡ chữ theo máy, tự tải lại 120 phút, đồng bộ tab, hộp đổi mật khẩu | vỏ React (cỡ chữ, tải bản mới, tài khoản) | Không mang kéo rộng cột (khung bảng chung không có) |
+| Quyền | AJAX chỉ kiểm nonce | REST can_use; AJAX thêm kiểm quyền POS (403) | Chặt hơn |
+
+Tệp đã gỡ (git rm, 20 tệp): templates/front/pos-expiring.php; templates/front/partials/pos-layout-common.php, pos-ui-components.php, dat-ti-le-man.php, pos-change-password-modal.php; assets/js/pos-ui-system.js, pos-pagination.js, pos-order-detail-modal.js, pos-return-modal.js, pos-table-excel-tools.js, pos-column-resizer.js, pos-smart-grid.js, pos-tab-sync.js, pos-mobile-subpage.js, pos-return-tax-preview.js, pos-font-scale.js, pos-auto-reload.js; assets/css/pos-ui-system.css, pos-column-resizer.css, pos-mobile-subpage.css. Bỏ luôn khối nạp pos-font-scale / pos-auto-reload ở Tmdpos_Init::front_style_script (vỏ React không gọi wp_head nên hai tệp không còn chỗ chạy).
+
+Chứng minh hết người dùng:
+
+- Trong plugin: 3 partial, 12 JS, 3 CSS chỉ được nạp bởi pos-layout-common.php (hoặc khối enqueue font-scale / auto-reload); pos-layout-common chỉ được include bởi pos-expiring.php. pos-theme-accent.php và pos-sidebar.php GIỮ vì vỏ React include. test-legacy-route-parity quét mọi nguồn phát hành (PHP, JS, CSS, JSON, HTML, ps1, react/dist; trừ docs, tests, react/src, react/e2e*, react/scripts) không còn tên 19 tệp; pos-expiring.php chỉ còn ở LEGACY_ROUTES, lời gọi redirect_retired và chú thích REST.
+- Ngoài plugin: quét themes/* và mọi plugin anh em trong wp-content (bỏ node_modules, .git, vendor) theo tên tệp, tên handle, global JS và tgs_pos_get_expiring_products: chỉ có một tệp tài liệu trong tgs_shop_management/docs nhắc include/class-tgs-pos-expiring-products.php (lớp này giữ nguyên).
+- Cổng: RULE-7 không có missing-template mới (init không còn chuỗi đường dẫn template đã xoá); RULE-8 gỡ 12 mục baseline legacy-js, GATE-4 gỡ ajax-no-capability:tgs_pos_get_expiring_products (đã kiểm quyền); GATE-7 chỉ thêm route REST.
+
+Rollback: git checkout 52973b95 -- templates/front/pos-expiring.php templates/front/partials/{pos-layout-common,pos-ui-components,dat-ti-le-man,pos-change-password-modal}.php assets/js/pos-{ui-system,pagination,order-detail-modal,return-modal,table-excel-tools,column-resizer,smart-grid,tab-sync,mobile-subpage,return-tax-preview,font-scale,auto-reload}.js assets/css/pos-{ui-system,column-resizer,mobile-subpage}.css include/class-tmdpos-init.php includes/class-tgs-pos-react-shell.php, rồi bỏ 'pos-expiring.php' khỏi LEGACY_ROUTES. Route React và REST có thể để lại vì chỉ đọc.
+
+Đếm mới, mẫu số 91: 82 REMOVE + 5 MIGRATE (pos-compact-account.php, pos-compact-menu.php, pos-qr-modal.php, pos-theme-accent.php, pos-recon-gate.php) + 4 UNKNOWN = 91; đã bỏ 82/91 (90,1 %), còn 9. pos-layout-common.php là KEEP ngoài mẫu số nên ghi riêng.
+
+Việc tiếp theo (ngoài phạm vi lượt này, chưa gỡ): sau khi pos-layout-common đi, các tệp KEEP sau không còn loader trong plugin nhưng chưa được chứng minh riêng: assets/js/alpine.min.js, assets/css/tailwind.min.css, assets/css/pos-tailwind.css, assets/css/pos-tailwind-utilities.css (React có bản riêng), assets/js/tgs-retail-buyer.js, assets/js/pos-activity-beacon.js (chỉ còn chú thích), assets/css/pos-internal-transfers.css (đã không có loader từ trước). Cần rà như lô này trước khi gỡ.
+
