@@ -82,3 +82,5 @@ Bằng chứng c334a834 · Scope cached results and policy snapshots by site and
 Bằng chứng fbf2d0ea · Remove four superseded stock and internal transfer scripts and the Stock Max stylesheet. The React views, REST handlers and shared assets remain. PHP route and multisite loader checks cover the old links and the retired scripts.
 
 Bằng chứng e04497e7 · Remove seven scripts and a payment stylesheet whose historical PHP loaders were retired. React ledger, payment and backoffice routes and WordPress handlers remain. Loader expected shared resources were verified.
+
+Bằng chứng f288c487 · Remove three PHP splash files after confirming checkout used their only runtime loader. Active shop themes remain in place. Seasonal shop theme integration passed 20 cases in WordPress.
