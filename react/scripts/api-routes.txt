@@ -41,6 +41,7 @@ GET /tgs-pos/v1/einvoice/statuses
 GET /tgs-pos/v1/einvoice/{saleLedgerId}/bill
 GET /tgs-pos/v1/einvoice/{saleLedgerId}/logs
 GET /tgs-pos/v1/einvoice/{saleLedgerId}/pdf
+GET /tgs-pos/v1/expiring-products
 GET /tgs-pos/v1/internal-transfers
 GET /tgs-pos/v1/internal-transfers/log
 GET /tgs-pos/v1/internal-transfers/report

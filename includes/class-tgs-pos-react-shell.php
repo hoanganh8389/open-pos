@@ -243,6 +243,8 @@ ol { padding-left: 20px; line-height: 1.6; }
         'pos-stock-max-new.php'            => 'stock-max-new',
         'pos-shelf-layout.php'             => 'shelf-layout',
         'pos-transfer-request.php'         => 'transfer-request-form', // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho (?edit_po_id=)
+        // [2026-12-22] Theo dõi sản phẩm theo hạn dùng (trang "Pos Expiring", tạo khi kích hoạt plugin) — template đã gỡ, mở màn React
+        'pos-expiring.php'                 => 'expiring-products',
     ];
 
     public static function legacy_route($template)

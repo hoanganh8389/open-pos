@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { khoTonXuat, type AdjDraft, type AdjListQuery, type Range } from '../khoTonXuat'
 import { ketoanCardByWarehouse } from '../khoKetoan'
 import { ketoanLedgerReady } from '../soKhoKetoan'
+import { expiringProducts, type HsdFilter } from '../expiringProducts'
 
 // Khoá truy vấn bắt đầu bằng 'kho' — mở lại tab thì PageTabHost làm mới (TAB_DATA), như màn cũ tải lại khi quay về tab.
 
@@ -100,5 +101,15 @@ export function useAdjCreate() {
   return useMutation({
     mutationFn: (draft: AdjDraft) => khoTonXuat.adjCreate(draft),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['kho'] }),
+  })
+}
+
+/** [2026-12-22] Theo dõi sản phẩm theo hạn dùng. Như trang cũ: luôn lấy số mới khi mở / bấm Làm mới, không giữ cache. */
+export function useExpiringProducts(hsdFilter: HsdFilter) {
+  return useQuery({
+    queryKey: ['kho', 'expiring-products', hsdFilter],
+    queryFn: ({ signal }) => expiringProducts.list(hsdFilter, signal),
+    staleTime: 0,
+    retry: false,
   })
 }
