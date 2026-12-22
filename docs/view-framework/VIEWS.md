@@ -1,6 +1,6 @@
 # Kiểm kê route của giao diện POS
 
-Nguồn react/src/app/router.tsx. Đo lại 22/12/2026 trên nhánh feat/pos-ui-lifecycle-views bằng cách đọc mã từng màn và chạy test (không đếm import). Chi tiết thay đổi và số test ở pending/ui-lifecycle.md.
+Nguồn react/src/app/router.tsx. Đo lại 22/12/2026 trên nhánh feat/pos-ui-lifecycle-views bằng cách đọc mã từng màn và chạy test (không đếm import). Chi tiết thay đổi và số test ở VALIDATION.md (mục "Bằng chứng nhánh · Vòng đời giao diện").
 
 ## Cách tính
 

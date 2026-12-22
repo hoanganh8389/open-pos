@@ -107,4 +107,4 @@ Esc của Radix nghe ở document pha capture nên ô nhập không chặn đư�
 
 Không có kiểm phiên bản lạc quan: API ghi không nhận If-Match hay số phiên bản. 409 hiện có là xung đột nghiệp vụ (đổi chi nhánh, trùng số điện thoại, ca đã mở). Màn hiện thông báo máy chủ và giữ nháp. Không tự dựng xung đột phiên bản ở giao diện.
 
-Bằng chứng: VIEWS.md (33/35 route đạt) và pending/ui-lifecycle.md.
+Bằng chứng: VIEWS.md (33/35 route đạt) và VALIDATION.md (mục "Bằng chứng nhánh · Vòng đời giao diện").
