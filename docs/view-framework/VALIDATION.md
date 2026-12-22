@@ -300,3 +300,7 @@ Nguồn c361619029e117878f31825e4324f2f0eb16bedb. Cổng mới chạy trực ti�
 ## Đối chiếu đăng ký WordPress REST · 2026-12-22
 
 Nguồn c361619029e117878f31825e4324f2f0eb16bedb. Chạy các hàm đăng ký PHP với bộ thu CLI, xác minh 84 thao tác WordPress trong OpenAPI tương ứng 88 đăng ký cụ thể. Canary mất route notes thất bại đúng lý do. Full local Vitest 1275, Playwright React 68, WordPress E2E 2, REST multisite 268, trace 8, ZIP và rollback đạt. ARCH-5 tăng 12 lên 13. GitHub Actions còn chặn do billing.
+
+## Retire the unreachable PHP touch checkout renderer · 2026-12-22
+
+Nguồn 675be92753a3373deba77fdd1908a5389936b898. Remove 20 PHP templates after the only root caller was removed. Keep mobile settings, theme hooks and the React checkout. PHP route parity passed 35/35 including direct and embedded checkout navigation. Vitest 1275, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
