@@ -80,3 +80,5 @@ Bằng chứng 10d93e63 · Remove 19 scripts whose only loader was the retired c
 Bằng chứng c334a834 · Scope cached results and policy snapshots by site and branch in memory and IndexedDB. Tests cover reload, wrong dates and separate site and branch combinations. Real staging signoff is pending.
 
 Bằng chứng fbf2d0ea · Remove four superseded stock and internal transfer scripts and the Stock Max stylesheet. The React views, REST handlers and shared assets remain. PHP route and multisite loader checks cover the old links and the retired scripts.
+
+Bằng chứng e04497e7 · Remove seven scripts and a payment stylesheet whose historical PHP loaders were retired. React ledger, payment and backoffice routes and WordPress handlers remain. Loader expected shared resources were verified.
