@@ -82,3 +82,13 @@ Sổ quỹ dùng một useSubmitGuard cho ghi thu chi, xóa bút toán và lưu 
 ## Bootstrap, cấu hình WordPress và bán dự phòng · 18/12/2026
 
 Application State chứa useBootstrap, các quyền đọc từ bootstrap và trạng thái bán dự phòng. Infrastructure sở hữu hợp đồng cấu hình và menu từ vỏ WordPress. API dùng cấu hình trực tiếp từ Infrastructure. Cổng kiểm từ chối đường import ngược từ API và Infrastructure tới Application State, app hoặc feature.
+
+## Chạy cổng phát hành local từ commit Git
+
+Trên Windows, dùng Node 24, PHP và trình duyệt Playwright đã cài. Truyền ZIP của bản đã xác minh trước đó để diễn tập rollback.
+
+```powershell
+.\tools\Invoke-PosLocalChecks.ps1 -Php C:\path\to\php.exe -PreviousArchive C:\path\to\tgs_pos-release.zip
+```
+
+Runner lấy HEAD qua Git archive, cài dependency sạch và xây bản hybrid trong thư mục riêng. Kết quả in SHA nguồn, đường dẫn ZIP và SHA-256. Dùng bộ REST multisite trên WordPress dùng riêng để bổ sung kiểm thử server.

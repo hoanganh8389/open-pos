@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { cn } from '@/lib/utils'
 import { PAY_METHOD_REQUIRED } from '@/features/sale/payMethod'
 import { debtCustomerId, orderDebtRemaining } from './orderDebt'
@@ -25,39 +26,41 @@ export function CollectOrderDebtDialog({ order, onClose }: { order: Order; onClo
   // Một lần mở hộp = một phiếu thu: bấm lại / mạng chập chờn không ghi hai lần.
   const [collectionId] = useState(() => uuidv7())
   const collect = useCollectOrderDebt()
+  const submitGuard = useSubmitGuard()
+  const { busy } = submitGuard
+  const requestClose = () => { if (!submitGuard.isPending()) onClose() }
   const amount = text.trim() === '' ? remaining : (parseVnd(text) ?? 0)
   const over = amount > remaining
   const valid = amount > 0 && !over && !!branchCode
 
   function submit() {
-    if (collect.isPending) return
+    if (submitGuard.isPending()) return
     if (!method) {
       setMissing(true)
       return
     }
     if (!valid) return
-    collect.mutate(
-      {
-        customerId: debtCustomerId(order),
-        collectionId,
-        branchCode: branchCode!,
-        ...(order.customer.name ? { name: order.customer.name } : {}),
-        amount,
-        method,
-        orderId: order.id,
-      },
-      {
-        onSuccess: (r) => {
-          toast.success(`Đã thu nợ đơn ${order.code}: ${formatVnd(r.amount)}`)
-          onClose()
-        },
-        onError: (e) => toast.error(e instanceof Error ? e.message : 'Không thu được nợ'),
-      },
-    )
+    void submitGuard.run(async () => {
+      try {
+        const result = await collect.mutateAsync({
+          customerId: debtCustomerId(order),
+          collectionId,
+          branchCode: branchCode!,
+          ...(order.customer.name ? { name: order.customer.name } : {}),
+          amount,
+          method,
+          orderId: order.id,
+        })
+        toast.success(`Đã thu nợ đơn ${order.code}: ${formatVnd(result.amount)}`)
+        onClose()
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Không thu được nợ')
+      }
+    })
   }
 
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
+    <Dialog open onOpenChange={(open) => { if (!open) requestClose() }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Thu nợ đơn {order.code}</DialogTitle>
@@ -81,6 +84,7 @@ export function CollectOrderDebtDialog({ order, onClose }: { order: Order; onClo
             <Input
               id="order-debt-amount"
               autoFocus
+              disabled={busy}
               inputMode="numeric"
               className="h-11 text-right text-lg"
               placeholder={formatVnd(remaining)}
@@ -105,6 +109,7 @@ export function CollectOrderDebtDialog({ order, onClose }: { order: Order; onClo
                   size="sm"
                   variant={m.code === method ? 'default' : 'outline'}
                   role="radio"
+                  disabled={busy}
                   aria-checked={m.code === method}
                   onClick={() => setMethod(m.code)}
                 >
@@ -119,11 +124,11 @@ export function CollectOrderDebtDialog({ order, onClose }: { order: Order; onClo
             )}
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
               Huỷ (Esc)
             </Button>
-            <Button type="submit" disabled={!valid || collect.isPending}>
-              {collect.isPending ? 'Đang ghi…' : `Thu ${formatVnd(amount)} (Enter)`}
+            <Button type="submit" disabled={!valid || busy}>
+              {busy ? 'Đang ghi…' : `Thu ${formatVnd(amount)} (Enter)`}
             </Button>
           </DialogFooter>
         </form>
