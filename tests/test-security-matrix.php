@@ -288,11 +288,12 @@ if ($perm) {
         '/tgs-pos/v1/adjustment-export/context', '/tgs-pos/v1/stock-max/context', '/tgs-pos/v1/shelf-layout', '/tgs-pos/v1/shelf-layout/sources',
         '/tgs-pos/v1/payments/transactions', '/tgs-pos/v1/qr-config'];
     foreach ($guarded as $route) {
-        $out = rest('GET', $SITE, $route, $S['staff3']);
+        $q = $route === '/tgs-pos/v1/payments/transactions' ? ['query' => ['from' => '2026-12-01', 'to' => '2026-12-01']] : [];
+        $out = rest('GET', $SITE, $route, $S['staff3'], $q);
         check("phân quyền site bật: nhân viên shop khác bị chặn GET $route", denied($out), $out['status']);
-        $sub = rest('GET', $SITE, $route, $S['subscriber2']);
+        $sub = rest('GET', $SITE, $route, $S['subscriber2'], $q);
         check("phân quyền site bật: subscriber chưa cấp bị chặn GET $route", denied($sub), $sub['status']);
-        $in = rest('GET', $SITE, $route, $S['staff2']);
+        $in = rest('GET', $SITE, $route, $S['staff2'], $q);
         check("phân quyền site bật: nhân viên được cấp vẫn qua GET $route", !denied($in), $in['status'] . ' ' . $in['body']);
     }
     foreach (['/tgs-pos/v1/cash-fund/entries' => 'POST', '/tgs-pos/v1/settings' => 'POST', '/tgs-pos/v1/cash-transfers' => 'POST'] as $route => $m) {
