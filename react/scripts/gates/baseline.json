@@ -267,7 +267,7 @@
     "GATE-4": {
       "ajax-no-capability:tgs_pos_check_session": {
         "finding": "GATE-4-F2",
-        "note": "Legacy AJAX handlers verify nonce + login but no capability/shop permission."
+        "note": "Owner-approved exception (repo owner, 2026-12-23): tgs_pos_check_session is intentionally open to logged-in users without nonce/capability; returns 200 session status only, writes no data, exposes no information (REGRESSIONS.md POS-SEC-04/05)."
       },
       "ajax-no-capability:tgs_pos_log_logout_reason": {
         "finding": "GATE-4-F2",
