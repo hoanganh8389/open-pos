@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import { uuidv7 } from '@tgs/pos-core'
 import { api, KETOAN_MODULE } from '@/api/client'
-import { posDb } from '@/core/db'
+import { posDb } from '@/infrastructure/posDb'
 
 // [2026-12-01 01:20 PM Võ Hoàng] NT-BH-077 (L4) — dải số phiếu thật giữ sẵn trên máy (đóng góp):
 // có mạng + ca đang mở → máy xin dải số thật (POST /pos/sequences/reserve) cho đủ POOL_SIZE, lưu IndexedDB theo cửa hàng; còn dưới

@@ -533,17 +533,6 @@ if (!class_exists('Tmdpos_Init')) {
                     'nonce' => wp_create_nonce('tmd_pos_nonce'),
                 ));
             }
-            if (is_page('pos-sales-collection-report')) {
-                wp_enqueue_script('tmdpos-sales-collection-report-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-sales-collection-report.js', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-sales-collection-report.js'), true);
-            }
-            if (is_page('pos-category-sales-report')) {
-                wp_enqueue_style('tmdpos-category-sales-report-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-category-sales-report.css', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-category-sales-report.css'));
-                wp_enqueue_script('tmdpos-category-sales-report-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-category-sales-report.js', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-category-sales-report.js'), true);
-            }
-            if (is_page('pos-daily-sales-report')) {
-                wp_enqueue_style('tmdpos-category-sales-report-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-category-sales-report.css', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-category-sales-report.css'));
-                wp_enqueue_script('tmdpos-daily-sales-report-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-daily-sales-report.js', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-daily-sales-report.js'), true);
-            }
             if (is_page('pos-vietinbank-transactions')) {
                 wp_enqueue_style('tmdpos-vtb-transactions-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-vietinbank-transactions.css', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-vietinbank-transactions.css'));
                 wp_enqueue_script('tmdpos-vtb-transactions-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-vietinbank-transactions.js', array('jquery'), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-vietinbank-transactions.js'), true);

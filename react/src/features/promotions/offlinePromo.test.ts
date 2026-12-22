@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { posDb } from '@/core/db'
+import { posDb } from '@/infrastructure/posDb'
 import type { CoreEvaluate } from './corePromotions'
 import {
   PROMO_CACHE_MAX_AGE_MS, cartPromoKey, noPromo, offlinePromoNote, recallPromo, rememberPromo, resetOfflinePromoMemory, usableEntry, type PolicySnapshot,

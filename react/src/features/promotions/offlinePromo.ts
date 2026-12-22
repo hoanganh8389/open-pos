@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ApiError, CORE_BASE, request } from '@/api/client'
-import { posDb } from '@/core/db'
+import { posDb } from '@/infrastructure/posDb'
 import type { CoreEvaluate } from './corePromotions'
 
 // [2026-12-01 01:00 PM Võ Hoàng] NT-BH-077 (L3) — khuyến mại khi mất mạng theo khuôn outbox / inbox của open-silk (đóng góp):

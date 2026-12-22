@@ -9,7 +9,7 @@ import { useBootstrap, useFeatures } from '@/application/useBootstrap'
 import type { Order, Product, StockLevel } from '@/api/types'
 import { BOOT } from '@/infrastructure/posBoot'
 import { ORDERS_ARE_FAKE } from '@/app/env'
-import { buildReceipt, buildZReceipt } from '@/core/receipt'
+import { buildReceipt, buildZReceipt } from '@/features/receipt/receipt'
 import { activeTab, isLocked, shipCollectAmount, toCartProduct } from '@/features/cart/cartLogic'
 import { hydrateCart, useActiveTab, useCart } from '@/features/cart/store'
 import { addBlockReason } from '@/features/cart/stockGuard'
@@ -189,12 +189,12 @@ export default function SaleScreen() {
     if (promoOpen) promoSeen.current.set(tab.id, rowsSignature(promoRows))
     setPromoOpen(false)
     const reason = checkout.check(current)
-    if (reason) return toast.error(reason)
+    if (reason) return void toast.error(reason)
     // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: dòng giảm tay / quà ngoài CTKM / hạ quà chương trình thiếu lý do → không cho thanh toán (đóng góp).
     const why = missingReason(current, priced)
-    if (why) return toast.error(why)
+    if (why) return void toast.error(why)
     // Không tạo đơn chờ chuyển khoản khi cổng QR chưa dùng được (đơn sẽ treo).
-    if (mode === 'qr' && qrOff) return toast.error(`${qrOff} Chọn hình thức khác hoặc vào "Cấu hình QR và bill bán hàng".`)
+    if (mode === 'qr' && qrOff) return void toast.error(`${qrOff} Chọn hình thức khác hoặc vào "Cấu hình QR và bill bán hàng".`)
 
     // Cổng kiểm giỏ: tồn mới nhất + ĐVT / giá / thuế theo danh mục. Có gì đổi thì tự sửa, báo, chờ bấm lại.
     setVerifying(true)
@@ -215,7 +215,7 @@ export default function SaleScreen() {
       setVerifying(false)
     }
     const after = checkout.check(activeTab(useCart.getState()))
-    if (after) return toast.error(after)
+    if (after) return void toast.error(after)
     // Như POS cũ (openPromoReminderOnCheckout): giỏ có khuyến mãi mà chưa mở xem / còn quà chưa chọn → mở hộp chọn khuyến mãi trước.
     if (activeTab(useCart.getState()).id === tab.id) {
       // Khuyến mãi của giỏ vừa đổi đang tính: chờ tối đa 3 giây; quá thì cho đi tiếp (mất mạng không được chặn bán — máy chủ tính lại).
@@ -223,7 +223,7 @@ export default function SaleScreen() {
       if (!promoNow.current.loading && needsPromoReview(promoNow.current.rows, promoSeen.current.get(tab.id))) {
         promoNext.current = mode
         openPromoTable()
-        return toast.info('Kiểm tra khuyến mãi trước khi thanh toán')
+        return void toast.info('Kiểm tra khuyến mãi trước khi thanh toán')
       }
     }
     // Chương trình khuyến mại có hạn mức lượt ở cửa hàng (kế toán NT-BH-025): hết lượt thì báo trước, không mở thanh toán.
@@ -231,16 +231,16 @@ export default function SaleScreen() {
     const quotaBlock = await checkPromoQuota((priced?.policyRefs ?? []).map((r) => r.key), (keys) =>
       api.get<{ items: PromoQuota[] }>('/pos/promo/quota', { keys: keys.join(',') }),
     )
-    if (quotaBlock) return toast.error(quotaBlock)
+    if (quotaBlock) return void toast.error(quotaBlock)
     // QR: tạo đơn chờ chuyển khoản ngay (giữ tồn 5 phút), hộp QR mở khi máy chủ trả đơn.
     if (mode === 'qr') {
-      if (activeTab(useCart.getState()).exchange) return toast.error('Đổi hàng: thanh toán phần chênh bằng tiền mặt hoặc nhiều hình thức.')
+      if (activeTab(useCart.getState()).exchange) return void toast.error('Đổi hàng: thanh toán phần chênh bằng tiền mặt hoặc nhiều hình thức.')
       // NT-BH-111: QR chờ tiền không thu được ship (ship phải thu ngay) — dùng tiền mặt / Đa hình thức.
-      if (shipCollectAmount(activeTab(useCart.getState()), features.shipCollect) > 0) return toast.error('Có tiền ship khách trả: thu bằng Tiền mặt hoặc Đa hình thức (QR chờ tiền không thu được ship).')
+      if (shipCollectAmount(activeTab(useCart.getState()), features.shipCollect) > 0) return void toast.error('Có tiền ship khách trả: thu bằng Tiền mặt hoặc Đa hình thức (QR chờ tiền không thu được ship).')
       return checkout.pay(activeTab(useCart.getState()), { mode: 'qr' }, priced, usedVoucherCodes)
     }
     const ex = activeTab(useCart.getState()).exchange
-    if (ex && totals.total < ex.credit) return toast.error('Đổi hàng phải bằng hoặc cao hơn giá trị hàng trả.')
+    if (ex && totals.total < ex.credit) return void toast.error('Đổi hàng phải bằng hoặc cao hơn giá trị hàng trả.')
     setPayOpen(mode)
   }
 
@@ -334,7 +334,7 @@ export default function SaleScreen() {
 
   // Chọn hàng ở ô tìm (bấm dòng gợi ý / quét mã): hoá đơn đang chờ máy chủ thì không thêm; vượt tồn thì báo, không thêm.
   function addFromSearch(p: Product) {
-    if (locked) return toast.warning('Hoá đơn đang chờ máy chủ xác nhận, chưa thêm hàng được. Mở hoá đơn khác (+).')
+    if (locked) return void toast.warning('Hoá đơn đang chờ máy chủ xác nhận, chưa thêm hàng được. Mở hoá đơn khác (+).')
     const product = toCartProduct(p)
     const blocked = addBlockReason(useCart.getState(), product, cachedAvailable(p.sku))
     if (blocked) toast.error(blocked)
