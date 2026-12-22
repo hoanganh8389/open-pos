@@ -92,6 +92,9 @@ final class TGS_POS_Quy_Rest
         if (!is_user_logged_in()) {
             return new WP_Error('rest_forbidden', 'Vui lòng đăng nhập trước.', ['status' => 401]);
         }
+        if (class_exists('TGS_POS_Rest_Guard') && ($denied = TGS_POS_Rest_Guard::site_denied())) {
+            return $denied;
+        }
         return true;
     }
 
