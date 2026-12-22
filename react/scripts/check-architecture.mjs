@@ -29,6 +29,11 @@ for (const file of source) {
         if (/^src\/(api|infrastructure)\//.test(name)) assert(!/^src\/(application|app|features)\//.test(dest), name+' imports '+dest)
         if (name.startsWith('src/application/')) assert(!/^src\/(app|features)\//.test(dest), name+' imports '+dest)
         if (name.startsWith('src/core/')) assert(dest.startsWith('src/core/'), name+' imports '+dest)
+        // PH-3: ports (fallback queue, promotion limits, boot snapshot) live below features. No lower layer may reach
+        // back into a feature, including type-only imports, so fallback / promotion features cannot become a dependency again.
+        if (/^src\/(api|application|infrastructure|core|shared|components|lib)\//.test(name)) {
+          assert(!dest.startsWith('src/features/'), 'Lower layer imports feature: '+name+' imports '+dest)
+        }
         const bindings = node.importClause?.namedBindings ?? node.exportClause
         const onlyTypes = ts.isImportTypeNode(node) || node.importClause?.isTypeOnly || node.isTypeOnly ||
           (!node.importClause?.name && bindings?.elements?.length > 0 && bindings.elements.every(e => e.isTypeOnly))
