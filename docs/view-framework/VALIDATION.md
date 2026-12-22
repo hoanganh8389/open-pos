@@ -304,3 +304,7 @@ Nguồn c361619029e117878f31825e4324f2f0eb16bedb. Chạy các hàm đăng ký PH
 ## Retire the unreachable PHP touch checkout renderer · 2026-12-22
 
 Nguồn 675be92753a3373deba77fdd1908a5389936b898. Remove 20 PHP templates after the only root caller was removed. Keep mobile settings, theme hooks and the React checkout. PHP route parity passed 35/35 including direct and embedded checkout navigation. Vitest 1275, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
+
+## Enforce stricter checks in the POS TypeScript workspace · 2026-12-22
+
+Nguồn f6435ee2de29cb3030543ca5ed70a82084a87df6. Three TypeScript checks caught 19 diagnostics. Fixes preserve notification and response behavior. Targeted verification covered 245 cases. Vitest 1275, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.

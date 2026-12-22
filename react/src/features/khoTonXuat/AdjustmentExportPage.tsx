@@ -57,7 +57,7 @@ export default function AdjustmentExportPage() {
         all.push(...res.rows)
         last = Math.max(1, res.pagination.total_pages)
       }
-      if (!all.length) return toast.info('Không có phiếu nào để xuất.')
+      if (!all.length) return void toast.info('Không có phiếu nào để xuất.')
       await downloadXlsx(`danh-sach-xuat-dieu-chinh-${fileStamp()}.xlsx`, 'Xuất điều chỉnh', adjListSheetRows(all), [6, 26, 40, 14, 10, 10, 22])
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Không lấy được danh sách xuất điều chỉnh.')
