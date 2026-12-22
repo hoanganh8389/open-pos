@@ -13,7 +13,8 @@ import { STATUS_LABEL } from '@/features/orders/status'
 import { useSellNext } from '@/features/sale/useSellNext'
 import { cn } from '@/lib/utils'
 import { DataTable, Empty, EmptyRow, PageShell, Section } from '@/shared/ui/page'
-import { PageState } from '@/shared/ui/states'
+import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { dateTime } from '@/shared/ui/time'
 import { ALL_SHOPS, itemCount, lookupStats, notFoundMessage, ordersOfShop, parseLookupQuery, shopOf, shopsOf, type HomeShop } from './lookup'
 
@@ -22,28 +23,31 @@ import { ALL_SHOPS, itemCount, lookupStats, notFoundMessage, ordersOfShop, parse
 // trúng nhiều khách thì hàng chip chọn khách; dưới là "Shop đã mua" (Tất cả shop + từng shop) và bảng "Đơn của khách"
 // (Shop, Số phiếu, Ngày, Số món, Thành tiền), bấm dòng xem chi tiết đơn. Khách / đơn lấy ở module pos: đơn mọi chi nhánh.
 
-type Result = { customers: Customer[] } | { message: string }
+// `error`: tra cứu hỏng — hiện câu lỗi của máy chủ (vd hết quyền / mất mạng) kèm nút Thử lại, không đổi thành câu "không thấy khách".
+type Result = { customers: Customer[] } | { message: string } | { error: unknown }
 
 export default function CustomerLookupPage() {
   const [text, setText] = useState('')
   const [result, setResult] = useState<Result | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  // Khoá tra cứu đồng bộ: Enter + bấm nút cùng lúc chỉ gửi một yêu cầu.
+  const searching = useSubmitGuard()
+  const busy = searching.busy
 
   async function search(e?: FormEvent) {
     e?.preventDefault()
     const q = parseLookupQuery(text)
     if (q.kind === 'invalid') return setResult({ message: q.message })
-    setBusy(true)
-    try {
-      const customers = await api.get<Customer[]>('/pos/customers', { q: q.q })
-      setResult(customers.length ? { customers } : { message: notFoundMessage(q) })
-      setPicked(customers[0]?.id ?? null)
-    } catch {
-      setResult({ message: 'Không tra được, thử lại sau.' })
-    } finally {
-      setBusy(false)
-    }
+    await searching.run(async () => {
+      try {
+        const customers = await api.get<Customer[]>('/pos/customers', { q: q.q })
+        setResult(customers.length ? { customers } : { message: notFoundMessage(q) })
+        setPicked(customers[0]?.id ?? null)
+      } catch (error) {
+        setResult({ error })
+        setPicked(null)
+      }
+    })
   }
 
   function reset() {
@@ -84,6 +88,8 @@ export default function CustomerLookupPage() {
         </form>
       }
     >
+      {busy && <LoadingState>Đang tra cứu…</LoadingState>}
+      {!busy && result && 'error' in result && <ErrorState title="Không tra được, thử lại sau." error={result.error} onRetry={() => void search()} />}
       {result && 'message' in result && <Empty>{result.message}</Empty>}
       {customer && <CustomerHistory key={customer.id} customer={customer} others={customers} onPick={setPicked} />}
     </PageShell>
