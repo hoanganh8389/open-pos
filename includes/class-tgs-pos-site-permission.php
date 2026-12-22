@@ -241,6 +241,10 @@ class TGS_POS_Site_Permission
      */
     private function render_access_denied()
     {
+        // [2026-12-22] SEC-07: trả đúng 403 và mã lỗi ổn định (trước đây 200).
+        status_header(403);
+        nocache_headers();
+        $error_code = class_exists('TGS_POS_Permission') ? TGS_POS_Permission::ERROR_FORBIDDEN_SITE : 'POS-AUTH-FORBIDDEN_SITE';
         $site_name = get_bloginfo('name');
         $site_url = get_site_url();
         $home_url = home_url();
@@ -287,6 +291,7 @@ class TGS_POS_Site_Permission
                     <strong>Cửa hàng:</strong>
                     <span><?php echo esc_html($site_name); ?></span>
                 </div>
+                <p style="font-size:13px;margin-top:-12px">Mã lỗi: <code data-error-code="<?php echo esc_attr($error_code); ?>"><?php echo esc_html($error_code); ?></code></p>
                 <div class="actions">
                     <a href="<?php echo esc_url($home_url); ?>" class="btn btn-primary">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
