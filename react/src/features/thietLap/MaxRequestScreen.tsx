@@ -25,6 +25,7 @@ import {
   type ExistingRow, type NewRow,
 } from './maxRequest'
 import { qty } from './thietLap'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 
 // Shop chạy POS React gửi phiếu đăng ký max thẳng vào MH17 "Phiếu đăng ký tồn max (shop)" của kế toán — một nơi sự thật; kế toán / mua
 // hàng duyệt ở MH17 (duyệt = ghi Tồn max MH16). Máy bán (mọi nhân viên, kể cả thu ngân): lập, sửa nháp, gửi duyệt, huỷ nháp của mình,
@@ -192,7 +193,9 @@ function RequestList({ kind, shop, onOpen }: { kind: MaxRequestKind; shop: strin
 
 function RequestDetail({ id, shop, userName, onEdit, onChanged }: { id: string; shop: string; userName: string | null; onEdit: (r: MaxRequest) => void; onChanged: () => void }) {
   const d = useMaxRequest(id)
-  const [busy, setBusy] = useState(false)
+  // Khoá đồng bộ: gửi duyệt / huỷ phiếu bấm hai lần liền chỉ gửi một lần.
+  const guard = useSubmitGuard()
+  const busy = guard.busy
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [exporting, setExporting] = useState(false)
   if (d.isLoading) return <LoadingState />
@@ -202,16 +205,15 @@ function RequestDetail({ id, shop, userName, onEdit, onChanged }: { id: string; 
   const own = isOwnDraft(r, userName)
 
   async function run(fn: () => Promise<MaxRequest>, done: (x: MaxRequest) => string) {
-    setBusy(true)
-    try {
-      const x = await fn()
-      toast.success(done(x))
-      onChanged()
-    } catch (e) {
-      toast.error(errText(e))
-    } finally {
-      setBusy(false)
-    }
+    await guard.run(async () => {
+      try {
+        const x = await fn()
+        toast.success(done(x))
+        onChanged()
+      } catch (e) {
+        toast.error(errText(e))
+      }
+    })
   }
   const submit = (x: MaxRequest) =>
     run(
@@ -334,22 +336,23 @@ function RequestDetail({ id, shop, userName, onEdit, onChanged }: { id: string; 
 /* ── Lưu (lập mới / sửa nháp) ─────────────────────────────────────────────────────────────────────────────────────────── */
 
 function useSave(initial: MaxRequest | null, onSaved: (id: string) => void) {
-  const [busy, setBusy] = useState(false)
+  // Khoá đồng bộ: Lưu nháp / Gửi duyệt bấm hai lần liền không lập hai phiếu.
+  const guard = useSubmitGuard()
   async function save(build: (submit: boolean) => { body?: MaxRequestInput; errors: string[] }, submit: boolean) {
+    if (guard.isPending()) return
     const { body, errors } = build(submit)
     if (!body) return void toast.error(firstError(errors))
-    setBusy(true)
-    try {
-      const res = initial ? await maxRequests.update(initial.id, body) : await maxRequests.create(body)
-      toast.success(!submit ? 'Đã lưu nháp phiếu đăng ký max.' : res.status === 'approved' ? 'Đã gửi — phiếu được duyệt tự động.' : 'Đã gửi phiếu cho kế toán duyệt.')
-      onSaved(res.id)
-    } catch (e) {
-      toast.error(errText(e))
-    } finally {
-      setBusy(false)
-    }
+    await guard.run(async () => {
+      try {
+        const res = initial ? await maxRequests.update(initial.id, body) : await maxRequests.create(body)
+        toast.success(!submit ? 'Đã lưu nháp phiếu đăng ký max.' : res.status === 'approved' ? 'Đã gửi — phiếu được duyệt tự động.' : 'Đã gửi phiếu cho kế toán duyệt.')
+        onSaved(res.id)
+      } catch (e) {
+        toast.error(errText(e))
+      }
+    })
   }
-  return { busy, save }
+  return { busy: guard.busy, save }
 }
 
 function HeadFields({ title, note, onTitle, onNote }: { title: string; note: string; onTitle: (v: string) => void; onNote: (v: string) => void }) {

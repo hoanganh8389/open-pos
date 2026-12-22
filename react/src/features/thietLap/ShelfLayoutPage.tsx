@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { DataTable, PageShell, Section, Select } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { useDebounced } from '@/features/khoTonXuat/useDebounced'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import {
   defaultOrder, fold, moveShelf, moveSku, parseShelfSheet, shelvesFromGroups, unplaced, type EditShelf, type ShelfProduct,
 } from './thietLap'
@@ -88,7 +89,8 @@ function Editor({
   const [fileNames, setFileNames] = useState<Record<string, string>>({})
   const [search, setSearch] = useState('')
   const [refId, setRefId] = useState('')
-  const [saving, setSaving] = useState(false)
+  const saveGuard = useSubmitGuard()
+  const saving = saveGuard.busy
   const [prompt, setPrompt] = useState<Prompt | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [moveFor, setMoveFor] = useState<{ sku: string; from: number } | null>(null)
@@ -135,19 +137,19 @@ function Editor({
     setConfirm({ title: 'Thay toàn bộ danh sách đang sửa bằng dữ liệu mới?', description: 'Chưa lưu thì chưa ảnh hưởng điện thoại.', confirmLabel: 'Thay', onOk: go })
   }
 
+  // Khoá đồng bộ: bấm "Lưu cấu hình" hai lần liền chỉ gửi một lần.
   async function save(list: EditShelf[], msgOk?: string) {
-    setSaving(true)
-    try {
-      const res = await thietLap.shelfSave(list.map((s) => ({ name: s.name, skus: s.skus })))
-      setSavedAt(res.updated_at || '')
-      setShelvesRaw(res.shelves.map((s, i) => ({ name: s.name, skus: s.skus, collapsed: list[i]?.collapsed ?? false })))
-      setDirty(false)
-      toast.success(msgOk || res.message || 'Đã lưu.')
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Không lưu được.')
-    } finally {
-      setSaving(false)
-    }
+    await saveGuard.run(async () => {
+      try {
+        const res = await thietLap.shelfSave(list.map((s) => ({ name: s.name, skus: s.skus })))
+        setSavedAt(res.updated_at || '')
+        setShelvesRaw(res.shelves.map((s, i) => ({ name: s.name, skus: s.skus, collapsed: list[i]?.collapsed ?? false })))
+        setDirty(false)
+        toast.success(msgOk || res.message || 'Đã lưu.')
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Không lưu được.')
+      }
+    })
   }
 
   async function downloadTemplate() {
