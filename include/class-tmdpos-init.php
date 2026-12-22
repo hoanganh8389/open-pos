@@ -53,9 +53,10 @@ if (!class_exists('Tmdpos_Init')) {
             add_action('wp_ajax_tgs_pos_check_session', array($this, 'tgs_pos_check_session'));
             add_action('wp_ajax_nopriv_tgs_pos_check_session', array($this, 'tgs_pos_check_session'));
 
-            // Nhận báo cáo "vì sao vừa bị đá khỏi phiên" (xem tgs_pos_log_logout_reason)
+            // Nhận báo cáo "vì sao vừa bị đá khỏi phiên" (xem tgs_pos_log_logout_reason).
+            // [2026-12-22] SEC-05: bỏ bản nopriv — người ẩn danh từng ghi được vào tệp log công khai trong uploads.
             add_action('wp_ajax_tgs_pos_log_logout_reason', array($this, 'tgs_pos_log_logout_reason'));
-            add_action('wp_ajax_nopriv_tgs_pos_log_logout_reason', array($this, 'tgs_pos_log_logout_reason'));
+            add_action('admin_init', array($this, 'tgs_pos_remove_public_logout_log'));
 
             // add pos menu
             add_action('admin_init', array($this, 'tmdpos_add_pos_screen'));
@@ -610,81 +611,79 @@ if (!class_exists('Tmdpos_Init')) {
          *
          * Bộ gác phía JS chuyển thẳng người dùng sang trang đăng nhập, mà chuyển
          * trang là console sạch trơn — nên trước giờ không có cách nào biết request
-         * nào châm ngòi. Không thể bảo nhân viên bán hàng mở F12, vậy nên máy tự
-         * gửi về đây, người sửa đọc file log từ xa.
+         * nào châm ngòi. Máy tự gửi về đây, người sửa đọc nhật ký từ xa.
          *
          * CHỈ GHI NHẬN, KHÔNG CAN THIỆP: endpoint này không đổi hành vi của POS.
          *
-         * CỐ Ý không kiểm tra nonce và có cả bản nopriv: đúng lúc cần đo thì
-         * nonce/phiên có thể đã hỏng, bắt xác thực là mất luôn thứ cần đo.
-         * Bù lại phải tự phòng thủ: giới hạn độ dài từng trường và chặn file phình.
+         * [2026-12-22] SEC-05: trước đây CỐ Ý không nonce + có bản nopriv, ghi thẳng
+         * vào uploads/tgs-pos-logout.log (tải về được qua web, có URL + body + tên
+         * shop). Nay: chỉ người đã đăng nhập, nonce POS hợp lệ (tmd_pos_nonce hoặc
+         * tgs_pos_nonce ở trường nonce); ghi qua TGS_POS_Jsonl_Log (thư mục
+         * tgs-pos-logs có rào web, giữ 10 ngày, trần dung lượng); không ghi body,
+         * URL bỏ query string. Hiện không còn mã JS / React nào gọi endpoint này.
          */
         public function tgs_pos_log_logout_reason()
         {
-            $log_file = self::logout_log_path();
-
-            // Endpoint mở nên phải chặn file phình vô hạn (bài học từ debug.log 687MB)
-            if (file_exists($log_file) && filesize($log_file) > 1048576) {
-                @unlink($log_file);
+            if (!is_user_logged_in()) {
+                wp_send_json_error(['message' => 'Chưa đăng nhập.'], 401);
+            }
+            $nonce = isset($_POST['nonce']) ? sanitize_text_field(wp_unslash($_POST['nonce'])) : '';
+            if ($nonce === '' || (!wp_verify_nonce($nonce, 'tmd_pos_nonce') && !wp_verify_nonce($nonce, 'tgs_pos_nonce'))) {
+                wp_send_json_error(['message' => 'Phiên làm việc không hợp lệ.'], 403);
             }
 
-            // KHÔNG dùng sanitize_text_field ở đây: nó xoá sạch mọi ký tự %XX
-            // (xem "Remove percent-encoded characters" trong _sanitize_text_fields),
-            // khiến URL đã mã hoá trong body bị méo thành chuỗi vô nghĩa và tưởng
-            // nhầm là hệ thống lỗi. Ở đây chỉ cần chặn ký tự điều khiển để không ai
-            // chèn được dòng giả vào file log, còn nội dung phải giữ nguyên vẹn.
+            // KHÔNG dùng sanitize_text_field cho nội dung: nó xoá mọi ký tự %XX. Chỉ chặn
+            // ký tự điều khiển (không chèn được dòng giả) và giới hạn độ dài.
             $field = function ($key, $limit = 200) {
                 $raw = isset($_POST[$key]) ? (string) wp_unslash($_POST[$key]) : '';
                 $raw = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $raw);
                 return mb_substr(trim($raw), 0, $limit);
             };
+            $url = $field('url', 400);
+            $url = mb_substr((string) preg_replace('/[?#].*$/s', '', $url), 0, 200);
 
-            // Trình duyệt CÓ gửi cookie đăng nhập lên không? Đây là tín hiệu tách bạch
-            // hai nguyên nhân hoàn toàn khác nhau khi user=0:
-            //   khong-co-cookie → trình duyệt đã tự vứt (đồng hồ máy sai, dọn cookie,
-            //                     cài đặt riêng tư) → xử lý ở máy nhân viên
-            //   co-cookie       → cookie vẫn gửi lên mà server từ chối → phiên bị huỷ
-            //                     phía server → xử lý ở code
-            // CHỈ ghi CÓ hay KHÔNG, tuyệt đối không ghi giá trị cookie — đó là token
-            // đăng nhập, lọt vào file log là ai đọc được cũng chiếm được phiên.
-            $has_auth_cookie = false;
-            foreach (array_keys((array) $_COOKIE) as $cookie_name) {
-                if (strpos($cookie_name, 'wordpress_logged_in_') === 0) {
-                    $has_auth_cookie = true;
-                    break;
-                }
+            if (class_exists('TGS_POS_Jsonl_Log')) {
+                TGS_POS_Jsonl_Log::write('logout-reason', [
+                    'blog'       => get_current_blog_id(),
+                    'user'       => get_current_user_id(),
+                    'who'        => $field('who', 60),
+                    'pos_action' => $field('pos_action', 80),
+                    'status'     => $field('status', 10),
+                    'nguon'      => $field('nguon', 30),
+                    'url'        => $url,
+                    'ua'         => $field('ua', 150),
+                ]);
             }
-
-            $line = sprintf(
-                "[%s UTC] blog=%d user=%d who=%s cookie=%s shop=%s | action=%s status=%s nguon=%s | url=%s | body=%s | ua=%s\n",
-                gmdate('d-M-Y H:i:s'),
-                get_current_blog_id(),
-                get_current_user_id(),
-                $field('who', 60),
-                $has_auth_cookie ? 'co' : 'KHONG',
-                get_bloginfo('name'),
-                $field('pos_action', 80),
-                $field('status', 10),
-                $field('nguon', 30),
-                $field('url', 200),
-                $field('body', 300),
-                $field('ua', 150)
-            );
-
-            @file_put_contents($log_file, $line, FILE_APPEND | LOCK_EX);
 
             wp_send_json_success(['logged' => true]);
         }
 
         /**
-         * File log đặt trong uploads để chắc chắn có quyền ghi trên mọi host.
-         * Multisite: mỗi shop có thư mục uploads riêng nên log tách sẵn theo shop.
+         * [2026-12-22] SEC-05: xoá tệp log công khai cũ uploads/tgs-pos-logout.log (mỗi site một lần, khi quản trị
+         * mở wp-admin). Tệp từng ghi URL + body do người ẩn danh gửi và tải về được qua web.
          */
-        private static function logout_log_path()
+        public function tgs_pos_remove_public_logout_log()
         {
-            $uploads = wp_upload_dir();
-            $base = !empty($uploads['basedir']) ? $uploads['basedir'] : WP_CONTENT_DIR;
-            return trailingslashit($base) . 'tgs-pos-logout.log';
+            if (get_option('tgs_pos_public_logout_log_removed')) {
+                return;
+            }
+            $file = self::legacy_logout_log_path();
+            if ($file !== '' && is_file($file)) {
+                @unlink($file);
+            }
+            if ($file === '' || !is_file($file)) {
+                update_option('tgs_pos_public_logout_log_removed', 1, false);
+            }
+        }
+
+        /** Đường dẫn tệp log công khai cũ (trước 22/12) trong uploads của site hiện tại; '' nếu không xác định. */
+        public static function legacy_logout_log_path()
+        {
+            $uploads = wp_upload_dir(null, false);
+            if (empty($uploads['basedir'])) {
+                return '';
+            }
+            return trailingslashit($uploads['basedir']) . 'tgs-pos-logout.log';
         }
 
         /**
@@ -1133,6 +1132,51 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
             }
         }
 
+        /**
+         * [2026-12-22] RULE-7-F3: các trang POS cũ theo thứ tự chuỗi if trước đây — [slug, tiêu đề, tên template cũ].
+         * Tên template là khoá của TGS_POS_React_Shell::LEGACY_ROUTES (không phải đường dẫn tệp): chỉ pos-expiring.php còn tệp.
+         */
+        public static function tmdpos_legacy_pages()
+        {
+            return array(
+                array('', 'Pos', 'pos-layout-tailwind.php'),
+                array('', 'Pos Expiring', 'pos-expiring.php'),
+                array('', 'Pos Customers', 'pos-customers.php'),
+                array('', 'Pos Orders', 'pos-orders.php'),
+                array('', 'Pos Selling Policies', 'pos-selling-policies.php'),
+                array('', 'Pos Dashboard', 'pos-dashboard.php'),
+                array('', 'Pos Settings', 'pos-settings.php'),
+                array('', 'Pos Viettel Tax', 'pos-viettel-tax.php'),
+                array('', 'Pos Transfer Request', 'pos-transfer-request-list.php'),
+                array('', 'Pos Transfer Request Create', 'pos-transfer-request.php'),
+                array('', 'Pos Adjustment Export', 'pos-adjustment-export-list.php'),
+                array('', 'Pos Adjustment Export Create', 'pos-adjustment-export.php'),
+                array('', 'Pos Internal Transfers', 'pos-internal-transfers.php'),
+                array('', 'Pos Activity Log', 'pos-activity-log.php'),
+                array('pos-money-transfer', 'Pos Money Transfer', 'pos-money-transfer-list.php'),
+                array('pos-money-transfer-create', 'Pos Money Transfer Create', 'pos-money-transfer.php'),
+                array('pos-stock-report', 'Pos Stock Report', 'pos-stock-report.php'),
+                array('pos-stock-ledger', 'Pos Sổ kho theo mặt hàng', 'pos-stock-ledger.php'),
+                array('pos-stock-card', 'Pos Thẻ kho chi tiết', 'pos-stock-card.php'),
+                array('pos-internal-transfer-report', 'Pos Báo cáo chuyển kho nội bộ', 'pos-internal-transfer-report.php'),
+                array('pos-cskh-log', 'Pos Sổ chăm sóc khách hàng', 'pos-cskh-log.php'),
+                array('pos-sales-report', 'Pos Báo cáo bán hàng', 'pos-sales-report.php'),
+                array('pos-sales-summary', 'Pos Tổng hợp bán hàng', 'pos-sales-summary.php'),
+                array('pos-sales-collection-report', 'Pos Báo cáo thu tiền bán hàng', 'pos-sales-collection-report.php'),
+                array('pos-category-sales-report', 'Pos Báo cáo bán hàng theo danh mục', 'pos-category-sales-report.php'),
+                array('pos-daily-sales-report', 'Pos Báo cáo doanh số theo ngày', 'pos-daily-sales-report.php'),
+                array('pos-cash-fund', 'Pos Quản lý quỹ', 'pos-cash-fund.php'),
+                array('pos-shop-theme', 'Pos Giao diện bán hàng', 'pos-shop-theme.php'),
+                array('pos-shelf-layout', 'Pos Sắp xếp kệ kiểm kho', 'pos-shelf-layout.php'),
+                array('pos-customer-lookup', 'Pos Tra cứu lịch sử toàn quốc', 'pos-customer-lookup.php'),
+                array('pos-vietinbank-transactions', 'Pos Quản lý giao dịch thanh toán', 'pos-vietinbank-transactions.php'),
+                array('', 'Pos Return History', 'pos-return-history.php'),
+                array('', 'Pos Stock Max Existing', 'pos-stock-max-existing.php'),
+                array('', 'Pos Stock Max New', 'pos-stock-max-new.php'),
+                array('', 'Pos Training', 'pos-training.php'),
+            );
+        }
+
         /*assign pos template to pos screen*/
         public function tmdpos_screen_template($page_template)
         {
@@ -1178,156 +1222,27 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
                 exit;
             }
 
-            // Pos page
-            $page = self::tmdpos_find_page('Pos');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-layout-tailwind.php';
+            // [2026-12-22] RULE-7-F3: 34 template PHP của màn cũ đã xoá (8c358923, 675be927). Không trả đường dẫn tệp không còn
+            // cho WordPress nữa: trang cũ chỉ được đánh dấu theo tên template cũ, vỏ React (template_include:99) chuyển sang màn
+            // React tương ứng (TGS_POS_React_Shell::LEGACY_ROUTES) như trước. Cách tìm trang giữ nguyên: [slug ưu tiên, tiêu đề],
+            // slug rỗng = chỉ tìm theo tiêu đề; trang khớp sau thắng (như chuỗi if cũ). Chỉ "Pos Expiring" còn template thật.
+            $matched = null;
+            foreach (self::tmdpos_legacy_pages() as $legacy) {
+                list($slug, $title, $file) = $legacy;
+                $page = $slug !== '' ? self::tmdpos_find_page_by_slug($slug) : null;
+                if (!$page && $title !== '') {
+                    $page = self::tmdpos_find_page($title);
+                }
+                if ($page && $page->ID == get_the_ID()) {
+                    $matched = $file;
+                }
             }
-
-            // Pos Expiring page (nếu có)
-            $page = self::tmdpos_find_page('Pos Expiring');
-            if ($page && $page->ID == get_the_ID()) {
+            if ($matched === 'pos-expiring.php') {
+                // Pos Expiring (Hàng sắp hết hạn) chưa có màn React: vẫn là trang PHP.
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php';
+            } elseif ($matched !== null && class_exists('TGS_POS_React_Shell')) {
+                TGS_POS_React_Shell::mark_retired_page($matched);
             }
-
-            // Pos Customers
-            $page = self::tmdpos_find_page('Pos Customers');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-customers.php';
-            }
-
-            // Pos Orders
-            $page = self::tmdpos_find_page('Pos Orders');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-orders.php';
-            }
-
-            // Pos Selling Policies
-            $page = self::tmdpos_find_page('Pos Selling Policies');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-selling-policies.php';
-            }
-            // Pos Dashboard
-            $page = self::tmdpos_find_page('Pos Dashboard');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-dashboard.php';
-            }
-
-            // Pos Settings
-            $page = self::tmdpos_find_page('Pos Settings');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-settings.php';
-            }
-
-            // Pos Viettel Tax [TGS-VIETTEL-INVOICE::POS-INTEGRATION]
-            $page = self::tmdpos_find_page('Pos Viettel Tax');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-viettel-tax.php';
-            }
-
-            // Pos Transfer Request
-            $page = self::tmdpos_find_page('Pos Transfer Request');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-transfer-request-list.php';
-            }
-
-            // Pos Transfer Request Create
-            $page = self::tmdpos_find_page('Pos Transfer Request Create');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-transfer-request.php';
-            }
-
-            // Pos Adjustment Export
-            $page = self::tmdpos_find_page('Pos Adjustment Export');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-adjustment-export-list.php';
-            }
-
-            // Pos Adjustment Export Create
-            $page = self::tmdpos_find_page('Pos Adjustment Export Create');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-adjustment-export.php';
-            }
-
-$page = self::tmdpos_find_page('Pos Internal Transfers');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-internal-transfers.php';
-            }
-
-            $page = self::tmdpos_find_page('Pos Activity Log');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-activity-log.php';
-            }
-
-            $page = self::tmdpos_find_page_by_slug('pos-money-transfer');
-            if (!$page) {
-                $page = self::tmdpos_find_page('Pos Money Transfer');
-            }
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-money-transfer-list.php';
-            }
-
-            $page = self::tmdpos_find_page_by_slug('pos-money-transfer-create');
-            if (!$page) {
-                $page = self::tmdpos_find_page('Pos Money Transfer Create');
-            }
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-money-transfer.php';
-            }
-
-            $page = self::tmdpos_find_page_by_slug('pos-stock-report');
-            if (!$page) {
-                $page = self::tmdpos_find_page('Pos Stock Report');
-            }
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-stock-report.php';
-            }
-
-            foreach (array(
-                'pos-stock-ledger' => array('Pos Sổ kho theo mặt hàng', 'pos-stock-ledger.php'),
-                'pos-stock-card' => array('Pos Thẻ kho chi tiết', 'pos-stock-card.php'),
-                'pos-internal-transfer-report' => array('Pos Báo cáo chuyển kho nội bộ', 'pos-internal-transfer-report.php'),
-                'pos-cskh-log' => array('Pos Sổ chăm sóc khách hàng', 'pos-cskh-log.php'),
-                'pos-sales-report' => array('Pos Báo cáo bán hàng', 'pos-sales-report.php'),
-                'pos-sales-summary' => array('Pos Tổng hợp bán hàng', 'pos-sales-summary.php'),
-                'pos-sales-collection-report' => array('Pos Báo cáo thu tiền bán hàng', 'pos-sales-collection-report.php'),
-                'pos-category-sales-report' => array('Pos Báo cáo bán hàng theo danh mục', 'pos-category-sales-report.php'),
-                'pos-daily-sales-report' => array('Pos Báo cáo doanh số theo ngày', 'pos-daily-sales-report.php'),
-                'pos-cash-fund' => array('Pos Quản lý quỹ', 'pos-cash-fund.php'),
-                'pos-shop-theme' => array('Pos Giao diện bán hàng', 'pos-shop-theme.php'),
-                'pos-shelf-layout' => array('Pos Sắp xếp kệ kiểm kho', 'pos-shelf-layout.php'),
-                'pos-customer-lookup' => array('Pos Tra cứu lịch sử toàn quốc', 'pos-customer-lookup.php'),
-                'pos-vietinbank-transactions' => array('Pos Quản lý giao dịch thanh toán', 'pos-vietinbank-transactions.php'),
-            ) as $slug => $report) {
-                $page = self::tmdpos_find_page_by_slug($slug);
-                if (!$page) $page = self::tmdpos_find_page($report[0]);
-                if ($page && $page->ID == get_the_ID()) $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/' . $report[1];
-            }
-
-            // Pos Return History (lịch sử hoàn hàng)
-            $page = self::tmdpos_find_page('Pos Return History');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-return-history.php';
-            }
-
-            // Pos Stock Max Existing (đăng ký max cho sản phẩm đã có mã hàng)
-            $page = self::tmdpos_find_page('Pos Stock Max Existing');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-stock-max-existing.php';
-            }
-
-            // Pos Stock Max New (đăng ký max cho sản phẩm mới chưa có mã hàng)
-            $page = self::tmdpos_find_page('Pos Stock Max New');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-stock-max-new.php';
-            }
-
-            // Pos Training (đào tạo nhân viên)
-            $page = self::tmdpos_find_page('Pos Training');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-training.php';
-            }
-
             return $page_template;
         }
     }/*class end here Tmdpos_Init*/

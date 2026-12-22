@@ -1,5 +1,5 @@
 // [2026-11-25 Võ Hoàng] Khung chung 2 màn Đăng ký max trên POS React: phiếu MH17 của kế toán (lập, sửa nháp, gửi, huỷ nháp, xem) (đóng góp)
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Eye, FileUp, Pencil, Plus, Send, Sparkles, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useMaxRequest, useMaxRequestList, useRefreshMaxRequests } from '@/api/hooks/maxRequests'
@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
+import { useDirtyGuard } from '@/shared/overlay/useDirtyGuard'
 import { downloadXlsxBook, fileStamp } from '@/shared/excel'
 import { RefreshButton } from '@/shared/ui/actions'
 import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
@@ -48,16 +49,47 @@ export function MaxRequestScreen({ kind, title, legacy }: { kind: MaxRequestKind
   const [editing, setEditing] = useState<MaxRequest | 'new' | null>(null)
   // Phiếu hàng mới gửi thẳng mã shop: kế toán tự chuyển lên chi nhánh cha (MH17, 25/11) — máy bán không cần đọc phân cấp.
   const canCreate = !!shop
+  // [2026-12-22] Vòng đời form: bản đang soạn không mất khi chuyển tab (bộ soạn luôn gắn, chỉ ẩn). Việc nào sẽ bỏ bản nháp (Tạo phiếu
+  // mới, Sửa nháp phiếu khác, Đóng) mà còn thay đổi chưa lưu thì hỏi lại qua useDirtyGuard; tải lại / rời trang thì trình duyệt hỏi.
+  const [dirty, setDirty] = useState(false)
+  const pending = useRef<(() => void) | null>(null)
+  const draftGuard = useDirtyGuard({
+    dirty,
+    beforeUnload: true,
+    description: 'Phiếu đang soạn chưa lưu sẽ mất. Chọn "Tiếp tục sửa" để quay lại phiếu.',
+    onClose: () => {
+      const next = pending.current
+      pending.current = null
+      setDirty(false)
+      next?.()
+    },
+  })
+  const replaceDraft = (next: () => void) => {
+    pending.current = next
+    draftGuard.requestClose()
+  }
 
   const open = (id: string) => {
     setOpenId(id)
     setTab('detail')
   }
   const startEdit = (r: MaxRequest | 'new') => {
-    setEditing(r)
-    setTab('edit')
+    const same = editing !== null && (r === 'new' ? editing === 'new' : editing !== 'new' && editing.id === r.id)
+    if (same) return setTab('edit')
+    const begin = () => {
+      setEditing(r)
+      setTab('edit')
+    }
+    if (editing) replaceDraft(begin)
+    else begin()
   }
+  const closeEditor = () =>
+    replaceDraft(() => {
+      setEditing(null)
+      setTab('list')
+    })
   const saved = (id: string) => {
+    setDirty(false)
     setEditing(null)
     refresh()
     open(id)
@@ -93,17 +125,19 @@ export function MaxRequestScreen({ kind, title, legacy }: { kind: MaxRequestKind
             ]}
           />
           {tab === 'list' && <RequestList kind={kind} shop={shop} onOpen={open} />}
-          {tab === 'edit' && editing && (
-            <div>
+          {editing && (
+            // Luôn gắn khi đang soạn (ẩn ở tab khác) để chuyển tab không xoá bản nháp.
+            <div hidden={tab !== 'edit'} data-testid="max-editor">
               {kind === 'existing' ? (
-                <ExistingEditor key={editing === 'new' ? 'new' : editing.id} shop={shop} initial={editing === 'new' ? null : editing} onSaved={saved} />
+                <ExistingEditor key={editing === 'new' ? 'new' : editing.id} shop={shop} initial={editing === 'new' ? null : editing} onSaved={saved} onDirty={setDirty} onClose={closeEditor} />
               ) : (
-                <NewEditor key={editing === 'new' ? 'new' : editing.id} shop={shop} initial={editing === 'new' ? null : editing} onSaved={saved} />
+                <NewEditor key={editing === 'new' ? 'new' : editing.id} shop={shop} initial={editing === 'new' ? null : editing} onSaved={saved} onDirty={setDirty} onClose={closeEditor} />
               )}
             </div>
           )}
           {tab === 'detail' && openId && <RequestDetail id={openId} shop={shop} userName={userName} onEdit={startEdit} onChanged={refresh} />}
           {tab === 'legacy' && legacy}
+          {draftGuard.dialog}
         </>
       )}
     </PageShell>
@@ -350,9 +384,22 @@ function HeadFields({ title, note, onTitle, onNote }: { title: string; note: str
   )
 }
 
-function SaveButtons({ busy, onSave }: { busy: boolean; onSave: (submit: boolean) => void }) {
+/** Báo màn cha bộ soạn có thay đổi chưa lưu không (so với lúc mở). */
+function useReportDirty(snapshot: unknown, onDirty: (dirty: boolean) => void) {
+  const current = JSON.stringify(snapshot)
+  const [initial] = useState(current)
+  const dirty = current !== initial
+  useEffect(() => {
+    onDirty(dirty)
+  }, [dirty, onDirty])
+}
+
+function SaveButtons({ busy, onSave, onClose }: { busy: boolean; onSave: (submit: boolean) => void; onClose: () => void }) {
   return (
     <>
+      <Button size="sm" variant="ghost" disabled={busy} onClick={onClose}>
+        <X /> Đóng
+      </Button>
       <Button size="sm" variant="outline" disabled={busy} onClick={() => onSave(false)}>
         Lưu nháp
       </Button>
@@ -365,7 +412,9 @@ function SaveButtons({ busy, onSave }: { busy: boolean; onSave: (submit: boolean
 
 /* ── Soạn phiếu hàng có sẵn ───────────────────────────────────────────────────────────────────────────────────────────── */
 
-function ExistingEditor({ shop, initial, onSaved }: { shop: string; initial: MaxRequest | null; onSaved: (id: string) => void }) {
+type EditorProps = { shop: string; initial: MaxRequest | null; onSaved: (id: string) => void; onDirty: (dirty: boolean) => void; onClose: () => void }
+
+function ExistingEditor({ shop, initial, onSaved, onDirty, onClose }: EditorProps) {
   const [title, setTitle] = useState(initial?.title ?? '')
   const [note, setNote] = useState(initial?.note ?? '')
   const [rows, setRows] = useState<ExistingRow[]>(() => (initial?.items ?? []).map(rowFromItem))
@@ -377,6 +426,7 @@ function ExistingEditor({ shop, initial, onSaved }: { shop: string; initial: Max
   const [importOpen, setImportOpen] = useState(false)
   const { busy, save } = useSave(initial, onSaved)
   const willSend = rows.filter((r) => existingHint(r).send).length
+  useReportDirty({ title, note, rows }, onDirty)
 
   async function loadSuggest() {
     setSuggesting(true)
@@ -410,7 +460,7 @@ function ExistingEditor({ shop, initial, onSaved }: { shop: string; initial: Max
           <Button size="sm" variant="outline" disabled={suggesting} onClick={() => void loadSuggest()}>
             <Sparkles /> {suggesting ? 'Đang tải gợi ý…' : 'Tải gợi ý của shop'}
           </Button>
-          <SaveButtons busy={busy} onSave={(submit) => void save((s) => existingPayload(rows, { branchCode: shop, title, note }, s), submit)} />
+          <SaveButtons busy={busy} onClose={onClose} onSave={(submit) => void save((s) => existingPayload(rows, { branchCode: shop, title, note }, s), submit)} />
         </>
       }
     >
@@ -487,13 +537,14 @@ function ExistingEditor({ shop, initial, onSaved }: { shop: string; initial: Max
 
 /* ── Soạn phiếu hàng mới ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
-function NewEditor({ shop, initial, onSaved }: { shop: string; initial: MaxRequest | null; onSaved: (id: string) => void }) {
+function NewEditor({ shop, initial, onSaved, onDirty, onClose }: EditorProps) {
   const [title, setTitle] = useState(initial?.title ?? '')
   const [note, setNote] = useState(initial?.note ?? '')
   const [rows, setRows] = useState<NewRow[]>(() => (initial?.items.length ? initial.items.map((i) => newRowFromItem(i, shop)) : [emptyNewRow()]))
   const [importOpen, setImportOpen] = useState(false)
   const { busy, save } = useSave(initial, onSaved)
   const patch = (key: string, p: Partial<NewRow>) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...p } : r)))
+  useReportDirty({ title, note, rows }, onDirty)
 
   return (
     <Section
@@ -508,7 +559,7 @@ function NewEditor({ shop, initial, onSaved }: { shop: string; initial: MaxReque
           <Button size="sm" variant="outline" onClick={() => setRows((all) => [...all, emptyNewRow()])}>
             <Plus /> Thêm dòng
           </Button>
-          <SaveButtons busy={busy} onSave={(submit) => void save((s) => newPayload(rows, { shop, title, note }, s), submit)} />
+          <SaveButtons busy={busy} onClose={onClose} onSave={(submit) => void save((s) => newPayload(rows, { shop, title, note }, s), submit)} />
         </>
       }
     >

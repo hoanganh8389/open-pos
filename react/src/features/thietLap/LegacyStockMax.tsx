@@ -1,14 +1,13 @@
 // [2026-11-25 Võ Hoàng] Tab "Phiếu cũ (website)" của 2 màn đăng ký max: phiếu ở bảng website giữ nguyên, CHỈ XEM (đóng góp)
 import { useState } from 'react'
 import { Eye } from 'lucide-react'
-import { toast } from 'sonner'
 import type { NwDetail } from '@/api/thietLap'
 import { useExDetail, useExList, useNwDetail, useNwList } from '@/api/hooks/thietLap'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { downloadXlsxBook, fileStamp } from '@/shared/excel'
-import { ExportButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, EmptyRow, FilterBar, Section, Select } from '@/shared/ui/page'
 import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { useDebounced } from '@/features/khoTonXuat/useDebounced'
@@ -20,17 +19,6 @@ import { detailWarnings, qty } from './thietLap'
 // sang kế toán, không sửa / duyệt / áp dụng ở đây — chỉ xem và xuất Excel. Shop còn chạy POS cũ vẫn làm đủ luồng ở trang cũ.
 
 const NOTE = 'Phiếu lập ở website trước khi chuyển sang kế toán — chỉ xem, không sửa / duyệt được ở đây. Phiếu mới lập ở tab "Phiếu đăng ký".'
-
-async function exportBook(name: string, sheets: Parameters<typeof downloadXlsxBook>[1], setBusy: (b: boolean) => void) {
-  setBusy(true)
-  try {
-    await downloadXlsxBook(name, sheets)
-  } catch {
-    toast.error('Không xuất được Excel.')
-  } finally {
-    setBusy(false)
-  }
-}
 
 function Filters({ search, status, onSearch, onStatus, options }: { search: string; status: string; onSearch: (v: string) => void; onStatus: (v: string) => void; options: [string, string][] }) {
   return (
@@ -56,13 +44,12 @@ export function LegacyExisting() {
   const [openId, setOpenId] = useState<number | null>(null)
   const list = useExList({ status, search: useDebounced(search, 250) })
   const rows = list.data?.items ?? []
-  const [busy, setBusy] = useState(false)
   return (
     <div className="flex flex-col gap-3">
       <Section
         title="Phiếu cũ (website)"
         description={NOTE}
-        actions={<ExportButton busy={busy || !list.data} onClick={() => void exportBook(`dang-ky-max-hang-co-san-website-${fileStamp()}.xlsx`, [exListSheet(rows)], setBusy)} />}
+        actions={<ExcelExportButton hasRows={rows.length > 0} emptyMessage="Không có phiếu cũ nào để xuất." download={() => downloadXlsxBook(`dang-ky-max-hang-co-san-website-${fileStamp()}.xlsx`, [exListSheet(rows)])} />}
       >
         <Filters search={search} status={status} onSearch={setSearch} onStatus={setStatus}
           options={[['submitted', 'Chờ kho duyệt'], ['approved', 'Đã duyệt'], ['applied', 'Đã cập nhật max'], ['cancelled', 'Đã hủy']]} />
@@ -109,7 +96,6 @@ export function LegacyExisting() {
 
 function ExistingDetail({ id }: { id: number }) {
   const d = useExDetail(id)
-  const [busy, setBusy] = useState(false)
   if (d.isLoading) return <LoadingState />
   if (d.error) return <ErrorState title="Không mở được phiếu cũ" error={d.error} onRetry={() => void d.refetch()} />
   if (!d.data) return null
@@ -120,7 +106,7 @@ function ExistingDetail({ id }: { id: number }) {
       label="Phiếu cũ đang xem"
       title={`${r.request_title || 'Phiếu đăng ký Max'} · ${r.status_label || r.status}`}
       description={`${r.request_code} · ${r.shop_blog_name_cache ?? ''} · chỉ xem`}
-      actions={<ExportButton busy={busy} onClick={() => void exportBook(`${r.request_code || `dang-ky-max-${id}`}.xlsx`, exDetailSheets(data), setBusy)} />}
+      actions={<ExcelExportButton hasRows emptyMessage="" download={() => downloadXlsxBook(`${r.request_code || `dang-ky-max-${id}`}.xlsx`, exDetailSheets(data))} />}
     >
       {(r.note || r.warehouse_note) && (
         <p className="text-sm">
@@ -171,13 +157,12 @@ export function LegacyNew() {
   const [openId, setOpenId] = useState<number | null>(null)
   const list = useNwList({ status, search: useDebounced(search, 250) })
   const rows = list.data?.items ?? []
-  const [busy, setBusy] = useState(false)
   return (
     <div className="flex flex-col gap-3">
       <Section
         title="Phiếu cũ (website)"
         description={NOTE}
-        actions={<ExportButton busy={busy || !list.data} onClick={() => void exportBook(`dang-ky-max-hang-moi-website-${fileStamp()}.xlsx`, [nwListSheet(rows)], setBusy)} />}
+        actions={<ExcelExportButton hasRows={rows.length > 0} emptyMessage="Không có phiếu cũ nào để xuất." download={() => downloadXlsxBook(`dang-ky-max-hang-moi-website-${fileStamp()}.xlsx`, [nwListSheet(rows)])} />}
       >
         <Filters search={search} status={status} onSearch={setSearch} onStatus={setStatus}
           options={[['open', 'Đang đăng ký'], ['approved', 'Đã duyệt'], ['cancelled', 'Đã hủy'], ['applied', 'Đã áp dụng']]} />
@@ -222,7 +207,6 @@ const valuesOf = (d: NwDetail): NwValues => (Array.isArray(d.values) ? {} : (d.v
 
 function NewDetail({ id }: { id: number }) {
   const d = useNwDetail(id)
-  const [busy, setBusy] = useState(false)
   if (d.isLoading) return <LoadingState />
   if (d.error) return <ErrorState title="Không mở được phiếu cũ" error={d.error} onRetry={() => void d.refetch()} />
   if (!d.data) return null
@@ -234,7 +218,7 @@ function NewDetail({ id }: { id: number }) {
       label="Phiếu cũ đang xem"
       title={`${r.request_title || r.request_code || 'Phiếu đăng ký'} · ${r.status_label || r.status}`}
       description={`${r.request_code ?? ''} · chỉ xem`}
-      actions={<ExportButton busy={busy} onClick={() => void exportBook(`${r.request_code || `dang-ky-max-moi-${id}`}.xlsx`, nwDetailSheets(data), setBusy)} />}
+      actions={<ExcelExportButton hasRows emptyMessage="" download={() => downloadXlsxBook(`${r.request_code || `dang-ky-max-moi-${id}`}.xlsx`, nwDetailSheets(data))} />}
     >
       <DataTable>
         <TableHeader>

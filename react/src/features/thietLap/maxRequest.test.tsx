@@ -295,3 +295,179 @@ describe('bảng xổ xuống tìm mã (như POS cũ)', () => {
     expect(writes()[0]!.body).toMatchObject({ items: [{ sku: '100021001', proposedMax: 50, note: 'Tết' }] })
   })
 })
+
+// [2026-12-22] Vòng đời form (VIEWS.md mục 4): chuyển tab khi đang soạn không mất bản nháp; việc bỏ bản nháp phải hỏi lại;
+// tải lại / rời trang khi còn thay đổi thì trình duyệt hỏi. Trên mã cũ: chuyển tab gỡ bộ soạn, quay lại thì phiếu trống, không hỏi.
+describe('vòng đời phiếu đang soạn', () => {
+  // Chuyển tab gỡ danh sách đang tải lại → React Query huỷ yêu cầu. Trong Node, MSW 3 huỷ yêu cầu ở tầng socket; socket bị huỷ
+  // làm hỏng yêu cầu đầu tiên của ca test SAU (abortPendingRequest ← #onRealSocketError, đo 22/12): danh sách ca sau hiện
+  // "Không tải được". Vì vậy ca nào chuyển tab thì chờ hết yêu cầu đang chạy trước khi chuyển và trước khi kết thúc.
+  let qc: QueryClient
+  const pageIdle = (el: ReactNode) => {
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>{el}</MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+  const idle = () => waitFor(() => expect(qc.isFetching()).toBe(0))
+  const unloadBlocked = () => {
+    const ev = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(ev)
+    return ev.defaultPrevented
+  }
+  const tab = async (name: string) => {
+    await idle()
+    fireEvent.click(screen.getByRole('tab', { name }))
+  }
+
+  it('hàng có sẵn: chuyển sang Phiếu đăng ký / Phiếu cũ rồi quay lại vẫn giữ tiêu đề và dòng đang gõ, không hỏi gì, không ghi gì', async () => {
+    pageIdle(<StockMaxExistingPage />)
+    await screen.findByText('Max tháng 11')
+    fireEvent.click(screen.getByRole('button', { name: /Tạo phiếu/ }))
+    let form = screen.getByRole('region', { name: 'Soạn phiếu' })
+    fireEvent.change(within(form).getByLabelText('Tiêu đề phiếu'), { target: { value: 'Max Tết' } })
+    fireEvent.click(within(form).getByRole('button', { name: /Tải gợi ý của shop/ }))
+    fireEvent.change(await within(form).findByLabelText('Max đề nghị 100021001'), { target: { value: '45' } })
+
+    await tab('Phiếu đăng ký')
+    expect(screen.queryByRole('region', { name: 'Soạn phiếu' })).toBeNull()
+    expect(await screen.findByText('Max tháng 11')).toBeTruthy()
+    await tab('Phiếu cũ (website)')
+    expect(await screen.findByRole('button', { name: 'Xem phiếu cũ DKMAXSKU-2-20261120-090000' })).toBeTruthy()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+
+    await tab('Tạo phiếu')
+    form = screen.getByRole('region', { name: 'Soạn phiếu' })
+    expect((within(form).getByLabelText('Tiêu đề phiếu') as HTMLInputElement).value).toBe('Max Tết')
+    expect((within(form).getByLabelText('Max đề nghị 100021001') as HTMLInputElement).value).toBe('45')
+    expect(maxRequestCalls.filter((c) => c.method !== 'GET')).toHaveLength(0)
+    await idle()
+  })
+
+  it('Đóng khi còn thay đổi: hỏi lại; Tiếp tục sửa giữ phiếu, Bỏ thay đổi đóng bộ soạn; chưa đổi gì thì đóng ngay', async () => {
+    pageIdle(<StockMaxExistingPage />)
+    await screen.findByText('Max tháng 11')
+    fireEvent.click(screen.getByRole('button', { name: /Tạo phiếu/ }))
+    let form = screen.getByRole('region', { name: 'Soạn phiếu' })
+    fireEvent.click(within(form).getByRole('button', { name: /Đóng/ }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Soạn phiếu' })).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'Tạo phiếu' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Tạo phiếu/ }))
+    form = screen.getByRole('region', { name: 'Soạn phiếu' })
+    fireEvent.change(within(form).getByLabelText('Ghi chú phiếu'), { target: { value: 'gấp' } })
+    fireEvent.click(within(form).getByRole('button', { name: /Đóng/ }))
+    const ask = await screen.findByRole('alertdialog')
+    expect(within(ask).getByText('Bỏ thay đổi chưa lưu?')).toBeTruthy()
+    fireEvent.click(within(ask).getByRole('button', { name: 'Tiếp tục sửa' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect((within(screen.getByRole('region', { name: 'Soạn phiếu' })).getByLabelText('Ghi chú phiếu') as HTMLInputElement).value).toBe('gấp')
+
+    fireEvent.click(within(screen.getByRole('region', { name: 'Soạn phiếu' })).getByRole('button', { name: /Đóng/ }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Bỏ thay đổi' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Soạn phiếu' })).toBeNull())
+    expect(screen.queryByRole('tab', { name: 'Tạo phiếu' })).toBeNull()
+    expect(maxRequestCalls.filter((c) => c.method !== 'GET')).toHaveLength(0)
+    await idle()
+  })
+
+  it('đang sửa nháp có thay đổi mà bấm Tạo phiếu: hỏi trước khi thay bằng phiếu mới; Tiếp tục sửa giữ nháp', async () => {
+    pageIdle(<StockMaxExistingPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Mở phiếu DKM2611-0002' }))
+    const detail = await screen.findByRole('region', { name: 'Chi tiết phiếu' })
+    fireEvent.click(within(detail).getByRole('button', { name: /Sửa nháp/ }))
+    const form = screen.getByRole('region', { name: 'Soạn phiếu' })
+    expect(within(form).getByText('Sửa nháp DKM2611-0002')).toBeTruthy()
+    fireEvent.change(within(form).getByLabelText('Max đề nghị 100021002'), { target: { value: '20' } })
+
+    fireEvent.click(screen.getByRole('button', { name: /Tạo phiếu/ }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Tiếp tục sửa' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect((within(screen.getByRole('region', { name: 'Soạn phiếu' })).getByLabelText('Max đề nghị 100021002') as HTMLInputElement).value).toBe('20')
+
+    fireEvent.click(screen.getByRole('button', { name: /Tạo phiếu/ }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Bỏ thay đổi' }))
+    const fresh = await screen.findByRole('region', { name: 'Soạn phiếu' })
+    await waitFor(() => expect(within(fresh).getByText('Tạo phiếu đăng ký max hàng có sẵn')).toBeTruthy())
+    expect(within(fresh).queryByLabelText('Max đề nghị 100021002')).toBeNull()
+    await idle()
+  })
+
+  it('rời trang khi còn thay đổi thì trình duyệt hỏi; lưu xong hoặc chưa gõ gì thì không', async () => {
+    pageIdle(<StockMaxExistingPage />)
+    await screen.findByText('Max tháng 11')
+    fireEvent.click(screen.getByRole('button', { name: /Tạo phiếu/ }))
+    const form = screen.getByRole('region', { name: 'Soạn phiếu' })
+    expect(unloadBlocked()).toBe(false)
+    fireEvent.click(within(form).getByRole('button', { name: /Tải gợi ý của shop/ }))
+    fireEvent.change(await within(form).findByLabelText('Max đề nghị 100021001'), { target: { value: '45' } })
+    await waitFor(() => expect(unloadBlocked()).toBe(true))
+    await tab('Phiếu đăng ký')
+    expect(unloadBlocked()).toBe(true)
+    await tab('Tạo phiếu')
+    fireEvent.click(within(screen.getByRole('region', { name: 'Soạn phiếu' })).getByRole('button', { name: /Lưu nháp/ }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã lưu nháp phiếu đăng ký max.'))
+    await screen.findByRole('region', { name: 'Chi tiết phiếu' })
+    expect(unloadBlocked()).toBe(false)
+    await idle()
+  })
+
+  it('hàng mới: chuyển tab giữ dòng đang gõ và Gửi duyệt vẫn gửi đúng phiếu', async () => {
+    pageIdle(<StockMaxNewPage />)
+    fireEvent.click(await screen.findByRole('button', { name: /Tạo phiếu/ }))
+    let form = screen.getByRole('region', { name: 'Soạn phiếu' })
+    fireEvent.change(within(form).getByLabelText('Tên hàng dòng 1'), { target: { value: 'Sữa mới 400g' } })
+    fireEvent.change(within(form).getByLabelText('Max dòng 1'), { target: { value: '7' } })
+    await tab('Phiếu cũ (website)')
+    await tab('Tạo phiếu')
+    form = screen.getByRole('region', { name: 'Soạn phiếu' })
+    expect((within(form).getByLabelText('Tên hàng dòng 1') as HTMLInputElement).value).toBe('Sữa mới 400g')
+    fireEvent.click(within(form).getByRole('button', { name: /Lưu nháp/ }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã lưu nháp phiếu đăng ký max.'))
+    expect(writes()).toEqual([{ method: 'POST', path: '/stock/max-requests', body: expect.objectContaining({ items: [expect.objectContaining({ name: 'Sữa mới 400g', maxByShop: { CN02: 7 } })] }) }])
+    await idle()
+  })
+
+  it('tab Phiếu cũ: Xuất Excel qua ExcelExportButton — bấm hai lần liền xuất một tệp, đúng dữ liệu; chi tiết phiếu cũ cũng vậy', async () => {
+    let release: () => void = () => {}
+    book.download.mockImplementationOnce(() => new Promise<void>((r) => { release = r }))
+    pageIdle(<StockMaxExistingPage />)
+    await screen.findByText('Nháp của tôi')
+    await tab('Phiếu cũ (website)')
+    await screen.findByRole('button', { name: 'Xem phiếu cũ DKMAXSKU-2-20261120-090000' })
+    const listExport = screen.getAllByRole('button', { name: /Xuất Excel/ })[0]!
+    act(() => {
+      fireEvent.click(listExport)
+      fireEvent.click(listExport)
+    })
+    expect(book.download).toHaveBeenCalledTimes(1)
+    const [name, sheets] = book.download.mock.calls[0]!
+    expect(name).toMatch(/^dang-ky-max-hang-co-san-website-.*\.xlsx$/)
+    expect(JSON.stringify(sheets)).toContain('DKMAXSKU-2-20261120-090000')
+    await act(async () => release())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xem phiếu cũ DKMAXSKU-2-20261120-090000' }))
+    const old = await screen.findByRole('region', { name: 'Phiếu cũ đang xem' })
+    fireEvent.click(within(old).getByRole('button', { name: /Xuất Excel/ }))
+    await waitFor(() => expect(book.download).toHaveBeenCalledTimes(2))
+    expect(book.download.mock.calls[1]![0]).toBe('DKMAXSKU-2-20261120-090000.xlsx')
+    expect(JSON.stringify(book.download.mock.calls[1]![1])).toContain('Biomil Plus 1 400g')
+    await idle()
+  })
+
+  it('tab Phiếu cũ không có phiếu: Xuất Excel báo không có gì để xuất, không tạo tệp', async () => {
+    pageIdle(<StockMaxExistingPage />)
+    await screen.findByText('Nháp của tôi')
+    await tab('Phiếu cũ (website)')
+    await screen.findByRole('button', { name: 'Xem phiếu cũ DKMAXSKU-2-20261120-090000' })
+    fireEvent.change(screen.getByLabelText('Trạng thái phiếu cũ'), { target: { value: 'cancelled' } })
+    await screen.findByText('Không có phiếu cũ.')
+    fireEvent.click(screen.getAllByRole('button', { name: /Xuất Excel/ })[0]!)
+    expect(toast.info).toHaveBeenCalledWith('Không có phiếu cũ nào để xuất.')
+    expect(book.download).not.toHaveBeenCalled()
+    await idle()
+  })
+})

@@ -254,10 +254,27 @@ ol { padding-left: 20px; line-height: 1.6; }
     /** Tệp template màn bán PHP cũ (trang "Pos" — POS cũ tìm theo tiêu đề nên slug có thể khác 'pos'). */
     const LEGACY_SALE_TEMPLATE = 'pos-layout-tailwind.php';
 
+    /** [2026-12-22] RULE-7-F3: tên template cũ của trang POS đang mở (Tmdpos_Init::tmdpos_screen_template đánh dấu), null = không. */
+    private static $retired_page = null;
+
+    /**
+     * Trang POS cũ có template đã xoá: page_template không còn trả đường dẫn tệp không có, chỉ đánh dấu tên template cũ
+     * (khoá của LEGACY_ROUTES). redirect_legacy_page() (template_include:99) xử lý y như trước khi nhận đường dẫn đó.
+     */
+    public static function mark_retired_page($legacy_file)
+    {
+        $file = basename((string) $legacy_file);
+        self::$retired_page = $file !== '' ? $file : null;
+    }
+
     public static function redirect_legacy_page($template)
     {
         if (get_query_var(self::QUERY_VAR) !== '') {
             return $template;
+        }
+        if (self::$retired_page !== null) {
+            $template = TMDPOS_PLUGIN_PATH . 'templates/front/' . self::$retired_page;
+            self::$retired_page = null;
         }
         // [2026-11-26 Võ Hoàng] Chỉ còn React: màn bán PHP cũ không mở được nữa, kể cả trong khung tab — trang "Pos" có slug khác
         // 'pos' thì chuyển sang /pos/ (React); mở trong khung (iframe) thì báo, không lồng máy bán trong máy bán.
