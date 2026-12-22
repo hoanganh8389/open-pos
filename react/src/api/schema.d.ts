@@ -3980,6 +3980,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tgs-pos/v1/expiring-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Theo dõi sản phẩm theo hạn dùng (TGS_POS_Expiring_Products::payload, như AJAX tgs_pos_get_expiring_products) */
+        get: {
+            parameters: {
+                query?: {
+                    hsd_filter?: "all" | "has_hsd";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sản phẩm và các mốc hạn dùng */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpiringProducts"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+                503: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tgs-pos/v1/stock-card/search": {
         parameters: {
             query?: never;
@@ -7618,6 +7660,69 @@ export interface components {
         KhoStockReport: {
             rows: components["schemas"]["KhoStockRow"][];
             shop?: string;
+        };
+        ExpiringEntry: {
+            /** @enum {string} */
+            entry_type: "lot" | "hsd";
+            entry_id?: number | string;
+            lot_id?: number | string;
+            label?: string;
+            barcode?: string;
+            lot_code?: string;
+            quantity: number;
+            /** @description yyyy-mm-dd, hoặc __NO_HSD__ khi không có hạn dùng */
+            exp_date: string;
+            /** @description dd/mm/yyyy, hoặc "Không HSD" */
+            exp_date_formatted: string;
+            mfg_date?: string;
+            /** @description Số ngày còn lại theo múi giờ cửa hàng; âm = quá hạn; null = không HSD */
+            days_remaining: number | null;
+            child_count?: number;
+            child_skus?: string[];
+        };
+        ExpiringProduct: {
+            product_id: number;
+            product_name: string;
+            barcode_main?: string;
+            sku: string;
+            image?: string;
+            sale_price: number;
+            /** @enum {integer} */
+            is_tracking: 0 | 1;
+            category_path?: string;
+            product_tag?: number;
+            strategic_group_id?: number;
+            strategic_group_code?: string;
+            strategic_group_name?: string;
+            strategic_group_path?: string;
+            strategic_group_label?: string;
+            /** @description Thứ tự nhóm chiến lược; không có nhóm = PHP_INT_MAX */
+            strategic_sort_order?: number;
+            strategic_groups?: string[];
+            primary_strategic_group?: string;
+            is_strategic_group?: boolean;
+            total_qty: number;
+            actual_stock?: number;
+            max_qty: number;
+            total_entries?: number;
+            total_lots?: number;
+            earliest_exp_date?: string;
+            earliest_exp_date_formatted: string;
+            min_days_remaining: number | null;
+            expiry_entries: components["schemas"]["ExpiringEntry"][];
+        };
+        ExpiringProducts: {
+            days_filter?: number;
+            /** @enum {string} */
+            hsd_filter?: "all" | "has_hsd";
+            summary: {
+                total_products: number;
+                tracking_products: number;
+                non_tracking_products: number;
+                total_entries?: number;
+                total_qty?: number;
+            };
+            products: components["schemas"]["ExpiringProduct"][];
         };
         KhoMovedItem: {
             lines: number;
