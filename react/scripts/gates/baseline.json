@@ -272,6 +272,10 @@
       "p0-without-test:BRANCH_CHANGED": {
         "finding": "GATE-1-F1",
         "note": "BRANCH_CHANGED (client.ts refresh across branches) has no reproduction test; REGRESSIONS.md says staging is needed."
+      },
+      "p0-without-test:POS-SEC-08": {
+        "finding": "GATE-1-F2",
+        "note": "POS-SEC-08 lies outside this repo, in open-ketoan (a staff ticket of shop MAU02 can sell on MAU01). Reproduction test and fix are tracked in open-ketoan. Owner approved this baseline entry on 2026-12-22 (only approved exception)."
       }
     },
     "GATE-2": {
