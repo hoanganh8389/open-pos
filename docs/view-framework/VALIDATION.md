@@ -336,3 +336,13 @@ Nguồn f288c4875bdc3562ad738101dcc7fe6159c82252. Remove three PHP splash files 
 ## Keep retired checkout fixture inputs in Git history · 2026-12-22
 
 Nguồn db73068f4c9161a3c42a969988322541beeb9045. Retire eight checkout scripts after tracing remaining consumers. The two fixture generators retain the pinned historical source and regenerate 1,000 cases byte-identically. The fixture and split suites passed 417 tests. Vitest 1276, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
+
+## Chạy cổng phát hành local từ commit Git
+
+Trên Windows, dùng Node 24, PHP và trình duyệt Playwright đã cài. Truyền ZIP của bản đã xác minh trước đó để diễn tập rollback.
+
+```powershell
+.\tools\Invoke-PosLocalChecks.ps1 -Php C:\path\to\php.exe -PreviousArchive C:\path\to\tgs_pos-release.zip
+```
+
+Runner lấy HEAD qua Git archive, cài dependency sạch và xây bản hybrid trong thư mục riêng. Kết quả in SHA nguồn, đường dẫn ZIP và SHA-256. Dùng bộ REST multisite trên WordPress dùng riêng để bổ sung kiểm thử server.
