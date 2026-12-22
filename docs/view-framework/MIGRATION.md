@@ -498,3 +498,36 @@ Chủ đồng ý gỡ 14 JS "hết loader" nhưng chỉ khi chứng minh từng 
 Kiểm: test-legacy-route-parity 56/56 (quét nguồn phát hành không còn tên 2 tệp, chốt 12 tệp + 3 CSS còn loader), test-legacy-script-loader 6/6 trên WP tạm (thêm 2 tệp vào danh sách retired, thêm kịch bản pos-expiring), e2e:wp 3/3 (route shift và orders không tải tệp nào trong lô 14). ZIP phát hành không còn 2 tệp, còn đủ 12 tệp và 4 UNKNOWN. Rollback: khôi phục 2 tệp từ 733c68b3 (git checkout 733c68b3 -- assets/js/pos-order-recon.js assets/js/pos-shift-close.js); không có loader nào cần khôi phục cùng.
 
 Muốn gỡ 12 tệp còn lại cần làm màn React cho "Theo dõi sản phẩm" (TGS_POS_Expiring_Products, wp_ajax tgs_pos_get_expiring_products), thêm pos-expiring.php vào LEGACY_ROUTES, rồi gỡ cả cụm pos-expiring.php + pos-layout-common.php + 3 partial + 12 JS + 3 CSS trong một PR. Chi tiết ở VALIDATION.md (mục "Bằng chứng nhánh · Lô JS legacy và PH-3"). Chủ duyệt làm màn này ngày 22/12 (đợt 2). Kiểm lại trên bản tích hợp b830d719: test-legacy-route-parity 56/56, test-legacy-script-loader 6/6 trên WP tạm, RULE-8 hết 2 mục baseline của 2 tệp đã gỡ.
+
+## Theo dõi sản phẩm (pos-expiring) · đặc tả hành vi trước khi chuyển · 22/12
+
+Đọc toàn bộ templates/front/pos-expiring.php (1.237 dòng, JS inline), include/class-tgs-pos-expiring-products.php, partials/pos-layout-common.php, pos-ui-components.php và các JS bảng chung mà layout nạp. Chạy thật trang cũ: render template bằng PHP CLI với hàm WP giả (docs/view-framework/evidence/pos-expiring/render.php), mở bằng Edge qua Playwright với JS cũ thật, AJAX trả tệp mẫu react/src/mocks/fixtures/expiring-products.json (capture.mjs). Kết quả lưu ở evidence/pos-expiring/legacy-capture.json và chép sang react/src/mocks/fixtures/expiring-products.legacy.json làm chuẩn so cho Vitest. Ảnh 1366 / 768 / 390 và tệp Excel của trang cũ để ngoài Git.
+
+Nguồn dữ liệu và quyền
+
+- Trang tạo khi kích hoạt plugin: tiêu đề "Pos Expiring", slug pos-expiring. Tmdpos_Init::tmdpos_screen_template chọn template theo tiêu đề. Chưa đăng nhập thì chuyển sang trang đăng nhập. Không có trong menu đầu máy bán React (TGS_POS_Header_Menu bỏ khoá expiring). pos-sidebar.php ghi nhãn "Tồn kho".
+- Một lời gọi AJAX POST admin-ajax.php: action=tgs_pos_get_expiring_products, days=0, hsd_filter=all|has_hsd, nonce=tgs_pos_nonce. Handler chỉ kiểm nonce (không kiểm quyền POS; gates baseline ajax-no-capability). days luôn 0 nên không giới hạn ngày.
+- Trả { days_filter, hsd_filter, summary{total_products, tracking_products, non_tracking_products, total_entries, total_qty}, products[] }. Mỗi sản phẩm cha (bảng global product, không xoá, có SKU) có tồn: hàng theo dõi lô = mỗi lô một dòng số lượng 1; hàng không theo dõi = mỗi SKU con HSD có tồn > 0 một dòng, không có con thì một dòng "Không HSD" bằng tồn cha (chỉ khi hsd_filter=all). has_hsd bỏ dòng không HSD; sản phẩm không còn dòng nào thì bỏ. days_remaining tính theo wp_timezone ở máy chủ; ngày hiển thị d/m/Y. Nhóm hàng chiến lược từ global_product_sci_mapping + global_sci (nhãn "MÃ - Tên", thứ tự theo đường dẫn). Tồn max từ global_sku_stock_config của blog.
+
+Màn hình
+
+| Mục | Hành vi trang cũ |
+|---|---|
+| Đầu trang | Tiêu đề "Theo dõi sản phẩm", nút "Làm mới" (tải lại cả trang). |
+| Bộ lọc HSD | Ô chọn Tất cả / Có HSD → gọi lại máy chủ với hsd_filter. |
+| Làm mới ngay | Gọi lại máy chủ, giữ bộ lọc cột. |
+| Xóa bộ lọc cột | Xoá 6 ô lọc cột và mọi nhóm chiến lược đang chọn. |
+| Nhóm chiến lược | Nút chip "nhãn + số sản phẩm", chọn nhiều (khớp một trong các nhóm), xếp theo thứ tự nhóm rồi tên (vi). |
+| Dòng thông tin | "Cập nhật lúc HH:MM - dd/mm/yyyy"; chip Tổng SKU, Có theo dõi, Không theo dõi, Tổng hàng (tính trên dòng đang hiện); "N sản phẩm" hoặc "0 / Không có sản phẩm phù hợp". |
+| Bảng | 7 cột: #, SKU, Sản phẩm, Giá ("250.000 đ"), SL (tổng số lượng các dòng HSD + nút kính lúp mở chi tiết), Tồn max, HSD. |
+| Thứ tự mặc định | Có nhóm chiến lược trước, rồi thứ tự nhóm, rồi tên localeCompare 'vi' (trình duyệt xếp lại, không theo thứ tự strcasecmp của máy chủ). |
+| Ô HSD | Hiện ngày HSD sớm nhất; không có ngày thì chữ theo số ngày ("Chưa có date"). Màu: quá hạn hoặc ≤ 7 ngày đỏ, ≤ 15 ngày vàng, còn lại xanh; không HSD xám. |
+| Lọc cột | 6 ô, gõ là lọc sau 120 ms, chứa chuỗi, không phân biệt hoa thường, CÓ phân biệt dấu ("bot" không khớp "Bột"). Giá / SL / Tồn max khớp trên chữ đã định dạng ("45.000", "7,5"). HSD khớp trên "dd/mm/yyyy Còn N ngày" (cả khi quá hạn ghi "Còn -3"); sản phẩm không ngày khớp "Không HSD". |
+| Sắp xếp | pos-smart-grid: bấm tiêu đề tăng → giảm → bỏ; Giá theo số; HSD theo ngày (dòng không ngày lên đầu khi tăng). |
+| Chân bảng | pos-smart-grid tự cộng: # = số dòng, Giá cộng đơn giá (không có nghĩa nghiệp vụ), SL, Tồn max. |
+| Xuất Excel | pos-table-excel-tools: các dòng đang hiện, cột như bảng, chân bảng như trên; tệp thong-ke-san-pham-han-dung-dd-mm-yyyy.xlsx, sheet "Dữ liệu"; SKU giữ dạng chữ (giữ số 0 đầu), số thành số. |
+| Chi tiết | Hộp: loại (Có / Không theo dõi), tên, "X sản phẩm trên Y mốc HSD", mỗi mốc HSD cộng số lượng các lô cùng ngày, nhãn số ngày. Xếp theo số ngày nhưng ngày 0 bị coi là 99999 (lỗi `0 || 99999`). Đóng: nút Đóng, nền, Esc. |
+| Trạng thái | Đang tải: dòng "Đang tổng hợp dữ liệu sản phẩm..."; AJAX lỗi: dòng đỏ "Lỗi khi tải dữ liệu sản phẩm..."; success=false: "Không có sản phẩm phù hợp bộ lọc đang chọn." Không có trạng thái 403 riêng. |
+| Chung của layout | pos-column-resizer / smart-grid (kéo rộng cột, đặt lại cột), pos-mobile-subpage (bảng thành thẻ dưới 700px), pos-font-scale (cỡ chữ theo máy), pos-auto-reload (tải lại sau 120 phút), pos-tab-sync, modal đổi mật khẩu, Esc trong iframe đóng tab ngoài. Không có thao tác ghi. |
+
+Hàm PHP không thấy dùng: renderTypeCell, các hàm khai trùng hai lần trong JS inline (bản sau đè bản trước).
