@@ -40,7 +40,7 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/pos-gift-lots.js | MIGRATE | Ứng viên giao diện | 1 · assets/js/pos-tailwind.js:7 |
 | assets/js/pos-global-customer.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-htsoft-import.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
-| assets/js/pos-internal-transfers.js | MIGRATE | Ứng viên giao diện | — |
+| assets/js/pos-internal-transfers.js | REMOVE | React warehouse screen retained | Legacy loader and route verified |
 | assets/js/pos-keyboard.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-mobile-flow.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-mobile-stock-check.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
@@ -64,9 +64,9 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/pos-smart-grid.js | MIGRATE | Ứng viên giao diện | 2 · templates/front/partials/pos-layout-common.php:78, templates/front/partials/pos-layout-common.php:84 |
 | assets/js/pos-split-payment.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-tailwind.js:8, react/e2e/split.spec.ts:4, react/packages/pos-core/src/split.test.ts:4 |
 | assets/js/pos-stats-dashboard.js | MIGRATE | Ứng viên giao diện | 1 · react/src/features/overview/overview.ts:6 |
-| assets/js/pos-stock-max-new.js | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:509, react/src/features/thietLap/thietLap.ts:2 |
-| assets/js/pos-stock-max.js | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:497, react/src/features/thietLap/thietLap.ts:2 |
-| assets/js/pos-stock-report.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-mobile-stock-check.js:5, include/class-tmdpos-init.php:519, react/src/features/khoTonXuat/StockReportPage.tsx:25 |
+| assets/js/pos-stock-max-new.js | REMOVE | React warehouse screen retained | Legacy loader and route verified |
+| assets/js/pos-stock-max.js | REMOVE | React warehouse screen retained | Legacy loader and route verified |
+| assets/js/pos-stock-report.js | REMOVE | React warehouse screen retained | Legacy loader and route verified |
 | assets/js/pos-tab-sync.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:79 |
 | assets/js/pos-table-excel-tools.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:76 |
 | assets/js/pos-tailwind.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
@@ -459,3 +459,7 @@ Git history identifies the old POS PHP layout as the sole caller of TGS_POS_Mobi
 ## Retired PHP checkout JavaScript
 
 Nineteen checkout scripts were removed. The former PHP checkout was their only tracked script loader. Surviving references in backend code, template comments, and local sibling-plugin diagnostic scripts document old behavior. React feature and API code, shared assets still loaded by the PHP shell, and executable legacy-fixture files were kept. The four UNKNOWN paths still need external consumer and device evidence.
+
+## Retired warehouse assets
+
+The removed assets served PHP stock report, stock max and internal-transfer views replaced by React. The remaining React routes and WordPress handlers are preserved. The PHP script loader tracks the shared stock-max resources and the route test verifies internal-transfer links.

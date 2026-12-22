@@ -30,7 +30,7 @@ function check_loader($label, $positive, $enqueue)
         $path = wp_parse_url($scripts->registered[$handle]->src ?? '', PHP_URL_PATH);
         if (!is_string($path) || !str_starts_with($path, $pluginPath . 'assets/js/')) continue;
         $file = basename($path);
-        if (in_array($file, $unknown, true)) {
+        if (in_array($file, $unknown, true) || in_array($file, ['pos-stock-max.js', 'pos-stock-max-new.js', 'pos-stock-report.js'], true)) {
             throw new RuntimeException("$label enqueued $file");
         }
         $seenPositive = $seenPositive || $file === $positive;
@@ -44,7 +44,7 @@ $loader = (new ReflectionClass(Tmdpos_Init::class))->newInstanceWithoutConstruct
 $routes = [
     'pos' => 'pos-font-scale.js',
     'pos-stock-card' => 'pos-auto-reload.js',
-    'pos-stock-max-existing' => 'pos-stock-max.js',
+    'pos-stock-max-existing' => 'pos-auto-reload.js',
     'pos-vietinbank-transactions' => 'pos-vietinbank-transactions.js',
 ];
 foreach ($routes as $slug => $positive) {
