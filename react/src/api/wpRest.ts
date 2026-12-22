@@ -1,6 +1,6 @@
 // [2026-11-25 Võ Hoàng] Lời gọi REST WP (tgs-pos/v1) dùng chung cho các màn sau bán thay trang cũ (đóng góp)
 import { BOOT } from '@/infrastructure/posBoot'
-import { ApiError } from './client'
+import { ApiError, validRequestId } from './client'
 import type { components } from './schema'
 
 // REST của WP (namespace tgs-pos/v1): cookie đăng nhập + nonce `wp_rest` (trang vỏ truyền qua __POS_BOOT__), như cổng QR /
@@ -45,7 +45,7 @@ export async function wpRest<T>(path: string, o: WpRestOptions = {}): Promise<T>
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new ApiError(0, { code: 'NETWORK_ERROR', message: 'Không kết nối được website' }, sentRequestId)
   }
-  const requestId = res.headers.get('X-Request-Id') ?? sentRequestId
+  const requestId = validRequestId(res.headers.get('X-Request-Id')) ?? sentRequestId
   const json = (await res.json().catch(() => null)) as unknown
   if (!res.ok) {
     const e = (json ?? {}) as Partial<WpErrorBody>

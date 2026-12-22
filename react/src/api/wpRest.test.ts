@@ -21,7 +21,8 @@ it('keeps the correlation ID on malformed responses and rejects invalid IDs', as
   vi.stubGlobal('fetch', fetch)
 
   await expect(wpRest('/fixture')).rejects.toMatchObject({ code: 'GATEWAY_ERROR', requestId: 'wp.valid-1' })
-  await expect(wpRest('/fixture')).rejects.toMatchObject({ code: 'GATEWAY_ERROR', requestId: undefined })
+  const error = await wpRest('/fixture').catch(error => error)
+  expect(error).toMatchObject({ code: 'GATEWAY_ERROR', requestId: fetch.mock.calls[1]?.[1].headers['X-Request-Id'] })
 })
 
 it('sends a distinct request ID per call and preserves it when the response has no trace header', async () => {
