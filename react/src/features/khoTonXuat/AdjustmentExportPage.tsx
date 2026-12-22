@@ -19,7 +19,8 @@ import { useDirtyGuard } from '@/shared/overlay/useDirtyGuard'
 import { keepDialogFocus } from '@/shared/ui/docForm'
 import { lineUnits, stockInUnit, unitRatio, type LineUnit } from '@/shared/ui/lineUnits'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, EmptyRow, PageShell, Select } from '@/shared/ui/page'
 import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { adjDateTime, adjDetailSheetRows, adjListSheetRows, adjStatus, num } from './khoRows'
@@ -41,7 +42,6 @@ export default function AdjustmentExportPage() {
   const list = useAdjList(query)
   const [detailId, setDetailId] = useState<number | string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
-  const [exporting, setExporting] = useState(false)
   const pag = list.data?.pagination
   const rows = list.data?.rows ?? []
   const setFilter = (key: FilterKey) => (value: string) => {
@@ -49,8 +49,8 @@ export default function AdjustmentExportPage() {
     setPage(1)
   }
 
+  // Khoá bấm lặp bằng ExcelExportButton; lỗi tải trang danh sách vẫn báo đúng câu của máy chủ.
   async function exportAll() {
-    setExporting(true)
     try {
       const all: AdjRow[] = []
       for (let p = 1, last = 1; p <= last; p++) {
@@ -62,8 +62,6 @@ export default function AdjustmentExportPage() {
       await downloadXlsx(`danh-sach-xuat-dieu-chinh-${fileStamp()}.xlsx`, 'Xuất điều chỉnh', adjListSheetRows(all), [6, 26, 40, 14, 10, 10, 22])
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Không lấy được danh sách xuất điều chỉnh.')
-    } finally {
-      setExporting(false)
     }
   }
 
@@ -76,7 +74,7 @@ export default function AdjustmentExportPage() {
           <Button size="sm" onClick={() => setCreateOpen(true)}>
             <Plus /> Tạo phiếu mới
           </Button>
-          <ExportButton busy={exporting} onClick={() => void exportAll()} />
+          <ExcelExportButton hasRows emptyMessage="Không có phiếu nào để xuất." download={exportAll} />
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
         </>
       }
@@ -146,11 +144,7 @@ function DetailDialog({ poId, onClose }: { poId: number | string | null; onClose
 
   async function exportExcel() {
     if (!d) return
-    try {
-      await downloadXlsx(`${d.header.po_code || 'chi-tiet-xuat-dieu-chinh'}.xlsx`, 'Chi tiết', adjDetailSheetRows(d), [10, 16, 44, 10, 10])
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(`${d.header.po_code || 'chi-tiet-xuat-dieu-chinh'}.xlsx`, 'Chi tiết', adjDetailSheetRows(d), [10, 16, 44, 10, 10])
   }
 
   return (
@@ -172,7 +166,7 @@ function DetailDialog({ poId, onClose }: { poId: number | string | null; onClose
               <div className="md:col-span-2"><span className="font-semibold">Ghi chú:</span> {d.header.note || '-'}</div>
             </div>
             <div className="flex justify-end">
-              <ExportButton onClick={() => void exportExcel()} />
+              <ExcelExportButton hasRows={!!d} emptyMessage="Chưa tải xong chi tiết phiếu." download={exportExcel} />
             </div>
             <DataTable>
               <TableHeader>

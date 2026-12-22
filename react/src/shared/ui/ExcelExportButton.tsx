@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { ExportButton } from './actions'
 import { useSubmitGuard } from './useSubmitGuard'
@@ -6,9 +7,11 @@ type ExcelExportButtonProps = {
   hasRows: boolean
   emptyMessage: string
   download: () => Promise<void>
+  /** Chữ trên nút (mặc định "Xuất Excel"), vd "Xuất đầy đủ". */
+  children?: ReactNode
 }
 
-export function ExcelExportButton({ hasRows, emptyMessage, download }: ExcelExportButtonProps) {
+export function ExcelExportButton({ hasRows, emptyMessage, download, children }: ExcelExportButtonProps) {
   const { busy, run } = useSubmitGuard()
 
   function exportExcel() {
@@ -25,5 +28,9 @@ export function ExcelExportButton({ hasRows, emptyMessage, download }: ExcelExpo
     })
   }
 
-  return <ExportButton busy={busy} onClick={exportExcel} />
+  return (
+    <ExportButton busy={busy} onClick={exportExcel}>
+      {children}
+    </ExportButton>
+  )
 }

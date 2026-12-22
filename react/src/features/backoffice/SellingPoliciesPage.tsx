@@ -1,7 +1,6 @@
 // [2026-11-25 Võ Hoàng] Màn Chính sách bán hàng (thay pos-selling-policies.php): chương trình đang hiệu lực từ Core kế toán (đóng góp)
 import { useMemo, useState } from 'react'
 import { Check } from 'lucide-react'
-import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
 import { useCorePolicies, usePolicyRegistry } from '@/api/hooks/wpPages'
 import { useSession } from '@/api/session'
@@ -11,7 +10,8 @@ import { Input } from '@/components/ui/input'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, PageShell } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { policyNames, policyRow, policySheetRows, runningAt, searchPolicies, type PolicyRow } from './policyRows'
@@ -37,13 +37,9 @@ export default function SellingPoliciesPage() {
   const all = useMemo(() => (list.data?.items ?? []).filter((p) => runningAt(p, at)).map((p) => policyRow(p, names)), [list.data, names, at])
   const rows = useMemo(() => searchPolicies(all, q), [all, q])
 
+  // Xuất Excel qua ExcelExportButton: khoá bấm lặp trong lúc tạo tệp, báo khi không có dòng, báo lỗi chung khi hỏng.
   async function exportExcel() {
-    if (!rows.length) return void toast.info('Không có chính sách nào để xuất.')
-    try {
-      await downloadXlsx(`chinh-sach-ban-hang-${at}-${fileStamp()}.xlsx`, 'Chính sách', policySheetRows(rows), [5, 18, 36, 44, 30, 9, 9, 9, 9, 13, 22, 22, 5])
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(`chinh-sach-ban-hang-${at}-${fileStamp()}.xlsx`, 'Chính sách', policySheetRows(rows), [5, 18, 36, 44, 30, 9, 9, 9, 9, 13, 22, 22, 5])
   }
 
   return (
@@ -58,7 +54,7 @@ export default function SellingPoliciesPage() {
       actions={
         <>
           <RefreshButton fetching={list.isFetching || registry.isFetching} onClick={() => void Promise.all([list.refetch(), registry.refetch()])} />
-          <ExportButton onClick={() => void exportExcel()} />
+          <ExcelExportButton hasRows={rows.length > 0} emptyMessage="Không có chính sách nào để xuất." download={exportExcel} />
         </>
       }
       filters={

@@ -23,7 +23,8 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/compon
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, DateRange, EmptyRow, PageShell, Section, Stat } from '@/shared/ui/page'
 import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { useDirtyGuard } from '@/shared/overlay/useDirtyGuard'
@@ -57,18 +58,15 @@ export default function CashFundPage() {
     setRange(fixRange(from, to))
   }
 
+  // Xuất Excel qua ExcelExportButton: khoá bấm lặp trong lúc tạo tệp, báo khi không có dòng, báo lỗi chung khi hỏng.
   async function exportExcel() {
     if (!s) return
-    try {
-      await downloadXlsx(
-        `so-quy-${s.from.replace(/-/g, '')}-${s.to.replace(/-/g, '')}-${fileStamp()}.xlsx`,
-        'Sổ quỹ',
-        fundSheetRows(s, s.shop_name ?? ''),
-        [14, 16, 18, 16, 16, 18, 16, 16],
-      )
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(
+      `so-quy-${s.from.replace(/-/g, '')}-${s.to.replace(/-/g, '')}-${fileStamp()}.xlsx`,
+      'Sổ quỹ',
+      fundSheetRows(s, s.shop_name ?? ''),
+      [14, 16, 18, 16, 16, 18, 16, 16],
+    )
   }
 
   return (
@@ -93,7 +91,7 @@ export default function CashFundPage() {
               <Plus /> Ghi sổ quỹ
             </Button>
           )}
-          <ExportButton onClick={() => void exportExcel()} />
+          <ExcelExportButton hasRows={!!s} emptyMessage="Chưa có số liệu sổ quỹ để xuất." download={exportExcel} />
           {!quyReady() && (
             <Button size="sm" variant="outline" onClick={() => setSettingsOpen(true)} disabled={!s}>
               <Settings /> Cài đặt

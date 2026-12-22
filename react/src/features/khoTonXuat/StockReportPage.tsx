@@ -15,7 +15,8 @@ import { filterByColumns, type ColumnFilters } from '@/shared/table/columnFilter
 import { GridSortHeader } from '@/shared/table/GridSortHeader'
 import { sortRows, useGridSort } from '@/shared/table/grid'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, DateRange, EmptyRow, PageShell, Select } from '@/shared/ui/page'
 import { GroupSidebar, ReportSplitLayout } from '@/shared/ui/reportLayout'
 import { PageState } from '@/shared/ui/states'
@@ -121,12 +122,7 @@ export default function StockReportPage() {
   }
 
   async function exportFull() {
-    if (!rows.length) return void toast.info('Không có dòng nào để xuất.')
-    try {
-      await downloadXlsx(`bao-cao-ton-kho-${fileStamp()}.xlsx`, 'Tồn kho', stockSheetRows(rows), [6, 14, 40, ...(byKho ? [24] : []), 16, 12, 24, 12, 14, 10, 10, 10, 8])
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(`bao-cao-ton-kho-${fileStamp()}.xlsx`, 'Tồn kho', stockSheetRows(rows), [6, 14, 40, ...(byKho ? [24] : []), 16, 12, 24, 12, 14, 10, 10, 10, 8])
   }
 
   return (
@@ -142,7 +138,9 @@ export default function StockReportPage() {
             title="Danh sách kiểm TOÀN BỘ mã của cửa hàng: lấy tồn mới nhất">
             <ListChecks /> {busy === 'stocktake' ? 'Đang lấy tồn mới nhất…' : 'Kiểm tổng cửa hàng'}
           </Button>
-          <ExportButton onClick={() => void exportFull()}>Xuất đầy đủ</ExportButton>
+          <ExcelExportButton hasRows={rows.length > 0} emptyMessage="Không có dòng nào để xuất." download={exportFull}>
+            Xuất đầy đủ
+          </ExcelExportButton>
           <RefreshButton fetching={report.isFetching} onClick={() => void report.refetch()} />
         </>
       }
