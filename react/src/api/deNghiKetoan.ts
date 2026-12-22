@@ -74,6 +74,15 @@ const toRow = (p: Phieu): TransferRequestRow => ({
 const has = (v: unknown, needle?: string) => !needle?.trim() || String(v ?? '').toLowerCase().includes(needle.trim().toLowerCase())
 
 /** Đề nghị shop là bên gửi hoặc bên nhận (như máy bán cũ); lọc cột + chia trang 50 ở máy. */
+// [2026-12-17 10:00 AM Võ Hoàng] NGHIEM-THU — NT-BH-131: lô đang còn tồn ở kho xuất của shop, hạn gần trước (nút Chọn lô; lô đầu = lô tự lấy) (đóng góp)
+export type LoTon = { lotNo: string; expDate: string | null; qty: number }
+export async function dnLots(skus: readonly string[], signal?: AbortSignal): Promise<Map<string, LoTon[]>> {
+  const list = [...new Set(skus.filter(Boolean))]
+  if (!list.length) return new Map()
+  const items = (await request<{ items: { sku: string; lots: LoTon[] }[] }>(`${M}/lo`, { query: { branchCode: branch(), skus: list.join(',') }, signal })).data.items
+  return new Map(items.map((x) => [x.sku, x.lots]))
+}
+
 export async function dnList(q: TransferRequestQuery, signal?: AbortSignal): Promise<TransferRequestList> {
   const query = { branchCodes: branch(), side: 'both', from: q.created_from || undefined, to: q.created_to || undefined, status: q.status || undefined }
   const res = await request<{ items: Phieu[] }>(`${M}/phieu`, { query, signal })

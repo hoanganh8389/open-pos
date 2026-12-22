@@ -4,7 +4,7 @@ import { useStock } from '@/api/hooks'
 import type { Product } from '@/api/types'
 import { buildCatalogIndex, findExact, searchCatalog } from '@/features/catalog/searchCatalog'
 import { useCatalog } from '@/features/catalog/useCatalog'
-import { zSuffix } from '@/features/cart/stockZ'
+import { STOCK_HINT, zSuffix } from '@/features/cart/stockZ'
 import { PosButton, PosInput, PosTable, PosTableEmptyCell } from '@/shared/ui/pos'
 
 // Ô "Tìm sản phẩm" giống màn POS cũ (pos-compact-searchbox + bảng gợi ý pos-compact-search-dropdown): bảng 7 cột STT / Mã hàng /
@@ -113,7 +113,7 @@ export function LegacyProductSearch({ onSelect, onNotFound, disabled, ref }: Pro
                 <th data-search-key="sku">Mã hàng</th>
                 <th data-search-key="name">Tên SP</th>
                 <th data-search-key="unit">Đơn vị</th>
-                <th data-search-key="stock">Tồn</th>
+                <th data-search-key="stock" title={STOCK_HINT}>Tồn kho bán</th>
                 <th data-search-key="price">Đơn giá</th>
                 <th data-search-key="note">Ghi chú</th>
               </tr>

@@ -118,7 +118,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
     // NT-BH-108: mất mạng không ghi nợ (máy chủ phải kiểm công tắc + khách; đơn gửi bù bị từ chối thì hàng đã đưa mà sổ không ghi nợ).
     if (fallback && (rawPayment.mode === 'cash' || rawPayment.mode === 'split') && (rawPayment.debt ?? 0) > 0) return void toast.error('Chế độ dự phòng: không ghi nợ được — khách trả đủ hoặc chờ có mạng.')
     // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: mất mạng không thu ship thu hộ (máy chủ phải kiểm công tắc, tách phiếu thu riêng) (đóng góp)
-    if (fallback && shipCollectAmount(tab, data.features?.shipCollect === true) > 0) return void toast.error('Chế độ dự phòng: không thu tiền ship thu hộ được — chọn "Shop trả ship" hoặc chờ có mạng.')
+    if (fallback && shipCollectAmount(tab, false) > 0) return void toast.error('Chế độ dự phòng: không thu tiền ship thu hộ được — chọn "Shop trả ship" hoặc chờ có mạng.')
     if (fallback && vouchers.length) return void toast.error('Chế độ dự phòng: không dùng voucher được (máy chủ phải kiểm mã) — bỏ voucher rồi thanh toán.')
     // [2026-12-01 01:35 PM Võ Hoàng] NT-BH-077 (chốt câu 3): lúc mất mạng không đổi điểm / không dùng voucher đổi điểm.
     if (fallback && (tab.loyaltyRedeem?.length || tab.promo?.vouchers?.some((v) => tab.promo?.coupons.includes(v.code)))) {
@@ -138,8 +138,9 @@ export function useCheckout(nameOf: (sku: string) => string) {
         businessDate: localBusinessDate(),
         giftWarehouse: data.warehouses?.gift ?? null,
         ...(data.saleSources[0] ? { saleSource: data.saleSources[0].code } : {}),
-        shipCollect: data.features?.shipCollect === true,
-        invoiceHold: data.features?.invoiceHold === true,
+        // [2026-12-16 02:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-129: main không thu ship tại quầy, không còn nút Hoá đơn nháp (người mua điền ở màn Khách xuất hoá đơn sau thanh toán)
+        shipCollect: false,
+        invoiceHold: false,
       },
       payment,
       priced,

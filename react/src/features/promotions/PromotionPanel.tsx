@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { isLocked, type InvoiceTab } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
 import { addCouponCode } from './coupons'
+import { khachBatBuocText } from './khachBatBuoc'
 import { cn } from '@/lib/utils'
 
 // Khung khuyến mãi của hoá đơn (thay modal khuyến mãi của POS cũ): mỗi dòng chọn một ô tick, khoá kèm lý do (hết quà /
@@ -112,6 +113,8 @@ export function PromotionPanel({ tab, outcome, loading, coreApplied, pendingChoi
             <li key={a.key} className="rounded-md border border-primary/50 bg-primary/5 p-2">
               <span className="block font-medium">{a.key}</span>
               <span className="block text-muted-foreground">{a.explain}</span>
+              {/* NT-BH-133: chương trình bắt buộc thông tin khách */}
+              {a.requireCustomer?.length ? <span className="block text-amber-700">Bắt buộc thông tin khách: {khachBatBuocText(a.requireCustomer)}</span> : null}
             </li>
           ))}
         </ul>

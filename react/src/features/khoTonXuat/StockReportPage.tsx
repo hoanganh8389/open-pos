@@ -1,4 +1,6 @@
 // [2026-11-25 Võ Hoàng] Màn Báo cáo tồn kho (thay pos-stock-report.php, số liệu sổ kho website như trang cũ) (đóng góp)
+// [2026-12-17 Võ Hoàng] Tách theo kho (chốt 17/12, cách A): mỗi mã × kho một dòng, cột Kho + ô chọn kho; tồn max / SL cần nhập chỉ ở
+//   dòng kho bán. Không đọc được danh sách kho thì như cũ (cả chi nhánh, không cột Kho) (đóng góp)
 import { useMemo, useState } from 'react'
 import { ClipboardCheck, ListChecks } from 'lucide-react'
 import { toast } from 'sonner'
@@ -14,13 +16,14 @@ import { GridSortHeader } from '@/shared/table/GridSortHeader'
 import { sortRows, useGridSort } from '@/shared/table/grid'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
-import { DataTable, DateRange, EmptyRow, PageShell } from '@/shared/ui/page'
+import { DataTable, DateRange, EmptyRow, PageShell, Select } from '@/shared/ui/page'
 import { GroupSidebar, ReportSplitLayout } from '@/shared/ui/reportLayout'
 import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
 import { ketoanLedgerReady } from '@/api/soKhoKetoan'
+import { sortBySkuKho } from '@/api/khoTheoKho'
 import {
-  STOCK_FILTER_COLUMNS, filterStock, groupOptions, money, num, optNum, rangeLabel, specialFileName, specialSheetRows,
+  STOCK_FILTER_COLUMNS, filterStock, groupOptions, hasKho, khoText, money, num, optNum, rangeLabel, specialFileName, specialSheetRows,
   stockSheetRows, stockTotals,
 } from './khoRows'
 
@@ -33,6 +36,7 @@ import {
 const sortColumns = [
   { key: 'sku', value: (r: StockRow) => r.sku },
   { key: 'name', value: (r: StockRow) => r.name },
+  { key: 'kho', value: (r: StockRow) => `${r.kho ?? ''} ${r.kho_ten ?? ''}` },
   { key: 'alias', value: (r: StockRow) => r.alias ?? '' },
   { key: 'qty', value: (r: StockRow) => Number(r.qty) },
   { key: 'price', value: (r: StockRow) => r.price ?? '' },
@@ -52,14 +56,21 @@ export default function StockReportPage() {
   const [special, setSpecial] = useState<Special | null>(null)
   const [busy, setBusy] = useState<'special' | 'stocktake' | null>(null)
   const [cols, setCols] = useState<ColumnFilters>({})
+  const [kho, setKho] = useState('')
 
   const { sort, onSort } = useGridSort()
-  const all = useMemo(() => report.data?.rows ?? [], [report.data])
+  const khos = report.data?.khos ?? []
+  const all = useMemo(() => {
+    const r = report.data?.rows ?? []
+    return hasKho(r) ? sortBySkuKho(r, report.data?.khos) : r
+  }, [report.data])
+  const byKho = hasKho(all)
+  const extra = byKho ? 1 : 0
   const options = useMemo(() => groupOptions(all), [all])
   const chosen = useMemo(() => groups.filter((g) => options.some((o) => o.name === g)), [groups, options])
   const rows = useMemo(
-    () => sortRows(filterByColumns(filterStock(all, chosen, special?.items ?? null), STOCK_FILTER_COLUMNS, cols), sortColumns, sort),
-    [all, chosen, special, cols, sort],
+    () => sortRows(filterByColumns(filterStock(kho ? all.filter((r) => r.kho === kho) : all, chosen, special?.items ?? null), STOCK_FILTER_COLUMNS, cols), sortColumns, sort),
+    [all, kho, chosen, special, cols, sort],
   )
   const totals = useMemo(() => stockTotals(rows), [rows])
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
@@ -95,12 +106,13 @@ export default function StockReportPage() {
       }
       const next = { items, from: moved.from || from, to: moved.to || to }
       setSpecial(next)
-      const shown = filterStock(fresh.data.rows, chosen, items)
+      const freshRows = hasKho(fresh.data.rows) ? sortBySkuKho(fresh.data.rows, fresh.data.khos) : fresh.data.rows
+      const shown = filterStock(kho ? freshRows.filter((r) => r.kho === kho) : freshRows, chosen, items)
       if (!shown.length) {
         toast.info('Không có mã nào để xuất (kiểm tra lại bộ lọc nhóm hàng).')
         return
       }
-      await downloadXlsx(specialFileName(next.from, next.to), 'Kiểm đặc biệt', specialSheetRows(shown, items, next.from, next.to), [6, 14, 44, 16, 26, 36, 16])
+      await downloadXlsx(specialFileName(next.from, next.to), 'Kiểm đặc biệt', specialSheetRows(shown, items, next.from, next.to), [6, 14, 44, ...(hasKho(shown) ? [24] : []), 16, 26, 36, 16])
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Không lấy được mã phát sinh.')
     } finally {
@@ -111,7 +123,7 @@ export default function StockReportPage() {
   async function exportFull() {
     if (!rows.length) return void toast.info('Không có dòng nào để xuất.')
     try {
-      await downloadXlsx(`bao-cao-ton-kho-${fileStamp()}.xlsx`, 'Tồn kho', stockSheetRows(rows), [6, 14, 40, 16, 12, 24, 12, 14, 10, 10, 10, 8])
+      await downloadXlsx(`bao-cao-ton-kho-${fileStamp()}.xlsx`, 'Tồn kho', stockSheetRows(rows), [6, 14, 40, ...(byKho ? [24] : []), 16, 12, 24, 12, 14, 10, 10, 10, 8])
     } catch {
       toast.error('Không xuất được Excel.')
     }
@@ -142,8 +154,19 @@ export default function StockReportPage() {
             title="Lọc bảng + xuất Excel danh sách kiểm: chỉ các mã có nhập / xuất / điều chỉnh trong kỳ">
             <ClipboardCheck /> {busy === 'special' ? 'Đang lấy tồn mới nhất…' : 'Kiểm đặc biệt'}
           </Button>
+          {byKho && (
+            <label className="flex items-center gap-2 text-sm">
+              Kho
+              <Select aria-label="Chọn kho" value={kho} onChange={(e) => setKho(e.target.value)}>
+                <option value="">Tất cả kho</option>
+                {khos.map((w) => (
+                  <option key={w.code} value={w.code}>{khoText({ kho: w.code, kho_ten: all.find((r) => r.kho === w.code)?.kho_ten ?? w.name })}</option>
+                ))}
+              </Select>
+            </label>
+          )}
           <Badge variant="secondary" className="ml-auto">
-            {report.isError && !report.data ? 'Lỗi tải dữ liệu' : `${rows.length.toLocaleString('vi-VN')} mặt hàng`}
+            {report.isError && !report.data ? 'Lỗi tải dữ liệu' : `${new Set(rows.map((r) => r.sku)).size.toLocaleString('vi-VN')} mặt hàng`}
           </Badge>
         </>
       }
@@ -191,6 +214,7 @@ export default function StockReportPage() {
                 <TableHead className="w-12 text-right">STT</TableHead>
                 <GridSortHeader column="sku" sort={sort} onSort={onSort}>Mã hàng</GridSortHeader>
                 <GridSortHeader column="name" sort={sort} onSort={onSort}>Tên hàng</GridSortHeader>
+                {byKho && <GridSortHeader column="kho" sort={sort} onSort={onSort} title="Kho bán = kho màn bán hàng trừ tồn; kho khuyến mại = hàng quà tặng">Kho</GridSortHeader>}
                 <GridSortHeader column="alias" sort={sort} onSort={onSort}>Alias</GridSortHeader>
                 <GridSortHeader column="qty" sort={sort} onSort={onSort} className="text-right" title="Tồn tính theo đơn vị NHỎ NHẤT (hộp, lon, gói…) — cùng đơn vị với cột ĐVT CB">Số lượng (ĐVT nhỏ nhất)</GridSortHeader>
                 <TableHead title="Tồn quy ra đơn vị BÁN chính — phần không đủ 1 đơn vị bán ghi là lẻ theo đơn vị nhỏ nhất">SL theo ĐVT bán</TableHead>
@@ -205,18 +229,20 @@ export default function StockReportPage() {
                 <TableHead />
                 <TableHead><ColumnFilterInput label="Lọc mã hàng" value={cols.sku} onChange={setCol('sku')} /></TableHead>
                 <TableHead><ColumnFilterInput label="Lọc tên hàng" value={cols.name} onChange={setCol('name')} /></TableHead>
+                {byKho && <TableHead><ColumnFilterInput label="Lọc kho" value={cols.kho} onChange={setCol('kho')} /></TableHead>}
                 <TableHead><ColumnFilterInput label="Lọc alias" value={cols.alias} onChange={setCol('alias')} /></TableHead>
                 <TableHead colSpan={6} />
                 <TableHead><ColumnFilterInput label="Lọc ĐVT" value={cols.unit} onChange={setCol('unit')} /></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.length === 0 && <EmptyRow colSpan={11}>Không có dữ liệu tồn kho.</EmptyRow>}
+              {rows.length === 0 && <EmptyRow colSpan={11 + extra}>Không có dữ liệu tồn kho.</EmptyRow>}
               {rows.map((r, i) => (
-                <TableRow key={r.sku}>
+                <TableRow key={`${r.sku}|${r.kho ?? ''}`}>
                   <TableCell className="text-right text-muted-foreground">{i + 1}</TableCell>
                   <TableCell className="font-medium">{r.sku}</TableCell>
                   <TableCell>{r.name}</TableCell>
+                  {byKho && <TableCell className="whitespace-nowrap">{khoText(r)}</TableCell>}
                   <TableCell className="text-muted-foreground">{r.alias}</TableCell>
                   <TableCell className="text-right font-semibold">{num(r.qty)}</TableCell>
                   <TableCell title={r.sale_qty_text}><SaleQty row={r} /></TableCell>
@@ -231,7 +257,7 @@ export default function StockReportPage() {
             {rows.length > 0 && (
               <TableFooter>
                 <TableRow>
-                  <TableCell colSpan={4}>Tổng cộng</TableCell>
+                  <TableCell colSpan={4 + extra}>{kho ? 'Tổng cộng (kho đang chọn)' : 'Tổng cộng'}</TableCell>
                   <TableCell className="text-right">{num(totals.qty)}</TableCell>
                   <TableCell colSpan={2} />
                   <TableCell className="text-right">{num(totals.transit)}</TableCell>

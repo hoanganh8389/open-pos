@@ -62,8 +62,8 @@ it('stock card opened from a legacy tab link reads its SKU and dates from that t
   page(<PageTabHost />, '/?sku=100021001&from=2020-01-01&to=2020-01-02')
   act(() => void pageTabs.open('Stock card', '/pos-stock-card?sku=160219002&from=2026-11-24&to=2026-11-25'))
   expect(await screen.findByText('Đã chọn: 160219002')).toBeTruthy()
-  expect(screen.getByLabelText('Từ ngày')).toHaveValue('2026-11-24')
-  expect(screen.getByLabelText('Đến ngày')).toHaveValue('2026-11-25')
+  expect(screen.getByLabelText('Từ ngày')).toHaveValue('24/11/2026')
+  expect(screen.getByLabelText('Đến ngày')).toHaveValue('25/11/2026')
   expect(await screen.findByText('BT-CN01-10001')).toBeTruthy()
 })
 
@@ -154,8 +154,8 @@ describe('Thẻ kho chi tiết', () => {
   it('mở từ sổ kho: tải ngay mã đã chọn, bấm dòng xem phiếu', async () => {
     stockCardTarget.set('100021001', { from: '2026-11-24', to: '2026-11-25' })
     page(<StockCardPage />)
-    expect(screen.getByLabelText('Từ ngày')).toHaveValue('2026-11-24')
-    expect(screen.getByLabelText('Đến ngày')).toHaveValue('2026-11-25')
+    expect(screen.getByLabelText('Từ ngày')).toHaveValue('24/11/2026')
+    expect(screen.getByLabelText('Đến ngày')).toHaveValue('25/11/2026')
     expect(await screen.findByText('Tồn đầu kỳ')).toBeTruthy()
     expect(screen.getByText('Xuất điều chỉnh · XSD1')).toBeTruthy()
     fireEvent.click(screen.getByText('BT-CN01-10001'))

@@ -2,6 +2,7 @@
 import { CORE_BASE, KETOAN_MODULE, request } from './client'
 import { useSession } from './session'
 import type { LedgerReport, LedgerRow, Range } from './khoTonXuat'
+import { khoLabel, mh24ByWarehouse } from './khoTheoKho'
 
 // Shop chạy POS React: kho thật nằm ở kế toán (mua, chuyển kho, điều chỉnh, kiểm kê lập ở kế toán không còn đi qua sổ website),
 // nên sổ kho website (local_ledger) thiếu / lệch. Màn đọc đúng báo cáo MH24 "Sổ kho theo mặt hàng" của kế toán:
@@ -28,8 +29,9 @@ export type Mh24Row = {
 export type Mh24Report = { from: string; to: string; rows: Mh24Row[] }
 
 /** Dòng MH24 → dòng màn POS (cùng 11 cột số, cùng công thức tồn cuối). */
-export function fromMh24(r: Mh24Row): LedgerRow {
+export function fromMh24(r: Mh24Row & { kho?: string }): LedgerRow {
   return {
+    ...(r.kho ? { kho: r.kho } : {}),
     sku: r.sku,
     ten: r.name,
     dvt: r.unit,
@@ -56,6 +58,9 @@ export const ketoanLedgerReady = () => KETOAN_MODULE && !!useSession.getState().
 
 export async function ketoanLedger(r: Range, signal?: AbortSignal): Promise<LedgerReport> {
   const branchCode = useSession.getState().branchCode ?? ''
+  // [2026-12-17 Võ Hoàng] Tách theo kho (mỗi mã × kho một dòng); không đọc được danh sách kho → cả chi nhánh như trước (đóng góp)
+  const byKho = await mh24ByWarehouse(r, signal)
+  if (byKho) return { from: r.from, to: r.to, shop: branchCode, rows: byKho.rows.map((m) => ({ ...fromMh24(m), kho_ten: khoLabel(byKho.warehouses, m.kho) })), khos: byKho.warehouses }
   const res = await request<Mh24Report>('/purchase/stock-ledger', {
     base: CORE_BASE,
     signal,

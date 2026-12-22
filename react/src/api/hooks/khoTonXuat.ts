@@ -1,6 +1,8 @@
 // [2026-11-25 Võ Hoàng] Hook của 4 màn kho: báo cáo tồn kho, sổ kho theo mặt hàng, thẻ kho chi tiết, phiếu xuất điều chỉnh (đóng góp)
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { khoTonXuat, type AdjDraft, type AdjListQuery, type Range } from '../khoTonXuat'
+import { ketoanCardByWarehouse } from '../khoKetoan'
+import { ketoanLedgerReady } from '../soKhoKetoan'
 
 // Khoá truy vấn bắt đầu bằng 'kho' — mở lại tab thì PageTabHost làm mới (TAB_DATA), như màn cũ tải lại khi quay về tab.
 
@@ -24,6 +26,17 @@ export function useStockCard(q: Range & { sku: string }) {
     queryKey: ['kho', 'stock-card', q],
     queryFn: ({ signal }) => khoTonXuat.stockCard(q, signal),
     enabled: !!q.sku && !!q.from && !!q.to,
+    placeholderData: keepPreviousData,
+    retry: false,
+  })
+}
+
+/** [2026-12-17 Võ Hoàng] Thẻ kho: tồn đầu / cuối kỳ của mã tách theo kho (chỉ khi nối kế toán; null = không tách được) (đóng góp) */
+export function useCardByWarehouse(q: Range & { sku: string }) {
+  return useQuery({
+    queryKey: ['kho', 'stock-card-by-kho', q],
+    queryFn: ({ signal }) => ketoanCardByWarehouse(q, signal),
+    enabled: ketoanLedgerReady() && !!q.sku && !!q.from && !!q.to,
     placeholderData: keepPreviousData,
     retry: false,
   })

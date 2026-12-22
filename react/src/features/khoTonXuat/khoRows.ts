@@ -35,12 +35,18 @@ export type GroupOption = { name: string; path: string; count: number; order: nu
 /** Nhóm hàng chiến lược có trong dữ liệu, xếp theo thứ tự nhóm rồi tên (như buildGroupOptions của trang cũ). */
 export function groupOptions(rows: readonly StockRow[]): GroupOption[] {
   const map = new Map<string, GroupOption>()
+  // [2026-12-17 Võ Hoàng] Báo cáo tách theo kho: một mã có thể nhiều dòng — đếm MÃ, không đếm dòng (đóng góp)
+  const seen = new Set<string>()
   for (const r of rows) {
     for (const name of r.strategic_groups ?? []) {
       if (!name) continue
       const order = Number.isFinite(r.strategic_sort_order) ? Number(r.strategic_sort_order) : Number.MAX_SAFE_INTEGER
       const g = map.get(name) ?? { name, path: r.strategic_group_path ?? '', count: 0, order }
-      g.count += 1
+      const key = `${name}\u0000${r.sku}`
+      if (!seen.has(key)) {
+        seen.add(key)
+        g.count += 1
+      }
       g.order = Math.min(g.order, order)
       map.set(name, g)
     }
@@ -62,7 +68,13 @@ export const STOCK_FILTER_COLUMNS: FilterColumn<StockRow>[] = [
   { key: 'name', value: (r) => r.name },
   { key: 'alias', value: (r) => r.alias ?? '' },
   { key: 'unit', value: (r) => r.unit },
+  { key: 'kho', value: (r) => `${r.kho ?? ''} ${r.kho_ten ?? ''}` },
 ]
+
+/** [2026-12-17 Võ Hoàng] Có dòng nào mang mã kho (báo cáo tách theo kho) — có thì hiện / xuất cột Kho (đóng góp) */
+export const hasKho = (rows: readonly { kho?: string }[]) => rows.some((r) => !!r.kho)
+/** Ô Kho: "Kho bán (CN02-K1)". */
+export const khoText = (r: { kho?: string; kho_ten?: string }) => (r.kho ? (r.kho_ten && r.kho_ten !== r.kho ? `${r.kho_ten} (${r.kho})` : r.kho) : '')
 
 export function stockTotals(rows: readonly StockRow[]) {
   const t = { qty: 0, amount: 0, transit: 0, max: 0, need: 0 }
@@ -78,10 +90,11 @@ export function stockTotals(rows: readonly StockRow[]) {
 
 /** "Xuất đầy đủ": mọi cột của bảng đang hiện. */
 export function stockSheetRows(rows: readonly StockRow[]): SheetCell[][] {
+  const k = hasKho(rows)
   return [
-    ['STT', 'Mã hàng', 'Tên hàng', 'Alias', 'Số lượng (ĐVT nhỏ nhất)', 'SL theo ĐVT bán', 'Giá bán', 'SL đi đường', 'Tồn max', 'SL cần nhập', 'ĐVT CB'],
+    ['STT', 'Mã hàng', 'Tên hàng', ...(k ? ['Kho'] : []), 'Alias', 'Số lượng (ĐVT nhỏ nhất)', 'SL theo ĐVT bán', 'Giá bán', 'SL đi đường', 'Tồn max', 'SL cần nhập', 'ĐVT CB'],
     ...rows.map((r, i) => [
-      i + 1, String(r.sku), r.name, r.alias ?? '', Number(r.qty) || 0, r.sale_qty_text ?? '', Number(r.price) || 0,
+      i + 1, String(r.sku), r.name, ...(k ? [khoText(r)] : []), r.alias ?? '', Number(r.qty) || 0, r.sale_qty_text ?? '', Number(r.price) || 0,
       r.in_transit === undefined ? '' : Number(r.in_transit) || 0, r.max ?? '', r.need ?? '', r.unit,
     ]),
   ]
@@ -89,10 +102,11 @@ export function stockSheetRows(rows: readonly StockRow[]): SheetCell[][] {
 
 /** Excel "Kiểm đặc biệt": chỉ mã có phát sinh + phát sinh gì + cột ghi SL kiểm thực tế (như exportSpecial của trang cũ). */
 export function specialSheetRows(rows: readonly StockRow[], special: Record<string, MovedItem>, from: string, to: string): SheetCell[][] {
+  const k = hasKho(rows)
   return [
     [`KIỂM ĐẶC BIỆT — mã có phát sinh ở sổ kho ${rangeLabel(from, to)}`],
-    ['STT', 'Mã hàng', 'Tên hàng', 'SL (ĐVT nhỏ nhất)', 'SL theo ĐVT bán', 'Phát sinh trong kỳ', 'SL kiểm thực tế'],
-    ...rows.map((r, i) => [i + 1, String(r.sku), r.name, Number(r.qty) || 0, r.sale_qty_text ?? '', special[String(r.sku)]?.summary ?? '', '']),
+    ['STT', 'Mã hàng', 'Tên hàng', ...(k ? ['Kho'] : []), 'SL (ĐVT nhỏ nhất)', 'SL theo ĐVT bán', 'Phát sinh trong kỳ', 'SL kiểm thực tế'],
+    ...rows.map((r, i) => [i + 1, String(r.sku), r.name, ...(k ? [khoText(r)] : []), Number(r.qty) || 0, r.sale_qty_text ?? '', special[String(r.sku)]?.summary ?? '', '']),
   ]
 }
 
@@ -122,6 +136,7 @@ export const LEDGER_FILTER_COLUMNS: FilterColumn<LedgerRow>[] = [
   { key: 'sku', value: (r) => r.sku },
   { key: 'ten', value: (r) => r.ten },
   { key: 'dvt', value: (r) => r.dvt },
+  { key: 'kho', value: (r) => `${r.kho ?? ''} ${r.kho_ten ?? ''}` },
 ]
 
 const skuCollator = new Intl.Collator('vi', { numeric: false, sensitivity: 'base' })
@@ -135,9 +150,10 @@ export function ledgerTotals(rows: readonly LedgerRow[]): Record<LedgerNumKey, n
 }
 
 export function ledgerSheetRows(rows: readonly LedgerRow[]): SheetCell[][] {
+  const k = hasKho(rows)
   return [
-    ['STT', 'Mã hàng', 'Tên hàng', ...LEDGER_COLUMNS.map((c) => c.label), 'ĐVT CB'],
-    ...rows.map((r, i) => [i + 1, String(r.sku), r.ten, ...LEDGER_COLUMNS.map((c) => Number(r[c.key]) || 0), r.dvt]),
+    ['STT', 'Mã hàng', 'Tên hàng', ...(k ? ['Kho'] : []), ...LEDGER_COLUMNS.map((c) => c.label), 'ĐVT CB'],
+    ...rows.map((r, i) => [i + 1, String(r.sku), r.ten, ...(k ? [khoText(r)] : []), ...LEDGER_COLUMNS.map((c) => Number(r[c.key]) || 0), r.dvt]),
   ]
 }
 

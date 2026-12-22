@@ -6,14 +6,14 @@ import { khoTonXuat, type AdjListQuery, type AdjRow, type AdjUnit } from '@/api/
 import { useAdjContext, useAdjCreate, useAdjDetail, useAdjList, useAdjProducts } from '@/api/hooks/khoTonXuat'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { LineHeadCells, UnitCell } from '@/shared/ui/LineUnitCells'
 // [2026-12-03 Võ Hoàng] form chung với Tạo phiếu đề nghị điều chuyển (đóng góp)
-import { DocField, DocFormLayout, ReadOnlyInput } from '@/shared/ui/DocFormLayout'
+import { DocField, DocFormFooter, DocFormLayout, DocLinesTable, ReadOnlyInput } from '@/shared/ui/DocFormLayout'
 import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { keepDialogFocus } from '@/shared/ui/docForm'
 import { lineUnits, stockInUnit, unitRatio, type LineUnit } from '@/shared/ui/lineUnits'
@@ -270,7 +270,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(o) => !o && !isPending() && onClose()}>
       {/* [2026-12-03 Võ Hoàng] mở hộp không tự đặt con trỏ vào ô đầu (ô Mã phiếu chỉ đọc) — như form đề nghị điều chuyển (đóng góp) */}
-      <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-6xl" aria-describedby={undefined} onOpenAutoFocus={keepDialogFocus}>
+      <DialogContent className="max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-auto sm:max-w-6xl" aria-describedby={undefined} onOpenAutoFocus={keepDialogFocus}>
         <DialogHeader>
           <DialogTitle>Tạo phiếu xuất điều chỉnh mới</DialogTitle>
         </DialogHeader>
@@ -318,7 +318,8 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
           }
         />
 
-        <DataTable className="max-h-[50vh]">
+        {/* [2026-12-17 Võ Hoàng] bảng dòng hàng + chân form dùng chung với Tạo phiếu đề nghị điều chuyển (đóng góp) */}
+        <DocLinesTable>
           <TableHeader>
             <TableRow>
               <LineHeadCells />
@@ -333,7 +334,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
                 <TableCell>{l.sku}</TableCell>
                 <TableCell>{l.name}</TableCell>
                 <TableCell>
-                  <Input type="number" min={0} step={1} aria-label={`Số lượng ${l.sku}`} className="text-right" value={l.qty} placeholder="0"
+                  <Input type="number" min={0} step={1} aria-label={`Số lượng ${l.sku}`} className="w-28 min-w-28 pr-1 text-right" value={l.qty} placeholder="0"
                     onChange={(e) => patch(i, { qty: e.target.value })} />
                 </TableCell>
                 <TableCell>
@@ -348,11 +349,11 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
               </TableRow>
             ))}
           </TableBody>
-        </DataTable>
+        </DocLinesTable>
 
-        <DialogFooter>
+        <DocFormFooter inDialog>
           <Button onClick={submit} disabled={busy}>{busy ? 'Đang tạo phiếu…' : 'Tạo phiếu xuất điều chỉnh'}</Button>
-        </DialogFooter>
+        </DocFormFooter>
       </DialogContent>
     </Dialog>
   )

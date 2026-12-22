@@ -209,14 +209,15 @@ describe('màn tạo phiếu', () => {
     fireEvent.change(screen.getByLabelText('Ô tìm sản phẩm'), { target: { value: '100021002' } })
     await screen.findByText('Sữa nước B 180ml')
     fireEvent.change(screen.getByLabelText('Số lượng dòng 1'), { target: { value: '12' } })
-    fireEvent.change(screen.getByLabelText('Số lô dòng 1'), { target: { value: 'L9' } })
-    fireEvent.change(screen.getByLabelText('Hạn dùng dòng 1'), { target: { value: '2027-01-31' } })
+    // NT-BH-131: không còn ô gõ số lô / hạn dùng — chưa nối kế toán thì Tự động (sổ lấy lô hạn gần trước).
+    expect(screen.queryByLabelText('Số lô dòng 1')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Chọn lô dòng 1' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Tạo phiếu đề nghị điều chuyển' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã tạo phiếu PCSH-261125-T900'))
     expect(savedRequests[0]!.body).toEqual({
       htsoft_srid_to: 'SR02', htsoft_branch_to_code: 'CNTEST', htsoft_branch_to_name: 'Chi nhánh thử', htsoft_kh_code: 'KH001', htsoft_kh_name: 'Khách nội bộ',
       htsoft_reason_code: 'XCKho', note: 'Gấp', receive_blog_id: 0,
-      items: [{ sku: '100021002', name: 'Sữa nước B 180ml', unit: 'Hộp', unit_price: 9000, amount: 108000, quantity: 12, note: '', lot_no: 'L9', exp_date: '2027-01-31' }],
+      items: [{ sku: '100021002', name: 'Sữa nước B 180ml', unit: 'Hộp', unit_price: 9000, amount: 108000, quantity: 12, note: '', lot_no: '', exp_date: '' }],
     })
     // Chỉ đóng tab form của chính nó; tab khác giữ nguyên.
     const tabs = pageTabs.get().tabs
@@ -310,7 +311,7 @@ describe('màn tạo phiếu', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã nhập 1 dòng sản phẩm từ Excel.'))
     expect(screen.getByText('Sữa bột A 400g')).toBeTruthy()
     expect((screen.getByLabelText('Số lượng dòng 1') as HTMLInputElement).value).toBe('2')
-    expect((screen.getByLabelText('Hạn dùng dòng 1') as HTMLInputElement).value).toBe('2027-06-30')
+    expect(screen.getByTestId('lo-cell').textContent).toBe('L5 · HSD 30/06/2027')
   })
 })
 

@@ -6,6 +6,7 @@ import { BOOT } from '@/infrastructure/posBoot'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { PosButton, PosIconButton } from '@/shared/ui/pos'
 import { SALES_TAB, pageTabs, usePageTabs, type PageTab } from './pageTabs'
+import { transferFocus } from '@/features/khoChuyen/transferFocus'
 
 // Khối đầu trang (logo, menu, thẻ nhân viên) nay là component React: features/sale/header/PosHeader.tsx (25/11/2026).
 
@@ -23,6 +24,11 @@ export function LegacyPageTabs() {
   const { onlineOrders } = useFeatures()
   useEffect(() => (onlineOrders ? pageTabs.pinRoute('Đơn online', 'online-orders') : pageTabs.unpinRoute('online-orders')), [onlineOrders])
   const online = useOnlineBadge(onlineOrders)
+  // [2026-12-17 Võ Hoàng] Bấm tab "Phiếu chuyển kho" đang nháy số → màn lọc đúng các phiếu / đề nghị gây nháy (mọi ngày) (đóng góp)
+  const openTab = (t: PageTab) => {
+    if (t.pinned && t.route === 'internal-transfers' && badge.total > 0) transferFocus.set()
+    pageTabs.activate(t.id)
+  }
   const alertOf = (t: PageTab) => (!t.pinned ? 0 : t.route === 'internal-transfers' ? badge.total : t.route === 'online-orders' ? online : 0)
   const [drag, setDrag] = useState<string | null>(null)
   // [2026-11-25 Võ Hoàng] Đóng tab còn thay đổi chưa lưu (vd form đề nghị chuyển kho) thì hỏi lại — như đóng hoá đơn còn hàng.
@@ -55,7 +61,7 @@ export function LegacyPageTabs() {
             className={`pos-page-tab${active === t.id ? ' is-active' : ''}${t.pinned ? ' pos-page-tab--pinned' : ''}${alertOf(t) > 0 ? ' is-alert' : ''}`}
             title={t.pinned ? `${t.label} (tab cố định)` : `${t.label} — kéo để đổi chỗ`}
             draggable={!t.pinned} onDragStart={() => setDrag(t.id)} onDragEnd={() => setDrag(null)} {...dropProps(t.id)}
-            onClick={() => pageTabs.activate(t.id)} onKeyDown={(e) => { if (e.key === 'Enter') pageTabs.activate(t.id) }}>
+            onClick={() => openTab(t)} onKeyDown={(e) => { if (e.key === 'Enter') openTab(t) }}>
             <span className="pos-page-tab__label">{t.label}</span>
             {t.pinned && t.route === 'internal-transfers' && badge.total > 0 && (
               <span className="pos-page-tab__badge" aria-label={`${badge.receipts} phiếu chờ nhận, ${badge.approvals} đề nghị chờ duyệt`}

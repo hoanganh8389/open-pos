@@ -10,7 +10,8 @@ describe('mở màn hoá đơn sau thanh toán', () => {
     expect(afterPayEinvoiceOrder(paid, true, 'o1')).toBeNull()
     expect(afterPayEinvoiceOrder(paid, false, null)).toBeNull()
   })
-  it('đơn chờ kế toán phát hành (einvoiceHold): không mở', () => {
-    expect(afterPayEinvoiceOrder({ ...paid, einvoiceHold: { status: 'waiting' } }, true, null)).toBeNull()
+  // [2026-12-16 02:50 PM Võ Hoàng] NT-BH-129: đơn chờ kế toán phát hành cũng mở (điền người mua → lưu ngầm cho kế toán) (đóng góp)
+  it('đơn chờ kế toán phát hành (einvoiceHold): vẫn mở', () => {
+    expect(afterPayEinvoiceOrder({ ...paid, einvoiceHold: { status: 'waiting' } }, true, null)).not.toBeNull()
   })
 })

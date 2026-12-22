@@ -12,3 +12,6 @@ export function zSuffix(level: Pick<StockLevel, 'z'> | undefined, ratio = 1): st
   const n = zUnits(level, ratio)
   return n > 0 ? ` (+${n} Z)` : ''
 }
+
+// [2026-12-17 Võ Hoàng] Chú thích cột tồn ở màn bán (bảng hàng + ô tìm hàng) — màn bán chỉ tính kho bán (đóng góp)
+export const STOCK_HINT = 'Tồn ở kho bán của cửa hàng (chưa gồm kho khuyến mại). Sổ kho / Báo cáo tồn kho hiện từng kho.'

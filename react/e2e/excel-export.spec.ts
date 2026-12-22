@@ -62,8 +62,9 @@ test('stock card exports the selected SKU, period and running stock quantities',
   const sku = '100021001'
   const from = '2026-11-24'
   const to = '2026-11-25'
-  await page.getByLabel('Từ ngày').fill(from)
-  await page.getByLabel('Đến ngày').fill(to)
+  // 9c0e18c3 (main): ô ngày dùng chung hiển thị và nhận dd/mm/yyyy; tên tệp vẫn theo YYYY-MM-DD.
+  await page.getByLabel('Từ ngày').fill('24/11/2026')
+  await page.getByLabel('Đến ngày').fill('25/11/2026')
   await page.getByLabel('Mã hàng', { exact: true }).fill(sku)
   await page.getByRole('option', { name: new RegExp(sku) }).click()
   await expect(page.getByRole('cell', { name: 'PN-0001', exact: true })).toBeVisible()
@@ -93,10 +94,12 @@ test('transfer report exports only outbound rows for the selected period', async
   await page.goto('./internal-transfer-report')
   const today = await page.getByLabel('Đến ngày').inputValue()
   await page.getByLabel('Từ ngày').fill(today)
+  // Ô ngày hiển thị dd/mm/yyyy (9c0e18c3); tên tệp xuất dùng YYYY-MM-DD.
+  const iso = today.split('/').reverse().join('-')
   await page.getByLabel('Hướng').selectOption('out')
   await page.getByRole('button', { name: 'Lọc', exact: true }).click()
   await expect(page.locator('tbody tr td:nth-child(4)')).toHaveText(['Xuất kho', 'Xuất kho'])
-  const exported = await exportRows(page, 'Chuyển kho', new RegExp('^bao-cao-chuyen-kho-noi-bo-' + today + '-' + today + '-'))
+  const exported = await exportRows(page, 'Chuyển kho', new RegExp('^bao-cao-chuyen-kho-noi-bo-' + iso + '-' + iso + '-'))
   const rows = exported.slice(1)
   expect(rows.map(row => [row[2], row[3], row[5], row[8]])).toEqual([
     ['CK2611-0001', 'Xuất kho', '100021001', 6],
