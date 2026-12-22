@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { posDb } from '@/core/db'
+import { posDb } from '@/infrastructure/posDb'
 import { POOL_LOW, POOL_SIZE, livePool, mergePool, needMore, useCodePool } from './codePool'
 import { loadBootSnapshot, saveBootSnapshot } from '@/infrastructure/bootSnapshot'
 import type { Bootstrap } from '@/api/types'

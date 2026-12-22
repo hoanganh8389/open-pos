@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ApiError, CORE_BASE, request } from '@/api/client'
-import { posDb } from '@/core/db'
+import { posDb } from '@/infrastructure/posDb'
 import { posBranchScope } from '@/infrastructure/posBranchScope'
 import type { CoreEvaluate } from './corePromotions'
 
