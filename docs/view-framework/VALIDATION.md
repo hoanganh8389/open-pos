@@ -328,3 +328,7 @@ Nguồn fbf2d0ea6f6d9270c329142e5442f835e66183a9. Remove four superseded stock a
 ## Retire assets for migrated backoffice screens · 2026-12-22
 
 Nguồn e04497e7aba48cd8239e72f664a1a02abe2f3f79. Remove seven scripts and a payment stylesheet whose historical PHP loaders were retired. React ledger, payment and backoffice routes and WordPress handlers remain. Loader expected shared resources were verified. Vitest 1276, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
+
+## Retire the orphaned PHP checkout splash · 2026-12-22
+
+Nguồn f288c4875bdc3562ad738101dcc7fe6159c82252. Remove three PHP splash files after confirming checkout used their only runtime loader. Active shop themes remain in place. Seasonal shop theme integration passed 20 cases in WordPress. Vitest 1276, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
