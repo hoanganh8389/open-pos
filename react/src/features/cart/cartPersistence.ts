@@ -1,4 +1,4 @@
-import type { PosDb } from '@/core/db'
+import type { PosDb } from '@/infrastructure/posDb'
 import { dropExpired, initialCart, upgradeLine, type CartState, type InvoiceTab, type StoredCartLine } from './cartLogic'
 
 // Lưu giỏ xuống IndexedDB (thay localStorage.tgs_pos_cart_state của POS cũ, docs 07 §3):
@@ -8,14 +8,14 @@ export const SAVE_DEBOUNCE_MS = 300
 const ACTIVE_KEY = 'cart.activeId'
 
 export async function loadCart(db: PosDb, now: number): Promise<CartState> {
-  const [tabs, active] = await Promise.all([db.cartTabs.toArray(), db.kv.get(ACTIVE_KEY)])
+  const [tabs, active] = await Promise.all([db.cartTable<InvoiceTab>().toArray(), db.kv.get(ACTIVE_KEY)])
   if (tabs.length === 0) return initialCart(now)
   tabs.sort((a, b) => a.no - b.no)
   for (const t of tabs) t.lines = (t.lines as StoredCartLine[]).map(upgradeLine)
   const state = dropExpired({ tabs, activeId: typeof active?.value === 'string' ? active.value : tabs[0]!.id }, now)
   const kept = new Set(state.tabs.map((t) => t.id))
   const expired = tabs.filter((t) => !kept.has(t.id)).map((t) => t.id)
-  if (expired.length) await db.cartTabs.bulkDelete(expired)
+  if (expired.length) await db.cartTable<InvoiceTab>().bulkDelete(expired)
   return state
 }
 
@@ -25,9 +25,10 @@ export async function saveCartDiff(db: PosDb, prev: CartState | null, next: Cart
   const changed: InvoiceTab[] = next.tabs.filter((t) => prevById.get(t.id) !== t)
   const nextIds = new Set(next.tabs.map((t) => t.id))
   const removed = [...prevById.keys()].filter((id) => !nextIds.has(id))
-  await db.transaction('rw', db.cartTabs, db.kv, async () => {
-    if (changed.length) await db.cartTabs.bulkPut(changed)
-    if (removed.length) await db.cartTabs.bulkDelete(removed)
+  const cartTabs = db.cartTable<InvoiceTab>()
+  await db.transaction('rw', cartTabs, db.kv, async () => {
+    if (changed.length) await cartTabs.bulkPut(changed)
+    if (removed.length) await cartTabs.bulkDelete(removed)
     if (prev?.activeId !== next.activeId) await db.kv.put({ key: ACTIVE_KEY, value: next.activeId })
   })
 }

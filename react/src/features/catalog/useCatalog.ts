@@ -4,7 +4,7 @@ import { useSession } from '@/api/session'
 import { posBranchScope } from '@/infrastructure/posBranchScope'
 import { useBootstrap } from '@/application/useBootstrap'
 import type { CatalogSnapshot } from '@/api/types'
-import { posDb } from '@/core/db'
+import { posDb } from '@/infrastructure/posDb'
 import { invalidateStoredCatalog, loadCatalog } from './catalogCache'
 
 

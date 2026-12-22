@@ -1,19 +1,19 @@
 # Theo dõi POS
 
-- Ngày: 2026-12-21
-- Mốc: 836392f354bd7ee4fe774cd5b3f2e571fd5d4e9e
+- Ngày: 2026-12-22
+- Mốc: db73068f4c9161a3c42a969988322541beeb9045
 - Pha: 1
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
-- Legacy đã bỏ: ?
+- Legacy đã bỏ: 64/103
 - API đã xác minh: ?
-- Vitest: 1275/1275
+- Vitest: 1276/1276
 - REST multisite: 268/268
 - E2E React: 68/68
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Đối chiếu hàng đợi nghi nhận từ các route legacy đã chuyển và kiểm thử tệp cũ không còn consumer.
+- Tiếp theo: Dừng khi đạt mốc 90/100 theo yêu cầu. Giữ các cổng staging và CI đang chặn trong checklist.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 
