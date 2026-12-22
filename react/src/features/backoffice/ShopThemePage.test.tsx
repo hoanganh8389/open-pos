@@ -36,7 +36,8 @@ describe('màn Giao diện bán hàng', () => {
         <ShopThemePage />
       </QueryClientProvider>,
     )
-    const pick = (await screen.findAllByRole('button', { pressed: false }))[0]
+    const [pick] = await screen.findAllByRole('button', { pressed: false })
+    if (!pick) throw new Error('thiếu giao diện để chọn')
     pick.focus()
     fireEvent.click(pick)
     const dialog = await screen.findByRole('alertdialog')
